@@ -722,7 +722,7 @@ function koGuideContent(html) {
 function koGuideHtml(page) {
   const pathname = `/ko${page.pathname}`, title = K(page.title), description = K(page.description), heading = K(page.heading);
   const alts = { zh: page.pathname, ko: pathname };
-  const schema = { ...page.schema, name: title, description, url: `${siteUrl}${pathname}`, inLanguage: 'ko', dateModified: koGuideDate, isPartOf: { '@type': 'WebSite', name: 'Rail Island', url: `${siteUrl}/` } };
+  const schema = { ...page.schema, name: title, description, url: `${siteUrl}${pathname}`, inLanguage: 'ko', dateModified: page.modified || koGuideDate, isPartOf: { '@type': 'WebSite', name: 'Rail Island', url: `${siteUrl}/` } };
   return `${sh.headHtml('ko', { title, description, pathname, alts, schema })}
 ${sh.headerHtml('ko', alts)}
   <main class="page-shell" id="main">
@@ -789,6 +789,8 @@ writeGuide({
   </div></section>`,
 });
 
+// 資料來源頁 11-29 補上 3D 軌道、通用電子地圖、公車、中央氣象署與新地景，日期跟著這頁走（zh、ko 同一天）。
+const sourcesUpdated = '2026-11-29';
 const sourcesDescription = '軌島整合台鐵 OpenData、交通部 TDX、各捷運營運機構公開資料與 OpenStreetMap；不同資料分別負責班表、即時校正、車站與軌道幾何。';
 writeGuide({
   title: '軌島資料來源：台鐵、TDX、捷運與 OpenStreetMap',
@@ -797,13 +799,18 @@ writeGuide({
   eyebrow: 'DATA PROVENANCE',
   heading: '軌島的資料從哪裡來？',
   lede: sourcesDescription,
-  schema: pageSchema({ title: '軌島資料來源：台鐵、TDX、捷運與 OpenStreetMap', description: sourcesDescription, pathname: '/data-sources/' }),
+  modified: sourcesUpdated,
+  schema: pageSchema({ title: '軌島資料來源：台鐵、TDX、捷運與 OpenStreetMap', description: sourcesDescription, pathname: '/data-sources/', modified: sourcesUpdated }),
   content: `<section class="content-section"><h2>主要來源與用途</h2><div class="fact-table">
     <div class="fact-row"><div class="fact-label">台鐵 OpenData</div><div class="fact-value">每日時刻表、車站基本資料與車種代碼等穩定資料。</div></div>
     <div class="fact-row"><div class="fact-label">交通部運輸資料流通服務平臺（TDX）</div><div class="fact-value">台鐵即時誤點與車站資訊，以及高鐵、捷運、輕軌等系統的路線、站序、時刻表或班距資料，依 TDX《資料授權利用條款》使用。<a href="https://tdx.transportdata.tw/term"><img src="/assets/tdx-logo.svg" alt="TDX 運輸資料流通服務標章 / Transport Data eXchange" width="184" height="34" style="display:block;max-width:100%;height:auto;margin-top:8px"></a></div></div>
     <div class="fact-row"><div class="fact-label">營運機構資料</div><div class="fact-value">在授權與技術條件允許時，使用各營運機構的到站倒數、列車動態或營運公告校正畫面，並顯示官方提供的車廂擁擠度。</div></div>
-    <div class="fact-row"><div class="fact-label">OpenStreetMap</div><div class="fact-value">補足部分軌道幾何；資料來自 OpenStreetMap 貢獻者並依 ODbL 使用。</div></div>
+    <div class="fact-row"><div class="fact-label">OpenStreetMap 與臺灣通用電子地圖</div><div class="fact-value">台鐵軌道及阿里山林鐵的 TDX 缺口補線取自 © OpenStreetMap 貢獻者（ODbL），經 Overpass／OSM API；3D 地圖的鐵路、捷運與輕軌軌道幾何（含站場股道、橋梁與隧道）也取自 © OpenStreetMap 貢獻者（ODbL），經 Overpass，橋隧位置另以內政部國土測繪中心「臺灣通用電子地圖」的鐵路、高鐵、捷運圖層校正（政府資料開放授權條款第1版）</div></div>
     <div class="fact-row"><div class="fact-label">臺灣鐵道維基館</div><div class="fact-value">區間車車型推估改編自社群整理的編組運用表（CC BY-SA 4.0）；官方班表不分世代，僅供參考。</div></div>
+    <div class="fact-row"><div class="fact-label">公車</div><div class="fact-value">全臺公車站牌名冊與非臺北市的到站預估介接交通部運輸資料流通服務平臺（TDX；Bus/Station、Bus/EstimatedTimeOfArrival），依 TDX《資料授權利用條款》使用</div></div>
+    <div class="fact-row"><div class="fact-label">北市公車</div><div class="fact-value">臺北市公車的站牌、路線與到站預估取自臺北市政府交通局公共運輸處「臺北市公車動態資訊」（tcgbusfs.blob.core.windows.net/blobbus 之 GetEstimateTime／GetStop／GetRoute），依「政府資料開放授權條款－第1版」使用</div></div>
+    <div class="fact-row"><div class="fact-label">中央氣象署</div><div class="fact-value">跟車天氣與地景模式的雷達回波、測站與雨量站觀測取自交通部中央氣象署開放資料（資料來源：中央氣象署），依「政府資料開放授權條款－第1版」使用</div></div>
+    <div class="fact-row"><div class="fact-label">地景</div><div class="fact-value">地形取自內政部 20 公尺網格數值地形模型（經 Mapterhorn，政府資料開放授權條款第1版）；衛星影像取自 Copernicus Sentinel-2（Contains modified Copernicus Sentinel data 2025–2026）；建物輪廓、道路與水域取自 Overture Maps Foundation（© OpenStreetMap 貢獻者，ODbL；部分建物輪廓取自東亞建物資料集 Shi 等 2023，CC BY 4.0）；臺北市部分建物的樓層數取自臺北市建築管理工程處「臺北市建築執照套繪圖」（政府資料開放授權條款第1版）；地表覆蓋 © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium</div></div>
     <div class="fact-row"><div class="fact-label">地圖圖磚</div><div class="fact-value">網站街道圖使用 OpenFreeMap，衛星影像使用 Esri World Imagery；App 的 OpenFreeMap 載入失敗時改用 Stadia Maps。實際授權標示會顯示在地圖上。</div></div>
   </div></section>
   <section class="content-section"><h2>為什麼不只用一個 API</h2><div class="answer-box"><p>班表、站點、路線幾何、逐車狀態與營運公告通常分散在不同來源，而且每個鐵道系統公開的欄位不同。軌島保留來源差異：有即時訊號就校正，只有班表就明確當作推演，不用一種資料精度冒充所有系統。</p></div></section>
@@ -1745,6 +1752,7 @@ const lastmodOf = pathname => {
   if (metroPathSet.has(pathname)) return metro.date;
   if (stationPathSet.has(pathname)) return stationModified;
   if (pathname === '/en/' || pathname === '/ja/') return landingUpdated;
+  if (pathname === '/data-sources/' || pathname === '/ko/data-sources/') return sourcesUpdated;
   if (pathname === '/ko/' || pathname.startsWith('/ko/')) return koGuideDate;
   // 首頁的 title／description 與「捷運路線圖」入口跟捷運頁同一批（09-29）改過
   if (pathname === '/' || pathname === '/about/') return metro.templateDate;

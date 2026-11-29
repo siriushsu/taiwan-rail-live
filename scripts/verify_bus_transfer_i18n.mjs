@@ -166,6 +166,8 @@ async function realBoardFlow(browserType, lang, base) {
   page.on('pageerror', e => errors.push(String(e)));
   try {
     await page.goto(`${base}/?lang=${lang}`, { waitUntil: 'domcontentloaded' });
+    // 開機的 loadAllGroup／loadSystem 會清空搜尋框（同一段同步程式裡設 state.sysId）；先等它跑完再打字，見 openStation。
+    await page.waitForFunction(() => typeof state !== 'undefined' && state.sysId != null);
     // 用 #howtoGo／#trainSearch 這些語系無關的穩定 id，不用中文按鈕文字比對
     // （比照 verify_bus_transfer_ui_browser.mjs 既有的 translated() 寫法）。
     const start = page.locator('#howtoGo');

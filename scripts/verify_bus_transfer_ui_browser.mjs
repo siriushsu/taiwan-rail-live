@@ -186,6 +186,8 @@ async function translated(browserType, lang, primary, occupancy) {
   const page = await context.newPage();
   try {
     await page.goto(`${BASE}/?lang=${lang}`, { waitUntil: 'domcontentloaded' });
+    // 開機的 loadAllGroup／loadSystem 會清空搜尋框（同一段同步程式裡設 state.sysId）；先等它跑完再打字，見 openStation。
+    await page.waitForFunction(() => typeof state !== 'undefined' && state.sysId != null);
     // 搜尋框與站名也會翻譯，直接用穩定 selector；操作仍是真實 fill/click/tap。
     const start = page.locator('#howtoGo');
     if (await start.isVisible().catch(() => false)) await start.click();

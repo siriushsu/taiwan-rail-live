@@ -5,7 +5,7 @@
 > 在真實地圖上動畫化全台鐵道列車運行——台鐵（含每分鐘即時誤點）、高鐵，以及各捷運與輕軌，
 > 依實際時刻表運行；可跟隨列車看待避交會、查平交道通過預測與附近火車班次。
 > （靈感來源：Brilliant Maps 的 NYC transport／倫敦地鐵 timelapse。）
-> 全部前端都在 `index.html` 一個檔案；資料在 `data/`；抓／建資料腳本在 `scripts/`。
+> 主程式在 `index.html`（無 build step），3D 列車、地景、自製列車、沿線小故事等功能另有同層的 `*.js` 與 `rail-3d/`、`landscape-web/` 目錄；資料在 `data/`；抓／建資料腳本在 `scripts/`。
 
 ## 怎麼跑
 
@@ -28,11 +28,11 @@ python3 -m http.server 5178      # 或用 .claude/launch.json 的 "static" 設�
 | 阿里山林鐵 | 本線／祝山／神木／沼平線定期與推算班次 | `data/afr_schedule_dense.json`、TDX＋OSM 缺口補線 `data/afr.json` |
 | 台北捷運 | 當日實際逐班時刻表 | `data/trtc.json` ＋ `data/trtc_times.json`（文湖線等無逐班時刻者以官方班距合成） |
 | 桃園機場捷運 | 當日實際逐班時刻表 | `data/tymc.json` ＋ `data/tymc_times.json` |
-| 台中捷運 | 當日實際逐班時刻表 | `data/tmrt.json` ＋ `data/tmrt_times.json` |
+| 台中捷運 | 無公開逐班時刻，依 TDX 官方班距與首末班推算 | `data/tmrt.json` ＋ `data/tmrt_times.json` |
 | 高雄捷運（＋高雄輕軌） | 實際時刻表／輕軌班距 | `data/krtc.json` ＋ `data/krtc_times.json` |
 | 新北捷運・淡海輕軌 | 綠山線／藍海線分線，實際時刻表 | `data/ntdlrt.json` ＋ `data/ntdlrt_times.json` |
 | 新北捷運・安坑輕軌 | 實際時刻表 | `data/ntalrt.json` ＋ `data/ntalrt_times.json` |
-| 三鶯線 | 試營運（2026-06-30 通車），班距估算 | `data/sanying.json` ＋ `data/sanying_times.json` |
+| 三鶯線 | 2026-06-30 通車、9/1 起正式營運；營運時段與站間時間取自 TDX，班距依新北捷運公告合成 | `data/sanying.json` ＋ `data/sanying_times.json` |
 | 環狀線（Y） | 新北捷運營運；幾何與班距為 OSM＋估算 | 來源保留於 `data/mrt.json` |
 
 `SCHED_K = 1` → **速度 1× ＝ 真實速度**，時鐘同步；開站即現在時刻、1×（可隨時調速快轉）。
@@ -105,7 +105,7 @@ python3 -m http.server 5178      # 或用 .claude/launch.json 的 "static" 設�
 
 ## 已知限制（誠實聲明）
 
-- 位置皆為**時刻表推演，非即時動態**——僅台鐵有每分鐘即時誤點；高鐵與捷運無逐車即時車況。
+- 台鐵套用每分鐘官方即時誤點；台北捷運（含環狀線）、淡海與安坑輕軌、高雄捷運與輕軌、桃園機捷在營運時段依各自的官方即時資料校正；高鐵、台中捷運、三鶯線與阿里山林鐵依時刻表推演。各系統的即時程度見[準確度與限制](https://railisland.tw/accuracy/)。
 - 部分捷運（文湖線等）無公開逐班時刻，以官方班距合成並標示。
 - 環狀線與部分輕軌的幾何／班距為 OSM＋估算。
 - 少數平行區段為直線近似；山線／海線平行段個別站對可能吸錯軌。
@@ -118,7 +118,7 @@ python3 -m http.server 5178      # 或用 .claude/launch.json 的 "static" 設�
 軌島怎麼處理位置資料、以及地圖上的班表與軌道是怎麼算出來的，但**未授權再散布、
 製作衍生作品或另行發布**。完整條款見 [LICENSE](LICENSE)。
 
-`data/` 的資料衍生自 OpenStreetMap（ODbL）、TDX、台鐵官方公開資料與內政部界線資料，
+`data/` 與 `rail-3d/physical/` 的資料衍生自 OpenStreetMap（ODbL）、TDX、台鐵官方公開資料、內政部界線資料與國土測繪中心「臺灣通用電子地圖」，
 `suno musics/` 的音樂僅授權予作者本人——**這兩者都不在本專案的授權範圍內**，取用前請看 LICENSE 第三節（音樂只有一項窄例外：官方 App 產生的短片可以分享）。
 
 歡迎回報問題與指正資料，這是目前最有價值的貢獻；想寫程式、做 Android 版或移植到其他平台，
@@ -134,7 +134,7 @@ python3 -m http.server 5178      # 或用 .claude/launch.json 的 "static" 設�
 ## 檔案地圖
 
 ```
-index.html                   全部前端（HTML+CSS+JS，無 build）
+index.html                   主程式（HTML+CSS+JS，無 build）；其餘功能在同層的 *.js 與 rail-3d/、landscape-web/
 design-mock.html             設計打磨用自包含模型（見 DESIGN_BRIEF.md）
 DESIGN_BRIEF.md              Claude Design 交接指示
 data/tra*.json               台鐵：軌道幾何／時刻表／車站分級／站資訊／特別列車

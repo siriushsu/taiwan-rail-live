@@ -28,6 +28,7 @@ const HOSTS = {
   'static.cloudflareinsights.com': 'Cloudflare',
   'cloudflareinsights.com': 'Cloudflare',
   'railisland-metro-core.sirius1984.workers.dev': 'Cloudflare',
+  'tiles.railisland.tw': 'Cloudflare',       // 新地景圖磚放在自家 R2(Cloudflare)
   'www.gstatic.com': 'Google Firebase',
   'apis.google.com': 'Google Firebase',      // 網頁登入的 gapi 載入器(見 _headers 註解 2b)
   'railisland.firebaseapp.com': 'Google Firebase', // 接收 OAuth 結果的跨來源 iframe ⇒ frame-src
@@ -41,6 +42,16 @@ const HOSTS = {
 // 沒有網路主機、但確實在處理使用者資料的供應商(原生管道:登入、商店交易)。
 // 它們掃不到,所以反向判準要放行——但要在這裡具名,不能靠「掃不到就算了」。
 const NATIVE_ONLY = ['Apple', 'Google'];
+// 只由自家 Worker 在伺服器端呼叫、瀏覽器不會直接連的供應商(CSP 掃不到)。
+// 名字 → 會打它的伺服器端腳本與主機;下面 B0 確認腳本裡真的還有這個主機,不用了就該從名單與 privacy.html 拿掉。
+const SERVER_SIDE_CALLERS = {
+  Anthropic: { host: 'api.anthropic.com', files: ['scripts/trip_ask.mjs', 'scripts/rail_ai_status.mjs', 'scripts/rail_push.mjs'] },
+};
+const SERVER_SIDE = Object.keys(SERVER_SIDE_CALLERS);
+for (const [name, { host, files }] of Object.entries(SERVER_SIDE_CALLERS)) {
+  const using = files.filter(f => { try { return read(f).includes(host); } catch { return false; } });
+  ok(`B0 伺服器端供應商 ${name} 還有在用`, using.length > 0, using.length ? using.join('、') : `${files.join('、')} 都沒有 ${host}`);
+}
 
 // ── 掃描一:CSP 的 script-src / connect-src ⇒ 瀏覽器會對它發請求的第三方 ────────
 const headers = read('_headers');
@@ -102,7 +113,7 @@ ok('A2 每個在用的供應商都列在 privacy.html', missing.length === 0,
   missing.length ? missing.join(' / ') : `掃到的 ${hit.size} 家都在清單裡(共 ${scanned.size} 個主機)`);
 
 // ── B 反向:清單裡不該留著已經不用的供應商(這正是 08-18~08-26 那八天的破口)────
-const known = new Set([...Object.values(HOSTS), ...NATIVE_ONLY]);
+const known = new Set([...Object.values(HOSTS), ...NATIVE_ONLY, ...SERVER_SIDE]);
 const stale = items.filter(t => {
   if (t.includes('不接收使用者資料')) return false;            // 圖資來源那類,本來就不是供應商
   return ![...known].some(k => t.includes(k));

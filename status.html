@@ -221,6 +221,22 @@
     if (data && data.src != null) return { ok: true };
     return { ok: false, label: '上游（新北捷運官網）暫時無法取得資料' };
   }
+  function trtcValidate(data){
+    if (data && data.src === 'trtc') return { ok: true };
+    return { ok: false, label: '上游（臺北捷運 API）暫時無法取得資料' };
+  }
+  function tymcValidate(data){
+    if (data && data.src != null) return { ok: true };
+    return { ok: false, label: '上游（桃捷官網）暫時無法取得資料' };
+  }
+  function coreValidate(data){
+    if (data && data.schema === 'metro-snapshot/v1') return { ok: true };
+    return { ok: false, label: '回應格式不是 metro-snapshot/v1' };
+  }
+  // Metro Core 的時間欄位是 epoch 秒；generatedAt＝Core 這一輪產出快照的時間
+  function coreAtPath(data){
+    return data && typeof data.generatedAt === 'number' ? new Date(data.generatedAt * 1000).toISOString() : null;
+  }
   function dailyAtPath(data){ return data && data._meta ? data._meta.generated : null; }
   function liveAtPath(data){ return data && data.at; }
 
@@ -228,9 +244,12 @@
     { id:'tra-live', group:'即時動態', label:'台鐵列車動態',
       desc:'全台在途列車即時位置與誤點分鐘數（來源：TDX）',
       endpoint:'/api/tra-live', kind:'live', thresholds:[LIVE_GREEN_MS, LIVE_YELLOW_MS], atPath:liveAtPath },
-    { id:'metro-mrt', group:'即時動態', label:'台北捷運到站看板',
-      desc:'各站到站倒數（來源：TDX）',
-      endpoint:'/api/metro-live?sys=mrt', kind:'live', thresholds:[LIVE_GREEN_MS, LIVE_YELLOW_MS], atPath:liveAtPath },
+    { id:'metro-core', group:'即時動態', label:'台北捷運統一即時軌跡',
+      desc:'網站預設用它畫台北捷運各線與環狀線的列車位置，約每 15 秒更新（來源：臺北捷運 API）',
+      endpoint:'https://railisland-metro-core.sirius1984.workers.dev/v1/metro/snapshot', kind:'live', thresholds:[LIVE_GREEN_MS, LIVE_YELLOW_MS], atPath:coreAtPath, validate:coreValidate },
+    { id:'trtc-live', group:'即時動態', label:'台北捷運到站倒數',
+      desc:'各線與環狀線的秒級到站倒數，車站看板的倒數用這份（來源：臺北捷運 API）',
+      endpoint:'/api/trtc-live', kind:'live', thresholds:[LIVE_GREEN_MS, LIVE_YELLOW_MS], atPath:liveAtPath, validate:trtcValidate },
     { id:'metro-krtc', group:'即時動態', label:'高雄捷運／輕軌到站看板',
       desc:'紅線、橘線與環狀輕軌到站倒數（來源：TDX）',
       endpoint:'/api/metro-live?sys=krtc', kind:'live', thresholds:[LIVE_GREEN_MS, LIVE_YELLOW_MS], atPath:liveAtPath },
@@ -246,6 +265,9 @@
     { id:'ntm-ankeng', group:'即時動態', label:'安坑輕軌到站倒數',
       desc:'到站倒數（來源：新北捷運官網，非官方公開 API）',
       endpoint:'/api/ntmetro-live?sys=ankeng', kind:'live', thresholds:[LIVE_GREEN_MS, LIVE_YELLOW_MS], atPath:liveAtPath, validate:ntmValidate },
+    { id:'tymc-crowd', group:'即時動態', label:'桃園機捷車廂擁擠度',
+      desc:'各車廂擁擠度（來源：桃捷官網「列車動態資訊」，非官方公開 API）',
+      endpoint:'/api/ntmetro-live?sys=tymc', kind:'live', thresholds:[LIVE_GREEN_MS, LIVE_YELLOW_MS], atPath:liveAtPath, validate:tymcValidate },
     { id:'tmrt', group:'即時動態', label:'台中捷運',
       desc:'官方未提供列車即時位置公開介接，站內僅顯示時刻表推算位置；營運公告仍有聚合（見下方）。',
       kind:'na' },
@@ -276,8 +298,8 @@
     { id:'tra-live', label:'台鐵',
       okText:'套用官方即時誤點校正，位置與時刻通常與現場相差 1 分鐘內。',
       downText:'即時校正暫時中斷，目前以官方時刻表推算，誤點列車的位置可能有偏差。' },
-    { id:'metro-mrt', label:'台北捷運',
-      okText:'營運時段依官方到站看板即時校正。',
+    { id:'metro-core', label:'台北捷運',
+      okText:'營運時段依官方逐班資料畫出列車位置與車站倒數。',
       downText:'即時校正暫時中斷，目前以官方時刻表推算，位置可能有偏差。' },
     { id:'metro-krtc', label:'高雄捷運／輕軌',
       okText:'營運時段依官方到站看板即時校正。',

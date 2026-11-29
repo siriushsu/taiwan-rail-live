@@ -1,6 +1,6 @@
 // 驗「2026-07-29 下架的兩個功能，關著時真的看不到」——懸賞(GPS 校正旅程)與收集地圖。
-// 2026-11-27 網站懸賞重新打開（預設開、?bounty=0 當次關）：「關」的那一輪改帶 ?bounty=0；收集地圖仍預設藏著。
-// 另外量一輪不帶參數的（H16）：懸賞板入口看得到、收集地圖入口與那一節說明仍不在。
+// 2026-11-27 網站懸賞、2026-11-29 收集地圖重新打開（都預設開、?bounty=0／?collectmap=0 當次關）：「關」的那一輪改帶這兩個參數。
+// 另外量一輪不帶參數的（H16）：懸賞板、收集地圖的入口與說明都看得到。
 // 為什麼要單獨一支：verify_bounty / verify_checkin 驗的是「實作對不對」，它們一律帶 ?bounty=1
 // ／?collectmap=1 把功能點亮；那兩支全綠完全不保證使用者看到的是藏起來的樣子。
 //
@@ -86,7 +86,7 @@ async function probe(qs, label, demoRec = false) {
   return { ...seen, apiHits: apiHits.length, label };
 }
 
-const off = await probe('?bounty=0', '關閉');
+const off = await probe('?bounty=0&collectmap=0', '關閉');
 const dflt = await probe('', '預設');
 const on = await probe('?bounty=1&collectmap=1', '點亮');
 // 示範流程（備援站看設計用）：錄程是假的、不需要新版 App，所以示範保存的那一筆照舊接回——點亮時「會接回」的對照改看這一個
@@ -125,8 +125,8 @@ ok('H13 關閉時看不到護照的籌碼列（護照已展開：整列不在 DO
   !off.chipsRow && !off.chipsRowShown, `在 DOM=${off.chipsRow} 看得到=${off.chipsRowShown}`);
 ok('H14 點亮後籌碼列看得到（H13 同理，證明不是選擇器打錯的恆綠：護照展開、列在 DOM、有高度、沒被藏掉）',
   on.chipsRow && on.chipsRowShown, `在 DOM=${on.chipsRow} 看得到=${on.chipsRowShown}`);
-ok('H16 不帶參數（11-27 起）：懸賞板入口與「校正貢獻」節看得到、收集地圖入口與那一節說明仍不在',
-  dflt.bountyBtn && dflt.correctSec && !dflt.collectBtn && !dflt.help.includes('collectmap'),
+ok('H16 不帶參數（懸賞 11-27、收集地圖 11-29 起）：懸賞板入口、「校正貢獻」節、收集地圖入口與那一節說明都看得到',
+  dflt.bountyBtn && dflt.correctSec && dflt.collectBtn && dflt.help.includes('collectmap'),
   `懸賞板=${dflt.bountyBtn} 校正貢獻=${dflt.correctSec} 收集地圖=${dflt.collectBtn} 說明=${dflt.help.includes('collectmap')}`);
 
 await browser.close();
