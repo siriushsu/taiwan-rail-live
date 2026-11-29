@@ -184,7 +184,7 @@ const widths = [360, 375, 414, 768];
 // 11/27: v1127b adds 4 entries (TRA GPS run curves 95 -> 185, web bounty board back, trip share entry, mobile web new landscape).
 // The old expectation (612) had gone stale: this gate is not in ship-web, and the page already listed 630 before v1127b.
 // 637 matches check-copy (verify_changelog_copy, which ship-web runs).
-const expectedHistoryCount = 639;
+const expectedHistoryCount = 640;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
