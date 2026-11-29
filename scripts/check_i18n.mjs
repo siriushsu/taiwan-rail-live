@@ -9,6 +9,8 @@ const dictionarySource = fs.readFileSync(path.join(root, 'i18n/translations.js')
 const contentDictionarySource = fs.readFileSync(path.join(root, 'i18n/content-translations.js'), 'utf8');
 const busTransferDictionarySource = fs.readFileSync(path.join(root, 'i18n/bus-transfer-translations.js'), 'utf8');
 const busTransferSource = fs.readFileSync(path.join(root, 'bus-transfer-ui.js'), 'utf8');
+const railStoriesDictionarySource = fs.readFileSync(path.join(root, 'i18n/rail-stories-translations.js'), 'utf8');
+const railStoriesUiSource = fs.readFileSync(path.join(root, 'rail-stories-ui.js'), 'utf8');
 const catalog = JSON.parse(fs.readFileSync(path.join(root, 'i18n/stations.json'), 'utf8'));
 const specialData = JSON.parse(fs.readFileSync(path.join(root, 'data/tra_special_trains.json'), 'utf8'));
 const legalDictionarySource = fs.readFileSync(path.join(root, 'i18n/legal-translations.js'), 'utf8');
@@ -21,6 +23,7 @@ vm.createContext(sandbox);
 vm.runInContext(dictionarySource, sandbox, { filename: 'i18n/translations.js' });
 vm.runInContext(contentDictionarySource, sandbox, { filename: 'i18n/content-translations.js' });
 vm.runInContext(busTransferDictionarySource, sandbox, { filename: 'i18n/bus-transfer-translations.js' });
+vm.runInContext(railStoriesDictionarySource, sandbox, { filename: 'i18n/rail-stories-translations.js' });
 vm.runInContext(legalDictionarySource, sandbox, { filename: 'i18n/legal-translations.js' });
 const messages = sandbox.window.RAIL_I18N_MESSAGES || {};
 const languages = ['en', 'ja'];
@@ -92,6 +95,7 @@ const dictionaryFiles = [
   ['i18n/translations.js', dictionarySource],
   ['i18n/content-translations.js', contentDictionarySource],
   ['i18n/bus-transfer-translations.js', busTransferDictionarySource],
+  ['i18n/rail-stories-translations.js', railStoriesDictionarySource],
   ['i18n/legal-translations.js', legalDictionarySource],
   ['i18n/ko-legal-translations.js', fs.readFileSync(path.join(root, 'i18n/ko-legal-translations.js'), 'utf8')],
   ['i18n/ko-public-pages.js', fs.readFileSync(path.join(root, 'i18n/ko-public-pages.js'), 'utf8')],
@@ -131,6 +135,17 @@ for (const lang of languages) for (const [key, value] of Object.entries(busMessa
     fail(`bus-transfer-translations.js 改寫了核心字典的 ${lang}「${key}」：${JSON.stringify(coreMessages[lang][key])} → ${JSON.stringify(value)}（它最後載入，全站同一個鍵都會被蓋掉）`);
   }
 }
+// 沿線小故事字典同一條規矩（rail-stories-ui.js 的 tr() 也是宿主的 t()）；它在 ko-translations.js 之後載入，韓文也要守。
+const coreKoMessages = isolatedMessages([fs.readFileSync(path.join(root, 'i18n/ko-translations.js'), 'utf8')]);
+const storyMessages = isolatedMessages([railStoriesDictionarySource]);
+if (!Object.keys(storyMessages.en || {}).length) fail('沿線小故事字典單獨求值後是空的——下面的「不得改寫核心譯文」檢查會空過');
+for (const lang of [...languages, 'ko']) for (const [key, value] of Object.entries(storyMessages[lang] || {})) {
+  const core = lang === 'ko' ? coreKoMessages.ko || {} : coreMessages[lang] || {};
+  if (!Object.prototype.hasOwnProperty.call(core, key)) continue;
+  if (JSON.stringify(core[key]) !== JSON.stringify(value)) {
+    fail(`rail-stories-translations.js 改寫了核心字典的 ${lang}「${key}」：${JSON.stringify(core[key])} → ${JSON.stringify(value)}（全站同一個鍵都會被蓋掉）`);
+  }
+}
 
 for (const lang of languages) {
   if (!messages[lang] || typeof messages[lang] !== 'object') fail(`${lang} 字典不存在`);
@@ -146,6 +161,9 @@ const discoveryBox = { window: {} }; vm.runInNewContext(discoverySource, discove
 const garageSource = fs.readFileSync(path.join(root, 'train-garage.js'), 'utf8');
 const literalKeys = [...indexSource.matchAll(/\bt\(\s*(['"])((?:\\.|(?!\1).)*)\1/g)].map(match => match[2]);
 literalKeys.push(...[...busTransferSource.matchAll(/\btr\(\s*(['"])((?:\\.|(?!\1).)*)\1/g)].map(match => match[2]));
+// 沿線小故事：tr('…') 字面鍵＋「更多」→「語言」兩列的標題／說明與語言名（經 tr(def.title)／tr(LANG_LABEL[l]) 查表，掃不到字面）。
+literalKeys.push(...[...railStoriesUiSource.matchAll(/\btr\(\s*(['"])((?:\\.|(?!\1).)*)\1/g)].map(match => match[2]));
+literalKeys.push('朗讀的語言', '沿線小故事念哪一種語言。', '字幕的語言', '播放時字幕用哪一種語言。故事卡照上面的介面語言。', '中文', '英文', '日文', '韓文');
 literalKeys.push(...[...discoverySource.matchAll(/\b(?:t|tx)\(\s*(['"])((?:\\.|(?!\1).)*)\1/g)].map(m => m[2]));
 literalKeys.push(...discoveryBox.window.RailDiscovery.scenes.flatMap(s => [s.title, s.note]));
 // 立體設定與編組說明同樣是首頁文案，不能因為移到獨立模組而漏查。

@@ -206,8 +206,95 @@ check('補通過站：兩個停靠站之間照里程內插', () => {
   eq(back.names, ['D', 'C', 'B']); eq(back.arrSec, [0, 100, 300]);
 });
 
+// ── 一之二、英日韓與朗讀／字幕的語言（2026-11-29 網站跟上 App 2.1.1；照 App RailStoryRulesTest 的多語案例） ──
+const tr = (lang, entries) => ({ lang, stories: Object.fromEntries(Object.entries(entries).map(([k, [title, story]]) => [k, { title, story, say: 'x' }])) });
+const stationNames = (sys, name, lang) => {
+  const v = { 大溪: 'Daxi', 外澳: "Wai'ao", 頭城: 'Toucheng' }[name];
+  return v ? (lang === 'ja' ? name + '駅' : v) : '';
+};
+check('語言：介面→故事語言、各語言預設聲音', () => {
+  eq(['zh-TW', 'en', 'ja', 'ko'].map(R.storyLang), ['zh', 'en', 'ja', 'ko']);
+  eq(['zh', 'en', 'ja', 'ko'].map(R.defaultVoice), ['pulcherrima', 'sulafat', 'sadachbia', 'sulafat']);
+});
+check('朗讀的語言：沒選跟介面、選了固定、選回跟介面不存', () => {
+  eq(R.voiceLang('zh', null), 'zh'); eq(R.voiceLang('zh', 'ja'), 'ja'); eq(R.voiceLang('en', 'zh'), 'zh');
+  eq(R.voiceLang('zh', 'ko'), 'ko'); eq(R.voiceLang('en', 'fr'), 'en');
+  eq(R.voiceLangStored('ja', 'zh'), 'ja'); eq(R.voiceLangStored('zh', 'zh'), null); eq(R.voiceLangStored('fr', 'zh'), null);
+  // 中文故事配日文的聲音：資料夾換語言，檔名照中文那一則（方向版也一樣）
+  const b = R.parseBook([item('t', ['外澳', '大溪']), item('s', ['大溪'])], dirs({ t: turtle }));
+  const ps = Object.fromEntries(route(b).passes.map(p => [p.story.id, p]));
+  eq(R.voiceUrl(ps.t, null, 'ja'), 'https://tiles.railisland.tw/rail-stories/voice/ja_sadachbia/t_down.m4a');
+  eq(R.voiceUrl(ps.s, null, 'en'), 'https://tiles.railisland.tw/rail-stories/voice/en_sulafat/s.m4a');
+  eq(R.voiceUrl(ps.s, null, null, 'leda'), 'https://tiles.railisland.tw/rail-stories/voice/zh_leda/s.m4a');
+  eq(R.voiceUrl(ps.s, 'http://localhost:58462/'), 'http://localhost:58462/zh_pulcherrima/s.m4a', '除錯的根網址後面照樣接聲音資料夾');
+});
+check('英文那份：名稱、故事、線名、分類、地點、標籤都換、沒有介紹', () => {
+  const en = tr('en', { t: ['Turtle Island', 'First sentence. Second one!'], t_up: ['Turtle Island', 'Up version.'],
+    t_down: ['Turtle Island', 'Down version.'], s: ['Daxi', 'A station.'] });
+  const b = R.parseBook([item('t', ['外澳', '大溪']), item('s', ['大溪'], '要下車')], dirs({ t: turtle }), en, stationNames);
+  eq(b.lang, 'en'); eq(b.untranslated, []);
+  const t = b.story('t');
+  eq(t.name, 'Turtle Island'); eq(t.intro, ''); eq(t.story, 'First sentence. Second one!'); eq(t.lineName, 'Yilan Line');
+  eq(t.category, 'Station'); eq(t.visibleLabel, 'Visible from the train'); eq(t.place, "between Wai'ao and Daxi");
+  eq(t.placeLine, "Yilan Line · between Wai'ao and Daxi");
+  eq(b.story('s').visibleLabel, 'Get off to see'); eq(b.story('s').rank, 3, '可見度照原字判，不看翻過的字');
+  const ps = Object.fromEntries(route(b).passes.map(p => [p.story.id, p]));
+  eq(ps.t.text, 'Down version.'); eq(ps.t.tag, "Daxi–Wai'ao · Visible on the left"); eq(ps.t.seen, 'Visible on the left');
+  eq(ps.t.placeLine, "Yilan Line · between Daxi and Wai'ao");
+  eq(R.playPages(ps.t), ['Turtle Island', 'Down version.'], '沒有介紹那一頁');
+  eq(R.voiceUrl(ps.t), 'https://tiles.railisland.tw/rail-stories/voice/en_sulafat/t_down.m4a');
+  eq(ps.s.tag, 'Daxi · Get off to see');
+});
+check('日文那份：線名照表、地點用「間」、字幕在「、」與句點分頁', () => {
+  const ja = tr('ja', { t: ['亀山島', '一文目です。二文目、です。'], t_up: ['亀山島', '上り。'], t_down: ['亀山島', '下り。'], s: ['大渓駅', '駅です。'] });
+  const j = R.parseBook([item('t', ['外澳', '大溪']), item('s', ['大溪'])], dirs({ t: turtle }), ja, stationNames);
+  eq(j.story('t').lineName, '宜蘭線'); eq(j.story('t').place, '外澳駅–大溪駅間');
+  eq(route(j).passes.find(p => p.story.id === 't').tag, '大溪駅–外澳駅・左側に見える');
+  eq(R.playPages({ story: j.story('t'), text: j.story('t').story, direction: null }), ['亀山島', '一文目です。', '二文目、です。']);
+});
+check('字幕的語言：換成那份的同一則、方向版照音檔名對、缺稿用原本那一則', () => {
+  eq(R.captionLang('zh', 'en'), 'en'); eq(R.captionLang('ja', 'ko'), 'ko'); eq(R.captionLang('ja', 'fr'), 'ja');
+  eq(R.captionLangStored('zh', 'zh'), null); eq(R.captionLangStored('ja', 'zh'), 'ja');
+  const items = [item('t', ['外澳', '大溪']), item('s', ['大溪']), item('u', ['大溪'])];
+  const zh = R.parseBook(items, dirs({ t: turtle }));
+  const en = R.parseBook(items, dirs({ t: turtle }), tr('en', { t: ['Turtle Island', 'Generic.'], t_up: ['Turtle Island', 'Up.'],
+    t_down: ['Turtle Island', 'Down version.'], s: ['Daxi', 'A station.'] }), stationNames);
+  const ps = Object.fromEntries(route(zh).passes.map(p => [p.story.id, p]));
+  const south = R.captionPass(ps.t, en);
+  eq(south.story.lang, 'en'); eq(south.direction.audio, 't_down'); eq(south.text, 'Down version.');
+  eq(south.tag, "Daxi–Wai'ao · Visible on the left"); eq(south.enterSec, ps.t.enterSec);
+  eq(R.voicePages(south), ['Turtle Island', 'Down version.']);
+  eq(R.captionPass(ps.s, en).text, 'A station.');
+  ok(R.captionPass(ps.u, en) === ps.u, '英文稿缺這一則＝中文原本那一則');
+  ok(R.captionPass(ps.s, null) === ps.s); ok(R.captionPass(ps.s, zh) === ps.s, '同一種語言不換');
+  const en2 = R.parseBook(items, dirs({ t: turtle }), tr('en', { t: ['Turtle Island', 'Generic.'], t_up: ['Turtle Island', 'Up.'] }), stationNames);
+  const g = R.captionPass(ps.t, en2); eq(g.direction, null); eq(g.text, 'Generic.');
+});
+check('缺翻譯：那一則不收、缺一個方向就整則用通用版；翻譯檔壞了整份不出', () => {
+  const en = tr('en', { t: ['Turtle Island', 'Generic.'], t_up: ['Turtle Island', 'Up.'] });
+  const b = R.parseBook([item('t', ['外澳', '大溪']), item('s', ['大溪'])], dirs({ t: turtle }), en, stationNames);
+  eq(b.story('s'), null); eq(b.story('t').directions, []); eq(b.untranslated.slice().sort(), ['s', 't_down']); eq(b.directionSkipped, []);
+  eq(R.parseBook([item('s', ['大溪'])], null, '{bad', stationNames), null);
+  eq(R.parseBook([item('s', ['大溪'])], null, { lang: 'fr', stories: {} }, stationNames), null);
+});
+check('英文字幕：照句子分頁、長句在逗號或空白切、接回去等於原文、不在 3.3 斷', () => {
+  const long = 'The island is about 10 kilometers off the coast, 3.3 kilometers long and 1.7 kilometers wide, with cliffs, hot springs, sea caves and a lake.';
+  const text = 'Mt. Ali rises high. ' + long + ' Done!';
+  const s = R.parseBook([item('s', ['大溪'])], null, tr('en', { s: ['Daxi', text] }), stationNames).story('s');
+  const pages = R.playPages({ story: s, text: s.story, direction: null });
+  eq(pages[0], 'Daxi'); eq(pages[1], 'Mt.', '縮寫後面有空白會斷成一頁（只切不改）');
+  eq(pages.slice(1).join(' '), text);
+  ok(pages.every(p => p.length <= 68), JSON.stringify(pages));
+  ok(!pages.some(p => p.endsWith('3.') || p.endsWith('1.')), JSON.stringify(pages));
+  eq(R.playPageMs('Short.', 'en'), 3500); eq(R.playPageMs('x'.repeat(60), 'en'), 1500 + 75 * 60);
+  eq(R.playPageMs('一'.repeat(20), 'zh'), R.playPageMs('一'.repeat(20)), '中文照舊');
+});
+
 // ── 二、網站自己的資料 ──
 const BOOK = R.parseBook(readJson('data/rail_stories.json'), readJson('data/rail_story_directions.json'));
+const CATALOG = readJson('i18n/stations.json');
+const TBOOK = Object.fromEntries(['en', 'ja', 'ko'].map(l => [l, R.parseBook(readJson('data/rail_stories.json'),
+  readJson('data/rail_story_directions.json'), readJson('data/rail_stories_' + l + '.json'), R.catalogNames(CATALOG))]));
 const LINE_FILES = { tra_sched: 'tra', thsr_sched: 'thsr_track', afr_sched: 'afr', mrt: 'trtc', krtc: 'krtc', ntalrt: 'ntalrt',
   ntdlrt: 'ntdlrt', sanying: 'sanying', tmrt: 'tmrt', tymc: 'tymc' };
 const LINES = Object.fromEntries(Object.entries(LINE_FILES).map(([sys, f]) => [sys, readJson('data/' + f + '.json').lines]));
@@ -303,13 +390,66 @@ check('高捷紅線：世運站分往岡山、往小港兩版', () => {
   eq([up.direction.label, down.direction.label].sort(), ['往小港', '往岡山'].sort());
 });
 
+check('資料：英日韓 344 則與 21 則方向版都有翻譯；英韓的字（名稱、地點、標籤、故事）沒有中文字', () => {
+  const han = /[㐀-鿿]/;
+  const zh = new Map(BOOK.stories.map(s => [s.id, s]));
+  for (const l of ['en', 'ja', 'ko']) {
+    const b = TBOOK[l];
+    ok(b, l + ' 解析失敗'); eq(b.lang, l); eq(b.stories.length, 344, l); eq(b.untranslated, [], l); eq(b.directionSkipped, [], l);
+    eq(b.stories.filter(s => s.directions.length).length, 21, l);
+    for (const s of b.stories) {
+      ok(s.intro === '' && s.story !== zh.get(s.id).story, l + ' ' + s.id + ' 不是翻譯稿');
+      eq(s.rank, zh.get(s.id).rank, l + ' ' + s.id);
+      ok(s.directions.every(d => zh.get(s.id).directions.some(z => z.audio === d.audio && z.story !== d.story)), l + ' ' + s.id + ' 方向版');
+    }
+    if (l === 'en' || l === 'ko') {
+      const leak = b.stories.flatMap(s => [s.name, s.story, s.lineName, s.place, s.placeLine, s.category, s.visibleLabel].concat(s.directions.map(d => d.story)))
+        .filter(v => han.test(v));
+      eq(leak.slice(0, 10), [], l + ' 裡有中文字（' + leak.length + '）');
+    }
+  }
+});
+check('資料：英日韓字幕頁接起來等於原文、每頁不超過上限', () => {
+  const pagesOf = s => R.playPages({ story: s, text: s.story, direction: null });
+  for (const [l, max] of [['en', 68], ['ko', 40]]) for (const s of TBOOK[l].stories) {
+    const pages = pagesOf(s);
+    eq(pages[0], s.name, l + ' ' + s.id);
+    eq(pages.slice(1).join(' '), s.story.split(/\s+/).join(' '), l + ' ' + s.id);
+    const over = pages.slice(1).filter(p => p.length > max);
+    eq(over, [], l + ' ' + s.id);
+  }
+  let longest = '';
+  for (const s of TBOOK.ja.stories) {
+    const pages = pagesOf(s);
+    eq(pages.join(''), s.name + s.story, 'ja ' + s.id);
+    for (const p of pages) if (p.length > longest.length) longest = p;
+  }
+  ok(longest.length <= 44, '日文最長的一頁 ' + longest.length + ' 字：' + longest);
+});
+check('4172 次英文：龜山島用南下版英文、地點與哪一側是英文、音檔是英文預設聲音', () => {
+  const tr0 = TRA.find(t => t.train === '4172');
+  const r = R.schedRoute(TBOOK.en, 'tra_sched', tr0.stops.map(s => s.name), tr0.stops.map(s => s.arrSec), tr0.stops.map(s => s.depSec), id => lineNames('tra_sched', id));
+  const t = r.passes.find(p => p.story.id === 'n-024');
+  eq(t.direction.label, '南下'); eq(t.tag, "Daxi–Wai'ao · Visible on the left"); eq(t.placeLine, "Yilan Line · between Daxi and Wai'ao");
+  ok(t.text.includes('left'), t.text);
+  eq(R.voiceUrl(t), 'https://tiles.railisland.tw/rail-stories/voice/en_sulafat/n-024_down.m4a');
+  // 中文介面、字幕選英文、朗讀選日文：字幕是英文那一則、音檔是日文資料夾的同一個檔名
+  const z = traRoute('4172').r.passes.find(p => p.story.id === 'n-024');
+  const cap = R.captionPass(z, TBOOK.en);
+  eq(cap.text, t.text); eq(cap.tag, t.tag);
+  eq(R.voiceUrl(z, null, 'ja'), 'https://tiles.railisland.tw/rail-stories/voice/ja_sadachbia/n-024_down.m4a');
+});
+
 // ── 三、網站有接上 ──
 const html = readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 check('index.html 載入 rail-stories.js', () => ok(html.includes('<script src="./rail-stories.js"></script>')));
 check('資料檔用 ./data/ 字面路徑（data_manifest 掃得到）', () => {
-  ok(html.includes("'./data/rail_stories.json'")); ok(html.includes("'./data/rail_story_directions.json'"));
-  const m = readJson('data/data_manifest.json'); ok(m['data/rail_stories.json'] && m['data/rail_story_directions.json'], 'data_manifest 沒有故事資料');
+  const files = ['rail_stories', 'rail_story_directions', 'rail_stories_en', 'rail_stories_ja', 'rail_stories_ko'].map(n => 'data/' + n + '.json');
+  for (const f of files) ok(html.includes("'./" + f + "'"), 'index.html 沒有 ' + f);
+  const m = readJson('data/data_manifest.json');
+  for (const f of files) ok(m[f], 'data_manifest 沒有 ' + f);
 });
+check('故事畫面的字典有載入', () => ok(html.includes('<script src="./i18n/rail-stories-translations.js"></script>')));
 check('App 打包清單有 rail-stories.js', () => ok(readFileSync(path.join(ROOT, 'app/scripts/prepare-web.mjs'), 'utf8').includes("'rail-stories.js'")));
 check('CSP 的 media-src 放行配音網域', () => {
   const line = readFileSync(path.join(ROOT, '_headers'), 'utf8').split('\n').find(l => l.includes('Content-Security-Policy')) || '';

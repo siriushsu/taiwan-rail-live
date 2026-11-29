@@ -160,7 +160,7 @@ async function desktop(browser, E) {
   // 車站看板那一列：挑一站有好幾則（開清單）、一站只有一則（同 App 直接開全文）
   const stns = await page.evaluate(() => {
     const S = window.RailStoriesUI._s, n = new Map();
-    for (const x of S.book.stories) if (x.system === 'tra_sched' && x.stations.length === 1) n.set(x.stations[0], (n.get(x.stations[0]) || 0) + 1);
+    for (const x of S.books.zh.stories) if (x.system === 'tra_sched' && x.stations.length === 1) n.set(x.stations[0], (n.get(x.stations[0]) || 0) + 1);
     const all = [...n.entries()];
     return { many: all.sort((a, b) => b[1] - a[1])[0], one: all.find(e => e[1] === 1) };
   });
@@ -252,20 +252,85 @@ async function mobileCase(browser, E, width) {
   await b.context.close();
 }
 
+// 英日韓介面（2026-11-29 起）：故事照介面語言的譯稿，配音照語言的預設聲音（同 App 2.1.1）。
+const HAN = /[㐀-鿿]/;
+const capLang = page => page.evaluate(() => { const S = window.RailStoriesUI._s, el = document.getElementById('storyCap');
+  return { name: el?.querySelector('.sc-name')?.textContent || '', text: el?.querySelector('.sc-text')?.textContent || '', lang: el?.lang || '',
+    cap: S.play?.cap?.story?.lang || null, story: S.play?.pass?.story?.id || null, src: S.audio ? (S.audio.currentSrc || S.audio.src) : '' }; });
 async function english(browser, E) {
-  const { context, page, errors } = await boot(browser, { width: 1440, height: 900, lang: 'en', storage: { 'trainmap-story-auto': '1' } });
+  for (const [lang, voice, script] of [['en', 'en_sulafat', /[A-Za-z]/], ['ja', 'ja_sadachbia', /[぀-ヿ]/], ['ko', 'ko_sulafat', /[가-힯]/]]) {
+    const { context, page, errors } = await boot(browser, { width: 1440, height: 900, lang, storage: { 'trainmap-story-invite': 'done', 'trainmap-story-auto': '1' } });
+    // 先開關一次「更多」＝真的使用者手勢，進故事路段時才會接配音
+    for (let i = 0; i < 2; i++) await page.locator('#toolsFab').click({ timeout: 5000 }).catch(() => {});
+    await followAt(page, '2173', T2173);
+    const tc = await page.waitForFunction(() => { const e = document.getElementById('tcStories'); return e && !e.hidden && e.textContent; }, null, { timeout: 30000 }).then(h => h.jsonValue(), () => '');
+    const got = await waitCap(page);
+    const c = await capLang(page);
+    const r = await page.evaluate(() => ({ row: (() => { const e = document.getElementById('storyRow'); return !!e && !e.hidden && e.textContent; })(),
+      help: HELP_GROUPS.flatMap(g => g.secs).filter(helpSecOk).some(s => s.key === 'stories'), books: Object.keys(window.RailStoriesUI._s.books) }));
+    const inLang = t => !!t && script.test(t) && (lang === 'ja' || !HAN.test(t)); // 日文本來就有漢字：ja 看有沒有假名，en／ko 不准有漢字
+    ok(`${E} ${lang} 介面 車次卡列、字幕、觀看設定列、說明中心都有`, inLang(tc) && got && inLang(r.row) && r.help && r.books.includes(lang), { tc, row: r.row, help: r.help, books: r.books });
+    ok(`${E} ${lang} 字幕是${lang}譯稿`, c.cap === lang && c.lang === lang && inLang(c.name + c.text), c);
+    await shot(page, `${E}-${lang}-follow`);
+    const voiced = await page.waitForFunction(() => window.RailStoriesUI._s.play?.voice, null, { timeout: 20000 }).then(() => true, () => false);
+    const v = await capLang(page);
+    if (voiced) ok(`${E} ${lang} 配音用 ${voice}`, v.src.includes('/rail-stories/voice/' + voice + '/'), v.src);
+    else note(`${E} ${lang} 配音沒播起來（無視窗沒有音效裝置或連不到外網）；音檔網址`, v.src || '(還沒指定)');
+    await page.locator('#tcStories').click();
+    const list = await page.evaluate(() => { const p = document.getElementById('storyPanel'); return { open: !p.hidden, title: p.querySelector('h3')?.textContent || '', n: p.querySelectorAll('.sp-li').length, text: p.textContent }; });
+    const han = lang === 'ja' ? [] : [...new Set(list.text.match(/[㐀-鿿]+/g) || [])].slice(0, 8);
+    ok(`${E} ${lang} 沿途清單 71 則、${lang === 'ja' ? '標題是日文' : '沒有中文'}`, list.open && list.n === 71 && inLang(list.title) && han.length === 0, { title: list.title, n: list.n, han });
+    await shot(page, `${E}-${lang}-list`);
+    await page.locator('#storyPanel .sp-li').first().click();
+    const card = await page.evaluate(() => { const p = document.getElementById('storyPanel'); return { name: p.querySelector('.sp-name')?.textContent || '', text: p.querySelector('.sp-text')?.textContent || '', src: p.querySelectorAll('.sp-src a').length, foot: p.querySelector('.sp-foot')?.textContent || '' }; });
+    ok(`${E} ${lang} 故事卡全文是譯稿、出處還在`, inLang(card.name + card.text + card.foot) && card.src > 0, { name: card.name, len: card.text.length, src: card.src, foot: card.foot });
+    await shot(page, `${E}-${lang}-card`);
+    ok(`${E} ${lang} 介面 沒有 pageerror`, errors.length === 0, errors.slice(0, 3));
+    await context.close();
+  }
+}
+
+// 朗讀與字幕的語言跟介面分開（同 App 2.1.1）：中文介面、念日文、字幕英文；再從「更多」那兩列改。
+async function langs(browser, E, width = 1440) {
+  const mobile = width < 768;
+  const { context, page, errors } = await boot(browser, { width, height: mobile ? 812 : 900, mobile,
+    storage: { 'trainmap-story-invite': 'done', 'trainmap-story-auto': '1', 'trainmap-story-voice-lang': 'ja', 'trainmap-story-caption-lang': 'en' } });
   await followAt(page, '2173', T2173);
-  await page.waitForTimeout(3000);
-  const r = await page.evaluate(() => ({
-    tc: !document.getElementById('tcStories').hidden, row: (() => { const e = document.getElementById('storyRow'); return !!e && !e.hidden; })(),
-    cap: (() => { const e = document.getElementById('storyCap'); return !!e && !e.hidden; })(), book: !!window.RailStoriesUI._s.book,
-    help: HELP_GROUPS.flatMap(g => g.secs).filter(helpSecOk).some(s => s.key === 'stories'),
-    storyReq: performance.getEntriesByType('resource').some(x => /rail_stories|rail_story_directions/.test(x.name)),
-  }));
-  ok(`${E} 英文介面 不出現任何故事入口、不載故事資料、說明中心不列`, !r.tc && !r.row && !r.cap && !r.book && !r.help && !r.storyReq, r);
-  const zhHelp = await page.evaluate(() => { const was = I18N_LANG; I18N_LANG = 'zh-TW'; const v = HELP_GROUPS.flatMap(g => g.secs).filter(helpSecOk).some(s => s.key === 'stories'); I18N_LANG = was; return v; });
-  ok(`${E} 中文介面 說明中心有「沿線小故事」`, zhHelp, zhHelp);
-  ok(`${E} 英文介面 沒有 pageerror`, errors.length === 0, errors.slice(0, 3));
+  await waitCap(page);
+  const c1 = await capLang(page);
+  const tc = await page.evaluate(() => document.getElementById('tcStories')?.textContent || '');
+  ok(`${E} ${width}px 中文介面＋英文字幕：字幕英文、車次卡列照中文`, c1.cap === 'en' && /[A-Za-z]/.test(c1.text) && !HAN.test(c1.name + c1.text) && /沿途故事/.test(tc), { c1, tc });
+  // 「更多」面板那兩列
+  await page.evaluate(() => document.getElementById('toolsFab').click());
+  await page.waitForTimeout(600);
+  const rows = await page.evaluate(() => [...document.querySelectorAll('.story-lang-row')].map(r => { const b = r.getBoundingClientRect(), seg = r.querySelector('.seg').getBoundingClientRect();
+    return { id: r.id, hidden: r.hidden, after: r.previousElementSibling?.dataset?.act || r.previousElementSibling?.id, title: r.querySelector('b')?.textContent, on: r.querySelector('button.on')?.dataset.storyLang,
+      labels: [...r.querySelectorAll('button')].map(x => x.textContent).join('/'), w: Math.round(b.width), segRight: Math.round(seg.right), rowRight: Math.round(b.right), h: Math.round(b.height) }; }));
+  const overflow = await page.evaluate(() => { const m = document.getElementById('moreSheet'); return m.scrollWidth - m.clientWidth; });
+  ok(`${E} ${width}px 「更多」→「語言」下面兩列：朗讀＝日文、字幕＝英文，按鈕不超出列`, rows.length === 2 && rows[0].after === 'language' && rows[1].after === 'storyVoiceLangRow'
+    && rows[0].on === 'ja' && rows[1].on === 'en' && rows.every(r => !r.hidden && r.labels === '中文/英文/日文/韓文' && r.segRight <= r.rowRight) && overflow <= 0, { rows, overflow });
+  await page.evaluate(() => document.getElementById('storyVoiceLangRow').scrollIntoView({ block: 'center' }));
+  await shot(page, `${E}-m${width}-more-langs`);
+  // 字幕改韓文：正在播的這一則照韓文從頭
+  await page.locator('#storyCaptionLangRow button[data-story-lang="ko"]').click();
+  await page.waitForTimeout(1500);
+  const c2 = await capLang(page);
+  ok(`${E} ${width}px 字幕改韓文 → 同一則改韓文從頭、存進設定`, c2.cap === 'ko' && c2.story === c1.story && /[가-힯]/.test(c2.text)
+    && await page.evaluate(() => localStorage.getItem('trainmap-story-caption-lang')) === 'ko', c2);
+  // 字幕改回中文（跟介面一樣）：鍵刪掉、之後跟著介面走
+  await page.locator('#storyCaptionLangRow button[data-story-lang="zh"]').click();
+  await page.waitForTimeout(1500);
+  const c3 = await capLang(page), k3 = await page.evaluate(() => localStorage.getItem('trainmap-story-caption-lang'));
+  ok(`${E} ${width}px 字幕選回中文 → 鍵刪掉、字幕中文`, c3.cap === 'zh' && k3 === null && HAN.test(c3.text), { c3, k3 });
+  // 朗讀：點這一下也是使用者手勢，從頭接配音
+  await page.locator('#storyVoiceLangRow button[data-story-lang="en"]').click();
+  const voiced = await page.waitForFunction(() => window.RailStoriesUI._s.play?.voice, null, { timeout: 20000 }).then(() => true, () => false);
+  const c4 = await capLang(page), k4 = await page.evaluate(() => localStorage.getItem('trainmap-story-voice-lang'));
+  ok(`${E} ${width}px 朗讀改英文 → 存進設定、字幕維持中文`, k4 === 'en' && c4.cap === 'zh', { k4, cap: c4.cap });
+  if (voiced) ok(`${E} ${width}px 朗讀英文用 en_sulafat、字幕中文`, c4.src.includes('/en_sulafat/') && c4.cap === 'zh', c4.src);
+  else note(`${E} ${width}px 配音沒播起來（無視窗沒有音效裝置或連不到外網）；音檔網址`, c4.src || '(還沒指定)');
+  await shot(page, `${E}-m${width}-voice-en-cap-zh`);
+  ok(`${E} ${width}px 語言分開 沒有 pageerror`, errors.length === 0, errors.slice(0, 3));
   await context.close();
 }
 
@@ -303,7 +368,7 @@ async function metro(browser, E) {
       const seenDest = new Set();
       for (const tr of live) {
         const info = freqTrainInfoAt(ln, tr, state.simSec);
-        if (!info || !info.termName || !info.nextName || seenDest.has(info.termName)) continue; // 停在端點、還沒有終點資訊的班次不挑
+        if (!info || !info.termName || !info.nextName || info.nextName === info.termName || seenDest.has(info.termName)) continue; // 停在端點、還沒有終點資訊、下一站就是終點（沿途已經沒有故事）的班次不挑
         seenDest.add(info.termName);
         setFreqFollow({ ln, tr });
         await new Promise(r => setTimeout(r, 2600));
@@ -337,7 +402,7 @@ for (const [E, launch] of engines) {
   const browser = await launch();
   try {
     for (const [label, fn] of [['desktop', () => desktop(browser, E)], ['ambient', () => desktopAmbient(browser, E)],
-      ...[360, 375, 414, 768].map(w => [`m${w}`, () => mobileCase(browser, E, w)]), ['english', () => english(browser, E)], ['directions', () => directions(browser, E)], ['metro', () => metro(browser, E)]]
+      ...[360, 375, 414, 768].map(w => [`m${w}`, () => mobileCase(browser, E, w)]), ['english', () => english(browser, E)], ['langs', () => langs(browser, E)], ['langs375', () => langs(browser, E, 375)], ['directions', () => directions(browser, E)], ['metro', () => metro(browser, E)]]
       .filter(([label]) => !opt('--case') || opt('--case').split(',').includes(label))) {
       try { await fn(); } catch (e) { ok(`${E} ${label} 跑完沒有拋例外`, false, String(e && e.message || e).slice(0, 300)); }
     }

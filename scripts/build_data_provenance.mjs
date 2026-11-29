@@ -43,6 +43,9 @@ export const GEOMETRY_SOURCE = {
   'data/rail_crossing_levels.json': 'OSM',
   'data/rail_stories.json': 'STORY',           // 沿線小故事:各則 lat/lon 來源不一(見 BASIS.STORY);網站只用 nearStations 綁站,不拿座標畫位置
   'data/rail_story_directions.json': null,     // 分方向的字與音檔名,不含座標
+  'data/rail_stories_en.json': null,           // 沿線小故事英日韓譯稿:只有標題與內文,不含座標
+  'data/rail_stories_ja.json': null,
+  'data/rail_stories_ko.json': null,
   'data/sanying.json': 'OSM',                  // 車站座標仍取自 OSM;路線幾何 2026-09-27 起改用 TDX(NTMC_Shape 的 LB),見 build_tdx.mjs 的 SANYING 段
   'data/sanying_times.json': null,
   'data/station_transfers.json': null,         // 輸出只有站名/距離,不含座標(距離由 data/tdx/*_Station.json 算)
@@ -100,6 +103,12 @@ export const HAND = {
     '沿線小故事 344 則,與 App 同一份(shared/rail-stories/rail_stories.json,2026-11-26 逐 byte 比對相同);每則出處列在該則的 sources 欄(網址與標題),座標見 GEOMETRY_SOURCE 的 STORY',
   'data/rail_story_directions.json':
     '沿線小故事的分方向版本(21 則),與 App 同一份(shared/rail-stories/rail_story_directions.json,2026-11-26 逐 byte 比對相同);欄位意義見檔內「說明」,故事出處同 data/rail_stories.json 對應 id 的 sources',
+  'data/rail_stories_en.json':
+    '沿線小故事的英文譯稿(344 則與分方向版本,鍵是故事 id 或分方向音檔名),與 App 同一份(shared/rail-stories/rail_stories_en.json,2026-11-29 逐 byte 比對相同);由中文原稿翻譯,出處同 data/rail_stories.json 對應 id 的 sources',
+  'data/rail_stories_ja.json':
+    '沿線小故事的日文譯稿(344 則與分方向版本,鍵是故事 id 或分方向音檔名),與 App 同一份(shared/rail-stories/rail_stories_ja.json,2026-11-29 逐 byte 比對相同);由中文原稿翻譯,出處同 data/rail_stories.json 對應 id 的 sources',
+  'data/rail_stories_ko.json':
+    '沿線小故事的韓文譯稿(344 則與分方向版本,鍵是故事 id 或分方向音檔名),與 App 同一份(shared/rail-stories/rail_stories_ko.json,2026-11-29 逐 byte 比對相同);由中文原稿翻譯,出處同 data/rail_stories.json 對應 id 的 sources',
   'data/station_transfers.json':
     '由 data/tdx/*_Station.json 與 *_StationOfLine.json 逐系統彙整(檔內 sourceSystems 列出 12 個系統的實際輸入檔);轉乘判定為站名正規化後 haversine < 450 公尺(檔內 criteria)',
   'data/tra_station_class.json':

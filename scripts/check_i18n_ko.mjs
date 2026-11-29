@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const box = { window: {} };
 vm.createContext(box);
-for (const file of ['translations', 'content-translations', 'bus-transfer-translations', 'ko-translations', 'legal-translations', 'ko-legal-translations']) {
+for (const file of ['translations', 'content-translations', 'bus-transfer-translations', 'ko-translations', 'rail-stories-translations', 'legal-translations', 'ko-legal-translations']) {
   vm.runInContext(fs.readFileSync(path.join(root, 'i18n', file + '.js'), 'utf8'), box);
 }
 const { en, ko } = box.window.RAIL_I18N_MESSAGES;

@@ -127,6 +127,33 @@
    "coordinateBasis": "未載明(各則座標分別查自維基百科條目、OpenStreetMap 或官方網頁,查不到的填 null)",
    "checksum": "56e4d28fbe79e93e78671a5131d3709d"
   },
+  "data/rail_stories_en.json": {
+   "sourceDescription": "沿線小故事的英文譯稿(344 則與分方向版本,鍵是故事 id 或分方向音檔名),與 App 同一份(shared/rail-stories/rail_stories_en.json,2026-11-29 逐 byte 比對相同);由中文原稿翻譯,出處同 data/rail_stories.json 對應 id 的 sources",
+   "sourceField": null,
+   "effectiveDate": null,
+   "effectiveDateField": null,
+   "geometrySource": null,
+   "coordinateBasis": null,
+   "checksum": "897242d067613fa5b277792576d559e2"
+  },
+  "data/rail_stories_ja.json": {
+   "sourceDescription": "沿線小故事的日文譯稿(344 則與分方向版本,鍵是故事 id 或分方向音檔名),與 App 同一份(shared/rail-stories/rail_stories_ja.json,2026-11-29 逐 byte 比對相同);由中文原稿翻譯,出處同 data/rail_stories.json 對應 id 的 sources",
+   "sourceField": null,
+   "effectiveDate": null,
+   "effectiveDateField": null,
+   "geometrySource": null,
+   "coordinateBasis": null,
+   "checksum": "1cd6cc80ca1854cd621b03dba30115cc"
+  },
+  "data/rail_stories_ko.json": {
+   "sourceDescription": "沿線小故事的韓文譯稿(344 則與分方向版本,鍵是故事 id 或分方向音檔名),與 App 同一份(shared/rail-stories/rail_stories_ko.json,2026-11-29 逐 byte 比對相同);由中文原稿翻譯,出處同 data/rail_stories.json 對應 id 的 sources",
+   "sourceField": null,
+   "effectiveDate": null,
+   "effectiveDateField": null,
+   "geometrySource": null,
+   "coordinateBasis": null,
+   "checksum": "37e74657fb987ca4729c9b9fa75d5a34"
+  },
   "data/rail_story_directions.json": {
    "sourceDescription": "沿線小故事的分方向版本(21 則),與 App 同一份(shared/rail-stories/rail_story_directions.json,2026-11-26 逐 byte 比對相同);欄位意義見檔內「說明」,故事出處同 data/rail_stories.json 對應 id 的 sources",
    "sourceField": null,

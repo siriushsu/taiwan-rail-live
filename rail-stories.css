@@ -96,3 +96,10 @@
 /* ── 觀看設定「畫面」那一列 ── */
 #storyRow .sr-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; text-align: left; }
 #storyRow .sr-copy small { font-size: calc(11.5px * var(--uis, 1)); line-height: 1.5; color: var(--muted); font-weight: 400; }
+
+/* ── 「更多」→「語言」下面兩列：朗讀的語言、字幕的語言（說明在上、四顆語言鈕；放不下就整排掉到下一行） ── */
+:is(.more-sheet, .view-panel) .ms-row.story-lang-row { flex-wrap: wrap; row-gap: 8px; cursor: default; }
+.story-lang-row .sr-copy { flex: 1 1 170px; display: flex; flex-direction: column; gap: 3px; min-width: 0; text-align: left; }
+.story-lang-row .sr-copy small { font-size: calc(11.5px * var(--uis, 1)); line-height: 1.5; color: var(--muted); font-weight: 400; }
+.story-lang-row .seg { flex: none; margin-left: auto; }
+.story-lang-row .seg button { padding: 4px 10px; }

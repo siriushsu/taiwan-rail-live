@@ -14,6 +14,145 @@
   const VOICE_DEFAULT = 'zh_pulcherrima';
   /** 播放時一頁最多幾個字。 */
   const PLAY_PAGE_MAX = 34;
+  /** 英文一頁最多幾個字母（約兩行；中日文一個字大約是兩個字母寬）。 */
+  const PLAY_PAGE_MAX_EN = 68;
+  /** 韓文一頁最多幾個字（含空白；諺文一個字約跟中文一樣寬）。 */
+  const PLAY_PAGE_MAX_KO = 40;
+
+  // ── 語言（2026-11-29 網站跟上 App 2.1.1：英日韓介面也出故事；朗讀與字幕的語言各自可選，跟介面分開） ──
+  // 照 App railcore RailStoryRules.kt（storyLang／voiceLang／captionLang／captionPass）與 RailStory.kt（StoryLabels）移植。
+
+  /** 有故事稿與配音的語言（原稿＋data/rail_stories_<en|ja|ko>.json；R2 上 <語言>_<聲音> 資料夾）。 */
+  const LANGS = ['zh', 'en', 'ja', 'ko'];
+  /** 故事用哪一種語言：中文介面＝zh，日文＝ja，韓文＝ko，其餘＝en。[ui]＝介面語言（I18N_LANG）。 */
+  const storyLang = ui => (ui === 'zh-TW' ? 'zh' : ui === 'ja' ? 'ja' : ui === 'ko' ? 'ko' : 'en');
+  /** 各語言的預設聲音（同 App defaultVoice；網站沒有通行證換聲音，一律用預設）。 */
+  const defaultVoice = lang => (lang === 'en' || lang === 'ko' ? 'sulafat' : lang === 'ja' ? 'sadachbia' : 'pulcherrima');
+  /** 念哪一種語言／字幕用哪一種語言：存的值是有的語言就照它，否則跟著故事的語言（介面）。 */
+  const pickLang = (story, raw) => (LANGS.includes(raw) ? raw : story);
+  /** 設定選了 [pick] 要存的值：跟故事的語言一樣＝null（不存，之後跟著介面走）。 */
+  const storedLang = (pick, story) => (pick !== story && LANGS.includes(pick) ? pick : null);
+
+  const SIDE_EN = { '右側': 'on the right', '左側': 'on the left', '右前方': 'ahead on the right', '左前方': 'ahead on the left',
+    '右後方': 'behind on the right', '左後方': 'behind on the left' };
+  const SIDE_KO = { '右側': '오른쪽', '左側': '왼쪽', '右前方': '오른쪽 앞', '左前方': '왼쪽 앞', '右後方': '오른쪽 뒤', '左後方': '왼쪽 뒤' };
+  /** 看得到與否：[英, 日, 韓]，照 rank（0 看得到、1 部分、2 不確定、3 要下車）。 */
+  const VIS_TEXT = [
+    ['Visible from the train', '車窓から見える', '열차에서 보여요'],
+    ['Visible on parts of the route', '一部区間で見える', '일부 구간에서 보여요'],
+    ['May not be visible', '見えるか不明', '보이지 않을 수도 있어요'],
+    ['Get off to see', '下車して見る', '내려서 봐야 해요'],
+  ];
+  const CATEGORY = {
+    '車站': ['Station', '駅', '역'], '自然地景': ['Scenery', '自然景観', '자연 경관'],
+    '建築古蹟': ['Historic building', '歴史的建造物', '역사 건축물'],
+    '鐵道設施': ['Railway structure', '鉄道施設', '철도 시설'], '產業遺址': ['Industrial heritage', '産業遺産', '산업 유산'],
+    '聚落老街': ['Old town', '集落・老街', '마을·옛 거리'], '其他': ['Other', 'その他', '기타'],
+    '橋樑': ['Bridge', '橋梁', '다리'], '隧道': ['Tunnel', 'トンネル', '터널'], '宗教': ['Religious site', '宗教', '종교'],
+  };
+  /** 多語站名表沒有的三站（帶括號的站名、號誌站）：寫法照翻譯稿（同 App STATION_FIX）。 */
+  const STATION_FIX = {
+    en: { '左營(舊城)': 'Zuoying (Jiucheng)', '新城 (太魯閣)': 'Xincheng (Taroko)', '枋野': 'Fangye' },
+    ja: { '左營(舊城)': '左営（旧城）', '新城 (太魯閣)': '新城（太魯閣）', '枋野': '枋野' },
+    ko: { '左營(舊城)': '쭤잉(주청)', '新城 (太魯閣)': '신청(타이루거)', '枋野': '팡예' },
+  };
+  /** 故事用到的線（系統｜線 id → [英, 日, 韓]），同 App StoryLabels.LINES。沒列到的用中文。 */
+  const LINES = {
+    'tra_sched|縱貫線北段': ['Western Line (North)', '縦貫線北段', '종관선 북부'],
+    'tra_sched|縱貫線南段': ['Western Line (South)', '縦貫線南段', '종관선 남부'],
+    'tra_sched|山線': ['Mountain Line', '山線', '산선'],
+    'tra_sched|海線': ['Coast Line', '海線', '해선'],
+    'tra_sched|宜蘭線': ['Yilan Line', '宜蘭線', '이란선'],
+    'tra_sched|北迴線': ['North-Link Line', '北廻線', '북회선'],
+    'tra_sched|臺東線': ['Taitung Line', '台東線', '타이둥선'],
+    'tra_sched|南迴線': ['South-Link Line', '南廻線', '남회선'],
+    'tra_sched|屏東線': ['Pingtung Line', '屏東線', '핑둥선'],
+    'tra_sched|PINGXI': ['Pingxi Line', '平渓線', '핑시선'],
+    'tra_sched|NEIWAN': ['Neiwan Line', '内湾線', '네이완선'],
+    'tra_sched|JIJI': ['Jiji Line', '集集線', '지지선'],
+    'tra_sched|SHENAO': ["Shen'ao Line", '深澳線', '선아오선'],
+    'tra_sched|SHALUN': ['Shalun Line', '沙崙線', '사룬선'],
+    'tra_sched|chengzhui': ['Chengzhui Line', '成追線', '청주이선'],
+    'thsr_sched|THSR': ['Taiwan High Speed Rail', '台湾高速鉄道', '대만 고속철도'],
+    'afr_sched|AFR_MAIN': ['Alishan Forest Railway Main Line', '阿里山森林鉄道 本線', '아리산 삼림철도 본선'],
+    'afr_sched|AFR_SHENMU': ['Alishan Forest Railway Shenmu Line', '阿里山森林鉄道 神木線', '아리산 삼림철도 선무선'],
+    'afr_sched|AFR_ZHAOPING': ['Alishan Forest Railway Zhaoping Line', '阿里山森林鉄道 沼平線', '아리산 삼림철도 자오핑선'],
+    'afr_sched|AFR_ZHUSHAN': ['Alishan Forest Railway Zhushan Line', '阿里山森林鉄道 祝山線', '아리산 삼림철도 주산선'],
+    'mrt|BL': ['Taipei Metro Bannan Line', '台北メトロ 板南線', '타이베이 메트로 반난선'],
+    'mrt|BR': ['Taipei Metro Wenhu Line', '台北メトロ 文湖線', '타이베이 메트로 원후선'],
+    'mrt|G': ['Taipei Metro Songshan-Xindian Line', '台北メトロ 松山新店線', '타이베이 메트로 쑹산신뎬선'],
+    'mrt|G_XBT': ['Taipei Metro Xiaobitan Branch', '台北メトロ 小碧潭支線', '타이베이 메트로 샤오비탄 지선'],
+    'mrt|O_XINZHUANG': ['Taipei Metro Zhonghe-Xinlu Line', '台北メトロ 中和新蘆線', '타이베이 메트로 중허신루선'],
+    'mrt|R': ['Taipei Metro Tamsui-Xinyi Line', '台北メトロ 淡水信義線', '타이베이 메트로 단수이신이선'],
+    'mrt|R_XBT': ['Taipei Metro Xinbeitou Branch', '台北メトロ 新北投支線', '타이베이 메트로 신베이터우 지선'],
+    'mrt|Y': ['Taipei Metro Circular Line', '台北メトロ 環状線', '타이베이 메트로 순환선'],
+    'krtc|C': ['Kaohsiung Metro Circular Light Rail', '高雄メトロ ライトレール環状線', '가오슝 메트로 순환 경전철'],
+    'krtc|KO': ['Kaohsiung Metro Orange Line', '高雄メトロ オレンジ線', '가오슝 메트로 오렌지라인'],
+    'krtc|KR': ['Kaohsiung Metro Red Line', '高雄メトロ レッドライン', '가오슝 메트로 레드라인'],
+    'ntalrt|K': ['Ankeng Light Rail', '安坑ライトレール', '안컹 경전철'],
+    'ntdlrt|V': ['Danhai Light Rail Green Mountain Line', '淡海ライトレール 緑山線', '단하이 경전철 그린마운틴선'],
+    'ntdlrt|VB': ['Danhai Light Rail Blue Coast Line', '淡海ライトレール 藍海線', '단하이 경전철 블루코스트선'],
+    'sanying|LB': ['Sanying Line', '三鶯線', '싼잉선'],
+    'tmrt|TG': ['Taichung Metro Green Line', '台中メトロ 緑線', '타이중 메트로 그린선'],
+    'tymc|A': ['Taoyuan Airport MRT', '桃園空港MRT', '타오위안 공항 MRT'],
+  };
+
+  /**
+   * 故事畫面上的地點與標籤字。中文＝原字（組出來的字跟多語化之前逐字相同）；英日韓：站名問 [names]（主程式的多語站名表），其餘用上面的表。
+   * [names]＝(系統, 中文站名, 語言) → 譯名；查不到回空字串＝顯示中文原名。
+   */
+  function makeLabels(lang, names) {
+    const zh = lang === 'zh';
+    const pick = t => (lang === 'en' ? t[0] : lang === 'ja' ? t[1] : t[2]);
+    const station = (sys, name) => {
+      if (zh) return name;
+      const fix = STATION_FIX[lang] && STATION_FIX[lang][name];
+      if (fix) return fix;
+      let v = '';
+      try { v = names ? names(sys, name, lang) : ''; } catch (e) {}
+      return str(v) || name;
+    };
+    const span = (sys, a, b) => station(sys, a) + '–' + station(sys, b);
+    return {
+      lang,
+      /** 地點與標籤中間的點（英韓：字中間有空白）。 */
+      dot: lang === 'en' || lang === 'ko' ? ' · ' : '・',
+      station, span,
+      /** 「大溪–外澳之間」／「between Daxi and Wai'ao」／「大渓–外澳間」／「… 사이」。 */
+      between: (sys, a, b) => (zh ? a + '–' + b + '之間' : lang === 'en' ? 'between ' + station(sys, a) + ' and ' + station(sys, b)
+        : lang === 'ja' ? span(sys, a, b) + '間' : span(sys, a, b) + ' 사이'),
+      visible: (rank, raw) => (zh ? raw : pick(VIS_TEXT[rank])),
+      /** 方向版的哪一側：「右側看得到」／「Visible on the right」／「右側に見える」／「오른쪽에서 보여요」。 */
+      side: s => (zh ? s + '看得到' : lang === 'en' ? 'Visible ' + (SIDE_EN[s] || 'from the train')
+        : lang === 'ja' ? s + 'に見える' : SIDE_KO[s] ? SIDE_KO[s] + '에서 보여요' : pick(VIS_TEXT[0])),
+      category: raw => (zh || !CATEGORY[raw] ? raw : pick(CATEGORY[raw])),
+      lineName: (sys, lineId, zhName) => (zh || !LINES[sys + '|' + lineId] ? zhName : pick(LINES[sys + '|' + lineId])),
+    };
+  }
+  const ZH_LABELS = makeLabels('zh', null);
+
+  /**
+   * 主程式的多語站名表（i18n/stations.json，載入後是 I18N_CATALOG）→ parseBook 要的 [names]。
+   * 查法同 index.html 的 i18nCatalogValue：先照原字、再把「台／臺」當成同一個字比；韓文缺稿用英文；底線分支名寫成括號。
+   * [catalog] 可以是函式（每次查的時候才取，站名表晚到也查得到）。
+   */
+  function catalogNames(catalog) {
+    const norm = s => String(s || '').trim().replace(/[台臺]/g, '臺');
+    const cache = new Map();
+    return (sys, name, lang) => {
+      const c = typeof catalog === 'function' ? catalog() : catalog;
+      const rows = c && c.systems && c.systems[sys];
+      if (!rows) return '';
+      let row = rows[name];
+      if (!row) {
+        let idx = cache.get(rows);
+        if (!idx) { idx = new Map(Object.keys(rows).map(k => [norm(k), rows[k]])); cache.set(rows, idx); }
+        row = idx.get(norm(name));
+      }
+      const v = row ? (row[lang] != null ? row[lang] : lang === 'ko' ? row.en : null) : null;
+      return v ? String(v).replace(/_([^_]+)/g, ' ($1)').replace(/\s{2,}/g, ' ') : '';
+    };
+  }
 
   const str = v => (typeof v === 'string' && v.trim() ? v : null);
   const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -22,28 +161,46 @@
     try { return JSON.parse(v); } catch (e) { return undefined; }
   };
 
-  function makeStory(o, directions) {
+  /** [tr]＝翻譯稿的這一則 { title, story }（英日韓；中文＝null）：名稱與故事換成翻譯，介紹沒有翻（空字串）。 */
+  function makeStory(o, directions, labels, tr) {
+    const L = labels || ZH_LABELS;
     const lineLabel = str(o.lineLabel) || '';
     const owner = lineLabel.split('｜')[0].trim();
     const afterBar = lineLabel.includes('｜') ? lineLabel.slice(lineLabel.indexOf('｜') + 1) : lineLabel;
     const line = afterBar.split('（')[0].trim();
     const stations = o.nearStations.filter(n => str(n));
-    const visibleLabel = str(o.visibleFromTrain) || '不確定';
-    const rank = visRank(visibleLabel);
+    const visibleRaw = str(o.visibleFromTrain) || '不確定';
+    const rank = visRank(visibleRaw);
+    // 「〈線〉・A–B 之間」的線名：台鐵只寫線名，其他系統帶營運者（英日韓照線的對照表）
+    const lineName = L.lineName(o.system, o.lineId, (o.system === 'tra_sched' || owner === line || !owner) ? line : owner + ' ' + line);
+    // 沒有跟車時（車站卡）的地點字
+    const place = stations.length >= 2 ? L.between(o.system, stations[0], stations[1]) : L.station(o.system, stations[0] || '');
     return {
-      id: o.id, name: o.name, category: str(o.category) || '', storyType: str(o.storyType) || '',
+      id: o.id, name: tr ? tr.title : o.name, category: L.category(str(o.category) || ''), storyType: str(o.storyType) || '',
       system: o.system, lineId: o.lineId, lineLabel, stations,
       lat: typeof o.lat === 'number' ? o.lat : NaN, lon: typeof o.lon === 'number' ? o.lon : NaN,
-      visibleLabel, rank, notifiable: rank <= 1,
-      intro: str(o.intro) || '', story: o.story,
+      visibleLabel: L.visible(rank, visibleRaw), rank, notifiable: rank <= 1,
+      intro: tr ? '' : str(o.intro) || '', story: tr ? tr.story : o.story,
       sources: (Array.isArray(o.sources) ? o.sources : []).filter(s => s && str(s.title))
         .map(s => ({ title: s.title, url: typeof s.url === 'string' ? s.url : '' })),
       directions: directions || [],
-      // 「〈線〉・A–B 之間」的線名：台鐵只寫線名，其他系統帶營運者
-      lineName: (o.system === 'tra_sched' || owner === line || !owner) ? line : owner + ' ' + line,
-      // 沒有跟車時（車站卡）的地點字
-      place: stations.length >= 2 ? stations[0] + '–' + stations[1] + '之間' : (stations[0] || ''),
+      lineName, place,
+      /** 車站卡開的故事卡位置行：「宜蘭線・大溪–外澳之間」。 */
+      placeLine: lineName + L.dot + place,
+      lang: L.lang, labels: L,
     };
+  }
+
+  /** 翻譯檔 {lang, stories: {鍵: {title, story}}} → { lang, words: Map }；語言不對或不是物件＝null。欄位不齊的鍵不收（當成缺）。 */
+  function parseTranslation(raw) {
+    const root = parseMaybe(raw);
+    if (!root || typeof root !== 'object' || !['en', 'ja', 'ko'].includes(root.lang) || !root.stories || typeof root.stories !== 'object') return null;
+    const words = new Map();
+    for (const k of Object.keys(root.stories)) {
+      const o = root.stories[k];
+      if (o && str(o.title) && str(o.story)) words.set(k, { title: o.title, story: o.story });
+    }
+    return { lang: root.lang, words };
   }
 
   /** 故事 id → [系統, 各方向版]。一則裡有哪個方向欄位不齊，整則不收（不混用半套）。 */
@@ -74,9 +231,15 @@
   /**
    * 整份故事。[stories]＝rail_stories.json（陣列，或它的字串）；[directions]＝rail_story_directions.json（可缺）。
    * 最外層不是陣列＝null（整個功能不出現）。欄位不齊的條目不收，id 記在 skipped。
+   * 英日韓（同 App RailStoryBook.parse）：[translation]＝rail_stories_<en|ja|ko>.json；名稱、故事、方向版的故事換成翻譯，
+   * 站名問 [names]。翻譯檔壞掉＝null（介面是外語，混中文不如不出）；缺稿的那一則不收、缺一個方向就整則用通用版（不混語言），
+   * 缺的鍵記在 untranslated。
    */
-  function parseBook(stories, directions) {
-    const directionSkipped = [];
+  function parseBook(stories, directions, translation, names) {
+    const tr = translation == null ? null : parseTranslation(translation);
+    if (translation != null && !tr) return null;
+    const labels = tr ? makeLabels(tr.lang, names) : ZH_LABELS;
+    const directionSkipped = [], untranslated = [];
     const dirs = directions == null ? new Map() : parseDirections(directions, directionSkipped);
     const arr = parseMaybe(stories);
     if (!Array.isArray(arr)) return null;
@@ -90,11 +253,23 @@
         return;
       }
       const d = dirs.get(o.id);
-      out.push(makeStory(o, d && d[0] === o.system ? d[1] : null));
+      let directed = d && d[0] === o.system ? d[1] : null;
+      let words = null;
+      if (tr) {
+        words = tr.words.get(o.id);
+        if (!words) { untranslated.push(o.id); return; }
+        if (directed) {
+          const missing = directed.filter(x => !tr.words.has(x.audio));
+          if (missing.length) { missing.forEach(x => untranslated.push(x.audio)); directed = null; }
+          else directed = directed.map(x => Object.assign({}, x, { story: tr.words.get(x.audio).story }));
+        }
+      }
+      out.push(makeStory(o, directed, labels, words));
     });
     const known = new Map(out.map(s => [s.id, s]));
-    for (const [id, d] of dirs) if (!known.has(id) || known.get(id).system !== d[0]) directionSkipped.push(id);
+    for (const [id, d] of dirs) if ((!known.has(id) || known.get(id).system !== d[0]) && !untranslated.includes(id)) directionSkipped.push(id);
     return {
+      lang: labels.lang, untranslated,
       stories: out, skipped, directionSkipped,
       story: id => known.get(id) || null,
       /** 車站卡「這站的故事」：只收綁單一車站的；[systems] 給了就只留這幾個系統。車上看得到的排前面。 */
@@ -107,15 +282,19 @@
 
   /** 這班車會經過的一則故事。站序照行車方向；時刻是這班車的班表秒，捷運沒有逐站時刻＝NaN。 */
   function makePass(story, from, to, lo, hi, enterSec, exitSec, fromOrigin, direction) {
-    const place = to == null ? from : from + '–' + to;
+    const L = story.labels || ZH_LABELS;
+    const place = to == null ? L.station(story.system, from) : L.span(story.system, from, to);
+    const side = direction && direction.side && story.notifiable ? L.side(direction.side) : null;
     return {
       story, from, to, lo, hi, enterSec, exitSec, fromOrigin, direction: direction || null, place,
       /** 這班車看到的故事字：有方向版用方向版。 */
       text: direction ? direction.story : story.story,
-      /** 字幕上那行小字：「大溪–外澳・車上看得到」；知道在哪一側、車上又看得到的寫「大溪–外澳・右側看得到」。 */
-      tag: direction && direction.side && story.notifiable ? place + '・' + direction.side + '看得到' : place + '・' + story.visibleLabel,
+      /** 字幕上那行小字：「大溪–外澳・車上看得到」；知道在哪一側、車上又看得到的寫「大溪–外澳・右側看得到」（英日韓換成那個語言）。 */
+      tag: place + L.dot + (side || story.visibleLabel),
+      /** 全文卡標籤那一格：「右側看得到」或「車上看得到」。 */
+      seen: side || story.visibleLabel,
       /** 全文卡的位置行：「宜蘭線・大溪–外澳之間」／「宜蘭線・外澳」。 */
-      placeLine: to == null ? story.lineName + '・' + from : story.lineName + '・' + from + '–' + to + '之間',
+      placeLine: story.lineName + L.dot + (to == null ? L.station(story.system, from) : L.between(story.system, from, to)),
     };
   }
   const withTimes = (p, enterSec) => makePass(p.story, p.from, p.to, p.lo, p.hi, enterSec, p.exitSec, false, p.direction);
@@ -354,13 +533,17 @@
     return out;
   }
 
-  function playSplit(sentence) {
+  function playSplit(sentence, marks) {
     if (sentence.length <= PLAY_PAGE_MAX) return [sentence];
     const clauses = [];
     let start = 0;
-    for (let i = 0; i < sentence.length; i++) if ('，；：'.includes(sentence[i])) { clauses.push(sentence.slice(start, i + 1)); start = i + 1; }
+    for (let i = 0; i < sentence.length; i++) if ((marks || '，；：').includes(sentence[i])) { clauses.push(sentence.slice(start, i + 1)); start = i + 1; }
     if (start < sentence.length) clauses.push(sentence.slice(start));
-    const target = sentence.length / Math.ceil(sentence.length / PLAY_PAGE_MAX);
+    return groupPages(clauses, sentence.length);
+  }
+  /** 分成差不多長的幾頁：到了平均長度、或再加一段就超過上限，就換頁。 */
+  function groupPages(clauses, total) {
+    const target = total / Math.ceil(total / PLAY_PAGE_MAX);
     const out = [];
     let sb = '';
     for (const c of clauses) {
@@ -370,18 +553,98 @@
     if (sb) out.push(sb);
     return out;
   }
+  /** 日文長句：在「（」前、「）」後切開再湊頁。只切不改。 */
+  function jaParenSplit(text) {
+    const clauses = [];
+    let start = 0;
+    for (let i = 0; i < text.length; i++) {
+      if (text[i] === '（' && i > start) { clauses.push(text.slice(start, i)); start = i; }
+      else if (text[i] === '）') { clauses.push(text.slice(start, i + 1)); start = i + 1; }
+    }
+    if (start < text.length) clauses.push(text.slice(start));
+    return groupPages(clauses, text.length);
+  }
+  /** 英文（與韓文）的句子：句點、驚嘆號、問號（後面接的引號、括號跟著這一句）之後有空白才斷，所以 3.3、U.S. 不會被切開。 */
+  function enSentences(text) {
+    const out = [];
+    let start = 0, i = 0;
+    while (i < text.length) {
+      if ('.!?'.includes(text[i])) {
+        let j = i + 1;
+        while (j < text.length && '"\'”’)'.includes(text[j])) j++;
+        if (j >= text.length || /\s/.test(text[j])) {
+          const s = text.slice(start, j).trim();
+          if (s) out.push(s);
+          start = j; i = j; continue;
+        }
+      }
+      i++;
+    }
+    const rest = text.slice(start).trim();
+    if (rest) out.push(rest);
+    return out;
+  }
+  /** 一句超過 [max] 個字母：在逗號、分號、冒號、破折號後面分段，一段還是太長就在空白處切；再湊成差不多長的幾頁。各頁用一個空白接回去就是原句。 */
+  function enSplit(sentence, max) {
+    if (sentence.length <= max) return [sentence];
+    const clauses = [];
+    let start = 0;
+    for (let i = 0; i < sentence.length; i++) {
+      if (',;:—'.includes(sentence[i]) && i + 1 < sentence.length && sentence[i + 1] === ' ') { clauses.push(sentence.slice(start, i + 1).trim()); start = i + 1; }
+    }
+    if (start < sentence.length) clauses.push(sentence.slice(start).trim());
+    const join = (parts, total) => {
+      const target = total / Math.ceil(total / max);
+      const out = [];
+      let sb = '';
+      for (const w of parts) {
+        if (sb && (sb.length + 1 + w.length > max || sb.length >= target)) { out.push(sb); sb = ''; }
+        sb = sb ? sb + ' ' + w : w;
+      }
+      if (sb) out.push(sb);
+      return out;
+    };
+    const pieces = clauses.filter(c => c).flatMap(c => (c.length <= max ? [c] : join(c.split(' ').filter(w => w), c.length)));
+    return join(pieces, sentence.length);
+  }
+  const sentencesOf = (text, lang) => (lang === 'en' || lang === 'ko' ? enSentences(text) : playSentences(text));
+  function pageSplit(sentence, lang) {
+    if (lang === 'en') return enSplit(sentence, PLAY_PAGE_MAX_EN);
+    if (lang === 'ko') return enSplit(sentence, PLAY_PAGE_MAX_KO);
+    // 日文的逗號是「、」；整句沒有「、」又特別長的，再在括號前後切
+    if (lang === 'ja') return playSplit(sentence, '，；：、').flatMap(s => (s.length <= PLAY_PAGE_MAX + 10 ? [s] : jaParenSplit(s)));
+    return playSplit(sentence);
+  }
 
-  /** 只有字時的字幕頁：名稱、介紹，接著故事一句一頁；太長的句子在「，；：」分開。只切不改。 */
+  /** 只有字時的字幕頁：名稱、介紹，接著故事一句一頁；太長的句子在「，；：」分開（英日韓照那個語言的切法；沒有介紹）。只切不改。 */
   function playPages(pass) {
-    return [pass.story.name].concat([pass.story.intro].concat(playSentences(pass.text)).filter(s => s.trim()).flatMap(playSplit));
+    const lang = pass.story.lang || 'zh';
+    return [pass.story.name].concat([pass.story.intro].concat(sentencesOf(pass.text, lang)).filter(s => s.trim()).flatMap(s => pageSplit(s, lang)));
   }
   /** 有聲音時的字幕頁：音檔念「名稱。故事」、不念介紹。 */
   function voicePages(pass) {
-    return [pass.story.name].concat(playSentences(pass.text).flatMap(playSplit));
+    const lang = pass.story.lang || 'zh';
+    return [pass.story.name].concat(sentencesOf(pass.text, lang).flatMap(s => pageSplit(s, lang)));
   }
-  /** 這一則的音檔：檔名是方向版的 audio，沒有方向版＝故事 id。 */
-  function voiceUrl(pass, base) {
-    return (base && String(base).trim() ? base : VOICE_BASE + VOICE_DEFAULT + '/') + (pass.direction ? pass.direction.audio : pass.story.id) + '.m4a';
+  /**
+   * 這一則的音檔：`<根>/<語言>_<聲音>/<檔名>.m4a`；檔名是方向版的 audio，沒有方向版＝故事 id（各語言資料夾的檔名相同）。
+   * [base]＝換掉根網址（除錯用，要以 / 結尾）；[lang]＝念哪一種語言，沒給＝故事本身的語言；[speaker]＝聲音，沒給＝那個語言的預設。
+   */
+  function voiceUrl(pass, base, lang, speaker) {
+    const l = lang || pass.story.lang || 'zh';
+    return (base && String(base).trim() ? base : VOICE_BASE) + l + '_' + (speaker || defaultVoice(l)) + '/' +
+      (pass.direction ? pass.direction.audio : pass.story.id) + '.m4a';
+  }
+  /**
+   * 字幕用的那一則：[book]（字幕語言的那份故事）裡同一則，方向版照音檔名對；那份沒有這個方向版＝用它的通用版。
+   * 沒有那份、或那份缺這一則＝原本那一則。站序、時刻照原本那一則。
+   */
+  function captionPass(pass, book) {
+    if (!book || book.lang === pass.story.lang) return pass;
+    const s = book.story(pass.story.id);
+    if (!s) return pass;
+    const d = pass.direction ? s.directions.find(x => x.audio === pass.direction.audio) || null : null;
+    return makePass(s, pass.from, pass.to, pass.lo, pass.hi, pass.enterSec, pass.exitSec, pass.fromOrigin, d);
   }
   /** 各頁在音檔裡結束的毫秒：總長照各頁念得出來的字數（每頁加兩個字的停頓）分，最後一頁到結尾。 */
   function voiceCuts(pages, totalMs) {
@@ -395,11 +658,15 @@
     const i = cuts.findIndex(c => ms < c);
     return i < 0 ? cuts.length - 1 : i;
   }
-  /** 一頁停多久（毫秒）：照字數，最短 3.5 秒、最長 9 秒。 */
-  function playPageMs(page) { return Math.min(9000, Math.max(3500, 1500 + 180 * page.length)); }
+  /** 一頁停多久（毫秒）：照字數，最短 3.5 秒、最長 9 秒。英文一個字母 75 毫秒、日文一個字 140 毫秒、韓文 130 毫秒，中文 180 毫秒。 */
+  function playPageMs(page, lang) {
+    const per = lang === 'en' ? 75 : lang === 'ja' ? 140 : lang === 'ko' ? 130 : 180;
+    return Math.min(9000, Math.max(3500, 1500 + per * page.length));
+  }
 
-  const api = { PLAY_PAGE_MAX, VOICE_BASE, VOICE_DEFAULT, parseBook, schedRoute, metroRoute, metroStep, follow,
-    withPassStations, playPages, voicePages, voiceUrl, voiceCuts, voicePage, playPageMs };
+  const api = { PLAY_PAGE_MAX, VOICE_BASE, VOICE_DEFAULT, LANGS, parseBook, schedRoute, metroRoute, metroStep, follow,
+    withPassStations, playPages, voicePages, voiceUrl, voiceCuts, voicePage, playPageMs,
+    storyLang, defaultVoice, catalogNames, voiceLang: pickLang, captionLang: pickLang, voiceLangStored: storedLang, captionLangStored: storedLang, captionPass };
   root.RailStories = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof globalThis === 'object' ? globalThis : this);

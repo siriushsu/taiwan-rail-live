@@ -1,8 +1,9 @@
 /* 沿線小故事（網站版）的畫面：字幕、配音、第一次跟車的試播邀請、車次卡與車站卡的一列、沿途清單與全文卡、觀看設定的開關。
  * 規則（哪一段出哪一則、字幕怎麼切、音檔網址）在 rail-stories.js；播放流程照 App 的 RailStories.kt（native m9/release-210-1126）：
  * 每秒一步、換頁看時間、換了不經過這裡的車就停、配音念到總長加 10 秒還沒完就放掉聲音改照字的節奏。
- * 只在中文介面出現（故事只有中文）。故事的字是故事線定的原檔，這裡只顯示、不改字。
- * 主程式（index.html）呼叫的入口：init、noteMetro、trainCardRow、boardRowHtml、closePanel；資料由主程式的 railStoriesFetch() 載。
+ * 中英日韓介面都有（2026-11-29 起，照 App 2.1.1）：故事、卡片、清單照介面語言；朗讀的語言、字幕的語言另外各自可選（「更多」→「語言」下面兩列），
+ * 沒選過＝跟著介面。故事的字是故事線定的原檔與翻譯稿，這裡只顯示、不改字；畫面上的字走主程式的 t()（字典在 i18n/rail-stories-translations.js）。
+ * 主程式（index.html）呼叫的入口：init、noteMetro、trainCardRow、boardRowHtml、closePanel、langChanged；資料由主程式的 railStoriesFetch(語言) 載。
  * 讀主程式的全域（state、effTLive、soloPanel…）都在執行期才讀，所以這支可以比主程式先載入。 */
 (function (root) {
   'use strict';
@@ -11,21 +12,25 @@
 
   const KEY_AUTO = 'trainmap-story-auto';     // '1'＝開；沒存過＝關
   const KEY_INVITE = 'trainmap-story-invite'; // 'done'＝答過不再問；數字＝試播過幾次
+  const KEY_VOICE_LANG = 'trainmap-story-voice-lang';     // 朗讀的語言 zh／en／ja／ko；沒存過＝跟著介面
+  const KEY_CAPTION_LANG = 'trainmap-story-caption-lang'; // 字幕的語言；同上
   const INVITE_MAX = 3;                       // 沒理它的話最多試播幾次（每次跟車一次）
   const DUCK = 0.25;                          // 念的時候配樂壓到幾成
   const SCHED = new Set(['tra_sched', 'thsr_sched', 'afr_sched']);
+  const UI_LANGS = ['zh-TW', 'en', 'ja', 'ko'];
 
   const S = {
-    book: null, loading: false, failed: false,
+    books: {}, loading: {}, failed: {}, // 每種語言一份（zh 原稿；en／ja／ko 原稿加翻譯）
+    lang: null,            // 現在的路線、清單是哪一種語言的（換介面語言時收掉重算）
     auto: false,
     played: new Set(),     // 這次開網頁播過的故事：同一則不重播
     trialKeys: new Set(),  // 這次開網頁試播過的跟車（同一次跟車只試一次）
-    play: null,            // { pass, pages, index, endsAt, voice, cuts, trial }
+    play: null,            // { pass, cap, pages, index, endsAt, voice, cuts, trial }；cap＝字幕語言的那一則
     ctx: null, follow: null, route: null, routeKey: null,
     metro: null,           // 主程式 updateFreqCard 送進來的捷運下一站與方向
     cardTr: null,          // 車次卡現在顯示的那班車（主程式 renderTrainCard 送進來）
     audio: null, voiceTok: 0, gesture: false, duck: null,
-    cap: null, row: null, view: null, lastPanelHtml: '', lastTcHtml: null, lastFcHtml: null,
+    cap: null, row: null, langRows: null, view: null, lastPanelHtml: '', lastTcHtml: null, lastFcHtml: null,
     warned: false,
   };
 
@@ -33,31 +38,61 @@
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+    del(k) { try { localStorage.removeItem(k); } catch (e) {} },
   };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const norm = s => String(s || '').replace(/臺/g, '台');
   const fn = name => (typeof root[name] === 'function' ? root[name] : null);
   const call = (name, ...a) => { const f = fn(name); if (f) { try { return f(...a); } catch (e) {} } return undefined; };
   const lang = () => { try { return typeof I18N_LANG === 'string' ? I18N_LANG : 'zh-TW'; } catch (e) { return 'zh-TW'; } };
-  const available = () => lang() === 'zh-TW';
+  const available = () => UI_LANGS.includes(lang());
+  /** 畫面上的字：主程式的 t()（中文原文當鍵；{n} 這類變數照代）。主程式還沒載到就照原文。 */
+  const tr = (s, vars) => {
+    const f = fn('t');
+    if (f) { try { return f(s, vars || {}); } catch (e) {} }
+    return String(s).replace(/\{(\w+)\}/g, (_, k) => (vars && vars[k] != null ? String(vars[k]) : ''));
+  };
+  /** 介面語言的故事（zh／en／ja／ko）、朗讀與字幕的語言（沒選過＝跟介面）。 */
+  const uiLang = () => R.storyLang(lang());
+  const voiceLangNow = () => R.voiceLang(uiLang(), store.get(KEY_VOICE_LANG));
+  const captionLangNow = () => R.captionLang(uiLang(), store.get(KEY_CAPTION_LANG));
+  const book = () => S.books[uiLang()] || null;
+  /** 字幕用的那一份：跟介面不同、而且讀好了才有；沒讀好＝null（字幕先照介面語言）。 */
+  const capBook = () => { const cl = captionLangNow(); return cl === uiLang() ? null : S.books[cl] || null; };
+  const capOf = pass => R.captionPass(pass, capBook());
+  const pageMs = (page, cap) => R.playPageMs(page, cap.story.lang);
+  // 英日韓的站名問主程式的多語站名表（i18n/stations.json，開機時才載；每次查都取當下那份）
+  const NAMES = R.catalogNames(() => { try { return I18N_CATALOG; } catch (e) { return null; } });
+  const catalogReady = () => { try { return !!(root.__i18n && root.__i18n.catalogReady); } catch (e) { return false; } };
   const st = () => { try { return state; } catch (e) { return null; } };
   const mobile = () => { try { return root.matchMedia(MOBILE_MQ).matches; } catch (e) { return root.innerWidth <= 900; } };
   const bodyHas = c => document.body.classList.contains(c);
   const hm = sec => { const s = ((Math.round(sec) % 86400) + 86400) % 86400; return String(Math.floor(s / 3600)).padStart(2, '0') + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0'); };
   const safeUrl = u => (/^https?:\/\//i.test(String(u || '')) ? String(u) : '');
 
-  // ── 資料（要用時才載） ──
-  function ensureBook() {
-    if (S.book || S.loading || S.failed || !fn('railStoriesFetch')) return;
-    S.loading = true;
-    Promise.resolve(root.railStoriesFetch()).then(([stories, directions]) => {
-      S.loading = false;
-      S.book = R.parseBook(stories, directions);
-      if (!S.book) { S.failed = true; return; }
-      tick();
-      const s = st();
-      if (s && s.boardStation && document.getElementById('board') && !document.getElementById('board').hidden) call('renderBoard');
-    }).catch(() => { S.loading = false; S.failed = true; });
+  // ── 資料（要用時才載；每種語言一份） ──
+  /** 英日韓的地點字要用站名表：等它載好再解析（最多等 10 秒，載不到就用中文站名）。 */
+  function whenCatalog() {
+    if (catalogReady()) return Promise.resolve();
+    return new Promise(res => { let n = 0; const iv = setInterval(() => { if (catalogReady() || ++n > 50) { clearInterval(iv); res(); } }, 200); });
+  }
+  function ensureBook(l) {
+    l = l || uiLang();
+    if (S.books[l] || S.loading[l] || S.failed[l] || !fn('railStoriesFetch')) return;
+    S.loading[l] = true;
+    Promise.resolve(root.railStoriesFetch(l)).then(got => (l === 'zh' ? got : whenCatalog().then(() => got))).then(([stories, directions, translation]) => {
+      S.loading[l] = false;
+      // 英日韓的翻譯稿讀不到＝那一種語言不出（不混中文）
+      const b = l === 'zh' ? R.parseBook(stories, directions) : translation ? R.parseBook(stories, directions, translation, NAMES) : null;
+      if (!b) { S.failed[l] = true; return; }
+      S.books[l] = b;
+      if (l === uiLang()) {
+        tick();
+        const s = st();
+        if (s && s.boardStation && document.getElementById('board') && !document.getElementById('board').hidden) call('renderBoard');
+      }
+      if (l === captionLangNow()) restartPlay(); // 字幕的那一份剛讀好：正在播的那一則換過去
+    }).catch(() => { S.loading[l] = false; S.failed[l] = true; });
   }
 
   // ── 正在跟的車 ──
@@ -85,7 +120,9 @@
     return null;
   }
   function routeFor(c) {
-    if (S.routeKey === c.key && S.route) return S.route;
+    const key = c.key + '|' + uiLang();
+    if (S.routeKey === key && S.route) return S.route;
+    const B = book();
     let route;
     if (c.kind === 'sched') {
       const tr = c.tr;
@@ -95,11 +132,11 @@
         const ln = trackLine('thsr_sched', 'THSR');
         if (ln) { const w = R.withPassStations(names, arr, dep, ln.stations); names = w.names; arr = w.arrSec; dep = w.depSec; }
       }
-      route = R.schedRoute(S.book, tr.sys, names, arr, dep, id => { const ln = trackLine(tr.sys, id); return ln ? ln.stations.map(x => x.name) : null; });
+      route = R.schedRoute(B, tr.sys, names, arr, dep, id => { const ln = trackLine(tr.sys, id); return ln ? ln.stations.map(x => x.name) : null; });
     } else {
-      route = R.metroRoute(S.book, c.sys, c.ln.id, c.names, c.step);
+      route = R.metroRoute(B, c.sys, c.ln.id, c.names, c.step);
     }
-    S.route = route; S.routeKey = c.key;
+    S.route = route; S.routeKey = key;
     return route;
   }
   function followNow(c) {
@@ -131,13 +168,14 @@
       if (S.view) closePanel();
       return;
     }
-    // 中文介面一開就把故事載好：看板、車次卡的那一列要在第一次畫的時候就在，晚一拍才插進來會把下面的內容往下推
-    //（看板剛把公車槽捲進畫面，就被推出看板底；verify_query_tab G8b）。中途切回中文也從這裡補載。
-    if (!S.book) ensureBook();
+    if (S.lang !== uiLang()) langChanged();
+    // 一開就把故事載好：看板、車次卡的那一列要在第一次畫的時候就在，晚一拍才插進來會把下面的內容往下推
+    //（看板剛把公車槽捲進畫面，就被推出看板底；verify_query_tab G8b）。中途換介面語言也從這裡補載。
+    if (!book()) ensureBook();
+    if (captionLangNow() !== uiLang()) ensureBook(captionLangNow());
     const c = currentCtx();
-    if (c && !S.book) ensureBook();
     S.ctx = c;
-    S.follow = c && S.book ? followNow(c) : null;
+    S.follow = c && book() ? followNow(c) : null;
     renderTcRow();
     if (S.view && S.view.kind === 'list') renderPanel(false);
     stepPlay(S.follow, c);
@@ -173,9 +211,9 @@
       if (!f.passes.some(x => x.story.id === p.pass.story.id)) { stopPlay(); return; }
       if (now < p.endsAt) return;
       if (p.voice) { // 有聲音的那一則時間到了還沒念完（斷線卡住）：聲音放掉，剩下的照字的節奏
-        stopVoice(); p.voice = false; p.cuts = null; p.endsAt = now + R.playPageMs(p.pages[p.index]); return;
+        stopVoice(); p.voice = false; p.cuts = null; p.endsAt = now + pageMs(p.pages[p.index], p.cap); return;
       }
-      if (p.index + 1 < p.pages.length) { p.index++; p.endsAt = now + R.playPageMs(p.pages[p.index]); return; }
+      if (p.index + 1 < p.pages.length) { p.index++; p.endsAt = now + pageMs(p.pages[p.index], p.cap); return; }
       S.play = null;
     }
     if (!f) return;
@@ -183,16 +221,47 @@
     if (!mode || !canStart()) return;
     const pass = f.current(S.played);
     if (!pass) return;
-    const pages = R.playPages(pass);
+    const cap = capOf(pass);
+    const pages = R.playPages(cap);
     if (!pages.length) return;
     S.played.add(pass.story.id);
     if (mode === 'trial') { S.trialKeys.add(c.key); bumpInvite(); }
-    S.play = { pass, pages, index: 0, endsAt: now + R.playPageMs(pages[0]), voice: false, cuts: null, trial: mode === 'trial' };
+    S.play = { pass, cap, pages, index: 0, endsAt: now + pageMs(pages[0], cap), voice: false, cuts: null, trial: mode === 'trial' };
     if (mode === 'auto') startVoice(pass);
   }
   function stopPlay() {
     S.play = null;
     stopVoice();
+  }
+  /**
+   * 朗讀或字幕的語言換了、字幕那一份剛讀好：正在播的那一則從頭播（開關開著就從頭念，換頁跟著新的字）。
+   * 同 App RailStories.restartCaption：只動正在播的這一則，字幕的語言沒變、也沒在念的不重來。
+   */
+  function restartPlay(voiceChanged) {
+    const p = S.play;
+    if (!p) return;
+    const cap = capOf(p.pass);
+    if (cap.story.lang === p.cap.story.lang && !(voiceChanged && !p.trial && S.auto)) return;
+    const pages = R.playPages(cap);
+    stopVoice();
+    S.play = { pass: p.pass, cap, pages, index: 0, endsAt: Date.now() + pageMs(pages[0], cap), voice: false, cuts: null, trial: p.trial };
+    if (!p.trial && S.auto) startVoice(p.pass);
+    paintCap();
+  }
+  /** 介面語言換了（主程式 setLanguage 叫、或下一秒的 step 發現）：手上的故事是另一種語言的，收掉；路線照新的那份重算。 */
+  function langChanged() {
+    const l = uiLang();
+    if (S.lang === l) return;
+    const first = S.lang == null;
+    S.lang = l;
+    if (first) return;
+    stopPlay();
+    S.route = S.routeKey = null; S.follow = null;
+    S.lastTcHtml = S.lastFcHtml = null;
+    if (S.view) closePanel();
+    syncRow(); syncLangRows(); paintCap();
+    if (!book()) ensureBook();
+    renderTcRow();
   }
 
   // ── 試播邀請 ──
@@ -251,7 +320,8 @@
       const p = S.play, total = a.duration * 1000;
       // 名稱那一頁還在的時候載到了，才改成跟著聲音走；來不及就放掉聲音，照字的節奏
       if (!mine() || p.index !== 0 || p.voice || !Number.isFinite(total) || total <= 0) { if (!p || !p.voice || !mine()) stopVoice(); return; }
-      p.pages = R.voicePages(p.pass); p.cuts = R.voiceCuts(p.pages, total); p.voice = true; p.index = 0;
+      // 字幕照字幕的語言切頁、照字數比例跟著聲音換頁（念的語言可以不一樣，只是大約對得上）
+      p.pages = R.voicePages(p.cap); p.cuts = R.voiceCuts(p.pages, total); p.voice = true; p.index = 0;
       p.endsAt = Date.now() + total + 10000;
       duck(); paintCap();
     };
@@ -267,11 +337,11 @@
       const p = S.play;
       if (!mine() || !p.voice) return;
       p.voice = false; p.cuts = null;
-      if (finished) { S.play = null; paintCap(); } else p.endsAt = Date.now() + R.playPageMs(p.pages[p.index]);
+      if (finished) { S.play = null; paintCap(); } else p.endsAt = Date.now() + pageMs(p.pages[p.index], p.cap);
     };
     a.onended = () => done(true);
     a.onerror = () => done(false);
-    a.src = R.voiceUrl(pass);
+    a.src = R.voiceUrl(pass, null, voiceLangNow()); // 檔名照這班車的那一則（方向版照音檔名），資料夾是朗讀的語言
     try { const pr = a.play(); if (pr && pr.catch) pr.catch(() => done(false)); } catch (e) { done(false); }
   }
   function stopVoice() {
@@ -310,9 +380,10 @@
     const el = document.createElement('div');
     el.className = 'story-cap'; el.id = 'storyCap'; el.hidden = true;
     el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
+    el.setAttribute('data-i18n-skip', ''); // 字由這支照語言寫（capTexts）；故事名稱剛好等於字典的鍵時也不被換掉
     el.innerHTML = '<div class="sc-name"></div><div class="sc-text"></div>' +
-      '<button type="button" class="sc-x" aria-label="關閉這則故事">×</button>' +
-      '<div class="sc-ask" hidden><span>之後每段都這樣播？</span><button type="button" class="no">不用</button><button type="button" class="yes">打開</button></div>';
+      '<button type="button" class="sc-x">×</button>' +
+      '<div class="sc-ask" hidden><span></span><button type="button" class="no"></button><button type="button" class="yes"></button></div>';
     el.addEventListener('click', e => {
       const p = S.play;
       if (!p) return;
@@ -322,8 +393,9 @@
         // 打開＝開關打開、這一則從頭念
         const pass = p.pass;
         setAuto(true);
-        const pages = R.playPages(pass);
-        S.play = { pass, pages, index: 0, endsAt: Date.now() + R.playPageMs(pages[0]), voice: false, cuts: null, trial: false };
+        const cap = capOf(pass);
+        const pages = R.playPages(cap);
+        S.play = { pass, cap, pages, index: 0, endsAt: Date.now() + pageMs(pages[0], cap), voice: false, cuts: null, trial: false };
         startVoice(pass);
         paintCap();
         return;
@@ -333,6 +405,14 @@
     stage.append(el);
     S.cap = el;
     return el;
+  }
+  /** 字幕卡上固定的字（× 的說明、試播問句與兩顆鈕）照介面語言；換語言時跟著換。 */
+  function capTexts(el) {
+    const set = (q, v, attr) => { const e = el.querySelector(q); if (!e) return; if (attr) { if (e.getAttribute(attr) !== v) e.setAttribute(attr, v); } else if (e.textContent !== v) e.textContent = v; };
+    set('.sc-x', tr('關閉這則故事'), 'aria-label');
+    set('.sc-ask span', tr('之後每段都這樣播？'));
+    set('.sc-ask .no', tr('不用'));
+    set('.sc-ask .yes', tr('打開'));
   }
   function capVisible() {
     if (document.hidden) return false;
@@ -352,10 +432,13 @@
     el.classList.toggle('sc-ambient', amb);
     el.classList.toggle('sc-mobile', mobile());
     const name = el.querySelector('.sc-name'), text = el.querySelector('.sc-text'), ask = el.querySelector('.sc-ask');
-    const label = p.index === 0 ? p.pass.tag : p.pass.story.name; // 同 App：名稱那一頁上面放地點與哪側看得到，之後放名稱
+    capTexts(el);
+    // 同 App：名稱那一頁上面放地點與哪側看得到，之後放名稱。都照字幕的語言（p.cap）
+    const label = p.index === 0 ? p.cap.tag : p.cap.story.name;
     if (name.textContent !== label) name.textContent = label;
     const page = p.pages[p.index] || '';
     if (text.textContent !== page) text.textContent = page;
+    el.lang = p.cap.story.lang === 'zh' ? 'zh-TW' : p.cap.story.lang; // 字型與斷行照字幕的語言
     ask.hidden = !p.trial || amb;
     const shown = el.hidden;
     el.hidden = false;
@@ -427,9 +510,9 @@
   }
 
   // ── 車次卡「沿途故事」那一列 ──
-  function trainCardRow(tr) {
-    S.cardTr = tr || null;
-    if (available() && tr && SCHED.has(tr.sys) && !S.book) ensureBook();
+  function trainCardRow(train) {
+    S.cardTr = train || null;
+    if (available() && train && SCHED.has(train.sys) && !book()) ensureBook();
     S.lastTcHtml = null;
     renderTcRow();
   }
@@ -438,7 +521,8 @@
     const c = S.ctx, f = S.follow;
     const rowHtml = () => {
       const next = f.next(), clock = next ? passClock(c, next) : '';
-      return '<span class="rl">沿途故事</span><b>' + f.count + ' 則</b><span class="rs">' + (next ? esc('下一則：' + next.story.name + (clock ? '・約 ' + clock : '')) : '') +
+      const nextText = !next ? '' : clock ? tr('下一則：{name}・約 {time}', { name: next.story.name, time: clock }) : tr('下一則：{name}', { name: next.story.name });
+      return '<span class="rl">' + esc(tr('沿途故事')) + '</span><b>' + esc(tr('{n} 則', { n: f.count })) + '</b><span class="rs">' + esc(nextText) +
         '</span><span class="chev" aria-hidden="true">›</span>';
     };
     const on = available() && c && f;
@@ -455,18 +539,26 @@
 
   // ── 車站卡「這站的故事」那一列 ──
   function stationStories(name, systems) {
-    if (!S.book) return [];
+    const B = book();
+    if (!B) return [];
     const k = norm(name);
-    return S.book.stories.filter(s => s.stations.length === 1 && norm(s.stations[0]) === k && (!systems || !systems.length || systems.includes(s.system)))
+    return B.stories.filter(s => s.stations.length === 1 && norm(s.stations[0]) === k && (!systems || !systems.length || systems.includes(s.system)))
       .map((s, i) => [s, i]).sort((a, b) => a[0].rank - b[0].rank || a[1] - b[1]).map(x => x[0]);
+  }
+  /** 清單標題、回看板那顆鈕的站名：照介面語言（同故事卡上的站名；中文照原字）。 */
+  function stationLabel(name, systems) {
+    const s = stationStories(name, systems)[0];
+    if (s) return s.labels.station(s.system, s.stations[0]);
+    const v = call('stationName', name, (systems || [])[0]);
+    return typeof v === 'string' && v ? v : name;
   }
   function boardRowHtml(name, systems) {
     if (!available() || !name) return '';
-    if (!S.book) { ensureBook(); return ''; }
+    if (!book()) { ensureBook(); return ''; }
     const list = stationStories(name, systems);
     if (!list.length) return '';
     return '<button type="button" class="story-brow" data-story-stn="' + esc(name) + '" data-story-sys="' + esc((systems || []).join(',')) + '">' +
-      '<b>這站的故事</b><span class="rs">' + esc(list.length === 1 ? list[0].name : list.length + ' 則') + '</span>' +
+      '<b>' + esc(tr('這站的故事')) + '</b><span class="rs">' + esc(list.length === 1 ? list[0].name : tr('{n} 則', { n: list.length })) + '</span>' +
       '<span class="chev" aria-hidden="true">›</span></button>';
   }
 
@@ -508,7 +600,7 @@
     paintCap();
   }
   function head(title) {
-    return '<h3><span>' + esc(title) + '</span><button class="close" type="button" aria-label="關閉">×</button></h3>';
+    return '<h3><span>' + esc(title) + '</span><button class="close" type="button" aria-label="' + esc(tr('關閉')) + '">×</button></h3>';
   }
   function followLabel(c) {
     if (!c) return '';
@@ -521,56 +613,58 @@
   }
   function listHtml(v) {
     const c = S.ctx, f = S.follow;
-    if (!c || !f) return head('沿途故事') + '<div class="sp-empty">沒有在跟車。跟著一班車，這裡會列出它沿途經過的故事。</div>';
+    if (!c || !f) return head(tr('沿途故事')) + '<div class="sp-empty">' + esc(tr('沒有在跟車。跟著一班車，這裡會列出它沿途經過的故事。')) + '</div>';
     const items = v.seen ? f.passes.filter(p => p.story.notifiable) : f.passes;
-    let h = head(followLabel(c) + ' 沿途故事') +
-      '<div class="sp-seg" role="group" aria-label="篩選"><button type="button" data-seen="0" class="' + (v.seen ? '' : 'on') + '" aria-pressed="' + !v.seen + '">全部 ' + f.count + '</button>' +
-      '<button type="button" data-seen="1" class="' + (v.seen ? 'on' : '') + '" aria-pressed="' + !!v.seen + '">車上看得到 ' + f.seenCount + '</button></div>';
+    let h = head(tr('{train} 沿途故事', { train: followLabel(c) })) +
+      '<div class="sp-seg" role="group" aria-label="' + esc(tr('篩選')) + '"><button type="button" data-seen="0" class="' + (v.seen ? '' : 'on') + '" aria-pressed="' + !v.seen + '">' + esc(tr('全部 {n}', { n: f.count })) + '</button>' +
+      '<button type="button" data-seen="1" class="' + (v.seen ? 'on' : '') + '" aria-pressed="' + !!v.seen + '">' + esc(tr('車上看得到 {n}', { n: f.seenCount })) + '</button></div>';
     let lastState = null;
     for (const p of items) {
       const state = f.state(p);
-      const label = state === lastState ? '' : state === 'past' ? '經過了' : state === 'now' ? '現在' : '接下來';
+      const label = state === lastState ? '' : state === 'past' ? tr('經過了') : state === 'now' ? tr('現在') : tr('接下來');
       lastState = state;
       const clock = passClock(c, p);
-      const time = clock ? (state === 'ahead' ? '約 ' + clock : clock) : '';
+      const time = clock ? (state === 'ahead' ? tr('約 {time}', { time: clock }) : clock) : '';
       h += '<button type="button" class="sp-li ' + state + (c.kind === 'sched' ? '' : ' nost') + '" data-i="' + f.passes.indexOf(p) + '">' +
-        (c.kind === 'sched' ? '<i>' + label + '</i>' : '') +
+        (c.kind === 'sched' ? '<i>' + esc(label) + '</i>' : '') +
         '<span>' + esc(p.story.name) + '<small>' + esc(p.tag) + '</small></span><em>' + (c.kind === 'sched' ? esc(time) : esc(label)) + '</em></button>';
     }
-    if (!items.length) h += '<div class="sp-empty">這一班沿途沒有車上看得到的故事。</div>';
+    if (!items.length) h += '<div class="sp-empty">' + esc(tr('這一班沿途沒有車上看得到的故事。')) + '</div>';
     return h;
   }
   function stnHtml(v) {
     const list = stationStories(v.name, v.systems);
-    let h = head(v.name + '站的故事');
+    const label = stationLabel(v.name, v.systems);
+    let h = head(tr('{station}站的故事', { station: label }));
     for (const s of list) h += '<button type="button" class="sp-li nost" data-id="' + esc(s.id) + '"><span>' + esc(s.name) + '<small>' + esc(s.visibleLabel) + '</small></span><em></em></button>';
-    if (!list.length) h += '<div class="sp-empty">這站沒有故事。</div>';
-    if (v.boardSt) h += '<button type="button" class="sp-foot" data-back="board">‹ 回' + esc(v.name) + '看板</button>';
+    if (!list.length) h += '<div class="sp-empty">' + esc(tr('這站沒有故事。')) + '</div>';
+    if (v.boardSt) h += '<button type="button" class="sp-foot" data-back="board">' + esc(tr('‹ 回{station}看板', { station: label })) + '</button>';
     return h;
   }
   function cardHtml(v) {
     const story = v.pass ? v.pass.story : v.story;
-    if (!story) return head('沿線小故事');
+    if (!story) return head(tr('沿線小故事'));
     const text = v.pass ? v.pass.text : story.story;
-    const placeLine = v.pass ? v.pass.placeLine : story.lineName + '・' + story.place;
-    let h = head('沿線小故事') + '<div class="sp-card">' +
+    const placeLine = v.pass ? v.pass.placeLine : story.placeLine;
+    let h = head(tr('沿線小故事')) + '<div class="sp-card">' +
       '<div class="sp-name">' + esc(story.name) + '</div>' +
       '<div class="sp-tags">' + (story.category ? '<span class="sp-tag">' + esc(story.category) + '</span>' : '') +
-      '<span class="sp-tag' + (story.notifiable ? ' ok' : '') + '">' + esc(v.pass ? v.pass.tag.split('・').pop() : story.visibleLabel) + '</span></div>' +
+      '<span class="sp-tag' + (story.notifiable ? ' ok' : '') + '">' + esc(v.pass ? v.pass.seen : story.visibleLabel) + '</span></div>' +
       '<div class="sp-place">' + esc(placeLine) + '</div>' +
       (story.intro ? '<p class="sp-intro">' + esc(story.intro) + '</p>' : '') +
       '<p class="sp-text">' + esc(text) + '</p>';
     if (story.sources.length) {
+      // 出處的標題照原文（多半是中文網頁的標題），只有「出處：」跟著介面語言
       h += '<div class="sp-src">' + story.sources.map(s => {
         const u = safeUrl(s.url);
-        return '出處：' + (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(s.title) + ' ↗</a>' : esc(s.title));
+        return esc(tr('出處：')) + (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(s.title) + ' ↗</a>' : esc(s.title));
       }).join('<br>') + '</div>';
     }
     h += '</div>';
     const back = v.back || null;
-    if (back && back.kind === 'list' && S.follow) h += '<button type="button" class="sp-foot" data-back="list">這班車沿途 ' + S.follow.count + ' 則故事 ›</button>';
-    else if (back && back.kind === 'stn') h += '<button type="button" class="sp-foot" data-back="stn">‹ ' + esc(back.name) + '站的故事</button>';
-    else if (back && back.kind === 'board' && back.boardSt) h += '<button type="button" class="sp-foot" data-back="board">‹ 回' + esc(back.name) + '看板</button>';
+    if (back && back.kind === 'list' && S.follow) h += '<button type="button" class="sp-foot" data-back="list">' + esc(tr('這班車沿途 {n} 則故事 ›', { n: S.follow.count })) + '</button>';
+    else if (back && back.kind === 'stn') h += '<button type="button" class="sp-foot" data-back="stn">' + esc(tr('‹ {station}站的故事', { station: stationLabel(back.name, back.systems) })) + '</button>';
+    else if (back && back.kind === 'board' && back.boardSt) h += '<button type="button" class="sp-foot" data-back="board">' + esc(tr('‹ 回{station}看板', { station: stationLabel(back.name) })) + '</button>';
     return h;
   }
   function renderPanel(force) {
@@ -599,8 +693,8 @@
       if (v.kind === 'list' && S.follow) {
         const p = S.follow.passes[+li.dataset.i];
         if (p) openCard({ pass: p, back: { kind: 'list', seen: v.seen } });
-      } else if (v.kind === 'stn' && S.book) {
-        const s = S.book.story(li.dataset.id);
+      } else if (v.kind === 'stn' && book()) {
+        const s = book().story(li.dataset.id);
         if (s) openCard({ story: s, back: v });
       }
       return;
@@ -618,7 +712,8 @@
   function makeRow() {
     const row = document.createElement('button');
     row.className = 'ms-row'; row.id = 'storyRow'; row.type = 'button'; row.setAttribute('role', 'switch');
-    row.innerHTML = '<span class="sr-copy"><b>沿線小故事</b><small>跟車或放空時，車開進有故事的路段就出字幕、念出來</small></span><span class="toggle"></span>';
+    row.setAttribute('data-i18n-skip', ''); // 字由 syncRow 照語言寫
+    row.innerHTML = '<span class="sr-copy"><b></b><small></small></span><span class="toggle"></span>';
     row.addEventListener('click', () => setAuto(!S.auto));
     S.row = row;
     syncRow();
@@ -631,12 +726,77 @@
     };
     if (!place()) { let n = 0; const iv = setInterval(() => { if (place() || ++n > 120) clearInterval(iv); }, 500); }
   }
+  const setText = (el, v) => { if (el && el.textContent !== v) el.textContent = v; };
   function syncRow() {
     if (!S.row) return;
     S.row.hidden = !available();
+    setText(S.row.querySelector('.sr-copy b'), tr('沿線小故事'));
+    setText(S.row.querySelector('.sr-copy small'), tr('跟車或放空時，車開進有故事的路段就出字幕、念出來'));
     const tg = S.row.querySelector('.toggle');
     if (tg) tg.classList.toggle('on', S.auto);
     S.row.setAttribute('aria-checked', String(S.auto));
+  }
+
+  // ── 「更多」→「語言」下面兩列：朗讀的語言、字幕的語言（同 App 設定頁「語言」節；不用通行證） ──
+  const LANG_ROWS = [
+    { id: 'storyVoiceLangRow', key: KEY_VOICE_LANG, title: '朗讀的語言', note: '沿線小故事念哪一種語言。', now: voiceLangNow },
+    { id: 'storyCaptionLangRow', key: KEY_CAPTION_LANG, title: '字幕的語言', note: '播放時字幕用哪一種語言。故事卡照上面的介面語言。', now: captionLangNow },
+  ];
+  const LANG_LABEL = { zh: '中文', en: '英文', ja: '日文', ko: '韓文' };
+  function makeLangRows() {
+    S.langRows = LANG_ROWS.map(def => {
+      const row = document.createElement('div');
+      row.className = 'ms-row story-lang-row'; row.id = def.id;
+      row.setAttribute('data-i18n-skip', ''); // 字由 syncLangRows 照語言寫
+      row.innerHTML = '<span class="sr-copy"><b></b><small></small></span><span class="seg" role="group">' +
+        R.LANGS.map(l => '<button type="button" data-story-lang="' + l + '"></button>').join('') + '</span>';
+      row.addEventListener('click', e => {
+        const b = e.target.closest('button[data-story-lang]');
+        if (!b) return;
+        e.stopPropagation();
+        pickLang(def, b.dataset.storyLang);
+      });
+      return { def, row };
+    });
+    syncLangRows();
+    const place = () => {
+      const a = document.querySelector('#moreBody [data-act="language"]') || document.querySelector('[data-act="language"]');
+      if (!a) return false;
+      let prev = a;
+      for (const { row } of S.langRows) { if (prev.nextElementSibling !== row) prev.after(row); prev = row; }
+      return true;
+    };
+    if (!place()) { let n = 0; const iv = setInterval(() => { if (place() || ++n > 120) clearInterval(iv); }, 500); }
+  }
+  function syncLangRows() {
+    if (!S.langRows) return;
+    for (const { def, row } of S.langRows) {
+      row.hidden = !available();
+      setText(row.querySelector('.sr-copy b'), tr(def.title));
+      setText(row.querySelector('.sr-copy small'), tr(def.note));
+      const seg = row.querySelector('.seg');
+      if (seg.getAttribute('aria-label') !== tr(def.title)) seg.setAttribute('aria-label', tr(def.title));
+      const cur = def.now();
+      for (const b of row.querySelectorAll('button[data-story-lang]')) {
+        setText(b, tr(LANG_LABEL[b.dataset.storyLang]));
+        const on = b.dataset.storyLang === cur;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+    }
+  }
+  /** 選了一種語言：跟介面一樣＝不存（之後跟著介面走）。正在播的那一則照新的語言從頭播。 */
+  function pickLang(def, l) {
+    const v = R.voiceLangStored(l, uiLang());
+    if (v) store.set(def.key, v); else store.del(def.key);
+    syncLangRows();
+    if (def.key === KEY_CAPTION_LANG) {
+      if (captionLangNow() !== uiLang()) ensureBook(captionLangNow());
+      restartPlay(false);
+    } else {
+      prime(); // 這一下點擊順便解鎖聲音（iOS）
+      restartPlay(true);
+    }
   }
 
   // ── 主程式呼叫的入口 ──
@@ -650,7 +810,11 @@
     if (started) return;
     started = true;
     S.auto = store.get(KEY_AUTO) === '1';
+    S.lang = uiLang();
     makeRow();
+    makeLangRows();
+    const panel = document.getElementById('storyPanel');
+    if (panel) panel.setAttribute('data-i18n-skip', ''); // 面板的字照語言畫好；故事名稱剛好等於字典的鍵時也不被換掉
     if (available()) ensureBook(); // 理由同 step() 開頭：別等第一次開看板才載
     document.addEventListener('pointerdown', onGesture, true);
     document.addEventListener('keydown', onGesture, true);
@@ -674,5 +838,10 @@
     setInterval(tick, 1000);
   }
 
-  root.RailStoriesUI = { init, noteMetro, trainCardRow, boardRowHtml, closePanel, _s: S, _tick: tick };
+  /** 主程式 setLanguage 換完語言時叫：設定列的字、字幕卡、路線照新的語言（不等下一秒）。 */
+  function onLangChanged() {
+    try { langChanged(); syncRow(); syncLangRows(); paintCap(); } catch (e) {}
+  }
+
+  root.RailStoriesUI = { init, noteMetro, trainCardRow, boardRowHtml, closePanel, langChanged: onLangChanged, _s: S, _tick: tick };
 })(typeof globalThis === 'object' ? globalThis : this);
