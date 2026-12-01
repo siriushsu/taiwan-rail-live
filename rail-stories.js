@@ -636,6 +636,14 @@
       (pass.direction ? pass.direction.audio : pass.story.id) + '.m4a';
   }
   /**
+   * 試聽（12-01，同 App railcore `FollowVoice.previewFile`）：換朗讀的語言時，用那種語言的預設聲音念一句——
+   * 故事 n-001「菁桐車站」的標題＋第一句，跟 App 內建的同一批檔（native shared/voice-preview；網站只放四個預設聲音，在 assets/voice-preview/）。
+   */
+  function previewUrl(lang) {
+    const l = lang || 'zh';
+    return 'assets/voice-preview/voice-preview-' + l + '_' + defaultVoice(l) + '.m4a';
+  }
+  /**
    * 字幕用的那一則：[book]（字幕語言的那份故事）裡同一則，方向版照音檔名對；那份沒有這個方向版＝用它的通用版。
    * 沒有那份、或那份缺這一則＝原本那一則。站序、時刻照原本那一則。
    */
@@ -678,7 +686,7 @@
   }
 
   const api = { PLAY_PAGE_MAX, VOICE_BASE, VOICE_DEFAULT, LANGS, parseBook, schedRoute, metroRoute, metroStep, follow,
-    withPassStations, playPages, voicePages, voiceUrl, voiceCuts, voicePage, playPageMs,
+    withPassStations, playPages, voicePages, voiceUrl, previewUrl, voiceCuts, voicePage, playPageMs,
     storyLang, defaultVoice, catalogNames, voiceLang: pickLang, captionLang: pickLang, voiceLangStored: storedLang, captionLangStored: storedLang, captionPass,
     volume, volumeStored };
   root.RailStories = api;

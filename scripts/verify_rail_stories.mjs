@@ -2,7 +2,7 @@
 // 前半照 App 的 RailStoryRulesTest（native m9/release-210-1126）重點案例，後半用網站自己的資料跑真車次，
 // 最後檢查網站有接上（script 標籤、資料清單、App 打包清單、CSP 放行配音網域）。
 // 跑法：node scripts/verify_rail_stories.mjs（不需要 server、不開瀏覽器）。
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -230,6 +230,10 @@ check('朗讀的語言：沒選跟介面、選了固定、選回跟介面不存'
   const b = R.parseBook([item('t', ['外澳', '大溪']), item('s', ['大溪'])], dirs({ t: turtle }));
   const ps = Object.fromEntries(route(b).passes.map(p => [p.story.id, p]));
   eq(R.voiceUrl(ps.t, null, 'ja'), 'https://tiles.railisland.tw/rail-stories/voice/ja_sadachbia/t_down.m4a');
+  // 試聽（12-01，同 App FollowVoice.previewFile）：那種語言的預設聲音念菁桐車站那一句，檔案要真的在 assets/voice-preview/
+  eq(R.previewUrl('en'), 'assets/voice-preview/voice-preview-en_sulafat.m4a');
+  eq(R.previewUrl('ja'), 'assets/voice-preview/voice-preview-ja_sadachbia.m4a');
+  for (const l of ['zh', 'en', 'ja', 'ko']) ok(existsSync(path.join(ROOT, R.previewUrl(l))), `試聽檔 ${R.previewUrl(l)} 不存在`);
   eq(R.voiceUrl(ps.s, null, 'en'), 'https://tiles.railisland.tw/rail-stories/voice/en_sulafat/s.m4a');
   eq(R.voiceUrl(ps.s, null, null, 'leda'), 'https://tiles.railisland.tw/rail-stories/voice/zh_leda/s.m4a');
   eq(R.voiceUrl(ps.s, 'http://localhost:58462/'), 'http://localhost:58462/zh_pulcherrima/s.m4a', '除錯的根網址後面照樣接聲音資料夾');

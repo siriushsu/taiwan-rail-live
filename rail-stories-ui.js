@@ -351,6 +351,29 @@
     a.src = R.voiceUrl(pass, null, voiceLangNow()); // 檔名照這班車的那一則（方向版照音檔名），資料夾是朗讀的語言
     try { const pr = a.play(); if (pr && pr.catch) pr.catch(() => done(false)); } catch (e) { done(false); }
   }
+  /**
+   * 試聽（12-01，同 App 2.1.2）：換了朗讀的語言，用新的語言念一句（菁桐車站的標題＋第一句，R.previewUrl）。
+   * 另開一個 audio，不動正在念的那一則：它先停住、試聽念完（或載不到）接著念；沒在念故事時配樂照念故事的規矩讓位。連點只留最後一次。
+   */
+  function preview() {
+    try {
+      const old = S.prev;
+      if (old) { old.onended = old.onerror = null; try { old.pause(); } catch (e) {} }
+      const story = old ? old.story : (S.audio && !S.audio.paused && S.play && S.play.voice ? S.audio : null);
+      const a = S.prev = new Audio(R.previewUrl(voiceLangNow()));
+      a.story = story;
+      try { a.volume = S.vol; } catch (e) {}
+      if (story) story.pause(); else duck();
+      const end = () => {
+        if (S.prev !== a) return;
+        S.prev = null;
+        if (!story) { unduck(); return; }
+        if (S.play && S.play.voice && S.audio === story) { try { const pr = story.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {} }
+      };
+      a.onended = end; a.onerror = end;
+      const pr = a.play(); if (pr && pr.catch) pr.catch(end);
+    } catch (e) {}
+  }
   function stopVoice() {
     S.voiceTok++;
     const a = S.audio;
@@ -848,8 +871,9 @@
       }
     }
   }
-  /** 選了一種語言：跟介面一樣＝不存（之後跟著介面走）。字幕的語言：正在播的那一則照新的字從頭播；朗讀的語言：正在念的念完，下一則才換。 */
+  /** 選了一種語言：跟介面一樣＝不存（之後跟著介面走）。字幕的語言：正在播的那一則照新的字從頭播；朗讀的語言：正在念的念完，下一則才換，換了先播一段試聽。 */
   function pickLang(def, l) {
+    const before = voiceLangNow();
     const v = R.voiceLangStored(l, uiLang());
     if (v) store.set(def.key, v); else store.del(def.key);
     syncLangRows();
@@ -858,6 +882,7 @@
       restartPlay();
     } else {
       prime(); // 這一下點擊順便解鎖聲音（iOS）
+      if (voiceLangNow() !== before) preview();
     }
   }
 

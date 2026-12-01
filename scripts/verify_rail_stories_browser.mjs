@@ -324,9 +324,20 @@ async function langs(browser, E, width = 1440) {
   ok(`${E} ${width}px 字幕選回中文 → 鍵刪掉、字幕中文`, c3.cap === 'zh' && k3 === null && HAN.test(c3.text), { c3, k3 });
   // 朗讀改英文（12-01 使用者：換語言時正在播的故事不要中斷重來）：同一則照原本的語言念完、不從頭，只存設定；下一則起念英文
   const b4 = await capLang(page);
+  // 記下每一次 play() 的音檔，看試聽有沒有真的開口（12-01：換語言要有一段試聽）
+  const b4Playing = await page.evaluate(() => { window.__plays = []; const o = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () { window.__plays.push(this.currentSrc || this.src); return o.apply(this, arguments); };
+    const S = window.RailStoriesUI._s; return !!(S.audio && !S.audio.paused); });
   await page.locator('#storyVoiceLangRow button[data-story-lang="en"]').click();
   await page.waitForTimeout(1500);
   const c4 = await capLang(page), k4 = await page.evaluate(() => localStorage.getItem('trainmap-story-voice-lang'));
+  const plays = await page.evaluate(() => window.__plays);
+  ok(`${E} ${width}px 朗讀改英文 → 播一段英文試聽（菁桐車站那一句：assets/voice-preview/voice-preview-en_sulafat.m4a）`,
+    plays.some(u => u.endsWith('/assets/voice-preview/voice-preview-en_sulafat.m4a')), plays);
+  // 試聽念完（或載不到）：正在念的那一則接著念（原本在念才算）
+  await page.waitForFunction(() => !window.RailStoriesUI._s.prev, null, { timeout: 15000 }).catch(() => {});
+  const after = await page.evaluate(() => { const S = window.RailStoriesUI._s; return { prev: !!S.prev, playing: !!(S.audio && !S.audio.paused), src: S.audio ? (S.audio.currentSrc || S.audio.src) : '' }; });
+  ok(`${E} ${width}px 試聽完 → 正在念的那一則接著念（同一個音檔、沒有重來）`, !after.prev && after.src === b4.src && (!b4Playing || after.playing), { b4Playing, after });
   ok(`${E} ${width}px 朗讀改英文 → 存進設定、字幕維持中文、正在播的同一則沒有重來（音檔網址不變）`,
     k4 === 'en' && c4.cap === 'zh' && c4.story === b4.story && c4.src === b4.src, { k4, cap: c4.cap, before: b4.story + ' ' + b4.src, after: c4.story + ' ' + c4.src });
   const nextSrc = await page.evaluate(() => { const S = window.RailStoriesUI._s, R = window.RailStories;

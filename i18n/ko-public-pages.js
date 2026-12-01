@@ -93,6 +93,7 @@
   "刪除軌島帳號｜Rail Island": "Rail Island 계정 삭제",
   "軌島 · RAIL ISLAND": "Rail Island",
   "刪除軌島帳號": "Rail Island 계정 삭제",
+  "本頁適用於 Google Play 上的「軌島 台灣鐵道動態地圖」（開發人員：Hsu Hsiang），以及 App Store 上的同一個 App（開發人員：Hsiang Hsu）。": "이 페이지는 Google Play의 「Rail Island: 대만 철도 지도」(개발자: Hsu Hsiang)와 App Store의 같은 앱(개발자: Hsiang Hsu)에 적용됩니다.",
   "即使已移除軌島 App，仍可在網站登入同一個 Google 或 Apple 帳號，直接刪除軌島帳號與關聯資料。": "Rail Island 앱을 삭제했더라도 웹사이트에서 같은 Google 또는 Apple 계정으로 로그인해 Rail Island 계정과 관련 데이터를 직접 삭제할 수 있습니다.",
   "登入並前往刪除帳號": "로그인 후 계정 삭제로 이동",
   "登入後，在「軌島帳號」面板選擇「刪除帳號與同步資料」，並依畫面要求重新驗證身分。刪除完成後無法復原。": "로그인 후 ‘Rail Island 계정’ 화면에서 ‘계정 및 동기화 데이터 삭제’를 선택하고 화면 안내에 따라 본인 인증을 다시 진행해 주십시오. 삭제가 완료되면 복구할 수 없습니다.",
