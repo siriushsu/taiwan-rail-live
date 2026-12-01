@@ -58,7 +58,8 @@ const GATE = {
   minRiders: 2,      // 至少幾位不同乘客
 };
 
-const norm = s => String(s || '').replace(/台/g, '臺').trim();
+// 去掉站名尾巴的括號：里程檔寫「新城 (太魯閣)」「左營(舊城)」，班表寫「新城」「左營」，不去掉這兩站永遠對不上。
+const norm = s => String(s || '').replace(/台/g, '臺').replace(/\s*[(（][^)）]*[)）]\s*$/, '').trim();
 const median = a => { const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
 const pct = (a, p) => { const b = [...a].sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(p * b.length))]; };
 const hashId = s => createHash('sha256').update(String(s)).digest('hex').slice(0, 12);

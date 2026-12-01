@@ -594,3 +594,45 @@ Object.assign(window.RAIL_I18N_LEGAL_MESSAGES.ja, {
   "Apple 或 Google 因法令、會計、防詐或爭議處理需要保留的交易紀錄，由各自政策處理；刪除軌島帳號不等同申請刪除商店交易紀錄或退款。": "AppleまたはGoogleが、法令、会計、不正防止、紛争対応のために保持する必要のある取引記録は、それぞれのポリシーに従って扱われます。軌島アカウントの削除は、ストアの取引記録の削除や返金の申請にはなりません。",
   "返回軌島": "軌島に戻る",
 });
+// 12-01 刪帳號頁：App 內路徑、無法登入改用 Email、只刪部分資料（Play 資料安全性表單退件後補）
+Object.assign(window.RAIL_I18N_LEGAL_MESSAGES.en, {
+  "在 App 裡刪除": "Delete in the app",
+  "開啟軌島 App，點「更多」→「帳號與資料刪除」，登入後選「刪除帳號與同步資料」。": "Open the Rail Island app, tap “More” → “Account & data deletion”, sign in, then choose “Delete account and synced data”.",
+  "無法登入時改用 Email 申請": "Can’t sign in? Request deletion by email",
+  "如果無法登入原本的 Google 或 Apple 帳號，可以寄信到": "If you can no longer sign in to your original Google or Apple account, email",
+  "，申請刪除。請寫明「刪除軌島帳號」，並附上登入軌島用的 Email。確認後會在 30 天內刪除帳號與下方列出的資料，完成後回信通知。": " to request deletion. Write “Delete my Rail Island account” and include the email address you use to sign in to Rail Island. After confirming, we will delete the account and the data listed below within 30 days and reply when it is done.",
+  "只刪除部分資料、保留帳號": "Delete only some data and keep your account",
+  "只想刪除部分資料（例如雲端收藏、完乘紀錄、校正旅程、島民點數或搭乘章），不想刪除整個帳號時，請寄信到": "If you want to delete only some of your data (for example cloud favorites, completion records, calibration trips, Islander Points or ride stamps) without deleting the whole account, email",
+  "，寫明要刪除哪些資料，並附上登入軌島用的 Email。確認後會在 30 天內刪除，完成後回信通知。": ", say which data you want deleted, and include the email address you use to sign in to Rail Island. After confirming, we will delete it within 30 days and reply when it is done.",
+});
+// 12-01 刪帳號頁：App 內路徑、無法登入改用 Email、只刪部分資料（Play 資料安全性表單退件後補）
+Object.assign(window.RAIL_I18N_LEGAL_MESSAGES.ja, {
+  "在 App 裡刪除": "アプリで削除する",
+  "開啟軌島 App，點「更多」→「帳號與資料刪除」，登入後選「刪除帳號與同步資料」。": "軌島アプリを開き、「その他」→「アカウント・データの削除」をタップし、ログイン後に「アカウントと同期データを削除」を選んでください。",
+  "無法登入時改用 Email 申請": "ログインできない場合はメールで申請",
+  "如果無法登入原本的 Google 或 Apple 帳號，可以寄信到": "元のGoogleまたはAppleアカウントにログインできない場合は、",
+  "，申請刪除。請寫明「刪除軌島帳號」，並附上登入軌島用的 Email。確認後會在 30 天內刪除帳號與下方列出的資料，完成後回信通知。": "宛てにメールで削除を申請できます。「軌島アカウントの削除」と明記し、軌島へのログインに使っているメールアドレスを添えてください。確認後30日以内にアカウントと下記のデータを削除し、完了したら返信でお知らせします。",
+  "只刪除部分資料、保留帳號": "一部のデータだけを削除し、アカウントは残す",
+  "只想刪除部分資料（例如雲端收藏、完乘紀錄、校正旅程、島民點數或搭乘章），不想刪除整個帳號時，請寄信到": "アカウント全体は削除せず、一部のデータ（クラウドのお気に入り、完乗記録、校正旅程、島民ポイント、乗車スタンプなど）だけを削除したい場合は、",
+  "，寫明要刪除哪些資料，並附上登入軌島用的 Email。確認後會在 30 天內刪除，完成後回信通知。": "宛てに、削除したいデータを明記し、軌島へのログインに使っているメールアドレスを添えてメールしてください。確認後30日以内に削除し、完了したら返信でお知らせします。",
+});
+// 12-01 刪帳號頁：會保留的資料與保存期間（照隱私權政策第四節）
+Object.assign(window.RAIL_I18N_LEGAL_MESSAGES.en, {
+  "會保留的資料與保存期間": "Data that is kept, and for how long",
+  "AI 排行程的紀錄 7 天後自動刪除，每天使用次數的紀錄 35 天後自動刪除；刪除帳號時，該帳號的這些紀錄會一併刪除。": "AI trip-planning records are deleted automatically after 7 days, and daily usage counts after 35 days; deleting your account also deletes that account’s records.",
+  "營運通知的推播代碼與設定不含帳號，刪除帳號不會刪到；推播服務回報代碼失效（例如移除 App）時會立即刪除，也可以寄信申請刪除。": "Push tokens and settings for service alerts are not tied to an account, so deleting your account does not remove them; they are deleted immediately when the push service reports the token as invalid (for example after you remove the app), and you can also request their deletion by email.",
+  "使用量測量紀錄不含識別資訊，無法對應到特定使用者，依服務設定到期後自動刪除。": "Usage measurement records contain no identifying information, cannot be linked to a specific user, and expire automatically under the service’s settings.",
+  "退款申請的購買證明與收款資料，保存到退款完成、且依法令須保存的期間屆滿為止。": "Proof of purchase and payment details for refund requests are kept until the refund is complete and any legally required retention period has ended.",
+  "各項資料完整的保存期間，請見": "For the full retention period of each type of data, see the ",
+  "第四節「保存與刪除」。": ", section 4 “Retention and deletion”.",
+});
+// 12-01 刪帳號頁：會保留的資料與保存期間（照隱私權政策第四節）
+Object.assign(window.RAIL_I18N_LEGAL_MESSAGES.ja, {
+  "會保留的資料與保存期間": "保存されるデータと保存期間",
+  "AI 排行程的紀錄 7 天後自動刪除，每天使用次數的紀錄 35 天後自動刪除；刪除帳號時，該帳號的這些紀錄會一併刪除。": "AI旅程プランの記録は7日後、1日の利用回数の記録は35日後に自動で削除されます。アカウントを削除すると、そのアカウントのこれらの記録も一緒に削除されます。",
+  "營運通知的推播代碼與設定不含帳號，刪除帳號不會刪到；推播服務回報代碼失效（例如移除 App）時會立即刪除，也可以寄信申請刪除。": "運行情報通知のプッシュ用コードと設定はアカウントに紐づいていないため、アカウントを削除しても削除されません。プッシュサービスがコードの無効を通知した時点（アプリを削除した場合など）で直ちに削除されるほか、メールで削除を申請することもできます。",
+  "使用量測量紀錄不含識別資訊，無法對應到特定使用者，依服務設定到期後自動刪除。": "利用状況の計測記録は識別情報を含まず、特定の利用者に結びつけられないため、サービスの設定に従って期限が来ると自動で削除されます。",
+  "退款申請的購買證明與收款資料，保存到退款完成、且依法令須保存的期間屆滿為止。": "返金申請の購入証明と受取口座の情報は、返金が完了し、法令で保存が必要な期間が満了するまで保存されます。",
+  "各項資料完整的保存期間，請見": "各データの保存期間の詳細は",
+  "第四節「保存與刪除」。": "の「4. 保存と削除」をご覧ください。",
+});

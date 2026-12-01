@@ -631,8 +631,14 @@
     font-size: 11px; line-height: 1.5; color: var(--muted); padding: 6px 8px;
     background: var(--paper); border: 1px dashed var(--line); border-radius: 7px;
   }
-  .mpl-now-ctl { display: flex; align-items: center; gap: 8px; }
+  /* 播放｜換首｜音量條｜數字。用格線不用 flex:沿線小故事開著時下面多一列「朗讀音量」(rail-stories-ui.js 的 .mpl-sv),
+     字跨前兩格,兩支音量條與數字才上下對齊(同 App 音樂播放器)。只有這一列時看起來跟原本的 flex 一樣。 */
+  .mpl-now-ctl { display: grid; grid-template-columns: auto auto minmax(40px, 1fr) auto; align-items: center; gap: 6px 8px; }
+  .mpl-now-ctl .mpl-vol { width: 100%; }
+  .mpl-sv:not([hidden]) { display: contents; }
+  .mpl-sv-l { grid-column: 1 / 3; font-size: 12.5px; font-weight: 800; color: var(--ink-strong); }
   .mpl-now-ctl button {
+    justify-self: start;
     flex: none; min-width: 44px; min-height: 44px; padding: 0 12px;
     font: inherit; font-size: 12.5px; font-weight: 800; border-radius: 9px; cursor: pointer;
   }
@@ -6073,14 +6079,14 @@
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
+        <li data-cl-of="coldlines1201"><span class="d">12/01</span><span>12/1～12/14 在海線、內灣線、六家線、集集線、平溪線、深澳線錄行程，島民點數加倍</span></li>
+        <li data-cl-of="tragpsrun1201"><span class="d">12/01</span><span>台鐵站間行駛曲線用到 11/28 的校正懸賞錄程重算，從 185 條增加到 201 條，北迴線新城站前後也開始照真車來推（謝謝幫忙錄程的島民）</span></li>
+        <li data-cl-of="storyvol1201"><span class="d">12/01</span><span>沿線小故事加了「朗讀音量」，念故事的聲音可以跟背景音樂分開調大小；在「觀看」→「畫面」的「沿線小故事」下面，故事開著時「配樂情境」裡也調得到</span></li>
+        <li data-cl-of="storyvoicelang1201"><span class="d">12/01</span><span>沿線小故事換朗讀語言時，正在念的那一則會念完，下一則才換成新語言，不再中斷重來</span></li>
+        <li data-cl-of="airportlast1201"><span class="d">12/01</span><span>機捷指南的各站末班改成只算開到終點站的車；只開到機場第一／第二航廈站的晚班車另外標出到哪一站</span></li>
+        <li data-cl-of="acctdel1201"><span class="d">12/01</span><span>帳號刪除頁補上 App 內的刪除步驟、無法登入時改用 Email 申請，以及只刪除部分資料、保留帳號的申請方式</span></li>
         <li data-cl-of="fulitrack1129"><span class="d">11/29</span><span>台鐵富里站同時有三班車時，停下來等對向車的列車改停到空著的那一股，不再和通過的對向車疊在同一條軌道</span></li>
         <li data-cl-of="legal1129"><span class="d">11/29</span><span>隱私權政策與服務條款更新：補上營運推播、鎖定畫面卡片、島民點數與搭乘章；年票升級價寫明只限 11/3 前買過年票；資料來源補上新地景、3D 軌道、桃捷與天氣</span></li>
-        <li data-cl-of="collectmap1129"><span class="d">11/29</span><span>護照的「收集地圖」回到網站：全台路網轉灰，只有你搭過的區間會亮起來；搭過的區間來自軌島 App 的搭乘模式，有通行證並登入同一個帳號就會同步過來</span></li>
-        <li data-cl-of="followfps1129"><span class="d">11/29</span><span>省電模式跟車時真的降到約 30 格；新地景跟車與放空最多約 60 格，高更新率螢幕不再每秒畫到 120 格</span></li>
-        <li data-cl-of="storieslang1129"><span class="d">11/29</span><span>沿線小故事有英文、日文、韓文版了；「更多」→「語言」下面可以分開選念故事的語言和字幕的語言，例如中文介面聽日文、看英文字幕</span></li>
-        <li data-cl-of="wurig161128"><span class="d">11/28</span><span>臺中捷運烏日站不再標成台鐵烏日站的轉乘站；中捷說明這站不能轉乘雙鐵，綠線轉台鐵請到松竹、大慶或高鐵臺中站，轉高鐵請到高鐵臺中站</span></li>
-        <li data-cl-of="bountyweb1127"><span class="d">11/27</span><span>網站重新打開校正懸賞看板：看得到哪些路段還缺資料、自己的島民點數和校正貢獻；錄程照舊用軌島 App</span></li>
-        <li data-cl-of="tripshare1127"><span class="d">11/27</span><span>跟車面板多了「行程分享」鈕：選好目的站就產生連結，朋友打開會跟著同一班車看你到哪了；發起分享要有軌島通行證</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
@@ -6114,6 +6120,10 @@
         <li data-cl="weatherapp1023"><span class="d">10/23</span><span>修正 App 颱風資訊整份重複顯示，改為各系統公告；補上新北環狀線、三鶯線 10/23 約 15 分鐘班距，淡海與安坑仍待確認</span></li>
         <li data-cl="weather1022"><span class="d">10/22</span><span>新增颱風期間全台鐵道營運提醒與官方來源，明確標示停駛、調整班距及待確認資訊；地圖有車不代表實際開行；開啟颱風公告時跟車卡暫時隱藏</span></li>
         <li class="grp">路網與車站</li>
+        <li data-cl="tragpsrun1201"><span class="d">12/01</span><span>台鐵站間行駛曲線用到 11/28 的校正懸賞錄程重算，從 185 條增加到 201 條，北迴線新城站前後也開始照真車來推（謝謝幫忙錄程的島民）</span></li>
+        <li data-cl="storyvol1201"><span class="d">12/01</span><span>沿線小故事加了「朗讀音量」，念故事的聲音可以跟背景音樂分開調大小；在「觀看」→「畫面」的「沿線小故事」下面，故事開著時「配樂情境」裡也調得到</span></li>
+        <li data-cl="storyvoicelang1201"><span class="d">12/01</span><span>沿線小故事換朗讀語言時，正在念的那一則會念完，下一則才換成新語言，不再中斷重來</span></li>
+        <li data-cl="airportlast1201"><span class="d">12/01</span><span>機捷指南的各站末班改成只算開到終點站的車；只開到機場第一／第二航廈站的晚班車另外標出到哪一站</span></li>
         <li data-cl="fulitrack1129"><span class="d">11/29</span><span>台鐵富里站同時有三班車時，停下來等對向車的列車改停到空著的那一股，不再和通過的對向車疊在同一條軌道</span></li>
         <li data-cl="storieslang1129"><span class="d">11/29</span><span>沿線小故事有英文、日文、韓文版了；「更多」→「語言」下面可以分開選念故事的語言和字幕的語言，例如中文介面聽日文、看英文字幕</span></li>
         <li data-cl="wurig161128"><span class="d">11/28</span><span>臺中捷運烏日站不再標成台鐵烏日站的轉乘站；中捷說明這站不能轉乘雙鐵，綠線轉台鐵請到松竹、大慶或高鐵臺中站，轉高鐵請到高鐵臺中站</span></li>
@@ -6503,6 +6513,7 @@
         <li><span class="d">7/13</span><span>新增「附近火車」：地圖上落一根釘，查周邊 60 分鐘內會通過的車次</span></li>
         <li><span class="d">7/12</span><span>新增平交道功能：點一下查接下來會通過的列車（7/13 補上貨運線 21 處）</span></li>
         <li class="grp">收藏、護照與成就</li>
+        <li data-cl="coldlines1201"><span class="d">12/01</span><span>12/1～12/14 在海線、內灣線、六家線、集集線、平溪線、深澳線錄行程，島民點數加倍</span></li>
         <li data-cl="collectmap1129"><span class="d">11/29</span><span>護照的「收集地圖」回到網站：全台路網轉灰，只有你搭過的區間會亮起來；搭過的區間來自軌島 App 的搭乘模式，有通行證並登入同一個帳號就會同步過來</span></li>
         <li data-cl="bountyweb1127"><span class="d">11/27</span><span>網站重新打開校正懸賞看板：看得到哪些路段還缺資料、自己的島民點數和校正貢獻；錄程照舊用軌島 App</span></li>
         <li data-cl="walletaccount1104"><span class="d">11/05</span><span>車庫的點數現在寫明存在哪個帳號；換了登入方式會提醒你原本的帳號，刪帳號前也會列出會一起刪掉的點數和場景</span></li>
@@ -6664,6 +6675,7 @@
         <li><span class="d">7/10</span><span>夜間與衛星模式視覺升級；「軌」軌道顯示三段切換：自動／淡化／隱藏</span></li>
         <li><span class="d">7/9</span><span>站名移到軌道側邊不再互相壓住；雙欄版面：搜尋／最愛／旅程收集移到右側欄</span></li>
         <li class="grp">分享與個人化</li>
+        <li data-cl="acctdel1201"><span class="d">12/01</span><span>帳號刪除頁補上 App 內的刪除步驟、無法登入時改用 Email 申請，以及只刪除部分資料、保留帳號的申請方式</span></li>
         <li data-cl="legal1129"><span class="d">11/29</span><span>隱私權政策與服務條款更新：補上營運推播、鎖定畫面卡片、島民點數與搭乘章；年票升級價寫明只限 11/3 前買過年票；資料來源補上新地景、3D 軌道、桃捷與天氣</span></li>
         <li data-cl="tripshare1127"><span class="d">11/27</span><span>跟車面板多了「行程分享」鈕：選好目的站就產生連結，朋友打開會跟著同一班車看你到哪了；發起分享要有軌島通行證</span></li>
         <li data-cl="garagenewcars1109"><span class="d">11/09</span><span>車庫新增 12 款車：EMU200、DR2800、S400、EMU400、0 系新幹線、總統花車等，各用 150 島民點數兌換</span></li>
@@ -7733,7 +7745,9 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 //         同一發打開收集地圖 COLLECT_MAP_ENABLED 預設開（?collectmap=0 當次關）；帳號同步照舊不開。
 //         同一發併跟車幀數修正（網頁私有分支 claude/follow-fps-1129 177a05eca）：tick 自己發的相機移動不算互動，省電跟車真的降到約 30 格；新地景跟車／放空最多約 60 格（landscapeFollowFrameSkip）。
 // v1129c：台鐵富里站補側線往東竹正線的出站路徑（網頁私有分支 claude/tra-yield-fuli-1129 a46cd9a43）：11/29 21 次在富里等對向 324 改停第三股，不再同股。開關不動（帳號同步照舊不開）。
-const BUILD = 'v1129c';
+// v1201a：刪帳號頁補 App 內步驟、Email 申請、#data-only（網頁私有分支 claude/acctdel-1201 3f9b31e8b，Play 147 資料安全性表單退件）；換朗讀語言不中斷（claude/story-voicelang-keep-1201 8c8baa7f3）；
+//         朗讀音量（claude/web-story-volume-1201-a0e0e2 bf74b9c54）；站間曲線 185→201＋冷門線 12/1～14 點數加倍（claude/gps-run-1129 1155ceb1d）；機捷各站末班只算開到終點（claude/airport-last-train-1201 a3a9902f7）。開關不動（帳號同步照舊不開）。
+const BUILD = 'v1201a';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -22340,6 +22354,8 @@ function mplEnsureShell() {
   const body = document.getElementById('musicPlBody');
   if (!body || document.getElementById('mplList')) return body;
   body.innerHTML = mplShellHtml();
+  // 朗讀音量(12-01,同 App 音樂播放器):背景音樂音量下面一列,沿線小故事開著才出現;列與值由 rail-stories-ui.js 管
+  try { window.RailStoriesUI?.mountMusicVolume(body.querySelector('.mpl-now-ctl')); } catch (e) {}
   document.getElementById('mplPlay').onclick = () => {
     setMusicEnabled(state.music.audio.paused ? true : !state.music.enabled);
     mplNowSync();
@@ -22399,6 +22415,7 @@ function mplNowSync() {
   const v = document.getElementById('mplVol');
   if (v && document.activeElement !== v) v.value = String(vol);
   set('mplVolN', String(vol));
+  try { window.RailStoriesUI?.syncVolume(); } catch (e) {}   // 朗讀音量那一列:沿線小故事開關、值、語言
   const D = window.MUSIC_DATA;
   set('mplBandTxt', plusIsActive()
     ? t('通行證使用中 · {pools} 個情境池，{shipped} 個已上架。',
@@ -40755,7 +40772,8 @@ const HELP_GROUPS = [
       steps: ['手機按地圖右上的「觀看」、桌面用地圖右側的直欄，點「畫面」→ 打開「沿線小故事」：之後跟車、或放空模式的「跟車」視角，車開進有故事的路段就出字幕、念出來',
         '列車卡和捷運跟車卡的「沿途故事」列出這班車整趟會經過的故事，標出正在播的和下一則；車站看板的「這站的故事」打開這一站的故事',
         '跟車時點字幕，或點清單裡任一則，打開全文和出處；按 × 收起正在播的這一則',
-        '想換念故事的語言或字幕的語言：「更多」→「語言」下面的「朗讀的語言」「字幕的語言」各選中文、英文、日文或韓文，兩個可以不一樣；故事卡和清單照介面語言'],
+        '想換念故事的語言或字幕的語言：「更多」→「語言」下面的「朗讀的語言」「字幕的語言」各選中文、英文、日文或韓文，兩個可以不一樣；故事卡和清單照介面語言',
+        '想調念故事的音量：「畫面」裡「沿線小故事」下面的「朗讀音量」；沿線小故事開著時，「配樂情境」裡也有同一支，跟背景音樂的音量分開（iPhone、iPad 照裝置的音量，不能另外調）'],
       tip: '還沒打開時，第一次跟車會先試播一則（只出字），下面可以直接選「打開」。瀏覽器要先點過畫面才能出聲；念的時候背景音樂會轉小聲（iPhone、iPad 上先暫停），念完再回來。同一則故事開著頁面時只播一次。故事有中文、英文、日文、韓文。' },
     { key: 'garage', ic: '庫', nm: '我的車庫',
       one: '把旅程護照裡的收集章，變成可以旋轉欣賞的小車。',

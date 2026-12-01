@@ -376,6 +376,7 @@ sup.nd { margin-left: 1px; color: var(--red); font-size: 10px; font-weight: 800;
 .stop-times details { margin-top: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
 .stop-times summary { min-height: 44px; padding: 11px 16px; color: var(--strong); font-weight: 800; cursor: pointer; }
 .stop-times .table-wrap { overflow-x: auto; }
+.stop-times .st-alt { display: block; margin-top: 3px; color: var(--muted); font-size: 12.5px; line-height: 1.35; white-space: normal; }
 .stop-times h3 { margin: 22px 0 0; }
 .stop-times h3:first-of-type { margin-top: 0; }
 

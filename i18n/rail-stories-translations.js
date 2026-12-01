@@ -10,6 +10,7 @@
     '朗讀的語言': 'Narration language', '字幕的語言': 'Caption language',
     '沿線小故事念哪一種語言。': 'The language trackside stories are read in.',
     '播放時字幕用哪一種語言。故事卡照上面的介面語言。': 'The language of the captions while a story plays. Story cards follow the interface language above.',
+    '朗讀音量': 'Narration volume', '念故事的音量，跟背景音樂分開調。': 'Volume for the stories read aloud, set separately from the background music.',
     '中文': 'Chinese', '英文': 'English', '日文': 'Japanese', '韓文': 'Korean',
     '關閉這則故事': 'Close this story', '之後每段都這樣播？': 'Play every stretch like this?', '不用': 'No thanks', '打開': 'Turn on',
     '沿途故事': 'Stories along the way',
@@ -31,6 +32,7 @@
     '列車卡和捷運跟車卡的「沿途故事」列出這班車整趟會經過的故事，標出正在播的和下一則；車站看板的「這站的故事」打開這一站的故事': 'Stories along the way on the train card and the metro follow card lists every story the train will pass, marking the one playing now and the next one. Stories at this station on a station board opens that station\'s stories',
     '跟車時點字幕，或點清單裡任一則，打開全文和出處；按 × 收起正在播的這一則': 'While following, tap the caption or any story in the list to open the full text and sources; press × to dismiss the story that is playing',
     '想換念故事的語言或字幕的語言：「更多」→「語言」下面的「朗讀的語言」「字幕的語言」各選中文、英文、日文或韓文，兩個可以不一樣；故事卡和清單照介面語言': 'To change the narration or caption language, go to More → Language and set Narration language and Caption language to Chinese, English, Japanese or Korean. The two can differ; story cards and lists follow the interface language',
+    '想調念故事的音量：「畫面」裡「沿線小故事」下面的「朗讀音量」；沿線小故事開著時，「配樂情境」裡也有同一支，跟背景音樂的音量分開（iPhone、iPad 照裝置的音量，不能另外調）': 'To change how loud the stories are read, use Narration volume under Trackside stories in Display. While Trackside stories is on, the same slider is also in Soundtrack. It is separate from the background music volume (on iPhone and iPad it follows the device volume and can\'t be set separately)',
     '還沒打開時，第一次跟車會先試播一則（只出字），下面可以直接選「打開」。瀏覽器要先點過畫面才能出聲；念的時候背景音樂會轉小聲（iPhone、iPad 上先暫停），念完再回來。同一則故事開著頁面時只播一次。故事有中文、英文、日文、韓文。': 'While it is off, the first time you follow a train one story plays as a trial (captions only), and you can choose Turn on right below it. The browser needs a tap on the page before it can play sound. Background music turns down while a story is read (on iPhone and iPad it pauses) and comes back afterwards. Each story plays only once while the page stays open. Stories are available in Chinese, English, Japanese and Korean.',
   });
   messages.ja = Object.assign(messages.ja || {}, {
@@ -39,6 +41,7 @@
     '朗讀的語言': '読み上げの言語', '字幕的語言': '字幕の言語',
     '沿線小故事念哪一種語言。': '沿線こぼれ話を読み上げる言語です。',
     '播放時字幕用哪一種語言。故事卡照上面的介面語言。': '再生中の字幕の言語です。話のカードは上の表示言語のままです。',
+    '朗讀音量': '読み上げの音量', '念故事的音量，跟背景音樂分開調。': '話を読み上げる音量です。BGMとは別に調整します。',
     '中文': '中国語', '英文': '英語', '日文': '日本語', '韓文': '韓国語',
     '關閉這則故事': 'この話を閉じる', '之後每段都這樣播？': 'この先の区間もこうして再生しますか？', '不用': '今はしない', '打開': 'オンにする',
     '沿途故事': '沿線の話', '{n} 則': '{n} 件',
@@ -58,6 +61,7 @@
     '列車卡和捷運跟車卡的「沿途故事」列出這班車整趟會經過的故事，標出正在播的和下一則；車站看板的「這站的故事」打開這一站的故事': '列車カードとメトロ追跡カードの「沿線の話」に、この列車が通る話がすべて並び、再生中の話と次の話に印が付きます。駅の発車案内の「この駅の話」でその駅の話を開けます',
     '跟車時點字幕，或點清單裡任一則，打開全文和出處；按 × 收起正在播的這一則': '追跡中に字幕か一覧の話をタップすると、全文と出典が開きます。× で再生中の話を閉じます',
     '想換念故事的語言或字幕的語言：「更多」→「語言」下面的「朗讀的語言」「字幕的語言」各選中文、英文、日文或韓文，兩個可以不一樣；故事卡和清單照介面語言': '読み上げや字幕の言語を変えるには、「その他」→「言語」の下にある「読み上げの言語」「字幕の言語」で中国語・英語・日本語・韓国語を選びます。別々の言語にもできます。話のカードと一覧は表示言語のままです',
+    '想調念故事的音量：「畫面」裡「沿線小故事」下面的「朗讀音量」；沿線小故事開著時，「配樂情境」裡也有同一支，跟背景音樂的音量分開（iPhone、iPad 照裝置的音量，不能另外調）': '読み上げの音量を変えるには、「画面」の「沿線こぼれ話」の下にある「読み上げの音量」を使います。沿線こぼれ話がオンのときは「サウンドトラック」にも同じスライダーがあります。BGMの音量とは別です（iPhone・iPad では端末の音量に従い、別には変えられません）',
     '還沒打開時，第一次跟車會先試播一則（只出字），下面可以直接選「打開」。瀏覽器要先點過畫面才能出聲；念的時候背景音樂會轉小聲（iPhone、iPad 上先暫停），念完再回來。同一則故事開著頁面時只播一次。故事有中文、英文、日文、韓文。': 'オフのときは、初めて列車を追跡したときに1話だけ試しに表示し（字幕のみ）、すぐ下の「オンにする」でオンにできます。ブラウザは一度画面をタップしないと音が出ません。読み上げ中はBGMが小さくなり（iPhone・iPadでは一時停止）、終わると戻ります。同じ話はページを開いている間に1回だけ再生します。話は中国語・英語・日本語・韓国語に対応しています。',
   });
   messages.ko = Object.assign(messages.ko || {}, {
@@ -66,6 +70,7 @@
     '朗讀的語言': '읽어 주는 언어', '字幕的語言': '자막 언어',
     '沿線小故事念哪一種語言。': '노선 이야기를 읽어 주는 언어입니다.',
     '播放時字幕用哪一種語言。故事卡照上面的介面語言。': '재생 중 자막의 언어입니다. 이야기 카드는 위의 표시 언어를 따릅니다.',
+    '朗讀音量': '읽어 주는 음량', '念故事的音量，跟背景音樂分開調。': '이야기를 읽어 주는 음량입니다. 배경 음악과 따로 조절합니다.',
     '中文': '중국어', '英文': '영어', '日文': '일본어', '韓文': '한국어',
     '關閉這則故事': '이 이야기 닫기', '之後每段都這樣播？': '다음 구간도 이렇게 재생할까요?', '不用': '괜찮아요', '打開': '켜기',
     '沿途故事': '노선 이야기', '{n} 則': '{n}개',
@@ -85,6 +90,7 @@
     '列車卡和捷運跟車卡的「沿途故事」列出這班車整趟會經過的故事，標出正在播的和下一則；車站看板的「這站的故事」打開這一站的故事': '열차 카드와 MRT 따라가기 카드의 "노선 이야기"에 이 열차가 지나는 이야기가 모두 나오고, 지금 재생 중인 이야기와 다음 이야기가 표시돼요. 역 도착 안내의 "이 역의 이야기"를 누르면 그 역의 이야기가 열려요',
     '跟車時點字幕，或點清單裡任一則，打開全文和出處；按 × 收起正在播的這一則': '따라가는 중에 자막이나 목록의 이야기를 누르면 전문과 출처가 열려요. ×를 누르면 재생 중인 이야기를 닫아요',
     '想換念故事的語言或字幕的語言：「更多」→「語言」下面的「朗讀的語言」「字幕的語言」各選中文、英文、日文或韓文，兩個可以不一樣；故事卡和清單照介面語言': '읽어 주는 언어나 자막 언어를 바꾸려면 "더보기" → "언어" 아래의 "읽어 주는 언어"와 "자막 언어"에서 중국어, 영어, 일본어, 한국어 중 하나를 고르세요. 둘이 달라도 돼요. 이야기 카드와 목록은 표시 언어를 따라요',
+    '想調念故事的音量：「畫面」裡「沿線小故事」下面的「朗讀音量」；沿線小故事開著時，「配樂情境」裡也有同一支，跟背景音樂的音量分開（iPhone、iPad 照裝置的音量，不能另外調）': '이야기를 읽어 주는 음량을 바꾸려면 "화면"의 "노선 이야기" 아래에 있는 "읽어 주는 음량"을 쓰세요. 노선 이야기가 켜져 있으면 "음악 분위기"에도 같은 슬라이더가 있어요. 배경 음악 음량과는 따로예요(iPhone, iPad에서는 기기 음량을 따르고 따로 바꿀 수 없어요)',
     '還沒打開時，第一次跟車會先試播一則（只出字），下面可以直接選「打開」。瀏覽器要先點過畫面才能出聲；念的時候背景音樂會轉小聲（iPhone、iPad 上先暫停），念完再回來。同一則故事開著頁面時只播一次。故事有中文、英文、日文、韓文。': '꺼져 있으면 처음 열차를 따라갈 때 이야기 하나를 자막으로만 미리 보여 주고, 바로 아래에서 "켜기"를 고를 수 있어요. 브라우저는 화면을 한 번 눌러야 소리가 나요. 읽는 동안 배경 음악은 작아지고(iPhone · iPad에서는 잠시 멈춤) 끝나면 돌아와요. 같은 이야기는 페이지가 열려 있는 동안 한 번만 재생돼요. 이야기는 중국어, 영어, 일본어, 한국어로 제공돼요.',
   });
 })(window);

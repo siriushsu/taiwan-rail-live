@@ -26,7 +26,7 @@
    "effectiveDateField": null,
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "5e3b0265b2a071b503f782d381b21db7"
+   "checksum": "cd92028a12ccf666124b8f150e045fc3"
   },
   "data/crossings.json": {
    "sourceDescription": "官方 XML 共 801 筆,含座標 415 筆(src:tra;無座標 386 筆為已裁撤/立體化)。座標投影取沿線位置(d,km,haversine 弧長,算法與站點 d 一致);投影垂足離原點 >50m 的 4 筆(候選線不含實際路廊,如八股頭/光復路實在舊山線)改用官方原始座標標點。",
@@ -260,7 +260,7 @@
    "effectiveDateField": null,
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "1f7cba50a42a5a7ba77a613f1559c819"
+   "checksum": "8cc6bc9a09563899786da3e97866b76a"
   },
   "data/tra_overtake_tracks.json": {
    "sourceDescription": "本站自算，無外部上游：由 rail-3d/physical/network.json 與 dispatch.json（派車表各站進出路徑）、rail-3d/physical/overtake-sidings.js（立體地圖待避換股）算出，data/tra.json 供站座標、data/tra_schedule_dens",
@@ -296,7 +296,7 @@
    "effectiveDateField": null,
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "1eba2cb6836ffdbeb57fdbd00fb14d47"
+   "checksum": "e738d3c5726038edc8a17cac4d493c05"
   },
   "data/tra_schedule_dense.json": {
    "sourceDescription": "時刻表來源：https://ods.railway.gov.tw/tra-ods-web/ods/download/dataResource/railway_schedule/JSON/list 清單頁，抓取今天(2026-11-28)起連續 14 天中實際發佈得到的 14 天（2026-11-28…2026-12-1",

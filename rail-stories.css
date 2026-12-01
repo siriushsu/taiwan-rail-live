@@ -96,6 +96,13 @@
 /* ── 觀看設定「畫面」那一列 ── */
 #storyRow .sr-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; text-align: left; }
 #storyRow .sr-copy small { font-size: calc(11.5px * var(--uis, 1)); line-height: 1.5; color: var(--muted); font-weight: 400; }
+/* 下面一列「朗讀音量」：標題、說明在上，滑桿整列寬（同 App 設定頁那一列） */
+:is(.more-sheet, .view-panel) .ms-row.story-vol-row { flex-direction: column; align-items: stretch; gap: 6px; cursor: default; }
+.story-vol-row .sr-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; text-align: left; }
+.story-vol-row .sr-copy small { font-size: calc(11.5px * var(--uis, 1)); line-height: 1.5; color: var(--muted); font-weight: 400; }
+.story-vol-row input[type=range] { width: 100%; height: 28px; margin: 0; }
+/* iPhone、iPad 的 <audio>.volume 唯讀：跟背景音樂的音量條一樣藏起來（設定列與配樂情境那支都藏） */
+body.music-volume-unavailable #storyVolRow, body.music-volume-unavailable #mplStoryVol { display: none; }
 
 /* ── 「更多」→「語言」下面兩列：朗讀的語言、字幕的語言（說明在上、四顆語言鈕；放不下就整排掉到下一行） ── */
 :is(.more-sheet, .view-panel) .ms-row.story-lang-row { flex-wrap: wrap; row-gap: 8px; cursor: default; }

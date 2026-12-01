@@ -3,7 +3,8 @@
  * 每秒一步、換頁看時間、換了不經過這裡的車就停、配音念到總長加 10 秒還沒完就放掉聲音改照字的節奏。
  * 中英日韓介面都有（2026-11-29 起，照 App 2.1.1）：故事、卡片、清單照介面語言；朗讀的語言、字幕的語言另外各自可選（「更多」→「語言」下面兩列），
  * 沒選過＝跟著介面。故事的字是故事線定的原檔與翻譯稿，這裡只顯示、不改字；畫面上的字走主程式的 t()（字典在 i18n/rail-stories-translations.js）。
- * 主程式（index.html）呼叫的入口：init、noteMetro、trainCardRow、boardRowHtml、closePanel、langChanged；資料由主程式的 railStoriesFetch(語言) 載。
+ * 主程式（index.html）呼叫的入口：init、noteMetro、trainCardRow、boardRowHtml、closePanel、langChanged、mountMusicVolume／syncVolume（配樂情境裡的朗讀音量）；
+ * 資料由主程式的 railStoriesFetch(語言) 載。
  * 讀主程式的全域（state、effTLive、soloPanel…）都在執行期才讀，所以這支可以比主程式先載入。 */
 (function (root) {
   'use strict';
@@ -14,6 +15,7 @@
   const KEY_INVITE = 'trainmap-story-invite'; // 'done'＝答過不再問；數字＝試播過幾次
   const KEY_VOICE_LANG = 'trainmap-story-voice-lang';     // 朗讀的語言 zh／en／ja／ko；沒存過＝跟著介面
   const KEY_CAPTION_LANG = 'trainmap-story-caption-lang'; // 字幕的語言；同上
+  const KEY_VOLUME = 'trainmap-story-volume'; // 朗讀音量 0～100 的整數字串；沒存過＝100（同 App native-story-volume）
   const INVITE_MAX = 3;                       // 沒理它的話最多試播幾次（每次跟車一次）
   const DUCK = 0.25;                          // 念的時候配樂壓到幾成
   const SCHED = new Set(['tra_sched', 'thsr_sched', 'afr_sched']);
@@ -30,7 +32,8 @@
     metro: null,           // 主程式 updateFreqCard 送進來的捷運下一站與方向
     cardTr: null,          // 車次卡現在顯示的那班車（主程式 renderTrainCard 送進來）
     audio: null, voiceTok: 0, gesture: false, duck: null,
-    cap: null, row: null, langRows: null, view: null, lastPanelHtml: '', lastTcHtml: null, lastFcHtml: null,
+    vol: 1,                // 朗讀音量 0～1（KEY_VOLUME）；只管念故事的聲音，背景音樂另有自己的音量
+    cap: null, row: null, volRow: null, langRows: null, view: null, lastPanelHtml: '', lastTcHtml: null, lastFcHtml: null,
     warned: false,
   };
 
@@ -161,6 +164,7 @@
   function step() {
     const on = available();
     if (S.row) S.row.hidden = !on;
+    if (S.volRow) S.volRow.hidden = !on;
     if (!on) {
       if (S.play) stopPlay();
       S.ctx = S.follow = null;
@@ -234,14 +238,15 @@
     stopVoice();
   }
   /**
-   * 朗讀或字幕的語言換了、字幕那一份剛讀好：正在播的那一則從頭播（開關開著就從頭念，換頁跟著新的字）。
-   * 同 App RailStories.restartCaption：只動正在播的這一則，字幕的語言沒變、也沒在念的不重來。
+   * 字幕的語言換了、字幕那一份剛讀好：正在播的那一則從頭播（開關開著就從頭念，換頁跟著新的字）。
+   * 同 App RailStories.restartCaption：只動正在播的這一則，字幕的語言沒變的不重來。
+   * 朗讀的語言換了不走這裡：正在念的那一則照原本的語言念完，下一則起用新語言（12-01 使用者，同 App f3f163106）。
    */
-  function restartPlay(voiceChanged) {
+  function restartPlay() {
     const p = S.play;
     if (!p) return;
     const cap = capOf(p.pass);
-    if (cap.story.lang === p.cap.story.lang && !(voiceChanged && !p.trial && S.auto)) return;
+    if (cap.story.lang === p.cap.story.lang) return;
     const pages = R.playPages(cap);
     stopVoice();
     S.play = { pass: p.pass, cap, pages, index: 0, endsAt: Date.now() + pageMs(pages[0], cap), voice: false, cuts: null, trial: p.trial };
@@ -283,9 +288,11 @@
 
   // ── 配音 ──
   function audioEl() {
-    if (!S.audio) { S.audio = new Audio(); S.audio.preload = 'auto'; }
+    if (!S.audio) { S.audio = new Audio(); S.audio.preload = 'auto'; applyVolume(); }
     return S.audio;
   }
+  // iPhone、iPad 的 <audio>.volume 唯讀：寫了沒效果、也不報錯；那裡的滑桿跟背景音樂一樣藏起來（body.music-volume-unavailable）
+  function applyVolume() { if (S.audio) { try { S.audio.volume = S.vol; } catch (e) {} } }
   function userActive() {
     try { return S.gesture || !!(navigator.userActivation && navigator.userActivation.hasBeenActive); } catch (e) { return S.gesture; }
   }
@@ -716,12 +723,14 @@
     row.innerHTML = '<span class="sr-copy"><b></b><small></small></span><span class="toggle"></span>';
     row.addEventListener('click', () => setAuto(!S.auto));
     S.row = row;
+    const vol = makeVolRow();
     syncRow();
     const place = () => {
       let a = document.querySelector('.ms-row[data-proxy="musicBtn"]');
       if (!a) return false;
       if (a.nextElementSibling && a.nextElementSibling.id === 'homeOpeningRow') a = a.nextElementSibling;
       if (a.nextElementSibling !== row) a.after(row);
+      if (row.nextElementSibling !== vol) row.after(vol);
       return !!root.railViewControls;
     };
     if (!place()) { let n = 0; const iv = setInterval(() => { if (place() || ++n > 120) clearInterval(iv); }, 500); }
@@ -735,6 +744,60 @@
     const tg = S.row.querySelector('.toggle');
     if (tg) tg.classList.toggle('on', S.auto);
     S.row.setAttribute('aria-checked', String(S.auto));
+    syncVolume();
+  }
+
+  // ── 朗讀音量（12-01，同 App 設定頁「朗讀聲音」下面那一列）：主位置在「畫面」的「沿線小故事」下面；
+  //    就地捷徑只有一處＝配樂情境「現在播放」裡背景音樂音量的下面那支（同 App 音樂播放器），沿線小故事開著才出現。兩支同一個值。
+  //    網站只有故事會念（車種介紹是字卡、沒有到站廣播），所以只管 S.audio。 ──
+  function makeVolRow() {
+    const row = document.createElement('div');
+    row.className = 'ms-row story-vol-row'; row.id = 'storyVolRow';
+    row.setAttribute('data-i18n-skip', ''); // 字由 syncVolume 照語言寫
+    row.innerHTML = '<span class="sr-copy"><b></b><small></small></span><input type="range" min="0" max="100" step="1">';
+    bindVolume(row.querySelector('input'));
+    S.volRow = row;
+    return row;
+  }
+  /** 配樂情境「現在播放」那一區（主程式 mplEnsureShell 建殼時叫一次）：背景音樂音量下面加一列，跟它的滑桿對齊（index.html .mpl-now-ctl 的格線）。 */
+  function mountMusicVolume(ctl) {
+    if (!ctl || document.getElementById('mplStoryVol')) return;
+    const row = document.createElement('div');
+    row.className = 'mpl-sv'; row.id = 'mplStoryVol'; row.hidden = true;
+    row.setAttribute('data-i18n-skip', '');
+    row.innerHTML = '<span class="mpl-sv-l"></span><input type="range" class="mpl-vol" min="0" max="100" step="1"><span class="mpl-now-num"></span>';
+    bindVolume(row.querySelector('input'));
+    ctl.append(row);
+    syncVolume();
+  }
+  /** 拖的時候就生效：念到一半也馬上變大變小。 */
+  function bindVolume(input) {
+    input.addEventListener('input', () => setVolume((+input.value) / 100));
+  }
+  function setVolume(v) {
+    const raw = R.volumeStored(v);
+    S.vol = R.volume(raw);
+    store.set(KEY_VOLUME, raw);
+    applyVolume();
+    syncVolume();
+  }
+  function syncVolume() {
+    const title = tr('朗讀音量'), pct = String(Math.round(S.vol * 100));
+    if (S.volRow) {
+      S.volRow.hidden = !available();
+      setText(S.volRow.querySelector('.sr-copy b'), title);
+      setText(S.volRow.querySelector('.sr-copy small'), tr('念故事的音量，跟背景音樂分開調。'));
+    }
+    const m = document.getElementById('mplStoryVol');
+    if (m) {
+      m.hidden = !(available() && S.auto);
+      setText(m.querySelector('.mpl-sv-l'), title);
+      setText(m.querySelector('.mpl-now-num'), pct);
+    }
+    for (const i of document.querySelectorAll('#storyVolRow input, #mplStoryVol input')) {
+      if (i.getAttribute('aria-label') !== title) i.setAttribute('aria-label', title);
+      if (document.activeElement !== i && i.value !== pct) i.value = pct; // 正在拖的那支不去動它
+    }
   }
 
   // ── 「更多」→「語言」下面兩列：朗讀的語言、字幕的語言（同 App 設定頁「語言」節；不用通行證） ──
@@ -785,17 +848,16 @@
       }
     }
   }
-  /** 選了一種語言：跟介面一樣＝不存（之後跟著介面走）。正在播的那一則照新的語言從頭播。 */
+  /** 選了一種語言：跟介面一樣＝不存（之後跟著介面走）。字幕的語言：正在播的那一則照新的字從頭播；朗讀的語言：正在念的念完，下一則才換。 */
   function pickLang(def, l) {
     const v = R.voiceLangStored(l, uiLang());
     if (v) store.set(def.key, v); else store.del(def.key);
     syncLangRows();
     if (def.key === KEY_CAPTION_LANG) {
       if (captionLangNow() !== uiLang()) ensureBook(captionLangNow());
-      restartPlay(false);
+      restartPlay();
     } else {
       prime(); // 這一下點擊順便解鎖聲音（iOS）
-      restartPlay(true);
     }
   }
 
@@ -810,6 +872,7 @@
     if (started) return;
     started = true;
     S.auto = store.get(KEY_AUTO) === '1';
+    S.vol = R.volume(store.get(KEY_VOLUME));
     S.lang = uiLang();
     makeRow();
     makeLangRows();
@@ -843,5 +906,5 @@
     try { langChanged(); syncRow(); syncLangRows(); paintCap(); } catch (e) {}
   }
 
-  root.RailStoriesUI = { init, noteMetro, trainCardRow, boardRowHtml, closePanel, langChanged: onLangChanged, _s: S, _tick: tick };
+  root.RailStoriesUI = { init, noteMetro, trainCardRow, boardRowHtml, closePanel, langChanged: onLangChanged, mountMusicVolume, syncVolume, _s: S, _tick: tick };
 })(typeof globalThis === 'object' ? globalThis : this);

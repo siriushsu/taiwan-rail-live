@@ -216,6 +216,12 @@ check('語言：介面→故事語言、各語言預設聲音', () => {
   eq(['zh-TW', 'en', 'ja', 'ko'].map(R.storyLang), ['zh', 'en', 'ja', 'ko']);
   eq(['zh', 'en', 'ja', 'ko'].map(R.defaultVoice), ['pulcherrima', 'sulafat', 'sadachbia', 'sulafat']);
 });
+check('朗讀音量：存整數百分比、沒存過或認不得＝100（同 App volumeStoredAsPercent）', () => {
+  eq([null, undefined, '', 'abc', '30.5', '1e2'].map(R.volume), [1, 1, 1, 1, 1, 1]);
+  eq(['0', '30', ' 45 ', '100', '150', '-5', '+20'].map(R.volume), [0, 0.3, 0.45, 1, 1, 0, 0.2]);
+  eq([0, 0.3, 0.304, 0.306, 1, 1.5, -1, NaN].map(R.volumeStored), ['0', '30', '30', '31', '100', '100', '0', '100']);
+  eq(R.volume(R.volumeStored(0.42)), 0.42);
+});
 check('朗讀的語言：沒選跟介面、選了固定、選回跟介面不存', () => {
   eq(R.voiceLang('zh', null), 'zh'); eq(R.voiceLang('zh', 'ja'), 'ja'); eq(R.voiceLang('en', 'zh'), 'zh');
   eq(R.voiceLang('zh', 'ko'), 'ko'); eq(R.voiceLang('en', 'fr'), 'en');

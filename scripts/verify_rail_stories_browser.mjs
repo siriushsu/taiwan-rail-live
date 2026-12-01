@@ -322,13 +322,16 @@ async function langs(browser, E, width = 1440) {
   await page.waitForTimeout(1500);
   const c3 = await capLang(page), k3 = await page.evaluate(() => localStorage.getItem('trainmap-story-caption-lang'));
   ok(`${E} ${width}px 字幕選回中文 → 鍵刪掉、字幕中文`, c3.cap === 'zh' && k3 === null && HAN.test(c3.text), { c3, k3 });
-  // 朗讀：點這一下也是使用者手勢，從頭接配音
+  // 朗讀改英文（12-01 使用者：換語言時正在播的故事不要中斷重來）：同一則照原本的語言念完、不從頭，只存設定；下一則起念英文
+  const b4 = await capLang(page);
   await page.locator('#storyVoiceLangRow button[data-story-lang="en"]').click();
-  const voiced = await page.waitForFunction(() => window.RailStoriesUI._s.play?.voice, null, { timeout: 20000 }).then(() => true, () => false);
+  await page.waitForTimeout(1500);
   const c4 = await capLang(page), k4 = await page.evaluate(() => localStorage.getItem('trainmap-story-voice-lang'));
-  ok(`${E} ${width}px 朗讀改英文 → 存進設定、字幕維持中文`, k4 === 'en' && c4.cap === 'zh', { k4, cap: c4.cap });
-  if (voiced) ok(`${E} ${width}px 朗讀英文用 en_sulafat、字幕中文`, c4.src.includes('/en_sulafat/') && c4.cap === 'zh', c4.src);
-  else note(`${E} ${width}px 配音沒播起來（無視窗沒有音效裝置或連不到外網）；音檔網址`, c4.src || '(還沒指定)');
+  ok(`${E} ${width}px 朗讀改英文 → 存進設定、字幕維持中文、正在播的同一則沒有重來（音檔網址不變）`,
+    k4 === 'en' && c4.cap === 'zh' && c4.story === b4.story && c4.src === b4.src, { k4, cap: c4.cap, before: b4.story + ' ' + b4.src, after: c4.story + ' ' + c4.src });
+  const nextSrc = await page.evaluate(() => { const S = window.RailStoriesUI._s, R = window.RailStories;
+    return S.play ? R.voiceUrl(S.play.pass, null, R.voiceLang(document.documentElement.lang, localStorage.getItem('trainmap-story-voice-lang'))) : ''; });
+  ok(`${E} ${width}px 下一則起念英文：照設定算出的音檔是 en_sulafat`, nextSrc.includes('/en_sulafat/'), nextSrc);
   await shot(page, `${E}-m${width}-voice-en-cap-zh`);
   ok(`${E} ${width}px 語言分開 沒有 pageerror`, errors.length === 0, errors.slice(0, 3));
   await context.close();

@@ -663,10 +663,24 @@
     const per = lang === 'en' ? 75 : lang === 'ja' ? 140 : lang === 'ko' ? 130 : 180;
     return Math.min(9000, Math.max(3500, 1500 + per * page.length));
   }
+  /**
+   * 朗讀音量（12-01，同 App railcore RailStoryRules.volume／volumeStored）：存 0～100 的整數字串，
+   * 沒存過或認不得＝100（原本就是這麼大聲）。只管念故事的聲音，跟背景音樂的音量分開。
+   */
+  function volume(raw) {
+    const m = /^\s*([+-]?\d{1,9})\s*$/.exec(raw == null ? '' : String(raw));
+    return m ? Math.min(100, Math.max(0, +m[1])) / 100 : 1;
+  }
+  /** 0～1 → 要存的字串（四捨五入到整數百分比）。 */
+  function volumeStored(v) {
+    const n = +v;
+    return Number.isNaN(n) ? '100' : String(Math.round(Math.min(1, Math.max(0, n)) * 100));
+  }
 
   const api = { PLAY_PAGE_MAX, VOICE_BASE, VOICE_DEFAULT, LANGS, parseBook, schedRoute, metroRoute, metroStep, follow,
     withPassStations, playPages, voicePages, voiceUrl, voiceCuts, voicePage, playPageMs,
-    storyLang, defaultVoice, catalogNames, voiceLang: pickLang, captionLang: pickLang, voiceLangStored: storedLang, captionLangStored: storedLang, captionPass };
+    storyLang, defaultVoice, catalogNames, voiceLang: pickLang, captionLang: pickLang, voiceLangStored: storedLang, captionLangStored: storedLang, captionPass,
+    volume, volumeStored };
   root.RailStories = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof globalThis === 'object' ? globalThis : this);

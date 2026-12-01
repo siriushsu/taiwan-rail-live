@@ -228,7 +228,8 @@ function loadMetroModel(root, stationPages = []) {
 
 // ── 時刻分析 ─────────────────────────────────────────────────────────────────────
 // 一班車＝[站序, 秒, 站序, 秒, …]（當日發車秒，跨午夜 >86400）。
-// 「首班／末班」＝該方向在起點站的最早／最晚發車；各站首末班＝該方向所有列車（含中途折返）在該站的最早／最晚發車。
+// 「首班／末班」＝該方向在起點站的最早／最晚發車；各站首末班＝該方向開到路線端點的列車在該站的最早／最晚發車，
+// 只開到中途的班次比它早／晚時另外標終點站（環線沒有端點，照所有列車算）。
 function regularSets(tl) {
   const names = [];
   for (const d of [1, 2, 3, 4, 5, 6, 0]) if (!names.includes(tl.days[d])) names.push(tl.days[d]);
@@ -308,15 +309,44 @@ function analyzeLine(lm) {
   }
 
   // 各站首末班（不分車種；跳站的直達車自然不會出現在沒停的站）
+  // 非環線：首末班只算開到該方向路線端點的列車；比它更早／更晚、只開到中途的班次另記終點站（firstAlt／lastAlt），
+  // 否則晚到的旅客會照著折返車的時間搭車（12-01：機捷 A13 往台北車站列 00:22，那班只到 A12，真正到 A1 的末班是 23:35）。
+  // 開得比較遠的折返車已經涵蓋近的，所以近的那站只在時間更早（首班）／更晚（末班）時才列。
   for (const s of sets) {
     const per = Array.from({ length: n }, () => ({ fwd: null, bwd: null }));
+    const raw = Array.from({ length: n }, () => ({ fwd: [], bwd: [] }));
     for (const t of trainsIn(s.name, null)) {
-      const dir = dirOf(t, n, loop);
-      for (let i = 0; i < t.length / 2 - 1; i++) {
-        const st = t[2 * i], sec = t[2 * i + 1];
-        const cell = per[st][dir];
-        if (!cell) per[st][dir] = { first: sec, last: sec };
-        else { if (sec < cell.first) cell.first = sec; if (sec > cell.last) cell.last = sec; }
+      const dir = dirOf(t, n, loop), dest = t[t.length - 2];
+      for (let i = 0; i < t.length / 2 - 1; i++) raw[t[2 * i]][dir].push({ sec: t[2 * i + 1], dest });
+    }
+    for (let st = 0; st < n; st++) {
+      for (const dir of ['fwd', 'bwd']) {
+        const deps = raw[st][dir];
+        if (!deps.length) continue;
+        const end = loop ? null : (dir === 'fwd' ? n - 1 : 0);
+        const thru = end == null ? deps : deps.filter(d => d.dest === end);
+        const use = thru.length ? thru : deps;
+        const cell = { first: Math.min(...use.map(d => d.sec)), last: Math.max(...use.map(d => d.sec)), firstAlt: [], lastAlt: [] };
+        if (end != null && thru.length) {
+          const byDest = new Map();
+          for (const d of deps) {
+            if (d.dest === end) continue;
+            const v = byDest.get(d.dest) || { min: Infinity, max: -Infinity };
+            v.min = Math.min(v.min, d.sec); v.max = Math.max(v.max, d.sec);
+            byDest.set(d.dest, v);
+          }
+          // 由遠到近
+          const order = [...byDest.keys()].sort((x, y) => dir === 'fwd' ? y - x : x - y);
+          let lo = cell.first, hi = cell.last;
+          for (const d of order) {
+            const v = byDest.get(d);
+            if (v.min < lo) { cell.firstAlt.push({ dest: d, sec: v.min }); lo = v.min; }
+            if (v.max > hi) { cell.lastAlt.push({ dest: d, sec: v.max }); hi = v.max; }
+          }
+          cell.firstAlt.sort((x, y) => x.sec - y.sec);
+          cell.lastAlt.sort((x, y) => x.sec - y.sec);
+        }
+        per[st][dir] = cell;
       }
     }
     out.perStation[s.name] = per;
@@ -1331,10 +1361,10 @@ function stationTimesSection(lang, page) {
     'The earliest and latest departure from each station in each direction around the loop. "—" means no train departs from that station in that direction.',
     '環状線の各駅から、それぞれの方向へ出る最初と最後の発車時刻です。その駅からその方向へ出る列車がない場合は「—」です。',
     '순환선 각 역에서 두 방향으로 출발하는 가장 이른 시각과 가장 늦은 시각이에요. 그 역에서 그 방향으로 출발하는 열차가 없으면 ‘—’로 표시했어요.') : pick(lang,
-    '各站往某個方向的最早與最晚發車時間，含中途折返、不開到終點站的班次；某站沒有列車往該方向發車（例如終點站）以「—」表示。',
-    'The earliest and latest departure from each station in one direction, including short-turn trains and trains that do not run to the end of the line. "—" means no train departs from that station in that direction (for example the terminus).',
-    '各駅からその方向へ出る最初と最後の発車時刻で、途中折り返しの列車や終点まで行かない列車も含みます。その駅からその方向へ出る列車がない場合（終点など）は「—」です。',
-    '각 역에서 한 방향으로 출발하는 가장 이른 시각과 가장 늦은 시각으로, 중간에서 되돌아가거나 종점까지 가지 않는 열차도 포함해요. 그 역에서 그 방향으로 출발하는 열차가 없으면(종점 등) ‘—’로 표시했어요.'))}</p>`;
+    '各站往某個方向、開到終點站的列車最早與最晚發車時間；比這更早或更晚、只開到中途的班次，在時間下方另外標出開到哪一站。某站沒有列車往該方向發車（例如終點站）以「—」表示。',
+    'The earliest and latest departure from each station in one direction on trains that run to the end of the line. Earlier or later trains that stop short are listed under the time with the station where they end. "—" means no train departs from that station in that direction (for example the terminus).',
+    '各駅からその方向へ出る、終点まで行く列車の最初と最後の発車時刻です。これより早い・遅い途中止まりの列車は、時刻の下に行き先の駅と一緒に載せています。その駅からその方向へ出る列車がない場合（終点など）は「—」です。',
+    '각 역에서 한 방향으로 종점까지 가는 열차의 가장 이른 출발 시각과 가장 늦은 출발 시각이에요. 그보다 이르거나 늦게 출발해 중간까지만 가는 열차는 시각 아래에 어느 역까지 가는지 함께 적었어요. 그 역에서 그 방향으로 출발하는 열차가 없으면(종점 등) ‘—’로 표시했어요.'))}</p>`;
   for (const id of page.dataLineIds) {
     const a = page.analysis[id], lm = M.lineModels[id], n = lm.stations.length;
     if (page.dataLineIds.length > 1) body += `<h3>${esc(dataLineLabel(lang, page, id))}</h3>`;
@@ -1344,11 +1374,15 @@ function stationTimesSection(lang, page) {
       const toIdx = a.loop ? (dir === 'fwd' ? 1 : n - 1) : (dir === 'fwd' ? n - 1 : 0);
       const dest = pn(lang, stRow(id, toIdx));
       body += `<h3>${esc(pick(lang, `往${dest}方向`, `Toward ${dest}`, `${dest}方面`, `${dest} 방면`))}</h3>`;
+      const alt = list => (list || []).map(x => {
+        const name = esc(pn(lang, stRow(id, x.dest))), t = timeHtml(x.sec);
+        return `<span class="st-alt">${pick(lang, `只到${name} ${t}`, `To ${name} only: ${t}`, `${name}止まり ${t}`, `${name}까지만 ${t}`)}</span>`;
+      }).join('');
       for (const set of a.sets) {
         const per = a.perStation[set.name];
         const rows = idxs.map(i => {
           const c = per[i][dir];
-          return `<tr><th scope="row">${esc(dn(lang, stRow(id, i)))}</th><td class="t">${c ? timeHtml(c.first) : '—'}</td><td class="t">${c ? timeHtml(c.last) : '—'}</td></tr>`;
+          return `<tr><th scope="row">${esc(dn(lang, stRow(id, i)))}</th><td class="t">${c ? timeHtml(c.first) + alt(c.firstAlt) : '—'}</td><td class="t">${c ? timeHtml(c.last) + alt(c.lastAlt) : '—'}</td></tr>`;
         }).join('');
         const head = pick(lang, ['車站', '首班', '末班'], ['Station', 'First', 'Last'], ['駅', '始発', '終電'], [K('車站'), '첫차', '막차']).map(t => `<th scope="col">${esc(t)}</th>`).join('');
         body += `<details><summary>${esc(dayLabel(lang, set.days, set.holiday))}</summary><div class="table-wrap"><table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div></details>`;
