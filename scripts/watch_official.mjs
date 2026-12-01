@@ -369,10 +369,59 @@ async function probeTraStations() {
   }
 }
 
+// 官方逐日名冊 vs 我們的班表(2026-11-30 補,issue #129)。
+// 起因:6402 次(11/29 彰化→七堵區間快)是 11/28 下午才宣布的,沒上官網最新消息列表,
+// ODS 當天稍晚才收進 11/29 檔;我們 11/28 08:43 抓完就沒再抓,窗還剩 12 天也不會觸發重抓
+// ⇒ 網站與 App 當天整天沒有這班車。公告探針與窗口天數都照不到「已發佈的日子之後又被官方改過」。
+// 所以直接拿管線吃的同一個上游(ODS 逐日檔)跟 data/tra_schedule.json 比車次集合,
+// 只比今天起 TRA_ROSTER_DAYS 天:臨時加開多半前一兩天才公告,更後面的日子每天都會輪到這個範圍。
+// 無基準、不必 --accept:重抓上線後差集自然歸零。
+const TRA_ROSTER_DAYS = 3;
+async function probeTraRoster() {
+  const out = { days: [], error: null };
+  report.tra.roster = out;
+  try {
+    const py = readFileSync(path.join(ROOT, 'scripts/fetch_tra_schedule.py'), 'utf8');
+    const listUrl = (py.match(/^LIST_URL\s*=\s*"([^"]+)"/m) || [])[1];
+    const dayTmpl = (py.match(/^SCHEDULE_URL_TMPL\s*=\s*"([^"]+)"/m) || [])[1];
+    if (!listUrl || !dayTmpl) throw new Error('讀不到 fetch_tra_schedule.py 的 LIST_URL／SCHEDULE_URL_TMPL');
+    const sched = J('data/tra_schedule.json');
+    const supp = J('scripts/tra_schedule_supplements.json').trains;
+    const get = async u => {
+      const r = await fetch(u, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(60000) });
+      if (!r.ok) throw new Error(`HTTP ${r.status} ${u}`);
+      return r.text();
+    };
+    const rows = {};
+    for (const m of (await get(listUrl)).matchAll(/exceptionDataResource\/([0-9a-f]+)">(\d{8})\.json<\/a>/g)) rows[m[2]] = m[1];
+    const today = new Date(Date.now() + 8 * 3600e3);
+    for (let i = 0; i < TRA_ROSTER_DAYS; i++) {
+      const day = new Date(today.getTime() + i * 86400e3).toISOString().slice(0, 10);
+      const idx = sched.dates[day];
+      if (!idx) continue;                              // 窗外的日子交給窗口天數那條
+      const rid = rows[day.replace(/-/g, '')];
+      if (!rid) throw new Error(`ODS 清單頁沒有 ${day}`);
+      const raw = JSON.parse(await get(dayTmpl.replace('{id}', rid)));
+      const official = new Set((raw.TrainInfos || []).map(t => String(t.Train)));
+      if (official.size < 100) throw new Error(`ODS ${day} 只有 ${official.size} 班,視為檔案有問題`);
+      const ours = new Set(idx.map(k => String(sched.trains[k].train)));
+      const suppNos = new Set(supp.filter(e => e.date === day).map(e => String(e.trainInfo.Train)));
+      out.days.push({ day, updateTime: String(raw.UpdateTime || ''), official: official.size, ours: ours.size,
+        added: [...official].filter(n => !ours.has(n)).sort(),
+        removed: [...ours].filter(n => !official.has(n) && !suppNos.has(n)).sort() });
+    }
+  } catch (e) {
+    out.error = String(e.message || e);
+    report.tdx.errors.push({ key: 'tra_roster', error: out.error });
+  }
+}
+
 async function probeTra() {
-  report.tra = { rangeEnd: null, daysLeft: null, needsRefresh: false, stations: null };
+  report.tra = { rangeEnd: null, daysLeft: null, needsRefresh: false, stations: null, roster: null };
   probeTraWindow();
   await probeTraStations();
+  await probeTraRoster();
+  if (report.tra.roster.days.some(d => d.added.length || d.removed.length)) report.tra.needsRefresh = true;
 }
 
 // ═══════════════ 探針四:北捷自家會員 API(經 /api/trtc-live) ═══════════════
@@ -528,6 +577,16 @@ if (want('trtc') && !probeFailed) {
 }
 if (hm.news.firstRun.length) console.log(`\n▍首次建立基準(不算變動):${hm.news.firstRun.map(f => `${f.name}×${f.count}`).join('、')}`);
 if (hm.tra) console.log(`\n▍台鐵班表窗:到 ${hm.tra.rangeEnd},剩 ${hm.tra.daysLeft} 天` + (hm.tra.needsRefresh ? '  ⚠ 需重抓' : ''));
+if (hm.tra && hm.tra.roster) {
+  const ro = hm.tra.roster;
+  if (ro.error) console.log(`\n▍台鐵官方逐日名冊:✗ ${ro.error}`);
+  else {
+    const diff = ro.days.filter(d => d.added.length || d.removed.length);
+    console.log(`\n▍台鐵官方逐日名冊(ODS vs 班表,今天起 ${ro.days.length} 天):` + (diff.length ? `${diff.length} 天對不上  ⚠ 需重抓` : '逐日車次相同'));
+    for (const d of diff) console.log(`  ${d.day} 官方 ${d.official} 班(ODS ${d.updateTime})、班表 ${d.ours} 班:`
+      + [d.added.length ? `官方多出 ${d.added.join('、')}` : null, d.removed.length ? `班表多出 ${d.removed.join('、')}` : null].filter(Boolean).join(';'));
+  }
+}
 if (hm.tra && hm.tra.stations) {
   const st = hm.tra.stations;
   const watching = `監看 ${[...TRA_WATCH_CODES.map(c => '站碼' + c), ...TRA_WATCH_NAMES.map(n => '站名' + n)].join('、') || '(無)'}`;
