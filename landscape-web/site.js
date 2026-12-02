@@ -40,7 +40,7 @@ function mul(a, b) {
 }
 const row = (m, r) => [m[r], m[4 + r], m[8 + r], m[12 + r]];
 
-export function attach(map, { tilesBase, hour, date, weather, params: extra = {}, onFail, onSlow, onState, buildings3d = () => false } = {}) {
+export function attach(map, { tilesBase, hour, date, weather, params: extra = {}, onFail, onSlow, onState, buildings3d = () => false, follow = () => false } = {}) {
   const container = map.getContainer();
   const canvas = document.createElement('canvas');
   canvas.className = 'landscape-web-canvas';
@@ -223,9 +223,10 @@ export function attach(map, { tilesBase, hour, date, weather, params: extra = {}
   }
 
   // 保底（?ls.auto=1 才開；網站在電腦與開場那一趟替它打開）：這個視角的圖磚到齊、靜下來 1 秒後，用原本的像素比量 8 格 engine 的每格時間
-  // （畫完讀回一個像素，等 GPU 真的畫完才算）。中位數超過 33 ms → onSlow（網站這次退回舊地景並告訴使用者）；不降像素比、不降解析度。
+  // （畫完讀回一個像素，等 GPU 真的畫完才算）。中位數超過 66 ms → onSlow（網站這次退回舊地景並告訴使用者）；不降像素比、不降解析度。
   // 門檻只看每格時間，不看顯卡型號；?ls.autoMs=<退回> 可改（驗收用）。要降像素比的手動對照用 engine 自己的 ?ls.adapt=1 或 ?ls.pr=。
-  const PROBE_GIVEUP_MS = Number(String(extra.autoMs || '33').split(',').pop());
+  // 門檻 11-29 從 33 放寬到 66（A54 這級也用新地景）：A54 量到 38 ms，但它卡的是主執行緒，退回舊地景格數一樣、只換掉畫面。
+  const PROBE_GIVEUP_MS = Number(String(extra.autoMs || '66').split(',').pop());
   const probe = extra.auto === '1' ? { state: 'wait', quietAt: 0, ms: [], log: [], px: new Uint8Array(4) } : null;
   function probeFrame(t0, now) {
     if (probe.state === 'wait') {
@@ -242,6 +243,20 @@ export function attach(map, { tilesBase, hour, date, weather, params: extra = {}
     if (ms > PROBE_GIVEUP_MS) { probe.state = 'slow'; queueMicrotask(() => onSlow?.({ ms, log: probe.log })); }
     else probe.state = 'done';
   }
+  // 跟車減負（11-29）：觸控裝置保底量完、留在新地景的，跟車與放空時（網站的 follow()）關地景陰影、像素比降到 1；
+  // 停下來看地圖時照舊。保底還沒量完、沒開保底（?ls.auto=0）、電腦都不動。iPhone 17 Pro 跟車省電開 21.5→50 格、A54 12.3→16.5 格。
+  // ?ls.lite=0 關、=1 不看保底（還是只在跟車與放空時）；setLite('auto'|'on'|'off') 同一頁切換，前後對照用。
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  let lite = false, liteMode = extra.lite === '1' ? 'on' : extra.lite === '0' ? 'off' : 'auto', sun = null, sunCast = false;
+  const liteTier = () => liteMode === 'on' || (liteMode === 'auto' && coarse && probe?.state === 'done');
+  function setLite(on) {
+    if (on === lite || !api) return;
+    lite = on;
+    if (!sun) { sun = api.scene.children.find(o => o.isDirectionalLight) || null; sunCast = !!sun?.castShadow; }
+    if (sun && sunCast) { sun.castShadow = !on; if (!on) api.renderer.shadowMap.needsUpdate = true; }   // 打開時重畫一次陰影（engine 跟車途中排的重畫 three 會留著，這裡是鏡頭沒動過也保證畫）
+    rain?.setRatioCap(on ? 1 : Infinity);
+    drawnMatrix = null; map.triggerRepaint();
+  }
   let drawnMatrix = null, drawnW = 0, drawnH = 0;
   function draw() {
     if (!api || !active || !mainMatrix) return;
@@ -254,6 +269,7 @@ export function attach(map, { tilesBase, hour, date, weather, params: extra = {}
     const ty = api.groundAt(Er, Nr), dx = cam[0] - (Er - origin.e), dy = cam[1] - ty, dz = cam[2] + (Nr - origin.n), dist = Math.hypot(dx, dy, dz);
     view.e = Er; view.n = Nr; view.dist = dist; view.az = Math.atan2(-dx, dz); view.pitch = Math.asin(Math.max(-1, Math.min(1, dy / dist)));
     api.applyView();
+    setLite(liteTier() && !!follow());   // 在判斷「跟上一格一樣」之前切：換像素比會清掉畫布，這一格一定要重畫
     // 鏡頭與畫布大小都跟上一格一樣，engine 就可以不重畫（要不要畫由 engine 判斷：還在載入、重建、水面該補格時照畫）
     const cv = api.renderer.domElement;
     let still = revealed && !!drawnMatrix && cv.width === drawnW && cv.height === drawnH;
@@ -281,7 +297,7 @@ export function attach(map, { tilesBase, hour, date, weather, params: extra = {}
   // 遮擋：網站的列車、高架、路線畫完之後（緊接在 live-vehicles-3d 後面），在「新地景的建物／站體比網站畫面更近」的像素
   // 把 MapLibre 畫布淡化成 42%——兩張畫布疊起來，被大樓擋住的部分就跟台北地下段一樣半透明透出來，沒被擋的照舊。
   // 幾何是 engine 畫陰影用的那一份（不含 engine 自己的高架：跟網站的高架幾乎重合，會一格一格閃）；兩張畫布不同 GL context，位置與索引另上傳一份。
-  const occ = { on: true, gl: null, prog: null, uM: null, entries: new Map(), key: '', casters: [], drawn: 0 };
+  const occ = { on: true, gl: null, prog: null, uM: null, entries: new Map(), key: '', casters: [], drawn: 0, maskDrawn: 0 };
   const GHOST_KEEP = .42; // 跟 rail-3d 地下段列車的不透明度一致
   function occProgram(gl) {
     const sh = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(o)); return o; };
@@ -305,9 +321,9 @@ export function attach(map, { tilesBase, hour, date, weather, params: extra = {}
     e = { vao, vbo, ibo, count: idx ? idx.count : pos.count, itype: idx ? types.get(idx.array.constructor) : 0 };
     occ.entries.set(g, e); return e;
   }
-  // 在目前綁著的畫布（MapLibre 的 GL、這一格的 mainMatrix）淡化被大樓擋住的像素。回傳畫了幾個網格。
-  function drawOccluder(gl, matrix) {
-    if (!occ.on || !api || !active || !revealed || !matrix || typeof WebGL2RenderingContext === 'undefined' || !(gl instanceof WebGL2RenderingContext)) return 0;
+  // 遮擋用的大樓網格準備好（換了 GL、換了圖磚就重抓）；不能畫（沒開、沒接手、不是 WebGL2）回 false
+  function occReady(gl) {
+    if (!occ.on || !api || !active || !revealed || typeof WebGL2RenderingContext === 'undefined' || !(gl instanceof WebGL2RenderingContext)) return false;
     if (occ.gl !== gl) { occ.gl = gl; occ.prog = occProgram(gl); occ.uM = gl.getUniformLocation(occ.prog, 'm'); occ.entries.clear(); occ.key = ''; }
     const key = api.hsKey();
     if (key !== occ.key) {
@@ -317,13 +333,12 @@ export function attach(map, { tilesBase, hour, date, weather, params: extra = {}
       const live = new Set(occ.casters.map(m => m.geometry));
       for (const [g, e] of occ.entries) if (!live.has(g)) { gl.deleteVertexArray(e.vao); gl.deleteBuffer(e.vbo); if (e.ibo) gl.deleteBuffer(e.ibo); occ.entries.delete(g); }
     }
+    return true;
+  }
+  // 用 matrix（墨卡托 → 裁切空間）畫遮擋網格，GL 狀態由呼叫端設好。回傳畫了幾個網格。
+  function drawCasters(gl, matrix) {
     const base = mul(matrix, sceneToMerc(api.origin).M), u = new Float32Array(16);
     gl.useProgram(occ.prog); gl.disable(gl.CULL_FACE);
-    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(false);
-    // 同一像素前後好幾面牆只淡化一次：模板先清 0，畫過的設 1。畫完清掉、請 MapLibre 下一個要裁切的圖層重畫遮罩。
-    gl.enable(gl.STENCIL_TEST); gl.stencilMask(0xff); gl.clearStencil(0); gl.clear(gl.STENCIL_BUFFER_BIT);
-    gl.stencilFunc(gl.EQUAL, 0, 0xff); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR);
-    gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
     let n = 0;
     for (const m of occ.casters) {
       if (!m.visible || m.parent?.visible === false) continue;
@@ -333,10 +348,41 @@ export function attach(map, { tilesBase, hour, date, weather, params: extra = {}
       if (e.ibo) gl.drawElements(gl.TRIANGLES, e.count, e.itype, 0); else gl.drawArrays(gl.TRIANGLES, 0, e.count);
       n++;
     }
-    gl.bindVertexArray(null); gl.clear(gl.STENCIL_BUFFER_BIT); gl.disable(gl.STENCIL_TEST);
+    gl.bindVertexArray(null);
+    return n;
+  }
+  // 在目前綁著的畫布（MapLibre 的 GL、這一格的 mainMatrix）淡化被大樓擋住的像素。回傳畫了幾個網格。
+  function drawOccluder(gl, matrix) {
+    if (!matrix || !occReady(gl)) return 0;
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(false);
+    // 同一像素前後好幾面牆只淡化一次：模板先清 0，畫過的設 1。畫完清掉、請 MapLibre 下一個要裁切的圖層重畫遮罩。
+    gl.enable(gl.STENCIL_TEST); gl.stencilMask(0xff); gl.clearStencil(0); gl.clear(gl.STENCIL_BUFFER_BIT);
+    gl.stencilFunc(gl.EQUAL, 0, 0xff); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR);
+    gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
+    const n = drawCasters(gl, matrix);
+    gl.clear(gl.STENCIL_BUFFER_BIT); gl.disable(gl.STENCIL_TEST);
     if (map.painter) map.painter.currentStencilSource = undefined;
     occ.drawn = n; return n;
   }
+  // 地下透視那一趟（rail-3d/integration/map3d.js 的 live-underground-3d）借這份大樓網格，只寫深度、不上色。matrix 是那一趟往下延伸遠裁切面的投影。
+  //   'depth'：照實際深度寫：之後畫的地下列車被大樓擋住的部分畫不出來（路面、空地上方照舊透出來）；
+  //   'mark' ：深度先整片清成 0、大樓所在的像素寫成 1：之後畫的東西只落在大樓擋住的地方（被擋住的那一遍淡淡畫）。
+  // 沒接手新地景時回 false，那一趟照舊。
+  function undergroundMask(gl, matrix, mode) {
+    if (!matrix || !occReady(gl)) return false;
+    gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST); gl.colorMask(false, false, false, false);
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+    let range = null;
+    if (mode === 'mark') {
+      gl.clearDepth(0); gl.clear(gl.DEPTH_BUFFER_BIT); gl.clearDepth(1);
+      range = gl.getParameter(gl.DEPTH_RANGE); gl.depthRange(1, 1); gl.depthFunc(gl.ALWAYS);
+    } else gl.depthFunc(gl.LESS);
+    occ.maskDrawn = drawCasters(gl, matrix);
+    if (range) gl.depthRange(range[0], range[1]);
+    gl.colorMask(true, true, true, true);
+    return true;
+  }
+  map.railIslandUndergroundMask = undergroundMask;
   const occLayer = { id: OCC_ID, type: 'custom', renderingMode: '3d', render(gl, args) { drawOccluder(gl, Float64Array.from(args.defaultProjectionData.mainMatrix)); } };
 
   // 遠處淡出只在新地景接手時開；切回舊地景放回原本的 sky 與 MapLibre 自己算的遠平面。style 整個換掉時 sky 會被清掉，enforce 每次都對一遍。
@@ -464,7 +510,10 @@ export function attach(map, { tilesBase, hour, date, weather, params: extra = {}
     get occluding() { return occ.on && active && revealed && !!map.getLayer(OCC_ID); },
     setOcclusion(on) { occ.on = !!on; map.triggerRepaint(); }, // 前後對照與閘門用
     get occluderMeshes() { return occ.drawn; },
+    get undergroundMaskMeshes() { return occ.maskDrawn; },   // 地下透視那一趟最近一次借了幾個大樓網格
     get probe() { return probe; },     // 保底開頁量測的狀態（沒開是 null）
+    get lite() { return lite; },       // 跟車減負這一格有沒有套
+    setLite(mode) { liteMode = ['on', 'off'].includes(mode) ? mode : 'auto'; map.triggerRepaint(); }, // 前後對照與閘門用
     get fade() { return fade; },
     setFade(level) { fade = level in FADE ? FADE[level] : FADE[FADE_DEFAULT]; applyFade(); map.triggerRepaint(); }, // 前後對照與閘門用：'conservative'／'aggressive'／'off'
     get engineDate() { return params.get('date'); },   // 這一格 MapLibre 給 custom layer 的投影矩陣（閘門比對鏡頭用）
@@ -476,7 +525,7 @@ export function attach(map, { tilesBase, hour, date, weather, params: extra = {}
       active = on; drawnMatrix = null;
       canvas.style.display = on ? 'block' : 'none';
       if (on) { if (!revealed) activeSince = performance.now(); ensureLayer(); enforce(); sig = map.getLayersOrder().join(); loaded.then(() => map.triggerRepaint(), () => {}); }
-      else { rain?.reset(); if (map.getLayer(LAYER_ID)) map.removeLayer(LAYER_ID); if (map.getLayer(OCC_ID)) map.removeLayer(OCC_ID); restore(); syncGround(performance.now()); }
+      else { setLite(false); rain?.reset(); if (map.getLayer(LAYER_ID)) map.removeLayer(LAYER_ID); if (map.getLayer(OCC_ID)) map.removeLayer(OCC_ID); restore(); syncGround(performance.now()); }
       map.triggerRepaint();
     },
     api: () => api,

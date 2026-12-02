@@ -31,7 +31,9 @@ export function profileLines(scene,{underground=false}={}){
     return ()=>{geometry.dispose();for(const [name,values,size]of [['position',p,3],['other',o,3],['side',s,1],['cap',cap,1],['color',colors,3],['physical',physicalFlags,1],['pull',pulls,1]])geometry.setAttribute(name,new THREE.BufferAttribute(values,size));geometry.setDrawRange(0,n);};
   }
   function set(segments){const job=build(segments);let step;do step=job.next();while(!step.done);step.value();}
-  return {set,build,
+  return {set,build,meshes:[line.mesh,casing.mesh],
+    // 地下段被新地景大樓擋住的那一遍（map3d.js 的 undergroundBehind）：不透明度乘 k，畫完放回 1
+    setBehind(k){for(const l of [line,casing])l.u.opacity.value=(underground?.32:1)*k;},
     setFade(f){if(f&&f.strength>0&&f.to>f.from)uniforms.fade.value.set(f.from,f.to,Math.min(1,f.strength));else uniforms.fade.value.set(0,1,0);},
     setPhysicalQuiet(value){physicalQuiet=!!value;for(const l of [line,casing,...ghosts.map(g=>g[0])])l.u.physicalQuiet.value=physicalQuiet?1:0;},
     render(width,height,pixels,visible,dark=false,clip=null){uniforms.viewport.value.set(width,height);const v=clip&&eyeAt.set(0,0,1,0).applyMatrix4(inverse.copy(clip).invert());if(v&&v.w!==0&&Number.isFinite(v.x/v.w))uniforms.eye.value.set(v.x/v.w,v.y/v.w,v.z/v.w,LINE_PULL);else uniforms.eye.value.set(0,0,0,0);line.u.width.value=dark?2.2:pixels;casing.u.width.value=dark?9:pixels+2;line.u.physicalWidth.value=dark?1.4:physicalQuiet?1:1.5;casing.u.physicalWidth.value=dark?3:physicalQuiet?1.7:2.5;line.u.night.value=casing.u.night.value=dark?1:0;line.mesh.visible=casing.mesh.visible=visible;for(const [g,of]of ghosts){g.u.width.value=of.u.width.value;g.u.physicalWidth.value=of.u.physicalWidth.value;g.u.night.value=of.u.night.value;g.mesh.visible=visible;}},

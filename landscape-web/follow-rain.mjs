@@ -101,12 +101,14 @@ export function createFollowRain(api,read,adaptive,onOverload,refreshSky) {
   const fx2Fog=T.ShaderLib.standard.uniforms.uHz2H?.value, fx2SunFog=T.ShaderLib.standard.uniforms.uHz2Z?.value, fogKeep=[0,0,0,0,0,0,0];
   let mesh=null,last=0,poll=-Infinity,sample=null,rain=0,mist=0,cover=0,slow=0,range=1,wetNear=0,skyMist=0;
   const baseRatio=api.renderer.getPixelRatio();
-  let detailLevel=0, pressure=0, clearTime=0;
+  let detailLevel=0, pressure=0, clearTime=0, ratioCap=Infinity;
+  // ratioCap：網站另外壓的像素比上限（site.js 跟車減負），跟雨景這邊取小的
+  const applyRatio=()=>api.renderer.setPixelRatio(Math.min(ratioCap,detailLevel ? Math.min(baseRatio,detailLevel===1 ? 1 : .8) : baseRatio));
   function setDetail(level){
     if(level===detailLevel)return;
     detailLevel=level;
     api.weatherBudget(level);
-    api.renderer.setPixelRatio(level ? Math.min(baseRatio,level===1 ? 1 : .8) : baseRatio);
+    applyRatio();
   }
   const frameLimits=[.039,.075,.09], holdTimes=[1.5,3,8];
   function budget(elapsed,wet){
@@ -194,7 +196,8 @@ export function createFollowRain(api,read,adaptive,onOverload,refreshSky) {
     setDetail(0);
     setLook(0,0,0,1);uBore.value.x=0;if(mesh)mesh.visible=false;
   }
-  return {update,draw,reset,get info(){return {rain,mist,cover,near:wetNear,ratio:api.renderer.getPixelRatio(),streaks:mesh?.visible?mesh.geometry.drawRange.count/2:0};}};
+  function setRatioCap(cap){if(cap===ratioCap)return;ratioCap=cap;applyRatio();}
+  return {update,draw,reset,setRatioCap,get info(){return {rain,mist,cover,near:wetNear,ratio:api.renderer.getPixelRatio(),streaks:mesh?.visible?mesh.geometry.drawRange.count/2:0};}};
 }
 export function trackCover(pos) {
   const route=pos?.route;

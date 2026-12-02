@@ -71,6 +71,9 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
   undergroundMaterial.forceSinglePass=true;
   undergroundMaterial.uniforms.trainOpacity.value=.42;
   undergroundMaterial.onBeforeRender=(_renderer,_scene,view,_geometry,mesh)=>{lightUniforms(undergroundMaterial,view,mesh);};
+  // 新地景時被大樓擋住的地下列車另畫一遍淡的（見 live-underground-3d）：照原本的不透明度再乘 behindK。
+  const behindMaterial=undergroundMaterial.clone();behindMaterial.forceSinglePass=true;let behindK=1;
+  behindMaterial.onBeforeRender=(_renderer,_scene,view,_geometry,mesh)=>{lightUniforms(behindMaterial,view,mesh);behindMaterial.uniforms.trainOpacity.value*=behindK;};
   const fadingMaterial=createFadingTrainMaterial(material,lightUniforms);
   const vehicleDepthMaterial=material.clone();vehicleDepthMaterial.colorWrite=false;vehicleDepthMaterial.depthWrite=true;vehicleDepthMaterial.depthTest=true;
   vehicleDepthMaterial.onBeforeRender=(_renderer,_scene,view,_geometry,mesh)=>{vehicleDepthMaterial.uniforms.trainClipMatrix.value.multiplyMatrices(view.projectionMatrix,mesh.modelViewMatrix);vehicleDepthMaterial.uniformsNeedUpdate=true;};
@@ -521,6 +524,22 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
       m.displayScale=sample.displayScale=scale;
     }
   }
+  // 被新地景大樓擋住的地下列車與地下軌道線（live-underground-3d 用）：深度先標成「只有大樓的像素是 1、其餘是 0」（site.js 的 'mark'），
+  // 再寫進車體深度（地面列車擋在大樓前面的地方照舊不透過去、同一列只留最前面那一面），之後畫的東西只會落在大樓擋住的地方。
+  // 不透明度：被大樓擋住＝乘 UNDERGROUND_BEHIND（map.railIslandUndergroundBehind 可改，閘門與前後對照用；0＝整段藏起來）。
+  // 車窗燈點、地下光暈這一遍不畫（被大樓擋住就不透光）。
+  const UNDERGROUND_BEHIND=.25,deepMain=new THREE.Matrix4();
+  function undergroundBehind(gl,mask){
+    const k=map.railIslandUndergroundBehind??UNDERGROUND_BEHIND;if(!(k>0))return;
+    webgl.resetState();if(!mask(gl,deepMain.elements,'mark'))return;webgl.resetState();
+    camera.layers.set(2);scene.overrideMaterial=vehicleDepthMaterial;webgl.render(scene,camera);scene.overrideMaterial=null;camera.layers.set(1);
+    const swapped=[],hidden=[],lines=undergroundRails.meshes;
+    scene.traverseVisible(o=>{if(o===scene||!o.layers.isEnabled(1))return;
+      if(o.isMesh&&(o.material===material||o.material===undergroundMaterial||o.material===fadingMaterial)){swapped.push(o,o.material);o.material=behindMaterial;}
+      else if((o.isMesh||o.isPoints)&&!lines.includes(o)){hidden.push(o);o.visible=false;}});
+    behindK=k;undergroundRails.setBehind(k);
+    try{webgl.render(scene,camera);}finally{undergroundRails.setBehind(1);behindK=1;for(let i=0;i<swapped.length;i+=2)swapped[i].material=swapped[i+1];for(const o of hidden)o.visible=true;}
+  }
   // MapLibre 的遠裁切面只算到地表以下約 1%：俯角 0、拉近到 z16 以上，地下十幾公尺的板南線整列被裁掉。
   // 地下那一趟會清掉深度自己重畫，遠裁切面可以單獨往下延伸：同一條視線上距離與高低差成正比，
   // 把「鏡頭到地表」按比例拉長到地下 UNDERGROUND_FLOOR_M。只改深度那一列，畫面上的 x、y 不變；
@@ -570,7 +589,7 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
     if(map.getLayer('live-tunnel-apertures'))map.removeLayer('live-tunnel-apertures');
     if(vehicleLayer&&map.getLayer('live-vehicles-3d')===vehicleLayer)map.removeLayer('live-vehicles-3d');if(underlayLayer&&map.getLayer('live-vehicles-underlay')===underlayLayer)map.removeLayer('live-vehicles-underlay');
     if(undergroundLayer&&map.getLayer('live-underground-3d')===undergroundLayer)map.removeLayer('live-underground-3d');
-    clearLines();for(const m of models.values())if(m.group)scene.remove(m.group);models.clear();rails.destroy();undergroundRails.destroy();structures.destroy();apertures.destroy();headlightSpill.destroy();trainHalo.destroy();lamps.destroy();undergroundMaterial.dispose();fadingMaterial.dispose();vehicleDepthMaterial.dispose();for(const g of cache.values())g.dispose();material.dispose();pointGeometry.dispose();pointMaterial.dispose();pointTexture.dispose();arrowGeometry.dispose();arrowMaterial.dispose();webgl?.dispose();}
+    clearLines();for(const m of models.values())if(m.group)scene.remove(m.group);models.clear();rails.destroy();undergroundRails.destroy();structures.destroy();apertures.destroy();headlightSpill.destroy();trainHalo.destroy();lamps.destroy();undergroundMaterial.dispose();behindMaterial.dispose();fadingMaterial.dispose();vehicleDepthMaterial.dispose();for(const g of cache.values())g.dispose();material.dispose();pointGeometry.dispose();pointMaterial.dispose();pointTexture.dispose();arrowGeometry.dispose();arrowMaterial.dispose();webgl?.dispose();}
   const mapListeners=[];const listenMap=(type,handler)=>{map.on(type,handler);mapListeners.push([type,handler]);};
   try{
     if(!map.getSource('terrain'))map.addSource('terrain',{type:'raster-dem',tiles:['island-dem://{z}/{x}/{y}'],minzoom:0,maxzoom:12,tileSize:512,encoding:'terrarium',attribution:'<a href="https://mapterhorn.com/attribution/" target="_blank" rel="noopener">© Mapterhorn · 內政部 20m DTM</a>'});
@@ -614,7 +633,16 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
       webgl.resetState();webgl.clearDepth();
       // 先保留所有車體的前後關係，僅略過地表與建物；地下透視不能蓋過上層列車。
       camera.layers.set(2);scene.overrideMaterial=vehicleDepthMaterial;webgl.render(scene,camera);scene.overrideMaterial=null;camera.layers.set(1);
-      undergroundRails.render(viewW,viewH,routeWidth(map.getZoom()),map.getZoom()>=14||terrainState.terrain,frame?.display?.dark);webgl.render(scene,camera);camera.layers.set(0);camera.projectionMatrix.copy(projection);
+      // 新地景的大樓畫在另一張畫布，這一趟原本看不到它們：地下列車整列蓋在大樓的牆與屋頂上，像浮在半空穿過大樓。
+      // 有新地景時（landscape-web/site.js 掛 map.railIslandUndergroundMask）把地景大樓也畫進這一趟的深度：路面、空地上方照舊透出來，
+      // 被大樓擋住的部分另畫一遍淡的（undergroundBehind），看得出車在大樓底下、也還找得到車。投影是同一個往下延伸的（deepenFar），深度可以直接比。
+      const mask=map.railIslandUndergroundMask,masked=!!mask&&(webgl.resetState(),mask(gl,deepenFar(deepMain.fromArray(args.defaultProjectionData.mainMatrix)).elements,'depth'));
+      if(masked)webgl.resetState();
+      undergroundRails.render(viewW,viewH,routeWidth(map.getZoom()),map.getZoom()>=14||terrainState.terrain,frame?.display?.dark);webgl.render(scene,camera);
+      if(masked){undergroundBehind(gl,mask);
+        // 深度還原成原本這一趟畫完的樣子（清掉＋車體），後面的圖層看到的跟沒有新地景時一樣
+        webgl.resetState();webgl.clearDepth();camera.layers.set(2);scene.overrideMaterial=vehicleDepthMaterial;webgl.render(scene,camera);scene.overrideMaterial=null;}
+      camera.layers.set(0);camera.projectionMatrix.copy(projection);
     }});undergroundLayer=map.getLayer('live-underground-3d');
     orderBuildingPasses(map);
     // 跟車、導覽會關掉「中心貼地」並指定中心高程；離開那個情境後（或高程當初取自還沒載好的地形）旋轉與傾斜會繞著地底或半空中的點轉、鏡頭鑽進山裡。

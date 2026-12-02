@@ -369,7 +369,14 @@ async function traLive(request, env, ctx) {
 // 為「今日逐站歷程」「今日準點/誤點榜」累積資料。鐵則:記錄絕不可影響 tra-live 服務本身——
 // diff 是純函式微秒級同步做完,只有 D1 寫入丟 ctx.waitUntil 背景跑,失敗整段吞掉(比照上方 USAGE 埋點精神)。
 // POP 之間、isolate 重生造成的重複觀測,靠下面 upsert 的 PK(service_date,train_no,sta,status)天然去重。
-const STATION_EVENT_UPSERT = 'INSERT INTO tra_station_events (service_date,train_no,sta,status,delay,delay_max,obs_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(service_date,train_no,sta,status) DO UPDATE SET delay_max = excluded.delay_max WHERE excluded.delay_max > tra_station_events.delay_max';
+// 同鍵再寫:delay、obs_at 不動(首見值);delay_max 只升不降;delay_last／obs_last(schema/0028)蓋成這次的值,
+// 但觀測時刻比已存的早就不蓋(不同 isolate 的寫入可能晚到;時刻比不出來時照蓋)。
+const STATION_EVENT_NEWER = 'IFNULL(julianday(excluded.obs_last) >= julianday(tra_station_events.obs_last), 1)';
+const STATION_EVENT_UPSERT = 'INSERT INTO tra_station_events (service_date,train_no,sta,status,delay,delay_max,obs_at,delay_last,obs_last) VALUES (?,?,?,?,?,?,?,?,?)' +
+  ' ON CONFLICT(service_date,train_no,sta,status) DO UPDATE SET' +
+  ' delay_max = CASE WHEN excluded.delay_max > tra_station_events.delay_max THEN excluded.delay_max ELSE tra_station_events.delay_max END,' +
+  ` delay_last = CASE WHEN ${STATION_EVENT_NEWER} THEN excluded.delay_last ELSE tra_station_events.delay_last END,` +
+  ` obs_last = CASE WHEN ${STATION_EVENT_NEWER} THEN excluded.obs_last ELSE tra_station_events.obs_last END`;
 let stEventsPrev = null; // train_no → {sta,status,delay};null=本 isolate 尚未播種(第一次刷新只播種、不寫事件)
 
 // 台北今日 YYYY-MM-DD(台北無日光節約,固定 +8;沿用 isoFromDate 讀 UTC 欄位即得台北日)。
@@ -412,8 +419,8 @@ function snapshotTrains(trains) {
   return m;
 }
 
-// 把本次刷新的變動寫進 D1。delay 與 delay_max 都填當下誤點:新事件是首見值;同 PK 已存在時 upsert 只在
-// 「當下誤點更大」才升 delay_max(見 STATION_EVENT_UPSERT 的 WHERE),誤點回落不覆蓋。整段 try/catch 吞掉。
+// 把本次刷新的變動寫進 D1。delay、delay_max、delay_last 都填當下誤點:新事件是首見值;同 PK 已存在時 upsert 只在
+// 「當下誤點更大」才升 delay_max,delay_last 每次都換成最新的(見 STATION_EVENT_UPSERT)。整段 try/catch 吞掉。
 function recordStationEvents(mem, env, ctx) {
   try {
     if (!env || !env.DELAY_DB || !mem || !Array.isArray(mem.trains)) return;
@@ -422,7 +429,7 @@ function recordStationEvents(mem, env, ctx) {
     if (!changed.length) return;
     const serviceDate = twDayFromMemAt(mem.at), obsAt = String(mem.at);
     const stmt = env.DELAY_DB.prepare(STATION_EVENT_UPSERT);
-    const write = env.DELAY_DB.batch(changed.map(c => stmt.bind(serviceDate, c.no, c.sta, c.status, c.delay, c.delay, obsAt)));
+    const write = env.DELAY_DB.batch(changed.map(c => stmt.bind(serviceDate, c.no, c.sta, c.status, c.delay, c.delay, obsAt, c.delay, obsAt)));
     // D1 寫入丟背景不擋 tra-live 回應;ctx 可能為 undefined(防),rejection 一律吞掉不冒泡
     if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(write.catch(() => {}));
     else if (write && typeof write.catch === 'function') write.catch(() => {});
@@ -12702,7 +12709,7 @@ export const _hazard = {
   HAZARD_FETCH_TIMEOUT_MS, HAZARD_REFRESH_RECLAIM_MS, HAZARD_MONITOR_TIMEOUT_MS,
 };
 // 純函式導出,供離線回歸測試 import:逐站事件 diff 與 mem.at→台北日換算。
-export const _stationEvents = { diffTrains, twDayFromMemAt };
+export const _stationEvents = { diffTrains, twDayFromMemAt, STATION_EVENT_UPSERT, recordStationEvents };
 export const _traAlertLog = { archiveTraAlert, ALERT_LOG_GAP_MS };
 export const _tdxToken = { getToken, TDX_TOKEN_KEY, TDX_TOKEN_BACKOFF_MS, TDX_TOKEN_WAIT_MAX_MS, TDX_TOKEN_RECLAIM_MS, TDX_TOKEN_RENEW_LEFT_MS, TDX_TOKEN_D1_WAIT_MS, TDX_TOKEN_LATE_401_MS };
 // 公車轉乘全臺台鐵站：核心 resolver 在 scripts/bus_transfer_core.mjs，這裡導出 IO 編排供 fixture 測試。

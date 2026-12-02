@@ -33,6 +33,7 @@
 | `0025_trip_ask.sql` | 權威 | AI 一句話排行程（`scripts/trip_ask.mjs`、`/api/trip-ask*`）：`trip_ai_trial`（舊的終身試用次數；11-21 第 2 版起不再讀，表留著、刪帳號照刪）、`trip_ai_usage`（每人或每台裝置每天次數與花費；不登入 5、登入 10、通行證 30）、`trip_ai_budget`（每月花費，到 US$250 暫停；`anon:YYYY-MM` 那列是不登入的花費，到一半只停不登入的）、`trip_ai_asks`（使用者打的話與解析結果，只留 7 天）。帳號只存 uid 的 SHA-256、裝置只存裝置 ID 的 SHA-256。第 2 版沒有新表或新欄位。**部署新版 Worker 前先套用**；沒套時三支端點回 503，刪帳號照常（表不存在當作沒有資料）。 |
 | `0026_la_trip_conn.sql` | ✅ **權威** | 跟這趟（行程 P3）：`la_bindings` 加 `last_conn` 欄（上一發推出去的接續判斷，NULL＝沒有接續），進「沒變就不推」判定。加欄位對舊 Worker 無害，但新 Worker 一定要在它套上之後才出。 |
 | `0027_ride_log.sql` | ✅ **權威** | 搭乘集章：新表 `ride_log`（判定合格的每一趟一列，主鍵 `(actor, trip_date, train_no, sys)`，存判定當下查到的班表車種名），判定 cron 寫、`chips-me` 的 `stamps` 讀、合併搬、刪帳號一起刪。只有 `CREATE … IF NOT EXISTS`，重跑無害。**所有環境都要跑。** 🔴 先套 schema、再部署用到它的 Worker：沒套時刪帳號對所有人 502、錢包 503（見檔頭）。 |
+| `0028_station_events_last.sql` | ✅ **權威** | 台鐵逐站觀測 `tra_station_events` 補 `delay_last`／`obs_last`（同一個鍵最後一次看到的誤點與觀測時刻）。原本同鍵只留首見的 `delay` 和只升不降的 `delay_max`，誤點後來變小或變大都留不住，當天算的準點率跟隔天彙整的 `tra_delay_daily` 對不上（見檔頭）。舊列兩欄是 NULL，讀的人用 `COALESCE`。只有兩句 `ALTER`。**所有環境都要跑。** 🔴 先套 schema、再部署用到它的 Worker：沒套時逐站歷程整批寫不進去（錯誤被吞掉）。正式庫用 `--command` 逐句送。**2026-12-01 01:08 已套到正式庫**（兩句逐句送，`pragma_table_info` 確認 9 欄、`verify_remote_schema.mjs` 通過）；Worker 還沒出。 |
 
 0014–0016 各有兩支同號的檔（路段懸賞 v2 與軌道邊卡片／AI 營運整理在兩條分支上同時開號）。兩組碰的表互不重疊，
 這裡沒有 migration 追蹤表，套用一律照檔名逐支執行，所以同號不影響套用；路段懸賞那幾支彼此要照 0014 → 0015 → 0016 → 0017 的順序（0017 只有一個號）。

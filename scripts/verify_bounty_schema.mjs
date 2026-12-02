@@ -130,8 +130,8 @@ const { db } = openTestDb();
 {
   const { db: db2 } = openTestDb();
   const real = [
-    ["INSERT INTO tra_station_events (service_date,train_no,sta,status,delay,delay_max,obs_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(service_date,train_no,sta,status) DO UPDATE SET delay_max = excluded.delay_max WHERE excluded.delay_max > tra_station_events.delay_max",
-      ['2026-07-28', '152', '1000', 'ARRIVED', 5, 5, '2026-07-28T10:00:00+08:00'], 'worker.js:83 STATION_EVENT_UPSERT'],
+    ["INSERT INTO tra_station_events (service_date,train_no,sta,status,delay,delay_max,obs_at,delay_last,obs_last) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(service_date,train_no,sta,status) DO UPDATE SET delay_max = CASE WHEN excluded.delay_max > tra_station_events.delay_max THEN excluded.delay_max ELSE tra_station_events.delay_max END, delay_last = CASE WHEN IFNULL(julianday(excluded.obs_last) >= julianday(tra_station_events.obs_last), 1) THEN excluded.delay_last ELSE tra_station_events.delay_last END, obs_last = CASE WHEN IFNULL(julianday(excluded.obs_last) >= julianday(tra_station_events.obs_last), 1) THEN excluded.obs_last ELSE tra_station_events.obs_last END",
+      ['2026-07-28', '152', '1000', 'ARRIVED', 5, 5, '2026-07-28T10:00:00+08:00', 5, '2026-07-28T10:00:00+08:00'], 'worker.js:375 STATION_EVENT_UPSERT'],
     ["SELECT v FROM kv_blobs WHERE k='tra_delay_stats_30d'", [], 'worker.js:440 delayStats'],
     ['SELECT MAX(service_date) AS m FROM tra_delay_daily', [], 'worker.js:553 delayHistory'],
     ['SELECT service_date, final_delay, max_delay FROM tra_delay_daily WHERE train_no=? AND service_date>=? AND service_date<=? ORDER BY service_date ASC',

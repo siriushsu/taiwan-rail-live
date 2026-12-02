@@ -34,7 +34,7 @@ const cases = [
 ];
 // 推估編組：節數有出處，但班表分不出當班是哪一代車／掛幾組。必須畫出推估的節數、標明「推估」，
 // 而且不可以偽裝成「標準編組」。逐條依據與信心寫在 FORMATIONS.md。
-// 柴聯兩列節數維持 3，仍需驗證 countBasis，避免與未知編組混淆。
+// 柴聯自強 2026-12-02 起照運用表畫 3 組重聯 9 節、支線柴聯維持 3；兩列都要驗 countBasis，避免與未知編組混淆。
 // 其餘推估與具名列車已在 9/14 開放，來源見 FORMATIONS.md。
 const estimated = [
   ['一般區間車', {systemId:'tra_sched',carName:'區間車'},8],
@@ -47,7 +47,7 @@ const estimated = [
   ['環島之星', {systemId:'tra_sched',namedId:'star'},7],
   ['山海號', {systemId:'tra_sched',namedId:'shanhai'},6],
   ['平原號', {systemId:'tra_sched',namedId:'pingyuan'},6],
-  ['柴聯自強 DR3100', {systemId: 'tra_sched', carName: '自強(D31)'}, 3],
+  ['柴聯自強 DR3100', {systemId: 'tra_sched', carName: '自強(D31)'}, 9],
   ['支線柴聯 DR1000', {systemId: 'tra_sched', carName: '區間車', branchId: 'pingxi'}, 3],
   // 2026-10-28 依車次細分；3112 是對照：其餘車次帶了 trainNo 也要維持 8 輛。
   ['沙崙線區間車（37、38 開頭）', {systemId: 'tra_sched', carName: '區間車', trainNo: '3712'}, 4],
