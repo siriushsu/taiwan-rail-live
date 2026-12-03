@@ -296,8 +296,9 @@ async function holdRun(page, tag, run) {
     window.draw = function () {
       const result = realDraw.apply(this, arguments);
       const tr = state.followTrain, hit = (state._trainHits || []).find(h => h.tr === tr);
-      // 同一個模擬秒只記第一次畫的：暫停後同一秒會一直重畫（hold 直接對齊目標、車會跳），那不是行駛
-      if (hit && M.raw?.unproject && !drawnBy.has(state.simSec)) {
+      // 只記時鐘在走時畫的、同一個模擬秒只記第一次：暫停後同一秒會一直重畫（hold 直接對齊目標、車會跳），那不是行駛。
+      // 取樣終點那個模擬秒的第一次畫圖可能落在按暫停之後（機器忙時），一樣不記，那一幀就不比。
+      if (hit && state.playing && M.raw?.unproject && !drawnBy.has(state.simSec)) {
         const ll = M.raw.unproject([hit.x, hit.y]), p = trainPos(tr, state.simSec);
         drawnBy.set(state.simSec, { lat: ll.lat, lon: ll.lng, gap: p ? haversineKm(p, { lat: ll.lat, lon: ll.lng }) * 1000 : null });
       }

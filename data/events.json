@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-01",
+  "updated": "2026-12-03",
   "events": [
     {
       "id": "tra-20261012-exam-1109",
@@ -10,16 +10,6 @@
       "end": "2026-11-09",
       "anchor": { "kind": "system", "sys": "tra_sched" },
       "url": "https://www.trc.com.tw/tra-tip-web/tip/tip009/tip911/newsDtl?newsNo=8ae4cac3a12c590d01a13011e18a09f4&page=0"
-    },
-    {
-      "id": "trtc-20261002-xinzhongshan-halloween",
-      "source": "official",
-      "title": "心中山萬聖節「反派童話派對」",
-      "note": "中山站外的萬聖市集，週五到週日與 10/8、10/26 擺攤，有變裝員工發糖果",
-      "start": "2026-10-02",
-      "end": "2026-11-01",
-      "anchor": { "kind": "station", "sys": "mrt", "name": "中山" },
-      "url": "https://www.metro.taipei/News_Content.aspx?n=30CCEFD2A45592BF&sms=72544237BBE4C5F6&s=E364160F3CBBB307"
     },
     {
       "id": "tra-20260924-pokemon30-skm",
@@ -192,6 +182,26 @@
       "end": "2026-12-05",
       "anchor": { "kind": "station", "sys": "tymc", "name": "桃園體育園區站" },
       "url": "https://www.tymetro.com.tw/tymetro-new/tw/_pages/news/show-2460-1.html"
+    },
+    {
+      "id": "trtc-20261201-maokong-newyear",
+      "source": "official",
+      "title": "貓空纜車元旦「慢享晨光迎新票」",
+      "note": "元旦早上 9 點起在貓纜動物園站一樓服務臺現場賣，599 元、限量 116 套，含一日票、水晶車廂升等與早餐盒，不收現金。",
+      "start": "2027-01-01",
+      "end": "2027-01-01",
+      "anchor": { "kind": "station", "sys": "mrt", "name": "動物園" },
+      "url": "https://www.metro.taipei/News_Content.aspx?n=30CCEFD2A45592BF&sms=72544237BBE4C5F6&s=AAE2BF73E2918CFD"
+    },
+    {
+      "id": "afr-20261202-zhuqi-sun",
+      "source": "official",
+      "title": "林鐵青春山腳線成果展「曬曬竹崎」",
+      "note": "竹崎車站旁舊宿舍「19號崎點」的展覽，講竹崎曬紙、曬棉被與道班工的故事；只開週一到週五 09:30～16:00。",
+      "start": "2026-12-02",
+      "end": "2026-12-31",
+      "anchor": { "kind": "station", "sys": "afr_sched", "name": "竹崎" },
+      "url": "https://afrch.forest.gov.tw/AllNews/0079735"
     }
   ]
 }
