@@ -74,7 +74,7 @@ export function createPhysicalMotion(pack,profiles,dispatch,{requireSignature=tr
    for(let k=binding.stopIndexes[i]+1;k<binding.stopIndexes[i+1];k++){const st=tr.stops[k];if(st.stop===false||!Number.isFinite(st.lat)||!Number.isFinite(st.lon))continue;
     at=Math.max(at,geometry.unfold(plan.pathIds[i]).path.locate([st.lon,st.lat]).s);out.push({k,at});}
    return out.length?out:null;});
-  const value={plan,afrTiming,bindingBasis:binding.basis,sourceKey:binding.sourceKey,sidings:moved?.moves||null,stops,stopIndexes:binding.stopIndexes,cuts,holds,schedule,maxHold:Math.max(...holds.map(h=>h.departure)),reversals,initialFacing:afrInitialFacing(tr)??1};cache.set(tr,value);return value;
+  const value={plan,afrTiming,bindingBasis:binding.basis,sourceKey:binding.sourceKey,sourceKeys:binding.sourceKeys||null,sidings:moved?.moves||null,stops,stopIndexes:binding.stopIndexes,cuts,holds,schedule,maxHold:Math.max(...holds.map(h=>h.departure)),reversals,initialFacing:afrInitialFacing(tr)??1};cache.set(tr,value);return value;
  }
  // 第 i 段的跑段曲線。併段（中間略過了派車表沒有的站）整段都在同一條曲線上（略過的是通過站）時沿用它、段長取各小段相加；
  // 略過的停靠站由 sample() 照 cuts 分截、各截用各自的曲線，只有那一站沒有座標切不了時才會跨跑段：沒有一條曲線涵蓋整段，
