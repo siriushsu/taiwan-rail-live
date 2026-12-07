@@ -2,7 +2,7 @@
  * 規則（哪一段出哪一則、字幕怎麼切、音檔網址）在 rail-stories.js；播放流程照 App 的 RailStories.kt（native m9/release-210-1126）：
  * 每秒一步、換頁看時間、換了不經過這裡的車就停、配音念到總長加 10 秒還沒完就放掉聲音改照字的節奏。
  * 中英日韓介面都有（2026-11-29 起，照 App 2.1.1）：故事、卡片、清單照介面語言；朗讀的語言、字幕的語言另外各自可選（「更多」→「語言」下面兩列），
- * 沒選過＝跟著介面。故事的字是故事線定的原檔與翻譯稿，這裡只顯示、不改字；畫面上的字走主程式的 t()（字典在 i18n/rail-stories-translations.js）。
+ * 沒選過＝跟著介面。朗讀聲音（2026-12-07，同 App）排在「朗讀的語言」下面：每種語言四個聲音，預設的人人免費，換別的要通行證。故事的字是故事線定的原檔與翻譯稿，這裡只顯示、不改字；畫面上的字走主程式的 t()（字典在 i18n/rail-stories-translations.js）。
  * 主程式（index.html）呼叫的入口：init、noteMetro、trainCardRow、boardRowHtml、closePanel、langChanged、mountMusicVolume／syncVolume（配樂情境裡的朗讀音量）；
  * 資料由主程式的 railStoriesFetch(語言) 載。
  * 讀主程式的全域（state、effTLive、soloPanel…）都在執行期才讀，所以這支可以比主程式先載入。 */
@@ -32,8 +32,9 @@
     metro: null,           // 主程式 updateFreqCard 送進來的捷運下一站與方向
     cardTr: null,          // 車次卡現在顯示的那班車（主程式 renderTrainCard 送進來）
     audio: null, voiceTok: 0, gesture: false, duck: null,
+    prev: null,            // 正在念的試聽（另一個 audio）；沒在念＝null
     vol: 1,                // 朗讀音量 0～1（KEY_VOLUME）；只管念故事的聲音，背景音樂另有自己的音量
-    cap: null, row: null, volRow: null, langRows: null, view: null, lastPanelHtml: '', lastTcHtml: null, lastFcHtml: null,
+    cap: null, row: null, volRow: null, langRows: null, voiceRow: null, voiceRowKey: '', view: null, lastPanelHtml: '', lastTcHtml: null, lastFcHtml: null,
     warned: false,
   };
 
@@ -59,6 +60,9 @@
   const uiLang = () => R.storyLang(lang());
   const voiceLangNow = () => R.voiceLang(uiLang(), store.get(KEY_VOICE_LANG));
   const captionLangNow = () => R.captionLang(uiLang(), store.get(KEY_CAPTION_LANG));
+  /** 念故事的聲音：每種朗讀語言各記一個（R.speakerKey），有通行證（主程式 plusIsActive）才照選的，否則那個語言的預設。 */
+  const hasPass = () => !!call('plusIsActive');
+  const speakerNow = () => { const l = voiceLangNow(); return R.speaker(l, store.get(R.speakerKey(l)), hasPass()); };
   const book = () => S.books[uiLang()] || null;
   /** 字幕用的那一份：跟介面不同、而且讀好了才有；沒讀好＝null（字幕先照介面語言）。 */
   const capBook = () => { const cl = captionLangNow(); return cl === uiLang() ? null : S.books[cl] || null; };
@@ -165,6 +169,7 @@
     const on = available();
     if (S.row) S.row.hidden = !on;
     if (S.volRow) S.volRow.hidden = !on;
+    if (S.voiceRow && (S.voiceRow.hidden !== !on || S.voiceRowKey !== lang() + '|' + hasPass() + '|' + speakerNow())) syncVoiceRow(); // 通行證買了、過期了都跟上
     if (!on) {
       if (S.play) stopPlay();
       S.ctx = S.follow = null;
@@ -240,7 +245,7 @@
   /**
    * 字幕的語言換了、字幕那一份剛讀好：正在播的那一則從頭播（開關開著就從頭念，換頁跟著新的字）。
    * 同 App RailStories.restartCaption：只動正在播的這一則，字幕的語言沒變的不重來。
-   * 朗讀的語言換了不走這裡：正在念的那一則照原本的語言念完，下一則起用新語言（12-01 使用者，同 App f3f163106）。
+   * 朗讀的語言、聲音換了不走這裡：正在念的那一則不從頭，從現在這一頁改用新的接著念（revoice）。
    */
   function restartPlay() {
     const p = S.play;
@@ -317,14 +322,33 @@
     S.gesture = true;
     if (first) prime();
   }
-  function startVoice(pass) {
+  /** [at]＝正在念的那一則換語言或聲音（revoice）：同一個 audio 換成新的音檔，從字幕的第 [at] 頁接著念；沒給＝從頭念。 */
+  function startVoice(pass, at) {
     if (!S.auto || !userActive()) return; // 還沒點過畫面：這一則只有字
+    stopPreview(); // 故事開口了，試聽讓開
     const a = audioEl();
     const tok = ++S.voiceTok, id = pass.story.id;
     const mine = () => tok === S.voiceTok && S.play && S.play.pass.story.id === id;
+    const resume = at != null;
+    let from = -1; // 接著念：新音檔要從第幾秒開始；還沒算出來＝-1（這之前字幕不跟著音檔的時間跳）
+    const seek = () => {
+      const p = S.play, total = a.duration * 1000;
+      if (from >= 0 || !mine() || !p.voice || !Number.isFinite(total) || total <= 0) return;
+      p.cuts = R.voiceCuts(p.pages, total);
+      from = R.voicePageStart(p.cuts, at);
+      try { a.currentTime = from; } catch (e) {}
+      p.endsAt = Date.now() + total - from * 1000 + 10000;
+    };
+    a.onloadedmetadata = resume ? seek : null;
     a.onplaying = () => {
       if (tok !== S.voiceTok) return;
       const p = S.play, total = a.duration * 1000;
+      if (resume) {
+        if (!mine() || !p.voice) { stopVoice(); return; }
+        seek();
+        if (from >= 0 && a.currentTime < from - 1) { try { a.currentTime = from; } catch (e) {} } // 載好時設的位置沒被採用（iOS）：開口時再設一次
+        return;
+      }
       // 名稱那一頁還在的時候載到了，才改成跟著聲音走；來不及就放掉聲音，照字的節奏
       if (!mine() || p.index !== 0 || p.voice || !Number.isFinite(total) || total <= 0) { if (!p || !p.voice || !mine()) stopVoice(); return; }
       // 字幕照字幕的語言切頁、照字數比例跟著聲音換頁（念的語言可以不一樣，只是大約對得上）
@@ -334,7 +358,7 @@
     };
     a.ontimeupdate = () => {
       const p = S.play;
-      if (!mine() || !p.voice || !p.cuts) return;
+      if (!mine() || !p.voice || !p.cuts || (resume && (from < 0 || a.currentTime < from - 1))) return;
       const i = R.voicePage(p.cuts, a.currentTime * 1000);
       if (i !== p.index && i < p.pages.length) { p.index = i; paintCap(); }
     };
@@ -348,36 +372,46 @@
     };
     a.onended = () => done(true);
     a.onerror = () => done(false);
-    a.src = R.voiceUrl(pass, null, voiceLangNow()); // 檔名照這班車的那一則（方向版照音檔名），資料夾是朗讀的語言
+    a.src = R.voiceUrl(pass, null, voiceLangNow(), speakerNow()); // 檔名照這班車的那一則（方向版照音檔名），資料夾是朗讀的語言＋聲音
     try { const pr = a.play(); if (pr && pr.catch) pr.catch(() => done(false)); } catch (e) { done(false); }
   }
   /**
-   * 試聽（12-01，同 App 2.1.2）：換了朗讀的語言，用新的語言念一句（菁桐車站的標題＋第一句，R.previewUrl）。
-   * 另開一個 audio，不動正在念的那一則：它先停住、試聽念完（或載不到）接著念；沒在念故事時配樂照念故事的規矩讓位。連點只留最後一次。
+   * 朗讀的語言或聲音換了（12-07）：正在念的那一則從現在這一頁改用新的接著念——不從頭、也不插別的內容；
+   * 才剛開始、聲音還沒載到的那一則直接用新的從頭念。沒在念故事時才念一句試聽（preview）。
+   */
+  function revoice() {
+    const p = S.play;
+    if (p && !p.trial && S.auto && (p.voice || p.index === 0)) startVoice(p.pass, p.voice ? p.index : undefined);
+    else preview();
+  }
+  /**
+   * 試聽（12-01，同 App 2.1.2）：沒在念故事時換了朗讀的語言或聲音，用新的念一句（菁桐車站的標題＋第一句，R.previewUrl）。
+   * 另開一個 audio；配樂照念故事的規矩讓位。連點只留最後一次；故事開口時讓開（startVoice）。
    */
   function preview() {
     try {
-      const old = S.prev;
-      if (old) { old.onended = old.onerror = null; try { old.pause(); } catch (e) {} }
-      const story = old ? old.story : (S.audio && !S.audio.paused && S.play && S.play.voice ? S.audio : null);
-      const a = S.prev = new Audio(R.previewUrl(voiceLangNow()));
-      a.story = story;
+      stopPreview(true);
+      const a = S.prev = new Audio(R.previewUrl(voiceLangNow(), speakerNow()));
       try { a.volume = S.vol; } catch (e) {}
-      if (story) story.pause(); else duck();
-      const end = () => {
-        if (S.prev !== a) return;
-        S.prev = null;
-        if (!story) { unduck(); return; }
-        if (S.play && S.play.voice && S.audio === story) { try { const pr = story.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {} }
-      };
+      duck();
+      const end = () => { if (S.prev === a) { S.prev = null; unduck(); } };
       a.onended = end; a.onerror = end;
       const pr = a.play(); if (pr && pr.catch) pr.catch(end);
     } catch (e) {}
   }
+  /** [keepDuck]＝馬上要接著念下一段試聽，配樂先不放回來。 */
+  function stopPreview(keepDuck) {
+    const a = S.prev;
+    if (!a) return;
+    S.prev = null;
+    a.onended = a.onerror = null;
+    try { a.pause(); } catch (e) {}
+    if (!keepDuck && !(S.play && S.play.voice)) unduck();
+  }
   function stopVoice() {
     S.voiceTok++;
     const a = S.audio;
-    if (a) { try { a.pause(); a.onplaying = a.ontimeupdate = a.onended = a.onerror = null; a.removeAttribute('src'); a.load(); } catch (e) {} }
+    if (a) { try { a.pause(); a.onloadedmetadata = a.onplaying = a.ontimeupdate = a.onended = a.onerror = null; a.removeAttribute('src'); a.load(); } catch (e) {} }
     unduck();
   }
   // 念的時候配樂壓到 25%；iOS 網頁不能調音量，改成先暫停、念完接著放。
@@ -823,7 +857,7 @@
     }
   }
 
-  // ── 「更多」→「語言」下面兩列：朗讀的語言、字幕的語言（同 App 設定頁「語言」節；不用通行證） ──
+  // ── 「更多」→「語言」下面：朗讀的語言、朗讀聲音、字幕的語言（同 App 設定頁；兩個語言不用通行證，換聲音要） ──
   const LANG_ROWS = [
     { id: 'storyVoiceLangRow', key: KEY_VOICE_LANG, title: '朗讀的語言', note: '沿線小故事念哪一種語言。', now: voiceLangNow },
     { id: 'storyCaptionLangRow', key: KEY_CAPTION_LANG, title: '字幕的語言', note: '播放時字幕用哪一種語言。故事卡照上面的介面語言。', now: captionLangNow },
@@ -844,17 +878,60 @@
       });
       return { def, row };
     });
+    // 朗讀聲音（12-07，同 App 設定「朗讀聲音」）：排在「朗讀的語言」下面，四個聲音；每種語言的預設聲音人人免費，換別的要通行證
+    const vr = S.voiceRow = document.createElement('div');
+    vr.className = 'ms-row story-voice-row'; vr.id = 'storyVoiceRow';
+    vr.setAttribute('data-i18n-skip', ''); // 字由 syncVoiceRow 照語言寫
+    vr.innerHTML = '<span class="sr-copy"><b><span class="sv-title"></span><span class="sv-pass"></span></b><small></small></span><span class="seg" role="group">' +
+      R.VOICES.map(v => '<button type="button" data-story-voice="' + v + '"></button>').join('') + '</span>';
+    vr.addEventListener('click', e => {
+      const b = e.target.closest('button[data-story-voice]');
+      if (!b) return;
+      e.stopPropagation();
+      pickVoice(b.dataset.storyVoice);
+    });
     syncLangRows();
     const place = () => {
       const a = document.querySelector('#moreBody [data-act="language"]') || document.querySelector('[data-act="language"]');
       if (!a) return false;
       let prev = a;
-      for (const { row } of S.langRows) { if (prev.nextElementSibling !== row) prev.after(row); prev = row; }
+      for (const row of [S.langRows[0].row, vr, S.langRows[1].row]) { if (prev.nextElementSibling !== row) prev.after(row); prev = row; }
       return true;
     };
     if (!place()) { let n = 0; const iv = setInterval(() => { if (place() || ++n > 120) clearInterval(iv); }, 500); }
   }
+  /** 選中的是「現在會念的」那個聲音（沒通行證＝預設，存著的選擇不顯示）；沒通行證時標題旁標「通行證」。每秒看一次通行證與朗讀語言有沒有變。 */
+  function syncVoiceRow() {
+    const row = S.voiceRow;
+    if (!row) return;
+    const pass = hasPass(), cur = speakerNow(), title = tr('朗讀聲音');
+    S.voiceRowKey = lang() + '|' + pass + '|' + cur;
+    row.hidden = !available();
+    setText(row.querySelector('.sv-title'), title);
+    setText(row.querySelector('.sv-pass'), pass ? '' : tr('通行證'));
+    setText(row.querySelector('.sr-copy small'), tr('念故事的聲音。預設的免費，換別的聲音要通行證。'));
+    const seg = row.querySelector('.seg');
+    if (seg.getAttribute('aria-label') !== title) seg.setAttribute('aria-label', title);
+    for (const b of row.querySelectorAll('button[data-story-voice]')) {
+      setText(b, tr(R.voiceLabel(b.dataset.storyVoice)));
+      const on = b.dataset.storyVoice === cur;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+  /** 選了一個聲音：沒通行證點預設以外的＝開通行證頁（同 App；買了就照剛剛點的換）；有通行證＝記在現在的朗讀語言底下，馬上用新的聲音念。 */
+  function pickVoice(v) {
+    const l = voiceLangNow();
+    if (!R.VOICES.includes(v)) return;
+    if (v !== R.defaultVoice(l) && !hasPass()) { call('plusGateOpen', 'story-voice', () => pickVoice(v)); return; }
+    const before = speakerNow();
+    store.set(R.speakerKey(l), v);
+    syncVoiceRow();
+    prime(); // 這一下點擊順便解鎖聲音（iOS）
+    if (speakerNow() !== before) revoice();
+  }
   function syncLangRows() {
+    syncVoiceRow();
     if (!S.langRows) return;
     for (const { def, row } of S.langRows) {
       row.hidden = !available();
@@ -871,7 +948,7 @@
       }
     }
   }
-  /** 選了一種語言：跟介面一樣＝不存（之後跟著介面走）。字幕的語言：正在播的那一則照新的字從頭播；朗讀的語言：正在念的念完，下一則才換，換了先播一段試聽。 */
+  /** 選了一種語言：跟介面一樣＝不存（之後跟著介面走）。字幕的語言：正在播的那一則照新的字從頭播；朗讀的語言：正在念的那一則從這一頁改用新語言接著念，沒在念就念一句試聽（revoice）。 */
   function pickLang(def, l) {
     const before = voiceLangNow();
     const v = R.voiceLangStored(l, uiLang());
@@ -882,7 +959,7 @@
       restartPlay();
     } else {
       prime(); // 這一下點擊順便解鎖聲音（iOS）
-      if (voiceLangNow() !== before) preview();
+      if (voiceLangNow() !== before) revoice();
     }
   }
 

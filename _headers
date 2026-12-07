@@ -67,6 +67,8 @@
 #    一年的 immutable 會讓舊使用者永遠看到舊地形；一天的話最多差一天就自己追上。
 # ⚠️ 與 /suno musics/* 同族的風險：這條在 Cloudflare 邊緣有沒有真的命中，只能對正式站
 #    curl 實測（看 cache-control 是不是 max-age=86400），本機 workerd 過不算數。
+# 2026-12-07 起這條路徑先進 Worker（wrangler.jsonc 的 run_worker_first），由 worker.js 的 terrainRange 照 Range
+#    回 206；它經 ASSETS binding 拿資產，這裡的標頭照樣會套上（wrangler dev 實測），所以這條仍然要留。
 /rail-3d/terrain/*
   Cache-Control: public, max-age=86400
 

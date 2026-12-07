@@ -12350,6 +12350,63 @@ async function pruneStationEvents(env) {
   console.log(`[cron station-events] 清理 < ${cutoff}: ${(r.meta && r.meta.changes) || 0} 列`);
 }
 
+// 地形分片照 Range 回（rail-3d/terrain-source.js 用 PMTiles 每次只讀幾百 KB）。
+// 🔴 Workers 靜態資產不照 Range：2026-12-07 對正式站 curl -r 1000000-1300000 /rail-3d/terrain/05.bin
+//    回 200＋整片 8,388,608 bytes、沒有 content-range（09-12 也量過一次）。慢速 4G 下每讀一張地形圖磚就得等
+//    整片 8 MB（約 40 秒），手機飛到阿里山 100 秒細地形還沒到；照 Range 回的本機第 33 秒就到。
+//    所以 wrangler.jsonc 的 run_worker_first 只把 /rail-3d/terrain/* 放進來：這裡向 ASSETS 拿整片、只回要的那段。
+// 只處理單一範圍（bytes=a-b、a-、-n）；多段、格式不對、If-Range 對不上、資產沒回 200 或沒有長度，都照原樣回整片——
+// RFC 9110 允許伺服器忽略 Range，terrain-source.js 收到整片會自己收進快取。資產若將來自己會回 206，也照原樣轉手。
+// 總長從地形 manifest 查：經 ASSETS binding 拿到的資產回應沒有 Content-Length（12-07 wrangler dev 實測），
+// 而 Content-Range 要寫總長、a-／-n 也要靠它算終點。每個 isolate 讀一次；只快取讀好的結果、不快取進行中的
+// promise（理由同北捷帳本 trtcLedgerModelCache 上方的 2026-09-23 事故）。
+let terrainSizes = null;
+async function terrainSize(env, pathname) {
+  try {
+    if (!terrainSizes) {
+      const r = await env.ASSETS.fetch(new Request('https://assets.local/rail-3d/terrain/manifest.json'));
+      if (!r.ok) return undefined;
+      terrainSizes = new Map((await r.json()).chunks.map(c => ['/rail-3d/terrain/' + c.file, c.bytes]));
+    }
+    return terrainSizes.get(pathname);
+  } catch (e) { return undefined; }
+}
+async function terrainRange(request, env, ctx) {
+  const asset = await env.ASSETS.fetch(request);
+  const m = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('Range') || '');
+  const total = m && asset.status === 200 ? Number(asset.headers.get('Content-Length')) || await terrainSize(env, new URL(request.url).pathname) : 0;
+  const ifRange = request.headers.get('If-Range');
+  if (request.method !== 'GET' || asset.status !== 200 || !asset.body || !m || (!m[1] && !m[2]) || !(total > 0)
+    || (m[1] && m[2] && Number(m[2]) < Number(m[1])) || (ifRange && ifRange !== asset.headers.get('ETag'))) return asset;
+  const start = m[1] ? Number(m[1]) : Math.max(0, total - Number(m[2]));
+  const end = m[1] && m[2] ? Math.min(total - 1, Number(m[2])) : total - 1;
+  const h = new Headers(asset.headers);
+  h.set('Accept-Ranges', 'bytes');
+  h.delete('Content-Length');
+  if (start > end) {
+    await asset.body.cancel();
+    h.set('Content-Range', `bytes */${total}`);
+    return new Response(null, { status: 416, headers: h });
+  }
+  h.set('Content-Range', `bytes ${start}-${end}/${total}`);
+  // 邊讀邊切：讀到 end 就停，不把整片 8 MB 讀完；FixedLengthStream 讓回應帶正確的 Content-Length。
+  const { readable, writable } = new FixedLengthStream(end - start + 1);
+  ctx.waitUntil((async () => {
+    const reader = asset.body.getReader(), writer = writable.getWriter();
+    try {
+      for (let pos = 0; pos <= end;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const at = pos; pos += value.byteLength;
+        if (pos > start) await writer.write(value.subarray(Math.max(0, start - at), Math.min(value.byteLength, end + 1 - at)));
+      }
+      await writer.close();
+    } catch (e) { await writer.abort(e).catch(() => {}); }
+    await reader.cancel().catch(() => {});
+  })());
+  return new Response(readable, { status: 206, headers: h });
+}
+
 export default {
   // 每天台北 09:15 / 12:15 觸發(wrangler.jsonc triggers.crons)。錯誤 console.error 後
   // rethrow,讓 Cloudflare 把該次 cron 標記為失敗(observability 可查)。
@@ -12574,6 +12631,8 @@ export default {
       url.protocol = 'https:';
       return Response.redirect(url.toString(), 301);
     }
+    // 資產裡只有這條路徑會進 Worker（wrangler.jsonc 的 run_worker_first），其餘資產照舊直出、不計 Worker 請求。
+    if (url.pathname.startsWith('/rail-3d/terrain/')) return terrainRange(request, env, ctx);
     // 沒有 App 的訪客沿用首頁既有的旅程讀取流程。
     const journey = /^\/journey\/([A-Za-z0-9_-]{22})$/.exec(url.pathname);
     if (journey && !url.search && ['GET', 'HEAD'].includes(request.method)) {
@@ -12585,6 +12644,7 @@ export default {
     // App 殼是跨來源請求(capacitor://localhost),瀏覽器必帶 Origin;網頁同源 GET 不帶 Origin → 落 'web'。
     // 只記 /api/*:靜態資產直出不喚醒 Worker(見本檔頂註與 wrangler.jsonc 的 run_worker_first 鐵則),
     // 也就是說計費的 Worker 請求全在這裡,拆到這層就是完整的;資產請求則結構上 100% 來自網頁。
+    // (例外:/rail-3d/terrain/* 為了照 Range 回而進 Worker,見 terrainRange;在上面就回了、不進這段埋點。)
     // blob1=來源(app|web) blob2=端點 blob3=裝置(m|d),index=來源。觀測絕不可影響服務,例外整段吞掉。
     if (isApi && env.TRAFFIC) {
       try {

@@ -307,7 +307,7 @@ async function langs(browser, E, width = 1440) {
     return { id: r.id, hidden: r.hidden, after: r.previousElementSibling?.dataset?.act || r.previousElementSibling?.id, title: r.querySelector('b')?.textContent, on: r.querySelector('button.on')?.dataset.storyLang,
       labels: [...r.querySelectorAll('button')].map(x => x.textContent).join('/'), w: Math.round(b.width), segRight: Math.round(seg.right), rowRight: Math.round(b.right), h: Math.round(b.height) }; }));
   const overflow = await page.evaluate(() => { const m = document.getElementById('moreSheet'); return m.scrollWidth - m.clientWidth; });
-  ok(`${E} ${width}px 「更多」→「語言」下面兩列：朗讀＝日文、字幕＝英文，按鈕不超出列`, rows.length === 2 && rows[0].after === 'language' && rows[1].after === 'storyVoiceLangRow'
+  ok(`${E} ${width}px 「更多」→「語言」下面兩列：朗讀＝日文、字幕＝英文，按鈕不超出列`, rows.length === 2 && rows[0].after === 'language' && rows[1].after === 'storyVoiceRow'
     && rows[0].on === 'ja' && rows[1].on === 'en' && rows.every(r => !r.hidden && r.labels === '中文/英文/日文/韓文' && r.segRight <= r.rowRight) && overflow <= 0, { rows, overflow });
   await page.evaluate(() => document.getElementById('storyVoiceLangRow').scrollIntoView({ block: 'center' }));
   await shot(page, `${E}-m${width}-more-langs`);
@@ -322,27 +322,94 @@ async function langs(browser, E, width = 1440) {
   await page.waitForTimeout(1500);
   const c3 = await capLang(page), k3 = await page.evaluate(() => localStorage.getItem('trainmap-story-caption-lang'));
   ok(`${E} ${width}px 字幕選回中文 → 鍵刪掉、字幕中文`, c3.cap === 'zh' && k3 === null && HAN.test(c3.text), { c3, k3 });
-  // 朗讀改英文（12-01 使用者：換語言時正在播的故事不要中斷重來）：同一則照原本的語言念完、不從頭，只存設定；下一則起念英文
-  const b4 = await capLang(page);
-  // 記下每一次 play() 的音檔，看試聽有沒有真的開口（12-01：換語言要有一段試聽）
-  const b4Playing = await page.evaluate(() => { window.__plays = []; const o = HTMLMediaElement.prototype.play;
-    HTMLMediaElement.prototype.play = function () { window.__plays.push(this.currentSrc || this.src); return o.apply(this, arguments); };
-    const S = window.RailStoriesUI._s; return !!(S.audio && !S.audio.paused); });
+  // ── 12-07：換朗讀的語言／聲音時，正在念的那一則從這一頁改用新的接著念（不插試聽、不從頭）；沒在念才念一句試聽 ──
+  // 記下每一次 play() 的音檔
+  await page.evaluate(() => { window.__plays = []; const o = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () { window.__plays.push(this.src || this.currentSrc); return o.apply(this, arguments); }; }); // src 屬性＝這一次要播的；currentSrc 要等載入才更新
+  const plays = () => page.evaluate(() => window.__plays.splice(0).filter(u => !u.startsWith('data:')));
+  const voiceNow = () => page.evaluate(() => { const S = window.RailStoriesUI._s, a = S.audio, p = S.play;
+    return { story: p?.pass?.story?.id || null, voice: !!p?.voice, index: p ? p.index : -1, prev: !!S.prev, src: a ? a.src : '', paused: a ? a.paused : true, t: a ? a.currentTime : 0,
+      from: p && p.cuts ? window.RailStories.voicePageStart(p.cuts, p.index) : -1 }; });
+  const vrow = () => page.evaluate(() => { const r = document.getElementById('storyVoiceRow'); if (!r) return null; const b = r.getBoundingClientRect(), seg = r.querySelector('.seg').getBoundingClientRect();
+    const m = document.getElementById('moreSheet');
+    return { hidden: r.hidden, after: r.previousElementSibling?.id, next: r.nextElementSibling?.id, title: r.querySelector('.sv-title')?.textContent, tag: r.querySelector('.sv-pass')?.textContent,
+      on: r.querySelector('button.on')?.dataset.storyVoice, labels: [...r.querySelectorAll('button')].map(x => x.textContent).join('/'),
+      segLeft: Math.round(seg.left), segRight: Math.round(seg.right), rowLeft: Math.round(b.left), rowRight: Math.round(b.right), overflow: m.scrollWidth - m.clientWidth }; });
+  const fits = r => r && !r.hidden && r.segLeft >= r.rowLeft && r.segRight <= r.rowRight && r.overflow <= 0;
+  const plusOpen = () => page.evaluate(() => { const m = document.getElementById('plusModal'); return !!m && !m.hidden; });
+  // 等日文那一則念過名稱那一頁（第 2 頁以後），才看得出「接著念」不是「從頭」
+  await page.waitForFunction(() => { const p = window.RailStoriesUI._s.play; return p && p.voice && p.index >= 1; }, null, { timeout: 30000 }).catch(() => {});
+  const b4 = await voiceNow();
+  await plays();
   await page.locator('#storyVoiceLangRow button[data-story-lang="en"]').click();
+  await page.waitForFunction(() => { const S = window.RailStoriesUI._s; return S.audio && /\/en_sulafat\//.test(S.audio.currentSrc || S.audio.src) && !S.audio.paused && S.audio.currentTime > 0; }, null, { timeout: 15000 }).catch(() => {});
+  const c4 = await voiceNow(), k4 = await page.evaluate(() => localStorage.getItem('trainmap-story-voice-lang')), cap4 = await capLang(page), p4 = await plays();
+  if (!b4.voice) note(`${E} ${width}px 配音沒載到，「接著念」沒量到`, b4);
+  else {
+    ok(`${E} ${width}px 念到一半朗讀改英文 → 不插試聽（沒有播 voice-preview）、同一則改念 en_sulafat`,
+      !p4.some(u => u.includes('/voice-preview/')) && !c4.prev && c4.story === b4.story && c4.src === b4.src.replace('/ja_sadachbia/', '/en_sulafat/') && !c4.paused, { before: b4.src, after: c4.src, plays: p4 });
+    ok(`${E} ${width}px 念到一半朗讀改英文 → 從原本那一頁接著念、不從頭（頁數不倒退、音檔從那一頁的秒數開始）`,
+      c4.voice && c4.index >= b4.index && b4.index >= 1 && c4.from > 0 && c4.t >= c4.from - 1.5, { before: { index: b4.index, t: b4.t }, after: { index: c4.index, t: c4.t, from: c4.from } });
+  }
+  ok(`${E} ${width}px 朗讀改英文 → 存進設定、字幕維持中文`, k4 === 'en' && cap4.cap === 'zh', { k4, cap: cap4.cap });
+  // 朗讀聲音那一列：排在「朗讀的語言」下面；沒有通行證＝選中英文的預設（溫暖女聲）、標題旁標「通行證」
+  const v1 = await vrow();
+  ok(`${E} ${width}px 「朗讀聲音」排在朗讀的語言與字幕的語言中間，四個聲音、選中預設、標「通行證」，按鈕不超出列`,
+    v1 && v1.after === 'storyVoiceLangRow' && v1.next === 'storyCaptionLangRow' && v1.title === '朗讀聲音' && v1.tag === '通行證' && v1.on === 'sulafat'
+    && v1.labels === '中性/年輕女聲/生動男聲/溫暖女聲' && fits(v1), v1);
+  await page.evaluate(() => document.getElementById('storyVoiceRow').scrollIntoView({ block: 'center' }));
+  await shot(page, `${E}-m${width}-more-voice`);
+  // 沒有通行證點別的聲音 → 開通行證頁、不換
+  await page.locator('#storyVoiceRow button[data-story-voice="leda"]').click();
+  await page.waitForTimeout(800);
+  const v2 = await vrow(), gate = await plusOpen(), k5 = await page.evaluate(() => localStorage.getItem('trainmap-story-speaker-en')), c5 = await voiceNow();
+  ok(`${E} ${width}px 沒有通行證點「年輕女聲」→ 開通行證頁、沒存、照念預設`, gate && k5 === null && v2.on === 'sulafat' && c5.src.includes('/en_sulafat/') && !(await plays()).length, { gate, k5, on: v2.on, src: c5.src });
+  const perk = await page.evaluate(() => [...document.querySelectorAll('#plusModal .plus-feature')].some(e => /換念故事的聲音/.test(e.textContent)));
+  ok(`${E} ${width}px 通行證頁的權益有「沿線小故事：換念故事的聲音」`, perk);
+  await page.evaluate(() => plusClose());
+  // 有通行證（測試直接把資格設成有效）：「通行證」小字收掉；念到一半換聲音 → 同一則改用那個聲音接著念
+  await page.evaluate(() => { plusState().active = true; });
   await page.waitForTimeout(1500);
-  const c4 = await capLang(page), k4 = await page.evaluate(() => localStorage.getItem('trainmap-story-voice-lang'));
-  const plays = await page.evaluate(() => window.__plays);
-  ok(`${E} ${width}px 朗讀改英文 → 播一段英文試聽（菁桐車站那一句：assets/voice-preview/voice-preview-en_sulafat.m4a）`,
-    plays.some(u => u.endsWith('/assets/voice-preview/voice-preview-en_sulafat.m4a')), plays);
-  // 試聽念完（或載不到）：正在念的那一則接著念（原本在念才算）
-  await page.waitForFunction(() => !window.RailStoriesUI._s.prev, null, { timeout: 15000 }).catch(() => {});
-  const after = await page.evaluate(() => { const S = window.RailStoriesUI._s; return { prev: !!S.prev, playing: !!(S.audio && !S.audio.paused), src: S.audio ? (S.audio.currentSrc || S.audio.src) : '' }; });
-  ok(`${E} ${width}px 試聽完 → 正在念的那一則接著念（同一個音檔、沒有重來）`, !after.prev && after.src === b4.src && (!b4Playing || after.playing), { b4Playing, after });
-  ok(`${E} ${width}px 朗讀改英文 → 存進設定、字幕維持中文、正在播的同一則沒有重來（音檔網址不變）`,
-    k4 === 'en' && c4.cap === 'zh' && c4.story === b4.story && c4.src === b4.src, { k4, cap: c4.cap, before: b4.story + ' ' + b4.src, after: c4.story + ' ' + c4.src });
-  const nextSrc = await page.evaluate(() => { const S = window.RailStoriesUI._s, R = window.RailStories;
-    return S.play ? R.voiceUrl(S.play.pass, null, R.voiceLang(document.documentElement.lang, localStorage.getItem('trainmap-story-voice-lang'))) : ''; });
-  ok(`${E} ${width}px 下一則起念英文：照設定算出的音檔是 en_sulafat`, nextSrc.includes('/en_sulafat/'), nextSrc);
+  if (!(await page.evaluate(() => { const r = document.getElementById('storyVoiceRow').getBoundingClientRect(); return r.width > 0 && r.height > 0; }))) { await page.evaluate(() => document.getElementById('toolsFab').click()); await page.waitForTimeout(600); }
+  const v3 = await vrow();
+  const b6 = await voiceNow();
+  await plays();
+  await page.locator('#storyVoiceRow button[data-story-voice="leda"]').click();
+  await page.waitForFunction(() => { const S = window.RailStoriesUI._s; return S.audio && /\/en_leda\//.test(S.audio.currentSrc || S.audio.src) && !S.audio.paused && S.audio.currentTime > 0; }, null, { timeout: 15000 }).catch(() => {});
+  const c6 = await voiceNow(), v4 = await vrow(), k6 = await page.evaluate(() => localStorage.getItem('trainmap-story-speaker-en')), p6 = await plays();
+  ok(`${E} ${width}px 有通行證：「通行證」小字收掉；點「年輕女聲」→ 選中、記在英文底下`, v3.tag === '' && v4.on === 'leda' && k6 === 'leda' && !(await plusOpen()), { tag: v3.tag, on: v4.on, k6 });
+  if (!b6.voice) note(`${E} ${width}px 這一則已經念完，「換聲音接著念」沒量到`, b6);
+  else ok(`${E} ${width}px 念到一半換聲音 → 不插試聽、同一則改念 en_leda、從原本那一頁接著念`,
+    !p6.some(u => u.includes('/voice-preview/')) && c6.story === b6.story && c6.src === b6.src.replace('/en_sulafat/', '/en_leda/') && !c6.paused && c6.index >= b6.index && c6.t >= c6.from - 1.5,
+    { before: { src: b6.src, index: b6.index }, after: { src: c6.src, index: c6.index, t: c6.t, from: c6.from }, plays: p6 });
+  // 沒在念故事（不跟車了，等這一則收掉）：換聲音、換語言都念一句試聽，照選的語言與聲音
+  await page.evaluate(() => clearFollow());
+  await page.waitForFunction(() => !window.RailStoriesUI._s.play, null, { timeout: 8000 }).catch(() => {});
+  await page.waitForTimeout(300);
+  await plays();
+  await page.locator('#storyVoiceRow button[data-story-voice="sadachbia"]').click();
+  await page.waitForTimeout(1200);
+  const p7 = await plays(), c7 = await voiceNow();
+  ok(`${E} ${width}px 沒在念故事時換聲音 → 念一句試聽（voice-preview-en_sadachbia.m4a），故事的 audio 沒有開口`,
+    p7.length === 1 && p7[0].endsWith('/assets/voice-preview/voice-preview-en_sadachbia.m4a') && c7.story === null && c7.prev && !c7.src.includes('/rail-stories/voice/'), { plays: p7, story: c7.story, prev: c7.prev, src: c7.src.slice(0, 60) });
+  await page.locator('#storyVoiceLangRow button[data-story-lang="ko"]').click();
+  await page.waitForTimeout(1200);
+  const p8 = await plays(), v5 = await vrow();
+  ok(`${E} ${width}px 沒在念故事時朗讀改韓文 → 念一句韓文試聽（那個語言的預設聲音）；聲音那一列跟著換成韓文的選擇`,
+    p8.length === 1 && p8[0].endsWith('/assets/voice-preview/voice-preview-ko_sulafat.m4a') && v5.on === 'sulafat', { plays: p8, on: v5.on });
+  // 通行證過期：念回預設，選的值留著
+  await page.locator('#storyVoiceLangRow button[data-story-lang="en"]').click();
+  await page.evaluate(() => { plusState().active = false; });
+  await page.waitForTimeout(1500);
+  const v6 = await vrow(), k9 = await page.evaluate(() => localStorage.getItem('trainmap-story-speaker-en'));
+  ok(`${E} ${width}px 通行證沒了 → 選中回到預設、標「通行證」，存的選擇留著`, v6.on === 'sulafat' && v6.tag === '通行證' && k9 === 'sadachbia', { on: v6.on, tag: v6.tag, k9 });
+  // 英文介面的聲音名最長：四顆鈕不超出列
+  await page.evaluate(() => setLanguage('en'));
+  await page.waitForTimeout(1500);
+  const v7 = await vrow();
+  ok(`${E} ${width}px 英文介面：聲音名是英文、四顆鈕不超出列`, v7 && v7.labels === 'Neutral/Young female/Lively male/Warm female' && v7.title === 'Narration voice' && fits(v7), v7);
+  await page.evaluate(() => document.getElementById('storyVoiceRow').scrollIntoView({ block: 'center' }));
+  await shot(page, `${E}-m${width}-more-voice-en`);
   await shot(page, `${E}-m${width}-voice-en-cap-zh`);
   ok(`${E} ${width}px 語言分開 沒有 pageerror`, errors.length === 0, errors.slice(0, 3));
   await context.close();

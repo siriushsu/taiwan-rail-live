@@ -60,6 +60,10 @@ export function shadeRainSky(mat) {
     gl_FragColor=vec4(mix(c,clouds,min(.94,wLook.y)),1.);`);
 }
 const DROPS=1280;
+// 雨絲分三層，同一份雨滴各畫一次：鏡頭前（原本那一層）、中距離、遠處（跟的車附近）。
+// 只畫鏡頭前那一團時，雨絲在畫面上又長又稀，像貼在鏡頭上的刮痕；中、遠兩層的雨絲在畫面上比較短、比較淡，
+// 會被前面的房子擋住，看起來才是一整片雨幕。[邊長 m, 中心在近裁切面之外幾 m, 雨絲長度倍數, 濃淡]
+const LAYERS=[[42,19,1,.8],[110,60,1.5,.5],[300,165,2.6,.34]];
 function drops() {
   const count=DROPS,position=new Float32Array(count*6),tips=new Float32Array(count*2);
   let seed=26119;const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
@@ -68,21 +72,31 @@ function drops() {
   }
   const geometry=new T.BufferGeometry();
   geometry.setAttribute('position',new T.BufferAttribute(position,3));geometry.setAttribute('tip',new T.BufferAttribute(tips,1));
-  const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{clock:{value:0},clipNear:{value:1},amount:{value:0},wPortal:uPortal,wBore:uBore},
-    vertexShader:`attribute float tip; uniform float clock,amount,clipNear; varying float alpha;`+shelter+`
+  const clock={value:0},clipNear={value:1},amount={value:0};
+  const layer=([size,lead,len,gain])=>{
+    const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,
+      uniforms:{clock,clipNear,amount,wLook:uWeather,wPortal:uPortal,wBore:uBore,box:{value:new T.Vector4(size,lead,len,gain)}},
+    vertexShader:`attribute float tip; uniform float clock,amount,clipNear; uniform vec4 box,wLook; varying float alpha;`+shelter+`
     void main(){
       vec3 vel=vec3(1.3,-15.,.7);
       // 把雨體積放在可見視錐裡，地景為了畫遠山會隨鏡頭高度拉大近裁切距離。
       // 雨滴跟著鏡頭平移、不跟著鏡頭轉：跟車時鏡頭每秒走十幾公尺，雨滴釘在地上的話，近處的雨滴會被鏡頭帶著往側邊掃過畫面，不像在往下落。
       vec3 forward=-vec3(viewMatrix[0].z,viewMatrix[1].z,viewMatrix[2].z);
-      vec3 ahead=forward*(clipNear+19.);
-      vec3 q=ahead+mod(position*42.+clock*vel-ahead+21.,42.)-21.;
+      vec3 ahead=forward*(clipNear+box.y);
+      vec3 q=ahead+mod(position*box.x+clock*vel-ahead+box.x*.5,box.x)-box.x*.5;
       vec3 p=cameraPosition+q;
-      vec3 tail=p-tip*vel*(.04+.03*position.x);
-      alpha=amount*exposed(p)*(.2+.22*position.z)*(1.-smoothstep(15.,21.,length(q-ahead)));
+      vec3 tail=p-tip*vel*(.04+.03*position.x)*box.z;
+      alpha=amount*box.w*exposed(p)*(.2+.22*position.z)*(1.-smoothstep(box.x*.357,box.x*.5,length(q-ahead)));
       gl_Position=projectionMatrix*viewMatrix*vec4(tail,1.);
-    }`,fragmentShader:'varying float alpha;void main(){gl_FragColor=vec4(.80,.87,.91,alpha);}'});
-  const mesh=new T.LineSegments(geometry,mat);mesh.frustumCulled=false;mesh.renderOrder=15;mesh.visible=false;return mesh;
+    }`,
+    // 晚上雨絲跟著天色暗下來（wLook.w＝白晝亮度），不然黑夜裡一條條白線
+    fragmentShader:'uniform vec4 wLook; varying float alpha;void main(){gl_FragColor=vec4(vec3(.80,.87,.91)*(.3+.7*wLook.w),alpha);}'});
+    const mesh=new T.LineSegments(geometry,mat);mesh.frustumCulled=false;mesh.renderOrder=15;return mesh;
+  };
+  // 中、遠兩層掛在第一層底下：第一層藏起來（洞內、拉遠、晴天）整組都不畫
+  const mesh=layer(LAYERS[0]);mesh.visible=false;
+  for(const L of LAYERS.slice(1))mesh.add(layer(L));
+  return mesh;
 }
 // 只在觸控裝置的跟車雨景持續超過畫格預算時啟用。遠處改用已有的中／遠景地形。
 export function weatherBudget(limits) {

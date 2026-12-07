@@ -81,6 +81,13 @@ export function createModelLights() {
           if (!groups.has(id)) groups.set(id,[]);
           groups.get(id).push(part);
         }
+      } else if (site.id === 'ximen-plaza-group') {
+        // 西門町地標群：紅樓照自己的開館時段，六號出口廣場的招牌照群組（查不到固定時段、整夜亮）。
+        for (const part of lod.drawGroups) {
+          const id = part.component === 'redhouse' ? 'ximen-red-house' : site.id;
+          if (!groups.has(id)) groups.set(id,[]);
+          groups.get(id).push(part);
+        }
       } else groups.set(site.id,lod.drawGroups);
       const ids=[...groups.keys()];
       if (ids.length<2) {

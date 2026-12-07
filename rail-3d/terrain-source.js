@@ -3,6 +3,8 @@
 //    回的是 HTTP 200 加整個 8 MB 分片，連 accept-ranges 都沒有。而本機 dev_server.mjs 會正確回 206，
 //    所以這個毛病在本機結構上看不見。實測開站（地景底圖）九次圖磚讀取全落在同一個分片：
 //    真正要的 2.3 MB，實際下載 72 MB，主執行緒連帶凍結 8.3 秒。
+//    2026-12-07 起正式站這條路徑改由 worker.js 的 terrainRange 切片回 206（wrangler.jsonc 的 run_worker_first），
+//    手機慢速網路不用再整片下載；下面「整片收進快取」的退路留著，給 Android App 與其他不照 Range 的伺服器。
 //    伺服器既然整份都給了就留著用：同一分片的後續讀取直接切記憶體，同時進來的讀取共用同一個 fetch。
 //    🔴 Android App 更糟（2026-09-18 模擬器實測 @capacitor/android 8.4.2 ＋ WebView）：回 206、Content-Range
 //    照抄請求，body 卻是【從請求起點一路到檔尾】——要 bytes=100-199 拿到 8,388,508 bytes。舊寫法看到 206

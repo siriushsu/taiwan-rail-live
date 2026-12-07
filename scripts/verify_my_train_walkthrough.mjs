@@ -241,9 +241,12 @@ async function controlAudit(page, scope = 'body') {
         const s = getComputedStyle(n);
         if (s.display === 'none' || s.visibility === 'hidden' || Number(s.opacity) <= .05) return false;
         if (n !== el && n !== document.body && n !== document.documentElement) {
+          // 裁切邊是捲動容器的 padding box（跟上面 clippedRect 同一把尺），不是外框：中心落在容器邊框上的
+          // 控件已經被裁掉、點不到，不能算「看得到」。#moreBody 有 1px 底框，列的中心剛好落在那 1px 時會誤判。
           const nr = n.getBoundingClientRect();
-          if (/^(auto|scroll|hidden|clip)$/.test(s.overflowX) && (cx < nr.left || cx > nr.right)) return false;
-          if (/^(auto|scroll|hidden|clip)$/.test(s.overflowY) && (cy < nr.top || cy > nr.bottom)) return false;
+          const clipLeft = nr.left + n.clientLeft, clipTop = nr.top + n.clientTop;
+          if (/^(auto|scroll|hidden|clip)$/.test(s.overflowX) && (cx < clipLeft || cx >= clipLeft + n.clientWidth)) return false;
+          if (/^(auto|scroll|hidden|clip)$/.test(s.overflowY) && (cy < clipTop || cy >= clipTop + n.clientHeight)) return false;
         }
       }
       return getComputedStyle(el).pointerEvents !== 'none';

@@ -185,7 +185,8 @@ const widths = [360, 375, 414, 768];
 // The old expectation (612) had gone stale: this gate is not in ship-web, and the page already listed 630 before v1127b.
 // 637 matches check-copy (verify_changelog_copy, which ship-web runs).
 // 12/02: v1202a adds 3 entries (DR3100 drawn with 9 cars, landscape underground trains behind buildings, mobile landscape follow lite).
-const expectedHistoryCount = 659;
+// 12/08: v1208a adds 5 entries (home opening re-shot, rain layers, Ximending and pedestrian streets, story narration voice, terrain range requests).
+const expectedHistoryCount = 664;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

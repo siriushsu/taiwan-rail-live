@@ -26,8 +26,16 @@
   const LANGS = ['zh', 'en', 'ja', 'ko'];
   /** 故事用哪一種語言：中文介面＝zh，日文＝ja，韓文＝ko，其餘＝en。[ui]＝介面語言（I18N_LANG）。 */
   const storyLang = ui => (ui === 'zh-TW' ? 'zh' : ui === 'ja' ? 'ja' : ui === 'ko' ? 'ko' : 'en');
-  /** 各語言的預設聲音（同 App defaultVoice；網站沒有通行證換聲音，一律用預設）。 */
+  /** 各語言的預設聲音（同 App defaultVoice；人人免費）。 */
   const defaultVoice = lang => (lang === 'en' || lang === 'ko' ? 'sulafat' : lang === 'ja' ? 'sadachbia' : 'pulcherrima');
+  /** 每種語言都有的四個聲音（同 App RailStoryRules.VOICES；R2 上 <語言>_<聲音> 16 個資料夾，檔名相同）。 */
+  const VOICES = ['pulcherrima', 'leda', 'sadachbia', 'sulafat'];
+  /** 選的聲音每種朗讀語言各存一個：`trainmap-story-speaker-<zh|en|ja|ko>`，值＝VOICES 之一；沒存過＝預設。 */
+  const speakerKey = lang => 'trainmap-story-speaker-' + lang;
+  /** 這一次用哪個聲音：有通行證才照選的，沒有通行證或沒選過＝那個語言的預設。選的值留著，通行證回來就恢復（同 App speaker）。 */
+  const speaker = (lang, raw, hasPass) => (hasPass && VOICES.includes(raw) ? raw : defaultVoice(lang));
+  /** 設定那一排的名字（中文原文，畫面再翻；同 App voiceLabel）。 */
+  const voiceLabel = voice => (voice === 'leda' ? '年輕女聲' : voice === 'sadachbia' ? '生動男聲' : voice === 'sulafat' ? '溫暖女聲' : '中性');
   /** 念哪一種語言／字幕用哪一種語言：存的值是有的語言就照它，否則跟著故事的語言（介面）。 */
   const pickLang = (story, raw) => (LANGS.includes(raw) ? raw : story);
   /** 設定選了 [pick] 要存的值：跟故事的語言一樣＝null（不存，之後跟著介面走）。 */
@@ -636,12 +644,17 @@
       (pass.direction ? pass.direction.audio : pass.story.id) + '.m4a';
   }
   /**
-   * 試聽（12-01，同 App railcore `FollowVoice.previewFile`）：換朗讀的語言時，用那種語言的預設聲音念一句——
-   * 故事 n-001「菁桐車站」的標題＋第一句，跟 App 內建的同一批檔（native shared/voice-preview；網站只放四個預設聲音，在 assets/voice-preview/）。
+   * 試聽（12-01，同 App railcore `FollowVoice.previewFile`）：沒在念故事時換朗讀的語言或聲音，用那種語言、那個聲音念一句——
+   * 故事 n-001「菁桐車站」的標題＋第一句，跟 App 內建的同一批檔（native shared/voice-preview 的 16 檔，在 assets/voice-preview/）。
+   * [speaker] 沒給＝那個語言的預設聲音。
    */
-  function previewUrl(lang) {
+  function previewUrl(lang, speaker) {
     const l = lang || 'zh';
-    return 'assets/voice-preview/voice-preview-' + l + '_' + defaultVoice(l) + '.m4a';
+    return 'assets/voice-preview/voice-preview-' + l + '_' + (speaker || defaultVoice(l)) + '.m4a';
+  }
+  /** 換語言或聲音時，同一則從第 [index] 頁接著念：那一頁在新音檔裡開始的秒數（[cuts]＝新音檔的 voiceCuts）。 */
+  function voicePageStart(cuts, index) {
+    return index > 0 && cuts.length ? cuts[Math.min(index, cuts.length) - 1] / 1000 : 0;
   }
   /**
    * 字幕用的那一則：[book]（字幕語言的那份故事）裡同一則，方向版照音檔名對；那份沒有這個方向版＝用它的通用版。
@@ -686,8 +699,8 @@
   }
 
   const api = { PLAY_PAGE_MAX, VOICE_BASE, VOICE_DEFAULT, LANGS, parseBook, schedRoute, metroRoute, metroStep, follow,
-    withPassStations, playPages, voicePages, voiceUrl, previewUrl, voiceCuts, voicePage, playPageMs,
-    storyLang, defaultVoice, catalogNames, voiceLang: pickLang, captionLang: pickLang, voiceLangStored: storedLang, captionLangStored: storedLang, captionPass,
+    withPassStations, playPages, voicePages, voiceUrl, previewUrl, voiceCuts, voicePage, voicePageStart, playPageMs,
+    storyLang, defaultVoice, VOICES, speakerKey, speaker, voiceLabel, catalogNames, voiceLang: pickLang, captionLang: pickLang, voiceLangStored: storedLang, captionLangStored: storedLang, captionPass,
     volume, volumeStored };
   root.RailStories = api;
   if (typeof module === 'object' && module.exports) module.exports = api;

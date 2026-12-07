@@ -172,10 +172,10 @@ export function roadRibbons(roads, groundAt, lines = 1, farStep = 0, piers = [],
       for (const s of [1, -1]) { const x = P[i][0] - dy * s * w / 2, y = P[i][1] + dx * s * w / 2; pos.push(x, groundAt(x, y) + .3, -y); nor.push(i8(q[0]), i8(q[1]), i8(q[2]), 0); col.push(c[0], c[1], c[2], 255); if (period > 0) mkv.push(n + (s > 0 ? 0 : 1), d / period, duty); }
       if (pv >= 0) idx.push(pv, pv + 1, n + 1, pv, n + 1, n); pv = n; n += 2; } };
   const rank = { footway: 0, path: 0, steps: 0, cycleway: 0, track: 1, service: 2, pedestrian: 2, unknown: 2, living_street: 3, residential: 3, unclassified: 3, tertiary: 4, secondary: 5, primary: 6, trunk: 7, motorway: 7 }, R = (c) => rank[c] ?? 2;
-  const tone = (c) => R(c) === 0 ? [0.24, 0.23, 0.21] : R(c) === 1 ? [0.27, 0.24, 0.19] : R(c) <= 2 ? [0.13, 0.13, 0.13] : [0.085, 0.087, 0.092];
+  const tone = (c) => R(c) === 0 || c === 'pedestrian' ? [0.24, 0.23, 0.21] : R(c) === 1 ? [0.27, 0.24, 0.19] : R(c) <= 2 ? [0.13, 0.13, 0.13] : [0.085, 0.087, 0.092];
   const PED = /^(footway|steps|cycleway|path|pedestrian|bridleway)$/;
   if (flat) {
-    const toneF = c => R(c) <= 1 ? [0.24, 0.23, 0.21] : flat === 3 && R(c) === 2 ? [0.14, 0.14, 0.14] : [0.095, 0.096, 0.1];
+    const toneF = c => R(c) <= 1 || c === 'pedestrian' ? [0.24, 0.23, 0.21] : flat === 3 && R(c) === 2 ? [0.14, 0.14, 0.14] : [0.095, 0.096, 0.1];
     // 車道、產業道路與巷弄照圖資寬度畫；模式 1 另含步道與階梯。
     const sorted = roads.filter(r => flat === 1 || (flat === 3 ? R(r.cls) >= 1 : R(r.cls) >= 2 && r.cls !== 'service'))
       .sort((a, b) => R(a.cls) - R(b.cls));

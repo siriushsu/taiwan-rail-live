@@ -15,7 +15,7 @@ export function lampPositions(roads, groundAt, { size = 1280, deckAt = null, mix
   const pos = [], seed = [], road = [], tone = [], pole = [], pool = [], poolC = [];
   for (const r of roads || []) {
     const k = RANK[r.cls] ?? 2;
-    if (k < 3 || !r.pts || r.pts.length < 2) continue;
+    if (k < 3 && r.cls !== "pedestrian" || !r.pts || r.pts.length < 2) continue;
     const main = k >= 4, gap = main ? 38 : 46, lift = main ? 9 : 7, off = (r.w || 6) / 2 + 0.6;
     let s = hash2(r.pts[0][0], r.pts[0][1]) * gap, idx = 0;
     const side0 = hash2(r.pts[0][1], r.pts[0][0]) < 0.5 ? 1 : -1, t0 = mix ? lampTone(hash2(r.pts[0][0] * 0.53 + 7.1, r.pts[0][1] * 0.29 + 3.3), lampMixAt(k >= 7)) : 0;

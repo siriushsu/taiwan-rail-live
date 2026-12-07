@@ -5426,14 +5426,18 @@
     after: function (fn) { if (R.run && !R.done) R.q.push(fn); else fn(); },
     // name＝畫面上的地名；big＝大範圍鏡頭（挑音樂用）。實景各段都從網站本身的新地景錄：列車是網站的立體列車、跑錄影當時刻的時刻表位置
     scenes: [
-      { id: 'taipei-day', name: '臺北盆地上空', big: 1 },
-      { id: 'lanyang-day', name: '蘭陽平原・龜山島', big: 1 },
+      { id: 'taipei-dusk', name: '夕陽下的臺北・淡水河', big: 1 },
+      { id: 'cks-dusk', name: '斜陽下的總統府・中正紀念堂', big: 1 },
+      { id: 'hongshulin-dusk', name: '夕陽下的淡水信義線・紅樹林', big: 0 },
+      { id: 'lanyang-dawn', name: '晨光中的蘭陽平原・龜山島', big: 1 },
+      { id: 'duoliang-day', name: '南迴線・多良海岸', big: 1 },
+      { id: 'kaohsiung-dusk', name: '夕陽下的高雄港・高雄流行音樂中心', big: 1 },
       { id: 'garage-day', name: '車庫・阿里山林鐵', big: 0 },
-      { id: 'metro-day', name: '高架上的捷運・內湖', big: 0 },
-      { id: 'wenhu-night', name: '夜裡的文湖線・六張犁', big: 0, night: 1 },
-      { id: 'tamsui-night', name: '夜裡的淡水信義線・圓山', big: 0, night: 1 },
-      { id: 'chiayi-dusk', name: '夕陽下的高鐵・嘉義站', big: 0 },
-      { id: 'coast-rain', name: '雨中的宜蘭線・外澳', big: 0 }] };
+      { id: 'neihu-dusk', name: '高架上的捷運・內湖', big: 0 },
+      { id: 'chiayi-day', name: '午後的高鐵・嘉義站', big: 0 },
+      { id: 'yuanshan-night', name: '夜裡的淡水信義線・圓山', big: 0, night: 1 },
+      { id: 'ximen-night', name: '夜裡的西門町', big: 0, night: 1 },
+      { id: 'shifen-rain', name: '雨中的平溪線・十分', big: 0 }] };
   try {
     var qs = new URLSearchParams(location.search), ov = qs.get('opening');
     if (!(ov === '1' || (ov !== '0' && HOME_OPENING_ON))) return;
@@ -6079,14 +6083,14 @@
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
+        <li data-cl-of="opening1208"><span class="d">12/08</span><span>電腦首頁的開場畫面照最新地景重拍成十二段：新增夕陽下的臺北與淡水河、總統府與中正紀念堂、紅樹林、高雄港、多良海岸、夜裡的西門町，雨景換成雨中的平溪線十分</span></li>
+        <li data-cl-of="rainlayers1208"><span class="d">12/08</span><span>新地景跟車遇到下雨時，雨絲改成由近到遠三層，看起來是一整片雨，不再像貼在鏡頭前的幾條線；夜裡的雨絲會跟著天色變暗</span></li>
+        <li data-cl-of="ximenwalk1208"><span class="d">12/08</span><span>新地景的西門町更像了：六號出口是開放的廣場、招牌晚上會亮；全台的徒步街改成鋪面的顏色，晚上有路燈</span></li>
+        <li data-cl-of="storyvoice1208"><span class="d">12/08</span><span>沿線小故事可以換念故事的聲音：「更多 → 語言」的「朗讀聲音」每種語言四個，預設免費、換別的要通行證；念到一半換語言或聲音，會從正在念的那句接著念</span></li>
+        <li data-cl-of="terrainrange1208"><span class="d">12/08</span><span>立體地形載得更快：每次只下載需要的一小段，不再整片 8 MB 重抓；手機網路慢時飛到阿里山這類山區，地面更快貼回正確高度</span></li>
         <li data-cl-of="landscapever1207"><span class="d">12/07</span><span>地景可以選新版或舊版：在「觀看 → 地圖」選了地景，下面多一列「地景版本」，當場切換、不用重新整理，下次開也記得</span></li>
         <li data-cl-of="tymcboard1207"><span class="d">12/07</span><span>修正機場捷運台北車站的即時看板：時間改照官方發車時刻，不再比實際發車早約 10 分鐘</span></li>
         <li data-cl-of="landscapenear1207"><span class="d">12/07</span><span>電腦版新地景近處更細緻：近處的樹有樹幹，樹蔭不再一片黑；田、草地、果園、工地和陽台欄杆不再出現斜紋或網點，陡峭山壁不再拉成直紋</span></li>
-        <li data-cl-of="landscapenight1207"><span class="d">12/07</span><span>新地景晚上樹冠不再一片死黑，建物夜色改成中性偏冷；河床和河道不再被畫成深色湖面；平交道看得到鋪板</span></li>
-        <li data-cl-of="landscapefar1207"><span class="d">12/07</span><span>新地景沒有近景的地方（離島、國家公園、山區、近海）不再整片變回平面地圖或平塗淺藍；晚上那些地方的路線改成暖黃、跑道和碼頭調暗</span></li>
-        <li data-cl-of="landscaperails1207"><span class="d">12/07</span><span>新地景改用地景自己畫的鐵軌，不再另外疊舊的 3D 路線和道床；晚上站場不再亮成一條白帶，地下列車的透視線照常畫</span></li>
-        <li data-cl-of="landscapecam1207"><span class="d">12/07</span><span>新地景拉近或開進山區時，鏡頭不再鑽進山裡；導覽飛到阿里山這類山上，等細的地形載到後畫面中心會貼回地面</span></li>
-        <li data-cl-of="landscapeperf1207"><span class="d">12/07</span><span>手機網頁新地景更順：晚上車站與地標的燈光合在一起畫、畫面外的大樓不再重畫；開頭偶爾誤判跑不動時，會先重量一次再決定要不要換回舊地景</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
@@ -6120,6 +6124,10 @@
         <li data-cl="weatherapp1023"><span class="d">10/23</span><span>修正 App 颱風資訊整份重複顯示，改為各系統公告；補上新北環狀線、三鶯線 10/23 約 15 分鐘班距，淡海與安坑仍待確認</span></li>
         <li data-cl="weather1022"><span class="d">10/22</span><span>新增颱風期間全台鐵道營運提醒與官方來源，明確標示停駛、調整班距及待確認資訊；地圖有車不代表實際開行；開啟颱風公告時跟車卡暫時隱藏</span></li>
         <li class="grp">路網與車站</li>
+        <li data-cl="rainlayers1208"><span class="d">12/08</span><span>新地景跟車遇到下雨時，雨絲改成由近到遠三層，看起來是一整片雨，不再像貼在鏡頭前的幾條線；夜裡的雨絲會跟著天色變暗</span></li>
+        <li data-cl="ximenwalk1208"><span class="d">12/08</span><span>新地景的西門町更像了：六號出口是開放的廣場、招牌晚上會亮；全台的徒步街改成鋪面的顏色，晚上有路燈</span></li>
+        <li data-cl="storyvoice1208"><span class="d">12/08</span><span>沿線小故事可以換念故事的聲音：「更多 → 語言」的「朗讀聲音」每種語言四個，預設免費、換別的要通行證；念到一半換語言或聲音，會從正在念的那句接著念</span></li>
+        <li data-cl="terrainrange1208"><span class="d">12/08</span><span>立體地形載得更快：每次只下載需要的一小段，不再整片 8 MB 重抓；手機網路慢時飛到阿里山這類山區，地面更快貼回正確高度</span></li>
         <li data-cl="landscapever1207"><span class="d">12/07</span><span>地景可以選新版或舊版：在「觀看 → 地圖」選了地景，下面多一列「地景版本」，當場切換、不用重新整理，下次開也記得</span></li>
         <li data-cl="landscapenear1207"><span class="d">12/07</span><span>電腦版新地景近處更細緻：近處的樹有樹幹，樹蔭不再一片黑；田、草地、果園、工地和陽台欄杆不再出現斜紋或網點，陡峭山壁不再拉成直紋</span></li>
         <li data-cl="landscapenight1207"><span class="d">12/07</span><span>新地景晚上樹冠不再一片死黑，建物夜色改成中性偏冷；河床和河道不再被畫成深色湖面；平交道看得到鋪板</span></li>
@@ -6647,6 +6655,7 @@
         <li><span class="d">7/21</span><span>手機大改版：打開就是全螢幕地圖，面板都住進底部；新增「捷」分頁，北中高捷運一張圖同框</span></li>
         <li><span class="d">7/13</span><span>新增「省電」模式（手機預設開啟）：降到 30fps；手機一次只開一個面板</span></li>
         <li class="grp">外觀與品牌</li>
+        <li data-cl="opening1208"><span class="d">12/08</span><span>電腦首頁的開場畫面照最新地景重拍成十二段：新增夕陽下的臺北與淡水河、總統府與中正紀念堂、紅樹林、高雄港、多良海岸、夜裡的西門町，雨景換成雨中的平溪線十分</span></li>
         <li data-cl="openingrerec1124"><span class="d">11/24</span><span>電腦首頁的開場畫面照最新的地景地圖重新錄過，每一段都更清楚；新增夕陽下列車開進嘉義高鐵站、雨中的宜蘭線兩段</span></li>
         <li data-cl="tamsuinight1119"><span class="d">11/19</span><span>電腦首頁夜裡的淡水信義線開場畫面重新錄過，圓山大飯店晚上會亮燈，不再是一整塊黑影</span></li>
         <li data-cl="openingmusic1119"><span class="d">11/19</span><span>電腦首頁開場的六段畫面不分白天晚上都會輪流出現；登入的人開場音樂不會再播到一半突然停掉</span></li>
@@ -7767,7 +7776,9 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 //         手機網頁新地景跟車減負＋標籤碰撞節流（claude/landscape-mobile-1129 e9beb722b）；台鐵逐站觀測補存最後一次看到的誤點（claude/tra-last-delay-1201 05886dd0d，schema/0028 已先套到正式庫）。開關不動（帳號同步照舊不開）。
 // v1207a：新地景 12-03～12-06 總檢視那一包（claude/landscape-combo-1203 3ce0d6a70 試併＋eyecap、probe2、offshore、ownrails、nightroad〔預設 warm〕、gate-chrome、alishan，
 //         再加手機效能 claude/landscape-stnbatch-1205 bb1d2e2a0）；黃昏偏藍紫 duskcool、仁武草稿不帶。機捷台北車站看板改照官方發車時刻（claude/issue131-tymc-a1-1207 a376ba074）。觀看→地圖加地景版本新版／舊版（claude/landscape-switch-1207 a3fd302a2）。開關不動（帳號同步照舊不開）。
-const BUILD = 'v1207a';
+// v1208a：電腦首頁開場重製十二段＋跟車雨絲近中遠三層（claude/opening-1207 c41579dad）；徒步街鋪面色與路燈、西門町地標群點燈時段（claude/ximen-web-1207 a69daec85，圖磚 m84fsx 12-07 20:30 已上 R2）；
+//         沿線小故事換朗讀語言／聲音同一則接著念＋朗讀聲音四選一（claude/web-story-voice-1207 514ed0098）；正式站地形分片由 Worker 照 Range 回 206（claude/terrain-range-1207 ac2076276）。開關不動（帳號同步照舊不開）。
+const BUILD = 'v1208a';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -19224,6 +19235,8 @@ function plusRender() {
     // 2026-09-09 起網站也有:選單入口(setupMusicPlUi)改掛 PLUS_ENABLED,曲目本來就託管在網站上,
     // 資格判定走 plusIsActive()。故措辭不再標平台(比照誤點履歷與雲端同步那幾項)。
     '跟車配樂：音樂跟著你在看的那班車與當下時間換情境',
+    // 2026-12-07 起網站也有（rail-stories-ui.js 的「朗讀聲音」，資格判定走 plusIsActive()）；字同 App 通行證頁。
+    '沿線小故事：換念故事的聲音（每種語言 4 個聲音）',
     // 2026-09-09 起網站也有:入口(setupTakeoutUi)改掛 PLUS_ENABLED。解析全在瀏覽器端
     // (takeoutParseFile 只用 File.arrayBuffer／TextDecoder／fflate,整段零 Capacitor 依賴,已實查),
     // 沒有任何原生前提,故措辭不再標平台。
@@ -40879,6 +40892,7 @@ const HELP_GROUPS = [
         '列車卡和捷運跟車卡的「沿途故事」列出這班車整趟會經過的故事，標出正在播的和下一則；車站看板的「這站的故事」打開這一站的故事',
         '跟車時點字幕，或點清單裡任一則，打開全文和出處；按 × 收起正在播的這一則',
         '想換念故事的語言或字幕的語言：「更多」→「語言」下面的「朗讀的語言」「字幕的語言」各選中文、英文、日文或韓文，兩個可以不一樣；故事卡和清單照介面語言',
+        '想換念故事的聲音：同一處的「朗讀聲音」；每種語言有一個免費的預設聲音，有通行證可以換另外 3 個',
         '想調念故事的音量：「畫面」裡「沿線小故事」下面的「朗讀音量」；沿線小故事開著時，「配樂情境」裡也有同一支，跟背景音樂的音量分開（iPhone、iPad 照裝置的音量，不能另外調）'],
       tip: '還沒打開時，第一次跟車會先試播一則（只出字），下面可以直接選「打開」。瀏覽器要先點過畫面才能出聲；念的時候背景音樂會轉小聲（iPhone、iPad 上先暫停），念完再回來。同一則故事開著頁面時只播一次。故事有中文、英文、日文、韓文。' },
     { key: 'garage', ic: '庫', nm: '我的車庫',

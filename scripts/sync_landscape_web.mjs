@@ -81,11 +81,11 @@ function patchMain(src) {
 }
 
 // 網站道路使用 road-ribbons.mjs。上游修改道路時先比對兩邊，避免同步時覆寫新的畫法。
-// 雜湊鎖的是 T7 4d2b666 的 roadRibbons（到 streetObjects 之前）；這一版的標線、T 型墩、護欄兩段、跨水的橋（rbrg）已經搬進 road-ribbons.mjs。
+// 雜湊鎖的是 T7 d1c7e015 的 roadRibbons（到 streetObjects 之前）；這一版的標線、T 型墩、護欄兩段、跨水的橋（rbrg）、徒步街的鋪面色（tone／toneF 的 pedestrian）已經搬進 road-ribbons.mjs。
 function patchRoads(src) {
   const at = src.indexOf('function roadRibbons('), to = src.indexOf('async function streetObjects(', at);
   if (at < 0 || to < at || createHash('sha256').update(src.slice(at, to)).digest('hex') !==
-      '128083dd4b2849b0c2678e7c6796b455bbcf2d8cc63507896cd5dcf72d17d0df') {
+      '8d41cb2ffe348afe54d1a4060974f82886af27367b858c1d34363762a95b4639') {
     throw Error('上游道路網格已變動，請比對網站的 road-ribbons.mjs');
   }
   // T7 f9b3907 起 roadRibbons 前面多 export（給烘焙工具 import）：連同 export 一起切掉，網站照舊從 road-ribbons.mjs 匯入

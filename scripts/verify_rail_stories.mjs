@@ -216,6 +216,19 @@ check('語言：介面→故事語言、各語言預設聲音', () => {
   eq(['zh-TW', 'en', 'ja', 'ko'].map(R.storyLang), ['zh', 'en', 'ja', 'ko']);
   eq(['zh', 'en', 'ja', 'ko'].map(R.defaultVoice), ['pulcherrima', 'sulafat', 'sadachbia', 'sulafat']);
 });
+check('朗讀聲音：四個聲音、有通行證才照選的、每種語言各記一個（同 App speaker）', () => {
+  eq(R.VOICES, ['pulcherrima', 'leda', 'sadachbia', 'sulafat']);
+  eq(R.speaker('zh', 'leda', true), 'leda'); eq(R.speaker('zh', 'leda', false), 'pulcherrima');
+  eq(R.speaker('en', null, true), 'sulafat'); eq(R.speaker('ja', 'nobody', true), 'sadachbia'); eq(R.speaker('ko', 'pulcherrima', true), 'pulcherrima');
+  eq(['zh', 'ko'].map(R.speakerKey), ['trainmap-story-speaker-zh', 'trainmap-story-speaker-ko']);
+  eq(R.VOICES.map(R.voiceLabel), ['中性', '年輕女聲', '生動男聲', '溫暖女聲']);
+});
+check('換語言或聲音接著念：第 n 頁在新音檔裡從哪一秒開始', () => {
+  const cuts = R.voiceCuts(['菁桐車站', '第一句比較長一點', '第二句'], 10000);
+  eq(R.voicePageStart(cuts, 0), 0); eq(R.voicePageStart(cuts, 1), cuts[0] / 1000); eq(R.voicePageStart(cuts, 2), cuts[1] / 1000);
+  eq(R.voicePage(cuts, R.voicePageStart(cuts, 2) * 1000), 2, '從那一秒開始念，字幕就在那一頁');
+  eq(R.voicePageStart(cuts, 9), cuts[2] / 1000); eq(R.voicePageStart([], 3), 0);
+});
 check('朗讀音量：存整數百分比、沒存過或認不得＝100（同 App volumeStoredAsPercent）', () => {
   eq([null, undefined, '', 'abc', '30.5', '1e2'].map(R.volume), [1, 1, 1, 1, 1, 1]);
   eq(['0', '30', ' 45 ', '100', '150', '-5', '+20'].map(R.volume), [0, 0.3, 0.45, 1, 1, 0, 0.2]);
@@ -234,6 +247,9 @@ check('朗讀的語言：沒選跟介面、選了固定、選回跟介面不存'
   eq(R.previewUrl('en'), 'assets/voice-preview/voice-preview-en_sulafat.m4a');
   eq(R.previewUrl('ja'), 'assets/voice-preview/voice-preview-ja_sadachbia.m4a');
   for (const l of ['zh', 'en', 'ja', 'ko']) ok(existsSync(path.join(ROOT, R.previewUrl(l))), `試聽檔 ${R.previewUrl(l)} 不存在`);
+  // 12-07：試聽也照選的聲音；四種語言 × 四個聲音 16 檔都要在
+  eq(R.previewUrl('zh', 'leda'), 'assets/voice-preview/voice-preview-zh_leda.m4a');
+  for (const l of ['zh', 'en', 'ja', 'ko']) for (const v of R.VOICES) ok(existsSync(path.join(ROOT, R.previewUrl(l, v))), `試聽檔 ${R.previewUrl(l, v)} 不存在`);
   eq(R.voiceUrl(ps.s, null, 'en'), 'https://tiles.railisland.tw/rail-stories/voice/en_sulafat/s.m4a');
   eq(R.voiceUrl(ps.s, null, null, 'leda'), 'https://tiles.railisland.tw/rail-stories/voice/zh_leda/s.m4a');
   eq(R.voiceUrl(ps.s, 'http://localhost:58462/'), 'http://localhost:58462/zh_pulcherrima/s.m4a', '除錯的根網址後面照樣接聲音資料夾');
