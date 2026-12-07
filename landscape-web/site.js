@@ -32,9 +32,8 @@ const FADE = { conservative: { from: 2, to: 5 }, aggressive: { from: 1.5, to: 3 
 const fogStart = f => (1 - 1 / f.from) / (1 - 1 / f.to);   // MapLibre 霧的深度＝(1/s − 1/z)／(1/s − 1/遠平面)：z＝from·s 的那一點
 const fadeSky = g => ({ 'sky-color': CLEAR, 'horizon-color': CLEAR, 'fog-color': CLEAR, 'fog-ground-blend': g, 'horizon-fog-blend': 1, 'sky-horizon-blend': 0, 'atmosphere-blend': 0 });
 
-// 4×4（行優先，跟 WebGL／three 一樣）相乘：out = a·b
-function mul(a, b) {
-  const o = new Float64Array(16);
+// 4×4（行優先，跟 WebGL／three 一樣）相乘：out = a·b。o 可以傳進來重用（不能是 a 或 b 本身）。
+function mul(a, b, o = new Float64Array(16)) {
   for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
   return o;
 }
@@ -170,6 +169,81 @@ export function attach(map, { tilesBase, hour, date, weather, params: extra = {}
   }
   let farLv = null;
   const farLevels = () => farLv ||= Object.entries(api.index?.farLod?.levels || {}).filter(([k]) => +k >= 2).map(([k, L]) => [k, L.blockM]).sort((a, b) => a[0] - b[0]);
+  // 鏡頭不鑽進地面（跟 App 742d063b3 同一套：iOS R3DLandTiles.swift eyeGuard、Android R3dLandTiles.kt syncEyeCap）。網站的鏡頭是 MapLibre 的
+  // （setCamera 蓋掉 engine applyView 的「正下方地面＋4 m」），MapLibre 的高程又比新地景粗：拉近、壓低俯角或開在峽谷時，眼睛會落進山坡或谷壁裡
+  // （畫面上下顛倒、房子懸空、整片深色剪影）。眼睛沿「看向點→眼睛」往後退，查它底下的地面（周圍 3×3、每隔 20 m 取最高），
+  // 算出離地剛好 8 m 的鏡頭距離，換成 zoom 上限交給 map.setMaxZoom（手勢與跟車都被夾住；現在超過時 MapLibre 自己退回）；附近沒有圖磚時放回原本的上限。
+  // 比 App 多兩件：換地方先放開上限（下面 jumpTo／easeTo／flyTo）、被推遠的 zoom 等地面讓開再放回去（eyeWant）。
+  // 取樣範圍：App 用周圍 3×3 個 80 m 格的平均高；網站查的是細網格，±80 m 在峭壁旁會取到高出很多的山壁，跟車經過清水斷崖時
+  // 鏡頭離地還有 150 m 就被夾（網站跟車不會每格重設 zoom，夾下去就回不來）。±20 m 只防鏡頭貼著坡面，鑽山的情形照樣擋得住（第 52 項驗證）。
+  const EYE_CLEAR_M = 8, EYE_NEAR_M = 20;
+  let eyeBase = null, eyeCap = null, eyeWant = null, eyeForced = null, eyeSelf = false;
+  // 自己發出的 setZoom／setMaxZoom（MapLibre 內部走 jumpTo）不經過下面「明確指定新 zoom」那段，不然放回 zoom 的那一下會把記住的值清掉（12-05 mtn17）
+  const eyeDo = f => queueMicrotask(() => { eyeSelf = true; try { f(); } finally { eyeSelf = false; } });   // 不在 MapLibre 畫這一格的途中改鏡頭
+  function groundEN(e, n) {
+    const T = api.TILE_M;
+    if (api.tiles.get(`E${Math.floor(e / T)}_N${Math.floor(n / T)}`)?.h || api.fars.get(`F${Math.floor(e / (T * 4))}_${Math.floor(n / (T * 4))}`)?.h) return api.groundAt(e, n);
+    for (const [k, M] of farLevels()) if (api.fars.get(`L${k}:F${Math.floor(e / M)}_${Math.floor(n / M)}`)?.h) return api.groundAt(e, n);
+    return NaN;
+  }
+  function groundMax(e, n) {
+    let best = NaN;
+    for (const de of [-EYE_NEAR_M, 0, EYE_NEAR_M]) for (const dn of [-EYE_NEAR_M, 0, EYE_NEAR_M]) { const g = groundEN(e + de, n + dn); if (Number.isFinite(g) && !(g <= best)) best = g; }
+    return best;
+  }
+  function eyeGuard(cam, origin, dist) {
+    const p = map.getPitch() * Math.PI / 180, b = map.getBearing() * Math.PI / 180, cp = Math.max(Math.cos(p), .2), sp = Math.sin(p);
+    const e0 = origin.e + cam[0], n0 = origin.n - cam[2];
+    let d = dist, found = false;
+    for (let i = 0; i < 6 && dist > 0; i++) {
+      const s = d - dist, g = groundMax(e0 - s * sp * Math.sin(b), n0 - s * sp * Math.cos(b));
+      if (!Number.isFinite(g)) break;
+      found = true;
+      const step = (g + EYE_CLEAR_M - (cam[1] + s * cp)) / cp;
+      d = Math.max(1, d + step);
+      if (Math.abs(step) < .5) break;
+    }
+    // 上限一直掛著（不等快碰到地面才設）：MapLibre 5.9 的滾輪、捏合在手勢開始時複製一份鏡頭狀態，手勢中途才改的上限擋不住（12-05 mtn16 實測滾到 21 級）
+    const z = map.getZoom(), cap = found ? z - Math.log2(d / dist) : null;
+    // 被夾退的 zoom 等地面讓開再放回去：跟車只改中心不改 zoom，不放回去的話經過一段峭壁就一路變遠。使用者或別的程式改過 zoom 就不管。
+    if (eyeWant != null) {
+      if (Math.abs(z - eyeForced) > .02) eyeWant = null;
+      else {
+        const to = Math.min(eyeWant, cap ?? Infinity);
+        // 每次至少放回 0.05 級，免得每格微動；最後一段不到 0.05 就直接補齊（12-05 跟車停在 16.965、差 0.035 補不上）
+        if (to > z + .05 || (to > z + .005 && to >= eyeWant - .01)) { setEyeCap(cap); eyeForced = to; if (to >= eyeWant - .01) eyeWant = null; eyeDo(() => map.setZoom(to)); return; }
+      }
+    }
+    setEyeCap(cap);
+  }
+  function setEyeCap(cap) {
+    if (eyeBase == null) eyeBase = map.getMaxZoom();
+    const target = cap == null ? eyeBase : Math.max(map.getMinZoom(), Math.min(eyeBase, cap));
+    if (eyeCap == null && target >= eyeBase) return;
+    if (eyeCap != null && Math.abs(eyeCap - target) < .02) return;
+    eyeCap = target >= eyeBase ? null : target;
+    if (cap == null) eyeWant = null;
+    else { const z = map.getZoom(); if (target < z - .01) { eyeWant = Math.max(eyeWant ?? z, z); eyeForced = target; } }   // 這一次會把鏡頭往後推：記下原本的 zoom
+    eyeDo(() => map.setMaxZoom(target));
+  }
+  // 換地方（中心一次移動超過 2 km：搜尋、分享連結、換跟的車）先放開上限再動：jumpTo／easeTo／flyTo（fitBounds 也走這兩支）一開始就照當下上限
+  // 截目標 zoom，不放開的話從山邊跳到平地會停在山邊夾出來的 zoom。到了之後下一格照新地方重算。跟車每格只移動幾公尺，不會放開。
+  if (!map.__eyeCapWrapped) {
+    map.__eyeCapWrapped = true;
+    for (const fn of ['jumpTo', 'easeTo', 'flyTo']) {
+      const orig = map[fn].bind(map);
+      map[fn] = (opts, ...rest) => {
+        if (eyeCap != null && opts?.center) {
+          const c = map.getCenter();
+          if (c.distanceTo(c.constructor.convert(opts.center)) > 2000) { eyeCap = null; eyeWant = null; map.setMaxZoom(eyeBase); }
+        }
+        // 明確指定新的 zoom 時以新的為準：超過上限就記成「等地面讓開再放回」的值，不然放回的會是更早的舊 zoom（12-05 九份 17 跑成 18）。
+        // 跟車每幀帶「目前的 zoom」平移（index.html M.setView(t, M.getZoom(), …)），那不算新要求，不清掉記住的值。
+        if (!eyeSelf && Number.isFinite(opts?.zoom) && Math.abs(opts.zoom - map.getZoom()) > .02) { eyeWant = eyeCap != null && opts.zoom > eyeCap + .01 ? opts.zoom : null; eyeForced = eyeCap; }
+        return orig(opts, ...rest);
+      };
+    }
+  }
   // 軌頂高度也給網站（map3d.js railHeight 讀 railTop）：新地景圖磚 rails.json 每條股道帶自己的軌頂（p＝[x, y, 軌頂, 里程]，
   // 跟它畫的道床、橋、隧道口同一份，平原上平順）。網站原本的建置期剖面（level-profiles）照舊 DEM 求解：小橋一律離地 6 公尺、
   // 月台處 DEM 的突起也墊上去，新地景地面沒有那些起伏，列車就在頂埔這類地方拱起來又落下。App 的新擺位也是用這一份軌頂。
@@ -211,37 +285,106 @@ export function attach(map, { tilesBase, hour, date, weather, params: extra = {}
     }
     return z;
   }
-  const ground = { at: groundLL, railTop: railTopLL, rev: 0 }; let groundSig = '', groundAt = 0;
+  // 平交道鋪板（roads.json streetDecks，引擎在 t.near.street.decks 畫成 railpanel）：網站自己的立體列車道床（rail-structures.js）
+  // 頂面就在新地景軌頂，路面與鋪板整條被它蓋住。這裡回答「一小段軌道有沒有穿過鋪板」：外廓取鋪板全部頂點的凸包（平面、公尺），
+  // 軌道線段的中心線與左右各半個道床頂寬三條線各跟凸包求交，取最外緣；立體列車那幾段道床讓開（鋼軌留著），鋪板就看得到。
+  // 回傳線段參數的區間清單 [[t0, t1], …]（0＝起點、1＝終點，由小到大、互不重疊）；沒穿過、或這一格鋪板還沒到就回 null。只有新地景接手時 map.railIslandGround 才在，舊地景與衛星底圖不受影響。
+  const DECK_MARGIN_M = 0.1, BED_HALF_M = 1.5, deckHulls = new WeakMap();
+  function hullOf(d) {
+    let h = deckHulls.get(d);
+    if (h) return h;
+    const v = d[3], pts = [];
+    for (let i = 0; i + 1 < v.length; i += 3) pts.push([d[0] + v[i] / 100, d[1] + v[i + 1] / 100]);
+    pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+    const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
+    for (const p of pts) { while (lo.length > 1 && cross(lo.at(-2), lo.at(-1), p) <= 0) lo.pop(); lo.push(p); }
+    for (const p of pts.slice().reverse()) { while (up.length > 1 && cross(up.at(-2), up.at(-1), p) <= 0) up.pop(); up.push(p); }
+    const poly = lo.slice(0, -1).concat(up.slice(0, -1)), edges = [];
+    for (let i = 0; i < poly.length; i++) { // 逆時針，外法向＝(dy, -dx)
+      const a = poly[i], b = poly[(i + 1) % poly.length], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy);
+      if (L > 1e-6) edges.push([dy / L, -dx / L, (dy * a[0] - dx * a[1]) / L + DECK_MARGIN_M]);
+    }
+    deckHulls.set(d, h = { cx: d[0], cy: d[1], r: Math.max(...pts.map(p => Math.hypot(p[0] - d[0], p[1] - d[1]))) + BED_HALF_M + 1, edges });
+    return h;
+  }
+  const clipHull = (h, x0, y0, dx, dy) => { // Cyrus–Beck：x0 + t*dx 落在凸包內的 [t0, t1]
+    let t0 = 0, t1 = 1;
+    for (const [nx, ny, c] of h.edges) {
+      const num = c - (nx * x0 + ny * y0), den = nx * dx + ny * dy;
+      if (Math.abs(den) < 1e-9) { if (num < 0) return null; continue; }
+      const t = num / den;
+      if (den > 0) t1 = Math.min(t1, t); else t0 = Math.max(t0, t);
+      if (t0 >= t1) return null;
+    }
+    return [t0, t1];
+  };
+  let deckTiles = 0;
+  function deckSpanLL(a, b) {
+    if (!api || !deckTiles) return null;
+    const [e0, n0] = tmLL(a[0], a[1]), ax = e0, ay = n0, [e1, n1] = tmLL(b[0], b[1]), dx = e1 - ax, dy = n1 - ay, L = Math.hypot(dx, dy);
+    if (L < 1e-6) return null;
+    const T = api.TILE_M, mx = (ax + e1) / 2, my = (ay + n1) / 2, ti = Math.floor(mx / T), tj = Math.floor(my / T), px = -dy / L * BED_HALF_M, py = dx / L * BED_HALF_M;
+    let out = null;
+    for (let k = 0; k < 9; k++) {
+      const [di, dj] = CELLS9[k], decks = api.tiles.get(`E${ti + di}_N${tj + dj}`)?.near?.street?.decks;
+      if (!decks?.length) continue;
+      const ox = (ti + di) * T, oy = (tj + dj) * T;
+      for (const d of decks) {
+        const h = hullOf(d);
+        if (Math.hypot(mx - ox - h.cx, my - oy - h.cy) > h.r + L / 2) continue;
+        for (const s of [-1, 0, 1]) {
+          const r = clipHull(h, ax - ox + px * s, ay - oy + py * s, dx, dy);
+          if (r) (out ||= []).push(r);
+        }
+      }
+    }
+    if (!out) return null;
+    out.sort((p, q) => p[0] - q[0]); // 重疊的併成一段；中央分隔島那種分開的鋪板留成兩段，中間的道床照畫
+    const merged = [out[0]];
+    for (const r of out.slice(1)) { const m = merged.at(-1); if (r[0] <= m[1]) m[1] = Math.max(m[1], r[1]); else merged.push(r); }
+    return merged;
+  }
+  const ground = { at: groundLL, railTop: railTopLL, deckSpan: deckSpanLL, rev: 0 }; let groundSig = '', groundAt = 0;
   function syncGround(now) {
     const on = active && revealed && !!api;
     if (!on) { if (map.railIslandGround === ground) { delete map.railIslandGround; ground.rev++; groundSig = ''; } return; }
     if (map.railIslandGround !== ground) { map.railIslandGround = ground; ground.rev++; groundSig = ''; }
     if (now - groundAt < 200) return; groundAt = now;
-    let a = 0, b = 0, r = 0; for (const t of api.tiles.values()) { if (t.h) a++; if (t.tw2Tracks) r++; } for (const f of api.fars.values()) if (f.h) b++;
-    const sig = a + ':' + b + ':' + r + ':' + api.tiles.size + ':' + api.fars.size; // r：股道表到貨也要重建（軌頂從建置剖面換成新地景的）
+    let a = 0, b = 0, r = 0, dk = 0; for (const t of api.tiles.values()) { if (t.h) a++; if (t.tw2Tracks) r++; if (t.near?.street?.decks?.length) dk++; } for (const f of api.fars.values()) if (f.h) b++;
+    deckTiles = dk;
+    const sig = a + ':' + b + ':' + r + ':' + dk + ':' + api.tiles.size + ':' + api.fars.size; // r：股道表到貨也要重建（軌頂從建置剖面換成新地景的）
     if (sig !== groundSig) { groundSig = sig; ground.rev++; }
   }
 
   // 保底（?ls.auto=1 才開；網站在電腦與開場那一趟替它打開）：這個視角的圖磚到齊、靜下來 1 秒後，用原本的像素比量 8 格 engine 的每格時間
-  // （畫完讀回一個像素，等 GPU 真的畫完才算）。中位數超過 66 ms → onSlow（網站這次退回舊地景並告訴使用者）；不降像素比、不降解析度。
+  // （畫完讀回一個像素，等 GPU 真的畫完才算）。中位數超過 66 ms 先不判，等 3 秒、再靜下來 1 秒重量一次，兩次都超過 → onSlow（網站這次退回舊地景並告訴使用者）；
+  // 不降像素比、不降解析度。重量一次（12-05）：A54 開 11 次有 2 次被判成太慢、整頁換回舊地景（溫度級 0～1），同一支手機五次有一次看到舊地景；
+  // 真的跑不動的裝置兩次都會超過，照樣退回，只晚約 5 秒（12-05 Mac 無視窗人為讓讀回卡 100 ms：2.1 → 7.1 秒）。
   // 門檻只看每格時間，不看顯卡型號；?ls.autoMs=<退回> 可改（驗收用）。要降像素比的手動對照用 engine 自己的 ?ls.adapt=1 或 ?ls.pr=。
   // 門檻 11-29 從 33 放寬到 66（A54 這級也用新地景）：A54 量到 38 ms，但它卡的是主執行緒，退回舊地景格數一樣、只換掉畫面。
   const PROBE_GIVEUP_MS = Number(String(extra.autoMs || '66').split(',').pop());
-  const probe = extra.auto === '1' ? { state: 'wait', quietAt: 0, ms: [], log: [], px: new Uint8Array(4) } : null;
+  const PROBE_TRIES = 2, PROBE_RETRY_MS = 3000;
+  const probe = extra.auto === '1' ? { state: 'wait', quietAt: 0, retryAt: 0, ms: [], t: [], log: [], runs: [], px: new Uint8Array(4) } : null;
+  const lastProgramId = () => { let m = -1; for (const p of api.renderer.info.programs || []) if (p.id > m) m = p.id; return m; };   // three 的 program 流水號：前後相減＝這段時間新編了幾個
   function probeFrame(t0, now) {
     if (probe.state === 'wait') {
-      if (!revealed || api.pending() > 0 || map.isMoving()) probe.quietAt = 0;
+      if (!revealed || api.pending() > 0 || map.isMoving() || now < probe.retryAt) probe.quietAt = 0;
       else if (!probe.quietAt) probe.quietAt = now;
-      else if (now - probe.quietAt > 1000) { probe.state = 'run'; probe.ms = []; map.triggerRepaint(); }
+      else if (now - probe.quietAt > 1000) { probe.state = 'run'; probe.ms = []; probe.t = []; probe.p0 = lastProgramId(); map.triggerRepaint(); }
       return;
     }
     const gl = api.renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, probe.px);
-    probe.ms.push(performance.now() - t0);
+    probe.ms.push(performance.now() - t0); probe.t.push(t0);
     if (probe.ms.length < 9) { map.triggerRepaint(); return; }
     const ms = probe.ms.slice(1).sort((a, b) => a - b)[4], pr = api.renderer.getPixelRatio();   // 第一格可能帶陰影重畫與上傳，不算
     probe.log.push([pr, +ms.toFixed(1)]);
-    if (ms > PROBE_GIVEUP_MS) { probe.state = 'slow'; queueMicrotask(() => onSlow?.({ ms, log: probe.log })); }
-    else probe.state = 'done';
+    // 判定用的原始數字留一份（probeRecord 讀）：九格各自的毫秒、格與格的間隔（主執行緒忙不忙）、開頁後第幾毫秒、這九格中途新編了幾個 program
+    probe.runs.push({ atMs: Math.round(now - activeSince), pr, medianMs: +ms.toFixed(1), giveUpMs: PROBE_GIVEUP_MS, framesMs: probe.ms.map(x => +x.toFixed(1)),
+      gapsMs: probe.t.slice(1).map((x, i) => +(x - probe.t[i]).toFixed(1)), newPrograms: lastProgramId() - probe.p0 });
+    if (ms <= PROBE_GIVEUP_MS) probe.state = 'done';
+    else if (probe.runs.length < PROBE_TRIES) { probe.state = 'wait'; probe.quietAt = 0; probe.retryAt = now + PROBE_RETRY_MS;   // 第一次超過：等一下再量
+      for (const ms2 of [PROBE_RETRY_MS, PROBE_RETRY_MS + 1100]) setTimeout(() => map.triggerRepaint(), ms2); }   // 地圖靜止不重畫時也要有格子來推進
+    else { probe.state = 'slow'; queueMicrotask(() => onSlow?.({ ms, log: probe.log })); }
   }
   // 跟車減負（11-29）：觸控裝置保底量完、留在新地景的，跟車與放空時（網站的 follow()）關地景陰影、像素比降到 1；
   // 停下來看地圖時照舊。保底還沒量完、沒開保底（?ls.auto=0）、電腦都不動。iPhone 17 Pro 跟車省電開 21.5→50 格、A54 12.3→16.5 格。
@@ -274,6 +417,7 @@ export function attach(map, { tilesBase, hour, date, weather, params: extra = {}
     const cv = api.renderer.domElement;
     let still = revealed && !!drawnMatrix && cv.width === drawnW && cv.height === drawnH;
     for (let i = 0; still && i < 16; i++) still = mainMatrix[i] === drawnMatrix[i];
+    if (!still && revealed) eyeGuard(cam, origin, dist);
     drawnMatrix = mainMatrix; drawnW = cv.width; drawnH = cv.height;
     const t0 = performance.now(), probing = probe?.state === 'run';
     rain.update(t0, api.night);
@@ -335,6 +479,20 @@ export function attach(map, { tilesBase, hour, date, weather, params: extra = {}
     }
     return true;
   }
+  // u（網格局部座標 → 裁切空間）的六個視錐平面（Gribb–Hartmann）在局部空間，跟網格包圍球比；整顆在任一平面外側就不必畫。
+  // 局部空間做，非等比縮放也對；近平面只用 z >= -w（GL 慣例），裁切 z 若是 0..w 這樣只會少剔、不會多剔。
+  function outsideFrustum(u, geo) {
+    const bs = geo.boundingSphere || (geo.computeBoundingSphere(), geo.boundingSphere);
+    if (!bs || !(bs.radius >= 0)) return false;
+    const c = bs.center, r = bs.radius;
+    for (let k = 0; k < 6; k++) {
+      const i = k >> 1, sg = (k & 1) ? -1 : 1;
+      const a = u[3] + sg * u[i], b = u[7] + sg * u[4 + i], cc = u[11] + sg * u[8 + i], d = u[15] + sg * u[12 + i];
+      const len = Math.hypot(a, b, cc);
+      if (len > 0 && a * c.x + b * c.y + cc * c.z + d < -r * len * 1.001 - 1e-6 * len) return true;
+    }
+    return false;
+  }
   // 用 matrix（墨卡托 → 裁切空間）畫遮擋網格，GL 狀態由呼叫端設好。回傳畫了幾個網格。
   function drawCasters(gl, matrix) {
     const base = mul(matrix, sceneToMerc(api.origin).M), u = new Float32Array(16);
@@ -343,7 +501,9 @@ export function attach(map, { tilesBase, hour, date, weather, params: extra = {}
     for (const m of occ.casters) {
       if (!m.visible || m.parent?.visible === false) continue;
       const e = occEntry(gl, m.geometry); if (!e) continue;
-      const w = mul(base, m.matrixWorld.elements); for (let i = 0; i < 16; i++) u[i] = w[i];
+      // 直接寫進 Float32 的 u：每一格都是同一個雙精度算式只捨入一次，跟先存 Float64 再抄過去的值逐位元相同，不必每個網格新配陣列
+      mul(base, m.matrixWorld.elements, u);
+      if (outsideFrustum(u, m.geometry)) continue;
       gl.uniformMatrix4fv(occ.uM, false, u); gl.bindVertexArray(e.vao);
       if (e.ibo) gl.drawElements(gl.TRIANGLES, e.count, e.itype, 0); else gl.drawArrays(gl.TRIANGLES, 0, e.count);
       n++;
@@ -365,21 +525,23 @@ export function attach(map, { tilesBase, hour, date, weather, params: extra = {}
     occ.drawn = n; return n;
   }
   // 地下透視那一趟（rail-3d/integration/map3d.js 的 live-underground-3d）借這份大樓網格，只寫深度、不上色。matrix 是那一趟往下延伸遠裁切面的投影。
-  //   'depth'：照實際深度寫：之後畫的地下列車被大樓擋住的部分畫不出來（路面、空地上方照舊透出來）；
-  //   'mark' ：深度先整片清成 0、大樓所在的像素寫成 1：之後畫的東西只落在大樓擋住的地方（被擋住的那一遍淡淡畫）。
-  // 沒接手新地景時回 false，那一趟照舊。
+  //   'depth'  ：照實際深度寫：之後畫的地下列車被大樓擋住的部分畫不出來（路面、空地上方照舊透出來）；
+  //              同時把大樓蓋到的像素（不論在車前車後）在模板記成 1：被擋住的那一遍淡淡畫用模板＝1 測試，只落在大樓擋住的地方，不必再畫一遍大樓。
+  //   'release'：清掉模板、請 MapLibre 下一個要裁切的圖層重畫遮罩；'depth' 回 true 之後一定要呼叫。
+  // 沒接手新地景時 'depth' 回 false，那一趟照舊。
   function undergroundMask(gl, matrix, mode) {
+    if (mode === 'release') {
+      gl.stencilMask(0xff); gl.clearStencil(0); gl.clear(gl.STENCIL_BUFFER_BIT);
+      if (map.painter) map.painter.currentStencilSource = undefined;
+      return true;
+    }
     if (!matrix || !occReady(gl)) return false;
-    gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST); gl.colorMask(false, false, false, false);
-    gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
-    let range = null;
-    if (mode === 'mark') {
-      gl.clearDepth(0); gl.clear(gl.DEPTH_BUFFER_BIT); gl.clearDepth(1);
-      range = gl.getParameter(gl.DEPTH_RANGE); gl.depthRange(1, 1); gl.depthFunc(gl.ALWAYS);
-    } else gl.depthFunc(gl.LESS);
+    gl.disable(gl.BLEND); gl.colorMask(false, false, false, false);
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LESS);
+    gl.enable(gl.STENCIL_TEST); gl.stencilMask(0xff); gl.clearStencil(0); gl.clear(gl.STENCIL_BUFFER_BIT);
+    gl.stencilFunc(gl.ALWAYS, 1, 0xff); gl.stencilOp(gl.KEEP, gl.REPLACE, gl.REPLACE);
     occ.maskDrawn = drawCasters(gl, matrix);
-    if (range) gl.depthRange(range[0], range[1]);
-    gl.colorMask(true, true, true, true);
+    gl.disable(gl.STENCIL_TEST); gl.colorMask(true, true, true, true);
     return true;
   }
   map.railIslandUndergroundMask = undergroundMask;
@@ -444,8 +606,47 @@ export function attach(map, { tilesBase, hour, date, weather, params: extra = {}
     previousCell = key;
     const [e,n] = toTM2(c.lng,c.lat), t = api.TILE_M;
     const block=api.index.farM;
-    regionalLand=map.getZoom()>=14 && !api.index.far?.['F'+Math.floor(e/block)+'_'+Math.floor(n/block)];
+    // 第一層遠景（5.12 km 一塊）只烘到海岸外一點；鏡頭中心移到離岸 1～5 km 的海上時，第二層遠景（20.48 km 一塊，含近海）仍在畫，
+    // 不要整個畫面切回平面地圖（淺藍海、淺綠陸地）。兩層都沒有才算地景範圍外。
+    const L2 = api.index.farLod?.levels?.['2'];
+    regionalLand=map.getZoom()>=14 && !api.index.far?.['F'+Math.floor(e/block)+'_'+Math.floor(n/block)] &&
+      !(L2?.blocks?.['F'+Math.floor(e/L2.blockM)+'_'+Math.floor(n/L2.blockM)]);
     regionalContext = map.getZoom() >= 14 && !api.index.tiles['E'+Math.floor(e/t)+'_N'+Math.floor(n/t)];
+  }
+  const FAR_WATER = (() => { const v = params.get('fw'); return v == null ? 1 : +v || 0; })();   // 網址 ?ls.fw=<0|1|2>（index.html 把 ls.* 原樣交進 params）
+  // ls.fw=2：近景範圍外的路線（白色線）淡化成約四成，免得蓋住衛星影像；進近景圖磚範圍或離開地景就放回原值。
+  // 晚上近景範圍外的平面路線（12-05 對照頁第 56 項 C：白天顏色的米白路網在黑底上像發光的地圖）：顏色交給日照模組
+  // （rail-3d/environment/sun.mjs）跟著天色連續往暖黃混，這裡只設 map.railIslandPavedInk、不自己寫 line-color——自己寫會被
+  // 日照黃昏那段的重寫蓋掉（12-05 dusk60 照 60 倍速實拍：17:03 變暖、17:04 起整晚退回灰白）。天黑程度 ≥ .5 再把線調到五成五、
+  // 跑道球場與碼頭調到三成，4 秒淡入淡出。ls.nr=0 關；ls.nr=dim 不換色、晚上只淡到四成。只換顏色與透明度，每像素運算不變。
+  const NIGHT_ROAD = params.get('nr') ?? 'warm';
+  const NIGHT_INK_WARM = [202, 127, 33];   // 白色路線入夜（日照混 .72）後約 #d9a35f
+  const NIGHT_FILLS = new Set(['place-fields-regional', 'road_area_pier']);
+  const roadFaded = new Map(); let fadedKey = '';
+  const easeRoad = (id, prop, ms) => map.setPaintProperty(id, prop + '-opacity-transition', { duration: ms, delay: 0 });
+  function fadeContext(off) {
+    const ctx = !off && active && revealed && regionalContext && !regionalLand;
+    const ink = ctx && NIGHT_ROAD === 'warm' ? NIGHT_INK_WARM : null;
+    if (map.railIslandPavedInk !== ink) map.railIslandPavedInk = ink;
+    const nk = ctx && NIGHT_ROAD !== '0' && api.night >= .5 ? NIGHT_ROAD : '';
+    const key = nk ? 'n' + nk : ctx && FAR_WATER >= 2 ? 'd' : '';
+    const ms = key[0] === 'n' || fadedKey[0] === 'n' ? 4000 : 300;
+    if (key !== fadedKey) {
+      for (const [id, [prop, o]] of roadFaded) if (map.getLayer(id)) { easeRoad(id, prop, ms); map.setPaintProperty(id, prop + '-opacity', o); }
+      roadFaded.clear(); fadedKey = key;
+    }
+    if (!key) return;
+    const warm = key === 'nwarm', lineOp = warm ? .55 : .4, fillOp = warm ? .3 : .4;
+    for (const id of map.getLayersOrder()) {
+      const l = map.getLayer(id);
+      if (!l || roadFaded.has(id)) continue;
+      const road = l.type === 'line' && l.source === 'openmaptiles' && l.sourceLayer === 'transportation';
+      const fill = key !== 'd' && l.type === 'fill' && NIGHT_FILLS.has(id);
+      if (!road && !fill) continue;
+      const prop = road ? 'line' : 'fill', o = map.getPaintProperty(id, prop + '-opacity'), k = road ? lineOp : fillOp;
+      roadFaded.set(id, [prop, o]); easeRoad(id, prop, ms);
+      map.setPaintProperty(id, prop + '-opacity', o == null ? k : typeof o === 'number' ? k * o : ['*', k, o]);
+    }
   }
   const contextLayers = new Set(['building','park','water','waterway','transportation','aeroway']);
   const shouldHide = id => {
@@ -454,6 +655,9 @@ export function attach(map, { tilesBase, hour, date, weather, params: extra = {}
     if(regionalLand && (l.source==='offline-land' || l.source==='taiwan-worldcover' || l.type==='background' ||
        l.source==='openmaptiles' && ['landcover','landuse'].includes(l.sourceLayer)))return false;
     if (!regionalLand && regional?.handles(id)) return true;   // 改由地景場景畫（regional-places.mjs）：廟、校舍、場館，開著 3D 建物時連 OSM 建物
+    // 沒有近景圖磚的地方：OSM 的水面（平塗淺藍、硬邊）與公園面（平塗淺綠，海邊的公園多邊形會整片蓋住海）蓋在地景引擎自己的海與衛星影像上；
+    // 兩種面都藏，讓引擎的水（深色、浪、衛星色）與影像露出來。?ls.fw=0 回到舊畫法；=2 另把路線淡化（見 fadeContext）。
+    if (FAR_WATER >= 1 && regionalContext && !regionalLand && l.source === 'openmaptiles' && ['water', 'waterway', 'park'].includes(l.sourceLayer)) return true;
     if (regionalContext && l.source === 'openmaptiles' && l.type !== 'symbol' && contextLayers.has(l.sourceLayer)) return false;
     if (HIDE_CUSTOM.has(id) || l.type === 'background') return true;
     return l.type !== 'custom' && BASEMAP_SOURCES.has(l.source);
@@ -479,12 +683,14 @@ export function attach(map, { tilesBase, hour, date, weather, params: extra = {}
       if (v !== 'none') { hidden.set(id, v); map.setLayoutProperty(id, 'visibility', 'none'); }
     }
     const tr = map.terrain; if (tr && tr.getMeshFrameDelta !== noSkirt) { tr.getMeshFrameDelta = noSkirt; map.triggerRepaint(); }
+    fadeContext();
     applyFade();
   }
   function restore() {
     syncSigns();
     for (const [id, v] of hidden) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', v); hidden.clear();
     if (map.terrain?.getMeshFrameDelta === noSkirt) delete map.terrain.getMeshFrameDelta;
+    fadeContext(true);
     applyFade();
   }
   function ensureLayer() {
@@ -512,6 +718,7 @@ export function attach(map, { tilesBase, hour, date, weather, params: extra = {}
     get occluderMeshes() { return occ.drawn; },
     get undergroundMaskMeshes() { return occ.maskDrawn; },   // 地下透視那一趟最近一次借了幾個大樓網格
     get probe() { return probe; },     // 保底開頁量測的狀態（沒開是 null）
+    get probeRecord() { return probe ? JSON.parse(JSON.stringify({ state: probe.state, runs: probe.runs })) : null; },   // 同上的唯讀副本：每一趟的逐格數字（實機查隨機退回用）
     get lite() { return lite; },       // 跟車減負這一格有沒有套
     setLite(mode) { liteMode = ['on', 'off'].includes(mode) ? mode : 'auto'; map.triggerRepaint(); }, // 前後對照與閘門用
     get fade() { return fade; },
@@ -525,7 +732,7 @@ export function attach(map, { tilesBase, hour, date, weather, params: extra = {}
       active = on; drawnMatrix = null;
       canvas.style.display = on ? 'block' : 'none';
       if (on) { if (!revealed) activeSince = performance.now(); ensureLayer(); enforce(); sig = map.getLayersOrder().join(); loaded.then(() => map.triggerRepaint(), () => {}); }
-      else { setLite(false); rain?.reset(); if (map.getLayer(LAYER_ID)) map.removeLayer(LAYER_ID); if (map.getLayer(OCC_ID)) map.removeLayer(OCC_ID); restore(); syncGround(performance.now()); }
+      else { setLite(false); setEyeCap(null); rain?.reset(); if (map.getLayer(LAYER_ID)) map.removeLayer(LAYER_ID); if (map.getLayer(OCC_ID)) map.removeLayer(OCC_ID); restore(); syncGround(performance.now()); }
       map.triggerRepaint();
     },
     api: () => api,

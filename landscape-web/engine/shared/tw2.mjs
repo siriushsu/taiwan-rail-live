@@ -1,4 +1,6 @@
+import { trialNames } from "./street-furniture10.mjs";
 export const TW2_ITEMS = {
+  ...trialNames,
   // 道路線
   yline: "黃線修正：路口前截斷；單行道、圓環、轉向連接線不畫黃線",
   lane: "車道線：白色車道虛線、路面邊線",
@@ -44,7 +46,7 @@ export const TW2_ITEMS = {
   lrt: "輕軌架空線：淡海、安坑輕軌的股道畫架空線與線桿（高雄輕軌沒有架空線，不畫）"
 };
 export const TW2_ALL = Object.keys(TW2_ITEMS);
-export const TW2_ADOPTED = TW2_ALL.filter((k) => k !== "mtree");
+export const TW2_ADOPTED = TW2_ALL.filter((k) => k !== "mtree" && (!Object.hasOwn(trialNames, k) || ["railpanel", "busflag", "stoproof", "postbox"].includes(k)));
 export function parseTw2(search = "") {
   const v = new URLSearchParams(search).get("tw2"), F = {};
   let on;

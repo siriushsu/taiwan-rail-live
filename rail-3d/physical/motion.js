@@ -88,7 +88,8 @@ export function createPhysicalMotion(pack,profiles,dispatch,{requireSignature=tr
   const r=record(tr);if(!r)return undefined;const stops=r.stops,t=wrap(tr.stops,clockSec-officialDelaySec,r.maxHold),schedule=r.schedule;
   if(t<schedule[0].arrSec||t>schedule.at(-1).depSec)return null;
   if(r.afrTiming?.hideAt!=null&&t>=r.afrTiming.hideAt)return null;
-  if(!r.bindingBasis.startsWith('route-template')&&dispatch.handoffs?.some(h=>h.from===physicalTrainKey(tr))&&t>=schedule.at(-1).arrSec)return null;
+  // 時間條件放最前面：三個條件都沒有副作用，結果不變；其餘時候不必每次取樣都拼一次車鍵字串去比交接清單。
+  if(t>=schedule.at(-1).arrSec&&!r.bindingBasis.startsWith('route-template')&&dispatch.handoffs?.some(h=>h.from===physicalTrainKey(tr)))return null;
   let lo=0,hi=schedule.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(schedule[m].arrSec<=t)lo=m;else hi=m;}
   const i=t>=schedule[hi].arrSec?hi:lo,s=stops[i],dwell=t<=schedule[i].depSec;
   const segment=Math.min(i,r.plan.pathIds.length-1),legStart=r.reversals.filter(k=>k<=segment).at(-1)||0,legEnd=r.reversals.find(k=>k>segment)||r.plan.pathIds.length;

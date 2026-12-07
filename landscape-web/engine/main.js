@@ -11,6 +11,7 @@ import { createRailStructures, structAmb, structAmbUp } from "./integration/rail
 import { createRideStn } from "../host-stubs.js";
 import { createRideCab } from "../host-stubs.js";
 import { planMotion } from "../host-stubs.js";
+import { parseNt, ntWrapTree, ntAttach, ntSlots } from "./shared/nighttree.mjs";
 import { groupTunnelPortals, PORTAL_GROUND_U } from "./integration/tunnel-portals.js";
 import { roadUnderpassGeometry, roadPortalMaterial } from "./integration/road-underpass.js";
 import { levelCrossingGeometry, levelCrossingMaterial } from "./integration/level-crossing.js";
@@ -20,6 +21,9 @@ import { NIGHT_SKY_GLSL, MOON_FALLBACK_DIR, CITY_GLOW, createStars, cityGlow, NI
 import { moonAt } from "./shared/sky-ephem.mjs";
 import { createBloom } from "./shared/night-bloom.mjs";
 import { parseFx3, fx3FacadePatch, fx3GroundPatch, fx3SimplePatch, fx3LandPatch, LAND_CLASSES } from "./shared/fx3.mjs";
+import { parseTg, tgWrapTree, tgGroundPatch } from "./shared/treeground.mjs";
+import { parseFg, fgGroundPatch } from "./shared/fieldgrain.mjs";
+import { parseT2, t2WrapTree, makeNearGeo, createT2Near } from "./shared/tree2.mjs";
 import { TW2 } from "./shared/tw2.mjs";
 import { tonePatch, toneGround } from "./shared/tw2-tone.mjs";
 import { towerLines, towerSolid, spanLines, turbineMesh, rotorGeo, ocsGeo } from "./shared/tw2-infra.mjs";
@@ -32,10 +36,11 @@ import { nightFlags, tileLamps, createLampMaterial, lampPoints, nightGroundPatch
 import { createStreet } from "./shared/street-mesh.mjs";
 import { createRailHl } from "./shared/rail-hl.mjs";
 import { VSHA, fspec, fetchV, jget, hex16 } from "./shared/fetch-v.mjs";
+import { parseShade, shadeGroundPatch, shadeAmb, hazeFactor } from "./shared/shade1203.mjs";
 const H = globalThis.__LANDSCAPE_HOST__, coarse = matchMedia("(pointer:coarse)").matches, params = H.params;
 const RFX = (() => {
   const all = params.get("rideFx") !== "0", o = {};
-  for (const k of ["amb", "track", "stn", "near", "night", "cab", "run", "girder", "plat"]) o[k] = all && params.get("rfx" + k[0].toUpperCase() + k.slice(1)) !== "0";
+  for (const k of ["amb", "track", "stn", "near", "night", "cab", "run", "girder", "plat", "shd"]) o[k] = all && params.get("rfx" + k[0].toUpperCase() + k.slice(1)) !== "0";
   return o;
 })();
 const stnRide = { value: 0 };
@@ -52,6 +57,10 @@ if (P79) THREE.ShaderChunk.colorspace_fragment += `
 #if defined( TONE_MAPPING )
 { vec3 g79 = clamp(gl_FragColor.rgb, 0., 1.); gl_FragColor.rgb = mix(g79, g79 * g79 * (3. - 2. * g79), .16) * vec3(1.015, 1., .975); }
 #endif`;
+const SH = parseShade(params, coarse);
+const TG = parseTg(params, coarse);
+const FG = parseFg(params, coarse);
+const T2 = parseT2(params, coarse);
 const FX3 = parseFx3(params, coarse);
 const FX2 = parseFx2(params, coarse), FX2U = FX2.any ? installChunks(THREE, FX2) : null, fx2S = { day: 1, dusk: 0 };
 const P24 = { stn: 1, stnFar: 0, hill: 1, stnCull: 1, rtin: 0, wq: 1, structCull: 1, ovNear: 2600, stnNearD: 1e9 };
@@ -180,7 +189,7 @@ const FS = { on: params.get("farSat") !== "0" && !!index.farLod?.levels, ...coar
 for (const k of ["f0", "f1", "r1", "r2"]) if (params.has("fs" + k)) FS[k] = +params.get("fs" + k);
 const FSL = index.farLod?.levels || {}, FSTOP = Math.max(1, ...Object.keys(FSL).map(Number));
 if (FS.on) THREE.ShaderChunk.alphahash_fragment = "#ifdef USE_ALPHAHASH\n	if ( opacity < getAlphaHashThreshold( vPosition ) ) discard;\n#endif";
-const LAND_NO_TREE = new Set(["water", "courtPaved", "pitchGrass", "pitchSand", "track", "playground", "parking", "plaza", "sand", "aquaculture", "greenhouse", "pitchClay", "riverbed"].map((k) => LAND_CLASSES.indexOf(k)));
+const LAND_NO_TREE = new Set(["water", "courtPaved", "pitchGrass", "pitchSand", "track", "playground", "parking", "plaza", "sand", "aquaculture", "greenhouse", "pitchClay", "riverbed", "gravel"].map((k) => LAND_CLASSES.indexOf(k)));
 function landPixels(tx) {
   if (tx.userData.px) return tx.userData.px;
   const im = tx.image, c = document.createElement("canvas");
@@ -279,6 +288,10 @@ if (envGround) {
 }
 const pmrem = new THREE.PMREMGenerator(renderer);
 let envRT = null;
+const envKeep = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial({ name: "PMREM.Background", side: THREE.BackSide, depthWrite: false, depthTest: false }));
+envKeep.geometry.setDrawRange(0, 0);
+envKeep.frustumCulled = false;
+envScene.add(envKeep);
 const sun = new THREE.DirectionalLight(16777215, 3);
 sun.castShadow = LIMIT.shadow > 0;
 sun.shadow.mapSize.set(Math.max(16, LIMIT.shadow), Math.max(16, LIMIT.shadow));
@@ -286,6 +299,7 @@ scene.add(sun, sun.target);
 const hemi = new THREE.HemisphereLight(12571903, 6972760, 0.35);
 scene.add(hemi);
 scene.fog = new THREE.FogExp2(10467023, 75e-6);
+const FOG0 = scene.fog.density;
 const smooth = (a, b, x) => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -325,6 +339,23 @@ function glowApply(force2) {
   }
   const k = 1.5 * glowS.U * 0.92 * night;
   scene.fog.color.setRGB(fogBase.r + CITY_GLOW.r * k, fogBase.g + CITY_GLOW.g * k, fogBase.b + CITY_GLOW.b * k);
+  if (moved && !force2) {
+    shadeAmb(SH, hemi, shHemi, night, glowS.U);
+    shFog();
+  }
+}
+let shHemi = null;
+const shFogU = { value: 75e-6 };
+function shFog() {
+  if (!SH.on.haze) return;
+  const b = FS.on ? view.dist > FS.f1 ? FS.fog * FS.f1 / view.dist : FS.fog : FOG0;
+  scene.fog.density = b * hazeFactor(SH, night, glowS.U, ride.on ? 0 : view.dist);
+  shFogU.value = scene.fog.density;
+  const x = Math.min(1, (scene.fog.density / b - 1) / SH.num("hzk", 2.5));
+  if (NSKY && x > 0) {
+    const k = (1.5 * 0.92 + SH.num("hzc", 3) * x) * glowS.U * night;
+    scene.fog.color.setRGB(fogBase.r + CITY_GLOW.r * k, fogBase.g + CITY_GLOW.g * k, fogBase.b + CITY_GLOW.b * k);
+  }
 }
 function setTime(h) {
   hour = h;
@@ -392,6 +423,11 @@ function setTime(h) {
     sun.intensity *= 1 - 0.2 * day;
   }
   structAmbUp.value = ride.on && RFX.amb ? 0.3 * day : 0;
+  if (SH.on.amb) {
+    shHemi = { i: hemi.intensity, c: hemi.color.clone(), g: hemi.groundColor.clone() };
+    shadeAmb(SH, hemi, shHemi, night, glowS.U);
+  }
+  shFog();
   stnDay = ride.on && RFX.plat ? day : 0;
   stnRide.value = ride.cur?.kind === 2 ? 0 : stnDay;
   shared.uNight.value = night;
@@ -456,7 +492,14 @@ vec2 gRot(vec2 p, float a){ float c = cos(a), s = sin(a); return vec2(c * p.x - 
   vec2 P = vL + uNoise, uvS = (vL + uSat.x) / uSat.y, uvM = vL / uSize;
   vec3 coreM = texture2D(tMask, uvM).rgb;   // 第 162 包：遠景塊（uSize > 2000）的 R 是夜燈密度、不是建物腳印，foot 當 0
   float sd = (coreM.b * 255. - 128.) / 127. * uRange, pond = coreM.g, foot = uSize > 2000. ? 0. : coreM.r, harbor = texture2D(tHarbor, uvM).r;
-  vec3 sat = texture2D(tSat, uvS).rgb;
+  // 近景／遠景交界 1204：近景影像 10 m／像素、格外的遠景塊 20 m／像素（同一份衛星影像的縮小版，平均色差實測 <0.4／255）。沒有鄰近景格那一邊（uOpen）240 m 內，取樣的 mip 偏移 0→1，
+  //   影像逐漸糊成跟格外一樣；偏移取較小的 mip，對頻寬只會省。0 次額外取樣，約 20 個純量算術。遠景塊（uSize>2000）不動
+  //   只電腦（FX3.land 才有 uOpen）：手機沒有分類底色，交界只剩清晰度差，目視改善很小，不為它每像素多算（A54 填充率是瓶頸）
+  // 陡坡（斜率 1204，slope1204 的 (B)）：影像是從正上方垂直投影的，斜面愈陡一個影像格被拉得愈長（70° 約 3 倍、85° 約 11 倍），整面變成垂直直紋；
+  //   陡的地方改取很糊的 mip（不加取樣）。stp＝0（平緩）到 1（接近垂直），以三角面的幾何法線算；fx3GroundPatch 另補岩壁紋。只電腦（FX3.ground），手機不變
+  ${FX3.ground ? "vec3 gnS = cross(dFdx(vW), dFdy(vW)); float stp = 1. - smoothstep(.45, .9, abs(gnS.y) / max(length(gnS), 1e-7));" : ""}
+  ${FX3.land ? "vec4 eoD = vec4(vL.x, 1280. - vL.x, vL.y, 1280. - vL.y) + (1. - uOpen) * 9999.; float eoS = uSize < 2000. ? min(min(eoD.x, eoD.y), min(eoD.z, eoD.w)) : 9999.;" : ""}
+  vec3 sat = texture2D(tSat, uvS${((b) => b.length > 1 ? `, max(${b.join(", ")})` : b.length ? `, ${b[0]}` : "")([...FX3.land ? ["1. - smoothstep(0., 240., eoS)"] : [], ...FX3.ground ? ["stp * 5."] : []])}).rgb;
   float dist = length(cameraPosition - vW), nearF = 1. - smoothstep(120., 1100., dist), pxm = max(length(dFdx(P)), length(dFdy(P)));
   vec3 land = sat * 3.1 / (1. + sat * 2.3);
   float veg = smoothstep(.05, .2, (sat.g - max(sat.r, sat.b)) / (sat.r + sat.g + sat.b + .002));
@@ -497,8 +540,11 @@ vec2 gRot(vec2 p, float a){ float c = cos(a), s = sin(a); return vec2(c * p.x - 
     if (FS.on) sh.fragmentShader = fxRep(sh.fragmentShader, "    wc = mix(wc, sat * 2.2, .22);", "    wc = mix(wc, sat * 2.2, .22 * (1. - uFsSea * smoothstep(40., 150., sd)));");
     if (RFX.near) rideGroundPatch(sh);
     if (RFX.night) hlInject(sh, 0.5);
+    if (SH.any) shadeGroundPatch(sh, SH, { riverOn: !!FX.river, nightFar: !!NC.far });
+    tgGroundPatch(sh, TG, { land: !!FX3.land, farm: !!FX.farm });
+    fgGroundPatch(sh, FG, { farmD: TG.d >= 2 && !!FX3.land });
   };
-  m.customProgramCacheKey = () => "land-ground-2" + (RFX.near ? "-rn" : "") + (RFX.night ? "-hl2" : "") + AERO_KEY + FXKEY + P24KEY + (NC.glow ? "-n64" + (NC.far ? "f" : "") : "") + (FX2.ground || FX2.ao || HS2 ? FX2.key : "") + (FX3.ground || FX3.land ? FX3.key : "");
+  m.customProgramCacheKey = () => "land-ground-2" + SH.key + (RFX.near ? "-rn" : "") + (RFX.night ? "-hl2" : "") + AERO_KEY + FXKEY + P24KEY + (NC.glow ? "-n64" + (NC.far ? "f" : "") : "") + (FX2.ground || FX2.ao || HS2 ? FX2.key : "") + (FX3.ground || FX3.land ? FX3.key : "") + TG.gKey + (TG.d >= 2 && FX3.land ? FG.key : "");
   return m;
 }
 const rideNear = { value: 0 };
@@ -568,7 +614,7 @@ function reflectGround(sh) {
     vec3 fc = land * mix(vec3(.8, .88, .76), vec3(1.18, 1.1, .92), pt) * mix(1., .88, pt2);
     fc = mix(land, fc, tintV);
     float ridgeV = 1. - smoothstep(.25, .8, pxm), ridge = (1. - smoothstep(.22, .22 + pxm + .04, edge)) * ridgeV;
-    float rw = pxm / .3, rowV = 1. - smoothstep(.35, .9, rw), rowF = abs(fract(Q.y / .3) - .5) * 2., plant = smoothstep(.5 - rw * .5 - .06, .5 + rw * .5 + .06, rowF);
+    float rw = pxm / .3, rowV = 1. - smoothstep(.1, .29, rw), rowF = abs(fract(Q.y / .3) - .5) * 2., plant = smoothstep(.5 - rw * .5 - .06, .5 + rw * .5 + .06, rowF);
     float furrow = (1. - plant) * rowV * smoothstep(.5, 1., edge);
     vec3 green = land * vec3(.82, 1.08, .78);
     fc = mix(fc, fc * .74, furrow * .8); fc = mix(fc, green, plant * rowV * .35);
@@ -710,8 +756,9 @@ const farGeom = (g) => {
   return g;
 };
 const lampMat = NC.lamp ? createLampMaterial(scene.fog.density, NC.lmix ? blackTex : null) : null;
-const lampOpt = lampMat ? { mix: NC.lmix, ...TW2.pole ? { arm: TW2.num("arm", 2.4) } : {} } : null;
-const street = TW2.mtree || TW2.pole || TW2.sig || TW2.moto ? createStreet({ coarse, LIMIT, lampUniform: lampMat?.uniforms.uNight, fogDensity: scene.fog.density, treeSlots: mtSlots }) : null;
+if (lampMat && SH.on.haze) lampMat.uniforms.uFog = shFogU;
+const lampOpt = lampMat ? { mix: NC.lmix, ...TW2.pole ? { arm: TW2.num("arm", 2.4), ...SH.on.pool ? { pc: true } : {} } : {} } : null;
+const street = TW2.busflag || TW2.stoproof || TW2.postbox || TW2.railpanel || TW2.mtree || TW2.pole || TW2.sig || TW2.moto ? createStreet({ coarse, LIMIT, lampUniform: lampMat?.uniforms.uNight, fogDensity: scene.fog.density, treeSlots: mtSlots, SH, fogU: SH.on.haze ? shFogU : null }) : null;
 if (street) window.__tw2street = { stat: () => ({ ...street.stat(), mtree: [...tiles.values()].map((t) => t.near?.treeMesh?.userData.mt).filter(Boolean).map((M) => M.a) }) };
 const wallMat = new THREE.MeshStandardMaterial({ color: 9408136, roughness: 0.92, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
 let ugPortalMat = null, lxMat = null;
@@ -742,6 +789,9 @@ float tN3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   };
   treeMat.customProgramCacheKey = () => "tree-rn1";
 }
+tgWrapTree(treeMat, TG);
+const t2U = { c: { value: new THREE.Vector3() }, r: { value: 0 } };
+t2WrapTree(treeMat, T2, t2U);
 const makeTreeGeo = (detail) => {
   const geo = new THREE.IcosahedronGeometry(1, detail), p = geo.attributes.position, c = new Float32Array(p.count * 3), hsh = (x, y, z) => {
     const s = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453;
@@ -758,18 +808,34 @@ const makeTreeGeo = (detail) => {
   return geo;
 };
 const treeLo = makeTreeGeo(0), treeHi = coarse ? treeLo : makeTreeGeo(1), sharedGeo = /* @__PURE__ */ new Set([treeLo, treeHi]);
+const t2Near = T2.n ? createT2Near({ T: T2, U: t2U, mat: treeMat, geo: makeNearGeo(), scene }) : null;
+if (t2Near) {
+  t2Near.prep(treeLo);
+  t2Near.prep(treeHi);
+  window.__t2 = t2Near;
+}
+const NT = parseNt(params);
+ntWrapTree(treeMat, NT, { night: shared.uNight, lampOn: lampMat?.uniforms.uNight, poolD: poolGlow?.uD });
 const stationSolid = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.05, roughness: 0.62, side: THREE.DoubleSide }), stationGlass = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.25, roughness: 0.3, side: THREE.DoubleSide });
 const stationSolidLm = stationSolid.clone();
 const modelLights = createModelLights();
 const stationLit = /* @__PURE__ */ new Map(), stationLitOn = { v: 0 };
 const BLOOM_ON = (params.has("nbloom") ? params.get("nbloom") === "1" : !coarse && params.get("n64") !== "0") || FX2.bloom, LIT_GAIN = BLOOM_ON ? 1 : 1.6, WEEK_GAIN = BLOOM_ON ? 1 : 0.7;
-const stationLitMat = (e) => {
-  const k = e.join(",");
+const stationLitMerged = (lm) => {
+  const k = (lm ? "lm:" : "") + "emis";
   let m = stationLit.get(k);
   if (!m) {
     m = stationSolid.clone();
-    m.emissive.setRGB(e[0], e[1], e[2]);
+    m.emissive.setRGB(1, 1, 1);
     m.emissiveIntensity = stationLitOn.v * LIT_GAIN;
+    const ob = m.onBeforeCompile;
+    m.onBeforeCompile = function(sh, r) {
+      ob.call(this, sh, r);
+      sh.vertexShader = "attribute vec3 aEmis; varying vec3 vEmis;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vEmis = aEmis;");
+      sh.fragmentShader = "varying vec3 vEmis;\n" + sh.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n  totalEmissiveRadiance *= vEmis;");
+    };
+    m.customProgramCacheKey = () => "stn-lit-emis";
+    if (!lm) stnPlat(m);
     stationLit.set(k, m);
   }
   return m;
@@ -780,21 +846,22 @@ const twWeekday = () => {
   return (d.getUTCDay() + 6) % 7;
 };
 const weeklyColor = (w, h) => h >= w.hours[0] && h < w.hours[1] ? w.week[twWeekday()] : w.base;
-const stationWeeklyMat = (part) => {
-  const k = JSON.stringify([part.nightEmissiveWeekly, part.nightEmissive || null, part.nightWeeklyHours || null]);
+const stationWeeklyMat = (part, lm) => {
+  const k = JSON.stringify([part.nightEmissiveWeekly, part.nightEmissive || null, part.nightWeeklyHours || null, !!lm]);
   let w = stationWeekly.get(k);
   if (!w) {
     w = { m: stationSolid.clone(), week: part.nightEmissiveWeekly, base: part.nightEmissive || [0, 0, 0], hours: part.nightWeeklyHours || [18, 22] };
     w.m.emissive.setRGB(...weeklyColor(w, hour));
     w.m.emissiveIntensity = stationLitOn.v * WEEK_GAIN;
+    if (!lm) stnPlat(w.m);
     stationWeekly.set(k, w);
   }
   return w.m;
 };
 const isWeekly = (part) => Array.isArray(part.nightEmissiveWeekly) && part.nightEmissiveWeekly.length === 7;
-function stationGroup(buf, lod, lm, site, parts) {
+function stationGroup(buf, lod, lm, site, parts, gm) {
   const siteId = site.id;
-  const { pos, nor, index: index2 } = decodeStation(buf, lod), n = lod.vertexCount, col = new Float32Array(n * 3), solid = [], glass = [], lit = /* @__PURE__ */ new Map(), wk = /* @__PURE__ */ new Map();
+  const { pos, nor, index: index2 } = decodeStation(buf, lod), n = lod.vertexCount, col = new Float32Array(n * 3), vg = gm ? new Float32Array(n).fill(-1) : null, solid = [], glass = [], lit = /* @__PURE__ */ new Map(), wk = /* @__PURE__ */ new Map();
   for (const raw of parts) {
     const part = siteId === "taipei101-landmark-v1" && isWeekly(raw) ? { ...raw, nightWeeklyHours: [12, 23] } : raw;
     const e = Array.isArray(part.nightEmissive) && part.nightEmissive.length === 3 ? part.nightEmissive : null, list = isWeekly(part) ? wk.get(part) || wk.set(part, []).get(part) : e ? lit.get(e.join(",")) || lit.set(e.join(","), []).get(e.join(",")) : part.metalness > 0.15 ? glass : solid;
@@ -804,21 +871,75 @@ function stationGroup(buf, lod, lm, site, parts) {
       col[v * 3 + 1] = part.color[1];
       col[v * 3 + 2] = part.color[2];
       list.push(v);
+      if (gm) {
+        const gi = gm.get(raw);
+        (list.g || (list.g = [])).push(gi);
+        if (list === solid || list === glass) {
+          if (vg[v] >= 0 && vg[v] !== gi) throw Error("多組地標頂點被不同開燈組共用：" + siteId);
+          vg[v] = gi;
+        }
+      }
     }
   }
   const g = new THREE.Group();
   g.rotation.x = -Math.PI / 2;
   const pa = new THREE.BufferAttribute(pos, 3), na = new THREE.BufferAttribute(nor, 3, true), ca = new THREE.BufferAttribute(col, 3);
-  for (const [list, mat] of [[solid, lm ? stationSolidLm : stationSolid], [glass, stationGlass], ...[...lit].map(([k, l]) => [l, stationLitMat(k.split(",").map(Number))]), ...[...wk].map(([part, l]) => [l, stationWeeklyMat(part)])]) {
-    if (!list.length) continue;
+  let litBytes = 0, vgAttr = null;
+  for (const [list, mat] of [[solid, lm ? stationSolidLm : stationSolid], [glass, stationGlass], [null, null], ...[...wk].map(([part, l]) => [l, stationWeeklyMat(part, lm)])]) {
     const bg = new THREE.BufferGeometry();
+    if (!list) {
+      // 同組固定發光色合成一個 mesh：頂點複製一份（同一個頂點被兩種發光色用到時各有各的），發光色寫在 aEmis
+      if (!lit.size) continue;
+      const slot = /* @__PURE__ */ new Map(), src = [], emv = [], idx = [], gs = [];
+      let ci = 0;
+      for (const [k, l] of lit) {
+        const c = k.split(",").map(Number);
+        for (let li = 0; li < l.length; li++) {
+          const v = l[li];
+          const sk = gm ? (v * lit.size + ci) * 8 + l.g[li] : v * lit.size + ci;
+          let s = slot.get(sk);
+          if (s === void 0) {
+            s = src.length;
+            slot.set(sk, s);
+            src.push(v);
+            emv.push(c[0], c[1], c[2]);
+            if (gm) gs.push(l.g[li]);
+          }
+          idx.push(s);
+        }
+        ci++;
+      }
+      const m2 = src.length, mp = new pos.constructor(m2 * 3), mn = new nor.constructor(m2 * 3), mc = new Float32Array(m2 * 3);
+      for (let i = 0; i < m2; i++) for (let j = 0; j < 3; j++) {
+        mp[i * 3 + j] = pos[src[i] * 3 + j];
+        mn[i * 3 + j] = nor[src[i] * 3 + j];
+        mc[i * 3 + j] = col[src[i] * 3 + j];
+      }
+      bg.setAttribute("position", new THREE.BufferAttribute(mp, 3));
+      bg.setAttribute("normal", new THREE.BufferAttribute(mn, 3, na.normalized));
+      bg.setAttribute("color", new THREE.BufferAttribute(mc, 3));
+      bg.setAttribute("aEmis", new THREE.BufferAttribute(new Float32Array(emv), 3));
+      if (gm) bg.setAttribute("aGrp", new THREE.BufferAttribute(new Float32Array(gs), 1));
+      bg.setIndex(new THREE.BufferAttribute(m2 > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), 1));
+      litBytes = mp.byteLength + mn.byteLength + mc.byteLength + emv.length * 4 + idx.length * (m2 > 65535 ? 4 : 2) - idx.length * (n > 65535 ? 4 : 2);
+      const lmesh = addMesh(g, bg, stationLitMerged(lm));
+      lmesh.frustumCulled = !!P24.stnCull;
+      if (gm) lmesh.userData.lgrp = -1;
+      if (gm) litBytes += gs.length * 4;
+      continue;
+    }
+    if (!list.length) continue;
     bg.setAttribute("position", pa);
     bg.setAttribute("normal", na);
     bg.setAttribute("color", ca);
+    const isWk = mat !== stationSolid && mat !== stationSolidLm && mat !== stationGlass;
+    if (gm && !isWk) bg.setAttribute("aGrp", vgAttr || (vgAttr = new THREE.BufferAttribute(vg, 1)));
     bg.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(list) : new Uint16Array(list), 1));
-    addMesh(g, bg, mat).frustumCulled = !!P24.stnCull;
+    const sm = addMesh(g, bg, mat);
+    sm.frustumCulled = !!P24.stnCull;
+    if (gm) sm.userData.lgrp = isWk ? list.g[0] : -1;
   }
-  let detailBytes = 0;
+  let detailBytes = litBytes + (gm ? n * 4 : 0);
   if (siteId === "presidential-office") {
     const geometry = presidentialFacade(THREE, site.at[0] % TILE_M, site.at[1] % TILE_M, lod.origin[2], lod.file.endsWith(".near.bin"));
     addMesh(g, geometry, stationSolid).name = "presidential-facade";
@@ -1042,7 +1163,7 @@ async function loadTile(id, ti, tj, n = 0) {
   t.nightK = NC.far ? { value: 0 } : null;
   t.nightRo = NC.far ? { value: new THREE.Vector3((ti & 3) * TILE_M, (tj & 3) * TILE_M, FAR_M) } : null;
   tm("tile.mat", () => {
-    t.mat = groundMaterial({ tSat: { value: tSat }, tMask: { value: tMask }, tHarbor: { value: tHarbor }, tFarm: { value: tFarm }, ...t.nightR ? { tNightR: t.nightR, uNightK: t.nightK, uNightRo: t.nightRo } : {}, ...FX3.land ? { tLand: { value: tLand }, uLandOn: { value: tLand !== blackTex ? 1 : 0 }, uLandV: { value: landV } } : {}, uSat: { value: new THREE.Vector2(10, 1300) }, uSize: { value: TILE_M }, uNoise: { value: noiseOrg(e0, n0) }, uHide: { value: new Array(16).fill(0) }, ...aeroUniforms(aero) });
+    t.mat = groundMaterial({ tSat: { value: tSat }, tMask: { value: tMask }, tHarbor: { value: tHarbor }, tFarm: { value: tFarm }, ...t.nightR ? { tNightR: t.nightR, uNightK: t.nightK, uNightRo: t.nightRo } : {}, ...FX3.land ? { tLand: { value: tLand }, uLandOn: { value: tLand !== blackTex ? 1 : 0 }, uLandV: { value: landV }, uOpen: { value: new THREE.Vector4(...[[-1, 0], [1, 0], [0, -1], [0, 1]].map(([di, dj]) => index.tiles[tileId(t.ti + di, t.tj + dj)] ? 0 : 1)) } } : {}, uSat: { value: new THREE.Vector2(10, 1300) }, uSize: { value: TILE_M }, uNoise: { value: noiseOrg(e0, n0) }, uHide: { value: new Array(16).fill(0) }, ...aeroUniforms(aero) });
   });
   tm("tile.terrain", () => {
     t.terrain = base.lods.map((l) => addMesh(t.group, geom(l), t.mat));
@@ -1173,7 +1294,7 @@ async function loadTile(id, ti, tj, n = 0) {
   });
   t.stations = [];
   for (const [k, s] of (P24.stn ? stations : []).entries()) {
-    const lod = s.lods.far || s.lods.near, buf = await (pStn ? pStn[k] : bin(url + lod.file, V(lod.file), n)), g = tm("tile.station", () => modelLights.group(s, lod, (parts) => stationGroup(buf, lod, s.set === "landmarks", s, parts), s.set === "landmarks" ? stationSolidLm : stationSolid, stationGlass));
+    const lod = s.lods.far || s.lods.near, buf = await (pStn ? pStn[k] : bin(url + lod.file, V(lod.file), n)), g = tm("tile.station", () => modelLights.group(s, lod, (parts, gm) => stationGroup(buf, lod, s.set === "landmarks", s, parts, gm), s.set === "landmarks" ? stationSolidLm : stationSolid, stationGlass));
     t.group.add(g);
     t.stations.push({ id: s.id, name: s.name, lm: s.set === "landmarks", far: g, near: s.lods.far && !P24.stnFar ? s.lods.near : null, at: s.at });
   }
@@ -1197,6 +1318,7 @@ async function loadTile(id, ti, tj, n = 0) {
           o[q + 2] = local(P[k], P[k + 1]);
         }
         t.pools = o;
+        if (L.poolC) t.poolC = L.poolC;
       }
       if (p) {
         t.group.add(p);
@@ -1288,6 +1410,7 @@ function mtSlots(t, inR) {
   });
   A.set(M.om.subarray(h * 16, M.n * 16), (h + act.length) * 16);
   C.set(M.oc.subarray(h * 3, M.n * 3), (h + act.length) * 3);
+  ntSlots(mesh, M, act, h);
   mesh.instanceMatrix.needsUpdate = true;
   mesh.instanceColor.needsUpdate = true;
   M.a = act.length;
@@ -1361,8 +1484,16 @@ async function loadNear(t, rn = 0) {
     const mesh = treeMesh = new THREE.InstancedMesh(treeLo, treeMat, n + mtE), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color(), lin = (v) => Math.pow(v / 255, 2.2), tone = (v) => v * 3.1 / (1 + v * 2.3);
     const lp = FX3.land && t.tLand !== blackTex ? landPixels(t.tLand) : null;
     let kept = 0;
+    const opn = [[-1, 0], [1, 0], [0, -1], [0, 1]].map(([di, dj]) => index.tiles[tileId(t.ti + di, t.tj + dj)] ? 0 : 1);
     for (let i0 = 0; i0 < n; i0++) {
       const o = i0 * 10, x = T.getUint16(o, true) / 50, y = T.getUint16(o + 2, true) / 50, rad = T.getUint8(o + 4) * 0.02, hh = T.getUint8(o + 5) * 0.05, s = T.getUint8(o + 6) / 256, k = 0.62 + 0.34 * (s * 7.3 % 1);
+      if (opn[0] + opn[1] + opn[2] + opn[3]) {
+        const eo = Math.min(opn[0] ? x : 1e4, opn[1] ? TILE_M - x : 1e4, opn[2] ? y : 1e4, opn[3] ? TILE_M - y : 1e4);
+        if (eo < 240) {
+          const u = eo / 240, w = u * u * (3 - 2 * u);
+          if ((Math.imul(i0 + 1, 2654435761) >>> 0) / 4294967296 >= w) continue;
+        }
+      }
       if (lp && LAND_NO_TREE.has(lp[(Math.min(511, Math.max(0, Math.floor((TILE_M - y) / 2.5))) * 512 + Math.min(511, Math.max(0, Math.floor(x / 2.5)))) * 4] & 63)) continue;
       if (aeroNoTree(t.aero, x, y)) continue;
       const i = kept++;
@@ -1381,6 +1512,7 @@ async function loadNear(t, rn = 0) {
       mtExtras(t, mesh, r.street.trees, T, n, lp);
       bytes += mtE * (64 + 12);
     }
+    bytes += ntAttach(NT, mesh, t, treeLo, treeHi);
   });
   if (tw2Infra) {
     const ix = await tw2Infra;
@@ -1395,7 +1527,7 @@ async function loadNear(t, rn = 0) {
     }), p))(bin(url + st.near.file, V(st.near.file), rn)) : null) : null;
     for (const [k, st] of t.stations.entries()) {
       if (!st.near) continue;
-      const sb = await (pNs ? pNs[k] : bin(url + st.near.file, V(st.near.file), rn)), sg = tm("near.station", () => modelLights.group(st, st.near, (parts) => stationGroup(sb, st.near, st.lm, st, parts), st.lm ? stationSolidLm : stationSolid, stationGlass));
+      const sb = await (pNs ? pNs[k] : bin(url + st.near.file, V(st.near.file), rn)), sg = tm("near.station", () => modelLights.group(st, st.near, (parts, gm) => stationGroup(sb, st.near, st.lm, st, parts, gm), st.lm ? stationSolidLm : stationSolid, stationGlass));
       g.add(sg);
       st.nearG = sg;
       bytes += sg.userData.bytes;
@@ -1417,7 +1549,7 @@ async function loadNear(t, rn = 0) {
     return;
   }
   t.group.add(g);
-  t.near = { group: g, bytes, trees: n, treeMesh, staged: !stageOn(), fine: false, ...r.street ? { street: r.street } : {}, buildings: { count: t.meta.counts.buildings, verts: r.buildings.verts, tris: r.buildings.rawVerts / 3, bytes: r.buildings.bytes, rawBytes: r.buildings.rawBytes, ms: Math.round(r.buildings.ms) } };
+  t.near = { group: g, bytes, trees: n, treesK: TW2.mtree ? n : treeMesh ? treeMesh.count : 0, treeMesh, staged: !stageOn(), fine: false, ...r.street ? { street: r.street } : {}, buildings: { count: t.meta.counts.buildings, verts: r.buildings.verts, tris: r.buildings.rawVerts / 3, bytes: r.buildings.bytes, rawBytes: r.buildings.rawBytes, ms: Math.round(r.buildings.ms) } };
   t.geomBytes += bytes;
   if (stageOn()) {
     hold(g);
@@ -1958,8 +2090,8 @@ function schedule() {
     if (t.lod !== t.wantLod || t.lod === 0 && t.stnFarMode !== stnFarMode()) setLod(t, t.wantLod);
     if (t.near?.treeMesh) {
       const m = t.near.treeMesh, here = w.d === 0;
-      m.geometry = here ? treeHi : treeLo;
-      m.count = (here ? t.near.trees : Math.ceil(t.near.trees * 0.5)) + (TW2.mtree ? m.userData.mt?.a || 0 : 0);
+      m.geometry = here ? m.userData.ntG?.[1] || treeHi : m.userData.ntG?.[0] || treeLo;
+      m.count = (here ? t.near.treesK : Math.min(t.near.treesK, Math.ceil(t.near.trees * 0.5))) + (TW2.mtree ? m.userData.mt?.a || 0 : 0);
     }
     if (!near && t.near && t.near !== "loading" && w.d > nearR * 1.5 + 300) dropNear(t);
   }
@@ -2012,6 +2144,7 @@ function applyView() {
   if (camera.position.y < gy) camera.position.y = gy;
   camera.lookAt(view.e - origin.e, ty + 2, -(view.n - origin.n));
   if (FS.on) scene.fog.density = view.dist > FS.f1 ? FS.fog * FS.f1 / view.dist : FS.fog;
+  shFog();
   const fsF = fsFar();
   camera.near = Math.max(1.5, Math.min(fsF ? 1e9 : 120, (camera.position.y - gy + 4) * 0.08));
   camera.far = fsF ? Math.max(12e4, fsReach() * 1.3) : 12e4;
@@ -2332,9 +2465,10 @@ if (RFX.night) {
   for (const m of [railMat, roadMat]) addHL(m, 0.5);
   for (const m of [treeMat, wallMat, stationSolid, stationSolidLm, stationGlass]) addHL(m);
 }
-if (RFX.plat) {
-  const ob = stationSolid.onBeforeCompile, k0 = stationSolid.customProgramCacheKey();
-  stationSolid.onBeforeCompile = function(sh, r) {
+function stnPlat(m) {
+  if (!RFX.plat) return;
+  const ob = m.onBeforeCompile, k0 = m.customProgramCacheKey();
+  m.onBeforeCompile = function(sh, r) {
     ob.call(this, sh, r);
     sh.uniforms.uStnRide = stnRide;
     sh.fragmentShader = fxRep(
@@ -2347,9 +2481,44 @@ if (RFX.plat) {
       "  { vec3 L = vec3(.2126, .7152, .0722), w = vec3(1.03, 1., .95); float k = .85 * uStnRide; irradiance = mix(irradiance, dot(irradiance, L) * w, k); iblIrradiance = mix(iblIrradiance, dot(iblIrradiance, L) * w, k); }\n#include <lights_fragment_end>\n  reflectedLight.indirectDiffuse *= 1. - .45 * uStnRide; reflectedLight.directDiffuse *= 1. - .2 * uStnRide; reflectedLight.directSpecular *= 1. - .2 * uStnRide;"
     );
   };
-  stationSolid.customProgramCacheKey = () => k0 + "-plat";
-  stationSolid.needsUpdate = true;
+  m.customProgramCacheKey = () => k0 + "-plat";
+  m.needsUpdate = true;
 }
+stnPlat(stationSolid);
+const shdWide = { value: 0 };
+function wideShadow(m) {
+  const ob = m.onBeforeCompile, k0 = m.customProgramCacheKey();
+  m.onBeforeCompile = function(sh, r) {
+    ob.call(this, sh, r);
+    sh.uniforms.uShdWide = shdWide;
+    const need = (f2, x, y) => {
+      if (!f2.includes(x)) throw Error("牆陰影對不上：" + x.slice(0, 40));
+      return f2.replace(x, y);
+    };
+    let f = need(sh.fragmentShader, "#include <shadowmap_pars_fragment>", `#include <shadowmap_pars_fragment>
+#ifdef USE_SHADOWMAP
+uniform float uShdWide;
+float shdBil( sampler2D m, vec2 sz, float z, vec2 uv ) { vec2 t = vec2( 1.0 ) / sz, f = fract( uv * sz + 0.5 ); uv -= f * t;
+  return mix( mix( texture2DCompare( m, uv, z ), texture2DCompare( m, uv + vec2( t.x, 0.0 ), z ), f.x ), mix( texture2DCompare( m, uv + vec2( 0.0, t.y ), z ), texture2DCompare( m, uv + t, z ), f.x ), f.y ); }
+float twShadowWide( sampler2D shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias, float shadowRadius, vec4 shadowCoord ) {
+  if ( uShdWide <= 0.0 ) return getShadow( shadowMap, shadowMapSize, shadowIntensity, shadowBias, shadowRadius, shadowCoord );
+  float shadow = 1.0; shadowCoord.xyz /= shadowCoord.w; shadowCoord.z += shadowBias;
+  if ( shadowCoord.x >= 0.0 && shadowCoord.x <= 1.0 && shadowCoord.y >= 0.0 && shadowCoord.y <= 1.0 && shadowCoord.z <= 1.0 ) {
+    vec2 t = uShdWide / shadowMapSize; float s = 0.0;
+    vec2 P[12] = vec2[12]( vec2( -.326, -.406 ), vec2( -.840, -.074 ), vec2( -.696, .457 ), vec2( -.203, .621 ), vec2( .962, -.195 ), vec2( .473, -.480 ),
+                           vec2( .519, .767 ), vec2( .185, -.893 ), vec2( .507, .064 ), vec2( .896, .412 ), vec2( -.322, -.933 ), vec2( -.792, -.598 ) );
+    for ( int i = 0; i < 12; i++ ) s += shdBil( shadowMap, shadowMapSize, shadowCoord.z, shadowCoord.xy + P[ i ] * t );
+    shadow = s / 12.0; }
+  return mix( 1.0, shadow, shadowIntensity );
+}
+#endif`);
+    f = need(f, "#include <lights_fragment_begin>", "#define getShadow twShadowWide\n#include <lights_fragment_begin>\n#undef getShadow");
+    sh.fragmentShader = f;
+  };
+  m.customProgramCacheKey = () => k0 + "-wshd";
+  m.needsUpdate = true;
+}
+if (RFX.shd) wideShadow(wallMat);
 function hlStep() {
   const h = ride.on && RFX.night ? ride.hl : null;
   hlU.uHLon.value = h ? night : 0;
@@ -2420,11 +2589,15 @@ function hsCasters() {
   });
   return out;
 }
+const RIDE_SHD = { r: +(params.get("rideShdR") || 130), ahead: +(params.get("rideShdAhead") || 50), wide: +(params.get("rideShdWide") || 2.5) };
 function updateShadow(now) {
-  const R = Math.max(220, Math.min(1500, view.dist * 0.95)), tx = view.e - origin.e, tz = -(view.n - origin.n), moved = Math.hypot(tx - shadowState.x, tz - shadowState.z) >= R * LIMIT.shadowMove || Math.abs(R - shadowState.r) >= R * Math.max(0.12, LIMIT.shadowMove);
+  const rs = ride.on && RFX.shd && ride.cur;
+  shdWide.value = rs ? RIDE_SHD.wide : 0;
+  const se = rs ? ride.cur.e + ride.cur.de * RIDE_SHD.ahead : view.e, sn = rs ? ride.cur.n + ride.cur.dn * RIDE_SHD.ahead : view.n;
+  const R = rs ? RIDE_SHD.r : Math.max(220, Math.min(1500, view.dist * 0.95)), tx = se - origin.e, tz = -(sn - origin.n), moved = Math.hypot(tx - shadowState.x, tz - shadowState.z) >= R * LIMIT.shadowMove || Math.abs(R - shadowState.r) >= R * Math.max(0.12, LIMIT.shadowMove);
   if (!shadowDirty && !moved) return;
   if (now - shadowState.t < LIMIT.shadowGap) return;
-  const ty = groundAt(view.e, view.n), c = sun.shadow.camera;
+  const ty = groundAt(se, sn), c = sun.shadow.camera;
   c.left = c.bottom = -R;
   c.right = c.top = R;
   c.near = 200;
@@ -2650,6 +2823,7 @@ function frame(now, still = false) {
   trackTy.value = ride.on && RFX.track ? 1 : 0;
   rideNear.value = ride.on && RFX.near ? 1 : 0;
   rideTrunks(now);
+  t2Near?.update(tiles, camera, now, !ride.on);
   if (ride.on) rideStep(dt);
   hlStep();
   ocsNightStep();
@@ -2727,7 +2901,7 @@ function frame(now, still = false) {
     stat.mid = list.length - stat.near;
     stat.far = [...fars.values()].filter((f) => f.state === "ready").length;
     stat.mb = +(total.bytes / 1048576).toFixed(2);
-    stat.geomMB = +((list.reduce((s, t) => s + t.geomBytes, 0) + extras.bytes) / 1048576).toFixed(1);
+    stat.geomMB = +((list.reduce((s, t) => s + t.geomBytes, 0) + extras.bytes + (street?.trialBytes() || 0)) / 1048576).toFixed(1);
     stat.texMB = +((list.reduce((s, t) => s + t.texBytes, 0) + stat.far * (260 * 260 * 4 * 1.33 + 256 * 256 * 4)) / 1048576).toFixed(1);
     updateCredits();
     $("hud").textContent = `${stat.fps} fps｜每格 ${stat.ms} ms｜繪製 ${stat.calls} 次｜三角形 ${(stat.tris / 1e6).toFixed(2)} M｜圖磚 近 ${stat.near}・中 ${stat.mid}・遠景塊 ${stat.far}｜已下載 ${stat.mb} MB｜幾何 ${stat.geomMB} MB、貼圖 ${stat.texMB} MB｜像素比 ${pixelRatio.toFixed(2)}` + (ride.on ? `｜${RIDES[ride.name] || ride.name} ${RIDE_CAMS[ride.cam].label} 里程 ${ride.s.toFixed(0)} m、${ride.kmh} km/h${ride.paused ? "（停）" : ""}｜下一站 ${(ride.route.stations.find((x) => x.s > ride.s + 1) || ride.route.stations.at(-1)).name}｜鏡頭附近沒載好 ${rideMissing().join("／")} 格` : "");

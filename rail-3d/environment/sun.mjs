@@ -222,7 +222,7 @@ export function createSunlight({ engine, context, enabled = true }) {
   const map = engine.raw;
   let on = enabled, original = null, key = '', current = null, disposed = false, baseLight = null;
   let terrainOriginal = null;
-  let pavedOriginal = null, pavedAlpha = null;
+  let pavedOriginal = null, pavedAlpha = null, pavedInk = null;
   const terrainId = 'landscape-hillshade';
   const stats = { calculations: 0, applications: 0 };
   function update(force = false) {
@@ -231,7 +231,9 @@ export function createSunlight({ engine, context, enabled = true }) {
     if (!c || ![c.utcMs, c.lat, c.lon].every(Number.isFinite)) return;
     // 真實時間每 30 秒、位置每約 2 km 才更新；快轉最多每秒一次。
     const nextKey = [Math.floor(c.utcMs / 30000), Math.round(c.lat * 50), Math.round(c.lon * 50)].join(':');
-    if (!force && nextKey === key) return;
+    // 新地景沒近景的地方，交通類的線入夜改往暖黃混（landscape-web/site.js fadeContext 設 map.railIslandPavedInk）；換了要馬上重寫
+    const warm = map.railIslandPavedInk || null;
+    if (!force && nextKey === key && warm === pavedInk) return;
     current = sunlightAt(c.utcMs, c.lat, c.lon); stats.calculations++;
     const layer = map.getLayer(terrainId);
     if (layer && terrainOriginal?.layer !== layer) {
@@ -254,14 +256,16 @@ export function createSunlight({ engine, context, enabled = true }) {
         .filter(([, , value]) => hasColor(value));
       // 濃度沒變就不重寫:setPaintProperty 每次都會觸發重繪與 sourcedata,而地景林冠是掛在
       // sourcedata 上重掃的。白天整天 0、深夜整晚 0.72,真正要寫的只有晨昏那兩段。
-      if (pavedAlpha === null || Math.abs(current.paved.alpha - pavedAlpha) > .002) {
+      if (pavedAlpha === null || Math.abs(current.paved.alpha - pavedAlpha) > .002 || warm !== pavedInk) {
         for (const [id, prop, value] of pavedOriginal) {
-          if (map.getLayer(id)) map.setPaintProperty(id, prop, shadeColor(value, current.paved.ink, current.paved.alpha));
+          const l = map.getLayer(id); if (!l) continue;
+          const ink = warm && prop === 'line-color' && l.sourceLayer === 'transportation' ? warm : current.paved.ink;
+          map.setPaintProperty(id, prop, shadeColor(value, ink, current.paved.alpha));
         }
         pavedAlpha = current.paved.alpha;
       }
     }
-    key = nextKey; stats.applications++;
+    key = nextKey; pavedInk = warm; stats.applications++;
   }
   function restore() {
     if (!original || !engine.isStyleReady()) return;

@@ -12,6 +12,7 @@ const mutations = {
   source: ['if (sourceRows.length) {', 'if (false) {'],
   direction: ['if (row.direction != null && Number(train.direction) !== Number(row.direction)) return null;', '/* wrong direction accepted */'],
   stale: ['nowEpoch - at <= 150', 'nowEpoch - at <= 1800'],
+  tymcOrigin: ["if (sys === 'tymc' && ((direction === 2 && si === 0)", "if (false && ((direction === 2 && si === 0)"],
 };
 if (process.env.METRO_COUNTDOWN_MUTATION) {
   const mutation = mutations[process.env.METRO_COUNTDOWN_MUTATION];
@@ -170,5 +171,17 @@ test('只保留同線同向同終點、時間相符且仍在途的既有核心�
   sandbox.metroCoreLineBlocked = () => 'stations';
   assert.equal(get().vehicleId, null);
   assert.equal(get().arrivalEpoch, epoch + 150);
+});
+test('機捷起點站的 TDX 倒數是列車進月台，不當成發車倒數；中途站照收（issue #131）', () => {
+  // 12-07 09:53:45 正式站原列：台北車站推得 09:54／09:58／10:06…，官網表定發車 10:00／10:08／10:15…（早 9～10 分）
+  const a = { id: 'A', _sys: 'tymc', stations: ['台北車站', '三重站', '老街溪站'].map(name => ({ name })), _tt: [] };
+  const row = (s, d, e) => ({ op: 'TYMC', l: 'A', s, d, e, st: 0 });
+  state._metroLiveRaw.tymc = { at: new Date(epoch * 1000).toISOString(), rows: [
+    row('台北車站', '老街溪站', 4), row('台北車站', '老街溪站', 19), row('三重站', '老街溪站', 6), row('三重站', '台北車站', 13),
+    row('老街溪站', '台北車站', 3)] };
+  assert.equal(sandbox.metroSourceRowsForEntry({ ln: a, si: 0, li: 0, systemId: null }, epoch).length, 0);
+  assert.equal(sandbox.metroSourceRowsForEntry({ ln: a, si: 2, li: 0, systemId: null }, epoch).length, 0);
+  assert.deepEqual(Array.from(sandbox.metroSourceRowsForEntry({ ln: a, si: 1, li: 0, systemId: null }, epoch), r => r.direction), [2, 1]);
+  delete state._metroLiveRaw.tymc;
 });
 console.log(`${checks}/${checks} 正式函式回歸測試通過`);

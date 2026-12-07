@@ -1,7 +1,7 @@
 // 新地景（landscape-web/）接進「地景地圖」的閘門。
 //   npm run check-landscape-web
 // 自己起一個 scripts/dev_server.mjs（PORT=0，從它印的那一行拿埠）：新地景的圖磚要經它同源轉手圖磚倉，要能連網。
-// 其他地景閘門在自動化瀏覽器裡一律量舊地景（index.html 的 LANDSCAPE_OLD）；這支量新地景時一律帶 ?landscape=new。
+// 其他地景閘門在自動化瀏覽器裡一律量舊地景（index.html 的 landscapeOld）；這支量新地景時一律帶 ?landscape=new。
 // 一般使用者不帶參數時用哪一個（第 4 段驗）：電腦與手機網頁都是新地景（11-27 起）；現行 App 殼（IS_NATIVE_APP）在手機上維持舊地景、標 Beta。
 import { chromium, webkit } from 'playwright';
 import { spawn } from 'node:child_process';
@@ -87,7 +87,8 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
       const ground = await p.evaluate(() => ({ g: railIslandIntegration.groundMode, terrain: !!M.raw.getTerrain() }));
       check(`${name} 地面一律起伏（跟新地景同一份地形）`, ground.g === 'terrain' && ground.terrain, JSON.stringify(ground));
       const attr = await p.evaluate(() => document.querySelector('.maplibregl-ctrl-attrib-inner')?.textContent || '');
-      check(`${name} 署名有地景來源`, attr.includes('Overture Maps') && attr.includes('Sentinel-2') && attr.includes('臺北市建築執照套繪圖'));
+      // 地圖右下角的署名 11 月中縮短過（index.html c54e46418「新地景署名縮短（來源都留）」：臺北市建築執照套繪圖→臺北市建管處套繪圖），完整名稱在聲明頁 #landscapeDataCredit
+      check(`${name} 署名有地景來源`, attr.includes('Overture Maps') && attr.includes('Sentinel-2') && attr.includes('臺北市建管處套繪圖'), attr.slice(0, 160));
       // 換底圖：地景畫布收起、舊圖層放回；再切回來重新啟用
       check(`${name} 拉遠時隱藏道路名牌`, (await vis(p, ['landscape-road-signs']))[0] === 'none');
       await p.evaluate(() => M.raw.jumpTo({ center: [121.541435, 25.038204], zoom: 18.4, pitch: 18, bearing: 0 }));
@@ -95,7 +96,9 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
         M.raw.queryRenderedFeatures({ layers: ['landscape-road-signs'] }).some(f => f.properties.name || f.properties.ref),
         null, { timeout: 30000 });
       check(`${name} 放大道路顯示圖資中的路名或公路編號`, await p.evaluate(() => M.raw.hasImage('landscape-road-plate')));
+      // 明亮底圖的 background 圖層在換樣式後約 165～185 ms 才出現，地景收起（kind＝light、active false）在 60 ms 就成立；兩個都等到再判，不然時好時壞（combo1203 交接 4.1）
       await p.evaluate(() => chooseBasemap('light')); await p.waitForFunction(() => M.getStyleKind() === 'light' && !railIslandLandscapeWeb.active, null, { timeout: 30000 });
+      await p.waitForFunction(() => !!M.raw.getLayer('background'), null, { timeout: 5000 }).catch(() => {});   // 5 秒還沒有就照實判紅
       const back = await p.evaluate(() => ({ canvas: railIslandLandscapeWeb.canvas.style.display, layer: !!M.raw.getLayer('landscape-web'), bg: M.raw.getLayer('background') ? (M.raw.getLayoutProperty('background', 'visibility') ?? 'visible') : 'missing' }));
       check(`${name} 切到明亮地圖時收起新地景`, back.canvas === 'none' && !back.layer && back.bg === 'visible', JSON.stringify(back));
       await p.evaluate(() => chooseBasemap('landscape')); await p.waitForFunction(() => M.getStyleKind() === 'landscape' && railIslandLandscapeWeb.active, null, { timeout: 30000 });
@@ -170,15 +173,15 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
         await p.close();
       }
     }
-    // 保底不降解析度：像素比 2 的電腦、門檻壓到 0.01 ms 假裝跑不動 ⇒ 只用原本的像素比量一次就退回舊地景並跳提示，中間不降像素比
+    // 保底不降解析度：像素比 2 的電腦、門檻壓到 0.01 ms 假裝跑不動 ⇒ 只用原本的像素比量，第一次超過等 3 秒重量、兩次都超過才退回舊地景並跳提示，中間不降像素比
     {
       const { p } = await open(browser, 'map=landscape&g=all&ls.autoMs=0.01&' + AT, { ctx: { deviceScaleFactor: 2 }, route: p => p.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })) });
       await p.waitForFunction(() => window.railIslandLandscapeWeb?.probe?.state === 'slow', null, { timeout: 90000 }).catch(() => {});
       await p.waitForTimeout(1500);
       const r = await p.evaluate(() => ({ state: railIslandLandscapeWeb.probe?.state, log: railIslandLandscapeWeb.probe?.log, pr: railIslandLandscapeWeb.api()?.renderer.getPixelRatio(), active: railIslandLandscapeWeb.active,
         kind: M.getStyleKind(), bg: M.raw.getLayoutProperty('background', 'visibility') ?? 'visible', toast: [...document.querySelectorAll('.toast, #toast, [class*="toast"]')].some(e => /吃力/.test(e.textContent)) }));
-      const ok = r.state === 'slow' && r.log?.length === 1 && r.log[0][0] === 2 && r.pr === 2 && !r.active && r.kind === 'landscape' && r.bg === 'visible' && r.toast;
-      check(`${name} 保底跑不動：用原本像素比（2）量一次就退回舊地景並提示、不降像素比`, ok, JSON.stringify(r));
+      const ok = r.state === 'slow' && r.log?.length === 2 && r.log.every(x => x[0] === 2) && r.pr === 2 && !r.active && r.kind === 'landscape' && r.bg === 'visible' && r.toast;
+      check(`${name} 保底跑不動：用原本像素比（2）量兩次都超過才退回舊地景並提示、不降像素比`, ok, JSON.stringify(r));
       await p.close();
     }
     {
@@ -273,7 +276,12 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
       check(`${name} 新地景接手時 MapLibre 地形裙邊高度 0`, st.skirt === 0, String(st.skirt));
       const tilt = await both(), y0 = st.horizon, y1 = st.horizon + st.h * .08;
       const farOn = sum(tilt.on, y0, y1), farOff = sum(tilt.off, y0, y1), nearOn = sum(tilt.on, st.h * .5, st.h), nearOff = sum(tilt.off, st.h * .5, st.h);
-      check(`${name} 俯角 75° 地平線底下那一帶的路線淡掉（淡出開／關：< 關的 25%）`, farOff > 1500 && farOn < farOff * .25, `開 ${farOn}／關 ${farOff} px`);
+      // 新地景接手時舊的地上 3D 路線整條不畫（map3d.js engineGround，照 App），遠帶剩下的只有地下透視線等少數線：關淡出那組少了 3D 路線，
+      // 不能再拿「< 關的 25%」比。改成：開淡出 < 關的 75%（拿掉淡出時開＝關，會紅）且 < 帶面積 2%（遠帶幾乎空）。
+      // 12-05 量（chromium／webkit）：收起後 開 687／665、關 1,214／1,195、帶 52,050 px；沒收起的同一版 開 690／665、關 3,198／3,179——開淡出時遠帶剩下的跟收起前一樣。
+      const ownGround = await p.evaluate(() => !!M.raw.railIslandGround), band = box.width * (y1 - y0);
+      if (ownGround) check(`${name} 俯角 75° 地平線底下那一帶的路線淡掉（舊 3D 路線收起：開淡出 < 關的 75%、< 帶面積 2%）`, farOn < farOff * .75 && farOn < band * .02, `開 ${farOn}／關 ${farOff}／帶 ${Math.round(band)} px`);
+      else check(`${name} 俯角 75° 地平線底下那一帶的路線淡掉（淡出開／關：< 關的 25%）`, farOff > 1500 && farOn < farOff * .25, `開 ${farOn}／關 ${farOff} px`);
       check(`${name} 近處路線照舊（淡出開／關：畫面下半 ≥ 關的 97%）`, nearOff > 1500 && nearOn >= nearOff * .97, `開 ${nearOn}／關 ${nearOff} px`);
       // 俯視拉遠看整個台北盆地：開／關要幾乎一樣，遠平面照 MapLibre 自己的
       await p.evaluate(() => M.raw.jumpTo({ center: [121.53, 25.05], zoom: 11.2, pitch: 0, bearing: 0 })); await p.waitForTimeout(1500); await waitRevealed(p);

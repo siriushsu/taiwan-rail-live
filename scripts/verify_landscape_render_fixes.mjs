@@ -3,7 +3,8 @@ const base=process.env.BASE_URL||'http://127.0.0.1:53723/',out='output/render-fi
 const check=(name,pass,detail)=>{results.push({name,pass:!!pass,detail});console.log(pass?'PASS':'FAIL',name,JSON.stringify(detail));};
 for(const [engine,type]of Object.entries({chromium,webkit})){
  if(process.env.ENGINE&&engine!==process.env.ENGINE)continue;
- const b=await type.launch(),p=await b.newPage({viewport:{width:1280,height:900},locale:'zh-TW'}),errors=[];p.on('pageerror',e=>errors.push(e.message));
+ // chromium 用本機 Chrome 無視窗＋Metal：Playwright 預設的 chromium 走軟體算繪，列車模型＋圖磚 120 秒內載不完（12-05 Mac Studio 每次都逾時在等列車 168 那步）
+ const b=await type.launch(engine==='chromium'?{channel:'chrome',headless:true,args:['--use-angle=metal','--ignore-gpu-blocklist','--enable-gpu-rasterization']}:{}),p=await b.newPage({viewport:{width:1280,height:900},locale:'zh-TW'}),errors=[];p.on('pageerror',e=>errors.push(e.message));
  try{
  await p.addInitScript(()=>{localStorage.setItem('trainmap-howto-seen','1');localStorage.setItem('trainmap-appearance','light');});
  await p.goto(base+'?scene=3d&g=all&map=light&t=21:00&at=25.047,121.517&z=17');await p.waitForFunction(()=>typeof state!=='undefined'&&state.ready&&window.railIslandIntegration?.renderer&&window.railIslandSunlight&&window.railIslandPhysical?.portalPaths,null,{timeout:120000});

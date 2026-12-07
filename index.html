@@ -6071,7 +6071,7 @@
 
   <footer class="site-foot">
     <details class="foot-box">
-      <summary><span>更新紀錄</span><span class="foot-sub">最後更新：2026/12/2</span></summary>
+      <summary><span>更新紀錄</span><span class="foot-sub">最後更新：2026/12/7</span></summary>
       <!-- 第一層是「最近更新」的檢視,不是正本:每一條都用 data-cl-of 指向第二層某條的 data-cl。
            要把一條擠出第一層之前,它的正本必須已經在第二層存在——2026-08-03 就踩過一次:8/1 的
            衛星計費那條只活在第一層(第二層只有一句夾在 7/25 條目裡、日期對不上的附帶說明),
@@ -6079,14 +6079,14 @@
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
-        <li data-cl-of="dr3100nine1202"><span class="d">12/02</span><span>柴聯自強號（DR3100）改畫成 9 節，跟實際開的 3 組重聯一樣長；Q 版列車照舊三節</span></li>
-        <li data-cl-of="landscapeug1202"><span class="d">12/02</span><span>新地景下，地下列車不再整列畫在大樓前面：露天的路口、空地照常看得到，開到大樓後面變成淡影</span></li>
-        <li data-cl-of="landscapelite1202"><span class="d">12/02</span><span>手機網頁新地景跟車更順：跟車與放空時不畫地景陰影、地景解析度調低，停下來看照舊；比較慢的手機也留在新地景，真的跑不動才退回舊地景</span></li>
-        <li data-cl-of="storypreview1201"><span class="d">12/01</span><span>沿線小故事換朗讀語言時，先用新的語言念一句試聽；正在念的故事會先停住，試聽完再接著念</span></li>
-        <li data-cl-of="acctname1201"><span class="d">12/01</span><span>帳號刪除頁在標題下寫明適用的 App：Google Play 與 App Store 上的 App 名稱和開發人員名稱</span></li>
-        <li data-cl-of="coldlines1201"><span class="d">12/01</span><span>12/1～12/14 在海線、內灣線、六家線、集集線、平溪線、深澳線錄行程，島民點數加倍</span></li>
-        <li data-cl-of="tragpsrun1201"><span class="d">12/01</span><span>台鐵站間行駛曲線用到 11/28 的校正懸賞錄程重算，從 185 條增加到 201 條，北迴線新城站前後也開始照真車來推（謝謝幫忙錄程的島民）</span></li>
-        <li data-cl-of="storyvol1201"><span class="d">12/01</span><span>沿線小故事加了「朗讀音量」，念故事的聲音可以跟背景音樂分開調大小；在「觀看」→「畫面」的「沿線小故事」下面，故事開著時「配樂情境」裡也調得到</span></li>
+        <li data-cl-of="landscapever1207"><span class="d">12/07</span><span>地景可以選新版或舊版：在「觀看 → 地圖」選了地景，下面多一列「地景版本」，當場切換、不用重新整理，下次開也記得</span></li>
+        <li data-cl-of="tymcboard1207"><span class="d">12/07</span><span>修正機場捷運台北車站的即時看板：時間改照官方發車時刻，不再比實際發車早約 10 分鐘</span></li>
+        <li data-cl-of="landscapenear1207"><span class="d">12/07</span><span>電腦版新地景近處更細緻：近處的樹有樹幹，樹蔭不再一片黑；田、草地、果園、工地和陽台欄杆不再出現斜紋或網點，陡峭山壁不再拉成直紋</span></li>
+        <li data-cl-of="landscapenight1207"><span class="d">12/07</span><span>新地景晚上樹冠不再一片死黑，建物夜色改成中性偏冷；河床和河道不再被畫成深色湖面；平交道看得到鋪板</span></li>
+        <li data-cl-of="landscapefar1207"><span class="d">12/07</span><span>新地景沒有近景的地方（離島、國家公園、山區、近海）不再整片變回平面地圖或平塗淺藍；晚上那些地方的路線改成暖黃、跑道和碼頭調暗</span></li>
+        <li data-cl-of="landscaperails1207"><span class="d">12/07</span><span>新地景改用地景自己畫的鐵軌，不再另外疊舊的 3D 路線和道床；晚上站場不再亮成一條白帶，地下列車的透視線照常畫</span></li>
+        <li data-cl-of="landscapecam1207"><span class="d">12/07</span><span>新地景拉近或開進山區時，鏡頭不再鑽進山裡；導覽飛到阿里山這類山上，等細的地形載到後畫面中心會貼回地面</span></li>
+        <li data-cl-of="landscapeperf1207"><span class="d">12/07</span><span>手機網頁新地景更順：晚上車站與地標的燈光合在一起畫、畫面外的大樓不再重畫；開頭偶爾誤判跑不動時，會先重量一次再決定要不要換回舊地景</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
@@ -6120,6 +6120,13 @@
         <li data-cl="weatherapp1023"><span class="d">10/23</span><span>修正 App 颱風資訊整份重複顯示，改為各系統公告；補上新北環狀線、三鶯線 10/23 約 15 分鐘班距，淡海與安坑仍待確認</span></li>
         <li data-cl="weather1022"><span class="d">10/22</span><span>新增颱風期間全台鐵道營運提醒與官方來源，明確標示停駛、調整班距及待確認資訊；地圖有車不代表實際開行；開啟颱風公告時跟車卡暫時隱藏</span></li>
         <li class="grp">路網與車站</li>
+        <li data-cl="landscapever1207"><span class="d">12/07</span><span>地景可以選新版或舊版：在「觀看 → 地圖」選了地景，下面多一列「地景版本」，當場切換、不用重新整理，下次開也記得</span></li>
+        <li data-cl="landscapenear1207"><span class="d">12/07</span><span>電腦版新地景近處更細緻：近處的樹有樹幹，樹蔭不再一片黑；田、草地、果園、工地和陽台欄杆不再出現斜紋或網點，陡峭山壁不再拉成直紋</span></li>
+        <li data-cl="landscapenight1207"><span class="d">12/07</span><span>新地景晚上樹冠不再一片死黑，建物夜色改成中性偏冷；河床和河道不再被畫成深色湖面；平交道看得到鋪板</span></li>
+        <li data-cl="landscapefar1207"><span class="d">12/07</span><span>新地景沒有近景的地方（離島、國家公園、山區、近海）不再整片變回平面地圖或平塗淺藍；晚上那些地方的路線改成暖黃、跑道和碼頭調暗</span></li>
+        <li data-cl="landscaperails1207"><span class="d">12/07</span><span>新地景改用地景自己畫的鐵軌，不再另外疊舊的 3D 路線和道床；晚上站場不再亮成一條白帶，地下列車的透視線照常畫</span></li>
+        <li data-cl="landscapecam1207"><span class="d">12/07</span><span>新地景拉近或開進山區時，鏡頭不再鑽進山裡；導覽飛到阿里山這類山上，等細的地形載到後畫面中心會貼回地面</span></li>
+        <li data-cl="landscapeperf1207"><span class="d">12/07</span><span>手機網頁新地景更順：晚上車站與地標的燈光合在一起畫、畫面外的大樓不再重畫；開頭偶爾誤判跑不動時，會先重量一次再決定要不要換回舊地景</span></li>
         <li data-cl="dr3100nine1202"><span class="d">12/02</span><span>柴聯自強號（DR3100）改畫成 9 節，跟實際開的 3 組重聯一樣長；Q 版列車照舊三節</span></li>
         <li data-cl="landscapeug1202"><span class="d">12/02</span><span>新地景下，地下列車不再整列畫在大樓前面：露天的路口、空地照常看得到，開到大樓後面變成淡影</span></li>
         <li data-cl="storypreview1201"><span class="d">12/01</span><span>沿線小故事換朗讀語言時，先用新的語言念一句試聽；正在念的故事會先停住，試聽完再接著念</span></li>
@@ -6413,6 +6420,7 @@
         <li><span class="d">7/16</span><span>捷運準確度升級：六家捷運依官方到站看板即時校正，國定假日自動改跑假日班表</span></li>
         <li><span class="d">7/9</span><span>台鐵即時誤點上線——介接交通部 TDX 平臺每分鐘更新；7/11 起開站即真實時刻、捷運改逐班推演</span></li>
         <li class="grp">跟車、搜尋與車站看板</li>
+        <li data-cl="tymcboard1207"><span class="d">12/07</span><span>修正機場捷運台北車站的即時看板：時間改照官方發車時刻，不再比實際發車早約 10 分鐘</span></li>
         <li data-cl="landscapelite1202"><span class="d">12/02</span><span>手機網頁新地景跟車更順：跟車與放空時不畫地景陰影、地景解析度調低，停下來看照舊；比較慢的手機也留在新地景，真的跑不動才退回舊地景</span></li>
         <li data-cl="followfps1129"><span class="d">11/29</span><span>省電模式跟車時真的降到約 30 格；新地景跟車與放空最多約 60 格，高更新率螢幕不再每秒畫到 120 格</span></li>
         <li data-cl="stories1126"><span class="d">11/26</span><span>新增沿線小故事，全台 344 則：在「觀看」→「畫面」打開後，跟車或放空模式的跟車視角經過有故事的路段，地圖上會出字幕並念出來；列車卡「沿途故事」、車站看板「這站的故事」可看全文和出處</span></li>
@@ -7079,6 +7087,7 @@
     <button class="ms-row" data-act="diagStrip"><span>診斷資訊</span><span class="toggle" data-tg="diagStrip"></span></button>
     <button class="ms-row" id="trtcDiagExportRow" data-act="exportTrtcDiag" hidden><span>匯出捷運診斷</span><span class="chev">↓</span></button>
     <div class="ms-row ri-basemap-row"><span>地圖風格</span><div class="seg" id="msBasemapSeg" role="group" aria-label="地圖風格"><button type="button" data-map="light">明</button><button type="button" data-map="dark">暗</button><button type="button" data-map="sat">衛星</button><button type="button" data-map="landscape"><span>地景</span> <small class="ri-beta">Beta</small></button></div></div>
+    <div class="ms-row ri-basemap-row" id="landscapeVerRow" style="display:none"><span>地景版本</span><div class="seg" id="msLandscapeVerSeg" role="group" aria-label="地景版本"><button type="button" data-lv="new">新版</button><button type="button" data-lv="old">舊版</button></div></div>
     <button class="ms-row" id="sunlightRow" type="button" role="switch" aria-checked="true" disabled title="光線跟隨地圖時間；傾斜地圖可看天空"><span>日夜光影</span><span class="toggle on"></span></button>
     <button class="ms-row" id="trainHaloRow" type="button" role="switch" aria-checked="true"><span>列車光環</span><span class="toggle on"></span></button>
     <button class="ms-row" id="delayFrameRow" type="button" role="switch" aria-checked="false"><span>誤點外框</span><span class="toggle"></span></button>
@@ -7756,7 +7765,9 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 //         換朗讀語言先念一句試聽（claude/story-preview-1201 6937de2ab）。開關不動。
 // v1202a：柴聯自強推估編組 3 輛改 3 組重聯 9 輛，跟上 App 2.1.2（claude/dr3100-nine-web-1202 5d7ef749d）；新地景地下列車被大樓擋住的部分改成淡影（claude/landscape-ug-1129 a974cd112）；
 //         手機網頁新地景跟車減負＋標籤碰撞節流（claude/landscape-mobile-1129 e9beb722b）；台鐵逐站觀測補存最後一次看到的誤點（claude/tra-last-delay-1201 05886dd0d，schema/0028 已先套到正式庫）。開關不動（帳號同步照舊不開）。
-const BUILD = 'v1202a';
+// v1207a：新地景 12-03～12-06 總檢視那一包（claude/landscape-combo-1203 3ce0d6a70 試併＋eyecap、probe2、offshore、ownrails、nightroad〔預設 warm〕、gate-chrome、alishan，
+//         再加手機效能 claude/landscape-stnbatch-1205 bb1d2e2a0）；黃昏偏藍紫 duskcool、仁武草稿不帶。機捷台北車站看板改照官方發車時刻（claude/issue131-tymc-a1-1207 a376ba074）。觀看→地圖加地景版本新版／舊版（claude/landscape-switch-1207 a3fd302a2）。開關不動（帳號同步照舊不開）。
+const BUILD = 'v1207a';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -30750,8 +30761,15 @@ function nowSecOfDay(tz) {
   const localSec = Math.floor(Date.now() / 1000) + tzOffsetSec(tz || 'Asia/Taipei');
   return ((localSec % 86400) + 86400) % 86400;
 }
+// 新地景每格都問一次日期(太陽、月亮),Intl 格式化一次不便宜。日期只在整秒交界才可能換(時區位移都是整分鐘),
+// 同一秒內回同一個字串。
 function todayStr(tz) {
-  return new Date().toLocaleDateString('sv', { timeZone: tz || 'Asia/Taipei' });
+  const memo = todayStr.memo || (todayStr.memo = new Map()); // 時區 → [整秒, 日期字串]
+  const ms = Date.now(), sec = Math.floor(ms / 1000), k = tz || 'Asia/Taipei', m = memo.get(k);
+  if (m && m[0] === sec) return m[1];
+  const v = new Date(ms).toLocaleDateString('sv', { timeZone: k });
+  memo.set(k, [sec, v]);
+  return v;
 }
 // 北捷與其他台灣捷運的 00:00–04:00 仍屬前一營運日；與 Worker 帳本共用同一切點。
 function taipeiServiceDayStr(epochMs = Date.now()) {
@@ -31630,9 +31648,17 @@ function clockSkewMs() {
 }
 function clockSkewBad() { const s = clockSkewMs(); return s != null && Math.abs(s) >= CLOCK_SKEW_WARN_MS; }
 function liveActive() { // 語意=偏移套用中(未必新鮮):資料齡放寬到 30 分(防 API 停擺套陳舊誤點),只往過去退場
-  return !!(state.live && state.mode === 'sched' && state.schedSystems && state.schedSystems.some(s => s.live) &&
+  // 每班車每次問位置都會經過這裡(liveDelaySec),跟車時一格要問約三千次。答案只看下面這幾樣:即時資料(物件與它的資料時間)、
+  // 模式、系統清單、模擬時鐘、牆鐘(資料齡與現在時刻)。同一毫秒內這幾樣都沒變就回上一次的答案,任何一樣變了照原式重算。
+  const now = Date.now(), m = liveActive.memo || (liveActive.memo = { now: NaN });
+  const L = state.live;
+  if (m.now === now && m.live === L && m.at === (L && L.at) && m.src === (L && L.srcMs) && m.sim === state.simSec && m.mode === state.mode && m.sys === state.schedSystems) return m.v;
+  m.v = !!(state.live && state.mode === 'sched' && state.schedSystems && state.schedSystems.some(s => s.live) &&
     liveDataAgeMs() < 1800e3 &&
     state.simSec - nowSecOfDay() >= -120);
+  m.now = Date.now() === now ? now : NaN; // 算的途中跨了毫秒就不記(答案可能是下一毫秒的)
+  m.live = L; m.at = L && L.at; m.src = L && L.srcMs; m.sim = state.simSec; m.mode = state.mode; m.sys = state.schedSystems;
+  return m.v;
 }
 // 新鮮 tier(校正中):資料 5 分內且模擬時鐘貼近現在;liveActive 但非 fresh=推估 tier。
 // 時鐘偏差超標也一律降成推估——那種狀態下「即時校正」這四個字是假的:我們把誤點套在一個錯的「現在」上。
@@ -31737,7 +31763,20 @@ function liveDelaySec(tr) {
   // 鍵記在車上(名冊日或系統變了才重算):每幀對全部台鐵車各拼一次字串再雜湊,曾是 updateBlockHolds 最大的單項。
   const day = tr._rday || '';
   if (tr._ldKey === undefined || tr._ldKeyDay !== day || tr._ldKeySys !== tr.sys || tr._ldKeyTrain !== tr.train) { tr._ldKeyDay = day; tr._ldKeySys = tr.sys; tr._ldKeyTrain = tr.train; tr._ldKey = day + '|' + (tr.sys || 'tra_sched') + ':' + tr.train; }
-  return easedShift(tr._ldKey, target, gateEpoch(_traGateEp, on), TRA_MOTION_PROFILE, snapToken); // 退場也經漸變滑出,不在門檻關閉時提前 return 0
+  // 同一格裡同一班車會被問好幾次(閉塞、2D、3D 各問一次,跟車時一格合計約三千次)。同一模擬秒、同一個 target／snapToken、
+  // 閘門沒重新計數,而且漸變條目從上次算完後沒被任何人動過(同一個物件,sim／cur／ep／snapToken 都還是上次的結果)時,
+  // easedShift 這一次的推進量是 0(TRA_MOTION_PROFILE 只看模擬時鐘推進多少),答案跟上一次逐位相同,直接回。
+  // 跳過的只有 e.at=現在 這一筆:台鐵的條目一律走 TRA_MOTION_PROFILE,那條路不讀 e.at。
+  const mm = tr._ldMemo, me = mm && _easedShift.get(tr._ldKey);
+  if (mm && mm.sim === state.simSec && mm.key === tr._ldKey && mm.on === on && mm.target === target && mm.snap === snapToken &&
+      mm.ep === _traGateEp.ep && mm.gOn === _traGateEp.on && me === mm.e &&
+      (me === undefined || (me.sim === state.simSec && me.cur === mm.v && me.ep === _traGateEp.ep && (!snapToken || me.snapToken === snapToken)))) return mm.v;
+  const v = easedShift(tr._ldKey, target, gateEpoch(_traGateEp, on), TRA_MOTION_PROFILE, snapToken); // 退場也經漸變滑出,不在門檻關閉時提前 return 0
+  let m = tr._ldMemo;
+  if (!m) Object.defineProperty(tr, '_ldMemo', { value: m = {}, writable: true, configurable: true }); // 不可列舉:車物件被序列化時別帶出去
+  m.sim = state.simSec; m.key = tr._ldKey; m.on = on; m.target = target; m.snap = snapToken;
+  m.ep = _traGateEp.ep; m.gOn = _traGateEp.on; m.e = _easedShift.get(tr._ldKey); m.v = v;
+  return v;
 }
 async function pollLive() {
   const ls = state.schedSystems && state.schedSystems.find(s => s.live);
@@ -37767,7 +37806,12 @@ function metroSourceRowsForEntry(entry, nowEpoch = Date.now() / 1000) {
       if (!Number.isFinite(minutes) || minutes < 0 || minutes > 120) continue;
       const destIndex = ln.stations.findIndex(s => trtcOfficialStationName(s.name) === trtcOfficialStationName(row.d));
       if (destIndex < 0) continue;
-      add(at, minutes * 60, destIndex > si ? 2 : 1, destIndex, 'minute', sys);
+      const direction = destIndex > si ? 2 : 1;
+      // issue #131：機捷 TDX 的倒數是「到站」，起點站（A1 往老街溪、末站往台北）就是列車進月台的時間，
+      // 要再停約 10 分才發車（12-07 官網 PIDS：A1 直達 09:48:39 進站、10:00:38 發車），會比官方發車早 9～12 分。
+      // 起點站這一向不收來源列，改由班表補（班表與官網各站時刻表逐筆相同）。高捷起點站對得上發車，不受影響。
+      if (sys === 'tymc' && ((direction === 2 && si === 0) || (direction === 1 && si === ln.stations.length - 1))) continue;
+      add(at, minutes * 60, direction, destIndex, 'minute', sys);
     }
   } else if (sys === 'ntdlrt' || sys === 'ntalrt') {
     const feed = sys === 'ntdlrt' ? 'danhai' : 'ankeng';
@@ -39404,6 +39448,10 @@ function computeFlow() {
 function drawFlow() {
   const c = document.getElementById('flowChart');
   if (!c || document.getElementById('flowWrap').hidden || !state.flowBins) return;
+  // 手機(body.fs)上這張圖只有搬進更多抽屜(#msFlowSlot)時看得見,其餘時候 body.fs .flow{display:none}
+  // (不在 media query 裡,只有 #msFlowSlot .flow 會蓋回來)⇒ 量出來一定是 0、下一行就會 return。
+  // 先擋掉是因為讀 clientWidth 本身要逼瀏覽器把整頁樣式與排版算完,跟車時每格都在付這筆。
+  if (document.body.classList.contains('fs') && !c.closest('#msFlowSlot')) return;
   const cssW = c.clientWidth, cssH = c.clientHeight, dpr = state.dpr || 1;
   // 2026-08-29 效能:量到 0 就別畫。上面那道守衛看的是 hidden【屬性】,但手機是用 CSS 藏的
   // (body.fs .flow{display:none},而 body.fs 在所有手機開機即掛)⇒ 屬性恆為 false、守衛放行,
@@ -40006,8 +40054,9 @@ if (LANDSCAPE_NEW_DEFAULT) document.querySelectorAll('#msBasemapSeg .ri-beta').f
 const LANDSCAPE_Q = new URLSearchParams(location.search);
 // 自動化瀏覽器（navigator.webdriver）不論預設都走舊地景：既有的地景閘門量的是舊圖層（山影、worldcover、3D 建物、隧道口）；新地景由 verify_landscape_web 帶 ?landscape=new 驗。
 // ?landscape=new／old 記在這個分頁（sessionStorage）：開頁後網址會被改寫掉查詢字串（跟車、clearFollow），重新整理或手機瀏覽器自己重載時要照樣是同一個
-const LANDSCAPE_PICK = (() => { const q = LANDSCAPE_Q.get('landscape'); try { if (q === 'new' || q === 'old') sessionStorage.setItem('landscape-pick', q); return q || (OPENING_LANDSCAPE ? 'new' : sessionStorage.getItem('landscape-pick')); } catch (e) { return q || (OPENING_LANDSCAPE ? 'new' : null); } })();
-const LANDSCAPE_OLD = LANDSCAPE_PICK === 'old' || (LANDSCAPE_PICK !== 'new' && (!LANDSCAPE_NEW_DEFAULT || navigator.webdriver));
+// 設定裡「地景版本」選過的記在 localStorage（landscape-ver），排在網址、開場、這個分頁之後
+const LANDSCAPE_PICK = (() => { const q = LANDSCAPE_Q.get('landscape'); try { if (q === 'new' || q === 'old') sessionStorage.setItem('landscape-pick', q); return q || (OPENING_LANDSCAPE ? 'new' : sessionStorage.getItem('landscape-pick') || localStorage.getItem('landscape-ver')); } catch (e) { return q || (OPENING_LANDSCAPE ? 'new' : null); } })();
+let landscapeOld = LANDSCAPE_PICK === 'old' || (LANDSCAPE_PICK !== 'new' && (!LANDSCAPE_NEW_DEFAULT || navigator.webdriver));
 let landscapeWeb = null, landscapeWebFailed = false;
 function landscapeWebTiles() {
   const q = LANDSCAPE_Q.get('landscapeTiles'); if (q) return q;
@@ -40036,7 +40085,7 @@ function landscapeFollowWeather() {
   return result;
 }
 function landscapeWebOn() { return !!(window.railIslandLandscapeWeb && window.railIslandLandscapeWeb.active); }
-function landscapeWebWanted() { return state.basemap === 'landscape' && !LANDSCAPE_OLD && !landscapeWebFailed; }
+function landscapeWebWanted() { return state.basemap === 'landscape' && !landscapeOld && !landscapeWebFailed; }
 window.railIslandLandscapeWebWanted = landscapeWebWanted; // rail-3d.js 決定地面起伏用
 function syncLandscapeWeb() {
   const want = !!M && !!M.raw && landscapeWebWanted();
@@ -40056,7 +40105,7 @@ function syncLandscapeWeb() {
       onFail: () => { landscapeWebFailed = true; syncLandscapeWeb(); setBasemap(); },
       // 保底（?ls.auto=1 才會量）：用原本的像素比量，每格還是太久就這次退回舊地景（不降像素比）
       onSlow: () => { landscapeWebFailed = true; syncLandscapeWeb(); setBasemap(); showToast(t('這台裝置跑新地景比較吃力，已切回原本的地景'), { wrap: true }); },
-    })).catch(e => { console.warn('[地景] 新地景程式載入失敗', e); landscapeWebFailed = true; return null; });
+    })).catch(e => { console.warn('[地景] 新地景程式載入失敗', e); landscapeWebFailed = true; landscapeWeb = null; return null; });
   }
   landscapeWeb.then(lw => {
     if (!lw) return;
@@ -40102,6 +40151,27 @@ function syncBasemapChoices() {
     b.setAttribute('aria-pressed', String(b.dataset.map === selected));
     b.disabled = b.dataset.map === 'sat' && (satTokenState !== 'ready' || !onlineBasemapsAvailable());
   }
+  // 「地景版本」只在選了地景時出現；舊 App 殼（新地景沒量過）不給。亮的是畫面上實際在用的那版（跑不動自動退回時亮舊版）
+  const lvRow = document.getElementById('landscapeVerRow');
+  if (lvRow) {
+    lvRow.style.display = state.basemap === 'landscape' && LANDSCAPE_NEW_DEFAULT ? '' : 'none';
+    let lv = 'old'; try { lv = landscapeWebWanted() ? 'new' : 'old'; } catch (e) {} // 開機早期地景旗標還沒宣告（let 的 TDZ）
+    for (const b of lvRow.querySelectorAll('button')) { b.classList.toggle('on', b.dataset.lv === lv); b.setAttribute('aria-pressed', String(b.dataset.lv === lv)); }
+  }
+}
+// 設定裡切新／舊地景：當場切、不重新整理（跟跑不動自動退回走同一條 syncLandscapeWeb＋setBasemap），選擇記在 localStorage
+function chooseLandscapeVer(v) {
+  if (v !== 'new' && v !== 'old') return;
+  landscapeOld = v === 'old';
+  try { localStorage.setItem('landscape-ver', v); sessionStorage.removeItem('landscape-pick'); } catch (e) {}
+  if (v === 'new' && landscapeWebFailed) {
+    // 自動退回過（太慢）的可以自己選回來；圖磚倉連不上這類失敗則照樣用舊的並說一聲
+    if (window.railIslandLandscapeWeb?.failed) showToast(t('新地景暫時載入不了，先用原本的地景'), { wrap: true });
+    else landscapeWebFailed = false;
+  }
+  syncLandscapeWeb(); setBasemap();
+  window.railIslandIntegration?.syncAppearance();
+  if (state.ready) draw();
 }
 function chooseBasemap(kind) {
   if (!['light','dark','sat','landscape'].includes(kind)) return;
@@ -41467,6 +41537,8 @@ function setupMapTools() {
     if (!e.target.closest('#moreBody, #viewSettingsBody')) return;
     const mapBtn = e.target.closest('#msBasemapSeg button');
     if (mapBtn) { chooseBasemap(mapBtn.dataset.map); syncMoreSheet(); return; }
+    const lvBtn = e.target.closest('#msLandscapeVerSeg button');
+    if (lvBtn) { chooseLandscapeVer(lvBtn.dataset.lv); syncMoreSheet(); return; }
     const segBtn = e.target.closest('#msThemeSeg button');
     if (segBtn) { setAppearance(segBtn.dataset.v); syncMoreSheet(); return; }
     const row = e.target.closest('.ms-row'); if (!row) return;

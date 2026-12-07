@@ -8,17 +8,32 @@ export function createModelLights() {
   function update(entry) {
     const {material,source,authored}=entry;
     // 模型自己做了夜燈、又查不到固定時段的，夜燈照原樣整夜亮。
-    const level=authored && !entry.hours.length ? 1 : lightLevel(entry.hours,hour,calendar.weekday,calendar.monthlyMonday);
+    const levelOf=hours=>authored && !hours.length ? 1 : lightLevel(hours,hour,calendar.weekday,calendar.monthlyMonday);
+    // 多組地標：各組的開燈強度放進 uniform 陣列，著色器依頂點的組號乘上去。
+    if (entry.lv) {
+      for (let i=0;i<entry.lv.length;i++) entry.lv[i]=levelOf(entry.groupHours[i]);
+      if (authored) { material.emissive.copy(source.emissive); material.emissiveIntensity=source.emissiveIntensity; }
+      else material.emissiveIntensity=darkness;
+      return;
+    }
+    const level=levelOf(entry.hours);
     if (authored) {
       material.emissive.copy(source.emissive);
       material.emissiveIntensity=source.emissiveIntensity*level;
     } else material.emissiveIntensity=darkness*level;
   }
-  function bind(mesh,hours,authored=false,glass=false,stationBase=null) {
+  function bind(mesh,hours,authored=false,glass=false,stationBase=null,groupHours=null) {
     const source=mesh.material, material=source.clone();
     const compile=source.onBeforeCompile, key=source.customProgramCacheKey();
     material.onBeforeCompile=function(shader,renderer) {
       compile.call(this,shader,renderer);
+      if (groupHours) {
+        shader.uniforms.uLv={value:lv};
+        shader.vertexShader='attribute float aGrp; varying float vGrp;\n'+
+          shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n  vGrp = aGrp;');
+        shader.fragmentShader='varying float vGrp; uniform float uLv['+groupHours.length+'];\n'+
+          shader.fragmentShader.replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n  totalEmissiveRadiance *= uLv[int(vGrp+.5)];');
+      }
       if (authored) return;
       // 圖磚車站的局部 Z 朝上，廟宇是 Y 朝上。用公尺座標作牆腳投光，
       // 讓屋頂、背面和兩盞燈之間保留陰影，拉近拉遠仍落在同一處。
@@ -41,10 +56,12 @@ export function createModelLights() {
           totalEmissiveRadiance *= ${glass ? '(.27 + .68*wash)' : 'wash'} * (.09 + diffuseColor.rgb);
           }`);
     };
-    const finish=glass ? '-glass' : '';
-    material.customProgramCacheKey=()=>key+(authored ? '' : '-facade-wash'+finish+(stationBase===null ? '-y' : '-z'));
+    const finish=glass ? '-glass' : '', grpKey=groupHours ? '-grp'+groupHours.length : '';
+    material.customProgramCacheKey=()=>key+grpKey+(authored ? '' : '-facade-wash'+finish+(stationBase===null ? '-y' : '-z'));
     if (!authored) material.emissive.setRGB(...(glass ? [.62,.45,.28] : [.36,.26,.16]));
-    const entry={source,material,hours,authored};
+    const lv=groupHours ? new Float32Array(groupHours.length) : null;
+    const entry={source,material,hours,authored,lv,groupHours};
+    if (lv) material.userData.groupLevels=lv;
     mesh.material=material; originals.set(material,source); active.add(entry); update(entry);
     mesh.geometry.addEventListener('dispose',function release() {
       mesh.geometry.removeEventListener('dispose',release);
@@ -65,14 +82,22 @@ export function createModelLights() {
           groups.get(id).push(part);
         }
       } else groups.set(site.id,lod.drawGroups);
-      let result;
-      for (const [id,parts] of groups) {
-        const group=build(parts), hours=modelHours(id,site.name);
+      const ids=[...groups.keys()];
+      if (ids.length<2) {
+        const group=build(lod.drawGroups), hours=modelHours(ids[0] ?? site.id,site.name);
         for (const mesh of group.children) bind(mesh,hours,mesh.material!==solid && mesh.material!==glass,mesh.material===glass,lod.origin[2]);
-        if (!result) result=group;
-        else { result.add(...group.children.slice()); result.userData.bytes+=group.userData.bytes; }
+        return group;
       }
-      return result || build([]);
+      // 多個開燈時段組只建一次：每段帶組號，各組的開燈強度走 uniform 陣列。
+      const gm=new Map(), groupHours=ids.map(id=>modelHours(id,site.name));
+      ids.forEach((id,gi)=>{ for (const part of groups.get(id)) gm.set(part,gi); });
+      const group=build(lod.drawGroups,gm);
+      for (const mesh of group.children) {
+        const gi=mesh.userData.lgrp, authored=mesh.material!==solid && mesh.material!==glass;
+        if (gi>=0) bind(mesh,groupHours[gi],authored,false,lod.origin[2]);
+        else bind(mesh,[],authored,mesh.material===glass,lod.origin[2],groupHours);
+      }
+      return group;
     },
     original(material) { return originals.get(material) || material; },
     setTime(h,date,night) {

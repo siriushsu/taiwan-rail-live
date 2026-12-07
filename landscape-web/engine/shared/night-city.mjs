@@ -11,8 +11,8 @@ const hash2 = (x, y) => {
   const s = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
   return s - Math.floor(s);
 };
-export function lampPositions(roads, groundAt, { size = 1280, deckAt = null, mix = false, arm = 0, poleOk = null } = {}) {
-  const pos = [], seed = [], road = [], tone = [], pole = [], pool = [];
+export function lampPositions(roads, groundAt, { size = 1280, deckAt = null, mix = false, arm = 0, poleOk = null, pc = false } = {}) {
+  const pos = [], seed = [], road = [], tone = [], pole = [], pool = [], poolC = [];
   for (const r of roads || []) {
     const k = RANK[r.cls] ?? 2;
     if (k < 3 || !r.pts || r.pts.length < 2) continue;
@@ -31,9 +31,13 @@ export function lampPositions(roads, groundAt, { size = 1280, deckAt = null, mix
           const A = main ? arm : arm * 0.5, ix = uy * side, iy = -ux * side, lx = x + ix * A, ly = y + iy * A;
           pole.push(x, y, ix, iy, lift, A);
           pool.push(lx, ly);
+          if (pc) poolC.push(a[0] + ux * s, a[1] + uy * s, t0);
           pos.push(lx, groundAt(lx, ly) + lift, -ly);
         } else {
-          if (arm > 0 && typeof deck !== "number") pool.push(x, y);
+          if (arm > 0 && typeof deck !== "number") {
+            pool.push(x, y);
+            if (pc) poolC.push(a[0] + ux * s, a[1] + uy * s, t0);
+          }
           pos.push(x, h, -y);
         }
         seed.push(hash2(x * 0.37, y * 0.91));
@@ -45,7 +49,7 @@ export function lampPositions(roads, groundAt, { size = 1280, deckAt = null, mix
       s -= L;
     }
   }
-  return { pos: new Float32Array(pos), seed: new Float32Array(seed), n: seed.length, ...mix ? { road: new Float32Array(road), tone: new Float32Array(tone) } : {}, ...arm > 0 ? { pole: new Float32Array(pole), pool: new Float32Array(pool) } : {} };
+  return { pos: new Float32Array(pos), seed: new Float32Array(seed), n: seed.length, ...mix ? { road: new Float32Array(road), tone: new Float32Array(tone) } : {}, ...arm > 0 ? { pole: new Float32Array(pole), pool: new Float32Array(pool), ...pc ? { poolC: new Float32Array(poolC) } : {} } : {} };
 }
 export const lampDeck = (groundAt) => (r, x, y) => {
   let best = null;
@@ -102,8 +106,8 @@ export function poleOkOf(roads, tracks, groundAt) {
   };
 }
 const NO_PAIR = /* @__PURE__ */ new Map();
-export function tileLamps(roads, tracks, groundAt, { mix = false, arm = 0 } = {}) {
-  return lampPositions(roads, groundAt, { deckAt: lampDeck(groundAt), mix, ...arm > 0 ? { arm, poleOk: poleOkOf(roads, tracks, groundAt) } : {} });
+export function tileLamps(roads, tracks, groundAt, { mix = false, arm = 0, pc = false } = {}) {
+  return lampPositions(roads, groundAt, { deckAt: lampDeck(groundAt), mix, ...arm > 0 ? { arm, poleOk: poleOkOf(roads, tracks, groundAt) } : {}, ...pc ? { pc } : {} });
 }
 export function createLampMaterial(fogDensity, blackTex = null) {
   const mix = !!blackTex;

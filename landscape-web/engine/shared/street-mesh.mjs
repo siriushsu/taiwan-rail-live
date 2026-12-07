@@ -1,6 +1,10 @@
 import * as THREE from "../vendor/three.module.js";
 import { TW2 } from "./tw2.mjs";
+import { addCrossingPanels } from "./crossing-panels10.mjs";
+import { addFurniture, furnitureLevel } from "./street-furniture10.mjs";
 import { MOTO_COLORS } from "./street-objects.mjs";
+import { poolScale, poolShaders } from "./shade1203.mjs";
+import { LAMP_RGB_GLSL } from "./night-mix.mjs";
 function unitBox() {
   const F = [
     [[-0.5, 1, -0.5], [-0.5, 1, 0.5], [0.5, 1, 0.5], [0.5, 1, -0.5]],
@@ -20,32 +24,45 @@ function unitBox() {
   g.computeVertexNormals();
   return g;
 }
-const poolMaterial = (uNight, fogDensity) => new THREE.ShaderMaterial({
-  uniforms: { uNight, uK: { value: TW2.num("pool", 0.22) }, uFog: { value: fogDensity } },
+const poolMaterial = (uNight, fogDensity, SH = null, fogU = null) => new THREE.ShaderMaterial({
+  uniforms: { uNight, uK: { value: TW2.num("pool", 0.22) }, uFog: fogU || { value: fogDensity }, ...SH?.on.pool ? { tNightR: { value: null }, uNightRo: { value: new THREE.Vector3(0, 0, 1) }, uNightK: { value: 0 } } : {} },
   transparent: true,
   depthWrite: false,
   depthTest: true,
   blending: THREE.AdditiveBlending,
   fog: false,
-  vertexShader: `varying vec2 vQ; varying vec3 vC; varying float vF; uniform float uFog;
+  ...SH?.on.pool ? poolShaders(SH, LAMP_RGB_GLSL) : {
+    vertexShader: `varying vec2 vQ; varying vec3 vC; varying float vF; uniform float uFog;
 void main(){ vQ = uv * 2. - 1.; vC = instanceColor; vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.); float d = -mv.z; vF = exp(-d * d * uFog * uFog); gl_Position = projectionMatrix * mv; }`,
-  fragmentShader: `uniform float uNight; uniform float uK; varying vec2 vQ; varying vec3 vC; varying float vF;
+    fragmentShader: `uniform float uNight; uniform float uK; varying vec2 vQ; varying vec3 vC; varying float vF;
 void main(){ float r2 = dot(vQ, vQ); if (r2 > 1.) discard; float a = (1. - r2); a *= a;
   gl_FragColor = vec4(vC * a * uK * uNight * vF, 1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`
+  }
 });
-export function createStreet({ coarse, LIMIT, lampUniform, fogDensity, treeSlots }) {
+export function createStreet({ coarse, LIMIT, lampUniform, fogDensity, treeSlots, SH = null, fogU = null }) {
   const box = unitBox(), mat = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0.25 }), glowMat = new THREE.MeshBasicMaterial({ toneMapped: true });
-  const plane = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), poolMat = TW2.pole && lampUniform ? poolMaterial(lampUniform, fogDensity) : null;
+  const plane = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), poolMat = TW2.pole && lampUniform ? poolMaterial(lampUniform, fogDensity, SH, fogU) : null, shPool = !!(poolMat && SH?.on.pool);
   const R = { pole: TW2.num("poler", coarse ? 150 : 220), sig: TW2.num("sigr", coarse ? 220 : 320), moto: TW2.num("motor", coarse ? 100 : 130), pool: TW2.num("poolr", coarse ? 300 : 450), mt: TW2.num("mtr", coarse ? 120 : 110), mt2: TW2.num("mtr2", coarse ? 240 : 240) };
-  const st = { e: 1e12, n: 1e12, key: "", meshes: [], anchor: null };
+  const trial = TW2.busflag || TW2.stoproof || TW2.postbox || TW2.railpanel;
+  const deckMaterial = TW2.railpanel ? new THREE.MeshStandardMaterial({
+    color: 7830397,
+    roughness: 0.96,
+    side: THREE.DoubleSide,
+    // 原有道床用 -2/-6；軌間槽已從幾何挖空，板面可用較近的深度偏移，避免枕木從板底透出。
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -9
+  }) : null;
+  const st = { trialBytes: 0, deckTris: 0, boxes10: 0, e: 1e12, n: 1e12, key: "", meshes: [], anchor: null };
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
   const drop = () => {
     for (const m of st.meshes) {
       m.parent?.remove(m);
-      m.dispose();
+      if (m.isInstancedMesh) m.dispose();
+      else m.geometry.dispose();
     }
     st.meshes = [];
   };
@@ -72,13 +89,16 @@ export function createStreet({ coarse, LIMIT, lampUniform, fogDensity, treeSlots
     // tiles：ready 的圖磚；view：鏡頭目標（e, n）；每 0.25 秒呼叫一次
     update(tiles, view) {
       const e = view.e, n = view.n, ready = [...tiles].filter((t) => t.state === "ready"), Rmax = Math.max(R.pole, R.sig, R.moto, R.pool, R.mt);
-      const key = ready.map((t) => t.id + (t.near?.street ? "s" : "") + (t.poles ? "p" : "") + (t.pools ? "q" : "")).join() + "@" + LIMIT.extraR;
+      const key = ready.map((t) => t.id + (t.near?.street ? "s" : "") + (t.poles ? "p" : "") + (t.pools ? "q" : "")).join() + "@" + LIMIT.extraR + (trial ? ":" + (view.dist <= (coarse ? 215 : 285)) + ":" + (view.dist <= 215) : "");
       if (Math.hypot(e - st.e, n - st.n) < Math.min(R.pole, R.moto) / 4 && key === st.key) return false;
       const A = ready.find((t) => e >= t.e0 && e < t.e0 + 1280 && n >= t.n0 && n < t.n0 + 1280) || null;
       if (!A) return false;
       Object.assign(st, { e, n, key });
       drop();
       st.anchor = A;
+      st.boxes10 = 0;
+      st.deckTris = 0;
+      const panelPositions = [];
       const boxes = [], glow = [], pools = [], rMoto = Math.min(R.moto, LIMIT.extraR > 0 ? LIMIT.extraR : 0);
       for (const t of ready) {
         const dx = t.e0 - A.e0, dy = t.n0 - A.n0, cx = e - t.e0, cy = n - t.n0;
@@ -96,11 +116,21 @@ export function createStreet({ coarse, LIMIT, lampUniform, fogDensity, treeSlots
           }
         }
         if (poolMat && t.pools) {
-          const P = t.pools, w = 2 * TW2.num("poolw", 10);
-          for (let k = 0; k < P.length; k += 3) if (D(P[k], P[k + 1]) < R.pool) pools.push(P[k] + dx, P[k + 1] + dy, P[k + 2] + 0.38, 0, w, 1, w, 1, 0.68, 0.4);
+          const P = t.pools, w = 2 * TW2.num("poolw", 10), C = shPool ? t.poolC : null;
+          for (let k = 0; k < P.length; k += 3) if (D(P[k], P[k + 1]) < R.pool) {
+            if (shPool) {
+              const ws = w * poolScale(SH, P[k] + t.e0, P[k + 1] + t.n0);
+              pools.push(P[k] + dx, P[k + 1] + dy, P[k + 2] + 0.38, 0, ws, 1, ws, C ? C[k] + dx : P[k] + dx, C ? C[k + 1] + dy : P[k + 1] + dy, C ? C[k + 2] : 0.75);
+            } else pools.push(P[k] + dx, P[k + 1] + dy, P[k + 2] + 0.38, 0, w, 1, w, 1, 0.68, 0.4);
+          }
         }
         const S = t.near?.street;
         if (!S || !t.near.group) continue;
+        if (S.decks) {
+          const level = furnitureLevel(coarse, LIMIT.extraR);
+          addCrossingPanels(S.decks, cx, cy, dx, dy, view.dist, level ? coarse ? [0, 42, 70, 95][level] : 145 : 0, panelPositions);
+        }
+        if (S.furniture) st.boxes10 += addFurniture(S.furniture, TW2, { cx, cy, dist: view.dist, coarse, level: furnitureLevel(coarse, LIMIT.extraR) }, (x, y, z, ux, uy, w, h, l, c) => put(boxes, x + dx, y + dy, z, ux, uy, w, h, l, c));
         if (TW2.sig && S.sig) for (let k = 0; k < S.sig.length; k += 7) {
           const x = S.sig[k], y = S.sig[k + 1], z = S.sig[k + 2], fx = S.sig[k + 3], fy = S.sig[k + 4], L = S.sig[k + 5], lit = S.sig[k + 6];
           if (D(x, y) > R.sig) continue;
@@ -128,12 +158,29 @@ export function createStreet({ coarse, LIMIT, lampUniform, fogDensity, treeSlots
         }
         return m;
       };
+      if (panelPositions.length) {
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute("position", new THREE.Float32BufferAttribute(panelPositions, 3));
+        geometry.computeVertexNormals();
+        const mesh = new THREE.Mesh(geometry, deckMaterial);
+        mesh.receiveShadow = true;
+        add(mesh);
+        st.deckTris = panelPositions.length / 9;
+      }
+      st.trialBytes = st.boxes10 * 76 + panelPositions.length * 8;
       add(build(boxes, box, mat, true));
       add(build(glow, box, glowMat, false));
       const p = add(build(pools, plane, poolMat, false));
       if (p) {
         p.renderOrder = 3;
         p.castShadow = p.receiveShadow = false;
+        if (shPool) p.onBeforeRender = () => {
+          const u = poolMat.uniforms;
+          u.tNightR.value = A.nightR?.value || null;
+          if (A.nightRo) u.uNightRo.value.copy(A.nightRo.value);
+          u.uNightK.value = A.nightK?.value || 0;
+          poolMat.uniformsNeedUpdate = true;
+        };
       }
       if (TW2.mtree) {
         for (const t of ready) if (t.near?.treeMesh?.userData.mt) treeSlots(t, (x, y, k) => {
@@ -146,6 +193,7 @@ export function createStreet({ coarse, LIMIT, lampUniform, fogDensity, treeSlots
     setNight(on) {
       if (poolMat) poolMat.visible = on;
     },
-    stat: () => ({ meshes: st.meshes.length, inst: st.meshes.map((m) => m.count) })
+    trialBytes: () => st.trialBytes,
+    stat: () => ({ deckTris: st.deckTris, trialBytes: st.trialBytes, boxes10: st.boxes10, meshes: st.meshes.length, inst: st.meshes.map((m) => m.count) })
   };
 }

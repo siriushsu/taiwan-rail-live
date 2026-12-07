@@ -16,6 +16,9 @@ for(const [engine,type]of Object.entries({chromium,webkit})){
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  try{
   await page.addInitScript(()=>localStorage.setItem('trainmap-howto-seen','1'));
+  // 無視窗瀏覽器沒有 GPU，幀距常超過 60 ms，網站會中途把立體列車降回平面（還跳提示），兩個狀態的底片就不一樣（「背景相同」那項時好時壞的原因）；
+  // 先標成「這個分頁已降過」（index.html watch3dFrameBudget），量的時候不會換。跟 verify_landscape_web 第 8 項同一招。
+  await page.addInitScript(()=>sessionStorage.setItem('trainmap-3d-autodegraded','1'));
   await page.goto(base+'?g=all&scene=3d&map=landscape&t=08:00');
   // 本機沒有即時來源，state.ready 永遠不成立；只等 3D 這層就緒。M 與 state 都是詞法全域，不掛在 window 上。
   await page.waitForFunction(()=>window.railIslandPhysical?.metro&&window.railIslandIntegration?.renderer&&typeof M!=='undefined',null,{timeout:120000});

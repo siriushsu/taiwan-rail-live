@@ -1,6 +1,8 @@
 {
   "source": "landscape/web（全台地景工作區）",
-  "commit": "0bd2118aac1faafbff00ce4b96328625e832d47f",
-  "files": 41,
-  "syncedAt": "2026-11-24T08:39:17.370Z"
+  "commit": "43b0816d70967fff2dd4796728e5cf9bda22883d",
+  "webDir": "cache/combo1203/snap",
+  "webSha256": "7d1e6e4427198e412bf5754e59c24ea21716512cc8462b7bbe985437c52603bb",
+  "files": 49,
+  "syncedAt": "2026-12-04T12:37:04.645Z"
 }

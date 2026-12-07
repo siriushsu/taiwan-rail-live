@@ -289,17 +289,19 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
       // 露天段每 5 公尺取樣是為了貼地形與接結構；地下段兩者都不需要，密度照舊只是在燒 CPU。
       // 實測台北車站 z15 一次重建 28613 段、559 ms（桌面 6x 降速），幾乎全是地下段。改成 20 公尺
       // 一格：弦與真實線形的偏差在半徑 150 公尺的彎道也只有 0.33 公尺，隔著地表看不出來。
-      const length=end-start,stepM=isUnderground(path,start)?20:5,n=(terrainState.terrain||path.level)?Math.max(1,Math.ceil(length/stepM)):1;let prev=null,prevGround=null;
+      const length=end-start,stepM=isUnderground(path,start)?20:5,n=(terrainState.terrain||path.level)?Math.max(1,Math.ceil(length/stepM)):1;let prev=null,prevGround=null,prevQ=null;
       for(let k=0;k<=n;k++){if(!(++tick&15)&&performance.now()>lineDeadline)yield;const s=start+length*k/n,q=path.at(Math.min(path.length,s)).coordinate,h=railHeight(path,s),p=h===null?null:world(q,h);if(prev&&p){vertices.push(...prev,...p);
         if(terrainState.terrain||r.physical||r.drawingRanges){const draw=buriedDraw(path,s,q,h);
           if(draw==='none')hidden++;
           else{if(draw==='depth')depthN++;(draw==='xray'?buriedSegments:lineSegments).push({a:prev,b:p,color:r.displayColor||r.color,physical:!!r.physical,depth:draw==='depth'});}}}
         if(r.physical&&p&&!isUnderground(path,s)){
           const g=ground(q),gp=Number.isFinite(g)?world(q,g)[2]:null,level=path.level?.(s),scale=ml.MercatorCoordinate.fromLngLat(q).meterInMercatorCoordinateUnits()/unit;
-          if(prev&&Number.isFinite(gp)&&Number.isFinite(prevGround))structureSegments.push({a:prev,b:p,groundA:prevGround,groundB:gp,bridge:level?.kind==='bridge'&&level.offsetM>0,transition:!!level?.terrainTransition,scale});
+          if(prev&&Number.isFinite(gp)&&Number.isFinite(prevGround)){const seg={a:prev,b:p,groundA:prevGround,groundB:gp,bridge:level?.kind==='bridge'&&level.offsetM>0,transition:!!level?.terrainTransition,scale};
+            // 新地景在這裡畫了平交道鋪板：這一小段道床讓開（鋼軌留著），見 rail-structures.js 的 gap。
+            const gap=seg.bridge?null:engineGround()?.deckSpan?.(prevQ,q);if(gap)seg.gap=gap;structureSegments.push(seg);}
           prevGround=gp;
         }else prevGround=null;
-        prev=p;}
+        prev=p;prevQ=q;}
       // 橋墩放在「量化方位的投影格線」上（格距 32 公尺，格線綁世界座標，平移視角不會滑動）：雙線的兩條平行股道
       // 投影到同一條格線，橋墩才會對齊成一排，而不是各自從自己的里程原點數、兩線錯開半根。方位量化成 10° 一格，
       // 同格的平行線共用格線；轉彎換格時允許一次不規則間距，但同一股道兩根不得近於格距四成。地形未載入時不猜地面高度。
@@ -524,21 +526,25 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
       m.displayScale=sample.displayScale=scale;
     }
   }
-  // 被新地景大樓擋住的地下列車與地下軌道線（live-underground-3d 用）：深度先標成「只有大樓的像素是 1、其餘是 0」（site.js 的 'mark'），
-  // 再寫進車體深度（地面列車擋在大樓前面的地方照舊不透過去、同一列只留最前面那一面），之後畫的東西只會落在大樓擋住的地方。
+  // 被新地景大樓擋住的地下列車與地下軌道線（live-underground-3d 用）：site.js 的 'depth' 那一遍已在模板把大樓蓋到的像素記成 1，
+  // 這裡深度清掉、只寫車體深度（地面列車擋在大樓前面的地方照舊不透過去、同一列只留最前面那一面），再用模板＝1 畫，只會落在大樓擋住的地方。
   // 不透明度：被大樓擋住＝乘 UNDERGROUND_BEHIND（map.railIslandUndergroundBehind 可改，閘門與前後對照用；0＝整段藏起來）。
   // 車窗燈點、地下光暈這一遍不畫（被大樓擋住就不透光）。
+  // 這一遍只有開頭的車體深度寫深度（behindMaterial、地下軌道線都 depthWrite false），畫完深度＝「清掉＋車體」，回 true 時呼叫端不必再還原。
   const UNDERGROUND_BEHIND=.25,deepMain=new THREE.Matrix4();
-  function undergroundBehind(gl,mask){
-    const k=map.railIslandUndergroundBehind??UNDERGROUND_BEHIND;if(!(k>0))return;
-    webgl.resetState();if(!mask(gl,deepMain.elements,'mark'))return;webgl.resetState();
+  // stencilWrite 在 three 是「開模板測試」；寫入遮罩 0＝只測不改
+  const behindStencil=(m,on)=>{m.stencilWrite=on;m.stencilWriteMask=0;m.stencilFunc=THREE.EqualStencilFunc;m.stencilRef=1;};
+  function undergroundBehind(){
+    const k=map.railIslandUndergroundBehind??UNDERGROUND_BEHIND;if(!(k>0))return false;
+    webgl.resetState();webgl.clearDepth();
     camera.layers.set(2);scene.overrideMaterial=vehicleDepthMaterial;webgl.render(scene,camera);scene.overrideMaterial=null;camera.layers.set(1);
-    const swapped=[],hidden=[],lines=undergroundRails.meshes;
+    const swapped=[],hidden=[],lines=undergroundRails.meshes,stencilled=[behindMaterial,...lines.map(l=>l.material)];
     scene.traverseVisible(o=>{if(o===scene||!o.layers.isEnabled(1))return;
       if(o.isMesh&&(o.material===material||o.material===undergroundMaterial||o.material===fadingMaterial)){swapped.push(o,o.material);o.material=behindMaterial;}
       else if((o.isMesh||o.isPoints)&&!lines.includes(o)){hidden.push(o);o.visible=false;}});
-    behindK=k;undergroundRails.setBehind(k);
-    try{webgl.render(scene,camera);}finally{undergroundRails.setBehind(1);behindK=1;for(let i=0;i<swapped.length;i+=2)swapped[i].material=swapped[i+1];for(const o of hidden)o.visible=true;}
+    behindK=k;undergroundRails.setBehind(k);for(const m of stencilled)behindStencil(m,true);
+    try{webgl.render(scene,camera);}finally{for(const m of stencilled)behindStencil(m,false);undergroundRails.setBehind(1);behindK=1;for(let i=0;i<swapped.length;i+=2)swapped[i].material=swapped[i+1];for(const o of hidden)o.visible=true;}
+    return true;
   }
   // MapLibre 的遠裁切面只算到地表以下約 1%：俯角 0、拉近到 z16 以上，地下十幾公尺的板南線整列被裁掉。
   // 地下那一趟會清掉深度自己重畫，遠裁切面可以單獨往下延伸：同一條視線上距離與高低差成正比，
@@ -606,7 +612,7 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
         // DEM 在 MapLibre 本幀準備完成後才同步橋墩與車體，避免沿用前一幀地表。
         if(terrainRefreshPending&&terrainState.terrain&&frame&&!engineGround()&&Number.isFinite(terrainSample(map.getCenter().toArray()))){if(demRebuildWanted()){dirty=true;lastBuild=-Infinity;update(frame);}if(map.isSourceLoaded('terrain'))terrainRefreshPending=false;}
         alignPierGround();
-        const night=nightAmount(globalThis.railIslandSunlight?.current);ambientLight.intensity=1.9*(1-night*.7);sun.intensity=2*(1-night*.94);camera.projectionMatrix.copy(projection.fromArray(args.defaultProjectionData.mainMatrix).multiply(transform));deepenFar(deepProjection.copy(camera.projectionMatrix));updateModelScales();trainHalo.update(models,(c,h,deep)=>project(world(c,h),deep),viewW,viewH,frame?.display);structures.setVisible(map.getZoom()>=14);rails.setFade(map.railIslandDistanceFade);undergroundRails.setFade(map.railIslandDistanceFade);rails.render(viewW,viewH,routeWidth(map.getZoom()),terrainState.terrain||(map.getZoom()>=14&&frame?.routes.some(r=>r.physical||r.drawingRanges)),frame?.display?.dark,camera.projectionMatrix);webgl.resetState();camera.layers.enable(3);webgl.render(scene,camera);camera.layers.disable(3);stats.frames++;
+        const night=nightAmount(globalThis.railIslandSunlight?.current);ambientLight.intensity=1.9*(1-night*.7);sun.intensity=2*(1-night*.94);camera.projectionMatrix.copy(projection.fromArray(args.defaultProjectionData.mainMatrix).multiply(transform));deepenFar(deepProjection.copy(camera.projectionMatrix));updateModelScales();trainHalo.update(models,(c,h,deep)=>project(world(c,h),deep),viewW,viewH,frame?.display);structures.setVisible(map.getZoom()>=14&&!engineGround());rails.setFade(map.railIslandDistanceFade);undergroundRails.setFade(map.railIslandDistanceFade);rails.render(viewW,viewH,routeWidth(map.getZoom()),!engineGround()&&(terrainState.terrain||(map.getZoom()>=14&&frame?.routes.some(r=>r.physical||r.drawingRanges))),frame?.display?.dark,camera.projectionMatrix);webgl.resetState();camera.layers.enable(3);webgl.render(scene,camera);camera.layers.disable(3);stats.frames++;
         const lead=models.get(frame?.selectedVehicleId)?.cars?.[0],pad=map.getPadding();
         stats.headLockErrorPx=frame?.headLocked&&lead?Math.hypot(project(lead.position.toArray()).x-(viewW+pad.left-pad.right)/2,project(lead.position.toArray()).y-(viewH+pad.top-pad.bottom)/2):null;
       }});vehicleLayer=map.getLayer('live-vehicles-3d');
@@ -639,9 +645,11 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
       const mask=map.railIslandUndergroundMask,masked=!!mask&&(webgl.resetState(),mask(gl,deepenFar(deepMain.fromArray(args.defaultProjectionData.mainMatrix)).elements,'depth'));
       if(masked)webgl.resetState();
       undergroundRails.render(viewW,viewH,routeWidth(map.getZoom()),map.getZoom()>=14||terrainState.terrain,frame?.display?.dark);webgl.render(scene,camera);
-      if(masked){undergroundBehind(gl,mask);
-        // 深度還原成原本這一趟畫完的樣子（清掉＋車體），後面的圖層看到的跟沒有新地景時一樣
-        webgl.resetState();webgl.clearDepth();camera.layers.set(2);scene.overrideMaterial=vehicleDepthMaterial;webgl.render(scene,camera);scene.overrideMaterial=null;}
+      if(masked){
+        // 深度還原成原本這一趟畫完的樣子（清掉＋車體），後面的圖層看到的跟沒有新地景時一樣；淡影那一遍畫了就已經是這樣
+        if(!undergroundBehind()){webgl.resetState();webgl.clearDepth();camera.layers.set(2);scene.overrideMaterial=vehicleDepthMaterial;webgl.render(scene,camera);scene.overrideMaterial=null;}
+        // 模板是 'depth' 那一遍寫的，清掉交還 MapLibre
+        webgl.resetState();mask(gl,null,'release');webgl.resetState();}
       camera.layers.set(0);camera.projectionMatrix.copy(projection);
     }});undergroundLayer=map.getLayer('live-underground-3d');
     orderBuildingPasses(map);

@@ -10,6 +10,7 @@ import { placeDetail, tunnelDetail, applyPlaceBuildings, fieldMesh, templeMesh, 
 import { surfaceRoads } from "../tunnel-roads.mjs";
 import { roadRibbons } from "../road-ribbons.mjs";
 import { fixLandmarks } from "../landmark-fix.mjs";
+import { clearMoto } from "../street-clear.mjs";
 import { TW2 } from "./shared/tw2.mjs";
 import { roadMarks } from "./shared/road-marks.mjs";
 import { findJunctions } from "./shared/road-marks.mjs";
@@ -19,6 +20,7 @@ import { tileLamps } from "./shared/night-city.mjs";
 import { tw2Building, templeRoofHex, tw2Parts } from "./shared/tw2-temple.mjs";
 import { roofPlan, shedPlan, shedHex, makeFits } from "./shared/tw2-roof.mjs";
 import { inClear } from "./shared/tw2-bridge.mjs";
+import { normalizeBuildings } from "./shared/buildings-slim.mjs";
 const cache = /* @__PURE__ */ new Map(), KEEP = 24;
 let shopIndex;
 const shopIndexOf = (url, v) => shopIndex ??= jget(url.replace(/[^/]+\/$/, "") + "shopfronts-index.json", v).then((r) => r.ok ? r.json() : null).then((j) => j?.tiles ? new Set(j.tiles) : null).catch(() => null);
@@ -50,6 +52,7 @@ async function tileData(url, ph = null, vf = {}, rn = 0) {
   }
   const f0 = performance.now(), [tb, bj, sf, detail] = await Promise.all([fetchV(url + "terrain.bin", vf["terrain.bin"], rn, ph), jget(url + "buildings.json", vf.j).then((r) => r.json()), shopfrontsOf(url, vf), placeDetail(url)]);
   if (ph) ph.fetch = (ph.fetch || 0) + performance.now() - f0;
+  normalizeBuildings(bj);
   const fp0 = shopFp(bj);
   if (TW2.temple || TW2.church || TW2.otank || TW2.bclass || TW2.gov || TW2.sport || TW2.campus) {
     const gk = (v) => {
@@ -442,7 +445,10 @@ const jobs = {
     if (rdMode > 0) {
       const up = (r) => r.pts.some((p) => p[2] > 0.3), flatRoads = roads.roads.filter((r) => !up(r));
       const street = TW2.mtree || TW2.sig || TW2.moto ? await T("street", () => streetObjects(url, vf, roads.roads, flatRoads, t.buildings, groundAt)) : null;
-      return { ...street ? { street } : {}, buildings: built, fields, temples, heritage, trees: t.detail?.tunnels?.trees, roads: T("roads", () => roadRibbons(roads.roads.filter(up), groundAt, lines, farStep, rPiers, deck, pier, side, 0, roads.roads)), flat: T("roads", () => roadRibbons(flatRoads, groundAt, lines, 0, [], rdMode === 3 ? 1 : 0, 0, 0, rdMode, roads.roads, TW2.walk ? t.buildings : null, bNearOf)), h: grid.h, ms: performance.now() - t0, ph };
+      const furniture = (TW2.busflag || TW2.stoproof || TW2.postbox) && roads.street10?.map((row) => [...row, groundAt(row[1] / 10, row[2] / 10)]);
+      const decks = TW2.railpanel && roads.streetDecks;
+      const streetData = furniture?.length || decks?.length ? { ...street, ...street?.moto && furniture?.length ? { moto: clearMoto(street.moto, furniture, TW2) } : {}, furniture, decks } : street;
+      return { ...streetData ? { street: streetData } : {}, buildings: built, fields, temples, heritage, trees: t.detail?.tunnels?.trees, roads: T("roads", () => roadRibbons(roads.roads.filter(up), groundAt, lines, farStep, rPiers, deck, pier, side, 0, roads.roads)), flat: T("roads", () => roadRibbons(flatRoads, groundAt, lines, 0, [], rdMode === 3 ? 1 : 0, 0, 0, rdMode, roads.roads, TW2.walk ? t.buildings : null, bNearOf)), h: grid.h, ms: performance.now() - t0, ph };
     }
     return { buildings: built, fields, temples, heritage, trees: t.detail?.tunnels?.trees, roads: T("roads", () => roadRibbons(roads.roads, groundAt, lines, farStep, rPiers, deck, pier, side)), h: grid.h, ms: performance.now() - t0, ph };
   },

@@ -25,6 +25,15 @@ export function createLandscapeTrees({map,THREE,scene,world,clearance,getTerrain
   let timer=null,disposed=false,building=false,movedAt=0,revision=-1,dirty=true,firstDirty=performance.now();
   const stats={count:0,cap,rebuilds:0,maxBuildMs:0,maxWorkSliceMs:0,yields:0,coordinates:[],checks:0,osmCount:0,worldcoverCount:0,patches:0,broadSkipped:0,error:null};
   const layers=['landcover_wood','landscape-worldcover-wood'];
+  // 新地景把兩個林地圖層都藏起來（visibility:none）時，MapLibre 的 worker 不替藏著的圖層建 bucket，查回來一定是 0 筆；
+  // 查詢本身卻要先把螢幕四角換成地圖座標，有地形時每點一次 readPixels（GPU 同步讀回）。所以兩層都藏著、而且已載入的
+  // 圖磚索引裡也都沒有這兩層時，直接當 0 筆，跟真的去查結果相同。剛藏起來、圖磚還沒重新解析完的那一段，舊索引還留著它們，
+  // 照舊去查。MapLibre 換版讀不到這些內部欄位時也照舊查。
+  const indexed=ids=>ids.some(id=>{const tiles=map.style?.sourceCaches?.[map.getLayer(id).source]?._tiles;if(!tiles)return true;
+    for(const key in tiles){const index=tiles[key].latestFeatureIndex;if(!index?.rawTileData)continue;if(!Array.isArray(index.bucketLayerIDs)||index.bucketLayerIDs.some(names=>names.includes(id)))return true;}
+    return false;});
+  const queryWood=()=>{const ids=layers.filter(id=>map.getLayer(id));
+    return ids.length&&ids.every(id=>map.getLayoutProperty(id,'visibility')==='none')&&!indexed(ids)?[]:map.queryRenderedFeatures({layers:ids});};
   const color=new THREE.Color();
   async function rebuild(){
     if(disposed||document.hidden)return;
@@ -35,7 +44,7 @@ export function createLandscapeTrees({map,THREE,scene,world,clearance,getTerrain
     // 取樣與避讓分批讓出主執行緒；最後才一次替換 instance，不讓半成品閃動。
     const stale=()=>disposed||map.isMoving()||getTerrain()!==terrain||clearance.revision!==railRevision||map.getZoom()<14.5||Math.hypot((map.getCenter().lng-c.lng)*MX,(map.getCenter().lat-c.lat)*MY)>300;
     async function yieldWork(){measureSlice();stats.yields++;await new Promise(resolve=>setTimeout(resolve,0));sliceStart=performance.now();if(stale()){dirty=true;return false;}return true;}
-    const features=map.queryRenderedFeatures({layers:layers.filter(id=>map.getLayer(id))});
+    const features=queryWood();
     // 面積與最長邊都在門檻內才取樣。整片山林在這裡就被擋掉，後面的障礙物查詢與格點掃描一次都不跑。
     const patches=[];let broad=0;
     for(const f of features)for(const rings of f.geometry.type==='Polygon'?[f.geometry.coordinates]:f.geometry.type==='MultiPolygon'?f.geometry.coordinates:[]){

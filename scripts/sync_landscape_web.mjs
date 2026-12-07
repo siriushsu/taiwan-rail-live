@@ -7,7 +7,9 @@
 //   2. main.js 套幾處嵌進網站要的改動（PATCHES，每一處都必須剛好對到一次，對不到就整支失敗，不會默默跳過）。
 //   3. 去掉註解（esbuild 重印，不壓縮）：landscape-web/ 會跟著網站出貨並進公開快照，原始碼的註解留在工作區。
 // 對工作區只讀：不寫檔、不改 git 狀態。
-import { mkdirSync, writeFileSync, rmSync, existsSync, readFileSync } from 'node:fs';
+// 環境變數 LANDSCAPE_WEB_DIR＝<資料夾>（選用）：landscape/web 底下的檔改讀這個資料夾（例：工作區 cache/combo1203/snap，幾條線的 patch 合成、還沒提交的試併快照），
+//   其餘（landscape/proj/tm2.mjs）照舊讀 <rev>。沒設＝原本的行為。有設時 SOURCE.json 多記 webDir 與這批檔的雜湊（webSha256），記得住是哪一份快照。
+import { mkdirSync, writeFileSync, rmSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
@@ -20,10 +22,13 @@ const [W, REV] = process.argv.slice(2);
 if (!W || !REV) { console.error('用法：node scripts/sync_landscape_web.mjs <工作區路徑> <rev>（rev 照地景主線換版通知）'); process.exit(2); }
 const git = (...a) => execFileSync('git', ['-C', W, ...a], { maxBuffer: 1 << 28 });
 const sha = git('rev-parse', REV).toString().trim();
-const ls = dir => git('ls-tree', '--name-only', sha, dir + '/').toString().split('\n').filter(Boolean);
-const show = p => git('show', `${sha}:${p}`);
+const WEB = 'landscape/web', WEB_DIR = process.env.LANDSCAPE_WEB_DIR ? path.resolve(process.env.LANDSCAPE_WEB_DIR) : null;
+if (WEB_DIR && !existsSync(path.join(WEB_DIR, 'main.js'))) { console.error(`LANDSCAPE_WEB_DIR 底下沒有 main.js：${WEB_DIR}`); process.exit(2); }
+const inWeb = p => WEB_DIR && (p === WEB || p.startsWith(WEB + '/'));
+const ls = dir => inWeb(dir) ? readdirSync(path.join(WEB_DIR, dir.slice(WEB.length + 1)), { withFileTypes: true }).filter(d => d.isFile()).map(d => `${dir}/${d.name}`).sort()
+  : git('ls-tree', '--name-only', sha, dir + '/').toString().split('\n').filter(Boolean);
+const show = p => inWeb(p) ? readFileSync(path.join(WEB_DIR, p.slice(WEB.length + 1))) : git('show', `${sha}:${p}`);
 
-const WEB = 'landscape/web';
 const FILES = [
   ...['main.js', 'tile.worker.js', 'buildings.worker.js', 'tw-facade.js', 'kit-building-appearance.js', 'kit-city-atlas.js'].map(f => [`${WEB}/${f}`, f]),
   ...ls(`${WEB}/shared`).filter(p => p.endsWith('.mjs')).map(p => [p, p.slice(WEB.length + 1)]),
@@ -34,6 +39,7 @@ const FILES = [
 ];
 
 // main.js 嵌進網站的改動。H＝landscape-web/host.js 掛在 globalThis 的那一份（網址參數、DOM、畫布大小、鏡頭、每格由網站驅動）。
+const ENV_KEEP = show(`${WEB}/main.js`).toString('utf8').includes('const envKeep = ');   // 來源自己就有跟車不重編的常駐 material
 const PATCHES = [
   ['params = new URLSearchParams(location.search);', 'params = H.params;'],
   ['const coarse = matchMedia', 'const H = globalThis.__LANDSCAPE_HOST__, coarse = matchMedia'],
@@ -49,6 +55,13 @@ const PATCHES = [
   ["addEventListener('resize', () => {", 'H.onResize(() => {'],
   ['  requestAnimationFrame(frame);\n}\nrequestAnimationFrame(frame);',
     '}\nH.ready({ weatherBudget: weatherBudget(LIMIT), get night() { return night; }, frame, view, applyView, schedule, setTime, groundAt, origin, camera, renderer, scene, pending, tiles, fars, index, TILE_M, hsCasters, hsKey, get pixelRatio() { return pixelRatio; } });'],
+  ...(ENV_KEEP ? [] : [
+    // 跟工作區 cache/shaderchurn1203/shader-churn.patch 同一份改動（上游還沒採用）：three 的 pmrem.fromScene 每次新建一個 'PMREM.Background' 畫完就 dispose，
+    // 它的 program 每次 updateEnv 都被刪掉重編（跟車遇到霧時網站每 350 ms 叫一次 setTime）。envScene 放一個同設定、不畫三角形的常駐 material 讓 program 留著，環境貼圖逐位元不變。
+    // 來源已經有 envKeep（上游採用了、或 LANDSCAPE_WEB_DIR 指的快照已含 shader-churn.patch，例 combo1203）就不套這條（ENV_KEEP 那行判斷），不然重複宣告、esbuild 整支失敗。
+    ['const pmrem = new THREE.PMREMGenerator(renderer); let envRT = null;',
+      "const pmrem = new THREE.PMREMGenerator(renderer); let envRT = null;\nconst envKeep = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial({ name: 'PMREM.Background', side: THREE.BackSide, depthWrite: false, depthTest: false }));\nenvKeep.geometry.setDrawRange(0, 0); envKeep.frustumCulled = false; envScene.add(envKeep);"],
+  ]),
 ];
 // 全檔取代：視窗大小改成畫布大小（原型的畫布佔滿視窗；嵌進網站後是地圖容器的大小）
 const REPLACE_ALL = [[/\binnerWidth\b/g, 'H.w()', 6], [/\binnerHeight\b/g, 'H.h()', 7]];
@@ -70,11 +83,13 @@ function patchMain(src) {
 // 網站道路使用 road-ribbons.mjs。上游修改道路時先比對兩邊，避免同步時覆寫新的畫法。
 // 雜湊鎖的是 T7 4d2b666 的 roadRibbons（到 streetObjects 之前）；這一版的標線、T 型墩、護欄兩段、跨水的橋（rbrg）已經搬進 road-ribbons.mjs。
 function patchRoads(src) {
-  const from = src.indexOf('function roadRibbons('), to = src.indexOf('async function streetObjects(', from);
-  if (from < 0 || to < from || createHash('sha256').update(src.slice(from, to)).digest('hex') !==
+  const at = src.indexOf('function roadRibbons('), to = src.indexOf('async function streetObjects(', at);
+  if (at < 0 || to < at || createHash('sha256').update(src.slice(at, to)).digest('hex') !==
       '128083dd4b2849b0c2678e7c6796b455bbcf2d8cc63507896cd5dcf72d17d0df') {
     throw Error('上游道路網格已變動，請比對網站的 road-ribbons.mjs');
   }
+  // T7 f9b3907 起 roadRibbons 前面多 export（給烘焙工具 import）：連同 export 一起切掉，網站照舊從 road-ribbons.mjs 匯入
+  const from = src.slice(at - 7, at) === 'export ' ? at - 7 : at;
   const withoutRibbons = src.slice(0, from) + src.slice(to);
   const replacements = [
     ["import { edgeRuns, edgeKeep, keepSpans } from './shared/deck-lines.mjs';", "import { roadRibbons } from '../road-ribbons.mjs';"],
@@ -135,8 +150,8 @@ const placesWorker = [
   ["const built = T('build'", "const fields = fieldMesh(t.detail, groundAt), temples=templeMesh(t.detail,groundAt),heritage=reviewedTempleMeshes(t.detail,groundAt); const built = T('build'"],
 ];
 // near 的兩種路面模式都要帶回運動場。
-// T7 f222a01 起平面路那個出口前面多了 street（tw2 道路線第二包），兩個出口各對一次。
-const NEAR_OUT = ['return { buildings: built, roads:', 'return { ...(street ? { street } : {}), buildings: built, roads:'];
+// T7 f222a01 起平面路那個出口前面多了 street（tw2 道路線第二包），f9b3907 起改成 streetData（多帶街景四項的 furniture、decks），兩個出口各對一次。
+const NEAR_OUT = ['return { buildings: built, roads:', 'return { ...(streetData ? { street: streetData } : {}), buildings: built, roads:'];
 const placeJob = src => {
   if (NEAR_OUT.some(o => src.split(o).length !== 2)) throw Error('近景建物出口變更');
   const shop = src.includes('shopfrontsOf(url, vf)])') ? 'shopfrontsOf(url, vf)' : 'shopfrontsOf(url)';
@@ -167,6 +182,12 @@ const patchLandmarksTile = src => hook(src, 'tile.worker.js', [
   ["import { roadRibbons } from '../road-ribbons.mjs';", "import { roadRibbons } from '../road-ribbons.mjs';\nimport { fixLandmarks } from '../landmark-fix.mjs';"],
   ['await aeroDropBuildings(url, bj', 'fixLandmarks(bj); await aeroDropBuildings(url, bj'],
 ]);
+// 街景四項的站牌、候車亭、郵筒有來源，網站多畫的推估路邊機車（App 沒有）跟它們重疊時拿掉機車（street-clear.mjs）
+const patchStreetClear = src => hook(src, 'tile.worker.js', [
+  ["import { fixLandmarks } from '../landmark-fix.mjs';", "import { fixLandmarks } from '../landmark-fix.mjs';\nimport { clearMoto } from '../street-clear.mjs';"],
+  ['const streetData = furniture?.length || decks?.length ? { ...street, furniture, decks } : street;',
+    'const streetData = furniture?.length || decks?.length ? { ...street, ...(street?.moto && furniture?.length ? { moto: clearMoto(street.moto, furniture, TW2) } : {}), furniture, decks } : street;'],
+]);
 const patchLandmarksBuildings = src => hook(src, 'buildings.worker.js', [
   ["import { cvsCode } from './shared/cvs-look.mjs';", "import { cvsCode } from './shared/cvs-look.mjs';\nimport { LANDMARK_TYPES, buildLandmark } from '../landmark-fix.mjs';"],
   ['function buildOne(b) {', 'function buildOne(b) {\n    if (LANDMARK_TYPES.has(b.type)) return buildLandmark(b, { quad, tri, box, vert, rgb, shade, THREE, Z4, WHITE, P_DECK, P_TILE, P_PLAIN });'],
@@ -179,15 +200,31 @@ const dropRoundNotes = src => {
   if (n < 1) throw Error('shared/tw2.mjs 對不到「// 第 N 輪（…）」註解，上游改寫法了要重看');
   return src.replace(re, '$1');
 };
-const patchTw2 = src => dropRoundNotes(hook(src, 'shared/tw2.mjs', [
+// 街景試作項（street-furniture10.mjs 的 trialNames）上游預設不開；網站只把已烘進 R2 圖磚、App 也在畫的這四項加進預設，
+// 之後 trialNames 再多的試作項照上游預設關著。要再加一項就改這份清單。
+const STREET_ADOPTED = ['railpanel', 'busflag', 'stoproof', 'postbox'];
+const adoptStreet = src => {
+  const names = show(WEB + '/shared/street-furniture10.mjs').toString('utf8');
+  for (const k of STREET_ADOPTED) if (!new RegExp(`\\b${k}:`).test(names)) throw Error(`street-furniture10.mjs 的 trialNames 沒有 ${k}，上游改名了要重看`);
+  return hook(src, 'shared/tw2.mjs', [
+    ["export const TW2_ADOPTED = TW2_ALL.filter(k => k !== 'mtree' && !Object.hasOwn(trialNames, k));",
+      `export const TW2_ADOPTED = TW2_ALL.filter(k => k !== 'mtree' && (!Object.hasOwn(trialNames, k) || ${JSON.stringify(STREET_ADOPTED)}.includes(k)));`],
+  ]);
+};
+// 河床接縫甲方案（T7 combo1203 起 fx3.mjs 的 RBT，網址 rbt=1 才開）：跟 tw2 一樣改讀網站交給 engine 的參數（?ls.rbt=1）。來源沒有 rbt 開關（T7 landscape/web 還沒採用）就原樣不動
+const patchFx3Rbt = src => !src.includes("get('rbt')") ? src : hook(src, 'shared/fx3.mjs', [
+  ["const RBT = new URLSearchParams(globalThis.location?.search || '').get('rbt') === '1';",
+    "const RBT = new URLSearchParams(globalThis.__LANDSCAPE_HOST__ ? '?' + globalThis.__LANDSCAPE_HOST__.params : globalThis.location?.search || '').get('rbt') === '1';"],
+]);
+const patchTw2 = src => dropRoundNotes(adoptStreet(hook(src, 'shared/tw2.mjs', [
   ["export const TW2 = parseTw2(globalThis.location?.search || '');", "export const TW2 = parseTw2(globalThis.__LANDSCAPE_HOST__ ? '?' + globalThis.__LANDSCAPE_HOST__.params : globalThis.location?.search || '');"],
-]));
+])));
 const patched = new Map([
-  ['shared/fx3.mjs',patchLand(show(WEB+'/shared/fx3.mjs').toString('utf8'))],
+  ['shared/fx3.mjs', patchFx3Rbt(patchLand(show(WEB + '/shared/fx3.mjs').toString('utf8')))],
   ['shared/tw2.mjs', patchTw2(show(WEB + '/shared/tw2.mjs').toString('utf8'))],
   ['buildings.worker.js', patchLandmarksBuildings(patchPlaces(show(WEB + '/buildings.worker.js').toString('utf8'), placesFacades))],
   ['main.js', "import { presidentialFacade } from '../presidential-facade.mjs';\nimport { createModelLights } from '../model-lights.mjs';\nimport { modelHours } from '../../rail-3d/environment/model-hours.js';\nimport { shadeRainGround, shadeRainRail, shadeRainSky, weatherBudget } from '../follow-rain.mjs';\nimport { patchNightTexture } from '../night-tunnels.mjs';\nimport { tunnelDetail } from '../places.mjs';\nimport { surfaceRoads, withTunnelTrees } from '../tunnel-roads.mjs';\n" + patchPlaces(patchMain(show(WEB + '/main.js').toString('utf8')), placesMain)],
-  ['tile.worker.js', placeJob(patchLandmarksTile(patchRoads(show(WEB + '/tile.worker.js').toString('utf8'))))],
+  ['tile.worker.js', placeJob(patchStreetClear(patchLandmarksTile(patchRoads(show(WEB + '/tile.worker.js').toString('utf8')))))],
 ]);
 if (existsSync(OUT)) rmSync(OUT, { recursive: true });
 let bytesIn = 0, bytesOut = 0;
@@ -210,6 +247,7 @@ for (const [, to] of FILES) {
     if (!existsSync(path.resolve(path.dirname(file), spec))) missing.push(`${to} → ${spec}`);
 }
 if (missing.length) throw Error('engine 有 import 指到沒同步的檔（加進 FILES，或在 PATCHES 換成 host-stubs.js 的替身）：\n' + missing.join('\n'));
-const stamp = { source: 'landscape/web（全台地景工作區）', commit: sha, files: FILES.length, syncedAt: new Date().toISOString() };
+const webHash = WEB_DIR ? FILES.filter(([from]) => inWeb(from)).reduce((h, [from]) => h.update(from + '\0').update(show(from)), createHash('sha256')).digest('hex') : null;
+const stamp = { source: 'landscape/web（全台地景工作區）', commit: sha, ...(WEB_DIR ? { webDir: path.relative(W, WEB_DIR), webSha256: webHash } : {}), files: FILES.length, syncedAt: new Date().toISOString() };
 writeFileSync(path.join(OUT, 'SOURCE.json'), JSON.stringify(stamp, null, 2) + '\n');
-console.log(`landscape-web/engine：${FILES.length} 個檔，來源 ${sha.slice(0, 7)}，${(bytesIn / 1024).toFixed(0)} KB → ${(bytesOut / 1024).toFixed(0)} KB`);
+console.log(`landscape-web/engine：${FILES.length} 個檔，來源 ${WEB_DIR ? WEB_DIR + `（${webHash.slice(0, 12)}）＋ ` : ''}${sha.slice(0, 7)}，${(bytesIn / 1024).toFixed(0)} KB → ${(bytesOut / 1024).toFixed(0)} KB`);

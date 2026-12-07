@@ -37,6 +37,16 @@ export function guidePadding(map){
 
 export function createPlaceGuide({getRenderer,ensure3D,getRoutes,unlock,onSelect,onView,closePanels,toast,translate=s=>s}){
   let request=0,current=null;
+  function followGround(map,center,lift,ticket){
+    let own=false;
+    const stop=()=>{map.off('render',check);map.off('movestart',moved);};
+    const moved=()=>{if(!own)stop();};
+    const check=()=>{if(ticket!==request||map.getCenterClampedToGround()){stop();return;}
+      if(map.isMoving())return;
+      const g=map.queryTerrainElevation(center);
+      if(Number.isFinite(g)&&Math.abs(g+lift-map.getCenterElevation())>1){own=true;try{map.jumpTo({elevation:g+lift});}finally{own=false;}}};
+    map.on('render',check);map.on('movestart',moved);
+  }
   async function fly(place,custom=false){
     const ticket=++request;onSelect(place.key);unlock();
     try{
@@ -61,6 +71,9 @@ export function createPlaceGuide({getRenderer,ensure3D,getRoutes,unlock,onSelect
       // 出發時目的地只有粗的地形（山頂會被抹平幾百公尺）；抵達後用已載入的地形重算一次中心高程。
       const arrived=completed&&ticket===request&&elevation!==undefined&&map.queryTerrainElevation(place.center);
       if(Number.isFinite(arrived)&&Math.abs(arrived+d.height*.4-map.getCenterElevation())>1)map.jumpTo({elevation:arrived+d.height*.4});
+      // 更細的地形常在落地後才到（12-05 阿里山：本機 1.5～3 秒、慢速 4G 33 秒，地面 2188→2216 m，中心就停在地下 18 m）；
+      // 之後每畫一幀再對一次，直到地圖下一次被移動（使用者手勢或跟車等程式移動，自己這次對齊不算）、換下一個目的地或交回逐幀貼地。
+      if(Number.isFinite(arrived))followGround(map,place.center,d.height*.4,ticket);
       if(ticket===request)current.status=completed?'ready':'cancelled';
       return completed;
     }catch(e){if(ticket===request)toast(translate(e.message||'暫時無法前往，請再試一次'));return false;}

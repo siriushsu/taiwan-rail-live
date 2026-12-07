@@ -182,7 +182,8 @@ export function fx3FacadePatch(sh, F) {
       if (bal) { float inB = step(.05, cu) * step(cu, .95), rail = 1. - smoothstep(1.05 - px, 1.05 + px, dz), solid = step(.45, twH3(vec3(j, k + 3., seed + 9.)));
         float rec = inB * (1. - rail) * step(.16, dz);
         col *= 1. - rec * fdB * nit * mix(.62, .4, smoothstep(.2, fh, dz));   // 凹進去，越靠天花板越暗
-        float bars = step(.55, fract(cu * bw / .13)) * fdA;   // 欄杆
+        float bx = cu * bw / .13, bq = max(fwidth(bx), 1e-4); vec2 rbE = bx + vec2(-.5, .5) * bq, rbI = floor(rbE) * .45 + max(fract(rbE) - .55, 0.);   // 欄杆：把每個像素涵蓋的那段欄杆平均（step(.55, fract) 的積分），不是直接淡掉
+        float bars = mix(.45, (rbI.y - rbI.x) / bq, 1. - smoothstep(.35, .55, bq)) * fdA;   // 一條不到約 2.9 像素才開始退成平均 .45、1.8 像素以下全平均
         vec3 rc = solid > .5 ? base * 1.06 + .02 : mix(col * .45, vec3(.32, .33, .33), bars);
         col = mix(col, rc, rail * inB * step(.16, dz) * fdB); col = mix(col, base * 1.15 + .03, (1. - smoothstep(.06, .06 + px, abs(dz - 1.05))) * inB * fdA);
         glass *= 1. - rail * inB; glass *= 1. - .3 * rec; }
@@ -239,6 +240,10 @@ export function fx3GroundPatch(sh, F) {
       land = mix(land, cls, .38 * nr3 * (1. - clamp(foot * 1.5, 0., 1.))${F.land ? " * (1. - landW)" : ""});   // 第 119 包：有地面分類圖的地方不再照影像猜
       land = mix(land, swC, walk * nr3);
     } }
+  // 陡坡岩壁紋（斜率 1204）：影像在陡坡上被拉成直紋、main.js 改取糊 mip 之後沒有細節；用世界座標（沿坡面的水平方向、高度）的雜訊補層狀岩紋，不看影像所以不被拉長；距離淡出
+  if (stp > .02) { vec2 asp = normalize(gnS.xz + vec2(1e-5)), tg = vec2(-asp.y, asp.x); float tt = dot(vW.xz, tg), fdS = 1. - smoothstep(400., 2200., dist);
+    float st = gN(vec2(tt / 9., vW.y / 3.2)).x * .5 + gN(vec2(tt / 3.1, vW.y / 1.1)).x * .3 + gN(vec2(tt / 29., vW.y / 11.)).x * .2;
+    land *= 1. + stp * fdS * (st - .5) * 1.1; }
   ${a}`);
   sh.fragmentShader = s;
 }
@@ -277,7 +282,8 @@ export const LAND_CLASSES = [
   "greenhouse",
   "institution",
   "pitchClay",
-  "riverbed"
+  "riverbed",
+  "gravel"
 ];
 const LC = Object.fromEntries(LAND_CLASSES.map((k, i) => [k, i.toFixed(1)]));
 export function fx3LandPatch(sh, F) {
@@ -287,7 +293,7 @@ export function fx3LandPatch(sh, F) {
     if (!s.includes(a)) throw Error("第 119 包地面對不上：" + a.slice(0, 50));
     s = s.replace(a, b);
   };
-  need("uniform sampler2D tSat;", "uniform sampler2D tLand; uniform float uLandOn; uniform float uLandV; uniform sampler2D tSat;");
+  need("uniform sampler2D tSat;", "uniform sampler2D tLand; uniform float uLandOn; uniform float uLandV; uniform vec4 uOpen; uniform sampler2D tSat;");
   need("vec2 gRot(vec2 p, float a){ float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }", `vec2 gRot(vec2 p, float a){ float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
 // 第 119 包：地面分類
 float lS(float c, vec4 cs, vec4 ds, vec4 ws){ vec4 m = 1. - step(.5, abs(cs - c)); return dot(ws, mix(-ds, ds, m)); }
@@ -296,6 +302,8 @@ float lLine(float x, float w, float px){ float h = max(w, px) * .5; return (1. -
 // 週期線：沿 x 每 per 公尺一條
 float lGrid(float x, float per, float w, float px){ return lLine((fract(x / per + .5) - .5) * per, w, px) * (1. - smoothstep(per * .25, per * .6, px)); }
 float lNat(float c){ return c > ${LC.forest} - .5 && c < ${LC.shrub} + .5 || c > ${LC.barren} - .5 && c < ${LC.wetland} + .5 || c > ${LC.rock} - .5 && c < ${LC.rock} + .5 ? 1. : 0.; }
+// 近景外緣淡出（seam1204）：自然地表＋農地、果園、草地；外面的遠景塊沒有這些分類的畫法，影像是糊的、平的
+float lOpn(float c){ return lNat(c) > .5 || c > ${LC.farmland} - .5 && c < ${LC.orchard} + .5 || c > ${LC.grass} - .5 && c < ${LC.grass} + .5 ? 1. : 0.; }
 float lLum(vec3 c){ return dot(c, vec3(.3, .59, .11)); }
 // 低頻影像色調：保留色相與一點亮度差（k＝跟影像走多少）
 vec3 lTint(vec3 base, vec3 satL, float k){ float l = max(lLum(satL), .004); vec3 ch = clamp(satL / l, vec3(.4), vec3(2.2)); return base * mix(vec3(1.), ch, k) * mix(1., clamp(l / .055, .7, 1.4), k * .6); }
@@ -358,7 +366,7 @@ vec3 lCol(float c, float s, float ang, float rn, vec2 P, float px, vec3 satL, ve
         float fy = floor(Q.y / 30.), fh = gH(vec2(fy, 41.7 + rn * 8.)), flx = 60. + 50. * fh; vec2 fid = vec2(floor((Q.x + fh * 97.) / flx), fy); float pr = gH(fid * 1.37 + rn * 11.3);
         vec3 tv = pr < .16 ? vec3(1.42, 1.13, .9) : pr < .3 ? vec3(.8, .9, .97) : pr < .52 ? vec3(1.16, 1.1, .8) : pr < .78 ? vec3(.84, .95, .8) : vec3(1.);
         g *= mix(vec3(1.), tv * (.92 + .16 * gH(fid + 5.1)), .75 * (1. - smoothstep(12., 30., px))); } }   // 田跟田之間的色差留著（影像 10 m 對 30×70 m 的田夠細）；影像裡太亮的白塊（溫室、雲、裸地反光）壓回作物的亮度
-    else { vec2 q = fract(Q / 4.) - .5; float tr = 1. - smoothstep(.3, .36 + px / 4., length(q)); g = mix(g * vec3(1.1, 1., .85), vec3(.025, .05, .018), tr * (1. - smoothstep(.6, 2.5, px))); }
+    else { vec2 q = fract(Q / 4.) - .5; float tr = 1. - smoothstep(.3, .36 + px / 4., length(q)); g = mix(g * vec3(1.1, 1., .85), vec3(.025, .05, .018), mix(.3 * (1. - smoothstep(1.14, 2.5, px)), tr, 1. - smoothstep(.4, 1.14, px))); }   // 疊紋 1204：4 m 一株，週期約 3.5 個像素（px 1.14）以前退成平均覆蓋率（.3），不留到 Nyquist 附近折成網點
     return g; }
   if (c > ${LC.aquaculture} - .5 && c < ${LC.aquaculture} + .5) { vec3 g = mix(vec3(.02, .045, .04), satL * .7, .3) * (uLandV > 1.5 ? mix(vec3(.8, .9, .85), vec3(1.15, 1.12, 1.), rn) : vec3(1.)); return mix(g, lTint(vec3(.12, .1, .07), satL, .3), 1. - smoothstep(1.5 - px, 1.5 + px, s)); }
   if (c > ${LC.cemetery} - .5 && c < ${LC.cemetery} + .5) return land;
@@ -369,10 +377,10 @@ vec3 lCol(float c, float s, float ang, float rn, vec2 P, float px, vec3 satL, ve
     vec3 g = vec3(.25) * mix(vec3(1.), clamp(satL / max(lLum(satL), .004), vec3(.4), vec3(2.2)), .75) * clamp(lLum(land) / .42, .5, 1.35) * (1. + .15 * ((gN(P / .3).x - .5) * fdF + (n2 - .5))); return mix(g, land, .35); }   // 沙灘、礫石灘：顏色跟影像走（花蓮的礫石灘是灰的、西部沙灘偏黃）
   if (c > ${LC.wetland} - .5 && c < ${LC.wetland} + .5) { vec3 g = lTint(vec3(.04, .065, .035), satL, .5) * (1. + .3 * mott); return mix(g, vec3(.02, .035, .035), smoothstep(.62, .66, gN(P / 6.).x) * .7); }
 ${TW2.soil ? `  if (c > ${LC.construction} - .5 && c < ${LC.construction} + .5) {   // 試作 tw2 soil：OSM 的「施工中」多半是重劃區、園區的範圍，不是整片裸土。底色調淡，一半跟著影像走；影像是綠的地方畫成草
-    vec3 g = lTint(vec3(${TW2.num("soilr", 0.2).toFixed(3)}, ${TW2.num("soilg", 0.17).toFixed(3)}, ${TW2.num("soilb", 0.13).toFixed(3)}), satL, .75) * (1. + .25 * ((gN(P / .9).x - .5) * fdF + (n2 - .5) * .8)) * (1. - .15 * lGrid(gRot(P, .4).x, 2.3, .4, px) * step(.55, n3));
+    vec3 g = lTint(vec3(${TW2.num("soilr", 0.2).toFixed(3)}, ${TW2.num("soilg", 0.17).toFixed(3)}, ${TW2.num("soilb", 0.13).toFixed(3)}), satL, .75) * (1. + .25 * ((gN(P / .9).x - .5) * fdF + (n2 - .5) * .8)) * (1. - .15 * lGrid(gRot(P, .4).x, 2.3, .4, px) * (1. - smoothstep(.2, .66, px)) * step(.55, n3));
     g = mix(g, land * clamp(lLum(g) * 1.2 / max(lLum(land), 1e-3), .5, 1.3), ${TW2.num("soilk", 0.5).toFixed(2)});
     return mix(g, lawn, smoothstep(.5, .6, veg + (n2 - .5) * .3) * .8); }
-` : `  if (c > ${LC.construction} - .5 && c < ${LC.construction} + .5) return lTint(vec3(.15, .115, .08), satL, .3) * (1. + .25 * ((gN(P / .9).x - .5) * fdF + (n2 - .5) * .8)) * (1. - .15 * lGrid(gRot(P, .4).x, 2.3, .4, px) * step(.55, n3));
+` : `  if (c > ${LC.construction} - .5 && c < ${LC.construction} + .5) return lTint(vec3(.15, .115, .08), satL, .3) * (1. + .25 * ((gN(P / .9).x - .5) * fdF + (n2 - .5) * .8)) * (1. - .15 * lGrid(gRot(P, .4).x, 2.3, .4, px) * (1. - smoothstep(.2, .66, px)) * step(.55, n3));
 `}  if (c > ${LC.plaza} - .5 && c < ${LC.plaza} + .5) { vec2 cell = floor(Q / .6); return lTint(vec3(.23, .22, .2), satL, .2) * (.9 + .15 * gH(cell) * fdF + .1 * (n3 - .5)) * (1. - .25 * max(lGrid(Q.x, .6, .02, px), lGrid(Q.y, .6, .02, px))); }
   if (c > ${LC.parking} - .5 && c < ${LC.parking} + .5) {   // 停車場：柏油＋白色停車格（5 m 深、2.5 m 寬，兩排夾 6 m 車道）
     vec3 g = vec3(.065, .065, .07) * (1. + .12 * mott);
@@ -384,6 +392,16 @@ ${TW2.soil ? `  if (c > ${LC.construction} - .5 && c < ${LC.construction} + .5) 
     vec3 g = lTint(vec3(.17, .165, .155), satL, .25) * (.75 + .5 * cob);
     vec3 w = vec3(.035, .075, .08) * (.85 + .3 * gN(P / 2.3 + 3.).x) + vec3(.25) * smoothstep(.75, .9, gN(P / .8).x) * fdF * .5;
     return mix(mix(g, w, smoothstep(4.5, 5.5, s)), land, veg * .6); }
+  if (c > ${LC.gravel} - .5 && c < ${LC.gravel} + .5) {   // 圖磚資料修正 1203：寬的礫石灘（bake/riverbed.mjs 把「影像上是乾的」河道改回陸地）。卵石紋同 riverbed，底色在影像低頻亮（亮白礫石）時改成影像色（色相減半），
+    //   跟遠景塊（不讀 land.png、畫影像）接得起來；影像暗時仍是卵石灰。門檻試作見 docs/lanes/A-handoff-seam-1203.md。窄河（riverbed）不動：它常穿過畫得比影像暗的沙洲（sand），跟著影像會變成一條白線
+    float cob = gN(P / .45).x * fdF * .5 + gN(P / 1.6).x * fdM * .35 + n2 * .3;
+    // 近景／遠景交界 1204：uOpen＝這格西、東、南、北的鄰格沒有近景格（1＝沒有），那一邊的外面是遠景塊（平滑的 20 m 影像）。離那一邊 160 m 內，卵石紋淡出成平均值、
+    //   底色的色相從減半回到完整（跟遠景塊的影像同色相；交界不再是紋理與色相一刀切）。有鄰格的邊 uOpen＝0，不動；圖磚內部跟 m84c 一樣。0 次取樣，約 15 個算術
+    float eo = 9999.; if (uOpen.x > .5) eo = min(eo, vL.x); if (uOpen.y > .5) eo = min(eo, 1280. - vL.x); if (uOpen.z > .5) eo = min(eo, vL.y); if (uOpen.w > .5) eo = min(eo, 1280. - vL.y);
+    float of = smoothstep(0., 160., eo);
+    cob = mix(.5 * (fdF * .5 + fdM * .35 + .3), cob, of);
+    vec3 g = mix(lTint(vec3(.17, .165, .155), satL, .25), mix(vec3(lLum(satL)), satL, mix(1., .5, of)), smoothstep(.1, .25, lLum(satL))) * (.75 + .5 * cob);
+    return mix(g, land, veg * .6); }
   if (c > ${LC.rock} - .5 && c < ${LC.rock} + .5) return mix(lTint(vec3(.16, .155, .145), satL, .5) * (1. + .3 * mott), land, .45);
   if (c > ${LC.greenhouse} - .5 && c < ${LC.greenhouse} + .5) return vec3(.32, .34, .34) * (1. - .2 * lGrid(Q.y, 3.2, .25, px));
   // 街廓（住宅、商業、工業、機關、學校、軍事、ESA 的都市）：柏油與水泥鋪面拼成一塊一塊，接縫；影像很綠的地方是植栽（邊界用雜訊切開，不是糊的）
@@ -426,6 +444,9 @@ ${TW2.soil ? `  if (c > ${LC.construction} - .5 && c < ${LC.construction} + .5) 
     //   沒標沙灘的岸邊多是礫石、礁岩、消波塊——不綠的地方收成同亮度的偏灰礫石色（石城—大里）。沙灘照影像（lCol 的 sand）。
     if (k1 && abs(c1 - ${LC.sand}) > .5) lc = mix(lc, vec3(lLum(lc)) * vec3(1.03, 1., .94), smoothstep(-32., -14., sd) * (1. - veg) * .8);
     landW = (1. - smoothstep(4500., 7000., dist)) * (k1 || (tb < .999 && k2) ? 1. : 0.);
+    // 近景／遠景交界 1204：沒有鄰格的那一邊 240 m 內，自然地表（樹林、灌叢、裸地、岩、濕地）的分類底色淡出回影像畫法（外面的遠景塊就是影像畫法），不再在圖磚邊一刀切
+    { float eoN = 9999.; if (uOpen.x > .5) eoN = min(eoN, vL.x); if (uOpen.y > .5) eoN = min(eoN, 1280. - vL.x); if (uOpen.z > .5) eoN = min(eoN, vL.y); if (uOpen.w > .5) eoN = min(eoN, 1280. - vL.y);
+      landW *= mix(1., smoothstep(0., 240., eoN), min(1., lOpn(c1) + lOpn(c2))); }
     land = mix(land, lc, landW);
   }
   vec3 pave = `);

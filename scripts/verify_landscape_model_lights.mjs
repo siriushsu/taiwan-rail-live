@@ -113,7 +113,7 @@ for(const [name,engine] of Object.entries({chromium,webkit})){
     await page.evaluate(()=>{M.raw.jumpTo({center:[121.564,25.0377],zoom:16.5,pitch:45});setSimSec(2*3600);});
     await page.waitForFunction(()=>{
       const st=[...railIslandLandscapeWeb.api().tiles.values()].flatMap(t=>t.stations||[]).find(s=>s.id==='xinyi-civic-group');
-      const values=st?.far.children.filter(m=>m.material.customProgramCacheKey().includes('facade-wash')).map(m=>m.material.emissiveIntensity);
+      const values=st?.far.children.filter(m=>m.material.customProgramCacheKey().includes('facade-wash')).flatMap(m=>{const lv=m.material.userData.groupLevels,e=m.material.emissiveIntensity;return (lv?[...lv].map(x=>e*x):[e]).map(v=>Math.round(v*100)/100);});
       return values?.includes(1) && values.includes(.12) && values.includes(.36);
     },null,{timeout:90000});
     await page.close();

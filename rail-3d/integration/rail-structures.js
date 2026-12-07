@@ -139,12 +139,23 @@ export function createRailStructures(scene){
         return true;}
       return false;
     }
-    const eachSegment=({a,b,groundA,groundB,bridge,transition=false,scale=1},i)=>{
+    // gap＝[[t0,t1],…]（線段參數，由小到大）：新地景的平交道鋪板蓋在這幾段，道床與枕木在那裡讓開、鋼軌照畫（map3d.js 填、landscape-web/site.js deckSpan 算）。
+    const lerp=(p,q,t)=>p.map((v,i)=>v+(q[i]-v)*t);
+    const eachSegment=(seg,i)=>{
+      const {gap,a,b,groundA,groundB}=seg;
+      if(!gap||seg.bridge)return drawSegment(seg,i,true,true);
+      const g=t=>groundA+(groundB-groundA)*t;let from=0;
+      for(const [t0,t1] of [...gap,[1,1]]){
+        if(t0>from)drawSegment({...seg,a:lerp(a,b,from),b:lerp(a,b,t0),groundA:g(from),groundB:g(t0)},i,true,false);
+        from=Math.max(from,t1);}
+      drawSegment(seg,i,false,true);
+    };
+    const drawSegment=({a,b,groundA,groundB,bridge,transition=false,scale=1},i,bed,steel)=>{
       const topA=[a[0],a[1],a[2]-DECK_DROP*scale],topB=[b[0],b[1],b[2]-DECK_DROP*scale];
       if(![...a,...b,groundA,groundB,scale].every(Number.isFinite)||Math.min(topA[2]-groundA,topB[2]-groundB)<.05*scale)return;
       // 逐段判：軌面離地超過 VIADUCT_LIFT_M 的填方段照高架橋畫（林口走廊的過渡段除外，它另有畫法）。
       const railLift=Math.max(0,Math.min(a[2]-groundA,b[2]-groundB));
-      if(bridge||(!transition&&railLift>=VIADUCT_LIFT_M*scale)){
+      if(!bed){}else if(bridge||(!transition&&railLift>=VIADUCT_LIFT_M*scale)){
         prism(topA,topB,DECK_W*scale,Math.max(groundA-.3*scale,topA[2]-GIRDER_DEPTH*scale),Math.max(groundB-.3*scale,topB[2]-GIRDER_DEPTH*scale),deck,GIRDER_BOTTOM_W*scale,null,{a,b});st.decks++;
         if(detail>=1){const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);if(len>1e-5){const ux=-dy/len,uy=dx/len,e=(DECK_W-PARAPET_W)/2*scale;
           for(const sign of [1,-1]){if(neighbor(i,sign,scale))continue;
@@ -154,8 +165,8 @@ export function createRailStructures(scene){
         const widthAt=(top,ground)=>Math.min(style.max*scale,style.bottom*scale+2*style.slope*Math.max(0,top-ground)),bottomW=widthAt(topA[2],groundA);
         prism(topA,topB,style.top*scale,transition?Math.max(groundA-.3*scale,topA[2]-1.15*scale):groundA-.3*scale,transition?Math.max(groundB-.3*scale,topB[2]-1.15*scale):groundB-.3*scale,ballast,transition?style.bottom*scale:bottomW,bank,{a,b,bottomEnd:transition?style.bottom*scale:widthAt(topB[2],groundB)});st.beds++;
       }
-      if(detail>=2)ties(topA,topB,topA[2],scale);
-      if(detail>=1){const top=a[2]-(detail>=2?.15*scale:.2*scale);rail(topA,topB,GAUGE/2,top,scale,top+b[2]-a[2]);rail(topA,topB,-GAUGE/2,top,scale,top+b[2]-a[2]);}
+      if(bed&&detail>=2)ties(topA,topB,topA[2],scale);
+      if(steel&&detail>=1){const top=a[2]-(detail>=2?.15*scale:.2*scale);rail(topA,topB,GAUGE/2,top,scale,top+b[2]-a[2]);rail(topA,topB,-GAUGE/2,top,scale,top+b[2]-a[2]);}
     };
     for(let i=0;i<segments.length;i++){if(!(i&63)&&due())yield;eachSegment(segments[i],i);}
     // 外牆、拱圈、洞身共用同一個中空斷面；洞內不能封底，兩股道之間也不能補牆。
