@@ -668,6 +668,9 @@ const post = (fn, body) => fn(new Request(`${BASE}/api/tra-wait/bind`, {
 {
   await resetTable();
   srcLive = null;                       // 邊緣快取沒有這一筆 ⇒ 一定走上游
+  // 前面幾組讓來源整個拿不到時，取 TDX 權杖也失敗過一次；權杖那邊失敗後 30 秒內不再打 TDX（TDX_TOKEN_BACKOFF_MS），
+  // 假時鐘不往前撥的話這一組會直接吃到那次退避、一發上游都不打。撥過退避再量。
+  mockNowSec += 60;
   let tdxHits = 0;
   const apnsFetch = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
@@ -1113,6 +1116,54 @@ ok('RPg(計量自檢)D1 包裝真的量到語句與列數(不是 0、不是 NaN)
 console.log('\n── 重放成本(同一班車、同一份資料,新＝有上一站／舊＝改版前) ──');
 for (const r of RP_REPORT) console.log(JSON.stringify(r));
 console.log('');
+
+// ══════════════════════════════════════════════════════════════════
+// V 列數超過一輪處理得完的量時,先處理推得出去的卡
+// ══════════════════════════════════════════════════════════════════
+{
+  // 表裡有 320 列「從沒成功過、而且已經失敗過」的列,到期時刻全都比真的卡早。一輪只處理 300 列。
+  // 曾經成功推過的卡、還沒推過的新卡都必須排在它們前面,照常收到更新。
+  await resetTable();
+  mockNowSec = 1_800_000_000 + 7200;      // 撥過前面各組留下的權杖退避與快取
+  const t0 = mockNowSec;
+  const sched = t0 + 1200;
+  srcLive = feed([{ no: '123', delay: 3, sta: '1000', status: 2 }], t0 - 40);
+  const stuck = [];
+  for (let i = 0; i < 320; i++) {
+    stuck.push(env.DELAY_DB.prepare(
+      'INSERT INTO tra_wait_bindings (token,station,train_no,sched_sec,prev_dep_sec,end_at,last_state,fail_streak,apns_env,bound_at,expire_at)' +
+      ' VALUES (?,?,?,?,NULL,?,NULL,1,NULL,?,?)'
+    ).bind(T('v' + i), '臺北', '123', sched, sched + 600 + i, t0, sched + 900 + i));
+  }
+  await env.DELAY_DB.batch(stuck);
+  const proven = T('v-proven'), fresh = T('v-fresh');
+  await insRow({ token: proven, train_no: '123', sched_sec: sched, end_at: sched + 1800, apns_env: 'prod',
+    last_state: { delayMin: 1, dataAt: t0 - 120, pushed: true } });
+  await insRow({ token: fresh, train_no: '123', sched_sec: sched, end_at: sched + 1700, apns_env: 'prod' });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    const u = String(url);
+    if (u.includes(APNS_FRAG) && [proven, fresh].includes(u.split(APNS_FRAG)[1])) {
+      apnsCalls.push({ token: u.split(APNS_FRAG)[1], body: JSON.parse(init.body), headers: init.headers, at: mockNowSec });
+      return new Response('{}', { status: 200 });
+    }
+    return realFetch(url, init);
+  };
+  apnsNextStatus = 400; apnsNextReason = 'BadDeviceToken';
+  const r = await tick();
+  globalThis.fetch = realFetch; apnsNextStatus = 200; apnsNextReason = '';
+  ok('V0(前提)這一輪真的觸頂(列數超過一輪的上限)', r.errLines.some(l => l.includes('列數觸頂')),
+    JSON.stringify(r.errLines.slice(0, 1)));
+  ok('V1 曾經成功推過的卡照常收到更新', r.apns.some(a => a.token === proven), `apns=${r.apns.length}`);
+  ok('V2 還沒推過的新卡也收到第一發', r.apns.some(a => a.token === fresh), `apns=${r.apns.length}`);
+  const order = r.apns.map(a => a.token);
+  const firstStuck = order.findIndex(tk => tk !== proven && tk !== fresh);
+  ok('V3 順序:推過的卡 → 新卡 → 其餘', order.indexOf(proven) === 0 && order.indexOf(fresh) === 1 && firstStuck === 2,
+    JSON.stringify([order.indexOf(proven), order.indexOf(fresh), firstStuck]));
+  const after = await getRow(proven);
+  ok('V4 推過的卡這一輪的內容有存下來(下一輪還是排最前面)',
+    !!after && JSON.parse(after.last_state).delayMin === 3, after && after.last_state);
+}
 
 await resetTable();
 await dispose();

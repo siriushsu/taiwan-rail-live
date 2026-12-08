@@ -905,6 +905,47 @@ const sBoard = (abs, extra = []) => ({ board: [{ name: '台北', dest: '淡水',
     `sleeps=${r.sleeps.length} matches=${r.matches.length} apns=${r.apns.length}`);
 }
 
+// ══════════════════════════════════════════════════════════════════
+// Group V:列數超過一輪處理得完的量時,先處理推得出去的卡
+// ══════════════════════════════════════════════════════════════════
+{
+  // 表裡有 320 列「從沒成功過、而且已經失敗過」的列,到期時刻全都比真的卡早。一輪只處理 300 列。
+  // 曾經成功推過的卡、還沒推過的新卡都必須排在它們前面,照常收到更新。
+  await resetTable();
+  const t0 = 1_800_000_000;
+  mockNowSec = t0;
+  srcTrtc = { board: [bRow('台北', '淡水', 300)], trains: [] };
+  const stuck = [];
+  for (let i = 0; i < 320; i++) {
+    stuck.push(env.DELAY_DB.prepare(
+      'INSERT INTO metro_wait_bindings (token,sys,station,dest,end_at,last_state,fail_streak,apns_env,bound_at,expire_at)' +
+      ' VALUES (?,?,?,NULL,?,NULL,1,NULL,?,?)'
+    ).bind(T('v' + i), 'trtc', '台北', t0 + 600 + i, t0, t0 + 900 + i));
+  }
+  await env.DELAY_DB.batch(stuck);
+  const proven = T('v-proven'), fresh = T('v-fresh');
+  await insRow({ token: proven, sys: 'trtc', station: '台北', dest: null, end_at: t0 + 3600, apns_env: 'prod',
+    last_state: { nextEta: t0 + 100, nextMinutes: null, secondEta: null, secondMinutes: null, nextDest: '象山',
+      secondDest: null, crowd: null, dataAt: t0 - 60, notice: null, pushed: true } });
+  await insRow({ token: fresh, sys: 'trtc', station: '台北', dest: null, end_at: t0 + 3500, apns_env: 'prod' });
+  apnsTokenEnv = { [proven]: 'prod', [fresh]: 'prod' };
+  apnsNextStatus = 400; apnsNextReason = 'BadDeviceToken';
+  const r = await tick();
+  apnsTokenEnv = {}; apnsNextStatus = 200; apnsNextReason = '';
+  ok('V0(前提)這一輪真的觸頂(列數超過一輪的上限)', r.errLines.some(l => l.includes('列數觸頂')),
+    JSON.stringify(r.errLines.slice(0, 1)));
+  ok('V1 曾經成功推過的卡照常收到更新', r.apns.some(a => a.token === proven),
+    `apns=${r.apns.length}`);
+  ok('V2 還沒推過的新卡也收到第一發', r.apns.some(a => a.token === fresh), `apns=${r.apns.length}`);
+  const order = r.apns.map(a => a.token);
+  const firstStuck = order.findIndex(tk => tk !== proven && tk !== fresh);
+  ok('V3 順序:推過的卡 → 新卡 → 其餘', order.indexOf(proven) === 0 && order.indexOf(fresh) === 1 && firstStuck === 2,
+    JSON.stringify([order.indexOf(proven), order.indexOf(fresh), firstStuck]));
+  const after = await getRow(proven);
+  ok('V4 推過的卡這一輪的內容有存下來(下一輪還是排最前面)',
+    !!after && JSON.parse(after.last_state).nextEta === t0 + 300, after && after.last_state);
+}
+
 await resetTable();
 await dispose();
 summary();

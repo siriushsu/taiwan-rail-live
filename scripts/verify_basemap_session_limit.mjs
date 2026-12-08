@@ -82,6 +82,27 @@ const wrongOne = await call({ ...TOKEN, BASEMAP_SESSION_LIMITER: limiter(false),
 ok(1, '1e 用的是自己那顆 limiter，不是 basemap-token 共用的那顆（兩顆給相反答案時，必須聽自己這顆的）',
   wrongOne.status === 429 && wrongOne.hits === 0, JSON.stringify(wrongOne));
 
+// 1f–1h 全站每日總量（BASEMAP_SESSION_DAILY，計數在 D1 的 kv_blobs）：節流是每個來源各算各的，這一道才是全站一天的上界。
+{
+  const { openTestDb } = await import('./d1_local.mjs');
+  const CAP = _rateLimit.BASEMAP_SESSION_DAILY;
+  const KEY = 'day_budget|basemap_session|' + new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+  const { db, DELAY_DB } = openTestDb();
+  const set = v => db.prepare("INSERT INTO kv_blobs (k, v, updated) VALUES (?, ?, 'x') ON CONFLICT(k) DO UPDATE SET v = excluded.v").run(KEY, String(v));
+  const get = () => { const r = db.prepare('SELECT v FROM kv_blobs WHERE k=?').get(KEY); return r ? Number(r.v) : 0; };
+  const E = { ...TOKEN, BASEMAP_SESSION_LIMITER: limiter(true), DELAY_DB };
+  const first = await call(E);
+  ok(1, '1f 還在每日總量內：照開，計數加一', Number.isInteger(CAP) && CAP > 0 && first.status === 200 && first.hits === 1 && get() === 1,
+    JSON.stringify({ CAP, first, n: get() }));
+  set(CAP);
+  const over = await call(E);
+  ok(1, '1g 今天的總量用完：回 429，而且**沒有**去開上游 session；被擋的不記進計數',
+    over.status === 429 && over.hits === 0 && get() === CAP, JSON.stringify({ over, n: get() }));
+  set(CAP - 1);
+  const last = await call(E);
+  ok(1, '1h 剛好剩一顆：照開、計數到頂（不是一律擋）', last.status === 200 && last.hits === 1 && get() === CAP, JSON.stringify({ last, n: get() }));
+}
+
 // ── 第 2 節：設定關係（不寫死數字，比的是兩顆 limiter 的相對緊度）─────────────
 const wrangler = readFileSync(path.join(ROOT, 'wrangler.jsonc'), 'utf8');
 const bind = name => {

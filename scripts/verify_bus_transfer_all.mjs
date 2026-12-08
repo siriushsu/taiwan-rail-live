@@ -13,6 +13,8 @@ const scripts = [
   'verify_bus_transfer_worker.mjs',
   // 2026-11-18：行程規劃式連發撞到 TDX 每秒上限時，N1／StopOfRoute 要延後重打，不得回 502。
   'verify_bus_tdx_429_retry.mjs',
+  // 2026-12-08：公車對 TDX 的請求有全站每日總量，用完只回快取。
+  'verify_bus_tdx_budget.mjs',
   'verify_journey_share_worker.mjs',
   // 2026-11-23：景點最後一段（native AI 排行程）——哪個車站有客運到得了景點附近。
   'verify_bus_spot.mjs',

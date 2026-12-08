@@ -9,7 +9,7 @@ import worker from '../worker.js';
 import { openTestDb } from './d1_local.mjs';
 import {
   tripAsk, tripExplain, tripAskStatus, tripAskScheduled, tripAskPurge, cleanParsed, verifyExplain, cleanFacts, uidHash, usable, EXPLAIN_MAX, EXPLAIN_SYSTEM,
-  deviceHash, compareFacts, ANON_DAILY_ASKS, FREE_DAILY_ASKS, PLUS_DAILY_ASKS, MONTHLY_CAP_USD, ANON_CAP_SHARE, KEEP_TEXT_MS, FOLLOW_WINDOW_MS,
+  deviceHash, compareFacts, ANON_DAILY_ASKS, FREE_DAILY_ASKS, PLUS_DAILY_ASKS, MONTHLY_CAP_USD, ANON_CAP_SHARE, DAILY_CAP_USD, KEEP_TEXT_MS, FOLLOW_WINDOW_MS,
 } from './trip_ask.mjs';
 
 let fails = 0;
@@ -528,6 +528,59 @@ await attempt('第 2 版說明端點', async () => {
     rides: [...Array(3)].map(() => ({ system: 'TRA', train: '1234', line: '縱貫線', board: '臺北車站', boardAt: '20:00', alight: '桃園', alightAt: '20:40', onTime: 90, avgLate: 3, platform: '2A', lateNow: 1 })) })) };
   const e5 = await call(tripExplain, plus, { id: ask.json.id, lang: 'zh', facts: five }, T0 + 2 * 86400e3 + 120e3);
   check('五個方案、每個三段、欄位全帶：不會被長度擋（400）', e5.status === 200, `${e5.status} ${JSON.stringify(five).length}`);
+});
+
+// ── 14. 每日上限（12-08）：不登入的、登入沒通行證的各自一天一個總量，到了只停那一類到隔天 ──────────────
+await attempt('每日上限', async () => {
+  const D0 = Date.parse('2026-11-25T03:00:00Z'), DAY = '2026-11-25';   // 台北 11-25 11:00，前面各節沒用過這一天
+  const setRow = (k, micros) => db.prepare('INSERT INTO trip_ai_budget (month, cost_micros) VALUES (?, ?) ON CONFLICT(month) DO UPDATE SET cost_micros = excluded.cost_micros').run(k, micros);
+  const row = k => (db.prepare('SELECT cost_micros FROM trip_ai_budget WHERE month = ?').get(k) || {}).cost_micros || 0;
+  const dev = n => ({ anon: true, device: `aaaaaaaa-bbbb-4ccc-8ddd-${String(n).padStart(12, '0')}`, plus: false });
+  const freeU = n => ({ uid: 'u-day-free-' + n, plus: false }), plusU = { uid: 'u-day-plus', plus: true };
+  const ask = (who, now = D0) => call(tripAsk, who, { v: 2, text: '板橋到台中', lang: 'zh' }, now);
+  const status = async (who, now = D0) => (await tripAskStatus(new Request('https://railisland.tw/api/trip-ask/status?v=2'), env, who, now)).json();
+  const CAP = Math.round(DAILY_CAP_USD * 1e6);
+  world.parse = () => reply('claude-haiku-5-5', parsedOut());
+  check('每日上限 × 30 不超過每月給不登入的那一半（每天用滿也不會超出原本的額度）',
+    DAILY_CAP_USD > 0 && DAILY_CAP_USD * 30 <= MONTHLY_CAP_USD * ANON_CAP_SHARE + 1e-9, String(DAILY_CAP_USD));
+
+  // 記帳：不登入的一次記在 anon 當日列，登入沒通行證的記在 free 當日列，通行證不記當日列
+  const month0 = row('2026-11'), anonMonth0 = row('anon:2026-11');
+  const a1 = await ask(dev(1)), f1 = await ask(freeU(1)), p1 = await ask(plusU);
+  check('三種身分各問一次都成功（前提）', a1.status === 200 && f1.status === 200 && p1.status === 200, JSON.stringify([a1.status, f1.status, p1.status]));
+  check('花費記在各自的當日列：不登入 250、登入沒通行證 250（1500 input × 0.1 + 200 output × 0.5）',
+    row('anon:' + DAY) === 250 && row('free:' + DAY) === 250, JSON.stringify([row('anon:' + DAY), row('free:' + DAY)]));
+  check('通行證不另記當日列；每月那兩列照舊加', db.prepare("SELECT COUNT(*) c FROM trip_ai_budget WHERE month LIKE '%:" + DAY + "'").get().c === 2
+    && row('2026-11') === month0 + 750 && row('anon:2026-11') === anonMonth0 + 250, JSON.stringify([row('2026-11') - month0, row('anon:2026-11') - anonMonth0]));
+
+  // 不登入的當日列到頂：只停不登入的
+  setRow('anon:' + DAY, CAP);
+  world.claude = [];
+  const a2 = await ask(dev(2)), f2 = await ask(freeU(2)), p2 = await ask(plusU);
+  const ast = await status(dev(2)), fst = await status(freeU(2));
+  check('不登入的今天花到每日上限：不登入 503 paused、狀態 paused、沒叫 Claude', a2.status === 503 && a2.json.error === 'paused' && ast.paused === true, JSON.stringify([a2.json, ast]));
+  check('同一時間登入沒通行證的、通行證的照常', f2.status === 200 && p2.status === 200 && fst.paused === false && world.claude.length === 2, JSON.stringify([f2.status, p2.status, fst, world.claude.length]));
+  setRow('anon:' + DAY, CAP - 1);
+  const a3 = await ask(dev(3));
+  check('差一點到上限：還能問（不是一律擋）', a3.status === 200, JSON.stringify(a3.json));
+  setRow('anon:' + DAY, CAP);
+  const a4 = await ask(dev(2), D0 + 86400e3);
+  check('隔天（台北日）不登入的又能問：停的是當天，不是整個月', a4.status === 200 && row('anon:2026-11') < MONTHLY_CAP_USD * ANON_CAP_SHARE * 1e6, JSON.stringify(a4.json));
+
+  // 登入沒通行證的當日列到頂：只停這一類
+  setRow('free:' + DAY, CAP);
+  world.claude = [];
+  const f3 = await ask(freeU(3)), p3 = await ask(plusU);
+  setRow('anon:' + DAY, 0);
+  const a5 = await ask(dev(4));
+  check('登入沒通行證的今天花到每日上限：這一類 503 paused；通行證、不登入的照常',
+    f3.status === 503 && f3.json.error === 'paused' && p3.status === 200 && a5.status === 200 && world.claude.length === 2, JSON.stringify([f3.json, p3.status, a5.status]));
+
+  // 說明端點也跟著停
+  const before = world.claude.length;
+  setRow('anon:' + DAY, CAP);
+  const e = await call(tripExplain, dev(4), { id: a5.json.id, lang: 'zh', facts }, D0 + 60e3);
+  check('當日上限到了，說明端點也回 503 paused、沒叫 Claude', e.status === 503 && e.json.error === 'paused' && world.claude.length === before, JSON.stringify(e.json));
 });
 
 console.log(fails ? `\n${fails} 項沒過` : '\n全部通過');

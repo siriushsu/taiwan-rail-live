@@ -12,6 +12,8 @@ import { roadRibbons } from "../road-ribbons.mjs";
 import { fixLandmarks } from "../landmark-fix.mjs";
 import { clearMoto } from "../street-clear.mjs";
 import { TW2 } from "./shared/tw2.mjs";
+import { roofPaint, rcOf } from "./shared/tw-houses.mjs";
+const rsatOf = (b) => roofPaint(TW2.rsat ? rcOf(b) : null, b.roof === "metal" || b.type === "shed" || b.type === "factory", deckOf, sheetRoofOf);
 import { roadMarks } from "./shared/road-marks.mjs";
 import { findJunctions } from "./shared/road-marks.mjs";
 import { roadTrees } from "./shared/road-trees.mjs";
@@ -239,13 +241,13 @@ const farCode = (b) => {
   return 7;
 };
 const lq = (m) => Math.max(0, Math.min(62, Math.round(Math.log2(Math.max(1, m)) * 9)));
-function tw2ShedRoof(b, roof, obb) {
+function tw2ShedRoof(b, roof, obb, sheetOf = sheetRoofOf) {
   if (!TW2.shed || b.roof !== "flat" || b.type === "shed" || b.type === "factory" || !obb || !(Math.max(3, b.h || 6) > 4) || b.rings.length !== 1) return roof;
   const sh = shedPlan({ key: b.id, type: b.type || "townhouse", floors: Math.max(1, b.floors || 1), mark: b.mark, obb, rings: b.rings });
   if (!sh.length) return roof;
   const tot = sh.reduce((t, x) => t + x.l, 0), f = Math.min(1, tot / obb.length), avg = [0, 0, 0];
   for (const x of sh) {
-    const c = rgb(shedHex(b.id, x.i, sheetRoofOf));
+    const c = rgb(shedHex(b.id, x.i, sheetOf));
     for (let k = 0; k < 3; k++) avg[k] += c[k] * x.l / tot;
   }
   return roof.map((v, k) => v * (1 - f) + avg[k] * f);
@@ -283,8 +285,8 @@ function simpleBuildings(list, groundAt, tol = 0, far = 0) {
       farBuilding(b, ring, g, putX, idx, () => n, far);
       continue;
     }
-    const top = g + Math.max(3, b.h || 6), wall = rgb(b.wall || "#d0cfca"), roof = b.roof === "flat" ? (b.type === "townhouse" || b.type === "apartment" && b.floors <= 5) && vhash(b.id, "v60", "mid-addon") < (b.addon || 0) ? rgb(deckOf(b.id)).map((v, k) => (v + rgb(sheetRoofOf(b.id))[k]) / 2) : rgb(deckOf(b.id)) : b.roof === "metal" ? rgb(sheetRoofOf(b.id)) : b.tw2Roof ? rgb(b.tw2Roof) : b.tw2T ? rgb(templeRoofHex(b.id)) : [0.42, 0.2, 0.14];
-    const roofS = TW2.shed ? tw2ShedRoof(b, roof, orientedBox(b.rings[0])) : roof;
+    const RP = rsatOf(b), top = g + Math.max(3, b.h || 6), wall = rgb(b.wall || "#d0cfca"), roof = b.roof === "flat" ? (b.type === "townhouse" || b.type === "apartment" && b.floors <= 5) && vhash(b.id, "v60", "mid-addon") < (b.addon || 0) ? rgb(RP.deck(b.id)).map((v, k) => (v + rgb(RP.sheet(b.id))[k]) / 2) : rgb(RP.deck(b.id)) : b.roof === "metal" ? rgb(RP.sheet(b.id)) : b.tw2Roof ? rgb(b.tw2Roof) : b.tw2T ? rgb(templeRoofHex(b.id)) : [0.42, 0.2, 0.14];
+    const roofS = TW2.shed ? tw2ShedRoof(b, roof, orientedBox(b.rings[0]), RP.sheet) : roof;
     const foot = b.type === "canopy" ? top - 0.6 : g - 0.6;
     for (let i = 0; i < ring.length; i++) {
       const p = ring[i], q = ring[(i + 1) % ring.length], dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy);
@@ -300,8 +302,8 @@ function simpleBuildings(list, groundAt, tol = 0, far = 0) {
   return { pos: new Float32Array(pos), nor: new Int8Array(nor), col: new Uint8Array(col), idx: n > 65535 ? Uint32Array.from(idx) : Uint16Array.from(idx), n, count: list.length };
 }
 function farBuilding(b, ring, g, putX, idx, cur, far) {
-  const top = g + Math.max(3, b.h || 6), wall = rgb(b.wall || "#d0cfca");
-  let roof = b.roof === "flat" ? (b.type === "townhouse" || b.type === "apartment" && b.floors <= 5) && vhash(b.id, "v60", "mid-addon") < (b.addon || 0) ? rgb(deckOf(b.id)).map((v, k) => (v + rgb(sheetRoofOf(b.id))[k]) / 2) : rgb(deckOf(b.id)) : b.roof === "metal" ? rgb(sheetRoofOf(b.id)) : b.tw2Roof ? rgb(b.tw2Roof) : b.tw2T ? rgb(templeRoofHex(b.id)) : [0.42, 0.2, 0.14];
+  const RP = rsatOf(b), top = g + Math.max(3, b.h || 6), wall = rgb(b.wall || "#d0cfca");
+  let roof = b.roof === "flat" ? (b.type === "townhouse" || b.type === "apartment" && b.floors <= 5) && vhash(b.id, "v60", "mid-addon") < (b.addon || 0) ? rgb(RP.deck(b.id)).map((v, k) => (v + rgb(RP.sheet(b.id))[k]) / 2) : rgb(RP.deck(b.id)) : b.roof === "metal" ? rgb(RP.sheet(b.id)) : b.tw2Roof ? rgb(b.tw2Roof) : b.tw2T ? rgb(templeRoofHex(b.id)) : [0.42, 0.2, 0.14];
   const foot = b.type === "canopy" ? top - 0.6 : g - 0.6, obb = orientedBox(b.rings[0]);
   const code = farCode(b), sd8 = Math.floor(vhash(b.id, "v117") * 256), fl = b.type === "canopy" ? 0 : Math.min(120, Math.max(1, b.floors || 1));
   const metal = b.type === "shed" || b.type === "factory" || b.roof === "metal", rt = code <= 1 ? 0 : code <= 4 ? 1 : code <= 6 ? 2 : 3;
@@ -309,7 +311,7 @@ function farBuilding(b, ring, g, putX, idx, cur, far) {
     const sd = fr32(Math.max(0, Math.min(65535, Math.round(rnd(seed(b.id), 7116) * 65535))) / 65535), m = 0.8 + 0.38 * r3H(fr32(sd * 61), 1), h2 = r3H(fr32(sd * 19), 8) - 0.5;
     roof = [roof[0] * m * (1 + 0.06 * h2), roof[1] * m, roof[2] * m * (1 - 0.08 * h2)];
   }
-  if (TW2.shed) roof = tw2ShedRoof(b, roof, obb);
+  if (TW2.shed) roof = tw2ShedRoof(b, roof, obb, RP.sheet);
   let fy = 127;
   if ((TW2.stair || TW2.heli) && rt === 1 && b.roof === "flat" && !metal && obb && Math.max(3, b.h || 6) > 4 && b.rings.length === 1) {
     const P = roofPlan({ key: b.id, tall: b.type === "apartment" && (b.floors || 1) > 11, L: obb.length / 2, W: obb.width / 2, fits: makeFits(b.rings, obb) });

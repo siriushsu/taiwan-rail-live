@@ -4,7 +4,9 @@ import { HILL_STYLES } from "./shared/hill-styles.mjs";
 import { wallOf, deckOf, sheetRoofOf, addonWallOf } from "./shared/tw-variety.mjs";
 import { cvsCode } from "./shared/cvs-look.mjs";
 import { LANDMARK_TYPES, buildLandmark } from "../landmark-fix.mjs";
+import { roofPaint, rcOf } from "./shared/tw-houses.mjs";
 import { TW2 } from "./shared/tw2.mjs";
+const rsatOf = (b) => b.rsat || (b.rsat = roofPaint(TW2.rsat ? rcOf(b) : null, b.roof === "metal" || b.type === "shed" || b.type === "factory", deckOf, sheetRoofOf));
 import { ST, stairXY, roofPlan, shedPlan, shedHex, tuSize, TU } from "./shared/tw2-roof.mjs";
 import { templePlan, templeRoofHex, TEMPLE_RIDGE, TEMPLE_HIP, TEMPLE_GOLD, TEMPLE_FLOOR } from "./shared/tw2-temple.mjs";
 import { BAY, FRAMES, CAGES, AWNINGS, SHUTTERS, DECKS, TANKS, TEMPLE_ROOFS, CAGE, CIVIC, seed, rnd } from "./kit-city-atlas.js";
@@ -144,7 +146,7 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
       bands: r("bands") < 0.35,
       ac: !hall && r("ac") < 0.6,
       parapet: b.type === "townhouse" && r("parapet") < 0.3 ? 0.5 + r("parapet-h") * 0.9 : 0,
-      deck: deckOf(b.key)
+      deck: rsatOf(b).deck(b.key)
     };
   }
   function buildConstruction(b) {
@@ -539,7 +541,7 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
       const rp = b.type !== "townhouse" && (TW2.stair || TW2.heli || TW2.tank) ? roofPlan({ key: b.key, tall: b.type === "apartment" && b.floors > 11, L: obb.length / 2, W: obb.width / 2, fits: fitsT, stairOK: !aptAddon && !sheds.length }) : null;
       tp = { sheds, rp, w: rp ? rp.w : 0 };
     }
-    const deckZ = pitched || metal ? z : top, deckColor = rgb(metal ? b.style.roofMetal ? pick(b.style.roofMetal, hash(b.key, "roof")) : sheetRoofOf(b.key) : b.sceneRoof || H(0).deck);
+    const deckZ = pitched || metal ? z : top, deckColor = rgb(metal ? (TW2.rsat && rcOf(b)) || (b.style.roofMetal ? pick(b.style.roofMetal, hash(b.key, "roof")) : sheetRoofOf(b.key)) : b.sceneRoof || H(0).deck);
     if (!pitched || !obb) {
       const pts = ring.map((p) => new THREE.Vector2(p[0], p[1])), holes = b.rings.slice(1).map((h) => h.map((p) => new THREE.Vector2(p[0], p[1]))), all = [...ring, ...b.rings.slice(1).flat()];
       const r3 = fx3 & 1 && !metal && obb ? { code: b.type === "townhouse" ? 1 : b.type === "apartment" ? b.floors <= 5 ? 2 : b.floors <= 11 ? 3 : 4 : b.type === "hall" || b.type === "factory" ? 5 : b.type === "school" || b.type === "civic" || b.mark ? 6 : 7, ang: Math.round((Math.atan2(obb.u[1], obb.u[0]) + Math.PI) / (2 * Math.PI) * 65535), sd: rnd(b.id, 7116) } : null;
@@ -558,7 +560,7 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
     const fits = (cu, cv, l, w) => b.rings.length === 1 && [-1, 1].every((x) => [-1, 1].every((y) => inside(at(cu + x * l / 2, cv + y * w / 2))));
     const e = (du, dv, hh) => [...at(du, dv), hh];
     const addonBox = (cu, cv, l, w, hh, k) => {
-      const deck = top, c = at(cu, cv), roofHex = sheetRoofOf(b.key, k);
+      const deck = top, c = at(cu, cv), roofHex = rsatOf(b).sheet(b.key, k);
       box([c[0], c[1], deck + hh / 2], [l, w, hh], P_METAL, rgb(addonWallOf(b.key, k, roofHex)), angle);
       const ee = (du, dv, z2) => [...at(cu + du, cv + dv), z2];
       quad([ee(-l / 2 - 0.15, -w / 2 - 0.2, deck + hh), ee(l / 2 + 0.15, -w / 2 - 0.2, deck + hh), ee(l / 2 + 0.15, w / 2 + 0.2, deck + hh + 0.45), ee(-l / 2 - 0.15, w / 2 + 0.2, deck + hh + 0.45)], P_METAL, rgb(roofHex), [[0, 0], [l / 6, 0], [l / 6, 0.3], [0, 0.3]], 7);
@@ -665,7 +667,7 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
       }
       prism(at(0, 0), 0.3, zr + rise + 0.35, zr + rise + 1.1, P_PLAIN, rgb("#d9b44a"), 6);
     } else if (pitched) {
-      const L = obb.length / 2 - 0.05, W = obb.width / 2 - 0.05, isMetal = b.roof === "metal", rise = Math.min(isMetal ? 2.4 : 3, obb.width * (isMetal ? 0.18 : 0.28)), color = rgb(b.sceneRoof || (isMetal ? b.style.roofMetal ? pick(b.style.roofMetal, hash(b.key, "roof")) : sheetRoofOf(b.key) : b.tw2Roof || pick(b.style.roofTile || ROOF_TILE, hash(b.key, "roof")))), part = isMetal ? P_METAL : P_TILE, uv = [[0, 0], [obb.length / 6, 0], [obb.length / 6, isMetal ? 0.5 : W / 1.2], [0, isMetal ? 0.5 : W / 1.2]];
+      const L = obb.length / 2 - 0.05, W = obb.width / 2 - 0.05, isMetal = b.roof === "metal", rise = Math.min(isMetal ? 2.4 : 3, obb.width * (isMetal ? 0.18 : 0.28)), color = rgb(b.sceneRoof || (isMetal ? (TW2.rsat && rcOf(b)) || (b.style.roofMetal ? pick(b.style.roofMetal, hash(b.key, "roof")) : sheetRoofOf(b.key)) : b.tw2Roof || pick(b.style.roofTile || ROOF_TILE, hash(b.key, "roof")))), part = isMetal ? P_METAL : P_TILE, uv = [[0, 0], [obb.length / 6, 0], [obb.length / 6, isMetal ? 0.5 : W / 1.2], [0, isMetal ? 0.5 : W / 1.2]];
       quad([e(-L - 0.3, -W - 0.35, z - 0.12), e(L + 0.3, -W - 0.35, z - 0.12), e(L + 0.3, 0, z + rise), e(-L - 0.3, 0, z + rise)], part, color, uv, 7);
       quad([e(L + 0.3, W + 0.35, z - 0.12), e(-L - 0.3, W + 0.35, z - 0.12), e(-L - 0.3, 0, z + rise), e(L + 0.3, 0, z + rise)], part, color, uv, 7);
       const gable = metal ? rgb(b.color) : wallColorOf;
@@ -702,7 +704,7 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
       };
       const shedSet = tp ? new Set(tp.sheds.map((s) => s.i)) : null;
       const drawShed = (sh) => {
-        const i = sh.i, rr = (k) => rnd(b.id, 7300 + i * 10 + k), lowS = rr(1) < 0.5 ? back : -back, hexC = shedHex(b.key, i, sheetRoofOf), col = rgb(hexC);
+        const i = sh.i, rr = (k) => rnd(b.id, 7300 + i * 10 + k), lowS = rr(1) < 0.5 ? back : -back, hexC = shedHex(b.key, i, rsatOf(b).sheet), col = rgb(hexC);
         const endA = i === 0 || !shedSet.has(i - 1), endB = i === n - 1 || !shedSet.has(i + 1), u0 = sh.cu - sh.l / 2 - (endA ? 0.15 : 0), u1 = sh.cu + sh.l / 2 + (endB ? 0.15 : 0);
         const sw2 = sh.v1 - sh.v0, zl = z + 2.2, zh = zl + Math.min(1.4, Math.max(0.5, sw2 * 0.1)), vL = lowS > 0 ? sh.v1 + 0.25 : sh.v0 - 0.25, vH = lowS > 0 ? sh.v0 - 0.25 : sh.v1 + 0.25, zAt = (v) => zl + (zh - zl) * (v - vL) / (vH - vL), ee = (du, dv, z2) => [...at(du, dv), z2];
         outQ([ee(u0, vL, zl), ee(u1, vL, zl), ee(u1, vH, zh), ee(u0, vH, zh)], [0, 0, 1], P_METAL, col, [[0, 0], [(u1 - u0) / 6, 0], [(u1 - u0) / 6, sw2 / 6], [0, sw2 / 6]], 7);
@@ -814,6 +816,7 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
     if (only && !only(cx, cy)) continue;
     const sfe = shopfronts ? shopfronts.b[src.id] : void 0, sf = !shopfronts ? void 0 : sfe && sfe.r === ring.length ? new Map(sfe.e.map(([ei, bays, vk, cv]) => [ei, { bays: new Set(bays), vk, cg: cv?.length ? new Map(cv.flatMap(([brand, j0, n], gi) => Array.from({ length: n }, (_, d) => [j0 + d, { gi, code: cvsCode(brand, j0, n) }]))) : null }])) : null;
     const b = { sf, quiet: !!(shopfronts && shopfronts.x[src.id]), key: src.id, id: seed(src.id), type: src.type || "townhouse", floors: Math.max(1, src.floors || 1), h: Math.max(3, src.h || 6), color: src.wall || "#d0cfca", roof: src.roof || "flat", finish: src.finish, addon: Number(src.addon) || 0.3, style: STYLES[src.style] || HILL_STYLES[src.style] || STYLES.town, styleKey: src.style, mark: src.mark, markName: src.markName, sceneRoof: src.sceneRoof, rings: src.rings, ground: gmin, cols: src.canopy?.cols, facility: src.facility };
+    if (src.rc) b.rc = src.rc;
     if (src.tw2Roof) b.tw2Roof = src.tw2Roof;
     if (src.tw2T) b.tw2T = src.tw2T;
     if (src.tw2Tank) b.tw2Tank = src.tw2Tank;

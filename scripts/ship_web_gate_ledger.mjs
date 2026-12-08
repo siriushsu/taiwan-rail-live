@@ -39,7 +39,7 @@ const EXTRA_GATE_DEPENDENCIES = new Map([
     'scripts/verify_bus_transfer_ui.mjs', 'scripts/verify_bus_transfer_worker.mjs',
     'scripts/verify_journey_share_worker.mjs', 'scripts/verify_bus_transfer_gate.mjs',
     'scripts/verify_bus_transfer_i18n.mjs', 'scripts/verify_bus_transfer_ui_server.mjs',
-    'scripts/verify_bus_transfer_ui_browser.mjs',
+    'scripts/verify_bus_transfer_ui_browser.mjs', 'scripts/verify_bus_tdx_budget.mjs',
   ]],
   ['scripts/verify_view_controls_gate.mjs', [
     'scripts/verify_view_controls_immersive.mjs', 'scripts/verify_ground_size.mjs',

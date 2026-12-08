@@ -17,6 +17,9 @@
 //   只算「查得了」的那幾發（有目的地、不是在問某一班車）；呼叫失敗也不算。原本「試用 5 次、綁帳號終身」的 trip_ai_trial 不再讀（表留著）。
 // 錢：這個功能每月最多 MONTHLY_CAP_USD（10-24 定），到了就暫停到下個月，App 改提示手動查。
 //   不登入的累計花費到 MONTHLY_CAP_USD × ANON_CAP_SHARE 就只暫停不登入的（登入的照常）；記在 trip_ai_budget 的 'anon:YYYY-MM' 那一列。
+//   每日上限（12-08）：不登入的、登入沒通行證的，各自一天（台北日）最多花 DAILY_CAP_USD，到了只停那一類到隔天，不會一次用掉整個月的額度。
+//   每人每天幾次是每個身分各一份，身分一多就沒有總量；這兩個每日數字是全站的。記在 trip_ai_budget 的 'anon:YYYY-MM-DD'、'free:YYYY-MM-DD'。
+//   通行證不設每日上限（只受每月上限管）。
 // 個資：使用者的那句話只留 KEEP_TEXT_MS（7 天，10-24 定）、每日次數只留 KEEP_USAGE_DAYS（35 天，隱私權政策 11-22 寫的），排程每小時刪；
 //   帳號只存 uid 的 SHA-256、裝置只存裝置 ID 的 SHA-256；刪帳號一起刪。
 // 身分由 worker.js 驗（Firebase ID token＋RevenueCat；沒有 token 就看 X-RI-Device），這裡收 { uid, plus } 或 { anon, device }。
@@ -26,6 +29,9 @@ export const FREE_DAILY_ASKS = 10;
 export const PLUS_DAILY_ASKS = 30;
 export const MONTHLY_CAP_USD = 250;
 export const ANON_CAP_SHARE = 0.5;
+// 每月上限裡給不登入的那一半，攤成 30 天：就算每天都用到滿，一個月也剛好是原本那一半。登入沒通行證的用同一個數字。
+// 跟 12-08 量到的尖峰日用量比留了餘裕（根據在 docs/bounty/lanes/sec-mid-1208-handoff.md）。
+export const DAILY_CAP_USD = MONTHLY_CAP_USD * ANON_CAP_SHARE / 30;
 export const KEEP_TEXT_MS = 7 * 86400e3;
 export const KEEP_USAGE_DAYS = 35;
 export const EXPLAIN_PER_ASK = 3; // 同一句話改了起訖或重排，最多再說明幾次
@@ -439,20 +445,23 @@ export function verifyExplain(out, facts, lang = 'zh') {
 // ── 帳本 ────────────────────────────────────────────────────────────────────────────────────
 // 不登入的花費另記一列 'anon:YYYY-MM'（總額那列照樣加），不用新表。
 const anonKey = now => 'anon:' + monthKey(now);
-async function spent(db, now) {
-  const { results } = await db.prepare('SELECT month, cost_micros FROM trip_ai_budget WHERE month IN (?, ?)').bind(monthKey(now), anonKey(now)).all();
+// 每日那一列的鍵：不登入 'anon:YYYY-MM-DD'、登入沒通行證 'free:YYYY-MM-DD'；通行證沒有（null）。
+const dayClassKey = (who, now) => who.anon ? 'anon:' + dayKey(now) : who.plus ? null : 'free:' + dayKey(now);
+async function spent(db, now, who) {
+  const keys = [monthKey(now), anonKey(now), dayClassKey(who, now)].filter(Boolean);
+  const { results } = await db.prepare(`SELECT month, cost_micros FROM trip_ai_budget WHERE month IN (${keys.map(() => '?').join(', ')})`).bind(...keys).all();
   const of = k => (((results || []).find(r => r.month === k) || {}).cost_micros || 0) / 1e6;
-  return { total: of(monthKey(now)), anon: of(anonKey(now)) };
+  return { total: of(monthKey(now)), anon: of(anonKey(now)), day: of(dayClassKey(who, now)) };
 }
-const isPaused = (s, who) => s.total >= MONTHLY_CAP_USD || (!!who.anon && s.anon >= MONTHLY_CAP_USD * ANON_CAP_SHARE);
-async function addCost(db, uh, now, usd, anon) {
+const isPaused = (s, who) => s.total >= MONTHLY_CAP_USD || (!!who.anon && s.anon >= MONTHLY_CAP_USD * ANON_CAP_SHARE) || s.day >= DAILY_CAP_USD;
+async function addCost(db, uh, now, usd, who) {
   const micros = Math.round(usd * 1e6);
   const budget = k => db.prepare(`INSERT INTO trip_ai_budget (month, cost_micros) VALUES (?, ?)
       ON CONFLICT(month) DO UPDATE SET cost_micros = cost_micros + excluded.cost_micros`).bind(k, micros);
   await db.batch([
     db.prepare(`INSERT INTO trip_ai_usage (uid_hash, day, asks, cost_micros) VALUES (?, ?, 0, ?)
       ON CONFLICT(uid_hash, day) DO UPDATE SET cost_micros = cost_micros + excluded.cost_micros`).bind(uh, dayKey(now), micros),
-    budget(monthKey(now)), ...(anon ? [budget(anonKey(now))] : []),
+    budget(monthKey(now)), ...[who.anon ? anonKey(now) : null, dayClassKey(who, now)].filter(Boolean).map(budget),
   ]);
 }
 async function usedToday(db, uh, now) {
@@ -473,7 +482,7 @@ export async function tripAskStatus(request, env, who, now = Date.now()) {
   try {
     const db = env.DELAY_DB, uh = await whoHash(who), limit = dailyLimit(who);
     const left = Math.max(0, limit - await usedToday(db, uh, now));
-    const paused = isPaused(await spent(db, now), who);
+    const paused = isPaused(await spent(db, now, who), who);
     return json(v2 ? { plan: planOf(who, true), left, limit, paused } : { plan: planOf(who, false), left, paused });
   } catch (e) { return json({ error: 'unavailable' }, 503); }
 }
@@ -495,7 +504,7 @@ export async function tripAsk(request, env, who, now = Date.now(), fetchImpl = f
   let uh, a;
   try {
     uh = await whoHash(who);
-    if (isPaused(await spent(db, now), who)) return json({ error: 'paused' }, 503);
+    if (isPaused(await spent(db, now, who), who)) return json({ error: 'paused' }, 503);
     const used = await reserve(db, uh, day, limit);
     if (used == null) {
       // 舊 App 沒有通行證的人：照第 0 步回 403 trial_used（它的畫面認這個）；其餘 429 daily_limit。
@@ -521,7 +530,7 @@ export async function tripAsk(request, env, who, now = Date.now(), fetchImpl = f
     res = await claudeJson(env, { model: PARSE_MODEL, effort: 'low', schema: PARSE_SCHEMA, system: PARSE_SYSTEM, user: parseUser(text, lang, now, prev), maxTokens: 4000 }, fetchImpl);
   } catch (e) {
     await refund();
-    try { if (e.cost) await addCost(db, uh, now, e.cost, who.anon); } catch (e2) {}
+    try { if (e.cost) await addCost(db, uh, now, e.cost, who); } catch (e2) {}
     return json({ error: 'ai_failed', ...a }, 502);
   }
   const parsed = cleanParsed(res.out, now);
@@ -529,7 +538,7 @@ export async function tripAsk(request, env, who, now = Date.now(), fetchImpl = f
   if (!ok) await refund();
   const id = crypto.randomUUID().replace(/-/g, '');
   try {
-    await addCost(db, uh, now, res.cost, who.anon);
+    await addCost(db, uh, now, res.cost, who);
     await db.prepare('INSERT INTO trip_ai_asks (id, uid_hash, at_ms, text, parsed, model, cost_micros) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .bind(id, uh, now, text, JSON.stringify(parsed), res.model || PARSE_MODEL, Math.round(res.cost * 1e6)).run();
   } catch (e) {}
@@ -549,7 +558,7 @@ export async function tripExplain(request, env, who, now = Date.now(), fetchImpl
   let uh, row;
   try {
     uh = await whoHash(who);
-    if (isPaused(await spent(db, now), who)) return json({ error: 'paused' }, 503);
+    if (isPaused(await spent(db, now, who), who)) return json({ error: 'paused' }, 503);
     // 原子地占一次說明：別人的、過期的、說明過太多次的都不給。
     row = await db.prepare(`UPDATE trip_ai_asks SET explain_count = explain_count + 1
       WHERE id = ? AND uid_hash = ? AND at_ms > ? AND explain_count < ? RETURNING text`).bind(id, uh, now - EXPLAIN_WINDOW_MS, EXPLAIN_PER_ASK).first();
@@ -560,10 +569,10 @@ export async function tripExplain(request, env, who, now = Date.now(), fetchImpl
   try {
     res = await claudeJson(env, { model: EXPLAIN_MODEL, effort: 'low', schema: EXPLAIN_SCHEMA, system: EXPLAIN_SYSTEM, user, maxTokens: 3000 }, fetchImpl);
   } catch (e) {
-    try { if (e.cost) await addCost(db, uh, now, e.cost, who.anon); } catch (e2) {}
+    try { if (e.cost) await addCost(db, uh, now, e.cost, who); } catch (e2) {}
     return json({ error: 'ai_failed' }, 502);
   }
-  try { await addCost(db, uh, now, res.cost, who.anon); } catch (e) {}
+  try { await addCost(db, uh, now, res.cost, who); } catch (e) {}
   const text = verifyExplain(res.out, facts, lang);
   return json({ text, verified: text != null });
 }

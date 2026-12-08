@@ -249,6 +249,34 @@ INSERT INTO bounty_claims (id,actor,seg_key,train_kind,dir,kind,slot,points_lock
     const who = db2.prepare("SELECT DISTINCT actor FROM bounty_claims WHERE seg_key='tra_sched|南迴線|大武|枋寮'").all().map(x => x.actor);
     ok('B9 合併過的 token 認領記在 uid 名下', who.includes('uid-1') && !who.includes('device-old'), who.join(','));
   }
+
+  // B10–B13 一張卡只對得到「它那條線」的單位（2026-12-08）：線名是原樣比對，裡面的 % 與 _ 不是萬用字元。
+  // 判準是「寫進 bounty_claims 幾列」，不只看狀態碼。種子多放一條名字以「南迴線」開頭的線、一條別的線，兩條都有開著的單位。
+  {
+    const SEED2 = SEED + `
+      INSERT INTO bounty_board (seg_key,sys,train_kind,dir,kind,slot,l1,l2,points,per_day,first_listed_at,first_claimable_at,sample_count,covered_at) VALUES
+       ('tra_sched|南迴線支線|甲|乙','tra_sched','自強',0,'track','',3,1,5,4,1700000000000,1700000000000,0,NULL),
+       ('tra_sched|屏東線|潮州|枋寮','tra_sched','自強',0,'track','',3,1,7,4,1700000000000,1700000000000,0,NULL);`;
+    const mine = db => db.prepare("SELECT seg_key FROM bounty_claims WHERE actor='device-w' ORDER BY seg_key").all().map(x => x.seg_key);
+    for (const [name, ln] of [['B10 線名是 %', '%'], ['B11 線名含 _（南迴_）', '南迴_']]) {
+      const { db, DELAY_DB } = openTestDb(SEED2);
+      const r = await bountyClaim(post({ actor: 'device-w', cardId: `tra_sched|${ln}|0|自強|track|` }), ENV(DELAY_DB));
+      ok(`${name} → 404 no_open_units、一列認領都沒寫`, r.status === 404 && mine(db).length === 0, `status=${r.status} rows=${JSON.stringify(mine(db))}`);
+    }
+    {
+      const { db, DELAY_DB } = openTestDb(SEED2);
+      const r = await bountyClaim(post({ actor: 'device-w', cardId: `tra_sched|${'線'.repeat(33)}|0|自強|track|` }), ENV(DELAY_DB));
+      ok('B12 線名超過 32 個字 → 400 bad_card、不寫入', r.status === 400 && (await body(r)).error === 'bad_card' && mine(db).length === 0, String(r.status));
+    }
+    {
+      const { db, DELAY_DB } = openTestDb(SEED2);
+      const r = await bountyClaim(post({ actor: 'device-w', cardId: 'tra_sched|南迴線|0|自強|track|' }), ENV(DELAY_DB));
+      const b = await body(r);
+      ok('B13 正常的卡照舊：南迴線那張恰好 2 個單位（不含「南迴線支線」與屏東線）',
+        r.status === 200 && b.units === 2 && JSON.stringify(mine(db)) === JSON.stringify(['tra_sched|南迴線|大武|太麻里', 'tra_sched|南迴線|大武|枋寮']),
+        JSON.stringify({ status: r.status, units: b.units, rows: mine(db) }));
+    }
+  }
 }
 
 // ── C 組：POST /api/bounty-submit ─────────────────────────────────────────
@@ -916,6 +944,113 @@ INSERT INTO bounty_claims (id,actor,seg_key,train_kind,dir,kind,slot,points_lock
     const out = await bountyPurgeUid({ DELAY_DB }, 'uid-777');
     const n = db.prepare('SELECT COUNT(*) c FROM bounty_samples').get().c;
     ok('L10 不傳 deviceActor 時不會誤刪任何匿名 token 的資料', out.samples === 0 && n === 1, JSON.stringify({ out, n }));
+  }
+
+  // L12–L19 新身分的全站每日總量（BOUNTY_NEW_ACTOR_DAILY_BYTES）：沒登入、沒併進帳號、也還沒拿過點數的身分
+  // 合起來一天有一個總量；有帳號的、拿過點數的不算在內，總量滿了也不擋他們。計數在 kv_blobs，一天一列。
+  {
+    const CAP = _bounty.BOUNTY_NEW_ACTOR_DAILY_BYTES;
+    const DAY_KEY = 'day_budget|bounty_new|2026-07-29';        // NOW_MS 的台北日
+    const counter = (db, k = DAY_KEY) => { const r = db.prepare('SELECT v FROM kv_blobs WHERE k=?').get(k); return r ? Number(r.v) : null; };
+    const full = (v = CAP, k = DAY_KEY) => `INSERT INTO kv_blobs (k, v, updated) VALUES ('${k}', '${v}', 'x');`;
+    const bytes = JSON.stringify([{ d: 1000, t: 30000, v: 25, acc: 8 }]).length;   // OK 那一批清洗後的大小
+    ok('L12（前提）上限是正整數，而且比一批大得多', Number.isInteger(CAP) && CAP > 600 * 100, String(CAP));
+    {
+      // 還有額度：收，計數加上這一批的位元組
+      const { db, DELAY_DB } = openTestDb();
+      const r = await bountySubmit(postTo('/api/bounty-submit', { ...OK, actor: 'device-new1' }), ENV(DELAY_DB));
+      ok('L13 新身分、還有額度 → 收，計數＝這一批的位元組', r.status === 200 && counter(db) === bytes,
+        JSON.stringify({ s: r.status, counter: counter(db), bytes }));
+      const r2 = await bountySubmit(postTo('/api/bounty-submit', { ...OK, actor: 'device-new2' }), ENV(DELAY_DB));
+      ok('L13b 另一個新身分算在同一個計數上（總量是全站的，不是每個身分各一份）',
+        r2.status === 200 && counter(db) === bytes * 2, JSON.stringify({ s: r2.status, counter: counter(db) }));
+    }
+    {
+      // 今天的額度剛好剩不下這一批：429 daily_quota、一列都沒寫、計數不動
+      const { db, DELAY_DB } = openTestDb(full(CAP - bytes + 1));
+      const r = await bountySubmit(postTo('/api/bounty-submit', { ...OK, actor: 'device-new3' }), ENV(DELAY_DB));
+      const b = await body(r);
+      const n = db.prepare('SELECT COUNT(*) c FROM bounty_samples').get().c;
+      ok('L14 新身分、額度用完 → 429 daily_quota 且零寫入（App 把這個碼當成晚點再送）',
+        r.status === 429 && b.error === 'daily_quota' && n === 0, JSON.stringify({ s: r.status, b, n }));
+      ok('L14b 被擋的那一批不記進計數', counter(db) === CAP - bytes + 1, String(counter(db)));
+      // 剛好放得下的那一批要收：兩個方向都驗，否則「一律 429」也會過
+      db.prepare('UPDATE kv_blobs SET v=? WHERE k=?').run(String(CAP - bytes), DAY_KEY);
+      const rFit = await bountySubmit(postTo('/api/bounty-submit', { ...OK, actor: 'device-new3' }), ENV(DELAY_DB));
+      ok('L14c 剛好放得下的那一批照收，計數到頂', rFit.status === 200 && counter(db) === CAP,
+        JSON.stringify({ s: rFit.status, counter: counter(db) }));
+    }
+    {
+      // 額度用完時，站得住腳的身分照收：拿過點數的匿名裝置、併進帳號的裝置、帶登入的帳號
+      const { db, DELAY_DB } = openTestDb(full() + `
+        INSERT INTO bounty_points (actor,uid,points,merged_into,updated_at) VALUES ('device-earned',NULL,3,NULL,1);
+        INSERT INTO bounty_points (actor,uid,points,merged_into,updated_at) VALUES ('device-merged',NULL,0,'uid-acct-0001',1);
+        INSERT INTO bounty_points (actor,uid,points,merged_into,updated_at) VALUES ('uid-acct-0001','uid-acct-0001',0,NULL,1);
+        INSERT INTO bounty_points (actor,uid,points,merged_into,updated_at) VALUES ('device-zero',NULL,0,NULL,1);`);
+      const rE = await bountySubmit(postTo('/api/bounty-submit', { ...OK, actor: 'device-earned' }), ENV(DELAY_DB));
+      const rM = await bountySubmit(postTo('/api/bounty-submit', { ...OK, actor: 'device-merged' }), ENV(DELAY_DB));
+      const saved = globalThis.fetch;
+      globalThis.fetch = async () => new Response(JSON.stringify({ users: [{ localId: 'uid-acct-0001' }] }), { status: 200 });
+      const rU = await bountySubmit(postTo('/api/bounty-submit', { ...OK, actor: 'uid-acct-0001' }, { Authorization: 'Bearer t2' }), ENV(DELAY_DB, FB));
+      // 帶著登入、但裝置沒併進任何帳號：樣本記在那台裝置名下，裝置本身還是新身分
+      const rB = await bountySubmit(postTo('/api/bounty-submit', { ...OK, actor: 'device-bearer1' }, { Authorization: 'Bearer t2' }), ENV(DELAY_DB, FB));
+      const nB = db.prepare("SELECT COUNT(*) c FROM bounty_samples WHERE actor='device-bearer1'").get().c;
+      globalThis.fetch = saved;
+      ok('L15 額度用完時，拿過點數的裝置、併進帳號的裝置、帶登入的帳號都照收',
+        rE.status === 200 && rM.status === 200 && rU.status === 200, JSON.stringify([rE.status, rM.status, rU.status]));
+      ok('L15b 他們的上傳不記進新身分的計數', counter(db) === CAP, String(counter(db)));
+      ok('L15d 帶登入、但裝置沒併進帳號 → 那台裝置仍算新身分：429 且零寫入', rB.status === 429 && nB === 0,
+        JSON.stringify({ s: rB.status, nB }));
+      // 有點數列但從沒拿到過點數（判過、0 點）的匿名裝置仍算新身分
+      const rZ = await bountySubmit(postTo('/api/bounty-submit', { ...OK, actor: 'device-zero' }), ENV(DELAY_DB));
+      ok('L15c 有點數列但 0 點的匿名裝置仍算新身分 → 429', rZ.status === 429, String(rZ.status));
+    }
+    {
+      // 已經收過的那一批（同一個 requestId）在額度用完之後重送：照回成功，不是 429
+      const { db, DELAY_DB } = openTestDb();
+      const RQ = { ...OK, actor: 'device-new4', requestId: 'rq-budget-0001' };
+      const r1 = await bountySubmit(postTo('/api/bounty-submit', RQ), ENV(DELAY_DB));
+      db.prepare('UPDATE kv_blobs SET v=? WHERE k=?').run(String(CAP), DAY_KEY);
+      const r2 = await bountySubmit(postTo('/api/bounty-submit', RQ), ENV(DELAY_DB));
+      const n = db.prepare('SELECT COUNT(*) c FROM bounty_samples').get().c;
+      ok('L16 已收過的批次在額度用完後重送 → 仍回 200（不讓客戶端以為沒傳成功而一直重送）',
+        r1.status === 200 && r2.status === 200 && n === 1, JSON.stringify([r1.status, r2.status, n]));
+    }
+    {
+      // 額度是一天一份：昨天那一列滿了不影響今天
+      const { db, DELAY_DB } = openTestDb(full(CAP, 'day_budget|bounty_new|2026-07-28'));
+      const r = await bountySubmit(postTo('/api/bounty-submit', { ...OK, actor: 'device-new5' }), ENV(DELAY_DB));
+      ok('L17 昨天的計數滿了不影響今天（一天一列）', r.status === 200 && counter(db) === bytes,
+        JSON.stringify({ s: r.status, counter: counter(db) }));
+    }
+    {
+      // 計數讀寫失敗 → 放行（保險絲壞了不該把正常使用者擋在外面）
+      const { db, DELAY_DB } = openTestDb();
+      const broken = {
+        prepare: sql => { if (/INSERT INTO kv_blobs/.test(sql)) throw new Error('kv down'); return DELAY_DB.prepare(sql); },
+        batch: st => DELAY_DB.batch(st),
+      };
+      const origErr = console.error; const errs = [];
+      console.error = (...a) => { errs.push(a.map(String).join(' ')); };
+      let r;
+      try { r = await bountySubmit(postTo('/api/bounty-submit', { ...OK, actor: 'device-new6' }), ENV(broken)); }
+      finally { console.error = origErr; }
+      const n = db.prepare('SELECT COUNT(*) c FROM bounty_samples').get().c;
+      ok('L18 計數讀寫失敗 → 這一批照收', r.status === 200 && n === 1, JSON.stringify({ s: r.status, n }));
+      ok('L18b 而且留下一行 error（不是悄悄失效）', errs.some(l => l.includes('day-budget')), JSON.stringify(errs.slice(0, 1)));
+    }
+    {
+      // 併發：兩批同時到、額度只放得下一批 → 剛好收一批（計數與判斷是同一句 SQL，不是先讀再寫）
+      const { db, DELAY_DB } = openTestDb(full(CAP - bytes));
+      const rs = await Promise.all([
+        bountySubmit(postTo('/api/bounty-submit', { ...OK, actor: 'device-new7' }), ENV(DELAY_DB)),
+        bountySubmit(postTo('/api/bounty-submit', { ...OK, actor: 'device-new8' }), ENV(DELAY_DB)),
+      ]);
+      const n = db.prepare('SELECT COUNT(*) c FROM bounty_samples').get().c;
+      ok('L19 兩批同時到、額度只夠一批 → 剛好收一批，計數不超過上限',
+        rs.map(r => r.status).sort().join() === '200,429' && n === 1 && counter(db) === CAP,
+        JSON.stringify({ s: rs.map(r => r.status), n, counter: counter(db) }));
+    }
   }
 
   globalThis.fetch = realFetch;

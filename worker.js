@@ -2843,9 +2843,57 @@ function buildDelayHistoryBody(train, rows, windowDays, win, generatedIso) {
 // 狀態不是故障，一律 503 會讓沒綁 binding 的環境整批寫不進去。
 async function rateLimited(limiter, request, failClosed) {
   if (!limiter || typeof limiter.limit !== 'function') return false;
-  const ip = request.headers.get('cf-connecting-ip') || '0.0.0.0';
+  const ip = rateLimitKey(request.headers.get('cf-connecting-ip'));
   try { const { success } = await limiter.limit({ key: ip }); return !success; }
   catch (e) { return !!failClosed; }
+}
+// 節流的鍵（2026-12-08）。IPv4 原樣；IPv6 只取前 64 位元：一條 IPv6 線路通常整段 /64 都配給同一個用戶端，
+// 逐位址算等於每個位址各有一份額度。這樣一段 /64 跟「一個 IPv4 後面的一戶」同一把尺。
+// 節流 binding 的鍵是原樣比對的字串，不會自己歸併（Cloudflare 文件 Workers › Rate Limiting，2026-12-08 查）。
+// IPv4 對映位址（::ffff:a.b.c.d）當 IPv4；看不懂的字串原樣當鍵（跟改之前一樣，不會因為解析失敗就放行或誤擋）。
+// 全站每日總量:節流是每個來源各算各的,來源一多就沒有上界。不必登入就能打、而且每一發都會
+// 留下資料或花掉上游額度的端點,另外用這一個計數把「全站一天最多這麼多」釘成一個數字。
+// 計數放 kv_blobs(k = 'day_budget|<名稱>|<台北日>',v = 當日累計),一天一列,不必加表。
+// 回 true＝還在額度內(而且已經記上這一筆);回 false＝今天的額度用完了,這一筆沒記。
+// 🔴 D1 讀寫失敗、沒有 DELAY_DB 一律放行:這是保險絲不是功能,資料庫一時不通不該把正常使用者擋在外面。
+async function dayBudgetTake(env, name, amount, cap, nowMs) {
+  if (!env.DELAY_DB) return true;
+  const day = new Date((nowMs || Date.now()) + 8 * 3600 * 1000).toISOString().slice(0, 10);
+  const n = Math.max(0, Math.round(amount));
+  if (n > cap) return false;   // 下面那句只在「已經有當天的列」時才比上限,當天第一筆要在這裡擋
+  try {
+    const r = await env.DELAY_DB.prepare(
+      "INSERT INTO kv_blobs (k, v, updated) VALUES (?1, ?2, datetime('now'))" +
+      " ON CONFLICT(k) DO UPDATE SET v = CAST(kv_blobs.v AS INTEGER) + ?2, updated = datetime('now')" +
+      ' WHERE CAST(kv_blobs.v AS INTEGER) + ?2 <= ?3 RETURNING v'
+    ).bind(`day_budget|${name}|${day}`, n, cap).first();
+    return !!r;
+  } catch (e) {
+    console.error(`[day-budget ${name}] 計數讀寫失敗,這一筆放行:`, (e && e.message) || String(e));
+    return true;
+  }
+}
+function rateLimitKey(ip) {
+  const s = String(ip || '').trim().toLowerCase();
+  if (!s) return '0.0.0.0';
+  if (!s.includes(':')) return s;
+  let t = s;
+  const v4 = t.match(/^(.*:)(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);   // 尾端內嵌 IPv4 的寫法
+  if (v4) {
+    const o = v4.slice(2).map(Number);
+    if (o.some(x => x > 255)) return s;
+    t = v4[1] + ((o[0] << 8) | o[1]).toString(16) + ':' + ((o[2] << 8) | o[3]).toString(16);
+  }
+  const halves = t.split('::');
+  if (halves.length > 2) return s;
+  const left = halves[0] ? halves[0].split(':') : [], right = halves[1] ? halves[1].split(':') : [];
+  const fill = 8 - left.length - right.length;
+  if (halves.length === 1 ? fill !== 0 : fill < 1) return s;
+  const groups = [...left, ...Array(fill).fill('0'), ...right];
+  if (!groups.every(g => /^[0-9a-f]{1,4}$/.test(g))) return s;
+  const n = groups.map(g => parseInt(g, 16));
+  if (n.slice(0, 5).every(x => x === 0) && n[5] === 0xffff) return `${n[6] >> 8}.${n[6] & 255}.${n[7] >> 8}.${n[7] & 255}`;
+  return n.slice(0, 4).map(x => x.toString(16)).join(':') + '::/64';
 }
 
 // 原生 App 帳號同步冷卻（2026-10-31）：native 1.7.5 以前，Android 每次同步寫回本機都會再排下一次同步
@@ -5316,6 +5364,13 @@ async function laPushAll(env, ctx, baseUrl, half = null) {
 //    的 reason 名單與熔斷門檻。刻意不共用的是【迴圈本體】——兩者的判定邏輯完全不同
 //    (那邊問「走到第幾站」,這邊問「下一班是誰」),硬合併只會讓兩個功能互相絆倒。
 const MW_ROW_LIMIT = 300;
+// 等車卡、等站卡每一輪挑列的順序。這兩種卡不必登入就能開,所以一輪處理得完的列數(*_ROW_LIMIT)
+// 與牆鐘預算要先留給推得出去的卡:
+//   0 曾經成功推過(last_state 有值)——正在用的卡,更新與收卡都不能被擠掉
+//   1 還沒推過、也還沒失敗過——剛開的卡,等它的第一發
+//   2 從沒成功過、而且已經失敗過——token 多半送不出去,排最後
+// last_state 只在 APNs 回 2xx 之後才寫,重綁會把它清掉(回到第 1 層)。同一層內照舊最快到期的先。
+const WAIT_ROW_ORDER = '(CASE WHEN last_state IS NOT NULL THEN 0 WHEN fail_streak = 0 THEN 1 ELSE 2 END) ASC, end_at ASC';
 // 牆鐘預算比 laPushAll 的 45 秒短:兩條迴圈在同一分鐘的 cron 裡【並行】跑,各自的上界是
 // max 不是和,但 D1 與上游是共用的,留 20 秒餘裕給收尾與下一個 tick 不重疊。
 const MW_TICK_BUDGET_MS = 40000;
@@ -5396,12 +5451,12 @@ async function metroWaitPushAll(env, ctx, baseUrl, half = null) {
   const deadlineMs = half ? half.deadlineMs : tickStartMs + MW_TICK_BUDGET_MS;
   // 過期列的兜底清理(end 推播整發失敗時的唯一出路)。半分鐘那一輪不做:每分鐘一次就夠。
   if (!half) await env.DELAY_DB.prepare('DELETE FROM metro_wait_bindings WHERE expire_at < ?').bind(now).run();
-  // ORDER BY end_at ASC:最快到期的排最前面——它們是最接近「該收卡」的列,被 LIMIT 或牆鐘
-  // 預算截掉的代價最高(收卡遲到使用者看得見,一般更新遲到一分鐘看不見)。
-  const rs = await env.DELAY_DB.prepare('SELECT * FROM metro_wait_bindings ORDER BY end_at ASC LIMIT ?').bind(MW_ROW_LIMIT + 1).all();
+  // 排序見 WAIT_ROW_ORDER:推得出去的卡先處理;同一層內最快到期的排最前面——它們是最接近
+  // 「該收卡」的列,被 LIMIT 或牆鐘預算截掉的代價最高(收卡遲到使用者看得見,一般更新遲到一分鐘看不見)。
+  const rs = await env.DELAY_DB.prepare(`SELECT * FROM metro_wait_bindings ORDER BY ${WAIT_ROW_ORDER} LIMIT ?`).bind(MW_ROW_LIMIT + 1).all();
   let rows = rs.results || [];
   if (rows.length > MW_ROW_LIMIT) {
-    console.error(`[cron ${tag}] 列數觸頂:本輪 ${rows.length}>${MW_ROW_LIMIT},只處理最快到期的前 ${MW_ROW_LIMIT} 列`);
+    console.error(`[cron ${tag}] 列數觸頂:本輪 ${rows.length}>${MW_ROW_LIMIT},只處理排在最前面的 ${MW_ROW_LIMIT} 列`);
     rows = rows.slice(0, MW_ROW_LIMIT);
   }
   if (!rows.length) return { sent: 0, ended: 0, dropped: 0, handoff: null };
@@ -5560,11 +5615,11 @@ async function traWaitPushAll(env, ctx, baseUrl, half = null) {
   const deadlineMs = half ? half.deadlineMs : tickStartMs + TW_TICK_BUDGET_MS;
   // 過期列的兜底清理(end 推播整發失敗時的唯一出路)。半分鐘那一輪不做:每分鐘一次就夠。
   if (!half) await env.DELAY_DB.prepare('DELETE FROM tra_wait_bindings WHERE expire_at < ?').bind(now).run();
-  // ORDER BY end_at ASC:最快到期的排最前面(同 metroWaitPushAll——收卡遲到使用者看得見)。
-  const rs = await env.DELAY_DB.prepare('SELECT * FROM tra_wait_bindings ORDER BY end_at ASC LIMIT ?').bind(TW_ROW_LIMIT + 1).all();
+  // 排序同 metroWaitPushAll(WAIT_ROW_ORDER):推得出去的卡先處理,同一層內最快到期的排最前面。
+  const rs = await env.DELAY_DB.prepare(`SELECT * FROM tra_wait_bindings ORDER BY ${WAIT_ROW_ORDER} LIMIT ?`).bind(TW_ROW_LIMIT + 1).all();
   let rows = rs.results || [];
   if (rows.length > TW_ROW_LIMIT) {
-    console.error(`[cron ${tag}] 列數觸頂:本輪 ${rows.length}>${TW_ROW_LIMIT},只處理最快到期的前 ${TW_ROW_LIMIT} 列`);
+    console.error(`[cron ${tag}] 列數觸頂:本輪 ${rows.length}>${TW_ROW_LIMIT},只處理排在最前面的 ${TW_ROW_LIMIT} 列`);
     rows = rows.slice(0, TW_ROW_LIMIT);
   }
   if (!rows.length) return { sent: 0, ended: 0, dropped: 0, handoff: null };
@@ -5994,6 +6049,8 @@ async function basemapFallback(request, env) {
 // 為什麼由 Worker 代開而不是前端自己打 Esri：網站那把金鑰有 referrer 白名單，而
 // sessions/start 這個端點是真的會驗 referer 的（實測不帶或帶錯都回 401/498），Worker 端沒有
 // 瀏覽器 Referer，得自己補上。順帶好處是 API 金鑰不必為了這條再往外送一次。
+// 一天最多開幾顆：比 2026-12-08 量到的尖峰日留了餘裕（根據在 docs/bounty/lanes/sec-mid-1208-handoff.md）。
+const BASEMAP_SESSION_DAILY = 1500;
 async function basemapSession(request, env) {
   if (!env.ESRI_WEB_TOKEN) return jsonRes({ error: 'not_configured' }, 404, 'no-store');
   // 每顆 session 都要錢，所以這條比 basemap-token 更該節流（那條抽再多次也只是同一個值）。
@@ -6005,6 +6062,10 @@ async function basemapSession(request, env) {
   //  · failClosed=true —— limiter 自己拋錯時視同已達上限。方向是刻意的：擋下來只是退回按張數計價
   //    （前端 .catch 會安靜留在原本的計價，衛星照常顯示），放行則是無上限地開計費 session。
   if (await rateLimited(env.BASEMAP_SESSION_LIMITER || env.BASEMAP_LIMITER, request, true))
+    return jsonRes({ error: 'rate_limited' }, 429, 'no-store');
+  // 全站每日總量：上面的節流是每個來源各算各的，這個數字才是「一天最多替人開幾顆」的上界。
+  // 到了照樣回 429——前端安靜留在按張數計價，衛星照常顯示，隔天（台北日）重開。
+  if (!(await dayBudgetTake(env, 'basemap_session', 1, BASEMAP_SESSION_DAILY)))
     return jsonRes({ error: 'rate_limited' }, 429, 'no-store');
   try {
     const r = await fetch(
@@ -6404,8 +6465,25 @@ function busTdxSleep(ms, signal) {
     signal?.addEventListener('abort', () => { clearTimeout(timer); reject(new Error('aborted')); }, { once: true });
   });
 }
+// 公車這一族端點（站牌到站、轉乘、路線站序、車輛位置）合起來一天最多對 TDX 發這麼多次請求，429 之後的重打也算。
+// 每個站牌、每條路線各有自己的快取，快取鍵的數量就是全台站牌數；節流又是每個來源各算各的，所以另外釘一個全站總量。
+// TDX 的額度是全站共用的，公車這邊用量失控會拖累列車動態。
+// 數字的根據：比 2026-12-08 量到的尖峰日留了餘裕（根據在 docs/bounty/lanes/sec-mid-1208-handoff.md）。
+// 用完之後當天不再打 TDX：還在快取裡的照回，其餘照「上游拿不到」的既有路徑回應；隔天（台北日）重開。
+const BUS_TDX_DAILY_CALLS = 6000;
+let busTdxBudgetLoggedDay = '';
+async function busTdxBudget(env) {
+  if (await dayBudgetTake(env, 'bus_tdx', 1, BUS_TDX_DAILY_CALLS)) return;
+  const day = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+  if (busTdxBudgetLoggedDay !== day) {
+    busTdxBudgetLoggedDay = day;
+    console.error(`[bus tdx] 今天公車對 TDX 的請求數到達上限 ${BUS_TDX_DAILY_CALLS},當天不再打 TDX(只回快取)`);
+  }
+  throw new Error('tdx bus daily budget used up');
+}
 async function busTdxFetch(env, url, token, signal, kind, scope) {
   for (let attempt = 1; ; attempt++) {
+    await busTdxBudget(env);
     const response = await fetch(url, {
       headers: { authorization: 'Bearer ' + token, accept: 'application/json' },
       redirect: 'manual',
@@ -6554,6 +6632,7 @@ function busDynamicUrl(env, kind, arrival) {
 }
 
 async function fetchBusDynamic(env, kind, arrival, token, signal) {
+  await busTdxBudget(env);
   const response = await fetch(busDynamicUrl(env, kind, arrival), {
     headers: { authorization: 'Bearer ' + token, accept: 'application/json' },
     redirect: 'manual',
@@ -6895,6 +6974,7 @@ async function tdxStopSnapshot(request, env, entry, stopUids) {
   try { const hit = await matchBusCache(edge, cacheKey); if (hit) return { ...(await hit.json()), cacheState: 'hit' }; } catch (e) {}
   const inflightKey = `tdx:${entry.tdxScope}:${clusterKey}`;
   return await sharedBusInflight(busStopInflight, inflightKey, async ({ signal, isCurrent }) => {
+    await busTdxBudget(env);
     const r = await fetch(busStopTdxUrl(env, entry.tdxScope, stopUids), {
       headers: { authorization: 'Bearer ' + await getToken(env), accept: 'application/json' },
       redirect: 'manual',
@@ -7712,18 +7792,20 @@ async function bountyIdentity(request, env, actor, mode) {
     if (!uid) return { res: jsonRes({ error: 'unauthorized' }, 401, 'no-store') };
     await bountyEnsureAccount(env, uid);
   }
-  const row = await env.DELAY_DB.prepare('SELECT uid, merged_into FROM bounty_points WHERE actor=?').bind(actor).first();
+  const row = await env.DELAY_DB.prepare('SELECT uid, merged_into, points FROM bounty_points WHERE actor=?').bind(actor).first();
   const isAccount = !!(row && row.uid);
   // 這個 actor 背後的帳號：自己就是帳號＝它的 uid；併進別人的裝置＝merged_into；都不是＝null（匿名裝置）
   const acct = isAccount ? String(row.uid) : (row && row.merged_into ? String(row.merged_into) : null);
   if (mode === 'earn') {
     if (!isAccount) {
       if (uid && acct && uid !== acct) return { res: jsonRes({ error: 'wrong_account' }, 403, 'no-store') };
-      return { who: acct || actor };
+      // known:併進帳號的裝置,或自己賺到過點數的匿名裝置(點數是判定過的趟才給的)。其餘都算新身分。
+      // 帶著登入但裝置沒併進帳號的不算:樣本記在那台裝置名下,而裝置編號是客戶端自己產生的。
+      return { who: acct || actor, known: !!acct || (Number(row && row.points) || 0) > 0 };
     }
     if (!uid) return { res: jsonRes({ error: 'auth_required' }, 401, 'no-store') };
     if (uid !== actor) return { res: jsonRes({ error: 'wrong_account' }, 403, 'no-store') };
-    return { who: actor };
+    return { who: actor, known: true };
   }
   if (acct === null) return { who: actor };
   if (!uid) return { res: jsonRes({ error: 'auth_required' }, 401, 'no-store') };
@@ -7892,6 +7974,8 @@ async function bountyClaim(request, env) {
   const [sys, lnId, dirStr, trainKind, kind, slot] = parts;
   const dir = Number(dirStr);
   if (!(dir === 0 || dir === 1)) return jsonRes({ error: 'bad_card' }, 400, 'no-store');
+  // 線名跟上傳用同一條規則（長度上限、不含控制字元）；它底下會拿去當 seg_key 的開頭比對。
+  if (!BOUNTY_LINE_ID_RE.test(lnId)) return jsonRes({ error: 'bad_card' }, 400, 'no-store');
   try {
     // 身分（見 bountyIdentity 'earn'）：認領是「賺」不是「花」——併過的裝置不帶 Bearer 照樣記進帳號（網頁的認領只送 actor＋cardId，
     // 永遠不帶 Bearer）；只有 actor 自己就是 uid 時才必須帶那個 uid 的 Bearer。擋在第一次讀寫 D1 之前。
@@ -7900,10 +7984,12 @@ async function bountyClaim(request, env) {
     const actor = idn.who;
     const now = Date.now(), expires = now + 86400000;
     // 只認領還開著的單位。track 收滿就下架；dwell 收滿仍可接（獎勵衰減但不歸零）；退場的列（見 bountyValuationCron）不能接
+    // 🔴 「這條線的單位」＝seg_key 以「sys|線名|」開頭，用範圍比對（「}」是「|」的下一個字元），不用 LIKE：
+    // LIKE 會把線名裡的 % 與 _ 當萬用字元，一張卡就不只對到一條線。一張卡展開的列數上界＝那條線的單位數。
     const rs = await env.DELAY_DB.prepare(
       "SELECT seg_key, points FROM bounty_board WHERE sys=? AND train_kind=? AND dir=? AND kind=? AND slot=?" +
-      " AND seg_key LIKE ? AND retired=0 AND (kind='dwell' OR covered_at IS NULL)"
-    ).bind(sys, trainKind, dir, kind, slot, sys + '|' + lnId + '|%').all();
+      " AND seg_key >= ? AND seg_key < ? AND retired=0 AND (kind='dwell' OR covered_at IS NULL)"
+    ).bind(sys, trainKind, dir, kind, slot, sys + '|' + lnId + '|', sys + '|' + lnId + '}').all();
     const units = rs.results || [];
     if (!units.length) return jsonRes({ error: 'no_open_units' }, 404, 'no-store');
     const claimId = 'cl-' + now.toString(36) + '-' + Math.random().toString(36).slice(2, 10);
@@ -7957,6 +8043,13 @@ const BOUNTY_MAX_SAMPLES_PER_BATCH = 600;   // 60 秒批次 @1Hz ＝ 60 筆；60
 // 失控重試與單機灌資料；有決心的分散式灌注要靠另外三件事合起來擋——BOUNTY_LIMITER（每 IP 每分鐘）、
 // 下面的路線白名單（unknown_line：形狀對但不存在的線一律不收），以及 BOUNTY_WRITES=off 總閘。
 const BOUNTY_MAX_BATCHES_PER_DAY = 720;
+// 新身分(沒併進帳號、也還沒有任何一趟拿到點數的匿名裝置)合起來一天最多收這麼多樣本位元組。
+// 上面那道每人每日上限是「每個身分各一份」,身分是客戶端自己產生的,所以它對新身分沒有總量上界;這一個數字才是。
+// 有帳號的、賺到過點數的不算在內——他們各自有每人每日上限,而且這裡滿了也不會擋到他們。
+// 數字的根據:App 每 60 秒送一批、兩筆樣本至少隔 0.9 秒,一批最多約 67 筆、約 3 KB;乘上 2026-12-08 量到的
+// 全站尖峰日批數之後還留了餘裕,而且是把全站都當成新身分來算(根據在 docs/bounty/lanes/sec-mid-1208-handoff.md)。
+// 滿了回 429 daily_quota:App 把它當成「晚點再送」,批次留在手機裡,隔天(台北日)額度重開就送得進來。
+const BOUNTY_NEW_ACTOR_DAILY_BYTES = 64 * 1024 * 1024;
 // 乘車日只收「最近 7 天到明天」。往前：更舊的批次補傳沒有意義（驗證 cron 隔日就跑完了）；
 // 往後：未來日期是純粹的偽造訊號。順帶讓上面的每日額度真的有界——不然換一個假日期就換到新額度。
 const BOUNTY_TRIP_DATE_BACK_DAYS = 7;
@@ -8050,13 +8143,19 @@ async function bountySubmit(request, env) {
     // 驗證 cron 的防偽閘以這個時間當日期窗的基準（integrityGate 的 uploadedAt），釘死時鐘的測試若只釘窗、不釘這個，
     // 走完整條上傳路徑的趟會拿「真實現在」去比釘死的乘車日，被判成日期不合。
     const now = Number(env.BOUNTY_NOW) || Date.now();
+    const payload = JSON.stringify(samples);
+    // 新身分的全站每日總量（BOUNTY_NEW_ACTOR_DAILY_BYTES）。擋在 INSERT 之前、已收過的重送與每人上限之後。
+    if (!idn.known && !(await dayBudgetTake(env, 'bounty_new', payload.length, BOUNTY_NEW_ACTOR_DAILY_BYTES, now))) {
+      console.error('[bounty-submit] 新身分的全站每日總量用完,今天不再收新身分的樣本');
+      return jsonRes({ error: 'daily_quota' }, 429, 'no-store');
+    }
     const id = fixedId || ('bs-' + now.toString(36) + '-' + Math.random().toString(36).slice(2, 10));
     // OR IGNORE：兩個相同 requestId 的請求同時抵達時，上面的 SELECT 兩邊都看不到對方，最後由主鍵擋下第二筆。
     await env.DELAY_DB.prepare(
       'INSERT OR IGNORE INTO bounty_samples (id,actor,sys,ln_id,train_no,dir,trip_date,payload,segs,submitted_at,verdict,client)' +
       " VALUES (?,?,?,?,?,?,?,?,NULL,?,'pending',?)"
     ).bind(id, actor, String(b.sys), String(b.lnId), String(b.trainNo), dir, String(b.tripDate),
-      JSON.stringify(samples), now, JSON.stringify(client)).run();
+      payload, now, JSON.stringify(client)).run();
     // 立刻回，前端當下蓋灰章（規格 §3：當下先蓋灰章，事後再驗證）
     return jsonRes(okBody(id), 200, 'no-store');
   } catch (e) {
@@ -12801,7 +12900,7 @@ export const _tdxToken = { getToken, TDX_TOKEN_KEY, TDX_TOKEN_BACKOFF_MS, TDX_TO
 // 公車轉乘全臺台鐵站：核心 resolver 在 scripts/bus_transfer_core.mjs，這裡導出 IO 編排供 fixture 測試。
 // resetBusTransferCaches 只清本 isolate 記憶體；正式路由不會呼叫。
 export const _busTransfer = {
-  busTransfer, busLegLive, busRouteStops, busTransferManifestData, busTransferStationData, busN1Url, busN1Rows, fetchBusN1, cachedBusTransferRaw,
+  BUS_TDX_DAILY_CALLS, busTransfer, busLegLive, busRouteStops, busTransferManifestData, busTransferStationData, busN1Url, busN1Rows, fetchBusN1, cachedBusTransferRaw,
   busDynamicUrl, fetchBusDynamic, fetchBusRouteStops, busRouteStopsUrl, fetchTaipeiBusSeat, cachedBusLegRaw, cachedBusRouteStopsRaw,
   busSpot, busSpotRoutesUrl, cachedBusSpotRoutes, BUS_SPOT_MAX_STATIONS, BUS_SPOT_ROUTE_CHUNK,
   resetBusTransferCaches, sharedBusInflight, matchBusCache, orderedBusCachePut, BUS_INFLIGHT_WAIT_MAX_MS, BUS_INFLIGHT_RECLAIM_MS,
@@ -12841,7 +12940,7 @@ export const _plus = {
 };
 // 供離線回歸測試 import:驗「節流擋在 outbound fetch 之前」。這兩個不是純函式,測試得自備
 // env 替身與 fetch 替身;導出的目的就是讓測試能數「被擋掉時到底有沒有打上游」。
-export const _rateLimit = { rateLimited, delayHistory, deleteAccountData, basemapSession };
+export const _rateLimit = { rateLimited, rateLimitKey, dayBudgetTake, delayHistory, deleteAccountData, basemapSession, BASEMAP_SESSION_DAILY };
 // 街道底圖來源開關(L1)與退場埋點(L2 的觀測半邊),供離線回歸測試 import(scripts/verify_ofm_fallback_beacon.mjs)。
 export const _basemap = { basemapSrc, basemapFallback };
 // 供離線回歸測試 import（scripts/verify_plus_firestore_gate.mjs 第 11 節、
@@ -12852,7 +12951,7 @@ export const _accountDelete = { deleteAccountData, deletePlusEntitlement };
 // 純函式與端點處理器導出，供離線回歸測試 import（scripts/verify_bounty_*.mjs）。
 // 端點也導出的理由同 _rateLimit：這些不是純函式，測試要自備 env 替身才驗得到「節流有沒有擋在
 // D1 寫入之前」「回應裡有沒有夾帶 reject_code」這類只在編排層才成立的性質。
-export const _bounty = { bountyCardId, bountySegLine, groupBoardRows, bountyBoard, isActorId, resolveActor,
+export const _bounty = { BOUNTY_NEW_ACTOR_DAILY_BYTES, bountyCardId, bountySegLine, groupBoardRows, bountyBoard, isActorId, resolveActor,
   bountyClaim, hasGeoKeys, sanitizeSamples, sanitizeClient, bountySubmit, firebaseUid, bountyMe, bountyMerge, bountyPurgeUid,
   chipsMe, garageRedeem, garageCollect, stampClaim, traCarOf, cloudRide, passMonthly, pointsSummary,
   bountyMedian, bountyL1, bountyL2, bountyPointsOf, bountyUnlocked, bountyValuationCron,

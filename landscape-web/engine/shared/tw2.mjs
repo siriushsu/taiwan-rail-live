@@ -43,7 +43,8 @@ export const TW2_ITEMS = {
   rbrg: "河上橋跟都市高架分開：站在水裡的橋墩改成圓柱墩＋帽梁＋承台，跨水那一段的梁身薄一點、顏色淺一點（同一份 bridges.json 的 wp、wr）",
   plat: "月台板：來源資料有月台輪廓、站房模型沒蓋到的，補一塊月台（含月台邊的黃線；每格 platforms.json、總表 platforms-index.json）",
   yard: "側線與調車場降一級畫：道碴帶窄一點、矮一點，顏色偏鏽（資料是圖磚 rails.json 早就有的 service 欄）",
-  lrt: "輕軌架空線：淡海、安坑輕軌的股道畫架空線與線桿（高雄輕軌沒有架空線，不畫）"
+  lrt: "輕軌架空線：淡海、安坑輕軌的股道畫架空線與線桿（高雄輕軌沒有架空線，不畫）",
+  rsat: "屋頂色跟著衛星影像走：平屋頂、鐵皮頂、頂樓加蓋的顏色讀 buildings.json 每棟的 rc 欄位（bake/tw-houses.mjs 照 sat.jpg 定的）；圖磚沒有 rc 時畫面不變"
 };
 export const TW2_ALL = Object.keys(TW2_ITEMS);
 export const TW2_ADOPTED = TW2_ALL.filter((k) => k !== "mtree" && (!Object.hasOwn(trialNames, k) || ["railpanel", "busflag", "stoproof", "postbox"].includes(k)));

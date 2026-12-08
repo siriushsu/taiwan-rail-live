@@ -6790,7 +6790,7 @@
         <li><span class="d">北市公車</span><span>臺北市公車的站牌、路線與到站預估取自臺北市政府交通局公共運輸處「臺北市公車動態資訊」（tcgbusfs.blob.core.windows.net/blobbus 之 GetEstimateTime／GetStop／GetRoute），依「政府資料開放授權條款－第1版」使用</span></li>
         <li><span class="d">底圖</span><span><!-- APP_REPLACE_START basemap-credit（App 換 OpenFreeMap/Stadia/Esri 授權版文字，prepare-web.mjs 替換） -->OpenFreeMap（© OpenFreeMap © OpenMapTiles © OpenStreetMap 貢獻者，街道圖）、Esri World Imagery（衛星影像）與內政部「直轄市、縣市界線」（離線海陸輪廓，政府資料開放授權條款第1版）<!-- APP_REPLACE_END basemap-credit --></span></li>
         <li><span class="d">天氣</span><span>跟車天氣與地景模式的雷達回波、測站與雨量站觀測取自交通部中央氣象署開放資料（資料來源：中央氣象署），依「政府資料開放授權條款－第1版」使用</span></li>
-        <li id="landscapeDataCredit"><span class="d">地景</span><span><span>地形取自內政部 20 公尺網格數值地形模型（經 Mapterhorn，政府資料開放授權條款第1版）；衛星影像取自 Copernicus Sentinel-2（Contains modified Copernicus Sentinel data 2025–2026）；建物輪廓、道路與水域取自 Overture Maps Foundation（© OpenStreetMap 貢獻者，ODbL；部分建物輪廓取自東亞建物資料集 Shi 等 2023，CC BY 4.0）；臺北市部分建物的樓層數取自臺北市建築管理工程處「臺北市建築執照套繪圖」（政府資料開放授權條款第1版）；地表覆蓋 © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium</span> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="https://doi.org/10.5281/zenodo.7254221" target="_blank" rel="noopener">WorldCover 2021 v200</a></span></li>
+        <li id="landscapeDataCredit"><span class="d">地景</span><span><span>地形取自內政部 20 公尺網格數值地形模型（經 Mapterhorn，政府資料開放授權條款第1版）；衛星影像取自 Copernicus Sentinel-2（Contains modified Copernicus Sentinel data 2025–2026）；建物輪廓、道路與水域取自 Overture Maps Foundation（© OpenStreetMap 貢獻者，ODbL；部分建物輪廓取自東亞建物資料集 Shi 等 2023，CC BY 4.0）；臺北市部分建物的樓層數取自臺北市建築管理工程處「臺北市建築執照套繪圖」（政府資料開放授權條款第1版）；建物高度（估計樓層）：GHS-BUILT-H R2023A，歐盟執委會聯合研究中心（JRC）；Pesaresi, M.; Politis, P. (2023)，doi:10.2905/85005901-3A49-48DD-9D19-6261354F56FE。註明來源即可重用；地表覆蓋 © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium</span> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="https://doi.org/10.5281/zenodo.7254221" target="_blank" rel="noopener">WorldCover 2021 v200</a></span></li>
         <!-- APP_REPLACE_START status-link:App 包內沒有 status.html 且其相對 API 呼叫在本機來源不通,App build 換成正式站絕對網址外開 -->
         <li><span class="d">狀態</span><a href="status.html">資料源連線狀態頁</a></li>
         <!-- APP_REPLACE_END status-link -->
@@ -7778,7 +7778,9 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 //         再加手機效能 claude/landscape-stnbatch-1205 bb1d2e2a0）；黃昏偏藍紫 duskcool、仁武草稿不帶。機捷台北車站看板改照官方發車時刻（claude/issue131-tymc-a1-1207 a376ba074）。觀看→地圖加地景版本新版／舊版（claude/landscape-switch-1207 a3fd302a2）。開關不動（帳號同步照舊不開）。
 // v1208a：電腦首頁開場重製十二段＋跟車雨絲近中遠三層（claude/opening-1207 c41579dad）；徒步街鋪面色與路燈、西門町地標群點燈時段（claude/ximen-web-1207 a69daec85，圖磚 m84fsx 12-07 20:30 已上 R2）；
 //         沿線小故事換朗讀語言／聲音同一則接著念＋朗讀聲音四選一（claude/web-story-voice-1207 514ed0098）；正式站地形分片由 Worker 照 Range 回 206（claude/terrain-range-1207 ac2076276）。開關不動（帳號同步照舊不開）。
-const BUILD = 'v1208a';
+// v1208b：地景引擎屋頂色讀圖磚的 rc（claude/twhouse-web-1208 4a05b0725；圖磚沒有 rc 時畫面不變，含 rc 的圖磚上 R2 之後才看得到）＋資料來源補 GHS 建物高度署名（四語）。
+//         後端：不必登入的幾支端點加全站每日總量、節流的鍵調整（claude/sec-mid-1208 0f0e8be2b，只動 Worker）。更新紀錄不加；開關不動（帳號同步照舊不開）。
+const BUILD = 'v1208b';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好

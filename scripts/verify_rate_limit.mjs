@@ -44,6 +44,38 @@ check(await rateLimited(boom, req('/'), true) === true, '限流服務丟例外 �
 check(await rateLimited(undefined, req('/'), true) === false, 'binding 不存在 ＋ failClosed → 仍放行（沒綁 binding 是設定狀態，不是故障）');
 check(await rateLimited(limiter(false), req('/'), true) === false, '額度還有 ＋ failClosed → 放行（failClosed 不會變成一律擋）');
 
+// ── 1b. 節流的鍵：IPv6 只取前 64 位元（2026-12-08）────────────────────────────
+// 判準看「送進 limit() 的鍵」：同一段 /64 的不同位址要落在同一個鍵，不同 /64 要分開。期望值是這裡手寫的字串，不呼叫實作去算。
+console.log('\n===== 節流的鍵 =====');
+const { rateLimitKey } = _rateLimit;
+const keyOf = async ip => {
+  const seen = [];
+  const headers = ip == null ? {} : { 'cf-connecting-ip': ip };
+  await rateLimited({ limit: async ({ key }) => { seen.push(key); return { success: true }; } }, new Request('https://railisland.tw/', { headers }));
+  return seen[0];
+};
+const sameKey = async (ips, want) => { const got = []; for (const ip of ips) got.push(await keyOf(ip)); return got.every(k => k === want) ? true : got.join(' / '); };
+let got = await sameKey(['2001:db8:12:3400:1::1', '2001:db8:12:3400:ffff:ffff:ffff:ffff', '2001:0DB8:0012:3400::', '2001:db8:12:3400:0:0:0:9'], '2001:db8:12:3400::/64');
+check(got === true, `同一段 /64 的四種寫法（含大寫、補零、省略）→ 同一個鍵 2001:db8:12:3400::/64${got === true ? '' : '（實際 ' + got + '）'}`);
+check(await keyOf('2001:db8:12:3401::1') === '2001:db8:12:3401::/64' && await keyOf('2001:db8:12:3401::1') !== await keyOf('2001:db8:12:3400::1'),
+  '隔壁那段 /64 → 另一個鍵（不會把整個 /48 併成一桶）');
+check(await keyOf('::1') === '0:0:0:0::/64' && await keyOf('2001:db8::') === '2001:db8:0:0::/64', '開頭或結尾省略的寫法照樣展開');
+check(await keyOf('203.0.113.9') === '203.0.113.9' && await keyOf('198.51.100.200') === '198.51.100.200', 'IPv4 原樣當鍵（行為不變）');
+check(await keyOf('::ffff:203.0.113.9') === '203.0.113.9' && await keyOf('::ffff:cb00:7109') === '203.0.113.9', 'IPv4 對映位址的兩種寫法 → 跟那個 IPv4 同一個鍵');
+check(await keyOf('64:ff9b::203.0.113.9') === '64:ff9b:0:0::/64', '尾端內嵌 IPv4 的 IPv6 位址照 IPv6 取前 64 位元');
+check(await keyOf(null) === '0.0.0.0', '沒有來源位址的請求 → 0.0.0.0（行為不變）');
+for (const bad of ['2001:db8::1::2', '1:2:3:4:5:6:7', '1:2:3:4:5:6:7:8:9', 'gggg::1', '::ffff:999.1.1.1', '2001:db8:12:3400:1::1%eth0'])
+  check(rateLimitKey(bad) === bad, `看不懂的字串原樣當鍵 — ${bad}`);
+
+// ── 1c. 全站每日總量（dayBudgetTake）─────────────────────────────────────────
+console.log('\n===== 全站每日總量 =====');
+{
+  let touched = 0;
+  const db = { prepare() { touched++; throw new Error('不該讀寫 D1'); } };
+  check(await _rateLimit.dayBudgetTake({ DELAY_DB: db }, 'selftest', 10, 5) === false && touched === 0,
+    '單一筆就比整天的上限大 → 不收，也不讀寫 D1（當天第一筆也不例外）');
+}
+
 // ── 2. /api/delay-history ───────────────────────────────────────────────────
 console.log('\n===== /api/delay-history =====');
 upstream = [];
