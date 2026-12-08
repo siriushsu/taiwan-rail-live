@@ -21,7 +21,7 @@
 //
 // 分組：M 合併（M1 餘額與解鎖　M2 撞座退款與重排　M3 撞天雲端搭乘　M4 撞段去重人數　M5 冪等與併發　M6 沒有點數列的裝置
 //       M7 已併進別人的 token 不搬　M8 合併後的雲端入帳　M10 授權　M11 單一 batch　M12 每日上限不回溯
-//       M13 首位校正者與撞段時的首次時間）
+//       M13 首位校正者與撞段時的首次時間　M14 帶東西進帳號的裝置數上限）
 //       P 刪帳號
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -487,6 +487,87 @@ await attempt('M13', async () => {
     f0.status === 200 && g0.status === 200 && same(f0.json.firsts, [K(11)]) && same(g0.json.firsts, [K(11)]) && mg3.status === 200 && mg3.json.merged === true &&
       f1.status === 200 && g1.status === 200 && same(f1.json.firsts, [K(11)]) && same(g1.json.firsts, [K(11)]) && firstAt(w3, UID)[K(11)] === 150,
     JSON.stringify({ f0: f0.json && f0.json.firsts, g0: g0.json && g0.json.firsts, merge: mg3.json, f1: f1.json && f1.json.firsts, g1: g1.json && g1.json.firsts }));
+});
+
+// ═══ M14：一個帳號最多從 5 台匿名裝置把點數與兌換品帶進來 ═══════════════════════════════════════════════════
+// 匿名裝置的 installId 是客戶端自己產生的，要幾個有幾個；每日上限是「每個身分」各算各的，合併又不追討——
+// 所以帶得進帳號的裝置數必須有上限，不然每日上限等於沒有。上限 5（worker.js 的 BOUNTY_MERGE_CARRY_MAX，這裡照抄成字面）。
+// 超過的裝置照樣連到帳號（之後這台賺的、花的都算帳號的），只是它匿名時期的帳本、車庫解鎖、車款留在原地不搬。
+// 沒有東西可帶的裝置（登出再登入換的新 installId、剛裝好就登入的）不占名額。
+const CARRY_PREFIX = 'bounty_merge_carry|';
+const devN = i => `dev-carry-${String(i).padStart(4, '0')}`;
+const slots = (w, uid = UID) => w.db.prepare('SELECT k FROM kv_blobs WHERE k >= ? AND k < ? ORDER BY k').all(CARRY_PREFIX + uid + '|', CARRY_PREFIX + uid + '}').map(r => r.k);
+const item = (w, actor, id, cost, atMs) => w.db.prepare("INSERT INTO garage_items (actor,item,cost,created_at,unit) VALUES (?,?,?,?,'point')").run(actor, id, cost, atMs);
+const nItems = (w, a) => w.db.prepare('SELECT COUNT(*) c FROM garage_items WHERE actor=?').get(a).c;
+await attempt('M14', async () => {
+  // 走真的端點重現：8 台匿名裝置各自送一次雲端搭乘（不帶 Bearer），再一台一台併進同一個帳號
+  const w = world();
+  const rides = [];
+  for (let i = 1; i <= 8; i++) rides.push(await cloud(w, { actor: devN(i) }));
+  ok('M14a [前提] 8 台匿名裝置各自的雲端搭乘都入帳 20 點（每台帳本 1 列、餘額 20）',
+    rides.every(r => r.status === 200 && r.json.points === 20) && [1, 2, 3, 4, 5, 6, 7, 8].every(i => q.bal(w, devN(i)) === 20 && q.nLedger(w, devN(i)) === 1),
+    rides.map(r => r.status + ':' + (r.json && r.json.points)).join(' '));
+  const merges = [];
+  for (let i = 1; i <= 8; i++) merges.push(await merge(w, devN(i)));
+  ok('M14b 8 台併完：帳號餘額 100（前 5 台各 20），不是 160', q.bal(w, UID) === 100 && q.nLedger(w, UID) === 5, `bal=${q.bal(w, UID)} rows=${q.nLedger(w, UID)}`);
+  ok('M14c 第 6～8 台照樣連到帳號（200 merged:true、bounty_points 標記併進 uid），它們的帳本各 1 列留在裝置名下、沒被搬也沒被刪',
+    merges.every(r => r.status === 200 && r.json.merged === true) && [6, 7, 8].every(i => same(q.point(w, devN(i)), { points: 0, merged_into: UID }) && q.nLedger(w, devN(i)) === 1 && q.bal(w, devN(i)) === 20) &&
+      [1, 2, 3, 4, 5].every(i => q.nLedger(w, devN(i)) === 0),
+    JSON.stringify([6, 7, 8].map(i => [q.point(w, devN(i)), q.nLedger(w, devN(i))])));
+  ok('M14d 名額標記恰好 5 個，鍵＝bounty_merge_carry|<uid>|<裝置>，是前 5 台', same(slots(w), [1, 2, 3, 4, 5].map(i => CARRY_PREFIX + UID + '|' + devN(i))), JSON.stringify(slots(w)));
+  const again = await merge(w, devN(7));
+  ok('M14e 超過上限那台重跑合併：200 merged:false，餘額仍是 100、它的帳本仍留在裝置名下', again.status === 200 && again.json.merged === false && q.bal(w, UID) === 100 && q.nLedger(w, devN(7)) === 1, again.text);
+  // 超過上限的裝置之後是帳號的一部分：帶帳號的 Bearer 送昨天的雲端搭乘，記在帳號名下
+  const late = await cloud(w, { actor: devN(8), day: YESTERDAY, startedAt: at(YESTERDAY, 9) }, bearer(UID));
+  const anon = await cloud(w, { actor: devN(8), day: YESTERDAY, startedAt: at(YESTERDAY, 9) });
+  ok('M14f 超過上限的裝置之後帶帳號 Bearer 送雲端搭乘：200、20 點記在帳號（餘額 120）；不帶 Bearer → 401 auth_required',
+    late.status === 200 && late.json.points === 20 && q.bal(w, UID) === 120 && anon.status === 401 && anon.json.error === 'auth_required', late.text + ' | ' + anon.text);
+});
+await attempt('M14g', async () => {
+  // 沒有東西可帶的裝置不占名額：先併 10 台空的，之後 5 台有點數的照樣全帶，第 6 台才被擋
+  const w = world();
+  for (let i = 1; i <= 10; i++) await merge(w, `dev-empty-${String(i).padStart(4, '0')}`);
+  ok('M14g1 併了 10 台空裝置：名額標記 0 個', slots(w).length === 0, JSON.stringify(slots(w)));
+  for (let i = 1; i <= 6; i++) { S.ledger(w, devN(i), 'adjust', 7, `g-${i}`, null, 1000, 'point'); await merge(w, devN(i)); }
+  ok('M14g2 之後 6 台各有 7 點：前 5 台帶進來（餘額 35、標記 5 個），第 6 台留在裝置名下', q.bal(w, UID) === 35 && slots(w).length === 5 && q.bal(w, devN(6)) === 7, `bal=${q.bal(w, UID)} slots=${slots(w).length} dev6=${q.bal(w, devN(6))}`);
+});
+await attempt('M14h', async () => {
+  // 兌換品也算：超過上限的裝置的車庫解鎖、車款不搬，也不觸發「兩邊同一座留較早」的退款與刪除
+  const w = world();
+  for (let i = 1; i <= 5; i++) { S.ledger(w, devN(i), 'adjust', 1, `h-${i}`, null, 1000, 'point'); await merge(w, devN(i)); }
+  S.ledger(w, UID, 'redeem', -200, 'h-uid-r', null, 2000, 'point'); S.unlock(w, UID, 'south-coast', 1, 200, 2000, 'point');
+  item(w, UID, 'car-a', 150, 2000);
+  const D6 = devN(6);
+  // 第 6 台只有兌換品、沒有帳本列（解鎖與車款各自就算「有東西可帶」）；南迴與 car-a 都比帳號那份早——沒有上限的話會留裝置的、刪帳號的、退款
+  S.unlock(w, D6, 'south-coast', 1, 200, 500, 'point'); S.unlock(w, D6, 'shifen', 2, 300, 600, 'point');
+  item(w, D6, 'car-a', 150, 500); item(w, D6, 'car-b', 150, 600);
+  const before = q.all(w), itemsBefore = w.db.prepare('SELECT * FROM garage_items ORDER BY actor,item').all().map(r => ({ ...r }));
+  const r = await merge(w, D6);
+  const want = JSON.parse(before); want.points.push({ actor: D6, points: 0, merged_into: UID }); want.points.sort((a, b) => (a.actor < b.actor ? -1 : 1));
+  ok('M14h1 第 6 台有解鎖與車款：200 merged:true，帳本、解鎖、雲端搭乘、貢獻、看板逐列不變（只多一列「這台併進 uid」的標記）', r.status === 200 && r.json.merged === true && q.all(w) === canon(want), r.text);
+  ok('M14h2 車款逐列不變（帳號 1 款、裝置 2 款），沒有退款列', same(w.db.prepare('SELECT * FROM garage_items ORDER BY actor,item').all().map(x => ({ ...x })), itemsBefore) && nItems(w, UID) === 1 && nItems(w, D6) === 2 && q.merges(w, UID).length === 0,
+    JSON.stringify(q.merges(w, UID)));
+});
+await attempt('M14i', async () => {
+  // 併發：8 台同時合併，帶進來的恰好 5 台（名額寫在同一個 batch 的守衛裡，不是先讀一次再決定）
+  const w = world();
+  for (let i = 1; i <= 8; i++) S.ledger(w, devN(i), 'adjust', 3, `i-${i}`, null, 1000, 'point');
+  firebaseUid = UID;
+  const rs = await Promise.all([1, 2, 3, 4, 5, 6, 7, 8].map(i => _bounty.bountyMerge(postTo('/api/bounty-merge', { actor: devN(i) }, { Authorization: 'Bearer t' }), w.env).then(fin)));
+  const stranded = [1, 2, 3, 4, 5, 6, 7, 8].filter(i => q.nLedger(w, devN(i)) === 1).length;
+  ok('M14i 8 台同時合併：全部 200，帳號餘額 15（恰好 5 台 × 3）、標記 5 個、留在裝置名下的恰好 3 台',
+    rs.every(r => r.status === 200) && q.bal(w, UID) === 15 && slots(w).length === 5 && stranded === 3, `bal=${q.bal(w, UID)} slots=${slots(w).length} stranded=${stranded}`);
+});
+await attempt('M14j', async () => {
+  // 刪帳號：名額標記一起刪（鍵裡有 uid 與裝置 id），超過上限那台留在裝置名下的帳本也刪；別人的標記與帳本不動
+  const w = world();
+  for (let i = 1; i <= 6; i++) { S.ledger(w, devN(i), 'adjust', 2, `j-${i}`, null, 1000, 'point'); await merge(w, devN(i)); }
+  S.ledger(w, 'dev-carry-oth1', 'adjust', 2, 'j-oth', null, 1000, 'point'); await merge(w, 'dev-carry-oth1', OTHER);
+  ok('M14j0 [前提] 本人標記 5 個、第 6 台的帳本留在裝置名下；別人標記 1 個', slots(w).length === 5 && q.nLedger(w, devN(6)) === 1 && slots(w, OTHER).length === 1, JSON.stringify([slots(w), slots(w, OTHER)]));
+  await _bounty.bountyPurgeUid(w.env, UID);
+  ok('M14j 刪帳號後：本人的標記 0 個、第 6 台留下的帳本 0 列；別人的標記 1 個、帳本 1 列都還在',
+    slots(w).length === 0 && q.nLedger(w, devN(6)) === 0 && q.nLedger(w, UID) === 0 && slots(w, OTHER).length === 1 && q.nLedger(w, OTHER) === 1,
+    JSON.stringify({ mine: slots(w), dev6: q.nLedger(w, devN(6)), other: slots(w, OTHER), otherLedger: q.nLedger(w, OTHER) }));
 });
 
 // ═══ P：刪帳號（bountyPurgeUid）清掉四張表——本人＋併進本人的 token＋本機當下的 device；別人的一列不動；看板人數不回扣 ═══════════════

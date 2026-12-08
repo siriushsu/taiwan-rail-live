@@ -2203,6 +2203,8 @@ const PL_PINS = [
   ['兌換：交易內餘額守衛', / AND \(SELECT COALESCE\(SUM\(delta\),0\) \+ MAX\(0, .* FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=\?\) >= \?$/],
   ['雲端搭乘：入帳（這一次搭乘真的是自己那一格）', /^INSERT OR IGNORE INTO chip_ledger .* WHERE EXISTS \(SELECT 1 FROM cloud_rides INDEXED BY sqlite_autoindex_cloud_rides_1 WHERE actor=\? AND day=\? AND request_id=\? AND simulator=0\)$/],
   ['合併：帳本改名', /^UPDATE chip_ledger INDEXED BY idx_chip_ledger_actor_day SET actor=\? WHERE actor=\?/],
+  // 合併占名額（2026-12-08）：「這台有東西可帶」的三個 EXISTS 各指名一個索引，三個都寫進比對式——拿掉任何一個，這一族就找不到。
+  ['合併：占名額（裝置有沒有東西可帶）', /^INSERT OR IGNORE INTO kv_blobs .* AND \(EXISTS \(SELECT 1 FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=\?\) OR EXISTS \(SELECT 1 FROM garage_unlocks INDEXED BY sqlite_autoindex_garage_unlocks_1 WHERE actor=\?\) OR EXISTS \(SELECT 1 FROM garage_items INDEXED BY sqlite_autoindex_garage_items_1 WHERE actor=\?\)\)/],
   ['每月點數：領過的月份', /FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=\? AND kind='adjust' AND substr\(ref,1,12\)='passmonthly\|' ORDER BY created_at DESC LIMIT 24$/],
   ['每月點數：入帳（這個帳號這個月還沒有一列）', /^INSERT OR IGNORE INTO chip_ledger .* WHERE NOT EXISTS \(SELECT 1 FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=\? AND day >= \? AND day <= \? AND kind='adjust' AND substr\(ref,1,20\)=\?\) RETURNING delta$/],
   ['點數彙總：一段期間', /FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=\?\) WHERE d >= \? AND d <= \?$/],

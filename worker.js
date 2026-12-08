@@ -8191,6 +8191,17 @@ async function bountyMe(request, env) {
 // 這些判斷不是「先讀一次再決定」（那是有 TOCTOU 的），而是寫在 batch 每一句的守衛裡（②③ 押「merged_into IS NULL AND uid IS NULL」，
 // ④⑤ 與 v2 四張表的每一句押 G），與 ③ 同一個交易；batch 之後再讀兩列，只用來決定回 400／409／200。
 // 所以 400／409 的請求除了 ①（S0：帳號列）與 ①b（來源的空列）之外一列都沒動。
+//
+// 🔴 帶得進帳號的裝置數有上限（BOUNTY_MERGE_CARRY_MAX）：installId 是客戶端自己產生的，每日上限又是每個身分各算各的、
+// 合併不追討——帶進來的裝置數不設限的話，每日上限就不是上限。一個帳號最多從這麼多台匿名裝置把「可以花的東西」
+// （點數帳本、車庫解鎖、換到的車款）帶進來；超過的裝置照樣連到帳號（③ 照標，之後這台賺的、花的都算帳號的），
+// 只是它匿名時期的這三張表留在裝置名下不搬（刪帳號時一起刪，見 bountyPurgeUid）。樣本、認領、雲端搭乘次數、搭乘紀錄、去重貢獻照搬。
+// 沒有東西可帶的裝置不占名額（登出再登入換的新 installId、剛裝好就登入的都是這種）。
+// 名額記在 kv_blobs，鍵＝BOUNTY_MERGE_CARRY_PREFIX＋uid|裝置；占名額（③b）與每一句搬移的守衛都在同一個 batch 裡，
+// 理由同上面「不是先讀一次再決定」：好幾台同時合併時，先讀再決定的寫法每一台都會讀到「還有名額」。
+const BOUNTY_MERGE_CARRY_MAX = 5;
+// 鍵範圍的寫法同 BOUNTY_VERIFY_STRIKE_HI：uid 與裝置 id 都不含「|」，[前綴＋uid＋'|', 前綴＋uid＋'}') 恰好是這個帳號的全部名額。
+const BOUNTY_MERGE_CARRY_PREFIX = 'bounty_merge_carry|';
 async function bountyMerge(request, env) {
   if (await rateLimited(env.AUTH_LIMITER, request)) return jsonRes({ error: 'rate_limited' }, 429, 'no-store');
   let b;
@@ -8239,6 +8250,19 @@ async function bountyMerge(request, env) {
     add('mark', db.prepare(
       'UPDATE bounty_points SET points=0, merged_into=?, updated_at=? WHERE actor=? AND merged_into IS NULL AND uid IS NULL'
     ).bind(uid, now, dev));
+    // ③b 占名額（見函式開頭「帶得進帳號的裝置數有上限」）：這台有東西可帶、而且這個帳號的名額還沒滿，才寫一列。
+    // 排在 ③ 之後（守衛 G 讀 ③ 標記的結果）、所有搬移之前（搬完裝置名下就沒有列，「有東西可帶」會變成假）。
+    // 重跑：帶過的那台名額還在、裝置名下已經沒有列，下面每一句照舊是空操作；沒帶到的那台名額仍然是滿的，照樣不搬。
+    const carryKey = BOUNTY_MERGE_CARRY_PREFIX + uid + '|' + dev;
+    add('carrySlot', db.prepare(
+      "INSERT OR IGNORE INTO kv_blobs (k, v, updated) SELECT ?, '1', datetime('now')" +
+      ' WHERE (SELECT COUNT(*) FROM kv_blobs WHERE k >= ? AND k < ?) < ?' +
+      ' AND (EXISTS (SELECT 1 FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=?)' +
+      ' OR EXISTS (SELECT 1 FROM garage_unlocks INDEXED BY sqlite_autoindex_garage_unlocks_1 WHERE actor=?)' +
+      ' OR EXISTS (SELECT 1 FROM garage_items INDEXED BY sqlite_autoindex_garage_items_1 WHERE actor=?))' + G
+    ).bind(carryKey, BOUNTY_MERGE_CARRY_PREFIX + uid + '|', BOUNTY_MERGE_CARRY_PREFIX + uid + '}', BOUNTY_MERGE_CARRY_MAX, dev, dev, dev, dev, uid));
+    // 帳本、車庫解鎖、車款那幾句的守衛：G 再加「這台占到了名額」。綁定比 G 多一個 carryKey，接在 G 的 (dev, uid) 後面。
+    const GC = G + ' AND EXISTS (SELECT 1 FROM kv_blobs WHERE k=?)';
     // ④⑤ 樣本與認領也一起改名，否則 /api/bounty-me 查 uid 會看不到登入前的貢獻。
     // 這一段每一句的 INDEXED BY 見 BOUNTY_WHO_SQL 下面「查詢計畫釘死」的說明（統計在表很小時算的會讓以 actor 找列的句子掃全表）。
     // 🔴 與 v2 四張表同一個守衛 G：舊版這兩句沒有守衛，來源併進別人（或根本是別人的帳號）時，樣本與認領照樣被搬走。
@@ -8272,7 +8296,7 @@ async function bountyMerge(request, env) {
     // 🔴 每日上限（trip 點數每人每日 dailyChipCap 點、雲端搭乘每人每日 1 次）不回溯、不追討：
     // 兩個裝置同一天各自領滿的，併進來就是各自領到的那些；之後的入帳才照併後的合計去限。
     // ⑥ 籌碼帳本：整批改名，ref 不動（UNIQUE(kind, ref) 照舊保證同一個來源只入帳一次）。
-    add('ledger', db.prepare('UPDATE chip_ledger INDEXED BY idx_chip_ledger_actor_day SET actor=? WHERE actor=?' + G).bind(uid, dev, dev, uid));
+    add('ledger', db.prepare('UPDATE chip_ledger INDEXED BY idx_chip_ledger_actor_day SET actor=? WHERE actor=?' + GC).bind(uid, dev, dev, uid, carryKey));
     // ⑦ 車庫解鎖：兩邊解過同一座＝只留 created_at 較早的一份（平手留 uid 那份），較晚那份花掉的籌碼以一筆
     // kind='merge' 的正數入帳退回。順序有意義：先寫退款（要讀較晚那列的 cost）→ 刪 uid 較晚的 → 刪 dev 剩下的孿生
     // → 其餘改名 → 依 created_at 重排 nth。cost 保留：那是當時實際付的價，重排只動「第幾座」。
@@ -8287,18 +8311,18 @@ async function bountyMerge(request, env) {
       // 不論哪一邊在外層，都是「某個人的解鎖」逐列＋另一邊全鍵點查。
       ' FROM garage_unlocks d INDEXED BY sqlite_autoindex_garage_unlocks_1' +
       ' JOIN garage_unlocks u INDEXED BY sqlite_autoindex_garage_unlocks_1 ON u.actor=? AND u.scene=d.scene' +
-      ' WHERE d.actor=?' + G
-    ).bind(uid, now, uid, dev, dev, uid));
+      ' WHERE d.actor=?' + GC
+    ).bind(uid, now, uid, dev, dev, uid, carryKey));
     add('unlockDropLater', db.prepare(
-      'DELETE FROM garage_unlocks INDEXED BY sqlite_autoindex_garage_unlocks_1 WHERE actor=?' + G +
+      'DELETE FROM garage_unlocks INDEXED BY sqlite_autoindex_garage_unlocks_1 WHERE actor=?' + GC +
       ' AND EXISTS (SELECT 1 FROM garage_unlocks d WHERE d.actor=? AND d.scene=garage_unlocks.scene' +
       ' AND d.created_at < garage_unlocks.created_at)'
-    ).bind(uid, dev, uid, dev));
+    ).bind(uid, dev, uid, carryKey, dev));
     add('unlockDropTwin', db.prepare(
-      'DELETE FROM garage_unlocks INDEXED BY sqlite_autoindex_garage_unlocks_1 WHERE actor=?' + G +
+      'DELETE FROM garage_unlocks INDEXED BY sqlite_autoindex_garage_unlocks_1 WHERE actor=?' + GC +
       ' AND EXISTS (SELECT 1 FROM garage_unlocks u WHERE u.actor=? AND u.scene=garage_unlocks.scene)'
-    ).bind(dev, dev, uid, uid));
-    add('unlockMove', db.prepare('UPDATE garage_unlocks INDEXED BY sqlite_autoindex_garage_unlocks_1 SET actor=? WHERE actor=?' + G).bind(uid, dev, dev, uid));
+    ).bind(dev, dev, uid, carryKey, uid));
+    add('unlockMove', db.prepare('UPDATE garage_unlocks INDEXED BY sqlite_autoindex_garage_unlocks_1 SET actor=? WHERE actor=?' + GC).bind(uid, dev, dev, uid, carryKey));
     // nth＝同一個人裡「created_at 不晚於我」的列數（平手用 rowid 定序）。子查詢只讀 created_at／rowid／actor，
     // 這句 UPDATE 不改它們，所以逐列改寫時彼此不會互相影響。
     add('unlockRenumber', db.prepare(
@@ -8319,18 +8343,18 @@ async function bountyMerge(request, env) {
       // 兩邊都指名主鍵，理由同 ⑦ 的退款
       ' FROM garage_items d INDEXED BY sqlite_autoindex_garage_items_1' +
       ' JOIN garage_items u INDEXED BY sqlite_autoindex_garage_items_1 ON u.actor=? AND u.item=d.item' +
-      ' WHERE d.actor=?' + G
-    ).bind(uid, now, uid, dev, dev, uid));
+      ' WHERE d.actor=?' + GC
+    ).bind(uid, now, uid, dev, dev, uid, carryKey));
     add('itemDropLater', db.prepare(
-      'DELETE FROM garage_items INDEXED BY sqlite_autoindex_garage_items_1 WHERE actor=?' + G +
+      'DELETE FROM garage_items INDEXED BY sqlite_autoindex_garage_items_1 WHERE actor=?' + GC +
       ' AND EXISTS (SELECT 1 FROM garage_items d WHERE d.actor=? AND d.item=garage_items.item' +
       ' AND d.created_at < garage_items.created_at)'
-    ).bind(uid, dev, uid, dev));
+    ).bind(uid, dev, uid, carryKey, dev));
     add('itemDropTwin', db.prepare(
-      'DELETE FROM garage_items INDEXED BY sqlite_autoindex_garage_items_1 WHERE actor=?' + G +
+      'DELETE FROM garage_items INDEXED BY sqlite_autoindex_garage_items_1 WHERE actor=?' + GC +
       ' AND EXISTS (SELECT 1 FROM garage_items u WHERE u.actor=? AND u.item=garage_items.item)'
-    ).bind(dev, dev, uid, uid));
-    add('itemMove', db.prepare('UPDATE garage_items INDEXED BY sqlite_autoindex_garage_items_1 SET actor=? WHERE actor=?' + G).bind(uid, dev, dev, uid));
+    ).bind(dev, dev, uid, carryKey, uid));
+    add('itemMove', db.prepare('UPDATE garage_items INDEXED BY sqlite_autoindex_garage_items_1 SET actor=? WHERE actor=?' + GC).bind(uid, dev, dev, uid, carryKey));
     // ⑦c 搭乘紀錄（ride_log，schema/0027，集章用）：兩邊有同一趟＝留帳號那一列（同一個人搭同一班車只算一次），其餘改名。
     // 領過的組記在帳本（kind 'redeem'、id 'stampset|…'），帳本那一句已經整批改名，這裡不用另外搬。
     add('logDropTwin', db.prepare(
@@ -8444,6 +8468,8 @@ async function bountyPurgeUid(env, uid, deviceActor) {
   const sa = bountyStrikeParts('k').actor, SR = 'DELETE FROM kv_blobs WHERE k >= ? AND k < ? AND ';
   add('strikes', db.prepare(SR + sa + ` IN (SELECT ? UNION ALL ${sub})`).bind(BOUNTY_VERIFY_STRIKE_PREFIX, BOUNTY_VERIFY_STRIKE_HI, uid, uid));
   if (dev) add('strikes', db.prepare(SR + sa + '=?' + notElsewhere).bind(BOUNTY_VERIFY_STRIKE_PREFIX, BOUNTY_VERIFY_STRIKE_HI, dev, dev, uid));
+  // 合併的名額（kv_blobs，鍵＝前綴＋uid|裝置，見 bountyMerge 的 ③b）：鍵裡有 uid 與裝置 id，刪帳號要一起刪。只刪、不回報。
+  add('carrySlots', db.prepare('DELETE FROM kv_blobs WHERE k >= ? AND k < ?').bind(BOUNTY_MERGE_CARRY_PREFIX + uid + '|', BOUNTY_MERGE_CARRY_PREFIX + uid + '}'));
   add('points', dev
     ? db.prepare('DELETE FROM bounty_points WHERE actor=? OR (merged_into=? AND uid IS NULL)' +
         ' OR (actor=? AND uid IS NULL AND (merged_into IS NULL OR merged_into=?))').bind(uid, uid, dev, uid)
