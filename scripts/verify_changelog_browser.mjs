@@ -186,7 +186,8 @@ const widths = [360, 375, 414, 768];
 // 637 matches check-copy (verify_changelog_copy, which ship-web runs).
 // 12/02: v1202a adds 3 entries (DR3100 drawn with 9 cars, landscape underground trains behind buildings, mobile landscape follow lite).
 // 12/08: v1208a adds 5 entries (home opening re-shot, rain layers, Ximending and pedestrian streets, story narration voice, terrain range requests).
-const expectedHistoryCount = 664;
+// 12/08: v1208c adds 1 entry (landscape houses: floor counts from height data, roof colors from satellite imagery).
+const expectedHistoryCount = 665;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

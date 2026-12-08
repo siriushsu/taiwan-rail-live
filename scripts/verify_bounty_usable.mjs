@@ -10,11 +10,12 @@
 //     所以第 0、1 列（29700–29819）與第 28–30 列（含 31421 之後的點）是 0，第 2–27 列（26 列）是 1。
 // 每一條判準寫的時候都先答「哪一筆輸入能讓它變紅」。
 //
-// 分組：U 純函式（比對與分列）　C 挑班車與寫入（bountyUsableCron）　H 高鐵只比表定（11-17）　A 高鐵精簡班表存檔　S 掛在 scheduled() 的判定 cron 之後、出錯不影響判定
+// 分組：U 純函式（比對與分列）　C 挑班車與寫入（bountyUsableCron）　H 高鐵只比表定（11-17）　A 高鐵精簡班表存檔　S 掛在 scheduled() 的判定 cron 之後、出錯不影響判定　L D1 每次執行 1,000 次查詢的上限與凌晨補判（12-08）
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import worker, { _bounty, _thsr } from '../worker.js';
 import { openTestDb } from './d1_local.mjs';
+import { WEATHER_CRON } from './weather_frames.mjs';
 
 console.log(`[G0] worker.js md5=${createHash('md5').update(readFileSync(new URL('../worker.js', import.meta.url))).digest('hex')}`);
 
@@ -435,6 +436,76 @@ await attempt('S2', async () => {
   ok('S2a 沒套 0020（缺兩欄）：判定與點數照常（31 列判 ok、錄程入帳跟 S1 一樣），scheduled 不丟例外，只印一行「[cron bounty 可用] 失敗」',
     r.threw === null && J(v) === '["ok"]' && pts > 0 && pts === S1_TRIP && r.errs.some(l => l.startsWith('[cron bounty 可用] 失敗')),
     J({ threw: r.threw, v, pts, s1: S1_TRIP, errs: r.errs.filter(l => l.includes('可用')).map(l => l.slice(0, 80)) }));
+});
+
+// ═══ L 組（12-08）：D1 每次執行最多 1,000 次查詢 ═══════════════════════════
+// Cloudflare D1 的限制：Workers Paid 一次執行（一發 cron）最多 1,000 次查詢，一次 batch() 算一次；超過之後每一句都被拒
+// （Too many API requests by single Worker invocation）。這裡的假 D1 照同一條規則數，每一發 scheduled() 各自從 0 數起。
+// 變紅的輸入：積壓 120 班（判定一班約 12～15 次查詢，120 班超過 1,000）——預算若只照 10,000 個子請求算，判定會在中途撞上限、
+// 連出錯記錄都寫不進去（stopBy 'error'），可用標記整段不跑；而且之後沒有任何一發會再判，只能等隔天 03:30。
+const D1_CAP = 1000;
+function capD1(base, cap) {
+  const tick = () => { if (++cap.n > D1_CAP) { cap.over++; throw new Error('Too many API requests by single Worker invocation.'); } };
+  const wrap = st => new Proxy(st, { get(t, k) {
+    if (k === '__real') return t;
+    if (k === 'bind') return (...a) => wrap(t.bind(...a));
+    if (k === 'first' || k === 'run' || k === 'all' || k === 'raw') return async (...a) => { tick(); return t[k](...a); };
+    const v = t[k];
+    return typeof v === 'function' ? v.bind(t) : v;
+  } });
+  return {
+    prepare: sql => wrap(base.prepare(sql)),
+    batch: async stmts => { tick(); return base.batch(stmts.map(s => (s && s.__real) || s)); },
+    exec: async sql => { tick(); return base.exec(sql); },
+  };
+}
+async function fireAt(w, cron, iso) {
+  const cap = { n: 0, over: 0 };
+  const env = { ...w.env, DELAY_DB: capD1(w.DELAY_DB, cap) };
+  const logs = [], errs = [], cl = console.log, ce = console.error, cw = console.warn;
+  console.log = (...a) => logs.push(a.join(' ')); console.error = (...a) => errs.push(a.join(' ')); console.warn = (...a) => logs.push(a.join(' '));
+  let threw = null;
+  try { _bounty.bountyResetMemCaches(); await worker.scheduled({ cron, scheduledTime: Date.parse(iso) }, env, { waitUntil() {} }); }
+  catch (e) { threw = String((e && e.message) || e).slice(0, 100); }
+  finally { console.log = cl; console.error = ce; console.warn = cw; }
+  return { cap, logs, errs, threw };
+}
+const L_N = 120, L_ACTORS = Array.from({ length: L_N }, (_, i) => 'L' + String(i).padStart(2, '0'));
+function lWorld() {
+  const w = world();
+  for (const a of L_ACTORS) put(w.db, { actor: a, pts: ride(), verdict: 'pending' });
+  putEvents(w.db, EV0);
+  return w;
+}
+const lCount = db => db.prepare("SELECT SUM(verdict='pending') AS pending, SUM(verdict='ok') AS ok, SUM(verdict='ok' AND usable_at IS NULL) AS unflagged FROM bounty_samples WHERE actor LIKE 'L%'").get();
+const lUsableAll = db => L_ACTORS.every(a => J(rowsDb(db, a).map(x => x.usable)) === J(want1));
+
+await attempt('L1', async () => {
+  const w = lWorld();
+  const r = await fireAt(w, '30 19 * * *', '2026-07-28T19:30:00Z');            // 台北 07-29 03:30
+  const c = lCount(w.db);
+  ok(`L1a 積壓 ${L_N} 班的 03:30 那一發：D1 查詢不超過每發 ${D1_CAP} 次（判定停在班車邊界，不是撞上限才停）`,
+    r.threw === null && r.cap.over === 0 && r.cap.n <= D1_CAP && !r.errs.some(l => l.includes('Too many API requests')),
+    J({ cap: r.cap, c, errs: r.errs.slice(0, 2).map(l => l.slice(0, 160)) }));
+  ok('L1b 同一發有判到班車、也還有沒判完的（這個積壓量一發本來就做不完，剩下的留 pending，不是判壞）',
+    c.ok > 0 && c.pending > 0, J(c));
+  // 03:37 起每 5 分鐘跟著天氣那一發補判：每一發都是新的 1,000 次額度。
+  const fires = [];
+  for (const iso of ['2026-07-28T19:37:00Z', '2026-07-28T19:42:00Z', '2026-07-28T19:47:00Z']) {
+    const f = await fireAt(w, WEATHER_CRON, iso);
+    fires.push({ n: f.cap.n, over: f.cap.over, threw: f.threw, c: lCount(w.db) });
+  }
+  const c2 = lCount(w.db);
+  ok(`L1c 03:37、03:42、03:47 三發天氣排程之後：${L_N} 班全部判完（0 pending）、每一列都標過資料可用，而且每發都沒超過 ${D1_CAP} 次`,
+    c2.pending === 0 && c2.ok === L_N * 31 && c2.unflagged === 0 && fires.every(f => f.over === 0 && f.threw === null), J({ c2, fires }));
+  ok('L1d 補判寫的可用標記跟一發做完的結果一樣（每個人都照 U1a 分）', lUsableAll(w.db), J(rowsDb(w.db, L_ACTORS[L_N - 1]).map(x => x.usable)));
+});
+
+await attempt('L2', async () => {
+  const w = lWorld();
+  const f = await fireAt(w, WEATHER_CRON, '2026-07-29T04:07:00Z');              // 台北 12:07：不在補判時段
+  const c = lCount(w.db);
+  ok('L2a 補判只在凌晨的時段：台北 12:07 那一發天氣排程不碰懸賞（積壓的班車仍全部 pending）', f.threw === null && c.pending === L_N * 31 && c.ok === 0, J({ c, n: f.cap.n }));
 });
 
 const pass = R.filter(r => r.p).length;

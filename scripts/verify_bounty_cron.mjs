@@ -452,7 +452,7 @@ await attempt('C7', async () => {
   // 4000 班單批的填充車（f0001…f4000）＋一班三批的 ZZ 車，共 4001 班、4003 列。同一個 actor 的班車依（乘車日、actor、車次）排隊
   // （同一個人的第幾班；隨機只用來打散不同人的同一輪），所以 zz01 一定是第 4001 班、被截掉。
   const w = world();
-  // 4000 班填充車在預設子請求預算（8000）下一發做不完（停在預算是 verify_bounty_cron2.mjs 的 S13b 驗的行為）；這一條驗的是截斷，
+  // 4000 班填充車在預設子請求預算（900）下一發做不完（停在預算是 verify_bounty_cron2.mjs 的 S13b 驗的行為）；這一條驗的是截斷，
   // 所以把預算調到用不完，讓停手的原因只剩截斷（預算停手另有 verify_bounty_cron2.mjs 的 M 組專驗）。
   w.env.BOUNTY_SUBREQ_BUDGET = '1000000';
   w.db.exec('BEGIN');

@@ -1101,7 +1101,7 @@ await attempt('M2', async () => {
     s2.trains === 1 && s2.budgetStop === true && J(vs(w)) === J(['ok', 'ok', 'pending']), J({ s2, v: vs(w) }));
   delete w.env.BOUNTY_SUBREQ_BUDGET;
   const s3 = await w.cron();
-  ok('M2c [S13b 續跑] 預算恢復預設（8000）那一發：把最後一班做完——trains 1、budgetStop false；三班全 ok、帳本 3 列（每班 13 點、沒有重複入帳）',
+  ok('M2c [S13b 續跑] 預算恢復預設（900）那一發：把最後一班做完——trains 1、budgetStop false；三班全 ok、帳本 3 列（每班 13 點、沒有重複入帳）',
     s3.trains === 1 && s3.budgetStop === false && J(vs(w)) === J(['ok', 'ok', 'ok']) && q.tripRows(w.db).length === 3 && q.nPending(w.db) === 0, J({ s3, v: vs(w), ledger: q.tripRows(w.db).length }));
   // 對照：預設預算一發就做完三班（trains 3、budgetStop false），最終狀態與分三發做的相同
   const w2 = fx();
@@ -1124,7 +1124,7 @@ await attempt('M3', async () => {
     putBatches(w2.db, { actor: 'm3', trainNo: 'M3', lnId: '山線', pts: leg({ sec: 700 }) });
     w2.env.BOUNTY_SUBREQ_BUDGET = bad;
     const s = await w2.cron();
-    ok(`M3b [S13b 覆寫] BOUNTY_SUBREQ_BUDGET＝${J(bad)}（不是正數）：退回預設 8000，一班做完（trains 1、budgetStop false、入帳 13）`, s.trains === 1 && s.budgetStop === false && s.chips === 13, J(s));
+    ok(`M3b [S13b 覆寫] BOUNTY_SUBREQ_BUDGET＝${J(bad)}（不是正數）：退回預設 900，一班做完（trains 1、budgetStop false、入帳 13）`, s.trains === 1 && s.budgetStop === false && s.chips === 13, J(s));
   }
 });
 await attempt('M4', async () => {
@@ -1203,7 +1203,7 @@ await attempt('M5', async () => {
       ce.DELAY_DB.marker === 'db' && ce.ASSETS.marker === 'assets' && _bounty.bountyCounted(ce) === ce, J({ budget: ctr.budget, now: ce.BOUNTY_NOW }));
   const dflt = _bounty.bountyCounted({ DELAY_DB: DB, ASSETS: AS }).__bountySubreq.budget;
   const lo = _bounty.bountyCounted({ DELAY_DB: DB, ASSETS: AS, BOUNTY_SUBREQ_BUDGET: '5' }).__bountySubreq.budget;
-  ok('M5e [S13b 預算] 沒設＝8000（官方預設上限 10,000 扣餘裕）；設 5＝5', dflt === 8000 && lo === 5, J({ dflt, lo }));
+  ok('M5e [S13b 預算] 沒設＝900（D1 每發 1,000 次查詢的上限扣餘裕，見 verify_bounty_usable.mjs 的 L 組）；設 5＝5', dflt === 900 && lo === 5, J({ dflt, lo }));
 });
 
 // ═══ M6：牆鐘預算（Cron 一發的牆鐘上限 15 分鐘，官方明文含等待 D1 的時間；見 worker.js 的 BOUNTY_WALL_BUDGET_MS）═══════

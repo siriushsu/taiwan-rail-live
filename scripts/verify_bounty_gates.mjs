@@ -1017,7 +1017,7 @@ ok('H4 防偽不過時不看品質閘的結論（順序固定：先防偽後品�
   const { db, DELAY_DB } = openTestDb(
     `INSERT INTO bounty_samples (id,actor,sys,ln_id,train_no,dir,trip_date,payload,segs,submitted_at,verdict) VALUES ${vals.join(',')};`);
   _bounty.bountyResetMemCaches();
-  // 預算調到用不完：1000 班 ok 趟在預設子請求預算（8000）下一發做不完，會早於「全部判完」就停手；這一組驗的是讀取的形狀與截斷，
+  // 預算調到用不完：1000 班 ok 趟在預設子請求預算（900）下一發做不完，會早於「全部判完」就停手；這一組驗的是讀取的形狀與截斷，
   // 停手的原因要只剩這兩件事（預算停手另有 verify_bounty_cron2.mjs 的 M 組專驗）。
   const P = probe(DELAY_DB);
   const stat = await bountyVerifyCron({ DELAY_DB: P.db, ASSETS, BOUNTY_NOW: String(Date.parse('2026-07-29T02:00:00Z')), BOUNTY_SUBREQ_BUDGET: '1000000' });

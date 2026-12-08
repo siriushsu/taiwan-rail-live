@@ -10468,14 +10468,45 @@ function bountyStrikeParts(k) {
 // 估值＋驗證、不跑每日 ingest。正式環境的 trigger 由 owner 另外加（wrangler.jsonc 的 crons）——
 // 程式不認得的 cron 字串一律掉進每日 ingest 分支，所以光加 trigger、不靠這個獨立分流，判定一樣不會跑。
 const BOUNTY_CRON = '30 19 * * *';
+// 凌晨補判：03:30 那一發受 D1 每發 1,000 次查詢所限（見 BOUNTY_SUBREQ_BUDGET），積壓多的晚上判不完，資料可用標記也輪不到。
+// 不另加 trigger（ship-web 不會登記新 cron），借每 5 分鐘的天氣那一發（WEATHER_CRON）：台北 03:35～05:00 之間的每一發，
+// 天氣做完再判一次、標一次（每一發各有自己的 1,000 次額度；不跑估值——估值一晚一次就夠）。沒有積壓時只多幾句查詢。
+// 判定有租約（BOUNTY_VERIFY_LEASE_KEY），跟 03:30 那一發重疊也不會重判；資料可用標記本來就不圍租約（見 bountyUsableCron）。
+const BOUNTY_CATCHUP_FROM_MIN = 3 * 60 + 35, BOUNTY_CATCHUP_TO_MIN = 5 * 60;   // 台北時間、一天的第幾分鐘，含頭不含尾
+function bountyCatchUpDue(ms) {
+  const d = new Date(Number(ms) + 8 * 3600e3), m = d.getUTCHours() * 60 + d.getUTCMinutes();
+  return m >= BOUNTY_CATCHUP_FROM_MIN && m < BOUNTY_CATCHUP_TO_MIN;
+}
+// 判定＋資料可用標記（03:30 那一發在估值之後跑；凌晨補判只跑這一段）。cenv 是 bountyCounted 包過的 env，兩段共用同一個計數器。
+async function bountyJudgeAndFlag(cenv) {
+  let q = null;
+  try {
+    q = await bountyVerifyCron(cenv);
+    // 判定途中有班車出錯（出錯的班車記下來、繼續下一班，D1 不能用才停手）：錯誤已在判定裡接住、不再往外丟，
+    // 這一行改用 error 等級印——與以前「整發丟例外」時同一個等級，警示照樣看得到
+    (q.stopBy === 'error' || q.errors ? console.error : console.log)(bountyVerifyLine(q));
+  } catch (e) { console.error('[cron bounty 驗證] 失敗:', (e && e.stack) || String(e)); }
+  // 「資料可用」標記排在判定之後、跟判定與點數分開（見 bountyUsableCron），用同一個計數器剩下的預算。
+  // 判定因為 D1 不能用而停手（stopBy 'error'）時不跑：同一個 D1，再試只是多一串錯誤。子請求印整發累計（估值＋判定＋這一段）。
+  if (!q || q.stopBy !== 'error') try {
+    const u = await bountyUsableCron(cenv);
+    console.log(`[cron bounty 可用] 班車 ${u.trains}、列 ${u.rows}（可用 ${u.usable}、對不上 ${u.mismatch}、比不了 ${u.unknown}）` +
+      `${u.skipped ? `、太大略過 ${u.skipped} 班` : ''}` +
+      `${u.budgetStop ? '、預算用完先停' : ''}${u.errors ? `、出錯 ${u.errors}` : ''}／整發子請求 ${u.subreq}`);
+  } catch (e) { console.error('[cron bounty 可用] 失敗:', (e && e.stack) || String(e)); }
+}
 
 // ── 子請求預算────────────────────────────────────────────────
 // Cloudflare Workers 付費方案每次執行（一發 cron／一個請求）預設最多 10,000 個子請求（wrangler.jsonc 的 limits.subrequests 可調高，
 // 上限一千萬），而且 D1 的每一次呼叫（first／run／all／raw、每一次 batch、exec）、env.ASSETS.fetch、任何對外 fetch 全部一起算，
 // 超過就在中途丟錯。判定 cron 每一班車要打十幾到幾十次 D1，積壓夠多時一發做不完——所以每一發自己數，用到預算就停在
 // 「班車的邊界」，剩下的仍是 pending 留給下一發（籌碼入帳與去重登記都在標記已判定之前、冪等，所以只是延後，不會遺失、不會重複）。
-// 預設 8000＝官方預設上限 10,000 扣掉餘裕；env.BOUNTY_SUBREQ_BUDGET 可覆寫（測試用；日後 owner 調高 limits.subrequests 時一併調高）。
-const BOUNTY_SUBREQ_BUDGET = 8000;
+// 🔴 先撞到的是 D1 自己的上限，不是上面那 10,000：D1 一次執行最多 1,000 次查詢（Workers Paid；一次 batch() 算一次），
+// 超過之後每一句都被拒（Too many API requests by single Worker invocation）。以前預設 8000，積壓超過約一千次查詢的那一晚，
+// 判定在中途撞上限、連出錯記錄都寫不進去（stopBy 'error'），排在後面的「資料可用」標記整段不跑——每晚如此，標記就一直停著。
+// 預設 900＝1,000 扣掉最後一班的超出量（停手點在班車開始前，一班十幾次）與同一發裡沒數到的幾句（天氣那一發的補判見 BOUNTY_CATCHUP_*）。
+// 一發做不完的，由凌晨的補判（bountyCatchUpDue）接著做。env.BOUNTY_SUBREQ_BUDGET 可覆寫（測試用）。
+const BOUNTY_SUBREQ_BUDGET = 900;
 // 牆鐘預算：Cron 一發的牆鐘上限是 15 分鐘，官方明文把等待 D1 回應的時間也算進去。子請求預算管的是「次數」，管不到
 // 「D1 那天特別慢」——每次 100 ms 的話 8000 次就是 13 分鐘多，被平台從中間砍掉的那一班會停在半路（已標判定、點數沒寫完）。
 // 所以同一個停手點（每班車開始前）也看從這一發開始到現在過了多久：預設 10 分鐘就停，留 5 分鐘給最後那一班與收尾。
@@ -12682,6 +12713,8 @@ export default {
       // 同一發順便存台鐵營運通阻公告歷史；不另開 cron（ship-web 不會登記新 cron，見 check_deploy_config）。
       try { console.log('[cron tra-alert-log]', JSON.stringify(await archiveTraAlert(env, (event && event.scheduledTime) || Date.now()))); }
       catch (e) { console.error('[cron tra-alert-log] 失敗:', (e && e.stack) || String(e)); }
+      // 凌晨補判（見 bountyCatchUpDue）：排在天氣之後，天氣那幾句不在計數器裡，BOUNTY_SUBREQ_BUDGET 已經替它們留了餘裕。
+      if (bountyCatchUpDue((event && event.scheduledTime) || Date.now())) await bountyJudgeAndFlag(bountyCounted(env));
       return;
     }
     // 路段懸賞的判定時段（BOUNTY_CRON）：只跑估值與驗證，然後就 return——不可落進下面的每日 ingest。
@@ -12695,21 +12728,7 @@ export default {
         console.log(`[cron bounty 估值] 新上架 ${v.inserted}, 退場 ${v.retired}, 重算 ${v.updated}, 首次到頂 ${v.capped}, 自動開關 ${v.unlocked}`);
       } catch (e) { console.error('[cron bounty 估值] 失敗:', (e && e.stack) || String(e)); }
       // 順序仍是先估值後驗證（驗證要用當下的板價）。
-      let q = null;
-      try {
-        q = await bountyVerifyCron(cenv);
-        // 判定途中有班車出錯（出錯的班車記下來、繼續下一班，D1 不能用才停手）：錯誤已在判定裡接住、不再往外丟，
-        // 這一行改用 error 等級印——與以前「整發丟例外」時同一個等級，警示照樣看得到
-        (q.stopBy === 'error' || q.errors ? console.error : console.log)(bountyVerifyLine(q));
-      } catch (e) { console.error('[cron bounty 驗證] 失敗:', (e && e.stack) || String(e)); }
-      // 「資料可用」標記排在判定之後、跟判定與點數分開（見 bountyUsableCron），用同一個計數器剩下的預算。
-      // 判定因為 D1 不能用而停手（stopBy 'error'）時不跑：同一個 D1，再試只是多一串錯誤。子請求印整發累計（估值＋判定＋這一段）。
-      if (!q || q.stopBy !== 'error') try {
-        const u = await bountyUsableCron(cenv);
-        console.log(`[cron bounty 可用] 班車 ${u.trains}、列 ${u.rows}（可用 ${u.usable}、對不上 ${u.mismatch}、比不了 ${u.unknown}）` +
-          `${u.skipped ? `、太大略過 ${u.skipped} 班` : ''}` +
-          `${u.budgetStop ? '、預算用完先停' : ''}${u.errors ? `、出錯 ${u.errors}` : ''}／整發子請求 ${u.subreq}`);
-      } catch (e) { console.error('[cron bounty 可用] 失敗:', (e && e.stack) || String(e)); }
+      await bountyJudgeAndFlag(cenv);
       return;
     }
     try {
