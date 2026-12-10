@@ -1350,6 +1350,10 @@
   }
   .follow-panel .fp-dest { margin-top: 5px; font-size: calc(11.5px * var(--uis)); color: var(--muted); }
   .follow-panel .fp-status { margin-top: 7px; font-size: calc(12px * var(--uis)); font-weight: 700; color: var(--warn-ink); border-top: 1px dashed var(--line-faint); padding-top: 6px; }
+  /* 乘客回報那一列(renderCrowdRow):綠點跟地圖上車牌右上角那顆同色 */
+  .fp-crowd .crowd-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 1.5px var(--paper); margin-right: 5px; vertical-align: 0; }
+  .fp-crowd .crowd-app { display: block; width: fit-content; margin-top: 2px; color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+  .tc-live .tl-crowd { flex: 0 0 100%; }
   .follow-panel .fp-status.run { color: var(--ok); }
   /* 資訊卡收合(×):跟隨不中斷,縮成小膠囊——點膠囊本體展開,「結束」才取消跟隨 */
   .follow-panel.fp-min { width: auto; max-width: 190px; padding: 6px 12px; cursor: pointer; border-radius: var(--r-pill); }
@@ -1366,6 +1370,16 @@
   .follow-panel.fp-min .fp-end { display: inline-block; }
   /* 自製車面板展開時也要有「結束跟車」:真車展開時靠 × 收合、收合後才露出「結束」 */
   .follow-panel.fp-own .fp-end { display: inline-block; }
+  /* 聖誕老人雪橇的跟車小卡（xmasSleighPanelShow）：真車專屬的列一律藏，只留標題列與 [data-sleigh-card] */
+  .follow-panel.fp-sleigh > *:not(.fp-head):not([data-sleigh-card]) { display: none !important; }
+  .follow-panel.fp-sleigh .fp-head > .kind,
+  .follow-panel.fp-sleigh .fp-head > .spd { display: none !important; }
+  .follow-panel.fp-sleigh .fp-end { display: inline-block; }
+  .follow-panel .sl-card { padding-top: 6px; }
+  .follow-panel .sl-line { font-size: calc(14px * var(--ui)); font-weight: 700; color: var(--ink-strong); line-height: 1.35; }
+  .follow-panel .sl-sub { margin-top: 3px; font-size: calc(12.5px * var(--ui)); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .follow-panel .sl-note { margin-top: 6px; font-size: calc(11px * var(--uis)); color: var(--faint); line-height: 1.35; }
+  .follow-panel.fp-min .sl-card { display: none; }
   /* ── 捷運幽靈車跟隨的輕量資訊卡(freq 模式) ── */
   .freq-card {
     position: absolute; left: 12px; bottom: 86px; z-index: 650;
@@ -2112,8 +2126,8 @@
   body.fs .follow-panel .tc-events #tcEvents { flex: none; height: 88px; overflow-y: auto; overflow-x: hidden; }
   body.fs .kbd-hint, body.fs .flow, body.fs .search, body.fs .note, body.fs .passport, body.fs .site-foot { display: none; }
   /* 放空模式:閒置 5 秒淡出控制,滑鼠動了淡回(時鐘與跟隨面板留著) */
-  .controls, .maplibregl-control-container, #randBtn, #nearBtn, #fsFab, .tabbar { transition: opacity .7s; }
-  body.idle .controls, body.idle .maplibregl-control-container, body.idle #randBtn, body.idle #nearBtn, body.idle #fsFab, body.idle .tabbar { opacity: 0; pointer-events: none; }
+  .controls, .maplibregl-control-container, #randBtn, #nearBtn, #santaBtn, #fsFab, .tabbar { transition: opacity .7s; }
+  body.idle .controls, body.idle .maplibregl-control-container, body.idle #randBtn, body.idle #nearBtn, body.idle #santaBtn, body.idle #fsFab, body.idle .tabbar { opacity: 0; pointer-events: none; }
   /* 唯一的出口不跟著淡光:放空時控制列只剩「離開放空」＋「視角」兩顆,idle 只降到看得見、且保持可按。
      原本跟其他家具一起 opacity:0 + pointer-events:none ⇒ 第一下觸控只是喚回控制列、按不到鈕,要按兩下
      (症狀:Android 進放空模式後,退出鈕有時消失、按不到)。 */
@@ -2186,6 +2200,26 @@
     width: 100%; height: max(100%, 44px); transform: translate(-50%, -50%);
   }
   body.fs.immersive:not(.ambient) #nearBtn { display: none !important; }
+
+  /* 找聖誕老人（xmas-sleigh-1210，季節彩蛋 12/1～1/6）：同款膠囊，疊在「隨機跟隨」正上方置中（兩顆都是「幫我找一台來看」）。
+     不放右下：那裡是地圖縮放鈕與圖資來源標示，會蓋到授權字樣。手機併進右緣工具欄（見手機區塊）。 */
+  #santaBtn {
+    position: absolute; left: 50%; bottom: 136px; transform: translateX(-50%); z-index: 620;
+    font: inherit; font-size: calc(14.5px * var(--ui)); font-weight: 700; cursor: pointer;
+    background: var(--paper); color: #c8322c;
+    border: 1.5px solid var(--line); border-radius: var(--r-pill);
+    box-shadow: var(--shadow-1); padding: 8px 16px;
+    display: inline-flex; align-items: center; gap: 6px;
+    transition: opacity .7s, transform .15s;
+  }
+  #santaBtn .sb-lbl { color: var(--navy); }
+  #santaBtn[hidden] { display: none; }
+  #santaBtn:hover { transform: translateX(-50%) translateY(-1px); }
+  #santaBtn::after {
+    content: ''; position: absolute; left: 50%; top: 50%;
+    width: 100%; height: max(100%, 44px); transform: translate(-50%, -50%);
+  }
+  body.fs.immersive:not(.ambient) #santaBtn { display: none !important; }
 
   /* 誤點外框的圖例：只是說明，不接手勢，地圖照樣拖得動 */
   .delay-legend {
@@ -4794,16 +4828,17 @@
     /* ⚠️ position 用 relative 不用 static:鈕的 ::after 觸控熱區是 absolute + width:100%,
        static 會讓熱區的 containing block 變成 .map-actions(它是 absolute),熱區撐成整欄、
        DOM 較後的鈕整個蓋掉前一顆(2026-07-26 上線後在 App 實測到)。relative 四方位 auto=零位移。 */
-    #randBtn, body.fs #randBtn, #nearBtn, body.fs #nearBtn {
+    #randBtn, body.fs #randBtn, #nearBtn, body.fs #nearBtn, #santaBtn, body.fs #santaBtn {
       position: relative; left: auto; right: auto; top: auto; bottom: auto; transform: none;
       width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 12px;
       font-size: calc(13px * var(--ui));
     }
-    #randBtn:hover, #nearBtn:hover { transform: none; }
+    #randBtn:hover, #nearBtn:hover, #santaBtn:hover { transform: none; }
+    #santaBtn svg { width: 20px; height: 20px; }
     #randBtn svg { width: 17px; height: 17px; }
     #nearBtn .nb-ico { font-size: calc(19px * var(--ui)); }
     /* icon-only:標籤長度不該決定版面寬度(§04c-P);語意仍在 title 與長按/首次的標籤 chip */
-    #randBtn #randLbl, #nearBtn .nb-lbl { display: none; }
+    #randBtn #randLbl, #nearBtn .nb-lbl, #santaBtn .sb-lbl { display: none; }
     /* 主動作=實心紅(§04c-P);隨機巡航進行中(active)加內圈亮環區別 */
     #randBtn { background: var(--red); color: #fff8ec; border-color: var(--red-deep); box-shadow: var(--shadow-red); }
     #randBtn.active { box-shadow: var(--shadow-red), inset 0 0 0 2px rgba(255,248,236,.85); }
@@ -5737,6 +5772,7 @@
     <div class="map-actions" id="mapActions">
       <button id="randBtn" title="隨機跟隨列車——再按一次換一班（小卡 × 結束）" hidden><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg><span id="randLbl">隨機跟隨</span></button>
       <button id="nearBtn" title="附近車站——我附近有哪些車站，最近的車什麼時候到" hidden><span class="nb-ico" aria-hidden="true">◎</span><span class="nb-lbl">附近車站</span></button>
+      <button id="santaBtn" title="找聖誕老人——鏡頭飛到聖誕老人雪橇；休息中就告訴你下一趟幾點從哪出發" aria-label="找聖誕老人" hidden><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 18 C6 10 10 5 15 5 C18 5 19.5 7.5 19 10.5 L17.6 9.2 C17 13 17.5 15.5 19 18 Z" fill="currentColor"/><rect x="3" y="17" width="17.5" height="4" rx="2" fill="#fff8ec" stroke="currentColor" stroke-width="1.2"/><circle cx="19.6" cy="11.2" r="2.3" fill="#fff8ec" stroke="currentColor" stroke-width="1.2"/></svg><span class="sb-lbl">找聖誕老人</span></button>
     </div>
     <!-- 行程分享接收端橫幅(?trip= 解碼成功後顯示;三態:追蹤中/已到達/行程已結束) -->
     <div class="trip-banner" id="tripBanner" hidden>
@@ -5798,6 +5834,7 @@
         <span class="txt" id="fpProgTxt"></span>
       </div>
       <div class="fp-status" id="fpStatus" hidden></div>
+      <div class="fp-dest fp-crowd" id="fpCrowd" hidden></div>
       <div class="fp-alert" id="fpAlert" hidden></div>
       <div class="fp-dest" id="fpDest"></div>
       <div class="fp-dest" id="fpDelay" hidden></div>
@@ -6037,6 +6074,7 @@
         <span class="tl-next" id="tcLiveNext"></span>
         <span class="xfer-tag" id="tcLiveXfer" hidden></span>
         <span class="tl-delay" id="tcLiveDelay"></span>
+        <span class="tl-crowd fp-crowd" id="tcLiveCrowd" hidden></span>
       </div>
       <div class="xfer-conn" id="tcConn" hidden></div>
     </div>
@@ -6092,14 +6130,14 @@
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
+        <li data-cl-of="tracrowd1210"><span class="d">12/10</span><span>台鐵列車上有乘客正在用軌島 App 錄程時，地圖改用車上回報的位置畫這班車，車牌旁加一個綠點；跟車時會寫位置來自幾位乘客、幾秒前。回報超過 5 分鐘沒更新就回到官方誤點</span></li>
+        <li data-cl-of="tradelaycal1210"><span class="d">12/10</span><span>台鐵區間車誤點時，地圖上的位置更接近真車：官方誤點以整分鐘回報、常比實際少約半分鐘，現在補上這段差距（用校正懸賞錄程比對過）</span></li>
+        <li data-cl-of="dayride1210"><span class="d">12/10</span><span>「軌島的一天」能找你的那班車：輸入車次（捷運選路線、車站和大約幾點），聽它一路停靠的旋律，交會時叮一聲，還能錄成直式或方形短片存相簿或分享；「各站」點一站能關掉它的聲音，像混音</span></li>
+        <li data-cl-of="xmassleigh1210"><span class="d">12/10</span><span>聖誕季 12/1～1/6，麋鹿拉著聖誕老人的雪橇在台鐵路線上跑。按地圖上的「找聖誕老人」就能跟過去，休息時會告訴你下一趟幾點從哪出發；同一時間大家看到的是同一台</span></li>
+        <li data-cl-of="xmasoutfit1210"><span class="d">12/10</span><span>車庫新增聖誕換裝：台鐵、捷運、高鐵、林鐵的列車與車站共 8 項，各 100 點，每年 12/1～1/6 在車庫和地圖上自動穿上、可在車庫關掉；聖誕燈光列車 150 點</span></li>
         <li data-cl-of="tracoast1210"><span class="d">12/10</span><span>台鐵區間車在還沒有行駛曲線的站間，改成進站前先滑行一段再煞車，位置更接近校正懸賞錄程量到的實際行駛</span></li>
         <li data-cl-of="tragpsrun1210"><span class="d">12/10</span><span>台鐵站間行駛曲線用到 12/9 的校正懸賞錄程重算，從 201 條增加到 229 條；每一條都要驗證比公式準才採用（謝謝幫忙錄程的島民）</span></li>
         <li data-cl-of="openingpeak1210d"><span class="d">12/10</span><span>電腦開場載入地圖時更省記憶體。換片後進站，台北車站周邊的街景也能更早出現</span></li>
-        <li data-cl-of="day1210"><span class="d">12/10</span><span>新頁面「軌島的一天」：台鐵、高鐵、各捷運與林鐵一天的所有列車，用地圖、時空圖、運行圖、圓環與 12 站時鐘來看，列車停靠就響一聲；從頁尾或「更多」進去</span></li>
-        <li data-cl-of="branchstamps1208"><span class="d">12/10</span><span>印章簿新增「台鐵支線五章」：在平溪、深澳、內灣、六家、集集線錄行程各蓋一章，蓋滿送限定車 CK101 蒸汽機車；車庫新場景「新春老街」1/20～2/14 限時兌換</span></li>
-        <li data-cl-of="landscapetrees1210"><span class="d">12/10</span><span>電腦版新地景：列車開到樹後面時會被樹擋住、半透明透出來；跟車時樹不再忽多忽少、換樣子，建物與樹的陰影也不再閃動</span></li>
-        <li data-cl-of="storyfit1210"><span class="d">12/10</span><span>沿線小故事：隨機跟隨或拖時間跳到一段中間時，車開出這一段前念不完的故事先跳過，不會一路落在車子後面</span></li>
-        <li data-cl-of="cardoverlap1210"><span class="d">12/10</span><span>電腦版跟車停靠時，站名牌改到地圖上方中間，不再被左邊的列車資訊卡蓋住</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
@@ -6133,6 +6171,11 @@
         <li data-cl="weatherapp1023"><span class="d">10/23</span><span>修正 App 颱風資訊整份重複顯示，改為各系統公告；補上新北環狀線、三鶯線 10/23 約 15 分鐘班距，淡海與安坑仍待確認</span></li>
         <li data-cl="weather1022"><span class="d">10/22</span><span>新增颱風期間全台鐵道營運提醒與官方來源，明確標示停駛、調整班距及待確認資訊；地圖有車不代表實際開行；開啟颱風公告時跟車卡暫時隱藏</span></li>
         <li class="grp">路網與車站</li>
+        <li data-cl="tracrowd1210"><span class="d">12/10</span><span>台鐵列車上有乘客正在用軌島 App 錄程時，地圖改用車上回報的位置畫這班車，車牌旁加一個綠點；跟車時會寫位置來自幾位乘客、幾秒前。回報超過 5 分鐘沒更新就回到官方誤點</span></li>
+        <li data-cl="tradelaycal1210"><span class="d">12/10</span><span>台鐵區間車誤點時，地圖上的位置更接近真車：官方誤點以整分鐘回報、常比實際少約半分鐘，現在補上這段差距（用校正懸賞錄程比對過）</span></li>
+        <li data-cl="dayride1210"><span class="d">12/10</span><span>「軌島的一天」能找你的那班車：輸入車次（捷運選路線、車站和大約幾點），聽它一路停靠的旋律，交會時叮一聲，還能錄成直式或方形短片存相簿或分享；「各站」點一站能關掉它的聲音，像混音</span></li>
+        <li data-cl="xmassleigh1210"><span class="d">12/10</span><span>聖誕季 12/1～1/6，麋鹿拉著聖誕老人的雪橇在台鐵路線上跑。按地圖上的「找聖誕老人」就能跟過去，休息時會告訴你下一趟幾點從哪出發；同一時間大家看到的是同一台</span></li>
+        <li data-cl="xmasoutfit1210"><span class="d">12/10</span><span>車庫新增聖誕換裝：台鐵、捷運、高鐵、林鐵的列車與車站共 8 項，各 100 點，每年 12/1～1/6 在車庫和地圖上自動穿上、可在車庫關掉；聖誕燈光列車 150 點</span></li>
         <li data-cl="tracoast1210"><span class="d">12/10</span><span>台鐵區間車在還沒有行駛曲線的站間，改成進站前先滑行一段再煞車，位置更接近校正懸賞錄程量到的實際行駛</span></li>
         <li data-cl="tragpsrun1210"><span class="d">12/10</span><span>台鐵站間行駛曲線用到 12/9 的校正懸賞錄程重算，從 201 條增加到 229 條；每一條都要驗證比公式準才採用（謝謝幫忙錄程的島民）</span></li>
         <li data-cl="openingpeak1210d"><span class="d">12/10</span><span>電腦開場載入地圖時更省記憶體。換片後進站，台北車站周邊的街景也能更早出現</span></li>
@@ -7218,6 +7261,7 @@
 <script src="./train-garage-scenes.js"></script>
 <script src="./train-garage.js"></script>
 <script src="./my-train-plan.js"></script>
+<script src="./xmas-sleigh-plan.js"></script>
 <script src="./my-train-ui.js"></script>
 <script src="./my-train-marks.js"></script>
 <script src="./my-train-depot.js"></script>
@@ -7814,7 +7858,14 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1210e：台鐵站間 GPS 曲線用到 12-09 乘車日重算（data/tra_gps_runs.json 201→229 條；11/27、12/4～6 漏標「可用」的 162 趟在本機照 worker.js 原函式補標後併入；
 //         build_gps_runs.mjs 新加「留一段驗證得到、而且比梯形準才寫進檔案」，拿掉沒驗證的 47 條與不比梯形準的 4 條，280 條時剖面檔會超過 3 MB）；tra_run_profiles.json 2,675,533 bytes。
 // v1210f：台鐵區間車／區間快的梯形剖面加惰行 { c:0.5, rho:0.4 }、bStop 1.2→1.7（claude/tra-coast-1210；a／b／v 不動，GPS 曲線鍵與 tra_run_profiles.json 不變；my-train-plan.js 的自製列車區間款同步加惰行）。更新紀錄 tracoast1210 四語。
-const BUILD = 'v1210f';
+// v1210g：聖誕換裝外觀（claude/xmas-web-1209-1255c5）：車庫與地圖的列車、車站聖誕裝，八項兌換品各 100 點＋聖誕燈光列車 150 點，每年 12/1～1/6 自動穿上、車庫可關；
+//         地圖車站樹與花圈避開建物、對正門中軸。更新紀錄一條（xmasoutfit1210）。
+//         同一發：聖誕老人雪橇（claude/xmas-sleigh-1210-9df2a5）：12/1～1/6 在台鐵路線上跑、找聖誕老人鈕、跟車小卡。更新紀錄一條（xmassleigh1210）。
+//         ＋/day/ v5（claude/railisland-day-v5-1210 a86277a74）：找你的那班車＋旋律、錄成短片分享、各站混音。更新紀錄一條（dayride1210）。
+// v1210h：台鐵區間車官方誤點補秒（claude/tra-delay-acc-1210）：誤點 N 分（N>0）畫成 N 分＋29 秒、報 0 分給 25 秒（TRA_CAL_EMU），
+//         只套區間車；對號車不動。更新紀錄一條（tradelaycal1210）。
+//         同一發：乘客回報誤點車位置網頁半邊（claude/crowd-web-1210）：/api/tra-crowd、綠點、跟車卡乘客列，D1 0031。更新紀錄一條（tracrowd1210）。
+const BUILD = 'v1210h';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -8503,10 +8554,14 @@ const state = {
   _metroLiveRaw: {}, // pollMetroLive 最近一次原始回應快取:sys → {at,rows,receivedAt},供等車卡取官方分鐘(不另發 fetch)
   myTrains: [], ownTrainIssues: {}, ownTrainLogs: new Map(), ownTrainShow: true, // 自製列車
   ownTrainAppearance: { haloOn: true, haloSize: 'std' }, _ownTrainHits: [],
+  xmasSleigh: { key: '', day: null, trips: [], recs: [] }, _sleighHits: [], // 聖誕老人雪橇（xmasSleighSync）
   ownTrainUid: null, ownMeetJob: null, ownMeetPending: false, ownMeetBeat: 0, ownJudgeAt: 0, ownWeather: { frame: null, tried: 0, next: 0, key: '', samples: [] },
 };
 // 自製列車:使用者自己排的班,永遠不進 state.trains,唯一判斷式 isMyTrain。
 function isMyTrain(tr) { return !!(tr && tr.mine === true); }
+// 不是官方班次的車：自製列車＋聖誕老人雪橇（xmas-sleigh-plan.js）。真車才有的東西（完乘章、收藏、推播、到站提醒、
+// 誤點、介紹卡、行程連結、網址車次）一律用這支擋；自製列車自己的面板、車隊、事件列仍用 isMyTrain。
+function isPlayTrain(tr) { return isMyTrain(tr) || !!(tr && tr.xmasSleigh); }
 const OWN_TRAIN_SIZE_MUL = { std: 1, lg: 1.6, xl: 2.5 };
 function ownTrainOnTab(sys) {
   return state.mode === 'sched' && (state.schedSystems || []).some(s => s.id === sys);
@@ -11759,6 +11814,18 @@ const HSR_DEP_MID_SEC = 30;
 // 沒有 GPS 曲線、真的走梯形的站間:位置誤差中位 145→125 m、p90 597→601;巡航速度中位 77→85 km/h(GPS 實測 96)。
 // a、b、v 刻意不動:b 是 gpsRunKey 與待避煞停(v/b)用的,overtakeRunBuildable 解不解得出來也不受惰行影響。
 // 報告與腳本在 native 主樹 build/車種參數校正_1210/(釘 b20c84a4f)。莒光、EMU3000、PP、普悠瑪、太魯閣、柴聯、DR1000 沒改,理由同報告最後一節。
+// 🔴 2026-12-10 cal(誤點車更準):區間車／區間快的官方誤點偏少校正(用法見 liveDelaySec):
+//   under 官方誤點 >0 時多扣幾秒(官方報 N 分的車,錄程中位實際晚 N 分 31 秒;TDX 看起來是捨去到分)
+//   zero  官方報 0 分(有列在即時名單)時多扣幾秒(錄程中位實際晚 31 秒開)
+// 用 10/28～11/30 的校正懸賞錄程重播挑、12/1～12/9 驗:挑法＝「學」那段位置誤差中位最小、而且 p90 與超過 1 公里比例
+// 都不比原本差。區間車位置誤差中位 312→233 公尺(驗 305→229)。對號車(自強、莒光、普悠瑪…)同樣的網格試過,
+// 中位與尾巴沒有一起變好(全車 +30 秒時對號驗證中位 499→536),所以不給 ⇒ 照舊。
+// 另試過「區間車站間照錄程 0.961 倍時間跑完」(驗 229→212),但會讓 verify_physical_no_overlap 的站區一停一跑從 12 筆變 16 筆,
+// 先不上;程式在 commit bea91ba15(分支 claude/tra-delay-acc-1210)。
+// 🔴 under／zero 都必須 <30:顯示「晚 N 分」的地方一律 Math.round(liveDelaySec/60)(跟車卡、看板、平交道、行程橫幅),
+//    ≥30 會讓每台誤點車多顯示一分、準點車顯示晚 1 分;iOS 即時動態拿 delaySec/60 取整,<60 就不變。29 是被這條卡住的值。
+// 腳本與報告在 native 主樹 build/誤點車更準_1210/。
+const TRA_CAL_EMU = { under: 29, zero: 25 };
 const PERF_RULES = [ // carName 正整比對(鏡射 KIND_RULES 順序,先中先贏)
   [/阿里山號|祝山線|神木線|沼平線|觀日/, { a: 0.7, b: 1.1, v: 45 }], // 阿里山林鐵 762mm 窄軌小火車(登山段極慢;觀日=祝山觀日列車 carName)
   [/普快車|普通車/, { a: 1.3, b: 2.4, v: 100 }],     // 藍皮普快/傳統客車
@@ -11769,10 +11836,10 @@ const PERF_RULES = [ // carName 正整比對(鏡射 KIND_RULES 順序,先中先�
   [/\(D\d/,  { a: 1.5,  b: 2.448, v: 110 }],         // 柴聯自強 DR2800/2900/3100
   [/自強/,   { a: 1.8,  b: 2.9, v: 130 }],           // 泛自強(無括號標記)
   [/莒光|復興/, { a: 1.5, b: 2.6, v: 120 }],          // 機車牽引傳統對號
-  [/電車|區間/, { a: 2.5, b: 3.0, bStop: 1.7, v: 120, coast: { c: 0.5, rho: 0.4 } }], // 區間/電車類 EMU(惰行與 bStop 1.7 見上方 2026-12-10 註)
+  [/電車|區間/, { a: 2.5, b: 3.0, bStop: 1.7, v: 120, coast: { c: 0.5, rho: 0.4 }, cal: TRA_CAL_EMU }], // 區間/電車類 EMU(惰行與 bStop 1.7 見上方 2026-12-10 註;cal 見 TRA_CAL_EMU)
 ];
 const PERF_BY_TYPE = { // carName 未中時退 typeName
-  '區間車': { a: 2.5, b: 3.0, bStop: 1.7, v: 120, coast: { c: 0.5, rho: 0.4 } }, '區間快': { a: 2.5, b: 3.0, bStop: 1.7, v: 120, coast: { c: 0.5, rho: 0.4 } },
+  '區間車': { a: 2.5, b: 3.0, bStop: 1.7, v: 120, coast: { c: 0.5, rho: 0.4 }, cal: TRA_CAL_EMU }, '區間快': { a: 2.5, b: 3.0, bStop: 1.7, v: 120, coast: { c: 0.5, rho: 0.4 }, cal: TRA_CAL_EMU },
   '自強': { a: 1.8, b: 2.9, v: 130 }, '莒光/復興': { a: 1.5, b: 2.6, v: 120 },
 };
 // DR1000 柴油客車(平溪/深澳/集集/內灣竹中以南)。班表一律標「區間車」,carName 分不出來,
@@ -13049,6 +13116,17 @@ function schedWrapT(s, t, grace) {
   return t;
 }
 
+// 官方誤點偏少的校正參數(見 TRA_CAL_EMU),快取在車上:liveDelaySec 每幀對每班車都問,resolvePerf 要跑一串正規比對。
+const TRA_CAL_NONE = { under: 0, zero: 0 };
+function traCalOf(tr) {
+  let c = tr._traCal;
+  if (!c) {
+    c = resolvePerf(tr).cal || TRA_CAL_NONE;
+    Object.defineProperty(tr, '_traCal', { value: c, writable: true, configurable: true }); // 不可列舉:車物件被序列化時別帶出去
+  }
+  return c;
+}
+
 // 「此刻走到 stops 的哪一段」抽成獨立函式:除了畫位置,前後車耦合(#17)也要問同一件事,
 // 而且要的是「哪條線形、沿線第幾公里」這種可比較的一維座標,不是經緯度。兩邊共用同一次掃描,
 // 每幀就不必為了算前後關係再走一遍 stops。回傳 null=此刻不在跑。
@@ -13153,7 +13231,7 @@ const _blockSideSign = new Map();            // 上一幀給過的號誌:相位�
 const _blockSideRole = new Map();            // 已經定案的讓位角色:同一對車沒散開就不重新分配
 let _blockSim = null;
 function blockKeyOf(tr) { if (tr._bkTrain !== tr.train || tr._bkSys !== tr.sys) { tr._bkTrain = tr.train; tr._bkSys = tr.sys; tr._blockKey = (tr.sys || '') + ':' + tr.train; } return tr._blockKey; } // 跨系統車次會撞號,不能只用車次;sys 由 applySchedSystems 標定後不再變,鍵記在車上
-function blockHoldSec(tr) { if (isMyTrain(tr)) return 0; return _blockHold.size && BLOCK_SYS[tr.sys] ? (_blockHold.get(blockKeyOf(tr)) || 0) : 0; } // 自製車看不到閉塞
+function blockHoldSec(tr) { if (isPlayTrain(tr) || tr._crowdV != null) return 0; return _blockHold.size && BLOCK_SYS[tr.sys] ? (_blockHold.get(blockKeyOf(tr)) || 0) : 0; } // 自製車看不到閉塞;乘客回報的位置已經是實際位置,不再疊閉塞扣車
 // 前車不在停站區間,卻實質停在這一段的起點或終點停靠站上:規則 (1) 的「停站中」,一樣不算障礙。
 // 停靠站後面接一段被拉長的跑段時,車會從站心以不到 5km/h 慢慢爬出去:6652 在七堵是到開同秒(沒有停站
 // 區間),爬出站心 100m 花了兩分半;6011 在造橋停完兩分多鐘的站才開始爬(造橋→豐富 5.9 公里排了 35 分鐘),
@@ -14083,6 +14161,188 @@ function ownTrainRunsTick() {
   // 每日班次跑完不會有事件,一分鐘看一次。
   if (done.length || now >= state.ownJudgeAt) ownTrainJudge();
 }
+// ── 聖誕老人雪橇（xmas-sleigh-1210）────────────────────────────────
+// 季節彩蛋：每年 12/1～1/6 照 xmas-sleigh-plan.js 用日期排好的趟次在台鐵路線上跑，所有人同一個時刻看到同一台；
+// 不受通行證限制、不進 state.myTrains、不算完乘、不進收藏（isPlayTrain 擋）。外觀見 rail-3d/integration/formations.js 的 XMAS_SLEIGH。
+// 季節與開關跟聖誕換裝共用：rail-3d/xmas-outfit.js 的 outfitSeason（12/1～1/6）與 OUTFIT_SWITCH_KEY（車庫「穿上聖誕裝」，沒設＝開）。
+// 這裡是一般 script 不能 import 那支模組，鍵名照抄；scripts/verify_xmas_sleigh.mjs 比對兩邊一致。
+const XMAS_SLEIGH_SWITCH_KEY = 'trainmap-garage-xmas-outfit-v1';
+const XMAS_SLEIGH_COLOR = '#c8322c';
+function xmasSleighSwitchOn() { try { return localStorage.getItem(XMAS_SLEIGH_SWITCH_KEY) !== 'off'; } catch (e) { return true; } }
+// 今天要不要跑：季節內、開關開著才回日期（台北日期），否則 null。
+function xmasSleighDay() {
+  const day = todayStr();
+  return window.XmasSleighPlan && XmasSleighPlan.inSeason(day) && xmasSleighSwitchOn() ? day : null;
+}
+function isXmasSleigh(tr) { return !!(tr && tr.xmasSleigh); }
+let _xmasSleighCtx = null;
+// 站點圖跟自製列車共用（ownTrainSysCache）；站點清單要台鐵線形與站等表都到了才排得出來。
+function xmasSleighCtx() {
+  const lines = systemData('tra_sched').lines;
+  if (!lines.length || !state.stnClassMap || !Object.keys(state.stnClassMap).length) return null;
+  if (!_xmasSleighCtx || _xmasSleighCtx.lines !== lines) {
+    const graph = ownTrainSysCache('tra_sched').graph;
+    _xmasSleighCtx = { lines, graph, pool: XmasSleighPlan.stationPool(lines, state.stnClassMap, graph), gen: (_xmasSleighCtx?.gen || 0) + 1 };
+  }
+  return _xmasSleighCtx;
+}
+// 一趟 → 地圖用的車紀錄（形狀同 MyTrainPlan.planTrain 的 record）：起訖兩站停、中間的站都是通過，
+// 通過時刻照公里數比例內插（同 buildTimetable）；跑時性能用 EMU3000 那一列。
+function xmasSleighRecord(trip, ctx) {
+  const run = trip.arr - trip.dep, span = trip.km || 1, n = trip.stops.length;
+  const stops = trip.stops.map((s, i) => {
+    const node = ctx.graph.nodes.get(s.key), sec = i === 0 ? trip.dep : i === n - 1 ? trip.arr : Math.round(trip.dep + run * (s.km / span));
+    // 起站從 wait 起就停在那裡（休息中看得到它），所以起站的到達＝wait
+    return { name: node.name, lat: node.lat, lon: node.lon, arrSec: i === 0 ? trip.wait : sec, depSec: sec, stop: i === 0 || i === n - 1 };
+  });
+  return { train: 'xmas-sleigh/' + trip.day + '/' + trip.n, label: '聖誕老人', xmasSleigh: true, sys: 'tra_sched',
+    perf: { ...MyTrainPlan.MODELS.emu3000.perf }, zoneClass: 'regular', typeName: '聖誕老人雪橇', carName: '', color: XMAS_SLEIGH_COLOR,
+    stops, _sleighTrip: trip };
+}
+// 季節、開關、日期、台鐵資料任一變了就重排；其他時候什麼都不做（每 0.5 秒問一次，見 draw）。
+function xmasSleighSync() {
+  const day = xmasSleighDay(), ctx = day && ownTrainOnTab('tra_sched') ? xmasSleighCtx() : null;
+  const key = ctx ? day + '|' + XmasSleighPlan.VERSION + '|' + ctx.gen : '';
+  const xs = state.xmasSleigh;
+  if (xs.key !== key) {
+    const trips = ctx ? XmasSleighPlan.dayTrips(day, ctx) : [];
+    const recs = trips.map(trip => xmasSleighRecord(trip, ctx));
+    if (recs.length) {
+      if (!state._segStats) state._segStats = { onShape: 0, straight: 0, bridged: 0 };
+      assignSchedShapePathsFor(recs, ctx.lines);
+    }
+    const followed = isXmasSleigh(state.followTrain) ? state.followTrain.train : null;
+    state.xmasSleigh = { key, day, trips, recs };
+    if (followed) { const rec = recs.find(r => r.train === followed); if (rec) { state.followTrain = rec; xmasSleighPanelUpdate(rec); } else clearFollow(); }
+  }
+  syncXmasSleighBtn();
+}
+// 現在（地圖時鐘）雪橇在哪：{ shown: 地圖上那一台（停著等發車或在跑）, next: 下一趟還沒發車的, last: 最近跑完的一趟 }
+function xmasSleighNow() {
+  const xs = state.xmasSleigh, sec = state.simSec;
+  let shown = null, next = null, last = null;
+  for (const rec of xs.recs) {
+    const tr = rec._sleighTrip;
+    if (tr.wait <= sec && sec < tr.arr) shown = rec;
+    if (tr.dep > sec) { if (!next) next = rec; }
+    else if (tr.arr <= sec) last = rec;
+  }
+  return { shown, next, last };
+}
+// 跟著雪橇的時候：這一趟抵達的那一刻（下一趟從這時起停在同一站等發車），鏡頭自動換到下一趟（同一台接著跑）。
+function xmasSleighFollowTick() {
+  const tr = state.followTrain;
+  if (!isXmasSleigh(tr)) return;
+  const { shown } = xmasSleighNow();
+  if (shown && shown !== tr && shown._sleighTrip.n === tr._sleighTrip.n + 1) setFollow(shown, true, true, { keepNow: true });
+  else xmasSleighPanelUpdate(state.followTrain);
+}
+// 2D：近景交給 3D 車模；遠景畫一塊紅色名牌「聖誕老人」，跟自製列車一樣只在台鐵頁籤畫。
+function xmasSleighDraw2D() {
+  const xs = state.xmasSleigh;
+  if (!xs.recs.length) return;
+  for (const rec of xs.recs) {
+    const followed = state.followTrain === rec;
+    if (!followed && !ownTrainOnTab('tra_sched')) continue;
+    const pos = trainPos(rec, state.simSec);
+    if (!pos) continue;
+    const cp = mapDetailPoint([pos.lat, pos.lon]);
+    const w = cv.width / state.dpr, h = cv.height / state.dpr;
+    if (!(cp.x >= -40 && cp.x <= w + 40 && cp.y >= -20 && cp.y <= h + 20)) continue;
+    const opacity = cp.detailOpacity ?? 1;
+    if (opacity <= 0 || window.railIslandIntegration?.hasModel({ tr: rec })) continue;
+    const label = t(rec.label), showTag = M.getZoom() >= 9;
+    ctx.font = '700 10px ' + FONT;
+    const tagW = ctx.measureText(label).width + TAG_PAD;
+    state._sleighHits.push({ x: cp.x, y: cp.y, tr: rec, w: showTag ? tagW : DOT_HIT, h: showTag ? TAG_H : DOT_HIT });
+    ctx.save();
+    try {
+      ctx.globalAlpha = opacity;
+      const halo = { own: true, warmMix: false };
+      drawTrainHalo(cp, XMAS_SLEIGH_COLOR, halo);
+      if (showTag) drawTag(cp, label, XMAS_SLEIGH_COLOR, '#fff8ec', halo); else drawDot(cp, XMAS_SLEIGH_COLOR, halo);
+    } finally { ctx.restore(); }
+  }
+}
+// ── 跟車小卡：掛進 #followPanel，真車專屬的列由 .fp-sleigh 藏掉（同自製列車 .fp-own 的做法）──
+function xmasSleighPanelShow(tr) {
+  const fp = document.getElementById('followPanel');
+  if (!fp) return;
+  if (state.mode !== 'sched') { fp.hidden = true; syncFollowOnClass(); return; }
+  closeRideBox(); closeTrainSheet();
+  const tc = document.getElementById('trainCard'); if (tc) tc.hidden = true;
+  if (_laKey) laStop(window.RAIL_NATIVE_LIVEACTIVITY);
+  fp.classList.remove('fp-named', 'fp-own');
+  fp.classList.add('fp-sleigh');
+  const dot = document.getElementById('fpDot'); if (dot) dot.style.background = XMAS_SLEIGH_COLOR;
+  let card = fp.querySelector('[data-sleigh-card]');
+  if (!card) {
+    card = document.createElement('div');
+    card.setAttribute('data-sleigh-card', '');
+    card.className = 'sl-card';
+    card.innerHTML = '<div class="sl-line" data-sl-line></div><div class="sl-sub" data-sl-sub></div><div class="sl-note" data-sl-note></div>';
+    fp.appendChild(card);
+  }
+  fp.hidden = false;
+  syncFollowOnClass();
+  xmasSleighPanelUpdate(tr);
+}
+function xmasSleighPanelUpdate(tr) {
+  const fp = document.getElementById('followPanel'), card = fp && fp.querySelector('[data-sleigh-card]');
+  if (!card || !isXmasSleigh(tr)) return;
+  const trip = tr._sleighTrip, sec = state.simSec, sys = 'tra_sched';
+  const from = stationName(trip.fromName, sys), to = stationName(trip.toName, sys);
+  const head = document.getElementById('fpTrain'); if (head && head.textContent !== trainDisplayNo(tr)) head.textContent = trainDisplayNo(tr);
+  let line, sub;
+  if (sec < trip.dep) { line = t('聖誕老人在{station}休息', { station: from }); sub = t('{time} 出發往{to}', { time: fmtHM(trip.dep), to }); }
+  else if (sec < trip.arr) { line = t('聖誕老人正從{from}往{to}', { from, to }); sub = t('預計 {time} 抵達{to}', { time: fmtHM(trip.arr), to }); }
+  else {
+    const next = state.xmasSleigh.recs.find(r => r._sleighTrip.n === trip.n + 1);
+    line = t('聖誕老人到{station}了', { station: to });
+    sub = next ? t('{time} 出發往{to}', { time: fmtHM(next._sleighTrip.dep), to: stationName(next._sleighTrip.toName, sys) }) : t('今天的行程跑完了，明天見');
+  }
+  const set = (sel, v) => { const el = card.querySelector(sel); if (el && el.textContent !== v) el.textContent = v; };
+  set('[data-sl-line]', line); set('[data-sl-sub]', sub);
+  set('[data-sl-note]', t('每年 12/1～1/6 在台鐵路線上跑，大家在同一個時間看到的是同一台。'));
+}
+function xmasSleighPanelHide() {
+  const fp = document.getElementById('followPanel');
+  if (!fp) return;
+  fp.classList.remove('fp-sleigh');
+  const card = fp.querySelector('[data-sleigh-card]'); if (card) card.remove();
+}
+// ── 「找聖誕老人」：正在跑就跟過去；休息中就把鏡頭移到它休息的站，告訴你下一趟幾點從哪出發 ──
+function syncXmasSleighBtn() {
+  const btn = document.getElementById('santaBtn');
+  if (!btn) return;
+  const show = !!xmasSleighDay(); // 季節內＋開關開著就顯示；不在台鐵頁籤時按下會先切過去（findXmasSleigh）
+  if (btn.hidden === show) btn.hidden = !show;
+}
+async function findXmasSleigh() {
+  if (!xmasSleighDay()) return;
+  if (!ownTrainOnTab('tra_sched')) {
+    const g = GROUPS.find(x => x.id === 'tra');
+    if (g) await loadSchedGroup(g, null);
+  }
+  xmasSleighSync();
+  const { shown, next, last } = xmasSleighNow(), sys = 'tra_sched';
+  // 直接拉到看得清楚麋鹿在跑的距離：雪橇照實際大小畫（不放大，見 map3d.js 的 sleighLegs 上方），z19 時畫面上約 130 px 長
+  if (shown) {
+    setFollow(shown, false, true, { keepNow: true });
+    const pos = trainPos(shown, state.simSec);
+    if (pos) M.setView([pos.lat, pos.lon], Math.max(M.getZoom(), 19), { animate: false });
+    return;
+  }
+  if (state.followTrain) clearFollow();
+  const restAt = last ? last._sleighTrip.to : next ? next._sleighTrip.from : null;
+  const node = restAt && _xmasSleighCtx && _xmasSleighCtx.graph.nodes.get(restAt);
+  if (node) M.setView([node.lat, node.lon], Math.max(M.getZoom(), 14), { animate: true });
+  if (next) {
+    const tr = next._sleighTrip;
+    showToast(t('聖誕老人在{station}休息，{time} 出發往{to}', { station: stationName(tr.fromName, sys), time: fmtHM(tr.dep), to: stationName(tr.toName, sys) }), { wrap: true });
+  } else if (last) showToast(t('聖誕老人今天的行程跑完了，停在{station}，明天見', { station: stationName(last._sleighTrip.toName, sys) }), { wrap: true });
+  else showToast(t('今天的行程跑完了，明天見'), { wrap: true });
+}
 // 判斷成就:開頁、進機務段、一趟跑完。太陽位置的模組第一次要用才載,載好再判一次。
 let ownTrainSun = null, ownTrainSunLoading = false;
 function ownTrainJudge() {
@@ -14372,6 +14632,7 @@ function applySchedSystems(sysList) {
   syncFictionalTrains(); // 排在 retime 之後:那支走 state.trains 鋪時刻,先移出去就鋪不到
   computeFlow();
   pollLive();  // 逐車即時誤點(schedSystems 中有 live 的系統,台鐵限定)
+  pollTraCrowd(); // 乘客回報誤點車位置(台鐵;不在台鐵群組時它自己不拉)
   if (sysList.some(s => s.id === 'tra_sched')) ensureCrossings(); // 含台鐵才 lazy fetch 平交道(一次快取)
 }
 // ── 交叉點高低:立體交叉處,兩條線的車依現實決定誰蓋誰 ────────────────────────────
@@ -15633,9 +15894,10 @@ function drawSched(w, h, paintDecoTrains) {
     if (!inView(cp)) continue;
     if (window.railIslandIntegration?.hasModel({tr})) {
       // 近景換成 3D 車模後本來沒有車牌;開著誤點外框時補畫牌,不然放大就看不到誤點。跟隨中的車面板已寫誤點,不擋畫面。
-      if (!isFollow && delayFrameMin(tr) !== undefined) paintTrain(cp.x, cp.y, tr.sys, null, () => {
+      if (!isFollow && (delayFrameMin(tr) !== undefined || tr._crowdV != null)) paintTrain(cp.x, cp.y, tr.sys, null, () => {
         drawTag(cp, trainDisplayNo(tr), tr.color, textColorFor(tr.color), false);
         drawDelayFrame(cp, tr, true);
+        drawCrowdDot(cp, tr, true); // 有乘客回報的車也補畫牌,綠點才有地方放
       });
       continue;
     }
@@ -15655,12 +15917,14 @@ function drawSched(w, h, paintDecoTrains) {
       if (showTrain) isHSR(tr) ? drawHSRTag(cp, tr.train) : drawTag(cp, trainDisplayNo(tr), tr.color, textColorFor(tr.color));
       else isHSR(tr) ? drawHSRDot(cp) : drawDot(cp, tr.color);
       drawDelayFrame(cp, tr, showTrain);
+      drawCrowdDot(cp, tr, showTrain);
       if (state.dirArrow && showTrain) drawDirArrow(cp, tr, glowC, sh); // 車號牌前緣加行進方向箭頭(遠景圓點不畫,避免密集小點雜亂)
     });
   }
   flushTrainPaint(); // 捷運＋台鐵＋高鐵的車一起排序後畫:交叉口依真實高低,其餘維持原順序
   if (state.delayClimate) drawReplayTrains(w, h);
   ownTrainDraw2D(); // 自製列車獨立一輪繪製,畫在真車上面
+  xmasSleighDraw2D(); // 聖誕老人雪橇（季節彩蛋）畫在最上面
   // 站名標籤:大站先取位、字級隨站等、蓋在列車上層;錨點放軌道側邊(法線方向)——
   // 列車沿軌道跑就壓不到字,標籤與車號牌位置都固定不動(對列車做避讓會讓牌亂跳,已撤)
   ctx.textAlign = 'center';
@@ -15800,6 +16064,7 @@ function drawFollowMarker(p, tr) {
     ctx.globalAlpha = opacity * (1);
     isHSR(tr) ? drawHSRTag(p, tr.train) : drawTag(p, trainDisplayNo(tr), tr.color, textColorFor(tr.color));
     drawDelayFrame(p, tr, true);
+    drawCrowdDot(p, tr, true);
     if (state.dirArrow && M.getZoom() >= 11) drawDirArrow(p, tr, glowC); // 跟隨主角同樣加方向箭頭(牌模式才畫)
   } finally { ctx.restore(); }
 }
@@ -16157,6 +16422,7 @@ const _blockSideLatch = new Set();     // 已經讓開的:通過的車真的走�
 // specialOf 依營運日比對,別天的 2183 照舊只寫車次。
 function trainDisplayNo(tr) {
   if (tr && tr.loop) return t('虛構 {train}', { train: String(tr.train) });
+  if (tr && tr.xmasSleigh) return t('聖誕老人雪橇'); // 聖誕老人雪橇沒有車次，識別碼（xmas-sleigh/日期/n）不給人看
   const pfx = trainMapLabel(tr);
   return pfx ? `${pfx} ${tr.train}` : String(tr && tr.train || '');
 }
@@ -20074,6 +20340,7 @@ function draw() {
   ctx.clearRect(0, 0, w, h);
   state._trainHits = [];
   state._ownTrainHits = [];
+  state._sleighHits = [];
   state._freqHits = [];
   state._crossHits = [];
   state._sugarHits = [];
@@ -20240,6 +20507,9 @@ function tickCore(now) {
       if (state.followTrain && isMyTrain(state.followTrain)) ownTrainPanelUpdate(state.followTrain);
     }
   }
+  // 聖誕老人雪橇：季節／開關／日期變了才重排；跟著它時面板更新、一趟跑完換下一趟（0.5 秒一拍）
+  state._sleighClock = (state._sleighClock || 0) + dt;
+  if (state._sleighClock >= 0.5) { state._sleighClock = 0; xmasSleighSync(); xmasSleighFollowTick(); }
   if (renderNow && state.freqFollow) updateFreqFollowCamera(); // 捷運幽靈車跟隨(各捷運分頁+全台同框):每幀置中+更新卡
   // 查詢答案區(I-2 修正輪):原本節拍跟 simSec 差值掛鉤,高倍速/時光機時 simSec 一幀跳超過 1 秒,
   // 這條 >=1 幾乎每幀都成立 ⇒ 每幀重算整個候選陣列(全台同框時很貴)。改成牆鐘節流(真實時間 ≥1 秒
@@ -21135,7 +21405,7 @@ function setFollow(tr, isAuto, noJump, opts) {
   // 跳過的話,先跟真車再點自製車時網址會殘留上一班真車的車次,跟畫面上跟的車對不上。
   try {
     if (!document.fullscreenElement) {
-      let link = isMyTrain(tr) ? '?t=' + fmtHM(state.simSec) : '?train=' + encodeURIComponent(tr.train) + '&t=' + fmtHM(state.simSec);
+      let link = isPlayTrain(tr) ? '?t=' + fmtHM(state.simSec) : '?train=' + encodeURIComponent(tr.train) + '&t=' + fmtHM(state.simSec);
       if (landscapeWeatherReplay() && state.basemap === 'landscape') {
         const replay = new URLSearchParams({ weatherAt: archiveWeatherAt, map: 'landscape', landscape: 'new' });
         for (const k of ['g','scene','z']) if (LANDSCAPE_Q.has(k)) replay.set(k, LANDSCAPE_Q.get(k));
@@ -21169,7 +21439,8 @@ function setFollow(tr, isAuto, noJump, opts) {
     if (!state._followSpeedSaved) { state._preFollowSpd = state.speedMult; state._followSpeedSaved = true; }
     setSpeed(30);
     if (!state.playing) togglePlay();
-  } else if (!running && !loadRiding() && !opts.keepNow) {
+  } else if (!running && !loadRiding() && !opts.keepNow && !isXmasSleigh(tr)) {
+    // 聖誕老人雪橇不撥鐘：它在地圖上（停站等發車或在跑）才點得到，從 3D 車模點進來也一樣
     // 環島車永遠在跑,不需要把時間拉回發車(已併進 running)
     state.simSec = Math.max(0, first.depSec - 20) % 86400;
     state.clockAtNow = false;
@@ -21216,6 +21487,7 @@ function restoreFollowSpeed() {
 
 function clearFollow() {
   ownTrainPanelHide(); // 自製列車面板:結束跟車就拆掉,並把 #followPanel 這個殼還原給真車
+  xmasSleighPanelHide();
   uniResetCollapse(); // 收合中結束跟車:旗標歸零,並把收合時收起來的看板當場還回去(見該函式註解)
   uniPrimed = false;
   unmountUniCard(); // 整合卡:跟車結束 ⇒ 分頁列消失、跟車卡搬回原位(設計 D3)
@@ -23644,7 +23916,7 @@ document.addEventListener('click', e => {
 
 // 地圖下方的列車資訊卡:介紹+服務標記,旅程日誌由 renderFollowEvents 填
 function renderTrainCard(tr) {
-  if (isMyTrain(tr)) { document.getElementById('trainCard').hidden = true; return; } // 自製列車沒有介紹卡
+  if (isPlayTrain(tr)) { document.getElementById('trainCard').hidden = true; return; } // 自製列車沒有介紹卡
   const it = trainIntro(tr);
   state._tcNamed = it.named || null; // 每秒比對用:依日期輪替的具名列車換了營運日就重畫(見 _liveClock)
   const first = tr.stops[0], last = tr.stops[tr.stops.length - 1];
@@ -23698,7 +23970,7 @@ function updateStar() {
   b.title = t(on ? '移除最愛' : '加入最愛');
 }
 function toggleFav(tr) {
-  if (!tr || isMyTrain(tr)) return; // 自製列車不進收藏(收藏會同步到帳號)
+  if (!tr || isPlayTrain(tr)) return; // 自製列車不進收藏(收藏會同步到帳號)
   const no = String(tr.train);
   const key = favTrainKey(no, tr.sys);
   let favs = loadFavs();
@@ -24042,7 +24314,7 @@ function laStop(api) {
 function laSync(tr, force) {
   // 自製列車不推即時動態。擋在函式頭而不是呼叫端:除了 updateFollowPanel,
   // syncXferPinToLiveActivity 與 followTrainNo 也會呼叫,只靠面板分流擋不到那兩條。
-  if (isMyTrain(tr)) return;
+  if (isPlayTrain(tr)) return;
   if (!LIVE_ACTIVITY_ENABLED || _laDead) return;
   const api = window.RAIL_NATIVE_LIVEACTIVITY;
   if (!_laListening && api.addListener) {
@@ -24054,7 +24326,7 @@ function laSync(tr, force) {
       _laToken = token;
       // laBind 現在是 async(要先取 Firebase ID token)⇒ 這裡是浮動 promise,補 catch 免得
       // 任何非預期例外變成 unhandledRejection(舊版是同步呼叫,例外會直接落在這個 listener 裡)。
-      if (state.followTrain && !isMyTrain(state.followTrain)) Promise.resolve(laBind(token, key, state.followTrain)).catch(() => {}); // 自製列車不綁推播
+      if (state.followTrain && !isPlayTrain(state.followTrain)) Promise.resolve(laBind(token, key, state.followTrain)).catch(() => {}); // 自製列車不綁推播
     });
   }
   // 🔴 時光機/加速中一律不推卡片:鎖定畫面的倒數是以真實時鐘 1× 自走的,模擬時鐘不是
@@ -24913,6 +25185,9 @@ const garageWallet = {
     clear: () => { try { localStorage.removeItem(GARAGE_REDEEM_PENDING_KEY); } catch (e) {} },
   },
 };
+// 聖誕換裝（兌換品，rail-3d/xmas-outfit.js）：立體地圖每秒來讀一次錢包的換裝清單（chips-me 的 outfits 欄，不在 items 裡），
+// 有買哪個系統的列車／車站換裝就換。跟車庫的車款同一個來源（walletCtx 也要登入）：登出時不換。
+globalThis.railIslandOutfitItems = () => { const c = garageWallet.uid() ? garageWallet.ledger() : null; return c && Array.isArray(c.outfits) ? c.outfits : null; };
 let garageReturnFocus = null;
 // 車庫開著時主地圖停在 tick 開頭（見 tick），t0 也停在開車庫那一刻：不歸零的話接回第一拍 dt＝整段開車庫的時間，
 // 會把車庫裡撥好的時鐘（「去看它」撥到發車前 20 秒）再往後推一遍。同回前景（visibilitychange）：歸零 dt 基準，
@@ -26385,7 +26660,7 @@ function updateRideBtn(tr) {
   // 自製列車不能上車:startRiding 會把 `my:` 識別碼寫進 trainmap-riding-v1,並寫 trainmap-checkins-v1。
   // 這兩把都在守門腳本的「永遠不准變」清單裡,但那支是純網頁跑的、PHYSICAL_COLLECT_ENABLED 為 false,
   // 量不到這條——只有 App 與 ?demo=bounty 會走到。
-  if (!tr || tr.loop || isMyTrain(tr) || state.mode !== 'sched') { btn.hidden = true; box.hidden = true; return; }
+  if (!tr || tr.loop || isPlayTrain(tr) || state.mode !== 'sched') { btn.hidden = true; box.hidden = true; return; }
   if (box.dataset.open === '1') { btn.hidden = true; box.hidden = false; return; }
   box.hidden = true; btn.hidden = false;
   if (r && r.train === String(tr.train) && r.sys === tr.sys) {
@@ -26401,7 +26676,7 @@ function openRideBox(tr) {
   const box = document.getElementById('fpRideBox'), sel = document.getElementById('fpRideTo');
   // isMyTrain 防線(跟 updateRideBtn 同一套判斷):按鈕平常靠隱藏/零尺寸擋住自製車,這裡加一道
   // 結構性防線,不管誰、用什麼方式呼叫這個函式,自製車都進不去選下車站→開始搭乘那條路。
-  if (!box || !sel || !tr || isMyTrain(tr)) return;
+  if (!box || !sel || !tr || isPlayTrain(tr)) return;
   const i0 = ridingBoardIdx(tr);
   const opts = [];
   for (let i = i0 + 1; i < tr.stops.length; i++) opts.push(`<option value="${i}">${escHtml(stationName(tr.stops[i].name, tr.sys))}</option>`);
@@ -28166,7 +28441,7 @@ function syncDelayFrame() {
 // undefined＝這班沒有即時資料,跟「準點」(0)分開,沒資料不畫框。
 function delayFrameMin(tr) {
   const feed = state._delayFeed;
-  return feed && tr.sys === 'tra_sched' && !isMyTrain(tr) ? feed.get(String(tr.train)) : undefined;
+  return feed && tr.sys === 'tra_sched' && !isPlayTrain(tr) ? feed.get(String(tr.train)) : undefined;
 }
 function drawDelayFrame(p, tr, tag) {
   const d = delayFrameMin(tr), opacity = p.detailOpacity ?? 1;
@@ -29743,7 +30018,7 @@ function renderFollowEvents() {
 function scanFollowEvents() {
   const tr = state.followTrain;
   if (!tr || state.mode !== 'sched') return;
-  if (isMyTrain(tr)) return; // 自製列車有自己的事件列,不走真車這套
+  if (isPlayTrain(tr)) return; // 自製列車有自己的事件列,不走真車這套
   const nowT = state.simSec;
   const myP = trainPos(tr, nowT); if (!myP) return;
   const dw = dwellInfoOf(tr, effTLive(tr));
@@ -30045,7 +30320,7 @@ function renderDelayHist() {
   reframeFocus();     // 同上:誤點履歷是非同步載入,載完重畫會改高度
 }
 function openDelayHist(tr) {
-  if (!PLUS_ENABLED || !tr || isMyTrain(tr) || tr.sys !== 'tra_sched') return; // 自製列車沒有誤點履歷，識別碼不送出
+  if (!PLUS_ENABLED || !tr || isPlayTrain(tr) || tr.sys !== 'tra_sched') return; // 自製列車沒有誤點履歷，識別碼不送出
   notePanelOpener('delayHistPanel');
   const no = String(tr.train);
   state._delayHistOpen = no;
@@ -30104,6 +30379,8 @@ function setFollowHead(tr, it = trainIntro(tr)) {
 }
 function showFollowPanel(tr) {
   const fp = document.getElementById('followPanel');
+  if (isXmasSleigh(tr)) { ownTrainPanelHide(); xmasSleighPanelShow(tr); return; } // 聖誕老人雪橇走自己的小卡
+  xmasSleighPanelHide();
   if (isMyTrain(tr)) { ownTrainPanelShow(tr); return; } // 自製列車走自己的面板
   ownTrainPanelHide(); // 從自製車換到真車:先把殼還原,下面各列才會照真車重算
   if (state.mode !== 'sched' || !tr) { fp.hidden = true; closeRideBox(); syncFollowOnClass(); return; }
@@ -30160,6 +30437,7 @@ function followSpeedKmh(tr) {
 }
 function updateFollowPanel(tr) {
   const fp = document.getElementById('followPanel');
+  if (isXmasSleigh(tr)) { xmasSleighPanelUpdate(tr); return; }
   if (isMyTrain(tr)) { ownTrainPanelUpdate(tr); return; } // 自製列車走自己的面板
   if (fp.hidden || !tr) return;
   // 時鐘不在「現在」時,卡片自己講出來並給一條回去的路——手機沒有站台帶,#nowBtn 是 display:none,
@@ -30176,7 +30454,10 @@ function updateFollowPanel(tr) {
   // 這班車「現在」真實誤點:即時名單 30 分內才可信;sys gate 防高鐵撞號(比照 renderDelayRow)。
   // 回看過去時動畫不套校正(dlMin 歸零),但仍標示真實世界的目前誤點,與今日看板一致。
   const lv = state.live;
-  const realDl = (tr.sys === 'tra_sched' && lv && lv.map && Date.now() - lv.at < 1800e3) ? (lv.map.get(String(tr.train)) || 0) : 0;
+  // 乘客回報套用中(上一行 liveDelaySec 設的 tr._crowdV):標籤的誤點分鐘改用乘客反推的值,不然地圖在一個位置、標籤講另一個數字。
+  const realDl = tr._crowdV != null ? Math.max(0, dlMin)
+    : (tr.sys === 'tra_sched' && lv && lv.map && Date.now() - lv.at < 1800e3) ? (lv.map.get(String(tr.train)) || 0) : 0;
+  renderCrowdRow('fpCrowd', tr);
   const info = nextStopInfo(tr, effTLive(tr));
   // #fpConn(轉乘接續)跟 #fpXfer(轉乘標,下面)刻意錨定不同的站——DOM 上兩者本來就不是同一件事
   // (index.html:4651-4656):#fpXfer 掛在 .fp-next 那一列裡,問的是「下一站」,所以繼續吃
@@ -30228,7 +30509,11 @@ function updateFollowPanel(tr) {
   const dw = followDwellOf(tr, effTLive(tr));
   const dwelling = !!dw;
   // 狀態列常駐(行進中↔停靠倒數),跟隨面板高度不因停站跳動
-  if (dwelling) {
+  if (dwelling && tr._crowdV != null && tr._crowdHeld) {
+    // 乘客回報說車還停在站上:什麼時候開不知道,不寫倒數(表定軸被留在開車前 1 秒,照算會一直寫「1 秒後開車」)
+    setText(stEl, t('⏸ 停靠 {station} · 車上乘客回報還沒開車', { station: stationName(dw.st.name, tr.sys) }));
+    stEl.classList.toggle('run', false);
+  } else if (dwelling) {
     // 倒數無條件進位:最後一秒寫「1 秒」,發車那一刻才換行進中(四捨五入會在最後半秒寫「0 秒後開車」)
     const left = Math.ceil(dw.remain), mm = Math.floor(left / 60), ss = left % 60;
     setText(stEl, t('⏸ 停靠 {station} · {time}後開車', {
@@ -30322,6 +30607,7 @@ function updateFollowPanel(tr) {
       if (realDl > 0) { ld.textContent = t(liveActive() ? '誤點 {n} 分' : '目前誤點 {n} 分', { n: i18nNumber(realDl) }, realDl); ld.className = 'tl-delay lateTag'; }
       else if (dlMin > 0) { ld.textContent = t('誤點 {n} 分', { n: i18nNumber(dlMin) }, dlMin); ld.className = 'tl-delay lateTag'; }
       else { ld.textContent = t('準點'); ld.className = 'tl-delay okTag'; }
+      renderCrowdRow('tcLiveCrowd', tr);
     }
   }
   // 速度曲線游標每秒重畫一次就夠
@@ -30357,7 +30643,7 @@ function renderFollowBar(msg) {
   fb.className = 'followbar'; fb.hidden = false;
   fb.innerHTML =
     `<span class="dot" style="background:${tr.color}"></span>` +
-    `<b${isMyTrain(tr) ? ' data-i18n-skip' : ''}>${escHtml(isMyTrain(tr) ? tr.label : trainDisplayNo(tr))}</b> ${tr.loop ? `${escHtml(trainDisplayKind(tr))}　${escHtml(t('臺北⇄枋寮 永續來回中'))}` : `${escHtml(trainTypeName(tr.typeName))}　${escHtml(stationName(first.name, tr.sys))}→${escHtml(stationName(last.name, tr.sys))}　` +
+    `<b${isPlayTrain(tr) ? ' data-i18n-skip' : ''}>${escHtml(isMyTrain(tr) ? tr.label : trainDisplayNo(tr))}</b> ${tr.loop ? `${escHtml(trainDisplayKind(tr))}　${escHtml(t('臺北⇄枋寮 永續來回中'))}` : `${isXmasSleigh(tr) ? '' : escHtml(trainTypeName(tr.typeName)) + '　'}${escHtml(stationName(first.name, tr.sys))}→${escHtml(stationName(last.name, tr.sys))}　` +
     `${fmtHM(first.depSec % 86400)}–${fmtHM(last.arrSec % 86400)}`}` +
     (msg ? `　· ${escHtml(t(msg))}` : '') +
     `<button id="unfollow">${escHtml(t('取消跟隨'))}</button>`;
@@ -30668,14 +30954,14 @@ function updateFollowCamera() {
       else if (d >= 1800 || d < 0) state._lapAcc = 0;
     }
     state._lapPrev = t;
-    if ((state._lapAcc || 0) >= LOOP_ACH_SEC) { state._lapAcc = 0; if (!isMyTrain(tr)) recordRide(tr); }
+    if ((state._lapAcc || 0) >= LOOP_ACH_SEC) { state._lapAcc = 0; if (!isPlayTrain(tr)) recordRide(tr); }
   } else if (effTLive(tr) > last.arrSec + 2) {
     if (state.followStatus !== 'done') {
       // 完乘資格:從發車附近(±60秒容差)開始跟、且跟隨中沒跳過模擬時間,才蓋章;中途接手或作弊只顯示抵達
       const qualified = state.followStartEff <= first.depSec + 60 && !state.followTimeJumped;
-      if (qualified && !isMyTrain(tr)) recordRide(tr); // 抵達那一刻蓋完乘章(自製列車不蓋)
+      if (qualified && !isPlayTrain(tr)) recordRide(tr); // 抵達那一刻蓋完乘章(自製列車不蓋)
       restoreFollowSpeed(); // fromStart 重播強制的速度只在此還原一次
-      setFollowStatus('done', qualified || isMyTrain(tr) ? '已抵達' : '已抵達(中途跟隨・不計完乘)'); // 自製車從來不算完乘,不提「不計完乘」
+      setFollowStatus('done', qualified || isPlayTrain(tr) ? '已抵達' : '已抵達(中途跟隨・不計完乘)'); // 自製車從來不算完乘,不提「不計完乘」
     }
     return;
   }
@@ -31345,7 +31631,7 @@ async function refreshLocalReminderPermission(draft) {
   } catch (e) { return null; }
 }
 async function openLocalReminderSheet(tr, source) {
-  if (isMyTrain(tr)) return; // 自製列車不開到站提醒
+  if (isPlayTrain(tr)) return; // 自製列車不開到站提醒
   if (!NOTIFY_LOCAL_ENABLED || !reminderSysOf(tr)) return;
   const snapshotDelaySec = localReminderDelaySnapshot(tr);
   // 排程軸上的「現在」（跨日/環島圈由 effT 映射）；已到過的站不列入下拉
@@ -31814,14 +32100,16 @@ function applyTraLivePayload(d) {
   return { total: m.size, delayed, d10, maxDelay };
 }
 function liveDelaySec(tr) {
-  if (isMyTrain(tr)) return 0; // 自製車沒有即時誤點
+  if (isPlayTrain(tr)) return 0; // 自製車沒有即時誤點
   let target = 0;
   let snapToken = 0;
   const on = liveActive();
   if (on) {
     const ls = state.schedSystems.find(s => s.live); // liveActive 已確保 schedSystems 有 live 端點
     if (!(ls && tr.sys && tr.sys !== ls.id)) {
-      target = (state.live.map.get(String(tr.train)) || 0) * 60; // 高鐵等非 live 系統 target 恆 0
+      const dl = state.live.map.get(String(tr.train));     // 官方誤點(分);沒列在即時名單＝還沒資料
+      const c = traCalOf(tr);                              // 官方誤點偏少的校正(只有區間車有,見 TRA_CAL_EMU)
+      target = dl == null ? 0 : dl > 0 ? dl * 60 + c.under : c.zero; // 高鐵等非 live 系統 target 恆 0
       snapToken = state.live.obs && state.live.obs.get(String(tr.train))?.snapToken || 0;
     }
   }
@@ -31834,6 +32122,13 @@ function liveDelaySec(tr) {
   // 鍵記在車上(名冊日或系統變了才重算):每幀對全部台鐵車各拼一次字串再雜湊,曾是 updateBlockHolds 最大的單項。
   const day = tr._rday || '';
   if (tr._ldKey === undefined || tr._ldKeyDay !== day || tr._ldKeySys !== tr.sys || tr._ldKeyTrain !== tr.train) { tr._ldKeyDay = day; tr._ldKeySys = tr.sys; tr._ldKeyTrain = tr.train; tr._ldKey = day + '|' + (tr.sys || 'tra_sched') + ':' + tr.train; }
+  // 乘客回報(/api/tra-crowd):這班車有 300 秒內的車上乘客位置就直接用——不經漸變、也不加官方誤點的任何補償(乘客反推的已經是實際值)。
+  // 過期或從名單消失那一刻,把上面那條官方漸變條目接在最後一次乘客偏移上,從那裡照官方的速率限制滑回去。tr._crowdV 也給綠點與資訊卡用。
+  if (_traCrowd.size || tr._crowdV != null) {
+    const cv = traCrowdShiftNow(tr);
+    if (cv != null) { tr._crowdV = cv; return cv; }
+    if (tr._crowdV != null) { traCrowdHandBack(tr._ldKey, tr._crowdV, snapToken); tr._crowdV = null; }
+  }
   // 同一格裡同一班車會被問好幾次(閉塞、2D、3D 各問一次,跟車時一格合計約三千次)。同一模擬秒、同一個 target／snapToken、
   // 閘門沒重新計數,而且漸變條目從上次算完後沒被任何人動過(同一個物件,sim／cur／ep／snapToken 都還是上次的結果)時,
   // easedShift 這一次的推進量是 0(TRA_MOTION_PROFILE 只看模擬時鐘推進多少),答案跟上一次逐位相同,直接回。
@@ -31922,6 +32217,201 @@ function updateLiveBadge() {
 setInterval(pollLive, 60e3);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pollLive(); });
 pollLive();
+
+// ── 乘客回報誤點車位置（/api/tra-crowd，12-10） ────────────────────────────
+// 車上有人在錄程的台鐵車，伺服器把最新一點（沿線里程 d、定位時刻 t）列出來；這裡把它換成「比表定晚幾秒」直接套用。
+// 介面：native/build/乘客回報誤點車位置_1210/介面草案.md。量測與參考實作：同資料夾 bench/crowd.mjs（誤點 5 分以上中位 534 → 138 m）。
+// 🔴 下面「換算（純函式）」這一段，重播量測（bench/crowd_web.mjs）直接從本檔抽出來跑；改這一段要重跑那支，對照 138 m。
+// ==== 乘客回報換算（純函式）開始 ====
+const TRA_CROWD_MAX_AGE = 300, TRA_CROWD_STOP_V = .6, TRA_CROWD_STATION_M = 400;
+const traCrowdNorm = s => String(s == null ? '' : s).replace(/台/g, '臺').replace(/\s*[(（][^)）]*[)）]\s*$/, '').trim();
+const traCrowdDayBase = day => Date.parse(day + 'T00:00:00Z') / 1000 - 8 * 3600; // 營運日台北 00:00 的 epoch 秒
+// 這班車每一站在這條線上的里程（公尺），線上沒有那一站就是 null。
+function traCrowdMiles(tr, M) { return tr.stops.map(s => { const m = M.get(traCrowdNorm(s.name)); return m == null ? null : m; }); }
+// 表定軸時刻 τ → 這條線上的里程。停站回那一站的里程；站間有跑段曲線（rp）就照曲線，沒有就等速。同 bench/crowd.mjs 的 schedPos。
+function traCrowdSchedPos(tr, tau, mi) {
+  const s = tr.stops, n = s.length;
+  if (tau < s[0].arrSec || tau > s[n - 1].depSec) return null;
+  for (let i = 0; i < n; i++) {
+    if (tau >= s[i].arrSec && tau <= s[i].depSec) return mi[i];
+    if (i < n - 1 && tau > s[i].depSec && tau < s[i + 1].arrSec) {
+      const st = s[i];
+      if (st.rp && st.rpDep != null) {
+        let k0 = i; while (k0 > 0 && s[k0 - 1].rp === st.rp) k0--;
+        let k1 = i + 1; while (k1 < n - 1 && s[k1].rp === st.rp) k1++;
+        if (mi[k0] == null || mi[k1] == null) return null;
+        const p = profTimeToProg(st.rp, tau - st.rpDep);
+        return mi[k0] + Math.min(1, Math.max(0, p)) * (mi[k1] - mi[k0]);
+      }
+      if (mi[i] == null || mi[i + 1] == null) return null;
+      return mi[i] + (tau - st.depSec) / (s[i + 1].arrSec - st.depSec) * (mi[i + 1] - mi[i]);
+    }
+  }
+  return null;
+}
+// 反推：這條線第 d 公尺在表定軸上是哪個時刻（行駛中）。找夾住 d 的相鄰兩個有里程的站，在兩站之間二分。同 bench 的 invert。
+function traCrowdInvert(tr, mi, d) {
+  const s = tr.stops, K = [];
+  for (let i = 0; i < s.length; i++) if (mi[i] != null) K.push(i);
+  for (let k = 0; k + 1 < K.length; k++) {
+    const a = K[k], b = K[k + 1], ma = mi[a], mb = mi[b];
+    if (d < Math.min(ma, mb) - 30 || d > Math.max(ma, mb) + 30) continue;
+    const up = mb >= ma;
+    let lo = s[a].depSec, hi = s[b].arrSec;
+    if (!(hi > lo)) return s[a].depSec;
+    for (let it = 0; it < 40; it++) {
+      const mid = (lo + hi) / 2, p = traCrowdSchedPos(tr, mid, mi);
+      if (p == null) return null;
+      if ((up && p < d) || (!up && p > d)) lo = mid; else hi = mid;
+    }
+    return (lo + hi) / 2;
+  }
+  return null;
+}
+// 停在本班停靠站附近（離站 400 m 內，通過站不算）？回站序，沒有回 -1。同 bench 的 stationAt。
+function traCrowdStationAt(tr, mi, d) {
+  let best = -1, off = Infinity;
+  for (let i = 0; i < tr.stops.length; i++) {
+    if (tr.stops[i].stop === false || mi[i] == null) continue;
+    const o = Math.abs(mi[i] - d);
+    if (o <= TRA_CROWD_STATION_M && o < off) { best = i; off = o; }
+  }
+  return best;
+}
+// 一筆回報 → { ts 回報時刻（營運日秒，跟表定同一個軸）, shift 比表定晚幾秒, holdTau 停站時表定軸不超過的時刻 或 null, moving 行駛中的偏移 或 null }。
+// 停站：max(現在 − 表定開車, 上一個行駛中回報的偏移, 0)，也就是「最快現在開、正常停站時間不縮短」；車留在站上直到下一個回報。
+// 反推失敗（點落在這班車沒經過的里程）回 null。
+function traCrowdShiftOf(tr, rec, mi, prevMoving) {
+  const ts = rec.t - traCrowdDayBase(rec.date), v = rec.v == null ? null : Number(rec.v);
+  const si = v != null && v < TRA_CROWD_STOP_V ? traCrowdStationAt(tr, mi, rec.d) : -1;
+  if (si >= 0) return { ts, shift: Math.max(ts - tr.stops[si].depSec, prevMoving == null ? 0 : prevMoving, 0), holdTau: tr.stops[si].depSec, moving: null };
+  const tau = traCrowdInvert(tr, mi, rec.d);
+  return tau == null ? null : { ts, shift: ts - tau, holdTau: null, moving: ts - tau };
+}
+// 套用：停站的回報讓表定軸停在那一站開車前 1 秒，直到下一個回報（停在開車那一秒的話，位置一樣在站上，但停靠判斷 t < depSec 不成立、
+// 跟車小卡會寫「行進中」）。simT＝模擬時鐘換到跟 ts 同一個軸（跨午夜的車表定秒會超過 86400）。
+function traCrowdApplied(c, simSec) {
+  if (c.holdTau == null) return c.shift;
+  const simT = simSec + 86400 * Math.round((c.ts - simSec) / 86400);
+  return Math.max(c.shift, simT - c.holdTau + 1);
+}
+// ==== 乘客回報換算（純函式）結束 ====
+
+const _traCrowd = new Map();        // 車次 → 伺服器那一列（只收 sys:'tra'）
+let _traCrowdLines = new Map();     // 錄程線 → Map(站名 → 沿線公尺)，回應的 lines 欄
+const _traCrowdPrev = new Map();    // 車次|營運日 → { t, moving, last }：上一個行駛中回報的偏移、上一筆可用的換算（反推失敗時沿用，同 bench）
+const _traCrowdCalc = new WeakMap(); // 伺服器那一列 → { tr, c }：同一列同一台車只換算一次
+const _traCrowdWatchAt = new Map(); // 車次 → 上一次帶 watch 的時刻（同一班 60 秒最多帶一次，介面草案第 1 節）
+const _traCrowdWf = new Set();      // 台北日|車次：今天帶過 wf=1 的車（watchSum 只數 wf，是不重複人數的近似）
+let _traCrowdTimer = 0;
+// 回報年齡（秒）：用伺服器時鐘算（裝置時鐘偏差由 /api/tra-live 的 srv 估）。可能是負的（手機時鐘快，伺服器收最多 60 秒）。
+function traCrowdAge(rec) { return (Date.now() - (clockSkewMs() || 0)) / 1000 - rec.t; }
+// 只在模擬時鐘貼著現在時套：乘客位置是「現在」的事實，回看過去、快轉未來、裝置時鐘錯都不套（同 liveFresh 的後兩條）。
+function traCrowdUsable() { return state.mode === 'sched' && Math.abs(state.simSec - nowSecOfDay()) <= 120 && !clockSkewBad(); }
+function traCrowdCalcOf(tr, rec) {
+  const memo = _traCrowdCalc.get(rec);
+  if (memo && memo.tr === tr) return memo.c;
+  let c = null;
+  const M = _traCrowdLines.get(rec.ln), s = tr.stops;
+  const ts = rec.t - traCrowdDayBase(rec.date);
+  // 同車次但不是這一班（名冊日不同、或跨午夜的車對錯天）：回報時刻要落在這班車的行駛時間裡（晚到 2 小時內）
+  if (M && s && s.length >= 2 && ts >= s[0].arrSec - 3600 && ts <= s[s.length - 1].depSec + 7200) {
+    const key = rec.no + '|' + rec.date, prev = _traCrowdPrev.get(key);
+    if (prev && prev.t === rec.t) c = prev.last;
+    else {
+      c = traCrowdShiftOf(tr, rec, traCrowdMiles(tr, M), prev ? prev.moving : null);
+      if (!c && prev && prev.last) c = { ts, shift: prev.last.shift, holdTau: null, moving: null };
+      if (c) _traCrowdPrev.set(key, { t: rec.t, moving: c.moving != null ? c.moving : prev ? prev.moving : null, last: c });
+    }
+  }
+  _traCrowdCalc.set(rec, { tr, c });
+  return c;
+}
+// 這班車現在該用的乘客偏移（秒）；沒有有效回報回 null（呼叫端退回官方誤點）。
+function traCrowdShiftNow(tr) {
+  if ((tr.sys || 'tra_sched') !== 'tra_sched') return null; // 林鐵、高鐵跟台鐵撞號
+  const rec = _traCrowd.get(String(tr.train));
+  if (!rec || !traCrowdUsable() || !(traCrowdAge(rec) <= TRA_CROWD_MAX_AGE)) return null;
+  const c = traCrowdCalcOf(tr, rec);
+  if (!c) return null;
+  const v = traCrowdApplied(c, state.simSec);
+  tr._crowdHeld = v > c.shift; // 是被「乘客說還停在站上」留住的（不是照表定倒數開車）：跟車小卡不寫幾秒後開車
+  return v;
+}
+// 乘客回報過期那一刻：把官方誤點的漸變條目接在最後一次乘客偏移上，從那裡照官方的速率限制滑回去，不瞬移。
+function traCrowdHandBack(key, v, snapToken) {
+  const e = _easedShift.get(key), n = performance.now();
+  if (!e) { _easedShift.set(key, { cur: v, at: n, sim: state.simSec, ep: _traGateEp.ep, snapToken: snapToken || 0 }); return; }
+  e.cur = v; e.at = n; e.sim = state.simSec; e.ep = _traGateEp.ep;
+  if (snapToken) e.snapToken = snapToken; // 已經看過的官方錨點不再當成新錨點把車往後拉
+}
+function applyTraCrowdPayload(d) {
+  if (!d || !Array.isArray(d.trains)) return;
+  const lineMap = new Map();
+  for (const [ln, a] of Object.entries(d.lines && typeof d.lines === 'object' ? d.lines : {})) {
+    if (Array.isArray(a)) lineMap.set(ln, new Map(a.filter(x => Array.isArray(x) && Number.isFinite(Number(x[1]))).map(x => [traCrowdNorm(x[0]), Number(x[1])])));
+  }
+  _traCrowdLines = lineMap;
+  _traCrowd.clear();
+  for (const x of d.trains) {
+    if (!x || x.sys !== 'tra' || x.no == null || !x.date || !Number.isFinite(Number(x.t)) || !Number.isFinite(Number(x.d))) continue;
+    _traCrowd.set(String(x.no), { no: String(x.no), date: String(x.date), ln: String(x.ln), d: Number(x.d), t: Number(x.t),
+      v: x.v == null || !Number.isFinite(Number(x.v)) ? null : Number(x.v), n: Math.max(1, Number(x.n) || 1),
+      watch: Number(x.watch) || 0, watchSum: Number(x.watchSum) || 0, waiting: Number(x.waiting) || 0 });
+  }
+  for (const k of _traCrowdPrev.keys()) if (!_traCrowd.has(k.slice(0, k.indexOf('|')))) _traCrowdPrev.delete(k);
+}
+// 輪詢：有乘客回報的車、或正在跟一班台鐵車時每 30 秒，其他時候 60 秒（地圖上沒有回報時少打一半，Worker 請求數跟 /api/tra-live 同量級）。
+// 跟著一班台鐵車就帶 watch（每班 60 秒最多一次）；今天第一次帶這班再加 wf=1。伺服器只計數，不記是誰。
+async function pollTraCrowd() {
+  clearTimeout(_traCrowdTimer);
+  try {
+    if (!document.hidden && state.mode === 'sched' && state.schedSystems && state.schedSystems.some(s => s.id === 'tra_sched')) {
+      const f = state.followTrain, no = f && f.sys === 'tra_sched' && !isMyTrain(f) ? String(f.train) : null;
+      let q = '';
+      if (no && Date.now() - (_traCrowdWatchAt.get(no) || 0) >= 60e3) {
+        _traCrowdWatchAt.set(no, Date.now());
+        q = '?watch=' + encodeURIComponent(no);
+        const wk = todayStr() + '|' + no;
+        if (!_traCrowdWf.has(wk)) { _traCrowdWf.add(wk); q += '&wf=1'; }
+      }
+      const r = await fetch(apiUrl('api/tra-crowd') + q, { cache: 'no-store' });
+      if (r.ok) applyTraCrowdPayload(await r.json());
+      else if (r.status === 503) applyTraCrowdPayload({ trains: [], lines: {} }); // not_ready＝當作沒有乘客回報
+    }
+  } catch (e) { /* 失敗保留舊資料；每一筆超過 300 秒自己失效 */ }
+  const f = state.followTrain;
+  _traCrowdTimer = setTimeout(pollTraCrowd, _traCrowd.size || (f && f.sys === 'tra_sched') ? 30e3 : 60e3);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pollTraCrowd(); });
+pollTraCrowd();
+// 地圖上有乘客回報的車：車牌右上角一顆綠點（圓點模式畫在點的右上）。liveDelaySec 這一格真的套了乘客偏移才畫。
+function drawCrowdDot(p, tr, tag) {
+  if (tr._crowdV == null) return;
+  const opacity = p.detailOpacity ?? 1;
+  if (opacity <= 0) return;
+  const x = tag ? p.x + tagW(tr) / 2 - 1 : p.x + 6, y = tag ? p.y - TAG_H / 2 : p.y - 6, r = tag ? 4.5 : 3.5;
+  ctx.save();
+  try {
+    ctx.globalAlpha = opacity;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 7);
+    ctx.fillStyle = '#1B8F4D'; ctx.fill();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = '#fff'; ctx.stroke();
+  } finally { ctx.restore(); }
+}
+// 資訊卡那一列：「位置來自 N 位車上乘客・X 秒前」＋「用 App 可以在車上回報」（網站才放商店連結；App 殼裡不放）。
+function renderCrowdRow(id, tr) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const rec = tr && tr._crowdV != null ? _traCrowd.get(String(tr.train)) : null;
+  if (!rec) { if (!el.hidden) { el.hidden = true; el.innerHTML = ''; el._crowdHtml = ''; } return; }
+  const age = Math.max(0, Math.round(traCrowdAge(rec)));
+  const store = /android/i.test(navigator.userAgent) ? PLAY_STORE_URL : APP_STORE_URL;
+  const html = `<span class="crowd-dot" aria-hidden="true"></span>${escHtml(t('位置來自 {n} 位車上乘客・{s} 秒前', { n: i18nNumber(rec.n), s: i18nNumber(age) }, rec.n))}`
+    + (window.Capacitor ? '' : `<a class="crowd-app" href="${store}" target="_blank" rel="noopener">${escHtml(t('用 App 可以在車上回報'))}</a>`);
+  if (el._crowdHtml !== html) { el._crowdHtml = html; el.innerHTML = html; }
+  el.hidden = false;
+}
 
 // ── Private Metro Core client（只做 canonical trajectory 線性補間） ────────
 // 網站預設開啟（2026-08-28 尖峰跨站修正後重新 rollout）；?metrocore=0 是顯式關的逃生口。
@@ -35148,7 +35638,7 @@ function updateFollowAlert() {
   if (!el) return;
   let show = false;
   // 自製列車是虛構班次,官方通阻公告的「班次可能停駛」對它沒有意義
-  if (tr && !tr.loop && !isMyTrain(tr) && state.mode === 'sched') {
+  if (tr && !tr.loop && !isPlayTrain(tr) && state.mode === 'sched') {
     const aff = alertAffectedLineIds();
     if (aff.size) show = tr.stops.some(s => s.segLn && aff.has(s.segLn.id));
   }
@@ -35320,7 +35810,7 @@ function updateSheetOpenClass() {
 // ── 「列車」sheet(手機 fs):點跟隨小卡展開 #trainCard 內容(不搬 DOM) ──
 function openTrainSheet() {
   if (!window.matchMedia(MOBILE_MQ).matches || !document.body.classList.contains('fs') || !state.followTrain) return;
-  if (isMyTrain(state.followTrain)) return; // 列車 sheet 是真車的介紹卡;自製列車只有自己的面板
+  if (isPlayTrain(state.followTrain)) return; // 列車 sheet 是真車的介紹卡;自製列車只有自己的面板
   if (document.body.classList.contains('ambient')) return; // 直播/放空 HUD 不受影響(§04b)
   soloPanel('train'); // 關掉其他 sheet(保留自己)
   const tc = document.getElementById('trainCard');
@@ -42950,6 +43440,8 @@ async function boot() {
     // 車與站都在範圍內時取較近者:點列車跟隨(再點一下把鏡頭鎖回它)、點車站開時刻板;
     // 兩者距離幾乎相同(列車停靠中)分不出意圖 → 彈小選單讓使用者選。
     // 歧義判定要在勝負判定「之前」:停靠時車站常以次像素之差險勝,檢查放在車勝分支內會漏掉站險勝的那半
+    const sleighHit = (state._sleighHits || []).find(h => Math.abs(h.x - cp.x) <= (h.w || DOT_HIT) / 2 && Math.abs(h.y - cp.y) <= (h.h || DOT_HIT) / 2);
+    if (sleighHit) { if (sleighHit.tr === state.followTrain) setFollowLock(true); else setFollow(sleighHit.tr, false, true, { keepNow: true }); return; }
     const ownHit = (state._ownTrainHits || []).find(h => Math.abs(h.x - cp.x) <= (h.w || DOT_HIT) / 2 && Math.abs(h.y - cp.y) <= (h.h || DOT_HIT) / 2);
     if (ownHit) { ownTrainFollow({ id: ownHit.tr.train }); return; } // 自製列車點選:走同一個入口,確保切群組與撥鐘的順序一致
     const hits = trainsAt(cp), hit = hits[0];
@@ -43591,7 +44083,7 @@ function buildShareUrl() {
   };
   const t = fmtHM(state.simSec);
   // 自製列車退回「地點＋時間」:分享連結會傳給別人,更不能帶識別碼
-  if (state.followTrain && state.followId && !isMyTrain(state.followTrain)) return finish(base + '?train=' + encodeURIComponent(state.followId) + '&t=' + t);
+  if (state.followTrain && state.followId && !isPlayTrain(state.followTrain)) return finish(base + '?train=' + encodeURIComponent(state.followId) + '&t=' + t);
   const c = M.getCenter();
   return finish(base + '?g=' + encodeURIComponent(state.group || 'nat') +
     '&at=' + c.lat.toFixed(5) + ',' + c.lng.toFixed(5) +
@@ -44017,7 +44509,7 @@ function tripFromStation(tr) {
   return from;
 }
 function buildTripUrl(tr, destName) {
-  if (isMyTrain(tr)) return null; // 自製列車不生成行程連結
+  if (isPlayTrain(tr)) return null; // 自製列車不生成行程連結
   const code = tripSysCode(tr.sys); if (!code) return null;
   const from = tripFromStation(tr);
   const segs = [code, String(tr.train), encodeURIComponent(destName), tripOpsDate()];
@@ -44408,6 +44900,7 @@ document.getElementById('tcDelayHist').onclick = (e) => { e.stopPropagation(); o
 document.getElementById('tcDelayHist').onkeydown = e => boardRowKey(e, '#tcDelayHist');
 // 每按一次跳一班隨機列車(已在隨機模式再按=立刻換車,不是關閉);結束靠小卡 ×/點跟隨中的列車/手動選車
 document.getElementById('randBtn').onclick = () => state.autoTour ? nextTourTrain(undefined, true) : setAutoTour(true, true);
+document.getElementById('santaBtn').onclick = () => { findXmasSleigh().catch(e => console.warn('[xmas-sleigh] find', e)); };
 // 右下的署名列要停在這顆置中鈕的右邊：鈕寬隨語言與字級變，量「地圖內緣右邊到鈕右緣再留 16px」寫給 CSS 的 --attr-max。
 // 鈕或地圖尺寸一變就重量(換語言、換字級、全畫面、視窗縮放)；鈕藏起來時拿掉，署名列回到原本的寬度。
 // 電腦的署名列另外交給 fitAttrib()：最多兩行、不捲不截（樣式見 .stage.attr-fit）。

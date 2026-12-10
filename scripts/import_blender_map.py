@@ -540,12 +540,17 @@ for id in requested:
         budgets = np.floor(total*weight/weight.sum()).astype(int)
         for (name, src, center), budget in zip(sections, budgets):
             emit(name, src, int(min(CAP, budget)), groups, source, center)
-    elif model['family'] in ['metro', 'railcar', 'express'] and id not in ['dr1000', 'dr2700']:
+    elif model['family'] in ['metro', 'railcar', 'express'] and id not in ['dr1000', 'dr2700'] and id+'-mid' not in model.get('ownMeshes', []):
         # 中間車：來源後半車體鏡射組合，自己算可見面與預算，不從車頭車的 LOD 裁。
         rv, rn, rm = clip(V, N, M, -math.inf, 0.)
         mv = np.concatenate([rv, (rv*[-1, 1, 1])[:, ::-1]])
         mn = np.concatenate([rn, (rn*[-1, 1, 1])[:, ::-1]])
         emit(id+'-mid', prepare(mv, mn, np.concatenate([rm, rm])), cap(id+'-mid'), groups, source)
+    # ownMeshes：這款車的其他節各有自己的車庫資產（不是從頭車鏡射出來的，例如聖誕燈光列車的中間車與便當尾車），各讀各的來減面。
+    for mesh in model.get('ownMeshes', []):
+        meta2, raw2, V2, N2, M2 = common.load_garage(mesh)
+        source2 = {'metadata': 'rail-3d/assets/garage-blender-v1/'+mesh+'.json', 'rawSha256': common.sha(raw2), 'engineeringDimensionsM': meta2.get('engineeringDimensionsM')}
+        emit(mesh, prepare(V2.copy(), N2.copy(), M2), cap(mesh), meta2['mesh']['drawGroups'], source2)
     model['source'] = source
     print('完成', id, '%.0fs' % (time.time()-t0), flush=True)
 (args.out/'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2)+'\n')

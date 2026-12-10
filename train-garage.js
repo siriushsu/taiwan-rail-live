@@ -10,7 +10,7 @@
   ].map(([model,category,id]) => ({model,category,id}));
   const ruleByModel = new Map(RULES.map(r => [r.model,r]));
   // 穩定的產品里程碑；不是實際搭過該車型的推定。既有章仍以 OR 條件帶入。
-  const GOALS = {"c301":{"metric":"stations","need":2},"c321":{"metric":"stations","need":4},"c341":{"metric":"stations","need":6},"c371":{"metric":"stations","need":8},"c381":{"metric":"stations","need":12},"val256":{"metric":"stations","need":16},"wenhu":{"metric":"stations","need":20},"airportlocal":{"metric":"stations","need":24},"airportexpress":{"metric":"stations","need":28},"y100":{"metric":"stations","need":32},"sanying":{"metric":"stations","need":36},"taichung":{"metric":"stations","need":40},"kaohsiung":{"metric":"stations","need":45},"danhai":{"metric":"stations","need":50},"ankeng":{"metric":"stations","need":60},"caf":{"metric":"stations","need":70},"citadis":{"metric":"stations","need":80},"emu500":{"metric":"rides","need":1},"emu600":{"metric":"rides","need":2},"emu700":{"metric":"rides","need":3},"emu800":{"metric":"rides","need":4},"emu800r":{"metric":"rides","need":5},"emu900":{"metric":"rides","need":6},"dr1000":{"metric":"rides","need":8},"dr3100":{"metric":"rides","need":10},"temu1000":{"metric":"rides","need":12},"temu2000":{"metric":"rides","need":15},"emu3000":{"metric":"rides","need":18},"e1000":{"metric":"rides","need":20},"e500":{"metric":"rides","need":25},"emu100":{"metric":"rides","need":30},"emu1200":{"metric":"rides","need":35},"dr2700":{"metric":"rides","need":40},"ck124":{"metric":"rides","need":50},"dt668":{"metric":"rides","need":75},"ct273":{"metric":"rides","need":100},"e200":{"metric":"km","need":50},"e300":{"metric":"km","need":100},"e400":{"metric":"km","need":150},"r20":{"metric":"km","need":200},"r100":{"metric":"km","need":250},"r150":{"metric":"km","need":300},"r180":{"metric":"km","need":400},"r200":{"metric":"km","need":500},"dhl100":{"metric":"km","need":600},"juguang":{"metric":"km","need":700},"ppcoach":{"metric":"km","need":800},"bluecoach":{"metric":"km","need":900},"mingricoach":{"metric":"km","need":1000},"blue":{"metric":"km","need":1200},"haifeng":{"metric":"km","need":1500},"shanlan":{"metric":"km","need":1800},"mingri":{"metric":"km","need":2000},"700t":{"metric":"km","need":2500},"dl25":{"metric":"branches","need":1},"dl38":{"metric":"branches","need":2},"dl39":{"metric":"branches","need":3},"dl45":{"metric":"branches","need":4},"alicoach":{"metric":"branches","need":1},"hinoki":{"metric":"branches","need":2},"fushen":{"metric":"branches","need":3},"xuyue":{"metric":"branches","need":4},"dr3000":{"metric":"redeem","item":"train:dr3000"},"ct250":{"metric":"redeem","item":"train:ct250"},"fuxing":{"metric":"redeem","item":"train:fuxing"},"emu300":{"metric":"redeem","item":"train:emu300"},"tengyun":{"metric":"redeem","item":"train:tengyun"},"emu200":{"metric":"redeem","item":"train:emu200"},"dr2800":{"metric":"redeem","item":"train:dr2800"},"e100":{"metric":"redeem","item":"train:e100"},"s200":{"metric":"redeem","item":"train:s200"},"shay31":{"metric":"redeem","item":"train:shay31"},"tsc346":{"metric":"redeem","item":"train:tsc346"},"wufen":{"metric":"redeem","item":"train:wufen"},"s400":{"metric":"redeem","item":"train:s400"},"emu400":{"metric":"redeem","item":"train:emu400"},"pc32701":{"metric":"redeem","item":"train:pc32701"},"sa32820":{"metric":"redeem","item":"train:sa32820"},"shinkansen0":{"metric":"redeem","item":"train:shinkansen0"},"ck101":{"metric":"redeem","item":"train:ck101"}};
+  const GOALS = {"c301":{"metric":"stations","need":2},"c321":{"metric":"stations","need":4},"c341":{"metric":"stations","need":6},"c371":{"metric":"stations","need":8},"c381":{"metric":"stations","need":12},"val256":{"metric":"stations","need":16},"wenhu":{"metric":"stations","need":20},"airportlocal":{"metric":"stations","need":24},"airportexpress":{"metric":"stations","need":28},"y100":{"metric":"stations","need":32},"sanying":{"metric":"stations","need":36},"taichung":{"metric":"stations","need":40},"kaohsiung":{"metric":"stations","need":45},"danhai":{"metric":"stations","need":50},"ankeng":{"metric":"stations","need":60},"caf":{"metric":"stations","need":70},"citadis":{"metric":"stations","need":80},"emu500":{"metric":"rides","need":1},"emu600":{"metric":"rides","need":2},"emu700":{"metric":"rides","need":3},"emu800":{"metric":"rides","need":4},"emu800r":{"metric":"rides","need":5},"emu900":{"metric":"rides","need":6},"dr1000":{"metric":"rides","need":8},"dr3100":{"metric":"rides","need":10},"temu1000":{"metric":"rides","need":12},"temu2000":{"metric":"rides","need":15},"emu3000":{"metric":"rides","need":18},"e1000":{"metric":"rides","need":20},"e500":{"metric":"rides","need":25},"emu100":{"metric":"rides","need":30},"emu1200":{"metric":"rides","need":35},"dr2700":{"metric":"rides","need":40},"ck124":{"metric":"rides","need":50},"dt668":{"metric":"rides","need":75},"ct273":{"metric":"rides","need":100},"e200":{"metric":"km","need":50},"e300":{"metric":"km","need":100},"e400":{"metric":"km","need":150},"r20":{"metric":"km","need":200},"r100":{"metric":"km","need":250},"r150":{"metric":"km","need":300},"r180":{"metric":"km","need":400},"r200":{"metric":"km","need":500},"dhl100":{"metric":"km","need":600},"juguang":{"metric":"km","need":700},"ppcoach":{"metric":"km","need":800},"bluecoach":{"metric":"km","need":900},"mingricoach":{"metric":"km","need":1000},"blue":{"metric":"km","need":1200},"haifeng":{"metric":"km","need":1500},"shanlan":{"metric":"km","need":1800},"mingri":{"metric":"km","need":2000},"700t":{"metric":"km","need":2500},"dl25":{"metric":"branches","need":1},"dl38":{"metric":"branches","need":2},"dl39":{"metric":"branches","need":3},"dl45":{"metric":"branches","need":4},"alicoach":{"metric":"branches","need":1},"hinoki":{"metric":"branches","need":2},"fushen":{"metric":"branches","need":3},"xuyue":{"metric":"branches","need":4},"dr3000":{"metric":"redeem","item":"train:dr3000"},"ct250":{"metric":"redeem","item":"train:ct250"},"fuxing":{"metric":"redeem","item":"train:fuxing"},"emu300":{"metric":"redeem","item":"train:emu300"},"tengyun":{"metric":"redeem","item":"train:tengyun"},"emu200":{"metric":"redeem","item":"train:emu200"},"dr2800":{"metric":"redeem","item":"train:dr2800"},"e100":{"metric":"redeem","item":"train:e100"},"s200":{"metric":"redeem","item":"train:s200"},"shay31":{"metric":"redeem","item":"train:shay31"},"tsc346":{"metric":"redeem","item":"train:tsc346"},"wufen":{"metric":"redeem","item":"train:wufen"},"s400":{"metric":"redeem","item":"train:s400"},"emu400":{"metric":"redeem","item":"train:emu400"},"pc32701":{"metric":"redeem","item":"train:pc32701"},"sa32820":{"metric":"redeem","item":"train:sa32820"},"shinkansen0":{"metric":"redeem","item":"train:shinkansen0"},"ck101":{"metric":"redeem","item":"train:ck101"},"xmas-emu3000":{"metric":"redeem","item":"train:xmas-emu3000"}};
   // 用點數兌換的車款（goal.metric＝'redeem'，goal.item＝兌換品 id）：價格讀規則檔 chips.items（snapshot.itemPrices），
   // 沒列價格的不出現；換到的（錢包 chips-me 的 items，snapshot.items）照樣在、算入庫。goal.need 換成價格，畫面照它寫「用 N 點兌換」。
   function collection(snapshot, models) {
@@ -56,9 +56,9 @@
   // 所有台鐵車、阿里山跑林鐵車；同系統分兩座的規則再列車款）跑那個系統的車，照錢包的已解鎖清單進，
   // 鎖著的點了開兌換視窗（見下面「兌換專屬場景」）。沒有錢包（沒登入、展示模式）只有田園小站，不出場景列與場景鈕。
   // 已做好的場景要跟 rail-3d/garage-diorama.js 的 SCENES 一致。
-  const DEFAULT_SCENE='paddy',DEFAULT_PLACE='預設車庫・田園小站',BUILT_SCENES=new Set(['south-coast','alishan','viaduct','shifen','duoliang','crossing','guanghua','taipei-metro','wenhu','airport-mrt','ntpc-metro','ntpc-lrt','taichung-metro','kaohsiung-metro','kaohsiung-lrt','thsr','hsinchu','tainan','taichung-old','chiayi','baoan','jiji','dongshan','kaohsiung-old','haixian','shengxing','taipei-under','spring-2027']);
+  const DEFAULT_SCENE='paddy',DEFAULT_PLACE='預設車庫・田園小站',BUILT_SCENES=new Set(['south-coast','alishan','viaduct','shifen','xmas-2026','duoliang','crossing','guanghua','taipei-metro','wenhu','airport-mrt','ntpc-metro','ntpc-lrt','taichung-metro','kaohsiung-metro','kaohsiung-lrt','thsr','hsinchu','tainan','taichung-old','chiayi','baoan','jiji','dongshan','kaohsiung-old','haixian','shengxing','taipei-under','spring-2027']);
   // 場景格、場景鈕用的短名（阿里山那座用線名，不用它畫的那段「之字形」）。
-  const SCENE_SHORT={paddy:'田園小站','south-coast':'南迴海岸',shifen:'十分老街','spring-2027':'新春老街',viaduct:'站前街',alishan:'阿里山林鐵',duoliang:'多良車站',crossing:'街角平交道',guanghua:'光華街','taipei-metro':'劍潭站',wenhu:'動物園站','airport-mrt':'山鼻站','ntpc-metro':'陶瓷老街站','ntpc-lrt':'淡水漁人碼頭站','taichung-metro':'文心森林公園站','kaohsiung-metro':'美麗島站','kaohsiung-lrt':'駁二大義站',thsr:'高鐵新竹站',hsinchu:'新竹車站',tainan:'台南車站','taichung-old':'台中舊站',chiayi:'嘉義車站',baoan:'保安車站',jiji:'集集車站',dongshan:'冬山車站','kaohsiung-old':'高雄車站',haixian:'大山車站',shengxing:'勝興車站','taipei-under':'台北車站'};
+  const SCENE_SHORT={paddy:'田園小站','south-coast':'南迴海岸',shifen:'十分老街','spring-2027':'新春老街','xmas-2026':'聖誕環島',viaduct:'站前街',alishan:'阿里山林鐵',duoliang:'多良車站',crossing:'街角平交道',guanghua:'光華街','taipei-metro':'劍潭站',wenhu:'動物園站','airport-mrt':'山鼻站','ntpc-metro':'陶瓷老街站','ntpc-lrt':'淡水漁人碼頭站','taichung-metro':'文心森林公園站','kaohsiung-metro':'美麗島站','kaohsiung-lrt':'駁二大義站',thsr:'高鐵新竹站',hsinchu:'新竹車站',tainan:'台南車站','taichung-old':'台中舊站',chiayi:'嘉義車站',baoan:'保安車站',jiji:'集集車站',dongshan:'冬山車站','kaohsiung-old':'高雄車站',haixian:'大山車站',shengxing:'勝興車站','taipei-under':'台北車站'};
   // trainView＝原型的「陪它走走」（跟著車看），手機寬預設開。frameCars＝這次開著場景頁時各座最後看的車：換座時記下，每次打開場景頁清空。
   let trainView=false,frameScene='',frameCars=new Map(),viewScene='',viewPending=false,sceneMeta=null,loadedScene='';
   // 第 4 格點下去開「場景頁」：蓋住整個車庫的 9-29 外框頁（網頁分支 garage/scene-03 的 garage-scene.html；規格與對照稿在
@@ -72,6 +72,7 @@
     viaduct:['高架全景',['平原晴日','黃昏側光','月台夜燈'],'正在把小車送上高架…','西部幹線高架 · 微縮印象'],
     shifen:['老街全景',['山谷晴日','黃昏放燈','老街夜燈'],'正在把小車開進老街…','平溪線十分老街 · 微縮印象'],
     'spring-2027':['老街全景',['新春晴日','黃昏放燈','年夜燈火'],'正在把小車開進老街…','平溪線十分老街・新春 · 微縮印象'],
+    'xmas-2026':['全島全景',['聖誕清晨','平安夜黃昏','聖誕夜'],'正在把小車開上環島線…','聖誕環島・全島點燈 · 微縮台灣'],
     alishan:['山林全景',['山中晴日','午後斜光','林間夜色'],'正在把小車帶進森林…','阿里山林鐵 · 微縮印象'],
     paddy:['田園全景',['稻田晴日','黃昏收工','小站夜燈'],'正在把小車開進田園小站…','田園小站 · 微縮印象'],
     duoliang:['海景全景',['海邊晴日','黃昏海色','月台夜色'],'正在把小車開到多良…','南迴線多良車站 · 微縮印象'],
@@ -108,6 +109,15 @@
   const sceneList=ctx=>ctx?[DEFAULT_SCENE,...ctx.scenes]:[DEFAULT_SCENE];
   const sceneOpen=(ctx,scene)=>scene===DEFAULT_SCENE||!!ctx?.ledger?.unlocked.includes(scene);
   // 每座跑的車：田園小站＝全部車款，其他＝場景規則那個系統的車；已入庫的排前面，其餘照目錄順序。
+  // 聖誕換裝（兌換品，rail-3d/xmas-outfit.js）：錢包有這款車那個系統的列車換裝、這座場景那個系統的車站換裝就換（田園小站跟著車款的系統）。
+  // 穿不穿（季節 12/1～1/6、「聖誕換裝」開關）跟地圖同一支 wornOutfits 判斷；worn 在 refresh（錢包變了 host 會叫）、renderer 載好、按開關時重算。
+  // 只換已入庫的車（renderer 那邊再看 row.owned）；聖誕燈光列車本身就是聖誕彩繪，不再套（modelOutfitSystem 回 null）。
+  let outfitApi=null,worn=null;
+  const wornNow=()=>{const items=walletCtx()?.ledger?.outfits;return outfitApi&&items?outfitApi.wornOutfits(items):null;};
+  function outfitFor(row,scene){
+    if(!worn||!row)return null;const sys=outfitApi.modelOutfitSystem(row.id,row.model.system),place=!scene?null:outfitApi.outfitSystem(scene===DEFAULT_SCENE?row.model.system:sceneRule(scene)?.system);
+    return {train:!!sys&&worn.train.has(sys),station:!!place&&worn.station.has(place)};
+  }
   function roster(scene){const cars=rows.filter(r=>runsIn(r,scene));return [...cars.filter(r=>r.owned),...cars.filter(r=>!r.owned)];}
   // 換到某座時選哪台車：這次在那座最後看的 > 目前的車（跑得了那座的話）> 那座第一款已入庫的 > 那座第一款。
   function pickCar(scene){const cars=roster(scene),had=frameCars.get(scene);return (cars.find(r=>r.id===had)||cars.find(r=>r.id===selected)||cars[0])?.id;}
@@ -132,8 +142,10 @@
   const keepDot=text=>text.replace(/ · /g,'\u00a0· ');
   const status = row => row.owned ? tr('已入庫') : redeemable(row) ? redeemView(walletCtx(),row.rule.id).status : tr('待收集');
   const redeemable = row => row.rule.category==='redeem' && !row.owned && !!walletCtx();
+  let itemPrices = {};
   function data() {
-    rows = collection(host.snapshot(), globalThis.RailGarageCatalog || {});
+    const snapshot = host.snapshot();itemPrices = snapshot?.itemPrices || {};
+    rows = collection(snapshot, globalThis.RailGarageCatalog || {});
     if (demo) for (const row of rows) if (['emu3000','e200','e1000','700t','blue','temu2000'].includes(row.id)) {
       row.owned = true; row.date = ''; // 展示只改此輪檢視物件，不寫入護照。
     }
@@ -144,8 +156,9 @@
     try {
       const module=await import('./rail-3d/garage-renderer.js');
       if(!active||session!==renderSession)return;
-      sceneMeta=module.SCENES;
+      sceneMeta=module.SCENES;outfitApi=module;worn=wornNow();showOutfits();
       renderer=module.createRenderer(()=>{auto=running=false;modelTicket++;renderer?.dispose();renderer=null;loadedId='';if(dialog?.open){setFullscreen(false);$('.g-fallback').textContent=tr('這個裝置暫時無法顯示 3D，收藏紀錄與來源仍可查看。');$('.g-fallback').hidden=false;$('.g-retry').hidden=false;$('.g-fs').hidden=true;if(frameBack)frameNotice(tr('這個裝置暫時無法顯示 3D，收藏紀錄與來源仍可查看。'),true);showControls();}});
+      renderer.festoon({still:reduced.matches});
     } catch { renderer=null; }
   }
   async function loadSelected() {
@@ -158,7 +171,7 @@
       await rendererPromise;
       if(ticket!==modelTicket||!active)return;
       if(!renderer)throw Error('renderer unavailable');
-      await renderer.load(id,mode,{scene,family:row?.model.family,mates:scene?roster(scene).filter(r=>r.id!==id).slice(0,2).map(r=>({id:r.id,owned:r.owned})):undefined});
+      await renderer.load(id,mode,{scene,family:row?.model.family,mates:scene?roster(scene).filter(r=>r.id!==id).slice(0,2).map(r=>({id:r.id,owned:r.owned,family:r.model.family,outfit:r.owned&&!!outfitFor(r,scene)?.train})):undefined});
       if(ticket!==modelTicket||!active)return;
       loadedId=id;loadedMode=mode;loadedScene=scene;$(scene?'.g-sf-loading':'.g-fallback').hidden=true;
       if(scene&&viewPending){resetView();showControls();}
@@ -177,17 +190,19 @@
   function frame(at) {
     raf=0;if(!dialog.open||document.hidden||!onScreen())return;
     // 精修網格試跑最多約 30 fps；離開展示台或切到背景後不持續佔用 GPU。
-    if((auto||running)&&last&&at-last<32){requestDraw();return;}
+    // 有燈串的車（rail-3d/garage-festoon.js）停著也要重畫，燈才會跑；只有燈在動時降到約 20 fps。開了減少動態效果就不閃、不重畫。
+    const festive=!!renderer?.festive&&!reduced.matches;
+    if((auto||running||festive)&&last&&at-last<(auto||running?32:48)){requestDraw();return;}
     const dt=last?Math.min((at-last)/1000,.06):0;last=at;
     if(auto)yaw+=dt*.35;
     if(mode!=='model'&&running&&loadedId){distance+=dt*2.1*direction;travelTime+=dt;}
     const row=rows.find(r=>r.id===selected);
-    if(row&&loadedId===row.id&&renderer?.draw($(frameBack?'.g-sf-view':'.g-view'),row,yaw,{elevation,zoom,pan:[panX,panY],mode,distance,direction,period,time:travelTime,scene:loadedScene,trainView,lite:lite.matches})) {
+    if(row&&loadedId===row.id&&renderer?.draw($(frameBack?'.g-sf-view':'.g-view'),row,yaw,{elevation,zoom,pan:[panX,panY],mode,distance,direction,period,time:travelTime,scene:loadedScene,trainView,lite:lite.matches,outfit:outfitFor(row,loadedScene)})) {
       // renderer 把焦點夾在可平移的範圍裡，夾過的值收回來，往回拖才不會有一段拖不動。
       if(renderer.view?.key===viewKey())[panX,panY]=renderer.view.pan;
     }
 
-    if((auto||running)&&loadedId)requestDraw();
+    if((auto||running||(renderer?.festive&&!reduced.matches))&&loadedId)requestDraw();
   }
   // 舞台鋪滿畫面，頁籤、縮放、提示與控制鈕疊在上面；同一個 renderer，模式、角度、縮放與行駛時間點照舊。
   // 有 Fullscreen API 的（桌機、Android Chrome）連瀏覽器外框一起藏，Esc／返回手勢由瀏覽器退出；
@@ -486,10 +501,11 @@
     // 舊伺服器回的是籌碼（沒有 unit:'point'）：網頁只做點數制，一律當暫時無法兌換。
     // storageBlocked：網頁只有送出前寫 pending 會寫不進去；這時四格都等，不能再開別座。
     return {uid,scenes,sale:new Set(!c||c.unit==='point'?scenes:[]),points:!c||c.unit==='point',loadState:w.loadState(),action,stored:!!action&&redeemStored,storageBlocked:action?.phase==='STORAGE_FAILURE',
-      ledger:c&&{balance:num(c.balance),nextCost:num(c.nextCost),unlocked:c.unlocked.map(u=>String(u&&u.scene)),items:Array.isArray(c.items)?c.items.map(x=>String(x&&x.item)):[],stamps:stampsOf(c),
+      ledger:c&&{balance:num(c.balance),nextCost:num(c.nextCost),unlocked:c.unlocked.map(u=>String(u&&u.scene)),items:Array.isArray(c.items)?c.items.map(x=>String(x&&x.item)):[],outfits:Array.isArray(c.outfits)?c.outfits.map(x=>String(x&&x.item)):[],stamps:stampsOf(c),
         sale:saleOf(c),passItems:passItemsOf(c),wish:wishOf(c)}};
   }
-  const isItem=id=>id.startsWith('train:');
+  // 兌換品：車款 train:<車款>、聖誕換裝 outfit:xmas-<train|station>-<系統>（都走 POST /api/garage-collect）。
+  const isItem=id=>id.startsWith('train:')||outfitId(id);
   // ── 契約 v3 第 9 節（2026-12-08）：開賣期間、7 天島民證、島民許願。都走下面同一個兌換視窗與狀態機，同一時間只有一筆在等結果。
   // 目標字串：島民證 pass:<id>（同規則檔鍵）；許願 wish:<期>:<候選>（只在前端用，投幾票放在 action／pending 的 votes）。
   const isPass=id=>id.startsWith('pass:');
@@ -558,14 +574,14 @@
     const s=stampBook(ctx)?.find(x=>x.set.id===set);if(!s?.canClaim)return [];
     const owned=new Set(ctx.ledger.items);
     if(s.gives)return owned.has(s.set.item)?[]:[s.set.item];
-    return (host.wallet.itemIds?.()||[]).filter(item=>!owned.has(item)&&itemPrice(item)!=null&&ctx.ledger.sale[item]?.open!==false);
+    return (host.wallet.itemIds?.()||[]).filter(item=>item.startsWith('train:')&&!owned.has(item)&&itemPrice(item)!=null&&ctx.ledger.sale[item]?.open!==false);
   }
   // 章名：車款章用車庫的車款名；local 這類不是車款的章與組名用規則檔 names（zh／en／ja／ko），那一語缺就用繁中。
   const stampLang=()=>{const l=host.lang();return l==='zh-TW'?'zh':l;};
   const stampRuleName=id=>{const m=host.wallet.stampRules?.()?.names?.[id];return m&&(m[stampLang()]||m.zh)||id;};
   const stampName=id=>{const row=rows.find(r=>r.id===id);return row?tr(row.model.name):stampRuleName(id);};
   // 送的限定車（例如 CK101：沒有價格、還沒領到時 collection() 不列它）也照車庫目錄的車名，領之前與領之後寫同一個名字。
-  const itemName=item=>{const row=rows.find(r=>r.rule.id===item||r.id===item.slice(6)),m=row?row.model:(globalThis.RailGarageCatalog||{})[item.slice(6)];return m?tr(m.name):item.slice(6).toUpperCase();};
+  const itemName=item=>{if(outfitId(item))return outfitName(item);const row=rows.find(r=>r.rule.id===item||r.id===item.slice(6)),m=row?row.model:(globalThis.RailGarageCatalog||{})[item.slice(6)];return m?tr(m.name):item.slice(6).toUpperCase();};
   const nf=n=>new Intl.NumberFormat(host.lang()).format(n);
   const stampDay=v=>{const p=String(v).split('-');return p.length===3?p[1]+'/'+p[2]:String(v);};
   // 領獎勵車的狀態（同 App WalletController.stampState）：不看餘額；這組要能領、這款要開賣中而且還沒有。換到了算 UNLOCKED。
@@ -578,8 +594,10 @@
     if(ctx.loadState!=='READY'||!ctx.ledger||ctx.storageBlocked)return 'WAITING';
     return stampChoices(ctx,p[0]).includes(p[1])?'CAN_REDEEM':'UNAVAILABLE';
   }
-  // 車款的價格是規則檔的固定價（collection() 放在 goal.need），不看兌換順序。
-  const itemPrice=item=>{const n=rows.find(r=>r.rule.id===item)?.goal.need;return Number.isInteger(n)&&n>0?n:null;};
+  // 車款的價格是規則檔的固定價（collection() 放在 goal.need），不看兌換順序；換裝直接查規則檔 chips.items。
+  const itemPrice=item=>{const n=outfitId(item)?itemPrices[item]:rows.find(r=>r.rule.id===item)?.goal.need;return Number.isInteger(n)&&n>0?n:null;};
+  // 換到了沒：車款看錢包 items，換裝看 outfits（伺服器分兩欄）。
+  const ownsItem=(ctx,item)=>!!ctx.ledger?.[itemsKey(item)]?.includes(item);
   function sceneState(ctx,scene){
     if(isItem(scene))return itemState(ctx,scene);
     if(isStamp(scene))return stampState(ctx,scene);
@@ -596,7 +614,7 @@
   }
   // 同 App WalletController.itemState：換到了、沒價格（舊伺服器不是點數制也不賣）、自己那筆、登入、讀取，最後比點數夠不夠。
   function itemState(ctx,item){
-    if(ctx.ledger?.items.includes(item))return 'UNLOCKED';
+    if(ownsItem(ctx,item))return 'UNLOCKED';
     const price=itemPrice(item),a=ctx.action,l=ctx.ledger;
     if(price==null||!ctx.points)return 'UNAVAILABLE';
     if(ctx.ledger?.sale[item]?.open===false)return 'OFF_SALE';
@@ -639,22 +657,22 @@
   }
   // 回 {unlocked,status,message,button,text,enabled}：status 是場景格第二行；button 是主按鈕做什麼，text 為 null 就不畫主按鈕。
   function redeemView(ctx,scene){
-    const stamp=isStamp(scene),pass=isPass(scene),wish=isWish(scene),item=isItem(scene)||stamp,state=sceneState(ctx,scene),l=ctx.ledger,action=ctx.action,balance=l?.balance??null;
+    const stamp=isStamp(scene),pass=isPass(scene),wish=isWish(scene),outfit=outfitId(scene),item=isItem(scene)||stamp,state=sceneState(ctx,scene),l=ctx.ledger,action=ctx.action,balance=l?.balance??null;
     const pi=pass?l?.passItems?.[scene]:null,w=wish?l?.wish:null,until=pass?passUntil(pi):0;
     // 許願的票數：這筆還在等結果就用送出去的那個（重試不能改票數），不然用視窗裡選的。
     const votes=wish&&action?.scene===scene&&OPEN.has(action.phase)&&action.votes?action.votes:wishVotes;
     const cost=stamp?null:pass?pi?.points??null:wish?(w?w.votePoints*votes:null):item?itemPrice(scene):l?.nextCost??null;
     const giveSet=stamp&&!!stampBook(ctx)?.find(x=>x.set.id===stampParts(scene)?.[0])?.gives;
-    const status=state==='UNLOCKED'?(pass?T('有效到 {date}',{date:fmtUntil(until)}):T(item?'已入庫':'已解鎖')):state==='CAN_REDEEM'?(stamp?T('免費領走'):wish?T('用 {cost} 點投 {n} 票',{cost,n:votes}):T('用 {cost} 點兌換',{cost})):state==='NOT_ENOUGH'?T('還差 {n} 點',{n:cost-balance}):
+    const status=state==='UNLOCKED'?(pass?T('有效到 {date}',{date:fmtUntil(until)}):T(outfit?'已擁有':item?'已入庫':'已解鎖')):state==='CAN_REDEEM'?(stamp?T('免費領走'):wish?T('用 {cost} 點投 {n} 票',{cost,n:votes}):T('用 {cost} 點兌換',{cost})):state==='NOT_ENOUGH'?T('還差 {n} 點',{n:cost-balance}):
       state==='PENDING'?T(wish?'投票處理中…':'兌換處理中…'):state==='FAILED'?T('結果待確認'):state==='AUTH_REQUIRED'?T('需要登入'):state==='WAITING'?T(ctx.storageBlocked?'結果待確認':ctx.loadState==='FAILED'?'讀取失敗':'讀取中…'):
       state==='HAS_PASS'?T('已有通行證'):state==='MONTHLY_USED'?T('本月已換過'):state==='CLOSED'?(w?.from&&taipeiDay()<w.from?T('{day} 開跑',{day:fmtDay(w.from)}):T('已截止')):state==='OFF_SALE'?offSaleText(l?.sale[scene]):T('暫時無法兌換');
-    const costLine=(balance,cost)=>wish?T('目前 {balance} 點，{n} 票要 {cost} 點。',{balance,cost,n:votes}):T(pass?'目前 {balance} 點，換一張要 {cost} 點。':item?'目前 {balance} 點，這款要 {cost} 點。':'目前 {balance} 點，這座要 {cost} 點。',{balance,cost});
+    const costLine=(balance,cost)=>wish?T('目前 {balance} 點，{n} 票要 {cost} 點。',{balance,cost,n:votes}):T(pass?'目前 {balance} 點，換一張要 {cost} 點。':outfit?'目前 {balance} 點，這套要 {cost} 點。':item?'目前 {balance} 點，這款要 {cost} 點。':'目前 {balance} 點，這座要 {cost} 點。',{balance,cost});
     const balanceLine=balance!=null&&cost!=null?costLine(balance,cost):null;
     const short=(have,need)=>have!=null&&need!=null&&need>have?T('還差 {n} 點',{n:need-have}):null;
     const V=(unlocked,message,button,text,enabled)=>({unlocked,status,message,button,text,enabled});
     const byState=message=>{
       switch(state){
-        case 'UNLOCKED':return pass?V(true,message??T('7 天島民證有效到 {date}，到期後才能再換。',{date:fmtUntil(until)}),'',null,false):item?V(true,message??T('這款車已經入庫。'),'',null,false):V(true,message??T('這座場景已經解鎖。'),'VIEW',T('看場景'),true);
+        case 'UNLOCKED':return pass?V(true,message??T('7 天島民證有效到 {date}，到期後才能再換。',{date:fmtUntil(until)}),'',null,false):item?V(true,message??T(outfit?'這套換裝已經換到了。':'這款車已經入庫。'),'',null,false):V(true,message??T('這座場景已經解鎖。'),'VIEW',T('看場景'),true);
         case 'CAN_REDEEM':return stamp?V(false,message??T(giveSet?'蓋滿這組的獎勵：不扣點數，一組只能領一次。':'蓋滿這組的獎勵：不扣點數，一組只能領一款。'),'REDEEM',T('免費領走'),true):
           V(false,message??balanceLine,'REDEEM',wish?T('用 {cost} 點投 {n} 票',{cost,n:votes}):T('用 {cost} 點兌換',{cost}),true);
         case 'NOT_ENOUGH':return V(false,message??balanceLine,'REDEEM',short(balance,cost),false);
@@ -669,7 +687,7 @@
       }
     };
     const a=action?.scene===scene&&!(TERMINAL.has(action.phase)&&action.requestId===redeemAck)?action:null;
-    if(!a)return action&&action.scene!==scene&&OPEN.has(action.phase)&&state!=='UNLOCKED'?V(false,T(isPass(action.scene)||isWish(action.scene)?'另一筆兌換還沒確認，請先處理那一筆。':isItem(action.scene)||isStamp(action.scene)?'另一款車的兌換還沒確認，請先處理那一款。':'另一座場景的兌換還沒確認，請先處理那一座。'),'',null,false):byState(null);
+    if(!a)return action&&action.scene!==scene&&OPEN.has(action.phase)&&state!=='UNLOCKED'?V(false,T(isPass(action.scene)||isWish(action.scene)||outfitId(action.scene)?'另一筆兌換還沒確認，請先處理那一筆。':isItem(action.scene)||isStamp(action.scene)?'另一款車的兌換還沒確認，請先處理那一款。':'另一座場景的兌換還沒確認，請先處理那一座。'),'',null,false):byState(null);
     switch(a.phase){
       case 'PENDING':return V(false,T(wish?'投票處理中…':'兌換處理中…'),'',T(wish?'投票處理中…':'兌換處理中…'),false);
       case 'RETRYABLE_FAILURE':return V(false,a.error==='bounty_paused'?T('懸賞暫停中，兌換結果還沒確認。稍後重試，不會重複扣。'):a.error==='grant_pending'?T('點數已經扣了，通行證還在開通。按重試會接著開通，開不成會退點。'):
@@ -680,8 +698,9 @@
         if(stamp)return byState(T('已入庫！這次沒有扣點數。'));
         if(pass)return byState(T('換到了！島民證有效到 {date}，用了 {cost} 點，還剩 {balance} 點。',{date:fmtUntil(a.until),cost:a.cost,balance:a.balance}));
         if(wish)return byState(T('投了 {n} 票給「{name}」，用了 {cost} 點，還剩 {balance} 點。',{n:a.votes,name:wishName(wishParts(scene)[1]),cost:a.cost,balance:a.balance}));
+        if(outfit)return byState(a.cost!=null&&a.balance!=null?T('換到了！已經穿上，用了 {cost} 點，還剩 {balance} 點。',{cost:a.cost,balance:a.balance}):T('這套換裝已經換到了。'));
         return byState(a.cost!=null&&a.balance!=null?T(item?'已入庫！用了 {cost} 點，還剩 {balance} 點。':'已解鎖！用了 {cost} 點，還剩 {balance} 點。',{cost:a.cost,balance:a.balance}):T(item?'這款車已經入庫。':'這座場景已經解鎖。'));
-      case 'ALREADY':if(stamp)return byState(T('這組的獎勵之前就領過了，一組只能領一次。'));return byState(T(item?'這款車之前就換過了，這次沒有扣除。':'這座場景之前就解鎖了，這次沒有扣除。'));
+      case 'ALREADY':if(stamp)return byState(T('這組的獎勵之前就領過了，一組只能領一次。'));return byState(T(outfit?'這套換裝之前就換過了，這次沒有扣除。':item?'這款車之前就換過了，這次沒有扣除。':'這座場景之前就解鎖了，這次沒有扣除。'));
       case 'NOT_ENOUGH':{
         const line=a.balance!=null&&a.cost!=null?costLine(a.balance,a.cost):balanceLine;
         return state==='CAN_REDEEM'?byState(line):V(false,line,'REDEEM',short(a.balance,a.cost)??short(balance,cost),false);
@@ -721,9 +740,11 @@
     const ids=b.unlocked.map(u=>u&&u.scene);return ids.includes(scene)&&new Set(ids).size===ids.length;
   }
   // 車款的 200：ok、是這一款、數字是 ≥0 整數、items 含這款且不重複（同 App parseCollectSuccess）。
+  // 換裝（outfit:）不在 items，在 outfits（伺服器 2026-12-09 起分兩欄）：換裝看 outfits，items 還是要是陣列。
+  const outfitId=id=>String(id).startsWith('outfit:'),itemsKey=id=>outfitId(id)?'outfits':'items';
   function collectOk(b,item){
-    if(!b||b.ok!==true||b.item!==item||!whole(b.cost)||!whole(b.balance)||!Array.isArray(b.items))return false;
-    const ids=b.items.map(x=>x&&x.item);return ids.includes(item)&&new Set(ids).size===ids.length;
+    if(!b||b.ok!==true||b.item!==item||!whole(b.cost)||!whole(b.balance)||!Array.isArray(b.items)||!Array.isArray(b[itemsKey(item)]))return false;
+    const ids=b[itemsKey(item)].map(x=>x&&x.item);return ids.includes(item)&&new Set(ids).size===ids.length;
   }
   // 領車的 200：ok、是這組這款、items 含這款且不重複、stamps 的 claimed 含這組（同 App parseStampClaimSuccess）。
   function stampClaimOk(b,[set,item]){
@@ -767,13 +788,13 @@
     // 開賣期間（9.3）：期間外、章不夠是沒扣點的結論。
     else if(!pass&&!wp&&status===409&&(e==='not_on_sale'||e==='stamp_required')){set('FAILED',{error:e});done();reloadWallet();}
     // 領獎勵車（3.0.1）：200 換到；409 claimed＝這組領過了；409 already（已經有這款）、incomplete（還沒蓋滿）當失敗並重讀，畫面回到伺服器的狀態。
-    else if(st&&status===200&&stampClaimOk(body,st)){set('SUCCEEDED',{cost:0,balance:null});done();w.patch({items:body.items,stamps:body.stamps});reloadWallet();}
+    else if(st&&status===200&&stampClaimOk(body,st)){set('SUCCEEDED',{cost:0,balance:null});done();w.patch({items:body.items,...(Array.isArray(body.outfits)?{outfits:body.outfits}:{}),stamps:body.stamps});reloadWallet();}
     else if(st&&status===409&&e==='claimed'){set('ALREADY',{error:e});done();const l=w.ledger(),s=stampsOf(l);if(l&&s&&!s.claimed.includes(st[0]))w.patch({stamps:{...l.stamps,claimed:[...s.claimed,st[0]]}});reloadWallet();}
     else if(st&&status===409&&(e==='already'||e==='incomplete')){set('FAILED',{error:e});done();reloadWallet();}
     else if(st&&status===409&&e==='conflict'){set('CONFLICT_REFRESH');done();reloadWallet();}
     // 車款只動餘額與 items：場景的下一座價格不受影響。
-    else if(item&&status===200&&collectOk(body,p.scene)){set('SUCCEEDED',{cost:body.cost,balance:body.balance});done();w.patch({balance:body.balance,items:body.items});reloadWallet();}
-    else if(item&&status===409&&e==='already'){set('ALREADY');done();const l=w.ledger(),had=Array.isArray(l?.items)?l.items:[];if(l&&!had.some(x=>x?.item===p.scene))w.patch({items:[...had,{item:p.scene}]});reloadWallet();}
+    else if(item&&status===200&&collectOk(body,p.scene)){set('SUCCEEDED',{cost:body.cost,balance:body.balance});done();if(outfitId(p.scene))outfitApi?.setOutfitSwitch(true);w.patch({balance:body.balance,items:body.items,...(Array.isArray(body.outfits)?{outfits:body.outfits}:{})});reloadWallet();}
+    else if(item&&status===409&&e==='already'){set('ALREADY');done();const l=w.ledger(),k=itemsKey(p.scene),had=Array.isArray(l?.[k])?l[k]:[];if(l&&!had.some(x=>x?.item===p.scene))w.patch({[k]:[...had,{item:p.scene}]});reloadWallet();}
     else if(item&&status===409&&e==='not_enough'){set('NOT_ENOUGH',{cost:num(body.cost),balance:num(body.balance)});done();if(num(body.balance)!=null)w.patch({balance:num(body.balance)});}
     else if(item&&status===409&&e==='conflict'){set('CONFLICT_REFRESH');done();reloadWallet();}
     else if(!item&&status===200&&redeemOk(body,p.scene)){set('SUCCEEDED',{cost:body.cost,balance:body.balance});done();w.patch({balance:body.balance,unlocked:body.unlocked,nextCost:null});reloadWallet();}
@@ -880,8 +901,26 @@
     const html=pass+'|'+wish;
     if(html!==perksHtml){perksHtml=html;$('.g-pk-pass').innerHTML=pass;$('.g-pk-wish').innerHTML=wish;}
   }
+  // 聖誕換裝（兌換品 outfit:xmas-<train|station>-<系統>，契約 v3 3.0）：列車、車站各四張卡，樣子同場景卡；點了開同一個兌換視窗。
+  // 季節（12/1～1/6）外整區不出；開關記在這台裝置（xmas-outfit.js），關掉＝車庫與地圖都不穿。
+  const OUTFIT_SYS=[['tra','台鐵'],['metro','捷運'],['thsr','高鐵'],['forest','林鐵']];
+  const outfitKind=item=>/^outfit:xmas-(train|station)-/.exec(item)?.[1]||'';
+  function outfitName(item){const m=/^outfit:xmas-(train|station)-([a-z]+)$/.exec(item),sys=OUTFIT_SYS.find(([id])=>id===m?.[2]);
+    return sys?tr(m[1]==='station'?'{name}・全部車站':'{name}・全部列車',{name:tr(sys[1])}):item;}
+  // 卡片照場景卡的做法：哪幾張沒變就只改字（不重建），關掉兌換視窗時焦點才回得去原本那張。
+  let outfitsHtml='';
+  function showOutfits(){
+    const box=$('.g-outfits'),ctx=walletCtx(),api=outfitApi;
+    const kinds=!ctx||!api||!api.outfitSeason()?[]:['train','station'].map(kind=>({kind,cards:OUTFIT_SYS.map(([sys,label])=>({id:'outfit:'+api.OUTFIT_ITEMS[kind][sys],label})).filter(c=>itemPrice(c.id)!=null||ownsItem(ctx,c.id))})).filter(k=>k.cards.length);
+    box.hidden=!kinds.length;if(box.hidden){outfitsHtml='';return;}
+    const html=kinds.map(k=>`<h3>${esc(tr(k.kind==='station'?'車站換裝':'列車換裝'))}</h3><div class="g-of-list" data-kind="${k.kind}">${k.cards.map(c=>`<button type="button" class="g-sc" data-outfit="${esc(c.id)}" aria-haspopup="dialog"><b>${esc(tr(c.label))}</b><small></small></button>`).join('')}</div>`).join('');
+    if(html!==outfitsHtml){outfitsHtml=html;$('.g-of-kinds').innerHTML=html;}
+    for(const b of box.querySelectorAll('[data-outfit]')){const v=redeemView(ctx,b.dataset.outfit);b.classList.toggle('on',v.unlocked);b.setAttribute('aria-label',outfitName(b.dataset.outfit)+' · '+v.status);b.querySelector('small').textContent=v.status;}
+    const sw=$('.g-of-switch');sw.hidden=!kinds.some(k=>k.cards.some(c=>ownsItem(ctx,c.id)));sw.setAttribute('aria-pressed',String(api.outfitSwitchOn()));
+  }
+  function toggleOutfits(){if(!outfitApi)return;outfitApi.setOutfitSwitch(!outfitApi.outfitSwitchOn());worn=wornNow();showOutfits();requestDraw();}
   function showScenes(){
-    restorePending();showStamps();showPerks();
+    restorePending();showStamps();showPerks();showOutfits();
     const box=$('.g-scenes'),ctx=walletCtx();
     box.hidden=!ctx||!ctx.scenes.length;
     if(box.hidden){if(redeemScene)closeRedeem();return;}
@@ -918,6 +957,9 @@
     else if(sp){const row=rows.find(r=>r.rule.id===sp[1]),name=row?tr(row.model.name):itemName(sp[1]);
       $('.g-redeem h2').textContent=v.unlocked?name:tr('領走「{name}」',{name});
       $('.g-redeem-desc').textContent=tr('蓋滿印章簿這一組的獎勵：不扣點數，換到就永久收進車庫。');}
+    else if(outfitId(redeemScene)){const name=outfitName(redeemScene);
+      $('.g-redeem h2').textContent=v.unlocked?name:tr('兌換「{name}」',{name});
+      $('.g-redeem-desc').textContent=tr(outfitKind(redeemScene)==='station'?'用點數兌換，換到就一直是你的。每年 12/1～1/6 車庫和地圖上這個系統的車站自動穿上聖誕裝，可以在車庫關掉。':'用點數兌換，換到就一直是你的。每年 12/1～1/6 車庫和地圖上這個系統的列車自動穿上聖誕裝，可以在車庫關掉。');}
     else if(isItem(redeemScene)){const row=rows.find(r=>r.rule.id===redeemScene),name=row?tr(row.model.name):'';
       $('.g-redeem h2').textContent=v.unlocked?name:tr('兌換「{name}」',{name});
       $('.g-redeem-desc').textContent=tr('用點數兌換，換到就永久收進車庫。');}
@@ -1001,7 +1043,7 @@
     if(!dialog?.open)return;
     const langChanged=dialog.lang!==host.lang();
     if(langChanged){build();return;}
-    data();const owned=rows.filter(r=>r.owned).length,total=rows.filter(r=>r.rule).length;
+    data();worn=wornNow();const owned=rows.filter(r=>r.owned).length,total=rows.filter(r=>r.rule).length;
     $('.g-count').textContent=rows.length?owned:'—';$('.g-total').textContent=rows.length?' / '+total:'';
     const p=$('progress');p.max=Math.max(1,total);p.value=owned;p.setAttribute('aria-label',tr('已入庫 {count} 款，共可收集 {total} 款',{count:owned,total}));
     $('.g-demo').hidden=!demo;
@@ -1012,7 +1054,7 @@
     showGrid();
   }
   function build() {
-    setFullscreen(false);data();resize?.disconnect();visibility?.disconnect();for(const g of gestures)g.stop();gestures=[];inView=true;gridKey='';redeemScene='';redeemOpener=null;aboutOpen=false;aboutOpener=null;pickSet='';pickOpener=null;stampsHtml='';perksHtml='';wishVotes=1;
+    setFullscreen(false);data();resize?.disconnect();visibility?.disconnect();for(const g of gestures)g.stop();gestures=[];inView=true;gridKey='';redeemScene='';redeemOpener=null;aboutOpen=false;aboutOpener=null;pickSet='';pickOpener=null;stampsHtml='';perksHtml='';outfitsHtml='';wishVotes=1;
     // 換語言重建時場景頁一起關掉，回到點之前那一格。
     if(frameBack){mode=frameBack;frameBack='';frameScene='';period=pickedPeriod();resetView();keepFrameCar();}
     dialog.classList.remove('g-sf-open');
@@ -1025,6 +1067,7 @@
       <button class="mt-g-depot" type="button" data-mt-g="depot" hidden><span><b>${esc(tr('軌島機務段'))}</b><small>${esc(tr('六股車隊：排班、看車、親手發車'))}</small></span><i aria-hidden="true">›</i></button>
       <div class="g-demo" hidden><span>${esc(tr('展示模式・不計入收藏'))}</span><button class="g-demo-off"></button></div>
       <section class="g-scenes" hidden aria-labelledby="gScenesTitle"><div class="g-scenes-bar"><h2 id="gScenesTitle">${esc(tr('車庫場景'))}</h2><span class="g-scenes-head"></span></div><div class="g-scenes-acct"></div><div class="g-scenes-list"></div></section>
+      <section class="g-outfits" hidden aria-labelledby="gOutfitsTitle" data-i18n-skip><div class="g-scenes-bar"><h2 id="gOutfitsTitle">${esc(tr('聖誕換裝'))}</h2><button class="g-of-switch" type="button" hidden aria-pressed="true"><span class="g-of-knob" aria-hidden="true"></span>${esc(tr('穿上聖誕裝'))}</button></div><p class="g-of-note">${esc(tr('每年 12/1～1/6，換到的系統在車庫和地圖上的列車、車站會穿上聖誕裝。'))}</p><div class="g-of-kinds"></div></section>
       <section class="g-perks" hidden aria-label="${esc(tr('島民證與島民許願'))}" data-i18n-skip><div class="g-pk-pass"></div><div class="g-pk-wish"></div></section>
       <section class="g-stamps" hidden aria-labelledby="gStampsTitle" data-i18n-skip><h2 id="gStampsTitle">${esc(tr('印章簿'))}</h2><p class="g-stamps-note">${esc(tr('懸賞錄程判定合格的每一趟，照班表的車種蓋一個章；經過有路線章的支線，那條線也各蓋一個。'))}</p><div class="g-stamps-sets"></div></section>
       <div class="g-filters"><div class="g-tabs">${[['all','全部車款'],['owned','已入庫'],['pending','待收集']].map(([id,text])=>`<button data-filter="${id}" aria-pressed="${filter===id}">${esc(tr(text))}</button>`).join('')}</div>
@@ -1084,6 +1127,7 @@
     $('.g-about').onclick=e=>{if(e.target===e.currentTarget)closeAbout();};
     $('.g-stamps').onclick=e=>{const b=e.target.closest('[data-stamp-pick]');if(b)openPick(b.dataset.stampPick,b);const g=e.target.closest('[data-stamp-give]');if(g)openRedeem(g.dataset.stampGive,g);};
     $('.g-perks').onclick=e=>{const b=e.target.closest('[data-perk]');if(b)openRedeem(b.dataset.perk,b);};
+    $('.g-outfits').onclick=e=>{const b=e.target.closest('[data-outfit]');if(b)openRedeem(b.dataset.outfit,b);else if(e.target.closest('.g-of-switch'))toggleOutfits();};
     // 許願票數：−／＋ 與直接輸入，夾在 1～maxVotes。
     $('.g-redeem-votes').onclick=e=>{const b=e.target.closest('[data-votes]');if(b)setWishVotes(wishVotes+Number(b.dataset.votes));};
     $('.g-redeem-n').oninput=e=>{const n=parseInt(e.currentTarget.value,10);if(Number.isInteger(n))setWishVotes(n,true);};
@@ -1157,6 +1201,6 @@
   for(const type of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(type,()=>{if(fs&&!fsHistory&&!fsElement())setFullscreen(false);});
   window.addEventListener('popstate',()=>{if(fsHistory){fsHistory=false;setFullscreen(false);}});
   document.addEventListener('visibilitychange',()=>{last=0;if(document.hidden){cancelAnimationFrame(raf);raf=0;}else requestDraw();});
-  reduced.addEventListener('change',()=>{if(reduced.matches&&dialog?.open){auto=running=false;showControls();requestDraw();}});
+  reduced.addEventListener('change',()=>{renderer?.festoon({still:reduced.matches});if(reduced.matches&&dialog?.open){auto=running=false;showControls();requestDraw();}else requestDraw();});
   globalThis.TrainGarage={open,close,refresh,showMusic,collection,rules:RULES,goals:GOALS,get isOpen(){return !!dialog?.open;}};
 })();

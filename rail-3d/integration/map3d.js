@@ -21,6 +21,7 @@ import {cameraMotion} from './camera-motion.js';
 import {createLandscapeTrees} from './landscape-trees.js';
 import {orderBuildingPasses} from './layer-order.js';
 import {trainDisplayOpacity,createFadingTrainMaterial} from './train-display.js';
+import {createMapOutfit,wornOutfits,vehicleOutfitSystem} from '../xmas-outfit.js';
 
 const asset=p=>new URL('../'+p,import.meta.url).href;
 const json=async p=>{const r=await fetch(asset(p));if(!r.ok)throw Error(p+' 載入失敗');return r.json();};
@@ -75,6 +76,12 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
   const behindMaterial=undergroundMaterial.clone();behindMaterial.forceSinglePass=true;let behindK=1;
   behindMaterial.onBeforeRender=(_renderer,_scene,view,_geometry,mesh)=>{lightUniforms(behindMaterial,view,mesh);behindMaterial.uniforms.trainOpacity.value*=behindK;};
   const fadingMaterial=createFadingTrainMaterial(material,lightUniforms);
+  // 聖誕換裝（兌換品，xmas-outfit.js）：錢包有那個系統的列車換裝，列車兩端那節各掛一份（鹿角、項圈與鈴鐺，一個網格），只顯示朝前那一端（跟頭燈同一個判斷）；
+  // 車站換裝交給 station-layer。錢包清單由 index.html 的 railIslandOutfitItems 給，一秒讀一次；季節與車庫的開關看 wornOutfits（跟車庫同一支）。
+  const outfit=createMapOutfit();let wornAt=-Infinity,worn=null;
+  const wornNow=()=>{const t=performance.now();if(t-wornAt>1000){wornAt=t;worn=wornOutfits(globalThis.railIslandOutfitItems?.());}return worn;};
+  function dressModel(m){const list=[],ends=m.cars.length>1?[[0,1],[m.cars.length-1,-1]]:[[0,1],[0,-1]];
+    for(const [index,side] of ends){const part=m.model.parts[index],car=m.cars[index];list.push({index,side,mesh:outfit.attach(car,car.children[0],side*(part.flip?-1:1),part.mesh)});}return list;}
   const vehicleDepthMaterial=material.clone();vehicleDepthMaterial.colorWrite=false;vehicleDepthMaterial.depthWrite=true;vehicleDepthMaterial.depthTest=true;
   vehicleDepthMaterial.onBeforeRender=(_renderer,_scene,view,_geometry,mesh)=>{vehicleDepthMaterial.uniforms.trainClipMatrix.value.multiplyMatrices(view.projectionMatrix,mesh.modelViewMatrix);vehicleDepthMaterial.uniformsNeedUpdate=true;};
   const ambientLight=new THREE.AmbientLight(0xffffff,1.9);scene.add(ambientLight);const sun=new THREE.DirectionalLight(0xfff3dc,2);sun.position.set(-100,-150,300);scene.add(sun);
@@ -370,7 +377,15 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
     const data=new Float32Array(b.byteLength/4),view=new DataView(b);for(let i=0;i<data.length;i++)data[i]=view.getFloat32(i*4,true);const g=createWenhuGeometry(THREE,{data});prepareWindowLighting(g,THREE);if(disposed){g.dispose();return null;}cache.set(id,g);return g;
   })());try{return await pending.get(id);}finally{pending.delete(id);}}
   const qMode=()=>trainSizeMode==='q',fMode=()=>qMode()?'three':formationMode;
-  function modelFor(spec){if(!spec)return null;if(!formations.has(spec))formations.set(spec,assembleFormation(spec,catalog));const base=formations.get(spec);if(!qMode())return base;if(!qModels.has(base))qModels.set(base,qFormation(base,catalog));return qModels.get(base);}
+  // 聖誕老人雪橇（formations.js XMAS_SLEIGH）：頭車麋鹿的腳是另一組網格，legFrames 格奔跑＋最後一格站立。
+  // 跑的時候照牆鐘換格（一圈 SLEIGH_GAIT_MS，跟地圖倍速無關，快轉時腳步不會糊成一片）；停站、地圖暫停時站著。
+  // 雪橇恆走 Q 的三節排法（網格本身就是實際大小），但倍率恆為 1：不放大、不側移、也不套「好讀」加寬，貼著真實股道跑。
+  // 放大就會插進旁邊的東西——新地景電桿在軌道中心外 3 m、腕臂 5.1 m 起（landscape-web tw2-infra ocsGeo），雪橇寬 3.2 m、高 4.9 m。
+  const SLEIGH_GAIT_MS=520;
+  function sleighLegIds(model){return model.sleigh&&model.legFrames?[...Array.from({length:model.legFrames},(_,i)=>'xmas-sleigh-legs-'+i),'xmas-sleigh-legs-stand']:[];}
+  function sleighLegs(legs,body,moving,now){const g=moving?legs.frames[Math.floor(now/SLEIGH_GAIT_MS*legs.frames.length)%legs.frames.length]:legs.stand;if(legs.mesh.geometry!==g)legs.mesh.geometry=g;
+    const mesh=legs.mesh;mesh.userData=body.userData;mesh.material=body.material;mesh.layers.mask=body.layers.mask;legs.frame=moving?legs.frames.indexOf(g):-1;}
+  function modelFor(spec){if(!spec)return null;if(!formations.has(spec))formations.set(spec,assembleFormation(spec,catalog));const base=formations.get(spec);if(!qMode()&&!base.sleigh)return base;if(!qModels.has(base))qModels.set(base,qFormation(base,catalog));return qModels.get(base);}
   // 跟車取景照這一幀放大後的尺寸；不是 Q 版就是原本的編組。
   function framingModel(v){const m=models.get(v.id);return m?.model?.q&&m.parts?{...m.model,parts:m.parts,displayWidthM:m.model.widthM*m.qS}:modelFor(formationFor(v,fMode()));}
   function scaledParts(m,S){if(m.qS!==S){m.qS=S;m.parts=qParts(m.model.parts,S);}return m.parts;}
@@ -382,10 +397,13 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
     const above=h-(terrainHeights()?terrainAt(coord):0);m.baseLiftM=Number.isFinite(above)?depthLiftM(above,S):0;
   }
   async function ensureModel(v){const spec=formationFor(v,fMode());if(!spec)return;const key=spec.key+(qMode()?':q':''),old=models.get(v.id);if(old&&old.key!==key){if(old.group)scene.remove(old.group);models.delete(v.id);}if(models.has(v.id)||failed.has(v.id))return;
-    const ticket={loading:true,key};models.set(v.id,ticket);try{const model=modelFor(spec),geometries=await Promise.all(model.parts.map(p=>geometry(p.mesh)));if(disposed||models.get(v.id)!==ticket)return;
+    const ticket={loading:true,key};models.set(v.id,ticket);try{const model=modelFor(spec),geometries=await Promise.all(model.parts.map(p=>geometry(p.mesh))),legIds=sleighLegIds(model),legGeometries=await Promise.all(legIds.map(geometry));if(disposed||models.get(v.id)!==ticket)return;
       const group=new THREE.Group(),cars=model.parts.map((part,i)=>{const car=new THREE.Group(),mesh=new THREE.Mesh(geometries[i],material),meta=catalog.meshes[part.mesh],sx=part.bodyLengthM/(meta.max[0]-meta.min[0]),sy=model.widthM/(meta.max[1]-meta.min[1]);mesh.scale.set(sx,sy,sy);mesh.position.set(-(meta.min[0]+meta.max[0])/2*sx+part.bodyShiftM*(part.flip?-1:1),0,-part.groundAnchorZ*sy);mesh.renderOrder=3;car.add(mesh);group.add(car);return car;});const lightPoints=[];
-      for(const [index,side] of [[0,1],[cars.length-1,-1]]){const part=model.parts[index],localSide=side*(part.flip?-1:1);lightPoints.push({index,side,points:lamps.add(cars[index],part,model.widthM,localSide)});}
-      group.visible=false;scene.add(group);models.set(v.id,{group,cars,model,lightPoints,key});
+      // 雪橇頭車的腳：跟身體同一個外框（build.mjs 補了錨點），縮放與位移照抄身體那個網格；每幀換 geometry，見 sleighLegs。
+      let legs=null;if(legIds.length){const body=cars[0].children[0],mesh=new THREE.Mesh(legGeometries[0],material);mesh.scale.copy(body.scale);mesh.position.copy(body.position);mesh.renderOrder=3;cars[0].add(mesh);legs={mesh,ids:legIds,frames:legGeometries.slice(0,-1),stand:legGeometries.at(-1)};}
+      // 雪橇沒有頭燈：領頭麋鹿前面一顆白點像鼻子在發光。尾燈留著。
+      for(const [index,side] of model.sleigh?[[cars.length-1,-1]]:[[0,1],[cars.length-1,-1]]){const part=model.parts[index],localSide=side*(part.flip?-1:1);lightPoints.push({index,side,points:lamps.add(cars[index],part,model.widthM,localSide)});}
+      group.visible=false;scene.add(group);models.set(v.id,{group,cars,model,lightPoints,key,legs});
     }catch(e){if(!disposed&&models.get(v.id)===ticket){models.delete(v.id);failed.add(v.id);report(e);}}
   }
   // 只從這班車自己的來源路線取車體切線；車輛錨點保持原站經緯度，無跨線吸附。
@@ -425,10 +443,10 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
     // 候選不能只看車身中心點：拉近到一節車占滿畫面、鏡頭對準頭尾車廂時，141 m 六節車的中心早已出框。
     // 編組以車輛座標為中心、前後各半列長；地下或高架的車在畫面上還會沿視線偏移「高低差 × 視線斜率」，
     // 高低差最多算到地下透視的深度。
-    const reachM=UNDERGROUND_FLOOR_M*viewSlope(),inReach=v=>{const m=(qMode()?Q_REACH_M*qScale(map.getZoom()):formationFor(v,fMode()).lengths.reduce((a,b)=>a+b,0)/2)+reachM,dx=m/(111320*Math.cos(v.latitude*Math.PI/180)),dy=m/110574;
+    const reachM=UNDERGROUND_FLOOR_M*viewSlope(),inReach=v=>{const m=(v.xmasSleigh?Q_REACH_M:qMode()?Q_REACH_M*qScale(map.getZoom()):formationFor(v,fMode()).lengths.reduce((a,b)=>a+b,0)/2)+reachM,dx=m/(111320*Math.cos(v.latitude*Math.PI/180)),dy=m/110574;
       return v.longitude>=bounds.getWest()-dx&&v.longitude<=bounds.getEast()+dx&&v.latitude>=bounds.getSouth()-dy&&v.latitude<=bounds.getNorth()+dy;};
     // 同一縮放門檻及比例函式用於每一輛模型；一般模式只有選取車，全部模式涵蓋畫面內可用車型。
-    const candidates=next.vehicles.map(v=>({v})).filter(({v})=>near&&(all||v.followed)&&next.display?.enabled!==false&&formationFor(v,fMode())&&(v.followed||inReach(v)));
+    const candidates=next.vehicles.map(v=>({v})).filter(({v})=>near&&(all||v.followed||v.xmasSleigh)&&next.display?.enabled!==false&&formationFor(v,fMode())&&(v.followed||inReach(v)));
     stats.modelMode=all?'all':'selected';stats.modelCandidates=candidates.length;
     const wanted=new Set(candidates.map(x=>x.v.id));for(const [id,m]of models)if(!wanted.has(id)){if(m.group)scene.remove(m.group);models.delete(id);}
     for(const {v}of candidates)void ensureModel(v);
@@ -444,7 +462,7 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
     next.vehicles.forEach((v,i)=>{const coord=[v.longitude,v.latitude],profile=near&&(onScreen(coord,v)||wanted.has(v.id))&&(terrainState.terrain||v.route?.level||wanted.has(v.id))&&Math.hypot(coord[0]-center.lng,coord[1]-center.lat)<.08?routeProfile(v):null,path=profile&&formationPath(v,profile),ratio=ml.MercatorCoordinate.fromLngLat(coord).meterInMercatorCoordinateUnits()/unit,
       h=(profile?path===profile.path?profile.height:railHeight(path,profile.s):undefined)??(onScreen(coord,v)?height(coord):null),p=world(coord,h??.65),m=models.get(v.id),opacity=trainDisplayOpacity(v.displayOpacity),color=new THREE.Color(v.followed?'#d65130':v.color||'#287766');
       positions.set(p,i*3);colors.set([color.r,color.g,color.b],i*3);const hit={v,p,modelled:false};hits.push(hit);
-      if(m?.group){const q=m.model.q,S=q?qScale(map.getZoom()):1,parts=q?scaledParts(m,S):m.model.parts,facing=profile?profile.direction*(v.formationFacing||1):1,rail=s=>railHeight(path,s),ready=opacity>0&&profile&&h!==null&&(!terrainHeights()||path.elevation||path.level),
+      if(m?.group){const q=m.model.q,S=q?(m.model.sleigh?1:qScale(map.getZoom())):1,parts=q?scaledParts(m,S):m.model.parts,facing=profile?profile.direction*(v.formationFacing||1):1,rail=s=>railHeight(path,s),ready=opacity>0&&profile&&h!==null&&(!terrainHeights()||path.elevation||path.level),
           poses=ready?formationPoses(path,profile.s,facing,parts,rail)||(q?formationPoses(path,clampAnchor(profile.s,m.model.lengthM*S/2,path.length),facing,parts,rail):null):null;m.group.visible=!!poses;
         if(poses){const displayScale=m.displayScale??1;if(q)placeInLane(m,v,poses,S,coord,now,h);
           // 「透視顯示」切到實體時,地下列車改用實色車體:仍留在地下圖層,與地面列車的前後關係不變,只是不再半透明。
@@ -452,9 +470,13 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
           m.cars.forEach((car,k)=>{const part=parts[k],pose=poses[k],r=ml.MercatorCoordinate.fromLngLat(pose.coordinate).meterInMercatorCoordinateUnits()/unit;pose.underground=isUnderground(path,pose.s);
             const direction=profile.direction*(v.formationFacing||1)*(part.flip?-1:1),half=part.bodyLengthM/2;
             pose.light={night:nightAmount(globalThis.railIslandSunlight?.current),tunnel:[-half,0,half].map(d=>tunnelAmount(path,pose.s+d*direction))};const mesh=car.children[0];mesh.userData.trainLight=pose.light;mesh.userData.displayOpacity=opacity;mesh.userData.trainTranslucent=pose.translucent=pose.underground&&inspection;mesh.material=opacity<1?fadingMaterial:pose.translucent?undergroundMaterial:material;mesh.layers.set(pose.underground?1:0);if(opacity===1)mesh.layers.enable(2);car.position.set(...world(pose.coordinate,pose.height));car.scale.set(r*S,r*S*displayScale,r*S);if(q){(car.userData.qBase||=new THREE.Vector3()).copy(car.position);car.userData.qRatio=r;car.userData.qUnder=pose.underground;}car.rotation.set(0,part.flip?pose.pitch:-pose.pitch,pose.angle+(part.flip?Math.PI:0),'ZYX');});
+          if(m.legs)sleighLegs(m.legs,m.cars[0].children[0],v.sleighMoving,now);
           for(const lamp of m.lightPoints){const pose=poses[lamp.index],tail=lamp.side*(v.formationFacing||1)<0;lamp.points.userData.tail=tail;lamp.points.userData.lightStrength=Math.max(pose.light.night,...pose.light.tunnel)*(tail?.7:1)*opacity;lamp.points.visible=lamp.points.userData.lightStrength>.01;lamp.points.layers.set(pose.underground?1:0);}
+          // 換裝：只畫朝前那一端；在地下、淡入淡出中、縮放 16 以下（車寬不到 3 px）不畫。
+          const dress=!m.model.sleigh&&!!wornNow()?.train.has(vehicleOutfitSystem(v));if(dress&&!m.outfit)m.outfit=dressModel(m);else if(!dress&&m.outfit){for(const o of m.outfit)o.mesh.removeFromParent();m.outfit=null;}
+          if(m.outfit)for(const o of m.outfit)o.mesh.visible=opacity===1&&o.side*(v.formationFacing||1)>0&&!poses[o.index].underground&&map.getZoom()>=16;
           // 洞外、近景才畫地面柔光。沿真正股道取樣，高架只照亮橋面寬度，平面段延伸到兩旁。
-          if(map.getZoom()>=16&&S<1.5&&(beams.length<beamLimit||v.followed)){
+          if(map.getZoom()>=16&&S<1.5&&!m.model.sleigh&&(beams.length<beamLimit||v.followed)){
             const beamStart=performance.now(),forward=(v.formationFacing||1)>0,index=forward?0:poses.length-1,pose=poses[index],direction=profile.direction;
             if(!pose.underground&&pose.light.night>.05){const leadS=pose.s+direction*parts[index].bodyLengthM/2,rows=[];
               for(let i=0;i<=6;i++){const d=3+i*5,s=leadS+direction*d;if(s<0||s>path.length||isUnderground(path,s))break;
@@ -469,7 +491,7 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
             }
             beamMs+=performance.now()-beamStart;
           }
-          stats.undergroundModels+=poses.some(p=>p.underground)?1:0;hit.modelled=true;positions[i*3+2]=-1e7;stats.models++;stats.poseSamples.push({id:v.id,coordinate:coord,displayHeightM:h,railElevationM:null,level:profile.path.level?.(profile.s)||null,underground:poses.some(p=>p.underground),angle:poses[0].angle,displayScale,lengthScale:1,lengthM:m.model.lengthM,carCount:m.cars.length,formationQuality:m.model.quality,formationMode,modelId:m.model.id,actualCarCount:m.model.actualCarCount,countBasis:m.model.countBasis,lengthKnown:m.model.lengthKnown,caption:m.model.caption,label:v.publicLabel,cars:poses});
+          stats.undergroundModels+=poses.some(p=>p.underground)?1:0;hit.modelled=true;positions[i*3+2]=-1e7;stats.models++;stats.poseSamples.push({id:v.id,legFrame:m.legs?m.legs.frame:undefined,coordinate:coord,displayHeightM:h,railElevationM:null,level:profile.path.level?.(profile.s)||null,underground:poses.some(p=>p.underground),angle:poses[0].angle,displayScale,lengthScale:1,lengthM:m.model.lengthM,carCount:m.cars.length,formationQuality:m.model.quality,formationMode,modelId:m.model.id,actualCarCount:m.model.actualCarCount,countBasis:m.model.countBasis,lengthKnown:m.model.lengthKnown,caption:m.model.caption,label:v.publicLabel,cars:poses});
           m.screenPose={p,color:v.color,displayOpacity:opacity,angle:poses[0].angle,ratio,sample:stats.poseSamples.at(-1),physical:!!v.route?.physical,ownTrain:!!v.ownTrain,haloOn:v.haloOn,haloSizeMul:v.haloSizeMul,plate:v.plate,systemId:v.systemId};
         }else stats.modelFallbacks.push({id:v.id,reason:!profile?'來源位置不在線形上':terrainState.terrain&&!profile.path.elevation?'缺少固定顯示高程':'編組超出已知線形端點'});
       }else if(v.followed&&!formationFor(v,fMode()))stats.modelFallbacks.push({id:v.id,reason:'車型或編組長度尚未確認'});
@@ -485,7 +507,7 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
     arrowPositions.set(arrowP);arrowColors.set(arrowC);arrowGeometry.attributes.position.needsUpdate=true;arrowGeometry.attributes.color.needsUpdate=true;arrowGeometry.setDrawRange(0,arrowP.length/3);stats.directionArrows=arrowP.length/9;
     pointGeometry.attributes.position.needsUpdate=true;pointGeometry.attributes.color.needsUpdate=true;pointGeometry.computeBoundingSphere();
     // 換車後釋放用不到的精修網格；保留小型快取，避免走遍全台後把整座車庫常駐 GPU。
-    if(cache.size>18&&![...models.values()].some(m=>m.loading)){const used=new Set([...models.values()].flatMap(m=>m.model?.parts.map(p=>p.mesh)||[]));for(const [id,g]of cache){if(cache.size<=18)break;if(!used.has(id)){g.dispose();cache.delete(id);}}}
+    if(cache.size>18&&![...models.values()].some(m=>m.loading)){const used=new Set([...models.values()].flatMap(m=>[...(m.model?.parts.map(p=>p.mesh)||[]),...(m.legs?.ids||[])]));for(const [id,g]of cache){if(cache.size<=18)break;if(!used.has(id)){g.dispose();cache.delete(id);}}}
     stats.appearance='blender-map-lod';stats.cachedMeshes=cache.size;
     syncAmbient(!!next.display?.ambient && next.display?.ambientStyle==='follow');map.triggerRepaint();
   }
@@ -595,7 +617,7 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
     if(map.getLayer('live-tunnel-apertures'))map.removeLayer('live-tunnel-apertures');
     if(vehicleLayer&&map.getLayer('live-vehicles-3d')===vehicleLayer)map.removeLayer('live-vehicles-3d');if(underlayLayer&&map.getLayer('live-vehicles-underlay')===underlayLayer)map.removeLayer('live-vehicles-underlay');
     if(undergroundLayer&&map.getLayer('live-underground-3d')===undergroundLayer)map.removeLayer('live-underground-3d');
-    clearLines();for(const m of models.values())if(m.group)scene.remove(m.group);models.clear();rails.destroy();undergroundRails.destroy();structures.destroy();apertures.destroy();headlightSpill.destroy();trainHalo.destroy();lamps.destroy();undergroundMaterial.dispose();behindMaterial.dispose();fadingMaterial.dispose();vehicleDepthMaterial.dispose();for(const g of cache.values())g.dispose();material.dispose();pointGeometry.dispose();pointMaterial.dispose();pointTexture.dispose();arrowGeometry.dispose();arrowMaterial.dispose();webgl?.dispose();}
+    clearLines();for(const m of models.values())if(m.group)scene.remove(m.group);models.clear();rails.destroy();undergroundRails.destroy();structures.destroy();apertures.destroy();headlightSpill.destroy();trainHalo.destroy();lamps.destroy();undergroundMaterial.dispose();behindMaterial.dispose();fadingMaterial.dispose();vehicleDepthMaterial.dispose();for(const g of cache.values())g.dispose();material.dispose();outfit.dispose();pointGeometry.dispose();pointMaterial.dispose();pointTexture.dispose();arrowGeometry.dispose();arrowMaterial.dispose();webgl?.dispose();}
   const mapListeners=[];const listenMap=(type,handler)=>{map.on(type,handler);mapListeners.push([type,handler]);};
   try{
     if(!map.getSource('terrain'))map.addSource('terrain',{type:'raster-dem',tiles:['island-dem://{z}/{x}/{y}'],minzoom:0,maxzoom:12,tileSize:512,encoding:'terrarium',attribution:'<a href="https://mapterhorn.com/attribution/" target="_blank" rel="noopener">© Mapterhorn · 內政部 20m DTM</a>'});
@@ -612,7 +634,7 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
         // DEM 在 MapLibre 本幀準備完成後才同步橋墩與車體，避免沿用前一幀地表。
         if(terrainRefreshPending&&terrainState.terrain&&frame&&!engineGround()&&Number.isFinite(terrainSample(map.getCenter().toArray()))){if(demRebuildWanted()){dirty=true;lastBuild=-Infinity;update(frame);}if(map.isSourceLoaded('terrain'))terrainRefreshPending=false;}
         alignPierGround();
-        const night=nightAmount(globalThis.railIslandSunlight?.current);ambientLight.intensity=1.9*(1-night*.7);sun.intensity=2*(1-night*.94);camera.projectionMatrix.copy(projection.fromArray(args.defaultProjectionData.mainMatrix).multiply(transform));deepenFar(deepProjection.copy(camera.projectionMatrix));updateModelScales();trainHalo.update(models,(c,h,deep)=>project(world(c,h),deep),viewW,viewH,frame?.display);structures.setVisible(map.getZoom()>=14&&!engineGround());rails.setFade(map.railIslandDistanceFade);undergroundRails.setFade(map.railIslandDistanceFade);rails.render(viewW,viewH,routeWidth(map.getZoom()),!engineGround()&&(terrainState.terrain||(map.getZoom()>=14&&frame?.routes.some(r=>r.physical||r.drawingRanges))),frame?.display?.dark,camera.projectionMatrix);webgl.resetState();camera.layers.enable(3);webgl.render(scene,camera);camera.layers.disable(3);stats.frames++;
+        const night=nightAmount(globalThis.railIslandSunlight?.current);outfit.update(night);ambientLight.intensity=1.9*(1-night*.7);sun.intensity=2*(1-night*.94);camera.projectionMatrix.copy(projection.fromArray(args.defaultProjectionData.mainMatrix).multiply(transform));deepenFar(deepProjection.copy(camera.projectionMatrix));updateModelScales();trainHalo.update(models,(c,h,deep)=>project(world(c,h),deep),viewW,viewH,frame?.display);structures.setVisible(map.getZoom()>=14&&!engineGround());rails.setFade(map.railIslandDistanceFade);undergroundRails.setFade(map.railIslandDistanceFade);rails.render(viewW,viewH,routeWidth(map.getZoom()),!engineGround()&&(terrainState.terrain||(map.getZoom()>=14&&frame?.routes.some(r=>r.physical||r.drawingRanges))),frame?.display?.dark,camera.projectionMatrix);webgl.resetState();camera.layers.enable(3);webgl.render(scene,camera);camera.layers.disable(3);stats.frames++;
         const lead=models.get(frame?.selectedVehicleId)?.cars?.[0],pad=map.getPadding();
         stats.headLockErrorPx=frame?.headLocked&&lead?Math.hypot(project(lead.position.toArray()).x-(viewW+pad.left-pad.right)/2,project(lead.position.toArray()).y-(viewH+pad.top-pad.bottom)/2):null;
       }});vehicleLayer=map.getLayer('live-vehicles-3d');
@@ -628,7 +650,7 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
       rails.render(viewW,viewH,0,false);webgl.resetState();webgl.render(scene,camera);
     }},'building-3d');underlayLayer=map.getLayer('live-vehicles-underlay');
     // 衛星底圖沒有 openmaptiles / building-3d，獨立 Blender 模型仍需建立。
-    {stationLayer=await createStationLayer(map,()=>terrainState,()=>{}, {maplibre:ml,clearance});assertCurrent();map.addLayer(stationLayer);for(const e of stationLayer.failures)report(e.message);}
+    {stationLayer=await createStationLayer(map,()=>terrainState,()=>{}, {maplibre:ml,clearance,stationOutfits:()=>wornNow()?.station||null});assertCurrent();map.addLayer(stationLayer);for(const e of stationLayer.failures)report(e.message);}
     map.addLayer({id:'live-underground-3d',type:'custom',renderingMode:'3d',render(gl,args){
       if(!stats.undergroundModels&&!stats.undergroundRailSegments)return;
       // 地下這一趟用往下延伸的遠裁切面（見 deepenFar），畫完還原成主畫面的投影。遠處淡出跟地面上的路線同一組（新地景才有，見 landscape-web/site.js）。

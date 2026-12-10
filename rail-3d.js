@@ -103,6 +103,20 @@
           chainageM:pos.physical?pos.chainageM:Number.isFinite(g?.d)?g.d*1000:null,railDirection:pos.physical?pos.railDirection:null,formationFacing:pos.formationFacing||1,
           sourceKind:'timetable',direction:g?.dir??null,followed},{tr});
       }
+      // 聖誕老人雪橇（季節彩蛋，index.html xmasSleighSync）：條件同 2D（台鐵頁籤或正在跟著它）。
+      // sleighMoving＝麋鹿腳要不要跑：時鐘在走、而且不是停在站上（起站等發車那段是 dwell）。
+      if(!skipVehicles)for(const tr of state.xmasSleigh?.recs||[]){
+        const followed=state.followTrain===tr;
+        if(!followed&&!ownTrainOnTab('tra_sched'))continue;
+        const pos=trainPos(tr,state.simSec);if(!pos)continue;
+        const g=trainSeg(tr,state.simSec);
+        const route=pos.physical?pos.route:g?.ln?lineRecord(g.ln,tr.sys):null;
+        const id=['xmas-sleigh',tr.train].join(':');
+        add(id,pos,{systemId:tr.sys,routeId:route?.routeId||null,route,color:tr.color,publicLabel:t(tr.label),typeName:tr.typeName,carName:'',
+          xmasSleigh:true,sleighMoving:!!(state.playing&&g&&!g.dwell),
+          chainageM:pos.physical?pos.chainageM:Number.isFinite(g?.d)?g.d*1000:null,railDirection:pos.physical?pos.railDirection:null,formationFacing:pos.formationFacing||1,
+          sourceKind:'timetable',direction:g?.dir??null,followed},{tr});
+      }
     }
     for(const ln of pools){
       if(state.mode!=='sched'&&!state.visible.has(ln.id))continue;

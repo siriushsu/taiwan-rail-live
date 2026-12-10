@@ -135,6 +135,9 @@
     "sa32820": 8000,
     "shinkansen0": 8000,
     "shinkansen0-mid": 8000,
-    "ck101": 8000
+    "ck101": 8000,
+    "xmas-emu3000": 8000,
+    "xmas-emu3000-mid": 8000,
+    "xmas-emu3000-tail": 8000
   }
 }

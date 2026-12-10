@@ -107,7 +107,11 @@ for (const eng of ENGINES) {
     // 期望值一律從這個【規定值】推導，不讀 TRA_MOTION_PROFILE（判準非同源；同源時「相等」是零資訊）。
     const MIN_RATE = 0.25;                // 誤點加大時有效時間仍前進的倍率
     const RISE_STEP = STEP * (1 - MIN_RATE); // 偏移量每步該長多少：adv×(1−minRate)=1.5 秒
-    const FULL = DELAY_MIN * 60;          // 600 秒＝滿載誤點
+    // 2026-12-10 誤點車更準:區間車／區間快(PERF 掛 cal 的車)官方誤點 >0 時 target 多補 CAL_UNDER 秒(官方誤點偏少的錄程校正)。
+    // 補多少是規定值,寫死在這裡、不讀 TRA_CAL_EMU(判準非同源);只有「哪班車掛了校正」問產品。
+    const CAL_UNDER = 29;
+    const underOf = t => (resolvePerf(t).cal ? CAL_UNDER : 0);
+    const fullOf = t => DELAY_MIN * 60 + underOf(t);   // 600 秒＝滿載誤點(區間車 629)
     const out = { rateBad: [], pausedBad: [], capBad: [], jumpBad: [], shiftJumpBad: [], heldJump: [],
       riseBad: [], riseSeen: 0, heldN: 0, samples: 0, fell: 0, onTimeEntry: null, onTimeVal: null, b2N: 0, posPairs: 0 };
 
@@ -143,7 +147,7 @@ for (const eng of ENGINES) {
       use.forEach((t, j) => {
         const d = nowRise[j] - prevRise[j];
         // 只看兩端都還沒貼到 target 的步：貼到 600 的那一步被 Math.min 夾成部分上升，不是速率樣本
-        if (prevRise[j] < FULL - 1e-6 && nowRise[j] < FULL - 1e-6 && d > 1e-9) {
+        if (prevRise[j] < fullOf(t) - 1e-6 && nowRise[j] < fullOf(t) - 1e-6 && d > 1e-9) {
           out.riseSeen++;
           if (Math.abs(d - RISE_STEP) > 1e-6) out.riseBad.push({ train: String(t.train), d: +d.toFixed(6), want: RISE_STEP });
         }
@@ -251,12 +255,12 @@ for (const eng of ENGINES) {
     out.g = { sinceGateMs: performance.now() - _traGateEp.at, creationSnap: [], jumpSnap: [], smallRise: [], creationFreeze: [], moved: 0, posN: 0, nA: freshA.length, nB: freshB.length, n2: g2.length };
     // G1 首見即 10 分：第一次查詢就等於 target（不從 0 開始凍結爬 10 分鐘）
     freshA.forEach(t => state.live.map.set(String(t.train), DELAY_MIN));
-    freshA.forEach(t => { const v = liveDelaySec(t); if (Math.abs(v - DELAY_MIN * 60) > 1e-6) out.g.creationSnap.push({ train: String(t.train), v: +v.toFixed(3) }); });
+    freshA.forEach(t => { const v = liveDelaySec(t); if (Math.abs(v - (DELAY_MIN * 60 + underOf(t))) > 1e-6) out.g.creationSnap.push({ train: String(t.train), v: +v.toFixed(3) }); });
     // G2 既有 entry 一次拉到 20 分（增量 ≥ SNAP_SEC）：下一次查詢即等於新 target，且車在地圖上真的換了位置
     const posPre = g2.map(t => trainPos(t, state.simSec));
     g2.forEach(t => state.live.map.set(String(t.train), DELAY_MIN * 2));
     g2.forEach((t, i) => {
-      const v = liveDelaySec(t); if (Math.abs(v - DELAY_MIN * 120) > 1e-6) out.g.jumpSnap.push({ train: String(t.train), v: +v.toFixed(3) });
+      const v = liveDelaySec(t); if (Math.abs(v - (DELAY_MIN * 120 + underOf(t))) > 1e-6) out.g.jumpSnap.push({ train: String(t.train), v: +v.toFixed(3) });
       const p = trainPos(t, state.simSec); if (posPre[i] && p) { out.g.posN++; if (haversineKm(posPre[i], p) * 1000 > 1) out.g.moved++; }
     });
     // G3 既有 entry 再 +4 分（< SNAP_SEC）：不准跳到 target——一步後偏移量只長 RISE_STEP（列車仍在慢速前進）

@@ -539,7 +539,8 @@ await attempt('B7', async () => {
 // ═══ C：開賣期間 ═════════════════════════════════════════════════════════════
 await attempt('C1', async () => {
   const A = 'dev-c1-0000001', B = 'dev-c1-0000002';
-  const rules = withChips({ scenes: [...new Set([...RULES.chips.scenes, 'spring-2027'])] });   // 正式規則檔這一發已列 spring-2027；沒列也照樣測
+  // 正式規則檔這一發已列 spring-2027；沒列也照樣測。sale 只留春節這一項（正式規則檔的其他限定品會變，C1b 比的是整個 sale 欄）
+  const rules = withChips({ scenes: [...new Set([...RULES.chips.scenes, 'spring-2027'])], sale: { 'spring-2027': RULES.chips.sale['spring-2027'] } });
   const w = world({ rules, seed: points(A, 1000) + points(B, 1000) });
   const before = await w.redeem({ actor: A, scene: 'spring-2027', requestId: rid() });
   ok('C1a 1/5 換春節場景（1/20 開賣）：409 not_on_sale { from 2027-01-20, to 2027-02-14 }、沒扣點',

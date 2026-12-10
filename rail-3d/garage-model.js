@@ -2,9 +2,10 @@
 import * as THREE from './vendor/three.module.js';
 import {createDoorControl} from './garage-doors.js';
 import {buildGarageParts,createPantograph} from './garage-parts.js';
+import {festoonChannel} from './garage-festoon.js';
 const base=new URL('./assets/garage-blender-v1/',import.meta.url),mapBase=new URL('./assets/blender-map-v1/',import.meta.url);
 // 這些中間車已有車庫等級的 Blender 資產（門、集電弓），不再借用地圖 LOD。
-const GARAGE_OWN=new Set(['emu3000-mid']);
+const GARAGE_OWN=new Set(['emu3000-mid','xmas-emu3000-mid']);
 async function json(url,signal){const r=await fetch(url,{signal});if(!r.ok)throw Error('model metadata');return r.json();}
 async function checked(url,signal,bytes,sha,gzip=false){
  const r=await fetch(url,{signal});if(!r.ok)throw Error('model mesh');let b=await r.arrayBuffer();
@@ -59,6 +60,8 @@ export async function loadGarageModel(id,signal,mapMeta,reference){
     const name=g.name.startsWith('railLight:')?g.name.slice(g.name.lastIndexOf(':')+1):g.name;
     geometry.addGroup(g.start,g.count,i);materials.push(new THREE.MeshPhysicalMaterial({name,color:new THREE.Color(...g.color),metalness:g.metalness,roughness:g.roughness,clearcoat:g.clearcoat,side:THREE.DoubleSide}));
     materials[i].userData.railLightingRole=g.lightingRole||null;
+    // 燈串（garage-festoon.js）：自發光用燈泡自己的顏色，亮度每幀由 lightFestoon 寫；沒入庫的灰階材質不帶標記、不亮。
+    const festoon=festoonChannel(name);if(festoon>=0){materials[i].emissive.setRGB(...g.color);materials[i].emissiveIntensity=0;materials[i].userData.festoon=festoon;}
     const l=flat(.2126*g.color[0]+.7152*g.color[1]+.0722*g.color[2]);lockedMaterials.push(grey(new THREE.MeshPhysicalMaterial({name:name+':locked',color:new THREE.Color(l,l,l),roughness:.9,side:THREE.DoubleSide})));
    }
   }

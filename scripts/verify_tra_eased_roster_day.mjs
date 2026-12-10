@@ -82,7 +82,7 @@ for (const eng of ENGINES) {
       return liveDelaySec(A);
     };
 
-    const out = { day0, trainA: String(A.train), trainB: String(other.train), p0 };
+    const out = { day0, trainA: String(A.train), trainB: String(other.train), p0, calA: !!resolvePerf(A).cal };
     // 名冊日是不是真的由出貨路徑標上去的(而不是只有本腳本自己在戳):全台鐵車逐台比對。
     const tra = state.trains.filter(t => t.sys === 'tra_sched');
     out.stamped = tra.filter(t => t._rday === day0).length;
@@ -117,8 +117,10 @@ for (const eng of ENGINES) {
 
   if (r.err) { check(`[${eng}] 佈題`, false, r.err); await browser.close(); continue; }
 
-  check(`[${eng}] 佈題:閘門開、漸變條目確實帶滿 600 秒`,
-    r.gateOn === true && Math.abs(r.primed - 600) < 1 && Math.abs(r.primed2 - 600) < 1 && Math.abs(r.primed3 - 600) < 1,
+  // 2026-12-10 誤點車更準:區間車／區間快官方誤點 >0 時 target 多補 29 秒。補多少寫死在這裡、不讀 TRA_CAL_EMU(判準非同源)。
+  const FULL_A = 600 + (r.calA ? 29 : 0);
+  check(`[${eng}] 佈題:閘門開、漸變條目確實帶滿 ${FULL_A} 秒`,
+    r.gateOn === true && Math.abs(r.primed - FULL_A) < 1 && Math.abs(r.primed2 - FULL_A) < 1 && Math.abs(r.primed3 - FULL_A) < 1,
     `營運日=${r.day0}、受測車 ${r.trainA}／對照車 ${r.trainB}、三次 prime=${r.primed}/${r.primed2}/${r.primed3} 秒`);
   // 這一條把「本腳本戳的 _rday」接回出貨路徑:名冊日必須是 applySchedSystems 真的標上去的,
   // 否則 ①②③ 全部只是在測我自己捏出來的欄位(judgment 心得 29:判準不得與實作同源)。
@@ -128,8 +130,8 @@ for (const eng of ENGINES) {
     `換日後 liveDelaySec=${r.crossDay.toFixed(1)} 秒(應為 0)`);
   check(`[${eng}] ①' 端到端:換營運日後畫面位置＝純表定位置`, r.crossDayMetres != null && r.crossDayMetres < 5,
     r.crossDayMetres == null ? '取不到位置(車不在跑?)' : `trainPos 與 trainPosAt 相距 ${r.crossDayMetres.toFixed(1)} 公尺(容忍 5)`);
-  check(`[${eng}] ② 反向對照:同營運日的同號車必須繼承`, Math.abs(r.sameDay - 600) < 30,
-    `同日再問 liveDelaySec=${r.sameDay.toFixed(1)} 秒(應仍約 600 ⇒ 修法沒有把「同一台車的連續性」一起砍掉)`);
+  check(`[${eng}] ② 反向對照:同營運日的同號車必須繼承`, Math.abs(r.sameDay - FULL_A) < 30,
+    `同日再問 liveDelaySec=${r.sameDay.toFixed(1)} 秒(應仍約 ${FULL_A} ⇒ 修法沒有把「同一台車的連續性」一起砍掉)`);
   check(`[${eng}] ③ 同營運日的不同車次不得繼承`, Math.abs(r.otherTrain) < 1,
     `對照車 ${r.trainB} 的 liveDelaySec=${r.otherTrain.toFixed(1)} 秒(應為 0)`);
 

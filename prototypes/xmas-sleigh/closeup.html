@@ -1,0 +1,41 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>雪橇近景</title>
+<style>html,body{margin:0;background:#dfe8df}canvas{display:block}</style>
+<!-- 車庫式近景：用地圖列車同一支 shader（wenhu.js）與 assembleFormation 擺法，旁邊股道停一節 EMU3000 頭車當比例尺。
+     ?v=a|b|c　&view=front|side|top　&night=1 夜景（同地圖 installTrainLighting，提燈玻璃會亮）。 -->
+<script type="module">
+import * as THREE from '../../rail-3d/vendor/three.module.js';
+import {createWenhuGeometry,createWenhuMaterial} from '../../rail-3d/assets/wenhu-v1/wenhu.js';
+import {installTrainLighting,prepareWindowLighting} from '../../rail-3d/integration/train-lighting.js';
+import {assembleFormation} from '../../rail-3d/integration/formations.js';
+const q = new URLSearchParams(location.search),V = q.get('v') || 'a',VIEW = q.get('view') || 'front',NIGHT = q.get('night') === '1',W = +(q.get('w') || 900),H = +(q.get('h') || 620);
+const frag = await (await fetch('out/fragment.json',{cache:'no-store'})).json(),main = await (await fetch('../../rail-3d/assets/blender-map-v1/manifest.json')).json();
+const catalog = {models:{...main.models,...frag.models},meshes:{...main.meshes,...frag.meshes}};
+const renderer = new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(2);renderer.setSize(W,H);document.body.append(renderer.domElement);
+renderer.setClearColor(NIGHT ? 0x1b2433 : 0xdfe8df);
+const scene = new THREE.Scene(),camera = new THREE.PerspectiveCamera(30,W / H,.1,500);camera.up.set(0,0,1);
+const material = createWenhuMaterial(THREE);if (NIGHT) installTrainLighting(material,THREE);
+async function geo(id,root) {const meta = catalog.meshes[id],b = await (await fetch(root + meta.file,{cache:'no-store'})).arrayBuffer(),dv = new DataView(b),data = new Float32Array(b.byteLength / 4);for (let i = 0;i < data.length;i++) data[i] = dv.getFloat32(i * 4,true);const g = createWenhuGeometry(THREE,{data});prepareWindowLighting(g,THREE);return g;}
+async function place(modelId,spec,y,root) {
+ const model = assembleFormation(spec,catalog),group = new THREE.Group();group.position.y = y;scene.add(group);
+ for (const part of model.parts) {const meta = catalog.meshes[part.mesh],g = await geo(part.mesh,root),mesh = new THREE.Mesh(g,material),car = new THREE.Group();
+  const sx = part.bodyLengthM / (meta.max[0] - meta.min[0]),sy = model.widthM / (meta.max[1] - meta.min[1]);mesh.scale.set(sx,sy,sy);mesh.position.set(-(meta.min[0] + meta.max[0]) / 2 * sx + part.bodyShiftM * (part.flip ? -1 : 1),0,-part.groundAnchorZ * sy);
+  if (NIGHT) mesh.onBeforeRender = (_r,_s,cam) => {const u = material.uniforms;u.trainNight.value = 1;u.trainOpacity.value = 1;u.trainTunnel.value.set(0,0,0);g.computeBoundingBox();u.trainBounds.value.set(g.boundingBox.min.x,g.boundingBox.max.x);material.uniformsNeedUpdate = true;};
+  car.add(mesh);car.position.x = part.offsetM;if (part.flip) car.rotation.z = Math.PI;group.add(car);}
+ return model;
+}
+const f = frag.formations['xmas-sleigh-' + V],spec = {id:'xmas-sleigh-' + V,lengths:f.lengths,widthM:f.widthM,countBasis:'standard',lengthKnown:true};
+const sl = await place(spec.id,spec,0,'out/');
+// 比例尺：隔壁股道一節 EMU3000 頭車（21.35 m）
+await place('emu3000',{id:'emu3000',lengths:[21.35],widthM:2.91},-4.6,'../../rail-3d/assets/blender-map-v1/');
+// 地面、道碴、鐵軌
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(200,80),new THREE.MeshBasicMaterial({color:NIGHT ? 0x2a3328 : 0xb9c7a8}));ground.position.z = -.02;scene.add(ground);
+for (const y0 of [0,-4.6]) {const bal = new THREE.Mesh(new THREE.PlaneGeometry(200,3.2),new THREE.MeshBasicMaterial({color:NIGHT ? 0x3b3a38 : 0x9a948a}));bal.position.set(0,y0,-.01);scene.add(bal);
+ for (const s of [-1,1]) {const r = new THREE.Mesh(new THREE.BoxGeometry(200,.08,.12),new THREE.MeshBasicMaterial({color:0x6d6a66}));r.position.set(0,y0 + s * .53,.0);scene.add(r);}}
+const len = sl.lengthM,front = sl.parts[0].offsetM + sl.parts[0].lengthM / 2;
+if (VIEW === 'front') {camera.position.set(front + 13,13,7.5);camera.lookAt(front - len * .45,0,2.2);}
+else if (VIEW === 'side') {camera.position.set(front - len / 2,26,6);camera.lookAt(front - len / 2,-1.5,2);}
+else {camera.position.set(front - len / 2 + 6,10,34);camera.lookAt(front - len / 2,-1.5,1);}
+renderer.render(scene,camera);document.title = 'ready';window.__ready = true;
+</script>

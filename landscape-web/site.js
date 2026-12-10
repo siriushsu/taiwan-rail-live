@@ -9,6 +9,7 @@
 // 已知限制：兩張畫布不共用深度，MapLibre 的列車一律蓋在地景上面（建物擋不住列車）。
 import { createFollowRain } from './follow-rain.mjs';
 import { createRegionalPlaces } from './regional-places.mjs';
+import { createLandscapeXmas } from './xmas-stations.mjs';
 import { toTM2, fromTM2 } from './engine/proj/tm2.mjs';
 
 const LAYER_ID = 'landscape-web', OCC_ID = 'landscape-web-occluder', OCC_AFTER = 'live-vehicles-3d';
@@ -184,7 +185,7 @@ export function attach(map, { opening, tilesBase, hour, date, weather, params: e
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   }
 
-  let rain, regional;
+  let rain, regional, xmas;
   const els = new Map();
   const params = new URLSearchParams({ fixed: '1', adapt: '0', ...extra });
   globalThis.__LANDSCAPE_HOST__ = {
@@ -203,6 +204,7 @@ export function attach(map, { opening, tilesBase, hour, date, weather, params: e
       }),()=>{ lastMinute = -1; }); // 雨雲變了：下一格照分鐘換了一樣重跑 setTime，engine 會照當下天空重產環境貼圖
       // 地景圖磚外的廟、校舍、場館改畫進地景場景（吃得到霧與日夜光），蓋好了就請 engine 重畫一格
       regional = createRegionalPlaces(map, { api: a, groundLL, onChange: () => { drawnMatrix = null; invalidateOpeningFrame(); }, context: () => regionalContext && !regionalLand, buildings3d });
+      xmas = createLandscapeXmas(a, { data: params.get('data') });   // 聖誕換裝車站（兌換品）：站前的樹與正面花圈（data＝圖磚網址，樹要避開圖磚裡的建物）
     },
     drawWeather: fn => rain.draw(fn),
   };
@@ -630,6 +632,7 @@ export function attach(map, { opening, tilesBase, hour, date, weather, params: e
       pendingBefore > 0 && !tilesSettled(t0) && t0 - activeSince < REVEAL_MAX_MS;
     // 真正交接的第一格就把原來由地景畫的區域站體與建物畫在完整場景內。
     regional.frame((revealed || prepaint || prime || (holdLateScene && !keepBasemap && !behindBasemap)) && !regionalLand);
+    if (xmas.frame(revealed)) { drawnMatrix = null; map.triggerRepaint(); }
     const prepared = api.frame(t0, still && !probing && !prepaint && !prime, warming || behindBasemap, movieCoversMap && !warming && !prepaint && !prime);
     if (prime && prepared !== false && prepared !== 'warmBloom') {
       primedLandscape = true;

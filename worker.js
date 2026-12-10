@@ -35,7 +35,7 @@ import {
 import { twDayStr, nextHolidaySpan, weekendBody } from './scripts/weekend_core.mjs';
 import { replayBuildNet, replayDay } from './scripts/delay_replay.mjs';
 import { tripPoints, priceOfNth, canRedeem, taipeiDay, cloudRideCounts, itemPrice, canCollect, stampsOn, stampsView, canClaimSet, STAMP_ID_RE,
-  GARAGE_ITEM_ID_RE, saleRule, saleCheck, saleView, passItemRule, PASS_ITEM_ID_RE, wishRule, wishRoundAt, wishTally, WISH_ROUND_ID_RE, WISH_CAND_ID_RE } from './scripts/bounty_chips_core.mjs';
+  TRAIN_ITEM_ID_RE, saleRule, saleCheck, saleView, passItemRule, PASS_ITEM_ID_RE, wishRule, wishRoundAt, wishTally, WISH_ROUND_ID_RE, WISH_CAND_ID_RE } from './scripts/bounty_chips_core.mjs';
 
 // Cloudflare Worker 入口:靜態資產(assets binding)+ /api/tra-live 台鐵即時動態代理
 // + /api/tra-alert 台鐵營運通阻公告 + /api/thsr-alert 高鐵營運狀態公告(颱風停駛等)
@@ -7451,7 +7451,7 @@ const APP_ORIGINS = new Set(['capacitor://localhost', 'https://localhost']);
 // 不可以改成「全部放行」——擋掉的是「隨手對唯讀端點打 POST」這類探測,而那正是最便宜的防線。
 // ⚠️ 這道門的粒度是「路徑」不是「方法」：列進來等於該路徑的所有非 GET 方法都到得了處理函式。
 // /api/pass-admin 正是需要這樣（POST 匯入、DELETE 清批），它自己在函式內分派方法、未知的回 405。
-const API_POST_ALLOWED = new Set(['/api/account-delete', '/api/bounty-claim', '/api/bounty-submit', '/api/bounty-merge', '/api/garage-redeem', '/api/garage-collect', '/api/stamp-claim', '/api/cloud-ride', '/api/revenuecat-webhook', '/api/la/bind', '/api/la/unbind', '/api/metro-wait/bind', '/api/metro-wait/unbind', '/api/tra-wait/bind', '/api/tra-wait/unbind', '/api/trackside/bind', '/api/trackside/unbind', '/api/pass-claim', '/api/pass-admin', '/api/journey-share', '/api/push/register', '/api/push/unregister', '/api/rail-push/decide', '/api/pass-monthly', '/api/pass-redeem', '/api/wish-vote', '/api/trip-ask', '/api/trip-ask/explain']);
+const API_POST_ALLOWED = new Set(['/api/account-delete', '/api/bounty-claim', '/api/bounty-submit', '/api/bounty-merge', '/api/garage-redeem', '/api/garage-collect', '/api/stamp-claim', '/api/cloud-ride', '/api/revenuecat-webhook', '/api/la/bind', '/api/la/unbind', '/api/metro-wait/bind', '/api/metro-wait/unbind', '/api/tra-wait/bind', '/api/tra-wait/unbind', '/api/trackside/bind', '/api/trackside/unbind', '/api/pass-claim', '/api/pass-admin', '/api/journey-share', '/api/push/register', '/api/push/unregister', '/api/rail-push/decide', '/api/pass-monthly', '/api/pass-redeem', '/api/wish-vote', '/api/trip-ask', '/api/trip-ask/explain', '/api/crowd-event']);
 // /api 端點白名單——只給流量埋點的 blob 用(不是路由閘門,路由在 fetch 裡)。不在名單內一律記成
 // 'other',否則隨便打 /api/<亂數> 就能把 blob 基數炸開。新增端點時要一起加進來。
 const API_ENDPOINTS = new Set([
@@ -7463,6 +7463,7 @@ const API_ENDPOINTS = new Set([
   'trackside/bind', 'trackside/unbind', 'push/register', 'push/unregister', 'rail-push/decide', 'weather',
   'pass-monthly', 'points-summary', 'pass-redeem', 'wish-vote',
   'trip-ask', 'trip-ask/explain', 'trip-ask/status',
+  'tra-crowd', 'crowd-event',
 ]);
 
 function addAppCors(headers, origin) {
@@ -8073,7 +8074,7 @@ const BOUNTY_REQUEST_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 // 每批獨立可驗，斷線／沒電時已經傳出去的不會丟，這是「部分覆蓋也計點」的前提（規格 §5）。
 // 身分：上傳是「賺」不是「花」（bountyIdentity 'earn'）。併過的裝置不帶 Bearer 照樣記進帳號；actor 自己就是 uid 時
 // 必須帶那個 uid 的 Bearer——沒帶 401 auth_required、帶了別人的 403 wrong_account、Bearer 驗不過 401 unauthorized。
-async function bountySubmit(request, env) {
+async function bountySubmit(request, env, ctx) {
   if (await rateLimited(env.BOUNTY_LIMITER, request, true)) return jsonRes({ error: 'rate_limited' }, 429, 'no-store');
   if (bountyWritesOff(env)) return jsonRes({ error: 'bounty_paused' }, 503, 'no-store');
   let b;
@@ -8159,11 +8160,366 @@ async function bountySubmit(request, env) {
       " VALUES (?,?,?,?,?,?,?,?,NULL,?,'pending',?)"
     ).bind(id, actor, String(b.sys), String(b.lnId), String(b.trainNo), dir, String(b.tripDate),
       payload, now, JSON.stringify(client)).run();
+    // 乘客回報誤點車位置：收件成功後順手把最後一個好點寫進即時表（crowdNoteSubmit）。丟背景、例外只記 log，
+    // 不影響這一批的回應，也不碰上面的錄程列與判定給點。
+    const crowdTask = crowdNoteSubmit(env, actor, b, samples, now).catch(e => console.error('[tra-crowd] 即時表寫入失敗:', (e && e.message) || String(e)));
+    if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(crowdTask);
     // 立刻回，前端當下蓋灰章（規格 §3：當下先蓋灰章，事後再驗證）
     return jsonRes(okBody(id), 200, 'no-store');
   } catch (e) {
     return jsonRes({ error: 'submit_failed' }, 503, 'no-store');
   }
+}
+
+// ── 乘客回報誤點車位置（2026-12-10）──────────────────────────────────────────────
+// 車上正在錄程的乘客，App 每 60 秒把一批沿線里程送進 /api/bounty-submit。收件成功後順手把「這一批最後一個好點」寫進即時表
+// tra_crowd_live（schema/0031），GET /api/tra-crowd 把最近 5 分鐘有點、通過合理性檢查的車給地圖，地圖改用乘客位置畫誤點車。
+// 介面（欄位、換算、用戶端怎麼用）：native 主樹 build/乘客回報誤點車位置_1210/介面草案.md；這一區是那份的伺服器實作。
+// 🔴 錄程入庫與 03:30 判定給點完全不動：即時表只在 INSERT 成功之後、丟 waitUntil 背景寫，失敗只記 log；合理性檢查只決定地圖用不用，不影響點數。
+// 🔴 回應不帶任何乘客 id：表裡的 rider 是 SHA-256(actor|營運日) 的前 16 字，只在伺服器內部用來分「同一位乘客」。
+const CROWD = {
+  ACC_MAX: 50,            // 精度 > 50 m 的點不用（隧道、地下段 GPS 凍住時 acc 常 ≥100）
+  FRESH_SEC: 180,         // 收件時最後一點離現在 ≤ 3 分才寫即時表
+  FUTURE_SEC: 60,         // 比現在晚超過 1 分的點（手機時鐘錯）不收
+  MAX_AGE: 300,           // /api/tra-crowd 只列最新一點 ≤ 300 秒的車
+  STILL_M: 50,            // 50 m 內算沒動
+  STILL_SEC: 120,         // 沒動超過 2 分、官方已報離開那一站 → 下車忘了停錄
+  STOP_V: 0.6,            // m/s；停站判定與 bench/crowd.mjs 同值
+  STATION_M: 400,         // 離本班停靠站 400 m 內算在站上
+  EARLY_SEC: 120,         // 比表定早 2 分以上 → 多半選錯車次
+  MISMATCH_MIN: 300,      // 跟官方差超過 max(5 分, 官方的一半) → 多半選錯車次
+  LATE_MAX: 3600,         // TDX 斷線時：晚超過 60 分 → 不收
+  BACK_M: 200,            // 比上一點倒退超過 200 m → 那一點丟掉
+  VMAX: 45,               // m/s（162 km/h）；台鐵最快 150 km/h，兩點相隔 ≥ 20 秒才比
+  ROUTE_M: 500,           // 點在這班車沿線站的里程範圍外超過 500 m → 那一點丟掉
+  MERGE_SEC: 90,          // 同一班多位乘客：90 秒內的點用 v×Δt 推到最新那一點的時刻取中位數
+  OFFICIAL_FRESH_MS: 600e3, // 官方資料（TrainLiveBoard UpdateTime）10 分內才算「TDX 沒斷」
+  CACHE_SEC: 15,          // 邊緣快取
+  WATCH_FLUSH_MS: 30e3,   // 「正在看」計數在 isolate 記憶體累加，最快 30 秒寫一次 D1
+  WATCH_MINUTES: 3,       // watch＝最近 3 個整分鐘桶裡最大的一桶
+};
+const crowdNorm = s => String(s == null ? '' : s).replace(/台/g, '臺').replace(/\s*[(（][^)）]*[)）]\s*$/, '').trim();
+const crowdNowMs = env => Number(env && env.BOUNTY_NOW) || Date.now();   // BOUNTY_NOW 是既有的測試鉤（正式環境沒設）
+// 營運日台北 00:00 的 epoch 秒
+const crowdDayBase = day => Date.parse(day + 'T00:00:00Z') / 1000 - 8 * 3600;
+
+async function crowdRider(actor, day) {
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(actor) + '|' + day)));
+  let s = '';
+  for (let i = 0; i < 8; i++) s += h[i].toString(16).padStart(2, '0');
+  return s;
+}
+
+// 寫即時表：每「營運日×車次×乘客」只留最新一點（WHERE excluded.t > 舊 t：晚到的舊批次不蓋新點）。
+// pd/pt＝上一點，只在同一條線時留（換線時里程不能比）。still_at：這一批從某一點起一直在 50 m 內，整批都沒動（?11=1）而且跟舊點也在 50 m 內時沿用舊的起點。
+// 🔴 UPDATE 的 SET 右邊讀的都是「改之前」的舊值（SQLite 語意），所以 pd = tra_crowd_live.d 拿到的是上一點不是這一點。
+// bad、first_at 不動：選錯車次、下車忘了停錄一旦判定，這一趟就不再給地圖。
+const CROWD_UPSERT =
+  'INSERT INTO tra_crowd_live (trip_date,train_no,rider,ln,d,t,v,acc,pd,pt,still_at,first_at,bad,bad_at)' +
+  ' VALUES (?1,?2,?3,?4,?5,?6,?7,?8,NULL,NULL,?9,?10,NULL,NULL)' +
+  ' ON CONFLICT(trip_date,train_no,rider) DO UPDATE SET' +
+  ' pd = CASE WHEN tra_crowd_live.ln = excluded.ln THEN tra_crowd_live.d END,' +
+  ' pt = CASE WHEN tra_crowd_live.ln = excluded.ln THEN tra_crowd_live.t END,' +
+  ' still_at = CASE WHEN ?11 = 1 AND tra_crowd_live.ln = excluded.ln AND abs(excluded.d - tra_crowd_live.d) <= ' + CROWD.STILL_M +
+  ' THEN tra_crowd_live.still_at ELSE excluded.still_at END,' +
+  ' ln = excluded.ln, d = excluded.d, t = excluded.t, v = excluded.v, acc = excluded.acc' +
+  ' WHERE excluded.t > tra_crowd_live.t';
+
+// bountySubmit 收件成功後呼叫。回傳沒寫的原因（測試用），寫了回 'ok'。只收台鐵：高鐵、林鐵不在這個功能裡。
+// 營運日收「台北今天」與「昨天」：跨午夜的車過了 00:00 營運日還是昨天；昨天的點能過 3 分鐘新鮮度，就一定是還在跑的跨午夜車。
+async function crowdNoteSubmit(env, actor, b, samples, nowMs) {
+  if (String(b.sys) !== 'tra_sched') return 'sys';
+  const today = isoFromDate(new Date(nowMs + 8 * 3600e3)), day = String(b.tripDate);
+  if (day !== today && day !== addDays(today, -1)) return 'date';
+  const good = samples.filter(s => s.acc != null && s.acc <= CROWD.ACC_MAX).sort((x, y) => x.t - y.t);
+  if (!good.length) return 'acc';
+  const base = crowdDayBase(day), last = good[good.length - 1], t = base + last.t, nowSec = Math.floor(nowMs / 1000);
+  if (nowSec - t > CROWD.FRESH_SEC || t - nowSec > CROWD.FUTURE_SEC) return 'stale';
+  let i = good.length - 1;
+  while (i > 0 && Math.abs(good[i - 1].d - last.d) <= CROWD.STILL_M) i--;
+  const rider = await crowdRider(actor, day);
+  await env.DELAY_DB.prepare(CROWD_UPSERT).bind(day, String(b.trainNo), rider, String(b.lnId), last.d, t,
+    last.v == null ? null : last.v, last.acc, base + good[i].t, t, i === 0 ? 1 : 0).run();
+  return 'ok';
+}
+
+// 班表：data/tra_widget_schedule.json（雲端搭乘已經在讀、cloudRideAsset 快取整份）。trains[i]＝[車次, 車種, [[站索引, 到站秒, 停站秒, 停靠旗標],…]]，
+// dates[日期]＝當天開行的 trains 索引；同車次不同日可能是不同版本，所以先照營運日找，檔內沒有那一天才退回同車次任一天。
+let crowdSchedIdx = null;
+function crowdTrainOf(S, day, no) {
+  if (!crowdSchedIdx || crowdSchedIdx.S !== S) {
+    const byDay = new Map(), byNo = new Map(), trains = (S && S.trains) || [];
+    for (const [d, idxs] of Object.entries((S && S.dates) || {})) for (const i of Array.isArray(idxs) ? idxs : []) if (trains[i]) byDay.set(d + '|' + trains[i][0], trains[i]);
+    for (const tr of trains) if (tr && !byNo.has(String(tr[0]))) byNo.set(String(tr[0]), tr);
+    crowdSchedIdx = { S, byDay, byNo, stops: new Map() };
+  }
+  const raw = crowdSchedIdx.byDay.get(day + '|' + no) || crowdSchedIdx.byNo.get(String(no));
+  if (!raw || !Array.isArray(raw[2])) return null;
+  let stops = crowdSchedIdx.stops.get(raw);
+  if (!stops) {
+    stops = raw[2].map(x => ({ name: crowdNorm(((S.stations || [])[x[0]] || [])[0]), arr: Number(x[1]), dep: Number(x[1]) + Number(x[2] || 0), stop: x[3] !== 0 }));
+    crowdSchedIdx.stops.set(raw, stops);
+  }
+  return { no: String(raw[0]), stops };
+}
+// 錄程線的站里程（公尺）：bounty_units.json 的 lines['tra_sched|<ln>'].stations，站名正規化（台→臺、去括號）。
+let crowdLineMem = null;
+function crowdLineOf(units, ln) {
+  if (!crowdLineMem || crowdLineMem.units !== units) crowdLineMem = { units, m: new Map() };
+  if (crowdLineMem.m.has(ln)) return crowdLineMem.m.get(ln);
+  const L = units && units.lines && units.lines['tra_sched|' + ln];
+  const list = L && Array.isArray(L.stations) ? L.stations.map(s => [crowdNorm(s.name), Math.round(Number(s.d) * 1000 * 10) / 10]).filter(x => x[0] && Number.isFinite(x[1])) : null;
+  const v = list && list.length ? { list, map: new Map(list) } : null;
+  crowdLineMem.m.set(ln, v);
+  return v;
+}
+// TDX StationID → 正規化站名
+let crowdStnMem = null;
+function crowdStnNameOf(info, id) {
+  if (!crowdStnMem || crowdStnMem.info !== info) {
+    const m = new Map();
+    for (const v of Object.values(info || {})) if (v && v.id != null) m.set(String(v.id), crowdNorm(v.name));
+    crowdStnMem = { info, m };
+  }
+  return crowdStnMem.m.get(String(id)) || null;
+}
+
+// 一位乘客的最新一點過合理性檢查（純函式，測試直接餵）。
+// row：即時表一列；train：crowdTrainOf 的結果；line：crowdLineOf 的結果；off：官方這班車 {delay 秒, sta 站名, status, atSec} 或 null（TDX 斷線、或官方名單沒有這班）。
+// 回 { ok:true, stopped, sta } ｜ { drop:原因 }（只丟這一點）｜ { bad:原因 }（這位乘客這一趟不再用，寫回表）。
+function crowdJudge(row, train, line, off) {
+  if (!train || !line) return { drop: 'route' };
+  const st = train.stops, K = [];
+  for (let i = 0; i < st.length; i++) { const m = line.map.get(st[i].name); if (m != null) K.push({ i, m }); }
+  if (K.length < 2) return { drop: 'route' };
+  // t 是 epoch 秒（跟 still_at、pt、官方 atSec 比）；班表的到離站是「營運日台北 00:00 起算的秒」，跟班表比要用 ts。
+  const d = Number(row.d), t = Number(row.t), ts = t - crowdDayBase(String(row.trip_date)), sgn = Math.sign(K[K.length - 1].m - K[0].m);
+  let lo = Infinity, hi = -Infinity;
+  for (const k of K) { if (k.m < lo) lo = k.m; if (k.m > hi) hi = k.m; }
+  if (!sgn || d < lo - CROWD.ROUTE_M || d > hi + CROWD.ROUTE_M) return { drop: 'route' };
+  if (row.pd != null && row.pt != null && t > Number(row.pt)) {
+    const dd = (d - Number(row.pd)) * sgn, dt = t - Number(row.pt);
+    if (dd < -CROWD.BACK_M) return { drop: 'back' };
+    if (dt >= 20 && Math.abs(d - Number(row.pd)) / dt > CROWD.VMAX) return { drop: 'fast' };
+  }
+  // 停在本班停靠站附近？（v 有值而且 < 0.6；跟 bench/crowd.mjs 的 stationAt 同一條規則）
+  const near = () => {
+    let best = null;
+    for (const k of K) { const s = st[k.i]; if (!s.stop) continue; const off2 = Math.abs(k.m - d); if (off2 <= CROWD.STATION_M && (!best || off2 < best.off)) best = { i: k.i, off: off2 }; }
+    return best;
+  };
+  const S = row.v != null && Number(row.v) < CROWD.STOP_V ? near() : null;
+  let est = null, hiEst = null, loEst = null;
+  if (S) { loEst = ts - st[S.i].dep; hiEst = ts - st[S.i].arr; }
+  else {
+    for (let k = 0; k + 1 < K.length && est == null; k++) {
+      const a = K[k], b = K[k + 1], l = Math.min(a.m, b.m), h = Math.max(a.m, b.m);
+      if (d < l - 30 || d > h + 30 || a.m === b.m) continue;
+      const f = Math.min(1, Math.max(0, (d - a.m) / (b.m - a.m)));
+      est = ts - (st[a.i].dep + f * (st[b.i].arr - st[a.i].dep));
+    }
+    if (est == null) return { drop: 'route' };
+  }
+  // 終點站停住 2 分以上：車已經到了，不需要乘客位置（不然忘了停錄的人會讓車一直留在終點）。只丟這一點。
+  if (S && S.i === st.length - 1 && t - Number(row.still_at) >= CROWD.STILL_SEC) return { drop: 'arrived' };
+  // 比表定早：起站不算（車常提早十幾分鐘停在月台，乘客上車就開始錄）。
+  if (!(S && S.i === 0) && (S ? hiEst : est) < -CROWD.EARLY_SEC) return { bad: 'early' };
+  if (off) {
+    const tol = Math.max(CROWD.MISMATCH_MIN, off.delay / 2);
+    // 停在站上時只看「官方比這一站允許的還晚」：官方只在離站時更新，車被扣在站上時乘客的偏移會一直長、官方停著不動，那不是選錯車。
+    if (S ? off.delay - hiEst > tol : Math.abs(est - off.delay) > tol) return { bad: 'mismatch' };
+    // 下車忘了停錄：點沒動超過 2 分、這一點比官方資料新，而官方說這班車已經在後面的站、或已經離開這一站。
+    if (off.sta && off.atSec != null && t >= off.atSec && t - Number(row.still_at) >= CROWD.STILL_SEC) {
+      const here = near();
+      if (here) {
+        let oi = -1;
+        for (let i = 0; i < st.length; i++) if (st[i].name === off.sta) { oi = i; break; }
+        if (oi > here.i || (oi === here.i && Number(off.status) === 2)) return { bad: 'alighted' };
+      }
+    }
+  } else if ((S ? loEst : est) > CROWD.LATE_MAX) return { bad: 'late' };
+  return { ok: true, stopped: !!S, sta: S ? st[S.i].name : null };
+}
+
+// 同一班多位乘客合成一點（純函式）：取最新的一點；另一位的點在 90 秒內就用 v×Δt（沿這班車的行進方向）推到同一時刻後取中位數。
+// 沒有速度的點只在 10 秒內照原位用。換線中的點（ln 跟最新那一點不同）不合。
+function crowdMerge(pts, sgn) {
+  const last = pts.reduce((a, b) => (b.t > a.t ? b : a));
+  const ds = [];
+  for (const p of pts) {
+    if (p.ln !== last.ln) continue;
+    const dt = last.t - p.t;
+    if (dt > CROWD.MERGE_SEC) continue;
+    if (p === last || dt === 0) ds.push(p.d);
+    else if (p.v != null) ds.push(p.d + sgn * Number(p.v) * dt);
+    else if (dt <= 10) ds.push(p.d);
+  }
+  ds.sort((a, b) => a - b);
+  const n = ds.length, med = n % 2 ? ds[n >> 1] : (ds[n / 2 - 1] + ds[n / 2]) / 2;
+  return { last, d: Math.round(med * 10) / 10 };
+}
+
+// 組出 /api/tra-crowd 的內容。official：{ fresh, atSec, byNo: Map(車次→{delay 秒, sta 站名, status}) }。
+// 不寫 INDEXED BY：這張表一天只有幾百到幾千列、隔天清掉，不在 verify_bounty_hardening.mjs 管的七張大表裡；
+// 計畫由 verify_bounty_crowd.mjs 的 B0 看（沒有統計、ANALYZE 實算兩種下都走 idx_crowd_live_t）。
+const CROWD_LIST_SQL = 'SELECT trip_date, train_no, rider, ln, d, t, v, pd, pt, still_at, bad FROM tra_crowd_live WHERE t >= ? AND t <= ?';
+async function crowdBuild(env, nowMs, official) {
+  const nowSec = Math.floor(nowMs / 1000);
+  const rs = await env.DELAY_DB.prepare(CROWD_LIST_SQL).bind(nowSec - CROWD.MAX_AGE, nowSec + CROWD.FUTURE_SEC).all();
+  const rows = (rs.results || []).filter(r => !r.bad);
+  const out = { v: 1, at: nowSec, trains: [], lines: {} };
+  if (!rows.length) return out;
+  const [S, units, info] = await Promise.all([cloudRideAsset(env, 'tra_widget_schedule.json'), bountyUnits(env), cloudRideAsset(env, 'tra_station_info.json')]);
+  const groups = new Map(), marks = [];
+  for (const r of rows) {
+    const train = crowdTrainOf(S, r.trip_date, r.train_no), line = crowdLineOf(units, r.ln);
+    const o = official && official.fresh ? official.byNo.get(String(r.train_no)) : null;
+    const off = o ? { delay: o.delay, sta: crowdStnNameOf(info, o.sta), status: o.status, atSec: official.atSec } : null;
+    const j = crowdJudge(r, train, line, off);
+    if (j.bad) { marks.push([j.bad, nowSec, r.trip_date, r.train_no, r.rider]); continue; }
+    if (!j.ok) continue;
+    const k = r.trip_date + '|' + r.train_no;
+    const g = groups.get(k) || { date: r.trip_date, no: String(r.train_no), train, line, pts: [] };
+    g.pts.push({ ln: r.ln, d: Number(r.d), t: Number(r.t), v: r.v == null ? null : Number(r.v), stopped: j.stopped, sta: j.sta });
+    groups.set(k, g);
+  }
+  if (marks.length) {
+    // 判定寫回表（bad 只寫一次）。失敗只記 log：下一發會再判一次。
+    try {
+      const stmt = env.DELAY_DB.prepare('UPDATE tra_crowd_live SET bad = ?, bad_at = ? WHERE trip_date = ? AND train_no = ? AND rider = ? AND bad IS NULL');
+      await env.DELAY_DB.batch(marks.map(m => stmt.bind(...m)));
+    } catch (e) { console.error('[tra-crowd] 判定寫回失敗:', (e && e.message) || String(e)); }
+  }
+  if (!groups.size) return out;
+  const nos = [...new Set([...groups.values()].map(g => g.no))], days = [...new Set([...groups.values()].map(g => g.date))];
+  const [wait, watch] = await Promise.all([
+    env.DELAY_DB.prepare('SELECT train_no, COUNT(*) AS n FROM tra_wait_bindings WHERE end_at >= ? AND train_no IN (SELECT value FROM json_each(?)) GROUP BY train_no')
+      .bind(nowSec, JSON.stringify(nos)).all().catch(() => ({ results: [] })),
+    env.DELAY_DB.prepare('SELECT trip_date, train_no, MAX(CASE WHEN minute >= ? THEN cnt ELSE 0 END) AS w, SUM(firsts) AS s FROM tra_crowd_watch' +
+      ' WHERE trip_date IN (SELECT value FROM json_each(?)) GROUP BY trip_date, train_no')
+      .bind(Math.floor(nowSec / 60) - (CROWD.WATCH_MINUTES - 1), JSON.stringify(days)).all().catch(() => ({ results: [] })),
+  ]);
+  const waitBy = new Map((wait.results || []).map(r => [String(r.train_no), Number(r.n) || 0]));
+  const watchBy = new Map((watch.results || []).map(r => [r.trip_date + '|' + r.train_no, r]));
+  for (const g of [...groups.values()].sort((a, b) => (a.no < b.no ? -1 : a.no > b.no ? 1 : 0))) {
+    const K = g.train.stops.map(s => g.line.map.get(s.name)).filter(m => m != null);
+    const { last, d } = crowdMerge(g.pts, Math.sign(K[K.length - 1] - K[0]) || 1);
+    const w = watchBy.get(g.date + '|' + g.no);
+    out.trains.push({
+      sys: 'tra', no: g.no, date: g.date, ln: last.ln, d, t: last.t, v: last.v,
+      stopped: last.stopped, sta: last.sta, n: g.pts.length,
+      watch: w ? Number(w.w) || 0 : 0, watchSum: w ? Number(w.s) || 0 : 0, waiting: waitBy.get(g.no) || 0,
+    });
+    if (!out.lines[last.ln]) out.lines[last.ln] = g.line.list;
+  }
+  return out;
+}
+
+// 官方誤點（同 /api/tra-live：走它自己的邊緣快取與記憶體，不多打 TDX）。_src=cron 讓這一發不記進前景用量。拿不到＝TDX 斷線。
+async function crowdOfficial(request, env, ctx, nowMs) {
+  const none = { fresh: false, atSec: null, byNo: new Map() };
+  try {
+    const r = await traLive(new Request(new URL('/api/tra-live?_src=cron', request.url)), env, ctx);
+    if (!r || !r.ok) return none;
+    const d = await r.json();
+    const atMs = Date.parse(d && d.at);
+    if (!Array.isArray(d && d.trains) || !Number.isFinite(atMs)) return none;
+    const byNo = new Map();
+    for (const x of d.trains) {
+      const no = String(x && x.no != null ? x.no : '').trim();
+      if (!no) continue;
+      const delay = (Number(x.delay) || 0) * 60, prev = byNo.get(no);
+      if (!prev || delay > prev.delay) byNo.set(no, { delay, sta: x.sta == null ? null : String(x.sta), status: Number(x.status) });   // 同號重複列取誤點大的（同前端 preferTraLiveRow）
+    }
+    return { fresh: nowMs - atMs <= CROWD.OFFICIAL_FRESH_MS, atSec: Math.floor(atMs / 1000), byNo };
+  } catch (e) { return none; }
+}
+
+// 「正在看」：只記有乘客回報中的車（回應裡有的車）。isolate 記憶體按「營運日|車次|分鐘」累加，最快 30 秒寫一次 D1（累加 upsert，多個 isolate 各寫各的、加起來就對）。
+// isolate 被回收時還沒寫的那幾十秒會丟，計數本來就是近似。
+const crowdWatchBuf = new Map();
+let crowdWatchFlushAt = 0;
+function crowdWatchNote(env, ctx, trains, no, first, nowMs) {
+  const tr = (trains || []).find(x => x && x.no === no);
+  if (!tr || crowdWatchBuf.size > 2000) return;
+  const k = tr.date + '|' + tr.no + '|' + Math.floor(nowMs / 60000);
+  const e = crowdWatchBuf.get(k) || { cnt: 0, firsts: 0 };
+  e.cnt++; if (first) e.firsts++;
+  crowdWatchBuf.set(k, e);
+  if (nowMs - crowdWatchFlushAt < CROWD.WATCH_FLUSH_MS) return;
+  crowdWatchFlushAt = nowMs;
+  const p = crowdWatchFlush(env);
+  if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(p);
+  return p;
+}
+async function crowdWatchFlush(env) {
+  if (!crowdWatchBuf.size) return;
+  const items = [...crowdWatchBuf];
+  crowdWatchBuf.clear();
+  try {
+    const stmt = env.DELAY_DB.prepare('INSERT INTO tra_crowd_watch (trip_date,train_no,minute,cnt,firsts) VALUES (?,?,?,?,?)' +
+      ' ON CONFLICT(trip_date,train_no,minute) DO UPDATE SET cnt = cnt + excluded.cnt, firsts = firsts + excluded.firsts');
+    await env.DELAY_DB.batch(items.map(([k, e]) => { const [day, no, min] = k.split('|'); return stmt.bind(day, no, Number(min), e.cnt, e.firsts); }));
+  } catch (e) { console.error('[tra-crowd] 正在看計數寫入失敗:', (e && e.message) || String(e)); }
+}
+
+// GET /api/tra-crowd[?watch=<車次>[&wf=1]]：邊緣快取 15 秒（鍵不帶查詢參數）；watch 在快取命中時照樣記（先解析快取那份，只記裡面有的車）。
+// wf=1：這個用戶端今天第一次帶這班車（watchSum 只數這種，所以是「不重複人數」的近似、不是人分鐘）。
+const CROWD_TRAIN_RE = /^[0-9A-Za-z]{1,8}$/;
+async function traCrowd(request, env, ctx) {
+  const url = new URL(request.url), nowMs = crowdNowMs(env);
+  const w = url.searchParams.get('watch');
+  const watchNo = w && CROWD_TRAIN_RE.test(w) ? w : null;
+  const cacheKey = new Request(new URL('/api/tra-crowd', request.url), { method: 'GET' });
+  const edge = caches.default;
+  let body = null;
+  try { const hit = await edge.match(cacheKey); if (hit) body = await hit.text(); } catch (e) { body = null; }
+  if (body == null) {
+    try { body = JSON.stringify(await crowdBuild(env, nowMs, await crowdOfficial(request, env, ctx, nowMs))); }
+    catch (e) {
+      console.error('[tra-crowd] 失敗:', (e && e.message) || String(e));
+      return jsonRes({ error: 'not_ready' }, 503, 'no-store');
+    }
+    try { await edge.put(cacheKey, new Response(body, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': `public, s-maxage=${CROWD.CACHE_SEC}` } })); } catch (e) {}
+  }
+  if (watchNo) {
+    try { crowdWatchNote(env, ctx, JSON.parse(body).trains, watchNo, url.searchParams.get('wf') === '1', nowMs); } catch (e) {}
+  }
+  return new Response(body, { status: 200, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': `public, s-maxage=${CROWD.CACHE_SEC}` } });
+}
+
+// POST /api/crowd-event {kind, src, sys}：只按「台北日×kind×src×sys」計數，不記是誰。三個欄位都是白名單（D1 列數有上限：一天最多 3×4×1 列）。
+// 節流：CROWD_LIMITER（每 IP 每分鐘 20 次，failClosed：這是寫入端點）。
+const CROWD_EVENT_KINDS = new Set(['prompt_shown', 'prompt_accept', 'card_tap']);
+const CROWD_EVENT_SRCS = new Set(['auto', 'la', 'wait', 'card']);
+const CROWD_EVENT_SYS = new Set(['tra']);
+async function crowdEvent(request, env) {
+  if (request.method !== 'POST') return jsonRes({ error: 'method not allowed' }, 405, 'no-store');
+  if (await rateLimited(env.CROWD_LIMITER, request, true)) return jsonRes({ error: 'rate_limited' }, 429, 'no-store');
+  let b;
+  try { b = await request.json(); } catch (e) { return jsonRes({ error: 'bad_json' }, 400, 'no-store'); }
+  const kind = b && b.kind, src = b && b.src, sys = b && b.sys != null ? b.sys : 'tra';
+  if (!CROWD_EVENT_KINDS.has(kind)) return jsonRes({ error: 'bad_kind' }, 400, 'no-store');
+  if (!CROWD_EVENT_SRCS.has(src)) return jsonRes({ error: 'bad_src' }, 400, 'no-store');
+  if (!CROWD_EVENT_SYS.has(sys)) return jsonRes({ error: 'bad_sys' }, 400, 'no-store');
+  const day = isoFromDate(new Date(crowdNowMs(env) + 8 * 3600e3));
+  try {
+    await env.DELAY_DB.prepare('INSERT INTO crowd_event_daily (day,kind,src,sys,n) VALUES (?,?,?,?,1) ON CONFLICT(day,kind,src,sys) DO UPDATE SET n = n + 1')
+      .bind(day, kind, src, sys).run();
+    return jsonRes({ ok: true }, 200, 'no-store');
+  } catch (e) { return jsonRes({ error: 'not_ready' }, 503, 'no-store'); }
+}
+
+// 每天清一次（每分鐘 cron 在每小時第 23 分、台北 04 點以後才動）：營運日早於台北今天的即時點與正在看計數。04 點前不清，跨午夜的車還在用昨天的營運日。
+async function crowdPrune(env, nowMs) {
+  const tw = new Date(nowMs + 8 * 3600e3);
+  if (tw.getUTCMinutes() !== 23 || tw.getUTCHours() < 4) return null;
+  const today = isoFromDate(tw);
+  const r = await env.DELAY_DB.batch([
+    env.DELAY_DB.prepare('DELETE FROM tra_crowd_live WHERE trip_date < ?').bind(today),
+    env.DELAY_DB.prepare('DELETE FROM tra_crowd_watch WHERE trip_date < ?').bind(today),
+  ]);
+  return { live: r[0].meta.changes, watch: r[1].meta.changes };
 }
 
 // GET /api/bounty-me：護照「校正貢獻」那一節的資料來源。
@@ -8649,6 +9005,10 @@ async function garageItemsOf(db, actor) {
   const r = await db.prepare('SELECT item, created_at FROM garage_items INDEXED BY sqlite_autoindex_garage_items_1 WHERE actor=? ORDER BY created_at, item').bind(actor).all();
   return (r.results || []).map(x => ({ item: String(x.item), at: Number(x.created_at) }));
 }
+// 錢包回應裡的兌換品分兩欄（2026-12-09）：items 不放換裝（outfit:），換裝放 outfits，形狀同 items（[{item, at}]）。
+// 已上架的 App 對 items 每一筆都檢查格式（只收 train:），多一筆不認得的就整份判壞、換車那條路還會丟例外。
+const isOutfitItem = id => id.startsWith('outfit:');
+const walletItemsView = list => ({ items: list.filter(x => !isOutfitItem(x.item)), outfits: list.filter(x => isOutfitItem(x.item)) });
 // 兌換品的開賣期間（chips.sale，契約 9.3）：回 null＝可以換；不行回 409 的本文 { error:'not_on_sale', from, to } 或 { error:'stamp_required', stamps }。
 // 這一項有 needStamps 才讀搭乘紀錄（印章），沒有就只比日期，不多一次 D1 讀取。
 async function saleBlockOf(env, actor, chips, id, now) {
@@ -8753,7 +9113,7 @@ async function chipsMe(request, env) {
     // 島民許願上架（契約 9.4）：投給已上架 winner 的人，讀錢包時把 winner 寫進 items（cost 0）。寫入總閘關著就不送（下次讀再送）。
     const wr = wishRule(chips);
     if (wr && !bountyWritesOff(env)) await wishLaunchGrant(env.DELAY_DB, actor, wr, day, now);
-    const items = await garageItemsOf(env.DELAY_DB, actor);
+    const { items, outfits } = walletItemsView(await garageItemsOf(env.DELAY_DB, actor));
     // 集章（chips.stamps 沒列＝功能關著，整個欄位不給；舊客端遇到不認得的欄位直接略過）
     const stamps = stampsOn(chips) ? await stampsOf(env, actor, chips) : undefined;
     // 2026-12-08 的三個新欄（契約 9.5）：規則檔沒有那個鍵就不給。
@@ -8765,6 +9125,7 @@ async function chipsMe(request, env) {
       balance: st.balance,
       unlocked: chipUnlockedView(st.unlocked),
       items,
+      outfits,
       nextCost: priceOfNth(st.unlocked.length + 1, chips),
       // toNextChip 固定 1：v3 每一次雲端搭乘都入帳 cloud.points 點。這個欄位只留給 App 1.7.3（它要求 ≥ 1 的整數，
       // 小於 1 會一直退避重查），新客端讀 points。
@@ -8934,11 +9295,11 @@ async function garageCollect(request, env) {
     const done = async (led) => {
       // 帳本 id 對不上：這個 requestId 換的是別款、或是拿去換了場景。不當成功回。
       if (String(led.id) !== ledgerId) return jsonRes({ error: 'conflict' }, 409, 'no-store');
-      const items = await garageItemsOf(db, actor);
+      const all = await garageItemsOf(db, actor);
       // 扣過款、這款卻不在清單（帳本列在、車款列沒寫進去）：也不當成功回。
-      if (!items.some(x => x.item === item)) return jsonRes({ error: 'conflict' }, 409, 'no-store');
+      if (!all.some(x => x.item === item)) return jsonRes({ error: 'conflict' }, 409, 'no-store');
       const balance = await pointsBalanceOf(db, actor, chips);
-      return jsonRes({ ok: true, item, cost: -Number(led.delta), balance, items }, 200, 'no-store');
+      return jsonRes({ ok: true, item, cost: -Number(led.delta), balance, ...walletItemsView(all) }, 200, 'no-store');
     };
     for (let attempt = 0; attempt < 2; attempt++) {
       let led = await priorRedeem();
@@ -9090,10 +9451,11 @@ async function stampClaim(request, env) {
   if (!setRule) return jsonRes({ error: 'unknown_set' }, 400, 'no-store');
   // reward 'give'（2026-12-08，路線章 branch5 送 CK101）：送的是組裡寫死的那一款，不必在 chips.items（點數買不到）；沒帶 item 就用它，帶了別款 400。
   if (setRule.reward === 'give') {
-    const give = typeof setRule.item === 'string' && GARAGE_ITEM_ID_RE.test(setRule.item) ? setRule.item : '';
+    const give = typeof setRule.item === 'string' && TRAIN_ITEM_ID_RE.test(setRule.item) ? setRule.item : '';
     if (!give || (item && item !== give)) return jsonRes({ error: 'unknown_item' }, 400, 'no-store');
     item = give;
-  } else if (itemPrice(item, chips) == null) return jsonRes({ error: 'unknown_item' }, 400, 'no-store');
+    // pick：只能挑車款（train:）；換裝（outfit:）有列價格也不給挑
+  } else if (!TRAIN_ITEM_ID_RE.test(item) || itemPrice(item, chips) == null) return jsonRes({ error: 'unknown_item' }, 400, 'no-store');
   try {
     const db = env.DELAY_DB;
     const idn = await bountyIdentity(request, env, b.actor, 'wallet');
@@ -9106,9 +9468,9 @@ async function stampClaim(request, env) {
     const priorRedeem = async () => db.prepare("SELECT id FROM chip_ledger WHERE kind='redeem' AND ref=?").bind(ref).first();
     const done = async (led) => {
       if (String(led.id) !== ledgerId) return jsonRes({ error: 'conflict' }, 409, 'no-store');
-      const items = await garageItemsOf(db, actor);
-      if (!items.some(x => x.item === item)) return jsonRes({ error: 'conflict' }, 409, 'no-store');
-      return jsonRes({ ok: true, set, item, items, stamps: await stampsOf(env, actor, chips) }, 200, 'no-store');
+      const all = await garageItemsOf(db, actor);
+      if (!all.some(x => x.item === item)) return jsonRes({ error: 'conflict' }, 409, 'no-store');
+      return jsonRes({ ok: true, set, item, ...walletItemsView(all), stamps: await stampsOf(env, actor, chips) }, 200, 'no-store');
     };
     for (let attempt = 0; attempt < 2; attempt++) {
       let led = await priorRedeem();
@@ -13059,6 +13421,12 @@ export default {
         return { error: String((e && e.message) || e) };
       });
       if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(journeySharePruneTask);
+      // 乘客回報誤點車位置：每天清一次昨天以前的即時點與正在看計數（crowdPrune 自己看時刻，其餘 tick 直接回、不碰 D1）。自帶 .catch，理由同上。
+      const crowdPruneTask = crowdPrune(env, (event && event.scheduledTime) || Date.now()).catch(e => {
+        console.error('[cron tra-crowd] 清理失敗:', (e && e.stack) || String(e));
+        return { error: String((e && e.message) || e) };
+      });
+      if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(crowdPruneTask);
       try {
         const ledger = await trtcLedgerScheduled(event, env);
         // 🔴 最終複審 A-I7:laPushAll 的存活時間本來只靠 ctx.waitUntil 撐著,而
@@ -13076,6 +13444,7 @@ export default {
         await twTask;
         await tsTask;
         await journeySharePruneTask;
+        await crowdPruneTask;
         // 同理 await:整理要等模型回應(一個系統約一到三分鐘),不能交給 waitUntil 的存活時間截斷。
         await railAiTask;
         // 同理 await:北捷營運窗外(約 01:00–06:00)trtcLedgerScheduled 會立刻早退,handler 一 return
@@ -13246,7 +13615,9 @@ export default {
     else if (url.pathname === '/api/revenuecat-webhook') res = await revenueCatWebhook(request, env);
     else if (url.pathname === '/api/bounty-board') res = await bountyBoard(request, env);
     else if (url.pathname === '/api/bounty-claim') res = await bountyClaim(request, env);
-    else if (url.pathname === '/api/bounty-submit') res = await bountySubmit(request, env);
+    else if (url.pathname === '/api/bounty-submit') res = await bountySubmit(request, env, ctx);
+    else if (url.pathname === '/api/tra-crowd') res = await traCrowd(request, env, ctx);
+    else if (url.pathname === '/api/crowd-event') res = await crowdEvent(request, env);
     else if (url.pathname === '/api/bounty-me') res = await bountyMe(request, env);
     else if (url.pathname === '/api/bounty-merge') res = await bountyMerge(request, env);
     else if (url.pathname === '/api/chips-me') res = await chipsMe(request, env);
@@ -13319,6 +13690,7 @@ export const _hazard = {
   HAZARD_FETCH_TIMEOUT_MS, HAZARD_REFRESH_RECLAIM_MS, HAZARD_MONITOR_TIMEOUT_MS,
 };
 // 純函式導出,供離線回歸測試 import:逐站事件 diff 與 mem.at→台北日換算。
+export const _crowd = { CROWD_LIST_SQL, crowdNoteSubmit, crowdJudge, crowdMerge, crowdBuild, crowdPrune, crowdWatchFlush, crowdWatchBuf, crowdRider, CROWD };
 export const _stationEvents = { diffTrains, twDayFromMemAt, STATION_EVENT_UPSERT, recordStationEvents };
 export const _traAlertLog = { archiveTraAlert, ALERT_LOG_GAP_MS };
 export const _tdxToken = { getToken, TDX_TOKEN_KEY, TDX_TOKEN_BACKOFF_MS, TDX_TOKEN_WAIT_MAX_MS, TDX_TOKEN_RECLAIM_MS, TDX_TOKEN_RENEW_LEFT_MS, TDX_TOKEN_D1_WAIT_MS, TDX_TOKEN_LATE_401_MS };

@@ -3,7 +3,8 @@
 // 要守的不變量：
 //   1. 同號重複列不再由「最後一筆」決定，陣列兩種排序都取較大誤點。
 //   2. 第一次看到 StationID 不冒充新事件；後續確實換站且 status=2 才建錨點。
-//   3. 已有漸變條目遇到可信過站錨點時，+4 分（小於原本 5 分門檻）也立即回到 240 秒偏移。
+//   3. 已有漸變條目遇到可信過站錨點時，+4 分（小於原本 5 分門檻）也立即回到 240 秒偏移
+//      （區間車／區間快 269 秒：2026-12-10 起官方誤點 >0 多補 29 秒的錄程校正，見 index.html TRA_CAL_EMU）。
 //   4. 沒有換站時仍保留慢速吸收，不把所有小誤點都變成瞬移。
 //   5. 班表里程遞增／遞減兩方向各一班，同一條錨點邏輯都成立。
 //
@@ -115,7 +116,7 @@ const out = await page.evaluate(() => {
     const after = trainPosAt(p.tr, state.simSec - secondShift);
     const movedM = before && after ? haversineKm(before, after) * 1000 : null;
     dirs.push({ dir, train: String(p.tr.train), firstAnchored: firstObs.anchored, firstShift,
-      secondAnchored: secondObs.anchored, secondShift, stopIndex: secondObs.stopIndex,
+      secondAnchored: secondObs.anchored, secondShift, stopIndex: secondObs.stopIndex, cal: !!resolvePerf(p.tr).cal,
       elapsedSec: secondObs.elapsedSec, movedM });
   }
 
@@ -130,7 +131,7 @@ const out = await page.evaluate(() => {
     apply(sec + 2, [{ no: sameP.tr.train, delay: 4, sta: sameP.aCode, status: 2 }]);
     const obs = state.live.obs.get(String(sameP.tr.train));
     const next = liveDelaySec(sameP.tr);
-    same = { first, next, anchored: obs.anchored };
+    same = { first, next, anchored: obs.anchored, cal: !!resolvePerf(sameP.tr).cal };
   }
 
   // 最大值規則必須與陣列順序無關，且異常分母只算唯一車次。
@@ -148,17 +149,20 @@ const out = await page.evaluate(() => {
 });
 
 check('A 里程遞增與遞減方向都找到真實班次', out.dirs.length === 2 && out.dirs.every(x => !x.missing), JSON.stringify(out.dirs));
+// 2026-12-10 誤點車更準:區間車／區間快官方誤點 >0 時 target 多補 29 秒。補多少寫死在這裡、不讀 TRA_CAL_EMU(判準非同源)。
+const CAL_UNDER = 29;
+const want4 = cal => 4 * 60 + (cal ? CAL_UNDER : 0);
 for (const row of out.dirs) {
   if (row.missing) continue;
   const label = row.dir > 0 ? '里程遞增' : '里程遞減';
   check(`B ${label}：首見站點不冒充錨點`, row.firstAnchored === false && row.firstShift === 0,
     `車次 ${row.train}，anchored=${row.firstAnchored}，shift=${row.firstShift}`);
-  check(`C ${label}：換站 status=2 將 +4 分立即對齊`, row.secondAnchored === true && Math.abs(row.secondShift - 240) < 1e-6,
-    `車次 ${row.train}，elapsed=${row.elapsedSec}，shift=${row.secondShift}`);
+  check(`C ${label}：換站 status=2 將 +4 分立即對齊`, row.secondAnchored === true && Math.abs(row.secondShift - want4(row.cal)) < 1e-6,
+    `車次 ${row.train}，elapsed=${row.elapsedSec}，shift=${row.secondShift}（應為 ${want4(row.cal)}）`);
   check(`D ${label}：校正真的改變列車地圖位置`, row.movedM != null && row.movedM > 1,
     `車次 ${row.train}，位移 ${row.movedM == null ? '無位置' : row.movedM.toFixed(1) + 'm'}`);
 }
-check('E 沒有換站時 +4 分仍慢速吸收', out.same && !out.same.anchored && out.same.next > 0 && out.same.next < 240,
+check('E 沒有換站時 +4 分仍慢速吸收', out.same && !out.same.anchored && out.same.next > 0 && out.same.next < want4(out.same.cal),
   JSON.stringify(out.same));
 check('F 同號重複列兩種排序都取誤點較大的 6 分', out.duplicate.v1 === 6 && out.duplicate.v2 === 6,
   JSON.stringify(out.duplicate));

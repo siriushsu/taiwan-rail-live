@@ -8,11 +8,14 @@ import {COACH_LEAD,createConsist,loadGarageModel,loadGarageParts} from './garage
 import {createPeople} from './garage-people.js';
 import {loadScooterKit} from './garage-scooter.js';
 import {createTrainLamps} from './garage-coast.js';
+import {lightFestoon} from './garage-festoon.js';
 import {createTerrainFollower} from './garage-scenes/consist-3d.js';
 import {createJourney} from './garage-scenes/alishan-route.js';
 import {createCallingPass,createStopTimetable} from './garage-scenes/stop-timetable.js';
 import {separateCoplanar} from './garage-scenes/separate-coplanar.js';
 import {splitThin,applyThinFade} from './garage-scenes/thin-fade.js';
+import {dressConsist} from './xmas-outfit.js';
+import {decorateScene,SEASONAL} from './xmas-stations.js';
 
 // drive：0 平面環線（garage-model.js follow）、1 車身跟坡度（consist-3d.js）、2 阿里山六段折返（機關車在下山端）、
 // 3 穿越：一端開進、另一端開出，車身在 x＝±clip 被裁掉，整列開出去才繞回來；pass＝[一趟的弧長, 時間 0 的車心位置]。
@@ -28,6 +31,8 @@ export const SCENES={
  shifen:{speed:1.7,yaw:-1.12,world:.58,train:.5,focus:[0,1.0,1.2],span:[24,35],ground:-2.5,shadow:[-42,42,35,-35,1,140],focusZ:1,drive:1,stop:13.2,kits:['garage-lanterns-v1/lanterns','garage-shifen-v1/shifen-veg','garage-people-v1/people']},
  // 十分老街的新春版（季節限定）：鏡頭、行駛、零件庫都照十分老街，只有場景模組多了年節的東西。
  'spring-2027':{speed:1.7,yaw:-1.12,world:.58,train:.5,focus:[0,1.0,1.2],span:[24,35],ground:-2.5,shadow:[-42,42,35,-35,1,140],focusZ:1,drive:1,stop:13.2,kits:['garage-lanterns-v1/lanterns','garage-shifen-v1/shifen-veg','garage-people-v1/people']},
+ // 聖誕環島（季節限定）：整座台灣是一座微縮島，環島一圈約 70 秒。tour＝把列車開到哪告訴場景（點燈用）；reach＝平移範圍 [x,y]（島是長的）。
+ 'xmas-2026':{speed:3.2,yaw:-1.309,world:.85,train:.5,focus:[0,0,1.5],span:[52,43.5],reach:[24,56],ground:-2.5,shadow:[-74,74,74,-74,1,320],focusZ:1,drive:1,tour:true},
  // 捷運、高鐵、機捷（metro-kit.js 骨架）：高架的照站前街的鏡頭與焦點。
  'taipei-metro':{speed:2.1,yaw:-1.12,world:.58,train:.42,focus:[0,1.5,2.6],span:[24,35],ground:-2.5,shadow:[-42,42,35,-35,1,140],focusZ:1,drive:3,pass:[100,-6],clip:33,opposing:23.8},
  wenhu:{speed:2.1,yaw:-1.12,world:.58,train:.42,focus:[0,1.5,2.6],span:[24,35],ground:-2.5,shadow:[-42,42,35,-35,1,140],focusZ:1,drive:3,pass:[100,-6],clip:33,opposing:23.8},
@@ -86,6 +91,8 @@ export async function createDiorama(renderer,sceneId,carId,primary,{family,signa
   if(m.opposing)consists.push(await createConsist(carId,primary,signal));
  }catch(e){consists.forEach(c=>c.dispose());world.dispose();kits.forEach(k=>k.dispose());throw e;}
  const [consist,opposing]=consists,scale=1.25/primary.size.y,ownedBy=new Map();
+ // 聖誕換裝：每列車是哪一款（鄰款載好時補進來）、掛了哪一份；見下面 dressUp。
+ const dressOf=new Map(consists.map(c=>[c,{id:carId,family,main:true}])),dressed=new Map();let dressedStation=null;
  const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(-40,40,30,-30,.1,400);camera.up.set(0,0,1);
  const sun=new THREE.DirectionalLight('#fff1cf',3.2),hemi=new THREE.HemisphereLight('#c1dce7','#7b8663',2.1);
  sun.position.set(-25,-30,45);sun.shadow.mapSize.set(1024,1024);const [l,r,t,b,n,f]=m.shadow;Object.assign(sun.shadow.camera,{left:l,right:r,top:t,bottom:b,near:n,far:f});sun.shadow.normalBias=.035;sun.shadow.bias=-.0001;scene.add(sun,hemi,sun.target);
@@ -137,12 +144,12 @@ export async function createDiorama(renderer,sceneId,carId,primary,{family,signa
  const delay=calling?calling.cycle/2:m.opposing,tracks=[{path:world.path,list:[{c:consist,follow:null}]}];
  if(opposing)tracks.push({path:world.opposingPath,list:[{c:opposing,follow:null}]});
  // 同一股同時只跑一列，車頭燈的點光共用一盞；鄰站的車款等畫面開了才載，載不到就只跑選的那款。
- const addMate=async({id,owned})=>{
+ const addMate=async({id,owned,family:mateFamily,outfit})=>{
   const asset=await loadGarageModel(id,signal);if(gone){asset.dispose();return;}
   extras.push(asset);
   for(let i=0;i<tracks.length;i++){const c=await createConsist(id,asset,signal);if(gone){c.dispose();return;}
    c.setContactWire(contactZ);c.root.visible=false;const lamp=createTrainLamps(c,environment.texture,beams[i]);c.root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
-   clipConsist(c,lamp);scene.add(c.root,lamp.halos);consists.push(c);lamps.push(lamp);ownedBy.set(c,owned);tracks[i].list.push({c,follow:createTerrainFollower(c)});}
+   clipConsist(c,lamp);scene.add(c.root,lamp.halos);consists.push(c);lamps.push(lamp);ownedBy.set(c,owned);dressOf.set(c,{id,family:mateFamily,outfit:!!outfit});tracks[i].list.push({c,follow:createTerrainFollower(c)});}
  };
  const extras=[];let gone=false;
  if(calling)(async()=>{for(const mate of mates.slice(0,2))await addMate(mate).catch(()=>{});})();
@@ -167,18 +174,31 @@ export async function createDiorama(renderer,sceneId,carId,primary,{family,signa
   return pts;
  }
  const target=new THREE.Vector3(),center=new THREE.Vector3(),point=new THREE.Vector3();let period,lite;
- function setTheme(next){period=next;const t=themes[next];scene.background=new THREE.Color(t.background);hemi.color.set(t.ambient);hemi.groundColor.set(t.ground);hemi.intensity=t.hemi??(next==='night'?1.2:2);scene.environmentIntensity=t.env??1;sun.color.set(t.sun);sun.intensity=t.power;sun.position.set(next==='sunset'?-40:-25,next==='sunset'?10:-30,next==='sunset'?20:45);}
+ function setTheme(next){period=next;const t=themes[next];scene.background=new THREE.Color(t.background);hemi.color.set(t.ambient);hemi.groundColor.set(t.ground);hemi.intensity=t.hemi??(next==='night'?1.2:2);scene.environmentIntensity=t.env??1;sun.color.set(t.sun);sun.intensity=t.power;sun.position.set(...(t.sunPos??(next==='sunset'?[-40,10,20]:[-25,-30,45])));}
  function setLite(next){lite=next;sun.castShadow=!lite;ground.visible=!lite;}
+ // 聖誕換裝（兌換品，xmas-outfit.js／xmas-stations.js）：draw 帶 outfit {train, station}；鄰款看 mates 各自帶的 outfit。關掉就拆掉。
+ // 換裝的材質也要套穿越場景的裁切面。季節限定的場景本身就是節慶佈置，車站不套。
+ const clipOutfit=list=>{if(!clips)return;for(const x of list){clipped.add(x);x.clippingPlanes=clips;x.clipShadows=true;x.needsUpdate=true;}};
+ function dressUp({train=false,station=false}){
+  const st=station&&!SEASONAL.has(sceneId);
+  if(st&&!dressedStation){dressedStation=decorateScene(world,sceneId);scene.add(dressedStation.group);clipOutfit(dressedStation.materials());}
+  else if(!st&&dressedStation){dressedStation.dispose();dressedStation=null;}
+  for(const c of consists){const who=dressOf.get(c),on=who?.main?train:!!who?.outfit,d=dressed.get(c);
+   if(on&&!d){const o=dressConsist(c,who.family,{leadFamily:COACH_LEAD[who.id]?.family});clipOutfit(o.materials());dressed.set(c,o);}
+   else if(!on&&d){d.dispose();dressed.delete(c);}}
+ }
  // 穿越的車：擺好、更新集電弓；整列開出底座就整列藏起來（裁切面之外還有車鉤、陰影）。
  function pass(c,follow,path,d){follow(path,d);c.updateParts();c.root.visible=Math.abs(d)<m.clip+3+c.length/2+.8;}
  return{
   scene,camera,consist,consists,meta:m,wires,
   // time：行駛累計秒數（同原型只在行駛時累加；停站與穿越都是時間的純函數）。回傳這一幀的狀態給 data-* 用。
-  draw(w,h,{period:want='day',time=0,trainView=false,yaw=m.yaw,elevation=m.world,zoom=1,owned=true,lite:wantLite=false,lights=true,pan=[0,0]}={}){
+  draw(w,h,{period:want='day',time=0,trainView=false,yaw=m.yaw,elevation=m.world,zoom=1,owned=true,lite:wantLite=false,lights=true,pan=[0,0],outfit={}}={}){
    const p=themeOf(want);if(p!==period)setTheme(p);if(wantLite!==lite)setLite(wantLite);
+   dressUp(outfit);dressedStation?.update(p);for(const o of dressed.values())o.update(p);
    renderer.shadowMap.enabled=!lite;renderer.toneMappingExposure=themes[p].exposure;
    const now=time+(m.start||0);
    for(const c of consists)c.update(ownedBy.get(c)??owned);lamps.forEach((l,i)=>{if(ownedBy.get(consists[i])??owned)l.apply();});
+   lightFestoon(consists.flatMap(c=>c.cars.map(k=>k.body)),p,lights); // 燈串（聖誕燈光列車）照這座場景的時段亮
    let route=0,s,stop=null,pose,travel=1;
    if(journey){pose=journey.at(now);route=pose.route;s=pose.s;travel=pose.sign;follow3D(world.routes[route],s);consist.updateParts();}
    else if(passAt){
@@ -190,7 +210,7 @@ export async function createDiorama(renderer,sceneId,carId,primary,{family,signa
    else{if(tt){stop=tt.at(now);s=stop.distance+m.stop;}else s=now*m.speed;if(m.drive===0)consist.follow(world.path,s,1);else follow3D(world.path,s);consist.updateParts();}
    if(stop)consist.doors?.update(stop.doors,platformNormal);
    const cars=[];if(passAt)for(const c of consists)if(c.root.visible)for(const car of c.cars)cars.push(car.car.getWorldPosition(point).toArray());
-   world.update(now,p,pose??(passAt?{id:carId,wires,distance:s,opposingDistance:tracks[1]?.s,length:consist.length,speed:m.speed,cars,scale:mod.UNIT_PER_M?.[carId]??mod.METER}:undefined));
+   world.update(now,p,pose??(passAt?{id:carId,wires,distance:s,opposingDistance:tracks[1]?.s,length:consist.length,speed:m.speed,cars,scale:mod.UNIT_PER_M?.[carId]??mod.METER}:m.tour?{id:carId,distance:s,length:consist.length}:undefined));
    people?.update(now);lanterns?.update(now,p);vegetation?.update?.(now,p);visitors?.update?.(now,stop.distance,world.path,consist);
    const path=journey?world.routes[route]:world.path;let inTunnel=0;
    const touching=xrays.map((_,i)=>{const c=consist.cars[i];return touchesTunnel(s+c.offset,c.length/2,world.tunnel,path.length);});
@@ -202,7 +222,7 @@ export async function createDiorama(renderer,sceneId,carId,primary,{family,signa
    if(trainView&&passAt){const q=world.path.sample(THREE.MathUtils.clamp(s,-19,19));target.set(q.x,q.y,q.z+(m.trainZ??1));}
    else if(trainView){target.copy(center);target.z=m.focusZ?target.z+1.4:1.4;}else target.set(...(m.focus||world.focus));
    // 平移：焦點從這裡挪 pan，限在場景中段（跟車時在編組長度內），車和場景拖不出畫面。
-   const base=[target.x,target.y],reach=trainView?consist.length/2:m.span[1]*.6,box=[base[0]-reach,base[1]-reach,base[0]+reach,base[1]+reach];
+   const base=[target.x,target.y],reach=trainView?consist.length/2:m.span[1]*.6,[rx,ry]=!trainView&&m.reach||[reach,reach],box=[base[0]-rx,base[1]-ry,base[0]+rx,base[1]+ry];
    target.x=Math.max(box[0],Math.min(box[2],base[0]+pan[0]));target.y=Math.max(box[1],Math.min(box[3],base[1]+pan[1]));
    const span=(trainView?(passAt?Math.max(8,consist.length*.7/aspect):Math.max(9,consist.length*.65/aspect)):Math.max(m.span[0],m.span[1]/aspect))/zoom;
    Object.assign(camera,{left:-span*aspect,right:span*aspect,top:span,bottom:-span});
@@ -233,6 +253,7 @@ export async function createDiorama(renderer,sceneId,carId,primary,{family,signa
   },
   dispose(){
    gone=true;for(const x of clipped){x.clippingPlanes=null;x.clipShadows=false;x.needsUpdate=true;}
+   dressedStation?.dispose();dressed.forEach(o=>o.dispose());
    people?.dispose();lanterns?.dispose();vegetation?.dispose();visitors?.dispose();attendant?.traverse(o=>{if(o.isMesh)[].concat(o.material).forEach(x=>x.dispose());});
    lamps.forEach(l=>l.dispose());consists.forEach(c=>c.dispose());world.dispose();planes.clones.forEach(g=>g.dispose());thin.forEach(t=>t.mesh.material.dispose());extras.forEach(a=>a.dispose());kits.forEach(k=>k.dispose());for(const by of xrayMaterials.values())for(const list of Object.values(by))list.forEach(x=>x.dispose());clearDepth.geometry.dispose();clearDepth.material.dispose();environment.dispose();groundGeo.dispose();groundMat.dispose();sun.shadow.map?.dispose();sun.dispose();
   }

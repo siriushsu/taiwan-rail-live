@@ -76,7 +76,14 @@ function ownFormation(id){
   }
   return f;
 }
+// 聖誕老人雪橇（xmas-sleigh-1210）：季節彩蛋，不是任何真實列車。網格登記在 blender-map-v1 的 meshes，但不進 models
+// （models 每一款都要有車庫模型，verify_garage_facing 逐款載入），所以組成寫在這裡（template）。
+// 換款：prototypes/xmas-sleigh/build.mjs 改 SLEIGH_VARIANT 重跑，它會印出這一行該是什麼；scripts/verify_xmas_sleigh.mjs 比對長度與網格外框。
+// legFrames：頭車麋鹿的腳是另一組網格 xmas-sleigh-legs-0…N-1（奔跑）＋xmas-sleigh-legs-stand（停住），疊在頭車身體上換格（map3d.js）。
+export const XMAS_SLEIGH=spec('xmas-sleigh',[5.0367,8.0431,4.496],3.2,'聖誕老人雪橇',{sleigh:true,legFrames:8,
+  template:{id:'xmas-sleigh',parts:['xmas-sleigh-team','xmas-sleigh-sleigh','xmas-sleigh-gift'].map(mesh=>({mesh,flip:false}))}});
 function baseFormation(v){
+  if(v.xmasSleigh)return XMAS_SLEIGH;
   if(v.modelId)return ownFormation(v.modelId);
   if(v.systemId==='thsr_sched')return FORMATIONS['700t'];
   if(v.systemId==='tra_sched'){
@@ -128,7 +135,7 @@ export function formationFor(v,mode='actual'){
 export function stationDirection(a,b,count,loop=false){let d=b-a;if(!Number.isFinite(d))return null;if(loop&&count>1){if(d>count/2)d-=count;if(d<-count/2)d+=count;}return Math.sign(d)||null;}
 export function tripDirection(tr,count,loop=false){if(!Array.isArray(tr))return null;const signs=new Set();for(let i=2;i<tr.length;i+=2){const d=stationDirection(tr[i-2],tr[i],count,loop);if(d)signs.add(d);}return signs.size===1?[...signs][0]:null;}
 export function assembleFormation(spec,catalog){
-  const template=catalog.models[spec.id];if(!template)throw Error('缺少列車外觀 '+spec.id);
+  const template=catalog.models[spec.id]||spec.template;if(!template)throw Error('缺少列車外觀 '+spec.id);
   let lengths=spec.lengths;
   // 單節機車(目前只有蒸汽機車 ck124/ct273/dt668)比照 garage-model.js 的 createConsist 補兩節 bluecoach,
   // 不是寫死家族清單——哪一款是單節,看 manifest 的 parts 長度,跟 createConsist 判斷同一件事同一種方式。

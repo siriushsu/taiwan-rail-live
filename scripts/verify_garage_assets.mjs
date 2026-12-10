@@ -11,7 +11,7 @@ vm.runInContext(read('train-garage-catalog.js').toString(),box);vm.runInContext(
 const catalog=box.window.RailGarageCatalog,{collection,goals}=box.TrainGarage,ids=Object.keys(catalog);
 const assert=(ok,msg)=>{if(!ok)throw Error(msg);};
 const redeem=ids.filter(id=>goals[id].metric==='redeem'),passport=ids.length-redeem.length;
-assert(ids.length===80&&redeem.length===18&&JSON.stringify(ids.slice().sort())===JSON.stringify(Object.keys(goals).sort()),'80 款車型（含 18 款兌換，CK101 是蓋章送的、不列價格）與規則應一一對應');
+assert(ids.length===81&&redeem.length===19&&JSON.stringify(ids.slice().sort())===JSON.stringify(Object.keys(goals).sort()),'81 款車型（含 19 款兌換，CK101 是蓋章送的、不列價格；聖誕燈光列車是限時兌換）與規則應一一對應');
 let bytes=0;
 for(const id of ids){
  const meta=JSON.parse(read('rail-3d/assets/garage-blender-v1/'+id+'.json')),zip=read('rail-3d/assets/garage-blender-v1/'+id+'.bin.gz'),raw=gunzipSync(zip);bytes+=zip.length;

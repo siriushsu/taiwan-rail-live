@@ -153,6 +153,12 @@ await attempt('P4', async () => {
       same(c('tc4', 'train:emu300', full), { ok: false, why: 'unknown_item' }) &&
       same(c('tc4', 'train:dr3000', full, [], ['train:dr3000']), { ok: false, why: 'already' }) &&
       same(c('tc4', 'train:dr3000', full), { ok: true }));
+  // 自選只能選車款：聖誕換裝（outfit:）就算列了價、在開賣中也不能拿蓋滿的章白領；限定車款 train:xmas-emu3000 照樣可以選。
+  const ox = { ...CHIPS, items: { ...ITEMS, 'outfit:xmas-train-tra': 100, 'train:xmas-emu3000': 150 } };
+  const c2 = (item, owned = []) => canClaimSet('tc4', item, full, [], owned, ox);
+  ok('P4b canClaimSet 自選：列了價的換裝 outfit:xmas-train-tra → unknown_item；限定車款 train:xmas-emu3000 → ok',
+    same(c2('outfit:xmas-train-tra'), { ok: false, why: 'unknown_item' }) && same(c2('train:xmas-emu3000'), { ok: true }),
+    J([c2('outfit:xmas-train-tra'), c2('train:xmas-emu3000')]));
 });
 
 // ═══ W：判定寫搭乘紀錄════════════════════════════════════════════════════════
@@ -279,6 +285,16 @@ await attempt('C3', async () => {
   ok('C3 日常通勤蓋滿也只蓋章 → 400 no_reward；沒有這組、組名大寫 → 400 unknown_set；不是開賣中的車、沒帶 item → 400 unknown_item；全部一列都沒寫',
     J(rs.map(r => `${r.status} ${r.json && r.json.error}`)) === J(['400 no_reward', '400 unknown_set', '400 unknown_item', '400 unknown_set', '400 unknown_item']) && q.nLedger(w.db) === 0,
     J(rs.map(r => r.text)));
+});
+await attempt('C3b', async () => {
+  const A = 'dev-c3b-00001';
+  const w = world({ seed: rideSql(A, TC4), rules: { ...RULES, chips: { ...RULES.chips, items: { ...ITEMS, 'outfit:xmas-train-tra': 100, 'train:xmas-emu3000': 150 } } } });
+  const o = await w.claim(body(A, 'outfit:xmas-train-tra', 'req-c3b-00001'));
+  ok('C3b 自強四款蓋滿，拿這組自選聖誕換裝 outfit:xmas-train-tra（價目表有列）→ 400 unknown_item，一列都沒寫、這組還沒領',
+    o.status === 400 && o.json && o.json.error === 'unknown_item' && q.nLedger(w.db) === 0 && q.items(w.db, A).length === 0, o.text);
+  const t = await w.claim(body(A, 'train:xmas-emu3000', 'req-c3b-00002'));
+  ok('C3c [對照 C3b] 同一組自選限定車款 train:xmas-emu3000 → 200，items 有它、回應的 outfits 是空的',
+    t.status === 200 && t.json.item === 'train:xmas-emu3000' && t.json.items.some(x => x.item === 'train:xmas-emu3000') && same(t.json.outfits, []), t.text);
 });
 await attempt('C4', async () => {
   const A = 'dev-c4-000001';

@@ -1312,7 +1312,7 @@ async function loadTile(id, ti, tj, n = 0, retainForNear = true) {
   for (const [k, s] of (P24.stn ? stations : []).entries()) {
     const lod = s.lods.far || s.lods.near, buf = await (pStn ? pStn[k] : bin(url + lod.file, V(lod.file), n)), g = tm("tile.station", () => modelLights.group(s, lod, (parts, gm) => stationGroup(buf, lod, s.set === "landmarks", s, parts, gm), s.set === "landmarks" ? stationSolidLm : stationSolid, stationGlass));
     t.group.add(g);
-    t.stations.push({ id: s.id, name: s.name, lm: s.set === "landmarks", far: g, near: s.lods.far && !P24.stnFar ? s.lods.near : null, at: s.at });
+    t.stations.push({ id: s.id, name: s.name, lm: s.set === "landmarks", far: g, near: s.lods.far && !P24.stnFar ? s.lods.near : null, at: s.at, comp: s.components });
   }
   if (base.lamp || lampRoads) {
     const [rd, tunnels] = base.lamp ? [null, null] : await Promise.all([lampRoads, tunnelDetail(url)]);

@@ -5,8 +5,10 @@ import {disposeStation} from './station-models.js';
 import {landmarkCatalog} from './landmark-catalog.js';
 import {stationCatalog} from './station-catalog.js';
 import {inPolygon,distanceToSegment} from './geo.js';
+import {mapStationMesh,MAP_STATIONS,circleHitsRing} from './xmas-stations.js';
+import {nightAmount} from './integration/train-lighting.js';
 
-export async function createStationLayer(map,getState,onUpdate=()=>{}, {assetsBase=new URL('./assets/stations/',import.meta.url),maplibre=globalThis.maplibregl,clearance=null}={}){
+export async function createStationLayer(map,getState,onUpdate=()=>{}, {assetsBase=new URL('./assets/stations/',import.meta.url),maplibre=globalThis.maplibregl,clearance=null,stationOutfits=()=>null}={}){
   const failures=[],records=[],catalog=[...stationCatalog,...landmarkCatalog];
   const imports=await buildingCatalog();
   for(const imported of imports){
@@ -121,6 +123,33 @@ export async function createStationLayer(map,getState,onUpdate=()=>{}, {assetsBa
       apply(id,['all',...(original?[original]:[]),...clauses]);
     }return changed;
   }
+  // 聖誕樹的障礙物（站房錨點 250 公尺內，換成站房場景的公尺座標：+x 東、+y 北，原點＝錨點），跟新地景同一套規則：
+  // 建物＝畫得出來的 3D 建物外框（openmaptiles 建物圖層＋站房遮罩重畫的分件；這座站房自己遮掉的不算，那裡畫的是站房模型，decorateMapStation 自己會避開）；
+  // 鐵軌＝openmaptiles 的 rail／transit（隧道不算）與地圖上跑車的路線（clearance）：樹圍離軌道中心線要多 1 公尺以上；
+  // 車道＝openmaptiles 車走的路（高架、隧道不算），沒有路寬，照等級估半寬：花台（樹心 th×2.2/10.9 公尺內）不能壓到路面。
+  const ROAD_HALF={motorway:12,trunk:10,primary:8,secondary:7,tertiary:6,minor:4,service:3};
+  function treeBlocker(r){
+    if(!map.getSource('openmaptiles'))return null;
+    const A=maplibre.MercatorCoordinate.fromLngLat(r.meta.anchor,0),s=A.meterInMercatorCoordinateUnits(),dLng=250/(111320*Math.cos(r.meta.anchor[1]*Math.PI/180)),dLat=250/111320;
+    const toM=([lng,lat])=>{const m=maplibre.MercatorCoordinate.fromLngLat([lng,lat],0);return [(m.x-A.x)/s,-(m.y-A.y)/s];},near=([lng,lat])=>Math.abs(lng-r.meta.anchor[0])<dLng&&Math.abs(lat-r.meta.anchor[1])<dLat;
+    const toLL=(x,y)=>{const ll=new maplibre.MercatorCoordinate(A.x+x*s,A.y-y*s,0).toLngLat();return [ll.lng,ll.lat];};
+    const own=new Set(r.stats.excludedFeatureIds),list=[],lines=[];
+    const add=f=>{const g=f.geometry,polys=g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];
+      for(const p of polys){const o=p[0];if(!o||o.length<3||!o.some(near))continue;
+        const ring=o.map(toM),xs=ring.map(q=>q[0]),ys=ring.map(q=>q[1]);list.push({ring,x0:Math.min(...xs),y0:Math.min(...ys),x1:Math.max(...xs),y1:Math.max(...ys)});}};
+    for(const f of map.querySourceFeatures('openmaptiles',{sourceLayer:'building'}))if(!own.has(f.id))add(f);
+    if(map.getSource('station-building-remainders'))for(const f of map.querySourceFeatures('station-building-remainders'))add(f);
+    for(const f of map.querySourceFeatures('openmaptiles',{sourceLayer:'transportation'})){
+      const p=f.properties||{},rail=p.class==='rail'||p.class==='transit',hw=ROAD_HALF[p.class];if(p.brunnel==='tunnel'||(!rail&&(hw==null||p.brunnel==='bridge')))continue;
+      const g=f.geometry,parts=g.type==='LineString'?[g.coordinates]:g.type==='MultiLineString'?g.coordinates:[];
+      for(const c of parts)for(let i=1;i<c.length;i++){if(!near(c[i-1])&&!near(c[i]))continue;const a=toM(c[i-1]),b=toM(c[i]);lines.push({a,b,rail,hw:rail?0:hw,x0:Math.min(a[0],b[0]),y0:Math.min(a[1],b[1]),x1:Math.max(a[0],b[0]),y1:Math.max(a[1],b[1])});}
+    }
+    const segDist=(x,y,{a,b})=>{const dx=b[0]-a[0],dy=b[1]-a[1],L=dx*dx+dy*dy,t=L?Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/L)):0;return Math.hypot(a[0]+dx*t-x,a[1]+dy*t-y);};
+    return (x,y,rad,th)=>{const pot=th*2.2/10.9;
+      if(list.some(b=>b.x1>x-rad&&b.x0<x+rad&&b.y1>y-rad&&b.y0<y+rad&&circleHitsRing(b.ring,x,y,rad)))return true;
+      if(lines.some(o=>{const w=o.rail?rad+1:o.hw+pot;return o.x1>x-w&&o.x0<x+w&&o.y1>y-w&&o.y0<y+w&&segDist(x,y,o)<w;}))return true;
+      return !!clearance?.blocked([Array.from({length:12},(_,i)=>toLL(x+Math.cos(i*Math.PI/6)*rad,y+Math.sin(i*Math.PI/6)*rad))],1);};
+  }
   function refresh(){
     if(disposed||!ownedSource||map.getSource('station-building-remainders')!==ownedSource)return;const state=getState(),c=map.getCenter();let changed=false;
     for(const r of records){
@@ -149,6 +178,15 @@ export async function createStationLayer(map,getState,onUpdate=()=>{}, {assetsBa
         const inspect=!!state.stationInspection&&(state.stationInspectionAll||r.entry.key===state.place),appearance=JSON.stringify([inspect,r.stats.excludedComponents,!!state.stationSolidAppearance]);
         if(r.appearanceKey!==appearance){inspectBlenderBuilding(r.model,inspect,r.stats.excludedComponents,!!state.stationSolidAppearance,r.meta.id);r.appearanceKey=appearance;r.stats.inspection=inspect;revision=true;}
       }}
+      // 聖誕換裝（兌換品，xmas-stations.js）：有買這座站房任一系統的車站換裝，站前一棵大樹、正面一個大花圈。
+      // 位置照第一次載到的模型算一次（換 LOD 不重算），高度跟著站房。
+      const owned=stationOutfits(),dress=!!owned&&(MAP_STATIONS[r.meta.id]||[]).some(x=>owned.has(x));
+      // 樹要避開 3D 建物、鐵軌、車道（treeBlocker）：openmaptiles 圖磚還沒載完先等，最多 4 秒（之後照當下有的算）。
+      if(dress&&!r.xmas&&r.model&&visible){r.xmasWait??=performance.now();
+        if(map.isSourceLoaded('openmaptiles')||performance.now()-r.xmasWait>4000){r.xmas=mapStationMesh(r.model,{id:r.meta.id,bearing:r.entry.bearing,blocked:treeBlocker(r)});r.xmasWait=null;r.scene.add(r.xmas.mesh);revision=true;}}
+      else if(!dress&&r.xmas){r.xmas.dispose();r.xmas=null;revision=true;}
+      if(!visible)r.xmasWait=null;
+      if(r.xmas){r.xmas.mesh.visible=visible;if(visible)r.xmas.mesh.position.z=r.model.position.z;}
       r.stats.visible=visible;if(revision){r.stats.revision++;changed=true;}
     }
     // 環島巡覽只保留最近三座的 GPU 幾何。
@@ -235,10 +273,10 @@ export async function createStationLayer(map,getState,onUpdate=()=>{}, {assetsBa
       renderer=new THREE.WebGLRenderer({canvas:map.getCanvas(),context:gl});renderer.autoClear=false;
       map.on('idle',schedule);map.on('moveend',viewChanged);map.on('sourcedata',sourceChanged);map.on('styledata',styleChanged);map.on('move',noteMove);refresh();
     },
-    render(gl,args){labelBounds=[];const clock=mapLightClock(getState().landscape ? globalThis.railIslandSunlight?.current : null);const canvas=map.getCanvas();for(const r of records)if(r.stats.visible&&r.model){lightModelScene(r.sun,r.ambient,r.hours,clock,1.8,1.65);camera.projectionMatrix.copy(projection.fromArray(args.defaultProjectionData.mainMatrix).multiply(r.transform));renderer.resetState();renderer.render(r.scene,camera);
+    render(gl,args){labelBounds=[];const clock=mapLightClock(getState().landscape ? globalThis.railIslandSunlight?.current : null),night=getState().landscape?nightAmount(globalThis.railIslandSunlight?.current):0;const canvas=map.getCanvas();for(const r of records)if(r.stats.visible&&r.model){lightModelScene(r.sun,r.ambient,r.hours,clock,1.8,1.65);r.xmas?.update(night);camera.projectionMatrix.copy(projection.fromArray(args.defaultProjectionData.mainMatrix).multiply(r.transform));renderer.resetState();renderer.render(r.scene,camera);
       const points=[];for(const x of [r.labelBox.min.x,r.labelBox.max.x])for(const y of [r.labelBox.min.y,r.labelBox.max.y])for(const z of [r.labelBox.min.z,r.labelBox.max.z]){const p=new THREE.Vector3(x,y,z+r.stats.groundM).applyMatrix4(camera.projectionMatrix);if(p.z>=-1&&p.z<=1)points.push({x:(p.x+1)*canvas.clientWidth/2,y:(1-p.y)*canvas.clientHeight/2});}
       if(points.length){const xs=points.map(p=>p.x),ys=points.map(p=>p.y),x=Math.min(...xs),y=Math.min(...ys);labelBounds.push({id:r.meta.id,x,y,width:Math.max(...xs)-x,height:Math.max(...ys)-y});}
     }},
-    onRemove(){if(disposed)return;disposed=true;clearTimeout(timer);clearTimeout(viewTimer);clearTimeout(maskTimer);map.off('idle',schedule);map.off('moveend',viewChanged);map.off('sourcedata',sourceChanged);map.off('styledata',styleChanged);map.off('move',noteMove);if(ownedSource&&map.getSource('station-building-remainders')===ownedSource){for(const [id,f] of filters)if(map.getLayer(id))map.setFilter(id,f);for(const [id,{original}] of symbolFilters)if(map.getLayer(id))map.setFilter(id,original);if(map.getLayer('station-building-context'))map.removeLayer('station-building-context');if(map.getSource('station-building-remainders'))map.removeSource('station-building-remainders');}for(const r of records)if(r.model)disposeStation(r.model);renderer?.dispose();}
+    onRemove(){if(disposed)return;disposed=true;clearTimeout(timer);clearTimeout(viewTimer);clearTimeout(maskTimer);map.off('idle',schedule);map.off('moveend',viewChanged);map.off('sourcedata',sourceChanged);map.off('styledata',styleChanged);map.off('move',noteMove);if(ownedSource&&map.getSource('station-building-remainders')===ownedSource){for(const [id,f] of filters)if(map.getLayer(id))map.setFilter(id,f);for(const [id,{original}] of symbolFilters)if(map.getLayer(id))map.setFilter(id,original);if(map.getLayer('station-building-context'))map.removeLayer('station-building-context');if(map.getSource('station-building-remainders'))map.removeSource('station-building-remainders');}for(const r of records){if(r.model)disposeStation(r.model);r.xmas?.dispose();}renderer?.dispose();}
   };
 }

@@ -27,7 +27,7 @@ function separateOnce(group){
  const A=new THREE.Vector3(),B=new THREE.Vector3(),C=new THREE.Vector3(),ab=new THREE.Vector3(),ac=new THREE.Vector3(),n=new THREE.Vector3(),M=new THREE.Matrix4(),I=new THREE.Matrix4(),color=new THREE.Color();
  group.traverse(o=>{if(o.isMesh)geometryUsers.set(o.geometry,(geometryUsers.get(o.geometry)||0)+1);});
  group.traverse(o=>{
-  if(!o.isMesh||o.name==='taiwan-trees')return; // 樹葉一片片互相穿插本來就不是平面，掃它只是浪費時間。
+  if(!o.isMesh||o.name==='taiwan-trees'||o.userData.skipCoplanar)return; // 樹葉一片片互相穿插本來就不是平面，掃它只是浪費時間；微縮島的地形與海面（幾萬片、每片朝向不同）自己標 skipCoplanar。
   const g=o.geometry,pos=g.attributes.position;if(!pos)return;
   const mats=[].concat(o.material),idx=g.index,count=idx?idx.count:pos.count,vc=g.attributes.color,inst=o.isInstancedMesh?o.count:1;
   const groups=g.groups.length&&Array.isArray(o.material)?g.groups:[{start:0,count,materialIndex:0}];

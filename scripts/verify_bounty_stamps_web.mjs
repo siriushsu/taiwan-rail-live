@@ -17,6 +17,7 @@ import { createServer } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createReadStream, readFileSync, statSync, mkdirSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 console.log(`[G0] ROOT=${ROOT}`);
@@ -33,7 +34,10 @@ if (SHOT_DIR) mkdirSync(SHOT_DIR, { recursive: true });
 
 // 期望值讀規則檔本身，不呼叫頁面的函式。
 const RULES = JSON.parse(readFileSync(path.join(ROOT, 'data/bounty_rules.json'), 'utf8'));
-const SETS = RULES.chips.stamps.sets, NAMES = RULES.chips.stamps.names, ITEM_IDS = Object.keys(RULES.chips.items);
+// 自選清單只列車款：train: 開頭、車庫目錄有這款（聖誕換裝 outfit: 與還沒進目錄的車款不列，伺服器也不收）。
+const CATALOG = (() => { const window = {}; runInNewContext(readFileSync(path.join(ROOT, 'train-garage-catalog.js'), 'utf8'), { window }); return window.RailGarageCatalog || {}; })();
+const SETS = RULES.chips.stamps.sets, NAMES = RULES.chips.stamps.names,
+  ITEM_IDS = Object.keys(RULES.chips.items).filter(id => /^train:/.test(id) && Object.hasOwn(CATALOG, id.slice(6)));
 const UID = 'uid-stamps-aaaa0001';
 const OWNED = ITEM_IDS[1];                       // 已經換到的那一款：清單裡不能有它
 const CHOSEN = ITEM_IDS[0];

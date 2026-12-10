@@ -191,7 +191,12 @@ const widths = [360, 375, 414, 768];
 // 12/09：開場時只載入起點地景。
 // 12/10：桌面開場的影片與台北車站新地景。
 // 12/10：v1210c 加 6 條（軌島的一天、印章簿台鐵支線五章與新春老街、新地景樹遮擋、小故事念不完就跳過、站名牌置中、404 頁）。
-const expectedHistoryCount = 678;
+// 12/10：v1210f 加 1 條（台鐵區間車惰行，tracoast1210）。
+// 12/10：v1210g 加 2 條（聖誕換裝 xmasoutfit1210、聖誕老人雪橇 xmassleigh1210）。
+// 12/10：v1210g 同一發再加 1 條（/day/ v5 找你的那班車，dayride1210）。
+// 12/10：v1210h 加 1 條（台鐵區間車誤點補秒，tradelaycal1210）。
+// 12/10：v1210h 同一發再加 1 條（乘客回報誤點車位置，tracrowd1210）。
+const expectedHistoryCount = 683;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

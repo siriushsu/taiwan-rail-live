@@ -2812,6 +2812,47 @@
           "url": "https://commons.wikimedia.org/wiki/File:TRA_CK101,_14CW8944_and_PP_in_Changhua_Station_20070529.jpg"
         }
       ]
+    },
+    "xmas-emu3000": {
+      "id": "xmas-emu3000",
+      "name": "聖誕燈光列車",
+      "family": "express",
+      "articulated": false,
+      "parts": [
+        {
+          "mesh": "xmas-emu3000",
+          "flip": false
+        },
+        {
+          "mesh": "xmas-emu3000-mid",
+          "flip": false
+        },
+        {
+          "mesh": "xmas-emu3000-tail",
+          "flip": true
+        }
+      ],
+      "illustrative": true,
+      "appearance": "blender-map-lod",
+      "ownMeshes": [
+        "xmas-emu3000-mid",
+        "xmas-emu3000-tail"
+      ],
+      "source": {
+        "metadata": "rail-3d/assets/garage-blender-v1/xmas-emu3000.json",
+        "rawSha256": "619713eb1fea55a3c6fe33ac3c39b452fd248a87c80b36d9d96061996854d183",
+        "engineeringDimensionsM": null
+      },
+      "sources": [
+        {
+          "label": "Blair Yu／原始攝影文章",
+          "url": "https://blair-train.blogspot.com/2019/12/emu3000-tra-emu3000-type-electric.html"
+        },
+        {
+          "label": "官方設計與車輛資料",
+          "url": "https://www.hitachi.com/rd/research/design/product/taiwan_tra/index.html"
+        }
+      ]
     }
   },
   "meshes": {
@@ -5770,6 +5811,324 @@
         "engineeringDimensionsM": null
       },
       "appearance": "blender-map-lod"
+    },
+    "xmas-emu3000": {
+      "file": "xmas-emu3000.bin",
+      "sha256": "5bda4fa1de663eb97e0a45f183dea2da1b928507231e49a2765cdeca2838dcb0",
+      "byteLength": 957480,
+      "vertexCount": 23937,
+      "min": [
+        -5.1964287757873535,
+        -1.5189905166625977,
+        0.0
+      ],
+      "max": [
+        4.849876880645752,
+        1.5189905166625977,
+        4.485130786895752
+      ],
+      "source": {
+        "metadata": "rail-3d/assets/garage-blender-v1/xmas-emu3000.json",
+        "rawSha256": "619713eb1fea55a3c6fe33ac3c39b452fd248a87c80b36d9d96061996854d183",
+        "engineeringDimensionsM": null
+      },
+      "appearance": "blender-map-lod"
+    },
+    "xmas-emu3000-mid": {
+      "file": "xmas-emu3000-mid.bin",
+      "sha256": "6a1cc2bf7984a6a9d68b44ae084d73b9856f988815b8cb85bd3269d6cf59d829",
+      "byteLength": 953760,
+      "vertexCount": 23844,
+      "min": [
+        -5.199000358581543,
+        -1.5129648447036743,
+        0.0
+      ],
+      "max": [
+        5.199000358581543,
+        1.5129649639129639,
+        3.647700309753418
+      ],
+      "source": {
+        "metadata": "rail-3d/assets/garage-blender-v1/xmas-emu3000-mid.json",
+        "rawSha256": "0d1175ca80c76baf531ee5853ac4356c670954844b8cd15b8323d68d9f8fdd66",
+        "engineeringDimensionsM": null
+      },
+      "appearance": "blender-map-lod"
+    },
+    "xmas-emu3000-tail": {
+      "file": "xmas-emu3000-tail.bin",
+      "sha256": "6bd313b523689856116a84ed8444af69d98b7ff4dfed1495acb6fdcbe743bad0",
+      "byteLength": 956280,
+      "vertexCount": 23907,
+      "min": [
+        -5.1964287757873535,
+        -1.5189905166625977,
+        0.0
+      ],
+      "max": [
+        4.849876880645752,
+        1.5189905166625977,
+        3.6545114517211914
+      ],
+      "source": {
+        "metadata": "rail-3d/assets/garage-blender-v1/xmas-emu3000-tail.json",
+        "rawSha256": "085c6d686f4fa2771b4e474ef10b3419c3a527bd2683971eb1be7479db4081e2",
+        "engineeringDimensionsM": null
+      },
+      "appearance": "blender-map-lod"
+    },
+    "xmas-sleigh-team": {
+      "file": "xmas-sleigh-team.bin",
+      "sha256": "a667eb075f279e2dac6115c16c5c965bf125d963ef85b7dd380f829169f2d800",
+      "byteLength": 575280,
+      "vertexCount": 14382,
+      "min": [
+        -1.8416444063186646,
+        -1.600000023841858,
+        0
+      ],
+      "max": [
+        3.035065174102783,
+        1.600000023841858,
+        4.734365940093994
+      ],
+      "source": {
+        "generator": "prototypes/xmas-sleigh/build.mjs",
+        "variant": "c"
+      },
+      "appearance": "procedural-xmas-sleigh"
+    },
+    "xmas-sleigh-legs-0": {
+      "file": "xmas-sleigh-legs-0.bin",
+      "sha256": "6080551c7950e8022811eb3ad2a3a5fd551f77ef49038d5135849b1e1bf47116",
+      "byteLength": 61680,
+      "vertexCount": 1542,
+      "min": [
+        -1.8416444063186646,
+        -1.600000023841858,
+        0
+      ],
+      "max": [
+        3.035065174102783,
+        1.600000023841858,
+        4.734365940093994
+      ],
+      "source": {
+        "generator": "prototypes/xmas-sleigh/build.mjs",
+        "variant": "c"
+      },
+      "appearance": "procedural-xmas-sleigh"
+    },
+    "xmas-sleigh-legs-1": {
+      "file": "xmas-sleigh-legs-1.bin",
+      "sha256": "4c3a46190f3fd06ca02814c426fa89de40a058abdf4f00e134710072b6dee939",
+      "byteLength": 61680,
+      "vertexCount": 1542,
+      "min": [
+        -1.8416444063186646,
+        -1.600000023841858,
+        0
+      ],
+      "max": [
+        3.035065174102783,
+        1.600000023841858,
+        4.734365940093994
+      ],
+      "source": {
+        "generator": "prototypes/xmas-sleigh/build.mjs",
+        "variant": "c"
+      },
+      "appearance": "procedural-xmas-sleigh"
+    },
+    "xmas-sleigh-legs-2": {
+      "file": "xmas-sleigh-legs-2.bin",
+      "sha256": "5896376dbec4bc41b08b61b884d8b5c8da6bc65450ba820a8223f089be1c9212",
+      "byteLength": 61680,
+      "vertexCount": 1542,
+      "min": [
+        -1.8416444063186646,
+        -1.600000023841858,
+        0
+      ],
+      "max": [
+        3.035065174102783,
+        1.600000023841858,
+        4.734365940093994
+      ],
+      "source": {
+        "generator": "prototypes/xmas-sleigh/build.mjs",
+        "variant": "c"
+      },
+      "appearance": "procedural-xmas-sleigh"
+    },
+    "xmas-sleigh-legs-3": {
+      "file": "xmas-sleigh-legs-3.bin",
+      "sha256": "3f9e61ec508f3b0c392965ee0fe98d402f6fdc208eed30716ce1e932fb28999e",
+      "byteLength": 61680,
+      "vertexCount": 1542,
+      "min": [
+        -1.8416444063186646,
+        -1.600000023841858,
+        0
+      ],
+      "max": [
+        3.035065174102783,
+        1.600000023841858,
+        4.734365940093994
+      ],
+      "source": {
+        "generator": "prototypes/xmas-sleigh/build.mjs",
+        "variant": "c"
+      },
+      "appearance": "procedural-xmas-sleigh"
+    },
+    "xmas-sleigh-legs-4": {
+      "file": "xmas-sleigh-legs-4.bin",
+      "sha256": "706ecda15b91469b53b04bb5da438339087278988a3829bd2fb926feb314acf8",
+      "byteLength": 61680,
+      "vertexCount": 1542,
+      "min": [
+        -1.8416444063186646,
+        -1.600000023841858,
+        0
+      ],
+      "max": [
+        3.035065174102783,
+        1.600000023841858,
+        4.734365940093994
+      ],
+      "source": {
+        "generator": "prototypes/xmas-sleigh/build.mjs",
+        "variant": "c"
+      },
+      "appearance": "procedural-xmas-sleigh"
+    },
+    "xmas-sleigh-legs-5": {
+      "file": "xmas-sleigh-legs-5.bin",
+      "sha256": "8085892e729ef5989f0cd7a7fe1eb58d12ec20c5a77c0fcf356ec4028b891b39",
+      "byteLength": 61680,
+      "vertexCount": 1542,
+      "min": [
+        -1.8416444063186646,
+        -1.600000023841858,
+        0
+      ],
+      "max": [
+        3.035065174102783,
+        1.600000023841858,
+        4.734365940093994
+      ],
+      "source": {
+        "generator": "prototypes/xmas-sleigh/build.mjs",
+        "variant": "c"
+      },
+      "appearance": "procedural-xmas-sleigh"
+    },
+    "xmas-sleigh-legs-6": {
+      "file": "xmas-sleigh-legs-6.bin",
+      "sha256": "a1afd0842ff1d98e3e7f7c5a3d02c4f47f955f1894b76870584288f1d8afb279",
+      "byteLength": 61680,
+      "vertexCount": 1542,
+      "min": [
+        -1.8416444063186646,
+        -1.600000023841858,
+        0
+      ],
+      "max": [
+        3.035065174102783,
+        1.600000023841858,
+        4.734365940093994
+      ],
+      "source": {
+        "generator": "prototypes/xmas-sleigh/build.mjs",
+        "variant": "c"
+      },
+      "appearance": "procedural-xmas-sleigh"
+    },
+    "xmas-sleigh-legs-7": {
+      "file": "xmas-sleigh-legs-7.bin",
+      "sha256": "f2d9cdcab4631cc213d109a510fd65b54ce9ed9c72628214947b19c8c4c161dd",
+      "byteLength": 61680,
+      "vertexCount": 1542,
+      "min": [
+        -1.8416444063186646,
+        -1.600000023841858,
+        0
+      ],
+      "max": [
+        3.035065174102783,
+        1.600000023841858,
+        4.734365940093994
+      ],
+      "source": {
+        "generator": "prototypes/xmas-sleigh/build.mjs",
+        "variant": "c"
+      },
+      "appearance": "procedural-xmas-sleigh"
+    },
+    "xmas-sleigh-legs-stand": {
+      "file": "xmas-sleigh-legs-stand.bin",
+      "sha256": "38f592af1640be829063e03602698d34b2b26d2f920beb19a0df7900e22524ac",
+      "byteLength": 61680,
+      "vertexCount": 1542,
+      "min": [
+        -1.8416444063186646,
+        -1.600000023841858,
+        0
+      ],
+      "max": [
+        3.035065174102783,
+        1.600000023841858,
+        4.734365940093994
+      ],
+      "source": {
+        "generator": "prototypes/xmas-sleigh/build.mjs",
+        "variant": "c"
+      },
+      "appearance": "procedural-xmas-sleigh"
+    },
+    "xmas-sleigh-sleigh": {
+      "file": "xmas-sleigh-sleigh.bin",
+      "sha256": "5bee79660e753e72950ca7a9a657ac6488e18e7e6a5558609a27b7c944c996fa",
+      "byteLength": 671760,
+      "vertexCount": 16794,
+      "min": [
+        -3.665008068084717,
+        -1.600000023841858,
+        0
+      ],
+      "max": [
+        4.058067321777344,
+        1.600000023841858,
+        4.884147644042969
+      ],
+      "source": {
+        "generator": "prototypes/xmas-sleigh/build.mjs",
+        "variant": "c"
+      },
+      "appearance": "procedural-xmas-sleigh"
+    },
+    "xmas-sleigh-gift": {
+      "file": "xmas-sleigh-gift.bin",
+      "sha256": "5ccbc6e35533e8bcf252b0a05dd80b226a00a9774a0b0f75150206167ac71e05",
+      "byteLength": 170640,
+      "vertexCount": 4266,
+      "min": [
+        -1.997314453125,
+        -1.600000023841858,
+        0
+      ],
+      "max": [
+        2.3386569023132324,
+        1.600000023841858,
+        3.6392662525177
+      ],
+      "source": {
+        "generator": "prototypes/xmas-sleigh/build.mjs",
+        "variant": "c"
+      },
+      "appearance": "procedural-xmas-sleigh"
     }
   }
 }

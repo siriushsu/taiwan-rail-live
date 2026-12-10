@@ -69,7 +69,10 @@ export function canRedeem(sceneId, unlocked, balance, chips) {
 // 兌換車款的價目表是 chips.items（{兌換品 id: 點數}）：每款固定價，不看兌換順序，跟場景的價目表分開算。
 // 沒有 items＝還沒開放任何車款（上線開關就是規則檔）。id 不合格式、價格不是正整數的那一款當成沒列，回 null。
 // id 不含 '|'：帳本列的 id＝item|<兌換品>|<ref>，前後綴要切得出來。
-export const GARAGE_ITEM_ID_RE = /^train:[a-z0-9_-]{1,40}$/;
+// 前綴：train:<車款>（車款）、outfit:<換裝>（2026-12-09 起：聖誕換裝，某系統全部列車或全部車站，一樣永久、一樣寫進 garage_items）。
+export const GARAGE_ITEM_ID_RE = /^(train|outfit):[a-z0-9_-]{1,40}$/;
+// 集章的獎勵（pick 自選、give 送）只能是車款：換裝不送也不給挑（點數照價買）；錢包回應裡換裝也不在 items（見 worker.js walletItemsView）。
+export const TRAIN_ITEM_ID_RE = /^train:[a-z0-9_-]{1,40}$/;
 export function itemPrice(itemId, chips) {
   const items = chips && chips.items;
   if (typeof itemId !== 'string' || !GARAGE_ITEM_ID_RE.test(itemId) || !items || typeof items !== 'object' || !Object.hasOwn(items, itemId)) return null;
@@ -162,12 +165,12 @@ export function canClaimSet(setId, itemId, view, claimed, owned, chips, today) {
   if (!(Array.isArray(set.cars) && set.cars.length && set.cars.every(id => have.has(id)))) return { ok: false, why: 'incomplete' };
   if ((claimed || []).includes(setId)) return { ok: false, why: 'claimed' };
   if (set.reward === 'give') {
-    const give = typeof set.item === 'string' && GARAGE_ITEM_ID_RE.test(set.item) ? set.item : null;
+    const give = typeof set.item === 'string' && TRAIN_ITEM_ID_RE.test(set.item) ? set.item : null;
     if (!give || (itemId && itemId !== give)) return { ok: false, why: 'unknown_item' };
     if ((owned || []).includes(give)) return { ok: false, why: 'already' };
     return { ok: true };
   }
-  if (itemPrice(itemId, chips) == null) return { ok: false, why: 'unknown_item' };
+  if (!TRAIN_ITEM_ID_RE.test(String(itemId)) || itemPrice(itemId, chips) == null) return { ok: false, why: 'unknown_item' };
   if ((owned || []).includes(itemId)) return { ok: false, why: 'already' };
   if (today) {
     const block = saleCheck(itemId, chips, today, [...have]);
@@ -177,7 +180,7 @@ export function canClaimSet(setId, itemId, view, claimed, owned, chips, today) {
 }
 
 // ── 兌換品開賣期間（2026-12-08）──────────────────────────────────────────────
-// 規則在 chips.sale：{ <兌換品 id>: { from?: 'YYYY-MM-DD', to?: 'YYYY-MM-DD', needStamps?: [章 id…] } }，鍵是場景 id 或 train:<id>。
+// 規則在 chips.sale：{ <兌換品 id>: { from?: 'YYYY-MM-DD', to?: 'YYYY-MM-DD', needStamps?: [章 id…] } }，鍵是場景 id、train:<id> 或 outfit:<id>。
 // 沒列在 sale 的兌換品不受限。from／to 是台北日期、含頭含尾，可以只寫一邊。needStamps：要先蓋到這些章（每個至少一次）。
 // 寫壞的那一項（不是物件、日期不是 YYYY-MM-DD、needStamps 不是章 id 陣列）一律當成「不開賣」：寧可擋，也不放出沒設好的限定品。
 // 已經換到的不在這裡判（呼叫端先判 already）：期間外已換到的永遠保留。

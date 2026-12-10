@@ -21,7 +21,7 @@ import { extract, loadIndexSource } from './lib/extract_from_index.mjs';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 // 頂層宣告依 index.html 的原始順序無關（函式提升），但 const 必須排在用到它的執行之前。
-const CONSTS = ['PERF_DEFAULT', 'PERF_HSR', 'HSR_DEP_MID_SEC', 'PERF_RULES', 'PERF_BY_TYPE', 'PERF_DR1000',
+const CONSTS = ['PERF_DEFAULT', 'PERF_HSR', 'HSR_DEP_MID_SEC', 'TRA_CAL_EMU', 'PERF_RULES', 'PERF_BY_TYPE', 'PERF_DR1000',
   'DIESEL_BRANCH_IDS',
   'SPEED_ZONES', 'ZONE_KNOT_GAP', '_rpPre', 'MEET_HEADWAY_SEC', 'MEET_NEAR_SEC',
   'OVERTAKE_LOOKAHEAD_KM', 'OVERTAKE_CLEAR_SEC', 'OVERTAKE_MAX_WAIT_SEC', 'overtakeStationKey', 'MEET_STOP_MIN_SEC'];

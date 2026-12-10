@@ -133,8 +133,8 @@ await attempt('S1', async () => {
   const w = world();
   put.ledger(w.db, A, 'adjust', 400);
   const r = await collect(w, cb(A, 'train:dr3000', 'req-s1-000001'));
-  ok('S1a 400 點換 dr3000 → 200 {ok, item, cost 150, balance 250, items [{dr3000, at}]}，回應恰好這五欄',
-    r.status === 200 && same(r.json, { ok: true, item: 'train:dr3000', cost: 150, balance: 250, items: [{ item: 'train:dr3000', at: NOW_MS }] }), r.text);
+  ok('S1a 400 點換 dr3000 → 200 {ok, item, cost 150, balance 250, items [{dr3000, at}], outfits []}，回應恰好這六欄',
+    r.status === 200 && same(r.json, { ok: true, item: 'train:dr3000', cost: 150, balance: 250, items: [{ item: 'train:dr3000', at: NOW_MS }], outfits: [] }), r.text);
   ok("S1b 帳本恰一筆 redeem：id 'item|train:dr3000|<actor>.<requestId>'、ref '<actor>.<requestId>'、−150、unit point",
     same(q.redeems(w.db, A), [{ id: `item|train:dr3000|${A}.req-s1-000001`, delta: -150, ref: `${A}.req-s1-000001`, unit: 'point' }]), JSON.stringify(q.redeems(w.db, A)));
   ok('S1c garage_items 恰一列：dr3000、cost 150、created_at＝現在、unit point；garage_unlocks 一列都沒有（車款不佔場景的「第幾座」）',
@@ -162,6 +162,24 @@ await attempt('S2', async () => {
   ok('S2b 錢包的 items 依兌換時間排、三款都在；unlocked 仍只有 1 座、nextCost 300（第 2 座的價）',
     m.status === 200 && m.json.items.length === 3 && same(m.json.items.map(x => x.item).sort(), ['train:ct250', 'train:dr3000', 'train:fuxing']) &&
       m.json.unlocked.length === 1 && m.json.nextCost === 300, m.text);
+});
+
+await attempt('S3', async () => {
+  // 已上架的 App 讀錢包 items 時要求每項都是 train: 開頭，混進一項 outfit: 就整份當壞資料；換裝放另一欄 outfits。
+  const A = 'device-s3aa0001';
+  const w = world({ rules: { ...RULES_I, chips: { ...RULES_I.chips, items: { ...ITEMS, 'outfit:xmas-train-tra': 100 } } } });
+  put.ledger(w.db, A, 'adjust', 1000);
+  const car = await collect(w, cb(A, 'train:dr3000', 'req-s3-000001'));
+  const o = await collect(w, cb(A, 'outfit:xmas-train-tra', 'req-s3-000002'));
+  ok('S3a 用點數換聖誕換裝 outfit:xmas-train-tra → 200、cost 100、balance 750；回應的 items 只有 dr3000，outfits 只有這一項',
+    car.status === 200 && o.status === 200 && o.json.cost === 100 && o.json.balance === 750 &&
+      same(o.json.items, [{ item: 'train:dr3000', at: NOW_MS }]) && same(o.json.outfits, [{ item: 'outfit:xmas-train-tra', at: NOW_MS }]), o.text);
+  const m = await me(w, `?actor=${A}`);
+  ok('S3b 讀錢包：items 每項都是 train: 開頭（換裝不在裡面）、outfits [outfit:xmas-train-tra]；garage_items 兩列都在',
+    m.status === 200 && same(m.json.items, [{ item: 'train:dr3000', at: NOW_MS }]) && m.json.items.every(x => /^train:/.test(x.item)) &&
+      same(m.json.outfits, [{ item: 'outfit:xmas-train-tra', at: NOW_MS }]) && q.nItems(w.db, A) === 2, m.text);
+  const again = await collect(w, cb(A, 'outfit:xmas-train-tra', 'req-s3-000003'));
+  ok('S3c 換新的 requestId 再換同一項換裝 → 409 already，不再扣', again.status === 409 && again.json.error === 'already' && q.bal(w.db, A) === 750, again.text);
 });
 
 // ═══ I：冪等、重送、衝突═══════════════════════════════════════════════════

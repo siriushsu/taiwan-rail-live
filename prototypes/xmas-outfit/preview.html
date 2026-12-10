@@ -1,0 +1,39 @@
+<!doctype html><meta charset="utf-8"><title>聖誕列車裝設計稿</title><style>html,body{margin:0;background:#fff}canvas{display:block}</style><canvas id="out"></canvas>
+<script type="module">
+// 聖誕列車裝的設計預覽：每款車一格（上：頭車近看、下：整列），光照照網頁車庫「近看」那格（garage-renderer.js）。
+import * as THREE from '/rail-3d/vendor/three.module.js';
+import {loadGarageModel,createConsist,COACH_LEAD} from '/rail-3d/garage-model.js';
+import {dressConsist} from '/prototypes/xmas-outfit/outfit.js';
+const q=new URLSearchParams(location.search),ids=(q.get('ids')||'emu3000').split(','),period=q.get('period')||'day',bare=q.get('bare')==='1',cols=+(q.get('cols')||3);
+const CW=520,CH1=330,CH2=170,LAB=34,CELL=CH1+CH2+LAB;
+const out=document.getElementById('out'),rows=Math.ceil(ids.length/cols);out.width=cols*CW;out.height=rows*CELL;const g2=out.getContext('2d');
+const night=period==='night';g2.fillStyle=night?'#101a26':'#f3f1ec';g2.fillRect(0,0,out.width,out.height);
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,alpha:false});renderer.setPixelRatio(1);
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=night?.95:1.02;
+const studio=new THREE.Scene();studio.background=new THREE.Color(.30,.34,.38);
+for(const [position,size,strength] of [[[9,-8,11],[8,3],4.8],[[-9,5,7],[7,4],2.8],[[0,1,14],[9,5],3.6]]){const card=new THREE.Mesh(new THREE.PlaneGeometry(...size),new THREE.MeshBasicMaterial({color:new THREE.Color(strength,strength,strength),side:THREE.DoubleSide}));card.position.set(...position);card.lookAt(0,0,1);studio.add(card);}
+const pmrem=new THREE.PMREMGenerator(renderer),env=pmrem.fromScene(studio,.07,.1,60).texture;
+const manifest=await (await fetch('/rail-3d/assets/blender-map-v1/manifest.json')).json();
+const info=[];
+try{
+for(const [n,id] of ids.entries()){
+ const scene=new THREE.Scene();scene.background=new THREE.Color(night?'#152234':'#e9ece6');scene.environment=env;scene.environmentIntensity=night?.25:1;
+ scene.add(new THREE.HemisphereLight(night?'#6f86aa':'#e6efff',night?'#2a2f3a':'#938670',night?.6:1.75));
+ for(const [color,intensity,pos] of [['#fff5e6',night?.5:3,[7,-9,14]],['#d7e8ff',night?.4:1.5,[-7,5,8]]]){const l=new THREE.DirectionalLight(color,intensity);l.position.set(...pos);scene.add(l);}
+ const ground=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:night?'#1d2a3a':'#dcdcd2',roughness:1}));scene.add(ground);
+ const primary=await loadGarageModel(id),consist=await createConsist(id,primary);consist.straight(-1);scene.add(consist.root);
+ const fam=manifest.models[id].family,outfit=bare?null:dressConsist(consist,fam,{leadFamily:COACH_LEAD[id]?.family});outfit?.update(period);
+ info.push({id,family:fam,recipe:outfit?.recipe,probes:outfit?.probes});
+ const lead=consist.cars[0].car.position,cam=new THREE.OrthographicCamera(-1,1,1,-1,.1,400);cam.up.set(0,0,1);
+ const shoot=(w,h,target,span,yaw,el)=>{renderer.setSize(w,h,false);const a=w/h;Object.assign(cam,{left:-span*a,right:span*a,top:span,bottom:-span});cam.position.set(target[0]+100*Math.cos(el)*Math.cos(yaw),target[1]+100*Math.cos(el)*Math.sin(yaw),target[2]+100*Math.sin(el));cam.lookAt(...target);cam.updateProjectionMatrix();renderer.render(scene,cam);return renderer.domElement;};
+ const x=(n%cols)*CW,y=Math.floor(n/cols)*CELL;
+ g2.drawImage(shoot(CW,CH1,[lead.x+consist.cars[0].length*.22,0,.95],1.55,-.62,.36),x,y+LAB);
+ g2.drawImage(shoot(CW,CH2,[0,0,.8],2.75,-1.22,.3),x,y+LAB+CH1);
+ g2.fillStyle=night?'#e9eef5':'#222';g2.font='600 19px "PingFang TC",sans-serif';g2.fillText(manifest.models[id].name,x+12,y+24);
+ g2.fillStyle=night?'#9fb0c4':'#777';g2.font='14px "PingFang TC",sans-serif';g2.fillText(outfit?outfit.recipe:'原樣',x+CW-70,y+24);
+ g2.strokeStyle=night?'#22344a':'#ddd';g2.strokeRect(x+.5,y+.5,CW-1,CELL-1);
+ consist.dispose();primary.dispose?.();outfit?.dispose();
+}
+window.__done={ok:true,info};
+}catch(e){window.__done={ok:false,error:String(e&&e.stack||e),info};}
+</script>
