@@ -1,3 +1,4 @@
+import { decodeMask } from "../mask-texture.mjs";
 import { packHeightGrid } from "../height-grid.mjs";
 import { simpleBuildingBuffers } from "../simple-building-buffers.mjs";
 import * as THREE from "./vendor/three.module.js";
@@ -389,6 +390,7 @@ const buffers = (o) => {
   return [...new Set(out)];
 };
 const jobs = {
+  mask: ({ buffer }) => decodeMask(buffer),
   // ph（第 24 包）：這個工作各階段的毫秒（fetch＝抓檔、grid＝解碼與還原高度格、err＝誤差場、mesh＝抽稀成三角網、simple／build／roads＝建物與道路）
   // skip（第 24 包，量測用）：這幾種風格的建物不畫（例如 'hillside,villa'＝山邊建物不畫）；沒給就全畫
   // rtin（第 24 包）：圖磚有烘好的誤差場分級（rtin.bin，版本 9）就直接讀，不在手機上算（A54 一格約 0.2 秒、二十幾格排隊，開頁慢 4 秒）；沒有就照舊算。

@@ -1,12 +1,21 @@
 // 使用原圖磚相同的燈光模型重算後，只疊上地下里程造成差異的像素；資料版本不合便沿用圖磚。
 const directory=new URL('./places/night/',import.meta.url);
 let index;
+const nightPath = url => /(?:^|\/)((?:night\/far2?\/F\d+_\d+\.png)|(?:far[23]?\/F\d+_\d+\/mask\.png))$/.exec(url)?.[1];
+async function entries() {
+    index??=fetch(new URL('index.json',directory)).then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).catch(e=>{index=null;throw e});
+  return index;
+}
+export async function mayPatchNightMask(url) {
+  const path=nightPath(url);
+  if(!path)return false;
+  try { return !!(await entries())[path]; } catch { return true; }
+}
 export async function patchNightTexture(texture,url,bytes) {
-  const path=/(?:^|\/)((?:night\/far2?\/F\d+_\d+\.png)|(?:far[23]?\/F\d+_\d+\/mask\.png))$/.exec(url)?.[1];
+  const path=nightPath(url);
   if(!path)return;
   try {
-    index??=fetch(new URL('index.json',directory)).then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).catch(e=>{index=null;throw e});
-    const expected=(await index)[path];
+    const expected=(await entries())[path];
     if(!expected || expected[0]!==bytes.byteLength)return;
     const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
     const signature=Array.from(digest.subarray(0,12),v=>v.toString(16).padStart(2,'0')).join('');

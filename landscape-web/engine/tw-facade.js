@@ -23,6 +23,7 @@ function layersFrom(canvas, cols, rows, cw, ch, { premultiply = false, red = fal
     }
     out.set(d, i * cw * ch * 4);
   }
+  canvas.width = 0;
   const t = new THREE.DataArrayTexture(out, cw, ch, n);
   if (red) {
     t.format = THREE.RedFormat;
@@ -48,7 +49,10 @@ export function createFacade(renderer, { coarse = false, glass = 0, pane = false
   finCanvas.height = fs;
   {
     const c = finCanvas.getContext("2d", { willReadFrequently: true });
-    fin.forEach((f, i) => c.drawImage(f, i * fs, 0));
+    fin.forEach((f, i) => {
+      c.drawImage(f, i * fs, 0);
+      f.width = 0;
+    });
   }
   const tFinish = layersFrom(finCanvas, fin.length, 1, fs, fs);
   tFinish.wrapS = tFinish.wrapT = THREE.RepeatWrapping;

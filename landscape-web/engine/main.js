@@ -5,7 +5,7 @@ import { presidentialFacade } from "../presidential-facade.mjs";
 import { createModelLights } from "../model-lights.mjs";
 import { modelHours } from "../../rail-3d/environment/model-hours.js";
 import { shadeRainGround, shadeRainRail, shadeRainSky, weatherBudget } from "../follow-rain.mjs";
-import { patchNightTexture } from "../night-tunnels.mjs";
+import { mayPatchNightMask, patchNightTexture } from "../night-tunnels.mjs";
 import { tunnelDetail } from "../places.mjs";
 import { surfaceRoads, withTunnelTrees } from "../tunnel-roads.mjs";
 import * as THREE from "./vendor/three.module.js";
@@ -123,7 +123,21 @@ const vstat = {}, bin = async (u, spec, n = 0) => {
   netDone(t);
   return b;
 };
-const loader = new THREE.TextureLoader(), tex = (u, srgb, mip = true, spec, n = 0) => bin(u, spec, n).then((b) => new Promise((ok, no) => {
+const tex = async (u, srgb, mip = true, spec, n = 0) => {
+  const b = await bin(u, spec, n);
+  if (!mip && !srgb && u.endsWith("/mask.png") && !await mayPatchNightMask(u)) {
+    const mask = await job("mask", { url: u, buffer: b }).catch(() => null);
+    if (mask?.data) {
+      const format = mask.channels === 1 ? THREE.RedFormat : mask.channels === 2 ? THREE.RGFormat : THREE.RGBAFormat;
+      const texture = new THREE.DataTexture(mask.data, mask.width, mask.height, format);
+      texture.minFilter = texture.magFilter = THREE.LinearFilter;
+      texture.needsUpdate = true;
+      return texture;
+    }
+  }
+  return loadTexture(u, srgb, mip, b);
+};
+const loader = new THREE.TextureLoader(), loadTexture = (u, srgb, mip, b) => new Promise((ok, no) => {
   const src = URL.createObjectURL(new Blob([b], { type: u.endsWith(".jpg") ? "image/jpeg" : "image/png" }));
   loader.load(src, async (t) => {
     await patchNightTexture(t, u, b);
@@ -138,7 +152,7 @@ const loader = new THREE.TextureLoader(), tex = (u, srgb, mip = true, spec, n = 
     URL.revokeObjectURL(src);
     no(Error("讀不到 " + u));
   });
-}));
+});
 const BO = {
   m: /* @__PURE__ */ new Map(),
   gen: 0,

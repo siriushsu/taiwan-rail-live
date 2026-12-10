@@ -6092,14 +6092,14 @@
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
+        <li data-cl-of="tragpsrun1210"><span class="d">12/10</span><span>台鐵站間行駛曲線用到 12/9 的校正懸賞錄程重算，從 201 條增加到 229 條；每一條都要驗證比公式準才採用（謝謝幫忙錄程的島民）</span></li>
+        <li data-cl-of="openingpeak1210d"><span class="d">12/10</span><span>電腦開場載入地圖時更省記憶體。換片後進站，台北車站周邊的街景也能更早出現</span></li>
         <li data-cl-of="day1210"><span class="d">12/10</span><span>新頁面「軌島的一天」：台鐵、高鐵、各捷運與林鐵一天的所有列車，用地圖、時空圖、運行圖、圓環與 12 站時鐘來看，列車停靠就響一聲；從頁尾或「更多」進去</span></li>
         <li data-cl-of="branchstamps1208"><span class="d">12/10</span><span>印章簿新增「台鐵支線五章」：在平溪、深澳、內灣、六家、集集線錄行程各蓋一章，蓋滿送限定車 CK101 蒸汽機車；車庫新場景「新春老街」1/20～2/14 限時兌換</span></li>
         <li data-cl-of="landscapetrees1210"><span class="d">12/10</span><span>電腦版新地景：列車開到樹後面時會被樹擋住、半透明透出來；跟車時樹不再忽多忽少、換樣子，建物與樹的陰影也不再閃動</span></li>
         <li data-cl-of="storyfit1210"><span class="d">12/10</span><span>沿線小故事：隨機跟隨或拖時間跳到一段中間時，車開出這一段前念不完的故事先跳過，不會一路落在車子後面</span></li>
         <li data-cl-of="cardoverlap1210"><span class="d">12/10</span><span>電腦版跟車停靠時，站名牌改到地圖上方中間，不再被左邊的列車資訊卡蓋住</span></li>
         <li data-cl-of="notfound1210"><span class="d">12/10</span><span>打錯網址時會看到「找不到這一頁」，iPhone 不會再跳出要不要下載的詢問</span></li>
-        <li data-cl-of="openingiris1210"><span class="d">12/10</span><span>換過開場影片後，按鍵進站的光圈更快打開。地圖靜止時，台北車站的新地景也能完成載入檢查</span></li>
-        <li data-cl-of="openfilm1210"><span class="d">12/10</span><span>在電腦看開場影片時，台北車站的新地景會提早備妥，進站更快，載入時也更省記憶體</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
@@ -6133,6 +6133,8 @@
         <li data-cl="weatherapp1023"><span class="d">10/23</span><span>修正 App 颱風資訊整份重複顯示，改為各系統公告；補上新北環狀線、三鶯線 10/23 約 15 分鐘班距，淡海與安坑仍待確認</span></li>
         <li data-cl="weather1022"><span class="d">10/22</span><span>新增颱風期間全台鐵道營運提醒與官方來源，明確標示停駛、調整班距及待確認資訊；地圖有車不代表實際開行；開啟颱風公告時跟車卡暫時隱藏</span></li>
         <li class="grp">路網與車站</li>
+        <li data-cl="tragpsrun1210"><span class="d">12/10</span><span>台鐵站間行駛曲線用到 12/9 的校正懸賞錄程重算，從 201 條增加到 229 條；每一條都要驗證比公式準才採用（謝謝幫忙錄程的島民）</span></li>
+        <li data-cl="openingpeak1210d"><span class="d">12/10</span><span>電腦開場載入地圖時更省記憶體。換片後進站，台北車站周邊的街景也能更早出現</span></li>
         <li data-cl="day1210"><span class="d">12/10</span><span>新頁面「軌島的一天」：台鐵、高鐵、各捷運與林鐵一天的所有列車，用地圖、時空圖、運行圖、圓環與 12 站時鐘來看，列車停靠就響一聲；從頁尾或「更多」進去</span></li>
         <li data-cl="branchstamps1208"><span class="d">12/10</span><span>印章簿新增「台鐵支線五章」：在平溪、深澳、內灣、六家、集集線錄行程各蓋一章，蓋滿送限定車 CK101 蒸汽機車；車庫新場景「新春老街」1/20～2/14 限時兌換</span></li>
         <li data-cl="landscapetrees1210"><span class="d">12/10</span><span>電腦版新地景：列車開到樹後面時會被樹擋住、半透明透出來；跟車時樹不再忽多忽少、換樣子，建物與樹的陰影也不再閃動</span></li>
@@ -7808,7 +7810,9 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 //         找不到的網址對瀏覽器開頁回 404.html（claude/web-404-1210 ef2946bad）；懸賞兌換品：印章簿台鐵支線五章送 CK101、新春老街 spring-2027 1/20～2/14 開賣，
 //         島民證與許願的規則檔照舊關著（claude/bounty-redeem-ship-1208 f2228c9a2，schema 0029／0030＋路線回補）；小故事念不完就跳過（claude/story-fit-1210 5cdb94a2d）；
 //         桌面停靠站名牌置中（claude/card-overlap-1210 284765d51）；電腦版新地景樹遮擋列車、樹形與陰影穩定（claude/landscape-trees-1210 f978c8064）。更新紀錄六條；開關不動（帳號同步照舊不開）。
-const BUILD = 'v1210c';
+// v1210e：台鐵站間 GPS 曲線用到 12-09 乘車日重算（data/tra_gps_runs.json 201→229 條；11/27、12/4～6 漏標「可用」的 162 趟在本機照 worker.js 原函式補標後併入；
+//         build_gps_runs.mjs 新加「留一段驗證得到、而且比梯形準才寫進檔案」，拿掉沒驗證的 47 條與不比梯形準的 4 條，280 條時剖面檔會超過 3 MB）；tra_run_profiles.json 2,675,533 bytes。
+const BUILD = 'v1210e';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -8630,7 +8634,7 @@ function createMaplibreEngine(containerId, view) {
   });
   const raw = new maplibregl.Map({
     container: containerId, style: OFM_STYLE[styleKind],
-    center: [c0.lng, c0.lat], zoom: view.zoom - ML_Z,
+    center: [c0.lng, c0.lat], zoom: view.zoom - ML_Z, pitch: view.pitch || 0, bearing: view.bearing || 0,
     pixelRatio: Math.min(window.devicePixelRatio || 1, 2), // 與 overlay 同為 2× 上限，3× 螢幕不必繪製九倍像素。
     attributionControl: false, renderWorldCopies: false, fadeDuration: 1, // 標籤不淡入（1 ms＝瞬間）；不用 0 的原因見下面 PLACE_GAP_MS
     dragRotate: true, pitchWithRotate: true, touchPitch: true, maxPitch: 75,
@@ -8954,12 +8958,12 @@ async function setupSunlight() {
   } catch (e) { console.warn('日夜光影載入失敗', e); }
 }
 const MAP3D_PREF_KEY = 'trainmap-map-3d';
-function setFollowHeadingUp(on) {
+function setFollowHeadingUp(on, keepBearing = false) {
   state.followHeadingUp = !!on;
   try { localStorage.setItem('trainmap-follow-heading-up', on ? '1' : '0'); } catch (e) {}
   state._northReset = null; state._northUpTarget = null;
   window.railIslandIntegration?.resetManualHeading();
-  if (!on && M) selfBearing(0);
+  if (!on && M && !keepBearing) selfBearing(0);
   const row = document.getElementById('followHeadingRow');
   if (row) { row.setAttribute('aria-pressed', String(!!on)); row.querySelector('.toggle').classList.toggle('on', !!on); }
 }
@@ -9029,7 +9033,7 @@ function setMap3d(on) {
   syncMap3dUi();
   window.railIslandIntegration?.syncAppearance();
 }
-function setupMapOrientation() {
+function setupMapOrientation(stationOpening) {
   const btn = document.getElementById('map3dBtn'), row = document.getElementById('map3dRow');
   if (!btn || !row || !M) { if (row) row.style.display = 'none'; return; }
   btn.style.display = ''; row.style.display = '';
@@ -9038,7 +9042,8 @@ function setupMapOrientation() {
     const savedPitch = Number(localStorage.getItem('trainmap-map-pitch'));
     state.mapPitch = Number.isFinite(savedPitch) ? Math.max(0, Math.min(60, savedPitch)) : 0;
   } catch (e) { state.mapPitch = 0; }
-  if (state.mapPitch) M.setPitch(state.mapPitch);
+  if (stationOpening) state.mapPitch = M.getPitch();
+  else if (state.mapPitch) M.setPitch(state.mapPitch);
   M.raw.on('pitchend', () => {
     if (window.railIslandIntegration?.renderer?.transitioning) return;
     state.mapPitch = M.getPitch();
@@ -9048,7 +9053,7 @@ function setupMapOrientation() {
   btn.onclick = () => setMap3d(!state.map3d);
   let headingUp = false;
   try { headingUp = localStorage.getItem('trainmap-follow-heading-up') === '1'; } catch (e) {}
-  setFollowHeadingUp(headingUp);
+  setFollowHeadingUp(headingUp, stationOpening);
   document.getElementById('followHeadingRow').onclick = () => setFollowHeadingUp(!state.followHeadingUp);
   document.getElementById('fictionalRow').onclick = () => setShowFictional(state.hideFictional);
   // 原生 compass 的 easeTo 會被跟車 setView／面板 padding 打斷；改由同一個 tick 完成回正。
@@ -21027,9 +21032,12 @@ function loadAllGroup(g, keepView) {
   // 記住全台同框的「真實開場 zoom」(依站點實際範圍算,比台灣框近似更準),供縮放地板往外算 ZOOM_OUT_LEVELS 級。
   // boot 首算地板時本值還沒有(用保守近似),進到全台同框後在此校正並回呼重算(_applyTaiwanFloor 是 boot 閉包函式)。
   // 保留視野時地圖沒動,M.getZoom() 是使用者當下的縮放不是開場視野 → 改用 getBoundsZoom 直接推算(與 fitBounds 同 padding)。
-  state._twOpenZoom = keepView && state._fitBounds
-    ? M.getBoundsZoom(state._fitBounds, false, M.point(30, 30))
-    : M.getZoom();
+  if (keepView === 'opening' && state._fitBounds) {
+    const fit = M.raw.cameraForBounds(mlToLngLatBounds(state._fitBounds), { padding: 30, bearing: 0 });
+    state._twOpenZoom = fit ? fit.zoom + ML_Z : M.getBoundsZoom(state._fitBounds, false, M.point(30, 30));
+  } else {
+    state._twOpenZoom = keepView && state._fitBounds ? M.getBoundsZoom(state._fitBounds, false, M.point(30, 30)) : M.getZoom();
+  }
   if (state._applyTaiwanFloor) state._applyTaiwanFloor();
   reproject();
   document.getElementById('note').innerHTML = escHtml( // i18n-literal-ok: 繁中原文；finishLoad() 存進 state._noteZh 後，外語由 refreshDataNoteI18n() 當場換成字典摘要
@@ -42591,7 +42599,11 @@ async function boot() {
   // 底圖與 #overlay canvas 是兩個獨立渲染層,要同幀落地。MapLibre 每幀真實更新相機,overlay 掛在
   // 'render'(GL 畫完該幀才發)裡重投影+重繪 ⇒ 兩層永遠畫同一個相機。
   // (Leaflet 時代這裡是 zoomAnimation:false + 一整套仿射補償;真機仍會失步,隨引擎一起拔。)
-  M = createEngine('map', { center: [24.5, 121], zoom: 8 });
+  // 首訪影片的最後鏡位已知，讓 MapLibre 從第一批圖磚就載入該區域。
+  const stationOpening = OPENING_LANDSCAPE && !state._bootGeo && !loadDefaultPlace() && !loadLastView();
+  const initialView = stationOpening ? { center: { lng: OPENING_VIEW.center[0], lat: OPENING_VIEW.center[1] },
+    zoom: OPENING_VIEW.zoom + ML_Z, pitch: OPENING_VIEW.pitch, bearing: OPENING_VIEW.bearing } : { center: [24.5, 121], zoom: 8 };
+  M = createEngine('map', initialView);
   // 署名的語言同步走 glAttributionSync()：MapLibre 的 AttributionControl 會在 sourcedata 時重寫
   // innerHTML，事後翻譯會被蓋回去，所以是「整份重設 customAttribution」而不是包裝重繪入口。
   // 都會呼吸幕(分數 zoom 定場)不需要額外的投影 patch:Leaflet 時代 latLngToContainerPoint 會對每點
@@ -42600,7 +42612,7 @@ async function boot() {
   await glLandLoad(); // 離線陸地(M1a):GL 層,style.load 時冪等重掛
   window.__map = M.raw; // 驗證腳本用的把手(maplibregl.Map)
   window.__M = M; // 適配層把手(verify_engine_adapter.mjs)
-  setupMapOrientation(); // M2：compass／3D 建築
+  setupMapOrientation(stationOpening); // M2：compass／3D 建築
   void setupSunlight();
   let placeModelModule,heritageModule;
   const syncHeritage=()=>{
@@ -43422,7 +43434,7 @@ async function boot() {
   else if (lastView) { const gg = GROUPS.find(g => g.id === lastView.g); if (gg) bootGroup = gg; }
   if (bootGroup) {
     const lastSel = lastView && lastView.g === bootGroup.id ? lastView.sel : null; // 上次勾了哪幾個系統
-    if (bootGroup.mode === 'all') loadAllGroup(bootGroup);
+    if (bootGroup.mode === 'all') loadAllGroup(bootGroup, stationOpening ? 'opening' : false);
     else if (bootGroup.mode === 'sched') loadSchedGroup(bootGroup, lastSel); // 台鐵+高鐵同框(缺高鐵資料時自動退回單台鐵)
     else loadFreqGroup(bootGroup, lastSel);
   } else loadSystem(state.systems.find(s => s.id === 'tra_sched') || state.systems[0]);
@@ -43456,6 +43468,7 @@ async function boot() {
     } else if (lastView) {
       M.setView([lastView.lat, lastView.lon], lastView.z, { animate: false }); // 回到上次離開的位置(群組已於上面一併還原)
     } else if (window.RI_HOME_OPENING && RI_HOME_OPENING.run) {
+      if (stationOpening) state._headingReset = null; // 初次載入全台同框會重設跟車方位，開場要保留車站方位。
       M.raw.jumpTo(OPENING_VIEW); // 電腦首頁開場：開機就擺到揭幕後的鏡位，序幕期間圖磚先載
     }
   }

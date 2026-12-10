@@ -260,7 +260,7 @@
    "effectiveDateField": null,
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "8cc6bc9a09563899786da3e97866b76a"
+   "checksum": "2367140662958d5974228dc87e872520"
   },
   "data/tra_overtake_tracks.json": {
    "sourceDescription": "本站自算，無外部上游：由 rail-3d/physical/network.json 與 dispatch.json（派車表各站進出路徑）、rail-3d/physical/overtake-sidings.js（立體地圖待避換股）算出，data/tra.json 供站座標、data/tra_schedule_dens",
@@ -296,7 +296,7 @@
    "effectiveDateField": null,
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "d55aa25a4954d0078febdac117efa612"
+   "checksum": "20294e5dfbdd0c4bf40141e04904fe7d"
   },
   "data/tra_schedule_dense.json": {
    "sourceDescription": "時刻表來源：https://ods.railway.gov.tw/tra-ods-web/ods/download/dataResource/railway_schedule/JSON/list 清單頁，抓取今天(2026-12-10)起連續 14 天中實際發佈得到的 14 天（2026-12-10…2026-12-2",

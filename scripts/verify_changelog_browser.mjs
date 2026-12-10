@@ -191,7 +191,7 @@ const widths = [360, 375, 414, 768];
 // 12/09：開場時只載入起點地景。
 // 12/10：桌面開場的影片與台北車站新地景。
 // 12/10：v1210c 加 6 條（軌島的一天、印章簿台鐵支線五章與新春老街、新地景樹遮擋、小故事念不完就跳過、站名牌置中、404 頁）。
-const expectedHistoryCount = 675;
+const expectedHistoryCount = 677;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

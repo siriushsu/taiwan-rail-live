@@ -64,6 +64,14 @@ let ntCv = null;
 export function ntMask(img) {
   if (!img?.width) return null;
   const w = img.width, h = img.height;
+  if (img.data instanceof Uint8Array) {
+    const channels = img.data.length / (w * h), r2 = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) {
+      const row = (h - 1 - y) * w * channels;
+      for (let x = 0; x < w; x++) r2[y * w + x] = img.data[row + x * channels];
+    }
+    return { r: r2, w, h };
+  }
   ntCv ||= document.createElement("canvas");
   if (ntCv.width !== w || ntCv.height !== h) {
     ntCv.width = w;

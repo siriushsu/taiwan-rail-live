@@ -56,6 +56,10 @@ const GATE = {
   minL: 500,         // 太短的站間不收（月台長就吃掉大半）
   minRuns: 4,        // 一條曲線至少幾段
   minRiders: 2,      // 至少幾位不同乘客
+  // 寫進檔案前再過一關（12-10）：留一段驗證驗得到（≥ minRuns＋1 段）、而且 GPS 曲線的中位誤差比梯形小，才上線。
+  // 由來：12-10 重算到 280 條時剖面檔 3.07 MB，超過 build_run_profiles.mjs 的 3 MB 上限；拿掉沒驗證過的 47 條、
+  // 驗證比梯形差的 4 條（多是七堵、新竹這種很多車經過的短站間）之後是 229 條，誤差持平。
+  shipValidatedOnly: true,
 };
 
 // 去掉站名尾巴的括號：里程檔寫「新城 (太魯閣)」「左營(舊城)」，班表寫「新城」「左營」，不去掉這兩站永遠對不上。
@@ -225,6 +229,7 @@ function main() {
 
   // 留一段交叉驗證：用 index.html 的 buildObsProfile／buildProfile 本身算，已知真實出發與到站時刻，比中途位置誤差（公尺）
   const err = { gps: [], trap: [] };
+  const byKey = new Map();               // 鍵 → { gps: [], trap: [] }：寫檔前用來判這條有沒有比梯形準
   let fallback = 0, tested = 0;
   for (const [key, g] of groups) {
     if (!kept[key] || g.runs.length < GATE.minRuns + 1) continue;
@@ -238,15 +243,23 @@ function main() {
       let gps = ctx.buildObsProfile(r.L / 1000, r.T, pts, p.v);
       if (!gps) { fallback++; gps = trap; }
       tested++;
+      const kk = byKey.get(key) || byKey.set(key, { gps: [], trap: [] }).get(key);
       GRID.forEach((gr, k) => {
         const t = gr / 1000 * r.T, truth = r.f[k] * r.L;
         const at = rp => (rp ? ctx.profTimeToProg(rp, t) : gr / 1000) * r.L;
-        err.gps.push(Math.abs(at(gps) - truth));
-        err.trap.push(Math.abs(at(trap) - truth));
+        kk.gps.push(Math.abs(at(gps) - truth));
+        kk.trap.push(Math.abs(at(trap) - truth));
       });
     });
   }
 
+  let dropUnval = 0, dropWorse = 0;
+  if (GATE.shipValidatedOnly) for (const key of Object.keys(kept)) {
+    const v = byKey.get(key);
+    if (!v) { dropUnval++; keptRuns -= kept[key].n; delete kept[key]; continue; }
+    if (median(v.gps) >= median(v.trap)) { dropWorse++; keptRuns -= kept[key].n; delete kept[key]; }
+  }
+  for (const [key, v] of byKey) if (kept[key]) { err.gps.push(...v.gps); err.trap.push(...v.trap); }   // 彙總只算真的上線的鍵
   const sortedDays = [...days].sort();
   const body = '{\n'
     + ` "source_notes": ${JSON.stringify('台鐵站間行駛曲線：由校正懸賞的乘客錄程（判定合格、車次對得上時刻表與官方誤點的資料）'
@@ -262,9 +275,10 @@ function main() {
   writeFileSync(OUT, body);
 
   console.log(`錄程 ${rows.length} 列、${trips.size} 趟（班表找不到車次 ${noTrain} 趟）｜抓到站到站行駛 ${nRuns} 段、${groups.size} 個站→站＋車種`);
-  console.log(`收錄 ${Object.keys(kept).length} 條曲線（${keptRuns} 段；門檻 ≥${GATE.minRuns} 段、≥${GATE.minRiders} 位乘客）｜乘車日 ${sortedDays[0] || '—'}～${sortedDays[sortedDays.length - 1] || '—'}`);
+  console.log(`收錄 ${Object.keys(kept).length} 條曲線（${keptRuns} 段；門檻 ≥${GATE.minRuns} 段、≥${GATE.minRiders} 位乘客`
+    + (GATE.shipValidatedOnly ? `，另拿掉沒驗證到的 ${dropUnval} 條、驗證不比梯形準的 ${dropWorse} 條` : '') + `）｜乘車日 ${sortedDays[0] || '—'}～${sortedDays[sortedDays.length - 1] || '—'}`);
   if (tested) {
-    console.log(`留一段交叉驗證（${tested} 段，已知真實出發與到站時刻，中途位置誤差公尺）：`
+    console.log(`留一段交叉驗證（上線的曲線 ${err.gps.length / GRID.length} 段／共驗 ${tested} 段，已知真實出發與到站時刻，中途位置誤差公尺）：`
       + `梯形 中位 ${pct(err.trap, 0.5).toFixed(0)}／p90 ${pct(err.trap, 0.9).toFixed(0)}｜`
       + `GPS 曲線 中位 ${pct(err.gps, 0.5).toFixed(0)}／p90 ${pct(err.gps, 0.9).toFixed(0)}`
       + (fallback ? `｜buildObsProfile 建不出來退梯形 ${fallback} 段` : ''));

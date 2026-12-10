@@ -177,7 +177,7 @@ ${F.win ? "{ vec3 nW = normalize(vNormal) * mat3(viewMatrix); diffuseColor.rgb =
   m.needsUpdate = true;
 }
 export function createContactAO(THREE, renderer, { size = 1024, half = 1200 } = {}) {
-  const LAYER = 7, mk = () => new THREE.WebGLRenderTarget(size, size, { depthBuffer: true, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
+  const LAYER = 7, mk = () => new THREE.WebGLRenderTarget(size, size, { format: THREE.RedFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
   const rtA = mk(), rtB = mk(), cam = new THREE.OrthographicCamera(-half, half, half, -half, 1, 24e3);
   cam.layers.set(LAYER);
   cam.up.set(0, 0, -1);

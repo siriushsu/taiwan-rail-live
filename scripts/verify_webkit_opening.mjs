@@ -1,11 +1,14 @@
 // 用法：node scripts/verify_webkit_opening.mjs http://127.0.0.1:5179/ > /tmp/opening.jsonl
 // 預設自然播放到第 2 秒再按，--exact 會暫停並定位到 2.000 秒後按。
+// --late-visible 扣住會出現在畫面中的 F59_541，直到第二支影片的 1.75 秒才放行。
 // --idle 會延後最後一張指定遠景，並在圖磚載完後讓靜止地圖只接受地景本身請求的重畫。
 // 逐秒記錄 WebKit 的台北車站開場。光圈時間是 rAF 讀到 CSS 半徑大於零，螢幕呈現時間須另以畫面驗證。
 import assert from 'node:assert/strict';
 import { webkit } from 'playwright';
 
 const args = process.argv.slice(2), exact = args.includes('--exact'), idle = args.includes('--idle');
+const lateVisible = args.includes('--late-visible');
+assert.ok(!(lateVisible && (idle || exact)), '--late-visible 使用自然播放，請單獨執行');
 const url = new URL(args.find(s => !s.startsWith('--')) || 'https://railisland.tw/');
 url.searchParams.set('opening', '1');
 const films = ['kaohsiung-dusk', 'taipei-dusk'];
@@ -33,13 +36,16 @@ function report(kind, extra) {
 const ticker = setInterval(() => report('progress'), 1000);
 let releaseTile, tileHeld = false, instrumented = false;
 try {
-  if (idle) {
+  if (idle || lateVisible) {
     const released = new Promise(resolve => { releaseTile = resolve; });
-    await page.route(url => url.pathname.endsWith('/far/F56_537/sat.jpg'), async route => {
+    const tile = lateVisible ? 'F59_541' : 'F56_537';
+    await page.route(url => url.pathname.endsWith('/far/' + tile + '/sat.jpg'), async route => {
       tileHeld = true;
       await released;
       await route.continue();
     });
+  }
+  if (idle) {
     // 只隔離其他圖層在靜止時碰巧要求的重畫。地景的 timer、九幀探測、GPU 和網路用原實作。
     await page.route(url => url.pathname.endsWith('/landscape-web/site.js'), async route => {
       const response = await route.fetch();
@@ -96,22 +102,24 @@ try {
     trace.snapshot = () => {
       const scene = window.railIslandLandscapeWeb, a = window.__land, v = currentVideo(), raw = typeof M !== 'undefined' && M?.raw;
       const tiles = countReady(a?.tiles), fars = countReady(a?.fars), pending = a?.pending(), probe = scene?.probe;
+      const closeTiles = a ? [...a.tiles.values()].filter(t => t.wantLod === 0) : [];
+      const missingCloseTiles = closeTiles.filter(t => t.lod !== 0 || !t.near?.group).map(t => t.id);
       const trains = typeof state !== 'undefined' && state.ready && typeof runningCount === 'function' ? runningCount() : 0;
       const done = !!window.RI_HOME_OPENING?.done && !document.querySelector('#hop');
       let outcome;
       if (probe?.state === 'slow') outcome = 'slow';
       else if (scene?.failed || (typeof landscapeWebFailed !== 'undefined' && landscapeWebFailed)) outcome = 'fallback';
       else if (done && scene?.active && scene.revealed && probe?.state === 'done' && pending === 0 &&
-          tiles > 0 && tiles === a.tiles.size && fars > 0 && fars === a.fars.size && trains > 0) outcome = 'ready';
+          tiles > 0 && tiles === a.tiles.size && closeTiles.length > 0 && !missingCloseTiles.length && fars > 0 && fars === a.fars.size && trains > 0) outcome = 'ready';
       return { at: performance.now(), build: typeof BUILD === 'undefined' ? null : BUILD, outcome,
         film: v?.currentSrc, filmTime: v?.currentTime, openingDone: done, active: scene?.active, revealed: scene?.revealed,
-        pending, tiles, totalTiles:a?.tiles.size, fars, totalFars:a?.fars.size, probe:probe?.state, quietAt:probe?.quietAt,
+        pending, tiles, totalTiles:a?.tiles.size, detailedTiles:closeTiles.length, missingCloseTiles, fars, totalFars:a?.fars.size, probe:probe?.state, quietAt:probe?.quietAt,
         probeRuns: probe?.runs.map(r => r.medianMs), trains, pixelRatio:a?.renderer.getPixelRatio(), center:raw?.getCenter?.().toArray(), zoom:raw?.getZoom?.(), pitch:raw?.getPitch?.(), bearing:raw?.getBearing?.(),
         idle:window.__openingIdle, input:trace.input, cssAnimationStartMs:trace.cssAnimationStartMs, firstComputedRadiusMs:trace.firstComputedRadiusMs };
     };
     setInterval(() => console.debug(samplePrefix + JSON.stringify(trace.snapshot())), 1000);
   }, { films, clockStart, samplePrefix });
-  log('start', { url: url.href, webkit: browser.version(), films, clockStart, exact, idle, dpr: 2, viewport:[1440,900] });
+  log('start', { url: url.href, webkit: browser.version(), films, clockStart, exact, idle, lateVisible, dpr: 2, viewport:[1440,900] });
   await page.goto(url.href, { waitUntil: 'commit', timeout: 45000 });
   for (const [i, film] of films.entries()) {
     phase = 'playing-' + film;
@@ -139,6 +147,10 @@ try {
       const video = document.querySelector('#hop .hop-sc.on video');
       return performance.timeOrigin + performance.now() + (2 - video.currentTime) * 1000 / video.playbackRate;
     });
+    if (lateVisible) setTimeout(() => {
+      log('release-visible-tile', { tileHeld, timeFromScheduledKeyMs: Date.now() - targetUnixMs });
+      releaseTile();
+    }, Math.max(0, targetUnixMs - 250 - Date.now())).unref();
     await new Promise(resolve => setTimeout(resolve, Math.max(0, targetUnixMs - Date.now())));
   }
   phase = 'entry';
@@ -166,6 +178,7 @@ try {
   assert.ok(camera.every((v,i) => Math.abs(v - expected[i]) < 1e-6), '台北車站鏡位改變');
   assert.deepEqual([input.width,input.height,lastSample.pixelRatio], [1920,1080,2]);
   assert.ok(firstComputedRadiusMs !== null, '未量到光圈半徑增加');
+  if (lateVisible) assert.ok(tileHeld, '未攔到畫面內的遠景圖磚');
   if (idle) {
     assert.ok(instrumented && tileHeld, '未重現遠景等待');
     assert.ok(lastSample.idle?.skipped > 0 && lastSample.idle.requested > 0, '未驗到靜止時由地景獨立完成探測');

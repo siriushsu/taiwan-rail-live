@@ -41,6 +41,9 @@ const FILES = [
 // main.js 嵌進網站的改動。H＝landscape-web/host.js 掛在 globalThis 的那一份（網址參數、DOM、畫布大小、鏡頭、每格由網站驅動）。
 const ENV_KEEP = show(`${WEB}/main.js`).toString('utf8').includes('const envKeep = ');   // 來源自己就有跟車不重編的常駐 material
 const PATCHES = [
+  // 無需夜燈覆寫的地表遮罩保留有值的 8 位元通道。
+  ["const loader = new THREE.TextureLoader(), tex = (u, srgb, mip = true, spec, n = 0) => bin(u, spec, n).then(b => new Promise((ok, no) => {", "const tex = async (u, srgb, mip = true, spec, n = 0) => {\n  const b = await bin(u, spec, n);\n  if (!mip && !srgb && u.endsWith('/mask.png') && !await mayPatchNightMask(u)) {\n    const mask = await job('mask', { url: u, buffer: b }).catch(() => null);\n    if (mask?.data) {\n      const format = mask.channels === 1 ? THREE.RedFormat : mask.channels === 2 ? THREE.RGFormat : THREE.RGBAFormat;\n      const texture = new THREE.DataTexture(mask.data, mask.width, mask.height, format);\n      texture.minFilter = texture.magFilter = THREE.LinearFilter;\n      texture.needsUpdate = true;\n      return texture;\n    }\n  }\n  return loadTexture(u, srgb, mip, b);\n};\nconst loader = new THREE.TextureLoader(), loadTexture = (u, srgb, mip, b) => new Promise((ok, no) => {"],
+  ["no(Error('讀不到 ' + u)); }); }));", "no(Error('讀不到 ' + u)); }); });"],
   // 首訪圖磚工作完成後，下一幀即可補上空出的工作槽。
   ['let loading = 0, movingUntil = 0, wantMissing = 0;', `let loading = 0, movingUntil = 0, wantMissing = 0;
 function tileLoadFinished() {
@@ -287,6 +290,7 @@ const patchLandmarksTile = src => hook(src, 'tile.worker.js', [
   ["return { lods, simple, simpleLo, h: grid.h,", "return { lods, simple, simpleLo, h: height,"],
   ["async function tileData(url, ph = null, vf = {}, rn = 0)", "async function tileData(url, ph = null, vf = {}, rn = 0, retainForNear = true)"],
   ["await aeroDropBuildings(url, bj, vf); cache.set(key, t);", "await aeroDropBuildings(url, bj, vf); if (!retainForNear) return t; cache.set(key, t);"],
+  ["const jobs = {", "const jobs = {\n  mask: ({ buffer }) => decodeMask(buffer),"],
   ["async base({ url, lo = 0,", "async base({ url, compactHeight = false, retainForNear = true, lo = 0,"],
   ["const t0 = performance.now(), t = await tileData(url, ph, vf, rn);", "const t0 = performance.now(), t = await tileData(url, ph, vf, rn, retainForNear);"],
   ["import { roadRibbons } from '../road-ribbons.mjs';", "import { roadRibbons } from '../road-ribbons.mjs';\nimport { fixLandmarks } from '../landmark-fix.mjs';"],
@@ -345,14 +349,48 @@ const patchBloom = src => hook(src, 'shared/night-bloom.mjs', [
   ["  const quad = new THREE.Mesh(", "  main.landscapeColorResolveOnly = true;\n  const quad = new THREE.Mesh("],
   ["type: THREE.HalfFloatType, samples: 4", "type: THREE.HalfFloatType, samples: 4, resolveDepthBuffer: false"],
 ]);
+// 樹的分格與陰影的對齊都在網站主線維護。比對 esbuild 重印後的入口，保留來源版本原有的手機樹形。
+const patchTreeShadows = src => {
+  const shadowStart = src.includes('const RIDE_SHD = ') ? 'const RIDE_SHD = ' : 'function updateShadow(now) {';
+  return hook(src, 'main.js', [
+    ['      const m = t.near.treeMesh, here = w.d === 0;\n      m.geometry = here ? ', `      // 電腦：每一格近景都畫全部的樹、一律用同一款樹形。以前只有畫面中心那格是「全部＋精細樹形」、其他格只畫一半，
+      // 跟車一跨過圖磚邊界，整格的樹就突然少一半或多一倍、樹形也換掉，跟車時看起來像樹一直重畫（12-10）。
+      // 總頂點數差不多（中心 240 頂點×全部＋其餘 60×一半 → 全部 60×全部）；離鏡頭 180 m 內另有近樹那套接手細節。
+      // 手機原樣：本來就只有一款樹形，棵數要不要跟著改等 A54 量過再說。
+      const m = t.near.treeMesh, here = w.d === 0 || !coarse, fine = w.d === 0 && coarse;
+      m.geometry = fine ? `],
+    [shadowStart, `const shdM = new THREE.Matrix4(), shdO = new THREE.Vector3(), shdX = new THREE.Vector3(), shdY = new THREE.Vector3(), shdZ = new THREE.Vector3(), shdP = new THREE.Vector3();
+` + shadowStart],
+    ['  sun.target.position.set(tx, ty, tz);\n  sun.position.set(tx, ty, tz).addScaledVector(lightDir, 4e3);', `  // 陰影範圍跟著鏡頭挪時，中心在光線座標系對齊貼圖的一格（2R／貼圖邊長）：不動的樹與房屋每次重畫都落在同一格，
+  // 陰影邊緣不會每挪一次就換一種鋸齒（跟車時約每 0.8 秒挪一次、每次 10～24 m，一格只有 0.29 m）。
+  // 基底跟 three 的陰影相機 lookAt 同一套算法；沿光線那一軸不必對齊（只改深度、不改貼圖格）。
+  shdM.lookAt(lightDir, shdO, c.up).extractBasis(shdX, shdY, shdZ);
+  const cell = 2 * R / sun.shadow.mapSize.x, at = shdP.set(tx, ty, tz), ax = Math.round(at.dot(shdX) / cell) * cell, ay = Math.round(at.dot(shdY) / cell) * cell, az = at.dot(shdZ);
+  at.copy(shdX).multiplyScalar(ax).addScaledVector(shdY, ay).addScaledVector(shdZ, az);
+  sun.target.position.copy(at);
+  sun.position.copy(at).addScaledVector(lightDir, 4e3);`],
+  ]);
+};
 const patched = new Map([
+  // 夜樹使用遮罩圖片頂列起算的 R 值，還原 DataTexture 由底列開始的儲存順序。
+  ...(FILES.some(([, to]) => to === 'shared/nighttree.mjs') ? [['shared/nighttree.mjs', hook(show(WEB + '/shared/nighttree.mjs').toString('utf8'), 'shared/nighttree.mjs', [
+    ["const w = img.width, h = img.height;", "const w = img.width, h = img.height;\n  if (img.data instanceof Uint8Array) {\n    const channels = img.data.length / (w * h), r = new Uint8Array(w * h);\n    for (let y = 0; y < h; y++) {\n      const row = (h - 1 - y) * w * channels;\n      for (let x = 0; x < w; x++) r[y * w + x] = img.data[row + x * channels];\n    }\n    return { r, w, h };\n  }"],
+  ])]] : []),
+  // 外牆圖集的中繼畫布複製後即可釋放；接觸陰影只取純白遮罩的紅色通道。
+  ['tw-facade.js', hook(show(WEB + '/tw-facade.js').toString('utf8'), 'tw-facade.js', [
+    ["  const t = new THREE.DataArrayTexture(out, cw, ch, n);", "  canvas.width = 0;\n  const t = new THREE.DataArrayTexture(out, cw, ch, n);"],
+    ["fin.forEach((f, i) => c.drawImage(f, i * fs, 0));", "fin.forEach((f, i) => { c.drawImage(f, i * fs, 0); f.width = 0; });"],
+  ])],
+  ['shared/fx2.mjs', hook(show(WEB + '/shared/fx2.mjs').toString('utf8'), 'shared/fx2.mjs', [
+    ["const LAYER = 7, mk = () => new THREE.WebGLRenderTarget(size, size, { depthBuffer: true,", "const LAYER = 7, mk = () => new THREE.WebGLRenderTarget(size, size, { format: THREE.RedFormat, depthBuffer: false,"],
+  ])],
   ['shared/fetch-v.mjs', patchTileBody(show(WEB + '/shared/fetch-v.mjs').toString('utf8'))],
   ['shared/night-bloom.mjs', patchBloom(show(WEB + '/shared/night-bloom.mjs').toString('utf8'))],
   ['shared/fx3.mjs', patchFx3Rbt(patchLand(show(WEB + '/shared/fx3.mjs').toString('utf8')))],
   ['shared/tw2.mjs', patchTw2(show(WEB + '/shared/tw2.mjs').toString('utf8'))],
   ['buildings.worker.js', pageBuildingVertices(patchLandmarksBuildings(patchPlaces(show(WEB + '/buildings.worker.js').toString('utf8'), placesFacades)))],
-  ['main.js', "import { compactHeightAt } from \"../height-grid.mjs\";\n" + "import { tileWorkerPool } from '../opening-tile-workers.mjs';\nimport { createOpeningFarLoads } from '../opening-far-loads.mjs';\nimport { presidentialFacade } from '../presidential-facade.mjs';\nimport { createModelLights } from '../model-lights.mjs';\nimport { modelHours } from '../../rail-3d/environment/model-hours.js';\nimport { shadeRainGround, shadeRainRail, shadeRainSky, weatherBudget } from '../follow-rain.mjs';\nimport { patchNightTexture } from '../night-tunnels.mjs';\nimport { tunnelDetail } from '../places.mjs';\nimport { surfaceRoads, withTunnelTrees } from '../tunnel-roads.mjs';\n" + patchPlaces(patchMain(show(WEB + '/main.js').toString('utf8')), placesMain)],
-  ['tile.worker.js', "import { packHeightGrid } from '../height-grid.mjs';\n" + packSimpleBuildings(placeJob(patchStreetClear(patchLandmarksTile(removeNearHeight(patchRoads(show(WEB + '/tile.worker.js').toString('utf8')))))))],
+  ['main.js', "import { compactHeightAt } from \"../height-grid.mjs\";\n" + "import { tileWorkerPool } from '../opening-tile-workers.mjs';\nimport { createOpeningFarLoads } from '../opening-far-loads.mjs';\nimport { presidentialFacade } from '../presidential-facade.mjs';\nimport { createModelLights } from '../model-lights.mjs';\nimport { modelHours } from '../../rail-3d/environment/model-hours.js';\nimport { shadeRainGround, shadeRainRail, shadeRainSky, weatherBudget } from '../follow-rain.mjs';\nimport { mayPatchNightMask, patchNightTexture } from '../night-tunnels.mjs';\nimport { tunnelDetail } from '../places.mjs';\nimport { surfaceRoads, withTunnelTrees } from '../tunnel-roads.mjs';\n" + patchPlaces(patchMain(show(WEB + '/main.js').toString('utf8')), placesMain)],
+  ['tile.worker.js', "import { decodeMask } from '../mask-texture.mjs';\nimport { packHeightGrid } from '../height-grid.mjs';\n" + packSimpleBuildings(placeJob(patchStreetClear(patchLandmarksTile(removeNearHeight(patchRoads(show(WEB + '/tile.worker.js').toString('utf8')))))))],
 ]);
 if (existsSync(OUT)) rmSync(OUT, { recursive: true });
 let bytesIn = 0, bytesOut = 0;
@@ -365,7 +403,7 @@ for (const [from, to] of FILES) {
   if (/\.(m?js)$/.test(to) && !to.startsWith('vendor/')) {
     const src = patched.get(to) ?? buf.toString('utf8');
     const r = await transform(src, { loader: 'js', format: undefined, target: 'esnext', legalComments: 'none', charset: 'utf8' });
-    buf = Buffer.from(r.code, 'utf8');
+    buf = Buffer.from(to === 'main.js' ? patchTreeShadows(r.code) : r.code, 'utf8');
   }
   writeFileSync(dest, buf); bytesOut += buf.length;
 }

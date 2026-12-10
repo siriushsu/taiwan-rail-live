@@ -84,6 +84,26 @@ function openingProbeFence(gl, resume) {
   };
 }
 
+// 光圈遮罩的透明端點比外圈小 9%。等透明端點越過最遠的畫面角落，才接手晚到的畫布。
+function afterOpeningIris(movie, resume) {
+  let raf = 0, timer = 0, done = false;
+  function finish(repaint) {
+    if (done) return;
+    done = true; cancelAnimationFrame(raf); clearTimeout(timer); resume(repaint);
+  }
+  function check() {
+    const stage = movie.root?.querySelector('.hop-st');
+    if (!stage?.isConnected || parseFloat(getComputedStyle(stage).getPropertyValue('--hop-r')) >= 109) {
+      // 讓合成器先呈現這個已透明的遮罩。
+      raf = requestAnimationFrame(() => finish(true));
+    } else raf = requestAnimationFrame(check);
+  }
+  // 目前 1.5 秒光圈在 1.17 秒左右全透明。實際半徑仍是交接依據，時鐘只減少前段讀取樣式的次數。
+  timer = setTimeout(check, 1050);
+  movie.after(() => finish(true));
+  return { cancel() { finish(false); } };
+}
+
 export function attach(map, { opening, tilesBase, hour, date, weather, params: extra = {}, onFail, onSlow, onState, buildings3d = () => false, follow = () => false } = {}) {
   const container = map.getContainer();
   const canvas = document.createElement('canvas');
@@ -475,22 +495,89 @@ export function attach(map, { opening, tilesBase, hour, date, weather, params: e
   }
   const movie = window.RI_HOME_OPENING;
   let needsOpeningFrame = false, retainedMovieFrame = null, movieFrameRequested = false;
-  let holdLateScene = false, lateQuietAt = 0;
-  function observeLateGeometry(now) {
-    if (!api.tiles.size || api.pending() || map.isMoving()) lateQuietAt = 0;
+  let holdLateScene = false, lateQuietAt = 0, primedLandscape = false;
+  const webkitOpening = navigator.vendor === 'Apple Computer, Inc.';
+  let swapped = false, waitForInput = false, irisPresented = false, openingViewChanged = false;
+  function waitForOpeningIris() {
+    if (irisPresented || openingProbeGate) return;
+    holdLateScene = waitForInput = true;
+    openingProbeGate = afterOpeningIris(movie, repaint => {
+      openingProbeGate = null;
+      if (repaint) { irisPresented = true; map.triggerRepaint(); }
+    });
+  }
+  function observeLateGeometry(now, count = api.pending()) {
+    if (!api.tiles.size || count || map.isMoving()) lateQuietAt = 0;
     else if (!lateQuietAt) lateQuietAt = now;
   }
   function invalidateOpeningFrame() {
     if (!retainedMovieFrame) return;
     retainedMovieFrame = null;
     needsOpeningFrame = true;
+    if (webkitOpening && active && movieCoversMap && revealed) {
+      // 時刻、雨雲、畫布或場景異動。先恢復完整底圖，等新的全尺寸畫面，按鍵前不做冷繪。
+      revealed = false; holdLateScene = waitForInput = true; lateQuietAt = 0;
+      clearRevealTracking();
+      queueMicrotask(() => {
+        if (active && !revealed) { restore(); syncGround(performance.now()); map.triggerRepaint(); }
+      });
+    }
   }
   canvas.addEventListener('webglcontextrestored', invalidateOpeningFrame);
-  map.on('movestart', invalidateOpeningFrame);
-  function retainedFrameMatches(canvas) {
-    return retainedMovieFrame && retainedMovieFrame.width === canvas.width && retainedMovieFrame.height === canvas.height &&
-      retainedMovieFrame.minute === lastMinute && retainedMovieFrame.date === params.get('date') &&
-      !api.pending() && !map.isMoving() && mainMatrix.every((v, i) => v === retainedMovieFrame.matrix[i]);
+  map.on('movestart', () => {
+    if (webkitOpening && movie?.run && !movie.done && (primedLandscape || holdLateScene || retainedMovieFrame)) {
+      // 新鏡位要先完成一次圖磚排程。舊鏡位的 pending=0 不能代表新鏡位也沒有缺塊。
+      openingViewChanged = true; holdLateScene = true; lateQuietAt = 0;
+      if (revealed) {
+        revealed = false; clearRevealTracking();
+        restore(); syncGround(performance.now());
+      }
+    }
+    invalidateOpeningFrame();
+  });
+  map.on('moveend', () => { if (openingViewChanged) map.triggerRepaint(); });
+  // 把近裁面四角的視線投到地面。四條視線全朝同一側時，另一側的遠景即使有高山也不可能出現在畫面中。
+  let farView = null;
+  function openingFarView() {
+    const { camera, origin } = api, { x, z } = camera.position;
+    const world = camera.matrixWorld.elements, projection = camera.projectionMatrixInverse.elements;
+    const e = origin.e + x, n = origin.n - z;
+    if (farView && e === farView.e && n === farView.n && x === farView.x && z === farView.z &&
+        world.every((v, i) => v === farView.world[i]) && projection.every((v, i) => v === farView.projection[i])) return farView;
+    const rays = mul(world, projection);
+    let east = true, west = true, north = true, south = true;
+    for (const i of [-1, 1]) for (const j of [-1, 1]) {
+      const w = i * rays[3] + j * rays[7] - rays[11] + rays[15];
+      if (!(w > 0)) { east = west = north = south = false; break; }
+      const dx = (i * rays[0] + j * rays[4] - rays[8] + rays[12]) / w - x;
+      const dz = (i * rays[2] + j * rays[6] - rays[10] + rays[14]) / w - z;
+      east &&= dx > 1e-5; west &&= dx < -1e-5; north &&= dz < -1e-5; south &&= dz > 1e-5;
+    }
+    return farView = { e, n, x, z, east, west, north, south, world: world.slice(), projection: projection.slice() };
+  }
+  function farBehindView(f, view) {
+    return (view.east && f.e0 + f.M < view.e - 1) || (view.west && f.e0 > view.e + 1) ||
+      (view.north && f.n0 + f.M < view.n - 1) || (view.south && f.n0 > view.n + 1);
+  }
+  function openingFarState(count) {
+    if (!count || !api.tiles.size || map.isMoving()) return null;
+    let missing = 0;
+    for (const f of api.fars.values()) if (f.state !== 'ready') missing++;
+    if (count !== missing) return null;
+    // 近景、上傳及夜圖全備妥。所有遠景共用同一組視線；可見遠景仍缺時只能在完整底圖後面預熱。
+    const view = openingFarView();
+    for (const f of api.fars.values()) {
+      if (f.state !== 'ready' && !farBehindView(f, view)) return missing < api.fars.size - missing ? 'prime' : null;
+    }
+    return 'hidden';
+  }
+  function retainedFrameMatches(canvas, count) {
+    const frame = retainedMovieFrame;
+    if (!frame || frame.width !== canvas.width || frame.height !== canvas.height ||
+        frame.minute !== lastMinute || frame.date !== params.get('date') || map.isMoving() ||
+        !mainMatrix.every((v, i) => v === frame.matrix[i])) return false;
+    count ??= api.pending();
+    return !count || (frame.hiddenFar && openingFarState(count) === 'hidden');
   }
   let movieCoversMap = !!(movie?.run && !movie.done && movie.root?.isConnected && !movie.root.classList.contains('leaving'));
   let drawnMatrix = null, drawnW = 0, drawnH = 0;
@@ -505,10 +592,12 @@ export function attach(map, { opening, tilesBase, hour, date, weather, params: e
     const ty = api.groundAt(Er, Nr), dx = cam[0] - (Er - origin.e), dy = cam[1] - ty, dz = cam[2] + (Nr - origin.n), dist = Math.hypot(dx, dy, dz);
     view.e = Er; view.n = Nr; view.dist = dist; view.az = Math.atan2(-dx, dz); view.pitch = Math.asin(Math.max(-1, Math.min(1, dy / dist)));
     api.applyView();
+    if (openingViewChanged && !map.isMoving()) { openingViewChanged = false; api.schedule(); }
     setLite(liteTier() && !!follow());   // 在判斷「跟上一格一樣」之前切：換像素比會清掉畫布，這一格一定要重畫
     // 鏡頭與畫布大小都跟上一格一樣，engine 就可以不重畫（要不要畫由 engine 判斷：還在載入、重建、水面該補格時照畫）
     const cv = api.renderer.domElement;
-    if (retainedMovieFrame && !retainedFrameMatches(cv)) invalidateOpeningFrame();
+    const pendingBefore = api.pending();
+    if (retainedMovieFrame && !retainedFrameMatches(cv, pendingBefore)) invalidateOpeningFrame();
     if (!movieCoversMap && retainedMovieFrame && openingProbeGate) return;
     let still = revealed && !needsOpeningFrame && !!drawnMatrix && cv.width === drawnW && cv.height === drawnH;
     for (let i = 0; still && i < 16; i++) still = mainMatrix[i] === drawnMatrix[i];
@@ -518,49 +607,78 @@ export function attach(map, { opening, tilesBase, hour, date, weather, params: e
     rain.update(t0, api.night);
     if (movieCoversMap && (!movie.root?.isConnected || movie.done || movie.root.classList.contains('leaving'))) movieCoversMap = false;
     // 地景備妥後在影片後方接手底圖，開始計算靜止時間。揭幕時才量完整畫面的繪製速度。
-    // 如果只做過離屏暖機，進站時先補上全解析度首幀，再讓光圈打開。
-    // 換片交疊結束後才把就緒的地景畫進現有畫布。留住這一格直到揭幕，不另建全尺寸圖層。
-    if (holdLateScene) observeLateGeometry(t0);
-    const prepaint = movieFrameRequested && movieCoversMap && (holdLateScene || (revealed && needsOpeningFrame)) &&
-      api.tiles.size && !api.pending() && !map.isMoving();
+    // 近景齊備可在底圖後面預熱全尺寸畫面。最後可見的圖磚也到齊才交接畫布。
+    if (holdLateScene) observeLateGeometry(t0, pendingBefore);
+    const openingActive = !!(movie?.run && !movie.done && movie.root?.isConnected);
+    // 進站後才載入整個地景模組時，它會錯過按鍵回呼。第一格沿用同一個光圈交接點。
+    if (openingActive && webkitOpening && !revealed && !movieCoversMap && !waitForInput && movie.root.classList.contains('leaving')) waitForOpeningIris();
+    const farState = openingActive && webkitOpening && !revealed ? openingFarState(pendingBefore) : null;
+    const hiddenFar = farState === 'hidden';
+    const prime = farState === 'prime' && movieCoversMap && !coarse && !swapped && !primedLandscape && !waitForInput;
+    const maySubmit = !openingViewChanged && (!waitForInput || irisPresented || movieFrameRequested || !openingActive);
+    const finishPrime = (primedLandscape || (holdLateScene && irisPresented)) && maySubmit && !revealed &&
+      api.tiles.size && !map.isMoving() && (!pendingBefore || hiddenFar);
+    const prepaint = finishPrime || (hiddenFar && maySubmit) || (movieFrameRequested && movieCoversMap && (holdLateScene || (revealed && needsOpeningFrame)) &&
+      api.tiles.size && !pendingBefore && !map.isMoving());
     movieFrameRequested = false;
-    const keepBasemap = holdLateScene && !prepaint && !revealed && movie?.root?.isConnected && !movie.done;
-    // 圖磚照常分批完成。晚到的完整地景等光圈結束，再與既有底圖交接。
-    if (keepBasemap && api.tiles.size && !api.pending()) return;
-    const warming = keepBasemap || (movieCoversMap && !prepaint && (revealed || api.pending() > 0 || !api.tiles.size));
+    const keepBasemap = (holdLateScene || primedLandscape) && !prepaint && !prime && !revealed && openingActive;
+    // 保留既有底圖，讓 WebKit 能先呈現光圈，再提交晚到的完整地景。
+    if (keepBasemap && api.tiles.size && !pendingBefore) return;
+    const warming = keepBasemap || (movieCoversMap && !prepaint && !prime && (revealed || pendingBefore > 0 || !api.tiles.size));
     // 地景尚未接手時，下方仍是舊底圖；現有的就緒、逾時與失敗交接條件都要能再取得一格。
-    const behindBasemap = !movieCoversMap && !revealed && movie?.run && !movie.done &&
-      api.pending() > 0 && !tilesSettled(t0) && t0 - activeSince < REVEAL_MAX_MS;
+    const behindBasemap = !prepaint && !movieCoversMap && !revealed && movie?.run && !movie.done &&
+      pendingBefore > 0 && !tilesSettled(t0) && t0 - activeSince < REVEAL_MAX_MS;
     // 真正交接的第一格就把原來由地景畫的區域站體與建物畫在完整場景內。
-    regional.frame((revealed || (holdLateScene && !keepBasemap && !behindBasemap)) && !regionalLand);
-    const prepared = api.frame(t0, still && !probing && !prepaint, warming || behindBasemap, movieCoversMap && !warming && !prepaint);
-    if (prepared === false) {
-      if (holdLateScene) observeLateGeometry(performance.now());
-      if (!revealed) tilesSettled(t0);
-      else if (probe?.state === 'wait') probeFrame(t0, performance.now());
-      if (api.pending() > 0 || (!revealed && (!keepBasemap || !api.tiles.size))) map.triggerRepaint();
+    regional.frame((revealed || prepaint || prime || (holdLateScene && !keepBasemap && !behindBasemap)) && !regionalLand);
+    const prepared = api.frame(t0, still && !probing && !prepaint && !prime, warming || behindBasemap, movieCoversMap && !warming && !prepaint && !prime);
+    if (prime && prepared !== false && prepared !== 'warmBloom') {
+      primedLandscape = true;
+      needsOpeningFrame = true;
+      map.triggerRepaint();
       return;
     }
-    needsOpeningFrame = prepared === 'warmBloom' || (prepaint && api.pending() > 0);
-    if (prepaint && !needsOpeningFrame && !api.pending()) {
-      retainedMovieFrame = { matrix: mainMatrix, width: cv.width, height: cv.height, minute: lastMinute, date: params.get('date') };
+    const pendingAfter = api.pending();
+    if (prepared === false) {
+      if (holdLateScene) observeLateGeometry(performance.now(), pendingAfter);
+      if (!revealed) tilesSettled(t0);
+      else if (probe?.state === 'wait') probeFrame(t0, performance.now());
+      if (pendingAfter > 0 || (!revealed && (primedLandscape || !keepBasemap || !api.tiles.size))) map.triggerRepaint();
+      return;
+    }
+    if (prepared === 'warmBloom' && webkitOpening && !revealed && movieCoversMap) {
+      // 16px 暖機不改動預設畫布。完整底圖繼續留著，按鍵時無須同步切換 MapLibre 圖層。
+      needsOpeningFrame = true; holdLateScene = true;
+      observeLateGeometry(performance.now(), pendingAfter);
+      return;
+    }
+    const fullVisibleScene = prepaint && (!pendingAfter || (hiddenFar && openingFarState(pendingAfter) === 'hidden'));
+    needsOpeningFrame = prepared === 'warmBloom' || (prepaint && !fullVisibleScene);
+    if (fullVisibleScene && (movieCoversMap || (finishPrime && openingActive))) {
+      retainedMovieFrame = { hiddenFar, matrix: mainMatrix, width: cv.width, height: cv.height, minute: lastMinute, date: params.get('date') };
+    }
+    if (finishPrime && fullVisibleScene && !movieCoversMap && openingActive && !openingProbeGate) {
+      const gate = openingProbeGate = openingProbeFence(api.renderer.getContext(), repaint => {
+        openingProbeGate = null; retainedMovieFrame = null;
+        if (repaint) map.triggerRepaint();
+      });
+      gate.afterDraw();
     }
     state.frames++;
     const now = performance.now();
     if (!holdLateScene && probe && (probing || probe.state === 'wait')) probeFrame(t0, now);
-    if (!revealed && !keepBasemap && ((api.pending() === 0 && [...api.tiles.values()].some(t => t.state === 'ready')) || tilesSettled(now) || now - activeSince > REVEAL_MAX_MS)) {
+    if (!revealed && !keepBasemap && (!finishPrime || fullVisibleScene) && (fullVisibleScene || (pendingAfter === 0 && [...api.tiles.values()].some(t => t.state === 'ready')) || tilesSettled(now) || now - activeSince > REVEAL_MAX_MS)) {
       revealed = true;
       if (holdLateScene && probe?.state === 'wait') {
         // 幾何早已靜止；真正的全尺寸首幀提交後才允許啟動九幀讀回。
         probe.quietAt = lateQuietAt;
         probeFrame(t0, now);
       }
-      holdLateScene = false; lateQuietAt = 0; clearRevealTracking();
+      holdLateScene = primedLandscape = false; lateQuietAt = 0; clearRevealTracking();
       if (probe?.state === 'wait') map.triggerRepaint();
       queueMicrotask(() => { enforce(); onState?.(state); });   // 不在 MapLibre 畫這一格的途中改樣式
     }
     syncGround(now);
-    if (api.pending() > 0 || !revealed) map.triggerRepaint();
+    if (pendingAfter > 0 || !revealed) map.triggerRepaint();
   }
 
   const layer = {
@@ -992,7 +1110,7 @@ export function attach(map, { opening, tilesBase, hour, date, weather, params: e
       if (on) { if (!revealed) activeSince = performance.now(); ensureLayer(); enforce(); sig = map.getLayersOrder().join(); loaded.then(() => map.triggerRepaint(), () => {}); }
       else {
         movieFrameRequested = false;
-        holdLateScene = false; lateQuietAt = 0; invalidateOpeningFrame();
+        holdLateScene = primedLandscape = waitForInput = irisPresented = openingViewChanged = false; lateQuietAt = 0; invalidateOpeningFrame();
         openingProbeGate?.cancel();
         clearTimeout(probeWake); probeWake = 0;
         if (probe?.state === 'wait') probe.quietAt = 0;
@@ -1008,12 +1126,15 @@ export function attach(map, { opening, tilesBase, hour, date, weather, params: e
       // 舊片準時釋放、完整圖磚已靜止時，可以利用下一片開頭預畫。
       // 圖磚晚到或換片工作延遲時，保留原先一秒的靜候門檻。
       if (!movieCoversMap || !active || !api) return;
+      swapped = true;
+      if (retainedMovieFrame && retainedFrameMatches(api.renderer.domElement)) return;
       const now = performance.now();
       if (holdLateScene) observeLateGeometry(now);
       const quietAt = holdLateScene ? lateQuietAt : probe?.quietAt;
-      const quietMs = !holdLateScene && revealed && needsOpeningFrame && movieTime <= 1.4 ? 250 : 1000;
+      const quietMs = needsOpeningFrame && movieTime <= 1.4 ? 250 : 1000;
       if ((!revealed && !holdLateScene) || api.pending() || map.isMoving() || !quietAt || now - quietAt < quietMs) {
-        // 只做過暖機的畫布還沒有完整地景。保留網站底圖供光圈直接揭幕。
+        // 下一片已開始，利用真正的按鍵訊號決定交接，不在使用者可隨時進站時排一個冷繪。
+        waitForInput = true;
         if (!revealed || needsOpeningFrame) {
           if (!holdLateScene) { holdLateScene = true; lateQuietAt = probe?.quietAt || 0; }
           observeLateGeometry(now);
@@ -1024,20 +1145,18 @@ export function attach(map, { opening, tilesBase, hour, date, weather, params: e
         }
         return;
       }
-      invalidateOpeningFrame();
+      waitForInput = false; invalidateOpeningFrame();
       movieFrameRequested = true;
       map.triggerRepaint();
     },
     prepareOpeningReveal() {
+      const retained = active && revealed && api && mainMatrix && retainedFrameMatches(api.renderer.domElement) &&
+        retainedMovieFrame.minute === Math.floor(hour() * 60) && (!date || retainedMovieFrame.date === date());
+      if (!retained) invalidateOpeningFrame();
       movieCoversMap = false;
-      if (holdLateScene && active && !revealed && api) {
-        // 開場會先移除影片，完成後再交給地景畫原解析度首幀。
-        movie.after(() => { if (active) map.triggerRepaint(); });
-      }
+      if (webkitOpening && active && !revealed) waitForOpeningIris();
+      if (!webkitOpening && active && !revealed && holdLateScene && api) movie.after(() => { if (active) map.triggerRepaint(); });
       if (active && revealed && api && mainMatrix) {
-        const retained = retainedFrameMatches(api.renderer.domElement) &&
-          retainedMovieFrame.minute === Math.floor(hour() * 60) && (!date || retainedMovieFrame.date === date());
-        if (!retained) invalidateOpeningFrame();
         if (!retained && !needsOpeningFrame) { map.triggerRepaint(); return; }
         if (probe?.state !== 'wait') { retainedMovieFrame = null; if (!retained) draw(); }
         else {
