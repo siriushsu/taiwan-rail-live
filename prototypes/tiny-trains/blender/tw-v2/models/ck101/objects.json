@@ -1,0 +1,3827 @@
+[
+  {
+    "name": "兩側步道板",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "弧形護板與前端甲板",
+    "type": "MESH",
+    "polygons": 24,
+    "modifiers": []
+  },
+  {
+    "name": "步道外緣黃線",
+    "type": "MESH",
+    "polygons": 26,
+    "modifiers": []
+  },
+  {
+    "name": "前端甲板側板",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "端梁側緣黃線",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "兩側步道板.001",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "弧形護板與前端甲板.001",
+    "type": "MESH",
+    "polygons": 24,
+    "modifiers": []
+  },
+  {
+    "name": "步道外緣黃線.001",
+    "type": "MESH",
+    "polygons": 26,
+    "modifiers": []
+  },
+  {
+    "name": "前端甲板側板.001",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "端梁側緣黃線.001",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "前端甲板",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "台枠頂板",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "甲板工具箱",
+    "type": "MESH",
+    "polygons": 98,
+    "modifiers": [
+      "BEVEL",
+      "WEIGHTED_NORMAL"
+    ]
+  },
+  {
+    "name": "煙箱鞍座前板",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "汽缸鞍座",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "鞍座鉚釘",
+    "type": "MESH",
+    "polygons": 10,
+    "modifiers": []
+  },
+  {
+    "name": "鞍座鉚釘.001",
+    "type": "MESH",
+    "polygons": 10,
+    "modifiers": []
+  },
+  {
+    "name": "鞍座鉚釘.002",
+    "type": "MESH",
+    "polygons": 10,
+    "modifiers": []
+  },
+  {
+    "name": "鞍座鉚釘.003",
+    "type": "MESH",
+    "polygons": 10,
+    "modifiers": []
+  },
+  {
+    "name": "鞍座鉚釘.004",
+    "type": "MESH",
+    "polygons": 10,
+    "modifiers": []
+  },
+  {
+    "name": "鞍座鉚釘.005",
+    "type": "MESH",
+    "polygons": 10,
+    "modifiers": []
+  },
+  {
+    "name": "鞍座鉚釘.006",
+    "type": "MESH",
+    "polygons": 10,
+    "modifiers": []
+  },
+  {
+    "name": "鞍座鉚釘.007",
+    "type": "MESH",
+    "polygons": 10,
+    "modifiers": []
+  },
+  {
+    "name": "鞍座鉚釘.008",
+    "type": "MESH",
+    "polygons": 10,
+    "modifiers": []
+  },
+  {
+    "name": "鞍座鉚釘.009",
+    "type": "MESH",
+    "polygons": 10,
+    "modifiers": []
+  },
+  {
+    "name": "鞍座鉚釘.010",
+    "type": "MESH",
+    "polygons": 10,
+    "modifiers": []
+  },
+  {
+    "name": "鞍座鉚釘.011",
+    "type": "MESH",
+    "polygons": 10,
+    "modifiers": []
+  },
+  {
+    "name": "鞍座鉚釘.012",
+    "type": "MESH",
+    "polygons": 10,
+    "modifiers": []
+  },
+  {
+    "name": "鞍座鉚釘.013",
+    "type": "MESH",
+    "polygons": 10,
+    "modifiers": []
+  },
+  {
+    "name": "鞍座鉚釘.014",
+    "type": "MESH",
+    "polygons": 10,
+    "modifiers": []
+  },
+  {
+    "name": "鞍座鉚釘.015",
+    "type": "MESH",
+    "polygons": 10,
+    "modifiers": []
+  },
+  {
+    "name": "鞍座鉚釘.016",
+    "type": "MESH",
+    "polygons": 10,
+    "modifiers": []
+  },
+  {
+    "name": "鞍座鉚釘.017",
+    "type": "MESH",
+    "polygons": 10,
+    "modifiers": []
+  },
+  {
+    "name": "鞍座鉚釘.018",
+    "type": "MESH",
+    "polygons": 10,
+    "modifiers": []
+  },
+  {
+    "name": "圓筒鍋爐",
+    "type": "MESH",
+    "polygons": 50,
+    "modifiers": []
+  },
+  {
+    "name": "前煙箱",
+    "type": "MESH",
+    "polygons": 50,
+    "modifiers": []
+  },
+  {
+    "name": "鍋爐箍帶",
+    "type": "MESH",
+    "polygons": 50,
+    "modifiers": []
+  },
+  {
+    "name": "鍋爐箍帶.001",
+    "type": "MESH",
+    "polygons": 50,
+    "modifiers": []
+  },
+  {
+    "name": "鍋爐箍帶.002",
+    "type": "MESH",
+    "polygons": 50,
+    "modifiers": []
+  },
+  {
+    "name": "鍋爐箍帶.003",
+    "type": "MESH",
+    "polygons": 50,
+    "modifiers": []
+  },
+  {
+    "name": "煙箱門框",
+    "type": "MESH",
+    "polygons": 224,
+    "modifiers": []
+  },
+  {
+    "name": "煙箱門",
+    "type": "MESH",
+    "polygons": 225,
+    "modifiers": []
+  },
+  {
+    "name": "煙箱門扣",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煙箱門扣.001",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煙箱門扣.002",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煙箱門扣.003",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煙箱門扣.004",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煙箱門扣.005",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煙箱門扣.006",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煙箱門扣.007",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煙箱門扣.008",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煙箱門鉸鏈",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "鉸鏈軸",
+    "type": "MESH",
+    "polygons": 12,
+    "modifiers": []
+  },
+  {
+    "name": "煙箱門鉸鏈.001",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "鉸鏈軸.001",
+    "type": "MESH",
+    "polygons": 12,
+    "modifiers": []
+  },
+  {
+    "name": "煙箱門車號牌框",
+    "type": "MESH",
+    "polygons": 26,
+    "modifiers": []
+  },
+  {
+    "name": "煙箱門車號牌",
+    "type": "MESH",
+    "polygons": 26,
+    "modifiers": []
+  },
+  {
+    "name": "識別牌 CK101",
+    "type": "FONT",
+    "polygons": 1089,
+    "modifiers": []
+  },
+  {
+    "name": "煙箱門手輪",
+    "type": "MESH",
+    "polygons": 72,
+    "modifiers": []
+  },
+  {
+    "name": "手輪轂",
+    "type": "MESH",
+    "polygons": 12,
+    "modifiers": []
+  },
+  {
+    "name": "手輪輻",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "手輪輻.001",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "手輪輻.002",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煙箱門把手",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煙箱門扳手",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煙囪",
+    "type": "MESH",
+    "polygons": 396,
+    "modifiers": []
+  },
+  {
+    "name": "煙囪後方箱",
+    "type": "MESH",
+    "polygons": 98,
+    "modifiers": [
+      "BEVEL",
+      "WEIGHTED_NORMAL"
+    ]
+  },
+  {
+    "name": "前燈托架",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "前燈座",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "前燈燈殼",
+    "type": "MESH",
+    "polygons": 170,
+    "modifiers": [
+      "BEVEL",
+      "WEIGHTED_NORMAL"
+    ]
+  },
+  {
+    "name": "前燈頂罩",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "煙箱上方前燈 鍍鉻圈",
+    "type": "MESH",
+    "polygons": 226,
+    "modifiers": [
+      "BEVEL",
+      "WEIGHTED_NORMAL"
+    ]
+  },
+  {
+    "name": "煙箱上方前燈 黑色內襯",
+    "type": "MESH",
+    "polygons": 198,
+    "modifiers": [
+      "BEVEL",
+      "WEIGHTED_NORMAL"
+    ]
+  },
+  {
+    "name": "煙箱上方前燈 透鏡",
+    "type": "MESH",
+    "polygons": 198,
+    "modifiers": [
+      "BEVEL",
+      "WEIGHTED_NORMAL"
+    ]
+  },
+  {
+    "name": "前燈遮簷",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "前燈遮簷側板",
+    "type": "MESH",
+    "polygons": 5,
+    "modifiers": []
+  },
+  {
+    "name": "前燈遮簷側板.001",
+    "type": "MESH",
+    "polygons": 5,
+    "modifiers": []
+  },
+  {
+    "name": "圓頂",
+    "type": "MESH",
+    "polygons": 288,
+    "modifiers": []
+  },
+  {
+    "name": "圓頂.001",
+    "type": "MESH",
+    "polygons": 288,
+    "modifiers": []
+  },
+  {
+    "name": "汽包頂蓋",
+    "type": "MESH",
+    "polygons": 22,
+    "modifiers": []
+  },
+  {
+    "name": "汽包頂螺帽",
+    "type": "MESH",
+    "polygons": 10,
+    "modifiers": []
+  },
+  {
+    "name": "安全閥座",
+    "type": "MESH",
+    "polygons": 20,
+    "modifiers": []
+  },
+  {
+    "name": "安全閥",
+    "type": "MESH",
+    "polygons": 14,
+    "modifiers": []
+  },
+  {
+    "name": "安全閥帽",
+    "type": "MESH",
+    "polygons": 14,
+    "modifiers": []
+  },
+  {
+    "name": "安全閥.001",
+    "type": "MESH",
+    "polygons": 14,
+    "modifiers": []
+  },
+  {
+    "name": "安全閥帽.001",
+    "type": "MESH",
+    "polygons": 14,
+    "modifiers": []
+  },
+  {
+    "name": "汽笛桿",
+    "type": "MESH",
+    "polygons": 10,
+    "modifiers": []
+  },
+  {
+    "name": "汽笛",
+    "type": "MESH",
+    "polygons": 12,
+    "modifiers": []
+  },
+  {
+    "name": "壓縮機蒸汽管",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "壓縮機蒸汽管.001",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "壓縮機蒸汽管.002",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "鍋爐側扶手",
+    "type": "MESH",
+    "polygons": 12,
+    "modifiers": []
+  },
+  {
+    "name": "鍋爐側扶手.001",
+    "type": "MESH",
+    "polygons": 12,
+    "modifiers": []
+  },
+  {
+    "name": "鍋爐側扶手.002",
+    "type": "MESH",
+    "polygons": 12,
+    "modifiers": []
+  },
+  {
+    "name": "扶手銅頭",
+    "type": "MESH",
+    "polygons": 10,
+    "modifiers": []
+  },
+  {
+    "name": "鍋爐側扶手.003",
+    "type": "MESH",
+    "polygons": 12,
+    "modifiers": []
+  },
+  {
+    "name": "鍋爐側扶手.004",
+    "type": "MESH",
+    "polygons": 12,
+    "modifiers": []
+  },
+  {
+    "name": "鍋爐側扶手.005",
+    "type": "MESH",
+    "polygons": 12,
+    "modifiers": []
+  },
+  {
+    "name": "扶手銅頭.001",
+    "type": "MESH",
+    "polygons": 10,
+    "modifiers": []
+  },
+  {
+    "name": "水櫃",
+    "type": "MESH",
+    "polygons": 11,
+    "modifiers": []
+  },
+  {
+    "name": "水櫃上緣壓條",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "水櫃注水口",
+    "type": "MESH",
+    "polygons": 20,
+    "modifiers": []
+  },
+  {
+    "name": "注水口把手",
+    "type": "MESH",
+    "polygons": 10,
+    "modifiers": []
+  },
+  {
+    "name": "水櫃前踏階",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "水櫃前踏階.001",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "駕駛室側車號牌框",
+    "type": "MESH",
+    "polygons": 26,
+    "modifiers": []
+  },
+  {
+    "name": "駕駛室側車號牌",
+    "type": "MESH",
+    "polygons": 26,
+    "modifiers": []
+  },
+  {
+    "name": "識別牌 CK101.001",
+    "type": "FONT",
+    "polygons": 1089,
+    "modifiers": []
+  },
+  {
+    "name": "壓縮空氣冷卻管",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "冷卻管彎頭",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "壓縮空氣冷卻管.001",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "冷卻管彎頭.001",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "壓縮空氣冷卻管.002",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "冷卻管彎頭.002",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "壓縮空氣冷卻管.003",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "冷卻管夾",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "冷卻管夾.001",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "冷卻管夾.002",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "冷卻管下行管",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "冷卻管下行管.001",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "水櫃.001",
+    "type": "MESH",
+    "polygons": 11,
+    "modifiers": []
+  },
+  {
+    "name": "水櫃上緣壓條.001",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "水櫃注水口.001",
+    "type": "MESH",
+    "polygons": 20,
+    "modifiers": []
+  },
+  {
+    "name": "注水口把手.001",
+    "type": "MESH",
+    "polygons": 10,
+    "modifiers": []
+  },
+  {
+    "name": "水櫃前踏階.002",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "水櫃前踏階.003",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "駕駛室側車號牌框.001",
+    "type": "MESH",
+    "polygons": 26,
+    "modifiers": []
+  },
+  {
+    "name": "駕駛室側車號牌.001",
+    "type": "MESH",
+    "polygons": 26,
+    "modifiers": []
+  },
+  {
+    "name": "識別牌 CK101.002",
+    "type": "FONT",
+    "polygons": 1089,
+    "modifiers": []
+  },
+  {
+    "name": "壓縮空氣冷卻管.004",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "冷卻管彎頭.003",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "壓縮空氣冷卻管.005",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "冷卻管彎頭.004",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "壓縮空氣冷卻管.006",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "冷卻管彎頭.005",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "壓縮空氣冷卻管.007",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "冷卻管夾.003",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "冷卻管夾.004",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "冷卻管夾.005",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "冷卻管下行管.002",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "冷卻管下行管.003",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "壓縮空氣管",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "水櫃前警示貼紙",
+    "type": "MESH",
+    "polygons": 26,
+    "modifiers": []
+  },
+  {
+    "name": "水櫃頂工具箱",
+    "type": "MESH",
+    "polygons": 98,
+    "modifiers": [
+      "BEVEL",
+      "WEIGHTED_NORMAL"
+    ]
+  },
+  {
+    "name": "壓縮機底座",
+    "type": "MESH",
+    "polygons": 14,
+    "modifiers": []
+  },
+  {
+    "name": "壓縮機氣缸",
+    "type": "MESH",
+    "polygons": 20,
+    "modifiers": []
+  },
+  {
+    "name": "氣缸散熱片",
+    "type": "MESH",
+    "polygons": 20,
+    "modifiers": []
+  },
+  {
+    "name": "氣缸散熱片.001",
+    "type": "MESH",
+    "polygons": 20,
+    "modifiers": []
+  },
+  {
+    "name": "氣缸散熱片.002",
+    "type": "MESH",
+    "polygons": 20,
+    "modifiers": []
+  },
+  {
+    "name": "氣缸散熱片.003",
+    "type": "MESH",
+    "polygons": 20,
+    "modifiers": []
+  },
+  {
+    "name": "氣缸散熱片.004",
+    "type": "MESH",
+    "polygons": 20,
+    "modifiers": []
+  },
+  {
+    "name": "氣缸散熱片.005",
+    "type": "MESH",
+    "polygons": 20,
+    "modifiers": []
+  },
+  {
+    "name": "壓縮機中段",
+    "type": "MESH",
+    "polygons": 14,
+    "modifiers": []
+  },
+  {
+    "name": "壓縮機汽缸",
+    "type": "MESH",
+    "polygons": 20,
+    "modifiers": []
+  },
+  {
+    "name": "壓縮機銅箍",
+    "type": "MESH",
+    "polygons": 20,
+    "modifiers": []
+  },
+  {
+    "name": "壓縮機銅箍.001",
+    "type": "MESH",
+    "polygons": 20,
+    "modifiers": []
+  },
+  {
+    "name": "壓縮機頂蓋",
+    "type": "MESH",
+    "polygons": 16,
+    "modifiers": []
+  },
+  {
+    "name": "壓縮機油杯",
+    "type": "MESH",
+    "polygons": 12,
+    "modifiers": []
+  },
+  {
+    "name": "壓縮機銅管",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "壓縮機銅管.001",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "步道上直立筒",
+    "type": "MESH",
+    "polygons": 16,
+    "modifiers": []
+  },
+  {
+    "name": "直立筒箍",
+    "type": "MESH",
+    "polygons": 16,
+    "modifiers": []
+  },
+  {
+    "name": "直立筒箍.001",
+    "type": "MESH",
+    "polygons": 16,
+    "modifiers": []
+  },
+  {
+    "name": "機械式給油器",
+    "type": "MESH",
+    "polygons": 98,
+    "modifiers": [
+      "BEVEL",
+      "WEIGHTED_NORMAL"
+    ]
+  },
+  {
+    "name": "給油器手輪",
+    "type": "MESH",
+    "polygons": 12,
+    "modifiers": []
+  },
+  {
+    "name": "駕駛室側板",
+    "type": "MESH",
+    "polygons": 12,
+    "modifiers": []
+  },
+  {
+    "name": "門上雨遮",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "門口後緣黃條",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "駕駛室側窗玻璃",
+    "type": "MESH",
+    "polygons": 26,
+    "modifiers": []
+  },
+  {
+    "name": "駕駛室窗黃框",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "駕駛室窗黃框.001",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "駕駛室窗黃框.002",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "駕駛室窗黃框.003",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "腰板扶手",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "門口黃色扶手",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "門口黃色扶手.001",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "門口黃色扶手.002",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "門口前扶手",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "門口後扶手",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "駕駛室前角扶手",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "司機踏階",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "司機踏階.001",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "踏階吊架",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "踏階吊架.001",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "駕駛室側板.001",
+    "type": "MESH",
+    "polygons": 12,
+    "modifiers": []
+  },
+  {
+    "name": "門上雨遮.001",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "門口後緣黃條.001",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "駕駛室側窗玻璃.001",
+    "type": "MESH",
+    "polygons": 26,
+    "modifiers": []
+  },
+  {
+    "name": "駕駛室窗黃框.004",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "駕駛室窗黃框.005",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "駕駛室窗黃框.006",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "駕駛室窗黃框.007",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "腰板扶手.001",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "門口黃色扶手.003",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "門口黃色扶手.004",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "門口黃色扶手.005",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "門口前扶手.001",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "門口後扶手.001",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "駕駛室前角扶手.001",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "司機踏階.002",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "司機踏階.003",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "踏階吊架.002",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "踏階吊架.003",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "駕駛室側銘牌",
+    "type": "MESH",
+    "polygons": 26,
+    "modifiers": []
+  },
+  {
+    "name": "駕駛室前牆",
+    "type": "MESH",
+    "polygons": 17,
+    "modifiers": []
+  },
+  {
+    "name": "駕駛室後牆",
+    "type": "MESH",
+    "polygons": 17,
+    "modifiers": []
+  },
+  {
+    "name": "駕駛室地板",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "火箱後板",
+    "type": "MESH",
+    "polygons": 98,
+    "modifiers": [
+      "BEVEL",
+      "WEIGHTED_NORMAL"
+    ]
+  },
+  {
+    "name": "駕駛室圓拱頂",
+    "type": "MESH",
+    "polygons": 32,
+    "modifiers": []
+  },
+  {
+    "name": "駕駛室頂通風器",
+    "type": "MESH",
+    "polygons": 98,
+    "modifiers": [
+      "BEVEL",
+      "WEIGHTED_NORMAL"
+    ]
+  },
+  {
+    "name": "通風器把手",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "通風器把手.001",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "通風器把手.002",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗玻璃",
+    "type": "MESH",
+    "polygons": 21,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.001",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.002",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.003",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.004",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.005",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.006",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.007",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.008",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.009",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.010",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.011",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.012",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.013",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.014",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.015",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.016",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.017",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.018",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗玻璃.001",
+    "type": "MESH",
+    "polygons": 21,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.019",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.020",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.021",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.022",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.023",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.024",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.025",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.026",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.027",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.028",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.029",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.030",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.031",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.032",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.033",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.034",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.035",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.036",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.037",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "圓窗銅框",
+    "type": "MESH",
+    "polygons": 80,
+    "modifiers": []
+  },
+  {
+    "name": "圓窗",
+    "type": "MESH",
+    "polygons": 22,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗玻璃.002",
+    "type": "MESH",
+    "polygons": 21,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.038",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.039",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.040",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.041",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.042",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.043",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.044",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.045",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.046",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.047",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.048",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.049",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.050",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.051",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.052",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.053",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.054",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.055",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.056",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗玻璃.003",
+    "type": "MESH",
+    "polygons": 21,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.057",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.058",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.059",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.060",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.061",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.062",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.063",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.064",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.065",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.066",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.067",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.068",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.069",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.070",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.071",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.072",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.073",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.074",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "長圓窗銅框.075",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "圓窗銅框.001",
+    "type": "MESH",
+    "polygons": 80,
+    "modifiers": []
+  },
+  {
+    "name": "圓窗.001",
+    "type": "MESH",
+    "polygons": 22,
+    "modifiers": []
+  },
+  {
+    "name": "後端燈座",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "後端燈燈殼",
+    "type": "MESH",
+    "polygons": 20,
+    "modifiers": []
+  },
+  {
+    "name": "後端燈鏡片",
+    "type": "MESH",
+    "polygons": 20,
+    "modifiers": []
+  },
+  {
+    "name": "煤櫃",
+    "type": "MESH",
+    "polygons": 7,
+    "modifiers": []
+  },
+  {
+    "name": "煤櫃側上緣",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "煤櫃側上緣.001",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "煤櫃後上緣",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "煤堆",
+    "type": "MESH",
+    "polygons": 41,
+    "modifiers": []
+  },
+  {
+    "name": "煤塊",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煤塊.001",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煤塊.002",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煤塊.003",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煤塊.004",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煤塊.005",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煤塊.006",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煤塊.007",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煤塊.008",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煤塊.009",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煤塊.010",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煤塊.011",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煤塊.012",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煤塊.013",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煤塊.014",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煤塊.015",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煤塊.016",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煤塊.017",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煤櫃後端車牌",
+    "type": "MESH",
+    "polygons": 26,
+    "modifiers": []
+  },
+  {
+    "name": "識別牌 CK101.003",
+    "type": "FONT",
+    "polygons": 1089,
+    "modifiers": []
+  },
+  {
+    "name": "煤櫃後扶手",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煤櫃側扶手",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煤櫃側扶手.001",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煤櫃側扶手.002",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煤櫃後扶手.001",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煤櫃側扶手.003",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煤櫃側扶手.004",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "煤櫃側扶手.005",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "緩衝梁",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "後端緩衝梁",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "排障器直柵",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "排障器直柵.001",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "排障器直柵.002",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "排障器直柵.003",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "排障器直柵.004",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "排障器直柵.005",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "排障器直柵.006",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "排障器直柵.007",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "排障器直柵.008",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "排障器直柵.009",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "排障器直柵.010",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "排障器上緣",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "排障器下緣",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "排障器吊架",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "排障器立柱",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "排障器吊架.001",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "排障器立柱.001",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "排障器直柵.011",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "排障器直柵.012",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "排障器直柵.013",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "排障器直柵.014",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "排障器直柵.015",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "排障器直柵.016",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "排障器直柵.017",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "排障器直柵.018",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "排障器直柵.019",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "排障器直柵.020",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "排障器直柵.021",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "排障器上緣.001",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "排障器下緣.001",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "排障器吊架.002",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "排障器立柱.002",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "排障器吊架.003",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "排障器立柱.003",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "前端踏階",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "踏階吊架.004",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "前端標誌桿",
+    "type": "MESH",
+    "polygons": 10,
+    "modifiers": []
+  },
+  {
+    "name": "標誌桿圓頭",
+    "type": "MESH",
+    "polygons": 242,
+    "modifiers": [
+      "BEVEL",
+      "WEIGHTED_NORMAL"
+    ]
+  },
+  {
+    "name": "標誌桿座",
+    "type": "MESH",
+    "polygons": 12,
+    "modifiers": []
+  },
+  {
+    "name": "前端踏階.001",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "踏階吊架.005",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "前端標誌桿.001",
+    "type": "MESH",
+    "polygons": 10,
+    "modifiers": []
+  },
+  {
+    "name": "標誌桿圓頭.001",
+    "type": "MESH",
+    "polygons": 242,
+    "modifiers": [
+      "BEVEL",
+      "WEIGHTED_NORMAL"
+    ]
+  },
+  {
+    "name": "標誌桿座.001",
+    "type": "MESH",
+    "polygons": 12,
+    "modifiers": []
+  },
+  {
+    "name": "前端橫扶手",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "前端橫扶手.001",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "前端橫扶手.002",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "前端扶手支柱",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "前端扶手支柱.001",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "車鉤座",
+    "type": "MESH",
+    "polygons": 98,
+    "modifiers": [
+      "BEVEL",
+      "WEIGHTED_NORMAL"
+    ]
+  },
+  {
+    "name": "自動車鉤本體",
+    "type": "MESH",
+    "polygons": 98,
+    "modifiers": [
+      "BEVEL",
+      "WEIGHTED_NORMAL"
+    ]
+  },
+  {
+    "name": "車鉤鉤爪",
+    "type": "MESH",
+    "polygons": 98,
+    "modifiers": [
+      "BEVEL",
+      "WEIGHTED_NORMAL"
+    ]
+  },
+  {
+    "name": "車鉤鉤舌",
+    "type": "MESH",
+    "polygons": 98,
+    "modifiers": [
+      "BEVEL",
+      "WEIGHTED_NORMAL"
+    ]
+  },
+  {
+    "name": "空氣軟管",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "空氣軟管.001",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "空氣軟管.002",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "軟管接頭",
+    "type": "MESH",
+    "polygons": 12,
+    "modifiers": []
+  },
+  {
+    "name": "折角塞門",
+    "type": "MESH",
+    "polygons": 98,
+    "modifiers": [
+      "BEVEL",
+      "WEIGHTED_NORMAL"
+    ]
+  },
+  {
+    "name": "車鉤座.001",
+    "type": "MESH",
+    "polygons": 98,
+    "modifiers": [
+      "BEVEL",
+      "WEIGHTED_NORMAL"
+    ]
+  },
+  {
+    "name": "自動車鉤本體.001",
+    "type": "MESH",
+    "polygons": 98,
+    "modifiers": [
+      "BEVEL",
+      "WEIGHTED_NORMAL"
+    ]
+  },
+  {
+    "name": "車鉤鉤爪.001",
+    "type": "MESH",
+    "polygons": 98,
+    "modifiers": [
+      "BEVEL",
+      "WEIGHTED_NORMAL"
+    ]
+  },
+  {
+    "name": "車鉤鉤舌.001",
+    "type": "MESH",
+    "polygons": 98,
+    "modifiers": [
+      "BEVEL",
+      "WEIGHTED_NORMAL"
+    ]
+  },
+  {
+    "name": "空氣軟管.003",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "空氣軟管.004",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "空氣軟管.005",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "軟管接頭.001",
+    "type": "MESH",
+    "polygons": 12,
+    "modifiers": []
+  },
+  {
+    "name": "主台枠",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "外置汽缸",
+    "type": "MESH",
+    "polygons": 26,
+    "modifiers": []
+  },
+  {
+    "name": "汽缸外罩",
+    "type": "MESH",
+    "polygons": 15,
+    "modifiers": []
+  },
+  {
+    "name": "汽缸側檢查蓋",
+    "type": "MESH",
+    "polygons": 18,
+    "modifiers": []
+  },
+  {
+    "name": "檢查蓋中心",
+    "type": "MESH",
+    "polygons": 12,
+    "modifiers": []
+  },
+  {
+    "name": "導框支架",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "主空氣筒",
+    "type": "MESH",
+    "polygons": 18,
+    "modifiers": []
+  },
+  {
+    "name": "空氣筒吊帶",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "空氣筒吊帶.001",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "主台枠.001",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "外置汽缸.001",
+    "type": "MESH",
+    "polygons": 26,
+    "modifiers": []
+  },
+  {
+    "name": "汽缸外罩.001",
+    "type": "MESH",
+    "polygons": 15,
+    "modifiers": []
+  },
+  {
+    "name": "汽缸側檢查蓋.001",
+    "type": "MESH",
+    "polygons": 18,
+    "modifiers": []
+  },
+  {
+    "name": "檢查蓋中心.001",
+    "type": "MESH",
+    "polygons": 12,
+    "modifiers": []
+  },
+  {
+    "name": "導框支架.001",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "主空氣筒.001",
+    "type": "MESH",
+    "polygons": 18,
+    "modifiers": []
+  },
+  {
+    "name": "空氣筒吊帶.002",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "空氣筒吊帶.003",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "灰箱",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "動輪軸",
+    "type": "MESH",
+    "polygons": 16,
+    "modifiers": []
+  },
+  {
+    "name": "動輪軸.001",
+    "type": "MESH",
+    "polygons": 16,
+    "modifiers": []
+  },
+  {
+    "name": "動輪軸.002",
+    "type": "MESH",
+    "polygons": 16,
+    "modifiers": []
+  },
+  {
+    "name": "輻條輪輪箍",
+    "type": "MESH",
+    "polygons": 256,
+    "modifiers": []
+  },
+  {
+    "name": "輪緣",
+    "type": "MESH",
+    "polygons": 128,
+    "modifiers": []
+  },
+  {
+    "name": "輪轂",
+    "type": "MESH",
+    "polygons": 22,
+    "modifiers": []
+  },
+  {
+    "name": "輻條",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.001",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.002",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.003",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.004",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.005",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.006",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.007",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.008",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.009",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.010",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.011",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.012",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "動輪配重",
+    "type": "MESH",
+    "polygons": 20,
+    "modifiers": []
+  },
+  {
+    "name": "輪軸端蓋",
+    "type": "MESH",
+    "polygons": 18,
+    "modifiers": []
+  },
+  {
+    "name": "輪箍白線",
+    "type": "MESH",
+    "polygons": 176,
+    "modifiers": []
+  },
+  {
+    "name": "輻條輪輪箍.001",
+    "type": "MESH",
+    "polygons": 256,
+    "modifiers": []
+  },
+  {
+    "name": "輪緣.001",
+    "type": "MESH",
+    "polygons": 128,
+    "modifiers": []
+  },
+  {
+    "name": "輪轂.001",
+    "type": "MESH",
+    "polygons": 22,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.013",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.014",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.015",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.016",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.017",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.018",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.019",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.020",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.021",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.022",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.023",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.024",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.025",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "動輪配重.001",
+    "type": "MESH",
+    "polygons": 20,
+    "modifiers": []
+  },
+  {
+    "name": "輪軸端蓋.001",
+    "type": "MESH",
+    "polygons": 18,
+    "modifiers": []
+  },
+  {
+    "name": "輪箍白線.001",
+    "type": "MESH",
+    "polygons": 176,
+    "modifiers": []
+  },
+  {
+    "name": "輻條輪輪箍.002",
+    "type": "MESH",
+    "polygons": 256,
+    "modifiers": []
+  },
+  {
+    "name": "輪緣.002",
+    "type": "MESH",
+    "polygons": 128,
+    "modifiers": []
+  },
+  {
+    "name": "輪轂.002",
+    "type": "MESH",
+    "polygons": 22,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.026",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.027",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.028",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.029",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.030",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.031",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.032",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.033",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.034",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.035",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.036",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.037",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.038",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "動輪配重.002",
+    "type": "MESH",
+    "polygons": 20,
+    "modifiers": []
+  },
+  {
+    "name": "輪軸端蓋.002",
+    "type": "MESH",
+    "polygons": 18,
+    "modifiers": []
+  },
+  {
+    "name": "輪箍白線.002",
+    "type": "MESH",
+    "polygons": 176,
+    "modifiers": []
+  },
+  {
+    "name": "動輪曲柄銷",
+    "type": "MESH",
+    "polygons": 16,
+    "modifiers": []
+  },
+  {
+    "name": "動輪曲柄銷.001",
+    "type": "MESH",
+    "polygons": 16,
+    "modifiers": []
+  },
+  {
+    "name": "動輪曲柄銷.002",
+    "type": "MESH",
+    "polygons": 16,
+    "modifiers": []
+  },
+  {
+    "name": "連結桿",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "主連桿",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "滑板",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "滑板.001",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "十字頭",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "活塞桿",
+    "type": "MESH",
+    "polygons": 10,
+    "modifiers": []
+  },
+  {
+    "name": "十字頭銷",
+    "type": "MESH",
+    "polygons": 14,
+    "modifiers": []
+  },
+  {
+    "name": "偏心桿",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "擴張連桿",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "半徑桿",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "結合桿",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "閥桿",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條輪輪箍.003",
+    "type": "MESH",
+    "polygons": 256,
+    "modifiers": []
+  },
+  {
+    "name": "輪緣.003",
+    "type": "MESH",
+    "polygons": 128,
+    "modifiers": []
+  },
+  {
+    "name": "輪轂.003",
+    "type": "MESH",
+    "polygons": 22,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.039",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.040",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.041",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.042",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.043",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.044",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.045",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.046",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.047",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.048",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.049",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.050",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.051",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "動輪配重.003",
+    "type": "MESH",
+    "polygons": 20,
+    "modifiers": []
+  },
+  {
+    "name": "輪軸端蓋.003",
+    "type": "MESH",
+    "polygons": 18,
+    "modifiers": []
+  },
+  {
+    "name": "輪箍白線.003",
+    "type": "MESH",
+    "polygons": 176,
+    "modifiers": []
+  },
+  {
+    "name": "輻條輪輪箍.004",
+    "type": "MESH",
+    "polygons": 256,
+    "modifiers": []
+  },
+  {
+    "name": "輪緣.004",
+    "type": "MESH",
+    "polygons": 128,
+    "modifiers": []
+  },
+  {
+    "name": "輪轂.004",
+    "type": "MESH",
+    "polygons": 22,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.052",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.053",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.054",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.055",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.056",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.057",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.058",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.059",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.060",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.061",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.062",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.063",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.064",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "動輪配重.004",
+    "type": "MESH",
+    "polygons": 20,
+    "modifiers": []
+  },
+  {
+    "name": "輪軸端蓋.004",
+    "type": "MESH",
+    "polygons": 18,
+    "modifiers": []
+  },
+  {
+    "name": "輪箍白線.004",
+    "type": "MESH",
+    "polygons": 176,
+    "modifiers": []
+  },
+  {
+    "name": "輻條輪輪箍.005",
+    "type": "MESH",
+    "polygons": 256,
+    "modifiers": []
+  },
+  {
+    "name": "輪緣.005",
+    "type": "MESH",
+    "polygons": 128,
+    "modifiers": []
+  },
+  {
+    "name": "輪轂.005",
+    "type": "MESH",
+    "polygons": 22,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.065",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.066",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.067",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.068",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.069",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.070",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.071",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.072",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.073",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.074",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.075",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.076",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.077",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "動輪配重.005",
+    "type": "MESH",
+    "polygons": 20,
+    "modifiers": []
+  },
+  {
+    "name": "輪軸端蓋.005",
+    "type": "MESH",
+    "polygons": 18,
+    "modifiers": []
+  },
+  {
+    "name": "輪箍白線.005",
+    "type": "MESH",
+    "polygons": 176,
+    "modifiers": []
+  },
+  {
+    "name": "動輪曲柄銷.003",
+    "type": "MESH",
+    "polygons": 16,
+    "modifiers": []
+  },
+  {
+    "name": "動輪曲柄銷.004",
+    "type": "MESH",
+    "polygons": 16,
+    "modifiers": []
+  },
+  {
+    "name": "動輪曲柄銷.005",
+    "type": "MESH",
+    "polygons": 16,
+    "modifiers": []
+  },
+  {
+    "name": "連結桿.001",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "主連桿.001",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "滑板.002",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "滑板.003",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "十字頭.001",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "活塞桿.001",
+    "type": "MESH",
+    "polygons": 10,
+    "modifiers": []
+  },
+  {
+    "name": "十字頭銷.001",
+    "type": "MESH",
+    "polygons": 14,
+    "modifiers": []
+  },
+  {
+    "name": "偏心桿.001",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "擴張連桿.001",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "半徑桿.001",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "結合桿.001",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "閥桿.001",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "先從輪軸",
+    "type": "MESH",
+    "polygons": 14,
+    "modifiers": []
+  },
+  {
+    "name": "輻條輪輪箍.006",
+    "type": "MESH",
+    "polygons": 256,
+    "modifiers": []
+  },
+  {
+    "name": "輪緣.006",
+    "type": "MESH",
+    "polygons": 128,
+    "modifiers": []
+  },
+  {
+    "name": "輪轂.006",
+    "type": "MESH",
+    "polygons": 22,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.078",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.079",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.080",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.081",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.082",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.083",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.084",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.085",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.086",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輪軸端蓋.006",
+    "type": "MESH",
+    "polygons": 18,
+    "modifiers": []
+  },
+  {
+    "name": "輪箍白線.006",
+    "type": "MESH",
+    "polygons": 144,
+    "modifiers": []
+  },
+  {
+    "name": "輻條輪輪箍.007",
+    "type": "MESH",
+    "polygons": 256,
+    "modifiers": []
+  },
+  {
+    "name": "輪緣.007",
+    "type": "MESH",
+    "polygons": 128,
+    "modifiers": []
+  },
+  {
+    "name": "輪轂.007",
+    "type": "MESH",
+    "polygons": 22,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.087",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.088",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.089",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.090",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.091",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.092",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.093",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.094",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.095",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輪軸端蓋.007",
+    "type": "MESH",
+    "polygons": 18,
+    "modifiers": []
+  },
+  {
+    "name": "輪箍白線.007",
+    "type": "MESH",
+    "polygons": 144,
+    "modifiers": []
+  },
+  {
+    "name": "先從輪軸.001",
+    "type": "MESH",
+    "polygons": 14,
+    "modifiers": []
+  },
+  {
+    "name": "輻條輪輪箍.008",
+    "type": "MESH",
+    "polygons": 256,
+    "modifiers": []
+  },
+  {
+    "name": "輪緣.008",
+    "type": "MESH",
+    "polygons": 128,
+    "modifiers": []
+  },
+  {
+    "name": "輪轂.008",
+    "type": "MESH",
+    "polygons": 22,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.096",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.097",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.098",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.099",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.100",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.101",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.102",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.103",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.104",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輪軸端蓋.008",
+    "type": "MESH",
+    "polygons": 18,
+    "modifiers": []
+  },
+  {
+    "name": "輪箍白線.008",
+    "type": "MESH",
+    "polygons": 144,
+    "modifiers": []
+  },
+  {
+    "name": "輻條輪輪箍.009",
+    "type": "MESH",
+    "polygons": 256,
+    "modifiers": []
+  },
+  {
+    "name": "輪緣.009",
+    "type": "MESH",
+    "polygons": 128,
+    "modifiers": []
+  },
+  {
+    "name": "輪轂.009",
+    "type": "MESH",
+    "polygons": 22,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.105",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.106",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.107",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.108",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.109",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.110",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.111",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.112",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輻條.113",
+    "type": "MESH",
+    "polygons": 8,
+    "modifiers": []
+  },
+  {
+    "name": "輪軸端蓋.009",
+    "type": "MESH",
+    "polygons": 18,
+    "modifiers": []
+  },
+  {
+    "name": "輪箍白線.009",
+    "type": "MESH",
+    "polygons": 144,
+    "modifiers": []
+  },
+  {
+    "name": "先台車架",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  },
+  {
+    "name": "從台車架",
+    "type": "MESH",
+    "polygons": 6,
+    "modifiers": []
+  }
+]

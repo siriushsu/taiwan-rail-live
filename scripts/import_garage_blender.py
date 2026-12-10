@@ -70,6 +70,7 @@ groups = {
         "bluecoach",
         "mingricoach",
         "ck124",
+        "ck101",
         "dt668",
         "ct273",
         "dr3000",

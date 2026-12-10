@@ -2068,8 +2068,8 @@ await attempt('CL4', async () => {
 // PLc 指名：每一族句子寫的是指定的索引（拿掉 INDEXED BY 而 node 的計畫剛好沒變的那幾句靠這一條抓——workerd 的成本模型與 node 不同，CL4d 的前例）。
 // PLd 對照（統計真的偏、PLb 有牙）：同一份統計下把 INDEXED BY 全部拿掉，指名的幾句計畫會變。
 // PLc2／PLd2 覆蓋：每一句寫了 INDEXED BY 的都有族名；七張表每一張都有會翻的對照（兩張清單被刪空或跟不上新加的句子時，PLc／PLd 會空轉成綠）。
-// ride_log（搭乘集章，schema/0027，2026-11-19）是第八張；變數名沿用 GROW7。
-const GROW7 = ['bounty_samples', 'bounty_claims', 'chip_ledger', 'garage_unlocks', 'garage_items', 'cloud_rides', 'bounty_seg_contrib', 'ride_log'];
+// ride_log（搭乘集章，schema/0027，2026-11-19）是第八張；pass_redeems（島民證兌換紀錄）與 wish_votes（許願票，schema/0030，2026-12-08）是第九、十張。變數名沿用 GROW7。
+const GROW7 = ['bounty_samples', 'bounty_claims', 'chip_ledger', 'garage_unlocks', 'garage_items', 'cloud_rides', 'bounty_seg_contrib', 'ride_log', 'pass_redeems', 'wish_votes'];
 const PL_STAT_TABLES = [...GROW7, 'bounty_points', 'kv_blobs'];   // 會跟七張表 join 的兩張也寫統計（更刁）
 const PL_SHAPES = {
   one: k => Array(k + 1).fill(1).join(' '),
@@ -2102,7 +2102,7 @@ const SQL_WORDS = new Set(['INDEXED', 'WHERE', 'SET', 'ON', 'JOIN', 'LEFT', 'INN
   'AND', 'OR', 'NOT', 'AS', 'SELECT', 'UNION', 'EXCEPT', 'INTERSECT', 'DEFAULT']);
 const growNames = sql => {
   const names = new Set(GROW7);
-  for (const m of sql.matchAll(/\b(bounty_samples|bounty_claims|chip_ledger|garage_unlocks|garage_items|cloud_rides|bounty_seg_contrib|ride_log)\s+(?:AS\s+)?([A-Za-z_]\w*)/g))
+  for (const m of sql.matchAll(/\b(bounty_samples|bounty_claims|chip_ledger|garage_unlocks|garage_items|cloud_rides|bounty_seg_contrib|ride_log|pass_redeems|wish_votes)\s+(?:AS\s+)?([A-Za-z_]\w*)/g))
     if (!SQL_WORDS.has(m[2].toUpperCase())) names.add(m[2]);
   return names;
 };
@@ -2116,7 +2116,15 @@ async function plCapture() {
   // 集章：A 先種四趟「台鐵自強四款」的搭乘紀錄（car 已補好）＋規則檔多一款車，領車那一步才走得到集章的寫入句（判定那一班 PL1 另寫一列、car 空字串，chips-me 補）。
   const rides = [['2026-07-01', 'S1', '自強(3000障)'], ['2026-07-02', 'S2', '自強(普,障)'], ['2026-07-03', 'S3', '自強(PP障)'], ['2026-07-04', 'S4', '自強(太,障)']]
     .map(([d, n, c]) => `INSERT INTO ride_log (actor,trip_date,train_no,sys,car,created_at) VALUES ('${A}','${d}','${n}','tra_sched','${c}',1);`).join('');
-  const w = world({ rules: { ...RULES, chips: { ...RULES.chips, items: { 'train:pl-car': 150, 'train:pl-car2': 150 } } },
+  // 許願：1/5 投票時還沒開票（wish）；1/25 讀錢包那一發換成開票後的規則（wishDone：內灣選上、1/20 上架）——有 winner 的那一期一律截止（契約 9.4）。
+  // 許願規則自己帶（fixtures/bounty-wish-round1-20261208.json）：正式規則檔這一發不帶 chips.wish。
+  const wish1 = JSON.parse(readFileSync(join(ROOT, 'fixtures/bounty-wish-round1-20261208.json'), 'utf8')).wish;
+  const wish = { ...wish1, rounds: [{ id: 'wish-1', from: '2026-12-31', to: '2027-01-10', cands: ['scene:tainan-line', 'scene:neiwan'] },
+    { id: 'wish-2', from: '2027-01-11', cands: ['scene:tainan-line', 'scene:badouzi'] }] };
+  const wishDone = { ...wish, rounds: [{ ...wish.rounds[0], winner: 'scene:neiwan', launch: '2027-01-20' }, wish.rounds[1]] };
+  // 島民證價目自己帶（正式規則檔第一發出貨不帶 chips.passItems）。
+  const passItems = { 'pass:7d': { points: 200, days: 7, perMonth: 1 } };
+  const w = world({ rules: { ...RULES, chips: { ...RULES.chips, items: { 'train:pl-car': 150, 'train:pl-car2': 150 }, wish, passItems } },
     seed: rides + boardSql('山線') + pointsSql([[U, U, 0, null]]) + ledgerSql(A, 'adjust', 20, 'pl-seed-a') + ledgerSql(B, 'adjust', 20, 'pl-seed-b') +
     `INSERT INTO kv_blobs (k,v,updated) VALUES ('${STRIKE(B, 'PLGONE')}','{"at":1,"error":"x","n":1}','x');` });
   const seen = [], seenSet = new Set();
@@ -2165,6 +2173,22 @@ async function plCapture() {
     st.pointsSummary = (await call(_bounty.pointsSummary, get('/api/points-summary?period=2026-12', bearer(U)), dec)).status;
   } finally { globalThis.fetch = fetch0; }
   st.merge = (await merge(w, A, U)).status;
+  // 兌換品加強（2026-12-08）：U 併進 A 的點數之後換 7 天島民證（RevenueCat 替身：沒有付費通行證、送資格回 201）、投許願票（第 1 期開著），
+  // 再撥到第 1 期上架日之後讀錢包——走到「投過票的人直接拿到」那一句（許願的期由 world 的規則檔改寫，見上面 world({ rules })）。
+  globalThis.fetch = async (u, init) => /^https:\/\/api\.revenuecat\.com\//.test(String(u))
+    ? (String(u).includes('/actions/grant_entitlement') ? new Response('{}', { status: 201 })
+      : new Response(J({ object: 'list', next_page: null, url: String(u), items: [] }), { status: 200 }))
+    : fetch0(u, init);
+  try {
+    const jan = { ...w.env, BOUNTY_NOW: String(Date.parse('2027-01-05T02:00:00Z')), REVENUECAT_PROJECT_ID: 'proj_pl', REVENUECAT_V2_SECRET_KEY: 'sk_pl', REVENUECAT_PLUS_ENTITLEMENT_ID: 'entl_pl' };
+    const pr = await call(_bounty.passRedeem, post('/api/pass-redeem', { item: 'pass:7d', requestId: nextReq() }, bearer(U)), jan);
+    st.passRedeem = `${pr.status} ${pr.json && pr.json.grantedNow}`;
+    st.wishVote = (await call(_bounty.wishVote, post('/api/wish-vote', { round: 'wish-1', cand: 'scene:neiwan', votes: 2, requestId: nextReq() }, bearer(U)), jan)).status;
+    const doneRules = J({ ...RULES, chips: { ...RULES.chips, items: { 'train:pl-car': 150, 'train:pl-car2': 150 }, wish: wishDone, passItems } });
+    const doneAssets = { fetch: async r => String((r && r.url) || r).includes('bounty_units') ? jan.ASSETS.fetch(r) : new Response(doneRules, { status: 200 }) };
+    const launched = await call(_bounty.chipsMe, get('/api/chips-me', bearer(U)), { ...jan, ASSETS: doneAssets, BOUNTY_NOW: String(Date.parse('2027-01-25T02:00:00Z')) });
+    st.wishGrant = `${launched.status} ${!!(launched.json && (launched.json.items || []).some(x => x.item === 'scene:neiwan'))}`;
+  } finally { globalThis.fetch = fetch0; }
   st.del = (await delAccount(w, { actor: B }, U)).status;
   return { sqls: seen, st };
 }
@@ -2236,6 +2260,17 @@ const PL_PINS = [
   ['集章領車：這組領過沒（寫入那一句）', /AND NOT EXISTS \(SELECT 1 FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=\? AND kind='redeem' AND substr\(id, 1, \?\) = \?\)$/],
   ['合併：刪孿生搭乘紀錄', /^DELETE FROM ride_log INDEXED BY sqlite_autoindex_ride_log_1 WHERE actor=\? AND EXISTS/],
   ['合併：搭乘紀錄改名', /^UPDATE ride_log INDEXED BY sqlite_autoindex_ride_log_1 SET actor=\?/],
+  // 兌換品加強（2026-12-08，schema/0030）
+  ['錢包：島民證兌換紀錄', /^SELECT item, month, state, expires_at, created_at FROM pass_redeems INDEXED BY idx_pass_redeems_actor WHERE actor=\? ORDER BY created_at DESC$/],
+  ['島民證：本月次數', /^SELECT COUNT\(\*\) AS n FROM pass_redeems INDEXED BY idx_pass_redeems_actor WHERE actor=\? AND item=\? AND month=\? AND state<>'failed'$/],
+  ['島民證：上一張的到期', /^SELECT MAX\(expires_at\) AS u FROM pass_redeems INDEXED BY idx_pass_redeems_actor WHERE actor=\? AND state='granted'$/],
+  ['島民證：扣點（同一句押餘額與本月次數）', /^INSERT OR IGNORE INTO chip_ledger .* FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=\?\) >= \? AND \(SELECT COUNT\(\*\) FROM pass_redeems INDEXED BY idx_pass_redeems_actor WHERE actor=\? AND item=\? AND month=\? AND state<>'failed'\) < \?$/],
+  ['許願：扣點（交易內餘額守衛）', /^INSERT OR IGNORE INTO chip_ledger \(id,actor,kind,delta,ref,day,created_at,unit\) SELECT \?,\?,'redeem',\?,\?,\?,\?,'point' WHERE \(SELECT COALESCE\(SUM\(delta\),0\) .* FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=\?\) >= \?$/],
+  ['許願：全站票數', /^SELECT round, cand, SUM\(n\) AS n FROM wish_votes INDEXED BY idx_wish_votes_cand WHERE cand IN \(SELECT value FROM json_each\(\?\)\) GROUP BY cand, round$/],
+  ['許願：自己的票數', /^SELECT round, cand, SUM\(n\) AS n FROM wish_votes INDEXED BY idx_wish_votes_actor WHERE actor=\? AND cand IN \(SELECT value FROM json_each\(\?\)\) GROUP BY cand, round$/],
+  ['許願：上架送（投過票的人）', /^INSERT OR IGNORE INTO garage_items .* WHERE EXISTS \(SELECT 1 FROM wish_votes INDEXED BY idx_wish_votes_actor WHERE actor=\? AND cand=\? AND round IN \(SELECT value FROM json_each\(\?\)\)\)$/],
+  ['刪帳號：島民證兌換紀錄', /^DELETE FROM pass_redeems INDEXED BY idx_pass_redeems_actor WHERE actor=\?$/],
+  ['刪帳號：許願票', /^DELETE FROM wish_votes INDEXED BY idx_wish_votes_actor WHERE actor=\?$/],
   ...[['bounty_samples', 'idx_samples_trip'], ['bounty_claims', 'idx_claims_actor'], ['chip_ledger', 'idx_chip_ledger_actor_day'],
     ['garage_unlocks', 'sqlite_autoindex_garage_unlocks_1'], ['garage_items', 'sqlite_autoindex_garage_items_1'], ['cloud_rides', 'sqlite_autoindex_cloud_rides_1'],
     ['bounty_seg_contrib', 'idx_seg_contrib_actor'], ['ride_log', 'sqlite_autoindex_ride_log_1']]
@@ -2265,6 +2300,8 @@ const PL_CTRL = [
   ['合併：解鎖退款', /FROM garage_unlocks d INDEXED BY sqlite_autoindex_garage_unlocks_1 JOIN garage_unlocks u/],
   ['刪帳號：每段貢獻', /^DELETE FROM bounty_seg_contrib INDEXED BY idx_seg_contrib_actor WHERE actor IN/],
   ['看板：開著的認領人數', /COUNT\(DISTINCT actor\) AS n FROM bounty_claims INDEXED BY idx_claims_expiry/],
+  ['島民證：本月次數', /^SELECT COUNT\(\*\) AS n FROM pass_redeems INDEXED BY idx_pass_redeems_actor WHERE actor=\? AND item=\?/],
+  ['許願：自己的票數', /^SELECT round, cand, SUM\(n\) AS n FROM wish_votes INDEXED BY idx_wish_votes_actor WHERE actor=\?/],
 ];
 // PLb 只比「計畫有哪幾行」、不比先後的句子。合併的解鎖退款那一句帶 EXISTS bounty_points 的相關子查詢（bountyMerge 的守衛 G）：
 // SQLite 3.53.4（node 24.22.1）在 one／tiny3／cheap 三種統計下把 EXISTS 那一行印在兩個 garage_unlocks 之後，3.51.2（node 24.14.1）
@@ -2278,16 +2315,17 @@ const PL_ORDER_FREE = [
   ['錄程：補差額', /^INSERT OR IGNORE INTO chip_ledger .* WHERE g > 0 AND EXISTS \(SELECT 1 FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day/],
   // 集章記一趟（bountyLogRide，2026-11-19）：WHERE 只有租約圍欄的 EXISTS kv_blobs 與「樣本還在」，tiny3 把 EXISTS kv_blobs 那一行排到最後，
   // 兩邊用的索引與條件一字不差（同補差額那一句的情形）。
-  ['集章：記一趟', /^INSERT OR IGNORE INTO ride_log \(actor,trip_date,train_no,sys,car,created_at\)/],
+  ['集章：記一趟', /^INSERT INTO ride_log \(actor,trip_date,train_no,sys,car,created_at,lines\)/],
 ];
 await attempt('PL', async () => {
   const { sqls, st } = await plCapture();
   ok('PL0 [前提] 每一步都真的走到了：上傳、認領、看板 200；A 那班 ok、B 那班超量 suspect；資料可用略過 4 MB 以上的一班；估值上架 1 個新單位；bounty-me 有首位校正者；' +
-    'chips-me、兌換、換車、集章領車、雲端搭乘與它的重送、通行證每月點數（這一次入帳）、點數彙總、合併、刪帳號都 200',
+    'chips-me、兌換、換車、集章領車、雲端搭乘與它的重送、通行證每月點數（這一次入帳）、點數彙總、合併、7 天島民證（這一次送出）、許願投票、許願上架送到、刪帳號都 200',
     st.submit === 200 && st.claim === 200 && st.board === 200 && st.fire === 'ok' && st.verdictA === 'ok' && st.verdictB === 'suspect' && st.usableSkip === 1 &&
       JSON.parse(st.valuation).inserted === 1 && st.chipsMe === 200 && st.bountyMe === 200 && Array.isArray(st.firsts) && st.firsts.length > 0 &&
       st.redeem === 200 && st.collect === 200 && st.stamp === 200 && st.cloud === 200 && st.cloudResend === 200 &&
-      st.passMonthly === '200 granted true' && st.pointsSummary === 200 && st.merge === 200 && st.del === 200, J(st));
+      st.passMonthly === '200 granted true' && st.pointsSummary === 200 && st.merge === 200 &&
+      st.passRedeem === '200 true' && st.wishVote === 200 && st.wishGrant === '200 true' && st.del === 200, J(st));
   // PLa：worker.js（整行註解以外）每一處 INDEXED BY 所在的字串片段；片段數必須等於 INDEXED BY 出現的次數（抽取本身沒有漏）。
   const code = readFileSync(join(ROOT, 'worker.js'), 'utf8').split('\n').filter(l => !/^\s*\/\//.test(l));
   const frags = [];

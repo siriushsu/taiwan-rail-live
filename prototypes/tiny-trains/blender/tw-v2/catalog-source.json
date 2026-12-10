@@ -4173,5 +4173,91 @@
    }
   ],
   "photoUse": "只在本機比對外觀，不進交付包、不當貼圖"
+ },
+ {
+  "id": "ck101",
+  "name": "CK101 蒸汽機車",
+  "label": "CK101",
+  "detail": "側水櫃 · 高煙囪 · 黃銅色步道邊線",
+  "color": "#2a2f31",
+  "source": "https://commons.wikimedia.org/wiki/File:TRA_CK101_at_Changhua_Roundhouse_2010-02-02.jpg",
+  "sources": [
+   {
+    "label": "Wikimedia Commons／Cheng-en Cheng（CC BY-SA 2.0）",
+    "url": "https://commons.wikimedia.org/wiki/File:TRA_CK101_at_Changhua_Roundhouse_2010-02-02.jpg"
+   },
+   {
+    "label": "Wikimedia Commons／鐵道部 400 形形式圖（Public domain）",
+    "url": "https://commons.wikimedia.org/wiki/File:Data_of_the_Steam_Locomotive_Class_400_of_Taiwan_Railway.jpg"
+   },
+   {
+    "label": "Wikimedia Commons／Steve Huang（CC BY-SA 2.0）",
+    "url": "https://commons.wikimedia.org/wiki/File:TRA_CK101,_14CW8944_and_PP_in_Changhua_Station_20070529.jpg"
+   }
+  ],
+  "features": [
+   "日治時期鐵道部 400 形水櫃車，戰後編為 CK100 型：一軸先輪、三組輻條動輪、一軸從輪，輪箍外側整圈白，連結桿與主連桿紅色。",
+   "煙箱比鍋爐粗一圈，門上紅底金字車號牌、中央鋼色手輪；高直筒煙囪上緣外張，前燈在煙囪前面的托架上；鍋爐上一大一小兩顆圓頂，駕駛室前有銅色安全閥。",
+   "兩側長水櫃接到駕駛室，側面是紅色車號牌與四排壓縮空氣冷卻管；黃銅色邊線沿步道外緣彎下前端甲板；駕駛室側面前段黃框窗、後段開放的出入口，後面是煤櫃。"
+  ],
+  "photos": [
+   {
+    "file": "File:TRA CK101 at Changhua Roundhouse 2010-02-02.jpg",
+    "url": "https://commons.wikimedia.org/wiki/File:TRA_CK101_at_Changhua_Roundhouse_2010-02-02.jpg",
+    "author": "Cheng-en Cheng",
+    "licence": "CC BY-SA 2.0",
+    "use": "左前上方整台（兩顆圓頂、水櫃冷卻管與車號牌、駕駛室窗與門口、主空氣筒、黃邊線走向）"
+   },
+   {
+    "file": "File:TRA CK101 on display at Changhua Roundhouse 2007-06-10.jpg",
+    "url": "https://commons.wikimedia.org/wiki/File:TRA_CK101_on_display_at_Changhua_Roundhouse_2007-06-10.jpg",
+    "author": "Cheng-en Cheng",
+    "licence": "CC BY-SA 2.0",
+    "use": "左前方近照（煙箱門與車號牌、前燈、空氣壓縮機、弧形護板、先輪）"
+   },
+   {
+    "file": "File:TRA CK101 at Changhua Roundhouse 2014-05-04.jpg",
+    "url": "https://commons.wikimedia.org/wiki/File:TRA_CK101_at_Changhua_Roundhouse_2014-05-04.jpg",
+    "author": "Chi-Hung Lin",
+    "licence": "CC BY 2.0",
+    "use": "正面（端梁、排障器、車鉤與氣管、鞍座鉚釘、圓頭立桿）"
+   },
+   {
+    "file": "File:TRA CK101, 14CW8944 and PP in Changhua Station 20070529.jpg",
+    "url": "https://commons.wikimedia.org/wiki/File:TRA_CK101,_14CW8944_and_PP_in_Changhua_Station_20070529.jpg",
+    "author": "Steve Huang",
+    "licence": "CC BY-SA 2.0",
+    "use": "右後上方（駕駛室頂通風器、煤櫃與煤、右側水櫃與冷卻管）"
+   },
+   {
+    "file": "File:彰化扇形車庫 (14954768931).jpg",
+    "url": "https://commons.wikimedia.org/wiki/File:%E5%BD%B0%E5%8C%96%E6%89%87%E5%BD%A2%E8%BB%8A%E5%BA%AB_(14954768931).jpg",
+    "author": "billy1125",
+    "licence": "CC BY 2.0",
+    "use": "正面與 CK124 並排（兩車的寬高比）"
+   },
+   {
+    "file": "File:Data of the Steam Locomotive Class 400 of Taiwan Railway.jpg",
+    "url": "https://commons.wikimedia.org/wiki/File:Data_of_the_Steam_Locomotive_Class_400_of_Taiwan_Railway.jpg",
+    "author": "作者不詳（鐵道部形式圖）",
+    "licence": "Public domain",
+    "use": "側面形式圖（全長、軸距、各部高度）"
+   },
+   {
+    "file": "File:Taiwan Railway Steam Locomotive No. 403 circa 1917.jpg",
+    "url": "https://commons.wikimedia.org/wiki/File:Taiwan_Railway_Steam_Locomotive_No._403_circa_1917.jpg",
+    "author": "作者不詳",
+    "licence": "Public domain",
+    "use": "同型車出廠側面照（側面比例）"
+   },
+   {
+    "file": "File:CK101 in Jiji Line.jpg",
+    "url": "https://commons.wikimedia.org/wiki/File:CK101_in_Jiji_Line.jpg",
+    "author": "Kazehayashi",
+    "licence": "CC BY-SA 4.0",
+    "use": "1998 年集集線行駛（對照塗裝年代：當時排障器紅色、端梁黃黑斜紋）"
+   }
+  ],
+  "photoUse": "只在本機比對外觀，不進交付包、不當貼圖"
  }
 ]

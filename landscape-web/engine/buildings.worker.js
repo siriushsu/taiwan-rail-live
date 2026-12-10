@@ -1,3 +1,4 @@
+import { appendBuildingVertex, finishBuildingChunk } from "../building-vertex-pages.mjs";
 import * as THREE from "./vendor/three.module.js";
 import { hash, pick, orientedBox, STYLES, ACCENT_WALLS, ROOF_TILE, REDBRICK_WALLS, WOOD_WALLS, OLD_FINISH, wpick, fitFinish } from "./kit-building-appearance.js";
 import { HILL_STYLES } from "./shared/hill-styles.mjs";
@@ -76,19 +77,7 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
     V.set(rn, 18);
     V.set(col, 22);
     V.set(tnt, 25);
-    const d = out.data, n0 = out.n;
-    for (let q = n0 - 1; q >= n0 - 6 && q >= 0; q--) {
-      const o = q * STRIDE;
-      let k = 0;
-      while (k < STRIDE && d[o + k] === V[k]) k++;
-      if (k === STRIDE) {
-        out.index.push(q);
-        return;
-      }
-    }
-    for (let k = 0; k < STRIDE; k++) d.push(V[k]);
-    out.index.push(n0);
-    out.n++;
+    appendBuildingVertex(out, V, packChunk);
   };
   const Z4 = [0, 0, 0, 0];
   const normalOf = (P) => {
@@ -826,7 +815,7 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
     if (src.tw2Stand) b.tw2Stand = src.tw2Stand;
     const key = Math.floor(cx / chunkSize) + "," + Math.floor(cy / chunkSize);
     let c = chunks.get(key);
-    if (!c) chunks.set(key, c = { data: [], index: [], n: 0, count: 0 });
+    if (!c) chunks.set(key, c = { data: null, used: 0, pages: [], index: [], n: 0, count: 0 });
     out = c;
     c.count++;
     try {
@@ -839,7 +828,7 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
   let verts = 0, rawVerts = 0, bytes = 0;
   for (const [key, c] of chunks) {
     if (!c.n) continue;
-    const packed = packChunk(c);
+    const packed = finishBuildingChunk(c, packChunk);
     verts += c.n;
     rawVerts += c.index.length;
     bytes += packed.bytes;

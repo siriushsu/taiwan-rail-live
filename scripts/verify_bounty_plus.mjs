@@ -136,6 +136,30 @@ await attempt('P2', async () => {
   ok('P2 [對照 P1] 帳號、沒有通行證（RevenueCat 回空清單）：錄程 13、沒有加成列；有查 RevenueCat',
     sum(trips(w.db, 'uid-p2')) === 13 && pluses(w.db, 'uid-p2').length === 0 && rcCalls.length === 1, J({ l: rows(w.db, 'uid-p2'), rcCalls }));
 });
+// P2p：用點數換的 7 天島民證（契約 9.1，2026-12-08）＝RevenueCat store 'promotional'，不吃錄程加成。
+await attempt('P2p', async () => {
+  const w = world({ seed: account('uid-p2p') + account('uid-p2q'),
+    rc: { 'uid-p2p': { production: [sub({ id: 'sub_promo', store: 'promotional' })] },
+      'uid-p2q': { production: [sub({ id: 'sub_promo', store: 'promotional' }), sub()] } } });
+  putTrain(w.db, { actor: 'uid-p2p', trainNo: 'P2P' });
+  putTrain(w.db, { actor: 'uid-p2q', trainNo: 'P2Q' });
+  await w.cron();
+  const q = pluses(w.db, 'uid-p2q');
+  ok('P2p 只有島民證（store promotional）：錄程 13、沒有加成列、這班不卡 pending；[對照] 島民證＋付費訂閱：加成一列 6 點',
+    sum(trips(w.db, 'uid-p2p')) === 13 && pluses(w.db, 'uid-p2p').length === 0 && nPending(w.db) === 0 && q.length === 1 && q[0].delta === 6,
+    J({ p: rows(w.db, 'uid-p2p'), q }));
+});
+// P2s：付費商店白名單（主線伺服器複審 B，12-08 晚）：RevenueCat 那一筆沒帶 store → 不算付費，不吃加成。
+await attempt('P2s', async () => {
+  const w = world({ seed: account('uid-p2s') + account('uid-p2t'),
+    rc: { 'uid-p2s': { production: [sub({ id: 'sub_nostore', store: undefined })] }, 'uid-p2t': { production: [sub({ id: 'sub_stripe', store: 'stripe' })] } } });
+  putTrain(w.db, { actor: 'uid-p2s', trainNo: 'P2S' });
+  putTrain(w.db, { actor: 'uid-p2t', trainNo: 'P2T' });
+  await w.cron();
+  const t = pluses(w.db, 'uid-p2t');
+  ok('P2s 只有一筆沒帶 store 的資格：錄程 13、沒有加成列；[對照] stripe：加成一列 6 點',
+    sum(trips(w.db, 'uid-p2s')) === 13 && pluses(w.db, 'uid-p2s').length === 0 && t.length === 1 && t[0].delta === 6, J({ s: rows(w.db, 'uid-p2s'), t }));
+});
 await attempt('P3', async () => {
   const w = world({ seed: '', rc: { 'dev-p3': { production: [sub()] } } });
   putTrain(w.db, { actor: 'dev-p3', trainNo: 'P3' });

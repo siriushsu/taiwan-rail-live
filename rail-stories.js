@@ -478,15 +478,17 @@
       state,
       /** 開進這一段的時刻（epoch 秒）；捷運＝null。 */
       epochSec: p => (route.timed ? atEpochSec + (p.enterSec - effectiveSec) : null),
+      /** 再過幾個班表秒開出這一段；捷運沒有逐站時刻＝Infinity（不判斷）。 */
+      leftSec: p => (route.timed ? p.exitSec - effectiveSec : Infinity),
       /**
        * 現在所在路段、還沒讀過的那一則。同一段好幾則：車上看得到的優先，再來範圍小的，再來剛開進去的。
-       * [read]＝Set 或陣列。
+       * [read]＝Set 或陣列。[fits]＝這一則來不來得及念完（見 fitsLeft）；沒給＝不判斷。
        */
-      current(read) {
+      current(read, fits) {
         const has = read ? (read.has ? id => read.has(id) : id => read.includes(id)) : () => false;
         let best = null;
         for (const p of route.passes) {
-          if (has(p.story.id) || state(p) !== 'now') continue;
+          if (has(p.story.id) || state(p) !== 'now' || (fits && !fits(p))) continue;
           if (!best) { best = p; continue; }
           const c = p.story.rank - best.story.rank || (p.hi - p.lo) - (best.hi - best.lo) ||
             (route.timed ? best.enterSec - p.enterSec : best.lo - p.lo) || cmp(p.story.id, best.story.id);
@@ -684,6 +686,17 @@
     const per = lang === 'en' ? 75 : lang === 'ja' ? 140 : lang === 'ko' ? 130 : 180;
     return Math.min(9000, Math.max(3500, 1500 + per * page.length));
   }
+  /** 念完這一則大約幾秒：只出字時各頁停留時間的加總。有聲音時音檔通常再短 10～20%（12-10 量 c-014、c-019、w-017），所以偏保守。 */
+  function readSec(pass) {
+    return playPages(pass).reduce((a, p) => a + playPageMs(p, pass.story.lang), 0) / 1000;
+  }
+  /**
+   * 來不來得及念完（12-10 使用者：「跳過去的時候就判斷時間來不來得及唸現在的故事」）：
+   * 車還要 [leftSec] 個班表秒開出這一段、時鐘 [speed] 倍速（0＝停住，怎樣都來得及），念完要 [needSec] 秒。
+   */
+  function fitsLeft(leftSec, speed, needSec) {
+    return !(speed > 0) || leftSec / speed >= needSec;
+  }
   /**
    * 朗讀音量（12-01，同 App railcore RailStoryRules.volume／volumeStored）：存 0～100 的整數字串，
    * 沒存過或認不得＝100（原本就是這麼大聲）。只管念故事的聲音，跟背景音樂的音量分開。
@@ -699,7 +712,7 @@
   }
 
   const api = { PLAY_PAGE_MAX, VOICE_BASE, VOICE_DEFAULT, LANGS, parseBook, schedRoute, metroRoute, metroStep, follow,
-    withPassStations, playPages, voicePages, voiceUrl, previewUrl, voiceCuts, voicePage, voicePageStart, playPageMs,
+    withPassStations, playPages, voicePages, voiceUrl, previewUrl, voiceCuts, voicePage, voicePageStart, playPageMs, readSec, fitsLeft,
     storyLang, defaultVoice, VOICES, speakerKey, speaker, voiceLabel, catalogNames, voiceLang: pickLang, captionLang: pickLang, voiceLangStored: storedLang, captionLangStored: storedLang, captionPass,
     volume, volumeStored };
   root.RailStories = api;

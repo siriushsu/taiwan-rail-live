@@ -1,3 +1,6 @@
+import { compactHeightAt } from "../height-grid.mjs";
+import { tileWorkerPool } from "../opening-tile-workers.mjs";
+import { createOpeningFarLoads } from "../opening-far-loads.mjs";
 import { presidentialFacade } from "../presidential-facade.mjs";
 import { createModelLights } from "../model-lights.mjs";
 import { modelHours } from "../../rail-3d/environment/model-hours.js";
@@ -75,7 +78,7 @@ for (const k of Object.keys(LIMIT)) if (params.has(k)) LIMIT[k] = +params.get(k)
 const prFixed = parseFloat(params.get("pr")) || 0;
 for (const k of Object.keys(LIMIT)) if (params.has(k)) LIMIT[k] = +params.get(k);
 const canvas = $("view");
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !FX2.bloom, depth: !FX2.bloom, powerPreference: "high-performance" });
 let pixelRatio = prFixed ? Math.min(prFixed, devicePixelRatio || 1) : Math.min(devicePixelRatio || 1, coarse ? 1.5 : 2), shadowRenders = 0;
 renderer.setPixelRatio(pixelRatio);
 renderer.setSize(H.w(), H.h());
@@ -209,12 +212,12 @@ const tileId = (i, j) => `E${i}_N${j}`, farId = (i, j) => `F${i}_${j}`;
 const origin = { e: 0, n: 0 };
 const view = { e: 0, n: 0, dist: 520, az: 2.2, pitch: 0.5 };
 const aeroSet = await aeroIndex(DATA, ROOTV["aero-index.json"]);
-const WK = Math.max(1, Math.min(4, +params.get("wk") || Math.max(2, Math.min(3, (navigator.hardwareConcurrency || 4) - 2)))), mkWorker = () => new Worker(new URL("./tile.worker.js?" + new URLSearchParams([...params].filter(([k]) => k === "tw2" || k.startsWith("x2"))), import.meta.url), { type: "module" }), workers = Array.from({ length: WK }, mkWorker), waiting = /* @__PURE__ */ new Map();
+const WK = Math.max(1, Math.min(4, +params.get("wk") || Math.max(2, Math.min(3, (navigator.hardwareConcurrency || 4) - 2)))), mkWorker = () => new Worker(new URL("./tile.worker.js?" + new URLSearchParams([...params].filter(([k]) => k === "tw2" || k.startsWith("x2"))), import.meta.url), { type: "module" }), waiting = /* @__PURE__ */ new Map();
 let jobId = 0;
-const workerOf = (url) => {
+const tileHash = (url) => {
   let h = 0;
   for (let i = 0; i < url.length; i++) h = h * 31 + url.charCodeAt(i) | 0;
-  return workers[(h >>> 0) % WK];
+  return h >>> 0;
 };
 const jobStat = {}, wNow = () => performance.timeOrigin + performance.now();
 const onWorkerMsg = ({ data }) => {
@@ -231,14 +234,12 @@ const onWorkerMsg = ({ data }) => {
   if (data.error) w.no(Error(data.error));
   else w.ok(r);
 };
-for (const w of workers) {
-  w.onmessage = onWorkerMsg;
-  w.onerror = (e) => status("worker 失敗：" + (e.message || e));
-}
+const openingWorkers = !!(H.opening?.fresh && H.opening.run && !H.opening.done && !coarse && !params.has("wk"));
+const workerPool = tileWorkerPool(WK, mkWorker, openingWorkers, waiting, onWorkerMsg, (error) => status("worker 失敗：" + error.message), 2);
+if (openingWorkers) H.onFirstCameraMove(workerPool.retire);
 const job = (type, args) => new Promise((ok, no) => {
   const id = ++jobId;
-  waiting.set(id, { ok, no, type, post: wNow() });
-  workerOf(args.url || "").postMessage({ id, type, vsha: VSHA.on, ...args });
+  workerPool.post(tileHash(args.url || ""), { id, type, vsha: VSHA.on, ...args }, { ok, no, type, post: wNow() });
 });
 const SKY_GLSL = `
 vec3 skyColor(vec3 d, vec3 sun) {
@@ -651,7 +652,7 @@ const geom = (o, extra = {}) => {
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.BufferAttribute(o.pos, 3));
   if (o.nor) g.setAttribute("normal", new THREE.BufferAttribute(o.nor, 4, true));
-  if (o.col) g.setAttribute("color", new THREE.BufferAttribute(o.col, 4, true));
+  if (o.col) g.setAttribute("color", extra.aCol?.array === o.col ? extra.aCol : new THREE.BufferAttribute(o.col, 4, true));
   for (const [k, v] of Object.entries(extra)) g.setAttribute(k, v);
   if (o.idx) g.setIndex(new THREE.BufferAttribute(o.idx, 1));
   g.computeBoundingSphere();
@@ -1056,6 +1057,7 @@ const facadeGeometry = (c) => geom(c, { aSV: new THREE.BufferAttribute(c.sv, 4),
 const tiles = /* @__PURE__ */ new Map(), fars = /* @__PURE__ */ new Map(), total = { bytes: 0, tiles: 0, geomBytes: 0, texBytes: 0, buildMs: 0 };
 const gridAt = (h, n, step, x, y) => {
   const u = Math.max(0, Math.min(n - 1 - 1e-6, x / step)), v = Math.max(0, Math.min(n - 1 - 1e-6, y / step)), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * n + i;
+  if (h.coarse) return compactHeightAt(h, i, j, a, b);
   return (h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + n] * (1 - a) + h[k + n + 1] * a) * b;
 };
 function groundAt(e, n) {
@@ -1129,7 +1131,7 @@ function drainStage() {
   }
   return kb;
 }
-async function loadTile(id, ti, tj, n = 0) {
+async function loadTile(id, ti, tj, n = 0, retainForNear = true) {
   const url = DATA + id + "/", e0 = ti * TILE_M, n0 = tj * TILE_M, t = { id, ti, tj, e0, n0, lod: 1, state: "loading", near: null, group: new THREE.Group(), bytes: 0, geomBytes: 0, texBytes: 0, calls: 0 };
   tiles.set(id, t);
   const jv = SV.tile(id), lampRoads = lampMat && !LAMPW ? json(url + "roads.json", null, jv).catch(() => null) : null;
@@ -1142,7 +1144,7 @@ async function loadTile(id, ti, tj, n = 0) {
     const lod = s.lods.far || s.lods.near;
     return soft(bin(url + lod.file, V(lod.file), n));
   }) : null;
-  const [base, tSat, tMask] = await Promise.all([job("base", { url, lo: LIMIT.lo, skip: SKIP, mid: P24.rtin === "mid", rtin: P24.rtin !== "calc" && (index.tiles[id]?.version || 0) >= 9, ...FX3.far ? { far: FX3.farW } : {}, ...lampOpt && LAMPW ? { lamp: { ...lampOpt, tracks: railP(rails) } } : {}, vf: t.vf, rn: n }), tex(url + "sat.jpg", true, true, V("sat.jpg"), n), tex(url + "mask.png", false, false, V("mask.png"), n)]);
+  const [base, tSat, tMask] = await Promise.all([job("base", { url, compactHeight: true, retainForNear, lo: LIMIT.lo, skip: SKIP, mid: P24.rtin === "mid", rtin: P24.rtin !== "calc" && (index.tiles[id]?.version || 0) >= 9, ...FX3.far ? { far: FX3.farW } : {}, ...lampOpt && LAMPW ? { lamp: { ...lampOpt, tracks: railP(rails) } } : {}, vf: t.vf, rn: n }), tex(url + "sat.jpg", true, true, V("sat.jpg"), n), tex(url + "mask.png", false, false, V("mask.png"), n)]);
   const tHarbor = meta.hasHarbor ? await (pHarbor || tex(url + "harbor.png", false, false, V("harbor.png"), n)) : blackTex, tFarm = FX.farm && meta.hasFarm ? await (pFarm || tex(url + "farm.png", false, false, V("farm.png"), n)) : blackTex, tLand = landSet?.has(id) ? await (pLand || tex(url + "land.png", false, false, { v: landVer }, n)) : blackTex, aero = aeroSet.has(id) ? pAero ? await pAero : await loadAero(url, (u, s, m) => tex(u, s, m, { v: aeroSet.v || VER }, n), jv).catch(() => null) : null;
   const tw2Pl = tw2PlatIx ? await tw2PlatIx.then((ix) => ix?.tiles?.[id] ? jget(url + "platforms.json", jv).then((r) => r.ok ? r.json() : null).catch(() => null) : null) : null;
   const tw2Br = TW2.btype && tw2Btype ? await tw2Btype.then((ix) => ix?.tiles?.[id] & 3 ? jget(url + "bridges.json", jv).then((r) => r.ok ? r.json() : null).catch(() => null) : null) : null;
@@ -1427,7 +1429,7 @@ function phoneTrees(buf, meta) {
 async function loadNear(t, rn = 0) {
   t.near = "loading";
   const url = DATA + t.id + "/", V = (name) => vspec(t.meta.files, name), [r, treeBuf] = await Promise.all([job("near", { url, chunk: LIMIT.chunk, skip: SKIP, lines: P28.rdLines, farStep: P28.rdFar > 0 ? P28.rdStep : 0, deck: P28.rdDeck, pier: P28.rdPier, side: P28.rdSide, rdMode: P28.rdMode, ...FX3.worker ? { fx3: FX3.worker } : {}, inner: P28.fSide && !P28.fBasic && P28.fInner ? 1 : 0, vf: t.vf, rn }), bin(url + "trees.bin", V("trees.bin"), rn).then((b) => phoneTrees(b, t.meta))]);
-  if (!tiles.has(t.id) || t.near !== "loading") return;
+  if (tiles.get(t.id) !== t || t.near !== "loading") return;
   const g = new THREE.Group();
   let bytes = 0;
   tm("near.facade", () => {
@@ -1522,6 +1524,7 @@ async function loadNear(t, rn = 0) {
     }
   }
   if (t.tw2Tracks) bytes += tw2OcsBuild(t, g);
+  const stationGroups = [];
   try {
     const pNs = params.get("par") !== "0" ? t.stations.map((st) => st.near ? ((p) => (p.catch(() => {
     }), p))(bin(url + st.near.file, V(st.near.file), rn)) : null) : null;
@@ -1529,26 +1532,19 @@ async function loadNear(t, rn = 0) {
       if (!st.near) continue;
       const sb = await (pNs ? pNs[k] : bin(url + st.near.file, V(st.near.file), rn)), sg = tm("near.station", () => modelLights.group(st, st.near, (parts, gm) => stationGroup(sb, st.near, st.lm, st, parts, gm), st.lm ? stationSolidLm : stationSolid, stationGlass));
       g.add(sg);
-      st.nearG = sg;
+      stationGroups.push([st, sg]);
       bytes += sg.userData.bytes;
     }
   } catch (e) {
-    g.traverse((o) => {
-      roadMeshes.delete(o);
-      facadeMeshes.delete(o);
-      if (o.geometry && !sharedGeo.has(o.geometry)) o.geometry.dispose();
-      if (o.isInstancedMesh) o.dispose();
-    });
-    for (const st of t.stations) st.nearG = null;
+    g.traverse(releaseTileMesh);
     throw e;
   }
-  if (!tiles.has(t.id) || t.near !== "loading") {
-    g.traverse((o) => {
-      if (o.geometry && !sharedGeo.has(o.geometry)) o.geometry.dispose();
-    });
+  if (tiles.get(t.id) !== t || t.near !== "loading") {
+    g.traverse(releaseTileMesh);
     return;
   }
   t.group.add(g);
+  for (const [st, sg] of stationGroups) st.nearG = sg;
   t.near = { group: g, bytes, trees: n, treesK: TW2.mtree ? n : treeMesh ? treeMesh.count : 0, treeMesh, staged: !stageOn(), fine: false, ...r.street ? { street: r.street } : {}, buildings: { count: t.meta.counts.buildings, verts: r.buildings.verts, tris: r.buildings.rawVerts / 3, bytes: r.buildings.bytes, rawBytes: r.buildings.rawBytes, ms: Math.round(r.buildings.ms) } };
   t.geomBytes += bytes;
   if (stageOn()) {
@@ -1630,31 +1626,34 @@ function setLod(t, lod) {
   }
   shadowDirty = true;
 }
+function releaseTileMesh(o) {
+  roadMeshes.delete(o);
+  facadeMeshes.delete(o);
+  fsHideMeshes.delete(o);
+  if (o.geometry && !sharedGeo.has(o.geometry)) o.geometry.dispose();
+  if (o.isInstancedMesh) o.dispose();
+}
 function dropNear(t) {
   if (!t.near || t.near === "loading") {
     t.near = null;
     return;
   }
   t.group.remove(t.near.group);
-  t.near.group.traverse((o) => {
-    roadMeshes.delete(o);
-    facadeMeshes.delete(o);
-    if (o.geometry && !sharedGeo.has(o.geometry)) o.geometry.dispose();
-    if (o.isInstancedMesh) o.dispose();
-  });
+  t.near.group.traverse(releaseTileMesh);
+  for (const st of t.stations) if (st.nearG?.parent === t.near.group) st.nearG = null;
   t.geomBytes -= t.near.bytes;
   t.near = null;
   setLod(t, 1);
 }
 function unloadTile(t) {
-  tiles.delete(t.id);
+  if (tiles.get(t.id) === t) {
+    tiles.delete(t.id);
+    BO.ok("n:" + t.id);
+  }
   if (t.state !== "ready") return;
   hideUnderFar(t, false);
   scene.remove(t.group);
-  t.group.traverse((o) => {
-    if (o.geometry && !sharedGeo.has(o.geometry)) o.geometry.dispose();
-    if (o.isInstancedMesh) o.dispose();
-  });
+  t.group.traverse(releaseTileMesh);
   t.structures?.destroy();
   t.mat.dispose();
   for (const x of t.textures) x.dispose();
@@ -1667,9 +1666,7 @@ function failTile(t) {
     return;
   }
   if (tiles.get(t.id) === t) tiles.delete(t.id);
-  t.group.traverse((o) => {
-    if (o.geometry && !sharedGeo.has(o.geometry)) o.geometry.dispose();
-  });
+  t.group.traverse(releaseTileMesh);
   t.structures?.destroy();
 }
 function hideUnderFar(t, on) {
@@ -1901,9 +1898,20 @@ function unloadFar(f) {
   nsDirty = true;
   if (FS.on) fsHides();
 }
+let openingFar = createOpeningFarLoads(H.opening, startFar);
+let warmOpeningFar = !!(openingFar && H.opening.fresh && FS.on);
+if (warmOpeningFar) H.onFirstCameraMove(() => {
+  if (!warmOpeningFar) return;
+  warmOpeningFar = false;
+  openingFar?.waiting.clear();
+});
 function farGo(id, i, j, lv = 1) {
   if (fars.has(id) || BO.wait(id)) return;
-  loadFar(id, i, j, lv, BO.go(id)).then(() => BO.ok(id), (err) => {
+  if (openingFar) openingFar.waiting.set(id, [id, i, j, lv]);
+  else startFar(id, i, j, lv);
+}
+function startFar(id, i, j, lv) {
+  return loadFar(id, i, j, lv, BO.go(id)).then(() => BO.ok(id), (err) => {
     status("遠景塊 " + id + " 失敗：" + err.message);
     fars.delete(id);
     BO.fail(id, err);
@@ -1947,7 +1955,7 @@ function fsSchedule() {
   for (const f of [...fars.values()]) if (!keep.has(f.id) && !want.has(f.id) && f.state === "ready") unloadFar(f);
   fsHides();
 }
-function fsNear(keep1) {
+function fsNear(keep1, warm1) {
   const L = FSL[2];
   if (!L) return;
   const ce = camera.position.x + origin.e, cn = origin.n - camera.position.z, cy = camera.position.y, reach = 1.98 / FS.fog, M = L.blockM, C = M / 4, want = /* @__PURE__ */ new Map(), keep = /* @__PURE__ */ new Set();
@@ -1958,7 +1966,7 @@ function fsNear(keep1) {
     let w = false, k = false;
     for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) {
       const c = farId(i * 4 + a, j * 4 + b), d = Math.hypot(rectDist(ce, cn, (i * 4 + a) * C, (j * 4 + b) * C, C), cy), f = fars.get(c);
-      if (d <= reach && !keep1.has(c)) w = true;
+      if (d <= reach && !keep1.has(c) || warm1 && d <= R && !warm1.has(c)) w = true;
       if (d <= R && !(f?.state === "ready" && f.mesh.layers.isEnabled(0))) k = true;
     }
     if (w) want.set("L2:" + id, [i, j]);
@@ -1971,6 +1979,10 @@ function fsNear(keep1) {
 }
 const fsMats = /* @__PURE__ */ new Map(), fsHideMeshes = /* @__PURE__ */ new Set();
 let fsK = 0, fsKShown = 0;
+function forgetFadeMaterial({ target }) {
+  fsMats.delete(target);
+  target.removeEventListener("dispose", forgetFadeMaterial);
+}
 function fsTrack(t) {
   if (!FS.on) return;
   t.group.traverse((o) => {
@@ -1987,6 +1999,7 @@ function fsTrack(t) {
         m.needsUpdate = true;
       }
       fsMats.set(m, base);
+      m.addEventListener("dispose", forgetFadeMaterial);
     }
   });
 }
@@ -2018,9 +2031,14 @@ function fsInfo() {
   return { fsK, far: lv, farTris: tris, farGeomMB: +(geo / 1048576).toFixed(1), farTexMB: +(texB / 1048576).toFixed(1), tiles: list.length, tileGeomMB: +(list.reduce((s, t) => s + t.geomBytes, 0) / 1048576).toFixed(1), tileTexMB: +(list.reduce((s, t) => s + t.texBytes, 0) / 1048576).toFixed(1), loadedMB: +(total.bytes / 1048576).toFixed(2), net: { ...net }, dist: view.dist };
 }
 let loading = 0, movingUntil = 0, wantMissing = 0;
+function tileLoadFinished() {
+  loading--;
+  if (workerPool.opening) lastSched = -Infinity;
+}
 const lastView = { e: 0, n: 0, dist: 0, az: 0, pitch: 0 };
 const rectDist = (e, n, e0, n0, size) => Math.hypot(Math.max(e0 - e, 0, e - e0 - size), Math.max(n0 - n, 0, n - n0 - size));
 function schedule() {
+  openingFar?.waiting.clear();
   const fsAll = FS.on && !ride.on && view.dist >= FS.f1;
   const { e, n } = view, zoomedOut = view.dist > 2600, nearR = zoomedOut || view.dist > P24.ovNear ? -1 : Math.min(LIMIT.near, 500 + view.dist * 1.2), midR = fsAll ? -1 : Math.min(LIMIT.mid * (zoomedOut ? 1.6 : 1), 1500 + view.dist * 2.2), want = [];
   const ci = Math.floor(e / TILE_M), cj = Math.floor(n / TILE_M), R = Math.ceil(midR / TILE_M) + 1;
@@ -2048,12 +2066,12 @@ function schedule() {
       missing++;
       if (loading < maxLoads) {
         loading++;
-        loadTile(w.id, w.i, w.j, BO.go(w.id)).then(() => BO.ok(w.id), (err) => {
+        loadTile(w.id, w.i, w.j, BO.go(w.id), !openingFar || near).then(() => BO.ok(w.id), (err) => {
           status("圖磚 " + w.id + " 失敗：" + err.message);
           const f = tiles.get(w.id);
           if (f) failTile(f);
           BO.fail(w.id, err);
-        }).finally(() => loading--);
+        }).finally(tileLoadFinished);
       }
       continue;
     }
@@ -2081,16 +2099,23 @@ function schedule() {
     }
     if (near && !t.near && !BO.wait("n:" + w.id) && loading < maxLoads) {
       loading++;
-      loadNear(t, BO.go("n:" + w.id)).then(() => BO.ok("n:" + w.id), (err) => {
+      loadNear(t, BO.go("n:" + w.id)).then(() => {
+        if (tiles.get(w.id) === t) BO.ok("n:" + w.id);
+      }, (err) => {
+        if (tiles.get(w.id) !== t) return;
         status("圖磚 " + w.id + " 近景失敗：" + err.message);
         if (t.near === "loading") t.near = null;
         BO.fail("n:" + w.id, err);
-      }).finally(() => loading--);
+      }).finally(tileLoadFinished);
     }
     if (t.lod !== t.wantLod || t.lod === 0 && t.stnFarMode !== stnFarMode()) setLod(t, t.wantLod);
     if (t.near?.treeMesh) {
-      const m = t.near.treeMesh, here = w.d === 0;
-      m.geometry = here ? m.userData.ntG?.[1] || treeHi : m.userData.ntG?.[0] || treeLo;
+      // 電腦：每一格近景都畫全部的樹、一律用同一款樹形。以前只有畫面中心那格是「全部＋精細樹形」、其他格只畫一半，
+      // 跟車一跨過圖磚邊界，整格的樹就突然少一半或多一倍、樹形也換掉，跟車時看起來像樹一直重畫（12-10）。
+      // 總頂點數差不多（中心 240 頂點×全部＋其餘 60×一半 → 全部 60×全部）；離鏡頭 180 m 內另有近樹那套接手細節。
+      // 手機原樣：本來就只有一款樹形，棵數要不要跟著改等 A54 量過再說。
+      const m = t.near.treeMesh, here = w.d === 0 || !coarse, fine = w.d === 0 && coarse;
+      m.geometry = fine ? m.userData.ntG?.[1] || treeHi : m.userData.ntG?.[0] || treeLo;
       m.count = (here ? t.near.treesK : Math.min(t.near.treesK, Math.ceil(t.near.trees * 0.5))) + (TW2.mtree ? m.userData.mt?.a || 0 : 0);
     }
     if (!near && t.near && t.near !== "loading" && w.d > nearR * 1.5 + 300) dropNear(t);
@@ -2098,20 +2123,29 @@ function schedule() {
   for (const t of [...tiles.values()]) if (!keep.has(t.id) && t.state === "ready" && (fsAll || rectDist(e, n, t.e0, t.n0, TILE_M) > midR * 1.25 + 400)) unloadTile(t);
   if (fsFar()) fsSchedule();
   else {
-    const fi = Math.floor(e / FAR_M), fj = Math.floor(n / FAR_M), FR = Math.ceil(LIMIT.far / FAR_M), keepFar = /* @__PURE__ */ new Set();
+    const fi = Math.floor(e / FAR_M), fj = Math.floor(n / FAR_M), farRadius = warmOpeningFar ? LIMIT.far * 1.3 : LIMIT.far, FR = Math.ceil(farRadius / FAR_M), keepFar = /* @__PURE__ */ new Set(), warmFar = warmOpeningFar ? /* @__PURE__ */ new Set() : null;
     for (let j = fj - FR; j <= fj + FR; j++) for (let i = fi - FR; i <= fi + FR; i++) {
       const id = farId(i, j);
-      if (!index.far?.[id] || rectDist(e, n, i * FAR_M, j * FAR_M, FAR_M) > LIMIT.far) continue;
-      keepFar.add(id);
+      if (!index.far?.[id]) continue;
+      const d = rectDist(e, n, i * FAR_M, j * FAR_M, FAR_M);
+      if (d > farRadius) continue;
+      if (d <= LIMIT.far) keepFar.add(id);
+      warmFar?.add(id);
       farGo(id, i, j);
     }
     for (const f of [...fars.values()]) if (!keepFar.has(f.id) && f.state === "ready" && !(f.lv > 1) && rectDist(e, n, f.e0, f.n0, FAR_M) > LIMIT.far * 1.3) unloadFar(f);
-    if (FS.on) fsNear(keepFar);
+    if (FS.on) fsNear(keepFar, warmFar);
+  }
+  if (openingFar) {
+    openingFar.drain();
+    if (openingFar.idle) warmOpeningFar = false;
+    if (openingFar.finished) openingFar = null;
   }
   wantMissing = missing;
   nightSelect();
   BO.sweep();
   updateExtras();
+  if (workerPool.opening && tiles.size && !pending()) workerPool.retire();
   if (street && street.update(tiles.values(), view)) shadowDirty = true;
   if (poolGlow) poolGlow.uD.value = Math.hypot(view.dist, TW2.num("poolr", coarse ? 300 : 450) * 0.8);
   if (Math.hypot(e - origin.e, n - origin.n) > 12e3) {
@@ -2123,7 +2157,7 @@ function schedule() {
     applyView();
   }
 }
-const pending = () => (RHL ? RHL.pending() : 0) + wantMissing + loading + stageQ.length + waiting.size + (extras.busy ? 1 : 0) + [...tiles.values()].filter((t) => t.state !== "ready" || t.near === "loading" || t.wantLod === 0 && !t.near && !BO.has("n:" + t.id)).length + [...fars.values()].filter((f) => f.state !== "ready").length + nightPending();
+const pending = () => (openingFar?.waiting.size || 0) + (RHL ? RHL.pending() : 0) + wantMissing + loading + stageQ.length + waiting.size + (extras.busy ? 1 : 0) + [...tiles.values()].filter((t) => t.state !== "ready" || t.near === "loading" || t.wantLod === 0 && !t.near && !BO.has("n:" + t.id)).length + [...fars.values()].filter((f) => f.state !== "ready").length + nightPending();
 const VIEWS = {
   haikeguan: { e: 330661, n: 2781251, dist: 300, az: 2.55, pitch: 0.42, label: "海科館站" },
   badouzi: { e: 330953, n: 2781002, dist: 330, az: -2.2, pitch: 0.34, label: "八斗子站" },
@@ -2589,6 +2623,7 @@ function hsCasters() {
   });
   return out;
 }
+const shdM = new THREE.Matrix4(), shdO = new THREE.Vector3(), shdX = new THREE.Vector3(), shdY = new THREE.Vector3(), shdZ = new THREE.Vector3(), shdP = new THREE.Vector3();
 const RIDE_SHD = { r: +(params.get("rideShdR") || 130), ahead: +(params.get("rideShdAhead") || 50), wide: +(params.get("rideShdWide") || 2.5) };
 function updateShadow(now) {
   const rs = ride.on && RFX.shd && ride.cur;
@@ -2603,8 +2638,14 @@ function updateShadow(now) {
   c.near = 200;
   c.far = 9e3;
   c.updateProjectionMatrix();
-  sun.target.position.set(tx, ty, tz);
-  sun.position.set(tx, ty, tz).addScaledVector(lightDir, 4e3);
+  // 陰影範圍跟著鏡頭挪時，中心在光線座標系對齊貼圖的一格（2R／貼圖邊長）：不動的樹與房屋每次重畫都落在同一格，
+  // 陰影邊緣不會每挪一次就換一種鋸齒（跟車時約每 0.8 秒挪一次、每次 10～24 m，一格只有 0.29 m）。
+  // 基底跟 three 的陰影相機 lookAt 同一套算法；沿光線那一軸不必對齊（只改深度、不改貼圖格）。
+  shdM.lookAt(lightDir, shdO, c.up).extractBasis(shdX, shdY, shdZ);
+  const cell = 2 * R / sun.shadow.mapSize.x, at = shdP.set(tx, ty, tz), ax = Math.round(at.dot(shdX) / cell) * cell, ay = Math.round(at.dot(shdY) / cell) * cell, az = at.dot(shdZ);
+  at.copy(shdX).multiplyScalar(ax).addScaledVector(shdY, ay).addScaledVector(shdZ, az);
+  sun.target.position.copy(at);
+  sun.position.copy(at).addScaledVector(lightDir, 4e3);
   sun.target.updateMatrixWorld();
   sun.shadow.bias = -25e-5 - R * 4e-7;
   sun.shadow.normalBias = 0.25 + R * 12e-4;
@@ -2807,7 +2848,8 @@ function tw2Spin(now, only) {
     turn(r.rot);
   }
 }
-function frame(now, still = false) {
+let openingWarmNear = 0, openingWarmAt = -Infinity;
+function frame(now, still = false, movieCoversMap = false, warmReady = false) {
   if (tw2Rotors.size) tw2Spin(now);
   const renders0 = renderer.info.render.frame, busy0 = stageQ.length > 0 || unculled.length > 0 || envDirty || shadowDirty;
   const dt = now - lastT;
@@ -2871,6 +2913,33 @@ function frame(now, still = false) {
       }
     }
     if (RHL) RHL.update(renderer, camera, view, night);
+    const warmBloom = warmReady && bloom?.warm && !pending();
+    if ((movieCoversMap || warmBloom) && !coarse && bloom && (FX2.bloom || night > 0.02) && !stageOn() && !ride.on && !RHL && !adapt.on && !sample) {
+      if (warmBloom) {
+        tm("render", () => bloom.warm(() => H.drawWeather(drawFrame)));
+        frames = 0;
+        acc = 0;
+        return "warmBloom";
+      }
+      let near = 0;
+      for (const t of tiles.values()) if (t.lod === 0 && t.near?.group) near++;
+      if (near > openingWarmNear && now - openingWarmAt >= 250 && pending() > 0) {
+        const target = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, samples: 4, resolveDepthBuffer: false });
+        const previous = renderer.getRenderTarget(), face = renderer.getActiveCubeFace(), level = renderer.getActiveMipmapLevel();
+        try {
+          renderer.setRenderTarget(target);
+          H.drawWeather(() => renderer.render(scene, camera));
+        } finally {
+          renderer.setRenderTarget(previous, face, level);
+          target.dispose();
+        }
+        openingWarmNear = near;
+        openingWarmAt = now;
+      }
+      frames = 0;
+      acc = 0;
+      return false;
+    }
     {
       const why = !rest.on ? 1 : !still ? 2 : busy0 ? 3 : hour !== rest.hour ? 4 : renderer.shadowMap.needsUpdate ? 5 : renderer.info.render.frame !== renders0 ? 6 : pending() > 0 ? 7 : 0;
       if (why) {

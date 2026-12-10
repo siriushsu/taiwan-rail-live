@@ -1,0 +1,52 @@
+{
+ "_about": "島民許願第 1 期的規則（2026-12-08 定案內容）。12-08 晚主線定：許願這一發先不上，正式規則檔 data/bounty_rules.json 不帶 chips.wish（鍵不在＝功能關著）。測試（verify_bounty_redeem2／redeem2_web／hardening）從這裡讀；要上線時把 wish 整段放回 chips（第 1 期記得補 to），見 docs/bounty/lanes/bounty-redeem-1208-handoff.md 第 4 節。",
+ "wish": {
+  "note": "島民許願（2026-12-08 定案）：一票 votePoints 點、可以投很多票（一次請求最多 maxVotes 票）、一定要登入。票是投給候選：沒選上的票留到下一期（某一期的票數＝這個候選從上一次被選上之後累計的全部票）。開票後在那一期補 winner（候選 id）與 launch（上架日）：有 winner 的那一期一律截止（to 還沒到也一樣），而且補 winner 時一定要有 to；不是最後一期也一定要有 to、下一期的 from 要在它之後（寫錯＝整個許願關掉，verify_bounty_redeem2 B7a 會擋）。台北今天 ≥ launch 起，投給 winner 的帳號讀錢包時伺服器把 winner 寫進 items（cost 0）。to 不寫＝還沒定截止日。契約見 docs/bounty/contract-v3.md 9.4 節。",
+  "votePoints": 50,
+  "maxVotes": 100,
+  "rounds": [
+   {
+    "id": "wish-1",
+    "from": "2026-12-31",
+    "cands": [
+     "scene:tainan-line",
+     "scene:neiwan",
+     "scene:badouzi",
+     "scene:qingshui"
+    ]
+   }
+  ],
+  "names": {
+   "wish-1": {
+    "zh": "島民許願 第 1 期",
+    "en": "Islander Wish, round 1",
+    "ja": "島民の願い 第 1 回",
+    "ko": "섬 주민 소원 1회"
+   },
+   "scene:tainan-line": {
+    "zh": "台南沿線",
+    "en": "Along the Tainan line",
+    "ja": "台南沿線",
+    "ko": "타이난 철도변"
+   },
+   "scene:neiwan": {
+    "zh": "內灣站與老街",
+    "en": "Neiwan Station and Old Street",
+    "ja": "内湾駅と老街",
+    "ko": "네이완역과 옛 거리"
+   },
+   "scene:badouzi": {
+    "zh": "八斗子海濱",
+    "en": "Badouzi seaside",
+    "ja": "八斗子の海辺",
+    "ko": "바더우쯔 해변"
+   },
+   "scene:qingshui": {
+    "zh": "北迴清水斷崖",
+    "en": "Qingshui Cliff on the North-Link Line",
+    "ja": "北廻線 清水断崖",
+    "ko": "북회선 칭수이 절벽"
+   }
+  }
+ }
+}

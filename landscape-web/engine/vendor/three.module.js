@@ -25883,6 +25883,14 @@ function WebGLTextures( _gl, extensions, state, properties, capabilities, utils,
 
 		}
 
+		if ( renderTarget.landscapeColorResolveOnly === true && renderTarget.samples > 0 && ! renderTarget.resolveDepthBuffer && ! renderTarget.depthTexture &&
+			! renderTarget.stencilBuffer && ! isCube && ! useMultisampledRTT( renderTarget ) ) {
+
+			state.bindFramebuffer( _gl.FRAMEBUFFER, null );
+			return;
+
+		}
+
 		if ( renderTarget.depthTexture && ! renderTargetProperties.__autoAllocateDepthBuffer ) {
 
 			if ( isCube ) throw new Error( 'target.depthTexture not supported in Cube render targets' );

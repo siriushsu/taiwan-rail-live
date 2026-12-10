@@ -449,6 +449,16 @@ const schemaStmts = f => {
   ok('A23i 整張 bounty_seg_contrib 都不在（表與它的索引一起缺）→ 補法是重套 0014；不印單獨的 CREATE INDEX（沒有表那一句會報錯）',
     noTable.rc === 1 && /整張表 bounty_seg_contrib/.test(noTable.out) && fileCmd.test(noTable.out) && !/--command/.test(noTable.out) &&
       /idx_seg_contrib_first/.test(noTable.out), noTable.out.trim().slice(0, 600));
+  // A23o（2026-12-08，主線複審 N2）：0030 的 pass_redeems.state 在原檔加了 granting。套過舊版 0030 的庫 CHECK 沒有 granting
+  // （CREATE TABLE IF NOT EXISTS 不會更新），拿租約那一句 CHECK constraint failed、扣了點卡在 pending。守門人要擋，而且不叫人重套 0030（補不回來）。
+  const CK_NEW = "'pending','granting','granted','failed'", CK_OLD = "'pending','granted','failed'";
+  const oldCk = rows.map(r => r.name === 'pass_redeems' && r.type === 'table' ? { ...r, sql: r.sql.replace(CK_NEW, CK_OLD) } : r);
+  const ckChanged = oldCk.some((r, i) => r.sql !== rows[i].sql);
+  const oldGate = runGate('old-check', oldCk);
+  ok(`A23o 正式庫的 pass_redeems 是舊版 0030（CHECK 沒有 'granting'）→ exit 1，點名 pass_redeems.state 少了 'granting'（0030_redeem_wish.sql）、叫人先停手、不印重套 0030 的指令；完整的那份有比到這一欄`,
+    ckChanged && oldGate.rc === 1 && /pass_redeems\.state 的 CHECK 允許值少了 'granting'（0030_redeem_wish\.sql）/.test(oldGate.out) && /先停手/.test(oldGate.out) &&
+      !/--file=schema\/0030_redeem_wish\.sql/.test(oldGate.out) && /CHECK 允許值 \d+ 欄都對（[^）]*pass_redeems\.state/.test(full.out),
+    JSON.stringify({ ckChanged, rc: oldGate.rc, out: oldGate.out.trim().slice(0, 600), full: full.out.trim().slice(-300) }));
   // A23j：正式庫套過 0014、還沒有 retired → 補法是套 0015（只有那一句 ALTER），不是重套 0014
   // （0014 會在自己的第一句 ALTER 就中斷，走不到後面）。DDL 取自一顆真的 DROP 掉 retired 的庫，不手改字串。
   const { db: d15 } = openTestDb();

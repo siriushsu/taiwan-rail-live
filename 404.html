@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>找不到這一頁｜軌島 Rail Island</title>
+  <!-- 找不到的網址由 worker.js 收尾回這一頁，會出現在任意路徑底下：連結與資源一律寫絕對路徑。 -->
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-180.png">
+  <meta name="theme-color" content="#F2EDE2">
+  <script>(function(){try{var a=localStorage.getItem('trainmap-appearance')||localStorage.getItem('trainmap-theme')||'auto';if(a!=='light'&&a!=='dark')a='auto';var d=a==='auto'?matchMedia('(prefers-color-scheme: dark)').matches:a==='dark';document.documentElement.setAttribute('data-theme',d?'dark':'light');var m=document.querySelector('meta[name=theme-color]');if(m)m.content=d?'#10141c':'#F2EDE2';}catch(e){}})();</script>
+  <link rel="stylesheet" href="/assets/aeo.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要內容</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/" aria-label="軌島首頁"><img class="brand-mark" src="/favicon-192.png" alt="" width="40" height="40" decoding="async"><span>軌島 Rail Island</span></a>
+      <nav class="site-nav" aria-label="主要導覽">
+        <a href="/about/">關於</a>
+        <a href="/accuracy/">準確度</a>
+        <a href="/data-sources/">資料來源</a>
+        <a href="/stations/">車站索引</a>
+        <a class="nav-live" href="/">打開即時地圖</a>
+      </nav>
+    </div>
+  </header>
+  <main class="page-shell" id="main">
+    <section class="hero">
+      <p class="eyebrow">404 · PAGE NOT FOUND</p>
+      <h1>找不到這一頁</h1>
+      <p class="lede">這個網址沒有頁面，可能是打錯字，或頁面已經搬家。</p>
+      <div class="hero-actions"><a class="button" href="/">打開即時地圖</a><a class="button secondary" href="/stations/">查車站資料</a></div>
+    </section>
+    <section class="content-section">
+      <p class="source-note" lang="en">Page not found. <a href="/?lang=en">Open the live map</a></p>
+      <p class="source-note" lang="ja">ページが見つかりません。<a href="/?lang=ja">地図を開く</a></p>
+      <p class="source-note" lang="ko">페이지를 찾을 수 없습니다. <a href="/?lang=ko">실시간 지도 열기</a></p>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="site-footer-inner">
+      <div>軌島是獨立維護、原始碼公開可查的台灣鐵道即時動畫地圖，與各營運機構無關。</div>
+      <div class="footer-links"><a href="/accuracy/">準確度與限制</a><a href="/data-sources/">資料來源</a><a href="https://github.com/siriushsu/taiwan-rail-live">GitHub 原始碼</a></div>
+    </div>
+  </footer>
+</body>
+</html>

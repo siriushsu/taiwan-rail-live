@@ -187,7 +187,11 @@ const widths = [360, 375, 414, 768];
 // 12/02: v1202a adds 3 entries (DR3100 drawn with 9 cars, landscape underground trains behind buildings, mobile landscape follow lite).
 // 12/08: v1208a adds 5 entries (home opening re-shot, rain layers, Ximending and pedestrian streets, story narration voice, terrain range requests).
 // 12/08: v1208c adds 1 entry (landscape houses: floor counts from height data, roof colors from satellite imagery).
-const expectedHistoryCount = 665;
+// 12/09：新地景近景記憶體用量。
+// 12/09：開場時只載入起點地景。
+// 12/10：桌面開場的影片與台北車站新地景。
+// 12/10：v1210c 加 6 條（軌島的一天、印章簿台鐵支線五章與新春老街、新地景樹遮擋、小故事念不完就跳過、站名牌置中、404 頁）。
+const expectedHistoryCount = 675;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

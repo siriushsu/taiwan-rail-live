@@ -1,3 +1,5 @@
+import { packHeightGrid } from "../height-grid.mjs";
+import { simpleBuildingBuffers } from "../simple-building-buffers.mjs";
 import * as THREE from "./vendor/three.module.js";
 import { decodeTerrain, buildGrid, gridAt, rtinErrors, rtinMesh, toleranceField, borderForce, decodeErrLevels, FINE_N, FINE_STEP, LOD_SCALE, TILE_M } from "./shared/terrain.mjs";
 import { buildDetailed } from "./buildings.worker.js";
@@ -44,7 +46,7 @@ async function tw2BridgeData(url, roads, vf = {}) {
   const d = await jget(url + "bridges.json", vf.j).then((r) => r.ok ? r.json() : null).catch(() => null);
   return d && d.fp?.[0] === roads.roads.length && d.fp?.[1] === (roads.piers || []).length ? d : null;
 }
-async function tileData(url, ph = null, vf = {}, rn = 0) {
+async function tileData(url, ph = null, vf = {}, rn = 0, retainForNear = true) {
   const key = url + vf["terrain.bin"]?.v;
   let t = cache.get(key);
   if (t) {
@@ -68,6 +70,7 @@ async function tileData(url, ph = null, vf = {}, rn = 0) {
   applyPlaceBuildings(bj, detail);
   fixLandmarks(bj);
   await aeroDropBuildings(url, bj, vf);
+  if (!retainForNear) return t;
   cache.set(key, t);
   if (cache.size > KEEP) cache.delete(cache.keys().next().value);
   return t;
@@ -253,14 +256,9 @@ function tw2ShedRoof(b, roof, obb, sheetOf = sheetRoofOf) {
   return roof.map((v, k) => v * (1 - f) + avg[k] * f);
 }
 function simpleBuildings(list, groundAt, tol = 0, far = 0) {
-  const pos = [], nor = [], col = [], idx = [];
+  const buffers = simpleBuildingBuffers(list, i8), { nor, col, idx } = buffers;
   let n = 0;
-  const put = (x, y, z, nx, ny, nz, c, k) => {
-    pos.push(x, z, -y);
-    nor.push(i8(nx), i8(nz), i8(-ny), 0);
-    col.push(Math.round(Math.min(1, c[0] * k) * 255), Math.round(Math.min(1, c[1] * k) * 255), Math.round(Math.min(1, c[2] * k) * 255), 255);
-    return n++;
-  };
+  const put = (x, y, z, nx, ny, nz, c, k) => buffers.put(n++, x, y, z, nx, ny, nz, c, k);
   const putX = (x, y, z, c, k, ex) => {
     const v = put(x, y, z, 0, 0, 1, c, k);
     nor[v * 4] = ex[0];
@@ -299,7 +297,7 @@ function simpleBuildings(list, groundAt, tol = 0, far = 0) {
     for (const p of ring) put(p[0], p[1], top, 0, 0, 1, roofS, 1);
     for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(ring.map((p) => new THREE.Vector2(p[0], p[1])), [])) idx.push(first + i, first + j, first + k);
   }
-  return { pos: new Float32Array(pos), nor: new Int8Array(nor), col: new Uint8Array(col), idx: n > 65535 ? Uint32Array.from(idx) : Uint16Array.from(idx), n, count: list.length };
+  return buffers.finish(n);
 }
 function farBuilding(b, ring, g, putX, idx, cur, far) {
   const RP = rsatOf(b), top = g + Math.max(3, b.h || 6), wall = rgb(b.wall || "#d0cfca");
@@ -396,15 +394,18 @@ const jobs = {
   // rtin（第 24 包）：圖磚有烘好的誤差場分級（rtin.bin，版本 9）就直接讀，不在手機上算（A54 一格約 0.2 秒、二十幾格排隊，開頁慢 4 秒）；沒有就照舊算。
   // lamp（效能線 2026-11-21）：{ mix, arm, tracks } 有給＝順便算這一格的路燈（shared/night-city.mjs tileLamps；原本在主執行緒算），roads.json 跟其他檔同時抓；抓不到＝這一格沒有路燈（照舊）。
   //   ph.lamps＝算路燈的毫秒、ph.lampJson＝等 roads.json（含解析）比其他步驟多等的毫秒。地面高用主執行緒那條算式（夾邊 1e-6），結果才跟搬之前逐位元相同。
-  async base({ url, lo = 0, skip = "", mid = false, rtin = false, far = 0, vf, rn = 0, lamp = null }) {
+  async base({ url, compactHeight = false, retainForNear = true, lo = 0, skip = "", mid = false, rtin = false, far = 0, vf, rn = 0, lamp = null }) {
     const ph = {}, T = (k, f) => {
       const s = performance.now(), r = f();
       ph[k] = (ph[k] || 0) + performance.now() - s;
       return r;
     };
     const lampRoads = lamp ? jget(url + "roads.json", vf?.j).then((r) => r.ok ? r.json() : null).catch(() => null) : null, lampTunnels = lamp ? tunnelDetail(url) : null;
-    const t0 = performance.now(), t = await tileData(url, ph, vf, rn);
-    const grid = T("grid", () => buildGrid(decodeTerrain(t.terrain))), err = rtin && !mid ? await errFile(url, ph, vf["rtin.bin"], rn) : T("err", () => rtinErrors(grid.h, FINE_N, toleranceField(grid), borderForce(grid), mid)), groundAt = (x, y) => gridAt(grid, x, y);
+    const t0 = performance.now(), t = await tileData(url, ph, vf, rn, retainForNear);
+    const { grid, height } = T("grid", () => {
+      const terrain = decodeTerrain(t.terrain), grid = buildGrid(terrain);
+      return { grid, height: compactHeight ? packHeightGrid(terrain, grid.h) : grid.h };
+    }), err = rtin && !mid ? await errFile(url, ph, vf["rtin.bin"], rn) : T("err", () => rtinErrors(grid.h, FINE_N, toleranceField(grid), borderForce(grid), mid)), groundAt = (x, y) => gridAt(grid, x, y);
     const lods = T("mesh", () => [terrainMesh(grid.h, FINE_N, FINE_STEP, err, LOD_SCALE[0], 30, 4), terrainMesh(grid.h, FINE_N, FINE_STEP, err, LOD_SCALE[1], 40, 4)]), bl = keepStyles(t.buildings, skip);
     const simple = T("simple", () => simpleBuildings(bl, groundAt, 0, far)), simpleLo = lo > 0 ? T("simple", () => simpleBuildings(bl, groundAt, lo, far)) : null;
     let lamps = null;
@@ -418,7 +419,7 @@ const jobs = {
       const tunnels = await lampTunnels;
       if (rd?.roads) lamps = T("lamps", () => tileLamps(surfaceRoads(rd.roads, tunnels), lamp.tracks, g6, lamp));
     }
-    return { lods, simple, simpleLo, h: grid.h, ms: performance.now() - t0, ph, ...lamps ? { lamp: lamps } : {} };
+    return { lods, simple, simpleLo, h: height, ms: performance.now() - t0, ph, ...lamps ? { lamp: lamps } : {} };
   },
   async near({ url, chunk = 2, skip = "", lines = 1, farStep = 0, inner = 0, deck = 1, pier = 1, side = 1, rdMode = 0, fx3 = 0, vf, rn = 0 }) {
     const ph = {}, T = (k, f) => {
@@ -450,9 +451,9 @@ const jobs = {
       const furniture = (TW2.busflag || TW2.stoproof || TW2.postbox) && roads.street10?.map((row) => [...row, groundAt(row[1] / 10, row[2] / 10)]);
       const decks = TW2.railpanel && roads.streetDecks;
       const streetData = furniture?.length || decks?.length ? { ...street, ...street?.moto && furniture?.length ? { moto: clearMoto(street.moto, furniture, TW2) } : {}, furniture, decks } : street;
-      return { ...streetData ? { street: streetData } : {}, buildings: built, fields, temples, heritage, trees: t.detail?.tunnels?.trees, roads: T("roads", () => roadRibbons(roads.roads.filter(up), groundAt, lines, farStep, rPiers, deck, pier, side, 0, roads.roads)), flat: T("roads", () => roadRibbons(flatRoads, groundAt, lines, 0, [], rdMode === 3 ? 1 : 0, 0, 0, rdMode, roads.roads, TW2.walk ? t.buildings : null, bNearOf)), h: grid.h, ms: performance.now() - t0, ph };
+      return { ...streetData ? { street: streetData } : {}, buildings: built, fields, temples, heritage, trees: t.detail?.tunnels?.trees, roads: T("roads", () => roadRibbons(roads.roads.filter(up), groundAt, lines, farStep, rPiers, deck, pier, side, 0, roads.roads)), flat: T("roads", () => roadRibbons(flatRoads, groundAt, lines, 0, [], rdMode === 3 ? 1 : 0, 0, 0, rdMode, roads.roads, TW2.walk ? t.buildings : null, bNearOf)), ms: performance.now() - t0, ph };
     }
-    return { buildings: built, fields, temples, heritage, trees: t.detail?.tunnels?.trees, roads: T("roads", () => roadRibbons(roads.roads, groundAt, lines, farStep, rPiers, deck, pier, side)), h: grid.h, ms: performance.now() - t0, ph };
+    return { buildings: built, fields, temples, heritage, trees: t.detail?.tunnels?.trees, roads: T("roads", () => roadRibbons(roads.roads, groundAt, lines, farStep, rPiers, deck, pier, side)), ms: performance.now() - t0, ph };
   },
   async extras({ url, cx, cy, r, chunk = 2, skip = "", vf }) {
     const t = await tileData(url, null, vf);

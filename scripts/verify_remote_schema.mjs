@@ -18,6 +18,9 @@
 // 叫人重套整支 migration 的話，0014 這種檔尾有 ALTER 的會在 ALTER 報 duplicate column，前面的 CREATE INDEX 會不會跟著回滾沒有驗過。
 // 主鍵／UNIQUE 的自動索引沒有 CREATE INDEX 可補（重套也不會：CREATE TABLE IF NOT EXISTS 不動既有的表），只能重建整張表——印出來叫人先停手。
 // 整張表都不在的，照舊重套建表那一支（表與索引一起建；這時單獨的 CREATE INDEX 反而會因為沒有表而報錯）。
+// 另比 CHECK 允許值（2026-12-08 起）：schema 裡每一欄 `CHECK (<欄> IN (…))` 的允許值，正式庫建表語句裡同一欄要一個不少。
+// 起因是 0030 的 pass_redeems.state 在原檔加了 granting：已經套過舊版的庫不會跟著變（CREATE TABLE IF NOT EXISTS 不動既有的表），
+// 程式寫 granting 那一句就 CHECK constraint failed（扣了點卡住、退不回來）。重套補不回來，只能重建整張表——印出來叫人先停手。
 //
 // 用法：node scripts/verify_remote_schema.mjs            # 查正式庫（要 wrangler 已登入）
 //       node scripts/verify_remote_schema.mjs --ddl <檔>  # 讀存下來的 `d1 execute --json` 輸出（離線、給突變測試用）
@@ -49,25 +52,32 @@ function createdTables(sql) {
     parts.push(part);
     const cols = parts.map(p => p.trim()).filter(p => p && !/^(PRIMARY|UNIQUE|FOREIGN|CHECK|CONSTRAINT)\b/i.test(p))
       .map(p => p.split(/\s+/)[0].replace(/["`[\]]/g, ''));
-    out.push({ table: m[1], cols });
+    out.push({ table: m[1], cols, checks: parts.map(checkIn).filter(Boolean) });
     re.lastIndex = i;
   }
   return out;
 }
 
+// 一段欄位定義（或表層約束）裡的 `CHECK (<欄> IN (…))`：{ col, values }（值照原文，雙引號換成單引號）；沒有回 null。
+function checkIn(def) {
+  const m = /CHECK\s*\(\s*["`[]?(\w+)["`\]]?\s+IN\s*\(([^()]*)\)\s*\)/i.exec(def);
+  return m ? { col: m[1], values: m[2].split(',').map(v => v.trim().replace(/^"(.*)"$/, "'$1'")).filter(Boolean) } : null;
+}
+
 function expected() {
   const dir = path.join(root, 'schema');
   const files = fs.readdirSync(dir).filter(f => /^\d{4}_.*\.sql$/.test(f)).sort();
-  const need = [];   // {file, table, col|null}
+  const need = [], checks = [];   // need: {file, table, col|null}；checks: {file, table, col, values}
   for (const f of files) {
     const sql = stripComments(fs.readFileSync(path.join(dir, f), 'utf8'));
     for (const t of createdTables(sql)) {
       need.push({ file: f, table: t.table, col: null });
       for (const c of t.cols) need.push({ file: f, table: t.table, col: c });
+      for (const c of t.checks) checks.push({ file: f, table: t.table, ...c });
     }
     for (const [, table, col] of sql.matchAll(/ALTER TABLE\s+(\w+)\s+ADD COLUMN\s+(\w+)/gi)) need.push({ file: f, table, col });
   }
-  return { files, need };
+  return { files, need, checks };
 }
 
 // worker.js 用 INDEXED BY 指名的索引（整行註解裡提到的不算），各自在哪一支 migration、建在哪張表上。
@@ -94,6 +104,17 @@ const hasCol = (ddlSql, col) => new RegExp(`(^|[\\s(,"\`\\[])${col}([\\s,)"\`\\]
 function missing(need, ddl) {
   return need.filter(n => !(n.table in ddl) || (n.col && !hasCol(ddl[n.table], n.col)));
 }
+// CHECK 允許值：表在正式庫（表不在已經算在 missing 裡）、但同一欄的 CHECK IN 少了值（或沒有 CHECK）。回 [{…need, lack:[少的值]}]。
+function missingChecks(checks, ddl) {
+  const out = [];
+  for (const n of checks) {
+    if (!(n.table in ddl)) continue;
+    const prod = createdTables(ddl[n.table]).flatMap(t => t.checks).find(c => c.col === n.col);
+    const lack = n.values.filter(v => !(prod && prod.values.includes(v)));
+    if (lack.length) out.push({ ...n, lack });
+  }
+  return out;
+}
 // idx：正式庫的 索引名→所在的表。schema 沒宣告（table＝null）也算缺：程式指名了一個誰都不會建的索引。
 const missingIdx = (needs, idx) => needs.filter(n => !n.table || idx[n.index] !== n.table);
 
@@ -112,7 +133,7 @@ function parseD1Json(text) {
   return { ddl, idx };
 }
 
-const { files, need } = expected();
+const { files, need, checks } = expected();
 const ixNeeds = indexedByNeeds();
 
 // 正向對照：同一套比對邏輯，餵「每張表都空白」的假 DDL，必須判出全部都缺。
@@ -121,6 +142,12 @@ const blank = Object.fromEntries([...new Set(need.map(n => n.table))].map(t => [
 const control = missing(need.filter(n => n.col), blank).length;
 if (control !== need.filter(n => n.col).length || need.filter(n => n.col).length === 0) {
   console.error(`❌ 正向對照失敗：空白 DDL 只判出 ${control}/${need.filter(n => n.col).length} 欄缺漏，比對邏輯失明`);
+  process.exit(2);
+}
+// CHECK 的正向對照：每張表都在、但建表語句裡一個 CHECK 都沒有，必須判出每一欄都缺。
+const ckControl = missingChecks(checks, blank).length;
+if (ckControl !== checks.length || checks.length === 0) {
+  console.error(`❌ CHECK 正向對照失敗：沒有 CHECK 的 DDL 只判出 ${ckControl}/${checks.length} 欄缺漏，比對邏輯失明`);
   process.exit(2);
 }
 // 索引的正向對照：同一套比對邏輯，餵「一個索引都沒有」，必須判出每一個 INDEXED BY 都缺。
@@ -152,9 +179,11 @@ if (parsed.error) { console.error(`❌ 查不到正式庫：${parsed.error}`); p
 
 const gaps = missing(need, parsed.ddl);
 const ixGaps = missingIdx(ixNeeds, parsed.idx);
-if (gaps.length || ixGaps.length) {
-  console.error(`❌ 正式庫缺 ${gaps.length + ixGaps.length} 項 schema（程式碼會讀寫它們，缺了就是靜默失敗；INDEXED BY 指名的索引缺了那一句直接報錯）：`);
+const ckGaps = missingChecks(checks, parsed.ddl);
+if (gaps.length || ixGaps.length || ckGaps.length) {
+  console.error(`❌ 正式庫缺 ${gaps.length + ixGaps.length + ckGaps.length} 項 schema（程式碼會讀寫它們，缺了就是靜默失敗；INDEXED BY 指名的索引缺了那一句直接報錯；CHECK 少了允許值，寫那個值的那一句直接報錯）：`);
   for (const g of gaps) console.error(`   - ${g.col ? `${g.table}.${g.col}` : `整張表 ${g.table}`}（${g.file}）`);
+  for (const g of ckGaps) console.error(`   - ${g.table}.${g.col} 的 CHECK 允許值少了 ${g.lack.join('、')}（${g.file}）`);
   for (const g of ixGaps) console.error(g.table
     ? `   - 索引 ${g.index}（ON ${g.table}；正式庫${parsed.idx[g.index] ? `建在 ${parsed.idx[g.index]} 上` : '沒有'}；${g.file}）`
     : `   - 索引 ${g.index}：worker.js 用 INDEXED BY 指名了它，但 schema/*.sql 沒有 CREATE INDEX 宣告（程式錯，不是正式庫的問題）`);
@@ -170,8 +199,11 @@ if (gaps.length || ixGaps.length) {
   for (const g of ixWrong) console.error(`   ⚠️ 正式庫的 ${g.index} 建在 ${parsed.idx[g.index]} 上（應在 ${g.table}）：先查是哪一支 migration 建的，不要直接 DROP，先停手找使用者`);
   for (const g of ixRebuild) console.error(`   ⚠️ ${g.index} 是 ${g.table} 的主鍵／UNIQUE 自動索引：CREATE INDEX 補不回來，重套 ${g.file} 也不會（CREATE TABLE IF NOT EXISTS 不動既有的表）——` +
     `要照 ${g.file} 重建整張表並搬資料，先停手找使用者`);
+  for (const g of ckGaps) console.error(`   ⚠️ ${g.table}.${g.col} 的 CHECK 是舊版：重套 ${g.file} 補不回來（CREATE TABLE IF NOT EXISTS 不動既有的表）——` +
+    `表裡還沒有資料的話 DROP TABLE ${g.table} 後重套 ${g.file}；有資料要照新定義重建整張表並搬資料。都是正式庫寫入，先停手找使用者`);
   process.exit(1);
 }
 const tables = new Set(need.map(n => n.table)).size;
 console.log(`正式庫 schema ✓ ${files.length} 支 migration、${tables} 張表、${need.filter(n => n.col).length} 欄全在（正向對照 ${control} 欄判缺 ✓）；` +
-  `INDEXED BY 指名的索引 ${ixNeeds.length} 個都在（${ixNeeds.map(n => n.index).join('、') || '無'}；正向對照 ${ixControl} 個判缺 ✓）`);
+  `INDEXED BY 指名的索引 ${ixNeeds.length} 個都在（${ixNeeds.map(n => n.index).join('、') || '無'}；正向對照 ${ixControl} 個判缺 ✓）；` +
+  `CHECK 允許值 ${checks.length} 欄都對（${checks.map(c => `${c.table}.${c.col}`).join('、')}；正向對照 ${ckControl} 欄判缺 ✓）`);

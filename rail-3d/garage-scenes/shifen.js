@@ -80,10 +80,14 @@ export function createScene(params = {}) {
  // 老街：前直線中段，店屋兩排貼著鐵軌。遠排兩層樓連棟；近排（觀者這一側）只做一層樓的矮店面（瓦頂或女兒牆，不加蓋鐵皮），跟車鏡頭才看得到車身；矮店面背面朝觀者，所以背面也開窗。
  const streetX0=-13,streetX1=streetX0+p.streetLength,farFront=trackY+1.75,nearFront=trackY-1.75;   // 店面離軌道中線 1.75：再近一點全景裡車身會被兩排屋簷夾成一條色帶
  for(const side of [1,-1])block(paving,[p.streetLength,.7,bedZ+.02-groundZ],[(streetX0+streetX1)/2,trackY+side*1.4,(groundZ+bedZ+.02)/2]);
- for(let x=streetX0,i=0;x<streetX1-1.4;i++){const w=Math.min(2.2+rand()*.9,streetX1-x);
-  props.townhouse(x+w/2,farFront+1.6,groundZ,{floors:rand()<.2?3:2,width:w,depth:3.2,tint:i,facing:0,roof:['tin','parapet','pitched'][i%3],ground:rand()<.3?'arcade':'shop',balcony:rand()<.4?'cage':'rail',tanks:i%3===2?0:1});x+=w;}
+ // shops：每戶的位置與樣式，給以這條老街為底的季節版（spring-2027.js）掛春聯、燈籠用；這裡只記不畫，亂數取值的順序跟原本一樣。
+ const shops=[];
+ for(let x=streetX0,i=0;x<streetX1-1.4;i++){const w=Math.min(2.2+rand()*.9,streetX1-x),floors=rand()<.2?3:2,ground=rand()<.3?'arcade':'shop',balcony=rand()<.4?'cage':'rail';
+  props.townhouse(x+w/2,farFront+1.6,groundZ,{floors,width:w,depth:3.2,tint:i,facing:0,roof:['tin','parapet','pitched'][i%3],ground,balcony,tanks:i%3===2?0:1});
+  shops.push({row:'far',x:x+w/2,y:farFront+1.6,width:w,depth:3.2,floors,ground,balcony,facing:0});x+=w;}
  for(let x=streetX0,i=0;x<streetX1-1.4;i++){const w=Math.min(2.0+rand()*1.0,streetX1-x);
-  props.townhouse(x+w/2,nearFront-1.3,groundZ,{floors:1,width:w,depth:2.6,tint:i*3+1+(i%4===0?1:0),facing:Math.PI,roof:i%2?'parapet':'pitched',ground:'shop',tanks:i%2,back:true});x+=w;}
+  props.townhouse(x+w/2,nearFront-1.3,groundZ,{floors:1,width:w,depth:2.6,tint:i*3+1+(i%4===0?1:0),facing:Math.PI,roof:i%2?'parapet':'pitched',ground:'shop',tanks:i%2,back:true});
+  shops.push({row:'near',x:x+w/2,y:nearFront-1.3,width:w,depth:2.6,floors:1,ground:'shop',facing:Math.PI});x+=w;}
  // 燈籠串橫過街心：一頭綁在遠排店屋的簷口，一頭綁在近側的燈桿。高度在車頂之上。
  // 09-29 由 2.4 抬到 2.8：車庫讓全部台鐵車都能開進十分，最高的 E500 車頂在軌頂上 1.98（軌頂＝groundZ+.40），
  // 舊高度的燈籠底緣只有軌頂上 1.73，E200／E300／E400／明日／E500／E1000 會撞進燈籠；抬高後燈籠底緣在軌頂上 2.13。
@@ -218,8 +222,11 @@ export function createScene(params = {}) {
 
  const anchors={street:[(streetX0+streetX1)/2,trackY,groundZ+1],station:[stX,stY,platTop],bridge:[bx,(by0+by1)/2,deckZ],hills:[0,18,groundZ+3],river:[0,(riverY0+riverY1)/2,groundZ+.04]};
 
+ // street：老街、車站、吊橋的位置，給季節版擺裝飾用（不影響這座本身）。
+ const street={x0:streetX0,x1:streetX1,trackY,groundZ,railZ,farFront,nearFront,stringZ,shops,station:{x:stX,y:stY,platTop,house:[hx,hy]},bridge:{x:bx,y0:by0,y1:by1,deckZ,towerTop},farms:[[-22,-13.5,3.2,2.4,0],[-27,-3,2.8,2.2,Math.PI/2],[22,-14.5,3.0,2.4,0]]};
+
  return {
-  group,path,anchors,lanternZone,treeSpots,bambooSpots,params:p,label:p.label,themes:THEMES,
+  group,path,anchors,lanternZone,treeSpots,bambooSpots,street,params:p,label:p.label,themes:THEMES,
   camera:{yaw:-1.12,elevation:.58,radius:50},
   update(time,period='day'){
    const t=THEMES[period]||THEMES.day;

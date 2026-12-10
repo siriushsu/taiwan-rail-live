@@ -177,9 +177,9 @@ def st_cladding(x,y,zc,zt,r,w):
  ct_plate('汽缸外罩',pts,y-side*.34,y+side*.04,'stblack')
  cyl('汽缸側檢查蓋',(x+.08,y+side*.05,zc+.08),.11,.03,'stsoot','Y',16,0);cyl('檢查蓋中心',(x+.08,y+side*.07,zc+.08),.04,.02,'metal','Y',10,0)
 
-def st_motion(side,dxs,main,R,crank,xc,zc,xh,xl,rod_r=(.11,.12)):
- """Walschaerts 閥動裝置：xc 汽缸中心、zc 高度、xh 十字頭、xl 擴張連桿。連結桿與主連桿紅色、其他鋼色，曲柄角度左右差 90 度。"""
- th=math.radians(-40 if side<0 else 50);px,pz=crank*math.cos(th),crank*math.sin(th);yw=1.02;y=side*yw
+def st_motion(side,dxs,main,R,crank,xc,zc,xh,xl,rod_r=(.11,.12),yw=1.02):
+ """Walschaerts 閥動裝置：xc 汽缸中心、zc 高度、xh 十字頭、xl 擴張連桿。連結桿與主連桿紅色、其他鋼色，曲柄角度左右差 90 度。yw 是輪面的 y（車身窄的 CK101 是 .91）。"""
+ th=math.radians(-40 if side<0 else 50);px,pz=crank*math.cos(th),crank*math.sin(th);y=side*yw
  use('04')
  for x in dxs:cyl('動輪曲柄銷',(x+px,side*(yw+.14),R+pz),.060,.14,'metal','Y',14,0)
  ct_bar('連結桿',(dxs[-1]+px,R+pz),(dxs[0]+px,R+pz),rod_r[0],.05,side*(yw+.17),'strod')

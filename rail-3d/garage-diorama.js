@@ -26,6 +26,8 @@ export const SCENES={
  alishan:{speed:2.6,yaw:-1.35,world:.67,train:.48,focus:[0,0,6.5],span:[29,43],ground:-3.05,shadow:[-42,42,45,-45,1,140],focusZ:1,drive:2,locoAtTail:true,kits:['garage-alishan-fx-v1/alishan-fx','garage-alishan-trees-v1/alishan-trees']},
  viaduct:{speed:2.1,yaw:-1.12,world:.58,train:.42,focus:[0,1.5,2.6],span:[24,35],ground:-2.5,shadow:[-42,42,35,-35,1,140],focusZ:1,drive:1,stop:0,doors:true,kits:['garage-people-v1/people']},
  shifen:{speed:1.7,yaw:-1.12,world:.58,train:.5,focus:[0,1.0,1.2],span:[24,35],ground:-2.5,shadow:[-42,42,35,-35,1,140],focusZ:1,drive:1,stop:13.2,kits:['garage-lanterns-v1/lanterns','garage-shifen-v1/shifen-veg','garage-people-v1/people']},
+ // 十分老街的新春版（季節限定）：鏡頭、行駛、零件庫都照十分老街，只有場景模組多了年節的東西。
+ 'spring-2027':{speed:1.7,yaw:-1.12,world:.58,train:.5,focus:[0,1.0,1.2],span:[24,35],ground:-2.5,shadow:[-42,42,35,-35,1,140],focusZ:1,drive:1,stop:13.2,kits:['garage-lanterns-v1/lanterns','garage-shifen-v1/shifen-veg','garage-people-v1/people']},
  // 捷運、高鐵、機捷（metro-kit.js 骨架）：高架的照站前街的鏡頭與焦點。
  'taipei-metro':{speed:2.1,yaw:-1.12,world:.58,train:.42,focus:[0,1.5,2.6],span:[24,35],ground:-2.5,shadow:[-42,42,35,-35,1,140],focusZ:1,drive:3,pass:[100,-6],clip:33,opposing:23.8},
  wenhu:{speed:2.1,yaw:-1.12,world:.58,train:.42,focus:[0,1.5,2.6],span:[24,35],ground:-2.5,shadow:[-42,42,35,-35,1,140],focusZ:1,drive:3,pass:[100,-6],clip:33,opposing:23.8},
@@ -154,7 +156,7 @@ export async function createDiorama(renderer,sceneId,carId,primary,{family,signa
   const doors=consist.doors?consist.doors.points('platform').map(p=>({id:p.id,x:p.point.x,y:p.point.y,inboard:Math.sign(p.car.car.position.x-p.point.x)})):[];
   people=createPeople({kit:kits[0],timetable:tt,doors,platform:world.platform,scale});scene.add(people.group);
  }
- if(sceneId==='shifen'){lanterns=mod.createSkyLanterns(kits[0],scale,world.lanternZone,{seed:20260928});vegetation=mod.createVegetation(kits[1],world.treeSpots,world.bambooSpots);visitors=mod.createVisitors(kits[2],kits[0],scale,world.lanternZone,{seed:20260929});scene.add(lanterns.group,vegetation.group,visitors.group);}
+ if(sceneId==='shifen'||sceneId==='spring-2027'){lanterns=mod.createSkyLanterns(kits[0],scale,world.lanternZone,{seed:20260928});vegetation=mod.createVegetation(kits[1],world.treeSpots,world.bambooSpots);visitors=mod.createVisitors(kits[2],kits[0],scale,world.lanternZone,{seed:20260929});scene.add(lanterns.group,vegetation.group,visitors.group);}
  // 高架：雨棚擋到進站或停著的車門就淡到 .25（同原型）——月台側每扇門中心往鏡頭的射線穿過雨棚外框才淡，照真實時間漸變。
  // 沒有車門資料的車款取每節車月台側、車廂兩端往內 .2 車長、門高的點。
  const toCamera=new THREE.Vector3(),ray=new THREE.Ray();let canopy=1,lastDraw=0;

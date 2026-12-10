@@ -34,7 +34,8 @@ import {
 } from './scripts/bus_live_core.mjs';
 import { twDayStr, nextHolidaySpan, weekendBody } from './scripts/weekend_core.mjs';
 import { replayBuildNet, replayDay } from './scripts/delay_replay.mjs';
-import { tripPoints, priceOfNth, canRedeem, taipeiDay, cloudRideCounts, itemPrice, canCollect, stampsOn, stampsView, canClaimSet, STAMP_ID_RE } from './scripts/bounty_chips_core.mjs';
+import { tripPoints, priceOfNth, canRedeem, taipeiDay, cloudRideCounts, itemPrice, canCollect, stampsOn, stampsView, canClaimSet, STAMP_ID_RE,
+  GARAGE_ITEM_ID_RE, saleRule, saleCheck, saleView, passItemRule, PASS_ITEM_ID_RE, wishRule, wishRoundAt, wishTally, WISH_ROUND_ID_RE, WISH_CAND_ID_RE } from './scripts/bounty_chips_core.mjs';
 
 // Cloudflare Worker 入口:靜態資產(assets binding)+ /api/tra-live 台鐵即時動態代理
 // + /api/tra-alert 台鐵營運通阻公告 + /api/thsr-alert 高鐵營運狀態公告(颱風停駛等)
@@ -3499,7 +3500,8 @@ async function writePlusEntitlement(uid, doc, env, nowMs = Date.now(), entitleme
 // customer_id 與巢狀 entitlements 形狀相同（/purchases 的實際回應見
 // fixtures/revenuecat-lifetime-20261001/rest/），所以分頁、跟頁、schema 守門、404 分流只寫一份，
 // 不讓兩份加固過的邏輯各自漂移。resource 只會是程式內的字面值，不吃外部輸入。
-async function fetchRevenueCatCustomerList(uid, env, resource, itemMatches, entitlementEnvironment = RC_ENV_PRODUCTION) {
+// signal（選填）：島民證兌換帶逾時（PASS_RC_STEP_MS），其餘呼叫端不帶、行為不變。
+async function fetchRevenueCatCustomerList(uid, env, resource, itemMatches, entitlementEnvironment = RC_ENV_PRODUCTION, signal = undefined) {
   const matches = [];
   const selectedEnvironment = plusEnvironment(entitlementEnvironment);
   // canonical endpoint：既是第一發請求的路徑，也是 I-5 用來認「下一頁還是不是同一個資源」的錨。
@@ -3509,6 +3511,7 @@ async function fetchRevenueCatCustomerList(uid, env, resource, itemMatches, enti
     const rc = await fetch(rcUrl, {
       headers: { Authorization: `Bearer ${env.REVENUECAT_V2_SECRET_KEY}`, Accept: 'application/json' },
       redirect: 'manual',                                      // C-1:見檔頭「憑證 subrequest 的 redirect 政策」
+      signal,
     });
     if (rc.status === 404) {
       // 🔴 2026-08-04 敵意稽核 I-1 修正:404 只有在**第一頁**才可能是「這個 customer 不存在」。
@@ -3565,10 +3568,10 @@ async function fetchRevenueCatCustomerList(uid, env, resource, itemMatches, enti
   return { ok: true, items: [] };
 }
 
-async function fetchRevenueCatSubscriptions(uid, env, wantEntitlement, entitlementEnvironment = RC_ENV_PRODUCTION) {
+async function fetchRevenueCatSubscriptions(uid, env, wantEntitlement, entitlementEnvironment = RC_ENV_PRODUCTION, signal = undefined) {
   const selectedEnvironment = plusEnvironment(entitlementEnvironment);
   const list = await fetchRevenueCatCustomerList(uid, env, 'subscriptions',
-    sub => subscriptionMatchesPlus(sub, wantEntitlement, selectedEnvironment), selectedEnvironment);
+    sub => subscriptionMatchesPlus(sub, wantEntitlement, selectedEnvironment), selectedEnvironment, signal);
   return list.ok ? { ok: true, subscriptions: { items: list.items } } : list;
 }
 
@@ -3576,7 +3579,7 @@ async function fetchRevenueCatSubscriptions(uid, env, wantEntitlement, entitleme
 // fixtures/revenuecat-lifetime-20261001/README.md）。不用 /active_entitlements：它沒有環境欄位，
 // sandbox 購買也會出現在那裡，正式環境不能拿它判資格（同 checkPlusEntitlement 上方的 C-3）。
 // allowlist 沒設定時連請求都不發，直接回空集合。
-async function fetchRevenueCatLifetimePurchases(uid, env, wantEntitlement, entitlementEnvironment = RC_ENV_PRODUCTION, sandboxAnyUid = false) {
+async function fetchRevenueCatLifetimePurchases(uid, env, wantEntitlement, entitlementEnvironment = RC_ENV_PRODUCTION, sandboxAnyUid = false, signal = undefined) {
   const lifetimeProductIds = plusLifetimeProductIds(env);
   if (!lifetimeProductIds.size) return { ok: true, purchases: { items: [] } };
   const selectedEnvironment = plusEnvironment(entitlementEnvironment);
@@ -3590,19 +3593,19 @@ async function fetchRevenueCatLifetimePurchases(uid, env, wantEntitlement, entit
   }
   const list = await fetchRevenueCatCustomerList(uid, env, 'purchases',
     purchase => purchaseMatchesPlusLifetime(purchase, wantEntitlement, lifetimeProductIds, selectedEnvironment),
-    selectedEnvironment);
+    selectedEnvironment, signal);
   return list.ok ? { ok: true, purchases: { items: list.items } } : list;
 }
 
 // 一個環境的完整 Plus 真相：訂閱與終身兩支一起查。訂閱查不完整就整個回失敗（呼叫端轉 503、
 // 不寫文件）；終身查不完整時，只有訂閱已經足以判定有資格才照訂閱判定，其餘一樣回失敗——
 // 「查不到」不能當成「沒有」。兩支互不依賴，所以並行送出，不多等一趟來回。
-async function fetchRevenueCatPlusTruth(uid, env, wantEntitlement, entitlementEnvironment = RC_ENV_PRODUCTION, sandboxAnyUid = false) {
+async function fetchRevenueCatPlusTruth(uid, env, wantEntitlement, entitlementEnvironment = RC_ENV_PRODUCTION, sandboxAnyUid = false, signal = undefined) {
   const [subscriptions, lifetime] = await Promise.all([
-    fetchRevenueCatSubscriptions(uid, env, wantEntitlement, entitlementEnvironment),
+    fetchRevenueCatSubscriptions(uid, env, wantEntitlement, entitlementEnvironment, signal),
     // 網路例外或回應不是 JSON 也算「查不完整」，走下面同一條判斷；不讓它直接 reject 整個 Promise.all，
     // 否則訂閱者會因為 /purchases 的例外跟著 503。
-    fetchRevenueCatLifetimePurchases(uid, env, wantEntitlement, entitlementEnvironment, sandboxAnyUid).catch(error => {
+    fetchRevenueCatLifetimePurchases(uid, env, wantEntitlement, entitlementEnvironment, sandboxAnyUid, signal).catch(error => {
       console.error(`[plus] purchases 查詢例外：${error && error.message}`);
       return { ok: false, status: 503, error: 'entitlement_unavailable' };
     }),
@@ -7448,7 +7451,7 @@ const APP_ORIGINS = new Set(['capacitor://localhost', 'https://localhost']);
 // 不可以改成「全部放行」——擋掉的是「隨手對唯讀端點打 POST」這類探測,而那正是最便宜的防線。
 // ⚠️ 這道門的粒度是「路徑」不是「方法」：列進來等於該路徑的所有非 GET 方法都到得了處理函式。
 // /api/pass-admin 正是需要這樣（POST 匯入、DELETE 清批），它自己在函式內分派方法、未知的回 405。
-const API_POST_ALLOWED = new Set(['/api/account-delete', '/api/bounty-claim', '/api/bounty-submit', '/api/bounty-merge', '/api/garage-redeem', '/api/garage-collect', '/api/stamp-claim', '/api/cloud-ride', '/api/revenuecat-webhook', '/api/la/bind', '/api/la/unbind', '/api/metro-wait/bind', '/api/metro-wait/unbind', '/api/tra-wait/bind', '/api/tra-wait/unbind', '/api/trackside/bind', '/api/trackside/unbind', '/api/pass-claim', '/api/pass-admin', '/api/journey-share', '/api/push/register', '/api/push/unregister', '/api/rail-push/decide', '/api/pass-monthly', '/api/trip-ask', '/api/trip-ask/explain']);
+const API_POST_ALLOWED = new Set(['/api/account-delete', '/api/bounty-claim', '/api/bounty-submit', '/api/bounty-merge', '/api/garage-redeem', '/api/garage-collect', '/api/stamp-claim', '/api/cloud-ride', '/api/revenuecat-webhook', '/api/la/bind', '/api/la/unbind', '/api/metro-wait/bind', '/api/metro-wait/unbind', '/api/tra-wait/bind', '/api/tra-wait/unbind', '/api/trackside/bind', '/api/trackside/unbind', '/api/pass-claim', '/api/pass-admin', '/api/journey-share', '/api/push/register', '/api/push/unregister', '/api/rail-push/decide', '/api/pass-monthly', '/api/pass-redeem', '/api/wish-vote', '/api/trip-ask', '/api/trip-ask/explain']);
 // /api 端點白名單——只給流量埋點的 blob 用(不是路由閘門,路由在 fetch 裡)。不在名單內一律記成
 // 'other',否則隨便打 /api/<亂數> 就能把 blob 基數炸開。新增端點時要一起加進來。
 const API_ENDPOINTS = new Set([
@@ -7458,7 +7461,7 @@ const API_ENDPOINTS = new Set([
   'bounty-board', 'bounty-claim', 'bounty-submit', 'bounty-me', 'bounty-merge', 'chips-me', 'garage-redeem', 'garage-collect', 'stamp-claim', 'cloud-ride', 'plus-status', 'revenuecat-webhook',
   'la/bind', 'la/unbind', 'metro-wait/bind', 'metro-wait/unbind', 'tra-wait/bind', 'tra-wait/unbind', 'pass-claim', 'pass-admin',
   'trackside/bind', 'trackside/unbind', 'push/register', 'push/unregister', 'rail-push/decide', 'weather',
-  'pass-monthly', 'points-summary',
+  'pass-monthly', 'points-summary', 'pass-redeem', 'wish-vote',
   'trip-ask', 'trip-ask/explain', 'trip-ask/status',
 ]);
 
@@ -8568,6 +8571,9 @@ async function bountyPurgeUid(env, uid, deviceActor) {
   add('strikes', db.prepare(SR + sa + ` IN (SELECT ? UNION ALL ${sub})`).bind(BOUNTY_VERIFY_STRIKE_PREFIX, BOUNTY_VERIFY_STRIKE_HI, uid, uid));
   if (dev) add('strikes', db.prepare(SR + sa + '=?' + notElsewhere).bind(BOUNTY_VERIFY_STRIKE_PREFIX, BOUNTY_VERIFY_STRIKE_HI, dev, dev, uid));
   // 合併的名額（kv_blobs，鍵＝前綴＋uid|裝置，見 bountyMerge 的 ③b）：鍵裡有 uid 與裝置 id，刪帳號要一起刪。只刪、不回報。
+  // 島民證兌換紀錄與許願票（schema/0030）：只有帳號（Bearer）才寫得進去，照 uid 刪。只刪、不回報（回傳的欄位不變）；票數跟著少（契約 9.4）。
+  add('passRedeems', db.prepare('DELETE FROM pass_redeems INDEXED BY idx_pass_redeems_actor WHERE actor=?').bind(uid));
+  add('wishVotes', db.prepare('DELETE FROM wish_votes INDEXED BY idx_wish_votes_actor WHERE actor=?').bind(uid));
   add('carrySlots', db.prepare('DELETE FROM kv_blobs WHERE k >= ? AND k < ?').bind(BOUNTY_MERGE_CARRY_PREFIX + uid + '|', BOUNTY_MERGE_CARRY_PREFIX + uid + '}'));
   add('points', dev
     ? db.prepare('DELETE FROM bounty_points WHERE actor=? OR (merged_into=? AND uid IS NULL)' +
@@ -8643,6 +8649,62 @@ async function garageItemsOf(db, actor) {
   const r = await db.prepare('SELECT item, created_at FROM garage_items INDEXED BY sqlite_autoindex_garage_items_1 WHERE actor=? ORDER BY created_at, item').bind(actor).all();
   return (r.results || []).map(x => ({ item: String(x.item), at: Number(x.created_at) }));
 }
+// 兌換品的開賣期間（chips.sale，契約 9.3）：回 null＝可以換；不行回 409 的本文 { error:'not_on_sale', from, to } 或 { error:'stamp_required', stamps }。
+// 這一項有 needStamps 才讀搭乘紀錄（印章），沒有就只比日期，不多一次 D1 讀取。
+async function saleBlockOf(env, actor, chips, id, now) {
+  const r = saleRule(id, chips);
+  if (!r) return null;
+  const have = r.needStamps.length && !r.broken ? (await stampsOf(env, actor, chips)).cars.map(x => x.id) : [];
+  const block = saleCheck(id, chips, taipeiDay(now), have);
+  if (!block) return null;
+  const { why, ...extra } = block;
+  return { error: why, ...extra };
+}
+// 錢包的 passItems 欄（契約 9.5）：用點數換的 7 天島民證這個月換了幾次、最近一次的狀態。只讀 pass_redeems（schema/0030），不查任何外部服務。
+// used：台北這個月 state 不是 failed 的列數（失敗退點的不算）；last：最近一次 { at, until, state }。
+async function passItemsView(db, actor, chips, day) {
+  const month = day.slice(0, 7), out = {};
+  const r = await db.prepare('SELECT item, month, state, expires_at, created_at FROM pass_redeems INDEXED BY idx_pass_redeems_actor WHERE actor=? ORDER BY created_at DESC')
+    .bind(actor).all();
+  const rows = r.results || [];
+  for (const id of Object.keys(chips.passItems)) {
+    const rule = passItemRule(id, chips);
+    if (!rule) continue;
+    const mine = rows.filter(x => x.item === id);
+    const last = mine[0];
+    out[id] = { points: rule.points, days: rule.days, perMonth: rule.perMonth, month,
+      used: mine.filter(x => x.month === month && x.state !== 'failed').length,
+      // granting（有人拿著租約正在送）對外照契約 9.5 一律寫 pending：客戶端只認 granted／pending／failed。
+      last: last ? { at: Number(last.created_at), until: Number(last.expires_at), state: last.state === 'granting' ? 'pending' : String(last.state) } : null };
+  }
+  return out;
+}
+// 島民許願（契約 9.4）。票是投給候選：某一期的票數照 wishTally 算（沒選上的留到下一期）。
+// 全站票數照候選彙總（idx_wish_votes_cand），自己的照帳號（idx_wish_votes_actor）；都只讀這一期的候選。
+async function wishView(db, actor, wr, day) {
+  const rt = wishRoundAt(wr, day), cands = rt.round.cands, at = JSON.stringify(cands);
+  const all = await db.prepare('SELECT round, cand, SUM(n) AS n FROM wish_votes INDEXED BY idx_wish_votes_cand WHERE cand IN (SELECT value FROM json_each(?)) GROUP BY cand, round').bind(at).all();
+  const mine = await db.prepare('SELECT round, cand, SUM(n) AS n FROM wish_votes INDEXED BY idx_wish_votes_actor WHERE actor=? AND cand IN (SELECT value FROM json_each(?)) GROUP BY cand, round').bind(actor, at).all();
+  const tAll = wishTally(wr, rt.idx, all.results || []), tMine = wishTally(wr, rt.idx, mine.results || []);
+  const list = cands.map(id => ({ id, votes: tAll.get(id) || 0, mine: tMine.get(id) || 0 }));
+  return { round: rt.round.id, from: rt.round.from, to: rt.round.to, open: rt.open, votePoints: wr.votePoints, maxVotes: wr.maxVotes,
+    cands: list, mine: list.reduce((a, x) => a + x.mine, 0), winner: rt.round.winner, launch: rt.round.launch };
+}
+// 已上架的 winner（那一期有 winner、台北今天 ≥ launch）：這個人投給它的票（那一期以前、上一次被選上之後）在，就把它寫進 garage_items（cost 0，永久）。
+// INSERT OR IGNORE：已經有了（之前送過、或自己換過）就不動。
+async function wishLaunchGrant(db, actor, wr, day, now) {
+  for (let i = 0; i < wr.rounds.length; i++) {
+    const r = wr.rounds[i];
+    if (!r.winner || !r.launch || r.launch > day) continue;
+    let lastWin = -1;
+    for (let j = 0; j < i; j++) if (wr.rounds[j].winner === r.winner) lastWin = j;
+    const rounds = wr.rounds.slice(lastWin + 1, i + 1).map(x => x.id);
+    await db.prepare(
+      "INSERT OR IGNORE INTO garage_items (actor,item,cost,created_at,unit) SELECT ?, ?, 0, ?, 'point'" +
+      ' WHERE EXISTS (SELECT 1 FROM wish_votes INDEXED BY idx_wish_votes_actor WHERE actor=? AND cand=? AND round IN (SELECT value FROM json_each(?)))'
+    ).bind(actor, r.winner, now, actor, r.winner, JSON.stringify(rounds)).run();
+  }
+}
 
 // GET /api/chips-me：點數餘額、已解鎖場景、換到的車款、下一座的價格、雲端搭乘次數、今天已得的錄程點數（形狀見 docs/bounty/contract-v3.md）。
 // items 是 11-03 加的欄（車款兌換）：舊客端遇到不認得的欄位直接略過。
@@ -8688,9 +8750,16 @@ async function chipsMe(request, env) {
     const got = await env.DELAY_DB.prepare(
       "SELECT COALESCE(SUM(" + BOUNTY_POINTS_OF_ROW + "),0) AS n FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=? AND kind='trip' AND day=?")
       .bind(chips.chipToPoints, actor, day).first();
+    // 島民許願上架（契約 9.4）：投給已上架 winner 的人，讀錢包時把 winner 寫進 items（cost 0）。寫入總閘關著就不送（下次讀再送）。
+    const wr = wishRule(chips);
+    if (wr && !bountyWritesOff(env)) await wishLaunchGrant(env.DELAY_DB, actor, wr, day, now);
     const items = await garageItemsOf(env.DELAY_DB, actor);
     // 集章（chips.stamps 沒列＝功能關著，整個欄位不給；舊客端遇到不認得的欄位直接略過）
     const stamps = stampsOn(chips) ? await stampsOf(env, actor, chips) : undefined;
+    // 2026-12-08 的三個新欄（契約 9.5）：規則檔沒有那個鍵就不給。
+    const sale = chips.sale ? saleView(chips, day, stamps ? stamps.cars.map(x => x.id) : []) : undefined;
+    const passItems = chips.passItems ? await passItemsView(env.DELAY_DB, actor, chips, day) : undefined;
+    const wish = wr ? await wishView(env.DELAY_DB, actor, wr, day) : undefined;
     return jsonRes({
       unit: 'point',
       balance: st.balance,
@@ -8702,6 +8771,9 @@ async function chipsMe(request, env) {
       cloud: { rides: nRides, toNextChip: 1, points: chips.cloud.points },
       today: { chips: Number(got && got.n) || 0, cap: chips.dailyChipCap },
       ...(stamps ? { stamps } : {}),
+      ...(sale ? { sale } : {}),
+      ...(passItems ? { passItems } : {}),
+      ...(wish ? { wish } : {}),
     }, 200, 'no-store');
   } catch (e) {
     return jsonRes({ error: 'not_ready' }, 503, 'no-store');
@@ -8779,8 +8851,11 @@ async function garageRedeem(request, env) {
       if (led) return await done(led);
       const st = await chipStateOf(db, actor, chips);
       const can = canRedeem(scene, st.unlocked.map(u => u.scene), st.balance, chips);
+      if (!can.ok && can.why === 'already') return jsonRes({ error: 'already' }, 409, 'no-store');
+      // 開賣期間與要先蓋到的章（chips.sale，契約 9.3）：已經有的優先回 already（期間外換到的永遠保留），再來才是期間、章、點數。
+      const block = await saleBlockOf(env, actor, chips, scene, now);
+      if (block) return jsonRes(block, 409, 'no-store');
       if (!can.ok) {
-        if (can.why === 'already') return jsonRes({ error: 'already' }, 409, 'no-store');
         if (can.why === 'not_enough') return jsonRes({ error: 'not_enough', cost: can.cost, balance: st.balance }, 409, 'no-store');
         return jsonRes({ error: 'unknown_scene' }, 400, 'no-store');
       }
@@ -8871,8 +8946,11 @@ async function garageCollect(request, env) {
       const owned = (await garageItemsOf(db, actor)).map(x => x.item);
       const balance = await pointsBalanceOf(db, actor, chips);
       const can = canCollect(item, owned, balance, chips);
+      if (!can.ok && can.why === 'already') return jsonRes({ error: 'already' }, 409, 'no-store');
+      // 開賣期間與要先蓋到的章（同 garageRedeem）
+      const block = await saleBlockOf(env, actor, chips, item, now);
+      if (block) return jsonRes(block, 409, 'no-store');
       if (!can.ok) {
-        if (can.why === 'already') return jsonRes({ error: 'already' }, 409, 'no-store');
         if (can.why === 'not_enough') return jsonRes({ error: 'not_enough', cost: can.cost, balance }, 409, 'no-store');
         return jsonRes({ error: 'unknown_item' }, 400, 'no-store');
       }
@@ -8934,14 +9012,18 @@ async function traCarOf(env, day, no) {
 // 每班車多一個子請求（verify_bounty_cron2.mjs 的 K4／M1 手算）；不在判定這一端讀班表：4 MB 的班表檔一發讀一次會讓第一班車比其他班貴，
 // 子請求份額（verify_bounty_hardening.mjs 的 N1g）就不再是「每班一樣貴」。台鐵的車種名由讀錢包的那一端補（stampsOf，car 是空字串的列）。
 // 🔴 寫入失敗（表沒套）只記 log、不往外丟：點數入帳不能因為集章出錯而卡住。
-async function bountyLogRide(env, trip, who, now, fence) {
+// lines：這一趟 ok 的線（逗號分隔，schema/0029，路線章用）。同一班車後半段隔天才判（補差額那一發）時線可能變多：
+// 已有這一列就在線變多（字串變長）時換成新的一份——兩發算的都是「這一發＋前次」合起來的 ok 線，後一發只會是前一發的超集合。
+// 🔴 upsert 的 SELECT 要有 WHERE（SQLite 對 INSERT … SELECT … ON CONFLICT 的語法限制），所以留著 WHERE 1=1。
+async function bountyLogRide(env, trip, who, now, fence, lines = '') {
   try {
     const sys = String((trip && trip.sys) || ''), no = String((trip && trip.trainNo) || ''), day = String((trip && trip.tripDate) || '');
     if (!sys || !no || !day) return;
     await env.DELAY_DB.prepare(
-      'INSERT OR IGNORE INTO ride_log (actor,trip_date,train_no,sys,car,created_at)' +
-      ' SELECT w, ?, ?, ?, ?, ? FROM (SELECT ' + BOUNTY_WHO_SQL + ' AS w) WHERE 1=1' + BOUNTY_VERIFY_HELD + BOUNTY_VERIFY_PENDING
-    ).bind(day, no, sys, '', now, who, who, BOUNTY_VERIFY_LEASE_KEY, fence.lease, fence.ids, fence.n).run();
+      'INSERT INTO ride_log (actor,trip_date,train_no,sys,car,created_at,lines)' +
+      ' SELECT w, ?, ?, ?, ?, ?, ? FROM (SELECT ' + BOUNTY_WHO_SQL + ' AS w) WHERE 1=1' + BOUNTY_VERIFY_HELD + BOUNTY_VERIFY_PENDING +
+      ' ON CONFLICT(actor,trip_date,train_no,sys) DO UPDATE SET lines=excluded.lines WHERE length(excluded.lines) > length(ride_log.lines)'
+    ).bind(day, no, sys, '', now, String(lines || ''), who, who, BOUNTY_VERIFY_LEASE_KEY, fence.lease, fence.ids, fence.n).run();
   } catch (e) {
     console.error(`[cron bounty 驗證] 搭乘紀錄寫入失敗：${e && e.message}`);
   }
@@ -8962,7 +9044,7 @@ const RIDE_CAR_UNKNOWN = '-';
 async function stampsOf(env, actor, chips) {
   const db = env.DELAY_DB;
   const r = await db.prepare(
-    'SELECT trip_date, train_no, sys, car FROM ride_log INDEXED BY sqlite_autoindex_ride_log_1 WHERE actor=? ORDER BY trip_date, train_no'
+    'SELECT trip_date, train_no, sys, car, lines FROM ride_log INDEXED BY sqlite_autoindex_ride_log_1 WHERE actor=? ORDER BY trip_date, train_no'
   ).bind(actor).all();
   const rows = r.results || [];
   const todo = rows.filter(x => x.sys === 'tra_sched' && !x.car);
@@ -9003,9 +9085,15 @@ async function stampClaim(request, env) {
   let chips;
   try { chips = await bountyChipsRules(env); } catch (e) { return jsonRes({ error: 'not_ready' }, 503, 'no-store'); }
   const set = typeof b.set === 'string' ? b.set : '';
-  const item = typeof b.item === 'string' ? b.item : '';
-  if (!STAMP_ID_RE.test(set) || !stampsOn(chips) || !chips.stamps.sets.some(s => s && s.id === set)) return jsonRes({ error: 'unknown_set' }, 400, 'no-store');
-  if (itemPrice(item, chips) == null) return jsonRes({ error: 'unknown_item' }, 400, 'no-store');
+  let item = typeof b.item === 'string' ? b.item : '';
+  const setRule = STAMP_ID_RE.test(set) && stampsOn(chips) ? chips.stamps.sets.find(s => s && s.id === set) : null;
+  if (!setRule) return jsonRes({ error: 'unknown_set' }, 400, 'no-store');
+  // reward 'give'（2026-12-08，路線章 branch5 送 CK101）：送的是組裡寫死的那一款，不必在 chips.items（點數買不到）；沒帶 item 就用它，帶了別款 400。
+  if (setRule.reward === 'give') {
+    const give = typeof setRule.item === 'string' && GARAGE_ITEM_ID_RE.test(setRule.item) ? setRule.item : '';
+    if (!give || (item && item !== give)) return jsonRes({ error: 'unknown_item' }, 400, 'no-store');
+    item = give;
+  } else if (itemPrice(item, chips) == null) return jsonRes({ error: 'unknown_item' }, 400, 'no-store');
   try {
     const db = env.DELAY_DB;
     const idn = await bountyIdentity(request, env, b.actor, 'wallet');
@@ -9027,10 +9115,12 @@ async function stampClaim(request, env) {
       if (led) return await done(led);
       const view = await stampsOf(env, actor, chips);
       const owned = (await garageItemsOf(db, actor)).map(x => x.item);
-      const can = canClaimSet(set, item, view.cars, view.claimed, owned, chips);
+      // today：pick 的組只能挑開賣期間內、章也夠的車（chips.sale，9.3）；give 的組不看開賣期間（送的是限定款）。
+      const can = canClaimSet(set, item, view.cars, view.claimed, owned, chips, taipeiDay(now));
       if (!can.ok) {
         const st = can.why === 'unknown_set' || can.why === 'no_reward' || can.why === 'unknown_item' ? 400 : 409;
-        return jsonRes({ error: can.why }, st, 'no-store');
+        const { ok: _ok, why, ...extra } = can;
+        return jsonRes({ error: why, ...extra }, st, 'no-store');
       }
       await db.batch([
         db.prepare(
@@ -9051,6 +9141,77 @@ async function stampClaim(request, env) {
     return jsonRes({ error: 'conflict' }, 409, 'no-store');
   } catch (e) {
     return jsonRes({ error: 'claim_failed' }, 503, 'no-store');
+  }
+}
+
+// ── 島民許願 POST /api/wish-vote（2026-12-08，契約 9.4）────────────────────────
+// {round, cand, votes, requestId}，一定要帶 Bearer（投票的是帳號，body 不收 actor）。扣 votes × votePoints 點、記一列 wish_votes（schema/0030）。
+// 跟 garageCollect 同一套做法：判斷與寫入同一筆交易（一個 D1 batch 兩句條件式寫入——帳本那句押餘額、記票那句押帳本那一列在），
+// 冪等鍵 ref＝'<uid>.<requestId>'（跟兌換共用 (kind='redeem', ref)），帳本 id＝'wish|<期>|<候選>|<ref>'。
+// 重送：同一期同一候選同一票數回 200（不重扣）；用過的 requestId 拿去投別的、或兌換用過的 → 409 conflict。重送先於期間檢查：截止後重送照樣回 200。
+// 投票期間只看規則檔那一期的 from／to（台北日期含頭含尾），而且只收「目前那一期」（wishRoundAt）；那一期補了 winner 就一律截止（wishRoundAt 的 open）。
+async function wishVote(request, env) {
+  if (request.method !== 'POST') return jsonRes({ error: 'method' }, 405, 'no-store');
+  if (await rateLimited(env.AUTH_LIMITER, request, true)) return jsonRes({ error: 'rate_limited' }, 429, 'no-store');
+  const auth = (request.headers.get('Authorization') || '').match(/^Bearer\s+(.+)$/i);
+  if (!auth) return jsonRes({ error: 'auth_required' }, 401, 'no-store');
+  if (bountyWritesOff(env)) return jsonRes({ error: 'bounty_paused' }, 503, 'no-store');
+  let b;
+  try { b = await request.json(); } catch (e) { return jsonRes({ error: 'bad_json' }, 400, 'no-store'); }
+  if (!b || typeof b !== 'object') return jsonRes({ error: 'bad_json' }, 400, 'no-store');
+  if (hasGeoKeys(b)) return jsonRes({ error: 'coordinates_not_accepted' }, 400, 'no-store');
+  if (typeof b.requestId !== 'string' || !BOUNTY_REQUEST_ID_RE.test(b.requestId)) return jsonRes({ error: 'bad_request_id' }, 400, 'no-store');
+  let chips;
+  try { chips = await bountyChipsRules(env); } catch (e) { return jsonRes({ error: 'not_ready' }, 503, 'no-store'); }
+  const wr = wishRule(chips);
+  if (!wr) return jsonRes({ error: 'wish_closed', from: null, to: null }, 409, 'no-store');
+  const round = typeof b.round === 'string' && WISH_ROUND_ID_RE.test(b.round) ? wr.rounds.find(r => r.id === b.round) : null;
+  const cand = typeof b.cand === 'string' && WISH_CAND_ID_RE.test(b.cand) ? b.cand : '';
+  if (!round || !round.cands.includes(cand)) return jsonRes({ error: 'unknown_cand' }, 400, 'no-store');
+  const votes = b.votes;
+  if (!Number.isInteger(votes) || votes < 1 || votes > wr.maxVotes) return jsonRes({ error: 'bad_votes' }, 400, 'no-store');
+  // 驗 Bearer 放在形狀檢查之後：形狀不對的請求不必打 Firebase。
+  const uid = await firebaseUid(env, auth[1]);
+  if (!uid) return jsonRes({ error: 'unauthorized' }, 401, 'no-store');
+  try {
+    const db = env.DELAY_DB;
+    await bountyEnsureAccount(env, uid);
+    const now = Number(env.BOUNTY_NOW) || Date.now(), day = taipeiDay(now);
+    const ref = `${uid}.${b.requestId}`, ledgerId = `wish|${round.id}|${cand}|${ref}`, cost = votes * wr.votePoints;
+    const priorRedeem = async () => db.prepare("SELECT id, delta FROM chip_ledger WHERE kind='redeem' AND ref=?").bind(ref).first();
+    const done = async (led) => {
+      if (String(led.id) !== ledgerId) return jsonRes({ error: 'conflict' }, 409, 'no-store');
+      const v = await db.prepare('SELECT n FROM wish_votes WHERE ref=? AND actor=?').bind(ref, uid).first();
+      if (!v || Number(v.n) !== votes) return jsonRes({ error: 'conflict' }, 409, 'no-store');
+      await wishLaunchGrant(db, uid, wr, day, now);
+      return jsonRes({ ok: true, round: round.id, cand, votes, cost: -Number(led.delta), balance: await pointsBalanceOf(db, uid, chips),
+        wish: await wishView(db, uid, wr, day) }, 200, 'no-store');
+    };
+    let led = await priorRedeem();
+    if (led) return await done(led);
+    const rt = wishRoundAt(wr, day);
+    if (!rt.open || rt.round.id !== round.id) return jsonRes({ error: 'wish_closed', from: round.from, to: round.to }, 409, 'no-store');
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const balance = await pointsBalanceOf(db, uid, chips);
+      if (balance < cost) return jsonRes({ error: 'not_enough', cost, balance }, 409, 'no-store');
+      await db.batch([
+        bountyPointsConvert(db, uid, chips.chipToPoints, now),
+        db.prepare(
+          'INSERT OR IGNORE INTO chip_ledger (id,actor,kind,delta,ref,day,created_at,unit)' +
+          " SELECT ?,?,'redeem',?,?,?,?,'point' WHERE " + BOUNTY_POINTS_BALANCE_SQL + ' >= ?'
+        ).bind(ledgerId, uid, -cost, ref, day, now, chips.chipToPoints, uid, cost),
+        db.prepare(
+          'INSERT OR IGNORE INTO wish_votes (ref,actor,round,cand,n,created_at)' +
+          " SELECT ?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM chip_ledger WHERE id=? AND kind='redeem' AND ref=? AND actor=? AND delta=?)"
+        ).bind(ref, uid, round.id, cand, votes, now, ledgerId, ref, uid, -cost),
+      ]);
+      led = await priorRedeem();
+      if (led) return await done(led);
+      // 守衛沒過：餘額在讀與寫之間被別的兌換花掉。下一輪重讀，可能變成 not_enough，也可能這次過。
+    }
+    return jsonRes({ error: 'conflict' }, 409, 'no-store');
+  } catch (e) {
+    return jsonRes({ error: 'vote_failed' }, 503, 'no-store');
   }
 }
 
@@ -10121,7 +10282,10 @@ async function bountyCreditTripChips(env, rules, groups, prior, now, who, fence,
   if (!(raw > 0)) return 0;
   // 搭乘集章：這趟有點數（合格）就記一趟，不看當天是不是已經領滿上限（見 bountyLogRide）。寫在通行證資格之前：
   // 資格查不完整時整班留 pending、下一發重判，這一列由主鍵＋OR IGNORE 擋重複。
-  await bountyLogRide(env, groups[0].trip, who, now, fence);
+  // 路線章（2026-12-08）：這一趟判定 ok、而且收下了里程的每一條線（同系統的線 id，排序、逗號接起來，存進 ride_log.lines）。
+  const sysPre = `${groups[0].trip.sys}|`;
+  const okLines = [...new Set(lines.filter(l => l.m > 0 && l.key.startsWith(sysPre)).map(l => l.key.slice(sysPre.length)))].sort().join(',');
+  await bountyLogRide(env, groups[0].trip, who, now, fence, okLines);
   // 通行證錄程加成：這趟有點數才查資格（不合格的趟不打 RevenueCat），而且在寫帳本之前查——查不完整就回 null，
   // 呼叫端整班留 pending：錄程列一寫、這班標成已判定，就不會再判，少給的加成補不回來，所以不能當成沒有通行證照寫。
   const plusPct = await bountyPlusPct(env, rules, who, stat);
@@ -10222,6 +10386,7 @@ async function bountyPlusPct(env, rules, who, stat) {
   return out;
 }
 
+// 用點數換的 7 天島民證不算：島民證只開功能、不吃錄程加成（契約 9.1，plusPaidFromTruth：訂閱只認付費商店白名單 RC_PAID_STORES）。
 // 判定當下這個 uid 有沒有通行證：與 /api/plus-status 同一條查詢（訂閱 gives_access，或終身仍 owned），正式環境沒有時，
 // sandbox 只給允許清單裡的 uid。不讀 Firestore 的資格文件：終身那份是滾動 7 天的窗，很久沒開 App 的終身用戶會被當成沒有。
 // 回 true／false；查不完整（上游錯誤、回應不合規格、secret 沒設）回 null——「查不到」不能當成「沒有」。
@@ -10233,7 +10398,7 @@ async function bountyPlusEntitled(env, uid) {
   const ask = async environment => {
     if (ctr) { ctr.n += 2 * RC_SUBS_MAX_PAGES; ctr.by.fetch += 2 * RC_SUBS_MAX_PAGES; }
     const truth = await fetchRevenueCatPlusTruth(uid, env, want, environment);
-    return truth.ok ? plusEntitledFromTruth(truth, want, environment) : null;
+    return truth.ok ? plusPaidFromTruth(truth, want, environment) : null;
   };
   try {
     const production = await ask(RC_ENV_PRODUCTION);
@@ -10279,7 +10444,10 @@ async function passMonthlyKeys(env, uid) {
   const ask = async environment => {
     const truth = await fetchRevenueCatPlusTruth(uid, env, want, environment);
     if (!truth.ok) return null;
-    const subs = plusAccessSubscriptions(truth.subscriptions, want, environment)
+    // 島民證（以及任何不在付費商店白名單的訂閱）不送每月點數（契約 9.1）。只剩這種、終身又查不完整時不能說「沒有」，回 null。
+    const paid = plusPaidSubscriptions(truth, want, environment);
+    if (!paid.length && truth.lifetimePurchases === null) return null;
+    const subs = paid
       .map(s => `${environment}|sub|${s.store || ''}|${s.store_subscription_identifier || s.id || uid}`);
     const owned = (plusLifetimeOwned(truth.lifetimePurchases) ? truth.lifetimePurchases.items : [])
       .map(p => `${environment}|otp|${p.store || ''}|${p.store_purchase_identifier || p.id || uid}`);
@@ -10344,6 +10512,223 @@ async function passMonthly(request, env) {
     return reply('pass_used');
   } catch (e) {
     console.error(`[pass-monthly] ${e && e.message}`);
+    return jsonRes({ error: 'not_ready' }, 503, 'no-store');
+  }
+}
+
+// ── 7 天島民證：用點數換的 RevenueCat promotional 資格（2026-12-08，契約 9.1）──────────────────
+// 放在通行證區（不放點數區）：要查、要送 RevenueCat。島民證只開功能：
+//   每月點數（passMonthlyKeys）與錄程加成（bountyPlusEntitled）只認付費的那幾筆——訂閱的 store 在付費商店白名單裡、或終身仍 owned。
+//   其餘看通行證的地方（/api/plus-status、誤點履歷、webhook 寫的資格文件）照舊用 plusEntitledFromTruth，不看 store，島民證照開。
+// ⚠️ RevenueCat 文件寫 grant_entitlement 會「產生一筆 promotional subscription」；實際在 /subscriptions 長什麼樣（store、environment、
+//   gives_access、ends_at）上線前要用 scripts/rc_promo_live_probe.mjs 對正式專案實測一次（交主線清單）。
+// 付費商店白名單（主線伺服器複審 B，2026-12-08 晚）：RevenueCat v2 Subscription.store 的列舉照
+//   https://www.revenuecat.com/docs/api-v2/subscription.md（2026-12-08 讀）：amazon、app_store、mac_app_store、play_store、promotional、
+//   stripe、rc_billing、external、roku、paddle、paypal、galaxy、test_store。
+// 白名單＝真的有人付錢的商店。不在白名單的一律不算付費（不送每月點數、不給錄程加成，但照樣開功能）：promotional（島民證、後台手動送）、
+//   test_store（RevenueCat 測試商店，不收錢）、external（外部匯入，本專案沒用）、沒帶 store、文件以後新增的值。
+//   寧可漏給付費的人（他們會來問、補得回），不要讓只有島民證的人每月領點數或吃加成（黑名單的寫法遇到沒看過的值就會當成付費）。
+const RC_PAID_STORES = new Set(['app_store', 'mac_app_store', 'play_store', 'amazon', 'stripe', 'rc_billing', 'roku', 'paddle', 'paypal', 'galaxy']);
+const rcPaidStore = s => typeof s.store === 'string' && RC_PAID_STORES.has(s.store);
+// 有資格的訂閱裡，付費的那幾筆（只認白名單商店）。
+function plusPaidSubscriptions(truth, wantEntitlement, entitlementEnvironment = RC_ENV_PRODUCTION) {
+  return plusAccessSubscriptions(truth.subscriptions, wantEntitlement, entitlementEnvironment).filter(rcPaidStore);
+}
+// 有沒有付費通行證：true／false；只剩島民證而終身那一支查不完整（fetchRevenueCatPlusTruth 回 lifetimePurchases:null）→ null。
+function plusPaidFromTruth(truth, wantEntitlement, entitlementEnvironment = RC_ENV_PRODUCTION) {
+  if (plusPaidSubscriptions(truth, wantEntitlement, entitlementEnvironment).length) return true;
+  if (truth.lifetimePurchases === null) return null;
+  return plusLifetimeOwned(truth.lifetimePurchases);
+}
+// 島民證最晚到哪（epoch 毫秒）；沒有回 0。「島民證」＝有資格、但 store 不在付費白名單的訂閱（同 plusPaidSubscriptions 的另一半）。
+// 沒有到期日的（後台手動送的終身）當成永遠。
+function plusPromoUntil(truth, wantEntitlement, entitlementEnvironment = RC_ENV_PRODUCTION) {
+  let until = 0;
+  for (const s of plusAccessSubscriptions(truth.subscriptions, wantEntitlement, entitlementEnvironment)) {
+    if (rcPaidStore(s)) continue;
+    const end = Number.isFinite(s.ends_at) ? s.ends_at : s.current_period_ends_at;
+    until = Math.max(until, Number.isFinite(end) ? end : Number.MAX_SAFE_INTEGER);
+  }
+  return until;
+}
+// 兌換前後要看的 RevenueCat 狀態：{ paid, promoUntil }；查不完整（含逾時）回 null（「查不到」不能當成「沒有」）。sandbox 規則同 bountyPlusEntitled。
+// 每一次呼叫整段（正式＋sandbox、每一頁）共用一個 PASS_RC_STEP_MS 的逾時。
+async function passRedeemStatus(env, uid) {
+  const want = env.REVENUECAT_ENTITLEMENT || 'plus', signal = AbortSignal.timeout(PASS_RC_STEP_MS);
+  const look = async environment => {
+    const truth = await fetchRevenueCatPlusTruth(uid, env, want, environment, false, signal);
+    if (!truth.ok) return null;
+    const paid = plusPaidFromTruth(truth, want, environment);
+    return paid === null ? null : { paid, promoUntil: plusPromoUntil(truth, want, environment) };
+  };
+  try {
+    const p = await look(RC_ENV_PRODUCTION);
+    if (!p || p.paid || !plusSandboxAllowedUids(env).has(uid)) return p;
+    const sb = await look(RC_ENV_SANDBOX);
+    return sb && { paid: sb.paid, promoUntil: Math.max(p.promoUntil, sb.promoUntil) };
+  } catch (e) {
+    console.error(`[pass-redeem] 通行證查詢例外：${e && e.message}`);
+    return null;
+  }
+}
+// 送 RevenueCat promotional 資格（POST …/actions/grant_entitlement，expires_at 是 epoch 毫秒）。2xx 回 true，其餘 false。
+// 404＝RevenueCat 還沒有這個 customer（從沒開過 App 的網站帳號）：先建（POST …/customers {id}，409＝已經有）再送一次。
+// 例外照樣往外丟（含逾時：建客戶與送的兩三發共用一個 PASS_RC_STEP_MS）：呼叫端一律走「再讀一次確認」那條路。
+async function rcGrantPromo(env, uid, expiresAt) {
+  const base = `${RC_ORIGIN}/v2/projects/${encodeURIComponent(env.REVENUECAT_PROJECT_ID)}/customers`;
+  const signal = AbortSignal.timeout(PASS_RC_STEP_MS);
+  const post = (url, body) => fetch(url, {
+    method: 'POST', redirect: 'manual',                       // C-1:見檔頭「憑證 subrequest 的 redirect 政策」
+    headers: { Authorization: `Bearer ${env.REVENUECAT_V2_SECRET_KEY}`, Accept: 'application/json', 'content-type': 'application/json' },
+    body: JSON.stringify(body), signal,
+  });
+  const grant = () => post(`${base}/${encodeURIComponent(uid)}/actions/grant_entitlement`,
+    { entitlement_id: env.REVENUECAT_PLUS_ENTITLEMENT_ID, expires_at: expiresAt });
+  let r = await grant();
+  if (r.status === 404) {
+    const c = await post(base, { id: uid });
+    if (c.ok || c.status === 409) r = await grant();
+  }
+  if (!r.ok) console.error(`[pass-redeem] grant_entitlement 回 ${r.status}`);
+  return r.ok;
+}
+// 送出去的那一筆認得出來：島民證到期跟紀錄的 expires_at 差兩小時內（假設 RevenueCat 會把到期時間取整，兩小時是寬限；待探針實測）。
+const PASS_PROMO_MATCH_MS = 2 * 3600e3;
+// 處理者租約（主線伺服器複審 A，2026-12-08 晚）：pending → granting 那一句條件式 UPDATE 只有一發會成功，拿到的才送 RevenueCat、才能定案。
+//   updated_at 兼當租約記號：定案（granted／failed）或放掉（退回 pending）那一句都要對得上「state='granting' AND updated_at＝自己寫的值」。
+//   處理者被砍（Worker 超時、換版）會留下 granting：PASS_LEASE_MS 之後別的請求（同一個 requestId 重送）可以接手。
+// 租約記號是**拿租約當下**的時間（主線複審 N1，12-08 晚）：用請求開始的時間的話，拿租約前慢了多久，租約就短了多久，
+//   別的重送會在這一發還在送的時候接手（兩發同時送、接手那發送失敗就退點＝白拿 7 天）。
+// 拿著租約之後對 RevenueCat 最多兩段：送資格（rcGrantPromo）、送失敗再讀一次（passRedeemStatus），各有 PASS_RC_STEP_MS 逾時，
+//   加起來（60 秒）＋D1 寫入要小於租約，這一發的寫入才一定在租約內做完；超過的那段被 abort，走「查不到→放掉租約→grant_pending」。
+const PASS_RC_STEP_MS = 30e3;
+const PASS_LEASE_MS = 120e3;
+
+// POST /api/pass-redeem {item:'pass:7d', requestId}：一定要帶 Bearer。形狀、錯誤碼見契約 9.1。
+// 紀錄表 pass_redeems（schema/0030）：ref＝'<uid>.<requestId>'（同帳本），state pending →（租約）granting → granted｜failed。
+// 次序：本機能判的先判（已有紀錄、本月次數、上次的還沒到期、餘額）→ RevenueCat 狀態（付費通行證、島民證到期）→
+//   一個 batch：帳本扣點（同一句押餘額與本月次數）＋紀錄 pending（押帳本那一列在）→ 拿租約 → 送資格 → 標 granted。
+// 送失敗就再讀一次 RevenueCat：確認沒送到才退點（刪帳本那一列、紀錄標 failed）；讀不到就放掉租約、回 503 grant_pending，同一個 requestId 重送會接著做。
+// 過了 expires_at 才來定案的（卡在 pending 很久）不送也不退點，直接標 granted：過期之後 RevenueCat 的清單把那一筆濾掉，確認不了「沒送到」。
+// 拿租約之後到定案這一段交給 ctx.waitUntil：客戶端中途斷線，Worker 照樣做完（斷線後最多再給約 30 秒；被砍的話留下 granting，租約過了同一個 requestId 重送接手）。
+async function passRedeem(request, env, ctx) {
+  if (request.method !== 'POST') return jsonRes({ error: 'method' }, 405, 'no-store');
+  if (await rateLimited(env.AUTH_LIMITER, request, true)) return jsonRes({ error: 'rate_limited' }, 429, 'no-store');
+  const auth = (request.headers.get('Authorization') || '').match(/^Bearer\s+(.+)$/i);
+  if (!auth) return jsonRes({ error: 'auth_required' }, 401, 'no-store');
+  if (bountyWritesOff(env)) return jsonRes({ error: 'bounty_paused' }, 503, 'no-store');
+  let b;
+  try { b = await request.json(); } catch (e) { return jsonRes({ error: 'bad_json' }, 400, 'no-store'); }
+  if (!b || typeof b !== 'object') return jsonRes({ error: 'bad_json' }, 400, 'no-store');
+  if (hasGeoKeys(b)) return jsonRes({ error: 'coordinates_not_accepted' }, 400, 'no-store');
+  if (typeof b.requestId !== 'string' || !BOUNTY_REQUEST_ID_RE.test(b.requestId)) return jsonRes({ error: 'bad_request_id' }, 400, 'no-store');
+  let chips;
+  try { chips = await bountyChipsRules(env); } catch (e) { return jsonRes({ error: 'not_ready' }, 503, 'no-store'); }
+  const item = typeof b.item === 'string' && PASS_ITEM_ID_RE.test(b.item) ? b.item : '';
+  const rule = item ? passItemRule(item, chips) : null;
+  if (!rule) return jsonRes({ error: 'unknown_item' }, 400, 'no-store');
+  const uid = await firebaseUid(env, auth[1]);
+  if (!uid) return jsonRes({ error: 'unauthorized' }, 401, 'no-store');
+  if (!env.REVENUECAT_PROJECT_ID || !env.REVENUECAT_V2_SECRET_KEY || !env.REVENUECAT_PLUS_ENTITLEMENT_ID)
+    return jsonRes({ error: 'not_ready' }, 503, 'no-store');
+  try {
+    const db = env.DELAY_DB;
+    await bountyEnsureAccount(env, uid);
+    const now = Number(env.BOUNTY_NOW) || Date.now(), day = taipeiDay(now), month = day.slice(0, 7);
+    // 現在幾點（租約記號、過期判斷用）：請求開始的 now 加上這一發已經跑了多久（BOUNTY_NOW 釘住的測試照樣會往前走）。
+    const started = Date.now(), clock = () => now + (Date.now() - started);
+    const ref = `${uid}.${b.requestId}`, ledgerId = `pass|${item}|${ref}`;
+    const recOf = () => db.prepare('SELECT actor, item, month, cost, expires_at, state FROM pass_redeems WHERE ref=?').bind(ref).first();
+    const ok = async (rec, grantedNow) => jsonRes({ ok: true, item, cost: Number(rec.cost), balance: await pointsBalanceOf(db, uid, chips),
+      until: Number(rec.expires_at), month: String(rec.month), grantedNow }, 200, 'no-store');
+    const failed = () => jsonRes({ error: 'grant_failed', refunded: true }, 409, 'no-store');
+    // 照紀錄的現況回：granted → 200、failed → 409 grant_failed、其餘（pending、別人拿著租約的 granting）→ 503 grant_pending。
+    const replyOf = (rec, grantedNow) => !rec ? jsonRes({ error: 'grant_pending' }, 503, 'no-store')
+      : rec.state === 'granted' ? ok(rec, grantedNow) : rec.state === 'failed' ? failed() : jsonRes({ error: 'grant_pending' }, 503, 'no-store');
+    // 拿著租約做的那一段：回 true＝這一次送到（或確認送到）了。每一句寫入都只動自己租約底下的那一列（MINE）。
+    const MINE = "ref=? AND state='granting' AND updated_at=?";
+    const settle = async (expiresAt, lease) => {
+      const mark = async state => {
+        const r = await db.prepare('UPDATE pass_redeems SET state=?, updated_at=? WHERE ' + MINE).bind(state, clock(), ref, lease).run();
+        return Number(r && r.meta && r.meta.changes) > 0;
+      };
+      if (clock() >= expiresAt) { await mark('granted'); return false; }
+      let sent = false;
+      try { sent = await rcGrantPromo(env, uid, expiresAt); } catch (e) { console.error(`[pass-redeem] 送資格例外：${e && e.message}`); }
+      if (!sent) {
+        const st = await passRedeemStatus(env, uid);
+        if (!st) { await mark('pending'); return false; }
+        if (!(st.promoUntil && Math.abs(st.promoUntil - expiresAt) <= PASS_PROMO_MATCH_MS)) {
+          await db.batch([
+            db.prepare("DELETE FROM chip_ledger WHERE id=? AND actor=? AND kind='redeem' AND EXISTS (SELECT 1 FROM pass_redeems WHERE " + MINE + ')').bind(ledgerId, uid, ref, lease),
+            db.prepare("UPDATE pass_redeems SET state='failed', updated_at=? WHERE " + MINE).bind(clock(), ref, lease),
+          ]);
+          return false;
+        }
+      }
+      return await mark('granted');
+    };
+    // 帳本已扣、紀錄 pending（或租約過期的 granting）：拿租約再做；拿不到＝別人正在送，照紀錄現況回（通常是 grant_pending）。
+    const finish = async rec => {
+      const leaseAt = clock();
+      const lease = await db.prepare("UPDATE pass_redeems SET state='granting', updated_at=? WHERE ref=? AND (state='pending' OR (state='granting' AND updated_at<=?))")
+        .bind(leaseAt, ref, leaseAt - PASS_LEASE_MS).run();
+      if (!(Number(lease && lease.meta && lease.meta.changes) > 0)) return replyOf(await recOf(), false);
+      const work = settle(Number(rec.expires_at), leaseAt);
+      if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(work.catch(e => console.error(`[pass-redeem] 定案例外：${e && e.message}`)));
+      const grantedNow = await work;
+      return replyOf(await recOf(), grantedNow);
+    };
+    let rec = await recOf();
+    if (rec) {
+      if (rec.actor !== uid || rec.item !== item) return jsonRes({ error: 'conflict' }, 409, 'no-store');
+      if (rec.state === 'granted' || rec.state === 'failed') return replyOf(rec, false);
+      return await finish(rec);
+    }
+    if (await db.prepare("SELECT 1 AS x FROM chip_ledger WHERE kind='redeem' AND ref=?").bind(ref).first())
+      return jsonRes({ error: 'conflict' }, 409, 'no-store');
+    const monthCount = async () => Number((await db.prepare(
+      "SELECT COUNT(*) AS n FROM pass_redeems INDEXED BY idx_pass_redeems_actor WHERE actor=? AND item=? AND month=? AND state<>'failed'"
+    ).bind(uid, item, month).first() || {}).n) || 0;
+    const usedUp = () => jsonRes({ error: 'monthly_used', month, perMonth: rule.perMonth }, 409, 'no-store');
+    if (await monthCount() >= rule.perMonth) return usedUp();
+    const lastLocal = await db.prepare(
+      "SELECT MAX(expires_at) AS u FROM pass_redeems INDEXED BY idx_pass_redeems_actor WHERE actor=? AND state='granted'"
+    ).bind(uid).first();
+    if (lastLocal && Number(lastLocal.u) > now) return jsonRes({ error: 'promo_active', until: Number(lastLocal.u) }, 409, 'no-store');
+    const cost = rule.points, expiresAt = now + rule.days * 86400e3;
+    // 餘額也先在本機判（主線伺服器複審 D）：點數不夠的帳號連按不會打 RevenueCat。寫入那一句照樣再押一次餘額。
+    const bal0 = await pointsBalanceOf(db, uid, chips);
+    if (bal0 < cost) return jsonRes({ error: 'not_enough', cost, balance: bal0 }, 409, 'no-store');
+    const st = await passRedeemStatus(env, uid);
+    if (!st) return jsonRes({ error: 'entitlement_unavailable' }, 503, 'no-store');
+    if (st.paid) return jsonRes({ error: 'pass_active' }, 409, 'no-store');
+    if (st.promoUntil > now) return jsonRes({ error: 'promo_active', until: st.promoUntil }, 409, 'no-store');
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const balance = await pointsBalanceOf(db, uid, chips);
+      if (balance < cost) return jsonRes({ error: 'not_enough', cost, balance }, 409, 'no-store');
+      await db.batch([
+        bountyPointsConvert(db, uid, chips.chipToPoints, now),
+        db.prepare(
+          'INSERT OR IGNORE INTO chip_ledger (id,actor,kind,delta,ref,day,created_at,unit)' +
+          " SELECT ?,?,'redeem',?,?,?,?,'point' WHERE " + BOUNTY_POINTS_BALANCE_SQL + ' >= ?' +
+          " AND (SELECT COUNT(*) FROM pass_redeems INDEXED BY idx_pass_redeems_actor WHERE actor=? AND item=? AND month=? AND state<>'failed') < ?"
+        ).bind(ledgerId, uid, -cost, ref, day, now, chips.chipToPoints, uid, cost, uid, item, month, rule.perMonth),
+        db.prepare(
+          "INSERT OR IGNORE INTO pass_redeems (ref,actor,item,month,cost,expires_at,state,created_at,updated_at) SELECT ?,?,?,?,?,?,'pending',?,?" +
+          " WHERE EXISTS (SELECT 1 FROM chip_ledger WHERE id=? AND kind='redeem' AND ref=? AND actor=?)"
+        ).bind(ref, uid, item, month, cost, expiresAt, now, now, ledgerId, ref, uid),
+      ]);
+      rec = await recOf();
+      if (rec) return rec.actor === uid && rec.item === item ? await finish(rec) : jsonRes({ error: 'conflict' }, 409, 'no-store');
+      if (await db.prepare("SELECT 1 AS x FROM chip_ledger WHERE kind='redeem' AND ref=?").bind(ref).first())
+        return jsonRes({ error: 'conflict' }, 409, 'no-store');
+      if (await monthCount() >= rule.perMonth) return usedUp();
+      // 都不是：餘額在讀與寫之間被別的兌換花掉。下一輪重讀，可能變成 not_enough。
+    }
+    return jsonRes({ error: 'conflict' }, 409, 'no-store');
+  } catch (e) {
+    console.error(`[pass-redeem] ${e && e.message}`);
     return jsonRes({ error: 'not_ready' }, 503, 'no-store');
   }
 }
@@ -12870,6 +13255,8 @@ export default {
     else if (url.pathname === '/api/garage-redeem') res = await garageRedeem(request, env);
     else if (url.pathname === '/api/garage-collect') res = await garageCollect(request, env);
     else if (url.pathname === '/api/stamp-claim') res = await stampClaim(request, env);
+    else if (url.pathname === '/api/pass-redeem') res = await passRedeem(request, env, ctx);
+    else if (url.pathname === '/api/wish-vote') res = await wishVote(request, env);
     else if (url.pathname === '/api/cloud-ride') res = await cloudRide(request, env);
     else if (url.pathname === '/api/pass-claim') res = await passClaim(request, env);
     else if (url.pathname === '/api/pass-admin') res = await passAdmin(request, env);
@@ -12887,7 +13274,26 @@ export default {
     else if (url.pathname === '/api/trip-ask') res = await tripAskRoute(tripAsk, 'POST', request, env);
     else if (url.pathname === '/api/trip-ask/explain') res = await tripAskRoute(tripExplain, 'POST', request, env);
     else if (url.pathname === '/api/trip-ask/status') res = await tripAskRoute(tripAskStatus, 'GET', request, env);
-    else res = await env.ASSETS.fetch(request);
+    else {
+      res = await env.ASSETS.fetch(request);
+      // 找不到的網址：靜態層回的 404 沒有內文也沒有 Content-Type，加上全站 nosniff，iOS Safari 會問要不要「下載」。
+      // 瀏覽器開頁面（Accept 含 text/html）時改回 404.html，狀態碼仍是 404；fetch、圖片、腳本的 404 照舊。
+      // 不改用 wrangler 的 not_found_handling:"404-page"：瀏覽器直接開的 /journey/…、/api/… 會在靜態層就拿到 404 頁、
+      // 進不了 Worker（2026-12-10 本機 wrangler 4.111 實測）。
+      if (res.status === 404 && !isApi && ['GET', 'HEAD'].includes(request.method) && (request.headers.get('Accept') || '').includes('text/html')) {
+        // html_handling 預設 auto-trailing-slash：/404.html 會先 307 到 /404。
+        const page = await env.ASSETS.fetch(new Request(new URL('/404', url), { method: request.method }));
+        if (page.ok) {
+          const ph = new Headers(page.headers);
+          ph.set('Content-Type', 'text/html; charset=utf-8');
+          // 404 可被瀏覽器啟發式快取；這個網址之後可能上線，不讓舊的 404 留在快取裡。
+          ph.set('Cache-Control', 'no-store');
+          ph.delete('ETag');
+          ph.delete('Last-Modified');
+          res = new Response(page.body, { status: 404, headers: ph });
+        }
+      }
+    }
     const h = new Headers(res.headers);
     for (const [k, v] of Object.entries(SEC_HEADERS)) h.set(k, v);
     if (isApi) addAppCors(h, origin);
@@ -12972,7 +13378,7 @@ export const _accountDelete = { deleteAccountData, deletePlusEntitlement };
 // D1 寫入之前」「回應裡有沒有夾帶 reject_code」這類只在編排層才成立的性質。
 export const _bounty = { BOUNTY_NEW_ACTOR_DAILY_BYTES, bountyCardId, bountySegLine, groupBoardRows, bountyBoard, isActorId, resolveActor,
   bountyClaim, hasGeoKeys, sanitizeSamples, sanitizeClient, bountySubmit, firebaseUid, bountyMe, bountyMerge, bountyPurgeUid,
-  chipsMe, garageRedeem, garageCollect, stampClaim, traCarOf, cloudRide, passMonthly, pointsSummary,
+  chipsMe, garageRedeem, garageCollect, stampClaim, traCarOf, cloudRide, passMonthly, pointsSummary, passRedeem, wishVote, bountyLogRide, passRedeemStatus, rcGrantPromo, plusPaidFromTruth,
   bountyMedian, bountyL1, bountyL2, bountyPointsOf, bountyUnlocked, bountyValuationCron,
   assembleTrip, integrityGate, qualityGate, verdictOf, coverageOf, bountyCoverage, bountyKeptSegments, bountyUnionLen, bountyLineMeters, bountyPriorGroups, bountyVerifyCron, bountyResetMemCaches, bountyCounted, BOUNTY_BYTES_PER_ROW, bountyUsableFlags, bountyUsableCron, BOUNTY_USABLE };
 // 純函式導出,供離線回歸測試 import:trtcParse 雙路徑解析(含上游故障回 HTML 錯誤頁、

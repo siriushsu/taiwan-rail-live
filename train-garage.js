@@ -10,7 +10,7 @@
   ].map(([model,category,id]) => ({model,category,id}));
   const ruleByModel = new Map(RULES.map(r => [r.model,r]));
   // 穩定的產品里程碑；不是實際搭過該車型的推定。既有章仍以 OR 條件帶入。
-  const GOALS = {"c301":{"metric":"stations","need":2},"c321":{"metric":"stations","need":4},"c341":{"metric":"stations","need":6},"c371":{"metric":"stations","need":8},"c381":{"metric":"stations","need":12},"val256":{"metric":"stations","need":16},"wenhu":{"metric":"stations","need":20},"airportlocal":{"metric":"stations","need":24},"airportexpress":{"metric":"stations","need":28},"y100":{"metric":"stations","need":32},"sanying":{"metric":"stations","need":36},"taichung":{"metric":"stations","need":40},"kaohsiung":{"metric":"stations","need":45},"danhai":{"metric":"stations","need":50},"ankeng":{"metric":"stations","need":60},"caf":{"metric":"stations","need":70},"citadis":{"metric":"stations","need":80},"emu500":{"metric":"rides","need":1},"emu600":{"metric":"rides","need":2},"emu700":{"metric":"rides","need":3},"emu800":{"metric":"rides","need":4},"emu800r":{"metric":"rides","need":5},"emu900":{"metric":"rides","need":6},"dr1000":{"metric":"rides","need":8},"dr3100":{"metric":"rides","need":10},"temu1000":{"metric":"rides","need":12},"temu2000":{"metric":"rides","need":15},"emu3000":{"metric":"rides","need":18},"e1000":{"metric":"rides","need":20},"e500":{"metric":"rides","need":25},"emu100":{"metric":"rides","need":30},"emu1200":{"metric":"rides","need":35},"dr2700":{"metric":"rides","need":40},"ck124":{"metric":"rides","need":50},"dt668":{"metric":"rides","need":75},"ct273":{"metric":"rides","need":100},"e200":{"metric":"km","need":50},"e300":{"metric":"km","need":100},"e400":{"metric":"km","need":150},"r20":{"metric":"km","need":200},"r100":{"metric":"km","need":250},"r150":{"metric":"km","need":300},"r180":{"metric":"km","need":400},"r200":{"metric":"km","need":500},"dhl100":{"metric":"km","need":600},"juguang":{"metric":"km","need":700},"ppcoach":{"metric":"km","need":800},"bluecoach":{"metric":"km","need":900},"mingricoach":{"metric":"km","need":1000},"blue":{"metric":"km","need":1200},"haifeng":{"metric":"km","need":1500},"shanlan":{"metric":"km","need":1800},"mingri":{"metric":"km","need":2000},"700t":{"metric":"km","need":2500},"dl25":{"metric":"branches","need":1},"dl38":{"metric":"branches","need":2},"dl39":{"metric":"branches","need":3},"dl45":{"metric":"branches","need":4},"alicoach":{"metric":"branches","need":1},"hinoki":{"metric":"branches","need":2},"fushen":{"metric":"branches","need":3},"xuyue":{"metric":"branches","need":4},"dr3000":{"metric":"redeem","item":"train:dr3000"},"ct250":{"metric":"redeem","item":"train:ct250"},"fuxing":{"metric":"redeem","item":"train:fuxing"},"emu300":{"metric":"redeem","item":"train:emu300"},"tengyun":{"metric":"redeem","item":"train:tengyun"},"emu200":{"metric":"redeem","item":"train:emu200"},"dr2800":{"metric":"redeem","item":"train:dr2800"},"e100":{"metric":"redeem","item":"train:e100"},"s200":{"metric":"redeem","item":"train:s200"},"shay31":{"metric":"redeem","item":"train:shay31"},"tsc346":{"metric":"redeem","item":"train:tsc346"},"wufen":{"metric":"redeem","item":"train:wufen"},"s400":{"metric":"redeem","item":"train:s400"},"emu400":{"metric":"redeem","item":"train:emu400"},"pc32701":{"metric":"redeem","item":"train:pc32701"},"sa32820":{"metric":"redeem","item":"train:sa32820"},"shinkansen0":{"metric":"redeem","item":"train:shinkansen0"}};
+  const GOALS = {"c301":{"metric":"stations","need":2},"c321":{"metric":"stations","need":4},"c341":{"metric":"stations","need":6},"c371":{"metric":"stations","need":8},"c381":{"metric":"stations","need":12},"val256":{"metric":"stations","need":16},"wenhu":{"metric":"stations","need":20},"airportlocal":{"metric":"stations","need":24},"airportexpress":{"metric":"stations","need":28},"y100":{"metric":"stations","need":32},"sanying":{"metric":"stations","need":36},"taichung":{"metric":"stations","need":40},"kaohsiung":{"metric":"stations","need":45},"danhai":{"metric":"stations","need":50},"ankeng":{"metric":"stations","need":60},"caf":{"metric":"stations","need":70},"citadis":{"metric":"stations","need":80},"emu500":{"metric":"rides","need":1},"emu600":{"metric":"rides","need":2},"emu700":{"metric":"rides","need":3},"emu800":{"metric":"rides","need":4},"emu800r":{"metric":"rides","need":5},"emu900":{"metric":"rides","need":6},"dr1000":{"metric":"rides","need":8},"dr3100":{"metric":"rides","need":10},"temu1000":{"metric":"rides","need":12},"temu2000":{"metric":"rides","need":15},"emu3000":{"metric":"rides","need":18},"e1000":{"metric":"rides","need":20},"e500":{"metric":"rides","need":25},"emu100":{"metric":"rides","need":30},"emu1200":{"metric":"rides","need":35},"dr2700":{"metric":"rides","need":40},"ck124":{"metric":"rides","need":50},"dt668":{"metric":"rides","need":75},"ct273":{"metric":"rides","need":100},"e200":{"metric":"km","need":50},"e300":{"metric":"km","need":100},"e400":{"metric":"km","need":150},"r20":{"metric":"km","need":200},"r100":{"metric":"km","need":250},"r150":{"metric":"km","need":300},"r180":{"metric":"km","need":400},"r200":{"metric":"km","need":500},"dhl100":{"metric":"km","need":600},"juguang":{"metric":"km","need":700},"ppcoach":{"metric":"km","need":800},"bluecoach":{"metric":"km","need":900},"mingricoach":{"metric":"km","need":1000},"blue":{"metric":"km","need":1200},"haifeng":{"metric":"km","need":1500},"shanlan":{"metric":"km","need":1800},"mingri":{"metric":"km","need":2000},"700t":{"metric":"km","need":2500},"dl25":{"metric":"branches","need":1},"dl38":{"metric":"branches","need":2},"dl39":{"metric":"branches","need":3},"dl45":{"metric":"branches","need":4},"alicoach":{"metric":"branches","need":1},"hinoki":{"metric":"branches","need":2},"fushen":{"metric":"branches","need":3},"xuyue":{"metric":"branches","need":4},"dr3000":{"metric":"redeem","item":"train:dr3000"},"ct250":{"metric":"redeem","item":"train:ct250"},"fuxing":{"metric":"redeem","item":"train:fuxing"},"emu300":{"metric":"redeem","item":"train:emu300"},"tengyun":{"metric":"redeem","item":"train:tengyun"},"emu200":{"metric":"redeem","item":"train:emu200"},"dr2800":{"metric":"redeem","item":"train:dr2800"},"e100":{"metric":"redeem","item":"train:e100"},"s200":{"metric":"redeem","item":"train:s200"},"shay31":{"metric":"redeem","item":"train:shay31"},"tsc346":{"metric":"redeem","item":"train:tsc346"},"wufen":{"metric":"redeem","item":"train:wufen"},"s400":{"metric":"redeem","item":"train:s400"},"emu400":{"metric":"redeem","item":"train:emu400"},"pc32701":{"metric":"redeem","item":"train:pc32701"},"sa32820":{"metric":"redeem","item":"train:sa32820"},"shinkansen0":{"metric":"redeem","item":"train:shinkansen0"},"ck101":{"metric":"redeem","item":"train:ck101"}};
   // 用點數兌換的車款（goal.metric＝'redeem'，goal.item＝兌換品 id）：價格讀規則檔 chips.items（snapshot.itemPrices），
   // 沒列價格的不出現；換到的（錢包 chips-me 的 items，snapshot.items）照樣在、算入庫。goal.need 換成價格，畫面照它寫「用 N 點兌換」。
   function collection(snapshot, models) {
@@ -56,9 +56,9 @@
   // 所有台鐵車、阿里山跑林鐵車；同系統分兩座的規則再列車款）跑那個系統的車，照錢包的已解鎖清單進，
   // 鎖著的點了開兌換視窗（見下面「兌換專屬場景」）。沒有錢包（沒登入、展示模式）只有田園小站，不出場景列與場景鈕。
   // 已做好的場景要跟 rail-3d/garage-diorama.js 的 SCENES 一致。
-  const DEFAULT_SCENE='paddy',DEFAULT_PLACE='預設車庫・田園小站',BUILT_SCENES=new Set(['south-coast','alishan','viaduct','shifen','duoliang','crossing','guanghua','taipei-metro','wenhu','airport-mrt','ntpc-metro','ntpc-lrt','taichung-metro','kaohsiung-metro','kaohsiung-lrt','thsr','hsinchu','tainan','taichung-old','chiayi','baoan','jiji','dongshan','kaohsiung-old','haixian','shengxing','taipei-under']);
+  const DEFAULT_SCENE='paddy',DEFAULT_PLACE='預設車庫・田園小站',BUILT_SCENES=new Set(['south-coast','alishan','viaduct','shifen','duoliang','crossing','guanghua','taipei-metro','wenhu','airport-mrt','ntpc-metro','ntpc-lrt','taichung-metro','kaohsiung-metro','kaohsiung-lrt','thsr','hsinchu','tainan','taichung-old','chiayi','baoan','jiji','dongshan','kaohsiung-old','haixian','shengxing','taipei-under','spring-2027']);
   // 場景格、場景鈕用的短名（阿里山那座用線名，不用它畫的那段「之字形」）。
-  const SCENE_SHORT={paddy:'田園小站','south-coast':'南迴海岸',shifen:'十分老街',viaduct:'站前街',alishan:'阿里山林鐵',duoliang:'多良車站',crossing:'街角平交道',guanghua:'光華街','taipei-metro':'劍潭站',wenhu:'動物園站','airport-mrt':'山鼻站','ntpc-metro':'陶瓷老街站','ntpc-lrt':'淡水漁人碼頭站','taichung-metro':'文心森林公園站','kaohsiung-metro':'美麗島站','kaohsiung-lrt':'駁二大義站',thsr:'高鐵新竹站',hsinchu:'新竹車站',tainan:'台南車站','taichung-old':'台中舊站',chiayi:'嘉義車站',baoan:'保安車站',jiji:'集集車站',dongshan:'冬山車站','kaohsiung-old':'高雄車站',haixian:'大山車站',shengxing:'勝興車站','taipei-under':'台北車站'};
+  const SCENE_SHORT={paddy:'田園小站','south-coast':'南迴海岸',shifen:'十分老街','spring-2027':'新春老街',viaduct:'站前街',alishan:'阿里山林鐵',duoliang:'多良車站',crossing:'街角平交道',guanghua:'光華街','taipei-metro':'劍潭站',wenhu:'動物園站','airport-mrt':'山鼻站','ntpc-metro':'陶瓷老街站','ntpc-lrt':'淡水漁人碼頭站','taichung-metro':'文心森林公園站','kaohsiung-metro':'美麗島站','kaohsiung-lrt':'駁二大義站',thsr:'高鐵新竹站',hsinchu:'新竹車站',tainan:'台南車站','taichung-old':'台中舊站',chiayi:'嘉義車站',baoan:'保安車站',jiji:'集集車站',dongshan:'冬山車站','kaohsiung-old':'高雄車站',haixian:'大山車站',shengxing:'勝興車站','taipei-under':'台北車站'};
   // trainView＝原型的「陪它走走」（跟著車看），手機寬預設開。frameCars＝這次開著場景頁時各座最後看的車：換座時記下，每次打開場景頁清空。
   let trainView=false,frameScene='',frameCars=new Map(),viewScene='',viewPending=false,sceneMeta=null,loadedScene='';
   // 第 4 格點下去開「場景頁」：蓋住整個車庫的 9-29 外框頁（網頁分支 garage/scene-03 的 garage-scene.html；規格與對照稿在
@@ -71,6 +71,7 @@
     'south-coast':['山海全景',['晴日','夕照','入夜'],'正在把小車搬到海邊…','南迴海岸 · 微縮印象'],
     viaduct:['高架全景',['平原晴日','黃昏側光','月台夜燈'],'正在把小車送上高架…','西部幹線高架 · 微縮印象'],
     shifen:['老街全景',['山谷晴日','黃昏放燈','老街夜燈'],'正在把小車開進老街…','平溪線十分老街 · 微縮印象'],
+    'spring-2027':['老街全景',['新春晴日','黃昏放燈','年夜燈火'],'正在把小車開進老街…','平溪線十分老街・新春 · 微縮印象'],
     alishan:['山林全景',['山中晴日','午後斜光','林間夜色'],'正在把小車帶進森林…','阿里山林鐵 · 微縮印象'],
     paddy:['田園全景',['稻田晴日','黃昏收工','小站夜燈'],'正在把小車開進田園小站…','田園小站 · 微縮印象'],
     duoliang:['海景全景',['海邊晴日','黃昏海色','月台夜色'],'正在把小車開到多良…','南迴線多良車站 · 微縮印象'],
@@ -477,7 +478,7 @@
   const LOCK='<svg class="g-lock" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.6 5.2V3.9a2.4 2.4 0 0 1 4.8 0v1.3" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="2.4" y="5.2" width="7.2" height="5.4" rx="1.2" fill="currentColor"/></svg>';
   const num=v=>v==null||v===''||!Number.isFinite(Number(v))?null:Number(v),whole=v=>Number.isInteger(v)&&v>=0;
   // 數字照語言加千分位；單複數照 n、沒有就照 balance、再沒有就照 cost。
-  const T=(key,args={})=>{const v={};for(const k in args)v[k]=new Intl.NumberFormat(host.lang()).format(args[k]);return host.t(key,v,args.n??args.balance??args.cost);};
+  const T=(key,args={})=>{const v={};for(const k in args)v[k]=typeof args[k]==='number'?new Intl.NumberFormat(host.lang()).format(args[k]):args[k];return host.t(key,v,args.n??args.balance??args.cost);};
   function walletCtx(){
     const w=host.wallet,uid=demo?'':w?.uid()||'';if(!uid)return null;
     const c=w.ledger(),scenes=w.scenes().filter(s=>BUILT_SCENES.has(s));
@@ -485,9 +486,48 @@
     // 舊伺服器回的是籌碼（沒有 unit:'point'）：網頁只做點數制，一律當暫時無法兌換。
     // storageBlocked：網頁只有送出前寫 pending 會寫不進去；這時四格都等，不能再開別座。
     return {uid,scenes,sale:new Set(!c||c.unit==='point'?scenes:[]),points:!c||c.unit==='point',loadState:w.loadState(),action,stored:!!action&&redeemStored,storageBlocked:action?.phase==='STORAGE_FAILURE',
-      ledger:c&&{balance:num(c.balance),nextCost:num(c.nextCost),unlocked:c.unlocked.map(u=>String(u&&u.scene)),items:Array.isArray(c.items)?c.items.map(x=>String(x&&x.item)):[],stamps:stampsOf(c)}};
+      ledger:c&&{balance:num(c.balance),nextCost:num(c.nextCost),unlocked:c.unlocked.map(u=>String(u&&u.scene)),items:Array.isArray(c.items)?c.items.map(x=>String(x&&x.item)):[],stamps:stampsOf(c),
+        sale:saleOf(c),passItems:passItemsOf(c),wish:wishOf(c)}};
   }
   const isItem=id=>id.startsWith('train:');
+  // ── 契約 v3 第 9 節（2026-12-08）：開賣期間、7 天島民證、島民許願。都走下面同一個兌換視窗與狀態機，同一時間只有一筆在等結果。
+  // 目標字串：島民證 pass:<id>（同規則檔鍵）；許願 wish:<期>:<候選>（只在前端用，投幾票放在 action／pending 的 votes）。
+  const isPass=id=>id.startsWith('pass:');
+  const isWish=id=>id.startsWith('wish:');
+  const wishParts=id=>{const m=/^wish:([a-z0-9_-]{1,40}):((?:scene|train):[a-z0-9_-]{1,40})$/.exec(id);return m?[m[1],m[2]]:null;};
+  const isDay=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v);
+  // chips-me 的 sale：{<兌換品>:{from,to,open,stampsOk}}；open 是伺服器的台北今天算的，不用裝置時鐘。形狀不對的那項略過（當不受限，伺服器照樣會擋）。
+  function saleOf(c){
+    const s=c?.sale,out={};if(!s||typeof s!=='object'||Array.isArray(s))return out;
+    for(const [id,v] of Object.entries(s))if(v&&typeof v==='object'&&typeof v.open==='boolean')out[id]={from:isDay(v.from)?v.from:null,to:isDay(v.to)?v.to:null,open:v.open,stampsOk:v.stampsOk!==false};
+    return out;
+  }
+  // chips-me 的 passItems：{<id>:{points,days,perMonth,month,used,last:{at,until,state}|null}}；數字不對的那項略過（＝那一項不出）。
+  function passItemsOf(c){
+    const s=c?.passItems,out={};if(!s||typeof s!=='object'||Array.isArray(s))return out;
+    for(const [id,v] of Object.entries(s)){
+      if(!/^pass:[a-z0-9_-]{1,40}$/.test(id)||!v||![v.points,v.days,v.perMonth,v.used].every(whole)||v.points<1||v.days<1||v.perMonth<1)continue;
+      const l=v.last&&typeof v.last==='object'&&Number.isFinite(v.last.until)?{until:v.last.until,state:String(v.last.state)}:null;
+      out[id]={points:v.points,days:v.days,perMonth:v.perMonth,used:v.used,last:l};
+    }
+    return out;
+  }
+  // chips-me 的 wish（9.4）；形狀不對整個不出（許願區塊收起來）。
+  function wishOf(c){
+    const w=c?.wish;
+    if(!w||typeof w!=='object'||typeof w.round!=='string'||typeof w.open!=='boolean'||!whole(w.votePoints)||!whole(w.maxVotes)||w.votePoints<1||w.maxVotes<1||!Array.isArray(w.cands)||!w.cands.length)return null;
+    const cands=w.cands.filter(x=>x&&typeof x.id==='string'&&/^(scene|train):[a-z0-9_-]{1,40}$/.test(x.id)).map(x=>({id:x.id,votes:whole(x.votes)?x.votes:0,mine:whole(x.mine)?x.mine:0}));
+    if(!cands.length)return null;
+    return {round:w.round,from:isDay(w.from)?w.from:null,to:isDay(w.to)?w.to:null,open:w.open,votePoints:w.votePoints,maxVotes:w.maxVotes,cands,
+      mine:cands.reduce((n,x)=>n+x.mine,0),winner:typeof w.winner==='string'?w.winner:null,launch:isDay(w.launch)?w.launch:null};
+  }
+  const passUntil=p=>p?.last&&p.last.state==='granted'&&p.last.until>Date.now()?p.last.until:0;
+  const fmtDay=d=>{const p=String(d||'').split('-');return p.length===3?`${+p[1]}/${+p[2]}`:'';};
+  const fmtUntil=ms=>new Intl.DateTimeFormat(host.lang(),{timeZone:'Asia/Taipei',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(ms));
+  // 候選與期名：規則檔 chips.wish.names（zh／en／ja／ko），那一語缺就用繁中。
+  const wishName=id=>{const m=host.wallet.wishNames?.()?.[id];return m&&(m[stampLang()]||m.zh)||id;};
+  // 許願視窗裡選的票數（開別的候選時回 1）。
+  let wishVotes=1;
   // ── 搭乘集章（契約 v3 3.0.1；照 App GarageStamps.swift 與 railcore WalletStamps.kt）：chips-me 的 stamps＋規則檔 chips.stamps 排成印章簿，
   // 缺一邊整本不出（＝功能關著）。蓋滿有獎勵的組（reward:'pick'）可以從開賣中、還沒有的兌換車選一款，走同一個兌換視窗與狀態機，
   // 目標字串 stamp:<組>:<兌換品>（只在前端用），送 POST /api/stamp-claim、不扣點數。
@@ -507,19 +547,25 @@
     const by=new Map(s.cars.map(x=>[x.id,x]));
     return r.sets.filter(x=>x&&STAMP_SET_RE.test(String(x.id))&&Array.isArray(x.cars)).map(set=>{
       const slots=set.cars.map(id=>({id:String(id),stamp:by.get(String(id))||null})),stamped=slots.filter(x=>x.stamp).length,picks=set.reward==='pick',claimed=s.claimed.includes(set.id);
-      return {set,slots,stamped,picks,claimed,canClaim:picks&&slots.length>0&&stamped===slots.length&&!claimed};
+      // reward:'give'（9.2）：蓋滿送 item 那一款，不能換別款。
+      const gives=set.reward==='give'&&/^train:[a-z0-9_-]{1,40}$/.test(String(set.item));
+      return {set,slots,stamped,picks,gives,claimed,canClaim:(picks||gives)&&slots.length>0&&stamped===slots.length&&!claimed};
     });
   }
   // 這組蓋滿後可以選的車：規則檔 chips.items 有列價格（開賣中）、車庫有這款、還沒換到，照規則檔的順序（同 App stampClaimChoices）。
+  // give 的組只有那一款（9.2，不必在價目表）；pick 的組另外要在開賣期間內（9.3）。
   function stampChoices(ctx,set){
-    if(!stampBook(ctx)?.find(x=>x.set.id===set)?.canClaim)return [];
+    const s=stampBook(ctx)?.find(x=>x.set.id===set);if(!s?.canClaim)return [];
     const owned=new Set(ctx.ledger.items);
-    return (host.wallet.itemIds?.()||[]).filter(item=>!owned.has(item)&&itemPrice(item)!=null);
+    if(s.gives)return owned.has(s.set.item)?[]:[s.set.item];
+    return (host.wallet.itemIds?.()||[]).filter(item=>!owned.has(item)&&itemPrice(item)!=null&&ctx.ledger.sale[item]?.open!==false);
   }
   // 章名：車款章用車庫的車款名；local 這類不是車款的章與組名用規則檔 names（zh／en／ja／ko），那一語缺就用繁中。
   const stampLang=()=>{const l=host.lang();return l==='zh-TW'?'zh':l;};
   const stampRuleName=id=>{const m=host.wallet.stampRules?.()?.names?.[id];return m&&(m[stampLang()]||m.zh)||id;};
   const stampName=id=>{const row=rows.find(r=>r.id===id);return row?tr(row.model.name):stampRuleName(id);};
+  // 送的限定車（例如 CK101：沒有價格、還沒領到時 collection() 不列它）也照車庫目錄的車名，領之前與領之後寫同一個名字。
+  const itemName=item=>{const row=rows.find(r=>r.rule.id===item||r.id===item.slice(6)),m=row?row.model:(globalThis.RailGarageCatalog||{})[item.slice(6)];return m?tr(m.name):item.slice(6).toUpperCase();};
   const nf=n=>new Intl.NumberFormat(host.lang()).format(n);
   const stampDay=v=>{const p=String(v).split('-');return p.length===3?p[1]+'/'+p[2]:String(v);};
   // 領獎勵車的狀態（同 App WalletController.stampState）：不看餘額；這組要能領、這款要開賣中而且還沒有。換到了算 UNLOCKED。
@@ -537,8 +583,11 @@
   function sceneState(ctx,scene){
     if(isItem(scene))return itemState(ctx,scene);
     if(isStamp(scene))return stampState(ctx,scene);
+    if(isPass(scene))return passState(ctx,scene);
+    if(isWish(scene))return wishState(ctx,scene);
     if(ctx.ledger?.unlocked.includes(scene))return 'UNLOCKED';
     if(!ctx.sale.has(scene))return 'UNAVAILABLE';
+    if(ctx.ledger?.sale[scene]?.open===false)return 'OFF_SALE';
     const a=ctx.action,l=ctx.ledger;
     if(a&&a.scene===scene&&ctx.stored)return a.phase==='PENDING'?'PENDING':a.phase==='AUTH_REQUIRED'?'AUTH_REQUIRED':'FAILED';
     if(ctx.loadState==='AUTH_REQUIRED'||ctx.loadState==='WRONG_ACCOUNT')return 'AUTH_REQUIRED';
@@ -550,11 +599,37 @@
     if(ctx.ledger?.items.includes(item))return 'UNLOCKED';
     const price=itemPrice(item),a=ctx.action,l=ctx.ledger;
     if(price==null||!ctx.points)return 'UNAVAILABLE';
+    if(ctx.ledger?.sale[item]?.open===false)return 'OFF_SALE';
     if(a&&a.scene===item&&ctx.stored)return a.phase==='PENDING'?'PENDING':a.phase==='AUTH_REQUIRED'?'AUTH_REQUIRED':'FAILED';
     if(ctx.loadState==='AUTH_REQUIRED'||ctx.loadState==='WRONG_ACCOUNT')return 'AUTH_REQUIRED';
     if(ctx.loadState!=='READY'||!l||l.balance==null||ctx.storageBlocked)return 'WAITING';
     return l.balance>=price?'CAN_REDEEM':'NOT_ENOUGH';
   }
+  // 島民證（9.1）：還在效期＝UNLOCKED；有付費通行證＝HAS_PASS；這個月換過＝MONTHLY_USED；其餘比點數。
+  function passState(ctx,id){
+    const p=ctx.ledger?.passItems?.[id],a=ctx.action,l=ctx.ledger;
+    if(!p)return 'UNAVAILABLE';
+    if(a&&a.scene===id&&ctx.stored)return a.phase==='PENDING'?'PENDING':a.phase==='AUTH_REQUIRED'?'AUTH_REQUIRED':'FAILED';
+    if(passUntil(p))return 'UNLOCKED';
+    if(ctx.loadState==='AUTH_REQUIRED'||ctx.loadState==='WRONG_ACCOUNT')return 'AUTH_REQUIRED';
+    if(ctx.loadState!=='READY'||!l||l.balance==null||ctx.storageBlocked)return 'WAITING';
+    if(host.wallet.plusActive?.())return 'HAS_PASS';
+    if(p.used>=p.perMonth)return 'MONTHLY_USED';
+    return l.balance>=p.points?'CAN_REDEEM':'NOT_ENOUGH';
+  }
+  // 許願（9.4）：不在投票期間＝CLOSED；其餘比「選的票數×每票點數」。
+  function wishState(ctx,id){
+    const p=wishParts(id),w=ctx.ledger?.wish,a=ctx.action,l=ctx.ledger;
+    if(!p||!w||w.round!==p[0]||!w.cands.some(x=>x.id===p[1]))return 'UNAVAILABLE';
+    if(a&&a.scene===id&&ctx.stored)return a.phase==='PENDING'?'PENDING':a.phase==='AUTH_REQUIRED'?'AUTH_REQUIRED':'FAILED';
+    if(!w.open)return 'CLOSED';
+    if(ctx.loadState==='AUTH_REQUIRED'||ctx.loadState==='WRONG_ACCOUNT')return 'AUTH_REQUIRED';
+    if(ctx.loadState!=='READY'||!l||l.balance==null||ctx.storageBlocked)return 'WAITING';
+    return l.balance>=w.votePoints*wishVotes?'CAN_REDEEM':'NOT_ENOUGH';
+  }
+  // 期間外（開不開是伺服器說的 open）：還沒到 from 寫「M/D 開賣」、其餘寫「已結束」。分這兩句才看裝置的台北日期。
+  const taipeiDay=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const offSaleText=sv=>sv?.from&&taipeiDay()<sv.from?T('{day} 開賣',{day:fmtDay(sv.from)}):T('已結束');
   function walletHeader(ctx){
     if(ctx.loadState==='AUTH_REQUIRED'||ctx.loadState==='WRONG_ACCOUNT')return T('需要登入');
     if(ctx.scenes.every(s=>ctx.ledger?.unlocked.includes(s)))return T('所有場景都已解鎖');
@@ -564,47 +639,71 @@
   }
   // 回 {unlocked,status,message,button,text,enabled}：status 是場景格第二行；button 是主按鈕做什麼，text 為 null 就不畫主按鈕。
   function redeemView(ctx,scene){
-    const stamp=isStamp(scene),item=isItem(scene)||stamp,state=sceneState(ctx,scene),l=ctx.ledger,action=ctx.action,balance=l?.balance??null,cost=stamp?null:item?itemPrice(scene):l?.nextCost??null;
-    const status=state==='UNLOCKED'?T(item?'已入庫':'已解鎖'):state==='CAN_REDEEM'?(stamp?T('免費領走'):T('用 {cost} 點兌換',{cost})):state==='NOT_ENOUGH'?T('還差 {n} 點',{n:cost-balance}):
-      state==='PENDING'?T('兌換處理中…'):state==='FAILED'?T('結果待確認'):state==='AUTH_REQUIRED'?T('需要登入'):state==='WAITING'?T(ctx.storageBlocked?'結果待確認':ctx.loadState==='FAILED'?'讀取失敗':'讀取中…'):T('暫時無法兌換');
-    const costLine=(balance,cost)=>T(item?'目前 {balance} 點，這款要 {cost} 點。':'目前 {balance} 點，這座要 {cost} 點。',{balance,cost});
+    const stamp=isStamp(scene),pass=isPass(scene),wish=isWish(scene),item=isItem(scene)||stamp,state=sceneState(ctx,scene),l=ctx.ledger,action=ctx.action,balance=l?.balance??null;
+    const pi=pass?l?.passItems?.[scene]:null,w=wish?l?.wish:null,until=pass?passUntil(pi):0;
+    // 許願的票數：這筆還在等結果就用送出去的那個（重試不能改票數），不然用視窗裡選的。
+    const votes=wish&&action?.scene===scene&&OPEN.has(action.phase)&&action.votes?action.votes:wishVotes;
+    const cost=stamp?null:pass?pi?.points??null:wish?(w?w.votePoints*votes:null):item?itemPrice(scene):l?.nextCost??null;
+    const giveSet=stamp&&!!stampBook(ctx)?.find(x=>x.set.id===stampParts(scene)?.[0])?.gives;
+    const status=state==='UNLOCKED'?(pass?T('有效到 {date}',{date:fmtUntil(until)}):T(item?'已入庫':'已解鎖')):state==='CAN_REDEEM'?(stamp?T('免費領走'):wish?T('用 {cost} 點投 {n} 票',{cost,n:votes}):T('用 {cost} 點兌換',{cost})):state==='NOT_ENOUGH'?T('還差 {n} 點',{n:cost-balance}):
+      state==='PENDING'?T(wish?'投票處理中…':'兌換處理中…'):state==='FAILED'?T('結果待確認'):state==='AUTH_REQUIRED'?T('需要登入'):state==='WAITING'?T(ctx.storageBlocked?'結果待確認':ctx.loadState==='FAILED'?'讀取失敗':'讀取中…'):
+      state==='HAS_PASS'?T('已有通行證'):state==='MONTHLY_USED'?T('本月已換過'):state==='CLOSED'?(w?.from&&taipeiDay()<w.from?T('{day} 開跑',{day:fmtDay(w.from)}):T('已截止')):state==='OFF_SALE'?offSaleText(l?.sale[scene]):T('暫時無法兌換');
+    const costLine=(balance,cost)=>wish?T('目前 {balance} 點，{n} 票要 {cost} 點。',{balance,cost,n:votes}):T(pass?'目前 {balance} 點，換一張要 {cost} 點。':item?'目前 {balance} 點，這款要 {cost} 點。':'目前 {balance} 點，這座要 {cost} 點。',{balance,cost});
     const balanceLine=balance!=null&&cost!=null?costLine(balance,cost):null;
     const short=(have,need)=>have!=null&&need!=null&&need>have?T('還差 {n} 點',{n:need-have}):null;
     const V=(unlocked,message,button,text,enabled)=>({unlocked,status,message,button,text,enabled});
     const byState=message=>{
       switch(state){
-        case 'UNLOCKED':return item?V(true,message??T('這款車已經入庫。'),'',null,false):V(true,message??T('這座場景已經解鎖。'),'VIEW',T('看場景'),true);
-        case 'CAN_REDEEM':return stamp?V(false,message??T('蓋滿這組的獎勵：不扣點數，一組只能領一款。'),'REDEEM',T('免費領走'),true):V(false,message??balanceLine,'REDEEM',T('用 {cost} 點兌換',{cost}),true);
+        case 'UNLOCKED':return pass?V(true,message??T('7 天島民證有效到 {date}，到期後才能再換。',{date:fmtUntil(until)}),'',null,false):item?V(true,message??T('這款車已經入庫。'),'',null,false):V(true,message??T('這座場景已經解鎖。'),'VIEW',T('看場景'),true);
+        case 'CAN_REDEEM':return stamp?V(false,message??T(giveSet?'蓋滿這組的獎勵：不扣點數，一組只能領一次。':'蓋滿這組的獎勵：不扣點數，一組只能領一款。'),'REDEEM',T('免費領走'),true):
+          V(false,message??balanceLine,'REDEEM',wish?T('用 {cost} 點投 {n} 票',{cost,n:votes}):T('用 {cost} 點兌換',{cost}),true);
         case 'NOT_ENOUGH':return V(false,message??balanceLine,'REDEEM',short(balance,cost),false);
-        case 'AUTH_REQUIRED':return V(false,message??T('需要登入才能兌換。'),'',null,false);
+        case 'AUTH_REQUIRED':return V(false,message??T(wish?'需要登入才能投票。':'需要登入才能兌換。'),'',null,false);
         case 'WAITING':return ctx.loadState==='FAILED'?V(false,message??T('讀取失敗，請稍後再試。'),'RELOAD',T('重新讀取'),true):V(false,message??T('讀取中…'),'',null,false);
+        case 'HAS_PASS':return V(false,message??T('你已經有通行證，不用換島民證。'),'',null,false);
+        case 'MONTHLY_USED':return V(false,message??T('這個月已經換過了（每月 {n} 次），下個月 1 日起可以再換。',{n:pi.perMonth}),'',null,false);
+        case 'CLOSED':return V(false,message??(w?.from&&taipeiDay()<w.from?T('{day} 開始投票。',{day:fmtDay(w.from)}):T('這一期投票已經截止。')),'',null,false);
+        case 'OFF_SALE':{const sv=l?.sale[scene];return V(false,message??(sv?.from&&taipeiDay()<sv.from?T('{day} 開賣，開賣期間外不能兌換。',{day:fmtDay(sv.from)}):T('開賣期間已經結束。已經換到的會一直保留。')),'',null,false);}
         // 領獎勵車：伺服器說領過了、還沒蓋滿之後重讀，這組就不能領了（UNAVAILABLE），把伺服器的原因留著。
-        default:return V(false,(stamp?message:null)??T('暫時無法兌換。'),'',null,false);
+        default:return V(false,(stamp||pass||wish?message:null)??T('暫時無法兌換。'),'',null,false);
       }
     };
     const a=action?.scene===scene&&!(TERMINAL.has(action.phase)&&action.requestId===redeemAck)?action:null;
-    if(!a)return action&&action.scene!==scene&&OPEN.has(action.phase)&&state!=='UNLOCKED'?V(false,T(isItem(action.scene)||isStamp(action.scene)?'另一款車的兌換還沒確認，請先處理那一款。':'另一座場景的兌換還沒確認，請先處理那一座。'),'',null,false):byState(null);
+    if(!a)return action&&action.scene!==scene&&OPEN.has(action.phase)&&state!=='UNLOCKED'?V(false,T(isPass(action.scene)||isWish(action.scene)?'另一筆兌換還沒確認，請先處理那一筆。':isItem(action.scene)||isStamp(action.scene)?'另一款車的兌換還沒確認，請先處理那一款。':'另一座場景的兌換還沒確認，請先處理那一座。'),'',null,false):byState(null);
     switch(a.phase){
-      case 'PENDING':return V(false,T('兌換處理中…'),'',T('兌換處理中…'),false);
-      case 'RETRYABLE_FAILURE':return V(false,T(a.error==='bounty_paused'?'懸賞暫停中，兌換結果還沒確認。稍後重試，不會重複扣。':'還沒確認兌換結果。重試會沿用同一筆兌換，不會重複扣。'),'RETRY',T('重試'),true);
-      case 'AUTH_REQUIRED':return V(false,T('需要登入才能兌換。'),'',null,false);
+      case 'PENDING':return V(false,T(wish?'投票處理中…':'兌換處理中…'),'',T(wish?'投票處理中…':'兌換處理中…'),false);
+      case 'RETRYABLE_FAILURE':return V(false,a.error==='bounty_paused'?T('懸賞暫停中，兌換結果還沒確認。稍後重試，不會重複扣。'):a.error==='grant_pending'?T('點數已經扣了，通行證還在開通。按重試會接著開通，開不成會退點。'):
+        a.error==='entitlement_unavailable'?T('暫時查不到通行證狀態，這次沒有扣點。請稍後重試。'):T(wish?'還沒確認投票結果。重試會沿用同一筆，不會重複扣。':'還沒確認兌換結果。重試會沿用同一筆兌換，不會重複扣。'),'RETRY',T('重試'),true);
+      case 'AUTH_REQUIRED':return V(false,T(wish?'需要登入才能投票。':'需要登入才能兌換。'),'',null,false);
       case 'STORAGE_FAILURE':return V(false,T('這台裝置的儲存寫入失敗，兌換結果還沒確認。'),'RETRY_STORAGE',T('重試儲存'),true);
-      case 'SUCCEEDED':if(stamp)return byState(T('已入庫！這次沒有扣點數。'));return byState(a.cost!=null&&a.balance!=null?T(item?'已入庫！用了 {cost} 點，還剩 {balance} 點。':'已解鎖！用了 {cost} 點，還剩 {balance} 點。',{cost:a.cost,balance:a.balance}):T(item?'這款車已經入庫。':'這座場景已經解鎖。'));
+      case 'SUCCEEDED':
+        if(stamp)return byState(T('已入庫！這次沒有扣點數。'));
+        if(pass)return byState(T('換到了！島民證有效到 {date}，用了 {cost} 點，還剩 {balance} 點。',{date:fmtUntil(a.until),cost:a.cost,balance:a.balance}));
+        if(wish)return byState(T('投了 {n} 票給「{name}」，用了 {cost} 點，還剩 {balance} 點。',{n:a.votes,name:wishName(wishParts(scene)[1]),cost:a.cost,balance:a.balance}));
+        return byState(a.cost!=null&&a.balance!=null?T(item?'已入庫！用了 {cost} 點，還剩 {balance} 點。':'已解鎖！用了 {cost} 點，還剩 {balance} 點。',{cost:a.cost,balance:a.balance}):T(item?'這款車已經入庫。':'這座場景已經解鎖。'));
       case 'ALREADY':if(stamp)return byState(T('這組的獎勵之前就領過了，一組只能領一次。'));return byState(T(item?'這款車之前就換過了，這次沒有扣除。':'這座場景之前就解鎖了，這次沒有扣除。'));
       case 'NOT_ENOUGH':{
         const line=a.balance!=null&&a.cost!=null?costLine(a.balance,a.cost):balanceLine;
         return state==='CAN_REDEEM'?byState(line):V(false,line,'REDEEM',short(a.balance,a.cost)??short(balance,cost),false);
       }
       case 'CONFLICT_REFRESH':return V(false,T('點數剛有變動，正在重新讀取…'),'',null,false);
-      case 'CONFLICT_READY':return byState(T('已讀到最新點數，確認後再按一次兌換。'));
-      default:return byState(T(stamp&&a.error==='already'?'你已經有這款車了，換一款吧。':stamp&&a.error==='incomplete'?'這組還沒蓋滿，還不能領。':'兌換沒有完成。'));
+      case 'CONFLICT_READY':return byState(T(wish?'已讀到最新點數，確認後再按一次投票。':'已讀到最新點數，確認後再按一次兌換。'));
+      default:{
+        const e=a.error;
+        // 伺服器有結論、沒有扣點（或已退點）的那幾種，照原因講；其餘同以前。
+        const m=e==='pass_active'?T('你已經有通行證，不用換島民證。這次沒有扣點。'):e==='promo_active'?T('上一張島民證還沒到期，到期後才能再換。這次沒有扣點。'):
+          e==='monthly_used'?T('這個月已經換過了，下個月 1 日起可以再換。這次沒有扣點。'):e==='grant_failed'?T('通行證沒有開通成功，點數已經退回。可以再按一次。'):
+          e==='wish_closed'?T('這一期不在投票期間。這次沒有扣點。'):e==='not_on_sale'?T('不在開賣期間，這次沒有扣點。'):e==='stamp_required'?T('要先蓋到指定的章才能兌換。這次沒有扣點。'):
+          stamp&&e==='already'?T(giveSet?'你已經有這款車了。':'你已經有這款車了，換一款吧。'):stamp&&e==='incomplete'?T('這組還沒蓋滿，還不能領。'):T(wish?'投票沒有完成。':'兌換沒有完成。');
+        return byState(m);
+      }
     }
   }
   // 關了頁面又回來、上次送出的還沒確認：那一座顯示「結果待確認」＋重試，沿用同一個 requestId（同 App 重開時的 pending）。
   function restorePending(){
     const w=host.wallet,uid=demo?'':w?.uid();if(!uid||redeemAction?.uid===uid)return;
-    const p=w.pending.get(),ok=p&&p.uid===uid&&typeof p.scene==='string'&&typeof p.requestId==='string';
-    redeemAction=ok?{uid,scene:p.scene,requestId:p.requestId,phase:'RETRYABLE_FAILURE',error:'network_failed'}:null;redeemStored=!!ok;
+    const p=w.pending.get(),ok=p&&p.uid===uid&&typeof p.scene==='string'&&typeof p.requestId==='string'&&(!isWish(p.scene)||whole(p.votes)&&p.votes>0);
+    redeemAction=ok?{...pendingOf(p),phase:'RETRYABLE_FAILURE',error:'network_failed'}:null;redeemStored=!!ok;
   }
   function reloadWallet(){
     const w=host.wallet;if(!w?.uid())return;
@@ -632,10 +731,16 @@
     const ids=b.items.map(x=>x&&x.item),st=stampsOf(b);
     return ids.includes(item)&&new Set(ids).size===ids.length&&!!st&&st.claimed.includes(set);
   }
+  // 存進 pending 的那幾欄：{uid,scene,requestId}，許願多一個 votes（重試要送同樣的票數，不然伺服器回 conflict）。
+  const pendingOf=a=>({uid:a.uid,scene:a.scene,requestId:a.requestId,...(isWish(a.scene)?{votes:a.votes}:{})});
+  // 島民證的 200：ok、是這一項、數字是 ≥0 整數、until 是將來的時間。
+  function passOk(b,item){return !!b&&b.ok===true&&b.item===item&&whole(b.cost)&&whole(b.balance)&&Number.isFinite(b.until)&&b.until>0;}
+  // 許願的 200：ok、是這一期這個候選這個票數、數字是 ≥0 整數、wish 形狀對。
+  function wishOk(b,[round,cand],votes){return !!b&&b.ok===true&&b.round===round&&b.cand===cand&&b.votes===votes&&whole(b.cost)&&whole(b.balance)&&!!wishOf(b)&&b.wish.round===round;}
   function beginRedeem(ctx,scene){
     if(ctx.action&&OPEN.has(ctx.action.phase))return;
     const id=crypto.randomUUID?crypto.randomUUID():[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');
-    const p={uid:ctx.uid,scene,requestId:id};
+    const p=pendingOf({uid:ctx.uid,scene,requestId:id,votes:wishVotes});
     // 先存再送：存不進去就不送（不然回應掉了就沒辦法用同一個 requestId 重試）。
     if(!host.wallet.pending.set(p)){redeemAction={...p,phase:'STORAGE_FAILURE'};redeemStored=false;renderWallet();return;}
     redeemStored=true;sendRedeem(p);
@@ -643,13 +748,26 @@
   // 每種回應怎麼處理照 App WalletController（規格 1.6）：結果沒確認（網路、逾時、429、5xx、回應壞掉）留著 pending 等使用者按重試；
   // 有結論的（成功、already、not_enough、conflict、其他 4xx）清掉 pending。
   async function sendRedeem(p){
-    const w=host.wallet,base={uid:p.uid,scene:p.scene,requestId:p.requestId};
+    const w=host.wallet,base=pendingOf(p);
     redeemAction={...base,phase:'PENDING'};renderWallet();
-    const item=isItem(p.scene),st=stampParts(p.scene),{status,body}=await (st?w.stampClaim(st[0],st[1],p.requestId):item?w.collect(p.scene,p.requestId):w.redeem(p.scene,p.requestId));
+    const item=isItem(p.scene),st=stampParts(p.scene),pass=isPass(p.scene),wp=wishParts(p.scene);
+    const {status,body}=await (wp?w.wishVote(wp[0],wp[1],p.votes,p.requestId):pass?w.passRedeem(p.scene,p.requestId):st?w.stampClaim(st[0],st[1],p.requestId):item?w.collect(p.scene,p.requestId):w.redeem(p.scene,p.requestId));
     if(redeemAction?.requestId!==p.requestId||w.uid()!==p.uid)return; // 回來時人換了，或這筆已經被取代
     const e=body&&typeof body==='object'?body.error:undefined,set=(phase,extra)=>{redeemAction={...base,phase,...extra};},done=()=>{w.pending.clear();redeemStored=false;};
+    // 7 天島民證（9.1）：200 換到（錢包先記上到期，重查通行證資格讓網站的通行證功能跟著開）；pass_active／promo_active／monthly_used／grant_failed（已退點）
+    // 都是沒扣點的結論，當失敗並重讀；grant_pending、entitlement_unavailable 是 503，落到下面「結果沒確認」用同一個 requestId 重試。
+    if(pass&&status===200&&passOk(body,p.scene)){set('SUCCEEDED',{cost:body.cost,balance:body.balance,until:body.until});done();
+      const l=w.ledger(),pi=l?.passItems?.[p.scene];w.patch({balance:body.balance,...(pi&&typeof pi==='object'?{passItems:{...l.passItems,[p.scene]:{...pi,last:{at:Date.now(),until:body.until,state:'granted'}}}}:{})});w.plusChanged?.();reloadWallet();}
+    else if(pass&&status===409&&['pass_active','promo_active','monthly_used','grant_failed'].includes(e)){set('FAILED',{error:e});done();if(e==='pass_active')w.plusChanged?.();reloadWallet();}
+    // 許願（9.4）：200 票記上了（錢包的 wish 換成回應那份）；wish_closed 當失敗並重讀。
+    else if(wp&&status===200&&wishOk(body,wp,p.votes)){set('SUCCEEDED',{cost:body.cost,balance:body.balance});done();w.patch({balance:body.balance,wish:body.wish});reloadWallet();}
+    else if(wp&&status===409&&e==='wish_closed'){set('FAILED',{error:e});done();reloadWallet();}
+    else if((pass||wp)&&status===409&&e==='not_enough'){set('NOT_ENOUGH',{cost:num(body.cost),balance:num(body.balance)});done();if(num(body.balance)!=null)w.patch({balance:num(body.balance)});}
+    else if((pass||wp)&&status===409&&e==='conflict'){set('CONFLICT_REFRESH');done();reloadWallet();}
+    // 開賣期間（9.3）：期間外、章不夠是沒扣點的結論。
+    else if(!pass&&!wp&&status===409&&(e==='not_on_sale'||e==='stamp_required')){set('FAILED',{error:e});done();reloadWallet();}
     // 領獎勵車（3.0.1）：200 換到；409 claimed＝這組領過了；409 already（已經有這款）、incomplete（還沒蓋滿）當失敗並重讀，畫面回到伺服器的狀態。
-    if(st&&status===200&&stampClaimOk(body,st)){set('SUCCEEDED',{cost:0,balance:null});done();w.patch({items:body.items,stamps:body.stamps});reloadWallet();}
+    else if(st&&status===200&&stampClaimOk(body,st)){set('SUCCEEDED',{cost:0,balance:null});done();w.patch({items:body.items,stamps:body.stamps});reloadWallet();}
     else if(st&&status===409&&e==='claimed'){set('ALREADY',{error:e});done();const l=w.ledger(),s=stampsOf(l);if(l&&s&&!s.claimed.includes(st[0]))w.patch({stamps:{...l.stamps,claimed:[...s.claimed,st[0]]}});reloadWallet();}
     else if(st&&status===409&&(e==='already'||e==='incomplete')){set('FAILED',{error:e});done();reloadWallet();}
     else if(st&&status===409&&e==='conflict'){set('CONFLICT_REFRESH');done();reloadWallet();}
@@ -673,7 +791,7 @@
     if(kind==='REDEEM')beginRedeem(ctx,redeemScene);
     else if(kind==='RETRY'&&a?.phase==='RETRYABLE_FAILURE')sendRedeem(a);
     // 存不進去那筆還沒送出：存成功就照原本的意思送出去（同一個 requestId）。
-    else if(kind==='RETRY_STORAGE'&&a?.phase==='STORAGE_FAILURE'){if(host.wallet.pending.set({uid:a.uid,scene:a.scene,requestId:a.requestId})){redeemStored=true;sendRedeem(a);}}
+    else if(kind==='RETRY_STORAGE'&&a?.phase==='STORAGE_FAILURE'){if(host.wallet.pending.set(pendingOf(a))){redeemStored=true;sendRedeem(a);}}
     else if(kind==='RELOAD')reloadWallet();
     else if(kind==='VIEW')goScene(redeemScene);
   }
@@ -689,10 +807,13 @@
       const slots=s.slots.map(x=>{const name=stampName(x.id),row=rows.find(r=>r.id===x.id),st=x.stamp;
         const lines=st?`<small>${esc(tr('{day} · {train} 次',{day:stampDay(st.day),train:st.train}))}</small><small class="g-st-n">${esc(T('搭過 {n} 次',{n:st.n}))}</small>`:`<small>${esc(tr('還沒搭過'))}</small>`;
         return `<div class="g-st-slot${st?' on':''}" data-stamp="${esc(x.id)}"><span class="g-st-img" aria-hidden="true">${row?`<img src="${esc(row.model.thumbnail)}" alt="" loading="lazy" width="320" height="200">`:''}</span><b>${esc(name)}</b>${lines}</div>`;}).join('');
-      const foot=missing.length?`<span>${esc(tr('還差{names}',{names:missing.join(sep)}))}</span>`:s.claimed?`<span class="g-st-claimed">${esc(tr('已領過獎勵車'))}</span>`:'';
+      const foot=missing.length?`<span>${esc(tr('還差{names}',{names:missing.join(sep)}))}</span>`:s.claimed?`<span class="g-st-claimed">${esc(s.gives?tr('已領走「{name}」',{name:itemName(s.set.item)}):tr('已領過獎勵車'))}</span>`:'';
       const choices=s.canClaim?stampChoices(ctx,s.set.id):[];
-      const claim=!s.canClaim?'':choices.length?`<p class="g-st-full">${esc(tr('蓋滿了！選一款兌換車，不扣點數。'))}</p><button class="g-st-pick" type="button" data-stamp-pick="${esc(s.set.id)}" aria-haspopup="dialog">${esc(tr('選一款車'))}</button>`:`<p class="g-st-full">${esc(tr('蓋滿了！開賣中的兌換車你都有了。'))}</p>`;
-      return `<div class="g-st-set" data-set="${esc(s.set.id)}"><div class="g-st-head"><b>${esc(stampRuleName(s.set.id))}</b><small>${esc(s.picks?T('蓋滿 {n} 個，送一款兌換車自選',{n:s.slots.length}):tr('只蓋章，不換車'))}</small></div>
+      // give 的組（9.2）：蓋滿送指定那一款，鈕直接開兌換視窗（免費領走）。
+      const claim=!s.canClaim?'':s.gives?(choices.length?`<p class="g-st-full">${esc(tr('蓋滿了！「{name}」送給你，不扣點數。',{name:itemName(s.set.item)}))}</p><button class="g-st-pick" type="button" data-stamp-give="${esc(`stamp:${s.set.id}:${s.set.item}`)}" aria-haspopup="dialog">${esc(tr('領走「{name}」',{name:itemName(s.set.item)}))}</button>`:`<p class="g-st-full">${esc(tr('蓋滿了！「{name}」你已經有了。',{name:itemName(s.set.item)}))}</p>`):
+        choices.length?`<p class="g-st-full">${esc(tr('蓋滿了！選一款兌換車，不扣點數。'))}</p><button class="g-st-pick" type="button" data-stamp-pick="${esc(s.set.id)}" aria-haspopup="dialog">${esc(tr('選一款車'))}</button>`:`<p class="g-st-full">${esc(tr('蓋滿了！開賣中的兌換車你都有了。'))}</p>`;
+      const head=s.gives?T('蓋滿 {n} 個，送「{name}」',{n:s.slots.length,name:itemName(s.set.item)}):s.picks?T('蓋滿 {n} 個，送一款兌換車自選',{n:s.slots.length}):tr('只蓋章，不換車');
+      return `<div class="g-st-set" data-set="${esc(s.set.id)}"><div class="g-st-head"><b>${esc(stampRuleName(s.set.id))}</b><small>${esc(head)}</small></div>
         <div class="g-st-grid">${slots}</div><div class="g-st-foot"><strong>${esc(`${nf(s.stamped)} / ${nf(s.slots.length)}`)}</strong>${foot}</div>${claim}</div>`;
     }).join('');
     if(html!==stampsHtml){stampsHtml=html;$('.g-stamps-sets').innerHTML=html;}
@@ -725,8 +846,42 @@
     const set=pickSet,opener=pickOpener;if(!set||!STAMP_SET_RE.test(set))return;
     closePick(true);pickOpener=null;openRedeem(`stamp:${set}:${item}`,opener);
   }
+  // 許願票數：1～maxVotes；typing＝正在輸入框打字（不改寫輸入框，只更新金額與按鈕）。
+  function setWishVotes(n,typing=false){
+    const max=walletCtx()?.ledger?.wish?.maxVotes||1;wishVotes=Math.max(1,Math.min(max,Math.round(n)||1));
+    if(!typing)$('.g-redeem-n').value=String(wishVotes);
+    if(redeemScene)showRedeem();
+  }
+  // 7 天島民證與島民許願（契約 v3 第 9 節）：錢包有那一欄才出那一張卡；點卡上的鈕開同一個兌換視窗確認。
+  // HTML 沒變就不重建（同印章簿：host 每次重畫都會 refresh，重建會把鈕的焦點弄丟）。
+  let perksHtml='';
+  function showPerks(){
+    const box=$('.g-perks'),ctx=walletCtx(),l=ctx?.ledger,passes=l?Object.entries(l.passItems):[],w=l?.wish||null;
+    box.hidden=!passes.length&&!w;if(box.hidden){perksHtml='';return;}
+    const pass=passes.map(([id,p])=>{
+      const v=redeemView(ctx,id),can=sceneState(ctx,id)==='CAN_REDEEM';
+      return `<div class="g-pk-card"><div class="g-st-head"><b>${esc(tr('7 天島民證'))}</b><small>${esc(T('用 {points} 點換 {days} 天通行證功能，每月最多換 {n} 次。',{points:p.points,days:p.days,n:p.perMonth}))}</small></div>
+        <div class="g-pk-row"><span class="g-pk-status${v.unlocked?' on':''}">${esc(v.status)}</span><button class="${can?'g-st-pick':'g-pk-more'}" type="button" data-perk="${esc(id)}" aria-haspopup="dialog">${esc(can?tr('兌換'):tr('查看'))}</button></div></div>`;}).join('');
+    let wish='';
+    if(w){
+      const notYet=!w.open&&w.from&&taipeiDay()<w.from;
+      const when=w.open?(w.to?T('投票中，{day} 截止',{day:fmtDay(w.to)}):T('投票中')):notYet?T('{day} 開跑',{day:fmtDay(w.from)}):T('已截止');
+      const top=Math.max(0,...w.cands.map(x=>x.votes));
+      const list=w.cands.map(c=>{
+        const id=`wish:${w.round}:${c.id}`,won=w.winner===c.id;
+        const note=won?(w.launch?T('得票最高，{day} 上架',{day:fmtDay(w.launch)}):T('得票最高')):T('{n} 票',{n:c.votes});
+        const bar=top>0?Math.round(c.votes/top*100):0;
+        return `<div class="g-pk-cand${won?' won':''}"><div class="g-pk-cand-top"><b>${esc(wishName(c.id))}</b><small>${esc(note)}${c.mine?esc(' · '+T('你投了 {n} 票',{n:c.mine})):''}</small></div>
+          <span class="g-pk-bar" aria-hidden="true"><i style="width:${bar}%"></i></span>${w.open?`<button class="g-pk-more" type="button" data-perk="${esc(id)}" aria-haspopup="dialog">${esc(tr('投票'))}</button>`:''}</div>`;}).join('');
+      wish=`<div class="g-pk-card"><div class="g-st-head"><b>${esc(wishName(w.round))}</b><small>${esc(when)}</small></div>
+        <p class="g-pk-note">${esc(T('一票 {points} 點，可以投很多票。得票最高的做成兌換品，投給它的人上架時直接拿到；沒選上的票留到下一期。',{points:w.votePoints}))}</p>
+        <div class="g-pk-list">${list}</div>${w.mine?`<p class="g-pk-note">${esc(T('你這一期一共投了 {n} 票。',{n:w.mine}))}</p>`:''}</div>`;
+    }
+    const html=pass+'|'+wish;
+    if(html!==perksHtml){perksHtml=html;$('.g-pk-pass').innerHTML=pass;$('.g-pk-wish').innerHTML=wish;}
+  }
   function showScenes(){
-    restorePending();showStamps();
+    restorePending();showStamps();showPerks();
     const box=$('.g-scenes'),ctx=walletCtx();
     box.hidden=!ctx||!ctx.scenes.length;
     if(box.hidden){if(redeemScene)closeRedeem();return;}
@@ -747,8 +902,20 @@
   function showRedeem(){
     const ctx=walletCtx();if(!ctx){closeRedeem();return;}
     const v=redeemView(ctx,redeemScene);
-    const sp=stampParts(redeemScene);
-    if(sp){const row=rows.find(r=>r.rule.id===sp[1]),name=row?tr(row.model.name):'';
+    const sp=stampParts(redeemScene),wp=wishParts(redeemScene),pi=isPass(redeemScene)?ctx.ledger?.passItems?.[redeemScene]:null,w=wp?ctx.ledger?.wish:null;
+    // 錢包重讀後那一欄不見了（規則檔關掉功能）：關視窗，不要掉到下面場景那一支。
+    if((isPass(redeemScene)&&!pi)||(isWish(redeemScene)&&!w)){closeRedeem();return;}
+    const votesBox=$('.g-redeem-votes');votesBox.hidden=!wp||!w?.open||v.unlocked;
+    if(pi){$('.g-redeem h2').textContent=tr('7 天島民證');
+      $('.g-redeem-desc').textContent=T('用 {points} 點換 {days} 天通行證功能，每月最多換 {n} 次。不送每月點數，錄程也沒有加成。',{points:pi.points,days:pi.days,n:pi.perMonth});}
+    else if(wp){$('.g-redeem h2').textContent=tr('投給「{name}」',{name:wishName(wp[1])});
+      const c=w?.cands.find(x=>x.id===wp[1]);
+      $('.g-redeem-desc').textContent=(w?T('一票 {points} 點，可以投很多票。得票最高的做成兌換品，投給它的人上架時直接拿到；沒選上的票留到下一期。',{points:w.votePoints}):'')+(c?' '+T('目前 {votes} 票，你投了 {n} 票。',{votes:c.votes,n:c.mine}):'');
+      // 這筆還在等結果：票數鎖在送出去的那個。
+      const a=ctx.action,locked=a?.scene===redeemScene&&OPEN.has(a.phase),input=$('.g-redeem-n');
+      input.max=String(w?.maxVotes||1);for(const el of votesBox.querySelectorAll('button,input'))el.disabled=locked;
+      const shown=String(locked&&a.votes?a.votes:wishVotes);if(input.value!==shown&&document.activeElement!==input)input.value=shown;}
+    else if(sp){const row=rows.find(r=>r.rule.id===sp[1]),name=row?tr(row.model.name):itemName(sp[1]);
       $('.g-redeem h2').textContent=v.unlocked?name:tr('領走「{name}」',{name});
       $('.g-redeem-desc').textContent=tr('蓋滿印章簿這一組的獎勵：不扣點數，換到就永久收進車庫。');}
     else if(isItem(redeemScene)){const row=rows.find(r=>r.rule.id===redeemScene),name=row?tr(row.model.name):'';
@@ -768,6 +935,7 @@
   function renderWallet(){if(dialog?.open){showScenes();showControls();}}
   function openRedeem(scene,opener){
     if(!scene)return;
+    if(isWish(scene)&&scene!==redeemScene)wishVotes=1;
     setFullscreen(false);redeemScene=scene;redeemOpener=opener;
     $('.g-top').inert=$('.g-main').inert=$('.g-sf').inert=true;$('.g-redeem').hidden=false;showRedeem();
     $('.g-redeem-card').focus({preventScroll:true});
@@ -844,7 +1012,7 @@
     showGrid();
   }
   function build() {
-    setFullscreen(false);data();resize?.disconnect();visibility?.disconnect();for(const g of gestures)g.stop();gestures=[];inView=true;gridKey='';redeemScene='';redeemOpener=null;aboutOpen=false;aboutOpener=null;pickSet='';pickOpener=null;stampsHtml='';
+    setFullscreen(false);data();resize?.disconnect();visibility?.disconnect();for(const g of gestures)g.stop();gestures=[];inView=true;gridKey='';redeemScene='';redeemOpener=null;aboutOpen=false;aboutOpener=null;pickSet='';pickOpener=null;stampsHtml='';perksHtml='';wishVotes=1;
     // 換語言重建時場景頁一起關掉，回到點之前那一格。
     if(frameBack){mode=frameBack;frameBack='';frameScene='';period=pickedPeriod();resetView();keepFrameCar();}
     dialog.classList.remove('g-sf-open');
@@ -857,7 +1025,8 @@
       <button class="mt-g-depot" type="button" data-mt-g="depot" hidden><span><b>${esc(tr('軌島機務段'))}</b><small>${esc(tr('六股車隊：排班、看車、親手發車'))}</small></span><i aria-hidden="true">›</i></button>
       <div class="g-demo" hidden><span>${esc(tr('展示模式・不計入收藏'))}</span><button class="g-demo-off"></button></div>
       <section class="g-scenes" hidden aria-labelledby="gScenesTitle"><div class="g-scenes-bar"><h2 id="gScenesTitle">${esc(tr('車庫場景'))}</h2><span class="g-scenes-head"></span></div><div class="g-scenes-acct"></div><div class="g-scenes-list"></div></section>
-      <section class="g-stamps" hidden aria-labelledby="gStampsTitle" data-i18n-skip><h2 id="gStampsTitle">${esc(tr('印章簿'))}</h2><p class="g-stamps-note">${esc(tr('懸賞錄程判定合格的每一趟，照班表的車種蓋一個章。'))}</p><div class="g-stamps-sets"></div></section>
+      <section class="g-perks" hidden aria-label="${esc(tr('島民證與島民許願'))}" data-i18n-skip><div class="g-pk-pass"></div><div class="g-pk-wish"></div></section>
+      <section class="g-stamps" hidden aria-labelledby="gStampsTitle" data-i18n-skip><h2 id="gStampsTitle">${esc(tr('印章簿'))}</h2><p class="g-stamps-note">${esc(tr('懸賞錄程判定合格的每一趟，照班表的車種蓋一個章；經過有路線章的支線，那條線也各蓋一個。'))}</p><div class="g-stamps-sets"></div></section>
       <div class="g-filters"><div class="g-tabs">${[['all','全部車款'],['owned','已入庫'],['pending','待收集']].map(([id,text])=>`<button data-filter="${id}" aria-pressed="${filter===id}">${esc(tr(text))}</button>`).join('')}</div>
       <label class="g-picker"><span>${esc(tr('選擇車款'))}</span><select class="g-model-select"></select></label></div>
       <div class="g-empty" hidden><p class="g-empty-text"></p><button class="g-reset">${esc(tr('查看所有車款'))}</button><button class="g-demo-start">${esc(tr('看看展示車庫'))}</button></div>
@@ -875,7 +1044,7 @@
       <div class="g-sf-tools"><div class="g-sf-seg" role="group" aria-label="${esc(tr('時間'))}">${FRAME_PERIODS.map(p=>`<button data-sf-period="${p}" type="button"></button>`).join('')}</div>
       <div class="g-sf-icons" role="group" aria-label="${esc(tr('列車與視角控制'))}"><button class="g-sf-play g-sf-icon" type="button"></button><button class="g-sf-out g-sf-icon" type="button" aria-label="${esc(tr('縮小場景'))}">−</button><button class="g-sf-in g-sf-icon" type="button" aria-label="${esc(tr('放大場景'))}">＋</button><button class="g-sf-reset g-sf-icon" type="button" aria-label="${esc(tr('重設視角'))}">⌂</button></div></div>
       <p class="g-sf-caption"></p></div></section>
-      <div class="g-redeem" hidden><div class="g-redeem-card" role="dialog" aria-modal="true" aria-labelledby="gRedeemTitle" tabindex="-1"><h2 id="gRedeemTitle"></h2><p class="g-redeem-intro" hidden></p><p class="g-redeem-desc"></p><div class="g-redeem-acct"></div><p class="g-redeem-msg" role="status"></p><button class="g-redeem-go" type="button"></button><button class="g-redeem-close" type="button">${esc(tr('關閉'))}</button></div></div>
+      <div class="g-redeem" hidden><div class="g-redeem-card" role="dialog" aria-modal="true" aria-labelledby="gRedeemTitle" tabindex="-1"><h2 id="gRedeemTitle"></h2><p class="g-redeem-intro" hidden></p><p class="g-redeem-desc"></p><div class="g-redeem-acct"></div><div class="g-redeem-votes" hidden><span>${esc(tr('票數'))}</span><button type="button" data-votes="-1" aria-label="${esc(tr('少一票'))}">−</button><input class="g-redeem-n" type="number" inputmode="numeric" min="1" step="1" aria-label="${esc(tr('票數'))}"><button type="button" data-votes="1" aria-label="${esc(tr('多一票'))}">＋</button></div><p class="g-redeem-msg" role="status"></p><button class="g-redeem-go" type="button"></button><button class="g-redeem-close" type="button">${esc(tr('關閉'))}</button></div></div>
       <div class="g-pick" hidden><div class="g-pick-card" role="dialog" aria-modal="true" aria-labelledby="gPickTitle" tabindex="-1"><h2 id="gPickTitle">${esc(tr('選一款車'))}</h2><p class="g-pick-desc"></p><div class="g-pick-list"></div><button class="g-pick-close" type="button">${esc(tr('關閉'))}</button></div></div>
       <div class="g-about" hidden><div class="g-about-card" role="dialog" aria-modal="true" aria-labelledby="gAboutTitle" tabindex="-1"><h2 id="gAboutTitle"></h2><p class="g-about-text"></p><button class="g-about-close" type="button">${esc(tr('關閉'))}</button></div></div>`;
 
@@ -913,7 +1082,12 @@
     $('.g-redeem').onclick=e=>{if(e.target===e.currentTarget)closeRedeem();};
     $('.g-sf-about').onclick=e=>openAbout(e.currentTarget);$('.g-about-close').onclick=closeAbout;
     $('.g-about').onclick=e=>{if(e.target===e.currentTarget)closeAbout();};
-    $('.g-stamps').onclick=e=>{const b=e.target.closest('[data-stamp-pick]');if(b)openPick(b.dataset.stampPick,b);};
+    $('.g-stamps').onclick=e=>{const b=e.target.closest('[data-stamp-pick]');if(b)openPick(b.dataset.stampPick,b);const g=e.target.closest('[data-stamp-give]');if(g)openRedeem(g.dataset.stampGive,g);};
+    $('.g-perks').onclick=e=>{const b=e.target.closest('[data-perk]');if(b)openRedeem(b.dataset.perk,b);};
+    // 許願票數：−／＋ 與直接輸入，夾在 1～maxVotes。
+    $('.g-redeem-votes').onclick=e=>{const b=e.target.closest('[data-votes]');if(b)setWishVotes(wishVotes+Number(b.dataset.votes));};
+    $('.g-redeem-n').oninput=e=>{const n=parseInt(e.currentTarget.value,10);if(Number.isInteger(n))setWishVotes(n,true);};
+    $('.g-redeem-n').onchange=e=>setWishVotes(parseInt(e.currentTarget.value,10)||1);
     $('.g-pick-list').onclick=e=>{const b=e.target.closest('[data-item]');if(b)choosePick(b.dataset.item);};
     $('.g-pick-close').onclick=()=>closePick();$('.g-pick').onclick=e=>{if(e.target===e.currentTarget)closePick();};
     $('.g-fs').onclick=()=>setFullscreen(!fs);

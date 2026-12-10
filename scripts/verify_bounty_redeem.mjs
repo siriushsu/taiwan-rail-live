@@ -37,6 +37,8 @@ globalThis.fetch = async (u) => { outbound.push(String(u)); throw new Error('off
 const RULES = JSON.parse(readFileSync('data/bounty_rules.json', 'utf8'));
 // 集章（chips.stamps，2026-11-19）在 verify_bounty_stamps.mjs 驗；這裡驗場景兌換與錢包其餘欄位，所以拿掉 stamps，錢包形狀照舊。
 delete RULES.chips.stamps;
+// 兌換品加強（2026-12-08，契約 9.x：島民證、開賣期間、許願）在 verify_bounty_redeem2.mjs 驗；這裡一樣拿掉，錢包形狀照舊。
+delete RULES.chips.passItems; delete RULES.chips.sale; delete RULES.chips.wish;
 const SCN = RULES.chips.scenes;           // 場景清單（讀規則檔，不寫字面）
 const R = [];
 const ok = (n, p, msg = '') => { R.push({ n, p }); console.log(`${p ? '  ok ' : 'FAIL '} ${n}${msg ? ' — ' + msg : ''}`); };

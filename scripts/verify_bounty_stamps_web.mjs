@@ -123,7 +123,7 @@ try {
     const s = await newSession(chromiumBr);
     await boot(s); await openGarage(s);
     const b = await bookShown(s.page);
-    ok('SW1a 印章簿出現：標題、說明、兩組照規則檔順序（組名讀 names.zh）', !!b && b.title === '印章簿' && b.note === '懸賞錄程判定合格的每一趟，照班表的車種蓋一個章。'
+    ok('SW1a 印章簿出現：標題、說明、兩組照規則檔順序（組名讀 names.zh）', !!b && b.title === '印章簿' && b.note === '懸賞錄程判定合格的每一趟，照班表的車種蓋一個章；經過有路線章的支線，那條線也各蓋一個。'
       && b.sets.map(x => x.id).join() === SETS.map(x => x.id).join() && b.sets.every(x => x.name === NAMES[x.id].zh), JSON.stringify(b?.sets.map(x => [x.id, x.name])));
     const tc4 = b?.sets.find(x => x.id === 'tc4'), daily = b?.sets.find(x => x.id === 'daily');
     ok('SW1b 台鐵自強四款：四格照規則檔順序全蓋，EMU3000 那格寫「10/02 · 123 次」「搭過 3 次」；底列「4 / 4」、「蓋滿了！選一款兌換車…」、有「選一款車」',

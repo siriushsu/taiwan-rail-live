@@ -2074,7 +2074,7 @@
   /* fs 時 header 整塊藏掉:桌面 fs 本來就被 fixed stage 蓋住看不見,手機 fs 殼牌/頁籤已遷地圖頂浮動列;
      display:none 順便解決「可聚焦但不可見」的 a11y 問題(renderSystemsBar 對 display:none 容器 innerHTML 重建無副作用) */
   body.fs header { display: none; }
-  body.fs .stage {
+  body.hop-on .stage, body.fs .stage {
     position: fixed; inset: 0; z-index: 1000;
     height: 100vh; height: 100dvh; max-height: none; min-height: 0; /* iOS Safari 有網址列時 100vh>可視視口→貼底 absolute 面板沉到 tab bar 後;dvh 追視覺視口(舊瀏覽器退回 100vh) */
     border: 0; border-radius: 0;
@@ -2082,9 +2082,14 @@
   /* fs 的 stage 滿版蓋到瀏海(沉浸式刻意),但退出鈕要讓位動態島 */
   body.fs #fsFab { top: calc(12px + var(--sa-t)); }
   /* 隨機挑車的下一站牌是主動操作後的短暫提示：全畫面置中，避開左側跟車卡與其收合鈕。
-     一般到站牌維持原錨點；手機／橫式後段若有更精細的露出地圖中線，會依既有規則再覆寫。 */
+     手機／橫式後段若有更精細的露出地圖中線，會依既有規則再覆寫。 */
   body.fs .dwell-plate.dp-next { left: 50%; right: auto; transform: translateX(-50%) translateY(-5px); }
   body.fs .dwell-plate.dp-next.show { transform: translateX(-50%); }
+  /* 桌面的一般到站牌也置中(全畫面與一般版面都是)。左上角原錨點(top 64、left 12)正好落在左下跟車卡
+     往上長的範圍裡:卡的上限是離頂 74px,全畫面併進列車資訊後幾乎一定長滿,一般版面矮視窗也會長到;
+     卡的層級較高,站名牌整張被蓋住,只露出上緣一條框。手機殼(含觸控平板)各自有置中規則,不套這條。 */
+  body:not(.mobile-shell) .dwell-plate { left: 50%; right: auto; transform: translateX(-50%) translateY(-5px); }
+  body:not(.mobile-shell) .dwell-plate.show { transform: translateX(-50%); }
   /* 全畫面跟隨:資訊卡塞進左下跟隨面板,合併成一張可收放的卡(placeTrainCard 搬 DOM) */
   body.fs .follow-panel { width: calc(300px * var(--ui)); max-height: calc(100vh - 160px); max-height: calc(100dvh - 160px); }
   /* 膠囊(§04c 的收合態,現在也是設計 1a 的 collapsed):觸控目標補到 44(設計對照表 44/52/60)。
@@ -5339,7 +5344,7 @@
   #hop.iris .hop-st {
     -webkit-mask-image: radial-gradient(circle at 50% 54%, transparent calc(var(--hop-r) - 9%), #000 var(--hop-r));
     mask-image: radial-gradient(circle at 50% 54%, transparent calc(var(--hop-r) - 9%), #000 var(--hop-r));
-    animation: hop-iris 1.5s cubic-bezier(.55,0,.25,1) forwards;
+    animation: hop-iris 1.5s cubic-bezier(.4,.22,.25,1) forwards;
   }
   @keyframes hop-iris { from { --hop-r: 0%; } to { --hop-r: 112%; } }
 </style>
@@ -5482,17 +5487,21 @@
     localStorage.setItem('ri-home-opening-last', R.scene.id);
 
     var el = function (tag, cls) { var e = document.createElement(tag); if (cls) e.className = cls; return e; };
-    R.video = function (s) { // 一景＝海報當底＋影片；只在要播那一景時才建，所以只下載抽到的那一段
+    R.releaseVideo = function (v) {
+      if (!v.hasAttribute('src')) return;
+      try { v.pause(); v.removeAttribute('src'); v.removeAttribute('poster'); v.load(); } catch (e) {}
+    };
+    R.video = function (s, playNow) { // 一景＝海報當底＋影片；只在要播那一景時才建，所以只下載抽到的那一段
       var sc = el('div', 'hop-sc'), v = el('video');
       sc.style.backgroundImage = 'url(./assets/opening/' + s.id + '.jpg)';
-      v.muted = v.defaultMuted = true; v.playsInline = true; v.autoplay = true; v.preload = 'auto';
+      v.muted = v.defaultMuted = true; v.playsInline = true; v.autoplay = playNow; v.preload = 'auto';
       v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true');
       v.poster = './assets/opening/' + s.id + '.jpg'; v.src = './assets/opening/' + s.id + '.mp4';
       if (R.pool.length < 2) v.loop = true;
       sc.appendChild(v); return sc;
     };
     var root = R.root = el('div'); root.id = 'hop';
-    var st = el('div', 'hop-st'), sc = R.video(R.scene); sc.classList.add('on');
+    var st = el('div', 'hop-st'), sc = R.video(R.scene, true); sc.classList.add('on');
     st.appendChild(sc); st.appendChild(el('div', 'hop-scrim'));
     root.appendChild(st); root.appendChild(el('div', 'hop-prog'));
     // 檔尾主程式還沒接手前就按鍵或點擊：記下來，接手後當作「要進入」
@@ -5503,7 +5512,7 @@
     R.run = true;
     setTimeout(function () { // 保險：主程式沒接手（例如腳本出錯），20 秒後收掉序幕、照常進地圖
       if (R.main || !root.parentNode) return;
-      R.done = true; root.remove(); document.body.classList.remove('hop-on');
+      R.done = true; root.querySelectorAll('video').forEach(R.releaseVideo); root.remove(); root.replaceChildren(); R.root = null; document.body.classList.remove('hop-on');
       removeEventListener('keydown', R.onEarly, true);
       R.q.splice(0).forEach(function (fn) { try { fn(); } catch (e) {} });
     }, 20000);
@@ -6075,7 +6084,7 @@
 
   <footer class="site-foot">
     <details class="foot-box">
-      <summary><span>更新紀錄</span><span class="foot-sub">最後更新：2026/12/7</span></summary>
+      <summary><span>更新紀錄</span><span class="foot-sub">最後更新：2026/12/10</span></summary>
       <!-- 第一層是「最近更新」的檢視,不是正本:每一條都用 data-cl-of 指向第二層某條的 data-cl。
            要把一條擠出第一層之前,它的正本必須已經在第二層存在——2026-08-03 就踩過一次:8/1 的
            衛星計費那條只活在第一層(第二層只有一句夾在 7/25 條目裡、日期對不上的附帶說明),
@@ -6083,14 +6092,14 @@
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
-        <li data-cl-of="twhouse1208"><span class="d">12/08</span><span>新地景的房屋更貼近各地實際的樣子：樓層高矮改照建築高度資料，鄉鎮的市區不再整片都是大樓；屋頂改照衛星影像上色，看得到藍、紅、綠的屋頂</span></li>
-        <li data-cl-of="opening1208"><span class="d">12/08</span><span>電腦首頁的開場畫面照最新地景重拍成十二段：新增夕陽下的臺北與淡水河、總統府與中正紀念堂、紅樹林、高雄港、多良海岸、夜裡的西門町，雨景換成雨中的平溪線十分</span></li>
-        <li data-cl-of="rainlayers1208"><span class="d">12/08</span><span>新地景跟車遇到下雨時，雨絲改成由近到遠三層，看起來是一整片雨，不再像貼在鏡頭前的幾條線；夜裡的雨絲會跟著天色變暗</span></li>
-        <li data-cl-of="ximenwalk1208"><span class="d">12/08</span><span>新地景的西門町更像了：六號出口是開放的廣場、招牌晚上會亮；全台的徒步街改成鋪面的顏色，晚上有路燈</span></li>
-        <li data-cl-of="storyvoice1208"><span class="d">12/08</span><span>沿線小故事可以換念故事的聲音：「更多 → 語言」的「朗讀聲音」每種語言四個，預設免費、換別的要通行證；念到一半換語言或聲音，會從正在念的那句接著念</span></li>
-        <li data-cl-of="terrainrange1208"><span class="d">12/08</span><span>立體地形載得更快：每次只下載需要的一小段，不再整片 8 MB 重抓；手機網路慢時飛到阿里山這類山區，地面更快貼回正確高度</span></li>
-        <li data-cl-of="landscapever1207"><span class="d">12/07</span><span>地景可以選新版或舊版：在「觀看 → 地圖」選了地景，下面多一列「地景版本」，當場切換、不用重新整理，下次開也記得</span></li>
-        <li data-cl-of="tymcboard1207"><span class="d">12/07</span><span>修正機場捷運台北車站的即時看板：時間改照官方發車時刻，不再比實際發車早約 10 分鐘</span></li>
+        <li data-cl-of="day1210"><span class="d">12/10</span><span>新頁面「軌島的一天」：台鐵、高鐵、各捷運與林鐵一天的所有列車，用地圖、時空圖、運行圖、圓環與 12 站時鐘來看，列車停靠就響一聲；從頁尾或「更多」進去</span></li>
+        <li data-cl-of="branchstamps1208"><span class="d">12/10</span><span>印章簿新增「台鐵支線五章」：在平溪、深澳、內灣、六家、集集線錄行程各蓋一章，蓋滿送限定車 CK101 蒸汽機車；車庫新場景「新春老街」1/20～2/14 限時兌換</span></li>
+        <li data-cl-of="landscapetrees1210"><span class="d">12/10</span><span>電腦版新地景：列車開到樹後面時會被樹擋住、半透明透出來；跟車時樹不再忽多忽少、換樣子，建物與樹的陰影也不再閃動</span></li>
+        <li data-cl-of="storyfit1210"><span class="d">12/10</span><span>沿線小故事：隨機跟隨或拖時間跳到一段中間時，車開出這一段前念不完的故事先跳過，不會一路落在車子後面</span></li>
+        <li data-cl-of="cardoverlap1210"><span class="d">12/10</span><span>電腦版跟車停靠時，站名牌改到地圖上方中間，不再被左邊的列車資訊卡蓋住</span></li>
+        <li data-cl-of="notfound1210"><span class="d">12/10</span><span>打錯網址時會看到「找不到這一頁」，iPhone 不會再跳出要不要下載的詢問</span></li>
+        <li data-cl-of="openingiris1210"><span class="d">12/10</span><span>換過開場影片後，按鍵進站的光圈更快打開。地圖靜止時，台北車站的新地景也能完成載入檢查</span></li>
+        <li data-cl-of="openfilm1210"><span class="d">12/10</span><span>在電腦看開場影片時，台北車站的新地景會提早備妥，進站更快，載入時也更省記憶體</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
@@ -6124,6 +6133,16 @@
         <li data-cl="weatherapp1023"><span class="d">10/23</span><span>修正 App 颱風資訊整份重複顯示，改為各系統公告；補上新北環狀線、三鶯線 10/23 約 15 分鐘班距，淡海與安坑仍待確認</span></li>
         <li data-cl="weather1022"><span class="d">10/22</span><span>新增颱風期間全台鐵道營運提醒與官方來源，明確標示停駛、調整班距及待確認資訊；地圖有車不代表實際開行；開啟颱風公告時跟車卡暫時隱藏</span></li>
         <li class="grp">路網與車站</li>
+        <li data-cl="day1210"><span class="d">12/10</span><span>新頁面「軌島的一天」：台鐵、高鐵、各捷運與林鐵一天的所有列車，用地圖、時空圖、運行圖、圓環與 12 站時鐘來看，列車停靠就響一聲；從頁尾或「更多」進去</span></li>
+        <li data-cl="branchstamps1208"><span class="d">12/10</span><span>印章簿新增「台鐵支線五章」：在平溪、深澳、內灣、六家、集集線錄行程各蓋一章，蓋滿送限定車 CK101 蒸汽機車；車庫新場景「新春老街」1/20～2/14 限時兌換</span></li>
+        <li data-cl="landscapetrees1210"><span class="d">12/10</span><span>電腦版新地景：列車開到樹後面時會被樹擋住、半透明透出來；跟車時樹不再忽多忽少、換樣子，建物與樹的陰影也不再閃動</span></li>
+        <li data-cl="storyfit1210"><span class="d">12/10</span><span>沿線小故事：隨機跟隨或拖時間跳到一段中間時，車開出這一段前念不完的故事先跳過，不會一路落在車子後面</span></li>
+        <li data-cl="cardoverlap1210"><span class="d">12/10</span><span>電腦版跟車停靠時，站名牌改到地圖上方中間，不再被左邊的列車資訊卡蓋住</span></li>
+        <li data-cl="notfound1210"><span class="d">12/10</span><span>打錯網址時會看到「找不到這一頁」，iPhone 不會再跳出要不要下載的詢問</span></li>
+        <li data-cl="openingiris1210"><span class="d">12/10</span><span>換過開場影片後，按鍵進站的光圈更快打開。地圖靜止時，台北車站的新地景也能完成載入檢查</span></li>
+        <li data-cl="openfilm1210"><span class="d">12/10</span><span>在電腦看開場影片時，台北車站的新地景會提早備妥，進站更快，載入時也更省記憶體</span></li>
+        <li data-cl="openload1209"><span class="d">12/09</span><span>電腦首頁播放開場影片時，新地景只載入起點附近需要的地圖。台北車站的建物和遠景分批準備，降低開場的記憶體用量</span></li>
+        <li data-cl="landscapememory1209"><span class="d">12/09</span><span>在台北車站等地停下來看列車時，底圖會減少重畫。新地景繪圖時用的記憶體也更少，移到別處後會釋放舊地景資料</span></li>
         <li data-cl="twhouse1208"><span class="d">12/08</span><span>新地景的房屋更貼近各地實際的樣子：樓層高矮改照建築高度資料，鄉鎮的市區不再整片都是大樓；屋頂改照衛星影像上色，看得到藍、紅、綠的屋頂</span></li>
         <li data-cl="rainlayers1208"><span class="d">12/08</span><span>新地景跟車遇到下雨時，雨絲改成由近到遠三層，看起來是一整片雨，不再像貼在鏡頭前的幾條線；夜裡的雨絲會跟著天色變暗</span></li>
         <li data-cl="ximenwalk1208"><span class="d">12/08</span><span>新地景的西門町更像了：六號出口是開放的廣場、招牌晚上會亮；全台的徒步街改成鋪面的顏色，晚上有路燈</span></li>
@@ -6805,6 +6824,7 @@
       <a href="accuracy/">準確度說明</a>
       <a href="stations/">車站索引</a>
       <a href="metro/" data-metro-link>捷運路線圖</a>
+      <a href="day/">軌島的一天</a>
       <!-- APP_REPLACE_END aeo-links-foot -->
       <a class="report-open" href="https://github.com/siriushsu/taiwan-rail-live/issues/new" target="_blank" rel="noopener noreferrer">回報問題或建議</a>
       <a href="https://github.com/siriushsu/taiwan-rail-live" target="_blank" rel="noopener noreferrer">原始碼公開，歡迎貢獻</a>
@@ -7173,6 +7193,7 @@
       <a href="accuracy/">準確度說明</a>
       <a href="stations/">車站索引</a>
       <a href="metro/" data-metro-link>捷運路線圖</a>
+      <a href="day/">軌島的一天</a>
       <!-- APP_REPLACE_END aeo-links-ms -->
     </nav>
     <div class="ms-about-links">
@@ -7783,7 +7804,11 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 //         後端：不必登入的幾支端點加全站每日總量、節流的鍵調整（claude/sec-mid-1208 0f0e8be2b，只動 Worker）。更新紀錄不加；開關不動（帳號同步照舊不開）。
 // v1208c：懸賞每晚判定照 D1 每次執行 1,000 次查詢的上限停手，凌晨 03:35～05:00 跟著天氣排程補判與補標「資料可用」（claude/usable-stall-1208 51b3c2a5e，只動 Worker）。
 //         更新紀錄補 v1208b 上線的房屋樓層＋屋頂色（twhouse1208，四語 12-08 15:26 定稿）。開關不動（帳號同步照舊不開）。
-const BUILD = 'v1208c';
+// v1210c：一發整併（基準 main 0c9ebf442，含 Codex v1209a～v1210b 與台鐵班表 12/10～12/23）：新頁「軌島的一天」/day/（claude/railisland-day-web-1209 d5f4200f2）；
+//         找不到的網址對瀏覽器開頁回 404.html（claude/web-404-1210 ef2946bad）；懸賞兌換品：印章簿台鐵支線五章送 CK101、新春老街 spring-2027 1/20～2/14 開賣，
+//         島民證與許願的規則檔照舊關著（claude/bounty-redeem-ship-1208 f2228c9a2，schema 0029／0030＋路線回補）；小故事念不完就跳過（claude/story-fit-1210 5cdb94a2d）；
+//         桌面停靠站名牌置中（claude/card-overlap-1210 284765d51）；電腦版新地景樹遮擋列車、樹形與陰影穩定（claude/landscape-trees-1210 f978c8064）。更新紀錄六條；開關不動（帳號同步照舊不開）。
+const BUILD = 'v1210c';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -8628,26 +8653,32 @@ function createMaplibreEngine(containerId, view) {
   // 所以 fadeDuration 改 1（淡入一樣是瞬間），並讓「上一次重算還算新」至少撐 PLACE_GAP_MS：碰撞最多每 0.1 秒重算一次，
   // 一次做不完（超過每格約 2 ms）就分到下幾格。標籤位置照舊每格跟著鏡頭；只有「哪幾個互相擋到要藏」最多晚 0.1 秒。
   // 鏡頭停下時最後一次重算可能還是舊的：撐住的那一刻排一次重畫，到期就照停下的鏡頭重算。
-  // Placement 類別沒有匯出，第一次算完碰撞（style.placement 出現）才拿得到它的原型。
   const PLACE_GAP_MS = 100;
-  const gapPlacement = () => {
-    const placement = raw.style && raw.style.placement;
-    if (!placement) return;
-    raw.off('render', gapPlacement);
-    const proto = Object.getPrototypeOf(placement);
-    if (proto.riPlaceGap || typeof proto.stillRecent !== 'function') return;
-    const stillRecent = proto.stillRecent;
-    let kick = 0;
-    proto.stillRecent = function (now, zoom) {
-      if (stillRecent.call(this, now, zoom)) return true;
-      const left = this.commitTime + PLACE_GAP_MS - now;
-      if (left <= 0) return false;
-      if (!kick) kick = setTimeout(() => { kick = 0; raw.triggerRepaint(); }, left + 1);
-      return true;
-    };
-    proto.riPlaceGap = true;
+  let placementTimer = 0, deferredPlacement = null;
+  // MapLibre 5.9 的 symbol placement 剛過原生期限時，保留這張地圖目前的碰撞結果到下一次檢查。
+  raw.riDeferPlacement = (placement, now) => {
+    const left = placement.commitTime + PLACE_GAP_MS - now;
+    if (left <= 0) return false;
+    deferredPlacement = placement;
+    if (!placementTimer) placementTimer = setTimeout(() => {
+      placementTimer = 0;
+      deferredPlacement = null;
+      raw.triggerRepaint();
+    }, left + 1);
+    return true;
   };
-  raw.on('render', gapPlacement);
+  // 舊結果的 stale 旗標仍供 MapLibre 管理標籤淡出與 idle。若只有計時器在等，這次渲染結尾可以休息。
+  raw.riCanWaitForPlacement = now => {
+    const p = deferredPlacement;
+    return placementTimer && p && raw.style?.placement === p && p.stale && raw._placementDirty &&
+      !raw._sourcesDirty && !raw._styleDirty && !raw._repaint && !raw.isMoving() &&
+      raw.style.pauseablePlacement?.isDone() && now < p.commitTime + PLACE_GAP_MS &&
+      now - p.lastPlacementChangeTime >= p.fadeDuration;
+  };
+  raw.on('remove', () => {
+    clearTimeout(placementTimer);
+    deferredPlacement = null;
+  });
   // 這裡刻意不掛 raw.on('error'):OFM 街道底圖的退路(glStreetFallback)自己監聽 error 算次數、靜默切換,
   // 適配層若再把每個 error 印成 console.error,會把退路刻意吞掉的圖磚 500 又吐回主控台(check-gl-basemap L4b 就是這樣紅的)。
   // 暗色開機的 AbortError 已由「第一份樣式直接依 html[data-theme] 決定」根絕,不需要在這裡吞。
@@ -24852,6 +24883,13 @@ const garageWallet = {
   stampRules: () => { const st = bountyRulesMem && bountyRulesMem.chips && bountyRulesMem.chips.stamps; return st && typeof st === 'object' ? st : null; },
   itemIds: () => { const it = bountyRulesMem && bountyRulesMem.chips && bountyRulesMem.chips.items; return it && typeof it === 'object' ? Object.keys(it) : []; },
   stampClaim: (set, item, requestId) => garageWalletPost('api/stamp-claim', { set, item, requestId }),
+  // 兌換品加強（契約 v3 第 9 節）：7 天島民證（POST /api/pass-redeem）與島民許願（POST /api/wish-vote，候選與期名讀規則檔 chips.wish.names）。
+  // 跟車庫兌換共用下面那一筆 pending（同一時間只有一筆在等結果；許願那筆多存 votes）。換到島民證後重查通行證資格，網站的通行證功能跟著開。
+  passRedeem: (item, requestId) => garageWalletPost('api/pass-redeem', { item, requestId }),
+  wishVote: (round, cand, votes, requestId) => garageWalletPost('api/wish-vote', { round, cand, votes, requestId }),
+  wishNames: () => { const w = bountyRulesMem && bountyRulesMem.chips && bountyRulesMem.chips.wish; return (w && w.names && typeof w.names === 'object') ? w.names : {}; },
+  plusActive: () => !!(state.plus && state.plus.active),
+  plusChanged: () => { plusRefresh().catch(() => {}); },
   wrongAccount: () => bountyOnWrongAccount(),
   accountLine: () => bountyAccountLine(),
   pending: {
@@ -40076,6 +40114,7 @@ const LANDSCAPE_Q = new URLSearchParams(location.search);
 const LANDSCAPE_PICK = (() => { const q = LANDSCAPE_Q.get('landscape'); try { if (q === 'new' || q === 'old') sessionStorage.setItem('landscape-pick', q); return q || (OPENING_LANDSCAPE ? 'new' : sessionStorage.getItem('landscape-pick') || localStorage.getItem('landscape-ver')); } catch (e) { return q || (OPENING_LANDSCAPE ? 'new' : null); } })();
 let landscapeOld = LANDSCAPE_PICK === 'old' || (LANDSCAPE_PICK !== 'new' && (!LANDSCAPE_NEW_DEFAULT || navigator.webdriver));
 let landscapeWeb = null, landscapeWebFailed = false;
+let openingLandscapeAwaitsCamera = OPENING_LANDSCAPE;
 function landscapeWebTiles() {
   const q = LANDSCAPE_Q.get('landscapeTiles'); if (q) return q;
   // 本機與區網位址（同一個 Wi-Fi 的手機開 dev server）＝開發伺服器，走同源轉手；R2 的 CORS 只放行正式站來源
@@ -40105,13 +40144,22 @@ function landscapeFollowWeather() {
 function landscapeWebOn() { return !!(window.railIslandLandscapeWeb && window.railIslandLandscapeWeb.active); }
 function landscapeWebWanted() { return state.basemap === 'landscape' && !landscapeOld && !landscapeWebFailed; }
 window.railIslandLandscapeWebWanted = landscapeWebWanted; // rail-3d.js 決定地面起伏用
+// 影片覆蓋地圖時等開機選定真正的鏡位再載地景。資料載入提前結束時也放行既有退路。
+function finishOpeningLandscapeCamera() {
+  if (!openingLandscapeAwaitsCamera) return;
+  openingLandscapeAwaitsCamera = false;
+  syncLandscapeWeb();
+}
 function syncLandscapeWeb() {
   const want = !!M && !!M.raw && landscapeWebWanted();
-  if (!want && !landscapeWeb) return;
+  if (!landscapeWeb && (openingLandscapeAwaitsCamera || !want)) return;
   if (!landscapeWeb) {
     const extra = {}; for (const [k, v] of LANDSCAPE_Q) if (k.startsWith('ls.')) extra[k.slice(3)] = v; // ?ls.<參數>＝原樣交給地景 engine（量測、對照用）
     if ((OPENING_LANDSCAPE || LANDSCAPE_NEW_DEFAULT) && !('auto' in extra)) extra.auto = '1'; // 電腦與開場進新地景的這一趟：跑不動的保底打開（等同 ?ls.auto=1）
+    const opening = window.RI_HOME_OPENING;
+    const openingLoad = opening?.run && !opening.done ? opening : null;
     landscapeWeb = import('./landscape-web/site.js').then(m => m.attach(M.raw, {
+      opening: openingLoad,
       tilesBase: landscapeWebTiles(), params: extra, weather: landscapeFollowWeather,
       // 「日夜光影」關＝固定午後光線（跟舊地景均勻照明同義、列車也不開夜燈），開＝跟地圖時刻；日期跟網站日夜光影同一天（sunlightContextNow）
       hour: () => (sunlightEnabled ? (state.simSec || 0) / 3600 : 15.2),
@@ -43411,6 +43459,7 @@ async function boot() {
       M.raw.jumpTo(OPENING_VIEW); // 電腦首頁開場：開機就擺到揭幕後的鏡位，序幕期間圖磚先載
     }
   }
+  finishOpeningLandscapeCamera();
   M.on('moveend', saveLastView); // 記住使用者最後看的畫面;守門條件都在 saveLastView 內(巡航/跟車皆不寫)
   // 使用者一開始自己拖地圖,開機定位就別再搶鏡頭(dragstart 只有真的手動拖曳才發,程式化的 setView/flyTo 不會)
   M.on('dragstart', () => { state._userMoved = true; state.geoFollow = false; });
@@ -44621,7 +44670,7 @@ try { window.RailStoriesUI?.init(); } catch (e) { console.error('沿線小故事
   });
 })();
 // 頁尾的地圖程式與 DOM 就緒就載入列車，不讓圖片等非必要資產擋住開機。
-document.addEventListener('DOMContentLoaded', boot, {once:true});
+document.addEventListener('DOMContentLoaded', () => boot().finally(finishOpeningLandscapeCamera), {once:true});
 
 // ── App 內建瀏覽器逃生提示(v0718n) ──
 // Threads/IG/FB/LINE 等 app 內建瀏覽器沒有「加入主畫面」,訪客看完就找不回來(07-18 Threads 瘋傳實測:
@@ -44799,8 +44848,7 @@ document.addEventListener('DOMContentLoaded', boot, {once:true});
   const prepNext = () => {
     const cands = R.pool.filter(s => s.id !== cur.id);
     nextSc = cands[Math.floor(Math.random() * cands.length)];
-    nextEl = R.video(nextSc);
-    nextEl.querySelector('video').autoplay = false;
+    nextEl = R.video(nextSc, false);
     st.insertBefore(nextEl, scrim);
   };
   const swap = () => {
@@ -44812,7 +44860,12 @@ document.addEventListener('DOMContentLoaded', boot, {once:true});
     curEl = nextEl; cur = nextSc; nextEl = nextSc = null;
     cap.textContent = t(cur.name);
     try { localStorage.setItem('ri-home-opening-last', cur.id); } catch (e) {}
-    setTimeout(() => old.remove(), 1300);
+    setTimeout(() => {
+      R.releaseVideo(old.querySelector('video')); old.remove();
+      // WebKit 換片後在按鍵時才首次配置完整地景，會推遲光圈。Chrome 繼續在進站時配置，降低影片同載峰值。
+      if (navigator.vendor !== 'Apple Computer, Inc.' || leaving || curEl.querySelector('video') !== nv) return;
+      window.railIslandLandscapeWeb?.prepareOpeningMovieFrame?.(nv.currentTime);
+    }, 1300);
     wire(curEl);
   };
   const wire = sc => {
@@ -44876,8 +44929,10 @@ document.addEventListener('DOMContentLoaded', boot, {once:true});
   const reveal = () => {
     if (leaving) return;
     leaving = true;
+    if (nextEl) { R.releaseVideo(nextEl.querySelector('video')); nextEl.remove(); nextEl = null; }
     if (!fsDone && state.ready) enterFs();
     removeEventListener('keydown', onKey, true);
+    try { window.railIslandLandscapeWeb?.prepareOpeningReveal(); } catch (e) { console.warn('[地景] 揭幕繪製', e); }
     root.classList.add('leaving', 'iris');
     if (plate) {
       const s = 0.55, h0 = plate.offsetHeight, dx = 12 - plate.offsetLeft, dy = 12 + h0 * s - (plate.offsetTop + h0);
@@ -44888,8 +44943,8 @@ document.addEventListener('DOMContentLoaded', boot, {once:true});
     fadeIn();
     setTimeout(() => {
       R.done = true;
-      root.querySelectorAll('video').forEach(v => { try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {} });
-      root.remove(); document.body.classList.remove('hop-on');
+      root.querySelectorAll('video').forEach(R.releaseVideo);
+      root.remove(); root.replaceChildren(); R.root = null; document.body.classList.remove('hop-on');
       R.q.splice(0).forEach(fn => { try { fn(); } catch (e) {} });
     }, 1550);
   };

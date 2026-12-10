@@ -2,7 +2,8 @@ import * as THREE from "../vendor/three.module.js";
 const VS = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }";
 export function createBloom(renderer, extra = {}) {
   const opt = { type: THREE.HalfFloatType, depthBuffer: false };
-  const main = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }), half = new THREE.WebGLRenderTarget(1, 1, opt), qa = new THREE.WebGLRenderTarget(1, 1, opt), qb = new THREE.WebGLRenderTarget(1, 1, opt);
+  const main = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, resolveDepthBuffer: false }), half = new THREE.WebGLRenderTarget(1, 1, opt), qa = new THREE.WebGLRenderTarget(1, 1, opt), qb = new THREE.WebGLRenderTarget(1, 1, opt);
+  main.landscapeColorResolveOnly = true;
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   quad.frustumCulled = false;
   const scene = new THREE.Scene();
@@ -20,10 +21,16 @@ export function createBloom(renderer, extra = {}) {
     renderer.setRenderTarget(target);
     renderer.render(scene, cam);
   };
+  let warming = false;
   return {
+    warm(draw) {
+      warming = true;
+      try { draw(); } finally { warming = false; }
+    },
     // 畫一格：k＝泛光強度（照夜晚程度給）
     render(world, camera, k, th = 0.9) {
-      renderer.getDrawingBufferSize(size);
+      if (warming) size.set(16, 16);
+      else renderer.getDrawingBufferSize(size);
       const w = size.x, h = size.y;
       if (main.width !== w || main.height !== h) {
         main.setSize(w, h);
@@ -46,7 +53,17 @@ export function createBloom(renderer, extra = {}) {
       blur.uniforms.uDir.value.set(0, 4 / h);
       pass(blur, qb);
       comp.uniforms.uK.value = k;
-      pass(comp, null);
+      if (warming) {
+        const scissor = renderer.getScissor(new THREE.Vector4()), test = renderer.getScissorTest();
+        try {
+          renderer.setScissor(0, 0, 0, 0);
+          renderer.setScissorTest(true);
+          pass(comp, null);
+        } finally {
+          renderer.setScissor(scissor);
+          renderer.setScissorTest(test);
+        }
+      } else pass(comp, null);
       info.autoReset = ar;
     }
   };

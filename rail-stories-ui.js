@@ -228,7 +228,11 @@
     if (!f) return;
     const mode = playMode(c);
     if (!mode || !canStart()) return;
-    const pass = f.current(S.played);
+    // 隨機跟隨、換一班、拖時間跳到一段的中間：照現在的時鐘速度，車開出這一段之前念不完的就跳過，
+    // 不然念完它下一段已經開過一半，之後每一則都落在車子後面（12-10 白沙屯→好望角）。
+    const s = st();
+    const speed = s && s.playing ? s.speedMult || 1 : 0;
+    const pass = f.current(S.played, p => R.fitsLeft(f.leftSec(p), speed, R.readSec(capOf(p))));
     if (!pass) return;
     const cap = capOf(pass);
     const pages = R.playPages(cap);

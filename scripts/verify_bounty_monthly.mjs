@@ -189,6 +189,32 @@ await attempt('C1', async () => {
   ok('C1c [對照] 終身仍 owned：granted、ref 帶 SHA-256(production|otp|app_store|otp-c3)',
     r3.json.state === 'granted' && l3.length === 1 && l3[0].ref === 'passmonthly|2026-12|' + key('production|otp|app_store|otp-c3'), J({ r3, l3 }));
 });
+// C1p：用點數換的 7 天島民證（契約 9.1，2026-12-08）＝RevenueCat store 'promotional' 的那一筆，不送每月點數。
+await attempt('C1p', async () => {
+  const promo = tx => sub(tx, { store: 'promotional', store_subscription_identifier: undefined });
+  const w = world({ env: LIFETIME_ENV, rc: {
+    'uid-c1p-test': { production: [promo('pr-1')] },
+    'uid-c2p-test': { production: [promo('pr-2'), sub('tx-c2p')] } } });
+  const r1 = await claim(w, 'uid-c1p-test'), r2 = await claim(w, 'uid-c2p-test');
+  const l2 = monthly(w, 'uid-c2p-test');
+  ok('C1p 只有島民證（store promotional）：200 no_pass、沒有列；[對照] 島民證＋付費訂閱：granted、ref 只帶付費那一張（SHA-256(production|sub|app_store|tx-c2p)）',
+    r1.status === 200 && r1.json.state === 'no_pass' && monthly(w, 'uid-c1p-test').length === 0 &&
+    r2.json.state === 'granted' && l2.length === 1 && l2[0].ref === 'passmonthly|2026-12|' + key('production|sub|app_store|tx-c2p'), J({ r1, r2, l2 }));
+});
+// C1q：付費商店白名單（主線伺服器複審 B，12-08 晚）。RevenueCat v2 Subscription.store 的列舉見 worker.js RC_PAID_STORES 的註解。
+// 沒帶 store、或不在白名單（test_store、文件外的值）→ 不算付費、不送每月點數；stripe、rc_billing（網頁付費）照送。
+await attempt('C1q', async () => {
+  const w = world({ env: LIFETIME_ENV, rc: {
+    'uid-c1q-none': { production: [sub('nq-1', { store: undefined })] },
+    'uid-c1q-odd': { production: [sub('nq-2', { store: 'promo_grant' })] },
+    'uid-c1q-test': { production: [sub('nq-3', { store: 'test_store' })] },
+    'uid-c1q-strp': { production: [sub('nq-4', { store: 'stripe' })] },
+    'uid-c1q-rcb': { production: [sub('nq-5', { store: 'rc_billing' })] } } });
+  const st = {};
+  for (const u of ['uid-c1q-none', 'uid-c1q-odd', 'uid-c1q-test', 'uid-c1q-strp', 'uid-c1q-rcb']) st[u.slice(8)] = (await claim(w, u)).json.state;
+  ok('C1q store 缺值、文件外的值、test_store：no_pass；[對照] stripe、rc_billing：granted',
+    J(st) === J({ none: 'no_pass', odd: 'no_pass', test: 'no_pass', strp: 'granted', rcb: 'granted' }), J(st));
+});
 await attempt('C2', async () => {
   const w = world({ rc: { 'uid-c4-test': 'error' } });
   const r = await claim(w, 'uid-c4-test');

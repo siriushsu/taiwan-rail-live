@@ -138,6 +138,29 @@ html[data-theme=dark] #trainGarage{--g-hdr:var(--paper-tr);--g-hdr-ink:var(--ink
 #trainGarage .g-sc .g-lock{display:block;color:var(--g-muted)}
 #trainGarage .g-sc.on{border:2px solid var(--navy);padding:7.5px 11.5px;box-shadow:var(--g-shadow-sm)}
 #trainGarage .g-sc.on small{color:var(--navy);font-weight:800}
+/* 7 天島民證與島民許願（契約 v3 第 9 節）：場景列下面兩張卡，外框同印章簿的組卡；候選一列一個，票數條是相對最高票的長度。 */
+#trainGarage .g-perks{margin:0 0 16px}
+#trainGarage .g-pk-card{display:flex;flex-direction:column;gap:8px;margin-bottom:10px;padding:12px;border:1.5px solid var(--g-btn-bd);border-radius:10px;background:var(--g-card);box-shadow:var(--shadow-1)}
+#trainGarage .g-pk-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#trainGarage .g-pk-row .g-st-pick{min-width:96px;padding:0 16px}
+#trainGarage .g-pk-status{min-width:0;font-size:13px;font-weight:700;line-height:1.5;color:var(--g-muted);font-variant-numeric:tabular-nums}
+#trainGarage .g-pk-status.on{color:var(--navy);font-weight:800}
+#trainGarage .g-pk-more{flex:none;min-height:40px;min-width:72px;padding:0 14px;border:1.5px solid var(--g-btn-bd);border-radius:8px;background:var(--paper);color:var(--navy);font-size:14px;font-weight:800}
+#trainGarage .g-pk-note{margin:0;font-size:12px;line-height:1.6;color:var(--g-muted)}
+#trainGarage .g-pk-list{display:flex;flex-direction:column;gap:6px}
+#trainGarage .g-pk-cand{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px}
+#trainGarage .g-pk-cand.won{border:2px solid var(--navy);padding:7.5px 9.5px;background:var(--paper)}
+#trainGarage .g-pk-cand-top{min-width:0}
+#trainGarage .g-pk-cand-top b{display:block;font-size:14px;font-weight:800;line-height:1.35;color:var(--ink-strong);overflow-wrap:anywhere}
+#trainGarage .g-pk-cand-top small{display:block;font-size:12px;line-height:1.5;color:var(--g-muted);font-variant-numeric:tabular-nums}
+#trainGarage .g-pk-cand .g-pk-more{grid-row:1/span 2;grid-column:2}
+#trainGarage .g-pk-bar{grid-column:1;display:block;height:6px;border-radius:3px;background:var(--line-faint);overflow:hidden}
+#trainGarage .g-pk-bar i{display:block;height:100%;border-radius:3px;background:var(--navy)}
+#trainGarage .g-redeem-votes{display:flex;align-items:center;gap:8px}
+#trainGarage .g-redeem-votes span{font-size:14px;font-weight:700;color:var(--g-ink)}
+#trainGarage .g-redeem-votes button{width:44px;height:44px;border:1.5px solid var(--g-btn-bd);border-radius:8px;background:var(--g-card);color:var(--navy);font-size:20px;font-weight:800}
+#trainGarage .g-redeem-votes input{width:80px;height:44px;padding:0 8px;border:1.5px solid var(--g-btn-bd);border-radius:8px;background:var(--paper);color:var(--ink-strong);font-size:17px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums}
+#trainGarage .g-redeem-votes :disabled{opacity:.5}
 /* 搭乘集章：印章簿（場景列下面，照 App GarageStampBook：手機 2 欄、寬螢幕 4 欄；已蓋實線框、沒蓋虛線框＋灰縮圖）與「選一款車」卡。 */
 #trainGarage .g-stamps{margin:0 0 16px}
 #trainGarage .g-stamps>h2{margin:0 0 4px;font-size:15px;font-weight:800;letter-spacing:1px;line-height:1.4}

@@ -2185,5 +2185,36 @@
   ],
   "note": "參考照片僅供外觀比對，未封裝成貼圖。所有模型為 Q 版估製；車底與局部設備仍有簡化。",
   "thumbnail": "models/shinkansen0/renders/thumb.webp"
+ },
+ {
+  "id": "ck101",
+  "name": "CK101 蒸汽機車",
+  "family": "steam",
+  "detail": "側水櫃 · 高煙囪 · 黃銅色步道邊線",
+  "features": [
+   "日治時期鐵道部 400 形水櫃車，戰後編為 CK100 型：一軸先輪、三組輻條動輪、一軸從輪，輪箍外側整圈白，連結桿與主連桿紅色。",
+   "煙箱比鍋爐粗一圈，門上紅底金字車號牌、中央鋼色手輪；高直筒煙囪上緣外張，前燈在煙囪前面的托架上；鍋爐上一大一小兩顆圓頂，駕駛室前有銅色安全閥。",
+   "兩側長水櫃接到駕駛室，側面是紅色車號牌與四排壓縮空氣冷卻管；黃銅色邊線沿步道外緣彎下前端甲板；駕駛室側面前段黃框窗、後段開放的出入口，後面是煤櫃。"
+  ],
+  "metadata": "models/ck101/ck101.model.json",
+  "blend": "models/ck101/ck101.blend",
+  "glb": "models/ck101/ck101.glb",
+  "hero": "models/ck101/renders/hero.png",
+  "sources": [
+   {
+    "label": "Wikimedia Commons／Cheng-en Cheng（CC BY-SA 2.0）",
+    "url": "https://commons.wikimedia.org/wiki/File:TRA_CK101_at_Changhua_Roundhouse_2010-02-02.jpg"
+   },
+   {
+    "label": "Wikimedia Commons／鐵道部 400 形形式圖（Public domain）",
+    "url": "https://commons.wikimedia.org/wiki/File:Data_of_the_Steam_Locomotive_Class_400_of_Taiwan_Railway.jpg"
+   },
+   {
+    "label": "Wikimedia Commons／Steve Huang（CC BY-SA 2.0）",
+    "url": "https://commons.wikimedia.org/wiki/File:TRA_CK101,_14CW8944_and_PP_in_Changhua_Station_20070529.jpg"
+   }
+  ],
+  "note": "參考照片僅供外觀比對，未封裝成貼圖。所有模型為 Q 版估製；車底與局部設備仍有簡化。",
+  "thumbnail": "models/ck101/renders/thumb.webp"
  }
 ]

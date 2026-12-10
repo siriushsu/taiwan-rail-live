@@ -39,7 +39,52 @@ function mul(a, b, o = new Float64Array(16)) {
 }
 const row = (m, r) => [m[r], m[4 + r], m[8 + r], m[12 + r]];
 
-export function attach(map, { tilesBase, hour, date, weather, params: extra = {}, onFail, onSlow, onState, buildings3d = () => false, follow = () => false } = {}) {
+// 首張全尺寸地景後以零等待 fence 查詢進度；第三次 rAF 前已給過光圈兩個呈現機會。
+// 沒有 fence 仍讓光圈先呈現。若圖形驅動或背景分頁停住，250ms 後釋放並交回既有探測。
+function openingProbeFence(gl, resume) {
+  let fence = null, raf = 0, timer = 0, frames = 0, finished = false;
+  function releaseFence() {
+    if (!fence) return;
+    try { gl.deleteSync(fence); } catch {}
+    fence = null;
+  }
+  function finish(repaint) {
+    if (finished) return;
+    finished = true;
+    cancelAnimationFrame(raf);
+    clearTimeout(timer);
+    gl?.canvas?.removeEventListener('webglcontextlost', releaseFence);
+    releaseFence();
+    resume(repaint);
+  }
+  function tick() {
+    frames++;
+    if (fence) {
+      try {
+        if (gl.isContextLost() || gl.clientWaitSync(fence, 0, 0) !== gl.TIMEOUT_EXPIRED) releaseFence();
+      } catch { releaseFence(); }
+    }
+    if (frames >= 3 && !fence) finish(true);
+    else raf = requestAnimationFrame(tick);
+  }
+  return {
+    afterDraw() {
+      if (finished) return;
+      try {
+        if (gl?.fenceSync && gl.clientWaitSync && gl.deleteSync && !gl.isContextLost()) {
+          fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+          if (fence) gl.flush();
+        }
+      } catch { releaseFence(); }
+      gl?.canvas?.addEventListener('webglcontextlost', releaseFence);
+      raf = requestAnimationFrame(tick);
+      timer = setTimeout(() => finish(true), 250);
+    },
+    cancel() { finish(false); }
+  };
+}
+
+export function attach(map, { opening, tilesBase, hour, date, weather, params: extra = {}, onFail, onSlow, onState, buildings3d = () => false, follow = () => false } = {}) {
   const container = map.getContainer();
   const canvas = document.createElement('canvas');
   canvas.className = 'landscape-web-canvas';
@@ -57,6 +102,10 @@ export function attach(map, { tilesBase, hour, date, weather, params: extra = {}
   // 畫面要的近景、遠景圖磚都到齊，而且 0.8 秒內沒有再多排新的就接手。不等 engine 的總 pending 歸零：載入失敗的圖磚會被 engine
   // 每次排程（約 0.25 秒）重排，pending 永遠剩 1，會白等到上限——同一格換了兩次以上新物件的就當載入失敗，不擋接手
   const tileSeen = new Map(), tileReloads = new Map();
+  function clearRevealTracking() {
+    tileSeen.clear(); tileReloads.clear();
+    settledSince = 0; settledCount = -1;
+  }
   function tilesSettled(now) {
     let n = 0, ok = true;
     for (const [id, x] of api.tiles) {
@@ -73,16 +122,24 @@ export function attach(map, { tilesBase, hour, date, weather, params: extra = {}
   const state = { loaded: false, error: null, frames: 0, get revealed() { return revealed; }, get status() { return lastStatus; }, get pending() { return api ? api.pending() : -1; } };
 
   // 這一格的鏡頭：MapLibre 投影矩陣 × 場景座標→墨卡托 ＝ 場景座標→裁切空間，拆成 three 的鏡頭（位置、朝向、投影）
+  // 地景、站體遮擋與地下段共用同一座標轉換，中心或地景原點移動才重算。
+  let mercatorTransform = null, cameraSolution = null;
+  const solvedMatrix = new Float64Array(16);
   function sceneToMerc(origin) {
-    const c = map.getCenter(), [Er, Nr] = toTM2(c.lng, c.lat), D = 50;
+    const c = map.getCenter();
+    if (mercatorTransform && c.lng === mercatorTransform.lng && c.lat === mercatorTransform.lat &&
+        origin.e === mercatorTransform.e && origin.n === mercatorTransform.n) return mercatorTransform;
+    const [Er, Nr] = toTM2(c.lng, c.lat), D = 50;
     const a = fromTM2(Er + D, Nr), b = fromTM2(Er - D, Nr), p = fromTM2(Er, Nr + D), q = fromTM2(Er, Nr - D);
     const JEx = (mercX(a[0]) - mercX(b[0])) / (2 * D), JEy = (mercY(a[1]) - mercY(b[1])) / (2 * D);
     const JNx = (mercX(p[0]) - mercX(q[0])) / (2 * D), JNy = (mercY(p[1]) - mercY(q[1])) / (2 * D);
     const sz = 1 / (EARTH_C * Math.cos(c.lat * Math.PI / 180)), dE = origin.e - Er, dN = origin.n - Nr;
-    return { M: new Float64Array([JEx, JEy, 0, 0, 0, 0, sz, 0, -JNx, -JNy, 0, 0, mercX(c.lng) + JEx * dE + JNx * dN, mercY(c.lat) + JEy * dE + JNy * dN, 0, 1]), Er, Nr };
+    mercatorTransform = { lng: c.lng, lat: c.lat, e: origin.e, n: origin.n, M: new Float64Array([JEx, JEy, 0, 0, 0, 0, sz, 0, -JNx, -JNy, 0, 0, mercX(c.lng) + JEx * dE + JNx * dN, mercY(c.lat) + JEy * dE + JNy * dN, 0, 1]), Er, Nr };
+    return mercatorTransform;
   }
   function solve(origin) {
     const { M, Er, Nr } = sceneToMerc(origin);
+    if (cameraSolution?.transform === M && mainMatrix.every((v, i) => v === solvedMatrix[i])) return cameraSolution;
     const PV = mul(mainMatrix, M), r0 = row(PV, 0), r1 = row(PV, 1), r3 = row(PV, 3);
     // 鏡頭位置：x、y、w 三列同時為 0 的那一點
     const A = [r0, r1, r3], det = (m) => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
@@ -93,27 +150,31 @@ export function attach(map, { tilesBase, hour, date, weather, params: extra = {}
     const back = [-f[0], -f[1], -f[2]], right = [u[1] * back[2] - u[2] * back[1], u[2] * back[0] - u[0] * back[2], u[0] * back[1] - u[1] * back[0]];
     const W = new Float64Array([...right, 0, ...u, 0, ...back, 0, ...cam, 1]);
     const P = mul(PV, W); for (let i = 0; i < 16; i++) P[i] /= k;
-    return { W, P, cam, Er, Nr };
+    solvedMatrix.set(mainMatrix);
+    cameraSolution = { transform: M, W, P, cam, Er, Nr };
+    return cameraSolution;
   }
   function setCamera(camera, origin) {
     if (!mainMatrix) return;
     const { W, P } = solve(origin), n = camera.near, f = camera.far;
-    P[2] = 0; P[6] = 0; P[10] = -(f + n) / (f - n); P[14] = -2 * f * n / (f - n);
     camera.matrixWorld.fromArray(W); camera.matrixWorld.decompose(camera.position, camera.quaternion, camera.scale);
     camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
-    camera.projectionMatrix.fromArray(P); camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    const projection = camera.projectionMatrix.fromArray(P).elements;
+    projection[2] = 0; projection[6] = 0; projection[10] = -(f + n) / (f - n); projection[14] = -2 * f * n / (f - n);
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   }
 
   let rain, regional;
   const els = new Map();
   const params = new URLSearchParams({ fixed: '1', adapt: '0', ...extra });
   globalThis.__LANDSCAPE_HOST__ = {
-    params,
+    opening, params,
     el: id => { if (id === 'view') return canvas; let e = els.get(id); if (!e) els.set(id, e = document.createElement(id === 'time' || id === 'detail' ? 'input' : 'div')); return e; },
     status: t => { lastStatus = t; onState?.(state); },
     w: () => size.w, h: () => size.h,
     onResize: fn => { resizeFns.push(fn); fn(); }, // engine 讀尺寸到掛上這個之間要等網路，那段時間容器變過大小（例如切全畫面）也要跟上
     camera: setCamera,
+    onFirstCameraMove: fn => map.once('movestart', fn),
     ready: a => {
       api = a;
       const adaptive=matchMedia('(pointer: coarse)').matches && !extra.pr && extra.adapt !== '1';
@@ -121,7 +182,7 @@ export function attach(map, { tilesBase, hour, date, weather, params: extra = {}
         if(active && revealed && extra.auto!=='0')onSlow?.();
       }),()=>{ lastMinute = -1; }); // 雨雲變了：下一格照分鐘換了一樣重跑 setTime，engine 會照當下天空重產環境貼圖
       // 地景圖磚外的廟、校舍、場館改畫進地景場景（吃得到霧與日夜光），蓋好了就請 engine 重畫一格
-      regional = createRegionalPlaces(map, { api: a, groundLL, onChange: () => { drawnMatrix = null; }, context: () => regionalContext && !regionalLand, buildings3d });
+      regional = createRegionalPlaces(map, { api: a, groundLL, onChange: () => { drawnMatrix = null; invalidateOpeningFrame(); }, context: () => regionalContext && !regionalLand, buildings3d });
     },
     drawWeather: fn => rain.draw(fn),
   };
@@ -366,11 +427,23 @@ export function attach(map, { tilesBase, hour, date, weather, params: extra = {}
   const PROBE_TRIES = 2, PROBE_RETRY_MS = 3000;
   const probe = extra.auto === '1' ? { state: 'wait', quietAt: 0, retryAt: 0, ms: [], t: [], log: [], runs: [], px: new Uint8Array(4) } : null;
   const lastProgramId = () => { let m = -1; for (const p of api.renderer.info.programs || []) if (p.id > m) m = p.id; return m; };   // three 的 program 流水號：前後相減＝這段時間新編了幾個
+  let openingProbeGate = null, probeWake = 0;
+  function wakeProbeIn(ms) {
+    if (probeWake) return;
+    probeWake = setTimeout(() => { probeWake = 0; if (active && probe?.state === 'wait') map.triggerRepaint(); }, Math.ceil(ms));
+  }
   function probeFrame(t0, now) {
     if (probe.state === 'wait') {
-      if (!revealed || api.pending() > 0 || map.isMoving() || now < probe.retryAt) probe.quietAt = 0;
-      else if (!probe.quietAt) probe.quietAt = now;
-      else if (now - probe.quietAt > 1000) { probe.state = 'run'; probe.ms = []; probe.t = []; probe.p0 = lastProgramId(); map.triggerRepaint(); }
+      if (!revealed || api.pending() > 0 || map.isMoving()) probe.quietAt = 0;
+      else if (now < probe.retryAt) { probe.quietAt = 0; wakeProbeIn(probe.retryAt - now); }
+      else {
+        if (!probe.quietAt) probe.quietAt = now;
+        if (!movieCoversMap && !openingProbeGate) {
+          const left = 1000 - (now - probe.quietAt);
+          if (left > 0) wakeProbeIn(left);   // 靜止地圖不一定再畫，靜候時間到時只喚醒一格
+          else { probe.state = 'run'; probe.ms = []; probe.t = []; probe.p0 = lastProgramId(); map.triggerRepaint(); }
+        }
+      }
       return;
     }
     const gl = api.renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, probe.px);
@@ -383,7 +456,7 @@ export function attach(map, { tilesBase, hour, date, weather, params: extra = {}
       gapsMs: probe.t.slice(1).map((x, i) => +(x - probe.t[i]).toFixed(1)), newPrograms: lastProgramId() - probe.p0 });
     if (ms <= PROBE_GIVEUP_MS) probe.state = 'done';
     else if (probe.runs.length < PROBE_TRIES) { probe.state = 'wait'; probe.quietAt = 0; probe.retryAt = now + PROBE_RETRY_MS;   // 第一次超過：等一下再量
-      for (const ms2 of [PROBE_RETRY_MS, PROBE_RETRY_MS + 1100]) setTimeout(() => map.triggerRepaint(), ms2); }   // 地圖靜止不重畫時也要有格子來推進
+      wakeProbeIn(PROBE_RETRY_MS); }
     else { probe.state = 'slow'; queueMicrotask(() => onSlow?.({ ms, log: probe.log })); }
   }
   // 跟車減負（11-29）：觸控裝置保底量完、留在新地景的，跟車與放空時（網站的 follow()）關地景陰影、像素比降到 1；
@@ -398,15 +471,35 @@ export function attach(map, { tilesBase, hour, date, weather, params: extra = {}
     if (!sun) { sun = api.scene.children.find(o => o.isDirectionalLight) || null; sunCast = !!sun?.castShadow; }
     if (sun && sunCast) { sun.castShadow = !on; if (!on) api.renderer.shadowMap.needsUpdate = true; }   // 打開時重畫一次陰影（engine 跟車途中排的重畫 three 會留著，這裡是鏡頭沒動過也保證畫）
     rain?.setRatioCap(on ? 1 : Infinity);
-    drawnMatrix = null; map.triggerRepaint();
+    drawnMatrix = null; invalidateOpeningFrame(); map.triggerRepaint();
   }
+  const movie = window.RI_HOME_OPENING;
+  let needsOpeningFrame = false, retainedMovieFrame = null, movieFrameRequested = false;
+  let holdLateScene = false, lateQuietAt = 0;
+  function observeLateGeometry(now) {
+    if (!api.tiles.size || api.pending() || map.isMoving()) lateQuietAt = 0;
+    else if (!lateQuietAt) lateQuietAt = now;
+  }
+  function invalidateOpeningFrame() {
+    if (!retainedMovieFrame) return;
+    retainedMovieFrame = null;
+    needsOpeningFrame = true;
+  }
+  canvas.addEventListener('webglcontextrestored', invalidateOpeningFrame);
+  map.on('movestart', invalidateOpeningFrame);
+  function retainedFrameMatches(canvas) {
+    return retainedMovieFrame && retainedMovieFrame.width === canvas.width && retainedMovieFrame.height === canvas.height &&
+      retainedMovieFrame.minute === lastMinute && retainedMovieFrame.date === params.get('date') &&
+      !api.pending() && !map.isMoving() && mainMatrix.every((v, i) => v === retainedMovieFrame.matrix[i]);
+  }
+  let movieCoversMap = !!(movie?.run && !movie.done && movie.root?.isConnected && !movie.root.classList.contains('leaving'));
   let drawnMatrix = null, drawnW = 0, drawnH = 0;
   function draw() {
     if (!api || !active || !mainMatrix) return;
     // 網站時刻／日期 → engine 的太陽、月亮與夜景（engine 每次 setTime 都重讀 params 的 date）
     const d = date?.(); if (d && d !== params.get('date')) { params.set('date', d); lastMinute = -1; }
     const h = hour(), minute = Math.floor(h * 60);
-    if (minute !== lastMinute) { lastMinute = minute; api.setTime(h); }
+    if (minute !== lastMinute) { invalidateOpeningFrame(); lastMinute = minute; api.setTime(h); }
     // 這一格要的圖磚範圍與層級（schedule 每 250 ms 看一次 view）：畫面中心＋鏡頭到中心的距離、方位、俯角，都從真的鏡頭算
     const { view, origin, camera } = api, { cam, Er, Nr } = solve(origin);
     const ty = api.groundAt(Er, Nr), dx = cam[0] - (Er - origin.e), dy = cam[1] - ty, dz = cam[2] + (Nr - origin.n), dist = Math.hypot(dx, dy, dz);
@@ -415,19 +508,56 @@ export function attach(map, { tilesBase, hour, date, weather, params: extra = {}
     setLite(liteTier() && !!follow());   // 在判斷「跟上一格一樣」之前切：換像素比會清掉畫布，這一格一定要重畫
     // 鏡頭與畫布大小都跟上一格一樣，engine 就可以不重畫（要不要畫由 engine 判斷：還在載入、重建、水面該補格時照畫）
     const cv = api.renderer.domElement;
-    let still = revealed && !!drawnMatrix && cv.width === drawnW && cv.height === drawnH;
+    if (retainedMovieFrame && !retainedFrameMatches(cv)) invalidateOpeningFrame();
+    if (!movieCoversMap && retainedMovieFrame && openingProbeGate) return;
+    let still = revealed && !needsOpeningFrame && !!drawnMatrix && cv.width === drawnW && cv.height === drawnH;
     for (let i = 0; still && i < 16; i++) still = mainMatrix[i] === drawnMatrix[i];
     if (!still && revealed) eyeGuard(cam, origin, dist);
     drawnMatrix = mainMatrix; drawnW = cv.width; drawnH = cv.height;
     const t0 = performance.now(), probing = probe?.state === 'run';
     rain.update(t0, api.night);
-    regional.frame(revealed && !regionalLand);
-    api.frame(t0, still && !probing);
+    if (movieCoversMap && (!movie.root?.isConnected || movie.done || movie.root.classList.contains('leaving'))) movieCoversMap = false;
+    // 地景備妥後在影片後方接手底圖，開始計算靜止時間。揭幕時才量完整畫面的繪製速度。
+    // 如果只做過離屏暖機，進站時先補上全解析度首幀，再讓光圈打開。
+    // 換片交疊結束後才把就緒的地景畫進現有畫布。留住這一格直到揭幕，不另建全尺寸圖層。
+    if (holdLateScene) observeLateGeometry(t0);
+    const prepaint = movieFrameRequested && movieCoversMap && (holdLateScene || (revealed && needsOpeningFrame)) &&
+      api.tiles.size && !api.pending() && !map.isMoving();
+    movieFrameRequested = false;
+    const keepBasemap = holdLateScene && !prepaint && !revealed && movie?.root?.isConnected && !movie.done;
+    // 圖磚照常分批完成。晚到的完整地景等光圈結束，再與既有底圖交接。
+    if (keepBasemap && api.tiles.size && !api.pending()) return;
+    const warming = keepBasemap || (movieCoversMap && !prepaint && (revealed || api.pending() > 0 || !api.tiles.size));
+    // 地景尚未接手時，下方仍是舊底圖；現有的就緒、逾時與失敗交接條件都要能再取得一格。
+    const behindBasemap = !movieCoversMap && !revealed && movie?.run && !movie.done &&
+      api.pending() > 0 && !tilesSettled(t0) && t0 - activeSince < REVEAL_MAX_MS;
+    // 真正交接的第一格就把原來由地景畫的區域站體與建物畫在完整場景內。
+    regional.frame((revealed || (holdLateScene && !keepBasemap && !behindBasemap)) && !regionalLand);
+    const prepared = api.frame(t0, still && !probing && !prepaint, warming || behindBasemap, movieCoversMap && !warming && !prepaint);
+    if (prepared === false) {
+      if (holdLateScene) observeLateGeometry(performance.now());
+      if (!revealed) tilesSettled(t0);
+      else if (probe?.state === 'wait') probeFrame(t0, performance.now());
+      if (api.pending() > 0 || (!revealed && (!keepBasemap || !api.tiles.size))) map.triggerRepaint();
+      return;
+    }
+    needsOpeningFrame = prepared === 'warmBloom' || (prepaint && api.pending() > 0);
+    if (prepaint && !needsOpeningFrame && !api.pending()) {
+      retainedMovieFrame = { matrix: mainMatrix, width: cv.width, height: cv.height, minute: lastMinute, date: params.get('date') };
+    }
     state.frames++;
     const now = performance.now();
-    if (probe && (probing || probe.state === 'wait')) probeFrame(t0, now);
-    if (!revealed && ((api.pending() === 0 && [...api.tiles.values()].some(t => t.state === 'ready')) || tilesSettled(now) || now - activeSince > REVEAL_MAX_MS)) {
-      revealed = true; queueMicrotask(() => { enforce(); onState?.(state); });   // 不在 MapLibre 畫這一格的途中改樣式
+    if (!holdLateScene && probe && (probing || probe.state === 'wait')) probeFrame(t0, now);
+    if (!revealed && !keepBasemap && ((api.pending() === 0 && [...api.tiles.values()].some(t => t.state === 'ready')) || tilesSettled(now) || now - activeSince > REVEAL_MAX_MS)) {
+      revealed = true;
+      if (holdLateScene && probe?.state === 'wait') {
+        // 幾何早已靜止；真正的全尺寸首幀提交後才允許啟動九幀讀回。
+        probe.quietAt = lateQuietAt;
+        probeFrame(t0, now);
+      }
+      holdLateScene = false; lateQuietAt = 0; clearRevealTracking();
+      if (probe?.state === 'wait') map.triggerRepaint();
+      queueMicrotask(() => { enforce(); onState?.(state); });   // 不在 MapLibre 畫這一格的途中改樣式
     }
     syncGround(now);
     if (api.pending() > 0 || !revealed) map.triggerRepaint();
@@ -441,14 +571,24 @@ export function attach(map, { tilesBase, hour, date, weather, params: extra = {}
   // 遮擋：網站的列車、高架、路線畫完之後（緊接在 live-vehicles-3d 後面），在「新地景的建物／站體比網站畫面更近」的像素
   // 把 MapLibre 畫布淡化成 42%——兩張畫布疊起來，被大樓擋住的部分就跟台北地下段一樣半透明透出來，沒被擋的照舊。
   // 幾何是 engine 畫陰影用的那一份（不含 engine 自己的高架：跟網站的高架幾乎重合，會一格一格閃）；兩張畫布不同 GL context，位置與索引另上傳一份。
-  const occ = { on: true, gl: null, prog: null, uM: null, entries: new Map(), key: '', casters: [], drawn: 0, maskDrawn: 0 };
+  // 樹（12-10）：engine 的樹是每格一個 InstancedMesh，不在陰影那份清單裡，列車開過樹林時整列蓋在樹前面。
+  //   另用一支「每棵帶自己矩陣」的程式畫同一份樹形，樹比網站畫面更近的像素一樣淡化（跟大樓同一個模板，重疊只淡一次）。
+  //   樹只在列車車廂的螢幕外框裡淡化：地名是立在錨點上的看板、不寫深度，那幾個像素背後是遠處的山坡，
+  //   山上樹林一定比它近——不限範圍的話，山區的宮廟、學校名會整片被樹淡掉（大樓也會淡地名，但只在大樓上、原本就這樣）。
+  //   只在電腦：樹林常常鋪滿半個畫面，手機多一趟大面積混色要先在 A54 量過（中階手機負擔優先）。
+  const occ = { on: true, gl: null, prog: null, uM: null, entries: new Map(), key: '', casters: [], drawn: 0, maskDrawn: 0,
+    trees: !coarse, treeProg: null, treeUM: null, treeGeos: new Map(), treeMeshes: new Map(), treesDrawn: 0 };
   const GHOST_KEEP = .42; // 跟 rail-3d 地下段列車的不透明度一致
-  function occProgram(gl) {
+  function occProgram(gl, perTree) {
     const sh = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(o)); return o; };
     const prog = gl.createProgram();
-    gl.attachShader(prog, sh(gl.VERTEX_SHADER, '#version 300 es\nin vec3 p;uniform mat4 m;void main(){gl_Position=m*vec4(p,1.0);}'));
-    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, '#version 300 es\nprecision lowp float;out vec4 o;void main(){o=vec4(0.0,0.0,0.0,' + (1 - GHOST_KEEP).toFixed(2) + ');}'));
-    gl.bindAttribLocation(prog, 0, 'p'); gl.linkProgram(prog);
+    const vertex = sh(gl.VERTEX_SHADER, perTree
+      ? '#version 300 es\nin vec3 p;in mat4 im;uniform mat4 m;void main(){gl_Position=m*im*vec4(p,1.0);}'
+      : '#version 300 es\nin vec3 p;uniform mat4 m;void main(){gl_Position=m*vec4(p,1.0);}');
+    const fragment = sh(gl.FRAGMENT_SHADER, '#version 300 es\nprecision lowp float;out vec4 o;void main(){o=vec4(0.0,0.0,0.0,' + (1 - GHOST_KEEP).toFixed(2) + ');}');
+    gl.attachShader(prog, vertex); gl.attachShader(prog, fragment);
+    gl.deleteShader(vertex); gl.deleteShader(fragment);
+    gl.bindAttribLocation(prog, 0, 'p'); if (perTree) gl.bindAttribLocation(prog, 1, 'im'); gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(prog));
     return prog;
   }
@@ -465,17 +605,90 @@ export function attach(map, { tilesBase, hour, date, weather, params: extra = {}
     e = { vao, vbo, ibo, count: idx ? idx.count : pos.count, itype: idx ? types.get(idx.array.constructor) : 0 };
     occ.entries.set(g, e); return e;
   }
+  function releaseEntry(gl, entry) {
+    gl.deleteVertexArray(entry.vao); gl.deleteBuffer(entry.vbo);
+    if (entry.ibo) gl.deleteBuffer(entry.ibo);
+  }
+  // 樹形：engine 的樹是非索引多面體（每面三個獨立頂點、為了一面一色），遮擋只要輪廓 ⇒ 位置相同的頂點併成一個，頂點少五倍。
+  // engine 的變形只看頂點位置，併起來的形狀跟畫面上那棵一模一樣。
+  function treeGeoEntry(gl, g) {
+    let e = occ.treeGeos.get(g); if (e) return e;
+    const pos = g.attributes.position;
+    if (!pos || !pos.array || pos.itemSize !== 3) return null;
+    let verts, idx;
+    if (g.index) { verts = pos.array; idx = g.index.array; }
+    else {
+      const seen = new Map(), out = [], ii = new Uint16Array(pos.count);
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), k = x.toFixed(4) + ',' + y.toFixed(4) + ',' + z.toFixed(4);
+        let j = seen.get(k); if (j === undefined) { j = out.length / 3; seen.set(k, j); out.push(x, y, z); }
+        ii[i] = j;
+      }
+      verts = new Float32Array(out); idx = ii;
+    }
+    gl.bindVertexArray(null); // 綁索引緩衝會寫進「當下綁著的 VAO」：先解開，免得改到上一格樹的 VAO
+    const vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
+    const ibo = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+    e = { vbo, ibo, count: idx.length, itype: idx instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT };
+    occ.treeGeos.set(g, e); return e;
+  }
+  // 每格一份：每棵的矩陣上傳一次（樹不會動；engine 改了矩陣 version 會變就重傳），樹形換了（手機中心格）只重綁頂點。
+  function treeMeshEntry(gl, m) {
+    const ge = treeGeoEntry(gl, m.geometry); if (!ge) return null;
+    let e = occ.treeMeshes.get(m);
+    const ver = m.instanceMatrix.version;
+    if (!e) { e = { vao: gl.createVertexArray(), inst: gl.createBuffer(), ver: -1, geo: null, n: -1, sphere: null }; occ.treeMeshes.set(m, e); }
+    if (e.ver !== ver || e.geo !== ge) {
+      gl.bindVertexArray(e.vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, ge.vbo); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ge.ibo);
+      gl.bindBuffer(gl.ARRAY_BUFFER, e.inst);
+      if (e.ver !== ver) { gl.bufferData(gl.ARRAY_BUFFER, m.instanceMatrix.array, gl.STATIC_DRAW); e.n = -1; }
+      for (let c = 0; c < 4; c++) { gl.enableVertexAttribArray(1 + c); gl.vertexAttribPointer(1 + c, 4, gl.FLOAT, false, 64, c * 16); gl.vertexAttribDivisor(1 + c, 1); }
+      gl.bindVertexArray(null);
+      e.ver = ver; e.geo = ge;
+    }
+    // 視錐剔除用的包圍球：每棵的落點框起來再放寬 25 m（最高的樹不到 20 m）。棵數變了才重算。
+    if (e.n !== m.count) {
+      const A = m.instanceMatrix.array; let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+      for (let i = 0; i < m.count; i++) { const o = i * 16, x = A[o + 12], y = A[o + 13], z = A[o + 14]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+      e.sphere = m.count ? { boundingSphere: { center: { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: (z0 + z1) / 2 }, radius: Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + 25 } } : null;
+      e.n = m.count;
+    }
+    return e;
+  }
+  function releaseTrees(gl, keep) {
+    for (const [m, e] of occ.treeMeshes) if (!keep?.has(m)) { if (gl) { gl.deleteVertexArray(e.vao); gl.deleteBuffer(e.inst); } occ.treeMeshes.delete(m); }
+    const geos = new Set(keep ? [...keep].map(m => m.geometry) : []);
+    for (const [g, e] of occ.treeGeos) if (!geos.has(g)) { if (gl) { gl.deleteBuffer(e.vbo); gl.deleteBuffer(e.ibo); } occ.treeGeos.delete(g); }
+  }
+  function releaseOcclusion() {
+    const live = occ.gl && !occ.gl.isContextLost();
+    if (live) {
+      for (const entry of occ.entries.values()) releaseEntry(occ.gl, entry);
+      occ.gl.deleteProgram(occ.prog);
+      if (occ.treeProg) occ.gl.deleteProgram(occ.treeProg);
+    }
+    releaseTrees(live ? occ.gl : null, null);
+    occ.entries.clear(); occ.casters = []; occ.key = '';
+    occ.gl = null; occ.prog = null; occ.uM = null; occ.drawn = 0; occ.maskDrawn = 0;
+    occ.treeProg = null; occ.treeUM = null; occ.treesDrawn = 0;
+  }
+  map.on('webglcontextlost', releaseOcclusion);
   // 遮擋用的大樓網格準備好（換了 GL、換了圖磚就重抓）；不能畫（沒開、沒接手、不是 WebGL2）回 false
   function occReady(gl) {
     if (!occ.on || !api || !active || !revealed || typeof WebGL2RenderingContext === 'undefined' || !(gl instanceof WebGL2RenderingContext)) return false;
-    if (occ.gl !== gl) { occ.gl = gl; occ.prog = occProgram(gl); occ.uM = gl.getUniformLocation(occ.prog, 'm'); occ.entries.clear(); occ.key = ''; }
+    if (occ.gl !== gl) {
+      releaseOcclusion(); occ.gl = gl; occ.prog = occProgram(gl, false); occ.uM = gl.getUniformLocation(occ.prog, 'm');
+      if (occ.trees) { occ.treeProg = occProgram(gl, true); occ.treeUM = gl.getUniformLocation(occ.treeProg, 'm'); }
+    }
     const key = api.hsKey();
     if (key !== occ.key) {
       occ.key = key;
       const own = new Set([...api.tiles.values()].map(t => t.structMesh).filter(Boolean));
       occ.casters = api.hsCasters().filter(m => !own.has(m));
       const live = new Set(occ.casters.map(m => m.geometry));
-      for (const [g, e] of occ.entries) if (!live.has(g)) { gl.deleteVertexArray(e.vao); gl.deleteBuffer(e.vbo); if (e.ibo) gl.deleteBuffer(e.ibo); occ.entries.delete(g); }
+      for (const [g, e] of occ.entries) if (!live.has(g)) { releaseEntry(gl, e); occ.entries.delete(g); }
     }
     return true;
   }
@@ -500,15 +713,57 @@ export function attach(map, { tilesBase, hour, date, weather, params: extra = {}
     let n = 0;
     for (const m of occ.casters) {
       if (!m.visible || m.parent?.visible === false) continue;
-      const e = occEntry(gl, m.geometry); if (!e) continue;
       // 直接寫進 Float32 的 u：每一格都是同一個雙精度算式只捨入一次，跟先存 Float64 再抄過去的值逐位元相同，不必每個網格新配陣列
       mul(base, m.matrixWorld.elements, u);
       if (outsideFrustum(u, m.geometry)) continue;
+      // MapLibre 與地景各有自己的 WebGL context，入鏡才需要上傳遮擋用的第二份緩衝。
+      const e = occEntry(gl, m.geometry); if (!e) continue;
       gl.uniformMatrix4fv(occ.uM, false, u); gl.bindVertexArray(e.vao);
       if (e.ibo) gl.drawElements(gl.TRIANGLES, e.count, e.itype, 0); else gl.drawArrays(gl.TRIANGLES, 0, e.count);
       n++;
     }
     gl.bindVertexArray(null);
+    return n;
+  }
+  // 近景各格的樹（engine 顯示中的那幾格、現在的棵數與樹形）。回傳畫了幾格。GL 狀態由呼叫端設好。
+  function drawTrees(gl, matrix) {
+    if (!occ.treeProg) return 0;
+    const live = new Set();
+    for (const t of api.tiles.values()) { const m = t.near && t.near !== 'loading' ? t.near.treeMesh : null; if (m) live.add(m); }
+    releaseTrees(gl, live);
+    const base = mul(matrix, sceneToMerc(api.origin).M), u = new Float32Array(16);
+    gl.useProgram(occ.treeProg);
+    let n = 0;
+    for (const m of live) {
+      if (!m.visible || m.parent?.visible === false || !m.count) continue;
+      mul(base, m.matrixWorld.elements, u);
+      const e = treeMeshEntry(gl, m); if (!e || !e.sphere || outsideFrustum(u, e.sphere)) continue;
+      gl.uniformMatrix4fv(occ.treeUM, false, u); gl.bindVertexArray(e.vao);
+      gl.drawElementsInstanced(gl.TRIANGLES, e.geo.count, e.geo.itype, 0, m.count);
+      n++;
+    }
+    gl.bindVertexArray(null);
+    return n;
+  }
+  // 地上車廂的螢幕外框（rail-3d 這一格剛投影過的）在模板標上 TRAIN_BIT：剪裁範圍內清模板只動這一位元，
+  // 大樓那一趟淡過的像素（低位元已是 1）照樣記著、不會被樹再淡一次。回傳標了幾節。
+  const TRAIN_BIT = 0x80, BOX_PAD = 2;
+  function markTrainBoxes(gl) {
+    const cars = window.railIslandIntegration?.renderer?.projectedCars?.() || [], css = map.getCanvas().clientWidth;
+    if (!cars.length || !css) return 0;
+    const k = gl.drawingBufferWidth / css, H = gl.drawingBufferHeight;
+    gl.enable(gl.SCISSOR_TEST); gl.stencilMask(TRAIN_BIT); gl.clearStencil(TRAIN_BIT);
+    let n = 0;
+    for (const c of cars) {
+      let l = Infinity, r = -Infinity, t = Infinity, b = -Infinity;
+      for (const p of c.corners) if (p.z >= -1 && p.z <= 1) { l = Math.min(l, p.x); r = Math.max(r, p.x); t = Math.min(t, p.y); b = Math.max(b, p.y); }
+      if (!(r > l && b > t)) continue;
+      const x0 = Math.max(0, Math.floor((l - BOX_PAD) * k)), x1 = Math.min(gl.drawingBufferWidth, Math.ceil((r + BOX_PAD) * k));
+      const y0 = Math.max(0, Math.floor(H - (b + BOX_PAD) * k)), y1 = Math.min(H, Math.ceil(H - (t - BOX_PAD) * k));
+      if (x1 <= x0 || y1 <= y0) continue;
+      gl.scissor(x0, y0, x1 - x0, y1 - y0); gl.clear(gl.STENCIL_BUFFER_BIT); n++;
+    }
+    gl.disable(gl.SCISSOR_TEST); gl.stencilMask(0xff);
     return n;
   }
   // 在目前綁著的畫布（MapLibre 的 GL、這一格的 mainMatrix）淡化被大樓擋住的像素。回傳畫了幾個網格。
@@ -520,7 +775,8 @@ export function attach(map, { tilesBase, hour, date, weather, params: extra = {}
     gl.stencilFunc(gl.EQUAL, 0, 0xff); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR);
     gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
     const n = drawCasters(gl, matrix);
-    gl.clear(gl.STENCIL_BUFFER_BIT); gl.disable(gl.STENCIL_TEST);
+    occ.treesDrawn = occ.treeProg && markTrainBoxes(gl) ? (gl.stencilFunc(gl.EQUAL, TRAIN_BIT, 0xff), drawTrees(gl, matrix)) : 0;
+    gl.clearStencil(0); gl.clear(gl.STENCIL_BUFFER_BIT); gl.disable(gl.STENCIL_TEST);
     if (map.painter) map.painter.currentStencilSource = undefined;
     occ.drawn = n; return n;
   }
@@ -714,8 +970,10 @@ export function attach(map, { tilesBase, hour, date, weather, params: extra = {}
     get revealed() { return revealed; },
     get mainMatrix() { return mainMatrix; },
     get occluding() { return occ.on && active && revealed && !!map.getLayer(OCC_ID); },
-    setOcclusion(on) { occ.on = !!on; map.triggerRepaint(); }, // 前後對照與閘門用
+    setOcclusion(on) { occ.on = !!on; if (!occ.on) releaseOcclusion(); map.triggerRepaint(); }, // 前後對照與閘門用
     get occluderMeshes() { return occ.drawn; },
+    get occluderTreeTiles() { return occ.treesDrawn; },   // 最近一格畫了幾格的樹當遮擋（電腦）
+    setTreeOcclusion(on) { occ.trees = !!on && !coarse; releaseOcclusion(); map.triggerRepaint(); }, // 前後對照用
     get undergroundMaskMeshes() { return occ.maskDrawn; },   // 地下透視那一趟最近一次借了幾個大樓網格
     get probe() { return probe; },     // 保底開頁量測的狀態（沒開是 null）
     get probeRecord() { return probe ? JSON.parse(JSON.stringify({ state: probe.state, runs: probe.runs })) : null; },   // 同上的唯讀副本：每一趟的逐格數字（實機查隨機退回用）
@@ -732,7 +990,67 @@ export function attach(map, { tilesBase, hour, date, weather, params: extra = {}
       active = on; drawnMatrix = null;
       canvas.style.display = on ? 'block' : 'none';
       if (on) { if (!revealed) activeSince = performance.now(); ensureLayer(); enforce(); sig = map.getLayersOrder().join(); loaded.then(() => map.triggerRepaint(), () => {}); }
-      else { setLite(false); setEyeCap(null); rain?.reset(); if (map.getLayer(LAYER_ID)) map.removeLayer(LAYER_ID); if (map.getLayer(OCC_ID)) map.removeLayer(OCC_ID); restore(); syncGround(performance.now()); }
+      else {
+        movieFrameRequested = false;
+        holdLateScene = false; lateQuietAt = 0; invalidateOpeningFrame();
+        openingProbeGate?.cancel();
+        clearTimeout(probeWake); probeWake = 0;
+        if (probe?.state === 'wait') probe.quietAt = 0;
+        clearRevealTracking(); releaseOcclusion();
+        setLite(false); setEyeCap(null); rain?.reset();
+        if (map.getLayer(LAYER_ID)) map.removeLayer(LAYER_ID);
+        if (map.getLayer(OCC_ID)) map.removeLayer(OCC_ID);
+        restore(); syncGround(performance.now());
+      }
+      map.triggerRepaint();
+    },
+    prepareOpeningMovieFrame(movieTime) {
+      // 舊片準時釋放、完整圖磚已靜止時，可以利用下一片開頭預畫。
+      // 圖磚晚到或換片工作延遲時，保留原先一秒的靜候門檻。
+      if (!movieCoversMap || !active || !api) return;
+      const now = performance.now();
+      if (holdLateScene) observeLateGeometry(now);
+      const quietAt = holdLateScene ? lateQuietAt : probe?.quietAt;
+      const quietMs = !holdLateScene && revealed && needsOpeningFrame && movieTime <= 1.4 ? 250 : 1000;
+      if ((!revealed && !holdLateScene) || api.pending() || map.isMoving() || !quietAt || now - quietAt < quietMs) {
+        // 只做過暖機的畫布還沒有完整地景。保留網站底圖供光圈直接揭幕。
+        if (!revealed || needsOpeningFrame) {
+          if (!holdLateScene) { holdLateScene = true; lateQuietAt = probe?.quietAt || 0; }
+          observeLateGeometry(now);
+          if (revealed) {
+            revealed = false; clearRevealTracking();
+            restore(); syncGround(performance.now());
+          }
+        }
+        return;
+      }
+      invalidateOpeningFrame();
+      movieFrameRequested = true;
+      map.triggerRepaint();
+    },
+    prepareOpeningReveal() {
+      movieCoversMap = false;
+      if (holdLateScene && active && !revealed && api) {
+        // 開場會先移除影片，完成後再交給地景畫原解析度首幀。
+        movie.after(() => { if (active) map.triggerRepaint(); });
+      }
+      if (active && revealed && api && mainMatrix) {
+        const retained = retainedFrameMatches(api.renderer.domElement) &&
+          retainedMovieFrame.minute === Math.floor(hour() * 60) && (!date || retainedMovieFrame.date === date());
+        if (!retained) invalidateOpeningFrame();
+        if (!retained && !needsOpeningFrame) { map.triggerRepaint(); return; }
+        if (probe?.state !== 'wait') { retainedMovieFrame = null; if (!retained) draw(); }
+        else {
+          // 先關住探測入口，避免 draw() 結尾把九幀同步讀回排進下一個光圈畫面。
+          const gate = openingProbeGate = openingProbeFence(api.renderer.getContext(), repaint => {
+            openingProbeGate = null;
+            retainedMovieFrame = null;
+            if (repaint) map.triggerRepaint();
+          });
+          try { if (!retained) draw(); gate.afterDraw(); }
+          catch (error) { gate.cancel(); throw error; }
+        }
+      }
       map.triggerRepaint();
     },
     api: () => api,

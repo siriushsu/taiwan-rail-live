@@ -112,7 +112,8 @@ for(const [engine,type] of Object.entries({chromium,webkit})){
   await page.evaluate(()=>{saveRides([]);saveCheckins({v:2,st:{},sg:{}});renderPassport();});
   check(engine+' 換成空白護照不殘留前一份收藏',await page.locator('.g-count').textContent()==='0');
   await page.click('[data-filter="owned"]');check(engine+' 空收藏停用選單並提供返回所有車款',await page.locator('.g-empty').isVisible()&&await page.locator('.g-model-select').isDisabled()&&!await page.locator('.g-showcase').isVisible());await page.click('.g-reset');
-  check(engine+' 移除搜尋框，62 款依系統分組選車',await page.locator('#trainGarage input').count()===0&&await page.locator('.g-model-select option').count()===62&&await page.locator('.g-model-select optgroup[label="台北捷運"] option').count()===7);
+  // 搜尋框不能回來；兌換視窗的票數框（.g-redeem-n，島民許願 12-08 加）不是搜尋框、不算。
+  check(engine+' 移除搜尋框，62 款依系統分組選車',await page.locator('#trainGarage input:not(.g-redeem-n)').count()===0&&await page.locator('#trainGarage .g-redeem-n').count()===1&&await page.locator('.g-model-select option').count()===62&&await page.locator('.g-model-select optgroup[label="台北捷運"] option').count()===7);
   await select(page,'700t');check(engine+' 下拉選車同步展示台與收藏架',await page.locator('.g-car[data-model="700t"]').getAttribute('aria-pressed')==='true'&&await page.locator('.g-name').textContent()===await page.evaluate(()=>RailGarageCatalog['700t'].name));
   await page.locator('.g-car[data-model="c301"]').click();await ready(page);check(engine+' 收藏架選車回到下拉選單',await page.locator('.g-model-select').inputValue()==='c301'&&await page.locator('.g-model-select').evaluate(el=>el===document.activeElement));
   await page.route('**/garage-blender-v1/ct273.bin.gz',r=>r.fulfill({status:503,body:'retry'}));

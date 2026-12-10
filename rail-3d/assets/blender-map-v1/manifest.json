@@ -2779,6 +2779,39 @@
           "url": "https://commons.wikimedia.org/wiki/File:2024-01-12_TSHR_Structure_Gauge_Test_Car_in_Tainan_Oiran_Train_Scenic_Park_02.jpg"
         }
       ]
+    },
+    "ck101": {
+      "id": "ck101",
+      "name": "CK101 蒸汽機車",
+      "family": "steam",
+      "articulated": false,
+      "parts": [
+        {
+          "mesh": "ck101",
+          "flip": false
+        }
+      ],
+      "illustrative": true,
+      "appearance": "blender-map-lod",
+      "source": {
+        "metadata": "rail-3d/assets/garage-blender-v1/ck101.json",
+        "rawSha256": "c842950e05ced4d3fb4268abd394333a3d7d95a441a5f635525edf62d792474f",
+        "engineeringDimensionsM": null
+      },
+      "sources": [
+        {
+          "label": "Wikimedia Commons／Cheng-en Cheng（CC BY-SA 2.0）",
+          "url": "https://commons.wikimedia.org/wiki/File:TRA_CK101_at_Changhua_Roundhouse_2010-02-02.jpg"
+        },
+        {
+          "label": "Wikimedia Commons／鐵道部 400 形形式圖（Public domain）",
+          "url": "https://commons.wikimedia.org/wiki/File:Data_of_the_Steam_Locomotive_Class_400_of_Taiwan_Railway.jpg"
+        },
+        {
+          "label": "Wikimedia Commons／Steve Huang（CC BY-SA 2.0）",
+          "url": "https://commons.wikimedia.org/wiki/File:TRA_CK101,_14CW8944_and_PP_in_Changhua_Station_20070529.jpg"
+        }
+      ]
     }
   },
   "meshes": {
@@ -5712,6 +5745,28 @@
       "source": {
         "metadata": "rail-3d/assets/garage-blender-v1/shinkansen0.json",
         "rawSha256": "40a7ef78fdb9ff3f40f6cbdf19d92de3ee75178f171cab093f62f560412588a9",
+        "engineeringDimensionsM": null
+      },
+      "appearance": "blender-map-lod"
+    },
+    "ck101": {
+      "file": "ck101.bin",
+      "sha256": "84e20b625604e1577ff36fd880fcea3efe8119e35eee29ca82aa9538b7be180e",
+      "byteLength": 956760,
+      "vertexCount": 23919,
+      "min": [
+        -4.30366325378418,
+        -1.281999945640564,
+        0.0
+      ],
+      "max": [
+        4.30366325378418,
+        1.281999945640564,
+        3.5268428325653076
+      ],
+      "source": {
+        "metadata": "rail-3d/assets/garage-blender-v1/ck101.json",
+        "rawSha256": "c842950e05ced4d3fb4268abd394333a3d7d95a441a5f635525edf62d792474f",
         "engineeringDimensionsM": null
       },
       "appearance": "blender-map-lod"

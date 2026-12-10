@@ -272,7 +272,7 @@ async function checkMetroCta(context, engineName, entry) {
   }
 }
 
-// 手機「更多」裡的四顆說明入口：互不重疊、都在視窗內、每顆點擊中心可命中自己、整列不造成橫向溢出
+// 手機「更多」裡的五顆說明入口（12-09 加「軌島的一天」）：互不重疊、都在視窗內、每顆點擊中心可命中自己、整列不造成橫向溢出
 async function inspectAeoLinkRow(page, label) {
   const r = await page.evaluate(() => {
     const links = [...document.querySelectorAll('.ms-aeo-links a')];
@@ -284,7 +284,7 @@ async function inspectAeoLinkRow(page, label) {
     }
     return { rects, overlaps, vw: document.documentElement.clientWidth, overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth };
   });
-  if (r.rects.length !== 4) failures.push(`${label} 入口列不是 4 顆（${r.rects.length}）`);
+  if (r.rects.length !== 5) failures.push(`${label} 入口列不是 5 顆（${r.rects.length}）`);
   if (r.overlaps.length) failures.push(`${label} 入口列互相重疊：${r.overlaps.join('、')}`);
   for (const b of r.rects) {
     if (b.left < -0.5 || b.right > r.vw + 0.5) failures.push(`${label} 入口「${b.text}」超出視窗（${b.left.toFixed(0)}–${b.right.toFixed(0)} / ${r.vw}）`);
@@ -516,7 +516,7 @@ try {
           }
           await rootPage.locator('#tabMore').tap();
           const aeoFooterLinks = rootPage.locator('.ms-aeo-links a');
-          if (await aeoFooterLinks.count() !== 4) failures.push(`${engineName} ${width}px 手機「關於」區 AEO 入口不是 4 個`);
+          if (await aeoFooterLinks.count() !== 5) failures.push(`${engineName} ${width}px 手機「關於」區 AEO 入口不是 5 個`);
           else await inspectAeoLinkRow(rootPage, `${engineName} ${width}px`);
           const aboutLink = rootPage.locator('.ms-aeo-links a[href="about/"]');
           await aboutLink.scrollIntoViewIfNeeded();

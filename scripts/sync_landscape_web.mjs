@@ -41,7 +41,82 @@ const FILES = [
 // main.js 嵌進網站的改動。H＝landscape-web/host.js 掛在 globalThis 的那一份（網址參數、DOM、畫布大小、鏡頭、每格由網站驅動）。
 const ENV_KEEP = show(`${WEB}/main.js`).toString('utf8').includes('const envKeep = ');   // 來源自己就有跟車不重編的常駐 material
 const PATCHES = [
+  // 首訪圖磚工作完成後，下一幀即可補上空出的工作槽。
+  ['let loading = 0, movingUntil = 0, wantMissing = 0;', `let loading = 0, movingUntil = 0, wantMissing = 0;
+function tileLoadFinished() {
+  loading--;
+  if (workerPool.opening) lastSched = -Infinity;
+}`],
+  // 影片完全遮住地景時先準備首頁著色器，揭幕使用完整畫質。
+  ['function frame(now, still = false) {',
+    `let openingWarmNear = 0, openingWarmAt = -Infinity;
+function frame(now, still = false, movieCoversMap = false, warmReady = false) {`],
+  ['if (RHL) RHL.update(renderer, camera, view, night);',
+    `if (RHL) RHL.update(renderer, camera, view, night);
+    const warmBloom = warmReady && bloom?.warm && !pending();
+    if ((movieCoversMap || warmBloom) && !coarse && bloom && (FX2.bloom || night > 0.02) && !stageOn() && !ride.on && !RHL && !adapt.on && !sample) {
+      if (warmBloom) {
+        tm("render", () => bloom.warm(() => H.drawWeather(drawFrame)));
+        frames = 0;
+        acc = 0;
+        return "warmBloom";
+      }
+      let near = 0;
+      for (const t of tiles.values()) if (t.lod === 0 && t.near?.group) near++;
+      if (near > openingWarmNear && now - openingWarmAt >= 250 && pending() > 0) {
+        const target = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, samples: 4, resolveDepthBuffer: false });
+        const previous = renderer.getRenderTarget(), face = renderer.getActiveCubeFace(), level = renderer.getActiveMipmapLevel();
+        try {
+          renderer.setRenderTarget(target);
+          H.drawWeather(() => renderer.render(scene, camera));
+        } finally {
+          renderer.setRenderTarget(previous, face, level);
+          target.dispose();
+        }
+        openingWarmNear = near;
+        openingWarmAt = now;
+      }
+      frames = 0;
+      acc = 0;
+      return false;
+    }`],
+  // 首訪影片與遠景共用載入時段，不讓整個鏡位一次解碼數十組地形及貼圖。
+  ['function farGo(id, i, j, lv = 1) { if (fars.has(id) || BO.wait(id)) return; loadFar(',
+    `let openingFar = createOpeningFarLoads(H.opening, startFar);
+let warmOpeningFar = !!(openingFar && H.opening.fresh && FS.on);
+if (warmOpeningFar) H.onFirstCameraMove(() => {
+  if (!warmOpeningFar) return;
+  warmOpeningFar = false;
+  openingFar?.waiting.clear();
+});
+function farGo(id, i, j, lv = 1) {
+  if (fars.has(id) || BO.wait(id)) return;
+  if (openingFar) openingFar.waiting.set(id, [id, i, j, lv]);
+  else startFar(id, i, j, lv);
+}
+function startFar(id, i, j, lv) { return loadFar(`],
+  // 首訪在已定位的近景保留舊底圖切入時的外圈，所有圖磚仍由同一佇列分批送出。
+  ["function fsNear(keep1) {", "function fsNear(keep1, warm1) {"],
+  ["if (d <= reach && !keep1.has(c)) w = true;", "if ((d <= reach && !keep1.has(c)) || (warm1 && d <= R && !warm1.has(c))) w = true;"],
+  ["FR = Math.ceil(LIMIT.far / FAR_M), keepFar = new Set();", "farRadius = warmOpeningFar ? LIMIT.far * 1.3 : LIMIT.far, FR = Math.ceil(farRadius / FAR_M), keepFar = new Set(), warmFar = warmOpeningFar ? new Set() : null;"],
+  ["if (!index.far?.[id] || rectDist(e, n, i * FAR_M, j * FAR_M, FAR_M) > LIMIT.far) continue; keepFar.add(id);", "if (!index.far?.[id]) continue; const d = rectDist(e, n, i * FAR_M, j * FAR_M, FAR_M); if (d > farRadius) continue; if (d <= LIMIT.far) keepFar.add(id); warmFar?.add(id);"],
+  ["fsNear(keepFar);", "fsNear(keepFar, warmFar);"],
+  ['function schedule() {', 'function schedule() {\n  openingFar?.waiting.clear();'],
+  ['wantMissing = missing;', 'if (openingFar) { openingFar.drain(); if (openingFar.idle) warmOpeningFar = false; if (openingFar.finished) openingFar = null; }\n  wantMissing = missing;'],
+  ['const pending = () => (RHL', 'const pending = () => (openingFar?.waiting.size || 0) + (RHL'],
+  ["async function loadTile(id, ti, tj, n = 0)", "async function loadTile(id, ti, tj, n = 0, retainForNear = true)"],
+  ["job('base', { url, lo:", "job('base', { url, compactHeight: true, retainForNear, lo:"],
+  ["loadTile(w.id, w.i, w.j, BO.go(w.id))", "loadTile(w.id, w.i, w.j, BO.go(w.id), !openingFar || near)"],
+  ["workers = Array.from({ length: WK }, mkWorker), ", ""],
+  ["workerOf = ", "tileHash = "],
+  ["return workers[(h >>> 0) % WK];", "return h >>> 0;"],
+  ["for (const w of workers) { w.onmessage = onWorkerMsg; w.onerror = e => status('worker 失敗：' + (e.message || e)); }", "const openingWorkers = !!(H.opening?.fresh && H.opening.run && !H.opening.done && !coarse && !params.has(\"wk\"));\nconst workerPool = tileWorkerPool(WK, mkWorker, openingWorkers, waiting, onWorkerMsg, (error) => status(\"worker 失敗：\" + error.message), 2);\nif (openingWorkers) H.onFirstCameraMove(workerPool.retire);"],
+  ["waiting.set(id, { ok, no, type, post: wNow() }); workerOf(args.url || '').postMessage({ id, type, vsha: VSHA.on, ...args });", "workerPool.post(tileHash(args.url || ''), { id, type, vsha: VSHA.on, ...args }, { ok, no, type, post: wNow() });"],
+  ["updateExtras();\n  if (street", "updateExtras();\n  if (workerPool.opening && tiles.size && !pending()) workerPool.retire();\n  if (street"],
   ['params = new URLSearchParams(location.search);', 'params = H.params;'],
+  // 全日泛光已在離屏目標做 4 倍多重取樣及深度測試，網站主畫布只接收合成後的全螢幕平面。
+  ["new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })",
+    "new THREE.WebGLRenderer({ canvas, antialias: !FX2.bloom, depth: !FX2.bloom, powerPreference: 'high-performance' })"],
   ['const coarse = matchMedia', 'const H = globalThis.__LANDSCAPE_HOST__, coarse = matchMedia'],
   ["const $ = id => document.getElementById(id), status = t => { $('status').textContent = t; };", "const $ = id => H.el(id), status = t => { $('status').textContent = t; H.status(t); };"],
   ["import { createRideUg } from './ride/ride-ug.js';", "import { createRideUg } from '../host-stubs.js';"],
@@ -72,6 +147,9 @@ function patchMain(src) {
     if (n !== 1) throw Error(`main.js 改動對不到（${n} 處，應為 1）：${a.slice(0, 80)}`);
     src = src.replace(a, () => b);
   }
+  const finished = '}).finally(() => loading--);';
+  if (src.split(finished).length !== 3) throw Error('一般與近景圖磚完成的入口對不到');
+  src = src.replaceAll(finished, '}).finally(tileLoadFinished);');
   for (const [re, b, want] of REPLACE_ALL) {
     const n = (src.match(re) || []).length;
     if (n !== want) throw Error(`main.js 的 ${re} 有 ${n} 處，應為 ${want}（原型改了，先看一下新的用法）`);
@@ -112,6 +190,23 @@ function patchPlaces(src, pairs) {
   return src;
 }
 const placesMain = [
+  ["return (h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + n] * (1 - a) + h[k + n + 1] * a) * b;", "if (h.coarse) return compactHeightAt(h, i, j, a, b);\n  return (h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + n] * (1 - a) + h[k + n + 1] * a) * b;"],
+  ["tiles.delete(t.id); if (t.state !== 'ready') return;", "if (tiles.get(t.id) === t) { tiles.delete(t.id); BO.ok('n:' + t.id); } if (t.state !== 'ready') return;"],
+  ["if (!tiles.has(t.id) || t.near !== 'loading') return;", "if (tiles.get(t.id) !== t || t.near !== 'loading') return;"],
+  ["if (!tiles.has(t.id) || t.near !== 'loading') {", "if (tiles.get(t.id) !== t || t.near !== 'loading') {"],
+  ["if (t.tw2Tracks) bytes += tw2OcsBuild(t, g);", "if (t.tw2Tracks) bytes += tw2OcsBuild(t, g);\n  const stationGroups = [];"],
+  ["g.add(sg); st.nearG = sg;", "g.add(sg); stationGroups.push([st, sg]);"],
+  ["t.group.add(g); t.near = { group: g, bytes,", "t.group.add(g); for (const [st, sg] of stationGroups) st.nearG = sg; t.near = { group: g, bytes,"],
+  ["loadNear(t, BO.go('n:' + w.id)).then(() => BO.ok('n:' + w.id), err => {", "loadNear(t, BO.go('n:' + w.id)).then(() => { if (tiles.get(w.id) === t) BO.ok('n:' + w.id); }, err => { if (tiles.get(w.id) !== t) return;"],
+  ["if (o.col) g.setAttribute('color', new THREE.BufferAttribute(o.col, 4, true));", "if (o.col) g.setAttribute('color', extra.aCol?.array === o.col ? extra.aCol : new THREE.BufferAttribute(o.col, 4, true));"],
+  ["function dropNear(t) {", "function releaseTileMesh(o) {\n  roadMeshes.delete(o);\n  facadeMeshes.delete(o);\n  fsHideMeshes.delete(o);\n  if (o.geometry && !sharedGeo.has(o.geometry)) o.geometry.dispose();\n  if (o.isInstancedMesh) o.dispose();\n}\nfunction dropNear(t) {"],
+  ["g.traverse(o => { roadMeshes.delete(o); facadeMeshes.delete(o); if (o.geometry && !sharedGeo.has(o.geometry)) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); for (const st of t.stations) st.nearG = null; throw e;", "g.traverse(releaseTileMesh); throw e;"],
+  ["g.traverse(o => { if (o.geometry && !sharedGeo.has(o.geometry)) o.geometry.dispose(); }); return;", "g.traverse(releaseTileMesh); return;"],
+  ["t.near.group.traverse(o => { roadMeshes.delete(o); facadeMeshes.delete(o); if (o.geometry && !sharedGeo.has(o.geometry)) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); });", "t.near.group.traverse(releaseTileMesh); for (const st of t.stations) if (st.nearG?.parent === t.near.group) st.nearG = null;"],
+  ["t.group.traverse(o => { if (o.geometry && !sharedGeo.has(o.geometry)) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); t.structures", "t.group.traverse(releaseTileMesh); t.structures"],
+  ["t.group.traverse(o => { if (o.geometry && !sharedGeo.has(o.geometry)) o.geometry.dispose(); }); t.structures", "t.group.traverse(releaseTileMesh); t.structures"],
+  ["function fsTrack(t) {", "function forgetFadeMaterial({ target }) { fsMats.delete(target); target.removeEventListener('dispose', forgetFadeMaterial); }\nfunction fsTrack(t) {"],
+  ["fsMats.set(m, base);", "fsMats.set(m, base); m.addEventListener('dispose', forgetFadeMaterial);"],
   ['const stationLit = new Map()', 'const modelLights = createModelLights();\nconst stationLit = new Map()'],
   ['if (NC.win &&', 'modelLights.setTime(h, twDate(), stationLitOn.v);\n  if (NC.win &&'],
   // T7 5090b0d 起 stationGroup 多第三個參數 lm（地標改用 stationSolidLm）：網站的 site、parts 接在它後面，交給 modelLights 的實心材質也照 lm 挑
@@ -178,7 +273,22 @@ function hook(src, file, pairs) {
     return text.replace(old, () => replacement);
   }, src);
 }
+const packSimpleBuildings = src => "import { simpleBuildingBuffers } from '../simple-building-buffers.mjs';\n" + hook(src, 'tile.worker.js', [
+  ["  const pos = [], nor = [], col = [], idx = []; let n = 0;\n  const put = (x, y, z, nx, ny, nz, c, k) => { pos.push(x, z, -y); nor.push(i8(nx), i8(nz), i8(-ny), 0); col.push(Math.round(Math.min(1, c[0] * k) * 255), Math.round(Math.min(1, c[1] * k) * 255), Math.round(Math.min(1, c[2] * k) * 255), 255); return n++; };\n", "  const buffers = simpleBuildingBuffers(list, i8), { nor, col, idx } = buffers;\n  let n = 0;\n  const put = (x, y, z, nx, ny, nz, c, k) => buffers.put(n++, x, y, z, nx, ny, nz, c, k);\n"],
+  ["  return { pos: new Float32Array(pos), nor: new Int8Array(nor), col: new Uint8Array(col), idx: n > 65535 ? Uint32Array.from(idx) : Uint16Array.from(idx), n, count: list.length };", "  return buffers.finish(n);"],
+]);
+function removeNearHeight(src) {
+  const old = ", h: grid.h, ms: performance.now() - t0, ph }";
+  if (src.split(old).length !== 3) throw Error('近景兩種道路輸出的高度格對不到');
+  return src.replaceAll(old, ", ms: performance.now() - t0, ph }");
+}
 const patchLandmarksTile = src => hook(src, 'tile.worker.js', [
+  ["const grid = T('grid', () => buildGrid(decodeTerrain(t.terrain))), err = rtin", "const { grid, height } = T('grid', () => {\n      const terrain = decodeTerrain(t.terrain), grid = buildGrid(terrain);\n      return { grid, height: compactHeight ? packHeightGrid(terrain, grid.h) : grid.h };\n    }), err = rtin"],
+  ["return { lods, simple, simpleLo, h: grid.h,", "return { lods, simple, simpleLo, h: height,"],
+  ["async function tileData(url, ph = null, vf = {}, rn = 0)", "async function tileData(url, ph = null, vf = {}, rn = 0, retainForNear = true)"],
+  ["await aeroDropBuildings(url, bj, vf); cache.set(key, t);", "await aeroDropBuildings(url, bj, vf); if (!retainForNear) return t; cache.set(key, t);"],
+  ["async base({ url, lo = 0,", "async base({ url, compactHeight = false, retainForNear = true, lo = 0,"],
+  ["const t0 = performance.now(), t = await tileData(url, ph, vf, rn);", "const t0 = performance.now(), t = await tileData(url, ph, vf, rn, retainForNear);"],
   ["import { roadRibbons } from '../road-ribbons.mjs';", "import { roadRibbons } from '../road-ribbons.mjs';\nimport { fixLandmarks } from '../landmark-fix.mjs';"],
   ['await aeroDropBuildings(url, bj', 'fixLandmarks(bj); await aeroDropBuildings(url, bj'],
 ]);
@@ -187,6 +297,11 @@ const patchStreetClear = src => hook(src, 'tile.worker.js', [
   ["import { fixLandmarks } from '../landmark-fix.mjs';", "import { fixLandmarks } from '../landmark-fix.mjs';\nimport { clearMoto } from '../street-clear.mjs';"],
   ['const streetData = furniture?.length || decks?.length ? { ...street, furniture, decks } : street;',
     'const streetData = furniture?.length || decks?.length ? { ...street, ...(street?.moto && furniture?.length ? { moto: clearMoto(street.moto, furniture, TW2) } : {}), furniture, decks } : street;'],
+]);
+const pageBuildingVertices = src => "import { appendBuildingVertex, finishBuildingChunk } from '../building-vertex-pages.mjs';\n" + hook(src, 'buildings.worker.js', [
+  ['const d = out.data, n0 = out.n; for (let q = n0 - 1; q >= n0 - 6 && q >= 0; q--) { const o = q * STRIDE; let k = 0; while (k < STRIDE && d[o + k] === V[k]) k++; if (k === STRIDE) { out.index.push(q); return; } }\n    for (let k = 0; k < STRIDE; k++) d.push(V[k]); out.index.push(n0); out.n++;', 'appendBuildingVertex(out, V, packChunk);'],
+  ['{ data: [], index: [], n: 0, count: 0 }', '{ data: null, used: 0, pages: [], index: [], n: 0, count: 0 }'],
+  ['const packed = packChunk(c);', 'const packed = finishBuildingChunk(c, packChunk);'],
 ]);
 const patchLandmarksBuildings = src => hook(src, 'buildings.worker.js', [
   ["import { cvsCode } from './shared/cvs-look.mjs';", "import { cvsCode } from './shared/cvs-look.mjs';\nimport { LANDMARK_TYPES, buildLandmark } from '../landmark-fix.mjs';"],
@@ -219,18 +334,34 @@ const patchFx3Rbt = src => !src.includes("get('rbt')") ? src : hook(src, 'shared
 const patchTw2 = src => dropRoundNotes(adoptStreet(hook(src, 'shared/tw2.mjs', [
   ["export const TW2 = parseTw2(globalThis.location?.search || '');", "export const TW2 = parseTw2(globalThis.__LANDSCAPE_HOST__ ? '?' + globalThis.__LANDSCAPE_HOST__.params : globalThis.location?.search || '');"],
 ])));
+const patchTileBody = src => "import { readTileResponse, readTileBuffer } from '../../tile-body.mjs';\n" + hook(src, 'shared/fetch-v.mjs', [
+  ["const NULL_BODY = new Set([101, 204, 205, 304]);\nexport async function fetchI(u, init) {\n  const ac = new AbortController(); let tm = 0; const arm = () => { clearTimeout(tm); tm = setTimeout(() => ac.abort(Error(`${u} ${STALL.ms / 1e3} 秒沒有進度`)), STALL.ms); }; arm();\n  try { const r = await fetch(u, { ...init, signal: ac.signal }), rd = r.body?.getReader(), parts = []; let n = 0;\n    if (rd) for (;;) { arm(); const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.byteLength; }\n    const buf = new Uint8Array(n); let o = 0; for (const p of parts) { buf.set(p, o); o += p.byteLength; }\n    return new Response(NULL_BODY.has(r.status) ? null : buf, { status: r.status, statusText: r.statusText, headers: r.headers });\n  } finally { clearTimeout(tm); } }\n", "export function fetchI(u, init) { return readTileResponse(u, init, STALL.ms); }\n"],
+  ["export async function fetchV(u, spec, n = 0, st = null) { const r = await fetchI(vurl(u, spec, n)); if (!r.ok) throw Error(u + ' ' + r.status); return checkBuf(u, await r.arrayBuffer(), spec, st); }", "export async function fetchV(u, spec, n = 0, st = null) {\n  const { response, length, buffer } = await readTileBuffer(vurl(u, spec, n), spec.bytes, STALL.ms);\n  if (!response.ok) throw Error(u + \" \" + response.status);\n  if (spec.bytes != null && length !== spec.bytes) throw Error(`${u} 長度 ${length}，應為 ${spec.bytes}`);\n  return checkBuf(u, buffer, spec, st);\n}"],
+]);
+const patchBloom = src => hook(src, 'shared/night-bloom.mjs', [
+  ["  return {\n", "  let warming = false;\n  return {\n    warm(draw) {\n      warming = true;\n      try { draw(); } finally { warming = false; }\n    },\n"],
+  ["renderer.getDrawingBufferSize(size);", "if (warming) size.set(16, 16); else renderer.getDrawingBufferSize(size);"],
+  ["pass(comp, null);", "if (warming) {\n        const scissor = renderer.getScissor(new THREE.Vector4()), test = renderer.getScissorTest();\n        try {\n          renderer.setScissor(0, 0, 0, 0);\n          renderer.setScissorTest(true);\n          pass(comp, null);\n        } finally {\n          renderer.setScissor(scissor);\n          renderer.setScissorTest(test);\n        }\n      } else pass(comp, null);"],
+  ["  const quad = new THREE.Mesh(", "  main.landscapeColorResolveOnly = true;\n  const quad = new THREE.Mesh("],
+  ["type: THREE.HalfFloatType, samples: 4", "type: THREE.HalfFloatType, samples: 4, resolveDepthBuffer: false"],
+]);
 const patched = new Map([
+  ['shared/fetch-v.mjs', patchTileBody(show(WEB + '/shared/fetch-v.mjs').toString('utf8'))],
+  ['shared/night-bloom.mjs', patchBloom(show(WEB + '/shared/night-bloom.mjs').toString('utf8'))],
   ['shared/fx3.mjs', patchFx3Rbt(patchLand(show(WEB + '/shared/fx3.mjs').toString('utf8')))],
   ['shared/tw2.mjs', patchTw2(show(WEB + '/shared/tw2.mjs').toString('utf8'))],
-  ['buildings.worker.js', patchLandmarksBuildings(patchPlaces(show(WEB + '/buildings.worker.js').toString('utf8'), placesFacades))],
-  ['main.js', "import { presidentialFacade } from '../presidential-facade.mjs';\nimport { createModelLights } from '../model-lights.mjs';\nimport { modelHours } from '../../rail-3d/environment/model-hours.js';\nimport { shadeRainGround, shadeRainRail, shadeRainSky, weatherBudget } from '../follow-rain.mjs';\nimport { patchNightTexture } from '../night-tunnels.mjs';\nimport { tunnelDetail } from '../places.mjs';\nimport { surfaceRoads, withTunnelTrees } from '../tunnel-roads.mjs';\n" + patchPlaces(patchMain(show(WEB + '/main.js').toString('utf8')), placesMain)],
-  ['tile.worker.js', placeJob(patchStreetClear(patchLandmarksTile(patchRoads(show(WEB + '/tile.worker.js').toString('utf8')))))],
+  ['buildings.worker.js', pageBuildingVertices(patchLandmarksBuildings(patchPlaces(show(WEB + '/buildings.worker.js').toString('utf8'), placesFacades)))],
+  ['main.js', "import { compactHeightAt } from \"../height-grid.mjs\";\n" + "import { tileWorkerPool } from '../opening-tile-workers.mjs';\nimport { createOpeningFarLoads } from '../opening-far-loads.mjs';\nimport { presidentialFacade } from '../presidential-facade.mjs';\nimport { createModelLights } from '../model-lights.mjs';\nimport { modelHours } from '../../rail-3d/environment/model-hours.js';\nimport { shadeRainGround, shadeRainRail, shadeRainSky, weatherBudget } from '../follow-rain.mjs';\nimport { patchNightTexture } from '../night-tunnels.mjs';\nimport { tunnelDetail } from '../places.mjs';\nimport { surfaceRoads, withTunnelTrees } from '../tunnel-roads.mjs';\n" + patchPlaces(patchMain(show(WEB + '/main.js').toString('utf8')), placesMain)],
+  ['tile.worker.js', "import { packHeightGrid } from '../height-grid.mjs';\n" + packSimpleBuildings(placeJob(patchStreetClear(patchLandmarksTile(removeNearHeight(patchRoads(show(WEB + '/tile.worker.js').toString('utf8')))))))],
 ]);
 if (existsSync(OUT)) rmSync(OUT, { recursive: true });
 let bytesIn = 0, bytesOut = 0;
 for (const [from, to] of FILES) {
   let buf = show(from); bytesIn += buf.length;
   const dest = path.join(OUT, to); mkdirSync(path.dirname(dest), { recursive: true });
+  if (to === 'vendor/three.module.js') buf = Buffer.from(hook(buf.toString('utf8'), to, [
+    ["\t\tif ( renderTarget.depthTexture && ! renderTargetProperties.__autoAllocateDepthBuffer ) {", "\t\tif ( renderTarget.landscapeColorResolveOnly === true && renderTarget.samples > 0 && ! renderTarget.resolveDepthBuffer && ! renderTarget.depthTexture &&\n\t\t\t! renderTarget.stencilBuffer && ! isCube && ! useMultisampledRTT( renderTarget ) ) {\n\n\t\t\tstate.bindFramebuffer( _gl.FRAMEBUFFER, null );\n\t\t\treturn;\n\n\t\t}\n\n\t\tif ( renderTarget.depthTexture && ! renderTargetProperties.__autoAllocateDepthBuffer ) {"],
+  ]));
   if (/\.(m?js)$/.test(to) && !to.startsWith('vendor/')) {
     const src = patched.get(to) ?? buf.toString('utf8');
     const r = await transform(src, { loader: 'js', format: undefined, target: 'esnext', legalComments: 'none', charset: 'utf8' });

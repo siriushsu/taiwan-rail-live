@@ -1,35 +1,9 @@
+import { readTileResponse, readTileBuffer } from "../../tile-body.mjs";
 export const VSHA = { on: true };
 export const JSON_INIT = { cache: "no-cache" };
 export const STALL = { ms: 2e4 };
-const NULL_BODY = /* @__PURE__ */ new Set([101, 204, 205, 304]);
-export async function fetchI(u, init) {
-  const ac = new AbortController();
-  let tm = 0;
-  const arm = () => {
-    clearTimeout(tm);
-    tm = setTimeout(() => ac.abort(Error(`${u} ${STALL.ms / 1e3} 秒沒有進度`)), STALL.ms);
-  };
-  arm();
-  try {
-    const r = await fetch(u, { ...init, signal: ac.signal }), rd = r.body?.getReader(), parts = [];
-    let n = 0;
-    if (rd) for (; ; ) {
-      arm();
-      const { done, value } = await rd.read();
-      if (done) break;
-      parts.push(value);
-      n += value.byteLength;
-    }
-    const buf = new Uint8Array(n);
-    let o = 0;
-    for (const p of parts) {
-      buf.set(p, o);
-      o += p.byteLength;
-    }
-    return new Response(NULL_BODY.has(r.status) ? null : buf, { status: r.status, statusText: r.statusText, headers: r.headers });
-  } finally {
-    clearTimeout(tm);
-  }
+export function fetchI(u, init) {
+  return readTileResponse(u, init, STALL.ms);
 }
 export const jget = (u, v) => v ? fetchI(u + "?v=" + v) : fetchI(u, JSON_INIT);
 export const fspec = (files, name) => {
@@ -78,7 +52,8 @@ export async function checkBuf(u, b, spec, st = null) {
   return b;
 }
 export async function fetchV(u, spec, n = 0, st = null) {
-  const r = await fetchI(vurl(u, spec, n));
-  if (!r.ok) throw Error(u + " " + r.status);
-  return checkBuf(u, await r.arrayBuffer(), spec, st);
+  const { response, length, buffer } = await readTileBuffer(vurl(u, spec, n), spec.bytes, STALL.ms);
+  if (!response.ok) throw Error(u + " " + response.status);
+  if (spec.bytes != null && length !== spec.bytes) throw Error(`${u} 長度 ${length}，應為 ${spec.bytes}`);
+  return checkBuf(u, buffer, spec, st);
 }

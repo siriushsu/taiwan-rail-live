@@ -84,6 +84,21 @@ check('換段就換、沒有就收起', () => {
   const b = book(item('a', ['石城']), item('b', ['大溪'])); const k = NAMES.indexOf('石城');
   eq(cur(follow(b, at(k, -1))), 'a'); eq(cur(follow(b, at(k, 1))), null); eq(cur(follow(b, at(NAMES.indexOf('大里'), 1))), 'b');
 });
+check('跳到一段中間：車開出這一段前念不完的跳過，換念得完的（12-10 白沙屯→好望角）', () => {
+  const b = book(item('a', ['石城']), item('wide', ['頭城', '福隆'])); const k = NAMES.indexOf('石城');
+  const f = follow(b, at(k, -5)); // 再 5 秒開出石城
+  const a = f.passes.find(p => p.story.id === 'a'), need = R.readSec(a);
+  ok(need > 5 && need < 60, '念完要 ' + need + ' 秒');
+  near(f.leftSec(a), 5);
+  const pick = speed => { const p = f.current(new Set(), x => R.fitsLeft(f.leftSec(x), speed, R.readSec(x))); return p ? p.story.id : null; };
+  eq(cur(f), 'a', '不判斷時照舊');
+  eq(pick(1), 'wide', '1 倍速只剩 5 秒：跳過 a');
+  eq(pick(0), 'a', '時鐘停住：怎樣都來得及');
+  const g = follow(b, at(k, -300)); // 還有 300 秒
+  const pg = speed => { const p = g.current(new Set(), x => R.fitsLeft(g.leftSec(x), speed, R.readSec(x))); return p ? p.story.id : null; };
+  eq(pg(1), 'a'); eq(pg(300 / need - 1), 'a', '快轉但還來得及');
+  eq(pg(300 / need + 1), 'wide', '快轉到念不完');
+});
 check('清單的狀態與時刻', () => {
   const b = book(item('a', ['石城']), item('b', ['大溪']), item('c', ['頭城']));
   const f = follow(b, at(NAMES.indexOf('大里'), 1));

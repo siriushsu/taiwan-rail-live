@@ -145,6 +145,7 @@ window.RailGarageSceneRules = {
  alishan:       {system:'阿里山林鐵',place:'阿里山林鐵・之字形'},
  viaduct:       {system:'台鐵',place:'高架車站・站前街'},
  shifen:        {system:'台鐵',place:'平溪線・十分老街'},
+ 'spring-2027': {system:'台鐵',place:'平溪線・新春老街'},   // 季節限定：十分老街的新春版，場景模組 spring-2027.js
  duoliang:      {system:'台鐵',place:'南迴線・多良車站'},
  crossing:      {system:'台鐵',place:'街角平交道'},
  guanghua:      {system:'台鐵',place:'台南・光華街'},
