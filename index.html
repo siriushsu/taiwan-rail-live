@@ -6092,6 +6092,7 @@
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
+        <li data-cl-of="tracoast1210"><span class="d">12/10</span><span>台鐵區間車在還沒有行駛曲線的站間，改成進站前先滑行一段再煞車，位置更接近校正懸賞錄程量到的實際行駛</span></li>
         <li data-cl-of="tragpsrun1210"><span class="d">12/10</span><span>台鐵站間行駛曲線用到 12/9 的校正懸賞錄程重算，從 201 條增加到 229 條；每一條都要驗證比公式準才採用（謝謝幫忙錄程的島民）</span></li>
         <li data-cl-of="openingpeak1210d"><span class="d">12/10</span><span>電腦開場載入地圖時更省記憶體。換片後進站，台北車站周邊的街景也能更早出現</span></li>
         <li data-cl-of="day1210"><span class="d">12/10</span><span>新頁面「軌島的一天」：台鐵、高鐵、各捷運與林鐵一天的所有列車，用地圖、時空圖、運行圖、圓環與 12 站時鐘來看，列車停靠就響一聲；從頁尾或「更多」進去</span></li>
@@ -6099,7 +6100,6 @@
         <li data-cl-of="landscapetrees1210"><span class="d">12/10</span><span>電腦版新地景：列車開到樹後面時會被樹擋住、半透明透出來；跟車時樹不再忽多忽少、換樣子，建物與樹的陰影也不再閃動</span></li>
         <li data-cl-of="storyfit1210"><span class="d">12/10</span><span>沿線小故事：隨機跟隨或拖時間跳到一段中間時，車開出這一段前念不完的故事先跳過，不會一路落在車子後面</span></li>
         <li data-cl-of="cardoverlap1210"><span class="d">12/10</span><span>電腦版跟車停靠時，站名牌改到地圖上方中間，不再被左邊的列車資訊卡蓋住</span></li>
-        <li data-cl-of="notfound1210"><span class="d">12/10</span><span>打錯網址時會看到「找不到這一頁」，iPhone 不會再跳出要不要下載的詢問</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
@@ -6133,6 +6133,7 @@
         <li data-cl="weatherapp1023"><span class="d">10/23</span><span>修正 App 颱風資訊整份重複顯示，改為各系統公告；補上新北環狀線、三鶯線 10/23 約 15 分鐘班距，淡海與安坑仍待確認</span></li>
         <li data-cl="weather1022"><span class="d">10/22</span><span>新增颱風期間全台鐵道營運提醒與官方來源，明確標示停駛、調整班距及待確認資訊；地圖有車不代表實際開行；開啟颱風公告時跟車卡暫時隱藏</span></li>
         <li class="grp">路網與車站</li>
+        <li data-cl="tracoast1210"><span class="d">12/10</span><span>台鐵區間車在還沒有行駛曲線的站間，改成進站前先滑行一段再煞車，位置更接近校正懸賞錄程量到的實際行駛</span></li>
         <li data-cl="tragpsrun1210"><span class="d">12/10</span><span>台鐵站間行駛曲線用到 12/9 的校正懸賞錄程重算，從 201 條增加到 229 條；每一條都要驗證比公式準才採用（謝謝幫忙錄程的島民）</span></li>
         <li data-cl="openingpeak1210d"><span class="d">12/10</span><span>電腦開場載入地圖時更省記憶體。換片後進站，台北車站周邊的街景也能更早出現</span></li>
         <li data-cl="day1210"><span class="d">12/10</span><span>新頁面「軌島的一天」：台鐵、高鐵、各捷運與林鐵一天的所有列車，用地圖、時空圖、運行圖、圓環與 12 站時鐘來看，列車停靠就響一聲；從頁尾或「更多」進去</span></li>
@@ -7812,7 +7813,8 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 //         桌面停靠站名牌置中（claude/card-overlap-1210 284765d51）；電腦版新地景樹遮擋列車、樹形與陰影穩定（claude/landscape-trees-1210 f978c8064）。更新紀錄六條；開關不動（帳號同步照舊不開）。
 // v1210e：台鐵站間 GPS 曲線用到 12-09 乘車日重算（data/tra_gps_runs.json 201→229 條；11/27、12/4～6 漏標「可用」的 162 趟在本機照 worker.js 原函式補標後併入；
 //         build_gps_runs.mjs 新加「留一段驗證得到、而且比梯形準才寫進檔案」，拿掉沒驗證的 47 條與不比梯形準的 4 條，280 條時剖面檔會超過 3 MB）；tra_run_profiles.json 2,675,533 bytes。
-const BUILD = 'v1210e';
+// v1210f：台鐵區間車／區間快的梯形剖面加惰行 { c:0.5, rho:0.4 }、bStop 1.2→1.7（claude/tra-coast-1210；a／b／v 不動，GPS 曲線鍵與 tra_run_profiles.json 不變；my-train-plan.js 的自製列車區間款同步加惰行）。更新紀錄 tracoast1210 四語。
+const BUILD = 'v1210f';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -11752,6 +11754,11 @@ const HSR_DEP_MID_SEC = 30;
 // 值是在 11-09 以前的錄程上挑的,拿 11-10～11-16 的 550 段站到站行駛當考卷:站間位置誤差中位 236→149 m、
 // 時間後 30% 的進站段 256→103 m(沒有線上 GPS 曲線、真的走梯形的 301 段 270→176 m)。
 // 太魯閣號懸賞裡沒有可用的趟,同為傾斜式電聯車,比照普悠瑪(9 段:b 1.0 中位 299 m、3.6 是 560 m)。
+// 🔴 2026-12-10 區間車／區間快加惰行、bStop 1.2→1.7:用 10/28～12/9 的校正懸賞錄程(區間 2,317 段、209 個站間、118 位乘客;按站間切 5 折交叉驗證)重擬合。
+// 只調 bStop 最好的值仍是 1.2;改善幾乎都來自「出站加速→巡航→進站前先用 0.5 km/h/s 滑行到巡航速度的 40%→再以 1.7 煞停」。
+// 沒有 GPS 曲線、真的走梯形的站間:位置誤差中位 145→125 m、p90 597→601;巡航速度中位 77→85 km/h(GPS 實測 96)。
+// a、b、v 刻意不動:b 是 gpsRunKey 與待避煞停(v/b)用的,overtakeRunBuildable 解不解得出來也不受惰行影響。
+// 報告與腳本在 native 主樹 build/車種參數校正_1210/(釘 b20c84a4f)。莒光、EMU3000、PP、普悠瑪、太魯閣、柴聯、DR1000 沒改,理由同報告最後一節。
 const PERF_RULES = [ // carName 正整比對(鏡射 KIND_RULES 順序,先中先贏)
   [/阿里山號|祝山線|神木線|沼平線|觀日/, { a: 0.7, b: 1.1, v: 45 }], // 阿里山林鐵 762mm 窄軌小火車(登山段極慢;觀日=祝山觀日列車 carName)
   [/普快車|普通車/, { a: 1.3, b: 2.4, v: 100 }],     // 藍皮普快/傳統客車
@@ -11762,10 +11769,10 @@ const PERF_RULES = [ // carName 正整比對(鏡射 KIND_RULES 順序,先中先�
   [/\(D\d/,  { a: 1.5,  b: 2.448, v: 110 }],         // 柴聯自強 DR2800/2900/3100
   [/自強/,   { a: 1.8,  b: 2.9, v: 130 }],           // 泛自強(無括號標記)
   [/莒光|復興/, { a: 1.5, b: 2.6, v: 120 }],          // 機車牽引傳統對號
-  [/電車|區間/, { a: 2.5, b: 3.0, bStop: 1.2, v: 120 }], // 區間/電車類 EMU
+  [/電車|區間/, { a: 2.5, b: 3.0, bStop: 1.7, v: 120, coast: { c: 0.5, rho: 0.4 } }], // 區間/電車類 EMU(惰行與 bStop 1.7 見上方 2026-12-10 註)
 ];
 const PERF_BY_TYPE = { // carName 未中時退 typeName
-  '區間車': { a: 2.5, b: 3.0, bStop: 1.2, v: 120 }, '區間快': { a: 2.5, b: 3.0, bStop: 1.2, v: 120 },
+  '區間車': { a: 2.5, b: 3.0, bStop: 1.7, v: 120, coast: { c: 0.5, rho: 0.4 } }, '區間快': { a: 2.5, b: 3.0, bStop: 1.7, v: 120, coast: { c: 0.5, rho: 0.4 } },
   '自強': { a: 1.8, b: 2.9, v: 130 }, '莒光/復興': { a: 1.5, b: 2.6, v: 120 },
 };
 // DR1000 柴油客車(平溪/深澳/集集/內灣竹中以南)。班表一律標「區間車」,carName 分不出來,
@@ -11956,7 +11963,7 @@ function speedZoneKnots(L, T, zones, vTopK, basePts, minGrow, nat, keepObs) {
 }
 // 給段距離 Lkm、段時間 T 秒、加速 aK/減速 bK(km/h/s)、極速 vK(km/h) → 相位參數(內部 SI)。
 // 不可行(時間太緊/太短/需超速才追上時刻)回 null,呼叫端退回等速(端點恆安全)。
-// coast(選用,目前只有高鐵掛):{ c:惰行減速 km/h/s, rho:惰行結束速度÷巡航速度 } → 四相位
+// coast(選用,高鐵與區間車／區間快掛):{ c:惰行減速 km/h/s, rho:惰行結束速度÷巡航速度 } → 四相位
 // 「加速→巡航→惰行→煞車」。真車在進站前幾公里就收油滑行,不是維持巡航到煞車點才重煞;
 // 而三相位梯形只能把時刻表的餘裕時間【平均攤成偏低的巡航速度】(實測高鐵桃園→新竹解出 247 km/h,
 // 真車該段跑到接近 300),於是畫面呈現「中段偏慢、末端沒有滑行、靠尾段硬跑追回到站時刻」。

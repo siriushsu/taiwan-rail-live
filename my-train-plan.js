@@ -19,7 +19,7 @@
   // 性能表那一列。數字抄自 index.html 的 PERF_RULES／PERF_HSR／PERF_DR1000；
   // scripts/verify_my_train_plan.mjs 會把那三個常數從 index.html 抽出來逐列比對，改了沒跟上就紅。
   const ROW = {
-    local: { a: 2.5, b: 3.0, v: 120 }, dr1000: { a: 1.5, b: 2.448, v: 110 }, jg: { a: 1.5, b: 2.6, v: 120 },
+    local: { a: 2.5, b: 3.0, v: 120, coast: { c: 0.5, rho: 0.4 } }, dr1000: { a: 1.5, b: 2.448, v: 110 }, jg: { a: 1.5, b: 2.6, v: 120 },
     pk: { a: 1.3, b: 2.4, v: 100 }, taroko: { a: 1.88, b: 3.6, v: 135 }, puyuma: { a: 1.84, b: 3.6, v: 135 },
     pp: { a: 1.6, b: 2.8, v: 130 }, emu3000: { a: 2.52, b: 3.6, v: 135 }, dmu: { a: 1.5, b: 2.448, v: 110 },
     tc: { a: 1.8, b: 2.9, v: 130 }, hsr: { a: 1.4, b: 1.5, aAlt: 2.0, bAlt: 2.7, v: 300, coast: { c: 0.45, rho: 0.45 } },
