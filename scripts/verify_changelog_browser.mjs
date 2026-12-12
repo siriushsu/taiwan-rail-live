@@ -198,7 +198,8 @@ const widths = [360, 375, 414, 768];
 // 12/10：v1210h 同一發再加 1 條（乘客回報誤點車位置，tracrowd1210）。
 // 12/10：再加 1 條（聖誕老人雪橇開關，xmassleighswitch1210）。
 // 12/12：v1212a 雪橇開關那條改上線日；再加 2 條（/day/ v6 速度滑桿 dayspeed1210、隱私權政策 legal1212）。
-const expectedHistoryCount = 686;
+// 12/12：v1212b 再加 2 條（/day/ v7 照速度抽樣 daysample1212、雪橇休息縮短 xmassleighrest1212）。
+const expectedHistoryCount = 688;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

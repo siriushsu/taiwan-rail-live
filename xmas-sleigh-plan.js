@@ -5,7 +5,7 @@
 // 路線借自製列車的站點圖與最短路徑（my-train-plan.js 的 buildGraph／findRoute，App 已有逐字移植 railcore MyTrainPlan.kt）。
 (function () {
   'use strict';
-  const VERSION = 1;
+  const VERSION = 2;   // v2（12-12）：休息縮短——平日 20～40 分 → 5～10 分、平安夜晚上 8～15 分 → 3～5 分、第一趟前 10 分 → 5 分
   const SYS = 'tra_sched';
 
   // ── 季節：台北日期 12/1～1/6（跟聖誕換裝 rail-3d/xmas-outfit.js 的 outfitSeason 同一段）──
@@ -80,13 +80,13 @@
   const runSec = km => 120 + Math.floor(km * 40 + 0.5);
 
   // ── 一天的參數 ──
-  // 平日：06:00～06:30 之間第一班，20～40 分休息，起訖 40～150 公里，最後一班 23:00 前出發，而且 24:00 前到。
-  // 平安夜（12/24）18:00 以後：8～15 分休息、30～90 公里（車變多），最後一班 23:40 前出發；
+  // 平日：06:00～06:30 之間第一班，5～10 分休息，起訖 40～150 公里，最後一班 23:00 前出發，而且 24:00 前到。
+  // 平安夜（12/24）18:00 以後：3～5 分休息、30～90 公里（車變多），最後一班 23:40 前出發；
   // 12/25 凌晨 00:05～00:14 之間接著 12/24 最後一站出發，同一組參數跑到 05:30 前最後一班出發（06:00 前到）。
   // 每一趟都在同一天的 00:00～24:00 之內跑完（不跨午夜），所以「現在在不在跑」只看今天這一張表。
-  const NORMAL = { restMin: 20, restSpan: 21, kmLo: 40, kmHi: 150 };
-  const EVE = { restMin: 8, restSpan: 8, kmLo: 30, kmHi: 90 };
-  const WAIT_FIRST = 600;
+  const NORMAL = { restMin: 5, restSpan: 6, kmLo: 40, kmHi: 150 };
+  const EVE = { restMin: 3, restSpan: 3, kmLo: 30, kmHi: 90 };
+  const WAIT_FIRST = 300;
   const DAY_END = 86400, LAST_DEP = 82800, EVE_LAST_DEP = 85200, EVE_FROM = 64800, XMAS_NIGHT_END = 19800, FIRST_DEP = 21600, XMAS_NIGHT_START = 300;
 
   function legOf(graph, pool, rng, cur, prev, p) {

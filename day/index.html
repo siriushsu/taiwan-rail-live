@@ -166,8 +166,20 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
 .tl input::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:var(--brand);border:3px solid var(--panel);box-shadow:0 1px 4px rgb(0 0 0/35%)}
 .tl u{position:absolute;bottom:0;transform:translateX(-50%);font-size:11px;line-height:14px;color:var(--muted);text-decoration:none;white-space:nowrap}
 .tl u.n{color:var(--brand-ink);font-weight:600}
-/* 速度滑桿（12-10）：跟時間軸同一列的右端，直接拉；.tlw 接手 .tl 原本在控制列的格位 */
-.tlw{display:flex;align-items:flex-start;gap:12px;min-width:0}.tlw .tl{flex:1;min-width:0}.tlw .spw{flex:none;width:112px}.spw u{left:50%}
+/* 速度滑桿（12-10）：跟時間軸同一列的右端，直接拉；.tlw 接手 .tl 原本在控制列的格位
+   12-12 改明顯：自己一顆品牌色框的膠囊、兩端寫「慢」「快」，滑過的那段塗品牌色，鈕是空心圈（時間軸是實心圓，兩個分得出來）；下面一行字跟時間軸的刻度同一高度 */
+.tlw{display:flex;align-items:flex-start;gap:14px;min-width:0}.tlw .tl{flex:1;min-width:0}
+.spw{flex:none;position:relative;padding:2px 0 15px}
+.spp{display:flex;align-items:center;gap:7px;height:30px;padding:0 11px;border:1.5px solid var(--brand);border-radius:999px;background:var(--brand-tint)}
+.spp{--spt:rgb(0 0 0/14%)}:root[data-theme=dark] .spp{--spt:rgb(255 255 255/18%)}   /* 還沒滑過的那段軌道（--tlbg 只設在時間軸上） */
+.spp i{font-style:normal;font-size:12px;line-height:14px;font-weight:700;color:var(--brand-ink);white-space:nowrap}
+.spp input{-webkit-appearance:none;appearance:none;width:104px;height:22px;margin:0;background:none;display:block;cursor:pointer}
+.spp input::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--brand) var(--sp,81%),var(--spt) var(--sp,81%))}
+.spp input::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--brand) var(--sp,81%),var(--spt) var(--sp,81%))}
+.spp input::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-7px;border-radius:50%;background:var(--surf);border:5px solid var(--brand);box-shadow:0 1px 4px rgb(0 0 0/35%)}
+.spp input::-moz-range-thumb{width:10px;height:10px;border-radius:50%;background:var(--surf);border:5px solid var(--brand);box-shadow:0 1px 4px rgb(0 0 0/35%)}
+.spw u{position:absolute;bottom:0;left:50%;transform:translateX(-50%);font-size:11px;line-height:14px;color:var(--muted);text-decoration:none;white-space:nowrap}
+.spw u.n{color:var(--brand-ink);font-weight:600}
 .nt{grid-column:1/-1;font-size:12px;line-height:18px;color:var(--muted)}
 @media (max-width:1000px){.bar{grid-template-columns:auto 1fr auto}.seg{grid-column:1/-1;justify-self:start}
   .pan{right:28px;width:auto}.kv{margin-top:6px;grid-template-columns:auto auto auto;gap:36px;justify-content:start}.key{left:auto;right:28px;top:30px;bottom:auto;width:auto;grid-template-columns:auto auto auto}.cap{bottom:16px;width:auto;right:28px}
@@ -186,7 +198,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
   .key.lg{grid-template-columns:auto}
   .bar{padding:8px 12px calc(8px + env(safe-area-inset-bottom));gap:6px 8px;grid-template-columns:auto 1fr}
   .seg{justify-self:stretch}.seg button{flex:1;padding:5px 0}
-  .tlw{grid-column:1/-1;grid-row:2;gap:10px}.tlw .spw{width:84px}.r{justify-self:end}.btn{padding:4px 12px}.btn.mixb{top:-1px}.nt{font-size:10px;line-height:14px}
+  .tlw{grid-column:1/-1;grid-row:2;gap:10px}.spp{padding:0 9px;gap:5px}.spp input{width:66px}.r{justify-self:end}.btn{padding:4px 12px}.btn.mixb{top:-1px}.nt{font-size:10px;line-height:14px}
   .card{left:8px;right:8px;bottom:8px;width:auto;padding:8px 12px 8px}.card h2{font-size:15px;line-height:22px}.card p{font-size:12px;line-height:16px;margin-bottom:4px}
   .card ol{grid-template-columns:1fr 1fr;grid-auto-flow:column;grid-template-rows:repeat(var(--rows),auto)}.card li{font-size:12px;line-height:18px;grid-template-columns:1fr auto 24px}.card li small{font-size:10px}
   body.carded .cap{visibility:hidden}
@@ -198,7 +210,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
 @media (max-height:480px){
   .top{min-height:36px}.top h1{font-size:13px;line-height:20px}
   .cos{padding:3px 12px}.cos button{font-size:12px;line-height:18px;padding:1px 9px}
-  .bar{padding:4px 12px;gap:2px 10px;grid-template-columns:auto auto minmax(0,1fr) auto}.seg{grid-column:auto}.tlw{grid-column:auto;grid-row:auto}.tl{margin-top:4px;padding-bottom:12px}.tlw .spw{width:84px}.seg button{padding:2px 9px;font-size:13px}.btn{padding:2px 10px;font-size:13px}.btn.pri{min-width:0}.nt{display:none}.menu .d{display:none}.menu button{padding:5px 10px}.menu{bottom:calc(100% + 6px)}
+  .bar{padding:4px 12px;gap:2px 10px;grid-template-columns:auto auto minmax(0,1fr) auto}.seg{grid-column:auto}.tlw{grid-column:auto;grid-row:auto}.tl{margin-top:4px;padding-bottom:12px}.spw{padding:1px 0 14px}.spp{height:24px;padding:0 8px;gap:5px}.spp input{width:54px}.seg button{padding:2px 9px;font-size:13px}.btn{padding:2px 10px;font-size:13px}.btn.pri{min-width:0}.nt{display:none}.menu .d{display:none}.menu button{padding:5px 10px}.menu{bottom:calc(100% + 6px)}
   .card{left:auto;right:8px;top:6px;bottom:auto;width:262px;padding:6px 10px}.card .x{width:28px;height:28px;line-height:28px;top:2px;right:2px}.card h2{font-size:14px;line-height:20px}.card p{font-size:11px;line-height:15px;margin-bottom:2px}
   .card ol{grid-template-columns:1fr 1fr;grid-auto-flow:column;grid-template-rows:repeat(var(--rows),auto);column-gap:10px}.card li{font-size:11px;line-height:15px;grid-template-columns:1fr auto 22px}.card li small{font-size:9px}
   .card{max-height:calc(100% - 12px);overflow:auto}.card .ca{margin-bottom:4px}
@@ -259,7 +271,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
 <footer class="bar">
   <div class="seg" id="seg" role="group" aria-label="看法"><button type="button" data-v="0">地圖</button><button type="button" data-v="1">時空</button><button type="button" data-v="2">運行圖</button><button type="button" data-v="3">圓環</button><button type="button" data-v="4">各站</button></div>
   <button type="button" class="btn pri" id="play">播放</button>
-  <div class="tlw"><div class="tl" id="tl"><input id="rng" type="range" min="285" max="1560" step="1" aria-label="時間"></div><div class="tl spw"><input id="spd" type="range" min="0" max="16" step="1" aria-label="速度"><u id="spdL"></u></div></div>
+  <div class="tlw"><div class="tl" id="tl"><input id="rng" type="range" min="285" max="1560" step="1" aria-label="時間"></div><div class="spw" title="拉動調整時間走的速度：越慢，有聲音的車越多（1 秒走 1 分以下每班都響）"><div class="spp"><i aria-hidden="true">慢</i><input id="spd" type="range" min="0" max="16" step="1" aria-label="速度"><i aria-hidden="true">快</i></div><u id="spdL"></u></div></div>
   <div class="r"><button type="button" class="btn snd" id="snd" aria-haspopup="menu" aria-expanded="false" aria-controls="sm"><i class="eq" aria-hidden="true"><b></b><b></b><b></b></i><span id="sndL">聲音：關</span><b class="mxn" id="sndN" hidden></b><svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 5l4-4 4 4"/></svg></button><button type="button" class="btn" id="tour">從頭導覽</button><button type="button" class="btn ic" id="thm" aria-label="切換成深色" title="切換成深色"><svg class="mo" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.6 10.2A6 6 0 0 1 5.8 2.4a6 6 0 1 0 7.8 7.8z"/></svg><svg class="su" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1M3.2 12.8l1.1-1.1M11.7 4.3l1.1-1.1"/></svg></button>
     <div class="menu" id="sm" role="menu" aria-label="聲音" hidden></div></div>
   <div class="nt" id="nt"></div>
@@ -346,6 +358,8 @@ function build(key){
   // 時刻表大多只到「分」：同一分鐘的停靠在那一分鐘裡攤開（固定的間隔，不是亂數；本來帶秒的不動）。
   //   不攤開的話，放慢時每過一分鐘冒一陣音，擠不進節拍的照樣被丟（1 秒走 1 分鐘：全部只聽得到 75%，攤開 96%）。位移不到一分鐘，「各站」的刻度看不出來
   {let k=0,p=null;for(const e of V.SE){const T=e[0];if(Math.abs(T-Math.round(T))>1e-6)continue;if(T!==p){p=T;k=0}k++;e[0]=T+((k*.6180339887+T*.7548776662)%1)*.999}V.SE.sort((x,y)=>x[0]-y[0])}
+  // 抽樣用的號碼 e[6]（12-12，見 pickP()）：每一站自己的停靠依序編號、乘黃金比例取小數。響的比例是 P 時，每站都是均勻地每 1/P 班響一班；比例變大只會多響、原本響的照響
+  {const kc=[];for(const e of V.SE){const s=e[1];kc[s]=(kc[s]||0)+1;e[6]=(kc[s]*.6180339887+s*.3819660113)%1}}
   // 一天之中最多列車同時在跑的那一刻（逐分鐘數：出發那一分鐘起算、到站那一分鐘不算）
   let pk={T:a,n:0};{const dd=new Int32Array(b-a+3);for(const o of V.TR){const p=Math.max(a,Math.ceil(o.dep)),q=Math.min(b+1,Math.ceil(o.arr));if(q>p){dd[p-a]++;dd[q-a]--}}let c=0;for(let m=a;m<=b;m++){c+=dd[m-a];if(c>pk.n)pk={T:m,n:c}}}
   V.PK=pk;return V}
@@ -826,9 +840,17 @@ document.addEventListener('pointerdown',e=>{if(!SM.hidden&&!SM.contains(e.target
 function zoom(s){if(s>=0){stopMel();foc=zs=s;zT=1;dq.length=0;WT.clear();touring=false;if(!snd){sndAuto=true;togSnd()}if(!playing){if(t>=T1-1)t=T0+10;playing=true}}else{foc=-1;zT=0;if(sndAuto&&snd)togSnd();sndAuto=false}hov=null;$('#tip').hidden=true;dirty=true;ui()}
 // ── 主迴圈
 // 速度（12-10）：RATE＝1 秒走幾分鐘，預設 10（一天約 2 分鐘），時間軸右邊的滑桿直接拉。
-//   聲音每一拍能響的站數有上限（note()），所以越快丟得越多；放慢到上限以下每次停靠都響，各家班次的疏密才聽得出來
-const RATES=[.5,.6,.8,1,1.2,1.5,2,2.5,3,4,5,6,8,10,12,15,20],RATE0=10;let RATE=RATE0,last=0,dirty=true;
-function setRate(r){RATE=r;const R=$('#spd'),L=$('#spdL'),tx=r<1?`1 秒走 ${Math.round(r*60)} 秒`:`1 秒走 ${r} 分`;R.value=RATES.indexOf(r);L.textContent=tx;L.classList.toggle('n',r!==RATE0);R.setAttribute('aria-valuetext',r<1?tx:tx+'鐘')}
+// 抽樣（12-12）：速度決定「幾班車裡響幾班」。越慢響的比例越高，1 秒走 1 分以下每班都響；比例掉得比速度快（1.3 次方），
+//   所以拉快每秒響的聲數變少、拉慢變多，耳朵聽得出來（0.85 次方時聲數幾乎不變，拉了等於沒拉）。同一個速度各家照同一個比例抽，
+//   班次多的家響得密、少的家響得疏，疏密照舊聽得出來。但每秒至少留 AF 聲：車少的家（林鐵）、放大的一站、清晨不會被抽到沒聲音。
+//   以前只靠每一拍能響幾站的上限（play()／take()）在丟，車多的幾家在大部分速度都被切成同一個密度，拉快拉慢聽起來一樣；上限還在，只剩最密的北捷在快的時候碰得到
+const RATES=[.5,.6,.8,1,1.2,1.5,2,2.5,3,4,5,6,8,10,12,15,20],RATE0=10,AF=1;let RATE=RATE0,last=0,dirty=true;
+const spP=r=>Math.min(1,(1/r)**1.3);   // 1 秒走 1 分以下 100%、2 分 41%、5 分 12%、10 分 5%、20 分 2%
+// 這一刻聽得到的站（放大的那站，或沒關掉的站）前後 15 分鐘平均每秒幾次停靠 R → 響的比例
+function pickP(t){const a=Math.max(T0,t-15),b=Math.min(T1,t+15);let lo=0,hi=SE.length,n=0;while(lo<hi){const m=lo+hi>>1;if(SE[m][0]<a)lo=m+1;else hi=m}
+  for(let i=lo;i<SE.length&&SE[i][0]<=b;i++){const s=SE[i][1];if(foc>=0?s===foc:!MU.has(s))n++}
+  const R=n/Math.max(1,b-a)*RATE;return R<=AF?1:Math.max(spP(RATE),AF/R)}
+function setRate(r){RATE=r;const R=$('#spd'),L=$('#spdL'),i=RATES.indexOf(r),tx=r<1?`1 秒走 ${Math.round(r*60)} 秒`:`1 秒走 ${r} 分`;R.value=i;R.style.setProperty('--sp',(i/(RATES.length-1)*100).toFixed(1)+'%');L.textContent=tx;L.classList.toggle('n',r!==RATE0);R.setAttribute('aria-valuetext',r<1?tx:tx+'鐘')}
 $('#spd').oninput=e=>setRate(RATES[+e.target.value]);setRate(RATE0);
 const TOUR=[[0,0],[6,1],[20,2],[30,3],[40,4]];
 function loop(ts){
@@ -840,7 +862,8 @@ function loop(ts){
   if(MEL&&ac){const e=ac.currentTime-MEL.st;t=MEL.o.dep+clamp(e/MEL.Le,0,1)*MEL.D;act=true;if(e>MEL.Le+2.4)stopMel(true)}
   if(VR){vDraw(VR,ac.currentTime-VR.a0);requestAnimationFrame(loop);return}
   if(playing&&!scrub){const t2=Math.min(T1,t+dt*RATE);while(sq<SE.length&&SE[sq][0]<=t)sq++;   // 先對到現在：換一家（sq 歸零）或時間被往後跳之後，不要把之前的停靠一次補響
-    while(sq<SE.length&&SE[sq][0]<=t2){const e=SE[sq++];if(!(snd&&sty!=='ping'))rip.push({T:e[0],s:e[1],d:e[2],at:performance.now(),n:snd&&(foc>=0?e[1]===foc:!MU.has(e[1])),rg:e[5],c:e[3].c});note(e[1],e[2],e[0],e[5],e[3].c)}if(rip.length>60)rip.splice(0,rip.length-60);t=t2;if(t>=T1){playing=false;ui()}act=true}
+    const P=snd?pickP(t):1;   // 抽中的才響（e[6] 見 build()）；沒開聲音時漣漪照樣每班都畫
+    while(sq<SE.length&&SE[sq][0]<=t2){const e=SE[sq++],k=e[6]<P;if(!(snd&&sty!=='ping'))rip.push({T:e[0],s:e[1],d:e[2],at:performance.now(),n:snd&&k&&(foc>=0?e[1]===foc:!MU.has(e[1])),rg:e[5],c:e[3].c});if(k)note(e[1],e[2],e[0],e[5],e[3].c)}if(rip.length>60)rip.splice(0,rip.length-60);t=t2;if(t>=T1){playing=false;ui()}act=true}
   if(!jumping&&Math.abs(vT-v)>.0005){const st=dt*(touring?.5:.95),d=vT-v;v=Math.abs(d)<=st?vT:v+Math.sign(d)*st;act=true}
   if(act){dirty=false;frame()}
   requestAnimationFrame(loop);
