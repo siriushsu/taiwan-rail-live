@@ -171,9 +171,13 @@ section('資產規格（formations.js ↔ manifest）', () => {
 
 section('季節開關與網頁接線', () => {
   const outfit = read('rail-3d/xmas-outfit.js'), index = read('index.html');
+  // 開關是雪橇自己的（觀看 → 列車），不再借車庫「穿上聖誕裝」：那個只有換過換裝的人看得到。App 用同一個鍵名。
   const key = /export const OUTFIT_SWITCH_KEY = '([^']+)'/.exec(outfit)?.[1];
   const mine = /const XMAS_SLEIGH_SWITCH_KEY = '([^']+)'/.exec(index)?.[1];
-  check(!!key && key === mine, `雪橇開關鍵 ＝ 聖誕換裝開關鍵（${key}）`, mine || '沒找到');
+  check(mine === 'trainmap-xmas-sleigh-v1' && !!key && key !== mine && !index.includes(key), `雪橇開關鍵是 trainmap-xmas-sleigh-v1，不是換裝鍵（${key}），index.html 也不再讀換裝鍵`, mine || '沒找到');
+  const row = /<button class="ms-row" id="xmasSleighRow" type="button" role="switch" aria-checked="true" hidden><span>([^<]+)<\/span>/.exec(index);
+  const trainTab = /\['train','列車','[^']*',\[(.*)\]\],?$/m.exec(read('rail-3d/integration/view-controls.js'))?.[1] || '';
+  check(row?.[1] === '聖誕老人雪橇' && trainTab.includes("'#xmasSleighRow'") && trainTab.includes(`'[data-rail3d="size"]'`), '開關列 #xmasSleighRow（預設藏、標題「聖誕老人雪橇」）搬進「觀看」→「列車」，跟列車大小同一頁', row ? trainTab : '沒找到開關列');
   // 季節：xmas-outfit.js 的 outfitSeason（吃毫秒）跟 XmasSleighPlan.inSeason（吃日期）一整年逐日一致（各取台北中午）
   const body = /export function outfitSeason\(now = Date\.now\(\)\) \{([\s\S]*?)\}\n/.exec(outfit)?.[1];
   const outfitSeason = body ? new Function('now', body) : null;
@@ -199,6 +203,56 @@ section('季節開關與網頁接線', () => {
     const dict = window.RAIL_I18N_MESSAGES[lang] || {}, miss = [...keys].filter(k => !dict[k]);
     check(miss.length === 0, `${lang} 翻好 ${keys.size - miss.length}/${keys.size}`, miss.slice(0, 3).join('、'));
   }
+});
+
+section('開關實跑（index.html 原函式＋stub）', () => {
+  const index = read('index.html');
+  // 從 function 名稱抽到對稱的右大括號（這幾支函式裡沒有含大括號的字串）
+  const fnSrc = name => {
+    const i = index.indexOf(`function ${name}(`); if (i < 0) throw new Error(`index.html 找不到 function ${name}`);
+    let d = 0, j = index.indexOf('{', i);
+    for (; j < index.length; j++) { if (index[j] === '{') d++; else if (index[j] === '}' && --d === 0) break; }
+    return index.slice(i, j + 1);
+  };
+  const keyLine = /const XMAS_SLEIGH_SWITCH_KEY = '[^']+';/.exec(index)[0];
+  const src = [keyLine, ...['xmasSleighSwitchOn', 'xmasSleighSeason', 'xmasSleighDay', 'syncXmasSleighRow', 'setXmasSleighOn', 'xmasSleighSync', 'syncXmasSleighBtn'].map(fnSrc),
+    "return { xmasSleighDay, xmasSleighSync, setXmasSleighOn };"].join('\n');
+  const store = new Map(), els = {};
+  const el = id => els[id] ||= { id, hidden: true, attrs: {}, cls: new Set(), getAttribute(k) { return this.attrs[k] ?? null; }, setAttribute(k, v) { this.attrs[k] = String(v); },
+    querySelector() { const me = this; return { classList: { toggle(c, on) { if (on) me.cls.add(c); else me.cls.delete(c); } } }; } };
+  el('xmasSleighRow').attrs['aria-checked'] = 'true'; el('xmasSleighRow').cls.add('on'); // 同 HTML 初始：aria-checked=true、.toggle.on
+  const env = { today: '2026-12-10', cleared: 0, rendered: 0 };
+  const state = { xmasSleigh: { key: '', day: null, trips: [], recs: [] }, followTrain: null };
+  const ctx = { lines: TRA.lines, graph: CTX.graph, pool: CTX.pool, gen: 1 };
+  const deps = {
+    localStorage: { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, String(v)) },
+    document: { getElementById: id => el(id) },
+    window: { XmasSleighPlan: X, railIslandIntegration: { render: () => env.rendered++ } },
+    XmasSleighPlan: X, state, todayStr: () => env.today, ownTrainOnTab: () => true, xmasSleighCtx: () => ctx,
+    xmasSleighRecord: trip => ({ train: 'xmas-sleigh/' + trip.day + '/' + trip.n, xmasSleigh: true, _sleighTrip: trip }),
+    assignSchedShapePathsFor: () => {}, isXmasSleigh: tr => !!(tr && tr.xmasSleigh), xmasSleighPanelUpdate: () => {},
+    clearFollow: () => { env.cleared++; state.followTrain = null; },
+  };
+  const api = new Function(...Object.keys(deps), src)(...Object.values(deps));
+  const KEY = /const XMAS_SLEIGH_SWITCH_KEY = '([^']+)'/.exec(keyLine)[1], OUTFIT = 'trainmap-garage-xmas-outfit-v1';
+  const golden = ALL.get('2026-12-10').length, btn = el('santaBtn'), row = el('xmasSleighRow');
+  const snap = () => ({ trips: state.xmasSleigh.trips.length, btn: !btn.hidden, row: !row.hidden, checked: row.getAttribute('aria-checked'), toggleOn: row.cls.has('on') });
+  api.xmasSleighSync(); const a = snap();
+  check(a.trips === golden && golden > 0 && a.btn && a.row && a.checked === 'true' && a.toggleOn, `沒設鍵＝開：12/10 排 ${a.trips} 趟（golden ${golden}）、找聖誕老人鈕與開關列都顯示、開關是開`, JSON.stringify(a));
+  store.set(OUTFIT, 'off'); state.xmasSleigh.key = 'stale'; api.xmasSleighSync(); const b = snap();
+  check(b.trips === golden && b.btn, `車庫換裝開關關掉（${OUTFIT}='off'）不影響雪橇：仍 ${b.trips} 趟、鈕顯示`, JSON.stringify(b));
+  state.followTrain = state.xmasSleigh.recs[0];
+  api.setXmasSleighOn(false); const c = snap();
+  check(store.get(KEY) === 'off' && c.trips === 0 && state.xmasSleigh.recs.length === 0 && !c.btn && c.row && c.checked === 'false' && !c.toggleOn,
+    `關掉：存 '${store.get(KEY)}'、0 趟、找聖誕老人鈕藏起來、開關列還在而且顯示關`, JSON.stringify(c));
+  check(env.cleared === 1 && state.followTrain === null && env.rendered === 1, '關掉時正在跟雪橇 ⇒ 結束跟隨，並重畫立體圖層', `clearFollow ${env.cleared} 次、render ${env.rendered} 次`);
+  check(api.xmasSleighDay() === null, '關掉後 xmasSleighDay() 回 null（2D 名牌、3D、找聖誕老人鈕都看這個）');
+  api.setXmasSleighOn(true); const d = snap();
+  check(store.get(KEY) === 'on' && d.trips === golden && d.btn && d.checked === 'true' && d.toggleOn, `再打開：存 'on'、馬上排回 ${d.trips} 趟、鈕回來（不用重新整理）`, JSON.stringify(d));
+  env.today = '2027-01-07'; api.xmasSleighSync(); const e = snap();
+  check(e.trips === 0 && !e.btn && !e.row, '季節外（1/7）：0 趟、鈕與開關列整列藏起來', JSON.stringify(e));
+  env.today = '2026-12-01'; store.delete(KEY); api.xmasSleighSync(); const f = snap();
+  check(f.row && f.btn && f.trips === ALL.get('2026-12-01').length, '跨進季節（12/1）開關列自己出現', JSON.stringify(f));
 });
 
 console.log(`\n${failures ? '❌' : '✅'} verify_xmas_sleigh：${failures ? failures + ' 條紅' : '全綠'}`);
