@@ -200,7 +200,11 @@ const widths = [360, 375, 414, 768];
 // 12/12：v1212a 雪橇開關那條改上線日；再加 2 條（/day/ v6 速度滑桿 dayspeed1210、隱私權政策 legal1212）。
 // 12/12：v1212b 再加 2 條（/day/ v7 照速度抽樣 daysample1212、雪橇休息縮短 xmassleighrest1212）。
 // 12/12：雪橇讓車 xmassleighfly1212 再加 1 條。
-const expectedHistoryCount = 689;
+// 12/12：台鐵不停靠站校正（trapassclock1212）。
+// 12/12：v1212b 鐵道攝影點與新地景光影、標示。
+// 12/12：v1212c～e 加入看一趟、多良海岸、山林與遠景。
+// 12/12：v1212d 併 Codex 地景五條（上兩行）與 main 的四條，690＋5。
+const expectedHistoryCount = 695;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

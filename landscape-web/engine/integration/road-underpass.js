@@ -7,7 +7,11 @@ export function roadUnderpassGeometry(rails) {
     for (const p of pts) {
       o.pos.push(p[0], p[2], -p[1]);
       o.nor.push(Math.round(q[0] * 127), Math.round(q[2] * 127), Math.round(-q[1] * 127), 0);
-      if (col) o.col.push(...col);
+      if (o === W) {
+        // a、b 是牆腳。換過繞向也按原本的點著色，蓋板維持原色。
+        const shade = q[2] ? 255 : p === a || p === b ? 132 : 239;
+        o.col.push(shade, shade, shade, 255);
+      } else if (col) o.col.push(...col);
     }
     o.idx.push(o.n, o.n + 1, o.n + 2, o.n, o.n + 2, o.n + 3);
     o.n += 4;

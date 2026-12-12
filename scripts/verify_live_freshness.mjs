@@ -80,7 +80,7 @@ for (const eng of ENGINES) {
       const tr = (state.trains || []).find(t => t.sys === 'tra_sched' && String(t.train) === no);
       const a = trainPos(tr, state.simSec), b = trainPosAt(tr, state.simSec);   // 畫面位置 vs 純表定軸
       return {
-        hidden: !!el.hidden, text: el.textContent, est: el.classList.contains('est'), title: el.title,
+        hidden: !!el.hidden, text: el.textContent, out: el.classList.contains('out'), est: el.classList.contains('est'), title: el.title,
         offM: (a && b) ? Math.round(haversineKm(a, b) * 1000) : -1,
       };
     }, trainNo);
@@ -96,17 +96,18 @@ for (const eng of ENGINES) {
   ck(a1.offM > 200, `A1 誤點 ${DELAY_MIN} 分確實套進位置（離純表定 ${a1.offM}m > 200m）`);
 
   const a2 = await scenario('A2', { ageSec: 600 });         // 10 分：超過 fresh 門檻、未超過套用門檻
-  ck(!a2.hidden && a2.text === '推估' && a2.est, `A2 資料 10 分舊 → 灰「推估」不再宣稱即時（實得「${a2.text}」）`);
+  ck(!a2.hidden && a2.text === '非即時' && a2.est, `A2 資料 10 分舊 → 灰「非即時」不再宣稱即時（實得「${a2.text}」）`);
   ck(/資料已 \d+ 分鐘未更新/.test(a2.title), `A2 title 說得出為什麼：${a2.title.slice(-30)}`);
   ck(a2.offM > 200, `A2 仍在投射最後已知誤點（離純表定 ${a2.offM}m）`);
 
   const a3 = await scenario('A3', { ageSec: 3600 });        // 60 分：超過 30 分套用上限
-  ck(a3.hidden, `A3 資料 60 分舊 → 徽章熄滅（liveActive 關）`);
-  ck(a3.offM <= 5, `A3 陳舊誤點不再套用，車回到純表定位置（離 ${a3.offM}m ≤ 5m）`);
+  ck(!a3.hidden && a3.out && !a3.est && a3.text === '中斷' && a3.title.includes('未套用誤點'),
+    `A3 資料 60 分舊 → 明示中斷及停用誤點（實得「${a3.text}」）`);
+  ck(a3.offM >= 0 && a3.offM <= 5, `A3 陳舊誤點不再套用，車回到純表定位置（離 ${a3.offM}m ≤ 5m）`);
 
   // ── B 裝置時鐘偏差：資料是新的，但裝置時鐘比伺服器快
   const b1 = await scenario('B1', { ageSec: 20, srvSkewSec: 150 });
-  ck(!b1.hidden && b1.text === '推估' && b1.est, `B1 裝置快 150 秒 → 降為「推估」（實得「${b1.text}」）`);
+  ck(!b1.hidden && b1.text === '非即時' && b1.est, `B1 裝置快 150 秒 → 降為「非即時」（實得「${b1.text}」）`);
   ck(/裝置時鐘與伺服器差/.test(b1.title), `B1 title 指名時鐘：${b1.title.slice(-26)}`);
 
   const b2 = await scenario('B2', { ageSec: 20, srvSkewSec: 0, srvExtra: [200, 180] });

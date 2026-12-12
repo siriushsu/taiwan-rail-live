@@ -15,6 +15,7 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { transform } from 'esbuild';
+import { patchLandscapeCoast } from './patch_landscape_coast.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'landscape-web', 'engine');
@@ -393,7 +394,7 @@ const patched = new Map([
   ['tile.worker.js', "import { decodeMask } from '../mask-texture.mjs';\nimport { packHeightGrid } from '../height-grid.mjs';\n" + packSimpleBuildings(placeJob(patchStreetClear(patchLandmarksTile(removeNearHeight(patchRoads(show(WEB + '/tile.worker.js').toString('utf8')))))))],
 ]);
 if (existsSync(OUT)) rmSync(OUT, { recursive: true });
-let bytesIn = 0, bytesOut = 0;
+let bytesIn = 0;
 for (const [from, to] of FILES) {
   let buf = show(from); bytesIn += buf.length;
   const dest = path.join(OUT, to); mkdirSync(path.dirname(dest), { recursive: true });
@@ -403,10 +404,16 @@ for (const [from, to] of FILES) {
   if (/\.(m?js)$/.test(to) && !to.startsWith('vendor/')) {
     const src = patched.get(to) ?? buf.toString('utf8');
     const r = await transform(src, { loader: 'js', format: undefined, target: 'esnext', legalComments: 'none', charset: 'utf8' });
-    buf = Buffer.from(to === 'main.js' ? patchTreeShadows(r.code) : r.code, 'utf8');
+    buf = Buffer.from(patchLandscapeCoast(to, to === 'main.js' ? patchTreeShadows(r.code) : r.code), 'utf8');
   }
-  writeFileSync(dest, buf); bytesOut += buf.length;
+  writeFileSync(dest, buf);
 }
+// 在海岸、樹影補丁之後重套山坡植被、道路邊坡和天際線。早期的來源沒有近景樹冠模組。
+// 僅套用到剛產生的 engine/，不動暫存區。來源變動對不到時讓同步失敗。
+const scenery = path.join(ROOT, 'scripts', 'landscape_scenery.patch');
+const skipTree2 = existsSync(path.join(OUT, 'shared/tree2.mjs')) ? [] : ['--exclude=landscape-web/engine/shared/tree2.mjs'];
+execFileSync('git', ['apply', '--no-index', '--whitespace=error-all', ...skipTree2, scenery], {cwd: ROOT});
+const bytesOut = FILES.reduce((sum, [, to]) => sum + readFileSync(path.join(OUT, to)).length, 0);
 // 上游新 import 一支沒同步的模組（例如 ride/、trains/）時，上面的補丁照樣全對到，網站卻整個引擎載不起來：每條相對 import 都要找得到檔
 const missing = [];
 for (const [, to] of FILES) {

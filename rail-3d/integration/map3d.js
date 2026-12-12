@@ -10,12 +10,12 @@ import {formationFor,assembleFormation} from './formations.js';
 import {makePath,shapeKey,makeHeightProfile,formationPoses} from './train-path.js';
 import {qScale,qFormation,qParts,clampAnchor,laneSide,createLane,stepLane,laneOffsetM,shiftCoordinate,depthLiftM,depthLifts,depthScale,qUndergroundFloorM,qMaxPushM,Q_BASE_HEIGHT_M,Q_REACH_M} from './q-trains.js';
 import {profileLines} from './profile-lines.js';
-import {createRailStructures,VIADUCT_LIFT_M} from './rail-structures.js';
+import {createRailStructures,VIADUCT_LIFT_M,DECK_DROP as LANDSCAPE_RAIL_LIFT} from './rail-structures.js';
 import {createTrainHalo} from './train-halo.js';
 import {createHeadlightSpill} from './headlight-spill.js';
 import {createTunnelApertures} from './tunnel-apertures.js';
 import {groupTunnelPortals,PORTAL_GROUND_U} from './tunnel-portals.js';
-import {installTrainLighting,prepareWindowLighting,createTrainLamps,nightAmount,tunnelAmount} from './train-lighting.js';
+import {installTrainLighting,setTrainSun,prepareWindowLighting,createTrainLamps,nightAmount,tunnelAmount} from './train-lighting.js';
 import {headFramingDistance,headFramingPadding} from './follow-framing.js';
 import {cameraMotion} from './camera-motion.js';
 import {createLandscapeTrees} from './landscape-trees.js';
@@ -76,6 +76,7 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
   const behindMaterial=undergroundMaterial.clone();behindMaterial.forceSinglePass=true;let behindK=1;
   behindMaterial.onBeforeRender=(_renderer,_scene,view,_geometry,mesh)=>{lightUniforms(behindMaterial,view,mesh);behindMaterial.uniforms.trainOpacity.value*=behindK;};
   const fadingMaterial=createFadingTrainMaterial(material,lightUniforms);
+  const vehicleMaterials=[material,fadingMaterial,undergroundMaterial,behindMaterial];
   // 聖誕換裝（兌換品，xmas-outfit.js）：錢包有那個系統的列車換裝，列車兩端那節各掛一份（鹿角、項圈與鈴鐺，一個網格），只顯示朝前那一端（跟頭燈同一個判斷）；
   // 車站換裝交給 station-layer。錢包清單由 index.html 的 railIslandOutfitItems 給，一秒讀一次；季節與車庫的開關看 wornOutfits（跟車庫同一支）。
   const outfit=createMapOutfit();let wornAt=-Infinity,worn=null;
@@ -170,7 +171,6 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
     if(loadedCells.has(key))return loadedCells.get(key);
     const v=Number.isFinite(terrainSample(coordinate));loadedCells.set(key,v);return v;
   }
-  const LANDSCAPE_RAIL_LIFT=.35; // ＝rail-structures.js 的 DECK_DROP（道床頂面在軌頂下多少）
   function railHeight(path,s){
     if(path)s=path.closed?((s%path.length)+path.length)%path.length:Math.max(0,Math.min(path.length,s));
     // 實體軌道以畫面地表為基準；舊 DEM 淨空含全線 +2.5m，不能再把它當路基高度。
@@ -564,7 +564,9 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
       if(eye)car.position.copy(base).sub(eye).multiplyScalar(f).add(eye);else car.position.copy(base);car.scale.setScalar(r*m.qS*f);}
   }
   function updateModelScales(){
-    const eye=qMode()?cameraCenter():null;if(eye)updateDepthLayers(eye);
+    const q=qMode(),light=engineGround()?.sun,eye=q||light?cameraCenter():null;
+    setTrainSun(vehicleMaterials,light,eye);
+    if(q&&eye)updateDepthLayers(eye);
     // MapLibre 已給出本幀縮放／旋轉矩陣後才求螢幕寬度；所有車輛共用這個時點。
     for(const m of models.values())if(m.group?.visible&&m.screenPose){if(m.model.q){liftCars(m,eye);continue;}const {p,angle,ratio,sample}=m.screenPose;
       const scale=readableScale(m.model,p,angle,ratio,map.getZoom(),project,trainSizeMode);
@@ -676,6 +678,8 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
     // 衛星底圖沒有 openmaptiles / building-3d，獨立 Blender 模型仍需建立。
     {stationLayer=await createStationLayer(map,()=>terrainState,()=>{}, {maplibre:ml,clearance,stationOutfits:()=>wornNow()?.station||null});assertCurrent();map.addLayer(stationLayer);for(const e of stationLayer.failures)report(e.message);}
     map.addLayer({id:'live-underground-3d',type:'custom',renderingMode:'3d',render(gl,args){
+      // 地上攝影機只看得到洞外的車廂，避免車頭與車燈在隧道上方穿山而過。
+      if(map.railIslandPhotoWatching)return;
       if(!stats.undergroundModels&&!stats.undergroundRailSegments)return;
       // 地下這一趟用往下延伸的遠裁切面（見 deepenFar），畫完還原成主畫面的投影。遠處淡出跟地面上的路線同一組（新地景才有，見 landscape-web/site.js）。
       undergroundRails.setFade(map.railIslandDistanceFade);

@@ -1,3 +1,4 @@
+import { AIR_GLSL, setAirColor } from "../../atmosphere.mjs";
 export const FX2_ALL = ["light", "wall", "ao", "win", "fog", "bloom", "grade", "ground", "shade"];
 export const FX2_CHEAP = ["light", "wall", "win", "fog", "ground"];
 export const FX2_MOBILE = ["light", "wall", "fog", "ground"];
@@ -26,15 +27,15 @@ export function installChunks(THREE, F) {
     THREE.ShaderChunk.fog_pars_vertex += "\n#ifdef USE_FOG\nvarying vec3 vHz2P;\n#endif";
     THREE.ShaderChunk.fog_vertex += "\n#ifdef USE_FOG\nvHz2P = mvPosition.xyz;\n#endif";
     THREE.ShaderChunk.fog_pars_fragment += "\n#ifdef USE_FOG\nvarying vec3 vHz2P; uniform vec4 uHz2S; uniform vec4 uHz2C; uniform vec4 uHz2H; uniform vec4 uHz2Z;\n#endif";
+    THREE.ShaderChunk.fog_pars_fragment += AIR_GLSL;
     const orig = THREE.ShaderChunk.fog_fragment;
     THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
 if (uHz2H.w > 0.) {
   float dA = length(vHz2P); vec3 vd = vHz2P / max(dA, 1e-3);
   float wy = dot(uHz2C.xyz, vHz2P) + uHz2C.w, cy = uHz2C.w, kk = uHz2Z.w, dy = wy - cy;
   float lay = abs(dy) > 2. ? (exp(-cy * kk) - exp(-wy * kk)) / (dy * kk) : exp(-cy * kk);
-  float fogFactor = 1. - exp(-uHz2H.w * dA * clamp(lay, 0., 4.));
-  float sg = pow(max(dot(vd, uHz2S.xyz), 0.), 5.);
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(uHz2H.rgb, uHz2Z.rgb, sg), fogFactor);
+  vec4 air = landAir(dA, dot(vd, uHz2C.xyz), wy, lay, dot(vd, uHz2S.xyz), uHz2H, uHz2Z.rgb);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, air.rgb, air.a);
 } else {
 ${orig}
 }
@@ -51,7 +52,7 @@ if (uGr2.x > 0.) { vec2 q2 = (gl_FragCoord.xy / uGr2.xy - .5) * vec2(1., .9); gl
   }
   return U;
 }
-export function frameUniforms(U, F, { camera, sunDir, fogColor, night, day, dusk, w, h, time }) {
+export function frameUniforms(U, F, { camera, sunDir, fogColor, night, day, dusk, w, h, time, hdr }) {
   if (F.fog) {
     const v = sunDir.clone().transformDirection(camera.matrixWorldInverse);
     U.hzS.x = v.x;
@@ -62,14 +63,8 @@ export function frameUniforms(U, F, { camera, sunDir, fogColor, night, day, dusk
     U.hzC.y = e[5];
     U.hzC.z = e[9];
     U.hzC.w = e[13];
-    U.hzH.x = fogColor.r;
-    U.hzH.y = fogColor.g;
-    U.hzH.z = fogColor.b;
+    setAirColor(U, fogColor, day, dusk, hdr);
     U.hzH.w = F.T.fog * (1 + 1.2 * night);
-    const sk = (1 - night) * (1 + 0.25 * dusk);
-    U.hzZ.x = fogColor.r * (1 + 0.32 * sk) + 0.05 * sk;
-    U.hzZ.y = fogColor.g * (1 + 0.18 * sk) + 0.03 * sk;
-    U.hzZ.z = fogColor.b * (1 + 0.02 * sk);
   }
   if (F.grade) {
     U.gr.x = w;

@@ -9,7 +9,8 @@ const GAUGE=1.435,RAIL_W=.14,RAIL_H=.2,TIE_LEN=2.5,TIE_W=.26,TIE_H=.15,TIE_SPACI
 // 箱梁頂 5 公尺（含懸臂板，雙線並排時兩片相疊成一片）、底 2.8 公尺、梁深 1.8 公尺。護欄高 .9 厚 .35，
 // 只畫在側向 2～6.5 公尺內沒有並行股道的那一側，雙線中間才不會多出一道牆。橋墩 1.6×2.2 公尺，
 // 墩帽 5×1.6×1.2 公尺；護欄與墩帽都是近看（detail>=1）才畫。
-const DECK_W=5,GIRDER_BOTTOM_W=2.8,GIRDER_DEPTH=1.8,DECK_DROP=.35,PARAPET_H=.9,PARAPET_W=.35,
+export const DECK_DROP=.35;
+const DECK_W=5,GIRDER_BOTTOM_W=2.8,GIRDER_DEPTH=1.8,PARAPET_H=.9,PARAPET_W=.35,
       PIER_ALONG=1.6,PIER_ACROSS=2.2,CAP_ACROSS=5,CAP_ALONG=1.6,CAP_DEPTH=1.2,NEIGHBOR_M=6.5;
 // 路基：道碴梯形斷面頂 3.4 公尺、底 4.6 公尺，離地愈高底愈寬，底寬有上限。
 // 邊坡 1:1、上限 14 公尺（原本 1.5:1、上限 30）：全網平面軌道有 15.5% 的取樣點軌面高出地表 3 公尺以上，

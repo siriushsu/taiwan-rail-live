@@ -1,3 +1,4 @@
+import { coastCuts, coastSkirtLines } from "../coast.mjs";
 import { decodeMask } from "../mask-texture.mjs";
 import { packHeightGrid } from "../height-grid.mjs";
 import { simpleBuildingBuffers } from "../simple-building-buffers.mjs";
@@ -144,21 +145,21 @@ function terrainMesh(h, n, step, err, threshold, skirt, nd) {
   });
   return { pos, nor, idx, tris: indices.length / 3, verts: nv };
 }
-function innerSkirts(mesh, h, n, step, skirt) {
-  const g = (n - 1) / 4, lines = [];
-  for (let c = 1; c < 4; c++) for (const side of [-0.5, 0.5]) {
+function innerSkirts(mesh, h, n, step, skirt, coast) {
+  const g = (n - 1) / 4, lines = coast ? coastSkirtLines(mesh, coast, step) : [];
+  if (!coast) for (let c = 1; c < 4; c++) for (const side of [-0.5, 0.5]) {
     lines.push({ x: c * g, side });
     lines.push({ y: c * g, side });
   }
-  const nv0 = mesh.pos.length / 3, add = lines.length * n * 2, pos = new Float32Array((nv0 + add) * 3), nor = new Int8Array((nv0 + add) * 4), nIdx = mesh.idx.length + lines.length * (n - 1) * 6, idx = new (nv0 + add > 65535 ? Uint32Array : Uint16Array)(nIdx);
+  const nv0 = mesh.pos.length / 3, add = lines.reduce((v, l) => v + (l.points?.length ?? n) * 2, 0), pos = new Float32Array((nv0 + add) * 3), nor = new Int8Array((nv0 + add) * 4), nIdx = mesh.idx.length + (add / 2 - lines.length) * 6, idx = new (nv0 + add > 65535 ? Uint32Array : Uint16Array)(nIdx);
   pos.set(mesh.pos);
   nor.set(mesh.nor);
   idx.set(mesh.idx);
   let v = nv0, t = mesh.idx.length;
   for (const L of lines) {
     const r = L.x !== void 0 ? L.side < 0 : L.side > 0;
-    for (let k = 0; k < n; k++) {
-      const x = L.x ?? k, y = L.y ?? k, hh = h[y * n + x], px = x * step + (L.x !== void 0 ? L.side : 0), pz = -(y * step + (L.y !== void 0 ? L.side : 0));
+    for (let k = 0; k < (L.points?.length ?? n); k++) {
+      const p = L.points?.[k] ?? k, x = L.x ?? p, y = L.y ?? p, hh = h[y * n + x], px = x * step + (L.x !== void 0 ? L.side : 0), pz = -(y * step + (L.y !== void 0 ? L.side : 0));
       pos[v * 3] = px;
       pos[v * 3 + 1] = hh;
       pos[v * 3 + 2] = pz;
@@ -482,9 +483,10 @@ const jobs = {
     };
     const f0 = performance.now(), h = new Float32Array(await fetchV(url + "terrain.bin", vf["terrain.bin"], rn, ph));
     ph.fetch = performance.now() - f0;
-    const g = (n - 1) / 4, force = cells ? new Uint8Array(n * n).map((_, i) => i % n % g === 0 || Math.floor(i / n) % g === 0 ? 1 : 0) : null, err = T("err", () => rtinErrors(h, n, null, force));
+    const coast = !cells && step === 40 ? coastCuts(h, n) : null;
+    const g = (n - 1) / 4, force = cells ? new Uint8Array(n * n).map((_, i) => i % n % g === 0 || Math.floor(i / n) % g === 0 ? 1 : 0) : null, err = T("err", () => rtinErrors(h, n, null, coast?.force ?? force, false, !coast));
     const mesh = T("mesh", () => terrainMesh(h, n, step, err, tol, skirt, 1));
-    return { mesh: cells ? innerSkirts(mesh, h, n, step, skirt) : mesh, h, ph };
+    return { mesh: cells || coast ? innerSkirts(mesh, h, n, step, skirt, coast) : mesh, h, ph };
   }
 };
 async function errFile(url, ph, spec, rn = 0) {

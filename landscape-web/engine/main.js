@@ -4,6 +4,7 @@ import { createOpeningFarLoads } from "../opening-far-loads.mjs";
 import { presidentialFacade } from "../presidential-facade.mjs";
 import { createModelLights } from "../model-lights.mjs";
 import { modelHours } from "../../rail-3d/environment/model-hours.js";
+import { shadeHorizon } from "../atmosphere.mjs";
 import { shadeRainGround, shadeRainRail, shadeRainSky, weatherBudget } from "../follow-rain.mjs";
 import { mayPatchNightMask, patchNightTexture } from "../night-tunnels.mjs";
 import { tunnelDetail } from "../places.mjs";
@@ -286,6 +287,7 @@ const skyMat = new THREE.ShaderMaterial({
 });
 if (FX2.grade) skyMat.uniforms.uGr2 = { value: FX2U.gr };
 shadeRainSky(skyMat);
+if (FX2.fog) shadeHorizon(skyMat, FX2U, camera);
 const skyDayFS = skyMat.fragmentShader, skyNightFS = NSKY ? skyDayFS.replace(NIGHT_SKY_GLSL, NIGHT_SKY_GLOW_GLSL) : skyDayFS;
 let skyNightProg = false;
 const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), skyMat);
@@ -321,7 +323,7 @@ const smooth = (a, b, x) => {
 };
 let hour = 15.2, night = 0, shadowDirty = true, envDirty = true, facade = null, facadeNightProg = false;
 const shadowState = { x: 1e9, z: 1e9, r: 0, t: -1e9 };
-const shared = { uTime: { value: 0 }, uNight: { value: 0 }, uRange: { value: 160 }, uWLit: { value: new THREE.Color(1, 1, 1) }, ...FS.on ? { uFsSea: { value: 0 } } : {}, ...NC.far ? { uNightFar: { value: 0 }, uNightKk: { value: FAR_NIGHT.k } } : {} };
+const shared = { uSeaOrigin: { value: new THREE.Vector2() }, uTime: { value: 0 }, uNight: { value: 0 }, uRange: { value: 160 }, uWLit: { value: new THREE.Color(1, 1, 1) }, ...FS.on ? { uFsSea: { value: 0 } } : {}, ...NC.far ? { uNightFar: { value: 0 }, uNightKk: { value: FAR_NIGHT.k } } : {} };
 const seaMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.012, 0.05, 0.085), roughness: 0.16, metalness: 0 }), sea = new THREE.Mesh(new THREE.CircleGeometry(9e4, 48).rotateX(-Math.PI / 2), seaMat);
 sea.position.y = -0.6;
 sea.renderOrder = -5;
@@ -491,7 +493,7 @@ function groundMaterial(u) {
     Object.assign(sh.uniforms, shared, u);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vW; varying vec2 vL;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvW = (modelMatrix * vec4(transformed, 1.)).xyz; vL = vec2(position.x, -position.z);");
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
-uniform sampler2D tSat; uniform sampler2D tMask; uniform sampler2D tHarbor; uniform float uTime; uniform vec2 uSat; uniform float uSize; uniform vec2 uNoise; uniform float uRange; uniform float uNight; uniform float uHide[16]; uniform vec4 uBoreA[4]; uniform vec4 uBoreB[4];${FS.on ? " uniform float uFsSea;" : ""}
+uniform sampler2D tSat; uniform sampler2D tMask; uniform sampler2D tHarbor; uniform float uTime; uniform vec2 uSat; uniform float uSize; uniform vec2 uNoise; uniform vec2 uSeaOrigin; uniform float uRange; uniform float uNight; uniform float uHide[16]; uniform vec4 uBoreA[4]; uniform vec4 uBoreB[4];${FS.on ? " uniform float uFsSea;" : ""}
 varying vec3 vW; varying vec2 vL;
 float gH(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec3 gN(vec2 p){ vec2 i = floor(p), f = fract(p), u = f * f * f * (f * (f * 6. - 15.) + 10.), du = 30. * f * f * (f * (f - 2.) + 1.);
@@ -507,6 +509,25 @@ vec2 gRot(vec2 p, float a){ float c = cos(a), s = sin(a); return vec2(c * p.x - 
   vec2 P = vL + uNoise, uvS = (vL + uSat.x) / uSat.y, uvM = vL / uSize;
   vec3 coreM = texture2D(tMask, uvM).rgb;   // 第 162 包：遠景塊（uSize > 2000）的 R 是夜燈密度、不是建物腳印，foot 當 0
   float sd = (coreM.b * 255. - 128.) / 127. * uRange, pond = coreM.g, foot = uSize > 2000. ? 0. : coreM.r, harbor = texture2D(tHarbor, uvM).r;
+  // 第一級遠景遮罩沒有外框，夾邊會把最外面 10 m 畫成同一個離岸距離。
+  // 沿法線分量足夠大的方向補回半格，排除內陸水域及飽和的遠海。
+  if (uSize == 5120. && abs(sd) < 80. && pond < .01) {
+    vec2 halfCell = .5 / vec2(textureSize(tMask, 0));
+    vec2 edge = clamp(uvM, halfCell, 1. - halfCell), d = edge - uvM;
+    if (any(notEqual(d, vec2(0.)))) {
+      float gap = length(d) * uSize;
+      float delta = (coreM.b - textureLod(tMask, edge + 2. * d, 0.).b) * (.5 * 255. / 127.) * uRange;
+      delta *= smoothstep(.8, .9, abs(delta) / max(.0001, gap));
+      sd += clamp(delta, -1.5 * gap, 1.5 * gap);
+    }
+  } else if (uSize == 1280. && abs(sd) < 5. && pond < .01) {
+    // 近岸只平順海水距離，不模糊建物與池塘。邊緣沒有鄰格資料，兩公尺內退回原值。
+    vec2 r = vec2(1.6, -1.6) / uSize, border = min(vL, uSize - vL);
+    float avg = textureLod(tMask, uvM + r.xx, 0.).b + textureLod(tMask, uvM - r.xx, 0.).b
+              + textureLod(tMask, uvM + r, 0.).b + textureLod(tMask, uvM - r, 0.).b;
+    float delta = (avg * .25 - coreM.b) * (255. / 127.) * uRange;
+    sd += clamp(delta, -.85, .85) * .72 * (1. - smoothstep(2., 5., abs(sd))) * smoothstep(0., 2., min(border.x, border.y));
+  }
   // 近景／遠景交界 1204：近景影像 10 m／像素、格外的遠景塊 20 m／像素（同一份衛星影像的縮小版，平均色差實測 <0.4／255）。沒有鄰近景格那一邊（uOpen）240 m 內，取樣的 mip 偏移 0→1，
   //   影像逐漸糊成跟格外一樣；偏移取較小的 mip，對頻寬只會省。0 次額外取樣，約 20 個純量算術。遠景塊（uSize>2000）不動
   //   只電腦（FX3.land 才有 uOpen）：手機沒有分類底色，交界只剩清晰度差，目視改善很小，不為它每像素多算（A54 填充率是瓶頸）
@@ -517,26 +538,67 @@ vec2 gRot(vec2 p, float a){ float c = cos(a), s = sin(a); return vec2(c * p.x - 
   vec3 sat = texture2D(tSat, uvS${((b) => b.length > 1 ? `, max(${b.join(", ")})` : b.length ? `, ${b[0]}` : "")([...FX3.land ? ["1. - smoothstep(0., 240., eoS)"] : [], ...FX3.ground ? ["stp * 5."] : []])}).rgb;
   float dist = length(cameraPosition - vW), nearF = 1. - smoothstep(120., 1100., dist), pxm = max(length(dFdx(P)), length(dFdy(P)));
   vec3 land = sat * 3.1 / (1. + sat * 2.3);
-  float veg = smoothstep(.05, .2, (sat.g - max(sat.r, sat.b)) / (sat.r + sat.g + sat.b + .002));
-  float can = gN(P / 9.).x * .5 + gN(P / 3.1).x * .32 + gN(P / 31.).x * .18;
+  float green = (sat.g - max(sat.r, sat.b)) / (sat.r + sat.g + sat.b + .002), veg = smoothstep(.05, .2, green);
+  float forest = 0.;
+  if (green > .02 && sd < -.8 && dist < 2300. && uSize == 1280.) {
+    float slope = 1. - abs(inverseTransformDirection(vNormal, viewMatrix).y);
+    forest = smoothstep(.012, .125, slope) * smoothstep(.02, .125, green) * (1. - smoothstep(.02, .5, max(foot, pond))) *
+             (1. - smoothstep(650., 2300., dist)) * (1. - smoothstep(-4., -.8, sd)) * (1. - clamp(uNight, 0., 1.));
+  }
+  vec2 canopyP = vec2(vW.x, -vW.z) + uSeaOrigin;
+  vec3 crowns = vec3(gN(canopyP / 9.).x, gN(canopyP / 3.1).x, gN(canopyP / 31.).x);
+  float can = dot(crowns, vec3(.5, .32, .18));
   land *= mix(1., .55 + .9 * can, veg * (.25 + .6 * nearF));
   land *= mix(1., .36 / max(dot(land, vec3(.3, .5, .2)), .36), (1. - veg) * .7);
   vec3 pave = vec3(.27, .27, .26) * (.82 + .36 * gN(P / 2.1).x * nearF + .1 * gN(P / 17.).x);
   land = mix(land, pave, clamp(foot * 1.5, 0., 1.) * (1. - veg * .6) * .9);
   land *= 1. - .22 * foot;
+  if (sd > -45. && sd < 1. && vW.y < 8. && pond < .01 && harbor < .12) {
+    float shore = smoothstep(-45., -16., sd) * (1. - smoothstep(3., 8., vW.y)) * (1. - smoothstep(.01, .12, harbor)) * (1. - veg) * (1. - foot);
+    vec2 sandP = vec2(vW.x, -vW.z) + uSeaOrigin;
+    float sandLum = dot(sat, vec3(.3, .5, .2));
+    float wetEdge = smoothstep(-9., -.5, sd);
+    float grain = (gN(sandP / 2.8).x - .5) * (1. - smoothstep(.7, 3., pxm)) + (gN(sandP / 11.3).x - .5);
+    vec3 shingle = vec3(1.045, 1., .94) * (.145 + .28 * clamp(sandLum, .09, .43)) * (1. + .17 * grain - .32 * wetEdge);
+    land = mix(land, shingle, .78 * shore * smoothstep(.075, .16, sandLum));
+  }
+  // 林坡沿山勢分布。31 m 的林群決定冷暖，9 m 的樹冠與 3.1 m 的葉叢做疏密明暗，縮遠或入夜後淡出。
+  if (forest > 0.) {
+    float leaf = (crowns.y - .5) * (1. - smoothstep(.45, 1.65, pxm));
+    float crown = smoothstep(.22, .78, .5 + .62 * (crowns.x - .5) + .38 * leaf) - .5;
+    float grove = smoothstep(.18, .82, .68 * crowns.z + .32 * crowns.x) - .5;
+    land *= 1. + forest * (vec3(.38, .21, -.12) * grove + .49 * crown + .24 * leaf);
+  }
   float wat = max(smoothstep(-.8, .9, sd), smoothstep(.4, .62, pond));
   vec3 gNrm = vec3(0., 1., 0.); float gRough = .96; vec3 gCol = land;
   if (wat > .001) {
+    vec2 waveP = sd <= -.8 ? P : vec2(vW.x, -vW.z) + uSeaOrigin;
+    float openWater = (1. - smoothstep(.05, .45, harbor)) * (1. - smoothstep(.01, .35, pond));
+    float waveMix = smoothstep(0., 5., sd) * openWater;
+    float seaLight = dot(sat, vec3(.3, .5, .2));
+    vec3 seaSat = sat * mix(1., min(1., .20 / max(.001, seaLight)), waveMix);
     float depth = clamp(sd / 150., 0., 1.), calm = mix(.3, 1., smoothstep(4., 140., sd)) * mix(1., .4, harbor);
     vec3 wc = mix(vec3(.035, .17, .19), vec3(.006, .04, .085), pow(depth, .55));
     wc = mix(wc, sat * 2.2, .22);
     vec2 grad = vec2(0.); float lost = 0.;
     for (int i = 0; i < 6; i++) { float fi = float(i), L = 70. * pow(.42, fi), amp = .055 * L * (i < 2 ? 1. : .75) * calm, ang = fi * 1.9 + .6;
-      vec2 q = gRot(P, ang) / L + vec2(uTime * (.35 + .22 * fi) * sqrt(9.8 * L) / L * .14, fi * 7.3);
+      vec2 q = gRot(waveP, ang) / L + vec2(uTime * (.35 + .22 * fi) * sqrt(9.8 * L) / L * .14, fi * 7.3);
       vec3 n = gN(q); float vis = 1. - smoothstep(.35, 1.1, pxm / L);
       grad += gRot(n.yz, -ang) * (amp / L) * vis; lost += (amp / L) * (1. - vis); }
     gNrm = normalize(vec3(-grad.x, 1., grad.y));
-    float foam = (1. - smoothstep(0., 3.4, sd)) * smoothstep(.56, .9, gN(P / 1.6 + vec2(uTime * .25, 0.)).x + .3 * sin(sd * 1.4 - uTime * 1.3)) * step(0., sd) * (1. - smoothstep(.15, .6, harbor));
+    float foam = 0.;
+    if (sd > -.65 && sd < 3.4 && harbor < .6) {
+      float detail = 1. - smoothstep(.45, 2.4, pxm), froth = .20;
+      if (detail > 0.) froth = mix(.20, smoothstep(.56, .9, gN(waveP / 1.6 + vec2(uTime * .25, 0.)).x + .3 * sin(sd * 1.4 - uTime * 1.3)), detail);
+      foam = (1. - smoothstep(0., 3.4, sd)) * froth * smoothstep(-.65, .65, sd) * (1. - smoothstep(.15, .6, harbor));
+    }
+    if (sd > 1. && sd < 32. && openWater > .01 && pxm < 3.) {
+      float shelf = smoothstep(1., 5., sd) * (1. - smoothstep(12., 32., sd));
+      float swell = gN(waveP / 15. + vec2(uTime * .048, 0.)).x;
+      float spray = gN(waveP / 2.85 + vec2(0., uTime * .15)).x;
+      float crest = sin(sd * .53 + uTime * 1.14 + (swell - .5) * 2.8 + (spray - .5) * 1.1);
+      foam += smoothstep(.45, .985, crest) * shelf * openWater * (.025 + .29 * spray) * smoothstep(.25, .70, .65 * swell + .35 * spray) * (1. - smoothstep(.7, 3., pxm));
+    }
     wc = mix(wc, vec3(.82, .86, .86), foam * .75);
     gCol = mix(land, wc, wat); gRough = mix(.96, clamp(.055 + lost * 1.6 + foam * .5, .05, .7), wat);
   }
@@ -558,6 +620,7 @@ vec2 gRot(vec2 p, float a){ float c = cos(a), s = sin(a); return vec2(c * p.x - 
     if (SH.any) shadeGroundPatch(sh, SH, { riverOn: !!FX.river, nightFar: !!NC.far });
     tgGroundPatch(sh, TG, { land: !!FX3.land, farm: !!FX.farm });
     fgGroundPatch(sh, FG, { farmD: TG.d >= 2 && !!FX3.land });
+    sh.fragmentShader = fxRep(sh.fragmentShader, "wc = mix(wc, sat * 2.2,", "wc = mix(wc, seaSat * 2.2,");
   };
   m.customProgramCacheKey = () => "land-ground-2" + SH.key + (RFX.near ? "-rn" : "") + (RFX.night ? "-hl2" : "") + AERO_KEY + FXKEY + P24KEY + (NC.glow ? "-n64" + (NC.far ? "f" : "") : "") + (FX2.ground || FX2.ao || HS2 ? FX2.key : "") + (FX3.ground || FX3.land ? FX3.key : "") + TG.gKey + (TG.d >= 2 && FX3.land ? FG.key : "");
   return m;
@@ -688,13 +751,17 @@ float rH(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33
 float rN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(rH(i), rH(i + vec2(1., 0.)), f.x), mix(rH(i + vec2(0., 1.)), rH(i + vec2(1., 1.)), f.x), f.y); }`).replace("#include <map_fragment>", `
   vec2 vRail = vRail3.xy; float uHalfGauge = vRail3.z;
   float ru = vRail.x, rv = vRail.y, px = max(length(vec2(dFdx(ru), dFdy(ru))), length(vec2(dFdx(rv), dFdy(rv)))) + 1e-4;
-  float grain = mix(.5, rN(vRail * 14.) * .55 + rN(vRail * 37.) * .45, 1. - smoothstep(.02, .12, px));
+  float grain = .5, tieGrain = .5;
+  if (px < .12) grain = mix(.5, rN(vRail * 14.) * .55 + rN(vRail * 37.) * .45, 1. - smoothstep(.02, .12, px));
+  if (px < .28) tieGrain = mix(.5, rN(vRail * vec2(3., 9.)), 1. - smoothstep(.045, .28, px));
   vec3 bal = mix(vec3(.30, .285, .265), vec3(.37, .36, .345), rN(vRail * vec2(.9, .22))) * (.62 + .76 * grain);
+  float bed = smoothstep(1.30, 2.60, abs(ru)) * (1. - step(5., vRail3.z)) * (1. - smoothstep(.65, 2., px));
+  bal *= mix(vec3(1.), vec3(.61, .55, .49), bed);
   float rd = abs(abs(ru) - uHalfGauge);
   bal = mix(bal, vec3(.2, .15, .11), (1. - smoothstep(0., .45, rd)) * .4);
   float tieHalf = uHalfGauge + .47, inTie = 1. - smoothstep(tieHalf - px, tieHalf + px, abs(ru)), tv = abs(fract(rv / .6) - .5) * .6;
   float tie = mix((1. - smoothstep(.12 - px, .12 + px, tv)) * inTie, .4 * inTie, smoothstep(.1, .35, px));
-  vec3 rc = mix(bal, vec3(.46, .45, .43) * (.85 + .3 * rN(vRail * vec2(3., 9.))), tie);
+  vec3 rc = mix(bal, vec3(.46, .45, .43) * (.85 + .3 * tieGrain), tie);
   float steel = clamp((.036 - rd) / px + .5, 0., 1.) * min(1., .072 / px + .25);
   rc = mix(rc, vec3(.58, .58, .57), steel);
   float rRough = mix(.95, .32, steel), rMetal = steel * .85;
@@ -754,15 +821,25 @@ if (HS2) for (const m of [roadMat, roadFlatMat, railMat]) {
   };
   m.customProgramCacheKey = () => (key ? key.call(m) : "") + "-hs121";
 }
-if (TW2.yline || TW2.lane || TW2.xing || TW2.walk) {
-  const ob = roadFlatMat.onBeforeCompile, key = roadFlatMat.customProgramCacheKey;
-  roadFlatMat.onBeforeCompile = (sh, r) => {
-    if (ob) ob.call(roadFlatMat, sh, r);
+const roadDetail = TW2.yline || TW2.lane || TW2.xing || TW2.walk;
+const roadGeom = (o) => geom(o, roadDetail ? { aMk: new THREE.BufferAttribute(o.mk || new Float32Array(2 * o.n), 2) } : {});
+if (roadDetail) for (const m of [roadFlatMat, roadMat]) {
+  const ob = m.onBeforeCompile, key = m.customProgramCacheKey;
+  m.onBeforeCompile = (sh, r) => {
+    if (ob) ob.call(m, sh, r);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 aMk; varying vec2 vMk;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvMk = aMk;");
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vMk;").replace("#include <color_fragment>", `#include <color_fragment>
-  if (vMk.y > 0.) { float fw = fwidth(vMk.x), on = 1. - step(vMk.y, fract(vMk.x)), a = mix(on, vMk.y, smoothstep(.2, .45, fw)); if (a < .01) discard; diffuseColor.a *= a; }`);
+  // 半寬為負代表地面車道。窄於像素時收掉路肩，標線與橋面保持原樣。
+  if (vMk.y < 0.) {
+    float rim = max(0., -vMk.y - abs(vMk.x)), widthM = clamp(-.22 * vMk.y, .34, .92);
+    float ratio = fwidth(vMk.x) / widthM, detail = 1. - smoothstep(.45, 2., ratio);
+    float shoulder = (1. - smoothstep(.16, 1., rim / widthM)) * detail;
+    float contact = smoothstep(0., 1.5, -vMk.y);
+    diffuseColor.rgb *= mix(vec3(1.), mix(vec3(.77, .80, .84), vec3(1.16, 1.02, .86), shoulder), contact);
+    ${m === roadFlatMat ? "diffuseColor.a *= 1. - .78 * (1. - smoothstep(0., .48, rim / widthM)) * detail * contact;" : ""}
+  } else if (vMk.y > 0.) { float fw = fwidth(vMk.x), on = 1. - step(vMk.y, fract(vMk.x)), a = mix(on, vMk.y, smoothstep(.2, .45, fw)); if (a < .01) discard; diffuseColor.a *= a; }`);
   };
-  roadFlatMat.customProgramCacheKey = () => (key ? key.call(roadFlatMat) : "") + "-tw2rd";
+  m.customProgramCacheKey = () => (key ? key.call(m) : "") + (m === roadFlatMat ? "-tw2rd" : "-tw2deck");
 }
 if (TW2.tone) for (const m of [roadMat, roadFlatMat]) tonePatch(m, TW2);
 if (FX3.far) fx3SimplePatch(simpleMat, FX3);
@@ -775,7 +852,7 @@ if (lampMat && SH.on.haze) lampMat.uniforms.uFog = shFogU;
 const lampOpt = lampMat ? { mix: NC.lmix, ...TW2.pole ? { arm: TW2.num("arm", 2.4), ...SH.on.pool ? { pc: true } : {} } : {} } : null;
 const street = TW2.busflag || TW2.stoproof || TW2.postbox || TW2.railpanel || TW2.mtree || TW2.pole || TW2.sig || TW2.moto ? createStreet({ coarse, LIMIT, lampUniform: lampMat?.uniforms.uNight, fogDensity: scene.fog.density, treeSlots: mtSlots, SH, fogU: SH.on.haze ? shFogU : null }) : null;
 if (street) window.__tw2street = { stat: () => ({ ...street.stat(), mtree: [...tiles.values()].map((t) => t.near?.treeMesh?.userData.mt).filter(Boolean).map((M) => M.a) }) };
-const wallMat = new THREE.MeshStandardMaterial({ color: 9408136, roughness: 0.92, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+const wallMat = new THREE.MeshStandardMaterial({ color: 9408136, vertexColors: true, roughness: 0.92, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
 let ugPortalMat = null, lxMat = null;
 const treeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
 if (RFX.near) {
@@ -813,9 +890,9 @@ const makeTreeGeo = (detail) => {
     return s - Math.floor(s);
   };
   for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + (hsh(Math.round(x * 50), Math.round(y * 50), Math.round(z * 50)) - 0.5) * 0.5, yy = y * k * (y > 0 ? 0.85 : 0.6) + 0.8;
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + (hsh(Math.round(x * 50), Math.round(y * 50), Math.round(z * 50)) - 0.5) * 0.29, yy = y * k * (y > 0 ? 0.85 : 0.73) + 0.8;
     p.setXYZ(i, x * k, yy, z * k);
-    const s = 0.42 + 0.62 * Math.max(0, Math.min(1, yy / 1.7));
+    const s = 0.52 + 0.57 * Math.max(0, Math.min(1, yy / 1.7));
     c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = s;
   }
   geo.computeVertexNormals();
@@ -1199,10 +1276,15 @@ async function loadTile(id, ti, tj, n = 0, retainForNear = true) {
       const rcol = rc && RHL.band.color(tr), m = tr.p.length / 4, P = (i) => [tr.p[i * 4], tr.p[i * 4 + 1], tr.p[i * 4 + 2], tr.p[i * 4 + 3]], hg = tr.gauge / 2e3 + (yd ? 10 : 0), s0 = Math.floor(tr.p[3] / 600) * 600, ty0 = trackType(tr, t.e0 + tr.p[0], t.n0 + tr.p[1]), tk = ty0 + (ty0 && (tr.service === "crossover" || tr.service === "siding") ? 8 : 0);
       for (let i = 0; i < m; i++) {
         const p = P(i), a = i > 0 ? P(i - 1) : tr.pre || p, b = i < m - 1 ? P(i + 1) : tr.post || p, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l;
+        // 只收地上正線的道碴坡腳。股道接頭、圖塊夾邊和橋隧不向外取樣，也不動鋼軌與枕木高度。
+        const bank = tr.kind === 0 && !tr.service && !RHL?.band && i > 0 && i < m - 1 &&
+          Math.min(p[0], p[1], TILE_M - p[0], TILE_M - p[1]) >= 2.6;
         for (let s = 0; s < 3; s++) {
-          const tilt = s === 1 ? 0 : (s === 0 ? -1 : 1) * 0.42, q = [nx * tilt, 0.9, -ny * tilt], ql = Math.hypot(...q);
+          const sign = s - 1;
+          const drop = bank && sign ? Math.min(1.05, Math.max(0, p[2] - .62 + .08 - local(p[0] + nx * sign * 2.6, p[1] + ny * sign * 2.6))) : 0;
+          const tilt = sign * (.42 + drop), q = [nx * tilt, 0.9, -ny * tilt], ql = Math.hypot(...q);
           for (const [u, dz] of [SEC[s], SEC[s + 1]]) {
-            pos.push(p[0] + nx * u, p[2] + dz, -(p[1] + ny * u));
+            pos.push(p[0] + nx * u, p[2] + dz - (Math.abs(u) === 2.6 ? drop : 0), -(p[1] + ny * u));
             nor.push(Math.round(q[0] / ql * 127), Math.round(q[1] / ql * 127), Math.round(q[2] / ql * 127), 0);
             rl.push(u, p[3] - s0, hg);
             ty.push(tk);
@@ -1282,11 +1364,13 @@ async function loadTile(id, ti, tj, n = 0, retainForNear = true) {
     t.tw2Bridge = addMesh(t.group, geo, tw2BrMat);
   });
   if (rails.walls?.length) tm("tile.walls", () => {
-    const pos = [], nor = [], idx = [];
+    const pos = [], nor = [], col = [], idx = [];
     let n2 = 0;
     const CAP = 7.2;
     const quad = (a, b, c, d, q) => {
       for (const p of [a, b, c, d]) {
+        const shade = q[2] ? 255 : p === a || p === b ? 132 : 239;
+        col.push(shade, shade, shade, 255);
         pos.push(p[0], p[2], -p[1]);
         nor.push(Math.round(q[0] * 127), Math.round(q[2] * 127), Math.round(-q[1] * 127), 0);
       }
@@ -1298,11 +1382,11 @@ async function loadTile(id, ti, tj, n = 0, retainForNear = true) {
       quad([x0, y0, b0 - 0.1], [x1, y1, b1 - 0.1], [x1, y1, T1], [x0, y0, T0], [-nx, -ny, 0]);
       quad([x0, y0, T0], [x1, y1, T1], [x1 + nx * CAP, y1 + ny * CAP, T1], [x0 + nx * CAP, y0 + ny * CAP, T0], [0, 0, 1]);
     }
-    t.walls = addMesh(t.group, geom({ pos: new Float32Array(pos), nor: new Int8Array(nor), idx: n2 > 65535 ? Uint32Array.from(idx) : Uint16Array.from(idx) }), wallMat);
+    t.walls = addMesh(t.group, geom({ pos: new Float32Array(pos), nor: new Int8Array(nor), col: new Uint8Array(col), idx: n2 > 65535 ? Uint32Array.from(idx) : Uint16Array.from(idx) }), wallMat);
   });
   if (rails.roadWalls?.length || rails.roadPortals?.length) tm("tile.ug", () => {
     const u = roadUnderpassGeometry(rails);
-    t.ug = [u.wall.n && addMesh(t.group, geom(u.wall), wallMat), u.cap.n && addMesh(t.group, geom(u.cap), roadMat, { cast: false }), u.dark.n && addMesh(t.group, geom(u.dark), ugPortalMat ||= roadPortalMaterial(THREE), { cast: false })];
+    t.ug = [u.wall.n && addMesh(t.group, geom(u.wall), wallMat), u.cap.n && addMesh(t.group, roadGeom(u.cap), roadMat, { cast: false }), u.dark.n && addMesh(t.group, geom(u.dark), ugPortalMat ||= roadPortalMaterial(THREE), { cast: false })];
   });
   if (rails.levelCrossings?.length) tm("tile.lx", () => {
     const g = levelCrossingGeometry(rails.levelCrossings, local);
@@ -1476,7 +1560,7 @@ async function loadNear(t, rn = 0) {
       bytes += geomBytes(m.geometry);
     }
     if (r.roads.n && P28.rd) {
-      const m = addMesh(g, geom(r.roads), roadMat, { cast: false });
+      const m = addMesh(g, roadGeom(r.roads), roadMat, { cast: false });
       bytes += geomBytes(m.geometry);
       m.userData.nMain = r.roads.nMain;
       m.userData.nFar = r.roads.nFar;
@@ -1484,7 +1568,7 @@ async function loadNear(t, rn = 0) {
       roadRange(m);
     }
     if (r.flat?.n && P28.rd) {
-      const m = addMesh(g, geom(r.flat, r.flat.mk ? { aMk: new THREE.BufferAttribute(r.flat.mk, 2) } : {}), roadFlatMat, { cast: false });
+      const m = addMesh(g, roadGeom(r.flat), roadFlatMat, { cast: false });
       m.renderOrder = 1;
       bytes += geomBytes(m.geometry);
       m.userData.nMain = r.flat.nMain;
@@ -1514,9 +1598,16 @@ async function loadNear(t, rn = 0) {
       if (aeroNoTree(t.aero, x, y)) continue;
       const i = kept++;
       q.setFromAxisAngle(up, s * 6.283);
-      m4.compose(new THREE.Vector3(x, gridAt(t.h, FINE_N, FINE_STEP, x, y) - 0.2, -y), q, new THREE.Vector3(rad, hh * 0.55, rad));
+      // 兩道跨格連續的林群尺度與各樹固定差異只在載入時計算。陰影和列車遮擋讀同一組矩陣。
+      const phase = 2 * Math.PI / TILE_M, broad = Math.sin((5 * x - 9 * y) * phase);
+      const grove = .45 * broad + .55 * Math.sin((17 * x + 11 * y) * phase + broad), seed = Math.sin(1.713 * x + 2.193 * y);
+      const width = rad * (1.02 + .14 * grove + .075 * seed), height = hh * .55 * (.99 + .08 * grove - .095 * seed);
+      m4.compose(new THREE.Vector3(x, gridAt(t.h, FINE_N, FINE_STEP, x, y) - 0.2, -y), q, new THREE.Vector3(width, height, width));
       mesh.setMatrixAt(i, m4);
       col.setRGB((tone(lin(T.getUint8(o + 7))) * 0.6 + 0.016) * k, (tone(lin(T.getUint8(o + 8))) * 0.6 + 0.034) * k, (tone(lin(T.getUint8(o + 9))) * 0.6 + 0.01) * k);
+      col.r *= 1.06 - .11 * grove + .1 * seed;
+      col.g *= 1.06 - .055 * grove;
+      col.b *= 1.04 + .08 * grove - .075 * seed;
       mesh.setColorAt(i, col);
     }
     mesh.count = kept;
@@ -2719,6 +2810,7 @@ const stat = { fps: 0, ms: 0, calls: 0, tris: 0, near: 0, mid: 0, far: 0, mb: 0,
 let frames = 0, acc = 0, lastT = performance.now(), slow = 0, lastSched = 0, sample = null, frameT0 = 0, lastDt = 0;
 const bloom = BLOOM_ON ? createBloom(renderer, FX2.grade ? { uGr2: { value: FX2U.gr } } : {}) : null;
 const drawFrame = () => {
+  shared.uSeaOrigin.value.set(origin.e - 245760, origin.n - 2498560);
   if (bloom && night > 0.02) bloom.render(scene, camera, (0.2 + 0.5 * night) * smooth(0.02, 0.3, night));
   else if (bloom && FX2.bloom) bloom.render(scene, camera, FX2.T.bk, FX2.T.bt);
   else renderer.render(scene, camera);
@@ -2923,7 +3015,7 @@ function frame(now, still = false, movieCoversMap = false, warmReady = false) {
       if (FX2U) {
         camera.updateMatrixWorld();
         renderer.getDrawingBufferSize(fx2Size);
-        frameUniforms(FX2U, FX2, { camera, sunDir, fogColor: scene.fog.color, night, day: fx2S.day, dusk: fx2S.dusk, w: fx2Size.x, h: fx2Size.y, time: now / 1e3 });
+        frameUniforms(FX2U, FX2, { camera, sunDir, fogColor: scene.fog.color, night, day: fx2S.day, dusk: fx2S.dusk, w: fx2Size.x, h: fx2Size.y, time: now / 1e3, hdr: !!bloom && (FX2.bloom || night > .02) });
       }
     }
     if (RHL) RHL.update(renderer, camera, view, night);

@@ -145,7 +145,41 @@ const out = await page.evaluate(() => {
   // 與台鐵撞號的高鐵不可讀到台鐵錨點／誤點。
   const fakeHsr = sameP ? { ...sameP.tr, sys: 'thsr_sched' } : null;
   const hsrShift = fakeHsr ? liveDelaySec(fakeHsr) : null;
-  return { dirs, same, duplicate: { v1, v2, total1: d1.total, total2: d2.total, delayed1: d1.delayed }, hsrShift };
+  // 真的把通過站的秒差套回地圖。前一輪先看見上一站，下一輪通報晚 47 秒，預期微調 +14 秒。
+  const byDir = new Map(), clock = Date.now;
+  try {
+    for (const tr of state.trains) {
+      if (tr.sys !== 'tra_sched' || !tr._rday || tr.loop || resolvePerf(tr).cal) continue;
+      const no = String(tr.train);
+      if (traLiveTrain(no) !== tr) continue;
+      for (let i = 1; i < tr.stops.length - 1; i++) {
+        const a = tr.stops[i - 1], b = tr.stops[i], next = tr.stops[i + 1];
+        const dir = b.segLn && Math.sign(b.dB - b.dA);
+        if (!dir || byDir.has(dir) || b.stop !== false || b._plannedDwell || !codeOf(a) || !codeOf(b)
+            || codeOf(a) === codeOf(b) || next.arrSec - b.depSec < 110 || b.depSec > 85800 || b.depSec < 3600) continue;
+        reset();
+        const t = b.depSec + 60 + 47;
+        const at = sec => {
+          state.simSec = sec;
+          Date.now = () => Date.parse(tr._rday + 'T00:00:00+08:00') + sec * 1000;
+        };
+        const send = stop => applyTraLivePayload({ at: new Date(Date.now()).toISOString(),
+          trains: [{ no, sta: codeOf(stop), delay: 1, status: 2 }] });
+        at(t - 120); send(a); liveDelaySec(tr);
+        at(t - 1); const old = liveDelaySec(tr);
+        at(t); send(b); const first = liveDelaySec(tr);
+        for (let sec = 1; sec <= 40; sec++) { at(t + sec); liveDelaySec(tr); }
+        const final = liveDelaySec(tr), actual = trainPos(tr, state.simSec);
+        const expected = trainPosAt(tr, state.simSec - 74 - blockHoldSec(tr));
+        const control = trainPosAt(tr, state.simSec - 60 - blockHoldSec(tr));
+        if (!actual || !expected || !control) continue;
+        byDir.set(dir, { dir, no, old, first, final, raw: state.live.map.get(no),
+          diff: haversineKm(actual, expected) * 1000, moved: haversineKm(actual, control) * 1000 });
+      }
+      if (byDir.size === 2) break;
+    }
+  } finally { Date.now = clock; }
+  return { passClock: [...byDir.values()], dirs, same, duplicate: { v1, v2, total1: d1.total, total2: d2.total, delayed1: d1.delayed }, hsrShift };
 });
 
 check('A 里程遞增與遞減方向都找到真實班次', out.dirs.length === 2 && out.dirs.every(x => !x.missing), JSON.stringify(out.dirs));
@@ -170,6 +204,9 @@ check('G 重複列不膨脹列車總數與誤點班數', out.duplicate.total1 ==
   JSON.stringify(out.duplicate));
 check('H 高鐵等非 live 系統不讀台鐵同號車錨點', out.hsrShift === 0, `shift=${out.hsrShift}`);
 
+check('I 雙向不停靠站秒差經平滑後確實進入 trainPos，官方誤點仍為一分',
+  out.passClock.length === 2 && out.passClock.every(v => v.old === 60 && v.first >= 60 && v.first <= 60.75
+    && v.final === 74 && v.raw === 1 && v.diff < .1 && v.moved > 1), JSON.stringify(out.passClock));
 await browser.close();
 if (server) await new Promise(resolve => server.close(resolve));
 const failed = results.filter(x => !x.pass);

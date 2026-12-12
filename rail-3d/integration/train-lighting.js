@@ -26,15 +26,63 @@ export function prepareWindowLighting(geometry,THREE){
  for(const i of faces)for(let j=i;j<i+3;j++){values[j*2]=1;values[j*2+1]=(p.getZ(j)-low)/Math.max(.01,high-low);}
  geometry.setAttribute('windowLight',new THREE.Float32BufferAttribute(values,2));
 }
+// 地景用 TM2（東、上、南），列車用墨卡托公尺（東、北、上）。沿用同一格的投影微分，保留收斂角。
+// 方向向量不吃平移，直射光強度以地景白天滿日照為 1。負值表示尚未接手。
+export function sampleTrainSun(out,light,M){
+ const p=light.position,t=light.target.position,dx=p.x-t.x,dy=p.y-t.y,dz=p.z-t.z;
+ const x=M[0]*dx+M[8]*dz,y=-(M[1]*dx+M[9]*dz),z=M[6]*dy,d=Math.hypot(x,y,z);
+ if(!(d>0)){out.strength=-1;return;}
+ out.x=x/d;out.y=y/d;out.z=z/d;
+ out.r=light.color.r;out.g=light.color.g;out.b=light.color.b;
+ out.strength=Math.min(1,Math.max(0,light.intensity/5.4));
+}
+export function setTrainSun(materials,light,eye){
+ for(const m of materials){
+  const u=m.uniforms;
+  if(!eye||!light||light.strength<0){u.trainSun.value.w=-1;continue;}
+  u.trainSun.value.set(light.x,light.y,light.z,light.strength);
+  u.trainSunColor.value.set(light.r,light.g,light.b);
+  u.trainEye.value.copy(eye);
+ }
+}
+
+// MapLibre 的視角已併進投影矩陣，Three 的相機不旋轉，normalMatrix 正好把車廂法線轉到世界座標。
+// 先算鏡頭與車廂原點之差再減頂點位移，避免放大時玻璃反光受大座標量化影響。
+const trainDaylight=`
+ float exposure=(1.-trainNight)*(1.-tunnel);
+ if(trainSun.w>=0. && exposure>0.){
+   vec3 N=normalize(bodyNormal),V=normalize(toEye),L=trainSun.xyz;
+   float D=trainSun.w, d=max(0.,dot(N,L));
+   vec3 h=L+V;
+   float s=clamp(dot(N,h)*inversesqrt(max(dot(h,h),1.e-6)),0.,1.);
+   float glint=pow(s,32.)*smoothstep(0.,.20,d);
+   vec3 body=rgb*(.73+.10*max(N.z,0.)+.055*(1.-D));
+   body+=D*trainSunColor*(rgb*.32*d+(.045+.25*shine)*glint);
+   float edge=1.-min(1.,abs(dot(N,V)));
+   body+=cabinLight.x*vec3(.42,.58,.74)*(.045+.24*edge*edge*edge);
+   lit=mix(lit,body*shade,exposure);
+ }`;
 export function installTrainLighting(material,THREE){
- Object.assign(material.uniforms,{trainNight:{value:0},trainTunnel:{value:new THREE.Vector3()},trainBounds:{value:new THREE.Vector2(-1,1)},trainOpacity:{value:1}});
- material.vertexShader=material.vertexShader.replace('varying vec3 rgb,nrm;', 'attribute vec2 windowLight; varying vec2 cabinLight; uniform vec2 trainBounds; varying float carriageX; varying vec3 rgb,nrm;').replace('void main(){rgb=color;', 'void main(){cabinLight=windowLight;carriageX=clamp((position.x-trainBounds.x)/(trainBounds.y-trainBounds.x),0.,1.);rgb=color;');
- material.fragmentShader=material.fragmentShader.replace('varying vec3 rgb,nrm;', 'uniform float trainNight,trainOpacity; uniform vec3 trainTunnel; varying vec2 cabinLight; varying float carriageX; varying vec3 rgb,nrm;');
+ Object.assign(material.uniforms,{
+  trainSun:{value:new THREE.Vector4(0,0,1,-1)},trainSunColor:{value:new THREE.Vector3()},trainEye:{value:new THREE.Vector3()},
+  trainNight:{value:0},trainTunnel:{value:new THREE.Vector3()},trainBounds:{value:new THREE.Vector2(-1,1)},trainOpacity:{value:1}
+ });
+ const varyings='varying vec3 bodyNormal,toEye; varying vec2 cabinLight; varying float carriageX;';
+ material.vertexShader=material.vertexShader
+  .replace('varying vec3 rgb,nrm;',varyings+' attribute vec2 windowLight; uniform vec2 trainBounds; uniform vec3 trainEye; varying vec3 rgb,nrm;')
+  .replace('void main(){rgb=color;',`void main(){
+   bodyNormal=normalMatrix*normal;
+   toEye=(trainEye-modelMatrix[3].xyz)-mat3(modelMatrix)*position;
+   cabinLight=windowLight;
+   carriageX=clamp((position.x-trainBounds.x)/(trainBounds.y-trainBounds.x),0.,1.);
+   rgb=color;`);
+ material.fragmentShader=material.fragmentShader.replace('varying vec3 rgb,nrm;',varyings+' uniform vec4 trainSun; uniform vec3 trainSunColor; uniform float trainNight,trainOpacity; uniform vec3 trainTunnel; varying vec3 rgb,nrm;');
  material.fragmentShader=material.fragmentShader.replace('gl_FragColor=vec4(min(vec3(1.),rgb*light+vec3(spec)),1.);}', [
   'float tunnel=carriageX<.5?mix(trainTunnel.x,trainTunnel.y,carriageX*2.):mix(trainTunnel.y,trainTunnel.z,(carriageX-.5)*2.);',
   'float darkness=max(trainNight,tunnel*.94);',
   'vec3 shade=mix(vec3(1.),vec3(.29,.36,.47),darkness);',
   'vec3 lit=rgb*light*shade+vec3(spec)*(1.-darkness*.8);',
+  trainDaylight,
   'vec3 interior=mix(vec3(.94,.72,.43),vec3(1.,.93,.76),smoothstep(0.,1.,cabinLight.y));',
   'lit=mix(lit,interior,cabinLight.x*darkness);',
   'gl_FragColor=vec4(min(vec3(1.),lit),trainOpacity);}'

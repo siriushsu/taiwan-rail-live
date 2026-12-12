@@ -22,13 +22,18 @@
  *
  * 用法：node scripts/build_gps_runs.mjs            （抓正式 D1，要 wrangler 已登入）
  *       node scripts/build_gps_runs.mjs --cached   （用上次抓下來的本機快取，不連網）
+ *       node scripts/build_gps_runs.mjs --evaluate YYYY-MM-DD --rows 檔案.json
+ *       日期是訓練最後一天。只讀本機合格快取，報告實測離站、未知到站的結果，絕不寫入正式曲線。
+ *       加 --published 使用網站收錄的鍵，會核對截止日期、折點及每組段數。預設依目前建檔規則重選。
  * 每次都會印留一段交叉驗證：用其他段的中位數曲線推某一段的中途位置，跟梯形比誤差（同一組 index.html 函式）。
  */
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { compareGpsTime } from './lib/tra_gps_time.mjs';
 import { makeSandbox } from './build_run_profiles.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -94,7 +99,7 @@ function fetchRows() {
 }
 
 // ── 2. 一趟錄程 → 站到站的行駛 ────────────────────────────────────
-function extractRuns(trip, tr, mileOf) {
+function extractRuns(trip, tr, mileOf, obs) {
   const out = [];
   const pts = [];
   for (const r of trip) {
@@ -163,15 +168,27 @@ function extractRuns(trip, tr, mileOf) {
       cur = Math.max(cur, v);                // GPS 抖動造成的倒退一律拉平（列車不會倒著開）
       f.push(cur);
     }
-    out.push({ a: A.name, b: B.name, T, L, f });
+    const hasPass = obs && tr.stops.slice(stops[ka].i + 1, stops[kb].i).some(s => {
+      const v = obs[s.name] ?? obs[norm(s.name)];
+      return v > 0 && v < 1000;
+    });
+    out.push({ a: A.name, b: B.name, T, L, f, sgn, schedT, Ls, offA: (A.d - M.get(A.name)) * sgn, hasPass });
   }
   return out;
 }
 
 // ── 3. 主流程 ─────────────────────────────────────────────────────
 function main() {
-  const rows = process.argv.includes('--cached') && existsSync(CACHE_FILE)
-    ? JSON.parse(readFileSync(CACHE_FILE, 'utf8')) : fetchRows();
+  const { values: { cached, evaluate, published, rows: input } } = parseArgs({ options: {
+    cached: { type: 'boolean' }, published: { type: 'boolean' }, evaluate: { type: 'string' }, rows: { type: 'string' }
+  } });
+  if (evaluate !== undefined && (!/^\d{4}-\d{2}-\d{2}$/.test(evaluate) ||
+      !Number.isFinite(Date.parse(evaluate)) || new Date(evaluate).toISOString().slice(0, 10) !== evaluate))
+    throw Error('請用 YYYY-MM-DD 指定有效的訓練截止日');
+  if ((published || input !== undefined) && !evaluate) throw Error('--published、--rows 限搭配 --evaluate');
+  const rows = cached || evaluate ? JSON.parse(readFileSync(input || CACHE_FILE, 'utf8')) : fetchRows();
+  const tests = [];
+  const pass = evaluate ? JSON.parse(readFileSync(join(ROOT, 'data/tra_pass_obs.json'), 'utf8')).trains : null;
   const units = JSON.parse(readFileSync(join(ROOT, 'data/bounty_units.json'), 'utf8'));
   const mileCache = new Map();
   const mileOf = ln => {
@@ -199,8 +216,9 @@ function main() {
     const tr = trainOf.get(train);
     if (!tr) { noTrain++; continue; }
     const perf = ctx.resolvePerf(tr);
-    for (const run of extractRuns(trip, tr, mileOf)) {
+    for (const run of extractRuns(trip, tr, mileOf, pass?.[train])) {
       const key = ctx.gpsRunKey(run.a, run.b, perf);
+      if (evaluate && day > evaluate) { tests.push({ ...run, key }); continue; }
       (groups.get(key) || groups.set(key, { perf, runs: [] }).get(key)).runs.push({ ...run, rider });
       nRuns++; days.add(day);
     }
@@ -225,6 +243,26 @@ function main() {
     if (g.runs.length < GATE.minRuns || riders.size < GATE.minRiders) continue;
     kept[key] = { n: g.runs.length, f: toPermil(medCurve(g.runs)) };
     keptRuns += g.runs.length;
+  }
+
+  if (evaluate) {
+    if (!groups.size || !tests.length) throw Error('截止日前後都必須有可評估的站間錄程');
+    if (published) {
+      const saved = JSON.parse(readFileSync(OUT, 'utf8'));
+      if (saved.built_from.days[1] !== evaluate || saved.grid.join() !== KNOTS.join())
+        throw Error('現有曲線的訓練截止日或折點不符');
+      for (const [key, { n, f }] of Object.entries(saved.runs)) {
+        if (kept[key]?.n !== n || kept[key].f.join() !== f.join())
+          throw Error('訓練段數或折點無法重現現有曲線 ' + key);
+      }
+      return report(saved.runs);
+    }
+  }
+  function report(selected) {
+    const result = compareGpsTime({ groups, kept: selected, tests, ctx, grid: GRID, knots: KNOTS, indices: KI,
+      median, pct, toPermil, medCurve });
+    console.log(JSON.stringify({ through: evaluate, published: !!published, trainedKeys: Object.keys(selected).length,
+      testSegments: tests.length, ...result }, null, 2));
   }
 
   // 留一段交叉驗證：用 index.html 的 buildObsProfile／buildProfile 本身算，已知真實出發與到站時刻，比中途位置誤差（公尺）
@@ -260,6 +298,7 @@ function main() {
     if (median(v.gps) >= median(v.trap)) { dropWorse++; keptRuns -= kept[key].n; delete kept[key]; }
   }
   for (const [key, v] of byKey) if (kept[key]) { err.gps.push(...v.gps); err.trap.push(...v.trap); }   // 彙總只算真的上線的鍵
+  if (evaluate) return report(kept);
   const sortedDays = [...days].sort();
   const body = '{\n'
     + ` "source_notes": ${JSON.stringify('台鐵站間行駛曲線：由校正懸賞的乘客錄程（判定合格、車次對得上時刻表與官方誤點的資料）'

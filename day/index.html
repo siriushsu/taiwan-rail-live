@@ -271,7 +271,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
 <footer class="bar">
   <div class="seg" id="seg" role="group" aria-label="看法"><button type="button" data-v="0">地圖</button><button type="button" data-v="1">時空</button><button type="button" data-v="2">運行圖</button><button type="button" data-v="3">圓環</button><button type="button" data-v="4">各站</button></div>
   <button type="button" class="btn pri" id="play">播放</button>
-  <div class="tlw"><div class="tl" id="tl"><input id="rng" type="range" min="285" max="1560" step="1" aria-label="時間"></div><div class="spw" title="拉動調整時間走的速度：越慢，有聲音的車越多（1 秒走 1 分以下每班都響）"><div class="spp"><i aria-hidden="true">慢</i><input id="spd" type="range" min="0" max="16" step="1" aria-label="速度"><i aria-hidden="true">快</i></div><u id="spdL"></u></div></div>
+  <div class="tlw"><div class="tl" id="tl"><input id="rng" type="range" min="285" max="1560" step="1" aria-label="時間"></div><div class="spw" title="拉動調整時間走的速度：拉快時車多，同一拍會一起響好幾班"><div class="spp"><i aria-hidden="true">慢</i><input id="spd" type="range" min="0" max="16" step="1" aria-label="速度"><i aria-hidden="true">快</i></div><u id="spdL"></u></div></div>
   <div class="r"><button type="button" class="btn snd" id="snd" aria-haspopup="menu" aria-expanded="false" aria-controls="sm"><i class="eq" aria-hidden="true"><b></b><b></b><b></b></i><span id="sndL">聲音：關</span><b class="mxn" id="sndN" hidden></b><svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 5l4-4 4 4"/></svg></button><button type="button" class="btn" id="tour">從頭導覽</button><button type="button" class="btn ic" id="thm" aria-label="切換成深色" title="切換成深色"><svg class="mo" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.6 10.2A6 6 0 0 1 5.8 2.4a6 6 0 1 0 7.8 7.8z"/></svg><svg class="su" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1M3.2 12.8l1.1-1.1M11.7 4.3l1.1-1.1"/></svg></button>
     <div class="menu" id="sm" role="menu" aria-label="聲音" hidden></div></div>
   <div class="nt" id="nt"></div>
@@ -358,8 +358,6 @@ function build(key){
   // 時刻表大多只到「分」：同一分鐘的停靠在那一分鐘裡攤開（固定的間隔，不是亂數；本來帶秒的不動）。
   //   不攤開的話，放慢時每過一分鐘冒一陣音，擠不進節拍的照樣被丟（1 秒走 1 分鐘：全部只聽得到 75%，攤開 96%）。位移不到一分鐘，「各站」的刻度看不出來
   {let k=0,p=null;for(const e of V.SE){const T=e[0];if(Math.abs(T-Math.round(T))>1e-6)continue;if(T!==p){p=T;k=0}k++;e[0]=T+((k*.6180339887+T*.7548776662)%1)*.999}V.SE.sort((x,y)=>x[0]-y[0])}
-  // 抽樣用的號碼 e[6]（12-12，見 pickP()）：每一站自己的停靠依序編號、乘黃金比例取小數。響的比例是 P 時，每站都是均勻地每 1/P 班響一班；比例變大只會多響、原本響的照響
-  {const kc=[];for(const e of V.SE){const s=e[1];kc[s]=(kc[s]||0)+1;e[6]=(kc[s]*.6180339887+s*.3819660113)%1}}
   // 一天之中最多列車同時在跑的那一刻（逐分鐘數：出發那一分鐘起算、到站那一分鐘不算）
   let pk={T:a,n:0};{const dd=new Int32Array(b-a+3);for(const o of V.TR){const p=Math.max(a,Math.ceil(o.dep)),q=Math.min(b+1,Math.ceil(o.arr));if(q>p){dd[p-a]++;dd[q-a]--}}let c=0;for(let m=a;m<=b;m++){c+=dd[m-a];if(c>pk.n)pk={T:m,n:c}}}
   V.PK=pk;return V}
@@ -608,7 +606,7 @@ function ui(){const i=Math.round(vT),key=MEL?'m'+MEL.o.id:foc>=0?'z'+foc:i===4&&
   $('#play').textContent=playing?'暫停':'播放';$('#snd').classList.toggle('live',snd&&playing)}
 // ── 聲音：四種曲風。清脆＝每停一站立刻響一聲，越前面的站音越高；爵士、鼓、電子＝每一站是一種樂器，跟著固定的拍子，停站的音落在最近的一拍上
 //    往兩個方向的車分在左右耳；放大一站時只放那一站。全部當場合成，不用音檔、不用連網路
-let CMP=null,ac=null,snd=false,out=null,dk=null,lastN=0,bud=0,sq=0,sty='jazz',nxt=0,stp=0,dq=[],demoTo=0;const SC=[0,2,4,7,9,12,14,16,19,21,24,26],WT=new Map(),LAST=[];
+let CMP=null,ac=null,snd=false,out=null,dk=null,lastN=0,bud=0,sq=0,sty='jazz',nxt=0,stp=0,dq=[],demoTo=0;const SC=[0,2,4,7,9,12,14,16,19,21,24,26],WT=[],LAST=[];
 const mf=m=>440*2**((m-69)/12);
 function env(c,n,pk,att,dur){const g=c.createGain();g.gain.setValueAtTime(0,n);g.gain.linearRampToValueAtTime(pk,n+att);g.gain.exponentialRampToValueAtTime(pk*.003+1e-5,n+dur);return g}
 function tone(c,o,n,f,pk,dur,type='sine',att=.005){const s=c.createOscillator(),g=env(c,n,pk,att,dur);s.type=type;s.frequency.value=f;s.connect(g);g.connect(o);s.start(n);s.stop(n+dur+.05)}
@@ -705,10 +703,11 @@ const INS={
 const VOL=.2,insName=s=>snd&&sty!=='ping'?INS[sty][FT[s].ins].n:'';   // 12 站各用哪一種樂器：FT[s].ins
 // 這一站下一個音：從和弦音裡挑，跟上一個音隔一兩步（聽起來像一條旋律），k 個音就往下疊
 function pickN(s,pcs,lo,hi,k){const c=[];for(let m=lo;m<=hi;m++)if(pcs.includes(m%12))c.push(m);let i=LAST[s];if(i==null||i>=c.length)i=c.length>>1;i=clamp(i+[-2,-1,1,2][Math.random()*4|0],2*(k-1),c.length-1);LAST[s]=i;const r=[];for(let j=0;j<k;j++)r.push(c[i-2*j]);return r}
-function play(list,T,pcs){const S=INS[sty];for(const [s,d] of list){const x=S[FT[s].ins];x.p(T,x.lo?pickN(s,pcs,x.lo,x.hi,x.k):null,pn(d,sty==='edm'?dk:out),VOL*x.g)}}
-// 等著上台的站：每站只留一筆（先到先上），等太久（0.8 秒）就算了；畫面上的漣漪排在聲音響的那一刻
+function play(list,T,pcs){const S=INS[sty],ga=Math.min(1,Math.sqrt(2/list.length));for(const [s,d] of list){const x=S[FT[s].ins];x.p(T,x.lo?pickN(s,pcs,x.lo,x.hi,x.k):null,pn(d,sty==='edm'?dk:out),VOL*x.g*ga)}}   // 同一拍超過兩班時每聲調小（總能量不超過兩聲）
+// 等著上台的車（12-12 v8）：每一班都排，照到站先後；等太久（0.8 秒）就算了。一拍原本響 k 班，排的車多就一起響，最多 3k 班，
+//   所以拉快時車越多、一拍響越多，不會變稀（v6 每站只留一筆，同一站接連到的車會併成一聲；v7 照速度抽樣，拉快反而變稀，使用者 12-12 退回）。畫面上的漣漪排在聲音響的那一刻
 const pt=T=>performance.now()+(T-ac.currentTime)*1000;
-function take(k,T){const now=ac.currentTime;for(const [s,e] of WT)if(now-e[3]>.8)WT.delete(s);const r=[...WT.values()].sort((a,b)=>a[3]-b[3]).slice(0,k);for(const e of r){WT.delete(e[0]);rip.push({T:e[2],s:e[0],d:e[1],at:pt(T),n:1,rg:e[4],c:e[5]})}return r}
+function take(k,T){const now=ac.currentTime;let i=0;while(i<WT.length&&now-WT[i][3]>.8)i++;if(i)WT.splice(0,i);const r=WT.splice(0,3*k);for(const e of r)rip.push({T:e[2],s:e[0],d:e[1],at:pt(T),n:1,rg:e[4],c:e[5]});return r}
 // 和弦進行：爵士 Dm9–G13–Cmaj9–A7（每個和弦一小節：w＝走路貝斯，p＝這個和弦可以用的音）；電子 Am–F–C–G
 const JZ=[[[38,41,45,44],[2,5,9,0,4]],[[43,47,50,37],[7,11,2,5,9,4]],[[36,40,43,34],[0,4,7,11,2]],[[33,37,40,39],[9,1,4,7,10,5]]].map(([w,p])=>({w,p}));
 const ED=[[45,[9,0,4,7,11]],[41,[5,9,0,4,7]],[48,[0,4,7,11,2]],[43,[7,11,2,9]]].map(([r,p])=>({r,p}));
@@ -724,13 +723,13 @@ const STY={
     if(u===0){kick(T,.55);duck(T)}if(u===0&&b%2)clap(pn(-.05),T,.3);if(u===2)hat(T,.04,.12);else if(u%2)hat(T,.012);
     if(u===0||u===2)sbass(T,C.r+(u?12:0),.18);play(take(1,T),T,C.p)}}};
 function note(s,d,Ts,rg,c){if(!snd||!ac||(foc>=0?s!==foc:MU.has(s)))return;if(ac.state!=='running')ac.resume();
-  if(sty!=='ping'){const e=WT.get(s);WT.set(s,[s,d,Ts,e?e[3]:ac.currentTime,rg,c]);return}
+  if(sty!=='ping'){WT.push([s,d,Ts,ac.currentTime,rg,c]);return}
   const n=ac.currentTime;if(n-lastN>.1){lastN=n;bud=0}if(bud++>4)return;ping(n,s,d)}
 // 有拍子的曲風：每 30 毫秒往後排 0.15 秒的拍子（播放中，或剛換曲風的試聽兩小節）
 function tick(){if(!snd||!ac||sty==='ping'||ac.state!=='running')return;const S=STY[sty],now=ac.currentTime;
-  if(!playing&&now>demoTo){nxt=0;WT.clear();dq.length=0;return}
+  if(!playing&&now>demoTo){nxt=0;WT.length=0;dq.length=0;return}
   const dt=60/S.bpm/S.sub;if(nxt<now){nxt=now+.06;stp=0}
-  while(nxt<now+.15){if(dq.length&&stp%(S.sub===3?3:2)===0){const e=dq.shift();WT.set(e[0],[e[0],e[1],e[2],now,e[3],e[4]])}S.step(stp,nxt);stp++;nxt+=dt}}
+  while(nxt<now+.15){if(dq.length&&stp%(S.sub===3?3:2)===0){const e=dq.shift();WT.push([e[0],e[1],e[2],now,e[3],e[4]])}S.step(stp,nxt);stp++;nxt+=dt}}
 setInterval(tick,30);
 // ── 一班車的旋律（資訊卡的「聽它的旋律」）：整趟壓成 14～40 秒，跟著爵士的拍子（132 bpm、搖擺八分音符）與和弦（Dm9–G13–Cmaj9–A7），最後一站落在 Cmaj9。
 //    每停一站一個音（鐵琴）；停到 12 站時，那一站的樂器也一起響。音高＝它在運行圖上的高低：越上面越高（捷運、高鐵是北邊，林鐵是山上；
@@ -800,7 +799,7 @@ function melTick(){if(!MEL||!ac||ac.state!=='running')return;const M=MEL,now=ac.
 function jzNear(i,T,n){const b=Math.floor(i/3)%4,u=i%3,C=JZ[Math.floor(i/12)%4];
   if(n>=3&&(u===0||(u===2&&b%2)))ride(T,(u?.6:1)*BK.ride);if(n>=1&&u===0)bassJ(T,C.w[b],BK.bass);if(n>=6&&u===0&&b%2)chick(T,BK.chick)}
 setInterval(melTick,25);
-function melStart(o,lead=.15){stopMel();mkAC();ac.resume();WT.clear();dq.length=0;const M=melody(o),gn=ac.createGain();gn.gain.value=1.7;gn.connect(out);// 只有一班車的音很稀，拉高約 4.6 dB 才跟一般播放差不多大聲
+function melStart(o,lead=.15){stopMel();mkAC();ac.resume();WT.length=0;dq.length=0;const M=melody(o),gn=ac.createGain();gn.gain.value=1.7;gn.connect(out);// 只有一班車的音很稀，拉高約 4.6 dB 才跟一般播放差不多大聲
   Object.assign(M,{g:gn,st:ac.currentTime+lead,i:0,k:0});MEL=M;playing=false;touring=false;t=o.dep;rip=[];dirty=true;card();ui()}
 // done＝自然播完（讓最後一個和弦響完）；否則（按了停止、換車、拖時間軸…）收音、拿掉還沒輪到的漣漪
 function stopMel(done){if(!MEL)return;const M=MEL;MEL=null;if(ac&&!done)M.g.gain.setTargetAtTime(0,ac.currentTime,.04);setTimeout(()=>M.g.disconnect(),done?3000:800);
@@ -812,7 +811,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&snd&&ac)a
 function mkAC(){if(ac)return;ac=new (window.AudioContext||window.webkitAudioContext)();const c=CMP=ac.createDynamicsCompressor();out=ac.createGain();out.gain.value=.8;out.connect(c);c.connect(ac.destination);dk=ac.createGain();dk.connect(out)}
 // 聲音選單
 const SB=$('#snd'),SM=$('#sm');
-function setSnd(on){snd=on;if(snd)mkAC();if(ac)snd?ac.resume():ac.suspend();nxt=0;WT.clear();dq.length=0;dirty=true;sndLbl();SB.classList.toggle('on',snd);
+function setSnd(on){snd=on;if(snd)mkAC();if(ac)snd?ac.resume():ac.suspend();nxt=0;WT.length=0;dq.length=0;dirty=true;sndLbl();SB.classList.toggle('on',snd);
   for(const b of SM.querySelectorAll('[data-k]'))b.setAttribute('aria-checked',b.dataset.k===(snd?sty:'off'));ui()}
 function sndLbl(){const n=MU.size,c=$('#sndN');$('#sndL').textContent='聲音：'+(snd?STY[sty].name:'關');c.hidden=!n;c.textContent='關 '+n;SB.title=n?`關了 ${n} 站（選單裡可以全部打開）`:'';const b=$('#mxA');if(b){b.hidden=!n;b.querySelector('.n').textContent=`全部打開（關了 ${n} 站）`}}
 function mute(s){MU.has(s)?MU.delete(s):MU.add(s);sndLbl();dirty=true}
@@ -837,19 +836,11 @@ SM.addEventListener('keydown',e=>{const it=[...SM.querySelectorAll('[data-k]')],
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();it[(i+(e.key==='ArrowDown'?1:it.length-1))%it.length].focus()}else if(e.key==='Escape'){e.stopPropagation();closeM(true)}else if(e.key==='Tab')closeM()});
 document.addEventListener('pointerdown',e=>{if(!SM.hidden&&!SM.contains(e.target)&&!SB.contains(e.target))closeM()});
 // 放大一站（-1＝回到 12 站）：放大時一定有聲音、一定在播放
-function zoom(s){if(s>=0){stopMel();foc=zs=s;zT=1;dq.length=0;WT.clear();touring=false;if(!snd){sndAuto=true;togSnd()}if(!playing){if(t>=T1-1)t=T0+10;playing=true}}else{foc=-1;zT=0;if(sndAuto&&snd)togSnd();sndAuto=false}hov=null;$('#tip').hidden=true;dirty=true;ui()}
+function zoom(s){if(s>=0){stopMel();foc=zs=s;zT=1;dq.length=0;WT.length=0;touring=false;if(!snd){sndAuto=true;togSnd()}if(!playing){if(t>=T1-1)t=T0+10;playing=true}}else{foc=-1;zT=0;if(sndAuto&&snd)togSnd();sndAuto=false}hov=null;$('#tip').hidden=true;dirty=true;ui()}
 // ── 主迴圈
 // 速度（12-10）：RATE＝1 秒走幾分鐘，預設 10（一天約 2 分鐘），時間軸右邊的滑桿直接拉。
-// 抽樣（12-12）：速度決定「幾班車裡響幾班」。越慢響的比例越高，1 秒走 1 分以下每班都響；比例掉得比速度快（1.3 次方），
-//   所以拉快每秒響的聲數變少、拉慢變多，耳朵聽得出來（0.85 次方時聲數幾乎不變，拉了等於沒拉）。同一個速度各家照同一個比例抽，
-//   班次多的家響得密、少的家響得疏，疏密照舊聽得出來。但每秒至少留 AF 聲：車少的家（林鐵）、放大的一站、清晨不會被抽到沒聲音。
-//   以前只靠每一拍能響幾站的上限（play()／take()）在丟，車多的幾家在大部分速度都被切成同一個密度，拉快拉慢聽起來一樣；上限還在，只剩最密的北捷在快的時候碰得到
-const RATES=[.5,.6,.8,1,1.2,1.5,2,2.5,3,4,5,6,8,10,12,15,20],RATE0=10,AF=1;let RATE=RATE0,last=0,dirty=true;
-const spP=r=>Math.min(1,(1/r)**1.3);   // 1 秒走 1 分以下 100%、2 分 41%、5 分 12%、10 分 5%、20 分 2%
-// 這一刻聽得到的站（放大的那站，或沒關掉的站）前後 15 分鐘平均每秒幾次停靠 R → 響的比例
-function pickP(t){const a=Math.max(T0,t-15),b=Math.min(T1,t+15);let lo=0,hi=SE.length,n=0;while(lo<hi){const m=lo+hi>>1;if(SE[m][0]<a)lo=m+1;else hi=m}
-  for(let i=lo;i<SE.length&&SE[i][0]<=b;i++){const s=SE[i][1];if(foc>=0?s===foc:!MU.has(s))n++}
-  const R=n/Math.max(1,b-a)*RATE;return R<=AF?1:Math.max(spP(RATE),AF/R)}
+// 聲音（12-12 v8）：每一班車都進 note() 排隊，能響幾班只看每一拍的上限（take()）。慢的時候幾乎每班都響；拉快時車多，一拍一起響好幾班，聲音變密不變稀
+const RATES=[.5,.6,.8,1,1.2,1.5,2,2.5,3,4,5,6,8,10,12,15,20],RATE0=10;let RATE=RATE0,last=0,dirty=true;
 function setRate(r){RATE=r;const R=$('#spd'),L=$('#spdL'),i=RATES.indexOf(r),tx=r<1?`1 秒走 ${Math.round(r*60)} 秒`:`1 秒走 ${r} 分`;R.value=i;R.style.setProperty('--sp',(i/(RATES.length-1)*100).toFixed(1)+'%');L.textContent=tx;L.classList.toggle('n',r!==RATE0);R.setAttribute('aria-valuetext',r<1?tx:tx+'鐘')}
 $('#spd').oninput=e=>setRate(RATES[+e.target.value]);setRate(RATE0);
 const TOUR=[[0,0],[6,1],[20,2],[30,3],[40,4]];
@@ -862,8 +853,7 @@ function loop(ts){
   if(MEL&&ac){const e=ac.currentTime-MEL.st;t=MEL.o.dep+clamp(e/MEL.Le,0,1)*MEL.D;act=true;if(e>MEL.Le+2.4)stopMel(true)}
   if(VR){vDraw(VR,ac.currentTime-VR.a0);requestAnimationFrame(loop);return}
   if(playing&&!scrub){const t2=Math.min(T1,t+dt*RATE);while(sq<SE.length&&SE[sq][0]<=t)sq++;   // 先對到現在：換一家（sq 歸零）或時間被往後跳之後，不要把之前的停靠一次補響
-    const P=snd?pickP(t):1;   // 抽中的才響（e[6] 見 build()）；沒開聲音時漣漪照樣每班都畫
-    while(sq<SE.length&&SE[sq][0]<=t2){const e=SE[sq++],k=e[6]<P;if(!(snd&&sty!=='ping'))rip.push({T:e[0],s:e[1],d:e[2],at:performance.now(),n:snd&&k&&(foc>=0?e[1]===foc:!MU.has(e[1])),rg:e[5],c:e[3].c});if(k)note(e[1],e[2],e[0],e[5],e[3].c)}if(rip.length>60)rip.splice(0,rip.length-60);t=t2;if(t>=T1){playing=false;ui()}act=true}
+    while(sq<SE.length&&SE[sq][0]<=t2){const e=SE[sq++];if(!(snd&&sty!=='ping'))rip.push({T:e[0],s:e[1],d:e[2],at:performance.now(),n:snd&&(foc>=0?e[1]===foc:!MU.has(e[1])),rg:e[5],c:e[3].c});note(e[1],e[2],e[0],e[5],e[3].c)}if(rip.length>60)rip.splice(0,rip.length-60);t=t2;if(t>=T1){playing=false;ui()}act=true}
   if(!jumping&&Math.abs(vT-v)>.0005){const st=dt*(touring?.5:.95),d=vT-v;v=Math.abs(d)<=st?vT:v+Math.sign(d)*st;act=true}
   if(act){dirty=false;frame()}
   requestAnimationFrame(loop);
@@ -1092,7 +1082,7 @@ function setCo(key){
   const rg=$('#rng');rg.min=T0;rg.max=T1;
   const tl=$('#tl');for(const u of tl.querySelectorAll('u'))u.remove();for(const h of hrs(3)){const u=document.createElement('u');u.textContent=String(h%24).padStart(2,'0')+':00';u.style.left=((h*60-T0)/(T1-T0)*100).toFixed(2)+'%';tl.append(u)}
   if(t<T0||t>=T1-1)t=T0+10;
-  ep=0;sq=0;rip=[];hov=null;sel=null;selJ=-1;card();$('#tip').hidden=true;WT.clear();dq.length=0;LAST.length=0;capI=-1;
+  ep=0;sq=0;rip=[];hov=null;sel=null;selJ=-1;card();$('#tip').hidden=true;WT.length=0;dq.length=0;LAST.length=0;capI=-1;
   setURL();
   size();ui();dirty=true}
 // 上面那一排：全部＋各家

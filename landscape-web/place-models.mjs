@@ -1,4 +1,5 @@
 import {modelHours,mapLightClock,lightModelScene} from '../rail-3d/environment/model-hours.js';
+import {DECK_DROP} from '../rail-3d/integration/rail-structures.js';
 // 實際中心點與高度來自 OSM。車廂數：三井台中港開幕專刊、麗寶天空之夢票券介紹。
 // https://www.mop.com.tw/taichung/teaser/assets/pdf/MITSUI-OUTLET-PARK1102.pdf
 // https://www.lihpaoresort.com/Shop/Ticket/details/2200100019
@@ -71,11 +72,14 @@ async function stationModel() {
 function modelElevation(map,site) {
   if(site===station) {
     // 站房中心向南迴線投影在 way 146741887 起點後 182 公尺；月臺和列車用相同顯示高程。
-    const level=globalThis.railIslandPhysical?.geometry?.levelAt('146741887',182);
+    const way='146741887',q=[120.959016,22.507448];
+    const top=map.railIslandGround?.railTop?.(way,...q);
+    if(Number.isFinite(top)) return top+DECK_DROP;
+    // 股道圖磚尚未就緒或使用舊地景時，沿用原剖面。下一幀會重新查詢軌頂。
+    const level=globalThis.railIslandPhysical?.geometry?.levelAt(way,182);
     const terrain=!!(map.railIslandGround || map.getTerrain());
     if(terrain && Number.isFinite(level?.terrainHeightM)) return level.terrainHeightM+.65;
     if(!terrain) return (level?.flatOffsetM||0)+.65;
-    const q=[120.959016,22.507448];
     return (map.railIslandGround?.at(...q)??map.queryTerrainElevation(q)??0)+(level?.offsetM||0)+.65;
   }
   const sampled=map.railIslandGround?.at(...site.ll);

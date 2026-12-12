@@ -91,3 +91,48 @@ for (let i = 0; i < flat.n; i += 2) {
 }
 assert.ok(asphalt > 0 && paint > 0);
 console.log('通過：路面與標線對齊、雙方向、十字／丁字路口、分段彎道、並行匝道、短線接邊與高架橋。');
+
+// 標線開啟時，車道用附加欄傳遞半寬。橋、人行小徑、虛線不能誤認成路肩。
+const { TW2 } = await import('../landscape-web/engine/shared/tw2.mjs');
+const { roadUnderpassGeometry } = await import('../landscape-web/engine/integration/road-underpass.js');
+TW2.lane = true;
+for (const reverse of [false, true]) {
+  const pts = [[10, 20], [30, 20], [34, 28]];
+  if (reverse) pts.reverse();
+  const surface = attrs => roadRibbons([{ pts, w: 6, cls: 'primary', ...attrs }], () => 0, 1, 0, [], 1, 0, 0, 3);
+  const roadMesh = surface({});
+  assert.deepEqual(surface({bridge: true}).mk, roadMesh.mk, '全段貼地時不受整條道路橋梁標籤影響');
+  const unmarked = roadRibbons([{pts, w: 6, cls: 'primary'}], () => 0, 0, 0, [], 1, 0, 0, 3);
+  assert.deepEqual(roadMesh.pos.slice(0, unmarked.pos.length), unmarked.pos, '路肩著色不改變路面座標');
+  let edges = 0;
+  for (let i = 0; i < roadMesh.mk.length; i += 4) {
+    if (roadMesh.mk[i+1] >= 0) continue;
+    assert.deepEqual([...roadMesh.mk.slice(i, i+4)], [3, -3, -3, -3]);
+    edges++;
+  }
+  assert.ok(edges >= pts.length, '漏掉車道橫斷面');
+  for (const other of [surface({ w: 2.5 }), surface({ cls: 'service' })])
+    assert.ok(!other.mk.some((v, i) => i % 2 && v < 0));
+  // 同一條標成橋的道路可以同時有貼地與離地的路段。檢查真正的高架網格與兩端接頭。
+  const ramp = Array.from({length: 11}, (_, i) => [10 * i, 30, i < 6 ? 0 : 5]);
+  if (reverse) ramp.reverse();
+  const r = {pts: ramp, cls: 'primary', w: 6, bridge: true};
+  const deckMesh = roadRibbons([r], () => 0, 0, 0, [], 1, 0, 0, 0, [r]);
+  const high = {...r, pts: ramp.map(([x, y]) => [x, y, 5])};
+  const onlyBridge = roadRibbons([high], () => 0, 0, 0, [], 1, 0, 0, 0, [high]);
+  assert.ok(!onlyBridge.mk?.some((v, i) => i % 2 && v < 0));
+  assert.ok(deckMesh.mk, '橋頭貼地路段缺少路肩座標');
+  for (let i = 0; i < deckMesh.n; i++) {
+    const x = deckMesh.pos[3*i];
+    assert.equal(deckMesh.mk[2*i+1], x < 50 ? -3 : 0, '橋頭接縫與高架橋面不染路肩色，x=' + x);
+  }
+  const [x0, x1] = reverse ? [24, 10] : [10, 24];
+  const { wall } = roadUnderpassGeometry({ roadWalls: [[x0, 30, x1, 30, 0, 0, 3, 3, 0, 1, 1]] });
+  assert.equal(wall.col.length, wall.n * 4);
+  for (let i = 0; i < wall.n; i++) {
+    const top = wall.nor[4*i+1] > 0, foot = wall.pos[3*i+1] < 4;
+    assert.equal(wall.col[4*i], top ? 255 : foot ? 132 : 239, '牆腳、牆頂與蓋板的方向');
+  }
+}
+TW2.lane = false;
+console.log('通過：兩方向車道路肩、窄路排除、橋頭轉接、擋牆明暗與上蓋。');

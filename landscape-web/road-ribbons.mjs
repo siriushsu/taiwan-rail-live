@@ -60,7 +60,7 @@ export function roadRibbons(roads, groundAt, lines = 1, farStep = 0, piers = [],
     const hx = (groundAt(x + d, y) - groundAt(x - d, y)) / (2 * d), hy = (groundAt(x, y + d) - groundAt(x, y - d)) / (2 * d), l = Math.hypot(hx, hy, 1);
     return [-hx / l, 1 / l, hy / l];
   };
-  const add = (pts, width, lift, color, offset = 0, surf = false, side = false, edge = 0, cut = null, wtr = 0) => {
+  const add = (pts, width, lift, color, offset = 0, surf = false, side = false, edge = 0, cut = null, wtr = 0, shoulder = false) => {
     const P = [], keep = [], distance = [], wAt = (a, b, f) => a[3] > 0 ? a[3] + ((b[3] > 0 ? b[3] : a[3]) - a[3]) * f : 0;
     if (pts.length < 2) return;
     let along = 0;
@@ -84,6 +84,11 @@ export function roadRibbons(roads, groundAt, lines = 1, farStep = 0, piers = [],
       const [nx, ny] = roadFrame(P, i, ends), q = normalAt(P[i][0], P[i][1]);
       vi.push(n);
       const wd = surf && P[i][3] > 0 ? P[i][3] : width, of = edge && P[i][3] > 0 ? edge * (P[i][3] / 2 - 0.35) : offset;
+      // 車道才有負半寬。沿用平面路的標線座標，左右緣分別給正負橫距，路寬改變時沿三角形內插。
+      // bridge 是整條路的註記。逐斷面檢查前後，橋頭前一段即收掉，不讓路肩越過升高處。
+      if (shoulder && P[i][2] <= .3 && (!i || P[i - 1][2] <= .3) && (i + 1 === P.length || P[i + 1][2] <= .3)) {
+        (mkv ??= []).push(n, wd / 2, -wd / 2, n + 1, -wd / 2, -wd / 2);
+      }
       const up = P[i][2] > 0.3, floor = up ? groundAt(P[i][0], P[i][1]) : 0;
       // 橋面離地後依中心高程保持水平，落地前的兩公尺平順接回兩側地面。
       const blend = Math.min(1, Math.max(0, (P[i][2] - 0.3) / 2));
@@ -182,7 +187,7 @@ export function roadRibbons(roads, groundAt, lines = 1, farStep = 0, piers = [],
     // tw2 道路線（黃線修正、車道線、路口標線、人行道；規則在 engine/shared/road-marks.mjs）
     const MKS = (flat === 1 || flat === 3) && lines && (TW2.yline || TW2.lane || TW2.xing || TW2.walk) ? roadMarks(roads, TW2, TW2.num, bl && bNearOf && TW2.walk ? bNearOf(bl) : null) : null;
     if (MKS) { mkv = []; for (const m of MKS.under) addMk(m); }   // 人行道帶子先畫（路面蓋在上面）
-    for (const r of sorted) add(r.pts, r.w, 0.3, toneF(r.cls), 0, true, false);
+    for (const r of sorted) add(r.pts, r.w, 0.3, toneF(r.cls), 0, true, false, 0, null, 0, !!MKS && R(r.cls) >= 3 && r.w >= 3);
     // 黃線只留一套：tw2 yline 開著用 road-marks（跟停止線、斑馬線同一套路口退讓）；tw2=-yline 才回到網站原本沿圖資收線的 surfaceMarkings
     if (TW2.yline) {
       // 黃線在 MKS.over 裡
@@ -195,7 +200,7 @@ export function roadRibbons(roads, groundAt, lines = 1, farStep = 0, piers = [],
   } else {
     for (const r of [...roads].sort((a, b) => R(a.cls) - R(b.cls))) {
       const k = R(r.cls);
-      add(r.pts, r.w, 0.1 + k * 0.012, tone(r.cls), 0, true, !!sides && !PED.test(r.cls), 0, r.edgeSkip ? { 1: edgeKeep(r, 1), "-1": edgeKeep(r, -1) } : null, TW2.rbrg && r.tw2w ? 1 : 0);
+      add(r.pts, r.w, 0.1 + k * 0.012, tone(r.cls), 0, true, !!sides && !PED.test(r.cls), 0, r.edgeSkip ? { 1: edgeKeep(r, 1), "-1": edgeKeep(r, -1) } : null, TW2.rbrg && r.tw2w ? 1 : 0, k >= 3 && r.w >= 3);
       if (k >= 5 && lines) {
         for (const o of [-1, 1]) add(r.pts, 0.16, 0.24, [0.80, 0.80, 0.78], o * (r.w / 2 - 0.35), false, false, o, edgeKeep(r, o));
       }

@@ -6,8 +6,9 @@
 //   場景座標 → 墨卡托在畫面中心那一點線性化（TM2 與墨卡托都是保角投影，差一個尺度與收斂角；離中心 5 km 誤差約 2 m，遠景本來就在霧裡）。
 //   深度：鏡頭的 x、y、w 三列跟 MapLibre 逐位相同（畫面位置一致），z 那一列換成地景自己的近遠平面（遠景塊要畫到幾十公里外）。
 //
-// 已知限制：兩張畫布不共用深度，MapLibre 的列車一律蓋在地景上面（建物擋不住列車）。
+// 兩張畫布不共用深度。建物與樹的遮擋由網站畫布的 drawOccluder 處理。
 import { createFollowRain } from './follow-rain.mjs';
+import { sampleTrainSun } from '../rail-3d/integration/train-lighting.js';
 import { createRegionalPlaces } from './regional-places.mjs';
 import { createLandscapeXmas } from './xmas-stations.mjs';
 import { toTM2, fromTM2 } from './engine/proj/tm2.mjs';
@@ -105,7 +106,7 @@ function afterOpeningIris(movie, resume) {
   return { cancel() { finish(false); } };
 }
 
-export function attach(map, { opening, tilesBase, hour, date, weather, params: extra = {}, onFail, onSlow, onState, buildings3d = () => false, follow = () => false } = {}) {
+export function attach(map, { opening, tilesBase, hour, date, weather, params: extra = {}, onFail, onSlow, onState, buildings3d = () => false, follow = () => false, quiet = () => false } = {}) {
   const container = map.getContainer();
   const canvas = document.createElement('canvas');
   canvas.className = 'landscape-web-canvas';
@@ -198,6 +199,8 @@ export function attach(map, { opening, tilesBase, hour, date, weather, params: e
     onFirstCameraMove: fn => map.once('movestart', fn),
     ready: a => {
       api = a;
+      sun = a.scene.children.find(o => o.isDirectionalLight);
+      sunCast = !!sun?.castShadow;
       const adaptive=matchMedia('(pointer: coarse)').matches && !extra.pr && extra.adapt !== '1';
       rain=createFollowRain(a,weather,adaptive,()=>queueMicrotask(()=>{
         if(active && revealed && extra.auto!=='0')onSlow?.();
@@ -206,7 +209,11 @@ export function attach(map, { opening, tilesBase, hour, date, weather, params: e
       regional = createRegionalPlaces(map, { api: a, groundLL, onChange: () => { drawnMatrix = null; invalidateOpeningFrame(); }, context: () => regionalContext && !regionalLand, buildings3d });
       xmas = createLandscapeXmas(a, { data: params.get('data') });   // 聖誕換裝車站（兌換品）：站前的樹與正面花圈（data＝圖磚網址，樹要避開圖磚裡的建物）
     },
-    drawWeather: fn => rain.draw(fn),
+    // 在雨霧調整直射光之後、復原之前，留給另一張畫布上的列車。地景靜止時沿用最後畫出的光。
+    drawWeather: fn => rain.draw(() => {
+      if (sun && mercatorTransform) sampleTrainSun(ground.sun, sun, mercatorTransform.M);
+      return fn();
+    }),
   };
 
   // 開頁那一刻的視角先給 engine（它一載入就照這個排圖磚，不會先去載預設的八斗子）
@@ -427,7 +434,7 @@ export function attach(map, { opening, tilesBase, hour, date, weather, params: e
     for (const r of out.slice(1)) { const m = merged.at(-1); if (r[0] <= m[1]) m[1] = Math.max(m[1], r[1]); else merged.push(r); }
     return merged;
   }
-  const ground = { at: groundLL, railTop: railTopLL, deckSpan: deckSpanLL, rev: 0 }; let groundSig = '', groundAt = 0;
+  const ground = { at: groundLL, railTop: railTopLL, deckSpan: deckSpanLL, sun: { strength: -1 }, rev: 0 }; let groundSig = '', groundAt = 0;
   function syncGround(now) {
     const on = active && revealed && !!api;
     if (!on) { if (map.railIslandGround === ground) { delete map.railIslandGround; ground.rev++; groundSig = ''; } return; }
@@ -490,7 +497,6 @@ export function attach(map, { opening, tilesBase, hour, date, weather, params: e
   function setLite(on) {
     if (on === lite || !api) return;
     lite = on;
-    if (!sun) { sun = api.scene.children.find(o => o.isDirectionalLight) || null; sunCast = !!sun?.castShadow; }
     if (sun && sunCast) { sun.castShadow = !on; if (!on) api.renderer.shadowMap.needsUpdate = true; }   // 打開時重畫一次陰影（engine 跟車途中排的重畫 three 會留著，這裡是鏡頭沒動過也保證畫）
     rain?.setRatioCap(on ? 1 : Infinity);
     drawnMatrix = null; invalidateOpeningFrame(); map.triggerRepaint();
@@ -894,7 +900,9 @@ export function attach(map, { opening, tilesBase, hour, date, weather, params: e
     // 同一像素前後好幾面牆只淡化一次：模板先清 0，畫過的設 1。畫完清掉、請 MapLibre 下一個要裁切的圖層重畫遮罩。
     gl.enable(gl.STENCIL_TEST); gl.stencilMask(0xff); gl.clearStencil(0); gl.clear(gl.STENCIL_BUFFER_BIT);
     gl.stencilFunc(gl.EQUAL, 0, 0xff); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR);
-    gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
+    // 一般查車保留 42% 透視。極簡和閒置放空讓地面車自然隱入建物或樹後，地下另畫的定位提示照舊。
+    gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD);
+    gl.blendFunc(gl.ZERO, quiet() ? gl.ZERO : gl.ONE_MINUS_SRC_ALPHA);
     const n = drawCasters(gl, matrix);
     occ.treesDrawn = occ.treeProg && markTrainBoxes(gl) ? (gl.stencilFunc(gl.EQUAL, TRAIN_BIT, 0xff), drawTrees(gl, matrix)) : 0;
     gl.clearStencil(0); gl.clear(gl.STENCIL_BUFFER_BIT); gl.disable(gl.STENCIL_TEST);

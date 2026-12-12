@@ -98,7 +98,7 @@ function layout(n) {
   layouts.set(n, L = { num, parents: num - size * size, coords });
   return L;
 }
-export function rtinErrors(h, n, tol = null, force = null, midOnly = false) {
+export function rtinErrors(h, n, tol = null, force = null, midOnly = false, lockEdges = true) {
   const { num, parents, coords } = layout(n), err = new Float32Array(n * n);
   if (force) {
     for (let i = 0; i < n * n; i++) if (force[i]) err[i] = Infinity;
@@ -125,7 +125,7 @@ export function rtinErrors(h, n, tol = null, force = null, midOnly = false) {
       if (r > err[m]) err[m] = r;
     }
   }
-  if (force) {
+  if (force && lockEdges) {
     const max = n - 1, blocked = new Uint8Array(n * n);
     for (let k = 0; k <= max; k++) for (const g of [k, max * n + k, k * n, k * n + max]) if (err[g] !== Infinity) blocked[g] = 1;
     for (let i = 0; i < parents; i++) {

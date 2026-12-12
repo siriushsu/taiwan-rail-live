@@ -2157,6 +2157,39 @@
      手機(≤900)才變成真正的並排 flex 列,見手機區塊。 */
   .map-actions { display: contents; }
 
+  /* 攝影點沿用站台帶上方的空間。手機以觀賞列暫代收合的倍速膠囊。 */
+  #photoRide {
+    position:absolute; z-index:620; bottom:86px; left:50%; transform:translateX(-50%);
+    width:300px; max-width:calc(100% - 24px); box-sizing:border-box;
+    color:var(--navy); background:var(--paper); border:1px solid var(--line);
+    border-radius:18px; box-shadow:var(--shadow-1); padding:7px 6px 5px;
+    text-align:center; font-size:13px; font-weight:700;
+  }
+  #photoRide[hidden], body:is(.sheet-open,.train-open,.cexp,.tools-open,.view-open) #photoRide,
+  body.photo-active :is(#randBtn,#santaBtn), .alert-detail:not([hidden]) ~ #photoRide { display:none !important; }
+  #photoRide .pr-info { display:flex; align-items:center; justify-content:center; gap:7px; margin:0 4px 5px; font-size:12px; line-height:17px; }
+  #photoRide .pr-route { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  #photoRide .pr-status { flex:none; color:var(--red); }
+  #photoRide .pr-actions { display:flex; align-items:center; gap:2px; }
+  #photoRide button {
+    flex:1 0 auto; min-width:44px; min-height:44px; display:flex; align-items:center; justify-content:center; gap:4px;
+    background:none; color:inherit; padding:0 4px; font:inherit; border:0; border-radius:12px; cursor:pointer;
+  }
+  #photoRide button:not([data-pr=play]):hover { background:var(--line); }
+  #photoRide [data-pr=play] { color:var(--on-navy); background:var(--navy); }
+  #photoRide [data-pr=close] { flex:none; font-size:22px; }
+  #photoRide .pr-meter { height:3px; display:block; margin:0 7px 4px; background:var(--line); border-radius:2px; overflow:hidden; }
+  #photoRide .pr-meter i { display:block; width:100%; height:100%; background:var(--red); transform-origin:left; }
+  #photoRide :is(button,.pr-meter)[hidden] { display:none; }
+  @media (max-width:900px), (max-height:500px), (any-pointer:coarse) and (max-width:1400px) {
+    body.photo-active:not(.cexp) .controls { display:none !important; }
+    body.fs #photoRide { bottom:calc(var(--tabbar-clear) + 30px); }
+    #photoRide { width:276px; max-width:calc(100% - 94px); }
+    #photoRide button { padding:0 2px; }
+    @media (orientation:landscape) {
+      body.fs #photoRide { left:calc(var(--land-lb,0px) + (100% - var(--land-lb,0px) - var(--rail-occupy,0px)) / 2); }
+    }
+  }
   /* 隨機跟隨:地圖下緣常駐置中膠囊(站台帶上方) */
   #randBtn {
     position: absolute; left: 50%; bottom: 86px; transform: translateX(-50%); z-index: 620;
@@ -5774,6 +5807,16 @@
       <button id="nearBtn" title="附近車站——我附近有哪些車站，最近的車什麼時候到" hidden><span class="nb-ico" aria-hidden="true">◎</span><span class="nb-lbl">附近車站</span></button>
       <button id="santaBtn" title="找聖誕老人——鏡頭飛到聖誕老人雪橇；休息中就告訴你下一趟幾點從哪出發" aria-label="找聖誕老人" hidden><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 18 C6 10 10 5 15 5 C18 5 19.5 7.5 19 10.5 L17.6 9.2 C17 13 17.5 15.5 19 18 Z" fill="currentColor"/><rect x="3" y="17" width="17.5" height="4" rx="2" fill="#fff8ec" stroke="currentColor" stroke-width="1.2"/><circle cx="19.6" cy="11.2" r="2.3" fill="#fff8ec" stroke="currentColor" stroke-width="1.2"/></svg><span class="sb-lbl">找聖誕老人</span></button>
     </div>
+    <div id="photoRide" hidden>
+      <div class="pr-info" aria-live="polite"><span class="pr-status"></span><span class="pr-route"></span></div>
+      <span class="pr-meter" aria-hidden="true" hidden><i></i></span>
+      <div class="pr-actions">
+        <button type="button" data-pr="play"><span aria-hidden="true"></span><span></span></button>
+        <button type="button" data-pr="reverse"></button>
+        <button type="button" data-pr="follow"></button>
+        <button type="button" data-pr="close">×</button>
+      </div>
+    </div>
     <!-- 行程分享接收端橫幅(?trip= 解碼成功後顯示;三態:追蹤中/已到達/行程已結束) -->
     <div class="trip-banner" id="tripBanner" hidden>
       <button class="tb-close" id="tripClose" title="關閉橫幅（不中斷跟車）">×</button>
@@ -6122,7 +6165,7 @@
 
   <footer class="site-foot">
     <details class="foot-box">
-      <summary><span>更新紀錄</span><span class="foot-sub">最後更新：2026/12/10</span></summary>
+      <summary><span>更新紀錄</span><span class="foot-sub">最後更新：2026/12/12</span></summary>
       <!-- 第一層是「最近更新」的檢視,不是正本:每一條都用 data-cl-of 指向第二層某條的 data-cl。
            要把一條擠出第一層之前,它的正本必須已經在第二層存在——2026-08-03 就踩過一次:8/1 的
            衛星計費那條只活在第一層(第二層只有一句夾在 7/25 條目裡、日期對不上的附帶說明),
@@ -6130,14 +6173,14 @@
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
+        <li data-cl-of="photoride1212"><span class="d">12/12</span><span>在多良、牡丹、鹿野的鐵道攝影點按「看一趟」，就能看列車駛過，還能重播、換方向或接著跟車</span></li>
+        <li data-cl-of="scenery1212"><span class="d">12/12</span><span>新地景裡的山林更有層次，路肩和鐵道邊坡融入地面，遠山與海平線也會隨晨昏變色</span></li>
+        <li data-cl-of="coast1212"><span class="d">12/12</span><span>多良海邊的沙灘和海面接得更自然，近岸能看到一波波白浪推向岸邊</span></li>
+        <li data-cl-of="raillight1212"><span class="d">12/12</span><span>新地景裡，車身和車窗會隨日照和視角變化。手機近看草地和溪水更細緻，開啟極簡或放空一會兒後會淡出路牌和地名，保留站名</span></li>
+        <li data-cl-of="railphoto1212"><span class="d">12/12</span><span>鐵道攝影點會依螢幕直橫調整取景，多良月台不再擋住列車。在原機位分享連結，也會記住看到哪一秒、是否暫停</span></li>
+        <li data-cl-of="daysample1212"><span class="d">12/12</span><span>「軌島的一天」速度滑桿改得更明顯（兩端寫「慢」「快」），每班車都盡量有聲音：拉快時車多，同一拍會一起響好幾班，不會變稀</span></li>
+        <li data-cl-of="trapassclock1212"><span class="d">12/12</span><span>台鐵列車通過不停靠的車站時，地圖會參考最新的過站通報微調列車位置，顯示的誤點分鐘數維持不變</span></li>
         <li data-cl-of="xmassleighfly1212"><span class="d">12/12</span><span>聖誕老人雪橇會讓車了：同一股道有列車靠近時，麋鹿拉著雪橇飛到電車線上方，等車過去再降落；停在站上有車進來也一樣（地下段照舊貼著軌道）</span></li>
-        <li data-cl-of="daysample1212"><span class="d">12/12</span><span>「軌島的一天」速度滑桿改得更明顯（兩端寫「慢」「快」），聲音也照速度挑車：越慢響的比例越高，1 秒走 1 分以下每班車都響，拉快就只挑幾班響</span></li>
-        <li data-cl-of="xmassleighrest1212"><span class="d">12/12</span><span>聖誕老人雪橇在站上休息的時間縮短：平常停 5～10 分鐘就再出發，平安夜晚上到聖誕清晨只停 3～5 分鐘，一天跑的趟數變多，在地圖上比較容易遇到</span></li>
-        <li data-cl-of="dayspeed1210"><span class="d">12/12</span><span>「軌島的一天」加了速度滑桿：把一天放慢，每班車到站都聽得到、各家班次疏密聽得出來；「各站」點一站改成放大只聽那一站，要開關各站聲音先按「混音」</span></li>
-        <li data-cl-of="legal1212"><span class="d">12/12</span><span>隱私權政策更新：寫明錄校正懸賞時，台鐵列車的位置會即時用在公開地圖上（乘客回報），以及「正在看」與回報提醒的匿名計數；兌換品補上換裝</span></li>
-        <li data-cl-of="xmassleighswitch1210"><span class="d">12/12</span><span>「觀看」→「列車」新增「聖誕老人雪橇」開關：聖誕季（12/1～1/6）每個人都能關掉雪橇和「找聖誕老人」鈕，不用先在車庫兌換聖誕裝；再打開就馬上回來</span></li>
-        <li data-cl-of="tracrowd1210"><span class="d">12/10</span><span>台鐵列車上有乘客正在用軌島 App 錄程時，地圖改用車上回報的位置畫這班車，車牌旁加一個綠點；跟車時會寫位置來自幾位乘客、幾秒前。回報超過 5 分鐘沒更新就回到官方誤點</span></li>
-        <li data-cl-of="tradelaycal1210"><span class="d">12/10</span><span>台鐵區間車誤點時，地圖上的位置更接近真車：官方誤點以整分鐘回報、常比實際少約半分鐘，現在補上這段差距（用校正懸賞錄程比對過）</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
@@ -6171,7 +6214,13 @@
         <li data-cl="weatherapp1023"><span class="d">10/23</span><span>修正 App 颱風資訊整份重複顯示，改為各系統公告；補上新北環狀線、三鶯線 10/23 約 15 分鐘班距，淡海與安坑仍待確認</span></li>
         <li data-cl="weather1022"><span class="d">10/22</span><span>新增颱風期間全台鐵道營運提醒與官方來源，明確標示停駛、調整班距及待確認資訊；地圖有車不代表實際開行；開啟颱風公告時跟車卡暫時隱藏</span></li>
         <li class="grp">路網與車站</li>
-        <li data-cl="daysample1212"><span class="d">12/12</span><span>「軌島的一天」速度滑桿改得更明顯（兩端寫「慢」「快」），聲音也照速度挑車：越慢響的比例越高，1 秒走 1 分以下每班車都響，拉快就只挑幾班響</span></li>
+        <li data-cl="scenery1212"><span class="d">12/12</span><span>新地景裡的山林更有層次，路肩和鐵道邊坡融入地面，遠山與海平線也會隨晨昏變色</span></li>
+        <li data-cl="coast1212"><span class="d">12/12</span><span>多良海邊的沙灘和海面接得更自然，近岸能看到一波波白浪推向岸邊</span></li>
+        <li data-cl="photoride1212"><span class="d">12/12</span><span>在多良、牡丹、鹿野的鐵道攝影點按「看一趟」，就能看列車駛過，還能重播、換方向或接著跟車</span></li>
+        <li data-cl="railphoto1212"><span class="d">12/12</span><span>鐵道攝影點會依螢幕直橫調整取景，多良月台不再擋住列車。在原機位分享連結，也會記住看到哪一秒、是否暫停</span></li>
+        <li data-cl="raillight1212"><span class="d">12/12</span><span>新地景裡，車身和車窗會隨日照和視角變化。手機近看草地和溪水更細緻，開啟極簡或放空一會兒後會淡出路牌和地名，保留站名</span></li>
+        <li data-cl="trapassclock1212"><span class="d">12/12</span><span>台鐵列車通過不停靠的車站時，地圖會參考最新的過站通報微調列車位置，顯示的誤點分鐘數維持不變</span></li>
+        <li data-cl="daysample1212"><span class="d">12/12</span><span>「軌島的一天」速度滑桿改得更明顯（兩端寫「慢」「快」），每班車都盡量有聲音：拉快時車多，同一拍會一起響好幾班，不會變稀</span></li>
         <li data-cl="xmassleighfly1212"><span class="d">12/12</span><span>聖誕老人雪橇會讓車了：同一股道有列車靠近時，麋鹿拉著雪橇飛到電車線上方，等車過去再降落；停在站上有車進來也一樣（地下段照舊貼著軌道）</span></li>
         <li data-cl="xmassleighrest1212"><span class="d">12/12</span><span>聖誕老人雪橇在站上休息的時間縮短：平常停 5～10 分鐘就再出發，平安夜晚上到聖誕清晨只停 3～5 分鐘，一天跑的趟數變多，在地圖上比較容易遇到</span></li>
         <li data-cl="dayspeed1210"><span class="d">12/12</span><span>「軌島的一天」加了速度滑桿：把一天放慢，每班車到站都聽得到、各家班次疏密聽得出來；「各站」點一站改成放大只聽那一站，要開關各站聲音先按「混音」</span></li>
@@ -7879,7 +7928,11 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1212b：/day/ v7 照速度抽樣、速度滑桿改明顯（claude/railisland-day-v7-1212 952e6712c，更新紀錄 daysample1212）；
 //         聖誕老人雪橇休息縮短、排班 v2（claude/xmas-sleigh-dodge-1212 017886c5a，xmassleighrest1212；App 還是 v1 排班，網頁與 App 的雪橇位置暫時對不上，使用者 12-12 選一起帶）。
 // v1212c：聖誕老人雪橇讓車——同一股道有車靠近就飛到電桿頂上方、車過了再落回（claude/xmas-sleigh-dodge-1212 6fea98dcd，更新紀錄 xmassleighfly1212；排班不變、App 半邊歸雪橇線）。使用者 12-12 20:28「雪橇讓車也一起帶，下一發出」。
-const BUILD = 'v1212c';
+// v1212d：一發三樣——/day/ v8 拿掉照速度抽樣、每班車都排隊、拉快時一拍一起響好幾班（claude/railisland-day-v8-1212 194590815，daysample1212 改寫）；
+//         Codex 鐵道攝影點「看一趟」＋新地景四批：多良海岸、山林層次與路肩道碴、遠山海天光色、車身日照（codex/rail-scenery-web-1212 da9dd2d56，
+//         scenery1212／coast1212／photoride1212／railphoto1212／raillight1212；分支自編的 v1212b～e 是它的批次名，不是網站發數）；
+//         台鐵不停靠站首次通報校正位置（484772c0e，trapassclock1212，另一條線 12-12 21:55 推上 main）。使用者 12-12 22:16「下一發可以出貨 codex那邊應該還有一些地景地圖的改善」。
+const BUILD = 'v1212d';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -8513,6 +8566,7 @@ const TW_MOBILE_MARGIN = 0.55;
 const ROAM_PAD = 2.0;
 const ZOOM_OUT_LEVELS = 1;
 const followLocation = { target: null, lat: 0, lon: 0, pos: null };
+let photoRide = null;
 const state = {
   systems: [], sysId: null, data: null, speed: 36, mode: 'freq',
   lines: [], visible: new Set(), trains: [], schedStations: [], types: [],
@@ -9316,7 +9370,11 @@ const SYS_META = {
 
 // 播放/速度/時間的統一入口(控制列、快捷鍵、全畫面控制共用)
 function togglePlay() {
-  state.playing = !state.playing;
+  if (photoRide && state.ready) return togglePhotoRide();
+  setPlaying(!state.playing);
+}
+function setPlaying(playing) {
+  state.playing = playing;
   document.getElementById('ppIcon').textContent = state.playing ? '❚❚' : '▶';
   document.getElementById('ppTxt').textContent = t(state.playing ? '暫停' : '播放');
 }
@@ -9358,6 +9416,10 @@ function paintTimeRail() {
   if (x !== _todTapeX) _todTape.style.backgroundPositionX = _todTapeX = x;
 }
 function setSimSec(sec) {
+  if (photoRide) leavePhotoRide();
+  seekSimClock(sec);
+}
+function seekSimClock(sec) {
   state.simSec = ((sec % 86400) + 86400) % 86400;
   sunlight?.update(); // 手動跳時立即同步；相同時間格仍去重，拖曳不逐幀重建樣式。
   // 顯式跳時間 = 離開「跟著現在」的狀態(拖時刻尺、跟車回放、時光機)。jumpToNow 會在呼叫本函式
@@ -14522,6 +14584,7 @@ function canonicalizeAliasStops(sysList) {
   for (const sys of sysList) canonicalizeAliasTrains(sys.data.trains || []);
 }
 function applySchedSystems(sysList) {
+  if (photoRide) leavePhotoRide();
   state.schedSystems = sysList;
   state.mode = 'sched';
   state._hotScene = null; state._hotFresh = true; state._hotNext = 0; // 群車放空的熱區隨換系統作廢,重新選景
@@ -15158,6 +15221,7 @@ function applyFreqFollow(hit) { // hit = {ln,tr}／{ln,k}／{ln,vehicleId};不�
   return true;
 }
 function setFreqFollow(hit) { // hit = 實際時刻班次／班距幽靈車／官方或 Core vehicleId
+  if (photoRide) leavePhotoRide();
   if (state.autoTour) setAutoTour(false); // 手動點車即接手,退出隨機模式(比照 setFollow)
   if (state.ambient && state.ambientStyle === 'hotspot') hotspotStop(); // 群車放空中點車=接手跟隨
   applyFreqFollow(hit);
@@ -15900,7 +15964,9 @@ function drawSched(w, h, paintDecoTrains) {
   }
   // 車站圖示(依站等分級):圖示墊在列車下、站名最後畫在最上層,遠景時小站不畫
   const labelCands = [];
-  for (const st of state.schedStations) {
+  // 牡丹站名與圓點會擋住過彎的車頭。定格仍能認站，按下觀賞才隱藏。
+  const stations=photoRide && photoRide.phase!=='still' ? [] : state.schedStations;
+  for (const st of stations) {
     if (!inDetailArea(st)) continue;
     const cp = mapDetailPoint([st.lat, st.lon]);
     if (!inView(cp)) continue;
@@ -20473,12 +20539,14 @@ window.addEventListener('unhandledrejection', e => { state._weN = (state._weN ||
 function tickCore(now) {
   state._stg = 't'; // 診斷條 st 欄:本幀走到哪(t=core 起點,d=進 draw,i=本幀完繪)
   if (!state.t0) state.t0 = now;
-  const dt = (now - state.t0) / 1000; state.t0 = now;
+  let dt = (now - state.t0) / 1000; state.t0 = now;
+  if (photoRide && advancePhotoRide(now)) dt = 0;
   if (state.delayClimate) replayAdvance(dt);
   // _scrubTime=正在拖時刻尺:暫停時間積分,免得拖曳與播放互相拉扯(放手即自動續播,state.playing 不動)
   if (state.playing && !state._scrubTime) {
     if (state.mode === 'sched') {
       state.simSec = (state.simSec + dt * state.speedMult * SCHED_K) % 86400;
+      if (photoRide?.phase==='playing') stepPhotoRide();
       syncTimeUI(); // 時刻滑桿值/帶上讀數/頂部時鐘/時刻尺捲動(內容與原本逐行寫入相同)
       if (state.deco) state.decoElapsed = (state.decoElapsed || 0) + dt; // 全台同框:裝飾捷運層獨立推進(無時刻檔的線用)
     } else {
@@ -21179,6 +21247,7 @@ function selectGroup(g, keepView, keepLastView) {
   if (!state.systems.length) return; // 預渲染期(資料未載入)頁籤先不動作,boot 完成後恢復
   if (!keepLastView) state._lastViewHold = false;
   if (state.group === g.id) return;
+  if (photoRide) leavePhotoRide();
   if (state.delayClimate && g.id !== 'all' && g.id !== 'tra') setDelayClimate(false);   // 別的分頁沒有台鐵路網,重播接不下去
   const keep = !!keepView && groupInView(g);
   if (g.mode === 'all') loadAllGroup(g, keep);
@@ -21414,6 +21483,7 @@ function placeTrainCard() {
 
 function setFollow(tr, isAuto, noJump, opts) {
   if (!tr) return;
+  if (photoRide) leavePhotoRide();
   opts = opts || {};
   state.geoFollow = false; // 車輛跟隨接管鏡頭；GPS watcher 不停，解除後可再按「附近車站」回到自己
   clearFreqFollow(); // 全台同框:接手台鐵/高鐵跟隨前先解除捷運示意車跟隨(互斥)
@@ -21824,6 +21894,7 @@ function fadeSwitch(tr) {
   }, 800);
 }
 function setAutoTour(on, announceNext) {
+  if (on && photoRide) leavePhotoRide();
   if (on) closeNearbyStations();
   if (on) state.geoFollow = false;
   if (on && state.mode !== 'sched') {
@@ -22158,6 +22229,7 @@ function releaseWakeLock() {
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
+    if (photoRide && (photoRide.phase==='playing' || photoRide.phase==='waiting')) togglePhotoRide();
     stopForegroundGeoWatch(); // When-in-use：退背景／鎖屏立刻停 GPS，回前景再接回
     if (journeyShareBrowserWatch != null && navigator.geolocation) navigator.geolocation.clearWatch(journeyShareBrowserWatch);
     journeyShareBrowserWatch = null; // 網頁版退背景也切斷 watch；回前景且連結未到期才重開
@@ -22242,8 +22314,13 @@ function exitTheater() {
 }
 
 // 閒置 5 秒淡出控制列,滑鼠/按鍵/觸碰喚回;久無互動再進劇場模式,任何互動即退場並重新起算閒置計時
+function setAmbientIdle(on) {
+  if (document.body.classList.contains('idle') === on) return;
+  document.body.classList.toggle('idle', on);
+  syncLandscapeLabels();
+}
 function ambientIdleReset() {
-  document.body.classList.remove('idle');
+  setAmbientIdle(false);
   if (state._theater) {
     exitTheater(); // 任何互動即退出劇場,還原底圖與相機守衛
     // 退劇場時若當幕是呼吸幕:比照拖曳接管讓位——否則下一幀呼吸馬上重新上台(卸圖磚),跟 exitTheater 剛還原的街圖對打,使用者「動一下」看不回街圖
@@ -22255,7 +22332,7 @@ function ambientIdleReset() {
   clearTimeout(state._idleT);
   clearTimeout(state._theaterT);
   if (state.ambient) {
-    state._idleT = setTimeout(() => document.body.classList.add('idle'), 5000);
+    state._idleT = setTimeout(() => setAmbientIdle(true), 5000);
     state._theaterT = setTimeout(enterTheater, THEATER_IDLE_SEC * 1000);
   }
 }
@@ -22270,6 +22347,7 @@ function setMapGestures(on) {
 
 function setAmbient(on) {
   if (on === !!state.ambient) return;
+  if (on && photoRide) leavePhotoRide();
   if (on) state.geoFollow = false;
   state.ambient = on;
   if (on) applyFollowHeading(0, { immediate: true }); // 放空導演恒正北，不帶跟車 heading-up
@@ -22317,7 +22395,7 @@ function setAmbient(on) {
     clearTimeout(state._idleT);
     clearTimeout(state._theaterT);
     if (state._theater) exitTheater(); // 離開放空一併退出劇場,還原底圖
-    document.body.classList.remove('idle');
+    setAmbientIdle(false);
     state._transition = false;
     document.getElementById('veil').style.opacity = 0;
     updateSkyTint(); // ambient 已關,立即清天色
@@ -32036,6 +32114,7 @@ function clockSkewMs() {
 }
 function clockSkewBad() { const s = clockSkewMs(); return s != null && Math.abs(s) >= CLOCK_SKEW_WARN_MS; }
 function liveActive() { // 語意=偏移套用中(未必新鮮):資料齡放寬到 30 分(防 API 停擺套陳舊誤點),只往過去退場
+  if (photoRide) return false;
   // 每班車每次問位置都會經過這裡(liveDelaySec),跟車時一格要問約三千次。答案只看下面這幾樣:即時資料(物件與它的資料時間)、
   // 模式、系統清單、模擬時鐘、牆鐘(資料齡與現在時刻)。同一毫秒內這幾樣都沒變就回上一次的答案,任何一樣變了照原式重算。
   const now = Date.now(), m = liveActive.memo || (liveActive.memo = { now: NaN });
@@ -32057,7 +32136,7 @@ function liveFresh() {
 // 官方站點錨點。TDX 同一輪會出現同車次多筆，而 delay 可互相衝突；若任由 Map.set
 // 的「最後一筆」決定，只要上游排序改了就會把車向前推。同號車固定保留誤點較大的那筆；
 // 同誤點時再依這班車的站序／進出站狀態決定，與地理上的里程增減方向無關。
-const _traLiveStationObs = new Map(); // 車次 → {sig, token}，跨輪記得上次官方站點
+const _traLiveStationObs = new Map(); // 車次 → 前一輪的站點、班表日及通過時間校正
 let _traLiveStationRevision = 0;
 function traLiveTrain(no) {
   return state.trains && state.trains.find(tr => tr.sys === 'tra_sched' && String(tr.train) === String(no));
@@ -32100,6 +32179,10 @@ function preferTraLiveRow(a, b, srcMs) {
 }
 function applyTraLivePayload(d) {
   const srcMs = Date.parse(d.at), picked = new Map();
+  // 同時發出的請求可能倒序回來。過舊的回應不能把列車推回前站，再把同一次過站當成新通報。
+  // 若先前的時間戳落在未來太遠，仍接受新回應，避免錯誤時間鎖住後續更新。
+  if (!IS_NATIVE_APP && Number.isFinite(srcMs) && Number.isFinite(state.live?.srcMs) &&
+      srcMs < state.live.srcMs && state.live.srcMs <= Date.now() + 120e3) return;
   for (const raw of d.trains) {
     const no = String(raw && raw.no != null ? raw.no : '').trim();
     if (!no) continue;
@@ -32114,16 +32197,32 @@ function applyTraLivePayload(d) {
     m.set(no, dl); if (dl > 0) delayed++; if (dl >= 10) d10++; if (dl > maxDelay) maxDelay = dl;
     const sig = `${row.sta}|${Number.isFinite(row.status) ? row.status : ''}`;
     const prior = _traLiveStationObs.get(no);
-    const event = traLiveStationEvent(traLiveTrain(no), row, srcMs);
+    const tr = traLiveTrain(no), event = traLiveStationEvent(tr, row, srcMs);
     let token = prior && prior.sig === sig ? prior.token : 0;
     // 第一次看到某站不知道它何時發生，不冒充新錨點。後續真的換站，且官方資料時刻扣誤點
     // 後落在該站離站後 90 秒至 30 分內，才把這次變化當成可信的位置錨點。
     const anchored = !!(prior && prior.sig !== sig && row.status === 2 && event && event.elapsedSec >= -90 && event.elapsedSec <= 1800);
-    if (anchored) token = ++_traLiveStationRevision;
-    _traLiveStationObs.set(no, { sig, token });
+    // 不停靠站首次換站的資料時間能補整分誤點缺少的秒數。只用順序向前、同一營運日的新觀測。
+    // 錄程回測的中心值為 27 秒，保留七成差值。±29 秒內不改四捨五入後的誤點分。
+    const idx = event ? event.stopIndex : null, day = tr && tr._rday;
+    // 前一輪必須也看得到這班車。斷訊、缺列、回播舊封包或切換營運日，就重新等待換站。
+    const continuous = prior && day && day === prior.day && Number.isFinite(srcMs) && Number.isFinite(prior.srcMs)
+      && srcMs >= prior.srcMs && srcMs - prior.srcMs <= 150e3 && state.live?.obs?.has(no);
+    const same = continuous && prior.sig === sig && prior.delay === dl && prior.idx === idx;
+    let passSec = same ? prior.passSec : null, passAt = same ? prior.passAt : 0;
+    // 舊版 App 的即時動態會把位置偏移當成誤點秒數截斷成整分，保留原有校正。
+    if (!IS_NATIVE_APP && anchored && continuous && prior.idx != null && idx > prior.idx && srcMs > prior.srcMs &&
+        Number.isInteger(dl) && dl >= 0 && event.elapsedSec <= 180 &&
+        tr.stops[idx].stop === false && !tr.stops[idx]._plannedDwell) {
+      passSec = Math.max(-29, Math.min(29, Math.round(.7 * (event.elapsedSec - 27))));
+      passAt = srcMs;
+    }
+    // 只有秒數變化時交回原速率限制；不讓換站旗標把小修正變成瞬移。
+    if (anchored) token = prior.delay === dl && (passSec != null || prior.passSec != null) ? 0 : ++_traLiveStationRevision;
+    _traLiveStationObs.set(no, { sig, token, idx, day, srcMs, delay: dl, passSec, passAt });
     obs.set(no, { sta: row.sta, status: row.status, delay: dl, stopIndex: event ? event.stopIndex : null,
       eventSec: event ? event.eventSec : null, elapsedSec: event ? event.elapsedSec : null,
-      anchored, snapToken: token });
+      anchored, snapToken: token, passSec, passAt, day });
   }
   state.live = { map: m, obs, at: Date.now(), delayed, srcAt: d.at,
     srcMs: Number.isFinite(srcMs) ? srcMs : null };
@@ -32131,6 +32230,7 @@ function applyTraLivePayload(d) {
   return { total: m.size, delayed, d10, maxDelay };
 }
 function liveDelaySec(tr) {
+  if (photoRide) return 0; // 觀賞使用表定位置，不把即時誤點的漸變或乘客偏移帶入片段。
   if (isPlayTrain(tr)) return 0; // 自製車沒有即時誤點
   let target = 0;
   let snapToken = 0;
@@ -32141,7 +32241,12 @@ function liveDelaySec(tr) {
       const dl = state.live.map.get(String(tr.train));     // 官方誤點(分);沒列在即時名單＝還沒資料
       const c = traCalOf(tr);                              // 官方誤點偏少的校正(只有區間車有,見 TRA_CAL_EMU)
       target = dl == null ? 0 : dl > 0 ? dl * 60 + c.under : c.zero; // 高鐵等非 live 系統 target 恆 0
-      snapToken = state.live.obs && state.live.obs.get(String(tr.train))?.snapToken || 0;
+      const obs = state.live.obs && state.live.obs.get(String(tr.train));
+      snapToken = obs?.snapToken || 0;
+      if (obs?.passSec != null && tr.sys === 'tra_sched' && obs.day === tr._rday && obs.delay === dl) {
+        const age = Date.now() - obs.passAt;
+        if (age >= 0 && age <= 300e3) target = dl * 60 + obs.passSec;
+      }
     }
   }
   // key 必須帶系統別:台鐵∩林鐵有 21 個號碼、∩高鐵 3 個(車次 1、2、101–121…)撞號,鍵寫死 'tra:' 會讓
@@ -35691,6 +35796,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) poll
 pollHazard();
 
 function jumpToNow() {
+  if (photoRide) { leavePhotoRide(); setPlaying(true); }
   state.followWrapStops = null; // 回到「現在」=離開重播:例外不得殘留,否則捲到開行日清晨會冒出昨晚不存在的班
   if (state.mode === 'sched') {
     setSimSec(nowSecOfDay(activeTz())); // 海外群組:回到該群當地的現在時刻
@@ -40678,6 +40784,27 @@ function landscapeFollowWeather() {
   return result;
 }
 function landscapeWebOn() { return !!(window.railIslandLandscapeWeb && window.railIslandLandscapeWeb.active); }
+// 新地景純觀景時淡出場館地名、道路名牌，並讓地上列車自然受遮擋。站名與操作介面獨立繪製。
+let landscapeLabelPaint = null;
+function syncLandscapeLabels() {
+  if (!M?.isStyleReady() || M.getStyleKind() !== 'landscape') return;
+  const quiet = landscapeWebOn() && window.railIslandLandscapeWeb.revealed &&
+    document.body.matches('.fs.immersive, .ambient.idle, .photo-watching');
+  if (quiet === !!landscapeLabelPaint) return;
+  const raw = M.raw;
+  if (quiet) {
+    landscapeLabelPaint = [];
+    for (const [id, prop] of [['place-names', 'text-opacity'], ['place-names-major', 'text-opacity'],
+                              ['landscape-road-signs', 'text-opacity'], ['landscape-road-signs', 'icon-opacity']]) {
+      if (!raw.getLayer(id)) continue;
+      landscapeLabelPaint.push([id, prop, raw.getPaintProperty(id, prop) ?? null]);
+      raw.setPaintProperty(id, prop, 0);
+    }
+  } else {
+    for (const [id, prop, value] of landscapeLabelPaint) if (raw.getLayer(id)) raw.setPaintProperty(id, prop, value);
+    landscapeLabelPaint = null;
+  }
+}
 function landscapeWebWanted() { return state.basemap === 'landscape' && !landscapeOld && !landscapeWebFailed; }
 window.railIslandLandscapeWebWanted = landscapeWebWanted; // rail-3d.js 決定地面起伏用
 // 影片覆蓋地圖時等開機選定真正的鏡位再載地景。資料載入提前結束時也放行既有退路。
@@ -40691,12 +40818,18 @@ function syncLandscapeWeb() {
   if (!landscapeWeb && (openingLandscapeAwaitsCamera || !want)) return;
   if (!landscapeWeb) {
     const extra = {}; for (const [k, v] of LANDSCAPE_Q) if (k.startsWith('ls.')) extra[k.slice(3)] = v; // ?ls.<參數>＝原樣交給地景 engine（量測、對照用）
+    // 觸控裝置沿用現成的地表取樣與水面遮罩。只補近景草土細節與內陸水色，不載入額外分類圖。
+    if (matchMedia('(pointer: coarse)').matches && !navigator.connection?.saveData) {
+      if (!('tg' in extra) && !('tgd' in extra)) extra.tgd = '1';
+      if (!('river' in extra)) extra.river = '1';
+    }
     if ((OPENING_LANDSCAPE || LANDSCAPE_NEW_DEFAULT) && !('auto' in extra)) extra.auto = '1'; // 電腦與開場進新地景的這一趟：跑不動的保底打開（等同 ?ls.auto=1）
     const opening = window.RI_HOME_OPENING;
     const openingLoad = opening?.run && !opening.done ? opening : null;
     landscapeWeb = import('./landscape-web/site.js').then(m => m.attach(M.raw, {
       opening: openingLoad,
       tilesBase: landscapeWebTiles(), params: extra, weather: landscapeFollowWeather,
+      onState: syncLandscapeLabels, quiet: () => !!landscapeLabelPaint, // 等新地景接手，載入中的舊地景維持原樣
       // 「日夜光影」關＝固定午後光線（跟舊地景均勻照明同義、列車也不開夜燈），開＝跟地圖時刻；日期跟網站日夜光影同一天（sunlightContextNow）
       hour: () => (sunlightEnabled ? (state.simSec || 0) / 3600 : 15.2),
       // 地景圖磚外的 OSM 建物：開著 3D 建物才改畫進地景（吃霧與日夜光、不蓋住廟），關著照舊是 MapLibre 的平面建物
@@ -40714,6 +40847,7 @@ function syncLandscapeWeb() {
     window.railIslandLandscapeWeb = lw;
     const on = !!M && landscapeWebWanted();
     if (lw.active !== on) { lw.setActive(on); glAttributionSync(); } else if (on) lw.setActive(true);
+    syncLandscapeLabels();
   });
 }
 function setBasemap() {
@@ -41100,42 +41234,89 @@ const RAIL_PHOTO_SPOTS = [
   { id:'changhua', title:'彰化・扇形車庫觀景台', note:'從觀景台側望轉車台，十二股軌道向庫房展開。', eye:[120.5402909,24.0856607], target:[120.54012,24.08578], pitch:62, widen:1.5 },
   { id:'luye', title:'鹿野・中興崗哨望溪橋', note:'從和平部落的高台朝溪谷看，花東線沿鹿野溪橋穿過畫面。', eye:[121.14116,22.88895], target:[121.14193,22.88813], pitch:69, section:['山里','鹿野'] },
 ];
+// 直幅以 390 × 844 的可見地圖為基準，讓彎道、橋面和列車沿著畫面長邊展開。
+// 只有取景中心可偏離鐵道，挑選列車與時刻仍使用原來的 target / passTarget。
+const PORTRAIT_PHOTOS = {
+  'duoliang': { center:[120.95864,22.50618], zoom:17.60, pitch:70, bearing:-174 },
+  'duoliang-station': { center:[120.95890,22.50744], zoom:18.55, pitch:55, bearing:-65 },
+  'mudan': { center:[121.85256,25.05810], zoom:18.10, pitch:70, bearing:132 },
+  'changhua': { center:[120.54009,24.08576], zoom:18.26, pitch:48, bearing:-52.6 },
+  'luye': { center:[121.14210,22.88769], zoom:17.54, pitch:68, bearing:161 },
+};
 function photoCamera(spot) {
   const m = M.raw, [lon,lat] = spot.eye, [lng,y] = spot.target;
+  const {clientWidth:w,clientHeight:h} = m.getContainer();
+  const portrait = w > 0 && w < h && PORTRAIT_PHOTOS[spot.id];
+  if (portrait) {
+    const zoom = portrait.zoom + Math.log2(Math.min(w/390,h/844));
+    return {...portrait, zoom:Math.min(zoom,m.getMaxZoom())};
+  }
   const dist = Math.hypot((lng-lon)*111320*Math.cos(lat*Math.PI/180),(y-lat)*111320);
   const camera = m.calculateCameraOptionsFromTo(spot.eye,dist/Math.tan(spot.pitch*Math.PI/180),spot.target,0);
-  // MapLibre 跟著地形更新中心高程；不覆寫為海平面。
-  return {center:spot.target, bearing:camera.bearing, pitch:spot.pitch, zoom:Math.min(camera.zoom-(spot.widen||0),m.getMaxZoom())};
+  // 橫幅仍從觀景處望向原目標，限制最近距離，給車頭和畫面底部的按鈕留空間。
+  const limit = {duoliang:17.7,'duoliang-station':18.55,mudan:17.15,changhua:19.32,luye:18.0}[spot.id];
+  const fit = limit && w && h ? limit + Math.log2(Math.min(w/1120,h/600)) : Infinity;
+  return {center:spot.target, bearing:camera.bearing, pitch:spot.pitch, zoom:Math.min(camera.zoom-(spot.widen||0),fit,m.getMaxZoom())};
 }
 // 從載入的當日表定班次取景；只查實際經過指定站間的車，算好秒數後沿用原本的列車位置函式。
-function photoPass(spot) {
-  if (!spot.section) return null;
+// 每一方向各有一段入鏡／出鏡時間。順序對應 section 的正向、反向。
+// 視線沿軌道時，遠端保留較長的進出時間。舊站橫切軌道，直幅兩端都短。
+const PHOTO_WINDOWS = {
+  duoliang: [[21,36],[17,16]], // 南下 +21 秒時車頭才進隧道，十二節車廂還需要約十四秒。
+  'duoliang-station': [[12,8],[5,8]],
+  mudan: [[16,24],[24,15]],
+  luye: [[24,11],[14,24]]
+};
+function photoPasses(spot) {
+  if (!spot.section) return [];
   const [a,b] = spot.section, [lng,lat] = spot.passTarget||spot.target, k = Math.cos(lat*Math.PI/180);
-  let candidate = null, rank = Infinity;
+  const choices = [[],[]];
   for (const tr of state.trains) {
+    if (tr.sys!=='tra_sched' || tr.cancelled || tr._cancelled || tr.loop || tr.stops._prevNight || isPlayTrain(tr)) continue;
     for (let i=1;i<tr.stops.length;i++) {
       const u=tr.stops[i-1], v=tr.stops[i];
-      if (!((u.name===a && v.name===b)||(u.name===b && v.name===a))) continue;
-      const score = Math.abs(u.depSec-11*3600);
-      if (score<rank && v.arrSec>u.depSec) {rank=score; candidate={tr,start:u.depSec,end:v.arrSec};}
+      const dir=u.name===a && v.name===b ? 0 : u.name===b && v.name===a ? 1 : -1;
+      if (dir<0 || v.arrSec<=u.depSec) continue;
+      const dwell=spot.id==='mudan' && (dir ? u : v).stop!==false;
+      choices[dir].push({tr,u,v,dir,score:Math.abs(u.depSec-11*3600)+(dwell?86400:0)});
     }
   }
-  if (!candidate) return null;
-  let best=null, dist=Infinity;
-  function sample(sec) {
-    const p=trainPosAt(candidate.tr,sec); if(!p) return;
-    const d=((p.lon-lng)*k)**2+(p.lat-lat)**2;
-    if(d<dist){dist=d;best=sec;}
+  const passes=[];
+  for (const list of choices) {
+    for (const c of list.sort((a,b)=>a.score-b.score)) {
+      const {tr,u,v,dir}=c;
+      // 牡丹鏡位越過站心，採樣必須能跨入前後一段。定格仍留在原站間。
+      const lo=Math.floor(u.depSec)-30, hi=Math.ceil(v.arrSec)+30;
+      let sec, dist=Infinity;
+      function sample(t) {
+        const p=trainPosAt(tr,t); if(!p) return;
+        const d=((p.lon-lng)*k)**2+(p.lat-lat)**2;
+        if(d<dist){dist=d;sec=t;}
+      }
+      for(let t=lo;t<=hi;t+=8) sample(t);
+      if (sec==null) continue;
+      const mid=sec;
+      for(let t=mid-8;t<=mid+8;t++) sample(t);
+      if (dist >= (.0009)**2) continue;
+      const [before,after]=PHOTO_WINDOWS[spot.id][dir];
+      if (sec-before<Math.max(0,tr.stops[0].depSec) ||
+          sec+after>=Math.min(86400,tr.stops[tr.stops.length-1].arrSec)) continue;
+      passes.push({...c,sec,still:Math.round(Math.min(v.arrSec,Math.max(u.depSec,sec))),before,after});
+      break;
+    }
   }
-  for(let sec=candidate.start;sec<=candidate.end;sec+=8) sample(sec);
-  sample(candidate.end);
-  if(best!=null) {
-    const mid=best;
-    for(let sec=Math.max(candidate.start,mid-8);sec<=Math.min(candidate.end,mid+8);sec++) sample(sec);
-  }
-  return dist < (.0009)**2 ? best : null;
+  return passes.sort((a,b)=>a.score-b.score);
 }
-let cancelPhotoAlignment;
+let cancelPhotoAlignment, framedPhoto;
+// 分享時只辨認仍在原機位的畫面。移動、縮放或旋轉過，沿用一般的地點分享。
+function currentPhotoSpot() {
+  if (!framedPhoto || state.basemap!=='landscape' || !M?.raw) return null;
+  const m=M.raw,c=m.getCenter(),{spot,camera}=framedPhoto;
+  if (Math.abs(c.lng-camera.center[0])>.00002 || Math.abs(c.lat-camera.center[1])>.00002 ||
+      Math.abs(m.getZoom()-camera.zoom)>.06 || Math.abs(m.getPitch()-camera.pitch)>.5 ||
+      Math.abs(m.getBearing()-camera.bearing)>.5) return null;
+  return spot;
+}
 function alignPhotoCamera(m,camera,holdZoom=false) {
   cancelPhotoAlignment?.();
   m.stop(); m.jumpTo(camera);
@@ -41164,27 +41345,225 @@ function alignPhotoCamera(m,camera,holdZoom=false) {
   for (const event of ['pointerdown','wheel','keydown']) canvas.addEventListener(event,cancel,{passive:true});
   cancelPhotoAlignment=cancel;
 }
+function framePhotoSpot(spot) {
+  const camera=photoCamera(spot);
+  framedPhoto={spot,camera};
+  alignPhotoCamera(M.raw,camera,true);
+}
+const rideBar=document.getElementById('photoRide');
+const rideMeter=rideBar.querySelector('.pr-meter i');
+function photoOrigin() {
+  const m=M.raw;
+  return {
+    group:state.group, sel:state.mode==='sched' ? state.schedSel : state.freqSel, visible:state.visible,
+    basemap:state.basemap, map3d:state.map3d, geo:state.geoFollow,
+    camera:{center:m.getCenter().toArray(),zoom:m.getZoom(),bearing:m.getBearing(),pitch:m.getPitch()},
+    sec:state.simSec, speed:state.speedMult, live:state.clockAtNow, playing:state.playing,
+    train:state.followTrain, freq:state.freqFollow, locked:state.followLock,
+    progress:state.followTrain && !state.clockAtNow ? {
+      followTimeJumped:state.followTimeJumped, followStartEff:state.followStartEff,
+      _lapAcc:state._lapAcc, _lapPrev:state._lapPrev,
+      _followSpeedSaved:state._followSpeedSaved, _preFollowSpd:state._preFollowSpd
+    } : null
+  };
+}
 function showPhotoSpot(spot, pickPass=true) {
   if (!M?.raw) return;
+  const origin=photoRide?.origin || photoOrigin();
+  if (photoRide) leavePhotoRide(!spot.section);
   if (state.ambient) setAmbient(false);
   if (state.autoTour) setAutoTour(false);
+  if (state.delayClimate) setDelayClimate(false);
   clearFollow();
-  state.geoFollow = false; state._userMoved = true;
-  if (spot.section && !state.trains?.some(tr=>tr.sys==='tra_sched' || tr.stops?.some(st=>st.name===spot.section[0]))) {
+  state.geoFollow=false; state._userMoved=true;
+  if (spot.section && (state.mode!=='sched' || !state.trains?.some(tr=>tr.sys==='tra_sched'))) {
     selectGroup(GROUPS.find(g=>g.id==='all'),true);
-  }
-  if (pickPass) {
-    const sec=photoPass(spot);
-    if(sec!=null) {setSimSec(sec);setSpeed(1);if(state.playing) togglePlay();}
   }
   if (state.basemap !== 'landscape') chooseBasemap('landscape');
   closeBoard(); closeTrackPanel(); closeSearchPanel(); reframeFocus();
   state._headingReset=null;
-  alignPhotoCamera(M.raw,photoCamera(spot));
+  framePhotoSpot(spot);
+  // 搭車記錄使用真實時間。無班次的攝影點也只移動鏡頭。
+  if (!spot.section || loadRiding() || state.basemap!=='landscape') return;
+  const sharedRide=!pickPass && RAIL_3D_BOOT_PARAMS.get('ride');
+  const paused=!pickPass && RAIL_3D_BOOT_PARAMS.get('paused')==='1';
+  if (!pickPass && !sharedRide && !paused) return;
+  const passes=photoPasses(spot);
+  const pass=pickPass ? passes[0] : passes.find(p=>Math.abs(p.sec-state.simSec)<=60);
+  if (!pass) return;
+  if (!state.ready) {
+    // 分享連結沒有進入前的視野，結束後留在同一地點，回到現在。
+    Object.assign(origin,photoOrigin(),{live:true,playing:true,speed:1});
+  }
+  photoRide={origin,spot,passes,pass,phase:'still',visible:state.visible};
+  if (pickPass) {setSpeed(1);setPlaying(false);seekSimClock(pass.still);}
+  document.body.classList.add('photo-active');
+  rideBar.hidden=false;
+  showPhotoPass();
+  if (sharedRide && sharedRide===String(pass.tr.train)) {
+    startPhotoRide(state.simSec,paused);
+  }
 }
+function showPhotoPass() {
+  const {pass,passes,spot,visible}=photoRide;
+  // 僅此趟暫時顯示目標車種，不改原有勾選紀錄。
+  state.visible=visible.has(pass.tr.typeName) ? visible : new Set([...visible,pass.tr.typeName]);
+  const label=stationName(pass.u.name,'tra_sched')+' → '+stationName(pass.v.name,'tra_sched');
+  const route=rideBar.querySelector('.pr-route');
+  route.textContent=pass.tr.train+' · '+label;
+  route.title=t(spot.title)+' · '+route.textContent;
+  const reverse=rideBar.querySelector('[data-pr=reverse]');
+  reverse.hidden=passes.length<2;
+  reverse.textContent=t('換方向');
+  rideBar.querySelector('[data-pr=follow]').textContent=t('跟隨');
+  const close=rideBar.querySelector('[data-pr=close]');
+  close.title=t('結束觀賞，回到原畫面');
+  close.setAttribute('aria-label',close.title);
+  renderPhotoRide();
+}
+function renderPhotoRide() {
+  const {phase}=photoRide;
+  const [icon,label]={
+    still:['▶','看一趟'], waiting:['Ⅱ','暫停'], playing:['Ⅱ','暫停'], paused:['▶','繼續'], ended:['↻','重播']
+  }[phase];
+  const play=rideBar.querySelector('[data-pr=play]');
+  play.firstElementChild.textContent=icon;
+  play.lastElementChild.textContent=t(label);
+  rideBar.querySelector('.pr-status').textContent=t(phase==='waiting'?'準備中':'表定重播');
+  rideMeter.parentNode.hidden=phase==='still';
+  document.body.classList.toggle('photo-watching',phase!=='still');
+  M.raw.railIslandPhotoWatching=phase!=='still';
+  syncLandscapeLabels();
+}
+function startPhotoRide(at,paused=false) {
+  const r=photoRide, {spot,pass}=r;
+  // 橫幅舊站能多容納幾節車。每趟開始才決定長度，旋轉手機不跳時刻。
+  const container=M.raw.getContainer();
+  const wide=spot.id==='duoliang-station' && container.clientWidth>=container.clientHeight;
+  // 橫幅連結在直幅開啟也要留在分享的那一秒，不裁掉較長的片尾。
+  r.start=Math.min(at ?? Infinity,pass.sec-(wide ? (pass.dir?9:17) : pass.before));
+  r.end=Math.max(at ?? 0,pass.sec+(wide ? 13 : pass.after));
+  r.lastProgress=-1;
+  setSpeed(1); setPlaying(false);
+  seekSimClock(at ?? r.start);
+  r.queuedAt=performance.now();
+  r.phase=state.simSec>=r.end ? 'ended' : paused ? 'paused' : 'waiting';
+  showPhotoPass();
+  stepPhotoRide();
+}
+function togglePhotoRide() {
+  const r=photoRide;
+  if (r.phase==='still' || r.phase==='ended') return startPhotoRide();
+  const resume=r.phase==='paused';
+  r.phase=resume ? 'waiting' : 'paused';
+  setPlaying(false);
+  renderPhotoRide();
+}
+// 跨區取景時先讓鏡頭和地景就緒。圖磚載入失敗也不能把時鐘永久留在「準備中」。
+function advancePhotoRide(now) {
+  const r=photoRide;
+  if (state.basemap!=='landscape' || state.mode!=='sched' || state.ambient || state.autoTour ||
+      state.freqFollow || state.delayClimate || state._scrubTime || framedPhoto?.spot!==r.spot) {
+    leavePhotoRide();
+    return false;
+  }
+  if (r.phase!=='waiting' || document.hidden) return false;
+  const elapsed=now-r.queuedAt, scene=window.railIslandLandscapeWeb;
+  if (!r.ready && elapsed<8000 && (elapsed<350 || !currentPhotoSpot() || !M.isStyleReady() ||
+      (scene?.active && (!scene.revealed || scene.state.pending>0)))) return false;
+  r.ready=true;
+  r.phase='playing';
+  setPlaying(true);
+  renderPhotoRide();
+  return true;
+}
+function stepPhotoRide() {
+  const r=photoRide;
+  if (r.phase==='playing' && state.simSec>=r.end) {
+    state.simSec=r.end;
+    r.phase='ended';
+    setPlaying(false);
+    renderPhotoRide();
+  }
+  const progress=Math.max(0,Math.min(1,(state.simSec-r.start)/(r.end-r.start)));
+  const step=Math.round(progress*200);
+  if (r.lastProgress===step) return;
+  r.lastProgress=step;
+  rideMeter.style.transform='scaleX('+(step/200)+')';
+}
+function leavePhotoRide(restore=false) {
+  if (!photoRide) return;
+  const {origin:o,visible}=photoRide;
+  photoRide=null;
+  cancelPhotoAlignment?.();
+  rideBar.hidden=true;
+  document.body.classList.remove('photo-active','photo-watching');
+  delete M.raw.railIslandPhotoWatching;
+  syncLandscapeLabels();
+  state.visible=visible;
+  if (!restore) return;
+  framedPhoto=null;
+  if (o.group!==state.group) {
+    const group=GROUPS.find(g=>g.id===o.group);
+    if (group?.mode==='sched') loadSchedGroup(group,o.sel,true);
+    else if (group?.mode==='all') loadAllGroup(group,true);
+    else if (group) loadFreqGroup(group,o.sel,true);
+    state.visible=o.visible;
+    buildToggles();
+  }
+  if (o.basemap!==state.basemap) {
+    state.basemap=o.basemap;
+    try { localStorage.setItem('trainmap-basemap',o.basemap); } catch {}
+    setBasemap();
+  }
+  if (o.map3d!==state.map3d) setMap3d(o.map3d);
+  if (o.live) {jumpToNow();syncTimeUI();}
+  else { seekSimClock(o.sec); setSpeed(o.speed); }
+  state.t0=0; setPlaying(o.playing);
+  state._headingReset=null;
+  M.raw.stop(); M.raw.jumpTo(o.camera);
+  state.geoFollow=o.geo;
+  if (o.train) {
+    const tr=state.trains.find(tr=>tr.sys===o.train.sys && tr.train===o.train.train);
+    if (tr) {
+      setFollow(tr,false,true,{keepNow:true});
+      // 回原模擬秒數也要保留跳時記號和完乘起點，避免重新計算資格。
+      if (o.progress && tr.stops===o.train.stops) Object.assign(state,o.progress);
+    }
+  } else if (o.freq?.vehicleId!=null) {
+    const f=o.freq;
+    const rec=f.core ? metroCoreDisplayFollowRecord(f,Date.now()/1000) : trtcOfficialFollowRecord(f,Date.now()/1000);
+    if (rec?.ln) setFreqFollow({...f,ln:rec.ln});
+  } else if (o.freq?.ln) {
+    const ln=(state.deco ? state.decoLines : state.lines)?.find(l=>l.id===o.freq.ln.id && l._sys===o.freq.ln._sys);
+    if (ln) setFreqFollow({...o.freq,ln});
+  }
+  if ((state.followTrain || state.freqFollow) && o.locked===false) {
+    state.followLock=false;
+    updateFollowLockUI();
+    M.raw.jumpTo(o.camera);
+  }
+}
+rideBar.addEventListener('click',e=>{
+  const action=e.target.closest('button')?.dataset.pr;
+  const r=photoRide;
+  if (!r) return;
+  if (action==='play') togglePhotoRide();
+  if (action==='close') leavePhotoRide(true);
+  if (action==='reverse' && r.passes.length>1) {
+    r.pass=r.passes.find(p=>p!==r.pass);
+    startPhotoRide();
+  }
+  if (action==='follow') {
+    leavePhotoRide();
+    setSpeed(1); setPlaying(true);
+    setFollow(r.pass.tr);
+  }
+});
 
 function showHeritageView(site) {
   if(!M?.raw || !state.systems.length)return false;
+  if(photoRide) leavePhotoRide();
   cancelPhotoAlignment?.();
   if(state.autoTour)setAutoTour(false);
   if(state.ambient)setAmbient(false);
@@ -41216,6 +41595,7 @@ function runViewScene(id) {
   if (spot) { showPhotoSpot(spot); return; }
   const R = window.RailDiscovery; if (!R) return;
   const scene = R.scenes.find(sc => sc.id === id); if (!scene) return;
+  if (photoRide) leavePhotoRide();
   discoveryView(R.scenePoints(scene, R.catalog(state.systems, buildStnIndex())), scene);
 }
 // 全日走勢圖:#flowWrap 搬進更多 sheet #msFlowSlot(展開)/搬回原位(收合);搬移後 clientWidth 變故重算重繪
@@ -42342,6 +42722,7 @@ function setupMapTools() {
     // Esc、放空退出連動的 setFs(false) 因此在手機自然無效;setFs(true) 不受限。
     if (!on && window.matchMedia(MOBILE_MQ).matches) return;
     document.body.classList.toggle('fs', on);
+    syncLandscapeLabels();
     // #fsFab 是 SVG 圖示鈕(展開/收合箭頭由 body.fs CSS 切換),只更新無障礙標籤與提示
     fsFab.title = t(on ? '退出全畫面（Esc）' : '全畫面地圖（Esc 退出）');
     fsFab.setAttribute('aria-label', t(on ? '退出全畫面' : '全畫面'));
@@ -42501,6 +42882,7 @@ function setupMapTools() {
   const immBtn = document.getElementById('immBtn');
   function setImmersive(on) {
     document.body.classList.toggle('immersive', on);
+    syncLandscapeLabels();
     immBtn.classList.toggle('active', on);
     immBtn.querySelector('.tl').textContent = t(on ? '退出極簡' : '極簡');
     immBtn.title = t(on ? '顯示資訊（退出極簡）' : '極簡沉浸（只留地圖與列車）');
@@ -43132,6 +43514,7 @@ async function boot() {
   const initialView = stationOpening ? { center: { lng: OPENING_VIEW.center[0], lat: OPENING_VIEW.center[1] },
     zoom: OPENING_VIEW.zoom + ML_Z, pitch: OPENING_VIEW.pitch, bearing: OPENING_VIEW.bearing } : { center: [24.5, 121], zoom: 8 };
   M = createEngine('map', initialView);
+  M.onStyleLoad(() => { landscapeLabelPaint = null; syncLandscapeLabels(); }); // 整份樣式重建，不能沿用上次的透明度
   // 署名的語言同步走 glAttributionSync()：MapLibre 的 AttributionControl 會在 sourcedata 時重寫
   // innerHTML，事後翻譯會被蓋回去，所以是「整份重設 customAttribution」而不是包裝重繪入口。
   // 都會呼吸幕(分數 zoom 定場)不需要額外的投影 patch:Leaflet 時代 latLngToContainerPoint 會對每點
@@ -43293,6 +43676,14 @@ async function boot() {
   state._fenceOn = true;
   applyTaiwanFloor();                     // 一次算好 minZoom 地板＋平移硬牆(活動範圍)
   M.on('resize', applyTaiwanFloor);     // 旋轉/改視窗大小時重算地板
+  M.raw?.on('movestart',e=>{
+    if (photoRide && e.originalEvent) leavePhotoRide();
+  });
+  // 旋轉或進出全畫面只更新仍在原機位的構圖，保留時間與播放狀態，手動拖曳後不搶回鏡頭。
+  M.on('resize', () => {
+    const spot=currentPhotoSpot();
+    if (spot && !state.followTrain && !state.freqFollow && !state.ambient && !state.autoTour) framePhotoSpot(spot);
+  });
   // ── 點擊歧義小選單:列車停靠中壓住車站時,點下去彈兩列(跟隨列車/車站看板)讓使用者選。
   // 只在「車與站到點擊處的距離差 <TAP_AMBIG_PX」的分不出來場景出現;點得明顯偏向一方維持直接執行,平常手感不變。
   const TAP_AMBIG_PX = 8;
@@ -43938,8 +44329,8 @@ async function boot() {
   try {
     const qs = new URLSearchParams(location.search);
     deepTrain = qs.get('train');
-    const mt = /^(\d{1,2}):(\d{2})$/.exec(qs.get('t') || '');
-    if (mt) deepT = (+mt[1] % 24) * 3600 + (+mt[2]) * 60;
+    const mt = (photo ? /^(\d{1,2}):([0-5]\d)(?::([0-5]\d))?$/ : /^(\d{1,2}):(\d{2})$/).exec(qs.get('t') || '');
+    if (mt) deepT = (+mt[1] % 24) * 3600 + (+mt[2]) * 60 + Number(mt[3]||0);
     deepG = qs.get('g');
     const ma = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(qs.get('at') || '');
     if (ma) deepAt = [parseFloat(ma[1]), parseFloat(ma[2])];
@@ -43986,6 +44377,7 @@ async function boot() {
       else M.raw.jumpTo({center,zoom,pitch,bearing});
     } else if (photo && M?.raw) {
       showPhotoSpot(photo,deepT==null);
+      if (deepT!=null && RAIL_3D_BOOT_PARAMS.get('paused')==='1' && state.playing) togglePlay();
     } else if (deepAt) {
       M.setView(deepAt, deepZ != null ? deepZ : M.getZoom(), { animate: false });
     } else if (defPlace) {
@@ -44045,6 +44437,7 @@ async function boot() {
 // 也不記時刻與跟隨中的車次(那班車隔天就不存在了，時間軸每次開一律回到「現在」)。
 const LAST_VIEW_KEY = 'trainmap-last-view';
 function saveLastView() {
+  if (photoRide) return;
   if (!state.ready) return;                          // 開機期間的框景不算(還原用的 setView 也在 ready 之前)
   if (state.autoTour || state._hotScene) return;     // 放空巡航/群車俯瞰的鏡頭自己會飄，存了下次開就被丟到隨機位置
   if (state.followTrain || state.freqFollow) return; // 跟車鏡頭同理
@@ -44115,6 +44508,17 @@ function buildShareUrl() {
   const t = fmtHM(state.simSec);
   // 自製列車退回「地點＋時間」:分享連結會傳給別人,更不能帶識別碼
   if (state.followTrain && state.followId && !isPlayTrain(state.followTrain)) return finish(base + '?train=' + encodeURIComponent(state.followId) + '&t=' + t);
+  const photo=currentPhotoSpot();
+  if (photo) {
+    // 收件人用自己的螢幕比例重構圖。保留秒數，車才不會因分鐘捨去而開到畫面外。
+    const url=new URL(base);
+    url.searchParams.set('g',state.group || 'all');
+    url.searchParams.set('photo',photo.id);
+    if (photoRide && photoRide.phase!=='still') url.searchParams.set('ride',photoRide.pass.tr.train);
+    url.searchParams.set('t',t+':'+String(Math.floor(state.simSec)%60).padStart(2,'0'));
+    if (!state.playing) url.searchParams.set('paused','1');
+    return finish(url);
+  }
   const c = M.getCenter();
   return finish(base + '?g=' + encodeURIComponent(state.group || 'nat') +
     '&at=' + c.lat.toFixed(5) + ',' + c.lng.toFixed(5) +
@@ -44937,6 +45341,7 @@ document.getElementById('santaBtn').onclick = () => { findXmasSleigh().catch(e =
 // 電腦的署名列另外交給 fitAttrib()：最多兩行、不捲不截（樣式見 .stage.attr-fit）。
 if (window.ResizeObserver) {
   const rb = document.getElementById('randBtn'), stageEl = document.querySelector('.stage');
+  const centerControl=()=>rideBar.offsetWidth ? rideBar : rb;
   let fitQ = 0, watched = null;
   const fitAttrib = () => {
     fitQ = 0;
@@ -44951,7 +45356,8 @@ if (window.ResizeObserver) {
     if (box && watched !== box) { watched = box; new MutationObserver(queueFit).observe(box, { childList: true, subtree: true, characterData: true }); } // 換底圖＝換署名
     if (document.body.classList.contains('mobile-shell') || !matchMedia('(any-pointer: fine)').matches || a.classList.contains('maplibregl-compact') || !a.offsetWidth) return off();
     const inner = a.querySelector('.maplibregl-ctrl-attrib-inner') || a, sr = stageEl.getBoundingClientRect(), cs = getComputedStyle(stageEl);
-    const right = sr.right - (parseFloat(cs.borderRightWidth) || 0), left = sr.left + (parseFloat(cs.borderLeftWidth) || 0), rr = rb.offsetWidth ? rb.getBoundingClientRect() : null;
+    const right = sr.right - (parseFloat(cs.borderRightWidth) || 0), left = sr.left + (parseFloat(cs.borderLeftWidth) || 0);
+    const control=centerControl(), rr=control.offsetWidth ? control.getBoundingClientRect() : null;
     const set = (w, fs) => { stageEl.style.setProperty('--attr-w', Math.floor(w) + 'px'); stageEl.style.setProperty('--attr-fs', fs + 'px'); };
     const lines = () => Math.round(inner.getBoundingClientRect().height / (parseFloat(getComputedStyle(inner).lineHeight) || 18));
     stageEl.classList.add('attr-fit');
@@ -44965,11 +45371,12 @@ if (window.ResizeObserver) {
   const queueFit = () => { if (!fitQ) fitQ = requestAnimationFrame(fitAttrib); };
   const ro = new ResizeObserver(() => {
     queueFit();
-    if (!rb.offsetWidth) { stageEl.style.removeProperty('--attr-max'); return; }
+    const control=centerControl();
+    if (!control.offsetWidth) { stageEl.style.removeProperty('--attr-max'); return; }
     const inner = stageEl.getBoundingClientRect().right - (parseFloat(getComputedStyle(stageEl).borderRightWidth) || 0);
-    stageEl.style.setProperty('--attr-max', Math.max(120, Math.floor(inner - rb.getBoundingClientRect().right - 16)) + 'px');
+    stageEl.style.setProperty('--attr-max', Math.max(120, Math.floor(inner - control.getBoundingClientRect().right - 16)) + 'px');
   });
-  ro.observe(rb); ro.observe(stageEl);
+  ro.observe(rb); ro.observe(rideBar); ro.observe(stageEl);
 }
 document.getElementById('ambientStyleBtn').onclick = () =>
   setAmbientStyle(state.ambientStyle === 'hotspot' ? 'follow' : 'hotspot');

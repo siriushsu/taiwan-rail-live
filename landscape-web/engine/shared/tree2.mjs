@@ -26,7 +26,7 @@ const NEAR_FN = (a, lift) => `${NOISE}
 vec3 t2Seed(vec3 o){ float k = fract(sin(dot(o.xz, vec2(12.9898, 78.233))) * 43758.5453); return vec3(k * 37.1, fract(k * 7.13) * 23.7, fract(k * 3.71) * 31.3); }
 float t2Rm(vec3 o){ return smoothstep(uT2R * .7, uT2R, distance(o, uT2C)); }   // 離鏡頭 .7～1 倍半徑：0→1（收樹冠底、葉團都在這段淡回原本的樣子）
 float t2Lf(vec3 o){ return mix(${f(lift)}, 1., t2Rm(o)); }
-vec3 t2Pos(vec3 p, vec3 sd, float lf){ bool up = p.y > .8; vec3 c0 = vec3(0., .8, 0.), sc = vec3(1., up ? .85 : .6, 1.), u = (p - c0) / sc; vec3 d = normalize(u); sc.y *= up ? 1. : lf;
+vec3 t2Pos(vec3 p, vec3 sd, float lf){ bool up = p.y > .8; vec3 c0 = vec3(0., .8, 0.), sc = vec3(1., up ? .85 : .73, 1.), u = (p - c0) / sc; vec3 d = normalize(u); sc.y *= up ? 1. : lf;
   return c0 + u * (1. + ${f(a)} * ((t2N(d * 2.3 + sd) - .5) * 1.1 + (t2N(d * 4.9 + sd * 1.7 + 7.3) - .5) * .9)) * sc; }`;
 const NEAR_NRM = `
   if (aT2 > 1.5) t2Nrm = normalize(vec3(position.x, 0., position.z));
@@ -104,7 +104,7 @@ export function makeNearGeo() {
   const src = new THREE.IcosahedronGeometry(1, 1).attributes.position, dirs = [];
   for (let i = 0; i < src.count; i++) {
     const x = src.getX(i), y = src.getY(i), z = src.getZ(i), key = Math.round(x * 50) + "," + Math.round(y * 50) + "," + Math.round(z * 50);
-    if (!dirs.some((d) => d.key === key)) dirs.push({ key, x, y, z, k: 1 + (hash(Math.round(x * 50), Math.round(y * 50), Math.round(z * 50)) - 0.5) * 0.5 });
+    if (!dirs.some((d) => d.key === key)) dirs.push({ key, x, y, z, k: 1 + (hash(Math.round(x * 50), Math.round(y * 50), Math.round(z * 50)) - 0.5) * 0.29 });
   }
   const geo = new THREE.IcosahedronGeometry(1, 3), p = geo.attributes.position, c = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i++) {
@@ -115,9 +115,9 @@ export function makeNearGeo() {
       sw += w;
       sk += w * d.k;
     }
-    const k = sk / sw, yy = y * k * (y > 0 ? 0.85 : 0.6) + 0.8;
+    const k = sk / sw, yy = y * k * (y > 0 ? 0.85 : 0.73) + 0.8;
     p.setXYZ(i, x * k, yy, z * k);
-    const s = 0.42 + 0.62 * Math.max(0, Math.min(1, yy / 1.7));
+    const s = 0.52 + 0.57 * Math.max(0, Math.min(1, yy / 1.7));
     c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = s;
   }
   geo.computeVertexNormals();

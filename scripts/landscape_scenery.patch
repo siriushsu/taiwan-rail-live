@@ -1,0 +1,227 @@
+diff --git a/landscape-web/engine/integration/road-underpass.js b/landscape-web/engine/integration/road-underpass.js
+index 516fc8e80..ffc1f57e8 100644
+--- a/landscape-web/engine/integration/road-underpass.js
++++ b/landscape-web/engine/integration/road-underpass.js
+@@ -9,3 +9,7 @@ export function roadUnderpassGeometry(rails) {
+       o.nor.push(Math.round(q[0] * 127), Math.round(q[2] * 127), Math.round(-q[1] * 127), 0);
+-      if (col) o.col.push(...col);
++      if (o === W) {
++        // a、b 是牆腳。換過繞向也按原本的點著色，蓋板維持原色。
++        const shade = q[2] ? 255 : p === a || p === b ? 132 : 239;
++        o.col.push(shade, shade, shade, 255);
++      } else if (col) o.col.push(...col);
+     }
+diff --git a/landscape-web/engine/main.js b/landscape-web/engine/main.js
+index 3c65cc303..09887b2da 100644
+--- a/landscape-web/engine/main.js
++++ b/landscape-web/engine/main.js
+@@ -6,2 +6,3 @@ import { createModelLights } from "../model-lights.mjs";
+ import { modelHours } from "../../rail-3d/environment/model-hours.js";
++import { shadeHorizon } from "../atmosphere.mjs";
+ import { shadeRainGround, shadeRainRail, shadeRainSky, weatherBudget } from "../follow-rain.mjs";
+@@ -288,2 +289,3 @@ if (FX2.grade) skyMat.uniforms.uGr2 = { value: FX2U.gr };
+ shadeRainSky(skyMat);
++if (FX2.fog) shadeHorizon(skyMat, FX2U, camera);
+ const skyDayFS = skyMat.fragmentShader, skyNightFS = NSKY ? skyDayFS.replace(NIGHT_SKY_GLSL, NIGHT_SKY_GLOW_GLSL) : skyDayFS;
+@@ -538,4 +540,12 @@ vec2 gRot(vec2 p, float a){ float c = cos(a), s = sin(a); return vec2(c * p.x -
+   vec3 land = sat * 3.1 / (1. + sat * 2.3);
+-  float veg = smoothstep(.05, .2, (sat.g - max(sat.r, sat.b)) / (sat.r + sat.g + sat.b + .002));
+-  float can = gN(P / 9.).x * .5 + gN(P / 3.1).x * .32 + gN(P / 31.).x * .18;
++  float green = (sat.g - max(sat.r, sat.b)) / (sat.r + sat.g + sat.b + .002), veg = smoothstep(.05, .2, green);
++  float forest = 0.;
++  if (green > .02 && sd < -.8 && dist < 2300. && uSize == 1280.) {
++    float slope = 1. - abs(inverseTransformDirection(vNormal, viewMatrix).y);
++    forest = smoothstep(.012, .125, slope) * smoothstep(.02, .125, green) * (1. - smoothstep(.02, .5, max(foot, pond))) *
++             (1. - smoothstep(650., 2300., dist)) * (1. - smoothstep(-4., -.8, sd)) * (1. - clamp(uNight, 0., 1.));
++  }
++  vec2 canopyP = vec2(vW.x, -vW.z) + uSeaOrigin;
++  vec3 crowns = vec3(gN(canopyP / 9.).x, gN(canopyP / 3.1).x, gN(canopyP / 31.).x);
++  float can = dot(crowns, vec3(.5, .32, .18));
+   land *= mix(1., .55 + .9 * can, veg * (.25 + .6 * nearF));
+@@ -554,2 +564,9 @@ vec2 gRot(vec2 p, float a){ float c = cos(a), s = sin(a); return vec2(c * p.x -
+   }
++  // 林坡沿山勢分布。31 m 的林群決定冷暖，9 m 的樹冠與 3.1 m 的葉叢做疏密明暗，縮遠或入夜後淡出。
++  if (forest > 0.) {
++    float leaf = (crowns.y - .5) * (1. - smoothstep(.45, 1.65, pxm));
++    float crown = smoothstep(.22, .78, .5 + .62 * (crowns.x - .5) + .38 * leaf) - .5;
++    float grove = smoothstep(.18, .82, .68 * crowns.z + .32 * crowns.x) - .5;
++    land *= 1. + forest * (vec3(.38, .21, -.12) * grove + .49 * crown + .24 * leaf);
++  }
+   float wat = max(smoothstep(-.8, .9, sd), smoothstep(.4, .62, pond));
+@@ -736,4 +753,8 @@ float rN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); re
+   float ru = vRail.x, rv = vRail.y, px = max(length(vec2(dFdx(ru), dFdy(ru))), length(vec2(dFdx(rv), dFdy(rv)))) + 1e-4;
+-  float grain = mix(.5, rN(vRail * 14.) * .55 + rN(vRail * 37.) * .45, 1. - smoothstep(.02, .12, px));
++  float grain = .5, tieGrain = .5;
++  if (px < .12) grain = mix(.5, rN(vRail * 14.) * .55 + rN(vRail * 37.) * .45, 1. - smoothstep(.02, .12, px));
++  if (px < .28) tieGrain = mix(.5, rN(vRail * vec2(3., 9.)), 1. - smoothstep(.045, .28, px));
+   vec3 bal = mix(vec3(.30, .285, .265), vec3(.37, .36, .345), rN(vRail * vec2(.9, .22))) * (.62 + .76 * grain);
++  float bed = smoothstep(1.30, 2.60, abs(ru)) * (1. - step(5., vRail3.z)) * (1. - smoothstep(.65, 2., px));
++  bal *= mix(vec3(1.), vec3(.61, .55, .49), bed);
+   float rd = abs(abs(ru) - uHalfGauge);
+@@ -742,3 +763,3 @@ float rN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); re
+   float tie = mix((1. - smoothstep(.12 - px, .12 + px, tv)) * inTie, .4 * inTie, smoothstep(.1, .35, px));
+-  vec3 rc = mix(bal, vec3(.46, .45, .43) * (.85 + .3 * rN(vRail * vec2(3., 9.))), tie);
++  vec3 rc = mix(bal, vec3(.46, .45, .43) * (.85 + .3 * tieGrain), tie);
+   float steel = clamp((.036 - rd) / px + .5, 0., 1.) * min(1., .072 / px + .25);
+@@ -802,11 +823,21 @@ if (HS2) for (const m of [roadMat, roadFlatMat, railMat]) {
+ }
+-if (TW2.yline || TW2.lane || TW2.xing || TW2.walk) {
+-  const ob = roadFlatMat.onBeforeCompile, key = roadFlatMat.customProgramCacheKey;
+-  roadFlatMat.onBeforeCompile = (sh, r) => {
+-    if (ob) ob.call(roadFlatMat, sh, r);
++const roadDetail = TW2.yline || TW2.lane || TW2.xing || TW2.walk;
++const roadGeom = (o) => geom(o, roadDetail ? { aMk: new THREE.BufferAttribute(o.mk || new Float32Array(2 * o.n), 2) } : {});
++if (roadDetail) for (const m of [roadFlatMat, roadMat]) {
++  const ob = m.onBeforeCompile, key = m.customProgramCacheKey;
++  m.onBeforeCompile = (sh, r) => {
++    if (ob) ob.call(m, sh, r);
+     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 aMk; varying vec2 vMk;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvMk = aMk;");
+     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vMk;").replace("#include <color_fragment>", `#include <color_fragment>
+-  if (vMk.y > 0.) { float fw = fwidth(vMk.x), on = 1. - step(vMk.y, fract(vMk.x)), a = mix(on, vMk.y, smoothstep(.2, .45, fw)); if (a < .01) discard; diffuseColor.a *= a; }`);
++  // 半寬為負代表地面車道。窄於像素時收掉路肩，標線與橋面保持原樣。
++  if (vMk.y < 0.) {
++    float rim = max(0., -vMk.y - abs(vMk.x)), widthM = clamp(-.22 * vMk.y, .34, .92);
++    float ratio = fwidth(vMk.x) / widthM, detail = 1. - smoothstep(.45, 2., ratio);
++    float shoulder = (1. - smoothstep(.16, 1., rim / widthM)) * detail;
++    float contact = smoothstep(0., 1.5, -vMk.y);
++    diffuseColor.rgb *= mix(vec3(1.), mix(vec3(.77, .80, .84), vec3(1.16, 1.02, .86), shoulder), contact);
++    ${m === roadFlatMat ? "diffuseColor.a *= 1. - .78 * (1. - smoothstep(0., .48, rim / widthM)) * detail * contact;" : ""}
++  } else if (vMk.y > 0.) { float fw = fwidth(vMk.x), on = 1. - step(vMk.y, fract(vMk.x)), a = mix(on, vMk.y, smoothstep(.2, .45, fw)); if (a < .01) discard; diffuseColor.a *= a; }`);
+   };
+-  roadFlatMat.customProgramCacheKey = () => (key ? key.call(roadFlatMat) : "") + "-tw2rd";
++  m.customProgramCacheKey = () => (key ? key.call(m) : "") + (m === roadFlatMat ? "-tw2rd" : "-tw2deck");
+ }
+@@ -823,3 +854,3 @@ const street = TW2.busflag || TW2.stoproof || TW2.postbox || TW2.railpanel || TW
+ if (street) window.__tw2street = { stat: () => ({ ...street.stat(), mtree: [...tiles.values()].map((t) => t.near?.treeMesh?.userData.mt).filter(Boolean).map((M) => M.a) }) };
+-const wallMat = new THREE.MeshStandardMaterial({ color: 9408136, roughness: 0.92, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
++const wallMat = new THREE.MeshStandardMaterial({ color: 9408136, vertexColors: true, roughness: 0.92, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+ let ugPortalMat = null, lxMat = null;
+@@ -861,5 +892,5 @@ const makeTreeGeo = (detail) => {
+   for (let i = 0; i < p.count; i++) {
+-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + (hsh(Math.round(x * 50), Math.round(y * 50), Math.round(z * 50)) - 0.5) * 0.5, yy = y * k * (y > 0 ? 0.85 : 0.6) + 0.8;
++    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + (hsh(Math.round(x * 50), Math.round(y * 50), Math.round(z * 50)) - 0.5) * 0.29, yy = y * k * (y > 0 ? 0.85 : 0.73) + 0.8;
+     p.setXYZ(i, x * k, yy, z * k);
+-    const s = 0.42 + 0.62 * Math.max(0, Math.min(1, yy / 1.7));
++    const s = 0.52 + 0.57 * Math.max(0, Math.min(1, yy / 1.7));
+     c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = s;
+@@ -1247,6 +1278,11 @@ async function loadTile(id, ti, tj, n = 0, retainForNear = true) {
+         const p = P(i), a = i > 0 ? P(i - 1) : tr.pre || p, b = i < m - 1 ? P(i + 1) : tr.post || p, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l;
++        // 只收地上正線的道碴坡腳。股道接頭、圖塊夾邊和橋隧不向外取樣，也不動鋼軌與枕木高度。
++        const bank = tr.kind === 0 && !tr.service && !RHL?.band && i > 0 && i < m - 1 &&
++          Math.min(p[0], p[1], TILE_M - p[0], TILE_M - p[1]) >= 2.6;
+         for (let s = 0; s < 3; s++) {
+-          const tilt = s === 1 ? 0 : (s === 0 ? -1 : 1) * 0.42, q = [nx * tilt, 0.9, -ny * tilt], ql = Math.hypot(...q);
++          const sign = s - 1;
++          const drop = bank && sign ? Math.min(1.05, Math.max(0, p[2] - .62 + .08 - local(p[0] + nx * sign * 2.6, p[1] + ny * sign * 2.6))) : 0;
++          const tilt = sign * (.42 + drop), q = [nx * tilt, 0.9, -ny * tilt], ql = Math.hypot(...q);
+           for (const [u, dz] of [SEC[s], SEC[s + 1]]) {
+-            pos.push(p[0] + nx * u, p[2] + dz, -(p[1] + ny * u));
++            pos.push(p[0] + nx * u, p[2] + dz - (Math.abs(u) === 2.6 ? drop : 0), -(p[1] + ny * u));
+             nor.push(Math.round(q[0] / ql * 127), Math.round(q[1] / ql * 127), Math.round(q[2] / ql * 127), 0);
+@@ -1330,3 +1366,3 @@ async function loadTile(id, ti, tj, n = 0, retainForNear = true) {
+   if (rails.walls?.length) tm("tile.walls", () => {
+-    const pos = [], nor = [], idx = [];
++    const pos = [], nor = [], col = [], idx = [];
+     let n2 = 0;
+@@ -1335,2 +1371,4 @@ async function loadTile(id, ti, tj, n = 0, retainForNear = true) {
+       for (const p of [a, b, c, d]) {
++        const shade = q[2] ? 255 : p === a || p === b ? 132 : 239;
++        col.push(shade, shade, shade, 255);
+         pos.push(p[0], p[2], -p[1]);
+@@ -1346,3 +1384,3 @@ async function loadTile(id, ti, tj, n = 0, retainForNear = true) {
+     }
+-    t.walls = addMesh(t.group, geom({ pos: new Float32Array(pos), nor: new Int8Array(nor), idx: n2 > 65535 ? Uint32Array.from(idx) : Uint16Array.from(idx) }), wallMat);
++    t.walls = addMesh(t.group, geom({ pos: new Float32Array(pos), nor: new Int8Array(nor), col: new Uint8Array(col), idx: n2 > 65535 ? Uint32Array.from(idx) : Uint16Array.from(idx) }), wallMat);
+   });
+@@ -1350,3 +1388,3 @@ async function loadTile(id, ti, tj, n = 0, retainForNear = true) {
+     const u = roadUnderpassGeometry(rails);
+-    t.ug = [u.wall.n && addMesh(t.group, geom(u.wall), wallMat), u.cap.n && addMesh(t.group, geom(u.cap), roadMat, { cast: false }), u.dark.n && addMesh(t.group, geom(u.dark), ugPortalMat ||= roadPortalMaterial(THREE), { cast: false })];
++    t.ug = [u.wall.n && addMesh(t.group, geom(u.wall), wallMat), u.cap.n && addMesh(t.group, roadGeom(u.cap), roadMat, { cast: false }), u.dark.n && addMesh(t.group, geom(u.dark), ugPortalMat ||= roadPortalMaterial(THREE), { cast: false })];
+   });
+@@ -1524,3 +1562,3 @@ async function loadNear(t, rn = 0) {
+     if (r.roads.n && P28.rd) {
+-      const m = addMesh(g, geom(r.roads), roadMat, { cast: false });
++      const m = addMesh(g, roadGeom(r.roads), roadMat, { cast: false });
+       bytes += geomBytes(m.geometry);
+@@ -1532,3 +1570,3 @@ async function loadNear(t, rn = 0) {
+     if (r.flat?.n && P28.rd) {
+-      const m = addMesh(g, geom(r.flat, r.flat.mk ? { aMk: new THREE.BufferAttribute(r.flat.mk, 2) } : {}), roadFlatMat, { cast: false });
++      const m = addMesh(g, roadGeom(r.flat), roadFlatMat, { cast: false });
+       m.renderOrder = 1;
+@@ -1562,5 +1600,12 @@ async function loadNear(t, rn = 0) {
+       q.setFromAxisAngle(up, s * 6.283);
+-      m4.compose(new THREE.Vector3(x, gridAt(t.h, FINE_N, FINE_STEP, x, y) - 0.2, -y), q, new THREE.Vector3(rad, hh * 0.55, rad));
++      // 兩道跨格連續的林群尺度與各樹固定差異只在載入時計算。陰影和列車遮擋讀同一組矩陣。
++      const phase = 2 * Math.PI / TILE_M, broad = Math.sin((5 * x - 9 * y) * phase);
++      const grove = .45 * broad + .55 * Math.sin((17 * x + 11 * y) * phase + broad), seed = Math.sin(1.713 * x + 2.193 * y);
++      const width = rad * (1.02 + .14 * grove + .075 * seed), height = hh * .55 * (.99 + .08 * grove - .095 * seed);
++      m4.compose(new THREE.Vector3(x, gridAt(t.h, FINE_N, FINE_STEP, x, y) - 0.2, -y), q, new THREE.Vector3(width, height, width));
+       mesh.setMatrixAt(i, m4);
+       col.setRGB((tone(lin(T.getUint8(o + 7))) * 0.6 + 0.016) * k, (tone(lin(T.getUint8(o + 8))) * 0.6 + 0.034) * k, (tone(lin(T.getUint8(o + 9))) * 0.6 + 0.01) * k);
++      col.r *= 1.06 - .11 * grove + .1 * seed;
++      col.g *= 1.06 - .055 * grove;
++      col.b *= 1.04 + .08 * grove - .075 * seed;
+       mesh.setColorAt(i, col);
+@@ -2972,3 +3017,3 @@ function frame(now, still = false, movieCoversMap = false, warmReady = false) {
+         renderer.getDrawingBufferSize(fx2Size);
+-        frameUniforms(FX2U, FX2, { camera, sunDir, fogColor: scene.fog.color, night, day: fx2S.day, dusk: fx2S.dusk, w: fx2Size.x, h: fx2Size.y, time: now / 1e3 });
++        frameUniforms(FX2U, FX2, { camera, sunDir, fogColor: scene.fog.color, night, day: fx2S.day, dusk: fx2S.dusk, w: fx2Size.x, h: fx2Size.y, time: now / 1e3, hdr: !!bloom && (FX2.bloom || night > .02) });
+       }
+diff --git a/landscape-web/engine/shared/fx2.mjs b/landscape-web/engine/shared/fx2.mjs
+index 5690e29e6..963f337ff 100644
+--- a/landscape-web/engine/shared/fx2.mjs
++++ b/landscape-web/engine/shared/fx2.mjs
+@@ -1 +1,2 @@
++import { AIR_GLSL, setAirColor } from "../../atmosphere.mjs";
+ export const FX2_ALL = ["light", "wall", "ao", "win", "fog", "bloom", "grade", "ground", "shade"];
+@@ -28,2 +29,3 @@ export function installChunks(THREE, F) {
+     THREE.ShaderChunk.fog_pars_fragment += "\n#ifdef USE_FOG\nvarying vec3 vHz2P; uniform vec4 uHz2S; uniform vec4 uHz2C; uniform vec4 uHz2H; uniform vec4 uHz2Z;\n#endif";
++    THREE.ShaderChunk.fog_pars_fragment += AIR_GLSL;
+     const orig = THREE.ShaderChunk.fog_fragment;
+@@ -34,5 +36,4 @@ if (uHz2H.w > 0.) {
+   float lay = abs(dy) > 2. ? (exp(-cy * kk) - exp(-wy * kk)) / (dy * kk) : exp(-cy * kk);
+-  float fogFactor = 1. - exp(-uHz2H.w * dA * clamp(lay, 0., 4.));
+-  float sg = pow(max(dot(vd, uHz2S.xyz), 0.), 5.);
+-  gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(uHz2H.rgb, uHz2Z.rgb, sg), fogFactor);
++  vec4 air = landAir(dA, dot(vd, uHz2C.xyz), wy, lay, dot(vd, uHz2S.xyz), uHz2H, uHz2Z.rgb);
++  gl_FragColor.rgb = mix(gl_FragColor.rgb, air.rgb, air.a);
+ } else {
+@@ -53,3 +54,3 @@ if (uGr2.x > 0.) { vec2 q2 = (gl_FragCoord.xy / uGr2.xy - .5) * vec2(1., .9); gl
+ }
+-export function frameUniforms(U, F, { camera, sunDir, fogColor, night, day, dusk, w, h, time }) {
++export function frameUniforms(U, F, { camera, sunDir, fogColor, night, day, dusk, w, h, time, hdr }) {
+   if (F.fog) {
+@@ -64,10 +65,4 @@ export function frameUniforms(U, F, { camera, sunDir, fogColor, night, day, dusk
+     U.hzC.w = e[13];
+-    U.hzH.x = fogColor.r;
+-    U.hzH.y = fogColor.g;
+-    U.hzH.z = fogColor.b;
++    setAirColor(U, fogColor, day, dusk, hdr);
+     U.hzH.w = F.T.fog * (1 + 1.2 * night);
+-    const sk = (1 - night) * (1 + 0.25 * dusk);
+-    U.hzZ.x = fogColor.r * (1 + 0.32 * sk) + 0.05 * sk;
+-    U.hzZ.y = fogColor.g * (1 + 0.18 * sk) + 0.03 * sk;
+-    U.hzZ.z = fogColor.b * (1 + 0.02 * sk);
+   }
+diff --git a/landscape-web/engine/shared/tree2.mjs b/landscape-web/engine/shared/tree2.mjs
+index bbda49cf6..61d9da746 100644
+--- a/landscape-web/engine/shared/tree2.mjs
++++ b/landscape-web/engine/shared/tree2.mjs
+@@ -28,3 +28,3 @@ float t2Rm(vec3 o){ return smoothstep(uT2R * .7, uT2R, distance(o, uT2C)); }   /
+ float t2Lf(vec3 o){ return mix(${f(lift)}, 1., t2Rm(o)); }
+-vec3 t2Pos(vec3 p, vec3 sd, float lf){ bool up = p.y > .8; vec3 c0 = vec3(0., .8, 0.), sc = vec3(1., up ? .85 : .6, 1.), u = (p - c0) / sc; vec3 d = normalize(u); sc.y *= up ? 1. : lf;
++vec3 t2Pos(vec3 p, vec3 sd, float lf){ bool up = p.y > .8; vec3 c0 = vec3(0., .8, 0.), sc = vec3(1., up ? .85 : .73, 1.), u = (p - c0) / sc; vec3 d = normalize(u); sc.y *= up ? 1. : lf;
+   return c0 + u * (1. + ${f(a)} * ((t2N(d * 2.3 + sd) - .5) * 1.1 + (t2N(d * 4.9 + sd * 1.7 + 7.3) - .5) * .9)) * sc; }`;
+@@ -106,3 +106,3 @@ export function makeNearGeo() {
+     const x = src.getX(i), y = src.getY(i), z = src.getZ(i), key = Math.round(x * 50) + "," + Math.round(y * 50) + "," + Math.round(z * 50);
+-    if (!dirs.some((d) => d.key === key)) dirs.push({ key, x, y, z, k: 1 + (hash(Math.round(x * 50), Math.round(y * 50), Math.round(z * 50)) - 0.5) * 0.5 });
++    if (!dirs.some((d) => d.key === key)) dirs.push({ key, x, y, z, k: 1 + (hash(Math.round(x * 50), Math.round(y * 50), Math.round(z * 50)) - 0.5) * 0.29 });
+   }
+@@ -117,5 +117,5 @@ export function makeNearGeo() {
+     }
+-    const k = sk / sw, yy = y * k * (y > 0 ? 0.85 : 0.6) + 0.8;
++    const k = sk / sw, yy = y * k * (y > 0 ? 0.85 : 0.73) + 0.8;
+     p.setXYZ(i, x * k, yy, z * k);
+-    const s = 0.42 + 0.62 * Math.max(0, Math.min(1, yy / 1.7));
++    const s = 0.52 + 0.57 * Math.max(0, Math.min(1, yy / 1.7));
+     c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = s;
