@@ -6130,6 +6130,7 @@
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
+        <li data-cl-of="xmassleighfly1212"><span class="d">12/12</span><span>聖誕老人雪橇會讓車了：同一股道有列車靠近時，麋鹿拉著雪橇飛到電車線上方，等車過去再降落；停在站上有車進來也一樣（地下段照舊貼著軌道）</span></li>
         <li data-cl-of="daysample1212"><span class="d">12/12</span><span>「軌島的一天」速度滑桿改得更明顯（兩端寫「慢」「快」），聲音也照速度挑車：越慢響的比例越高，1 秒走 1 分以下每班車都響，拉快就只挑幾班響</span></li>
         <li data-cl-of="xmassleighrest1212"><span class="d">12/12</span><span>聖誕老人雪橇在站上休息的時間縮短：平常停 5～10 分鐘就再出發，平安夜晚上到聖誕清晨只停 3～5 分鐘，一天跑的趟數變多，在地圖上比較容易遇到</span></li>
         <li data-cl-of="dayspeed1210"><span class="d">12/12</span><span>「軌島的一天」加了速度滑桿：把一天放慢，每班車到站都聽得到、各家班次疏密聽得出來；「各站」點一站改成放大只聽那一站，要開關各站聲音先按「混音」</span></li>
@@ -6137,7 +6138,6 @@
         <li data-cl-of="xmassleighswitch1210"><span class="d">12/12</span><span>「觀看」→「列車」新增「聖誕老人雪橇」開關：聖誕季（12/1～1/6）每個人都能關掉雪橇和「找聖誕老人」鈕，不用先在車庫兌換聖誕裝；再打開就馬上回來</span></li>
         <li data-cl-of="tracrowd1210"><span class="d">12/10</span><span>台鐵列車上有乘客正在用軌島 App 錄程時，地圖改用車上回報的位置畫這班車，車牌旁加一個綠點；跟車時會寫位置來自幾位乘客、幾秒前。回報超過 5 分鐘沒更新就回到官方誤點</span></li>
         <li data-cl-of="tradelaycal1210"><span class="d">12/10</span><span>台鐵區間車誤點時，地圖上的位置更接近真車：官方誤點以整分鐘回報、常比實際少約半分鐘，現在補上這段差距（用校正懸賞錄程比對過）</span></li>
-        <li data-cl-of="dayride1210"><span class="d">12/10</span><span>「軌島的一天」能找你的那班車：輸入車次（捷運選路線、車站和大約幾點），聽它一路停靠的旋律，交會時叮一聲，還能錄成直式或方形短片存相簿或分享；「各站」點一站能關掉它的聲音，像混音</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
@@ -6172,6 +6172,7 @@
         <li data-cl="weather1022"><span class="d">10/22</span><span>新增颱風期間全台鐵道營運提醒與官方來源，明確標示停駛、調整班距及待確認資訊；地圖有車不代表實際開行；開啟颱風公告時跟車卡暫時隱藏</span></li>
         <li class="grp">路網與車站</li>
         <li data-cl="daysample1212"><span class="d">12/12</span><span>「軌島的一天」速度滑桿改得更明顯（兩端寫「慢」「快」），聲音也照速度挑車：越慢響的比例越高，1 秒走 1 分以下每班車都響，拉快就只挑幾班響</span></li>
+        <li data-cl="xmassleighfly1212"><span class="d">12/12</span><span>聖誕老人雪橇會讓車了：同一股道有列車靠近時，麋鹿拉著雪橇飛到電車線上方，等車過去再降落；停在站上有車進來也一樣（地下段照舊貼著軌道）</span></li>
         <li data-cl="xmassleighrest1212"><span class="d">12/12</span><span>聖誕老人雪橇在站上休息的時間縮短：平常停 5～10 分鐘就再出發，平安夜晚上到聖誕清晨只停 3～5 分鐘，一天跑的趟數變多，在地圖上比較容易遇到</span></li>
         <li data-cl="dayspeed1210"><span class="d">12/12</span><span>「軌島的一天」加了速度滑桿：把一天放慢，每班車到站都聽得到、各家班次疏密聽得出來；「各站」點一站改成放大只聽那一站，要開關各站聲音先按「混音」</span></li>
         <li data-cl="xmassleighswitch1210"><span class="d">12/12</span><span>「觀看」→「列車」新增「聖誕老人雪橇」開關：聖誕季（12/1～1/6）每個人都能關掉雪橇和「找聖誕老人」鈕，不用先在車庫兌換聖誕裝；再打開就馬上回來</span></li>
@@ -7877,7 +7878,8 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 //         隱私權政策補乘客回報、正在看／提醒計數、換裝（claude/legal-crowd-1212 0c4b8d1fe，legal1212）。開關不動（帳號同步照舊不開）；救援章不帶（要等下一版 App）。
 // v1212b：/day/ v7 照速度抽樣、速度滑桿改明顯（claude/railisland-day-v7-1212 952e6712c，更新紀錄 daysample1212）；
 //         聖誕老人雪橇休息縮短、排班 v2（claude/xmas-sleigh-dodge-1212 017886c5a，xmassleighrest1212；App 還是 v1 排班，網頁與 App 的雪橇位置暫時對不上，使用者 12-12 選一起帶）。
-const BUILD = 'v1212b';
+// v1212c：聖誕老人雪橇讓車——同一股道有車靠近就飛到電桿頂上方、車過了再落回（claude/xmas-sleigh-dodge-1212 6fea98dcd，更新紀錄 xmassleighfly1212；排班不變、App 半邊歸雪橇線）。使用者 12-12 20:28「雪橇讓車也一起帶，下一發出」。
+const BUILD = 'v1212c';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
