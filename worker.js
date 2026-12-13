@@ -13349,7 +13349,7 @@ export default {
       // (429 TooManyProviderTokenUpdates),沒必要為此多產生一把。先暖一次,兩邊之後都是快取命中。
       // 失敗吞掉:金鑰壞掉時兩條迴圈各自會再拋一次並記錄,這裡不是報錯的地方。
       if (env.APNS_KEY_P8) { try { await laJwt(env); } catch (e) {} }
-      // AI 營運整理的推播（scripts/rail_push.mjs）：核可過的推播每分鐘送一批；整理出新的一版就寫草稿、送核可請求。
+      // AI 營運整理的推播（scripts/rail_push.mjs）：核可過的推播每分鐘送一批；整理出新的一版就寫草稿、跑 AI 檢查，通過的直接核可、其餘送核可請求。
       // 不等 railAiTask：整理一輪要幾分鐘，核可後的發送不能被它拖住（新的一版下一分鐘就會被看到）。
       // 放在 JWT 預熱之後（理由同上）。自帶 .catch ⇒ 不可能改變 scheduled 的成功/失敗契約。
       const railPushTask = railPushScheduled(event, env).catch(e => {

@@ -1,6 +1,7 @@
-// AI 營運整理的推播（P2 iOS、P3 Android）：整理頁每出新的一版，就替改到的系統各寫一則推播草稿，送核可請求到管理者的手機；
-// 管理者按「核可送出」之後才分批推給使用者。第一版每一則都要人核可，沒人處理就過期，不會自動發。
-// 同時跑 AI 檢查（影子模式）：另一個模型拿官方原文核對草稿，結論寫進紀錄、附在核可請求上，不影響發送。
+// AI 營運整理的推播（P2 iOS、P3 Android）：整理頁每出新的一版，就替改到的系統各寫一則推播草稿，再跑 AI 檢查（另一個模型拿官方原文核對）。
+// 檢查通過（每一項都打勾）的直接核可，下一分鐘起分批推給使用者（12-13 起；之前每一則都要人核可，檢查只記錄、不影響發送）。
+// 沒通過或檢查沒跑完的送核可請求到管理者的手機：按「核可送出」才推，沒人處理就過期，不會自動發。
+// 同系統有新的一則核可了，舊的那則沒送完就停在送到的地方（推全體要分批送幾十分鐘，見 sendApproved）。
 // schema：schema/0016_rail_push.sql。整理本身在 rail_ai_status.mjs。
 //
 // 推給誰由規則決定，模型只判斷這次變化屬於哪一類（category）：
@@ -210,8 +211,14 @@ async function draftOne(env, db, { sys, prev, cur, revisionId, now, test }, fetc
     check = { verdict: 'error', summary: clip(e.message, 60) };
   }
 
-  const nonce = hex(crypto.getRandomValues(new Uint8Array(16)));
   await db.prepare(`UPDATE rail_push_requests SET status = 'superseded' WHERE system = ? AND status = 'pending' AND test = ?`).bind(sys, row.test).run();
+  // 自動核可：檢查通過、而且每一項都打勾，就當核可過，交給 sendApproved 分批送，不送核可請求（測試請求同一條規則，只推測試機）。
+  // 只看 verdict 不夠：模型偶爾寫 pass 卻有一項 ok:false，那種照舊等人。
+  if (check.verdict === 'pass' && Array.isArray(check.items) && check.items.length > 0 && check.items.every(i => i && i.ok === true)) {
+    const id = await insert({ ...base, ...req, status: 'approved', decided_ms: now, estimate, check_verdict: check.verdict, check_detail: JSON.stringify(check), cost_usd: cost });
+    return { sys, id, tier, estimate, check: check.verdict, auto: true };
+  }
+  const nonce = hex(crypto.getRandomValues(new Uint8Array(16)));
   const id = await insert({
     ...base, ...req, status: 'pending', nonce_hash: await sha256(nonce), estimate,
     check_verdict: check.verdict, check_detail: JSON.stringify(check), cost_usd: cost,
@@ -307,7 +314,8 @@ async function apnsSend(env, jwt, row, payload, { collapseId, ttlSec }, fetchImp
 
 // 核可過的推播：每分鐘送一批，記游標（token 字典序），送完標 sent。
 async function sendApproved(env, db, now, fetchImpl) {
-  const req = await db.prepare(`SELECT * FROM rail_push_requests WHERE status = 'approved' ORDER BY decided_ms, id LIMIT 1`).first();
+  const pick = () => db.prepare(`SELECT * FROM rail_push_requests WHERE status = 'approved' ORDER BY decided_ms, id LIMIT 1`).first();
+  let req = await pick();
   if (!req) return null;
   if (!env.APNS_KEY_P8 && !fcmConfigured(env)) return { skipped: 'no push keys' };
   const got = await db.prepare(`INSERT INTO rail_ai_kv (k, v, updated_ms) VALUES ('push_send_lock', ?, ?)
@@ -315,6 +323,12 @@ async function sendApproved(env, db, now, fetchImpl) {
     .bind(String(now + SEND_LOCK_MS), now, now).run();
   if (!got.meta || got.meta.changes !== 1) return { skipped: 'locked by another run' };
   try {
+    // 同系統有更新的一則核可了，舊的沒送完就停在送到的地方：推全體要分批送幾十分鐘，這期間核可的恢復或更新排在後面，
+    // 後面的人不該先收到過期的那則。已送出的不收回；測試與正式各算各的。放在鎖裡做：送到一半的那一輪最後會把狀態寫回 approved。
+    const stale = await db.prepare(`UPDATE rail_push_requests SET status = 'superseded' WHERE status = 'approved' AND EXISTS (
+      SELECT 1 FROM rail_push_requests n WHERE n.system = rail_push_requests.system AND n.test = rail_push_requests.test
+        AND n.status = 'approved' AND n.id > rail_push_requests.id)`).run();
+    if (stale.meta && stale.meta.changes) req = await pick();
     // 第一批：記下這件事推到哪個範圍（恢復正常時沿用）。測試請求不算一件事。
     if (!req.cursor && !req.test && req.category !== 'recovery') {
       const inc = await kvGet(db, 'push-incident:' + req.system);

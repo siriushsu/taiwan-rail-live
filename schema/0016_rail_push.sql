@@ -21,7 +21,8 @@ CREATE TABLE IF NOT EXISTS rail_push_devices (
 -- 每一則推播（草稿、核可請求、送出進度）。status：pending 待核可／approved 已核可送信中／sent 送完／
 -- skipped 略過／superseded 被同系統新的一則取代／expired 沒人處理過期／dropped 模型判斷不值得推／error 草稿失敗。
 -- title、body 是 {zh,en,ja}。nonce_hash＝核可按鈕用的一次性隨機碼的 SHA-256，隨機碼本身只在送給管理者的推播裡。
--- check_*＝AI 檢查（影子模式）的結論，只記錄、不影響發送。
+-- check_*＝AI 檢查的結論。12-13 起檢查通過（每一項都打勾）就直接 approved（nonce_hash 空、admin_sent 0），其餘照舊等人核可；
+-- 之前是影子模式，只記錄、不影響發送。
 CREATE TABLE IF NOT EXISTS rail_push_requests (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   created_ms INTEGER NOT NULL,

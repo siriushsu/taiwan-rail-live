@@ -125,7 +125,8 @@ check('沒有新的一版：什麼都不做', out.drafts === null && world.claud
 
 // ── 4. 北捷停駛 → 停駛等級、推全體、核可請求只送管理者 ─────────────────────────────────────────────
 world.draft = b => reply(b.model, draftOut('suspension'));
-world.check = b => reply(b.model, checkOut('pass'), { input_tokens: 20000, output_tokens: 1000 });
+// 第 4～9 節走人工核可：AI 檢查沒通過才送核可請求（通過的直接核可，見第 16 節）
+world.check = b => reply(b.model, checkOut('fail'), { input_tokens: 20000, output_tokens: 1000 });
 revise(T0 + 2 * MIN, { trtc: entry('停駛', '文湖線停駛', T0 + 2 * MIN) });
 out = await tick(T0 + 3 * MIN);
 let req = lastReq();
@@ -134,14 +135,14 @@ check('北捷停駛：Haiku 寫草稿、Opus 做檢查', !!drafted && !!checked 
 check('草稿請求：結構化輸出、不帶備援參數（Haiku 沒有伺服器端備援）', drafted.body.output_config.format.type === 'json_schema' && !('fallbacks' in drafted.body) && !drafted.headers['anthropic-beta']);
 check('檢查請求：帶 fallbacks default 與對應 beta header', checked.body.fallbacks === 'default' && checked.headers['anthropic-beta'] === 'server-side-fallback-2026-07-01');
 check('檢查請求：附上一版、現況、草稿與等級', /<previous_entry>/.test(checked.body.messages[0].content) && /<draft>/.test(checked.body.messages[0].content) && /等級：停駛/.test(checked.body.messages[0].content));
-check('請求列：待核可、停駛、推全體、檢查通過', req.status === 'pending' && req.tier === 'suspension' && req.audience === 'all' && req.check_verdict === 'pass' && req.test === 0);
+check('請求列：待核可、停駛、推全體、檢查沒通過', req.status === 'pending' && req.tier === 'suspension' && req.audience === 'all' && req.check_verdict === 'fail' && req.test === 0);
 check('預估人數：排除關掉北捷的人（A B D E F，不含 C）', req.estimate === 5, String(req.estimate));
 check('費用：Haiku＋Opus 記進當月花費', Math.abs(req.cost_usd - ((2000 * 0.1 + 300 * 0.5) / 1e6 + (20000 * 4 + 1000 * 20) / 1e6)) < 1e-9
   && Math.abs(Number(JSON.parse(db.prepare(`SELECT v FROM rail_ai_kv WHERE k = 'spend:2026-10'`).get().v)) - req.cost_usd) < 1e-9);
 let ap = approvalOf(req.id);
 check('核可請求：只送到管理者 A（沒有推給使用者）', world.pushes.length === 1 && ap && ap.token === A && req.admin_sent === 1);
 check('核可請求：類別、collapse id、alert 推播類型', ap.payload.aps.category === 'RAIL_PUSH_APPROVAL' && ap.headers['apns-collapse-id'] === 'rp-approval-trtc' && ap.headers['apns-push-type'] === 'alert' && ap.headers['apns-topic'] === 'tw.railisland.app.nativedev');
-check('核可請求：顯示等級、對象與 AI 檢查結論', /^待核可｜北捷/.test(ap.payload.aps.alert.title) && /停駛・推全體/.test(ap.payload.aps.alert.subtitle) && /AI 檢查：通過/.test(ap.payload.aps.alert.body));
+check('核可請求：顯示等級、對象與 AI 檢查結論', /^待核可｜北捷/.test(ap.payload.aps.alert.title) && /停駛・推全體/.test(ap.payload.aps.alert.subtitle) && /AI 檢查：不通過/.test(ap.payload.aps.alert.body));
 check('核可請求：隨機碼只在推播裡，資料庫只存雜湊', /^[0-9a-f]{32}$/.test(ap.payload.rp.nonce) && req.nonce_hash.length === 64 && !JSON.stringify(req).includes(ap.payload.rp.nonce));
 out = await tick(T0 + 4 * MIN);
 check('沒核可：下一分鐘不會推給使用者', world.pushes.length === 1);
@@ -326,7 +327,7 @@ db.prepare('UPDATE rail_push_devices SET admin = 1 WHERE token = ?').run(G);
 
 world.pushes = []; world.fcmSends = []; world.oauth = [];
 world.draft = b => reply(b.model, draftOut('suspension', '北捷板南線停駛'));
-world.check = b => reply(b.model, checkOut('pass'));
+world.check = b => reply(b.model, checkOut('fail'));
 revise(T0 + 1000 * MIN, { trtc: entry('停駛', '板南線停駛', T0 + 1000 * MIN) });
 await tick(T0 + 1001 * MIN);
 req = lastReq();
@@ -382,6 +383,60 @@ const bigFcm = JSON.stringify(fcmNoticeMessage(longReq, 'ja', ftok('Z')));
 check('FCM：最長的標題與內文也在 4 KB 上限內', new TextEncoder().encode(bigFcm).length < 4096, String(new TextEncoder().encode(bigFcm).length));
 wr = await worker.fetch(new Request('https://railisland.tw/api/push/register', { method: 'POST', body: JSON.stringify({ token: ftok('W'), platform: 'android', topic: 'tw.railisland.app', off: [] }) }), wenv, { waitUntil() {} });
 check('worker：POST /api/push/register 收 Android', wr.status === 200 && devRow(ftok('W')).platform === 'android');
+
+// ── 16. 自動核可：AI 檢查通過（每一項都打勾）就直接核可、不送核可請求；沒通過的照舊等人 ──────────────────────
+db.prepare(`UPDATE rail_push_requests SET status = 'sent' WHERE status = 'approved'`).run(); // 前面幾節還沒送完的先當送完，這節只看自己的
+for (let i = 0; i < 205; i++) db.prepare(`INSERT INTO rail_push_devices (token, platform, topic, created_ms, updated_ms) VALUES (?, 'ios', 'tw.railisland.app', 0, 0)`).run('0' + i.toString(16).padStart(63, '0')); // 推全體超過一批（200 台），才看得到送到一半
+const notices = id => world.pushes.filter(p => p.payload.rp && p.payload.rp.kind === 'notice' && (id == null || p.payload.rp.id === id));
+const rowOf = id => db.prepare('SELECT * FROM rail_push_requests WHERE id = ?').get(id);
+world.pushes = []; world.fcmSends = [];
+world.draft = b => reply(b.model, draftOut('suspension', '機捷全線停駛'));
+world.check = b => reply(b.model, checkOut('fail'));
+revise(T0 + 1100 * MIN, { tymc: entry('停駛', '全線停駛', T0 + 1100 * MIN) });
+await tick(T0 + 1101 * MIN);
+const tyFail = lastReq();
+check('自動核可：檢查沒通過照舊待核可、送核可請求', tyFail.system === 'tymc' && tyFail.status === 'pending' && !!approvalOf(tyFail.id), `${tyFail.system} ${tyFail.status}`);
+world.pushes = [];
+world.check = b => reply(b.model, { ...checkOut('pass'), items: checkOut('fail').items }); // 寫 pass，但「時刻」那項沒打勾
+revise(T0 + 1102 * MIN, { tymc: entry('停駛', '全線停駛（二）', T0 + 1102 * MIN) });
+await tick(T0 + 1103 * MIN);
+const tyHalf = lastReq();
+check('自動核可：寫 pass 但有一項沒打勾，照舊待核可', tyHalf.status === 'pending' && tyHalf.check_verdict === 'pass' && !!approvalOf(tyHalf.id), tyHalf.status);
+world.pushes = [];
+world.check = b => reply(b.model, checkOut('pass'));
+revise(T0 + 1104 * MIN, { tymc: entry('停駛', '全線停駛（更新）', T0 + 1104 * MIN) });
+await tick(T0 + 1105 * MIN);
+req = lastReq();
+check('自動核可：檢查通過直接 approved、記核可時間，不送核可請求、不存隨機碼', req.system === 'tymc' && req.status === 'approved' && req.decided_ms === T0 + 1105 * MIN
+  && req.check_verdict === 'pass' && !req.nonce_hash && !req.admin_sent && world.pushes.length === 0, `${req.status} ${req.decided_ms} admin=${req.admin_sent} pushes=${world.pushes.length}`);
+check('自動核可：同系統還在等人的舊草稿改成作廢', rowOf(tyFail.id).status === 'superseded' && rowOf(tyHalf.id).status === 'superseded');
+// 下一分鐘開始送；同一分鐘整理頁又出一版（恢復），草稿寫在送完這一批之後
+world.pushes = [];
+world.draft = b => reply(b.model, draftOut('recovery', '機捷恢復正常'));
+revise(T0 + 1105.5 * MIN, { tymc: entry('正常', '全線恢復', T0 + 1105.5 * MIN) });
+await tick(T0 + 1106 * MIN);
+const tyRec = lastReq(), tyStop = rowOf(req.id);
+check('自動核可：下一分鐘起分批推給使用者，沒有核可請求', notices(req.id).length > 0 && world.pushes.every(p => p.payload.rp.kind !== 'approval') && tyStop.sent > 0, `notices=${notices(req.id).length}`);
+check('自動核可前提：推全體一分鐘送不完（還在送），恢復也自動核可（沿用推全體）', tyStop.status === 'approved' && !!tyStop.cursor
+  && tyRec.category === 'recovery' && tyRec.status === 'approved' && tyRec.audience === 'all', `${tyStop.status} ${tyRec.category} ${tyRec.status} ${tyRec.audience}`);
+world.pushes = [];
+await tick(T0 + 1107 * MIN);
+const tyStop2 = rowOf(req.id);
+check('同系統新的一則核可了：舊的停在送到的地方（作廢、不再送），新的從頭送', tyStop2.status === 'superseded' && tyStop2.cursor === tyStop.cursor && tyStop2.sent === tyStop.sent
+  && notices(req.id).length === 0 && notices(tyRec.id).length > 0, `${tyStop2.status} old=${notices(req.id).length} new=${notices(tyRec.id).length}`);
+// 測試請求通過檢查：一樣自動核可，只推測試機（A、F），不作廢正式那則
+world.pushes = []; world.fcmSends = [];
+world.draft = b => reply(b.model, draftOut('suspension', '北捷測試停駛'));
+db.prepare(`INSERT INTO rail_ai_kv (k, v, updated_ms) VALUES ('push-test:trtc', '1', ?)`).run(T0);
+await tick(T0 + 1110 * MIN);
+const tyTest = lastReq();
+check('自動核可：測試請求通過也是 approved、對象是測試機，正式那則照送', tyTest.test === 1 && tyTest.audience === 'testers' && tyTest.status === 'approved' && !approvalOf(tyTest.id)
+  && rowOf(tyRec.id).status !== 'superseded', `${tyTest.test} ${tyTest.audience} ${tyTest.status} rec=${rowOf(tyRec.id).status}`);
+while (rowOf(tyRec.id).status === 'approved') await tick(T0 + 1111 * MIN);
+world.pushes = []; world.fcmSends = [];
+await tick(T0 + 1112 * MIN);
+check('自動核可：測試請求只推 A、F', notices(tyTest.id).map(p => p.token).sort().join() === [A, F].sort().join() && world.fcmSends.length === 0 && rowOf(tyTest.id).status === 'sent',
+  `${notices(tyTest.id).length} ${rowOf(tyTest.id).status}`);
 
 console.log(fails ? `\n${fails} 項失敗` : '\n全部通過');
 process.exit(fails ? 1 : 0);

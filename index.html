@@ -7932,7 +7932,10 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 //         Codex 鐵道攝影點「看一趟」＋新地景四批：多良海岸、山林層次與路肩道碴、遠山海天光色、車身日照（codex/rail-scenery-web-1212 da9dd2d56，
 //         scenery1212／coast1212／photoride1212／railphoto1212／raillight1212；分支自編的 v1212b～e 是它的批次名，不是網站發數）；
 //         台鐵不停靠站首次通報校正位置（484772c0e，trapassclock1212，另一條線 12-12 21:55 推上 main）。使用者 12-12 22:16「下一發可以出貨 codex那邊應該還有一些地景地圖的改善」。
-const BUILD = 'v1212d';
+// v1213a：只動 Worker——營運推播改成 AI 檢查通過（每一項都打勾）就自動核可、直接分批推；沒通過或檢查沒跑完的照舊送核可請求到管理者手機。
+//         同系統有新的一則核可了，舊的沒送完就停（推全體要送約 49 分鐘，恢復不該排在過期的停駛後面）。claude/push-auto-1213（d63dacf8f＋複審後補兩道擋）。
+//         使用者 12-13 20:13「推播核可請改成自動核可」。畫面不變，更新紀錄不加（照 v1208b 後端改動的前例）。
+const BUILD = 'v1213a';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
