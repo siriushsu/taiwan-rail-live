@@ -703,33 +703,94 @@ const INS={
 const VOL=.2,insName=s=>snd&&sty!=='ping'?INS[sty][FT[s].ins].n:'';   // 12 站各用哪一種樂器：FT[s].ins
 // 這一站下一個音：從和弦音裡挑，跟上一個音隔一兩步（聽起來像一條旋律），k 個音就往下疊
 function pickN(s,pcs,lo,hi,k){const c=[];for(let m=lo;m<=hi;m++)if(pcs.includes(m%12))c.push(m);let i=LAST[s];if(i==null||i>=c.length)i=c.length>>1;i=clamp(i+[-2,-1,1,2][Math.random()*4|0],2*(k-1),c.length-1);LAST[s]=i;const r=[];for(let j=0;j<k;j++)r.push(c[i-2*j]);return r}
-function play(list,T,pcs){const S=INS[sty],ga=Math.min(1,Math.sqrt(2/list.length));for(const [s,d] of list){const x=S[FT[s].ins];x.p(T,x.lo?pickN(s,pcs,x.lo,x.hi,x.k):null,pn(d,sty==='edm'?dk:out),VOL*x.g*ga)}}   // 同一拍超過兩班時每聲調小（總能量不超過兩聲）
+function play(list,T,pcs){const S=INS[sty],ga=Math.min(1,Math.sqrt(2/list.length))*GV;for(const [s,d] of list){const x=S[FT[s].ins];x.p(T,x.lo?pickN(s,pcs,x.lo,x.hi,x.k):null,pn(d,sty==='edm'?dk:out),VOL*x.g*ga)}}   // 同一拍超過兩班時每聲調小（總能量不超過兩聲）；GV＝車多車少的力度（v9）
 // 等著上台的車（12-12 v8）：每一班都排，照到站先後；等太久（0.8 秒）就算了。一拍原本響 k 班，排的車多就一起響，最多 3k 班，
 //   所以拉快時車越多、一拍響越多，不會變稀（v6 每站只留一筆，同一站接連到的車會併成一聲；v7 照速度抽樣，拉快反而變稀，使用者 12-12 退回）。畫面上的漣漪排在聲音響的那一刻
 const pt=T=>performance.now()+(T-ac.currentTime)*1000;
 function take(k,T){const now=ac.currentTime;let i=0;while(i<WT.length&&now-WT[i][3]>.8)i++;if(i)WT.splice(0,i);const r=WT.splice(0,3*k);for(const e of r)rip.push({T:e[2],s:e[0],d:e[1],at:pt(T),n:1,rg:e[4],c:e[5]});return r}
-// 和弦進行：爵士 Dm9–G13–Cmaj9–A7（每個和弦一小節：w＝走路貝斯，p＝這個和弦可以用的音）；電子 Am–F–C–G
+// v8 以前的爵士伴奏：Dm9–G13–Cmaj9–A7 四小節一直重播（w＝走路貝斯，p＝這個和弦可以用的音）。v9 起只剩「聽它的旋律」在用（jzOld），一般播放改走下面每家自己的曲子
 const JZ=[[[38,41,45,44],[2,5,9,0,4]],[[43,47,50,37],[7,11,2,5,9,4]],[[36,40,43,34],[0,4,7,11,2]],[[33,37,40,39],[9,1,4,7,10,5]]].map(([w,p])=>({w,p}));
-const ED=[[45,[9,0,4,7,11]],[41,[5,9,0,4,7]],[48,[0,4,7,11,2]],[43,[7,11,2,9]]].map(([r,p])=>({r,p}));
-// 打拍子的聲部音量：爵士的 ride 鈸、腳踏鈸、貝斯比各站樂器小約 10 dB（當背景）
-const BK={ride:0.098,chick:0.427,bass:0.096,hatD:0.397};
+// 打拍子的聲部音量：爵士的 ride 鈸、腳踏鈸、貝斯比各站樂器小約 10 dB（當背景）；comp＝鋼琴和弦、fill＝段落尾巴的鼓、crash＝段落開頭的鈸（v9）
+const BK={ride:0.098,chick:0.427,bass:0.096,hatD:0.397,comp:0.026,fill:0.16,crash:0.05};
+function jzOld(i,T){const b=Math.floor(i/3)%4,u=i%3,C=JZ[Math.floor(i/12)%4];
+  if(u===0||(u===2&&b%2))ride(T,(u?.6:1)*BK.ride);if(u===0)bassJ(T,C.w[b],BK.bass);if(u===0&&b%2)chick(T,BK.chick);
+  if(u!==1)play(take(u?1:2,T),T,C.p)}
+// ── 每家一首曲子，跟著一天走（v9，12-13）
+//   曲子：每家自己的調、速度、和弦，A、B 兩段排成 AABA（台鐵是藍調、高鐵是快板、北捷是小調、林鐵是三拍子的圓舞曲）；「全部」的 A 段就是原本那四小節
+//   時段：05:00–06:30 與 23:30 以後慢約 15%；10:00–15:00 整首升四度（換段落時才換）
+//   車多車少：這家此刻同時在跑的班數 ÷ 一天最多（lvAt）決定伴奏多厚，各站的音也跟著輕重（GV）。每班車照樣都排、不因為車少丟車
+//     少（<0.25）：不打 ride、腳踏鈸輕輕帶 2、4 拍、貝斯兩拍一個音、一小節一個長和弦
+//     中（<0.55）：走路貝斯、ride、一小節一下鋼琴和弦；多：鋼琴兩三下、段落最後一小節鼓加花；很多（≥0.8）：段落開頭再敲一下鈸
+const CQ={maj9:[0,4,7,11,2],maj7:[0,4,7,11],m9:[0,3,7,10,2],m7:[0,3,7,10,5],'13':[0,4,7,10,2,9],'9':[0,4,7,10,2],'7':[0,4,7,10],'7alt':[0,4,7,10,1,8],m7b5:[0,3,6,10,5],'7sus':[0,5,7,10,2],m6:[0,3,7,9,2],dim7:[0,3,6,9],'6':[0,4,7,9,2]};
+const NN={C:0,Db:1,D:2,Eb:3,E:4,F:5,'F#':6,Gb:6,G:7,Ab:8,A:9,Bb:10,B:11};
+function chd(x){const m=/^([A-G][b#]?)(.*)$/.exec(x);return {r:NN[m[1]],q:CQ[m[2]]}}
+function song(bpm,bpb,A,B,form='AABA'){const bs=s=>s.split('|').map(b=>b.trim().split(/\s+/).map(chd)),a=bs(A),b=bs(B);return {bpm,bpb,sec:[...form].map(c=>c==='A'?a:b)}}
+const SONG={
+  all:song(132,4,'Dm9|G13|Cmaj9|A7alt|Dm9|G13|Cmaj9|Em7 A7alt','Fmaj9|Bb13|Em7|A7alt|Dm9|G13|Cmaj9|Dm9 G13'),
+  tra:song(120,4,'F13|Bb13|F13|Cm7 F13|Bb13|Bdim7|F13|Am7b5 D7alt|Gm9|C13|F13 D7alt|Gm9 C13','Bbmaj9|Bbm6|Am7|D7alt|Gm9|C13|F6|Gm9 C13','AAB'),
+  thsr:song(168,4,'Bbmaj7 G7alt|Cm7 F7|Dm7 G7alt|Cm7 F7|Fm7 Bb7|Ebmaj7 Ab13|Dm7 G7alt|Cm7 F7','D9|D9|G9|G9|C9|C9|F9|F7alt'),
+  trtc:song(140,4,'Cm9|Cm9|Fm9|Fm9|Dm7b5|G7alt|Cm9|Dm7b5 G7alt','Ebmaj9|Abmaj9|Dm7b5|G7alt|Cm9|Bbm7 Eb13|Abmaj9|Dm7b5 G7alt'),
+  ntmc:song(126,4,'Abmaj9|Fm9|Bbm9|Eb13|Cm7|F7alt|Bbm9|Eb13','Dbmaj9|Gb13|Cm7|F7alt|Bbm9|Eb7sus|Abmaj9|Eb13'),
+  tymc:song(144,4,'Dmaj9|Bm9|Em9|A13|Dmaj9|F#m7 B7alt|Em9|A13','Gmaj9|Gm6|F#m7|B7alt|Em9|A7sus|Dmaj9|A13'),
+  tmrt:song(116,4,'Gmaj9|Em9|Am9|D13|Bm7|E7alt|Am9|D7sus','Cmaj9|Cm6|Bm7|E7alt|Am9|D13|Gmaj9|D13'),
+  krtc:song(128,4,'Am9|D13|Am9|D13|Fmaj9|E7alt|Am9|E7alt','Fmaj9|G13|Em7|Am9|Dm9|G13|Cmaj9|E7alt'),
+  afr:song(104,3,'Fmaj9|Dm9|Gm9|C13|Am7|D7alt|Gm9|C7sus','Bbmaj9|Bbm6|Am7|D7alt|Gm9|C13|Fmaj9|C7sus')};
+const tf=x=>x<390?.86:x<420?.86+.14*(x-390)/30:x<1380?1:x<1410?1-.16*(x-1380)/30:.84,keyUp=x=>x>=600&&x<900?5:0;
+const CMX=new WeakMap();let CON=null,GV=1;
+function lvAt(x){if(!CNT.length)return .5;let m=CMX.get(CNT);if(m==null)CMX.set(CNT,m=Math.max(1,...CNT.map(c=>c[1])));return CNT[clamp(Math.floor((x-CNT[0][0])/5),0,CNT.length-1)][1]/m}
+// 和弦移調後：r＝根音、q＝從根音算的音程、p＝可以用的音
+const tc=(c,k)=>({r:(c.r+k)%12,q:c.q,p:c.q.map(i=>(c.r+k+i)%12)});
+// 往下一拍：一小節走完就換下一小節（段落走完換下一段、整首走完從頭），換小節時看現在幾點、車多不多
+function conBeat(bpb){const S=SONG[KEY]||SONG.all;let C=CON;
+  if(!C||C.S!==S){C=CON={S,si:0,bi:-1,beat:bpb,bl:41,tr:keyUp(t)}}
+  if(++C.beat<bpb)return C;C.beat=0;
+  if(++C.bi>=S.sec[C.si].length){C.bi=0;C.si=(C.si+1)%S.sec.length;C.tr=keyUp(t)}
+  const L=S.sec[C.si],nb=C.bi+1<L.length?L[C.bi+1]:S.sec[(C.si+1)%S.sec.length][0];
+  C.ch=L[C.bi].map(c=>tc(c,C.tr));C.nx=tc(nb[0],C.bi+1<L.length?C.tr:keyUp(t));C.end=C.bi===L.length-1;C.top=C.bi===0;
+  C.lv=lvAt(t);C.bpm=S.bpm*tf(t);GV=.8+.25*C.lv;
+  const lv=C.lv,P=bpb===3?(lv<.25?[[0]]:[[3,6]]):lv<.25?[[0]]:lv<.55?[[0],[5],[8],[2]]:lv<.8?[[0,5],[5,9],[2,8],[0,8]]:[[0,5,11],[2,5,9],[0,5,8],[5,9,11]];
+  C.cp=new Set(P[Math.random()*P.length|0]);return C}
+const chAt=(C,beat,bpb)=>C.ch.length>1&&beat>=bpb/2?C.ch[1]:C.ch[0];
+const bNear=(pc,x)=>{let m=pc+36;while(m<31)m+=12;while(m>50)m-=12;return [m-12,m,m+12].filter(y=>y>=31&&y<=50).reduce((a,y)=>Math.abs(y-x)<Math.abs(a-x)?y:a)};
+// 走路貝斯：每個和弦的第一拍彈根音、換和弦前一拍從上下半音靠過去，中間挑和弦音（3、5、7 度，離上一個音一個五度以內、不重複）
+function wbass(C,beat,bpb){const half=C.ch.length>1,c=chAt(C,beat,bpb),nx=half&&beat<bpb/2?C.ch[1]:C.nx,last=half?beat===bpb/2-1||beat===bpb-1:beat===bpb-1;let m;
+  if(beat===0||(half&&beat===bpb/2))m=bNear(c.r,C.bl);
+  else if(last){const g=bNear(nx.r,C.bl);m=g+(Math.random()<.5?1:-1);if(m>50||m<31)m=g+(m>50?-1:1)}
+  else{const k=[];for(let x=31;x<=50;x++)if(x!==C.bl&&Math.abs(x-C.bl)<=7&&c.q.slice(1,4).some(i=>(c.r+i)%12===x%12))k.push(x);m=k.length?k[Math.random()*k.length|0]:bNear(c.r,C.bl)}
+  return C.bl=m}
+// 鋼琴和弦（伴奏）：不彈根音，3、7、9 度擠在 52–67 之間，聲音悶一點，跟「鋼琴」那一站分得出來
+function comp(T,c,v,len=.9){const o=lpf(pn(.25),1700),ms=[...new Set(c.q.slice(1,5).map(i=>{let m=(c.r+i)%12+48;while(m<53)m+=12;while(m>67)m-=12;return m}))].sort((a,b)=>a-b);
+  for(const m of ms)adds(o,T,mf(m),v,[[1,1,len],[2.003,.35,len*.6],[3.008,.12,len*.4]],.004)}
+function crash(T,v){const o=pn(-.3);metal(o,T,v,.001,2.2,4000,1.5);nz(o,T,'highpass',5000,.7,v*.6,1.8)}
+const tom=(T,f,v)=>{const o=pn(f>150?.2:-.2);drm(o,T,f*1.3,f,v,.3);nz(o,T,'lowpass',600,.7,v*.2,.04)};
 const STY={
   ping:{name:'清脆',desc:'每停一站，響一聲'},
-  jazz:{name:'爵士',desc:'每一站一種樂器：鼓、薩克斯風、小號、鋼琴等',bpm:132,sub:3,step(i,T){const b=Math.floor(i/3)%4,u=i%3,C=JZ[Math.floor(i/12)%4];
-    if(u===0||(u===2&&b%2))ride(T,(u?.6:1)*BK.ride);if(u===0)bassJ(T,C.w[b],BK.bass);if(u===0&&b%2)chick(T,BK.chick);
-    if(u!==1)play(take(u?1:2,T),T,C.p)}},
-  drum:{name:'鼓',desc:'每一站是一種鼓',bpm:100,sub:4,step(i,T){const u=i%4;if(!(u%2))hat(T,(u?.6:1)*BK.hatD);play(take(u%2?1:2,T),T)}},
-  edm:{name:'電子',desc:'舞曲節拍，每一站是一種合成器',bpm:122,sub:4,step(i,T){const b=Math.floor(i/4)%4,u=i%4,C=ED[Math.floor(i/16)%4];
-    if(u===0){kick(T,.55);duck(T)}if(u===0&&b%2)clap(pn(-.05),T,.3);if(u===2)hat(T,.04,.12);else if(u%2)hat(T,.012);
-    if(u===0||u===2)sbass(T,C.r+(u?12:0),.18);play(take(1,T),T,C.p)}}};
+  jazz:{name:'爵士',desc:'每一站一種樂器：鼓、薩克斯風、小號、鋼琴等',bpm:132,sub:3,tempo:()=>CON?CON.bpm:(SONG[KEY]||SONG.all).bpm*tf(t),step(i,T){const u=i%3,S=SONG[KEY]||SONG.all,bpb=S.bpb,C=u===0?conBeat(bpb):CON||conBeat(bpb),b=C.beat,lv=C.lv,c=chAt(C,b,bpb),bk=bpb===4?b%2:b>0,fin=C.end&&lv>=.55&&b>=bpb-(lv>=.8?2:1);
+    if(fin){if(b===bpb-1||u===0)snare(pn(.1),T,BK.fill*(.6+.2*u+(b===bpb-1?.3:0)));if(lv>=.8&&b===bpb-2&&u!==1)tom(T,u?125:190,BK.fill*1.4)}
+    else if(lv>=.25){if(u===0||(u===2&&bk))ride(T,(u?.6:1)*BK.ride*(.7+.5*lv))}
+    if(u===0&&C.top&&b===0&&lv>=.8)crash(T,BK.crash);
+    if(u===0&&(lv>=.25||b%2===0))bassJ(T,lv<.25&&b===2&&bpb===4?(C.bl=bNear(C.ch.length>1?c.r:(c.r+7)%12,C.bl)):wbass(C,b,bpb),BK.bass*(.75+.45*lv));   // 車少：兩拍一個音（根音、五度）
+    if(u===0&&(bpb===4?b%2:b===1))chick(T,BK.chick*(lv<.25?.7:1));
+    if(C.cp.has(b*3+u))comp(T,c,BK.comp*(.7+.5*lv),lv<.25?1.8:.9);
+    if(u!==1)play(take(u?1:2,T),T,c.p)}},
+  drum:{name:'鼓',desc:'每一站是一種鼓',bpm:100,sub:4,tempo:()=>(CON?CON.bpm:(SONG[KEY]||SONG.all).bpm*tf(t))*.76,step(i,T){const u=i%4,C=u===0?conBeat(4):CON||conBeat(4),lv=C.lv;
+    if(C.end&&lv>=.55&&C.beat===3){if(u===0||lv>=.8)tom(T,[190,160,125,95][u],BK.fill*1.3)}
+    else if(lv<.25?u===0:!(u%2))hat(T,(u?.6:1)*BK.hatD);if(lv>=.55&&u%2)nz(pn(.3),T,'highpass',8500,.7,BK.hatD*.22,.035);
+    play(take(u%2?1:2,T),T)}},
+  edm:{name:'電子',desc:'舞曲節拍，每一站是一種合成器',bpm:122,sub:4,step(i,T){const u=i%4,C=u===0?conBeat(4):CON||conBeat(4),b=C.beat,lv=C.lv,c=chAt(C,b,4),r=40+(c.r+8)%12;
+    if(u===0&&(lv>=.55||(lv>=.25&&b%2===0))){kick(T,.55);duck(T)}if(u===0&&b%2&&lv>=.25)clap(pn(-.05),T,lv<.55?.2:.3);
+    if(C.end&&lv>=.8&&b>=2)snare(pn(0),T,BK.fill*(.4+.25*((b-2)*4+u)/7));
+    if(u===2)hat(T,.04,.12);else if(u%2&&lv>=.25)hat(T,.012);
+    if(u===0&&C.top&&b===0&&lv>=.8)crash(T,BK.crash);
+    if(lv<.25?u===0&&b%2===0:u===0||u===2)sbass(T,r+(u?12:0),.18);play(take(1,T),T,c.p)}}};
 function note(s,d,Ts,rg,c){if(!snd||!ac||(foc>=0?s!==foc:MU.has(s)))return;if(ac.state!=='running')ac.resume();
   if(sty!=='ping'){WT.push([s,d,Ts,ac.currentTime,rg,c]);return}
   const n=ac.currentTime;if(n-lastN>.1){lastN=n;bud=0}if(bud++>4)return;ping(n,s,d)}
 // 有拍子的曲風：每 30 毫秒往後排 0.15 秒的拍子（播放中，或剛換曲風的試聽兩小節）
 function tick(){if(!snd||!ac||sty==='ping'||ac.state!=='running')return;const S=STY[sty],now=ac.currentTime;
-  if(!playing&&now>demoTo){nxt=0;WT.length=0;dq.length=0;return}
-  const dt=60/S.bpm/S.sub;if(nxt<now){nxt=now+.06;stp=0}
-  while(nxt<now+.15){if(dq.length&&stp%(S.sub===3?3:2)===0){const e=dq.shift();WT.push([e[0],e[1],e[2],now,e[3],e[4]])}S.step(stp,nxt);stp++;nxt+=dt}}
+  if(!playing&&now>demoTo){nxt=0;WT.length=0;dq.length=0;CON=null;return}
+  if(nxt<now){nxt=now+.06;stp=0;CON=null}   // 重新開始播：曲子從頭
+  while(nxt<now+.15){if(dq.length&&stp%(S.sub===3?3:2)===0){const e=dq.shift();WT.push([e[0],e[1],e[2],now,e[3],e[4]])}S.step(stp,nxt);stp++;nxt+=60/(S.tempo?S.tempo():S.bpm)/S.sub}}   // 速度每一格重看（v9：每家不同、清晨深夜慢一點，換小節時才變）
 setInterval(tick,30);
 // ── 一班車的旋律（資訊卡的「聽它的旋律」）：整趟壓成 14～40 秒，跟著爵士的拍子（132 bpm、搖擺八分音符）與和弦（Dm9–G13–Cmaj9–A7），最後一站落在 Cmaj9。
 //    每停一站一個音（鐵琴）；停到 12 站時，那一站的樂器也一起響。音高＝它在運行圖上的高低：越上面越高（捷運、高鐵是北邊，林鐵是山上；
@@ -794,7 +855,7 @@ function melPlay(M,e){const T=M.st+e.a,o=M.o,J=INS.jazz;
 // 往後排 0.2 秒：旋律的音、伴奏（借爵士的 ride 鈸、走路貝斯、腳踏鈸；pn() 預設接 out，排的時候暫時把 out 換成旋律自己的音量鈕）
 function melTick(){if(!MEL||!ac||ac.state!=='running')return;const M=MEL,now=ac.currentTime,o0=out;out=M.g;
   try{while(M.i<M.ev.length&&M.st+M.ev[M.i].a<now+.2){melPlay(M,M.ev[M.i]);M.i++}
-    while(M.k<M.nb*12&&M.st+M.k*MS<now+.2){if(BG)jzNear(M.k+M.off*12,M.st+M.k*MS,M.dens[Math.min(Math.floor(M.k/12),M.nb-1)]);else STY.jazz.step(M.k+M.off*12,M.st+M.k*MS);M.k++}}finally{out=o0}}
+    while(M.k<M.nb*12&&M.st+M.k*MS<now+.2){if(BG)jzNear(M.k+M.off*12,M.st+M.k*MS,M.dens[Math.min(Math.floor(M.k/12),M.nb-1)]);else jzOld(M.k+M.off*12,M.st+M.k*MS);M.k++}}finally{out=o0}}
 // 伴奏試作 B：附近 0 班＝只剩旋律、1 班起有走路貝斯、3 班起加 ride 鈸、6 班起加腳踏鈸（樂手跟著沿路的車多寡進出）
 function jzNear(i,T,n){const b=Math.floor(i/3)%4,u=i%3,C=JZ[Math.floor(i/12)%4];
   if(n>=3&&(u===0||(u===2&&b%2)))ride(T,(u?.6:1)*BK.ride);if(n>=1&&u===0)bassJ(T,C.w[b],BK.bass);if(n>=6&&u===0&&b%2)chick(T,BK.chick)}
@@ -806,7 +867,7 @@ function stopMel(done){if(!MEL)return;const M=MEL;MEL=null;if(ac&&!done)M.g.gain
   if(!done){const n=performance.now();rip=rip.filter(r=>r.at<=n)}card();ui()}
 // 換曲風時先彈一小段，暫停中也聽得到是什麼聲音
 function demo(){const n=ac.currentTime+.08,D=[[11,"S"],[8,"N"],[5,"S"],[2,"N"],[0,"S"],[3,"N"],[6,"S"],[9,"N"]].filter(([s])=>!MU.has(s)).map(([s,d],i)=>{const f=FT[s],r=i%f.rn;return [s,d,t,r,f.c[r]]});
-  if(sty==='ping'){D.slice(0,5).forEach(([s,d],i)=>ping(n+i*.13,s,d));return}nxt=0;demoTo=n+60/STY[sty].bpm*8;dq=D}
+  if(sty==='ping'){D.slice(0,5).forEach(([s,d],i)=>ping(n+i*.13,s,d));return}nxt=0;demoTo=n+60/(STY[sty].tempo?STY[sty].tempo():STY[sty].bpm)*8;dq=D}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&snd&&ac)ac.resume()});
 function mkAC(){if(ac)return;ac=new (window.AudioContext||window.webkitAudioContext)();const c=CMP=ac.createDynamicsCompressor();out=ac.createGain();out.gain.value=.8;out.connect(c);c.connect(ac.destination);dk=ac.createGain();dk.connect(out)}
 // 聲音選單
