@@ -24,6 +24,7 @@
   const S = {
     books: {}, loading: {}, failed: {}, // 每種語言一份（zh 原稿；en／ja／ko 原稿加翻譯）
     lang: null,            // 現在的路線、清單是哪一種語言的（換介面語言時收掉重算）
+    podcasts: null, podcastAsked: false, // 延伸收聽的節目表（只在中文介面載、只試一次）
     auto: false,
     played: new Set(),     // 這次開網頁播過的故事：同一則不重播
     trialKeys: new Set(),  // 這次開網頁試播過的跟車（同一次跟車只試一次）
@@ -83,8 +84,18 @@
     if (catalogReady()) return Promise.resolve();
     return new Promise(res => { let n = 0; const iv = setInterval(() => { if (catalogReady() || ++n > 50) { clearInterval(iv); res(); } }, 200); });
   }
+  /** 延伸收聽的節目表：選用，獨立載入，慢或失敗時仍能先讀故事；同 App 只在中文介面出現。 */
+  function ensurePodcasts() {
+    if (S.podcastAsked || uiLang() !== 'zh' || !fn('railPodcastFetch')) return;
+    S.podcastAsked = true;
+    Promise.resolve(root.railPodcastFetch()).then(raw => {
+      S.podcasts = R.parsePodcasts(raw);
+      renderPanel(false);
+    }).catch(() => {});
+  }
   function ensureBook(l) {
     l = l || uiLang();
+    ensurePodcasts();
     if (S.books[l] || S.loading[l] || S.failed[l] || !fn('railStoriesFetch')) return;
     S.loading[l] = true;
     Promise.resolve(root.railStoriesFetch(l)).then(got => (l === 'zh' ? got : whenCatalog().then(() => got))).then(([stories, directions, translation]) => {
@@ -709,6 +720,19 @@
     if (v.boardSt) h += '<button type="button" class="sp-foot" data-back="board">' + esc(tr('‹ 回{station}看板', { station: label })) + '</button>';
     return h;
   }
+  function podcastHtml(storyId, expanded) {
+    if (uiLang() !== 'zh') return ''; // 節目是中文的：英日韓介面不出這一節（同 App）
+    const episodes = S.podcasts?.byStory.get(storyId);
+    if (!episodes) return '';
+    const limit = 3;
+    const visible = expanded ? episodes : episodes.slice(0, limit);
+    const rows = visible.map(e =>
+      '<a href="' + esc(e.url) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(S.podcasts.show + ' EP' + e.ep + ' ' + e.title) + '">' +
+      '<span><b>EP' + e.ep + '　' + esc(e.note) + '</b><small>' + esc(e.date) + '・' + e.minutes + ' 分</small></span>' +
+      '<span aria-hidden="true">↗</span></a>');
+    const more = !expanded && episodes.length > limit ? '<button type="button" class="sp-podcast-more">再看 ' + (episodes.length - limit) + ' 集</button>' : '';
+    return '<section class="sp-podcast"><h4>延伸收聽：' + esc(S.podcasts.show) + '</h4>' + rows.join('') + more + '</section>';
+  }
   function cardHtml(v) {
     const story = v.pass ? v.pass.story : v.story;
     if (!story) return head(tr('沿線小故事'));
@@ -721,6 +745,7 @@
       '<div class="sp-place">' + esc(placeLine) + '</div>' +
       (story.intro ? '<p class="sp-intro">' + esc(story.intro) + '</p>' : '') +
       '<p class="sp-text">' + esc(text) + '</p>';
+    h += podcastHtml(story.id, v.podOpen);
     if (story.sources.length) {
       // 出處的標題照原文（多半是中文網頁的標題），只有「出處：」跟著介面語言
       h += '<div class="sp-src">' + story.sources.map(s => {
@@ -754,6 +779,13 @@
     const v = S.view;
     if (!v) return;
     if (e.target.closest('h3 .close')) { closePanel(); return; }
+    if (e.target.closest('.sp-podcast-more')) {
+      const firstNew = e.currentTarget.querySelectorAll('.sp-podcast a').length;
+      v.podOpen = true;
+      renderPanel(false);
+      e.currentTarget.querySelectorAll('.sp-podcast a')[firstNew]?.focus();
+      return;
+    }
     const seg = e.target.closest('.sp-seg button');
     if (seg) { v.seen = seg.dataset.seen === '1'; renderPanel(true); return; }
     const li = e.target.closest('.sp-li');

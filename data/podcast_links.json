@@ -1,0 +1,2189 @@
+{
+ "schemaVersion": 1,
+ "generatedAt": "2026-11-29T01:10:44+08:00",
+ "source": "軌島逐集配對：信心高、中的列出，信心低的不列",
+ "show": {
+  "id": "guishijie",
+  "name": "歡迎來到軌世界",
+  "host": "胡皓宸",
+  "hosting": "SoundOn",
+  "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0",
+  "applePodcastsId": "1538375835",
+  "rss": "https://feeds.soundon.fm/podcasts/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0.xml"
+ },
+ "rules": {
+  "order": "每個故事卡／車站的集數由舊到新（同系列上中下照順序）",
+  "stationKey": "車站用轉乘檔 station_transfers.json 的站碼（TRA:4080、AFR:360…），跟車站介紹的 members.key 同一套；同名轉乘站（如 KRTC:O1／KLRT:C14 哈瑪星）兩個站碼都列",
+  "text": "title 是節目原標題（去掉【EPxxx】）；note 是我們自己寫的一句，不是節目說明"
+ },
+ "episodes": [
+  {
+   "ep": 1,
+   "guid": "2e6bafcc-7255-410f-8974-e3ec7d36dcbf",
+   "title": "阿里山森林鐵路的鐵路工法／專訪江國賢先生",
+   "date": "2020-11-07",
+   "durationSec": 1639,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/2e6bafcc-7255-410f-8974-e3ec7d36dcbf",
+   "note": "林鐵工法與現場工作經驗"
+  },
+  {
+   "ep": 2,
+   "guid": "99891740-fe91-478a-9ecb-cd674d319815",
+   "title": "阿里山森林鐵路百年風華／專訪翁幸昭先生（上）",
+   "date": "2020-11-14",
+   "durationSec": 1579,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/99891740-fe91-478a-9ecb-cd674d319815",
+   "note": "林鐵開拓與三代林鐵人"
+  },
+  {
+   "ep": 3,
+   "guid": "e63c1b8d-679e-44aa-988b-f5a56c805865",
+   "title": "阿里山森林鐵路百年風華／專訪翁幸昭先生（下）",
+   "date": "2020-11-21",
+   "durationSec": 1480,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/e63c1b8d-679e-44aa-988b-f5a56c805865",
+   "note": "阿里山地名由來與復駛活動"
+  },
+  {
+   "ep": 4,
+   "guid": "1b387676-98e2-4149-9b13-2c3bce00640e",
+   "title": "登山客眼中的眠月線／專訪羅騰、藍天",
+   "date": "2020-12-01",
+   "durationSec": 1531,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/1b387676-98e2-4149-9b13-2c3bce00640e",
+   "note": "登山客談眠月線的風景"
+  },
+  {
+   "ep": 5,
+   "guid": "fbf0ecaa-0b50-4036-b152-b093ede3e81d",
+   "title": "東埔線的興衰／專訪黃源明老師",
+   "date": "2020-12-05",
+   "durationSec": 1682,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/fbf0ecaa-0b50-4036-b152-b093ede3e81d",
+   "note": "消失的最高點支線與導覽志工"
+  },
+  {
+   "ep": 6,
+   "guid": "7dd93fe6-8ef9-4f3d-a49a-4c0a37bb4334",
+   "title": "CK124蒸汽火車體驗／專訪郭約義老師",
+   "date": "2020-12-12",
+   "durationSec": 1461,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/7dd93fe6-8ef9-4f3d-a49a-4c0a37bb4334",
+   "note": "蒸汽火車之旅與台鐵老前輩"
+  },
+  {
+   "ep": 7,
+   "guid": "5fd5fe8a-6495-4886-80c0-af54c6d2c300",
+   "title": "快跟皓宸搶先體驗臺中捷運！",
+   "date": "2020-12-19",
+   "durationSec": 1568,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/5fd5fe8a-6495-4886-80c0-af54c6d2c300",
+   "note": "試營運期間先上車的心得"
+  },
+  {
+   "ep": 8,
+   "guid": "ff9f51a7-291e-4d84-ab02-7299c8b3c3f6",
+   "title": "鐵路意象學校 彰化市平和國小（上）",
+   "date": "2020-12-26",
+   "durationSec": 1586,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/ff9f51a7-291e-4d84-ab02-7299c8b3c3f6",
+   "note": "校園裡的鐵道意象"
+  },
+  {
+   "ep": 9,
+   "guid": "e5f98183-9b42-4508-a44b-433103bfa1f6",
+   "title": "鐵路意象學校 彰化市平和國小（下）",
+   "date": "2021-01-02",
+   "durationSec": 1616,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/e5f98183-9b42-4508-a44b-433103bfa1f6",
+   "note": "圖書館的鐵道主題設計"
+  },
+  {
+   "ep": 10,
+   "guid": "db19b8f8-db3a-4a23-bbd3-2c29307a1000",
+   "title": "南迴線普快車最後巡禮",
+   "date": "2021-01-09",
+   "durationSec": 1506,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/db19b8f8-db3a-4a23-bbd3-2c29307a1000",
+   "note": "藍皮列車最後一趟南迴線"
+  },
+  {
+   "ep": 11,
+   "guid": "6a30169c-2504-4081-bf5f-99e580098c55",
+   "title": "彰化扇形車庫巡禮（上）",
+   "date": "2021-01-16",
+   "durationSec": 1622,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/6a30169c-2504-4081-bf5f-99e580098c55",
+   "note": "彰化車站到車庫的鐵道聚落"
+  },
+  {
+   "ep": 12,
+   "guid": "f05e7f18-f98b-4454-aae1-22fbd16a95c3",
+   "title": "彰化扇形車庫巡禮（下）",
+   "date": "2021-01-23",
+   "durationSec": 1557,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/f05e7f18-f98b-4454-aae1-22fbd16a95c3",
+   "note": "完整認識僅存的扇形車庫"
+  },
+  {
+   "ep": 13,
+   "guid": "194a3581-d1d0-42a0-b65c-253668a30da2",
+   "title": "美麗的過去－舊山線（上）",
+   "date": "2021-01-30",
+   "durationSec": 1651,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/194a3581-d1d0-42a0-b65c-253668a30da2",
+   "note": "帶你走一趟廢棄的舊山線"
+  },
+  {
+   "ep": 14,
+   "guid": "59de1659-d167-489f-b6b4-6ebb8e25d1aa",
+   "title": "美麗的過去－舊山線（下）",
+   "date": "2021-02-06",
+   "durationSec": 1660,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/59de1659-d167-489f-b6b4-6ebb8e25d1aa",
+   "note": "舊山線南段的橋與隧道"
+  },
+  {
+   "ep": 17,
+   "guid": "62e57ac2-ff91-467a-9a51-581736477e3c",
+   "title": "綠空鐵道走讀之旅",
+   "date": "2021-02-27",
+   "durationSec": 1522,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/62e57ac2-ff91-467a-9a51-581736477e3c",
+   "note": "台中舊鐵道變身的線形公園"
+  },
+  {
+   "ep": 18,
+   "guid": "fb9c0484-d27d-411f-ad62-8c5f00df78e2",
+   "title": "台中文史復興組合創辦人 格魯克專訪",
+   "date": "2021-03-06",
+   "durationSec": 1613,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/fb9c0484-d27d-411f-ad62-8c5f00df78e2",
+   "note": "發起舊鐵道改造構想的人"
+  },
+  {
+   "ep": 19,
+   "guid": "52e8bf11-0466-4ef1-9339-387401d672ae",
+   "title": "海線風情（上）",
+   "date": "2021-03-13",
+   "durationSec": 1507,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/52e8bf11-0466-4ef1-9339-387401d672ae",
+   "note": "海線五座木造小站巡禮之一"
+  },
+  {
+   "ep": 20,
+   "guid": "1cf75973-e526-4666-b5d9-009c07b3321f",
+   "title": "海線風情（下）",
+   "date": "2021-03-22",
+   "durationSec": 1535,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/1cf75973-e526-4666-b5d9-009c07b3321f",
+   "note": "海線另外三座小站"
+  },
+  {
+   "ep": 22,
+   "guid": "438cc776-9a02-4627-a502-a8ff15a6d002",
+   "title": "歷史的一刻！臺中捷運試營運首航的那一天",
+   "date": "2021-04-03",
+   "durationSec": 1539,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/438cc776-9a02-4627-a502-a8ff15a6d002",
+   "note": "台中捷運恢復試營運的首航"
+  },
+  {
+   "ep": 23,
+   "guid": "01ff247f-ed04-48c1-b63d-69792d769eb2",
+   "title": "鐵道部前傳，關於鐵道部園區的一切......",
+   "date": "2021-04-10",
+   "durationSec": 1699,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/01ff247f-ed04-48c1-b63d-69792d769eb2",
+   "note": "鐵道部園區的歷史來歷"
+  },
+  {
+   "ep": 24,
+   "guid": "5b8fc5f4-7be8-4148-bd73-e1f6a122e0ac",
+   "title": "國立台灣博物館鐵道部園區巡禮（上）",
+   "date": "2021-04-17",
+   "durationSec": 1636,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/5b8fc5f4-7be8-4148-bd73-e1f6a122e0ac",
+   "note": "博物館導覽員帶逛鐵道部"
+  },
+  {
+   "ep": 25,
+   "guid": "c277b79d-3326-4398-a9fc-a709c6461933",
+   "title": "國立台灣博物館鐵道部園區巡禮（中）",
+   "date": "2021-04-24",
+   "durationSec": 1643,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/c277b79d-3326-4398-a9fc-a709c6461933",
+   "note": "鐵道部園區的模型與文物"
+  },
+  {
+   "ep": 26,
+   "guid": "01e2248f-2504-427b-9909-1922f9ff19d7",
+   "title": "國立台灣博物館鐵道部園區巡禮（下）",
+   "date": "2021-05-01",
+   "durationSec": 1626,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/01e2248f-2504-427b-9909-1922f9ff19d7",
+   "note": "園區內的非鐵道亮點"
+  },
+  {
+   "ep": 27,
+   "guid": "1585c75b-0d73-4d64-aa57-7ab539a18049",
+   "title": "臺中捷運公司董事長來啦！",
+   "date": "2021-05-08",
+   "durationSec": 1502,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/1585c75b-0d73-4d64-aa57-7ab539a18049",
+   "note": "中捷董事長談營運與優惠"
+  },
+  {
+   "ep": 28,
+   "guid": "fb34bfff-caf0-4a71-9e84-477a02f4df34",
+   "title": "台中市最帥交通掌門人－葉昭甫局長專訪",
+   "date": "2021-05-18",
+   "durationSec": 1685,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/fb34bfff-caf0-4a71-9e84-477a02f4df34",
+   "note": "交通局長談綠線規劃問題"
+  },
+  {
+   "ep": 39,
+   "guid": "e12a9893-ce4b-45ce-ba0d-ba12049b6c4e",
+   "title": "苗栗鐵道文物展示館（上）",
+   "date": "2021-07-31",
+   "durationSec": 1682,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/e12a9893-ce4b-45ce-ba0d-ba12049b6c4e",
+   "note": "苗栗站旁的蒸汽機車展示"
+  },
+  {
+   "ep": 40,
+   "guid": "dda3b782-fbac-4aea-a97c-3392ab30c53b",
+   "title": "苗栗鐵道文物展示館（下）",
+   "date": "2021-08-07",
+   "durationSec": 1673,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/dda3b782-fbac-4aea-a97c-3392ab30c53b",
+   "note": "展示館的車輛與文物"
+  },
+  {
+   "ep": 41,
+   "guid": "fc41c045-a9a8-4151-b982-06c76cce9cac",
+   "title": "化身蒸汽火車司機！投煤練習場體驗！",
+   "date": "2021-08-14",
+   "durationSec": 1684,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/fc41c045-a9a8-4151-b982-06c76cce9cac",
+   "note": "體驗蒸汽火車投煤"
+  },
+  {
+   "ep": 42,
+   "guid": "da8daea9-04a2-4ba2-ac36-80e6fa04395b",
+   "title": "有趣又有點感性的李慶誠主任專訪",
+   "date": "2021-08-21",
+   "durationSec": 1516,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/da8daea9-04a2-4ba2-ac36-80e6fa04395b",
+   "note": "展示館主任談未來與心路"
+  },
+  {
+   "ep": 46,
+   "guid": "c4775231-d2ca-4760-8daa-c02dcc731316",
+   "title": "莒光50觀光60回顧特展",
+   "date": "2021-09-18",
+   "durationSec": 1568,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/c4775231-d2ca-4760-8daa-c02dcc731316",
+   "note": "兩種經典車款的紀念特展"
+  },
+  {
+   "ep": 49,
+   "guid": "27c23ae3-2005-4eba-bafc-5eae01b9596f",
+   "title": "國家鐵道博物館籌備處巡禮（上）",
+   "date": "2021-10-09",
+   "durationSec": 1682,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/27c23ae3-2005-4eba-bafc-5eae01b9596f",
+   "note": "籌備處導覽，認識老機廠"
+  },
+  {
+   "ep": 50,
+   "guid": "8e6a40dc-ebff-45e6-9143-8c6a1d678a9b",
+   "title": "國家鐵道博物館籌備處巡禮（下）",
+   "date": "2021-10-16",
+   "durationSec": 1615,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/8e6a40dc-ebff-45e6-9143-8c6a1d678a9b",
+   "note": "機廠的原動室與客車工廠"
+  },
+  {
+   "ep": 51,
+   "guid": "31def97b-bbe2-42fd-922a-d43b824f2d76",
+   "title": "回憶再啟程！藍皮解憂號復駛囉！",
+   "date": "2021-10-23",
+   "durationSec": 1501,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/31def97b-bbe2-42fd-922a-d43b824f2d76",
+   "note": "藍皮列車復駛的消息"
+  },
+  {
+   "ep": 53,
+   "guid": "f228e969-5b70-44db-b490-4e4f3ade0524",
+   "title": "綠空鐵道上的創意台中",
+   "date": "2021-11-06",
+   "durationSec": 1502,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/f228e969-5b70-44db-b490-4e4f3ade0524",
+   "note": "在舊鐵道上辦的設計展"
+  },
+  {
+   "ep": 55,
+   "guid": "0aa0245b-6817-4284-bc32-0a8eafd4c030",
+   "title": "我校門前有火車！消失的灣橋車站與圓崇國小",
+   "date": "2021-11-20",
+   "durationSec": 1763,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/0aa0245b-6817-4284-bc32-0a8eafd4c030",
+   "note": "消失的灣橋站與小學"
+  },
+  {
+   "ep": 56,
+   "guid": "a2a9005b-a01c-4e66-bfce-311766c1244c",
+   "title": "哈瑪星的臨港風情",
+   "date": "2021-11-27",
+   "durationSec": 1737,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/a2a9005b-a01c-4e66-bfce-311766c1244c",
+   "note": "哈瑪星與臨港線的由來"
+  },
+  {
+   "ep": 57,
+   "guid": "6004eac3-68fe-4bf9-be81-0e6ed7ae0939",
+   "title": "搭著輕軌遊高雄！（上）",
+   "date": "2021-12-04",
+   "durationSec": 1592,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/6004eac3-68fe-4bf9-be81-0e6ed7ae0939",
+   "note": "駁二倉庫群的前世今生"
+  },
+  {
+   "ep": 58,
+   "guid": "4173b102-4eb4-4f85-bea5-7fc7338d5f1c",
+   "title": "搭著輕軌遊高雄！（下）",
+   "date": "2021-12-11",
+   "durationSec": 1414,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/4173b102-4eb4-4f85-bea5-7fc7338d5f1c",
+   "note": "真愛碼頭與臨港線鐵橋"
+  },
+  {
+   "ep": 59,
+   "guid": "8fb670aa-5b39-4502-9639-1c4d8948d609",
+   "title": "眠月之山－一個紐西蘭父親的台灣尋子奇緣",
+   "date": "2021-12-18",
+   "durationSec": 1500,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/8fb670aa-5b39-4502-9639-1c4d8948d609",
+   "note": "紐西蘭父親尋子的故事"
+  },
+  {
+   "ep": 60,
+   "guid": "59674789-9b6e-4d92-9236-45c6af5aa22f",
+   "title": "磨軌的夜世界（上）",
+   "date": "2021-12-25",
+   "durationSec": 1578,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/59674789-9b6e-4d92-9236-45c6af5aa22f",
+   "note": "中捷機廠的鋼軌研磨"
+  },
+  {
+   "ep": 61,
+   "guid": "914859e4-e2d6-4c0d-b538-eb1c9d44cdd4",
+   "title": "磨軌的夜世界（下）",
+   "date": "2022-01-07",
+   "durationSec": 1579,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/914859e4-e2d6-4c0d-b538-eb1c9d44cdd4",
+   "note": "磨軌為何影響舒適度"
+  },
+  {
+   "ep": 62,
+   "guid": "f0de9135-7644-4ec9-9339-d9d9c3830b85",
+   "title": "踏上藍皮解憂去（上）",
+   "date": "2022-01-14",
+   "durationSec": 1506,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/f0de9135-7644-4ec9-9339-d9d9c3830b85",
+   "note": "搭藍皮解憂號的微笑之旅"
+  },
+  {
+   "ep": 63,
+   "guid": "16d08980-d421-4b08-82e2-533e24eed003",
+   "title": "踏上藍皮解憂去（下）",
+   "date": "2022-01-21",
+   "durationSec": 1561,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/16d08980-d421-4b08-82e2-533e24eed003",
+   "note": "金崙站的溫泉與排灣文化"
+  },
+  {
+   "ep": 65,
+   "guid": "3fae7669-6e4d-494b-8b68-325afc7c29d7",
+   "title": "飄香的鐵路記憶－福井食堂（上）",
+   "date": "2022-02-04",
+   "durationSec": 1558,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/3fae7669-6e4d-494b-8b68-325afc7c29d7",
+   "note": "社頭鐵道主題餐廳的老闆"
+  },
+  {
+   "ep": 66,
+   "guid": "b3a8edcd-bda5-4047-a248-960ef364d7c1",
+   "title": "飄香的鐵路記憶－福井食堂（下）",
+   "date": "2022-02-11",
+   "durationSec": 1597,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/b3a8edcd-bda5-4047-a248-960ef364d7c1",
+   "note": "餐廳裡的便當盒與回憶"
+  },
+  {
+   "ep": 67,
+   "guid": "d3b9391f-5122-45af-b2ad-f61830dff968",
+   "title": "浩劫重生－集集線百年特集（上）",
+   "date": "2022-02-18",
+   "durationSec": 1571,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/d3b9391f-5122-45af-b2ad-f61830dff968",
+   "note": "集集線通車一百年"
+  },
+  {
+   "ep": 68,
+   "guid": "d4be37ec-a2f9-47c4-bca9-70fbc5d049a1",
+   "title": "浩劫重生－集集線百年特集（下）",
+   "date": "2022-02-25",
+   "durationSec": 1562,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/d4be37ec-a2f9-47c4-bca9-70fbc5d049a1",
+   "note": "在地人回憶集集線"
+  },
+  {
+   "ep": 74,
+   "guid": "359f050d-4dd4-4e42-915a-8a030f7d7859",
+   "title": "黑金之道（上）",
+   "date": "2022-04-08",
+   "durationSec": 1519,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/359f050d-4dd4-4e42-915a-8a030f7d7859",
+   "note": "猴硐的礦業文史工作者"
+  },
+  {
+   "ep": 75,
+   "guid": "dcbf1131-4ee3-4df5-a0ad-33487efee8a5",
+   "title": "黑金之道（中）",
+   "date": "2022-04-15",
+   "durationSec": 1501,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/dcbf1131-4ee3-4df5-a0ad-33487efee8a5",
+   "note": "跟著在地人探礦業遺跡"
+  },
+  {
+   "ep": 76,
+   "guid": "4a0024da-2aaa-4b3f-b1cd-59c669bd1753",
+   "title": "黑金之道（下）",
+   "date": "2022-04-22",
+   "durationSec": 1502,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/4a0024da-2aaa-4b3f-b1cd-59c669bd1753",
+   "note": "猴硐人的礦業人生"
+  },
+  {
+   "ep": 77,
+   "guid": "c0000987-914d-4b9c-93cc-b7b0e85914d0",
+   "title": "台中捷運生日快樂！",
+   "date": "2022-04-29",
+   "durationSec": 1517,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/c0000987-914d-4b9c-93cc-b7b0e85914d0",
+   "note": "台中捷運通車一週年回顧"
+  },
+  {
+   "ep": 84,
+   "guid": "d6deae2b-2b99-4840-abce-8637bd5d3255",
+   "title": "「模」法世界我最「型」（下）",
+   "date": "2022-06-17",
+   "durationSec": 1638,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/d6deae2b-2b99-4840-abce-8637bd5d3255",
+   "note": "模型店老闆談彰化高架化與扇庫去留"
+  },
+  {
+   "ep": 85,
+   "guid": "7752b509-1d03-4767-8574-01a9597c6610",
+   "title": "百年海線的未來展望－王立任議員專訪",
+   "date": "2022-06-24",
+   "durationSec": 1689,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/7752b509-1d03-4767-8574-01a9597c6610",
+   "note": "海線通車百年與古蹟保存的看法"
+  },
+  {
+   "ep": 86,
+   "guid": "23bcf76d-b191-49c3-9fba-ccb0529aad44",
+   "title": "《記憶・阿里山》阿里山林業暨鐵道特展（上）",
+   "date": "2022-07-01",
+   "durationSec": 1501,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/23bcf76d-b191-49c3-9fba-ccb0529aad44",
+   "note": "嘉義製材所的阿里山林鐵特展導覽"
+  },
+  {
+   "ep": 100,
+   "guid": "96a42913-1a1b-441a-8b50-5a6309a0a378",
+   "title": "蘇昭旭談阿里山系列一｜淺談阿里山林鐵110週年美麗與哀愁",
+   "date": "2022-10-07",
+   "durationSec": 1881,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/96a42913-1a1b-441a-8b50-5a6309a0a378",
+   "note": "阿里山林鐵一百一十年的起伏"
+  },
+  {
+   "ep": 105,
+   "guid": "3afd30a4-d74e-4ce1-b26f-a407d3a42e67",
+   "title": "蘇昭旭談阿里山系列二｜隨海拔步步高升的阿里山林鐵車站與支線",
+   "date": "2022-11-11",
+   "durationSec": 1798,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/3afd30a4-d74e-4ce1-b26f-a407d3a42e67",
+   "note": "阿里山林鐵依海拔上升的車站與林相"
+  },
+  {
+   "ep": 106,
+   "guid": "91c052c7-a9a4-4c48-8100-e74408c6d9d2",
+   "title": "枋寮新地標你來過了嗎？走進藍皮意象館！",
+   "date": "2022-11-18",
+   "durationSec": 1580,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/91c052c7-a9a4-4c48-8100-e74408c6d9d2",
+   "note": "枋寮車站外的藍皮意象館開箱"
+  },
+  {
+   "ep": 108,
+   "guid": "ad8106a4-d841-4b93-84e4-ca0234de54e4",
+   "title": "搭著藍皮解憂號一起漫讀南國吧（上）",
+   "date": "2022-12-03",
+   "durationSec": 1463,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/ad8106a4-d841-4b93-84e4-ca0234de54e4",
+   "note": "搭藍皮解憂號聽潮州機廠廠長說整修"
+  },
+  {
+   "ep": 110,
+   "guid": "31e52414-e210-4426-8a31-c1cda99a40d7",
+   "title": "藍皮、鳴日大鳴大放的功臣－潮州機廠謝進崑廠長專訪",
+   "date": "2022-12-16",
+   "durationSec": 1501,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/31e52414-e210-4426-8a31-c1cda99a40d7",
+   "note": "潮州機廠廠長談藍皮與鳴日號整修"
+  },
+  {
+   "ep": 111,
+   "guid": "1a2463c6-e764-4677-82e1-6c535671cb77",
+   "title": "你所不知道的《南方，寂寞鐵道》（上）",
+   "date": "2022-12-23",
+   "durationSec": 1513,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/1a2463c6-e764-4677-82e1-6c535671cb77",
+   "note": "紀錄南迴鐵道人的紀錄片導演專訪"
+  },
+  {
+   "ep": 112,
+   "guid": "548fe0e0-aa57-4761-bb94-888c48360338",
+   "title": "你所不知道的《南方，寂寞鐵道》（下）",
+   "date": "2022-12-30",
+   "durationSec": 1599,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/548fe0e0-aa57-4761-bb94-888c48360338",
+   "note": "南迴施工老照片與紀錄片集資"
+  },
+  {
+   "ep": 113,
+   "guid": "69e4d0c1-a19a-456a-9263-eb1b501deacb",
+   "title": "高雄軌道大變身（上）｜踩點輕軌「龍貓隧道」新路段",
+   "date": "2023-01-06",
+   "durationSec": 1529,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/69e4d0c1-a19a-456a-9263-eb1b501deacb",
+   "note": "高雄輕軌龍貓隧道新路段"
+  },
+  {
+   "ep": 114,
+   "guid": "fedb7412-6adb-45ad-88b6-68f571a4cab9",
+   "title": "高雄軌道大變身（下）｜漫步鼓山．追憶打狗",
+   "date": "2023-01-13",
+   "durationSec": 1689,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/fedb7412-6adb-45ad-88b6-68f571a4cab9",
+   "note": "漫步鼓山，回望打狗鐵路舊貌"
+  },
+  {
+   "ep": 115,
+   "guid": "df13acf6-1ee2-43d7-9a69-e9f5accb263c",
+   "title": "港都尋根之旅（上）｜踏查第一代打狗臨時停車場與浴火重生的北號誌樓",
+   "date": "2023-01-20",
+   "durationSec": 1654,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/df13acf6-1ee2-43d7-9a69-e9f5accb263c",
+   "note": "哈瑪星的打狗舊站與北號誌樓"
+  },
+  {
+   "ep": 116,
+   "guid": "c9455f1e-7a82-46b5-b4d7-3133fd32ec27",
+   "title": "港都尋根之旅（下）｜公園陸橋眺望港區與港都現代化起源的哈瑪星聚落",
+   "date": "2023-01-27",
+   "durationSec": 1493,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/c9455f1e-7a82-46b5-b4d7-3133fd32ec27",
+   "note": "公園陸橋眺望與哈瑪星聚落"
+  },
+  {
+   "ep": 117,
+   "guid": "7d045326-a19d-42db-b4cb-10889db940da",
+   "title": "走進伯公岡（上）｜富富．小山岡的地方創生",
+   "date": "2023-02-03",
+   "durationSec": 1639,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/7d045326-a19d-42db-b4cb-10889db940da",
+   "note": "富岡的地方創生與鐵路淵源"
+  },
+  {
+   "ep": 118,
+   "guid": "63928bab-fc54-4e31-92dd-97a9746ef190",
+   "title": "走進伯公岡（下）｜富岡出人才！白袍下的富岡魂！",
+   "date": "2023-02-10",
+   "durationSec": 1647,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/63928bab-fc54-4e31-92dd-97a9746ef190",
+   "note": "醫師眼中的富岡與富岡車站"
+  },
+  {
+   "ep": 119,
+   "guid": "18f43eca-a068-4245-a9b1-e3aa5c2bdea7",
+   "title": "文化車埕．產業車埕",
+   "date": "2023-02-17",
+   "durationSec": 1433,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/18f43eca-a068-4245-a9b1-e3aa5c2bdea7",
+   "note": "車埕的木業歷史與聚落轉型"
+  },
+  {
+   "ep": 120,
+   "guid": "16dae7fa-26cc-4eb7-873a-da1ff2952c21",
+   "title": "八堡泉源．源泉跑吧（一）｜地方創生「源」動力－源泉故事屋",
+   "date": "2023-02-24",
+   "durationSec": 1501,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/16dae7fa-26cc-4eb7-873a-da1ff2952c21",
+   "note": "源泉故事屋與社區創生"
+  },
+  {
+   "ep": 121,
+   "guid": "2870d5d4-ba82-4bf7-863e-3750278acbc9",
+   "title": "八堡泉源．源泉跑吧（二）｜從建築走回社區，來自源泉的賴昭旭",
+   "date": "2023-03-03",
+   "durationSec": 1541,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/2870d5d4-ba82-4bf7-863e-3750278acbc9",
+   "note": "源泉社區前理事長回鄉故事"
+  },
+  {
+   "ep": 122,
+   "guid": "b19aef78-b848-40cc-9035-442e939bcdd0",
+   "title": "八堡泉源．源泉跑吧（三）｜追尋，鳴笛響徹源泉破曉的記憶",
+   "date": "2023-03-10",
+   "durationSec": 1406,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/b19aef78-b848-40cc-9035-442e939bcdd0",
+   "note": "源泉長輩回憶集集線火車生活"
+  },
+  {
+   "ep": 123,
+   "guid": "fa5fddf3-3e2e-4371-bbdf-1b28ac4ffd3d",
+   "title": "八堡泉源．源泉跑吧（四）｜黑泥田之歌出自他！農村武裝青年阿達的六年源泉光陰",
+   "date": "2023-03-17",
+   "durationSec": 1481,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/fa5fddf3-3e2e-4371-bbdf-1b28ac4ffd3d",
+   "note": "住進源泉的青年與黑泥田之歌"
+  },
+  {
+   "ep": 124,
+   "guid": "297d44ab-2475-4863-a021-e0e3258d2d26",
+   "title": "追尋甜蜜回憶所在！走入新營鐵道文化園區（上）",
+   "date": "2023-03-24",
+   "durationSec": 1501,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/297d44ab-2475-4863-a021-e0e3258d2d26",
+   "note": "新營糖廠的歷史與鐵道園區"
+  },
+  {
+   "ep": 125,
+   "guid": "8f3a1505-e46f-423e-9ca9-dc5c4919133a",
+   "title": "追尋甜蜜回憶所在！走入新營鐵道文化園區（下）",
+   "date": "2023-03-31",
+   "durationSec": 1359,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/8f3a1505-e46f-423e-9ca9-dc5c4919133a",
+   "note": "糖鐵園區的機車庫與總社辦公室"
+  },
+  {
+   "ep": 126,
+   "guid": "47143dc8-5a18-4b32-ba1b-804c3cff64eb",
+   "title": "三位一體．新營「撒 白 甜」（一）｜走入南紙社區 淺談青年眼中的廢棄糖鐵",
+   "date": "2023-04-07",
+   "durationSec": 1441,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/47143dc8-5a18-4b32-ba1b-804c3cff64eb",
+   "note": "南紙社區的糖鐵布袋線遺跡"
+  },
+  {
+   "ep": 127,
+   "guid": "97ca31ca-d442-41b9-9572-f30a58593962",
+   "title": "三位一體．新營「撒 白 甜」（二）｜東太子宮站風華再現 溪北文化的接棒傳承",
+   "date": "2023-04-14",
+   "durationSec": 1766,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/97ca31ca-d442-41b9-9572-f30a58593962",
+   "note": "東太子宮車站的保存與修復"
+  },
+  {
+   "ep": 128,
+   "guid": "9b2af2df-b9ef-4253-aa76-e997933941f6",
+   "title": "三位一體．新營「撒 白 甜」（三）｜追憶糖鐵布袋線的熙來攘往 時任東太子宮站長現身說法",
+   "date": "2023-04-21",
+   "durationSec": 1501,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/9b2af2df-b9ef-4253-aa76-e997933941f6",
+   "note": "東太子宮站長回憶糖鐵布袋線"
+  },
+  {
+   "ep": 129,
+   "guid": "f948525e-042f-4f2c-882e-1be677486f4c",
+   "title": "從高級酒樓到社區基地 淺談彰化鐵路醫院的前世今生",
+   "date": "2023-04-28",
+   "durationSec": 1532,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/f948525e-042f-4f2c-882e-1be677486f4c",
+   "note": "彰化鐵路醫院從酒樓到社區基地"
+  },
+  {
+   "ep": 130,
+   "guid": "2e42f614-1ece-4cee-843a-5864db45ca82",
+   "title": "從心歌詠鐵路醫院 帶動地方創生的心詠設計實驗所",
+   "date": "2023-05-05",
+   "durationSec": 1707,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/2e42f614-1ece-4cee-843a-5864db45ca82",
+   "note": "小西街區的設計團隊與地方創生"
+  },
+  {
+   "ep": 131,
+   "guid": "03ae18c8-dc53-4129-a13e-ae8b70265189",
+   "title": "登山傳奇．始於竹崎（一）｜一崎．一會 竹崎車站影像展",
+   "date": "2023-05-12",
+   "durationSec": 1501,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/03ae18c8-dc53-4129-a13e-ae8b70265189",
+   "note": "竹崎車站影像展與林鐵的人"
+  },
+  {
+   "ep": 132,
+   "guid": "23f2f198-035e-48d9-960e-cfaa4a3703d5",
+   "title": "登山傳奇．始於竹崎（二）｜山海之緣－認識阿里山上的深海魚",
+   "date": "2023-05-19",
+   "durationSec": 1363,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/23f2f198-035e-48d9-960e-cfaa4a3703d5",
+   "note": "竹崎鄉八個林鐵車站的故事"
+  },
+  {
+   "ep": 133,
+   "guid": "8d3add75-5153-4dcf-996e-55a1f5ffc5e0",
+   "title": "登山傳奇．始於竹崎（三）｜家就住在竹崎車站旁！一生懸命的林鐵職人奉門師",
+   "date": "2023-05-26",
+   "durationSec": 1245,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/8d3add75-5153-4dcf-996e-55a1f5ffc5e0",
+   "note": "竹崎車站退休站長的林鐵人生"
+  },
+  {
+   "ep": 134,
+   "guid": "85e1e098-9f39-4da9-aeea-791b97e9b91c",
+   "title": "登山傳奇．始於竹崎（四）｜從校園到家鄉 阿里山青年大使成軍之路",
+   "date": "2023-06-02",
+   "durationSec": 1511,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/85e1e098-9f39-4da9-aeea-791b97e9b91c",
+   "note": "竹崎在地青年推廣林鐵文化"
+  },
+  {
+   "ep": 135,
+   "guid": "24ed4b2b-1550-4e30-8892-6284c58e2126",
+   "title": "尋根舊花蓮．發現新洄瀾（一）｜洄瀾鐵道記憶寶地 走進762書庫",
+   "date": "2023-06-09",
+   "durationSec": 1459,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/24ed4b2b-1550-4e30-8892-6284c58e2126",
+   "note": "花蓮鐵道園區內的762書庫"
+  },
+  {
+   "ep": 136,
+   "guid": "b9079c69-ffb9-4de4-bcd5-df655d5f96fc",
+   "title": "尋根舊花蓮．發現新洄瀾（二）｜見證東線鐵路鉅變 謝勝明的鐵道職人經驗談",
+   "date": "2023-06-16",
+   "durationSec": 1325,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/b9079c69-ffb9-4de4-bcd5-df655d5f96fc",
+   "note": "舊花蓮站搬遷與東線窄軌的記憶"
+  },
+  {
+   "ep": 137,
+   "guid": "e8ebcde1-6e45-4327-9ab9-abf6b73410ca",
+   "title": "尋根舊花蓮．發現新洄瀾（三）｜你「花現」了嗎？搭著火車探索縱谷裡的人事物吧",
+   "date": "2023-06-23",
+   "durationSec": 1367,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/e8ebcde1-6e45-4327-9ab9-abf6b73410ca",
+   "note": "高中生搭火車走訪花蓮各小站"
+  },
+  {
+   "ep": 140,
+   "guid": "9af27d5c-4c3d-4fd5-86e0-7a7708cfa4e9",
+   "title": "全台最年輕礦坑！新平溪煤礦的華麗轉身",
+   "date": "2023-07-14",
+   "durationSec": 1696,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/9af27d5c-4c3d-4fd5-86e0-7a7708cfa4e9",
+   "note": "十分的最年輕礦坑與獨眼小僧"
+  },
+  {
+   "ep": 141,
+   "guid": "a28babaa-b08a-47c6-8e55-41f95907dc62",
+   "title": "碩果僅存！新平溪獨眼小僧運煤列車的駕駛吳美霞！",
+   "date": "2023-07-21",
+   "durationSec": 1501,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/a28babaa-b08a-47c6-8e55-41f95907dc62",
+   "note": "獨眼小僧運煤車的女駕駛"
+  },
+  {
+   "ep": 142,
+   "guid": "c918fbb6-ceef-4fb3-861d-c88b8851c1f7",
+   "title": "軌世界精選精華一｜富富．伯公岡",
+   "date": "2023-07-28",
+   "durationSec": 1500,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/c918fbb6-ceef-4fb3-861d-c88b8851c1f7",
+   "note": "精華回顧富岡的小鎮故事"
+  },
+  {
+   "ep": 143,
+   "guid": "341dd0af-a71b-4670-b5fb-3d9ee25f1032",
+   "title": "軌世界精選精華二｜八堡泉源．源泉跑吧",
+   "date": "2023-08-04",
+   "durationSec": 1501,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/341dd0af-a71b-4670-b5fb-3d9ee25f1032",
+   "note": "精華回顧源泉車站的人與事"
+  },
+  {
+   "ep": 144,
+   "guid": "2d9fe02a-7754-4c7a-8b07-f41a38881ba6",
+   "title": "軌世界精選精華三：登山傳奇．始於竹崎",
+   "date": "2023-08-11",
+   "durationSec": 1501,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/2d9fe02a-7754-4c7a-8b07-f41a38881ba6",
+   "note": "精華回顧竹崎車站與林鐵職人"
+  },
+  {
+   "ep": 145,
+   "guid": "5f0087cf-e91e-474e-a68d-f4db8962f138",
+   "title": "軌世界精選精華四：三位一體．新營「撒 白 甜」",
+   "date": "2023-08-18",
+   "durationSec": 1455,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/5f0087cf-e91e-474e-a68d-f4db8962f138",
+   "note": "精華回顧新營糖鐵布袋線"
+  },
+  {
+   "ep": 146,
+   "guid": "e4fd2417-90e8-451a-94a6-600eeac6e27f",
+   "title": "軌世界精選精華五：走進高賓．記憶小西",
+   "date": "2023-08-25",
+   "durationSec": 1466,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/e4fd2417-90e8-451a-94a6-600eeac6e27f",
+   "note": "精華回顧彰化鐵路醫院與小西街"
+  },
+  {
+   "ep": 147,
+   "guid": "006922fe-7900-494f-8e11-4730b05c9c78",
+   "title": "軌世界精選精華六：尋根舊花蓮．發現新洄瀾",
+   "date": "2023-09-01",
+   "durationSec": 1501,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/006922fe-7900-494f-8e11-4730b05c9c78",
+   "note": "精華回顧舊花蓮站與東線記憶"
+  },
+  {
+   "ep": 148,
+   "guid": "883973ab-136d-4ba2-968d-64405908322b",
+   "title": "軌世界精選精華七：揮別血淚．希望十分",
+   "date": "2023-09-08",
+   "durationSec": 1507,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/883973ab-136d-4ba2-968d-64405908322b",
+   "note": "精華回顧十分的礦業文化"
+  },
+  {
+   "ep": 161,
+   "guid": "81dcde22-f247-4af1-b146-b6e98ebed55d",
+   "title": "製作一張專屬車票吧！走進台中驛內的樂田活版工房",
+   "date": "2023-12-08",
+   "durationSec": 1503,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/81dcde22-f247-4af1-b146-b6e98ebed55d",
+   "note": "台中舊站裡做車票的活版工房"
+  },
+  {
+   "ep": 163,
+   "guid": "6e95f4b4-4655-484f-b45b-2fef48e77afc",
+   "title": "從交通門戶羽化成文化記憶 認識台中驛鐵道文化園區",
+   "date": "2023-12-22",
+   "durationSec": 1495,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/6e95f4b4-4655-484f-b45b-2fef48e77afc",
+   "note": "台中舊站變身鐵道文化園區的故事"
+  },
+  {
+   "ep": 167,
+   "guid": "abfdad05-bc06-4e13-926a-b6ed9ea40e29",
+   "title": "天將降大任於斯人也 新任中捷董事長顏邦傑專訪（上）",
+   "date": "2024-01-19",
+   "durationSec": 1439,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/abfdad05-bc06-4e13-926a-b6ed9ea40e29",
+   "note": "台中捷運董事長談服務與運量"
+  },
+  {
+   "ep": 168,
+   "guid": "817acbf2-0725-4dd7-958f-84cbaece7e2c",
+   "title": "天將降大任於斯人也 新任中捷董事長顏邦傑專訪（下）",
+   "date": "2024-01-26",
+   "durationSec": 1315,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/817acbf2-0725-4dd7-958f-84cbaece7e2c",
+   "note": "中捷意外說明與推廣捷運文化"
+  },
+  {
+   "ep": 169,
+   "guid": "d7d4ef97-ec4b-4c36-86f4-3b27b52a971d",
+   "title": "走訪甜蜜製造地 虎尾糖廠飄香百年的故事",
+   "date": "2024-02-02",
+   "durationSec": 1511,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/d7d4ef97-ec4b-4c36-86f4-3b27b52a971d",
+   "note": "百年虎尾糖廠與糖都的由來"
+  },
+  {
+   "ep": 170,
+   "guid": "758fd160-c555-405a-ab36-ac0f379488d4",
+   "title": "慢行蔗田 全台最後運蔗五分車在虎尾",
+   "date": "2024-02-09",
+   "durationSec": 1476,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/758fd160-c555-405a-ab36-ac0f379488d4",
+   "note": "還在運蔗的虎尾糖鐵五分車"
+  },
+  {
+   "ep": 171,
+   "guid": "a00b4c79-0870-4871-a35e-116f502fb88b",
+   "title": "擘劃高速新紀元 高鐵探索館內的成長點滴（一）",
+   "date": "2024-02-16",
+   "durationSec": 1508,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/a00b4c79-0870-4871-a35e-116f502fb88b",
+   "note": "高鐵探索館導覽與高鐵興建背景"
+  },
+  {
+   "ep": 172,
+   "guid": "61f424cf-00ba-457c-9c7b-80018077c6a9",
+   "title": "擘劃高速新紀元 高鐵探索館內的成長點滴（二）",
+   "date": "2024-02-23",
+   "durationSec": 1503,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/61f424cf-00ba-457c-9c7b-80018077c6a9",
+   "note": "探索館裡的高鐵保育與蜘蛛車"
+  },
+  {
+   "ep": 173,
+   "guid": "b500784e-275e-4089-bfbe-5e69962f3ca4",
+   "title": "擘劃高速新紀元 高鐵探索館內的成長點滴（三）",
+   "date": "2024-03-01",
+   "durationSec": 1568,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/b500784e-275e-4089-bfbe-5e69962f3ca4",
+   "note": "探索館的模擬駕駛艙與車站模型"
+  },
+  {
+   "ep": 174,
+   "guid": "4288a273-e4bf-4f62-a3e9-aa2f5f771b0c",
+   "title": "擘劃高速新紀元 高鐵探索館內的成長點滴（四）",
+   "date": "2024-03-08",
+   "durationSec": 1527,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/4288a273-e4bf-4f62-a3e9-aa2f5f771b0c",
+   "note": "高鐵維修與探索館的文史庫房"
+  },
+  {
+   "ep": 175,
+   "guid": "7b41e59e-565e-408a-a069-5f6f4118dd24",
+   "title": "從大門深鎖到敞開廠房 潮州機廠故事大揭密",
+   "date": "2024-03-15",
+   "durationSec": 1538,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/7b41e59e-565e-408a-a069-5f6f4118dd24",
+   "note": "潮州機廠前廠長談機廠與觀光化"
+  },
+  {
+   "ep": 176,
+   "guid": "fa37ae0a-4ecd-4453-813d-ef2185687442",
+   "title": "走訪潮機 探索全台唯一鐵路觀光機廠（上）",
+   "date": "2024-03-22",
+   "durationSec": 1491,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/fa37ae0a-4ecd-4453-813d-ef2185687442",
+   "note": "帶路走進潮州機廠與文物館"
+  },
+  {
+   "ep": 177,
+   "guid": "80f256a5-b9d8-44aa-b0d7-6f9523875eab",
+   "title": "走訪潮機 探索全台唯一鐵路觀光機廠（下）",
+   "date": "2024-03-29",
+   "durationSec": 1471,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/80f256a5-b9d8-44aa-b0d7-6f9523875eab",
+   "note": "機廠文物館裡的零件與檢測"
+  },
+  {
+   "ep": 178,
+   "guid": "f6db5e3b-5b00-4893-b687-422a564f61f7",
+   "title": "全球唯二的海外0系新幹線！高鐵花魁車公園大解密！",
+   "date": "2024-04-05",
+   "durationSec": 1507,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/f6db5e3b-5b00-4893-b687-422a564f61f7",
+   "note": "日本零系新幹線在台南的新家"
+  },
+  {
+   "ep": 188,
+   "guid": "2ac0abff-b776-4b17-a8fa-f6e28f012e18",
+   "title": "睽違15年傳奇再現！阿里山林鐵全線通車亮點搶先聽！",
+   "date": "2024-06-14",
+   "durationSec": 1515,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/2ac0abff-b776-4b17-a8fa-f6e28f012e18",
+   "note": "林鐵睽違十五年全線通車的亮點"
+  },
+  {
+   "ep": 194,
+   "guid": "2d7d1b34-8f35-480b-ad20-7bd9e94d891b",
+   "title": "太平再盛世！從羅東林業文化園區認識太平山林業史！",
+   "date": "2024-07-26",
+   "durationSec": 1909,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/2d7d1b34-8f35-480b-ad20-7bd9e94d891b",
+   "note": "羅東林場與太平山林鐵的歷史"
+  },
+  {
+   "ep": 195,
+   "guid": "07eb1e79-e468-4435-ad0a-a2b0933b142c",
+   "title": "森動世紀 如木參天！一起歡慶羅東林場100週年！（上）",
+   "date": "2024-08-02",
+   "durationSec": 1500,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/07eb1e79-e468-4435-ad0a-a2b0933b142c",
+   "note": "羅東林場一百週年的特展"
+  },
+  {
+   "ep": 196,
+   "guid": "0a645be6-2e09-446c-b9f9-0494e7e83fa4",
+   "title": "森動世紀 如木參天！一起歡慶羅東林場100週年！（下）",
+   "date": "2024-08-09",
+   "durationSec": 1528,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/0a645be6-2e09-446c-b9f9-0494e7e83fa4",
+   "note": "貯木池與林鐵展區的老照片"
+  },
+  {
+   "ep": 197,
+   "guid": "eb310a96-37e1-4a7e-b292-d354ce038a92",
+   "title": "客家小鎮大拜拜！2024富岡鐵道藝術生活節活動亮點一次聽！",
+   "date": "2024-08-16",
+   "durationSec": 1509,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/eb310a96-37e1-4a7e-b292-d354ce038a92",
+   "note": "富岡車站一帶的鐵道藝術生活節"
+  },
+  {
+   "ep": 202,
+   "guid": "3b037de7-93d6-4b4f-9beb-f0253ba23d18",
+   "title": "「福森」若夢 「栩悅」成功！阿里山百年傳統 全新感受！（上）",
+   "date": "2024-09-20",
+   "durationSec": 1509,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/3b037de7-93d6-4b4f-9beb-f0253ba23d18",
+   "note": "阿里山兩列新觀光列車的誕生"
+  },
+  {
+   "ep": 203,
+   "guid": "7c538675-c5d3-4913-9933-96fc4b043814",
+   "title": "「福森」若夢 「栩悅」成功！阿里山百年傳統 全新感受！（下）",
+   "date": "2024-09-27",
+   "durationSec": 1629,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/7c538675-c5d3-4913-9933-96fc4b043814",
+   "note": "福森號的四大遊程主題"
+  },
+  {
+   "ep": 204,
+   "guid": "942d3d8d-fc75-471c-81e8-fcf3ff10999d",
+   "title": "沉浸幸福 徜徉林森！ 躍上福森號來趟頂級享受吧！（上）",
+   "date": "2024-10-04",
+   "durationSec": 1471,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/942d3d8d-fc75-471c-81e8-fcf3ff10999d",
+   "note": "福森號下行首航的車上體驗"
+  },
+  {
+   "ep": 205,
+   "guid": "9814f03a-b4a8-4338-93a1-59e62ec73493",
+   "title": "沉浸幸福 徜徉林森！ 躍上福森號來趟頂級享受吧！（下）",
+   "date": "2024-10-11",
+   "durationSec": 1381,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/9814f03a-b4a8-4338-93a1-59e62ec73493",
+   "note": "福森號的森林音樂會與二萬平"
+  },
+  {
+   "ep": 206,
+   "guid": "6d878694-5585-40ee-85c6-40ae29e30bcc",
+   "title": "好吃好喝又好玩！快呼朋引伴一起來「陞暉恰」！（上）",
+   "date": "2024-10-18",
+   "durationSec": 1516,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/6d878694-5585-40ee-85c6-40ae29e30bcc",
+   "note": "南港車站旁的鐵道主題咖啡廳"
+  },
+  {
+   "ep": 207,
+   "guid": "008fdaeb-77fd-4672-856e-bb7e0f2c7f9d",
+   "title": "好吃好喝又好玩！快呼朋引伴一起來「陞暉恰」！（下）",
+   "date": "2024-10-25",
+   "durationSec": 1489,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/008fdaeb-77fd-4672-856e-bb7e0f2c7f9d",
+   "note": "南港車站旁的鐵道主題咖啡廳"
+  },
+  {
+   "ep": 209,
+   "guid": "bfbae745-83f7-4041-9f0f-85d627c4d60d",
+   "title": "車廂蛻變亮麗舞台！「何日君再來」火車劇場開麥啦！",
+   "date": "2024-11-08",
+   "durationSec": 1426,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/bfbae745-83f7-4041-9f0f-85d627c4d60d",
+   "note": "在車廂上演出的火車劇場團隊"
+  },
+  {
+   "ep": 210,
+   "guid": "0826b1e0-b5a2-4980-b37a-77ae4dc7b42a",
+   "title": "To be continued！桃園軌道願景館的未來進行式！（一）",
+   "date": "2024-11-15",
+   "durationSec": 1441,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/0826b1e0-b5a2-4980-b37a-77ae4dc7b42a",
+   "note": "車站旁老倉庫改成的軌道願景館"
+  },
+  {
+   "ep": 211,
+   "guid": "5a50cefa-2cff-4bf9-8cc5-09c564fc6fe2",
+   "title": "To be continued！桃園軌道願景館的未來進行式！（二）",
+   "date": "2024-11-22",
+   "durationSec": 1381,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/5a50cefa-2cff-4bf9-8cc5-09c564fc6fe2",
+   "note": "願景館戶外舊月台與第三代站房模型"
+  },
+  {
+   "ep": 212,
+   "guid": "ae9253e1-8dcc-4e15-b70e-6a1e1e368e7b",
+   "title": "To be continued！桃園軌道願景館的未來進行式！（三）",
+   "date": "2024-11-29",
+   "durationSec": 1201,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/ae9253e1-8dcc-4e15-b70e-6a1e1e368e7b",
+   "note": "願景區互動設施與交通圖書室"
+  },
+  {
+   "ep": 213,
+   "guid": "0dade58e-aa28-424b-8d48-4e1f7cef34dc",
+   "title": "以山海為名 以台灣為禮！讓甜甜的海風號駛進心裡！（一）",
+   "date": "2024-12-06",
+   "durationSec": 1401,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/0dade58e-aa28-424b-8d48-4e1f7cef34dc",
+   "note": "海風號的車廂亮點與海線風光"
+  },
+  {
+   "ep": 215,
+   "guid": "1cf706bd-fc98-44d9-b08c-9d67d0e037bd",
+   "title": "以山海為名 以台灣為禮！讓甜甜的海風號駛進心裡！（三）",
+   "date": "2024-12-20",
+   "durationSec": 1359,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/1cf706bd-fc98-44d9-b08c-9d67d0e037bd",
+   "note": "後龍車站走讀與老醫院建築"
+  },
+  {
+   "ep": 221,
+   "guid": "b2f05b60-09cb-4dd2-b10b-3470a4ed57b2",
+   "title": "最快與最慢的相遇！躍上蒜頭糖廠五分車飽覽風光！",
+   "date": "2025-01-31",
+   "durationSec": 1491,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/b2f05b60-09cb-4dd2-b10b-3470a4ed57b2",
+   "note": "從高鐵嘉義站搭蒜頭糖廠五分車"
+  },
+  {
+   "ep": 222,
+   "guid": "d1250283-f62b-48c6-9472-b59272736480",
+   "title": "港都百年慶！一切都從舊打狗驛故事館啟航！（上）",
+   "date": "2025-02-07",
+   "durationSec": 1657,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/d1250283-f62b-48c6-9472-b59272736480",
+   "note": "舊打狗驛與港都鐵道發展"
+  },
+  {
+   "ep": 223,
+   "guid": "cae6c848-d006-4483-bf92-d26463bb7104",
+   "title": "港都百年慶！一切都從舊打狗驛故事館啟航！（下）",
+   "date": "2025-02-14",
+   "durationSec": 1735,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/cae6c848-d006-4483-bf92-d26463bb7104",
+   "note": "舊打狗驛的修復與濱線復駛心願"
+  },
+  {
+   "ep": 224,
+   "guid": "e1ef0e2c-3e2b-40bb-bf7d-b823c6ffaca0",
+   "title": "扳動閘柄 解鎖奧秘！來聽聽你不知道的北號誌樓操作原理！",
+   "date": "2025-02-21",
+   "durationSec": 1773,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/e1ef0e2c-3e2b-40bb-bf7d-b823c6ffaca0",
+   "note": "北號誌樓的閘柄與連鎖原理"
+  },
+  {
+   "ep": 225,
+   "guid": "750d2787-d96f-498c-97f3-3cd9736da11a",
+   "title": "從娘胎開始就愛鐵道！古庭維老師與火車相伴相行的人生！",
+   "date": "2025-02-28",
+   "durationSec": 1639,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/750d2787-d96f-498c-97f3-3cd9736da11a",
+   "note": "舊打狗驛館長的鐵道人生"
+  },
+  {
+   "ep": 226,
+   "guid": "750a8b3e-c942-4680-8424-c61595d9da55",
+   "title": "你的新店線不是我的新店線？！追憶停駛一甲子的台鐵新店線！（上）",
+   "date": "2025-03-07",
+   "durationSec": 1351,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/750a8b3e-c942-4680-8424-c61595d9da55",
+   "note": "已停駛的台鐵新店線歷史"
+  },
+  {
+   "ep": 227,
+   "guid": "a208d2dc-a239-4842-b253-b4baf42af21e",
+   "title": "你的新店線不是我的新店線？！追憶停駛一甲子的台鐵新店線！（下）",
+   "date": "2025-03-14",
+   "durationSec": 1393,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/a208d2dc-a239-4842-b253-b4baf42af21e",
+   "note": "新店線停駛原因與留下的遺跡"
+  },
+  {
+   "ep": 228,
+   "guid": "be9d3660-dff2-469d-9cc3-26dfccc05581",
+   "title": "一起流浪到淡水！老台北人心中共同的北淡鐵路！",
+   "date": "2025-03-21",
+   "durationSec": 1797,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/be9d3660-dff2-469d-9cc3-26dfccc05581",
+   "note": "停駛的北淡線鐵路與沿線車站"
+  },
+  {
+   "ep": 230,
+   "guid": "0a64ece3-73a0-44ea-a91d-8caa69554984",
+   "title": "輪轉噶瑪蘭！宜蘭線鐵路通車百年紀行！（一）",
+   "date": "2025-04-04",
+   "durationSec": 1534,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/0a64ece3-73a0-44ea-a91d-8caa69554984",
+   "note": "宜蘭線通車一百年與紀念特展"
+  },
+  {
+   "ep": 231,
+   "guid": "7353d293-7c5a-4a88-9dbb-3cdabae9810b",
+   "title": "輪轉噶瑪蘭！宜蘭線鐵路通車百年紀行！（二）",
+   "date": "2025-04-11",
+   "durationSec": 1496,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/7353d293-7c5a-4a88-9dbb-3cdabae9810b",
+   "note": "宜蘭線沿線的詩文與草嶺隧道題字"
+  },
+  {
+   "ep": 232,
+   "guid": "197fa439-09eb-4640-bb27-2b9ada631295",
+   "title": "輪轉噶瑪蘭！宜蘭線鐵路通車百年紀行！（三）",
+   "date": "2025-04-18",
+   "durationSec": 1345,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/197fa439-09eb-4640-bb27-2b9ada631295",
+   "note": "宜蘭線通車後的民生經濟與福隆便當"
+  },
+  {
+   "ep": 233,
+   "guid": "c72a6d21-d1bf-40ce-9096-c3f5f1fa0cad",
+   "title": "走過二甲子！臺中驛建站𝟏𝟐𝟎週年 一起歡慶呷百二！",
+   "date": "2025-04-25",
+   "durationSec": 1224,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/c72a6d21-d1bf-40ce-9096-c3f5f1fa0cad",
+   "note": "台中驛建站一百二十年的慶祝活動"
+  },
+  {
+   "ep": 238,
+   "guid": "d099c606-4db9-4950-8742-0eba0783ae57",
+   "title": "森山裊裊 縱谷旬味！全新山嵐號後山漫遊散策！（一）",
+   "date": "2025-05-30",
+   "durationSec": 1664,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/d099c606-4db9-4950-8742-0eba0783ae57",
+   "note": "山嵐號從花蓮到池上的新觀光列車"
+  },
+  {
+   "ep": 240,
+   "guid": "ae99d4e5-343a-425b-a292-87cee92342ab",
+   "title": "森山裊裊 縱谷旬味！全新山嵐號後山漫遊散策！（二）",
+   "date": "2025-06-13",
+   "durationSec": 1434,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/ae99d4e5-343a-425b-a292-87cee92342ab",
+   "note": "山嵐號首航搭乘心得與車上設計"
+  },
+  {
+   "ep": 241,
+   "guid": "2135db9f-5bf5-45e9-9d35-29d566f23dfd",
+   "title": "森山裊裊 縱谷旬味！全新山嵐號後山漫遊散策！（三）",
+   "date": "2025-06-20",
+   "durationSec": 1465,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/2135db9f-5bf5-45e9-9d35-29d566f23dfd",
+   "note": "壽豐到玉里的山嵐號車上餐食與玉里走讀"
+  },
+  {
+   "ep": 242,
+   "guid": "1459eb95-11a0-4df4-905e-4340c4438df0",
+   "title": "森山裊裊 縱谷旬味！全新山嵐號後山漫遊散策！（四）",
+   "date": "2025-06-27",
+   "durationSec": 1568,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/1459eb95-11a0-4df4-905e-4340c4438df0",
+   "note": "玉里小鎮走讀與山嵐號餐點"
+  },
+  {
+   "ep": 245,
+   "guid": "fbcfd1ae-4fa7-45ba-9b3f-49fb4656e6c3",
+   "title": "南員林復活計畫起跑！好好生活書店的地方創生志業啟動！",
+   "date": "2025-07-18",
+   "durationSec": 1421,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/fbcfd1ae-4fa7-45ba-9b3f-49fb4656e6c3",
+   "note": "員林糖鐵南員林站房的保存計畫"
+  },
+  {
+   "ep": 246,
+   "guid": "da7051f6-b14e-4ad2-89a5-c1cc34e0de90",
+   "title": "廢棄鐵道重獲新生！走進潤泰鐵道享受蘭陽風光！",
+   "date": "2025-07-25",
+   "durationSec": 1321,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/da7051f6-b14e-4ad2-89a5-c1cc34e0de90",
+   "note": "冬山廢棄水泥鐵道重新開放"
+  },
+  {
+   "ep": 253,
+   "guid": "e0e99d77-9d30-42bf-9dd8-3a96c5be0c91",
+   "title": "火車頭新居落成！走一趟超夯苗栗火車頭園區！（上）",
+   "date": "2025-09-12",
+   "durationSec": 1481,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/e0e99d77-9d30-42bf-9dd8-3a96c5be0c91",
+   "note": "苗栗火車頭園區的展示車輛導覽"
+  },
+  {
+   "ep": 254,
+   "guid": "04205218-7fdd-4ec4-8aa4-0782123b7639",
+   "title": "火車頭新居落成！走一趟超夯苗栗火車頭園區！（下）",
+   "date": "2025-09-19",
+   "durationSec": 1574,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/04205218-7fdd-4ec4-8aa4-0782123b7639",
+   "note": "苗栗火車頭園區的展館與展示車輛"
+  },
+  {
+   "ep": 266,
+   "guid": "49d35975-1f7e-4281-ae02-d5d88b02ae1b",
+   "title": "首座國家級鐵道博物館問世！鄭銘彰主任讓鐵博華麗轉身（上）",
+   "date": "2025-12-12",
+   "durationSec": 1578,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/49d35975-1f7e-4281-ae02-d5d88b02ae1b",
+   "note": "國家鐵道博物館與台北機廠的前世今生"
+  },
+  {
+   "ep": 267,
+   "guid": "6dede3c5-6a9b-4706-ae03-50807421fa95",
+   "title": "首座國家級鐵道博物館問世！鄭銘彰主任讓鐵博華麗轉身（下）",
+   "date": "2025-12-19",
+   "durationSec": 1650,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/6dede3c5-6a9b-4706-ae03-50807421fa95",
+   "note": "國家鐵道博物館的展覽理念與未來"
+  },
+  {
+   "ep": 270,
+   "guid": "123561c7-9ca9-44ea-a806-d54d41a1c7bc",
+   "title": "山林軌跡的回響！聆聽吳燦政的阿里山林鐵聲音地景！（上）",
+   "date": "2026-01-09",
+   "durationSec": 1381,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/123561c7-9ca9-44ea-a806-d54d41a1c7bc",
+   "note": "沿線錄下火車與村落的聲音"
+  },
+  {
+   "ep": 271,
+   "guid": "6eb71da5-a0d8-4333-a572-714874b24d93",
+   "title": "山林軌跡的回響！聆聽吳燦政的阿里山林鐵聲音地景！（下）",
+   "date": "2026-01-16",
+   "durationSec": 1562,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/6eb71da5-a0d8-4333-a572-714874b24d93",
+   "note": "聲音地景怎麼錄、去哪聽"
+  },
+  {
+   "ep": 272,
+   "guid": "66377db4-345f-47e1-80d5-29de248c199a",
+   "title": "台灣之光！淺談金氏紀錄認證的阿里山獨立山螺旋線！",
+   "date": "2026-01-23",
+   "durationSec": 1335,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/66377db4-345f-47e1-80d5-29de248c199a",
+   "note": "獨立山螺旋線獲金氏紀錄與登山鐵路知識"
+  },
+  {
+   "ep": 273,
+   "guid": "59c84a10-bc03-4061-b780-22b9f3277129",
+   "title": "大小問題都OK！維修軌道車輛逾30年的仕佳興業！",
+   "date": "2026-01-30",
+   "durationSec": 1433,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/59c84a10-bc03-4061-b780-22b9f3277129",
+   "note": "大肚車站旁維修軌道車輛的公司"
+  },
+  {
+   "ep": 276,
+   "guid": "adc09b6c-33c4-4ab4-b6ae-54d2e471f883",
+   "title": "絕處逢生！搭乘深澳鐵道自行車飽覽北海岸風光（上）",
+   "date": "2026-02-20",
+   "durationSec": 1286,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/adc09b6c-33c4-4ab4-b6ae-54d2e471f883",
+   "note": "深澳線變身鐵道自行車的故事"
+  },
+  {
+   "ep": 277,
+   "guid": "f0ab5a41-15cf-4519-8bac-f46cea95aa14",
+   "title": "絕處逢生！搭乘深澳鐵道自行車飽覽北海岸風光（下）",
+   "date": "2026-02-27",
+   "durationSec": 1528,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/f0ab5a41-15cf-4519-8bac-f46cea95aa14",
+   "note": "八斗子到深澳的鐵道自行車之旅"
+  },
+  {
+   "ep": 287,
+   "guid": "05f53fe3-edd5-49f8-b107-c4a748cc8aa8",
+   "title": "旬味嘉南！山嵐號2026全新路線遊程大公開！（一）",
+   "date": "2026-05-08",
+   "durationSec": 1519,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/05f53fe3-edd5-49f8-b107-c4a748cc8aa8",
+   "note": "山嵐號西部航線記者會與幕後推手"
+  },
+  {
+   "ep": 288,
+   "guid": "332b097a-e973-469b-afba-5a31fc3c202b",
+   "title": "旬味嘉南！山嵐號2026全新路線遊程大公開！（二）",
+   "date": "2026-05-15",
+   "durationSec": 1395,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/332b097a-e973-469b-afba-5a31fc3c202b",
+   "note": "山嵐號從台南出發的車上風景與餐食"
+  },
+  {
+   "ep": 289,
+   "guid": "8d8f8f50-6309-4e88-a4f1-c13f01841335",
+   "title": "旬味嘉南！山嵐號2026全新路線遊程大公開！（三）",
+   "date": "2026-05-22",
+   "durationSec": 1492,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/8d8f8f50-6309-4e88-a4f1-c13f01841335",
+   "note": "山嵐號停靠大林，在地人帶走讀"
+  },
+  {
+   "ep": 290,
+   "guid": "51fb5d0f-234e-453b-a1be-2057e68b5e58",
+   "title": "旬味嘉南！山嵐號2026全新路線遊程大公開！（四）",
+   "date": "2026-05-29",
+   "durationSec": 1485,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/51fb5d0f-234e-453b-a1be-2057e68b5e58",
+   "note": "大林小鎮走讀：戲院與舊旅社"
+  },
+  {
+   "ep": 291,
+   "guid": "31ec4e32-54bc-48d3-9d7a-242144c8e268",
+   "title": "台鐵便當來自這裡！飄香七十載的臺中驛開動啦！",
+   "date": "2026-06-05",
+   "durationSec": 1448,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/31ec4e32-54bc-48d3-9d7a-242144c8e268",
+   "note": "臺中驛的鐵路便當特展"
+  },
+  {
+   "ep": 294,
+   "guid": "48da7ab6-234a-4366-b3c1-1cbce3223237",
+   "title": "通車在即！從三鶯線看新北捷運的現在進行式！（一）",
+   "date": "2026-06-26",
+   "durationSec": 1364,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/48da7ab6-234a-4366-b3c1-1cbce3223237",
+   "note": "三鶯線通車前的路線特色介紹"
+  },
+  {
+   "ep": 295,
+   "guid": "3f1bd126-b9dd-42f6-9af8-c347da1d4530",
+   "title": "通車成真！從三鶯線看新北捷運的現在進行式！（二）",
+   "date": "2026-07-03",
+   "durationSec": 1513,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/3f1bd126-b9dd-42f6-9af8-c347da1d4530",
+   "note": "三鶯線通車與新北捷運的七線規劃"
+  },
+  {
+   "ep": 302,
+   "guid": "ee285e2b-910f-4615-86e0-c0aec02ea62f",
+   "title": "民宿裡開火車？！循著盛夏的軌跡追憶林田山記憶！",
+   "date": "2026-08-21",
+   "durationSec": 1503,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/ee285e2b-910f-4615-86e0-c0aec02ea62f",
+   "note": "光復民宿裡保存的林田山老火車"
+  },
+  {
+   "ep": 303,
+   "guid": "d06ee53b-ebc5-4410-89b4-84b926d2ed48",
+   "title": "東部大拜拜！2026仲夏寶島號馳騁花東縱谷全紀錄！（一）",
+   "date": "2026-08-28",
+   "durationSec": 1301,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/d06ee53b-ebc5-4410-89b4-84b926d2ed48",
+   "note": "仲夏寶島號從玉里啟程的搭乘紀錄"
+  },
+  {
+   "ep": 304,
+   "guid": "0c83f4f2-66e8-44f6-acdc-dfba0e5b0943",
+   "title": "東部大拜拜！2026仲夏寶島號馳騁花東縱谷全紀錄！（二）",
+   "date": "2026-09-04",
+   "durationSec": 1462,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/0c83f4f2-66e8-44f6-acdc-dfba0e5b0943",
+   "note": "仲夏寶島號停靠池上的鐵道小學堂"
+  },
+  {
+   "ep": 305,
+   "guid": "e16f23a0-22d9-43f7-9c8b-d109bba4489c",
+   "title": "東部大拜拜！2026仲夏寶島號馳騁花東縱谷全紀錄！（三）",
+   "date": "2026-09-11",
+   "durationSec": 1471,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/e16f23a0-22d9-43f7-9c8b-d109bba4489c",
+   "note": "仲夏寶島號停靠關山與蒸機工作小組"
+  },
+  {
+   "ep": 310,
+   "guid": "41098b58-c075-45f3-ac29-085ab3c52a8c",
+   "title": "華麗大變身！林森國小的全台唯一退役林鐵車廂閱讀站！（上）",
+   "date": "2026-10-16",
+   "durationSec": 1469,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/41098b58-c075-45f3-ac29-085ab3c52a8c",
+   "note": "阿里山林鐵退役車廂成為學校閱讀站"
+  },
+  {
+   "ep": 311,
+   "guid": "7e410d75-53e5-4240-b129-4ce9ff452b53",
+   "title": "華麗大變身！林森國小的全台唯一退役林鐵車廂閱讀站！（下）",
+   "date": "2026-10-23",
+   "durationSec": 1423,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/7e410d75-53e5-4240-b129-4ce9ff452b53",
+   "note": "林鐵車廂進駐林森國小的後續"
+  },
+  {
+   "ep": 314,
+   "guid": "4ad47eb9-970a-482c-8426-c8b1174279f8",
+   "title": "2421的迴聲！淺談吳明翰揮灑出的阿里山浮世繪！（一）",
+   "date": "2026-11-13",
+   "durationSec": 1501,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/4ad47eb9-970a-482c-8426-c8b1174279f8",
+   "note": "作者談阿里山全線新書"
+  },
+  {
+   "ep": 315,
+   "guid": "2279bebe-0b4c-4fc2-b405-de4d45a00bca",
+   "title": "2421的迴聲！淺談吳明翰揮灑出的阿里山浮世繪！（二）",
+   "date": "2026-11-20",
+   "durationSec": 1514,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/2279bebe-0b4c-4fc2-b405-de4d45a00bca",
+   "note": "吳明翰推薦的阿里山林鐵玩法"
+  },
+  {
+   "ep": 316,
+   "guid": "cbad99f6-c9a3-4d91-9eab-bbaeb529a720",
+   "title": "2421的迴聲！淺談吳明翰揮灑出的阿里山浮世繪！（三）",
+   "date": "2026-11-27",
+   "durationSec": 1671,
+   "url": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0/episodes/cbad99f6-c9a3-4d91-9eab-bbaeb529a720",
+   "note": "阿里山書籍的外媒報導與音樂電影"
+  }
+ ],
+ "stories": {
+  "c-001": [
+   13
+  ],
+  "c-002": [
+   13,
+   14
+  ],
+  "c-003": [
+   14
+  ],
+  "c-004": [
+   11,
+   12,
+   84
+  ],
+  "c-005": [
+   17,
+   18,
+   53,
+   161,
+   163,
+   233,
+   291
+  ],
+  "c-007": [
+   13
+  ],
+  "c-009": [
+   20
+  ],
+  "c-010": [
+   20
+  ],
+  "c-011": [
+   20
+  ],
+  "c-012": [
+   19
+  ],
+  "c-013": [
+   273
+  ],
+  "c-014": [
+   85
+  ],
+  "c-015": [
+   19
+  ],
+  "c-025": [
+   67,
+   68,
+   119
+  ],
+  "c-026": [
+   67
+  ],
+  "c-027": [
+   119
+  ],
+  "c-029": [
+   6
+  ],
+  "c-030": [
+   6,
+   120,
+   121,
+   122,
+   123,
+   143
+  ],
+  "c-033": [
+   68
+  ],
+  "c-036": [
+   245
+  ],
+  "c-042": [
+   85
+  ],
+  "c-043": [
+   85,
+   213,
+   215
+  ],
+  "c-048": [
+   14
+  ],
+  "c-055": [
+   39,
+   40,
+   41,
+   42,
+   253,
+   254
+  ],
+  "e-012": [
+   135,
+   136,
+   147
+  ],
+  "e-102": [
+   136,
+   147
+  ],
+  "e-103": [
+   238,
+   304
+  ],
+  "e-106": [
+   305
+  ],
+  "e-113": [
+   241,
+   242,
+   303
+  ],
+  "e-118": [
+   137
+  ],
+  "e-122": [
+   137
+  ],
+  "e-123": [
+   137,
+   241
+  ],
+  "e-124": [
+   137
+  ],
+  "ga-005": [
+   1
+  ],
+  "ga-007": [
+   2,
+   86,
+   310,
+   311
+  ],
+  "ga-008": [
+   55
+  ],
+  "ga-012": [
+   100
+  ],
+  "ga-015": [
+   105
+  ],
+  "m-005": [
+   221
+  ],
+  "m-006": [
+   178
+  ],
+  "m-009": [
+   169,
+   170
+  ],
+  "m-011": [
+   171,
+   172,
+   173,
+   174
+  ],
+  "m-019": [
+   228
+  ],
+  "m-047": [
+   294,
+   295
+  ],
+  "m-049": [
+   58
+  ],
+  "m-050": [
+   57
+  ],
+  "m-051": [
+   113
+  ],
+  "m-058": [
+   7,
+   22,
+   27,
+   28,
+   77,
+   167,
+   168
+  ],
+  "m-061": [
+   60,
+   61
+  ],
+  "n-002": [
+   140,
+   141,
+   148
+  ],
+  "n-009": [
+   276,
+   277
+  ],
+  "n-020": [
+   74
+  ],
+  "n-021": [
+   231
+  ],
+  "n-022": [
+   232
+  ],
+  "n-027": [
+   230
+  ],
+  "n-028": [
+   194,
+   195,
+   196
+  ],
+  "n-041": [
+   46,
+   49,
+   50,
+   266,
+   267
+  ],
+  "n-042": [
+   23,
+   24,
+   25,
+   26
+  ],
+  "n-045": [
+   226,
+   227
+  ],
+  "n-051": [
+   210,
+   211,
+   212
+  ],
+  "n-058": [
+   206,
+   207
+  ],
+  "s-001": [
+   1,
+   272,
+   314
+  ],
+  "s-003": [
+   55,
+   131,
+   132,
+   133,
+   134,
+   144
+  ],
+  "s-005": [
+   188,
+   204,
+   205,
+   270,
+   271,
+   314
+  ],
+  "s-009": [
+   1
+  ],
+  "s-013": [
+   316
+  ],
+  "s-034": [
+   10,
+   51,
+   62,
+   106,
+   108
+  ],
+  "s-040": [
+   10,
+   51,
+   62,
+   111,
+   112
+  ],
+  "s-042": [
+   63,
+   110
+  ],
+  "s-050": [
+   56,
+   114,
+   115,
+   116,
+   222,
+   223,
+   224,
+   225
+  ],
+  "s-052": [
+   108,
+   110,
+   175,
+   176,
+   177
+  ],
+  "s-056": [
+   105,
+   205
+  ],
+  "s-058": [
+   3,
+   100,
+   105,
+   188,
+   202,
+   203,
+   270,
+   271,
+   314,
+   316
+  ],
+  "s-059": [
+   2,
+   86
+  ],
+  "w-001": [
+   75
+  ],
+  "w-003": [
+   230
+  ],
+  "x-008": [
+   302
+  ],
+  "x-016": [
+   238
+  ],
+  "x-018": [
+   63
+  ]
+ },
+ "stations": {
+  "AFR:361": [
+   86,
+   310,
+   311
+  ],
+  "AFR:362": [
+   315
+  ],
+  "AFR:363": [
+   55,
+   131,
+   132,
+   133,
+   134,
+   144
+  ],
+  "AFR:366": [
+   272
+  ],
+  "AFR:376": [
+   315
+  ],
+  "AFR:378": [
+   4,
+   5,
+   59,
+   188,
+   202,
+   203,
+   204
+  ],
+  "KLRT:C11": [
+   58
+  ],
+  "KLRT:C13": [
+   57
+  ],
+  "KLRT:C14": [
+   56,
+   115,
+   116,
+   222,
+   223,
+   224,
+   225
+  ],
+  "KLRT:C15": [
+   115
+  ],
+  "KLRT:C18": [
+   114
+  ],
+  "KLRT:C24": [
+   113
+  ],
+  "KRTC:O1": [
+   56,
+   115,
+   116,
+   222,
+   223,
+   224,
+   225
+  ],
+  "SANYING:LB06": [
+   294
+  ],
+  "SANYING:LB08": [
+   294
+  ],
+  "THSR:1020": [
+   171,
+   172,
+   173,
+   174
+  ],
+  "THSR:1047": [
+   169,
+   170
+  ],
+  "THSR:1050": [
+   221
+  ],
+  "THSR:1060": [
+   178
+  ],
+  "TMRT:G0": [
+   60,
+   61
+  ],
+  "TRA:0980": [
+   206,
+   207
+  ],
+  "TRA:1000": [
+   23,
+   24,
+   25,
+   26
+  ],
+  "TRA:1080": [
+   210,
+   211,
+   212
+  ],
+  "TRA:1130": [
+   117,
+   118,
+   142,
+   197,
+   209
+  ],
+  "TRA:2130": [
+   213,
+   215
+  ],
+  "TRA:2250": [
+   273
+  ],
+  "TRA:3160": [
+   39,
+   40,
+   41,
+   42,
+   253,
+   254
+  ],
+  "TRA:3300": [
+   17,
+   18,
+   53,
+   161,
+   163,
+   233,
+   291
+  ],
+  "TRA:3360": [
+   8,
+   9,
+   11,
+   12,
+   84,
+   129,
+   130,
+   146
+  ],
+  "TRA:3390": [
+   245
+  ],
+  "TRA:3410": [
+   65,
+   66
+  ],
+  "TRA:3431": [
+   120,
+   121,
+   122,
+   123,
+   143
+  ],
+  "TRA:3434": [
+   67,
+   68
+  ],
+  "TRA:3436": [
+   119
+  ],
+  "TRA:4050": [
+   287,
+   289,
+   290
+  ],
+  "TRA:4120": [
+   124,
+   125,
+   126,
+   127,
+   128,
+   145
+  ],
+  "TRA:4220": [
+   287,
+   288
+  ],
+  "TRA:4380": [
+   114
+  ],
+  "TRA:5050": [
+   110,
+   175,
+   176,
+   177
+  ],
+  "TRA:5120": [
+   106
+  ],
+  "TRA:5210": [
+   63,
+   110
+  ],
+  "TRA:6050": [
+   305
+  ],
+  "TRA:6070": [
+   304
+  ],
+  "TRA:6110": [
+   241,
+   242,
+   303
+  ],
+  "TRA:6160": [
+   302
+  ],
+  "TRA:6220": [
+   241
+  ],
+  "TRA:7000": [
+   135,
+   136,
+   147,
+   238,
+   240
+  ],
+  "TRA:7150": [
+   246
+  ],
+  "TRA:7160": [
+   194,
+   195,
+   196
+  ],
+  "TRA:7230": [
+   230
+  ],
+  "TRA:7290": [
+   231
+  ],
+  "TRA:7332": [
+   140,
+   141,
+   148
+  ],
+  "TRA:7350": [
+   74,
+   75,
+   76
+  ],
+  "TRA:7361": [
+   276
+  ],
+  "TRA:7362": [
+   276,
+   277
+  ],
+  "TRTC:BL17": [
+   46,
+   49,
+   50,
+   266
+  ],
+  "TRTC:G01": [
+   226,
+   227
+  ],
+  "TRTC:R28": [
+   228
+  ]
+ },
+ "stationIntros": {
+  "AFR:378": "P-AFR-378",
+  "KLRT:C14": "P-KLRT-C14",
+  "KLRT:C18": "P-KLRT-C18",
+  "KLRT:C24": "P-KLRT-C24",
+  "KRTC:O1": "P-KLRT-C14",
+  "SANYING:LB08": "P-SANYING-LB08",
+  "THSR:1020": "P-THSR-1020",
+  "THSR:1047": "P-THSR-1047",
+  "THSR:1050": "P-THSR-1050",
+  "THSR:1060": "P-THSR-1060",
+  "TRA:0980": "P-THSR-0990",
+  "TRA:1000": "P-THSR-1000",
+  "TRA:1080": "P-TRA-1080",
+  "TRA:3160": "P-TRA-3160",
+  "TRA:3300": "P-TRA-3300",
+  "TRA:3360": "P-TRA-3360",
+  "TRA:3390": "P-TRA-3390",
+  "TRA:4120": "P-TRA-4120",
+  "TRA:4220": "P-TRA-4220",
+  "TRA:4380": "P-KLRT-C18",
+  "TRA:5050": "P-TRA-5050",
+  "TRA:6110": "P-TRA-6110",
+  "TRA:7000": "P-TRA-7000"
+ }
+}

@@ -6,6 +6,7 @@
 // 用法：node scripts/verify_rail_stories_browser.mjs [--shots <資料夾>] [--engine chromium|webkit] [--base https://railisland.tw/]
 //   --base：改開這個網址（出貨後對正式站收貨用；CSP 由該站自己送，/api 也是真的）。
 //   配音要連外網抓 tiles.railisland.tw 的 mp3；抓不到時那一項記「沒量到」，不算紅。
+import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { createServer } from 'node:http';
 import { readFileSync, existsSync, statSync, mkdirSync } from 'node:fs';
@@ -46,9 +47,10 @@ const note = (name, detail) => { results.push({ name, pass: true, note: true, de
 
 const T2173 = 12 * 3600 + 31 * 60 + 50; // 2173 開過三義、進三義–泰安第一則（verify_rail_stories 量過 12:31:45 開始）
 
-async function boot(browser, { width, height, mobile, lang = 'zh-TW', storage = {}, url }) {
+async function boot(browser, { width, height, mobile, lang = 'zh-TW', storage = {}, url, podcastRoute }) {
   const context = await browser.newContext({ viewport: { width, height }, isMobile: !!mobile, hasTouch: !!mobile, locale: lang === 'en' ? 'en-US' : 'zh-TW', timezoneId: 'Asia/Taipei' });
   await context.addInitScript(s => { try { localStorage.setItem('trainmap-howto-seen', '1'); for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v); } catch (e) {} }, storage);
+  if (podcastRoute) await context.route('**/data/podcast_links.json', podcastRoute);
   const page = await context.newPage();
   const errors = [], cspHits = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -202,6 +204,140 @@ async function desktop(browser, E) {
   ok(`${E} 電腦 全文卡 → 回看板`, await page.evaluate(() => !document.getElementById('board').hidden && document.getElementById('storyPanel').hidden));
   ok(`${E} 電腦 沒有 pageerror`, errors.length === 0, errors.slice(0, 3));
   await context.close();
+}
+
+// 從竹崎車站看板進全文卡；故障只攔截這個 context 的連結表。
+async function podcast(browser, E, width, failure) {
+  const mobile = width < 1000;
+  let intercepted = false;
+  const { context, page, errors } = await boot(browser, {
+    width, height: mobile ? 844 : 900, mobile, url: '?g=all&t=12:31&lang=zh-TW',
+    podcastRoute: failure ? route => {
+      intercepted = true;
+      return failure === 'offline' ? route.abort() : route.fulfill({ contentType: 'application/json', body: '{' });
+    } : null,
+  });
+  try {
+    const activate = locator => mobile ? locator.tap() : locator.click();
+    const panel = page.locator('#storyPanel');
+    const links = panel.locator('.sp-podcast a');
+    const more = panel.getByRole('button', { name: '再看 3 集', exact: true });
+    await page.waitForFunction(() => !!RailStoriesUI._s.books.zh);
+    await page.evaluate(() => {
+      const line = state.trackLines.find(l => l.sys === 'afr_sched' && l.stations.some(s => s.name === '竹崎'));
+      const station = line.stations.find(s => s.name === '竹崎');
+      openBoard({ ...station, sys: line.sys });
+    });
+    const openCard = async () => {
+      await activate(page.locator('#board .story-brow'));
+      await panel.locator('.sp-text').waitFor();
+      assert.equal(await panel.locator('.sp-name').innerText(), '竹崎車站');
+      assert.ok(await panel.locator('.sp-src a').count() > 0);
+    };
+    await openCard();
+    if (failure) {
+      assert.ok(intercepted, '已實際攔截節目表請求');
+      assert.equal(await panel.locator('.sp-podcast').count(), 0);
+    } else {
+      await panel.getByRole('heading', { name: '延伸收聽：歡迎來到軌世界', exact: true }).waitFor({ timeout: 6000 });
+      const labels = () => links.evaluateAll(rows => rows.map(row => Number(/EP(\d+)/.exec(row.textContent)[1])));
+      assert.deepEqual(await labels(), [144, 134, 133]);
+      assert.equal(await links.first().getAttribute('aria-label'), '歡迎來到軌世界 EP144 軌世界精選精華三：登山傳奇．始於竹崎');
+      assert.ok((await links.first().textContent()).includes('EP144　精華回顧竹崎車站與林鐵職人'));
+      assert.ok((await links.first().textContent()).includes('2023-08-11・25 分'));
+      await more.scrollIntoViewIfNeeded();
+      if (SHOTS && (width === 390 || !mobile)) {
+        await panel.evaluate(el => {
+          const top = el.querySelector('h3').getBoundingClientRect().bottom + 6;
+          el.scrollTop += el.querySelector('.sp-podcast').getBoundingClientRect().top - top;
+        });
+        await shot(page, E + '-podcast-' + width);
+      }
+      await activate(more);
+      await page.waitForTimeout(1200); // 跨過故事介面的更新週期
+      assert.deepEqual(await labels(), [144, 134, 133, 132, 131, 55]);
+      assert.ok(await links.evaluateAll(rows => rows.every(a => a.href.startsWith('https://player.soundon.fm/') &&
+        a.target === '_blank' && a.relList.contains('noopener') && a.relList.contains('noreferrer'))));
+      for (const link of await links.all()) {
+        // WebKit 的 scrollIntoViewIfNeeded 會讓一整列停在黏住的卡頭下；捲到面板中央再實測命中。
+        const target = await link.evaluate(async a => {
+          a.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          const r = a.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+          return { label: a.getAttribute('aria-label'), height: r.height, inView: r.left >= 0 && r.right <= innerWidth, hit: a.contains(hit) };
+        });
+        assert.ok(target.height >= 44 && target.inView && target.hit, '整列連結可觸控 ' + JSON.stringify(target));
+      }
+      if (width === 390) {
+        const firstUrl = await links.first().getAttribute('href');
+        await context.route(firstUrl, route => route.fulfill({ contentType: 'text/plain', body: 'SoundOn' }));
+        const [episodePage] = await Promise.all([page.waitForEvent('popup'), activate(links.first())]);
+        await episodePage.waitForURL(firstUrl);
+        assert.equal(await episodePage.evaluate(() => window.opener === null), true);
+        await episodePage.close();
+      }
+      await activate(panel.locator('[data-back="board"]'));
+      await openCard();
+      assert.deepEqual(await labels(), [144, 134, 133]);
+    }
+    assert.deepEqual(errors, []);
+    ok(E + ' 竹崎 ' + width + (failure ? ' 節目表 ' + failure + ' 仍可讀故事與出處' : ' 集數、展開、讀屏與操作'), true);
+  } finally { await context.close(); }
+}
+
+// 英文介面（多語之後英日韓也有故事卡）：竹崎故事卡照常開、但沒有「延伸收聽」，也不載節目表（同 App 只在中文介面出現）。
+async function podcastEnglish(browser, E) {
+  const { context, page, errors } = await boot(browser, { width: 1440, height: 900, lang: 'en', url: '?g=all&t=12:31&lang=en' });
+  try {
+    const panel = page.locator('#storyPanel');
+    await page.waitForFunction(() => !!RailStoriesUI._s.books.en, null, { timeout: 30000 });
+    await page.evaluate(() => {
+      const line = state.trackLines.find(l => l.sys === 'afr_sched' && l.stations.some(s => s.name === '竹崎'));
+      const station = line.stations.find(s => s.name === '竹崎');
+      openBoard({ ...station, sys: line.sys });
+    });
+    await page.locator('#board .story-brow').click();
+    await panel.locator('.sp-text').waitFor();
+    await page.waitForTimeout(1500); // 中文介面這段時間內節目表早就到了
+    const r = await page.evaluate(() => ({ name: document.querySelector('#storyPanel .sp-name')?.textContent || '', text: (document.querySelector('#storyPanel .sp-text')?.textContent || '').length,
+      src: document.querySelectorAll('#storyPanel .sp-src a').length, podcast: document.querySelectorAll('#storyPanel .sp-podcast').length,
+      req: performance.getEntriesByType('resource').some(x => /podcast_links/.test(x.name)), podcasts: RailStoriesUI._s.podcasts }));
+    ok(E + ' 英文介面 竹崎故事卡照常開、出處還在，沒有延伸收聽、不載節目表', r.text > 0 && r.src > 0 && r.podcast === 0 && !r.req && r.podcasts === null && errors.length === 0, { ...r, errors: errors.slice(0, 3) });
+  } finally { await context.close(); }
+}
+
+async function podcastCredits(browser, E) {
+  const { context, page } = await boot(browser, { width: 390, height: 844, mobile: true, url: '?lang=zh-TW&t=12:31' });
+  try {
+    const showUrl = 'https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0';
+    await page.locator('#tabMore').tap();
+    await page.locator('#msAbout summary').filter({ hasText: '資料來源與授權' }).tap();
+    const link = page.locator('#msAbout a').filter({ hasText: '歡迎來到軌世界（SoundOn）' });
+    await link.scrollIntoViewIfNeeded();
+    assert.equal(await link.getAttribute('href'), showUrl);
+    assert.match(await link.locator('xpath=ancestor::li').innerText(), /胡皓宸.*經主持人同意列出/);
+    await shot(page, E + '-podcast-more-sources');
+    for (const [lang, label] of [['en', 'Podcast'], ['ja', '番組'], ['ko', '팟캐스트']]) {
+      await page.goto(BASE + '?g=all&t=12:31&lang=' + lang, { waitUntil: 'domcontentloaded' });
+      const credit = page.locator('#podcastDataCredit');
+      await page.waitForFunction(label => state.ready && document.querySelector('#podcastDataCredit .d')?.textContent === label, label);
+      assert.match(await credit.textContent(), /胡皓宸/);
+      assert.equal(await credit.locator('a').getAttribute('href'), showUrl);
+      assert.equal(await page.evaluate(() => RailStoriesUI._s.podcasts), null); // 英日韓介面不載節目表
+    }
+    await page.setViewportSize({ width: 1000, height: 850 });
+    for (const pathname of ['data-sources/', 'en/', 'ja/', 'ko/', 'ko/data-sources/']) {
+      await page.goto(new URL(pathname === 'data-sources/' ? pathname + '?lang=zh-TW' : pathname, BASE).href);
+      const row = page.locator('.fact-row').filter({ has: page.locator('a[href="' + showUrl + '"]') });
+      assert.match(await row.innerText(), /胡皓宸/);
+      if (pathname === 'data-sources/') {
+        await row.scrollIntoViewIfNeeded();
+        await shot(page, E + '-podcast-data-sources');
+      }
+    }
+    ok(E + ' 更多與中英日韓來源頁的署名、SoundOn 連結', true);
+  } finally { await context.close(); }
 }
 
 async function desktopAmbient(browser, E) {
@@ -442,14 +578,15 @@ async function metro(browser, E) {
   const { context, page, errors } = await boot(browser, { width: 1440, height: 900, url: '?g=all&t=12:31&lang=zh-TW', storage: { 'trainmap-story-invite': 'done' } });
   const runs = await page.evaluate(async () => {
     const out = [];
+    state.playing = false; // 四個方向都在同一個班表時刻取樣。
     for (const id of ['KR', 'KO']) {
       const ln = state.decoLines.find(l => l.id === id && freqSysIdOf(l) === 'krtc');
       if (!ln) { out.push({ id, missing: true }); continue; }
-      const live = ln._tt.filter(tr => freqTrainInfoAt(ln, tr, state.simSec));
       const seenDest = new Set();
-      for (const tr of live) {
+      for (const tr of ln._tt) {
         const info = freqTrainInfoAt(ln, tr, state.simSec);
-        if (!info || !info.termName || !info.nextName || info.nextName === info.termName || seenDest.has(info.termName)) continue; // 停在端點、還沒有終點資訊、下一站就是終點（沿途已經沒有故事）的班次不挑
+        // 量行駛中的方向版本：快到終點的車可能在讀故事卡前結束跟隨。
+        if (!info?.pos || !info.termName || !info.nextName || info.nextName === info.termName || seenDest.has(info.termName)) continue; // 停在端點、還沒有終點資訊、下一站就是終點（沿途已經沒有故事）的班次不挑
         seenDest.add(info.termName);
         setFreqFollow({ ln, tr });
         await new Promise(r => setTimeout(r, 2600));
@@ -462,7 +599,7 @@ async function metro(browser, E) {
     return out;
   });
   const good = runs.filter(r => r.kind === 'metro' && r.count > 0);
-  ok(`${E} 高捷 跟車卡「沿途故事」列（紅、橘線兩個方向）`, good.length >= 3 && good.every(r => /沿途故事\s*\d+ 則/.test(r.row)), runs.map(r => ({ id: r.id, term: r.term, kind: r.kind, count: r.count, row: r.row })));
+  ok(`${E} 高捷 跟車卡「沿途故事」列（紅、橘線兩個方向）`, good.length === 4 && good.every(r => /沿途故事\s*\d+ 則/.test(r.row)), runs.map(r => ({ id: r.id, next: r.next, term: r.term, kind: r.kind, count: r.count, row: r.row })));
   const byStory = new Map();
   for (const r of good) for (const d of r.dirs) { const [id, label] = d.split(':'); if (!byStory.has(id)) byStory.set(id, new Set()); byStory.get(id).add(label); }
   const both = [...byStory].filter(([, v]) => v.size >= 2).map(([k, v]) => k + '=' + [...v].join('/'));
@@ -477,12 +614,17 @@ async function metro(browser, E) {
   await context.close();
 }
 
-const engines = [['chromium', () => chromium.launch({ channel: 'chrome', headless: true })], ['webkit', () => webkit.launch({ headless: true })]]
+const engines = [['chromium', () => chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--ignore-gpu-blocklist'] })], ['webkit', () => webkit.launch({ headless: true })]]
   .filter(([n]) => !ONLY || n === ONLY);
 for (const [E, launch] of engines) {
   const browser = await launch();
   try {
-    for (const [label, fn] of [['desktop', () => desktop(browser, E)], ['ambient', () => desktopAmbient(browser, E)],
+    for (const [label, fn] of [...[1440, 390, 360, 375, 414, 768].map(w => ['podcast' + w, () => podcast(browser, E, w)]),
+      ['podcast-broken', () => podcast(browser, E, 390, 'invalid JSON')],
+      ['podcast-offline', () => podcast(browser, E, 390, 'offline')],
+      ['podcast-credits', () => podcastCredits(browser, E)],
+      ['podcast-en', () => podcastEnglish(browser, E)],
+      ['desktop', () => desktop(browser, E)], ['ambient', () => desktopAmbient(browser, E)],
       ...[360, 375, 414, 768].map(w => [`m${w}`, () => mobileCase(browser, E, w)]), ['english', () => english(browser, E)], ['langs', () => langs(browser, E)], ['langs375', () => langs(browser, E, 375)], ['directions', () => directions(browser, E)], ['metro', () => metro(browser, E)]]
       .filter(([label]) => !opt('--case') || opt('--case').split(',').includes(label))) {
       try { await fn(); } catch (e) { ok(`${E} ${label} 跑完沒有拋例外`, false, String(e && e.message || e).slice(0, 300)); }

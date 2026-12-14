@@ -2,6 +2,11 @@
   'use strict';
   window.RAIL_I18N_MESSAGES = {
     en: {
+      "節目": "Podcast",
+      "沿線小故事卡的「延伸收聽」連到 podcast《歡迎來到軌世界》（主持人胡皓宸，SoundOn 代管）各集的節目頁，經主持人同意列出；每集旁的一句介紹由軌島撰寫，節目內容著作權屬原節目所有": "The “Listen more” links on trackside story cards go to episode pages of the podcast 《歡迎來到軌世界》 (hosted by 胡皓宸, on SoundOn), listed with the host’s permission; the one-line note beside each episode is written by Rail Island, and the show’s content is copyrighted by the show",
+      "歡迎來到軌世界（SoundOn）": "歡迎來到軌世界 (SoundOn)",
+      "Podcast《歡迎來到軌世界》": "Podcast: 歡迎來到軌世界",
+      "讀沿線小故事時，可以從「延伸收聽」打開《歡迎來到軌世界》，聽聽這段鐵路的故事": "Selected trackside stories now link to related podcast episodes under “Listen more” in the Chinese interface.",
       "立體鐵軌改用淡灰碎石道床，收窄邊坡與軌道輪廓；近看保留細顆粒，遠看更低調，車站多股軌道不再糊成一片土色": "3D tracks now use pale grey gravel with narrower shoulders and softer outlines. Fine stones remain visible up close, while distant tracks and busy station yards blend more gently into the map.",
       "「我上車了」後沒按下車，搭的車又從班表消失（週五夜車過午夜、連假加班車）時，過了抵達時間會自動下車；跟著別班車時按「搭乘中」也能直接下車（謝謝網友回報）": "If you tapped “I’m on board” but never got off and that train then left the timetable (Friday night trains after midnight, holiday extra trains), your ride now ends automatically once its arrival time has passed. You can also end a ride from the “Riding” button while following another train. (Thanks for the report.)",
       "淡海、安坑倒數：9/30 起避免多層快取延長舊資料、斷線不把舊倒數標成新資料；10/5 起改為約每分鐘向官方更新一次": "Danhai and Ankeng countdowns: since 9/30, cache layers no longer extend old data and outages do not make old countdowns appear new; since 10/5, they refresh from the official source about once a minute.",
@@ -608,6 +613,11 @@
       '已接續追蹤 {system} {train} 次': 'Now following {system} train {train}',
     },
     ja: {
+      "節目": "番組",
+      "沿線小故事卡的「延伸收聽」連到 podcast《歡迎來到軌世界》（主持人胡皓宸，SoundOn 代管）各集的節目頁，經主持人同意列出；每集旁的一句介紹由軌島撰寫，節目內容著作權屬原節目所有": "沿線こぼれ話カードの「関連番組」は、ポッドキャスト《歡迎來到軌世界》（ホスト：胡皓宸、SoundOn 配信）の各エピソードページへのリンクで、ホストの同意を得て掲載しています。各エピソードの一言紹介は軌島が書いたもので、番組内容の著作権は番組に帰属します",
+      "歡迎來到軌世界（SoundOn）": "歡迎來到軌世界（SoundOn）",
+      "Podcast《歡迎來到軌世界》": "ポッドキャスト《歡迎來到軌世界》",
+      "讀沿線小故事時，可以從「延伸收聽」打開《歡迎來到軌世界》，聽聽這段鐵路的故事": "中国語の沿線こぼれ話カードから「関連番組」を開くと、その鉄道にまつわる《歡迎來到軌世界》のエピソードを聴けます。",
       "立體鐵軌改用淡灰碎石道床，收窄邊坡與軌道輪廓；近看保留細顆粒，遠看更低調，車站多股軌道不再糊成一片土色": "立体線路の道床を淡い灰色の砕石に変更し、斜面と線路の輪郭を細くしました。近くでは細かな粒が見え、遠景や線路の多い駅でも地図になじみます。",
       "「我上車了」後沒按下車，搭的車又從班表消失（週五夜車過午夜、連假加班車）時，過了抵達時間會自動下車；跟著別班車時按「搭乘中」也能直接下車（謝謝網友回報）": "「乗車中」のまま下車し忘れ、その列車が時刻表から消えた場合（金曜夜行の深夜0時以降、連休の臨時列車）、到着時刻を過ぎると自動で下車します。別の列車を追跡中でも「乗車中」ボタンから下車できます。（ご報告ありがとうございます）",
       "淡海、安坑倒數：9/30 起避免多層快取延長舊資料、斷線不把舊倒數標成新資料；10/5 起改為約每分鐘向官方更新一次": "淡海・安坑の到着予測：9/30から多層キャッシュによる古いデータの延長を防ぎ、通信断でも古い予測を新しい情報として扱いません。10/5からは公式データを約1分ごとに取得します。",

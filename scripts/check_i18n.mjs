@@ -292,7 +292,10 @@ for (const [lang, dictionary] of Object.entries(messages)) {
 // 「・」是全站三語共用的分隔符、「　」是更新列刻意的版本間隔，這兩個不算。
 function scanEnglishCjk(value, label) {
   if (typeof value === 'string') {
-    if (/[\u3400-\u9fff]/.test(value)) fail(`英文翻譯仍含中文：${label} = ${value}`);
+    // 節目的正式名稱與主持人署名沿用原文，這幾句的其餘文字照常檢查。
+    const prose = label.startsWith('messages.en.') && label.includes('歡迎來到軌世界')
+      ? value.replace(/歡迎來到軌世界|胡皓宸/g, '') : value;
+    if (/[\u3400-\u9fff]/.test(prose)) fail(`英文翻譯仍含中文：${label} = ${value}`);
     else if (/[（）「」『』【】、。，：；！？]/.test(value)) fail(`英文翻譯含全形標點（英文要用半形 ( ) , : ; ! ? 與 “ ”）：${label} = ${value}`);
     return;
   }

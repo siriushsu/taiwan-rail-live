@@ -19,11 +19,11 @@ const updated = '2026-09-03';
 const transfers = JSON.parse(fs.readFileSync(path.join(root, 'data/station_transfers.json'), 'utf8'));
 const traInfo = JSON.parse(fs.readFileSync(path.join(root, 'data/tra_station_info.json'), 'utf8'));
 
-// 韓文靜態頁的介面字串與說明頁全文查站上現成的字典（網頁版韓文介面同一份），查不到就 throw，不在這裡另翻一份。
-const koBox = { window: { RAIL_I18N_MESSAGES: { en: {}, ja: {} } } };
-vm.createContext(koBox);
-for (const file of ['ko-translations', 'ko-public-pages']) vm.runInContext(fs.readFileSync(path.join(root, 'i18n', `${file}.js`), 'utf8'), koBox);
-const koDict = { ...koBox.window.RAIL_I18N_MESSAGES.ko, ...koBox.window.RAIL_I18N_LEGAL_MESSAGES.ko };
+// 靜態來源頁沿用主站字典；韓文說明頁另讀全文字典。
+const i18nBox = { window: {} };
+vm.createContext(i18nBox);
+for (const file of ['translations', 'ko-translations', 'ko-public-pages']) vm.runInContext(fs.readFileSync(path.join(root, 'i18n', `${file}.js`), 'utf8'), i18nBox);
+const koDict = { ...i18nBox.window.RAIL_I18N_MESSAGES.ko, ...i18nBox.window.RAIL_I18N_LEGAL_MESSAGES.ko };
 function K(source) {
   if (koDict[source] === undefined) throw new Error(`韓文字典（i18n/ko-translations.js、i18n/ko-public-pages.js）缺「${source}」`);
   return koDict[source];
@@ -789,8 +789,16 @@ writeGuide({
   </div></section>`,
 });
 
-// 資料來源頁 11-29 補上 3D 軌道、通用電子地圖、公車、中央氣象署與新地景，日期跟著這頁走（zh、ko 同一天）。
-const sourcesUpdated = '2026-11-29';
+// 資料來源頁 11-29 補上 3D 軌道、通用電子地圖、公車、中央氣象署與新地景；12-14 補 Podcast《歡迎來到軌世界》。日期跟著這頁走（zh、ko 同一天）。
+const sourcesUpdated = '2026-12-14';
+const podcastCredit = '沿線小故事卡的「延伸收聽」連到 podcast《歡迎來到軌世界》（主持人胡皓宸，SoundOn 代管）各集的節目頁，經主持人同意列出；每集旁的一句介紹由軌島撰寫，節目內容著作權屬原節目所有';
+const podcastTitle = 'Podcast《歡迎來到軌世界》';
+const podcastLink = '歡迎來到軌世界（SoundOn）';
+const podcastUrl = 'https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0';
+function podcastFact(lang) {
+  const dict = i18nBox.window.RAIL_I18N_MESSAGES[lang];
+  return [dict[podcastTitle], dict[podcastCredit], [podcastUrl, dict[podcastLink]]];
+}
 const sourcesDescription = '軌島整合台鐵 OpenData、交通部 TDX、各捷運營運機構公開資料與 OpenStreetMap；不同資料分別負責班表、即時校正、車站與軌道幾何。';
 writeGuide({
   title: '軌島資料來源：台鐵、TDX、捷運與 OpenStreetMap',
@@ -811,6 +819,7 @@ writeGuide({
     <div class="fact-row"><div class="fact-label">北市公車</div><div class="fact-value">臺北市公車的站牌、路線與到站預估取自臺北市政府交通局公共運輸處「臺北市公車動態資訊」（tcgbusfs.blob.core.windows.net/blobbus 之 GetEstimateTime／GetStop／GetRoute），依「政府資料開放授權條款－第1版」使用</div></div>
     <div class="fact-row"><div class="fact-label">中央氣象署</div><div class="fact-value">跟車天氣與地景模式的雷達回波、測站與雨量站觀測取自交通部中央氣象署開放資料（資料來源：中央氣象署），依「政府資料開放授權條款－第1版」使用</div></div>
     <div class="fact-row"><div class="fact-label">地景</div><div class="fact-value">地形取自內政部 20 公尺網格數值地形模型（經 Mapterhorn，政府資料開放授權條款第1版）；衛星影像取自 Copernicus Sentinel-2（Contains modified Copernicus Sentinel data 2025–2026）；建物輪廓、道路與水域取自 Overture Maps Foundation（© OpenStreetMap 貢獻者，ODbL；部分建物輪廓取自東亞建物資料集 Shi 等 2023，CC BY 4.0）；臺北市部分建物的樓層數取自臺北市建築管理工程處「臺北市建築執照套繪圖」（政府資料開放授權條款第1版）；建物高度（估計樓層）：GHS-BUILT-H R2023A，歐盟執委會聯合研究中心（JRC）；Pesaresi, M.; Politis, P. (2023)，doi:10.2905/85005901-3A49-48DD-9D19-6261354F56FE。註明來源即可重用；地表覆蓋 © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium</div></div>
+    <div class="fact-row"><div class="fact-label">${podcastTitle}</div><div class="fact-value">${podcastCredit}<br><a href="${podcastUrl}">${podcastLink}</a></div></div>
     <div class="fact-row"><div class="fact-label">地圖圖磚</div><div class="fact-value">網站街道圖使用 OpenFreeMap，衛星影像使用 Esri World Imagery；App 的 OpenFreeMap 載入失敗時改用 Stadia Maps。實際授權標示會顯示在地圖上。</div></div>
   </div></section>
   <section class="content-section"><h2>為什麼不只用一個 API</h2><div class="answer-box"><p>班表、站點、路線幾何、逐車狀態與營運公告通常分散在不同來源，而且每個鐵道系統公開的欄位不同。軌島保留來源差異：有即時訊號就校正，只有班表就明確當作推演，不用一種資料精度冒充所有系統。</p></div></section>
@@ -1543,6 +1552,7 @@ const landings = {
         ['Operator public data', 'Arrival countdowns, train movements or service notices, used where licensing and technical conditions allow.'],
         ['OpenStreetMap', 'Fills in some track geometry. Data by OpenStreetMap contributors under the ODbL.'],
         ['Taiwan Railway Wiki', 'Estimated models for local trains are adapted from a community-compiled rolling-stock roster (CC BY-SA 4.0). Official timetables do not separate these series, so treat them as estimates.'],
+        podcastFact('en'),
       ] },
       { h: 'Open the map', type: 'cta', text: 'Rail Island opens in Traditional Chinese by default. The button below opens the live map in English.' },
       { h: 'Not a replacement for official travel information', type: 'notice', lead: 'Important:', text: 'Rail Island is good for exploring the network, not as the only basis for catching a train, safety decisions or operations. Check the operator\'s app, website, station boards or announcements for temporary suspensions and platform changes.' },
@@ -1585,6 +1595,7 @@ const landings = {
         ['運行会社の公開データ', '許諾と技術的な条件が許す範囲で、到着カウントダウン、列車の動き、運行のお知らせを使います。'],
         ['OpenStreetMap', '一部の線路形状を補います。OpenStreetMap の貢献者によるデータで、ODbL にもとづいて利用しています。'],
         ['臺灣鐵道維基館', '区間車の車種推定は、有志がまとめた編成運用表（CC BY-SA 4.0）を改変して使っています。公式時刻表は世代を区別しないため、参考情報です。'],
+        podcastFact('ja'),
       ] },
       { h: '地図を開く', type: 'cta', text: '軌島の地図は最初、繁体字中国語で表示されます。下のボタンから日本語表示で開けます。' },
       { h: '公式の運行情報の代わりにはなりません', type: 'notice', lead: '重要：', text: '軌島は路線網を眺めて楽しみ、理解するための地図です。列車に間に合うかどうかや安全にかかわる判断、運行管理の唯一の根拠にはしないでください。臨時運休やのりばの変更は、運行会社のアプリ、ウェブサイト、駅の案内、お知らせで確認してください。' },
@@ -1627,6 +1638,7 @@ const landings = {
         [K('營運機構資料'), K('在授權與技術條件允許時，使用各營運機構的到站倒數、列車動態或營運公告校正畫面，並顯示官方提供的車廂擁擠度。')],
         ['OpenStreetMap', K('補足部分軌道幾何；資料來自 OpenStreetMap 貢獻者並依 ODbL 使用。')],
         [K('臺灣鐵道維基館'), K('區間車車型推估改編自社群整理的編組運用表（CC BY-SA 4.0）；官方班表不分世代，僅供參考。')],
+        podcastFact('ko'),
       ] },
       { h: '지도 열기', type: 'cta', text: 'Rail Island 지도는 처음에 번체 중국어로 열려요. 아래 버튼을 누르면 한국어 화면으로 열려요.' },
       { h: K('不能取代官方行車資訊'), type: 'notice', lead: K('重要：').trim(), text: K('軌島適合探索與輔助理解路網，不應作為趕車、安全決策或營運調度的唯一依據。臨時停駛、月台異動與現場狀況請以營運機構公告為準。') },
@@ -1661,7 +1673,13 @@ function landingHtml(config) {
   };
   const renderSection = section => {
     const h2 = `<h2>${escapeHtml(section.h)}</h2>`;
-    if (section.type === 'facts') return `<section class="content-section">${h2}<div class="fact-table">${section.rows.map(([label, value]) => `<div class="fact-row"><div class="fact-label">${escapeHtml(label)}</div><div class="fact-value">${escapeHtml(value)}</div></div>`).join('')}</div></section>`;
+    if (section.type === 'facts') {
+      const rows = section.rows.map(([label, value, link]) => {
+        const source = link ? `<br><a href="${escapeHtml(link[0])}">${escapeHtml(link[1])}</a>` : '';
+        return `<div class="fact-row"><div class="fact-label">${escapeHtml(label)}</div><div class="fact-value">${escapeHtml(value)}${source}</div></div>`;
+      });
+      return `<section class="content-section">${h2}<div class="fact-table">${rows.join('')}</div></section>`;
+    }
     if (section.type === 'cards') return `<section class="content-section">${h2}<div class="card-grid">${section.cards.map(([title, body]) => `<article class="card"><h3>${escapeHtml(title)}</h3><p>${escapeHtml(body)}</p></article>`).join('')}</div></section>`;
     if (section.type === 'answer') return `<section class="content-section">${h2}<div class="answer-box">${section.paras.map(text => `<p>${escapeHtml(text)}</p>`).join('')}</div></section>`;
     if (section.type === 'link') return metroLinkSection(section);

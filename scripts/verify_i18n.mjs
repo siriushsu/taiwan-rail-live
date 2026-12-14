@@ -430,7 +430,8 @@ async function desktopCore(browser, engine) {
       let footerNode;
       while ((footerNode = footerWalker.nextNode())) {
         const value = footerNode.nodeValue.replace(/\s+/g, ' ').trim(), parent = footerNode.parentElement;
-        if (!value || !/[\u3400-\u9fff]/.test(value) || !parent) continue;
+        const prose = parent?.closest('#podcastDataCredit') ? value.replace(/歡迎來到軌世界|胡皓宸/g, '') : value;
+        if (!prose || !/[\u3400-\u9fff]/.test(prose) || !parent) continue;
         const style = getComputedStyle(parent), rect = parent.getBoundingClientRect();
         if (style.display !== 'none' && style.visibility !== 'hidden' && rect.width && rect.height) footerCjk.push(value);
       }

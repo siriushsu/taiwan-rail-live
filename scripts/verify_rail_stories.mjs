@@ -45,6 +45,25 @@ check('解析：欄位不齊的條目不收、記下 id', () => {
   const s = b.story('a'); eq(s.lineName, '宜蘭線'); eq(s.rank, 0); eq(s.sources[0].title, '出處a');
   eq(R.parseBook({ not: 'array' }), null); eq(R.parseBook('not json'), null);
 });
+check('節目解析：只收完整的 HTTPS 集數，去重、略過缺集、按集數倒序、分鐘四捨五入', () => {
+  const valid = { ep: 2, title: '原標題', note: '一句介紹', date: '2023-08-11', durationSec: 90, url: 'https://example.org/2' };
+  const raw = { show: { name: '節目' }, stories: { a: [1, 2, 2, 3, 4, 5, 99], b: [99] }, episodes: [
+    { ...valid, ep: 1 }, valid, { ...valid, ep: 3, url: 'http://example.org/3' },
+    { ...valid, ep: 4, title: '' }, { ...valid, ep: 5, durationSec: null },
+  ] };
+  const parsed = R.parsePodcasts(raw);
+  eq(parsed.byStory.get('a').map(e => [e.ep, e.minutes]), [[2, 2], [1, 2]]);
+  ok(!parsed.byStory.has('b'));
+  for (const bad of [null, {}, { ...raw, show: {} }, { ...raw, episodes: null }, { ...raw, stories: [] }]) eq(R.parsePodcasts(bad), null);
+});
+check('實際節目表的連結皆指向 SoundOn，配對的故事在網站上都有全文', () => {
+  const raw = readJson('data/podcast_links.json');
+  const parsed = R.parsePodcasts(raw);
+  const ids = new Set(readJson('data/rail_stories.json').map(s => s.id));
+  ok(raw.episodes.length > 0 && raw.episodes.every(e => new URL(e.url).origin === 'https://player.soundon.fm'));
+  eq([...parsed.byStory.keys()].sort(), Object.keys(raw.stories).sort());
+  ok([...parsed.byStory.keys()].every(id => ids.has(id)));
+});
 check('台鐵以外的線名帶營運者', () => {
   const m = { ...item('m', ['劍潭'], undefined, 'mrt', 'R'), lineLabel: '台北捷運｜淡水信義線' };
   eq(book(m).story('m').lineName, '台北捷運 淡水信義線');

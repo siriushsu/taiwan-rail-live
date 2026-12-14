@@ -109,6 +109,15 @@
    "coordinateBasis": null,
    "checksum": "8453348ce71974f86219b33c273d1ac0"
   },
+  "data/podcast_links.json": {
+   "sourceDescription": "https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0",
+   "sourceField": "show.url",
+   "effectiveDate": null,
+   "effectiveDateField": null,
+   "geometrySource": null,
+   "coordinateBasis": null,
+   "checksum": "63d73985e4dc5a0bdd544063f99f2262"
+  },
   "data/rail_crossing_levels.json": {
    "sourceDescription": "OpenStreetMap (layer / bridge / tunnel) via Overpass API",
    "sourceField": "source",

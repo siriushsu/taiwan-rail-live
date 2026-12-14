@@ -119,3 +119,17 @@ body.music-volume-unavailable #storyVolRow, body.music-volume-unavailable #mplSt
 /* 沒有通行證時標題旁的小字「通行證」（同 App） */
 .story-voice-row .sv-pass { margin-left: 8px; font-size: calc(11px * var(--uis, 1)); font-weight: 700; color: var(--faint); }
 .story-voice-row .sv-pass:empty { display: none; }
+
+/* 故事全文與出處之間的延伸收聽。 */
+.story-panel .sp-podcast { margin: 12px 0; }
+.story-panel .sp-podcast h4 { margin: 0; font-size: .94em; color: var(--muted); }
+.story-panel .sp-podcast a {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  min-height: 44px; padding: 3px 0; line-height: 1.4; color: var(--navy); text-decoration: none;
+}
+.story-panel .sp-podcast a:hover b, .story-panel .sp-podcast a:focus-visible b { text-decoration: underline; }
+.story-panel .sp-podcast small { display: block; color: var(--muted); }
+.story-panel .sp-podcast-more {
+  min-height: 44px; padding: 0 8px 0 0; border: 0; background: none; cursor: pointer;
+  font: inherit; font-weight: 700; color: var(--navy);
+}

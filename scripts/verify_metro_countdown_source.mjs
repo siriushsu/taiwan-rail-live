@@ -13,6 +13,7 @@ const mutations = {
   direction: ['if (row.direction != null && Number(train.direction) !== Number(row.direction)) return null;', '/* wrong direction accepted */'],
   stale: ['nowEpoch - at <= 150', 'nowEpoch - at <= 1800'],
   tymcOrigin: ["if (sys === 'tymc' && ((direction === 2 && si === 0)", "if (false && ((direction === 2 && si === 0)"],
+  tymcDepart: ['const shown = departEpoch != null && departEpoch > eta ? departEpoch : eta;', 'const shown = eta;'],
 };
 if (process.env.METRO_COUNTDOWN_MUTATION) {
   const mutation = mutations[process.env.METRO_COUNTDOWN_MUTATION];
@@ -58,7 +59,7 @@ const sandbox = {
 vm.createContext(sandbox);
 vm.runInContext(model, sandbox);
 for (const name of ['metroSourceEpoch', 'metroSourceFresh', 'ntmCountdownRows', 'applyNtmLive',
-  'metroSourceRowsForEntry', 'metroSourceRecordFresh', 'metroCoreBoardView', 'metroCoreCountdownText', 'metroCoreApplyGates',
+  'metroCoreEpochSecOfDay', 'tymcSourceDepartEpochs', 'metroSourceRowsForEntry', 'metroSourceRecordFresh', 'metroCoreBoardView', 'metroCoreCountdownText', 'metroCoreApplyGates',
   'metroCoreRowVehicleId', 'metroCoreSampleTrajectory', 'metroCoreSampleTrain']) {
   vm.runInContext(fn(name), sandbox);
 }
@@ -182,6 +183,36 @@ test('機捷起點站的 TDX 倒數是列車進月台，不當成發車倒數；
   assert.equal(sandbox.metroSourceRowsForEntry({ ln: a, si: 0, li: 0, systemId: null }, epoch).length, 0);
   assert.equal(sandbox.metroSourceRowsForEntry({ ln: a, si: 2, li: 0, systemId: null }, epoch).length, 0);
   assert.deepEqual(Array.from(sandbox.metroSourceRowsForEntry({ ln: a, si: 1, li: 0, systemId: null }, epoch), r => r.direction), [2, 1]);
+  delete state._metroLiveRaw.tymc;
+});
+test('機捷中途站的 TDX 到站倒數對到表定發車，長庚醫院普通車不再比官網早 2～3 分（issue #136）', () => {
+  // 12-14 08:34:31 正式站 /api/metro-live?sys=tymc 長庚醫院站原列；班表＝data/tymc_times.json 平日（＝官網時刻表）。
+  // 官網長庚醫院表定發車：往老街溪普通 08:38／08:53、往機場第二航廈直達 08:37／08:52、往台北直達 08:41、普通 08:43。
+  // 同一刻官網列車動態：普通車 509 08:34:08 進長庚醫院、表定 08:38:32 發車（停站讓直達車先過）。
+  const names = ['台北車站', '三重站', '新北產業園區站', '新莊副都心站', '泰山站', '泰山貴和站', '體育大學站', '長庚醫院站',
+    '林口站', '山鼻站', '坑口站', '機場第一航廈站', '機場第二航廈站', '機場旅館站', '大園站', '橫山站', '領航站', '高鐵桃園站',
+    '桃園體育園區站', '興南站', '環北站', '老街溪站'];
+  const times = JSON.parse(fs.readFileSync(new URL('../data/tymc_times.json', import.meta.url), 'utf8'));
+  const a = { id: 'A', _sys: 'tymc', stations: names.map(name => ({ name })), _tt: times.lines.A.sets['平日'] };
+  const at = Date.parse('2026-12-14T00:34:31Z') / 1000; // 原 at 是 00:34:31.559Z，去掉毫秒好寫期望值
+  const row = (d, e) => ({ op: 'TYMC', l: 'A', s: '長庚醫院站', d, e, st: 0 });
+  const hm = sec => Date.parse(`2026-12-14T${sec}+08:00`) / 1000;
+  state._metroLiveRaw.tymc = { at: new Date(at * 1000).toISOString(), rows: [
+    ...[7, 22, 37, 52, 6, 21, 36, 51].map(e => row('台北車站', e)), ...[3, 18].map(e => row('機場第二航廈站', e)),
+    ...[1, 16, 31, 46].map(e => row('老街溪站', e))] };
+  const recs = sandbox.metroSourceRowsForEntry({ ln: a, si: 7, li: 0, systemId: null }, at + 10);
+  const shown = dest => recs.filter(r => r.destinationStationIndex === dest).map(r => r.arrivalEpoch).sort((x, y) => x - y).slice();
+  const arr = v => Array.from(v);
+  assert.deepEqual(arr(shown(21).slice(0, 2)), [hm('08:38:00'), hm('08:53:00')], '往老街溪普通車要照表定發車');
+  assert.deepEqual(arr(shown(0).slice(0, 4)), [hm('08:41:01'), hm('08:43:00'), hm('08:56:01'), hm('08:58:00')], '往台北直達、普通各對各的表定');
+  assert.deepEqual(arr(shown(12)), [hm('08:38:01'), hm('08:53:01')], 'TDX 已晚於表定就照 TDX');
+  const local = recs.find(r => r.destinationStationIndex === 21 && r.arrivalEpoch === hm('08:38:00'));
+  assert.equal(local.observedEpoch, hm('08:36:01'), '擁擠度照 TDX 原本的到站時間對列車');
+  assert.equal(local.dtm, hm('08:38:00') - at - 10);
+  // 誤點 3 分（到站已晚於表定 90 秒以上、下一班又遠）：對不到班表，照 TDX。
+  state._metroLiveRaw.tymc.rows = [row('老街溪站', 5)];
+  const late = sandbox.metroSourceRowsForEntry({ ln: a, si: 7, li: 0, systemId: null }, at + 10);
+  assert.deepEqual(Array.from(late, r => r.arrivalEpoch), [hm('08:40:01')]);
   delete state._metroLiveRaw.tymc;
 });
 console.log(`${checks}/${checks} 正式函式回歸測試通過`);

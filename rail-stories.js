@@ -169,6 +169,25 @@
     try { return JSON.parse(v); } catch (e) { return undefined; }
   };
 
+  /** 延伸收聽只用故事配對；同一集只列一次，集數由新到舊。 */
+  function parsePodcasts(raw) {
+    const show = str(raw?.show?.name);
+    if (!show || !Array.isArray(raw.episodes) || !raw.stories || typeof raw.stories !== 'object' || Array.isArray(raw.stories)) return null;
+    const episodes = new Map();
+    for (const e of raw.episodes) {
+      if (!Number.isInteger(e?.ep) || !str(e.title) || !str(e.note) || !str(e.date) ||
+          !Number.isFinite(e.durationSec) || e.durationSec < 0 || !str(e.url)?.startsWith('https://')) continue;
+      episodes.set(e.ep, { ep: e.ep, title: e.title, note: e.note, date: e.date, minutes: Math.round(e.durationSec / 60), url: e.url });
+    }
+    const byStory = new Map();
+    for (const [id, numbers] of Object.entries(raw.stories)) {
+      if (!Array.isArray(numbers)) continue;
+      const linked = [...new Set(numbers)].filter(n => episodes.has(n)).sort((a, b) => b - a);
+      if (linked.length) byStory.set(id, linked.map(n => episodes.get(n)));
+    }
+    return { show, byStory };
+  }
+
   /** [tr]＝翻譯稿的這一則 { title, story }（英日韓；中文＝null）：名稱與故事換成翻譯，介紹沒有翻（空字串）。 */
   function makeStory(o, directions, labels, tr) {
     const L = labels || ZH_LABELS;
@@ -711,7 +730,7 @@
     return Number.isNaN(n) ? '100' : String(Math.round(Math.min(1, Math.max(0, n)) * 100));
   }
 
-  const api = { PLAY_PAGE_MAX, VOICE_BASE, VOICE_DEFAULT, LANGS, parseBook, schedRoute, metroRoute, metroStep, follow,
+  const api = { PLAY_PAGE_MAX, VOICE_BASE, VOICE_DEFAULT, LANGS, parseBook, parsePodcasts, schedRoute, metroRoute, metroStep, follow,
     withPassStations, playPages, voicePages, voiceUrl, previewUrl, voiceCuts, voicePage, voicePageStart, playPageMs, readSec, fitsLeft,
     storyLang, defaultVoice, VOICES, speakerKey, speaker, voiceLabel, catalogNames, voiceLang: pickLang, captionLang: pickLang, voiceLangStored: storedLang, captionLangStored: storedLang, captionPass,
     volume, volumeStored };

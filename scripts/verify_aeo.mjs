@@ -75,7 +75,9 @@ for (const file of pages) {
   // 韓文頁只准語言切換連結留原文；說明頁是把中文換成字典譯文，漏換的字串會在這裡現形。
   if (langOf(file) === 'ko') {
     const visible = `${title} ${description} ${text(source.replace(/<a\b[^>]*\blang="(?:zh-Hant|en|ja)"[^>]*>[^<]*<\/a>/g, ''))}`;
-    const leak = visible.match(/[\u3040-\u30ff\u3400-\u9fff]+/);
+    // 節目與主持人以原名署名。
+    const prose = relative === 'ko/data-sources/index.html' ? visible.replace(/歡迎來到軌世界|胡皓宸/g, '') : visible;
+    const leak = prose.match(/[\u3040-\u30ff\u3400-\u9fff]+/);
     if (leak) fail(`${relative} 韓文頁殘留中日文字：${leak[0]}`);
   }
   for (const match of source.matchAll(/href="([^"]+)"/g)) {

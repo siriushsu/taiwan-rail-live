@@ -40,6 +40,7 @@ export const GEOMETRY_SOURCE = {
   'data/ntalrt_times.json': null,
   'data/ntdlrt.json': 'TDX',
   'data/ntdlrt_times.json': null,
+  'data/podcast_links.json': null,
   'data/rail_crossing_levels.json': 'OSM',
   'data/rail_stories.json': 'STORY',           // 沿線小故事:各則 lat/lon 來源不一(見 BASIS.STORY);網站只用 nearStations 綁站,不拿座標畫位置
   'data/rail_story_directions.json': null,     // 分方向的字與音檔名,不含座標
@@ -89,6 +90,7 @@ export const BASIS = {
 
 // 少數檔把來源寫在別的欄位名底下。指定欄位名而不是把內容抄進 HAND,前綴逐字關係才守得住。
 export const SOURCE_FIELD = {
+  'data/podcast_links.json': 'show.url',     // source 是故事選集的依據，節目來源是 SoundOn 節目頁
   'data/tra_special_trains.json': 'note',
 };
 
@@ -140,7 +142,8 @@ export function extract(rel, j) {
   const P = j && typeof j === 'object' ? j.properties : null;
   let text = null, field = null;
   const ov = SOURCE_FIELD[rel];
-  if (ov && typeof j?.[ov] === 'string') { text = j[ov]; field = ov; }
+  const value = ov?.split('.').reduce((obj, key) => obj?.[key], j);
+  if (typeof value === 'string') { text = value; field = ov; }
   else if (typeof j?.source_notes === 'string') { text = j.source_notes; field = 'source_notes'; }
   else if (typeof j?.source === 'string') { text = j.source; field = 'source'; }
   else if (typeof P?.source === 'string') { text = P.source; field = 'properties.source'; }
