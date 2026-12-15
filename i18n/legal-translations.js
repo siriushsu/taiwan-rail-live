@@ -669,3 +669,12 @@ Object.assign(window.RAIL_I18N_LEGAL_MESSAGES.ja, {
   "乘客回報的即時資料（見一之 3）與「有多少人在看」的計數（見一之 6）保存在 Cloudflare D1，在乘車日隔天台北時間清晨 4 點過後刪除。這份即時資料不含帳號或裝置識別碼本身（只有由它算出的雜湊值），刪除帳號不會另外刪它，但最晚隔天清晨就會自動刪除。「我在這班車上」與回報提醒的每日總數不含識別資訊，沒有預設的到期時間。": "乗客の報告のリアルタイムデータ（1.3参照）と「何人が見ているか」の集計（1.6参照）は Cloudflare D1 に保存し、乗車日の翌日の台湾時間午前4時以降に削除します。このリアルタイムデータにはアカウントや端末IDそのものは含まれない（それから計算したハッシュ値だけ）ため、アカウントを削除しても個別には削除されませんが、遅くとも翌日の早朝には自動的に削除されます。「この列車に乗っています」と報告の案内の1日ごとの合計は識別情報を含まず、あらかじめ決まった期限はありません。",
   "該帳號的島民點數、用點數兌換的車庫場景、車款與換裝、搭乘章與雲端搭乘紀錄。兌換到的場景、車款與換裝會一起刪除，無法復原。": "そのアカウントの島民ポイント、ポイントで交換した車庫シーン・車両・衣装、乗車スタンプ、クラウド上の乗車記録。交換したシーン・車両・衣装も一緒に削除され、元に戻せません。",
 });
+// 2026-12-16 隱私權政策補 App 2.1.6 的搭乘紀錄（四、保存與刪除；只存在裝置）。
+Object.assign(window.RAIL_I18N_LEGAL_MESSAGES.en, {
+  "生效日期：2026 年 12 月 16 日（前版：2026 年 12 月 12 日）": "Effective December 16, 2026 (previous version: December 12, 2026)",
+  "App 的「搭乘紀錄」（按「我上車了」搭完一趟時記下的日期與上車時間、車次、車種、上下車站與公里）只保存在目前裝置，不會上傳到軌島，也不會同步到帳號。你可以在護照裡逐筆刪除或全部清除；在 App 刪除軌島帳號或移除 App 時也會一併刪除。如果你開啟了手機系統的備份（例如 iCloud 或 Google 備份），這份紀錄可能包含在你自己的備份裡。": "The app’s “Rides taken” list (the date and boarding time, train number, train type, boarding and alighting stations and distance saved when you finish a trip after tapping “I’m on board”) is stored only on your current device. It is not uploaded to Rail Island and does not sync with your account. You can delete entries one by one or clear them all in Passport; deleting your Rail Island account in the app or removing the app also deletes them. If you use your phone’s system backup (such as iCloud or Google backup), the list may be included in your own backup.",
+});
+Object.assign(window.RAIL_I18N_LEGAL_MESSAGES.ja, {
+  "生效日期：2026 年 12 月 16 日（前版：2026 年 12 月 12 日）": "施行日：2026年12月16日（前版：2026年12月12日）",
+  "App 的「搭乘紀錄」（按「我上車了」搭完一趟時記下的日期與上車時間、車次、車種、上下車站與公里）只保存在目前裝置，不會上傳到軌島，也不會同步到帳號。你可以在護照裡逐筆刪除或全部清除；在 App 刪除軌島帳號或移除 App 時也會一併刪除。如果你開啟了手機系統的備份（例如 iCloud 或 Google 備份），這份紀錄可能包含在你自己的備份裡。": "アプリの「乗車記録」（「乗車する」を押して乗り終えたときに残る日付と乗車時刻、列車番号、種別、乗車駅と降車駅、距離）は、現在の端末にだけ保存されます。軌島に送信されることはなく、アカウントにも同期されません。「パスポート」で 1 件ずつ削除することも、すべて消去することもできます。アプリ内で軌島アカウントを削除したとき、またはアプリを削除したときにも消去されます。スマートフォンのシステムバックアップ（iCloud や Google のバックアップなど）を使っている場合、この記録がご自身のバックアップに含まれることがあります。",
+});

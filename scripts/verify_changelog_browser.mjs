@@ -208,7 +208,8 @@ const widths = [360, 375, 414, 768];
 // 12/14：v1214b /day/ v9 每家一首曲子 daysong1214 再加 1 條。
 // 12/15：v1215a 誤點車點數 ×2＋誤點救援章 laterescue1215 再加 1 條。
 // 12/16：v1216a 新地景三處畫面修正 xmasview1216 再加 1 條。
-const expectedHistoryCount = 701;
+// 12/16：v1216b 隱私權政策補搭乘紀錄 rides1216 再加 1 條。
+const expectedHistoryCount = 702;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
