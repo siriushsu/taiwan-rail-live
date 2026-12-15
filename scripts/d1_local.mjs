@@ -63,7 +63,9 @@ function wrap(db) {
         db.exec('BEGIN');
         try {
           const out = [];
-          for (const s of stmts) out.push(await s.run());
+          // 真 D1 的 batch 每一句回一個 D1Result：讀取句（SELECT／WITH 開頭）帶 results；寫入句照 run() 的形狀（meta.changes）。
+          // 以前一律 run()，讀取句拿不到列（2026-12-10 判定把逐站誤點讀數跟前次線組併成一個 batch 才用到，見 bountyVerifyTrain）。
+          for (const s of stmts) out.push(/^\s*(SELECT|WITH)\b/i.test(s._sql) ? { ...(await s.all()), meta: { changes: 0, last_row_id: 0 } } : await s.run());
           db.exec('COMMIT');
           return out;
         } catch (e) { db.exec('ROLLBACK'); throw e; }

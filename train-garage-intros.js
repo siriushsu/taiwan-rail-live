@@ -576,6 +576,12 @@ cars: {
     "ja": "軌島オリジナルのクリスマス限定車で、ベースはEMU3000です。窓の下にはクリスマスレッドの帯が入り、金と緑の細いラインで縁取られ、白い雪の結晶と金色の星が散りばめられています。屋根の両側には色とりどりの電球が一列ずつ並び、暗くなると光がひとつずつ追いかけるように走り、そのあと4色が順番に灯ります。サンタ帽をかぶった車掌が運転室の上に座って、緑の合図灯を手に手を振っています。これはデフォルメしたおもちゃの列車で、実際のEMU3000にこの塗装はありません。",
     "ko": "궤도섬이 직접 그린 크리스마스 한정 열차로, EMU3000을 바탕으로 했어요. 창문 아래에는 크리스마스 빨간 띠를 두르고 금색과 초록색 가는 선으로 테두리를 냈으며, 띠 위에 하얀 눈송이와 금색 별을 그려 넣었어요. 지붕 양쪽 가장자리에는 색색의 전구가 한 줄씩 달려 있어서, 날이 어두워지면 불빛이 하나씩 차례로 달려가고 이어서 네 가지 색이 번갈아 켜져요. 산타 모자를 쓴 차장이 운전실 위에 앉아 초록색 신호등을 들고 손을 흔들어요. Q판 장난감 열차라서, 실제 EMU3000에는 이런 도장이 없어요.",
   },
+  "emu900-rescue": {
+    "zh-TW": "軌島自己畫的限定塗裝車，底車是 EMU900 區間車。車身換成米白，窗下一條深綠腰帶，車窗與車門鑲金色框線，車頭換成深藍。在誤點 5 分以上的台鐵車上錄行程回報位置，蓋滿 5 格誤點救援章就送這款，點數換不到。這是 Q 版的玩具列車，實際的 EMU900 沒有這個塗裝。",
+    "en": "A limited livery drawn by Rail Island, built on the EMU900 local train. The body is cream with a deep-green band below the windows, gold frames around the windows and doors, and a navy cab front. Record trips on TRA trains running 5 or more minutes late to report their position; fill all 5 Delay Rescue stamps and this train is yours. It cannot be bought with points. This is a toy-style train; the real EMU900 has no such livery.",
+    "ja": "軌島オリジナルの限定塗装車で、ベースはEMU900区間車です。車体はクリーム色、窓の下に深緑の帯、窓とドアには金色の縁取り、運転台の前面は濃紺です。5分以上遅れている台鉄の列車で行程を記録して位置を報告し、遅延レスキュースタンプを5つ集めるともらえます。ポイントでは交換できません。これはデフォルメしたおもちゃの列車で、実際のEMU900にこの塗装はありません。",
+    "ko": "궤도섬이 직접 그린 한정 도장 열차로, EMU900 구간열차를 바탕으로 했어요. 차체는 크림색, 창문 아래에는 짙은 초록 띠를 두르고, 창문과 출입문에는 금색 테두리를, 운전실 앞면은 남색으로 칠했어요. 5분 이상 늦어진 대만철도 열차에서 여정을 기록해 위치를 알려 주고 지연 구조 스탬프 5개를 모두 모으면 받을 수 있어요. 포인트로는 교환할 수 없어요. Q판 장난감 열차라서, 실제 EMU900에는 이런 도장이 없어요.",
+  },
   "dt668": {
     "zh-TW": "DT668 屬於 DT650 型蒸汽機車，是日本 D51 型的台灣同型車，同型共 37 輛，在 1939 到 1951 年間陸續製造。DT668 在 1984 年停用後，曾在屏東麟洛運動公園展示；2010 年整修，2011 年 11 月 11 日配合內灣線復駛重新上路，2018 年還到南迴線出巡。同型車目前只留下四輛。",
     "en": "The DT668 belongs to the DT650 class of steam locomotives and is Taiwan’s counterpart of Japan’s Class D51. There were 37 in the class, built between 1939 and 1951. After the DT668 was taken out of use in 1984, it was displayed at Linluo Sports Park in Pingtung. It was refurbished in 2010 and returned to the rails on November 11, 2011, to coincide with the return of the Neiwan Line, and in 2018 it even toured the South Link Line. Only four of the class remain today.",

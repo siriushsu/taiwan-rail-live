@@ -1,0 +1,13 @@
+-- 誤點救援章（2026-12-10，乘客回報誤點車位置第 4 包；契約 docs/bounty/contract-v3.md 第 10 節）：ride_log 每一趟多存「這一趟是不是誤點車」。
+--   late：判定時這一趟回報的那段時間裡，那班車的官方誤點（tra_station_events）≥ chips.crowdBoost.minLateMin 分、而且晚的那部分里程加總
+--         ≥ minLateM 時，記看到的官方誤點最大值（分鐘）；不是誤點車、或規則關著是 0。chips-me 照規則檔 chips.stamps.late 換算成救援章
+--         （scripts/bounty_chips_core.mjs 的 stampsView：誤點車的第 k 趟蓋 ids[k−1]）。
+--   這一欄加上去之前判的趟一律 0（不回補：誤點救援章從上線那天的錄程開始算）。
+--   寫的時機：判定（bountyLogRide）跟同一趟的 ride_log 列一起寫；同一班車後半段隔天才判時取大的。
+--
+-- 誤點車加成的點數不在這張表：帳本 chip_ledger 一列 kind 'adjust'、ref 'late|<身分>|<乘車日>|<車次>|<加成>'（見 worker.js bountyCreditTripChips）。
+--
+-- 🔴 先套 schema、再部署用到它的 Worker。忘了套的症狀：判定寫搭乘紀錄那一句失敗（只記 log，點數與加成照入，那幾晚的趟次沒有任何章，要事後回補）、
+--    chips-me 讀 late 那一句失敗 → 錢包 503。ship-web 的正式庫 schema 守門人（scripts/verify_remote_schema.mjs）會擋下沒套就出貨。
+-- 只有這一句 ALTER，自成一檔（SQLite 沒有 ADD COLUMN IF NOT EXISTS，重套會報 duplicate column，那就是已經套過）。正式庫用 --command 送。
+ALTER TABLE ride_log ADD COLUMN late INTEGER NOT NULL DEFAULT 0;

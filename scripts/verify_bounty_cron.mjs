@@ -159,17 +159,24 @@ function failOnPrepare(DELAY_DB, re) {
 // 「讀完這班車的樣本之後、任何寫入之前」的注入點：身分解析那一句（bountyVerifyTrain 裡讀樣本之後的第一句 D1）。
 const AFTER_READ_RE = /^SELECT uid, merged_into FROM bounty_points WHERE actor=\?$/;
 function hookOnce(DELAY_DB, re, fn) {
-  const orig = DELAY_DB.prepare.bind(DELAY_DB);
-  const state = { fired: 0 };
+  const orig = DELAY_DB.prepare.bind(DELAY_DB), origBatch = DELAY_DB.batch.bind(DELAY_DB);
+  const state = { fired: 0 }, REAL = Symbol('real');
   DELAY_DB.prepare = sql => {
     const st = orig(sql);
     if (!re.test(sql)) return st;
     const wrapS = s => new Proxy(s, { get(t, k) {
+      if (k === REAL) return t;
       if (k === 'bind') return (...p) => wrapS(t.bind(...p));
       if (k === 'all' || k === 'first' || k === 'run') return async (...a) => { if (!state.fired++) await fn(); return t[k](...a); };
       return t[k];
     } });
     return wrapS(st);
+  };
+  // 被攔的句子放在 batch 裡送（判定的前次線組與逐站誤點讀數併成一個 batch，2026-12-10）：在整個 batch 送出之前觸發（等同真 D1 那一次往返之前），
+  // 送進去的是原本的句子——不能在 batch 的交易裡才觸發：fn 若自己也送 batch（合併），假 D1 的 batch 排隊會互等、整支卡死。
+  DELAY_DB.batch = async stmts => {
+    if (stmts.some(s => s && s[REAL]) && !state.fired++) await fn();
+    return origBatch(stmts.map(s => (s && s[REAL]) || s));
   };
   return state;
 }

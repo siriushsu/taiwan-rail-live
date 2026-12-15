@@ -26,17 +26,22 @@ export function tripPoints(trip, chips) {
     const dm = lineDm(l && l.m);
     if (!dm) continue;
     moveDm += dm;
-    let mult = chips.remoteLines.includes(l.key) ? chips.remoteMultiplier : 1;
-    for (const ev of chips.events || []) {
-      if (trip.day < ev.from || trip.day > ev.to) continue;
-      if (ev.lines && !ev.lines.includes(l.key)) continue;
-      mult *= ev.multiplier;
-    }
-    scaled += dm * mult;
+    scaled += dm * lineMult(l.key, trip.day, chips);
   }
   if (!(moveDm >= chips.minTripMoveM * 10)) return 0;
   // 公寸換公里是 ÷10000。倍率都是整數時全程整數運算；小數倍率的活動（例如 1.5）乘出來可能差一個尾數，加 1e-9 再捨去。
   return Math.floor(scaled * chips.perKm / 10000 + 1e-9);
+}
+
+// 一條線的倍率：偏遠倍率（那條線在 remoteLines）× 期間活動倍率（活動沒指定線、或指定了這條線）。tripPoints 與誤點車加成共用。
+function lineMult(key, day, chips) {
+  let mult = chips.remoteLines.includes(key) ? chips.remoteMultiplier : 1;
+  for (const ev of chips.events || []) {
+    if (day < ev.from || day > ev.to) continue;
+    if (ev.lines && !ev.lines.includes(key)) continue;
+    mult *= ev.multiplier;
+  }
+  return mult;
 }
 
 // 每日上限：數的是加倍之後的點數，超過的部分不給。
@@ -134,8 +139,18 @@ export function lineStampsOfRide(sys, lines, chips) {
   }
   return out;
 }
-// 錢包裡的章：rides 是這個人的搭乘紀錄 [{ trip_date, train_no, sys, car, lines? }]（伺服器依乘車日、車次排好）。
-// 回 [{ id, n, first: { day, train } }]，照規則檔 cars 的順序、再接 lines 的順序，只列蓋到的；first 是最早的那一趟。
+// 誤點救援章（2026-12-10，契約 docs/bounty/contract-v3.md 第 10 節）：chips.stamps.late＝{ sys, minLate, ids: [章 id…] }。
+// 判定合格、而且那一趟是誤點車（ride_log.late ≥ minLate 分）的第 k 趟（照傳進來的順序＝乘車日、車次）蓋 ids[k−1]，第 ids.length 趟之後都蓋最後一個。
+// 用 k 個不同的章表示「第幾班」：組 { cars: ids, reward:'give' } 照舊是「每格都蓋到才算蓋滿」，舊客戶端不必認得新欄位，
+// 照樣顯示 3/5、蓋滿才給領。寫壞（sys 不是字串、minLate 不是正整數、ids 不是章 id 陣列或有重複）＝當成沒列。
+export function lateStampRule(chips) {
+  const l = stampsOn(chips) ? chips.stamps.late : null;
+  if (!l || typeof l !== 'object' || Array.isArray(l) || typeof l.sys !== 'string' || !(Number.isInteger(l.minLate) && l.minLate >= 1)) return null;
+  if (!Array.isArray(l.ids) || !l.ids.length || !l.ids.every(x => typeof x === 'string' && STAMP_ID_RE.test(x)) || new Set(l.ids).size !== l.ids.length) return null;
+  return { sys: l.sys, minLate: l.minLate, ids: [...l.ids] };
+}
+// 錢包裡的章：rides 是這個人的搭乘紀錄 [{ trip_date, train_no, sys, car, lines?, late? }]（伺服器依乘車日、車次排好）。
+// 回 [{ id, n, first: { day, train } }]，照規則檔 cars 的順序、再接 lines、再接 late.ids 的順序，只列蓋到的；first 是最早的那一趟。
 export function stampsView(rides, chips) {
   if (!stampsOn(chips)) return [];
   const got = new Map();
@@ -144,12 +159,15 @@ export function stampsView(rides, chips) {
     if (s) s.n += 1;
     else got.set(id, { id, n: 1, first: { day: String(r.trip_date), train: String(r.train_no) } });
   };
+  const lr = lateStampRule(chips);
+  let k = 0;
   for (const r of rides || []) {
     const id = stampOfRide(r.sys, r.car, chips);
     if (id) add(id, r);
     for (const lid of lineStampsOfRide(r.sys, r.lines, chips)) add(lid, r);
+    if (lr && r.sys === lr.sys && Number(r.late) >= lr.minLate) add(lr.ids[Math.min(k++, lr.ids.length - 1)], r);
   }
-  const order = [...new Set([...chips.stamps.cars, ...(Array.isArray(chips.stamps.lines) ? chips.stamps.lines : [])].map(c => c && c.id))];
+  const order = [...new Set([...chips.stamps.cars, ...(Array.isArray(chips.stamps.lines) ? chips.stamps.lines : [])].map(c => c && c.id).concat(lr ? lr.ids : []))];
   return order.filter(id => got.has(id)).map(id => got.get(id));
 }
 // 能不能領一組的獎勵車。view 是 stampsView 的結果，claimed 是已領過的組 id，owned 是已有的兌換品 id。
@@ -285,4 +303,70 @@ export function wishTally(rule, idx, rows) {
     out.set(c, n);
   }
   return out;
+}
+
+// ── 乘客回報誤點車：誤點車加成（2026-12-10，契約 docs/bounty/contract-v3.md 第 10 節）─────────────────
+// 規則在 chips.crowdBoost：{ sys, minLateMin, minLateM, multiplier }。缺一個、或不合格式（minLateMin、multiplier 不是正整數、minLateM 不是 ≥0 的數）＝關著，回 null。
+//   ・sys：哪個系統的車算（只有台鐵有官方逐站誤點）。
+//   ・minLateMin：那一刻官方誤點 ≥ 幾分算「誤點車」。minLateM：這一趟晚的那部分里程加總要 ≥ 幾公尺才算（太短的不加、也不蓋救援章）。
+//   ・multiplier：晚的那部分點數乘幾倍（2＝多給一倍；1＝只認誤點車、蓋救援章，不加點）。
+export function crowdBoostRule(chips) {
+  const c = chips && chips.crowdBoost;
+  if (!c || typeof c !== 'object' || Array.isArray(c) || typeof c.sys !== 'string' || !c.sys) return null;
+  const { minLateMin, minLateM, multiplier } = c;
+  if (!(Number.isInteger(minLateMin) && minLateMin >= 1 && typeof minLateM === 'number' && Number.isFinite(minLateM) && minLateM >= 0 &&
+    Number.isInteger(multiplier) && multiplier >= 1)) return null;
+  return { sys: c.sys, minLateMin, minLateM, multiplier };
+}
+// 某一刻「當下的官方誤點」：obs 是官方讀數 [{ t, delay }]（t＝乘車日台北零點起算的秒，可以超過 86400；delay＝分鐘），
+// 取 t 之前（含）最後一筆；最早一筆之前沒有讀數、或最後一筆已經是 LATE_OBS_MAX_AGE_SEC 以前的＝null（不算晚）。
+// 舊讀數不算：同車次前一天的車跨過午夜的讀數也記在今天（逐站事件的 service_date 是觀測的台北日），不能拿來當今天這班開出前的誤點。
+// 同一秒有好幾筆取排在後面的那筆（呼叫端照時刻排好）。
+const LATE_OBS_MAX_AGE_SEC = 3 * 3600;
+function delayAt(obs, t) {
+  let v = null;
+  for (const o of obs) { if (o.t <= t) v = o; else break; }
+  return v && t - v.t <= LATE_OBS_MAX_AGE_SEC ? v.delay : null;
+}
+// 一條線收下的段 segs [{ lo, hi, t0, t1 }]（公尺、秒）在晚的時段裡的比例與誤點分鐘。
+// 段內當成等速：每段里程 ×（那段時間裡「當下官方誤點 ≥ minLateMin」的時間比例），加總 ÷ 各段里程加總 ＝ frac（0～1）。
+// t0＝t1 的段看 t0 那一刻，整段算或整段不算；時刻讀不出來的段不算晚（只會少給）。
+// maxMin：晚的時間裡看到的官方誤點最大值（段開始那一刻的讀數＋段內每一筆讀數，只取 ≥ minLateMin 的）；沒有晚的時間是 0。
+export function lateShare(segs, obs, minLateMin) {
+  const o = (obs || []).map(x => ({ t: Number(x && x.t), delay: Number(x && x.delay) }))
+    .filter(x => Number.isFinite(x.t) && Number.isFinite(x.delay)).sort((a, b) => a.t - b.t);
+  let all = 0, late = 0, maxMin = 0;
+  for (const s of segs || []) {
+    const len = Number(s && s.hi) - Number(s && s.lo), t0 = Number(s && s.t0), t1 = Number(s && s.t1);
+    if (!(len > 0)) continue;
+    all += len;
+    if (!Number.isFinite(t0) || !Number.isFinite(t1) || t1 < t0) continue;
+    const isLate = d => d !== null && d >= minLateMin;
+    if (t1 === t0) {
+      const d = delayAt(o, t0);
+      if (isLate(d)) { late += len; maxMin = Math.max(maxMin, d); }
+      continue;
+    }
+    // 這一段裡當下誤點可能改變的時刻：段開始、段內每一筆讀數、段結束；相鄰兩刻之間的誤點是前一刻的讀數。
+    const cuts = [t0, ...o.filter(x => x.t > t0 && x.t < t1).map(x => x.t), t1];
+    let lateSec = 0;
+    for (let i = 0; i + 1 < cuts.length; i++) {
+      const d = delayAt(o, cuts[i]);
+      if (isLate(d)) { lateSec += cuts[i + 1] - cuts[i]; maxMin = Math.max(maxMin, d); }
+    }
+    late += len * lateSec / (t1 - t0);
+  }
+  return { frac: all > 0 ? Math.min(1, late / all) : 0, maxMin };
+}
+// 誤點車加成點數（還沒套每日上限）＝(multiplier − 1) × 晚的那部分照 tripPoints 同一套倍率（偏遠、期間活動）算的點數，
+// 晚的那部分不超過整趟 raw（所以加成不超過 (multiplier − 1) × raw）。lines＝[{ key, lateM }]，lateM＝那條線晚的那部分里程（公尺）。
+// 合格門檻（整趟 raw > 0、晚的里程加總 ≥ minLateM）由呼叫端先判；這裡只算數字。
+export function lateBonusPoints(day, lines, raw, chips, rule) {
+  if (!rule || !(rule.multiplier > 1) || !(raw > 0)) return 0;
+  let scaled = 0;
+  for (const l of Array.isArray(lines) ? lines : []) {
+    const dm = lineDm(l && l.lateM);
+    if (dm) scaled += dm * lineMult(l.key, day, chips);
+  }
+  return Math.min(raw, Math.floor(scaled * chips.perKm / 10000 + 1e-9)) * (rule.multiplier - 1);
 }

@@ -206,18 +206,25 @@ async function fire(w) {
 // ── 測試用注入點 ─────────────────────────────────────────────────────────────
 // 在「符合的那句 SQL 第一次真的執行前」插一段非同步動作（競態注入點）。fired＝符合的句子總共執行了幾次。
 function hookOnce(DELAY_DB, re, fn) {
-  const orig = DELAY_DB.prepare.bind(DELAY_DB);
-  const state = { fired: 0 };
+  const orig = DELAY_DB.prepare.bind(DELAY_DB), origBatch = DELAY_DB.batch.bind(DELAY_DB);
+  const state = { fired: 0 }, REAL = Symbol('real');
   DELAY_DB.prepare = sql => {
     const st = orig(sql);
     if (!re.test(sql)) return st;
     const wrapS = s => new Proxy(s, { get(t, k) {
+      if (k === REAL) return t;
       if (k === 'bind') return (...p) => wrapS(t.bind(...p));
       if (k === 'all' || k === 'first' || k === 'run') return async (...a) => { if (!state.fired++) await fn(); return t[k](...a); };
       const v = t[k];
       return typeof v === 'function' ? v.bind(t) : v;
     } });
     return wrapS(st);
+  };
+  // 被攔的句子放在 batch 裡送（判定的前次線組與逐站誤點讀數併成一個 batch，2026-12-10）：在整個 batch 送出之前觸發（等同真 D1 那一次往返之前），
+  // 送進去的是原本的句子——不能在 batch 的交易裡才觸發：fn 若自己也送 batch（合併），假 D1 的 batch 排隊會互等、整支卡死。
+  DELAY_DB.batch = async stmts => {
+    if (stmts.some(s => s && s[REAL]) && !state.fired++) await fn();
+    return origBatch(stmts.map(s => (s && s[REAL]) || s));
   };
   return state;
 }
@@ -2126,7 +2133,9 @@ async function plCapture() {
   const passItems = { 'pass:7d': { points: 200, days: 7, perMonth: 1 } };
   const w = world({ rules: { ...RULES, chips: { ...RULES.chips, items: { 'train:pl-car': 150, 'train:pl-car2': 150 }, wish, passItems } },
     seed: rides + boardSql('山線') + pointsSql([[U, U, 0, null]]) + ledgerSql(A, 'adjust', 20, 'pl-seed-a') + ledgerSql(B, 'adjust', 20, 'pl-seed-b') +
-    `INSERT INTO kv_blobs (k,v,updated) VALUES ('${STRIKE(B, 'PLGONE')}','{"at":1,"error":"x","n":1}','x');` });
+    `INSERT INTO kv_blobs (k,v,updated) VALUES ('${STRIKE(B, 'PLGONE')}','{"at":1,"error":"x","n":1}','x');` +
+    // 誤點車加成（2026-12-10）：PL1 開出前那一站官方晚 6 分——判定走到寫加成那一句、bounty-me 走到加成紀錄兩句。
+    `INSERT INTO tra_station_events (service_date,train_no,sta,status,delay,delay_max,obs_at,delay_last,obs_last) VALUES ('${D28}','PL1','1000','1',6,6,'${D28}T08:10:00+08:00',6,'${D28}T08:10:00+08:00');` });
   const seen = [], seenSet = new Set();
   const orig = w.DELAY_DB.prepare.bind(w.DELAY_DB);
   w.DELAY_DB.prepare = sql => { if (!seenSet.has(sql)) { seenSet.add(sql); seen.push(sql); } return orig(sql); };
@@ -2151,7 +2160,7 @@ async function plCapture() {
   st.topup = (await w.cron({ BOUNTY_NOW: String(NOW_MS + 3600e3) })).chips;
   st.chipsMe = (await chipsMe(w, '?actor=' + A)).status;
   const me = await bountyMe(w, '?actor=' + A);
-  st.bountyMe = me.status; st.firsts = me.json && me.json.firsts;
+  st.bountyMe = me.status; st.firsts = me.json && me.json.firsts; st.lateBonus = ((me.json && me.json.lateBonus) || []).length;
   st.redeem = (await redeem(w, A, RULES.chips.scenes[0], nextReq())).status;
   st.collect = (await call(_bounty.garageCollect, post('/api/garage-collect', { actor: A, item: 'train:pl-car', requestId: nextReq() }), w.env)).status;
   st.stamp = (await call(_bounty.stampClaim, post('/api/stamp-claim', { actor: A, set: 'tc4', item: 'train:pl-car2', requestId: nextReq() }), w.env)).status;
@@ -2211,7 +2220,11 @@ const PL_PINS = [
   ['可用標記：讀一班', /FROM bounty_samples INDEXED BY idx_samples_trip WHERE actor=\? AND trip_date=\? AND train_no=\? AND verdict='ok' AND sys=\?\)/],
   ['可用標記：太大或出錯整班蓋掉', /^UPDATE bounty_samples INDEXED BY idx_samples_trip SET usable=NULL, usable_at=\? WHERE actor=\? AND trip_date=\? AND train_no=\? AND verdict='ok' AND sys=\?$/],
   ['可用標記：寫入', /^UPDATE bounty_samples INDEXED BY sqlite_autoindex_bounty_samples_1 SET usable=\?, usable_at=\? WHERE id IN \(SELECT value FROM json_each\(\?\)\) AND \+verdict='ok'$/],
-  ['判定：入帳（今天已得的點數，v2 籌碼列照換算）', /\(SELECT COALESCE\(SUM\(\(CASE WHEN unit='chip' THEN delta \* CAST\(\? AS INTEGER\) ELSE delta END\)\), 0\) FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=w AND \(kind='trip' OR \(kind='adjust' AND substr\(ref, 1, 8\) = 'rejudge\|'\)\) AND day=\?\)/],
+  ['判定：入帳（今天已得的點數，v2 籌碼列照換算）', /\(SELECT COALESCE\(SUM\(\(CASE WHEN unit='chip' THEN delta \* CAST\(\? AS INTEGER\) ELSE delta END\)\), 0\) FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=w AND \(kind='trip' OR \(kind='adjust' AND \(substr\(ref, 1, 8\) = 'rejudge\|' OR substr\(ref, 1, 5\) = 'late\|'\)\)\) AND day=\?\)/],
+  // 誤點車加成（2026-12-10，契約第 10 節）：寫加成那一句裡「這班車已入帳的加成」、bounty-me 的加成紀錄與誤點車的搭乘紀錄。
+  ['判定：誤點加成（這一班已入帳的加成）', /FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=w AND day=\? AND kind='adjust' AND substr\(ref, 1, 5\) = 'late\|' AND instr\(ref, \?\) > 0\)/],
+  ['bounty-me：誤點加成紀錄', /^SELECT ref, delta FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=\? AND kind='adjust' AND substr\(ref,1,5\)='late\|' ORDER BY day DESC LIMIT 240$/],
+  ['bounty-me：誤點車的搭乘紀錄', /^SELECT trip_date, train_no, late FROM ride_log INDEXED BY sqlite_autoindex_ride_log_1 WHERE actor=\? AND late > 0$/],
   ['判定：入帳（這一班沒入過帳）', /NOT EXISTS \(SELECT 1 FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=w AND day=\? AND \(\(kind='trip' OR/],
   ['認領：刪同一張卡的舊認領', /^DELETE FROM bounty_claims INDEXED BY idx_claims_actor WHERE actor=\? AND status='open' AND train_kind=\?/],
   ['認領：回傳的認領人數', /COUNT\(DISTINCT actor\) AS n FROM bounty_claims INDEXED BY idx_claims_unit WHERE seg_key=\?/],
@@ -2223,7 +2236,7 @@ const PL_PINS = [
   ['合併：認領去重（內層）', /FROM bounty_claims INDEXED BY idx_claims_actor WHERE actor=\? AND status='open'\) WHERE rn>1/],
   ['錢包：餘額', /^SELECT \(SELECT COALESCE\(SUM\(delta\),0\) \+ MAX\(0, .* FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=\?\) AS n$/],
   ['錢包：補 v2 籌碼的換算列', /^INSERT OR IGNORE INTO chip_ledger \(id,actor,kind,delta,ref,day,created_at,unit\) SELECT 'adjust\|' \|\| r, .* FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=\?\) WHERE d > 0$/],
-  ['chips-me：今天的錄程點數', /^SELECT COALESCE\(SUM\(\(CASE WHEN unit='chip' THEN delta \* CAST\(\? AS INTEGER\) ELSE delta END\)\),0\) AS n FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=\? AND kind='trip' AND day=\?$/],
+  ['chips-me：今天的錄程點數', /^SELECT COALESCE\(SUM\(\(CASE WHEN unit='chip' THEN delta \* CAST\(\? AS INTEGER\) ELSE delta END\)\),0\) AS n FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=\? AND \(kind='trip' OR \(kind='adjust' AND substr\(ref,1,5\)='late\|'\)\) AND day=\?$/],
   ['兌換：交易內餘額守衛', / AND \(SELECT COALESCE\(SUM\(delta\),0\) \+ MAX\(0, .* FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=\?\) >= \?$/],
   ['雲端搭乘：入帳（這一次搭乘真的是自己那一格）', /^INSERT OR IGNORE INTO chip_ledger .* WHERE EXISTS \(SELECT 1 FROM cloud_rides INDEXED BY sqlite_autoindex_cloud_rides_1 WHERE actor=\? AND day=\? AND request_id=\? AND simulator=0\)$/],
   ['合併：帳本改名', /^UPDATE chip_ledger INDEXED BY idx_chip_ledger_actor_day SET actor=\? WHERE actor=\?/],
@@ -2312,17 +2325,19 @@ const PL_CTRL = [
 const PL_ORDER_FREE = [
   ['合併：解鎖退款', /FROM garage_unlocks d INDEXED BY sqlite_autoindex_garage_unlocks_1 JOIN garage_unlocks u/],
   ['合併：車款退款（同解鎖退款的寫法）', /FROM garage_items d INDEXED BY sqlite_autoindex_garage_items_1 JOIN garage_items u/],
-  ['錄程：補差額', /^INSERT OR IGNORE INTO chip_ledger .* WHERE g > 0 AND EXISTS \(SELECT 1 FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day/],
+  ['錄程：補差額', /^INSERT OR IGNORE INTO chip_ledger \(id,actor,kind,delta,ref,day,created_at,unit\) SELECT 'trip\|' .* WHERE g > 0 AND EXISTS \(SELECT 1 FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day/],
+  // 誤點車加成（2026-12-10）：WHERE 跟補差額同一個形狀（「這班車有錄程列」EXISTS＋租約圍欄 EXISTS kv_blobs），兩行可能對調，同補差額那一句。
+  ['誤點車加成：寫一列', /^INSERT OR IGNORE INTO chip_ledger \(id,actor,kind,delta,ref,day,created_at,unit\) SELECT 'adjust\|late\|' .* WHERE g > 0 AND EXISTS \(SELECT 1 FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day/],
   // 集章記一趟（bountyLogRide，2026-11-19）：WHERE 只有租約圍欄的 EXISTS kv_blobs 與「樣本還在」，tiny3 把 EXISTS kv_blobs 那一行排到最後，
   // 兩邊用的索引與條件一字不差（同補差額那一句的情形）。
-  ['集章：記一趟', /^INSERT INTO ride_log \(actor,trip_date,train_no,sys,car,created_at,lines\)/],
+  ['集章：記一趟', /^INSERT INTO ride_log \(actor,trip_date,train_no,sys,car,created_at,lines,late\)/],
 ];
 await attempt('PL', async () => {
   const { sqls, st } = await plCapture();
-  ok('PL0 [前提] 每一步都真的走到了：上傳、認領、看板 200；A 那班 ok、B 那班超量 suspect；資料可用略過 4 MB 以上的一班；估值上架 1 個新單位；bounty-me 有首位校正者；' +
+  ok('PL0 [前提] 每一步都真的走到了：上傳、認領、看板 200；A 那班 ok、B 那班超量 suspect；資料可用略過 4 MB 以上的一班；估值上架 1 個新單位；bounty-me 有首位校正者與誤點加成紀錄；' +
     'chips-me、兌換、換車、集章領車、雲端搭乘與它的重送、通行證每月點數（這一次入帳）、點數彙總、合併、7 天島民證（這一次送出）、許願投票、許願上架送到、刪帳號都 200',
     st.submit === 200 && st.claim === 200 && st.board === 200 && st.fire === 'ok' && st.verdictA === 'ok' && st.verdictB === 'suspect' && st.usableSkip === 1 &&
-      JSON.parse(st.valuation).inserted === 1 && st.chipsMe === 200 && st.bountyMe === 200 && Array.isArray(st.firsts) && st.firsts.length > 0 &&
+      JSON.parse(st.valuation).inserted === 1 && st.chipsMe === 200 && st.bountyMe === 200 && Array.isArray(st.firsts) && st.firsts.length > 0 && st.lateBonus === 1 &&
       st.redeem === 200 && st.collect === 200 && st.stamp === 200 && st.cloud === 200 && st.cloudResend === 200 &&
       st.passMonthly === '200 granted true' && st.pointsSummary === 200 && st.merge === 200 &&
       st.passRedeem === '200 true' && st.wishVote === 200 && st.wishGrant === '200 true' && st.del === 200, J(st));
@@ -3079,18 +3094,38 @@ await attempt('SH1', async () => {
       got.un.verdict === 'unusable' && got.un.reject_code === 'doppler_too_clean' && got.un.quality_code === 'acc_blocked', J(got));
 });
 
-// ═══ NE：判定一班車不再讀逐站事件表（防偽閘第二重不做）══════════════════════════════════════
-// 記下判定一發裡的每一句 SQL：判 ok 一班台鐵車，沒有任何一句讀 tra_station_events。正向對照：同一份紀錄裡看得到讀樣本那一句（記錄器真的有在記）。
+// ═══ NE：逐站事件表不當防偽用（防偽閘第二重不做）══════════════════════════════════════
+// 2026-10-01 拿掉第二重時，判定一班車一句都不讀 tra_station_events（每班少一個子請求）。2026-12-10 誤點車加成（契約第 10 節）
+// 又要讀那班車的官方誤點：只准跟前次線組同一個 batch 讀一次（子請求數不變，verify_bounty_cron2.mjs 的 K4 手算照舊），而且不影響判定結果。
+// 記下判定一發裡的每一句 SQL 與每一個 batch：讀逐站事件的句子恰好一句、只出現在 batch 裡（沒有單獨送）、同一個 batch 裡另一句是前次線組；
+// 判定照舊 ok、13 點。正向對照：同一份紀錄裡看得到讀樣本那一句（記錄器真的有在記）。
 await attempt('NE1', async () => {
   const A = 'dev-ne1-00001', w = world({ seed: boardSql('山線') });
   putBatches(w.db, { actor: A, trainNo: 'NE1', pts: leg({ sec: 700 }) });
-  const sqls = [], orig = w.DELAY_DB.prepare.bind(w.DELAY_DB);
-  w.DELAY_DB.prepare = sql => { sqls.push(sql); return orig(sql); };
+  const sqls = [], solo = [], inBatch = [], orig = w.DELAY_DB.prepare.bind(w.DELAY_DB), origBatch = w.DELAY_DB.batch.bind(w.DELAY_DB), REAL = Symbol('real');
+  w.DELAY_DB.prepare = sql => {
+    sqls.push(sql);
+    const st = orig(sql);
+    if (!/FROM tra_station_events/.test(sql)) return st;
+    const wrapS = s => new Proxy(s, { get(t, k) {
+      if (k === REAL) return t;
+      if (k === 'bind') return (...p) => wrapS(t.bind(...p));
+      if (k === 'all' || k === 'first' || k === 'run' || k === 'raw') return (...a) => { solo.push(sql); return t[k](...a); };
+      const v = t[k]; return typeof v === 'function' ? v.bind(t) : v;
+    } });
+    return wrapS(st);
+  };
+  w.DELAY_DB.batch = stmts => {
+    if (stmts.some(x => /FROM tra_station_events/.test(String(x && x._sql)))) inBatch.push(stmts.map(x => String(x && x._sql)));
+    return origBatch(stmts.map(x => (x && x[REAL]) || x));    // 送進去的是原本的句子：假 D1 在 batch 裡對每一句呼叫 all()／run()，不能算成單獨送
+  };
   const st = await w.cron();
   const ev = sqls.filter(x => /FROM tra_station_events/.test(x));
-  ok('NE1 判定一班台鐵車（ok、13 點）的整個流程沒有發出讀逐站事件表的查詢；記錄器有記到讀樣本那一句',
-    st.trains === 1 && st.chips === 13 && q.verdicts(w, A, 'NE1') === 'ok' && ev.length === 0 && sqls.some(x => /FROM bounty_samples INDEXED BY idx_samples_trip WHERE actor=\? AND trip_date=\?/.test(x)),
-    J({ trains: st.trains, ev: ev.length, n: sqls.length }));
+  ok('NE1 判定一班台鐵車（ok、13 點）：讀逐站事件的句子恰好一句、只在跟前次線組同一個 batch 裡讀（沒有單獨送）；記錄器有記到讀樣本那一句',
+    st.trains === 1 && st.chips === 13 && q.verdicts(w, A, 'NE1') === 'ok' && ev.length === 1 && solo.length === 0 && inBatch.length === 1 &&
+      inBatch[0].length === 2 && PRIOR_RE.test(inBatch[0][0]) && /FROM tra_station_events WHERE service_date IN \(\?, \?\) AND train_no=\?$/.test(inBatch[0][1]) &&
+      sqls.some(x => /FROM bounty_samples INDEXED BY idx_samples_trip WHERE actor=\? AND trip_date=\?/.test(x)),
+    J({ trains: st.trains, ev: ev.length, solo: solo.length, inBatch, n: sqls.length }));
 });
 
 ok('Z 整支腳本沒有任何非 Firebase 的對外連線', outbound.length === 0, J(outbound.slice(0, 3)));

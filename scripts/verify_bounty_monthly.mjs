@@ -343,13 +343,13 @@ const SEED_S = account('uid-s1-test') +
 await attempt('S1', async () => {
   const w = world({ seed: SEED_S });
   const nov = await summary(w, '?period=2026-11', bearer('uid-s1-test'));
-  ok('S1a 2026-11（Bearer）：earned { trip 72, cloud 20, plus 6, monthly 300, other 50 }、spent 300、trips 3、clouds 1、from 2026-11-01、to 2026-11-31',
+  ok('S1a 2026-11（Bearer）：earned { trip 72, cloud 20, plus 6, monthly 300, other 50 }、lateBonus 0（沒有誤點車加成，2026-12-10 起的欄）、spent 300、trips 3、clouds 1、from 2026-11-01、to 2026-11-31',
     nov.status === 200 && J(nov.json) === J({ unit: 'point', period: '2026-11', from: '2026-11-01', to: '2026-11-31',
-      earned: { trip: 72, cloud: 20, plus: 6, monthly: 300, other: 50 }, spent: 300, trips: 3, clouds: 1 }), J(nov));
+      earned: { trip: 72, cloud: 20, plus: 6, monthly: 300, other: 50 }, lateBonus: 0, spent: 300, trips: 3, clouds: 1 }), J(nov));
   const year = await summary(w, '?period=2026', bearer('uid-s1-test'));
   ok('S1b 2026 整年：cloud 40／2 次、spent 450（10 月那筆 150 也算）、其餘同 11 月；from 2026-01-01、to 2026-12-31',
     year.status === 200 && J(year.json) === J({ unit: 'point', period: '2026', from: '2026-01-01', to: '2026-12-31',
-      earned: { trip: 72, cloud: 40, plus: 6, monthly: 300, other: 50 }, spent: 450, trips: 3, clouds: 2 }), J(year));
+      earned: { trip: 72, cloud: 40, plus: 6, monthly: 300, other: 50 }, lateBonus: 0, spent: 450, trips: 3, clouds: 2 }), J(year));
   const oct = await summary(w, '?period=2026-10', bearer('uid-s1-test'));
   ok('S1c 2026-10：只有台北 10-31 23:30 那筆兌換 spent 150，其餘全 0',
     J(oct.json.earned) === J({ trip: 0, cloud: 0, plus: 0, monthly: 0, other: 0 }) && oct.json.spent === 150 && oct.json.trips === 0, J(oct));

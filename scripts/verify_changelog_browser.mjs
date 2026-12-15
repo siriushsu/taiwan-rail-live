@@ -206,7 +206,8 @@ const widths = [360, 375, 414, 768];
 // 12/12：v1212d 併 Codex 地景五條（上兩行）與 main 的四條，690＋5。
 // 12/14：v1214a 機捷中途站看板 tymcdepart1214、高鐵跑段曲線 thsrcurve1214、延伸收聽 podcast1214 再加 3 條。
 // 12/14：v1214b /day/ v9 每家一首曲子 daysong1214 再加 1 條。
-const expectedHistoryCount = 699;
+// 12/15：v1215a 誤點車點數 ×2＋誤點救援章 laterescue1215 再加 1 條。
+const expectedHistoryCount = 700;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

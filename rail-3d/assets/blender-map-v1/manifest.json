@@ -2853,6 +2853,39 @@
           "url": "https://www.hitachi.com/rd/research/design/product/taiwan_tra/index.html"
         }
       ]
+    },
+    "emu900-rescue": {
+      "id": "emu900-rescue",
+      "name": "EMU900 救援綠",
+      "family": "railcar",
+      "articulated": false,
+      "parts": [
+        {
+          "mesh": "emu900-rescue",
+          "flip": false
+        },
+        {
+          "mesh": "emu900-rescue-mid",
+          "flip": false
+        },
+        {
+          "mesh": "emu900-rescue",
+          "flip": true
+        }
+      ],
+      "illustrative": true,
+      "appearance": "blender-map-lod",
+      "source": {
+        "metadata": "rail-3d/assets/garage-blender-v1/emu900-rescue.json",
+        "rawSha256": "a136e7877a50f75a9ad7b138f93a19dc30df0d32fccd7786ad5945e3e7434237",
+        "engineeringDimensionsM": null
+      },
+      "sources": [
+        {
+          "label": "Blair Yu／原始攝影文章",
+          "url": "https://blair-train.blogspot.com/2019/12/emu900-tra-emu900-type-electric.html"
+        }
+      ]
     }
   },
   "meshes": {
@@ -6129,6 +6162,50 @@
         "variant": "c"
       },
       "appearance": "procedural-xmas-sleigh"
+    },
+    "emu900-rescue": {
+      "file": "emu900-rescue.bin",
+      "sha256": "4fdaa5aede565879c6e5c8c4a5e55f6c79bccbad23b8ce72947710f86fecea52",
+      "byteLength": 954120,
+      "vertexCount": 23853,
+      "min": [
+        -4.89900016784668,
+        -1.4945383071899414,
+        0.0
+      ],
+      "max": [
+        4.928999900817871,
+        1.4945383071899414,
+        3.6700000762939453
+      ],
+      "source": {
+        "metadata": "rail-3d/assets/garage-blender-v1/emu900-rescue.json",
+        "rawSha256": "a136e7877a50f75a9ad7b138f93a19dc30df0d32fccd7786ad5945e3e7434237",
+        "engineeringDimensionsM": null
+      },
+      "appearance": "blender-map-lod"
+    },
+    "emu900-rescue-mid": {
+      "file": "emu900-rescue-mid.bin",
+      "sha256": "f65fa9d8f5f087044eccfe5a4cd9d445f988595cb7eb0062b40f2ed44725a19b",
+      "byteLength": 952680,
+      "vertexCount": 23817,
+      "min": [
+        -4.89900016784668,
+        -1.4809999465942383,
+        0.0
+      ],
+      "max": [
+        4.89900016784668,
+        1.4809999465942383,
+        3.6593663692474365
+      ],
+      "source": {
+        "metadata": "rail-3d/assets/garage-blender-v1/emu900-rescue.json",
+        "rawSha256": "a136e7877a50f75a9ad7b138f93a19dc30df0d32fccd7786ad5945e3e7434237",
+        "engineeringDimensionsM": null
+      },
+      "appearance": "blender-map-lod"
     }
   }
 }

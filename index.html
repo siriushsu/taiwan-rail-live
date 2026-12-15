@@ -1784,6 +1784,9 @@
     padding-left: 8px; border-left: 2px solid var(--line);
   }
   .ph-correct .corr-first { margin-top: 6px; font-size: calc(12px * var(--uis)); color: var(--muted); }
+  /* 誤點車加成與誤點救援章(契約第 10 節,2026-12-10):一行總計＋最近三班,色系同上面幾格。 */
+  .ph-correct .corr-late { margin-top: 10px; font-size: calc(13px * var(--ui)); }
+  .ph-correct .corr-late-row { margin-top: 3px; font-size: calc(12px * var(--uis)); color: var(--muted); }
   /* 籌碼列(buildChipsRow):長在「校正貢獻」標題列上方、不隨那一節收合。骨架照 .ph-founding(同樣的框與底),色系沿用既有 token:
      數字用 --gold 呼應「籌碼是榮譽的量化形式」。可換行、字級走 --ui／--uis 字階，窄螢幕一格一行往下排，不橫向捲動。
      沒登入時只有一句提示(.off)：虛線框、字色退成 --faint。 */
@@ -6165,7 +6168,7 @@
 
   <footer class="site-foot">
     <details class="foot-box">
-      <summary><span>更新紀錄</span><span class="foot-sub">最後更新：2026/12/14</span></summary>
+      <summary><span>更新紀錄</span><span class="foot-sub">最後更新：2026/12/15</span></summary>
       <!-- 第一層是「最近更新」的檢視,不是正本:每一條都用 data-cl-of 指向第二層某條的 data-cl。
            要把一條擠出第一層之前,它的正本必須已經在第二層存在——2026-08-03 就踩過一次:8/1 的
            衛星計費那條只活在第一層(第二層只有一句夾在 7/25 條目裡、日期對不上的附帶說明),
@@ -6173,6 +6176,7 @@
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
+        <li data-cl-of="laterescue1215"><span class="d">12/15</span><span>在誤點 5 分以上的台鐵車上用 App 錄行程，誤點那段的島民點數 ×2（算在每天 500 點內）；印章簿新增「誤點救援章」，蓋滿 5 格送限定車「EMU900 救援綠」</span></li>
         <li data-cl-of="daysong1214"><span class="d">12/14</span><span>「軌島的一天」每家鐵道有自己的曲子了：台鐵藍調、高鐵快板、北捷小調、林鐵圓舞曲；清晨深夜慢一點、中午升調，車越多伴奏越熱鬧</span></li>
         <li data-cl-of="tymcdepart1214"><span class="d">12/14</span><span>修正機場捷運長庚醫院等中途站的即時看板：倒數改照官方表定發車時刻，普通車不再比官網早 2～3 分鐘</span></li>
         <li data-cl-of="thsrcurve1214"><span class="d">12/14</span><span>高鐵列車在地圖上的位置更接近真車：起步與進站的快慢改用校正懸賞的高鐵錄程重算（謝謝幫忙錄程的島民）</span></li>
@@ -6180,7 +6184,6 @@
         <li data-cl-of="photoride1212"><span class="d">12/12</span><span>在多良、牡丹、鹿野的鐵道攝影點按「看一趟」，就能看列車駛過，還能重播、換方向或接著跟車</span></li>
         <li data-cl-of="scenery1212"><span class="d">12/12</span><span>新地景裡的山林更有層次，路肩和鐵道邊坡融入地面，遠山與海平線也會隨晨昏變色</span></li>
         <li data-cl-of="coast1212"><span class="d">12/12</span><span>多良海邊的沙灘和海面接得更自然，近岸能看到一波波白浪推向岸邊</span></li>
-        <li data-cl-of="raillight1212"><span class="d">12/12</span><span>新地景裡，車身和車窗會隨日照和視角變化。手機近看草地和溪水更細緻，開啟極簡或放空一會兒後會淡出路牌和地名，保留站名</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
@@ -6657,6 +6660,7 @@
         <li><span class="d">7/13</span><span>新增「附近火車」：地圖上落一根釘，查周邊 60 分鐘內會通過的車次</span></li>
         <li><span class="d">7/12</span><span>新增平交道功能：點一下查接下來會通過的列車（7/13 補上貨運線 21 處）</span></li>
         <li class="grp">收藏、護照與成就</li>
+        <li data-cl="laterescue1215"><span class="d">12/15</span><span>在誤點 5 分以上的台鐵車上用 App 錄行程，誤點那段的島民點數 ×2（算在每天 500 點內）；印章簿新增「誤點救援章」，蓋滿 5 格送限定車「EMU900 救援綠」</span></li>
         <li data-cl="coldlines1201"><span class="d">12/01</span><span>12/1～12/14 在海線、內灣線、六家線、集集線、平溪線、深澳線錄行程，島民點數加倍</span></li>
         <li data-cl="collectmap1129"><span class="d">11/29</span><span>護照的「收集地圖」回到網站：全台路網轉灰，只有你搭過的區間會亮起來；搭過的區間來自軌島 App 的搭乘模式，有通行證並登入同一個帳號就會同步過來</span></li>
         <li data-cl="bountyweb1127"><span class="d">11/27</span><span>網站重新打開校正懸賞看板：看得到哪些路段還缺資料、自己的島民點數和校正貢獻；錄程照舊用軌島 App</span></li>
@@ -7944,7 +7948,9 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 //         高鐵跑段曲線重擬＋立體派車重解（claude/thsr-curve-1214 238959815，thsrcurve1214）；
 //         小故事卡延伸收聽《歡迎來到軌世界》（codex/podcast-links-web-1129 f15c114c1，podcast1214；只在中文介面出現）。開關不動（帳號同步、島民證／許願、救援章照舊不開）。
 // v1214b：/day/ v9 每家一首曲子、背景跟著一天走（claude/railisland-day-v9-1214 51f127974，更新紀錄 daysong1214）。
-const BUILD = 'v1214b';
+// v1215a：誤點車點數 ×2＋誤點救援章送 EMU900 救援綠（claude/crowd-reward-web-1210 ff57436fa，更新紀錄 laterescue1215）：Worker 判定、規則檔 crowdBoost／stamps.late／rescue5、
+//         車庫第 82 款、印章簿與護照。D1 schema/0032 要先套。開關不動（帳號同步、島民證／許願照舊不開）。
+const BUILD = 'v1215a';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -29379,7 +29385,7 @@ function buildCorrectSection() {
       `<div class="corr-nums">${n
         ? t('校正 <b>{n}</b> 段<span class="corr-sub">（其中 <b>{adopted}</b> 段已採用）</span>', { n, adopted: bountyNum(corrected.adopted) })
         : t('校正停站 <b>{n}</b> 站', { n: stops })}</div>` +
-      (n ? `<div class="seal-wall">${lines}</div>` : '') + first + bad;
+      (n ? `<div class="seal-wall">${lines}</div>` : '') + first + bountyLateHtml(me) + bad;
     // 兌換入口在沒有任何段開放時整個隱藏——不做「敬請期待」那種空頭 UI(規格 §8)。
   }
   // 節的形狀固定是「標題＋緊接一個內容 div」,收合靠 .ph-sec.closed + div{display:none}。
@@ -29391,6 +29397,23 @@ function buildCorrectSection() {
   // 對任何非負 n 恆不成立、預設收合,使用者手動展開過仍會被記住。
   // 點數列長在標題列上方、自己獨立一塊：這節預設收合，餘額不該跟著藏起來。
   return buildChipsRow() + phSec('correct', n, -1, inner) + `<div class="ph-correct">${body}</div>`;
+}
+// 護照「校正貢獻」裡的誤點車加成與誤點救援章（契約 docs/bounty/contract-v3.md 第 10 節，2026-12-10）：
+// 加成來自 bounty-me 的 lateBonus（最近有加成的班車，新的在前）；救援章進度來自錢包 chips-me 的 stamps，格子是規則檔 chips.stamps.late.ids。
+// 規則檔沒有 stamps.late（功能關著）就不寫救援章那半句；沒有加成也沒有救援章就整塊不出。數字一律過 bountyNum()，車次與日期走 escHtml。
+function bountyLateHtml(me) {
+  const list = Array.isArray(me && me.lateBonus) ? me.lateBonus.filter(x => x && typeof x === 'object') : [];
+  const st = bountyRulesMem && bountyRulesMem.chips && bountyRulesMem.chips.stamps;
+  const ids = st && st.late && Array.isArray(st.late.ids) ? st.late.ids.map(String) : [];
+  const cars = chipsMeMem && chipsMeMem.stamps && Array.isArray(chipsMeMem.stamps.cars) ? chipsMeMem.stamps.cars : [];
+  const got = ids.filter(id => cars.some(c => c && c.id === id)).length;
+  if (!list.length && !got) return '';
+  const total = list.reduce((sum, x) => sum + bountyNum(x.points), 0);
+  const head = t('誤點車加成 <b>+{p}</b> 點', { p: total, n: total }) +
+    (ids.length ? `<span class="corr-sub">${t('誤點救援章 <b>{k}</b> / {n}', { k: got, n: ids.length })}</span>` : '');
+  const rows = list.slice(0, 3).map(x => `<div class="corr-late-row">${escHtml(t('{date} {train} 次・晚 {min} 分・+{p} 點',
+    { date: String(x.tripDate || ''), train: String(x.trainNo || ''), min: bountyNum(x.late), p: bountyNum(x.points), n: bountyNum(x.points) }))}</div>`).join('');
+  return `<div class="corr-late">${head}</div>${rows}`;
 }
 // 護照的點數列：餘額、下一座要幾點、雲端搭乘次數與每次幾點、每日上限。
 // 資料只來自 /api/chips-me 的回應（chipsMeMem，見 fetchChipsMe），與通行證無關：點數列的內容不看任何通行證狀態，不論有沒有通行證都一樣。

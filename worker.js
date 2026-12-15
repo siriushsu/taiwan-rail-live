@@ -35,7 +35,8 @@ import {
 import { twDayStr, nextHolidaySpan, weekendBody } from './scripts/weekend_core.mjs';
 import { replayBuildNet, replayDay } from './scripts/delay_replay.mjs';
 import { tripPoints, priceOfNth, canRedeem, taipeiDay, cloudRideCounts, itemPrice, canCollect, stampsOn, stampsView, canClaimSet, STAMP_ID_RE,
-  TRAIN_ITEM_ID_RE, saleRule, saleCheck, saleView, passItemRule, PASS_ITEM_ID_RE, wishRule, wishRoundAt, wishTally, WISH_ROUND_ID_RE, WISH_CAND_ID_RE } from './scripts/bounty_chips_core.mjs';
+  TRAIN_ITEM_ID_RE, saleRule, saleCheck, saleView, passItemRule, PASS_ITEM_ID_RE, wishRule, wishRoundAt, wishTally, WISH_ROUND_ID_RE, WISH_CAND_ID_RE,
+  crowdBoostRule, lateShare, lateBonusPoints } from './scripts/bounty_chips_core.mjs';
 
 // Cloudflare Worker 入口:靜態資產(assets binding)+ /api/tra-live 台鐵即時動態代理
 // + /api/tra-alert 台鐵營運通阻公告 + /api/thsr-alert 高鐵營運狀態公告(颱風停駛等)
@@ -8604,12 +8605,38 @@ async function bountyMe(request, env) {
       id: r.id, tripDate: r.trip_date, trainNo: r.train_no, sys: r.sys, lnId: r.ln_id, verdict: r.verdict,
       quality: r.quality_code ? Object.assign({ code: r.quality_code }, rules.qualityText[r.quality_code] || {}) : null,
     }));
+    // 誤點車加成紀錄（契約第 10 節）：最近有加成的班車 [{ tripDate, trainNo, points, late }]，新的在前、最多 60 班。
+    // points＝這班車所有誤點加成列加總（後半段隔天才判會再補一列）；late＝回報時看到的官方誤點最大值（分鐘，ride_log.late，查不到是 0）。
+    // 帳本 ref 是 'late|<身分>|<乘車日>|<車次>|<加成數>'，從尾巴拆（合併之後列換了主人、ref 不動，身分那一段不一定是 actor）。
+    const lateBonus = [];
+    const lr = await env.DELAY_DB.prepare(
+      "SELECT ref, delta FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=? AND kind='adjust' AND substr(ref,1,5)='late|' ORDER BY day DESC LIMIT 240"
+    ).bind(actor).all();
+    const byTrain = new Map();
+    for (const r of lr.results || []) {
+      const parts = String(r.ref).split('|');
+      if (parts.length < 5) continue;
+      const k = `${parts[parts.length - 3]}|${parts[parts.length - 2]}`;
+      const b = byTrain.get(k) || { tripDate: parts[parts.length - 3], trainNo: parts[parts.length - 2], points: 0, late: 0 };
+      b.points += Number(r.delta) || 0;
+      byTrain.set(k, b);
+    }
+    if (byTrain.size) {
+      const rl = await env.DELAY_DB.prepare(
+        'SELECT trip_date, train_no, late FROM ride_log INDEXED BY sqlite_autoindex_ride_log_1 WHERE actor=? AND late > 0'
+      ).bind(actor).all();
+      for (const r of rl.results || []) {
+        const b = byTrain.get(`${r.trip_date}|${r.train_no}`);
+        if (b && Number(r.late) > b.late) b.late = Number(r.late);
+      }
+      lateBonus.push(...[...byTrain.values()].sort((a, b) => (a.tripDate < b.tripDate ? 1 : a.tripDate > b.tripDate ? -1 : 0)).slice(0, 60));
+    }
     return jsonRes({
       actor, points: Number(p && p.points) || 0,
       corrected: { segs: segSeen.size, adopted: segOk.size },
       dwellStops: dwellSeen.size,
       lines: [...byLine.values()].sort((a, b) => b.segs - a.segs),
-      firsts, trips,
+      firsts, trips, lateBonus,
     }, 200, 'no-store');
   } catch (e) {
     return jsonRes({ error: 'not_ready' }, 503, 'no-store');
@@ -9106,9 +9133,10 @@ async function chipsMe(request, env) {
     const nRides = await cloudRideCount(env.DELAY_DB, actor);
     // 今天＝台北今天；帳本 trip 列的 day 是「乘車日」（不是判定日），所以這裡數的是乘車日為今天的錄程點數
     // （上線當天 v2 寫的籌碼列照換算計入，與入帳時的每日上限同一個算法，見 bountyCreditTripChips）。
+    // 誤點車加成列（ref 'late|…'，契約第 10 節）也吃每日上限，所以也數進來：不數的話畫面上還差幾點、實際上已經領滿。
     const day = taipeiDay(now);
     const got = await env.DELAY_DB.prepare(
-      "SELECT COALESCE(SUM(" + BOUNTY_POINTS_OF_ROW + "),0) AS n FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=? AND kind='trip' AND day=?")
+      "SELECT COALESCE(SUM(" + BOUNTY_POINTS_OF_ROW + "),0) AS n FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=? AND (kind='trip' OR (kind='adjust' AND substr(ref,1,5)='late|')) AND day=?")
       .bind(chips.chipToPoints, actor, day).first();
     // 島民許願上架（契約 9.4）：投給已上架 winner 的人，讀錢包時把 winner 寫進 items（cost 0）。寫入總閘關著就不送（下次讀再送）。
     const wr = wishRule(chips);
@@ -9376,15 +9404,21 @@ async function traCarOf(env, day, no) {
 // lines：這一趟 ok 的線（逗號分隔，schema/0029，路線章用）。同一班車後半段隔天才判（補差額那一發）時線可能變多：
 // 已有這一列就在線變多（字串變長）時換成新的一份——兩發算的都是「這一發＋前次」合起來的 ok 線，後一發只會是前一發的超集合。
 // 🔴 upsert 的 SELECT 要有 WHERE（SQLite 對 INSERT … SELECT … ON CONFLICT 的語法限制），所以留著 WHERE 1=1。
-async function bountyLogRide(env, trip, who, now, fence, lines = '') {
+// late（2026-12-10，schema/0032）：這一趟是誤點車時，回報時看到的官方誤點最大值（分鐘），不是誤點車是 0（見 bountyLateOf）。誤點救援章讀它。
+// 已有這一列時取大的：後半段隔天才判那一發可能才看到誤點（線變多與誤點變大各自換，互不影響）。
+async function bountyLogRide(env, trip, who, now, fence, lines = '', late = 0) {
   try {
     const sys = String((trip && trip.sys) || ''), no = String((trip && trip.trainNo) || ''), day = String((trip && trip.tripDate) || '');
     if (!sys || !no || !day) return;
+    const lateMin = Number.isInteger(late) && late > 0 ? late : 0;
     await env.DELAY_DB.prepare(
-      'INSERT INTO ride_log (actor,trip_date,train_no,sys,car,created_at,lines)' +
-      ' SELECT w, ?, ?, ?, ?, ?, ? FROM (SELECT ' + BOUNTY_WHO_SQL + ' AS w) WHERE 1=1' + BOUNTY_VERIFY_HELD + BOUNTY_VERIFY_PENDING +
-      ' ON CONFLICT(actor,trip_date,train_no,sys) DO UPDATE SET lines=excluded.lines WHERE length(excluded.lines) > length(ride_log.lines)'
-    ).bind(day, no, sys, '', now, String(lines || ''), who, who, BOUNTY_VERIFY_LEASE_KEY, fence.lease, fence.ids, fence.n).run();
+      'INSERT INTO ride_log (actor,trip_date,train_no,sys,car,created_at,lines,late)' +
+      ' SELECT w, ?, ?, ?, ?, ?, ?, ? FROM (SELECT ' + BOUNTY_WHO_SQL + ' AS w) WHERE 1=1' + BOUNTY_VERIFY_HELD + BOUNTY_VERIFY_PENDING +
+      ' ON CONFLICT(actor,trip_date,train_no,sys) DO UPDATE SET' +
+      ' lines=CASE WHEN length(excluded.lines) > length(ride_log.lines) THEN excluded.lines ELSE ride_log.lines END,' +
+      ' late=MAX(ride_log.late, excluded.late)' +
+      ' WHERE length(excluded.lines) > length(ride_log.lines) OR excluded.late > ride_log.late'
+    ).bind(day, no, sys, '', now, String(lines || ''), lateMin, who, who, BOUNTY_VERIFY_LEASE_KEY, fence.lease, fence.ids, fence.n).run();
   } catch (e) {
     console.error(`[cron bounty 驗證] 搭乘紀錄寫入失敗：${e && e.message}`);
   }
@@ -9405,7 +9439,7 @@ const RIDE_CAR_UNKNOWN = '-';
 async function stampsOf(env, actor, chips) {
   const db = env.DELAY_DB;
   const r = await db.prepare(
-    'SELECT trip_date, train_no, sys, car, lines FROM ride_log INDEXED BY sqlite_autoindex_ride_log_1 WHERE actor=? ORDER BY trip_date, train_no'
+    'SELECT trip_date, train_no, sys, car, lines, late FROM ride_log INDEXED BY sqlite_autoindex_ride_log_1 WHERE actor=? ORDER BY trip_date, train_no'
   ).bind(actor).all();
   const rows = r.results || [];
   const todo = rows.filter(x => x.sys === 'tra_sched' && !x.car);
@@ -10602,7 +10636,8 @@ function bountyDRange(lo, hi) {
 // who：這班車記在誰名下（bountyVerifyTrain 解析的，寫入那一句會再當場解析一跳）；fence：租約與「樣本還在」的綁定值（見 bountyVerifyTrain）。
 // stat：這一發的統計（加成點數記在 stat.plus；也是 bountyPlusPct 每發一份快取的鍵）。
 // 回這一趟入帳的錄程點數；回 null＝通行證資格查不完整、什麼都沒寫。
-async function bountyCreditTripChips(env, rules, groups, prior, now, who, fence, stat) {
+// obs：這班車的官方逐站誤點讀數 [{ t, delay }]（bountyVerifyTrain 跟前次線組同一個 batch 讀的，見 bountyLateObs）；誤點車加成與救援章用（契約第 10 節）。
+async function bountyCreditTripChips(env, rules, groups, prior, now, who, fence, stat, obs = []) {
   const chips = rules.chips;
   const all = groups.concat(prior);
   if (all.some(g => g.v.verdict === 'suspect')) return 0;
@@ -10647,7 +10682,9 @@ async function bountyCreditTripChips(env, rules, groups, prior, now, who, fence,
   // 路線章（2026-12-08）：這一趟判定 ok、而且收下了里程的每一條線（同系統的線 id，排序、逗號接起來，存進 ride_log.lines）。
   const sysPre = `${groups[0].trip.sys}|`;
   const okLines = [...new Set(lines.filter(l => l.m > 0 && l.key.startsWith(sysPre)).map(l => l.key.slice(sysPre.length)))].sort().join(',');
-  await bountyLogRide(env, groups[0].trip, who, now, fence, okLines);
+  // 誤點車（2026-12-10，契約第 10 節）：這一趟回報時那班車晚 ≥ minLateMin 分的那部分里程，算加成點數（下面另寫一列）、記進搭乘紀錄（誤點救援章）。
+  const late = bountyLateOf(chips, groups[0].trip.sys, tripDate, ivs, lines, raw, obs);
+  await bountyLogRide(env, groups[0].trip, who, now, fence, okLines, late.min);
   // 通行證錄程加成：這趟有點數才查資格（不合格的趟不打 RevenueCat），而且在寫帳本之前查——查不完整就回 null，
   // 呼叫端整班留 pending：錄程列一寫、這班標成已判定，就不會再判，少給的加成補不回來，所以不能當成沒有通行證照寫。
   const plusPct = await bountyPlusPct(env, rules, who, stat);
@@ -10669,7 +10706,8 @@ async function bountyCreditTripChips(env, rules, groups, prior, now, who, fence,
   const tail = `|${tripDate}|${trainNo}`;
   // 人工重判補的那一列（kind 'adjust'、ref 'rejudge|身分|乘車日|車次'，10-30 起手動補點的格式）當成這班車的錄程點數：
   // 算進每日上限（DAY_ROWS），也算「這班車入過帳」（CREDITED，綁 2 個：tail、tail）——只有人工補點列、沒有錄程列的班，不會再整班發一次，改走補差額。
-  const DAY_ROWS = "(kind='trip' OR (kind='adjust' AND substr(ref, 1, 8) = 'rejudge|'))";
+  // 誤點車加成列（kind 'adjust'、ref 'late|…'，2026-12-10）也算進每日上限：加成在 500 點以內，不另開額度（使用者 12-10 定）。
+  const DAY_ROWS = "(kind='trip' OR (kind='adjust' AND (substr(ref, 1, 8) = 'rejudge|' OR substr(ref, 1, 5) = 'late|')))";
   const CREDITED = "((kind='trip' OR (kind='adjust' AND substr(ref, 1, 8) = 'rejudge|')) AND substr(ref, -length(?)) = ?)";
   const got = await env.DELAY_DB.prepare(
     "INSERT OR IGNORE INTO chip_ledger (id,actor,kind,delta,ref,day,created_at,unit)" +
@@ -10699,9 +10737,32 @@ async function bountyCreditTripChips(env, rules, groups, prior, now, who, fence,
   ).bind(topTail, topTail, tripDate, now, raw, chips.chipToPoints, tripDate, tail, tail, `${tail}|topup|`, tail, tail,
     chips.dailyChipCap, chips.chipToPoints, tripDate, who, who, tripDate, tail, tail,
     BOUNTY_VERIFY_LEASE_KEY, fence.lease, fence.ids, fence.n).first();
+  // 誤點車加成那一列（契約第 10 節）：kind 'adjust'（帳本 kind 的 CHECK 只收五種，同通行證加成）、ref 'late|<身分>|<乘車日>|<車次>|<這次算的加成>'、
+  // id 'adjust|'＋ref、day＝乘車日、unit 'point'。數額＝這次算的加成 − 這班車已入帳的誤點加成（同一班的 late 列，instr 找「|乘車日|車次|」），
+  // 與當日上限剩下的取小（「已領」照 DAY_ROWS，含錄程列、人工重判列、誤點加成列），不到 1 點不寫。
+  // 這班車要已經有錄程列或人工重判列（CREDITED）才寫：當天已領滿、錄程列沒寫進去的班，加成也沒有。寫在錄程列與補差額之後，所以加成只吃剩下的額度。
+  // 同一個加成數再算一次（重判、兩發交錯）由 UNIQUE(kind, ref) 擋；後半段隔天才到、加成變大，才再寫一列補差額（ref 尾巴不同）。
+  // 身分、租約、樣本還在都在這一句裡當場看，理由同錄程那一句。
+  // 🔴 通行證錄程加成也乘這一列（下面的迴圈）：這一列先佔掉當天額度，同一天後面的班車錄程列就變少；只乘錄程列的話，
+  //     通行證帳號長途日拿到的總點數會比沒有誤點加成時還少。
+  const lateTail = `${tail}|${late.bonus}`;
+  if (late.bonus > 0) {
+    const lb = await env.DELAY_DB.prepare(
+      "INSERT OR IGNORE INTO chip_ledger (id,actor,kind,delta,ref,day,created_at,unit)" +
+      " SELECT 'adjust|late|' || w || ?, w, 'adjust', g, 'late|' || w || ?, ?, ?, 'point' FROM (" +
+      "SELECT w, MIN(? - (SELECT COALESCE(SUM(delta), 0) FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day" +
+      " WHERE actor=w AND day=? AND kind='adjust' AND substr(ref, 1, 5) = 'late|' AND instr(ref, ?) > 0)," +
+      " ? - (SELECT COALESCE(SUM(" + BOUNTY_POINTS_OF_ROW + "), 0) FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=w AND " + DAY_ROWS + " AND day=?)) AS g" +
+      ' FROM (SELECT ' + BOUNTY_WHO_SQL + ' AS w))' +
+      " WHERE g > 0 AND EXISTS (SELECT 1 FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=w AND day=? AND " + CREDITED + ")" +
+      BOUNTY_VERIFY_HELD + BOUNTY_VERIFY_PENDING + ' RETURNING delta'
+    ).bind(lateTail, lateTail, tripDate, now, late.bonus, tripDate, `${tail}|`, chips.dailyChipCap, chips.chipToPoints, tripDate, who, who, tripDate, tail, tail,
+      BOUNTY_VERIFY_LEASE_KEY, fence.lease, fence.ids, fence.n).first();
+    if (lb && Number(lb.delta) > 0) stat.late = (stat.late || 0) + Number(lb.delta);
+  }
   if (plusPct > 0) {
-    // 錄程列與這一次的補差額各自一列加成（各自讀帳本上那一列的數額；前一發寫完、加成還沒寫就中斷的，這一發補得上）。
-    for (const t of [tail, topTail]) {
+    // 錄程列、這一次的補差額、誤點加成列各自一列加成（各自讀帳本上那一列的數額；前一發寫完、加成還沒寫就中斷的，這一發補得上）。
+    for (const t of late.bonus > 0 ? [tail, topTail, lateTail] : [tail, topTail]) {
       const bonus = await bountyCreditPlusBonus(env, plusPct, who, tripDate, t, now, fence);
       if (bonus) stat.plus = (stat.plus || 0) + bonus;
     }
@@ -10709,8 +10770,42 @@ async function bountyCreditTripChips(env, rules, groups, prior, now, who, fence,
   return Number(got && got.delta) || Number(top && top.delta) || 0;
 }
 
-// 通行證錄程加成那一列：kind 'adjust'（帳本 kind 的 CHECK 只收五種，加新的要重建整張正式表）、ref 'plus|'＋錄程列的 ref，
-// 數額＝錄程列的 delta × pct ÷ 100 捨去（整數相除），不到 1 點不寫。餘額照常加總它；每日上限與 today.chips 只數 trip，所以加成不吃上限。
+// 誤點車（2026-12-10，契約第 10 節；規則 chips.crowdBoost，純函式在 scripts/bounty_chips_core.mjs）：這一趟是不是誤點車、加成幾點。
+// 只看規則指定的系統（台鐵）。每條 ok 線收下的各段（ivs，時刻已認過午夜）在「當下官方誤點 ≥ minLateMin」的時間比例 × 那條線的里程＝晚的里程；
+// 各線加總不到 minLateM（或規則關著、沒有官方讀數）就不算誤點車：{ min: 0, bonus: 0 }。
+// min：晚的時間裡看到的官方誤點最大值（分鐘，寫進 ride_log.late）；bonus：(multiplier − 1) × 晚的那部分照同一套線倍率算的點數（還沒套每日上限）。
+function bountyLateOf(chips, sys, day, ivs, lines, raw, obs) {
+  const none = { min: 0, bonus: 0 };
+  const rule = crowdBoostRule(chips);
+  if (!rule || sys !== rule.sys || !(raw > 0) || !Array.isArray(obs) || !obs.length) return none;
+  const per = [];
+  let lateM = 0, maxMin = 0;
+  for (const l of lines) {
+    const iv = ivs.get(l.key);
+    if (!iv || iv.sys !== rule.sys || !(l.m > 0)) continue;
+    const r = lateShare(iv.list.map(x => ({ lo: x.lo, hi: x.hi, t0: Number(x.a.t), t1: Number(x.b.t) })), obs, rule.minLateMin);
+    const m = l.m * r.frac;
+    if (m > 0) { per.push({ key: l.key, lateM: m }); lateM += m; if (r.maxMin > maxMin) maxMin = r.maxMin; }
+  }
+  if (!(lateM > 0) || lateM < rule.minLateM) return none;
+  return { min: maxMin, bonus: lateBonusPoints(day, per, raw, chips, rule) };
+}
+// 官方逐站誤點讀數（tra_station_events 的列，乘車日與隔天）→ [{ t, delay }]：每列兩筆讀數（第一次在這一站看到的 obs_at／delay，
+// 最後一次的 obs_last／delay_last），t 換成乘車日台北零點起算的秒（隔天的超過 86400，跟錄程樣本認過午夜之後同一個基準）。讀不出時刻或誤點的那一筆略過。
+const BOUNTY_LATE_OBS_SQL = 'SELECT delay, obs_at, delay_last, obs_last FROM tra_station_events WHERE service_date IN (?, ?) AND train_no=?';
+function bountyLateObs(rows, tripDate) {
+  const base = Date.parse(`${tripDate}T00:00:00+08:00`) / 1000, out = [];
+  for (const r of rows || []) {
+    for (const [at, d] of [[r.obs_at, r.delay], [r.obs_last, r.delay_last]]) {
+      const ms = Date.parse(String(at == null ? '' : at)), n = d == null ? NaN : Number(d);
+      if (Number.isFinite(ms) && Number.isFinite(n)) out.push({ t: ms / 1000 - base, delay: n });
+    }
+  }
+  return out;
+}
+
+// 通行證錄程加成那一列：kind 'adjust'（帳本 kind 的 CHECK 只收五種，加新的要重建整張正式表）、ref 'plus|'＋錄程列（或誤點加成列）的 ref，
+// 數額＝那一列的 delta × pct ÷ 100 捨去（整數相除），不到 1 點不寫。餘額照常加總它；每日上限與 today.chips 不數 'plus|' 開頭的列，所以加成不吃上限。
 // 數額讀帳本上這班車的錄程列，不讀這一發算的 raw：錄程列可能是前一發寫的（寫完錄程、加成還沒寫就中斷，這班車仍是 pending），
 // 這一發重判時補得上；重複由 UNIQUE(kind, ref)＋OR IGNORE 擋。只找 actor＝uid 的錄程列：資格是對這個 uid 查的
 // （合併剛好落在查資格之後、錄程列記到別的身分時，這一句找不到列，不給）。圍欄同錄程那一句。
@@ -10719,7 +10814,7 @@ async function bountyCreditPlusBonus(env, pct, uid, tripDate, tail, now, fence) 
     'INSERT OR IGNORE INTO chip_ledger (id,actor,kind,delta,ref,day,created_at,unit)' +
     " SELECT 'adjust|plus|' || l.ref, l.actor, 'adjust', l.delta * CAST(? AS INTEGER) / 100, 'plus|' || l.ref, l.day, ?, 'point'" +
     ' FROM chip_ledger l INDEXED BY idx_chip_ledger_actor_day' +
-    " WHERE l.actor=? AND l.kind='trip' AND l.day=? AND l.unit='point' AND substr(l.ref, -length(?)) = ?" +
+    " WHERE l.actor=? AND (l.kind='trip' OR (l.kind='adjust' AND substr(l.ref, 1, 5) = 'late|')) AND l.day=? AND l.unit='point' AND substr(l.ref, -length(?)) = ?" +
     ' AND l.delta * CAST(? AS INTEGER) / 100 >= 1' +
     BOUNTY_VERIFY_HELD + BOUNTY_VERIFY_PENDING + ' RETURNING delta'
   ).bind(pct, now, uid, tripDate, tail, tail, pct,
@@ -11130,12 +11225,13 @@ async function pointsSummary(request, env) {
       actor = idn.who;
     }
     const s = await env.DELAY_DB.prepare(
-      "SELECT COALESCE(SUM(CASE WHEN kind='trip' OR (kind='adjust' AND substr(ref,1,8)='rejudge|') THEN p END),0) AS trip," +
+      "SELECT COALESCE(SUM(CASE WHEN kind='trip' OR (kind='adjust' AND (substr(ref,1,8)='rejudge|' OR substr(ref,1,5)='late|')) THEN p END),0) AS trip," +
+      " COALESCE(SUM(CASE WHEN kind='adjust' AND substr(ref,1,5)='late|' THEN p END),0) AS late," +
       " COALESCE(SUM(CASE WHEN (kind='trip' AND instr(ref,'|topup|')=0) OR (kind='adjust' AND substr(ref,1,8)='rejudge|') THEN 1 END),0) AS trips," +
       " COALESCE(SUM(CASE WHEN kind='cloud' THEN p END),0) AS cloud, COALESCE(SUM(CASE WHEN kind='cloud' THEN 1 END),0) AS clouds," +
       " COALESCE(SUM(CASE WHEN kind='adjust' AND substr(ref,1,5)='plus|' THEN p END),0) AS plus," +
       " COALESCE(SUM(CASE WHEN kind='adjust' AND substr(ref,1,12)='passmonthly|' THEN p END),0) AS monthly," +
-      " COALESCE(SUM(CASE WHEN kind='adjust' AND substr(ref,1,8)<>'rejudge|' AND substr(ref,1,5)<>'plus|' AND substr(ref,1,12)<>'passmonthly|' AND substr(ref,1,9)<>'v3points|' THEN p END),0) AS other," +
+      " COALESCE(SUM(CASE WHEN kind='adjust' AND substr(ref,1,8)<>'rejudge|' AND substr(ref,1,5)<>'plus|' AND substr(ref,1,5)<>'late|' AND substr(ref,1,12)<>'passmonthly|' AND substr(ref,1,9)<>'v3points|' THEN p END),0) AS other," +
       " COALESCE(SUM(CASE WHEN kind='redeem' THEN -p END),0) AS spent" +
       " FROM (SELECT kind, ref, " + BOUNTY_POINTS_OF_ROW + " AS p, COALESCE(day, date(created_at / 1000 + 28800, 'unixepoch')) AS d" +
       " FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=?) WHERE d >= ? AND d <= ?"
@@ -11144,6 +11240,8 @@ async function pointsSummary(request, env) {
     return jsonRes({
       unit: 'point', period, from, to,
       earned: { trip: n('trip'), cloud: n('cloud'), plus: n('plus'), monthly: n('monthly'), other: n('other') },
+      // lateBonus：earned.trip 裡有多少是誤點車加成（契約第 10 節）。已經算在 trip 裡，不要再加一次；放在 earned 外面，舊客戶端加總 earned 不會重複。
+      lateBonus: n('late'),
       spent: n('spent'), trips: n('trips'), clouds: n('clouds'),
     }, 200, 'no-store');
   } catch (e) {
@@ -11608,7 +11706,7 @@ async function bountyVerifyTrain(env, rules, M, now, c, stat, lease) {
   // 外層以逗號串起來；不讀 payload 的 d（見 bountyPriorGroups）。
   // 回傳的量是「段數」，不是列數。🔴 不再取全部列的最小與最大：那會把長斷訊兩邊、或前後兩發中間沒錄到的里程接起來（見 bountyLineMeters）。
   const KEPT_OK = "s.verdict = 'ok' AND typeof(s.kept_d0) IN ('integer', 'real') AND typeof(s.kept_d1) IN ('integer', 'real')";
-  const priorRs = await env.DELAY_DB.prepare(
+  const priorRs = env.DELAY_DB.prepare(
     'SELECT sys, ln_id, MAX(worst) AS worst, MIN(t0) AS t0, MAX(t1) AS t1, MIN(u0) AS u0, MAX(u1) AS u1,' +
     " group_concat(CASE WHEN k0 IS NOT NULL THEN k0 || ':' || k1 || ':' || COALESCE(t0, '') || ':' || COALESCE(t1, '') || ':' || COALESCE(u0, '') || ':' || COALESCE(u1, '')" +
     " || ':' || COALESCE(q0, '') || ':' || COALESCE(q1, '') END) AS ivs," +
@@ -11629,8 +11727,13 @@ async function bountyVerifyTrain(env, rules, M, now, c, stat, lease) {
     ' WHERE s.actor IN (?, ' + BOUNTY_WHO_SQL + ") AND s.trip_date=? AND s.train_no=? AND s.verdict <> 'pending'" +
     ' GROUP BY s.sys, s.ln_id, k0, k1)' +
     ' GROUP BY sys, ln_id'
-  ).bind(readActor, who, who, tripDate, trainNo).all();
-  const priorRows = priorRs.results || [];
+  ).bind(readActor, who, who, tripDate, trainNo);
+  // 誤點車加成（2026-12-10，契約第 10 節）：這班車乘車日與隔天（跨午夜的車；逐站事件的 service_date 是觀測的台北日）的官方逐站誤點，
+  // 跟前次線組同一個 batch 讀：每班車的子請求數不變（verify_bounty_cron2.mjs 的 K4 手算）。不是台鐵的車讀到的列，bountyLateOf 不會用。
+  const [priorRes, lateRes] = await env.DELAY_DB.batch([priorRs,
+    env.DELAY_DB.prepare(BOUNTY_LATE_OBS_SQL).bind(tripDate, addDays(tripDate, 1), trainNo)]);
+  const priorRows = (priorRes && priorRes.results) || [];
+  const lateObs = bountyLateObs(lateRes && lateRes.results, tripDate);
   const prior = bountyPriorGroups(priorRows);
   // 模擬器（開發、審查、QA 用 GPX 重播）：這班車「本次或前次」任何一列自報模擬器，這班車只留判定結果（下面照寫 verdict 等欄），
   // 不發籌碼、不登記去重、不動看板（sample_count／covered_at／人數）、不給舊點數、不關認領——
@@ -11652,7 +11755,7 @@ async function bountyVerifyTrain(env, rules, M, now, c, stat, lease) {
   const fence = { lease, ids: JSON.stringify(rows.map(r => r.id)), n: rows.length };
   if (!sim) {
     // null＝通行證資格查不完整（見 bountyCreditTripChips）：這班車什麼都還沒寫，整班留 pending、下一發再判。
-    const credited = await bountyCreditTripChips(env, rules, groups, prior, now, who, fence, stat);
+    const credited = await bountyCreditTripChips(env, rules, groups, prior, now, who, fence, stat, lateObs);
     if (credited === null) { stat.plusDeferred = (stat.plusDeferred || 0) + 1; return; }
     stat.chips += credited;
     const okKeys = groups.filter(g => g.v.verdict === 'ok').flatMap(g => g.cov.map(c => c.key));

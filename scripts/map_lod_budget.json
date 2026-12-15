@@ -52,6 +52,8 @@
     "emu800r-mid": 7720,
     "emu900": 7998,
     "emu900-mid": 8272,
+    "emu900-rescue": 7998,
+    "emu900-rescue-mid": 8272,
     "temu1000": 7999,
     "temu1000-mid": 7854,
     "temu2000": 8000,
