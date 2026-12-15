@@ -30,6 +30,17 @@ export function fixLandmarks(list) {
   }
 }
 
+// 台北 101 裙樓：圖磚裡的近景模型，玻璃帶（podiumGlass）跟裙樓外牆（podium）畫在同一個平面上，兩片搶同一個深度，鏡頭一轉花樣就每格換一種。
+// 載入時把玻璃帶沿自己的法線往外推 0.1 公尺（塔身的橫帶本來就比牆凸 5～7 公分）。玻璃帶的頂點不跟別的部件共用；遠景模型沒有這一組，什麼都不做。
+export function liftPodiumGlass(id, groups, pos, nor, index) {
+  if (id !== 'taipei101-landmark-v1') return;
+  const moved = new Set();
+  for (const g of groups) if (g.name === 'podiumGlass') for (let i = g.start; i < g.start + g.count; i++) {
+    const v = index[i]; if (moved.has(v)) continue; moved.add(v);
+    for (let k = 0; k < 3; k++) pos[v * 3 + k] += nor[v * 3 + k] / 127 * 0.1;
+  }
+}
+
 const WHITE_WALL = '#f3f2ee', BLUE_TILE = '#2f5f9f', EAVE = '#3d6b86', PLINTH = '#d9d6cf', RIDGE = '#25497c';
 
 // k：buildings.worker 的畫圖工具（quad／box／rgb／shade 與部件代號）

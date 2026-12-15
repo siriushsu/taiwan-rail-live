@@ -2,6 +2,7 @@ import { compactHeightAt } from "../height-grid.mjs";
 import { tileWorkerPool } from "../opening-tile-workers.mjs";
 import { createOpeningFarLoads } from "../opening-far-loads.mjs";
 import { presidentialFacade } from "../presidential-facade.mjs";
+import { liftPodiumGlass } from "../landmark-fix.mjs";
 import { createModelLights } from "../model-lights.mjs";
 import { modelHours } from "../../rail-3d/environment/model-hours.js";
 import { shadeHorizon } from "../atmosphere.mjs";
@@ -954,6 +955,7 @@ const isWeekly = (part) => Array.isArray(part.nightEmissiveWeekly) && part.night
 function stationGroup(buf, lod, lm, site, parts, gm) {
   const siteId = site.id;
   const { pos, nor, index: index2 } = decodeStation(buf, lod), n = lod.vertexCount, col = new Float32Array(n * 3), vg = gm ? new Float32Array(n).fill(-1) : null, solid = [], glass = [], lit = /* @__PURE__ */ new Map(), wk = /* @__PURE__ */ new Map();
+  liftPodiumGlass(siteId, parts, pos, nor, index2);
   for (const raw of parts) {
     const part = siteId === "taipei101-landmark-v1" && isWeekly(raw) ? { ...raw, nightWeeklyHours: [12, 23] } : raw;
     const e = Array.isArray(part.nightEmissive) && part.nightEmissive.length === 3 ? part.nightEmissive : null, list = isWeekly(part) ? wk.get(part) || wk.set(part, []).get(part) : e ? lit.get(e.join(",")) || lit.set(e.join(","), []).get(e.join(",")) : part.metalness > 0.15 ? glass : solid;

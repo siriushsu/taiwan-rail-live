@@ -5,12 +5,13 @@
 // 正面朝哪：站區有預設鏡頭的照鏡頭（stationCatalog 的 bearing），其餘從圖磚給的部件位置推——站房本體背對月台；
 // 只有月台的小站（輕軌、高架）放在兩座月台外側（只有一座月台的不佈置）；附近沒有月台的（地下站出入口）四個方向輪流試，在旁邊種一棵小樹。
 // 樹不能跟地景的建物疊在一起、不能種在馬路上或鐵軌旁：站房網格外框 160 公尺內（同一格與隔壁圖磚）的建物外框、車道、地面與高架鐵軌
-// （buildings.json、roads.json、rails.json，跟 engine 同一個網址與版本）與別座站房都要避開；那幾格還沒抓到就下一格再算（抓不到的檔當成沒有東西）。
+// （buildings.json、roads.json、rails.json，跟 engine 同一個網址與版本）、列車的實體股道（跟圖磚的鐵軌是兩份線形）與別座站房都要避開；那幾格還沒抓到就下一格再算（抓不到的檔當成沒有東西）。
 import * as THREE from './engine/vendor/three.module.js';
 import * as RT from '../rail-3d/vendor/three.module.js';
 import {decorateMapStation,stationSystems,circleHitsRing,modelFootprint,MAP_PLACE} from '../rail-3d/xmas-stations.js';
 import {wornOutfits,createGlowMaterial} from '../rail-3d/xmas-outfit.js';
 import {stationCatalog} from '../rail-3d/station-catalog.js';
+import {toTM2,fromTM2} from './engine/proj/tm2.mjs';
 
 const mean = list => [list.reduce((s,c) => s + c.center[0],0) / list.length,list.reduce((s,c) => s + c.center[1],0) / list.length];
 const compass = (a,b) => (Math.atan2(a[0] - b[0],a[1] - b[1]) * 180 / Math.PI + 360) % 360;   // 從 b 看 a 的方位角（度，北 0、東 90）
@@ -27,10 +28,27 @@ function orient(tile,st) {
  if (!center && rail.length >= 2) {const [a,b] = rail;return {front:compass(a.center,b.center),center:a.center,wreath:false};}
  return center ? {front:null,center,wreath:false,small:true} : null;   // 附近沒有月台＝地下站的出入口：小樹；只有一座月台：看不出軌道在哪一側，不佈置
 }
+// 樹圍（已多留 2 公尺）離軌道中心線至少再留多少：合計 3.5 公尺，遠一點看時車身最多加寬兩倍（readability.js），半寬約 3.4 公尺也碰不到樹。
+const RAIL_GAP = 1.5;
+// 列車實際會走的地面股道（台鐵、高鐵、林鐵的實體股道，rail-3d/physical）：離 [經度,緯度] radius 公尺內的線段 [[經度,緯度],[經度,緯度]]，隧道不算。
+// 資料還沒載到回 null。
+const trackBoxes = new WeakMap();
+function tracksNear([lng,lat],radius) {
+ const g = globalThis.railIslandPhysical?.geometry;if (!g?.wayById) return null;
+ const dx = radius / (111320 * Math.cos(lat * Math.PI / 180)),dy = radius / 110540,out = [];
+ const far = (x0,y0,x1,y1) => x0 > lng + dx || x1 < lng - dx || y0 > lat + dy || y1 < lat - dy;
+ for (const w of g.wayById.values()) {
+  const c = w.coordinates;let b = trackBoxes.get(c);
+  if (!b) {b = [Infinity,Infinity,-Infinity,-Infinity];for (const [x,y] of c) {b[0] = Math.min(b[0],x);b[1] = Math.min(b[1],y);b[2] = Math.max(b[2],x);b[3] = Math.max(b[3],y);}trackBoxes.set(c,b);}
+  if (far(...b) || g.levelAt(w.id,0).kind === 'tunnel') continue;
+  for (let i = 1;i < c.length;i++) {const p = c[i - 1],q = c[i];if (!far(Math.min(p[0],q[0]),Math.min(p[1],q[1]),Math.max(p[0],q[0]),Math.max(p[1],q[1]))) out.push([p,q]);}
+ }
+ return out;
+}
 const REACH = 160;   // 樹最遠種在站房網格外框外約 130 公尺（30 公尺的樹往外 2 倍）＋樹圍
 export function createLandscapeXmas(api,{data = null} = {}) {
  const material = createGlowMaterial(THREE),built = new WeakMap(),toZup = new RT.Matrix4().makeRotationX(Math.PI / 2);
- let wornAt = -Infinity,owned = null;
+ let wornAt = -Infinity,owned = null,trackWait = null;
  // 每格圖磚要避開的東西（圖磚內公尺，跟 frame 同一個座標）：建物外框 [{ring,x0,y0,x1,y1}]，車道與鐵軌的線段 [{a,b,hw,rail,x0,y0,x1,y1}]。
  // 跟 engine 同網址與版本抓 buildings.json、roads.json、rails.json；抓的時候是 Promise，抓完換成 {b,s}；抓不到的檔當成沒有東西。
  const footprints = new Map(),T = api.TILE_M;
@@ -73,6 +91,10 @@ export function createLandscapeXmas(api,{data = null} = {}) {
    for (const o of fp.s) if (near(o)) s.push(ox || oy ? seg([o.a[0] + ox,o.a[1] + oy],[o.b[0] + ox,o.b[1] + oy],o.hw,o.rail) : o);
   }
   if (wait) return null;
+  // 列車的實體股道；開頁時可能比圖磚晚到，最多等 8 秒（載不到就只照圖磚的鐵軌）
+  const tracks = tracksNear(fromTM2(E0 + (W.x0 + W.x1) / 2,N0 + (W.y0 + W.y1) / 2),Math.hypot(W.x1 - W.x0,W.y1 - W.y0) / 2);
+  if (!tracks && performance.now() - (trackWait ??= performance.now()) < 8000) return null;
+  for (const [p,q] of tracks || []) {const a = toTM2(...p),c = toTM2(...q);s.push(seg([a[0] - E0,a[1] - N0],[c[0] - E0,c[1] - N0],0,true));}
   // 別座站房（已經載好的圖磚裡、錨點在範圍外擴 200 公尺內）：網格投影到地面的三角形
   for (const t of api.tiles.values()) if (t.state === 'ready' && t.stations) for (const o of t.stations) {
    if (o === st || !o.far) continue;const x = o.at[0] - E0,y = o.at[1] - N0;
@@ -90,10 +112,10 @@ export function createLandscapeXmas(api,{data = null} = {}) {
   if (!Number.isFinite(g.y)) return null;
   const o = orient(tile,st);if (!o) return false;
   const ob = obstacles(tile,st,frame,g.y);if (!ob) return null;
-  // 樹圍（r）碰到建物外框；花台（樹心 th×2.2/10.9 公尺內）壓到車道；樹圍離鐵軌中心線不到 1 公尺（車身半寬約 1.7，樹圍本身已多留 2 公尺）
+  // 樹圍（r）碰到建物外框；花台（樹心 th×2.2/10.9 公尺內）壓到車道；樹圍離鐵軌中心線不到 RAIL_GAP 公尺
   const blocked = (x,y,r,th) => {const pot = th * 2.2 / 10.9;
    return ob.b.some(b => b.x1 > x - r && b.x0 < x + r && b.y1 > y - r && b.y0 < y + r && circleHitsRing(b.ring,x,y,r))
-    || ob.s.some(o => {const w = o.rail ? r + 1 : o.hw + pot;return o.x1 > x - w && o.x0 < x + w && o.y1 > y - w && o.y0 < y + w && segDist(x,y,o) < w;});};
+    || ob.s.some(o => {const w = o.rail ? r + RAIL_GAP : o.hw + pot;return o.x1 > x - w && o.x0 < x + w && o.y1 > y - w && o.y0 < y + w && segDist(x,y,o) < w;});};
   // 個別站房的覆寫（MAP_PLACE，例：新竹的正面朝向）優先於從月台推的朝向；web 裡那幾項只給新地景，蓋過外層同名的。
   const fix = MAP_PLACE[st.id],web = fix?.web,want = web?.front ?? fix?.front,fronts = o.bearing != null ? [null] : want != null ? [want] : o.front != null ? [o.front] : [180,0,90,270];
   let geometry = null,report = null;
@@ -107,11 +129,13 @@ export function createLandscapeXmas(api,{data = null} = {}) {
   const mesh = new THREE.Mesh(geo,material);mesh.name = 'xmas-station';mesh.userData.report = report;mesh.visible = false;mesh.rotation.x = -Math.PI / 2;mesh.position.y = g.y;tile.group.add(mesh);
   return mesh;
  }
+ const shown = [];
  return {
+  shown,   // 這一格看得到的裝飾網格（site.js 的列車遮擋要用）
   // 每格畫之前：有買的站房補上裝飾（每座只算一次），沒買或新地景沒在用就藏起來；燈泡照 engine 的夜色亮。
   // 回傳這一格有沒有變（新掛上或開關）：鏡頭沒動時 engine 不重畫，呼叫端要請它重畫一格。
   frame(active) {
-   let changed = false;const t0 = performance.now();
+   let changed = false;const t0 = performance.now();shown.length = 0;
    const t = performance.now();if (t - wornAt > 1000) {wornAt = t;owned = wornOutfits(globalThis.railIslandOutfitItems?.())?.station || null;}
    material.userData.glow.value = .25 + (api.night || 0) * 1.6;material.userData.time.value = t / 1000;
    for (const tile of api.tiles.values()) {
@@ -122,6 +146,7 @@ export function createLandscapeXmas(api,{data = null} = {}) {
      // 一格最多花約 6 毫秒找位置，其餘下一格再做（一次進來十幾座站房不會卡一下）；地面還沒到（groundAt 不是數字）也是下一格再試
      if (want && !built.has(st) && (!changed || performance.now() - t0 < 6)) {const m = build(tile,st);if (m !== null) built.set(st,m);if (m) changed = true;}   // false＝這座不佈置
      const mesh = built.get(st);if (mesh && mesh.visible !== want) {mesh.visible = want;changed = true;}
+     if (mesh?.visible) shown.push(mesh);
     }
    }
    return changed;

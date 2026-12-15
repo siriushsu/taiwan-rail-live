@@ -703,8 +703,10 @@ export function attach(map, { opening, tilesBase, hour, date, weather, params: e
   //   樹只在列車車廂的螢幕外框裡淡化：地名是立在錨點上的看板、不寫深度，那幾個像素背後是遠處的山坡，
   //   山上樹林一定比它近——不限範圍的話，山區的宮廟、學校名會整片被樹淡掉（大樓也會淡地名，但只在大樓上、原本就這樣）。
   //   只在電腦：樹林常常鋪滿半個畫面，手機多一趟大面積混色要先在 A54 量過（中階手機負擔優先）。
+  // 站前聖誕樹（xmas-stations.mjs，自己一種材質，也不在陰影那份清單裡）：同樣只在車廂外框裡，手機也畫（一座站一個網格）；
+  //   樹後面的列車整段藏起來，不留 42%：樹比列車窄得多，透出來反而像列車從樹中間開過去。
   const occ = { on: true, gl: null, prog: null, uM: null, entries: new Map(), key: '', casters: [], drawn: 0, maskDrawn: 0,
-    trees: !coarse, treeProg: null, treeUM: null, treeGeos: new Map(), treeMeshes: new Map(), treesDrawn: 0 };
+    trees: !coarse, treeProg: null, treeUM: null, treeGeos: new Map(), treeMeshes: new Map(), treesDrawn: 0, xmasDrawn: 0 };
   const GHOST_KEEP = .42; // 跟 rail-3d 地下段列車的不透明度一致
   function occProgram(gl, perTree) {
     const sh = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(o)); return o; };
@@ -833,12 +835,12 @@ export function attach(map, { opening, tilesBase, hour, date, weather, params: e
     }
     return false;
   }
-  // 用 matrix（墨卡托 → 裁切空間）畫遮擋網格，GL 狀態由呼叫端設好。回傳畫了幾個網格。
-  function drawCasters(gl, matrix) {
+  // 用 matrix（墨卡托 → 裁切空間）畫遮擋網格（大樓，或另給一份清單），GL 狀態由呼叫端設好。回傳畫了幾個網格。
+  function drawCasters(gl, matrix, meshes = occ.casters) {
     const base = mul(matrix, sceneToMerc(api.origin).M), u = new Float32Array(16);
     gl.useProgram(occ.prog); gl.disable(gl.CULL_FACE);
     let n = 0;
-    for (const m of occ.casters) {
+    for (const m of meshes) {
       if (!m.visible || m.parent?.visible === false) continue;
       // 直接寫進 Float32 的 u：每一格都是同一個雙精度算式只捨入一次，跟先存 Float64 再抄過去的值逐位元相同，不必每個網格新配陣列
       mul(base, m.matrixWorld.elements, u);
@@ -904,7 +906,11 @@ export function attach(map, { opening, tilesBase, hour, date, weather, params: e
     gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD);
     gl.blendFunc(gl.ZERO, quiet() ? gl.ZERO : gl.ONE_MINUS_SRC_ALPHA);
     const n = drawCasters(gl, matrix);
-    occ.treesDrawn = occ.treeProg && markTrainBoxes(gl) ? (gl.stencilFunc(gl.EQUAL, TRAIN_BIT, 0xff), drawTrees(gl, matrix)) : 0;
+    const boxes = (occ.treeProg || xmas.shown.length) && markTrainBoxes(gl);
+    if (boxes) gl.stencilFunc(gl.EQUAL, TRAIN_BIT, 0xff);
+    occ.xmasDrawn = boxes && xmas.shown.length ? (gl.blendFunc(gl.ZERO, gl.ZERO), drawCasters(gl, matrix, xmas.shown)) : 0;
+    if (!quiet()) gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
+    occ.treesDrawn = boxes && occ.treeProg ? drawTrees(gl, matrix) : 0;
     gl.clearStencil(0); gl.clear(gl.STENCIL_BUFFER_BIT); gl.disable(gl.STENCIL_TEST);
     if (map.painter) map.painter.currentStencilSource = undefined;
     occ.drawn = n; return n;
@@ -1102,6 +1108,7 @@ export function attach(map, { opening, tilesBase, hour, date, weather, params: e
     setOcclusion(on) { occ.on = !!on; if (!occ.on) releaseOcclusion(); map.triggerRepaint(); }, // 前後對照與閘門用
     get occluderMeshes() { return occ.drawn; },
     get occluderTreeTiles() { return occ.treesDrawn; },   // 最近一格畫了幾格的樹當遮擋（電腦）
+    get occluderXmasMeshes() { return occ.xmasDrawn; },   // 最近一格畫了幾座站前聖誕樹當遮擋
     setTreeOcclusion(on) { occ.trees = !!on && !coarse; releaseOcclusion(); map.triggerRepaint(); }, // 前後對照用
     get undergroundMaskMeshes() { return occ.maskDrawn; },   // 地下透視那一趟最近一次借了幾個大樓網格
     get probe() { return probe; },     // 保底開頁量測的狀態（沒開是 null）

@@ -207,7 +207,8 @@ const widths = [360, 375, 414, 768];
 // 12/14：v1214a 機捷中途站看板 tymcdepart1214、高鐵跑段曲線 thsrcurve1214、延伸收聽 podcast1214 再加 3 條。
 // 12/14：v1214b /day/ v9 每家一首曲子 daysong1214 再加 1 條。
 // 12/15：v1215a 誤點車點數 ×2＋誤點救援章 laterescue1215 再加 1 條。
-const expectedHistoryCount = 700;
+// 12/16：v1216a 新地景三處畫面修正 xmasview1216 再加 1 條。
+const expectedHistoryCount = 701;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

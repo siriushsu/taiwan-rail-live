@@ -208,13 +208,24 @@ export function createGlowMaterial(T = THREE) {
  };
  m.customProgramCacheKey = () => 'xmas-glow';return m;
 }
+// 地圖列車裝飾的材質：跟車體同一個做法（map3d.js 的 trainClipMatrix），投影在 CPU 用雙精度先合成。
+// 地圖場景的原點在 [121,24]，北部、南部的車離原點約十萬公尺，GPU 單精度算出來的頂點與螢幕微分法線會差將近一公分，拉近就變成雜點與缺角。
+// 這裡把合成好的投影放進每個物件一定會上傳的 modelViewMatrix（所有列車共用一份材質，自訂 uniform 不會每節重傳）；
+// 法線改用幾何裡算好的面法線（normalMatrix 在改寫之前就算好了），視線方向固定從上方看。
+function createMapOutfitMaterial() {
+ const m = createGlowMaterial(),compile = m.onBeforeCompile;m.flatShading = false;
+ m.onBeforeCompile = s => {compile(s);s.vertexShader = s.vertexShader.replace('#include <project_vertex>','vec4 mvPosition = modelViewMatrix*vec4(transformed,1.0);\ngl_Position = mvPosition;').replace('vViewPosition = - mvPosition.xyz;','vViewPosition = vec3(0.0,0.0,1.0);');};
+ m.customProgramCacheKey = () => 'xmas-glow-map';
+ m.onBeforeRender = (_renderer,_scene,camera,_geometry,mesh) => mesh.modelViewMatrix.premultiply(camera.projectionMatrix);
+ return m;
+}
 export function createMapOutfit() {
- const cache = new Map(),material = createGlowMaterial();
+ const cache = new Map(),material = createMapOutfitMaterial();
  function geometryFor(key,geometry,scale,offset,sign) {
   let g = cache.get(key);if (g) return g;
   const k = createOutfitKit(),root = new THREE.Group();
   mapEnd(k,root,probeVertices(geometry.getAttribute('position'),offset,scale,sign));
-  g = mergeOutfit(root,sign);k.dispose();cache.set(key,g);return g;
+  g = mergeOutfit(root,sign);g.computeVertexNormals();k.dispose();cache.set(key,g);return g;   // 非索引幾何：一面一個法線，跟原本的 flatShading 同一種稜角
  }
  return {
   material,
