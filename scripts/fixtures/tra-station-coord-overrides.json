@@ -1,0 +1,20 @@
+{
+  "note": "台鐵站座標修正清單：TDX 官方站點座標（data/tra_station_info.json）離實際月台太遠、會讓實體股道的停車點落在月台外的站。清單裡的站，fetch_tra.py 不拿 TDX 值覆寫 data/tra.json、build_physical_routes.mjs 改用這裡的座標找停車點，relocate_physical_station_stops.mjs 把已出貨派車表在該站的停車點／通過切點搬回月台。每筆都要寫出處（OSM 停車點 id 與月台），座標必須等於 data/tra.json 該站的值。",
+  "stations": [
+    {
+      "name": "汐科",
+      "lat": 25.06288,
+      "lon": 121.649372,
+      "maxGapM": 60,
+      "since": "2026-12-15",
+      "reason": "issue #137：TDX 座標 25.06406,121.65233（地址大同路二段 182 號）在月台東北約 326 m，實體股道建置在 300 m 內找不到停車點，退路挑到月台東端外的正線節點，停汐科的車全部停在月台外 270～310 m。",
+      "evidence": {
+        "osmStopNodes": ["289132000", "2046001385", "2046001420"],
+        "osmStopWays": { "289132000": "194089093 縱貫線中正線", "2046001385": "194089092 縱貫線西正線", "2046001420": "395582819 縱貫線東正線" },
+        "platform": "data/tra_platforms.json stations.汐科 [[25.06268,121.64786],[25.06338,121.65113]]（OSM 月台兩端）",
+        "coordinate": "data/tra.json 汐科 25.06288,121.649372＝三個 OSM railway=stop 節點附近、月台中段（docs/tra-overlap-rootcause-0914.md §9.10）"
+      },
+      "supersedes": { "data/tra_station_info.json": [25.06406, 121.65233] }
+    }
+  ]
+}

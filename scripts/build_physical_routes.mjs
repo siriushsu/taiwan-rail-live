@@ -8,6 +8,8 @@ const data=read('.cache/physical-tracks/network-with-stations.json');let graph=m
 const normalize=n=>String(n).replaceAll('臺','台').replace(/\s*[（(].*?[）)]/g,'').replace(/-環島$/,'').trim();
 const stations={},pairs=new Map(),systems={tra_sched:['tra','tra_schedule'],thsr_sched:['thsr_track','thsr_schedule_dense'],afr_sched:['afr','afr_schedule_dense']};
 const official={};for(const st of Object.values(read('data/tra_station_info.json'))){const key=normalize(st.name);if(!official[key]||st.name.length<official[key].name.length)official[key]=st;}
+// 站座標修正清單（TDX 座標離月台太遠、300 m 內找不到停車點的站，issue #137 汐科）：改用清單座標。
+for(const st of read('scripts/fixtures/tra-station-coord-overrides.json').stations){const key=normalize(st.name);official[key]={...official[key],lat:st.lat,lon:st.lon};}
 for(const [sys,[file,schedule]]of Object.entries(systems)){
  for(const ln of read('data/'+file+'.json').lines)for(const st of ln.stations){const key=sys+':'+normalize(st.name);stations[key]={...st,...(sys==='tra_sched'?official[normalize(st.name)]:{}),key,system:sys};}
  for(const tr of read('data/'+schedule+'.json').trains)for(let i=1;i<tr.stops.length;i++){

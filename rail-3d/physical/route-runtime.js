@@ -38,5 +38,8 @@ export function createRouteRuntime(pack,profiles){
   const result={id:'physical:'+key,systemId:system,routeId:'physical',coordinates,color,loop:path.closed,physical:true,path,offsets,elevation,level,nodeIds,edges,prefixLength};routes.set(key,result);if(routes.size>128)routes.delete(routes.keys().next().value);return result;
  }
  const drawings=new Map();function drawingWays(system,color){const key=system+':'+color;if(!drawings.has(key))drawings.set(key,ways.filter(w=>w.system===system).map(w=>({id:'physical-way:'+w.id,systemId:system,routeId:w.id,physical:true,coordinates:w.coordinates,color,elevation:(s,mode)=>atHeight(w.id,s,mode),level:s=>levelAt(w.id,s)})));return drawings.get(key);}
- return {unfold,route,drawingWays,atHeight,levelAt,wayById,joinable};
+ // 同系統、在停車節點、沿同一條邊原路倒回：之字形折返（plan-binding.js 的林鐵接力用；普通道岔與跨股接縫都不算）。
+ function stationReversal(a,b){const A=pack.paths[a],B=pack.paths[b];if(!A||!B||A.system!==B.system||A.to!==B.from||pack.nodeTags?.[A.to]?.railway!=='stop')return false;
+  const x=edgeAt(A,true),y=edgeAt(B,false);return x.from===y.to&&x.to===y.from&&x.edgeId===y.edgeId;}
+ return {unfold,route,drawingWays,atHeight,levelAt,wayById,joinable,stationReversal};
 }

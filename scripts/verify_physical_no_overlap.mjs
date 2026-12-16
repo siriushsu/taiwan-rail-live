@@ -323,12 +323,18 @@ ok('G8 正向對照:關掉防追撞,同向在途互穿必須明顯變多', contr
 // 每條各有對照組：把受測的那一道防線換成改動前的行為，必須量到互穿，證明情境真的走到那條路徑。量測期間 T 移出名冊。
 //   G10 防線 blockDwellOnLine：前車停在那裡是主線上的實體障礙，不能照規則 (1) 放行。陌生站放在實體路徑 45% 處往左 20 m。
 //   G11 防線 blockSep3d：同一段 2D 車距不等於立體車距（L 在 2D 停在示意線的投影點、立體停在實體路徑的投影點）。陌生站
-//       挑全網「示意線比例比實體比例前面最多」的一點（投影離示意線 50 m 內），F 照真實通過車帶著這一站（通過），兩班都用
-//       自強 3000 編組（245.7 m）：2D 車距守在標準 400 m 時，立體車距短到不夠兩個半車長。
+//       放在實體路徑一半處，示意線上的位置由測試往前挪 G11_SHIFT_M（只在綁這兩班複製車時把這一站登記在示意線的站列上，綁完
+//       就拿掉，產品資料與程式不動），F 照真實通過車帶著這一站（通過），兩班都用自強 3000 編組（245.7 m）。
+//       2026-12-15 以前是挑全網「示意線比例比實體比例前面最多」的一點，那一點（南港→汐科 247 m）其實是汐科停車點放錯造成的，
+//       修好後全網最多 111 m，對照組也撞不到（issue #137），所以位移改由測試自己造，不再靠資料剛好有錯。
 //   G12 防線 gapParked／formation clearance：在 L/F 中間插入 2D 較近、但實體走另一股的 M。M 會清掉普通
 //       parked，gapParked 必須仍把 L 留給 F 做實體股道檢查；L 離開陌生站後的 first bite 另要以兩列真實編組半長和起咬。
+// 位移量：2D 車距守在標準 400 m 時，立體車心距＝400－位移；兩個半車長共 245.7 m，所以位移要大於 154.3 m 對照組才會撞。
+// 取 250 m：立體車心距剩 150 m，對照組穩定共用約 96 m 車身，大小也跟舊樣本（247 m）同一級。
+const G11_SHIFT_M = 250;
 await page.evaluate(() => {
-  window.__pinch = ({ T, I, U, f, fPass, carName, guard, fake, alsoGuard, alsoFake }) => {
+  // shiftM：陌生站在示意線上的位置比實體比例 f 往前多少公尺（不給就照產品投影）。
+  window.__pinch = ({ T, I, U, f, fPass, carName, guard, fake, alsoGuard, alsoFake, shiftM }) => {
     const P = railIslandPhysical, s0 = T.stops, K = I + 1, run = s0[K].arrSec - s0[I].depSec;
     const uArr = Math.round(s0[I].depSec + run * f + 30), st = { name: '派車表沒有的測試停靠站', lat: U[1], lon: U[0] };
     const mk = (train, stops) => ({ ...T, train, stops, ...(carName && { carName }) });
@@ -337,7 +343,16 @@ await page.evaluate(() => {
     const fs = s0.map(x => ({ ...x, arrSec: x.arrSec + 75, depSec: x.depSec + 75 }));
     if (fPass) { const tp = Math.round(fs[I].depSec + run * f); fs.splice(K, 0, { ...st, arrSec: tp, depSec: tp, stop: false }); }
     const F = mk('TEST-C2-F', fs);
-    assignSchedShapePathsFor([L, F], state.trackLines.filter(l => l.sys === 'tra_sched'));
+    const bind = () => assignSchedShapePathsFor([L, F], state.trackLines.filter(l => l.sys === 'tra_sched'));
+    if (shiftM == null) bind();
+    else {
+      const { segLn, dA, dB } = s0[I], pathM = P.geometry.unfold(String(P.record(T).plan.pathIds[I])).path.length;
+      const reg = { name: st.name, d: dA + (dB - dA) * (f + shiftM / pathM) };
+      segLn.stations.push(reg);
+      try { bind(); } finally { segLn.stations.splice(segLn.stations.indexOf(reg), 1); }
+      if (![L, F].every(x => x.stops[I].segLn === segLn && x.stops[I].dB === reg.d && x.stops[K].segLn === segLn && x.stops[K].dA === reg.d))
+        return { error: '人工位移沒有套到合成車的示意線位置' };
+    }
     const rl = P.has(L) && P.record(L), rf = P.has(F) && P.record(F);
     if (!rl || !rf || !rl.cuts?.[I]?.some(x => x.k === K) || (fPass && !rf.stopIndexes))
       return { error: `合成車沒綁上實體股道或沒在陌生站切開（L=${!!rl} F=${!!rf}）` };
@@ -389,29 +404,22 @@ const g10 = await page.evaluate(() => {
   return { error: '找不到合用的站間' };
 });
 ok('G10 派車表沒有的中途停靠站：前車停在主線上時後車在後面等，不開進它的車身', pinchOk(g10), pinchMsg(g10));
-const g11 = await page.evaluate(() => {
+const g11 = await page.evaluate(shiftM => {
   const P = railIslandPhysical;
-  let c = null;
   for (const tr of state.trains) {
     if (tr.sys !== 'tra_sched' || tr.loop || tr.stops._prevNight || !P.has(tr) || P.record(tr).stopIndexes) continue;
-    const s = tr.stops, r = P.record(tr);
+    const s = tr.stops, r = P.record(tr), f = .5;
     for (let i = 1; i + 1 < s.length; i++) {
       const a = s[i], b = s[i + 1];
       if (a.stop === false || b.stop === false || b.arrSec - a.depSec < 300 || a.depSec - a.arrSec > 40 || a.depSec < 36000 || a.depSec > 72000 || !a.segLn || a.bridgeTo) continue;
       const path = P.geometry.unfold(String(r.plan.pathIds[i])).path;
       if (path.length < 3000) continue;
-      for (let k = 5; k <= 15; k++) {
-        const f = k / 20, q = path.at(path.length * f).coordinate, pr = projectOntoShape(a.segLn, q[1], q[0]);
-        if (pr.d == null || pr.perpKm > .05) continue;
-        const mis = ((pr.d - a.dA) / (a.dB - a.dA) - f) * path.length;
-        if (!c || mis > c.mis) c = { tr, i, f, U: q, mis };
-      }
+      const res = __pinch({ T: tr, I: i, U: path.at(path.length * f).coordinate, f, fPass: true, carName: '自強(3000)', guard: 'blockSep3d', fake: () => Infinity, shiftM });
+      return { ...res, note: `實體 ${Math.round(f * 100)}% 處（示意線位置由測試往前挪 ${shiftM} m，編組 ${res.lenM} m）` };
     }
   }
-  if (!c) return { error: '找不到合用的站間' };
-  const res = __pinch({ T: c.tr, I: c.i, U: c.U, f: c.f, fPass: true, carName: '自強(3000)', guard: 'blockSep3d', fake: () => Infinity });
-  return { ...res, note: `實體 ${Math.round(c.f * 100)}% 處（示意線比例前面 ${Math.round(c.mis)} m，編組 ${res.lenM} m）` };
-});
+  return { error: '找不到合用的站間' };
+}, G11_SHIFT_M);
 ok('G11 派車表沒有的中途停靠站那一段：2D 車距縮水時照立體車距擋，後車不開進前車車身', pinchOk(g11) && g11.lenM > 240, pinchMsg(g11));
 
 // 三車專用情境：L 停在合併段的陌生站，M 在 2D 上排在 L/F 之間、卻走另一條實體 path，F 則與 L 同股。

@@ -354,6 +354,10 @@ def main():
     if os.path.exists(info_path):
         info = json.load(open(info_path))
         info_by_norm = {_norm(k): v for k, v in info.items()}
+        # 站座標修正清單裡的站（TDX 座標離月台太遠，issue #137 汐科）改用清單座標，不拿 TDX 值覆寫。
+        fixes = json.load(open("scripts/fixtures/tra-station-coord-overrides.json"))["stations"]
+        for fx in fixes:
+            info_by_norm[_norm(fx["name"])] = {**info_by_norm.get(_norm(fx["name"]), {}), "lat": fx["lat"], "lon": fx["lon"]}
         overridden = 0
         for ln in lines_out:
             for st in ln["stations"]:

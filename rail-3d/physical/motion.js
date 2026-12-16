@@ -8,7 +8,7 @@ import {formationFor} from '../integration/formations.js';
 import {createAfrTiming,createAfrTimetablePolicy} from './afr-timing.js';
 export {physicalTrainKey,physicalStopSignature};
 export function createPhysicalMotion(pack,profiles,dispatch,{requireSignature=true}={}){
- const geometry=createRouteRuntime(pack,profiles),cache=new WeakMap(),bind=createPlanBinding(dispatch,{canJoin:geometry.joinable}),sidings=createOvertakeSidings(pack,dispatch,geometry),pending=new Set(),afrPolicy=createAfrTimetablePolicy(dispatch,pack);
+ const geometry=createRouteRuntime(pack,profiles),cache=new WeakMap(),bind=createPlanBinding(dispatch,{canJoin:geometry.joinable,canReverse:geometry.stationReversal}),sidings=createOvertakeSidings(pack,dispatch,geometry),pending=new Set(),afrPolicy=createAfrTimetablePolicy(dispatch,pack);
  // 別班在某站的進出路徑（節點與邊資源）。用它自己的紀錄——它若在別站也待避改道，要算改過的；
  // 互相引用時正在算的那班退回綁定原樣，不遞迴。
  function routeAt(T,name){

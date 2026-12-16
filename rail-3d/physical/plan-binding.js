@@ -1,4 +1,5 @@
 import {stationKey} from './timing.js';
+import {AFR_TURNBACKS} from './turnbacks.js';
 export const physicalTrainKey=tr=>[tr.sys||tr.system,tr.train,tr.stops[0].depSec,tr.stops.at(-1).arrSec].join(':');
 export const physicalStopSignature=tr=>JSON.stringify(tr.stops.map(s=>[stationKey(tr.sys||tr.system,s.name),s.arrSec,s.depSec]));
 const validTimes=tr=>tr.stops.every((s,i)=>Number.isFinite(s.arrSec)&&Number.isFinite(s.depSec)&&s.depSec>=s.arrSec&&(!i||s.arrSec>=tr.stops[i-1].depSec));
@@ -25,8 +26,8 @@ const sameStopPattern=(plan,tr)=>JSON.parse(plan.stopSignature).every((s,i,a)=>!
 // 寫死的時刻——不借路徑的話一年裡只有恰好對上那兩天綁得到,其餘日子整班退回示意線形)。
 const TEMPLATE_SYSTEMS=['tra_sched','thsr_sched','afr_sched'];
 // canJoin(前一段路徑,下一段路徑)＝兩段在共用節點接不接得上（route-runtime.joinable）。給了才允許多班接力借路徑（見 bind 末段）；
-// 離線修補腳本不給，行為不變。
-export function createPlanBinding(dispatch,{canJoin}={}){
+// 離線修補腳本不給，行為不變。canReverse(前一段,下一段)＝兩段在同一停車股道折返（route-runtime.stationReversal），只給林鐵用（見 bind 末段）。
+export function createPlanBinding(dispatch,{canJoin,canReverse}={}){
  const templates=new Map(),startsAt=new Map(),byTrain=new Map(),known=new Map();
  // 派車表沒有的台鐵中途站（2026-10 起的平鎮臨時站 1105）綁定時當作不存在：通過站直接略過，停靠站把前後兩段
  // 併回原本那一段——車走派車表原本的股道，停在那一站投影到那一段路徑上的點（motion.js 的 cuts）。回傳的 stops 是綁定實際用的站序（原班表的站物件），
@@ -80,12 +81,17 @@ export function createPlanBinding(dispatch,{canJoin}={}){
   // 只取最長切片會拿站站停的區間車股道給通過的專車（6669 樹林→嘉義曾借 2173，中途 58 站有 55 站型態不符＝一路切進月台線）。
   // 只有呼叫端給了 canJoin 才接（前端 motion.js）；離線修補腳本不給，照舊回 null 退示意線形。
   if(!canJoin)return null;
+  // 林鐵本線接沼平線、祝山線在阿里山要站內折返，官方沒有一班跑完（issue #138）：普通接力接不上，才准在之字形折返站（AFR_TURNBACKS）同股折返接下一截；
+  // 折返點由 motion.js 的 isScheduledTurnback 依同一個條件認出來翻車頭。
+  return chain(tr,sys,names,false)||(sys==='afr_sched'&&canReverse?chain(tr,sys,names,true):null);
+ };
+ const chain=(tr,sys,names,turn)=>{
   if(!startsAt.has(sys)){const m=new Map();for(const t of [...templates.get(sys)].sort((a,b)=>a.key<b.key?-1:a.key>b.key?1:0))for(let j=0;j<t.stops.length-1;j++)(m.get(t.stops[j][0])||m.set(t.stops[j][0],[]).get(t.stops[j][0])).push([t,j]);startsAt.set(sys,m);}
   const N=names.length,tStop=(t,j)=>j===0||j===t.stops.length-1||t.stops[j][2]>t.stops[j][1],off=(i,t,j)=>i>0&&i<N-1&&(tr.stops[i].stop!==false)!==tStop(t,j)?1:0;
   // dp[i]：以「進第 i 站的那段路徑」為鍵，記到這裡為止最好的（不符數、截數）與回溯用的來源。
   const dp=names.map(()=>new Map());dp[0].set(null,{cost:0,pieces:0});
   for(let p=0;p<N-1;p++)for(const [last,v] of dp[p])for(const [t,j] of startsAt.get(sys).get(names[p])||[]){
-   const ids=t.plan.pathIds;if(last!==null&&!canJoin(last,ids[j]))continue;
+   const ids=t.plan.pathIds;if(last!==null&&!canJoin(last,ids[j])&&!(turn&&AFR_TURNBACKS.has(tr.stops[p].name)&&canReverse(last,ids[j])))continue;
    let cost=v.cost+off(p,t,j);
    for(let n=1;p+n<N&&j+n<t.stops.length&&t.stops[j+n][0]===names[p+n];n++){
     cost+=off(p+n,t,j+n);const cur=dp[p+n].get(ids[j+n-1]);

@@ -211,7 +211,8 @@ const widths = [360, 375, 414, 768];
 // 12/16：v1216b 隱私權政策補搭乘紀錄 rides1216 再加 1 條。
 // 12/16：v1216c 月台等車先開錄 crowdwait1216 再加 1 條。
 // 12/17：v1217a 隱私權政策補搭乘紀錄列出校正懸賞 ridesbounty1217 再加 1 條。
-const expectedHistoryCount = 704;
+// 12/17：v1217b 汐科停車點 xike1217、自製林鐵支線 afrbranch1217 再加 2 條。
+const expectedHistoryCount = 706;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

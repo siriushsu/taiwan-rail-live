@@ -1098,9 +1098,9 @@
   },
   "汐止|汐科": {
    "tracks": 2,
-   "parallelFrac": 0.887,
-   "lengthM": 948,
-   "maxPathM": 967.094,
+   "parallelFrac": 0.915,
+   "lengthM": 1261,
+   "maxPathM": 1254.133,
    "refs": [
     "縱貫線"
    ]
@@ -1463,9 +1463,9 @@
   },
   "南港|汐科": {
    "tracks": 2,
-   "parallelFrac": 0.777,
-   "lengthM": 5128,
-   "maxPathM": 5102.971,
+   "parallelFrac": 0.797,
+   "lengthM": 4809,
+   "maxPathM": 4773.866,
    "refs": [
     "縱貫線"
    ]

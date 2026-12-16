@@ -278,7 +278,7 @@
    "effectiveDateField": null,
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "1ebe60500e91b363cb2f28b69544a999"
+   "checksum": "b00c5838d56c43bdef4e52bff363ea25"
   },
   "data/tra_pass_obs.json": {
    "sourceDescription": "TDX api/historical/v2 Historical/Rail/TRA/LiveTrainDelay",
@@ -305,7 +305,7 @@
    "effectiveDateField": null,
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "20294e5dfbdd0c4bf40141e04904fe7d"
+   "checksum": "a20ca71584763897f396815a16cab1ad"
   },
   "data/tra_schedule_dense.json": {
    "sourceDescription": "時刻表來源：https://ods.railway.gov.tw/tra-ods-web/ods/download/dataResource/railway_schedule/JSON/list 清單頁，抓取今天(2026-12-10)起連續 14 天中實際發佈得到的 14 天（2026-12-10…2026-12-2",
@@ -350,7 +350,7 @@
    "effectiveDateField": null,
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "d4ded6d0174501dd7ffe9eb9c5e722d7"
+   "checksum": "edfcf53ee0f3fcaa368d15409fe64701"
   },
   "data/track_lines.geojson": {
    "sourceDescription": "由 data/{tra,thsr_track,afr,trtc,tymc,ntdlrt,ntalrt,sanying,krtc,tmrt}.json 的 lines[].shape 與 lines[].stations 轉成 GeoJSON([lon,lat],小數 6 位),scripts/build_track_g",
