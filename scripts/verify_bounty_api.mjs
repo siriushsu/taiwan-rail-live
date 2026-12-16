@@ -609,6 +609,67 @@ INSERT INTO bounty_claims (id,actor,seg_key,train_kind,dir,kind,slot,points_lock
   }
 }
 
+// ── IR 組：GET /api/bounty-me?rides=1（App 護照的搭乘紀錄）──────────────────────────────────────────
+// 樣本用真的里程表與真的班表：台鐵 141（竹南→臺中，山線里程遞增）、反向與跨線、高鐵，各一趟。期望值手寫，不呼叫實作。
+{
+  const { bountyMe } = _bounty;
+  const units = JSON.parse(readFileSync(new URL('../data/bounty_units.json', import.meta.url), 'utf8'));
+  const W = JSON.parse(readFileSync(new URL('../data/tra_widget_schedule.json', import.meta.url), 'utf8'));
+  const at = (ln, name) => Math.round(units.lines[ln].stations.find(s => s.name === name).d * 1000);
+  const pts = (d0, t0, d1, t1) => JSON.stringify([[d0, t0], [(d0 + d1) / 2, (t0 + t1) / 2], [d1, t1]].map(([d, t]) => ({ d: Math.round(d), t: Math.round(t), v: 20, acc: 8 })));
+  // 上面共用的 ASSETS 替身對班表檔也回規則檔；這一組要讀真的班表，照網址給檔。
+  const FILES = { fetch: async r => new Response(readFileSync(new URL('..' + new URL(r.url).pathname, import.meta.url), 'utf8')) };
+  let n = 0;
+  const row = (no, ln, payload, { sys = 'tra_sched', day = '2026-12-01', verdict = 'ok', q = null } = {}) =>
+    `('r${n++}','device-ride','${sys}','${ln}','${no}',0,'${day}','${payload}','[]',1,'${verdict}',2,${q ? `'${q}'` : 'NULL'},NULL)`;
+  const ask = async (rows, qs = '&rides=1') => body(await bountyMe(req('/api/bounty-me?actor=device-ride' + qs), ENV(openTestDb(`
+    INSERT INTO bounty_points (actor,uid,points,merged_into,updated_at) VALUES ('device-ride',NULL,7,NULL,1700000000000);
+    INSERT INTO bounty_samples (id,actor,sys,ln_id,train_no,dir,trip_date,payload,segs,submitted_at,verdict,verdict_at,quality_code,reject_code) VALUES
+    ${rows.join(',\n')};`).DELAY_DB, { ASSETS: FILES })));
+  const S = '山線', N = '縱貫線北段', zn = at('tra_sched|' + S, '竹南'), tc = at('tra_sched|' + S, '臺中');
+  const line = r => r && `${r.trainNo} ${r.from}→${r.to}`;
+  const tr141 = W.trains.find(t => t[0] === '141');
+  ok('IR0 [前提] 141 次在班表檔裡，竹南、臺中都停', !!tr141 && ['竹南', '臺中'].every(x => tr141[2].some(s => s[3] !== 0 && W.stations[s[0]][0] === x)), tr141 && tr141[1]);
+
+  const b0 = await ask([row('141', S, pts(zn, 68220, tc, 71400))], '');
+  ok('IR1 沒帶 rides=1：回應沒有 rides（舊 App 與網頁不多讀一次）', !('rides' in b0), Object.keys(b0).join());
+
+  // 同一趟三批、第二批還沒判定、第三批資料不能用：合成一趟。
+  const mid = (zn + tc) / 2;
+  const b1 = await ask([row('141', S, pts(zn - 0, 68220, zn + 9000, 68820)), row('141', S, pts(zn + 9000, 68880, mid, 69900), { verdict: 'pending' }),
+    row('141', S, pts(mid, 69960, tc + 200, 71400), { verdict: 'unusable', q: 'too_short' })]);
+  const r1 = b1.rides && b1.rides[0];
+  ok('IR2 三批合成一趟：141 次 竹南→臺中', b1.rides.length === 1 && line(r1) === '141 竹南→臺中' && r1.id === 'tra_sched|141|2026-12-01', JSON.stringify(b1.rides));
+  ok('IR2b 車種、公里（站到站 67.9）、開始時刻（12/1 18:57 台北）', r1.kind === tr141[1] && r1.km === 67.9 && r1.at === Date.parse('2026-12-01T18:57:00+08:00'), JSON.stringify(r1));
+
+  // 兩站中間才開錄、中間就停錄：上車站是剛過的停靠站，下車站是前面的下一個停靠站（不是沿途沒停的小站）。
+  const stopsOn = tr141[2].filter(s => s[3] !== 0).map(s => W.stations[s[0]][0]).filter(x => units.lines['tra_sched|' + S].stations.some(s => s.name === x));
+  const [A, B, C] = stopsOn.slice(0, 3), m = x => at('tra_sched|' + S, x);
+  const b2 = await ask([row('141', S, pts(m(A) + 3000, 69000, m(C) - 3000, 70000))]);
+  ok(`IR3 站間開錄、站間停錄：${A}→${C}（${B} 在中間）`, line(b2.rides[0]) === `141 ${A}→${C}`, JSON.stringify(b2.rides));
+
+  // 反向（里程遞減）與跨線：往北的同線道車次，從山線的一站開到縱貫線北段。
+  const north = W.trains.find(t => { const names = t[2].filter(s => s[3] !== 0).map(s => W.stations[s[0]][0]); const i = names.indexOf('苗栗'), j = names.indexOf('新竹'); return i >= 0 && j > i && names.includes('竹南') && t[1] === '自強'; });
+  ok('IR4 [前提] 找得到苗栗、竹南、新竹都停的北上自強', !!north, north && north[0]);
+  const b3 = await ask([row(north[0], S, pts(m('苗栗') + 100, 30000, 50, 30800)), row(north[0], N, pts(at('tra_sched|' + N, '竹南') - 20, 30860, at('tra_sched|' + N, '新竹') + 120, 31700))]);
+  const km = Math.round((m('苗栗') + at('tra_sched|' + N, '竹南') - at('tra_sched|' + N, '新竹')) / 100) / 10;
+  ok('IR4b 里程遞減、跨兩條線合成一趟：苗栗→新竹', b3.rides.length === 1 && line(b3.rides[0]) === `${north[0]} 苗栗→新竹` && Math.abs(b3.rides[0].km - km) <= 0.2, JSON.stringify(b3.rides) + ' km≈' + km);
+
+  const T = 'thsr_sched|THSR', b4 = await ask([row('0108', 'THSR', pts(at(T, '台中') - 10, 31140, at(T, '台北') + 30, 34140), { sys: 'thsr_sched' })]);
+  ok('IR5 高鐵：0108 台中→台北（站名照高鐵寫法）', line(b4.rides[0]) === '0108 台中→台北' && b4.rides[0].kind === '高鐵', JSON.stringify(b4.rides));
+
+  // 跨午夜：23:50 到 00:20，秒數會變小。
+  const b5 = await ask([row('141', S, pts(zn, 85800, zn + 9000, 86390)), row('141', S, pts(zn + 9000, 10, tc, 1800))]);
+  ok('IR6 跨午夜照時間先後接：竹南→臺中', b5.rides.length === 1 && line(b5.rides[0]) === '141 竹南→臺中' && b5.rides[0].at === Date.parse('2026-12-01T23:50:00+08:00'), JSON.stringify(b5.rides));
+
+  const b6 = await ask([row('141', S, pts(zn - 20, 68000, zn + 30, 68200)), row('141', S, pts(zn, 68220, tc, 71400), { day: '2026-12-02', verdict: 'suspect' }),
+    row('141', S, pts(zn, 68220, tc, 71400), { day: '2026-12-03', verdict: 'unusable', q: 'unknown_train' }), row('141', S, '[]', { day: '2026-12-04' })]);
+  ok('IR7 只在月台錄停站、被判可疑、認不出是哪班車、空批次：都不列', Array.isArray(b6.rides) && b6.rides.length === 0, JSON.stringify(b6.rides));
+
+  const b7 = await ask([row('141', S, pts(zn, 68220, tc, 71400), { day: '2026-11-03' }), row('9998', S, pts(m('豐原') + 10, 40000, zn + 10, 43000), { day: '2026-12-05' })]);
+  ok('IR8 新到舊；班表查不到的車次照沿線車站認（豐原→竹南、車種留白）', b7.rides.map(line).join() === '9998 豐原→竹南,141 竹南→臺中' && b7.rides[0].kind === '', JSON.stringify(b7.rides));
+}
+
 // ── J 組：POST /api/bounty-merge ──────────────────────────────────────────
 {
   const { bountyMerge } = _bounty;

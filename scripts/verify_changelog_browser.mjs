@@ -209,7 +209,9 @@ const widths = [360, 375, 414, 768];
 // 12/15：v1215a 誤點車點數 ×2＋誤點救援章 laterescue1215 再加 1 條。
 // 12/16：v1216a 新地景三處畫面修正 xmasview1216 再加 1 條。
 // 12/16：v1216b 隱私權政策補搭乘紀錄 rides1216 再加 1 條。
-const expectedHistoryCount = 702;
+// 12/16：v1216c 月台等車先開錄 crowdwait1216 再加 1 條。
+// 12/17：v1217a 隱私權政策補搭乘紀錄列出校正懸賞 ridesbounty1217 再加 1 條。
+const expectedHistoryCount = 704;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

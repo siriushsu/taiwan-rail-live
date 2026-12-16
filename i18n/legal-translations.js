@@ -678,3 +678,12 @@ Object.assign(window.RAIL_I18N_LEGAL_MESSAGES.ja, {
   "生效日期：2026 年 12 月 16 日（前版：2026 年 12 月 12 日）": "施行日：2026年12月16日（前版：2026年12月12日）",
   "App 的「搭乘紀錄」（按「我上車了」搭完一趟時記下的日期與上車時間、車次、車種、上下車站與公里）只保存在目前裝置，不會上傳到軌島，也不會同步到帳號。你可以在護照裡逐筆刪除或全部清除；在 App 刪除軌島帳號或移除 App 時也會一併刪除。如果你開啟了手機系統的備份（例如 iCloud 或 Google 備份），這份紀錄可能包含在你自己的備份裡。": "アプリの「乗車記録」（「乗車する」を押して乗り終えたときに残る日付と乗車時刻、列車番号、種別、乗車駅と降車駅、距離）は、現在の端末にだけ保存されます。軌島に送信されることはなく、アカウントにも同期されません。「パスポート」で 1 件ずつ削除することも、すべて消去することもできます。アプリ内で軌島アカウントを削除したとき、またはアプリを削除したときにも消去されます。スマートフォンのシステムバックアップ（iCloud や Google のバックアップなど）を使っている場合、この記録がご自身のバックアップに含まれることがあります。",
 });
+// 2026-12-17 隱私權政策補 App 的搭乘紀錄也列出錄過的校正懸賞（四、保存與刪除）。
+Object.assign(window.RAIL_I18N_LEGAL_MESSAGES.en, {
+  "生效日期：2026 年 12 月 17 日（前版：2026 年 12 月 16 日）": "Effective December 17, 2026 (previous version: December 16, 2026)",
+  "App 的「搭乘紀錄」也會列出你錄過的校正懸賞（下一版 App 起）：每一趟的日期與開始時間、車次、車種、上下車站與公里，由軌島伺服器用你已經上傳的校正旅程資料算出來，傳回你的手機，並在手機上留一份，沒有網路時也看得到；不會為此多蒐集資料。在「搭乘紀錄」刪除這類趟次，只會從這支手機的清單拿掉，伺服器上的校正旅程資料不受影響；刪除帳號時會一併刪除。": "The app’s “Rides taken” list will also include the calibration bounties you have recorded (from the next app version). For each trip, Rail Island’s server works out the date and start time, train number, train type, boarding and alighting stations and distance from the calibration trip data you have already uploaded, sends them back to your phone, and the app keeps a copy there so you can see the list offline. No additional data is collected for this. Deleting one of these trips in “Rides taken” only removes it from the list on this phone; the calibration trip data on the server is not affected and is deleted when you delete your account.",
+});
+Object.assign(window.RAIL_I18N_LEGAL_MESSAGES.ja, {
+  "生效日期：2026 年 12 月 17 日（前版：2026 年 12 月 16 日）": "施行日：2026年12月17日（前版：2026年12月16日）",
+  "App 的「搭乘紀錄」也會列出你錄過的校正懸賞（下一版 App 起）：每一趟的日期與開始時間、車次、車種、上下車站與公里，由軌島伺服器用你已經上傳的校正旅程資料算出來，傳回你的手機，並在手機上留一份，沒有網路時也看得到；不會為此多蒐集資料。在「搭乘紀錄」刪除這類趟次，只會從這支手機的清單拿掉，伺服器上的校正旅程資料不受影響；刪除帳號時會一併刪除。": "アプリの「乗車記録」には、記録した校正懸賞の乗車も表示されます（次のバージョンから）。それぞれの日付と開始時刻、列車番号、種別、乗車駅と降車駅、距離は、すでに送信済みの校正旅程データから軌島のサーバーが算出してスマートフォンに返し、オフラインでも見られるようスマートフォンにも保存します。このために新たなデータを収集することはありません。「乗車記録」でこれらの乗車を削除しても、このスマートフォンの一覧から消えるだけで、サーバー上の校正旅程データには影響しません。サーバー上のデータはアカウントを削除すると一緒に削除されます。",
+});
