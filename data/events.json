@@ -1,16 +1,6 @@
 {
-  "updated": "2026-12-03",
+  "updated": "2026-12-17",
   "events": [
-    {
-      "id": "tra-20261012-exam-1109",
-      "source": "official",
-      "title": "11/9 升資考試，部分列車停駛",
-      "note": "對號列車 12 列次全區間停駛，另有 53 列區間車停駛、18 列調整區間，集集線改公路接駁",
-      "start": "2026-11-09",
-      "end": "2026-11-09",
-      "anchor": { "kind": "system", "sys": "tra_sched" },
-      "url": "https://www.trc.com.tw/tra-tip-web/tip/tip009/tip911/newsDtl?newsNo=8ae4cac3a12c590d01a13011e18a09f4&page=0"
-    },
     {
       "id": "tra-20260924-pokemon30-skm",
       "source": "official",
@@ -72,16 +62,6 @@
       "end": "2026-12-31",
       "anchor": { "kind": "system", "sys": "thsr_sched" },
       "url": "https://www.thsrc.com.tw/ArticleContent/a1ee91c8-74ef-4eb9-9da0-6b3637541885"
-    },
-    {
-      "id": "tra-20261102-itf",
-      "source": "official",
-      "title": "2026 ITF 臺鐵館",
-      "note": "台北國際旅展的臺鐵攤位，在南港展覽館 1 館 4 樓",
-      "start": "2026-11-06",
-      "end": "2026-11-09",
-      "anchor": { "kind": "station", "sys": "mrt", "name": "南港展覽館" },
-      "url": "https://www.trc.com.tw/tra-tip-web/tip/tip009/tip911/newsDtl?newsNo=8ae4cac3a1988e1201a19bb9659107fe&page=0"
     },
     {
       "id": "krtc-20261031-hellokitty",
@@ -202,6 +182,16 @@
       "end": "2026-12-31",
       "anchor": { "kind": "station", "sys": "afr_sched", "name": "竹崎" },
       "url": "https://afrch.forest.gov.tw/AllNews/0079735"
+    },
+    {
+      "id": "trtc-20261215-taipei-marathon",
+      "source": "official",
+      "title": "2026臺北馬拉松",
+      "note": "12/20 清晨 6:30 在臺北市政府廣場起跑；北捷各主線當天提前從清晨 5 點起陸續發車，新北投、小碧潭支線仍是 6 點。",
+      "start": "2026-12-20",
+      "end": "2026-12-20",
+      "anchor": { "kind": "station", "sys": "mrt", "name": "市政府" },
+      "url": "https://www.metro.taipei/News_Content.aspx?n=30CCEFD2A45592BF&sms=72544237BBE4C5F6&s=ED186F432A5407E7"
     }
   ]
 }
