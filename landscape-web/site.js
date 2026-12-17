@@ -189,6 +189,7 @@ export function attach(map, { opening, tilesBase, hour, date, weather, params: e
   let rain, regional, xmas;
   const els = new Map();
   const params = new URLSearchParams({ fixed: '1', adapt: '0', ...extra });
+  if (params.has("rim131")) globalThis.RAIL_ISLAND_RIM_131 = params.get("rim131") === "1";
   globalThis.__LANDSCAPE_HOST__ = {
     opening, params,
     el: id => { if (id === 'view') return canvas; let e = els.get(id); if (!e) els.set(id, e = document.createElement(id === 'time' || id === 'detail' ? 'input' : 'div')); return e; },
@@ -791,7 +792,20 @@ export function attach(map, { opening, tilesBase, hour, date, weather, params: e
     const geos = new Set(keep ? [...keep].map(m => m.geometry) : []);
     for (const [g, e] of occ.treeGeos) if (!geos.has(g)) { if (gl) { gl.deleteBuffer(e.vbo); gl.deleteBuffer(e.ibo); } occ.treeGeos.delete(g); }
   }
+  // 只取浮洲這格目前正在顯示的高架道路。切離、卸載或關閉時歸還第二張畫布的緩衝。
+  const road128 = [];
+  function syncRoad128(gl, group) {
+    const live = group ? group.children.filter(m => m.isMesh && m.visible && m.layers.isEnabled(0) &&
+      m.userData.nMain && m.geometry.index && m.material.depthWrite && !m.material.transparent) : [];
+    for (const m of road128) if (!live.includes(m)) {
+      const e = occ.entries.get(m.geometry);
+      if (e) { releaseEntry(gl, e); occ.entries.delete(m.geometry); }
+    }
+    road128.length = 0;
+    for (const m of live) road128.push(m);
+  }
   function releaseOcclusion() {
+    road128.length = 0;
     const live = occ.gl && !occ.gl.isContextLost();
     if (live) {
       for (const entry of occ.entries.values()) releaseEntry(occ.gl, entry);
@@ -848,7 +862,12 @@ export function attach(map, { opening, tilesBase, hour, date, weather, params: e
       // MapLibre 與地景各有自己的 WebGL context，入鏡才需要上傳遮擋用的第二份緩衝。
       const e = occEntry(gl, m.geometry); if (!e) continue;
       gl.uniformMatrix4fv(occ.uM, false, u); gl.bindVertexArray(e.vao);
-      if (e.ibo) gl.drawElements(gl.TRIANGLES, e.count, e.itype, 0); else gl.drawArrays(gl.TRIANGLES, 0, e.count);
+      if (meshes === road128) {
+        const { start, count } = m.geometry.drawRange;
+        const size = Math.min(count, e.count - start);
+        if (!(size > 0)) continue;
+        gl.drawElements(gl.TRIANGLES, size, e.itype, start * m.geometry.index.array.BYTES_PER_ELEMENT);
+      } else if (e.ibo) gl.drawElements(gl.TRIANGLES, e.count, e.itype, 0); else gl.drawArrays(gl.TRIANGLES, 0, e.count);
       n++;
     }
     gl.bindVertexArray(null);
@@ -877,11 +896,13 @@ export function attach(map, { opening, tilesBase, hour, date, weather, params: e
   // 地上車廂的螢幕外框（rail-3d 這一格剛投影過的）在模板標上 TRAIN_BIT：剪裁範圍內清模板只動這一位元，
   // 大樓那一趟淡過的像素（低位元已是 1）照樣記著、不會被樹再淡一次。回傳標了幾節。
   const TRAIN_BIT = 0x80, BOX_PAD = 2;
-  function markTrainBoxes(gl) {
+  // 保留低位的已淡化標記，0x40 只寫入指定股道且確實入鏡的車廂外框。
+  const ROAD_BIT128 = 0x40;
+  function markTrainBoxes(gl, local) {
     const cars = window.railIslandIntegration?.renderer?.projectedCars?.() || [], css = map.getCanvas().clientWidth;
     if (!cars.length || !css) return 0;
     const k = gl.drawingBufferWidth / css, H = gl.drawingBufferHeight;
-    gl.enable(gl.SCISSOR_TEST); gl.stencilMask(TRAIN_BIT); gl.clearStencil(TRAIN_BIT);
+    gl.enable(gl.SCISSOR_TEST); gl.stencilMask(TRAIN_BIT); gl.clearStencil(local ? TRAIN_BIT | ROAD_BIT128 : TRAIN_BIT);
     let n = 0;
     for (const c of cars) {
       let l = Infinity, r = -Infinity, t = Infinity, b = -Infinity;
@@ -890,7 +911,10 @@ export function attach(map, { opening, tilesBase, hour, date, weather, params: e
       const x0 = Math.max(0, Math.floor((l - BOX_PAD) * k)), x1 = Math.min(gl.drawingBufferWidth, Math.ceil((r + BOX_PAD) * k));
       const y0 = Math.max(0, Math.floor(H - (b + BOX_PAD) * k)), y1 = Math.min(H, Math.ceil(H - (t - BOX_PAD) * k));
       if (x1 <= x0 || y1 <= y0) continue;
+      const target = local && c.fuzhou128;
+      if (target) { gl.stencilMask(TRAIN_BIT | ROAD_BIT128); local.hit = true; }
       gl.scissor(x0, y0, x1 - x0, y1 - y0); gl.clear(gl.STENCIL_BUFFER_BIT); n++;
+      if (target) gl.stencilMask(TRAIN_BIT);
     }
     gl.disable(gl.SCISSOR_TEST); gl.stencilMask(0xff);
     return n;
@@ -906,8 +930,16 @@ export function attach(map, { opening, tilesBase, hour, date, weather, params: e
     gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD);
     gl.blendFunc(gl.ZERO, quiet() ? gl.ZERO : gl.ONE_MINUS_SRC_ALPHA);
     const n = drawCasters(gl, matrix);
-    const boxes = (occ.treeProg || xmas.shown.length) && markTrainBoxes(gl);
-    if (boxes) gl.stencilFunc(gl.EQUAL, TRAIN_BIT, 0xff);
+    const tile = globalThis.RAIL_ISLAND_PORTAL_128 !== false && api.tiles.get('E230_N2161');
+    const group = tile && tile.group?.visible !== false && tile.near?.group;
+    const local = group?.visible ? { hit:false } : null;
+    const boxes = (occ.treeProg || xmas.shown.length || local) && markTrainBoxes(gl, local);
+    if (local?.hit || road128.length) syncRoad128(gl, local?.hit ? group : null);
+    if (road128.length) {
+      gl.stencilFunc(gl.EQUAL, TRAIN_BIT | ROAD_BIT128, 0xff);
+      drawCasters(gl, matrix, road128);
+    }
+    if (boxes) gl.stencilFunc(gl.EQUAL, TRAIN_BIT, local?.hit ? 0xff ^ ROAD_BIT128 : 0xff);
     occ.xmasDrawn = boxes && xmas.shown.length ? (gl.blendFunc(gl.ZERO, gl.ZERO), drawCasters(gl, matrix, xmas.shown)) : 0;
     if (!quiet()) gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
     occ.treesDrawn = boxes && occ.treeProg ? drawTrees(gl, matrix) : 0;

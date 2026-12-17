@@ -6176,14 +6176,14 @@
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
+        <li data-cl-of="overlap1217"><span class="d">12/17</span><span>修正立體地圖上兩處對向列車會車時車身互相穿過：臺南地下化南端出口兩股靠得太近，現在把北上那股往外移開；成功—追分之間被排在同一股的兩班車，現在各走各的股道</span></li>
+        <li data-cl-of="portal1217"><span class="d">12/17</span><span>修正地景地圖的隧道口：山坡不再塞住洞口，鐵軌會接進洞裡；浮洲高架道路下經過的列車，車廂也不再一節透明一節不透明</span></li>
         <li data-cl-of="xike1217"><span class="d">12/17</span><span>修正台鐵汐科站的列車停到月台外：官方座標偏離月台約 300 公尺，改用實際月台位置後，停靠與通過的列車都走在對的地方</span></li>
         <li data-cl-of="afrbranch1217"><span class="d">12/17</span><span>修正自製的阿里山林鐵列車開到沼平、對高岳、祝山時偏離軌道：現在整趟貼著實際股道跑，也會在阿里山站折返</span></li>
         <li data-cl-of="ridesbounty1217"><span class="d">12/17</span><span>隱私權政策更新：下一版 App 的「搭乘紀錄」會一起列出你錄過的校正懸賞，用的是你已經上傳的錄程，不會多蒐集資料</span></li>
         <li data-cl-of="crowdwait1216"><span class="d">12/17</span><span>修正在月台等誤點台鐵列車時先開始錄程，上車後地圖仍不採用車上位置的問題；列車開動後，地圖會改用車上回報的位置</span></li>
         <li data-cl-of="rides1216"><span class="d">12/16</span><span>隱私權政策更新：寫明 App 2.1.6 起的「搭乘紀錄」只存在你的手機上，不會上傳也不會同步到帳號，可以逐筆刪除或全部清除</span></li>
         <li data-cl-of="xmasview1216"><span class="d">12/16</span><span>修正新地景三處畫面：轉動鏡頭時台北 101 底座不再閃動，拉近看列車的聖誕裝飾不再破碎，列車也不再穿過車站前的聖誕樹</span></li>
-        <li data-cl-of="laterescue1215"><span class="d">12/15</span><span>在誤點 5 分以上的台鐵車上用 App 錄行程，誤點那段的島民點數 ×2（算在每天 500 點內）；印章簿新增「誤點救援章」，蓋滿 5 格送限定車「EMU900 救援綠」</span></li>
-        <li data-cl-of="daysong1214"><span class="d">12/14</span><span>「軌島的一天」每家鐵道有自己的曲子了：台鐵藍調、高鐵快板、北捷小調、林鐵圓舞曲；清晨深夜慢一點、中午升調，車越多伴奏越熱鬧</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
@@ -6217,6 +6217,8 @@
         <li data-cl="weatherapp1023"><span class="d">10/23</span><span>修正 App 颱風資訊整份重複顯示，改為各系統公告；補上新北環狀線、三鶯線 10/23 約 15 分鐘班距，淡海與安坑仍待確認</span></li>
         <li data-cl="weather1022"><span class="d">10/22</span><span>新增颱風期間全台鐵道營運提醒與官方來源，明確標示停駛、調整班距及待確認資訊；地圖有車不代表實際開行；開啟颱風公告時跟車卡暫時隱藏</span></li>
         <li class="grp">路網與車站</li>
+        <li data-cl="overlap1217"><span class="d">12/17</span><span>修正立體地圖上兩處對向列車會車時車身互相穿過：臺南地下化南端出口兩股靠得太近，現在把北上那股往外移開；成功—追分之間被排在同一股的兩班車，現在各走各的股道</span></li>
+        <li data-cl="portal1217"><span class="d">12/17</span><span>修正地景地圖的隧道口：山坡不再塞住洞口，鐵軌會接進洞裡；浮洲高架道路下經過的列車，車廂也不再一節透明一節不透明</span></li>
         <li data-cl="xike1217"><span class="d">12/17</span><span>修正台鐵汐科站的列車停到月台外：官方座標偏離月台約 300 公尺，改用實際月台位置後，停靠與通過的列車都走在對的地方</span></li>
         <li data-cl="afrbranch1217"><span class="d">12/17</span><span>修正自製的阿里山林鐵列車開到沼平、對高岳、祝山時偏離軌道：現在整趟貼著實際股道跑，也會在阿里山站折返</span></li>
         <li data-cl="ridesbounty1217"><span class="d">12/17</span><span>隱私權政策更新：下一版 App 的「搭乘紀錄」會一起列出你錄過的校正懸賞，用的是你已經上傳的錄程，不會多蒐集資料</span></li>
@@ -7962,7 +7964,9 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1216c：在月台等誤點車就先開錄的人，上車後地圖照樣採用他的位置（worker.js 乘客回報兩處；claude/crowd-heal-1216，更新紀錄 crowdwait1216）。前端程式與資料檔不動。
 // v1217a：/api/bounty-me 加 rides=1，回錄過的每一趟（App 護照的搭乘紀錄要用；沒帶參數的回應不變）；隱私權政策同步（更新紀錄 ridesbounty1217）。
 // v1217b：汐科停車點搬回月台（issue #137，更新紀錄 xike1217；派車表與路網重產）；自製林鐵開到沼平線、祝山線貼實體股道（issue #138，更新紀錄 afrbranch1217）。
-const BUILD = 'v1217b';
+// v1217c：地景地圖隧道口與浮洲車廂分層修正（rail-3d、landscape-web 共 6 個前端檔；RAIL_ISLAND_PORTAL_128 預設開，頁面載入前設 false 就退回 v1217b 的畫面；更新紀錄 portal1217）。資料檔不動。
+// v1217d：立體地圖對向會車車身互穿修正——臺南地下化南端西側銜接段 tainan-ug-link-w 往西推開到離東側 4 m（network、display-profiles、level-profiles；remaining-routes 重釘 waysSha256）；成功—追分 2613 改走往成功那一股（dispatch、tra_overtake_tracks、data_manifest、data_provenance）。前端程式不動；更新紀錄 overlap1217。
+const BUILD = 'v1217d';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好

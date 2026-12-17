@@ -1,3 +1,4 @@
+import { TILE_M } from "../shared/terrain.mjs";
 import * as THREE from "../vendor/three.module.js";
 import { portalClearanceVolumes, outsidePortalClearance } from "./portal-clearance.js";
 const GAUGE = 1.435, RAIL_W = 0.14, RAIL_H = 0.2, TIE_LEN = 2.5, TIE_W = 0.26, TIE_H = 0.15, TIE_SPACING = 0.65;
@@ -244,7 +245,7 @@ export function createRailStructures(scene, { track = true } = {}) {
         rail(topA, topB, -GAUGE / 2, top, scale, top + b[2] - a[2]);
       }
     });
-    function portal({ p, angle, ground, halfWidth = BORE_R, spring = 2.8, grade = 0, members = [], system }) {
+    function portal({ p, angle, rim131, ground, halfWidth = BORE_R, spring = 2.8, grade = 0, members = [], system }, slot) {
       const scale = 1;
       if (![...p, angle, scale, halfWidth, spring].every(Number.isFinite)) return;
       const tx = Math.cos(angle), ty = Math.sin(angle), ux = -ty, uy = tx, outer = halfWidth + 2, top = spring + BORE_R + 1.3;
@@ -298,17 +299,74 @@ export function createRailStructures(scene, { track = true } = {}) {
         quad(point(a, 0, PORTAL_DEPTH), point(b, 0, PORTAL_DEPTH), point(b, 0.75, PORTAL_DEPTH), point(a, 0.75, PORTAL_DEPTH), side);
       }
       quad(at(-halfWidth, top), at(halfWidth, top), at(halfWidth, top, PORTAL_T), at(-halfWidth, top, PORTAL_T), trim);
+      if (rim131 && globalThis.RAIL_ISLAND_RIM_131 !== false && ((members[0]?.way === "145583261" && Math.sin(angle) < 0) || (members[0]?.way === "145583261" && Math.sin(angle) > 0) || (members[0]?.way === "193939743" && Math.cos(angle) < 0))) {
+        // 補原有的切口。取第一股的挖土坡度，與洞身平均坡度分開。既有淨空裁切仍有效。
+        const sm = members[0].samples;
+        const slope = sm?.length > 1 ? (sm[1][2]-sm[0][2]) / (Math.hypot(sm[1][0]-sm[0][0], sm[1][1]-sm[0][1]) || 1) - grade : 0;
+        const width = halfWidth - 0.01;
+        const shoulder = spring + (BORE_R+0.75) * Math.sqrt(1 - (width / (halfWidth+0.75))**2) - 0.12;
+        for (const sign of [-1, 1]) {
+          const point = (d,z) => at(sign*width,z,d);
+          const lip = d => point(d,Math.max(shoulder+0.01,6.025+slope*d));
+          quad(point(PORTAL_T,shoulder), point(PORTAL_DEPTH,shoulder), lip(PORTAL_DEPTH), lip(PORTAL_T), side);
+          const near = halfWidth*sign;
+          const close = [0,3,6,9].some(d => {
+            const [x,y,z] = at(near,1,d);
+            return portalMasks?.some(m => m.planes.every(([a,b,c,f]) => a*x+b*y+c*z+f >= 0));
+          });
+          const far = (close ? halfWidth+4.6 : outer+0.35) * sign, end = close ? PORTAL_DEPTH+4 : 0, h = close ? -0.54 : -0.82;
+          quad(at(near,-0.66,-5.15),at(far,h,-5.15),at(far,h,end),at(near,-0.66,end),ballast);
+        }
+        quad(at(-halfWidth,-0.66,-4),at(halfWidth,-0.66,-4),at(halfWidth,-0.66,-5.15),at(-halfWidth,-0.66,-5.15),ballast);
+        // 道床與洞內底面有 54 cm 落差，封住垂直端面。
+        quad(at(-halfWidth,BORE_FLOOR),at(halfWidth,BORE_FLOOR),at(halfWidth,-0.66),at(-halfWidth,-0.66),side);
+      }
+      // 只在新增的地表裁切範圍補縫，原本已完整的圖格維持相同面數。
+      if (members.some(m => m.rail128) && (slot >= 4 || [-4, PORTAL_DEPTH].some(d =>
+        [-halfWidth, halfWidth].some(u => {
+          const [x, y] = at(u, 0, d);
+          return x < 0 || x >= TILE_M || y < 0 || y >= TILE_M;
+        })))) {
+        // 原地表在洞內挖至軌頂上方 6 m。只在外拱降到此高度以下的兩肩補側面。
+        // 正面、拱頂和隧道內緣不移動。沿用有洞內道床那一股的裁切坡度，保留坡度差；那股不到兩個樣點就當成沒有坡度差。
+        const [a128b,b128b] = members.find(m => m.rail128 && m.samples?.length > 1)?.samples || [];
+        const slope128b = a128b ? (b128b[2]-a128b[2])/(Math.hypot(b128b[0]-a128b[0],b128b[1]-a128b[1])||1)-grade : 0;
+        const u128b = halfWidth + .012;
+        const shoulder128b = spring + (BORE_R+.75)*Math.sqrt(1-(u128b/(halfWidth+.75))**2)-.12;
+        for (const sign of [-1,1]) {
+          const point128b = (d,z) => at(sign*u128b,z,d);
+          const edge128b = d => point128b(d,Math.max(shoulder128b+.01,6.025+slope128b*d));
+          quad(point128b(PORTAL_T,shoulder128b),point128b(PORTAL_DEPTH,shoulder128b),edge128b(PORTAL_DEPTH),edge128b(PORTAL_T),side);
+        }
+        // 道床的外緣沉入坡面，仍沿用股道的淨空裁切。靠近鄰股的一側才向後銜接。
+        const front128b = -5.15;
+        for (const sign of [-1,1]) {
+          const near=halfWidth*sign;
+          const close=[0,3,6,9].some(d=>{
+            const [x,y,z]=at(near,1,d);
+            return portalMasks?.some(m=>m.planes.every(([a,b,c,f])=>a*x+b*y+c*z+f>=0));
+          });
+          const far=(close?halfWidth+4.6:outer)*sign, end=close?PORTAL_DEPTH+4:0, h=close?-.54:-.82;
+          quad(at(near,-.66,front128b),at(far,h,front128b),at(far,h,end),at(near,-.66,end),ballast);
+        }
+        quad(at(-halfWidth,-.66,-4),at(halfWidth,-.66,-4),at(halfWidth,-.66,front128b),at(-halfWidth,-.66,front128b),ballast);
+      }
       {
         const keep = portalMasks;
         portalMasks = null;
         quad(at(-halfWidth, -0.66, -4), at(halfWidth, -0.66, -4), at(halfWidth, -0.66), at(-halfWidth, -0.66), ballast);
         quad(at(-halfWidth, BORE_FLOOR, PORTAL_DEPTH), at(halfWidth, BORE_FLOOR, PORTAL_DEPTH), at(halfWidth, spring + BORE_R + 0.75, PORTAL_DEPTH), at(-halfWidth, spring + BORE_R + 0.75, PORTAL_DEPTH), dark);
+        if (members.some(m => m.rail128)) {
+          // 連續的底層收住雙股之間與兩側的縫。低於道床頂，高於地形裁剪下緣。
+          const fill128 = new THREE.Color("#38322e");
+          quad(at(-halfWidth,-.31,-.04),at(halfWidth,-.31,-.04),at(halfWidth,-.31,PORTAL_DEPTH),at(-halfWidth,-.31,PORTAL_DEPTH),fill128);
+        }
         portalMasks = keep;
       }
       quad(at(-halfWidth, BORE_FLOOR), at(halfWidth, BORE_FLOOR), at(halfWidth, BORE_FLOOR, PORTAL_DEPTH), at(-halfWidth, BORE_FLOOR, PORTAL_DEPTH), lining);
       const base = Math.min(bottom(-halfWidth), bottom(halfWidth));
       if (base < BORE_FLOOR - 0.05) block(-halfWidth, halfWidth, base, BORE_FLOOR, 0, PORTAL_T, side);
-      for (const member of members) for (let i = 1; i < (member.samples?.length || 0); i++) {
+      for (const member of members) if (!member.rail128) for (let i = 1; i < (member.samples?.length || 0); i++) {
         const a = member.samples[i - 1], b = member.samples[i], k = member.scale || scale, aa = [a[0], a[1], a[2] - DECK_DROP * k], bb = [b[0], b[1], b[2] - DECK_DROP * k];
         prism(aa, bb, style.top * k, a[2] - 0.95 * k, b[2] - 0.95 * k, ballast);
         if (track) for (const offset of [-GAUGE / 2, GAUGE / 2]) rail(aa, bb, offset, a[2] - 0.15 * k, k, b[2] - 0.15 * k);
@@ -320,12 +378,41 @@ export function createRailStructures(scene, { track = true } = {}) {
     }
     if (detail >= 1) {
       const masks = portalClearanceVolumes(portals);
-      for (const item of portals) {
+      for (const [slot, item] of portals.entries()) {
         const reach = (item.halfWidth + PORTAL_DEPTH + PORTAL_WING + 6) * item.scale;
         portalMasks = masks.filter((m) => m.box[0] < item.p[0] + reach && m.box[3] > item.p[0] - reach && m.box[1] < item.p[1] + reach && m.box[4] > item.p[1] - reach);
-        portal(item);
+        portal(item, slot);
       }
       portalMasks = null;
+      const coping = portals[0]?.coping131;
+      if (coping) {
+        // 壓頂留 32 cm。背面用 18 cm 斜收進原地面，原坡面維持可見。接縫與斷頭均用同一個斷面。
+        const {rows, ground} = coping, lip = new THREE.Color("#b9b6a8"), soil = new THREE.Color("#8e8a7e");
+        const edges = new Map();
+        const section = (x,y,b,h,n,m) => {
+          const key = x + "/" + y + "/" + h;
+          if (edges.has(key)) { const prev = edges.get(key); prev.count++; return prev; }
+          const top = h + 0.05;
+          const point = (w,z) => [x+w*n,y+w*m,z];
+          const foot = point(0.50,0);
+          foot[2] = Math.min(top-0.20,b-0.12,ground(foot[0],foot[1])-0.25);
+          const sec = {a:point(0,top), b:point(0.32,top), c:foot, d:point(0,b-0.1), count:1};
+          edges.set(key,sec);
+          return sec;
+        };
+        portalMasks = masks;
+        for (const [x,y,u,v,a,b,z,w,n,m] of rows) {
+          const from = section(x,y,a,z,n,m), to = section(u,v,b,w,n,m);
+          quad(from.a,to.a,to.b,from.b,lip);
+          quad(from.b,to.b,to.c,from.c,soil);
+        }
+        for (const {a,b,c,d,count} of edges.values()) if (count === 1) {
+          const e = [c[0],c[1],Math.min(c[2]-0.2,d[2])];
+          quad(a,b,[b[0],b[1],d[2]],d,side);
+          quad(b,c,e,[b[0],b[1],d[2]],soil);
+        }
+        portalMasks = null;
+      }
     }
     for (const { p, ground, angle, coordinate, railHeightM, groundM } of piers) {
       const scale = 1;

@@ -20,6 +20,7 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {makePath, distanceM} from '../rail-3d/integration/train-path.js';
+import {separateFromOpposing} from './lib/tainan_south_separation.mjs';
 
 const ref = process.env.BASE_REF; assert(ref, '必須明確指定改動前的 BASE_REF');
 const root = execFileSync('git', ['rev-parse', '--show-toplevel'], {encoding: 'utf8'}).trim();
@@ -118,6 +119,12 @@ for (const side of ['W', 'E']) {
   else { surf.nodes = surf.nodes.slice(mi); surf.coordinates = surf.coordinates.slice(mi); }
   south[side] = {way: surf, link, merge: M, ugEnd: first.nodes[0], offsetM: pr.d, lengthM: makePath(coordinates).length};
 }
+
+// 2026-12-17：兩側分開接回，西側往西收時切近東側（最近 2.64 m，比車寬窄），會車時 3D 車身互穿。
+// 西側銜接段離東側不到 4 m 的地方往外推（scripts/lib/tainan_south_separation.mjs，端點不動）。
+// 出貨的 network.json 是用 separate_tainan_south_links_1217.mjs 增量改的，這裡補同一步，免得重跑時退回去。
+{ const r = separateFromOpposing(south.W.link.coordinates, [south.E.link.coordinates, ug[EAST[0]].coordinates, south.E.way.coordinates], {toXY, toLL});
+  south.W.link.coordinates = r.coordinates; south.W.lengthM = makePath(r.coordinates).length; }
 
 // ── 臺南站停車點：TDX 站座標投影到 4 股 ──
 const tdx = stationInfo['台南']; assert(tdx && tdx.id === '4220', 'tra_station_info 找不到臺南 4220');

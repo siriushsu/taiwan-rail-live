@@ -43,6 +43,7 @@ import { createRailHl } from "./shared/rail-hl.mjs";
 import { VSHA, fspec, fetchV, jget, hex16 } from "./shared/fetch-v.mjs";
 import { parseShade, shadeGroundPatch, shadeAmb, hazeFactor } from "./shared/shade1203.mjs";
 const H = globalThis.__LANDSCAPE_HOST__, coarse = matchMedia("(pointer:coarse)").matches, params = H.params;
+const portal128 = globalThis.RAIL_ISLAND_PORTAL_128 !== false;
 const RFX = (() => {
   const all = params.get("rideFx") !== "0", o = {};
   for (const k of ["amb", "track", "stn", "near", "night", "cab", "run", "girder", "plat", "shd"]) o[k] = all && params.get("rfx" + k[0].toUpperCase() + k.slice(1)) !== "0";
@@ -485,6 +486,71 @@ function updateEnv() {
   scene.environment = rt.texture;
   envDirty = false;
 }
+// 只有超量格或接收鄰格裁切時才換地表著色器。跟車雨景仍讀原本的四組 mat.bore。
+function terrainBores126(mat, count, base) {
+  // 現有圖磚每格最多十組。超量格共用一個變體，未使用的槽位 w=0。
+  const n = Math.max(10, count);
+  const expand = v => Array.from({ length: n }, (_, i) => v[i]?.clone() ?? new THREE.Vector4(0, 0, 0, 0));
+  const mask = { a: expand(base.a), b: expand(base.b) };
+  const { key, compile } = mat.program126 ??= { key: mat.customProgramCacheKey, compile: mat.onBeforeCompile };
+  mat.customProgramCacheKey = () => key.call(mat) + "-portal128-" + n;
+  mat.onBeforeCompile = (sh, renderer) => {
+    // 等既有水面與地景修飾完成再擴容，保留原本的 GLSL 替換錨點。
+    compile.call(mat, sh, renderer);
+    sh.uniforms.uBoreA = { value: mask.a };
+    sh.uniforms.uBoreB = { value: mask.b };
+    let f = fxRep(sh.fragmentShader, "uniform vec4 uBoreA[4];", "uniform vec4 uBoreA[" + n + "];");
+    f = fxRep(f, "uniform vec4 uBoreB[4];", "uniform vec4 uBoreB[" + n + "];");
+    sh.fragmentShader = fxRep(f, "i < 4; i++) { if (uBoreB[i]", "i < " + n + "; i++) { if (uBoreB[i]");
+  };
+  return mask;
+}
+// 接縫兩側的地面各有自己的材質。只在圖磚到貨或卸載時更新相鄰的裁切參數。
+// 儲存指向相鄰格的座標，不重建模型，也不重複畫洞口。
+function refreshEdge126(t) {
+  if (t?.state !== "ready") return;
+  const incoming = [];
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+    if (!i && !j) continue;
+    const src = tiles.get(tileId(t.ti + i, t.tj + j));
+    if (src?.state === "ready") for (const cut of src.outgoing126 || []) {
+      if (cut.id === t.id) incoming.push(cut);
+    }
+  }
+  const own = t.ownCount126;
+  let mask = t.masks126;
+  if (incoming.length && (mask === t.mat.bore || own + incoming.length > mask.a.length)) {
+    // 材質可能早已畫過。切換變體，保留本站原本的雨景四槽。
+    mask = t.masks126 = terrainBores126(t.mat, own + incoming.length, mask);
+    t.mat.needsUpdate = true;
+  }
+  if (mask === t.mat.bore) return;
+  for (let i = own; i < mask.a.length; i++) {
+    const cut = incoming[i - own];
+    if (cut) { mask.a[i].copy(cut.a); mask.b[i].copy(cut.b); }
+    else mask.b[i].w = 0;
+  }
+}
+function shareEdge126(t) {
+  const mask = t.masks126, T = TILE_M;
+  t.outgoing126 = [];
+  for (let k = 0; k < t.ownCount126; k++) {
+    const a = mask.a[k], b = mask.b[k], w = b.y;
+    const x0 = Math.min(a.z * -4, a.z * 12) - Math.abs(a.w) * w;
+    const x1 = Math.max(a.z * -4, a.z * 12) + Math.abs(a.w) * w;
+    const y0 = Math.min(a.w * -4, a.w * 12) - Math.abs(a.z) * w;
+    const y1 = Math.max(a.w * -4, a.w * 12) + Math.abs(a.z) * w;
+    for (let i = Math.floor((a.x + x0) / T); i <= Math.floor((a.x + x1) / T); i++) {
+      for (let j = Math.floor((a.y + y0) / T); j <= Math.floor((a.y + y1) / T); j++) {
+        if (!i && !j) continue;
+        const id = tileId(t.ti + i, t.tj + j);
+        t.outgoing126.push({ id, a: new THREE.Vector4(a.x - i*T, a.y - j*T, a.z, a.w), b });
+      }
+    }
+  }
+  refreshEdge126(t);
+  for (const cut of t.outgoing126) refreshEdge126(tiles.get(cut.id));
+}
 function groundMaterial(u) {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: THREE.DoubleSide });
   m.bore = { a: [0, 1, 2, 3].map(() => new THREE.Vector4()), b: [0, 1, 2, 3].map(() => new THREE.Vector4()) };
@@ -737,6 +803,49 @@ const geom = (o, extra = {}) => {
   return g;
 };
 const geomBytes = (g) => [...new Set(Object.values(g.attributes))].reduce((s, a) => s + (a.array?.byteLength || a.data?.array.byteLength || 0), 0) + (g.index?.array.byteLength || 0);
+// 只產生拱口內可見的道床，使用和洞外相同的橫斷面、軌距與枕木相位。
+// 取入口所屬圖塊的洞內樣點。跨圖塊時不依賴另一塊的軌道是否已載入。
+function portalRails128(rails, groups) {
+  const out = [];
+  for (const g of groups) for (const m of g.members) {
+    const sm = m.samples, p = m.p;
+    if (!sm || sm.length < 2) continue;
+    const bore = rails.tracks.find(t => t.kind === 2 && t.way === m.way);
+    if (!bore || !bore.gauge) continue;
+    const tx = Math.cos(g.angle), ty = Math.sin(g.angle), depth = v => (v[0]-g.p[0])*tx+(v[1]-g.p[1])*ty;
+    const tr = { ...bore, kind: 0, service: "", p: [], post: null, pre: null, depths128: [] };
+    let step = 1, start = 0, join = p, score = Infinity;
+    for (const t of rails.tracks) {
+      if (t.kind === 2 || t.gauge !== bore.gauge || t.system !== bore.system || t.p.length < 8) continue;
+      for (const k of [0,t.p.length-4]) {
+        const q = t.p, sep = Math.hypot(q[k]-p[0],q[k+1]-p[1],q[k+2]-p[2]);
+        if (sep > .15) continue;
+        const j = k === 0 ? 4 : k-4, ax = q[k]-q[j], ay=q[k+1]-q[j+1], len=Math.hypot(ax,ay);
+        const error = sep+1-(ax*tx+ay*ty)/(len||1);
+        if (error >= score) continue;
+        start=q[k+3]; step=k===0?-1:1; score=error;
+        const next = (k===0 ? t.pre : t.post) || [q[k],q[k+1]];
+        tr.first128 = [next[0]-q[j],next[1]-q[j+1]];
+        tr.kind=t.kind; tr.service=t.service; join=q.slice(k,k+3);
+      }
+    }
+    let s=start;
+    const push=(v,d)=>{tr.p.push(v[0],v[1],v[2],s);tr.depths128.push(d);};
+    push(join,depth(join));
+    for(let j=1;j<sm.length;j++){
+      const a=j===1?join:sm[j-1], b=sm[j], da=depth(a), db=depth(b);
+      if(db<=da+.001) continue;
+      const last=db>=12.08||j===sm.length-1, r=last?(12.08-da)/(db-da):1;
+      if(r<=0)break;
+      s+=step*r*Math.hypot(b[0]-a[0],b[1]-a[1]);
+      push(last?a.map((x,i)=>x+(b[i]-x)*r):b,da+(db-da)*r);
+      if(last)break;
+    }
+    if (tr.p.length>=8) { m.rail128=true; out.push(tr); }
+  }
+  return out;
+}
+
 const trackTy = { value: 0 };
 const whSec = (tr, E, N) => tr.gauge !== 1880 || !RFX.girder ? 0 : N < 2770420 ? 1 : N < 2773400 && E < 305600 ? 2 : 3;
 const trackType = (tr, E, N) => tr.gauge === 1880 ? whSec(tr, E, N) === 3 ? 4 : 2 : /^thsr/.test(tr.system) ? tr.service === "yard" ? 0 : 3 : tr.kind === 1 && /^(mrt|krtc|tymc|sanying|tmrt|ntalrt|ntdlrt)$/.test(tr.system) && tr.service !== "yard" ? 1 : 0;
@@ -799,6 +908,14 @@ float rN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); re
   }
   diffuseColor.rgb = rc;`).replace("#include <roughnessmap_fragment>", "float roughnessFactor = rRough;").replace("#include <metalnessmap_fragment>", "float metalnessFactor = rMetal;");
   if (TW2.yard) sh.fragmentShader = sh.fragmentShader.replace("float uHalfGauge = vRail3.z;", "float yd = step(5., vRail3.z), uHalfGauge = vRail3.z - 10. * yd;").replace("rc = mix(rc, vec3(.58, .58, .57), steel);", "rc = mix(rc, vec3(.29, .245, .2) * (.7 + .6 * grain), yd * (1. - tie) * .6); rc = mix(rc, mix(vec3(.58, .58, .57), vec3(.42, .27, .18), yd), steel); steel *= 1. - .75 * yd;");
+  if (portal128) {
+    const vary = "varying float vRailTy;";
+    sh.vertexShader = sh.vertexShader.replace(vary, vary+" varying float vBore128;")
+      .replace("vRailTy = aRailTy;", "vRailTy = mod(aRailTy,16.); vBore128 = floor(aRailTy/16.);")
+      .replace("aRailTy > 7.5", "vRailTy > 7.5");
+    sh.fragmentShader = sh.fragmentShader.replace(vary, vary+" varying float vBore128;")
+      .replace("diffuseColor.rgb = rc;", "diffuseColor.rgb = rc * (1.-.91*smoothstep(.0,10.,vBore128));");
+  }
   shadeRainRail(sh);
 };
 const RHL = createRailHl({ params, DATA, index, TILE_M, scene, origin, shared, jv: SV.tile });
@@ -1268,18 +1385,20 @@ async function loadTile(id, ti, tj, n = 0, retainForNear = true) {
     if (t.simpleLo) t.simpleLo.visible = false;
   });
   if (TW2.ocs || TW2.lrt) t.tw2Tracks = rails.tracks;
+  const joins128 = portal128 && rails.portals.length ? groupTunnelPortals(rails.portals.map(p => ({ ...p }))) : null;
   tm("tile.rail", () => {
     const pos = [], nor = [], rl = [], ty = [], idx = [], rc = RHL?.band ? [] : null;
     let n2 = 0;
     const SEC0 = RHL?.band ? RHL.band.SEC : [[-2.6, -0.62], [-1.7, -0.17], [1.7, -0.17], [2.6, -0.62]];
-    for (const tr of rails.tracks) {
+    const tracks128 = joins128 ? rails.tracks.concat(portalRails128(rails,joins128)) : rails.tracks;
+    for (const tr of tracks128) {
       if (tr.kind === 2) continue;
       const yd = TW2.yard && !RHL?.band && tr.kind !== 1 && (tr.service === "yard" || tr.service === "siding" || tr.service === "spur"), SEC = yd ? TW2_YARD_SEC : SEC0;
       const rcol = rc && RHL.band.color(tr), m = tr.p.length / 4, P = (i) => [tr.p[i * 4], tr.p[i * 4 + 1], tr.p[i * 4 + 2], tr.p[i * 4 + 3]], hg = tr.gauge / 2e3 + (yd ? 10 : 0), s0 = Math.floor(tr.p[3] / 600) * 600, ty0 = trackType(tr, t.e0 + tr.p[0], t.n0 + tr.p[1]), tk = ty0 + (ty0 && (tr.service === "crossover" || tr.service === "siding") ? 8 : 0);
       for (let i = 0; i < m; i++) {
-        const p = P(i), a = i > 0 ? P(i - 1) : tr.pre || p, b = i < m - 1 ? P(i + 1) : tr.post || p, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l;
+        const p = P(i), a = i > 0 ? P(i - 1) : tr.pre || p, b = i < m - 1 ? P(i + 1) : tr.post || p, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, h128 = i === 0 && tr.first128, l128 = h128 && Math.hypot(...h128), nx = l128 ? -h128[1]/l128 : -(b[1] - a[1]) / l, ny = l128 ? h128[0]/l128 : (b[0] - a[0]) / l;
         // 只收地上正線的道碴坡腳。股道接頭、圖塊夾邊和橋隧不向外取樣，也不動鋼軌與枕木高度。
-        const bank = tr.kind === 0 && !tr.service && !RHL?.band && i > 0 && i < m - 1 &&
+        const bank = !tr.depths128 && tr.kind === 0 && !tr.service && !RHL?.band && i > 0 && i < m - 1 &&
           Math.min(p[0], p[1], TILE_M - p[0], TILE_M - p[1]) >= 2.6;
         for (let s = 0; s < 3; s++) {
           const sign = s - 1;
@@ -1289,7 +1408,7 @@ async function loadTile(id, ti, tj, n = 0, retainForNear = true) {
             pos.push(p[0] + nx * u, p[2] + dz - (Math.abs(u) === 2.6 ? drop : 0), -(p[1] + ny * u));
             nor.push(Math.round(q[0] / ql * 127), Math.round(q[1] / ql * 127), Math.round(q[2] / ql * 127), 0);
             rl.push(u, p[3] - s0, hg);
-            ty.push(tk);
+            ty.push(tr.depths128 ? tk + 16 * Math.min(15, Math.max(0,Math.round(tr.depths128[i]))) : tk);
             if (rc) rc.push(...rcol);
           }
           if (i > 0) {
@@ -1303,6 +1422,8 @@ async function loadTile(id, ti, tj, n = 0, retainForNear = true) {
     if (n2) t.rail = addMesh(t.group, geom({ pos: new Float32Array(pos), nor: new Int8Array(nor), idx: n2 > 65535 ? Uint32Array.from(idx) : Uint16Array.from(idx) }, { aRail: new THREE.BufferAttribute(new Float32Array(rl), 3), aRailTy: new THREE.BufferAttribute(new Uint8Array(ty), 1), ...rc ? { aRCol: new THREE.BufferAttribute(new Float32Array(rc), 3) } : {} }), railMat, { cast: false });
   });
   if (RHL) tm("tile.railhl", () => RHL.tileLines(t, rails, local));
+  // 保留原擋土牆立面。已核對的洞口在既有結構網格內畫壓頂和牆背。
+  let coping131;
   tm("tile.struct", () => {
     const segs = [];
     for (const tr of rails.tracks) {
@@ -1312,25 +1433,48 @@ async function loadTile(id, ti, tj, n = 0, retainForNear = true) {
         segs.push({ a, b, groundA: local(a[0], a[1]), groundB: local(b[0], b[1]), bridge: true, wh: whSec(tr, t.e0 + a[0], t.n0 + a[1]) });
       }
     }
-    const portals = groupTunnelPortals(rails.portals.map((p) => ({ ...p })));
+    const portals = joins128 || groupTunnelPortals(rails.portals.map((p) => ({ ...p })));
     for (const item of portals) {
+      if (globalThis.RAIL_ISLAND_RIM_131 !== false && portals.indexOf(item) < 4) item.rim131 = local;
       const ux = -Math.sin(item.angle), uy = Math.cos(item.angle);
       item.ground = PORTAL_GROUND_U.map((f) => {
         const u = f * (item.halfWidth + 4);
         return local(item.p[0] + ux * u, item.p[1] + uy * u);
       });
     }
-    portals.slice(0, 4).forEach((item, i) => {
+    const masks = portal128 && portals.length > 4 ? terrainBores126(t.mat, portals.length, t.mat.bore) : t.mat.bore;
+    portals.slice(0, masks.a.length).forEach((item, i) => {
       const sm = (item.members?.[0] || item).samples, grade = sm?.length > 1 ? (sm[1][2] - sm[0][2]) / (Math.hypot(sm[1][0] - sm[0][0], sm[1][1] - sm[0][1]) || 1) : 0;
-      t.mat.bore.a[i].set(item.p[0], item.p[1], Math.cos(item.angle), Math.sin(item.angle));
-      t.mat.bore.b[i].set(item.p[2], item.halfWidth, grade, 1);
+      masks.a[i].set(item.p[0], item.p[1], Math.cos(item.angle), Math.sin(item.angle));
+      masks.b[i].set(item.p[2], item.halfWidth, grade, 1);
+      if (masks !== t.mat.bore && i < 4) {
+        t.mat.bore.a[i].copy(masks.a[i]); t.mat.bore.b[i].copy(masks.b[i]);
+      }
     });
+    if (portal128) {
+      t.masks126 = masks;
+      t.ownCount126 = Math.min(masks.a.length, portals.length);
+    }
     const rPiers = tw2Br?.clear?.length ? rails.piers.filter((q) => !inClear(tw2Br.clear, q.p[0], q.p[1])) : rails.piers;
     if (segs.length || rails.piers.length || portals.length) {
       const g = new THREE.Group();
       g.rotation.x = -Math.PI / 2;
       t.group.add(g);
       t.structures = createRailStructures(g, { track: false });
+      if (globalThis.RAIL_ISLAND_RIM_131 !== false && portals.length && rails.walls?.length && ["E261_N2126"].includes(id)) {
+        const openings = portals.filter(o => (o.way === "145583261" && Math.sin(o.angle) > 0) || o.way === "1342590440" && Math.sin(o.angle) > 0 || o.way === "207560622");
+        if (openings.length) {
+          coping131 = new Set(rails.walls.filter(([x, y, xx, yy, , , , , nx, ny]) => {
+            if ((xx - x) * ny - (yy - y) * nx <= 0) return false;
+            return openings.some(({p, angle}) => {
+              const u = x - p[0], v = y - p[1], c = Math.cos(angle), s = Math.sin(angle);
+              const along = u * c + v * s, side = -u * s + v * c;
+              return along > -138 && along < 12 && Math.abs(side) < 26 && Math.abs(ny * c - nx * s) > 0.8;
+            });
+          }));
+          portals[0].coping131 = { rows: coping131, ground: local };
+        }
+      }
       t.structures.set(segs, rPiers, 2, portals);
       g.traverse((o) => {
         if (o.isMesh) {
@@ -1379,9 +1523,11 @@ async function loadTile(id, ti, tj, n = 0, retainForNear = true) {
       idx.push(n2, n2 + 1, n2 + 2, n2, n2 + 2, n2 + 3);
       n2 += 4;
     };
-    for (const [x0, y0, x1, y1, b0, b1, t02, t1, nx, ny] of rails.walls) {
+    for (const wall of rails.walls) {
+      const [x0, y0, x1, y1, b0, b1, t02, t1, nx, ny] = wall;
       const T0 = t02 + 0.05, T1 = t1 + 0.05;
       quad([x0, y0, b0 - 0.1], [x1, y1, b1 - 0.1], [x1, y1, T1], [x0, y0, T0], [-nx, -ny, 0]);
+      if (coping131?.has(wall)) continue;
       quad([x0, y0, T0], [x1, y1, T1], [x1 + nx * CAP, y1 + ny * CAP, T1], [x0 + nx * CAP, y0 + ny * CAP, T0], [0, 0, 1]);
     }
     t.walls = addMesh(t.group, geom({ pos: new Float32Array(pos), nor: new Int8Array(nor), col: new Uint8Array(col), idx: n2 > 65535 ? Uint32Array.from(idx) : Uint16Array.from(idx) }), wallMat);
@@ -1445,6 +1591,7 @@ async function loadTile(id, ti, tj, n = 0, retainForNear = true) {
     fsTrack(t);
     scene.add(t.group);
     t.state = "ready";
+    if (portal128 && tiles.get(t.id) === t) shareEdge126(t);
     t.useLo = !!t.simpleLo && rectDist(view.e, view.n, e0, n0, TILE_M) > LIMIT.loR;
     setLod(t, 1);
     if (stageOn()) {
@@ -1755,6 +1902,7 @@ function dropNear(t) {
 function unloadTile(t) {
   if (tiles.get(t.id) === t) {
     tiles.delete(t.id);
+    if (portal128) for (const cut of t.outgoing126 || []) refreshEdge126(tiles.get(cut.id));
     BO.ok("n:" + t.id);
   }
   if (t.state !== "ready") return;

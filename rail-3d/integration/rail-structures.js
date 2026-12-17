@@ -237,7 +237,7 @@ export function createRailStructures(scene){
       st.portals++;st.portalTracks+=members.length||1;
       st.portalSamples.push({p,angle,scale,halfWidth,spring,grade,system,tracks:members.length||1,coordinate:members[0]?.coordinate});
     }
-    if(detail>=1){const masks=portalClearanceVolumes(portals);
+    if(detail>=1||(globalThis.RAIL_ISLAND_PORTAL_128!==false&&portals.length)){const masks=portalClearanceVolumes(portals);
       for(const item of portals){if(due())yield;const reach=(item.halfWidth+PORTAL_DEPTH+PORTAL_WING+6)*item.scale;
         portalMasks=masks.filter(m=>m.box[0]<item.p[0]+reach&&m.box[3]>item.p[0]-reach&&m.box[1]<item.p[1]+reach&&m.box[4]>item.p[1]-reach);portal(item);}
       portalMasks=null;
