@@ -565,6 +565,14 @@ await attempt('X3', async () => {
   const B = 'dev-x3bbbb01';
   const r2 = await ride(w, { actor: B, day: TODAY, trainKey: 'afr_sched|' + t.train, startedAt: t0(TODAY) + (t.stops[0].arrSec - 31 * 60) * 1000, sec: 600, requestId: nextReq(), client: APP });
   ok('X3b 林鐵：首站前 31 分鐘（窗外）→ 400 unknown_train', r2.status === 400 && r2.json.error === 'unknown_train' && q.nRides(w, B) === 0, r2.text);
+  // 2027-01-01 換新表：2 次 12/31 是十字路 13:21 開的阿里山號、元旦停駛、1/2 起是阿里山 10:20 開的森里號。
+  const go = async (day, no, hm, actor) => { const w2 = world({ now: at(day, 20) }), [h, m] = hm.split(':').map(Number);
+    return ride(w2, { actor, day, trainKey: 'afr_sched|' + no, startedAt: t0(day) + (h * 60 + m) * 60000, sec: 600, requestId: nextReq(), client: APP }); };
+  for (const [day, no, hm, want] of [['2026-12-31', '2', '13:21', 200], ['2026-12-31', '2', '10:20', 400], ['2026-12-31', '3', '10:00', 400],
+    ['2027-01-01', '3', '10:00', 200], ['2027-01-01', '2', '10:20', 400], ['2027-01-02', '2', '10:20', 200], ['2027-01-02', '2', '16:30', 400]]) {
+    const x = await go(day, no, hm, 'dev-x3c' + String(nextReq()).replace(/[^0-9a-z]/gi, '').slice(-6).toLowerCase().padStart(6, '0'));
+    ok(`X3c 林鐵換表：${day} 的 ${no} 次 ${hm} 上車 → ${want}`, x.status === want, x.text);
+  }
 });
 await attempt('X4', async () => {
   const w = world({});

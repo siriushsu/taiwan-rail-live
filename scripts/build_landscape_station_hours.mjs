@@ -16,7 +16,9 @@ function stop(system, name, weekday, sec) {
   range[0] = Math.min(range[0],time); range[1] = Math.max(range[1],time+1);
 }
 for (const [system,file] of [['tra','tra_schedule'],['thsr','../scripts/seo_data/thsr_timetable'],['afr','afr_schedule_dense']]) {
-  const {trains,dates} = read(file);
+  const {trains:current,dates,periods=[]} = read(file);
+  // 有換表日的定期班表（林鐵）兩份都算：這份時段表不分日期，取聯集，換表當天不用重產也不會早關燈。
+  const trains = [...current,...periods.flatMap(p => p.trains)];
   const runs = (train,d) => {
     for (const s of train.stops) if (s.stop !== false) {
       stop(system,s.name,d,s.arrSec); stop(system,s.name,d,s.depSec);

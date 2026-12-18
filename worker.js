@@ -4,6 +4,7 @@ import { railPushScheduled, railPushRegister, railPushUnregister, railPushDecide
 import { tripAsk, tripExplain, tripAskStatus, tripAskScheduled, tripAskPurge, normDevice } from './scripts/trip_ask.mjs';
 import { WEATHER_CRON, weatherScheduled, weatherApi } from './scripts/weather_frames.mjs';
 import traScheduleSupplements from './scripts/tra_schedule_supplements.json' with { type: 'json' };
+import { schedulePeriodOn } from './scripts/lib/schedule_period.mjs';
 import {createPlatformProxy} from './scripts/tra_platform_proxy.mjs';
 import {
   TRTC_LEDGER_SCHEMA, buildTrtcModel, buildLedgerFromRaw,
@@ -8569,7 +8570,9 @@ async function bountyRideTrain(env, sys, day, no) {
     for (const [d, idxs] of Object.entries((S && S.dates) || {})) for (const i of Array.isArray(idxs) ? idxs : []) if (trains[i]) m.byDay.set(d + '|' + noOf(trains[i]), trains[i]);
     bountyRidesMem.set(sys, m);
   }
-  const tr = m.byDay.get(day + '|' + no) || m.byNo.get(String(no));
+  // 林鐵換表後同一個車次起訖會不同（2027-01-01 起），照乘車那天的表；那天的表沒有這個車次才用現行表的
+  const dated = sys === 'afr_sched' && schedulePeriodOn(S, day).trains.find(t => String(t.train) === String(no));
+  const tr = dated || m.byDay.get(day + '|' + no) || m.byNo.get(String(no));
   if (!tr) return null;
   return Array.isArray(tr)
     ? { kind: String(tr[1] || ''), stops: (tr[2] || []).filter(x => x[3] !== 0).map(x => String(((S.stations || [])[x[0]] || [])[0] || '')) }
@@ -9811,8 +9814,8 @@ async function cloudRideTrainOk(env, trainKey, day, startedAt) {
     // 不降級的話，檔一過期整條雲端搭乘就對台鐵全部 400。
     return trains.some(t => t && String(t[0]) === no);
   }
-  // afr_sched：定期班表，每天相同，所以只看車次與時間窗，不查日期。
-  const S = await cloudRideAsset(env, 'afr_schedule_dense.json');
+  // afr_sched：定期班表，同一份表內每天相同，所以只看車次與時間窗；換表的日子由 schedulePeriodOn 挑那一天的表。
+  const S = schedulePeriodOn(await cloudRideAsset(env, 'afr_schedule_dense.json'), day);
   return ((S && S.trains) || []).some(t => t && String(t.train) === no && Array.isArray(t.stops) && t.stops.length >= 2 &&
     cloudRideInWindow(day, startedAt, t.stops[0].arrSec, t.stops[t.stops.length - 1].depSec));
 }

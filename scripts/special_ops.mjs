@@ -98,6 +98,29 @@ function dropTrips(trains, drops, id, setName) {
   return trains;
 }
 
+// 例外日提早發車(官方公告「原首班車前」的逐站時刻表):rule.early = [{ from, step, hm, join?, joinLine? }]。
+// hm＝從站索引 from 起沿 step(±1)逐站的離站時刻,照官方表字面抄。
+// join:官方表只列到基準首班車前,同一班車過了首班車時刻就是基準裡「從下一站、於 join 發車」的中途始發車
+//   ⇒ 接成同一班,不另外多一台車。joinLine:那班掛在共線的另一條線(站索引相同),那條線要自己 drop 掉。
+// 沒有 join:表列之後到終點照同方向停站最多的一班的站間時分往下推(多數只剩終點站到達,官方表不列)。
+function addEarly(trains, early, base, linesOut, baseName, id, lid) {
+  for (const e of early) {
+    const tr = e.hm.split(' ').flatMap((hm, i) => [e.from + i * e.step, toSec(hm)]);
+    const last = tr[tr.length - 2], next = last + e.step, same = t => (t[t.length - 2] - t[0]) * e.step > 0;
+    if (e.join) {
+      const pool = e.joinLine ? linesOut[e.joinLine].sets[baseName] : trains;
+      const hit = pool.filter(t => t[0] === next && depOf(t) === toSec(e.join) && same(t));
+      if (hit.length !== 1) throw new Error(`special_ops ${id}: ${lid} 站 ${next} ${e.join} 發車的基準班次有 ${hit.length} 班(要恰好 1 班才能接)`);
+      if (e.joinLine) trains.push([...tr, ...hit[0]]); else hit[0].unshift(...tr);
+      continue;
+    }
+    const tpl = base.filter(same).reduce((a, b) => (b.length > a.length ? b : a));
+    const at = tpl.findIndex((v, i) => i % 2 === 0 && v === last);
+    for (let i = at + 2; i < tpl.length; i += 2) tr.push(tpl[i], tr[tr.length - 1] + tpl[i + 1] - tpl[i - 1]);
+    trains.push(tr);
+  }
+}
+
 // 臺北日期;SPECIAL_OPS_TODAY=YYYY-MM-DD 覆寫(測過期路徑)
 const taipeiToday = () => process.env.SPECIAL_OPS_TODAY || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date());
 
@@ -115,7 +138,7 @@ export function applySpecialOps(out, outPath, ROOT, log = console.log) {
     for (const [lid, rule] of Object.entries(op.lines)) {
       const L = out.lines[lid];
       if (op.from) { applyRange(L, lid, rule, op, outPath, ROOT, log); continue; }
-      try { applyLine(L, lid, rule, op, outPath, log); }
+      try { applyLine(L, lid, rule, op, outPath, out, log); }
       catch (e) {
         if (!expired) throw e;
         if (L) { delete L.sets[op.setName]; if (L.kinds) delete L.kinds[op.setName]; }
@@ -125,7 +148,7 @@ export function applySpecialOps(out, outPath, ROOT, log = console.log) {
   }
 }
 
-function applyLine(L, lid, rule, op, outPath, log) {
+function applyLine(L, lid, rule, op, outPath, out, log) {
   if (!L) throw new Error(`special_ops ${op.id}: 線 ${lid} 不存在於 ${outPath}`);
   // 例外日整天改跑另一種既有日型(官方公告「某日採週六時刻表」):只把 dates 指過去,不複製班表
   if (op.use) {
@@ -135,17 +158,21 @@ function applyLine(L, lid, rule, op, outPath, log) {
     log(`  ⚑ ${lid} 例外日 ${op.dates.join(' ')} 改跑「${op.use}」`);
     return;
   }
-  const base = L.sets[op.base];
-  if (!base) throw new Error(`special_ops ${op.id}: ${lid} 沒有基準 set「${op.base}」`);
-  if (!op.dates) { addTrips(L, op.base, rule.add || [], op.id, log); return; }
+  const baseName = rule.base || op.base;             // 同一則公告跨多條線、各線假日 set 名稱不同時逐線指定
+  const base = L.sets[baseName];
+  if (!base) throw new Error(`special_ops ${op.id}: ${lid} 沒有基準 set「${baseName}」`);
+  if (!op.dates) { addTrips(L, baseName, rule.add || [], op.id, log); return; }
   let trains = base.map(tr => tr.slice());
   // 車種(目前只有機捷有 kinds)跟著班次走:前端要求 kinds 與 set 等長同序,缺了那天整天留白。
   // 稀釋/停駛只是挑掉班次;加密生出的新班不知車種,記 '0'(前端當未標)。
-  const bk = L.kinds?.[op.base], kindOf = new Map(bk ? trains.map((tr, i) => [tr, bk[i]]) : []);
+  const bk = L.kinds?.[baseName], kindOf = new Map(bk ? trains.map((tr, i) => [tr, bk[i]]) : []);
   if (rule.thin) trains = thin(trains, toSec(rule.thin.from), rule.thin.headwayMin * 60);
   if (rule.suspend) trains = suspend(trains, toSec(rule.suspend.from), rule.suspend.branchFrom);
   if (rule.densify) trains = densify(trains, toSec(rule.densify.from), rule.densify.headwaySec);
   if (rule.drop) trains = dropTrips(trains, rule.drop, op.id, op.setName);
+  // trimBefore:基準裡早於這個時刻的站是建置時回推的始發站(官方沒有那筆發車),例外日照官方拿掉
+  if (rule.trimBefore) for (const tr of trains) while (depOf(tr) < toSec(rule.trimBefore)) tr.splice(0, 2);
+  if (rule.early) addEarly(trains, rule.early, base, out.lines, op.base, op.id, lid);
   trains.sort((a, b) => depOf(a) - depOf(b) || endOf(a) - endOf(b));
   L.sets[op.setName] = trains;
   if (bk) L.kinds[op.setName] = trains.map(tr => kindOf.get(tr) ?? '0').join('');

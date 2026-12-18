@@ -15,6 +15,7 @@
 // 完全沒經過 specialOf。「台」分頁把台鐵與林鐵載進同一個 state.trains,環島之星的 trainNos
 // ['1','2'] 於是撈到林鐵的 1/2 次;而環島之星並非天天開,今日名冊沒有台鐵 1/2 時,林鐵那兩班
 // 就是僅有的候選 ⇒ 點下去 100% 跑成阿里山林鐵。
+import { schedulePeriodOn } from './lib/schedule_period.mjs';
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
@@ -60,7 +61,8 @@ ok(servedHash === localHash, `伺服器供的 index.html 與本樹逐 byte 相�
 if (servedHash !== localHash) { console.log('\n目標不符,後續斷言無意義,中止。'); done(1); }
 
 // ── 資料層:撞號清單與「今日應有的候選」自己算一次 ──────────────────────────
-const afr = JSON.parse(readFileSync(path.join(ROOT, 'data/afr_schedule_dense.json'), 'utf8'));
+const afr = schedulePeriodOn(JSON.parse(readFileSync(path.join(ROOT, 'data/afr_schedule_dense.json'), 'utf8')),
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date())); // 畫面畫的是今天適用的那份表
 const sp = JSON.parse(readFileSync(path.join(ROOT, 'data/tra_special_trains.json'), 'utf8'));
 const afrNos = new Set(afr.trains.map(t => String(t.train)));
 const namedNos = new Map();

@@ -37,6 +37,11 @@ export function createAfrTiming(source,lengths,passTimes=new Map()){
  }
  return {stops,runs,fallbacks};
 }
+// 定期班表換表（林鐵 2027-01-01）：派車計畫帶 from／until（含當日，台北日期）的只在那段期間有效。
+// 另一份表的車不能拿來算交會與銜接，所以先挑出當天有效的計畫再建動作。
+export function dispatchOn(dispatch,day){
+ return {...dispatch,plans:Object.fromEntries(Object.entries(dispatch.plans).filter(([,p])=>(!p.from||p.from<=day)&&(!p.until||day<=p.until)))};
+}
 // 只借派軌快照的站序、股道與班表，忽略它的等待。園區往返在共用停車點銜接顯示；
 // 不跨支線、不搬車，也不宣稱是官方公布的車組運用。
 export function createAfrTimetablePolicy(dispatch,pack){
@@ -48,6 +53,17 @@ export function createAfrTimetablePolicy(dispatch,pack){
    if(tail&&pack.paths[peer.plan.pathIds[0]]&&last.name===first.name&&stops.at(-2).name===peer.stops[1]?.name&&tail.to===pack.paths[peer.plan.pathIds[0]].from
     &&first.arrSec>=last.arrSec&&first.arrSec<=last.depSec&&first.depSec>=last.arrSec&&first.depSec-last.arrSec<=1800)
     hideAt=hideAt==null?first.arrSec:Math.min(hideAt,first.arrSec);
+   // 對向兩班都不停的單線交會（116 年新表的 2 次與 5 次）：官方沒有公布會車站，挑交會點兩側各走不同股道、時刻最接近的那一站，
+   // 兩班同時通過，取推算時刻的平均；任一班在那一側有正式停靠就由下面的規則處理。
+   const at=i=>{const j=peer.stops.findIndex(p=>p.name===stops[i].name);return j>0&&j<peer.stops.length-1?j:-1;};
+   for(let i=0;i<stops.length-1;i++){
+    const j=peer.stops.findIndex(p=>p.name===stops[i].name);if(j<1||peer.stops[j-1].name!==stops[i+1].name)continue;
+    if(!(stops[i].depSec<peer.stops[j].arrSec&&stops[i+1].arrSec>peer.stops[j-1].depSec))continue;
+    const meet=[i,i+1].map(k=>({k,j:at(k)})).filter(({k,j})=>k>0&&k<stops.length-1&&j>0&&stops[k].stop===false&&peer.stops[j].depSec<=peer.stops[j].arrSec
+      &&pack.paths[plan.pathIds[k-1]]?.to!==pack.paths[peer.plan.pathIds[j-1]]?.to)
+     .map(m=>({...m,gap:Math.abs(stops[m.k].arrSec-peer.stops[m.j].arrSec)})).sort((x,y)=>x.gap-y.gap)[0];
+    if(meet)passTimes.set(meet.k,(stops[meet.k].arrSec+peer.stops[meet.j].arrSec)/2);
+   }
    for(let i=1;i<stops.length-1;i++){
     const s=stops[i];if(s.stop!==false)continue;
     const j=peer.stops.findIndex(p=>p.name===s.name),p=peer.stops[j];if(!p||p.depSec<=p.arrSec)continue;

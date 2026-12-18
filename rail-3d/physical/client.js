@@ -2,6 +2,7 @@ import {createPhysicalMotion} from './motion.js';
 import {createMetroPhysicalMotion} from './metro-motion.js';
 import {bindPortalPaths} from './portal-paths.js';
 import {createDisplayLevelLookup} from './display-level.js';
+import {dispatchOn} from './afr-timing.js';
 // 這裡的股道幾何與各系統既有的示意線形必須對得上,對不上的系統一律沿用原定位
 // ——與本模組既有的「班表簽章不符時沿用原始定位」同一條原則,寧可不套也不要套錯。
 //
@@ -26,7 +27,8 @@ export async function loadPhysicalMotion(){
  // 平面定位只要股道幾何與派車表。高程／層位／洞口三份顯示剖面(解壓後約 23 MB)只有立體算繪會讀
  // (route-runtime 的 elevation／level／levelAt 都是查詢當下才看 profiles.entries),所以先給空殼,
  // 等 rail-3d 要掛算繪器時呼叫 ensureProfiles() 再抓、填進同一個物件——只看平面圖的人不必下載這一包。
- const [network,dispatch,metroNetwork]=await Promise.all(['network.json','dispatch.json','metro-network.json'].map(json));
+ const [network,allDispatch,metroNetwork]=await Promise.all(['network.json','dispatch.json','metro-network.json'].map(json));
+ const dispatch=dispatchOn(allDispatch,new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei'}).format(new Date()));
  const profiles={entries:{}},metroProfiles={entries:{}};let levels={entries:{},portals:[]},profilesLoad=null,portalPaths=null;
  const ensureProfiles=()=>profilesLoad||(profilesLoad=Promise.all(['display-profiles.json','metro-display-profiles.json','level-profiles.json'].map(json)).then(([p,mp,l])=>{
   levels=l;portalPaths=null;

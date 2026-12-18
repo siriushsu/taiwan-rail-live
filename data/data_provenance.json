@@ -11,13 +11,13 @@
    "checksum": "602ed4cda45166b7c481b935bea650bf"
   },
   "data/afr_schedule_dense.json": {
-   "sourceDescription": "時刻表來源:交通部 TDX v3/Rail/AFR/GeneralTrainTimetable(EffectiveDate=2024-02-15T00:00:00+08:00),2026-07 抓取,原始10車次、收錄50車次。",
+   "sourceDescription": "時刻表來源:交通部 TDX v3/Rail/AFR/GeneralTrainTimetable(EffectiveDate=2024-02-15T00:00:00+08:00),2026-12 抓取,原始10車次、收錄50車次。",
    "sourceField": "source_notes",
-   "effectiveDate": "20260721",
+   "effectiveDate": "20261217",
    "effectiveDateField": "date",
    "geometrySource": "TDX+OSM",
    "coordinateBasis": "WGS84(OSM 段);TDX 段未載明(payload 無 CRS 欄位)——兩者實測同框,build_tdx.mjs 對 K03 的座標修正即以 OSM 座標落在 TDX 軌道幾何上離軌 0m 為據",
-   "checksum": "bcba7259a4f1e843d7b0c1481df8fd4a"
+   "checksum": "a9767d9dcfc73830662f94f59317b21f"
   },
   "data/bounty_rules.json": {
    "sourceDescription": "本站自訂的懸賞門檻與文案定義,無外部資料源;客端即時提示與伺服器端隔日驗證共讀同一份(見檔內 note)",
@@ -413,7 +413,7 @@
    "effectiveDateField": null,
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "0c2614c55f5b8e01f0fd994ddd8010f2"
+   "checksum": "b766ef542039797f08d1719ed06441f7"
   },
   "data/tymc.json": {
    "sourceDescription": "交通部 TDX 運輸資料流通服務(桃園機場捷運:路線幾何/站序/班距/站間行駛時間,2026-07 抓取);以普通車全站停靠型態繪製 2026-07-11:移除新北產業園區站西側shape反向重走段(同軌去回偽折返,致列車視覺繞圈);站點d重投影。",

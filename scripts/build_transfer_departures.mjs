@@ -7,6 +7,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { schedulePeriodOn } from './lib/schedule_period.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const D = f => path.join(ROOT, 'data', f);
@@ -98,9 +99,10 @@ for (const [sys, file] of Object.entries(SCHED_SYS)) {
   // （fetch_tra_schedule.py）自己給的「今天實際發車的那份索引」，逐車次唯一、
   // 無重覆——直接對應本檔開頭「只出當日」的註解。THSR／AFR 沒有這層多日聯集
   // （各自的 trains 就是單日班表），不需要這步。
+  // 林鐵定期班表有換表日，照這份接續表的營運日挑。
   const trains = sys === 'TRA' && Array.isArray(d.dates?.[d.date])
     ? d.dates[d.date].map(i => d.trains[i])
-    : d.trains;
+    : schedulePeriodOn(d, DATE).trains;
 
   const wantNames = wantNamesBySys[sys];
   const rows = [];

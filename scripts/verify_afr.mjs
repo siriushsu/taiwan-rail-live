@@ -13,6 +13,7 @@
 //     抵消並在接縫留下銳角。用「路徑自身累積轉向角」量,不可用「相對重心方位角」(偏心螺旋會失真)。
 //   · TDX 班次的 TrainTypeID/TrainTypeName 十班全 null,車種是本專案依起訖路線歸類的四類;
 //     前端用 typeName 做繪製 gate(state.visible.has),故 key 不可與台鐵車種相撞。
+import { schedulePeriodOn } from './lib/schedule_period.mjs';
 import { readFileSync } from 'node:fs';
 import { createPlanBinding } from '../rail-3d/physical/plan-binding.js';
 import { createHash } from 'node:crypto';
@@ -208,7 +209,9 @@ console.log('\n═══ C. 之字形折返（阿里山碰壁）═══');
 }
 
 console.log('\n═══ D. 班表 data/afr_schedule_dense.json ═══');
-const sch = JSON.parse(readFileSync('data/afr_schedule_dense.json', 'utf8'));
+const schAll = JSON.parse(readFileSync('data/afr_schedule_dense.json', 'utf8'));
+// 這一節驗 115 年底以前那份表（TDX＋紙本照片）；116 年新表的逐站時刻由 scripts/verify_afr_periods.mjs 對官網。
+const sch = schedulePeriodOn(schAll, '2026-12-31');
 // 車次組成:TDX 常態表 10 班,扣除祝山線觀日列車 97/98(佔位時間,前端逐日推算合成),
 // 加官網補充的沼平/神木完整區間車 42 班(TDX 只收每線最後一往返)→ 靜態班表應為 50 班。
 ok(sch.trains?.length === 50, `50 個車次（TDX 10−祝山2＋官網補充42；實得 ${sch.trains?.length}）`);
@@ -395,7 +398,8 @@ for (const [engine, name] of [[chromium, 'chromium'], [webkit, 'webkit']]) {
   // ——id 會再改,成員關係才是這條判準真正在乎的事。
   ok(r.sysId === 'afr_sched' && r.groupMembers.includes('afr_sched') && r.groupMembers.includes('tra_sched'),
     `[${name}] 林鐵與台鐵同群（載入群組 ${r.group}：${r.groupMembers.join('/') || '無成員'}）`);
-  ok(r.trains === 52, `[${name}] 52 車次載入（靜態 50＋前端合成觀日 97/98）`);
+  const staticN = schedulePeriodOn(schAll, todayTW).trains.length;
+  ok(r.trains === staticN + 2, `[${name}] ${staticN + 2} 車次載入（今天適用的靜態班表 ${staticN}＋前端合成觀日 97/98）`);
   ok(r.seg.straight === 0 && r.seg.onShape > 0, `[${name}] 貼軌 ${r.seg.onShape} 段全部貼上軌道、0 段退回直線`);
   ok(r.running > 0, `[${name}] 11:00 有 ${r.running} 班在跑`);
   ok(r.offTrack.length === 0, `[${name}] 所有奔跑中列車都在軌道上（>50m 者：${r.offTrack.join(',') || '無'}）`);

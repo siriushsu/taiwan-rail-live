@@ -6176,14 +6176,14 @@
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
+        <li data-cl-of="afrnewyear1218"><span class="d">12/18</span><span>阿里山林鐵 2027 年 1/1 起換成新時刻表，並加開每天一往返的新列車「森里號」（1/2 起開行）；網站到日期會自動換表，12/31 以前的班次不變</span></li>
+        <li data-cl-of="marathon1218"><span class="d">12/18</span><span>12/20 臺北馬拉松當天，北捷各主線提前清晨 5 點起陸續發車，地圖上 5 點就有車；新北投、小碧潭支線仍 6 點開始，6 點後照原本假日班表</span></li>
         <li data-cl-of="overlap1217"><span class="d">12/17</span><span>修正立體地圖上兩處對向列車會車時車身互相穿過：臺南地下化南端出口兩股靠得太近，現在把北上那股往外移開；成功—追分之間被排在同一股的兩班車，現在各走各的股道</span></li>
         <li data-cl-of="portal1217"><span class="d">12/17</span><span>修正地景地圖的隧道口：山坡不再塞住洞口，鐵軌會接進洞裡；浮洲高架道路下經過的列車，車廂也不再一節透明一節不透明</span></li>
         <li data-cl-of="xike1217"><span class="d">12/17</span><span>修正台鐵汐科站的列車停到月台外：官方座標偏離月台約 300 公尺，改用實際月台位置後，停靠與通過的列車都走在對的地方</span></li>
         <li data-cl-of="afrbranch1217"><span class="d">12/17</span><span>修正自製的阿里山林鐵列車開到沼平、對高岳、祝山時偏離軌道：現在整趟貼著實際股道跑，也會在阿里山站折返</span></li>
         <li data-cl-of="ridesbounty1217"><span class="d">12/17</span><span>隱私權政策更新：下一版 App 的「搭乘紀錄」會一起列出你錄過的校正懸賞，用的是你已經上傳的錄程，不會多蒐集資料</span></li>
         <li data-cl-of="crowdwait1216"><span class="d">12/17</span><span>修正在月台等誤點台鐵列車時先開始錄程，上車後地圖仍不採用車上位置的問題；列車開動後，地圖會改用車上回報的位置</span></li>
-        <li data-cl-of="rides1216"><span class="d">12/16</span><span>隱私權政策更新：寫明 App 2.1.6 起的「搭乘紀錄」只存在你的手機上，不會上傳也不會同步到帳號，可以逐筆刪除或全部清除</span></li>
-        <li data-cl-of="xmasview1216"><span class="d">12/16</span><span>修正新地景三處畫面：轉動鏡頭時台北 101 底座不再閃動，拉近看列車的聖誕裝飾不再破碎，列車也不再穿過車站前的聖誕樹</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
@@ -6217,6 +6217,8 @@
         <li data-cl="weatherapp1023"><span class="d">10/23</span><span>修正 App 颱風資訊整份重複顯示，改為各系統公告；補上新北環狀線、三鶯線 10/23 約 15 分鐘班距，淡海與安坑仍待確認</span></li>
         <li data-cl="weather1022"><span class="d">10/22</span><span>新增颱風期間全台鐵道營運提醒與官方來源，明確標示停駛、調整班距及待確認資訊；地圖有車不代表實際開行；開啟颱風公告時跟車卡暫時隱藏</span></li>
         <li class="grp">路網與車站</li>
+        <li data-cl="afrnewyear1218"><span class="d">12/18</span><span>阿里山林鐵 2027 年 1/1 起換成新時刻表，並加開每天一往返的新列車「森里號」（1/2 起開行）；網站到日期會自動換表，12/31 以前的班次不變</span></li>
+        <li data-cl="marathon1218"><span class="d">12/18</span><span>12/20 臺北馬拉松當天，北捷各主線提前清晨 5 點起陸續發車，地圖上 5 點就有車；新北投、小碧潭支線仍 6 點開始，6 點後照原本假日班表</span></li>
         <li data-cl="overlap1217"><span class="d">12/17</span><span>修正立體地圖上兩處對向列車會車時車身互相穿過：臺南地下化南端出口兩股靠得太近，現在把北上那股往外移開；成功—追分之間被排在同一股的兩班車，現在各走各的股道</span></li>
         <li data-cl="portal1217"><span class="d">12/17</span><span>修正地景地圖的隧道口：山坡不再塞住洞口，鐵軌會接進洞裡；浮洲高架道路下經過的列車，車廂也不再一節透明一節不透明</span></li>
         <li data-cl="xike1217"><span class="d">12/17</span><span>修正台鐵汐科站的列車停到月台外：官方座標偏離月台約 300 公尺，改用實際月台位置後，停靠與通過的列車都走在對的地方</span></li>
@@ -7966,7 +7968,8 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1217b：汐科停車點搬回月台（issue #137，更新紀錄 xike1217；派車表與路網重產）；自製林鐵開到沼平線、祝山線貼實體股道（issue #138，更新紀錄 afrbranch1217）。
 // v1217c：地景地圖隧道口與浮洲車廂分層修正（rail-3d、landscape-web 共 6 個前端檔；RAIL_ISLAND_PORTAL_128 預設開，頁面載入前設 false 就退回 v1217b 的畫面；更新紀錄 portal1217）。資料檔不動。
 // v1217d：立體地圖對向會車車身互穿修正——臺南地下化南端西側銜接段 tainan-ug-link-w 往西推開到離東側 4 m（network、display-profiles、level-profiles；remaining-routes 重釘 waysSha256）；成功—追分 2613 改走往成功那一股（dispatch、tra_overtake_tracks、data_manifest、data_provenance）。前端程式不動；更新紀錄 overlap1217。
-const BUILD = 'v1217d';
+// v1218a：併入 12/20 臺北馬拉松北捷各主線清晨 5 時起發車（special_ops trtc-20261220-marathon）與阿里山林鐵 2027-01-01 新時刻表＋森里號（班表檔 periods、依日期生效）；前端只加更新紀錄 marathon1218、afrnewyear1218。
+const BUILD = 'v1218a';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -11949,7 +11952,7 @@ const HSR_DEP_MID_SEC = 30;
 // 腳本與報告在 native 主樹 build/誤點車更準_1210/。
 const TRA_CAL_EMU = { under: 29, zero: 25 };
 const PERF_RULES = [ // carName 正整比對(鏡射 KIND_RULES 順序,先中先贏)
-  [/阿里山號|祝山線|神木線|沼平線|觀日/, { a: 0.7, b: 1.1, v: 45 }], // 阿里山林鐵 762mm 窄軌小火車(登山段極慢;觀日=祝山觀日列車 carName)
+  [/阿里山號|森里號|祝山線|神木線|沼平線|觀日/, { a: 0.7, b: 1.1, v: 45 }], // 阿里山林鐵 762mm 窄軌小火車(登山段極慢;觀日=祝山觀日列車 carName)
   [/普快車|普通車/, { a: 1.3, b: 2.4, v: 100 }],     // 藍皮普快/傳統客車
   [/\(太/,   { a: 1.88, b: 3.6, bStop: 1.0, v: 135 }], // 太魯閣 TEMU1000(傾斜式)
   [/\(普/,   { a: 1.84, b: 3.6, bStop: 1.0, v: 135 }], // 普悠瑪 TEMU2000(傾斜式)
@@ -21065,7 +21068,7 @@ function refreshDataNoteI18n() {
   const ids = new Set((state.schedSystems || []).map(sys => sys.id));
   let source;
   if (state.deco && ids.size > 1) source = '資料來源：各營運機構官方時刻表與交通部 TDX。台鐵套用即時誤點，支援的捷運路網依官方即時資訊校正；停駛、取消、加開與臨時班距調整可能未反映。';
-  else if (ids.has('afr_sched') && ids.size === 1) source = '資料來源：交通部 TDX 阿里山林業鐵路定期時刻表。本線無即時位置或誤點資料，且可能因天候或維修停駛；祝山觀日列車為推算，請以林鐵當日公告為準。';
+  else if (ids.has('afr_sched') && ids.size === 1) source = '資料來源：林鐵官網與交通部 TDX 的阿里山林業鐵路定期時刻表。本線無即時位置或誤點資料，且可能因天候或維修停駛；祝山觀日列車為推算，請以林鐵當日公告為準。';
   else if (ids.has('tra_sched')) source = '資料來源：台鐵官方每日時刻表與交通部 TDX 即時誤點。動畫依時刻表推演並在目前時刻套用誤點；停駛、取消或加開班次可能未反映。';
   else if (ids.has('thsr_sched')) source = '資料來源：交通部 TDX 高鐵每日時刻表。動畫依當日真實時刻表推演；營運異常請以高鐵官方公告為準。';
   else source = '資料來源：各捷運公司與交通部 TDX 官方時刻表。支援的路網在營運時段依官方即時資訊校正；部分路線無逐班時刻，以官方班距推算。';
@@ -21139,7 +21142,7 @@ function loadSystem(sys) {
     reproject();
     document.getElementById('note').textContent = sys.id === 'afr_sched' // i18n-literal-ok: 繁中原文；finishLoad() 存進 state._noteZh 後，外語由 refreshDataNoteI18n() 當場換成字典摘要
       // 林鐵走 TDX 定期時刻表(每日相同,非每日檔),且無即時介接→文案不可沿用台鐵/高鐵那兩支
-      ? ('資料來源：交通部TDX平臺 阿里山林業鐵路定期時刻表' + (sys.data.date ? '（' + sys.data.date + ' 擷取）' : '') +
+      ? ('資料來源：林鐵官網與交通部TDX平臺的阿里山林業鐵路定期時刻表' + (sys.data.date ? '（' + sys.data.date + ' 擷取）' : '') +
         '，共 ' + state.trains.length + ' 車次；林鐵未提供列車即時位置與誤點介接，畫面一律依官方公告時刻表推演。' +
         // 祝山線時刻是推算的——要寫在使用者看得到的地方,不能讓推算值被當成官方公告
         '祝山線觀日列車（車次 97/98）沒有固定時刻表，開車時間每天隨日出調整、於乘車前一日 16:30 才由林鐵公告；畫面依官方「祝山觀日平台日出時間概況表」推算（去程約日出前 72 分發車，以 2026/7/19 官方公告 04:20 校準），班次列標「推算」，實際發車以林鐵當日公告為準。' +
@@ -21729,6 +21732,7 @@ const TYPE_DESC = {
   // 阿里山林鐵四種列車(typeName 與台鐵不撞名;事實依林鐵官網/維基 2026-07 查證,
   // 獨立山圈數採官網技術頁逐字「3圈半」,神木線全長官方無直接數據故不寫公里數)
   '阿里山號': '762mm 窄軌登山鐵路的主力列車，由柴油機車與阿里山號客車編成，自海拔 30 公尺的嘉義爬升至 2,216 公尺的阿里山——途中螺旋繞行獨立山三圈半，再以之字形折返「碰壁」而上。',
+  '森里號': '2027 年元旦上路的新列車，每天一往返，行駛嘉義與阿里山之間；中途停北門、竹崎、交力坪、奮起湖、二萬平，全車對號、不賣站票。',
   '沼平線': '阿里山站到沼平站 1.3 公里的園區支線，單程約 6 分鐘；站旁沼平公園種了約 600 株櫻花，是阿里山賞櫻密度最高的區域。',
   '神木線': '阿里山站到神木站的園區支線，單程約 7 分鐘；神木站海拔 2,138 公尺，下車即達巨木群棧道，可步行親近香林神木與千年紅檜巨木群。',
   '祝山線': '專為看日出而生的支線，從阿里山站經對高岳爬上 6.25 公里外、海拔 2,451 公尺的祝山車站——全台海拔最高的火車站；觀日列車每天隨日出時刻開行。',
@@ -40383,7 +40387,15 @@ function nearestSameWeekday(target, keys) {
   }
   return best;
 }
+// 定期班表換新表的日子(林鐵 2027-01-01 起新表):periods＝其他日期區間的整份班表,頂層 trains 是檔案產出時的現行表。
+// 說明與欄位見 scripts/lib/schedule_period.mjs(同一支,verify_afr_periods.mjs 比對兩份)。沒有 periods 的系統原樣通過。
+function schedulePeriodOn(data, day) {
+  const p = (data && Array.isArray(data.periods) ? data.periods : []).find(x => (!x.from || x.from <= day) && (!x.until || day <= x.until));
+  const s = p ? { ...data, ...p } : data, late = t => t && t.from > day;
+  return s && Array.isArray(s.trains) && s.trains.some(late) ? { ...s, trains: s.trains.filter(t => !late(t)) } : s;
+}
 function resolveScheduleDay(data) {
+  data = schedulePeriodOn(data, todayStr('Asia/Taipei'));
   if (!data || !data.dates || !Array.isArray(data.trains)) return data; // 舊格式/其他系統原樣通過
   const keys = Object.keys(data.dates);
   if (!keys.length) return data;

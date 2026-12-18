@@ -67,7 +67,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // ── 車輛性能（與 index.html PERF_RULES 同步；只用來分車種類別與退回梯形）
 const PERF_RULES = [
-  [/阿里山號|祝山線|神木線|沼平線|觀日/, { k: 'afr', a: .7, b: 1.1, v: 45 }],
+  [/阿里山號|森里號|祝山線|神木線|沼平線|觀日/, { k: 'afr', a: .7, b: 1.1, v: 45 }],
   [/普快車|普通車/, { k: 'ord', a: 1.3, b: 2.4, v: 100 }],
   [/\(太/, { k: 'tilt', a: 1.88, b: 3.6, v: 135 }],
   [/\(普/, { k: 'tilt', a: 1.84, b: 3.6, v: 135 }],

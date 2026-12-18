@@ -116,6 +116,7 @@ Object.assign(out.trainTypes, {
   '莒光/復興': { en: 'Chu-Kuang / Fu-Hsing', ja: '莒光号／復興号' },
   '高鐵': { en: 'High Speed Rail', ja: '高速鉄道' },
   '阿里山號': { en: 'Alishan Express', ja: '阿里山号' },
+  '森里號': { en: 'Evi Train', ja: '森里号' },
   '神木線': { en: 'Shenmu Line', ja: '神木線' },
   '沼平線': { en: 'Zhaoping Line', ja: '沼平線' },
   '祝山線': { en: 'Zhushan Line', ja: '祝山線' },

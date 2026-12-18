@@ -1,6 +1,6 @@
 {
  "data/afr.json": "602ed4cda45166b7c481b935bea650bf",
- "data/afr_schedule_dense.json": "bcba7259a4f1e843d7b0c1481df8fd4a",
+ "data/afr_schedule_dense.json": "a9767d9dcfc73830662f94f59317b21f",
  "data/bounty_rules.json": "f1b87ff6e8871a135447e5953da1d05a",
  "data/crossings.json": "c7fa5027ed1e247b3dc902e9068f9a95",
  "data/krtc.json": "b3cb09bbfd78ea6b39725322dfde0701",
@@ -44,7 +44,7 @@
  "data/transfer_departures.json": "61108beb59ca69f2922faf0c61880f30",
  "data/trtc.json": "ca50bca35be0826e63fc7dac77411010",
  "data/trtc_codes.json": "7421673a20c110c4e8305b88667e37b1",
- "data/trtc_times.json": "0c2614c55f5b8e01f0fd994ddd8010f2",
+ "data/trtc_times.json": "b766ef542039797f08d1719ed06441f7",
  "data/tymc.json": "f38a0f61c1eb6b57a00853dfd3e41e78",
  "data/tymc_times.json": "306b25674022f818a1cfad72f3dfd8af"
 }

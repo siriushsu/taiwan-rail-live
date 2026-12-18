@@ -1136,6 +1136,9 @@ export function trtcServiceSecOfEpoch(epochSec) {
 // 兩份手抄本留給下一單換源時統一),回傳 sets 的鍵('週日'/'平日'/'週六'等)。查無日型走一般星期幾規則。
 export function trtcDayKeyForLine(lineTimes, dayTypeTable, serviceDay) {
   if (!lineTimes) return null;
+  // 特定日期的例外班表(data/special_ops.json → dates)優先,與前端 prepFreqTimes 同一條規則
+  const special = lineTimes.dates && lineTimes.dates[serviceDay];
+  if (special && lineTimes.sets && lineTimes.sets[special]) return special;
   const dt = dayTypeTable && dayTypeTable[serviceDay];
   if (dt === 1) return lineTimes.holiday || (lineTimes.days && lineTimes.days[0]) || null;
   if (dt === 2) return (lineTimes.days && lineTimes.days[1]) || null;

@@ -190,7 +190,7 @@ literalKeys.push(
   // 發車時間標籤、環島順行／逆行（FORM_LABELS／DIR_LABEL）、超過一天的原因（FORM_REASON）；
   // 車牌色鈕標籤與色盤類別名稱（FORM_LABELS.colorlabel、host.t(色盤鍵)）。
   '每天發車時間', '順行', '逆行', '全程超過 24 小時，換個停站方式或方向試試',
-  '車牌顏色', '自強', '莒光/復興', '區間車', '區間快', '其他', '阿里山號', '神木線', '沼平線', '祝山線',
+  '車牌顏色', '自強', '莒光/復興', '區間車', '區間快', '其他', '阿里山號', '森里號', '神木線', '沼平線', '祝山線',
 );
 // 機務段:my-train-depot.js 的 tr(…)。時段鈕、股道看板與 index.html 三元運算式裡的字串經變數才翻,regex 抓不到,手動列出。
 const depotSource = fs.readFileSync(path.join(root, 'my-train-depot.js'), 'utf8');

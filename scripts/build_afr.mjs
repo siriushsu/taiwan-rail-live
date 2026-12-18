@@ -579,29 +579,31 @@ async function main() {
     ['神木', '阿里山', 7, [['101', '10:00'], ['103', '10:30'], ['105', '11:00'], ['107', '11:30'], ['109', '12:00'],
       ['111', '13:30'], ['113', '14:00'], ['115', '14:30'], ['117', '15:10'], ['119', '15:40'], ['121', '16:10']]],
   ];
-  const tdxNos = new Set(ttRaw.TrainTimetables.map(t => String(t.TrainInfo.TrainNo)));
-  const hm2 = s => { const [h, m] = s.split(':'); return { h, m }; };
-  let webAdded = 0;
-  const allTimetables = [...ttRaw.TrainTimetables];
-  for (const [from, to, runMin, deps] of WEB_SUPPLEMENT) {
-    for (const [no, dep] of deps) {
-      if (tdxNos.has(no)) continue; // TDX 已有的班次以 TDX 為準(時刻已驗證與官網一致)
-      const d0 = hms2sec(dep), fmt = s => `${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}`;
-      allTimetables.push({
+  // 🔴 支線一律以官網為準,不再讓 TDX 的 53/54/120/121 優先:2026-12-17 TDX 已提前把這四班換成
+  // 116 年新表的時刻(53 次 15:30、120 次 15:40),檔頭的 EffectiveDate 卻還是 2024-02-15,而官網寫明舊表適用到 115/12/31。
+  const WEB_NOS = new Set(WEB_SUPPLEMENT.flatMap(([, , , deps]) => deps.map(([no]) => no)));
+  // 起站提早進站、終點停留的分鐘數:預設各 3 分;這四班照 TDX 換表前的原值(派車表的停靠簽章綁著它)。
+  const TDX_2026_STAY = { '53': [4, 4], '54': [14, 4], '120': [3, 13], '121': [13, 3] };
+  const branchTimetables = (table, stay = {}) => table.flatMap(([from, to, runMin, deps]) => deps.map(([no, dep]) => {
+      const d0 = hms2sec(dep), [pre, post] = stay[no] || [3, 3], fmt = s => `${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}`;
+      return {
         TrainInfo: { TrainNo: no, Note: ' ' },
         StopTimes: [
-          { StopSequence: 1, StationName: { Zh_tw: from }, ArrivalTime: fmt(d0 - 180), DepartureTime: dep },
-          { StopSequence: 2, StationName: { Zh_tw: to }, ArrivalTime: fmt(d0 + runMin * 60), DepartureTime: fmt(d0 + runMin * 60 + 180) },
+          { StopSequence: 1, StationName: { Zh_tw: from }, ArrivalTime: fmt(d0 - pre * 60), DepartureTime: dep },
+          { StopSequence: 2, StationName: { Zh_tw: to }, ArrivalTime: fmt(d0 + runMin * 60), DepartureTime: fmt(d0 + (runMin + post) * 60) },
         ],
-      });
-      webAdded++;
-    }
-  }
+      };
+  }));
+  const webAdded = WEB_NOS.size;
+  // TDX 哪天把本線也換成新表,這裡就不能再當成 115/12/31 以前的表用。
+  if (String(ttRaw.TrainTimetables.find(t => String(t.TrainInfo.TrainNo) === '1')?.TrainInfo.EndingStationName?.Zh_tw) !== '十字路')
+    throw new Error('TDX 的本線 1 次已經不是開往十字路：116 年新表已進 TDX，請改用 scripts/promote_afr_period.mjs 換表，不要重產舊表');
+  const web = new Map(branchTimetables(WEB_SUPPLEMENT, TDX_2026_STAY).map(t => [t.TrainInfo.TrainNo, t])), take = no => { const t = web.get(no); web.delete(no); return t; };
+  const allTimetables = [...ttRaw.TrainTimetables.map(t => take(String(t.TrainInfo.TrainNo)) || t), ...web.values()];
 
-  const trainsOut = [];
   const sunriseExcluded = [];
   let fallbackSegments = 0, totalSegments = 0;
-  for (const t of allTimetables) {
+  const densify = (timetables, classify) => { const trainsOut = []; for (const t of timetables) {
     const no = String(t.TrainInfo.TrainNo);
     // 祝山線觀日列車:TDX 常態表給的是佔位時間(97=阿里山08:00發車),但 TrainInfo.Note 自己註明
     // 「停靠時間根據日出時間而定」。官方林鐵支線頁(afrch.forest.gov.tw/0000300)明載祝山線沒有
@@ -609,7 +611,7 @@ async function main() {
     // 「04:20開車,回程末班車為06:10」,與 TDX 的 08:00 差近四小時;且公告只給首班發車與回程末班,
     // 不足以還原各車次時刻。照 TDX 值動畫=每天早上八點跑一班不存在的日出列車(三鶯線幽靈車翻版)→排除。
     if (/日出時間/.test(t.TrainInfo.Note || '')) { sunriseExcluded.push(no); continue; }
-    const cls = classifyTrain(no);
+    const cls = classify(no);
     if (!cls) { warnings.push(`車次${no}不在已知的4類車種表中,略過`); continue; }
     const stops = t.StopTimes.slice().sort((a, b) => a.StopSequence - b.StopSequence);
     const newStops = [];
@@ -652,8 +654,53 @@ async function main() {
       newStops.push({ name, lat: st.lat, lon: st.lon, order: s.StopSequence, arrSec: arrAbs, depSec: depAbs, stop: true });
       prevStop = { name, depSec: depAbs };
     }
-    trainsOut.push({ train: no, typeName: cls.typeName, carName: cls.typeName, color: cls.color, stops: newStops });
-  }
+    trainsOut.push({ train: no, typeName: cls.typeName, carName: cls.typeName, color: cls.color, ...(t.from && { from: t.from }), stops: newStops });
+  } return trainsOut; };
+  const trainsOut = densify(allTimetables, classifyTrain);
+
+  // ── 116 年 1 月 1 日起的新表 ──
+  // 逐格照抄林鐵官網「林鐵本線/林鐵支線 新版時刻表（116年1月1日起適用）」(afrch.forest.gov.tw/0000706、/0000708,
+  // 2026-12-17 讀),起訖與森里號各站另與 2026/12/16 公告(/AllNews/0079807)及其海報核對一致。
+  // [車次, 車種, [[站, 官網時刻], ...], 這一班晚幾天開行]。只寫一個時刻的中途站官網是「開車時刻」;寫兩個的是 [抵達, 開車]。
+  const MAIN_2027 = [
+    ['1', '阿里山號', [['嘉義', '09:00'], ['北門', '09:08'], ['鹿麻產', '09:31'], ['竹崎', '09:41'], ['樟腦寮', '10:08'], ['獨立山', '10:21'],
+      ['梨園寮', '10:34'], ['交力坪', '10:47'], ['水社寮', '11:05'], ['奮起湖', '11:21', '12:10'], ['多林', '12:25'], ['十字路', '12:42'], ['二萬平', '13:38'], ['阿里山', '13:55']]],
+    ['3', '阿里山號', [['嘉義', '10:00'], ['北門', '10:08'], ['竹崎', '10:40'], ['交力坪', '11:43'], ['奮起湖', '12:16', '12:45'], ['十字路', '13:14']]],
+    ['5', '森里號', [['嘉義', '11:30'], ['北門', '11:38'], ['竹崎', '12:12'], ['交力坪', '13:27'], ['奮起湖', '14:00', '15:00'], ['二萬平', '16:20'], ['阿里山', '16:37']]],
+    // 公告:「森里號從阿里山開往嘉義之第2次車，將自116年1月2日正式開行」(元旦讓給觀日列車疏運)
+    ['2', '森里號', [['阿里山', '10:20'], ['二萬平', '10:37', '10:50'], ['奮起湖', '12:00', '12:20'], ['交力坪', '12:55'], ['竹崎', '13:58'], ['北門', '14:30'], ['嘉義', '14:36']], '2027-01-02'],
+    ['6', '阿里山號', [['阿里山', '12:50'], ['二萬平', '13:07', '13:24'], ['十字路', '14:21'], ['多林', '14:37'], ['奮起湖', '14:51', '15:04'], ['水社寮', '15:21'],
+      ['交力坪', '15:40'], ['梨園寮', '15:52'], ['獨立山', '16:05'], ['樟腦寮', '16:18'], ['竹崎', '16:46'], ['鹿麻產', '16:55'], ['北門', '17:19'], ['嘉義', '17:25']]],
+    ['8', '阿里山號', [['十字路', '13:45'], ['奮起湖', '14:20'], ['交力坪', '14:55'], ['竹崎', '15:58'], ['北門', '16:30'], ['嘉義', '16:36']]],
+  ];
+  const BRANCH_2027 = [
+    ['阿里山', '沼平', 6, [['31', '09:00'], ['33', '09:30'], ['35', '10:00'], ['37', '10:30'], ['39', '11:00'],
+      ['41', '11:30'], ['43', '13:00'], ['45', '13:30'], ['47', '14:05'], ['49', '14:30'], ['51', '15:00'], ['53', '15:30']]],
+    ['沼平', '阿里山', 6, [['32', '09:20'], ['34', '09:50'], ['36', '10:20'], ['38', '10:50'], ['40', '11:20'],
+      ['42', '11:50'], ['44', '13:20'], ['46', '13:55'], ['48', '14:20'], ['50', '14:50'], ['52', '15:20'], ['54', '15:50']]],
+    ['阿里山', '神木', 7, [['100', '09:40'], ['102', '10:10'], ['104', '10:40'], ['106', '11:10'], ['108', '11:40'],
+      ['110', '13:10'], ['112', '13:40'], ['114', '14:10'], ['116', '14:40'], ['118', '15:10'], ['120', '15:40']]],
+    ['神木', '阿里山', 7, [['101', '10:00'], ['103', '10:30'], ['105', '11:00'], ['107', '11:30'], ['109', '12:00'],
+      ['111', '13:30'], ['113', '14:00'], ['115', '14:30'], ['117', '15:00'], ['119', '15:30'], ['121', '16:00']]],
+  ];
+  // 官網的中途站只給開車時刻。停靠秒數照 TDX 現行表同一站的最短停留(北門 2 分、其餘 1 分),只影響畫面上車停多久,
+  // 不是官方公布的到站時刻。起站提早 3 分進站、終點停 3 分比照 TDX 慣例,跟支線補充班次相同。
+  const dwellMin = name => (name === '北門' ? 2 : 1), minus = (hm, min) => { const [h, m] = hm.split(':').map(Number), x = h * 60 + m - min;
+    return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
+  // 例外:上山在二萬平的停靠照 TDX 現行 5 次「奮起湖開→二萬平到」71 分推算。1 次若只停 1 分(13:37 到),
+  // 會跟 13:24 從二萬平下山的 6 次在單線上對撞;71 分推得 13:21 到,剛好在 6 次離站前進站會車。
+  const EST_ARRIVAL = { '1|二萬平': '13:21', '5|二萬平': '16:11' };
+  const mainTimetables = MAIN_2027.map(([no, , stops, from]) => ({ from, TrainInfo: { TrainNo: no, Note: ' ' },
+    StopTimes: stops.map(([name, a, d], i) => ({ StopSequence: i + 1, StationName: { Zh_tw: name },
+      ArrivalTime: EST_ARRIVAL[no + '|' + name] || (d || i === stops.length - 1 ? a : minus(a, i ? dwellMin(name) : 3)), DepartureTime: d || (i === stops.length - 1 ? minus(a, -3) : a) })) }));
+  const EVI_COLOR = '#7C1D2B', kind2027 = new Map(MAIN_2027.map(([no, typeName]) => [no, { typeName, color: typeName === '森里號' ? EVI_COLOR : '#B03A2E' }]));
+  const period2027 = {
+    from: '2027-01-01', date: '20261217',
+    source_notes: '林鐵官網「林鐵本線／林鐵支線 新版時刻表（116年1月1日起適用）」afrch.forest.gov.tw/0000706、/0000708（2026-12-17 讀）。森里號 2 次依 2026/12/16 公告自 2027-01-02 開行。'
+      + ' 中途站官網只給開車時刻,到站時刻是推算的:停靠長度沿用 TDX 現行表同站的最短停留(北門 2 分、其餘 1 分),上山二萬平照 TDX 現行 5 次的行駛時間(奮起湖起 71 分);通過站時刻依距離比例內插。',
+    types: [TYPES_OUT[0], { key: '森里號', color: EVI_COLOR }, ...TYPES_OUT.slice(1)],
+    trains: densify([...mainTimetables, ...branchTimetables(BRANCH_2027)], no => kind2027.get(no) || classifyTrain(no)),
+  };
   console.log(`  車次densify完成:${trainsOut.length} 車次(含官網補充 ${webAdded} 班), fallback區段=${fallbackSegments}/${totalSegments}`);
   if (sunriseExcluded.length) console.log(`  依日出調整而排除(靜態班表不收):車次 ${sunriseExcluded.join(',')}`);
   // types 保留全部 4 類(含祝山線):觀日列車由前端依官方日出時間表逐日推算合成(index.html
@@ -665,7 +712,7 @@ async function main() {
     system: '阿里山林鐵時刻表',
     date: fetchDate,
     source_notes: `時刻表來源:交通部 TDX v3/Rail/AFR/GeneralTrainTimetable(EffectiveDate=${ttRaw.EffectiveDate || '未提供'}),${fetchDate.slice(0,4)}-${fetchDate.slice(4,6)} 抓取,原始10車次、收錄${trainsOut.length}車次。`
-      + ` 其中 ${webAdded} 班為官網補充:TDX 對沼平/神木兩支線只收每線最後一往返(53/54/120/121),完整班表(沼平12往返、神木11往返)依官方林鐵支線頁 afrch.forest.gov.tw/0000300 補齊,並與車站張貼紙本時刻表(2026-07 網友照片)逐班核對一致;TDX 已有班次以 TDX 為準。`
+      + ` 其中 ${webAdded} 班為官網補充:TDX 對沼平/神木兩支線只收每線最後一往返(53/54/120/121),完整班表(沼平12往返、神木11往返)依官方林鐵支線頁 afrch.forest.gov.tw/0000300 補齊,並與車站張貼紙本時刻表(2026-07 網友照片)逐班核對一致;支線各班一律以官網為準。適用至 2026-12-31,之後的表在 periods。`
       + (sunriseExcluded.length ? ` 靜態班表不收祝山線觀日列車(車次${sunriseExcluded.join(',')}):TDX 該兩班的 TrainInfo.Note 註明「停靠時間根據日出時間而定」,官方林鐵支線頁載明祝山線無固定時刻表、當日開車時間於乘車前1日16:30才公告(2026-07-19 官網公告04:20開車/回程末班06:10,TDX 常態表卻是08:00)。觀日列車改由前端依官方「祝山觀日平台日出時間概況表」逐日推算合成並標示「推算」(index.html addSunriseTrains;types 仍保留祝山線供其使用)。` : '')
       + ' TDX 未提供車種欄位(TrainInfo.TrainTypeID/TrainTypeName 十個車次全部為 null;v3/Rail/AFR/TrainType 雖列7種官方車種但未與班次資料建立關聯),'
       + '故車種依「起訖站所屬路線」歸類:本線(嘉義↔十字路/阿里山)車次1,2,5,8→阿里山號;神木線車次120,121→神木線;沼平線車次53,54→沼平線(祝山線車次97,98 因上述日出因素排除,故 types 不含祝山線)。'
@@ -675,6 +722,7 @@ async function main() {
       + (warnings.length ? ' 警告:' + warnings.join('；') : ''),
     types: typesOut,
     trains: trainsOut,
+    periods: [period2027], // 換表的日子見 scripts/lib/schedule_period.mjs
   };
   fs.writeFileSync(path.join(ROOT, 'data/afr_schedule_dense.json'), JSON.stringify(scheduleOut));
   console.log('  wrote data/afr_schedule_dense.json');

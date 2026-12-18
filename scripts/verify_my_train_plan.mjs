@@ -131,6 +131,7 @@ vm.runInContext([
   extractFunction(INDEX, 'canonicalizeAliasTrains'),
   extractFunction(INDEX, 'schedWeekday'),
   extractFunction(INDEX, 'nearestSameWeekday'),
+  extractFunction(INDEX, 'schedulePeriodOn'),   // resolveScheduleDay 先呼叫它換上林鐵新表(2026-12-18)
   extractFunction(INDEX, 'resolveScheduleDay'),
   extractFunction(INDEX, 'schedWrapT'),
   // stationKey 的真值來源不是 index.html：要對齊的是網頁 rail-3d/physical/timing.js 那一份
