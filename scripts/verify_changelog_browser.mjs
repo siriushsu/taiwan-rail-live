@@ -215,7 +215,8 @@ const widths = [360, 375, 414, 768];
 // 12/17：v1217c 地景隧道口與浮洲車廂 portal1217 再加 1 條。
 // 12/17：v1217d 立體地圖對向會車車身互穿 overlap1217 再加 1 條。
 // 12/18：v1218a 臺北馬拉松北捷提前發車 marathon1218、林鐵元旦新表 afrnewyear1218 再加 2 條。
-const expectedHistoryCount = 710;
+// 12/18：v1218b 接續班次照當天班表、高鐵看板副標 xferday1218 再加 1 條。
+const expectedHistoryCount = 711;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

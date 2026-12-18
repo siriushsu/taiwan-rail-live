@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 轉乘發車表驗收。判準寫「是什麼／怎麼排」，不寫「有幾個」。
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -25,18 +25,45 @@ const dense = JSON.parse(readFileSync(DENSE, 'utf8'));
 ok('G1 日期等於班表當日鍵', d.date === dense.date, `產物 ${d.date} / 班表 ${dense.date}`);
 
 // G1b —— 絕對日期守門人（2026-09-01 Finding 5）。G1 只證明「兩個產物是同一天生的」，兩個一起
-// 落後它是綠的；而 transfer_departures.json 是【建置當日】的單日快照，前端 index.html:30575
-// 開機只檢查 schemaVersion===1，沒有任何日期判斷 ⇒ 檔案放久了畫面照樣顯示，只是顯示的是別天
-// 的班表。這條是唯一能把「整組資料一起過期」照出來的斷言。
+// 落後它是綠的；而 transfer_departures.json 是【建置當日】的單日快照，讀它的一端（原生 App）
+// 不比對是不是今天 ⇒ 檔案放久了畫面照樣顯示，只是顯示的是別天的班表。網站 2026-12-18 起改抓逐日檔
+// 並核對日期（見 G1c／G1d），這條留給舊檔。這條是唯一能把「整組資料一起過期」照出來的斷言。
 // 門檻取 14 天：npm run fetch-schedule 產出的台鐵窗就是 14 天逐日，超出這個窗連來源班表本身
 // 都沒有那天的資料；廣審量過的「單日快照 vs 14 天窗最多差 3 班（≤2.3%）」也只在這個範圍內
 // 成立，再遠就沒有任何量測支撐。時區釘 Asia/Taipei（比照 scripts/verify_afr.mjs:193），
 // 不吃跑腳本那台機器的本地時區。
 const todayTW = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date()); // YYYY-MM-DD
 const ageDays = Math.round((Date.parse(`${todayTW}T00:00:00Z`) - Date.parse(`${d.date}T00:00:00Z`)) / 86400000);
-ok('G1b 資料日期與台北當日相差在 14 天內（單日快照會無聲落後，前端沒有日期守門）',
+ok('G1b 舊檔的資料日期與台北當日相差在 14 天內（單日快照會無聲落後，讀它的一端不核對是不是今天）',
    Number.isFinite(ageDays) && ageDays >= -1 && ageDays <= 14,
    `產物 ${d.date} / 台北今天 ${todayTW} / 差 ${ageDays} 天`);
+
+// G1c —— 逐日檔（data/transfer_departures/<日期>.json）。網站開機抓台北當天那一份：少一天＝那一天
+// 整個功能消失；多一天（窗外的舊日期）＝有一份沒人再更新的表；日期與檔名不符＝前端核對不過。
+const DAY_DIR = path.join(ROOT, 'data', 'transfer_departures');
+const days = Object.keys(dense.dates || {}).sort();
+const dayFiles = existsSync(DAY_DIR) ? readdirSync(DAY_DIR).filter(f => f.endsWith('.json')).sort() : [];
+ok('G1c 逐日檔恰好是班表窗的每一天', days.length > 0 && JSON.stringify(dayFiles) === JSON.stringify(days.map(x => `${x}.json`)),
+   `班表窗 ${days[0]}…${days[days.length - 1]}（${days.length} 天）／逐日檔 ${dayFiles.length} 份`);
+let dayShape = 0, dayRoster = 0;
+for (const day of days) {
+  const f = path.join(DAY_DIR, `${day}.json`);
+  if (!existsSync(f)) continue;
+  const j = JSON.parse(readFileSync(f, 'utf8'));
+  if (j.schemaVersion === 1 && j.date === day && JSON.stringify(j.groups) === JSON.stringify(d.groups)) dayShape++;
+  // 那一天的台鐵列必須全部出自那一天的名冊（別天才開的加班車混進來＝拿錯天）
+  const roster = new Set(dense.dates[day].map(i => dense.trains[i].train));
+  if (Array.isArray(j.tra) && j.tra.length > 0 && j.tra.every(t => roster.has(t.n))) dayRoster++;
+}
+ok('G1c 每份逐日檔：date 等於檔名、schemaVersion 與轉乘群同舊檔', dayShape === days.length, `${dayShape}/${days.length}`);
+ok('G1c 每份逐日檔的台鐵列都出自那一天的名冊', dayRoster === days.length, `${dayRoster}/${days.length}`);
+const baseDay = path.join(DAY_DIR, `${d.date}.json`);
+ok('G1c 班表當日鍵那一份與舊檔逐字相同', existsSync(baseDay) && readFileSync(baseDay, 'utf8') === readFileSync(OUT, 'utf8'));
+
+// G1d —— 前端真的抓逐日檔、而且核對日期。少了核對，別天的表照樣畫得出來，沒有任何症狀。
+const html = readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+ok('G1d 前端抓 data/transfer_departures/<台北當天>.json', /fetchJSONAt\(apiUrl\('data\/transfer_departures\/' \+ xferDay \+ '\.json'\)\)/.test(html));
+ok('G1d 前端收下接續表前核對 date 是今天', /xferDep\.schemaVersion === 1 && xferDep\.date === xferDay \? xferDep : null/.test(html));
 
 // G2 —— 轉乘群逐一具名，不是「有 N 個」。前 9 個是台鐵/高鐵/林鐵原有的；
 // 後 4 個由機捷 TYMC 與高捷 KRTC 帶進來（桃園＝高鐵桃園×機捷 A18，

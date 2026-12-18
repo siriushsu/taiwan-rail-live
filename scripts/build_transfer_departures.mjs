@@ -2,9 +2,13 @@
 // 「跨兩個以上有班表系統」的轉乘站 → 對向發車表。
 // 來源：data/station_transfers.json（轉乘群）＋ 台鐵/高鐵/林鐵的 *_schedule_dense.json
 //       ＋ 機捷/高捷的 *_times.json（TDX StationTimeTable 逐班發車時刻）。
-// 只出當日：轉乘是當下的事；14 天全出是 198 KB gzip 而沒有人會查三天後的接續。
+// 一天一份：台鐵班表窗裡的每一天各出 data/transfer_departures/<日期>.json，前端開機只抓台北當天那一份
+// （一份約 23 KB gzip；14 天併成一個檔是 198 KB gzip，而沒有人會查三天後的接續）。
+// 為什麼不能只出建置當日：這支只在班表窗推進時重跑（約每週一次），其餘六天畫面上的接續都是別天的班表——
+// 高捷平日／假日前一天／假日／週日四套、機捷與台鐵週末另有增減，週末對不上的列約占四分之一。
+// data/transfer_departures.json 照舊是班表當日鍵那一天的同一份內容：原生 App 與各支驗收讀它。
 // 用法：node scripts/build_transfer_departures.mjs
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { schedulePeriodOn } from './lib/schedule_period.mjs';
@@ -39,9 +43,13 @@ const METRO_KIND = { TYMC: { 1: '普通車', 2: '直達車' } };
 const ALL_SYS = [...Object.keys(SCHED_SYS), ...Object.keys(METRO_SYS)];
 const tf = J('station_transfers.json');
 
-// 產出日：以台鐵當日鍵為準（守門人 G1 比對它）。捷運選平日/假日班表也吃這一天，
-// 整份檔案必須是同一個營運日，不能一半今天一半昨天。
-const DATE = J(SCHED_SYS.TRA).date;
+// 產出日：台鐵班表窗裡的每一天；舊檔那一份以台鐵當日鍵為準（守門人 G1 比對它）。捷運選平日/假日班表
+// 也吃同一天，每一份檔案必須是同一個營運日，不能一半今天一半昨天。
+const SCHED = Object.fromEntries(Object.entries(SCHED_SYS).map(([sys, file]) => [sys, J(file)]));
+const METRO = Object.fromEntries(Object.entries(METRO_SYS).map(([sys, cfg]) => [sys, { T: J(cfg.times), G: J(cfg.geo) }]));
+const BASE_DAY = SCHED.TRA.date;   // 舊檔 data/transfer_departures.json 是這一天
+const DAYS = Object.keys(SCHED.TRA.dates || {}).sort();
+if (!DAYS.includes(BASE_DAY)) throw new Error(`台鐵當日鍵 ${BASE_DAY} 不在班表窗 ${DAYS[0]}…${DAYS[DAYS.length - 1]} 裡`);
 // 國定假日/補班表：與 index.html 的 TW_DAYTYPE 同一份來源（已逐鍵比對相同），
 // 捷運的平日/假日選法必須跟前端 prepFreqTimes 一致，否則畫面與接續表會挑到不同班表。
 const DAYTYPE = J('tw_daytype.json');
@@ -68,7 +76,7 @@ const nameOf = (sys, id) => {
   return st && (st.name || st.normalizedName);
 };
 
-const out = { schemaVersion: 1, date: DATE, groups: [] };
+const outGroups = [];
 // 依系統分開的站名清單——不能用單一共用 Set。
 // 實例：左營群的 THSR 側站名是「左營」，TRA 側是「新左營」；但台鐵縱貫線上
 // 另有一個真實存在、與高鐵無關的「左營」站（同名異地，非 902/972 的解析誤差，
@@ -86,22 +94,23 @@ for (const { raw, bySys } of groups) {
     members[sys] = names;
     names.forEach(n => wantNamesBySys[sys].add(n));
   }
-  out.groups.push({ id: raw.id, name: raw.normalizedName, members });
+  outGroups.push({ id: raw.id, name: raw.normalizedName, members });
 }
 
+// 3)、4) 是「某一天」的事：DATE 是那一天，回傳那一天的整份接續表。
+function buildDay(DATE) {
+const out = { schemaVersion: 1, date: DATE, groups: outGroups };
 // 3) 逐系統抽停靠。只留轉乘站，欄位只留畫面用得到的。
-for (const [sys, file] of Object.entries(SCHED_SYS)) {
-  const d = J(file);
+for (const [sys, d] of Object.entries(SCHED)) {
 
   // 台鐵是「14 天跨日去重聯集」：d.trains 990 筆含其他 13 天才用得到、
   // 今天用不到的臨時改點變體（同車次可能出現兩筆不同時刻，例如本檔的車次
   // 2561：idx15 用於多數日、idx972 只用於 09-10）。d.dates[d.date] 是產生腳本
-  // （fetch_tra_schedule.py）自己給的「今天實際發車的那份索引」，逐車次唯一、
-  // 無重覆——直接對應本檔開頭「只出當日」的註解。THSR／AFR 沒有這層多日聯集
-  // （各自的 trains 就是單日班表），不需要這步。
+  // （fetch_tra_schedule.py）自己給的「那一天實際發車的那份索引」，逐車次唯一、
+  // 無重覆。THSR／AFR 沒有這層多日聯集（各自的 trains 就是單日班表），不需要這步。
   // 林鐵定期班表有換表日，照這份接續表的營運日挑。
-  const trains = sys === 'TRA' && Array.isArray(d.dates?.[d.date])
-    ? d.dates[d.date].map(i => d.trains[i])
+  const trains = sys === 'TRA' && Array.isArray(d.dates?.[DATE])
+    ? d.dates[DATE].map(i => d.trains[i])
     : schedulePeriodOn(d, DATE).trains;
 
   const wantNames = wantNamesBySys[sys];
@@ -133,7 +142,7 @@ function serviceSetName(t) {
   return day;
 }
 for (const [sys, cfg] of Object.entries(METRO_SYS)) {
-  const T = J(cfg.times), G = J(cfg.geo);
+  const { T, G } = METRO[sys];
   // 閘門：班距合成的班表不准進來。這件事只有這個旗標照得到——合成班表的形狀與真班表
   // 一模一樣，錯誤地加進 METRO_SYS 不會有任何症狀，只會讓畫面上的「16:42」是我們自己編的。
   if (T.estimated) throw new Error(`${cfg.times} 是 estimated（班距合成）班表，不得作為接續來源`);
@@ -167,8 +176,23 @@ for (const [sys, cfg] of Object.entries(METRO_SYS)) {
   }
   out[sys.toLowerCase()] = rows;
 }
+return out;
+}
 
+// 5) 寫檔：逐日一份＋舊檔（＝當日鍵那一天）。資料夾裡不在班表窗內的日期檔是上一輪留下的，清掉——
+//    留著的話前端在那一天會抓到一份沒有人再更新的舊表。
+const DAY_DIR = D('transfer_departures');
+mkdirSync(DAY_DIR, { recursive: true });
+for (const f of readdirSync(DAY_DIR)) {
+  if (/^\d{4}-\d{2}-\d{2}\.json$/.test(f) && !DAYS.includes(f.slice(0, 10))) unlinkSync(path.join(DAY_DIR, f));
+}
+let out;
+for (const day of DAYS) {
+  const one = buildDay(day);
+  writeFileSync(path.join(DAY_DIR, `${day}.json`), JSON.stringify(one));
+  if (day === BASE_DAY) out = one;
+}
 writeFileSync(D('transfer_departures.json'), JSON.stringify(out));
 const kb = n => (JSON.stringify(n).length / 1024).toFixed(1);
-console.log(`transfer_departures.json  date=${out.date}  群 ${out.groups.length}`);
+console.log(`transfer_departures.json  date=${out.date}  群 ${out.groups.length}  逐日 ${DAYS[0]}…${DAYS[DAYS.length - 1]}（${DAYS.length} 份）`);
 for (const s of ALL_SYS.map(x => x.toLowerCase())) console.log(`  ${s}: ${out[s].length} 班  ${kb(out[s])} KB`);

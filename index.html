@@ -6168,7 +6168,7 @@
 
   <footer class="site-foot">
     <details class="foot-box">
-      <summary><span>更新紀錄</span><span class="foot-sub">最後更新：2026/12/17</span></summary>
+      <summary><span>更新紀錄</span><span class="foot-sub">最後更新：2026/12/18</span></summary>
       <!-- 第一層是「最近更新」的檢視,不是正本:每一條都用 data-cl-of 指向第二層某條的 data-cl。
            要把一條擠出第一層之前,它的正本必須已經在第二層存在——2026-08-03 就踩過一次:8/1 的
            衛星計費那條只活在第一層(第二層只有一句夾在 7/25 條目裡、日期對不上的附帶說明),
@@ -6176,6 +6176,7 @@
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
+        <li data-cl-of="xferday1218"><span class="d">12/18</span><span>修正跟車卡「你的接續班次」：改照當天的班表列出，週五、週末與假日不再混進別天才有的班次；全台同框的高鐵看板也不再寫「已套用台鐵即時誤點」</span></li>
         <li data-cl-of="afrnewyear1218"><span class="d">12/18</span><span>阿里山林鐵 2027 年 1/1 起換成新時刻表，並加開每天一往返的新列車「森里號」（1/2 起開行）；網站到日期會自動換表，12/31 以前的班次不變</span></li>
         <li data-cl-of="marathon1218"><span class="d">12/18</span><span>12/20 臺北馬拉松當天，北捷各主線提前清晨 5 點起陸續發車，地圖上 5 點就有車；新北投、小碧潭支線仍 6 點開始，6 點後照原本假日班表</span></li>
         <li data-cl-of="overlap1217"><span class="d">12/17</span><span>修正立體地圖上兩處對向列車會車時車身互相穿過：臺南地下化南端出口兩股靠得太近，現在把北上那股往外移開；成功—追分之間被排在同一股的兩班車，現在各走各的股道</span></li>
@@ -6183,7 +6184,6 @@
         <li data-cl-of="xike1217"><span class="d">12/17</span><span>修正台鐵汐科站的列車停到月台外：官方座標偏離月台約 300 公尺，改用實際月台位置後，停靠與通過的列車都走在對的地方</span></li>
         <li data-cl-of="afrbranch1217"><span class="d">12/17</span><span>修正自製的阿里山林鐵列車開到沼平、對高岳、祝山時偏離軌道：現在整趟貼著實際股道跑，也會在阿里山站折返</span></li>
         <li data-cl-of="ridesbounty1217"><span class="d">12/17</span><span>隱私權政策更新：下一版 App 的「搭乘紀錄」會一起列出你錄過的校正懸賞，用的是你已經上傳的錄程，不會多蒐集資料</span></li>
-        <li data-cl-of="crowdwait1216"><span class="d">12/17</span><span>修正在月台等誤點台鐵列車時先開始錄程，上車後地圖仍不採用車上位置的問題；列車開動後，地圖會改用車上回報的位置</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
@@ -6563,6 +6563,7 @@
         <li><span class="d">7/16</span><span>捷運準確度升級：六家捷運依官方到站看板即時校正，國定假日自動改跑假日班表</span></li>
         <li><span class="d">7/9</span><span>台鐵即時誤點上線——介接交通部 TDX 平臺每分鐘更新；7/11 起開站即真實時刻、捷運改逐班推演</span></li>
         <li class="grp">跟車、搜尋與車站看板</li>
+        <li data-cl="xferday1218"><span class="d">12/18</span><span>修正跟車卡「你的接續班次」：改照當天的班表列出，週五、週末與假日不再混進別天才有的班次；全台同框的高鐵看板也不再寫「已套用台鐵即時誤點」</span></li>
         <li data-cl="tymcdepart1214"><span class="d">12/14</span><span>修正機場捷運長庚醫院等中途站的即時看板：倒數改照官方表定發車時刻，普通車不再比官網早 2～3 分鐘</span></li>
         <li data-cl="podcast1214"><span class="d">12/14</span><span>讀沿線小故事時，可以從「延伸收聽」打開《歡迎來到軌世界》，聽聽這段鐵路的故事</span></li>
         <li data-cl="tymcboard1207"><span class="d">12/07</span><span>修正機場捷運台北車站的即時看板：時間改照官方發車時刻，不再比實際發車早約 10 分鐘</span></li>
@@ -7969,7 +7970,9 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1217c：地景地圖隧道口與浮洲車廂分層修正（rail-3d、landscape-web 共 6 個前端檔；RAIL_ISLAND_PORTAL_128 預設開，頁面載入前設 false 就退回 v1217b 的畫面；更新紀錄 portal1217）。資料檔不動。
 // v1217d：立體地圖對向會車車身互穿修正——臺南地下化南端西側銜接段 tainan-ug-link-w 往西推開到離東側 4 m（network、display-profiles、level-profiles；remaining-routes 重釘 waysSha256）；成功—追分 2613 改走往成功那一股（dispatch、tra_overtake_tracks、data_manifest、data_provenance）。前端程式不動；更新紀錄 overlap1217。
 // v1218a：併入 12/20 臺北馬拉松北捷各主線清晨 5 時起發車（special_ops trtc-20261220-marathon）與阿里山林鐵 2027-01-01 新時刻表＋森里號（班表檔 periods、依日期生效）；前端只加更新紀錄 marathon1218、afrnewyear1218。
-const BUILD = 'v1218a';
+// v1218b：轉乘接續表一天一份（data/transfer_departures/<日期>.json，開機抓台北當天那份並核對日期；舊的單日檔照產，原生 App 讀它）；
+//         全台同框的高鐵看板副標不再借台鐵即時誤點的措辭（claude/board-xfer-1218，更新紀錄 xferday1218）。
+const BUILD = 'v1218b';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -8608,7 +8611,7 @@ const state = {
   systems: [], sysId: null, data: null, speed: 36, mode: 'freq',
   lines: [], visible: new Set(), trains: [], schedStations: [], types: [],
   stationTransfers: null, stationTransferAnchors: [], stationTransferGroups: new Map(), stationTransferBySystemName: new Map(),
-  transferDepartures: null, // 轉乘接續:轉乘群當日對向班次表(data/transfer_departures.json),缺檔或版本不符仍為 null,功能靜默消失
+  transferDepartures: null, // 轉乘接續:轉乘群當日對向班次表(data/transfer_departures/<日期>.json),缺檔、版本不符或不是今天的仍為 null,功能靜默消失
   xferPin: null, // 轉乘接續:釘選中的那一班 { g, n, sys, sec, fromKey } | null(點一列即釘住該班,清單中其餘各班收起;
   // g=所屬轉乘群 groupId——3 小時視窗大於高鐵全線行駛時間,同一班車常同時是多個群的候選,
   // 不綁 g 會讓釘選跨群外溢,見 2026-09-01 修復輪1 Finding A)
@@ -23878,7 +23881,7 @@ function setTransferTag(id, routes) {
 }
 
 // ── 轉乘接續:我到轉乘站的那一刻,對向系統還有哪幾班 ──────────────────────────
-// 資料是 build 時算好的靜態檔(data/transfer_departures.json),沒有 runtime 外部 API;
+// 資料是 build 時算好的靜態檔(一天一份,data/transfer_departures/<日期>.json),沒有 runtime 外部 API;
 // 缺檔時 state.transferDepartures 為 null,本函式回空陣列 ⇒ 功能靜默消失,不影響其他東西。
 // 🔴 納入判準是「官方逐班時刻表」,不是「是不是捷運」。台鐵/高鐵/林鐵之外,機捷 TYMC 與
 //    高捷 KRTC 也在內——它們的 *_times.json 是 TDX StationTimeTable 的逐班發車時刻。
@@ -38351,7 +38354,8 @@ function renderBoardBody() {
     (window.RailStoriesUI ? window.RailStoriesUI.boardRowHtml(st.name, [st.sys]) : '') + // 沿線小故事「這站的故事」(只在中文介面)
     // 林鐵站不可沿用台鐵誤點文案:群組視圖 liveActive 為真(台鐵 live 在場)但林鐵根本無即時介接,
     // 顯示「已依即時誤點推估」等於謊稱有校正;觀日列車另以列上「推算」標記標示。
-    `<div class="sub">${escHtml(t('接下來 3 小時會有誰來'))} · ${escHtml(t(st.sys === 'afr_sched' ? '依林鐵官方時刻表（無即時資訊）' : liveFresh() ? '已套用台鐵即時誤點' : liveActive() ? '已依即時誤點推估' : '依時刻表（無誤點資訊）'))}${
+    // 高鐵板同理:即時誤點只有台鐵有,全台同框裡的高鐵板不借那兩句,與高鐵分頁開出來的同一句。
+    `<div class="sub">${escHtml(t('接下來 3 小時會有誰來'))} · ${escHtml(t(st.sys === 'afr_sched' ? '依林鐵官方時刻表（無即時資訊）' : st.sys !== 'tra_sched' ? '依時刻表（無誤點資訊）' : liveFresh() ? '已套用台鐵即時誤點' : liveActive() ? '已依即時誤點推估' : '依時刻表（無誤點資訊）'))}${
       // 有停駛才多這一段;零停駛時整條副標與改動前逐字相同
       st.sys === 'tra_sched' && state.traDaily && state.traDaily.cancelled
         ? ' · ' + escHtml(t('今日官方停駛 {n} 班', { n: i18nNumber(state.traDaily.cancelled) }, state.traDaily.cancelled)) : ''} · ${escHtml(t('點班次跟隨'))}${seatNote}</div>` +
@@ -44352,7 +44356,11 @@ async function boot() {
   const trackP = new Map(SYS_DEFS.filter(d => d.track).map(d => [d.id, _p(fetchJSON(d.track))]));
   const timesP = new Map(SYS_DEFS.filter(d => d.times).map(d => [d.id, _p(fetchJSON(d.times))]));
   const transfersP = _p(fetchJSON('./data/station_transfers.json'));
-  const xferDepP   = _p(fetchJSON('./data/transfer_departures.json'));
+  // 轉乘接續表一天一份(data/transfer_departures/<台北日期>.json),抓今天那份。走 apiUrl:App 殼的 bundle
+  // 只有打包那幾天的檔,今天那份要向網站拿。抓不到就退回舊的單日檔;兩者都要過下面的日期核對——
+  // 舊檔只在班表窗推進那天才是今天的。
+  const xferDay    = todayStr('Asia/Taipei');   // 與台鐵名冊同一把尺(resolveScheduleDay)
+  const xferDepP   = _p(fetchJSONAt(apiUrl('data/transfer_departures/' + xferDay + '.json')).then(d => d || fetchJSON('./data/transfer_departures.json')));
   const stnClassP  = _p(fetchJSON('./data/tra_station_class.json'));
   const stnInfoP   = _p(fetchJSON('./data/tra_station_info.json'));
   const platformsP = _p(fetchJSON('./data/tra_platforms.json'));
@@ -44376,8 +44384,9 @@ async function boot() {
   initStationTransfers(await transfersP);
   // 轉乘接續表(轉乘群當日對向班次,scripts/build_transfer_departures.mjs 產)。純靜態、無 runtime 外部
   // API,缺檔或版本不符就是沒有這個功能,不擋開機(schemaVersion 把關方式比照上面的 initStationTransfers)。
+  // 日期不是今天也當成沒有:別天的表照樣畫得出來,只是時刻是別天的(高捷四套日型、台鐵機捷週末增減)。
   const xferDep = await xferDepP;
-  state.transferDepartures = xferDep && xferDep.schemaVersion === 1 ? xferDep : null;
+  state.transferDepartures = xferDep && xferDep.schemaVersion === 1 && xferDep.date === xferDay ? xferDep : null;
   // 站等資料(特等/一等/…),缺檔就全走停靠班次數啟發式
   state.stnClassMap = await stnClassP || {};
   // 自製列車:此時 systems 的軌道(見上方 _track 迴圈)與班表都已載入。
