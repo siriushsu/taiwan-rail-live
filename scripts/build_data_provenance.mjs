@@ -50,6 +50,7 @@ export const GEOMETRY_SOURCE = {
   'data/sanying.json': 'OSM',                  // 車站座標仍取自 OSM;路線幾何 2026-09-27 起改用 TDX(NTMC_Shape 的 LB),見 build_tdx.mjs 的 SANYING 段
   'data/sanying_times.json': null,
   'data/station_transfers.json': null,         // 輸出只有站名/距離,不含座標(距離由 data/tdx/*_Station.json 算)
+  'data/taigi_station_names.json': null,        // 只有站名、台羅拼音與辭典詞條編號,不含座標
   'data/taiwan_land.json': 'MOI',
   'data/thsr_fare.json': null,                 // 高鐵票價表,只有金額與票種代碼,不含座標
   'data/thsr_schedule_dense.json': 'TDX',

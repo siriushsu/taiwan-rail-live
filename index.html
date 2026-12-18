@@ -2628,6 +2628,23 @@
     color: var(--on-navy); border: 1px solid var(--on-navy); opacity: .8;
     border-radius: 999px; vertical-align: 1px; white-space: nowrap;
   }
+  /* 台語站名:站名後面的台羅小標籤,按了播教育部辭典的官方錄音。外形跟 .sys-chip 同一家,
+     實心底＋喇叭表示它按得下去(系統徽章是空心、不能按)。::after 只把觸控命中框往外撐,不改外觀。 */
+  .board h3 .tg-say {
+    display: inline-flex; align-items: center; gap: 4px; position: relative;
+    margin: 0 0 0 7px; padding: 0 8px 1px 6px;
+    font: inherit; font-size: calc(10.5px * var(--uis)); font-weight: 700; letter-spacing: .3px; line-height: 1.5;
+    color: var(--navy); background: var(--on-navy); border: 1px solid var(--on-navy);
+    border-radius: 999px; vertical-align: 1px; white-space: nowrap; cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .board h3 .tg-say .ri-icon { width: 11px; height: 11px; }
+  .board h3 .tg-say::after { content: ''; position: absolute; inset: -12px -5px; }
+  .board h3 .tg-say.on { opacity: .7; }
+  .board h3 .tg-say:focus-visible { outline-color: var(--on-navy); } /* 標題鈕的框取 currentColor,這顆的字是藏青、跟標題底同色,框會看不見 */
+  /* 暗色主題的 --on-navy 跟標題底幾乎同色,實心底看不出外形 ⇒ 跟旁邊的系統徽章一樣走細框;字是亮的,焦點框回到 currentColor */
+  html[data-theme=dark] .board h3 .tg-say { background: transparent; border-color: var(--line); }
+  html[data-theme=dark] .board h3 .tg-say:focus-visible { outline-color: currentColor; }
   .board .sub { color: var(--faint); font-size: calc(11px * var(--uis)); margin-bottom: 7px; }
   /* 官方即時中斷:倒數這時候是推估的,必須比 .sub 更搶眼——.sub 是 --faint 的小字,使用者不會看 */
   .board .sub.stale { color: var(--warn-ink); background: var(--warn-bg); border: 1px solid var(--warn-line);
@@ -5475,6 +5492,7 @@
   <symbol id="ri-ui-favorite" viewBox="0 0 24 24"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.8-5.4 2.8 1-6.1L3.2 9.4l6.1-.9z"/></symbol>
   <symbol id="ri-ui-notify" viewBox="0 0 24 24"><path d="M6 17h12l-1.5-2.5V10a4.5 4.5 0 0 0-9 0v4.5zM10 20h4"/><path d="M12 3v2"/></symbol>
   <symbol id="ri-ui-follow-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15" r="1"/></symbol>
+  <symbol id="ri-ui-speak" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5z"/><path d="M15.5 9.2a4 4 0 0 1 0 5.6M18.2 6.5a8 8 0 0 1 0 11"/></symbol>
 </svg>
 <script>
 /* 首繪前套用手機殼、面板偏好與平台能力 class，避免解析完整份大檔前短暫閃出不該有的控制。 */
@@ -6176,6 +6194,7 @@
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
+        <li data-cl-of="taigi1218"><span class="d">12/18</span><span>點車站打開看板，站名旁多了台語念法的標籤，按一下播放教育部《臺灣台語常用詞辭典》的真人錄音；台鐵、高鐵、捷運、輕軌與林鐵共收錄五百多站，辭典沒有的站不顯示</span></li>
         <li data-cl-of="xferday1218"><span class="d">12/18</span><span>修正跟車卡「你的接續班次」：改照當天的班表列出，週五、週末與假日不再混進別天才有的班次；全台同框的高鐵看板也不再寫「已套用台鐵即時誤點」</span></li>
         <li data-cl-of="afrnewyear1218"><span class="d">12/18</span><span>阿里山林鐵 2027 年 1/1 起換成新時刻表，並加開每天一往返的新列車「森里號」（1/2 起開行）；網站到日期會自動換表，12/31 以前的班次不變</span></li>
         <li data-cl-of="marathon1218"><span class="d">12/18</span><span>12/20 臺北馬拉松當天，北捷各主線提前清晨 5 點起陸續發車，地圖上 5 點就有車；新北投、小碧潭支線仍 6 點開始，6 點後照原本假日班表</span></li>
@@ -6183,7 +6202,6 @@
         <li data-cl-of="portal1217"><span class="d">12/17</span><span>修正地景地圖的隧道口：山坡不再塞住洞口，鐵軌會接進洞裡；浮洲高架道路下經過的列車，車廂也不再一節透明一節不透明</span></li>
         <li data-cl-of="xike1217"><span class="d">12/17</span><span>修正台鐵汐科站的列車停到月台外：官方座標偏離月台約 300 公尺，改用實際月台位置後，停靠與通過的列車都走在對的地方</span></li>
         <li data-cl-of="afrbranch1217"><span class="d">12/17</span><span>修正自製的阿里山林鐵列車開到沼平、對高岳、祝山時偏離軌道：現在整趟貼著實際股道跑，也會在阿里山站折返</span></li>
-        <li data-cl-of="ridesbounty1217"><span class="d">12/17</span><span>隱私權政策更新：下一版 App 的「搭乘紀錄」會一起列出你錄過的校正懸賞，用的是你已經上傳的錄程，不會多蒐集資料</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
@@ -6563,6 +6581,7 @@
         <li><span class="d">7/16</span><span>捷運準確度升級：六家捷運依官方到站看板即時校正，國定假日自動改跑假日班表</span></li>
         <li><span class="d">7/9</span><span>台鐵即時誤點上線——介接交通部 TDX 平臺每分鐘更新；7/11 起開站即真實時刻、捷運改逐班推演</span></li>
         <li class="grp">跟車、搜尋與車站看板</li>
+        <li data-cl="taigi1218"><span class="d">12/18</span><span>點車站打開看板，站名旁多了台語念法的標籤，按一下播放教育部《臺灣台語常用詞辭典》的真人錄音；台鐵、高鐵、捷運、輕軌與林鐵共收錄五百多站，辭典沒有的站不顯示</span></li>
         <li data-cl="xferday1218"><span class="d">12/18</span><span>修正跟車卡「你的接續班次」：改照當天的班表列出，週五、週末與假日不再混進別天才有的班次；全台同框的高鐵看板也不再寫「已套用台鐵即時誤點」</span></li>
         <li data-cl="tymcdepart1214"><span class="d">12/14</span><span>修正機場捷運長庚醫院等中途站的即時看板：倒數改照官方表定發車時刻，普通車不再比官網早 2～3 分鐘</span></li>
         <li data-cl="podcast1214"><span class="d">12/14</span><span>讀沿線小故事時，可以從「延伸收聽」打開《歡迎來到軌世界》，聽聽這段鐵路的故事</span></li>
@@ -6930,6 +6949,7 @@
         <li><span class="d">北市公車</span><span>臺北市公車的站牌、路線與到站預估取自臺北市政府交通局公共運輸處「臺北市公車動態資訊」（tcgbusfs.blob.core.windows.net/blobbus 之 GetEstimateTime／GetStop／GetRoute），依「政府資料開放授權條款－第1版」使用</span></li>
         <li><span class="d">底圖</span><span><!-- APP_REPLACE_START basemap-credit（App 換 OpenFreeMap/Stadia/Esri 授權版文字，prepare-web.mjs 替換） -->OpenFreeMap（© OpenFreeMap © OpenMapTiles © OpenStreetMap 貢獻者，街道圖）、Esri World Imagery（衛星影像）與內政部「直轄市、縣市界線」（離線海陸輪廓，政府資料開放授權條款第1版）<!-- APP_REPLACE_END basemap-credit --></span></li>
         <li><span class="d">天氣</span><span>跟車天氣與地景模式的雷達回波、測站與雨量站觀測取自交通部中央氣象署開放資料（資料來源：中央氣象署），依「政府資料開放授權條款－第1版」使用</span></li>
+        <li><span class="d">台語</span><span>車站看板的台語站名拼音與發音取自教育部《臺灣台語常用詞辭典》（sutian.moe.edu.tw）附錄的火車線與捷運線站名，著作權屬教育部，依「創用 CC 姓名標示-禁止改作 3.0 臺灣」授權條款使用；錄音原樣播放、未經改作。高鐵與三鶯線沿用同名車站的讀音</span></li>
         <li id="landscapeDataCredit"><span class="d">地景</span><span><span>地形取自內政部 20 公尺網格數值地形模型（經 Mapterhorn，政府資料開放授權條款第1版）；衛星影像取自 Copernicus Sentinel-2（Contains modified Copernicus Sentinel data 2025–2026）；建物輪廓、道路與水域取自 Overture Maps Foundation（© OpenStreetMap 貢獻者，ODbL；部分建物輪廓取自東亞建物資料集 Shi 等 2023，CC BY 4.0）；臺北市部分建物的樓層數取自臺北市建築管理工程處「臺北市建築執照套繪圖」（政府資料開放授權條款第1版）；建物高度（估計樓層）：GHS-BUILT-H R2023A，歐盟執委會聯合研究中心（JRC）；Pesaresi, M.; Politis, P. (2023)，doi:10.2905/85005901-3A49-48DD-9D19-6261354F56FE。註明來源即可重用；地表覆蓋 © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium</span> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="https://doi.org/10.5281/zenodo.7254221" target="_blank" rel="noopener">WorldCover 2021 v200</a></span></li>
         <!-- APP_REPLACE_START status-link:App 包內沒有 status.html 且其相對 API 呼叫在本機來源不通,App build 換成正式站絕對網址外開 -->
         <li><span class="d">狀態</span><a href="status.html">資料源連線狀態頁</a></li>
@@ -7972,7 +7992,8 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1218a：併入 12/20 臺北馬拉松北捷各主線清晨 5 時起發車（special_ops trtc-20261220-marathon）與阿里山林鐵 2027-01-01 新時刻表＋森里號（班表檔 periods、依日期生效）；前端只加更新紀錄 marathon1218、afrnewyear1218。
 // v1218b：轉乘接續表一天一份（data/transfer_departures/<日期>.json，開機抓台北當天那份並核對日期；舊的單日檔照產，原生 App 讀它）；
 //         全台同框的高鐵看板副標不再借台鐵即時誤點的措辭（claude/board-xfer-1218，更新紀錄 xferday1218）。
-const BUILD = 'v1218b';
+// v1218c：車站看板標題加台語站名標籤，按了播教育部《臺灣台語常用詞辭典》附錄站名的錄音（對照表 data/taigi_station_names.json、音檔 assets/taigi-stations/ 同源供檔，產生腳本 scripts/build_taigi_station_names.py；更新紀錄 taigi1218）。
+const BUILD = 'v1218c';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -37871,13 +37892,55 @@ function metroBoardInfoHtml(st, accuracy, legacySub, extras = '') {
 function metroBoardMapFooterHtml(st) {
   return nativeCompactMetroBoard() ? `<div class="stnMeta stnMeta-bottom">${stnMapLinkHtml(st)}</div>` : '';
 }
-function stationHeadingHtml(name, sysId) {
+function stationHeadingHtml(name, sysId, withTaigi) {
   const localized = stationName(name, sysId);
   // 外語標題旁刻意附上繁中原名(方便對照站內指標):標明它是繁中原文——讀屏照中文念、字形用繁中、
   // 外語掃描也據此排除,不必再拿「查不查得到譯名」去猜它是不是站名(同名站譯名不唯一時就猜不準)
   return escHtml(localized) + (I18N_LANG !== 'zh-TW' && localized !== name
-    ? `<span class="sys-chip" lang="zh-Hant-TW" data-source-lang="zh-TW">${escHtml(name)}</span>` : '');
+    ? `<span class="sys-chip" lang="zh-Hant-TW" data-source-lang="zh-TW">${escHtml(name)}</span>` : '') +
+    (withTaigi ? taigiSayHtml(name, sysId) : '');
 }
+// 台語站名發音(原型)。資料:教育部《臺灣台語常用詞辭典》附錄的站名台羅與官方錄音,
+// 創用 CC 姓名標示-禁止改作 3.0 臺灣——錄音只原樣播放,不剪接、不變速、不混音。
+// data/taigi_station_names.json 與 assets/taigi-stations/<辭典詞條編號>.mp3(原檔,只改檔名)
+// 都由 scripts/build_taigi_station_names.py 產生;音檔自己供,不連辭典網站。
+let TAIGI_NAMES = null, taigiLoading = null, taigiAudio = null;
+function taigiLoad() {
+  if (!taigiLoading) taigiLoading = fetchJSON('./data/taigi_station_names.json').then(d => {
+    TAIGI_NAMES = d;
+    if (state.boardStation && !document.getElementById('board').hidden) renderBoard(); // 看板已經開著:補畫一次
+  }).catch(() => {});
+}
+function taigiSayHtml(name, sysId) {
+  if (!TAIGI_NAMES) { taigiLoad(); return ''; }
+  const row = TAIGI_NAMES.systems?.[sysId]?.[String(name).replace(/臺/g, '台')];
+  if (!row) return '';
+  return `<button type="button" class="tg-say" data-tg="${escHtml(String(row[1]))}" title="${escHtml(t('台語站名發音'))}" ` +
+    `aria-label="${escHtml(t('播放台語站名：{tl}', { tl: row[0] }))}">${railIcon('ui-speak')}<span lang="nan-Latn-TW">${escHtml(row[0])}</span></button>`;
+}
+// 看板每 20 模擬秒整張重畫(快轉 60 倍時約 0.33 秒一次),按鈕會被換掉 ⇒ 事件掛在 document 上代理,不逐次重綁。
+// 按下到放開之間剛好重畫:原本那顆已經不在頁面上,瀏覽器不派發 click ⇒ 放開時底下若是同一站的新按鈕,由 pointerup 補播。
+function taigiSay(btn) {
+  if (!TAIGI_NAMES) return;
+  if (!taigiAudio) {
+    taigiAudio = new Audio();
+    const off = () => document.querySelectorAll('.tg-say.on').forEach(b => b.classList.remove('on'));
+    taigiAudio.addEventListener('ended', off); taigiAudio.addEventListener('error', off);
+  }
+  taigiAudio.src = TAIGI_NAMES.audioBase + btn.dataset.tg + '.mp3';
+  btn.classList.add('on');
+  taigiAudio.play().catch(() => btn.classList.remove('on'));
+}
+let taigiDownBtn = null;
+document.addEventListener('pointerdown', e => { taigiDownBtn = e.target.closest?.('.tg-say') || null; }, true);
+document.addEventListener('pointercancel', () => { taigiDownBtn = null; }, true);
+document.addEventListener('pointerup', e => {
+  const down = taigiDownBtn; taigiDownBtn = null;
+  if (!down || down.isConnected) return; // 按鈕還在 ⇒ 交給 click
+  const now = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.tg-say');
+  if (now && now.dataset.tg === down.dataset.tg) taigiSay(now);
+}, true);
+document.addEventListener('click', e => { const btn = e.target.closest?.('.tg-say'); if (btn) taigiSay(btn); });
 // 特殊車站介紹文案:精選特色站的一句話介紹(起手包,可再擴充);站名資料的 feature 目前為空,先用這份。
 // key 以「台」正規化(臺北→台北 也吃得到);內容為公認事實,避免療效／誇大式描述。
 const STATION_INTRO = {
@@ -38346,7 +38409,7 @@ function renderBoardBody() {
   const showNotify = NOTIFY_LOCAL_ENABLED && (st.sys === 'tra_sched' || st.sys === 'thsr_sched');
   el.classList.toggle('has-notify', showNotify);
   const favLabel = t(fav ? '移除最愛車站' : '加入最愛車站');
-  el.innerHTML = `<h3>${stationHeadingHtml(st.name, st.sys)}${sysName ? `<span class="sys-chip">${escHtml(t(sysName))}</span>` : ''}` +
+  el.innerHTML = `<h3>${stationHeadingHtml(st.name, st.sys, true)}${sysName ? `<span class="sys-chip">${escHtml(t(sysName))}</span>` : ''}` +
     (showNotify ? `<button class="board-notify" id="boardNotify" type="button" title="${escHtml(t('設定末班車提醒'))}" aria-label="${escHtml(t('設定末班車提醒'))}">${railIcon('ui-notify')}</button>` : '') +
     traWaitBoardHtml(st) +
     `<button class="board-star${fav ? ' on' : ''}" id="boardStar" title="${escHtml(favLabel)}" aria-label="${escHtml(favLabel)}">${railIcon('ui-favorite', fav ? 'ri-icon--fill' : '')}</button>` +
@@ -38846,7 +38909,7 @@ function renderMetroCoreFreqBoard(el, st, lines, isDeco, view, opts) {
   const hasSource = view.groups.some(group => group.kind === 'source');
   const favLabel = t(fav ? '移除最愛車站' : '加入最愛車站');
   const titleSys = view.stationLines[0]?.ln?._sys || '';
-  el.innerHTML = `<h3${waitSys && metroWaitEnabled() ? ' class="has-wait"' : ''}>${stationHeadingHtml(st.name, titleSys)}${sysNames.map(name => `<span class="sys-chip">${escHtml(t(name))}</span>`).join('')}` +
+  el.innerHTML = `<h3${waitSys && metroWaitEnabled() ? ' class="has-wait"' : ''}>${stationHeadingHtml(st.name, titleSys, true)}${sysNames.map(name => `<span class="sys-chip">${escHtml(t(name))}</span>`).join('')}` +
     metroWaitBoardHtml(st, waitSys) +
     `<button class="board-star${fav ? ' on' : ''}" id="boardStar" title="${escHtml(favLabel)}" aria-label="${escHtml(favLabel)}">${railIcon('ui-favorite', fav ? 'ri-icon--fill' : '')}</button>` +
     `<button class="close" id="boardClose" aria-label="${escHtml(t('關閉'))}">×</button></h3>` +
@@ -39108,7 +39171,7 @@ function renderTrtcOfficialFreqBoard(el, st, lines, isDeco, view, opts) {
   // stationLines 檢查已保證),等車卡固定 sys='trtc',不必再查一次 metroWaitSysForStation。
   const favLabel = t(fav ? '移除最愛車站' : '加入最愛車站');
   const titleSys = view.groups[0]?.ln?._sys || '';
-  el.innerHTML = `<h3${metroWaitEnabled() ? ' class="has-wait"' : ''}>${stationHeadingHtml(st.name, titleSys)}${sysNames.map(n => `<span class="sys-chip">${escHtml(t(n))}</span>`).join('')}` +
+  el.innerHTML = `<h3${metroWaitEnabled() ? ' class="has-wait"' : ''}>${stationHeadingHtml(st.name, titleSys, true)}${sysNames.map(n => `<span class="sys-chip">${escHtml(t(n))}</span>`).join('')}` +
     metroWaitBoardHtml(st, 'trtc') +
     `<button class="board-star${fav ? ' on' : ''}" id="boardStar" title="${escHtml(favLabel)}" aria-label="${escHtml(favLabel)}">${railIcon('ui-favorite', fav ? 'ri-icon--fill' : '')}</button>` +
     `<button class="close" id="boardClose" aria-label="${escHtml(t('關閉'))}">×</button></h3>` +
@@ -39320,7 +39383,7 @@ function renderFreqBoard(el, st, lines, isDeco, opts) {
     : hasLive ? (allFresh ? t('已依官方即時資訊校正') : t('依稍早官方資料推估')) : t('依官方當日時刻表推估');
   const favLabel = t(fav ? '移除最愛車站' : '加入最愛車站');
   const titleSys = groups[0]?.ln?._sys || lines.find(ln => ln.stations && ln.stations.some(s => s.name.replace(/臺/g, '台') === key))?._sys || '';
-  el.innerHTML = `<h3${waitSys && metroWaitEnabled() ? ' class="has-wait"' : ''}>${stationHeadingHtml(st.name, titleSys)}${sysNames.map(n => `<span class="sys-chip">${escHtml(t(n))}</span>`).join('')}` +
+  el.innerHTML = `<h3${waitSys && metroWaitEnabled() ? ' class="has-wait"' : ''}>${stationHeadingHtml(st.name, titleSys, true)}${sysNames.map(n => `<span class="sys-chip">${escHtml(t(n))}</span>`).join('')}` +
     metroWaitBoardHtml(st, waitSys) +
     `<button class="board-star${fav ? ' on' : ''}" id="boardStar" title="${escHtml(favLabel)}" aria-label="${escHtml(favLabel)}">${railIcon('ui-favorite', fav ? 'ri-icon--fill' : '')}</button>` +
     `<button class="close" id="boardClose" aria-label="${escHtml(t('關閉'))}">×</button></h3>` +
@@ -44531,6 +44594,7 @@ async function boot() {
   M.on('dragstart', () => { state._userMoved = true; state.geoFollow = false; });
   if (geoBoot) state._bootGeo.then(applyBootGeo);
   state.ready = true;
+  taigiLoad(); // 台語站名資料開機後先抓好,第一次開看板就有標籤
   // 查詢 sheet 開關記憶(spec §6.2):沒有深連結、教學卡沒出現、沒別的 sheet ⇒ 上次自己開著就以瀏覽態開回來。
   // 自動開(queryMaybeAutoOpen)走 applyBootGeo 的非同步路徑、一定晚於這裡,它自己有「已有 sheet 不疊」的守門,故此處不判(整枝審查 #33)
   if (window.matchMedia(MOBILE_MQ).matches && !(deepG || deepAt || deepTrain || deepTrip || deepJourney)) {

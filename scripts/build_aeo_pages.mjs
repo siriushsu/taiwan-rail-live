@@ -790,7 +790,7 @@ writeGuide({
 });
 
 // 資料來源頁 11-29 補上 3D 軌道、通用電子地圖、公車、中央氣象署與新地景；12-14 補 Podcast《歡迎來到軌世界》。日期跟著這頁走（zh、ko 同一天）。
-const sourcesUpdated = '2026-12-14';
+const sourcesUpdated = '2026-12-18';
 const podcastCredit = '沿線小故事卡的「延伸收聽」連到 podcast《歡迎來到軌世界》（主持人胡皓宸，SoundOn 代管）各集的節目頁，經主持人同意列出；每集旁的一句介紹由軌島撰寫，節目內容著作權屬原節目所有';
 const podcastTitle = 'Podcast《歡迎來到軌世界》';
 const podcastLink = '歡迎來到軌世界（SoundOn）';
@@ -815,6 +815,7 @@ writeGuide({
     <div class="fact-row"><div class="fact-label">營運機構資料</div><div class="fact-value">在授權與技術條件允許時，使用各營運機構的到站倒數、列車動態或營運公告校正畫面，並顯示官方提供的車廂擁擠度。</div></div>
     <div class="fact-row"><div class="fact-label">OpenStreetMap 與臺灣通用電子地圖</div><div class="fact-value">台鐵軌道及阿里山林鐵的 TDX 缺口補線取自 © OpenStreetMap 貢獻者（ODbL），經 Overpass／OSM API；3D 地圖的鐵路、捷運與輕軌軌道幾何（含站場股道、橋梁與隧道）也取自 © OpenStreetMap 貢獻者（ODbL），經 Overpass，橋隧位置另以內政部國土測繪中心「臺灣通用電子地圖」的鐵路、高鐵、捷運圖層校正（政府資料開放授權條款第1版）</div></div>
     <div class="fact-row"><div class="fact-label">臺灣鐵道維基館</div><div class="fact-value">區間車車型推估改編自社群整理的編組運用表（CC BY-SA 4.0）；官方班表不分世代，僅供參考。</div></div>
+    <div class="fact-row"><div class="fact-label">教育部《臺灣台語常用詞辭典》</div><div class="fact-value">車站看板的台語站名拼音與發音取自教育部《臺灣台語常用詞辭典》（sutian.moe.edu.tw）附錄的火車線與捷運線站名，著作權屬教育部，依「創用 CC 姓名標示-禁止改作 3.0 臺灣」授權條款使用；錄音原樣播放、未經改作。高鐵與三鶯線沿用同名車站的讀音</div></div>
     <div class="fact-row"><div class="fact-label">公車</div><div class="fact-value">全臺公車站牌名冊與非臺北市的到站預估介接交通部運輸資料流通服務平臺（TDX；Bus/Station、Bus/EstimatedTimeOfArrival），依 TDX《資料授權利用條款》使用</div></div>
     <div class="fact-row"><div class="fact-label">北市公車</div><div class="fact-value">臺北市公車的站牌、路線與到站預估取自臺北市政府交通局公共運輸處「臺北市公車動態資訊」（tcgbusfs.blob.core.windows.net/blobbus 之 GetEstimateTime／GetStop／GetRoute），依「政府資料開放授權條款－第1版」使用</div></div>
     <div class="fact-row"><div class="fact-label">中央氣象署</div><div class="fact-value">跟車天氣與地景模式的雷達回波、測站與雨量站觀測取自交通部中央氣象署開放資料（資料來源：中央氣象署），依「政府資料開放授權條款－第1版」使用</div></div>
@@ -1552,6 +1553,7 @@ const landings = {
         ['Operator public data', 'Arrival countdowns, train movements or service notices, used where licensing and technical conditions allow.'],
         ['OpenStreetMap', 'Fills in some track geometry. Data by OpenStreetMap contributors under the ODbL.'],
         ['Taiwan Railway Wiki', 'Estimated models for local trains are adapted from a community-compiled rolling-stock roster (CC BY-SA 4.0). Official timetables do not separate these series, so treat them as estimates.'],
+        ['Ministry of Education Taiwanese dictionary', "Taiwanese (Taigi) station names and pronunciation on station boards come from the Ministry of Education's online Taiwanese (Taigi) dictionary (sutian.moe.edu.tw), appendix lists of railway and metro station names. © Ministry of Education, used under CC BY-ND 3.0 Taiwan; recordings are played as published, unmodified. High speed rail and Sanying Line stations use the reading of the same-named station."],
         podcastFact('en'),
       ] },
       { h: 'Open the map', type: 'cta', text: 'Rail Island opens in Traditional Chinese by default. The button below opens the live map in English.' },
@@ -1595,6 +1597,7 @@ const landings = {
         ['運行会社の公開データ', '許諾と技術的な条件が許す範囲で、到着カウントダウン、列車の動き、運行のお知らせを使います。'],
         ['OpenStreetMap', '一部の線路形状を補います。OpenStreetMap の貢献者によるデータで、ODbL にもとづいて利用しています。'],
         ['臺灣鐵道維基館', '区間車の車種推定は、有志がまとめた編成運用表（CC BY-SA 4.0）を改変して使っています。公式時刻表は世代を区別しないため、参考情報です。'],
+        ['教育部『臺灣台語常用詞辭典』', "駅の案内板に出る台湾語（台語）の駅名ローマ字と発音は、教育部『臺灣台語常用詞辭典』（sutian.moe.edu.tw）付録の鉄道・メトロ駅名にもとづきます。著作権は教育部にあり、「クリエイティブ・コモンズ 表示-改変禁止 3.0 台湾」ライセンスで利用しています。録音は改変せずそのまま再生します。高鉄と三鶯線は同名駅の読みを使っています。"],
         podcastFact('ja'),
       ] },
       { h: '地図を開く', type: 'cta', text: '軌島の地図は最初、繁体字中国語で表示されます。下のボタンから日本語表示で開けます。' },
@@ -1638,6 +1641,7 @@ const landings = {
         [K('營運機構資料'), K('在授權與技術條件允許時，使用各營運機構的到站倒數、列車動態或營運公告校正畫面，並顯示官方提供的車廂擁擠度。')],
         ['OpenStreetMap', K('補足部分軌道幾何；資料來自 OpenStreetMap 貢獻者並依 ODbL 使用。')],
         [K('臺灣鐵道維基館'), K('區間車車型推估改編自社群整理的編組運用表（CC BY-SA 4.0）；官方班表不分世代，僅供參考。')],
+        [K('教育部《臺灣台語常用詞辭典》'), K("車站看板的台語站名拼音與發音取自教育部《臺灣台語常用詞辭典》（sutian.moe.edu.tw）附錄的火車線與捷運線站名，著作權屬教育部，依「創用 CC 姓名標示-禁止改作 3.0 臺灣」授權條款使用；錄音原樣播放、未經改作。高鐵與三鶯線沿用同名車站的讀音")],
         podcastFact('ko'),
       ] },
       { h: '지도 열기', type: 'cta', text: 'Rail Island 지도는 처음에 번체 중국어로 열려요. 아래 버튼을 누르면 한국어 화면으로 열려요.' },

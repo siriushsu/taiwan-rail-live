@@ -199,6 +199,15 @@
    "coordinateBasis": null,
    "checksum": "690b21ec434251ab759a9578136446d1"
   },
+  "data/taigi_station_names.json": {
+   "sourceDescription": "教育部《臺灣台語常用詞辭典》附錄:火車線站名、捷運線站名",
+   "sourceField": "source",
+   "effectiveDate": null,
+   "effectiveDateField": null,
+   "geometrySource": null,
+   "coordinateBasis": null,
+   "checksum": "d637e99e2affc72faeaa456902e6419b"
+  },
   "data/taiwan_land.json": {
    "sourceDescription": "內政部 直轄市、縣市界線(TWD97經緯度)",
    "sourceField": "properties.source",

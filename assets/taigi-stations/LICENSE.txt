@@ -1,0 +1,7 @@
+這個資料夾的 mp3 是教育部《臺灣台語常用詞辭典》附錄「火車線站名」「捷運線站名」的官方錄音。
+來源:https://sutian.moe.edu.tw/zh-hant/huliok/
+著作權:中華民國教育部
+授權:創用 CC 姓名標示-禁止改作 3.0 臺灣 https://creativecommons.org/licenses/by-nd/3.0/tw/
+檔案內容與辭典網站提供的原檔完全相同,只把檔名改成辭典的詞條編號(<編號>.mp3,
+詞條頁在 https://sutian.moe.edu.tw/zh-hant/su/<編號>/)。請勿剪接、變速、混音或做其他改作。
+由 scripts/build_taigi_station_names.py 下載。
