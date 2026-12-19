@@ -121,6 +121,62 @@ function addEarly(trains, early, base, linesOut, baseName, id, lid) {
   }
 }
 
+// 徹夜不收班(跨年):營運日在 04:00 切換(前端 taipeiServiceDayStr、Worker trtcServiceSecOfEpoch 同一切點),所以一夜要寫進兩個 set——
+//   前一天的例外 set 收到 28:00 為止、隔天的例外 set(op.dawn)從 04:00 起。多寫一秒都會在「前一天清晨／隔天深夜」憑空冒出車。
+// 04:00 還在路上的車在最近的站切成兩段(整班平移到剛好 04:00 在那站,差不到半個站間):前段在該站結束、後段從該站同一秒接著開,畫面不斷車也不重疊。
+// rule.overnight 的二元陣列都是 [站索引遞增, 遞減]:
+//   ref／headwaySec:共線參考站／官方班距;from:固定班距第一班的起站發車時刻,此前(看 ref 的通過時刻,留半個班距)沿用基準班次;like:隔天基準裡當型態的全程車(省略＝op.overnight.until 那班,即首班車)
+//   night:官方「3時至6時」那段的第一班,之後每 op.overnight.nightMin 分一班;extend:過了這站的車一律延駛到站 0
+//   joins:06:00 還在路上的車接到隔天原班表 06:00 起的哪班中途始發車 [起站發車, 站索引, 該站時刻, 另一條共線(可省)],同一台車不重複
+const DAY = 86400, SPLIT = 4 * 3600;
+const idxOf = tr => tr.filter((_, i) => i % 2 === 0), timeAt = (tr, st) => { const i = tr.findIndex((v, j) => j % 2 === 0 && v === st); return i < 0 ? null : tr[i + 1]; };
+const shifted = (tr, d) => tr.map((v, i) => (i % 2 ? v + d : v));
+function overnight(trains, dawnTrains, rule, op, id, lid, linesOut) {
+  const O = op.overnight, start = toSec(O.from), end = DAY + toSec(O.to), R = rule.overnight, eve = [], dawn = dawnTrains.slice();
+  for (const [k, asc] of [[0, true], [1, false]]) {
+    const same = trains.filter(tr => ascOf(tr) === asc);
+    const full = (pool, hm) => {
+      const hit = pool.filter(tr => ascOf(tr) === asc && depOf(tr) === toSec(hm)).reduce((a, b) => (a && a.length >= b.length ? a : b), null);
+      if (!hit) throw new Error(`special_ops ${id}: ${lid} 找不到 ${hm} 發車的模板班次`);
+      return shifted(hit, -depOf(hit));
+    };
+    const tpl = full(dawnTrains, R.like?.[k] || O.until), first = toSec(R.from[k]);
+    const night0 = DAY + toSec(R.night[k]), refFrom = first + timeAt(tpl, R.ref) - R.headwaySec / 2;
+    for (const tr of same) {
+      if ((timeAt(tr, R.ref) ?? depOf(tr)) >= refFrom) continue;
+      // 延駛:過了 extend 站(且在 from 之後)的車補上到站 0 那一段,站間時分照首班車
+      const at = R.extend == null ? null : timeAt(tr, R.extend), base = at - timeAt(tpl, R.extend ?? 0);
+      if (at == null || Math.min(at, base) < start || (asc ? tr[0] : tr[tr.length - 2]) !== R.extend) { eve.push(tr); continue; }
+      const seg = idxOf(tpl).filter(s => s < R.extend).flatMap(s => [s, base + timeAt(tpl, s)]);
+      eve.push(asc ? [...seg, ...tr] : [...tr, ...seg]);
+    }
+    for (let dep = first; dep <= end && dep <= night0 - Math.min(R.headwaySec, O.nightMin * 60); dep += R.headwaySec) eve.push(shifted(tpl, dep));
+    for (let dep = night0; dep < DAY + toSec(O.until); dep += O.nightMin * 60) {
+      let tr = shifted(tpl, dep - DAY);
+      if (depOf(tr) < SPLIT && endOf(tr) > SPLIT) {
+        let c = 1;
+        for (let i = 1; i < tr.length; i += 2) if (Math.abs(tr[i] - SPLIT) < Math.abs(tr[c] - SPLIT)) c = i;
+        tr = shifted(tr, SPLIT - tr[c]);
+        if (c > 1) eve.push(shifted(tr.slice(0, c + 1), DAY));
+        if (c < tr.length - 1) dawn.push(tr.slice(c - 1));
+        continue;
+      }
+      if (endOf(tr) <= SPLIT) { eve.push(shifted(tr, DAY)); continue; }
+      const j = (R.joins?.[k] || []).find(x => toSec(x[0]) === depOf(tr));
+      if (!j) { if (endOf(tr) > toSec(O.until) && R.joins) throw new Error(`special_ops ${id}: ${lid} ${asc ? '遞增' : '遞減'} ${dep - DAY} 秒發車的班次過了 ${O.until} 還在路上,沒有指定接哪一班`); dawn.push(tr); continue; }
+      const pool = j[3] ? linesOut[j[3]].sets[op.dawn.setName] : dawn;
+      const hits = pool.filter(t => ascOf(t) === asc && t[0] === j[1] && Math.floor(depOf(t) / 60) * 60 === toSec(j[2]));
+      if (hits.length !== 1) throw new Error(`special_ops ${id}: ${lid} 站 ${j[1]} ${j[2]} 發車的隔日班次有 ${hits.length} 班(要恰好 1 班才能接)`);
+      // 接點時刻是官方班表的,前段按比例伸縮去對齊
+      const d0 = depOf(tr), ratio = (depOf(hits[0]) - d0) / (timeAt(tr, j[1]) - d0);
+      const cut = tr.findIndex((v, i) => i % 2 === 0 && v === j[1]);
+      pool.splice(pool.indexOf(hits[0]), 1);
+      dawn.push([...tr.slice(0, cut).map((v, i) => (i % 2 ? Math.round(d0 + (v - d0) * ratio) : v)), ...hits[0]]);
+    }
+  }
+  return [eve, dawn];
+}
+
 // 臺北日期;SPECIAL_OPS_TODAY=YYYY-MM-DD 覆寫(測過期路徑)
 const taipeiToday = () => process.env.SPECIAL_OPS_TODAY || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date());
 
@@ -141,7 +197,7 @@ export function applySpecialOps(out, outPath, ROOT, log = console.log) {
       try { applyLine(L, lid, rule, op, outPath, out, log); }
       catch (e) {
         if (!expired) throw e;
-        if (L) { delete L.sets[op.setName]; if (L.kinds) delete L.kinds[op.setName]; }
+        if (L) { delete L.sets[op.setName]; if (op.dawn) delete L.sets[op.dawn.setName]; if (L.kinds) delete L.kinds[op.setName]; }
         log(`  ⚑ ${op.id}: 例外日 ${op.dates.join(' ')} 都已過、基準已換版套不上,這次不套用,本條可刪(${e.message})`);
       }
     }
@@ -172,6 +228,14 @@ function applyLine(L, lid, rule, op, outPath, out, log) {
   if (rule.drop) trains = dropTrips(trains, rule.drop, op.id, op.setName);
   // trimBefore:基準裡早於這個時刻的站是建置時回推的始發站(官方沒有那筆發車),例外日照官方拿掉
   if (rule.trimBefore) for (const tr of trains) while (depOf(tr) < toSec(rule.trimBefore)) tr.splice(0, 2);
+  if (rule.overnight) {
+    const pre = L.sets[rule.dawnBase || op.dawn.base].map(tr => tr.slice());
+    let dawn;
+    [trains, dawn] = overnight(trains, pre, rule, op, op.id, lid, out.lines);
+    L.sets[op.dawn.setName] = dawn.sort((a, b) => depOf(a) - depOf(b) || endOf(a) - endOf(b));
+    for (const d of op.dawn.dates) (L.dates ||= {})[d] = op.dawn.setName;
+    log(`  ⚑ ${lid} 例外日 ${op.dawn.dates.join(' ')} 用「${op.dawn.setName}」: ${dawn.length} 班`);
+  }
   if (rule.early) addEarly(trains, rule.early, base, out.lines, op.base, op.id, lid);
   trains.sort((a, b) => depOf(a) - depOf(b) || endOf(a) - endOf(b));
   L.sets[op.setName] = trains;

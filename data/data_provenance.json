@@ -292,11 +292,11 @@
   "data/tra_pass_obs.json": {
    "sourceDescription": "TDX api/historical/v2 Historical/Rail/TRA/LiveTrainDelay",
    "sourceField": "source",
-   "effectiveDate": "2026-12-17T00:31:51.767Z",
+   "effectiveDate": "2026-12-19T00:38:40.783Z",
    "effectiveDateField": "built_at",
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "cdd8ab58c28ce0eed458b40706c78f7b"
+   "checksum": "da7909a43dc7c43124b10cae98a576c8"
   },
   "data/tra_platforms.json": {
    "sourceDescription": "OpenStreetMap contributors — way[railway=platform／public_transport=platform／railway=platform_edge] 與 node[stop_position／railway=stop]，經 Overpass API 取得",
@@ -314,16 +314,16 @@
    "effectiveDateField": null,
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "253d58a11a1aa0f13215095bf7c058aa"
+   "checksum": "b1f8d6c5c074e2264ad080d13ec4a55e"
   },
   "data/tra_schedule_dense.json": {
-   "sourceDescription": "時刻表來源：https://ods.railway.gov.tw/tra-ods-web/ods/download/dataResource/railway_schedule/JSON/list 清單頁，抓取今天(2026-12-17)起連續 14 天中實際發佈得到的 14 天（2026-12-17…2026-12-3",
+   "sourceDescription": "時刻表來源：https://ods.railway.gov.tw/tra-ods-web/ods/download/dataResource/railway_schedule/JSON/list 清單頁，抓取今天(2026-12-19)起連續 14 天中實際發佈得到的 14 天（2026-12-19…2027-01-0",
    "sourceField": "source_notes",
-   "effectiveDate": "2026-12-17…2026-12-30",
+   "effectiveDate": "2026-12-19…2027-01-01",
    "effectiveDateField": "dateRange",
    "geometrySource": "TDX+OSM",
    "coordinateBasis": "WGS84(OSM 段);TDX 段未載明(payload 無 CRS 欄位)——兩者實測同框,build_tdx.mjs 對 K03 的座標修正即以 OSM 座標落在 TDX 軌道幾何上離軌 0m 為據",
-   "checksum": "8674ff210e3c55e8c6f54bd3935c5c28"
+   "checksum": "a1e9580707adeb8452ecfe2479f5e5c4"
   },
   "data/tra_special_trains.json": {
    "sourceDescription": "台鐵特別列車故事檔案。事實查證日期 2026-07-09（兩份網路研究＋台鐵官網/媒體抽驗＋當日時刻表交叉比對）。時效敏感條目（班次數、季節路線、退役進度）標註於 status2026，隔年應重新查證。2026-09-12 補查山嵐號固定車次（6676／6677），其餘條目未重查。",
@@ -332,7 +332,7 @@
    "effectiveDateField": "generated",
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "3cf56048ec5a467553d43e4a5e73939f"
+   "checksum": "c3e8dcf6109709ef600034835f8534c1"
   },
   "data/tra_station_class.json": {
    "sourceDescription": "維基百科「臺灣鐵路車站列表」表格(scripts/fetch_station_class.mjs;台鐵官方 OpenData 車站基本資料集無站等欄位)",
@@ -391,11 +391,11 @@
   "data/transfer_departures.json": {
    "sourceDescription": "由 data/station_transfers.json（轉乘群）與 data/{tra,thsr,afr}_schedule_dense.json（時刻）推導,scripts/build_transfer_departures.mjs;只留 9 個轉乘站,台鐵取 d.dates[d.date] 的當日索引（tra_schedule_dense 是 14 天跨日去重聯集,直接用 d.trains 會混進其他日的改點變體）",
    "sourceField": null,
-   "effectiveDate": "2026-12-17",
+   "effectiveDate": "2026-12-19",
    "effectiveDateField": "date",
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "61108beb59ca69f2922faf0c61880f30"
+   "checksum": "7df9744fb11712a91312dfb48983e37e"
   },
   "data/trtc.json": {
    "sourceDescription": "信義東延段廣慈/奉天宮站(R01):站點座標取 TDX 官方值(2026-09-10 上架後換掉先行補入的 OSM 值);線形取自 OSM(TDX 的 R 線幾何仍無東延段);沿線里程指 OSM 月台停車點;站間行駛時間仍為估算(TDX 尚未提供 R01 區間),上架後應以官方值取代;",
@@ -422,7 +422,7 @@
    "effectiveDateField": null,
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "b766ef542039797f08d1719ed06441f7"
+   "checksum": "5a1bd8f46b28cb2ad3273724f9c30ab2"
   },
   "data/tymc.json": {
    "sourceDescription": "交通部 TDX 運輸資料流通服務(桃園機場捷運:路線幾何/站序/班距/站間行駛時間,2026-07 抓取);以普通車全站停靠型態繪製 2026-07-11:移除新北產業園區站西側shape反向重走段(同軌去回偽折返,致列車視覺繞圈);站點d重投影。",

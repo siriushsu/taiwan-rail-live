@@ -309,6 +309,19 @@ const EXPECT = {
       { name: '往南港展覽館', from: 0, step: 1, first: '05:00 05:01 05:02 05:04 05:06 05:00 05:01 05:03 05:05 05:07 05:00 05:01 05:04 05:07 05:00 05:02 05:03 05:05 05:07 05:00 05:02 05:04 05:06' },
     ] },
   },
+  // 北捷 2026-12-18 新聞稿(News_Content s=1BD03F198AB6D4DA)逐字:
+  //   「臺北捷運115年12月31日6時至116年1月1日24時連續42小時不收班，小碧潭支線及新北投支線除外」
+  //   「淡水信義線17時過後均延駛至廣慈/奉天宮站」
+  //   17時至3時平均班距:板南「2至3分鐘」、淡水信義「3分鐘」、松山新店「3.5分鐘至6分鐘」、中和新蘆「3至5分鐘」、文湖「80秒至3.5分鐘」
+  //   3時至6時班距:各線「12分鐘」、中和新蘆「重疊區間大橋頭-南勢角6分鐘」、文湖「8至12分鐘」
+  // night = [這組共線, 參考站, 17–3 時平均班距上下限(分)];每小時平均容許比上限多 0.3 分(平日尖峰整分班表的零頭)。
+  // 3–6 時單一間隔容許 ±4 分:04:00 換營運日、06:00 接原班表時整班微調,平均仍要是 12。
+  'trtc-20261231-newyear': {
+    out: 'data/trtc_times.json', date: '2026-12-31', next: '2027-01-01',
+    overnight: { closed: ['R_XBT', 'G_XBT', 'Y'], allTo0: { line: 'R', from: 4 }, night: [
+      [['R'], 12, 3, 3], [['G'], 10, 3.5, 6], [['O_XINZHUANG', 'O_LUZHOU'], 5, 3, 5, 6], [['BL'], 11, 2, 3], [['BR'], 10, 80 / 60, 3.5],
+    ] },
+  },
 };
 // 臺北日期,給上面 expo.through、「例外日已過」與往後幾天的視窗用;VERIFY_TODAY(或建置端同名的
 // SPECIAL_OPS_TODAY)=YYYY-MM-DD 覆寫——模擬某天時建置與驗收要用同一天,只設一個另一個會照今天跑(假綠)
@@ -460,7 +473,7 @@ for (const [id, E] of Object.entries(EXPECT)) {
     if (E.date < TODAY) { console.log(`  ⚑ ${E.date} 已過——本筆 EXPECT 與 special_ops.json 那筆都可刪`); continue; }
     const day = l => { const L = T[l]; return { sp: L.sets[(L.dates || {})[E.date]], base: L.sets[dayType(L, E.date)] }; };
     const all = [...new Set(X.official.flatMap(o => o.lines)), 'BR'];
-    ok(all.every(l => day(l).sp && Object.keys(T[l].dates).join(',') === E.date), `${all.join('、')} 只有 ${E.date} 有例外`);
+    ok(all.every(l => day(l).sp && Object.keys(T[l].dates).filter(d => T[l].dates[d] === T[l].dates[E.date]).join(',') === E.date), `${all.join('、')} 只有 ${E.date} 有例外`);
     if (!all.every(l => day(l).sp)) continue;
     ok(X.closed.every(l => !T[l].dates && day(l).base.every(tr => depOf(tr) >= OPEN)), `${X.closed.join('、')} 沒有例外、06:00 前沒有車`);
     // 官方逐站表:06:00 前的離站時刻要逐筆相等(終點到站不算離站);表上列的 06:00 只要求存在(原班表同站同刻也可能有車)
@@ -501,6 +514,64 @@ for (const [id, E] of Object.entries(EXPECT)) {
       ok(d.length > 2 && d[0] === toSec('05:00') && d[d.length - 1] === OPEN && d.slice(1).every((t, k) => d[k] < toSec('05:20') ? t - d[k] === 600 : t - d[k] >= 360 && t - d[k] <= 420),
         `文湖線${b.name}端點班距 05:20 前 10 分、之後 6–7 分 — ${d.map(hh).join(' ')}`);
     }
+    continue;
+  }
+
+  if (E.overnight) {
+    const X = E.overnight, H = 3600, DAY = 86400, CUT = 28 * H, lines = X.night.flatMap(n => n[0]);
+    if (E.next < TODAY) { console.log(`  ⚑ ${E.next} 已過——本筆 EXPECT 與 special_ops.json 那筆都可刪`); continue; }
+    const day = (l, d) => { const L = T[l]; return { sp: L.sets[(L.dates || {})[d]], base: L.sets[dayType(L, d)] }; };
+    const only = (l, d) => Object.keys(T[l].dates || {}).filter(k => T[l].dates[k] === T[l].dates[d]).join(',') === d;
+    ok(lines.every(l => day(l, E.date).sp && day(l, E.next).sp && only(l, E.date) && only(l, E.next)), `${lines.join('、')} 12/31、1/1 各有自己的例外 set,別天不會選到`);
+    if (!lines.every(l => day(l, E.date).sp && day(l, E.next).sp)) continue;
+    ok(X.closed.every(l => [E.date, E.next].every(d => !(T[l].dates || {})[d] && siteSet(T[l], d) === dayType(T[l], d))), `${X.closed.join('、')} 照原班表、沒有延長`);
+    for (const d of [addDay(E.date, -1), addDay(E.next, 1)]) ok(lines.every(l => siteSet(T[l], d) === dayType(T[l], d)), `${d} 走平常的日型`);
+    const at = (tr, st) => { const i = tr.findIndex((v, j) => j % 2 === 0 && v === st); return i < 0 ? null : tr[i + 1]; };
+    const abs = (tr, d) => tr.map((v, i) => (i % 2 ? v + d : v));
+    for (const l of lines) {
+      const a = day(l, E.date), b = day(l, E.next), key = s => s.map(tr => tr.join()).sort().join('|');
+      // 17 時前:發車早於 17 時的班次,17 時前的每一站逐筆相同(之後只准補上延駛段)
+      const pre = s => key(s.filter(tr => depOf(tr) < 17 * H).map(tr => tr.filter((v, i) => tr[i | 1] < 17 * H)));
+      ok(pre(a.sp) === pre(a.base), `${l} 17:00 前與原平日班表逐筆相同`);
+      // 營運日 04:00 換日:多出一秒就會在 12/31 清晨或 1/2 深夜冒出不存在的車
+      ok(Math.max(...a.sp.map(tr => tr[tr.length - 1])) === CUT && Math.min(...b.sp.map(depOf)) === CUT - DAY, `${l} 12/31 收在 28:00、1/1 從 04:00 起`);
+      const end = a.sp.filter(tr => tr[tr.length - 1] === CUT).filter(tr => tr[tr.length - 2] !== (ascOf(tr) ? Math.max(...a.base.flatMap(t => [t[0], t[t.length - 2]])) : 0)).map(tr => `${tr[tr.length - 2]}${ascOf(tr)}`).sort().join();
+      const top = Math.max(...b.base.map(tr => tr[0]));
+      const beg = b.sp.filter(tr => depOf(tr) === CUT - DAY && tr[0] !== (ascOf(tr) ? 0 : top)).map(tr => `${tr[0]}${ascOf(tr)}`).sort().join();
+      ok(end.length > 0 && end === beg, `${l} 04:00 還在路上的車,前後兩段同站同向一一對上(${end.split(',').length} 台)`);
+      // 06:00 起:原假日班表每一班都還在某一班的尾端,不重複、不多出
+      const peers = l.startsWith('O_') ? lines.filter(k => k.startsWith('O_')) : [l], OPEN = 6 * H;
+      const now = peers.flatMap(k => day(k, E.next).sp).map(tr => tr.join()), was = peers.flatMap(k => day(k, E.next).base).map(tr => tr.join());
+      const hits = (arr, c) => arr.filter(t => t === c || t.endsWith(',' + c)).length;
+      const bad = b.base.map(tr => tr.join()).filter(c => hits(now, c) !== hits(was, c));
+      ok(!bad.length, `${l} 原假日班表 ${b.base.length} 班原樣保留、沒有重複 — 不符 ${bad.length} 班`);
+      const over = l === 'BR' ? [] : b.sp.filter(tr => tr[tr.length - 1] > OPEN && depOf(tr) < OPEN - 180 && !was.some(c => tr.join().endsWith(',' + c)));
+      ok(!over.length, `${l} 06:00 還在路上的車都接到原班表的班次 — 沒接上 ${over.length} 班`);
+      ok(b.sp.filter(tr => depOf(tr) >= OPEN).every(tr => was.includes(tr.join())), `${l} 1/1 06:00 起沒有多出發車`);
+      ok([...a.sp, ...b.sp].every(tr => tr.length >= 4 && tr.every((v, j) => j < 3 || j % 2 === 0 || v > tr[j - 2])), `${l} 每班逐站時刻嚴格遞增`);
+    }
+    for (const [ls, ref, lo, hi, nightMin = 12] of X.night) for (const asc of [true, false]) {
+      const all = ls.flatMap(l => [...day(l, E.date).sp, ...day(l, E.next).sp.map(tr => abs(tr, DAY))].filter(tr => ascOf(tr) === asc));
+      const ts = [...new Set(all.map(tr => at(tr, ref)).filter(t => t != null))].sort((p, q) => p - q), name = `${ls.join('+')} ${asc ? '遞增' : '遞減'}`;
+      const gaps = (p, q) => ts.map((t, i) => [t, (t - ts[i - 1]) / 60]).filter(([t]) => t > p && t <= q).map(g => g[1]);
+      const avg = g => g.reduce((p, q) => p + q, 0) / g.length;
+      const hr = Array.from({ length: 10 }, (_, i) => avg(gaps((17 + i) * H, (18 + i) * H)));
+      ok(hr.every(v => v >= lo - 0.05 && v <= hi + 0.3), `${name} 17–3 時每小時平均班距在官方 ${+lo.toFixed(2)}–${hi} 分 — ${hr.map(v => v.toFixed(1)).join(' ')}`);
+      // 3–6 時:看起站發車;共線段看進共線段那一站(南勢角／大橋頭)。接原班表前的最後十幾分鐘,中途站的間隔會因對齊而不均
+      const deps = [...new Set(nightMin === 12 ? all.filter(tr => tr[0] === (asc ? 0 : Math.max(...all.map(t => t[0])))).map(depOf) : all.map(tr => at(tr, asc ? 0 : 11)).filter(t => t != null))].sort((p, q) => p - q);
+      const ng = deps.map((t, i) => [t, (t - deps[i - 1]) / 60]).filter(([t]) => t > 27.5 * H && t < 30 * H).map(g => g[1]);
+      ok(ng.length > 8 && Math.abs(avg(ng) - nightMin) < 0.5 && ng.every(g => Math.abs(g - nightMin) <= nightMin / 3), `${name} 3–6 時班距 ${nightMin} 分 — 平均 ${avg(ng).toFixed(1)}、${Math.min(...ng).toFixed(1)}～${Math.max(...ng).toFixed(1)}`);
+      // 同一段軌道不准追過前車。支線分開比(共線段是站 0–11)
+      const seg = new Map(); let pass2 = 0;
+      for (const l of ls) for (const tr of [...day(l, E.date).sp, ...day(l, E.next).sp.map(t => abs(t, DAY))]) if (ascOf(tr) === asc) for (let i = 0; i + 3 < tr.length; i += 2) {
+        const k = `${ls.length > 1 && Math.max(tr[i], tr[i + 2]) > 11 ? l : ''}${tr[i]}>${tr[i + 2]}`;
+        seg.set(k, [...(seg.get(k) || []), [tr[i + 1], tr[i + 3]]]);
+      }
+      for (const s of seg.values()) { s.sort((p, q) => p[0] - q[0]); for (let i = 1; i < s.length; i++) if (s[i][0] <= s[i - 1][0] || s[i][1] <= s[i - 1][1]) pass2++; }
+      ok(!pass2, `${name} 沒有兩台車疊在同一段或追過前車 — ${pass2} 處`);
+    }
+    const Z = X.allTo0, short = day(Z.line, E.date).sp.filter(tr => (ascOf(tr) ? tr[0] : tr[tr.length - 2]) === Z.from && at(tr, Z.from) >= 17.25 * H && at(tr, Z.from) < CUT - H);
+    ok(!short.length, `淡水信義線 17 時後沒有在大安折返的車 — 剩 ${short.length} 班`);
     continue;
   }
 

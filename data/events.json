@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-17",
+  "updated": "2026-12-18",
   "events": [
     {
       "id": "tra-20260924-pokemon30-skm",
@@ -192,6 +192,16 @@
       "end": "2026-12-20",
       "anchor": { "kind": "station", "sys": "mrt", "name": "市政府" },
       "url": "https://www.metro.taipei/News_Content.aspx?n=30CCEFD2A45592BF&sms=72544237BBE4C5F6&s=ED186F432A5407E7"
+    },
+    {
+      "id": "trtc-20261218-kidspark-newyear",
+      "source": "official",
+      "title": "兒童新樂園跨年「臺北第一發、世界零時差」",
+      "note": "不用熬夜的跨年：晚上 7 點跟著紐西蘭倒數放第一場煙火，8 點 27 分放第二場；從劍潭站轉公車前往。",
+      "start": "2026-12-31",
+      "end": "2026-12-31",
+      "anchor": { "kind": "station", "sys": "mrt", "name": "劍潭" },
+      "url": "https://www.metro.taipei/News_Content.aspx?n=30CCEFD2A45592BF&sms=72544237BBE4C5F6&s=E49DAD8561A5EF74"
     }
   ]
 }

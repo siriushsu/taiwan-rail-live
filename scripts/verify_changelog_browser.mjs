@@ -217,7 +217,8 @@ const widths = [360, 375, 414, 768];
 // 12/18：v1218a 臺北馬拉松北捷提前發車 marathon1218、林鐵元旦新表 afrnewyear1218 再加 2 條。
 // 12/18：v1218b 接續班次照當天班表、高鐵看板副標 xferday1218 再加 1 條。
 // 12/18：v1218c 車站看板台語站名 taigi1218 再加 1 條。
-const expectedHistoryCount = 712;
+// 12/19：v1219a 北捷跨年備案班表 trtcnewyear1219、台鐵元旦連假班表 tranewyear1219 再加 2 條。
+const expectedHistoryCount = 714;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
