@@ -6194,6 +6194,7 @@
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
+        <li data-cl-of="tunnelheight1219"><span class="d">12/19</span><span>我重新估算了立體地圖上七座短隧道內的鐵軌高度，也調整了進出隧道的坡度</span></li>
         <li data-cl-of="trtcnewyear1219"><span class="d">12/19</span><span>北捷跨年備案班表：官方公告 12/31 早上 6 點到 1/1 午夜 24 點連續 42 小時不收班（新北投、小碧潭支線除外），網站沒有即時資料時，整夜也會有車</span></li>
         <li data-cl-of="tranewyear1219"><span class="d">12/19</span><span>台鐵元旦連假班表已排到 2027/1/1，連 12/31 跨年散場後、1/1 凌晨加開的 28 班車也在地圖上</span></li>
         <li data-cl-of="taigi1218"><span class="d">12/18</span><span>點車站打開看板，站名旁多了台語念法的標籤，按一下播放教育部《臺灣台語常用詞辭典》的真人錄音；台鐵、高鐵、捷運、輕軌與林鐵共收錄五百多站，辭典沒有的站不顯示</span></li>
@@ -6201,7 +6202,6 @@
         <li data-cl-of="afrnewyear1218"><span class="d">12/18</span><span>阿里山林鐵 2027 年 1/1 起換成新時刻表，並加開每天一往返的新列車「森里號」（1/2 起開行）；網站到日期會自動換表，12/31 以前的班次不變</span></li>
         <li data-cl-of="marathon1218"><span class="d">12/18</span><span>12/20 臺北馬拉松當天，北捷各主線提前清晨 5 點起陸續發車，地圖上 5 點就有車；新北投、小碧潭支線仍 6 點開始，6 點後照原本假日班表</span></li>
         <li data-cl-of="overlap1217"><span class="d">12/17</span><span>修正立體地圖上兩處對向列車會車時車身互相穿過：臺南地下化南端出口兩股靠得太近，現在把北上那股往外移開；成功—追分之間被排在同一股的兩班車，現在各走各的股道</span></li>
-        <li data-cl-of="portal1217"><span class="d">12/17</span><span>修正地景地圖的隧道口：山坡不再塞住洞口，鐵軌會接進洞裡；浮洲高架道路下經過的列車，車廂也不再一節透明一節不透明</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
@@ -6235,6 +6235,7 @@
         <li data-cl="weatherapp1023"><span class="d">10/23</span><span>修正 App 颱風資訊整份重複顯示，改為各系統公告；補上新北環狀線、三鶯線 10/23 約 15 分鐘班距，淡海與安坑仍待確認</span></li>
         <li data-cl="weather1022"><span class="d">10/22</span><span>新增颱風期間全台鐵道營運提醒與官方來源，明確標示停駛、調整班距及待確認資訊；地圖有車不代表實際開行；開啟颱風公告時跟車卡暫時隱藏</span></li>
         <li class="grp">路網與車站</li>
+        <li data-cl="tunnelheight1219"><span class="d">12/19</span><span>我重新估算了立體地圖上七座短隧道內的鐵軌高度，也調整了進出隧道的坡度</span></li>
         <li data-cl="trtcnewyear1219"><span class="d">12/19</span><span>北捷跨年備案班表：官方公告 12/31 早上 6 點到 1/1 午夜 24 點連續 42 小時不收班（新北投、小碧潭支線除外），網站沒有即時資料時，整夜也會有車</span></li>
         <li data-cl="tranewyear1219"><span class="d">12/19</span><span>台鐵元旦連假班表已排到 2027/1/1，連 12/31 跨年散場後、1/1 凌晨加開的 28 班車也在地圖上</span></li>
         <li data-cl="afrnewyear1218"><span class="d">12/18</span><span>阿里山林鐵 2027 年 1/1 起換成新時刻表，並加開每天一往返的新列車「森里號」（1/2 起開行）；網站到日期會自動換表，12/31 以前的班次不變</span></li>
@@ -7796,7 +7797,7 @@
 // v0930c：日文的環島列車終點改成「台北（台湾一周）」。v0930b 已被跟車卡分支 fix/issue73-capsule-align 佔用，跳號。
 // v0930e：Issue #73 複驗——收合的跟車膠囊裡車次與時速改為置中，跟圓點、「結束」同一條中線（rail-3d.css；守門：verify_issue_73_follow_head C4）。
 //         本分支原本佔 v0930b，併 main 時 v0930c 已上 main、v0930d 留給台南重播分支，改用 v0930e 讓版號維持遞增。
-// v0930h：捷運官方倒數獨立保留、新北輕軌逐車銜接與 20 秒更新；保留主線跟車膠囊、日文與全台車站頁修正。
+// v0930h：捷運官方倒數獨立保留、新北輕軌逐車銜接與 20 秒更新；保留既有跟車膠囊、日文與全台車站頁修正。
 // v0930i：台南地面鐵道歷史重播精修（memories/tainan-2026-09-12）：舊站房重建＋施工外罩開關、列車真實比例、放大極限 34 m、
 //         周邊建物低細節模型（含封存輪廓漏收的香格里拉飯店塔身）、自由轉向與傾斜（守門：scripts/verify_tainan_memory.mjs、
 //         verify_tainan_memory_browser.mjs、verify_tainan_memory_camera.mjs）。分支預覽用過 v0929j、v0930a、v0930f，都沒上 main；
@@ -7904,7 +7905,7 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1118c：電腦（跟首頁開場同一條 MQ）選「地景」改開新地景、地景鈕不標 Beta、跑不動的保底打開（等同 ?ls.auto=1；保底不再降像素比，用原本的像素比量、太慢就這次退回舊地景）；手機與平板照舊（舊地景、標 Beta，?landscape=new 才開新的）。
 // v1118d：電腦首頁開場打開給所有電腦訪客（HOME_OPENING_ON＝true）；其他條件不變（電腦 MQ、非 App、沒有深連結、尊重減少動態、設定關掉的不播）；自動化瀏覽器不帶 ?opening=1 不播。
 // v1118e：全台地景道路沿圖資繪製，橋邊與標線接順，近景顯示路名牌。
-// v1119a：新地景圖磚請求停住 20 秒就中止重試、圖磚 JSON 帶 store.json 的版本號；首頁開場六段不分日夜輪流；電腦右下署名列留在原位最多兩行（新地景署名縮短、地形來源只列一次）；已登入者開場音樂不再被資格對齊換掉；併 Codex 道路（v1118e，未單獨上線）。
+// v1119a：新地景圖磚請求停住 20 秒就中止重試、圖磚 JSON 帶 store.json 的版本號；首頁開場六段不分日夜輪流；電腦右下署名列留在原位最多兩行（新地景署名縮短、地形來源只列一次）；已登入者開場音樂不再被資格對齊換掉；整併道路調整（v1118e，未單獨上線）。
 // v1119b：（只在私有 main、沒有單獨上線）地景中的校園、場館與鐵道攝影取景、全台廟宇、道路隧道。
 // v1119c：併入 v1119b；新地景地形來源出現時署名控制項延到事件跑完才換（不再丟 TypeError）；淡水信義線夜景開場片用新圖磚重錄（圓山大飯店夜間亮燈）。
 // v1119d：古蹟廟宇的實景位置與分殿屋面。
@@ -7928,10 +7929,10 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1127a：沿線小故事兩則介紹改字（花壇「茄苳腳」、九曲堂加註當年寫作「罐詰」），data/rail_stories.json 與 App 同一份；
 //         手機列車卡內容讓出釘住的卡頭（syncBoardScrollPad 納入 .tc-head），鍵盤進「沿途故事」那一列不再被卡頭壓住上緣。
 // v1127b：台鐵站間 GPS 曲線用到 11-26 乘車日的可用錄程重算（data/tra_gps_runs.json 95→185 條，build_gps_runs.mjs 原樣重跑；網頁私有分支 claude/gps-run-1127 92aab7866）；tra_run_profiles.json 在 v1127a 上重產 2,481,033 bytes（上限 3,000,000），manifest／provenance 跟著重產。
-// v1127b（續）：同一發打開三個開關（使用者 11-27 選）：網站懸賞看板 BOUNTY_ENABLED 預設開（?bounty=0 當次關）、行程分享發起入口 TRIP_SHARE_ENABLED 預設開（?tripshare=0 當次關）、手機網頁新地景 LANDSCAPE_NEW_DEFAULT（現行 App 殼除外）；收集地圖不動。
+// v1127b（續）：同一發打開三個開關：網站懸賞看板 BOUNTY_ENABLED 預設開（?bounty=0 當次關）、行程分享發起入口 TRIP_SHARE_ENABLED 預設開（?tripshare=0 當次關）、手機網頁新地景 LANDSCAPE_NEW_DEFAULT（現行 App 殼除外）；收集地圖不動。
 // v1128a：臺中捷運烏日站（G16）不再跟台鐵烏日站配成轉乘站（build_station_transfers.mjs 加排除配對，中捷新聞稿說此站不是轉乘站）。
 // v1128b：只改 worker——/api/thsr-schedule?date= 放行昨天，App 2.1.1 凌晨冷開機借昨夜跨午夜的高鐵班（issue #127，worker.js thsrScheduleOnDay；網頁私有分支 claude/issue127-thsr-prevday bec6623f8）。網頁畫面不變，更新紀錄不加條目。
-// v1129a：沿線小故事英日韓介面上線（譯稿與配音同 App 2.1.1），「更多」→「語言」下面加「朗讀的語言」「字幕的語言」（網頁私有分支 claude/web-stories-lang-1129 e4c2343a0）。收集地圖、帳號同步照舊不開（使用者 11-29 定）。
+// v1129a：沿線小故事英日韓介面上線（譯稿與配音同 App 2.1.1），「更多」→「語言」下面加「朗讀的語言」「字幕的語言」（網頁私有分支 claude/web-stories-lang-1129 e4c2343a0）。收集地圖、帳號同步照舊不開。
 // v1129b：隱私權政策、服務條款、支援頁、帳號刪除頁與資料來源清單跟上現況（營運推播、鎖定畫面卡片、島民點數與搭乘章、年票升級價、新地景與 3D 軌道來源）。
 //         同一發打開收集地圖 COLLECT_MAP_ENABLED 預設開（?collectmap=0 當次關）；帳號同步照舊不開。
 //         同一發併跟車幀數修正（網頁私有分支 claude/follow-fps-1129 177a05eca）：tick 自己發的相機移動不算互動，省電跟車真的降到約 30 格；新地景跟車／放空最多約 60 格（landscapeFollowFrameSkip）。
@@ -7950,7 +7951,7 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 //         後端：不必登入的幾支端點加全站每日總量、節流的鍵調整（claude/sec-mid-1208 0f0e8be2b，只動 Worker）。更新紀錄不加；開關不動（帳號同步照舊不開）。
 // v1208c：懸賞每晚判定照 D1 每次執行 1,000 次查詢的上限停手，凌晨 03:35～05:00 跟著天氣排程補判與補標「資料可用」（claude/usable-stall-1208 51b3c2a5e，只動 Worker）。
 //         更新紀錄補 v1208b 上線的房屋樓層＋屋頂色（twhouse1208，四語 12-08 15:26 定稿）。開關不動（帳號同步照舊不開）。
-// v1210c：一發整併（基準 main 0c9ebf442，含 Codex v1209a～v1210b 與台鐵班表 12/10～12/23）：新頁「軌島的一天」/day/（claude/railisland-day-web-1209 d5f4200f2）；
+// v1210c：一發整併（基準 main 0c9ebf442，含 v1209a～v1210b 與台鐵班表 12/10～12/23）：新頁「軌島的一天」/day/（claude/railisland-day-web-1209 d5f4200f2）；
 //         找不到的網址對瀏覽器開頁回 404.html（claude/web-404-1210 ef2946bad）；懸賞兌換品：印章簿台鐵支線五章送 CK101、新春老街 spring-2027 1/20～2/14 開賣，
 //         島民證與許願的規則檔照舊關著（claude/bounty-redeem-ship-1208 f2228c9a2，schema 0029／0030＋路線回補）；小故事念不完就跳過（claude/story-fit-1210 5cdb94a2d）；
 //         桌面停靠站名牌置中（claude/card-overlap-1210 284765d51）；電腦版新地景樹遮擋列車、樹形與陰影穩定（claude/landscape-trees-1210 f978c8064）。更新紀錄六條；開關不動（帳號同步照舊不開）。
@@ -7968,15 +7969,15 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 //         聖誕老人雪橇開關（claude/xmas-sleigh-switch-1210 d384e95cc，xmassleighswitch1210 日期改 12/12）；
 //         隱私權政策補乘客回報、正在看／提醒計數、換裝（claude/legal-crowd-1212 0c4b8d1fe，legal1212）。開關不動（帳號同步照舊不開）；救援章不帶（要等下一版 App）。
 // v1212b：/day/ v7 照速度抽樣、速度滑桿改明顯（claude/railisland-day-v7-1212 952e6712c，更新紀錄 daysample1212）；
-//         聖誕老人雪橇休息縮短、排班 v2（claude/xmas-sleigh-dodge-1212 017886c5a，xmassleighrest1212；App 還是 v1 排班，網頁與 App 的雪橇位置暫時對不上，使用者 12-12 選一起帶）。
-// v1212c：聖誕老人雪橇讓車——同一股道有車靠近就飛到電桿頂上方、車過了再落回（claude/xmas-sleigh-dodge-1212 6fea98dcd，更新紀錄 xmassleighfly1212；排班不變、App 半邊歸雪橇線）。使用者 12-12 20:28「雪橇讓車也一起帶，下一發出」。
+//         聖誕老人雪橇休息縮短、排班 v2（claude/xmas-sleigh-dodge-1212 017886c5a，xmassleighrest1212；App 還是 v1 排班，網頁與 App 的雪橇位置暫時對不上）。
+// v1212c：聖誕老人雪橇讓車——同一股道有車靠近就飛到電桿頂上方、車過了再落回（claude/xmas-sleigh-dodge-1212 6fea98dcd，更新紀錄 xmassleighfly1212；排班不變）。
 // v1212d：一發三樣——/day/ v8 拿掉照速度抽樣、每班車都排隊、拉快時一拍一起響好幾班（claude/railisland-day-v8-1212 194590815，daysample1212 改寫）；
-//         Codex 鐵道攝影點「看一趟」＋新地景四批：多良海岸、山林層次與路肩道碴、遠山海天光色、車身日照（codex/rail-scenery-web-1212 da9dd2d56，
+//         鐵道攝影點「看一趟」＋新地景四批：多良海岸、山林層次與路肩道碴、遠山海天光色、車身日照（codex/rail-scenery-web-1212 da9dd2d56，
 //         scenery1212／coast1212／photoride1212／railphoto1212／raillight1212；分支自編的 v1212b～e 是它的批次名，不是網站發數）；
-//         台鐵不停靠站首次通報校正位置（484772c0e，trapassclock1212，另一條線 12-12 21:55 推上 main）。使用者 12-12 22:16「下一發可以出貨 codex那邊應該還有一些地景地圖的改善」。
+//         台鐵不停靠站首次通報校正位置（484772c0e，trapassclock1212）。
 // v1213a：只動 Worker——營運推播改成 AI 檢查通過（每一項都打勾）就自動核可、直接分批推；沒通過或檢查沒跑完的照舊送核可請求到管理者手機。
 //         同系統有新的一則核可了，舊的沒送完就停（推全體要送約 49 分鐘，恢復不該排在過期的停駛後面）。claude/push-auto-1213（d63dacf8f＋複審後補兩道擋）。
-//         使用者 12-13 20:13「推播核可請改成自動核可」。畫面不變，更新紀錄不加（照 v1208b 後端改動的前例）。
+//         畫面不變，更新紀錄不加（照 v1208b 後端改動的前例）。
 // v1214a：一發三條：機捷中途站看板 TDX 到站倒數對到表定發車（claude/issue136-1214 44bde90ca，tymcdepart1214）；
 //         高鐵跑段曲線重擬＋立體派車重解（claude/thsr-curve-1214 238959815，thsrcurve1214）；
 //         小故事卡延伸收聽《歡迎來到軌世界》（codex/podcast-links-web-1129 f15c114c1，podcast1214；只在中文介面出現）。開關不動（帳號同步、島民證／許願、救援章照舊不開）。
@@ -7996,7 +7997,8 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 //         全台同框的高鐵看板副標不再借台鐵即時誤點的措辭（claude/board-xfer-1218，更新紀錄 xferday1218）。
 // v1218c：車站看板標題加台語站名標籤，按了播教育部《臺灣台語常用詞辭典》附錄站名的錄音（對照表 data/taigi_station_names.json、音檔 assets/taigi-stations/ 同源供檔，產生腳本 scripts/build_taigi_station_names.py；更新紀錄 taigi1218）。
 // v1219a：併入北捷跨年 42 小時備案班表（special_ops trtc-20261231-newyear）與台鐵班表窗推進到 2027-01-01（含元旦凌晨加班車）；前端只加更新紀錄 trtcnewyear1219、tranewyear1219。
-const BUILD = 'v1219a';
+// v1219b：更新立體地圖七座短隧道與引道的軌道高度（tunnelheight1219）。
+const BUILD = 'v1219b';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -17240,7 +17242,7 @@ const THEATER_IDLE_SEC = (() => {
 })();
 // ?breath=1 → 放空只抽「都會呼吸」幕(測試用,比照 ?theater 除錯先例)。見 hotspotTick 的城市幕抽選。
 const FORCE_BREATH = (() => { try { return new URLSearchParams(location.search).get('breath') === '1'; } catch (e) { return false; } })();
-// 行程分享:v1 暗啟動出貨,2026-11-27 打開發起端入口(使用者 11-27 選「行程分享（發起入口）」跟 v1127b 一起上)。
+// 行程分享:v1 暗啟動出貨,2026-11-27 打開發起端入口（v1127b）。
 // 入口對所有人顯示,未訂閱者按下去照舊被 plusGateOpen 攔去訂閱(顯示≠放行,見 tripShareVisible)。
 // ?tripshare=0 當次關(驗收腳本看關閉態用);接收端 ?trip= 解碼永遠作用(payload 本來就公開,不鎖)。
 const TRIP_SHARE_ENABLED = (() => { try { return new URLSearchParams(location.search).get('tripshare') !== '0'; } catch (e) { return true; } })();
@@ -35932,7 +35934,7 @@ const QUERY_ANSWER_ROWS_MAX = 4;   // 答案區每站可見列上限
 const QUERY_OPEN_KEY = 'trainmap-query-open';            // '1'/'0':使用者自己的開關記憶
 const QUERY_DISMISS_KEY = 'trainmap-query-dismissed-v1'; // 'sys|name':自動開之後被關掉的站
 const LAST_BOARD_KEY = 'trainmap-last-board-v1';         // {sys,name}:上次看過的站(退路用)
-// 2026-11-02 改版:兩段改連續拖拉(使用者:「大小調整可以直接用拖拉的,不是點擊後變成固定的大小」)。
+// 2026-11-02 改版:兩段改連續拖拉。
 // 拖到哪就停哪,存「佔視窗高的比例」,白天/夜間各一份;點標題列不再改高度。三邊同一份規格:
 // native docs/m9/lanes/sheet-drag-handoff.md。
 // 高度仍寫進 --sheet-size 當 max-height 用 ⇒ 內容比較短時貼合內容不留白(08-26 拿掉 88% 大段的原因:
@@ -40933,7 +40935,7 @@ function ofmFallToRaster(why) {
 // ==== 地景地圖（新）：全台地景圖磚（landscape-web/） ====
 // 全台地景圖磚：three.js 畫在 MapLibre 畫布底下，MapLibre 這邊藏掉底圖、列車與路線照舊畫在上面（landscape-web/site.js）。
 // 電腦（LANDSCAPE_DESKTOP_MQ，跟首頁開場同一條）選「地景」就是新地景、不標 Beta、跑不動的保底打開（等同 ?ls.auto=1）。
-// 手機與平板的網頁：2026-11-27 起也預設新地景（使用者 11-27 選「手機版網頁改新地景」跟 v1127b 一起上），一樣保底打開、跑不動自動退回舊的。
+// 手機與平板的網頁：2026-11-27 起也預設新地景（v1127b），一樣保底打開、跑不動自動退回舊的。
 // 現行 App 殼（IS_NATIVE_APP，網頁包成的舊 App）在手機上維持舊地景並標 Beta：殼裡的 WebView 沒量過新地景。?landscape=new／old 照舊可指定（同一個分頁記住）。
 // verify_landscape_web 照 LANDSCAPE_DESKTOP_MQ 與 IS_NATIVE_APP 驗電腦、手機網頁的預設。
 // 新地景載入失敗（圖磚倉連不上等）這次自動退回舊的。

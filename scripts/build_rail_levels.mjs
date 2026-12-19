@@ -2,6 +2,7 @@ import {collectLevelCrossings} from './lib/rail_level_crossings.mjs';
 import {applyFlatRailGrade,FLAT_BASIS} from './lib/flat_rail_grade.mjs';
 import {applyLinkouRailGrade} from './lib/linkou_rail_grade.mjs';
 import {applyTunnelGrade} from './lib/tunnel_rail_grade.mjs';
+import {applyShortTunnelGrade,SHORT_TUNNEL_BASIS} from './lib/short_tunnel_grade.mjs';
 import {applyOutdoorRailGrade} from './lib/outdoor_rail_grade.mjs';
 import {openRailDem} from './lib/local_rail_dem.mjs';
 // layer 只代表相交處的上下關係。顯示間距與坡道均為估計，沒有改動 XY 或派軌。
@@ -17,7 +18,10 @@ const read=f=>JSON.parse(fs.readFileSync('rail-3d/physical/'+f));
 // 整條 entry 傳進 classify，不是只傳 kind——只傳 kind 會讓反向改判整批靜默失效。
 const officialFile='data/rail_structures_official.json',official=JSON.parse(fs.readFileSync(officialFile)).entries;
 const records=[];
-for(const [nf,pf]of [['network.json','display-profiles.json'],['metro-network.json','metro-display-profiles.json']]){const n=read(nf),p=read(pf);for(const w of n.ways){const path=makePath(w.coordinates),e=p.entries[w.id],c={...classify(w.tags,OFFICIAL_IGNORE.has(String(w.id))?null:official[w.id]),...(rankOverrides[w.id]!==undefined?{rank:rankOverrides[w.id],correction:'來源 level=B1；與 layer=-3 衝突，採與相鄰 B1 股道一致的樓層序'}:{})},at=s=>{let i=0,j=e.distances.length-1;while(j-i>1){const k=(i+j)>>1;if(e.distances[k]<=s)i=k;else j=k;}const f=(s-e.distances[i])/(e.distances[j]-e.distances[i]||1);return e.values[i]*(1-f)+e.values[j]*f;},r={w,path,e,c,at,pins:[]};records.push(r);
+const stops=new Set();
+for(const [nf,pf]of [['network.json','display-profiles.json'],['metro-network.json','metro-display-profiles.json']]){const n=read(nf),p=read(pf);
+if(nf==='network.json')for(const path of Object.values(n.paths)){stops.add(path.from);stops.add(path.to);}
+for(const w of n.ways){const path=makePath(w.coordinates),e=p.entries[w.id],c={...classify(w.tags,OFFICIAL_IGNORE.has(String(w.id))?null:official[w.id]),...(rankOverrides[w.id]!==undefined?{rank:rankOverrides[w.id],correction:'來源 level=B1；與 layer=-3 衝突，採與相鄰 B1 股道一致的樓層序'}:{})},at=s=>{let i=0,j=e.distances.length-1;while(j-i>1){const k=(i+j)>>1;if(e.distances[k]<=s)i=k;else j=k;}const f=(s-e.distances[i])/(e.distances[j]-e.distances[i]||1);return e.values[i]*(1-f)+e.values[j]*f;},r={w,path,e,c,at,pins:[]};records.push(r);
 }}
 const crossings=collectLevelCrossings(records);
 // ── 顯示層位：用 tier，不用 rank ────────────────────────────────────
@@ -126,5 +130,31 @@ outdoor=await applyOutdoorRailGrade(records,entries,dem.ground,crossings);
 tunnels=await applyTunnelGrade(records,entries,dem.ground);
 const flat=applyFlatRailGrade(records,entries,crossings);console.log({flat});
 console.log({linkouWays:corridor.length,outdoorWays:outdoor.ids.length,outdoorKnots:outdoor.knots,outdoorPasses:outdoor.passes,outdoorTents:outdoor.tents,outdoorBlocked:outdoor.blocked,outdoorResidual:outdoor.residual,outdoorBelow:outdoor.below,outdoorBuried:outdoor.buried,outdoorDeviation:outdoor.deviation,tunnelWays:tunnels.ids.length,tunnelRuns:tunnels.runs,tunnelSolver:tunnels.worst,tunnelSteep:tunnels.steep,bores,layerOnlyDemoted:{runs:demoted.length,km:+demoted.reduce((a,d)=>a+d.km,0).toFixed(2)}});if(process.env.TUNNEL_REPORT)console.log(tunnels.report.filter(r=>r.error>.01).sort((a,b)=>b.error-a.error).slice(0,10).map(r=>({system:r.system,error:r.error,knots:r.knots,n:r.ways.length,head:r.ways.slice(0,4)})));
-fs.writeFileSync('rail-3d/physical/level-profiles.json',JSON.stringify({version:1,railElevationM:null,basis:'OSM 明示 bridge/tunnel + 國土測繪中心官方橋隧幾何補正（含 DEM 地形裁決過的反向改判）+ layer 交叉上下序 + 固定 DEM；地面初值 0m，橋隧 ±8m 層位初值、7m 相交淨距、8% 顯示過渡限制均為估計，不是工程標高。層位初值只取結構種類的正負號，不乘 layer 數值——layer 只表示相交上下序。隧道依 DEM 地形起伏分兩種：山岳隧道沿用洞口外側股道的層位（軌面直行、山蓋過去），都市地下段維持地面下一層；兩者都以 terrainValues 給洞口間的連續縱坡，內部沿里程直線，不隨山坡起伏。露天段（高架與平面）也以 terrainValues 給連續縱坡：以原始 DEM 加層位為目標，在各系統縱坡上限（臺鐵高鐵 2.5%、林鐵 6%、捷運 4%）內取最接近的剖面，高架至少離地 6 公尺、平面不低於地表，交會處抬上方股道；橋面不再逐點複製 DEM 起伏。',inputSha256:Object.fromEntries([['network.json','rail-3d/physical/network.json'],['metro-network.json','rail-3d/physical/metro-network.json'],['display-profiles.json','rail-3d/physical/display-profiles.json'],['metro-display-profiles.json','rail-3d/physical/metro-display-profiles.json'],['../terrain/manifest.json','rail-3d/terrain/manifest.json'],['../../'+officialFile,officialFile]].map(([k,p])=>[k,crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex')])),sources:['https://data.gov.tw/dataset/73220','https://data.gov.tw/dataset/73221','https://data.gov.tw/dataset/73222','https://www.futsu.com.tw/p_transportation.html','https://wiki.openstreetmap.org/wiki/Key:layer','https://web.metro.taipei/pages2026/WebStation/051'],flatBasis:FLAT_BASIS,flatSolver:flat,solver:{iterations,violation,crossings:crossings.length},layerOnlyDemoted:demoted,portals:portalList,entries}));console.log({ways:Object.keys(entries).length,counts,iterations,violation,portals:portalList.length});
+const result={version:1,railElevationM:null,basis:'OSM 明示 bridge/tunnel + 國土測繪中心官方橋隧幾何補正（含 DEM 地形裁決過的反向改判）+ layer 交叉上下序 + 固定 DEM；地面初值 0m，橋隧 ±8m 層位初值、7m 相交淨距、8% 顯示過渡限制均為估計，不是工程標高。層位初值只取結構種類的正負號，不乘 layer 數值——layer 只表示相交上下序。隧道依 DEM 地形起伏分兩種：山岳隧道沿用洞口外側股道的層位（軌面直行、山蓋過去），都市地下段維持地面下一層；兩者都以 terrainValues 給洞口間的連續縱坡，內部沿里程直線，不隨山坡起伏。露天段（高架與平面）也以 terrainValues 給連續縱坡：以原始 DEM 加層位為目標，在各系統縱坡上限（臺鐵高鐵 2.5%、林鐵 6%、捷運 4%）內取最接近的剖面，高架至少離地 6 公尺、平面不低於地表，交會處抬上方股道；橋面不再逐點複製 DEM 起伏。',inputSha256:Object.fromEntries([['network.json','rail-3d/physical/network.json'],['metro-network.json','rail-3d/physical/metro-network.json'],['display-profiles.json','rail-3d/physical/display-profiles.json'],['metro-display-profiles.json','rail-3d/physical/metro-display-profiles.json'],['../terrain/manifest.json','rail-3d/terrain/manifest.json'],['../../'+officialFile,officialFile]].map(([k,p])=>[k,crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex')])),sources:['https://data.gov.tw/dataset/73220','https://data.gov.tw/dataset/73221','https://data.gov.tw/dataset/73222','https://www.futsu.com.tw/p_transportation.html','https://wiki.openstreetmap.org/wiki/Key:layer','https://web.metro.taipei/pages2026/WebStation/051'],flatBasis:FLAT_BASIS,flatSolver:flat,solver:{iterations,violation,crossings:crossings.length},layerOnlyDemoted:demoted,portals:portalList,entries};
+const file='rail-3d/physical/level-profiles.json';
+// 既有出貨檔含蘇澳等地保留解。只換入本輪實際受影響的剖面時，先比對
+// 所有輸入和該段的完整重算值，避免把不同版本的股道拼在一起。
+const local=process.argv.includes('--short-tunnels-only');
+const ship=local?JSON.parse(fs.readFileSync(file)):null;
+if(local&&JSON.stringify(ship.inputSha256)!==JSON.stringify(result.inputSha256))throw Error('路網或 DEM 已變動，不能局部換入');
+const before=local?new Map(Object.entries(entries).map(([id,e])=>[id,e.terrainValues])):null;
+const changed=await applyShortTunnelGrade(records,entries,dem.ground,stops);
+const output=ship??result;
+const note='短隧道例外依各段 terrainBasis，洞身與引道聯合求解，橋台允許漸收淨空。';
+if(!output.basis.endsWith(note))output.basis+=note;
+if(local)for(const [id,prior] of Object.entries(ship.entries)){
+ if(prior.terrainBasis===SHORT_TUNNEL_BASIS&&!changed.includes(id))
+   throw Error('短隧道範圍已變動，請從未套用短隧道修正的剖面重建 '+id);
+}
+if(local)for(const id of changed){
+ const prior=ship.entries[id],next=entries[id];
+ if(prior?.kind!==next.kind||JSON.stringify(prior.distances)!==JSON.stringify(next.distances)||
+   ![before.get(id),next.terrainValues].some(v=>JSON.stringify(v)===JSON.stringify(prior.terrainValues)))
+   throw Error('該股道另有保留解，請複核 '+id);
+ prior.terrainValues=next.terrainValues;
+ prior.terrainBasis=next.terrainBasis;
+}
+console.log({shortTunnelWays:changed});
+fs.writeFileSync(file,JSON.stringify(output));
+console.log({ways:Object.keys(entries).length,counts,iterations,violation,portals:portalList.length});
 }finally{dem.close();}
