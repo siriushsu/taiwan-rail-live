@@ -47,7 +47,7 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/jav
 //      (2) 網址 ?lang=zh-TW —— index.html 自己的最高優先開關,top-level 就讀完並凍住
 //    G1 是這兩道的守門人:語系再飄一次要紅在 G1 這一條,而不是散落成十條互相矛盾的紅。
 const PAGE_LOCALE = 'zh-TW';
-const PAGE_QS = '?lang=zh-TW';
+const PAGE_QS = '?lang=zh-TW&g=all&t=08:00&scene=2d'; // 固定營運時段，避免深夜只驗到虛構車
 
 // ── G0 自檢:先證明我在量的是誰 ─────────────────────────────────────────
 // 🔧 原版只 console.log 出 md5、沒有任何斷言——驗到別的 worktree 一樣全綠,那個 md5 是裝飾。
@@ -241,14 +241,27 @@ async function run(browser, tag, vp = { width: 1280, height: 800 }, coreOnly = f
   // 只量預設縮放會整段落在圓點模式,牌寬那條一次都沒驗到(第一版就是這樣假綠)。
   const measureA = async (label, wantTag) => {
     const a = await page.evaluate(() => {
-      const FONT = getComputedStyle(document.body).fontFamily;
       const cx = document.getElementById('overlay').getContext('2d');
-      cx.font = '700 10px ' + FONT;
       const tagMode = window.__M.getZoom() >= 11;           // drawSched 的 showTrain
+      // 量同一幀實際畫的字（含車號前綴及終點），不借用頁面的車牌文字或寬度函式。
+      const paint = [], fill = cx.fillText;
+      if (tagMode) {
+        cx.fillText = function (text, x, y, ...rest) {
+          paint.push({ text: String(text), x, y, width: this.measureText(text).width });
+          return fill.call(this, text, x, y, ...rest);
+        };
+        try { draw(); } finally { cx.fillText = fill; }
+      }
       const hits = (state._trainHits || []);
       const withBox = hits.filter(h => h.w > 0 && h.h > 0);
       // 期望值從繪製公式推導,不用寬鬆容差:drawTag 是 measureText+10、drawHSRTag 是 +13 再加兩端尖頭 2×5
-      const want = h => cx.measureText(String(h.tr.train)).width + (isHSR(h.tr) ? 23 : 10);
+      const want = h => {
+        const no = trainDisplayNo(h.tr), dest = h.tr.loop ? '' : h.tr.stops.at(-1)?.name;
+        const [first] = dest || '';
+        const drawn = paint.find(p => p.x === h.x && p.y === h.y + .5 &&
+          (dest ? p.text === no + ' ' + first || p.text === no + ' ' + dest : p.text === no));
+        return drawn ? drawn.width + (isHSR(h.tr) ? 23 : 10) : -1;
+      };
       const mism = withBox.filter(h => tagMode ? (h.h !== 15 || Math.abs(h.w - want(h)) > 1) : (h.w !== 12 || h.h !== 12));
       return { z: window.__M.getZoom(), tagMode, n: hits.length, boxed: withBox.length, mism: mism.length,
         bad: mism.slice(0, 3).map(h => ({ t: h.tr.train, hsr: isHSR(h.tr), w: +h.w.toFixed(1), h: h.h, want: +want(h).toFixed(1) })),

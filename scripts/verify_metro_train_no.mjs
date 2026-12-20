@@ -85,6 +85,48 @@ ok(DISK_LIVE_NOS.size > 0, `G0 北捷 fixture 有 ${DISK_LIVE_NOS.size} 個官�
 ok(CORE_WITH > 0 && CORE_WITHOUT > 0,
   `G0 Core fixture 同時有「有號」${CORE_WITH} 台與「沒號」${CORE_WITHOUT} 台——兩邊都有樣本,正反判準才都不是零資訊`);
 
+// 對照畫布真正印出的文字與命中框。共線段往兩支線、回程索引 0、無號的備案皆須有樣本。
+async function checkOrangeTags(page, source) {
+  const rows = await page.evaluate(source => {
+    clearFreqFollow();
+    M.setView([25.04, 121.51], 12, { animate: false });
+    if (source === '班表') { state.clockAtNow = false; state.playing = false; state.simSec = 12 * 3600; }
+    const texts = [], original = ctx.fillText;
+    ctx.fillText = function (text, x, y, ...rest) {
+      texts.push({ text, x, y, width: ctx.measureText(text).width });
+      return original.call(this, text, x, y, ...rest);
+    };
+    try { draw(); } finally { ctx.fillText = original; }
+    return state._freqHits.filter(h => h.ln.id.startsWith('O_')).map(h => {
+      // 對向車可能停在同一站，座標之外也要比對這張牌的文字。
+      const short = h.tagLabel?.replace(/ 往(.).+$/, ' $1');
+      const tag = texts.find(t => t.text === short && t.x === h.x && Math.abs(t.y - h.y) < 1);
+      const edge = freqTrainsAt({ x: h.x + h.halfW - 2, y: h.y });
+      return { source: h.core ? 'Core' : h.vehicleId ? '名冊' : '班表', id: h.vehicleId, no: h.officialNo,
+        menu: h.tagLabel, text: tag?.text, widthOK: tag && Math.abs(h.halfW * 2 - tag.width - TAG_PAD) < .1,
+        clickable: edge.some(e => e.ln === h.ln && e.vehicleId === h.vehicleId && e.tr === h.tr) };
+    });
+  }, source);
+  const tags = rows.filter(r => r.source === source);
+  if (tags.some(r => !r.widthOK || !r.clickable)) console.log(source, tags.filter(r => !r.widthOK || !r.clickable));
+  for (const dest of ['蘆洲', '迴龍', '南勢角']) {
+    ok(tags.some(r => r.text?.endsWith(' ' + dest[0]) && r.menu?.endsWith(' 往' + dest)), source + ' 車牌顯示首字，選單顯示往' + dest);
+  }
+  ok(tags.length && tags.every(r => r.widthOK && r.clickable), source + ' 的 ' + tags.length + ' 張車牌寬度與文字相符，點終點也能選車');
+  if (source === 'Core') {
+    for (const [no, name] of [['439', '蘆洲'], ['411', '迴龍'], ['420', '南勢角'], ['446', '南勢角'], ['O', '迴龍']]) {
+      const label = no + ' 往' + name;
+      ok(tags.some(r => r.menu === label && r.text === no + ' ' + name[0]), '快照對照 ' + label);
+    }
+  } else if (source === '名冊') {
+    const numbered = tags.filter(r => DISK_LIVE_NOS.has(r.no));
+    ok(numbered.length && numbered.every(r => r.menu === r.no + ' 往' + LIVE.trains.find(t => t.no === r.no).dest.replace(/站$/, '')),
+      '名冊車號維持純號碼，目的地符合北捷原始資料');
+  } else {
+    ok(tags.length && tags.every(r => r.text?.startsWith('O ') && r.menu?.startsWith('O 往')), '無官方車號的班表保留 O，不編造車號');
+  }
+}
+
 const INIT = () => { try {
   localStorage.setItem('trainmap-howto-seen', '1');
   localStorage.setItem('trainmap-language', 'zh-TW');
@@ -106,7 +148,7 @@ await ctxA.addInitScript(INIT);
 const pa = await ctxA.newPage();
 const errA = [];
 pa.on('pageerror', e => errA.push(String(e).slice(0, 200)));
-await pa.goto(BASE + '/index.html?lang=zh-TW', { waitUntil: 'domcontentloaded' });
+await pa.goto(BASE + '/index.html?metrocore=0&scene=2d&lang=zh-TW', { waitUntil: 'domcontentloaded' });
 await pa.waitForFunction(() => typeof state !== 'undefined' && state.ready === true, null, { timeout: 90000 });
 await pa.evaluate(() => selectGroup(GROUPS.find(g => g.id === 'metro')));
 await pa.waitForFunction(() => state.trtcOfficialRoster && (state.trtcOfficialRoster.vehicles || []).length > 0, null, { timeout: 60000 })
@@ -170,6 +212,7 @@ ok(sampled.length > 0 && sampled.some(id => rosterA3.find(v => v.id === id && !v
   `A3 覆蓋率:${sampled.length}/${A3_SAMPLE.length} 台真的重畫過卡片,且其中含「沒有官方車次」的樣本（否則禁手那條 fallback 一次都沒走到）`);
 ok(bad.length === 0, `A3 這 ${sampled.length} 台（有號 ${A3_SAMPLE.filter(v => v.no).length}／沒號 ${A3_SAMPLE.filter(v => !v.no).length}）沒有一台把內部 id／路線縮寫／兩車組編號當車次顯示（越界：${bad.join('、') || '無'}）`);
 ok(errA.length === 0, `A 節期間頁面無未捕捉例外（${errA.slice(0, 2).join(' | ') || '無'}）`);
+await checkOrangeTags(pa, '名冊');
 await ctxA.close();
 
 // ══ B. Core 那條路 ════════════════════════════════════════════════════════
@@ -185,7 +228,7 @@ await pb.route('**/*', route => {
     contentType: 'application/json', headers: { 'cache-control': 'no-store' }, body: snapBody() });
   return route.continue();
 });
-await pb.goto(BASE + '/index.html?metrocore=1&lang=zh-TW', { waitUntil: 'domcontentloaded' });
+await pb.goto(BASE + '/index.html?metrocore=1&scene=2d&lang=zh-TW', { waitUntil: 'domcontentloaded' });
 await pb.waitForFunction(() => typeof state !== 'undefined' && state.ready === true, null, { timeout: 90000 });
 await pb.waitForTimeout(1500);
 await pb.evaluate(() => { const g = GROUPS.find(x => x.id === 'metro'); if (state.group !== 'metro') selectGroup(g, false); });
@@ -255,6 +298,17 @@ const c = await pb.evaluate(() => {
 ok(c.setup, `C0 取得一條沒有官方車次來源的線（${c.setup ? c.line + '／' + c.kind : '取不到'}）`);
 if (c.setup) ok(c.hidden === true && c.text === '',
   `C1 ${c.line} 的${c.kind}不顯示車次欄（實際：hidden=${c.hidden}／「${c.text}」）`);
+await checkOrangeTags(pb, 'Core');
+await checkOrangeTags(pb, '班表');
+const splitTrips = await pb.evaluate(() => state.lines.filter(l => l._sys === 'mrt' && l.times?.dates?.['2026-12-31']).flatMap(line => {
+  const ln = { ...line };
+  prepFreqTimes(ln, '2026-12-31');
+  return ln._tt.filter(tr => tr.at(-1) === 28 * 3600 && tr.at(-2) > 0 && tr.at(-2) < ln.stations.length - 1)
+    .map(tr => ({ dest: ln.stations[freqTermIndex(ln, tr)]?.name,
+      expected: ln.stations[tr[0] > tr.at(-2) ? 0 : ln.stations.length - 1].name }));
+}));
+ok(splitTrips.length === 39 && splitTrips.every(r => r.dest === r.expected),
+  '跨年夜凌晨 4 點拆開的 39 班北捷列車都顯示續班終點');
 await ctxB.close();
 
 await browser.close();

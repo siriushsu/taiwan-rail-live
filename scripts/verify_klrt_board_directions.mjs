@@ -14,7 +14,7 @@ const helpers = src.includes('function klrtBoardRoute(')
   ? src.slice(src.indexOf('function klrtBoardRoute('), src.indexOf('// opts.compact', src.indexOf('function klrtBoardRoute('))) : '';
 const start = src.indexOf('  const key = st.name', src.indexOf('function renderFreqBoard('));
 const end = src.indexOf('  const hasEstimated', start);
-const sandbox = vm.createContext({ metroShiftSec: () => 0, tymcKindOf: () => null });
+const sandbox = vm.createContext({ metroShiftSec: () => 0, tymcKindOf: () => null, tymcCrowdCars: () => null });
 vm.runInContext(helpers + '\nfunction groups(st, lines, isDeco, state) {' + src.slice(start, end) + '\nreturn groups;}', sandbox);
 let cases = 0;
 for (const [set, trips] of Object.entries(times.lines.C.sets)) {
@@ -70,7 +70,7 @@ for (const id of ['KR','KO']) for (const trips of Object.values(times.lines[id].
   const line = { ...data.lines.find(l => l.id === id), _sys:'krtc', _tt:trips };
   for (const st of line.stations) {
     const state = { simSec:18*3600, visible:new Set([id]) };
-    const comparable = gs => Array.from(gs, g => ({ destName:g.destName, rows:Array.from(g.rows, r => ({ ...r })) }));
+    const comparable = gs => Array.from(gs, g => ({ destName:g.destName, rows:Array.from(g.rows, r => ({ crowd: null, ...r })) }));
     assert.deepEqual(comparable(sandbox.groups(st,[line],false,state)),comparable(sandbox.baselineGroups(st,[line],false,state)));
   }
 }

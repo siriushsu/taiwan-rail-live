@@ -37,6 +37,9 @@ const RECIPIENT_KEEP_MS = 30 * 86400e3;
 const TOPICS = new Set(['tw.railisland.app', 'tw.railisland.app.nativedev']);
 const TOKEN_RE = /^(?:[0-9a-f]{2}){32,100}$/;
 const FCM_TOKEN_RE = /^[A-Za-z0-9_:-]{64,1024}$/; // FCM registration token（emulator 實測 142 字，長度沒有保證）
+export const railPushTokenOK = (token, platform) => typeof token === 'string' &&
+  (platform === 'ios' ? TOKEN_RE.test(token) : platform === 'android' ? FCM_TOKEN_RE.test(token) : false);
+export const railPushTopicOK = topic => TOPICS.has(topic);
 const NOTICE_URL = 'railisland://open/rail-status?sys=';
 const LANGS = ['zh', 'en', 'ja'];
 const APNS_PROD = 'api.push.apple.com', APNS_SANDBOX = 'api.sandbox.push.apple.com';
@@ -289,7 +292,7 @@ async function sendApproval(env, db, r, fetchImpl) {
 
 // ── APNs ─────────────────────────────────────────────────────────────────────────────────
 // 環境未知的 token 兩邊都試（sandbox 的 token 送到正式環境回 400 BadDeviceToken），送成功就記下環境。
-async function apnsSend(env, jwt, row, payload, { collapseId, ttlSec }, fetchImpl) {
+export async function apnsSend(env, jwt, row, payload, { collapseId, ttlSec }, fetchImpl) {
   const first = row.apns_env === 'sandbox' ? APNS_SANDBOX : row.apns_env === 'prod' ? APNS_PROD : (String(env.APNS_HOST || '').trim() || APNS_PROD);
   const hosts = row.apns_env ? [first] : [first, first === APNS_SANDBOX ? APNS_PROD : APNS_SANDBOX];
   let last = null;
@@ -452,8 +455,8 @@ export async function railPushRegister(request, env, now = Date.now()) {
   try { b = await request.json(); } catch (e) { return json({ error: 'bad_json' }, 400); }
   const sysList = v => Array.isArray(v) && v.length <= 20 ? [...new Set(v.filter(x => SYSTEM_IDS.has(x)))] : null;
   const token = String((b && b.token) || ''), off = sysList(b && b.off), watching = sysList((b && b.watching) || []);
-  const tokenOk = b.platform === 'ios' ? TOKEN_RE.test(token) : b.platform === 'android' ? FCM_TOKEN_RE.test(token) : false;
-  if (!tokenOk || !TOPICS.has(b.topic) || !off || !watching) return json({ error: 'bad_device' }, 400);
+  const tokenOk = railPushTokenOK(token, b.platform);
+  if (!tokenOk || !railPushTopicOK(b.topic) || !off || !watching) return json({ error: 'bad_device' }, 400);
   const lang = LANGS.includes(b.lang) ? b.lang : 'zh';
   const until = watching.length ? Math.min(Number(b.watchingUntil) || 0, now + 24 * 3600e3) : 0;
   try {

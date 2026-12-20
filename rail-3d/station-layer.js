@@ -8,6 +8,36 @@ import {inPolygon,distanceToSegment} from './geo.js';
 import {mapStationMesh,MAP_STATIONS,circleHitsRing} from './xmas-stations.js';
 import {nightAmount} from './integration/train-lighting.js';
 
+// 北車兩套 LOD 的一樓外牆半寬約 73m、柱腳半深約 59.6m。以模型座標畫接觸陰影，
+// 與站體共用投影和高度，旋轉與縮放時仍貼住柱腳，不擴大地名遮罩和建物命中範圍。
+function taipeiContactShadow(){
+  const material=new THREE.ShaderMaterial({
+    transparent:true,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true,
+    vertexShader:`varying vec2 localM;
+      void main(){
+        localM=position.xy;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);
+      }`,
+    fragmentShader:`varying vec2 localM;
+      void main(){
+        float d=length(max(abs(localM)-vec2(73.0,59.5),vec2(0.0)));
+        float shade=.18*exp(-.33*d)+.12*(1.0-smoothstep(0.0,11.0,d));
+        gl_FragColor=vec4(.026,.052,.067,shade*(1.0-smoothstep(10.0,13.0,d)));
+      }`
+  });
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(172,145),material);
+  mesh.name='taipei-ground-contact';
+  mesh.frustumCulled=false;
+  return mesh;
+}
+
+function removeContactShadow(r){
+  if(!r.contactShadow)return;
+  r.scene.remove(r.contactShadow);
+  disposeStation(r.contactShadow);
+  r.contactShadow=null;
+}
+
 export async function createStationLayer(map,getState,onUpdate=()=>{}, {assetsBase=new URL('./assets/stations/',import.meta.url),maplibre=globalThis.maplibregl,clearance=null,stationOutfits=()=>null}={}){
   const failures=[],records=[],catalog=[...stationCatalog,...landmarkCatalog];
   const imports=await buildingCatalog();
@@ -159,7 +189,7 @@ export async function createStationLayer(map,getState,onUpdate=()=>{}, {assetsBa
       const inRange=state.buildings&&map.getZoom()>=14&&near;
       // 只等建物所在位置的地形；遠處圖磚未完成不應隱藏已可定位的模型。
       const ground=inRange?(state.terrain?map.queryTerrainElevation(r.meta.anchor):0):null;
-      const canShow=inRange&&Number.isFinite(ground),lod=map.getZoom()>=16?'near':'far';
+      const canShow=inRange&&Number.isFinite(ground)&&!globalThis.RailMapArt?.usePhoto(r.meta.id),lod=map.getZoom()>=16?'near':'far';
       if(canShow&&r.model?.userData.lod!==lod&&r.loading?.lod!==lod&&performance.now()>=(r.retryAt.get(lod)||0)){
         const ticket={lod};r.loading=ticket;
         buildBlenderBuilding(r.imported,lod).then(model=>{
@@ -178,6 +208,15 @@ export async function createStationLayer(map,getState,onUpdate=()=>{}, {assetsBa
         const inspect=!!state.stationInspection&&(state.stationInspectionAll||r.entry.key===state.place),appearance=JSON.stringify([inspect,r.stats.excludedComponents,!!state.stationSolidAppearance]);
         if(r.appearanceKey!==appearance){inspectBlenderBuilding(r.model,inspect,r.stats.excludedComponents,!!state.stationSolidAppearance,r.meta.id);r.appearanceKey=appearance;r.stats.inspection=inspect;revision=true;}
       }}
+      if(r.meta.id==='taipei-main-v1'){
+        const contact=visible&&!!globalThis.RailMapArt?.sat()&&!r.stats.inspection;
+        if(contact){
+          if(!r.contactShadow){r.contactShadow=taipeiContactShadow();r.scene.add(r.contactShadow);revision=true;}
+          r.contactShadow.rotation.z=r.model.rotation.z;
+          r.contactShadow.position.z=r.model.position.z+.06;
+        }else if(r.contactShadow){removeContactShadow(r);revision=true;}
+        r.stats.contactShadow=contact;
+      }
       // 聖誕換裝（兌換品，xmas-stations.js）：有買這座站房任一系統的車站換裝，站前一棵大樹、正面一個大花圈。
       // 位置照第一次載到的模型算一次（換 LOD 不重算），高度跟著站房。
       const owned=stationOutfits(),dress=!!owned&&(MAP_STATIONS[r.meta.id]||[]).some(x=>owned.has(x));
@@ -277,6 +316,6 @@ export async function createStationLayer(map,getState,onUpdate=()=>{}, {assetsBa
       const points=[];for(const x of [r.labelBox.min.x,r.labelBox.max.x])for(const y of [r.labelBox.min.y,r.labelBox.max.y])for(const z of [r.labelBox.min.z,r.labelBox.max.z]){const p=new THREE.Vector3(x,y,z+r.stats.groundM).applyMatrix4(camera.projectionMatrix);if(p.z>=-1&&p.z<=1)points.push({x:(p.x+1)*canvas.clientWidth/2,y:(1-p.y)*canvas.clientHeight/2});}
       if(points.length){const xs=points.map(p=>p.x),ys=points.map(p=>p.y),x=Math.min(...xs),y=Math.min(...ys);labelBounds.push({id:r.meta.id,x,y,width:Math.max(...xs)-x,height:Math.max(...ys)-y});}
     }},
-    onRemove(){if(disposed)return;disposed=true;clearTimeout(timer);clearTimeout(viewTimer);clearTimeout(maskTimer);map.off('idle',schedule);map.off('moveend',viewChanged);map.off('sourcedata',sourceChanged);map.off('styledata',styleChanged);map.off('move',noteMove);if(ownedSource&&map.getSource('station-building-remainders')===ownedSource){for(const [id,f] of filters)if(map.getLayer(id))map.setFilter(id,f);for(const [id,{original}] of symbolFilters)if(map.getLayer(id))map.setFilter(id,original);if(map.getLayer('station-building-context'))map.removeLayer('station-building-context');if(map.getSource('station-building-remainders'))map.removeSource('station-building-remainders');}for(const r of records){if(r.model)disposeStation(r.model);r.xmas?.dispose();}renderer?.dispose();}
+    onRemove(){if(disposed)return;disposed=true;clearTimeout(timer);clearTimeout(viewTimer);clearTimeout(maskTimer);map.off('idle',schedule);map.off('moveend',viewChanged);map.off('sourcedata',sourceChanged);map.off('styledata',styleChanged);map.off('move',noteMove);if(ownedSource&&map.getSource('station-building-remainders')===ownedSource){for(const [id,f] of filters)if(map.getLayer(id))map.setFilter(id,f);for(const [id,{original}] of symbolFilters)if(map.getLayer(id))map.setFilter(id,original);if(map.getLayer('station-building-context'))map.removeLayer('station-building-context');if(map.getSource('station-building-remainders'))map.removeSource('station-building-remainders');}for(const r of records){removeContactShadow(r);if(r.model)disposeStation(r.model);r.xmas?.dispose();}renderer?.dispose();}
   };
 }

@@ -6186,7 +6186,7 @@
 
   <footer class="site-foot">
     <details class="foot-box">
-      <summary><span>更新紀錄</span><span class="foot-sub">最後更新：2026/12/20</span></summary>
+      <summary><span>更新紀錄</span><span class="foot-sub">最後更新：2026/12/21</span></summary>
       <!-- 第一層是「最近更新」的檢視,不是正本:每一條都用 data-cl-of 指向第二層某條的 data-cl。
            要把一條擠出第一層之前,它的正本必須已經在第二層存在——2026-08-03 就踩過一次:8/1 的
            衛星計費那條只活在第一層(第二層只有一句夾在 7/25 條目裡、日期對不上的附帶說明),
@@ -6194,14 +6194,14 @@
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
+        <li data-cl-of="mapart1220"><span class="d">12/21</span><span>明圖更容易看清河流和鄉鎮，暗圖減少光暈，衛星圖加深軌道外框。放大地圖時，捷運站名會分批出現，點共站的「台」「高」標記就能分別看班次</span></li>
+        <li data-cl-of="mapdest1221"><span class="d">12/21</span><span>放大地圖後，各線車牌會在車號旁標出終點首字，像是「蘆、迴、南」。新竹和新左營這類首字相同的台鐵終點會寫全名，點車牌也能看完整站名</span></li>
+        <li data-cl-of="orangedest1220"><span class="d">12/20</span><span>放大地圖後，中和新蘆線的車牌會在車號旁顯示終點，還沒到大橋頭就能看出是往蘆洲還是迴龍</span></li>
         <li data-cl-of="yulisiding1220"><span class="d">12/20</span><span>修正立體地圖上台鐵列車在玉里站待避時，跟稍後進站的列車停在同一股軌道：現在會先排到空的股道</span></li>
         <li data-cl-of="tunnelheight1219"><span class="d">12/19</span><span>我重新估算了立體地圖上七座短隧道內的鐵軌高度，也調整了進出隧道的坡度</span></li>
         <li data-cl-of="trtcnewyear1219"><span class="d">12/19</span><span>北捷跨年備案班表：官方公告 12/31 早上 6 點到 1/1 午夜 24 點連續 42 小時不收班（新北投、小碧潭支線除外），網站沒有即時資料時，整夜也會有車</span></li>
         <li data-cl-of="tranewyear1219"><span class="d">12/19</span><span>台鐵元旦連假班表已排到 2027/1/1，連 12/31 跨年散場後、1/1 凌晨加開的 28 班車也在地圖上</span></li>
         <li data-cl-of="taigi1218"><span class="d">12/18</span><span>點車站打開看板，站名旁多了台語念法的標籤，按一下播放教育部《臺灣台語常用詞辭典》的真人錄音；台鐵、高鐵、捷運、輕軌與林鐵共收錄五百多站，辭典沒有的站不顯示</span></li>
-        <li data-cl-of="xferday1218"><span class="d">12/18</span><span>修正跟車卡「你的接續班次」：改照當天的班表列出，週五、週末與假日不再混進別天才有的班次；全台同框的高鐵看板也不再寫「已套用台鐵即時誤點」</span></li>
-        <li data-cl-of="afrnewyear1218"><span class="d">12/18</span><span>阿里山林鐵 2027 年 1/1 起換成新時刻表，並加開每天一往返的新列車「森里號」（1/2 起開行）；網站到日期會自動換表，12/31 以前的班次不變</span></li>
-        <li data-cl-of="marathon1218"><span class="d">12/18</span><span>12/20 臺北馬拉松當天，北捷各主線提前清晨 5 點起陸續發車，地圖上 5 點就有車；新北投、小碧潭支線仍 6 點開始，6 點後照原本假日班表</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
@@ -6235,6 +6235,9 @@
         <li data-cl="weatherapp1023"><span class="d">10/23</span><span>修正 App 颱風資訊整份重複顯示，改為各系統公告；補上新北環狀線、三鶯線 10/23 約 15 分鐘班距，淡海與安坑仍待確認</span></li>
         <li data-cl="weather1022"><span class="d">10/22</span><span>新增颱風期間全台鐵道營運提醒與官方來源，明確標示停駛、調整班距及待確認資訊；地圖有車不代表實際開行；開啟颱風公告時跟車卡暫時隱藏</span></li>
         <li class="grp">路網與車站</li>
+        <li data-cl="mapart1220"><span class="d">12/21</span><span>明圖更容易看清河流和鄉鎮，暗圖減少光暈，衛星圖加深軌道外框。放大地圖時，捷運站名會分批出現，點共站的「台」「高」標記就能分別看班次</span></li>
+        <li data-cl="mapdest1221"><span class="d">12/21</span><span>放大地圖後，各線車牌會在車號旁標出終點首字，像是「蘆、迴、南」。新竹和新左營這類首字相同的台鐵終點會寫全名，點車牌也能看完整站名</span></li>
+        <li data-cl="orangedest1220"><span class="d">12/20</span><span>放大地圖後，中和新蘆線的車牌會在車號旁顯示終點，還沒到大橋頭就能看出是往蘆洲還是迴龍</span></li>
         <li data-cl="yulisiding1220"><span class="d">12/20</span><span>修正立體地圖上台鐵列車在玉里站待避時，跟稍後進站的列車停在同一股軌道：現在會先排到空的股道</span></li>
         <li data-cl="tunnelheight1219"><span class="d">12/19</span><span>我重新估算了立體地圖上七座短隧道內的鐵軌高度，也調整了進出隧道的坡度</span></li>
         <li data-cl="trtcnewyear1219"><span class="d">12/19</span><span>北捷跨年備案班表：官方公告 12/31 早上 6 點到 1/1 午夜 24 點連續 42 小時不收班（新北投、小碧潭支線除外），網站沒有即時資料時，整夜也會有車</span></li>
@@ -8000,7 +8003,10 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1219a：併入北捷跨年 42 小時備案班表（special_ops trtc-20261231-newyear）與台鐵班表窗推進到 2027-01-01（含元旦凌晨加班車）；前端只加更新紀錄 trtcnewyear1219、tranewyear1219。
 // v1219b：更新立體地圖七座短隧道與引道的軌道高度（tunnelheight1219）。
 // v1220c：台鐵待避車選股改看前後 120 秒內到離站的車，排不出空股再縮回 30 秒（claude/yuli-overtake-1220，更新紀錄 yulisiding1220）。
-const BUILD = 'v1220c';
+// v1220g：中和新蘆線的列車牌與疊車選單加上各班終點（orangedest1220）。
+// v1221a：各線列車牌加上終點首字，台鐵與高鐵同首字保留全名（mapdest1221）。
+// v1221b：明圖、暗圖與衛星圖配色、站名分級與共站看板（mapart1220）。
+const BUILD = 'v1221b';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -9103,7 +9109,13 @@ function drawTrainHalo(p, color, opts) {
   if (!(opts && opts.own) && !trainHaloEnabled) return;
   const night = trainHaloStyle.haloNight(window.railIslandSunlight?.current, state.mapDark && state.basemap !== 'landscape');
   const sprite = trainHaloStyle.haloSprite(color, night, opts);
-  ctx.drawImage(sprite, p.x - 32, p.y - 32, 64, 64);
+  if (RailMapArt.active() && !opts?.own && !p._followFocus) {
+    const alpha = ctx.globalAlpha;
+    const r = RailMapArt.haloRadius;
+    ctx.globalAlpha = alpha * RailMapArt.haloAlpha;
+    ctx.drawImage(sprite, p.x-r, p.y-r, r*2, r*2);
+    ctx.globalAlpha = alpha;
+  } else ctx.drawImage(sprite, p.x - 32, p.y - 32, 64, 64);
 }
 // 明亮外觀預設維持均勻照明；暗色外觀預設依播放時間顯示日夜光影。
 // 兩種外觀各自記住手動選擇，切換後不沿用另一種外觀的開關。
@@ -9165,6 +9177,412 @@ function setFollowHeadingUp(on, keepBearing = false) {
 // shade 由 vendor/maplibre-gl.js 的建物著色器補丁讀（map.railIslandBuildingShade）。三種底圖平常都不透明，
 // 車走到樓後面時由同一個補丁挖窗露出來（rail-3d/integration/map3d.js 每幀傳車的位置）；只有透視模式半透明。
 // 原生兩個 App 照同一組數值。10-31 使用者挑定：地景 L2、亮色 Lt1、暗色 D2（選項頁 native/build/3d-quality-1030/3D建物第一輪選項.html）。
+// 只調整一般明暗圖與衛星圖。地景、離線退路以及使用者的軌道顯示設定各自保留。
+const RailMapArt = window.RailMapArt = (() => {
+// 明圖沿用紙色底，讓屋頂、立面和主幹道在近景多一點明暗差。
+const LightDetail = {
+  building: {
+    color: '#d9d5c9',
+    // 提高光源仰角，避免朝南立面與屋頂同樣亮。牆腳保持柔和的漸層。
+    light: { anchor: 'map', color: '#fffdf6', intensity: .445, position: [1.5, 210, 37] },
+    shade: [.65, 6, .82, 0]
+  },
+  road(layer, set, ramp) {
+    const id = layer.id;
+    if (id === 'highway_path' || id === 'highway_minor') {
+      set(id, 'line-color', '#e2ddd3');
+      set(id, 'line-opacity', id === 'highway_path'
+        ? ramp(12, .32, 16, .68)
+        : ramp(10, .45, 13, .64, 16, .84));
+      return;
+    }
+    if (!/^(highway_major|highway_motorway|tunnel_motorway)_/.test(id)) return;
+    // 保留原路寬。全台與區域視角維持淡描邊，放大後才拉出白色主路。
+    const tunnel = id.startsWith('tunnel_');
+    if (id.endsWith('_casing')) {
+      const edge = id.includes('bridge') ? '#bdbbb2' : '#c9c3b8';
+      set(id, 'line-color', ramp(10, '#dfdcd3', 13, tunnel ? '#d6d1c6' : edge));
+    } else if (id.endsWith('_inner')) {
+      set(id, 'line-color', tunnel ? '#f3efe6' : '#fffefa');
+    } else if (id.endsWith('_subtle')) {
+      set(id, 'line-color', '#dfdacf');
+      set(id, 'line-opacity', ramp(6, .46, 11, .85));
+    }
+  }
+};
+const Cartography = (() => {
+  const name = ['to-string', ['coalesce', ['get','name:nonlatin'], ['get','name:zh'],
+    ['get','name'], ['get','name:latin'], '']];
+
+  // 中距離保留適合辨認鐵道走向的河名。圖磚裡的大河和部分小溪都標作 river。
+  const landmark = ['in', name, ['literal', [
+    '淡水河','基隆河','新店溪','大漢溪','頭前溪','中港溪','後龍溪','大安溪',
+    '大甲溪','烏溪','大肚溪','濁水溪','北港溪','朴子溪','八掌溪','急水溪',
+    '曾文溪','鹽水溪','二仁溪','愛河','高屏溪','東港溪','蘭陽溪','立霧溪',
+    '花蓮溪','木瓜溪','秀姑巒溪','卑南溪'
+  ]]];
+  const drain = ['any', ['in', ['get','class'], ['literal',['ditch','drain','canal']]],
+    ['in','排水',name], ['in','圳',name]];
+  const township = ['match', ['slice',name,-1], ['鄉','鎮'], true, false];
+
+  function apply(raw, set, ramp, kind) {
+    if (kind === 'dark') {
+      // 僅放低支路、小徑的亮度。保留幹道和橋梁的寬度與顏色。
+      set('highway_minor', 'line-opacity', ramp(10,.38,13,.54,16,.78));
+      set('highway_path', 'line-opacity', ramp(10,.32,13,.48,16,.68));
+      return;
+    }
+    if (kind !== 'light') return;
+
+    // 鄉鎮名稱在中景提供方向感。市區的區名維持低對比，站名去重沿用原本的 filter。
+    set('label_town', 'text-size', ['case',township,12,11], true);
+    set('label_town', 'text-color', ['case',township,'#485f6b','#617988']);
+    set('label_town', 'text-opacity', ramp(9,['case',township,.80,.68],
+      10,['case',township,.93,.70],13,['case',township,.84,.67],16,.66));
+    set('label_town', 'text-halo-color', '#f6f2e9');
+    set('label_town', 'text-halo-width', 1);
+    set('label_town', 'text-halo-blur', .4);
+
+    const id = 'waterway_line_label';
+    if (!raw.getLayer(id)) return;
+    // 隱藏的名稱用空字串釋放排字空間。先出主河，拉近才顯示小溪、最後顯示排水圳道。
+    set(id, 'text-field', ['step',['zoom'],['case',landmark,name,''],
+      12,['case',drain,'',name],14,name], true);
+    set(id, 'text-size', ['case',landmark,11,drain,9.5,10], true);
+    set(id, 'symbol-spacing', 470, true);
+    set(id, 'text-letter-spacing', .12, true);
+    set(id, 'text-opacity', ramp(10,['case',landmark,.77,0],
+      12,['case',landmark,.82,0],12.8,['case',landmark,.85,drain,0,.64],
+      14,['case',landmark,.85,drain,0,.70],15,['case',landmark,.85,drain,.62,.72]));
+    set(id, 'text-color', '#476a77');
+    set(id, 'text-halo-color', ['case',landmark,'rgba(210,231,232,.72)','rgba(246,242,233,.88)']);
+    set(id, 'text-halo-width', .68);
+    set(id, 'text-halo-blur', .26);
+  }
+  return {apply};
+})();
+
+  const kind=()=>state.basemap==='map'?(state.mapDark?'dark':'light'):state.basemap;
+  const light=()=>kind()==='light';
+  const dark=()=>kind()==='dark';
+  const sat=()=>kind()==='sat';
+  const lowLight=()=>dark()||sat();
+  const active=()=>light()||lowLight();
+  const ink=()=>sat()&&state.trackStyle==='auto'&&!greyNet();
+  const paper=()=>light()&&state.trackStyle==='auto'&&!greyNet();
+  const ramp=(...stops)=>['interpolate',['linear'],['zoom'],...stops];
+  const building = LightDetail.building;
+  const outer=ramp(8,.10,10,.16);
+  function sync(raw) {
+    if(state.basemap!=='map' || M.getStyleKind()!==kind() || !raw.getLayer('water'))return;
+    const set=(id,key,value,layout=false)=>{
+      if (!raw.getLayer(id))return;
+      if (layout) raw.setLayoutProperty(id,key,value);
+      else raw.setPaintProperty(id,key,value);
+    };
+    if(light())styleLight(raw,set);
+    else if(dark())styleDark(raw,set);
+  }
+  function styleLight(raw,set){
+    const ocean='#bdd9dc',land='#f6f2e9';
+    set('background','background-color',ocean);
+    set('offline-land-fill','fill-color',land);
+    set('offline-land-line','line-color','#95bec4');
+    set('water','fill-color',ocean);
+    set('waterway','line-color','#a3c9ce');
+    set('landcover_wood','fill-color','#e3e9de');
+    set('landuse_residential','fill-color','#edeae1');
+    set('park','fill-color','#e2ebdf');
+    set('building','fill-color','#e8e3d9');
+    for(const layer of raw.getStyle().layers) {
+      const src=layer['source-layer'], id=layer.id;
+      if(src==='place'&&layer.type==='symbol'&&id!=='label_town'){
+        const big=/country|state/.test(id);
+        set(id,'text-color','#617988');
+        set(id,'text-halo-color',land);
+        set(id,'text-halo-width',1);
+        set(id,'text-size',big?13:/other|village/.test(id)?10.5:11,true);
+        // 密集都會區的城市名稱在站名展開時淡出，其餘仍保留定位線索。
+        const name=['coalesce',['get','name:nonlatin'],['get','name:zh'],['get','name']];
+        const metro=['in',name,['literal',['臺北市','台北市','新北市','桃園市','臺中市','台中市','高雄市','臺南市','台南市']]];
+        set(id,'text-opacity',/city/.test(id)?ramp(7,['case',metro,0,.5],8.8,.76,10,['case',metro,0,.72]):big?.62:.72);
+      }
+      if(src==='boundary'&&layer.type==='line')set(id,'line-opacity',ramp(8,.1,10,.28));
+      if(src==='transportation'&&layer.type==='line')LightDetail.road(layer,set,ramp);
+    }
+    Cartography.apply(raw,set,ramp,'light');
+  }
+  function styleDark(raw,set){
+    const ocean='#102e43',land='#0c1423';
+    set('background','background-color',ocean);
+    set('offline-land-fill','fill-color',land);
+    set('offline-land-line','line-color','#225067');
+    set('water','fill-color',ocean);
+    set('waterway','line-color','#20455d');
+    set('landcover_wood','fill-pattern',null);
+    set('landcover_wood','fill-color','#0d212a');
+    set('landcover_wood','fill-opacity',ramp(9,.80,14,.54));
+    set('landuse_residential','fill-color','#101c2e');
+    set('landuse_park','fill-color','#11262b');
+    set('building','fill-color','#152236');
+    set('building','fill-outline-color','#1b2a40');
+    set('water_name','text-color','#78a0b6');
+    set('water_name','text-halo-color',ocean);
+    set('water_name','text-size',11,true);
+    for(const layer of raw.getStyle().layers){
+      const src=layer['source-layer'],id=layer.id;
+      if(src==='boundary'&&layer.type==='line')set(id,'line-opacity',ramp(8,.1,10,.28));
+      if(src==='transportation' && layer.type==='line' && /^highway/.test(id)){
+        const minor=/minor|path/.test(id);
+        set(id,'line-color',minor?'#192638':/casing/.test(id)?'#1e2d41':/motorway/.test(id)?'#2a3d52':'#26374b');
+      }
+      if(src!=='place'||layer.type!=='symbol')continue;
+      if(layer.layout?.['icon-image'])set(id,'icon-image',null,true);
+      const big=/country|state/.test(id),minor=/other|village|suburb/.test(id);
+      set(id,'text-color','#809db4');set(id,'text-halo-color',land);set(id,'text-halo-width',1);
+      set(id,'text-size',big?13:minor?10.5:11,true);
+      const name=['coalesce',['get','name:nonlatin'],['get','name:zh'],['get','name']];
+      const dense=['in',name,['literal',['臺北市','台北市','新北市','桃園市','臺中市','台中市','高雄市','臺南市','台南市','嘉義市','新竹市']]];
+      set(id,'text-opacity',/city/.test(id)?ramp(7,['case',dense,0,.5],8.8,.76,10,['case',dense,0,.70]):big?.61:minor?.56:.72);
+      // 舊樣式部分聚落的最大級別小於或等於最小級別。只補近景，斜視遠樓不加字。
+      if(id==='place_village'||id==='place_other'){
+        const [a,b]=id==='place_village'?[13,15.5]:[14,16];
+        raw.setLayerZoomRange(id,a,b);
+      }
+    }
+    Cartography.apply(raw,set,ramp,'dark');
+  }
+  // 航照已拍到新光大樓的傾斜屋頂。保留照片，避免再疊一棟方向不合的模型。
+  const usePhoto=id=>sat()&&id==='shinkong-landmark-v1';
+  function beginFrame(){
+    if(!active())return;
+    RailStationLayout.begin();
+    const f=Math.max(0,Math.min(1,(M.raw.getZoom()-8)/2));
+    api.haloRadius=32*(.46+.24*f);
+    const following=state.followTrain||state.freqFollow;
+    if(light()){api.haloAlpha=.28;api.underAlpha=1}
+    else if(dark()){api.haloAlpha=(.54+.18*f)*(following ? .72 : 1);api.underAlpha=.25+.40*f}
+    else {api.haloAlpha=(.48+.10*f)*(following ? .76 : 1);api.underAlpha=.10+f*.22}
+  }
+  function station(c,a,zoom){
+    if(!active() || I18N_LANG!=='zh-TW'||c.st._co.length!==1)return false;
+    const sib=c.st._co[0], pair=c.st.sys==='tra_sched'?[c.st,sib]:[sib,c.st];
+    if(pair[0].sys!=='tra_sched'||pair[1].sys!=='thsr_sched')return false;
+    const name=pair[0].name;
+    if(name==='新左營'&&pair[1].name==='左營')return RailStationLayout.zuoying(pair,c.cp,zoom);
+    if(name.replaceAll('臺','台')!==pair[1].name.replaceAll('臺','台'))return false;
+    if(zoom>=14){
+      const pt=mapDetailPoint([sib.lat,sib.lon]);
+      if(Math.hypot(pt.x-c.cp.x,pt.y-c.cp.y)>48)return false;
+    }
+    const alpha=c.cp.detailOpacity??1;
+    if(alpha<=0)return true;
+    const fav=c.isFav||isFavStationName(sib.name);
+    const title=(fav?'★ ':'')+stationName(name,'tra_sched');
+    // 板橋的入站方向呈斜角。固定沿法線多留一段距離，旋轉時跟著軌道轉，放大後收回。
+    const far=Math.max(0,Math.min(1,(12.45-zoom)/1.25));
+    const gap=name==='板橋'?12*far:0;
+    const bearing=gap?M.raw.getBearing()*Math.PI/180:0;
+    const dx=-gap*(Math.cos(bearing)+Math.sin(bearing)),dy=-gap*(Math.cos(bearing)-Math.sin(bearing));
+    // 轉過 90 度後主站的法線可能換側。加長它，避免把站名推回鐵軌。
+    const side=dx*(a.x-c.cp.x)+dy*(a.y-10.5-c.cp.y)<0?-1:1;
+    // 小螢幕雙北取景較遠，左邊緣放不下的餘裕改留在上方，仍以固定縮放級距過渡。
+    const lift=gap?6*Math.max(0,Math.min(1,(10.46-zoom)/.065)):0;
+    const cy=a.y-11.5-8*far+dy*side-lift;
+    ctx.save();
+    try{
+      ctx.font='800 12.5px '+FONT;
+      const tw=ctx.measureText(title).width, width=tw+33;
+      const base=a.x-width/2;
+      let x=base+dx*side;
+      if(gap)x=Math.max(Math.min(7,base),Math.min(Math.max(cv.width/state.dpr-width-7,base),x));
+      const badgeX=x+tw+4;
+      const box={name,l:x-1,r:x+width+1,t:cy-7,b:cy+7,opacity:alpha,isFav:fav,st:pair[0],pair,badgeX};
+      if(labelBoxes.some(b=>box.l<b.r&&box.r>b.l&&box.t<b.b&&box.b>b.t))return true;
+      labelBoxes.push(box);
+      ctx.globalAlpha=alpha;ctx.textAlign='left';ctx.textBaseline='middle';
+      ctx.lineWidth=4;ctx.lineJoin='round';ctx.strokeStyle=pal().lblStroke;
+      ctx.strokeText(title,x,cy+.5);ctx.fillStyle=pal().lbl;ctx.fillText(title,x,cy+.5);
+      if(fav){ctx.fillStyle='#de8a00';ctx.fillText('★',x,cy+.5)}
+      ctx.font='750 10px '+FONT;ctx.textAlign='center';
+      for(let i=0;i<2;i++){
+        const dx=badgeX+15*i;
+        ctx.beginPath();ctx.roundRect(dx,cy-6.5,13,13,2.5);
+        ctx.fillStyle=light()?(i?'#fffdf6':'#284a73'):(i?'#fff3dc':'#1f436f');ctx.fill();
+        ctx.lineWidth=1.25;ctx.strokeStyle=light()?(i?'#e85d0d':'#fffdf6'):(i?'#ff9842':'#c3deff');ctx.stroke();
+        ctx.fillStyle=i?'#ad420e':'#fffdf6';ctx.fillText(i?'高':'台',dx+6.5,cy+.5);
+      }
+      return true;
+    }finally{ctx.restore()}
+  }
+  function metroAnchor(p,st){
+    if(!active()||st?.metroSysId!=='mrt'||!/^[台臺]北車站$/.test(st.name)||I18N_LANG!=='zh-TW'||M.raw.getZoom()>=14)return;
+    // 只移動捷運站名，朝紅線與藍線之間的空隙排字。固定相對方位，不跟著列車避讓。
+    const a=M.raw.getBearing()*Math.PI/180, c=Math.cos(a),s=Math.sin(a);
+    return {x:p.x+32*c+24*s,y:p.y+10.5+24*c-32*s};
+  }
+  const api={active,light,dark,sat,lowLight,ink,paper,usePhoto,building,outer,sync,
+    beginFrame,haloAlpha:.72,underAlpha:.65,station,metroAnchor,haloRadius:22};
+  return api;
+})();
+// 固定站名位置只取決於軌道、相機和字寬。
+const RailStationLayout=(()=>{
+  const clamp=x=>Math.min(1,Math.max(0,x));
+  const ease=x=>(x=clamp(x),x*x*(3-2*x));
+  const enabled=()=>RailMapArt.active()&&I18N_LANG==='zh-TW';
+  const normalized=s=>s.replaceAll('臺','台');
+  const key=(system,name)=>system+'|'+normalized(name);
+  let source=null,transfers=new Set(),cached=new WeakMap(),cos=1,sin=0,grouped=false;
+  function begin(){
+    const rad=M.raw.getBearing()*Math.PI/180;
+    cos=Math.cos(rad);sin=Math.sin(rad);grouped=false;
+    if(source!==state.stationTransfers){
+      source=state.stationTransfers;transfers.clear();cached=new WeakMap();
+      for(const s of Object.values(source?.stations||{})){
+        if(s.transferId)transfers.add(key(TRANSFER_ROUTE_I18N_SYSTEM[s.system],s.name));
+      }
+    }
+  }
+  const point=(p,x,y)=>({x:p.x+cos*x+sin*y,y:p.y+10.5+cos*y-sin*x});
+  const major=new Set(['美麗島','高雄車站','哈瑪星','台北車站','台北橋','忠孝復興','中山','西門','松竹','大慶','高鐵台中站','左營']);
+  function phase(ln,i,fav,z){
+    if(!enabled())return null;
+    let list=cached.get(ln);
+    if(!list){
+      const sys=freqSysIdOf(ln);
+      list=ln.stations.map((st,index)=>{
+        const name=normalized(st.name);
+        const hub=transfers.has(key(sys,name));
+        const end=!ln.loop&&(index===0||index===ln.stations.length-1);
+        const priority=hub?(major.has(name)?0:1):end?2:3;
+        // 底圖在 z12 移除同名機場，站名須同時接上，提早淡入會出現兩行地名。
+        if (name.endsWith('機場')) return {priority,start:12,airport:true};
+        // 同一層也錯開淡入時機，長站名最後出現。使用固定的站序和字數。
+        const step=(index*7%13)/13;
+        const start=priority===0?10.86+step*.22:priority===1?11.16+step*.36:
+          priority===2?11.52+step*.37:11.88+step*.80+Math.min(.58,Math.max(0,name.length-3)*.14);
+        return {priority,start};
+      });
+      cached.set(ln,list);
+    }
+    if(fav)return {priority:-1,start:10.5,alpha:ease((z-10.32)/.18)};
+    const info=list[i];
+    const alpha=info.airport ? Number(z>=info.start) : ease((z-info.start)/.25);
+    return {priority:info.priority,start:info.start,alpha};
+  }
+  const anchors={
+    tra_sched:{'樹林':[-38,-18],'萬華':[-30,-26],'汐止':[-32,-22],'新烏日':[-42,24],
+      '左營':[-26,-24],'花蓮':[-44,-16],'九曲堂':[38,10]},
+    thsr_sched:{'台中':[52,-18]}
+  };
+  function anchor(c,orig,z){
+    if(!enabled()||z<9||z>15)return orig;
+    const d=anchors[c.st.sys]?.[normalized(c.st.name)];if(!d)return orig;
+    const a=point(c.cp,...d);
+    const t=ease((z-9)/.9)*(1-ease((z-13.3)/1.7));
+    return {x:orig.x+(a.x-orig.x)*t,y:orig.y+(a.y-orig.y)*t};
+  }
+  // 轉乘點有多個方向。站名放在固定的空白象限，不依列車位置跳動。
+  const fixed={
+    krtc:{'美麗島':[37,-23],'高雄車站':[44,25],'哈瑪星':[0,28],'後驛':[29,-4],
+      '三多商圈':[42,-10],'獅甲':[32,-12],'生態園區':[40,1],'科工館':[38,-17]},
+    mrt:{'民權西路':[36,-24],'南京復興':[38,-25],'大安':[30,-23],'善導寺':[7,25],
+      '忠孝復興':[38,-24],'西門':[-25,24],'忠孝新生':[36,24],'中山':[27,-23],
+      '龍山寺':[0,24],'大安森林公園':[9,25]},
+    tmrt:{'高鐵台中站':[26,34],'松竹':[27,-29],'大慶':[32,-27]}
+  };
+  function metro(items){
+    const zoom=M.raw.getZoom(),seen=new Set();
+    const gap=1-ease((zoom-11.35)/1.35);
+    items.sort((a,b)=>a.phase.priority-b.phase.priority||a.phase.start-b.phase.start);
+    for(const {st,name,p,pa,pb,isFav,phase:q} of items){
+      const id=normalized(st.name),sys=st.metroSysId;
+      if(grouped&&sys==='krtc'&&id==='左營')continue;
+      const unique=key(sys,st.name);
+      if(seen.has(unique))continue;
+      seen.add(unique);
+      if(!isFav&&zoom<12.5&&labelBoxes.some(b=>b.st&&normalized(b.st.name)===id&&Math.hypot(p.x-(b.l+b.r)/2,p.y-(b.t+b.b)/2)<70))continue;
+      const hub=q.priority<=1;
+      const font=hub?'700 11px ':'500 11px ';
+      ctx.font=font+FONT;
+      const half=ctx.measureText((isFav?'★ ':'')+name).width/2;
+      let a=RailMapArt.metroAnchor(p,st);
+      const d=fixed[sys]?.[id];
+      if(!a&&d&&zoom<14.6)a=point(p,...d);
+      if(!a){
+        const normal=sideLabelAnchor(p,pa,pb,1);
+        let nx=normal?normal.x-p.x:0,ny=normal?normal.y-p.y-10.5:-1;
+        // 機場站名接替底圖名稱，固定留出含終點字的車牌空間，進站和離站時不改位置。
+        const clearance=id.endsWith('機場')?26:12;
+        const reach=clearance+Math.abs(nx)*half+Math.abs(ny)*6;
+        a={x:p.x+nx*reach,y:p.y+10.5+ny*reach};
+      }
+      const l=a.x-half-1,r=a.x+half+1,t=a.y-17,b=a.y-4;
+      if(gap&&labelBoxes.some(v=>l<v.r+gap*8&&r>v.l-gap*8&&t<v.b+gap*4&&b>v.t-gap*4))continue;
+      tryLabel(a.x,a.y,name,font,hub?3.5:3,(p.detailOpacity??1)*q.alpha,isFav,st);
+    }
+  }
+  function zuoying(pair,cp,z){
+    const tra=pair[0],hsr=pair[1];
+    const a=mapDetailPoint([tra.lat,tra.lon]),b=mapDetailPoint([hsr.lat,hsr.lon]);
+    if(Math.hypot(a.x-b.x,a.y-b.y)>48)return false;
+    const metro=state.deco&&decoLabels.find(t=>t.st.metroSysId==='krtc'&&t.st.name==='左營');
+    const include=metro&&Math.hypot(metro.p.x-a.x,metro.p.y-a.y)<50;
+    const rows=[[tra,'台','#284a73'],[hsr,'高','#a9440a']];
+    if(include)rows.push([metro.st,'捷','#ae1836']);
+    const opacity=cp.detailOpacity??1;
+    if(!opacity)return true;
+    const step=matchMedia(MOBILE_MQ).matches?19:17;
+    const width=rows.some(([st])=>isFavStationName(st.name))?72:56;
+    const height=step*rows.length;
+    const w=cv.width/state.dpr,h=cv.height/state.dpr;
+    // 三個系統同欄排列，原地的站點與軌道繼續顯示。
+    const dir=a.x>width+46?-1:1;
+    const x=a.x+(dir<0?-40-width:40);
+    let y=a.y-12-height/2;
+    if(a.y>=0&&a.y<h)y=Math.max(4,Math.min(h-height-4,y));
+    if(x+width<0||x>w||y+height<0||y>h)return false;
+    if(labelBoxes.some(v=>x<v.r&&x+width>v.l&&y<v.b&&y+height>v.t))return false;
+    ctx.save();
+    try{
+      ctx.globalAlpha=opacity;
+      ctx.strokeStyle=pal().lbl;ctx.lineWidth=1;ctx.globalAlpha=opacity*.54;
+      ctx.beginPath();ctx.moveTo(a.x+dir*12,a.y-4);ctx.lineTo(a.x+dir*36,y+height/2);ctx.stroke();
+      ctx.globalAlpha=opacity;
+      for(const [i,[st,mark,fill]] of rows.entries()){
+        const cy=y+step*(i+.5),name=stationName(st.name,st.metroSysId||st.sys),fav=isFavStationName(st.name);
+        labelBoxes.push({l:x-1,r:x+width,t:cy-step/2,b:cy+step/2,name,st,opacity,isFav:fav,systemTag:mark});
+        ctx.beginPath();ctx.roundRect(x,cy-6.75,13.5,13.5,3);
+        ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle='#fffdf6';ctx.lineWidth=1.25;ctx.stroke();
+        ctx.textBaseline='middle';ctx.textAlign='center';ctx.font='800 10px '+FONT;
+        ctx.fillStyle='#fffdf6';ctx.fillText(mark,x+6.75,cy+.5);
+        ctx.textAlign='left';ctx.font='750 12px '+FONT;ctx.lineJoin='round';ctx.lineWidth=3.5;
+        ctx.strokeStyle=pal().lblStroke;ctx.fillStyle=pal().lbl;
+        const text=(fav?'★ ':'')+name;
+        ctx.strokeText(text,x+17,cy+.5);ctx.fillText(text,x+17,cy+.5);
+      }
+      grouped=!!include;
+    }finally{ctx.restore()}
+    return true;
+  }
+  function ring(p){
+    const alpha=p.detailOpacity??1;if(alpha<=0)return;
+    const amount=ease((M.raw.getZoom()-8.1)/2.5),now=performance.now();
+    ctx.save();
+    try{
+      ctx.globalAlpha=alpha;ctx.fillStyle='rgba(255,215,106,.15)';
+      ctx.beginPath();ctx.arc(p.x,p.y,7+6*amount,0,Math.PI*2);ctx.fill();
+      for(let i=0;i<(amount>0?2:1);i++){
+        const t=((now+i*1000)%2000)/2000;
+        ctx.beginPath();ctx.arc(p.x,p.y,5+3*amount+t*(8+8*amount),0,Math.PI*2);
+        ctx.strokeStyle='#f0b429';ctx.lineWidth=1.45+1.05*amount;
+        ctx.globalAlpha=alpha*(i?amount:1)*.55*(1-t);ctx.stroke();
+      }
+    }finally{ctx.restore()}
+  }
+  return {begin,enabled,phase,anchor,metro,zuoying,ring};
+})();
+
 const BUILDING_LOOKS = {
   landscape: { color: ['interpolate', ['linear'], ['to-number', ['get', 'render_height'], 8], 0, '#d6c2a3', 12, '#e6d9c2', 35, '#dbd5ca', 90, '#cbc8c1'],
     light: { anchor: 'map', color: '#fff4e0', intensity: .58, position: [1.5, 200, 58] }, shade: [.6, 6, .8, 0] },
@@ -9172,12 +9590,12 @@ const BUILDING_LOOKS = {
   dark: { color: ['interpolate', ['linear'], ['to-number', ['get', 'render_height'], 8], 0, '#34486b', 30, '#3c5379', 90, '#4b6491'],
     light: { anchor: 'map', color: '#d8e4ff', intensity: .5, position: [1.5, 200, 55] }, shade: [.6, 6, .8, 0] },
 };
-window.railIslandBuildingLooks = BUILDING_LOOKS;
+window.railIslandBuildingLooks = { ...BUILDING_LOOKS, get light(){return RailMapArt.light()?RailMapArt.building:BUILDING_LOOKS.light} };
 // 衛星底圖一律用亮色那組（跟 map3d.js setAppearance 的顏色同一條：dark && !satellite 才是暗色）。
 function buildingLookKind() { return state.basemap === 'landscape' ? 'landscape' : state.mapDark && state.basemap !== 'sat' ? 'dark' : 'light'; }
 // 光源有日夜光影時交給它當基礎光（開著時照太陽、關掉時退回這組）。
 function applyBuildingLook(raw, kind) {
-  const look = BUILDING_LOOKS[kind], shade = raw.railIslandBuildingShade || (raw.railIslandBuildingShade = { n: 0 });
+  const look = RailMapArt.light() && kind === 'light' ? RailMapArt.building : BUILDING_LOOKS[kind], shade = raw.railIslandBuildingShade || (raw.railIslandBuildingShade = { n: 0 });
   shade.style = look.shade.slice();
   if (window.railIslandSunlight) window.railIslandSunlight.setBaseLight(look.light); else raw.setLight(look.light);
   return look;
@@ -11902,6 +12320,18 @@ function freqTrainPosRaw(ln, tr, t) {
   }
   return posBetweenStations(ln, ia, ib, f);
 }
+// 04:00 換營運日時，跨夜班表可能把同一班切成兩段。只有隔日同站、同時、同向
+// 存在唯一續班才接到它的終點，避免把換日點當成折返站。
+function freqTermIndex(ln, tr) {
+  const last = tr[tr.length - 2];
+  if (tr[tr.length - 1] !== 28 * 3600 || !ln.times?.dates?.[ln._ttServiceDay]) return last;
+  const nextDay = evDayShift(ln._ttServiceDay, 1);
+  const runs = ln.times.sets?.[ln.times.dates[nextDay]];
+  if (!runs) return last;
+  const step = last - tr[tr.length - 4];
+  const matches = runs.filter(r => r[1] === 4 * 3600 && r[0] === last && (r[2] - last) * step > 0);
+  return matches.length === 1 ? matches[0].at(-2) : last;
+}
 // 跟隨資訊卡:目前位置+下一停靠站(名稱與時刻)+終點;nextSec 加回校正量=預期實際到離站時刻
 function freqTrainInfoAt(ln, tr, t) {
   const rosterTime = freqTrainTime(tr, t);
@@ -11911,10 +12341,11 @@ function freqTrainInfoAt(ln, tr, t) {
   const anchored = base.anchored, pos = trtcHeadwayPosition(ln, tr, t, base.pos);
   let ni = n - 2;
   for (let i = 1; i < n; i += 2) if (tr[i] > tm) { ni = i - 1; break; }
-  const term = ln.stations[tr[n - 2]];
+  const term = ln.stations[freqTermIndex(ln, tr)];
   return { pos, nextName: anchored ? ((ln.stations[anchored.to] || {}).name || '') : ((ln.stations[tr[ni]] || {}).name || ''),
     nextSec: anchored ? anchored.arrSec : tr[ni + 1] + sh,
-    termName: ln.loop ? null : (term ? term.name : ''), loop: !!ln.loop };
+    termName: ln.loop ? null : (term ? term.name : ''), loop: !!ln.loop,
+    routeDirection: ln.loop ? klrtTripDirection(ln, tr) : null };
 }
 
 // ── 車種加減速運動模型 ──────────────────────────────────────────────────────
@@ -14707,6 +15138,7 @@ function applySchedSystems(sysList) {
   state.trackData = state.trackLines.length ? { lines: state.trackLines } : null;
   state.trackVisible = new Set(state.trackLines.map(l => l.id));
   canonicalizeAliasStops(sysList);   // 官方別名站(臺北-環島→臺北)先併,再去重
+  for (const sys of sysList) prepareSchedDestinations(sys.data);
   // 車站:(系統|站名) 去重——台鐵/高鐵同名站多為相距數公里的不同實體站,不可混
   const seen = new Map();
   for (const sys of sysList) for (const tr of (sys.data.trains || [])) for (const st of tr.stops) {
@@ -14845,8 +15277,8 @@ function crossSideOf(c, it) {
 }
 // 畫車工作佇列:非 null 時,畫車的地方改成把工作收進來,等這一幀的車收齊、排完序再一起畫。
 let trainPaintQ = null;
-function paintTrain(x, y, sys, lineId, fn) {
-  if (trainPaintQ) trainPaintQ.push({ x, y, sys, lineId, fn });
+function paintTrain(x, y, sys, lineId, fn, focal=false) {
+  if (trainPaintQ) trainPaintQ.push({ x, y, sys, lineId, fn, focal });
   else fn();                                   // 沒開佇列(例如舊路徑或例外後)就照舊直接畫
 }
 function flushTrainPaint() {
@@ -14881,7 +15313,10 @@ function flushTrainPaint() {
       if (any) q.sort((x, y) => (x.z || 0) - (y.z || 0));
     }
   }
-  for (const it of q) it.fn();
+  if(RailMapArt.active() && (state.followTrain||state.freqFollow)){
+    for (const it of q) if(!it.focal)it.fn();
+    for (const it of q) if(it.focal)it.fn();
+  }else for(const it of q)it.fn();
 }
 
 // ── 立體交叉補描:軌道疊層照現實,不照陣列順序 ─────────────────────────────
@@ -15003,7 +15438,43 @@ function trtcOfficialItemsForLine(ln, nowEpoch) {
 function trtcOfficialTagHalfWidth(label) {
   if (!label) return 6;
   ctx.font = '700 10px ' + FONT;
-  return (ctx.measureText(label).width + 10) / 2;
+  return (ctx.measureText(label).width + TAG_PAD) / 2;
+}
+function isTrtcOrangeLine(ln) {
+  return ln.id === 'O_XINZHUANG' || ln.id === 'O_LUZHOU';
+}
+// 中文車牌只留終點首字。其他語言沿用原有車牌，避免拿漢字縮寫替代譯名。
+function mapDestinationsEnabled() { return I18N_LANG === 'zh-TW'; }
+
+// 只有站名可以讓位，車牌中心留在列車位置。
+function reserveTrainTag(p, halfW, halfH = TAG_H / 2) {
+  labelBoxes.push({ l: p.x - halfW - 1, r: p.x + halfW + 1, t: p.y - halfH - 1.5, b: p.y + halfH + 1.5 });
+}
+
+// 以該班終點為準（含區間車及回程索引 0）。縮寫只畫在地圖，疊車選單保留全名。
+function drawMetroNumberTag(p, hit, number, dest, routeDirection, fg = textColorFor(hit.ln.color)) {
+  const { ln } = hit;
+  const kind = tymcKindOf(ln, hit.tr);
+  const base = kind ? t(TYMC_KIND_TAG[kind]) : number;
+  const name = ln.loop ? (routeDirection === 1 ? '順行' : routeDirection === -1 ? '逆行' : '') : ln.stations[dest]?.name;
+  let label = base;
+  if (name && mapDestinationsEnabled()) {
+    const short = ln.id === 'A' && name.startsWith('機場第一航廈') ? '一航'
+      : ln.id === 'A' && name.startsWith('機場第二航廈') ? '二航' : name[0];
+    label += ' ' + short;
+    hit.tagLabel = base + (ln.loop ? ' ' : ' 往') + name;
+  } else if (name && isTrtcOrangeLine(ln)) {
+    label += ' ' + t('往{station}', { station: stationName(name, freqSysIdOf(ln)) });
+    hit.tagLabel = label;
+  }
+  if (kind) {
+    hit.halfW = drawTymcKindTag(p, kind, ln.color, fg, label);
+    hit.halfH = TYMC_TAG_H / 2;
+  } else {
+    drawTag(p, label, ln.color, fg);
+    hit.halfW = Math.max(6, trtcOfficialTagHalfWidth(label));
+  }
+  if (hit.tagLabel && hit.halfW) reserveTrainTag(p, hit.halfW, kind ? hit.halfH : TAG_H / 2);
 }
 function drawTrtcOfficialVehicle(ln, item, showTrain, inView, collectHit, nowEpoch) {
   const cp = mapDetailPoint([item.pos.lat, item.pos.lon]);
@@ -15011,21 +15482,20 @@ function drawTrtcOfficialVehicle(ln, item, showTrain, inView, collectHit, nowEpo
   if (window.railIslandIntegration?.hasModel({ln,vehicleId:item.vehicleId,core:false})) return;
   // officialNo 是北捷 TrackInfo.TrainNumber；文湖線該欄恆空，沿用舊版 ln.abbr 橢圓牌（BR），
   // 不把內部 vehicleId 畫給使用者，也不拿無法可靠對站牌的 CarWeight 編號冒充車次。
-  const glyph = trtcOfficialVehicleGlyph(item.officialNo, ln.abbr), label = glyph.label;
-  if (trtcOfficialSameTarget(state.freqFollow, { ln, vehicleId: item.vehicleId })) drawFreqRing(cp, ln.color);
-  if (showTrain && inView(cp) && glyph.kind === 'tag') drawTag(cp, label, ln.color, textColorFor(ln.color));
+  const glyph = trtcOfficialVehicleGlyph(item.officialNo, ln.abbr);
+  const hit = { x: cp.x, y: cp.y, halfW: 6, halfH: 8, ln, vehicleId: item.vehicleId, officialNo: glyph.label };
+  if (trtcOfficialSameTarget(state.freqFollow, hit)) drawFreqRing(cp, ln.color);
+  if (showTrain && glyph.kind === 'tag') drawMetroNumberTag(cp, hit, glyph.label, item.vehicle.dest);
   else drawDot(cp, ln.color);
-  const halfW = showTrain && label ? trtcOfficialTagHalfWidth(label) : 6;
   if (state.dirArrow && showTrain && inView(cp)) {
     const previous = trtcOfficialDirectionPrevious(ln, item.vehicle, item.pos);
     const cpB = trtcOfficialDirectionAnchor(M, cp, item.pos, previous);
     // 此切線已由同一顯示位置、同一段路徑算出，不再套跨畫格 EMA；EMA 若保留上一段角度，
     // 就會發生錄影中「車已往北，箭頭仍指向南」的情況。
     const angle = cpB ? Math.atan2(cp.y - cpB.y, cp.x - cpB.x) : undefined;
-    if (angle !== undefined) drawArrowAt(cp, angle, ln.color, halfW, 8);
+    if (angle !== undefined) drawArrowAt(cp, angle, ln.color, hit.halfW, 8);
   }
-  if (collectHit && inView(cp)) state._freqHits.push({ x: cp.x, y: cp.y, halfW, halfH: 8,
-    ln, vehicleId: item.vehicleId, officialNo: label });
+  if (collectHit) state._freqHits.push(hit);
 }
 
 // 目前畫面上真的在跑的班次數。updateCount 與「已收班」判定共用同一個數字——
@@ -15121,12 +15591,13 @@ function drawFreq(w, h) {
       if (!inView(p)) return;
       if (!glTracksActive()) {
         ctx.beginPath(); ctx.arc(p.x, p.y, 2.4 + stationZoomBoost(z) * 4, 0, 7);
-        ctx.fillStyle = P.stnFill; ctx.fill();
+        ctx.fillStyle = RailMapArt.ink()?'#fffdf6':P.stnFill; ctx.fill();
         ctx.lineWidth = 1.5 + stationZoomBoost(z) * .7; ctx.strokeStyle = metroLineColor(ln.color); ctx.globalAlpha = 0.9; ctx.stroke();
         ctx.globalAlpha = 1;
       }
       const isFav = isFavStationName(ln.stations[idx].name);
-      if ((showStation || (isFav && z >= 11.5)) && inView(p)) freqLabels.push({
+      const phase=RailStationLayout.phase(ln,idx,isFav,z-ML_Z);
+      if (phase ? phase.alpha>0 : ((showStation || (isFav && z >= 11.5)) && inView(p))) freqLabels.push({phase,
         p, name: stationName(ln.stations[idx].name, ln._sys), isFav,
         st: { name: ln.stations[idx].name, lat: ln.stations[idx].lat, lon: ln.stations[idx].lon, sys: 'freq', metroSysId: freqSysIdOf(ln) },
         pa: ln.pts[Math.max(0, idx - 1)], pb: ln.pts[Math.min(ln.pts.length - 1, idx + 1)],
@@ -15145,7 +15616,8 @@ function drawFreq(w, h) {
       for (const item of core) {
         if (!inDetailArea(item.pos)) continue;
         const cp = mapDetailPoint([item.pos.lat, item.pos.lon]);
-        paintTrain(cp.x, cp.y, null, ln.id, () => drawMetroCoreVehicle(ln, item, showTrain, inView, true, officialNow));
+        paintTrain(cp.x, cp.y, null, ln.id, () => drawMetroCoreVehicle(ln, item, showTrain, inView, true, officialNow),
+          trtcOfficialSameTarget(ff, { ln, vehicleId: item.vehicleId }));
       }
       return;
     }
@@ -15154,7 +15626,8 @@ function drawFreq(w, h) {
       for (const item of official) {
         if (!inDetailArea(item.pos)) continue;
         const cp = mapDetailPoint([item.pos.lat, item.pos.lon]); // 只為排序取位置,實際還是由該函式自己算
-        paintTrain(cp.x, cp.y, null, ln.id, () => drawTrtcOfficialVehicle(ln, item, showTrain, inView, true, officialNow));
+        paintTrain(cp.x, cp.y, null, ln.id, () => drawTrtcOfficialVehicle(ln, item, showTrain, inView, true, officialNow),
+          trtcOfficialSameTarget(ff, { ln, vehicleId: item.vehicleId }));
       }
       return;
     }
@@ -15163,40 +15636,44 @@ function drawFreq(w, h) {
         const pos = freqTrainPosAt(ln, tr, state.simSec);
         if (!pos || !inDetailArea(pos)) continue; // 未發車/已到終點或遠離視口
         const cp = mapDetailPoint([pos.lat, pos.lon]);
+        const hit = { x: cp.x, y: cp.y, ln, tr };
         paintTrain(cp.x, cp.y, null, ln.id, () => {
           if (window.railIslandIntegration?.hasModel({ln,tr})) return;
           if (ff && ff.ln === ln && ff.tr === tr) drawFreqRing(cp, ln.color);
           if (showTrain && inView(cp)) {
-            drawFreqTag(cp, ln, tr, tc);
-            if (state.dirArrow) drawFreqDirArrow(cp, ln, tr, freqTrainPosAt(ln, tr, state.simSec - DIR_DT_SEC));
+            drawFreqTag(cp, hit, tc);
+            if (state.dirArrow) drawFreqDirArrow(cp, ln, tr, freqTrainPosAt(ln, tr, state.simSec - DIR_DT_SEC), hit.halfW, hit.halfH);
           } else drawDot(cp, ln.color);
-        });
-        if (inView(cp)) state._freqHits.push({ x: cp.x, y: cp.y, ln, tr }); // 命中測試與畫的順序無關,照舊即時收
+        }, ff && ff.ln===ln && ff.tr===tr);
+        if (inView(cp)) state._freqHits.push(hit); // 命中測試與畫的順序無關,照舊即時收
       }
       return;
     }
     if (!ln.sched) return; // 無時刻檔的線退回班距均勻撒車
     for (let k = 0; k < ln.n; k++) {
-      const pos = posPeriodic(ln, tau + k * ln.period / ln.n);
+      const time = tau + k * ln.period / ln.n;
+      const pos = showTrain ? freqTrainInfo(ln, time) : posPeriodic(ln, time);
       if (!inDetailArea(pos)) continue;
       const cp = mapDetailPoint([pos.lat, pos.lon]);
+      const hit = { x: cp.x, y: cp.y, ln, k };
       paintTrain(cp.x, cp.y, null, ln.id, () => {
         if (window.railIslandIntegration?.hasModel({ln,k})) return;
         if (ff && ff.ln === ln && ff.k === k) drawFreqRing(cp, ln.color); // 跟隨中的幽靈車:高亮環(畫在牌下)
         if (showTrain && inView(cp)) {
-          drawTag(cp, ln.abbr, ln.color, tc);
+          drawFreqTag(cp, hit, tc, pos);
           if (state.dirArrow) { // 幽靈車無穩定物件,角度狀態落在 per-line per-k 槽
             const sl = (ln._dirSlots || (ln._dirSlots = {}))[k] || (ln._dirSlots[k] = {});
-            drawFreqDirArrow(cp, ln, sl, posPeriodic(ln, tau - DIR_DT_SEC + k * ln.period / ln.n));
+            drawFreqDirArrow(cp, ln, sl, posPeriodic(ln, time - DIR_DT_SEC), hit.halfW);
           }
         } else drawDot(cp, ln.color);
-      });
-      if (inView(cp)) state._freqHits.push({ x: cp.x, y: cp.y, ln, k }); // 點擊/hover 命中測試(每幀重建;裝飾層不參加)
+      }, ff && ff.ln===ln && ff.k===k);
+      if (inView(cp)) state._freqHits.push(hit); // 點擊/hover 命中測試(每幀重建;裝飾層不參加)
     }
   });
   flushTrainPaint(); // 車在這裡才真的畫出來:交叉口附近依真實高低排序,其餘維持原順序
   // 站名最後畫(蓋在列車上層),錨點推到軌道側邊
   ctx.textAlign = 'center';
+  if(RailStationLayout.enabled())return RailStationLayout.metro(freqLabels);
   for (const { p, name, pa, pb, isFav, st } of freqLabels) {
     if (drawnNames.has(name)) continue;
     drawnNames.add(name);
@@ -15208,6 +15685,7 @@ function drawFreq(w, h) {
 // ── 捷運(freq 幽靈車)點擊跟隨 ──
 // 幽靈車＝班距模擬的示意列車,沒有車次號;跟隨只做「相機置中＋輕量資訊卡」,絕不寫入完乘/成就(那套只認 sched)。
 function drawFreqRing(p, color) {
+  if(RailMapArt.lowLight()){p._followFocus=true;glowUnder(p,color,7)}
   const opacity = p.detailOpacity ?? 1;
   if (opacity <= 0) return;
   ctx.save(); ctx.globalAlpha = opacity;
@@ -15245,7 +15723,7 @@ function freqTrainInfo(ln, t) {
   const fwdIdx = loop ? (nt >= F ? 0 : nt) : (nt <= F - 1 ? nt : 2 * (F - 1) - nt);
   const nextName = ln.stations[fwdIdx] ? ln.stations[fwdIdx].name : '';
   const termName = loop ? null : ln.stations[outbound ? F - 1 : 0].name;
-  return { lat, lon, outbound, loop, nextName, termName };
+  return { lat, lon, outbound, loop, nextName, termName, routeDirection: loop ? 1 : null };
 }
 // 平移硬牆「一律開」,跟車時也不解牆。歷史:原本跟車會 setMaxBounds(null) 解牆,讓最邊緣的車
 // (墾丁/花蓮/北端…)在最小 zoom 也能置中。但這與圖磚層 bounds(框外不載圖磚)直接打架:解牆後
@@ -15359,7 +15837,7 @@ function updateFreqCard(info) {
   //    機捷/中捷/淡海/安坑/三鶯根本不走官方名冊 ⇒ 一律留空,整欄收起來,不畫「BR」那種路線牌
   //    (地圖上的橢圓牌是為了讓車有東西可標;卡片已經寫著線名,再標一次只是噪音)。
   // 🔴 禁止退而求其次拿 f.vehicleId 或 _freqHits.officialNo:前者是我們自己合成的內部身分,
-  //    後者存的是地圖橢圓牌的顯示字串(沒有官方號時就是「BR」),兩個都會變成假車次。
+  //    後者在沒有官方號時可能是「BR」等路線縮寫，兩個都會變成假車次。
   const fcNo = document.getElementById('fcNo'), no = String(info.officialNo || '').trim();
   fcNo.textContent = no;
   fcNo.hidden = !no;
@@ -15551,12 +16029,13 @@ function drawDecoBase(w, h) {
       if (!inView(p)) return;
       if (!glTracksActive()) {
         ctx.beginPath(); ctx.arc(p.x, p.y, 2.4 + stationZoomBoost(z) * 4, 0, 7);
-        ctx.fillStyle = P.stnFill; ctx.fill();
+        ctx.fillStyle = RailMapArt.ink()?'#fffdf6':P.stnFill; ctx.fill();
         ctx.lineWidth = 1.5 + stationZoomBoost(z) * .7; ctx.strokeStyle = metroLineColor(ln.color); ctx.globalAlpha = 0.9; ctx.stroke();
         ctx.globalAlpha = 1;
       }
       const isFav = isFavStationName(ln.stations[idx].name);
-      if (showStation || (isFav && z >= 11.5)) decoLabels.push({
+      const phase=RailStationLayout.phase(ln,idx,isFav,z-ML_Z);
+      if (phase ? phase.alpha>0 : (showStation || (isFav && z >= 11.5))) decoLabels.push({phase,
         p, name: stationName(ln.stations[idx].name, ln._sys), isFav,
         st: { name: ln.stations[idx].name, lat: ln.stations[idx].lat, lon: ln.stations[idx].lon, sys: 'deco', metroSysId: freqSysIdOf(ln) },
         pa: ln.pts[Math.max(0, idx - 1)], pb: ln.pts[Math.min(ln.pts.length - 1, idx + 1)],
@@ -15583,7 +16062,8 @@ function drawDecoTrains(w, h) {
         if (!inDetailArea(item.pos)) continue;
         const cp = mapDetailPoint([item.pos.lat, item.pos.lon]);
         if (!inView(cp)) continue;
-        paintTrain(cp.x, cp.y, null, ln.id, () => drawMetroCoreVehicle(ln, item, showTrain, inView, showTrain, officialNow));
+        paintTrain(cp.x, cp.y, null, ln.id, () => drawMetroCoreVehicle(ln, item, showTrain, inView, showTrain, officialNow),
+          trtcOfficialSameTarget(ff, { ln, vehicleId: item.vehicleId }));
       }
       continue;
     }
@@ -15592,7 +16072,8 @@ function drawDecoTrains(w, h) {
       for (const item of official) {
         if (!inDetailArea(item.pos)) continue;
         const cp = mapDetailPoint([item.pos.lat, item.pos.lon]); // 只為排序取位置
-        paintTrain(cp.x, cp.y, null, ln.id, () => drawTrtcOfficialVehicle(ln, item, showTrain, inView, showTrain, officialNow));
+        paintTrain(cp.x, cp.y, null, ln.id, () => drawTrtcOfficialVehicle(ln, item, showTrain, inView, showTrain, officialNow),
+          trtcOfficialSameTarget(ff, { ln, vehicleId: item.vehicleId }));
       }
       continue;
     }
@@ -15602,37 +16083,40 @@ function drawDecoTrains(w, h) {
         if (!pos || !inDetailArea(pos)) continue;
         const cp = mapDetailPoint([pos.lat, pos.lon]);
         if (!inView(cp)) continue;
-        if (showTrain) state._freqHits.push({ x: cp.x, y: cp.y, ln, tr }); // 命中測試與畫的順序無關,照舊即時收
+        const hit = { x: cp.x, y: cp.y, ln, tr };
+        if (showTrain) state._freqHits.push(hit); // 命中測試與畫的順序無關,照舊即時收
         paintTrain(cp.x, cp.y, null, ln.id, () => {
           if (window.railIslandIntegration?.hasModel({ln,tr})) return;
           if (ff && ff.ln === ln && ff.tr === tr) drawFreqRing(cp, ln.color);
           if (showTrain) {
-            drawFreqTag(cp, ln, tr, tc);
-            if (state.dirArrow) drawFreqDirArrow(cp, ln, tr, freqTrainPosAt(ln, tr, state.simSec - DIR_DT_SEC));
+            drawFreqTag(cp, hit, tc);
+            if (state.dirArrow) drawFreqDirArrow(cp, ln, tr, freqTrainPosAt(ln, tr, state.simSec - DIR_DT_SEC), hit.halfW, hit.halfH);
           } else drawDot(cp, ln.color);
-        });
+        }, ff && ff.ln===ln && ff.tr===tr);
       }
       continue;
     }
     if (!ln.sched) continue;
     for (let k = 0; k < ln.n; k++) {
-      const pos = posPeriodic(ln, tau + k * ln.period / ln.n);
+      const time = tau + k * ln.period / ln.n;
+      const pos = showTrain ? freqTrainInfo(ln, time) : posPeriodic(ln, time);
       if (!inDetailArea(pos)) continue;
       const cp = mapDetailPoint([pos.lat, pos.lon]);
       if (!inView(cp)) continue;
       // 全台同框的捷運也可點擊跟隨;只在畫車號牌的縮放才收命中(遠景是密集小點,誤點率太高)
-      if (showTrain) state._freqHits.push({ x: cp.x, y: cp.y, ln, k });
+      const hit = { x: cp.x, y: cp.y, ln, k };
+      if (showTrain) state._freqHits.push(hit);
       paintTrain(cp.x, cp.y, null, ln.id, () => {
         if (window.railIslandIntegration?.hasModel({ln,k})) return;
         if (ff && ff.ln === ln && ff.k === k) drawFreqRing(cp, ln.color); // 跟隨中的示意車:高亮環(畫在牌下)
         if (showTrain) {
-          drawTag(cp, ln.abbr, ln.color, tc);
+          drawFreqTag(cp, hit, tc, pos);
           if (state.dirArrow) {
             const sl = (ln._dirSlots || (ln._dirSlots = {}))[k] || (ln._dirSlots[k] = {});
-            drawFreqDirArrow(cp, ln, sl, posPeriodic(ln, tau - DIR_DT_SEC + k * ln.period / ln.n));
+            drawFreqDirArrow(cp, ln, sl, posPeriodic(ln, time - DIR_DT_SEC), hit.halfW);
           }
         } else drawDot(cp, ln.color);
-      });
+      }, ff && ff.ln===ln && ff.k===k);
     }
   }
   ctx.globalAlpha = 1;
@@ -15641,6 +16125,7 @@ function drawDecoTrains(w, h) {
 function drawDecoLabels() {
   ctx.textAlign = 'center';
   const drawn = new Set();
+  if(RailStationLayout.enabled())return RailStationLayout.metro(decoLabels);
   for (const { p, name, pa, pb, isFav, st } of decoLabels) {
     if (drawn.has(name)) continue;
     drawn.add(name);
@@ -15738,6 +16223,12 @@ function glTracksInstall() {
   }
   for (const layer of glTracks.style.followLayers.layers) raw.addLayer({ ...layer, source: 'track-follow-route', filter: none }, before);
   raw.addLayer({ ...base['track-stations'], minzoom: 0, filter: none }, before); // zoom 閘由 glTracksSync 依模式 setLayerZoomRange
+  if(raw.getLayer('sat')){
+    raw.addLayer({id:'sat-station-rim',type:'circle',source:'track-stations',filter:none,layout:{visibility:'none'},
+      paint:{'circle-color':'#112633','circle-opacity':.80,'circle-pitch-scale':'viewport',
+       'circle-radius':['interpolate',['linear'],['zoom'],9,3.18,11,3.68,13,7,15,9.4]}},'track-stations');
+
+  }
   for (const id of earlySymbols) raw.moveLayer(id, labelAnchor.id); // OFM dark:water_name 從道路群前搬回標籤群
   glTracks.sig = ''; glTracks.followPts = null; glTracks.followColor = ''; glTracks.followSig = ''; // 新 style 強制下一幀重套
 }
@@ -15778,7 +16269,7 @@ function glFollowRouteSync(raw, theme) {
   const styles = glTracks.style.followLayers.themes[theme];
   for (const id of ['track-follow-casing', 'track-follow-line']) {
     raw.setFilter(id, selected);
-    for (const [p, v] of Object.entries(styles[id].paint)) raw.setPaintProperty(id, p, v);
+    for (const [p, v] of Object.entries(styles[id].paint)) raw.setPaintProperty(id, p, RailMapArt.sat() && id==='track-follow-casing' && p==='line-color' ? '#14242e' : v);
   }
 }
 function glTracksSync() {
@@ -15799,7 +16290,7 @@ function glTracksSync() {
   const S = (glTracks.style.states[st] && glTracks.style.states[st][theme]) || glTracks.style.themes[theme];
   for (const [id, alpha] of [['track-glow', .22], ['track-glow-inner', .55]]) {
     raw.setFilter(id, ['in', ['get', 'lineKey'], ['literal', K.lineKeys]]);
-    raw.setPaintProperty(id, 'line-opacity', theme === 'dark' && st === 'auto' ? alpha : 0);
+    raw.setPaintProperty(id, 'line-opacity', theme === 'dark' && st === 'auto' ? (RailMapArt.dark() ? (id === 'track-glow' ? RailMapArt.outer : .40) : alpha) : 0);
   }
   // 夜間會覆寫寬度與透明度，切回其他模式須一起恢復基礎 paint，不能留下上一次的值。
   const basePaint = id => glTracks.style.layers.find(layer => layer.id === id).paint;
@@ -15815,6 +16306,24 @@ function glTracksSync() {
     line['line-width'] = 2.2; line['line-opacity'] = 1;
     casing['line-opacity'] = 0;
     stn['circle-color'] = '#0C1322'; stn['circle-stroke-color'] = ['get', 'color'];
+  }
+  const satelliteInk=RailMapArt.ink();
+  if(RailMapArt.light()&&st==='auto'){
+    // 保留環狀線的原黃色，僅在其下方加窄幅金褐色外描。
+    const yellow=['==',['get','lineKey'],'mrt|Y'];
+    casing['line-color']=['case',yellow,'#b28c14',casing['line-color']];
+    casing['line-width']=['case',yellow,4.45,casing['line-width']];
+    stn['circle-stroke-color']=['case',yellow,'#c09905',stn['circle-stroke-color']];
+    stn['circle-color']='#fffdf6';
+  }
+  if(satelliteInk){
+    casing['line-color']='#14242e';stn['circle-color']='#fffdf6';
+    stn['circle-radius']=['interpolate',['linear'],['zoom'],9,1.36,11,1.68,13,4.4,15,6.4];
+    stn['circle-stroke-width']=['interpolate',['linear'],['zoom'],9,1.10,11,1.28,13,1.85,15,2.2];
+  }
+  if(raw.getLayer('sat-station-rim')){
+    raw.setLayerZoomRange('sat-station-rim',stnMin,24);
+    raw.setLayoutProperty('sat-station-rim','visibility',satelliteInk?'visible':'none');
   }
   for (const k of glTracks.ranks) {
     const f = ['all', ['==', ['get', 'sortKey'], k], ['in', ['get', 'lineKey'], ['literal', K.lineKeys]]];
@@ -15858,9 +16367,11 @@ function glStationClipSync(force) {
   if (!force && raw.isMoving() && now - glStnClip.at < STN_CLIP_MOVING_MS) return;
   glStnClip.at = now;
   glStnClip.applied = applied;
-  raw.setFilter('track-stations', glStnClip.keys
+  const stationFilter=glStnClip.keys
     ? ['all', glTracks.stnBase, ['in', ['concat', ['get', 'lineKey'], '|', ['get', 'name']], ['literal', glStnClip.keys]]]
-    : glTracks.stnBase);
+    : glTracks.stnBase;
+  raw.setFilter("track-stations",stationFilter);
+  if(raw.getLayer("sat-station-rim"))raw.setFilter("sat-station-rim",stationFilter);
 }
 window.__glTracks = glTracks; // 守門人把手(verify_gl_tracks.mjs)
 // ==== GL TRACKS END ====
@@ -16081,7 +16592,7 @@ function drawSched(w, h, paintDecoTrains) {
     if (window.railIslandIntegration?.hasModel({tr})) {
       // 近景換成 3D 車模後本來沒有車牌;開著誤點外框時補畫牌,不然放大就看不到誤點。跟隨中的車面板已寫誤點,不擋畫面。
       if (!isFollow && (delayFrameMin(tr) !== undefined || tr._crowdV != null)) paintTrain(cp.x, cp.y, tr.sys, null, () => {
-        drawTag(cp, trainDisplayNo(tr), tr.color, textColorFor(tr.color), false);
+        drawSchedTag(cp, tr, false);
         drawDelayFrame(cp, tr, true);
         drawCrowdDot(cp, tr, true); // 有乘客回報的車也補畫牌,綠點才有地方放
       });
@@ -16089,7 +16600,7 @@ function drawSched(w, h, paintDecoTrains) {
     }
     const sh = blockSideShift(tr, pos, cp, showTrain); // 同線同向貼太近 → 兩顆標記各往軌道法線偏一半
     // 跟隨中的那台一律畫牌(drawFollowMarker 內不看 showTrain),所以框也一律取牌的尺寸
-    if (isFollow) { state._trainHits.push({ x: cp.x, y: cp.y, tr, ...trainMarkBox(tr, true) }); paintTrain(cp.x, cp.y, tr.sys, null, () => drawFollowMarker(cp, tr)); continue; }
+    if (isFollow) { state._trainHits.push({ x: cp.x, y: cp.y, tr, ...trainMarkBox(tr, true) }); paintTrain(cp.x, cp.y, tr.sys, null, () => drawFollowMarker(cp, tr),true); continue; }
     if (sh) { cp.x += sh.x; cp.y += sh.y; }
     if (!inView(cp)) continue;
     state._trainHits.push({ x: cp.x, y: cp.y, tr, ...trainMarkBox(tr, showTrain) }); // 供點擊/hover 命中測試(每幀重建)
@@ -16100,7 +16611,7 @@ function drawSched(w, h, paintDecoTrains) {
       if (state._punctual.has(tr)) drawPunctualRing(cp);
       else if (state._featured.has(tr)) drawFeaturedRing(cp); // 今日之最(探索面板推薦)→ 地圖上加繪金色光環識別
       glowUnder(cp, glowC, showTrain ? 10 : 3.5); // 車號牌模式:光暈放大到繞出牌緣,近看也發亮
-      if (showTrain) isHSR(tr) ? drawHSRTag(cp, tr.train) : drawTag(cp, trainDisplayNo(tr), tr.color, textColorFor(tr.color));
+      if (showTrain) drawSchedTag(cp, tr);
       else isHSR(tr) ? drawHSRDot(cp) : drawDot(cp, tr.color);
       drawDelayFrame(cp, tr, showTrain);
       drawCrowdDot(cp, tr, showTrain);
@@ -16130,8 +16641,12 @@ function drawSched(w, h, paintDecoTrains) {
     const effLz = c.isFav ? Math.max(0, t.lz - 1.5) : t.lz;
     if (z < effLz || drawnNames.has(key)) continue;
     drawnNames.add(key);
-    const a = stationLabelAnchor(c.cp, c.st, t);
+    const a = RailStationLayout.anchor(c,stationLabelAnchor(c.cp,c.st,t),z-ML_Z);
     if (c.st._co && z >= 11) {
+      if (RailMapArt.station(c, a, z - ML_Z)) {
+        drawnNames.add(labelTextOf(c.st._co[0]));
+        continue;
+      }
       // 共構點(台鐵×高鐵同址):成組標示——主站在錨位、同群站逐行往下,各帶系統名,
       // 不然兩顆標籤幾乎同位置互撞,永遠只看得到其中一家(拉遠 z<11 視覺上是同一點,只標主站名)
       tryLabel(a.x, a.y, key, t.f, c.tier <= 1 ? 4 : 3, c.cp.detailOpacity, c.isFav, c.st);
@@ -16230,6 +16745,7 @@ function drawOwnPlate(p, label, plate, hsr) {
 }
 
 function drawFollowMarker(p, tr) {
+  if(RailMapArt.lowLight()) p._followFocus=true;
   const opacity = p.detailOpacity ?? 1;
   if (opacity <= 0) return;
   ctx.save(); ctx.globalAlpha = opacity;
@@ -16248,7 +16764,7 @@ function drawFollowMarker(p, tr) {
     ctx.beginPath(); ctx.arc(p.x, p.y, 11, 0, 7);
     ctx.strokeStyle = tr.color; ctx.globalAlpha = opacity * (0.9); ctx.lineWidth = 2.5; ctx.stroke();
     ctx.globalAlpha = opacity * (1);
-    isHSR(tr) ? drawHSRTag(p, tr.train) : drawTag(p, trainDisplayNo(tr), tr.color, textColorFor(tr.color));
+    drawSchedTag(p, tr);
     drawDelayFrame(p, tr, true);
     drawCrowdDot(p, tr, true);
     if (state.dirArrow && M.getZoom() >= 11) drawDirArrow(p, tr, glowC); // 跟隨主角同樣加方向箭頭(牌模式才畫)
@@ -16348,7 +16864,8 @@ function drawStationIcon(cp, tier) {
   ctx.save(); ctx.globalAlpha = opacity;
   try {
     const t = TIER_STYLE[tier], boost = stationZoomBoost();
-    const radius = t.r + boost * 4, stroke = t.w + boost * .7;
+    const satFar=RailMapArt.ink() ? Math.max(0,1-boost*2) : 0;
+    const radius = t.r*(1-.16*satFar) + boost * 4, stroke = t.w*(1-.08*satFar) + boost * .7;
     if (t.sq) { // 特等站:白底圓角方牌+紅框+中心點,像站名牌
       const s = radius, r0 = 2.5, x0 = cp.x - s, y0 = cp.y - s, ww = s * 2;
       ctx.beginPath();
@@ -16365,7 +16882,7 @@ function drawStationIcon(cp, tier) {
       return;
     }
     ctx.beginPath(); ctx.arc(cp.x, cp.y, radius, 0, 7);
-    ctx.fillStyle = tier <= 1 ? '#fffdf6' : pal().stnFill; ctx.fill();
+    ctx.fillStyle = tier <= 1 || RailMapArt.ink() ? '#fffdf6' : pal().stnFill; ctx.fill();
     ctx.lineWidth = stroke; ctx.strokeStyle = t.ring;
     ctx.globalAlpha = opacity * (tier >= 3 ? 0.8 : 1); ctx.stroke();
     ctx.globalAlpha = opacity * (1);
@@ -16412,6 +16929,7 @@ function drawCrossing(cp, cr, z) {
 // ── 每日之最(探索面板 best 四項)的地圖識別:金色漣漪光環(車底,z 不拘) ──
 // 光環:兩圈相位錯開 1000ms 的擴散圈+常駐淡金底盤;純視覺疊層,不影響列車本體位置與 hit-test
 function drawFeaturedRing(p) {
+  if(RailMapArt.dark()&&M.raw.getZoom()<10.6)return RailStationLayout.ring(p);
   const opacity = p.detailOpacity ?? 1;
   if (opacity <= 0) return;
   ctx.save(); ctx.globalAlpha = opacity;
@@ -16475,9 +16993,15 @@ function drawTag(p, label, bg, fg, halo) {
     ctx.arcTo(x0, y0 + ph, x0, y0, rx);
     ctx.arcTo(x0, y0, x0 + pw, y0, rx);
     ctx.closePath();
+    // 夜間的綠色號牌稍微提亮，保留原本的路線、方向箭頭和燈色。
+    if(RailMapArt.dark()){
+      if(/^#16a085$/i.test(bg))bg='#42c9ad';
+      else if(/^#008659$/i.test(bg))bg='#31ba82';
+      else if(/^#3aa76d$/i.test(bg))bg='#60c581';
+    }
     ctx.fillStyle = bg; ctx.globalAlpha = opacity * (0.96); ctx.fill(); ctx.globalAlpha = opacity * (1);
     ctx.lineWidth = 1.5; ctx.strokeStyle = pal().tagOutline; ctx.stroke();
-    ctx.fillStyle = fg; ctx.fillText(label, p.x, p.y + 0.5);
+    ctx.fillStyle = RailMapArt.active() && /^#(16a085|e8792b|42c9ad|31ba82|3aa76d|60c581)$/i.test(bg) ? '#081b20' : fg; ctx.fillText(label, p.x, p.y + 0.5);
   } finally { ctx.restore(); }
 }
 
@@ -16490,15 +17014,14 @@ function drawTag(p, label, bg, fg, halo) {
 //    (b) A1 台北車站與板南線(#0070BD)同站,藍色車牌會跟板南線的車撞在一起。
 //    要改回雙色只需動下面的 fillStyle 兩行,判定邏輯(tymcKindOf)完全不必動。
 const TYMC_TAG_H = 19, TYMC_TAG_FONT = 12, TYMC_TAG_PAD = 12, TYMC_TAG_NOSE = 6;
-function drawTymcKindTag(p, kind, color, fg) {
+function drawTymcKindTag(p, kind, color, fg, label = t(TYMC_KIND_TAG[kind])) {
   const opacity = p.detailOpacity ?? 1;
-  if (opacity <= 0) return;
+  if (opacity <= 0) return 0;
   ctx.save(); ctx.globalAlpha = opacity;
   try {
     drawTrainHalo(p, color);
     const exp = kind === 'exp';
     ctx.font = '700 ' + TYMC_TAG_FONT + 'px ' + FONT; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
-    const label = t(TYMC_KIND_TAG[kind]);
     const pw = ctx.measureText(label).width + TYMC_TAG_PAD, ph = TYMC_TAG_H;
     const x0 = p.x - pw / 2, x1 = p.x + pw / 2, y0 = p.y - ph / 2, y1 = p.y + ph / 2;
     ctx.beginPath();
@@ -16516,13 +17039,15 @@ function drawTymcKindTag(p, kind, color, fg) {
     ctx.fillStyle = exp ? color : '#fffdf6'; ctx.globalAlpha = opacity * (0.96); ctx.fill(); ctx.globalAlpha = opacity * (1);
     ctx.lineWidth = exp ? 1.5 : 2; ctx.strokeStyle = exp ? pal().tagOutline : color; ctx.stroke();
     ctx.fillStyle = exp ? fg : color; ctx.fillText(label, p.x, p.y + 0.5);
+    return pw / 2 + (exp ? TYMC_TAG_NOSE : 0);
   } finally { ctx.restore(); }
 }
-// 捷運車牌唯一入口:車種認得出來就畫車種牌,認不出來(機捷首末班另有兩者皆非的跳法)照舊畫線代號。
-// 標錯車種比不標更糟——使用者會照著它決定要不要上車。
-function drawFreqTag(p, ln, tr, fg) {
-  const k = tymcKindOf(ln, tr);
-  if (k) drawTymcKindTag(p, k, ln.color, fg); else drawTag(p, ln.abbr, ln.color, fg);
+// 班表與班距車沿用線代號，機捷有官方車種時保留直／普。
+function drawFreqTag(p, hit, fg, pos) {
+  const { ln, tr } = hit;
+  const dest = tr ? freqTermIndex(ln, tr) : (pos.outbound ? ln.stations.length - 1 : 0);
+  const direction = ln.loop && tr ? klrtTripDirection(ln, tr) : pos?.routeDirection;
+  drawMetroNumberTag(p, hit, ln.abbr, dest, direction, fg);
 }
 
 function drawDot(p, color, halo) {
@@ -16533,10 +17058,17 @@ function drawDot(p, color, halo) {
     if (halo !== false) drawTrainHalo(p, color, halo);
     if (state.mapDark && state.basemap !== 'sat' && state.basemap !== 'landscape') {
       ctx.save();
-      ctx.fillStyle = color; ctx.globalAlpha = opacity * (.12); ctx.beginPath(); ctx.arc(p.x,p.y,11,0,7); ctx.fill();
+      ctx.fillStyle = color; ctx.globalAlpha = opacity * (RailMapArt.dark() && !p._followFocus ? .075 : .12); ctx.beginPath(); ctx.arc(p.x,p.y,RailMapArt.dark() && !p._followFocus ? 8.5 : 11,0,7); ctx.fill();
       ctx.globalAlpha = opacity * (.50); ctx.beginPath(); ctx.arc(p.x,p.y,5.5,0,7); ctx.fill();
       ctx.globalAlpha = opacity * (1); ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(p.x,p.y,2.6,0,7); ctx.fill();
       ctx.restore(); return;
+    }
+    if(RailMapArt.sat()){
+      // 以彩色實心搭配冷白細光圈區分移動的列車與固定的白心站點。
+      ctx.beginPath();ctx.arc(p.x,p.y,5.9,0,7);ctx.fillStyle=color;
+      ctx.globalAlpha=opacity*.32;ctx.fill();
+      ctx.globalAlpha=opacity;ctx.beginPath();ctx.arc(p.x,p.y,3.15,0,7);
+      ctx.fill();ctx.lineWidth=1.45;ctx.strokeStyle='#f9ffff';ctx.stroke();return;
     }
     ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, 7);
     ctx.fillStyle = color; ctx.globalAlpha = opacity * (0.2); ctx.fill();
@@ -16621,14 +17153,46 @@ function trainMapLabel(tr) {
 function trainDisplayKind(tr) {
   return tr && tr.loop ? `${t(tr.loopName)}・${t('軌島虛構專列')}` : trainTypeName(tr && tr.typeName || '');
 }
-// 車號牌實寬(與 drawTag 同一條算式);標籤不變 → 每班量一次就夠。
-// 虛構專列車牌會跟語言切換，所以 cache 同時記字串，不可再只記一個寬度。
-function tagW(tr) {
-  const label = trainDisplayNo(tr);
-  if (tr._tagW == null || tr._tagWLabel !== label) {
-    ctx.font = '700 10px ' + FONT; tr._tagW = ctx.measureText(label).width + TAG_PAD; tr._tagWLabel = label;
+// 每個系統用整份班表判斷撞字，避免換日期或平移地圖讓同一個站的簡稱改變。
+// 今日名冊可能含跨夜借來的班次，須把結果寫在實際繪製的那份名冊上。
+function prepareSchedDestinations(data) {
+  const trains = data.trains || [], unique = new Map();
+  const terminal = tr => tr.loop || isPlayTrain(tr) ? '' : tr.stops?.at(-1)?.name;
+  for (const tr of data._denseTrains || trains) {
+    const name = terminal(tr);
+    if (!name) continue;
+    const [first] = name;
+    if (!unique.has(first)) unique.set(first, name);
+    else if (unique.get(first) !== name) unique.set(first, null);
   }
-  return tr._tagW;
+  for (const tr of trains) {
+    const name = terminal(tr);
+    if (!name) continue;
+    const [first] = name;
+    tr._mapTerm = unique.get(first) === name ? first : name;
+  }
+}
+function schedMapLabel(tr) {
+  const no = trainDisplayNo(tr);
+  return tr._mapTerm && mapDestinationsEnabled() ? no + ' ' + tr._mapTerm : no;
+}
+function drawSchedTag(p, tr, halo) {
+  const label = schedMapLabel(tr);
+  if (isHSR(tr)) drawHSRTag(p, label, halo);
+  else drawTag(p, label, tr.color, textColorFor(tr.color), halo);
+  if (tr._mapTerm && mapDestinationsEnabled()) reserveTrainTag(p, tagW(tr) / 2);
+}
+// 牌寬含高鐵尖角，供命中與箭頭共用。並排讓位維持原車號寬，另存量測以免兩者互洗快取。
+function tagW(tr, numberOnly = false) {
+  const label = numberOnly ? trainDisplayNo(tr) : schedMapLabel(tr);
+  const cache = numberOnly ? (tr._blockTag ||= {}) : tr;
+  if (cache._tagW == null || cache._tagWLabel !== label) {
+    ctx.font = '700 10px ' + FONT;
+    const pad = !numberOnly && isHSR(tr) ? HSR_TAG_PAD + HSR_NOSE * 2 : TAG_PAD;
+    cache._tagW = ctx.measureText(label).width + pad;
+    cache._tagWLabel = label;
+  }
+  return cache._tagW;
 }
 // 「這台車在畫面上實際佔多大」——命中測試的唯一尺寸來源。
 // 高鐵牌比台鐵寬 (HSR_TAG_PAD - TAG_PAD),再加左右兩個尖角;圓點模式兩邊都是 DOT_HIT。
@@ -16636,8 +17200,7 @@ function tagW(tr) {
 // 而畫牌是走 paintTrain 佇列**延後**執行的,命中記錄在推入時根本還拿不到那個回傳值。
 function trainMarkBox(tr, showTag) {
   if (!showTag) return { w: DOT_HIT, h: DOT_HIT };
-  const w = tagW(tr);
-  return isHSR(tr) ? { w: w + (HSR_TAG_PAD - TAG_PAD) + HSR_NOSE * 2, h: TAG_H } : { w, h: TAG_H };
+  return { w: tagW(tr), h: TAG_H };
 }
 function blockSideShift(tr, pos, cp, big) {
   const key = blockKeyOf(tr);
@@ -16648,9 +17211,9 @@ function blockSideShift(tr, pos, cp, big) {
   const op = info && trainPos(info.other, state.simSec);
   if (op) {
     const ocp = M.toScreen([op.lat, op.lon]);
-    // 兩顆牌會疊到的距離,由「實際量到的牌寬」推得而不是手打的常數;且必須是一對車共用的值——
-    // 各用各的牌寬,「270」(窄)會比「2138」(寬)早歸零,同一對就變成一台偏一台不偏(實測 8/17 對)
-    const near = (tagW(tr) + tagW(info.other)) / 2;
+    // 沿用原車號寬度判斷何時並排，避免加終點後讓更多列車提早進入並排。
+    // 兩班共用同一門檻，避免牌較窄的那班先回到線上。
+    const near = (tagW(tr, true) + tagW(info.other, true)) / 2;
     // 讓位的那班在對方離開之前不可回到軌道線(症狀:兩顆牌糾纏著一起移動)。
     // 原本 w=(near−距離)/near 綁**當下距離**線性漸變:通過的車走多遠、讓位的就回來多少,
     // 兩顆牌保持等距一起移動＝看起來像在爭位(實測 3138 讓 198:通過的車才走 4px,
@@ -16670,7 +17233,9 @@ function blockSideShift(tr, pos, cp, big) {
       const nx = -ty / L, ny = tx / L;
       // 各偏「標記在這個方向上的半徑」＋半條縫。固定 px 不行:軌道垂直時法線是水平的,要讓開的是
       // 牌寬(32px);9px 只夠讓開牌高,實測垂直軌道那半永遠還是疊在一起(潮州站 3138/198)。
-      const a = w * info.s * ((Math.abs(nx) * near + Math.abs(ny) * BLOCK_TAG_H) / 2 + BLOCK_SIDE_GAP / 2);
+      // 既有並排狀態的寬度包含終點。配對和進出時間仍由原車號決定。
+      const width = (tagW(tr) + tagW(info.other)) / 2;
+      const a = w * info.s * ((Math.abs(nx) * width + Math.abs(ny) * BLOCK_TAG_H) / 2 + BLOCK_SIDE_GAP / 2);
       ax = nx * a; ay = ny * a;
     }
   }
@@ -16690,10 +17255,10 @@ function drawDirArrow(cp, tr, color, sh) { // 台鐵/高鐵:箭頭從實際車�
   if (ang === undefined) return;
   drawArrowAt(cp, ang, color, tagW(tr) / 2 + 1, 8);
 }
-function drawFreqDirArrow(cp, ln, carrier, pB) { // 捷運/輕軌:牌=線路縮寫(CJK 全形 10px/字),半寬 5/字+6
+function drawFreqDirArrow(cp, ln, carrier, pB, halfW, halfH = 8) {
   const ang = dirAngOf(carrier, cp, pB ? M.toScreen([pB.lat, pB.lon]) : null);
   if (ang === undefined) return;
-  drawArrowAt(cp, ang, ln.color, String(ln.abbr).length * 5 + 6, 8);
+  drawArrowAt(cp, ang, ln.color, halfW ?? (String(ln.abbr).length * 5 + 6), halfH);
 }
 
 // 主題感霓虹光暈:暗色/衛星底圖下,主角列車(台鐵/高鐵)點下墊一層發光光暈,
@@ -16701,7 +17266,7 @@ function drawFreqDirArrow(cp, ln, carrier, pB) { // 捷運/輕軌:牌=線路縮�
 // 車號牌文字與站名標籤不吃到 shadow(否則會糊)。r 依標記大小給:圓點小、車號牌大。
 function trainGlow() { return state.basemap !== 'landscape' && (state.basemap === 'sat' || state.mapDark); }
 function glowUnder(p, color, r) {
-  const opacity = p.detailOpacity ?? 1;
+  const opacity = (p.detailOpacity ?? 1) * (RailMapArt.lowLight() && !p._followFocus ? RailMapArt.underAlpha : 1);
   if (opacity <= 0 || !trainGlow()) return; // 紙底不發光:先判斷再 save,免得每車白付一對 save/restore
   ctx.save(); ctx.globalAlpha = opacity;
   try {
@@ -16792,7 +17357,7 @@ function drawHSRTag(p, label, halo) {
     ctx.closePath();
     ctx.fillStyle = '#fffdf6'; ctx.globalAlpha = opacity * (0.97); ctx.fill(); ctx.globalAlpha = opacity * (1);
     ctx.lineWidth = 2; ctx.strokeStyle = HSR_ORANGE; ctx.stroke();
-    ctx.fillStyle = HSR_ORANGE; ctx.fillText(label, p.x, p.y + 0.5);
+    ctx.fillStyle = RailMapArt.active() ? '#ad420e' : HSR_ORANGE; ctx.fillText(label, p.x, p.y + 0.5);
   } finally { ctx.restore(); }
 }
 function drawHSRDot(p, halo) {
@@ -20490,10 +21055,9 @@ function freqTrainsAt(cp) {
     const dx = h.x - cp.x, dy = h.y - cp.y, d = Math.hypot(dx, dy);
     return h.halfW != null ? Math.abs(dx) <= h.halfW && Math.abs(dy) <= (h.halfH || 8) : d < 18;
   };
-  const officialHere = source.some(hit => hit && hit.vehicleId != null && contains(hit));
-  // 旗標關閉，或這個命中集只有非北捷 legacy 車時，完整保留舊版
-  // 「18px 內只取最近一台」語意；officialroster 不得擴散改動高捷／機捷等系統。
-  if (!OFFICIAL_ROSTER_ENABLED || !officialHere) {
+  // 含終點的整張車牌都能點，包含只有班表的時段。沒點中車牌時仍取 18px 內最近一台。
+  const boxedHere = source.some(h => h && (h.tagLabel || (OFFICIAL_ROSTER_ENABLED && h.vehicleId != null)) && contains(h));
+  if (!boxedHere) {
     let best = null, bd = 18;
     for (const h of source) {
       const d = Math.hypot(h.x - cp.x, h.y - cp.y);
@@ -20509,7 +21073,7 @@ function freqTrainsAt(cp) {
     // 🔴 core／systemId 一定要往外傳:applyFreqFollow 讀 target.core 決定走 Core 還是 legacy 名冊,
     //    漏傳就會拿 Core 的 vehicleId 去查舊名冊,地圖上點任何一台 Core 車都跟不起來。
     if (inside) hits.push({ ln: h.ln, k: h.k, tr: h.tr, core: !!h.core,
-      systemId: h.systemId, vehicleId: h.vehicleId, officialNo: h.officialNo || '', dist: d });
+      systemId: h.systemId, vehicleId: h.vehicleId, tagLabel: h.tagLabel, officialNo: h.officialNo || '', dist: d });
   }
   return hits.sort((a, b) => a.dist - b.dist || String(a.vehicleId || '').localeCompare(String(b.vehicleId || '')) ||
     Number(a.k ?? -1) - Number(b.k ?? -1));
@@ -20531,6 +21095,7 @@ function draw() {
   state._crossHits = [];
   state._sugarHits = [];
   labelBoxes = [];
+  RailMapArt.beginFrame();
   trainPaintQ = null; // 上一幀若中途拋例外,殘留佇列不可帶進這一幀(否則車會被收進去卻沒人畫)
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   if (glTracksActive()) { glTracksSync(); glStationClipSync(); } // GL 軌道:狀態沒變就早退(簽名比對),有變才 setFilter/setPaintProperty
@@ -33159,16 +33724,17 @@ function drawMetroCoreVehicle(ln, item, showTrain, inView, collectHit, nowEpoch)
   cp.detailOpacity = (cp.detailOpacity ?? 1) * (item.displayOpacity ?? 1);
   if (!inView(cp)) return;
   if (window.railIslandIntegration?.hasModel({ln,vehicleId:item.vehicleId,core:true})) return;
-  const label = item.publicLabel || ln.abbr;
-  if (trtcOfficialSameTarget(state.freqFollow, { ln, vehicleId: item.vehicleId })) drawFreqRing(cp, ln.color);
-  if (showTrain && inView(cp)) drawTag(cp, label, ln.color, textColorFor(ln.color));
-  else drawDot(cp, ln.color);
+  const hit = { x: cp.x, y: cp.y, ln, core: true, systemId: item.systemId, vehicleId: item.vehicleId, halfW: 6, halfH: 8 };
+  if (trtcOfficialSameTarget(state.freqFollow, hit)) drawFreqRing(cp, ln.color);
+  if (showTrain) {
+    const direction = item.train.direction === 2 ? 1 : item.train.direction === 1 ? -1 : null;
+    drawMetroNumberTag(cp, hit, item.publicLabel || ln.abbr, item.train.destinationStationIndex, direction);
+  } else drawDot(cp, ln.color);
   if (state.dirArrow && showTrain && inView(cp)) {
     const previous = metroCorePositionAt(ln, item.train, nowEpoch - DIR_DT_SEC);
-    drawFreqDirArrow(cp, ln, item.train, previous);
+    drawFreqDirArrow(cp, ln, item.train, previous, hit.tagLabel ? hit.halfW : undefined);
   }
-  if (collectHit && inView(cp)) state._freqHits.push({ x: cp.x, y: cp.y, ln, core: true,
-    systemId: item.systemId, vehicleId: item.vehicleId, halfW: showTrain ? Math.max(6, trtcOfficialTagHalfWidth(label)) : 6, halfH: 8 });
+  if (collectHit) state._freqHits.push(hit);
 }
 // ── Core snapshot 的三道前端退回閘門(每收到一份新 snapshot 跑一次) ──────────
 // 模組級的相對基線與防抖計數器,鍵用穩定的 `systemId:lineId`(跨 rebuildFreqLines 存活)。
@@ -39274,10 +39840,7 @@ function refreshTrtcOfficialBoardCountdown(nowMs = Date.now()) {
 // 高雄輕軌兩向都以籬仔內為終點，終點名不能當方向鍵。方向取本站→下一站，
 // 包含 0→37／37→0 接縫；途經提示只從本趟剩餘停靠站選，不越過終點指向下一圈。
 function klrtBoardRoute(ln, trip, i) {
-  if (ln._sys !== 'krtc' || ln.id !== 'C' || !ln.loop || i < 0 || i + 2 >= trip.length) return null;
-  const count = ln.stations.length;
-  const delta = (trip[i + 2] - trip[i] + count) % count;
-  const direction = delta === 1 ? 1 : delta === count - 1 ? -1 : 0;
+  const direction = klrtTripDirection(ln, trip, i);
   if (!direction) return null;
   const nextName = ln.stations[trip[i + 2]].name;
   const destName = ln.stations[trip[trip.length - 2]].name;
@@ -39288,6 +39851,13 @@ function klrtBoardRoute(ln, trip, i) {
     if (landmarks.has(name)) { viaName = name; break; }
   }
   return { direction, nextName, viaName };
+}
+// 班表每一圈的末站相同，以相鄰站序判斷順逆，含末站和首站之間的跨界。
+function klrtTripDirection(ln, trip, i = 0) {
+  if (ln._sys !== 'krtc' || ln.id !== 'C' || !ln.loop || i < 0 || i + 2 >= trip.length) return null;
+  const count = ln.stations.length;
+  const delta = (trip[i + 2] - trip[i] + count) % count;
+  return delta === 1 ? 1 : delta === count - 1 ? -1 : 0;
 }
 // opts.compact(查詢答案區):不碰 el、只回傳 body 字串,每個方向／目的地組只留第一列。三條路徑都要吃到(spec §4.3)。
 function renderFreqBoard(el, st, lines, isDeco, opts) {
@@ -40655,6 +41225,7 @@ function glLandInstall() {
     raw.setPaintProperty('background', 'background-color', '#86babd');
     if (raw.getLayer('offline-land-fill')) raw.setPaintProperty('offline-land-fill', 'fill-color', '#ece3cd');
   }
+  RailMapArt.sync(raw);
   installBuilding3d();
   syncLandscapeWeb();
 }
@@ -40700,11 +41271,16 @@ function satGlStyle(hi) {
     sources: {
       sat6: { type: 'raster', tiles, tileSize: 256, minzoom: 6, maxzoom: 6 },
       sat: { type: 'raster', tiles, tileSize: hi ? 128 : 256, maxzoom: 19 },
+      // 依台灣輪廓預繪，陸地與近岸透明。只在衛星底圖讀取。
+      'aerial-sea': { type:'image', url:'assets/aerial-sea.png',
+        coordinates:[[119.32,25.70],[122.57,25.70],[122.57,21.5],[119.32,21.5]] },
     },
     layers: [
       { id: 'background', type: 'background', paint: { 'background-color': GL_SEA.sat } },
       { id: 'sat6', type: 'raster', source: 'sat6', paint: { 'raster-fade-duration': 0 } },
       { id: 'sat', type: 'raster', source: 'sat', paint: { 'raster-fade-duration': 0 } },
+      { id:'aerial-sea', type:'raster', source:'aerial-sea', paint:{'raster-fade-duration':0,
+        'raster-opacity':['interpolate',['linear'],['zoom'],7.7,0,9,.48,10.5,.83,11.7,.87,12.8,.40,13.6,0]} },
     ],
   };
 }
@@ -43890,8 +44466,11 @@ async function boot() {
     if (spot && !state.followTrain && !state.freqFollow && !state.ambient && !state.autoTour) framePhotoSpot(spot);
   });
   // ── 點擊歧義小選單:列車停靠中壓住車站時,點下去彈兩列(跟隨列車/車站看板)讓使用者選。
-  // 只在「車與站到點擊處的距離差 <TAP_AMBIG_PX」的分不出來場景出現;點得明顯偏向一方維持直接執行,平常手感不變。
   const TAP_AMBIG_PX = 8;
+  // 目的地長牌可能蓋到離車心很遠的站點。點在牌內且更靠近車站時，兩者都要能選。
+  function trainStationOverlap(hits, stationDist) {
+    return Math.abs(hits[0].dist - stationDist) < TAP_AMBIG_PX || hits.some(h => (h.tagLabel || h.boxed) && h.dist > stationDist);
+  }
   function closeTapPick() {
     const el = document.getElementById('tapPick');
     if (el.hidden) return;
@@ -43945,13 +44524,13 @@ async function boot() {
     const f = state.freqFollow;
     const same = trtcOfficialSameTarget(f, fh);
     const sysId = freqSysIdOf(fh.ln);
-    const nm = metroLineFullLabel(fh.ln) || routeName('捷運', sysId);
+    const nm = fh.tagLabel ? routeName(metroBoardGroupLabel(fh.ln), sysId) : metroLineFullLabel(fh.ln) || routeName('捷運', sysId);
     const vehicle = fh.vehicleId != null && state.trtcOfficialRoster && state.trtcOfficialRoster.vehicles.find(v =>
       String(v.vehicleId) === String(fh.vehicleId));
     const no = vehicle && String(vehicle.officialNo || '');
     const direction = vehicle && fh.ln.stations[Number(vehicle.dest)]
       ? t('往 {station}', { station: stationName(fh.ln.stations[Number(vehicle.dest)].name, sysId) }) : '';
-    const detail = [no, direction].filter(Boolean).join('・');
+    const detail = fh.tagLabel || [no, direction].filter(Boolean).join('・');
     const service = nm + (detail ? '・' + detail : '');
     return { icon: '', label: t(same ? '取消跟隨（{service}）' : '跟隨列車（{service}）', { service }),
       run: () => { if (same) clearFreqFollow(); else setFreqFollow(fh); } };
@@ -43973,6 +44552,9 @@ async function boot() {
     if (nc && !nc.hidden) closeNearbyStations();
     const bd = document.getElementById('board');
     if (bd && !bd.hidden) closeBoard();
+  }
+  function stationLabelAt(cp) {
+    return labelBoxes.find(b => (b.opacity ?? 1) > 0 && b.st && cp.x >= b.l && cp.x <= b.r && cp.y >= b.t && cp.y <= b.b);
   }
   function handleMapClick(e) {
     const cp = e.containerPoint || M.toScreen(e.latlng);
@@ -44007,15 +44589,15 @@ async function boot() {
       });
       let stHit = bestSt && bdSt <= stationRadius ? { name: bestSt.name, lat: bestSt.lat, lon: bestSt.lon, sys: 'freq', metroSysId: freqSysIdOf(bestStLine) } : null;
       if (!stHit) {
-        const lbHit = labelBoxes.find(b => (b.opacity ?? 1) > 0 && b.st && cp.x >= b.l && cp.x <= b.r && cp.y >= b.t && cp.y <= b.b);
+        const lbHit = stationLabelAt(cp);
         if (lbHit) { stHit = lbHit.st; bdSt = 0; }
       }
       if (fhs.length > 1) {
         const items = fhs.map(tapPickFreqTrain);
-        if (stHit && Math.abs(fh.dist - bdSt) < TAP_AMBIG_PX) items.push(tapPickStation(stHit));
+        if (stHit && trainStationOverlap(fhs, bdSt)) items.push(tapPickStation(stHit));
         openTapPick(cp, items); return;
       }
-      if (fh && stHit && Math.abs(fh.dist - bdSt) < TAP_AMBIG_PX) { openTapPick(cp, [tapPickFreqTrain(fh), tapPickStation(stHit)]); return; }
+      if (fh && stHit && trainStationOverlap(fhs, bdSt)) { openTapPick(cp, [tapPickFreqTrain(fh), tapPickStation(stHit)]); return; }
       if (fh) {
         const f = state.freqFollow;
         if (trtcOfficialSameTarget(f, fh)) setFollowLock(true); // 同台鐵那條：點正在跟的那台＝鏡頭鎖回去，不取消跟隨
@@ -44056,9 +44638,17 @@ async function boot() {
       });
       if (bestDeco && bdDeco <= stationRadius) stCands.push({ st: { name: bestDeco.name, lat: bestDeco.lat, lon: bestDeco.lon, sys: 'deco', metroSysId: freqSysIdOf(bestDecoLine) }, d: bdDeco });
     }
-    const lbHit = labelBoxes.find(b => (b.opacity ?? 1) > 0 && b.st && cp.x >= b.l && cp.x <= b.r && cp.y >= b.t && cp.y <= b.b);
+    const lbHit = stationLabelAt(cp);
+    if (lbHit?.systemTag) {openBoard(lbHit.st);return;}
+    if (lbHit?.pair) {
+      const [tra, hsr] = lbHit.pair;
+      if (cp.x >= lbHit.badgeX) openBoard(cp.x < lbHit.badgeX+14 ? tra : hsr);
+      else openTapPick(cp, [tapPickStation(tra), tapPickStation(hsr)]);
+      return;
+    }
     if (lbHit && lbHit.st) {
-      stCands.push({ st: lbHit.st, d: 0 });
+      const match=stCands.find(it=>it.st===lbHit.st||(RailMapArt.active()&&it.st.sys===lbHit.st.sys&&it.st.name===lbHit.st.name&&it.st.metroSysId===lbHit.st.metroSysId));
+      if(match)match.d=0;else stCands.push({st:lbHit.st,d:0});
       if (!best || bd > 0) { best = lbHit.st; bd = 0; }
     }
     stCands.sort((a, b) => a.d - b.d);
@@ -44077,10 +44667,10 @@ async function boot() {
     // 站也黏在一起時把疊站列一併併進同一張選單(與下面單台那條、以及捷運那條的處理一致)。
     if (hits.length > 1) {
       const items = hits.map(tapPickSchedTrain);
-      if (best && bd <= stationRadius && Math.abs(hit.dist - bd) < TAP_AMBIG_PX) items.push(...stAmb());
+      if (best && bd <= stationRadius && trainStationOverlap(hits, bd)) items.push(...stAmb());
       openTapPick(cp, items); return;
     }
-    if (hit && best && bd <= stationRadius && Math.abs(hit.dist - bd) < TAP_AMBIG_PX) { openTapPick(cp, [tapPickSchedTrain(hit), ...stAmb()]); return; }
+    if (hit && best && bd <= stationRadius && trainStationOverlap(hits, bd)) { openTapPick(cp, [tapPickSchedTrain(hit), ...stAmb()]); return; }
     if (hit && (bd > stationRadius || hit.dist <= bd)) {
       // 點到「正在跟的那一台」＝把鏡頭鎖回它身上（拖走過就是回置中），不是取消跟隨：跟車時車子就在畫面
       // 正中央，全畫面最容易誤觸的就是它，一點就跳出追蹤讓人莫名其妙。
@@ -44103,11 +44693,11 @@ async function boot() {
       const fhs = freqTrainsAt(cp), fh = fhs[0];
       if (fhs.length > 1) {
         const items = fhs.map(tapPickFreqTrain);
-        if (stCands.length && Math.abs(fh.dist - stCands[0].d) < TAP_AMBIG_PX) items.push(...stAmb());
+        if (stCands.length && trainStationOverlap(fhs, stCands[0].d)) items.push(...stAmb());
         openTapPick(cp, items);
         return;
       }
-      if (fh && stCands.length && Math.abs(fh.dist - stCands[0].d) < TAP_AMBIG_PX) {
+      if (fh && stCands.length && trainStationOverlap(fhs, stCands[0].d)) {
         openTapPick(cp, [tapPickFreqTrain(fh), ...stAmb()]);
         return;
       }
@@ -44154,10 +44744,14 @@ async function boot() {
   }
   M.on('mousemove', e => {
     // 車站與列車都可點；游標使用與點擊相同的車站命中半徑。
-    const c = M.getContainer();
-    if (!M.isOnSurface(e.containerPoint)) { c.style.cursor = ''; return; }
-    if (state.mode !== 'sched') { c.style.cursor = (freqTrainAt(e.containerPoint) || overStation(e.containerPoint)) ? 'pointer' : ''; return; }
-    c.style.cursor = (trainAt(e.containerPoint) || (state.deco && freqTrainAt(e.containerPoint)) || overStation(e.containerPoint)) ? 'pointer' : '';
+    const cp = e.containerPoint, c = M.getContainer();
+    const hit = M.isOnSurface(cp) && (
+      (state.mode !== 'sched' ? freqTrainAt(cp) : trainAt(cp) || (state.deco && freqTrainAt(cp))) ||
+      (RailMapArt.active() && stationLabelAt(cp)) || overStation(cp)
+    );
+    c.style.cursor = state.dropMode ? 'crosshair' : hit ? 'pointer' : '';
+    // MapLibre 的拖曳游標設在內層，單改外框時站牌上仍顯示抓手。
+    M.raw.getCanvas().style.cursor = RailMapArt.active() && !M.raw.isMoving() ? c.style.cursor : '';
   });
   // 跟隨鎖鈕:掛在縮放鈕上方(同角落自動堆疊,免手算碰撞);跟隨中才顯示
   {

@@ -473,6 +473,84 @@ INSERT INTO bounty_claims (id,actor,seg_key,train_kind,dir,kind,slot,points_lock
 }
 
 // ── I 組：GET /api/bounty-me ──────────────────────────────────────────────
+{
+  const { db, DELAY_DB } = openTestDb();
+  const actor = 'device-batches', day = '2026-07-28';
+  const ins = db.prepare("INSERT INTO bounty_samples (id,actor,sys,ln_id,train_no,dir,trip_date,payload,segs,submitted_at,verdict,quality_code,reject_code)" +
+    " VALUES (?,?,?,?,?,0,?,'[]',?,?,?,?,?)");
+  let n = 0;
+  const put = (no, verdict, { sys = 'tra_sched', ln = '山線', date = day, segs = [], quality = null } = {}) =>
+    ins.run('batch-' + ++n, actor, sys, ln, no, date, JSON.stringify(segs), n, verdict, quality, 'doppler_too_clean');
+  const read = async () => body(await _bounty.bountyMe(req('/api/bounty-me?actor=' + actor), ENV(DELAY_DB)));
+  put('2103', 'ok', { date: '2026-07-27' });
+  put('2103', 'ok', { sys: 'thsr_sched', ln: 'THSR' });
+  put('2103', 'ok', { segs: [{ key: 'tra_sched|山線|A|B' }] });
+  put('2103', 'unusable', { ln: '縱貫線北段', quality: 'acc_blocked' });
+  for (let i = 0; i < 65; i++) put('2103', 'pending');
+  const b = await read(), t = b.trips[0];
+  ok('I12a 同日同系統同車次 67 批合為 1 趟，跨系統、跨營運日各為 1 趟，最早一批的採用段仍在',
+    b.trips.length === 3 && t.id === 'tra_sched|2026-07-28|2103' && t.batches === 67 && t.pendingBatches === 65 &&
+    t.verdict === 'pending' && t.basePoints === null && t.rescue === null && b.corrected.adopted === 1, JSON.stringify(t));
+  ok('I12b 兩線三種狀態保留原因、建議與批數，混合狀態不洩漏內部判定',
+    t.mixed && t.details.length === 3 && t.details.some(d => d.verdict === 'pending' && d.batches === 65) &&
+    t.details.some(d => d.lnId === '縱貫線北段' && d.verdict === 'unusable' && d.quality?.how) &&
+    !/reject|doppler_too_clean/.test(JSON.stringify(b)), JSON.stringify(t.details));
+  db.exec("UPDATE bounty_samples SET verdict='ok' WHERE verdict='pending'");
+  const done = await read();
+  ok('I12c 混合判定已結束，同日同車次跨系統帳本無法歸屬時不重複顯示基本點',
+    done.trips[0].id === t.id && done.trips[0].verdict === 'ok' && done.trips[0].pendingBatches === 0 &&
+    done.trips[0].mixed && done.trips[0].basePoints === null && done.trips[1].basePoints === null && done.trips[2].basePoints === 0);
+  for (let i = 0; i < 60; i++) put(String(3000 + i), 'ok');
+  for (let i = 0; i < 65; i++) put('3059', 'ok');
+  const c = await read();
+  ok('I12d 分組後才取最新 60 趟，第 1 趟的 66 批沒有擠掉第 60 趟',
+    c.trips.length === 60 && c.trips[0].trainNo === '3059' && c.trips[0].batches === 66 && c.trips.at(-1).trainNo === '3000');
+  const add = db.prepare('INSERT INTO chip_ledger (id,actor,kind,delta,ref,day,created_at,unit) VALUES (?,?,?,?,?,?,1,?)');
+  const ref = 'former-id|2026-07-28|3059';
+  add.run('old', actor, 'trip', 1, ref, day, 'chip');
+  add.run('extra', actor, 'trip', 3, ref + '|topup|53', day, 'point');
+  add.run('fix', actor, 'adjust', 2, 'rejudge|' + ref, day, 'point');
+  add.run('other', actor, 'adjust', 4, 'plus|' + ref, day, 'point');
+  const credited = await read();
+  ok('I12e 基本點含合併帳號前的籌碼換算、補差額、重判，通行證加成另計', credited.trips[0].basePoints === 55, JSON.stringify(credited.trips[0]));
+  ok('I12f 撞號、待判、已入帳與缺少定位範圍的舊資料不推測原因',
+    [...b.trips, ...done.trips, ...credited.trips].every(x => x.pointReason === null));
+}
+{
+  const actor = 'device-zero-points', day = '2026-07-28';
+  const { db, DELAY_DB } = openTestDb();
+  let i = 0;
+  const put = (no, start, end, m, { v = 'ok', ln = '山線', sim = false, sys = 'tra_sched' } = {}) =>
+    db.prepare('INSERT INTO bounty_samples (id,actor,sys,ln_id,train_no,dir,trip_date,payload,segs,submitted_at,verdict,client,kept_d0,kept_d1)' +
+      " VALUES (?,?,?,?,?,0,?,?,'[]',?,?,?,?,?)")
+      .run('z' + ++i, actor, sys, ln, no, day, JSON.stringify([{ t: start, d: 0 }, { t: end, d: m }]), i, v,
+        JSON.stringify({ simulator: sim }), v === 'ok' ? 0 : null, v === 'ok' ? m : null);
+  put('1', 86200, 250, 1800);  // 跨午夜 450 秒
+  put('2', 200, 800, 999);
+  put('3', 200, 900, 3000, { v: 'unusable' });
+  put('4', 100, 400, 1800);
+  put('4', 500, 850, 2000, { ln: '海線', v: 'unusable' });
+  put('5', 100, 400, 1800, { sim: true });
+  put('6', 100, 400, 1800);
+  put('6', 410, 420, 50, { v: 'suspect' });
+  put('7', 100, 450, 500);
+  put('7', 450, 700, 500, { ln: '海線' });
+  put('8', 100, 150, 50);
+  put('8', 100, 150, 50, { sys: 'thsr_sched' });
+  const read = async () => body(await _bounty.bountyMe(req('/api/bounty-me?actor=' + actor), ENV(DELAY_DB)));
+  const b = await read(), reason = no => b.trips.find(t => t.trainNo === no).pointReason;
+  ok('I13a 跨午夜的整趟 450 秒為時間不足，滿 600 秒但只移動 999 m 為里程不足，沒有採用則另列',
+    reason('1') === 'too_short' && reason('2') === 'too_little_movement' && reason('3') === 'no_adopted', JSON.stringify(b.trips));
+  ok('I13b 時間含不採用的線、里程按採用路線加總，模擬器、混有可疑批次或跨系統撞號不誤判',
+    b.trips.filter(t => Number(t.trainNo) >= 4).every(t => t.pointReason === null));
+  put('9', 100, 400, 1800);
+  for (let j = 0; j < 59; j++) put('A' + j, 100, 400, 1800);
+  put('9', 100, 400, 1800, { sys: 'thsr_sched' });
+  const collision = (await read()).trips;
+  ok('I13c 同日同號另一系統在 60 趟之外，仍然無法把帳本點數歸屬某一趟',
+    collision.length === 60 && collision[0].trainNo === '9' && collision[0].basePoints === null && collision[0].pointReason === null);
+}
+
 // 🔴 actor 字面值已從 brief 原文的 'dev-x'（5 碼）訂正為 'device-x'（8 碼）：與 Task 3／Task 4
 // 同一類、第三次獨立踩到的矛盾——isActorId 的長度下限是 {8,64}，brief 原文的短助記字串短於
 // 下限。已實測 RED 證據（訂正前）：I1 回 400 bad_actor（不是 200），I2 因此崩潰——
@@ -497,10 +575,10 @@ INSERT INTO bounty_claims (id,actor,seg_key,train_kind,dir,kind,slot,points_lock
     b.corrected && b.corrected.segs === 3 && b.corrected.adopted === 2, JSON.stringify(b.corrected));
   ok('I3 suspect 不計入付出（那一筆沒排除作弊，章本來就沒給）',
     b.trips.filter(t => t.verdict === 'suspect').length === 1 && b.corrected.segs === 3, JSON.stringify(b.corrected));
+  const unusable = b.trips.find(t => t.id === 'tra_sched|2026-07-27|313');
   ok('I4 unusable 那筆帶得出「原因＋怎麼改善」的文案',
-    (b.trips.find(t => t.id === 'm2') || {}).quality &&
-    b.trips.find(t => t.id === 'm2').quality.title && b.trips.find(t => t.id === 'm2').quality.how,
-    JSON.stringify((b.trips.find(t => t.id === 'm2') || {}).quality));
+    unusable?.quality?.code === 'acc_blocked' && unusable.quality.title && unusable.quality.how,
+    JSON.stringify(unusable));
   ok('I5 逐線統計（校正者印章是路線專屬的）',
     Array.isArray(b.lines) && b.lines.some(l => l.lnId === '南迴線' && l.segs === 3), JSON.stringify(b.lines));
 

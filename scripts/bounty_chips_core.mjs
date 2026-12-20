@@ -328,10 +328,27 @@ function delayAt(obs, t) {
   for (const o of obs) { if (o.t <= t) v = o; else break; }
   return v && t - v.t <= LATE_OBS_MAX_AGE_SEC ? v.delay : null;
 }
-// 一條線收下的段 segs [{ lo, hi, t0, t1 }]（公尺、秒）在晚的時段裡的比例與誤點分鐘。
-// 段內當成等速：每段里程 ×（那段時間裡「當下官方誤點 ≥ minLateMin」的時間比例），加總 ÷ 各段里程加總 ＝ frac（0～1）。
-// t0＝t1 的段看 t0 那一刻，整段算或整段不算；時刻讀不出來的段不算晚（只會少給）。
-// maxMin：晚的時間裡看到的官方誤點最大值（段開始那一刻的讀數＋段內每一筆讀數，只取 ≥ minLateMin 的）；沒有晚的時間是 0。
+// 段內沿行進方向累計已走到的最遠位置，避免停站飄移、短暫回跳的里程來回重算。
+// 官方讀數若落在兩點中間，只在這兩點間內插。切點循時序傳入，每個 GPS 點最多走訪一次。
+function segmentProgress(s, len, t0, t1) {
+  const pts = s.pts;
+  if (!pts || pts.length < 2) return t => len * (t - t0) / (t1 - t0); // 舊資料只存段的起訖
+  const reverse = pts.at(-1).d < pts[0].d;
+  const at = p => reverse ? s.hi - p.d : p.d - s.lo;
+  const offset = t0 - pts[0].t; // 補傳合起來才認出跨午夜時，整段加一天
+  let k = 0, best = at(pts[0]);
+  return t => {
+    t -= offset;
+    while (k + 1 < pts.length && pts[k + 1].t <= t) best = Math.max(best, at(pts[++k]));
+    if (k + 1 === pts.length) return best;
+    const a = pts[k], b = pts[k + 1];
+    best = Math.max(best, at(a) + (at(b) - at(a)) * (t - a.t) / (b.t - a.t));
+    return Math.min(len, best);
+  };
+}
+// 一條線收下的段 segs [{ lo, hi, t0, t1, pts?, late? }]（公尺、秒）在晚的時段裡的里程比例與誤點分鐘。
+// 晚的里程加總 ÷ 各段里程加總 ＝ frac（0～1）。maxMin 只看有移動的晚點區間。
+// 補傳重算時，前次已判過的段優先用當時留下的誤點里程、分鐘。舊列沒有這兩個數字才用原本的時間比例。
 export function lateShare(segs, obs, minLateMin) {
   const o = (obs || []).map(x => ({ t: Number(x && x.t), delay: Number(x && x.delay) }))
     .filter(x => Number.isFinite(x.t) && Number.isFinite(x.delay)).sort((a, b) => a.t - b.t);
@@ -340,6 +357,10 @@ export function lateShare(segs, obs, minLateMin) {
     const len = Number(s && s.hi) - Number(s && s.lo), t0 = Number(s && s.t0), t1 = Number(s && s.t1);
     if (!(len > 0)) continue;
     all += len;
+    if (s.late && Number.isFinite(s.late.m) && s.late.m >= 0 && Number.isFinite(s.late.maxMin)) {
+      if (s.late.m > 0 && s.late.maxMin >= minLateMin) { late += Math.min(len, s.late.m); maxMin = Math.max(maxMin, s.late.maxMin); }
+      continue;
+    }
     if (!Number.isFinite(t0) || !Number.isFinite(t1) || t1 < t0) continue;
     const isLate = d => d !== null && d >= minLateMin;
     if (t1 === t0) {
@@ -347,16 +368,19 @@ export function lateShare(segs, obs, minLateMin) {
       if (isLate(d)) { late += len; maxMin = Math.max(maxMin, d); }
       continue;
     }
-    // 這一段裡當下誤點可能改變的時刻：段開始、段內每一筆讀數、段結束；相鄰兩刻之間的誤點是前一刻的讀數。
-    const cuts = [t0, ...o.filter(x => x.t > t0 && x.t < t1).map(x => x.t), t1];
-    let lateSec = 0;
-    for (let i = 0; i + 1 < cuts.length; i++) {
-      const d = delayAt(o, cuts[i]);
-      if (isLate(d)) { lateSec += cuts[i + 1] - cuts[i]; maxMin = Math.max(maxMin, d); }
+    const progress = segmentProgress(s, len, t0, t1);
+    let m = 0;
+    for (let i = 0; i < o.length; i++) {
+      const start = Math.max(t0, o[i].t);
+      const end = Math.min(t1, o[i + 1]?.t ?? t1, o[i].t + LATE_OBS_MAX_AGE_SEC);
+      if (end <= start) continue;
+      const before = progress(start);
+      const moved = progress(end) - before;
+      if (moved > 0 && isLate(o[i].delay)) { m += moved; maxMin = Math.max(maxMin, o[i].delay); }
     }
-    late += len * lateSec / (t1 - t0);
+    late += m;
   }
-  return { frac: all > 0 ? Math.min(1, late / all) : 0, maxMin };
+  return { frac: all > 0 ? Math.min(1, late / all) : 0, maxMin, lateM: Math.min(late, all), allM: all };
 }
 // 誤點車加成點數（還沒套每日上限）＝(multiplier − 1) × 晚的那部分照 tripPoints 同一套倍率（偏遠、期間活動）算的點數，
 // 晚的那部分不超過整趟 raw（所以加成不超過 (multiplier − 1) × raw）。lines＝[{ key, lateM }]，lateM＝那條線晚的那部分里程（公尺）。

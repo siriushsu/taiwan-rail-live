@@ -155,6 +155,16 @@ await attempt('P2', async () => {
   ok('P2f 時刻相同（t0＝t1）的段看那一刻：前一段晚、後一段不晚 → frac 0.5', Math.abs(r6.frac - 0.5) < 1e-9 && r6.maxMin === 6, J(r6));
   const r7 = share([seg], [], 5);
   ok('P2g 沒有任何讀數：frac 0', r7.frac === 0 && r7.maxMin === 0, J(r7));
+  for (const reverse of [false, true]) {
+    // 先走 1 km、停 1 分鐘（含一次回跳）、再走 1 km。誤點讀數從第一段走到一半開始，停車時才達 18 分。
+    const pts = [0, 1000, 980, 1000, 2000].map((d, i) => ({ t: 1000 + i * 30, d: reverse ? 2000 - d : d }));
+    const r = share([{ lo: 0, hi: 2000, t0: 1000, t1: 1120, pts }],
+      [{ t: 1015, delay: 5 }, { t: 1030, delay: 18 }, { t: 1090, delay: 4 }], 5);
+    ok(`P2h ${reverse ? '遞減' : '遞增'} 兩點間內插，停車時回跳不重算里程、最高分鐘不灌水`,
+      r.lateM === 500 && r.frac === 0.25 && r.maxMin === 5, J(r));
+  }
+  const expiring = share([seg], [{ t: 1500 - 3 * 3600, delay: 6 }], 5);
+  ok('P2i 三小時舊讀數在段中失效，之後的里程不算', expiring.frac === 0.5, J(expiring));
 });
 await attempt('P3', async () => {
   const pts = fn('lateBonusPoints'), rule = { sys: 'tra_sched', minLateMin: 5, minLateM: 1000, multiplier: 2 };
@@ -260,6 +270,26 @@ await attempt('W6', async () => {
   ok('W6b 已有 490 點：錄程先拿剩下的 10、加成 0（沒有加成列）；救援章照記（late＝6）',
     sum(trips(w2.db, U2).filter(r => r.ref.endsWith('|106'))) === 10 && lates(w2.db, U2).length === 0 && sum(rows(w2.db, U2)) === 500 &&
     rideLate(w2.db, U2, '106') === 6, J({ l: rows(w2.db, U2), late: rideLate(w2.db, U2, '106') }));
+  const { json } = await w2.bme(U2);
+  ok('W6c 已領滿，bounty-me 仍可看到救援章，基本點是實領的 10 點，加成紀錄空白',
+    json.trips[0].rescue && json.trips[0].basePoints === 10 && json.lateBonus.length === 0, J(json.trips[0]));
+});
+await attempt('W6d', async () => {
+  const actor = 'uid-late-cap', w = world({ seed: account(actor) });
+  const add = w.db.prepare("INSERT INTO chip_ledger (id,actor,kind,delta,ref,day,created_at,unit) VALUES (?,?,?,?,?,?,?,'point')");
+  add.run('base', actor, 'trip', 480, `${actor}|${D28}|X1`, D28, 1);
+  add.run('late', actor, 'adjust', 20, `late|${actor}|${D28}|X1|20`, D28, 2);
+  putTrain(w.db, { actor, trainNo: '106' });
+  putObs(w.db, '106', [{ sta: '1000', sec: T0 - 600, delay: 6 }]);
+  putTrain(w.db, { actor, trainNo: '107', sec: 350 });
+  await w.cron();
+  const b = (await w.bme(actor)).json, full = b.trips.find(t => t.trainNo === '106'), short = b.trips.find(t => t.trainNo === '107');
+  ok('W6d 基本點加誤點加成已滿 500，合格趟為額滿、救援照記，時間不足的另一趟不能誤稱額滿',
+    full.basePoints === 0 && full.rescue === true && full.pointReason === 'daily_cap' && short.pointReason === 'too_short', J(b.trips));
+  w.db.prepare("UPDATE chip_ledger SET created_at=? WHERE id='late'").run(NOW_MS + 1000);
+  add.run('plus', actor, 'adjust', 20, `plus|${actor}|${D28}|X1`, D28, 1);
+  const changed = (await w.bme(actor)).json.trips.find(t => t.trainNo === '106');
+  ok('W6e 其他趟之後才入帳的加成與通行證加成不構成當時額滿的證據', changed.pointReason === null, J(changed));
 });
 await attempt('W7', async () => {
   const U = 'uid-late-w7';
@@ -329,6 +359,63 @@ await attempt('W10', async () => {
     sum(trips(w.db, U)) === 13 && l.length === 1 && l[0].delta === 7 && rideLate(w.db, U, '110') === 8, J({ l, late: rideLate(w.db, U, '110') }));
 });
 
+// 前 520 秒加速、行駛、減速共 10 km，最後 200 秒停住。前兩點過濾後基本點 9。
+// 停車時才晚，時間比例法會多算 2 km。再補傳一批停車點也不能在重算時冒出這 2 km。
+for (const dir of [0, 1]) for (const parked of [true, false]) await attempt('W11', async () => {
+  const actor = 'uid-late-stop', no = '121', w = world({ seed: account(actor) });
+  let d = dir ? 20000 : 0;
+  const pts = Array.from({ length: 721 }, (_, i) => {
+    const v = Math.max(0, Math.min(20, i, 520 - i));
+    d += dir ? -v : v;
+    return { d, t: T0 + i, v: Math.max(0, v + Math.sin(i / 7) * 0.6), acc: 8 };
+  });
+  const put = (part, k) => w.db.prepare("INSERT INTO bounty_samples (id,actor,sys,ln_id,train_no,dir,trip_date,payload,segs,submitted_at,verdict,client)" +
+    " VALUES (?,?,'tra_sched','山線',?,?,?,?,NULL,?,'pending',?)").run('p' + k, actor, no, dir, D28, J(part), NOW_MS - 3600e3 + k, J(APP));
+  chunk(pts, 60).forEach(put);
+  putObs(w.db, no, [{ sta: '1000', sec: T0 - 60, delay: parked ? 4 : 5 }, { sta: '1010', sec: T0 + 520, delay: parked ? 5 : 4 }]);
+  await w.cron();
+  const correct = () => sum(trips(w.db, actor)) === 9 && sum(lates(w.db, actor)) === (parked ? 0 : 9) && rideLate(w.db, actor, no) === (parked ? 0 : 5);
+  const before = correct();
+  put([{ ...pts.at(-1), t: T0 + 730 }], 99);
+  const result = await w.cron();
+  ok(`W11 ${dir ? '遞減' : '遞增'} 僅${parked ? '停車' : '行駛'}時晚，前後兩次判定都加 ${parked ? 0 : 9} 點`,
+    before && result.trains === 1 && correct(), J({ before, result, rows: rows(w.db, actor) }));
+});
+await attempt('W12', async () => {
+  const actor = 'uid-late-old-db', w = world({ seed: account(actor) });
+  w.db.exec('ALTER TABLE bounty_samples DROP COLUMN kept_late_min; ALTER TABLE bounty_samples DROP COLUMN kept_late_m;');
+  putTrain(w.db, { actor, trainNo: '122' });
+  putObs(w.db, '122', [{ sta: '1000', sec: T0 - 60, delay: 6 }]);
+  await w.cron();
+  ok('W12 尚未遷移的舊庫仍可判定及入帳', sum(trips(w.db, actor)) === 13 && sum(lates(w.db, actor)) === 13);
+});
+await attempt('W13', async () => {
+  const actor = 'uid-late-limit', w = world({ seed: account(actor) });
+  for (const no of ['130', '131']) {
+    putTrain(w.db, { actor, trainNo: no });
+    putObs(w.db, no, [{ sta: '1000', sec: T0 + (no === '130' ? 650 : 651), delay: 5 }]);
+  }
+  await w.cron();
+  ok('W13 誤點五分的里程剛好 1000 m 加 1 點並算救援，980 m 不加也不蓋章',
+    sum(lates(w.db, actor)) === 1 && rideLate(w.db, actor, '130') === 5 && rideLate(w.db, actor, '131') === 0, J(lates(w.db, actor)));
+});
+
+await attempt('W14', async () => {
+  const actor = 'uid-late-parts', trainNo = '132', w = world({ seed: account(actor) });
+  putTrain(w.db, { actor, trainNo, sec: 350 });
+  putObs(w.db, trainNo, [{ sta: '1000', sec: T0 - 60, delay: 7 }, { sta: '1010', sec: T0 + 350, delay: 4 }]);
+  await w.cron();
+  const first = (await w.bme(actor)).json.trips[0];
+  putTrain(w.db, { actor, trainNo, lnId: '南迴線', sec: 350, t0: T0 + 351 });
+  const partial = (await w.bme(actor)).json.trips[0];
+  await w.cron();
+  const final = (await w.bme(actor)).json, t = final.trips[0];
+  ok('W14 遲傳跨線後依序顯示時間不足、待判、入帳，保留前半 6.96 km 的誤點加成及救援',
+    first.basePoints === 0 && first.pointReason === 'too_short' && partial.basePoints === null && partial.pointReason === null &&
+    partial.mixed && partial.pendingBatches > 0 && final.trips.length === 1 && t.basePoints === 20 && t.pointReason === null &&
+    t.rescue && final.lateBonus[0]?.points === 6 && final.lateBonus[0]?.late === 7, J({ first, partial, final }));
+});
+
 // ═══ S：救援章計數與領獎 ═══════════════════════════════════════════════════════
 await attempt('S1', async () => {
   const U = 'uid-late-s1';
@@ -392,6 +479,8 @@ await attempt('A1', async () => {
     s.status === 200 && s.json.earned.trip === 67 && s.json.lateBonus === 27 && s.json.trips === 2 && s.json.earned.other === 0, J(s));
   const b = await w.bme(U);
   const lb = (b.json && b.json.lateBonus) || [];
+  ok('A1d bounty-me 每趟一筆基本點與救援狀態，與誤點加成分開',
+    b.json.trips.length === 2 && b.json.trips.every(t => t.rescue && t.basePoints === (t.trainNo === '201' ? 13 : 27)), J(b.json.trips));
   ok('A1c bounty-me 的 lateBonus：兩班 [{ tripDate, trainNo, points, late }]：201 → 13 點晚 6 分、202 → 14 點晚 12 分',
     b.status === 200 && lb.length === 2 &&
     J(lb.slice().sort((x, y) => x.trainNo.localeCompare(y.trainNo))) === J([{ tripDate: D28, trainNo: '201', points: 13, late: 6 }, { tripDate: D28, trainNo: '202', points: 14, late: 12 }]),

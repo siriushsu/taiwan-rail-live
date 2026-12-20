@@ -36,6 +36,9 @@
 | `0028_station_events_last.sql` | ✅ **權威** | 台鐵逐站觀測 `tra_station_events` 補 `delay_last`／`obs_last`（同一個鍵最後一次看到的誤點與觀測時刻）。原本同鍵只留首見的 `delay` 和只升不降的 `delay_max`，誤點後來變小或變大都留不住，當天算的準點率跟隔天彙整的 `tra_delay_daily` 對不上（見檔頭）。舊列兩欄是 NULL，讀的人用 `COALESCE`。只有兩句 `ALTER`。**所有環境都要跑。** 🔴 先套 schema、再部署用到它的 Worker：沒套時逐站歷程整批寫不進去（錯誤被吞掉）。正式庫用 `--command` 逐句送。**2026-12-01 01:08 已套到正式庫**（兩句逐句送，`pragma_table_info` 確認 9 欄、`verify_remote_schema.mjs` 通過）；Worker 還沒出。 |
 | `0031_tra_crowd.sql` | ✅ **權威** | 乘客回報誤點車位置（`/api/tra-crowd`、`/api/crowd-event`）：`tra_crowd_live`（每「營運日×車次×乘客」只留最新一點，乘客只存 actor＋日期的 SHA-256 前 16 字，回應不帶）、`tra_crowd_watch`（每分鐘每班車有幾個人在看）、`crowd_event_daily`（回報提示的日計數，不記身分）。三張都是隔天由每分鐘 cron 在台北 04 點後清掉。只有 `CREATE … IF NOT EXISTS`，重跑無害。**部署新版 Worker 前先套用**；沒套時 `/api/tra-crowd` 回 503、`/api/crowd-event` 回 503，`/api/bounty-submit` 照常收件（即時表寫入失敗只印錯，不影響錄程與判定）。 |
 | `0032_ride_log_late.sql` | ✅ **權威** | 誤點救援章（乘客回報第 4 包，契約第 10 節）：`ride_log` 加 `late`（判定時這一趟是誤點車就記看到的官方誤點最大值，分；不是 0）。判定 cron 寫、`chips-me` 的 `stamps` 讀（`chips.stamps.late`）、`bounty-me` 的 `lateBonus` 讀。只有一句 `ALTER`。**所有環境都要跑。** 🔴 先套 schema、再部署用到它的 Worker：沒套時判定寫搭乘紀錄那一句失敗（只印錯，點數與加成照入、那幾晚沒有章）、錢包 503。正式庫用 `--command` 送那一句 `ALTER`。 |
+| `0033_bounty_kept_late_m.sql` | 權威 | 在 `bounty_samples` 記錄每段符合誤點條件的實際移動距離（公尺），供隔天補傳合併時重算。 |
+| `0034_bounty_kept_late_min.sql` | 權威 | 在同一張表保留該段移動時的最高誤點分鐘。部署前依序確認兩欄，缺哪一欄才套對應的檔案。兩欄齊備才啟用，舊列保留 NULL。 |
+| `0035_bounty_notify.sql` | 權威 | 錄程判定通知獨立訂閱與當日發送去重。`bounty_samples` 補判定時間索引供分批查詢，不需改動原有判定資料。部署前先套完整檔案。 |
 
 0014–0016 各有兩支同號的檔（路段懸賞 v2 與軌道邊卡片／AI 營運整理在兩條分支上同時開號）。兩組碰的表互不重疊，
 這裡沒有 migration 追蹤表，套用一律照檔名逐支執行，所以同號不影響套用；路段懸賞那幾支彼此要照 0014 → 0015 → 0016 → 0017 的順序（0017 只有一個號）。

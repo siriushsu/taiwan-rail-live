@@ -392,14 +392,14 @@ try {
       const originalDraw = drawMetroCoreVehicle, originalText = ctx.fillText;
       // 只觀察原繪圖實際送出的 alpha；所有原繪圖 API 及命中建立邏輯照常執行。
       drawMetroCoreVehicle = function (line, item, ...args) {
-        window.__terminalTestDrawing = item;
+        window.__terminalTestDrawing = { item, label: item.publicLabel + ' ' + line.stations[item.train.destinationStationIndex].name[0] };
         try { return originalDraw.call(this, line, item, ...args); }
         finally { window.__terminalTestDrawing = null; }
       };
       ctx.fillText = function (...args) {
-        const item = window.__terminalTestDrawing;
-        if (item && String(args[0]) === item.publicLabel) window.__terminalTestPaint.push({
-          vehicleId: item.vehicleId, alpha: this.globalAlpha, text: String(args[0]) });
+        const record = window.__terminalTestDrawing;
+        if (record && String(args[0]) === record.label) window.__terminalTestPaint.push({
+          vehicleId: record.item.vehicleId, alpha: this.globalAlpha, text: String(args[0]) });
         return originalText.apply(this, args);
       };
     });

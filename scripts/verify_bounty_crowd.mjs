@@ -127,6 +127,10 @@ for (const F of [UP, DN]) {
   b.sys = 'thsr_sched'; b.lnId = Object.keys(UNITS.lines).find(k => k.startsWith('thsr_sched|')).split('|')[1];
   await post(ENV(DELAY_DB), b);
   ok('A10 高鐵的錄程 → 不寫（只做台鐵）', liveRows(db).length === 0);
+  const sim = batch(UP, { actor: 'dev-crowd-sim', tEnd, dEnd: m0.d });
+  sim.client = { ...APP, simulator: true };
+  const ack = await post(ENV(DELAY_DB), sim);
+  ok('A10b 模擬器仍有收件回條，沒有寫入即時表', ack.json?.accepted === 12 && liveRows(db).length === 0);
   // 停住：兩批都在 50 m 內，still_at 沿用第一批的起點
   await post(ENV(DELAY_DB), batch(UP, { actor: 'dev-crowd-still', tEnd, dEnd: m0.d, still: true }));
   setNow(tEnd + 90);
@@ -139,6 +143,39 @@ for (const F of [UP, DN]) {
 // 每一個情境一個乾淨的庫。官方替身的 at 一律「現在 − 20 秒」（新鮮）；outage＝at 是 30 分鐘前。
 function official(F, delayMin, { staName, status = 2, outage = false } = {}) {
   return { at: twIso(NOW_MS - (outage ? 1800e3 : 20e3)), trains: [{ no: F.no, delay: delayMin, sta: idOf(staName || F.a.name), status }] };
+}
+// 直通車舊線仍有乘客在 10 秒前回報進站。新線兩人在發車後 65、95 秒回報。
+// 三人都通過時刻表與誤點檢查，但只有新線兩人可以合成，不能沿用舊線里程方向或站表。
+for (const [prev, junction, next, oldLine, newLine] of [
+  ['猴硐', '三貂嶺', '大華', '宜蘭線', 'PINGXI'], ['大華', '三貂嶺', '猴硐', 'PINGXI', '宜蘭線'],
+  ['追分', '成功', '新烏日', 'chengzhui', '山線'], ['新烏日', '成功', '追分', '山線', 'chengzhui'],
+]) {
+  const miles = ln => new Map(UNITS.lines['tra_sched|' + ln].stations.map(s => [norm(s.name), s.d * 1000]));
+  const m1 = miles(oldLine), m2 = miles(newLine);
+  let fixture;
+  for (const i of S.dates[DAY]) {
+    const tr = S.trains[i], st = tr[2].map(x => ({ name: norm(S.stations[x[0]][0]), arr: x[1], dep: x[1] + x[2] }));
+    const k = st.findIndex((s, j) => s.name === junction && st[j - 1]?.name === prev && st[j + 1]?.name === next);
+    if (k > 0 && st[k].dep - st[k].arr < 180 && st[k + 1].arr - st[k].dep > 95) {
+      fixture = { no: String(tr[0]), a: st[k - 1], b: st[k], c: st[k + 1] };
+      break;
+    }
+  }
+  if (!fixture) throw new Error(`找不到 ${prev}→${junction}→${next} 的直通車`);
+  const { no, a, b, c } = fixture, { DELAY_DB, db } = openTestDb();
+  const v1 = (m1.get(junction) - m1.get(prev)) / (b.arr - a.dep), v2 = (m2.get(next) - m2.get(junction)) / (c.arr - b.dep);
+  const end = m2.get(junction) + v2 * 95;
+  const samples = [[oldLine, b.arr - 10, m1.get(junction) - 10 * v1, v1],
+    [newLine, b.dep + 65, m2.get(junction) + 65 * v2, v2], [newLine, b.dep + 95, end, v2]];
+  for (const [i, [ln, t, dEnd, v]] of samples.entries()) {
+    setNow(t + 360 + 5);
+    await post(ENV(DELAY_DB), batch({ no, sgn: Math.sign(v) }, { actor: 'dev-junction-' + i, ln, tEnd: t + 360, dEnd, v: Math.abs(v) }));
+  }
+  LIVE = official(fixture, 6, { staName: junction });
+  const { json } = await crowd(ENV(DELAY_DB)), tr = json.trains.find(x => x.no === no);
+  ok(`B0a ${no} ${oldLine}→${newLine} 僅合成新線兩人，里程與下一站一致`,
+    liveRows(db).length === 3 && tr?.n === 2 && tr.ln === newLine && Math.abs(tr.d - end) < 0.2 &&
+    json.lines[newLine]?.some(([name, d]) => name === next && Math.abs(d - m2.get(next)) < 0.2), JSON.stringify({ tr, end }));
 }
 // B0 列表那一句的查詢計畫：沒有統計、一整天 3000 列 ANALYZE 實算之後，都走 idx_crowd_live_t（不掃全表）
 {
@@ -306,18 +343,25 @@ for (const F of [UP, DN]) {
     const r = await crowd(ENV(DELAY_DB));
     ok('B14 站上停住 >2 分、官方已在後面的站 → 不列、bad=alighted', !r.json.trains.length && liveRows(db)[0].bad === 'alighted', JSON.stringify(liveRows(db)[0]));
   }
-  // B15 兩位乘客：取最新一點，另一位 90 秒內的點用 v×Δt 推過去取中位數；n=2
+  // B15 同線四位回報，兩位可合成。取最新一點，另一位用 v×Δt 推過去取中位數。
   {
-    const { DELAY_DB } = openTestDb();
+    const { db, DELAY_DB } = openTestDb();
     const t1 = Math.round(m0.tau + 300);
     setNow(t1 + 40);
     await post(ENV(DELAY_DB), batch(F, { actor: 'dev-crowd-p1', tEnd: t1, dEnd: m0.d }));
     await post(ENV(DELAY_DB), batch(F, { actor: 'dev-crowd-p2', tEnd: t1 - 20, dEnd: m0.d - F.sgn * 200, v: 15 }));
+    await post(ENV(DELAY_DB), batch(F, { actor: 'dev-crowd-p3', tEnd: t1 - 91, dEnd: m0.d, v: 15 }));
+    const fourth = batch(F, { actor: 'dev-crowd-p4', tEnd: t1 - 11, dEnd: m0.d });
+    for (const p of fourth.samples) delete p.v;
+    await post(ENV(DELAY_DB), fourth);
     LIVE = official(F, 5);
     const r = await crowd(ENV(DELAY_DB));
     const tr = r.json.trains.find(x => x.no === F.no);
     // p2 推到 t1：d − 200 + 15×20 = d + 100；中位數＝(d, d+100) 的平均＝d+50
-    ok('B15 兩位乘客 → n=2、d＝推到同一時刻後的中位數', tr && tr.n === 2 && tr.t === BASE + t1 && Math.abs(tr.d - (m0.d + F.sgn * 50)) < 0.2, tr && JSON.stringify(tr));
+    const four = liveRows(db);
+    ok('B15 同線排除超過 90 秒與缺速超過 10 秒的點，n=2、d＝推到同一時刻後的中位數',
+      four.length === 4 && four.every(x => !x.bad) && four.some(x => x.v == null) &&
+      tr && tr.n === 2 && tr.t === BASE + t1 && Math.abs(tr.d - (m0.d + F.sgn * 50)) < 0.2, JSON.stringify({ tr, four }));
   }
   // B16 最新點超過 300 秒 → 不列
   {
@@ -338,9 +382,10 @@ for (const F of [UP, DN]) {
     await post(ENV(DELAY_DB), batch(F, { actor: 'dev-crowd-b17', tEnd: t1, dEnd: m0.d }));
     const nowSec = Math.floor(NOW_MS / 1000);
     db.exec(`INSERT INTO tra_wait_bindings (token,station,train_no,sched_sec,end_at,fail_streak,bound_at,expire_at) VALUES
-      ('tk1','x','${F.no}',${nowSec + 600},${nowSec + 900},0,${nowSec},${nowSec + 1200}),
+      ('tk1','台北','${F.no}',${nowSec + 600},${nowSec + 900},0,${nowSec},${nowSec + 1200}),
+      ('tk1b','臺北','${F.no}',${nowSec + 600},${nowSec + 900},0,${nowSec},${nowSec + 1200}),
       ('tk2','x','${F.no}',${nowSec + 600},${nowSec + 900},0,${nowSec},${nowSec + 1200}),
-      ('tk3','x','${F.no}',${nowSec - 900},${nowSec - 60},0,${nowSec - 2000},${nowSec + 240}),
+      ('tk3','y','${F.no}',${nowSec - 900},${nowSec - 60},0,${nowSec - 2000},${nowSec + 240}),
       ('tk4','x','9999',${nowSec + 600},${nowSec + 900},0,${nowSec},${nowSec + 1200})`);
     LIVE = official(F, 5);
     await crowd(ENV(DELAY_DB), `?watch=${F.no}&wf=1`);
@@ -352,7 +397,7 @@ for (const F of [UP, DN]) {
     ok('B17 watch 只記有回報的車；cnt 3、firsts 1', w.length === 1 && w[0].train_no === F.no && w[0].c === 3 && w[0].f === 1, JSON.stringify(w));
     const r = await crowd(ENV(DELAY_DB));
     const tr = r.json.trains.find(x => x.no === F.no);
-    ok('B18 回應 watch=3、watchSum=1、waiting=2（過了 end_at 的不算、別班不算）', tr && tr.watch === 3 && tr.watchSum === 1 && tr.waiting === 2, tr && JSON.stringify(tr));
+    ok('B18 回應 watch=3、watchSum=1、waiting=2（三人等兩站，台／臺同站，過期與別班不算）', tr && tr.watch === 3 && tr.watchSum === 1 && tr.waiting === 2, tr && JSON.stringify(tr));
     // 3 分鐘前的桶不算進 watch，但 watchSum 照算
     setNow(t1 + 30 + 240);
     db.prepare('UPDATE tra_crowd_live SET t = t + 240').run();

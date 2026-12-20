@@ -39,9 +39,9 @@ if (MUTATED_HTML === REAL_HTML) throw new Error('P0-1 突變沒有命中——�
 // 突變體 2：把 freqTrainsAt 改回 3dad2e5 的形狀（不往外傳 core／systemId）。
 const MUTATED_HIT_HTML = REAL_HTML
   .replace(`    if (inside) hits.push({ ln: h.ln, k: h.k, tr: h.tr, core: !!h.core,
-      systemId: h.systemId, vehicleId: h.vehicleId, officialNo: h.officialNo || '', dist: d });`,
+      systemId: h.systemId, vehicleId: h.vehicleId, tagLabel: h.tagLabel, officialNo: h.officialNo || '', dist: d });`,
     `    if (inside) hits.push({ ln: h.ln, k: h.k, tr: h.tr, vehicleId: h.vehicleId,
-      officialNo: h.officialNo || '', dist: d }); // MUTATION freqTrainsAt`)
+      tagLabel: h.tagLabel, officialNo: h.officialNo || '', dist: d }); // MUTATION freqTrainsAt`)
   .replace(`    return best ? [{ ln: best.ln, k: best.k, tr: best.tr, core: !!best.core,
       systemId: best.systemId, vehicleId: best.vehicleId, officialNo: best.officialNo || '', dist: bd }] : [];`,
     `    return best ? [{ ln: best.ln, k: best.k, tr: best.tr, dist: bd }] : []; // MUTATION freqTrainsAt`);

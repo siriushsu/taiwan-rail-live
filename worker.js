@@ -1,6 +1,7 @@
 import { withRailWeatherNotice } from './scripts/rail_weather_bulletin.mjs';
 import { railAiScheduled, railAiStatus } from './scripts/rail_ai_status.mjs';
 import { railPushScheduled, railPushRegister, railPushUnregister, railPushDecide } from './scripts/rail_push.mjs';
+import { notifySchema, validNotifyDevice, setNotify, notifyScheduled } from './scripts/bounty_notify.mjs';
 import { tripAsk, tripExplain, tripAskStatus, tripAskScheduled, tripAskPurge, normDevice } from './scripts/trip_ask.mjs';
 import { WEATHER_CRON, weatherScheduled, weatherApi } from './scripts/weather_frames.mjs';
 import traScheduleSupplements from './scripts/tra_schedule_supplements.json' with { type: 'json' };
@@ -37,7 +38,7 @@ import { twDayStr, nextHolidaySpan, weekendBody } from './scripts/weekend_core.m
 import { replayBuildNet, replayDay } from './scripts/delay_replay.mjs';
 import { tripPoints, priceOfNth, canRedeem, taipeiDay, cloudRideCounts, itemPrice, canCollect, stampsOn, stampsView, canClaimSet, STAMP_ID_RE,
   TRAIN_ITEM_ID_RE, saleRule, saleCheck, saleView, passItemRule, PASS_ITEM_ID_RE, wishRule, wishRoundAt, wishTally, WISH_ROUND_ID_RE, WISH_CAND_ID_RE,
-  crowdBoostRule, lateShare, lateBonusPoints } from './scripts/bounty_chips_core.mjs';
+  crowdBoostRule, lateShare, lateBonusPoints, lateStampRule } from './scripts/bounty_chips_core.mjs';
 
 // Cloudflare Worker 入口:靜態資產(assets binding)+ /api/tra-live 台鐵即時動態代理
 // + /api/tra-alert 台鐵營運通阻公告 + /api/thsr-alert 高鐵營運狀態公告(颱風停駛等)
@@ -7453,7 +7454,7 @@ const APP_ORIGINS = new Set(['capacitor://localhost', 'https://localhost']);
 // 不可以改成「全部放行」——擋掉的是「隨手對唯讀端點打 POST」這類探測,而那正是最便宜的防線。
 // ⚠️ 這道門的粒度是「路徑」不是「方法」：列進來等於該路徑的所有非 GET 方法都到得了處理函式。
 // /api/pass-admin 正是需要這樣（POST 匯入、DELETE 清批），它自己在函式內分派方法、未知的回 405。
-const API_POST_ALLOWED = new Set(['/api/account-delete', '/api/bounty-claim', '/api/bounty-submit', '/api/bounty-merge', '/api/garage-redeem', '/api/garage-collect', '/api/stamp-claim', '/api/cloud-ride', '/api/revenuecat-webhook', '/api/la/bind', '/api/la/unbind', '/api/metro-wait/bind', '/api/metro-wait/unbind', '/api/tra-wait/bind', '/api/tra-wait/unbind', '/api/trackside/bind', '/api/trackside/unbind', '/api/pass-claim', '/api/pass-admin', '/api/journey-share', '/api/push/register', '/api/push/unregister', '/api/rail-push/decide', '/api/pass-monthly', '/api/pass-redeem', '/api/wish-vote', '/api/trip-ask', '/api/trip-ask/explain', '/api/crowd-event']);
+const API_POST_ALLOWED = new Set(['/api/account-delete', '/api/bounty-claim', '/api/bounty-submit', '/api/bounty-notify', '/api/bounty-merge', '/api/garage-redeem', '/api/garage-collect', '/api/stamp-claim', '/api/cloud-ride', '/api/revenuecat-webhook', '/api/la/bind', '/api/la/unbind', '/api/metro-wait/bind', '/api/metro-wait/unbind', '/api/tra-wait/bind', '/api/tra-wait/unbind', '/api/trackside/bind', '/api/trackside/unbind', '/api/pass-claim', '/api/pass-admin', '/api/journey-share', '/api/push/register', '/api/push/unregister', '/api/rail-push/decide', '/api/pass-monthly', '/api/pass-redeem', '/api/wish-vote', '/api/trip-ask', '/api/trip-ask/explain', '/api/crowd-event']);
 // /api 端點白名單——只給流量埋點的 blob 用(不是路由閘門,路由在 fetch 裡)。不在名單內一律記成
 // 'other',否則隨便打 /api/<亂數> 就能把 blob 基數炸開。新增端點時要一起加進來。
 const API_ENDPOINTS = new Set([
@@ -7465,7 +7466,7 @@ const API_ENDPOINTS = new Set([
   'trackside/bind', 'trackside/unbind', 'push/register', 'push/unregister', 'rail-push/decide', 'weather',
   'pass-monthly', 'points-summary', 'pass-redeem', 'wish-vote',
   'trip-ask', 'trip-ask/explain', 'trip-ask/status',
-  'tra-crowd', 'crowd-event',
+  'tra-crowd', 'crowd-event', 'bounty-notify',
 ]);
 
 function addAppCors(headers, origin) {
@@ -8234,6 +8235,8 @@ const CROWD_UPSERT =
 // 判法＝這個人這班車還沒有列，而這一批沒有行車速度、人又在車站旁；車卡在站間時才開錄的照寫（那時官方沒有新讀數，乘客位置最有用）。
 // 營運日收「台北今天」與「昨天」：跨午夜的車過了 00:00 營運日還是昨天；昨天的點能過 3 分鐘新鮮度，就一定是還在跑的跨午夜車。
 async function crowdNoteSubmit(env, actor, b, samples, nowMs, units) {
+  // 模擬器的錄程仍供測試判定，但不能改變乘客看到的即時車位。
+  if (b.client?.simulator === true) return 'simulator';
   if (String(b.sys) !== 'tra_sched') return 'sys';
   const today = isoFromDate(new Date(nowMs + 8 * 3600e3)), day = String(b.tripDate);
   if (day !== today && day !== addDays(today, -1)) return 'date';
@@ -8296,7 +8299,7 @@ function crowdStnNameOf(info, id) {
 
 // 一位乘客的最新一點過合理性檢查（純函式，測試直接餵）。
 // row：即時表一列；train：crowdTrainOf 的結果；line：crowdLineOf 的結果；off：官方這班車 {delay 秒, sta 站名, status, atSec} 或 null（TDX 斷線、或官方名單沒有這班）。
-// 回 { ok:true, stopped, sta } ｜ { drop:原因 }（只丟這一點）｜ { bad:原因 }（這位乘客先不用，寫回表；恢復的條件在 crowdBuild）。
+// 回 { ok:true, stopped, sta, sgn } ｜ { drop:原因 }（只丟這一點）｜ { bad:原因 }（這位乘客先不用，寫回表；恢復的條件在 crowdBuild）。
 function crowdJudge(row, train, line, off) {
   if (!train || !line) return { drop: 'route' };
   const st = train.stops, K = [];
@@ -8348,13 +8351,15 @@ function crowdJudge(row, train, line, off) {
       }
     }
   } else if ((S ? loEst : est) > CROWD.LATE_MAX) return { bad: 'late' };
-  return { ok: true, stopped: !!S, sta: S ? st[S.i].name : null };
+  return { ok: true, stopped: !!S, sta: S ? st[S.i].name : null, sgn };
 }
 
 // 同一班多位乘客合成一點（純函式）：取最新的一點；另一位的點在 90 秒內就用 v×Δt（沿這班車的行進方向）推到同一時刻後取中位數。
 // 沒有速度的點只在 10 秒內照原位用。換線中的點（ln 跟最新那一點不同）不合。
-function crowdMerge(pts, sgn) {
-  const last = pts.reduce((a, b) => (b.t > a.t ? b : a));
+function crowdMerge(pts, fallbackSign) {
+  // 跨線時新舊兩線里程方向可能相反，方向與站表都取最新有效點判定時用的那條線。
+  const last = pts.reduce((a, b) => b.t > a.t ? b : a);
+  const sgn = last.sgn ?? fallbackSign;
   const ds = [];
   for (const p of pts) {
     if (p.ln !== last.ln) continue;
@@ -8366,7 +8371,7 @@ function crowdMerge(pts, sgn) {
   }
   ds.sort((a, b) => a - b);
   const n = ds.length, med = n % 2 ? ds[n >> 1] : (ds[n / 2 - 1] + ds[n / 2]) / 2;
-  return { last, d: Math.round(med * 10) / 10 };
+  return { last, n, d: Math.round(med * 10) / 10 };
 }
 
 // 組出 /api/tra-crowd 的內容。official：{ fresh, atSec, byNo: Map(車次→{delay 秒, sta 站名, status}) }。
@@ -8391,8 +8396,8 @@ async function crowdBuild(env, nowMs, official) {
     if (!j.ok) continue;
     if (r.bad) marks.push([null, null, r.trip_date, r.train_no, r.rider]);
     const k = r.trip_date + '|' + r.train_no;
-    const g = groups.get(k) || { date: r.trip_date, no: String(r.train_no), train, line, pts: [] };
-    g.pts.push({ ln: r.ln, d: Number(r.d), t: Number(r.t), v: r.v == null ? null : Number(r.v), stopped: j.stopped, sta: j.sta });
+    const g = groups.get(k) || { date: r.trip_date, no: String(r.train_no), pts: [] };
+    g.pts.push({ ln: r.ln, line, sgn: j.sgn, d: Number(r.d), t: Number(r.t), v: r.v == null ? null : Number(r.v), stopped: j.stopped, sta: j.sta });
     groups.set(k, g);
   }
   if (marks.length) {
@@ -8405,7 +8410,7 @@ async function crowdBuild(env, nowMs, official) {
   if (!groups.size) return out;
   const nos = [...new Set([...groups.values()].map(g => g.no))], days = [...new Set([...groups.values()].map(g => g.date))];
   const [wait, watch] = await Promise.all([
-    env.DELAY_DB.prepare('SELECT train_no, COUNT(*) AS n FROM tra_wait_bindings WHERE end_at >= ? AND train_no IN (SELECT value FROM json_each(?)) GROUP BY train_no')
+    env.DELAY_DB.prepare("SELECT train_no, COUNT(DISTINCT NULLIF(REPLACE(TRIM(station), '台', '臺'), '')) AS n FROM tra_wait_bindings WHERE end_at >= ? AND train_no IN (SELECT value FROM json_each(?)) GROUP BY train_no")
       .bind(nowSec, JSON.stringify(nos)).all().catch(() => ({ results: [] })),
     env.DELAY_DB.prepare('SELECT trip_date, train_no, MAX(CASE WHEN minute >= ? THEN cnt ELSE 0 END) AS w, SUM(firsts) AS s FROM tra_crowd_watch' +
       ' WHERE trip_date IN (SELECT value FROM json_each(?)) GROUP BY trip_date, train_no')
@@ -8414,15 +8419,14 @@ async function crowdBuild(env, nowMs, official) {
   const waitBy = new Map((wait.results || []).map(r => [String(r.train_no), Number(r.n) || 0]));
   const watchBy = new Map((watch.results || []).map(r => [r.trip_date + '|' + r.train_no, r]));
   for (const g of [...groups.values()].sort((a, b) => (a.no < b.no ? -1 : a.no > b.no ? 1 : 0))) {
-    const K = g.train.stops.map(s => g.line.map.get(s.name)).filter(m => m != null);
-    const { last, d } = crowdMerge(g.pts, Math.sign(K[K.length - 1] - K[0]) || 1);
+    const { last, n, d } = crowdMerge(g.pts);
     const w = watchBy.get(g.date + '|' + g.no);
     out.trains.push({
       sys: 'tra', no: g.no, date: g.date, ln: last.ln, d, t: last.t, v: last.v,
-      stopped: last.stopped, sta: last.sta, n: g.pts.length,
+      stopped: last.stopped, sta: last.sta, n,
       watch: w ? Number(w.w) || 0 : 0, watchSum: w ? Number(w.s) || 0 : 0, waiting: waitBy.get(g.no) || 0,
     });
-    if (!out.lines[last.ln]) out.lines[last.ln] = g.line.list;
+    if (!out.lines[last.ln]) out.lines[last.ln] = last.line.list;
   }
   return out;
 }
@@ -8627,6 +8631,133 @@ async function bountyRides(env, actor) {
   return out.sort((x, y) => y.at - x.at);
 }
 
+// 僅檢查有採用卻沒入帳的少數趟。時長必須看整趟原始樣本，光看收下點會少掉每段最前兩點。
+// 在 D1 內按線取範圍，不送出原始點。只在上界仍不足時才解釋，斷訊扣秒、接段不明等情況留空。
+async function bountyZeroReasons(db, actor, chips, candidates) {
+  if (!candidates.length) return;
+  const keys = candidates.map(t => [t.tripDate, t.trainNo, t.sys]);
+  const rs = await db.prepare(
+    "WITH pts AS (SELECT s.id, s.trip_date, s.train_no, s.sys, s.ln_id, s.verdict, s.kept_d0, s.kept_d1," +
+    " json_extract(p.value,'$.t') AS t, json_extract(p.value,'$.d') AS d" +
+    ' FROM json_each(?) q CROSS JOIN bounty_samples s INDEXED BY idx_samples_trip' +
+    " CROSS JOIN json_each(CASE WHEN json_valid(s.payload) THEN s.payload ELSE '[]' END) p" +
+    " WHERE s.actor=? AND s.trip_date=json_extract(q.value,'$[0]') AND s.train_no=json_extract(q.value,'$[1]')" +
+    " AND s.sys=json_extract(q.value,'$[2]') AND s.verdict IN ('ok','unusable') AND p.type='object')" +
+    ' SELECT trip_date, train_no, sys, ln_id, verdict, COUNT(DISTINCT id) AS n, MIN(t) AS t0, MAX(t) AS t1,' +
+    ' MIN(CASE WHEN t < 43200 THEN t+86400 ELSE t END) AS u0, MAX(CASE WHEN t < 43200 THEN t+86400 ELSE t END) AS u1,' +
+    " MIN(typeof(t) IN ('integer','real') AND typeof(d) IN ('integer','real')) AS valid," +
+    ' MIN(kept_d0 IS NOT NULL AND kept_d1 IS NOT NULL) AS kept, MAX(kept_d1)-MIN(kept_d0) AS accepted,' +
+    ' MAX(d)-MIN(d) AS span FROM pts GROUP BY trip_date, train_no, sys, ln_id, verdict'
+  ).bind(JSON.stringify(keys), actor).all();
+  for (const t of candidates) {
+    const parts = rs.results.filter(r => r.sys === t.sys && r.train_no === t.trainNo && r.trip_date === t.tripDate);
+    if (parts.reduce((n, r) => n + r.n, 0) !== t.batches || parts.some(r => !r.valid)) continue;
+    const adopted = parts.filter(r => r.verdict === 'ok');
+    if (!adopted.length || adopted.some(r => !r.kept || !(r.accepted >= 0))) continue;
+    const span = (a, b) => Math.max(...parts.map(r => r[b])) - Math.min(...parts.map(r => r[a]));
+    const raw = span('t0', 't1'), duration = raw > BOUNTY_HALF_DAY_SEC ? span('u0', 'u1') : raw;
+    if (duration < chips.minTripSec) { t.pointReason = 'too_short'; continue; }
+    // 短趟不會切出長斷訊段。長趟可能有一批跨兩段，保守地把未收下的點也納入里程上界。
+    const dm = adopted.reduce((n, r) => n + Math.round((duration <= BOUNTY_BRIDGE_MAX_SEC ? r.accepted : r.span) * 10), 0);
+    if (dm < chips.minTripMoveM * 10) t.pointReason = 'too_little_movement';
+  }
+}
+
+// 同一趟車可能跨線、分批補傳，也可能先後得到不同判定。保留每種判定與可公開的改善建議。
+async function bountyTripSummaries(db, actor, rules, rows) {
+  const trips = new Map(), facts = new Map(), priority = ['pending', 'ok', 'unusable', 'suspect'];
+  for (const r of rows) {
+    const id = `${r.sys}|${r.trip_date}|${r.train_no}`;
+    const t = trips.get(id) || {
+      id, tripDate: r.trip_date, trainNo: r.train_no, sys: r.sys, lnId: r.ln_id, verdict: r.verdict,
+      quality: null, batches: 0, pendingBatches: 0, mixed: false, details: [],
+      basePoints: r.systems === 1 ? 0 : null, pointReason: null, rescue: false,
+    };
+    const f = facts.get(id) || { rideAt: r.ride_at, bytes: 0, sim: false };
+    f.bytes += r.bytes;
+    if (r.sim) f.sim = true;
+    facts.set(id, f);
+    const text = r.quality_code && rules.qualityText?.[r.quality_code];
+    const quality = text ? { code: r.quality_code, ...text } : null;
+    if (r.verdict !== t.verdict) t.mixed = true;
+    if (priority.indexOf(r.verdict) < priority.indexOf(t.verdict)) { t.verdict = r.verdict; t.lnId = r.ln_id; }
+    if (!t.quality && quality) t.quality = quality;
+    t.batches += r.n;
+    if (r.verdict === 'pending') { t.pendingBatches += r.n; t.basePoints = null; t.rescue = null; }
+    const detail = t.details.find(d => d.lnId === r.ln_id && d.verdict === r.verdict && d.quality?.code === quality?.code);
+    if (detail) detail.batches += r.n;
+    else t.details.push({ lnId: r.ln_id, verdict: r.verdict, quality, batches: r.n });
+    trips.set(id, t);
+  }
+  // 帳本的鍵沒有系統，同日同號跨系統無法分攤時保留未知。合併帳號不改 ref，從尾端辨認車次。
+  const credit = new Map();
+  for (const t of trips.values()) if (t.basePoints !== null) credit.set(`${t.tripDate}|${t.trainNo}`, t);
+  if (credit.size) {
+    const days = [...new Set([...credit.values()].map(t => t.tripDate))];
+    const rs = await db.prepare(
+      'SELECT ref, day, created_at, kind, ' + BOUNTY_POINTS_OF_ROW + ' AS points FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day' +
+      " WHERE actor=? AND day IN (SELECT value FROM json_each(?)) AND " + BOUNTY_TRIP_DAY_ROWS
+    ).bind(rules.chips.chipToPoints, actor, JSON.stringify(days)).all();
+    for (const r of rs.results || []) {
+      if (r.kind === 'adjust' && String(r.ref).startsWith('late|')) continue;
+      const parts = String(r.ref).split('|');
+      if (parts.at(-2) === 'topup') parts.splice(-2);
+      const t = credit.get(parts.slice(-2).join('|'));
+      if (t) t.basePoints += Number(r.points) || 0;
+    }
+    const check = [];
+    let budget = BOUNTY_VERIFY_MAX_TRAIN_BYTES;
+    for (const t of credit.values()) {
+      const f = facts.get(t.id);
+      if (t.basePoints !== 0 || f.sim) continue;
+      if (!t.details.some(d => d.verdict === 'ok')) { t.pointReason = 'no_adopted'; continue; }
+      if (t.details.some(d => d.verdict === 'suspect')) continue;
+      if (f.rideAt != null) {
+        // 合格才有搭乘紀錄。之後才入帳的點數不能拿來說明這一趟當時已額滿。
+        const used = rs.results.reduce((n, r) => n + (r.day === t.tripDate && r.created_at <= f.rideAt ? Number(r.points) : 0), 0);
+        if (used >= rules.chips.dailyChipCap) t.pointReason = 'daily_cap';
+      } else if (f.bytes > 0 && f.bytes <= budget) {
+        check.push(t);
+        budget -= f.bytes;
+      }
+    }
+    await bountyZeroReasons(db, actor, rules.chips, check).catch(e => console.error('[bounty-me] 零點原因查詢失敗', e.message));
+  }
+  return trips;
+}
+
+// 只綁明確開啟的裝置。開啟沿用 bounty-me 身分規則，關閉可在登出後憑 token 單獨完成。
+async function bountyNotify(request, env) {
+  const reply = (code, error) => jsonRes(error ? { error } : { ok: true }, code, 'no-store');
+  if (request.method !== 'POST') return reply(405, 'method not allowed');
+  if (await rateLimited(env.BOUNTY_LIMITER, request, true)) return reply(429, 'rate_limited');
+  let b;
+  try { b = await request.json(); } catch { return reply(400, 'bad_json'); }
+  if (!validNotifyDevice(b)) return reply(400, 'bad_device');
+  const now = Number(env.BOUNTY_NOW) || Date.now();
+  try {
+    let actor = null, account = false;
+    if (b.enabled) {
+      if (bountyWritesOff(env)) return reply(503, 'bounty_paused');
+      const header = request.headers.get('Authorization');
+      if (header != null) {
+        if (await rateLimited(env.AUTH_LIMITER, request, true)) return reply(429, 'rate_limited');
+        const auth = header.match(/^Bearer\s+(.+)$/i);
+        actor = auth && await firebaseUid(env, auth[1]);
+        if (!actor || !isActorId(actor)) return reply(401, 'unauthorized');
+        await bountyEnsureAccount(env, actor);
+        account = true;
+      } else {
+        if (!isActorId(b.actor)) return reply(400, 'bad_actor');
+        const idn = await bountyIdentity(request, env, b.actor, 'wallet');
+        if (idn.res) return idn.res;
+        actor = idn.who;
+      }
+    }
+    return await setNotify(env.DELAY_DB, b, actor, account, now) ? reply(200) : reply(401, 'auth_required');
+  } catch { return reply(503, 'not_ready'); }
+}
+
 // GET /api/bounty-me：護照「校正貢獻」那一節的資料來源。
 // 🔴 護照顯示兩個數字不是一個（規格 §8）：「校正 12 段（其中 9 段已採用）」。
 // 只顯示前者會讓使用者不知道自己的資料其實常常不能用、失去改善機會；只顯示後者則是把 unusable 的
@@ -8666,9 +8797,20 @@ async function bountyMe(request, env) {
     }
     const p = await env.DELAY_DB.prepare('SELECT points FROM bounty_points WHERE actor=?').bind(actor).first();
     // 白名單欄位：reject_code 連 SELECT 都不選進來，才不會有人日後手滑把整列丟出去
+    // 先取 60 趟、再讀這些趟的批次。同一次判定的每批都存著整條線的覆蓋段，相同內容只傳回一次。
     const rs = await env.DELAY_DB.prepare(
-      'SELECT id, ln_id, sys, train_no, trip_date, verdict, quality_code, segs FROM bounty_samples INDEXED BY idx_samples_trip' +
-      ' WHERE actor=? ORDER BY trip_date DESC, id DESC LIMIT 60').bind(actor).all();
+      'WITH recent AS (SELECT trip_date, train_no, sys, MAX(submitted_at) AS last_at,' +
+      ' COUNT(*) OVER (PARTITION BY trip_date, train_no) AS systems FROM bounty_samples INDEXED BY idx_samples_trip' +
+      ' WHERE actor=? GROUP BY trip_date, train_no, sys ORDER BY trip_date DESC, last_at DESC, train_no, sys LIMIT 60)' +
+      ' SELECT r.systems, s.sys, s.trip_date, s.train_no, s.ln_id, s.verdict, s.quality_code, s.segs, COUNT(*) AS n,' +
+      ' SUM(length(CAST(s.payload AS BLOB))) AS bytes, MAX(CASE WHEN json_valid(s.client) THEN json_type(s.client, \'$.simulator\')=\'true\' END) AS sim,' +
+      ' (SELECT l.created_at FROM ride_log l INDEXED BY sqlite_autoindex_ride_log_1' +
+      ' WHERE l.actor=s.actor AND l.trip_date=s.trip_date AND l.train_no=s.train_no AND l.sys=s.sys) AS ride_at' +
+      ' FROM recent r CROSS JOIN bounty_samples s INDEXED BY idx_samples_trip' +
+      ' WHERE s.actor=? AND s.trip_date=r.trip_date AND s.train_no=r.train_no AND s.sys=r.sys' +
+      ' GROUP BY s.trip_date, s.train_no, s.sys, s.ln_id, s.verdict, s.quality_code, s.segs' +
+      ' ORDER BY r.trip_date DESC, r.last_at DESC, r.train_no, r.sys, MIN(s.submitted_at), s.ln_id, s.verdict, s.quality_code'
+    ).bind(actor, actor).all();
     const rows = rs.results || [];
     const segSeen = new Set(), segOk = new Set(), dwellSeen = new Set(), byLine = new Map(), firsts = [];
     for (const r of rows) {
@@ -8705,10 +8847,8 @@ async function bountyMe(request, env) {
       ).bind(JSON.stringify([...segOk]), actor).all();
       for (const f of fs.results || []) firsts.push(f.k);
     }
-    const trips = rows.map(r => ({
-      id: r.id, tripDate: r.trip_date, trainNo: r.train_no, sys: r.sys, lnId: r.ln_id, verdict: r.verdict,
-      quality: r.quality_code ? Object.assign({ code: r.quality_code }, rules.qualityText[r.quality_code] || {}) : null,
-    }));
+    const byTrip = await bountyTripSummaries(env.DELAY_DB, actor, rules, rows);
+    const trips = [...byTrip.values()];
     // 誤點車加成紀錄（契約第 10 節）：最近有加成的班車 [{ tripDate, trainNo, points, late }]，新的在前、最多 60 班。
     // points＝這班車所有誤點加成列加總（後半段隔天才判會再補一列）；late＝回報時看到的官方誤點最大值（分鐘，ride_log.late，查不到是 0）。
     // 帳本 ref 是 'late|<身分>|<乘車日>|<車次>|<加成數>'，從尾巴拆（合併之後列換了主人、ref 不動，身分那一段不一定是 actor）。
@@ -8725,11 +8865,16 @@ async function bountyMe(request, env) {
       b.points += Number(r.delta) || 0;
       byTrain.set(k, b);
     }
-    if (byTrain.size) {
+    if (byTrain.size || trips.length) {
+      const stamp = lateStampRule(rules.chips);
       const rl = await env.DELAY_DB.prepare(
-        'SELECT trip_date, train_no, late FROM ride_log INDEXED BY sqlite_autoindex_ride_log_1 WHERE actor=? AND late > 0'
+        'SELECT trip_date, train_no, sys, late FROM ride_log INDEXED BY sqlite_autoindex_ride_log_1 WHERE actor=? AND late > 0'
       ).bind(actor).all();
       for (const r of rl.results || []) {
+        // 每日點數已滿仍會蓋章，不能用有沒有加成列代替救援判定。
+        const t = byTrip.get(`${r.sys}|${r.trip_date}|${r.train_no}`);
+        if (t && !t.pendingBatches && stamp && stamp.sys === r.sys && Number(r.late) >= stamp.minLate) t.rescue = true;
+        if (r.sys !== 'tra_sched') continue;
         const b = byTrain.get(`${r.trip_date}|${r.train_no}`);
         if (b && Number(r.late) > b.late) b.late = Number(r.late);
       }
@@ -8987,6 +9132,9 @@ async function bountyMerge(request, env) {
     ).bind(dev, dev, uid, uid));
     add('contribMove', db.prepare('UPDATE bounty_seg_contrib INDEXED BY idx_seg_contrib_actor SET actor=? WHERE actor=?' + G).bind(uid, dev, dev, uid));
     // 冪等：每一句都以 actor=dev 為來源，搬完 dev 名下就沒有列，重跑時全部是 0 列的空操作；退款另有 UNIQUE(kind, ref)＋OR IGNORE。
+    // 匿名訂閱不隨資料升級成帳號訂閱，登入後要由 App 帶 Bearer 重新綁定。與合併同一筆交易。
+    if (await notifySchema(db)) add('unnotify', db.prepare(
+      'DELETE FROM bounty_notify_devices WHERE actor=? AND account=0' + G).bind(dev, dev, uid));
     const res = await db.batch(stmts);
     // batch 之後讀兩列，決定回 400／409／200。寫入的守衛都已經在 batch 裡（見函式開頭的說明），這裡只是「說結果」：
     // 來源是帳號或併進別人時，上面每一句寫入都是 0 列的空操作（① 除外）。
@@ -9064,6 +9212,10 @@ async function bountyPurgeUid(env, uid, deviceActor) {
   // 島民證兌換紀錄與許願票（schema/0030）：只有帳號（Bearer）才寫得進去，照 uid 刪。只刪、不回報（回傳的欄位不變）；票數跟著少（契約 9.4）。
   add('passRedeems', db.prepare('DELETE FROM pass_redeems INDEXED BY idx_pass_redeems_actor WHERE actor=?').bind(uid));
   add('wishVotes', db.prepare('DELETE FROM wish_votes INDEXED BY idx_wish_votes_actor WHERE actor=?').bind(uid));
+  if (await notifySchema(db)) {
+    add('notify', db.prepare(`DELETE FROM bounty_notify_devices WHERE actor IN (SELECT ? UNION ALL ${sub})`).bind(uid, uid));
+    if (dev) add('notify', db.prepare('DELETE FROM bounty_notify_devices WHERE actor=? AND account=0' + notElsewhere).bind(dev, dev, uid));
+  }
   add('carrySlots', db.prepare('DELETE FROM kv_blobs WHERE k >= ? AND k < ?').bind(BOUNTY_MERGE_CARRY_PREFIX + uid + '|', BOUNTY_MERGE_CARRY_PREFIX + uid + '}'));
   add('points', dev
     ? db.prepare('DELETE FROM bounty_points WHERE actor=? OR (merged_into=? AND uid IS NULL)' +
@@ -9097,6 +9249,7 @@ async function bountyChipsRules(env) {
 }
 // 帳本一列值幾點（schema/0017 的 unit）：v2 的籌碼列（unit='chip'）1 顆值 chipToPoints 點，其餘本來就是點。綁定：chipToPoints。
 const BOUNTY_POINTS_OF_ROW = "(CASE WHEN unit='chip' THEN delta * CAST(? AS INTEGER) ELSE delta END)";
+const BOUNTY_TRIP_DAY_ROWS = "(kind='trip' OR (kind='adjust' AND (substr(ref, 1, 8) = 'rejudge|' OR substr(ref, 1, 5) = 'late|')))";
 // 點數餘額（一個子查詢，綁定：chipToPoints、actor）。v2 的籌碼換算有「還沒補換算列」「已補」兩種狀態，兩種都要算對：
 //   餘額＝Σ delta ＋ max(0, (chipToPoints − 1) × Σ籌碼列 − Σ換算列)
 // 換算列（kind='adjust'、ref 'v3points|…'，bountyPointsConvert）只是記錄：補進去之前，第二項就是它的數額；補進去之後第二項是 0。
@@ -10527,9 +10680,10 @@ function bountyKeptSegments(pts) {
   for (let i = 0; i < pts.length; i++) {
     const p = pts[i], d = Number(p.d);
     if (!cur || (p.t - pts[i - 1].t > BOUNTY_BRIDGE_MAX_SEC && Math.abs(d - Number(pts[i - 1].d)) > BOUNTY_BRIDGE_IDLE_M)) {
-      cur = { lo: d, hi: d, t0: Number(p.t), t1: Number(p.t) };
+      cur = { lo: d, hi: d, t0: Number(p.t), t1: Number(p.t), pts: [] };
       segs.push(cur);
     } else { if (d < cur.lo) cur.lo = d; if (d > cur.hi) cur.hi = d; cur.t1 = Number(p.t); }
+    cur.pts.push(p);
   }
   return segs;
 }
@@ -10700,11 +10854,12 @@ function bountyPriorGroups(rows) {
     const wrap = r.t0 != null && Number(r.t1) - Number(r.t0) > BOUNTY_HALF_DAY_SEC;
     const tn = x => x === '' || x == null ? NaN : Number(x);
     const dr = String(r.ivs == null ? '' : r.ivs).split(',').map(x => {
-      const [lo, hi, t0, t1, u0, u1, q0, q1] = x.split(':'), d = bountyDRange(lo, hi);
+      const [lo, hi, t0, t1, u0, u1, q0, q1, lm, lmMin] = x.split(':'), d = bountyDRange(lo, hi);
       // 有收下點的時刻（q）就用它：原始時刻含防偽閘丟掉的雜點，段尾一個雜點落在斷訊中間就會把段拉近下一段、接起長斷訊（0019 的說明）。
       // q 可能是加過一天的值，跟其他段一起在 bountyCreditTripChips 的 bountyUnwrapMidnight 再認一次午夜。
       const kept = Number.isFinite(tn(q0)) && Number.isFinite(tn(q1));
-      return d && { lo: d[0], hi: d[1], t0: kept ? tn(q0) : tn(wrap ? u0 : t0), t1: kept ? tn(q1) : tn(wrap ? u1 : t1) };
+      const late = Number.isFinite(tn(lm)) && Number.isFinite(tn(lmMin)) ? { m: tn(lm), maxMin: tn(lmMin) } : undefined;
+      return d && { lo: d[0], hi: d[1], t0: kept ? tn(q0) : tn(wrap ? u0 : t0), t1: kept ? tn(q1) : tn(wrap ? u1 : t1), late };
     }).filter(Boolean);
     return {
       dr: dr.length ? dr : null,
@@ -10772,12 +10927,22 @@ async function bountyCreditTripChips(env, rules, groups, prior, now, who, fence,
     if (!g.dr) continue;
     const k = `${g.trip.sys}|${g.trip.lnId}`;
     for (const x of g.dr) {
-      const iv = { lo: x.lo, hi: x.hi, a: { t: x.t0 }, b: { t: x.t1 } };
+      const iv = { lo: x.lo, hi: x.hi, a: { t: x.t0 }, b: { t: x.t1 }, segment: x };
       for (const e of [iv.a, iv.b]) if (Number.isFinite(e.t)) ends.push(e);
       (ivs.get(k) || ivs.set(k, { sys: g.trip.sys, list: [] }).get(k)).list.push(iv);
     }
   }
   bountyUnwrapMidnight(ends);
+  // 這次錄到的部分即使尚未達到整趟長度門檻，也要保留實際移動的誤點里程供後續補傳合算。
+  const boost = crowdBoostRule(chips);
+  for (const { sys, list } of ivs.values()) {
+    if (sys !== boost?.sys || !obs.length) continue;
+    for (const { segment: s, a, b } of list) {
+      if (!s.pts || s.hi <= s.lo) continue;
+      const r = lateShare([{ ...s, t0: a.t, t1: b.t }], obs, boost.minLateMin);
+      s.late = { m: r.lateM, maxMin: r.maxMin };
+    }
+  }
   const capOf = sys => rules.integrity.speedCapMps[BOUNTY_SYS_BUCKET[sys]] || rules.integrity.speedCapMps.default;
   const lines = [...ivs].map(([key, { sys, list }]) =>
     ({ key, m: bountyLineMeters(list.map(x => ({ lo: x.lo, hi: x.hi, t0: Number(x.a.t), t1: Number(x.b.t) })), capOf(sys)) }));
@@ -10814,7 +10979,7 @@ async function bountyCreditTripChips(env, rules, groups, prior, now, who, fence,
   // 人工重判補的那一列（kind 'adjust'、ref 'rejudge|身分|乘車日|車次'，10-30 起手動補點的格式）當成這班車的錄程點數：
   // 算進每日上限（DAY_ROWS），也算「這班車入過帳」（CREDITED，綁 2 個：tail、tail）——只有人工補點列、沒有錄程列的班，不會再整班發一次，改走補差額。
   // 誤點車加成列（kind 'adjust'、ref 'late|…'，2026-12-10）也算進每日上限：加成在 500 點以內，不另開額度（使用者 12-10 定）。
-  const DAY_ROWS = "(kind='trip' OR (kind='adjust' AND (substr(ref, 1, 8) = 'rejudge|' OR substr(ref, 1, 5) = 'late|')))";
+  const DAY_ROWS = BOUNTY_TRIP_DAY_ROWS;
   const CREDITED = "((kind='trip' OR (kind='adjust' AND substr(ref, 1, 8) = 'rejudge|')) AND substr(ref, -length(?)) = ?)";
   const got = await env.DELAY_DB.prepare(
     "INSERT OR IGNORE INTO chip_ledger (id,actor,kind,delta,ref,day,created_at,unit)" +
@@ -10878,20 +11043,21 @@ async function bountyCreditTripChips(env, rules, groups, prior, now, who, fence,
 }
 
 // 誤點車（2026-12-10，契約第 10 節；規則 chips.crowdBoost，純函式在 scripts/bounty_chips_core.mjs）：這一趟是不是誤點車、加成幾點。
-// 只看規則指定的系統（台鐵）。每條 ok 線收下的各段（ivs，時刻已認過午夜）在「當下官方誤點 ≥ minLateMin」的時間比例 × 那條線的里程＝晚的里程；
+// 只看規則指定的系統（台鐵）。每條 ok 線收下的各段（ivs，時刻已認過午夜）在「當下官方誤點 ≥ minLateMin」的移動比例 × 那條線的里程＝晚的里程；
 // 各線加總不到 minLateM（或規則關著、沒有官方讀數）就不算誤點車：{ min: 0, bonus: 0 }。
 // min：晚的時間裡看到的官方誤點最大值（分鐘，寫進 ride_log.late）；bonus：(multiplier − 1) × 晚的那部分照同一套線倍率算的點數（還沒套每日上限）。
 function bountyLateOf(chips, sys, day, ivs, lines, raw, obs) {
   const none = { min: 0, bonus: 0 };
   const rule = crowdBoostRule(chips);
-  if (!rule || sys !== rule.sys || !(raw > 0) || !Array.isArray(obs) || !obs.length) return none;
+  if (!rule || sys !== rule.sys || !(raw > 0) || !Array.isArray(obs)) return none;
   const per = [];
   let lateM = 0, maxMin = 0;
   for (const l of lines) {
     const iv = ivs.get(l.key);
     if (!iv || iv.sys !== rule.sys || !(l.m > 0)) continue;
-    const r = lateShare(iv.list.map(x => ({ lo: x.lo, hi: x.hi, t0: Number(x.a.t), t1: Number(x.b.t) })), obs, rule.minLateMin);
-    const m = l.m * r.frac;
+    const r = lateShare(iv.list.map(x => ({ lo: x.lo, hi: x.hi, t0: x.a.t, t1: x.b.t, late: x.segment.late })), obs, rule.minLateMin);
+    // 沒有重疊或接縫時直接取里程，避免先除後乘讓剛好達門檻的整數少一個尾數。
+    const m = l.m === r.allM ? r.lateM : l.m * r.frac;
     if (m > 0) { per.push({ key: l.key, lateM: m }); lateM += m; if (r.maxMin > maxMin) maxMin = r.maxMin; }
   }
   if (!(lateM > 0) || lateM < rule.minLateM) return none;
@@ -11778,7 +11944,7 @@ async function bountyVerifyTrain(env, rules, M, now, c, stat, lease) {
     if (v.verdict === 'ok') {
       const segs = bountyKeptSegments(kept.pts).map(s => ({ ...s, r: bountyDRange(s.lo, s.hi) })).filter(s => s.r);
       if (segs.length) {
-        dr = segs.map(({ lo, hi, t0, t1 }) => ({ lo, hi, t0, t1 }));
+        dr = segs; // rowRange 也指向同一段，誤點里程計完後隨判定一併保存。
         const t0Of = new Map();   // trip.pts 依時間排序：每一列第一次遇到的點就是它最早的點
         for (const p of trip.pts) { const id = trip.rowOf.get(p); if (id !== undefined && !t0Of.has(id)) t0Of.set(id, Number(p.t)); }
         for (const id of trip.sampleIds) {
@@ -11813,16 +11979,21 @@ async function bountyVerifyTrain(env, rules, M, now, c, stat, lease) {
   // 外層以逗號串起來；不讀 payload 的 d（見 bountyPriorGroups）。
   // 回傳的量是「段數」，不是列數。🔴 不再取全部列的最小與最大：那會把長斷訊兩邊、或前後兩發中間沒錄到的里程接起來（見 bountyLineMeters）。
   const KEPT_OK = "s.verdict = 'ok' AND typeof(s.kept_d0) IN ('integer', 'real') AND typeof(s.kept_d1) IN ('integer', 'real')";
+  // 讀 pending 時已 SELECT *，用回來的欄位判斷遷移是否齊全。舊庫照舊讀寫八項，無須額外查表。
+  const keepLate = Object.hasOwn(rows[0], 'kept_late_m') && Object.hasOwn(rows[0], 'kept_late_min');
   const priorRs = env.DELAY_DB.prepare(
     'SELECT sys, ln_id, MAX(worst) AS worst, MIN(t0) AS t0, MAX(t1) AS t1, MIN(u0) AS u0, MAX(u1) AS u1,' +
     " group_concat(CASE WHEN k0 IS NOT NULL THEN k0 || ':' || k1 || ':' || COALESCE(t0, '') || ':' || COALESCE(t1, '') || ':' || COALESCE(u0, '') || ':' || COALESCE(u1, '')" +
-    " || ':' || COALESCE(q0, '') || ':' || COALESCE(q1, '') END) AS ivs," +
+    " || ':' || COALESCE(q0, '') || ':' || COALESCE(q1, '')" +
+    (keepLate ? " || CASE WHEN lm IS NOT NULL AND lmin IS NOT NULL THEN ':' || lm || ':' || lmin ELSE '' END" : '') +
+    ' END) AS ivs,' +
     ' MAX(sim) AS sim FROM (' +
     'SELECT s.sys AS sys, s.ln_id AS ln_id,' +
     ` CASE WHEN ${KEPT_OK} THEN s.kept_d0 END AS k0, CASE WHEN ${KEPT_OK} THEN s.kept_d1 END AS k1,` +
     // q0／q1：那一段收下點的時刻（kept_t0／kept_t1，兩欄都是數字才算；0019 之前判的舊列是 NULL，退回 t0／t1 或 u0／u1）
     ` MIN(CASE WHEN ${KEPT_OK} AND typeof(s.kept_t0) IN ('integer', 'real') AND typeof(s.kept_t1) IN ('integer', 'real') THEN s.kept_t0 END) AS q0,` +
     ` MAX(CASE WHEN ${KEPT_OK} AND typeof(s.kept_t0) IN ('integer', 'real') AND typeof(s.kept_t1) IN ('integer', 'real') THEN s.kept_t1 END) AS q1,` +
+    (keepLate ? ' MAX(s.kept_late_m) AS lm, MAX(s.kept_late_min) AS lmin,' : '') +
     " MAX(CASE s.verdict WHEN 'suspect' THEN 2 WHEN 'ok' THEN 1 ELSE 0 END) AS worst," +
     " MIN(json_extract(j.value, '$.t')) AS t0, MAX(json_extract(j.value, '$.t')) AS t1," +
     // u0／u1：同一組的 t 若跨過午夜（t1−t0 超過半天），改用「小於半天的加一天」之後的最早與最晚（與 assembleTrip 同一條，見 bountyUnwrapMidnight）
@@ -11910,8 +12081,10 @@ async function bountyVerifyTrain(env, rules, M, now, c, stat, lease) {
     const tOf = x => Number.isFinite(x) ? x : null;
     const marks = [...byRange.values()].map(({ s, ids }) => env.DELAY_DB.prepare(
       'UPDATE bounty_samples INDEXED BY sqlite_autoindex_bounty_samples_1 SET verdict=?, verdict_at=?, quality_code=?, reject_code=?, segs=?, kept_d0=?, kept_d1=?, kept_t0=?, kept_t1=?' +
+      (keepLate ? ', kept_late_m=?, kept_late_min=?' : '') +
       " WHERE +verdict='pending' AND id IN (SELECT value FROM json_each(?))" + HELD
     ).bind(v.verdict, now, v.qualityCode, v.rejectCode, JSON.stringify(cov), s ? s.r[0] : null, s ? s.r[1] : null, s ? tOf(s.t0) : null, s ? tOf(s.t1) : null,
+      ...(keepLate ? [s?.late?.m ?? null, s?.late?.maxMin ?? null] : []),
       JSON.stringify(ids), BOUNTY_VERIFY_LEASE_KEY, lease));
     if (sim || v.verdict === 'suspect') {                       // 模擬器：只留判定；suspect：不給章、不計點、不計入門檻
       if (marked(await env.DELAY_DB.batch(marks), marks.length)) { stat.trips++; stat[v.verdict]++; judged++; }
@@ -13679,6 +13852,10 @@ export default {
       catch (e) { console.error('[cron tra-alert-log] 失敗:', (e && e.stack) || String(e)); }
       // 凌晨補判（見 bountyCatchUpDue）：排在天氣之後，天氣那幾句不在計數器裡，BOUNTY_SUBREQ_BUDGET 已經替它們留了餘裕。
       if (bountyCatchUpDue((event && event.scheduledTime) || Date.now())) await bountyJudgeAndFlag(bountyCounted(env));
+      try {
+        const stats = await notifyScheduled(env, event.scheduledTime || Date.now(), bountyRules);
+        if (stats) console.log('[cron bounty-notify]', JSON.stringify(stats));
+      } catch { console.error('[cron bounty-notify] 判定結果通知處理失敗'); }
       return;
     }
     // 路段懸賞的判定時段（BOUNTY_CRON）：只跑估值與驗證，然後就 return——不可落進下面的每日 ingest。
@@ -13829,6 +14006,7 @@ export default {
     else if (url.pathname === '/api/tra-crowd') res = await traCrowd(request, env, ctx);
     else if (url.pathname === '/api/crowd-event') res = await crowdEvent(request, env);
     else if (url.pathname === '/api/bounty-me') res = await bountyMe(request, env);
+    else if (url.pathname === '/api/bounty-notify') res = await bountyNotify(request, env);
     else if (url.pathname === '/api/bounty-merge') res = await bountyMerge(request, env);
     else if (url.pathname === '/api/chips-me') res = await chipsMe(request, env);
     else if (url.pathname === '/api/points-summary') res = await pointsSummary(request, env);

@@ -12,8 +12,43 @@ export function profileLines(scene,{underground=false}={}){
   const geometry=new THREE.BufferGeometry(),uniforms={viewport:{value:new THREE.Vector2(1,1)},width:{value:5},physicalWidth:{value:1.4},outline:{value:0},eye:{value:new THREE.Vector4()},fade:{value:new THREE.Vector3(0,1,0)}},inverse=new THREE.Matrix4(),eyeAt=new THREE.Vector4();
   const vertexShader=`attribute vec3 other; attribute float side; attribute float cap; attribute float physical; attribute float pull; attribute vec3 color; varying vec3 vColor; varying float vPhysical; varying float vW; varying float vPull; uniform vec2 viewport; uniform float width; uniform float physicalWidth; uniform vec4 eye;
     void main(){mat4 m=projectionMatrix*modelViewMatrix;vec4 p=m*vec4(position,1.0),q=m*vec4(other,1.0),e=m*vec4(mix(position,eye.xyz,eye.w*pull),1.0);vec2 d=(q.xy/q.w-p.xy/p.w)*viewport;d=length(d)>0.0001?normalize(d):vec2(1.0,0.0);vec2 n=vec2(-d.y,d.x);p.xy+=(n*side*mix(width,physicalWidth,physical)-d*cap)*p.w/viewport;p.z=e.z/e.w*p.w;gl_Position=p;vColor=color;vPhysical=physical;vW=p.w;vPull=pull;}`;
-  const fragmentShader=`varying vec3 vColor; varying float vPhysical; varying float vW; varying float vPull; uniform vec3 fade; uniform float outline; uniform float night; uniform float opacity; uniform float physicalQuiet; uniform float ghost; void main(){if(ghost>0.0&&vPull<0.5)discard;float quiet=vPhysical*physicalQuiet*(1.0-night);vec3 c=mix(vColor,vec3(.43,.5,.48),.65*quiet);c=mix(c,vec3(1.0,.992,.965),outline*(1.0-night));gl_FragColor=vec4(c,opacity*(night*outline>0.5?.18:1.0)*mix(1.0,.45,quiet*outline)*(1.0-fade.z*smoothstep(fade.x,fade.y,vW))*(ghost>0.0?ghost:1.0));}`;
-  function layer(outline,order,ghost=0){const u={viewport:uniforms.viewport,eye:uniforms.eye,fade:uniforms.fade,width:{value:5},physicalWidth:{value:1.4},outline:{value:outline},night:{value:0},physicalQuiet:{value:physicalQuiet?1:0},opacity:{value:underground?.32:1},ghost:{value:ghost}},
+  // 線芯、外描與遮擋後透出的股道共用底圖設定。
+  const satellite={value:0},paper={value:0};
+  const fragmentShader=`
+    varying vec3 vColor;
+    varying float vPhysical, vW, vPull;
+    uniform vec3 fade;
+    uniform float outline, night, opacity, physicalQuiet, ghost, satellite, paper;
+    const float buried=${underground?'1.0':'0.0'};
+    void main(){
+      if(ghost>0.0&&vPull<0.5)discard;
+      float quiet=vPhysical*physicalQuiet*(1.0-night);
+      vec3 c=mix(vColor,vec3(.43,.5,.48),.65*quiet*(1.-satellite));
+      float strength=(night*outline>0.5?.18:1.0)*mix(1.0,.45,quiet*outline);
+      if(satellite>.5){
+        if(vPhysical>.5){
+          // 樹影上讓線芯透亮，屋頂上用藍黑細邊界定輪廓。地下仍以半透明畫在地表之下。
+          float luma=dot(vColor,vec3(.213,.715,.072));
+          float lift=.08+.07*(1.0-smoothstep(.30,.58,luma));
+          vec3 core=min(vec3(1.0),vColor*1.13+vec3(lift));
+          c=mix(core,vec3(.035,.078,.116),outline);
+          strength=mix(1.0,.93,outline)+buried*mix(.67,.29,outline);
+        }else{
+          c=mix(c,vec3(.07843,.14118,.18039),outline);
+          strength=mix(1.,.84,outline);
+        }
+      }else{
+        if(paper>.5&&vPhysical>.5&&outline<.5){
+          // 白色街道上稍微加深較亮的軌道，保持外緣的紙白和線間的留白。
+          c=mix(c,vColor,.25*quiet);
+          c*=1.0-.12*smoothstep(.32,.72,dot(c,vec3(.213,.715,.072)));
+          strength*=1.0+.28*buried;
+        }
+        c=mix(c,vec3(1.0,.992,.965),outline*(1.0-night));
+      }
+      gl_FragColor=vec4(c,opacity*strength*(1.0-fade.z*smoothstep(fade.x,fade.y,vW))*(ghost>0.0?ghost:1.0));
+    }`;
+  function layer(outline,order,ghost=0){const u={viewport:uniforms.viewport,eye:uniforms.eye,fade:uniforms.fade,width:{value:5},physicalWidth:{value:1.4},outline:{value:outline},night:{value:0},physicalQuiet:{value:physicalQuiet?1:0},opacity:{value:underground?.32:1},satellite,paper,ghost:{value:ghost}},
       // 透出來那一遍：transparent 設 false 才會排進不透明那一輪（renderOrder 負的，比列車、橋墩先畫）；混合照一般半透明的算法另外指定。
       material=new THREE.ShaderMaterial({uniforms:u,vertexShader,fragmentShader,transparent:!ghost,depthWrite:false,depthTest:true,side:THREE.DoubleSide,
         ...ghost?{depthFunc:THREE.GreaterDepth,blending:THREE.CustomBlending,blendSrc:THREE.SrcAlphaFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.OneFactor,blendDstAlpha:THREE.OneMinusSrcAlphaFactor}:{}}),
@@ -36,6 +71,10 @@ export function profileLines(scene,{underground=false}={}){
     setBehind(k){for(const l of [line,casing])l.u.opacity.value=(underground?.32:1)*k;},
     setFade(f){if(f&&f.strength>0&&f.to>f.from)uniforms.fade.value.set(f.from,f.to,Math.min(1,f.strength));else uniforms.fade.value.set(0,1,0);},
     setPhysicalQuiet(value){physicalQuiet=!!value;for(const l of [line,casing,...ghosts.map(g=>g[0])])l.u.physicalQuiet.value=physicalQuiet?1:0;},
-    render(width,height,pixels,visible,dark=false,clip=null){uniforms.viewport.value.set(width,height);const v=clip&&eyeAt.set(0,0,1,0).applyMatrix4(inverse.copy(clip).invert());if(v&&v.w!==0&&Number.isFinite(v.x/v.w))uniforms.eye.value.set(v.x/v.w,v.y/v.w,v.z/v.w,LINE_PULL);else uniforms.eye.value.set(0,0,0,0);line.u.width.value=dark?2.2:pixels;casing.u.width.value=dark?9:pixels+2;line.u.physicalWidth.value=dark?1.4:physicalQuiet?1:1.5;casing.u.physicalWidth.value=dark?3:physicalQuiet?1.7:2.5;line.u.night.value=casing.u.night.value=dark?1:0;line.mesh.visible=casing.mesh.visible=visible;for(const [g,of]of ghosts){g.u.width.value=of.u.width.value;g.u.physicalWidth.value=of.u.physicalWidth.value;g.u.night.value=of.u.night.value;g.mesh.visible=visible;}},
+    render(width,height,pixels,visible,dark=false,clip=null){uniforms.viewport.value.set(width,height);const v=clip&&eyeAt.set(0,0,1,0).applyMatrix4(inverse.copy(clip).invert());if(v&&v.w!==0&&Number.isFinite(v.x/v.w))uniforms.eye.value.set(v.x/v.w,v.y/v.w,v.z/v.w,LINE_PULL);else uniforms.eye.value.set(0,0,0,0);line.u.width.value=dark?2.2:pixels;casing.u.width.value=dark?9:pixels+2;line.u.physicalWidth.value=dark?1.4:physicalQuiet?1:1.5;casing.u.physicalWidth.value=dark?3:physicalQuiet?1.7:2.5;line.u.night.value=casing.u.night.value=dark?1:0;
+      satellite.value=globalThis.RailMapArt?.ink()?1:0;
+      paper.value=globalThis.RailMapArt?.paper()?1:0;
+      if(satellite.value){line.u.width.value=2.7;casing.u.width.value=4.6;line.u.physicalWidth.value=1.55;casing.u.physicalWidth.value=2.8}
+      line.mesh.visible=casing.mesh.visible=visible;for(const [g,of]of ghosts){g.u.width.value=of.u.width.value;g.u.physicalWidth.value=of.u.physicalWidth.value;g.u.night.value=of.u.night.value;g.mesh.visible=visible;}},
     destroy(){for(const l of [line,casing,...ghosts.map(g=>g[0])]){scene.remove(l.mesh);l.material.dispose();}geometry.dispose();}};
 }

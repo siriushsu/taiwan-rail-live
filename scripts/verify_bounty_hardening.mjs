@@ -732,7 +732,7 @@ await attempt('LSe', async () => {
 // ═══ R1：一條線組的寫入＝一個 batch ═══════════════════════════════════════════════
 await attempt('R1', async () => {
   // 超長線 120 段、一班 12,001 點（21 批）；板上 120 段都有、X000|X001 有這個人的認領（鎖價 9）。
-  // 期望：標記已判定只有一句（綁 12 個值：10 個（含收下點的里程範圍 kept_d0／kept_d1 與時刻 kept_t0／kept_t1）＋租約圍欄的鍵與值；樣本 id 是一個 21 個元素的 JSON 陣列），跟點數、sample_count、關認領在同一個 batch（共 4 句）。
+  // 期望：標記已判定只有一句（綁 14 個值：12 個（含收下點里程、時刻與誤點里程、分鐘）＋租約圍欄的鍵與值；樣本 id 是一個 21 個元素的 JSON 陣列），跟點數、sample_count、關認領在同一個 batch（共 4 句）。
   // 點數：119 段×3＋9＝366 → 每日計點上限 200。入帳：收下 40–240000 m → 239 點（每日上限 500 之內）。舊版一批一句標記（21 句、每句重綁整份覆蓋段），外加逐段各幾句。
   const A = 'dev-r1-000001';
   const w = world({ seed: boardSql('超長線', XL_SEGS) + claimSql({ id: 'claim-r1', actor: A, seg: KT('超長線', 'X000|X001'), pts: 9 }) });
@@ -743,17 +743,17 @@ await attempt('R1', async () => {
   const g = withMark[0] || [];
   const mark = g.find(s => MARK_RE.test(s.sql));
   let ids = [];
-  try { ids = JSON.parse(mark.p[9]); } catch (e) {}
+  try { ids = JSON.parse(mark.p.at(-3)); } catch (e) {}
   const kinds = g.map(s => /^UPDATE bounty_samples/.test(s.sql) ? 'mark' : /^INSERT INTO bounty_points/.test(s.sql) ? 'points'
     : /^UPDATE bounty_board SET sample_count/.test(s.sql) ? 'sample_count' : /^UPDATE bounty_claims/.test(s.sql) ? 'claims' : s.sql.slice(0, 30));
   const bindChars = g.reduce((a, s) => a + s.p.reduce((b, x) => b + String(x).length, 0), 0);
   ok('R1a [R1] 這一條線組（120 段）的寫入＝一個 batch、四句：標記、點數、sample_count、關認領',
     withMark.length === 1 && J(kinds) === J(['mark', 'points', 'sample_count', 'claims']), J({ batches: withMark.length, kinds }));
   let leaseTok = null;
-  try { leaseTok = JSON.parse(mark.p[11]).token; } catch (e) {}
-  ok('R1b [R1] 標記只有一句、綁 12 個值（最後兩個是租約圍欄：租約的鍵與這一發的租約值），樣本 id 以一個 JSON 陣列帶 21 個（不是一批一句）；整個 batch 綁的字元數 < 64 KB',
-    !!mark && mark.p.length === 12 && mark.p[10] === LEASE && typeof leaseTok === 'string' && leaseTok.length > 0 && ids.length === 21 && bindChars < 65536,
-    J({ p: mark && mark.p.length, fence: mark && mark.p.slice(10), ids: ids.length, bindChars }));
+  try { leaseTok = JSON.parse(mark.p.at(-1)).token; } catch (e) {}
+  ok('R1b [R1] 標記只有一句、綁 14 個值（最後兩個是租約圍欄：租約的鍵與這一發的租約值），樣本 id 以一個 JSON 陣列帶 21 個（不是一批一句）；整個 batch 綁的字元數 < 64 KB',
+    !!mark && mark.p.length === 14 && mark.p.at(-2) === LEASE && typeof leaseTok === 'string' && leaseTok.length > 0 && ids.length === 21 && bindChars < 65536,
+    J({ p: mark && mark.p.length, fence: mark && mark.p.slice(-2), ids: ids.length, bindChars }));
   ok('R1c 結果照舊：ok、點數 200（119×3＋9＝366 過每日上限 200）、120 段 sample_count 各 1、認領 fulfilled、入帳 239 點',
     q.verdicts(w, A, 'R1') === 'ok' && q.points(w, A) === 200 && q.sampleCounts(w, '超長線').length === 120 && q.sampleCounts(w, '超長線').every(n => n === 1) &&
       one(w, "SELECT status FROM bounty_claims WHERE id='claim-r1'").status === 'fulfilled' && st.chips === 239,
@@ -1340,7 +1340,7 @@ await attempt('B1f', async () => {
   const h = { fired: 0 };
   const ob = w.DELAY_DB.batch.bind(w.DELAY_DB);
   w.DELAY_DB.batch = async stmts => {
-    if (!h.fired && stmts.some(x => MARK_RE.test(String(x && x._sql)) && String((x._p || [])[9]).includes(`${A}.T1.`))) { h.fired++; throw new Error('D1_ERROR: 模擬的暫時錯誤'); }
+    if (!h.fired && stmts.some(x => MARK_RE.test(String(x && x._sql)) && String((x._p || []).at(-3)).includes(`${A}.T1.`))) { h.fired++; throw new Error('D1_ERROR: 模擬的暫時錯誤'); }
     return ob(stmts);
   };
   const st = await w.cron({ BOUNTY_VERIFY_ORDER: 'fixed' });
@@ -2144,6 +2144,7 @@ async function plCapture() {
   st.claim = (await withClock(NOW_MS, () => claim(w, A, CARD))).status;
   st.board = (await call(_bounty.bountyBoard, get('/api/bounty-board'), w.env)).status;
   putBatches(w.db, { actor: A, trainNo: 'PL1', pts: leg({ sec: 700 }) });                        // ok 的一班（入帳、貢獻、點數、關認領）
+  putBatches(w.db, { actor: A, trainNo: 'PL2', pts: leg({ sec: 400 }) });                        // ok、但整趟不到 600 秒（零點原因）
   putBatches(w.db, { actor: B, trainNo: 'OV', pts: Array.from({ length: 721 }, (_, i) => ({ d: i, t: 30000 + i, v: 1, acc: 5 })), size: 1 });   // 超量
   const f = await fire(w);                                                                      // 真的 scheduled()：估值＋判定（出錯記錄清掃在開頭）
   st.fire = f.threw ? 'threw ' + f.threw : 'ok';
@@ -2205,7 +2206,11 @@ async function plCapture() {
 // 這份清單刻意手寫、不從 worker.js 產生：從原始碼產生的話，拿掉一處 INDEXED BY 只會讓清單少一項，而不是變紅。
 const PL_PINS = [
   ['上傳：每人每日批數', /COUNT\(\*\) AS n FROM bounty_samples INDEXED BY idx_samples_trip WHERE actor=\? AND trip_date=\?$/],
-  ['bounty-me：最近 60 趟', /FROM bounty_samples INDEXED BY idx_samples_trip WHERE actor=\? ORDER BY trip_date DESC/],
+  ['bounty-me：最近 60 趟', /FROM bounty_samples INDEXED BY idx_samples_trip WHERE actor=\? GROUP BY trip_date, train_no, sys ORDER BY trip_date DESC, last_at DESC, train_no, sys LIMIT 60\)/],
+  ['bounty-me：每一趟的各批次', /FROM recent r CROSS JOIN bounty_samples s INDEXED BY idx_samples_trip WHERE s.actor=\? AND s.trip_date=r.trip_date AND s.train_no=r.train_no AND s.sys=r.sys/],
+  ['bounty-me：基本點', /AS points FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=\? AND day IN \(SELECT value FROM json_each\(\?\)\)/],
+  ['bounty-me：合格搭乘', /FROM ride_log l INDEXED BY sqlite_autoindex_ride_log_1 WHERE l\.actor=s\.actor AND l\.trip_date=s\.trip_date AND l\.train_no=s\.train_no AND l\.sys=s\.sys/],
+  ['bounty-me：零點原因', /FROM json_each\(\?\) q CROSS JOIN bounty_samples s INDEXED BY idx_samples_trip CROSS JOIN json_each\(/],
   ['合併：樣本改名', /^UPDATE bounty_samples INDEXED BY idx_samples_trip SET actor=\? WHERE actor=\?/],
   ['判定：清掃出錯記錄', /NOT EXISTS \(SELECT 1 FROM bounty_samples s INDEXED BY idx_samples_trip WHERE s\.actor = /],
   ['判定：班車清單', /FROM bounty_samples s INDEXED BY idx_samples_pending LEFT JOIN bounty_points p ON p\.actor = s\.actor/],
@@ -2224,7 +2229,7 @@ const PL_PINS = [
   // 誤點車加成（2026-12-10，契約第 10 節）：寫加成那一句裡「這班車已入帳的加成」、bounty-me 的加成紀錄與誤點車的搭乘紀錄。
   ['判定：誤點加成（這一班已入帳的加成）', /FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=w AND day=\? AND kind='adjust' AND substr\(ref, 1, 5\) = 'late\|' AND instr\(ref, \?\) > 0\)/],
   ['bounty-me：誤點加成紀錄', /^SELECT ref, delta FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=\? AND kind='adjust' AND substr\(ref,1,5\)='late\|' ORDER BY day DESC LIMIT 240$/],
-  ['bounty-me：誤點車的搭乘紀錄', /^SELECT trip_date, train_no, late FROM ride_log INDEXED BY sqlite_autoindex_ride_log_1 WHERE actor=\? AND late > 0$/],
+  ['bounty-me：誤點車的搭乘紀錄', /^SELECT trip_date, train_no, sys, late FROM ride_log INDEXED BY sqlite_autoindex_ride_log_1 WHERE actor=\? AND late > 0$/],
   ['判定：入帳（這一班沒入過帳）', /NOT EXISTS \(SELECT 1 FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=w AND day=\? AND \(\(kind='trip' OR/],
   ['認領：刪同一張卡的舊認領', /^DELETE FROM bounty_claims INDEXED BY idx_claims_actor WHERE actor=\? AND status='open' AND train_kind=\?/],
   ['認領：回傳的認領人數', /COUNT\(DISTINCT actor\) AS n FROM bounty_claims INDEXED BY idx_claims_unit WHERE seg_key=\?/],

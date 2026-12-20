@@ -58,6 +58,7 @@ async function look(p, cam, sourceLayer, label, station) {
       inTiles: M.raw.querySourceFeatures('openmaptiles', { sourceLayer }).some(f => nm(f) === label),
       scheduled: state.mode !== 'sched' ? null : decoLabels.some(d => d.name === station) || (state.schedStations || []).some(s => s.name === station && M.getZoom() >= TIER_STYLE[s.tier == null ? 4 : s.tier].lz),
       drawn: labelBoxes.some(b => b.name === station),
+      opacity: Math.max(0, ...labelBoxes.filter(b => b.name === station).map(b => b.opacity ?? 1)),
       tags: layers.map(id => JSON.stringify(M.raw.getFilter(id)).split(TAG).length - 1),
     };
   }, [sourceLayer, label, station, TAG]);
@@ -143,6 +144,22 @@ try {
   hidden('L1 淺色 松山機場站名畫出時不畫「臺北松山機場」(z12.4)', await look(p, flat(tsa, 12.4), 'aerodrome_label', TSA, '松山機場'));
   shown('L2 淺色 z11.5：站名未畫，「臺北松山機場」照樣畫', await look(p, flat(tsa, 11.5), 'aerodrome_label', TSA, '松山機場'));
   hidden('L3 淺色 竹北站名畫出時不畫「竹北市」(z11.5)', await look(p, flat(zb, 11.5), 'place', '竹北市', '竹北'));
+  // 只驗站名框會漏掉剛進場、透明度不到 1% 的站名。底圖地名消失時兩站都必須已經可讀。
+  // 文湖線在此時有一輛車停在松山機場，含終點字的車牌也必須讓站名能接上。
+  await p.evaluate(() => { setPlaying(false); setSimSec(17 * 3600 + 45 * 60); });
+  for (const kind of ['light', 'dark']) {
+    if (kind === 'dark') {
+      await p.evaluate(() => chooseBasemap('dark'));
+      await p.waitForFunction(() => M.getStyleKind() === 'dark' && M.isStyleReady(), null, { timeout: 60000 });
+    }
+    for (const [center, label, station] of [[tsa, TSA, '松山機場'], [khh, KHH, '高雄國際機場']]) {
+      if (kind === 'light') {
+        shown('淺色 ' + station + ' z11.9 只顯示底圖名稱', await look(p, flat(center, 11.9), 'aerodrome_label', label, station));
+      }
+      const r = await look(p, flat(center, 12), 'aerodrome_label', label, station);
+      check(kind + ' ' + station + ' z12 站名完全顯示', r.opacity === 1 && !r.rendered, r);
+    }
+  }
   check('桌面 無頁面錯誤、無 filter 運算式警告', !errors.length && !warns.length, { errors, warns });
   await ctx.close();
 

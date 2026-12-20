@@ -1,6 +1,6 @@
 // GL 底圖守門人(換引擎 M1a):離線陸地(L)與衛星(S)。伺服器/boot 與 verify_gl_tracks.mjs 相同(PORT 43542)。
 // L1 MapLibre 開機:layers[0]=background、[1]=offline-land-fill、[2]=offline-land-line;.stage 有 offline-land;署名含 OpenFreeMap 與 臺灣輪廓。
-// L2 OFM 圖磚全 500 ⇒ 陸地像素=#f1f3f1、海面像素=#d4dadc(±4);dark 切換後 #0e0e0e/#262626。
+// L2 OFM 圖磚全 500 ⇒ 陸地像素=#f6f2e9、海面像素=#bdd9dc(±4);dark 切換後 #0c1423/#102e43。
 // L3 正向對照:移除 offline-land-fill 後陸地像素變成海面色。
 // L4 每次開機 pageerror=0。
 // (S1–S7 見 Task 6)
@@ -40,7 +40,13 @@ async function boot(browser, url, setup) {
   const errs = [];
   page.on('pageerror', e => errs.push(String(e && e.message || e)));
   page.on('console', m => { if (m.type() === 'error' && (u => u === '' || /index\.html/.test(u))(((m.location && m.location()) || {}).url || '')) errs.push('console.error: ' + m.text().slice(0, 200)); });
-  await page.addInitScript(() => { localStorage.setItem('trainmap-howto-seen', '1'); });
+  await page.addInitScript(() => {
+    localStorage.setItem('trainmap-howto-seen', '1');
+    localStorage.setItem('trainmap-basemap', 'map');
+    localStorage.setItem('trainmap-appearance', 'light');
+    localStorage.setItem('ri-home-opening', '0');
+    localStorage.setItem('trainmap-satplus-seen', '1');
+  });
   if (setup) await setup(page);
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__state && window.__state?.ready, null, { timeout: 60000 });
@@ -70,7 +76,7 @@ async function pixelAt(page, lat, lon) { // 目標點先移到畫面中央(邊�
 }
 const LAND = [23.70, 120.90], SEA = [25.20, 121.80]; // 中央山脈 / 基隆外海
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ channel: 'chrome', headless: true });
 let matrix;
 try {
   matrix = await runEngineMatrix(async ({ engine, engineUrl, check, onlyFor }) => {
@@ -83,11 +89,11 @@ try {
       'L1 陸地兩層緊貼 background 之上且 .stage.offline-land',
       'L1b 署名含 OpenFreeMap(TileJSON 自帶)與 臺灣輪廓：內政部(自訂)',
       'L4a 零 pageerror/console.error',
-      'L2 light:陸地 #f1f3f1、海面 #d4dadc',
-      'L2b dark:陸地 #0e0e0e、海面 #262626',
+      'L2 light:陸地 #f6f2e9、海面 #bdd9dc',
+      'L2b dark:陸地 #0c1423、海面 #102e43',
       'L3 正向對照:移除 fill 後陸地像素變海面色',
       'L4b 零 pageerror/console.error',
-      'S1 衛星 style 層序 background/陸地/sat6/sat、.stage.sat、非 Plus=sat-lq(tileSize 256)',
+      'S1 衛星 style 層序 background/陸地/sat6/sat/aerial-sea、.stage.sat、非 Plus=sat-lq(tileSize 256)',
       'S1b 衛星署名=Esri+內政部,無 OFM',
       'S2 記帳=實際請求數(開衛星後閒置)',
       'S2b 平移後仍逐張相等',
@@ -121,14 +127,14 @@ try {
     await page.waitForFunction(() => window.__ofmGl && window.__ofmGl?.getLayer && window.__ofmGl?.getLayer('offline-land-fill'), null, { timeout: 30000 }).catch(() => {});
     await page.evaluate(() => window.__M.setView([24.0, 121.0], 8, { animate: false })); await idle(page); await page.waitForTimeout(300);
     const land = await pixelAt(page, ...LAND), sea = await pixelAt(page, ...SEA);
-    ck(near(land, '#f1f3f1') && near(sea, '#d4dadc'), 'L2 light:陸地 #f1f3f1、海面 #d4dadc', `land=${land} sea=${sea}`);
-    await page.evaluate(() => new Promise(res => { window.__ofmGl.once('style.load', res); window.__state.mapDark = true; setBasemap(); setTimeout(res, 10000); })); // 先掛監聽再切 style(競態),10s 上限
+    ck(near(land, '#f6f2e9') && near(sea, '#bdd9dc'), 'L2 light:陸地 #f6f2e9、海面 #bdd9dc', `land=${land} sea=${sea}`);
+    await page.evaluate(() => new Promise(res => { window.__ofmGl.once('style.load', res); chooseBasemap('dark'); setTimeout(res, 10000); })); // 先掛監聽再切 style(競態),10s 上限
     await page.waitForFunction(() => window.__ofmGl?.getLayer('offline-land-fill'), null, { timeout: 10000 }); await idle(page); await page.waitForTimeout(300);
     const landD = await pixelAt(page, ...LAND), seaD = await pixelAt(page, ...SEA);
-    ck(near(landD, '#0e0e0e') && near(seaD, '#262626'), 'L2b dark:陸地 #0e0e0e、海面 #262626', `land=${landD} sea=${seaD}`);
+    ck(near(landD, '#0c1423') && near(seaD, '#102e43'), 'L2b dark:陸地 #0c1423、海面 #102e43', `land=${landD} sea=${seaD}`);
     await page.evaluate(() => window.__ofmGl.removeLayer('offline-land-fill')); await page.waitForTimeout(300);
     const landX = await pixelAt(page, ...LAND);
-    ck(near(landX, '#262626'), 'L3 正向對照:移除 fill 後陸地像素變海面色', `land=${landX}`);
+    ck(near(landX, '#102e43'), 'L3 正向對照:移除 fill 後陸地像素變海面色', `land=${landX}`);
     ck(errs.length === 0, 'L4b 零 pageerror/console.error', errs.join(' | ').slice(0, 300));
     await ctx.close();
   }
@@ -152,8 +158,8 @@ try {
     await page.click('#satBtn');
     await page.waitForFunction(() => window.__state?.basemap === 'sat' && window.__ofmGl?.getSource && window.__ofmGl?.getSource('sat'), null, { timeout: 15000 });
     await page.waitForFunction(() => window.__ofmGl?.getLayer('offline-land-fill'), null, { timeout: 10000 }); await idle(page); await page.waitForTimeout(500);
-    const s1 = await page.evaluate(() => ({ order: window.__ofmGl.getLayersOrder().slice(0, 5), cls: document.querySelector('.stage').classList.contains('sat'), kind: window.__M.getStyleKind(), attrib: (document.querySelector('.maplibregl-ctrl-attrib-inner') || {}).textContent || '', ts: window.__ofmGl.getSource('sat').tileSize }));
-    ck(JSON.stringify(s1.order) === JSON.stringify(['background', 'offline-land-fill', 'offline-land-line', 'sat6', 'sat']) && s1.cls && s1.kind === 'sat-lq' && s1.ts === 256, 'S1 衛星 style 層序 background/陸地/sat6/sat、.stage.sat、非 Plus=sat-lq(tileSize 256)', JSON.stringify(s1).slice(0, 200));
+    const s1 = await page.evaluate(() => ({ order: window.__ofmGl.getLayersOrder().slice(0, 6), cls: document.querySelector('.stage').classList.contains('sat'), kind: window.__M.getStyleKind(), attrib: (document.querySelector('.maplibregl-ctrl-attrib-inner') || {}).textContent || '', ts: window.__ofmGl.getSource('sat').tileSize }));
+    ck(JSON.stringify(s1.order) === JSON.stringify(['background', 'offline-land-fill', 'offline-land-line', 'sat6', 'sat', 'aerial-sea']) && s1.cls && s1.kind === 'sat-lq' && s1.ts === 256, 'S1 衛星 style 層序 background/陸地/sat6/sat/aerial-sea、.stage.sat、非 Plus=sat-lq(tileSize 256)', JSON.stringify(s1).slice(0, 200));
     ck(/Esri/.test(s1.attrib) && /臺灣輪廓/.test(s1.attrib) && !/OpenFreeMap/.test(s1.attrib), 'S1b 衛星署名=Esri+內政部,無 OFM', s1.attrib.slice(0, 120));
     const stat = () => page.evaluate(() => window.__satStats());
     let st = await stat();

@@ -107,7 +107,9 @@ const probe = () => {
     if (cp.x < 0 || cp.y < 0 || cp.x > map.getSize().x || cp.y > map.getSize().y) continue;
     const hit = drawn.find(d => Math.abs(d.x - cp.x) < 1.5 && Math.abs(d.y - (cp.y + 0.5)) < 1.5);
     if (!hit) continue;                       // 這台被別的東西蓋掉/沒畫牌，不列入
-    const want = EXPECT[String(truthStrict(tr))];
+    const dest = ln.stations[tr.at(-2)].name;
+    const short = { 機場第一航廈站: '一航', 機場第二航廈站: '二航' }[dest] || dest[0];
+    const want = EXPECT[String(truthStrict(tr))] + ' ' + short;
     matched++;
     if (String(truthStrict(tr)) === 'null') blanks++;
     if (hit.s !== want) mismatches.push({ stops: tr.filter((_, i) => i % 2 === 0).join(','), want, got: hit.s });
@@ -115,12 +117,12 @@ const probe = () => {
       bg: hit.body ? hit.body.bg : '', lineTo: hit.body ? hit.body.lineTo : -1, arcTo: hit.body ? hit.body.arcTo : -1 });
   }
 
-  const tags = drawn.map(d => d.s).filter(s => s.length <= 2);
+  const tags = drawn.map(d => d.s.split(' ')[0]);
   // 控制組要對照的是「別的線的車牌」，不是隨便什麼被畫出來的字——站名一定會被畫，
   // 拿它當對照等於恆真、零訊號。所以只認其他捷運線自己的 abbr。
   const otherAbbrs = [...new Set(state.lines.filter(l => l._sys !== 'tymc').map(l => l.abbr))];
   const otherLineTags = otherAbbrs.filter(ab => tags.includes(ab));
-  const otherFonts = [...new Set(drawn.filter(d => otherAbbrs.includes(d.s)).map(d => d.font))];
+  const otherFonts = [...new Set(drawn.filter(d => otherAbbrs.includes(d.s.split(' ')[0])).map(d => d.font))];
   // E2:官方值 vs 停靠樣態。兩邊都不經過實作,純粹拿資料互相對質。
   let patCertain = 0; const patConflicts = [];
   for (const tr of ln._tt || []) {
@@ -159,7 +161,7 @@ check('E2 交叉驗：停靠樣態推得出車種的班次，官方 TrainType �
   out.patCertain > out.tripCount * 0.9 && out.patConflicts.length === 0,
   `認出 set「${out.setKey}」；${out.tripCount} 班中樣態可確定 ${out.patCertain} 班，與官方不合 ${out.patConflicts.length} 班` +
   (out.patConflicts.length ? `：${out.patConflicts.slice(0, 3).map(c => `[${c.stops}] 樣態「${c.pat}」官方「${c.off}」`).join(' | ')}` : ''));
-check('C 控制組：其他捷運線的車牌仍是它自己的線代號（沒有把別的系統一起改掉）',
+check('C 控制組：其他捷運線的車牌仍以自己的線代號開頭（沒有把別的系統一起改掉）',
   out.otherLineTags.length > 0,
   `同幀畫出的他線車牌：${out.otherLineTags.join('、') || '(無)'}（候選 abbr：${out.otherAbbrs.join('、')}）`);
 

@@ -67,6 +67,8 @@ export function createTrainHalo(scene) {
     for(const b of batches){b.count=0;b.mesh.visible=false;}
     for(const n of plates)n.mesh.visible=false;
     platesUsed=0;
+    // 壓低背景車的光暈，跟隨中與自製列車維持原亮度。
+    const backgroundAlpha=globalThis.RailMapArt?.sat() ? .56 : globalThis.RailMapArt?.dark() ? .72 : 1;
     // 真車的光環開關(display.trainHalo,「更多」選單)只管真車;自製車另有自己的開關(兩個開關互不影響),
     // 所以這個 if 不能再包住整個迴圈——自製車要繞過 stats.enabled,在迴圈內部各自判斷。
     if(display?.enabled!==false)for(const m of models.values()) {
@@ -90,6 +92,7 @@ export function createTrainHalo(scene) {
         if(p[0]&&p[0].z>=-1&&p[0].z<=1)nameplateAt(p[0].x,p[0].y,p[0].z,sample.label||'',color,m.screenPose.haloSizeMul||1,width,height,m.screenPose.systemId==='thsr_sched',m.screenPose.plate);
         continue;
       }
+      const haloAlpha=ownTrain||m.screenPose.followed ? 1 : backgroundAlpha;
       const sizeMul=ownTrain?(m.screenPose.haloSizeMul||1):1;
       radius*=sizeMul;
       const palette=haloPalette(color,night,ownTrain?{warmMix:false}:undefined);let visible=false;
@@ -102,7 +105,7 @@ export function createTrainHalo(scene) {
           ex=east.x-q.x,ey=east.y-q.y,ez=east.z-q.z,nx=north.x-q.x,ny=north.y-q.y,nz=north.z-q.z,det=ex*ny-ey*nx,
           gx=Math.abs(det)>1e-8?(ez*ny-ey*nz)/det:0,gy=Math.abs(det)>1e-8?(ex*nz-ez*nx)/det:0;
         const b=c.underground?underground:surface;let carVisible=false;
-        scatterCar(a,q,z,radius,k,palette.alpha*opacity,(x,y,angle,rx,ry,alpha)=>{
+        scatterCar(a,q,z,radius,k,palette.alpha*opacity*haloAlpha,(x,y,angle,rx,ry,alpha)=>{
           const cos=Math.cos(angle),sin=Math.sin(angle),extentX=Math.abs(cos*rx)+Math.abs(sin*ry),extentY=Math.abs(sin*rx)+Math.abs(cos*ry);
           if(x+extentX<0||x-extentX>width||y+extentY<0||y-extentY>height)return;
           ensure(b,b.count+6);const attr=b.mesh.geometry.attributes;

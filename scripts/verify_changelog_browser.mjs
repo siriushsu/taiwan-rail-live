@@ -220,7 +220,10 @@ const widths = [360, 375, 414, 768];
 // 12/19：v1219a 北捷跨年備案班表 trtcnewyear1219、台鐵元旦連假班表 tranewyear1219 再加 2 條。
 // 12/19：v1219b 立體地圖短隧道軌道高度 tunnelheight1219 再加 1 條。
 // 12/20：v1220c 玉里待避股道 yulisiding1220 再加 1 條。
-const expectedHistoryCount = 716;
+// 12/20：中和新蘆線車牌終點 orangedest1220 再加 1 條。
+// 12/21：各線車牌終點首字 mapdest1221 再加 1 條。
+// 12/21：明圖、暗圖與衛星圖的站名與配色 mapart1220 再加 1 條。
+const expectedHistoryCount = 719;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

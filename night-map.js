@@ -40,13 +40,36 @@
         this.selection=new Map();this.targets=[];this.fadeStart=0;this.fadeDuration=360;this.fading=false;
         const shader = (type,source) => { const s=gl.createShader(type); gl.shaderSource(s,source); gl.compileShader(s); if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
         const modern=!!gl.createVertexArray;
-        const vs=shader(gl.VERTEX_SHADER,(modern?'#version 300 es\nin':'attribute')+' vec4 position; '+(modern?'in':'attribute')+' vec2 transition; uniform mat4 matrix; uniform float progress; uniform float zoomOpacity; '+(modern?'out':'varying')+' float alpha; void main(){gl_Position=matrix*vec4(position.xyz,1.0);alpha=position.w*mix(transition.x,transition.y,smoothstep(0.0,1.0,progress))*zoomOpacity;}');
+        // 地標資料 shinkong-landmark-v1。以公尺為單位讓近景線框平滑過渡，旋轉時仍落在同一街廓。
+        this.shinkong=maplibregl.MercatorCoordinate.fromLngLat([121.51531117744537,25.04598631427511],1);
+        // 留下屋頂的辨識度，優先收斂密集的樓層線與垂直角線。
+        const vs=shader(gl.VERTEX_SHADER,`${modern?'#version 300 es\nin':'attribute'} vec4 position;
+          ${modern?'in':'attribute'} vec2 transition;
+          uniform mat4 matrix;
+          uniform float progress, zoomOpacity;
+          uniform vec2 nightDetail;
+          uniform vec4 stationBlock;
+          ${modern?'out':'varying'} float alpha;
+          void main(){
+            gl_Position=matrix*vec4(position.xyz,1.0);
+            alpha=position.w*mix(transition.x,transition.y,smoothstep(0.0,1.0,progress))*zoomOpacity;
+            if(nightDetail.x>0.5){
+              float farMix=smoothstep(0.90,1.29,gl_Position.w*nightDetail.y);
+              float detail=position.w>0.3?mix(.82,.39,farMix):(position.w>0.18?mix(.62,.135,farMix):mix(.46,0.0,farMix));
+              float meters=distance(position.xy,stationBlock.xy)*stationBlock.z;
+              float nearBlock=(1.0-smoothstep(105.0,235.0,meters))*(1.0-farMix)*smoothstep(15.0,16.0,stationBlock.w);
+              float reduction=position.w>0.3 ? .18 : (position.w>0.18 ? .37 : .53);
+              alpha*=detail*(1.0-nearBlock*reduction);
+            }
+          }`);
         const fs=shader(gl.FRAGMENT_SHADER,(modern?'#version 300 es\n':'')+'precision mediump float; '+(modern?'in':'varying')+' float alpha; '+(modern?'out vec4 color;':'')+' void main(){'+(modern?'color':'gl_FragColor')+'=vec4(vec3(.588,.745,1.0)*alpha,alpha);}');
         this.program=gl.createProgram(); gl.attachShader(this.program,vs);gl.attachShader(this.program,fs);gl.linkProgram(this.program);
         gl.deleteShader(vs);gl.deleteShader(fs);
         if(!gl.getProgramParameter(this.program,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(this.program));
         this.attribute=gl.getAttribLocation(this.program,'position'); this.matrix=gl.getUniformLocation(this.program,'matrix');
+        this.stationBlock=gl.getUniformLocation(this.program,'stationBlock');
         this.transitionAttribute=gl.getAttribLocation(this.program,'transition');this.progress=gl.getUniformLocation(this.program,'progress');this.zoomOpacity=gl.getUniformLocation(this.program,'zoomOpacity');
+        this.nightDetail=gl.getUniformLocation(this.program,'nightDetail');
         this.buffer=gl.createBuffer();this.transitionBuffer=gl.createBuffer(); this.vao=gl.createVertexArray?.();
         // 與 rail-3d/station-layer.js 的遮罩同一條規則:手指拖曳／慣性／飛行動畫距上次移動 <400ms 就先不重建,
         // 最多延後 15s。地形圖磚到貨會改高度,整批快取作廢。
@@ -161,6 +184,9 @@
         gl.bindBuffer(gl.ARRAY_BUFFER,this.transitionBuffer);gl.enableVertexAttribArray(this.transitionAttribute);gl.vertexAttribPointer(this.transitionAttribute,2,gl.FLOAT,false,8,0);
         gl.uniform1f(this.progress,Math.max(0,Math.min(1,(now-this.fadeStart)/this.fadeDuration)));
         const zoom=Math.max(0,Math.min(1,(this.raw.getZoom()-14)/.7));gl.uniform1f(this.zoomOpacity,zoom*zoom*(3-2*zoom));
+        const tower=this.shinkong;
+        gl.uniform4f(this.stationBlock,tower.x-o[0],tower.y-o[1],1/tower.z,this.raw.getZoom());
+        gl.uniform2f(this.nightDetail,window.RailMapArt?.dark()?1:0,1/Math.max(1,this.raw.transform?.cameraToCenterDistance||1));
         gl.uniformMatrix4fv(this.matrix,false,matrix);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
         gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.lineWidth(1);gl.drawArrays(gl.LINES,0,this.count);gl.bindVertexArray?.(null);
         if(this.fading)this.raw.triggerRepaint();
