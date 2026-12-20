@@ -41,16 +41,20 @@ export function createPhysicalMotion(pack,profiles,dispatch,{requireSignature=tr
    const half=(f?f.lengths.reduce((a,b)=>a+b,0):240)/2,moves=[];let ids=plan.pathIds;
    stops.forEach((s,w)=>{
     if(!yieldsAt(tr,s)||!w||w===last)return;
-    const avoidNodes=new Set(),avoidRes=new Set();
-    for(const T of (s._plannedDwell?s._overtakePeers:s._ttYield.peers)||[]){
-     const ts=T.stops?.find(x=>stationKey('tra_sched',x.name)===names[w]);
-     if(yieldsAt(T,ts)&&!servedFirst(T,ts,tr,s))continue;
-     const route=routeAt(T,s.name);if(!route)continue;
-     for(const n of route.nodes)avoidNodes.add(n);for(const x of route.res)avoidRes.add(x);
-    }
-    if(!avoidNodes.size)return;
     const fixed=stops.map((x,k)=>!k||k===last||x.stop!==false||(!!x._plannedDwell&&k!==w));
-    const r=sidings.reroute({ids,names,coords,fixed,w,avoidNodes,avoidRes,half});
+    const pick=peers=>{
+     const avoidNodes=new Set(),avoidRes=new Set();
+     for(const T of peers){
+      const ts=T.stops?.find(x=>stationKey('tra_sched',x.name)===names[w]);
+      if(yieldsAt(T,ts)&&!servedFirst(T,ts,tr,s))continue;
+      const route=routeAt(T,s.name);if(!route)continue;
+      for(const n of route.nodes)avoidNodes.add(n);for(const x of route.res)avoidRes.add(x);
+     }
+     return avoidNodes.size?sidings.reroute({ids,names,coords,fixed,w,avoidNodes,avoidRes,half}):null;
+    };
+    // 先避開待避窗前後 120 秒內到離站的每一班（它們的車身那時可能已壓在站場股道上）；排不出空股就從離待避窗最遠的放掉，最少留 ±30 秒那份。
+    const [near,wide]=s._plannedDwell?[s._overtakePeers,s._overtakePeersWide]:[s._ttYield.peers,s._ttYield.peersWide];
+    let r=null;for(let n=(wide||near||[]).length;!r&&n>=(near||[]).length;n--)r=pick((wide||near).slice(0,n));
     if(r){ids=r.ids;moves.push({stopIndex:w,node:r.node,changed:r.changed});}
    });
    return moves.length?{pathIds:ids,moves}:null;

@@ -6186,7 +6186,7 @@
 
   <footer class="site-foot">
     <details class="foot-box">
-      <summary><span>更新紀錄</span><span class="foot-sub">最後更新：2026/12/19</span></summary>
+      <summary><span>更新紀錄</span><span class="foot-sub">最後更新：2026/12/20</span></summary>
       <!-- 第一層是「最近更新」的檢視,不是正本:每一條都用 data-cl-of 指向第二層某條的 data-cl。
            要把一條擠出第一層之前,它的正本必須已經在第二層存在——2026-08-03 就踩過一次:8/1 的
            衛星計費那條只活在第一層(第二層只有一句夾在 7/25 條目裡、日期對不上的附帶說明),
@@ -6194,6 +6194,7 @@
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
+        <li data-cl-of="yulisiding1220"><span class="d">12/20</span><span>修正立體地圖上台鐵列車在玉里站待避時，跟稍後進站的列車停在同一股軌道：現在會先排到空的股道</span></li>
         <li data-cl-of="tunnelheight1219"><span class="d">12/19</span><span>我重新估算了立體地圖上七座短隧道內的鐵軌高度，也調整了進出隧道的坡度</span></li>
         <li data-cl-of="trtcnewyear1219"><span class="d">12/19</span><span>北捷跨年備案班表：官方公告 12/31 早上 6 點到 1/1 午夜 24 點連續 42 小時不收班（新北投、小碧潭支線除外），網站沒有即時資料時，整夜也會有車</span></li>
         <li data-cl-of="tranewyear1219"><span class="d">12/19</span><span>台鐵元旦連假班表已排到 2027/1/1，連 12/31 跨年散場後、1/1 凌晨加開的 28 班車也在地圖上</span></li>
@@ -6201,7 +6202,6 @@
         <li data-cl-of="xferday1218"><span class="d">12/18</span><span>修正跟車卡「你的接續班次」：改照當天的班表列出，週五、週末與假日不再混進別天才有的班次；全台同框的高鐵看板也不再寫「已套用台鐵即時誤點」</span></li>
         <li data-cl-of="afrnewyear1218"><span class="d">12/18</span><span>阿里山林鐵 2027 年 1/1 起換成新時刻表，並加開每天一往返的新列車「森里號」（1/2 起開行）；網站到日期會自動換表，12/31 以前的班次不變</span></li>
         <li data-cl-of="marathon1218"><span class="d">12/18</span><span>12/20 臺北馬拉松當天，北捷各主線提前清晨 5 點起陸續發車，地圖上 5 點就有車；新北投、小碧潭支線仍 6 點開始，6 點後照原本假日班表</span></li>
-        <li data-cl-of="overlap1217"><span class="d">12/17</span><span>修正立體地圖上兩處對向列車會車時車身互相穿過：臺南地下化南端出口兩股靠得太近，現在把北上那股往外移開；成功—追分之間被排在同一股的兩班車，現在各走各的股道</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
@@ -6235,6 +6235,7 @@
         <li data-cl="weatherapp1023"><span class="d">10/23</span><span>修正 App 颱風資訊整份重複顯示，改為各系統公告；補上新北環狀線、三鶯線 10/23 約 15 分鐘班距，淡海與安坑仍待確認</span></li>
         <li data-cl="weather1022"><span class="d">10/22</span><span>新增颱風期間全台鐵道營運提醒與官方來源，明確標示停駛、調整班距及待確認資訊；地圖有車不代表實際開行；開啟颱風公告時跟車卡暫時隱藏</span></li>
         <li class="grp">路網與車站</li>
+        <li data-cl="yulisiding1220"><span class="d">12/20</span><span>修正立體地圖上台鐵列車在玉里站待避時，跟稍後進站的列車停在同一股軌道：現在會先排到空的股道</span></li>
         <li data-cl="tunnelheight1219"><span class="d">12/19</span><span>我重新估算了立體地圖上七座短隧道內的鐵軌高度，也調整了進出隧道的坡度</span></li>
         <li data-cl="trtcnewyear1219"><span class="d">12/19</span><span>北捷跨年備案班表：官方公告 12/31 早上 6 點到 1/1 午夜 24 點連續 42 小時不收班（新北投、小碧潭支線除外），網站沒有即時資料時，整夜也會有車</span></li>
         <li data-cl="tranewyear1219"><span class="d">12/19</span><span>台鐵元旦連假班表已排到 2027/1/1，連 12/31 跨年散場後、1/1 凌晨加開的 28 班車也在地圖上</span></li>
@@ -7998,7 +7999,8 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1218c：車站看板標題加台語站名標籤，按了播教育部《臺灣台語常用詞辭典》附錄站名的錄音（對照表 data/taigi_station_names.json、音檔 assets/taigi-stations/ 同源供檔，產生腳本 scripts/build_taigi_station_names.py；更新紀錄 taigi1218）。
 // v1219a：併入北捷跨年 42 小時備案班表（special_ops trtc-20261231-newyear）與台鐵班表窗推進到 2027-01-01（含元旦凌晨加班車）；前端只加更新紀錄 trtcnewyear1219、tranewyear1219。
 // v1219b：更新立體地圖七座短隧道與引道的軌道高度（tunnelheight1219）。
-const BUILD = 'v1219b';
+// v1220c：台鐵待避車選股改看前後 120 秒內到離站的車，排不出空股再縮回 30 秒（claude/yuli-overtake-1220，更新紀錄 yulisiding1220）。
+const BUILD = 'v1220c';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -12813,6 +12815,7 @@ function applyRunProfile(s, k0, k1, rp, runKm) {
 const OVERTAKE_LOOKAHEAD_KM = 25;             // 待避站到預測追上點最遠回看距離
 const OVERTAKE_CLEAR_SEC = 30;                // 後車通過後的放行間隔
 const OVERTAKE_MAX_WAIT_SEC = 600;            // 超過十分鐘不是近距離追越，交給既有防追撞邊界
+const OVERTAKE_THROAT_SEC = 120;              // 別班到站前、離站後這段時間車身可能已壓在本站股道上（減速進站、加速出站）
 function clearPlannedOvertakes(trains) {
   for (const tr of trains) for (const st of (tr.stops || [])) {
     // applySchedSystems 可能在同一頁因切群組重跑；每次都先回到密化班表剛載入的通過時刻，
@@ -12821,7 +12824,7 @@ function clearPlannedOvertakes(trains) {
       if (st._trafficArr0 == null) { st._trafficArr0 = st.arrSec; st._trafficDep0 = st.depSec; }
       else { st.arrSec = st._trafficArr0; st.depSec = st._trafficDep0; }
     }
-    delete st._overtakeDep0; delete st._plannedDwell; delete st._overtakeBy; delete st._overtakePeers; delete st._ttYield; delete st._overtakeRef; delete st._meetStop;
+    delete st._overtakeDep0; delete st._plannedDwell; delete st._overtakeBy; delete st._overtakePeers; delete st._overtakePeersWide; delete st._ttYield; delete st._overtakeRef; delete st._meetStop;
   }
 }
 function reassignTrainProfile(tr) {
@@ -13077,17 +13080,25 @@ function planSameDirectionOvertakes(trains, union, sections, tracks, banned = ne
 // 派車表有計畫的車在這種站已由 F2b（scripts/repair_tra_overtake_tracks.mjs）分好股道；派車表沒有計畫、借別班路徑的
 // 加開車（綁定 route-template）沒經過它，常跟被超越車壓在同一股（11-08 埔心 6528 過站時，1160 就停在同一股）。
 // 換不換股由 motion.js 依兩班的綁定方式決定，這裡只收名單。
+// 到站時刻是整列中心停妥的時刻，車頭早一分多鐘就進了站場，只收 ±30 秒會漏掉：2026-12-25 的 6677 在玉里等 324、17:01:06 開，
+// 5249 17:02:00 才到站，車身 17:00:55 就壓進同一股 11 秒。所以另收一份放寬到 ±120 秒的（`_overtakePeersWide`、`_ttYield.peersWide`），
+// 照時段離待避窗的遠近排，立體地圖先整份避開、排不出空股再從最遠的放掉。兩種待避都要收：同站兩班都在待避時由後到的避開先到的，
+// 後到的若是時刻表待避（12-25 的 5249 等 4542），它的名單裡也得看得到先到的 6677。
 function attachOvertakePeers(trains) {
   const at = new Map();
   for (const tr of trains) for (const st of (tr.stops || [])) (at.get(st.name) || at.set(st.name, []).get(st.name)).push([tr, st]);
   for (const tr of trains) (tr.stops || []).forEach((st, i, ss) => {
-    const lo = st.arrSec - OVERTAKE_CLEAR_SEC, hi = st.depSec + OVERTAKE_CLEAR_SEC;
-    const near = () => at.get(st.name).filter(([o, x]) => o !== tr && x.depSec >= lo && x.arrSec <= hi).map(([o]) => o);
-    if (st._plannedDwell) { Object.defineProperty(st, '_overtakePeers', { value: near(), configurable: true, writable: true }); return; }
+    const gap = x => Math.max(0, st.arrSec - x.depSec, x.arrSec - st.depSec);
+    const near = (sec = OVERTAKE_CLEAR_SEC) => at.get(st.name).filter(([o, x]) => o !== tr && gap(x) <= sec).sort((a, b) => gap(a[1]) - gap(b[1])).map(([o]) => o);
+    if (st._plannedDwell) {
+      Object.defineProperty(st, '_overtakePeers', { value: near(), configurable: true, writable: true });
+      Object.defineProperty(st, '_overtakePeersWide', { value: near(OVERTAKE_THROAT_SEC), configurable: true, writable: true });
+      return;
+    }
     if (!i || i === ss.length - 1 || st.stop === false || !(st.depSec > st.arrSec)) return;
     const by = at.get(st.name).filter(([o, x]) => o !== tr && x.arrSec >= st.arrSec && x.depSec <= st.depSec
       && (x.arrSec > st.arrSec || x.depSec < st.depSec)).map(([o]) => o);
-    if (by.length) Object.defineProperty(st, '_ttYield', { value: { by, peers: near() }, configurable: true, writable: true });
+    if (by.length) Object.defineProperty(st, '_ttYield', { value: { by, peers: near(), peersWide: near(OVERTAKE_THROAT_SEC) }, configurable: true, writable: true });
   });
 }
 // 不辦客的單線會車停車（issue #65）：653 在東竹等 418 交會，東竹在時刻表上是通過站。通過觀測把通過時刻推到
