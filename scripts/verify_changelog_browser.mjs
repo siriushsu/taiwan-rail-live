@@ -223,7 +223,9 @@ const widths = [360, 375, 414, 768];
 // 12/20：中和新蘆線車牌終點 orangedest1220 再加 1 條。
 // 12/21：各線車牌終點首字 mapdest1221 再加 1 條。
 // 12/21：明圖、暗圖與衛星圖的站名與配色 mapart1220 再加 1 條。
-const expectedHistoryCount = 719;
+// 12/21：兩個配樂歌單與日中同步歌詞 musicdec1221 再加 1 條。
+// 12/21：松山機場站名位置 songshan1221 再加 1 條。
+const expectedHistoryCount = 721;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

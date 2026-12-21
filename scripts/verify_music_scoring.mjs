@@ -56,7 +56,7 @@ await ctx.addInitScript(() => {           // 鍵名照 2026-08-13 那份驗收�
 });
 await page.goto(`http://127.0.0.1:${PORT}/index.html`, { waitUntil: 'domcontentloaded' });
 await page.waitForFunction(() => typeof window.musicPickPool === 'function'
-  && window.MUSIC_DATA && window.MUSIC_DATA.pools && window.MUSIC_DATA.pools.length === 20,
+  && window.MUSIC_DATA && window.MUSIC_DATA.pools && window.MUSIC_DATA.pools.length === 22,
   null, { timeout: 30000 });
 
 // ── A. 分區判定。期望值來自「這個座標在哪個縣市」這個外部事實 ──
@@ -109,9 +109,11 @@ ok('C3 選出的池與情境相容', grid.every(g => !g.id ||
 ok('C4 選出的池一律是 auto', grid.every(g => !g.id || g.auto === true),
   grid.filter(g => g.id && !g.auto).map(g => g.id).join(', '));
 // 正向對照:auto:false 的池絕不可被自動選到(否則「乾脆全放行」也會全綠)
+const manualOnly = ['rainy-city', 'island-community', 'rail-texture-score', 'lofi', 'violin', 'jazz', 'piano',
+  'japanese-vocals', 'travel-instrumentals'];
 ok('C5 手動限定池不得出現在任何一格',
-  !grid.some(g => ['rainy-city', 'island-community', 'rail-texture-score', 'lofi', 'violin', 'jazz', 'piano'].includes(g.id)),
-  grid.filter(g => ['rainy-city', 'island-community', 'rail-texture-score', 'lofi', 'violin', 'jazz', 'piano'].includes(g.id)).map(g => `${g.z}×${g.h}→${g.id}`).join(', '));
+  !grid.some(g => manualOnly.includes(g.id)),
+  grid.filter(g => manualOnly.includes(g.id)).map(g => `${g.z}×${g.h}→${g.id}`).join(', '));
 
 // ── D. 同分輪替。花蓮×清晨是刻意的平手格(花蓮山海地理命中 2 分、晨曦初班時段命中 2 分)──
 const picks = await page.evaluate(() => {
@@ -158,6 +160,21 @@ ok('E4 單池模式只播那一池(=該池已上架曲數)', e4.pool > 0 && e4.p
 ok('E5 家族模式聚合該家族已上架的池(=Σ city-circuit 已上架曲數,且多於單池)',
   e4.fam === e4.famExpect && e4.fam > e4.pool && e4.famAllPaid, JSON.stringify(e4));
 ok('E5b 免費模式回到 57 首', e4.free === 57, JSON.stringify(e4));
+
+for (const [id, count] of [['japanese-vocals', 9], ['travel-instrumentals', 11]]) {
+  const result = await page.evaluate(id => {
+    const choose = active => {
+      state.plus = { active };
+      window.musicApplyMode({ kind: 'pool', id }, { noLoad: true });
+      return { kind: window.musicEffectiveMode().kind, files: state.music.list.slice() };
+    };
+    return { locked: choose(false), unlocked: choose(true) };
+  }, id);
+  ok(`E5c ${id} 未開通時維持免費曲庫`, result.locked.kind === 'free' &&
+    result.locked.files.length === 57 && result.locked.files.every(src => !src.startsWith('_pass/')));
+  ok(`E5d ${id} 開通後只播放該歌單`, result.unlocked.kind === 'pool' &&
+    result.unlocked.files.length === count && result.unlocked.files.every(src => src.startsWith('_pass/' + id + '/')));
+}
 
 // 空池不得讓音樂靜掉:未上架的池要退回免費
 const e6 = await page.evaluate(() => {

@@ -38,7 +38,9 @@ const USER_CAM = { center: [121.525, 25.035], zoom: 12.4, pitch: 55, bearing: -1
 async function boot(p, kind) {
   await p.goto(base + '?map=' + kind + '&lang=zh-TW');
   await p.waitForFunction(k => typeof M !== 'undefined' && M && M.getStyleKind && M.getStyleKind() === k && M.isStyleReady() && typeof state !== 'undefined' && state.ready, kind, { timeout: 90000 });
-  await p.evaluate(() => { state.playing = false; });
+  // 開頁時間決定哪些列車恰好停靠。車牌優先於站名，單純暫停仍會令同一版的結果隨班次改變。
+  // 分別驗凌晨的站名、早尖峰的車牌讓位，以及下方 17:45 有車停靠時的站名透明度。
+  await p.evaluate(() => { setPlaying(false); setSimSec(3 * 3600); });
 }
 async function settle(p) {
   await p.waitForFunction(() => M.raw.loaded() && M.raw.areTilesLoaded() && !M.raw.isMoving(), null, { timeout: 60000 });
@@ -70,6 +72,35 @@ function hidden(name, r, needDrawn = true) {
 // 「照樣畫」：站名還沒到畫的縮放，底圖標籤要看得到
 function shown(name, r) {
   check(name, r.layers > 0 && r.inTiles && !r.scheduled && !r.drawn && r.rendered, r);
+}
+
+// 早尖峰仍需驗證實際底圖。若站名沒畫，必須能在該站實際的文字框找到相交的列車車牌。
+// 只觀察這次 draw()，不更動碰撞判定、排程、車牌或圖層。
+async function checkRush(p, cam, sourceLayer, label, station, showBase = false) {
+  await p.evaluate(() => setSimSec(7 * 3600 + 24 * 60));
+  const r = await look(p, cam, sourceLayer, label, station);
+  const overlap = await p.evaluate(target => {
+    const tag = reserveTrainTag, text = tryLabel, tags = new WeakSet();
+    let blocked = false;
+    try {
+      reserveTrainTag = (...args) => {
+        tag(...args);
+        tags.add(labelBoxes.at(-1));
+      };
+      tryLabel = (x, y, name, ...args) => {
+        const before = labelBoxes.length;
+        text(x, y, name, ...args);
+        if (name !== target || labelBoxes.length !== before || args[2] <= 0) return;
+        const dx = ctx.measureText(name).width / 2 + 1;
+        blocked = labelBoxes.some(b => tags.has(b) && x - dx < b.r && x + dx > b.l && y - 17 < b.b && y - 4 > b.t);
+      };
+      draw();
+      return blocked;
+    } finally { reserveTrainTag = tag; tryLabel = text; }
+  }, station);
+  check('07:24 ' + station + ' 站名與車牌避讓時仍正確去重',
+    r.layers > 0 && r.inTiles && r.scheduled && r.rendered === showBase && (r.drawn || overlap), { ...r, overlap });
+  await p.evaluate(() => setSimSec(3 * 3600));
 }
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
@@ -107,6 +138,11 @@ try {
   // 反向對照：名稱不同的不去重——機捷「機場第二航廈站」旁的「臺灣桃園國際機場」照畫（避免規則變成「機場一律不畫」）
   const tpe = await look(p, flat([121.2328, 25.0789], 12.4), 'aerodrome_label', TPE, '機場第二航廈站');
   check('N1 地景 不同名的「臺灣桃園國際機場」不受影響(z12.4，旁邊機捷站名有畫)', tpe.inTiles && tpe.drawn && tpe.rendered, tpe);
+
+  await checkRush(p, flat(zb, 11.5), 'place', '竹北市', '竹北');
+  await checkRush(p, flat(tsa, 12.4), 'aerodrome_label', TSA, '松山機場');
+  await checkRush(p, flat(khh, 12.4), 'aerodrome_label', KHH, '高雄國際機場');
+  await checkRush(p, flat([121.2328, 25.0789], 12.4), 'aerodrome_label', TPE, '機場第二航廈站', true);
 
   // ── 與 rail-3d station-layer 共存：它拿自己記下的原始 filter 重組，會把我們那條洗掉或包進它的 all
   await p.evaluate(c => M.raw.jumpTo(c), flat(tsa, 12.4)); await settle(p);
@@ -172,6 +208,7 @@ try {
   await boot(m, 'landscape');
   hidden('M1 手機 390 地景 松山機場站名畫出時不畫「臺北松山機場」(z12.4)', await look(m, flat(tsa, 12.4), 'aerodrome_label', TSA, '松山機場'));
   shown('M2 手機 390 地景 z11.5：站名未畫，「臺北松山機場」照樣畫', await look(m, flat(tsa, 11.5), 'aerodrome_label', TSA, '松山機場'));
+  await checkRush(m, flat(tsa, 12.4), 'aerodrome_label', TSA, '松山機場');
   check('手機 無頁面錯誤', !merr.length, merr);
   await mctx.close();
 } catch (e) {

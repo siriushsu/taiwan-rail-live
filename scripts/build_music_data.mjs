@@ -2,7 +2,7 @@
 // 產出 data/music.json。免費池從磁碟掃、時長與大小用 ffprobe/stat 量；
 // 池的 metadata 是本檔常數（那是設計，不是掃得出來的東西）。
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -66,6 +66,8 @@ const POOLS = [
   { id: 'violin', zh: '提琴', family: null, desc: '', zones: null, hours: null, weather: null, auto: false },
   { id: 'jazz', zh: '爵士', family: null, desc: '', zones: null, hours: null, weather: null, auto: false },
   { id: 'piano', zh: '鋼琴', family: null, desc: '', zones: null, hours: null, weather: null, auto: false },
+  { id: 'japanese-vocals', zh: '日文人聲', family: null, desc: '', zones: null, hours: null, weather: null, auto: false },
+  { id: 'travel-instrumentals', zh: '旅途器樂', family: null, desc: '', zones: null, hours: null, weather: null, auto: false },
   { id: 'rail-texture-score', zh: '鐵道質地配樂', family: null, desc: '鐵道質地的聲音設計',
     zones: null, hours: null, weather: null, auto: false },
 ];
@@ -84,11 +86,22 @@ const free = FREE_FOLDERS.flatMap(d =>
 // 🔴 WAV 母帶在 `_pass` 的兄弟目錄 `_masters/`，已進 .gitignore 與 .assetsignore，永不出貨。
 //    2026-09-27 起新母帶統一由 WAV 轉為 libmp3lame -q:a 5、48 kHz stereo；不從既有 MP3
 //    二次轉碼。這批背景器樂實測約 126 kbps，與 CBR 128k 等大但保留來源 loudness 較完整。
+// 以無副檔名的英文曲名對應日中歌詞，at、end 是音檔起點算起的秒數。
+const lyrics = JSON.parse(readFileSync(new URL('./music_lyrics.json', import.meta.url), 'utf8'));
 const pools = POOLS.map(p => {
   const dir = path.join(MUSIC_DIR, '_pass', p.id);
   const tracks = existsSync(dir)
     ? readdirSync(dir).filter(f => f.endsWith('.mp3')).sort().map(f => probe(`_pass/${p.id}/${f}`))
     : [];
+  if (p.id === 'japanese-vocals') {
+    for (const track of tracks) {
+      const title = path.basename(track.src, '.mp3');
+      const cues = lyrics[title];
+      if (!Array.isArray(cues) || !cues.length) throw new Error(`缺少歌詞：${title}`);
+      track.lyrics = cues.map(({ at, end, ja, zh }) => ({ at, end, ja, zh }));
+    }
+    if (Object.keys(lyrics).length !== tracks.length) throw new Error('歌詞與人聲曲目不一致');
+  }
   return { ...p, tracks };
 });
 

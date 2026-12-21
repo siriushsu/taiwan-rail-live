@@ -656,6 +656,25 @@
   .mpl-amb-txt b { font-size: 12.5px; font-weight: 800; letter-spacing: 1px; color: var(--ink-strong); }
   .mpl-amb-txt i { font-style: normal; font-size: 11px; line-height: 1.45; color: var(--faint); }
   .mpl-amb .toggle { flex: none; }
+  .mpl-lyrics-switch {
+    display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px;
+    background: none; color: var(--ink-strong); font: inherit; font-size: 13px; font-weight: 800;
+    padding: 0; border: 0; border-top: 1px dashed var(--line); cursor: pointer;
+  }
+  .music-lyrics {
+    text-align: center; font-size: 15px; line-height: 1.5; font-weight: 700;
+    color: var(--ink-strong); overflow-wrap: anywhere;
+  }
+  .music-lyrics [lang="zh-Hant"] { font-size: 13px; color: var(--muted); font-weight: 500; }
+  #mplLines { min-height: 44px; }
+  #mapLyrics {
+    position: absolute; z-index: 565; bottom: 0; left: 14px; width: min(290px, 100% - 28px);
+    padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px;
+    background: var(--paper); box-shadow: 0 2px 6px #10264026; pointer-events: none;
+  }
+  @media (max-width: 900px) {
+    #mapLyrics { left: 50%; transform: translateX(-50%); }
+  }
   /* 付費界線:整份清單只講一次 */
   .mpl-band {
     display: flex; align-items: center; gap: 9px; margin-bottom: 10px; padding: 8px 10px;
@@ -5808,6 +5827,7 @@
         <button class="rb-stop" id="recordBarStop" type="button" title="停止並保存這趟 GPS 校正旅程">停止</button>
       </div>
     </div>
+    <div class="music-lyrics" id="mapLyrics" hidden><div lang="ja"></div><div lang="zh-Hant"></div></div>
     <div class="toasts" id="toasts"></div>
     <div class="toasts corner" id="toastsCorner"></div>
     <div class="alert-banner" id="alertBanner" hidden></div>
@@ -6194,14 +6214,14 @@
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
+        <li data-cl-of="songshan1221"><span class="d">12/21</span><span>文湖線列車進出松山機場站時，站名不再被車牌擋住，點站名就能看班次</span></li>
+        <li data-cl-of="musicdec1221"><span class="d">12/21</span><span>通行證配樂新增「日文人聲」9 首和「旅途器樂」11 首，共 20 首。聽日文歌時，日文歌詞和繁中翻譯會跟著歌聲逐句顯示</span></li>
         <li data-cl-of="mapart1220"><span class="d">12/21</span><span>明圖更容易看清河流和鄉鎮，暗圖減少光暈，衛星圖加深軌道外框。放大地圖時，捷運站名會分批出現，點共站的「台」「高」標記就能分別看班次</span></li>
         <li data-cl-of="mapdest1221"><span class="d">12/21</span><span>放大地圖後，各線車牌會在車號旁標出終點首字，像是「蘆、迴、南」。新竹和新左營這類首字相同的台鐵終點會寫全名，點車牌也能看完整站名</span></li>
         <li data-cl-of="orangedest1220"><span class="d">12/20</span><span>放大地圖後，中和新蘆線的車牌會在車號旁顯示終點，還沒到大橋頭就能看出是往蘆洲還是迴龍</span></li>
         <li data-cl-of="yulisiding1220"><span class="d">12/20</span><span>修正立體地圖上台鐵列車在玉里站待避時，跟稍後進站的列車停在同一股軌道：現在會先排到空的股道</span></li>
         <li data-cl-of="tunnelheight1219"><span class="d">12/19</span><span>我重新估算了立體地圖上七座短隧道內的鐵軌高度，也調整了進出隧道的坡度</span></li>
         <li data-cl-of="trtcnewyear1219"><span class="d">12/19</span><span>北捷跨年備案班表：官方公告 12/31 早上 6 點到 1/1 午夜 24 點連續 42 小時不收班（新北投、小碧潭支線除外），網站沒有即時資料時，整夜也會有車</span></li>
-        <li data-cl-of="tranewyear1219"><span class="d">12/19</span><span>台鐵元旦連假班表已排到 2027/1/1，連 12/31 跨年散場後、1/1 凌晨加開的 28 班車也在地圖上</span></li>
-        <li data-cl-of="taigi1218"><span class="d">12/18</span><span>點車站打開看板，站名旁多了台語念法的標籤，按一下播放教育部《臺灣台語常用詞辭典》的真人錄音；台鐵、高鐵、捷運、輕軌與林鐵共收錄五百多站，辭典沒有的站不顯示</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
@@ -6235,6 +6255,7 @@
         <li data-cl="weatherapp1023"><span class="d">10/23</span><span>修正 App 颱風資訊整份重複顯示，改為各系統公告；補上新北環狀線、三鶯線 10/23 約 15 分鐘班距，淡海與安坑仍待確認</span></li>
         <li data-cl="weather1022"><span class="d">10/22</span><span>新增颱風期間全台鐵道營運提醒與官方來源，明確標示停駛、調整班距及待確認資訊；地圖有車不代表實際開行；開啟颱風公告時跟車卡暫時隱藏</span></li>
         <li class="grp">路網與車站</li>
+        <li data-cl="songshan1221"><span class="d">12/21</span><span>文湖線列車進出松山機場站時，站名不再被車牌擋住，點站名就能看班次</span></li>
         <li data-cl="mapart1220"><span class="d">12/21</span><span>明圖更容易看清河流和鄉鎮，暗圖減少光暈，衛星圖加深軌道外框。放大地圖時，捷運站名會分批出現，點共站的「台」「高」標記就能分別看班次</span></li>
         <li data-cl="mapdest1221"><span class="d">12/21</span><span>放大地圖後，各線車牌會在車號旁標出終點首字，像是「蘆、迴、南」。新竹和新左營這類首字相同的台鐵終點會寫全名，點車牌也能看完整站名</span></li>
         <li data-cl="orangedest1220"><span class="d">12/20</span><span>放大地圖後，中和新蘆線的車牌會在車號旁顯示終點，還沒到大橋頭就能看出是往蘆洲還是迴龍</span></li>
@@ -6678,6 +6699,7 @@
         <li><span class="d">7/13</span><span>列車位置改用車種加減速模型：起步緩加速、進站緩減速，不再全程等速</span></li>
         <li><span class="d">7/10</span><span>跟隨鎖：跟隨中可自由拖曳地圖，按「◉ 回到列車」恢復置中；7/9 鐵道迷功能包（路線高亮、月台站名牌、日夜天色、速度曲線）</span></li>
         <li class="grp">放空模式</li>
+        <li data-cl="musicdec1221"><span class="d">12/21</span><span>通行證配樂新增「日文人聲」9 首和「旅途器樂」11 首，共 20 首。聽日文歌時，日文歌詞和繁中翻譯會跟著歌聲逐句顯示</span></li>
         <li data-cl="musicnov1124"><span class="d">11/24</span><span>「配樂情境」新增 Lo-fi、提琴、爵士、鋼琴 4 個曲風歌單、共 20 首，有通行證就能手動選，不會跟著列車自動切換</span></li>
         <li data-cl="railsoundweb1030"><span class="d">10/30</span><span>網站版也能開「車聲」了：在「配樂情境」裡打開，跟車時車一動就有鐵軌聲，停站淡出、發車淡入；放空模式一直放</span></li>
         <li data-cl="musicpools0927"><span class="d">9/27</span><span>跟車配樂新增「南方日光」「黃昏斜光」「北海岸天色」「花蓮山海」「山海聚落共創」5 個情境、共 27 首；網站放空模式也會輪播。這批歌由正式站按需要串流，App 仍只內建原本 12 首離線曲，不會因這次加歌變大</span></li>
@@ -8006,7 +8028,10 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1220g：中和新蘆線的列車牌與疊車選單加上各班終點（orangedest1220）。
 // v1221a：各線列車牌加上終點首字，台鐵與高鐵同首字保留全名（mapdest1221）。
 // v1221b：明圖、暗圖與衛星圖配色、站名分級與共站看板（mapart1220）。
-const BUILD = 'v1221b';
+// v1221c：通行證新增日文人聲與旅途器樂兩個歌單，日文歌曲同步顯示日中歌詞（musicdec1221）。
+// v1221f：松山機場站名與車牌的間距（songshan1221）。
+// v1221g：日中歌詞在地圖上為 MapLibre 兩側的控制項預留空間（musicdec1221）。
+const BUILD = 'v1221g';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -9513,7 +9538,15 @@ const RailStationLayout=(()=>{
         const normal=sideLabelAnchor(p,pa,pb,1);
         let nx=normal?normal.x-p.x:0,ny=normal?normal.y-p.y-10.5:-1;
         // 機場站名接替底圖名稱，固定留出含終點字的車牌空間，進站和離站時不改位置。
-        const clearance=id.endsWith('機場')?26:12;
+        // 松山機場在彎道上，遠看向東、拉近轉向彎道南側，方位只隨相機改變。
+        const songshan=sys==='mrt'&&id==='松山機場';
+        if(songshan){
+          const theta=(15+55*ease((zoom-12)/2))*Math.PI/180;
+          const east=Math.cos(theta),south=Math.sin(theta);
+          nx=cos*east+sin*south;
+          ny=cos*south-sin*east;
+        }
+        const clearance=songshan?42:id.endsWith('機場')?26:12;
         const reach=clearance+Math.abs(nx)*half+Math.abs(ny)*6;
         a={x:p.x+nx*reach,y:p.y+10.5+ny*reach};
       }
@@ -23375,9 +23408,12 @@ function mplMmss(sec) {
 }
 // 正在播的那首屬於哪個池:以【實際在播的檔案】回推,不看模式——自動剛切過去、
 // 家族模式在池之間輪流時,只有檔名答得出真話(模式只說得出「使用者選了什麼」)。
-function mplPoolOfCur() {
+function mplCurrentSrc() {
   const m = state.music;
-  const src = m && m.list && m.list[m.idx];
+  return m && ((m.audio.src && m.loadedSrc) || m.list?.[m.idx]);
+}
+function mplPoolOfCur() {
+  const src = mplCurrentSrc();
   return src ? (musicShippedPools().find(p => p.tracks.some(x => x.src === src)) || null) : null;
 }
 // 🔴 曲名不能用 musicLabel():那支是【鎖定畫面】用的,付費曲一律回池的中文名,
@@ -23486,6 +23522,9 @@ function mplShellHtml() {
     + '<input type="range" class="mpl-vol" id="mplVol" min="0" max="100" step="1" aria-label="'
     + mplEsc(t('音量')) + '">'
     + '<span class="mpl-now-num" id="mplVolN"></span></div>'
+    + '<div id="mplLyrics" hidden><button type="button" class="mpl-lyrics-switch" role="switch" id="mplLyricsTg" aria-checked="true">'
+    + mplEsc(t('日中同步歌詞')) + '<span class="toggle on" aria-hidden="true"></span></button>'
+    + '<div class="music-lyrics" id="mplLines"><div lang="ja"></div><div lang="zh-Hant"></div></div></div>'
     + mplAmbRowHtml() + '</div>'
     + '<div class="mpl-band"><span id="mplBandTxt"></span>'
     + '<button type="button" id="mplPlans" hidden>' + mplEsc(t('看方案')) + '</button></div>'
@@ -23525,6 +23564,12 @@ function mplEnsureShell() {
     mplNowSync();
   };
   document.getElementById('mplPlans').onclick = () => plusGateOpen('music-scoring', () => { musicPlRender(); });
+  document.getElementById('mplLyricsTg').onclick = () => {
+    const m = state.music;
+    m.lyricsOff = !m.lyricsOff;
+    try { localStorage.setItem('trainmap-music-lyrics', m.lyricsOff ? '0' : '1'); } catch (e) {}
+    musicLyricsSync();
+  };
   ambBindToggle();
   return body;
 }
@@ -23536,7 +23581,7 @@ function mplNowSync() {
   const set = (id, txt) => { const n = document.getElementById(id); if (n && n.textContent !== txt) n.textContent = txt; };
   const show = (id, on) => { const n = document.getElementById(id); if (n) n.hidden = !on; };
   const playing = m.enabled && !m.audio.paused;
-  const src = m.list && m.list[m.idx];
+  const src = mplCurrentSrc();
   const eff = musicEffectiveMode();
   const p = playing ? mplPoolOfCur() : null;
   const ctx = mplCtxLabel(m._ctxKey);                       // 現在這一刻的情境(主打卡看的是這個)
@@ -23570,6 +23615,7 @@ function mplNowSync() {
         { pools: (D.pools || []).length, shipped: musicShippedPools().length })
     : t('以下情境需要通行證。未訂閱也看得到完整清單。'));
   show('mplPlans', !plusIsActive());
+  musicLyricsSync();
 }
 function musicPlRender() {
   if (!mplEnsureShell()) return;
@@ -23583,7 +23629,11 @@ function musicPlOpen() {
   const el = document.getElementById('musicPlModal'); if (el) el.hidden = false;   // 先現形,mplNowSync 才量得到
   musicPlRender();
 }
-function musicPlClose() { const el = document.getElementById('musicPlModal'); if (el) el.hidden = true; }
+function musicPlClose() {
+  const el = document.getElementById('musicPlModal');
+  if (el) el.hidden = true;
+  musicLyricsSync();
+}
 // 兩個入口的「目前配樂」同步。musicReconcileMode 會呼叫它。
 function musicPlSync() {
   const eff = musicEffectiveMode(), D = window.MUSIC_DATA;
@@ -23633,6 +23683,7 @@ function setupMusicPlUi() {
     if (parts[0] === 'family') { if (!MPL_OPEN) MPL_OPEN = new Set(); MPL_OPEN.add(parts[1]); }  // 選了就順手攤開給他看
     if (state.music.enabled) { state.music.audio.volume = state.music.vol; state.music.audio.play().catch(() => {}); }
     musicPlSync();
+    if (state.music.lyrics) body.scrollTop = 0;
   };
 }
 window.musicPlOpen = musicPlOpen; window.musicPlRender = musicPlRender; window.musicPlSync = musicPlSync;
@@ -23818,6 +23869,80 @@ function initAmbience() {
   if (!musicIsApp()) document.addEventListener('pointerdown', () => { if (state.amb.on) ambWebCtx(); }, true);
 }
 window.ambSetOn = ambSetOn; window.ambTick = ambTick; window.ambNotePos = ambNotePos;
+// 字幕只讀實際音軌的播放位置。前後跳轉、切到背景再回來，都從頭比對這首的短句表。
+function musicLyricsSync(refresh = true) {
+  const m = state.music;
+  if (!m || m.audio.setTrack) return;
+  const lines = m.lyrics;
+  const a = m.audio, now = a.currentTime;
+  const active = lines && m.enabled && !a.error && !a.ended && !a.paused && !m.lyricsOff;
+  const next = active && lines.find(line => now < line.end);
+  const cue = next && now >= next.at ? next : null;
+  // timeupdate 間距可到 250ms，預約最近的換句點。緩衝或拖曳時仍以音軌為準。
+  clearTimeout(m.lyricTimer);
+  if (next && !document.hidden && !a.seeking && a.readyState >= 3 && a.playbackRate > 0) {
+    const delay = ((cue ? cue.end : next.at) - now) * 1000 / a.playbackRate;
+    m.lyricTimer = setTimeout(musicLyricsSync, Math.max(30, delay), false);
+  }
+  // 只有選單、開關、音源變更需要強制重畫。通常的進度事件只在換句時寫 DOM。
+  if (!refresh && m.cue === cue) return;
+  m.cue = cue;
+  const inPanel = !document.getElementById('musicPlModal').hidden;
+  const panel = document.getElementById('mplLyrics');
+  const render = (el, line) => {
+    el.firstElementChild.textContent = line ? line.ja : '';
+    el.lastElementChild.textContent = line ? line.zh : '';
+  };
+  if (panel) {
+    panel.hidden = !lines;
+    const toggle = document.getElementById('mplLyricsTg');
+    toggle.setAttribute('aria-checked', String(!m.lyricsOff));
+    toggle.firstElementChild.classList.toggle('on', !m.lyricsOff);
+    const box = document.getElementById('mplLines');
+    box.hidden = !!m.lyricsOff;
+    render(box, inPanel && cue);
+  }
+  const caption = document.getElementById('mapLyrics');
+  caption.hidden = inPanel || !cue;
+  render(caption, !inPanel && cue);
+  if (!caption.hidden) placeMusicLyrics();
+}
+
+// 由下往上尋找空位，預留工具列、跟車卡、看板和地圖出處。沒有空間時讓操作面板優先。
+function placeMusicLyrics() {
+  const box = document.getElementById('mapLyrics');
+  if (box.hidden) return;
+  const stage = box.parentElement, area = stage.getBoundingClientRect(), r = box.getBoundingClientRect();
+  let bottom = area.bottom - 14;
+  const blocks = [];
+  for (const el of document.querySelectorAll(MUSIC_LYRIC_NEIGHBORS)) {
+    if (el.hidden || !el.getClientRects().length) continue;
+    const b = el.getBoundingClientRect();
+    if (!b.height || b.right <= r.left || b.left >= r.right || b.top > area.bottom || b.bottom < area.top) continue;
+    const css = getComputedStyle(el);
+    if (css.visibility !== 'hidden' && css.opacity !== '0') blocks.push(b);
+  }
+  for (const b of blocks.sort((a,b) => b.bottom - a.bottom)) {
+    if (b.top < bottom + 8 && b.bottom > bottom - r.height - 8) bottom = b.top - 8;
+  }
+  box.style.bottom = Math.ceil(area.bottom - bottom) + 'px';
+  box.style.visibility = bottom - r.height < area.top + 6 ? 'hidden' : '';
+}
+const MUSIC_LYRIC_NEIGHBORS = '.stage > :not(#map, #overlay, #skyTint, #veil, #mapLyrics),'
+  + ' .map-actions > *, .maplibregl-ctrl-bottom-right, .maplibregl-ctrl-bottom-left, .tabbar, #moreSheet';
+function initMusicLyrics(m) {
+  if (m.audio.setTrack) return;
+  try { m.lyricsOff = localStorage.getItem('trainmap-music-lyrics') === '0'; } catch (e) {}
+  const sync = () => { if (m.lyrics) musicLyricsSync(false); };
+  for (const event of ['timeupdate', 'seeked', 'seeking', 'playing', 'pause', 'error', 'ratechange', 'ended']) {
+    m.audio.addEventListener(event, sync);
+  }
+  document.addEventListener('visibilitychange', sync);
+  if (!window.ResizeObserver) return;
+  const layout = new ResizeObserver(placeMusicLyrics);
+  for (const el of document.querySelectorAll(MUSIC_LYRIC_NEIGHBORS + ', .stage, #mapLyrics')) layout.observe(el);
+  window.addEventListener('resize', placeMusicLyrics);
+}
 function initMusic() {
   const available = musicAvailable();
   const pref = available ? loadMusicPref() : { enabled: false, vol: 0.5 };
@@ -23838,6 +23963,7 @@ function initMusic() {
     // musicApplyMode 剛把清單洗回免費那份,所以旗標要一起歸零,否則 musicSyncAmbient 會誤判成已套用。
     state.music._ambientMix = false; musicSyncAmbient();
   });
+  initMusicLyrics(state.music);
   audio.addEventListener('ended', musicNext);
   audio.addEventListener('playing', () => { state.music._fails = 0; state.music._fellBack = false; }); // 有一首放起來就歸零
   audio.addEventListener('error', () => { // 壞檔跳下一首;連續失敗多半是斷網,退回內建曲目,不空轉也不靜掉
@@ -23918,7 +24044,11 @@ function musicLoadCur() {
   const m = state.music;
   if (!m.list.length) return;
   if (m.audio.setTrack) { m.audio.setTrack(m.idx, m.list); musicSetMeta(); return; } // 原生路:整份佇列交給原生
-  m.audio.src = musicSrc(m.list[m.idx]);
+  // 進出放空模式時清單會先換，聲音到曲末才換。字幕和曲名跟著已載入的音檔。
+  m.loadedSrc = m.list[m.idx];
+  m.audio.src = musicSrc(m.loadedSrc);
+  m.lyrics = mplPoolOfCur()?.tracks.find(track => track.src === m.loadedSrc)?.lyrics;
+  musicLyricsSync();
   musicSetMeta();
   musicPrefetchNext();
 }
@@ -23979,12 +24109,12 @@ function musicNext() {
 function musicRamp(to, ms, thenPause) { // 音量漸變(50ms 一階)
   const a = state.music.audio;
   clearInterval(state.music._fade);
-  const from = a.volume, steps = Math.max(1, Math.round(ms / 50));
-  let i = 0;
+  // 場景切換或地圖繪製可能延後計時器，按經過時間算音量，避免漏掉幾拍就把淡入拉長。
+  const from = a.volume, start = performance.now();
   state.music._fade = setInterval(() => {
-    i++;
-    a.volume = Math.max(0, Math.min(1, from + (to - from) * i / steps));
-    if (i >= steps) { clearInterval(state.music._fade); if (thenPause) a.pause(); }
+    const progress = Math.min(1, (performance.now() - start) / Math.max(1, ms));
+    a.volume = Math.max(0, Math.min(1, from + (to - from) * progress));
+    if (progress === 1) { clearInterval(state.music._fade); if (thenPause) a.pause(); }
   }, 50);
 }
 function musicPlay() {
@@ -24042,6 +24172,7 @@ function musicSceneClosed() {
 function setMusicEnabled(on) {
   if (!musicAvailable()) on = false;
   state.music.enabled = on;
+  musicLyricsSync();
   musicSceneStarted = false;
   saveMusicPref();
   updateMusicBtn();
