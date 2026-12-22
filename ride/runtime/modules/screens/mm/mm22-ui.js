@@ -325,6 +325,21 @@ function drawLabels(ctx, placed, th, i, s, g, font, fontNx) {
     }
   }
 }
+// 音樂鍵的圖示自己畫：▶、⏭ 這類符號字元在手機上會變成彩色表情圖
+const ICON21 = {
+  note: "M9 4.6 19 2.8v12.4a2.9 2.4 0 1 1-2-2.3V7.1l-6 1.1v9.2a2.9 2.4 0 1 1-2-2.3z",
+  play: "M7 4.4v15.2L19.5 12z",
+  pause: "M6.2 4.5h4.1v15H6.2zM13.7 4.5h4.1v15h-4.1z",
+  next: "M4.5 4.8v14.4L15 12zM16 4.8h3.5v14.4H16z"
+};
+function icon21(x, name, cx, cy, size) {
+  x.save();
+  x.translate(cx - size / 2, cy - size / 2);
+  x.scale(size / 24, size / 24);
+  x.fill(new Path2D(ICON21[name]));
+  x.restore();
+}
+const svg21 = (...names) => names.map((n) => '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true" style="flex:none;vertical-align:-3px"><path d="' + ICON21[n] + '"/></svg>').join("");
 function rr(ctx, x, y, w, h, r) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
@@ -997,10 +1012,7 @@ function drawKey(x, k, th) {
   let tx = k.x0 + 14;
   if (k.icon) {
     x.fillStyle = D.ink;
-    x.font = "800 " + (k.fs || 24) + "px " + FONT;
-    x.textAlign = "center";
-    x.textBaseline = "middle";
-    x.fillText(k.icon, (k.x0 + k.x1) / 2, cy + 1);
+    icon21(x, k.icon, (k.x0 + k.x1) / 2, cy, (k.fs || 24) * 1.15);
     x.restore();
     return;
   }
@@ -1087,12 +1099,11 @@ function paintDash(cv, g, h, ctl, board = false) {
   const mu = ctl.music, RW = W - B - RX, mh = Math.round((H - 2 * B) * 0.3);
   x.textBaseline = "middle";
   x.fillStyle = mu.playing ? D.amber : D.faint;
-  x.font = "800 20px " + FONT;
-  x.fillText("♪", RX + 4, B + mh / 2);
+  icon21(x, "note", RX + 12, B + mh / 2, 21);
   x.fillStyle = mu.ok ? D.ink : D.faint;
   x.font = (board ? "800 27px " : "700 16px ") + FONT;
   x.fillText(shorten(x, mu.ok ? mu.playing ? mu.title || "背景音樂" : "音樂暫停" : "音樂在地圖頁", RW - (mu.ok ? 104 : 28)), RX + 26, B + mh / 2, RW - (mu.ok ? 126 : 28));
-  if (mu.ok) keys.push({ id: "music", x0: W - B - 100, y0: B + 4, x1: W - B - 52, y1: B + mh - 2, icon: mu.playing ? "❚❚" : "▶", fs: board ? 29 : 20 }, { id: "next", x0: W - B - 48, y0: B + 4, x1: W - B - 2, y1: B + mh - 2, icon: "⏭", fs: board ? 29 : 20 });
+  if (mu.ok) keys.push({ id: "music", x0: W - B - 100, y0: B + 4, x1: W - B - 52, y1: B + mh - 2, icon: mu.playing ? "pause" : "play", fs: board ? 29 : 20 }, { id: "next", x0: W - B - 48, y0: B + 4, x1: W - B - 2, y1: B + mh - 2, icon: "next", fs: board ? 29 : 20 });
   const gy0 = B + mh + 4, gh = (H - B - 4 - gy0 - 6) / 2;
   ctl.toggles.forEach((t, j) => keys.push({ ...t, x0: RX, y0: gy0 + j * (gh + 6), x1: W - B - 2, y1: gy0 + j * (gh + 6) + gh, fs: board ? 36 : 24 }));
   for (const k of keys) drawKey(x, k);
@@ -1211,7 +1222,8 @@ function paintPhone(cv, g, h, ctl) {
   const mu = ctl.music;
   x.fillStyle = "#18253F";
   x.fillRect(B, H - 113, W - 2 * B, 54);
-  text(mu.playing ? "♫" : "♪", 26, H - 87, 39, 55, mu.playing ? D.amber : D.muted);
+  x.fillStyle = mu.playing ? D.amber : D.muted;
+  icon21(x, "note", 45, H - 87, 38);
   text(mu.ok ? mu.playing ? mu.title || "背景音樂" : "音樂暫停" : "音樂在地圖頁", 80, H - 86, 37, 401);
   ctl.toggles.forEach((t, j) => {
     const l = j === 0 ? 44 : 232;
@@ -1307,18 +1319,15 @@ function paintScreen(cv, g, h, th, ctl, narrow) {
   x.textAlign = "left";
   const musicKeys = mu.ok && !narrow;
   x.fillStyle = mu.playing ? D.amber : D.faint;
-  x.font = "800 22px " + FONT;
-  x.fillText("♪", B + 12, (R1[0] + R1[1]) / 2 + 1);
+  icon21(x, "note", B + 21, (R1[0] + R1[1]) / 2, 23);
   x.fillStyle = mu.ok ? D.ink : D.faint;
   x.font = "700 " + (narrow ? 24 : 19) + "px " + FONT;
   x.fillText(shorten(x, mu.ok ? mu.playing ? mu.title || "背景音樂" : "音樂暫停" + (mu.title ? " · " + mu.title : "") : "音樂在地圖頁", W - B - 12 - (musicKeys ? 150 : narrow ? 40 : 0) - B - 40), B + 40, (R1[0] + R1[1]) / 2 + 1);
   if (musicKeys) {
-    keys.push({ id: "music", x0: W - B - 150, y0: R1[0], x1: W - B - 80, y1: R1[1], icon: mu.playing ? "❚❚" : "▶", fs: 22 }, { id: "next", x0: W - B - 74, y0: R1[0], x1: W - B - 6, y1: R1[1], icon: "⏭", fs: 24 });
+    keys.push({ id: "music", x0: W - B - 150, y0: R1[0], x1: W - B - 80, y1: R1[1], icon: mu.playing ? "pause" : "play", fs: 22 }, { id: "next", x0: W - B - 74, y0: R1[0], x1: W - B - 6, y1: R1[1], icon: "next", fs: 24 });
   } else if (narrow && mu.ok) {
-    x.textAlign = "right";
     x.fillStyle = mu.playing ? D.amber : D.faint;
-    x.font = "800 24px " + FONT;
-    x.fillText(mu.playing ? "❚❚" : "▶", W - B - 14, (R1[0] + R1[1]) / 2 + 1);
+    icon21(x, mu.playing ? "pause" : "play", W - B - 26, (R1[0] + R1[1]) / 2, 25);
   }
   const cw = (W - 2 * B - 18) / 2;
   ctl.toggles.forEach((t, j) => keys.push({ ...t, x0: B + 6 + j * (cw + 6), y0: R2[0], x1: B + 6 + j * (cw + 6) + cw, y1: R2[1], fs: narrow ? 26 : 24 }));
@@ -1445,7 +1454,9 @@ export async function mount(variant) {
     b.onclick = () => act(id);
     return b;
   }
-  const music = cornerButton("music", "播放或暫停音樂", "♫ ▶"), nextSong = cornerButton("next", "換一首", "⏭");
+  const music = cornerButton("music", "播放或暫停音樂", ""), nextSong = cornerButton("next", "換一首", "");
+  music.innerHTML = svg21("note", "play");
+  nextSong.innerHTML = svg21("next");
   row.prepend(music, nextSong);
   const sound = cornerButton("mute", "有聲", "有聲"), gaze = cornerButton("gaze", "自動轉頭", "自動轉頭");
   soundRow.append(sound, gaze);
@@ -1494,7 +1505,7 @@ export async function mount(variant) {
       b.textContent = (t?.on ? "● " : "○ ") + b.getAttribute("aria-label");
     }
     music.disabled = nextSong.disabled = !c.music.ok;
-    music.textContent = c.music.playing ? "♫ Ⅱ" : "♫ ▶";
+    music.innerHTML = svg21("note", c.music.playing ? "pause" : "play");
     music.setAttribute("aria-pressed", String(!!c.music.playing));
     music.title = c.music.title || "音樂";
   }
@@ -2093,7 +2104,7 @@ export async function mount(variant) {
   zb.hidden = true;
   zb.setAttribute("role", "dialog");
   zb.setAttribute("aria-label", "車上螢幕");
-  zb.innerHTML = '<div class="p"><div class="hd"><small></small><b></b></div><div class="mu"><span></span><button type="button" data-k="music" aria-label="播放或暫停音樂"></button><button type="button" data-k="next" aria-label="換一首">⏭</button></div><div class="tg"></div><div class="ft">點外面收起</div></div>';
+  zb.innerHTML = '<div class="p"><div class="hd"><small></small><b></b></div><div class="mu"><span></span><button type="button" data-k="music" aria-label="播放或暫停音樂"></button><button type="button" data-k="next" aria-label="換一首">' + svg21("next") + '</button></div><div class="tg"></div><div class="ft">點外面收起</div></div>';
   document.body.appendChild(zb);
   let pressed22 = false;
   zb.addEventListener("pointerdown", () => {
@@ -2127,10 +2138,14 @@ export async function mount(variant) {
     zb.querySelector(".hd small").textContent = h.title + (h.title === "下一站" ? " · " + fmtKm(h.left) + " · 往 " + G.st[n - 1].name : "");
     zb.querySelector(".hd b").textContent = i >= n ? G.st[n - 1].name : G.st[i].name;
     const sp = zb.querySelector(".mu span");
-    sp.textContent = c.music.ok ? c.music.playing ? "♪ " + (c.music.title || "背景音樂") : "音樂暫停" + (c.music.title ? " · " + c.music.title : "") : "音樂在地圖頁";
+    sp.textContent = c.music.ok ? c.music.playing ? c.music.title || "背景音樂" : "音樂暫停" + (c.music.title ? " · " + c.music.title : "") : "音樂在地圖頁";
     sp.className = c.music.ok && c.music.playing ? "" : "off";
     const bm = zb.querySelector("[data-k=music]"), bn = zb.querySelector("[data-k=next]");
-    bm.textContent = c.music.playing ? "❚❚" : "▶";
+    const face = c.music.playing ? "pause" : "play";
+    if (bm.dataset.face !== face) {
+      bm.dataset.face = face;
+      bm.innerHTML = svg21(face);
+    }
     bm.setAttribute("aria-pressed", String(!!c.music.playing));
     bm.disabled = bn.disabled = !c.music.ok;
     const tgb = zb.querySelector(".tg"), want = c.toggles.map((t) => t.id).join();

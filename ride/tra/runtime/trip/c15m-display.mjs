@@ -117,6 +117,21 @@ function drawLabels(ctx,placed,th,i,s,g,font,fontNx){
   if(p.nx){ctx.font=fontNx;ctx.fillStyle=th.navy;rr(ctx,x0,y0,x1-x0,y1-y0,4);ctx.fill();ctx.fillStyle=th.onNavy;ctx.fillText(p.name,x0+5,(y0+y1)/2+.5)}
   else{ctx.font=font;ctx.lineWidth=3.2;ctx.strokeStyle=th.halo;ctx.strokeText(p.name,x0+2,(y0+y1)/2);ctx.fillStyle=p.j<i?th.faint:th.ink;ctx.fillText(p.name,x0+2,(y0+y1)/2)}}
 }
+// 音樂鍵的圖示自己畫：▶、⏭ 這類符號字元在手機上會變成彩色表情圖
+const ICON21 = {
+  note: "M9 4.6 19 2.8v12.4a2.9 2.4 0 1 1-2-2.3V7.1l-6 1.1v9.2a2.9 2.4 0 1 1-2-2.3z",
+  play: "M7 4.4v15.2L19.5 12z",
+  pause: "M6.2 4.5h4.1v15H6.2zM13.7 4.5h4.1v15h-4.1z",
+  next: "M4.5 4.8v14.4L15 12zM16 4.8h3.5v14.4H16z"
+};
+function icon21(x, name, cx, cy, size) {
+  x.save();
+  x.translate(cx - size / 2, cy - size / 2);
+  x.scale(size / 24, size / 24);
+  x.fill(new Path2D(ICON21[name]));
+  x.restore();
+}
+const svg21 = (...names) => names.map((n) => '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true" style="flex:none;vertical-align:-3px"><path d="' + ICON21[n] + '"/></svg>').join("");
 function rr(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
 // 本車：印章紅圓＋白邊＋前方箭頭（尖端＝行進方向），外圈淡光暈
 function drawTrain(ctx,x,y,ang,th,big){const r=big?7.5:6.5
@@ -475,7 +490,7 @@ function drawKey(x,k,th){const on=k.on===true,dis=!!k.dis
  x.save();x.globalAlpha=dis?.45:1
  rr(x,k.x0,k.y0,k.x1-k.x0,k.y1-k.y0,10);x.fillStyle=on?D.keyOn:D.key;x.fill();x.lineWidth=2;x.strokeStyle=on?'#4F78B8':D.keyLine;x.stroke()
  const cy=(k.y0+k.y1)/2;let tx=k.x0+14
- if(k.icon){x.fillStyle=D.ink;x.font='800 '+(k.fs||24)+'px '+FONT;x.textAlign='center';x.textBaseline='middle';x.fillText(k.icon,(k.x0+k.x1)/2,cy+1);x.restore();return}
+ if(k.icon){x.fillStyle=D.ink;icon21(x,k.icon,(k.x0+k.x1)/2,cy,(k.fs||24)*1.15);x.restore();return}
  if(k.on!==undefined&&k.on!==null){x.beginPath();x.arc(tx+5,cy,6.5,0,7);x.fillStyle=on?D.led:D.ledOff;x.fill();if(on){x.beginPath();x.arc(tx+5,cy,11,0,7);x.fillStyle='rgba(91,227,140,.22)';x.fill()}tx+=20}
  x.textAlign='left';x.textBaseline='middle';x.fillStyle=D.ink;x.font='700 '+(k.fs||19)+'px '+FONT
  const lab=k.val?k.label+' ':k.label;x.fillText(shorten(x,lab,k.x1-tx-8),tx,cy+1)
@@ -500,10 +515,10 @@ function paintDash(cv,g,h,ctl,board=false){
   x.fillStyle=D.ink;x.font='700 24px '+FONT;x.textBaseline='middle';x.fillText(row.name,B+46,y+1,LW-120)
   x.fillStyle=D.faint;x.font='600 17px '+FONT;x.textAlign='right';x.fillText(fmtKm(row.left),B+LW-10,y+1);x.textAlign='left';labels.push(row.name)}
  const mu=ctl.music,RW=W-B-RX,mh=Math.round((H-2*B)*.3)
- x.textBaseline='middle';x.fillStyle=mu.playing?D.amber:D.faint;x.font='800 20px '+FONT;x.fillText('♪',RX+4,B+mh/2)
+ x.textBaseline='middle';x.fillStyle=mu.playing?D.amber:D.faint;icon21(x,'note',RX+12,B+mh/2,21)
  x.fillStyle=mu.ok?D.ink:D.faint;x.font=(board?'800 27px ':'700 16px ')+FONT
  x.fillText(shorten(x,mu.ok?(mu.playing?mu.title||'背景音樂':'音樂暫停'):'音樂在地圖頁',RW-(mu.ok?104:28)),RX+26,B+mh/2,RW-(mu.ok?126:28))
- if(mu.ok)keys.push({id:'music',x0:W-B-100,y0:B+4,x1:W-B-52,y1:B+mh-2,icon:mu.playing?'❚❚':'▶',fs:board?29:20},{id:'next',x0:W-B-48,y0:B+4,x1:W-B-2,y1:B+mh-2,icon:'⏭',fs:board?29:20})
+ if(mu.ok)keys.push({id:'music',x0:W-B-100,y0:B+4,x1:W-B-52,y1:B+mh-2,icon:mu.playing?'pause':'play',fs:board?29:20},{id:'next',x0:W-B-48,y0:B+4,x1:W-B-2,y1:B+mh-2,icon:'next',fs:board?29:20})
  const gy0=B+mh+4,gh=(H-B-4-gy0-6)/2
  ctl.toggles.forEach((t,j)=>keys.push({...t,x0:RX,y0:gy0+j*(gh+6),x1:W-B-2,y1:gy0+j*(gh+6)+gh,fs:board?36:24}))
  for(const k of keys)drawKey(x,k)
@@ -581,7 +596,7 @@ function paintPhone(cv,g,h,ctl){
  }
  const mu=ctl.music
  x.fillStyle='#18253F';x.fillRect(B,H-113,W-2*B,54)
- text(mu.playing?'♫':'♪',26,H-87,39,55,mu.playing?D.amber:D.muted)
+ x.fillStyle=mu.playing?D.amber:D.muted;icon21(x,'note',45,H-87,38)
  text(mu.ok?(mu.playing?mu.title||'背景音樂':'音樂暫停'):'音樂在地圖頁',80,H-86,37,401)
  ctl.toggles.forEach((t,j)=>{
   const l=j===0?44:232
@@ -626,11 +641,11 @@ function paintScreen(cv,g,h,th,ctl,narrow){
  const mu=ctl.music,R1=[CY+6,CY+50],R2=[CY+56,H-B-6]
  x.textBaseline='middle';x.textAlign='left'
  const musicKeys=mu.ok&&!narrow
- x.fillStyle=mu.playing?D.amber:D.faint;x.font='800 22px '+FONT;x.fillText('♪',B+12,(R1[0]+R1[1])/2+1)
+ x.fillStyle=mu.playing?D.amber:D.faint;icon21(x,'note',B+21,(R1[0]+R1[1])/2,23)
  x.fillStyle=mu.ok?D.ink:D.faint;x.font='700 '+(narrow?24:19)+'px '+FONT
  x.fillText(shorten(x,mu.ok?(mu.playing?mu.title||'背景音樂':'音樂暫停'+(mu.title?' · '+mu.title:'')):'音樂在地圖頁',W-B-12-(musicKeys?150:narrow?40:0)-B-40),B+40,(R1[0]+R1[1])/2+1)
- if(musicKeys){keys.push({id:'music',x0:W-B-150,y0:R1[0],x1:W-B-80,y1:R1[1],icon:mu.playing?'❚❚':'▶',fs:22},{id:'next',x0:W-B-74,y0:R1[0],x1:W-B-6,y1:R1[1],icon:'⏭',fs:24})}
- else if(narrow&&mu.ok){x.textAlign='right';x.fillStyle=mu.playing?D.amber:D.faint;x.font='800 24px '+FONT;x.fillText(mu.playing?'❚❚':'▶',W-B-14,(R1[0]+R1[1])/2+1)}
+ if(musicKeys){keys.push({id:'music',x0:W-B-150,y0:R1[0],x1:W-B-80,y1:R1[1],icon:mu.playing?'pause':'play',fs:22},{id:'next',x0:W-B-74,y0:R1[0],x1:W-B-6,y1:R1[1],icon:'next',fs:24})}
+ else if(narrow&&mu.ok){x.fillStyle=mu.playing?D.amber:D.faint;icon21(x,mu.playing?'pause':'play',W-B-26,(R1[0]+R1[1])/2,25)}
  const cw=(W-2*B-18)/2
  ctl.toggles.forEach((t,j)=>keys.push({...t,x0:B+6+j*(cw+6),y0:R2[0],x1:B+6+j*(cw+6)+cw,y1:R2[1],fs:narrow?26:24}))
  for(const k of keys)drawKey(x,k,th)
@@ -719,7 +734,8 @@ export async function mount(variant){
   const b=document.createElement('button');b.type='button';b.dataset.k=id;b.setAttribute('aria-label',title);b.textContent=text
   b.onclick=()=>act(id);return b
  }
- const music=cornerButton('music','播放或暫停音樂','♫ ▶'),nextSong=cornerButton('next','換一首','⏭')
+ const music=cornerButton('music','播放或暫停音樂',''),nextSong=cornerButton('next','換一首','')
+ music.innerHTML=svg21('note','play');nextSong.innerHTML=svg21('next')
  row.prepend(music,nextSong)
  const sound=cornerButton('mute','有聲','有聲'),gaze=cornerButton('gaze','自動轉頭','自動轉頭')
  soundRow.append(sound,gaze);box.append(V===2?plate:hud,cv,row,soundRow)
@@ -758,7 +774,7 @@ export async function mount(variant){
    b.disabled=!t||!!t.dis;b.setAttribute('aria-pressed',String(!!t?.on))
    b.textContent=(t?.on?'● ':'○ ')+b.getAttribute('aria-label')
   }
-  music.disabled=nextSong.disabled=!c.music.ok;music.textContent=c.music.playing?'♫ Ⅱ':'♫ ▶'
+  music.disabled=nextSong.disabled=!c.music.ok;music.innerHTML=svg21('note',c.music.playing?'pause':'play')
   music.setAttribute('aria-pressed',String(!!c.music.playing));music.title=c.music.title||'音樂'
  }
  const bO=document.createElement('button');bO.id='mm1open';bO.type='button';bO.setAttribute('aria-label','打開縮小地圖')
@@ -1074,7 +1090,7 @@ export async function mount(variant){
   S.last=0;setTimeout(()=>{S.last=0;safe(()=>tick(true));zoomSync()},60)}
  // 放大面板（手機上鍵太小、或點到螢幕上不是鍵的地方）：同一套內容，鍵至少 56 px；點外面收起
  const zb=document.createElement('div');zb.id='a21zoom';zb.hidden=true;zb.setAttribute('role','dialog');zb.setAttribute('aria-label','車上螢幕')
- zb.innerHTML='<div class="p"><div class="hd"><small></small><b></b></div><div class="mu"><span></span><button type="button" data-k="music" aria-label="播放或暫停音樂"></button><button type="button" data-k="next" aria-label="換一首">⏭</button></div><div class="tg"></div><div class="ft">點外面收起</div></div>'
+ zb.innerHTML='<div class="p"><div class="hd"><small></small><b></b></div><div class="mu"><span></span><button type="button" data-k="music" aria-label="播放或暫停音樂"></button><button type="button" data-k="next" aria-label="換一首">'+svg21('next')+'</button></div><div class="tg"></div><div class="ft">點外面收起</div></div>'
  document.body.appendChild(zb)
  // 開卡那次手指放開後的補發 click 不算。第二次按到標題或卡片空白處即可收合。
  let pressed22=false
@@ -1094,8 +1110,8 @@ export async function mount(variant){
   zb.style.setProperty('--a21col',G.color)
   zb.querySelector('.hd small').textContent=h.title+(h.current?(h.rows.length?' · 下一站 '+h.rows[0].name:''):' · '+fmtKm(h.left))+' · 往 '+h.destination
   zb.querySelector('.hd b').textContent=h.main
-  const sp=zb.querySelector('.mu span');sp.textContent=c.music.ok?(c.music.playing?'♪ '+(c.music.title||'背景音樂'):'音樂暫停'+(c.music.title?' · '+c.music.title:'')):'音樂在地圖頁';sp.className=c.music.ok&&c.music.playing?'':'off'
-  const bm=zb.querySelector('[data-k=music]'),bn=zb.querySelector('[data-k=next]');bm.textContent=c.music.playing?'❚❚':'▶';bm.setAttribute('aria-pressed',String(!!c.music.playing));bm.disabled=bn.disabled=!c.music.ok
+  const sp=zb.querySelector('.mu span');sp.textContent=c.music.ok?(c.music.playing?(c.music.title||'背景音樂'):'音樂暫停'+(c.music.title?' · '+c.music.title:'')):'音樂在地圖頁';sp.className=c.music.ok&&c.music.playing?'':'off'
+  const bm=zb.querySelector('[data-k=music]'),bn=zb.querySelector('[data-k=next]');const face=c.music.playing?'pause':'play';if(bm.dataset.face!==face){bm.dataset.face=face;bm.innerHTML=svg21(face)};bm.setAttribute('aria-pressed',String(!!c.music.playing));bm.disabled=bn.disabled=!c.music.ok
   const tgb=zb.querySelector('.tg'),want=c.toggles.map(t=>t.id).join()
   if(tgb.dataset.ids!==want){tgb.dataset.ids=want;tgb.innerHTML=c.toggles.map(t=>'<button type="button" data-k="'+t.id+'"></button>').join('')}
   for(const t of c.toggles){const b=tgb.querySelector('[data-k='+t.id+']');const html=(t.on!==undefined?'<i></i>':'')+t.label+(t.val?' <em>'+t.val+'</em>':'')

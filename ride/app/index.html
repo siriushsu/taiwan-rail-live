@@ -10,12 +10,14 @@
 <style>
   html,body,#map{margin:0;width:100%;height:100%;overflow:hidden;background:#0d1b28}
   :root{--paper:#fffdf6;--ink:#14293b;--line:#d6e0e7;--muted:#6b7b88;--red:#c8372d;font-family:system-ui,"PingFang TC",sans-serif}
-  /* 回地圖與載入提示由 App 畫 */
-  #en1Back,#en1Pill{display:none!important}
+  /* 回地圖與載入提示由 App 畫。回地圖鈕留著看不見的一塊，位置同 App 那顆，車窗的小地圖卡片靠它讓位 */
+  #en1Pill{display:none!important}
+  html[lang] body #en1Ride #en1Back{visibility:hidden!important;pointer-events:none!important;left:auto!important;top:max(10px,var(--safe-top,0px))!important;right:max(8px,var(--safe-right,0px))!important;width:98px!important;height:44px!important}
 </style>
 </head>
 <body>
 <div id="map"></div>
+<button id="musicBtn" hidden></button><button id="musicNextBtn" hidden></button>
 <script src="ride/app/map-math.js"></script>
 <script src="ride/app/map.js"></script>
 <script src="my-train-plan.js"></script>

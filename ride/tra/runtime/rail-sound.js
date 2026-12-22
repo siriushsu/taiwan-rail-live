@@ -1,122 +1,119 @@
-// 依車輪行經距離觸發，不以影格或固定秒數循環播放。混入同一個車內濾波和播報降音量通道。
-window.traWheelSound = function (context, destination) {
-  const rate = context.sampleRate;
-  const limit = x => Math.max(0, Math.min(1, x));
-  let seed = 3456842;
-  const noise = () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 2147483648) - 1;
-  // 將瞬間鋼軌接觸、輪對低鳴和車體餘振預先合成，過接縫時只啟動短音源。
-  function strike(variant) {
-    const b = context.createBuffer(1, Math.ceil(rate * .26), rate);
-    const y = b.getChannelData(0);
-    const modes = [[82,.082,.068],[149,.098,.039],[253,.070,.046],[436,.059,.027],
-      [692,.066,.022],[958,.039,.025],[1540,.055,.024],[2330,.032,.017],[3290,.015,.016]];
-    for (const [hz,volume,decay] of modes) {
-      const step = (1 + .021 * noise()) * 2*Math.PI*hz/rate;
-      const amp = volume * (1 + .25 * noise());
-      const damp = Math.exp(-1 / (rate*decay));
-      let strength = amp;
-      for (let k=0;k<y.length;k++) {
-        y[k] += Math.sin(step*k) * strength;
-        strength *= damp;
-      }
-    }
-    let lo=0,hi=0,body=0;
-    for (let k=0;k<y.length;k++) {
-      const t = k/rate;
-      lo += (noise()-lo) * (1-Math.exp(-24500/rate));
-      hi += (lo-hi) * (1-Math.exp(-4200/rate));
-      body += (hi-body) * (1-Math.exp(-1650/rate));
-      y[k] += (lo-hi) * .44 * Math.exp(-t/.013) + (hi-body) * .48 * Math.exp(-t/.035);
-      y[k] *= Math.min(1,t*750) * Math.min(1,(.26-t)*45);
-    }
-    // 鋼輪衝擊後極短的車體回響。
-    const lag = Math.round((.012 + .0013*variant)*rate);
-    for (let i=y.length-1;i>=lag;i--) y[i]+=y[i-lag]*.21;
-    return b;
-  }
-  const impacts = [0,1,2,3].map(strike);
-  const active = new Set();
-  const rolling = context.createGain();
-  rolling.gain.value = 0;
-  rolling.connect(destination);
-  // 路面粗糙度以車速取樣，保留粗糙的輪軌摩擦與較輕的扣件振動。
-  const bed = context.createBuffer(1, Math.round(rate * 3.6),rate);
-  const y = bed.getChannelData(0);
-  let low=0,mid=0,high=0;
-  for (let k=0;k<y.length;k++) {
-    const t=k/rate;
-    high += (noise()-high) * (1-Math.exp(-14400/rate));
-    mid += (high-mid) * (1-Math.exp(-3550/rate));
-    low += (mid-low) * (1-Math.exp(-860/rate));
-    const rhythm = 1 + .24*Math.cos(2*Math.PI*30*t) + .11*Math.sin(2*Math.PI*6.67*t);
-    y[k] = ((mid-low)*.76+(high-mid)*.155)*rhythm*Math.min(1,t*220,(y.length-1-k)/rate*220);
-  }
-  let roll = null;
-  function start(now) {
-    roll = context.createBufferSource();
-    roll.buffer = bed;
-    roll.loop = true;
-    roll.connect(rolling);
-    roll.start(now);
-  }
-  let last = null;
-  const axles=[0,2.14,14.7,16.84];
-  function hit(index, axle, gain, when) {
-    const source=context.createBufferSource(), level=context.createGain();
-    source.buffer=impacts[(index*3+axle)&3];
-    level.gain.value=gain;
-    source.connect(level);
-    level.connect(destination);
-    const note={source,level};
-    active.add(note);
-    source.onended=()=>{active.delete(note);level.disconnect();source.disconnect();};
-    source.start(when);
-  }
-  function stop(now) {
-    if (!last) return;
-    last=null;
-    if (roll) { roll.stop(now+.035); roll=null; }
-    rolling.gain.setTargetAtTime(0,now,.012);
-    for (const {source,level} of active) {
-      level.gain.setTargetAtTime(0,now,.005);
-      source.stop(now+.025);
-    }
-    active.clear();
-  }
-  function update(frame,now,reset,position) {
-    const speed = frame.v / 3.6;
-    const pace = Math.sqrt(limit(speed/25));
-    const inside = frame.view==='salon';
-    const tail = !!frame.rear90;
-    const tunnel = limit(1 - (frame.cover47 ?? 1));
-    const body = (inside ? 1.1 : 1) * (1+tunnel*.14);
-    const run = limit(speed/2.8);
-    if (reset && last && (now-last.now>.24 || Math.abs(position-last.position)>12)) stop(now);
-    if (!roll) start(now);
-    roll.playbackRate.setTargetAtTime(Math.max(.24,Math.min(1.75,speed/18)),now,.049);
-    rolling.gain.setTargetAtTime(body*run*(.051+.078*pace),now,.035);
-    // 用連續兩幀跨過的輪距判定。暫停、跳站、換段及切鏡頭都不補播越過的接縫。
-    const older = last;
-    last = {position,view:frame.view,tail,now};
-    if (reset || !older || older.view!==frame.view || tail!==older.tail || speed<.48) return;
-    const delta = position - older.position;
-    if (!(delta>0 && delta<5.4 && now-older.now<.24)) return;
-    for(let i=0;i<axles.length;i++) {
-      const at = position + 7.7 - axles[i];
-      const joint = Math.floor(at / 26.4);
-      const past = at - joint*26.4;
-      if (past >= delta) continue;
-      const weight = (.86+.14*Math.cos(1.83*joint)) * (i%2 ? .83 : 1);
-      const near = i<2 ? 1 : inside ? .69 : .43;
-      const power = (.255+.43*pace) * limit(speed/1.7) * body * weight * near;
-      hit(joint,i,power,now+Math.min(.035,now-older.now)*(1-past/delta));
-    }
-  }
-  window.addEventListener('pagehide', () => stop(context.currentTime));
-  return {update, stop};
-};
+// 台鐵車聲：自錄的發車、行駛、進站各一段，依這班車的時刻換段；會車時另放一次列車通過聲。
+// 換段規則同地圖跟車。音檔由 scripts/build_tra_sound.py 產，秒數改了要同步改 CLIP。
+// 車包原本合成的馬達、煞車與輪軌聲都從 synth 進來，接管後整組拔掉；雨聲、門鈴與報站走別條線，不受影響。
+(() => {
+  const base = new URL('../../../audio/tra/', document.currentScript.src);
+  const CLIP = { run: 48.8, depart: 38.1, arrive: 24.15 };   // 各段秒數
+  const XF = 2;            // 換段交疊秒數
+  const MAX_RATE = 1.5;    // 倍速再快，發車與進站就對不上畫面，只放行駛聲
+  const DUCK = .53;        // 報站時壓低，跟車包其他聲音相同
 
-// 避免峰值偏高的站名和輪軌聲相加後超出滿刻度。安靜片段維持原增益。
+  window.traWheelSound = function (context, synth) {
+    const out = context.createGain(), clips = {};
+    out.connect(context.destination);
+    synth.disconnect();
+    let cur = null, want = null, bad = false, asked = -1, moved = null, gap = null, volume = 1;
+
+    function load(clip) {
+      return clips[clip] ??= fetch(new URL(clip + '.mp3', base)).then(r => {
+        if (!r.ok) throw Error('車聲 ' + clip + ' ' + r.status);
+        return r.arrayBuffer();
+      }).then(b => context.decodeAudioData(b));
+    }
+    // 音檔抓不到就接回合成的聲音
+    function fail(e) {
+      if (bad) return;
+      bad = true; quiet(context.currentTime, .3); synth.connect(out);
+      console.warn('[列車視角] 自錄車聲讀不到，改用合成車聲', e);
+    }
+    for (const clip of ['run', 'depart', 'arrive', 'meet']) load(clip).catch(clip === 'meet' ? () => {} : fail);
+
+    // 兩段直線湊近等功率曲線，交疊中間不會凹一塊
+    function ramp(gain, to, now, sec) {
+      const from = gain.value;
+      gain.cancelScheduledValues(now); gain.setValueAtTime(from, now);
+      gain.linearRampToValueAtTime(to ? .707 : from * .707, now + sec / 2);
+      gain.linearRampToValueAtTime(to, now + sec);
+    }
+    function play(clip, buffer, at) {
+      const source = context.createBufferSource(), gain = context.createGain(), now = context.currentTime;
+      source.buffer = buffer; source.connect(gain); gain.connect(out);
+      source.onended = () => gain.disconnect();
+      if (clip === 'run') {   // mp3 前後的編碼空白不進循環：有些引擎解碼時已經去掉，有些留著
+        source.loop = true;
+        source.loopStart = buffer.duration - CLIP.run > .01 ? 1105 / buffer.sampleRate : 0;
+        source.loopEnd = source.loopStart + CLIP.run;
+        at += source.loopStart;
+      }
+      source.start(now, at);
+      return { clip, source, gain: gain.gain, zero: now - at };
+    }
+    // 每一格都會叫到，值變了才排
+    function level(to, now, slow) { if (to !== volume) out.gain.setTargetAtTime(volume = to, now, slow); }
+    function quiet(now, sec) {
+      want = null;
+      if (!cur) return;
+      ramp(cur.gain, 0, now, sec); cur.source.stop(now + sec + .05); cur = null;
+    }
+
+    // 此刻該放哪一段、從第幾秒放。進站段對齊停妥那一刻，通過不停的站不算；停在站上回 null
+    function cue(sec, legs, rate) {
+      let since = Infinity, left = Infinity;
+      for (const { a, b } of legs) {
+        if (a.stop) {
+          if (sec < a.depSec) return null;
+          since = (sec - a.depSec) / rate;
+        }
+        if (b.stop && sec < b.arrSec) { left = (b.arrSec - sec) / rate; break; }
+      }
+      if (sec >= legs.at(-1).b.arrSec) return null;
+      if (rate > MAX_RATE) return { clip: 'run', at: 0 };
+      if (left <= CLIP.arrive) return { clip: 'arrive', at: CLIP.arrive - left };
+      // 1.5：留餘裕給交疊，發車段不會在交疊途中放完
+      if (since < CLIP.depart - XF - 1.5) return { clip: 'depart', at: since };
+      return { clip: 'run', at: 0, since };
+    }
+    function update(frame, now, reset, position) {
+      level(frame.voiceActive ? DUCK : 1, now, frame.voiceActive ? .059 : .29);
+      const trip = window.trip23;
+      if (bad || !trip?.where) return;
+      const rate = trip.feed ? trip.feed.rate : parseFloat(document.getElementById('rate')?.textContent) || 1;
+      // 對向車的車頭到窗邊時放一次
+      const next = Number.isFinite(frame.meet) ? frame.dir * (frame.meet - position) : null;
+      if (cur && !reset && rate <= MAX_RATE && gap > 0 && next <= 0 && next != null && gap - next < 60) {
+        load('meet').then(b => { if (cur) play('meet', b, 0); }).catch(() => {});
+      }
+      gap = next;
+      if (!reset && now - asked < .2) return;
+      const w = trip.where(), to = cue(w.sec, trip.legs, rate || 1);
+      // 半路停下來等候時，車沒有往前走。剛起步與快停妥那幾秒本來就慢，不算
+      const was = moved; moved = { now, at: w.meters };
+      asked = now;
+      if (!to) { if (cur?.clip !== 'arrive') quiet(now, .8); want = null; return; }
+      const crawl = to.clip === 'depart' && to.at < 4 || to.clip === 'arrive' && to.at > CLIP.arrive - 4;
+      if (!reset && was && !crawl && w.meters - was.at < .3 * (now - was.now)) return quiet(now, 1);
+      const off = to.clip !== 'run' && cur?.clip === to.clip && Math.abs(now - cur.zero - to.at) > 1;
+      if (want === to.clip && !off) return;
+      const clip = want = to.clip;
+      load(clip).then(buffer => {
+        if (want !== clip || cur?.clip === clip && !off) return;
+        const t = context.currentTime, old = cur, sec = old ? off ? .4 : XF : .5;
+        if (old) { ramp(old.gain, 0, t, sec); old.source.stop(t + sec + .05); }
+        cur = play(clip, buffer, clip === 'run' ? 0 : Math.max(0, to.at + t - now));
+        cur.gain.value = 0; ramp(cur.gain, 1, t, sec);
+      }).catch(fail);
+    }
+    function stop(now) {
+      quiet(now, .035); level(0, now, .012);   // 還在淡出的上一段與會車聲也一起收
+      moved = gap = null; asked = -1;
+    }
+    window.addEventListener('pagehide', () => stop(context.currentTime));
+    // 驗收腳本看現在放哪一段
+    return { update, stop, get now() { return bad ? 'synth' : cur?.clip || ''; } };
+  };
+})();
+
+// 避免峰值偏高的站名和車聲相加後超出滿刻度。安靜片段維持原增益。
 window.traAnnouncementGain = (() => {
   const gains = new WeakMap();
   return buffer => {

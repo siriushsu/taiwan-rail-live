@@ -164,6 +164,15 @@ function stops(r, f, n) {
   if (!entries.length && f.station) entries.push({ name: str(f.station), code: str(f.code) });
   return [...Array(n).fill({}), ...entries].slice(-n);
 }
+// 往下一站的三角：自己畫，▶ 字元在手機上會變成彩色表情圖
+function arrow151(g, x, color) {
+  g.fillStyle = color;
+  g.beginPath();
+  g.moveTo(x - 6, 144.5);
+  g.lineTo(x + 6, 151);
+  g.lineTo(x - 6, 157.5);
+  g.fill();
+}
 function arrow(g, x, active) {
   g.fillStyle = "#ff6652";
   for (let j = -7; j <= 7; j++) {
@@ -207,7 +216,7 @@ function metro(p, id, f, r, en, kind) {
       if (!q.name) continue;
       text(here ? "本站" : q.name, x, 143, 23, here ? "#bc3a27" : black, 94);
       text(here ? "This Station" : q.en, x, 179, 12, black, 97);
-      if (!here) text("▶", x + (wide ? 79 : 71), 151, 16, r.track === 4 - i ? "#b16e0e" : "#638829", 16);
+      if (!here) arrow151(g, x + (wide ? 79 : 71), r.track === 4 - i ? "#b16e0e" : "#638829");
     }
     for (const [i, t] of (Array.isArray(f.branches) ? f.branches : []).slice(0, 2).entries()) {
       if (!str(t)) continue;

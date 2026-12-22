@@ -2,12 +2,14 @@
 // 路線選擇、對位、換景、聲音與天色仍由 entry.js 處理，網站改好的 App 也跟著好。
 //
 // App → 頁面（window.RailRide，參數是 JSON 字串）
-//   open(開場包)、curve(曲線)、step(行駛包)、pause(true|false)、sound(true|false)
-// 頁面 → App：{type:'loaded'}、{type:'ready'}、{type:'back'}、{type:'failed', why}
+//   open(開場包)、curve(曲線)、step(行駛包)、pause(true|false)、sound(true|false)、music({playing, title})
+// 頁面 → App：{type:'loaded'}、{type:'ready'}、{type:'back'}、{type:'failed', why}、{type:'music', op:'toggle'|'next'}
+// 配樂由 App 的播放器放，車上螢幕的音樂鍵只轉達。App 沒送過 music 就當作沒有音樂，按鍵停用
 //
 // 共同欄位：v 固定 2；simSec 地圖時鐘（當日秒數）；rate 倍速，暫停 0；now 地圖時鐘是否跟著真實時間
 // 開場包 {v, simSec, rate, now, sys, train, title, date, wallDay, …}
 //   國鐵、高鐵、阿里山  stops:[{name, arr, dep, stop, plannedDwell}]、prevNight；高鐵另有 stations:[{name, d}]（公里）
+//   聖誕老人雪橇        sys 是 tra_sched，另有 sleigh:{day, n}（哪一天的第幾趟）；沿途每站都列，中間站 stop 是 false。沒有 feed
 //   捷運、輕軌          id、line:{id, loop, hasShape, stations:[{name, lat, lon, d}], runs:[站間行駛秒]}，
 //                       照時刻表的班次另有 trip:[站序, 秒, …]、tripDay、express
 // 行駛包 {v, simSec, rate, now, self, feed?}
@@ -124,6 +126,8 @@ window.RailRide = (() => {
 
   // 內層框架讀不到手機的瀏海與底部橫條，換成 App 量好給的數字
   const inset = (rideArg.get('safe') || '').split(',').map(x => (+x || 0) + 'px');
+  document.documentElement.style.setProperty('--safe-top', inset[0] || '0px');
+  document.documentElement.style.setProperty('--safe-right', inset[1] || '0px');
   function fit() {
     for (const f of document.querySelectorAll('#en1Ride iframe')) for (const css of f.contentDocument.querySelectorAll('style')) {
       if (css.textContent.includes('env(safe-area-inset-')) css.textContent = css.textContent.replace(/env\(safe-area-inset-(top|right|bottom|left)[^)]*\)/g,
@@ -144,6 +148,11 @@ window.RailRide = (() => {
       if (p.prevNight) stops._prevNight = true;
       if (p.stations) stops[0].segLn = { stations: p.stations };
       state.followTrain = { sys, train: p.train, title: p.title, stops, _rday: p.date };
+      if (p.sleigh) {
+        const { day, n } = p.sleigh;
+        Object.assign(state.followTrain, { xmasSleigh: true, _sleighTrip: p.sleigh });
+        state.xmasSleigh = { day, trips: { [n]: p.sleigh }, recs: { [n]: state.followTrain } };
+      }
       return;
     }
     const line = { ...p.line, _sys: sys, _ttServiceDay: p.tripDay, segs: p.line.runs?.map(run => ({ run })) };
@@ -188,11 +197,14 @@ window.RailRide = (() => {
     heard(sec) { drift = rideNear(sec - clock(), 0); },
     feed: null,
     // 給 App 呼叫
-    boot() { phase = 'idle'; post({ type: 'loaded' }); },
+    boot() {
+      for (const [id, op] of [['musicBtn', 'toggle'], ['musicNextBtn', 'next']]) document.getElementById(id).onclick = () => post({ type: 'music', op });
+      phase = 'idle'; post({ type: 'loaded' });
+    },
     open(json) {
       const p = JSON.parse(json);
       if (p.v !== 2) return fail('version');
-      pack = p; this.feed = p.sys === 'tra_sched' ? feedOf() : null;
+      pack = p; this.feed = p.sys === 'tra_sched' && !p.sleigh ? feedOf() : null;
     },
     curve(json) { curve = JSON.parse(json); },
     step(json) {
@@ -206,7 +218,11 @@ window.RailRide = (() => {
       else if (phase === 'shown' && !this.feed && Math.abs(drift) > 2) realign();
     },
     pause(on) { for (const c of contexts) (on ? c.suspend() : c.resume()).catch(() => {}); },
-    sound(on) { for (const c of contexts) (on ? c.resume() : c.suspend()).catch(() => {}); }
+    sound(on) { for (const c of contexts) (on ? c.resume() : c.suspend()).catch(() => {}); },
+    music(json) {
+      const m = JSON.parse(json);
+      state.music = { audio: { paused: !m.playing }, enabled: true, title: m.title || '' };
+    }
   };
 })();
 
@@ -221,6 +237,7 @@ var state = {
 var SCHED_K = 1, photoRide = null, _blockSim = null;
 var M = { raw: null, getZoom: () => 0, getCenter: () => ({ lat: RailRide.self.lat, lng: RailRide.self.lon }) };
 var apiUrl = path => path;
+var mplCurrentSrc = () => state.music.title, mplTrackName = title => title;
 var isPlayTrain = () => false, loadRiding = () => false, liveActive = () => false, metroLiveOn = () => false;
 var updateBlockHolds = () => {}, restartRideBlocks = () => {}, alignLiveClock = () => {}, syncTimeUI = () => {}, armTick = () => {};
 function tick() {}
@@ -241,6 +258,9 @@ function trainPosAt() { return RailRide.self; }
 function traRunDay() { return RailRide.info.date; }
 function trainDisplayNo(tr) { return tr.title || tr.train; }
 window.RideFeed = Object.freeze({ open: () => RailRide.feed });
+var xmasSleighDay = () => state.xmasSleigh?.day ?? null, xmasSleighFollowTick = () => {};   // 換下一趟由 App 的跟車接手
+// 雪橇的車窗向主頁要這兩句
+var t = text => ({ 下一站: ['Next stop', '次の駅', '다음 역'], 已抵達終點: ['Arrived at the terminus', '終点に到着しました', '종점 도착'] })[text]?.[['en', 'ja', 'ko'].indexOf(I18N_LANG)] || text;
 
 // 捷運、輕軌
 function freqSysIdOf(ln) { return ln._sys; }

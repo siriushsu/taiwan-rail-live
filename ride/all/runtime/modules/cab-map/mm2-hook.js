@@ -34,6 +34,8 @@
                 else if (sc.children.some((c) => c.isHemisphereLight)) {
                   G.cab = { sc, cam, r: this };
                   G.frame++;
+                  // 車尾只看後方軌道，不畫駕駛室。無人駕駛的後窗與末節客車端門沒有儀表，照畫。
+                  if (window.tail90?.rear && window.tail90.kind === "cab") return;
                 }
               }
             } catch (e) {

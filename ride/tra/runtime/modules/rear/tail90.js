@@ -83,7 +83,7 @@
       return kind === "window" || x?.style?.driverless ? "車尾窗" : "車尾";
     },
     scope() {
-      return kind === "window" ? "車尾窗、" : kind === "enddoor" ? "末節客車端門、" : "車尾駕駛台（未操作）、";
+      return kind === "window" ? "車尾窗、" : kind === "enddoor" ? "末節客車端門、" : "車尾、";
     },
     // 換到車尾就把 view=rear 寫進網址（續看、重新整理後還在車尾）；換離車尾就拿掉
     url(h) {

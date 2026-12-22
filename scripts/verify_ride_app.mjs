@@ -72,6 +72,14 @@ try {
             return { step: { ...base(), self: { lat: p.lat, lon: p.lon, t: f.own.sec }, feed: f } }; } };
         }
       },
+      // 今天跑到一半的那一趟；雪橇只有 12 月到 1/6 才有
+      sleigh() {
+        const tr = state.xmasSleigh.recs.find(r => r._sleighTrip.dep < state.simSec - 60 && r._sleighTrip.arr > state.simSec + 200) || state.xmasSleigh.recs[3];
+        if (!tr) return;
+        const { day, n, dep, arr } = tr._sleighTrip;
+        if (!(state.simSec > dep && state.simSec < arr - 200)) { state.clockAtNow = false; state.simSec = dep + (arr - dep) / 2; }
+        return { open: common(tr, { sleigh: { day, n } }), next() { const p = trainPos(tr, state.simSec); return { step: { ...base(), self: { lat: p.lat, lon: p.lon, t: state.simSec } } }; } };
+      },
       hsr() {
         const tr = trains('thsr_sched').find(t => S21HSR.map(t)?.frac > .15), line = tr.stops[0].segLn || state.trackLines.find(l => l.id === 'THSR');
         const at = sec => { const g = trainSeg(tr, sec); return g && g.i + (g.dwell ? 0 : g.f); };
@@ -123,6 +131,12 @@ try {
     const side = ['mm1', 'mm1open'].map(id => d.getElementById(id)?.getBoundingClientRect()).filter(r => r?.width > 1);
     return { side: Math.max(0, ...side.map(r => r.right)), top: Math.min(...boxes.map(r => r.top)), left: Math.min(...boxes.map(r => r.left)), right: Math.max(...boxes.map(r => r.right)), env: [...d.querySelectorAll('style')].some(s => s.textContent.includes('env(safe-area')) };
   };
+  // 小地圖卡片（或收起來的圓鈕）跟 App 的「回地圖」不能疊在一起
+  const cardUnderBack = ([st, sr]) => {
+    const d = document.querySelector('#en1Ride.show iframe').contentDocument, W = innerWidth, right = W - Math.max(8, sr), top = Math.max(10, st);
+    return ['mm1', 'mm1open'].map(id => d.getElementById(id)).filter(e => e?.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map(e => e.getBoundingClientRect())
+      .filter(r => r.width > 1 && r.right > right - 98 && r.left < right && r.top < top + 44 && r.bottom > top).map(r => [r.left, r.top, r.right, r.bottom].map(Math.round));
+  };
   // 天氣鈕跟同時看得到的控件、安全範圍、右上角留給 App 的「回地圖」都不能重疊
   const crowded = ([st, sr, sb, sl]) => {
     const d = document.querySelector('#en1Ride.show iframe').contentDocument, sky = d.getElementById('sky'), W = innerWidth, H = innerHeight;
@@ -136,7 +150,7 @@ try {
     }
     return out;
   };
-  const cases = [['tra'], ['hsr'], ['afr'], ['metro', 'mrt', 'R'], ['metro', 'krtc', 'KR'], ['metro', 'krtc', 'C'], ['metro', 'tymc', 'A'], ['live', 'mrt', 'BL'], ['live', 'krtc', 'KO']];
+  const cases = [['tra'], ['sleigh'], ['hsr'], ['afr'], ['metro', 'mrt', 'R'], ['metro', 'krtc', 'KR'], ['metro', 'krtc', 'C'], ['metro', 'tymc', 'A'], ['live', 'mrt', 'BL'], ['live', 'krtc', 'KO']];
   const only = args.only?.split(',');
   for (const [kind, ...a] of cases) {
     if (only && !only.includes(kind) && !only.includes(a.at(-1))) continue;
@@ -171,6 +185,7 @@ try {
       }
       const head = await page.evaluate(heading);
       assert(head.top >= safe[0] && head.left >= safe[3] && head.right <= view.width - safe[1] - 106 && head.side <= view.width - safe[1] && !head.env, '頂端說明的位置：' + JSON.stringify(head));
+      assert.deepEqual(await page.evaluate(cardUnderBack, safe), [], '小地圖卡片壓到回地圖');
       if (args.shots) { fs.mkdirSync(args.shots, { recursive: true }); await page.screenshot({ path: path.join(args.shots, name + '.png') }); }
       assert(await page.evaluate(async () => {
         const d = document.querySelector('#en1Ride.show iframe').contentDocument, css = d.createElement('style');
@@ -186,6 +201,18 @@ try {
       if (args.shots) await page.screenshot({ path: path.join(args.shots, name + '-rain.png') });
       await ride.locator('#sky [data-weather=auto]').tap({ timeout: 4000 });
       assert.equal(await page.evaluate(() => RideWeather.mode), 'auto');
+      if (kind === 'tra') {   // 車上螢幕的音樂鍵：照 App 給的狀態顯示，按了只送出去
+        const play = ride.getByRole('button', { name: '播放或暫停音樂' }).first(), next = ride.getByRole('button', { name: '換一首' }).first();
+        await ride.getByRole('button', { name: '車內', exact: true }).tap({ timeout: 4000 });   // 小地圖卡在車內視角才有
+        await ride.getByRole('button', { name: '展開', exact: true }).tap({ timeout: 8000 });
+        assert(await play.isDisabled(), 'App 還沒送音樂狀態，按鍵應該停用');
+        await page.evaluate(() => RailRide.music('{"playing":false,"title":"測試曲"}'));
+        await play.tap({ timeout: 5000 }); await next.tap({ timeout: 5000 });
+        await page.waitForFunction(() => posts.filter(p => p.type === 'music').map(p => p.op).join() === 'toggle,next', null, { timeout: 3000 });
+        await page.evaluate(() => RailRide.music('{"playing":true,"title":"測試曲"}'));
+        await ride.locator('button[aria-label="播放或暫停音樂"][aria-pressed="true"]').first().waitFor({ timeout: 5000 });
+        if (args.shots) await page.screenshot({ path: path.join(args.shots, name + '-music.png') });
+      }
       on = false; await pump;
       assert(rows.every(r => r.line && r.playing), '車窗沒有在動：' + JSON.stringify(rows.at(-1)));
       // 台鐵的時刻逐包跟著 App；其他系統是車窗自己的時鐘，差兩秒以上才重新對位，這裡多留一秒多給對位的過程

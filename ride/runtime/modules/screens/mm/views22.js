@@ -135,7 +135,7 @@ body.clear #views19{opacity:0;pointer-events:none;visibility:hidden}
     if (c === "rear" || V.scopeSet) caption(c === "rear");
     place();
   }
-  // 儀表、座椅和車體已按材質合併。車尾沿用完整駕駛室，僅切換螢幕。
+  // 車尾的駕駛室整間不畫（mm2-hook.js），這裡僅切換螢幕。儀表、座椅和車體已按材質合併，
   // 依相機座標逐面刪除會連窗框、地板一起切開，轉頭後就會看到缺口。
   const FR = { on: false, store: {} };
   function cabOf() {
@@ -163,7 +163,7 @@ body.clear #views19{opacity:0;pointer-events:none;visibility:hidden}
     }
     FR.on = on;
   }
-  const CAP = [["駕駛室示意", "車尾後窗"], ["車尾駕駛台（未操作）", "車尾後窗"]];
+  const CAP = [["機車駕駛室示意", "車尾"], ["駕駛室示意", "車尾"], ["前窗觀景", "車尾窗"], ["乘客前窗", "車尾窗"]];
   function caption(rear2) {
     for (const id of ["scope", "fleetLabel"]) {
       const el = document.getElementById(id);
@@ -177,7 +177,7 @@ body.clear #views19{opacity:0;pointer-events:none;visibility:hidden}
           V.scopeSet = true;
         }
       } else if (el.dataset.v19orig != null) {
-        if (t.includes("車尾後窗")) el.textContent = el.dataset.v19orig;
+        if (t.includes("車尾")) el.textContent = el.dataset.v19orig;
         delete el.dataset.v19orig;
         V.scopeSet = false;
       }
