@@ -47,6 +47,7 @@
     "check-live-activity": "node scripts/verify_live_activity.mjs",
     "check-rail-ai-status": "node scripts/verify_rail_ai_status.mjs",
     "check-rail-push": "node scripts/verify_rail_push.mjs",
+    "check-incident": "node scripts/verify_incident_report.mjs && node scripts/build_incident_places.mjs --check",
     "check-trip-ask": "node scripts/verify_trip_ask.mjs",
     "check-trip-impact": "node scripts/verify_trip_impact.mjs",
     "check-la-trip": "node scripts/verify_la_trip.mjs",

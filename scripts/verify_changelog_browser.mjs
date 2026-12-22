@@ -251,7 +251,7 @@ const widths = [360, 375, 414, 768];
 // 12/22：列車視角畫質分級 ridequality1222。
 // 12/22：車內、月台與乘客 rideinside1222、隱私權政策 AR 相機 privacyar1222。
 // 12/22：補記併進來時沒有跟著加的 4 條：rideship1222、ridemeet1222、rideglass1222、tratracks1222（762→766，靜態檢查同樣數到 766）。
-const expectedHistoryCount = 766;
+const expectedHistoryCount = 767;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

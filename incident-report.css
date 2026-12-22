@@ -1,0 +1,77 @@
+/* 旅客事故回報（incident-report.js）。對話框外殼、色票沿用 index.html 的 .takeout-* 家族。 */
+.incident-pin {
+  position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer;
+}
+.incident-pin::before {
+  content: ''; position: absolute; inset: 5px; border-radius: 50%; background: var(--warn-bg); border: 2.5px solid var(--red);
+  box-shadow: 0 1px 3px rgba(0,0,0,.35);
+}
+.incident-pin.over::before { border-color: var(--warn-line); }
+.incident-pin svg { position: relative; width: 19px; height: 19px; margin-top: -2px; fill: none; stroke: var(--warn-ink); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+.incident-pin i {
+  position: absolute; top: 0; right: 0; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box; border-radius: 9px;
+  background: var(--red-deep); color: #fff; font: 800 11px/18px sans-serif; text-align: center;
+}
+.incident-pin i:empty { display: none; }
+.incident-pin:focus-visible { outline: 3px solid var(--navy); outline-offset: -2px; border-radius: 50%; }
+body.fs.immersive .incident-pin, body.ambient .incident-pin, body.photo-active .incident-pin { display: none; }
+
+.incident-modal .takeout-dialog { width: min(480px, 100%); }
+.incident-modal h3 { margin: 18px 0 8px; font-size: calc(14px * var(--ui)); font-weight: 800; color: var(--ink-strong); }
+.incident-modal p { margin: 6px 0 0; font-size: calc(14px * var(--ui)); line-height: 1.6; }
+.inc-sos { padding: 10px 12px; border: 1.5px solid var(--warn-line); border-radius: var(--r-m); background: var(--warn-bg); font-size: calc(13.5px * var(--ui)); line-height: 1.55; }
+.inc-sos b { color: var(--warn-ink); }
+.inc-sos div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 9px; }
+.inc-sos a {
+  display: grid; place-items: center; min-height: 44px; border-radius: var(--r-pill); background: var(--red-deep); color: #fff;
+  padding: 4px 12px; font-size: calc(15px * var(--ui)); font-weight: 900; line-height: 1.2; text-align: center; text-decoration: none;
+}
+@media (hover: hover) and (pointer: fine) { .inc-sos div { display: none; } } /* 電腦撥不了電話，只留文字 */
+.inc-kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.inc-kinds button, .inc-vote button, .inc-line {
+  min-height: 44px; padding: 5px 9px; border: 1.5px solid var(--line); border-radius: var(--r-m); background: var(--paper); color: var(--ink);
+  font: inherit; font-size: calc(14px * var(--ui)); font-weight: 700; line-height: 1.3; cursor: pointer;
+}
+.inc-kinds button[aria-checked="true"] { background: var(--navy); border-color: var(--navy); color: var(--on-navy); font-weight: 900; }
+.incident-modal select {
+  -webkit-appearance: none; appearance: none; /* Safari 的原生外觀不吃高度，箭頭自己畫 */
+  width: 100%; height: 48px; padding: 0 34px 0 10px; border: 1.5px solid var(--line); border-radius: var(--r-m); color: var(--ink-strong);
+  background: linear-gradient(45deg, transparent 50%, var(--muted) 50%) right 17px center / 6px 6px no-repeat,
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%) right 11px center / 6px 6px no-repeat, var(--paper);
+  font: inherit; font-size: 16px; font-weight: 700; text-overflow: ellipsis;
+}
+.incident-modal .inc-geo { color: var(--muted); font-size: calc(13px * var(--uis)); }
+.incident-modal .inc-geo.ok { color: var(--ok); font-weight: 700; }
+.incident-modal .inc-geo:is(.far, .rough, .denied, .failed), .incident-modal .inc-note { color: var(--warn-ink); font-weight: 700; }
+.inc-line { margin-top: 8px; }
+/* 在哪班車、哪一站：每列一個，最可能的排第一並先選好 */
+.inc-place {
+  display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; align-items: center; width: 100%; min-height: 54px; margin-bottom: 7px; padding: 7px 12px; text-align: left;
+  border: 1.5px solid var(--line); border-radius: var(--r-m); background: var(--paper); color: var(--ink); font: inherit; cursor: pointer;
+}
+.inc-place i { grid-row: 1 / 3; font: 800 calc(12px * var(--uis))/1.2 sans-serif; padding: 4px 7px; border: 1.5px solid currentColor; border-radius: 4px; }
+.inc-place i::first-letter { text-transform: uppercase; }
+.inc-place b { font-size: calc(15.5px * var(--ui)); font-weight: 800; line-height: 1.3; }
+.inc-place span { font-size: calc(13px * var(--uis)); line-height: 1.35; color: var(--muted); }
+.inc-place[aria-checked="true"] { background: var(--navy); border-color: var(--navy); color: var(--on-navy); }
+.inc-place[aria-checked="true"] span { color: inherit; opacity: .85; }
+.incident-modal h3 small { float: right; font-size: calc(13px * var(--uis)); font-weight: 700; color: var(--muted); }
+.incident-modal .inc-fine, .incident-modal .inc-src { color: var(--muted); font-size: calc(13px * var(--uis)); }
+.incident-modal .inc-fine { margin-top: 14px; }
+.inc-card + .inc-card { margin-top: 18px; padding-top: 18px; border-top: 1.5px dashed var(--line-dash); }
+.inc-card h3 { margin: 8px 0 0; font-size: calc(18px * var(--ui)); line-height: 1.4; }
+.inc-tag { display: inline-block; padding: 2px 9px; border: 1.5px solid var(--warn-line); border-radius: 4px; background: var(--warn-bg); color: var(--warn-ink); font-size: calc(12px * var(--uis)); font-weight: 800; }
+.inc-tag.off { border-color: var(--navy); background: none; color: var(--navy); }
+.inc-src a { display: inline-block; padding: 4px 0; color: var(--navy); font-weight: 700; overflow-wrap: anywhere; }
+.incident-modal .inc-ask { margin-top: 14px; font-weight: 800; color: var(--ink-strong); }
+.inc-vote { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 7px; margin-top: 8px; }
+.inc-more { display: flex; flex-wrap: wrap; gap: 0 18px; margin-top: 4px; }
+.inc-more button {
+  min-height: 44px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: calc(13px * var(--uis)); text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+.incident-modal button:disabled { opacity: .5; cursor: default; }
+.incident-modal :is(button, a, select, input):focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.alert-detail .ad-incident {
+  min-height: 44px; margin-top: 4px; padding: 0 14px; border: 1.5px solid var(--warn-line); border-radius: var(--r-pill); background: none; color: var(--warn-ink);
+  font: inherit; font-size: calc(13px * var(--uis)); font-weight: 800; cursor: pointer;
+}

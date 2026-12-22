@@ -8,7 +8,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const box = { window: {} };
 vm.createContext(box);
 // ko-public-pages：App 支援、帳號刪除頁的韓文在這份（英日文在 legal-translations），法律頁缺稿要一起算。
-for (const file of ['translations', 'content-translations', 'bus-transfer-translations', 'ko-translations', 'rail-stories-translations', 'legal-translations', 'ko-legal-translations', 'ko-public-pages']) {
+for (const file of ['translations', 'content-translations', 'bus-transfer-translations', 'ko-translations', 'rail-stories-translations', 'incident-translations', 'legal-translations', 'ko-legal-translations', 'ko-public-pages']) {
   vm.runInContext(fs.readFileSync(path.join(root, 'i18n', file + '.js'), 'utf8'), box);
 }
 const { en, ko } = box.window.RAIL_I18N_MESSAGES;

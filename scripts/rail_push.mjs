@@ -459,11 +459,13 @@ export async function railPushRegister(request, env, now = Date.now()) {
   if (!tokenOk || !railPushTopicOK(b.topic) || !off || !watching) return json({ error: 'bad_device' }, 400);
   const lang = LANGS.includes(b.lang) ? b.lang : 'zh';
   const until = watching.length ? Math.min(Number(b.watchingUntil) || 0, now + 24 * 3600e3) : 0;
+  // 正在看的路線（系統|路線代號），旅客事故回報只通知同線的人用；舊版 App 不送，存 NULL
+  const lines = Array.isArray(b.lines) ? JSON.stringify([...new Set(b.lines.filter(x => typeof x === 'string' && x.length <= 40))].slice(0, 20)) : null;
   try {
-    await env.DELAY_DB.prepare(`INSERT INTO rail_push_devices (token, platform, topic, lang, off, watching, watching_until, created_ms, updated_ms)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(token) DO UPDATE SET platform = excluded.platform, topic = excluded.topic, lang = excluded.lang,
-      off = excluded.off, watching = excluded.watching, watching_until = excluded.watching_until, updated_ms = excluded.updated_ms, fail_streak = 0`)
-      .bind(token, b.platform, b.topic, lang, JSON.stringify(off), JSON.stringify(watching), until, now, now).run();
+    await env.DELAY_DB.prepare(`INSERT INTO rail_push_devices (token, platform, topic, lang, off, watching, watching_until, lines, created_ms, updated_ms)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(token) DO UPDATE SET platform = excluded.platform, topic = excluded.topic, lang = excluded.lang,
+      off = excluded.off, watching = excluded.watching, watching_until = excluded.watching_until, lines = excluded.lines, updated_ms = excluded.updated_ms, fail_streak = 0`)
+      .bind(token, b.platform, b.topic, lang, JSON.stringify(off), JSON.stringify(watching), until, lines, now, now).run();
   } catch (e) { return json({ error: 'register_failed' }, 503); }
   return json({ ok: true });
 }

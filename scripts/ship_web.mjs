@@ -164,6 +164,12 @@ try {
   const railPush = spawnSync('node', [path.join(wt, 'scripts', 'verify_rail_push.mjs')], { cwd: wt, encoding: 'utf8' });
   process.stdout.write(railPush.stdout || ''); process.stderr.write(railPush.stderr || '');
   if (railPush.status !== 0) fail('AI 營運整理推播守門未過（單獨重跑：npm run check-rail-push）');
+  // 旅客事故回報（/api/incident）：距離、票數、通知分級、查證與帳號刪除。本機 D1＋假 Claude＋假推播，不送任何東西。
+  for (const args of [['verify_incident_report.mjs'], ['build_incident_places.mjs', '--check']]) {
+    const incident = spawnSync('node', [path.join(wt, 'scripts', args[0]), ...args.slice(1)], { cwd: wt, encoding: 'utf8' });
+    process.stdout.write(incident.stdout || ''); process.stderr.write(incident.stderr || '');
+    if (incident.status !== 0) fail(`旅客事故回報守門未過：${args[0]}（單獨重跑：npm run check-incident）`);
+  }
   // AI 一句話排行程（/api/trip-ask*）：試用與上限、說明的車次時刻驗證、7 天刪除。本機 D1＋假 Claude＋假 Firebase。
   const tripAsk = spawnSync('node', [path.join(wt, 'scripts', 'verify_trip_ask.mjs')], { cwd: wt, encoding: 'utf8' });
   process.stdout.write(tripAsk.stdout || ''); process.stderr.write(tripAsk.stderr || '');

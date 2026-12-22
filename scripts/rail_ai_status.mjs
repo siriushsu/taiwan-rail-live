@@ -87,7 +87,7 @@ const METRO_LABEL_SYSTEM = { '台北捷運': 'trtc', '高雄捷運': 'krtc', '�
 const TDX_SYSTEMS = [...Object.values(TDX_SYSTEM), ...Object.values(METRO_LABEL_SYSTEM)];
 // 只回這一輪確定拿得到的系統：端點失敗（null）整個跳過；捷運端點某一家查失敗時那家是空的，跟「沒有公告」分不出來，
 // 所以捷運系統至少要有一筆（含例行「正常營運」）才算拿到。例行正常留著，值以 [1] 開頭：恢復時它是唯一的正向訊號。
-function tdxItems(alerts) {
+export function tdxItems(alerts) {
   const bySystem = {};
   for (const [ep, list] of Object.entries(alerts || {})) {
     if (!Array.isArray(list)) continue;
@@ -104,7 +104,7 @@ function tdxItems(alerts) {
 }
 // TDX 例行狀態：「正常營運」與每天收班後的「非營運時段」（台中捷運每天 00:5x 出現、05:4x 消失），本身出現或消失都不算變化，
 // 其他非正常那筆消失才算。非營運時段以前被當成事件，每天早上寫一則「台中捷運恢復正常營運」推播草稿（10/25～11/16 共 23 則）。
-const routineNormal = v => /^\[1\]/.test(v) || /^\[\d+\]\s*非營運時段\s*$/.test(v);
+export const routineNormal = v => /^\[1\]/.test(v) || /^\[\d+\]\s*非營運時段\s*$/.test(v);
 
 const twTime = ms => new Date(ms).toLocaleString('sv-SE', { timeZone: 'Asia/Taipei' }).slice(0, 16);
 export const monthKey = ms => 'spend:' + new Date(ms + 8 * 3600e3).toISOString().slice(0, 7);

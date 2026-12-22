@@ -1,6 +1,7 @@
 import { withRailWeatherNotice } from './scripts/rail_weather_bulletin.mjs';
 import { railAiScheduled, railAiStatus } from './scripts/rail_ai_status.mjs';
 import { railPushScheduled, railPushRegister, railPushUnregister, railPushDecide } from './scripts/rail_push.mjs';
+import { incidentList, incidentPost, incidentPurge, incidentScheduled } from './scripts/incident_report.mjs';
 import { notifySchema, validNotifyDevice, setNotify, notifyScheduled } from './scripts/bounty_notify.mjs';
 import { tripAsk, tripExplain, tripAskStatus, tripAskScheduled, tripAskPurge, normDevice } from './scripts/trip_ask.mjs';
 import { WEATHER_CRON, weatherScheduled, weatherApi } from './scripts/weather_frames.mjs';
@@ -4452,6 +4453,29 @@ async function railPushRoute(handler, request, env) {
   return handler(request, env);
 }
 
+// 旅客事故回報（scripts/incident_report.mjs）。GET＝進行中的回報，邊緣快取 15 秒；POST＝回報、回覆現況、檢舉、撤下，都要登入。
+// 節流 INCIDENT_LIMITER 用 failClosed：這是寫入端點，而且會觸發推播。
+async function incidentRoute(request, env, ctx) {
+  if (request.method === 'GET') {
+    const key = new Request(new URL('/api/incident', request.url), { method: 'GET' }), headers = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, s-maxage=15' };
+    try { const hit = await caches.default.match(key); if (hit) return hit; } catch (e) {}
+    try {
+      const body = JSON.stringify(await incidentList(env));
+      try { ctx.waitUntil(caches.default.put(key, new Response(body, { headers }))); } catch (e) {}
+      return new Response(body, { headers });
+    } catch (e) { return jsonRes({ error: 'not_ready' }, 503, 'no-store'); }
+  }
+  if (request.method !== 'POST') return jsonRes({ error: 'method not allowed' }, 405, 'no-store');
+  if (await rateLimited(env.INCIDENT_LIMITER, request, true)) return jsonRes({ error: 'rate_limited' }, 429, 'no-store');
+  let b;
+  try { b = await request.json(); } catch (e) { b = null; }
+  if (!b || typeof b !== 'object') return jsonRes({ error: 'bad_json' }, 400, 'no-store');
+  const m = (request.headers.get('Authorization') || '').match(/^Bearer\s+(.+)$/i), account = m && await firebaseAccount(env, m[1]);
+  if (!account) return jsonRes({ error: 'login_required' }, 401, 'no-store');
+  try { return await incidentPost(b, env, account, (name, cap) => dayBudgetTake(env, name, 1, cap)); }
+  catch (e) { console.error('[incident] 失敗:', (e && e.message) || String(e)); return jsonRes({ error: 'not_ready' }, 503, 'no-store'); }
+}
+
 // AI 一句話排行程（scripts/trip_ask.mjs）。身分：有通行證＝plus；登入但沒有通行證＝free（checkPlusEntitlement 的 403 也帶 uid）；
 // 沒帶 token 但帶了 X-RI-Device（第 2 版 App 產生的 UUID）＝不登入；兩個都沒有 401 login_required；Firebase／RevenueCat 查不到 503。
 // 帶了 token 就照 token 驗，驗不過是 401，不退回不登入（免得登入的人默默掉成每天 5 次）。
@@ -6294,6 +6318,9 @@ async function deleteAccountData(request, env) {
     // AI 一句話排行程：問過的話、試用次數、用量（表還沒建當作沒有資料）。
     try { await tripAskPurge(env, uid); }
     catch (e) { return jsonRes({ error: 'trip ai data deletion failed' }, 502, 'no-store'); }
+    // 事故回報：回覆過的現況與信用紀錄（事件本身不含身分，留著）。
+    try { await incidentPurge(env, uid); }
+    catch (e) { return jsonRes({ error: 'incident data deletion failed' }, 502, 'no-store'); }
     if (env.REVENUECAT_PROJECT_ID && env.REVENUECAT_V2_SECRET_KEY) {
       const rc = await fetch(`https://api.revenuecat.com/v2/projects/${encodeURIComponent(env.REVENUECAT_PROJECT_ID)}/customers/${encodeURIComponent(uid)}`, {
         method: 'DELETE', headers: { Authorization: `Bearer ${env.REVENUECAT_V2_SECRET_KEY}`, Accept: 'application/json' },
@@ -7569,7 +7596,7 @@ const APP_ORIGINS = new Set(['capacitor://localhost', 'https://localhost']);
 // 不可以改成「全部放行」——擋掉的是「隨手對唯讀端點打 POST」這類探測,而那正是最便宜的防線。
 // ⚠️ 這道門的粒度是「路徑」不是「方法」：列進來等於該路徑的所有非 GET 方法都到得了處理函式。
 // /api/pass-admin 正是需要這樣（POST 匯入、DELETE 清批），它自己在函式內分派方法、未知的回 405。
-const API_POST_ALLOWED = new Set(['/api/account-delete', '/api/bounty-claim', '/api/bounty-submit', '/api/bounty-notify', '/api/bounty-merge', '/api/garage-redeem', '/api/garage-collect', '/api/stamp-claim', '/api/cloud-ride', '/api/revenuecat-webhook', '/api/la/bind', '/api/la/unbind', '/api/metro-wait/bind', '/api/metro-wait/unbind', '/api/tra-wait/bind', '/api/tra-wait/unbind', '/api/trackside/bind', '/api/trackside/unbind', '/api/pass-claim', '/api/pass-admin', '/api/journey-share', '/api/push/register', '/api/push/unregister', '/api/rail-push/decide', '/api/pass-monthly', '/api/pass-redeem', '/api/wish-vote', '/api/trip-ask', '/api/trip-ask/explain', '/api/crowd-event']);
+const API_POST_ALLOWED = new Set(['/api/account-delete', '/api/bounty-claim', '/api/bounty-submit', '/api/bounty-notify', '/api/incident', '/api/bounty-merge', '/api/garage-redeem', '/api/garage-collect', '/api/stamp-claim', '/api/cloud-ride', '/api/revenuecat-webhook', '/api/la/bind', '/api/la/unbind', '/api/metro-wait/bind', '/api/metro-wait/unbind', '/api/tra-wait/bind', '/api/tra-wait/unbind', '/api/trackside/bind', '/api/trackside/unbind', '/api/pass-claim', '/api/pass-admin', '/api/journey-share', '/api/push/register', '/api/push/unregister', '/api/rail-push/decide', '/api/pass-monthly', '/api/pass-redeem', '/api/wish-vote', '/api/trip-ask', '/api/trip-ask/explain', '/api/crowd-event']);
 // /api 端點白名單——只給流量埋點的 blob 用(不是路由閘門,路由在 fetch 裡)。不在名單內一律記成
 // 'other',否則隨便打 /api/<亂數> 就能把 blob 基數炸開。新增端點時要一起加進來。
 const API_ENDPOINTS = new Set([
@@ -7581,7 +7608,7 @@ const API_ENDPOINTS = new Set([
   'trackside/bind', 'trackside/unbind', 'push/register', 'push/unregister', 'rail-push/decide', 'weather',
   'pass-monthly', 'points-summary', 'pass-redeem', 'wish-vote',
   'trip-ask', 'trip-ask/explain', 'trip-ask/status',
-  'tra-crowd', 'crowd-event', 'bounty-notify',
+  'tra-crowd', 'crowd-event', 'bounty-notify', 'incident',
 ]);
 
 function addAppCors(headers, origin) {
@@ -7824,7 +7851,9 @@ function isActorId(s) { return typeof s === 'string' && s !== 'ephemeral' && /^[
 
 // Firebase ID token → uid。管線與 delayHistory（付費牆）／deleteAccountData（刪帳號）完全相同，
 // 抽成函式只是為了不再抄第三遍。驗不過一律回 null，呼叫端自己決定要回 401 還是降級。
-async function firebaseUid(env, idToken) {
+async function firebaseUid(env, idToken) { const a = await firebaseAccount(env, idToken); return a && a.uid; }
+// 同一次查詢順便回帳號建立時間（毫秒，查不到是 0）；事故回報用它分辨剛開的帳號。
+async function firebaseAccount(env, idToken) {
   if (!env.FIREBASE_WEB_API_KEY) return null;
   if (!idToken || idToken.length > 4096) return null;
   try {
@@ -7834,8 +7863,8 @@ async function firebaseUid(env, idToken) {
     });
     if (!lookup.ok) return null;
     const identity = await lookup.json();
-    const uid = identity && identity.users && identity.users[0] && identity.users[0].localId;
-    return (uid && typeof uid === 'string') ? uid : null;
+    const user = identity && identity.users && identity.users[0], uid = user && user.localId;
+    return (uid && typeof uid === 'string') ? { uid, createdMs: Number(user.createdAt) || 0 } : null;
   } catch (e) { return null; }
 }
 
@@ -13827,17 +13856,15 @@ export default {
       // 等災害監看跑完才起跑：NCDR 有生效示警時三個通阻端點的記憶體快取剛被它叫醒，這時讀 TDX 公告不多打上游
       // （端點成本按次數計點）；什麼時候真的讀由 railAiScheduled 決定，只在每 3 分鐘那一輪。
       // 自帶 .catch ⇒ 不可能改變 scheduled 的成功/失敗契約(同 hazardTask)。
-      const railAiTask = hazardTask.then(h => railAiScheduled(event, env, {
-        hazardActive: !!(h && h.announcements),
-        loadAlerts: async () => {
-          const base = 'https://railisland.tw', alerts = {};
-          for (const [k, fn] of [['tra', traAlert], ['thsr', thsrAlert], ['metro', metroAlert]]) {
-            try { alerts[k] = ((await (await fn(new Request(base + '/api/' + k + '-alert'), env)).json()) || {}).alerts || null; }
-            catch (e) { alerts[k] = null; }
-          }
-          return alerts;
-        },
-      })).catch(e => {
+      const loadAlerts = async () => {
+        const base = 'https://railisland.tw', alerts = {};
+        for (const [k, fn] of [['tra', traAlert], ['thsr', thsrAlert], ['metro', metroAlert]]) {
+          try { alerts[k] = ((await (await fn(new Request(base + '/api/' + k + '-alert'), env)).json()) || {}).alerts || null; }
+          catch (e) { alerts[k] = null; }
+        }
+        return alerts;
+      };
+      const railAiTask = hazardTask.then(h => railAiScheduled(event, env, { hazardActive: !!(h && h.announcements), loadAlerts })).catch(e => {
         console.error('[cron rail-ai] 失敗:', (e && e.stack) || String(e));
         return { error: String((e && e.message) || e) };
       });
@@ -13855,6 +13882,12 @@ export default {
         return { error: String((e && e.message) || e) };
       });
       if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(railPushTask);
+      // 旅客事故回報（scripts/incident_report.mjs）：過期、送通知、查官方公告與新聞。沒有回報時只有幾句查詢。自帶 .catch，理由同上。
+      const incidentTask = incidentScheduled(event, env, { loadAlerts }).catch(e => {
+        console.error('[cron incident] 失敗:', (e && e.message) || String(e));
+        return { error: String((e && e.message) || e) };
+      });
+      if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(incidentTask);
       // AI 一句話排行程：每小時一次刪掉 7 天前使用者打的那句話、35 天前的每日次數（scripts/trip_ask.mjs）。自帶 .catch，理由同上。
       if (new Date(event.scheduledTime || Date.now()).getUTCMinutes() === 17) {
         const tripTask = tripAskScheduled(env).catch(e => {
@@ -14122,6 +14155,7 @@ export default {
     else if (url.pathname === '/api/crowd-event') res = await crowdEvent(request, env);
     else if (url.pathname === '/api/bounty-me') res = await bountyMe(request, env);
     else if (url.pathname === '/api/bounty-notify') res = await bountyNotify(request, env);
+    else if (url.pathname === '/api/incident') res = await incidentRoute(request, env, ctx);
     else if (url.pathname === '/api/bounty-merge') res = await bountyMerge(request, env);
     else if (url.pathname === '/api/chips-me') res = await chipsMe(request, env);
     else if (url.pathname === '/api/points-summary') res = await pointsSummary(request, env);

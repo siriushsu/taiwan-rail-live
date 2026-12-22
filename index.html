@@ -5582,6 +5582,7 @@
 <link rel="stylesheet" href="./rail-3d.css">
 <link rel="stylesheet" href="./rail-platform.css">
 <link rel="stylesheet" href="./rail-stories.css">
+<link rel="stylesheet" href="./incident-report.css">
 <link rel="stylesheet" href="./train-garage.css">
 <link rel="stylesheet" href="./my-train-ui.css">
 <link rel="stylesheet" href="./my-train-depot.css">
@@ -6339,6 +6340,7 @@ const takeEarlyMore = (() => {
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
+        <li data-cl-of="incident1222"><span class="d">12/23</span><span>新增「回報事故」：從「更多」回報列車事故、旅客衝突等狀況，會依你的位置先填好車次或車站，標在地圖上並寫明是旅客回報。收到後會自動查官方公告與新聞。</span></li>
         <li data-cl-of="rideship1222"><span class="d">12/23</span><span>新增「列車視角」：點一班車，再按「列車視角」，就能坐上那班車看沿線風景，位置和地圖上相同。按「回地圖」會繼續跟著同一班車。</span></li>
         <li data-cl-of="ridemeet1222"><span class="d">12/23</span><span>坐在列車上看到的對向車和待避車，就是地圖上那幾班；旁邊有車時，會走在另一條軌道上。</span></li>
         <li data-cl-of="rideinside1222"><span class="d">12/23</span><span>列車視角的車內和月台，照實車、實站的樣子重做。乘客人數會隨車型和時段變化，月台上也有候車的人。</span></li>
@@ -6346,7 +6348,6 @@ const takeEarlyMore = (() => {
         <li data-cl-of="rideguide1220"><span class="d">12/20</span><span>列車視角新增車頭風景，能拖曳行程、跳站、調速、隨機換車，也能切換天氣和控制故事。到「更多」挑選 20 段推薦路程，上車先聽一句介紹，也能讓列車放空自動換車。</span></li>
         <li data-cl-of="ridequality1222"><span class="d">12/23</span><span>列車視角會依裝置速度自動調整畫質。想自己選，可以打開「行程」的「跟車設定」，有精細、標準、順暢和輕量四種。</span></li>
         <li data-cl-of="tratracks1222"><span class="d">12/23</span><span>台鐵列車的進站股道、待避和單線交會更接近實際情況，兩班車疊在一起的情形變少。</span></li>
-        <li data-cl-of="musicdec1221"><span class="d">12/21</span><span>通行證配樂新增「日文人聲」9 首和「旅途器樂」11 首，共 20 首。聽日文歌時，日文歌詞和繁中翻譯會跟著歌聲逐句顯示</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
@@ -6380,6 +6381,7 @@ const takeEarlyMore = (() => {
         <li data-cl="weatherapp1023"><span class="d">10/23</span><span>修正 App 颱風資訊整份重複顯示，改為各系統公告；補上新北環狀線、三鶯線 10/23 約 15 分鐘班距，淡海與安坑仍待確認</span></li>
         <li data-cl="weather1022"><span class="d">10/22</span><span>新增颱風期間全台鐵道營運提醒與官方來源，明確標示停駛、調整班距及待確認資訊；地圖有車不代表實際開行；開啟颱風公告時跟車卡暫時隱藏</span></li>
         <li class="grp">路網與車站</li>
+        <li data-cl="incident1222"><span class="d">12/23</span><span>新增「回報事故」：從「更多」回報列車事故、旅客衝突等狀況，會依你的位置先填好車次或車站，標在地圖上並寫明是旅客回報。收到後會自動查官方公告與新聞。</span></li>
         <li data-cl="rideship1222"><span class="d">12/23</span><span>新增「列車視角」：點一班車，再按「列車視角」，就能坐上那班車看沿線風景，位置和地圖上相同。按「回地圖」會繼續跟著同一班車。</span></li>
         <li data-cl="ridemeet1222"><span class="d">12/23</span><span>坐在列車上看到的對向車和待避車，就是地圖上那幾班；旁邊有車時，會走在另一條軌道上。</span></li>
         <li data-cl="rideinside1222"><span class="d">12/23</span><span>列車視角的車內和月台，照實車、實站的樣子重做。乘客人數會隨車型和時段變化，月台上也有候車的人。</span></li>
@@ -7443,6 +7445,7 @@ const takeEarlyMore = (() => {
     <!-- 議題3:四段分組(地圖顯示/資訊/觀看模式/分享與資料);列本身原封只重排,被旗標隱藏的列(recBtn/accountBtn/locateBtn)按性質歸段 -->
     <!-- 使用說明:刻意排在所有分組之前(第一次找不到功能的人第一眼就看到);桌面走同一個 sheet(#toolsFab) -->
     <button class="ms-row" data-act="help" data-close="1"><span>使用說明</span><span class="chev">›</span></button>
+    <button class="ms-row" data-incident="new" data-close="1"><span>回報事故</span><span class="chev">›</span></button>
     <!-- 通行證:原本掛在「分享與資料」段最後(第 41 列、要捲 2100px),付費入口難以找到。
          尾巴那格由 syncMoreSheet() 依 plusIsActive() 換字:未持證=看方案,已持證=已啟用(不對已付費的人推銷) -->
     <button class="ms-row" data-proxy="plusBtn" data-close="1" style="display:none"><span>軌島通行證</span><span class="ms-tail"><b id="msPassVal">看方案</b><span class="chev">›</span></span></button>
@@ -7553,6 +7556,7 @@ const takeEarlyMore = (() => {
 <script src="./i18n/bus-transfer-translations.js"></script>
 <script src="./i18n/ko-translations.js"></script>
 <script src="./i18n/rail-stories-translations.js"></script>
+<script src="./i18n/incident-translations.js"></script>
 <script src="./bus-transfer-ui.js"></script>
 <script src="./train-garage-catalog.js"></script>
 <script src="./train-garage-scenes.js"></script>
@@ -7568,6 +7572,7 @@ const takeEarlyMore = (() => {
 <script src="./ntm-live-model.js"></script>
 <script src="./rail-stories.js"></script>
 <script src="./rail-stories-ui.js"></script>
+<script src="./incident-report.js"></script>
 <script>
 // 版本戳記:每次改版 push 前手動遞增(字母序),畫面時鐘徽章與 console 都會顯示,
 // 供比對線上跑的是不是最新版(瀏覽器快取 max-age=600 常讓人看到舊版)
@@ -8222,7 +8227,7 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1221zb：全島列車視角與台鐵近期回報、進站和分股校正。
 // v1222a：列車視角依裝置速度分四級畫質，橫拿手機也能搭支線列車與阿里山林鐵。
 // v1222b：車內、月台與乘客重做，對向與鄰近列車改用地圖上的位置；隱私權政策補 AR 相機說明。
-const BUILD = 'v1223a';
+const BUILD = 'v1223b';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -19613,6 +19618,7 @@ function accountOpen() {
 function accountClose() {
   const modal = document.getElementById('accountModal'); if (!modal) return;
   modal.hidden = true; document.body.classList.remove('account-open'); state.plusPending = null;
+  window.RailIncident?.resume(); // 從回報事故過來登入的，關掉後回到原本填到一半的表單
 }
 function accountDisplayName(user) { return (user && (user.displayName || user.email)) || t('軌島使用者'); }
 function accountRender() {
@@ -20241,6 +20247,7 @@ function accountEnsureInit() {
           await accountSyncNow('login');
           const pending = state.plusPending;
           if (pending) { state.plusPending = null; plusOpen(pending.source, pending.onGranted); }
+          else if (window.RailIncident?.waiting) accountClose();
         } else {
           // 🔴 2026-08-04 複審輪2 Important 2:user 為 null 時原本什麼都不做,於是程式分不出
           // 「auth 還沒解析」(fallback 該生效)與「auth 解析結果就是沒登入」(fallback 不該生效)
@@ -37856,7 +37863,8 @@ function activeAlertList() {
     if (seenBulletins.has(a.sig)) return false;
     seenBulletins.add(a.sig); return true;
   });
-  return bulletins.concat(trtcOutageEntries(), trtcRecoveryEntries(), official.filter(a => !a.bulletin), hazardWatchEntries(),
+  // 旅客回報排在一般公告前面：它是此刻現場正在發生的事，常駐的施工公告會把它壓在「等 N 則」後面。
+  return bulletins.concat(trtcOutageEntries(), trtcRecoveryEntries(), window.RailIncident?.alerts(visSys) || [], official.filter(a => !a.bulletin), hazardWatchEntries(),
     selfAnomalyEntries(), curatedNoticeEntries(visSys));
 }
 // 公告的常駐入口有兩種形態(2026-07-30 改版):
@@ -37908,8 +37916,10 @@ function renderAlertDetail() {
     (a.start || a.end ? `<div class="ad-time">${escHtml(fmtT(a.start))}${a.end ? ' ～ ' + escHtml(fmtT(a.end)) : ' ' + escHtml(t('起'))}</div>` : '') +
     (a.bulletin ? `<div><a href="https://railisland.tw/weather-status.html" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;min-height:44px">${escHtml(t('查閱各系統公告與來源'))} ↗</a></div>` : '') +
     (a.desc ? `<div>${a.bulletin ? escHtml(a.descI18n && typeof a.descI18n[I18N_LANG === 'ko' ? 'en' : I18N_LANG] === 'string' ? a.descI18n[I18N_LANG === 'ko' ? 'en' : I18N_LANG] : t(a.desc)).replace(/\n/g, '<br>') : escHtml(t(a.desc))}</div>` : '') +
+    (a.incident ? `<button type="button" class="ad-incident" data-incident="${a.incident}">${escHtml(t('看詳情與回覆現況'))}</button>` : '') +
     (a.lines && a.lines.length ? `<div class="ad-time">${escHtml(t('影響路線：{routes}', { routes: a.lines.map(name => routeName(name)).join('、') }))}</div>` : '') +
     `</div>`).join('') +
+    `<button type="button" class="ad-incident" data-incident="new">${escHtml(t('回報事故'))}</button>` +
     `<div class="ad-src">${escHtml(t('來源：TDX 營運通阻／狀態公告（平時每 5 分鐘；災害示警生效時加強重查）'))}${state.hazardWatch ? escHtml(t('；災害觸發來源：NCDR 生效中示警')) : ''} · ${escHtml(t('動畫依當日時刻表推演，台鐵誤點已逐車套用、部分捷運營運時段依官方即時資訊校正；但停駛、取消或加開的班次與臨時班距調整不會反映——畫面上列車仍可能照表出現，實際運行以官方公告為準'))}` +
     (state.mode !== 'sched' ? '　' + metroLinksHtml(state.freqSel || new Set()) : '') + `</div>`;
 }
@@ -44406,6 +44416,36 @@ function closeReport() {
   const o = state._rpOpener; state._rpOpener = null;
   if (o && typeof o.focus === 'function' && document.contains(o)) o.focus();
 }
+const INCIDENT_RAIL = new Set(['tra_sched', 'thsr_sched', 'afr_sched']); // 有車次的系統
+// 此刻地圖上每一班車在哪、往哪開，給回報表單認出人在哪班車上。時鐘撥到別的時間時不是現在的位置，回空清單。
+function incidentTrains() {
+  if (!state.clockAtNow) return [];
+  const out = [], t = state.simSec, now = Date.now() / 1000;
+  const head = (a, b) => a && b && haversineKm(a, b) > .005 ? (Math.atan2((b.lon - a.lon) * Math.cos(a.lat * Math.PI / 180), b.lat - a.lat) * 180 / Math.PI + 360) % 360 : null;
+  for (const tr of state.trains) {
+    const pos = INCIDENT_RAIL.has(tr.sys) && !tr.loop && !isPlayTrain(tr) && trainPos(tr, t);
+    if (pos) out.push({ cat: tr.sys, no: String(tr.train), to: tr.stops[tr.stops.length - 1].name, lat: pos.lat, lon: pos.lon, head: head(trainPos(tr, t - DIR_DT_SEC), pos), mine: tr === state.followTrain });
+  }
+  const f = state.freqFollow, mine = !f ? null : f.vehicleId != null ? String(f.vehicleId) : f.tr ? freqTripKey(f.ln, f.tr) : null;
+  for (const ln of [...(state.lines || []), ...(state.decoLines || [])]) {
+    // 跟畫車同一個先後：Core → 官方名冊 → 班表
+    const core = metroCoreItemsForLine(ln, now), official = core ? null : trtcOfficialItemsForLine(ln, now);
+    const cars = core ? core.map(x => [x.vehicleId, metroCoreVehicleInfo({ ln, ...x })]) : official ? official.map(x => [x.vehicleId, trtcOfficialVehicleInfo(ln, x.vehicle, now)])
+      : (ln._tt || []).map(tr => [freqTripKey(ln, tr), freqTrainInfoAt(ln, tr, t)]);
+    for (const [id, info] of cars) if (info.pos) out.push({ cat: freqSysIdOf(ln), line: ln.id, id, to: info.termName || null, lat: info.pos.lat, lon: info.pos.lon,
+      head: head(info.pos, ln.stations.find(s => s.name === info.nextName)), mine: String(id) === mine });
+  }
+  return out;
+}
+function setupIncident() {
+  window.RailIncident?.setup({
+    t, esc: escHtml, lang: () => I18N_LANG, url: apiUrl, geo: requestGeo, toast: showToast, map: () => M.raw, stationName, routeName,
+    changed: renderAlertBanner, account: () => state.account,
+    token: () => { const a = state.account; return a.fb && a.fb.getIdToken ? a.fb.getIdToken(a.user) : a.user.getIdToken(); },
+    login: async () => { await accountEnsureInit(); accountOpen(); },
+    trains: incidentTrains,
+  });
+}
 function setupReport() {
   const m = document.getElementById('reportModal'); if (!m) return;
   // 入口的 href 仍指向原本的 GitHub issues:這裡攔下來改開站內表單,JS 壞掉時退回原本的行為。
@@ -44801,6 +44841,7 @@ function setupMapTools() {
     }
     if (row.dataset.act === 'garage') { setMore(false); openTrainGarage(); return; }
     if (row.dataset.act === 'help') { setMore(false); openHelp(); return; }
+    if (row.dataset.incident) { setMore(false); return; } // 開表單由 incident-report.js 的 [data-incident] 接
     if (row.dataset.act === 'rideGuide') { setMore(false); window.RideExplore?.open('guide'); return; }
     if (row.dataset.act === 'musicpl') { setMore(false); musicPlOpen(); return; }
     if (row.dataset.act === 'track') { toggleMsTracks(row); return; } // 原地展開軌道顯示與路線開關(導覽改版 G6)
@@ -44845,6 +44886,7 @@ function setupMapTools() {
   setupBountyBrief(); // 出發前說明卡:關閉/等一下再說/開始錄製 三顆鈕(規格 §5 之四)
   setupRecordScreen(); // 極簡錄製畫面:停止錄製鈕(規格 §5 之一)
   setupReport(); // 站內回報表單(設計 16f):兩顆「回報問題或建議」入口
+  setupIncident(); // 旅客事故回報(incident-report.js):地圖標記、回報表單、公告面板裡的回報
   setupHelp(); // 使用說明中心的四個入口與 ?help=1(要排在 setupHowto 之後:兩張卡不疊,help 開了就收首訪卡)
   // 手機:下緣家具由下往上排成三層——tab bar → 速度膠囊 → 逃生提示 → 跟車卡,每層讓開它下面那層。
   // 桌面帶常駐 stage 下緣、跟隨卡 CSS 固定 bottom 86px 在帶上方,不需 JS 重排。
@@ -45674,12 +45716,12 @@ function webMcpAlerts() {
   try { list = activeAlertList(); } catch (e) {}
   return { ok: true, scope: '目前畫面可見的系統', count: list.length,
     alerts: list.slice(0, 20).map(item => ({
-      kind: item.hazard ? 'hazard_watch' : item.recovery ? 'data_recovery' : item.outage ? 'data_outage'
+      kind: item.incident ? 'passenger_report_unverified' : item.hazard ? 'hazard_watch' : item.recovery ? 'data_recovery' : item.outage ? 'data_outage'
         : item.self ? 'site_observation' : 'operator_notice',
       system: item.sysLabel || null, title: t(item.title || item.sysLabel || '營運通阻公告'),
       description: item.desc ? t(item.desc) : null, start: item.start || null, end: item.end || null,
       affected_routes: Array.isArray(item.lines) ? item.lines : [],
-      source: item.hazard ? 'NCDR 民生示警公開資料平台' : item.self ? '軌島自動觀測' : '營運單位／TDX 公告',
+      source: item.incident ? '旅客回報' : item.hazard ? 'NCDR 民生示警公開資料平台' : item.self ? '軌島自動觀測' : '營運單位／TDX 公告',
     })),
     official_data_checked_at: state.mode === 'sched' ? state.alert && state.alert.at || null : state.metroAlert && state.metroAlert.at || null,
     caveat: '災害示警不等於列車停駛；實際運行以各營運單位最新公告為準。', ...webMcpBase() };

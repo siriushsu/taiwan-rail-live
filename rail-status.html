@@ -12,6 +12,7 @@
 <p class="eyebrow">RAIL ISLAND · <span id="eyebrow">即時營運整理</span></p><h1 id="h1">全台鐵道即時營運整理</h1>
 <div class="warning" role="note"><strong id="warnTitle">⚠ 這一頁由 AI 依官方原文自動整理</strong><p id="warnBody">每 3 分鐘檢查一次各營運單位的官方公告，有變化才重新整理，仍可能漏看或寫錯。地圖上有列車也不代表實際開行。出發前請點各段的官方原文確認。</p></div>
 <p class="meta" id="meta">讀取中…</p>
+<div id="incidents" aria-live="polite"></div>
 <div id="list" aria-live="polite"></div>
 <footer id="footer">目前監看台鐵、高鐵、台北捷運、新北捷運、阿里山林鐵的官方公告列表，以及災害示警期間的 TDX 通阻公告。高雄捷運、高雄輕軌、台中捷運、桃園機場捷運的官網公告要用瀏覽器執行程式才看得到，這裡還讀不到；沒有列出的系統不代表一定正常。</footer>
 </main><script>
@@ -22,19 +23,25 @@ const T = {
     footer: '目前監看台鐵、高鐵、台北捷運、新北捷運、阿里山林鐵的官方公告列表，以及災害示警期間的 TDX 通阻公告。高雄捷運、高雄輕軌、台中捷運、桃園機場捷運的官網公告要用瀏覽器執行程式才看得到，這裡還讀不到；沒有列出的系統不代表一定正常。',
     back: '← 軌島即時地圖', checked: '最近一次檢查官方來源', rev: '這一版整理於', loading: '讀取中…', fail: '暫時讀不到整理結果，請直接查看各營運單位官方公告。',
     empty: '目前沒有需要注意的營運異常。', ai: 'AI 整理', manual: '人工核對', frozen: 'AI 整理（已暫停更新）', updated: '整理時間', src: '官方原文', history: '你正在看第 {id} 版（{t}）。', latest: '回到最新版', colon: '：',
-    lag: '以下系統的官方網站有新消息，還沒整理進來，請先看官方：', stale: '超過 12 小時沒有新的官方消息，現況可能已經改變，請看官方原文確認。' },
+    lag: '以下系統的官方網站有新消息，還沒整理進來，請先看官方：', stale: '超過 12 小時沒有新的官方消息，現況可能已經改變，請看官方原文確認。',
+    incTitle: '旅客回報', incNote: '由在場旅客回報，不是官方消息。', incMap: '在地圖上看或回報', incNo: '尚未證實', incNews: '已有新聞報導', incOff: '官方已公告', incAt: '{station}{what}', incOpen: '{n} 位旅客回報，最早 {t}，還在發生。', incOver: '{n} 位旅客回報，最早 {t}，當時已經結束。', incChecked: '{t} 查過官方公告與新聞，還沒有相關消息。',
+    kinds: { accident: '有列車或平交道事故', person: '軌道上有人', injury: '有人受傷或身體不適', conflict: '有旅客衝突', smoke: '有煙霧或火警', suspicious: '有可疑物品', obstacle: '軌道有異物', equipment: '有車門或設備故障' } },
   en: { eyebrow: 'Live service summary', h1: 'Taiwan rail service status', warnTitle: '⚠ This page is summarized by AI from official notices',
     warnBody: 'Official notices are checked every 3 minutes and re-summarized when they change. It may still miss or misstate something, and trains on the map do not mean they are running. Check the official notice linked in each section before you travel.',
     footer: 'Currently monitored: official notice lists of TRA, THSR, Taipei Metro, New Taipei Metro and the Alishan Forest Railway, plus TDX service alerts during hazard warnings. Kaohsiung Metro, Kaohsiung LRT, Taichung Metro and Taoyuan Airport MRT publish notices that need a browser to load and cannot be read yet. A system not listed here is not necessarily running normally.',
     back: '← Rail Island live map', checked: 'Official sources last checked', rev: 'This summary was made', loading: 'Loading…', fail: 'The summary is unavailable right now. Please check each operator\'s official notices.',
     empty: 'No service disruptions to report right now.', ai: 'AI summary', manual: 'Checked by hand', frozen: 'AI summary (updates paused)', updated: 'Summarized', src: 'Official notices', history: 'You are viewing revision {id} ({t}).', latest: 'Back to latest', colon: ': ',
-    lag: 'These operators have posted new notices that are not summarized here yet. Please check the official sites:', stale: 'No new official notice for over 12 hours. The situation may have changed; check the official notice.' },
+    lag: 'These operators have posted new notices that are not summarized here yet. Please check the official sites:', stale: 'No new official notice for over 12 hours. The situation may have changed; check the official notice.',
+    incTitle: 'Passenger reports', incNote: 'Reported by passengers on site, not official information.', incMap: 'See or report on the map', incNo: 'Not confirmed', incNews: 'Covered in the news', incOff: 'Officially announced', incAt: '{what} at {station}', incOpen: 'Passengers reporting: {n}, first at {t}. Still happening.', incOver: 'Passengers reporting: {n}, first at {t}. It was already over.', incChecked: 'Checked official notices and news at {t}. Nothing yet.',
+    kinds: { accident: 'Train or level crossing accident', person: 'Person on the tracks', injury: 'Someone injured or unwell', conflict: 'Conflict between passengers', smoke: 'Smoke or fire', suspicious: 'Suspicious item', obstacle: 'Object on the tracks', equipment: 'Door or equipment failure' } },
   ja: { eyebrow: '運行状況まとめ', h1: '台湾の鉄道 運行状況まとめ', warnTitle: '⚠ このページは公式発表をもとに AI が自動でまとめています',
     warnBody: '各事業者の公式発表を 3 分ごとに確認し、変化があればまとめ直します。見落としや誤りの可能性があり、地図に列車が表示されていても運行しているとは限りません。お出かけ前に各項目の公式発表をご確認ください。',
     footer: '現在確認しているのは、台湾鉄路・台湾高速鉄道・台北メトロ・新北メトロ・阿里山林業鉄路の公式発表一覧と、災害警報中の TDX 運行情報です。高雄メトロ・高雄ライトレール・台中メトロ・桃園空港 MRT の公式発表はブラウザでの実行が必要なため、まだ読み取れません。掲載のない路線が平常運行とは限りません。',
     back: '← 軌島ライブマップ', checked: '公式発表の最終確認', rev: 'このまとめの作成', loading: '読み込み中…', fail: 'まとめを取得できませんでした。各事業者の公式発表をご確認ください。',
     empty: '現在お知らせする運行の乱れはありません。', ai: 'AI まとめ', manual: '手動確認', frozen: 'AI まとめ（更新停止中）', updated: 'まとめ', src: '公式発表', history: '第 {id} 版（{t}）を表示しています。', latest: '最新版へ', colon: '：',
-    lag: '次の事業者の公式サイトに新しいお知らせがあり、まだまとめに反映されていません。公式サイトをご確認ください：', stale: '12 時間以上、新しい公式発表がありません。状況が変わっている可能性があるため、公式発表をご確認ください。' },
+    lag: '次の事業者の公式サイトに新しいお知らせがあり、まだまとめに反映されていません。公式サイトをご確認ください：', stale: '12 時間以上、新しい公式発表がありません。状況が変わっている可能性があるため、公式発表をご確認ください。',
+    incTitle: '乗客からの報告', incNote: '現地の乗客による報告で、公式情報ではありません。', incMap: '地図で見る・報告する', incNo: '未確認', incNews: '報道あり', incOff: '公式発表あり', incAt: '{station}：{what}', incOpen: '{n}人の乗客が報告（最初は{t}）。まだ続いています。', incOver: '{n}人の乗客が報告（最初は{t}）。その時点で終わっていました。', incChecked: '{t}に公式発表とニュースを確認しましたが、まだ関連情報はありません。',
+    kinds: { accident: '列車または踏切の事故', person: '線路内に人', injury: 'けが人または急病人', conflict: '乗客同士のトラブル', smoke: '煙または火災', suspicious: '不審物', obstacle: '線路内に障害物', equipment: 'ドアまたは設備の故障' } },
 };
 const sfx = { zh: '', en: 'En', ja: 'Ja' };
 const params = new URLSearchParams(location.search);
@@ -98,6 +105,39 @@ function render() {
     list.append(sec);
   }
 }
+// 旅客回報（/api/incident，規則見 scripts/incident_report.mjs）。跟上面 AI 整理的官方消息分開放，每一則都標查證結果。
+let incidents = [], names = null;
+function renderIncidents() {
+  const t = T[lang], box = document.getElementById('incidents');
+  box.replaceChildren();
+  if (!incidents.length) return;
+  const sec = el('section', 'alert'), h2 = el('h2', null, t.incTitle);
+  h2.id = 'incidentTitle'; sec.setAttribute('aria-labelledby', h2.id);
+  const map = el('a', null, t.incMap); map.href = './';
+  const note = el('p', null, t.incNote + (lang === 'en' ? ' ' : '')); note.append(map); sec.append(h2, note);
+  for (const e of incidents) {
+    const known = names && names.get(e.sys + '|' + e.line + '|' + e.station), local = lang === 'zh' ? (/站$/.test(e.station) ? e.station : e.station + '站') : known && known[lang] || e.station;
+    const head = el('div', 'row-head'), badges = el('div', 'badges');
+    badges.append(el('span', 'tag', e.official ? t.incOff : e.news ? t.incNews : t.incNo));
+    head.append(el('strong', null, t.incAt.replace('{station}', local).replace('{what}', t.kinds[e.kind] || '')), badges);
+    sec.append(head, el('p', 'meta', (e.over ? t.incOver : t.incOpen).replace('{n}', e.reports).replace('{t}', fmt(e.at))));
+    const src = e.official || e.news;
+    if (src) { const p = el('p', 'meta'), a = el('a', null, src.title + ' ↗'); a.href = src.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; p.append(a); sec.append(p); }
+    else if (e.checkedAt) sec.append(el('p', 'meta', t.incChecked.replace('{t}', fmt(e.checkedAt))));
+  }
+  box.append(sec);
+}
+async function loadIncidents() {
+  try {
+    const r = await fetch('/api/incident', { cache: 'no-store' });
+    if (r.ok) incidents = (await r.json()).items || [];
+    if (incidents.length && !names) { // 英日文站名
+      const p = await fetch('./data/incident_places.json');
+      if (p.ok) names = new Map((await p.json()).lines.flatMap(l => l.stations.map(s => [l.sys + '|' + l.id + '|' + s[0], { en: s[3], ja: s[4] }])));
+    }
+  } catch (e) {}
+  renderIncidents();
+}
 async function load() {
   try {
     const r = await fetch('/api/rail-status' + (rev ? '?rev=' + encodeURIComponent(rev) : ''), { cache: 'no-store' });
@@ -111,9 +151,9 @@ async function load() {
 for (const b of document.querySelectorAll('.langs button')) b.addEventListener('click', () => {
   lang = b.dataset.lang;
   try { localStorage.setItem('railStatusLang', lang); } catch (e) {}
-  render();
+  render(); renderIncidents();
 });
 render(); load();
-if (!rev) setInterval(load, 60000);
+if (!rev) { loadIncidents(); setInterval(() => { load(); loadIncidents(); }, 60000); }
 })();
 </script></body></html>
