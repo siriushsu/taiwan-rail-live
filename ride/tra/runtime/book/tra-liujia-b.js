@@ -1,0 +1,1 @@
+globalThis.rideVoice50={"voices":{"zh":"pulcherrima","en":"sulafat","ja":"sadachbia","ko":"sulafat"},"rides":{"tra-liujia-b":{"announce":[{"leg":0,"station":"竹中","file":"tra_sched/zhuzhong.m4a","sec":1.89}],"stories":[]}}};

@@ -1,0 +1,57 @@
+軌島 Rail Island · 全臺列車視角 / Taiwan train view
+
+車廂錄音 / Train recordings
+
+Wu, Tsan-Cheng 吳燦政 · 台灣聲音地圖
+“Zhonghe-Xinlu Line, Zhongzheng Dist., Taipei City - MRT trains” (2013)
+https://archive.org/details/aporee_18406_21374
+CC BY 3.0 · https://creativecommons.org/licenses/by/3.0/
+取用古亭至頂溪的巡航及煞車聲，經節錄、濾波、重編碼、重排並配合模擬車速播放。
+Adapted by Rail Island. Excerpted, filtered, re-encoded, rearranged and played at variable speeds.
+
+Wu, Tsan-Cheng 吳燦政 · 台灣聲音地圖
+“Sanchong District, New Taipei City - Xinzhuang Line (Taipei Metro)” (2013)
+https://archive.org/details/aporee_19401_22530
+Public Domain Mark 1.0 · https://creativecommons.org/publicdomain/mark/1.0/
+節錄開關門、停站及起步聲，依模擬行程重排。
+Door, platform and acceleration sounds excerpted and rearranged.
+
+Martin.Sadoux · “Taiwan inside subway train.wav”
+https://freesound.org/people/Martin.Sadoux/sounds/415517/
+CC0 1.0 · https://creativecommons.org/publicdomain/zero/1.0/
+節錄車廂聲音，經濾波、剪接與重排。
+Excerpts filtered, edited and rearranged.
+
+buddhabeats · “Kaohsiung - Taiwan - MRT - Interior - Including Announcements.wav” (2012)
+https://freesound.org/people/buddhabeats/sounds/171192/
+CC BY 3.0 · https://creativecommons.org/licenses/by/3.0/
+高雄捷運車廂錄音由軌島剪接、淡化背景交談、重排及壓縮。
+Rail Island edited, rearranged and compressed the Kaohsiung MRT recording and reduced background conversations.
+
+乘客動作 / Passenger motion
+
+步行及起坐動作參考卡內基美隆大學動作捕捉資料庫 47_01、13_06。
+CMU Graphics Lab Motion Capture Database · https://mocap.cs.cmu.edu/
+The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+
+路線與地景 / Route and landscape data
+
+交通部運輸資料流通服務平臺（TDX） · https://tdx.transportdata.tw/term
+臺北大眾捷運股份有限公司 · https://data.gov.tw/dataset/128420
+內政部、臺北市政府、交通部中央氣象署 · https://data.gov.tw/license
+© OpenStreetMap contributors · ODbL · https://www.openstreetmap.org/copyright
+Overture Maps Foundation · https://docs.overturemaps.org/attribution/
+Shi et al. (2023) · https://doi.org/10.5281/zenodo.8174931
+建物輪廓用於繪製沿線地景 / Adapted building footprints · CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+地形、地表、建物高度等來源詳見軌島資料來源頁。
+Additional landscape data credits · https://railisland.tw/data-sources/
+
+字型與程式 / Fonts and software
+
+車上及月台看板點陣字形取自 Noto Sans CJK TC，部分字形經調整。
+Display glyphs adapted from Noto Sans CJK TC · SIL OFL 1.1
+https://railisland.tw/ride/runtime/Noto-OFL.txt
+three.js · Copyright © 2010–2024 three.js authors · MIT
+fflate · Copyright (c) 2023 Arjun Barrett · MIT
+相關授權隨程式包附上 / License notices are included in the script bundles.

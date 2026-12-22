@@ -667,7 +667,10 @@ async function sectionF(browser, engine) {
       ok(`F2 ${tag} 每一列都不低於設計列高 ${F_ROWH[tier]}px`, r.minH >= F_ROWH[tier] - 0.5, `minH=${r.minH}`);
       ok(`F3 ${tag} 段標題字級 ≈ ${F_SECPX[tier]}px(小倍率)`, Math.abs(r.secPx - F_SECPX[tier]) <= 0.6, `secPx=${r.secPx}`);
       // 兩條倍率必須真的不一樣:小標籤的放大幅度要明顯小於主文,否則就是又退回一顆倍率
-      const smallRatio = r.secPx / F_SECPX.std, mainRatio = r.labPx / 13.5;
+      const smallRatio = r.secPx / F_SECPX.std, mainRatio = r.labPx / 13;
+      const expectedLabPx = { std: 13, large: 16.25, xlarge: 19.5 }[tier];
+      ok(`F4a ${tag} 觀看面板字級列的主文字為 ${expectedLabPx}px`,
+        Math.abs(r.labPx - expectedLabPx) < 0.01, `labPx=${r.labPx}`);
       ok(`F4 ${tag} 小字倍率確實比主倍率溫和(${smallRatio.toFixed(2)}× vs ${mainRatio.toFixed(2)}×)`,
         tier === 'std' ? Math.abs(smallRatio - mainRatio) < 0.02 : mainRatio - smallRatio > 0.1,
         `small=${smallRatio.toFixed(3)} main=${mainRatio.toFixed(3)}`);
@@ -3367,7 +3370,7 @@ const TB_PROBE = () => {
   const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom)
              + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
   const parts = [['牌', tb.querySelector('.tb-plate')], ['時鐘', tb.querySelector('.badge')],
-                 ['公告', tb.querySelector('.alert-chip')],
+                 ['音樂', tb.querySelector('#musicChip')], ['公告', tb.querySelector('.alert-chip')],
                  ['群組', tb.querySelector('.gtab-one') || tb.querySelector('.grouptabs')]];
   const vis = parts.map(([k, e]) => [k, R(e)]).filter(x => x[1]);
   return { tb: R(tb), padY: +padY.toFixed(1), vis,

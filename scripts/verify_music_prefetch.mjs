@@ -50,8 +50,13 @@ const check = (n, c, d = '') => { (c ? ok : fails).push(`${c ? 'PASS' : 'FAIL'} 
 const base = (s) => decodeURIComponent(String(s)).split('/').pop();
 const hitCount = (name) => hits.filter(h => base(h.p) === name).length;
 const settle = (ms) => new Promise(r => setTimeout(r, ms));
+// 冷啟動時音檔可能排在地圖資料之後。等本機伺服器收到目標請求，期間禁止前進曲目。
+async function waitForTrack(src) {
+  const name = base(src), deadline = Date.now() + 10000;
+  while (!hitCount(name) && Date.now() < deadline) await settle(50);
+}
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({headless:true});
 const bctx = await browser.newContext({ locale: 'zh-TW' });
 const page = await bctx.newPage();
 const pageErrors = [];
@@ -62,8 +67,8 @@ await bctx.addInitScript(() => {
 });
 await page.goto(`http://127.0.0.1:${PORT}/index.html`, { waitUntil: 'domcontentloaded' });
 await page.waitForFunction(() => typeof window.musicPrefetchNext === 'function'
-  && window.MUSIC_DATA && window.MUSIC_DATA.free && window.MUSIC_DATA.free.tracks.length > 0,
-  null, { timeout: 30000 }).catch(() => {});
+  && window.MUSIC_DATA?.free.tracks.length > 0 && state.ready,
+  null, { timeout: 30000 });
 
 const hasFn = await page.evaluate(() => typeof window.musicPrefetchNext === 'function');
 check('A0 musicPrefetchNext 存在且對外可見', hasFn);
@@ -82,7 +87,7 @@ if (hasFn) {
 
   hits.length = 0;
   const idxBefore = await page.evaluate(() => { musicLoadCur(); return state.music.idx; });
-  await settle(1200);
+  await waitForTrack(setup.next);
   const curN = hitCount(base(setup.cur)), nextN = hitCount(base(setup.next));
   check('A2 載入當首時,下一首的請求已經發出(這就是「預抓」)', nextN > 0,
     JSON.stringify({ cur: curN, next: nextN, hits: hits.map(h => base(h.p)) }));
@@ -99,7 +104,7 @@ if (hasFn) {
   // ── 前進一首後,預抓目標要跟著移到再下一首
   hits.length = 0;
   await page.evaluate(() => { state.music.idx = 1; musicLoadCur(); });
-  await settle(1200);
+  await waitForTrack(setup.third);
   check('A5 前進一首後,預抓目標跟著移到再下一首', hitCount(base(setup.third)) > 0,
     JSON.stringify({ third: base(setup.third), hits: hits.map(h => base(h.p)) }));
 

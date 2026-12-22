@@ -2,8 +2,9 @@
 // 收到 3px 對齊 GL 線圖層的 line-width（data/track_style_layers.json），切換地形時線寬不跳。
 export const routeWidth=zoom=>zoom>=14?Math.min(6.5,4.5+(zoom-14)*.4):Math.max(3,4.5-(14-zoom)*1.5);
 
-export function readableScale(model,p,angle,ratio,zoom,project,mode){
-  if(mode==='scale'||zoom>=19)return 1;
+export function readableScale(model,p,angle,ratio,zoom,project,mode,systemId){
+  // 台鐵相鄰月台的股距容不下兩倍寬的車身，與原生版一致保留實際車寬。
+  if(systemId==='tra_sched'||mode==='scale'||zoom>=19)return 1;
   const pixels=(length,a)=>{const dx=Math.cos(a)*length*ratio/2,dy=Math.sin(a)*length*ratio/2,a0=project([p[0]-dx,p[1]-dy,p[2]]),b0=project([p[0]+dx,p[1]+dy,p[2]]);return Math.hypot(a0.x-b0.x,a0.y-b0.y);};
   // 僅 Y 軸加寬，最多兩倍；車長、車距及車高永遠維持公尺比例。
   const target=Math.min(2,Math.max(1,4/Math.max(.5,pixels(model.displayWidthM,angle+Math.PI/2))));

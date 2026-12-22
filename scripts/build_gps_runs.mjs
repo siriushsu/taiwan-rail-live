@@ -241,7 +241,7 @@ function main() {
   for (const [key, g] of [...groups].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
     const riders = new Set(g.runs.map(r => r.rider));
     if (g.runs.length < GATE.minRuns || riders.size < GATE.minRiders) continue;
-    kept[key] = { n: g.runs.length, f: toPermil(medCurve(g.runs)) };
+    kept[key] = { n: g.runs.length, f: toPermil(medCurve(g.runs)), deltaSec: median(g.runs.map(r=>r.T-r.schedT)) };
     keptRuns += g.runs.length;
   }
 
@@ -251,8 +251,8 @@ function main() {
       const saved = JSON.parse(readFileSync(OUT, 'utf8'));
       if (saved.built_from.days[1] !== evaluate || saved.grid.join() !== KNOTS.join())
         throw Error('現有曲線的訓練截止日或折點不符');
-      for (const [key, { n, f }] of Object.entries(saved.runs)) {
-        if (kept[key]?.n !== n || kept[key].f.join() !== f.join())
+      for (const [key, { n, f, deltaSec }] of Object.entries(saved.runs)) {
+        if (kept[key]?.n !== n || kept[key].f.join() !== f.join() || deltaSec!=null && kept[key].deltaSec!==deltaSec)
           throw Error('訓練段數或折點無法重現現有曲線 ' + key);
       }
       return report(saved.runs);
@@ -304,6 +304,7 @@ function main() {
     + ` "source_notes": ${JSON.stringify('台鐵站間行駛曲線：由校正懸賞的乘客錄程（判定合格、車次對得上時刻表與官方誤點的資料）'
       + '以 scripts/build_gps_runs.mjs 煉成。鍵＝起站|到站|加速/減速/極速（index.html gpsRunKey）；'
       + 'f＝段內時間比例 grid（千分比）時的距離比例（千分比），同一鍵多段行駛的中位數。'
+      + 'deltaSec＝實測歷時減表定歷時的中位數，僅作月台占用預測。'
       + `每條至少 ${GATE.minRuns} 段、${GATE.minRiders} 位不同乘客；不含乘客身分、乘車日與時刻。`
       + '前端只在該跑段沒有官方通過站觀測時採用，走 buildObsProfile（限速閘門照樣守），建不出來退梯形。')},\n`
     + ` "built_from": ${JSON.stringify({ days: sortedDays.length ? [sortedDays[0], sortedDays[sortedDays.length - 1]] : [], runs: keptRuns })},\n`

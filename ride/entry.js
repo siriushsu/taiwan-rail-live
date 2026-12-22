@@ -1,0 +1,2270 @@
+// 台鐵及阿里山林鐵。依車廂目錄核對雙向站序，再按相鄰站辨識實際路線。
+(() => {
+  'use strict';
+  const Q = new URLSearchParams(location.search);
+  if (Q.get('ridesys') === '0' || (Q.get('ridetra') === '0' && Q.get('rideafr') === '0')) return;
+  const groups = {
+  "tra_sched": {
+    "tra-west-north": "基隆|三坑|八堵|七堵|百福|五堵|汐止|汐科|南港|松山|臺北|萬華|板橋|浮洲|樹林|南樹林|山佳|鶯歌|鳳鳴|桃園|內壢|中壢|平鎮|埔心|楊梅|富岡|新富|北湖|湖口|新豐|竹北|北新竹|新竹|三姓橋|香山|崎頂|竹南",
+    "tra-mountain": "竹南|造橋|豐富|苗栗|南勢|銅鑼|三義|泰安|后里|豐原|栗林|潭子|頭家厝|松竹|太原|精武|臺中|五權|大慶|烏日|新烏日|成功|彰化",
+    "tra-coast": "竹南|談文|大山|後龍|龍港|白沙屯|新埔|通霄|苑裡|日南|大甲|臺中港|清水|沙鹿|龍井|大肚|追分|彰化",
+    "tra-west-south": "彰化|花壇|大村|員林|永靖|社頭|田中|二水|林內|石榴|斗六|斗南|石龜|大林|民雄|嘉北|嘉義|水上|南靖|後壁|新營|柳營|林鳳營|隆田|拔林|善化|南科|新市|永康|大橋|臺南|保安|仁德|中洲|大湖|路竹|岡山|橋頭|楠梓|新左營|左營(舊城)|內惟|美術館|鼓山|三塊厝|高雄",
+    "tra-pingtung": "高雄|民族|科工館|正義|鳳山|後庄|九曲堂|六塊厝|屏東|歸來|麟洛|西勢|竹田|潮州|崁頂|南州|鎮安|林邊|佳冬|東海|枋寮",
+    "tra-south-link": "枋寮|加祿|內獅|枋山|枋野|大武|瀧溪|金崙|太麻里|知本|康樂|臺東",
+    "tra-taitung": "臺東|山里|鹿野|瑞源|瑞和|關山|海端|池上|富里|東竹|東里|玉里|三民|瑞穗|富源|大富|光復|萬榮|鳳林|南平|林榮新光|豐田|壽豐|平和|志學|吉安|花蓮",
+    "tra-north-link": "花蓮|北埔|景美|新城 (太魯閣)|崇德|和仁|和平|漢本|武塔|南澳|東澳|永樂|蘇澳新",
+    "tra-yilan": "蘇澳|蘇澳新|新馬|冬山|羅東|中里|二結|宜蘭|四城|礁溪|頂埔|頭城|外澳|龜山|大溪|大里|石城|福隆|貢寮|雙溪|牡丹|三貂嶺|猴硐|瑞芳|四腳亭|暖暖|八堵",
+    "tra-neiwan": "北新竹|千甲|新莊|竹中|上員|榮華|竹東|橫山|九讚頭|合興|富貴|內灣",
+    "tra-liujia": "竹中|六家",
+    "tra-pingxi": "三貂嶺|大華|十分|望古|嶺腳|平溪|菁桐",
+    "tra-shenao": "瑞芳|海科館|八斗子",
+    "tra-jiji": "二水|源泉|濁水|龍泉|集集|水里|車埕",
+    "tra-shalun": "中洲|長榮大學|沙崙",
+    "tra-chengzhui": "追分|成功"
+  },
+  "afr_sched": {
+    "afr-main-1": "嘉義|北門|鹿麻產|竹崎|樟腦寮|獨立山|梨園寮|交力坪|水社寮|奮起湖|多林|十字路|屏遮那|第一分道",
+    "afr-main-2": "第一分道|第二分道",
+    "afr-main-3": "第二分道|二萬平|神木",
+    "afr-zhushan": "阿里山|對高岳|祝山",
+    "afr-shenmu": "神木|阿里山",
+    "afr-zhaoping": "阿里山|沼平"
+  }
+};
+  /* END CATALOG */
+
+  const aliases = new Map([['左營','左營(舊城)'], ['新城','新城 (太魯閣)'], ['臺北-環島','臺北']]);
+  const maps = new Map();
+  function getEdges(sys) {
+    if (maps.has(sys)) return maps.get(sys);
+    const edges = new Map();
+    for (const [id,list] of Object.entries(groups[sys])) {
+      const names = list.split('|');
+      for (let i=0; i<names.length-1; ++i) {
+        const a = names[i], b = names[i+1];
+        edges.set(a+'|'+b, {line:id+'-a', leg:i});
+        edges.set(b+'|'+a, {line:id+'-b', leg:names.length-2-i});
+      }
+    }
+    maps.set(sys, edges);
+    return edges;
+  }
+
+  // 純資料投影。地圖的 segLn、待避同伴等可能帶循環參照，不送入 iframe。
+  function seasonal(tr) {
+    if (tr?.sys !== 'tra_sched' || tr.xmasSleigh !== true) return false;
+    const t=tr._sleighTrip, xs=state.xmasSleigh;
+    return !!t && !!xs && t.day===xs.day && xs.day===xmasSleighDay() && Number.isInteger(t.n) &&
+      xs.recs[t.n]===tr && xs.trips[t.n]===t && tr.train==='xmas-sleigh/'+t.day+'/'+t.n;
+  }
+  function make(tr) {
+    if (!tr || (tr.sys!=='tra_sched' && tr.sys!=='afr_sched') || tr.loop || tr._cancelled ||
+        tr.mine===true || (tr.xmasSleigh && !seasonal(tr)) ||
+        !Array.isArray(tr.stops) || tr.stops.length<2 ||
+        !['string','number'].includes(typeof tr.train) || (!tr.xmasSleigh && !/^\d+$/.test(String(tr.train)))) return null;
+    const edges = getEdges(tr.sys);
+    const parts = [], stops = [];
+    let prev;
+    for (const s of tr.stops) {
+      if (!s || typeof s.name!=='string' || !s.name || s.name.includes('|') ||
+          !Number.isFinite(s.arrSec) || !Number.isFinite(s.depSec) ||
+          s.arrSec>s.depSec || typeof s.stop!=='boolean' ||
+          (!s.stop && s.arrSec!==s.depSec && !s._plannedDwell)) return null;
+      const {name,arrSec,depSec,stop} = s;
+      const key = tr.sys==='tra_sched' ? (aliases.get(name) || name) : name;
+      if (stops.length) {
+        const a = stops[stops.length-1], edge = edges.get(prev+'|'+key);
+        if (!edge || a.depSec>=arrSec) return null;
+        const p = parts[parts.length-1];
+        if (p && p.line===edge.line && p.last+1===edge.leg) {
+          p.last=edge.leg; p.to=name; p.stop=stop;
+        } else {
+          parts.push({line:edge.line,first:edge.leg,last:edge.leg,from:a.name,to:name,stop});
+        }
+      }
+      stops.push({name,arrSec,depSec,stop});
+      prev=key;
+    }
+    return {train:String(tr.train),parts,stops};
+  }
+
+  // i 是地圖 trainSeg 的站序。到站停留歸前段，瞬間通過歸下一段。
+  function at(plan,i,dwell=false) {
+    if (!plan || !Array.isArray(plan.stops) || !Array.isArray(plan.parts) ||
+        !Number.isInteger(i) || i<0 || i>=plan.stops.length) return null;
+    const s=plan.stops[i];
+    const index=(i>0 && (i===plan.stops.length-1 || (dwell && (s.stop || s.arrSec<s.depSec)))) ? i-1 : i;
+    let j=index;
+    for (let part=0;part<plan.parts.length;part++) {
+      const {line,first,last}=plan.parts[part], count=last-first+1;
+      if (j<count) return {part,line,leg:first+j,index};
+      j-=count;
+    }
+    return null;
+  }
+
+  // sec 已由外殼扣除即時誤點及阻擋，並用原地圖 schedWrapT 處理跨夜。
+  function pos(plan,sec) {
+    const s=plan?.stops;
+    if (!Number.isFinite(sec) || !Array.isArray(s) || s.length<2 ||
+        sec<s[0].arrSec || sec>s[s.length-1].depSec) return null;
+    let lo=0, hi=s.length;
+    while (hi-lo>1) {
+      const m=(lo+hi)>>1;
+      if (s[m].arrSec<=sec) lo=m; else hi=m;
+    }
+    const dwell=sec<=s[lo].depSec && (s[lo].stop || s[lo].arrSec<s[lo].depSec);
+    const p=at(plan,lo,dwell);
+    if (!p) return null;
+    const dep=s[p.index].depSec;
+    return {...p,t:sec-dep,sec,run:s[p.index+1].arrSec-dep,dwell};
+  }
+
+  window.S21Trips=Object.freeze({make,at,pos,seasonal});
+})();
+
+// 地圖保存完整車次，試乘只收同一營運日的指向、停站與到開秒。
+(() => {
+  'use strict';
+  const options = new URLSearchParams(location.search);
+  if (options.get('ridesys') === '0' || !window.S21Trips) return;
+  const accepts = sys => sys === 'tra_sched' && options.get('ridetra') !== '0' ||
+    sys === 'afr_sched' && options.get('rideafr') !== '0';
+  const stopEnabled = options.get('s21dwell') !== '0' && options.get('s21clock') !== '0';
+  const minHold = 9, closeTime = 4;
+  // 台鐵照地圖行車：位置、速度與鄰車都由 feed.js 逐刻送進車窗。
+  const feeds = new WeakMap();
+  let feedError = null;
+  if (options.get('ridetra') !== '0') {
+    const script = document.createElement('script');
+    script.src = new URL('./feed.js', document.currentScript?.src || location.href).href;
+    script.onerror = () => { feedError = Error('行車資料程式載入失敗'); };
+    document.head.appendChild(script);
+  }
+  const fed = tr => tr.sys === 'tra_sched' && !tr.xmasSleigh;
+  // 地圖在始發站提前擺車的秒數，與 index.html 的 TRA_ORIGIN_LEAD_SEC 相同。
+  const lead = tr => fed(tr) && !tr.stops._prevNight ? 180 : 20;
+  function stopWindow(arrival, departure, earliest, terminal = false) {
+    const missing = Math.max(0, minHold - (departure - arrival));
+    // 時間寬裕時在原發車秒回到班表。短站間先保留行車時間，剩餘借出站初段。
+    const arrive = terminal ? arrival : Math.min(arrival, Math.max(earliest, arrival - missing));
+    const leave = Math.max(departure, arrive + minHold);
+    return { arrive, leave, hold: leave - arrive };
+  }
+  // 既有明列到開時刻的班次，只有中途載客且不足一次開關的站才另建一份。
+  function fullStops(stops) {
+    if (!stopEnabled || !stops.some((s,j) => j && j+1 < stops.length && s.stop && s.depSec-s.arrSec < minHold)) return stops;
+    return stops.map((s,j) => {
+      if (!s.stop || !j || j+1 === stops.length || s.depSec - s.arrSec >= minHold) return s;
+      const h = stopWindow(s.arrSec, s.depSec, stops[j-1].depSec + 1);
+      return {...s,arrSec:h.arrive,depSec:h.leave};
+    });
+  }
+  const catalog = new WeakMap();
+  const api = window.S21Trips;
+  function link(m, plan, date) {
+    const q = new URLSearchParams({line:m.line, stop:m.leg, externalPlan:'1', train90:plan.train});
+    if (date) q.set('date90',date);
+    const two = x => String(Math.floor(x)).padStart(2,'0');
+    q.set('time90',[m.sec / 3600,m.sec / 60 % 60,m.sec % 60].map(two).join(':'));
+    const initial = typeof LANDSCAPE_Q !== 'undefined' ? LANDSCAPE_Q : new URLSearchParams(location.search);
+    for (const option of ['trees', 'twilight']) if (initial.get(option) === '0') q.set(option, '0');
+    return (m.line.startsWith('afr-') ? './ride/all/view/?' : './ride/tra/view/?') + q;
+  }
+  function getPlan(tr) {
+    const old = catalog.get(tr);
+    if (old && old.stops === tr.stops && old.count === tr.stops.length) return old.plan;
+    const plan = api.make(tr);
+    if (plan) plan.stops=fullStops(plan.stops);
+    // 搜尋未發車的班次會落在發車前 20 秒，台鐵在始發站提前三分鐘上地圖。只延伸行程副本的首站等候，不改原圖。
+    if (plan) {
+      const first=plan.stops[0], from=lead(tr)>20 ? first.arrSec-lead(tr) : first.depSec-20;
+      if (first.stop && first.arrSec>from) plan.stops[0]={...first,arrSec:Math.max(0,from)};
+    }
+    if (plan) catalog.set(tr, {stops:tr.stops, count:tr.stops.length, plan});
+    return plan;
+  }
+  function seconds(tr,sec) {
+    const late=blockRunDelay(tr), t=schedWrapT(tr.stops,sec-late-blockHoldSec(tr),0);
+    // 始發就誤點的車，在地圖上照樣停在月台等開車
+    const from=tr.stops[0].arrSec-lead(tr);
+    return fed(tr) && late>0 && t<from && t+late>=from ? from : t;
+  }
+  // S23 在停靠末段把畫面交給發車段。入口路徑也須用當下實際載入的那條線。
+  function startAt(plan,sec) {
+    const p = api.pos(plan,sec);
+    if (!p || !p.dwell || p.t < p.run || p.index+2 >= plan.stops.length) return p;
+    const stop = plan.stops[p.index+1], left = stop.depSec-sec;
+    if (left >= Math.min(4,(stop.depSec-stop.arrSec)/2)) return p;
+    const next = api.at(plan,p.index+1);
+    return { ...p, ...next, t:-left, run:plan.stops[next.index+1].arrSec-stop.depSec };
+  }
+  function map(tr,sec = state.simSec) {
+    if (!accepts(tr.sys) || tr._cancelled || tr.mine || tr.loop || (tr.xmasSleigh && !api.seasonal(tr))) return null;
+    const plan = getPlan(tr);
+    if (!plan) return null;
+    const p = startAt(plan, seconds(tr,sec));
+    // 留站截止仍供已在車上的旅次對位，旅客抵達後不再接受新上車。
+    if (!p || p.sec >= plan.stops.at(-1).arrSec) return null;
+    const term = tr.stops.at(-1).name;
+    return {...p,term,next:nextStopInfo(tr,p.sec)?.name || term,dir:p.line.at(-1),k:p.leg};
+  }
+  // 地圖保留兩秒才結算完乘。在這段空窗內，無車位仍是終點，不應回到首站。
+  function returnToMap(tr) {
+    if (!state.playing && !state.clockAtNow) syncTimeUI();
+    if (state.followTrain !== tr) return;
+    if (tr.xmasSleigh) { xmasSleighFollowTick(); return; }
+    const last = tr.stops.at(-1);
+    if (followDisplaySec(tr) < last.arrSec) return;
+    updateFollowPanel(tr);
+    const status = document.getElementById('fpStatus');
+    if (status) { status.textContent = t('已抵達終點'); status.classList.remove('run'); }
+    if (state.followLock) recenterTo(last.lat, last.lon);
+    window.S21Rail.holdEnd = current => {
+      const delta = followDisplaySec(tr) - last.arrSec;
+      if (current !== tr || !(delta >= 0 && delta <= 2)) {
+        delete window.S21Rail.holdEnd;
+        return false;
+      }
+      setFollowStatus('arrived', '已抵達終點');
+      if (state.followLock) recenterTo(last.lat, last.lon);
+      return true;
+    };
+    window.S21Rail.holdEnd(tr);
+  }
+  function target(tr, {SYNC}) {
+    const m = map(tr);
+    if (!m) return null;
+    const plan = getPlan(tr);
+    // 連續跟隨的跨夜回放仍屬起行日。另點前夜班次或手動改時照地圖的營運日判斷。
+    // 地圖先過午夜、車身還在前一晚時，保留這班出發日。清晨另點前一班仍取前一日。
+    const crossed = !state.clockAtNow && state.followWrapStops===tr.stops && !tr.stops._prevNight &&
+      (state.rideReplayStops===tr.stops || (!state.followTimeJumped && state.followStartEff<86400)) &&
+      (m.sec>=86400 || schedWrapT(tr.stops,state.simSec,0)>=86400);
+    const date = tr._sleighTrip?.day || (crossed && (tr._rday||tr.stops._rosterDay)) ||
+      (tr.sys === 'tra_sched' && traRunDay(tr)) || tr._rday || state.wallDay || '';
+    const key = ['trip23',tr.sys,date,plan.train,tr.stops[0].depSec,plan.parts[0].line,plan.parts[0].first,tr.stops.length].join(':');
+    const label = tr.xmasSleigh ? '聖誕老人雪橇 往 '+m.term : (tr.sys === 'afr_sched' ? '阿里山林鐵 ' : '台鐵 ') + trainDisplayNo(tr) + ' 次 往 ' + m.term;
+    // 等候載入器的時間仍算在地圖班表內，於送出前重新定位。
+    let opened = false, loaded = false, error = null, feed = null, sent = 0;
+    const mapRate = () => state.playing ? state.speedMult*SCHED_K : 0;
+    const ready = w => {
+      if (!w.trip23?.load) return false;
+      if (!opened && fed(tr)) {
+        if (!window.RideFeed) { error ??= feedError; return false; }
+        feed ??= window.RideFeed.open(tr);
+        if (feed && !feed.prepare(8)) return false;
+      }
+      if (opened && feed && !loaded) {
+        feed.work(6);
+        if (performance.now()-sent>200) { sent = performance.now(); w.rideFeed.push(feed.packet(mapRate())); }
+      }
+      if (!opened) {
+        opened = true;
+        const now = startAt(plan,seconds(tr,state.simSec));
+        // 頁面已依被點到的站間啟動。若等載入器時跨站，用原段進場再接續。
+        const {part,leg,t} = now?.index === m.index ? now : m;
+        const trip = {...plan,start:{part,leg,t}};
+        if (feed) feeds.set(w,feed);
+        Promise.resolve().then(() => feed ? w.rideFeed.open({...feed.packet(mapRate(),99),plan:trip}) : w.trip23.load(trip))
+          .then(() => w.trip23.ready).then(() => { loaded = true; })
+          .catch(e => { error = e; });
+      }
+      return loaded && (!tr.xmasSleigh || w.sleighRideView?.ready) && !!w.core90?.line && !w.core90.changing && !!w.ride?.state;
+    };
+    return {key,kind:'trip23',label,m,url:link(m,plan,date),ready,get failure(){return error;},
+      onReady(w,rec) {
+        rec.onMapBack = () => returnToMap(tr);
+        rec.hard = rec.jumps = 0;
+        rec.drift = [];
+        if (feeds.has(w)) { follow(w,rec,feeds.get(w)); return; }
+        const ride = w.trip23, end = plan.stops.at(-1).depSec;
+        let prev = -1, recent = m.sec, far = null, seeking = false;
+        // 換線的里程原點不同。兩個時刻都換成全程累計公尺後再比較。
+        function drift() {
+          let scheduled = rec.serviceSec();
+          if (scheduled < recent-43200) scheduled += 86400;
+          recent = Math.max(plan.stops[0].arrSec,Math.min(end,scheduled));
+          const p = ride.where(), x = api.pos(plan,recent);
+          if (!p || !x) return null;
+          const l = ride.legs[x.index];
+          const dM = p.meters - (l.distance + l.clock(x.t).s - l.A);
+          const eS = p.sec - recent;
+          return {p,x,dM,eS,over:Math.abs(eS)>SYNC.hardSec || Math.abs(dM)>SYNC.hardM};
+        }
+        // 只在本班新一輪即時回報跨過完整站間時提早遮住車窗。index 沿全程遞增，換線不歸零。
+        let lastSource = state.live?.srcMs, lastIndex = m.index;
+        function crossedSegment(d) {
+          return state.clockAtNow && tr.sys==='tra_sched' && state.rideReplayStops!==tr.stops &&
+            tr._crowdV==null && tr._rday && state.live?.obs?.get(String(tr.train))?.day===tr._rday &&
+            Math.abs(d.p.index-d.x.index)>1 && Math.abs(d.dM)>SYNC.hardM && Math.abs(d.eS)>SYNC.hardSec &&
+            liveActive();
+        }
+        async function align(immediate=false) {
+          if (seeking || ride.seeking || !rec.live) return;
+          seeking = true;
+          try {
+            // 即時位置大幅修正時，兩地之間並沒有可供播放的行駛軌跡。
+            // 保留原始校時及地圖時鐘，只在換段時讓車窗淡出。
+            const relocate = rec.train?.sys==='tra_sched' && state.rideReplayStops!==rec.train.stops;
+            const jump = async () => {
+              if (!rec.live || rec.seeking || rec.paused) return;
+              const current = drift();
+              if (!current?.over || (immediate && !crossedSegment(current))) return;
+              rec.hard++;
+              await ride.seek(recent);
+            };
+            if (relocate) await rec.relocate(jump);
+            else { rec.hard++; await ride.seek(recent); }
+          } catch (e) {
+            rec.onReadyErr = String(e);
+          } finally {
+            seeking = false;
+            far = null;
+            if (!rec.live) w.core90.play(false);
+          }
+        }
+        function frame() {
+          if (!rec.live) return;
+          w.requestAnimationFrame(frame);
+          if (rec.seeking || rec.paused || ride.seeking || seeking || w.core90.changing || rec.onReadyErr) return;
+          rec.traffic(rec.mapSec());
+          const diff = drift();
+          if (!diff) return;
+          const {p,x,eS,dM,over} = diff;
+          const now = performance.now();
+          const src = state.live?.srcMs;
+          const newReport = Number.isFinite(lastSource) && src>lastSource && Math.abs(x.index-lastIndex)>1;
+          lastSource = src;
+          lastIndex = x.index;
+          if (over) {
+            far ??= now;
+            if (newReport && crossedSegment(diff)) { align(true); return; }
+            if (now-far>SYNC.hardHoldMs) { align(); return; }
+          } else far = null;
+          ride.sync(recent,rec.trackRate);
+          if (recent >= plan.stops.at(-1).arrSec) rec.terminal = 'arrived';
+          const tick = Math.floor((now-rec.real0)/1000);
+          if (tick === prev) return;
+          prev = tick;
+          rec.drift.push({t:tick,part:p.part,line:p.line,mapLine:x.line,mapLeg:x.leg,rideLeg:p.leg,
+            scheduled:recent,rideSec:p.sec,eS:+eS.toFixed(3),dM:+dM.toFixed(2),mode:over?'far':'trip23'});
+          if (rec.drift.length>900) rec.drift.shift();
+        }
+        rec.seekTo = async sec => {
+          await rec.waitFor(() => !seeking && !ride.seeking && !w.core90.changing);
+          w.core90.play(false);
+          await ride.seek(sec);
+          if (!rec.live) return;
+          far = null; recent = sec;
+          ride.refresh?.();
+          w.ride?.paint23?.();
+        };
+        rec.snapDone = (async () => {
+          // 初次載入時，缺報追趕中的地圖可能已多走一段。趁上車畫面還在先對時。
+          const initial=tr.sys==='tra_sched' && state.clockAtNow && !rec.warm && !rec.paused ? drift() : null;
+          if (rec.warm || rec.paused || rec.trackRate===0 || (initial && (initial.over || Math.abs(initial.eS)>3))) {
+            w.core90.play(false);
+            await ride.ready;
+            if (!rec.live) return;
+            // 再上車時，十幾秒的空檔就可能跨過折返點。先對齊，再讓乘客看見畫面。
+            const diff=drift(), at=startAt(plan,recent);
+            if (!diff || !at) throw Error('行程位置未就緒');
+            if (diff.p.index!==at.index || Math.abs(diff.eS)>((rec.paused || rec.trackRate===0) ? .001 : .75) || diff.over ||
+                (diff.p.t<0)!==(at.t<0) || (diff.p.t>=diff.p.run)!==(at.t>=at.run)) {
+              rec.resumeSeek={from:diff.p.sec,to:recent};
+              await ride.seek(recent);
+              if (!rec.live) return;
+              ride.refresh?.();
+              w.ride?.paint23?.();
+            }
+            w.core90.play(!rec.paused);
+          }
+          frame();
+        })().catch(e => { rec.onReadyErr = String(e); });
+      }};
+    // 車窗照地圖走：這裡只推進地圖、送出這一刻的行車資料，補間與換景都在車窗那邊。
+    function follow(w,rec,feed) {
+      const ride = w.trip23, core = w.core90, last = plan.stops.at(-1);
+      const rate = () => rec.sim0==null ? mapRate() : rec.paused || rec.seeking ? 0 : rec.rate;
+      let sent = 0, pace = null, tick = -1;
+      function send(most) {
+        sent = performance.now(); pace = rate();
+        const p = feed.packet(pace,most);
+        w.rideFeed.push(p);
+        return p.own.sec;
+      }
+      // 停住車窗，把地圖這一刻的本車與鄰車都備妥，再對到位
+      async function arrive() {
+        core.play(false);
+        for (const end=performance.now()+3000; rec.live && !feed.work(12) && performance.now()<end;) await new Promise(requestAnimationFrame);
+        if (!rec.live) return;
+        send(99);
+        await w.rideFeed.settled();
+        if (!rec.live) return;
+        ride.refresh?.();
+        w.ride?.paint23?.();
+      }
+      function frame() {
+        if (!rec.live) return;
+        w.requestAnimationFrame(frame);
+        if (rec.seeking || rec.onReadyErr) return;
+        if (!rec.paused) rec.traffic(rec.mapSec());
+        feed.work(3);
+        // 倍速或暫停一變就馬上送，不等下一包
+        if (performance.now()-sent<200 && rate()===pace) return;
+        const sec = send(), p = ride.where();
+        if (rec.sim0!=null && sec>=last.arrSec) rec.terminal = 'arrived';
+        const now = Math.floor((sent-rec.real0)/1000), x = api.pos(plan,Math.max(plan.stops[0].arrSec,Math.min(last.depSec,sec)));
+        if (now===tick || !p || !x) return;
+        tick = now;
+        rec.drift.push({t:now,part:p.part,line:p.line,mapLine:x.line,mapLeg:x.leg,rideLeg:p.leg,
+          scheduled:sec,rideSec:p.sec,eS:+(p.sec-sec).toFixed(3),mode:'feed'});
+        if (rec.drift.length>900) rec.drift.shift();
+      }
+      rec.seekTo = () => { feed.look?.(); return arrive(); }; // App 內嵌的那一份每包都帶齊，沒有這一步
+      rec.snapDone = (async () => {
+        await ride.ready;
+        await arrive();
+        if (!rec.live) return;
+        core.play(!rec.paused);
+        frame();
+      })().catch(e => { rec.onReadyErr = String(e); });
+    }
+  }
+  window.S21Rail = {accepts,link,map,target};
+})();
+
+// 高鐵入口沿用地圖正在跟隨的班次，校正後的離站秒、速度曲線和名冊日皆由地圖供應。
+(() => {
+  'use strict';
+  const Q = new URLSearchParams(location.search);
+  if (Q.get('ridesys') === '0' || Q.get('ridehsr') === '0') return;
+
+  const norm = name => String(name).replace(/臺/g, '台');
+  const names = '南港 台北 板橋 桃園 新竹 苗栗 台中 彰化 雲林 嘉義 台南 左營'.split(' ');
+  const N = names.length;
+  const plans = new WeakMap();
+
+  // 只替被點到的班次建立索引。以起訖站序決定方向，時間和里程都是該班自己的。
+  function plan(tr) {
+    if (tr?.sys !== 'thsr_sched' || tr.train == null || tr.loop || !Array.isArray(tr.stops)) return null;
+    const s = tr.stops, prev = plans.get(tr);
+    if (prev?.stops === s && prev.idx.length === s.length) return prev;
+    if (s.length < 2 || s.length > N) return null;
+    const line = s[0].segLn || state.trackLines?.find(l => l.sys === tr.sys && l.id === 'THSR');
+    if (line?.stations?.length !== N || line.stations.some((a, j) =>
+        norm(a.name) !== names[j] || !Number.isFinite(a.d) || (j && a.d <= line.stations[j-1].d))) return null;
+    const stops = s.map(a => names.indexOf(norm(a.name)));
+    if (stops.includes(-1)) return null;
+    const dir = stops[0] < stops.at(-1) ? 'a' : 'b';
+    const idx = stops.map(i => dir === 'a' ? i : N - 1 - i);
+    if (idx.some((x,j) => j && x <= idx[j-1])) return null;
+    const distances = line.stations.map(a => a.d);
+    if (dir === 'b') distances.reverse();
+    const calls = new Set(idx.filter((_,j) => s[j].stop !== false));
+    const termIdx = idx.at(-1);
+    const skip = [];
+    for (let k = idx[0]; k < termIdx; k++) if (!calls.has(k+1)) skip.push(k);
+    const p = { stops:s, idx, dir, distances, calls, termIdx, skip };
+    plans.set(tr,p);
+    return p;
+  }
+
+  // map 的 k、frac、q、nextIdx、termIdx 全是沿當前方向、以零為起點的全線站序。
+  // 先沿這班車的跑段內插里程，再拆成物理站間。通過站不切開地圖的加減速曲線。
+  function map(tr, sec = state.simSec) {
+    const p = plan(tr);
+    if (!p || !Number.isFinite(sec)) return null;
+    const { stops:s, idx, dir, distances:d, calls, termIdx } = p;
+    const tm = schedWrapT(s, sec, 3600);
+    const physical = window.railIslandPhysical?.sample?.(tr, sec, {wrap:schedWrapT});
+    const g = physical === undefined ? trainSeg(tr, sec) : physical;
+    if (!g) return null;
+    const i = g.stopIndex ?? g.i, start = idx[i];
+    if (start == null) return null;
+    const to = idx[i+1] ?? start;
+    const f = g.dwell ? 0 : g.f;
+    if (!Number.isFinite(f)) return null;
+    const along = d[start] + (d[to] - d[start]) * Math.max(0, Math.min(1, f));
+    let k = start;
+    while (k < to && (dir === 'a' ? along >= d[k+1] : along <= d[k+1])) k++;
+    k = Math.min(k, termIdx - 1);
+    const frac = Math.max(0, Math.min(1, (along-d[k])/(d[k+1]-d[k])));
+    const next = nextStopInfo(tr, tm);
+    const nextIdx = next ? idx[s.indexOf(next.stop)] : termIdx;
+    const atStation = g.dwell && calls.has(start);
+    // 取同一班跑段的速度，不使用每一物理站間都會先煞停的示意曲線。
+    let v21=0;
+    if(!g.dwell && start!==to){
+      const dt=(g.rawTime??tm)-s[i].depSec < .25 ? .2 : -.2;
+      const probe=physical ? window.railIslandPhysical.sample(tr,sec+dt,{wrap:schedWrapT}) : trainSeg(tr,sec+dt);
+      if(probe && (probe.stopIndex??probe.i)===i && Number.isFinite(probe.f))
+        v21=Math.min(300,Math.abs((probe.f-f)*(d[to]-d[start])/dt)*3600);
+    }
+    return {
+      sys:'thsr', id:'main', dir, N, k, frac, q:k+frac, termIdx, nextIdx,
+      no:String(tr.train), term:s.at(-1).name, next:next?.name || s.at(-1).name, nextSec:next?.at ?? null,
+      skip: !calls.has(k+1), passed: !calls.has(k), atStation, terminal:atStation && start === termIdx,
+      hold:atStation ? s[i].depSec-s[i].arrSec : null, secondsLeft:atStation ? Math.max(0, s[i].depSec - (g.rawTime ?? tm)) : null,
+      src:physical ? 'physical' : 'timetable', km:along, v21
+    };
+  }
+
+  function target(tr, {clockOf, SYNC, follow}) {
+    const m = map(tr);
+    if (!m) return null;
+    const p = plan(tr), id = 'thsr-main-' + m.dir;
+    const roster = state.schedSystems?.find(x => x.id === tr.sys)?.data;
+    const date = String(tr._rday || roster?._schedDay || roster?.date || state.wallDay || '')
+      .replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
+    const t = schedWrapT(tr.stops, state.simSec, 3600);
+    const two = n => String(Math.floor(n)).padStart(2,'0');
+    const q = new URLSearchParams({line:id, stop:m.k, at:0});
+    const initial = typeof LANDSCAPE_Q !== 'undefined' ? LANDSCAPE_Q : new URLSearchParams(location.search);
+    for (const option of ['trees', 'twilight']) if (initial.get(option) === '0') q.set(option, '0');
+    q.set('s21clock', Q.get('s21clock') === '0' ? '0' : '1');
+    if (Q.get('s21dwell')==='0') q.set('s21dwell','0');
+    q.set('s21term',String(m.termIdx)); q.set('s21from',String(p.idx[0]));
+    if (p.skip.length) q.set('s21skip', p.skip.join(','));
+    if (date) q.set('date90', date);
+    q.set('train90', m.no);
+    q.set('time90', [t/3600,t/60%60,t%60].map(two).join(':'));
+    const label = '高鐵 ' + m.no + ' 次 往 ' + m.term;
+    const key = ['hsr', id, date, m.no, tr.stops[0].depSec, p.idx.join('.')].join(':');
+    const onReady = (w, rec) => {
+      if (w.core90.line.stations.some((s,j) => norm(s.name) !== names[m.dir === 'a' ? j : N-1-j]))
+        throw Error('高鐵試乘站序不符');
+      // 共用跟車器的班表識別與終點截止時間；實際位置始終由原班次計算。
+      const trip = tr.stops.flatMap((s,j) => [p.idx[j],s.depSec]);
+      return follow(w, rec, {tr:trip}, m, {clockOf, SYNC, map2ride:(_,sec) => map(tr, sec)});
+    };
+    return { key, kind:'hsr', m, label, title:label, url:'./ride/all/view/?'+q,
+      ready:w => w.core90?.line && w.ride?.state && !w.core90.changing && w.line90,
+      onReady, follow:onReady };
+  }
+  window.S21HSR = { target, map };
+})();
+
+// 地圖的捷運／輕軌跟車入口。只讀目前選中的那一班，路線資源由試乘框按需取得。
+(() => {
+  'use strict';
+  const options = new URLSearchParams(location.search);
+  if (options.get('ridesys') === '0') return;
+  const enabled = options.get('ridemetro') !== '0';
+
+  const rows = {
+    KR: ['krtc', '高雄捷運紅線'],
+    KO: ['krtc', '高雄捷運橘線'],
+    C: ['krtc', '高雄環狀輕軌'],
+    A: ['tymc', '機場捷運'],
+    TG: ['tmrt', '台中捷運綠線'],
+    V: ['ntdlrt', '淡海輕軌綠山線'],
+    VB: ['ntdlrt', '淡海輕軌藍海線'],
+    K: ['ntalrt', '安坑輕軌'],
+    LB: ['sanying', '三鶯線'],
+  };
+  const accepts = l => enabled && l && Object.hasOwn(rows, l.id) && rows[l.id][0] === freqSysIdOf(l);
+  const lineId = m => m.sys + '-' + m.id + '-' + m.dir;
+  function link(m, f) {
+    const q = new URLSearchParams({line:lineId(m), stop:m.k, at:0});
+    q.set('s21clock', options.get('s21clock') === '0' ? '0' : '1');
+    if (!stopEnabled) q.set('s21dwell','0');
+    if (Number.isInteger(m.termIdx)) q.set('s21term', String(m.termIdx));
+    if (m.express) q.set('unit', 'tymc-express');
+    // A9 的班次編號只傳給會車層，不對使用者顯示。缺少這班時仍由 A9 按時刻選取。
+    if (f?.tr) {
+      const {ln, tr} = f;
+      q.set('s21from', String(m.dir === 'a' || (ln.loop && tr[0] === 0) ? tr[0] : m.N-1-tr[0]));
+      if (!ln.loop) {
+        const stops = new Set(tr.filter((_, j) => j % 2 === 0));
+        const skip = [];
+        for (let k = 0; k < m.termIdx; k++) {
+          const end = m.dir === 'a' ? k + 1 : m.N - 2 - k;
+          if (!stops.has(end)) skip.push(k);
+        }
+        if (skip.length) q.set('s21skip', skip.join(','));
+      }
+      const day = Object.keys(ln.times?.sets || {}).find(key => ln.times.sets[key] === ln._tt);
+      const index = ln._tt.indexOf(tr);
+      const two = n => String(Math.floor(n)).padStart(2, '0');
+      const hm = two(tr[1] / 3600) + two(tr[1] / 60 % 60);
+      if (ln._ttServiceDay) q.set('date90', ln._ttServiceDay);
+      if (day && index >= 0) q.set('train90', m.id + (m.dir === 'a' ? '下' : '上') + hm + '#' + day[0] + index);
+      const sec = freqTrainTime(tr, state.simSec) ?? tr[1];
+      q.set('time90', [sec / 3600, sec / 60 % 60, sec % 60].map(two).join(':'));
+    }
+    const initial = typeof LANDSCAPE_Q !== 'undefined' ? LANDSCAPE_Q : new URLSearchParams(location.search);
+    for (const option of ['trees', 'twilight']) if (initial.get(option) === '0') q.set(option, '0');
+    return './ride/all/view/?' + q;
+  }
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  // 地圖時刻一律保留。只在已選列車的試乘時鐘上補足開、關門各一次。
+  const stopEnabled = options.get('s21dwell') !== '0' && options.get('s21clock') !== '0';
+  const minHold = 9, closeTime = 4;
+  function stopWindow(arrival, departure, earliest, terminal = false) {
+    const missing = Math.max(0, minHold - (departure - arrival));
+    // 時間寬裕時在原發車秒回到班表。短站間先保留行車時間，剩餘借出站初段。
+    const arrive = terminal ? arrival : Math.min(arrival, Math.max(earliest, arrival - missing));
+    const leave = Math.max(departure, arrive + minHold);
+    return { arrive, leave, hold: leave - arrive };
+  }
+  // 既有明列到開時刻的班次，只有中途載客且不足一次開關的站才另建一份。
+  function fullStops(stops) {
+    if (!stopEnabled || !stops.some((s,j) => j && j+1 < stops.length && s.stop && s.depSec-s.arrSec < minHold)) return stops;
+    return stops.map((s,j) => {
+      if (!s.stop || !j || j+1 === stops.length || s.depSec - s.arrSec >= minHold) return s;
+      const h = stopWindow(s.arrSec, s.depSec, stops[j-1].depSec + 1);
+      return {...s,arrSec:h.arrive,depSec:h.leave};
+    });
+  }
+  // Core 的 progress 在兩次回報間可以剛好跨過整數。即使沒收到「停靠」
+  // 那一幀，也要在同一個停點收車。離站以這班車最近一批的軌跡為準。
+  function observedClock(pos) {
+    let held, ahead, last, previous, speed=0;
+    return (x,train,now)=>{
+      const limit=(['C','V','VB','K'].includes(x.id)?55:90)/3.6;
+      const dt=last?clamp(now-last,0,.25):0;
+      last=now;
+      const at=Number.isInteger(x.q)&&x.atStation;
+      const target=previous ? Math.floor(previous.q)+1 : x.q;
+      const left=previous && (pos(previous.k+1)-pos(previous.k))*(1-previous.frac);
+      const cross=previous && target<=x.q && left<=limit*dt+.0001;
+      if(!held && (cross||!previous&&at)){
+        const j=cross?target:x.q;
+        held={j,arr:now,leave:now+minHold};
+        ahead=null;
+      }
+      if(held){
+        const {j,arr}=held,terminal=j===x.termIdx;
+        const index=k=>x.dir==='a'?k:x.N-1-k;
+        const events=train?.trajectory||[];
+        const leave=events.find(p=>p.progress===index(j)&&p.stateAfter==='running'&&p.epoch>=arr);
+        if(!terminal && leave && now<held.leave-closeTime){
+          const next=events.find(p=>p.progress===index(j+1)&&p.epoch>leave.epoch);
+          const latest=next && next.epoch-(pos(j+1)-pos(j))/limit-.1;
+          const depart=Math.min(leave.epoch,latest??Infinity);
+          held.leave=Math.max(arr+minHold,depart);
+          // 有明確到站時間且原速度過高時，用前站的多餘停秒攤平，仍保留開關門。
+          ahead=depart<leave.epoch ? {j,dep:held.leave,arr:next.epoch} : null;
+        }
+        const left=Math.max(0,held.leave-now);
+        if(left>0||terminal||!ahead && x.q<=j){
+          const out=!terminal && (!j||left<=closeTime);
+          speed=0;
+          return previous={...x,k:out?j:j-1,q:j,frac:out?0:1,terminal,atStation:true,
+            hold:held.leave-arr,age:now-arr,secondsLeft:left,v21:0};
+        }
+        held=null;
+      }
+      if(!previous)return previous=x;
+      const k=previous.k,span=pos(k+1)-pos(k);
+      if(!dt||!(span>0))return previous;
+      // 若軌跡換批，不因回撥而倒車，也不瞬移到前方月台。
+      if(ahead && ahead.j!==k)ahead=null;
+      const plan=ahead ? clamp((now-ahead.dep)/Math.max(.01,ahead.arr-ahead.dep),0,1) : 0;
+      const before=previous.frac,delta=clamp(Math.max(x.q-k,plan)-before,0,Math.min(1-1e-8-before,limit*dt/span));
+      const frac=before+Math.max(0,delta);
+      speed+=Math.min(1,dt*4)*(delta*span*3.6/dt-speed);
+      return previous={...x,k,frac,q:k+frac,v21:speed,atStation:false,terminal:false};
+    };
+  }
+  function metroClock(ln, tr, dir, pos) {
+    const calls = [], n = ln.stations.length, loop = !!ln.loop;
+    const limit = (['C','V','VB','K'].includes(ln.id) ? 55 : ln.id === 'A' ? 100 : 90) / 3.6;
+    const idx = (k,j) => loop && !k ? (j ? n : 0) : dir === 'a' ? k : n-1-k + Number(loop);
+    for (let j=0; j<tr.length; j+=2) {
+      const k=idx(tr[j],j), dep=tr[j+1], prev=calls.at(-1);
+      if (!prev) { calls.push({k,dep,arrive:dep,leave:dep,hold:0}); continue; }
+      const span=dep-prev.dep, move=Math.min(span,runBetween(ln,tr[j-2],tr[j]) || span);
+      const distance=pos(k)-pos(prev.k);
+      const orig=metroProfileFor(ln,tr[j-2],tr[j],move);
+      // 跳站時分界依地圖的真實里程。通過站前後走同一條速度曲線。
+      const cuts=[];
+      if(!loop && k>prev.k+1){
+        const S=ln.stations, from=S[tr[j-2]].d, to=S[tr[j]].d;
+        for(let r=prev.k;r<=k;r++) cuts.push((S[dir==='a'?r:n-1-r].d-from)/(to-from));
+      }
+      const t0=prev.leave;
+      const floor=distance/limit;
+      const h=stopWindow(prev.dep+move,dep,t0+floor+Math.min(9, Math.max(0,dep-t0-floor)),j+2===tr.length);
+      const run=h.arrive-t0;
+      // 原梯形能照用時保留。極短段是地圖已回退等速的資料，改成有首尾緩坡的梯形。
+      // 借下一段的時間在出站後漸進還回。平滑曲線兩端斜率皆為 0，
+      // 速度倍率峰值 1+1.5*late/settle，只有整段仍在速度預算內才使用。
+      const late=t0-prev.dep, settle=Math.min(30,run/2);
+      const gain=1+1.5*late/settle;
+      const repay=late>0 && orig && orig.vc*distance/orig.L*move/(run+late)*gain<=limit;
+      const span21=repay ? run+late : run;
+      const scale=orig ? distance/orig.L * move/span21 : 0;
+      const reuse=orig && orig.vc*scale <= limit;
+      const ramp=Math.min(run*.25, Math.max(0,run-floor), Math.max(5,Math.min(12,distance/run*.7)));
+      const lead=move-run;
+      const tail=Math.min(55,run);
+      const pass=cuts.length && orig && !late && lead>=0 &&
+        orig.vc*distance/orig.L*(1+1.5*lead/tail)<=limit;
+      const peak=pass ? orig.vc*distance/orig.L*(1+1.5*lead/tail) : reuse ? orig.vc*scale*(repay?gain:1) : distance/(run-ramp);
+      const sample=t=>{
+        t=clamp(t,0,run);
+        if(pass){
+          const u=clamp((t-run+tail)/tail,0,1);
+          const time=t+lead*u*u*(3-2*u);
+          const factor=1+6*u*(1-u)*lead/tail;
+          const speed=Math.max(0,Math.min(orig.vc,orig.a*time,orig.b*(move-time)))*distance/orig.L*factor;
+          return [profTimeToProg(orig,time),speed];
+        }
+        if(reuse){
+          const u=repay?Math.min(1,t/settle):0;
+          const time=(t+late*u*u*(3-2*u))*move/span21;
+          const factor=1+6*u*(1-u)*late/settle;
+          const speed=Math.max(0,Math.min(orig.vc,orig.a*time,orig.b*(move-time)))*scale*factor;
+          return [profTimeToProg(orig,time),speed];
+        }
+        const e=Math.min(t,run-t);
+        const v=ramp>0 ? Math.min(1,e/ramp) : 1;
+        const d=e<ramp ? peak*e*v/2 : peak*(e-ramp/2);
+        return [t>run/2 ? 1-d/distance : d/distance,peak*v];
+      };
+      calls.push({k,dep,t0,...h,run,distance,peak,limit,sample,cuts,from:prev.k});
+    }
+    return calls;
+  }
+  function boardClock(calls, now, x, pos) {
+    let i=1;
+    while(i+1<calls.length && now>=calls[i].leave)i++;
+    const node=calls[i], a=node.from,b=node.k, age=now-node.arrive;
+    if(age>=0){
+      const left=Math.max(0,node.leave-now), terminal=b===x.termIdx;
+      const outgoing=!terminal && left<=closeTime;
+      return {...x,k:outgoing?b:b-1,frac:outgoing?0:1,q:b,atStation:true,
+        terminal,hold:node.hold,age,secondsLeft:left,v21:0,shift:Math.max(0,now-node.dep)};
+    }
+    const [progress,v]=node.sample(now-node.t0);
+    let k=a,frac=progress;
+    if(node.cuts.length){
+      const c=node.cuts;
+      while(k+1<b && progress>=c[k+1-a])k++;
+      frac=clamp((progress-c[k-a])/(c[k+1-a]-c[k-a]),0,1);
+    }
+    return {...x,k,frac,q:k+frac,atStation:false,terminal:false,secondsLeft:null,
+      skip:k+1!==b,passed:k!==a,v21:v*3.6};
+  }
+
+  // 與 freqTrainPosRaw 共用班表秒差、行駛秒和梯形運動曲線。跨越未列停靠站時，
+  // 先算形狀線上的里程，再拆回該物理站間，避免把每站間都當成等長。
+  function timed(ln, tr, simSec, i) {
+    const raw = freqTrainTime(tr, simSec);
+    if (raw == null) return null;
+    const S = ln.stations, n = S.length, end = tr.length - 2;
+    const direction = ln.loop ? klrtBoardRoute(ln, tr, 0)?.direction : Math.sign(tr[end] - tr[0]);
+    if (!direction) return null;
+    // nextSec 是同一筆 freqTrainInfoAt 加回 shift 的發車秒，沿用該次讀數。
+    const next = S.findIndex(s => s.name === i.nextName);
+    let j = 2;
+    while (j < end && tr[j] !== next) j += 2;
+    if (tr[j] !== next) return null;
+    const from = tr[j - 2], to = tr[j], span = tr[j + 1] - tr[j - 1];
+    const move = Math.min(span, runBetween(ln, from, to) || span);
+    const elapsed = clamp(span + raw - i.nextSec, 0, span);
+    const serviceSec=tr[j-1]+elapsed;
+    const profile = metroProfileFor(ln, from, to, move);
+    const ratio = elapsed >= move ? 1 : profile ? profTimeToProg(profile, elapsed) : elapsed / move;
+    const idx = k => ln.loop && !k && direction < 0 ? n : k;
+    let a = idx(from), b = ln.loop && !to ? (direction > 0 ? n : 0) : to;
+    if (Math.abs(from - to) > 1 && !ln.loop && ratio < 1) {
+      const d = S[from].d + (S[to].d - S[from].d) * ratio;
+      while (a + direction !== to && (d - S[a + direction].d) * direction >= 0) a += direction;
+      b = a + direction;
+      const f = clamp((d - S[a].d) / (S[b].d - S[a].d), 0, 1);
+      return { serviceSec, p: a + direction * f, direction, next, skip: b !== to, passed: a !== from };
+    }
+    return { serviceSec, p: a + (b - a) * ratio, direction, next, at: ratio === 1, secondsLeft: span - elapsed };
+  }
+  function map(ln, f, i, simSec) {
+    if (!i.pos) return null;
+    const S = ln.stations, N = S.length + Number(!!ln.loop);
+    const sample = f.tr ? timed(ln, f.tr, simSec, i) : {
+      direction: i.routeDirection || (i.pos.direction === 2 ? 1 : i.pos.direction === 1 ? -1 : 0),
+      p: i.pos.progress, at: i.pos.atStation, next: S.findIndex(s => s.name === i.nextName)
+    };
+    if (!sample?.direction || !Number.isFinite(sample.p)) return null;
+    const dir = sample.direction > 0 ? 'a' : 'b';
+    const index = p => dir === 'a' ? p : N - 1 - p;
+    const q = clamp(index(sample.p), 0, N - 1), k = Math.min(N - 2, Math.floor(q));
+    const term = f.tr ? f.tr.at(-2) : S.findIndex(s => s.name === i.termName);
+    const termIdx = ln.loop && term === 0 ? N - 1 : term < 0 ? N - 1 : index(term);
+    return { id: ln.id, sys: rows[ln.id][0], dir, k, q, N, frac: q - k, termIdx,
+      term: i.termName || S[term]?.name, next: i.nextName, nextSec: i.nextSec, no: i.officialNo || '',
+      nextIdx: ln.loop && sample.next === 0 ? N - 1 : index(sample.next),
+      atStation: !!sample.at, secondsLeft: sample.secondsLeft, serviceSec: sample.serviceSec,
+      skip: !!sample.skip, passed: !!sample.passed, express: !!f.tr && tymcKindOf(ln, f.tr) === 'exp',
+      terminal: !!(i.terminalDisplay || i.terminalArrived || q >= termIdx),
+      src: i.source || (f.core ? 'core' : 'timetable') };
+  }
+  function target(f, m, deps) {
+    const trip = f.tr ? f.ln._ttServiceDay + ':' + freqTripKey(f.ln, f.tr) : String(f.vehicleId);
+    const dest = m.id === 'C' ? (m.dir === 'a' ? '順行' : '逆行') : '往 ' + m.term;
+    const label = rows[m.id][1] + (m.express ? ' 直達車' : '') + (m.no ? ' ' + m.no + ' 號車' : '') + ' ' + dest;
+    return { key: 'metro:' + lineId(m) + ':' + trip, kind: 'metro', m, label, url: link(m, f),
+      ready: w => w.core90?.line && w.ride?.state && !w.core90.changing && w.line90,
+      onReady: (w, rec) => follow(w, rec, f, m, deps) };
+  }
+
+  // 試乘引擎仍負責繪圖、聲音、建段與切換。班表有實際行駛秒時，直接用其連續
+  // 里程反解原曲線時間，避免把跳站誤當成停車，或拿示意行駛秒一路累積誤差。
+  function follow(w, rec, f, initial, { map2ride, clockOf, SYNC }) {
+    const core = w.core90, line = core.line, S = line.stations, end = S.length - 2;
+    if (line.id !== lineId(initial) || S.length !== initial.N) throw Error('試乘站序不符');
+    const clocks = S.slice(1).map((_, j) => clockOf(w, line, j));
+    const pos = j => S[j].s + clocks[Math.min(end, j)].off(j);
+    const schedule = rec.replayHit || f;
+    const calls = stopEnabled && schedule.ln && schedule.tr ? metroClock(schedule.ln,schedule.tr,initial.dir,pos) : null;
+    let actual=initial, arrivalAt=null, arrived=null;
+    const sync = value => { if (core.sync21) core.sync21(value); else core.t = value; };
+    const start = w.tm90?.st ?? -4;
+    let last = -1, far = 0, prev = performance.now(), lastMap = 0, m = initial, waiting = false;
+    rec.hard = rec.jumps = 0; rec.drift = [];
+    let observed=stopEnabled && f.core && w.ride?.swap21 ? observedClock(pos) : null;
+    const controlled = stopEnabled && (!!f.tr || !!observed) && !!w.ride?.swap21;
+    w.drive21=controlled;
+    rec.driven21=controlled;
+    if (controlled) w.draw21=(trip,t,value)=>{
+      if (trip.i!==core.leg || !rec.live) return value;
+      const through=!m.atStation && ((t<=0 && m.passed) || (t>=trip.duration && m.skip));
+      const age=m.atStation && Number.isFinite(m.age) ? Math.min(m.age,m.secondsLeft,4) : null;
+      const door=age==null ? value.door : trip.clock(-Math.max(0,age)).door;
+      return {...value, v:m.atStation?0:m.v21??value.v,door:through?0:door};
+    };
+    const distance = x => pos(x.k) + x.frac * (pos(x.k + 1) - pos(x.k));
+    const ridePos = () => S[core.leg].s + clocks[core.leg].s(clamp(core.t, 0, clocks[core.leg].r));
+    const time = x => {
+      const c = clocks[x.k];
+      if (stopEnabled && x.atStation && Number.isFinite(x.age)) {
+        if (x.frac === 0) return -Math.min(closeTime, x.secondsLeft);
+        const elapsed = x.terminal ? Math.min(x.age,x.secondsLeft) : x.age;
+        return c.r + clamp(elapsed,0,Math.max(.25,w.dw90()-.3));
+      }
+      if (x.q >= x.termIdx) return c.r + .1;
+      if (x.atStation) return x.secondsLeft == null ? start - .1 : -Math.min(-start + .1, x.secondsLeft);
+      return c.t(c.A + x.frac * (c.L - c.A));
+    };
+    // 區間終點的里程和下一段起點相同，但保留在進站段，不能發往下一站。
+    function refresh(now) {
+      const sec = rec.mapSec(now);
+      let x = map2ride(f, sec);
+      // 班表只存在到最後一秒。畫格跨過終點時完成進站，保留同一終點畫面。
+      if (!x && f.tr && m.nextIdx === m.termIdx && m.q >= m.termIdx - 1) {
+        const over = (sec - f.tr.at(-1) + 172800) % 86400;
+        if (over < 3600 || rec.terminal === 'arrived') {
+          x = { ...m, q: m.termIdx, k:m.termIdx-1,frac:1, serviceSec:f.tr.at(-1), atStation: true, terminal: true };
+        }
+      }
+      if (!x || lineId(x) !== line.id) { rec.terminal = x ? 'changed' : 'lost'; return false; }
+      actual=x;
+      if(observed) {
+        x=observed(x,f.lastRecord?.train,Date.now()/1000);
+      } else if (calls && Number.isFinite(x.serviceSec)) {
+        const at=x.serviceSec;
+        if (x.terminal && x.q>=x.termIdx) {
+          arrivalAt ??= sec; arrived ??= at;
+        }
+        const elapsed=arrivalAt==null ? 0 : (sec-arrivalAt+86400)%86400;
+        x=boardClock(calls,arrived==null?at:arrived+elapsed,x,pos);
+      } else if (stopEnabled && x.terminal && x.atStation) {
+        arrivalAt ??= sec;
+        const age=(sec-arrivalAt+86400)%86400;
+        const hold=Math.max(minHold,x.hold||0);
+        x={...x,age,hold,secondsLeft:Math.max(0,hold-age),v21:0};
+      } else if (stopEnabled && x.atStation && x.hold != null) {
+        const age=x.hold-x.secondsLeft;
+        if (x.q>0 && x.secondsLeft>closeTime) x={...x,k:Math.round(x.q)-1,frac:1};
+        x={...x,age};
+      }
+      if (x.q >= x.termIdx && x.termIdx > 0) { x.k = x.termIdx - 1; x.frac = 1; }
+      m = x; lastMap = now; rec.terminal = x.q >= x.termIdx ? 'arrived' : null;
+      return true;
+    }
+    function display() {
+      const d = w.document, next = d.getElementById('l90next'), left = d.getElementById('l90left');
+      const title = d.getElementById('l90title');
+      const dest = m.id === 'C' ? (m.dir === 'a' ? '順行' : '逆行') : '往 ' + m.term;
+      const header = line.line + (m.express ? ' 直達車 ' : ' ') + dest;
+      if (title && title.textContent !== header) title.textContent = header;
+      const done = m.q >= m.termIdx;
+      const nextIdx=w.core90.trip?.s21?.nextIdx??m.nextIdx;
+      const nextName=S[nextIdx]?.name||m.next;
+      const name = done ? '終點 ' + m.term : m.atStation ? '停靠 ' + S[Math.round(m.q)].name : '下一站 ' + nextName;
+      if (next && next.textContent !== name) next.textContent = name;
+      if (left && S[nextIdx] && (m.skip || m.passed || done || m.atStation)) {
+        const label = done ? '已抵達' : m.atStation ? '停站中' :
+          '距下一站 ' + Math.round(Math.max(0, pos(nextIdx) - distance(m))).toLocaleString('en-US') + ' m';
+        if (left.textContent !== label) left.textContent = label;
+      }
+    }
+    function swap() {
+      if (core.leg >= end) return;
+      const j = core.leg + 1;
+      if (!w.N90 && !waiting) {
+        waiting = true;
+        w.prep90(j).catch(e => { rec.prepError = String(e); }).finally(() => { waiting = false; });
+      }
+      const ready = w.N90?.leg === j && w.N90.ready;
+      if (controlled) {
+        if (ready) w.ride.swap21(m.k===j?time(m):0);
+        else sync(clocks[j-1].r+(m.atStation?Math.min(3.4,w.dw90()-.3):0));
+      } else sync(clocks[j - 1].r + (ready ? w.dw90() + .05 : .1));
+    }
+    function snap() {
+      if (m.atStation && m.k===core.leg-1 && m.q===core.leg) { core.t=-Math.min(closeTime,m.secondsLeft||closeTime); return 'same'; }
+      if (m.k === core.leg) { core.t = time(m); return 'same'; }
+      if (m.k === core.leg + 1) { swap(); return 'next'; }
+      rec.jumps++;
+      w.ride.jump90(m.k, time(m));
+      return 'jump';
+    }
+    rec.seekTo = async () => {
+      if (rec.hit?.tr) { f=rec.hit; observed=null; }
+      arrivalAt=arrived=null; far=0;
+      if (!refresh(performance.now())) throw Error('找不到指定站間');
+      await rec.jump(m.k,time(m));
+      prev=performance.now();
+      display();
+    };
+    refresh(prev);
+    const before = ridePos() - distance(m);
+    // 暫停時內頁不會自然越過站界。重上車即使只隔一站也必須主動換段。
+    rec.snap0 = { before: Math.round(before), how: rec.paused?'paused':snap(), after: Math.round(ridePos() - distance(m)) };
+    rec.snapDone = rec.paused ? rec.seekTo() : new Promise(ok => {
+      function check() {
+        if (!rec.live) return ok();
+        if (!core.changing && m.atStation && core.leg===m.q && m.k===core.leg-1) { core.t=-Math.min(closeTime,m.secondsLeft||closeTime);return ok(); }
+        if (!core.changing && core.leg === m.k) { core.t = time(m); rec.snap0.after = Math.round(ridePos() - distance(m)); return ok(); }
+        w.requestAnimationFrame(check);
+      }
+      check();
+    });
+    display();
+    // A7 在內頁自己的 rAF 每幀重寫距離，可能晚於外殼。通過站與停靠站
+    // 分開時，讓同一畫格最後顯示的仍是當班資訊，舊的讀數不留到下一幀。
+    const skips = calls?.some(c => c.from != null && c.k > c.from + 1);
+    const labels=(skips || initial.express || initial.sys==='thsr') && w.MutationObserver
+      ? new w.MutationObserver(()=>{ if(rec.live)display(); else labels.disconnect(); }) : null;
+    if(labels)for(const id of ['l90title','l90next','l90left']){
+      const el=w.document.getElementById(id);
+      if(el)labels.observe(el,{childList:true});
+    }
+    function frame() {
+      if (!rec.live) { labels?.disconnect(); return; }
+      w.requestAnimationFrame(frame);
+      if (rec.seeking || rec.paused || core.changing || !w.ride?.state) return;
+      const now = performance.now(), dt = clamp((now - prev) / 1000, 0, .1);
+      prev = now;
+      if (f.tr || observed || now - lastMap >= 80) {
+        if (!refresh(now)) { if (core.playing) core.play(false); return; }
+      }
+      if (!core.playing && rec.terminal !== 'arrived') core.play(true);
+      const j = core.leg, c = clocks[j], t = time(m), dM = ridePos() - distance(m);
+      const e = j === m.k ? core.t - t : j === m.k - 1 ? Math.min(0, core.t - c.r) - Math.max(0, t) :
+        j === m.k + 1 ? Math.max(0, core.t) + Math.max(0, clocks[m.k].r - t) : j < m.k ? -1000 : 1000;
+      let mode = 'run';
+      if (Math.abs(dM) > SYNC.hardM || Math.abs(e) > SYNC.hardSec) {
+        mode = 'far'; far ||= now;
+        if (now - far > SYNC.hardHoldMs) { rec.hard++; snap(); far = 0; }
+      } else {
+        far = 0;
+        if (m.k > j) { mode = 'depart'; swap(); }
+        else if (m.k < j) { mode = 'wait'; sync(m.atStation && m.q===j ? -Math.min(closeTime,m.secondsLeft||closeTime) : Math.min(core.t, start)); }
+        else if (m.q >= m.termIdx) { mode = 'end'; sync(t); }
+        else if (m.atStation) { mode = 'hold'; sync(t); }
+        else if (calls||observed) sync(t);
+        else if (f.tr) {
+          // 部分輕軌只有站時刻，沒有獨立的停站秒。車頭到停點前、後各一公尺
+          // 內留在月台，跳站或高速通過時不介入，地圖班次與時刻照舊。
+          const approach = !m.skip && c.L - c.s(t) < 1 && c.r - t < 1.5;
+          const leave = !m.passed && c.s(t) - c.A < 1 && t < 1.5;
+          if (approach || leave) { mode = 'platform'; sync(approach ? c.r + .1 : -.1); }
+          else sync(t);
+        }
+        else {
+          // 即時軌跡可能換批。只調整速度，不讓抖動的倒數把試乘往回拉。
+          mode = 'trim';
+          sync(Math.min(c.r + .1, core.t + dt * clamp(-e / SYNC.tau, -SYNC.maxRate, SYNC.maxRate)));
+        }
+      }
+      display();
+      if (stopEnabled) {
+        const delta=ridePos()-distance(actual);
+        rec.station21={dM:delta,eS:e,mode,station:m.atStation?S[Math.round(m.q)]?.name:null,left:m.secondsLeft,hold:m.hold,v:m.v21,age:m.age};
+      }
+      const sec = Math.floor((now - rec.real0) / 1000);
+      if (sec !== last) {
+        last = sec;
+        rec.drift.push({t:sec, mapLeg:m.k, mapSt:m.atStation ? Math.round(m.q) : null, frac:+m.frac.toFixed(4),
+          rideLeg:j, rideT:+core.t.toFixed(2), dM:Math.round(dM), eS:+e.toFixed(2), mode, age:Math.round(now-lastMap)});
+        if (rec.drift.length > 900) rec.drift.shift();
+      }
+    }
+    w.requestAnimationFrame(frame);
+  }
+  function handles(tr) {
+    return tr.sys === 'thsr_sched' ? !!window.S21HSR : !!window.S21Rail?.accepts(tr.sys);
+  }
+  function scheduled(tr, deps) {
+    if (tr.sys === 'thsr_sched') return window.S21HSR.target(tr, { ...deps, follow });
+    return window.S21Rail.target(tr, deps);
+  }
+  function names() {
+    const result = enabled ? Object.values(rows).map(v => v[1]) : [];
+    if (window.S21HSR) result.push('台灣高鐵');
+    if (handles({sys:'tra_sched'})) result.push('台鐵');
+    if (handles({sys:'afr_sched'})) result.push('阿里山林鐵');
+    return result;
+  }
+  window.RideSystems = { stops:{minHold,stopWindow,fullStops,metroClock,boardClock,observedClock}, timed, get names() { return names(); }, accepts, map, link, target, handles, scheduled };
+})();
+
+
+// 各系統共用切換、聲音及回到地圖的操作。
+(() => {
+  'use strict';
+  const metro = {BR:'文湖線', R:'淡水信義線', R_XBT:'新北投支線', G:'松山新店線',
+    G_XBT:'小碧潭支線', O_XINZHUANG:'中和新蘆線（迴龍）', O_LUZHOU:'中和新蘆線（蘆洲）', BL:'板南線', Y:'環狀線'};
+  const systems = window.RideSystems;
+  const SYNC = { maxRate: 0.15, tau: 6, hardSec: 25, hardM: 400, hardHoldMs: 2000 };
+  // ═════════ 北捷：地圖上的那班車 → 試乘的路線、方向、站、段內比例 ═════════
+  // 地圖端此刻這班車的資訊（跟網站 updateFreqFollowCamera 同一條路徑；坐車時地圖停畫，這裡照樣算得出來）
+  function info(f, simSec) {
+    try {
+      if (f.vehicleId != null) {
+        const now = Date.now() / 1000;
+        const rec = f.core ? metroCoreFollowRecordWithGrace(f, now) : trtcOfficialFollowRecord(f, now);
+        if (!rec) return null;
+        return f.core ? metroCoreVehicleInfo(rec) : trtcOfficialVehicleInfo(rec.ln, rec.vehicle, now);
+      }
+      if (f.tr) return freqTrainInfoAt(f.ln, f.tr, simSec);
+    } catch (e) { return null; }
+    return null;
+  }
+  const lineOf = (f, i) => (i && i.ln) || f.ln || null;
+  function progressOf(ln, i) {
+    const p = i && i.pos; if (!p) return null;
+    if (Number.isFinite(p.progress)) return p.progress;
+    const S = ln.stations, lat = p.lat ?? i.lat, lon = p.lon ?? i.lon; let best = null;
+    for (let k = 0; k < S.length - 1; k++) {
+      const ax = S[k].lon, ay = S[k].lat, bx = S[k + 1].lon, by = S[k + 1].lat, dx = bx - ax, dy = by - ay;
+      const u = Math.max(0, Math.min(1, ((lon - ax) * dx + (lat - ay) * dy) / (dx * dx + dy * dy || 1)));
+      const d = Math.hypot(ax + u * dx - lon, ay + u * dy - lat); if (!best || d < best.d) best = { d, q: k + u };
+    }
+    return best && best.q;
+  }
+  // 方向：終點是地圖站序最後一站＝試乘 a；第一站＝b；區間車看終點（再不行看下一站）在前還是在後
+  function dirOf(ln, i, q) {
+    const S = ln.stations, term = i.termName, nx = i.nextName;
+    if (term === S.at(-1).name) return 'a'; if (term === S[0].name) return 'b';
+    const kt = S.findIndex(s => s.name === term); if (kt >= 0 && q != null && Math.abs(kt - q) > 1e-6) return kt > q ? 'a' : 'b';
+    const k = S.findIndex(s => s.name === nx); if (k >= 0 && q != null && Math.abs(k - q) > 1e-6) return k > q ? 'a' : 'b';
+    return null;
+  }
+  function map2ride(f, simSec) {
+    const i = info(f, simSec); if (!i) return null;
+    const ln = lineOf(f, i);
+    if (systems?.accepts(ln)) return systems.map(ln, f, i, simSec);
+    if (!ln || !Object.hasOwn(metro, ln.id) || freqSysIdOf(ln) !== 'mrt') return null;
+    // 北捷班表與地圖共用站間曲線。沿彎道走的座標若投影到兩站連線，
+    // 可能在發車數十秒後仍落在月台。即時車有觀測位置，仍以觀測為準。
+    const plan = f.tr && !metroLiveOn(ln) ? systems.timed(ln, f.tr, simSec, i) : null;
+    const p = plan?.p ?? progressOf(ln, i); if (p == null) return null;
+    const dir = f.tr ? (f.tr[0] < f.tr.at(-2) ? 'a' : 'b') : dirOf(ln, i, p); if (!dir) return null;
+    const S = ln.stations, N = S.length, q = dir === 'a' ? p : (N - 1) - p;
+    const k = Math.max(0, Math.min(N - 2, Math.floor(q + 1e-9))), frac = Math.max(0, Math.min(1, q - k));
+    const tk = S.findIndex(s => s.name === i.termName), term = tk < 0 ? null : dir === 'a' ? tk : N - 1 - tk; // 終點在試乘站序的第幾站
+    const atStation = plan ? !!plan.at : !!(i.pos && i.pos.atStation) || frac < 0.002 || frac > 0.998;
+    return { id: ln.id, dir, k, frac, q, N, termIdx: term, term: i.termName, next: i.nextName, nextSec: i.nextSec, no: i.officialNo || '',
+      atStation, secondsLeft: plan?.secondsLeft, terminal: !!(i.terminalDisplay || i.terminalArrived), src: i.source || (f.core ? 'core' : f.tr ? 'timetable' : '') };
+  }
+  function metroTarget(f) {
+    const m = map2ride(f, state.simSec); if (!m) return null;
+
+    if (m.sys) return systems.target(f, m, { map2ride, clockOf, SYNC });
+    // 行程保留跨營運日的完整時間軸，地圖車號仍用原班次鍵。
+    const through = f.tr && freqThroughTrip(f.ln, f.tr);
+    const rideHit = through && through !== f.tr ? { ...f, tr: through } : f;
+    const q = new URLSearchParams({line:'mrt-' + m.id + '-' + m.dir, stop:m.k});
+    // 地圖會整理網址，沿用開站時保留的退回開關。
+    const initial = typeof LANDSCAPE_Q !== 'undefined' ? LANDSCAPE_Q : new URLSearchParams(location.search);
+    for (const option of ['trees', 'twilight']) if (initial.get(option) === '0') q.set(option, '0');
+    const key = f.vehicleId ?? (f.tr && freqTripKey(f.ln, f.tr)) ?? f.k;
+    return { key: 'metro:' + m.id + ':' + m.dir + ':' + key, kind:'metro', m, rideHit,
+      label: metro[m.id] + (m.no ? ' ' + m.no + ' 號車' : '') + ' 往 ' + m.term,
+      url: './ride/view/?' + q,
+      ready: w => w.core90 && w.core90.line && w.ride && w.ride.state && !w.core90.changing && w.line90,
+      onReady: (w, rec) => metroFollow(w, rec, rideHit, m) };
+  }
+
+  // ── 試乘的行車曲線（與試乘 line90.js legClock 同式；捷運 k0＝1），用來把「地圖段內比例」換成試乘段內時間
+  function clockOf(w, line, i) {
+    const off = k => (w.stop90 && w.stop90.at && w.stop90.at(line.id, k)) ?? 0;
+    const a = line.stations[i], b = line.stations[i + 1], L0 = b.s - a.s;
+    const k0 = line.id.startsWith('thsr-') ? .61 : line.system.includes('捷運') ? 1 : .73;
+    const r = Math.ceil(Math.max(a.duration || L0 / 13, 2 * Math.sqrt(L0 / k0) + 2));
+    const A = off(i), L = L0 + off(i + 1), M = L - A, k = Math.max(k0, 4 * M / (r * r)), d = (r - Math.sqrt(Math.max(0, r * r - 4 * M / k))) / 2, o = M / (r - d);
+    const s = h => { const p = Math.min(h, r - h), g = Math.max(0, Math.min(1, p / d)), v = p < d ? o * d * g * g / 2 : o * (p - d / 2); return A + (h > r / 2 ? M - v : v); };
+    const t = x => { if (x <= A) return 0; if (x >= L) return r; let lo = 0, hi = r; for (let n = 0; n < 40; n++) { const m = (lo + hi) / 2; s(m) < x ? lo = m : hi = m; } return (lo + hi) / 2; };
+    return { L, r, s, t, A, off };
+  }
+
+  // 北捷在表定發車前保留完整關門時段；沒有發車秒的即時車等實際移動再放行。
+  function metroFollow(w, rec, f, m0) {
+    const core = w.core90, line = core.line, st = line.stations, N = st.length;
+    // 地圖追時、月台停留要保留播報。手動跳轉與大幅重定位仍用 core.t 標記跳播。
+    const sync = value => {
+      if (value === core.t) return;
+      if (core.sync21) core.sync21(value);
+      else core.t = value;
+    };
+    const TM = () => w.tm90 || { st: -4, hold: 4 };
+    const C = []; for (let i = 0; i < N - 1; i++) C.push(clockOf(w, line, i));
+    const dwellOf = leg => (w.line90 && w.line90.dwell ? w.line90.dwell(leg) : TM().hold - TM().st);
+    const switchT = leg => C[leg].r + dwellOf(leg) + TM().st; // core.t 到這裡試乘引擎就換下一段（與 live94 同一個觸發點）
+    rec.drift = []; rec.hard = 0; rec.terminal = null;
+    let m = m0, mAt = performance.now(), lastSec = -1, badSince = 0, fading = false, holdT = null, pending = null;
+    // 地圖的位置 → 試乘的目標（段、段內時間、絕對里程）
+    const target = m => {
+      if (m.atStation) { const j = m.frac > 0.5 ? m.k + 1 : m.k; return { station: j, S: st[j].s + C[Math.min(j, N - 2)].off(j) }; }
+      const c = C[m.k], x = c.A + m.frac * (c.L - c.A);
+      return { leg: m.k, t: c.t(x), S: st[m.k].s + x };
+    };
+    const rideNow = () => { const leg = core.leg, c = C[leg], t = core.t; return { leg, t, S: st[leg].s + c.s(Math.max(0, Math.min(c.r, t))) }; };
+    function lagSec(g, rn) {
+      if (g.station != null) {
+        const j = g.station;
+        if (rn.leg === j - 1) return rn.t >= C[j - 1].r ? 0 : rn.t - C[j - 1].r;
+        if (rn.leg === j) return rn.t <= 0 ? 0 : rn.t;
+        return rn.leg < j - 1 ? -1e3 : 1e3;
+      }
+      if (rn.leg === g.leg) return (rn.t < 0 && g.t <= 0.5) ? 0 : rn.t - g.t;
+      if (rn.leg === g.leg - 1) return -(Math.max(0, C[rn.leg].r - rn.t) + (g.t - TM().st)); // 試乘落後一段：還要跑完上一段＋本段發車到目標
+      if (rn.leg === g.leg + 1) return (C[g.leg].r - g.t) + (rn.t - TM().st);               // 試乘超前一段
+      return rn.leg < g.leg ? -1e3 : 1e3;
+    }
+    // 行程按表定終點秒暫停時，車包最後一幀可能還在煞車。只收齊末站最後兩秒的減速尾端。
+    rec.finishMetro = () => {
+      const c = C[core.leg];
+      if (!core.changing && core.leg + 1 === m.termIdx && core.t >= c.r - 2 && core.t < c.r) sync(c.r);
+    };
+    const platformTime = () => m.secondsLeft != null ? Math.max(TM().st, -m.secondsLeft) : TM().st - 0.5;
+    function snap(g) {
+      const leg = g.station != null ? Math.min(g.station, N - 2) : g.leg;
+      const t = g.station != null ? (g.station > N - 2 ? C[N - 2].r + 0.5 : platformTime()) : g.t;
+      holdT = null;
+      if (leg === core.leg) { core.t = t; return Promise.resolve('same'); }
+      if (leg === core.leg + 1 && w.prep90) {
+        const from = core.leg; pending = { leg, t };
+        return w.prep90(leg).then(() => new Promise(ok => {
+          if (core.leg === from && !core.changing) core.t = switchT(from) + 0.05;
+          const k = () => { if (!rec.live && !rec.warmOk) return ok('gone'); if (core.leg === leg && !core.changing) { core.t = pending.t; pending = null; ok('next'); } else w.requestAnimationFrame(k); };
+          w.requestAnimationFrame(k);
+        })).catch(() => { pending = null; try { w.ride.jump90(leg, t); } catch (e) { core.t = t; } return 'jump'; });
+      }
+      rec.jumps = (rec.jumps || 0) + 1;
+      try { w.ride.jump90(leg, t); } catch (e) { core.t = t; }
+      return Promise.resolve('jump');
+    }
+    rec.seekTo = async () => {
+      await rec.waitFor(() => !pending && !fading);
+      f=rec.hit;
+      const x=map2ride(f,rec.mapSec());
+      if (!x || x.dir!==m0.dir) throw Error('找不到指定站間');
+      m=x; mAt=performance.now();
+      badSince=0; holdT=null;
+      const g=target(m);
+      const leg=g.station==null?g.leg:Math.min(g.station,(m.termIdx??N-1)-1);
+      const t=g.station==null?g.t:g.station===leg?platformTime():C[leg].r+.5;
+      await rec.jump(leg,t);
+      retitle();
+    };
+    rec.snap0 = {before:Math.round(rideNow().S-target(m).S)};
+    rec.snapDone = (rec.paused ? rec.seekTo() : snap(target(m))).then(how => {
+      rec.snap0.how = how || 'paused';
+      rec.snap0.after = Math.round(rideNow().S-target(m).S);
+    });
+    const poll = setInterval(() => { if (!rec.live) return clearInterval(poll); if (rec.seeking || rec.paused) return; const x = map2ride(f, rec.mapSec()); if (x) { m = x; mAt = performance.now(); } else if (!rec.terminal) rec.terminal = 'lost'; }, 100);
+    let last = performance.now();
+    const frame = () => {
+      if (!rec.live) return;
+      const now = performance.now(); // 用地圖這一頁的時鐘（試乘框 rAF 的時間戳是另一個起點）
+      w.requestAnimationFrame(frame);
+      const dt = Math.min(0.1, (now - last) / 1000); last = now;
+      if (rec.seeking || rec.paused || core.changing || !w.ride || !w.ride.state || fading || pending) return;
+      // 地圖這班車到終點（區間車的終點或最後一站）：試乘到站就停住，不再往前開
+      const endIdx = m.termIdx != null ? m.termIdx : N - 1;
+      const g = target(m), rn = rideNow();
+      const e = lagSec(g, rn), dM = rn.S - g.S;
+      let mode = 'run', rate = 0;
+      if (rn.leg >= endIdx - 1 && rn.t >= C[rn.leg].r) { mode = 'end'; sync(Math.min(core.t, switchT(rn.leg) - 0.3)); }
+      else if (Math.abs(e) > SYNC.hardSec || Math.abs(dM) > SYNC.hardM) {
+        mode = 'far'; if (!badSince) badSince = now;
+        if (now - badSince > SYNC.hardHoldMs) { badSince = 0; hardSync(); }
+      } else {
+        badSince = 0;
+        if (g.station != null) {
+          // 車包換段後先關門才起步。按本班當下的秒數放行，暫停、切倍率與跨午夜都不吃掉關門時間。
+          const left = m.secondsLeft == null ? Infinity : daySec(m.nextSec - rec.mapSec(now) + 43200) - 43200;
+          const closing = g.station < endIdx && left <= -TM().st;
+          if (rn.leg === g.station - 1 && rn.t >= C[rn.leg].r) {
+            mode = closing ? 'depart' : 'hold';
+            if (closing && rn.t >= C[rn.leg].r + 5) sync(switchT(rn.leg));
+            else sync(Math.min(core.t, switchT(rn.leg) - 1));
+          } else if (rn.leg === g.station && rn.t <= 0) {
+            if (closing) { mode = 'depart'; holdT = null; }
+            else { mode = 'hold'; holdT ??= platformTime(); sync(Math.min(core.t, holdT)); }
+          } else if (rn.leg === g.station - 1) { mode = 'catch'; rate = Math.max(-SYNC.maxRate, Math.min(SYNC.maxRate, -e / SYNC.tau)); }
+        } else {
+          holdT = null;
+          // 地圖已開車、試乘還在上一站停靠：讓試乘引擎自己換段發車（不跳）
+          if (rn.leg === g.leg - 1 && rn.t >= C[rn.leg].r) { mode = 'depart';
+            // 地圖已經發車時，讓剛停妥的車先完成開門和站名播報，保留關門段的時間。
+            if (rn.t >= C[rn.leg].r + 5 && core.t < switchT(rn.leg)) core.t = switchT(rn.leg);
+          }
+          else if (rn.t > 0 && rn.t < C[rn.leg].r) { mode = 'trim'; rate = Math.max(-SYNC.maxRate, Math.min(SYNC.maxRate, -e / SYNC.tau)); }
+        }
+        if (g.station != null && rn.leg === g.station && rn.t > 0 && rn.t < C[rn.leg].r) { mode = 'trim'; rate = -SYNC.maxRate; } // 試乘先開走了：放慢等地圖
+        if (rate) sync(core.t + rate * dt * rec.rate); // 速度修正：試乘這一格多走（或少走）rate 倍的時間
+      }
+      const sec = Math.floor((now - rec.real0x) / 1000);
+      if (sec !== lastSec) { lastSec = sec;
+        rec.drift.push({ t: sec, mapLeg: g.leg ?? null, mapSt: g.station ?? null, frac: +m.frac.toFixed(3), rideLeg: rn.leg, rideT: +rn.t.toFixed(1), dM: Math.round(dM), eS: +e.toFixed(2), rate: +rate.toFixed(3), mode, age: Math.round(now - mAt) });
+        if (rec.drift.length > 900) rec.drift.shift();
+        retitle();
+      }
+    };
+    rec.real0x = performance.now();
+    async function hardSync() {
+      rec.hard++;
+      const g0 = target(m), leg0 = g0.station != null ? Math.min(g0.station, N - 2) : g0.leg;
+      if (leg0 === core.leg || leg0 === core.leg + 1) { fading = true; rec.soft = (rec.soft || 0) + 1; try { await snap(g0); } catch (e) {} fading = false; return; } // EN3：不淡出
+      fading = true;
+      const o = document.getElementById('en1Ride'); o && o.classList.remove('show');
+      await new Promise(r => setTimeout(r, 650));
+      if (!rec.live) return;
+      if (!rec.seeking) try { await snap(target(m)); } catch (e) {}
+      await new Promise(r => setTimeout(r, 400));
+      o && rec.live && o.classList.add('show'); fading = false;
+    }
+    // 試乘頁的標題寫地圖那班車的終點（區間車不寫成整條線的終點）
+    const retitle = () => {
+      try { const d = w.document, el = d.getElementById('l90title'); if (!el) return;
+        const want = `${line.line} 往 ${m.term || st.at(-1).name}`; if (el.textContent !== want) el.textContent = want; } catch (e) {}
+    };
+    w.requestAnimationFrame(frame);
+  }
+
+  function target() {
+    if (typeof state === 'undefined' || !state.ready) return null;
+    const tr = state.followTrain;
+    if (tr) return systems?.handles(tr) ? systems.scheduled(tr, {clockOf, SYNC}) : null;
+    return state.freqFollow ? metroTarget(state.freqFollow) : null;
+  }
+  const rideState = { backAt:null };
+  const css = document.createElement('style');
+  css.textContent = `
+  .en1-board{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;margin-top:8px;border-radius:var(--r-pill,999px);
+    border:2px solid var(--red,#c8372d);background:var(--red,#c8372d);color:var(--paper,#fffdf6);font:inherit;font-weight:800;font-size:calc(14px * var(--uis,1));cursor:pointer;letter-spacing:.04em}
+  .en1-board:hover{filter:brightness(1.06)}.en1-board[hidden]{display:none!important}
+  .en1-board svg{width:16px;height:16px;flex:none}
+  .follow-panel.fp-min .en1-board{display:none!important}
+  #en1Ride{position:fixed;inset:0;z-index:2147480000;pointer-events:none}
+  #en1Ride.on{pointer-events:auto}
+  #en1Ride:not(.on):not(.off):not(.pre){visibility:hidden;transform:translateX(-110%)}
+  #en1Ride .shade{position:absolute;inset:0;background:#0d1b28;opacity:0}
+  #en1Ride.dim .shade{opacity:1}
+  #en1Ride iframe{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;pointer-events:none;background:#0d1b28;
+    clip-path:inset(var(--en1-box,0px 0px 0px 0px round 0px));transition:opacity .36s ease,clip-path .36s cubic-bezier(.3,0,.2,1)}
+  #en1Ride.show iframe{opacity:1;pointer-events:auto;clip-path:inset(0px 0px 0px 0px round 0px)}
+  #en1Ride.off iframe{transition-duration:.28s}
+  #en1Ride .veil{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);min-width:min(320px,86vw);padding:16px 22px;border-radius:16px;
+    background:var(--paper,#fffdf6);color:var(--ink,#14293b);box-shadow:0 10px 30px rgba(0,0,0,.25);text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}
+  #en1Ride.relocating .veil{opacity:1;pointer-events:auto}
+  #en1Ride.relocating .veil{z-index:4;transition-duration:.15s}
+  #en1Ride.relocating iframe{opacity:0;pointer-events:none;transition-duration:.18s}
+  #en1Ride.relocating .shade{opacity:1;transition:none}
+  @media(prefers-reduced-motion:reduce){#en1Ride iframe{transition:opacity .2s linear}#en1Ride .veil{transition:none}}
+  #en1Ride .veil .lbl{font-size:12px;letter-spacing:.2em;color:var(--muted,#6b7b88);font-weight:700}
+  #en1Ride .veil b{display:block;font-size:19px;margin:4px 0 8px}
+  #en1Ride .veil .bar{height:4px;border-radius:4px;background:var(--line,#d6e0e7);overflow:hidden}
+  #en1Ride .veil .bar i{display:block;height:100%;width:30%;background:var(--red,#c8372d);animation:en1bar 1.1s ease-in-out infinite}
+  @keyframes en1bar{0%{transform:translateX(-100%)}100%{transform:translateX(340%)}}
+  #en1Pill{position:absolute;left:var(--en1-x,50%);top:max(var(--en1-y,14px),calc(env(safe-area-inset-top,0px) + 8px));transform:translateX(-50%);display:flex;align-items:center;gap:10px;width:max-content;max-width:min(440px,calc(100vw - 24px));
+    box-sizing:border-box;padding:4px 5px 4px 16px;border-radius:26px;border:1px solid var(--line,#d6e0e7);background:var(--paper,#fffdf6);color:var(--ink,#14293b);
+    box-shadow:0 4px 14px rgba(0,0,0,.18);font:700 14px/1.3 system-ui,"PingFang TC",sans-serif;opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s}
+  #en1Ride.on:not(.show):not(.relocating) #en1Pill{opacity:1;visibility:visible;pointer-events:auto}
+  #en1Pill i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--red,#c8372d);animation:en1dot 1s ease-in-out infinite alternate}
+  @keyframes en1dot{to{opacity:.25}}
+  #en1Pill small{display:block;margin-top:1px;color:var(--muted,#6b7b88);font-weight:500;font-size:11px;letter-spacing:0}
+  #en1Pill button{flex:none;min-height:44px;padding:0 16px;border:0;border-left:1px solid var(--line,#d6e0e7);background:transparent;color:var(--red,#c8372d);font:inherit;cursor:pointer}
+  body.en1-fly #overlay,body.en1-fly .maplibregl-control-container,body:is(.en1-fly,.en1-wait) :is(#viewDock,#tabbar,#mapActions>*),
+  body:is(.en1-fly,.en1-wait) .stage>:not(#map):not(#overlay):not(#skyTint):not(#veil):not(#toasts):not(#mapActions){opacity:0!important;pointer-events:none!important;transition:opacity .25s!important}
+  #en1Ride #rxTools{transition:opacity .3s,visibility .3s}#en1Ride:not(.show) #rxTools{opacity:0}
+  @media(prefers-reduced-motion:reduce){#en1Pill i{animation:none}}
+  #en1Back{position:absolute;left:50%;top:10px;min-height:44px;padding:0 16px 0 12px;border-radius:999px;
+    border:2px solid var(--paper,#fffdf6);background:rgba(13,27,40,.82);color:#fff;font:700 15px/1 system-ui,"PingFang TC",sans-serif;display:flex;align-items:center;gap:6px;cursor:pointer;opacity:0;transition:opacity .3s}
+  #en1Ride.show #en1Back{opacity:1}#en1Ride:not(.show) #en1Back{pointer-events:none}
+  #rideNote{display:block;margin-top:10px}
+  #en1Ride .veil button{margin-top:10px;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line,#d6e0e7);background:transparent;color:inherit;font:inherit;font-size:13px;cursor:pointer}
+  `;
+  document.head.appendChild(css);
+
+  const warning = '模擬畫面，載入沿線風景會使用行動數據。';
+  const failure = '暫時無法載入列車視角，請稍後再試。';
+  const locating = '正在更新列車位置';
+  const L10N = { en: { [locating]:'Updating train position', [warning]:'Simulated view. Loading scenery uses data.', [failure]:'Train view could not load. Please try again later.', '列車視角': 'Train view', '列車視角：換成這班車的車窗視角': 'Train view: switch to the window view of this train', '回地圖': 'Back to map', '正在進入列車視角': 'Opening train view', '取消': 'Cancel' },
+    ja: { [locating]:'列車の位置を更新中', [warning]:'風景はイメージです。読み込みには通信量がかかります。', [failure]:'列車視点を読み込めません。しばらくしてからもう一度お試しください。', '列車視角': '列車視点', '列車視角：換成這班車的車窗視角': '列車視点：この列車の車窓に切り替え', '回地圖': '地図に戻る', '正在進入列車視角': '列車視点を準備中', '取消': 'キャンセル' },
+    ko: { [locating]:'열차 위치 업데이트 중', [warning]:'시뮬레이션 화면입니다. 풍경을 불러올 때 데이터가 사용됩니다.', [failure]:'열차 시점을 불러올 수 없습니다. 잠시 후 다시 시도하세요.', '列車視角': '열차 시점', '列車視角：換成這班車的車窗視角': '열차 시점: 이 열차의 창밖 풍경으로 전환', '回地圖': '지도로 돌아가기', '正在進入列車視角': '열차 시점 여는 중', '取消': '취소' } };
+  const T = s => { try { const lg = typeof I18N_LANG !== 'undefined' ? I18N_LANG : 'zh-TW'; if (lg === 'zh-TW') return s; const m = typeof I18N_MESSAGES !== 'undefined' && I18N_MESSAGES[lg] && I18N_MESSAGES[lg][s]; return typeof m === 'string' ? m : (L10N[lg] && L10N[lg][s]) || (lg === 'ko' && L10N.en[s]) || s; } catch (e) { return s; } };
+  // 搭乘時會隱藏選線視窗，錄音與圖資出處另列在地圖既有的資料來源清單。
+  const landscape = document.getElementById('landscapeDataCredit');
+  if (landscape) {
+    const item = document.createElement('li');
+    const label = document.createElement('span'), credit = document.createElement('a');
+    const links = { en:'Recordings, data and licenses', ja:'録音・データの出典とライセンス', ko:'녹음 및 자료 출처와 라이선스' };
+    label.className = 'd';
+    credit.href = './ride/credits.txt';
+    credit.target = '_blank';
+    credit.rel = 'noopener noreferrer';
+    const translate = () => {
+      label.textContent = T('列車視角');
+      credit.textContent = links[I18N_LANG] || '錄音、圖資來源與授權';
+    };
+    translate();
+    item.append(label, credit);
+    landscape.after(item);
+    new MutationObserver(translate).observe(document.documentElement, { attributes:true, attributeFilter:['lang'] });
+  }
+  const ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5h10a1.5 1.5 0 0 1 1.5 1.5v6.5A2.5 2.5 0 0 1 12 13H4a2.5 2.5 0 0 1-2.5-2.5V4A1.5 1.5 0 0 1 3 2.5Zm.5 2v3.5h9V4.5Zm1 6.2a.9.9 0 1 0 0 .01Zm7 0a.9.9 0 1 0 0 .01ZM4 14.5l1.2-1.5M12 14.5l-1.2-1.5" fill="currentColor" stroke="currentColor" stroke-width=".8"/></svg>';
+  function mkBtn(id) {
+    const b = document.createElement('button'); b.type = 'button'; b.id = id; b.className = 'en1-board'; b.hidden = true;
+    b.innerHTML = ICON + '<span></span>'; relabel(b);
+    const stop = e => e.stopPropagation();
+    b.addEventListener('pointerdown', stop); b.addEventListener('touchstart', stop, { passive: true });
+    b.addEventListener('click', async e => { e.stopPropagation(); e.preventDefault(); unlockAudio(); if (closing) await closing; const t = target(); if (t) board(t, 'button'); });
+    return b;
+  }
+  function relabel(b) { const sp = b.querySelector('span'), w = T('列車視角'), a = T('列車視角：換成這班車的車窗視角'); if (sp.textContent !== w) sp.textContent = w; if (b.getAttribute('aria-label') !== a) b.setAttribute('aria-label', a); }
+
+  const base = document.currentScript?.src || location.href;
+  let flightAsked = false;
+  function needFlight() {
+    if (flightAsked) return;
+    flightAsked = true;
+    const s = document.createElement('script'); s.src = new URL('./flight.js', base).href; s.fetchPriority = 'high'; // 不排在圖磚後面
+    document.head.append(s);
+  }
+  let btnC, btnF, btnS;
+  function sleighButton(fp) {
+    const card=fp.querySelector('[data-sleigh-card]');
+    if (!card) return;
+    if (!btnS?.isConnected) {
+      btnS=mkBtn('sleighRide');
+      btnS.querySelector('svg').remove();
+      card.insertBefore(btnS,card.querySelector('[data-sl-note]'));
+    }
+    const text = ({en:'Santa’s view', ja:'サンタの視点', ko:'산타 시점'})[document.documentElement.lang] || '聖誕老人視角';
+    if (btnS.getAttribute('aria-label')!==text) {
+      btnS.querySelector('span').textContent = text;
+      btnS.setAttribute('aria-label',text);
+    }
+    const hide = riding || !window.S21Rail.map(state.followTrain);
+    if (btnS.hidden !== hide) btnS.hidden=hide;
+  }
+  function placeButtons() {
+    if (typeof state === 'undefined' || !state.ready) return;
+    needFlight();
+    const fp = document.getElementById('followPanel');
+    if (fp && !fp.hidden && state.followTrain && systems?.handles(state.followTrain)) {
+      if (state.followTrain.xmasSleigh) {
+        if (btnF && !btnF.hidden) btnF.hidden=true;
+        sleighButton(fp);
+        return;
+      }
+      if (!btnF?.isConnected) {
+        btnF = mkBtn('en1BoardF');
+        const after = fp.querySelector('.fp-next');
+        if (after) after.after(btnF);
+        else fp.appendChild(btnF);
+      }
+      const hide = riding || !(state.followTrain.sys === 'thsr_sched' ? window.S21HSR : window.S21Rail).map(state.followTrain);
+      if (btnF.hidden !== hide) btnF.hidden = hide;
+      relabel(btnF);
+    } else if (btnF && !btnF.hidden) btnF.hidden = true;
+    const fc = document.getElementById('freqCard');
+    if (!fc || fc.hidden || !state.ready) return;
+    if (state.followTrain || !state.freqFollow) { if (btnC) btnC.hidden = true; return; }
+    if (!btnC?.isConnected) {
+      btnC = mkBtn('en1BoardC');
+      const after = fc.querySelector('.fc-next');
+      if (after) after.after(btnC);
+      else fc.appendChild(btnC);
+    }
+    btnC.hidden = riding || !target();
+    relabel(btnC);
+  }
+  setInterval(placeButtons, 250);
+
+  // ── 地圖暫停：坐車時主地圖 tick 直接 return（比照車庫打開時的做法），回地圖再 armTick
+  let riding = false, blending = false; // 溶接那一下兩層都看得到，地圖不能先停
+  const origTick = window.tick;
+  window.tick = function (now) { if (riding && !blending) return; return origTick(now); };
+
+  let ov = null, ifr = null, cur = null;
+  //   所以在地圖頁的真實點擊裡先建一個 AudioContext 並 resume，試乘框裡 new AudioContext() 一律拿到這一個（已解鎖），
+  //   試乘頁接到喇叭的節點實際接到這一趟的 bus；回地圖時 bus 斷開＋暫停，聲音立刻停。
+  const AC = window.AudioContext || window.webkitAudioContext;
+  let actx = null, realDest = null, sink = null, idleT = 0;
+  // 故事沿用地圖上的朗讀偏好，進站提示音與播報跟它同步。音樂沿用播放器的淡入、壓低與儲存。
+  const trainVolumeKey = 'trainmap-ride-train-volume';
+  const arrivalVolumeKey = 'trainmap-ride-announcement-volume';
+  const deviceVolume = document.body.classList.contains('music-volume-unavailable');
+  function readLevel(key) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (/^(?:100|[0-9]{1,2})$/.test(raw)) return Number(raw) / 100;
+    } catch {}
+    return 1;
+  }
+  let trainVolume = readLevel(trainVolumeKey), arrivalVolume = readLevel(arrivalVolumeKey);
+  function mixLevel(key) {
+    if (key === 'train') return trainVolume;
+    if (key === 'voice' && deviceVolume) return arrivalVolume;
+    if (key === 'voice') return window.RailStoriesUI?.ride?.settings().volume ?? 1;
+    if (key === 'music') return Number(document.getElementById('musicVol')?.value ?? 50) / 100;
+  }
+  function syncRideSound(f, immediate = false) {
+    if (!f?.__bus) return;
+    for (const [key, node] of [['voice', f.__voice], ['train', f.__train]]) {
+      const gain = node.gain, value = mixLevel(key);
+      if (!immediate && node.mixLevel === value) continue;
+      node.mixLevel = value;
+      const now = actx.currentTime;
+      const from = gain.value;
+      gain.cancelScheduledValues(now);
+      gain.setValueAtTime(immediate ? value : from, now);
+      if (!immediate) gain.linearRampToValueAtTime(value, now + 0.018);
+    }
+  }
+  function notifyMix() {
+    syncRideSound(ifr);
+    window.dispatchEvent(new CustomEvent('ride-mix-change'));
+  }
+  window.RideMix = {
+    get: mixLevel,
+    set(key, level) {
+      if (!Number.isFinite(level)) return;
+      const pct = Math.round(Math.max(0, Math.min(1, level)) * 100);
+      if (key === 'voice' && deviceVolume) {
+        arrivalVolume = pct / 100;
+        try { localStorage.setItem(arrivalVolumeKey, String(pct)); } catch {}
+        notifyMix();
+      } else if (key === 'voice') {
+        window.RailStoriesUI?.ride?.setVolume(pct / 100);
+      } else if (key === 'music') {
+        const music = document.getElementById('musicVol');
+        if (!music || music.disabled) return;
+        music.value = String(pct);
+        music.dispatchEvent(new Event('input', {bubbles:true}));
+      } else if (key === 'train') {
+        trainVolume = pct / 100;
+        try { localStorage.setItem(trainVolumeKey, String(pct)); } catch {}
+        notifyMix();
+      }
+    }
+  };
+  window.addEventListener('rail-story-volume', notifyMix);
+  document.getElementById('musicVol')?.addEventListener('input', notifyMix);
+
+  let running = () => actx.state === 'running';
+  function makeAudio() {
+    if (actx || !AC) return;
+    actx = new AC(); realDest = actx.destination;
+    sink = actx.createGain(); // 沒在坐車時試乘頁新接的聲音都接到這個沒接喇叭的節點
+    Object.defineProperty(actx, 'destination', { configurable: true, get: () => (ifr || pre?.f || warm?.f)?.__train || sink });
+    actx.close = () => Promise.resolve(); // 試乘頁的探測會 close；共用的這個不能被關
+    // 預載時還沒有點擊，喇叭一定沒放行。先讓車窗以為可以出聲，它才會照「預設有聲」把聲音接好，按下入口那一刻才真的響。
+    let proto = AC.prototype, real = null;
+    while (proto && !(real = Object.getOwnPropertyDescriptor(proto, 'state'))) proto = Object.getPrototypeOf(proto);
+    if (!real) return;
+    running = () => real.get.call(actx) === 'running';
+    Object.defineProperty(actx, 'state', { configurable: true, get: () => cur ? real.get.call(actx) : 'running' });
+  }
+  function unlockAudio(e) {
+    if (!AC || (e && !e.isTrusted)) return;
+    try {
+      makeAudio();
+      if (!running()) actx.resume().catch(() => {});
+      clearTimeout(idleT); idleT = setTimeout(() => { if (!cur && running()) actx.suspend().catch(() => {}); }, 4000);
+    } catch (err) {}
+  }
+  function shareAudio(f) {
+    let w; try { w = f.contentWindow; } catch (e) { return; }
+    if (!actx || !w || w.__en3audio) return; w.__en3audio = 1;
+    if (!f.__bus) {
+      f.__bus = actx.createGain();
+      f.__busOn = false;
+      f.__voice = actx.createGain();
+      f.__train = actx.createGain();
+      f.__voice.connect(f.__bus);
+      f.__train.connect(f.__bus);
+      syncRideSound(f, true);
+    }
+    w.rideVoiceDestination = f.__voice;
+    const give = function () { return actx; };
+    try { give.prototype = w.AudioContext && w.AudioContext.prototype; } catch (e) {}
+    w.AudioContext = give; w.webkitAudioContext = give;
+  }
+  function audioOn(f) { if (!actx || !f) return; clearTimeout(idleT); try { if (f.__bus && !f.__busOn) { syncRideSound(f, true); f.__bus.connect(realDest); } f.__busOn = true; } catch (e) {} if (!running()) actx.resume().catch(() => {}); }
+  function audioOff(f) { if (!actx || !f) return; try { if (f.__bus) f.__bus.disconnect(); f.__busOn = false; } catch (e) {} if (!cur) actx.suspend().catch(() => {}); }
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && riding && cur?.live && ifr?.__busOn && !ifr.inert) audioOn(ifr);
+  });
+  const WARM_MS = 120000;
+  let warm = null; // { f, key, at, timer }
+  function dropWarm() { if (!warm) return; const f = warm.f; clearTimeout(warm.timer); warm = null; audioOff(f); try { f.__bus && f.__bus.disconnect(); } catch (e) {} try { f.src = 'about:blank'; } catch (e) {} f.remove(); rest(); }
+
+  // ── 預載：跟車穩定後先把車窗備好藏著，按下去只剩對位與溶接。同時最多一個，換車或停止跟車就丟掉。
+  let pre = null, seating = null, missing = 0; // pre：{ f, key, t, at }；seating：背景對位中的 promise
+  const skip = new Map(); // 載入失敗的班次隔一陣子再試
+  const rest = () => { if (ov && !cur && !closing) ov.className = pre || warm ? 'pre' : ''; };
+  function removeFrame(f) { audioOff(f); try { f.src = 'about:blank'; } catch (e) {} f.remove(); }
+  function dropPre() { if (!pre) return; const f = pre.f; pre = null; removeFrame(f); rest(); }
+  // 省流量、行動網路、記憶體小的裝置與手機不在背景載車窗，按下才載。
+  function roomy() {
+    const c = navigator.connection;
+    if (c && (c.saveData || c.type === 'cellular' || /(^|-)[23]g$/.test(c.effectiveType || ''))) return false;
+    return !(navigator.deviceMemory < 4) && !matchMedia('(pointer: coarse)').matches;
+  }
+  let calm = { sig:'', at:0 };
+  function steady(key) {
+    const m = M?.raw, now = performance.now(), land = window.railIslandLandscapeWeb;
+    if (!m || document.hidden || state.ambient || state._transition || now - (state._interactAt || 0) < 1200) { calm.at = now; return false; }
+    const sig = [key, m.getZoom().toFixed(2), m.getPitch().toFixed(0)].join();
+    if (sig !== calm.sig) { calm = { sig, at:now }; return false; }
+    // 地景圖磚還在排的時候先讓它載，一直排不完（有圖磚載不到）就不等了。
+    const busy = land?.active && (!land.revealed || land.api?.()?.pending?.() > 0);
+    return now - calm.at > (busy ? 9000 : 1500);
+  }
+  function makeFrame(t) {
+    const f = document.createElement('iframe'); f.title = T('列車視角'); f.allow = 'autoplay; fullscreen';
+    ensureOverlay().insertBefore(f, ov.querySelector('.veil'));
+    let src = t.url; try { const ps = window.RideBridge?.params?.(); if (ps) src += '&' + ps; } catch (e) {}
+    f.addEventListener('load', () => {
+      const d = f.contentDocument; // 連不上時瀏覽器換成跨來源的錯誤頁，讀不到內容
+      if (!d || (d.URL !== 'about:blank' && d.contentType === 'text/plain')) f.loadError = '試乘頁載入失敗';
+    });
+    f.src = src;
+    hookFrame(f);
+    return f;
+  }
+  // 瀏覽器的錯誤頁是跨來源的，連讀屬性都會丟例外，一樣算載入失敗。
+  const broken = f => { try { return f.loadError || (f.contentWindow.rideFailed ? '試乘頁回報失敗' : ''); } catch (e) { return '試乘頁載入失敗'; } };
+  async function preload(t, f) {
+    try { makeAudio(); } catch (e) {}
+    const job = pre = { key:t.key, t, f:f || makeFrame(t), at:performance.now() };
+    job.f.inert = true; rest();
+    const w = () => job.f.contentWindow;
+    for (;;) {
+      if (pre !== job) return; // 按下去由 enterRide 接手，或換了車
+      let ok = false; try { ok = t.ready(w()); } catch (e) {}
+      if (ok) break;
+      if (broken(job.f) || t.failure || performance.now() - job.at > 45000) {
+        skip.set(t.key, performance.now() + 60000); dropPre(); return;
+      }
+      await sleep(100);
+    }
+    try { w().core90.play(false); } catch (e) {}
+    if (!cur) actx?.suspend().catch(() => {});
+    pre = null;
+    warm = { f:job.f, key:job.key, at:performance.now(), timer:null, leg:null };
+  }
+  // 跨站時借上車那一套對位流程先走一遍，留在月台外等的車窗才不會停在好幾站以前。
+  function seatWarm(t) {
+    const box = warm, rec = { key:t.key, label:t.label, warm:true, live:true, real0:performance.now() };
+    return seating = (async () => {
+      try {
+        const w = box.f.contentWindow;
+        prepareTransport(rec, t);
+        w.core90.play(true); // 換到下一站間要在播放中才會推進，對好就停
+        t.onReady(w, rec);
+        const ok = await Promise.race([rec.snapDone.then(() => !rec.onReadyErr), sleep(12000)]);
+        if (ok) box.leg = t.m.k; else box.bad = (box.bad || 0) + 1;
+      } catch (e) { box.bad = (box.bad || 0) + 1; }
+      rec.live = false;
+      try { box.f.contentWindow.core90.play(false); } catch (e) {}
+      box.at = performance.now();
+      seating = null;
+    })();
+  }
+  function tend() {
+    if (cur || riding || closing || seating || typeof state === 'undefined' || !state.ready) return;
+    if (!state.followTrain && !state.freqFollow) { dropPre(); dropWarm(); return; }
+    const able = roomy();
+    if (!able && !warm && !pre) return;
+    const t = target();
+    if (t) missing = 0; else if (!missing) missing = performance.now();
+    if (!t && performance.now() - missing < 8000) return; // 即時資料偶爾斷一下，不急著丟掉
+    if (pre && pre.key !== t?.key) dropPre();
+    if (warm && warm.key !== t?.key) dropWarm();
+    if (!t || !able || pre || document.hidden || !state.playing) return;
+    if (!warm) { if (!(skip.get(t.key) > performance.now()) && steady(t.key)) preload(t); return; }
+    if (warm.bad > 2) { skip.set(t.key, performance.now() + 60000); dropWarm(); return; }
+    // 同一站間隔一陣子也對一次，沿線的樓房與樹才是車子現在這一段的。
+    if (warm.leg !== t.m.k || performance.now() - warm.at > 20000)
+      (window.requestIdleCallback || setTimeout)(() => { if (!cur && !seating && warm?.key === t.key) { const now = target(); if (now?.key === warm.key) seatWarm(now); } }, { timeout:1500 });
+  }
+  setInterval(tend, 700);
+
+  function ensureOverlay() {
+    if (ov) return ov;
+    ov = document.createElement('div'); ov.id = 'en1Ride';
+    ov.innerHTML = '<div class="shade"></div><div class="veil" role="status"><div class="lbl" id="en1Lbl0"></div><b id="en1Lbl"></b><div class="bar"><i></i></div><small id="rideNote"></small></div>' +
+      '<div id="en1Pill" role="status"><i></i><span><span id="en1PillText"></span><small></small></span><button type="button" id="en1Cancel"></button></div>' +
+      '<button id="en1Back" type="button"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span></button>';
+    document.body.appendChild(ov);
+    ov.querySelector('#en1Back').onclick = () => exitRide('button');
+    ov.querySelector('#en1Cancel').onclick = () => exitRide('cancel');
+    return ov;
+  }
+  function localize() {
+    ov.querySelector('#en1PillText').textContent = T('正在進入列車視角'); ov.querySelector('#en1Pill small').textContent = T(warning);
+    ov.querySelector('#en1Cancel').textContent = T('取消');
+    ov.querySelector('#en1Back span').textContent = T('回地圖'); ov.querySelector('#en1Back').setAttribute('aria-label', T('回地圖'));
+  }
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const daySec = sec => sec<0 ? (sec%86400+86400)%86400 : sec%86400;
+  const changed = () => window.dispatchEvent(new Event('ridetransportchange'));
+
+  // 捷運班表只存站序與發車秒。到站沿用地圖同一段的行駛秒，跳站不補假停靠。
+  function metroStops({ln,tr}) {
+    const stops=[];
+    for(let j=0;j<tr.length;j+=2){
+      const dep=tr[j+1],run=j && runBetween(ln,tr[j-2],tr[j]);
+      const arr=run ? Math.min(dep,tr[j-1]+run) : dep;
+      stops.push({name:ln.stations[tr[j]].name,arr,dep,stop:true});
+    }
+    return stops;
+  }
+  // 官方即時車可能只有一段觀測，沒有完整行程。只在乘客選擇跳段時才交給
+  // 同線、同向、同終點的班表車；時刻相近不代表同車，介面需明示模擬。
+  function replayFor(hit,m) {
+    const observed=hit.core ? hit.lastRecord : trtcOfficialFollowRecord(hit,Date.now()/1000);
+    const ln=observed?.ln;
+    if (!ln?._tt || ln.id!==m.id) return null;
+    const key=observed.vehicle?.tripKey;
+    let best=null;
+    for(const raw of ln._tt) {
+      const tr=freqThroughTrip(ln,raw);
+      const dir=ln.loop ? klrtBoardRoute(ln,tr,0)?.direction : Math.sign(tr.at(-2)-tr[0]);
+      if (dir!==(m.dir==='a'?1:-1)) continue;
+      const idx=(i,j)=>ln.loop && i===0 ? (j?m.N-1:0) : dir>0?i:m.N-1-i;
+      if(idx(tr.at(-2),1)!==m.termIdx || idx(tr[0],0)>m.q) continue;
+      // 即時車的車包沒有通過站清單，不用不同停站方式的班次替換。
+      let j=2;
+      while(j<tr.length && idx(tr[j],j)<m.q) j+=2;
+      if(j>=tr.length || (m.sys && tr.length/2!==m.termIdx-idx(tr[0],0)+1)) continue;
+      const a=idx(tr[j-2],j-2),b=idx(tr[j],j);
+      const sec=tr[j-1]+(tr[j+1]-tr[j-1])*(m.q-a)/(b-a);
+      const exact=!!key && trtcLocalTripKey(raw)===key;
+      const gap=exact ? -1 : Math.abs(daySec(sec-state.simSec+43200)-43200);
+      if (!best || gap<best.gap) best={ln,tr:raw,gap,sec,exact};
+    }
+    return best;
+  }
+  function prepareTransport(rec,t) {
+    rec.kind=t.kind;
+    rec.train=state.followTrain;
+    rec.hit=t.rideHit || state.freqFollow;
+    rec.sys=rec.train?.sys || t.m.sys || 'mrt';
+    rec.paused=!state.playing;
+    rec.rate=1;
+    rec.next=t.m.next;
+    if (rec.train) {
+      rec.stops=rec.train.stops.map(s=>({name:s.name,arr:s.arrSec,dep:s.depSec,stop:s.stop!==false}));
+    } else {
+      let schedule=rec.hit;
+      if (!schedule.tr) {
+        const match=replayFor(schedule,t.m);
+        if (match) {
+          rec.replayHit=schedule={ln:match.ln,tr:match.tr};
+          rec.approximate=!match.exact;
+          rec.offset=match.sec-state.simSec;
+        }
+      }
+      rec.stops=schedule.tr ? metroStops({ln:schedule.ln,tr:freqThroughTrip(schedule.ln,schedule.tr)}) : [];
+    }
+    rec.start=rec.stops[0]?.arr;
+    rec.end=rec.stops.at(-1)?.arr;
+    rec.mapSec=(now=performance.now())=>rec.sim0==null?state.simSec:
+      daySec(rec.sim0+(rec.paused || rec.seeking?0:(now-rec.real0)/1000*rec.rate));
+    // 乘車時停止繪製地圖，仍要推進同一套股道占用。分段補算，避免跨過連續判定的時間上限。
+    const train=rec.train;
+    const physicalRide=train?.sys==='tra_sched' && !train.xmasSleigh;
+    const held=()=>physicalRide &&
+      !!window.railIslandPhysical?.protectTracks?.active?.has(blockKeyOf(train));
+    rec.trackRate=held()?0:null;
+    rec.traffic=(sec,force=false)=>{
+      if (rec.sim0==null || rec.seeking) return;
+      if (state.mode!=='sched' || !state.trains) {
+        rec.trackRate=null;
+        if (force) state.simSec=sec;
+        return;
+      }
+      let dt=sec-_blockSim;
+      if (dt < -43200) dt+=86400;
+      if (!force && dt>=0 && dt<(rec.trackRate>0 ? .016 : .2)) return;
+      // 背景分頁被凍結時，班表回放從最後安全位置續行。即時車則以恢復時的資料重新定位。
+      if (_blockSim!=null && dt>8) {
+        if (state.clockAtNow) {
+          // 即時乘車回到前景時，與地圖共用補算，不清掉還在等待前車的秒數。
+          alignLiveClock(sec);
+          rec.trackRate=held()?0:null;
+          return;
+        }
+        rec.sim0=daySec(rec.sim0-dt);
+        sec=_blockSim;
+        dt=0;
+      }
+      const prior=physicalRide && blockHoldSec(train), elapsed=dt;
+      if (_blockSim!=null) {
+        while (dt>1) {
+          state.simSec=daySec(_blockSim+1);
+          updateBlockHolds();
+          dt-=1;
+        }
+      }
+      state.simSec=sec;
+      updateBlockHolds();
+      // 站間的前車限速和共用股道都可能增扣時間。只用實際放行量驅動車身。
+      if (physicalRide && elapsed>.001) {
+        const added=blockHoldSec(train)-prior;
+        if (held() || added>.00001) {
+          const pace=1-added/elapsed;
+          // 首幀間隔極短，閉塞二分搜尋留下的微秒誤差不表示已放行。
+          rec.trackRate=elapsed-added<.0001 || pace<.002 ? 0 : Math.min(1,pace);
+        } else rec.trackRate=null;
+      }
+    };
+    rec.seekClock=sec=>{
+      rec.sim0=daySec(sec);
+      setSimSec(rec.sim0);
+      state.rideReplayStops=train ? train.stops : (rec.replayHit || rec.hit).tr;
+      if (state.mode!=='sched') return sec;
+      // 跳段只清除離開那一段的等候，改用目標時刻的前後車重新建立閉塞。
+      restartRideBlocks();
+      if (!physicalRide) return sec;
+      rec.trackRate=held()?0:null;
+      return Math.max(rec.start,sec-blockHoldSec(train));
+    };
+    rec.serviceSec=()=>{
+      let sec=rec.mapSec();
+      if(rec.train) {
+        // 指定跳段走班表時間，不重扣前一段的等候。待避期間只使用已確認的安全時刻。
+        if(physicalRide || state.rideReplayStops!==rec.train.stops) {
+          if (rec.trackRate!=null) sec=state.simSec;
+          sec-=blockRunDelay(rec.train)+blockHoldSec(rec.train);
+        }
+      }
+      else if(rec.replayHit) sec+=rec.offset;
+      else if(rec.hit.tr) sec-=metroShiftSec(rec.hit.ln,rec.hit.tr);
+      // 以本班起訖中點為參考，保留 24:xx 的連續秒數，倒回 23:xx 時同樣成立。
+      return sec+86400*Math.round(((rec.start+rec.end)/2-sec)/86400);
+    };
+    rec.relocate=async jump=>{
+      if (rec!==cur || !riding) return jump();
+      const frame=ifr;
+      ov.querySelector('#en1Lbl0').textContent=T(locating);
+      ov.querySelector('#rideNote').textContent='';
+      ov.classList.add('relocating');
+      audioOff(frame);
+      try {
+        // 切換前等實際淡出完成，背景分頁可能暫停繪製。
+        await new Promise(requestAnimationFrame);
+        await Promise.allSettled(frame.getAnimations().map(a=>a.finished));
+        if (rec!==cur) return;
+        const ok=await Promise.race([jump().then(()=>true),sleep(25000)]);
+        if (!ok) throw Error('列車位置更新逾時');
+        if (rec!==cur) return;
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+      } catch (e) {
+        if (rec===cur) { exitRide('alignment-failed'); showToast(T(failure),{wrap:true}); }
+        throw e;
+      } finally {
+        if (rec===cur) {
+          ov.classList.remove('relocating');
+          if (!rec.paused && !rec.seeking) audioOn(frame);
+        }
+      }
+    };
+    rec.waitFor=async predicate=>{
+      while(rec.live && !predicate()) await new Promise(requestAnimationFrame);
+      if (!rec.live) throw Error('已下車');
+    };
+    rec.jump=async (leg,at)=>{
+      const w=ifr.contentWindow,c=w.core90;
+      await rec.waitFor(()=>!c.changing);
+      c.play(false);
+      c.cut('seek');
+      if (c.leg!==leg) {
+        w.ride.jump90(leg,at);
+        await rec.waitFor(()=>!c.changing && c.leg===leg && !!w.ride?.state);
+      }
+      c.play(false);
+      c.t=at;
+      await new Promise(requestAnimationFrame);
+    };
+  }
+  const seekable = rec => rec.stops.length>1 && rec.end>rec.start;
+  function snapshot(){
+    const r=cur;
+    if (!r) return null;
+    const {key,label,kind,sys,train,hit,start,end,stops}=r;
+    const sec=stops.length?Math.max(start,Math.min(end,r.request?.sec??r.serviceSec())):state.simSec;
+    const next=stops.find(s=>s.stop && s.dep>sec)?.name || stops.at(-1)?.name || r.next;
+    return {key,label,kind,sys,train,hit,ready:riding,frame:ifr,waiting:r.trackRate===0,playing:!r.paused,rate:r.rate,live:state.clockAtNow,
+      seekable:!!seekable(r),seeking:!!r.seeking,approximate:!!r.approximate,start,end,sec,stops,next};
+  }
+  // 車包的倍率按鈕依序切換 1、2、4、8。沿用它來同步行車、馬達和播報。
+  function engineRate(w, value) {
+    const b=w.document.getElementById('rate');
+    if (!b) return false;
+    for (let i=0; i<3 && parseFloat(b.textContent)!==value; i++) b.click();
+    return parseFloat(b.textContent)===value;
+  }
+  async function rate(value) {
+    const rec=cur;
+    if (!riding || !rec || rec.seeking || ![1,2,4].includes(value)) return false;
+    if (value===rec.rate) return true;
+    if (!seekable(rec) || loadRiding() || photoRide) return false;
+    // 即時名冊沒有未來位置。快轉和跳站同樣先對到班表，再從當前秒數接續。
+    if ((state.clockAtNow || rec.replayHit) && !await replayHere(rec,snapshot().sec)) return false;
+    if (rec!==cur || rec.seeking || !engineRate(ifr.contentWindow,value)) return false;
+    const now=performance.now();
+    rec.sim0=rec.mapSec(now); rec.real0=now; rec.rate=value;
+    alignPlayback(rec);
+    return true;
+  }
+  function alignPlayback(rec) {
+    const w=ifr.contentWindow, c=w.core90;
+    if (rec.paused || rec.seeking) { audioOff(ifr); c.play(false); }
+    else { c.play(true); audioOn(ifr); }
+    rec.traffic(rec.mapSec(),true);
+    w.RideEnv?.set({rate:rec.paused || rec.seeking ? 0 : rec.rate,clock:{sec:state.simSec}});
+    window.RideBridge?.sync?.();
+    changed();
+  }
+  function replayHere(rec,sec) {
+    if (rec.trackRate==null || !rec.train) return seek(sec);
+    // 當前正在等車時，切換時鐘要保留已建立的前後車順序與等候量。
+    rec.sim0=daySec(sec+blockHoldSec(rec.train));
+    rec.real0=performance.now();
+    setSimSec(rec.sim0);
+    state.rideReplayStops=rec.train.stops;
+    alignPlayback(rec);
+    return true;
+  }
+  function play(on) {
+    const rec=cur;
+    if (!riding || !rec || (rec.paused===!on)) return;
+    if (!on && state.clockAtNow && !seekable(rec)) return;
+    const sec=snapshot().sec;
+    rec.sim0=rec.mapSec(); rec.real0=performance.now(); rec.paused=!on;
+    setPlaying(!!on);
+    if (!on && state.clockAtNow) return replayHere(rec,sec);
+    if (!on && sec >= rec.end) rec.finishMetro?.();
+    alignPlayback(rec);
+  }
+  // 每個 iframe 同時只能換一段。連續拖曳只留最後一筆，不讓舊請求重開音訊、
+  // 推進時鐘或覆蓋新班次。離車時就算尚在等圖資，也立刻解除呼叫端的等待。
+  function seek(sec) {
+    const rec=cur;
+    if (!rec || !riding || !Number.isFinite(sec) || !seekable(rec)) return Promise.resolve(false);
+    rec.request?.done(false);
+    const result=new Promise(done=>{rec.request={sec:Math.min(rec.end,Math.max(rec.start,sec)),done};});
+    if (!rec.seeking) runSeeks(rec);
+    return result;
+  }
+  async function runSeeks(rec) {
+    rec.seeking=true; rec.trackRate=null;
+    audioOff(ifr);
+    try {
+      const c=ifr.contentWindow.core90;
+      c.play(false); c.cut('seek');
+      while (cur===rec && rec.request) {
+        const job=rec.request;
+        const target=rec.seekClock(job.sec);
+        if(rec.replayHit) {
+          rec.hit=state.freqFollow=rec.replayHit;
+          rec.replayHit=null; rec.approximate=false;
+          const trip=metroTarget(rec.hit);
+          if(!trip) throw Error('無對應的班次');
+          rec.hit=trip.rideHit || rec.hit;
+          rec.key=trip.key; rec.label=trip.label;
+        }
+        rec.terminal=job.sec>=rec.end?'arrived':null;
+        changed();
+        if (cur!==rec) return;
+        const ok=await Promise.race([rec.seekTo(target).then(()=>true),sleep(25000)]);
+        if (cur!==rec) return;
+        if (!ok) throw Error('行程對位逾時');
+        if (job!==rec.request) continue;
+        if (job.sec===rec.end) {
+          rec.paused=true;
+          setPlaying(false);
+        }
+        rec.request=null;
+        rec.real0=performance.now();
+        rec.seeking=false;
+        alignPlayback(rec);
+        job.done(true);
+        return;
+      }
+    } catch(e) {
+      if (cur!==rec) return;
+      rec.onReadyErr=String(e);
+      exitRide('seek-failed');
+      showToast(T(failure),{wrap:true});
+    }
+  }
+  let closing=null;
+  window.RideTransport=Object.freeze({snapshot,seek,play,rate,
+    canEnter:()=>!!target(),
+    async enter(){
+      if (closing) await closing;
+      const t=!cur && target();
+      return !!(t && await board(t,'transport'));
+    },
+    exit:()=>exitRide('transport')
+  });
+  // 車窗、行程與天色共用同一個可暫停的時鐘。地圖停畫期間仍更新環境橋接。
+  setInterval(() => { if (riding && cur) cur.traffic(cur.mapSec(),true); },1000);
+  // 進場途中出了沒料到的錯，也要把地圖還給乘客。
+  const board = (t, how) => enterRide(t, how).catch(e => {
+    console.warn('[列車視角]', e);
+    if (cur) { exitRide('load-failed'); showToast(T(failure), { wrap:true }); }
+  });
+  const FLY_MS = 950;
+  // 膠囊放在地圖框的上緣中央；車窗從地圖框的範圍展開到整個視窗。
+  function placePill() {
+    const r = document.getElementById('map').getBoundingClientRect(), st = ov.style;
+    st.setProperty('--en1-x', Math.round(Math.max(0, r.left) + Math.min(innerWidth, r.width) / 2) + 'px');
+    st.setProperty('--en1-y', Math.round(Math.max(0, Math.min(innerHeight - 90, r.top)) + 14) + 'px');
+  }
+  function frameBox(flight) {
+    const r = flight?.active && flight.box(), px = v => Math.max(0, Math.round(v)) + 'px';
+    ov.style.setProperty('--en1-box', r ? [px(r.top), px(innerWidth - r.right), px(innerHeight - r.bottom), px(r.left), 'round 12px'].join(' ') : '0px 0px 0px 0px round 0px');
+  }
+  addEventListener('keydown', e => { if (e.key === 'Escape' && cur && !riding) { e.preventDefault(); e.stopImmediatePropagation(); exitRide('esc'); } }, true);
+  async function enterRide(t, how) {
+    if (riding || cur || closing || ov?.classList.contains('on')) return;
+    unlockAudio();
+    const rec = { key: t.key, how, t0: performance.now(), wall0: Date.now(), url: t.url, label: t.label };
+    prepareTransport(rec,t);
+    cur = rec; rideState.backAt = null;
+    ensureOverlay(); localize();
+    ov.inert = false;
+    rec.zoomBefore = M.getZoom();
+    ov.querySelector('#en1Lbl').textContent = t.label;
+    const w = () => ifr && ifr.contentWindow;
+    const reuse = warm && warm.key === t.key && warm.f.isConnected && !window.RideQuality?.stale(warm.f.contentWindow);
+    if (warm && !reuse) dropWarm();
+    rec.warm = !!reuse;
+    rec.dir = t.m.dir;
+    const joined = !reuse && pre?.key === t.key ? pre : null; // 預載到一半就按，接著等同一個
+    if (pre && !joined) dropPre();
+    pre = null;
+    const fly = () => { rec.flight ||= window.RideFlight?.start(rec, { view:() => rec.frame?.contentWindow, ms:FLY_MS }) || null; };
+    fly();
+    placePill();
+    ov.className = 'on';
+    document.body.classList.add('en1-wait'); // 不飛鏡頭時也只留地圖、列車與膠囊
+    const guard = setInterval(() => {
+      if (cur !== rec || riding) clearInterval(guard);
+      else if (target()?.key !== rec.key) { clearInterval(guard); exitRide('target-changed'); }
+      else {
+        placePill(); // 等待途中可能轉橫或改視窗大小
+        if (!rec.tReady) fly(); // 剛開頁就按，飛鏡頭的程式或地景可能晚一點才到
+      }
+    }, 150);
+    if (reuse) {
+      // 留著的試乘框：不載入。先對好位置（跨站時載入下一段），再淡入蓋過地圖
+      ifr = rec.frame = warm.f; clearTimeout(warm.timer); warm = null;
+      ifr.inert = false;
+      shareAudio(ifr);
+      changed();
+      if (seating) await Promise.race([seating, sleep(3000)]);
+      if (cur !== rec) return;
+      const now = target(); if (now?.key === rec.key) t = now; // 等背景對位的空檔車子又走了一段
+      try { engineRate(w(),rec.rate); w().core90.play(!rec.paused); } catch (e) {}
+    } else {
+      ifr = rec.frame = joined ? joined.f : makeFrame(t);
+      ifr.inert = false;
+      shareAudio(ifr);
+      changed();
+      const loader = joined ? joined.t : t; // 行程只能送進車包一次，接手時沿用原本那一份的進度
+      rec.loader = loader;
+      const ready = () => { try { return loader.ready(w()); } catch (e) { return false; } };
+      while (cur === rec && !ready()) {
+        if (broken(ifr) || loader.failure || performance.now() - rec.t0 > 30000) {
+          rec.onReadyErr = String(loader.failure || broken(ifr) || '行程載入逾時');
+          exitRide('load-failed');
+          showToast(T(failure), {wrap:true});
+          return;
+        }
+        await sleep(50);
+      }
+      if (cur !== rec) return;
+      if (joined) { const now = target(); if (now?.key === rec.key) t = now; }
+      try { const lv = w().live94; if (lv && lv.seek && !state.clockAtNow && Math.abs(lv.simSec - state.simSec) > 0.5) { rec.seek = +(state.simSec - lv.simSec).toFixed(2); lv.seek(state.simSec); } } catch (e) {}
+    }
+    rec.tReady = performance.now() - rec.t0;
+    window.RideBridge?.sync?.();
+    rec.real0 = performance.now(); rec.live = true;
+    if (t.onReady) { try { t.onReady(w(), rec); } catch (e) { rec.onReadyErr = String(e && e.stack || e); } }
+    if (rec.snapDone && !rec.onReadyErr) {
+      try {
+        const settled = await Promise.race([rec.snapDone.then(() => true), sleep(6000)]);
+        if (!settled) rec.onReadyErr = '行程對位逾時';
+      } catch (e) { rec.onReadyErr = String(e); }
+    }
+    if (cur === rec && rec.onReadyErr) {
+      exitRide(reuse ? 'resume-failed' : 'alignment-failed');
+      showToast(T(failure), { wrap:true });
+      return;
+    }
+    rec.tSeat = performance.now() - rec.t0;
+    for (let i=0; i<(reuse?3:6) && cur===rec; i++) await new Promise(requestAnimationFrame);
+    // 等鏡頭落在車頭再溶接，兩邊的方向與地平線才對得上
+    while (cur === rec && rec.flight?.active && rec.flight.k < .985) await new Promise(requestAnimationFrame);
+    if (cur !== rec) return;
+    riding = blending = true; rec.sim0 = state.simSec; rec.real0=performance.now();
+    placeBack(); frameBox(rec.flight); ov.className = 'on show';
+    rec.tShown = performance.now() - rec.t0;
+    setTimeout(() => {
+      if (cur !== rec) return;
+      blending = false; ov.classList.add('dim'); rec.flight?.hold(); // 地圖停畫
+      document.body.classList.remove('en1-wait');
+    }, 400);
+    try { ifr.focus(); } catch (e) {}
+    alignPlayback(rec);
+    return true;
+  }
+  function hookFrame(f) {
+    // 試乘頁自己的「選路線」、跳站、換向、暫停、倍速、拖進度條、終點換向都不顯示（會讓試乘離開地圖那班車）；
+    // 交會卡（#meet90）也藏起來；縮小地圖的「回地圖」改成回到這一頁的地圖
+    const tryHook = () => {
+      let d; try { d = f.contentDocument; } catch (e) { return; }
+      if (!d || !d.head || d.__en1 || d.URL === 'about:blank') return; d.__en1 = 1; // EN3：初始的 about:blank 不算（舊版會勾到它就停止輪詢）
+      shareAudio(f);
+      const s = d.createElement('style'); s.textContent = '#weather,#tw1Follow,#route,#menu,#step,#reverse,#play,#rate,#l90end,#meet90,#mm1map,#mini95map{display:none!important}#mm1 .row{grid-template-columns:1fr 1fr!important}#l90bar{pointer-events:none!important}@media(max-width:560px) and (orientation:portrait){  body.s22ride.clear #rideTop50{grid-template-areas:"info ." "caption caption"}  body.s22ride.clear #info50{flex-direction:column;align-items:flex-start;min-width:0;min-height:48px}  body.s22ride.clear #info50 #hint{max-width:100%}}';
+      d.head.appendChild(s);
+      d.addEventListener('click', e => { const a = e.target.closest && e.target.closest('#mini95map,#mm1map'); if (a && ifr === f) { e.preventDefault(); e.stopPropagation(); exitRide('mini'); } }, true);
+      d.addEventListener('keydown', e => { if (ifr === f && !d.querySelector('dialog[open]') && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); exitRide('esc'); } }, true);
+    };
+    const iv = setInterval(() => { if (!f.isConnected) return clearInterval(iv); tryHook(); let d; try { d = f.contentDocument; } catch (e) {} if (d && d.__en1 && d.readyState !== 'loading') clearInterval(iv); }, 20);
+  }
+  function exitRide(how) {
+    const rec = cur; if (!rec) return closing || Promise.resolve();
+    const t1 = performance.now();
+    const sim=rec.mapSec(t1);
+    const wasRiding = riding;
+    rec.request?.done(false);
+    const flight = rec.flight;
+    // 停格那一格下一拍才畫，而對位這時已解除。時速、里程與車門先固定在乘客最後看到的，淡出途中才不會跳回車窗自己的示意值。
+    let core = null, thaw = null;
+    try {
+      const w = ifr.contentWindow, draw = w.draw21; core = w.core90;
+      const last = wasRiding && draw?.(core.trip, core.t, core.trip.clock(core.t));
+      if (last) { w.draw21 = () => last; thaw = () => { w.draw21 = draw; }; }
+    } catch (e) {}
+    try { core.play(false); } catch (e) {}
+    cur = null; rec.live = false; blending = false;
+    document.body.classList.remove('en1-wait');
+    if (riding) {
+      riding = false;
+      rec.traffic(sim,true);
+      syncTimeUI();
+      try { rec.onMapBack?.(); } catch (e) { rec.backUIError = String(e); }
+      delete rec.onMapBack;
+      state.t0 = 0; // 下一拍重新起算 dt，不把坐車那段當成一幀補上
+      try { armTick(); } catch (e) {}
+    }
+    const f = ifr; ifr = null;
+    audioOff(f); // 聲音立刻停
+    if (f) { f.blur(); f.inert = true; }
+    ov.inert = true;
+    // 地圖先站到車頭現在的位置，車窗再淡出，最後把鏡頭拉回按下去之前的樣子。
+    if (wasRiding) { flight?.seat(); frameBox(flight); }
+    ov.className = wasRiding ? 'off show' : 'off';
+    const frames = async n => { while (n--) await new Promise(ok => { const t = setTimeout(ok, 120); requestAnimationFrame(() => { clearTimeout(t); ok(); }); }); };
+    closing = (async () => {
+      if (wasRiding) await frames(2);
+      rec.tBack = performance.now() - t1; rec.backHow = how; rec.simBack = state.simSec;
+      ov.className = 'off';
+      const mapCanvas = M.raw?.getCanvas?.();
+      if (mapCanvas?.isConnected) mapCanvas.focus({ preventScroll: true });
+      rec.home = flight ? flight.leave(wasRiding ? { ms:620, delay:60 } : { ms:480 }).then(() => { rec.tHome = performance.now() - t1; rec.zoomBack = M.getZoom(); }) : null;
+      if (!flight) rec.zoomBack = M.getZoom();
+      await sleep(wasRiding ? 290 : 0);
+      thaw?.();
+      const able = roomy(), good = f && !rec.onReadyErr && !/failed/.test(how);
+      let busy = true; try { busy = !!(f.contentWindow.core90?.changing || f.contentWindow.trip23?.seeking); } catch (e) {}
+      if (good && !rec.seeking && !busy && (wasRiding || (able && (rec.tReady || rec.warm)))) {
+        try { f.contentWindow.core90.play(false); } catch (e) {}
+        warm = { f, key: rec.key, at: performance.now(), leg:null, timer: able ? null : setTimeout(dropWarm, WARM_MS) };
+      } else if (good && !wasRiding && able && rec.loader && !rec.tReady && how !== 'target-changed') preload(rec.loader, f); // 只是取消：載到一半的留著繼續備
+      else if (f) { if (/failed/.test(how)) skip.set(rec.key, performance.now() + 60000); removeFrame(f); }
+      closing = null;
+      rest();
+    })();
+    changed();
+    return closing;
+  }
+  // 回地圖鈕擺位：避開試乘頁所有看得到的控件；原位置仍不擋就不動，每 500 ms 檢查一次
+  function obstacles(d) {
+    const out = [];
+    for (const el of d.querySelectorAll('button,a,select,input,#rideTop50,#note,#nextStop,#info50,#controls,#tools,#hint,#storyCaption,#l90bar,#l90left,[id^=mini95],#mm1,#mm1open')) {
+      const r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
+      const cs = d.defaultView.getComputedStyle(el); if (cs.visibility === 'hidden' || cs.display === 'none' || +cs.opacity < .05) continue;
+      out.push(r);
+    }
+    return out;
+  }
+  function placeBack() {
+    if (!ov || !ifr || !riding) return;
+    let d; try { d = ifr.contentDocument; } catch (e) { return; } if (!d) return;
+    const b = ov.querySelector('#en1Back'), W = innerWidth, H = innerHeight, bw = b.offsetWidth, bh = b.offsetHeight, ob = obstacles(d), m = 8;
+    const free = (x, y) => x >= 4 && y >= 4 && x + bw <= W - 4 && y + bh <= H - 4 && !ob.some(r => x < r.right + m && x + bw > r.left - m && y < r.bottom + m && y + bh > r.top - m);
+    const mini = ob.filter(r => r.left > W / 2 && r.top < H / 3).reduce((a, r) => Math.max(a, r.bottom), 0);
+    const cand = [[(W - bw) / 2, 10], [W - bw - 12, mini + 10], [12, H * .42], [W - bw - 12, H * .42], [(W - bw) / 2, 60]];
+    for (let yy = 10; yy < H - bh; yy += 24) cand.push([12, yy], [W - bw - 12, yy]);
+    const was = rideState.backAt;
+    const c = (was && free(was.x, was.y) && [was.x, was.y]) || cand.find(([x, y]) => free(x, y)) || cand[0];
+    const L = Math.round(c[0]) + 'px', T = Math.round(c[1]) + 'px';
+    if (b.style.left !== L || b.style.top !== T) { b.style.left = L; b.style.top = T; }
+    rideState.backAt = { x: Math.round(c[0]), y: Math.round(c[1]), w: bw, h: bh, clear: free(c[0], c[1]) };
+  }
+  setInterval(placeBack, 500);
+})();
+
+;(() => {
+  'use strict'
+  const TYPE = 'railisland:ride-env', V = 1
+  const clamp = x => Math.max(0, Math.min(1, x))
+  const wx = { frame: null, body: null, tried: 0, pending: false }
+
+  const ok = () => typeof state !== 'undefined' && state && state.ready
+  const date = () => (typeof todayStr === 'function' ? todayStr('Asia/Taipei') : new Date(Date.now() + 288e5).toISOString().slice(0, 10))
+  function where() {
+    const trainPos = window.RideWeather?.position(); if (trainPos) return trainPos;
+    try { if (typeof followLocation !== 'undefined' && followLocation && Number.isFinite(followLocation.lat) && (state.followTrain || state.freqFollow)) return { lon: followLocation.lon, lat: followLocation.lat } } catch (e) {}
+    try { const c = M.getCenter(); return { lon: c.lng, lat: c.lat } } catch (e) { return null }
+  }
+  async function fetchWx() {
+    const now = Date.now()
+    if (wx.pending || now < wx.tried + 120e3 || (wx.frame && now < wx.frame.at + 1020e3)) return
+    wx.pending = true; wx.tried = now
+    try {
+      const r = await fetch(typeof apiUrl === 'function' ? apiUrl('api/weather') : '/api/weather')
+      const body = r.ok ? await r.json() : null, f = body && window.MyTrainPlan && MyTrainPlan.weatherFrame(body)
+      if (f && (!wx.frame || f.at >= wx.frame.at)) { wx.frame = f; wx.body = body; send(false) }
+    } catch (e) { /* 下一輪再取 */ } finally { wx.pending = false }
+  }
+  function cloudAt(lon, lat) {
+    const o = wx.body && wx.body.obs; if (!o || !Array.isArray(o.rows)) return null
+    const f = o.fields || [], iLon = f.indexOf('lon'), iLat = f.indexOf('lat'), iW = f.indexOf('weather'), kx = 111.32 * Math.cos(lat * Math.PI / 180)
+    let best = null, bd = 1600
+    for (const r of o.rows) { if (typeof r[iW] !== 'string') continue; const d = ((r[iLon] - lon) * kx) ** 2 + ((r[iLat] - lat) * 110.57) ** 2; if (d < bd) { bd = d; best = r[iW] } }
+    if (best == null) return null
+    const c = best.startsWith('晴') ? 0 : best.startsWith('多雲') ? .55 : best.startsWith('陰') ? .95 : .6
+    return { cloud: c, text: best, rainText: best.includes('雨') }
+  }
+  function weather() {
+    const p = where(); if (!p || !wx.frame || !window.MyTrainPlan) return null
+    if (Date.now() - wx.frame.at > 1800e3) return null // 超過半小時沒更新就不算（同網站）
+    const a = MyTrainPlan.weatherAt(wx.frame, p.lon, p.lat, true), c = cloudAt(p.lon, p.lat)
+    let rain = a.rain ? a.amount : 0, cloud = c ? c.cloud : 0
+    if (!rain && c && c.rainText) rain = .25 // 測站說有雨、雷達沒到 20 dBZ：毛毛雨
+    if (rain) cloud = Math.max(cloud, .9)
+    return { rain: +rain.toFixed(3), fog: +clamp(a.fog).toFixed(3), cloud, text: c ? c.text : '', at: new Date(wx.frame.at).toISOString(), src: 'cwa' }
+  }
+  function snapshot(jump = false) {
+    if (!ok()) return null
+    const current=window.RideTransport?.snapshot()
+    const rate = current?.ready ? Number(current.playing && !current.seeking)*current.rate :
+      state.playing ? (state.speedMult || 1) * (typeof SCHED_K === 'number' && state.mode === 'sched' ? SCHED_K : 1) : 0
+    return { type: TYPE, v: V, clock: { date: date(), sec: +state.simSec.toFixed(2), rate, jump: !!jump, now: !!state.clockAtNow }, weather: window.RideWeather ? RideWeather.pick(weather()) : weather(), pos: where() }
+  }
+  const frames = () => [...document.querySelectorAll('#en1Ride iframe')].map(f => { try { return f.contentWindow } catch (e) { return null } }).filter(Boolean)
+  function send(jump, to) {
+    const m = snapshot(jump); if (!m) return
+    for (const w of to ? [to] : frames()) try { w.postMessage(m, location.origin) } catch (e) {}
+  }
+  addEventListener('message', e => { if (e.origin === location.origin && frames().includes(e.source) && e.data && e.data.type === TYPE + '-hello') send(true, e.source) })
+  // 撥鐘偵測：每 250 ms 比「地圖時鐘走了多少」與「真實時間 × 倍速」；差 30 秒以上＝撥動
+  let s0 = null, w0 = 0, nextTick = 0
+  setInterval(() => {
+    if (!ok() || !document.querySelector('#en1Ride iframe')) return // 背景備好的車窗也要先拿到天氣，不然進場後才變天
+    const now = performance.now(), sim = state.simSec
+    if (s0 != null) {
+      let d = sim - s0; if (d < -43200) d += 86400; if (d > 43200) d -= 86400
+      const expect = (now - w0) / 1000 * (state.playing ? (state.speedMult || 1) : 0)
+      if (Math.abs(d - expect) > 30) { send(true); nextTick = now + 5000 }
+    }
+    s0 = sim; w0 = now
+    if (now >= nextTick) { nextTick = now + 5000; fetchWx(); send(false) }
+  }, 250)
+  function params() {
+    const m = snapshot(); if (!m) return ''
+    const s = m.clock.sec, hh = String(s / 3600 | 0).padStart(2, '0'), mm = String((s / 60 | 0) % 60).padStart(2, '0'), ss = String(Math.floor(s % 60)).padStart(2, '0')
+    const q = new URLSearchParams({ tw1at: `${m.clock.date}T${hh}:${mm}:${ss}` })
+    if (m.weather) q.set('tw1wx', `rain:${m.weather.rain},fog:${m.weather.fog},cloud:${m.weather.cloud}`)
+    if (m.pos) { q.set('tw1lat', m.pos.lat.toFixed(4)); q.set('tw1lon', m.pos.lon.toFixed(4)) }
+    return q.toString()
+  }
+  window.RideBridge = { params, sync:()=>send(true) }
+})()
+
+;(() => {
+  'use strict';
+  const O = location.origin;
+  function now() {
+    try {
+      const m = typeof state !== 'undefined' && state && state.music;   // state 是網站頂層 let，不在 window 上
+      const ok = !!(m && m.audio && document.getElementById('musicBtn'));
+      if (!ok) return { ok: false, playing: false, title: '' };
+      // 放空會重排待播清單，當前歌曲仍在播放。
+      const src = typeof mplCurrentSrc === 'function' ? mplCurrentSrc() : (m.list && m.list[m.idx]);
+      let title = '';
+      try { title = typeof mplTrackName === 'function' ? mplTrackName(src) : (typeof musicLabel === 'function' ? musicLabel(src) : ''); } catch (e) {}
+      return { ok: true, playing: !!(m.enabled && !m.audio.paused), title: String(title || '') };
+    } catch (e) { return { ok: false, playing: false, title: '' }; }
+  }
+  let last = '';
+  function push(force) {
+    const s = now(), k = JSON.stringify(s);
+    if (!force && k === last) return;
+    last = k;
+    for (const f of document.querySelectorAll('#en1Ride iframe')) { try { f.contentWindow.postMessage({ a21: 'music', ...s }, O); } catch (e) {} }
+  }
+  addEventListener('message', e => {
+    if (e.origin !== O || e.source !== document.querySelector('#en1Ride iframe')?.contentWindow) return;
+    const d = e.data; if (!d || !d.a21) return;
+    if (d.a21 === 'cmd') {
+      const id = d.op === 'toggle' ? 'musicBtn' : d.op === 'next' ? 'musicNextBtn' : null;
+      const b = id && document.getElementById(id);
+      if (b) b.click();
+      setTimeout(() => push(true), 60); setTimeout(() => push(true), 900);
+    } else if (d.a21 === 'hello') push(true);
+  });
+  let beat = 0;
+  setInterval(() => { if (document.querySelector('#en1Ride.on iframe')) push(++beat % 4 === 0); }, 500);   // 有變就送；沒變每 2 秒也送一次（車上螢幕超過 8 秒沒收到就當作沒有音樂）
+})();

@@ -1,0 +1,732 @@
+(() => {
+  'use strict';
+  const T = window.RideTransport, guide = window.RideGuide;
+  if (!T || !guide) return;
+  const $ = id => document.getElementById(id);
+  const tx = (zh,en,ja,ko) => ({en,ja,ko})[I18N_LANG] || zh;
+  const style = document.createElement('link');
+  style.rel='stylesheet'; style.href='./ride/explore.css'; document.head.append(style);
+  function el(tag,cls,text) {
+    const e=document.createElement(tag);
+    if (cls) e.className=cls;
+    if (text) e.textContent=text;
+    return e;
+  }
+  const icon = d => `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+  const shuffle = icon('M16 3h5v5M4 20 21 3M16 21h5v-5M15 15l6 6M4 4l5 5');
+  const tripIcon = icon('M5 3v18M3 5h4M3 12h4M3 19h4M11 5h10M11 12h10M11 19h7');
+  let title, tripLabel, guideLabel, randomLabel, progress, forbid, unavailable, approx;
+  function labels(){
+    title=tx('列車視角','Train view','列車ビュー','열차 시점');
+    tripLabel=tx('行程','Trip','行程','여정');
+    guideLabel=tx('推薦路段','Scenic rides','おすすめ','추천 구간');
+    randomLabel=tx('隨機換車','Random train','別の列車へ','무작위 환승');
+    progress=tx('拖曳行程','Seek within trip','乗車位置を移動','여정 이동');
+    forbid=tx('請先結束地圖上的乘車紀錄。','Finish recording your ride first.','乗車記録を先に終了してください。','탑승 기록을 먼저 종료하세요.');
+    unavailable=tx('找不到可搭乘的班次，請換一段。','No service found. Choose another ride.','ほかの区間をお選びください。','다른 구간을 선택하세요.');
+    approx=tx('暫停或跳段後，改用同方向的班表模擬。','Pausing or seeking switches to a scheduled train in this direction.','一時停止や移動で同じ方向の時刻表再生に切り替わります。','일시 정지나 이동 시 같은 방향의 시간표로 재생합니다.');
+  }
+  labels();
+  const fmt = (sec,seconds=true) => {
+    const parts=[Math.floor(sec/3600)%24,Math.floor(sec/60)%60,Math.floor(sec)%60];
+    return (sec>=86400?'+1 ':'')+parts.slice(0,seconds?3:2).map(x=>String(x).padStart(2,'0')).join(':');
+  };
+  const station=(s,name)=>stationName(name,s.hit?.ln?._sys||s.sys);
+  const nextAt=(s,sec)=>s.stops.find(x=>x.stop && x.dep>=sec) || s.stops.at(-1);
+  const readout=(s,sec)=>`${fmt(sec)} · ${station(s,nextAt(s,sec)?.name||s.next)}`;
+  const sheet=el('dialog');
+  sheet.id='rxSheet'; sheet.setAttribute('aria-labelledby','rxTitle');
+  sheet.innerHTML=`
+    <div class="rx-head"><h2 id="rxTitle"></h2>
+      <button id="rxClose" aria-label="${tx('關閉','Close','閉じる','닫기')}">${icon('M5 5l14 14M19 5 5 19')}</button></div>
+    <div class="rx-tabs">
+      <button data-tab="trip">${tx('本班行程','Journey','行程','여정')}</button>
+      <button data-tab="guide">${guideLabel}</button>
+      <button data-tab="settings">${tx('跟車設定','Controls','設定','설정')}</button>
+    </div>
+    <div class="rx-summary">
+      <div class="rx-clock"><span id="rxStatus"></span><time id="rxClock"></time></div>
+      <input type="range" aria-label="${progress}" id="rxRange" step="1">
+      <div class="rx-actions"><button id="rxPrev">${icon('M6 5v14M18 5l-9 7 9 7z')}${tx('上一站','Previous','前の駅','이전 역')}</button>
+      <button id="rxPlay"></button><button id="rxNext">${tx('下一站','Next','次の駅','다음 역')}${icon('M18 5v14M6 5l9 7-9 7z')}</button></div>
+      <div class="rx-rate"><span>${tx('播放速度','Speed','再生速度','재생 속도')}</span>
+        <button data-rate="1">1×</button><button data-rate="2">2×</button><button data-rate="4">4×</button></div>
+      <div id="rxHint"></div>
+    </div>
+    <div id="rxBody"></div><div id="rxMessage" role="status"></div>
+    <div class="rx-foot"><button id="rxRandom">${shuffle}${randomLabel}</button><button id="rxAmbient"></button></div>`;
+  const toast=el('div'); toast.id='rxLoad'; toast.hidden=true; toast.setAttribute('role','status');
+  document.body.append(sheet,toast);
+  const list=$('rxBody'), range=$('rxRange'), play=$('rxPlay');
+  const weather=el('div');weather.id='rxWeather';window.RideWeather?.mount(weather);
+  const quality=el('div');window.RideQuality?.mount(quality);
+  const row=el('button','ms-row');
+  row.dataset.act='rideGuide'; row.dataset.close='1';
+  row.append(el('span','',`${title} · ${guideLabel}`),el('span','chev','›'));
+  document.querySelector('#moreBody [data-act=help]')?.after(row);
+  const modes=()=>tx('群車、跟車、列車視角','Hotspots, follow, train view','群列車・追跡・列車ビュー','열차 군집, 따라가기, 열차 시점');
+  if ($('ambientStyleBtn')) $('ambientStyleBtn').title=modes();
+  let tab, busy=false, toastTimer, tripRows=[], drag=null, rail=null, playing=null;
+  let tour=null, selected=null;
+  const waitingText=()=>tx('等候前車通過','Waiting for the train ahead','先行列車の通過待ち','앞 열차가 지나가기를 기다리는 중');
+  let waitingFrame=null;
+  function note(text,ms=2600) {
+    clearTimeout(toastTimer);
+    if (sheet.open) { $('rxMessage').textContent=text; return; }
+    toast.textContent=text; toast.hidden=!text;
+    if(ms) toastTimer=setTimeout(()=>{toast.hidden=true;},ms);
+  }
+  function langChanged(){
+    labels();
+    row.firstChild.textContent=title+' · '+guideLabel;
+    $('ambientStyleBtn').title=modes();
+    $('rxClose').setAttribute('aria-label',tx('關閉','Close','閉じる','닫기'));
+    const buttons=sheet.querySelectorAll('[data-tab]');
+    buttons[0].textContent=tx('本班行程','Journey','行程','여정');
+    buttons[1].textContent=guideLabel;
+    buttons[2].textContent=tx('跟車設定','Controls','設定','설정');
+    $('rxRandom').lastChild.textContent=randomLabel;
+    $('rxPrev').lastChild.textContent=tx('上一站','Previous','前の駅','이전 역');
+    $('rxNext').firstChild.textContent=tx('下一站','Next','次の駅','다음 역');
+    range.setAttribute('aria-label',progress);
+    sheet.querySelector('.rx-rate span').textContent=tx('播放速度','Speed','再生速度','재생 속도');
+    if ($('rxOpen')) {
+      $('rxOpen').querySelector('span').textContent=tripLabel;
+      $('rxOpen').title=tripLabel;
+      $('rxOpen').setAttribute('aria-label',tripLabel);
+      const back=tx('回地圖','Back to map','地図に戻る','지도로 돌아가기');
+      $('en1Back').querySelector('span').textContent=back;
+      $('en1Back').setAttribute('aria-label',back);
+      $('rxShuffle').title=randomLabel;
+      $('rxShuffle').setAttribute('aria-label',randomLabel);
+    }
+    rail=null;
+    if (sheet.open)open(tab);
+  }
+  function tools(){
+    if ($('rxTools') || !$('en1Back')) return;
+    const box=el('div');box.id='rxTools';
+    box.innerHTML=`<button id="rxShuffle" title="${randomLabel}" aria-label="${randomLabel}">${shuffle}</button>
+      <button id="rxOpen" aria-label="${tripLabel}" title="${tripLabel}" aria-haspopup="dialog" aria-controls="rxSheet">${tripIcon}<span>${tripLabel}</span></button>`;
+    box.append($('en1Back'));$('en1Ride').append(box);
+    $('rxOpen').onclick=()=>open('trip');
+    $('rxShuffle').onclick=()=>change();
+  }
+  function guideList(){
+    list.append(el('p','rx-desc',tx('搭乘當天班表的列車，從推薦路段出發。列車放空會在抵達後自動換車。','Start at the selected stop on today’s timetable. Auto ride switches trains on arrival.','当日の時刻表で区間を再生します。自動乗車中は到着すると別の列車に乗り換えます。','오늘 시간표에 맞춰 탑승합니다. 자동 탑승 중에는 도착 시 환승합니다.')));
+    guide.list.forEach((item,i)=>{
+      const b=el('button','rx-recommend'), copy=el('span','rx-copy');
+      b.dataset.route=item.key;
+      b.style.setProperty('--rx-color',({tra_sched:'#4281a3',thsr_sched:'#e47731',afr_sched:'#c43535',mrt:'#258572'})[item.sys]||'#9363a5');
+      copy.append(el('span','rx-route',`${item.lineName} · ${item.title}`),
+        el('b','',`${stationName(item.from,item.sys)} → ${stationName(item.to,item.sys)}`),
+        el('span','rx-reason',item.reason));
+      b.append(el('span','rx-number',String(i+1).padStart(2,'0')),copy,el('span','','›'));
+      b.onclick=()=>change(item.key);
+      list.append(b);
+    });
+  }
+  function buildTrip(s){
+    tripRows=[];
+    for (const x of s.stops) {
+      if (!x.stop) continue;
+      const b=el('button','rx-stop');
+      b.append(el('i'),el('b','',station(s,x.name)),el('time','',fmt(x.arr,false)));
+      b.onclick=()=>seek(x.arr);
+      b.dataset.sec=x.arr;
+      tripRows.push({b,x}); list.append(b);
+    }
+    const now=el('button','',tx('回地圖看現在','Live map','現在の地図に戻る','현재 지도로 돌아가기'));
+    now.id='rxNow';now.onclick=()=>leave('now');list.append(now);
+    range.disabled=!s.seekable;
+    if(s.seekable) bounds(range,s);
+    playing=null;
+  }
+  function open(which){
+    if (busy) return;
+    const s=T.snapshot();
+    if (s&&!s.ready) return;
+    tab=s?which:'guide';
+    sheet.querySelector('.rx-tabs').hidden=!s;
+    for(const b of sheet.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed',String(tab===b.dataset.tab));
+    sheet.querySelector('.rx-summary').hidden=tab!=='trip';
+    $('rxTitle').textContent=s?title:`${guideLabel} · ${guide.list.length}`;
+    $('rxMessage').textContent='';
+    $('rxAmbient').textContent=tour?tx('停止放空','Stop auto ride','自動乗車を終了','자동 탑승 중지'):tx('列車放空','Auto ride','自動乗車','자동 탑승');
+    $('rxAmbient').setAttribute('aria-pressed',String(!!tour));
+    list.replaceChildren();
+    if (tab==='guide') guideList();
+    if (tab==='trip') buildTrip(s);
+    if (tab==='settings') settings(s);
+    if (!sheet.open) sheet.showModal();
+    list.scrollTop=sheet.scrollTop=0;
+    if (tab==='trip') {
+      updateTrip(s);
+      const focus=list.querySelector('[aria-current=true]');
+      if(focus) list.scrollTop=Math.max(0,focus.offsetTop-55);
+    }
+  }
+  function updateTrip(s) {
+    const sec=drag===range?+range.value:s.sec;
+    const next=nextAt(s,sec);
+    $('rxStatus').textContent=station(s,next?.name||s.next)||s.label;
+    $('rxClock').textContent=fmt(sec);
+    if (drag!==range && s.seekable) range.value=sec;
+    if (s.seekable) range.setAttribute('aria-valuetext',readout(s,sec));
+    const at=tripRows.findIndex(a=>a.x===next);
+    tripRows.forEach(({x,b},i)=>{
+      b.classList.toggle('rx-past',x.dep<sec);
+      if (i===at) b.setAttribute('aria-current','true'); else b.removeAttribute('aria-current');
+    });
+    $('rxPrev').disabled=!s.seekable||!tripRows.some(a=>a.x.arr<sec-.5);
+    $('rxNext').disabled=!s.seekable||!tripRows.some(a=>a.x.arr>sec+.5);
+    play.disabled=!s.seekable&&s.live;
+    for (const button of sheet.querySelectorAll('[data-rate]')) {
+      button.disabled=!s.seekable||s.seeking;
+      button.setAttribute('aria-pressed',String(s.rate===Number(button.dataset.rate)));
+    }
+    if (playing!==s.playing) {
+      playing=s.playing;
+      play.innerHTML=icon(playing?'M8 5v14m8-14v14':'M6 4v16l13-8z');
+      play.setAttribute('aria-label',playing?tx('暫停','Pause','一時停止','일시 정지'):tx('播放','Play','再生','재생'));
+    }
+    $('rxHint').textContent=s.waiting?waitingText():!s.seekable?tx('這班車沒有完整時刻表。','No full timetable for this train.','時刻表がありません。','전체 시간표가 없습니다.'):
+      s.approximate?approx:s.live?tx('暫停、跳段或快轉會切換到班表模擬。','Pause, seek or change speed to use the timetable.','一時停止・移動・早送りで時刻表再生になります。','정지, 이동 또는 배속 시 시간표로 재생합니다.'):s.rate>1?
+      tx('快轉使用班表模擬，部分播報可能略過。','Fast playback follows the timetable and may skip announcements.','早送りは時刻表再生になり、一部の放送を省略します。','배속 재생 시 시간표로 전환되며 일부 안내가 생략될 수 있습니다.'):
+      tx('班表模擬 · 拖動時間軸或點站名跳到該站','Timetable · Drag or tap a stop to jump','時刻表再生 · バーか駅名で移動','시간표 재생 · 막대를 끌거나 역을 선택하세요');
+  }
+  function seek(sec) {
+    if (loadRiding()) return note(forbid);
+    if(tour) {tour.until=null; tour.elapsed=0;}
+    selected=null;
+    return T.seek(sec);
+  }
+  function step(dir){
+    const s=T.snapshot(); if(!s) return;
+    const row=(dir===1?tripRows:tripRows.slice().reverse()).find(a=>(a.x.arr-s.sec)*dir>.5);
+    if(row)seek(row.x.arr);
+  }
+  async function setRate(value) {
+    if(loadRiding())return note(forbid);
+    const ok=await T.rate(value);
+    if(ok&&sheet.open)$('rxMessage').textContent='';
+    if(!ok&&T.snapshot()?.ready)note(tx('請等列車就緒再調整速度。','Wait for the train to load.','列車の準備をお待ちください。','열차 준비를 기다려 주세요.'));
+  }
+  for(const b of sheet.querySelectorAll('[data-rate]')) b.onclick=()=>setRate(+b.dataset.rate);
+  $('rxPrev').onclick=()=>step(-1); $('rxNext').onclick=()=>step(1);
+  play.onclick=async()=>{
+    const s=T.snapshot();if(!s||loadRiding()) return note(forbid);
+    if (!s.playing && s.sec>=s.end) await seek(s.start);
+    if (T.snapshot()?.frame===s.frame) T.play(!s.playing);
+  };
+  $('rxClose').onclick=()=>sheet.close();
+  $('rxRandom').onclick=()=>change();
+  for(const b of sheet.querySelectorAll('[data-tab]')) b.onclick=()=>open(b.dataset.tab);
+  sheet.onclick=e=>{
+    if(e.target!==sheet) return;
+    const r=sheet.getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)sheet.close();
+  };
+  sheet.addEventListener('close',()=>{if(!sheet.open){drag=null;tripRows=[];}});
+  sheet.addEventListener('keydown',e=>e.stopPropagation());
+
+  function details(s,extra){
+    const controls=el('div','rx-links');
+    if (s.train && !isPlayTrain(s.train)) {
+      const fav=el('button');fav.id='rxFav';
+      const paint=()=>{
+        const on=isFav(String(s.train.train),s.train.sys);
+        fav.textContent=t(on?'移除最愛':'加入最愛');
+        fav.setAttribute('aria-pressed',String(on));
+      };
+      paint();fav.onclick=()=>{toggleFav(s.train);paint();};
+      controls.append(fav);
+    }
+    if (s.sys==='tra_sched'){
+      const intro=el('button','',t('站介紹')); intro.id='rxIntro';
+      intro.setAttribute('aria-pressed',String(state.stnIntro));
+      intro.onclick=()=>{
+        $('introBtn').click();
+        intro.setAttribute('aria-pressed',String(state.stnIntro));
+        showIntro(T.snapshot());
+      };
+      controls.append(intro);
+    }
+    if (s.train) {
+      const chart=el('canvas'); chart.id='rxSpark';
+      chart.setAttribute('aria-label',t('全程速度曲線'));
+      const toggle=el('button','',t('全程速度曲線'));
+      chart.hidden=true;
+      toggle.setAttribute('aria-pressed','false');
+      toggle.onclick=()=>{
+        chart.hidden=!chart.hidden;
+        toggle.setAttribute('aria-pressed',String(!chart.hidden));
+        syncSettings();
+      };
+      controls.append(toggle);
+      extra.append(controls,chart);
+    } else extra.append(controls);
+  }
+  let introKey;
+  function showIntro(s){
+    const st=state.stnIntro && s?.sys==='tra_sched' && s.stops.find(x=>x.stop&&s.sec>=x.arr && s.sec<x.dep);
+    if (st===introKey)return;
+    introKey=st;
+    $('rxStation')?.remove();
+    if(!st)return;
+    const text=stationIntroText(st.name);
+    if (!text)return;
+    const box=el('aside');box.id='rxStation';
+    box.append(el('b','',station(s,st.name)));
+    const body=el('div');body.innerHTML=text;
+    box.append(body);$('en1Ride').append(box);
+    box.onclick=()=>box.remove();
+  }
+  function showLevel(input,value) {
+    const percent=Math.max(0,Math.min(100,Math.round(value*100)));
+    const text=percent+'%';
+    if(input.valueAsNumber!==percent)input.value=String(percent);
+    if(input.getAttribute('aria-valuetext')===text)return;
+    input.setAttribute('aria-valuetext',text);
+    input.style.setProperty('--rx-level',text);
+    input.nextElementSibling.textContent=text;
+  }
+  function syncLevels(){
+    const levels=$('rxLevels');
+    if(!levels)return;
+    for(const input of levels.querySelectorAll('input')){
+      const key=input.dataset.mix;
+      if(window.RideMix)showLevel(input,window.RideMix.get(key));
+      else if(key==='music')showLevel(input,Number($('musicVol').value)/100);
+    }
+  }
+  window.addEventListener('ride-mix-change',syncLevels);
+  function volumes(){
+    const levels=el('div');
+    levels.id='rxLevels';
+    levels.setAttribute('role','group');
+    levels.setAttribute('aria-labelledby','rxLevelsTitle');
+    const title=el('b','',tx('音量','Volume','音量','음량'));
+    title.id='rxLevelsTitle';
+    const deviceVolume=document.body.classList.contains('music-volume-unavailable');
+    const head=el('div','rx-level-head');
+    head.append(title);
+    if(window.RideMix&&!deviceVolume){
+      const hint=el('span','',tx('語音包含到站播報和故事','Voice covers announcements and stories','音声は駅のアナウンスと物語が対象です','음성은 도착 안내 방송과 이야기에 적용됩니다'));
+      hint.id='rxVoiceInfo';
+      head.append(hint);
+    }
+    levels.append(head);
+    for(const [key,id,label,name] of [
+      ['voice','rxVoiceVol',tx('語音','Voice','音声','음성'),tx('語音音量','Voice volume','音声の音量','음성 음량')],
+      ['music','rxVol',tx('音樂','Music','音楽','음악'),tx('音樂音量','Music volume','音楽の音量','음악 음량')],
+      ['train','rxTrainVol',tx('車聲','Train','走行音','열차 소리'),tx('車聲音量','Train volume','走行音の音量','열차 소리 음량')]
+    ]){
+      if((!window.RideMix&&key!=='music')||(key==='music'&&deviceVolume))continue;
+      const row=el('label','rx-volume'),input=el('input'),readout=el('span','rx-percent');
+      Object.assign(input,{id,type:'range',min:'0',max:'100',step:'1'});
+      input.dataset.mix=key;
+      input.setAttribute('aria-label',name);
+      if(key==='voice')input.setAttribute('aria-describedby',deviceVolume?'rxDeviceVolume':'rxVoiceInfo');
+      readout.setAttribute('aria-hidden','true');
+      input.oninput=()=>{
+        const value=input.valueAsNumber/100;
+        showLevel(input,value);
+        if(window.RideMix)window.RideMix.set(key,value);
+        else {
+          $('musicVol').value=input.value;
+          $('musicVol').dispatchEvent(new Event('input',{bubbles:true}));
+        }
+      };
+      row.append(el('span','',label),input,readout);
+      levels.append(row);
+    }
+    if(deviceVolume){
+      const hint=el('p','rx-desc',tx(
+        '語音只調整播報。音樂和故事請用裝置音量鍵。',
+        'Voice adjusts station announcements only. Use your device’s volume buttons for music and stories.',
+        '音声は駅のアナウンスのみ調整できます。音楽と物語は端末の音量ボタンで調整してください。',
+        '음성은 도착 안내 방송에만 적용됩니다. 음악과 이야기는 기기의 음량 버튼으로 조절하세요.'
+      ));
+      hint.id='rxDeviceVolume';
+      levels.append(hint);
+    }
+    return levels;
+  }
+  function settings(s){
+    const stories=el('div'); stories.id='rxStories';
+    const music=el('div','rx-set');
+    music.innerHTML=`<div class="rx-music"><button id="rxMusic"></button>
+      <button id="rxSkip">${tx('下一首','Next song','次の曲','다음 곡')}</button>
+      <button id="rxPlaylist">${tx('配樂情境','Playlist','選曲','재생목록')}</button></div>`;
+    music.firstElementChild.hidden=!!$('musicCtl')?.hidden;
+    music.prepend(volumes());
+    list.append(weather,quality,music,stories);
+    syncLevels();
+    $('rxMusic').onclick=()=>$('musicBtn').click();
+    $('rxSkip').onclick=()=>$('musicNextBtn').click();
+    $('rxPlaylist').onclick=()=>{
+      sheet.close();
+      $('musicPlModal').classList.add('rx-over');
+      $('musicPlBtn').click();
+    };
+    const extra=el('div','rx-set');
+    extra.append(el('b','',tx('跟車資訊','Train details','列車情報','열차 정보')),el('p','rx-desc',s.label));
+    details(s,extra);
+    const actions=el('div','rx-links');
+    for(const id of ['fpBus','fpNotify','fpRide','fpTripShare','tcDelayHist']){
+      const source=$(id);
+      if(!s.train||!source||source.hidden||source.disabled||source.style.display==='none')continue;
+      const b=el('button','',source.textContent.trim().replace(/^↗\s*/, '')+' ↗');
+      b.onclick=()=>leave(id);
+      actions.append(b);
+    }
+    if(actions.childElementCount)extra.append(el('p','rx-desc',tx('以下服務在地圖開啟。','These open on the map.','地図で開きます。','지도에서 열립니다.')),actions);
+    const end=el('button','rx-end',tx('結束跟車','Stop following','追跡を終了','따라가기 종료'));
+    end.onclick=()=>leave('end');
+    extra.append(end);list.append(extra);
+    window.RideStories?.mount(stories,s);
+    syncSettings();
+  }
+  function syncSettings() {
+    const chart=$('rxSpark');
+    if (chart&&!chart.hidden) {
+      const s=T.snapshot();
+      if (s?.train)drawSpark(s.train,s.sec,chart);
+    }
+    const m=state.music, b=$('rxMusic');
+    if(!m||!b)return;
+    const active=m.enabled&&!m.audio.paused;
+    setText(b,active?tx('暫停音樂','Pause music','音楽停止','음악 정지'):tx('播放音樂','Play music','音楽再生','음악 재생'));
+    b.setAttribute('aria-pressed',String(active));
+    if(!window.RideMix&&document.activeElement!==$('rxVol'))syncLevels();
+  }
+
+  // 跟車只允許同一份班表跳時。原車包的里程尺會自行換段，在地圖內改用時間尺。
+  function bounds(input,s){input.min=Math.floor(s.start);input.max=Math.ceil(s.end);}
+  function wire(input){
+    let pointer=null;
+    const clear=()=>{pointer=null;if(drag===input){drag=null;toast.hidden=true;input.rendered=null;}};
+    const stop=e=>e.stopPropagation();
+    for(const type of ['click','mousedown','keydown','keyup','touchstart','touchmove','touchend'])input.addEventListener(type,stop);
+    // iOS 的原生滑桿在滑塊外輕點不一定會移動。手指和滑鼠都用相同的比例換算。
+    function preview(e){
+      const r=input.getBoundingClientRect();
+      const p=Math.max(0,Math.min(1,(e.clientX-r.left-9)/Math.max(1,r.width-18)));
+      input.value=Math.round(+input.min+p*(input.max-input.min));
+      input.oninput();
+    }
+    input.onpointerdown=e=>{
+      stop(e);
+      if(!e.isPrimary||e.button!==0)return;
+      e.preventDefault();
+      input.focus({preventScroll:true});
+      pointer=e.pointerId;
+      input.setPointerCapture(pointer);
+      preview(e);
+    };
+    input.onpointermove=e=>{stop(e);if(e.pointerId===pointer)preview(e);};
+    input.onpointerup=e=>{
+      stop(e);
+      if(e.pointerId!==pointer)return;
+      preview(e);input.onchange(e);
+    };
+    input.onpointercancel=e=>{stop(e);if(e.pointerId===pointer)clear();};
+    input.onlostpointercapture=e=>{if(e.pointerId===pointer)clear();};
+    input.addEventListener('blur',clear);
+    input.oninput=()=>{
+      const s=T.snapshot();if(!s) return;
+      drag=input;
+      if(input===range) updateTrip(s);
+      else {
+        paint(input,s,+input.value);
+        note(`${readout(s,+input.value)}${s.approximate?' · '+approx:''}`,0);
+      }
+    };
+    input.onchange=e=>{
+      stop(e);clear();
+      const s=T.snapshot();
+      if (s?.ready && (input===range||input.ownerDocument===s.frame.contentDocument)) seek(+input.value);
+    };
+  }
+  wire(range);
+  function paint(input,s,sec){
+    const pct=Math.max(0,Math.min(100,(sec-s.start)/(s.end-s.start)*100));
+    input.style.setProperty('--done',pct+'%');
+    input.setAttribute('aria-valuetext',readout(s,sec));
+  }
+  // 車上控制跟著網站外觀，縮圖畫布仍由行車光照決定。僅在切換車包或主題時同步。
+  function themeControls(d) {
+    const theme=document.documentElement.dataset.theme || 'light';
+    let css=d.getElementById('rxMapStyle');
+    if (css?.dataset.theme===theme) return;
+    if (!css) {
+      css=d.createElement('style');css.id='rxMapStyle';d.head.append(css);
+    }
+    css.dataset.theme=theme;
+    const root=getComputedStyle(document.documentElement);
+    const palette=['paper','line','navy','on-navy','bg-stage','ink-strong','muted','red','warn-ink','shadow-1','font']
+      .map(k=>'--rx-'+k+':'+root.getPropertyValue('--'+k)).join(';');
+    css.textContent=`
+      #mm1,#mm1open,#rideTop50,#controls,#views19{${palette}}
+      body #mm1,body #mm1open,#rideTop50 header>div:first-child,#rideTop50 #hint,#rideTop50 #l90left,#rideTop50 #storyCaption,
+      body #controls,body #views19{
+        background:var(--rx-paper);color:var(--rx-ink-strong);border-color:var(--rx-line);box-shadow:var(--rx-shadow-1);font-family:var(--rx-font)}
+      #rideTop50 header>div:first-child{border-left-color:var(--accent);border-radius:12px}
+      #rideTop50 #l90title,#rideTop50 #scope,#rideTop50 #storyPage{color:var(--rx-muted)}
+      #rideTop50 #hint b{color:var(--rx-warn-ink);border-color:var(--rx-line)}
+      #rideTop50 #storyCaption>div,#rideTop50 #l90left{color:var(--rx-navy)}
+      html.rear90 #rideTop50 #l90next::after{color:var(--rx-navy);border-color:currentColor;background:var(--rx-paper)}
+      body #controls #speed{color:var(--rx-red)}
+      #controls button,#views19 button{color:var(--rx-navy);border-radius:8px}
+      #controls button:hover,#views19 button:hover{background:var(--rx-bg-stage)}
+      #controls button[aria-pressed=true],#views19 button[aria-pressed=true]{color:var(--rx-on-navy);background:var(--rx-navy);box-shadow:none}
+      #controls button:focus-visible,#views19 button:focus-visible{outline:2px solid currentColor;outline-offset:-4px}
+      @media(max-width:560px) and (orientation:portrait){
+        body.s22ride #views19{background:none;box-shadow:none}}
+
+      body #mm1 .hud,body #mm1open{color:var(--rx-ink-strong);text-shadow:none;font-family:var(--rx-font)}
+      body #mm1open{border-radius:12px}
+      body #mm1 .row>button{font-family:var(--rx-font);font-weight:700;background:var(--rx-paper);color:var(--rx-navy);border-color:var(--rx-line);border-radius:8px}
+      body #mm1 .row>button:disabled{opacity:.5}
+      body #mm1 .row>button:hover,body #mm1open:hover{background:var(--rx-bg-stage)}
+      body #mm1 .row>button[aria-pressed=true],body #mm1 .row>button:active{background:var(--rx-navy);color:var(--rx-on-navy);border-color:var(--rx-navy)}
+      body #mm1 .row>button:focus-visible,body #mm1open:focus-visible{outline:2px solid currentColor;outline-offset:-4px}`;
+  }
+  function timeline(s) {
+    const d=s.frame.contentDocument;
+    const host=d?.getElementById('l90bar');
+    if(!host || !s.seekable)return;
+    if(!rail?.isConnected || rail.ownerDocument!==d || rail.stops!==s.stops){
+      if(!d.getElementById('rxRailStyle')){
+        const css=d.createElement('style');css.id='rxRailStyle';
+        css.textContent=`
+        #controls #l90bar:has(.rx-rail){pointer-events:auto!important;overflow:visible;touch-action:none}
+        #l90bar:has(.rx-rail)>:not(.rx-rail){visibility:hidden!important;pointer-events:none}
+        #l90bar .rx-rail{position:absolute;inset:0;pointer-events:none;min-width:0}
+        #l90bar #rxSeek{appearance:none;display:block!important;background:none;margin:0;padding:0;position:absolute;left:0;top:-8px;width:100%;height:44px;pointer-events:auto;cursor:pointer;touch-action:none;border:0;z-index:1}
+        #rxSeek::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(90deg,var(--accent,#1cb598) var(--done),var(--rx-line) var(--done))}
+        #rxSeek::-webkit-slider-thumb{appearance:none;background:#f9fcff;width:18px;height:18px;border-radius:50%;margin-top:-7px;box-shadow:0 0 0 2px var(--rx-navy),0 1px 5px #04132199}
+        #rxSeek:focus-visible{outline:2px solid var(--rx-navy);outline-offset:-4px;border-radius:10px}
+        #l90bar .rx-marks{position:absolute;inset:0 9px;pointer-events:none}
+        #l90bar .rx-marks i{position:absolute;top:10px;width:8px;height:8px;margin-left:-4px;background:var(--rx-paper);box-shadow:0 0 0 1px var(--rx-muted);border-radius:50%}
+        #l90bar .rx-marks b{position:absolute;top:23px;color:var(--rx-ink-strong);white-space:nowrap;line-height:17px;text-overflow:ellipsis;overflow:hidden;font-size:11px;font-weight:600;text-align:center}`;
+        d.head.append(css);
+      }
+      host.setAttribute('role','group');
+      host.querySelector('.rx-rail')?.remove();
+      const wrap=el('div','rx-rail'), marks=el('div','rx-marks');
+      rail=d.createElement('input');rail.id='rxSeek';rail.type='range';rail.step=1;
+      rail.stops=s.stops;rail.setAttribute('aria-label',progress);
+      bounds(rail,s);wire(rail);
+      wrap.append(marks,rail);host.append(wrap);
+      for(const x of s.stops.filter(x=>x.stop)){
+        const mark=el('i');
+        mark.style.left=((x.arr-s.start)/(s.end-s.start)*100)+'%';
+        marks.append(mark);
+      }
+    }
+    if (drag!==rail && rail.rendered!==Math.floor(s.sec)) {
+      rail.rendered=Math.floor(s.sec);rail.value=s.sec;paint(rail,s,s.sec);
+    }
+    if(!host.offsetWidth)return;
+    const width=host.clientWidth-18;
+    const next=nextAt(s,s.sec);
+    if(width<=0 || (rail.w===width && rail.nextStop===next)) return;
+    rail.w=width;rail.nextStop=next;
+    const marks=rail.previousSibling;
+    marks.querySelectorAll('b').forEach(x=>x.remove());
+    const used=[];
+    const stops=s.stops.filter(x=>x.stop);
+    for(const x of new Set([next,stops[0],stops.at(-1),...stops])){
+      if (!x) continue;
+      const name=station(s,x.name);
+      const w=Math.min(width,Math.min(108,Math.max(28,name.length*(I18N_LANG==='en'?7:11)+4)));
+      const left=Math.min(width-w,Math.max(0,(x.arr-s.start)/(s.end-s.start)*width-w/2));
+      if(used.some(([a,b])=>left+w+6>a && left<b+6)) continue;
+      const b=el('b','',name);
+      if(x===next)b.style.color='var(--rx-red)';
+      b.style.left=left+'px';b.style.width=w+'px';
+      marks.append(b);used.push([left,left+w]);
+    }
+  }
+  async function leave(action){
+    if (busy) return;
+    busy=true;
+    try{
+      sheet.close();
+      if (tour) setAmbient(false);
+      await T.exit();
+      if (action==='now'||action==='end') {
+        if(state.followTrain) clearFollow();
+        if(state.freqFollow) clearFreqFollow();
+        if(action==='now'){jumpToNow();setPlaying(true);}
+      } else $(action)?.click();
+    } finally {busy=false;}
+  }
+  // 推薦路線上車後念一句介紹，接在站名廣播的聲道上，音量和「有聲」開關都跟它。
+  // 上車 8 秒內、而且下一則站名廣播前念得完，才開口。抓不到錄音，或中途暫停、靜音、跳段、變速、下車，就不念。
+  let opening=null;
+  function stopOpening(){
+    clearInterval(opening?.timer);
+    opening?.gain?.disconnect();
+    opening=null;
+  }
+  function loadOpening(key){
+    const stories=window.RailStoriesUI?.ride;
+    if(!stories)return;
+    const lang=stories.settings().voice;
+    stories.close();
+    const url='https://tiles.railisland.tw/rail-follow/ride/'+lang+'_'+window.RailStories.defaultVoice(lang)+'/'+key+'.m4a';
+    opening={file:fetch(url).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null)};
+  }
+  function playOpening(frame){
+    const o=opening,out=frame.__voice,w=frame.contentWindow,until=performance.now()+8000;
+    o.frame=frame;
+    o.file.then(data=>out.context.decodeAudioData(data)).then(b=>{o.buffer=b;},()=>{if(opening===o)stopOpening();});
+    o.timer=setInterval(()=>{
+      const s=T.snapshot(),voice=w.ride?.voice;
+      const clear=s?.frame===frame&&s.playing&&!s.seeking&&s.rate===1&&
+        voice?.playing&&!voice.active&&!voice.muted&&out?.context.state==='running';
+      if(o.gain){if(!clear)stopOpening();return;}
+      if(s?.frame!==frame||performance.now()>until)return stopOpening();
+      if(!o.buffer||!clear||(voice.status!=='not-applicable'&&voice.cue-w.core90.t<o.buffer.duration+1))return;
+      const source=out.context.createBufferSource();
+      o.gain=out.context.createGain();
+      o.gain.gain.value=w.traAnnouncementGain?.(o.buffer)??.89;
+      source.buffer=o.buffer;
+      source.connect(o.gain).connect(out);
+      source.onended=()=>{if(opening===o)stopOpening();};
+      source.start();
+    },100);
+  }
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopOpening();});
+  async function change(key,auto=false) {
+    if(busy)return;
+    if(loadRiding()||!state.ready || (key&&!guide.resolve(key))){
+      if(tour&&auto)setAmbient(false);
+      return note(loadRiding()?forbid:unavailable);
+    }
+    busy=true;
+    stopOpening();
+    const old=T.snapshot(),camera=old?.frame.contentWindow.views19?.current || 'front';
+    sheet.close();
+    const before=tour;
+    try {
+      if (state.ambient&&!tour) setAmbient(false);
+      if(old) await T.exit();
+      if(before && tour!==before)return;
+      setSpeed(1);
+      const ticket=key?guide.follow(key):guide.followRandom(old);
+      if (!ticket||!T.canEnter()) { note(unavailable);return; }
+      if(key)loadOpening(key);
+      setPlaying(true);
+      const ok=await T.enter();
+      const s=T.snapshot();
+      if(!ok||!s?.ready)return;
+      const views=s.frame.contentWindow.views19;
+      if (views && !views.select(camera)) views.select('front');
+      selected=key?{frame:s.frame,until:ticket.arrSec}:null;
+      if(opening)playOpening(s.frame);
+      if(tour) resetTour(s);
+    } finally {
+      busy=false;
+      if(!opening?.frame)stopOpening();
+      if(tour && !T.snapshot()?.ready)setAmbient(false);
+    }
+  }
+  function resetTour(s){
+    tour.elapsed=0;tour.last=performance.now();
+    tour.until=selected?.frame===s.frame && selected.until>s.sec ? selected.until:null;
+  }
+  function nextRide(){
+    const current=T.snapshot()?.frame.contentWindow.core90?.line?.id?.slice(0,-2);
+    if(!tour.queue.length){
+      const bag=guide.list.slice();
+      while(bag.length)tour.queue.push(bag.splice(Math.floor(Math.random()*bag.length),1)[0]);
+    }
+    const i=tour.queue.findIndex(x=>x.line!==current&&guide.resolve(x.key));
+    const next=tour.queue.splice(i<0?0:i,1)[0];
+    return change(next.key,true);
+  }
+  function startAmbient(){
+    if(tour)return;
+    if(loadRiding()) {queueMicrotask(()=>{setAmbient(false);note(forbid);});return;}
+    tour={queue:[]};
+    const s=T.snapshot();
+    if(s?.ready){
+      resetTour(s);
+      if(s.sec>=s.end)nextRide();
+      else if(!s.playing)T.play(true);
+    } else nextRide();
+  }
+  $('rxAmbient').onclick=()=>{
+    if(loadRiding())return note(forbid);
+    sheet.close();
+    if(tour){setAmbient(false);return;}
+    setAmbientStyle('train');
+    if(!state.ambient)setAmbient(true);
+  };
+  // 讓車內的快捷鍵和按鈕都經過同一條時間軸，不讓車包單獨走時。
+  function shortcuts(e) {
+    const s=T.snapshot();
+    if(!s?.ready||sheet.open||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||
+      e.target.closest?.('input,select,textarea,button,[contenteditable]')||
+      s.frame.contentDocument.querySelector('dialog[open]')||!$('musicPlModal').hidden)return;
+    if(e.key==='Escape') {
+      e.preventDefault();e.stopImmediatePropagation();T.exit();return;
+    }
+    const multiplier={1:1,2:2,3:4}[e.key];
+    if(!multiplier&&!['Space','ArrowRight','ArrowLeft'].includes(e.code))return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if(e.repeat)return;
+    if(multiplier)setRate(multiplier);
+    else if(e.code==='Space')play.click();
+    else if(s.seekable)seek(s.sec+(e.code==='ArrowRight'?600:-600));
+  }
+  window.addEventListener('keydown',shortcuts,true);
+  function refresh(){
+    const s=T.snapshot();
+    if (!s){
+      rail=drag=selected=null;showIntro(null);toast.hidden=true;
+      if(sheet.open&&!sheet.querySelector('.rx-tabs').hidden)sheet.close();
+      if(tour&&!busy)setAmbient(false);
+      return;
+    }
+    tools();
+    if(!s.ready)return;
+    s.frame.contentWindow.addEventListener('keydown',shortcuts,true);
+    window.RideWeather?.apply(s);
+    if (s.seeking&&!sheet.open) note(tx('正在跳段…','Seeking…','移動中…','이동 중…'),0);
+    else toast.hidden=true;
+    update(s);
+  }
+  function update(s){
+    if (!s?.ready || document.hidden)return;
+    themeControls(s.frame.contentDocument);timeline(s);showIntro(s);
+    if (s.waiting && waitingFrame!==s.frame && !sheet.open) {
+      waitingFrame=s.frame;
+      note(waitingText(),4200);
+    } else if (!s.waiting && waitingFrame) {
+      waitingFrame=null;
+      if (toast.textContent===waitingText()) toast.hidden=true;
+    }
+    if(sheet.open && tab==='trip')updateTrip(s);
+    if(sheet.open && tab==='settings')syncSettings();
+    if (!tour){
+      if (s.seekable && s.playing && !s.seeking && s.sec>=s.end && !s.live)T.play(false);
+      return;
+    }
+    const now=performance.now(), dt=Math.min(1,(now-tour.last)/1000);
+    tour.last=now;
+    if (busy||drag||sheet.open||s.seeking||!s.playing||s.frame.contentDocument.querySelector('dialog[open]'))return;
+    tour.elapsed+=dt;
+    if (s.sec>=s.end || (tour.until!=null?s.sec>=tour.until:tour.elapsed>90)) nextRide();
+  }
+  window.RideExplore={open,langChanged,speaking:()=>!!opening,startAmbient,stopAmbient:()=>{tour=null;},trainLabel:()=>tx('視角：列車','View: Train','視点：列車','시점: 열차')};
+  window.addEventListener('ridetransportchange',()=>{
+    window.RideStories?.apply(T.snapshot());
+    refresh();
+  });
+  setInterval(()=>update(T.snapshot()),300);
+})();

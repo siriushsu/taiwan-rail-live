@@ -1,0 +1,268 @@
+// App 的列車視角：替 ride/entry.js 扮演網站主頁。地圖、班表與派車都在 App，這裡只把 App 送來的位置換成主頁那幾支函式的答案，
+// 路線選擇、對位、換景、聲音與天色仍由 entry.js 處理，網站改好的 App 也跟著好。
+//
+// App → 頁面（window.RailRide，參數是 JSON 字串）
+//   open(開場包)、curve(曲線)、step(行駛包)、pause(true|false)、sound(true|false)
+// 頁面 → App：{type:'loaded'}、{type:'ready'}、{type:'back'}、{type:'failed', why}
+//
+// 共同欄位：v 固定 2；simSec 地圖時鐘（當日秒數）；rate 倍速，暫停 0；now 地圖時鐘是否跟著真實時間
+// 開場包 {v, simSec, rate, now, sys, train, title, date, wallDay, …}
+//   國鐵、高鐵、阿里山  stops:[{name, arr, dep, stop, plannedDwell}]、prevNight；高鐵另有 stations:[{name, d}]（公里）
+//   捷運、輕軌          id、line:{id, loop, hasShape, stations:[{name, lat, lon, d}], runs:[站間行駛秒]}，
+//                       照時刻表的班次另有 trip:[站序, 秒, …]、tripDay、express
+// 行駛包 {v, simSec, rate, now, self, feed?}
+//   self  {lat, lon, t}；t 是這班車此刻的班表秒，跟 stops、trip 同一條時間軸
+//         官方即時的捷運另有 {p, at, dir, no, term, next, nextSec, ended}：p 站序（可帶小數）、at 停靠中、dir 1 遞增 -1 遞減
+//   feed  只有台鐵：{own:{sec, hold?, run?}, cars, runs}，內容照 ride/tra/runtime/trip/feed.mjs 檔首的行駛包
+// 曲線 {v, simSec, points:[[秒差, 站序＋到下一站的里程比例], …]}，高鐵用；停站中是整數
+/* global haversineKm, runBetween, freqTrainTime, klrtTripDirection */
+const DAY = 86400;
+const rideArg = new URLSearchParams(location.search);
+const rideNear = (t, ref) => t + DAY * Math.round((ref - t) / DAY); // 換成最接近 ref 的那一天
+
+var I18N_LANG = ['en', 'ja', 'ko'].includes(rideArg.get('lang')) ? rideArg.get('lang') : 'zh-TW';
+document.documentElement.lang = I18N_LANG;
+document.documentElement.dataset.theme = rideArg.get('theme') === 'dark' ? 'dark' : 'light';
+
+// quality.js 讀這個鍵。上次在前景被系統收掉就從輕量開始；沒量過才用 App 判定的起始級別。
+(() => {
+  const key = 'trainmap-ride-quality-auto';
+  try {
+    const old = JSON.parse(localStorage.getItem(key));
+    const level = rideArg.get('crashed') === '1' ? 'light' : old && Date.now() < old.until ? '' : rideArg.get('tier');
+    if (level) localStorage.setItem(key, JSON.stringify({ level, until: Date.now() + 30 * 864e5 }));
+  } catch {}
+})();
+
+window.RailRide = (() => {
+  'use strict';
+  let pack = null, step = null, stepAt = 0, prior = null, curve = null;
+  let phase = 'loading', moving = false, trouble = '', drift = 0;
+  const contexts = [];
+  for (const name of ['AudioContext', 'webkitAudioContext']) {
+    const Base = window[name];
+    if (Base) window[name] = class extends Base { constructor(...a) { super(...a); contexts.push(this); } };
+  }
+
+  function post(message) {
+    const ios = window.webkit?.messageHandlers?.railRide;
+    if (ios) ios.postMessage(message); else window.RailRideHost?.post(JSON.stringify(message));
+  }
+  function fail(why) { if (phase === 'gone') return; phase = 'gone'; post({ type: 'failed', why }); }
+  // 兩包之間照倍速往前推。App 停送超過兩秒就停在原地，不自己猜位置。
+  const lag = () => step ? Math.min(2, (performance.now() - stepAt) / 1000) * step.rate : 0;
+  const clock = () => step ? (step.simSec + lag() + DAY) % DAY : 0;
+  // 地圖時鐘比這班車的班表秒快多少：誤點、待避等候都在裡面
+  const late = () => step ? rideNear(step.simSec - step.self.t, 0) : 0;
+
+  // ── 台鐵：App 已經照同一份格式算好，補上兩包之間走過的時間就交給車窗
+  function feedOf() {
+    const runs = new Map(), sent = new Map();
+    let own = null, ownSent = null, listed = new Set(), at = null, base = null;
+    const api = {
+      take(f) {
+        if (f.own.run) own = f.own.run;
+        for (const [no, run] of Object.entries(f.runs || {})) runs.set(no, run);
+      },
+      work: () => true,
+      prepare: () => !!own,
+      get own() { return own; },
+      reset() { ownSent = null; sent.clear(); },
+      packet(_, most = 2) {
+        const f = step.feed, more = lag(), now = clock();
+        at = at == null ? now : at + rideNear(now - base, 0); base = now;
+        const go = c => c.hold ? { sec: c.sec, hold: true } : { sec: c.sec + more };
+        const me = go(f.own), cars = [], add = {}, on = new Set();
+        if (ownSent !== own) me.run = ownSent = own;
+        for (const c of f.cars || []) {
+          const run = runs.get(c.no);
+          if (!run) continue;
+          if (sent.get(c.no) !== run) {
+            if (most-- > 0) { sent.set(c.no, run); add[c.no] = run; } else if (!sent.has(c.no)) continue;
+          }
+          cars.push({ no: c.no, ...go(c) }); on.add(c.no);
+        }
+        // 車窗會忘掉沒列到的車，再出現時要整份重送
+        for (const no of listed) if (!on.has(no)) sent.delete(no);
+        const near = new Set((f.cars || []).map(c => c.no));
+        for (const no of runs.keys()) if (!near.has(no)) runs.delete(no);
+        listed = on;
+        return { v: 1, at, rate: step.rate, own: me, cars, runs: add };
+      }
+    };
+    return api;
+  }
+
+  // ── 官方即時的捷運車：兩包之間平滑，畫面慢一包
+  function observed() {
+    const b = step.self, a = prior?.self;
+    let p = b.p;
+    if (a && Number.isFinite(a.p) && Math.abs(b.p - a.p) < 1) {
+      const u = Math.min(1, (performance.now() - stepAt) / Math.max(50, stepAt - prior.at));
+      p = a.p + (b.p - a.p) * u;
+    }
+    return { ...b, p };
+  }
+
+  // 高鐵：某一秒在第幾站、走了多少。停站照班表到離站，行駛中照 App 的曲線
+  function segment(tr, sec) {
+    const s = tr.stops, t = schedWrapT(s, sec);
+    if (t < s[0].arrSec || t > s.at(-1).depSec) return null;
+    let i = 0;
+    while (i < s.length - 1 && s[i + 1].arrSec <= t) i++;
+    if (t <= s[i].depSec) return { i, dwell: true, f: 0 };
+    let f = (t - s[i].depSec) / (s[i + 1].arrSec - s[i].depSec);
+    const x = curve && rideNear(sec - curve.simSec, 0), q = curve?.points;
+    if (q?.length > 1 && x >= q[0][0] && x <= q.at(-1)[0]) {
+      let lo = 0, hi = q.length - 1;
+      while (hi - lo > 1) { const m = lo + hi >> 1; if (q[m][0] <= x) lo = m; else hi = m; }
+      const at = q[lo][1] + (q[hi][1] - q[lo][1]) * (x - q[lo][0]) / (q[hi][0] - q[lo][0]);
+      f = Math.max(0, Math.min(1, at - i));
+    }
+    return { i, dwell: false, f };
+  }
+
+  // 內層框架讀不到手機的瀏海與底部橫條，換成 App 量好給的數字
+  const inset = (rideArg.get('safe') || '').split(',').map(x => (+x || 0) + 'px');
+  function fit() {
+    for (const f of document.querySelectorAll('#en1Ride iframe')) for (const css of f.contentDocument.querySelectorAll('style')) {
+      if (css.textContent.includes('env(safe-area-inset-')) css.textContent = css.textContent.replace(/env\(safe-area-inset-(top|right|bottom|left)[^)]*\)/g,
+        (_, side) => inset[['top', 'right', 'bottom', 'left'].indexOf(side)] || '0px');
+    }
+    // 右側小地圖固定離螢幕邊 12 px，橫拿時瀏海可能在那一側
+    for (const f of document.querySelectorAll('#en1Ride iframe')) for (const id of ['mm1', 'mm1open']) {
+      const el = f.contentDocument.getElementById(id);
+      if (el) el.style.marginRight = `max(0px, calc(${inset[1] || '0px'} - 12px))`;
+    }
+  }
+
+  function follow() {
+    const p = pack, sys = p.sys;
+    state.wallDay = p.wallDay || p.date;
+    if (p.stops) {
+      const stops = p.stops.map(s => ({ name: s.name, arrSec: s.arr, depSec: s.dep, stop: s.stop, _plannedDwell: s.plannedDwell || undefined }));
+      if (p.prevNight) stops._prevNight = true;
+      if (p.stations) stops[0].segLn = { stations: p.stations };
+      state.followTrain = { sys, train: p.train, title: p.title, stops, _rday: p.date };
+      return;
+    }
+    const line = { ...p.line, _sys: sys, _ttServiceDay: p.tripDay, segs: p.line.runs?.map(run => ({ run })) };
+    line._tt = p.trip ? [p.trip] : null;
+    state.freqFollow = p.trip ? { ln: line, tr: p.trip } : { ln: line, core: true, vehicleId: p.id };
+  }
+
+  async function enter() {
+    trouble = '';
+    if (!window.RideTransport?.canEnter()) return fail('unsupported');
+    const ok = await window.RideTransport.enter();
+    if (!ok || !window.RideTransport.snapshot()) return fail(trouble || 'enter');
+    fit();
+    const doc = window.RideTransport.snapshot().frame.contentDocument;
+    new doc.defaultView.MutationObserver(fit).observe(doc.head, { childList: true });   // 小地圖和視角鈕的樣式有時比進場晚到
+    window.RideSky.mount(doc);
+    drift = 0;
+    return true;
+  }
+  async function start() {
+    phase = 'entering';
+    follow();
+    state.ready = true;
+    if (await enter()) { phase = 'shown'; post({ type: 'ready' }); }
+  }
+  // 車窗的時鐘是自己走的（台鐵除外），手機休眠回來可能跟 App 差一截；差多了就原地重新對位
+  async function realign() {
+    if (moving || phase !== 'shown') return;
+    moving = true;
+    try { await window.RideTransport.exit(); await enter(); } finally { moving = false; }
+  }
+  addEventListener('ridetransportchange', () => setTimeout(() => {
+    if (moving || phase !== 'shown' || window.RideTransport.snapshot()) return;
+    if (trouble) return fail(trouble);
+    phase = 'gone'; post({ type: 'back' });
+  }));
+
+  return {
+    // 以下給 entry.js 用的主頁函式讀
+    get info() { return pack; }, get self() { return step?.self || null; }, clock, late, observed, segment,
+    trouble(text) { trouble = String(text); },
+    heard(sec) { drift = rideNear(sec - clock(), 0); },
+    feed: null,
+    // 給 App 呼叫
+    boot() { phase = 'idle'; post({ type: 'loaded' }); },
+    open(json) {
+      const p = JSON.parse(json);
+      if (p.v !== 2) return fail('version');
+      pack = p; this.feed = p.sys === 'tra_sched' ? feedOf() : null;
+    },
+    curve(json) { curve = JSON.parse(json); },
+    step(json) {
+      const now = performance.now();
+      if (step) prior = { self: step.self, at: stepAt };
+      step = JSON.parse(json); stepAt = now;
+      state.playing = step.rate > 0;
+      state.clockAtNow = !!step.now;
+      if (step.feed) this.feed?.take(step.feed);
+      if (pack && phase === 'idle') start().catch(e => { console.warn('[列車視角]', e); fail('error'); });
+      else if (phase === 'shown' && !this.feed && Math.abs(drift) > 2) realign();
+    },
+    pause(on) { for (const c of contexts) (on ? c.suspend() : c.resume()).catch(() => {}); },
+    sound(on) { for (const c of contexts) (on ? c.resume() : c.suspend()).catch(() => {}); }
+  };
+})();
+
+// ═════════ 以下是 entry.js、weather.js、quality.js 會用到的主頁名稱 ═════════
+var state = {
+  ready: false, playing: true, speedMult: 1, mode: 'live', clockAtNow: true, wallDay: '',
+  followTrain: null, freqFollow: null, trains: null, live: null, music: null,
+  // 時鐘永遠以 App 為準；entry.js 每秒寫回的是車窗自己的時鐘，拿來看兩邊差多少
+  get simSec() { return RailRide.clock(); },
+  set simSec(sec) { RailRide.heard(sec); }
+};
+var SCHED_K = 1, photoRide = null, _blockSim = null;
+var M = { raw: null, getZoom: () => 0, getCenter: () => ({ lat: RailRide.self.lat, lng: RailRide.self.lon }) };
+var apiUrl = path => path;
+var isPlayTrain = () => false, loadRiding = () => false, liveActive = () => false, metroLiveOn = () => false;
+var updateBlockHolds = () => {}, restartRideBlocks = () => {}, alignLiveClock = () => {}, syncTimeUI = () => {}, armTick = () => {};
+function tick() {}
+function setSimSec(sec) { state.simSec = sec; }
+function setPlaying(on) { state.playing = on; }
+function showToast(text) { RailRide.trouble(text); }
+function todayStr() { return new Date(Date.now() + 288e5).toISOString().slice(0, 10); }
+
+// 國鐵、高鐵、阿里山
+const rideHsr = tr => tr.sys === 'thsr_sched';
+function blockKeyOf(tr) { return tr.sys + ':' + tr.train; }
+function blockHoldSec() { return 0; }
+function blockRunDelay(tr) { return rideHsr(tr) ? 0 : RailRide.late(); }
+function schedWrapT(s, t) { return rideNear(t - (s[0].segLn ? RailRide.late() : 0), (s[0].arrSec + s.at(-1).depSec) / 2); }
+function trainSeg(tr, sec) { return RailRide.segment(tr, sec); }
+function trainPos() { return RailRide.self; }
+function trainPosAt() { return RailRide.self; }
+function traRunDay() { return RailRide.info.date; }
+function trainDisplayNo(tr) { return tr.title || tr.train; }
+window.RideFeed = Object.freeze({ open: () => RailRide.feed });
+
+// 捷運、輕軌
+function freqSysIdOf(ln) { return ln._sys; }
+function freqTripKey(ln, tr) { return [ln._sys, ln.id, tr[0], tr[1], tr.at(-2), tr.at(-1)].join(':'); }
+function freqThroughTrip(ln, tr) { return tr; }
+function metroShiftSec() { return 0; }
+function tymcKindOf(ln) { return ln._sys === 'tymc' && RailRide.info.express ? 'exp' : null; }
+// 時刻表班次。誤點扣在這裡，回傳的下一站時刻是實際會到的時刻，跟主頁相同
+function freqTrainInfoAt(ln, tr, t) {
+  const raw = freqTrainTime(tr, t), n = tr.length, late = RailRide.late();
+  if (raw == null) return { pos: null };
+  let i = n - 2;
+  for (let j = 1; j < n; j += 2) if (tr[j] > raw - late) { i = j - 1; break; }
+  const { lat, lon } = RailRide.self;
+  return { pos: { lat, lon }, nextName: ln.stations[tr[i]].name, nextSec: tr[i + 1] + late, loop: !!ln.loop,
+    termName: ln.loop ? null : ln.stations[tr[n - 2]].name, routeDirection: ln.loop ? klrtTripDirection(ln, tr) : null };
+}
+function metroCoreFollowRecordWithGrace(f) { return RailRide.self ? { ln: f.ln } : null; }
+function metroCoreVehicleInfo({ ln }) {
+  const v = RailRide.observed();
+  return { ln, pos: { progress: v.p, atStation: !!v.at, direction: v.dir > 0 ? 2 : 1, lat: v.lat, lon: v.lon }, loop: !!ln.loop,
+    routeDirection: ln.loop ? v.dir : null, terminalDisplay: !!v.ended, source: 'app', officialNo: v.no || '',
+    termName: v.term || '', nextName: v.next || '', nextSec: v.nextSec ?? null };
+}
+var trtcOfficialFollowRecord = metroCoreFollowRecordWithGrace, trtcOfficialVehicleInfo = () => null;

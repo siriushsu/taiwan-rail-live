@@ -413,6 +413,9 @@ for (const [from, to] of FILES) {
 const scenery = path.join(ROOT, 'scripts', 'landscape_scenery.patch');
 const skipTree2 = existsSync(path.join(OUT, 'shared/tree2.mjs')) ? [] : ['--exclude=landscape-web/engine/shared/tree2.mjs'];
 execFileSync('git', ['apply', '--no-index', '--whitespace=error-all', ...skipTree2, scenery], {cwd: ROOT});
+// 晨昏與近景樹木沿用前一步的天際線及樹冠篩選，套完再檢查所有相對 import。
+const twilight = path.join(ROOT, 'scripts', 'landscape_twilight.patch');
+execFileSync('git', ['apply', '--no-index', '--whitespace=error-all', twilight], {cwd: ROOT});
 const bytesOut = FILES.reduce((sum, [, to]) => sum + readFileSync(path.join(OUT, to)).length, 0);
 // 上游新 import 一支沒同步的模組（例如 ride/、trains/）時，上面的補丁照樣全對到，網站卻整個引擎載不起來：每條相對 import 都要找得到檔
 const missing = [];

@@ -1,0 +1,47 @@
+;
+(() => {
+  "use strict";
+  const Q = new URLSearchParams(location.search);
+  if (Q.get("mm2") === "0") return;
+  if (Object.getOwnPropertyDescriptor(Object.prototype, "isWebGLRenderer")) return;
+  const G = window.mm2gl = { renderers: [], cab: null, world: null, frame: 0 };
+  Object.defineProperty(Object.prototype, "isWebGLRenderer", {
+    configurable: true,
+    enumerable: false,
+    get() {
+      return void 0;
+    },
+    set(v) {
+      Object.defineProperty(this, "isWebGLRenderer", { value: v, writable: true, configurable: true, enumerable: true });
+      const r = this;
+      let cur = null;
+      G.renderers.push(r);
+      Object.defineProperty(r, "render", {
+        configurable: true,
+        get() {
+          return cur;
+        },
+        set(f) {
+          if (cur) {
+            cur = f;
+            return;
+          }
+          const o = f;
+          cur = function(sc, cam) {
+            try {
+              if (sc && cam && cam.isPerspectiveCamera) {
+                if (sc.fog) G.world = { sc, cam };
+                else if (sc.children.some((c) => c.isHemisphereLight)) {
+                  G.cab = { sc, cam, r: this };
+                  G.frame++;
+                }
+              }
+            } catch (e) {
+            }
+            return o.call(this, sc, cam);
+          };
+        }
+      });
+    }
+  });
+})();

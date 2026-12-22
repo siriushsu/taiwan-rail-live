@@ -62,6 +62,7 @@ export const GEOMETRY_SOURCE = {
   'data/tra_gps_runs.json': null,               // 站間行駛曲線,只有站名與千分比,不含座標與錄程者資訊
   'data/tra_run_profiles.json': null,           // 輸出只有時間與沿跑段的里程,不含座標(里程由 data/tra.json 線形算)
   'data/tra_track_sections.json': null,         // 只有站對→單線/雙線與平行股道長度佔比,不含座標(幾何來自 rail-3d/physical/network.json)
+  'data/tra_section_throats.json': null,       // 只有站對的長度、單線咽喉佔比與進路編號,不含座標(幾何來自 rail-3d/physical/network.json)
   'data/tra_overtake_tracks.json': null,        // 只有各站動線用過的路線編號與每股的阻擋路線清單,不含座標(幾何來自 rail-3d/physical/network.json)
   'data/tra_platforms.json': 'OSM',
   'data/tra_schedule_dense.json': 'TDX+OSM',   // 通過站沿 tra.json 線形內插

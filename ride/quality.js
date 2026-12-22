@@ -1,0 +1,214 @@
+// 列車視角的畫質分四級。電腦從精細開始，手機和平板從標準開始。
+// 開車後量實際速度，跟不上就降一級並記在這台裝置。手動選過就照手動的。
+(() => {
+  'use strict';
+  // pixels、ratio：畫布上限。fps：每秒最多幾格。leaf：遠處樹葉的省略門檻，越大省略越多。
+  const LEVELS = {
+    fine: {pixels:175e4, ratio:1.7, fps:60, leaf:1},
+    standard: {pixels:88e4, ratio:1.35, fps:60, leaf:1},
+    smooth: {pixels:62e4, ratio:1.35, fps:30, leaf:8},
+    light: {pixels:50e4, ratio:1.1, fps:30, leaf:8}
+  };
+  const order = Object.keys(LEVELS);
+  const KEY = 'trainmap-ride-quality', AUTO = KEY + '-auto', LIVE = KEY + '-live';
+  const known = level => Object.hasOwn(LEVELS, level) ? level : '';
+  function load(key, box = 'localStorage') {
+    try { return window[box].getItem(key); } catch { return null; }
+  }
+  function save(key, value, box = 'localStorage') {
+    try { value ? window[box].setItem(key, value) : window[box].removeItem(key); } catch {}
+  }
+
+  let chosen = known(load(KEY)), result = null, now = 'standard', view = null, panel = null;
+  try { result = JSON.parse(load(AUTO)); } catch {}
+
+  // 量到的結果七天後重新量，避免一次過熱就一直停在低畫質。
+  const measured = () => result && Date.now() < result.until ? known(result.level) : '';
+  function remember(level, days = 7) {
+    result = level && {level, until:Date.now() + days * 864e5};
+    save(AUTO, result && JSON.stringify(result));
+  }
+  function pick() {
+    if (chosen) return chosen;
+    const level = measured() || (matchMedia('(pointer:fine)').matches ? 'fine' :
+      navigator.deviceMemory <= 2 ? 'light' : 'standard');
+    // 手機的省電預設開著。只跟隨使用者自己打開的。
+    return load('trainmap-powersave') === '1' && order.indexOf(level) < 2 ? 'smooth' : level;
+  }
+  // 像素、格數和樹葉馬上換。陰影與反鋸齒從下一站起換，其餘要下次上車。
+  function update() {
+    const level = pick();
+    if (level !== now) {
+      now = level;
+      if (view) view.resized = true;
+      mark();
+    }
+    paint();
+  }
+  function choose(level) {
+    chosen = level;
+    save(KEY, level);
+    if (!level) remember(null); // 選回自動就重新量
+    update();
+  }
+
+  // 看車窗時整頁當掉，這個記號會留下來。回地圖、切到背景和離開網頁都會清掉。
+  function mark() {
+    save(LIVE, window.RideTransport?.snapshot() && !document.hidden ? now : null, 'sessionStorage');
+  }
+  function crashed(level) {
+    chosen = ''; save(KEY, null);
+    remember(level === 'fine' ? 'standard' : 'light', 30);
+  }
+  const last = known(load(LIVE, 'sessionStorage'));
+  if (last) { crashed(last); save(LIVE, null, 'sessionStorage'); }
+  window.addEventListener('ridetransportchange', mark);
+  window.addEventListener('pagehide', () => save(LIVE, null, 'sessionStorage'));
+  let back = -Infinity; // 上次從背景回來的時間
+  document.addEventListener('visibilitychange', () => { mark(); if (!document.hidden) back = performance.now(); });
+
+  // 等畫面真的畫完才回傳，算得到顯示卡的時間。
+  function finish(w) {
+    const gl = w.lean90?.renderer.getContext();
+    gl?.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  }
+  // 行駛中每三秒算一次平均。太慢時再量畫一格要多久：畫得完卻慢，是系統限制格數，不降級。
+  function meter(w) {
+    let quiet = 0, sum = 0, frames = 0, slow = 0, quick = 0, again = 0, cost = null;
+    return (ts, step, begin) => {
+      const core = w.core90;
+      if (chosen || step > 2000 || document.hidden || !core?.playing || core.changing || w.trip23?.seeking ||
+          !w.frameElement?.parentElement.classList.contains('show')) quiet = ts + 3000;
+      if (ts < quiet) { sum = frames = slow = 0; cost = null; return; }
+      const budget = 1000 / LEVELS[now].fps;
+      if (cost) {
+        finish(w);
+        if (cost.push(performance.now() - begin) < 8) return;
+        const ms = cost.sort((a,b) => a - b)[4];
+        cost = null;
+        if (slow) {
+          if (ms > budget) { remember(order[order.indexOf(now) + 1]); update(); quiet = ts + 3000; }
+          else quiet = ts + 30000;
+        } else if (ms > 8) remember(now);
+        else if (++quick === 3) remember('fine');
+        return;
+      }
+      sum += step;
+      frames++;
+      if (sum < 3000) return;
+      const mean = sum / frames;
+      sum = frames = 0;
+      slow = now !== 'light' && mean > budget * 1.25 ? slow + 1 : 0;
+      if (slow > 1 || (slow && mean > budget * 2)) cost = [];
+      else if (!slow && now === 'standard' && !measured() && ts > again) { again = ts + 20000; cost = []; }
+    };
+  }
+
+  // 車窗頁最先呼叫。車包原本就看這幾個值決定畫質，不必改車包。
+  function attach(w) {
+    now = pick();
+    const media = w.matchMedia.bind(w), request = w.requestAnimationFrame.bind(w), cancel = w.cancelAnimationFrame.bind(w);
+    const mine = view = {resized:false}, measure = meter(w), live = new Map();
+    let main = null, drawn = -Infinity, id = 0;
+    w.matchMedia = query => /pointer:\s*fine/.test(query) ? {matches:now === 'fine', media:query} : media(query);
+    Object.defineProperty(w, 'devicePixelRatio', {configurable:true, get() {
+      const {pixels, ratio} = LEVELS[now];
+      return Math.min(devicePixelRatio, ratio, Math.sqrt(pixels / (w.innerWidth * w.innerHeight)));
+    }});
+    Object.defineProperty(w, 'rideScreenRatio', {get:() => devicePixelRatio});
+    // 只限制畫車窗的主迴圈。沿線載入、下一站預備和小地圖照螢幕的節奏跑。
+    w.requestAnimationFrame = fn => {
+      const n = ++id;
+      const run = ts => {
+        if (fn === main && ts - drawn < 1000 / LEVELS[now].fps - 7) { live.set(n, request(run)); return; }
+        live.delete(n);
+        if (fn === main && mine.resized) { mine.resized = false; w.dispatchEvent(new w.Event('resize')); }
+        const before = w.ride?.state, begin = performance.now();
+        fn(ts);
+        if (w.ride?.state === before) return;
+        main = fn;
+        measure(ts, ts - drawn, begin);
+        drawn = ts;
+      };
+      live.set(n, request(run));
+      return n;
+    };
+    w.cancelAnimationFrame = n => { cancel(live.get(n)); live.delete(n); };
+    // 改尺寸會清空畫布，同一格就要補畫。
+    w.addEventListener('resize', () => { drawn = -Infinity; });
+    // 顯示卡斷線後，沿線的貼圖補不回來。先回地圖，下次上車重新載入。
+    // 在背景時斷線是系統收回資源，通知可能回到前景才到，不當成裝置跑不動。
+    w.document.addEventListener('webglcontextlost', () => {
+      w.rideQuality.loaded = '';
+      if (window.RideTransport?.snapshot()?.frame?.contentWindow !== w) return;
+      if (!document.hidden && performance.now() - back > 5000) crashed(now);
+      window.RideTransport.exit();
+      showToast(text()[12], {wrap:true});
+    }, true);
+    mark();
+    return w.rideQuality = {
+      loaded: now,
+      get leaf() { return LEVELS[now].leaf; },
+      params: {phone78:'0', ...(now === 'light' && {quality:'low'})}
+    };
+  }
+  // 標準與順暢只差馬上能換的項目，留著的車窗可以沿用。
+  const kind = level => level === 'smooth' ? 'standard' : level;
+  function stale(w) {
+    update();
+    return !!w.rideQuality && kind(w.rideQuality.loaded) !== kind(now);
+  }
+
+  const words = {
+    'zh-TW': ['畫質', '自動', '精細', '標準', '順暢', '輕量', '自動選擇：', '下次搭車起全部套用。',
+      '線條和陰影較細緻，適合電腦和新手機。', '適合一般手機和平板。',
+      '每秒約 30 格，遠處樹葉較少，比較省電。', '關閉陰影，簡化樹木和駕駛室，適合較舊的裝置。',
+      '列車視角的畫面中斷了，再點一次「列車視角」就能繼續。'],
+    en: ['Graphics', 'Auto', 'High', 'Standard', 'Steady', 'Light', 'Auto: ', 'Fully applied from your next ride.',
+      'Smoother edges and finer shadows. Best on computers and newer phones.', 'For most phones and tablets.',
+      'About 30 frames a second with fewer distant leaves. Uses less battery.', 'No shadows, with simpler trees and cab. For older devices.',
+      'Train view was interrupted. Tap Train view again to continue.'],
+    ja: ['画質', '自動', '高精細', '標準', '安定', '軽量', '自動選択：', '次の乗車からすべて反映されます。',
+      '輪郭と影が細かくなります。パソコンや新しいスマホ向けです。', '一般的なスマホとタブレット向けです。',
+      '毎秒約30コマ。遠くの葉を減らし、電池の消費を抑えます。', '影をなくし、木と運転室を簡略にします。古い端末向けです。',
+      '列車視点の表示が中断しました。もう一度「列車視点」を押すと再開します。'],
+    ko: ['화질', '자동', '고화질', '표준', '안정', '경량', '자동 선택: ', '다음 탑승부터 모두 적용됩니다.',
+      '윤곽과 그림자가 더 섬세합니다. 컴퓨터와 최신 휴대폰에 알맞습니다.', '일반 휴대폰과 태블릿에 알맞습니다.',
+      '초당 약 30프레임. 먼 나뭇잎을 줄여 배터리를 아낍니다.', '그림자를 끄고 나무와 운전실을 단순하게 표시합니다. 오래된 기기용입니다.',
+      '열차 시점 화면이 중단되었습니다. 열차 시점을 다시 누르면 이어집니다.']
+  };
+  const text = () => words[I18N_LANG] || words['zh-TW'];
+  function paint() {
+    if (!panel) return;
+    const w = text(), at = order.indexOf(now);
+    const loaded = window.RideTransport?.snapshot()?.frame?.contentWindow?.rideQuality?.loaded;
+    panel.querySelector('b').textContent = w[0];
+    panel.querySelector('[role=status]').textContent = chosen ? '' : w[6] + w[at + 2];
+    panel.querySelector('[role=group]').setAttribute('aria-label', w[0]);
+    panel.querySelectorAll('button').forEach((b, i) => {
+      b.textContent = w[i + 1];
+      b.setAttribute('aria-pressed', String(b.dataset.level === chosen));
+    });
+    panel.querySelector('p').textContent = w[at + 8] + (loaded && kind(loaded) !== kind(now) ? w[7] : '');
+  }
+  function mount(el) {
+    if (!panel) {
+      panel = document.createElement('div');
+      panel.id = 'rxQuality';
+      panel.className = 'rx-set';
+      panel.innerHTML = '<div class="rx-level-head"><b id="rxQualityTitle"></b><span id="rxQualityNow" role="status"></span></div>' +
+        '<div class="rx-music" role="group"></div><p class="rx-desc"></p>';
+      for (const level of ['', ...order]) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.dataset.level = level;
+        b.addEventListener('click', () => choose(level));
+        panel.children[1].append(b);
+      }
+      new MutationObserver(paint).observe(document.documentElement, {attributes:true, attributeFilter:['lang']});
+    }
+    if (panel.parentNode !== el) el.replaceChildren(panel);
+    paint();
+  }
+  window.RideQuality = {attach, stale, mount, level:() => now};
+})();

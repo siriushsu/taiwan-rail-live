@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import {verifyRuntimeAssets} from './verify_runtime_assets.mjs';
 // 部署設定的「整包覆蓋」防線——npm run check-deploy-config（已掛進 ship_web 的 preflight）
 //
@@ -100,6 +101,13 @@ if (!fs.existsSync(aiPath)) {
   const missing = Object.entries(REQUIRED_ASSETSIGNORE).filter(([k]) => !lines.has(k));
   if (!missing.length) ok(`.assetsignore 的 ${Object.keys(REQUIRED_ASSETSIGNORE).length} 條高後果排除都在`);
   for (const [k, why] of missing) fail(`🔴 .assetsignore 少了 "${k}" —— ${why}`);
+  // 反過來也要查：排除規則不准擋到列車視角。`app` 這種沒有斜線的規則曾經把 ride/app/（App 內嵌的車窗頁）整個排掉，
+  // 本機伺服器直接讀資料夾看不出來，上線才會 404。
+  const git = args => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean);
+  const ride = git(['-c', 'core.quotePath=false', 'ls-files', '--', 'ride']);
+  const cut = git(['-c', 'core.quotePath=false', 'ls-files', '-c', '-i', '--exclude-from=.assetsignore', '--', 'ride']);
+  if (ride.includes('ride/app/index.html') && !cut.length) ok(`列車視角 ${ride.length} 個檔都會上傳`);
+  else fail(`🔴 .assetsignore 擋掉列車視角 ${cut.length} 個檔（共 ${ride.length} 個）：${cut.slice(0, 6).join('、') || '找不到 ride/app/index.html'}`);
 }
 
 // ── 3. 新北捷官網的集中出口（NtmPoller）與它的帳 ───────────────────────────────

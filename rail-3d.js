@@ -11,7 +11,7 @@
   const {formationFor,tripDirection,stationDirection}=await import(base+'formations.js');
   const directionCache=new WeakMap();function timetableDirection(tr,ln){if(!directionCache.has(tr))directionCache.set(tr,tripDirection(tr,ln.stations.length,!!ln.loop));return directionCache.get(tr);}
   // 防追撞要用 3D 編組資料的 actual 長度；不能讀 dispatch plan.lengthM，那是派車預留值（例如區間車可只有 60 m）。
-  const formationLengthM=tr=>{const sp=specialOf(tr),f=formationFor({systemId:tr.sys,carName:tr.carName,typeName:tr.typeName,
+  const formationLengthM=tr=>{const sp=specialOf(tr),f=formationFor({systemId:tr.sys,trainNo:String(tr.train),carName:tr.carName,typeName:tr.typeName,
     stockId:sp?.stock?.id,branchId:sp?.branch?.id,namedId:sp?.named?.id},'actual');return f?.lengths.reduce((a,b)=>a+b,0)||null;};
   // 機捷車種讀官方 TrainType(index.html 的 tymcKindOf,來源 TDX StationTimeTable),不由停靠樣態回推——
   // 官方另有「跳站的普通車」,回推會把它畫成 5 節直達車。實測今日兩種日型 607 班官方全部有標,
@@ -82,7 +82,7 @@
       if(!skipVehicles)for(const tr of state.trains){
         if(tr!==state.followTrain&&!state.visible.has(tr.typeName))continue;
         const pos=trainPos(tr,state.simSec);if(!pos||!nearby(pos,state.followTrain===tr))continue;
-        const g=trainSeg(tr,state.simSec-liveDelaySec(tr)-blockHoldSec(tr));
+        const g=trainSeg(tr,state.simSec-blockRunDelay(tr)-blockHoldSec(tr));
         const route=pos.physical?pos.route:g?.ln?lineRecord(g.ln,tr.sys):null;
         const id=[tr.sys,day,tr.train,tr.stops[0]?.depSec,tr.stops.at(-1)?.arrSec].join(':');
         add(id,pos,{systemId:tr.sys,routeId:route?.routeId||null,route,color:tr.color||'#438477',publicLabel:String(tr.train),trainNo:String(tr.train),typeName:tr.typeName,carName:tr.carName,stockId:specialOf(tr)?.stock?.id||null,branchId:specialOf(tr)?.branch?.id||null,namedId:specialOf(tr)?.named?.id||null,chainageM:pos.physical?pos.chainageM:Number.isFinite(g?.d)?g.d*1000:null,railDirection:pos.physical?pos.railDirection:null,formationFacing:pos.formationFacing||1,
@@ -95,7 +95,7 @@
         const followed=state.followTrain===tr;
         if(!followed&&!(ownTrainOnTab(tr.sys)&&state.ownTrainShow))continue;
         const pos=trainPos(tr,state.simSec);if(!pos)continue;
-        const g=trainSeg(tr,state.simSec-liveDelaySec(tr)-blockHoldSec(tr));
+        const g=trainSeg(tr,state.simSec-blockRunDelay(tr)-blockHoldSec(tr));
         const route=pos.physical?pos.route:g?.ln?lineRecord(g.ln,tr.sys):null;
         const id=[tr.sys,day,tr.train,tr.stops[0]?.depSec,tr.stops.at(-1)?.arrSec].join(':');
         add(id,pos,{systemId:tr.sys,routeId:route?.routeId||null,route,color:tr.color,publicLabel:tr.label,typeName:tr.typeName,carName:tr.carName,

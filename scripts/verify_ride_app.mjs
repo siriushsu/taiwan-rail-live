@@ -1,0 +1,213 @@
+// App 車窗頁（ride/app/）：同一個無視窗瀏覽器開兩頁。一頁是主頁地圖，扮演 App，把一班車的位置照 ride/app/map.js 檔首的格式送出；
+// 另一頁是 App 內嵌的車窗頁。確認進得去、車窗跟地圖在同一站間、同一時刻，天氣鈕點得到，回地圖有通知。
+// node scripts/verify_ride_app.mjs [--only=tra,hsr,afr,metro,live,R,KR,C,A,BL,KO] [--shots=資料夾] [--webkit] [--log]
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
+import { chromium, webkit } from 'playwright';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const args = Object.fromEntries(process.argv.slice(2).map(a => { const [k, v = '1'] = a.replace(/^--/, '').split('='); return [k, v]; }));
+for (const k of Object.keys(args)) if (!['only', 'shots', 'webkit', 'log', 'wide'].includes(k)) { console.error('不認得的參數：' + k); process.exit(2); }
+execFileSync(process.execPath, [path.join(root, 'scripts/build_ride_app.mjs'), '--check'], { stdio: 'inherit' });
+
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml',
+  '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.glb': 'model/gltf-binary', '.wasm': 'application/wasm', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4' };
+const missing = new Set();
+const server = createServer((q, r) => {
+  let p = decodeURIComponent(new URL(q.url, 'http://x').pathname);
+  if (p.endsWith('/')) p += 'index.html';
+  const f = path.join(root, p);
+  if (p.startsWith('/api/')) return r.writeHead(503).end('{}');
+  if (!f.startsWith(root + path.sep) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { missing.add(p); return r.writeHead(404).end(); }
+  r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
+});
+await new Promise(ok => server.listen(0, '127.0.0.1', ok));
+const site = `http://127.0.0.1:${server.address().port}/`;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+const browser = args.webkit ? await webkit.launch({ headless: true })
+  : await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
+let failed = 0;
+// --wide＝橫拿。safe 依序是上、右、下、左
+const view = args.wide ? { width: 852, height: 393 } : { width: 393, height: 852 }, safe = args.wide ? [0, 59, 21, 59] : [59, 0, 34, 0];
+try {
+  const context = await browser.newContext({ viewport: view, locale: 'zh-TW', timezoneId: 'Asia/Taipei', isMobile: !args.webkit, hasTouch: true, deviceScaleFactor: 2 });
+  await context.route('https://**', r => r.abort());
+  // 素材站只允許正式網域跨來源讀取，本機由測試程式代抓
+  await context.route('https://tiles.railisland.tw/**', async r => {
+    try { const a = await r.fetch({ timeout: 20000 }); await r.fulfill({ response: a, headers: { ...a.headers(), 'access-control-allow-origin': '*' } }); } catch { await r.abort().catch(() => {}); }
+  });
+  const map = await context.newPage();
+  await map.addInitScript(() => { try { localStorage.setItem('trainmap-howto-seen', '1'); } catch {} });
+  await map.goto(`${site}?g=all&opening=0&t=10:00&map=landscape&landscape=new`, { waitUntil: 'domcontentloaded' });
+  await map.waitForFunction(() => typeof state !== 'undefined' && state.ready && window.S21Rail && window.RideFeed && window.railIslandPhysical?.protectTracks &&
+    state.trains?.some(t => t.sys === 'tra_sched'), null, { timeout: 90000 });
+
+  // 在主頁裡扮演 App。start 回傳開場包，next 回傳這一刻的曲線與行駛包
+  await map.evaluate(() => {
+    const day = () => String(state.wallDay || '');
+    const base = () => ({ v: 2, simSec: state.simSec, rate: state.playing ? state.speedMult : 0, now: false });
+    const trains = sys => state.trains.filter(t => t.sys === sys && !t.loop && !t._cancelled && !t.stops._prevNight && !isPlayTrain(t) &&
+      t.stops[0].depSec < state.simSec - 900 && t.stops.at(-1).arrSec > state.simSec + 1800);
+    const common = (tr, more) => ({ ...base(), sys: tr.sys, train: String(tr.train), title: trainDisplayNo(tr), date: tr._rday || day(), wallDay: day(),
+      stops: tr.stops.map(s => ({ name: s.name, arr: s.arrSec, dep: s.depSec, stop: s.stop !== false, plannedDwell: !!s._plannedDwell })), ...more });
+    const lines = () => [...(state.lines || []), ...(state.decoLines || [])];
+    function metroOf(sys, id) {
+      const ln = lines().find(l => l.id === id && freqSysIdOf(l) === sys), list = ln?._tt || [];
+      const tr = list.find(t => t[1] < state.simSec - 200 && t.at(-1) > state.simSec + 400);
+      return tr && { ln, tr };
+    }
+    const makers = {
+      tra() {
+        for (const tr of trains('tra_sched')) {
+          if (!S21Trips.make(tr)) continue;
+          const feed = RideFeed.open(tr);
+          if (!feed) continue;
+          for (let i = 0; i < 400 && !feed.prepare(20); i++);
+          return { open: common(tr), next() { feed.work(10); const f = feed.packet(1, 4), p = trainPos(tr, state.simSec);
+            return { step: { ...base(), self: { lat: p.lat, lon: p.lon, t: f.own.sec }, feed: f } }; } };
+        }
+      },
+      hsr() {
+        const tr = trains('thsr_sched').find(t => S21HSR.map(t)?.frac > .15), line = tr.stops[0].segLn || state.trackLines.find(l => l.id === 'THSR');
+        const at = sec => { const g = trainSeg(tr, sec); return g && g.i + (g.dwell ? 0 : g.f); };
+        let last = -1e9;
+        return { open: common(tr, { stations: line.stations.map(s => ({ name: s.name, d: s.d })) }), next() {
+          const p = trainPos(tr, state.simSec), out = { step: { ...base(), self: { lat: p.lat, lon: p.lon, t: state.simSec } } };
+          if (state.simSec - last > 20) { last = state.simSec; const points = []; for (let x = -5; x <= 60; x++) { const u = at(last + x); if (u != null) points.push([x, u]); } out.curve = { v: 2, simSec: last, points }; }
+          return out;
+        } };
+      },
+      afr() {
+        const tr = trains('afr_sched').find(t => S21Rail.map(t));
+        return tr && { open: common(tr), next() { const p = trainPos(tr, state.simSec); return { step: { ...base(), self: { lat: p.lat, lon: p.lon, t: state.simSec } } }; } };
+      },
+      metro(sys, id) {
+        const { ln, tr } = metroOf(sys, id);
+        return { at: sec => { const f = { ln, tr }, m = RideSystems.accepts(ln) ? RideSystems.map(ln, f, freqTrainInfoAt(ln, tr, sec), sec) : null;
+            if (m) return { q: m.q, k: m.k };
+            const x = RideSystems.timed(ln, tr, sec, freqTrainInfoAt(ln, tr, sec)).p, q = tr[0] < tr.at(-2) ? x : ln.stations.length - 1 - x; return { q, k: Math.floor(q) }; },
+          open: { ...base(), sys, date: ln._ttServiceDay, wallDay: day(), id: 'x', trip: tr, tripDay: ln._ttServiceDay, express: tymcKindOf(ln, tr) === 'exp',
+          line: { id, loop: !!ln.loop, hasShape: !!ln.hasShape, stations: ln.stations.map(({ name, lat, lon, d }) => ({ name, lat, lon, d })), runs: ln.segs.map(s => s?.run ?? null) } },
+          next() { const p = freqTrainInfoAt(ln, tr, state.simSec).pos; return { step: { ...base(), self: { lat: p.lat, lon: p.lon, t: state.simSec } } }; } };
+      },
+      // 同一班車改成官方即時的樣子：只給站序，沒有未來位置
+      live(sys, id) {
+        const { ln, tr } = metroOf(sys, id), made = makers.metro(sys, id), dir = Math.sign(tr.at(-2) - tr[0]);
+        const { trip, tripDay, ...open } = made.open;
+        return { open, next() {
+          const i = freqTrainInfoAt(ln, tr, state.simSec), x = RideSystems.timed(ln, tr, state.simSec, i);
+          return { step: { ...base(), self: { lat: i.pos.lat, lon: i.pos.lon, t: state.simSec, p: x.p, at: !!x.at, dir, no: '101', term: i.termName, next: i.nextName, nextSec: i.nextSec, ended: false } } };
+        } };
+      }
+    };
+    window.fakeApp = { start(kind, ...a) { this.made = makers[kind](...a); return this.made?.open; }, next() { return this.made.next(); } };
+  });
+
+  // 車窗此刻在哪一站間、走了幾成；跟主頁的答案比
+  const where = () => {
+    const w = document.querySelector('#en1Ride.show iframe')?.contentWindow, c = w?.core90;
+    if (!c?.line) return null;
+    const p = w.trip23?.where?.();
+    return { line: c.line.id, leg: c.leg, t: +c.t.toFixed(2), sec: p?.sec, index: p?.index, playing: c.playing, from: c.line.stations[c.leg]?.name, to: c.line.stations[c.leg + 1]?.name,
+      title: w.document.getElementById('l90title')?.textContent, next: w.document.getElementById('l90next')?.textContent, left: w.document.getElementById('l90left')?.textContent };
+  };
+  // 左上角的說明要在瀏海下面，右上角留給 App 的「回地圖」
+  const heading = () => {
+    const d = document.querySelector('#en1Ride.show iframe').contentDocument;
+    const boxes = [...d.querySelectorAll('#rideTop50 *')].map(e => e.getBoundingClientRect()).filter(r => r.width > 1 && r.height > 1);
+    const side = ['mm1', 'mm1open'].map(id => d.getElementById(id)?.getBoundingClientRect()).filter(r => r?.width > 1);
+    return { side: Math.max(0, ...side.map(r => r.right)), top: Math.min(...boxes.map(r => r.top)), left: Math.min(...boxes.map(r => r.left)), right: Math.max(...boxes.map(r => r.right)), env: [...d.querySelectorAll('style')].some(s => s.textContent.includes('env(safe-area')) };
+  };
+  // 天氣鈕跟同時看得到的控件、安全範圍、右上角留給 App 的「回地圖」都不能重疊
+  const crowded = ([st, sr, sb, sl]) => {
+    const d = document.querySelector('#en1Ride.show iframe').contentDocument, sky = d.getElementById('sky'), W = innerWidth, H = innerHeight;
+    const box = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
+    const hit = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > .5 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > .5;
+    const me = box(sky), right = W - Math.max(8, sr), top = Math.max(10, st), out = [];
+    if (me[0] < sl || me[1] < st || me[2] > W - sr || me[3] > H - sb) out.push('超出安全範圍');
+    if (hit(me, [right - (W > H ? 160 : 98), top, right, top + 44])) out.push('壓到回地圖');
+    for (const e of d.querySelectorAll('button, a, input, #hint, #l90left, #l90title, #mm1, #storyCaption')) {
+      if (!sky.contains(e) && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && hit(me, box(e))) out.push(e.id || e.textContent.trim().slice(0, 8));
+    }
+    return out;
+  };
+  const cases = [['tra'], ['hsr'], ['afr'], ['metro', 'mrt', 'R'], ['metro', 'krtc', 'KR'], ['metro', 'krtc', 'C'], ['metro', 'tymc', 'A'], ['live', 'mrt', 'BL'], ['live', 'krtc', 'KO']];
+  const only = args.only?.split(',');
+  for (const [kind, ...a] of cases) {
+    if (only && !only.includes(kind) && !only.includes(a.at(-1))) continue;
+    const name = [kind, ...a].join('-'), errors = [];
+    const page = await context.newPage();
+    try {
+      page.on('pageerror', e => errors.push(String(e).slice(0, 300)));
+      if (args.log) page.on('console', m => { if (!/favicon/.test(m.text())) console.log('   ›', m.type(), m.text().slice(0, 400)); });
+      await page.addInitScript(() => { window.posts = []; window.RailRideHost = { post: j => window.posts.push(JSON.parse(j)) }; });
+      if (args.log) await page.addInitScript(() => { if (top === window) setInterval(() => { const f = document.querySelector('#en1Ride iframe')?.contentWindow; if (f) console.log('狀態', f.document.readyState, 'trip23', !!f.trip23?.load, 'feed', !!f.rideFeed, 'line', f.core90?.line?.id, 'changing', f.core90?.changing, 'ride', !!f.ride?.state, 'failed', f.rideFailed, f.location.href.slice(-160)); }, 3000); });
+      const open = await map.evaluate(a => fakeApp.start(...a), [kind, ...a]);
+      assert(open, '地圖上找不到這種車');
+      await page.goto(`${site}ride/app/?app=1&lang=zh-TW&theme=light&safe=${safe}&tier=standard`);
+      await page.waitForFunction(() => posts.some(p => p.type === 'loaded'), null, { timeout: 15000 });
+      const t0 = Date.now();
+      await page.evaluate(j => RailRide.open(j), JSON.stringify(open));
+      let on = true, sent = 0;
+      const pump = (async () => { while (on) {
+        const x = await map.evaluate(() => fakeApp.next());
+        await page.evaluate(([c, s]) => { if (c) RailRide.curve(c); RailRide.step(s); }, [x.curve && JSON.stringify(x.curve), JSON.stringify(x.step)]);
+        sent++; await sleep(170);
+      } })();
+      pump.catch(() => {});
+      await page.waitForFunction(() => posts.some(p => p.type === 'ready' || p.type === 'failed'), null, { timeout: 60000 });
+      const posts = await page.evaluate(() => window.posts), ms = Date.now() - t0;
+      assert(posts.some(p => p.type === 'ready'), '沒有進到車窗：' + JSON.stringify(posts));
+      const rows = [];
+      for (let i = 0; i < 6; i++) {
+        await sleep(2000);
+        const truth = await map.evaluate(() => ({ sec: fakeApp.next().step.self.t }));
+        rows.push({ truth: +truth.sec.toFixed(1), ...await page.evaluate(where) });
+      }
+      const head = await page.evaluate(heading);
+      assert(head.top >= safe[0] && head.left >= safe[3] && head.right <= view.width - safe[1] - 106 && head.side <= view.width - safe[1] && !head.env, '頂端說明的位置：' + JSON.stringify(head));
+      if (args.shots) { fs.mkdirSync(args.shots, { recursive: true }); await page.screenshot({ path: path.join(args.shots, name + '.png') }); }
+      assert(await page.evaluate(async () => {
+        const d = document.querySelector('#en1Ride.show iframe').contentDocument, css = d.createElement('style');
+        css.textContent = 'x-late{top:env(safe-area-inset-top)}'; d.head.append(css); await new Promise(requestAnimationFrame);
+        const ok = !css.textContent.includes('env('); css.remove(); return ok;
+      }), '晚到的樣式沒換成 App 給的安全範圍');
+      const ride = page.frameLocator('#en1Ride.show iframe'), rainy = () => document.querySelector('#en1Ride.show iframe').contentWindow.RideEnv.look?.rain;
+      await page.touchscreen.tap(view.width * .43, view.height * .3);
+      await ride.locator('#sky>button').tap({ timeout: 4000 });
+      await ride.locator('#sky [data-weather=rain]').tap({ timeout: 4000 });
+      await page.waitForFunction(rainy, null, { timeout: 5000 });
+      assert.deepEqual(await page.evaluate(crowded, safe), [], '天氣鈕打開時重疊');
+      if (args.shots) await page.screenshot({ path: path.join(args.shots, name + '-rain.png') });
+      await ride.locator('#sky [data-weather=auto]').tap({ timeout: 4000 });
+      assert.equal(await page.evaluate(() => RideWeather.mode), 'auto');
+      on = false; await pump;
+      assert(rows.every(r => r.line && r.playing), '車窗沒有在動：' + JSON.stringify(rows.at(-1)));
+      // 台鐵的時刻逐包跟著 App；其他系統是車窗自己的時鐘，差兩秒以上才重新對位，這裡多留一秒多給對位的過程
+      if (rows[0].sec != null) for (const r of rows) assert(Math.abs(r.sec - r.truth) < (kind === 'tra' ? 1.5 : 3.5), `班表秒差 ${(r.sec - r.truth).toFixed(2)}`);
+      if (kind === 'metro') for (const r of rows) {
+        const expect = await map.evaluate(sec => fakeApp.made.at(sec), r.truth);
+        assert(expect.k === r.leg || Math.abs(expect.q - Math.round(expect.q)) < .1, `站間不同：地圖第 ${expect.q.toFixed(2)} 站、車窗第 ${r.leg} 段`);
+      }
+      await page.evaluate(() => RideTransport.exit());
+      await page.waitForFunction(() => posts.at(-1).type === 'back', null, { timeout: 5000 });
+      assert.deepEqual(errors, []);
+      console.log(`✓ ${name}　${open.title || open.line?.id}　${ms} ms 進場，送 ${sent} 包　${JSON.stringify(rows.at(-1))}`);
+    } catch (e) {
+      failed++;
+      console.log(`✗ ${name}　${e.message}\n   訊息 ${JSON.stringify(await page.evaluate(() => window.posts).catch(() => null))}　錯誤 ${JSON.stringify(errors)}`);
+    }
+    await page.close();
+  }
+  const lost = [...missing].filter(p => p.startsWith('/ride/'));
+  if (lost.length) { failed++; console.log('✗ 車窗檔案 404：' + lost.slice(0, 5).join('、')); }
+} finally {
+  await Promise.race([browser.close(), sleep(5000)]);
+  server.close();
+}
+process.exit(failed ? 1 : 0);

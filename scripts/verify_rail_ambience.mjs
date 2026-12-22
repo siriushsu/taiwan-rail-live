@@ -1,16 +1,16 @@
 #!/usr/bin/env node
-// 車聲圖層(App 限定的鐵軌環境音)驗收。雙引擎 x 手機/桌面兩寬度。
+// 車聲圖層(Web Audio 與 App 原生播放)驗收。雙引擎 x 手機/桌面兩寬度。
 //
 // 驗的是【行為】不是【存在】:開關真的點一次、偏好真的寫進 localStorage、位移真的推得出「車在動」、
 // 原生層真的收到 { on, src, gain }。原生層用 Proxy 替身(任何方法都回 resolved promise),
 // 只有 setAmbience 會把參數記進 window.__amb——所以判準看的是「原生被叫了什麼」,不是 JS 內部旗標。
-// 網站版(沒有 RAIL_APP_VERSION / RAIL_AMBIENCE_AVAILABLE)那一列必須整個不現形、整條路徑不碰原生。
+// 網站在播放器第一次開啟時用 HEAD 探測音檔。測試提供靜音 WAV 或 404，兩條路徑都不碰授權原檔。
 //
 // 突變自檢(各考一層):
 //   · 把 updateFollowCamera 裡的 ambNotePos 拿掉 → S1 紅
 //   · AMB_STOP_MPS 改成 -1 → B4 停站那條紅(永遠不會淡出)
 //   · ambBindToggle 不加 .avail → B1 紅
-//   · ambTick 開頭的 ambAvailable() 守門拿掉 → C2 紅(網站版會去碰不存在的原生物件)
+//   · ambTick 開頭的 ambAvailable() 守門拿掉 → C2 紅(不支援 Web Audio 時誤啟動)
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, resolve } from 'node:path';
@@ -24,6 +24,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
   '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2', '.mp3': 'audio/mpeg' };
 const AMB_SRC = 'audio/train-ride-loop.mp3';
+const WEB_SRC = '/audio/train-ride-loop.bin';
 
 const src = await readFile(join(ROOT, 'index.html'), 'utf8');
 console.log(`[G0] ROOT=${ROOT}`);
@@ -62,10 +63,22 @@ const server = createServer(async (req, res) => {
 });
 await new Promise(r => server.listen(PORT, '127.0.0.1', r));
 
-async function boot(browser, { app, width, tag }) {
+async function boot(browser, { app, width, tag, webAudio = true }) {
   const ctx = await browser.newContext({ viewport: { width, height: 800 }, hasTouch: width < 768, isMobile: width < 768, locale: 'zh-TW' });
-  await ctx.addInitScript(({ app }) => {
+  // 本測試只驗聲音。讓地圖讀空白圖磚，避免遠端向量圖磚與字形請求影響 pageerror。
+  await ctx.route('https://tiles.openfreemap.org/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    const headers = { 'access-control-allow-origin': '*' };
+    if (/\/planet\/?$/.test(path)) return route.fulfill({ headers, json: {
+      tilejson: '3.0.0', tiles: ['https://tiles.openfreemap.org/empty/{z}/{x}/{y}.pbf'], minzoom: 0, maxzoom: 14,
+    } });
+    if (path.endsWith('.json')) return route.fulfill({ headers, json: {} });
+    return route.fulfill({ headers, contentType: 'application/x-protobuf', body: Buffer.alloc(0) });
+  });
+  await ctx.addInitScript(({ app, webAudio }) => {
     try { localStorage.setItem('trainmap-howto-seen', '1'); localStorage.setItem('trainmap-appearance', 'light'); } catch (e) {}
+    localStorage.setItem('ri-home-opening', '0');
+    if (!webAudio) window.AudioContext = window.webkitAudioContext = undefined;
     if (app) {
       window.RAIL_APP_VERSION = '9.9.9';
       window.RAIL_AMBIENCE_AVAILABLE = true;
@@ -76,7 +89,7 @@ async function boot(browser, { app, width, tag }) {
         return () => Promise.resolve({ ok: true, remove() {} });
       } });
     }
-  }, { app });
+  }, { app, webAudio });
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', e => { errs.push(String(e).slice(0, 160)); console.error(`   [pageerror ${tag}]`, String(e).slice(0, 160)); });
@@ -87,6 +100,7 @@ async function boot(browser, { app, width, tag }) {
 }
 
 const openMenu = page => page.evaluate(() => { state.music._effKey = ''; window.musicPlOpen(); });
+const toggle = page => page.viewportSize().width < 768 ? page.tap('#mplAmbTg') : page.click('#mplAmbTg');
 const rowState = page => page.evaluate(() => {
   const row = document.getElementById('mplAmb'), tg = document.getElementById('mplAmbTg');
   if (!row) return null;
@@ -96,18 +110,91 @@ const rowState = page => page.evaluate(() => {
     txt: (row.querySelector('b') || {}).textContent || '' };
 });
 
+// 1/4 秒、8 kHz 單聲道 PCM。用頁面既有的對稱轉換產出測試用 .bin，瀏覽器照常解碼與循環播放。
+async function silentLoop(page) {
+  const samples = 2000, bytes = samples * 2;
+  const wav = Buffer.alloc(44 + bytes);
+  wav.write('RIFF'); wav.writeUInt32LE(36 + bytes, 4); wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(16000, 28);
+  wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34);
+  wav.write('data', 36); wav.writeUInt32LE(bytes, 40);
+  return Buffer.from(await page.evaluate(data =>
+    Array.from(new Uint8Array(ambWebUnscramble(new Uint8Array(data).buffer))), [...wav]));
+}
+
+async function checkWeb(browser, width, label, available) {
+  const tag = label + (available ? '/web' : '/missing');
+  const { ctx, page, errs } = await boot(browser, { app: false, width, tag });
+  try {
+    const bin = available ? await silentLoop(page) : null;
+    const requests = [];
+    await page.route('**' + WEB_SRC, route => {
+      const method = route.request().method();
+      requests.push(method);
+      return route.fulfill({ status: available ? 200 : 404, contentType: 'application/octet-stream',
+        body: available && method === 'GET' ? bin : Buffer.alloc(0) });
+    });
+    // WebKit 回報 response 時頁面可能還沒處理 HEAD。等開關本身使用的 fetch，連 404 也要等到探測結束。
+    await page.evaluate(async path => {
+      const fetch = window.fetch;
+      let probe;
+      window.fetch = (url, init) => {
+        const response = fetch(url, init);
+        if (init?.method === 'HEAD' && new URL(url, location.href).pathname === path) probe = response;
+        return response;
+      };
+      try { window.musicPlOpen(); } finally { window.fetch = fetch; }
+      if (!probe) throw new Error('未探測網站車聲');
+      await probe;
+    }, WEB_SRC);
+    const r = await rowState(page);
+    ok(`${tag} W1 開播放器只探測一次，依音檔是否存在顯示車聲`, requests.join() === 'HEAD' && r && r.avail === available &&
+      (available ? r.display === 'flex' && r.h > 20 && r.checked === 'false' : r.display === 'none' && r.h === 0), JSON.stringify({ requests, r }));
+    if (available) {
+      await toggle(page);
+      const pref = await page.evaluate(() => localStorage.getItem('trainmap-ambience'));
+      ok(`${tag} W2 點開車聲後記住偏好，車未動還不下載`, (await rowState(page)).checked === 'true' &&
+        pref === '{"on":true}' && requests.join() === 'HEAD', JSON.stringify({ requests, pref }));
+    } else {
+      // 模擬之前已開過車聲的訪客。本次站台沒有音檔，放空與前景恢復也不能反覆下載。
+      await page.evaluate(() => window.ambSetOn(true));
+    }
+    const start = await page.evaluate(async () => {
+      state.ambient = true; window.ambTick();
+      const error = await ambWeb.loading.then(() => '', e => e.message);
+      window.ambTick(true);
+      return { error, native: typeof window.RAIL_NATIVE_AUDIO, loop: ambWeb.src?.loop,
+        duration: ambWeb.src?.buffer.duration, src: !!ambWeb.src };
+    });
+    ok(`${tag} W3 只抓一次音檔，不呼叫原生`, start.native === 'undefined' && requests.join() === 'HEAD,GET', JSON.stringify({ requests, start }));
+    if (available) {
+      ok(`${tag} W4 Web Audio 解碼並設定循環`, start.loop && Math.abs(start.duration - .25) < .001, JSON.stringify(start));
+      await page.waitForFunction(() => ambWeb.ctx.state === 'running' && Math.abs(ambWeb.gain.gain.value - state.music.vol * .8) < .01);
+      await toggle(page);
+      await page.waitForFunction(() => !ambWeb.src && ambWeb.gain.gain.value === 0);
+      ok(`${tag} W5 關掉車聲後淡出停播並記住偏好`, (await rowState(page)).checked === 'false' &&
+        await page.evaluate(() => !state.amb.playing && localStorage.getItem('trainmap-ambience') === '{"on":false}'));
+    } else {
+      ok(`${tag} W4 缺檔時不建立播放來源`, !start.src && start.error === 'ambience 404', JSON.stringify(start));
+    }
+    ok(`${tag} W6 整輪零 pageerror`, errs.length === 0, errs.join(' | '));
+  } finally { await ctx.close(); }
+}
+
 for (const [eng, launcher] of [['chromium', chromium], ['webkit', webkit]].filter(([e]) => ENGINES.includes(e))) {
-  const browser = await launcher.launch();
+  const browser = await launcher.launch({ headless: true });
   for (const w of WIDTHS) {
     const tag = `${eng}/${w}`;
 
-    // ── C. 網站版:列不現形、路徑不碰原生 ───────────────────────────────────────────────
+    await checkWeb(browser, w, tag, true);
+    await checkWeb(browser, w, tag, false);
+    // ── C. 瀏覽器不支援 Web Audio 時，列不現形、路徑不碰原生 ─────────────────────────
     {
-      const { ctx, page, errs } = await boot(browser, { app: false, width: w, tag: tag + '/web' });
+      const { ctx, page, errs } = await boot(browser, { app: false, width: w, tag: tag + '/unsupported', webAudio: false });
       await openMenu(page);
       const r = await rowState(page);
-      ok(`${tag} C1 網站版車聲列存在但不現形`, !!r && !r.avail && r.display === 'none' && r.h === 0, JSON.stringify(r));
-      const before = errs.length;
+      ok(`${tag} C1 無 Web Audio 時車聲列存在但不現形`, !!r && !r.avail && r.display === 'none' && r.h === 0, JSON.stringify(r));
       const c2 = await page.evaluate(() => {
         try {
           window.ambSetOn(true);
@@ -119,7 +206,7 @@ for (const [eng, launcher] of [['chromium', chromium], ['webkit', webkit]].filte
           return { threw: false, native: typeof window.RAIL_NATIVE_AUDIO, playing: a.playing, on: a.on };
         } catch (e) { state.followTrain = null; return { threw: String(e).slice(0, 120) }; }
       });
-      ok(`${tag} C2 網站版即使被叫到也不碰原生、不拋錯`, c2.threw === false && c2.native === 'undefined' && c2.playing === false && errs.length === before, JSON.stringify(c2));
+      ok(`${tag} C2 無 Web Audio 時即使被叫到也不碰原生、不拋錯`, c2.threw === false && c2.native === 'undefined' && c2.playing === false && errs.length === 0, JSON.stringify(c2));
       await ctx.close();
     }
 
@@ -129,8 +216,7 @@ for (const [eng, launcher] of [['chromium', chromium], ['webkit', webkit]].filte
     let r = await rowState(page);
     ok(`${tag} B1 App 版車聲列現形、預設關`, !!r && r.avail && r.display === 'flex' && r.h > 20 && r.checked === 'false' && r.txt.length > 0, JSON.stringify(r));
 
-    // 真的點開關(不是 evaluate 改 class):手機寬度是觸控 click
-    await page.click('#mplAmbTg');
+    await toggle(page);
     r = await rowState(page);
     const pref = await page.evaluate(() => localStorage.getItem('trainmap-ambience'));
     ok(`${tag} B2 點一下開關 → 開、偏好落地`, r.checked === 'true' && r.on && pref === '{"on":true}', JSON.stringify({ r, pref }));
@@ -185,7 +271,7 @@ for (const [eng, launcher] of [['chromium', chromium], ['webkit', webkit]].filte
     ok(`${tag} B6 停跟 → off`, b6.moving.on === true && b6.cleared.on === false, JSON.stringify(b6));
 
     // 關掉開關:車再怎麼動都不准叫原生 on
-    await page.click('#mplAmbTg');
+    await toggle(page);
     const b7 = await page.evaluate(() => {
       const a = state.amb, calls = window.__amb; const n0 = calls.length;
       state.followTrain = { __stub: 1 };

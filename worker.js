@@ -277,6 +277,109 @@ const bodyResCached = async (edge, cacheKey, body, status, cc) => {
 // jsonRes 的「同時寫進邊緣快取」版本;參數順序刻意與 jsonRes 對齊,只在前面多了 edge 與 cacheKey。
 const jsonResCached = (edge, cacheKey, obj, status, cc) => bodyResCached(edge, cacheKey, JSON.stringify(obj), status, cc);
 
+// 只有真的收到 TDX 整輪看板才留存，不能以逐站變更紀錄、補上的本機時刻或錯誤退路回推。
+// 同站點保留本輪及前 60 輪。每次真的刷新只存一包，所有開頁請求共用，不足五輪不回推。
+const TRA_RECENT_MIN = 5, TRA_RECENT_ROUNDS = 60, TRA_RECENT_FRESH_MS = 150e3;
+// 普通輪詢或 cron 可能先寫完當下快取。同 isolate 的首開讀者可共用尚未完成的
+// 歷史寫入，但發起者取消時工作不一定會結束，過了讀取預算就不再沿用。
+const TRA_RECENT_WAIT_MS = 180;
+let traRecentPending = null;
+const traRecentKey = request => new Request(new URL('/api/tra-live__recent_v2', request.url));
+// 快取省去每一列重複的欄位名。缺欄的少數列保留物件，以免 JSON 把 undefined 轉成 null。
+function packTraRecentRow(t) {
+  const no = t.TrainNo, delay = t.DelayTime ?? null, sta = t.StationID, status = t.TrainStationStatus;
+  return no === undefined || sta === undefined || status === undefined ?
+    { no, delay, sta, status } : [no, delay, sta, status];
+}
+function unpackTraRecentRow(t) {
+  if (!Array.isArray(t)) return t;
+  const [no, delay, sta, status] = t;
+  return { no, delay, sta, status };
+}
+function traSourceTime(at) {
+  return typeof at === 'string' && /(?:Z|[+-]\d\d:\d\d)$/.test(at) ? Date.parse(at) : NaN;
+}
+async function readTraRecent(edge, key) {
+  const res = await edge.match(key);
+  if (!res) return [];
+  const frames = await res.json();
+  return Array.isArray(frames) ? frames.slice(-1 - TRA_RECENT_ROUNDS) : [];
+}
+function validTraFrame(frame, day) {
+  const src = traSourceTime(frame?.at), received = frame?.receivedMs;
+  return Number.isFinite(src) && Number.isSafeInteger(received) && received >= src &&
+    received - src <= TRA_RECENT_FRESH_MS && twDayFromMemAt(frame.at) === day &&
+    twDayFromMemAt(new Date(received).toISOString()) === day &&
+    Array.isArray(frame.trains) && frame.trains.length > 0;
+}
+// 以最新輪首見時間往前數，不因命中 55 秒快取而少掉最早一輪。
+// 來源與收到時間都應為約一分鐘一輪，容許半分鐘抖動，缺輪不補。
+function traRecentTail(frames, current) {
+  const result = [], day = twDayFromMemAt(current.at);
+  const continuous = ms => ms >= 30e3 && ms <= 90e3;
+  let after = current;
+  for (let i = frames.length - 1; i >= 0 && result.length < TRA_RECENT_ROUNDS; i--) {
+    const f = frames[i];
+    if (!validTraFrame(f, day)) break;
+    const delta = traSourceTime(after.at) - traSourceTime(f.at);
+    const received = after.receivedMs - f.receivedMs;
+    if (!continuous(delta) || !continuous(received)) break;
+    result.push(f);
+    after = f;
+  }
+  return result.reverse();
+}
+async function rememberTraRecent(edge, key, d, receivedMs) {
+  if (!Array.isArray(d.TrainLiveBoards) || !d.TrainLiveBoards.length) return [];
+  const current = { at: d.UpdateTime, receivedMs, trains: d.TrainLiveBoards.map(packTraRecentRow) };
+  if (!validTraFrame(current, twToday())) return [];
+  const frames = await readTraRecent(edge, key);
+  // 重送不能把首見時間洗成現在，晚到的舊請求也不能接到較新的歷史後方。
+  if (traSourceTime(frames.at(-1)?.at) >= traSourceTime(current.at)) return frames;
+  const next = [...traRecentTail(frames, current), current];
+  await edge.put(key, jsonRes(next, 200, 'public, s-maxage=360'));
+  return next;
+}
+async function cacheTraCurrent(edge, cacheKey, live) {
+  return await jsonResCached(edge, cacheKey, { ...live, srv: Date.now() }, 200, 'public, s-maxage=55, stale-while-revalidate=300');
+}
+// 首開以原請求加 recent=1。歷史快取獨立於當下值，必須核對兩者的最新輪完全相符。
+// 舊客戶端、每分鐘輪詢與推播照用原本的 55 秒快取，錯誤退路也不攜帶歷史。
+async function withTraRecent(response, edge, key, job, brief) {
+  const text = await response.text();
+  let body;
+  try { body = JSON.parse(text); }
+  catch { return new Response(text, { status: response.status, headers: response.headers }); }
+  let receivedMs, recent = [], timer;
+  try {
+    const age = Date.now() - traSourceTime(body.at);
+    if (age >= 0 && age <= TRA_RECENT_FRESH_MS) {
+      const pending = traRecentPending;
+      if (!job && pending?.key === key.url && pending.at === body.at && Date.now() < pending.until)
+        job = pending.job;
+      // 共用工作和直接讀取二選一。逾時或內容不符不再重試。
+      const frames = await Promise.race([job || readTraRecent(edge, key),
+        new Promise(resolve => { timer = setTimeout(() => resolve([]), TRA_RECENT_WAIT_MS); })]);
+      const head = frames.at(-1);
+      if (validTraFrame(head, twToday()) && head.at === body.at && head.receivedMs <= body.srv &&
+          head.trains.length === body.trains.length && head.trains.every((row, i) => {
+            const t = unpackTraRecentRow(row), b = body.trains[i];
+            return t.no === b.no && t.sta === b.sta && t.status === b.status && (t.delay ?? 0) === b.delay;
+          })) {
+        receivedMs = head.receivedMs;
+        const tail = traRecentTail(frames.slice(0, -1), head);
+        // 短歷史也只接受連續且經過同一組快取核對的實報。舊版仍須滿五輪。
+        if (tail.length >= TRA_RECENT_MIN || brief && tail.length) {
+          recent = tail.map(f => ({ at: f.at, receivedMs: f.receivedMs, trains: f.trains.map(unpackTraRecentRow) }));
+        }
+      }
+    }
+  } catch { /* 冷啟、同站點快取不一致或讀取失敗，只使用當下值。 */ }
+  finally { if (timer) clearTimeout(timer); }
+  const short = recent.length > 0 && recent.length < TRA_RECENT_MIN;
+  return jsonRes({ ...body, receivedMs, recent, ...(short ? {brief:true} : {}) }, response.status, 'private, no-store');
+}
+
 async function traLive(request, env, ctx) {
   // 用量埋點:前景分鐘計數器(cam/z 由前端輪詢帶,cache 命中與否都要記到)。觀測絕不可影響服務,例外整段吞掉。
   // 🔴 修復輪次1(Important 6):cron(laPushAll)內部呼叫帶 _src=cron,不是真人前景使用,
@@ -300,8 +403,11 @@ async function traLive(request, env, ctx) {
   // 一致存在;資料齡照舊由 at 誠實帶出,可不可用交給前端 liveDataAgeMs() 判(它已有 30 分門檻)。
   const lastKey = new Request(new URL('/api/tra-live__lastgood', request.url), { method: 'GET' });
   const edge = caches.default;
+  const brief = reqUrl.searchParams.get('brief') === '1';
+  const wantRecent = reqUrl.searchParams.get('recent') === '1' && reqUrl.searchParams.get('_src') !== 'cron';
+  let recentJob;
   const hit = await edge.match(cacheKey);
-  if (hit) return hit;
+  if (hit) return wantRecent ? withTraRecent(hit, edge, traRecentKey(request), null, brief) : hit;
   try {
     if (!mem || Date.now() - memAt > TRA_LIVE_MEM_TTL_MS) {
       // 已經有人在刷了就搭他的便車(見 traLiveInflight 的註解)。失敗會照樣傳播給每一個
@@ -323,6 +429,14 @@ async function traLive(request, env, ctx) {
           memAt = Date.now();
           // 逐站觀測事件擷取:只搭「真的刷新上游」這班順風車(cache 命中/mem 未過期都到不了這裡),零新增 TDX 呼叫
           recordStationEvents(mem, env, ctx);
+          try {
+            const key = traRecentKey(request);
+            recentJob = rememberTraRecent(edge, key, d, memAt).catch(() => []);
+            const pending = { key: key.url, at: d.UpdateTime, until: memAt + TRA_RECENT_WAIT_MS, job: recentJob };
+            traRecentPending = pending;
+            recentJob.then(() => { if (traRecentPending === pending) traRecentPending = null; });
+            ctx?.waitUntil?.(recentJob);
+          } catch { /* 歷史快取不影響即時看板。 */ }
           // 同一班順風車:更新 colo 級「最後成功值」。刻意【不】存 srv——srv 是時鐘偏差量測用的
           // 「回應產生當下的伺服器時鐘」,存進快取幾小時後再吐出來會讓前端誤判裝置時鐘偏差幾小時,
           // 所以取用時才現場補。丟背景不擋回應,失敗吞掉(這只是退路的退路)。
@@ -353,7 +467,8 @@ async function traLive(request, env, ctx) {
     // 🔴 刻意放在回應層而不是 mem 裡:上游掛掉時走下面的 catch 分支回舊 mem,那時 at 是舊的、
     // srv 仍是現在 ⇒ 前端才分得出「資料舊」與「時鐘錯」是兩件不同的事。
     // 邊緣快取重播只會讓 srv 落後(偏差被高估),不會領先 ⇒ 前端取最小值即可濾掉。
-    return await jsonResCached(edge, cacheKey, { ...mem, srv: Date.now() }, 200, 'public, s-maxage=55, stale-while-revalidate=300');
+    const fresh = await cacheTraCurrent(edge, cacheKey, mem);
+    return wantRecent ? withTraRecent(fresh, edge, traRecentKey(request), recentJob, brief) : fresh;
   } catch (e) {
     if (mem) return jsonRes({ ...mem, srv: Date.now() }, 200, 'public, s-maxage=15');
     // 本 isolate 從沒成功過(冷啟/重生),退到同 colo 的最後成功快照——這正是上游長時間斷線時

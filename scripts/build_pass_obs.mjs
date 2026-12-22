@@ -26,6 +26,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, statSy
 import { gzipSync, gunzipSync } from 'zlib';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
+import { restorePrior } from './lib/tra_pass_prior.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE = join(ROOT, '.cache', 'tra_hist');
@@ -622,6 +623,14 @@ async function main() {
       }
     }
     if (Object.keys(rec).length) finalF[t.train] = rec;
+  }
+  // 只在正常建置套用經驗證的同班次歷史比例。留出日、遮站和參數掃描保持獨立。
+  if (argv.every(k => k === '--quiet' || /^\d+$/.test(k))) {
+    const summaries = JSON.parse(readFileSync(join(ROOT, 'scripts/tra_pass_prior.json'), 'utf8'));
+    const gps = JSON.parse(readFileSync(join(ROOT, 'data/tra_gps_runs.json'), 'utf8'));
+    const used = restorePrior({ summaries, schedule: sched, layerA: trains, gps, reports: ob,
+      result: finalF, gates: GATE, segDist });
+    if (used.length) console.log('已補歷史通過比例', used);
   }
   const sortObj = o => Object.fromEntries(Object.entries(o).sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'en', { numeric: true })));
   const metaCommon = {

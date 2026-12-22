@@ -39,7 +39,8 @@ export function sampleTrainSun(out,light,M){
 export function setTrainSun(materials,light,eye){
  for(const m of materials){
   const u=m.uniforms;
-  if(!eye||!light||light.strength<0){u.trainSun.value.w=-1;continue;}
+  if(!eye||!light||light.strength<0){u.trainSun.value.w=-1;u.trainTwilight.value=0;continue;}
+  u.trainTwilight.value=light.twilight||0;
   u.trainSun.value.set(light.x,light.y,light.z,light.strength);
   u.trainSunColor.value.set(light.r,light.g,light.b);
   u.trainEye.value.copy(eye);
@@ -60,11 +61,17 @@ const trainDaylight=`
    body+=D*trainSunColor*(rgb*.32*d+(.045+.25*shine)*glint);
    float edge=1.-min(1.,abs(dot(N,V)));
    body+=cabinLight.x*vec3(.42,.58,.74)*(.045+.24*edge*edge*edge);
+   if(trainTwilight>0.){
+     float twilight=trainTwilight*smoothstep(.0,.15,D);
+     float rim=edge*edge*edge*smoothstep(.0,.77,-dot(V,L));
+     body*=mix(vec3(1.),vec3(.71,.70,.78)+vec3(.32,.15,.03)*d,twilight);
+     body+=twilight*D*trainSunColor*(.56*rim+max(N.z,0.)*.27);
+   }
    lit=mix(lit,body*shade,exposure);
  }`;
 export function installTrainLighting(material,THREE){
  Object.assign(material.uniforms,{
-  trainSun:{value:new THREE.Vector4(0,0,1,-1)},trainSunColor:{value:new THREE.Vector3()},trainEye:{value:new THREE.Vector3()},
+  trainSun:{value:new THREE.Vector4(0,0,1,-1)},trainSunColor:{value:new THREE.Vector3()},trainEye:{value:new THREE.Vector3()},trainTwilight:{value:0},
   trainNight:{value:0},trainTunnel:{value:new THREE.Vector3()},trainBounds:{value:new THREE.Vector2(-1,1)},trainOpacity:{value:1}
  });
  const varyings='varying vec3 bodyNormal,toEye; varying vec2 cabinLight; varying float carriageX;';
@@ -76,7 +83,7 @@ export function installTrainLighting(material,THREE){
    cabinLight=windowLight;
    carriageX=clamp((position.x-trainBounds.x)/(trainBounds.y-trainBounds.x),0.,1.);
    rgb=color;`);
- material.fragmentShader=material.fragmentShader.replace('varying vec3 rgb,nrm;',varyings+' uniform vec4 trainSun; uniform vec3 trainSunColor; uniform float trainNight,trainOpacity; uniform vec3 trainTunnel; varying vec3 rgb,nrm;');
+ material.fragmentShader=material.fragmentShader.replace('varying vec3 rgb,nrm;',varyings+' uniform vec4 trainSun; uniform vec3 trainSunColor; uniform float trainNight,trainOpacity,trainTwilight; uniform vec3 trainTunnel; varying vec3 rgb,nrm;');
  material.fragmentShader=material.fragmentShader.replace('gl_FragColor=vec4(min(vec3(1.),rgb*light+vec3(spec)),1.);}', [
   'float tunnel=carriageX<.5?mix(trainTunnel.x,trainTunnel.y,carriageX*2.):mix(trainTunnel.y,trainTunnel.z,(carriageX-.5)*2.);',
   'float darkness=max(trainNight,tunnel*.94);',

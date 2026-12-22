@@ -33,6 +33,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeParallelIndex, isTrack, segLen, sectionKey, normSta } from './lib/parallel_tracks.mjs';
 import { unknownStationsBetween, farthestAlong } from './lib/track_section_via.mjs';
+import { withVerifiedSidings } from '../rail-3d/physical/verified-sidings.js';
+import { withDirectionalTracks } from '../rail-3d/physical/directional-tracks.js';
 import { createRouteRuntime } from '../rail-3d/physical/route-runtime.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -73,6 +75,14 @@ function pathStats(p) {
 // 長度用 route-runtime 的 unfold()＝畫車端量站間的同一段程式；無條件進位到公釐再加 1 公釐，
 // 讓公尺→公里→公尺的浮點來回與 offsets 累加誤差永遠落在安全側。
 const runtime = createRouteRuntime(net, null);
+// 實體車在雙線區段會沿各自行駛方向分股。剖面同時涵蓋原路徑與修正後較長的路徑。
+const directed = withVerifiedSidings(withDirectionalTracks(net));
+const corrected = createRouteRuntime(directed, null);
+function lengthOf(pid) {
+  if (!net.paths[pid]) return corrected.unfold(String(pid)).path.length;
+  const original = runtime.unfold(String(pid)).path.length;
+  return directed.paths[pid] === net.paths[pid] ? original : Math.max(original, corrected.unfold(String(pid)).path.length);
+}
 // 站對 ← 派車表：plan.stopSignature 第 i 站→第 i+1 站的路徑就是 pathIds[i]
 const pairs = new Map();   // "A|B" → {total, par, maxPath, paths:Set, refs:Set, dir:Map(路徑 id→是否從鍵的第一站出發)}
 for (const [key, plan] of Object.entries(dispatch.plans)) {
@@ -87,12 +97,18 @@ for (const [key, plan] of Object.entries(dispatch.plans)) {
     const p = net.paths[pid]; if (!p) continue;
     rec.paths.add(pid); rec.dir.set(String(pid), normSta(a) === pk.split('|')[0]);
     const st = pathStats(p); rec.total += st.total; rec.par += st.par; for (const r of st.refs) rec.refs.add(r);
-    rec.maxPath = Math.max(rec.maxPath, runtime.unfold(String(pid)).path.length);
+    rec.maxPath = Math.max(rec.maxPath, lengthOf(pid));
   }
 }
 // 待避側線路徑（extend_tra_overtake_sidings.mjs 補的，派車表沒有）：待避車換股時也會畫在上面，只算進最長路徑。
-for (const e of net.extensions || []) for (const [pid, [a, b]] of Object.entries(e.overtakePaths || {})) {
-  const rec = pairs.get(sectionKey(a, b)); if (rec) rec.maxPath = Math.max(rec.maxPath, runtime.unfold(String(pid)).path.length);
+for (const rec of pairs.values()) rec.maxThrough = rec.maxPath;
+for (const e of directed.extensions || []) for (const [pid, [a, b]] of Object.entries(e.overtakePaths || {})) {
+  const rec = pairs.get(sectionKey(a, b));
+  if (!rec) continue;
+  const length = lengthOf(pid);
+  rec.maxPath = Math.max(rec.maxPath, length);
+  // 只有明確限制為兩端辦客的進路才可從通過車的上限中排除。
+  if (!directed.paths[pid]?.bothStopsOnly) rec.maxThrough = Math.max(rec.maxThrough, length);
 }
 // via＝派車表沒有、班表卻排在這個站對中間的站（2026-10 起的平鎮臨時站 1105）投影到這個站對每條派過路徑上，
 // 離鍵的第一站、第二站各最遠多少公尺（[第一站, 第二站]，進位規則同 maxPathM）。立體地圖讓官方停靠這種站的班次
@@ -116,7 +132,9 @@ for (const [pk, r] of [...pairs].sort((x, y) => x[0].localeCompare(y[0], 'zh-Han
   const frac = r.total > 0 ? r.par / r.total : 0, refs = [...r.refs].sort();
   const known = refs.length && refs.every(x => KNOWN_DOUBLE_REFS[x]) ? refs.map(x => KNOWN_DOUBLE_REFS[x]).join('；') : null;
   out[pk] = { tracks: known || frac >= DOUBLE_FRAC ? 2 : 1, parallelFrac: +frac.toFixed(3), lengthM: Math.round(r.total / r.paths.size),
-    maxPathM: +((Math.ceil(r.maxPath * 1000) + 1) / 1000).toFixed(3), refs, ...(known ? { override: known } : {}), ...(via.has(pk) ? { via: via.get(pk) } : {}) };
+    maxPathM: +((Math.ceil(r.maxPath * 1000) + 1) / 1000).toFixed(3),
+    ...(r.maxThrough < r.maxPath ? {maxThroughM: (Math.ceil(r.maxThrough * 1000) + 1) / 1000} : {}),
+    refs, ...(known ? { override: known } : {}), ...(via.has(pk) ? { via: via.get(pk) } : {}) };
 }
 const file = path.join(ROOT, 'data/tra_track_sections.json');
 writeFileSync(file, JSON.stringify({
@@ -127,6 +145,7 @@ writeFileSync(file, JSON.stringify({
     + '（逐股道官方幾何，政府資料開放授權條款-1.0）逐對核實：核實過的算平行股道，未核實／經核實只有一股的仍不算。'
     + '核實證據 scripts/fixtures/tra-parallel-verified-tdx-0914.json（產生器 scripts/build_tdx_parallel_evidence.mjs）；'
     + 'TDX 與台鐵官方《路線修築沿革》衝突時以沿革為準（南迴線無添築雙線紀錄 ⇒ 不算；山里─臺東 2013 添築雙線 ⇒ 算）。'
+    + 'maxThroughM 為任一端不辦客時可選進路的最長長度，只有與全體最長值不同時另列。'
     + 'maxPathM＝該站對派過的實體股道路徑中最長者（公尺，進位到公釐再加 1 公釐），index.html 建跑段剖面時站間長度取它與示意線形長的較大者，'
     + '畫在任一條實體股道或示意線形上的點速才不會超過剖面速度（＝不超過車種極速）。'
     + '鍵＝兩站名正規化成班表用字「臺」後排序、以 | 相接（讀表端 index.html 用班表站名查）。'

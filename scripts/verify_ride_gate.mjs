@@ -77,7 +77,8 @@ async function boot(browser) {
   });
   const page = await ctx.newPage();
   const errs = [];
-  page.on('pageerror', e => errs.push(String(e).slice(0, 160)));
+  // 車窗圖資只允許正式站網域讀取，本機預載車窗時 WebKit 會把被擋的 fetch 報成 pageerror，跟搭乘判定無關。
+  page.on('pageerror', e => { const m = String(e); if (!/Fetch API cannot load https:\s*\/+tiles\.railisland\.tw\/\S+ due to access control checks/.test(m)) errs.push(m.slice(0, 160)); });
   await page.goto(BASE, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => { try { return typeof state !== 'undefined' && state.ready === true; } catch (e) { return false; } }, null, { timeout: 45000 });
   await page.evaluate(() => selectGroup(GROUPS.find(g => g.id === 'tra')));

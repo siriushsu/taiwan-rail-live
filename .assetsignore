@@ -144,3 +144,10 @@ native
 !.well-known/
 !.well-known/apple-app-site-association
 !.well-known/assetlinks.json
+
+# 列車視角的同源執行模組。大型地景資料另由圖磚倉庫提供。
+# 上面的 `app` 沒有斜線，任何一層的 app 資料夾都會中；ride/app/ 是 App 內嵌的車窗頁，要放行。
+!ride/app/
+!ride/runtime/**/*.mjs
+!ride/tra/runtime/**/*.mjs
+!ride/all/runtime/**/*.mjs

@@ -1,0 +1,144 @@
+// 只允許封表內的路線和方向。地圖傳入站序、時刻與天氣，不能指定程式來源。
+(() => {
+  // 畫質由地圖頁決定。單獨開啟時沒有這個物件，照車包原本的設定。
+  let quality;
+  try { quality = parent.RideQuality?.attach(window); } catch {}
+  const input = new URLSearchParams(location.search);
+  const line = input.get('line') || '';
+  const express = input.get('unit') === 'tymc-express';
+  const key = express ? line + '-tymc-express' : line;
+  const { shared, settings, routes } = window.rideRoutes;
+  if (!/^[a-z]+-[A-Za-z0-9-]+-[ab]$/.test(line) || !Object.hasOwn(routes, key)) {
+    window.rideFailed = true;
+    location.replace(new URL('../../../', document.baseURI));
+    return;
+  }
+  const q = new URLSearchParams({ ...shared, ...settings[key], line, stop:0 });
+  for (const key of ['stop','tw1at','tw1lat','tw1lon','tw1wx','externalPlan','train90','date90','time90','run','s21clock','s21term','s21from','s21skip','s21dwell','at']) {
+    if (input.has(key)) q.set(key, input.get(key));
+  }
+  for (const key of ['trees', 'twilight']) if (input.get(key) === '0') q.set(key, '0');
+  // 地圖已在跟車朗讀。車包只播放報站與提示音，避免另起同一則故事。
+  if (window.frameElement?.closest('#en1Ride')) q.set('story50', '0');
+  for (const [key, value] of Object.entries(quality?.params || {})) q.set(key, value);
+  history.replaceState(null, '', location.pathname + '?' + q);
+  const route = routes[key];
+  const on = Object.fromEntries([...q].map(([k,v]) => [k,v === '1']));
+  window.a14 = { any:true, on, applied:route.applied.slice(), skipped:route.skipped.slice() };
+  if (route.fine) (window.fine90 ??= {}).applied = route.fine;
+  function script(src) {
+    return new Promise((resolve, reject) => {
+      const tag = document.createElement('script');
+      tag.src = src;
+      tag.async = false;
+      tag.onload = resolve;
+      tag.onerror = () => reject(Error('載入失敗 ' + src));
+      document.head.appendChild(tag);
+    });
+  }
+  // 單獨試乘時按目錄時間逐站停靠，地圖的實際車次由 trip23.load 傳入。
+  function demoPlan(selected, stop, q) {
+    const stations = selected.stations;
+    let sec = 36000;
+    const stops = stations.map(({name,duration}, i) => {
+      const arrSec = sec;
+      const depSec = sec + (i && i < stations.length - 1 ? 20 : 0);
+      sec = depSec + (duration || 0);
+      return { name, arrSec, depSec, stop:true };
+    });
+    return {train:q.get('train90'), stops, start:{part:0, leg:stop, t:0},
+      parts:[{line:selected.id,first:0,last:stops.length-2,
+        from:stops[0].name,to:stops.at(-1).name,stop:true}]};
+  }
+  async function boot() {
+    const selected = catalog.find(r => r.id === line);
+    const stop = Number(q.get('stop'));
+    if (!Number.isInteger(stop) || stop < 0 || stop >= selected.stations.length-1) throw Error('站序錯誤');
+    if (line.startsWith('tymc-') || line.startsWith('thsr-')) {
+      const first = Number(q.get('s21from') ?? 0);
+      const last = Number(q.get('s21term') ?? selected.stations.length-1);
+      const omit = q.get('s21skip') ? q.get('s21skip').split(',').map(Number) : [];
+      if (!Number.isInteger(first) || !Number.isInteger(last) || first < 0 || first >= last ||
+          last >= selected.stations.length || omit.some(i => !Number.isInteger(i) || i < 0 || i >= selected.stations.length-1))
+        throw Error('停站範圍錯誤');
+      window.rideStops = {first, last, omit};
+    }
+    if (/^krtc-K[RO]-[ab]$/.test(line)) {
+      const kRun=q.get('run65')==='1', kSound=q.get('sound65')==='1', kFlags=q.get('dwell66')==='1';
+      const runTime={"krtc-KO-a":[87,89,67,63,53,74,59,56,58,57,65,66,141],"krtc-KO-b":[142,66,65,57,58,56,59,74,53,63,67,89,86],"krtc-KR-a":[96,115,79,79,85,69,85,57,67,70,70,71,83,102,106,60,87,73,75,107,74,65,146,89],"krtc-KR-b":[89,146,65,74,107,74,72,87,60,107,101,84,71,70,70,67,57,85,69,85,79,79,115,96]}
+      window.krtc65={run:kRun,sound:kSound,audio:null,...(kFlags?{dwell:11.6}:{})}
+      if(kRun){
+       const route=selected
+       route.stations=route.stations.map((a,i)=>i<runTime[line].length?{...a,duration:runTime[line][i]}:a)
+      }
+      {
+       const info=document.createElement('p')
+       info.id='service65'
+       document.getElementById('source').insertAdjacentElement('afterend',info)
+      }
+      if(kSound){
+       const p=document.createElement('p')
+       p.id='credit65'
+       p.innerHTML='高雄捷運車聲取自 buddhabeats（2012），經剪接、淡化交談、重排與壓縮。<a href="https://freesound.org/s/171192/" target="_blank" rel="noreferrer noopener">Kaohsiung - Taiwan - MRT - Interior - Including Announcements</a><a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer noopener">CC BY 3.0</a>'
+       for(const a of p.querySelectorAll('a'))a.style.cssText='display:flex;align-items:center;white-space:normal;overflow-wrap:anywhere;height:auto;min-height:44px;line-height:1.4;padding:9px 12px'
+       document.getElementById('model').insertAdjacentElement('afterend',p)
+      }
+    }
+    const label = document.createElement('p');
+    label.id = 'fleetLabel';
+    document.getElementById('choose').after(label);
+
+    // 全線沿用同一份動捕和人物模型，在車包建立乘客前載入。
+    await Promise.all([script('../../runtime/modules/people/cast.js'), script('book/' + line + '.js'),
+      script('modules/ground/trees.js').catch(e => console.warn(e)), ...route.preload.map(src => script(src.replace('{line}', line)))]);
+    // 高鐵、機捷與淡海輕軌的通過站仍會切換站間，僅保留本班實際停靠站的到站預告。
+    if (q.get('s21skip') && (window.rideStops || line.startsWith('ntdlrt-'))) {
+      const {first, last, omit} = window.rideStops ?? {
+        first: Number(q.get('s21from') ?? 0),
+        last: Number(q.get('s21term') ?? selected.stations.length - 1),
+        omit: q.get('s21skip').split(',').map(Number),
+      };
+      const pass = new Set(omit.filter(i => first <= i && i < last - 1));
+      const book = window.rideVoice50.rides[line];
+      book.announce = book.announce.filter(item => !pass.has(item.leg));
+    }
+    const forest = line.startsWith('afr-');
+    if (forest) {
+      const trip = await import('./runtime/trip/c15m-ride.mjs');
+      await trip.install(q, q.get('externalPlan') === '1' ? null : demoPlan(selected,stop,q));
+    }
+    await script('../packs/' + route.pack + '.js');
+    // 只續播因分頁隱藏而暫停的這一趟。回到地圖時保留的預載車廂必須靜音停駛。
+    let resumeRide = null;
+    const pauseOnHide = document.onvisibilitychange;
+    document.onvisibilitychange = () => {
+      const core = window.core90;
+      if (document.hidden) {
+        if (core?.playing) resumeRide = core;
+        pauseOnHide?.call(document);
+        return;
+      }
+      const wasPlaying = resumeRide;
+      resumeRide = null;
+      if (core && wasPlaying === core && !core.playing && !window.frameElement?.inert) core.play(true);
+    };
+    if (document.hidden) document.onvisibilitychange();
+    if (!forest) {
+      const through = await import('./runtime/modules/journey/line90.js');
+      through.mount();
+      const screens = await import('./runtime/modules/screens/mm/mm22-ui.js');
+      await screens.mount(1);
+      return;
+    }
+    const through = await import('./runtime/trip/c15m-fallback-ui.mjs');
+    through.mount();
+    const screens = await import('./runtime/trip/c15m-display.mjs');
+    await screens.mount(1);
+    await window.trip23.ready;
+  }
+  window.startRide = () => boot().catch(e => {
+    window.rideFailed = true;
+    document.getElementById('boot').textContent = '列車視角載入失敗';
+    console.error(e);
+  });
+})();

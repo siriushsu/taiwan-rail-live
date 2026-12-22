@@ -106,7 +106,7 @@ function afterOpeningIris(movie, resume) {
   return { cancel() { finish(false); } };
 }
 
-export function attach(map, { opening, tilesBase, hour, date, weather, params: extra = {}, onFail, onSlow, onState, buildings3d = () => false, follow = () => false, quiet = () => false } = {}) {
+export function attach(map, { opening, tilesBase, hour, date, sunlightOn = () => false, weather, params: extra = {}, onFail, onSlow, onState, buildings3d = () => false, follow = () => false, quiet = () => false } = {}) {
   const container = map.getContainer();
   const canvas = document.createElement('canvas');
   canvas.className = 'landscape-web-canvas';
@@ -189,9 +189,13 @@ export function attach(map, { opening, tilesBase, hour, date, weather, params: e
   let rain, regional, xmas;
   const els = new Map();
   const params = new URLSearchParams({ fixed: '1', adapt: '0', ...extra });
+  const localSun = params.get('twilight') !== '0';
+  const lightCenter = () => localSun && sunlightOn() ? map.getCenter() : null;
+  let sunCenter = lightCenter();
   if (params.has("rim131")) globalThis.RAIL_ISLAND_RIM_131 = params.get("rim131") === "1";
   globalThis.__LANDSCAPE_HOST__ = {
     opening, params,
+    sunCenter: () => sunCenter,
     el: id => { if (id === 'view') return canvas; let e = els.get(id); if (!e) els.set(id, e = document.createElement(id === 'time' || id === 'detail' ? 'input' : 'div')); return e; },
     status: t => { lastStatus = t; onState?.(state); },
     w: () => size.w, h: () => size.h,
@@ -212,7 +216,10 @@ export function attach(map, { opening, tilesBase, hour, date, weather, params: e
     },
     // 在雨霧調整直射光之後、復原之前，留給另一張畫布上的列車。地景靜止時沿用最後畫出的光。
     drawWeather: fn => rain.draw(() => {
-      if (sun && mercatorTransform) sampleTrainSun(ground.sun, sun, mercatorTransform.M);
+      if (sun && mercatorTransform) {
+        sampleTrainSun(ground.sun, sun, mercatorTransform.M);
+        ground.sun.twilight = sun.userData.twilight || 0;
+      }
       return fn();
     }),
   };
@@ -595,7 +602,13 @@ export function attach(map, { opening, tilesBase, hour, date, weather, params: e
     // 網站時刻／日期 → engine 的太陽、月亮與夜景（engine 每次 setTime 都重讀 params 的 date）
     const d = date?.(); if (d && d !== params.get('date')) { params.set('date', d); lastMinute = -1; }
     const h = hour(), minute = Math.floor(h * 60);
-    if (minute !== lastMinute) { invalidateOpeningFrame(); lastMinute = minute; api.setTime(h); }
+    // setTime 會重建反射貼圖。除了時間與開關變更，只在跨區移動時多算一次。
+    const center = lightCenter();
+    const moved = !!center !== !!sunCenter || (center && Math.max(Math.abs(center.lng - sunCenter.lng), Math.abs(center.lat - sunCenter.lat)) >= .05);
+    if (minute !== lastMinute || moved) {
+      invalidateOpeningFrame(); lastMinute = minute; sunCenter = center;
+      api.setTime(h);
+    }
     // 這一格要的圖磚範圍與層級（schedule 每 250 ms 看一次 view）：畫面中心＋鏡頭到中心的距離、方位、俯角，都從真的鏡頭算
     const { view, origin, camera } = api, { cam, Er, Nr } = solve(origin);
     const ty = api.groundAt(Er, Nr), dx = cam[0] - (Er - origin.e), dy = cam[1] - ty, dz = cam[2] + (Nr - origin.n), dist = Math.hypot(dx, dy, dz);
@@ -707,18 +720,42 @@ export function attach(map, { opening, tilesBase, hour, date, weather, params: e
   // 站前聖誕樹（xmas-stations.mjs，自己一種材質，也不在陰影那份清單裡）：同樣只在車廂外框裡，手機也畫（一座站一個網格）；
   //   樹後面的列車整段藏起來，不留 42%：樹比列車窄得多，透出來反而像列車從樹中間開過去。
   const occ = { on: true, gl: null, prog: null, uM: null, entries: new Map(), key: '', casters: [], drawn: 0, maskDrawn: 0,
-    trees: !coarse, treeProg: null, treeUM: null, treeGeos: new Map(), treeMeshes: new Map(), treesDrawn: 0, xmasDrawn: 0 };
+    trees: !coarse, treeProg: null, treeUM: null, treeCut: null, treeGeos: new Map(), treeMeshes: new Map(), treesDrawn: 0,
+    leafPass: null, leafDraws: 0, xmasDrawn: 0 };
   const GHOST_KEEP = .42; // 跟 rail-3d 地下段列車的不透明度一致
-  function occProgram(gl, perTree) {
+  function occProgram(gl, perTree, leaves = false) {
     const sh = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(o)); return o; };
     const prog = gl.createProgram();
-    const vertex = sh(gl.VERTEX_SHADER, perTree
-      ? '#version 300 es\nin vec3 p;in mat4 im;uniform mat4 m;void main(){gl_Position=m*im*vec4(p,1.0);}'
+    const cut = perTree && api.forest;
+    const vertex = sh(gl.VERTEX_SHADER, leaves
+      ? `#version 300 es
+in vec3 p; in mat4 im; in vec2 uv; in float flex; out highp vec2 vUv;
+uniform mat4 m; uniform float seconds;
+${api.forest.bend}
+void main(){ vUv=uv; gl_Position=m*im*vec4(branchPosition(p,im,flex,seconds),1.); }`
+      : perTree
+      ? `#version 300 es
+in vec3 p; in mat4 im; uniform mat4 m;
+${cut ? 'uniform vec4 nearCut;' : ''}
+void main(){
+  ${cut ? 'if(nearCut.w>0. && distance(nearCut.xyz,im[3].xyz)<nearCut.w){gl_Position=vec4(2.,2.,2.,1.);return;}' : ''}
+  gl_Position=m*im*vec4(p,1.);
+}`
       : '#version 300 es\nin vec3 p;uniform mat4 m;void main(){gl_Position=m*vec4(p,1.0);}');
-    const fragment = sh(gl.FRAGMENT_SHADER, '#version 300 es\nprecision lowp float;out vec4 o;void main(){o=vec4(0.0,0.0,0.0,' + (1 - GHOST_KEEP).toFixed(2) + ');}');
+    const fragment = sh(gl.FRAGMENT_SHADER, `#version 300 es
+precision mediump float;
+${leaves ? 'in highp vec2 vUv; uniform sampler2D atlas; uniform float alphaCut;' : ''}
+out vec4 o;
+void main(){
+  ${leaves ? 'if(texture(atlas,vUv).a<alphaCut)discard;' : ''}
+  o=vec4(0.,0.,0.,${(1-GHOST_KEEP).toFixed(2)});
+}`);
     gl.attachShader(prog, vertex); gl.attachShader(prog, fragment);
     gl.deleteShader(vertex); gl.deleteShader(fragment);
-    gl.bindAttribLocation(prog, 0, 'p'); if (perTree) gl.bindAttribLocation(prog, 1, 'im'); gl.linkProgram(prog);
+    gl.bindAttribLocation(prog, 0, 'p');
+    if (perTree) gl.bindAttribLocation(prog, 1, 'im');
+    if (leaves) { gl.bindAttribLocation(prog, 5, 'uv'); gl.bindAttribLocation(prog, 6, 'flex'); }
+    gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(prog));
     return prog;
   }
@@ -760,6 +797,12 @@ export function attach(map, { opening, tilesBase, hour, date, weather, params: e
     const vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
     const ibo = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
     e = { vbo, ibo, count: idx.length, itype: idx instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT };
+    if (g.attributes.leafFlex) {
+      e.uv = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, e.uv);
+      gl.bufferData(gl.ARRAY_BUFFER, g.attributes.uv.array, gl.STATIC_DRAW);
+      e.flex = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, e.flex);
+      gl.bufferData(gl.ARRAY_BUFFER, g.attributes.leafFlex.array, gl.STATIC_DRAW);
+    }
     occ.treeGeos.set(g, e); return e;
   }
   // 每格一份：每棵的矩陣上傳一次（樹不會動；engine 改了矩陣 version 會變就重傳），樹形換了（手機中心格）只重綁頂點。
@@ -772,8 +815,16 @@ export function attach(map, { opening, tilesBase, hour, date, weather, params: e
       gl.bindVertexArray(e.vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, ge.vbo); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ge.ibo);
+      if (ge.uv) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, ge.uv); gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 2, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, ge.flex); gl.enableVertexAttribArray(6); gl.vertexAttribPointer(6, 1, gl.FLOAT, false, 0, 0);
+      }
       gl.bindBuffer(gl.ARRAY_BUFFER, e.inst);
-      if (e.ver !== ver) { gl.bufferData(gl.ARRAY_BUFFER, m.instanceMatrix.array, gl.STATIC_DRAW); e.n = -1; }
+      if (e.ver !== ver) {
+        if (ge.uv) gl.bufferData(gl.ARRAY_BUFFER, m.instanceMatrix.array, gl.DYNAMIC_DRAW, 0, m.count * 16);
+        else gl.bufferData(gl.ARRAY_BUFFER, m.instanceMatrix.array, gl.STATIC_DRAW);
+        e.n = -1;
+      }
       for (let c = 0; c < 4; c++) { gl.enableVertexAttribArray(1 + c); gl.vertexAttribPointer(1 + c, 4, gl.FLOAT, false, 64, c * 16); gl.vertexAttribDivisor(1 + c, 1); }
       gl.bindVertexArray(null);
       e.ver = ver; e.geo = ge;
@@ -790,7 +841,13 @@ export function attach(map, { opening, tilesBase, hour, date, weather, params: e
   function releaseTrees(gl, keep) {
     for (const [m, e] of occ.treeMeshes) if (!keep?.has(m)) { if (gl) { gl.deleteVertexArray(e.vao); gl.deleteBuffer(e.inst); } occ.treeMeshes.delete(m); }
     const geos = new Set(keep ? [...keep].map(m => m.geometry) : []);
-    for (const [g, e] of occ.treeGeos) if (!geos.has(g)) { if (gl) { gl.deleteBuffer(e.vbo); gl.deleteBuffer(e.ibo); } occ.treeGeos.delete(g); }
+    for (const [g, e] of occ.treeGeos) if (!geos.has(g)) {
+      if (gl) {
+        gl.deleteBuffer(e.vbo); gl.deleteBuffer(e.ibo);
+        if (e.uv) { gl.deleteBuffer(e.uv); gl.deleteBuffer(e.flex); }
+      }
+      occ.treeGeos.delete(g);
+    }
   }
   // 只取浮洲這格目前正在顯示的高架道路。切離、卸載或關閉時歸還第二張畫布的緩衝。
   const road128 = [];
@@ -811,19 +868,26 @@ export function attach(map, { opening, tilesBase, hour, date, weather, params: e
       for (const entry of occ.entries.values()) releaseEntry(occ.gl, entry);
       occ.gl.deleteProgram(occ.prog);
       if (occ.treeProg) occ.gl.deleteProgram(occ.treeProg);
+      if (occ.leafPass) { occ.gl.deleteTexture(occ.leafPass.texture); occ.gl.deleteProgram(occ.leafPass.prog); }
     }
     releaseTrees(live ? occ.gl : null, null);
     occ.entries.clear(); occ.casters = []; occ.key = '';
     occ.gl = null; occ.prog = null; occ.uM = null; occ.drawn = 0; occ.maskDrawn = 0;
-    occ.treeProg = null; occ.treeUM = null; occ.treesDrawn = 0;
+    occ.treeProg = null; occ.treeUM = null; occ.treeCut = null; occ.treesDrawn = 0;
+    occ.leafPass = null; occ.leafDraws = 0;
   }
   map.on('webglcontextlost', releaseOcclusion);
+  map.once('remove', () => { releaseOcclusion(); api?.forest?.dispose(); });
   // 遮擋用的大樓網格準備好（換了 GL、換了圖磚就重抓）；不能畫（沒開、沒接手、不是 WebGL2）回 false
   function occReady(gl) {
     if (!occ.on || !api || !active || !revealed || typeof WebGL2RenderingContext === 'undefined' || !(gl instanceof WebGL2RenderingContext)) return false;
     if (occ.gl !== gl) {
       releaseOcclusion(); occ.gl = gl; occ.prog = occProgram(gl, false); occ.uM = gl.getUniformLocation(occ.prog, 'm');
-      if (occ.trees) { occ.treeProg = occProgram(gl, true); occ.treeUM = gl.getUniformLocation(occ.treeProg, 'm'); }
+      if (occ.trees) {
+        occ.treeProg = occProgram(gl, true);
+        occ.treeUM = gl.getUniformLocation(occ.treeProg, 'm');
+        if (api.forest) occ.treeCut = gl.getUniformLocation(occ.treeProg, 'nearCut');
+      }
     }
     const key = api.hsKey();
     if (key !== occ.key) {
@@ -873,24 +937,80 @@ export function attach(map, { opening, tilesBase, hour, date, weather, params: e
     gl.bindVertexArray(null);
     return n;
   }
+  // 只有車廂和近樹同時入鏡才在 MapLibre 這邊建立葉片圖集。重用地景的葉片透明度、
+  // 擺動和實例矩陣，避免列車經過枝葉空隙時也被大片遮住。
+  function drawCanopy(gl, base, forest) {
+    if (!forest?.stats.trees) return 0;
+    const u = new Float32Array(16);
+    let n = 0, original;
+    try {
+      for (const m of forest.groups) {
+        if (!m.visible || !m.count) continue;
+        mul(base, m.matrixWorld.elements, u);
+        const e = treeMeshEntry(gl, m);
+        if (!e?.sphere || outsideFrustum(u, e.sphere)) continue;
+        if (!n) {
+          // 用目前的貼圖單元，不改動地圖的 activeTexture。
+          const unit = gl.getParameter(gl.ACTIVE_TEXTURE) - gl.TEXTURE0;
+          original = gl.getParameter(gl.TEXTURE_BINDING_2D);
+          if (!occ.leafPass) {
+            const prog = occProgram(gl, true, true), texture = gl.createTexture();
+            const location = name => gl.getUniformLocation(prog, name);
+            occ.leafPass = { prog, texture, matrix: location('m'), seconds: location('seconds'),
+              atlas: location('atlas'), alphaCut: location('alphaCut') };
+            gl.bindTexture(gl.TEXTURE_2D, texture);
+            const flip = gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL);
+            try {
+              gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, m.material.map.flipY);
+              gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, m.material.map.image);
+            } finally { gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, flip); }
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            gl.generateMipmap(gl.TEXTURE_2D);
+          }
+          const pass = occ.leafPass;
+          gl.bindTexture(gl.TEXTURE_2D, pass.texture);
+          gl.useProgram(pass.prog);
+          gl.uniform1i(pass.atlas, unit);
+          gl.uniform1f(pass.alphaCut, m.material.alphaTest);
+          gl.uniform1f(pass.seconds, forest.time.value);
+        }
+        gl.uniformMatrix4fv(occ.leafPass.matrix, false, u);
+        gl.bindVertexArray(e.vao);
+        gl.drawElementsInstanced(gl.TRIANGLES, e.geo.count, e.geo.itype, 0, m.count);
+        n++;
+      }
+    } finally {
+      if (original !== undefined) gl.bindTexture(gl.TEXTURE_2D, original);
+      gl.bindVertexArray(null);
+    }
+    return n;
+  }
   // 近景各格的樹（engine 顯示中的那幾格、現在的棵數與樹形）。回傳畫了幾格。GL 狀態由呼叫端設好。
   function drawTrees(gl, matrix) {
     if (!occ.treeProg) return 0;
-    const live = new Set();
+    const live = new Set(), forest = api.forest;
     for (const t of api.tiles.values()) { const m = t.near && t.near !== 'loading' ? t.near.treeMesh : null; if (m) live.add(m); }
+    if (forest) for (const m of forest.groups) live.add(m);
     releaseTrees(gl, live);
     const base = mul(matrix, sceneToMerc(api.origin).M), u = new Float32Array(16);
     gl.useProgram(occ.treeProg);
     let n = 0;
     for (const m of live) {
-      if (!m.visible || m.parent?.visible === false || !m.count) continue;
+      if (!m.visible || m.parent?.visible === false || !m.count || m.geometry.attributes.leafFlex) continue;
       mul(base, m.matrixWorld.elements, u);
       const e = treeMeshEntry(gl, m); if (!e || !e.sphere || outsideFrustum(u, e.sphere)) continue;
+      if (occ.treeCut) {
+        const w = m.matrixWorld.elements, c = forest.range.c.value;
+        gl.uniform4f(occ.treeCut, c.x-w[12], c.y-w[13], c.z-w[14], forest.range.r.value);
+      }
       gl.uniformMatrix4fv(occ.treeUM, false, u); gl.bindVertexArray(e.vao);
       gl.drawElementsInstanced(gl.TRIANGLES, e.geo.count, e.geo.itype, 0, m.count);
       n++;
     }
     gl.bindVertexArray(null);
+    if (forest) occ.leafDraws = drawCanopy(gl, base, forest);
     return n;
   }
   // 地上車廂的螢幕外框（rail-3d 這一格剛投影過的）在模板標上 TRAIN_BIT：剪裁範圍內清模板只動這一位元，
@@ -942,6 +1062,7 @@ export function attach(map, { opening, tilesBase, hour, date, weather, params: e
     if (boxes) gl.stencilFunc(gl.EQUAL, TRAIN_BIT, local?.hit ? 0xff ^ ROAD_BIT128 : 0xff);
     occ.xmasDrawn = boxes && xmas.shown.length ? (gl.blendFunc(gl.ZERO, gl.ZERO), drawCasters(gl, matrix, xmas.shown)) : 0;
     if (!quiet()) gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
+    occ.leafDraws = 0;
     occ.treesDrawn = boxes && occ.treeProg ? drawTrees(gl, matrix) : 0;
     gl.clearStencil(0); gl.clear(gl.STENCIL_BUFFER_BIT); gl.disable(gl.STENCIL_TEST);
     if (map.painter) map.painter.currentStencilSource = undefined;
@@ -1140,6 +1261,7 @@ export function attach(map, { opening, tilesBase, hour, date, weather, params: e
     setOcclusion(on) { occ.on = !!on; if (!occ.on) releaseOcclusion(); map.triggerRepaint(); }, // 前後對照與閘門用
     get occluderMeshes() { return occ.drawn; },
     get occluderTreeTiles() { return occ.treesDrawn; },   // 最近一格畫了幾格的樹當遮擋（電腦）
+    get occluderTreeBatches() { return occ.leafDraws; },
     get occluderXmasMeshes() { return occ.xmasDrawn; },   // 最近一格畫了幾座站前聖誕樹當遮擋
     setTreeOcclusion(on) { occ.trees = !!on && !coarse; releaseOcclusion(); map.triggerRepaint(); }, // 前後對照用
     get undergroundMaskMeshes() { return occ.maskDrawn; },   // 地下透視那一趟最近一次借了幾個大樓網格

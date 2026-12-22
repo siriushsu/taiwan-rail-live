@@ -52,7 +52,7 @@ vec3 landSky(vec3 ray, vec3 sun, vec3 farColor, vec3 sunColor) {
 }
 ` + mat.fragmentShader.replace('#include <colorspace_fragment>', `#include <colorspace_fragment>
 if (airView && d.y < .235) {
-  float band = (1. - smoothstep(.035, .235, d.y)) * (1. - wLook.y);
+  float band = (1. - smoothstep(.035, .235, d.y)) * (1. - wLook.y)${mat.uniforms.uTwilight ? ' * (1. - .87 * uTwilight)' : ''};
   float disc = smoothstep(.9975, .99994, dot(d, uSun)) * smoothstep(-.09, .03, uSun.y);
   float moon = smoothstep(.998, .9999, dot(d, uMoon)) * uNight;
   vec3 skyBand = landSky(d.xzy, uSun.xzy, airFar.rgb, airSun.rgb);

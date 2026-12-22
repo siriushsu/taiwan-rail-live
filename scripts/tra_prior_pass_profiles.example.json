@@ -1,0 +1,24 @@
+{
+  "source": "../data",
+  "serviceDay": "<測試日 YYYY-MM-DD>",
+  "from": "宜蘭",
+  "via": "福隆",
+  "to": "八堵",
+  "history": [
+    {
+      "date": "<先前服務日 A YYYY-MM-DD>",
+      "records": "./history/A/body.jsonl",
+      "snapshot": "./history/A/tra_schedule_dense.json"
+    },
+    {
+      "date": "<先前服務日 B YYYY-MM-DD>",
+      "records": "./history/B/body.jsonl",
+      "snapshot": "./history/B/tra_schedule_dense.json"
+    },
+    {
+      "date": "<先前服務日 C YYYY-MM-DD>",
+      "records": "./history/C/body.jsonl",
+      "snapshot": "./history/C/tra_schedule_dense.json"
+    }
+  ]
+}

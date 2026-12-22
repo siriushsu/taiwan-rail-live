@@ -24,20 +24,26 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRouteRuntime } from '../rail-3d/physical/route-runtime.js';
 import { createOvertakeSidings } from '../rail-3d/physical/overtake-sidings.js';
+import { withDirectionalTracks, directionalProfiles, withCoastDispatch } from '../rail-3d/physical/directional-tracks.js';
+import { withVerifiedSidings } from '../rail-3d/physical/verified-sidings.js';
 import { formationFor } from '../rail-3d/integration/formations.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = path.join(ROOT, 'data/tra_overtake_tracks.json');
+const OUT = process.env.OVT_OUT || path.join(ROOT, 'data/tra_overtake_tracks.json');
 const MAX_ALTERNATIVES = 4;
 const read = rel => JSON.parse(readFileSync(path.join(ROOT, rel), 'utf8'));
-const pack = read('rail-3d/physical/network.json'), dispatch = read('rail-3d/physical/dispatch.json');
+// 與畫面同一條載入鏈（motion.js createPhysicalMotion）：方向股道、已查證補線、海線派車都先套上，
+// 表裡的候選才會跟執行時選得到的股道一致。
+const pack = withVerifiedSidings(withDirectionalTracks(read('rail-3d/physical/network.json')));
+const rawDispatch = read('rail-3d/physical/dispatch.json');
 const norm = n => String(n).replaceAll('臺', '台').replace(/\s*[（(].*?[）)]/g, '').replace(/-環島$/, '').trim();
-const geometry = createRouteRuntime(pack, null), sidings = createOvertakeSidings(pack, dispatch, geometry);
+const geometry = createRouteRuntime(pack, null), dispatch = withCoastDispatch(rawDispatch, pack, geometry);
+const sidings = createOvertakeSidings(pack, dispatch, geometry);
 
 const coord = new Map();
 for (const line of read('data/tra.json').lines) for (const s of line.stations) if (!coord.has(norm(s.name))) coord.set(norm(s.name), [s.lon, s.lat]);
 let half = 0;
-for (const t of read('data/tra_schedule_dense.json').trains) {
+for (const t of (process.env.OVT_DENSE ? JSON.parse(readFileSync(process.env.OVT_DENSE, 'utf8')) : read('data/tra_schedule_dense.json')).trains) {
   const f = formationFor({ systemId: 'tra_sched', carName: t.carName, typeName: t.typeName }, 'actual');
   half = Math.max(half, (f ? f.lengths.reduce((a, b) => a + b, 0) : 240) / 2);
 }

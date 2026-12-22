@@ -90,3 +90,26 @@
 # 颱風營運快照：備援站與 App 的靜態警告不可長期快取。
 /data/rail_weather_notice.json
   Cache-Control: no-store
+
+# 北捷車內頁僅供同源地圖內嵌。
+/ride/view/
+  ! X-Frame-Options
+  ! Content-Security-Policy
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'none'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.railisland.tw; media-src 'self' data: blob: https://tiles.railisland.tw; font-src 'self' data:; frame-src 'none'; worker-src 'self' blob:; connect-src 'self' https://tiles.railisland.tw https://cloudflareinsights.com
+  X-Robots-Tag: noindex
+
+# 其他車廂頁也只允許同源嵌入。
+/ride/tra/view/
+  ! X-Frame-Options
+  ! Content-Security-Policy
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'none'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.railisland.tw; media-src 'self' data: blob: https://tiles.railisland.tw; font-src 'self' data:; frame-src 'none'; worker-src 'self' blob:; connect-src 'self' https://tiles.railisland.tw https://cloudflareinsights.com
+  X-Robots-Tag: noindex
+
+/ride/all/view/
+  ! X-Frame-Options
+  ! Content-Security-Policy
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'none'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.railisland.tw; media-src 'self' data: blob: https://tiles.railisland.tw; font-src 'self' data:; frame-src 'none'; worker-src 'self' blob:; connect-src 'self' https://tiles.railisland.tw https://cloudflareinsights.com
+  X-Robots-Tag: noindex

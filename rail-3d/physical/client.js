@@ -1,3 +1,4 @@
+import {createTrackClearance} from './track-clearance.js';
 import {createPhysicalMotion} from './motion.js';
 import {createMetroPhysicalMotion} from './metro-motion.js';
 import {bindPortalPaths} from './portal-paths.js';
@@ -51,7 +52,7 @@ export async function loadPhysicalMotion(){
  // 兩邊各留一份的話,名單一改就會出現「宣告換圖、卻沒有東西可換」的空窗——線直接消失。
  // portals＝建置時算好的洞口位置與朝向（[經度,緯度,朝洞內方位角,系統]）。算繪端只取樣有車在跑的
  // 股道，沒車的隧道一個洞口都取樣不到，所以這份要隨產物出去。
- return {...motion,metro,dispatch,visibleRoutes,systems:PHYSICAL_SYSTEMS,ensureProfiles,get portals(){return levels.portals||[];},
+ return {...motion,protectTracks:createTrackClearance(),metro,dispatch,visibleRoutes,systems:PHYSICAL_SYSTEMS,ensureProfiles,get portals(){return levels.portals||[];},
   get portalPaths(){return portalPaths||(portalPaths=bindPortalPaths(levels.portals||[],[motion.geometry,metro.geometry]));},
   displayLevelAt(system,coordinate,angle){if(!displayLevelLookup)displayLevelLookup=createDisplayLevelLookup(network.ways,motion.geometry.levelAt);return displayLevelLookup(system,coordinate,angle);},
   sample:(tr,...rest)=>covered(tr)?motion.sample(tr,...rest):undefined,

@@ -649,7 +649,7 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
     if(q&&eye)updateDepthLayers(eye);
     // MapLibre 已給出本幀縮放／旋轉矩陣後才求螢幕寬度；所有車輛共用這個時點。
     for(const m of models.values())if(m.group?.visible&&m.screenPose){if(m.model.q){liftCars(m,eye);continue;}const {p,angle,ratio,sample}=m.screenPose;
-      const scale=readableScale(m.model,p,angle,ratio,map.getZoom(),project,trainSizeMode);
+      const scale=readableScale(m.model,p,angle,ratio,map.getZoom(),project,trainSizeMode,m.screenPose.systemId);
       for(const car of m.cars)car.scale.y=car.scale.x*scale;
       m.displayScale=sample.displayScale=scale;
     }
@@ -912,6 +912,8 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
       // 地下車廂的點擊判定用地下那一趟的深度範圍（x、y 跟畫面相同），才不會因為超出主畫面的遠裁切面而點不到；地面車廂照主畫面。
       hitTest(point){const out=[];for(const [id,m]of models)if(m.group?.visible){for(const car of m.cars){const mesh=car.children[0],box=mesh.geometry.boundingBox,deep=mesh.layers.isEnabled(1),ps=[];for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z]){const p=project(new THREE.Vector3(x,y,z).applyMatrix4(mesh.matrixWorld).toArray(),deep);if(p.z>=-1&&p.z<=1)ps.push(p);}if(!ps.length)continue;const left=Math.min(...ps.map(p=>p.x)),right=Math.max(...ps.map(p=>p.x)),top=Math.min(...ps.map(p=>p.y)),bottom=Math.max(...ps.map(p=>p.y));if(point.x>=left-5&&point.x<=right+5&&point.y>=top-7&&point.y<=bottom+7){out.push({id,dist:0,boxed:true});break;}}}return out;},
       projectCoordinate:(coordinate,altitudeM)=>project(world(coordinate,altitudeM)),
+      // 列車視角進出時，鏡頭要站在車頭的軌面上。
+      railHeightAt:(route,s)=>{const path=pathFor(route);return path?railHeight(path,s):null;},
       projectedVehicles:()=>hits.map(h=>({id:h.v.id,...project(h.p),coordinate:[h.v.longitude,h.v.latitude]})),destroy};
   }catch(e){destroy();throw e;}
 }

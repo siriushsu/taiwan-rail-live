@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<base href="../runtime/">
+<title>列車視角｜軌島</title>
+<script src="../routes.js"></script>
+<script src="../assets.js"></script>
+<script src="../view.js"></script>
+<script src="modules/sky/ride-tw1-tw29.js"></script>
+<script src="modules/weather-light/ride-tw2-tw29.js"></script>
+<script src="modules/night/ride-tw3-tw29.js"></script>
+<script src="modules/weather/ride-tw4.js"></script>
+<script src="modules/glass/ride-tw5.js"></script>
+<script src="modules/salon/ride-in6.js"></script>
+<script src="modules/station/ride-st6.js"></script>
+<script src="modules/cab-map/mm2-hook.js"></script>
+<script src="modules/screens/mm/views22.js"></script>
+<script src="modules/boards/live/default90.js"></script>
+<style>
+*{box-sizing:border-box} :root{color-scheme:dark;--accent:#db3047;--pad:clamp(12px,2.1vw,32px);font:500 15px/1.45 system-ui,"PingFang TC",sans-serif;color:#fafbfd;font-variant-numeric:tabular-nums}
+body{margin:0;overflow:hidden;background:#14222e}canvas{display:block;position:fixed;inset:0;width:100vw;height:100dvh;cursor:grab;touch-action:none}canvas:active{cursor:grabbing}
+[hidden]{display:none!important}header,footer,.glass{position:fixed;z-index:1}
+.bar,dialog{background:#0b1826e8;border:1px solid #e5f9ff35;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 9px 42px #08122435;border-radius:16px}
+header,footer{display:flex;justify-content:space-between;align-items:flex-start;left:var(--pad);right:var(--pad);transition:opacity .28s}
+header{top:max(var(--pad),env(safe-area-inset-top))}
+header>div,footer>div{display:flex;align-items:center;padding:5px;gap:3px}
+header>div:first-child{display:block;padding:10px 16px;border-left:6px solid var(--accent)}
+#nextStop{font-size:22px;letter-spacing:.025em;display:block;max-width:47vw}
+#note{font-size:12px;color:#d3dee9}
+button,select,a{font:inherit;color:inherit;min-height:42px;display:flex;align-items:center;justify-content:center;padding:0 14px;border:0;border-radius:10px;cursor:pointer;text-decoration:none}
+button{background:transparent;font-weight:600}button:hover,a:hover{background:#ffffff19}
+button[aria-pressed=true]{background:#195e54;color:#b2fce5}#play,#choose{color:#14202d;background:#f8fbfc;font-weight:700}
+footer{bottom:max(var(--pad),env(safe-area-inset-bottom));align-items:center;flex-direction:column;gap:8px}
+#controls{width:min(100%,710px);padding:6px 8px;gap:6px}
+input{width:120px;flex:1;min-width:0;accent-color:#f65767;cursor:pointer;height:34px}
+#speed{width:75px;font-size:14px;white-space:nowrap;text-align:center}
+#menu{width:min(440px,95vw);max-height:91dvh;color:white;padding:21px}
+#menu::backdrop{background:#14253278;backdrop-filter:blur(5px)}
+label{font-size:13px;color:#c0ced7;display:block;margin-bottom:12px}
+select{background:#233749;width:100%;color:white;min-height:47px;margin-top:4px;font-size:16px}
+#choose{width:100%;margin-top:4px}
+#menu p{font-size:13px;color:#c9d6da;line-height:1.58}
+h2{font-size:24px;margin:0}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+#menu a{border:1px solid #ffffff26;margin-top:9px;font-size:14px}
+#boot{display:grid;place-items:center;inset:0;text-align:center;background:#0c1b27;font-size:17px;z-index:4;letter-spacing:.08em;padding:20px}
+#hint{top:calc(var(--pad) + 90px);left:var(--pad);background:#0d2034cb;border-radius:8px;font-size:12px;padding:6px 10px;pointer-events:none}
+body.clear header,body.clear footer{opacity:0;pointer-events:none;visibility:hidden}
+@media(max-width:660px){:root{font-size:13px}header>div:first-child{max-width:57%;padding:7px 9px}#nextStop{font-size:16px} #note{font-size:11px}button,select,a{padding:0 9px}#controls{gap:3px}#speed{width:53px;font-size:11px}#hint{top:110px}#tools{gap:0;padding:3px}#menu{padding:14px}#city{display:none}}
+@media(max-height:420px){footer{gap:3px}#hint{top:85px}}
+#hint{top:calc(max(var(--pad),env(safe-area-inset-top)) + 84px);box-shadow:0 1px 8px #08172525;display:flex;gap:8px;align-items:center;font-size:12px;padding:5px 10px;line-height:1.45;letter-spacing:.015em;background:#0c192adb;color:#f4f7fc}
+#hint b{font-weight:650;color:#ffda90;border-right:1px solid #ffffff55;padding-right:8px}
+body.clear #hint{top:max(var(--pad),env(safe-area-inset-top));background:#071826b8}
+@media(max-width:660px),(max-height:420px){#hint{top:calc(max(var(--pad),env(safe-area-inset-top)) + 69px);font-size:11px}}
+/* 車窗上緣放站牌與字幕，底部單列留給操作。 */
+:root{--edge50:clamp(8px,1.6vw,20px);--top50:max(var(--edge50),env(safe-area-inset-top));--l50:max(var(--edge50),env(safe-area-inset-left));--r50:max(var(--edge50),env(safe-area-inset-right))}
+button,a,select{min-width:44px;min-height:44px;touch-action:manipulation}
+button{white-space:nowrap}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #b2fce5;outline-offset:-2px}
+#rideTop50,footer{left:var(--l50);right:var(--r50)}
+#rideTop50{position:fixed;top:var(--top50);z-index:1;display:grid;align-items:start;pointer-events:none;grid-template-areas:'station caption tools' 'info caption .';grid-template-columns:clamp(192px,24vw,310px) minmax(0,1fr) auto;gap:4px 10px}
+#rideTop50 header{display:contents}
+#rideTop50 header>div:first-child{grid-area:station;padding:6px 12px;min-width:0;width:fit-content;max-width:100%;align-self:start}
+#rideTop50 #tools{grid-area:tools;pointer-events:auto;justify-self:end}
+#note,#nextStop{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+#note{line-height:1.45;white-space:normal;overflow-wrap:anywhere}
+#nextStop{font-size:18px;line-height:1.45}
+#info50{grid-area:info;display:flex;align-items:center;justify-content:space-between;padding:0;gap:4px}
+#rideTop50 #hint,#rideTop50 #left{position:static;font-size:11px;border-radius:8px;padding:4px 8px;background:#0c192ae8;line-height:1.4;white-space:nowrap;min-width:0;box-shadow:0 1px 8px #08172525}
+#rideTop50 #hint{display:flex;gap:6px;align-items:center;width:fit-content}
+#rideTop50 #hint b{padding-right:6px}
+#scope{white-space:normal;overflow-wrap:anywhere}
+#rideTop50 #left{flex:none;font-size:12px}
+#storyCaption{grid-area:caption;justify-self:center;align-self:start;width:fit-content;max-width:min(100%,620px);min-width:0;line-height:1.4;font-size:16px;font-weight:550;letter-spacing:.005em;padding:8px 13px;border-radius:13px;color:#f8fbff;background:#091827ed;overflow-wrap:anywhere}
+#storyCaption>div{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:12px;font-weight:650;color:#aaefdb;margin-bottom:2px}
+#storyLabel{min-width:0}
+#storyPage{color:#c5d2dd;white-space:nowrap;font-weight:500}
+#storyText{margin:0;line-break:anywhere;white-space:pre-wrap;text-wrap:balance}
+body.clear #rideTop50 header,body.clear #left{display:none}
+body.clear #rideTop50{grid-template-areas:'info caption .'}
+footer{flex-direction:row;justify-content:center;gap:6px;bottom:max(var(--edge50),env(safe-area-inset-bottom));pointer-events:none}
+#controls,#secondary50{pointer-events:auto;gap:3px;padding:4px}
+#controls{width:min(100%,700px)}
+#controls button,#secondary50 button,#tools button{flex:none;padding-inline:12px}
+#controls #seek{min-width:36px;height:44px;margin:0 3px}
+#storyToggle[aria-pressed=true]{color:#bdffec;background:#165e55;box-shadow:inset 0 0 0 1px #b2fce53b}
+#more50{display:none}
+#storyMenu,#toolsMenu50,#menu{max-height:calc(100dvh - max(12px,env(safe-area-inset-top)) - max(12px,env(safe-area-inset-bottom)));max-width:calc(100vw - var(--l50) - var(--r50));overscroll-behavior:contain}
+#storyMenu,#toolsMenu50{width:min(432px,94vw);padding:16px 12px;background:#0d1c2af7;color:#f7fbff}
+#storyMenu[open]{display:flex;flex-direction:column}
+#storyMenu::backdrop,#toolsMenu50::backdrop{background:#0f1f30a6;backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+#storyMenu .top,#toolsMenu50 .top{gap:12px;padding:0 3px 12px;border-bottom:1px solid #e5f9ff35;margin:0}
+#storyMenu h2,#toolsMenu50 h2{font-size:21px}
+#storyLine{display:block;color:#c8d8e4;font-size:13px;margin-top:2px}
+#storyClose,#toolsClose50,#close{background:#233749;flex:none}
+#storyRows{overflow:auto;overscroll-behavior:contain;margin-top:4px}
+#storyRows p{padding:0 6px}
+#storyRows button{position:relative;width:100%;padding:11px 28px 11px 12px;white-space:normal;display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;line-height:1.45;border-left:4px solid transparent}
+#storyRows button+button{border-top:1px solid #ffffff17}
+#storyRows button::after{content:"";position:absolute;right:13px;top:calc(50% - 4px);width:7px;height:7px;border:solid #b9d4df;border-width:2px 2px 0 0;transform:rotate(45deg)}
+#storyRows strong{font-weight:650;font-size:16px}
+#storyRows small{color:#c4d6e3;font-size:13px;font-weight:500}
+#storyRows [aria-current=step]{background:#1a3949;border-left-color:var(--accent)}
+#storyRows [aria-current=step] small{color:#b2fce5}
+#toolsMenu50 #secondary50{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:12px;box-shadow:none;background:transparent;border:0}
+#toolsMenu50 #secondary50 button:not([aria-pressed=true]){background:#233749}
+#menu #refineOption{min-height:44px;align-content:center}
+#menu #through{min-width:44px;min-height:44px;margin:0 6px 0 0}
+@media(max-width:949px),(max-height:520px){
+ footer #secondary50{display:none}
+ #more50{display:flex}
+ #rideTop50{gap:4px 6px;grid-template-columns:clamp(162px,25vw,218px) minmax(0,1fr) auto}
+ #rideTop50 #tools{padding:3px;gap:0}
+ #tools button,#controls button{padding-inline:7px}
+ #rideTop50 header>div:first-child{padding:5px 8px}
+ #note{font-size:11px}
+ #nextStop{font-size:clamp(13px,2vw,16px);letter-spacing:0}
+ #storyCaption{padding:6px 10px;font-size:15px}
+ #storyCaption>div{font-size:11.5px}
+ #rideTop50 #hint,#rideTop50 #left{padding:3px 6px}
+ #controls{max-width:600px}
+}
+@media(max-width:599px),(orientation:portrait){
+ #rideTop50{grid-template-areas:'station tools' 'info info' 'caption caption';grid-template-columns:minmax(0,1fr) auto}
+ body.clear #rideTop50{grid-template-areas:'info info' 'caption caption'}
+ #storyCaption{width:min(100%,580px);margin-top:2px}
+ #info50{justify-content:flex-start}
+ #nextStop{font-size:clamp(14px,4vw,18px)}
+ #rideTop50 header>div:first-child{width:100%}
+ #rideTop50 #tools{align-self:center}
+ #storyText{line-height:1.42}
+}
+@media(max-width:445px){
+ #controls{padding:3px;gap:1px}
+ #tools button,#controls button{padding-inline:5px}
+ #controls #speed{width:52px;flex:none;font-size:11px;white-space:nowrap}
+ #controls #seek{margin:0 2px}
+ #storyCaption{font-size:15px}
+}
+@media(max-width:360px){
+ #nextStop{font-size:14px}
+ #storyCaption{font-size:14.5px}
+}
+@media(max-width:341px){
+ #controls #seek{min-width:14px}
+ #controls #speed{width:47px;font-size:10px}
+ #controls{padding:2px;gap:0}
+ #tools button{padding:0}
+ #nextStop{font-size:12px}
+}
+@media(orientation:landscape) and (max-height:520px){
+ :root{--edge50:6px;font-size:13px}
+ #controls{padding:3px}
+ #storyCaption{font-size:14px;line-height:1.34;padding:5px 9px}
+ #storyCaption>div{font-size:11px;margin-bottom:1px}
+ #rideTop50 #hint,#rideTop50 #left{font-size:10px}
+ #rideTop50{grid-template-columns:clamp(169px,24vw,198px) minmax(0,1fr) auto;grid-template-areas:'station caption tools' 'info caption .'}
+ body.clear #rideTop50{grid-template-areas:'info caption .'}
+ #storyLabel{font-size:11px}
+ #nextStop{font-size:13px}
+}
+@media(orientation:landscape) and (max-width:560px){
+ #rideTop50{grid-template-columns:1fr auto;grid-template-areas:'station tools' 'caption caption'}
+ #rideTop50 #info50{display:none}
+ body.clear #rideTop50{grid-template-columns:1fr;grid-template-areas:'caption'}
+}
+/* 平板與橫拿的儀表貼近底緣，操作移到右側工具下方。 */
+@media(min-width:561px) and (max-width:949px),(min-width:561px) and (max-height:640px){
+ #rideTop50{grid-template-areas:'station caption tools' 'info caption .';grid-template-columns:clamp(168px,24vw,210px) minmax(0,1fr) 160px;gap:4px 6px}
+ body.clear #rideTop50{grid-template-areas:'info caption .';grid-template-columns:clamp(168px,24vw,210px) minmax(0,1fr) 160px}
+ #rideTop50 #tools{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:0;width:160px;padding:3px;align-self:start}
+ #rideTop50 #tools button{font-size:13px;padding:0}
+ #rideTop50 #nextStop{font-size:13px;letter-spacing:0}
+ #rideTop50 header>div:first-child{padding:5px 8px}
+ #info50{align-items:flex-start;flex-direction:column}
+ #rideTop50 #hint{max-width:100%;font-size:11px;align-items:start}
+ #storyCaption{margin:0;width:fit-content;padding:5px 9px;line-height:1.34}
+ footer{top:calc(var(--top50) + 58px);right:var(--r50);left:auto;bottom:auto;width:160px;align-items:start}
+ footer #secondary50{display:none}
+ #controls{display:grid;grid-template-columns:44px minmax(52px,1fr) 44px;grid-template-areas:'play speed rate' 'seek seek seek' 'toggle list more';padding:4px;gap:2px}
+ #controls button{font-size:13px;padding:0}
+ #controls #play{grid-area:play}
+ #controls #speed{grid-area:speed;width:100%;font-size:11px}
+ #controls #rate{grid-area:rate}
+ #controls #seek{grid-area:seek;width:100%;height:44px;margin:0}
+ #controls #storyToggle{grid-area:toggle}
+ #controls #storyList{grid-area:list}
+ #controls #more50{grid-area:more;display:flex}
+}
+</style>
+<canvas id="world" aria-label="北捷列車視角，拖曳轉頭"></canvas>
+<div id="rideTop50"><header><div class="bar"><small id="note"></small><strong id="nextStop"></strong></div>
+<div class="bar" id="tools"><button id="route">選路線</button><button id="weather">晴日</button><button id="mute" aria-label="聲音開關">靜音</button></div></header>
+<div id="info50"><div class="glass" id="hint"><b>示意</b><span id="scope">駕駛台、站體及號誌</span></div>
+<span id="left"></span></div>
+<section class="bar" id="storyCaption" aria-live="polite" aria-atomic="true" hidden>
+ <div><span id="storyLabel"></span><span id="storyPage" aria-hidden="true"></span></div>
+ <p id="storyText"></p>
+</section>
+</div>
+<footer>
+<div class="bar" id="secondary50"><button id="view">駕駛室</button><button id="gaze">自動轉頭</button><button id="reverse">換向</button><button id="step">下一段</button></div>
+<div class="bar" id="controls"><button id="play">出發</button><span id="speed"></span><input type="range" aria-label="行車進度" id="seek" min="-4" step=".05"><button id="rate">1×</button>
+<button id="storyToggle" aria-label="沿線故事開關" aria-pressed="true">故事</button>
+<button id="storyList" aria-label="沿線故事清單" aria-haspopup="dialog" aria-controls="storyMenu">清單</button>
+<button id="more50" aria-haspopup="dialog" aria-controls="toolsMenu50">更多</button></div>
+</footer>
+<dialog id="storyMenu" aria-labelledby="storyHeading">
+ <div class="top"><div><h2 id="storyHeading">沿線小故事</h2><small id="storyLine"></small></div>
+ <button id="storyClose">關閉</button></div>
+ <div id="storyRows"></div>
+</dialog>
+<dialog id="toolsMenu50" aria-labelledby="toolsTitle50">
+ <div class="top"><h2 id="toolsTitle50">試乘操作</h2><button id="toolsClose50">關閉</button></div>
+</dialog>
+<dialog id="menu">
+<div class="top"><h2>北捷列車視角</h2><button id="close">關閉</button></div>
+<label>鐵道系統<select id="system"></select></label>
+<label>路線與行車方向<select id="line"></select></label>
+<label>試乘站間<select id="segment"></select></label>
+<label id="refineOption" hidden><input type="checkbox" id="through" style="width:24px;height:24px;vertical-align:middle"> 到站自動續乘至本線終點</label><button id="choose">搭這一段</button>
+
+<p>北捷列車視角。拖曳可轉頭，點畫面叫出操作列。</p>
+<p id="source"></p><p id="model"></p>
+<p>收錄建模資料內的路段，可能含未營運區間。依股道資料分段繪製。車內、站體和沿線設施按系統示意，部分月台側依站模推算。第三軌側別與架線支柱位置為示意，供電型式未明處省略。未模擬真實號誌位置或燈態。速度依站距與時間推估，並非即時班次。© OpenStreetMap contributors（ODbL）、TDX、Overture Maps、Shi 等東亞建物（CC BY 4.0）、臺北市政府開放資料。Three.js。</p>
+</dialog>
+<div id="boot" class="glass">軌島　正在準備沿線風景…</div>
+<script>
+;(()=>{
+ const el=id=>document.getElementById(id)
+ const toggle=el('storyToggle'),caption=el('storyCaption'),panel=el('storyMenu'),rows=el('storyRows')
+ const more=el('toolsMenu50'),extra=el('secondary50'),play=el('play')
+ let data=null,restore=false,cache=null,page=-1
+ function setCaption(story,index=0){
+  const value=story?.pages?.[index]
+  if(!value){
+   cache=null;page=-1;caption.hidden=true
+   el('storyText').textContent=''
+   delete caption.dataset.id
+   delete caption.dataset.page
+   return
+  }
+  if(story===cache&&index===page&&!caption.hidden)return
+  cache=story;page=index
+  const name=index===0?'':story.name
+  el('storyLabel').textContent=['沿線小故事',name,story.side].filter(Boolean).join(' · ')
+  el('storyPage').textContent=(index+1)+' / '+story.pages.length
+  el('storyText').textContent=value
+  caption.dataset.id=story.id;caption.dataset.page=index
+  caption.hidden=false
+ }
+ function setEnabled(on){
+  toggle.setAttribute('aria-pressed',String(on))
+  if(!on)setCaption(null)
+ }
+ function showList(){
+  const {line,leg,stories}=data
+  const current=typeof line==='object'?line:window.catalog?.find(item=>item.id===line)
+  const end=current?.stations?.at(-1)?.name
+  el('storyLine').textContent=[current?.line,end?'往 '+end:'',stories.length+' 則'].filter(Boolean).join(' · ')
+  const fragment=document.createDocumentFragment()
+  for(const [i,story] of stories.entries()){
+   const row=document.createElement('button'),title=document.createElement('strong'),note=document.createElement('small')
+   row.dataset.id=story.id;row.dataset.leg=story.leg;row.dataset.index=i
+   if(story.leg===leg)row.setAttribute('aria-current','step')
+   title.textContent=story.name
+   note.textContent=[story.leg===leg?'本段':'',story.from+' → '+story.to,story.side].filter(Boolean).join(' · ')
+   row.append(title,note);fragment.append(row)
+  }
+  if(!stories.length){
+   const empty=document.createElement('p')
+   empty.textContent='這個方向目前沒有沿線故事。'
+   fragment.append(empty)
+  }
+  rows.replaceChildren(fragment)
+ }
+ function openDialog(dialog){
+  if(dialog.open)return
+  restore=play.textContent==='暫停'
+  if(restore)play.click()
+  dialog.showModal()
+ }
+ function closed(){
+  if(restore&&!document.hidden&&play.textContent!=='暫停')play.click()
+  restore=false
+ }
+ function bind(next){
+  if(next.line!==data?.line||next.leg!==data?.leg)setCaption(null)
+  data=next
+  setEnabled(next.enabled!==false)
+  if(panel.open)showList()
+ }
+ toggle.onclick=()=>{
+  if(!data)return
+  const on=toggle.getAttribute('aria-pressed')!=='true'
+  setEnabled(on)
+  data.onToggle(on)
+ }
+ el('storyList').onclick=()=>{
+  if(!data)return
+  showList()
+  openDialog(panel)
+  rows.scrollTop=0
+ }
+ el('storyClose').onclick=()=>panel.close()
+ panel.onclose=closed
+ rows.onclick=e=>{
+  const target=e.target.closest('button[data-index]')
+  if(!target)return
+  const story=data.stories[Number(target.dataset.index)]
+  restore=false
+  panel.close()
+  data.onJump(story)
+ }
+ el('more50').onclick=()=>{more.append(extra);openDialog(more)}
+ el('toolsClose50').onclick=()=>more.close()
+ extra.addEventListener('click',e=>{
+  if(!more.open||!e.target.closest('button'))return
+  if(e.target.closest('#step,#reverse'))restore=false
+  more.close()
+ })
+ more.onclose=()=>{document.querySelector('footer').prepend(extra);closed()}
+ // 避免原試乘頁的空白鍵、G 和 V 快捷鍵在選單開啟時變更背景狀態。
+ window.addEventListener('keydown',e=>{
+  if((panel.open||more.open)&&['Space','KeyG','KeyV'].includes(e.code))e.stopPropagation()
+ },true)
+ window.storyUI50={bind,caption:setCaption}
+})()
+</script>
+<script src="catalog.js"></script>
+<script src="speed59.js"></script>
+<script src="modules/running-time/run90.js"></script>
+<script src="modules/dwell/dwell93.js"></script>
+<script src="modules/intervals/dwell94.js"></script>
+<script>startRide()</script>
+</body>
+</html>

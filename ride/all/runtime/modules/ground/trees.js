@@ -1,0 +1,204 @@
+// 全線乘車共用。沿用各車包的 Grove 圖集、地形、樹種、布點、陰影、
+// 視錐剔除與區塊回收。新枝葉直接加入原批次，不另外載入 Three.js。
+;
+(() => {
+  "use strict";
+  if (window.__islandTrees) return;
+  const q = new URLSearchParams(location.search);
+  const stats = {
+    enabled: q.get("trees") !== "0",
+    active: false,
+    patched: 0,
+    line: q.get("line"),
+    trees: 0,
+    near: 0,
+    middle: 0,
+    far: 0,
+    shrubs: 0,
+    conifers: 0,
+    branches: 0,
+    sprays: 0,
+    batches: 0,
+    triangles: 0,
+    shaders: 0,
+    error: null
+  };
+  const start = performance.now();
+  const clock = { get value() {
+    return (performance.now() - start) * 1e-3;
+  } };
+  const compact = window.matchMedia?.("(pointer: coarse)").matches;
+  const TAU = Math.PI * 2;
+
+  // 逐截收細，樹叉兩端分別接到主幹和葉簇。負 UV 沿用實體草葉的無貼圖材質。
+  function wood(g, x, y, z, X, Y, Z, r, R, angle, n, light) {
+    const base = g.position.length / 3;
+    for (let i = 0; i < n; i++) {
+      const a = angle + TAU * i / n, c = Math.cos(a), s = Math.sin(a);
+      const j = base + 2 * i, k = base + 2 * ((i + 1) % n);
+      const t = light * (0.87 + 0.14 * Math.cos(a * 3) + 0.08 * Math.sin(a));
+      g.position.push(x + c * r, y, z + s * r, X + c * R, Y, Z + s * R);
+      g.normal.push(c, 0.12, s, c, 0.19, s);
+      g.color.push(0.081 * t, 0.059 * t, 0.051 * t, 0.16 * t, 0.114 * t, 0.092 * t);
+      g.uv.push(-1, -1, -1, -1);
+      g.indices.push(j, j + 1, k, k, j + 1, k + 1);
+    }
+    stats.branches++;
+  }
+
+  // 距離是路線布點時已算好的最近軌距。前進和換站時樹形不追著相機跳級。
+  function plant(grove, x, y, z, r, h, d, kind, seed) {
+    stats.trees++;
+    const shrub = kind === 2, pine = kind === 3, low = grove.low || compact;
+    if (shrub) stats.shrubs++;
+    if (pine) stats.conifers++;
+    const near = d < (low ? 16 : 29);
+    const limit = shrub ? (low ? 23 : 39) : (low ? 45 : 78);
+    if (!(r > 0.24 && h > 0.6 && d < limit)) {
+      stats.far++;
+      return false;
+    }
+    const g = grove.batch(x, z, d);
+    if (typeof g?.crown !== "function" || !Array.isArray(g.indices)) {
+      stats.error = "找不到植被幾何接點";
+      return false;
+    }
+    if (near) stats.near++;
+    else stats.middle++;
+    const bits = seed >>> 0, angle = TAU * (Math.imul(bits, 1664525) + 1013904223 >>> 0) / 4294967296;
+    const tone = 0.83 + 0.31 * (bits >>> 10 & 255) / 255;
+    const warmth = 0.84 + 0.33 * (bits >>> 18 & 255) / 255;
+    const c = Math.cos(angle), s = Math.sin(angle);
+    const reach = r * (pine ? 0.8 : kind === 1 ? 0.92 : 1);
+    if (shrub) {
+      // 低矮灌叢由同一個落腳點向外伸展，沒有高幹。
+      for (let j = 0; j < 3; j++) {
+        const a = angle + 2.4 * j;
+        g.crown(x, y - 0.13, z, r * (1.66 - 0.13 * j), h * (1 - 0.105 * j), a, 2, tone * (0.91 - 0.08 * j), warmth, r * (0.21 + 0.06 * j), !!(j & 1));
+      }
+      stats.sprays += 3;
+    } else {
+      const trunk = reach * (pine ? 0.044 : 0.053);
+      const forkY = y + h * ((pine ? 0.21 : kind === 1 ? 0.34 : 0.24) + 0.075 * (bits % 37) / 37), foot = y - Math.min(0.61, 0.11 * h);
+      const lean = 0.049 + 0.082 * (bits >>> 8 & 255) / 255;
+      const X = x + reach * c * lean, Z = z + reach * s * lean;
+      const lift = kind === 1 ? 0.08 : 0;
+      if (near && !low) {
+        const hubY = y + 0.112 * h;
+        const hx = x - reach * s * 0.035, hz = z + reach * c * 0.035;
+        wood(g, x, foot, z, hx, hubY, hz, trunk * 1.61, trunk * 1.06, angle, 5, 0.91);
+        wood(g, hx, hubY, hz, X, forkY, Z, trunk * 1.07, trunk * 0.78, angle, 5, 1.06);
+      } else {
+        wood(g, x, foot, z, X, near ? forkY : y + h * 0.59, Z, trunk * 1.35, near ? trunk * 0.74 : trunk * 0.44, angle, near ? 4 : 3, 1);
+      }
+      // 高海拔的針葉保留原針葉樹梢，側枝由下往上收窄。
+      if (pine) {
+        for (let j = 0; j < 2; j++) g.crown(x, foot, z, 2 * r, h + 0.08 * r, angle + j * 1.57, 3, tone, warmth, r * 0.03, !!j);
+        stats.sprays += 2;
+      }
+      if (near) {
+        wood(g, X, forkY, Z, X + 0.038 * r * c, y + h * 0.71, Z + 0.038 * r * s, trunk * 0.79, trunk * 0.22, angle, 3, 0.92);
+      }
+      // 側枝按黃金角繞幹生長，上層葉叢以稍亮的色階透出日光。
+      const count = near ? low ? 6 : 8 : pine ? 2 : 5;
+      for (let j = 0; j < count; j++) {
+        const u = j / (count - 1), noise = (bits >>> j * 3 % 25 & 127) / 127;
+        const a = angle + 2.39996 * j + 0.35 * noise, dx = Math.cos(a), dz = Math.sin(a);
+        const f = pine ? 0.29 + 0.52 * u : 0.37 + lift + (0.41 - lift) * u + 0.065 * noise;
+        const spread = pine ? 0.55 - 0.4 * u : (0.4 + 0.17 * noise) * (1 - u * u);
+        const px = X + reach * dx * spread, pz = Z + reach * dz * spread, py = y + h * f;
+        const w = reach * (pine ? 0.88 - 0.47 * u : (near ? 0.93 : 1.13) + 0.15 * noise);
+        const length = h * (pine ? 0.19 : 0.31 - 0.05 * noise);
+        const light = tone * (0.79 + 0.43 * u + 0.22 * noise);
+        if (near && j < (low ? 1 : 3)) {
+          wood(g, X, forkY + h * (0.058 * j + 0.043 * noise), Z, px, py + 0.064 * h, pz, trunk * 0.51, trunk * 0.14, a, 3, 0.95);
+        }
+        g.crown(px, py - 0.05 * h, pz, w, length, a + 1.57, 2, light, warmth, reach * 0.114, !!(j & 1));
+        stats.sprays++;
+        if (near && !low && j % 2 === 0 || !near && !pine && j === 0) {
+          g.crown(px, py - 0.04 * h, pz, w * 0.84, length * 0.87, a + 0.39, 2, light * 0.96, warmth, -reach * 0.12, !(j & 1));
+          stats.sprays++;
+        }
+      }
+    }
+    if (grove.shade) grove.shade.stamp(x, -z, r, h);
+    return true;
+  }
+
+  // 原植被圖集上四格為樹冠，下方另有草葉。樹梢在原模型座標微動，
+  // 限制距離和振幅，根部與風影外的遠樹固定。
+  const motion = `
+    if(uv.y>.2){
+      vec3 riPoint=(modelMatrix*vec4(position,1.)).xyz;
+      vec2 riDelta=riPoint.xz-cameraPosition.xz;
+      float riDist2=dot(riDelta,riDelta);
+      if(riDist2<32400.){
+        float riTip=fract((uv.y-.2)*2.5);
+        float riWave=sin(dot(riPoint.xz,vec2(.39,.27))-riLeafTime*1.51)
+                     +.33*sin(riPoint.z*1.15+riLeafTime*2.03);
+        transformed.xz+=vec2(-.052,.027)*riTip*riWave*(1.-smoothstep(4900.,32400.,riDist2));
+      }
+    }`;
+
+  const materials = new WeakSet();
+  function wind(mat) {
+    if (!mat || materials.has(mat)) return;
+    materials.add(mat);
+    if (typeof mat.onBeforeCompile !== "function" || typeof mat.customProgramCacheKey !== "function") {
+      stats.error = "找不到植被材質";
+      return;
+    }
+    const compile = mat.onBeforeCompile;
+    const key = mat.customProgramCacheKey();
+    mat.onBeforeCompile = function(shader, renderer) {
+      compile.call(this, shader, renderer);
+      const hook = "isBlade=step(uv.x,-.5);";
+      if (!shader.vertexShader.includes(hook)) {
+        stats.error = "找不到植被材質的風動接點";
+        return;
+      }
+      shader.uniforms.riLeafTime = clock;
+      shader.vertexShader = "uniform float riLeafTime;\n" + shader.vertexShader.replace(hook, hook + motion);
+      stats.shaders++;
+    };
+    mat.customProgramCacheKey = () => key + "|ride-leaves-v1";
+    mat.needsUpdate = true;
+  }
+
+  // 第一塊地的房屋避讓會交出 Grove。只掛在此路線的類別上，
+  // 因此其他區塊、沿軌加植與出隧道後重建的樹也共用同一套方法。
+  const installed = new WeakSet();
+  function attach(grove) {
+    if (!stats.enabled || !grove) return;
+    const proto = Object.getPrototypeOf(grove);
+    if (!proto || installed.has(proto)) return;
+    if (!(grove.clumps instanceof Map) || typeof proto.batch !== "function" || typeof proto.plant !== "function" || typeof proto.add !== "function") {
+      stats.error = "找不到共用植被批次";
+      return;
+    }
+    const original = proto.plant, add = proto.add;
+    proto.plant = function(x, y, z, r, h, d, kind, seed) {
+      if (!plant(this, x, y, z, r, h, d, kind, seed)) {
+        return original.call(this, x, y, z, r, h, d, kind, seed);
+      }
+    };
+    proto.add = function(parent) {
+      const first = parent.children.length;
+      const result = add.call(this, parent);
+      for (let i = first; i < parent.children.length; i++) {
+        const mesh = parent.children[i];
+        if (mesh.name !== "vegetation") continue;
+        stats.batches++;
+        stats.triangles += (mesh.geometry?.index?.count || 0) / 3;
+        wind(mesh.material);
+      }
+      return result;
+    };
+    installed.add(proto);
+    stats.patched++;
+    stats.active = true;
+  }
+  window.__islandTrees = { stats, attach, get active() {
+    return stats.active;
+  }, enabled: stats.enabled };
+})();

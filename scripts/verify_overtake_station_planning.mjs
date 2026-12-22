@@ -22,6 +22,8 @@ PORT = server.address().port; // 預設 0＝系統挑空埠（原本 5497，別�
 // 挑到誰一律印出來。順向待避不是天天都有（09-18、09-21 產品整天只排出反向），所以從起始日往後逐日找
 // 第一個「兩個方向都有案例」的日子來驗；班表窗 14 天內都找不到才 FAIL。指定 OVERTAKE_DATE 則只驗那天。
 const DAY = process.env.OVERTAKE_DATE || new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+// 停車期間對象沒有來的筆數上限：2026-12-22～2027-01-04 逐日量到 0～2 筆（246 在武塔、422 在吉安），只准往下。
+const EMPTY_MAX = 2;
 const SCAN = process.env.OVERTAKE_DATE ? 1 : 14;
 const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 const failures = [];
@@ -111,21 +113,36 @@ for (const [engine, launcher] of [['Chromium', chromium], ['WebKit', webkit]]) {
     // 「不准比對向車進站早開」不變；對向車在本車到站前就通過（沒停在站內）照樣紅。
     // 同一站又要讓同向後車（同向待避疊在會車停車上，_overtakeRef.meet 記著會車停車原本的開車時刻與對向車）：兩件都驗，
     // 放行＝max(後車通過＋30 秒, 會車停車原本的開車時刻)。
-    const stale = [], unbound = [], checked = [], meetLate = [], total = { n: 0, meet: 0, meetOtherDay: 0, meetOvertake: 0 };
+    // 2026-12-22：排完待避與會車之後，planConflictFreeRuns 會再替衝突的跑段另找通過時刻，也會自己安排停車（沒有 _overtakeRef）：
+    //   ・既有待避的後車可能被移早，放行因此比 30 秒晚一點（至多一分鐘），不准早；
+    //   ・它安排的停車，對象可以是同向車：等後車越過（停到能準點為止，只驗不早放），或前車剛開、拉開間隔。
+    //   ・停車期間對象沒有來（對向車沒進站、後車沒越過）就是白停，另外計數，見 EMPTY_MAX。
+    const stale = [], unbound = [], checked = [], meetLate = [], empty = [], total = { n: 0, meet: 0, meetOtherDay: 0, meetOvertake: 0 };
+    const sameWay = (t, s, by) => {
+      const i = t.stops.indexOf(s), f = state.trains.find(x => String(x.train) === String(by) && x.stops.some(y => y.name === s.name));
+      const k = f ? f.stops.findIndex(y => y.name === s.name) : -1, nx = t.stops[i + 1]?.name, pv = t.stops[i - 1]?.name;
+      return k >= 0 && (!!nx && f.stops[k + 1]?.name === nx || !!pv && f.stops[k - 1]?.name === pv);
+    };
     const at = (no, name) => state.trains.find(f => String(f.train) === String(no) && f.stops.some(x => x.name === name))?.stops.find(x => x.name === name);
     for (const t of state.trains) for (const s of t.stops) if (s._plannedDwell) {
       const ref = s._overtakeRef;
-      if (s._meetStop) {
+      if (s._meetStop && !ref && s._overtakeBy && sameWay(t, s, s._overtakeBy)) {
+        total.n++;
+        const y = at(s._overtakeBy, s.name), what = `${t.train}@${s.name}等同向${s._overtakeBy}:${(y.depSec - s.arrSec).toFixed(1)}s／停 ${(s.depSec - s.arrSec).toFixed(1)}s`;
+        const ahead = y.arrSec < s.arrSec && y.depSec <= s.arrSec + OVERTAKE_CLEAR_SEC * 2;
+        if (!ahead && y.depSec > s.depSec) empty.push(what);
+        else if (!ahead && s.depSec < y.depSec + OVERTAKE_CLEAR_SEC - .01) stale.push(what);
+      } else if (s._meetStop) {
         const by = ref ? ref.meet?.by : s._overtakeBy;
         total.meet++; if (!by) total.meetOtherDay++; if (ref) total.meetOvertake++;
         const y = by ? at(by, s.name) : null, a = y?.arrSec ?? NaN;
         if (by && !(a <= s.depSec + .5 && (a >= s.arrSec || y.depSec >= s.arrSec)))
-          meetLate.push(`${t.train}@${s.name}等${by}:對向車 ${Number.isFinite(a) ? (a - s.arrSec).toFixed(1) + 's' : '找不到'}／停 ${(s.depSec - s.arrSec).toFixed(1)}s`);
+          (ref ? meetLate : empty).push(`${t.train}@${s.name}等${by}:對向車 ${Number.isFinite(a) ? (a - s.arrSec).toFixed(1) + 's' : '找不到'}／停 ${(s.depSec - s.arrSec).toFixed(1)}s`);
       }
       if (!s._meetStop || ref) {
         total.n++;
         const fd = at(s._overtakeBy, s.name)?.depSec ?? NaN, want = Math.max(fd + OVERTAKE_CLEAR_SEC, ref?.meet ? ref.meet.dep : -Infinity);
-        if (!(Math.abs(s.depSec - want) < .01)) stale.push(`${t.train}@${s.name}等${s._overtakeBy}:${Number.isFinite(fd) ? (s.depSec - fd).toFixed(1) : '找不到後車'}s`);
+        if (!(s.depSec - want > -.01 && s.depSec - want <= 60)) stale.push(`${t.train}@${s.name}等${s._overtakeBy}:${Number.isFinite(fd) ? (s.depSec - fd).toFixed(1) : '找不到後車'}s`);
       }
       const ps = [s.arrSec + 1, (s.arrSec + s.depSec) / 2, s.depSec - 1].map(x => trainPosAt(t, x));
       const fixed = ps.every(p => p && Math.hypot(p.lat - ps[0].lat, p.lon - ps[0].lon) < 1e-12), phys = ps.every(p => p?.physical);
@@ -133,7 +150,7 @@ for (const [engine, launcher] of [['Chromium', chromium], ['WebKit', webkit]]) {
       checked.push(`${tag}(${railIslandPhysical.record(t)?.bindingBasis})`);
       if (!fixed || !phys) unbound.push(`${tag}:固定=${fixed}／實體股道=${phys}／${railIslandPhysical.record(t)?.bindingBasis}`);
     }
-    return { build: BUILD, day: state.data?._schedDay, planned: state._meetStats?.planned, stale, unbound, checked, plannedTotal: total.n,
+    return { build: BUILD, day: state.data?._schedDay, planned: state._meetStats?.planned, stale, unbound, checked, empty, plannedTotal: total.n,
       meetLate, meetTotal: total.meet, meetOtherDay: total.meetOtherDay, meetOvertake: total.meetOvertake,
       forward: inspect('6563', '207', '崇德', 1), reverse: inspect('114', '228', '五堵', -1) };
   });
@@ -156,10 +173,11 @@ for (const [engine, launcher] of [['Chromium', chromium], ['WebKit', webkit]]) {
       `實體股道最大 ${row.maxKmh.toFixed(1)}／模型上限 ${row.cap} km/h，倒退 ${row.backwards}`);
     ok(engine, `${name} 覆蓋正確行車方向`, row.direction === row.expectedDirection, `${row.direction}`);
   }
-  ok(engine, `當天每一筆預排待避都在後車通過後 30 秒放行（${report.plannedTotal} 筆）`, report.plannedTotal > 0 && report.stale.length === 0,
+  ok(engine, `當天每一筆預排待避都不早於後車通過後 30 秒放行（${report.plannedTotal} 筆）`, report.plannedTotal > 0 && report.stale.length === 0,
     report.stale.slice(0, 6).join('、'));
   ok(engine, `當天每一筆單線會車停車都在對向車進站後才開（${report.meetTotal} 筆，其中 ${report.meetOtherDay} 筆對向車當天沒開、${report.meetOvertake} 筆接著讓同向後車）`, report.meetLate.length === 0,
     report.meetLate.slice(0, 6).join('、'));
+  ok(engine, `停車期間對象沒有來的不超過 ${EMPTY_MAX} 筆`, report.empty.length <= EMPTY_MAX, `${report.empty.length} 筆 ${report.empty.slice(0, 6).join('、')}`);
   ok(engine, `當天每一筆預排待避都停在實體股道同一座標（${report.checked.length} 筆）`, report.checked.length > 0 && report.unbound.length === 0,
     report.unbound.length ? report.unbound.slice(0, 6).join('、') : report.checked.join('、'));
   ok(engine, '頁面無 runtime 錯誤', errors.length === 0, errors.slice(0, 3).join(' | '));

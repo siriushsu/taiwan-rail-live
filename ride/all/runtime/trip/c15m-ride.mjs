@@ -1,0 +1,277 @@
+import {compile} from './c15m-model.mjs'
+
+const raf=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+async function local(path,prefix){
+ const url=new URL(path,document.baseURI)
+ if(url.origin!==location.origin||url.pathname.startsWith('/api/'))throw Error('試乘只讀同源資料')
+ const r=await fetch(url)
+ if(!r.ok)throw Error(path+' '+r.status)
+ const text=await r.text()
+ if(!text.startsWith(prefix))throw Error('資料格式 '+path)
+ return JSON.parse(text.slice(prefix.length).replace(/;\s*$/,''))
+}
+function curve(id){
+ return Promise.all((window.curve90?.dirsFor(id)||[]).map(dir=>new Promise((ok,fail)=>{
+  const tag=document.createElement('script')
+  tag.src=dir+id+'.js'
+  tag.onload=()=>{tag.remove();ok()}
+  tag.onerror=()=>{tag.remove();fail(Error('曲線 '+id))}
+  document.head.appendChild(tag)
+ })))
+}
+// 兩份試乘地景可能採用交界站的不同股道。只在相鄰段的站區讓新場景接續來車股道。
+// 限制在交界附近，沿線里程與地圖資料不改。保存取樣座標，不把上一景的物件帶走。
+function approach(old,reverse){
+ const sign=old.reverse23===reverse?1:-1
+ const samples=[]
+ for(let x=-320;x<=120;x+=2)samples.push(old.position(old.length+sign*x).slice(0,3))
+ const {d,h,w,side,cap,front,back,source,spec}=old.style.to
+ const station={d,h,w,cap,side:side*sign,source}
+ if(spec)station.spec={...spec,side:side*sign}
+ if(front!=null&&back!=null)Object.assign(station,{front,back})
+ return {samples,station}
+}
+function connect(n,join){
+ const base=n.position,points=n.points,pts=join.samples,span=Math.min(n.length*.45,360)
+ const delta=pts[160].map((v,j)=>v-base(0)[j])
+ if(Math.hypot(...delta)>45||span<65)return
+ const ease=t=>t*t*(3-2*t)
+ function corrected(p){
+  const x=p[3]
+  if(x>=span||x<=-320)return p
+  const q=p.slice(),u=(x+320)/2,i=Math.max(0,Math.min(pts.length-2,Math.floor(u)))
+  const blend=x< -245?ease((x+320)/75):x<18?1:1-ease(Math.min(1,(x-18)/72))
+  const fade=x<=0?1:1-ease(x/span)
+  for(let j=0;j<3;j++){
+   const linear=p[j]+delta[j]*fade
+   q[j]=blend?linear+(pts[i][j]+(pts[i+1][j]-pts[i][j])*(u-i)-linear)*blend:linear
+  }
+  return q
+ }
+ n.position=x=>corrected(base(x))
+ n.points=(a,b)=>points(a,b).map(corrected)
+ n.platform23=join.station
+}
+function runtime(model,q,done,fail){
+ const {legs,parts,entry,t,group,distance,train,destination}=model
+ let seekTo=null,seeking=false,step=entry,active,correction=0,expires=0,retiring=false,carry=0,previous=null
+ const stats={jumps:0,hard:0,waits:0,preps:[],swaps:[],retired:0,error:null}
+ // 同車的時速錶刻度沿用整趟旅次的速度範圍。
+ const scale23=Math.max(...legs.map(l=>l.clock(l.fromPause+l.span/2).v))
+ const next=()=>seekTo?.leg??legs[step.index+1]
+ const skip=new Set(q.get('s21skip')?.split(',').filter(Boolean).map(Number))
+ let initialBook=window.rideVoice50.rides[entry.line]
+ const routeFor=id=>window.catalog.find(x=>x.id===id)
+ const memory=()=>{const m=window.mm2gl?.renderers?.[0]?.info.memory,s=window.ride?.state;return m?[m.geometries,m.textures]:s&&[s.nGeometry,s.nTextures]}
+ async function resources(P){
+  const l=P?next():entry,id=l.line
+  if(active?.route.id===id)return {...active,step:l}
+  const [path,physical,book,_,houses]=await Promise.all([
+   local('lines/'+id+'.js','window.railPath='),
+   local('physical/'+id+'.js','window.railPhysical='),
+   !P&&initialBook?initialBook:local('book/'+id+'.js','globalThis.rideVoice50=').then(b=>b.rides[id]),
+   curve(id),
+   !window.house90Data?null:!P&&q.get('line')===id?{...window.house90Data}:local('modules/houses/data/r/'+id+'.js','globalThis.house90Data=')
+  ])
+  if(physical.id!==id||!Array.isArray(path)||!book)throw Error('缺少線路 '+id)
+  initialBook=null
+  const route=routeFor(id)
+  route.p=path
+  if(houses){
+   if(!P&&q.get('line')!==id)for(const k of Object.keys(window.house90Data))delete window.house90Data[k]
+   Object.assign(window.house90Data,houses)
+  }
+  const data={step:l,route,physical,book,houses}
+  if(!P)active=data
+  return data
+ }
+ function bind(n,data){
+  const l=data.step
+  if(l.line!==n.id||l.leg!==n.i)throw Error('站間不符 '+l.key)
+  if(!seeking&&l.index===step.index+1&&step.part!==l.part)connect(n,approach(window.core90.trip,l.reverse))
+  const target=legs.find(v=>v.index>=l.index&&v.b.stop)||legs.at(-1)
+  const names=legs.filter(v=>v.index>=l.index&&v.b.stop).map(v=>v.b.name)
+  return Object.assign(n,{next23:target.b.name,following23:names[1],last23:destination,end23:l.A+target.distance+target.M-l.distance,clock:l.clock,duration:l.run,s90a:l.A,s90b:l.B,reverse23:l.reverse})
+ }
+ function voice({route,book,step:l}){
+  const announce=book.announce?.filter(x=>x.leg===l.leg&&l.b.stop&&!(route.id===entry.line&&skip.has(l.leg)))
+  window.rideVoice50.rides={[route.id]:{...book,announce}}
+  const pick=document.getElementById('line')
+  if(pick)pick.value=route.id
+ }
+ function where(){
+  const elapsed=window.core90?.t??t,{s,v,door}=step.clock(elapsed)
+  const {part,line,index,leg,run,A,M,a,next:stop,key}=step
+  return {part,line,index,leg,key,t:elapsed,s,v,door,run,x:(s-A)/M,sec:a.depSec+elapsed,next:stop,readyNext:canSwap(),meters:step.distance+s-A}
+ }
+ function sync(sec){
+  if(seeking||!Number.isFinite(sec))return false
+  correction=Math.max(-.18,Math.min(.18,(sec-where().sec)*.42))
+  expires=performance.now()+480
+  return true
+ }
+ function advance(time,dt){
+  const end=step.run+step.hold
+  const x=time+Math.max(0,dt)*(performance.now()<expires?1+correction:1)
+  carry=Math.max(0,Math.min(dt,x-end))
+  return Math.min(x,end)
+ }
+ function canSwap(){
+  const p=window.N90
+  return !!(p?.ready&&!p.dead&&next()&&p.key===next().key&&p.leg===next().leg&&p.line===next().line)
+ }
+ async function prepare(build){
+  const d=next()
+  if(!d||retiring||stats.error)return
+  if(window.N90){
+   if(window.N90.key!==d.key)throw Error('陳舊預備槽')
+   return window.N90
+  }
+  const P=window.N90={key:d.key,part:d.part,line:d.line,leg:d.leg,start23:seekTo?.t??d.start,t0:performance.now()}
+  try{
+   await build(P)
+   P.ms=performance.now()-P.t0
+   stats.preps.push({key:d.key,ms:P.ms})
+   return P
+  }catch(e){stats.error=String(e);window.core90.play(false);fail(e);throw e}
+ }
+ function commit(p,data){
+  if(next()?.key!==p.key||p.key!==data.step.key)throw Error('行程順序不符')
+  const old=active
+  retiring=true
+  previous=seeking?null:window.ride.cam90
+  if(old.route!==data.route){
+   delete old.route.p
+   if(window.curve90Data)delete window.curve90Data[old.route.id]
+   if(old.houses)for(const key of Object.keys(old.houses))if(!Object.hasOwn(data.houses,key))delete window.house90Data[key]
+  }
+  const from=step
+  active=data;step=data.step;const arrival=seekTo?.t??step.start+carry;seekTo=null
+  const event={from:from.key,to:step.key,at:performance.now(),before:memory(),early:p.early?.left!=null,turn:from.turn,hard:seeking}
+  stats.swaps.push(event)
+  queueMicrotask(()=>{event.during=memory();window.trip23.refresh?.();window.mm1?.tick(true)})
+  return arrival
+ }
+ async function seek(sec){
+  if(seeking)throw Error('正在對位')
+  const leg=sec<=legs.at(-1).b.depSec&&legs.find(l=>sec>=l.a.depSec+l.start&&(sec<l.b.arrSec+l.hold||l===legs.at(-1)))
+  if(!Number.isFinite(sec)||!leg)throw RangeError('超出營運時間')
+  const core=window.core90,playing=core.playing
+  seeking=true;correction=carry=0;stats.hard++
+  core.play(false);core.cut('seek')
+  try{
+   const at=sec-leg.a.depSec
+   if(leg===step)core.t=at
+   else{
+    while(retiring||(window.N90&&!window.N90.ready&&!stats.error))await raf()
+    if(stats.error)throw Error(stats.error)
+    const stale=window.N90
+    if(stale&&(stale.key!==leg.key||Math.floor(leg.clock(at).s/2000)!==Math.floor(leg.clock(stale.start23).s/2000))){
+     while(stale.early&&stale.early.left==null)await raf()
+     stale.dead=true;stale.retire();window.N90=null;window.V90=null
+     if(stale.line!==step.line){
+      delete routeFor(stale.line).p
+      if(window.curve90Data)delete window.curve90Data[stale.line]
+      if(active.houses){
+       for(const key of Object.keys(window.house90Data))if(!Object.hasOwn(active.houses,key))delete window.house90Data[key]
+       Object.assign(window.house90Data,active.houses)
+      }
+     }
+    }
+    seekTo={leg,t:at}
+    await window.prep90()
+    if(!canSwap())throw Error('目標站間尚未就緒')
+    window.ride.swap23()
+   }
+   await raf()
+   if(step!==leg)throw Error('對位未完成')
+   return where()
+  }finally{seekTo=null;seeking=false;if(playing&&!stats.error)core.play(true)}
+ }
+ function retired(){
+  const event=stats.swaps.at(-1)
+  stats.retired++
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{event.after=memory();retiring=false}))
+ }
+ // 折返保留乘客座向。轉轍兩側的切線誤差依離開距離逐步歸零。
+ function orient(cam,n,state){
+  if(previous){
+   const delta=cam.quaternion.clone().fromArray(previous.q).multiply(cam.quaternion.clone().invert())
+   n.join23=delta;previous=null
+  }
+  if(n.join23){
+   const f=Math.min(1,Math.max(0,(state.s-n.s90a)/32))
+   if(f===1)delete n.join23
+   else cam.quaternion.premultiply(n.join23.clone().slerp(cam.quaternion.clone().identity(),f*f*(3-2*f)))
+  }
+ }
+ function scheduled(){
+  const k=legs.filter(l=>l.index>=step.index&&l.b.stop)
+  return (k.length?k:[legs.at(-1)]).map(l=>({name:l.b.name,s:l.distance+l.M}))
+ }
+ const api={scale23,scheduled,get seeking(){return seeking},seek,train,destination,distance,group,initial:t,legs,stats,bind,resources,voice,prepare,where,canSwap,commit,retired,advance,orient,sync,
+  syncLocal(v){return sync(step.a.depSec+v)},
+  wait(){stats.waits++},
+  get part(){return step.part},get step(){return step},get next(){return next()},get local(){return step.leg-parts[step.part].first},
+  stations(l){const p=parts[step.part];return l.stations.slice(p.first,p.last+2)},
+  async mounted(){
+   while(!window.ride?.state||window.core90.changing)await raf()
+   window.core90.through=true
+   try{
+    const requested=['1','2','3'].includes(q.get('mm1'))&&q.get('mm2')!=='0'&&q.get('scr21')!=='0'
+    const start=performance.now()
+    if(requested){
+     for(;;){
+      const m=window.mm1
+      if(typeof m?.tick==='function'){
+       m.tick(true)
+       const screen=m.screen
+       // 右上角縮圖不建立 3D 螢幕，等到同一場景的旅次標題和版面都已更新。
+       if(screen&&!screen.active&&screen.scene23===window.mm2gl?.cab?.sc?.uuid&&screen.main23&&
+          document.body.classList.contains('s22corner')&&!m.stats?.err&&
+          // 橫式手機的車窗太矮，放不下儀表時一樣用角落縮圖。
+          (screen.why==='可見範圍內無合用儀表'||!screen.why&&(window.ride.state.rear90?q.get('scr22tail')==null||q.get('scr22tail')==='0':window.ride.state.view!=='pano')))break
+       if(screen?.active&&screen.cur&&screen.paints>0&&document.body.classList.contains('a21keys')){
+        window.ride.paint23()
+        await raf()
+        if(m.screen.active&&m.screen.cur)break
+       }
+       if(screen?.why&&/車尾：退回/.test(screen.why))break
+      }
+      if(performance.now()-start>10000)throw Error('車上螢幕未就緒 '+(m?.screen?.why||m?.stats?.err||''))
+      await raf()
+     }
+    }
+    window.trip23.refresh?.()
+    if(q.get('run')==='1')window.core90.play(true)
+    window.ride.paint23()
+    document.documentElement.classList.remove('s23loading')
+    done(where())
+   }catch(e){fail(e)}
+  }
+ }
+ return api
+}
+export async function install(q,plan){
+ let accept,done,fail,used=false
+ const ready=new Promise((ok,no)=>{done=ok;fail=no}),given=new Promise(ok=>{accept=ok})
+ ready.catch(e=>{
+  const el=document.getElementById('boot')
+  if(el){el.hidden=false;el.textContent='試乘暫時無法開始　'+e.message}
+ })
+ const gate=document.createElement('style')
+ gate.textContent='body.a21keys #mm1.shut,body.a21keys #mm1open.shut{transition:none!important;opacity:0!important;visibility:hidden!important}html.s23loading body>:not(#boot):not(script):not(style){filter:opacity(0)!important}html.s23loading #boot,html.s23loading #boot *{pointer-events:none!important}html.s23loading #boot{visibility:visible!important;display:grid!important;opacity:1!important;z-index:2147483647!important}'
+ document.head.append(gate)
+ document.documentElement.classList.add('s23loading')
+ const portal=window.trip23={ready,load(plan){
+  if(used)return Promise.reject(Error('每個旅次只上車一次'))
+  used=true;accept(plan);return ready
+ }}
+ try{
+  if(plan)portal.load(plan)
+  const model=compile(await given,window.catalog,q)
+  const api=runtime(model,q,done,fail)
+  Object.defineProperties(portal,Object.getOwnPropertyDescriptors(api))
+  return portal
+ }catch(e){fail(e);throw e}
+}

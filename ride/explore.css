@@ -1,0 +1,174 @@
+/* 沿用地圖右側按鈕與「更多」選單的色票、分段鈕與觸控尺寸。 */
+#rxTools {position:absolute;display:flex;gap:6px;top:max(16px,var(--sa-t));right:max(16px,var(--sa-r));align-items:center;z-index:3}
+#en1Ride:not(.show) #rxTools {visibility:hidden;pointer-events:none}
+#rxTools button, #rxSheet button {appearance:none;cursor:pointer;color:inherit;font:inherit;min-width:44px;min-height:44px;border:0;display:flex;align-items:center;justify-content:center;gap:6px;background:none}
+#rxTools button, #en1Ride #rxTools #en1Back {
+ position:static!important;min-height:44px;white-space:nowrap;padding:0 12px;
+ background:var(--paper);color:var(--navy);font:700 calc(14px * var(--ui))/1.25 var(--font);
+ border:1.5px solid var(--line);border-radius:var(--r-l);box-shadow:var(--shadow-1)
+}
+#rxTools #rxOpen {background:var(--navy);color:var(--on-navy);border-color:var(--navy);box-shadow:var(--shadow-navy)}
+#rxTools #rxShuffle {padding:0;width:44px}
+#rxTools svg, #rxSheet svg {display:block;flex:none;width:17px;height:17px}
+#rxTools #rxShuffle svg, #rxSheet #rxRandom svg {stroke-width:2.6}
+@media (hover:hover) {
+ #rxTools button:hover,#en1Ride #rxTools #en1Back:hover {background:var(--bg-stage)}
+ #rxTools #rxOpen:hover {filter:brightness(1.1)}
+}
+#rxTools button:active,#rxSheet button:active{transform:translateY(1px)}
+#rxTools :focus-visible,#rxSheet :focus-visible {outline:2px solid currentColor;outline-offset:-4px}
+/* 乘車頁為字幕旁的工具列預留 148px，直式小螢幕留 106px。 */
+@media (max-width:1535px) {
+ html:is([data-fs=large],[data-fs=xlarge]) #en1Ride #rxTools #en1Back {width:44px;padding:0}
+ html:is([data-fs=large],[data-fs=xlarge]) #rxTools #en1Back span {display:none}
+}
+@media (max-width:1399px) {
+ html:not(:lang(zh)) #en1Ride #rxTools #en1Back {width:44px;padding:0}
+ html:not(:lang(zh)) #rxTools #en1Back span {display:none}
+}
+@media (max-width:1279px), (max-height:640px) {
+ #en1Ride #rxTools #en1Back {width:44px;padding:0}
+ #rxTools #en1Back span {display:none}
+}
+@media (max-width:1199px), (max-height:640px) {
+ #rxTools #rxOpen {padding:0;width:44px}
+ #rxTools #rxOpen span {display:none}
+}
+@media (max-width:900px), (max-height:520px) {
+ #rxTools {top:max(10px,var(--sa-t));right:max(8px,var(--sa-r))}
+ #rxTools #rxShuffle {color:var(--paper);background:var(--red);border-color:var(--red-deep);box-shadow:var(--shadow-red)}
+}
+@media (max-width:560px) {
+ #rxTools #rxShuffle {display:none}
+ #rxTools #rxOpen {width:52px;font-size:calc(13px * var(--uis))}
+ #rxTools #rxOpen svg {display:none}
+ #rxTools #rxOpen span {display:block}
+}
+#rxSheet {
+ color:var(--ink);background:var(--paper);font:500 calc(15px * var(--ui))/1.45 var(--font);
+ --rx-edge:var(--line);--rx-hint:var(--muted);--rx-soft:var(--bg-stage);
+ --rx-accent:var(--red);
+ padding:0;border:1px solid var(--rx-edge);border-radius:var(--r-l);box-sizing:border-box;
+ width:min(410px,calc(100vw - 32px));height:min(690px,calc(100dvh - 36px));max-width:none;max-height:none;
+ margin:auto 20px auto auto;overflow:hidden;box-shadow:0 15px 55px #04172838;text-align:left;overscroll-behavior:contain
+}
+#rxSheet[open]{display:flex;flex-direction:column}
+#rxSheet *,#rxTools * {box-sizing:border-box}
+#rxSheet [hidden] {display:none!important}
+#rxSheet::backdrop {background:#06172563}
+#rxSheet button {font-weight:700;font-size:calc(14px * var(--ui));border-radius:var(--r-m);padding:6px 10px}
+#rxSheet button:disabled {opacity:.45;cursor:default}
+@media (hover:hover) {#rxSheet button:where(:hover:not(:disabled)){background:var(--rx-soft)}}
+#rxSheet .rx-head {display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;padding:0 4px 0 16px;color:var(--on-navy);background:var(--navy)}
+#rxSheet .rx-head h2 {font-size:calc(15px * var(--ui));font-weight:900;line-height:1.3;letter-spacing:.1em;margin:0}
+#rxSheet #rxClose:hover {background:color-mix(in srgb,currentColor 10%,transparent)}
+#rxSheet .rx-tabs {margin:12px 16px;display:flex;flex:none}
+#rxSheet .rx-tabs button,#rxSheet .rx-rate button {border-radius:0;border:1px solid var(--line);color:var(--muted);padding:5px}
+#rxSheet .rx-tabs button {flex:1;min-width:0;font-size:calc(13px * var(--uis))}
+#rxSheet .rx-tabs button:first-of-type,#rxSheet .rx-rate button:first-of-type {border-radius:6px 0 0 6px}
+#rxSheet .rx-tabs button:last-of-type,#rxSheet .rx-rate button:last-of-type {border-radius:0 6px 6px 0}
+#rxSheet .rx-tabs button+button,#rxSheet .rx-rate button+button {border-left:0}
+#rxSheet .rx-tabs button[aria-pressed=true],#rxSheet .rx-rate button[aria-pressed=true],#rxSheet .rx-set button[aria-pressed=true],
+#rxSheet #rxWeather button[aria-pressed=true],#rxSheet #rxStories button.rs-row[aria-checked=true],#rxSheet #rxStories article button.rs-voice {
+ color:var(--on-navy);background:var(--navy);border-color:var(--navy);font-weight:800
+}
+#rxSheet #rxWeather button[aria-checked=true]::before {background-color:var(--navy)}
+#rxSheet #rxWeather .rw-controls {flex-wrap:wrap;gap:4px}
+#rxSheet #rxWeather button:not([aria-pressed=true]),#rxSheet #rxStories button.rs-row:not([aria-checked=true]) {background:var(--paper);color:var(--navy);border:1px solid var(--line)}
+#rxSheet #rxBody {overflow:auto;overscroll-behavior:contain;min-height:0;position:relative;flex:1;scroll-padding-block:8px;padding:0 16px 8px;scrollbar-width:thin;scrollbar-color:var(--rx-edge) transparent}
+#rxSheet .rx-foot {display:flex;align-items:center;gap:8px;padding:10px 14px max(11px,var(--sa-b));border-top:1px solid var(--rx-edge)}
+#rxSheet .rx-foot button {flex:1;line-height:1.25;color:var(--navy);border:1px solid var(--rx-edge);box-shadow:var(--shadow-1);font-size:calc(14px * var(--uis))}
+#rxSheet .rx-foot #rxRandom {color:var(--on-navy);background:var(--navy);border-color:var(--navy);box-shadow:var(--shadow-navy)}
+#rxSheet .rx-foot #rxRandom:hover {filter:brightness(1.1)}
+#rxSheet .rx-foot #rxAmbient[aria-pressed=true] {color:var(--rx-accent);border-color:currentColor}
+#rxSheet .rx-reason,#rxSheet .rx-desc {font-size:calc(13px * var(--uis));color:var(--rx-hint);font-weight:500;line-height:1.52}
+#rxSheet .rx-desc {margin:2px 3px 8px}
+#rxSheet .rx-recommend {width:100%;min-height:89px;text-align:left;justify-content:flex-start;padding:13px 4px;gap:11px;border-radius:0;border-top:1px dashed var(--line-dash);line-height:1.38}
+#rxSheet .rx-recommend:hover{border-radius:9px}
+#rxSheet .rx-route, #rxSheet .rx-copy {display:block;min-width:0}
+#rxSheet .rx-copy {flex:1;overflow-wrap:anywhere}
+#rxSheet .rx-route {color:var(--rx-hint);font-size:12px;font-weight:700;margin-bottom:2px}
+#rxSheet .rx-recommend b {font-size:calc(16px * var(--ui));color:var(--ink-strong);font-weight:800}
+#rxSheet .rx-reason {display:block;margin-top:3px}
+#rxSheet .rx-number {border:2px solid var(--rx-color);color:inherit;line-height:29px;height:33px;min-width:35px;font-size:14px;font-weight:800;letter-spacing:.02em;text-align:center;align-self:flex-start;flex:none;border-radius:10px;font-variant-numeric:tabular-nums}
+#rxSheet .rx-summary {padding:3px 17px 9px;line-height:1.4;border-bottom:1px solid var(--rx-edge);min-height:0;overflow:auto;flex-shrink:0;max-height:46%}
+#rxSheet .rx-clock {display:flex;align-items:center;gap:8px;justify-content:space-between;min-height:26px;font-size:calc(15px * var(--ui));color:var(--ink-strong);font-weight:800}
+#rxSheet #rxStatus {overflow-wrap:anywhere}
+#rxSheet #rxClock {font-size:calc(17px * var(--ui));color:var(--navy);white-space:nowrap;font-variant-numeric:tabular-nums}
+#rxSheet #rxRange {width:100%;margin:0;height:44px;display:block;accent-color:var(--rx-accent);cursor:pointer;touch-action:none}
+#rxSheet .rx-actions {display:flex;justify-content:space-between;align-items:center;gap:5px}
+#rxSheet .rx-actions button {font-size:calc(13px * var(--uis));padding:5px;line-height:1.25;flex:1;color:var(--navy);border:1px solid var(--line);overflow-wrap:anywhere}
+#rxSheet #rxPlay {flex:0 0 44px;background:var(--navy);color:var(--on-navy);border-color:var(--navy)}
+#rxSheet #rxHint {margin-top:6px;font-size:calc(12px * var(--uis));line-height:1.4;color:var(--rx-hint)}
+#rxSheet .rx-stop {position:relative;display:flex;flex-flow:row;justify-content:space-between;text-align:left;width:100%;line-height:1.4;gap:10px;padding:7px 10px 7px 8px}
+#rxSheet .rx-stop::before {content:"";position:absolute;left:14px;top:0;bottom:0;width:3px;background:var(--rx-edge)}
+#rxSheet .rx-stop:first-child::before {top:50%}
+#rxSheet .rx-stop:last-child::before {bottom:50%}
+#rxSheet .rx-stop i {display:block;position:relative;z-index:1;flex:none;background:var(--paper,#fff);border:3px solid var(--rx-hint);width:15px;height:15px;border-radius:50%}
+#rxSheet .rx-stop b {flex:1;font-size:calc(15px * var(--ui));overflow-wrap:anywhere}
+#rxSheet .rx-stop time {font-weight:600;font-size:calc(14px * var(--uis));color:var(--rx-hint);font-variant-numeric:tabular-nums}
+#rxSheet .rx-stop[aria-current=true]{color:var(--rx-accent);background:var(--rx-soft)}
+#rxSheet .rx-stop[aria-current=true] i {border-color:currentColor;border-width:5px}
+#rxSheet .rx-stop.rx-past i,#rxSheet .rx-stop.rx-past::before {background:var(--rx-hint)}
+#rxSheet .rx-stop.rx-past {color:var(--rx-hint)}
+#rxSheet #rxNow {width:100%;color:var(--navy);text-decoration:underline;text-underline-offset:3px;font-size:13px}
+#rxSheet #rxMessage {margin:0;color:var(--rx-accent);font-size:13px;padding:6px 16px}
+#rxSheet #rxMessage:empty {display:none}
+#rxLoad {position:fixed;z-index:2147481001;bottom:max(15%,24px);left:50%;transform:translateX(-50%);min-width:100px;width:max-content;max-width:85vw;line-height:1.5;padding:10px 18px;color:var(--on-navy);background:var(--navy);border-radius:var(--r-l);text-align:center;font-size:14px;font-weight:700;box-shadow:0 4px 14px #071e3326;pointer-events:none}
+#rxLoad[hidden] {display:none!important}
+@media(max-width:620px) {
+ #rxSheet {width:100%;margin:auto 0 0;max-height:calc(100dvh - max(14px,var(--sa-t)));height:min(690px,87dvh);border-radius:16px 16px 0 0;border-width:0}
+}
+@media(max-height:550px) {
+ #rxSheet {height:calc(100dvh - 12px);max-height:none;overflow:auto;margin-block:6px;border-radius:12px}
+ #rxSheet>* {flex:none!important}
+ #rxSheet .rx-head {padding:0 8px 0 15px}
+ #rxSheet .rx-head h2 {font-size:16px}
+ #rxSheet #rxBody {overflow:visible}
+ #rxSheet .rx-summary {overflow:visible;max-height:none}
+ #rxSheet .rx-foot {position:sticky;bottom:0;background:var(--paper,#fff)}
+}
+#rxSheet .rx-set,#rxSheet #rxWeather,#rxSheet #rxStories:not(:empty) {border-bottom:1px solid var(--rx-edge);padding:12px 2px}
+#rxSheet .rx-set button {font-size:calc(13px * var(--uis));color:var(--navy);border:1px solid var(--line);flex:1;line-height:1.25;overflow-wrap:anywhere}
+#rxSheet .rx-music,#rxSheet .rx-links {display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+#rxSheet .rx-music {margin-top:5px}
+#rxSheet #rxLevels,#rxSheet #rxQuality {font-size:calc(14px * var(--uis))}
+#rxSheet #rxQuality button {flex:1 0 auto;padding-inline:5px}
+#rxSheet #rxQuality .rx-desc {margin:6px 3px 0}
+#rxSheet .rx-level-head {display:flex;align-items:baseline;justify-content:space-between;gap:4px 10px;flex-wrap:wrap}
+#rxSheet #rxVoiceInfo,#rxSheet #rxQualityNow {font-size:calc(12px * var(--uis));font-weight:600;color:var(--rx-hint)}
+#rxSheet #rxBody:has(#rxVoiceVol) #rxStories .rs-vol {display:none}
+#rxSheet #rxLevelsTitle,#rxSheet #rxQualityTitle {color:var(--ink-strong);font-weight:800}
+#rxSheet .rx-volume {display:grid;grid-template-columns:4.6em minmax(0,1fr) 3.45em;gap:8px;align-items:center;min-height:44px;font-size:calc(13px * var(--uis));font-weight:700}
+#rxSheet .rx-percent {color:var(--navy);font-variant-numeric:tabular-nums;text-align:right}
+#rxSheet .rx-volume input {width:100%;min-width:0;height:44px;padding:0;margin:0;cursor:pointer;touch-action:pan-y;accent-color:var(--rx-accent)}
+#rxSheet .rx-volume input:focus-visible {outline:2px solid var(--navy);outline-offset:1px;border-radius:6px}
+@supports selector(input::-webkit-slider-thumb) {
+ #rxSheet .rx-volume input {appearance:none;background:transparent}
+ #rxSheet .rx-volume input::-webkit-slider-runnable-track {height:6px;border-radius:6px;background:linear-gradient(to right,var(--rx-accent) var(--rx-level),var(--rx-edge) var(--rx-level))}
+ #rxSheet .rx-volume input::-webkit-slider-thumb {appearance:none;width:18px;height:18px;margin-top:-6px;border:2px solid var(--rx-accent);background:var(--paper);border-radius:50%;box-shadow:var(--shadow-1)}
+ #rxSheet .rx-volume input:active::-webkit-slider-thumb {background:var(--rx-accent)}
+}
+#rxSheet .rx-set .rx-end {color:var(--rx-accent);background:none;width:100%;margin-top:6px}
+body:has(#en1Ride.show) #musicPlModal.rx-over {z-index:2147481000}
+@media(max-height:550px) {
+ #rxSheet {overflow:hidden}
+ #rxSheet .rx-tabs {margin-block:4px}
+ #rxSheet .rx-summary {max-height:39%;overflow:auto}
+ #rxSheet #rxBody {overflow:auto;flex:1!important}
+ #rxSheet .rx-foot {padding-block:5px;position:static}
+}
+#rxSheet #rxSpark {display:block;width:100%;height:55px;margin-bottom:10px}
+#rxSheet .rx-links {margin:7px 0}
+#rxStation {position:absolute;bottom:max(100px,18vh);left:max(14px,env(safe-area-inset-left));color:var(--ink);background:var(--paper);border-radius:var(--r-l);box-shadow:var(--shadow-1);padding:12px 16px;max-width:min(350px,45vw);z-index:2;cursor:pointer;font:500 14px/1.55 var(--font);max-height:30vh;overflow:auto}
+#rxStation b {display:block;font-size:16px;color:var(--navy)}
+#rxStation .dp-intro-lbl {color:var(--warn-ink);margin-right:6px}
+@media(max-width:700px){#rxStation{max-width:calc(100vw - 28px);bottom:124px}}
+#rxSheet .rx-rate {display:flex;align-items:center;font-weight:700;font-size:calc(13px * var(--uis));padding-top:8px}
+#rxSheet .rx-rate span{flex:1}
+#rxSheet .rx-rate button {width:52px;font-size:inherit;font-variant-numeric:tabular-nums}
+@media(max-height:550px) and (min-width:670px) {
+ #rxSheet {width:min(700px,98vw);margin-inline:auto}
+ #rxSheet .rx-summary {display:grid;grid-template-columns:1fr 1fr;gap:0 12px;max-height:50%}
+ #rxSheet .rx-summary #rxHint {grid-column:span 2}
+}

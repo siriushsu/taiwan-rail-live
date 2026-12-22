@@ -24,7 +24,9 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CONSTS = ['PERF_DEFAULT', 'PERF_HSR', 'HSR_DEP_MID_SEC', 'TRA_CAL_EMU', 'PERF_RULES', 'PERF_BY_TYPE', 'PERF_DR1000',
   'DIESEL_BRANCH_IDS',
   'SPEED_ZONES', 'ZONE_KNOT_GAP', '_rpPre', 'MEET_HEADWAY_SEC', 'MEET_NEAR_SEC',
-  'OVERTAKE_LOOKAHEAD_KM', 'OVERTAKE_CLEAR_SEC', 'OVERTAKE_MAX_WAIT_SEC', 'overtakeStationKey', 'MEET_STOP_MIN_SEC'];
+  'OVERTAKE_LOOKAHEAD_KM', 'OVERTAKE_CLEAR_SEC', 'OVERTAKE_MAX_WAIT_SEC', 'overtakeStationKey', 'MEET_STOP_MIN_SEC',
+  'FOLLOW_GAP_M', 'FOLLOW_SCAN_SEC', 'FOLLOW_STEP_SEC', 'FOLLOW_SAMPLE_SEC', 'FOLLOW_RUN_FRAC',
+  'PATH_STEP_SEC', 'PATH_WINDOW_SEC', 'PATH_HEADWAY_SEC', 'PATH_CLEAR_SEC', 'PATH_SLOW_FACTOR', 'PATH_W_CONF', 'PATH_W_STOP', 'PATH_W_DEP'];
 const FUNCS = ['haversineKm', 'ensureCum', 'posAlongShape', 'isHSR', 'isMyTrain', 'specialOf', 'namedTrainNosOn', 'isDr1000', 'resolvePerf',
   'speedZoneClassOf', 'runSpeedZones', 'zoneProfileOk', 'zoneNatural', 'speedZoneKnots',
   'buildProfile', 'buildObsProfile', 'profTimeToProg', 'profProgToTime',
@@ -32,7 +34,7 @@ const FUNCS = ['haversineKm', 'ensureCum', 'posAlongShape', 'isHSR', 'isMyTrain'
   'projectOntoShape', 'assignSchedShapePathsFor', 'traSectionKey',
   'inferMeetPassTimes', 'inferMeetRun', 'reanchorRunProfile', 'applyRunProfile'];
 FUNCS.push('clearPlannedOvertakes', 'reassignTrainProfile', 'overtakeRunBuildable', 'overtakeTrackFree',
-  'planSameDirectionOvertakes', 'planPassStationMeets', 'resolveTraTraffic');
+  'planSameDirectionOvertakes', 'planPassStationMeets', 'planConflictFreeRuns', 'planSameTrackFollowing', 'resolveTraTraffic');
 
 // 🔴 前端存進 state.passObs 的是檔案的 .trains 子物件，不是根物件（index.html:26667）。
 // 傳整份進去不會報錯，只會讓每一次查表都落空、全部跑段靜默退回梯形——實測 236 台車的
@@ -97,11 +99,7 @@ export function computeProfiles({ indexPath, schedule, track, passObs, mutate, t
   //    那兩台車在使用者手上靜默退回現算。順序也要照前端：併完才貼軌。
   runInContext('canonicalizeAliasTrains(trains)', ctx);
   runInContext('clearPlannedOvertakes(trains); assignSchedShapePathsFor(trains, lines)', ctx);
-  // 交會／待避推論：與前端 applySchedSystems 同一個呼叫（聯集班表＋dates＋單雙線表），跑在貼軌之後。
-  ctx.union = { trains: schedule.trains, dates: schedule.dates };
-  // 預排同向待避取決於某一天實際同場的車群，不烤進跨日共用檔；前端選完站後會讓該班整車現算。
-  const meetStats = runInContext('inferMeetPassTimes(trains, union, state.trackSections)', ctx);
-  return { segStats: ctx.state._segStats, meetStats };
+  return { segStats: ctx.state._segStats, context: ctx };
 }
 
 // 只收【實測型】剖面（obs:true）。梯形是 34 行閉式解，輸入前端全都有、算起來也快，
@@ -162,9 +160,13 @@ const git = (...args) => execFileSync('git', ['-C', ROOT, ...args], { encoding: 
 
 function meetStatsOnBlobs(indexPath, blobs) {
   const j = k => JSON.parse(git('cat-file', 'blob', blobs[k]));
-  return computeProfiles({ indexPath, schedule: j('schedule'), track: j('track'),
+  // MR1 只在舊版凍結輸入上重測原有函式，不將結果寫入上線資料。
+  const schedule = j('schedule');
+  const { context } = computeProfiles({ indexPath, schedule, track: j('track'),
     passObs: j('passObs')?.trains || null, trackSections: j('trackSections')?.pairs || null,
-    special: prepSpecial(j('special')), gpsRuns: null }).meetStats;
+    special: prepSpecial(j('special')), gpsRuns: null });
+  context.union = { trains: schedule.trains, dates: schedule.dates };
+  return runInContext('inferMeetPassTimes(trains, union, state.trackSections)', context);
 }
 
 function updateMeetRatchet(indexPath) {
@@ -218,7 +220,7 @@ function main() {
   const passObs = readPassObs(join(ROOT, 'data/tra_pass_obs.json'));
 
   const t0 = Date.now();
-  const { segStats, meetStats } = computeProfiles({ indexPath, schedule: work, track, passObs });
+  const { segStats } = computeProfiles({ indexPath, schedule: work, track, passObs });
   const { table, obsRuns, plainRuns, knots, dropped } = collectProfiles(work);
 
   // 自我斷言：這支腳本只准【讀】班表，一個 byte 都不准改。算的時候會在 stops 上掛 segLn
@@ -236,12 +238,12 @@ function main() {
     source_notes: '本站自算，無外部上游：由 data/tra_schedule_dense.json（表定時刻）、'
       + 'data/tra.json（軌道線形，供跑段里程）、data/tra_pass_obs.json（通過站實測時刻）、'
       + 'data/tra_gps_runs.json（沒有通過站實測的跑段改用的乘客 GPS 站間曲線）與 '
-      + 'data/tra_track_sections.json（單雙線供交會推論；各站對最長實體股道路徑 maxPathM 供跑段里程下限）'
+      + 'data/tra_track_sections.json（各站對最長實體股道路徑 maxPathM 供跑段里程下限）'
       + '五者，套 index.html 的位置模型（buildObsProfile／speedZoneKnots／assignRunProfiles，'
       + '由 scripts/build_run_profiles.mjs 原封切進 vm 沙箱執行）算出。'
       + '鍵＝車次→跑段起點站序；前端只在自己算出的跑段長度與時間對得上時才採用，對不上就現算。'
-      + '梯形剖面不收錄；前端依當日車群安排待避時，該班整車不採用預算、改為現算。上述任一輸入或模型改動後必須重跑本腳本。',
-    built_from: { schedule_date: work.date, trains: work.trains.length },
+      + '梯形剖面不收錄，通過時刻不含推估交會或待避。上述任一輸入或模型改動後必須重跑本腳本。',
+    built_from: { pass_basis: 'observed-v1', schedule_date: work.date, trains: work.trains.length },
     trains: table,
   });
   // 檔案大小上限：已安裝 App 的資料自動更新只收「不超過它打包的同名檔 4 倍」的檔（native RailDataPlanner 的 L2）。
@@ -276,9 +278,7 @@ function main() {
   console.log(`收錄 ${Object.keys(table).length} 個車次號`
     + (dropped.length ? `｜🔴 同號多版本且剖面不一致，整個不收：${dropped.join('／')}（前端現算）` : '｜無同號衝突'));
   console.log(`貼軌 ${JSON.stringify(segStats)}｜耗時 ${Date.now() - t0}ms`);
-  console.log(`交會／待避推論：夾回 ${meetStats.snapped} 處通過時刻｜窗內無解 ${meetStats.infeasible}｜`
-    + `重建不合格 ${meetStats.unbuildable}｜位移超過上限 ${meetStats.tooFar}｜彎道跑段略過 ${meetStats.zoneSkipped}`);
-  console.log(`彎道長跑段新增抵站窗：套用 ${meetStats.zoneArrivalSnapped}｜不可行拒絕 ${meetStats.zoneArrivalRejected}（另列，既有 MR1 分母與門檻不變）`);
+  console.log('依表定停靠、觀測與錄程建曲線，未套用交會待避推估');
   console.log(`已寫入 ${profPath}（班表檔未動）`);
 }
 

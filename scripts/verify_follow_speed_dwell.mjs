@@ -15,16 +15,14 @@
 // 另驗反方向一班（AGENTS.md：有方向性的資料兩個方向各至少一例）、真時鐘 1× 跑過發車那一刻（使用者的實際動作），
 // 以及旅程日誌在真時鐘下會記到下一站的停靠（錄影只記到福隆，是錄影腳本把 dt 固定為 0、日誌掃描不會觸發）。
 //
-// 被前車擋住（防追撞 hold）：地圖上的車放慢或停住，時刻表軸照走。這段的真值是「地圖上的車每一幀實際畫在哪」，
-// 取真時鐘跑過一段 hold 正在變化的區間，逐幀比面板讀數與地圖位移換算的時速；另驗暫停時讀數不跳。
-// 暫停撥鐘量不到這段：暫停時 hold 會直接對齊目標，與時鐘在走時的漸變不同。
+// 台鐵不再因為前車而加等待：全天掃一遍，任何車都不得被額外擋下（W1）。
+// 另以真時鐘跑過發車加速段，逐幀比面板讀數與「地圖上的車實際畫在哪」換算的時速，並驗暫停時讀數不跳。
 //
 // 班表每週重抓（data/tra_schedule_dense.json 的 dates 只涵蓋兩週），所以日期與車次從資料裡挑：
 // 優先用回報的 4172 福隆／石城，資料裡沒有就換一班有兩個相鄰 20 秒以上停靠的車。
 //
 // MUTATE=1 時速改回「現在→20 秒後」；MUTATE=2 停靠判準加回剩 3 秒就收掉；MUTATE=3 倒數改回四捨五入；
-// MUTATE=4 時速改回「同一個 hold 往回推 0.5 秒」（v1014a 第一版，照不到被擋的車）；MUTATE=5 暫停時不沿用讀數；
-// MUTATE=6 前幾幀固定只留 2 模擬秒（高倍率一幀跨過就退回同一個 hold 往回推）。
+// MUTATE=4 把前車等待加回來。
 // 突變各自應該紅；正常驗收勿帶。
 import http from 'node:http';
 import fs from 'node:fs';
@@ -79,13 +77,8 @@ const MUTATIONS = {
       'return dw && dw.st.stop !== false && dw.remain > 3 && dw.total >= 20 ? dw : null;'],
   3: ['const left = Math.ceil(dw.remain), mm = Math.floor(left / 60), ss = left % 60;',
       'const mm = Math.floor(dw.remain / 60), ss = Math.round(dw.remain % 60);'],
-  4: ['const kmh = followSpeedKmh(tr);',
-      'const pa = trainPos(tr, state.simSec - FP_SPEED_DT_SEC), pb = trainPos(tr, state.simSec);\n'
-      + '  const kmh = (pa && pb) ? Math.min(haversineKm(pa, pb) / FP_SPEED_DT_SEC * 3600, speedCapOf(tr)) : 0;'],
-  5: ['    if (Math.abs(last.e - e) > 1e-3) _fpEff.hist = [{ s, e }];\n    return _fpEff.kmh;\n',
-      '    hist.pop();\n'],
-  6: ['const keep = Math.max(FP_SPEED_KEEP_SEC, (state.speedMult || 1) * FP_SPEED_KEEP_REAL_SEC);',
-      'const keep = FP_SPEED_KEEP_SEC;'],
+  4: ['  state._block = { holds: _blockHold, capped: _blockCapped };',
+      "  _blockHold.set(blockKeyOf(state.trains.find(t => t.sys === 'tra_sched')), 60);\n  state._block = { holds: _blockHold, capped: _blockCapped };"],
 };
 if (MUTATE) {
   const [from, to] = MUTATIONS[MUTATE] || [];
@@ -284,19 +277,19 @@ async function realClock(page, tag, st) {
   console.log(`  ${tag} 真時鐘 ${samples.length} 樣本；第一次「行進中」在 ${runAt ? hms(runAt.sim) : '—'}（表定 ${hms(st.dep)}）`);
 }
 
-// 被前車擋住：真時鐘跑過一段 hold 正在變化的區間，逐幀比面板讀數與地圖上的車實際畫出的位移。
+// 真時鐘跑過一段行駛，逐幀比面板讀數與地圖上的車實際畫出的位移。
 // 「實際畫出」取 draw() 推進 2D 命中框的點反投影回經緯度（攔在 draw 裡，相機還沒為下一幀移動），
 // 不呼叫 trainPos——面板用的也是 trainPos 那條路，拿它當真值會同源。跟車時多半是 MapLibre render 裡
 // 同步畫（syncDrawMaplibre），晚於這裡的 rAF 回呼，所以依模擬秒記下來，跑完再跟面板讀數對齊。
-// pause：跑完按暫停，讀數要停在暫停前那一幀；minFrames／minBit：這一輪要有幾幀、其中幾幀 hold 真的有作用。
-async function holdRun(page, tag, run) {
+// pause：跑完按暫停，讀數要停在暫停前那一幀；minFrames：這一輪要有幾幀。
+async function frameRun(page, tag, run) {
   const rows = await page.evaluate(async ({ from, to, mult, pause }) => {
     const raf = () => new Promise(resolve => requestAnimationFrame(() => resolve()));
     const realDraw = window.draw, drawnBy = new Map();
     window.draw = function () {
       const result = realDraw.apply(this, arguments);
       const tr = state.followTrain, hit = (state._trainHits || []).find(h => h.tr === tr);
-      // 只記時鐘在走時畫的、同一個模擬秒只記第一次：暫停後同一秒會一直重畫（hold 直接對齊目標、車會跳），那不是行駛。
+      // 只記時鐘在走時畫的、同一個模擬秒只記第一次：暫停後同一秒會一直重畫，那不是行駛。
       // 取樣終點那個模擬秒的第一次畫圖可能落在按暫停之後（機器忙時），一樣不記，那一幀就不比。
       if (hit && state.playing && M.raw?.unproject && !drawnBy.has(state.simSec)) {
         const ll = M.raw.unproject([hit.x, hit.y]), p = trainPos(tr, state.simSec);
@@ -305,7 +298,6 @@ async function holdRun(page, tag, run) {
       return result;
     };
     const out = [];
-    let holdJump = 0;
     try {
       state.playing = false; state.simSec = from; await raf(); await raf();
       state.speedMult = mult; state.playing = true;
@@ -313,24 +305,20 @@ async function holdRun(page, tag, run) {
       // 每一幀都讀（rAF 回呼排在 tick 之後）：面板往回找的那一幀，這裡也有同一幀可以比
       while (state.simSec < to && state.simSec >= from) {
         await raf();
-        const base = state.simSec - liveDelaySec(tr), r0 = trainPosAt(tr, base - 0.5), r1 = trainPosAt(tr, base);
-        out.push({ s: state.simSec, spd: document.getElementById('fpSpd').textContent,
-          raw: r0 && r1 ? haversineKm(r0, r1) / 0.5 * 3600 : null });
+        out.push({ s: state.simSec, spd: document.getElementById('fpSpd').textContent });
       }
       state.playing = false;
       if (pause) {
-        const hold0 = blockHoldSec(tr);
         for (let k = 0; k < 6; k++) { await raf(); out.push({ paused: true, s: state.simSec, spd: document.getElementById('fpSpd').textContent }); }
-        holdJump = Math.abs(blockHoldSec(tr) - hold0);
       }
       await raf(); await raf(); // 最後一幀的 MapLibre render 也要畫完
     } finally { window.draw = realDraw; }
     for (const r of out) Object.assign(r, drawnBy.get(r.s) || {});
-    return { out, holdJump };
+    return { out };
   }, run);
   const live = rows.out.filter(r => !r.paused), paused = rows.out.filter(r => r.paused);
   const gaps = live.filter(r => r.gap != null).map(r => r.gap);
-  check(`${tag} G2 被擋期間地圖畫的車＝trainPos（${gaps.length} 幀，最大差 ${gaps.length ? Math.max(...gaps).toFixed(3) : '—'} m）`,
+  check(`${tag} G2 行駛期間地圖畫的車＝trainPos（${gaps.length} 幀，最大差 ${gaps.length ? Math.max(...gaps).toFixed(3) : '—'} m）`,
     gaps.length >= run.minFrames && Math.max(...gaps) < 1);
   const cmp = [];
   for (let i = 0; i < live.length; i++) {
@@ -340,72 +328,37 @@ async function holdRun(page, tag, run) {
     while (j >= 0 && r.s - live[j].s < 0.5) j--;
     if (j < 0 || live[j].lat == null) continue;
     const map = metres(live[j], r) / 1000 / (r.s - live[j].s) * 3600;
-    cmp.push({ s: r.s, step: r.s - live[i - 1].s, map, raw: r.raw, panel: speedOf(r.spd) });
+    cmp.push({ s: r.s, step: r.s - live[i - 1].s, map, panel: speedOf(r.spd) });
   }
-  const bit = cmp.filter(c => c.raw != null && Math.abs(c.raw - c.map) >= 10);
-  const step = cmp.length ? Math.min(...cmp.map(c => c.step)) : 0;
-  check(`${tag} H0 有逐幀樣本、而且 hold 真的讓地圖上的車跟時刻表軸分開（${cmp.length} 幀、每幀至少 ${step.toFixed(2)} 模擬秒，差 10 km/h 以上 ${bit.length} 幀）`,
-    cmp.length >= run.minFrames && bit.length >= run.minBit && step >= (run.minStep || 0));
+  const step = cmp.length ? Math.min(...cmp.map(c => c.step)) : 0, moving = cmp.filter(c => c.map > 10).length;
+  check(`${tag} H0 有逐幀樣本、而且車真的在開（${cmp.length} 幀、每幀至少 ${step.toFixed(2)} 模擬秒，10 km/h 以上 ${moving} 幀）`,
+    cmp.length >= run.minFrames && moving >= run.minFrames / 2 && step >= (run.minStep || 0));
   const off = cmp.filter(c => Math.abs(c.panel - c.map) > 1.5);
   check(`${tag} H1 每一幀面板時速＝地圖上的車最近一段的位移換算（±1.5 km/h）`, off.length === 0,
     `${off.length} 幀不符，前幾個：${off.slice(0, 4).map(c => `${hms(c.s)} 面板 ${c.panel}／地圖 ${c.map.toFixed(1)}`).join('；')}`);
   if (run.pause) {
     const lastLive = live.at(-1), drift = paused.filter(r => r.spd !== lastLive.spd);
-    check(`${tag} H2 暫停後讀數停在暫停前那一幀（${lastLive.spd}；暫停時 hold 跳了 ${rows.holdJump.toFixed(2)} 秒）`, drift.length === 0,
+    check(`${tag} H2 暫停後讀數停在暫停前那一幀（${lastLive.spd}）`, drift.length === 0,
       drift.map(r => r.spd).join('；'));
   }
-  const worst = cmp.reduce((a, c) => Math.max(a, Math.abs(c.raw - c.map)), 0);
-  console.log(`  ${tag} ${hms(run.from)}→${hms(run.to)} ${run.mult}×：${cmp.length} 幀、時刻表軸與地圖最多差 ${worst.toFixed(1)} km/h`);
 }
 
-// 用 updateBlockHolds 本身快轉掃一遍，找 hold 每秒長 0.3 秒以上（地圖上的車明顯慢於時刻表軸）、又不在停站、連續 20 秒以上的段落。
-// 掃到的段落不一定在實跑頁重現：hold 會帶歷史（前車被擋過、棘輪、跨幀 latch），而且同一段時間換一頁跟別的車，結果也可能不同
-// （2026-10-16 換班表後挑到 6566 次 09:00：掃樣本那頁它被擋 6 分多鐘，跟 6566 的頁從同一起點以同一步長重播，hold 恆為 0，H0 因此恆紅）。
-// 所以每個掃描窗都從清空的狀態起掃、回傳起掃點與多個候選，再到實跑頁用 replayHolds 重播、holdRisesOn 確認真的會被擋才拿來考。
-const RESET_HOLDS = `for (const m of [_blockHold, _blockCapped, _blockGap, _blockPrevD, _blockSide, _blockSideSign,
-  _blockSideRole, _blockSideEase, _blockSideLatch]) m.clear(); _blockSim = null;`;
-const findHoldRuns = page => page.evaluate(reset => {
+// 班表日全天掃一遍：每一刻都不得有台鐵車被額外擋下。
+const scanHolds = page => page.evaluate(() => {
   state.playing = false;
-  const trs = new Map(state.trains.map(t => [blockKeyOf(t), t]));
-  const out = [];
-  for (const [from, to] of [[6.5 * 3600, 9.5 * 3600], [5 * 3600, 6.5 * 3600], [9.5 * 3600, 23.5 * 3600]]) {
-    (0, eval)(reset);
-    const prev = new Map(), open = new Map(), runs = [];
-    for (let s = from; s <= to; s += 0.5) {
-      state.simSec = s; updateBlockHolds();
-      for (const [k, h] of _blockHold) {
-        const p = prev.get(k); prev.set(k, h);
-        const tr = trs.get(k);
-        const rising = p != null && (h - p) / 0.5 > 0.3 && !dwellInfoOf(tr, effTLive(tr));
-        const o = open.get(k);
-        if (rising) { if (o) o.to = s; else open.set(k, { train: String(tr.train), from: s, to: s }); }
-        else if (o && s - o.to > 2) { open.delete(k); runs.push(o); }
-      }
-      for (const k of [...prev.keys()]) if (!_blockHold.has(k)) { prev.delete(k); }
-    }
-    runs.push(...open.values());
-    out.push(...runs.filter(o => o.to - o.from >= 20).sort((x, y) => (y.to - y.from) - (x.to - x.from)).map(o => ({ ...o, scanFrom: from })));
-  }
-  return out;
-}, RESET_HOLDS);
-// 從起掃點以同一步長重播到 until，讓實跑頁的 hold 狀態與掃描時同一條歷史
-const replayHolds = (page, scanFrom, until) => page.evaluate(([reset, from, to]) => {
-  state.playing = false;
-  (0, eval)(reset);
-  for (let s = from; s < to; s += 0.5) { state.simSec = s; updateBlockHolds(); }
-}, [RESET_HOLDS, scanFrom, until]);
-// 在這一頁（跟的就是這班車）從 from 推到 to，回傳跟的車 hold 每秒長 0.3 秒以上的累計秒數
-const holdRisesOn = (page, from, to) => page.evaluate(([from, to]) => {
-  const tr = state.followTrain;
-  let prev = blockHoldSec(tr), rising = 0;
-  for (let s = from + 0.5; s <= to; s += 0.5) {
+  const held = new Map();
+  let running = 0;
+  for (let s = 5 * 3600; s <= 23.5 * 3600; s += 60) {
     state.simSec = s; updateBlockHolds();
-    const h = blockHoldSec(tr);
-    if ((h - prev) / 0.5 > 0.3 && !dwellInfoOf(tr, effTLive(tr))) rising += 0.5;
-    prev = h;
+    for (const tr of state.trains) {
+      if (tr.sys !== 'tra_sched' || !(s > tr.stops[0].depSec && s < tr.stops.at(-1).arrSec)) continue;
+      running++;
+      const h = blockHoldSec(tr);
+      if (h !== 0 && !held.has(tr.train)) held.set(tr.train, h);
+    }
   }
-  return rising;
-}, [from, to]);
+  return { running, held: [...held] };
+});
 
 async function journeyLog(page, tag, st) {
   await page.evaluate(sim => {
@@ -439,7 +392,7 @@ try {
     await context.close();
   }
 
-  // 反方向（經 b→a）挑一班在這段有 20 秒以上停靠的車；同一頁順便找被前車擋住的一段
+  // 反方向（經 b→a）挑一班在這段有 20 秒以上停靠的車
   const scout = await openFollow(CASE_QUERY, { physical: false });
   const pick = await scout.page.evaluate(([na, nb]) => {
     for (const tr of state.trains) {
@@ -455,42 +408,18 @@ try {
     return null;
   }, [CASE.a, CASE.b]);
   await scout.context.close();
-  // 被前車擋住的樣本在實體股道頁上找（實跑走實體股道，兩種幾何的擋車判定不同），再逐一到實跑頁確認
-  const holdScout = await openFollow(CASE_QUERY, { physical: true });
-  const holdCands = holdScout.source.covers ? await findHoldRuns(holdScout.page) : [];
-  await holdScout.context.close();
-  let holdPick = null, holdOpen = null;
-  const tried = [];
-  for (const c of holdCands.filter((c, i, a) => a.findIndex(x => x.train === c.train) === i).slice(0, 4)) {
-    const from = c.from - 10, to = Math.min(c.to, c.from + 60) + 10;
-    const o = await openFollow(clockQuery(c.train, from - 60), { physical: true });
-    let rises = 0;
-    if (o.source.covers) { await replayHolds(o.page, c.scanFrom, from); rises = await holdRisesOn(o.page, from, to); }
-    tried.push(`${c.train}@${hms(c.from)} ${rises}s`);
-    if (rises >= 20) { holdPick = c; holdOpen = o; break; }
-    await o.context.close();
-  }
-  console.log(`  被前車擋住的樣本：候選 ${holdCands.length} 段，試過 ${tried.join('、') || '（無）'}`);
   if (check(`[反方向] G0 找得到一班反方向經${CASE.b}→${CASE.a}、在其中一站停 20 秒以上的車`, !!pick)) {
     const { context, page, errors, source } = await openFollow(clockQuery(pick.train, pick.arr - 60), { physical: true });
     const tag = `[${pick.train}/反方向/實體股道]`;
     check(`${tag} G0 位置來源確實是實體股道`, source.covers);
-    await sweepStop(page, `${tag} ${pick.name}`, await stopOf(page, pick.name));
-    check(`${tag} 頁面沒有例外`, errors.length === 0, errors.slice(0, 3).join(' | '));
-    await context.close();
-  }
-
-  if (check('[被前車擋住] G0 班表裡找得到一段 hold 連續長 20 秒以上、又不在停站的車，而且在跟那班車的頁上重現', !!holdPick,
-    `候選 ${holdCands.length} 段；試過 ${tried.join('、') || '（無）'}`)) {
-    const from = holdPick.from - 10, to = Math.min(holdPick.to, holdPick.from + 60) + 10;
-    const { context, page, errors, source } = holdOpen;
-    const tag = `[${holdPick.train}/被前車擋住/實體股道]`;
-    check(`${tag} G0 位置來源確實是實體股道`, source.covers);
-    await replayHolds(page, holdPick.scanFrom, from);
-    await holdRun(page, tag, { from, to, mult: 5, pause: true, minFrames: 100, minBit: 30 });
+    const st = await stopOf(page, pick.name);
+    await sweepStop(page, `${tag} ${pick.name}`, st);
+    await frameRun(page, tag, { from: st.dep, to: st.dep + 60, mult: 5, pause: true, minFrames: 100 });
     // 高倍率一幀推進 2 模擬秒以上（手機省電跟車約 30 fps、開 60× 就是一幀 2 秒）：面板仍要找得到前一幀
-    await replayHolds(page, holdPick.scanFrom, from); // 上一輪跑完再撥回 from 是倒轉，hold 會直接對齊、歷史就沒了
-    await holdRun(page, `${tag}[高倍率]`, { from, to, mult: 150, pause: false, minFrames: 15, minBit: 5, minStep: 2 });
+    await frameRun(page, `${tag}[高倍率]`, { from: st.dep, to: st.dep + 60, mult: 150, pause: false, minFrames: 15, minStep: 2 });
+    const scan = await scanHolds(page);
+    check(`[全天] W1 沒有任何台鐵車因為前車而被額外擋下（掃過 ${scan.running} 個行駛中的車次時點）`,
+      scan.running > 1000 && scan.held.length === 0, JSON.stringify(scan.held.slice(0, 4)));
     check(`${tag} 頁面沒有例外`, errors.length === 0, errors.slice(0, 3).join(' | '));
     await context.close();
   }

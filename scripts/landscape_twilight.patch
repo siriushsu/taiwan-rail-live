@@ -1,0 +1,53 @@
+diff --git a/landscape-web/engine/main.js b/landscape-web/engine/main.js
+index b3f91b681..4e1936295 100644
+--- a/landscape-web/engine/main.js
++++ b/landscape-web/engine/main.js
+@@ -8,2 +8,3 @@ import { modelHours } from "../../rail-3d/environment/model-hours.js";
+ import { shadeHorizon } from "../atmosphere.mjs";
++import { localSun, applyTwilight, shadeTwilightSky } from "../twilight.mjs";
+ import { shadeRainGround, shadeRainRail, shadeRainSky, weatherBudget } from "../follow-rain.mjs";
+@@ -31,2 +32,3 @@ import { parseFg, fgGroundPatch } from "./shared/fieldgrain.mjs";
+ import { parseT2, t2WrapTree, makeNearGeo, createT2Near } from "./shared/tree2.mjs";
++import { createCanopy } from "../tree-canopy.mjs";
+ import { TW2 } from "./shared/tw2.mjs";
+@@ -68,3 +70,10 @@ const TG = parseTg(params, coarse);
+ const FG = parseFg(params, coarse);
+-const T2 = parseT2(params, coarse);
++const canopyOn = params.get("canopy") !== "0";
++const treeParams = new URLSearchParams(params);
++if (canopyOn) {
++  if (!treeParams.has("t2") && !treeParams.has("t2n")) treeParams.set("t2n", "1");
++  if (!treeParams.has("t2cap")) treeParams.set("t2cap", coarse ? "352" : "1050");
++  if (!treeParams.has("t2r")) treeParams.set("t2r", coarse ? "320" : "510");
++}
++const T2 = parseT2(treeParams, coarse);
+ const FX3 = parseFx3(params, coarse);
+@@ -290,2 +299,3 @@ const skyMat = new THREE.ShaderMaterial({
+ if (FX2.grade) skyMat.uniforms.uGr2 = { value: FX2U.gr };
++if (params.get("twilight") !== "0") shadeTwilightSky(skyMat);
+ shadeRainSky(skyMat);
+@@ -383,2 +393,4 @@ function setTime(h) {
+   sunDir.set(east, up, -north).normalize();
++  const twilight = skyMat.uniforms.uTwilight;
++  if (twilight) twilight.value = localSun(sunDir, H.sunCenter(), twDate(), h, skyMat.uniforms.wLook.value);
+   if (NSKY) {
+@@ -437,2 +449,3 @@ function setTime(h) {
+   applyLight(FX2, { sun, hemi, scene, envGround, sunDir, day, night });
++  if (twilight) applyTwilight(twilight.value, sunDir, sun, hemi, scene, renderer, fogBase);
+   if (ride.on && RFX.amb) {
+@@ -1027,3 +1040,5 @@ if (t2Near) {
+ const NT = parseNt(params);
+-ntWrapTree(treeMat, NT, { night: shared.uNight, lampOn: lampMat?.uniforms.uNight, poolD: poolGlow?.uD });
++const treeLights = (mat) => ntWrapTree(mat, NT, { night: shared.uNight, lampOn: lampMat?.uniforms.uNight, poolD: poolGlow?.uD });
++treeLights(treeMat);
++const forest = canopyOn && t2Near ? createCanopy(scene, t2Near.mesh, t2U, coarse, shared.uTime, treeLights) : null;
+ const stationSolid = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.05, roughness: 0.62, side: THREE.DoubleSide }), stationGlass = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.25, roughness: 0.3, side: THREE.DoubleSide });
+@@ -3124,2 +3139,3 @@ function frame(now, still = false, movieCoversMap = false, warmReady = false) {
+   t2Near?.update(tiles, camera, now, !ride.on);
++  forest?.update();
+   if (ride.on) rideStep(dt);
+@@ -3242,3 +3258,3 @@ function frame(now, still = false, movieCoversMap = false, warmReady = false) {
+ }
+-H.ready({ weatherBudget: weatherBudget(LIMIT), get night() {
++H.ready({ forest, weatherBudget: weatherBudget(LIMIT), get night() {
+   return night;

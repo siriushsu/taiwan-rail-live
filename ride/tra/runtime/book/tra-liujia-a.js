@@ -1,0 +1,1 @@
+globalThis.rideVoice50={"voices":{"zh":"pulcherrima","en":"sulafat","ja":"sadachbia","ko":"sulafat"},"rides":{"tra-liujia-a":{"announce":[{"leg":0,"station":"六家","file":"tra_sched/liujia.m4a","sec":2.12}],"stories":[]}}};

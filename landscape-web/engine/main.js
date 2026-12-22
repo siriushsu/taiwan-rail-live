@@ -6,6 +6,7 @@ import { liftPodiumGlass } from "../landmark-fix.mjs";
 import { createModelLights } from "../model-lights.mjs";
 import { modelHours } from "../../rail-3d/environment/model-hours.js";
 import { shadeHorizon } from "../atmosphere.mjs";
+import { localSun, applyTwilight, shadeTwilightSky } from "../twilight.mjs";
 import { shadeRainGround, shadeRainRail, shadeRainSky, weatherBudget } from "../follow-rain.mjs";
 import { mayPatchNightMask, patchNightTexture } from "../night-tunnels.mjs";
 import { tunnelDetail } from "../places.mjs";
@@ -29,6 +30,7 @@ import { parseFx3, fx3FacadePatch, fx3GroundPatch, fx3SimplePatch, fx3LandPatch,
 import { parseTg, tgWrapTree, tgGroundPatch } from "./shared/treeground.mjs";
 import { parseFg, fgGroundPatch } from "./shared/fieldgrain.mjs";
 import { parseT2, t2WrapTree, makeNearGeo, createT2Near } from "./shared/tree2.mjs";
+import { createCanopy } from "../tree-canopy.mjs";
 import { TW2 } from "./shared/tw2.mjs";
 import { tonePatch, toneGround } from "./shared/tw2-tone.mjs";
 import { towerLines, towerSolid, spanLines, turbineMesh, rotorGeo, ocsGeo } from "./shared/tw2-infra.mjs";
@@ -66,7 +68,14 @@ if (P79) THREE.ShaderChunk.colorspace_fragment += `
 const SH = parseShade(params, coarse);
 const TG = parseTg(params, coarse);
 const FG = parseFg(params, coarse);
-const T2 = parseT2(params, coarse);
+const canopyOn = params.get("canopy") !== "0";
+const treeParams = new URLSearchParams(params);
+if (canopyOn) {
+  if (!treeParams.has("t2") && !treeParams.has("t2n")) treeParams.set("t2n", "1");
+  if (!treeParams.has("t2cap")) treeParams.set("t2cap", coarse ? "352" : "1050");
+  if (!treeParams.has("t2r")) treeParams.set("t2r", coarse ? "320" : "510");
+}
+const T2 = parseT2(treeParams, coarse);
 const FX3 = parseFx3(params, coarse);
 const FX2 = parseFx2(params, coarse), FX2U = FX2.any ? installChunks(THREE, FX2) : null, fx2S = { day: 1, dusk: 0 };
 const P24 = { stn: 1, stnFar: 0, hill: 1, stnCull: 1, rtin: 0, wq: 1, structCull: 1, ovNear: 2600, stnNearD: 1e9 };
@@ -288,6 +297,7 @@ const skyMat = new THREE.ShaderMaterial({
 }`
 });
 if (FX2.grade) skyMat.uniforms.uGr2 = { value: FX2U.gr };
+if (params.get("twilight") !== "0") shadeTwilightSky(skyMat);
 shadeRainSky(skyMat);
 if (FX2.fog) shadeHorizon(skyMat, FX2U, camera);
 const skyDayFS = skyMat.fragmentShader, skyNightFS = NSKY ? skyDayFS.replace(NIGHT_SKY_GLSL, NIGHT_SKY_GLOW_GLSL) : skyDayFS;
@@ -381,6 +391,8 @@ function setTime(h) {
   const [decDeg, toSolar] = sunDay(), lat = 25.05 * Math.PI / 180, dec = decDeg * Math.PI / 180, H2 = (h + toSolar - 12) * 15 * Math.PI / 180;
   const up = Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(H2), north = Math.cos(lat) * Math.sin(dec) - Math.sin(lat) * Math.cos(dec) * Math.cos(H2), east = -Math.cos(dec) * Math.sin(H2);
   sunDir.set(east, up, -north).normalize();
+  const twilight = skyMat.uniforms.uTwilight;
+  if (twilight) twilight.value = localSun(sunDir, H.sunCenter(), twDate(), h, skyMat.uniforms.wLook.value);
   if (NSKY) {
     const [y, mo, d] = twDate(), m = moonAt(y, mo, d, h);
     moonDir.set(m.dir[0], m.dir[2], -m.dir[1]);
@@ -435,6 +447,7 @@ function setTime(h) {
   fx2S.day = day;
   fx2S.dusk = dusk;
   applyLight(FX2, { sun, hemi, scene, envGround, sunDir, day, night });
+  if (twilight) applyTwilight(twilight.value, sunDir, sun, hemi, scene, renderer, fogBase);
   if (ride.on && RFX.amb) {
     const f = 1 + 0.8 * day;
     hemi.intensity *= f;
@@ -1025,7 +1038,9 @@ if (t2Near) {
   window.__t2 = t2Near;
 }
 const NT = parseNt(params);
-ntWrapTree(treeMat, NT, { night: shared.uNight, lampOn: lampMat?.uniforms.uNight, poolD: poolGlow?.uD });
+const treeLights = (mat) => ntWrapTree(mat, NT, { night: shared.uNight, lampOn: lampMat?.uniforms.uNight, poolD: poolGlow?.uD });
+treeLights(treeMat);
+const forest = canopyOn && t2Near ? createCanopy(scene, t2Near.mesh, t2U, coarse, shared.uTime, treeLights) : null;
 const stationSolid = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.05, roughness: 0.62, side: THREE.DoubleSide }), stationGlass = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.25, roughness: 0.3, side: THREE.DoubleSide });
 const stationSolidLm = stationSolid.clone();
 const modelLights = createModelLights();
@@ -3122,6 +3137,7 @@ function frame(now, still = false, movieCoversMap = false, warmReady = false) {
   rideNear.value = ride.on && RFX.near ? 1 : 0;
   rideTrunks(now);
   t2Near?.update(tiles, camera, now, !ride.on);
+  forest?.update();
   if (ride.on) rideStep(dt);
   hlStep();
   ocsNightStep();
@@ -3240,7 +3256,7 @@ function frame(now, still = false, movieCoversMap = false, warmReady = false) {
     } else slow = 0;
   }
 }
-H.ready({ weatherBudget: weatherBudget(LIMIT), get night() {
+H.ready({ forest, weatherBudget: weatherBudget(LIMIT), get night() {
   return night;
 }, frame, view, applyView, schedule, setTime, groundAt, origin, camera, renderer, scene, pending, tiles, fars, index, TILE_M, hsCasters, hsKey, get pixelRatio() {
   return pixelRatio;

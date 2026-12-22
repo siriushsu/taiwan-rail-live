@@ -121,19 +121,22 @@
   /** 現在跟的是哪一班：班表車（台鐵、高鐵、林鐵）或捷運；沒在跟＝null。amb＝放空中。 */
   function currentCtx() {
     const s = st(); if (!s) return null;
+    // 車內暫停地圖繪製，下一站與班表秒數要繼續取自同一班車。
+    const ride = root.RideStories?.position(S.metro);
     const amb = !!s.ambient;
     const tr = s.followTrain;
     // 自製列車（isMyTrain）不放故事：自製車不准動到其他功能的狀態（試播次數也算；verify_my_train_isolation 的 localStorage 白名單）
     if (tr && SCHED.has(tr.sys) && tr.stops && tr.stops.length > 1 && !call('isMyTrain', tr)) {
-      return { kind: 'sched', tr, amb, key: 'S|' + tr.sys + '|' + tr.train + '|' + (tr._rday || '') + '|' + tr.stops.length };
+      return { kind: 'sched', tr, amb, riding: !!ride, rate: ride?.rate, sec: ride?.train === tr ? ride.sec : null, key: 'S|' + tr.sys + '|' + tr.train + '|' + (tr._rday || '') + '|' + tr.stops.length };
     }
+    if (ride?.metro) S.metro = ride.metro;
     const m = S.metro;
     if (s.freqFollow && m && m.ln && Date.now() - m.at < 5000) {
       const sys = call('freqSysIdOf', m.ln) || m.ln._sys;
       const names = (m.ln.stations || []).map(x => x.name);
       const step = R.metroStep(names.map(norm), m.next != null ? norm(m.next) : null, m.dest != null ? norm(m.dest) : null, m.routeDirection, null);
       if (!sys || !step) return null;
-      return { kind: 'metro', ln: m.ln, sys, names, step, amb, key: 'M|' + sys + '|' + m.ln.id + '|' + step };
+      return { kind: 'metro', ln: m.ln, sys, names, step, amb, riding: !!ride, key: 'M|' + sys + '|' + m.ln.id + '|' + step };
     }
     return null;
   }
@@ -160,7 +163,7 @@
   function followNow(c) {
     const route = routeFor(c);
     if (!route || !route.passes.length) return null;
-    if (c.kind === 'sched') return R.follow(route, root.effTLive(c.tr), 0);
+    if (c.kind === 'sched') return R.follow(route, c.sec ?? root.effTLive(c.tr), 0);
     const m = S.metro;
     const at = m.done ? route.names.length : route.names.findIndex(n => norm(n) === norm(m.next));
     return at < 0 ? null : R.follow(route, 0, 0, at);
@@ -169,7 +172,7 @@
   function passClock(c, p) {
     if (!c || c.kind !== 'sched') return '';
     const s = st();
-    return hm(s.simSec + (p.enterSec - root.effTLive(c.tr)));
+    return hm(s.simSec + (p.enterSec - (c.sec ?? root.effTLive(c.tr))));
   }
 
   // ── 每秒一步 ──
@@ -203,19 +206,19 @@
     paintCap();
   }
 
-  /** 'auto'＝開關開著；'trial'＝還沒答過的人第一次跟車（不含放空）試播一則；null＝不播。放空只有「跟車」視角播，群車不播。 */
+  const canFollow = c => !c.amb || ['follow','train'].includes(st().ambientStyle);
+  /** 'auto'＝開關開著；'trial'＝還沒答過的人第一次在地圖跟車試播一則；null＝不播。 */
   function playMode(c) {
-    if (!c) return null;
-    const s = st();
-    if (c.amb && s.ambientStyle !== 'follow') return null;
+    if (!c || !canFollow(c)) return null;
     if (S.auto) return 'auto';
-    if (!c.amb && inviteOpen() && !S.trialKeys.has(c.key)) return 'trial';
+    if (!c.amb && !c.riding && inviteOpen() && !S.trialKeys.has(c.key)) return 'trial';
     return null;
   }
   // 手機的營運公告展開時蓋在頂端，字幕的鈕會被它壓住：這時不開播、已在播的先收起來
   const alertOpen = () => { const e = document.getElementById('alertDetail'); return !!e && !e.hidden; };
   function canStart() {
     if (document.hidden) return false;
+    if (root.RideExplore?.speaking?.()) return false; // 推薦路線的開場白念完才接故事
     const p = document.getElementById('storyPanel');
     if (p && !p.hidden) return false;
     if (mobile() && (bodyHas('sheet-open') || alertOpen())) return false;
@@ -224,9 +227,10 @@
   function stepPlay(f, c) {
     const now = Date.now();
     const p = S.play;
+    // 試播邀請只在地圖顯示。上車後關閉就是不播，回圖時也不再試播同一班。
+    if (c?.riding && !S.auto) S.trialKeys.add(c.key);
     if (p) {
-      const s = st();
-      if (!f || (!p.trial && !S.auto) || (c.amb && s.ambientStyle !== 'follow')) { stopPlay(); return; }
+      if (!f || (p.trial ? c.riding : !S.auto) || !canFollow(c)) { stopPlay(); return; }
       // 換了一班不經過這裡的車（放空會自己換車）：停。車只是開出這一段的話讓它播完。
       if (!f.passes.some(x => x.story.id === p.pass.story.id)) { stopPlay(); return; }
       if (now < p.endsAt) return;
@@ -242,7 +246,7 @@
     // 隨機跟隨、換一班、拖時間跳到一段的中間：照現在的時鐘速度，車開出這一段之前念不完的就跳過，
     // 不然念完它下一段已經開過一半，之後每一則都落在車子後面（12-10 白沙屯→好望角）。
     const s = st();
-    const speed = s && s.playing ? s.speedMult || 1 : 0;
+    const speed = s && s.playing ? c.rate || s.speedMult || 1 : 0;
     const pass = f.current(S.played, p => R.fitsLeft(f.leftSec(p), speed, R.readSec(capOf(p))));
     if (!pass) return;
     const cap = capOf(pass);
@@ -292,7 +296,7 @@
   // ── 試播邀請 ──
   function inviteOpen() {
     const v = store.get(KEY_INVITE);
-    return v !== 'done' && (parseInt(v, 10) || 0) < INVITE_MAX;
+    return store.get(KEY_AUTO) !== '0' && v !== 'done' && (parseInt(v, 10) || 0) < INVITE_MAX;
   }
   function bumpInvite() { store.set(KEY_INVITE, String((parseInt(store.get(KEY_INVITE), 10) || 0) + 1)); }
   function inviteDone() { store.set(KEY_INVITE, 'done'); }
@@ -301,7 +305,8 @@
   function setAuto(on) {
     S.auto = !!on;
     store.set(KEY_AUTO, on ? '1' : '0');
-    if (on) { inviteDone(); prime(); } else if (S.play && !S.play.trial) stopPlay();
+    if (on) { inviteDone(); prime(); }
+    else { if (S.play) stopPlay(); stopPreview(); }
     syncRow();
     paintCap();
   }
@@ -397,7 +402,7 @@
   function revoice() {
     const p = S.play;
     if (p && !p.trial && S.auto && (p.voice || p.index === 0)) startVoice(p.pass, p.voice ? p.index : undefined);
-    else preview();
+    else if (S.auto || !S.ctx?.riding) preview();
   }
   /**
    * 試聽（12-01，同 App 2.1.2）：沒在念故事時換了朗讀的語言或聲音，用新的念一句（菁桐車站的標題＋第一句，R.previewUrl）。
@@ -434,11 +439,20 @@
   function duck() {
     const m = music();
     if (S.duck || !m || !m.enabled || m.audio.paused) return;
+    if (!S.vol && !bodyHas('music-volume-unavailable')) return;
     if (bodyHas('music-volume-unavailable')) { m.audio.pause(); S.duck = { paused: true }; return; }
     S.duck = { vol: true };
     if (fn('musicRamp')) root.musicRamp(m.vol * DUCK, 400); else m.audio.volume = m.vol * DUCK;
   }
-  function keepDuck() { // 念到一半換曲：主程式會把音量設回原值，這裡每秒壓回去
+  // 朗讀開始後才開音樂，或剛載入下一首時，配樂仍在暫停。先決定這一首能否播放及音量。
+  function prepareMusic() {
+    if (!S.duck && (S.prev || (S.play?.voice && S.audio && !S.audio.paused))) {
+      if (bodyHas('music-volume-unavailable')) S.duck = { paused: true };
+      else if (S.vol) S.duck = { vol: true };
+    }
+    return !S.duck?.paused;
+  }
+  function keepDuck() { // 系統播放器從外部恢復時的保護
     const m = music();
     if (!S.duck || !S.duck.vol || !m || m.audio.paused) return;
     if (m.audio.volume > m.vol * DUCK + 0.02) { clearInterval(m._fade); m.audio.volume = m.vol * DUCK; }
@@ -470,13 +484,7 @@
       if (e.target.closest('.sc-ask .no')) { inviteDone(); stopPlay(); paintCap(); return; }
       if (e.target.closest('.sc-ask .yes')) {
         // 打開＝開關打開、這一則從頭念
-        const pass = p.pass;
-        setAuto(true);
-        const cap = capOf(pass);
-        const pages = R.playPages(cap);
-        S.play = { pass, cap, pages, index: 0, endsAt: Date.now() + pageMs(pages[0], cap), voice: false, cuts: null, trial: false };
-        startVoice(pass);
-        paintCap();
+        readPass(p.pass);
         return;
       }
       if (e.target.closest('.sc-text') && !el.classList.contains('sc-ambient')) openCard({ pass: p.pass, back: { kind: 'list' } });
@@ -502,6 +510,7 @@
   }
   function paintCap() {
     const p = S.play;
+    root.RideStories?.paint(p);
     if (!p) { if (S.cap) S.cap.hidden = true; return; }
     const el = capEl();
     if (!el) return;
@@ -557,7 +566,7 @@
       const rb = vis('#randBtn');
       bottom = rb ? rb.top - 10 : ctl ? ctl.top - 12 : B.bottom - 16;
       center = rb ? rb.left + rb.width / 2 : null;
-      if (fp && fp.right < B.left + B.width / 2 && fp.bottom > bottom - 60) L = Math.max(L, fp.right + 12);
+      if (fp && fp.left < B.left + B.width / 2 && fp.right + 12 + 160 <= Rr && fp.bottom > bottom - 60) L = Math.max(L, fp.right + 12);
       maxW = 580;
     } else if (!mob && amb) {
       bottom = (ctl ? ctl.top : B.bottom) - 12;
@@ -873,6 +882,12 @@
     store.set(KEY_VOLUME, raw);
     applyVolume();
     syncVolume();
+    if (S.prev) { try { S.prev.volume = S.vol; } catch {} }
+    if (!bodyHas('music-volume-unavailable')) {
+      if (!S.vol) unduck();
+      else if (S.prev || (S.play?.voice && S.audio && !S.audio.paused)) duck();
+    }
+    root.dispatchEvent?.(new CustomEvent('rail-story-volume'));
   }
   function syncVolume() {
     const title = tr('朗讀音量'), pct = String(Math.round(S.vol * 100));
@@ -1044,5 +1059,25 @@
     try { langChanged(); syncRow(); syncLangRows(); paintCap(); } catch (e) {}
   }
 
-  root.RailStoriesUI = { init, noteMetro, trainCardRow, boardRowHtml, closePanel, langChanged: onLangChanged, mountMusicVolume, syncVolume, _s: S, _tick: tick };
+  function readPass(pass) {
+    if (S.play?.pass.story.id === pass.story.id && !S.play.trial) return;
+    const cap = capOf(pass), pages = R.playPages(cap);
+    if (!pages.length) return;
+    if (S.play) stopPlay();
+    if (!S.auto) setAuto(true);
+    S.played.add(pass.story.id);
+    S.play = { pass, cap, pages, index: 0, endsAt: Date.now() + pageMs(pages[0], cap), voice: false, cuts: null, trial: false };
+    startVoice(pass);
+    paintCap();
+  }
+  // 乘車頁沿用跟車中的播放器、已讀紀錄、朗讀語言與通行證規則。
+  const ride = {
+    setVolume, tick, pickVoice, hasPass,
+    settings: () => ({ auto:S.auto, volume:S.vol, voice:voiceLangNow(), caption:captionLangNow(), speaker:speakerNow(), follow:S.follow }),
+    language: (caption, l) => pickLang(LANG_ROWS[caption ? 1 : 0], l),
+    toggle() { setAuto(!S.auto); tick(); },
+    read(pass) { if (S.follow?.passes.includes(pass)) readPass(pass); },
+    close() { stopPlay(); paintCap(); }
+  };
+  root.RailStoriesUI = { init, noteMetro, trainCardRow, boardRowHtml, closePanel, langChanged: onLangChanged, mountMusicVolume, syncVolume, prepareMusic, musicScale: () => S.duck?.vol ? DUCK : 1, ride, _s: S, _tick: tick };
 })(typeof globalThis === 'object' ? globalThis : this);

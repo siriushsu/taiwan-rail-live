@@ -1,0 +1,49 @@
+{
+ "version": 1,
+ "source": "scripts/build_tra_section_throats.mjs（rail-3d/physical/network.json＋dispatch.json）",
+ "sections": {
+  "三民|瑞穗": {
+   "lengthM": 9331,
+   "single": [
+    [
+     0,
+     0.0383
+    ]
+   ],
+   "paths": [
+    "20830",
+    "4004"
+   ]
+  },
+  "大武|枋野": {
+   "lengthM": 23202,
+   "single": [
+    [
+     0.0181,
+     0.1321
+    ],
+    [
+     0.8705,
+     0.989
+    ]
+   ],
+   "paths": [
+    "19511",
+    "19475"
+   ]
+  },
+  "成功|追分": {
+   "lengthM": 2270,
+   "single": [
+    [
+     0.1615,
+     0.9023
+    ]
+   ],
+   "paths": [
+    "14242",
+    "14230"
+   ]
+  }
+ }
+}

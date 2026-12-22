@@ -8,7 +8,7 @@ import { chromium, webkit } from 'playwright';
 
 const root = resolve(import.meta.dirname, '..');
 const mime = { '.html':'text/html; charset=utf-8', '.js':'text/javascript', '.mjs':'text/javascript',
-  '.css':'text/css', '.json':'application/json', '.mp3':'audio/mpeg', '.svg':'image/svg+xml',
+  '.css':'text/css', '.json':'application/json', '.mp3':'audio/mpeg', '.bin':'application/octet-stream', '.svg':'image/svg+xml',
   '.png':'image/png', '.woff2':'font/woff2' };
 // WebKit 用 Range 載入音檔。
 const server = createServer(async (req, res) => {
@@ -54,6 +54,7 @@ async function check(browser, width, theme) {
     await p.evaluate(() => { state.plus = {active:true}; state.music._effKey = ''; state.music.audio.muted = true; });
   };
   const select = async id => {
+    await press('#mplAll');
     await press('[data-mode="pool:' + id + '"]');
     await p.waitForFunction(key => {
       const a = state.music.audio;
@@ -75,10 +76,11 @@ async function check(browser, width, theme) {
       if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight ||
           document.documentElement.scrollWidth > innerWidth || box.scrollWidth > box.clientWidth) bad.push('overflow');
       if (getComputedStyle(box).pointerEvents !== 'none') bad.push('pointer');
-      for (const el of document.querySelectorAll('button, a, input, select, [role="button"], .controls, .board, .tabbar, #topbar, #statBadge, #alertBanner, #followPanel, #freqCard, .maplibregl-ctrl')) {
+      for (const el of document.querySelectorAll('button, a, input, select, [role="button"], .controls, .board, .tabbar, #topbar, #statBadge, #alertBanner, #followPanel, #freqCard, #trainCard.tc-sheet, #dwellPlate.show, #storyCap, .mt-tip, .maplibregl-ctrl')) {
         const b = el.getBoundingClientRect();
         if (!b.width || !b.height || b.left >= r.right || b.right <= r.left || b.top >= r.bottom || b.bottom <= r.top) continue;
         if (el.checkVisibility && !el.checkVisibility({opacityProperty:true,visibilityProperty:true})) continue;
+        if (el.matches('#trainCard.tc-sheet, #dwellPlate.show, #storyCap, .mt-tip')) { bad.push(el.id || el.className); continue; }
         const hit = document.elementFromPoint((Math.max(b.left,r.left)+Math.min(b.right,r.right))/2,
           (Math.max(b.top,r.top)+Math.min(b.bottom,r.bottom))/2);
         if (hit && el.contains(hit)) bad.push(el.id || el.className || el.tagName);
@@ -93,8 +95,7 @@ async function check(browser, width, theme) {
       await press('#tabMore');
       await press('[data-act="musicpl"]');
     } else {
-      await p.hover('#musicBtn');
-      await press('#musicPlBtn');
+      await press('#musicChip');
     }
     await select('japanese-vocals');
     assert.equal(await p.locator('#musicPlBody').evaluate(el => el.scrollTop), 0);
@@ -139,19 +140,54 @@ async function check(browser, width, theme) {
     // 不靠 seek 事件，讓時鐘實際越過第二句。
     await seek(lines[1].at - .45);
     await expect('#mapLyrics',lines[1]);
+    // 真實列車與完整資訊卡。全螢幕在桌面併入左欄，手機則會打開 .stage 之外的底部面板。
+    await p.waitForFunction(() => state.ready && state.trains?.length, null, {timeout:30000});
+    await seek(best.at + .1);
     await p.evaluate(() => {
-      document.body.classList.add('fs');
+      state.music.audio.playbackRate = .5;
+      state.playing = false;
+      setSimSec(12 * 3600);
+      const tr = state.trains.find(t => t.sys === 'tra_sched' && t.stops.length > 12 && trainPos(t, state.simSec));
+      if (!tr) throw new Error('缺少正午行駛中的台鐵班次');
+      setFollow(tr, false, true);
       const banner = document.getElementById('alertBanner');
       banner.hidden = false; banner.textContent = '行車資訊';
-      const panel = document.getElementById('followPanel');
-      panel.hidden = false; panel.style.minHeight = '90px';
     });
-    await p.waitForTimeout(250);
+    await p.locator('#fpTrain').waitFor({state:'visible'});
     await checkMap();
     await shot('follow');
+    if (mobile) {
+      await press('#fpTrain');
+      const card = p.locator('#trainCard.tc-sheet');
+      await card.waitFor({state:'visible'});
+      await checkMap();
+      await shot('train');
+      const before = await card.boundingBox();
+      await p.mouse.move(width / 2, before.y + 6);
+      await p.mouse.down();
+      await p.mouse.move(width / 2, 20, {steps:6});
+      await p.mouse.up();
+      assert.ok((await card.boundingBox()).height > before.height, '列車面板應能往上拉');
+      await checkMap();
+      await shot('train-tall');
+      if (width === 375) {
+        await p.evaluate(() => flashRandomNextPlate(state.followTrain));
+        await p.waitForFunction(() => getComputedStyle(document.getElementById('dwellPlate')).opacity === '1');
+        await checkMap();
+      }
+      await press('#tcSheetClose');
+      await card.waitFor({state:'hidden'});
+    } else {
+      await press('#fsFab');
+      await p.locator('body.fs #followPanel #trainCard').waitFor({state:'visible'});
+      await checkMap();
+      await shot('train-fullscreen');
+    }
+    await checkMap();
     await p.evaluate(() => {
       document.getElementById('alertBanner').hidden = true;
-      document.getElementById('followPanel').hidden = true;
+      clearFollow();
+      state.music.audio.playbackRate = 1;
       window.musicPlOpen();
     });
     await press('#mplPlay');

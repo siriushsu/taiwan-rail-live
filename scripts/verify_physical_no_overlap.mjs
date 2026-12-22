@@ -9,7 +9,7 @@
 // 已就緒且覆蓋率夠**，分母不准無聲縮水。
 //
 // 判準（比車身交集，另設既有數量棘輪）：
-//   * 位置只吃 `trainPos()` —— 畫面用的同一個入口，不讀 `_blockHold`、不讀 `trainSeg` 的簿記。
+//   * 位置只吃 `trainPos()` —— 畫面用的同一個入口，不讀 `trainSeg` 的簿記。
 //   * 「互相穿越」＝兩列車的車身佔用了**同一個 `resource`**（`system:節點A:節點B`，＝一段實體
 //     股道；`route-runtime.js:12` 造的那把鍵，也是派車求解器用的同一把）。兩列車同時佔同一段
 //     股道在物理上不可能，所以這條判準不需要距離門檻，也不會隨線形精度漂移。
@@ -18,13 +18,9 @@
 //     ——餘裕等於沒有）。距離型門檻在這個幾何上結構性地分不開「同軌」與「鄰軌」。
 //   * 分組（同向／對向／停站中）用 `trainSeg`；分組不是判準，判準是分組之後量到的佔用交集。
 //
-// 🔴 120 秒上限是**對外宣告過的誠實邊界**（issue #17 回文寫過：撞上限就攔不住），所以 A 類的
-// 斷言是**棘輪**（不得比實測基線更糟）而不是「必須為 0」：2026-09-12 實測全日 570 個時點，
-// 防追撞接回來之後 A 類從 12 筆降到 5 筆，剩下的 5 筆裡 2 筆 hold 已經頂在 120 秒、
-// 1 筆正在往上限爬（278/6652 兩分鐘內 65→114 秒）。**不准為了讓它變綠而調大上限**；
-// 真正要清掉這 5 筆得從派車表下手（278 與 6652 被指派了同一條 pathIds，見下面 B 那一段）。
-// 每一筆的 hold 都印出來，人看得到它是不是頂到上限了。
-//
+// A 類沿用固定取樣基線，實際重疊另用逐秒重播檢查。不可改動分母或基線來隱藏衝突。
+// 2026-12-22：台鐵位置改成只照班表與官方誤點走，原本讓後車原地等的防追撞已移除。G4 改成確認畫面上沒有多出來的等待，
+// G8 改用刻意疊在一起的複製車當對照；驗防追撞細節的 G10～G13 隨機制一起移除。
 // 既有 B／A′／C 仍有殘餘，棘輪只代表不得惡化，不代表零互穿。
 // 2026-09-12 補回太麻里來源月台股道與四段路徑，固定重放的 B 48→42、A′ 19→17。
 // 兩分鐘取樣會漏掉短暫衝突；具名案例另由 verify_verified_station_routes_browser 逐秒檢查。
@@ -75,10 +71,9 @@ const TO = Number(process.env.TO || 24 * 3600 - 1);
 // 兩棵樹各跑一次，四個數字逐一相同），所以棘輪直接取實測值，不留餘裕。舊值 5／55／10／18 是 9/12–13
 // 在短編組、各自不同服務日量的，9/14 開放完整編組後車身變長、互穿本來就會多，只是之後每次出貨
 // 剛好都在數字夠低的日子跑過。要動這四個值，先在正式站那顆 commit 的乾淨樹跑同一支當對照組。
-const BASE_A = 7;             // 同向在途互穿(對照組關掉防追撞是 16 筆)。棘輪,只准往下
+const BASE_A = 7;             // 同向在途互穿。棘輪,只准往下
 const BASE_B = 37;            // 兩車都停站同節點
 const BASE_C = 13;            // 一停一跑同軌(站區道岔)
-const BLOCK_CAP = 120;        // 與 index.html 的 BLOCK_CAP_SEC 同值,只用來寫進訊息
 const BASE_OPP = 9;           // 對向同股道
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
 const server = createServer((req, res) => {
@@ -87,6 +82,11 @@ const server = createServer((req, res) => {
     res.statusCode = 200; res.setHeader('content-type', 'application/json');
     if (url.pathname === '/api/thsr-schedule') return res.end(readFileSync(path.join(ROOT, 'data/thsr_schedule_dense.json')));
     return res.end('{}');
+  }
+  // 歷史重播只換回測服務日的班表與跑段，不覆蓋受測版本的路網或腳本。
+  if (liveReplay && process.env.TRA_DAY_STATIC && /^\/data\/tra_(schedule_dense|run_profiles|pass_obs|pass_obs_model|gps_runs|track_sections|overtake_tracks)\.json$/.test(url.pathname)) {
+    const fp=path.join(process.env.TRA_DAY_STATIC,url.pathname);
+    if (existsSync(fp)) { res.setHeader('content-type', MIME['.json']); return res.end(readFileSync(fp)); }
   }
   if (fixtureSchedule && url.pathname === '/data/tra_schedule_dense.json') { res.setHeader('content-type', MIME['.json']); return res.end(fixtureSchedule); }
   if (fixtureDerived && fixtureDerived.has(url.pathname)) { res.setHeader('content-type', MIME['.json']); return res.end(fixtureDerived.get(url.pathname)); }
@@ -106,9 +106,13 @@ const results = [];
 const ok = (name, pass, detail = '') => { results.push({ name, pass, detail }); console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`); };
 const hhmm = s => String(Math.floor(s / 3600)).padStart(2, '0') + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0');
 
-const browser = await (process.env.ENGINE === 'webkit' ? webkit : chromium).launch();
+const liveReplay=process.env.TRA_DAY_REPLAY;
+if (liveReplay && (FIXTURE || process.env.FORMATION_PROBE)) throw Error('實績重播需指定 TEST_DATE，使用實際編組');
+const browser = await (process.env.ENGINE === 'webkit' ? webkit : chromium).launch(liveReplay && process.env.ENGINE!=='webkit' ? {channel:'chrome',headless:true} : {headless:true});
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'zh-TW' });
 await ctx.addInitScript(() => { localStorage.setItem('trainmap-howto-seen', '1'); });
+// 站內待避／交會推定：頁面預設 W1、W1s、W2 都開。重播帶 TRA_INFER=W1,W2 之類只開列出的種類，TRA_INFER=off 關閉（對照用）。
+await ctx.addInitScript(v => { if (v != null) window.TRA_INFER = v === 'off' ? '' : v; window.__traInferLog = []; }, process.env.TRA_INFER ?? null);
 const page = await ctx.newPage();
 const clockStart = new Date(TEST_DATE + 'T12:00:00+08:00');
 await page.clock.install({time:clockStart});
@@ -140,6 +144,7 @@ if (process.env.FORMATION_PROBE === 'legacy-three') {
   await page.route('**/rail-3d/integration/formations.js',r=>r.fulfill({contentType:'text/javascript',body:candidate}));
 }
 for (const [env,file] of [['NETWORK','network.json'],['DISPATCH','dispatch.json']]) if(process.env[env]) await page.route('**/rail-3d/physical/'+file,r=>r.fulfill({contentType:'application/json',body:readFileSync(process.env[env])}));
+if (liveReplay) await page.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:')?r.fallback():r.abort());
 await page.goto(`http://127.0.0.1:${PORT}/?g=all&scene=3d&lang=zh-TW&at=24.6,121.8&z=13&t=09:56`);
 await page.waitForFunction(() => state.ready && state.trains?.length > 0 && window.railIslandPhysical, null, { timeout: 180000 });
 
@@ -152,7 +157,7 @@ const setup = await page.evaluate(async regularExpectedM => {
   const P = await import('/rail-3d/integration/train-path.js');
   const catalog = await (await fetch('/rail-3d/assets/blender-map-v1/manifest.json')).json();
   const models = new WeakMap();
-  const modelOf = tr => { if (models.has(tr)) return models.get(tr); const f = F.formationFor({ systemId: tr.sys, typeName: tr.typeName, carName: tr.carName, stockId: specialOf(tr)?.stock?.id, branchId: specialOf(tr)?.branch?.id, namedId: specialOf(tr)?.named?.id }, 'actual'); const m = f ? F.assembleFormation(f, catalog) : null; models.set(tr, m); return m; };
+  const modelOf = tr => { if (models.has(tr)) return models.get(tr); const f = F.formationFor({ trainNo: String(tr.train), systemId: tr.sys, typeName: tr.typeName, carName: tr.carName, stockId: specialOf(tr)?.stock?.id, branchId: specialOf(tr)?.branch?.id, namedId: specialOf(tr)?.named?.id }, 'actual'); const m = f ? F.assembleFormation(f, catalog) : null; models.set(tr, m); return m; };
   // 車廂軸線:以公尺平面座標表示的線段(兩端＝該節車廂前後端)
   const axis = (p, half) => { const mx = 111320 * Math.cos(p.coordinate[1] * Math.PI / 180), x = p.coordinate[0] * mx, y = p.coordinate[1] * 111320, dx = Math.cos(p.angle) * half, dy = Math.sin(p.angle) * half; return [[x - dx, y - dy], [x + dx, y + dy]]; };
   const ptSeg = (p, a, b) => { const x = b[0] - a[0], y = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / (x * x + y * y || 1))); return Math.hypot(p[0] - a[0] - x * t, p[1] - a[1] - y * t); };
@@ -180,16 +185,15 @@ const setup = await page.evaluate(async regularExpectedM => {
     for (const [k, ta] of ra) { const tb = rb.get(k); if (!tb) continue;
       const ov = Math.min(ta[1], tb[1]) - Math.max(ta[0], tb[0]); if (ov > 1e-9) { m += ov * ta[2]; keys.push(k); } }
     return { m, keys }; };
-  window.__occupancy = occupancy; window.__sharedMetres = sharedMetres; window.__modelOf = modelOf; // G10 用
-  window.__scan = (useHold) => {
+  window.__scan = () => {
     const vs = [];
     for (const tr of state.trains) {
       if (tr.sys !== 'tra_sched' || tr.loop) continue;
-      // 位置走畫面同一個入口。useHold=false 是正向對照組(把防追撞關掉重量一次)。
-      const p = useHold ? trainPos(tr, state.simSec) : trainPosAt(tr, state.simSec - liveDelaySec(tr));
+      // 位置走畫面同一個入口。
+      const p = trainPos(tr, state.simSec);
       if (!p || !p.physical) continue;
       const m = modelOf(tr); if (!m) continue;
-      const g = trainSeg(tr, state.simSec - liveDelaySec(tr) - (useHold ? blockHoldSec(tr) : 0));
+      const g = trainSeg(tr, state.simSec - liveDelaySec(tr));
       const res = occupancy(p.route, p.chainageM, m.lengthM);
       const hold = blockHoldSec(tr);
       vs.push({ no: String(tr.train), dwell: !!p.dwell, dir: g?.dir ?? null, lat: p.lat, lon: p.lon,
@@ -219,15 +223,19 @@ const setup = await page.evaluate(async regularExpectedM => {
     }
     return { running: vs.length, compared, hits };
   };
-  // 接線自檢:hold 真的有進到畫面用的 trainPos(不是只寫在 _blockHold 裡)
-  window.__wired = () => {
-    let moved = 0, held = 0;
+  // 台鐵位置只准照班表＋官方誤點走：畫面位置和「現在時刻減官方誤點」那一點的距離就是憑空多出來的等待。
+  // 始發前先停在月台上的預覽（traOriginWaitT）不算等待，那段時間列車本來就還沒開。
+  window.__waits = () => {
+    let checked = 0, moved = 0; const who = [];
     for (const tr of state.trains) {
-      const h = blockHoldSec(tr); if (!(h > 0.5)) continue; held++;
-      const a = trainPos(tr, state.simSec), b = trainPosAt(tr, state.simSec - liveDelaySec(tr));
-      if (a && b && haversineKm(a, b) * 1000 > 1) moved++;
+      if (tr.sys !== 'tra_sched' || tr.loop) continue;
+      const raw = state.simSec - liveDelaySec(tr), b = trainPosAt(tr, raw);
+      if (!b) continue;
+      checked++;
+      const a = trainPos(tr, state.simSec);
+      if (blockHoldSec(tr) > 0 || !a || haversineKm(a, b) * 1000 > 1) { moved++; if (who.length < 5) who.push(String(tr.train)); }
     }
-    return { held, moved };
+    return { checked, moved, who };
   };
   // 獨立的具名判準：支線與觀光車不能因主線區間車放長而一起變成 8 節。
   const identityRoster=(await (await fetch('/data/tra_schedule_dense.json')).json()).trains;
@@ -255,6 +263,23 @@ ok('G1 physical 已就緒且覆蓋台鐵全班',
   setup.physicalReady && setup.traTotal >= 800 && setup.hasCovered / setup.traTotal >= 0.99,
   `台鐵 ${setup.hasCovered}/${setup.traTotal} 走實體股道, 全系統 ${setup.trains} 班, liveActive=${setup.live}`);
 
+// 實績重播另核對當日每一班的編組，不要求當天有固定考卷的觀光列車。
+if (liveReplay) {
+  try {
+    const {replayDay}=await import('./replay_tra_day.mjs');
+    await replayDay(page, setup, TEST_DATE, liveReplay,
+      process.env.REPORT || path.join(ROOT,'output/tra-day-'+TEST_DATE+'.json'),process.env.FOCUS_STATION);
+    if (errors.length || results.some(r=>!r.pass)) throw Error('重播驗證失敗 '+errors.join(' | '));
+    console.log(process.env.TRA_MINUTE_START==='1'?'逐分鐘開頁共 1,440 輪，各 60 秒':process.env.TRA_HOURLY_START==='1'?'24 次開頁各 180 秒，結果另計':'全天重播完成，班表、編組、即時模式及網頁錯誤檢查均通過');
+  } finally {
+    server.close();
+    await page.close();
+    await ctx.close();
+    // Chrome 偶爾帶起自己的更新程式並讓它繼承輸出管線，close() 會等到它結束；報表已寫完，最多等 15 秒。
+    await Promise.race([browser.close(),new Promise(done=>setTimeout(done,15000))]);
+  }
+  process.exit(0);
+}
 ok('G1b 判準使用畫面的支線與具名車型', setup.identities.every((r,i)=>r.id===['e500','dr1000','haifeng'][i] && Math.abs(r.lengthM-(process.env.FORMATION_PROBE==='legacy-three'?[57,60,60]:[137,60,80])[i])<1e-6), JSON.stringify(setup.identities));
 ok(`G1b2 formationLengthM helper 與畫面實際 245.7m／${FORMATION_BRIDGE_REGULAR_M}m 編組同源`,
   setup.formationBridge.type === 'function' && setup.formationBridge.samples.every((r, i) => r
@@ -265,24 +290,23 @@ ok('G1c 班表服務日與固定重放日一致', setup.serviceDate===TEST_DATE,
 await page.evaluate(([f]) => { __reset(); __step(f); }, [FROM]);
 const cls = h => h.dwellA && h.dwellB ? 'B 兩車都停站' : (!h.sameDir ? 'A′ 對向' : (h.dwellA || h.dwellB ? 'C 一停一跑' : 'A 同向在途'));
 const counts = {}, uniq = new Map(), events = [];
-let samples = 0, runSum = 0, comparedSum = 0, wiredHeld = 0, wiredMoved = 0, capped = 0;
+let samples = 0, runSum = 0, comparedSum = 0, waitChecked = 0, waitMoved = 0; const waitWho = new Set();
 for (let hour = FROM; hour <= TO; hour += 3600) {
   const end = Math.min(TO, hour + 3600 - 1);
   const chunk = await page.evaluate(([from, to, step, sample]) => {
     const out = [];
     for (let s = from; s <= to; s += step) {
       __step(s);
-      if ((s - from) % sample < step) out.push({ s, ...__scan(true), wired: __wired() });
+      if ((s - from) % sample < step) out.push({ s, ...__scan(), waits: __waits() });
     }
     return out;
   }, [hour, end, STEP, SAMPLE]);
   for (const r of chunk) {
     samples++; runSum += r.running; comparedSum += r.compared;
-    wiredHeld += r.wired.held; wiredMoved += r.wired.moved;
+    waitChecked += r.waits.checked; waitMoved += r.waits.moved; for (const no of r.waits.who) waitWho.add(no);
     for (const h of r.hits) {
       events.push({timeSec:r.s,...h});
       const k = cls(h); counts[k] = (counts[k] || 0) + 1;
-      if (k === 'A 同向在途' && (h.holds || '').split('/').some(v => +v >= BLOCK_CAP - 1)) capped++;
       const id = [h.a, h.b].sort().join('/') + '@' + h.stop + '|' + k;
       if (!uniq.has(id)) uniq.set(id, { ...h, k, t: r.s, n: 0 });
       uniq.get(id).n++;
@@ -294,329 +318,46 @@ const list = (k) => [...uniq.values()].filter(v => v.k === k).sort((a, b) => b.s
   .map(v => `${hhmm(v.t)} ${v.a}/${v.b}@${v.stop} 共用${v.sharedM}m 車頭距${v.headM}m 軸距${v.minM}m hold=${v.holds}×${v.n}`).join('; ');
 
 ok(`G2 同向在途的台鐵列車互穿不得比基線更糟 ≤${BASE_A}`, A <= BASE_A,
-  `取樣 ${samples} 個時點、比對 ${comparedSum} 對次, 互穿 ${A} 筆(其中 ${capped} 筆已把 hold 頂到 ${BLOCK_CAP} 秒上限)`
+  `取樣 ${samples} 個時點、比對 ${comparedSum} 對次, 互穿 ${A} 筆`
   + ` ← ${list('A 同向在途')}`);
 ok('G3 分母沒有無聲縮水', samples >= 500 && runSum / samples >= 100 && comparedSum >= 3000,
   `每時點在跑 ${(runSum / samples).toFixed(0)} 班, 平均比對 ${(comparedSum / samples).toFixed(1)} 對/時點`);
-ok('G4 hold 真的進到畫面用的 trainPos', wiredHeld > 0 && wiredMoved === wiredHeld,
-  `被擋取樣 ${wiredHeld} 筆, 其中畫面位置確實位移 ${wiredMoved} 筆`);
+const waitControl = await page.evaluate(t => {
+  const orig = window.traOriginWaitT; __reset(); __step(t);
+  try { window.traOriginWaitT = (tr, x) => x - 30; return __waits(); } finally { window.traOriginWaitT = orig; __reset(); }
+}, 12 * 3600);
+ok('G4 台鐵位置只照班表與官方誤點走，沒有為了避開互穿多等', waitChecked >= 50000 && waitMoved === 0 && waitControl.moved > waitControl.checked / 3,
+  `比對 ${waitChecked} 班次時點，偏離 ${waitMoved} 筆${waitWho.size ? '（' + [...waitWho].slice(0, 5).join('、') + '）' : ''}；對照：人為多等 30 秒時 ${waitControl.checked} 班有 ${waitControl.moved} 班被抓到`);
 ok(`G5 已知未修 C（一停一跑同軌,站區道岔）不得比基線更糟 ≤${BASE_C}`, C <= BASE_C, `${C} 筆 ← ${list('C 一停一跑')}`);
 ok(`G6 已知未修 B（同停站同節點）不得比基線更糟 ≤${BASE_B}`, B <= BASE_B, `${B} 筆 ← ${list('B 兩車都停站')}`);
 ok(`G7 已知未修 A′（對向同股道）不得比基線更糟 ≤${BASE_OPP}`, Ap <= BASE_OPP, `${Ap} 筆 ← ${list('A′ 對向')}`);
 
-// ── 正向對照:把防追撞關掉重量同一批時點,A 類必須明顯變多,否則這條判準沒有牙 ─────────
-const control = await page.evaluate(([from, to, step, sample]) => {
-  __reset(); let a = 0, n = 0;
-  for (let s = from; s <= to; s += step) {
-    __step(s);
-    if ((s - from) % sample < step) { n++; for (const h of __scan(false).hits) if (h.sameDir && !h.dwellA && !h.dwellB) a++; }
-  }
-  return { a, n };
-}, [FROM, TO, STEP, SAMPLE]);
-ok('G8 正向對照:關掉防追撞,同向在途互穿必須明顯變多', control.a > A,
-  `對照組 ${control.n} 個時點量到 ${control.a} 筆（有防追撞時 ${A} 筆）`);
-// ── G10／G11／G12 派車表沒有的中途停靠站（2026-10 起的平鎮臨時站 1105）───────────────────────────────────────
-// 立體地圖讓官方停靠這種站的班次停在原本那一段路徑上（motion.js 的 cuts），那裡沒有月台待避這回事。現行資料沒有這種站，
-// 出貨鏈只有這裡跑得到：取一班真車 T 的一段站間，複製出 L（在該段實體路徑上插一個停 60 秒的陌生站，其後各站 +120 秒）與
-// F（整班 +75 秒、不停陌生站），讓 F 在 L 停站時追上，逐秒量兩車車身有沒有共用股道，量到 L 抵達下一個正式站為止——兩班
-// 複製車在那一站被派到同一股道，F 會照規則 (1) 從停站中的 L 旁邊越過，那是正式站的既有行為（上面 G5 的 C 類），不歸這裡管。
-// 每條各有對照組：把受測的那一道防線換成改動前的行為，必須量到互穿，證明情境真的走到那條路徑。量測期間 T 移出名冊。
-//   G10 防線 blockDwellOnLine：前車停在那裡是主線上的實體障礙，不能照規則 (1) 放行。陌生站放在實體路徑 45% 處往左 20 m。
-//   G11 防線 blockSep3d：同一段 2D 車距不等於立體車距（L 在 2D 停在示意線的投影點、立體停在實體路徑的投影點）。陌生站
-//       放在實體路徑一半處，示意線上的位置由測試往前挪 G11_SHIFT_M（只在綁這兩班複製車時把這一站登記在示意線的站列上，綁完
-//       就拿掉，產品資料與程式不動），F 照真實通過車帶著這一站（通過），兩班都用自強 3000 編組（245.7 m）。
-//       2026-12-15 以前是挑全網「示意線比例比實體比例前面最多」的一點，那一點（南港→汐科 247 m）其實是汐科停車點放錯造成的，
-//       修好後全網最多 111 m，對照組也撞不到（issue #137），所以位移改由測試自己造，不再靠資料剛好有錯。
-//   G12 防線 gapParked／formation clearance：在 L/F 中間插入 2D 較近、但實體走另一股的 M。M 會清掉普通
-//       parked，gapParked 必須仍把 L 留給 F 做實體股道檢查；L 離開陌生站後的 first bite 另要以兩列真實編組半長和起咬。
-// 位移量：2D 車距守在標準 400 m 時，立體車心距＝400－位移；兩個半車長共 245.7 m，所以位移要大於 154.3 m 對照組才會撞。
-// 取 250 m：立體車心距剩 150 m，對照組穩定共用約 96 m 車身，大小也跟舊樣本（247 m）同一級。
-const G11_SHIFT_M = 250;
-await page.evaluate(() => {
-  // shiftM：陌生站在示意線上的位置比實體比例 f 往前多少公尺（不給就照產品投影）。
-  window.__pinch = ({ T, I, U, f, fPass, carName, guard, fake, alsoGuard, alsoFake, shiftM }) => {
-    const P = railIslandPhysical, s0 = T.stops, K = I + 1, run = s0[K].arrSec - s0[I].depSec;
-    const uArr = Math.round(s0[I].depSec + run * f + 30), st = { name: '派車表沒有的測試停靠站', lat: U[1], lon: U[0] };
-    const mk = (train, stops) => ({ ...T, train, stops, ...(carName && { carName }) });
-    const L = mk('TEST-C2-L', [...s0.slice(0, K).map(x => ({ ...x })), { ...st, arrSec: uArr, depSec: uArr + 60, stop: true },
-      ...s0.slice(K).map(x => ({ ...x, arrSec: x.arrSec + 120, depSec: x.depSec + 120 }))]);
-    const fs = s0.map(x => ({ ...x, arrSec: x.arrSec + 75, depSec: x.depSec + 75 }));
-    if (fPass) { const tp = Math.round(fs[I].depSec + run * f); fs.splice(K, 0, { ...st, arrSec: tp, depSec: tp, stop: false }); }
-    const F = mk('TEST-C2-F', fs);
-    const bind = () => assignSchedShapePathsFor([L, F], state.trackLines.filter(l => l.sys === 'tra_sched'));
-    if (shiftM == null) bind();
-    else {
-      const { segLn, dA, dB } = s0[I], pathM = P.geometry.unfold(String(P.record(T).plan.pathIds[I])).path.length;
-      const reg = { name: st.name, d: dA + (dB - dA) * (f + shiftM / pathM) };
-      segLn.stations.push(reg);
-      try { bind(); } finally { segLn.stations.splice(segLn.stations.indexOf(reg), 1); }
-      if (![L, F].every(x => x.stops[I].segLn === segLn && x.stops[I].dB === reg.d && x.stops[K].segLn === segLn && x.stops[K].dA === reg.d))
-        return { error: '人工位移沒有套到合成車的示意線位置' };
-    }
-    const rl = P.has(L) && P.record(L), rf = P.has(F) && P.record(F);
-    if (!rl || !rf || !rl.cuts?.[I]?.some(x => x.k === K) || (fPass && !rf.stopIndexes))
-      return { error: `合成車沒綁上實體股道或沒在陌生站切開（L=${!!rl} F=${!!rf}）` };
-    const saved = state.trains, orig = window[guard], origAlso = alsoGuard && window[alsoGuard];
-    state.trains = saved.filter(x => x !== T).concat([L, F]);
-    const go = real => {
-      window[guard] = real ? orig : fake;
-      if (alsoGuard) window[alsoGuard] = real ? origAlso : alsoFake;
-      __reset();
-      const o = { lDwellU: 0, fHeld: 0, maxHoldF: 0, shared: 0, maxSharedM: 0 };
-      for (let t = s0[I].depSec - 120; t < L.stops[K + 1].arrSec; t++) {
-        __step(t);
-        const pl = trainPos(L, t), pf = trainPos(F, t);
-        if (!pl?.physical || !pf?.physical) continue;
-        const hf = blockHoldSec(F);
-        if (pl.dwell && pl.stopIndex === K) { o.lDwellU++; if (hf > .5) o.fHeld++; }
-        if (hf > o.maxHoldF) o.maxHoldF = +hf.toFixed(1);
-        const m = __sharedMetres(__occupancy(pl.route, pl.chainageM, __modelOf(L).lengthM), __occupancy(pf.route, pf.chainageM, __modelOf(F).lengthM)).m;
-        if (m > .01) { o.shared++; o.maxSharedM = Math.max(o.maxSharedM, +m.toFixed(1)); }
-      }
-      return o;
-    };
-    let withFix, control;
-    try { withFix = go(true); control = go(false); } finally {
-      window[guard] = orig; if (alsoGuard) window[alsoGuard] = origAlso; state.trains = saved; __reset();
-    }
-    return { T: String(T.train), seg: `${s0[I].name}→${s0[K].name}`, lenM: +__modelOf(L).lengthM.toFixed(1), withFix, control };
-  };
-});
-const pinchMsg = r => r.error || `${r.T} 次 ${r.seg}${r.note || ''}：L 在陌生站停 ${r.withFix.lDwellU} 秒、其間 F 被擋 ${r.withFix.fHeld} 秒`
-  + `（hold 最高 ${r.withFix.maxHoldF} 秒），兩車車身共用股道 ${r.withFix.shared} 秒；對照組 ${r.control.shared} 秒、最多共用 ${r.control.maxSharedM} m`;
-const pinchOk = r => !r.error && r.withFix.lDwellU >= 55 && r.withFix.fHeld > 0 && r.withFix.shared === 0 && r.control.shared > 0;
-const g10 = await page.evaluate(() => {
-  const P = railIslandPhysical;
-  for (const tr of state.trains) {
-    if (tr.sys !== 'tra_sched' || tr.loop || tr.stops._prevNight || !P.has(tr) || P.record(tr).stopIndexes) continue;
-    const s = tr.stops, r = P.record(tr);
-    for (let i = 1; i + 1 < s.length; i++) {
-      const a = s[i], b = s[i + 1];
-      if (a.stop === false || b.stop === false || b.arrSec - a.depSec < 300 || a.depSec - a.arrSec > 40 || a.depSec < 36000 || a.depSec > 72000) continue;
-      const path = P.geometry.unfold(String(r.plan.pathIds[i])).path;
-      if (path.length < 3000) continue;
-      const sU = path.length * .45, [pa, pb, pc] = [sU - 5, sU + 5, sU].map(x => path.at(x).coordinate), mx = 111320 * Math.cos(pc[1] * Math.PI / 180);
-      const ex = (pb[0] - pa[0]) * mx, ny = (pb[1] - pa[1]) * 111320, nn = Math.hypot(ex, ny);
-      return __pinch({ T: tr, I: i, U: [pc[0] - ny / nn * 20 / mx, pc[1] + ex / nn * 20 / 111320], f: .45,
-        guard: 'blockDwellOnLine', fake: () => false, alsoGuard: 'blockMergedDwellCandidate', alsoFake: () => false });
-    }
-  }
-  return { error: '找不到合用的站間' };
-});
-ok('G10 派車表沒有的中途停靠站：前車停在主線上時後車在後面等，不開進它的車身', pinchOk(g10), pinchMsg(g10));
-const g11 = await page.evaluate(shiftM => {
-  const P = railIslandPhysical;
-  for (const tr of state.trains) {
-    if (tr.sys !== 'tra_sched' || tr.loop || tr.stops._prevNight || !P.has(tr) || P.record(tr).stopIndexes) continue;
-    const s = tr.stops, r = P.record(tr), f = .5;
-    for (let i = 1; i + 1 < s.length; i++) {
-      const a = s[i], b = s[i + 1];
-      if (a.stop === false || b.stop === false || b.arrSec - a.depSec < 300 || a.depSec - a.arrSec > 40 || a.depSec < 36000 || a.depSec > 72000 || !a.segLn || a.bridgeTo) continue;
-      const path = P.geometry.unfold(String(r.plan.pathIds[i])).path;
-      if (path.length < 3000) continue;
-      const res = __pinch({ T: tr, I: i, U: path.at(path.length * f).coordinate, f, fPass: true, carName: '自強(3000)', guard: 'blockSep3d', fake: () => Infinity, shiftM });
-      return { ...res, note: `實體 ${Math.round(f * 100)}% 處（示意線位置由測試往前挪 ${shiftM} m，編組 ${res.lenM} m）` };
-    }
-  }
-  return { error: '找不到合用的站間' };
-}, G11_SHIFT_M);
-ok('G11 派車表沒有的中途停靠站那一段：2D 車距縮水時照立體車距擋，後車不開進前車車身', pinchOk(g11) && g11.lenM > 240, pinchMsg(g11));
-
-// 三車專用情境：L 停在合併段的陌生站，M 在 2D 上排在 L/F 之間、卻走另一條實體 path，F 則與 L 同股。
-// 先用 blockParkedBlocks 本身證明 L→F=true，L→M=false，再重放到 L 離開陌生站後；不接受只靠 pathId 不同的自說自話。
-const g12 = await page.evaluate(specs => {
-  const P = railIslandPhysical, saved = state.trains, savedSec = state.simSec;
-  const norm = name => String(name).replaceAll('臺', '台').replace(/\s*[（(].*?[）)]/g, '').replace(/-環島$/, '').trim();
-  const eligible = tr => tr.sys === 'tra_sched' && !tr.loop && !tr.stops._prevNight && P.has(tr) && !P.record(tr).stopIndexes;
-  const one = spec => {
-    const fail = error => ({ train: spec.train, dir: spec.dir, error });
-    try {
-      const T = saved.find(x => x.sys === 'tra_sched' && String(x.train) === spec.train);
-      if (!T || !eligible(T)) return fail('固定車次不存在或沒有實體派軌');
-      const s0 = T.stops, I = spec.segmentIndex, K = I + 1, a = s0[I], b = s0[K], r = P.record(T);
-      if (norm(a?.name) !== norm(spec.from) || norm(b?.name) !== norm(spec.to) || !a.segLn)
-        return fail(`固定站間已漂移：${a?.name}→${b?.name}`);
-      const pathId = String(r.plan.pathIds[I]), path = P.geometry.unfold(pathId).path;
-      const at = path.at(path.length * spec.f), U = at?.coordinate;
-      if (!U) return fail('固定實體路徑比例已失效');
-      const pr = projectOntoShape(a.segLn, U[1], U[0]);
-      const mis = ((pr.d - a.dA) / (a.dB - a.dA) - spec.f) * path.length;
-      const runSec = b.arrSec - a.depSec, uArr = Math.round(a.depSec + runSec * spec.f);
-      const st = { name: `派車表沒有的 G12 ${spec.train} 停靠站`, lat: U[1], lon: U[0] };
-      const mk = (suffix, stops) => ({ ...T, train: `TEST-G12-${spec.train}-${suffix}`, carName: '自強(3000)', stops });
-      const L = mk('L', [...s0.slice(0, K).map(x => ({ ...x })), { ...st, arrSec: uArr, depSec: uArr + 60, stop: true },
-        ...s0.slice(K).map(x => ({ ...x, arrSec: x.arrSec + 60, depSec: x.depSec + 60 }))]);
-      const fs = s0.map(x => ({ ...x, arrSec: x.arrSec + spec.delay, depSec: x.depSec + spec.delay }));
-      const tp = Math.round(fs[I].depSec + runSec * spec.f);
-      fs.splice(K, 0, { ...st, arrSec: tp, depSec: tp, stop: false });
-      const F = mk('F', fs);
-      assignSchedShapePathsFor([L, F], state.trackLines.filter(l => l.sys === 'tra_sched'));
-      const rl = P.has(L) && P.record(L), rf = P.has(F) && P.record(F);
-      if (!rl?.cuts?.[I]?.some(x => x.k === K) || !rf?.stopIndexes) return fail('L/F 沒綁上固定合併段');
-
-      const mid = uArr + 30, gl = trainSeg(L, mid), gf = trainSeg(F, mid);
-      if (!gl?.dwell || !gf || gf.dwell || gl.ln !== gf.ln || gl.dir !== gf.dir || gl.dir !== spec.dir)
-        return fail('L/F 的固定 2D 方向或停靠狀態已漂移');
-      const sep2 = (gl.d - gf.d) * gl.dir, pl0 = trainPosAt(L, mid), pf0 = trainPosAt(F, mid);
-      if (!(sep2 > .12) || !pl0?.physical || !pf0?.physical) return fail('L/F 固定位置已漂移');
-      const locF = pf0.route.path.locate([pl0.lon, pl0.lat]), sep3 = locF && (locF.s - pf0.chainageM) / 1000;
-      if (!(sep3 > .06 && sep3 < .30 && sep3 + .02 < sep2)) return fail('L/F 固定 2D/3D 間距已漂移');
-
-      const middle = saved.find(x => x.sys === 'tra_sched' && String(x.train) === spec.middleTrain);
-      const middleRecord = middle && P.has(middle) && P.record(middle), us = middle?.stops;
-      if (!middleRecord || norm(us[spec.middleSegmentIndex]?.name) !== norm(spec.from)
-          || norm(us[spec.middleSegmentIndex + 1]?.name) !== norm(spec.to)
-          || String(middleRecord.plan.pathIds[spec.middleSegmentIndex]) === pathId)
-        return fail('M 的固定不同股站間已漂移');
-      // 保留原車次號，讓 plan-binding 優先借回它自己驗過的另一股；名冊只放合成 M，不與原車並存。
-      const M = { ...middle, carName: '自強(3000)', stops: us.map(x => ({ ...x,
-        arrSec: x.arrSec + spec.middleShift, depSec: x.depSec + spec.middleShift })) };
-      assignSchedShapePathsFor([M], state.trackLines.filter(l => l.sys === 'tra_sched'));
-      const rm = P.has(M) && P.record(M), gm = trainSeg(M, mid), pm0 = trainPosAt(M, mid);
-      if (!rm || String(rm.plan.pathIds[spec.middleSegmentIndex]) === pathId || !gm || gm.dwell
-          || gm.ln !== gl.ln || gm.dir !== gl.dir || !pm0?.physical) return fail('M 沒重現固定不同股位置');
-      const wantGap = (sep2 + sep3) / 2, aheadM = (gl.d - gm.d) * gl.dir, behindM = (gm.d - gf.d) * gl.dir;
-      if (!(aheadM > .01 && behindM > .01 && Math.abs(behindM - wantGap) < .04)) return fail('L–M–F 固定 2D 排序已漂移');
-
-      state.simSec = mid;
-      const lit = { tr: L, h: 0, g: gl }, leader = { d: gl.d, key: blockKeyOf(L), it: lit };
-      const fit = { tr: F, h: 0, g: gf }, mit = { tr: M, h: 0, g: gm };
-      const blocksF = blockParkedBlocks(leader, fit), blocksM = blockParkedBlocks(leader, mit);
-      const sepCheck = blockSep3d(leader, fit);
-      if (!blocksF || blocksM || !Number.isFinite(sepCheck)) return fail('L→F 共股或 L→M 不共股的結構斷言已漂移');
-
-      const origCandidate = window.blockMergedDwellCandidate, origClearance = window.blockClearance3d;
-      state.trains = [L, M, F];
-      const go = mode => {
-        window.blockMergedDwellCandidate = mode === 'candidate' || mode === 'double' ? () => false : origCandidate;
-        window.blockClearance3d = mode === 'clearance' || mode === 'double' ? () => BLOCK_GAP_MIN_KM : origClearance;
-        __reset();
-        const out = { shared: 0, post: 0, maxSharedM: 0, fHeld: 0, maxHold: 0, lDwell: 0, rising: 0, risingPost: 0 };
-        for (let t = L.stops[K].arrSec, end = Math.min(L.stops[K + 1].arrSec - 1, L.stops[K].depSec + 240); t <= end; t++) {
-          const before = blockHoldSec(F);
-          __step(t);
-          const pl = trainPos(L, t), pf = trainPos(F, t);
-          if (!pl?.physical || !pf?.physical) continue;
-          if (pl.dwell && pl.stopIndex === K) out.lDwell++;
-          const after = blockHoldSec(F);
-          if (after > .5) out.fHeld++;
-          out.maxHold = Math.max(out.maxHold, +after.toFixed(2));
-          if (after > before + .01) { out.rising++; if (t > L.stops[K].depSec) out.risingPost++; }
-          const shared = __sharedMetres(__occupancy(pl.route, pl.chainageM, __modelOf(L).lengthM),
-            __occupancy(pf.route, pf.chainageM, __modelOf(F).lengthM)).m;
-          if (shared > .01) {
-            out.shared++; out.maxSharedM = Math.max(out.maxSharedM, +shared.toFixed(1));
-            if (t > L.stops[K].depSec) out.post++;
-          }
-        }
-        return out;
-      };
-      let production, candidate, clearance, double;
-      try { production = go('production'); candidate = go('candidate'); clearance = go('clearance'); double = go('double'); }
-      finally { window.blockMergedDwellCandidate = origCandidate; window.blockClearance3d = origClearance; state.trains = saved; __reset(); }
-      return { train: String(T.train), dir: gl.dir, M: String(M.train), seg: `${a.name}→${b.name}`,
-        segmentIndex: I, f: spec.f, misM: Math.round(mis), delay: spec.delay, middleShift: spec.middleShift,
-        sep2M: +(sep2 * 1000).toFixed(1), sep3M: +(sep3 * 1000).toFixed(1), middleGapM: +(behindM * 1000).toFixed(1),
-        differentTrack: blocksF && !blocksM, lHasGap: !!rl.stopIndexes, fHasGap: !!rf.stopIndexes,
-        production, candidate, clearance, double };
-    } finally { state.trains = saved; state.simSec = savedSec; __reset(); }
-  };
-  try { return specs.map(one); }
-  finally { state.trains = saved; state.simSec = savedSec; __reset(); }
-}, [
-  // 探索版證明 +1 的 45%／F+75 找不到 L→M 不共股且兩個單一突變都會撞的組合；命中只在汐科端分岔的 95%、F+45。
-  // -1 可保留原本 F+75，但同樣要取百福端分岔的 5%。以下連 M 車次、站間索引與時差都固定，gate 不再全網搜尋答案。
-  // 2026-11-24 台鐵梯形剖面改用實測進站減速（PERF_RULES 的 bStop）後，+1 原本的 F+45／M+17737.25 在 mid 秒的 L/F 位置
-  // 不再成立（固定位置已漂移）。照同一組條件重掃 F+30～90 × M±60 秒：正式組全部 0 撞，合格（前提成立＋三種突變都撞）的是
-  // F+65～71 × M 17749.25～17757.25 一整塊，取中心 F+68／M+17754.25（兩個方向各留約 3 秒）。
-  { train: '1211', dir: 1, from: '汐科', to: '南港', segmentIndex: 8, f: .95, delay: 68,
-    middleTrain: '4135', middleSegmentIndex: 14, middleShift: 17754.25 },
-  { train: '1228', dir: -1, from: '百福', to: '七堵', segmentIndex: 34, f: .05, delay: 75,
-    middleTrain: '1272', middleSegmentIndex: 27, middleShift: -17863 },
-]);
-for (const r of g12) {
-  const pass = !r.error && r.differentTrack && r.production.shared === 0 && r.production.post === 0
-    && r.production.lDwell >= 55 && r.production.fHeld > 0 && r.production.risingPost > 0 && r.production.maxHold < 119
-    && r.candidate.shared > 0 && r.candidate.post > 0 && r.clearance.shared > 0 && r.clearance.post > 0
-    && r.double.shared > 0 && r.double.post > 0;
-  ok(`G12-${r.train} dir ${r.dir > 0 ? '+1' : '-1'}：三車不同股、departure first-bite 與真實編組淨距`, pass,
-    r.error || `${r.train}/${r.M} ${r.seg}@${Math.round(r.f * 100)}%（F+${r.delay}s，M ${r.middleShift >= 0 ? '+' : ''}${r.middleShift}s）：`
-      + `2D/3D=${r.sep2M}/${r.sep3M}m、M 距 F=${r.middleGapM}m；`
-      + `正式=${r.production.shared}/${r.production.post}（rise ${r.production.rising}/${r.production.risingPost}，maxHold ${r.production.maxHold}s），`
-      + `候選突變=${r.candidate.shared}/${r.candidate.post}，clearance-only=${r.clearance.shared}/${r.clearance.post}，`
-      + `雙突變=${r.double.shared}/${r.double.post}`);
-}
-// ── G13 2D 排序翻轉仍須沿用上一幀的實體 owner ────────────────
-// 造兩列同向行進車，先把 F 的上一幀 physical gap 釘在 L；本格把 F 的 2D 里程放到 L 前面，
-// 讓排序先處理 F。正式邏輯必須藉 blockOldPhysicalOwner 找回 L，並在稍後處理 L 時抑制 F→L
-// 的反咬。負對照只把 seam 突變成 null：F 應失去 owner、L 應誤把 F 當成 regular barrier。
-const g13 = await page.evaluate(() => {
-  const saved = {
-    trains: state.trains, mode: state.mode, simSec: state.simSec,
-    trainSeg: window.trainSeg, trainPosAt: window.trainPosAt,
-    liveDelaySec: window.liveDelaySec, speedCapOf: window.speedCapOf,
-    blockSep2d: window.blockSep2d, blockSep3d: window.blockSep3d,
-    blockClearance3d: window.blockClearance3d,
-    blockStoppedAtStop: window.blockStoppedAtStop,
-    blockOldPhysicalOwner: window.blockOldPhysicalOwner,
-    railIslandPhysical: window.railIslandPhysical,
-  };
-  const run = (dir, mutate) => {
-    const ln = { id: `G13-${dir}` };
-    const L = { sys: 'tra_sched', train: `TEST-G13-${dir}-L`, _role: 'L',
-      _g: { ln, dir, d: 1, dwell: false, i: 0 } };
-    const F = { sys: 'tra_sched', train: `TEST-G13-${dir}-F`, _role: 'F',
-      _g: { ln, dir, d: 1 + dir * .001, dwell: false, i: 0 } };
-    const lk = blockKeyOf(L), fk = blockKeyOf(F);
-    __reset();
-    state.mode = 'sched'; state.trains = [L, F]; state.simSec = 1001;
-    _blockSim = 1000;
-    _blockGap.set(fk, { lead: lk, gk: .16, physical: true });
-    window.blockOldPhysicalOwner = mutate ? () => null : saved.blockOldPhysicalOwner;
-    updateBlockHolds();
-    const fg = _blockGap.get(fk), lg = _blockGap.get(lk);
-    return {
-      dir, mutate,
-      owner: fg?.lead === lk && fg?.physical === true,
-      reverse: lg?.lead === fk,
-      followerGap: fg ? { lead: fg.lead, physical: !!fg.physical, gk: +fg.gk.toFixed(3) } : null,
-      leaderGap: lg ? { lead: lg.lead, physical: !!lg.physical, gk: +lg.gk.toFixed(3) } : null,
-      holds: { L: +blockHoldSec(L).toFixed(3), F: +blockHoldSec(F).toFixed(3) },
-    };
-  };
+// ── 正向對照：同一班車複製一份、晚 1 秒開（時速 130 公里也只差 36 公尺，短於最短的 60 公尺車），兩列車身一定疊在一起，掃描必須抓得到，否則上面的 0 沒有意義 ─────────
+// 複製車沿用原車次：通過時刻、行車曲線與股道都用車次查，改了名就會跑成另一條時間線。
+const control = await page.evaluate(() => {
+  const saved = state.trains, out = { tried: 0, caught: 0, missed: [] };
   try {
-    window.trainSeg = tr => tr._g;
-    window.trainPosAt = tr => ({ lat: 0, lon: tr._g.d, physical: true });
-    window.liveDelaySec = () => 0;
-    window.speedCapOf = () => 120;
-    window.blockSep2d = (lead, it) => (lead.it.g.d - it.g.d) * it.g.dir;
-    window.blockSep3d = (lead, it) => lead.it.tr._role === 'L' && it.tr._role === 'F' ? .15 : Infinity;
-    window.blockClearance3d = () => .16;
-    window.blockStoppedAtStop = () => false;
-    window.railIslandPhysical = { has: () => false };
-    return [1, -1].map(dir => ({ production: run(dir, false), mutation: run(dir, true) }));
-  } finally {
-    window.trainSeg = saved.trainSeg; window.trainPosAt = saved.trainPosAt;
-    window.liveDelaySec = saved.liveDelaySec; window.speedCapOf = saved.speedCapOf;
-    window.blockSep2d = saved.blockSep2d; window.blockSep3d = saved.blockSep3d;
-    window.blockClearance3d = saved.blockClearance3d;
-    window.blockStoppedAtStop = saved.blockStoppedAtStop;
-    window.blockOldPhysicalOwner = saved.blockOldPhysicalOwner;
-    window.railIslandPhysical = saved.railIslandPhysical;
-    state.trains = saved.trains; state.mode = saved.mode; state.simSec = saved.simSec;
-    __reset();
-  }
+    for (const T of saved) {
+      if (out.tried >= 20) break;
+      if (T.sys !== 'tra_sched' || T.loop || T.stops._prevNight || !railIslandPhysical.has(T)) continue;
+      const i = T.stops.findIndex((s, k) => k > 0 && k + 1 < T.stops.length && s.stop !== false && T.stops[k + 1].arrSec - s.depSec >= 240 && s.depSec > 28800 && s.depSec < 72000);
+      if (i < 0) continue;
+      const F = { ...T, stops: T.stops.map(s => ({ ...s, arrSec: s.arrSec + 1, depSec: s.depSec + 1 })) };
+      assignSchedShapePathsFor([F], state.trackLines.filter(l => l.sys === 'tra_sched'));
+      if (!railIslandPhysical.has(F)) continue;
+      state.trains = [T, F]; __reset(); __step(T.stops[i].depSec + 120);
+      const r = __scan(); if (r.running !== 2) continue;
+      out.tried++;
+      if (r.hits.some(h => h.sameDir && !h.dwellA && !h.dwellB)) out.caught++; else out.missed.push(String(T.train));
+    }
+  } finally { state.trains = saved; __reset(); }
+  return out;
 });
-for (const r of g13) {
-  const p = r.production, m = r.mutation;
-  const pass = p.owner && !p.reverse && !m.owner && m.reverse;
-  ok(`G13 dir ${p.dir > 0 ? '+1' : '-1'}：2D 翻序沿用 physical owner 且不反咬`, pass,
-    `正式 owner/reverse=${p.owner}/${p.reverse}、hold L/F=${p.holds.L}/${p.holds.F}s；`
-      + `seam→null owner/reverse=${m.owner}/${m.reverse}、hold L/F=${m.holds.L}/${m.holds.F}s`);
-}
+ok('G8 正向對照：晚 1 秒的複製車必須被判成同向互穿', control.tried >= 20 && control.caught === control.tried,
+  `${control.tried} 組抓到 ${control.caught} 組${control.missed.length ? '，漏 ' + control.missed.slice(0, 6).join('、') : ''}`);
 ok('G9 頁面沒有 JS 例外', errors.length === 0, errors.slice(0, 2).join(' | ') || '0');
 
-console.log(`\n分類統計 A=${A}(撞上限 ${capped}) A′=${Ap} B=${B} C=${C}｜判準＝車身共用股道；數量採棘輪上限`);
+console.log(`\n分類統計 A=${A}A′=${Ap} B=${B} C=${C}｜判準＝車身共用股道；數量採棘輪上限`);
 const reportPath=process.env.REPORT || path.join(ROOT,'output/physical-no-overlap.json');
 mkdirSync(path.dirname(reportPath),{recursive:true});
 writeFileSync(reportPath,JSON.stringify({serviceDate:setup.serviceDate,formationProbe:process.env.FORMATION_PROBE||'production',setup,step:STEP,sample:SAMPLE,samples,counts,events,results},null,2));
