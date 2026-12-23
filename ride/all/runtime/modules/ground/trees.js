@@ -168,8 +168,22 @@
   // 第一塊地的房屋避讓會交出 Grove。只掛在此路線的類別上，
   // 因此其他區塊、沿軌加植與出隧道後重建的樹也共用同一套方法。
   const installed = new WeakSet();
-  function attach(grove) {
+  // 有官方林相的地方照林相決定針葉或闊葉，其餘維持車包依海拔的比例。
+  // 地塊上的樹是地塊座標；沿軌加植沒有地塊，用同一段剛種完的地塊回推的場景原點。
+  const tiles = new WeakMap();
+  let origin = null;
+  function species(grove, x, z, r, h, kind, seed) {
+    const tile = tiles.get(grove), east = tile ? tile.east : origin?.[0], north = tile ? tile.north : origin?.[1];
+    const share = kind === 2 || east === undefined ? null : globalThis.islandForest?.share(east + x, north - z, null);
+    if (share == null) return [r, h, kind];
+    const pine = (Math.imul(seed ^ seed >>> 15, 2246822519) >>> 0) / 4294967296 < share;
+    // 車包的針葉樹比同一點的闊葉樹窄 0.78 倍、高 1.32 倍，換樹種時照同樣的比例。
+    if (pine === (kind === 3)) return [r, h, kind];
+    return pine ? [r * 0.78, h * 1.32, 3] : [r / 0.78, h / 1.32, seed & 1];
+  }
+  function attach(grove, tile) {
     if (!stats.enabled || !grove) return;
+    if (tile) tiles.set(grove, tile);
     const proto = Object.getPrototypeOf(grove);
     if (!proto || installed.has(proto)) return;
     if (!(grove.clumps instanceof Map) || typeof proto.batch !== "function" || typeof proto.plant !== "function" || typeof proto.add !== "function") {
@@ -178,11 +192,14 @@
     }
     const original = proto.plant, add = proto.add;
     proto.plant = function(x, y, z, r, h, d, kind, seed) {
+      [r, h, kind] = species(this, x, z, r, h, kind, seed);
       if (!plant(this, x, y, z, r, h, d, kind, seed)) {
         return original.call(this, x, y, z, r, h, d, kind, seed);
       }
     };
     proto.add = function(parent) {
+      const tile = tiles.get(this);
+      if (tile) origin = [tile.east - parent.position.x, tile.north + parent.position.z];
       const first = parent.children.length;
       const result = add.call(this, parent);
       for (let i = first; i < parent.children.length; i++) {

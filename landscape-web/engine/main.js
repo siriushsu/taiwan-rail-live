@@ -8,6 +8,7 @@ import { modelHours } from "../../rail-3d/environment/model-hours.js";
 import { shadeHorizon } from "../atmosphere.mjs";
 import { localSun, applyTwilight, shadeTwilightSky } from "../twilight.mjs";
 import { shadeRainGround, shadeRainRail, shadeRainSky, weatherBudget } from "../follow-rain.mjs";
+import { nearGround, nearRail } from "../near.mjs";
 import { mayPatchNightMask, patchNightTexture } from "../night-tunnels.mjs";
 import { tunnelDetail } from "../places.mjs";
 import { surfaceRoads, withTunnelTrees } from "../tunnel-roads.mjs";
@@ -30,7 +31,8 @@ import { parseFx3, fx3FacadePatch, fx3GroundPatch, fx3SimplePatch, fx3LandPatch,
 import { parseTg, tgWrapTree, tgGroundPatch } from "./shared/treeground.mjs";
 import { parseFg, fgGroundPatch } from "./shared/fieldgrain.mjs";
 import { parseT2, t2WrapTree, makeNearGeo, createT2Near } from "./shared/tree2.mjs";
-import { createCanopy } from "../tree-canopy.mjs";
+import { createCanopy, pineFar } from "../tree-canopy.mjs";
+import "../../ride/runtime/modules/ground/forest-alishan.js";
 import { TW2 } from "./shared/tw2.mjs";
 import { tonePatch, toneGround } from "./shared/tw2-tone.mjs";
 import { towerLines, towerSolid, spanLines, turbineMesh, rotorGeo, ocsGeo } from "./shared/tw2-infra.mjs";
@@ -304,8 +306,22 @@ const skyDayFS = skyMat.fragmentShader, skyNightFS = NSKY ? skyDayFS.replace(NIG
 let skyNightProg = false;
 const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), skyMat);
 sky.scale.setScalar(9e4);
-sky.renderOrder = -10;
 sky.frustumCulled = false;
+// 天空與海面最後畫，深度固定在最遠：只補沒有東西的像素，畫面與先畫再被蓋掉相同，省掉每格兩次滿版著色
+const backdrop = (o, order) => {
+  const gl = renderer.getContext();
+  o.renderOrder = order;
+  o.onBeforeRender = () => {
+    if (o.material === skyMat) skyMat.depthTest = true;
+    gl.depthRange(1, 1);
+  };
+  o.onAfterRender = () => {
+    if (o.material === skyMat) skyMat.depthTest = false;
+    gl.depthRange(0, 1);
+  };
+};
+const GROUND_ORDER = 0.5;
+backdrop(sky, 0.6);
 scene.add(sky);
 if (stars) scene.add(stars.points);
 const envScene = new THREE.Scene();
@@ -338,7 +354,7 @@ const shadowState = { x: 1e9, z: 1e9, r: 0, t: -1e9 };
 const shared = { uSeaOrigin: { value: new THREE.Vector2() }, uTime: { value: 0 }, uNight: { value: 0 }, uRange: { value: 160 }, uWLit: { value: new THREE.Color(1, 1, 1) }, ...FS.on ? { uFsSea: { value: 0 } } : {}, ...NC.far ? { uNightFar: { value: 0 }, uNightKk: { value: FAR_NIGHT.k } } : {} };
 const seaMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.012, 0.05, 0.085), roughness: 0.16, metalness: 0 }), sea = new THREE.Mesh(new THREE.CircleGeometry(9e4, 48).rotateX(-Math.PI / 2), seaMat);
 sea.position.y = -0.6;
-sea.renderOrder = -5;
+backdrop(sea, 0.7);
 scene.add(sea);
 seaMat.depthWrite = false;
 const AE = params.has("ae") ? +params.get("ae") : 0.5;
@@ -654,23 +670,33 @@ vec2 gRot(vec2 p, float a){ float c = cos(a), s = sin(a); return vec2(c * p.x - 
   if (wat > .001) {
     vec2 waveP = sd <= -.8 ? P : vec2(vW.x, -vW.z) + uSeaOrigin;
     float openWater = (1. - smoothstep(.05, .45, harbor)) * (1. - smoothstep(.01, .35, pond));
+    // 往四個方向 110 公尺看，離岸距離有沒有跟著變大：外海會、河道和窄港灣不會。不會的地方沒有拍岸浪，水色偏河水的灰綠
+    // 遠景維持原本的水色，也不用多讀這四次
+    float opn = max(smoothstep(70., 90., sd), smoothstep(2500., 5000., dist));
+    if (opn < 1. && openWater > .01) {
+      vec2 at = vec2(0.); float room = 0.;
+      for (int i = 0; i < 4; i++) { vec2 dir = i == 0 ? vec2(1., 0.) : i == 1 ? vec2(-1., 0.) : i == 2 ? vec2(0., 1.) : vec2(0., -1.); at = clamp(vL + dir * 110., vec2(2.), vec2(uSize - 2.)); room = length(at - vL);
+        if (room > 8.) opn = max(opn, smoothstep(.45, .65, ((textureLod(tMask, at / uSize, 0.).b * 255. - 128.) / 127. * uRange - sd) / room)); }
+      openWater *= opn;
+    }
     float waveMix = smoothstep(0., 5., sd) * openWater;
     float seaLight = dot(sat, vec3(.3, .5, .2));
     vec3 seaSat = sat * mix(1., min(1., .20 / max(.001, seaLight)), waveMix);
     float depth = clamp(sd / 150., 0., 1.), calm = mix(.3, 1., smoothstep(4., 140., sd)) * mix(1., .4, harbor);
     vec3 wc = mix(vec3(.035, .17, .19), vec3(.006, .04, .085), pow(depth, .55));
     wc = mix(wc, sat * 2.2, .22);
-    vec2 grad = vec2(0.); float lost = 0.;
+    wc = mix(vec3(.030, .072, .066), wc, mix(.35, 1., opn));
+    vec2 grad = vec2(0.); float lost = 0.; calm *= mix(.45, 1., opn);
     for (int i = 0; i < 6; i++) { float fi = float(i), L = 70. * pow(.42, fi), amp = .055 * L * (i < 2 ? 1. : .75) * calm, ang = fi * 1.9 + .6;
       vec2 q = gRot(waveP, ang) / L + vec2(uTime * (.35 + .22 * fi) * sqrt(9.8 * L) / L * .14, fi * 7.3);
       vec3 n = gN(q); float vis = 1. - smoothstep(.35, 1.1, pxm / L);
       grad += gRot(n.yz, -ang) * (amp / L) * vis; lost += (amp / L) * (1. - vis); }
     gNrm = normalize(vec3(-grad.x, 1., grad.y));
     float foam = 0.;
-    if (sd > -.65 && sd < 3.4 && harbor < .6) {
+    if (sd > -.65 && sd < 3.4 && harbor < .6 && opn > .01) {
       float detail = 1. - smoothstep(.45, 2.4, pxm), froth = .20;
       if (detail > 0.) froth = mix(.20, smoothstep(.56, .9, gN(waveP / 1.6 + vec2(uTime * .25, 0.)).x + .3 * sin(sd * 1.4 - uTime * 1.3)), detail);
-      foam = (1. - smoothstep(0., 3.4, sd)) * froth * smoothstep(-.65, .65, sd) * (1. - smoothstep(.15, .6, harbor));
+      foam = (1. - smoothstep(0., 3.4, sd)) * froth * smoothstep(-.65, .65, sd) * (1. - smoothstep(.15, .6, harbor)) * opn;
     }
     if (sd > 1. && sd < 32. && openWater > .01 && pxm < 3.) {
       float shelf = smoothstep(1., 5., sd) * (1. - smoothstep(12., 32., sd));
@@ -692,6 +718,7 @@ vec2 gRot(vec2 p, float a){ float c = cos(a), s = sin(a); return vec2(c * p.x - 
     if (HS2) shadePatch(sh, HS2, FX2.T.hd);
     aeroGroundPatch(sh);
     shadeRainGround(sh);
+    nearGround(sh);
     if (TW2.tone) toneGround(sh, TW2);
     sh.fragmentShader = fxRep(sh.fragmentShader, "#include <lights_physical_fragment>", "#include <lights_physical_fragment>\n  { float gSpec = 1. - smoothstep(.7, .92, roughnessFactor); material.specularColor *= gSpec; material.specularF90 *= gSpec; }");
     if (FS.on) sh.fragmentShader = fxRep(sh.fragmentShader, "    wc = mix(wc, sat * 2.2, .22);", "    wc = mix(wc, sat * 2.2, .22 * (1. - uFsSea * smoothstep(40., 150., sd)));");
@@ -861,7 +888,7 @@ function portalRails128(rails, groups) {
 
 const trackTy = { value: 0 };
 const whSec = (tr, E, N) => tr.gauge !== 1880 || !RFX.girder ? 0 : N < 2770420 ? 1 : N < 2773400 && E < 305600 ? 2 : 3;
-const trackType = (tr, E, N) => tr.gauge === 1880 ? whSec(tr, E, N) === 3 ? 4 : 2 : /^thsr/.test(tr.system) ? tr.service === "yard" ? 0 : 3 : tr.kind === 1 && /^(mrt|krtc|tymc|sanying|tmrt|ntalrt|ntdlrt)$/.test(tr.system) && tr.service !== "yard" ? 1 : 0;
+const trackType = (tr, E, N) => tr.gauge === 1880 ? whSec(tr, E, N) === 3 ? 4 : 2 : /^thsr/.test(tr.system) ? tr.service === "yard" ? 0 : 3 : tr.kind === 1 && /^(mrt|krtc|tymc|sanying|tmrt|ntalrt|ntdlrt)$/.test(tr.system) && tr.service !== "yard" ? 1 : tr.system === "krtc" && tr.kind === 0 && /輕軌/.test(tr.name) && tr.service !== "yard" ? 5 : 0;
 const railMat = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 });
 railMat.onBeforeCompile = (sh) => {
   sh.uniforms.uTrackTy = trackTy;
@@ -930,6 +957,7 @@ float rN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); re
       .replace("diffuseColor.rgb = rc;", "diffuseColor.rgb = rc * (1.-.91*smoothstep(.0,10.,vBore128));");
   }
   shadeRainRail(sh);
+  nearRail(sh);
 };
 const RHL = createRailHl({ params, DATA, index, TILE_M, scene, origin, shared, jv: SV.tile });
 if (RHL?.band) RHL.band.patch(railMat);
@@ -1040,6 +1068,7 @@ if (t2Near) {
 const NT = parseNt(params);
 const treeLights = (mat) => ntWrapTree(mat, NT, { night: shared.uNight, lampOn: lampMat?.uniforms.uNight, poolD: poolGlow?.uD });
 treeLights(treeMat);
+pineFar(treeMat);
 const forest = canopyOn && t2Near ? createCanopy(scene, t2Near.mesh, t2U, coarse, shared.uTime, treeLights) : null;
 const stationSolid = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.05, roughness: 0.62, side: THREE.DoubleSide }), stationGlass = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.25, roughness: 0.3, side: THREE.DoubleSide });
 const stationSolidLm = stationSolid.clone();
@@ -1394,6 +1423,7 @@ async function loadTile(id, ti, tj, n = 0, retainForNear = true) {
   });
   tm("tile.terrain", () => {
     t.terrain = base.lods.map((l) => addMesh(t.group, geom(l), t.mat));
+    for (const m of t.terrain) m.renderOrder = GROUND_ORDER;
     t.terrainTris = base.lods.map((l) => l.idx.length / 3);
     t.simple = base.simple.n ? addMesh(t.group, farGeom(geom(base.simple)), simpleMat) : null;
     t.simpleLo = base.simpleLo?.n ? addMesh(t.group, farGeom(geom(base.simpleLo)), simpleMat) : null;
@@ -1409,7 +1439,7 @@ async function loadTile(id, ti, tj, n = 0, retainForNear = true) {
     for (const tr of tracks128) {
       if (tr.kind === 2) continue;
       const yd = TW2.yard && !RHL?.band && tr.kind !== 1 && (tr.service === "yard" || tr.service === "siding" || tr.service === "spur"), SEC = yd ? TW2_YARD_SEC : SEC0;
-      const rcol = rc && RHL.band.color(tr), m = tr.p.length / 4, P = (i) => [tr.p[i * 4], tr.p[i * 4 + 1], tr.p[i * 4 + 2], tr.p[i * 4 + 3]], hg = tr.gauge / 2e3 + (yd ? 10 : 0), s0 = Math.floor(tr.p[3] / 600) * 600, ty0 = trackType(tr, t.e0 + tr.p[0], t.n0 + tr.p[1]), tk = ty0 + (ty0 && (tr.service === "crossover" || tr.service === "siding") ? 8 : 0);
+      const rcol = rc && RHL.band.color(tr), m = tr.p.length / 4, P = (i) => [tr.p[i * 4], tr.p[i * 4 + 1], tr.p[i * 4 + 2], tr.p[i * 4 + 3]], hg = tr.gauge / 2e3 + (yd ? 10 : 0), s0 = Math.floor(tr.p[3] / 600) * 600, ty0 = tr.look = trackType(tr, t.e0 + tr.p[0], t.n0 + tr.p[1]), tk = ty0 + (ty0 && (tr.service === "crossover" || tr.service === "siding") ? 8 : 0);
       for (let i = 0; i < m; i++) {
         const p = P(i), a = i > 0 ? P(i - 1) : tr.pre || p, b = i < m - 1 ? P(i + 1) : tr.post || p, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, h128 = i === 0 && tr.first128, l128 = h128 && Math.hypot(...h128), nx = l128 ? -h128[1]/l128 : -(b[1] - a[1]) / l, ny = l128 ? h128[0]/l128 : (b[0] - a[0]) / l;
         // 只收地上正線的道碴坡腳。股道接頭、圖塊夾邊和橋隧不向外取樣，也不動鋼軌與枕木高度。
@@ -1428,7 +1458,7 @@ async function loadTile(id, ti, tj, n = 0, retainForNear = true) {
           }
           if (i > 0) {
             const c = n2 + s * 2, d = c - 6;
-            idx.push(d, d + 1, c + 1, d, c + 1, c);
+            idx.push(d, c + 1, d + 1, d, c, c + 1);
           }
         }
         n2 += 6;
@@ -1747,7 +1777,8 @@ async function loadNear(t, rn = 0) {
   if (n || mtE) tm("near.trees", () => {
     const mesh = treeMesh = new THREE.InstancedMesh(treeLo, treeMat, n + mtE), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color(), lin = (v) => Math.pow(v / 255, 2.2), tone = (v) => v * 3.1 / (1 + v * 2.3);
     const lp = FX3.land && t.tLand !== blackTex ? landPixels(t.tLand) : null;
-    let kept = 0;
+    const pines = new Uint8Array(n + mtE);
+    let kept = 0, pineCount = 0;
     const opn = [[-1, 0], [1, 0], [0, -1], [0, 1]].map(([di, dj]) => index.tiles[tileId(t.ti + di, t.tj + dj)] ? 0 : 1);
     for (let i0 = 0; i0 < n; i0++) {
       const o = i0 * 10, x = T.getUint16(o, true) / 50, y = T.getUint16(o + 2, true) / 50, rad = T.getUint8(o + 4) * 0.02, hh = T.getUint8(o + 5) * 0.05, s = T.getUint8(o + 6) / 256, k = 0.62 + 0.34 * (s * 7.3 % 1);
@@ -1765,13 +1796,17 @@ async function loadNear(t, rn = 0) {
       // 兩道跨格連續的林群尺度與各樹固定差異只在載入時計算。陰影和列車遮擋讀同一組矩陣。
       const phase = 2 * Math.PI / TILE_M, broad = Math.sin((5 * x - 9 * y) * phase);
       const grove = .45 * broad + .55 * Math.sin((17 * x + 11 * y) * phase + broad), seed = Math.sin(1.713 * x + 2.193 * y);
-      const width = rad * (1.02 + .14 * grove + .075 * seed), height = hh * .55 * (.99 + .08 * grove - .095 * seed);
+      // 有官方林相的地方照林相種針葉樹：窄一些、高一些、顏色深一些，跟列車視角同一份資料、同樣的比例。
+      const lot = Math.sin(12.9898 * x + 78.233 * y) * 43758.5453, pine = lot - Math.floor(lot) < islandForest.share(t.ti * TILE_M + x, t.tj * TILE_M + y, 0);
+      if (pine) pines[i] = 1, pineCount++;
+      const width = rad * (1.02 + .14 * grove + .075 * seed) * (pine ? .78 : 1), height = hh * .55 * (.99 + .08 * grove - .095 * seed) * (pine ? 1.32 : 1);
       m4.compose(new THREE.Vector3(x, gridAt(t.h, FINE_N, FINE_STEP, x, y) - 0.2, -y), q, new THREE.Vector3(width, height, width));
       mesh.setMatrixAt(i, m4);
       col.setRGB((tone(lin(T.getUint8(o + 7))) * 0.6 + 0.016) * k, (tone(lin(T.getUint8(o + 8))) * 0.6 + 0.034) * k, (tone(lin(T.getUint8(o + 9))) * 0.6 + 0.01) * k);
       col.r *= 1.06 - .11 * grove + .1 * seed;
       col.g *= 1.06 - .055 * grove;
       col.b *= 1.04 + .08 * grove - .075 * seed;
+      if (pine) col.r *= .66, col.g *= .8, col.b *= .92;
       mesh.setColorAt(i, col);
     }
     mesh.count = kept;
@@ -1784,6 +1819,11 @@ async function loadNear(t, rn = 0) {
       bytes += mtE * (64 + 12);
     }
     bytes += ntAttach(NT, mesh, t, treeLo, treeHi);
+    if (pineCount && mesh.userData.ntG) {
+      mesh.userData.pine = pines;
+      const flag = new THREE.InstancedBufferAttribute(pines, 1);
+      for (const geo of mesh.userData.ntG) geo.setAttribute("aPine", flag);
+    }
   });
   if (tw2Infra) {
     const ix = await tw2Infra;
@@ -1970,6 +2010,7 @@ async function loadFar(id, fi, fj, lv = 1, rn = 0) {
   f.mat = groundMaterial({ tSat: { value: tSat }, tMask: { value: tMask }, tHarbor: { value: blackTex }, tFarm: { value: blackTex }, ...f.nU || {}, ...FX3.land ? { tLand: { value: blackTex }, uLandOn: { value: 0 }, uLandV: { value: landV } } : {}, uSat: { value: L ? new THREE.Vector2(L.satGutterPx * L.satMpp, M + 2 * L.satGutterPx * L.satMpp) : new THREE.Vector2(40, FAR_M + 80) }, uSize: { value: M }, uNoise: { value: noiseOrg(e0, n0) }, uHide: { value: f.hide } });
   f.mesh = tm("far", () => new THREE.Mesh(geom(r.mesh), f.mat));
   f.mesh.receiveShadow = true;
+  f.mesh.renderOrder = GROUND_ORDER;
   f.tris = r.mesh.idx.length / 3;
   f.textures = [tSat, tMask];
   f.bytes = L ? L.blocks[id.slice(3)].bytes : index.far[id].bytes;
@@ -2149,7 +2190,7 @@ function fsSea() {
   mat.depthWrite = false;
   mat.userData.uNoise = uNoise;
   fsSeaMesh = new THREE.Mesh(new THREE.CircleGeometry(1e6, 96).rotateX(-Math.PI / 2), mat);
-  fsSeaMesh.renderOrder = -5;
+  backdrop(fsSeaMesh, 0.7);
   fsSeaMesh.frustumCulled = false;
   fsSeaMesh.visible = false;
   scene.add(fsSeaMesh);

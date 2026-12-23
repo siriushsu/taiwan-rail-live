@@ -8,6 +8,7 @@
 //
 // 兩張畫布不共用深度。建物與樹的遮擋由網站畫布的 drawOccluder 處理。
 import { createFollowRain } from './follow-rain.mjs';
+import { createNear } from './near.mjs';
 import { sampleTrainSun } from '../rail-3d/integration/train-lighting.js';
 import { createRegionalPlaces } from './regional-places.mjs';
 import { createLandscapeXmas } from './xmas-stations.mjs';
@@ -186,7 +187,7 @@ export function attach(map, { opening, tilesBase, hour, date, sunlightOn = () =>
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   }
 
-  let rain, regional, xmas;
+  let rain, regional, xmas, near;
   const els = new Map();
   const params = new URLSearchParams({ fixed: '1', adapt: '0', ...extra });
   const localSun = params.get('twilight') !== '0';
@@ -210,18 +211,19 @@ export function attach(map, { opening, tilesBase, hour, date, sunlightOn = () =>
       rain=createFollowRain(a,weather,adaptive,()=>queueMicrotask(()=>{
         if(active && revealed && extra.auto!=='0')onSlow?.();
       }),()=>{ lastMinute = -1; }); // 雨雲變了：下一格照分鐘換了一樣重跑 setTime，engine 會照當下天空重產環境貼圖
+      if (extra.near !== '0') { near = createNear(a, { coarse: matchMedia('(pointer: coarse)').matches, data: params.get('data'), poses: () => map.railIslandTrainPoses, onChange: () => { drawnMatrix = null; invalidateOpeningFrame(); } }); window.__landNear = () => near.stat; if (tierFixed) setTier(+extra.tier, 'fixed'); }
       // 地景圖磚外的廟、校舍、場館改畫進地景場景（吃得到霧與日夜光），蓋好了就請 engine 重畫一格
       regional = createRegionalPlaces(map, { api: a, groundLL, onChange: () => { drawnMatrix = null; invalidateOpeningFrame(); }, context: () => regionalContext && !regionalLand, buildings3d });
       xmas = createLandscapeXmas(a, { data: params.get('data') });   // 聖誕換裝車站（兌換品）：站前的樹與正面花圈（data＝圖磚網址，樹要避開圖磚裡的建物）
     },
     // 在雨霧調整直射光之後、復原之前，留給另一張畫布上的列車。地景靜止時沿用最後畫出的光。
-    drawWeather: fn => rain.draw(() => {
+    drawWeather: fn => rain.draw(() => (near ? near.draw : f => f())(() => {
       if (sun && mercatorTransform) {
         sampleTrainSun(ground.sun, sun, mercatorTransform.M);
         ground.sun.twilight = sun.userData.twilight || 0;
       }
       return fn();
-    }),
+    })),
   };
 
   // 開頁那一刻的視角先給 engine（它一載入就照這個排圖磚，不會先去載預設的八斗子）
@@ -461,7 +463,7 @@ export function attach(map, { opening, tilesBase, hour, date, sunlightOn = () =>
   // 門檻只看每格時間，不看顯卡型號；?ls.autoMs=<退回> 可改（驗收用）。要降像素比的手動對照用 engine 自己的 ?ls.adapt=1 或 ?ls.pr=。
   // 門檻 11-29 從 33 放寬到 66（A54 這級也用新地景）：A54 量到 38 ms，但它卡的是主執行緒，退回舊地景格數一樣、只換掉畫面。
   const PROBE_GIVEUP_MS = Number(String(extra.autoMs || '66').split(',').pop());
-  const PROBE_TRIES = 2, PROBE_RETRY_MS = 3000;
+  const PROBE_TRIES = 2, PROBE_RETRY_MS = 3000, PACE_GIVE_MS = 33;
   const probe = extra.auto === '1' ? { state: 'wait', quietAt: 0, retryAt: 0, ms: [], t: [], log: [], runs: [], px: new Uint8Array(4) } : null;
   const lastProgramId = () => { let m = -1; for (const p of api.renderer.info.programs || []) if (p.id > m) m = p.id; return m; };   // three 的 program 流水號：前後相減＝這段時間新編了幾個
   let openingProbeGate = null, probeWake = 0;
@@ -491,9 +493,10 @@ export function attach(map, { opening, tilesBase, hour, date, sunlightOn = () =>
     // 判定用的原始數字留一份（probeRecord 讀）：九格各自的毫秒、格與格的間隔（主執行緒忙不忙）、開頁後第幾毫秒、這九格中途新編了幾個 program
     probe.runs.push({ atMs: Math.round(now - activeSince), pr, medianMs: +ms.toFixed(1), giveUpMs: PROBE_GIVEUP_MS, framesMs: probe.ms.map(x => +x.toFixed(1)),
       gapsMs: probe.t.slice(1).map((x, i) => +(x - probe.t[i]).toFixed(1)), newPrograms: lastProgramId() - probe.p0 });
-    if (ms <= PROBE_GIVEUP_MS) probe.state = 'done';
+    if (ms <= PROBE_GIVEUP_MS) { probe.state = 'done'; if (ms > PACE_GIVE_MS && !tierFixed) setTier(Math.max(pace.tier, 1), 'probe ' + ms.toFixed(0)); }
     else if (probe.runs.length < PROBE_TRIES) { probe.state = 'wait'; probe.quietAt = 0; probe.retryAt = now + PROBE_RETRY_MS;   // 第一次超過：等一下再量
       wakeProbeIn(PROBE_RETRY_MS); }
+    else if (!tierFixed && pace.tier < 2) { setTier(2, 'probe ' + ms.toFixed(0)); probe.state = 'wait'; probe.quietAt = 0; probe.retryAt = now; wakeProbeIn(1000); }   // 兩次都超過：先減量再量一次，還是超過才退回舊地景
     else { probe.state = 'slow'; queueMicrotask(() => onSlow?.({ ms, log: probe.log })); }
   }
   // 跟車減負（11-29）：觸控裝置保底量完、留在新地景的，跟車與放空時（網站的 follow()）關地景陰影、像素比降到 1；
@@ -504,10 +507,41 @@ export function attach(map, { opening, tilesBase, hour, date, sunlightOn = () =>
   const liteTier = () => liteMode === 'on' || (liteMode === 'auto' && coarse && probe?.state === 'done');
   function setLite(on) {
     if (on === lite || !api) return;
-    lite = on;
-    if (sun && sunCast) { sun.castShadow = !on; if (!on) api.renderer.shadowMap.needsUpdate = true; }   // 打開時重畫一次陰影（engine 跟車途中排的重畫 three 會留著，這裡是鏡頭沒動過也保證畫）
-    rain?.setRatioCap(on ? 1 : Infinity);
+    lite = on; applyLoad();
+  }
+  // 中間級（地景加強 1223）：原本只有「全開」和「整個退回舊地景」，33～66 ms 的裝置沒有人管。畫面在動而跟不上時一級一級減：
+  // 1＝近景的草、灌木和枕木減半；2＝再少一些、關陰影，觸控裝置像素比壓到 1.125（電腦不降解析度）；3＝近景只留地面和軌道的著色。
+  // 只看畫面在動、圖磚都到齊那段的格距；降了沒有比較快就再試下一級，都沒用（卡在主執行緒）才回到原本那級、這次不再試。?ls.tier=0~3 固定在某一級，驗收用。
+  const TIER_NEAR = [1, .5, .3, 0], TIER_RATIO = coarse ? [Infinity, Infinity, 1.125, 1.125] : [Infinity, Infinity, Infinity, Infinity];
+  const PACE_SLOW_MS = 45, PACE_GOOD_MS = 22, PACE_FRAMES = 40, tierFixed = extra.tier != null;
+  const pace = { tier: 0, last: 0, gaps: [], bad: 0, good: 0, from: 0, back: 0, stop: false, upWait: 6, log: [] };
+  function applyLoad() {
+    const shade = !(lite || pace.tier >= 2);
+    if (sun && sunCast && sun.castShadow !== shade) { sun.castShadow = shade; if (shade) api.renderer.shadowMap.needsUpdate = true; }   // 打開時重畫一次陰影（engine 跟車途中排的重畫 three 會留著，這裡是鏡頭沒動過也保證畫）
+    rain?.setRatioCap(Math.min(lite ? 1 : Infinity, TIER_RATIO[pace.tier]));
+    near?.setLevel(TIER_NEAR[pace.tier]);
     drawnMatrix = null; invalidateOpeningFrame(); map.triggerRepaint();
+  }
+  function setTier(n, why) {
+    n = Math.max(0, Math.min(3, n | 0)); if (n === pace.tier || !api) return;
+    pace.log.push([pace.tier, n, why]); pace.tier = n; pace.gaps.length = 0; pace.bad = pace.good = 0; applyLoad();
+  }
+  // 下一個真的會省到的級：近景沒開時（中、遠距離）1 和 3 等於沒減，跟車減負已經關陰影時 2 只剩近景那一份
+  const nextTier = () => { const n = near?.k > .02; for (let t = pace.tier + 1; t <= 3; t++) if (t === 2 ? n || !lite : n) return t; return 0; };
+  function paceFrame(now, busy) {
+    const gap = now - pace.last; pace.last = now;
+    if (tierFixed || !revealed || busy || document.hidden || gap > 400 || !(map.isMoving() || follow())) { pace.gaps.length = 0; return; }
+    pace.gaps.push(gap); if (pace.gaps.length < PACE_FRAMES) return;
+    const g = pace.gaps.slice().sort((a, b) => a - b), ms = g[PACE_FRAMES >> 1], p90 = g[PACE_FRAMES * .9 | 0]; pace.gaps.length = 0;
+    if (pace.from) {   // 剛降一級：沒有快一成就再試下一級，試完都一樣（卡在主執行緒）就回到原本那級、不再試
+      const was = pace.from, why = was.toFixed(0) + '>' + ms.toFixed(0); pace.from = 0;
+      if (ms > was * .92) { const n = nextTier(); if (n) { setTier(n, 'same ' + why); pace.from = was; } else { pace.stop = true; setTier(pace.back, 'back ' + why); } return; }
+      pace.back = pace.tier;
+    }
+    if (ms > PACE_SLOW_MS) { pace.good = 0; const n = !pace.stop && ++pace.bad >= 2 && nextTier(); if (n) { pace.back = pace.tier; setTier(n, 'slow ' + ms.toFixed(0)); pace.from = ms; } return; }
+    pace.bad = 0;
+    // 手機省電模式鎖 30 格：穩穩停在 33 毫秒也算順。加回去又變慢的話，下一次要等兩倍久
+    if (pace.tier && (ms < PACE_GOOD_MS || (ms < 34.5 && p90 < 37))) { if (++pace.good >= pace.upWait) { pace.upWait *= 2; setTier(pace.tier - 1, 'good ' + ms.toFixed(0)); } } else pace.good = 0;
   }
   const movie = window.RI_HOME_OPENING;
   let needsOpeningFrame = false, retainedMovieFrame = null, movieFrameRequested = false;
@@ -627,6 +661,7 @@ export function attach(map, { opening, tilesBase, hour, date, sunlightOn = () =>
     drawnMatrix = mainMatrix; drawnW = cv.width; drawnH = cv.height;
     const t0 = performance.now(), probing = probe?.state === 'run';
     rain.update(t0, api.night);
+    if (revealed) near?.update(view.e, view.n, view.dist);
     if (movieCoversMap && (!movie.root?.isConnected || movie.done || movie.root.classList.contains('leaving'))) movieCoversMap = false;
     // 地景備妥後在影片後方接手底圖，開始計算靜止時間。揭幕時才量完整畫面的繪製速度。
     // 近景齊備可在底圖後面預熱全尺寸畫面。最後可見的圖磚也到齊才交接畫布。
@@ -688,6 +723,7 @@ export function attach(map, { opening, tilesBase, hour, date, sunlightOn = () =>
     }
     state.frames++;
     const now = performance.now();
+    paceFrame(t0, pendingAfter > 0 || probing);
     if (!holdLateScene && probe && (probing || probe.state === 'wait')) probeFrame(t0, now);
     if (!revealed && !keepBasemap && (!finishPrime || fullVisibleScene) && (fullVisibleScene || (pendingAfter === 0 && [...api.tiles.values()].some(t => t.state === 'ready')) || tilesSettled(now) || now - activeSince > REVEAL_MAX_MS)) {
       revealed = true;
@@ -1268,6 +1304,7 @@ void main(){
     get probe() { return probe; },     // 保底開頁量測的狀態（沒開是 null）
     get probeRecord() { return probe ? JSON.parse(JSON.stringify({ state: probe.state, runs: probe.runs })) : null; },   // 同上的唯讀副本：每一趟的逐格數字（實機查隨機退回用）
     get lite() { return lite; },       // 跟車減負這一格有沒有套
+    get tier() { return { tier: pace.tier, log: pace.log.slice() }; }, setTier: n => setTier(n, 'manual'),   // 裝置分級（驗收用）
     setLite(mode) { liteMode = ['on', 'off'].includes(mode) ? mode : 'auto'; map.triggerRepaint(); }, // 前後對照與閘門用
     get fade() { return fade; },
     setFade(level) { fade = level in FADE ? FADE[level] : FADE[FADE_DEFAULT]; applyFade(); map.triggerRepaint(); }, // 前後對照與閘門用：'conservative'／'aggressive'／'off'

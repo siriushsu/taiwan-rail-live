@@ -234,6 +234,8 @@ export async function makeStation(T, trip, data, base, quick) {
   const wellW = min(2.12, max(0.72, w - 2.68)), back = (w + wellW) / 2, front = back - wellW;
   const wellL = min(6.4, cap * 0.28);
   const wells = signs.map((j) => ({ s: j * cap * 0.57, dir: j, length: wellL, auto: j === 1 }));
+  // 樓梯口佔掉月台裡側：告訴人物那支，經過時靠外側走
+  (trip.well135 ??= [])[+!!data.s] = { front, spans: wells.map((q) => [data.s + q.s - q.length / 2, data.s + q.s + q.length / 2]) };
   const lift = -cap * 0.245;
   const free = (s, r) => abs(s - lift) > 1.24 + r && wells.every((q) => abs(s - q.s) > q.length / 2 + 0.16 + r);
   const LOW92 = low && new URLSearchParams(location.search).get("st2") !== "0";
@@ -595,7 +597,7 @@ export async function makeStation(T, trip, data, base, quick) {
       const s = stand.filter((x2) => !used.has(x2) && abs(x2) < cap - 1.4 && free(x2, 0.5) && columns.every((c) => abs(c - x2) > 0.9)).sort((a, b) => abs(a - target) - abs(b - target))[0];
       if (s == null || abs(s - target) > 6) continue;
       used.add(s);
-      const i = waiting.length, x = min(1.18 + i % 3 * 0.182, mid - 0.62);
+      const i = waiting.length, x = min(1.12 + i % 3 * 0.07, mid - 0.62);
       if (x < 0.76) continue;
       const anchor = kit.point([x, 0.022, s]);
       const actor = elevatedCast(T, i, low, spec.code ?? (trip.i + Number(!!data.s)));
@@ -606,6 +608,7 @@ export async function makeStation(T, trip, data, base, quick) {
       waiting.push([x, s]);
     }
   }
+  root.userData.wait135 = waiting.map(([x, s]) => [data.s + s, d + x]);
   const { move, release } = kit.finish();
   const info = {
     waiting,

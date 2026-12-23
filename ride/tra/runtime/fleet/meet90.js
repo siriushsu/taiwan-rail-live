@@ -182,7 +182,7 @@ export async function prepare(routeId,i){
  return pick
 }
 export async function mount90(scene,trip,old){
- if(q.get('meet90')!=='1')return old
+ if(q.get('meet90')!=='1'&&!globalThis.trip23?.feed?.run().over)return old
  // 台鐵由地圖餵行車資料時，鄰車照地圖畫，不讀班表。
  if(globalThis.trip23?.feed)return (await import('./meet-map.mjs')).mount(scene,trip,old,{names:NAMES,hudLine,fitHud,manifest:()=>manifestP??=json('models/manifest.json')})
  const pick=state.pick&&state.pick.seg&&state.routeId===trip.id&&state.i===trip.i?state.pick:(state.routeId=trip.id,state.i=trip.i,await prepare(trip.id,trip.i))

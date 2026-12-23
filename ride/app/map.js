@@ -242,6 +242,7 @@ var M = { raw: null, getZoom: () => 0, getCenter: () => ({ lat: RailRide.self.la
 var apiUrl = path => path;
 var mplCurrentSrc = () => state.music.title, mplTrackName = title => title;
 var isPlayTrain = () => false, loadRiding = () => false, liveActive = () => false, metroLiveOn = () => false;
+var musicSceneOpened = () => {}, musicSceneClosed = () => {};   // 雪橇換聖誕歌是主頁播放器的事，App 的配樂由 App 放
 var updateBlockHolds = () => {}, restartRideBlocks = () => {}, alignLiveClock = () => {}, syncTimeUI = () => {}, armTick = () => {};
 function tick() {}
 function setSimSec(sec) { state.simSec = sec; }

@@ -2,7 +2,7 @@
 // AI 營運整理（scripts/rail_ai_status.mjs）的離線驗收：真 SQL（d1_local＋schema/*.sql）、假官網、假 Claude 串流。
 // 不連網、不花錢。用法：node scripts/verify_rail_ai_status.mjs
 import { openTestDb } from './d1_local.mjs';
-import { railAiDetect, railAiSummarize, railAiScheduled, railAiStatus, RAIL_AI_SOURCES } from './rail_ai_status.mjs';
+import { railAiDetect, railAiSummarize, railAiScheduled, railAiStatus, traBlockItems, RAIL_AI_SOURCES } from './rail_ai_status.mjs';
 import manual from '../data/rail_weather_bulletin.json' with { type: 'json' };
 
 let fails = 0;
@@ -20,11 +20,21 @@ const world = {
     'afr-list': ['<a href="/AllNews/0001">林鐵徵才公告</a>'],
     'thsr-home': ['<a href="/ArticleContent/00000000-0000-0000-0000-000000000001">高鐵會員活動</a>'],
   },
+  block: {}, // 台鐵官網路線運行狀態：線名 → [[發布時刻, 區間, 說明, 預計恢復], …]，沒列到的線全線正常
   ntm: { status: '全線正常營運', marquee: '環狀線正常' },
   articles: { [traUrl('aa01')]: '<p>中秋連假加開 3 列自強號</p>' },
   claude: null, claudeCalls: [],
 };
 const listHtml = id => `<html><body><ul>${world.lists[id].join('')}</ul></body></html>`;
+// 結構照 2026-12-23 平溪線事故當天的官網原始碼
+const blockHtml = () => `<div class="operation-list"><dl><dt>列車通行狀態：</dt>
+  <dd class="icon-fa fullcircle" style="color: #009900"></dd><label>恢復正常 (Resume)</label>
+  <dd class="icon-fa fullcircle" style="color: #FFCC00"></dd><label>列車延誤 (Delay)</label></dl>
+  ${['西部幹線', '西部幹線 (海線)', '東部幹線', '南迴線', '成追線', '平溪線'].map(l => `<dl class="now_status">
+    <dt>${l}</dt><dd class="icon-fa circle-o" style="color: #5bb900" ></dd><label>${world.block[l] ? '部份受阻' : '全線正常運行'}</label></dl>
+    <table class="itinerary-controls tdbg"><CAPTION class="sr-only">通阻列表</CAPTION>${(world.block[l] || []).map(([at, sec, desc, until]) => `
+    <tr><td width="13%">${at}</td><td width="15%"><!--起迄站相同時顯示xx站；不同時顯示 xx - xx -->
+      <span class="icon-fa fullcircle" style="color: #FFCC00"\n></span><label>${sec}</label></td><td  width="53%">${desc}</td><td  width="19%">${until}</td></tr>`).join('')}</table>`).join('')}</div>`;
 const ntmHtml = () => `<html><body><div>營運狀況 ${world.ntm.status} 公司簡介</div><div id="home-marquee"><div>${world.ntm.marquee}</div></div></body></html>`;
 
 function sse(events, { crlf = false, chunk = 7 } = {}) {
@@ -62,6 +72,7 @@ async function fakeFetch(url, init = {}) {
   }
   const src = RAIL_AI_SOURCES.find(s => s.url === url);
   if (src && src.id === 'ntmetro-home') return new Response(ntmHtml());
+  if (src && src.id === 'tra-block') return new Response(world.blockDown ? '<html>維護中</html>' : blockHtml());
   if (src) return new Response(listHtml(src.id));
   if (url in world.articles) return new Response(world.articles[url]);
   return new Response('not found', { status: 404 });
@@ -183,15 +194,16 @@ check('到當月上限就不整理', /monthly cap/.test(s.skipped || ''), JSON.s
 s = await railAiSummarize({ DELAY_DB }, { now: later + 12 * 60e3, fetch: fakeFetch });
 check('沒有金鑰就不整理', s.skipped === 'no key');
 
-// 13. cron 入口只在每 3 分鐘那一分鐘跑
+// 13. cron 入口：不是 3 的倍數分鐘只看台鐵官網路線運行狀態
 const offMinute = Math.floor(later / 60e3) * 60e3 + 60e3 * (Math.floor(later / 60e3) % 3 === 0 ? 1 : 0);
-const r = await railAiScheduled({ scheduledTime: offMinute }, env, { fetch: fakeFetch });
-check('不是 3 的倍數分鐘就不跑', r.skipped === 'not this minute');
+const asked = [];
+const r = await railAiScheduled({ scheduledTime: offMinute }, env, { fetch: (url, init) => { asked.push(String(url)); return fakeFetch(url, init); }, loadAlerts: async () => { asked.push('tdx'); return null; } });
+check('不是 3 的倍數分鐘：只看台鐵官網路線運行狀態，不掃其他官網、不讀 TDX', r.detect.length === 1 && asked.join() === RAIL_AI_SOURCES.find(s => s.id === 'tra-block').url, asked.join());
 
 // 14. 官網抓不到：記錯誤，不當成公告消失
 const brokenFetch = (url, init) => String(url).includes('trc.com.tw') ? Promise.reject(new Error('ETIMEDOUT')) : fakeFetch(url, init);
 d = await railAiDetect(env, { now: later + 15 * 60e3, fetch: brokenFetch });
-check('官網抓不到只記錯誤、不產生消失事件', d.errors.length === 1 && d.dirty.length === 0, JSON.stringify(d));
+check('官網抓不到只記錯誤、不產生消失事件', d.errors.length === 2 && d.dirty.length === 0, JSON.stringify(d));
 
 // 15. TDX 公告：有傳進來才比；自己寫的彙整與例行正常不算
 const alerts = { tra: [{ bulletin: true, sysLabel: '軌島', title: '彙整' }, { status: 1, title: '全線營運正常' }],
@@ -249,23 +261,23 @@ const savedTra = [...world.lists['tra-list']];
   const loadAlerts = async () => { loads++; return alertsNow; };
   world.claudeCalls.length = 0;
   world.claude = body => body.messages[0].content.includes('系統：klrt') ? reply(...klrt) : reply('正常', '正常');
-  const tick = (min, hazardActive) => railAiScheduled({ scheduledTime: TB + min * 60e3 }, f.env, { hazardActive, loadAlerts, fetch: fakeFetch });
-  await tick(0, true);
+  const tick = min => railAiScheduled({ scheduledTime: TB + min * 60e3 }, f.env, { loadAlerts, fetch: fakeFetch });
+  await tick(0);
   const latest = () => JSON.parse(f.db.prepare('SELECT systems FROM rail_ai_revisions ORDER BY id DESC LIMIT 1').get().systems);
-  check('示警期間讀 TDX：輕軌停駛排整理並寫成停駛、例行正常的高捷不整理', loads === 1 && latest().klrt?.status === '輕軌停駛' && !latest().krtc);
+  check('讀 TDX（不必等災害示警）：輕軌停駛排整理並寫成停駛、例行正常的高捷不整理', loads === 1 && latest().klrt?.status === '輕軌停駛' && !latest().krtc);
   const calls = world.claudeCalls.length;
-  await tick(3, false);
-  check('示警結束、輕軌還沒恢復：照樣讀 TDX，沒變化不叫模型', loads === 2 && world.claudeCalls.length === calls);
+  await tick(3);
+  check('輕軌還沒恢復：下一輪照讀 TDX，沒變化不叫模型', loads === 2 && world.claudeCalls.length === calls);
   alertsNow = { tra: [], thsr: [], metro: [normal('高雄輕軌'), normal('高雄捷運')] }; klrt = ['恢復正常', '正常'];
-  await tick(6, false);
+  await tick(6);
   const p = world.claudeCalls.at(-1).body.messages[0].content;
   check('輕軌恢復：停駛那筆消失、例行正常出現 → 整理，提示裡有 TDX 的正常營運', loads === 3 && p.includes('系統：klrt') && p.includes('[1] 正常營運') && p.includes('消失') && latest().klrt.status === '恢復正常');
   check('提示允許把營運單位標示的正常營運當作依據', p.length > 0 && world.claudeCalls.at(-1).body.system.includes('可以當作目前正常營運的依據'));
-  await tick(9, false);
-  check('TDX 系統都恢復正常後，沒有示警就不再讀 TDX', loads === 3);
+  await tick(9);
+  check('TDX 系統都恢復正常後照樣每 3 分鐘讀，沒變化不叫模型', loads === 4 && world.claudeCalls.length === calls + 1, `${loads} ${world.claudeCalls.length - calls}`);
   const before = f.db.prepare(`SELECT COUNT(*) n FROM rail_ai_events WHERE system IN ('tra','klrt') AND type IN ('new','removed')`).get().n;
   alertsNow = { tra: null, thsr: [], metro: [normal('高雄捷運')] };
-  await tick(12, true);
+  await tick(12);
   check('台鐵端點失敗、輕軌那家查不到：不算公告消失、不排整理', f.db.prepare(`SELECT COUNT(*) n FROM rail_ai_events WHERE system IN ('tra','klrt') AND type IN ('new','removed')`).get().n === before
     && f.db.prepare(`SELECT COUNT(*) n FROM rail_ai_kv WHERE k LIKE 'pending:%'`).get().n === 0);
 }
@@ -395,6 +407,56 @@ world.lists['tra-list'] = savedTra;
   const r3 = await railAiStatus(new Request('https://railisland.tw/api/rail-status'), { DELAY_DB: old.DELAY_DB }, T0 + 60e3);
   const j3 = await r3.json();
   check('P4 舊 revision（沒有新欄位）仍可讀、impacts 原樣', r3.status === 200 && j3.systems[0].impacts[0].scope === '基隆=彰化' && j3.systems[0].impacts[0].line === undefined);
+}
+
+// 24. 台鐵官網路線運行狀態：每分鐘看；TDX 是同一份、出現和解除都晚，不能讓同一件事報兩次
+{
+  const f = fresh(), P = '平溪線', AT = '2026/10/25 09:03';
+  const DOWN = [AT, '十分-菁桐', '4715次運轉中斷事故,菁桐=十分間路線不通', '預計2026/10/25 11:00恢復'];
+  const tdxDown = { status: 2, title: '平溪線(菁桐=十分間)運轉中斷事故', desc: '十分 <--> 菁桐 : 4715次運轉中斷事故,菁桐=十分間路線不通\n', lines: [P], start: '2026-10-25T09:03:50+08:00' };
+  const tdxOk = { status: 1, title: '全線營運正常', desc: '' };
+  let traNow = [tdxOk];
+  const tick = min => railAiScheduled({ scheduledTime: TB + min * 60e3 }, f.env, { loadAlerts: async () => ({ tra: traNow, thsr: [], metro: [] }), fetch: fakeFetch });
+  const events = src => f.db.prepare(`SELECT type, item_key, relevant FROM rail_ai_events WHERE source = ? AND type != 'baseline' ORDER BY id`).all(src);
+  const calls = () => world.claudeCalls.filter(c => c.body.messages[0].content.includes('系統：tra')).length;
+  world.block = {}; world.claudeCalls.length = 0;
+  world.claude = body => body.messages[0].content.includes('路線不通') ? reply('平溪線不通', '停駛') : reply('全線正常', '正常');
+  await tick(0); await tick(3); // 記基準（列表上既有的公告會整理一次）
+  const c0 = calls();
+  check('官網全線正常：不排整理', !events('tra-block').length);
+  world.block = { [P]: [DOWN] };
+  await tick(4);
+  const p = world.claudeCalls.at(-1).body.messages[0].content;
+  check('官網出現通阻：下一分鐘就整理（不等 3 分鐘那一輪），說明、發布時刻、預計恢復都給模型', calls() === c0 + 1 && p.includes('路線不通') && p.includes(AT) && p.includes('預計2026/10/25 11:00恢復') && p.includes('列車延誤'));
+  check('官網已經寫不通、TDX 還是「全線營運正常」：不把 TDX 那份給模型', !p.includes('全線營運正常') && !p.includes('<tdx>'));
+  traNow = [tdxDown]; await tick(6);
+  check('TDX 晚幾分鐘才出現同一則：不算新消息、不再整理', calls() === c0 + 1 && !events('tdx-tra').some(e => e.relevant), JSON.stringify(events('tdx-tra')));
+  world.block = { [P]: [[...DOWN.slice(0, 3), '預計2026/10/25 12:00恢復']] };
+  await tick(7);
+  check('同一則改了預計恢復時間：整理頁跟著更新', calls() === c0 + 2);
+  world.block = { [P]: [[...DOWN.slice(0, 3), '預計2026/10/25 12:30恢復']] };
+  await tick(8); await tick(9);
+  const held = calls();
+  await tick(10);
+  check('改得再勤，同一個系統也至少隔 3 分鐘才整理一次，之後補上', held === c0 + 2 && calls() === c0 + 3, `${held - c0} ${calls() - c0}`);
+  world.block = {}; await tick(13);
+  const recovered = calls();
+  await tick(15); await tick(18);
+  check('官網解除：整理一次；TDX 還掛著舊的那則，不會又報一次', recovered === c0 + 4 && calls() === recovered, `${recovered - c0} ${calls() - c0}`);
+  traNow = [tdxOk]; await tick(21);
+  check('TDX 晚解除：不再整理', calls() === recovered);
+  traNow = [{ ...tdxDown, title: '號誌故障', desc: '大肚 <--> 追分 : 受號誌故障影響，列車延誤' }]; await tick(24);
+  check('官網沒列、只有 TDX 有的區間：照樣整理', calls() === recovered + 1 && world.claudeCalls.at(-1).body.messages[0].content.includes('大肚 <--> 追分'));
+  traNow = [tdxOk]; await tick(27);
+  const n1 = calls(), bad0 = events('tra-block').length;
+  world.blockDown = true;
+  await tick(28);
+  check('官網改版或維護、解析不到：記錯誤，不當成解除', events('tra-block').length === bad0 && calls() === n1 && f.db.prepare(`SELECT COUNT(*) n FROM rail_ai_events WHERE type = 'error' AND value LIKE 'tra-block%'`).get().n === 1);
+  traNow = [tdxDown]; await tick(45);
+  check('官網超過 15 分鐘讀不到：改回看 TDX', calls() === n1 + 1 && world.claudeCalls.at(-1).body.messages[0].content.includes('<tdx>'), String(calls() - n1));
+  world.blockDown = false;
+  let threw = ''; try { traBlockItems('<dl class="now_status"><dt>西部幹線</dt></dl>'); } catch (e) { threw = e.message; }
+  check('解析：路線數不對就報版面改了，不回空的', /版面/.test(threw), threw);
 }
 
 console.log(fails ? `\n${fails} 項失敗` : '\n全部通過');

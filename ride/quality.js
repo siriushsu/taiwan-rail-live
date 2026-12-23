@@ -1,5 +1,5 @@
 // 列車視角的畫質分四級。電腦從精細開始，手機和平板從標準開始。
-// 開車後量實際速度，跟不上就降一級並記在這台裝置。手動選過就照手動的。
+// 開車後量實際速度，跟不上就降級並記在這台裝置。手動選過就照手動的。
 (() => {
   'use strict';
   // pixels、ratio：畫布上限。fps：每秒最多幾格。leaf：遠處樹葉的省略門檻，越大省略越多。
@@ -22,8 +22,13 @@
   let chosen = known(load(KEY)), result = null, now = 'standard', view = null, panel = null;
   try { result = JSON.parse(load(AUTO)); } catch {}
 
-  // 量到的結果七天後重新量，避免一次過熱就一直停在低畫質。
-  const measured = () => result && Date.now() < result.until ? known(result.level) : '';
+  // 跑不動時降到哪一級。順暢畫一格的時間跟標準差不多，手機要直接到輕量才會變快。
+  const lower = level => level === 'standard' && !matchMedia('(pointer:fine)').matches ? 'light' : order[order.indexOf(level) + 1];
+  // 量到的結果七天後重新量，避免一次過熱就一直停在低畫質。舊版在手機上記的順暢也換成輕量。
+  function measured() {
+    const level = result && Date.now() < result.until ? known(result.level) : '';
+    return level === 'smooth' ? lower('standard') : level;
+  }
   function remember(level, days = 7) {
     result = level && {level, until:Date.now() + days * 864e5};
     save(AUTO, result && JSON.stringify(result));
@@ -87,7 +92,7 @@
         const ms = cost.sort((a,b) => a - b)[4];
         cost = null;
         if (slow) {
-          if (ms > budget) { remember(order[order.indexOf(now) + 1]); update(); quiet = ts + 3000; }
+          if (ms > budget) { remember(lower(now)); update(); quiet = ts + 3000; }
           else quiet = ts + 30000;
         } else if (ms > 8) remember(now);
         else if (++quick === 3) remember('fine');

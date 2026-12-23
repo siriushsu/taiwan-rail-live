@@ -7,7 +7,7 @@ function random(seed) {
 
 // 六種枝梢和一種遠景整冠。小葉沿分枝長出，內層陰暗，梢端透光。
 // 留一格白色給實體枝幹，整組林木共用同一張含 mipmap 的圖。
-function sprays() {
+export function sprays() {
   const canvas=document.createElement('canvas');
   canvas.width=1024;canvas.height=512;
   const c=canvas.getContext('2d'), rnd=random(883);
@@ -50,7 +50,8 @@ function sprays() {
 
 // 單位沿用地景圖磚的冠幅半徑與樹高比例。分岔點和枝梢都在樹的局部座標，
 // 同一棵樹跨鏡位仍有相同的樹形、朝向和枝序，僅縮減葉簇、側枝數。
-function treeShape(variant,lod) {
+// pine：針葉樹，單一直幹，枝條一層層往外下垂，越往樹梢越短。
+export function treeShape(variant,lod,pine=false) {
   const rnd=random(721+variant*333), pos=[], normal=[], rgb=[], uv=[], wind=[], idx=[];
   function vertex(p,n,r,g,b,u,v,w) {
     pos.push(p.x,p.y,p.z); normal.push(n.x,n.y,n.z); rgb.push(r,g,b);uv.push(u,v);wind.push(w);
@@ -78,6 +79,33 @@ function treeShape(variant,lod) {
       vertex(q,n,l*(1+.07*y),l,l*.96,(tile%4+.5+.5*x)/4,1-((tile>>2)+.5-.5*y)/2,y>0?1:.14);
     }
     idx.push(offset,offset+1,offset+2,offset+1,offset+3,offset+2);
+  }
+  // 一片下垂的枝條：上緣貼著樹幹，枝梢朝外朝下。圖集裡枝條的根部在下緣，所以貼圖上下顛倒。
+  function bough(y,a,r,drop,w,tile,lum) {
+    const dx=Math.cos(a), dz=Math.sin(a), offset=wind.length;
+    for(const v of [1,-1]) for(const x of [-1,1]){
+      const out=v>0?.04:r, half=v>0?w*.62:w;
+      const n=new V(dx-dz*x*.5,.62,dz+dx*x*.5).normalize(), l=lum*(v>0?.86:1.3);
+      vertex(new V(dx*out-dz*half*x,y-(v>0?0:drop),dz*out+dx*half*x),n,l*.86,l*.97,l*.98,(tile%4+.5+.5*x)/4,1-((tile>>2)+.5+.5*v)/2,v>0?.06:.7);
+    }
+    idx.push(offset,offset+2,offset+1,offset+1,offset+2,offset+3);
+  }
+  if(pine) {
+    const n=[42,22,8][lod], top=1.56+.1*rnd(), low=.02+.12*rnd(), base=rnd()*TAU, wide=1.02+.14*rnd();
+    stem(new V(0,-.17,0),new V(0,low+.5,0),.082,.05,[7,4,3][lod]);
+    if(lod<2) stem(new V(0,low+.5,0),new V(0,top-.03,0),.05,.008,[5,3][lod]);
+    for(let j=0;j<n;j++){
+      const f=(j+.5*rnd())/n, r=wide*(.14+.86*Math.pow(1-f,.86))*(.84+.26*rnd());
+      const w=r*[.6,.76,.96][lod]+.06, drop=[.36,.42,.56][lod]*(.62+.38*(1-f))*(.88+.24*rnd());
+      bough(Math.min(top,low+drop*.8+(top-low-drop*.8)*(f+.5/n)),base+j*2.4+.3*rnd(),r,drop,w,Math.floor(6*rnd()),.78+.34*f+.22*rnd());
+    }
+    // 樹梢收成尖的，不留一個平頂。
+    for(let j=0;j<(lod<2?3:2);j++) bough(top+.07,base+j*TAU/(lod<2?3:2),.13,.3,.12,j,1.12);
+    const geo=new T.BufferGeometry();
+    for(const [key,data,stride] of [['position',pos,3],['normal',normal,3],['color',rgb,3],['uv',uv,2],['leafFlex',wind,1]])
+      geo.setAttribute(key,new T.Float32BufferAttribute(data,stride));
+    geo.setIndex(idx);
+    return geo;
   }
   const bend=.08+.17*rnd(), breadth=.92+.12*rnd(), base=rnd()*TAU, height=1.44+.21*rnd();
   const axis=y=>new V(y*bend+.039*Math.sin(y*7),y,.075*Math.sin(y*4));
@@ -180,6 +208,18 @@ ${bend}
   return { mat, depth };
 }
 
+// 遠樹用同一顆多面體。aPine 是 1 的那幾棵收成圓錐；沒有這個屬性的圖磚讀到 0，維持原樣。
+export function pineFar(mat) {
+  const before = mat.onBeforeCompile, key = mat.customProgramCacheKey();
+  mat.onBeforeCompile = function(sh, r) {
+    before.call(this, sh, r);
+    sh.vertexShader = 'attribute float aPine;\n' + sh.vertexShader.replace('#include <project_vertex>', `
+  if(aPine > .5) transformed.xz *= mix(1.16, .1, clamp((position.y - .12) / 1.4, 0., 1.));
+#include <project_vertex>`);
+  };
+  mat.customProgramCacheKey = () => key + '-pine';
+}
+
 // 由原有的空間索引決定近樹名單、藏起被替換的遠樹，保留圖磚的日夜色彩。
 // 只在近景確實有樹時建立共用葉片圖集，移動時重用固定容量的實例緩衝。
 export function createCanopy(scene, source, range, coarse, time, addNight) {
@@ -187,18 +227,21 @@ export function createCanopy(scene, source, range, coarse, time, addNight) {
   const stats = { trees: 0, cap, triangles: 0, draws: 0, radius: 0, updates: 0 };
   const far = coarse ? 3 : 6, midRadius2 = coarse ? 138 ** 2 : 235 ** 2;
   let version = -1, material, depth;
+  const pines = source.userData.pine;
   source.visible = false;
-  function prepare() {
-    ({ mat: material, depth } = branchMaterial(sprays(), time));
-    addNight(material);
+  function prepare(pine) {
+    if (!material) {
+      ({ mat: material, depth } = branchMaterial(sprays(), time));
+      addNight(material);
+    }
     for (let i = 0; i < far + 2; i++) {
-      const geo = treeShape(i % 3, i >= far ? 2 : coarse || i >= 3 ? 1 : 0);
+      const geo = treeShape(i % 3, i >= far ? 2 : coarse || i >= 3 ? 1 : 0, pine);
       const nt = new T.InstancedBufferAttribute(new Int8Array(cap * 4), 4, true);
       geo.setAttribute('aNT', nt.setUsage(T.DynamicDrawUsage));
       const mesh = new T.InstancedMesh(geo, material, cap);
       mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(T.DynamicDrawUsage);
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-      mesh.name = 'canopy-' + i;
+      mesh.name = (pine ? 'canopy-pine-' : 'canopy-') + i;
       mesh.customDepthMaterial = depth;
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.frustumCulled = false;
@@ -210,7 +253,9 @@ export function createCanopy(scene, source, range, coarse, time, addNight) {
   function update() {
     if (version === source.instanceMatrix.version && stats.trees === source.count) return;
     version = source.instanceMatrix.version;
-    if (source.count && !material) prepare();
+    if (source.count && !material) prepare(false);
+    // 針葉樹那組接在闊葉後面，畫面上第一次出現針葉樹才建立。
+    if (groups.length === far + 2 && pines.subarray(0, source.count).includes(1)) prepare(true);
     for (const m of groups) m.count = 0;
     const A = source.instanceMatrix.array, C = source.instanceColor.array;
     const { aT2O, aNT } = source.geometry.attributes, O = aT2O.array;
@@ -225,7 +270,7 @@ export function createCanopy(scene, source, range, coarse, time, addNight) {
       const seed = (Math.imul(Math.round(A[k+12]*50), 173) + Math.round(-A[k+14]*50)) >>> 0;
       const d2 = (x-c.x)**2 + (y-c.y)**2 + (z-c.z)**2;
       const batch = d2 > midRadius2 ? far + seed % 2 : seed % 3 + (!coarse && d2 > 95**2 ? 3 : 0);
-      const m = groups[batch], idx = m.count++, n = idx * 16;
+      const m = groups[pines[j] ? batch + far + 2 : batch], idx = m.count++, n = idx * 16;
       const B = m.instanceMatrix.array;
       for (let p = 0; p < 16; p++) B[n+p] = A[k+p];
       B[n+12] = x; B[n+13] = y; B[n+14] = z;

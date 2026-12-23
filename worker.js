@@ -13852,7 +13852,7 @@ export default {
       // 災害來源/公告不能延遲或改變北捷帳本 cron 的成功/失敗契約；scheduled runtime 一定提供 waitUntil。
       // 本機直接呼叫 default.scheduled 若沒帶 ctx，catch 已吞住 rejection，帳本仍照原路徑完成。
       if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(hazardTask);
-      // AI 營運整理（scripts/rail_ai_status.mjs）：每 3 分鐘掃官方公告，有營運相關變化才呼叫 Claude。
+      // AI 營運整理（scripts/rail_ai_status.mjs）：每分鐘看台鐵官網路線運行狀態、每 3 分鐘掃其他官方公告，有營運相關變化才呼叫 Claude。
       // 等災害監看跑完才起跑：NCDR 有生效示警時三個通阻端點的記憶體快取剛被它叫醒，這時讀 TDX 公告不多打上游
       // （端點成本按次數計點）；什麼時候真的讀由 railAiScheduled 決定，只在每 3 分鐘那一輪。
       // 自帶 .catch ⇒ 不可能改變 scheduled 的成功/失敗契約(同 hazardTask)。
@@ -13864,7 +13864,7 @@ export default {
         }
         return alerts;
       };
-      const railAiTask = hazardTask.then(h => railAiScheduled(event, env, { hazardActive: !!(h && h.announcements), loadAlerts })).catch(e => {
+      const railAiTask = hazardTask.then(() => railAiScheduled(event, env, { loadAlerts })).catch(e => {
         console.error('[cron rail-ai] 失敗:', (e && e.stack) || String(e));
         return { error: String((e && e.message) || e) };
       });
@@ -13874,7 +13874,7 @@ export default {
       // (429 TooManyProviderTokenUpdates),沒必要為此多產生一把。先暖一次,兩邊之後都是快取命中。
       // 失敗吞掉:金鑰壞掉時兩條迴圈各自會再拋一次並記錄,這裡不是報錯的地方。
       if (env.APNS_KEY_P8) { try { await laJwt(env); } catch (e) {} }
-      // AI 營運整理的推播（scripts/rail_push.mjs）：核可過的推播每分鐘送一批；整理出新的一版就寫草稿、跑 AI 檢查，通過的直接核可、其餘送核可請求。
+      // AI 營運整理的推播（scripts/rail_push.mjs）：核可過的推播一輪連續送很多批；整理出新的一版就寫草稿、跑 AI 檢查，通過的直接核可、其餘送核可請求。
       // 不等 railAiTask：整理一輪要幾分鐘，核可後的發送不能被它拖住（新的一版下一分鐘就會被看到）。
       // 放在 JWT 預熱之後（理由同上）。自帶 .catch ⇒ 不可能改變 scheduled 的成功/失敗契約。
       const railPushTask = railPushScheduled(event, env).catch(e => {

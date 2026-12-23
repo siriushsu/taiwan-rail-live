@@ -454,6 +454,48 @@
       g.fillStyle = c; g.beginPath(); g.moveTo(348, 64); g.lineTo(378, 79); g.lineTo(348, 94); g.fill();
     });
   };
+  // DR1000 與 C381 的路線圖照車款畫死，一款只有一條線。同款車跑別條線時，重畫成那條線自己的站。
+  // 座標照原圖的 1728×288，四周各多畫 8，蓋掉原圖向外延伸的邊。
+  const strip = (m, draw) => plate(m, 4, 4, 872, 152, g => { g.scale(.5, .5); g.translate(8, 8); g.fillStyle = "#fffef9"; g.fillRect(-8, -8, 1744, 304); draw(g); });
+  const route = key => Array.isArray(window.catalog) && window.catalog.find(l => l.id === key + "-a");
+  const rail = (g, x0, x1, y, w, r, n, color) => {
+    g.fillStyle = color; g.fillRect(x0, y - w / 2, x1 - x0, w);
+    for (let i = 0; i < n; i++) for (const [q, c] of [[r, color], [r * .58, "#fff"]]) { g.fillStyle = c; g.beginPath(); g.arc(x0 + (x1 - x0) * i / (n - 1), y, q, 0, 7); g.fill(); }
+  };
+  // 一整排字用同一個大小：最寬的那個放得下為準。
+  const fit = (g, L, size, max, weight) => { g.font = `${weight} ${size}px ${FONT}`; return Math.min(size, size * max / Math.max(...L.map(t => g.measureText(t).width))); };
+  const BRANCH = { "tra-jiji": "Jiji", "tra-shenao": "Shen’ao", "tra-neiwan": "Neiwan", "tra-pingxi": "" };
+  const LATIN = { 二水: "Ershui", 源泉: "Yuanquan", 濁水: "Zhuoshui", 龍泉: "Longquan", 集集: "Jiji", 水里: "Shuili", 車埕: "Checheng", 瑞芳: "Ruifang", 海科館: "Haikeguan", 八斗子: "Badouzi",
+    新竹: "Hsinchu", 北新竹: "North Hsinchu", 千甲: "Qianjia", 新莊: "Xinzhuang", 竹中: "Zhuzhong", 上員: "Shangyuan", 榮華: "Ronghua", 竹東: "Zhudong", 橫山: "Hengshan", 九讚頭: "Jiuzantou", 合興: "Hexing", 富貴: "Fugui", 內灣: "Neiwan" };
+  CARS.dr1000 = ({ m, trip }) => {
+    // 直通車會跨線：在支線上寫那條支線，開到幹線時寫這班車原本的支線。
+    const here = trip?.id?.slice(0, -2), key = here in BRANCH ? here : window.trip23?.group, en = BRANCH[key], line = en && route(key); if (!line) return;
+    const names = line.stations.map(s => s.name); if (key === "tra-neiwan" && names[0] === "北新竹") names.unshift("新竹");
+    const n = names.length, x0 = 130, gap = (1728 - x0 * 2) / (n - 1), sub = names.map(s => (LATIN[s] || "").split(" "));
+    strip(m, g => {
+      g.fillStyle = "#204b4c"; g.fillRect(-8, -8, 1744, 72); write(g, line.line, 114, 33, 46, "#fff", 212); write(g, en + " Line", 252, 34, 36, "#fff", 305, "left", 600); write(g, "試乘路線圖", 1575, 34, 33, "#fff", 260);
+      for (const [c, P] of [["#507c69", [584, 64, 729, 26, 768, 42, 894, 8, 1021, 53, 1088, 25, 1211, 64]], ["#88a985", [683, 64, 807, 32, 875, 57, 962, 31, 1076, 58, 1192, 17, 1321, 64]]]) {
+        g.fillStyle = c; g.beginPath(); for (let i = 0; i < P.length; i += 2) g.lineTo(P[i], P[i + 1]); g.fill();
+      }
+      rail(g, x0, 1728 - x0, 183, 18, 22, n, line.color);
+      const a = fit(g, names, 51, Math.min(210, gap - 14), 700), b = fit(g, sub.flat(), 34, Math.min(223, gap - 12), 600);
+      names.forEach((s, i) => { const x = x0 + gap * i; write(g, s, x, 116, a, "#172935", 999); sub[i].forEach((t, j) => write(g, t, x, (sub[i].length > 1 ? 232 : 243) + j * b * 1.1, b, "#172935", 999, "center", 600)); });
+    });
+    // 車廂廣告裡的地名也跟著換。
+    plate(m, 22, 399, 95, 15, (g, w, h) => { g.fillStyle = "#d9eedc"; g.fillRect(0, 0, w, h); write(g, line.line.slice(0, -1) + "風景明信片", 47.5, 7, 12.5, "#246356", 93, "center", 600); });
+  };
+  CARS.c381 = ({ m, trip }) => {
+    const line = /^mrt-G-[ab]$/.test(trip?.id || "") && route("mrt-G"); if (!line) return;
+    const names = line.stations.map(s => s.name), n = names.length, x0 = 54, gap = (1728 - x0 * 2) / (n - 1), c = line.color;
+    strip(m, g => {
+      g.fillStyle = c; g.fillRect(-8, -8, 1744, 53); write(g, line.line, 114, 24, 34, "#fff", 212); write(g, "Songshan–Xindian Line", 252, 24, 29, "#fff", 335, "left", 600); write(g, "試乘路線圖", 1600, 24, 27, "#fff", 260);
+      rail(g, x0, 1728 - x0, 209, 11, 16, n, c);
+      names.forEach((s, i) => {
+        const x = x0 + gap * i; [...s].forEach((t, j) => write(g, t, x, 176 - (s.length - 1 - j) * 26, 26, "#172935", 48));
+        g.fillStyle = c; g.fillRect(x - 32, 234, 64, 42); write(g, "G" + String(i + 1).padStart(2, "0"), x, 256, 27, "#fff", 60);
+      });
+    });
+  };
   CARS["alishan-dl"] = ({ b, k }) => {
     // 椅背跟高鐵同一個形狀，只是沒有桌板，改從椅背本身推回座標。
     const L = seats(b, 0x517258, size(.409, .76, .213, .012), .403, -.004, -.101); b.hide(b.pick(0xa5c492)); b.hide(b.pick([0x9aacb2, 0x707272, 0x4d5450], p => near(p.w, .31, .02) && p.y < .3 && p.h < .05 && p.d < .05));

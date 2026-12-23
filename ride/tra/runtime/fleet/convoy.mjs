@@ -71,7 +71,7 @@ export function createConvoy(here, last) {
     if (near.length && (s !== sign || now - planned >= REPLAN || now < planned)) {
       planned = now; sign = s;
       const points = course(own, now, 0, HORIZON + SHIFT);
-      if (points.length > 1) traffic.plan(now, {len, rev: me.rev, points, lane: lane(own.run).at, behind: len + BACK}, near.map(c => ({key: c.key, rev: c.rev, points: course(c, now, -SHIFT, HORIZON + SHIFT), gone: c.hold ? Infinity : now + c.run.t.at(-1) + 1 - c.sec, lane: lane(c.run).at})).filter(c => c.points.length > 1));
+      if (points.length > 1) traffic.plan(now, {len, over: own.run.over, rev: me.rev, points, lane: lane(own.run).at, behind: len + BACK}, near.map(c => ({key: c.key, rev: c.rev, points: course(c, now, -SHIFT, HORIZON + SHIFT), gone: c.hold ? Infinity : now + c.run.t.at(-1) + 1 - c.sec, lane: lane(c.run).at})).filter(c => c.points.length > 1));
       for (const [k, v] of state) if (now - v.now > GAP) state.delete(k);
     }
     for (const c of near) {

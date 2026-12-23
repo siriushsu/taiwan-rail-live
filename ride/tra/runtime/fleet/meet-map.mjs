@@ -101,7 +101,7 @@ export function mount(scene,trip,old,kit){
    if(next){busy=true;build(next.c.run,root,kit).catch(e=>{console.warn('鄰車車身',e);const tr=pool.get(next.c.run.no);if(tr)tr.failed=true}).finally(()=>{busy=false})}
   }
   caption(bodies,head,own.run.len,eye,trip.clock(s.t).v/3.6)
-  state.bodies=bodies;state.convoy=convoy
+  state.bodies=bodies;state.convoy=convoy;state.trip=trip
   return nose
  }
  // 資訊列：對向約 15 秒前出現、車尾通過 3 秒後收掉；同向在並排與快要並排時顯示

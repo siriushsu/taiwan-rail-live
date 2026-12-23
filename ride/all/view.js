@@ -90,7 +90,8 @@
 
     // 全線沿用同一份動捕和人物模型，在車包建立乘客前載入。
     await Promise.all([script('../../runtime/modules/people/cast.js'), script('book/' + line + '.js'),
-      script('modules/ground/trees.js').catch(e => console.warn(e)), ...route.preload.map(src => script(src.replace('{line}', line)))]);
+      script('modules/ground/trees.js').catch(e => console.warn(e)),
+      ...(line.startsWith('afr-') ? [script('../../runtime/modules/ground/forest-alishan.js').catch(e => console.warn(e))] : []), ...route.preload.map(src => script(src.replace('{line}', line)))]);
     // 高鐵、機捷與淡海輕軌的通過站仍會切換站間，僅保留本班實際停靠站的到站預告。
     if (q.get('s21skip') && (window.rideStops || line.startsWith('ntdlrt-'))) {
       const {first, last, omit} = window.rideStops ?? {

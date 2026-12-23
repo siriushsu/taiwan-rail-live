@@ -33,6 +33,7 @@
     "check-follow-speed-dwell": "node scripts/verify_follow_speed_dwell.mjs",
     "check-ride-enter": "node scripts/verify_ride_enter.mjs",
     "check-ride-cab": "node scripts/verify_ride_cab_page.mjs",
+    "check-ride-loop": "node scripts/verify_ride_cab_page.mjs --loop",
     "check-font-ramp": "FS_STATIC_ONLY=1 node scripts/verify_font_scale.mjs",
     "check-copy-browser": "node scripts/verify_changelog_browser.mjs",
     "fetch-schedule": "python3 scripts/fetch_tra_schedule.py && python3 scripts/densify_schedule.py && python3 scripts/check_schedule.py --slot-keys && node scripts/build_pass_obs.mjs && node scripts/build_tra_track_sections.mjs && node scripts/build_tra_overtake_tracks.mjs && node scripts/build_run_profiles.mjs && node scripts/build_tra_widget_schedule.mjs && node scripts/build_transfer_departures.mjs && node scripts/build_data_manifest.mjs && node scripts/build_data_provenance.mjs && python3 scripts/fetch_thsr_timetable.py && node scripts/build_landscape_station_hours.mjs && node scripts/build_aeo_pages.mjs && node scripts/verify_tra_schedule_supplements.mjs && node scripts/verify_tra_overtake_tracks.mjs --rolling && node scripts/scan_overtake_window.mjs",
@@ -199,7 +200,8 @@
     "check-my-train-fleet": "node scripts/verify_my_train_fleet.mjs",
     "check-my-train-depot": "node scripts/verify_my_train_depot.mjs",
     "check-my-train-sync": "node scripts/verify_my_train_sync.mjs",
-    "check-xmas-sleigh": "node scripts/verify_xmas_sleigh.mjs"
+    "check-xmas-sleigh": "node scripts/verify_xmas_sleigh.mjs",
+    "check-sleigh-ride": "node scripts/verify_sleigh_ride.mjs"
   },
   "dependencies": {
     "playwright": "^1.61.1",

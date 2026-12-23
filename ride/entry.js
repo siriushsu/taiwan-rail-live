@@ -120,7 +120,109 @@
     return {...p,t:sec-dep,sec,run:s[p.index+1].arrSec-dep,dwell};
   }
 
-  window.S21Trips=Object.freeze({make,at,pos,seasonal});
+  // 兩站之間沿途的車站，頭尾都含；走站數最少的那條線
+  function between(sys,a,b) {
+    const edges=getEdges(sys), next=new Map(), from=new Map(), key=n=>aliases.get(n)||n;
+    a=key(a); b=key(b);
+    for (const e of edges.keys()) { const [x,y]=e.split('|'); if (!next.has(x)) next.set(x,[]); next.get(x).push(y); }
+    from.set(a,null);
+    for (const x of from.keys()) { if (x===b) break; for (const y of next.get(x)||[]) if (!from.has(y)) from.set(y,x); }
+    if (!from.has(b)) return null;
+    const path=[]; for (let x=b;x!==null;x=from.get(x)) path.unshift(x);
+    return path;
+  }
+
+  window.S21Trips=Object.freeze({make,at,pos,seasonal,between,keyOf:n=>aliases.get(n)||n});
+})();
+
+// 山海號、平原號在地圖上只記大站，一圈接一圈沒有終點。上車時把此刻這一程（臺北到枋寮，或枋寮到臺北）
+// 補滿沿途車站，當成一班普通的車交給車窗。這班車不放進名冊，其他列車的時刻、股道與待避都不受影響。
+(() => {
+  'use strict';
+  if (!window.S21Trips) return;
+  const DAY=86400, cache=new WeakMap();
+  // 每一程在兩個大站之間停下來讓車的地方 [站名,到,開]，順序是 build 的四程。真車的時刻與股道不動，由這兩班自己讓。
+  // 由 scripts/build_loop_waits.mjs 依真車的到開時刻算出
+  const WAITS = {
+    8888: [
+      [["南港",29565,29670],["汐科",29940,30000],["暖暖",30600,30660],["雙溪",31470,31620],["羅東",33980,34055],["崇德",36785,36845],["吉安",38780,39575],["關山",43760,43835],["康樂",45961,46021],["加祿",49321,49906]],
+      [["松山",72405,72465],["百福",73335,73410],["四城",76335,76395],["冬山",77720,78440],["東里",85865,86510]],
+      [["金崙",53551,53656],["康樂",54766,54871],["瑞源",56311,56896],["池上",57736,57796],["東竹",58381,58756],["瑞穗",60031,60196],["北埔",63057,63492],["中里",66762,66822],["礁溪",67812,67947],["瑞芳",70527,70632],["汐止",71337,71412]],
+      [["頭城",25362,25452],["三貂嶺",27012,27102],["百福",27942,28002]]
+    ],
+    8889: [
+      [["南樹林",29490,29550],["北新竹",32148,32508],["崎頂",33508,33613],["太原",36598,36658],["二水",40082,40157],["永康",44479,44719],["中洲",45704,45899],["三塊厝",47159,47219],["鳳山",47919,48414]],
+      [["板橋",72585,72645],["楊梅",74418,74763],["三姓橋",76378,76438],["太原",79828,80023],["大慶",80574,80634],["員林",82427,82577],["大林",84437,84497],["新營",86254,86509]],
+      [["林邊",51000,51060],["南州",51660,51720],["三塊厝",53737,53977],["田中",60942,61002],["大慶",63480,63540],["太原",64267,64447],["香山",67462,67522],["內壢",69739,69979],["鶯歌",70979,71039],["萬華",71774,71834]],
+      [["新豐",25684,25759],["中壢",26824,26884],["鳳鳴",27719,27794]]
+    ]
+  };
+  function build(tr,plain) {
+    const api=window.S21Trips, whole=tr.stops, apex=tr.loopApexIdx, at=new Map(), here=n=>at.get(api.keyOf(n))||[];
+    const lines=state.systems?.find(s=>s.id===tr.sys)?._track?.lines;
+    if (!lines || !(apex>0) || !(whole[0].depSec>whole[0].arrSec)) return null;
+    for (const o of state.trains) if (o.sys===tr.sys && !o.loop && !isPlayTrain(o)) for (const s of o.stops) {
+      const k=api.keyOf(s.name); if (!at.has(k)) at.set(k,[]); at.get(k).push([o,s]);
+    }
+    // 停車前後 sec 秒內也在這一站的車，離得近的在前；立體股道據此替這兩班挑沒有人走的那一股
+    const peers=(s,sec) => here(s.name).map(([o,x])=>[o,Math.min(...[-DAY,0,DAY].map(d=>Math.max(0,s.arrSec-x.depSec-d,x.arrSec+d-s.depSec)))])
+      .filter(v=>v[1]<=sec).sort((a,b)=>a[1]-b[1]).map(v=>v[0]);
+    const trips=[];
+    for (const [a,b] of [[0,apex],[apex,whole.length-1]]) {
+      const way=[];
+      for (let i=a;i<=b;i++) {
+        const {name,lat,lon,arrSec,depSec,stop}=whole[i];
+        if (i>a) {
+          const names=api.between(tr.sys,whole[i-1].name,name);
+          if (!names) return null;
+          for (const n of names.slice(1,-1)) {
+            const s=here(n)[0]?.[1]; if (!s) return null;
+            way.push({name:s.name,lat:s.lat,lon:s.lon,arrSec,depSec:arrSec,stop:false});
+          }
+        }
+        // 折返站的停靠算在下一程的開頭
+        way.push({name,lat,lon,arrSec,depSec:i===b ? arrSec : depSec,stop:stop!==false});
+      }
+      const base={sys:tr.sys,train:tr.train,typeName:tr.typeName,carName:tr.carName,color:tr.color,loopName:tr.loopName,yieldsAll:true};
+      assignSchedShapePathsFor([{...base,stops:way}],lines);
+      // 一圈 12 小時，同一程一天跑兩次。跨午夜的那次照一般夜車寫成超過 86400 秒
+      for (const k of [0,1]) {
+        const d=k*tr.loopSec, shift=way[0].arrSec+d>=DAY ? d-DAY : d;
+        // 站間長度與地圖同樣取示意線形，不用實體股道的上限
+        const stops=way.map(s=>({...s,arrSec:s.arrSec+shift,depSec:s.depSec+shift,physKm:undefined}));
+        for (const [name,arrSec,depSec] of !plain && WAITS[tr.train]?.[trips.length] || []) {
+          const s=stops.find(x=>!x.stop && x.name===name);
+          if (s) Object.assign(s,{arrSec,depSec,_plannedDwell:true});
+        }
+        assignRunProfiles(stops,resolvePerf(tr),null,null,null,null);
+        if (!plain) for (const s of stops) {
+          if (!(s.depSec>s.arrSec) && s!==stops.at(-1)) continue;
+          const near=peers(s,30), wide=peers(s,120);
+          if (s._plannedDwell) Object.assign(s,{_overtakePeers:near,_overtakePeersWide:wide});
+          else if (wide.length) s._ttYield={by:[],peers:near,peersWide:wide};
+        }
+        trips.push({...base,stops});
+      }
+    }
+    return trips;
+  }
+  // 地圖時刻 sec 時正在跑的那一程，以及它在那一程的班表秒
+  function find(tr,sec) {
+    const s=tr.stops, line=s[0].segLn, mark=s[1].arrSec;
+    let c=cache.get(tr);
+    if (c?.stops!==s || c.line!==line || c.mark!==mark) cache.set(tr,c={stops:s,line,mark,trips:build(tr)});
+    sec=(sec%DAY+DAY)%DAY;
+    for (const trip of c.trips||[]) for (const t of [sec,sec+DAY])
+      if (t>=trip.stops[0].arrSec && t<trip.stops.at(-1).arrSec) return {trip,sec:t};
+    return null;
+  }
+  const trip=(tr,sec=state.simSec) => find(tr,sec)?.trip || null;
+  // 地圖也照這一程的實體股道畫，與車窗在同一個位置
+  function pos(tr,sec) {
+    const f=find(tr,sec);
+    return f && window.railIslandPhysical?.sample(f.trip,f.sec,{wrap:(s,t)=>t}) || null;
+  }
+  window.S21Loop=Object.freeze({trip,pos,trips:build});
 })();
 
 // 地圖保存完整車次，試乘只收同一營運日的指向、停站與到開秒。
@@ -141,9 +243,9 @@
     script.onerror = () => { feedError = Error('行車資料程式載入失敗'); };
     document.head.appendChild(script);
   }
-  const fed = tr => tr.sys === 'tra_sched' && !tr.xmasSleigh;
+  const fed = tr => tr.sys === 'tra_sched';
   // 地圖在始發站提前擺車的秒數，與 index.html 的 TRA_ORIGIN_LEAD_SEC 相同。
-  const lead = tr => fed(tr) && !tr.stops._prevNight ? 180 : 20;
+  const lead = tr => fed(tr) && !tr.xmasSleigh && !tr.stops._prevNight ? 180 : 20;
   function stopWindow(arrival, departure, earliest, terminal = false) {
     const missing = Math.max(0, minHold - (departure - arrival));
     // 時間寬裕時在原發車秒回到班表。短站間先保留行車時間，剩餘借出站初段。
@@ -200,7 +302,8 @@
     return { ...p, ...next, t:-left, run:plan.stops[next.index+1].arrSec-stop.depSec };
   }
   function map(tr,sec = state.simSec) {
-    if (!accepts(tr.sys) || tr._cancelled || tr.mine || tr.loop || (tr.xmasSleigh && !api.seasonal(tr))) return null;
+    if (tr.loop) tr = window.S21Loop.trip(tr,sec);
+    if (!tr || !accepts(tr.sys) || tr._cancelled || tr.mine || (tr.xmasSleigh && !api.seasonal(tr))) return null;
     const plan = getPlan(tr);
     if (!plan) return null;
     const p = startAt(plan, seconds(tr,sec));
@@ -212,7 +315,7 @@
   // 地圖保留兩秒才結算完乘。在這段空窗內，無車位仍是終點，不應回到首站。
   function returnToMap(tr) {
     if (!state.playing && !state.clockAtNow) syncTimeUI();
-    if (state.followTrain !== tr) return;
+    if (state.followTrain !== tr || tr.loop) return; // 環島車到折返站接著開下一程
     if (tr.xmasSleigh) { xmasSleighFollowTick(); return; }
     const last = tr.stops.at(-1);
     if (followDisplaySec(tr) < last.arrSec) return;
@@ -232,9 +335,10 @@
     };
     window.S21Rail.holdEnd(tr);
   }
-  function target(tr, {SYNC}) {
-    const m = map(tr);
+  function target(picked, {SYNC}) {
+    const m = map(picked);
     if (!m) return null;
+    const tr = picked.loop ? window.S21Loop.trip(picked) : picked;
     const plan = getPlan(tr);
     // 連續跟隨的跨夜回放仍屬起行日。另點前夜班次或手動改時照地圖的營運日判斷。
     // 地圖先過午夜、車身還在前一晚時，保留這班出發日。清晨另點前一班仍取前一日。
@@ -244,7 +348,7 @@
     const date = tr._sleighTrip?.day || (crossed && (tr._rday||tr.stops._rosterDay)) ||
       (tr.sys === 'tra_sched' && traRunDay(tr)) || tr._rday || state.wallDay || '';
     const key = ['trip23',tr.sys,date,plan.train,tr.stops[0].depSec,plan.parts[0].line,plan.parts[0].first,tr.stops.length].join(':');
-    const label = tr.xmasSleigh ? '聖誕老人雪橇 往 '+m.term : (tr.sys === 'afr_sched' ? '阿里山林鐵 ' : '台鐵 ') + trainDisplayNo(tr) + ' 次 往 ' + m.term;
+    const label = tr.xmasSleigh ? '聖誕老人雪橇 往 '+m.term : tr.loopName ? tr.loopName + ' ' + tr.train + ' 次 往 ' + m.term : (tr.sys === 'afr_sched' ? '阿里山林鐵 ' : '台鐵 ') + trainDisplayNo(tr) + ' 次 往 ' + m.term;
     // 等候載入器的時間仍算在地圖班表內，於送出前重新定位。
     let opened = false, loaded = false, error = null, feed = null, sent = 0;
     const mapRate = () => state.playing ? state.speedMult*SCHED_K : 0;
@@ -272,9 +376,9 @@
       }
       return loaded && (!tr.xmasSleigh || w.sleighRideView?.ready) && !!w.core90?.line && !w.core90.changing && !!w.ride?.state;
     };
-    return {key,kind:'trip23',label,m,url:link(m,plan,date),ready,get failure(){return error;},
+    return {key,kind:'trip23',train:tr,label,m,url:link(m,plan,date),ready,get failure(){return error;},
       onReady(w,rec) {
-        rec.onMapBack = () => returnToMap(tr);
+        rec.onMapBack = () => returnToMap(picked);
         rec.hard = rec.jumps = 0;
         rec.drift = [];
         if (feeds.has(w)) { follow(w,rec,feeds.get(w)); return; }
@@ -397,6 +501,8 @@
       // 停住車窗，把地圖這一刻的本車與鄰車都備妥，再對到位
       async function arrive() {
         core.play(false);
+        // 預載之後旁邊的車早就換了一批；名冊先掃完，才不會進了車窗才冒出來。App 內嵌的那一份每包都帶齊，沒有這一步
+        feed.look?.();
         for (const end=performance.now()+3000; rec.live && !feed.work(12) && performance.now()<end;) await new Promise(requestAnimationFrame);
         if (!rec.live) return;
         send(99);
@@ -422,7 +528,7 @@
           scheduled:sec,rideSec:p.sec,eS:+(p.sec-sec).toFixed(3),mode:'feed'});
         if (rec.drift.length>900) rec.drift.shift();
       }
-      rec.seekTo = () => { feed.look?.(); return arrive(); }; // App 內嵌的那一份每包都帶齊，沒有這一步
+      rec.seekTo = arrive;
       rec.snapDone = (async () => {
         await ride.ready;
         await arrive();
@@ -1486,7 +1592,7 @@
     if (actx || !AC) return;
     actx = new AC(); realDest = actx.destination;
     sink = actx.createGain(); // 沒在坐車時試乘頁新接的聲音都接到這個沒接喇叭的節點
-    Object.defineProperty(actx, 'destination', { configurable: true, get: () => (ifr || pre?.f || warm?.f)?.__train || sink });
+    Object.defineProperty(actx, 'destination', { configurable: true, get: () => { const f = ifr || pre?.f || warm?.f; return f?.__pack || f?.__train || sink; } });
     actx.close = () => Promise.resolve(); // 試乘頁的探測會 close；共用的這個不能被關
     // 預載時還沒有點擊，喇叭一定沒放行。先讓車窗以為可以出聲，它才會照「預設有聲」把聲音接好，按下入口那一刻才真的響。
     let proto = AC.prototype, real = null;
@@ -1513,9 +1619,12 @@
       f.__train = actx.createGain();
       f.__voice.connect(f.__bus);
       f.__train.connect(f.__bus);
+      // 雪橇沒有車門與馬達：車包合成的聲音不接喇叭，只留 rail-sound.js 的鈴聲
+      if (/xmas-sleigh/.test(f.src)) f.__pack = actx.createGain();
       syncRideSound(f, true);
     }
     w.rideVoiceDestination = f.__voice;
+    w.rideTrainDestination = f.__train;
     const give = function () { return actx; };
     try { give.prototype = w.AudioContext && w.AudioContext.prototype; } catch (e) {}
     w.AudioContext = give; w.webkitAudioContext = give;
@@ -1680,7 +1789,7 @@
   }
   function prepareTransport(rec,t) {
     rec.kind=t.kind;
-    rec.train=state.followTrain;
+    rec.train=t.train || state.followTrain;
     rec.hit=t.rideHit || state.freqFollow;
     rec.sys=rec.train?.sys || t.m.sys || 'mrt';
     rec.paused=!state.playing;
@@ -1969,6 +2078,8 @@
     const rec = { key: t.key, how, t0: performance.now(), wall0: Date.now(), url: t.url, label: t.label };
     prepareTransport(rec,t);
     cur = rec; rideState.backAt = null;
+    // 坐雪橇時播放器換成聖誕歌，回地圖再接回原本的音樂。要在點擊那一拍開始放，瀏覽器才放行
+    if (rec.carols = !!rec.train?.xmasSleigh) musicSceneOpened(true);
     ensureOverlay(); localize();
     ov.inert = false;
     rec.zoomBefore = M.getZoom();
@@ -2087,6 +2198,7 @@
     } catch (e) {}
     try { core.play(false); } catch (e) {}
     cur = null; rec.live = false; blending = false;
+    if (rec.carols) musicSceneClosed();
     document.body.classList.remove('en1-wait');
     if (riding) {
       riding = false;

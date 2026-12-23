@@ -4,6 +4,7 @@
 // 純函式，車窗與離線驗收共用。r 為站間公尺（起點站為 0），橫距以本車行進方向右側為正。
 export const STEP = 10, WIDTH = 2.9, AHEAD = 900, SHIFT = 420, HORIZON = 240;
 const BAN = 1e4, TIGHT = 5, JUMP = 2500, HOLD = 1e5, JOIN = 1.6, TIP = 2.4, CLEAR = .4, RATE = .25, HURRY = .6, PAD = 5, SLIDE = 30, LATE = 15, FAR = 15, NEAR = 1.2, CLOSE = 720, LINGER = 400, YARD = 2000, BLEND = 400;
+export const SKY = 40;
 
 // 隧道裡看得到的橫距範圍：本車這一孔，雙線隧道連同一孔裡的另一股；offset 為那一股的橫距。範圍外隔著岩壁或月台牆，看不見。
 export const bore = offset => [Math.min(0, offset || 0) - 1, Math.max(0, offset || 0) + 1];
@@ -145,6 +146,8 @@ export function createTraffic(grid, from, to) {
   let me = null, clock = 0, limit = 0, run = null;
   // 兩車在同一格的時段有沒有碰到；只看 HORIZON 內會發生的
   const near = (o, k, a, b) => { const j = k - o.ka; return o.off[j] > -Infinity && o.on[j] - CLEAR < b && a < o.off[j] + CLEAR && Math.max(o.on[j], a) < limit; };
+  // 本車能從上方飛過去的格子：前後 SKY 公尺都不在隧道裡。那裡的鄰車照地圖留在本車這一股
+  const above = k => { if (!me.over) return false; for (let i = -SKY / STEP; i <= SKY / STEP; i++) if (grid(k + i).bored) return false; return true; };
   // 每格看得到的時段：車頭走到它後方 ahead 起，到越過它 behind 為止；more 為前後再多看幾公尺
   function sight(points, ahead, behind) {
     const most = LINGER + 400, near = Math.ceil((ahead + most) / STEP), far = Math.ceil((behind + most) / STEP), base = ka - near, end = kb + far, head = points[0][1];
@@ -177,7 +180,7 @@ export function createTraffic(grid, from, to) {
     const bans = Array(n);
     for (let k = lo; k <= hi; k++) {
       const j = k - ka; if (!seen[j]) continue; let l = null;
-      if (near(me.occ, k, on[j], off[j])) { l = [0]; l.own = true; }
+      if (near(me.occ, k, on[j], off[j]) && !above(k)) { l = [0]; l.own = true; }
       for (const o of fixed) { if (!o.z || !o.seen[j]) continue; const p = o.z.path[k - o.z.ka]; if (p && !p.rock && !p.away && near(o.occ, k, on[j], off[j])) (l ||= []).push(p.lat); }
       if (l) bans[j] = l;
     }
@@ -268,7 +271,7 @@ export function createTraffic(grid, from, to) {
   // now 為現在秒數。points 要涵蓋 −SHIFT 到 HORIZON＋SHIFT（本車從 0 起）。rev 變了代表這班車在地圖上瞬移（誤點更新），畫面會淡出重排，不受原本股道限制。
   function plan(now, own, cars) {
     clock = now; limit = now + HORIZON; const first = run !== own.rev; if (first) held.clear(); run = own.rev;
-    me = {occ: occupy(own.points, ka, kb, 0, PAD), lane: own.lane, head: own.points[0][1], rear: own.points[0][2]}; const front = own.ahead ?? AHEAD, back = own.behind ?? own.len + 80;
+    me = {occ: occupy(own.points, ka, kb, 0, PAD), lane: own.lane, over: own.over, head: own.points[0][1], rear: own.points[0][2]}; const front = own.ahead ?? AHEAD, back = own.behind ?? own.len + 80;
     me.see = sight(own.points, front, back);
     const list = cars.map(c => {
       const h = held.get(c.key), old = h && h.rev === c.rev ? h : null, move = old?.z ? old.move : 0, occ = occupy(c.points, ka, kb, move, room(move), c.gone), car = {...c, occ, old, move, wish: wishOf(c.lane), long: Math.abs(c.points[0][1] - c.points[0][2]) || 0, shown: false, now: 0, shift: 0, last: old ? live(old, now) : 0, rate: old?.rate || RATE};

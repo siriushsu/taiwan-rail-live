@@ -256,7 +256,21 @@ const widths = [360, 375, 414, 768];
 // 12/23：電腦首頁開場重錄十二段 openride1223。
 // 12/23：地景地圖與列車視角的建築外觀 twfacade1223。
 // 12/23：下雨加地面確認 groundrain1221、聖誕花圈避開軌道 xmaswreath1223。
-const expectedHistoryCount = 773;
+// 12/23：列車視角的乘客站位 ridecrowd1223。
+// 12/23：地景地圖近景與手機流暢度 landnear1223。
+// 12/23：聖誕老人視角的鈴聲與飄雪 ridesanta1223、山海號與平原號的列車視角 rideloop1223。
+// 12/23：手機跑不動列車視角時直接改用輕量畫質 ridelight1223。
+// 12/23：通知送得更快、台鐵事故每分鐘看官網 pushspeed1223。
+// 12/23：列車視角的台鐵號誌機與北捷鎖定燈 ridesignal1223。
+// 12/23：台鐵站內讓車先核對對象 trayield1223。
+// 12/23：台鐵聖誕、元旦追加班次 xmastrains1223。
+// 12/23：台鐵列車視角上車時旁邊的車就定位 ridenear1223。
+// 12/23：聖誕老人視角飛越列車 sleighover1223。
+// 12/23：阿里山一帶的樹照官方林相種 alishantree1223。
+// 12/23：列車視角車廂裡的路線圖 ridelinemap1223。
+// 12/23：地下浮出地面的軌道缺口 portalgap1223。
+// 12/23：開場第一下按鍵先放音樂 openmusic1223。
+const expectedHistoryCount = 788;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

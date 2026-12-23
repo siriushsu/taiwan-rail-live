@@ -837,7 +837,7 @@ function et(e, t, n) {
   }));
 }
 function tt({ bay: e, doors: t, period: n, row: c, cap: s = 102, compact: l = false, seed: i = 13112 }) {
-  let { origin: o, X: d } = le(c), r = (E) => E + (E < 0 ? 2 * o : 0), u = () => l ? 5.25 + p() * 0.05 : 5.16 + p() * 0.14;
+  let { origin: o, X: d } = le(c), r = (E) => E + (E < 0 ? 2 * o : 0), u = () => l ? 5.25 + p() * 0.05 : 4.66 + p() * 0.12;
   ["day", "morning", "evening", "night"].includes(n) || (n = "day");
   let h = { morning: 1, evening: 2, night: 3 }[n] || 0, p = a1(i + h * 919), O = (E) => E[We(p() * E.length)], x = [], m = [], L = t.filter((E) => ne(E) < (e ? 5.7 : 99)).sort((E, w) => E - w), f = (["雙圓", "雙環", "側方"].includes(c.shape) ? c.offset : 0) + c.radius + 0.1, g = [{ x: d(5.17), z: -5, rx: 0.36, rz: 1.16 }, { x: o, z: 0, rx: oe(f, d(2.85) - o), rz: s }];
   for (let E of J) for (let w of L) g.push({ x: r(E * 6.68), z: w, rx: 0.94, rz: 1, gate: E });
@@ -1277,7 +1277,7 @@ function _e(e, t, n = {}) {
     Number.isFinite(A) || (A = 0), Number.isFinite(I) || (I = G === "departure" ? A + 8 : -1);
     let T = A !== P || C !== k || I !== M;
     P = A, k = C, M = I;
-    for (let H of h) H.dd = lt(H, A, C, I) && (!U || U(l(u(H.cx), H.cz))) ? (H.cx - q) ** 2 + (H.cz - F) ** 2 : 1 / 0;
+    for (let H of h) H.dd = !H.out && lt(H, A, C, I) && (!U || U(l(u(H.cx), H.cz))) ? (H.cx - q) ** 2 + (H.cz - F) ** 2 : 1 / 0;
     N.sort((H, ie) => H.dd - ie.dd || H.id - ie.id);
     let K = D.levels;
     K.fill(0);
@@ -1318,7 +1318,14 @@ function _e(e, t, n = {}) {
   function j() {
     X || (X = true, t.remove(y, S.mesh), S.dispose(), g.dispose(), b.dispose(), f?.dispose());
   }
-  return Z(0, s ? 6 : 9, 0), { update: Z, dispose: j, stats: D, actors: h, occupied: p };
+  // 上下車的人要走的路上不站人：這一站的動線一排好，擋路的就不出現。along 把月台上的位置換成里程
+  function avoid(walk, along) {
+    for (let H of h) for (let i = 0, n = Math.ceil((H.travel || 0) / 0.5); i <= n; i++) for (let f = 0; f <= (H.flow ? 4 : 0); f++) {
+      let S = along(H.cz + (n ? H.travel * i / n : 0)), J = 9.27 - H.cx - (H.flow ? (8.5 - H.cx) * f / 4 : 0);
+      walk.some((q) => Math.hypot(q[0] - S, q[1] - J) < 0.62) && (H.out = true);
+    }
+  }
+  return Z(0, s ? 6 : 9, 0), { update: Z, avoid, dispose: j, stats: D, actors: h, occupied: p };
 }
 var ut = new URL("./art/", import.meta.url).href, ht = (e, t) => Array.from({ length: e }, (n, c) => t(c)), pt = (e) => {
   let t = (e.cars || 6) * (e.doorsPerCar || 4), n = (e.trainLen || 141) / t, z = globalThis.st92doors;
@@ -1367,10 +1374,10 @@ async function P1(e, t, n, c, s) {
   Be(D, d, p, o), await R();
   let M = [n.s - Math.ceil((n.s + o + 0.15) / 2) * 2, n.s - Math.floor((n.s - o - 0.15) / 2) * 2];
   Te(D, M, l), x || v1(D, p, l), S.flush();
-  let X = _e(e, E, { row: l, low: p, bay: x, doors: d, columns: h, period: m, warp: (U, T) => v(r(U), T), cap: o, compact: l.width < 8.8, seed: l.seed + (L < 0 ? 197 : 0) }), Z = O.get("lens131") === "boarding" ? g1(e, E, y, t, n, d) : null, j = Xe(e, E, S.meshes), A = m1(e, E, y, true), q = new e.Vector3(), F = { code: i, ids: P, limits: M, doors: d, columns: h, people: X.stats, dir: L, low: p, reflection: A.pass }, C = !!n.s;
+  let X = _e(e, E, { row: l, low: p, bay: x, doors: d, columns: h, period: m, warp: (U, T) => v(r(U), T), cap: Math.min(o, n.cap ?? o), compact: l.width < 8.8, seed: l.seed + (L < 0 ? 197 : 0) }), Z = O.get("lens131") === "boarding" ? g1(e, E, y, t, n, d) : null, j = Xe(e, E, S.meshes), A = m1(e, E, y, true), q = new e.Vector3(), F = { code: i, ids: P, limits: M, doors: d, columns: h, people: X.stats, dir: L, low: p, reflection: A.pass }, C = !!n.s;
   function G(U, T, K) {
     let V = C ? U.t - t.duration : U.t + 8, Y = C === (U.t >= t.duration/2) ? U.door : 0, { shared: Q } = y;
-    g.update(V), F.rows = g.rows, F.time61 = g.now, F.base61 = g.base, Q.slide.value = Y, Q.flash.value = Y > 0 ? +(Math.cos(U.t * 8) > 0) : 0, E.worldToLocal(q.copy(T.position)), Q.viewer.value.copy(q), X.update(elapsed78(t, C, U.t), q.x, q.z, Y, C ? "arrival" : "departure", elapsed78(t, C, U.t), j(T)), Z?.update(U), A.update(K, T, q.z), F.reflections = A.frames, F.open = Y;
+    g.update(V), F.rows = g.rows, F.time61 = g.now, F.base61 = g.base, Q.slide.value = Y, Q.flash.value = Y > 0 ? +(Math.cos(U.t * 8) > 0) : 0, E.worldToLocal(q.copy(T.position)), Q.viewer.value.copy(q), !F.walk && (F.walk = t.crowd135?.walk135?.(C)) && X.avoid(F.walk, (z) => n.s - z), X.update(elapsed78(t, C, U.t), q.x, q.z, Y, C ? "arrival" : "departure", elapsed78(t, C, U.t), j(T)), Z?.update(U), A.update(K, T, q.z), F.reflections = A.frames, F.open = Y;
   }
   function I() {
     E.removeFromParent(), Z?.dispose(), X.dispose(), A.dispose(), S.meshes.forEach((U) => U.geometry.dispose()), Object.values(f).forEach((U) => U.dispose()), Object.values(y).forEach((U) => U.dispose?.());
@@ -1607,10 +1614,10 @@ async function Ot(e, t, n, c, s) {
     let U = (i.id * 11 + X.length * 7) % 36;
     return X.push(U), U;
   } }), await D(), P.flush(), i.id === 11 && b && h1(N, P.meshes);
-  let j = _e(e, R, { row: i, low: L, bay: false, doors: o, period: g, warp: (U, T) => S(a(U), T), cap: r, compact: i.width < 8.8, seed: i.seed + (l < 0 ? 197 : 0) }), A = Xe(e, R, P.meshes), q = new e.Vector3(), F = !!n.s, C = { code: d, side: u, level: h, platform: p, other: O, green: x, heading: m, ids: X, limits: M, doors: o, people: j.stats, dir: l, low: L, reflection: 0, led: b };
+  let j = _e(e, R, { row: i, low: L, bay: false, doors: o, period: g, warp: (U, T) => S(a(U), T), cap: Math.min(r, n.cap ?? r), compact: i.width < 8.8, seed: i.seed + (l < 0 ? 197 : 0) }), A = Xe(e, R, P.meshes), q = new e.Vector3(), F = !!n.s, C = { code: d, side: u, level: h, platform: p, other: O, green: x, heading: m, ids: X, limits: M, doors: o, people: j.stats, dir: l, low: L, reflection: 0, led: b };
   function G(U, T) {
     let K = F ? U.t - t.duration : U.t + 8, V = F === (U.t >= t.duration/2) ? U.door : 0, { shared: Y } = N;
-    E.update(U), C.rows = E.rows, C.uploads133 = E.redraws, Y.slide.value = V, Y.flash.value = V > 0 ? +(Math.cos(U.t * 8) > 0) : 0, R.worldToLocal(q.copy(T.position)), Y.viewer.value.copy(q), j.update(elapsed78(t, F, U.t), q.x, q.z, V, F ? "arrival" : "departure", elapsed78(t, F, U.t), A(T)), C.open = V;
+    E.update(U), C.rows = E.rows, C.uploads133 = E.redraws, Y.slide.value = V, Y.flash.value = V > 0 ? +(Math.cos(U.t * 8) > 0) : 0, R.worldToLocal(q.copy(T.position)), Y.viewer.value.copy(q), !C.walk && (C.walk = t.crowd135?.walk135?.(F)) && j.avoid(C.walk, (z) => n.s - z * m), j.update(elapsed78(t, F, U.t), q.x, q.z, V, F ? "arrival" : "departure", elapsed78(t, F, U.t), A(T)), C.open = V;
   }
   function I() {
     R.removeFromParent(), j.dispose(), P.meshes.forEach((U) => U.geometry.dispose()), Object.values(w).forEach((U) => U.dispose()), Object.values(N).forEach((U) => U.dispose?.());

@@ -228,7 +228,12 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
       return {...l,offsetM:top-ground,daliaoOpen126:true};
     }};
   }
-  function isUnderground(path,s){const level=path?.level?.(s);return level?.kind==='tunnel'||(level?.kind!=='bridge'&&(level?.offsetM??0)<-3);}
+  // 洞口外的露天引道：求解用的原始層位會沿坡道從地下拉上來，數值低於 -3，但那一段已經在洞外。
+  // 有沒有露出來要看畫面上的軌面與地面，不看原始層位；地面還沒到貨、或軌面真的比地面低（路塹蓋在舊地形下）才照地下段畫。
+  const onRamp=level=>!!level&&level.kind!=='tunnel'&&level.kind!=='bridge'&&(level.offsetM??0)<-3;
+  function isUnderground(path,s){const level=path?.level?.(s);if(level?.kind==='tunnel')return true;if(!onRamp(level))return false;
+    const q=path.at?.(Math.max(0,Math.min(path.length,s)))?.coordinate;if(!q)return true;
+    const h=railHeight(path,s),g=terrainHeights()?terrainAt(q):0;return !(Number.isFinite(h)&&Number.isFinite(g)&&h>=g);}
   // 地下軌道分三種畫法：
   //   xray  透視——live-underground-3d 那一層自己清深度，看得穿地表，台北地下路網正是靠它。
   //   depth 一般線層——會被地形擋住，山自己把山岳隧道遮掉。
@@ -339,12 +344,14 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
       // 實測台北車站 z15 一次重建 28613 段、559 ms（桌面 6x 降速），幾乎全是地下段。改成 20 公尺
       // 一格：弦與真實線形的偏差在半徑 150 公尺的彎道也只有 0.33 公尺，隔著地表看不出來。
       const length=end-start,stepM=isUnderground(path,start)?20:5,n=(terrainState.terrain||path.level)?Math.max(1,Math.ceil(length/stepM)):1;let prev=null,prevGround=null,prevQ=null;
-      for(let k=0;k<=n;k++){if(!(++tick&15)&&performance.now()>lineDeadline)yield;const s=start+length*k/n,q=path.at(Math.min(path.length,s)).coordinate,h=railHeight(path,s),p=h===null?null:world(q,h);if(prev&&p){vertices.push(...prev,...p);
-        if(terrainState.terrain||r.physical||r.drawingRanges){const draw=buriedDraw(path,s,q,h);
+      for(let k=0;k<=n;k++){if(!(++tick&15)&&performance.now()>lineDeadline)yield;const s=start+length*k/n,q=path.at(Math.min(path.length,s)).coordinate,h=railHeight(path,s),p=h===null?null:world(q,h),
+        // 兩端的節點跟相鄰股道共用，在節點上問會問到隔壁那條：洞口前最後一小段會被當成隧道而漏畫。往這一段內側退一點再問。
+        inside=k===0?s+Math.min(.05,length/2):k===n?s-Math.min(.05,length/2):s;if(prev&&p){vertices.push(...prev,...p);
+        if(terrainState.terrain||r.physical||r.drawingRanges){const draw=buriedDraw(path,inside,q,h);
           if(draw==='none')hidden++;
           else{if(draw==='depth')depthN++;(draw==='xray'?buriedSegments:lineSegments).push({a:prev,b:p,color:r.displayColor||r.color,physical:!!r.physical,depth:draw==='depth'});}}}
-        if(r.physical&&p&&!isUnderground(path,s)){
-          const g=ground(q),gp=Number.isFinite(g)?world(q,g)[2]:null,level=path.level?.(s),scale=ml.MercatorCoordinate.fromLngLat(q).meterInMercatorCoordinateUnits()/unit;
+        if(r.physical&&p&&!isUnderground(path,inside)){
+          const g=ground(q),gp=Number.isFinite(g)?world(q,g)[2]:null,level=path.level?.(inside),scale=ml.MercatorCoordinate.fromLngLat(q).meterInMercatorCoordinateUnits()/unit;
           if(prev&&Number.isFinite(gp)&&Number.isFinite(prevGround)){const seg={a:prev,b:p,groundA:prevGround,groundB:gp,bridge:level?.kind==='bridge'&&level.offsetM>0,transition:!!level?.terrainTransition,scale};
             // 新地景在這裡畫了平交道鋪板：這一小段道床讓開（鋼軌留著），見 rail-structures.js 的 gap。
             const gap=seg.bridge?null:engineGround()?.deckSpan?.(prevQ,q);if(gap)seg.gap=gap;structureSegments.push(seg);}
@@ -432,22 +439,29 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
   // 網頁與 App 各自照眼前的車算。高度＝台鐵電桿 7.3 m（landscape-web tw2-infra ocsGeo 的 H）再高 1.7 m；起降時會穿過電車線一下。
   // 高度只看「離最近那台車的車身還有幾公尺」（不看時間），快轉、暫停、拖時鐘都一樣；離車身 10 m 內整台飛滿，約 68 m 外貼軌。
   // 每節多算「離車頭幾公尺」，所以麋鹿先起、雪橇後起，降落時雪橇先著地——車頭一路朝上。
-  // 地下段與隧道沒有空間飛：離地下 40 m 內照比例壓低，進去就貼著軌道。
-  const SLEIGH_FLY_M=9,SLEIGH_FLY_FULL_M=10,SLEIGH_FLY_RAMP_M=40,SLEIGH_SAME_TRACK_M=1.6,SLEIGH_OPEN_M=40;
+  // 地下段與隧道只升到車頂上方（車高約 4.2 m），離洞口 40 m 內照比例壓低。
+  const SLEIGH_FLY_M=9,SLEIGH_FLY_LOW_M=5,SLEIGH_FLY_FULL_M=10,SLEIGH_FLY_RAMP_M=40,SLEIGH_TOUCH_M=3.1,SLEIGH_CLEAR_M=3.7,SLEIGH_OPEN_M=40;
   function vehicleLengthM(o){const mm=models.get(o.id);if(mm?.model?.q&&mm.qS)return mm.model.lengthM*mm.qS;const f=formationFor(o,fMode());return f?f.lengths.reduce((x,y)=>x+y,0):0;}
   function openSky(path,x){let f=1;for(let d=-SLEIGH_OPEN_M;d<=SLEIGH_OPEN_M;d+=10)if(isUnderground(path,x+d))f=Math.min(f,Math.abs(d)/SLEIGH_OPEN_M);return f;}
   // 回傳給 formationPoses 的軌面高度函式（車身高度與俯仰都從它來）；m.flyM＝車頭這一幀飛多高。
   function sleighRail(v,m,path,s,facing,parts,vehicles){
     const first=parts[0],last=parts.at(-1),front=s+facing*(first.offsetM+first.lengthM/2),back=s+facing*(last.offsetM-last.lengthM/2),lo=Math.min(front,back),hi=Math.max(front,back),cos=Math.cos(v.latitude*Math.PI/180);
-    let gap=Infinity;
-    for(const o of vehicles){if(o===v||o.xmasSleigh)continue;const len=vehicleLengthM(o);if(!len)continue;
+    // 沿別台車的車身每 10 m 量一次離雪橇股道多遠：中心距 3.1 m 內兩邊車身疊在一起，要讓；3.7 m 外（相鄰股道至少 3.8 m）擦不到。
+    // 只看車身中心的話，車尾還在這一股、或正斜著過岔道的車就不會讓。層差 3 m 以上的是立體交叉，也不算。
+    const near=[];
+    for(const o of vehicles){if(o===v||o.xmasSleigh||o.systemId!==v.systemId)continue;const len=vehicleLengthM(o);if(!len)continue;
       if(Math.hypot((o.longitude-v.longitude)*111320*cos,(o.latitude-v.latitude)*110574)>(hi-lo+len)/2+SLEIGH_FLY_FULL_M+SLEIGH_FLY_RAMP_M+20)continue;
-      // 同一股＝車身中心落在雪橇自己的股道上（相鄰股道中心距至少 3.8 m）；用雪橇股道的里程量兩邊車身之間的空隙。
-      const at=path.locate([o.longitude,o.latitude],s);if(!at||at.error>SLEIGH_SAME_TRACK_M)continue;
-      gap=Math.min(gap,Math.max(0,at.s-len/2-hi,lo-at.s-len/2));}
+      const own=Number.isFinite(o.chainageM)?pathFor(o.route):null;
+      for(let d=-len/2;;d=Math.min(len/2,d+10)){
+        const q=own?own.at(o.chainageM+d)?.coordinate:d+10>0&&d<=0?[o.longitude,o.latitude]:null,at=q&&path.locate(q,s);
+        if(at&&at.error<SLEIGH_CLEAR_M&&!(own&&Math.abs(railHeight(own,o.chainageM+d)-railHeight(path,at.s))>3)){
+          const t=Math.max(0,Math.min(1,(SLEIGH_CLEAR_M-at.error)/(SLEIGH_CLEAR_M-SLEIGH_TOUCH_M)));near.push([Math.max(0,at.s-hi,lo-at.s),t*t*(3-2*t)]);}
+        if(d>=len/2)break;}}
     // 車頭在空隙 < 10 m＋雪橇全長＋40 m 時開始起飛；空隙 < 10 m 時連最後一節都飛滿。
-    const L=hi-lo;m.flyM=0;if(!(gap<SLEIGH_FLY_FULL_M+L+SLEIGH_FLY_RAMP_M))return x=>railHeight(path,x);
-    const lift=x=>{const t=Math.max(0,Math.min(1,1-(gap+Math.max(0,(front-x)*facing)-SLEIGH_FLY_FULL_M-L)/SLEIGH_FLY_RAMP_M));return t?SLEIGH_FLY_M*t*t*(3-2*t)*openSky(path,x):0;};
+    const L=hi-lo;m.flyM=0;if(!near.some(([gap])=>gap<SLEIGH_FLY_FULL_M+L+SLEIGH_FLY_RAMP_M))return x=>railHeight(path,x);
+    const lift=x=>{const behind=Math.max(0,(front-x)*facing);let top=0;
+      for(const [gap,w] of near){const t=Math.max(0,Math.min(1,1-(gap+behind-SLEIGH_FLY_FULL_M-L)/SLEIGH_FLY_RAMP_M));top=Math.max(top,w*t*t*(3-2*t));}
+      return top&&top*(SLEIGH_FLY_LOW_M+(SLEIGH_FLY_M-SLEIGH_FLY_LOW_M)*openSky(path,x));};
     m.flyM=lift(front);
     return x=>{const h=railHeight(path,x);return h===null?null:h+lift(x);};
   }
@@ -488,7 +502,7 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
   function formationPath(v,profile){const path=profile.path;if(!path.level?.borrowed)return path;const state=motion.get(v.id),fresh=path.level(profile.s),level=fresh?.sourceWayId?fresh:state?.level||fresh;if(state)state.level=level;return Object.create(path,{level:{value:()=>level}});}
   // 新地景有自己的軌頂。明確在正層位、露天且軌頂不低於地表時，避免舊地形的負偏移讓車廂在橋前先變成地下，再切回地面。
   // 僅供車廂分層與明暗判斷。沒有新地景、缺少圖磚或開關未啟用時照舊。
-  // 浮洲橋下僅接受實際股道上這兩段露天車廂。先用當節中心排除橋區外車輛。
+  // 浮洲橋下僅接受實際股道上洞口外這幾段露天車廂。先用當節中心排除橋區外車輛。
   function fuzhouBox128(path,pose,v,part,facing){
     if(!v.route?.physical||pose.underground||pose.separateDepth126||v.xmasSleigh)return false;
     const [x,y]=pose.coordinate;
@@ -498,14 +512,15 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
     function onTrack(s){
       if(!(s>=0&&s<=path.length))return false;
       const l=path.level(s),way=String(l?.wayId);
-      return l?.kind==='surface'&&(way==='966445957'||way==='712373728');
+      // 洞口到平面段之間是一座短橋，也在同一座高架道路下：整節都在橋上的車廂要跟前後節一致。
+      return l?.kind==='surface'&&(way==='966445957'||way==='712373728')||l?.kind==='bridge'&&(way==='194118027'||way==='712373730');
     }
     return onTrack(pose.s)||onTrack(center-half)||onTrack(center+half);
   }
   function vehiclePortalPath(path){
     if(globalThis.RAIL_ISLAND_PORTAL_128===false||!terrainHeights()||!path?.level)return path;
     const g=engineGround();if(!g?.railTop)return path;
-    return {length:path.length,level(s){
+    return {length:path.length,closed:path.closed,at:s=>path.at(s),level(s){
       const l=path.level(s);
       if(l?.kind!=='surface'||!(l.layer>0&&l.offsetM<-3))return l;
       // 只處理浮洲兩股道的露天段。其他正層位路段仍可能受到舊地形遮蔽。
@@ -566,7 +581,8 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
           // 地下軌道線照舊半透明(profile-lines 的 .32),所以還看得出這一段在地下——只有列車改成實色。
           m.cars.forEach((car,k)=>{const part=parts[k],pose=poses[k],r=ml.MercatorCoordinate.fromLngLat(pose.coordinate).meterInMercatorCoordinateUnits()/unit;pose.underground=isUnderground(portalPath,pose.s);
             const inCut=visiblePath!==portalPath&&visiblePath.level(pose.s)?.daliaoOpen126;
-            if(inCut&&!pose.underground){
+            // 露天引道同樣可能低於舊地形：那幾節留在獨立深度那一層，不被舊地形截掉。
+            if((inCut||onRamp(portalPath.level?.(pose.s)))&&!pose.underground){
               const old=map.queryTerrainElevation?.(pose.coordinate);
               if(Number.isFinite(old)&&old>pose.height)pose.separateDepth126=true;
             }
@@ -604,6 +620,7 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
       if(heading!==null&&heading!==undefined){const angle=heading,dx=Math.cos(angle),dy=Math.sin(angle),a=screen,b=project([p[0]+dx*ratio,p[1]+dy*ratio,p[2]]),s=ratio/Math.max(.015,Math.hypot(b.x-a.x,b.y-a.y));
         for(const [x,y]of [[12,0],[5,3],[5,-3]]){arrowP.push(p[0]+(dx*x-dy*y)*s,p[1]+(dy*x+dx*y)*s,p[2]+.1);arrowC.push(color.r,color.g,color.b);}}
     });
+    map.railIslandTrainPoses=stats.poseSamples; // 新地景的近景在車底畫影子（landscape-web/near.mjs）
     headlightSpill.update(beams);stats.headlightSpill.totalMs=beamMs+stats.headlightSpill.buildMs;
     // 每節車廂的位置直接取自指派股道的里程；過岔道時自然逐節轉向。
     // 近距離或地表投影交疊不等於共用股道，不能再整列橫移來掩蓋派軌衝突。

@@ -184,6 +184,8 @@
   "教育部《臺灣台語常用詞辭典》": "교육부 ‘대만 타이위 상용어 사전’",
   "地景": "경관",
   "地形取自內政部 20 公尺網格數值地形模型（經 Mapterhorn，政府資料開放授權條款第1版）；衛星影像取自 Copernicus Sentinel-2（Contains modified Copernicus Sentinel data 2025–2026）；建物輪廓、道路與水域取自 Overture Maps Foundation（© OpenStreetMap 貢獻者，ODbL；部分建物輪廓取自東亞建物資料集 Shi 等 2023，CC BY 4.0）；臺北市部分建物的樓層數取自臺北市建築管理工程處「臺北市建築執照套繪圖」（政府資料開放授權條款第1版）；建物高度（估計樓層）：GHS-BUILT-H R2023A，歐盟執委會聯合研究中心（JRC）；Pesaresi, M.; Politis, P. (2023)，doi:10.2905/85005901-3A49-48DD-9D19-6261354F56FE。註明來源即可重用；地表覆蓋 © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium": "지형은 내정부 20m 수치 지형 모델(Mapterhorn 경유, 공공데이터 개방 라이선스 1.0), 위성 영상은 Copernicus Sentinel-2(Contains modified Copernicus Sentinel data 2025–2026), 건물 윤곽 · 도로 · 수역은 Overture Maps Foundation(© OpenStreetMap 기여자, ODbL; 일부 건물 윤곽은 동아시아 건물 데이터셋 Shi 외 2023, CC BY 4.0), 타이베이시 일부 건물의 층수는 타이베이시 건축관리공정처 ‘타이베이시 건축허가 도면’(공공데이터 개방 라이선스 1.0), 건물 높이(추정 층수)는 GHS-BUILT-H R2023A(유럽연합 집행위원회 공동연구센터 JRC; Pesaresi, M.; Politis, P. (2023), doi:10.2905/85005901-3A49-48DD-9D19-6261354F56FE, 출처 표기 시 재사용 가능), 토지 피복은 © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium 데이터를 사용해요",
+  "林相": "임상",
+  "阿里山林鐵祝山線一帶的針葉林與闊葉林分布取自內政部國土測繪中心「國土利用現況調查」（2022 年，政府資料開放授權條款第1版）；混生比例與每棵樹的樣子為示意": "아리산 산림철도 주산선 일대의 침엽수림과 활엽수림 분포는 내정부 국토측량제도센터의 ‘국토이용 현황조사’(2022년, 정부자료 개방 라이선스 제1판)에서 가져왔습니다. 혼합 비율과 나무 하나하나의 모양은 예시입니다",
 });
 // 12-01 刪帳號頁：App 內路徑、無法登入改用 Email、只刪部分資料（Play 資料安全性表單退件後補）
   Object.assign(all.ko, {

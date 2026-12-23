@@ -20,9 +20,10 @@ export function createPhysicalMotion(pack,profiles,dispatch,{requireSignature=tr
  const cache=new WeakMap(),bind=createPlanBinding(dispatch,{canJoin:geometry.joinable,canReverse:geometry.stationReversal}),sidings=createOvertakeSidings(pack,dispatch,geometry),pending=new Map(),recheck=new Set(),afrPolicy=createAfrTimetablePolicy(dispatch,pack);
  // 別班在某站的進出路徑（節點與邊資源）。用它自己的紀錄——它若在別站也待避改道，要算改過的；
  // 互相引用時只讀目前已選好的各站進路。尚未選股的部分沿用原派車，不再遞迴。
- function routeAt(T,name){
+ // usual＝它派車表上平常走的那一股，不看它在本站待避時改到哪裡。
+ function routeAt(T,name,usual=false){
   if(!T?.stops)return null;
-  const r=pending.get(T)||record(T),ids=r?.plan?.pathIds,fst=r?.stops||T.stops;if(!ids)return null;
+  const r=usual?bindingOf(T):pending.get(T)||record(T),ids=r?.plan?.pathIds,fst=r?.stops||T.stops;if(!ids)return null;
   const key=stationKey('tra_sched',name),j=fst.findIndex(s=>stationKey('tra_sched',s.name)===key);if(j<0)return null;
   const nodes=new Set(),res=new Set();
   for(const id of [ids[j-1],ids[j]])if(id!=null){const u=geometry.unfold(id);for(const n of u.nodeIds)nodes.add(String(n));for(const e of u.edges)res.add(e.resource);}
@@ -44,28 +45,33 @@ export function createPhysicalMotion(pack,profiles,dispatch,{requireSignature=tr
    const names=stops.map(s=>stationKey('tra_sched',s.name)),coords=stops.map(s=>Number.isFinite(s.lon)&&Number.isFinite(s.lat)?[s.lon,s.lat]:null),last=stops.length-1;
    const half=lengthOf(tr)/2,moves=[];let ids=plan.pathIds;
    stops.forEach((s,w)=>{
-    if(!yieldsAt(s)||!w||w===last)return;
+    // 起訖站平常不換股；山海號、平原號不在派車表，起訖站也要避開真車
+    if(!yieldsAt(s)||(!w||w===last)&&!tr.yieldsAll)return;
     const fixed=stops.map((x,k)=>!k||k===last||x.stop!==false||(!!x._plannedDwell&&k!==w));
-    const pick=peers=>{
+    const pick=(peers,platforms)=>{
      const avoidNodes=new Set(),avoidRes=new Set();
      for(const T of peers){
       const ts=T.stops?.find(x=>stationKey('tra_sched',x.name)===names[w]);
-      if(yieldsAt(ts)&&!servedFirst(T,ts,tr,s))continue;
+      // 山海號、平原號一律讓真車，不看誰先到。
+      const later=!tr.yieldsAll&&yieldsAt(ts)&&!servedFirst(T,ts,tr,s);
+      // 晚到的待避車自己會再選股。但它若是表定停靠（_ttYield），平常那股就是它的月台：預排待避的車先避開，沒有別股可停才讓它去換。
+      if(later&&!(platforms&&s._plannedDwell&&ts._ttYield))continue;
       // 先到的待避車還在排別站時，這一站的月台可能尚未定案。
-      const earlier=yieldsAt(ts)&&pending.get(T);
+      const earlier=!later&&yieldsAt(ts)&&pending.get(T);
       if(earlier){
        if(!earlier.readers.has(names[w]))earlier.readers.set(names[w],new Map());
        earlier.readers.get(names[w]).set(tr,w);
       }
-      const route=routeAt(T,s.name);if(!route)continue;
+      const route=routeAt(T,s.name,later);if(!route)continue;
       for(const n of route.nodes)avoidNodes.add(n);for(const x of route.res)avoidRes.add(x);
      }
-     return avoidNodes.size?sidings.reroute({ids,names,coords,fixed,w,avoidNodes,avoidRes,half}):null;
+     if(!avoidNodes.size)return null;
+     return w&&w<last?sidings.reroute({ids,names,coords,fixed,w,avoidNodes,avoidRes,half}):sidings[w?'terminal':'origin']({ids,names,half,arr:1,avoidNodes,avoidRes});
     };
     // 先避開待避窗前後 120 秒內到離站的每一班（它們的車身那時可能已壓在站場股道上）；排不出空股就從離待避窗最遠的放掉，最少留 ±30 秒那份。
     const [near,wide]=s._plannedDwell?[s._overtakePeers,s._overtakePeersWide]:[s._ttYield.peers,s._ttYield.peersWide];
     const peers=wide||near||[];
-    let r=null;for(let n=peers.length;!r&&n>=(near||[]).length;n--)r=pick(peers.slice(0,n));
+    let r=null;for(const platforms of [true,false])for(let n=peers.length;!r&&n>=(near||[]).length;n--)r=pick(peers.slice(0,n),platforms);
     if(r){
      // 只重新檢查曾依賴舊路徑、且現在和本車同一停點的後到車。
      for(const [reader,i] of progress.readers.get(names[w])||[]){
@@ -79,7 +85,8 @@ export function createPhysicalMotion(pack,profiles,dispatch,{requireSignature=tr
   }finally{pending.delete(tr);}
  }
  // stops＝綁定實際用的站序：略過派車表沒有的站之後的那一份（見 plan-binding.js），沒略過就是 tr.stops。
- function record(tr){if(cache.has(tr))return cache.get(tr);const binding=requireSignature?bind(tr):{plan:dispatch.plans[physicalTrainKey(tr)],basis:'unchecked'},bound=binding?.plan;let stops=binding?.stops||tr.stops;
+ const bindingOf=tr=>requireSignature?bind(tr):{plan:dispatch.plans[physicalTrainKey(tr)],basis:'unchecked'};
+ function record(tr){if(cache.has(tr))return cache.get(tr);const binding=bindingOf(tr),bound=binding?.plan;let stops=binding?.stops||tr.stops;
   if(!bound||bound.pathIds.length!==stops.length-1){cache.set(tr,null);return null;}
   const moved=(tr.sys||tr.system)==='tra_sched'&&stops.some(s=>s._plannedDwell||s._ttYield)?sidingsFor(tr,stops,bound):null,plan=moved?{...bound,pathIds:moved.pathIds}:bound;
   const afrRules=(tr.sys||tr.system)==='afr_sched'?afrPolicy(tr,plan):null;

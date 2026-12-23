@@ -82,7 +82,8 @@ function revise(now, changes) {
 const post = (fn, body, now) => fn(new Request('https://railisland.tw/x', { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body) }), env, now);
 const tok = c => c.repeat(64);
 const reg = (t, extra = {}, now = T0) => post(railPushRegister, { token: t, platform: 'ios', topic: 'tw.railisland.app.nativedev', lang: 'zh', off: [], ...extra }, now);
-const tick = now => railPushScheduled({ scheduledTime: now }, env, { fetch: fakeFetch });
+const tick = (now, opts = {}) => railPushScheduled({ scheduledTime: now }, env, { fetch: fakeFetch, ...opts });
+const ONE = { maxBatches: 1 }; // 一輪只送一批，用來停在送到一半的狀態
 const lastReq = () => db.prepare('SELECT * FROM rail_push_requests ORDER BY id DESC LIMIT 1').get();
 const devRow = t => db.prepare('SELECT * FROM rail_push_devices WHERE token = ?').get(t);
 const pushesTo = t => world.pushes.filter(p => p.token === t);
@@ -269,19 +270,44 @@ world.pushes = [];
 await tick(T0 + 732 * MIN);
 check('測試請求核可後：只送 A、F，不記事件', world.pushes.map(p => p.token).sort().join() === [A, F].sort().join() && !db.prepare(`SELECT v FROM rail_ai_kv WHERE k = 'push-incident:trtc' AND v LIKE ?`).get('%' + req.incident + '%'));
 
-// ── 12. 分批：每分鐘 200 台，記游標 ────────────────────────────────────────────────────────────
+// ── 12. 分批：一批 200 台記游標，一輪連續送很多批 ────────────────────────────────────────────────────────────
 for (let i = 0; i < 205; i++) db.prepare(`INSERT INTO rail_push_devices (token, platform, topic, created_ms, updated_ms) VALUES (?, 'ios', 'tw.railisland.app', 0, 0)`).run('0' + i.toString(16).padStart(63, '0'));
 const bulk = db.prepare(`SELECT id FROM rail_push_requests WHERE system = 'trtc' AND status = 'pending' AND test = 0`).get();
 db.prepare(`UPDATE rail_push_requests SET status = 'approved', decided_ms = ? WHERE id = ?`).run(T0 + 740 * MIN, bulk.id);
 world.pushes = [];
-await tick(T0 + 741 * MIN);
+await tick(T0 + 741 * MIN, ONE);
 let b1 = db.prepare('SELECT * FROM rail_push_requests WHERE id = ?').get(bulk.id);
-check('分批：第一分鐘送 200 台、還在送', world.pushes.length === 200 && b1.status === 'approved' && b1.sent === 200);
+check('分批：第一批送 200 台、記游標、還在送', world.pushes.length === 200 && b1.status === 'approved' && b1.sent === 200);
 const firstBatch = new Set(world.pushes.map(p => p.token));
 world.pushes = [];
 await tick(T0 + 742 * MIN);
 b1 = db.prepare('SELECT * FROM rail_push_requests WHERE id = ?').get(bulk.id);
 check('分批：第二分鐘從游標接著送、不重送、送完', b1.status === 'sent' && world.pushes.length > 0 && !world.pushes.some(p => firstBatch.has(p.token)), `${b1.status} ${b1.sent}`);
+{
+  // 一輪連續送：4,300 台＋原有的幾台。第一輪到批數上限停，第二輪從游標接完，每台只收到一次
+  const ins = db.prepare(`INSERT INTO rail_push_devices (token, platform, topic, apns_env, created_ms, updated_ms) VALUES (?, 'ios', 'tw.railisland.app', 'prod', 0, 0)`);
+  for (let i = 0; i < 4300; i++) ins.run('00ee' + i.toString(16).padStart(60, '0'));
+  const again = min => db.prepare(`UPDATE rail_push_requests SET status = 'approved', cursor = NULL, sent = 0, failed = 0, done_ms = NULL, decided_ms = ? WHERE id = ?`).run(T0 + min * MIN, bulk.id);
+  const row = () => db.prepare('SELECT * FROM rail_push_requests WHERE id = ?').get(bulk.id);
+  again(743); world.pushes = [];
+  let o = await tick(T0 + 744 * MIN);
+  check('連續送：一輪送 20 批共 4,000 台就停（留子請求給其他推播迴圈）', o.send.batches === 20 && world.pushes.length === 4000 && row().status === 'approved', `${o.send.batches} ${world.pushes.length}`);
+  o = await tick(T0 + 745 * MIN);
+  const got = world.pushes.map(p => p.token);
+  check('連續送：下一輪接著送完，沒有人收到兩次', row().status === 'sent' && got.length > 4300 && new Set(got).size === got.length && row().sent === got.length, `${row().status} ${got.length}/${new Set(got).size}`);
+  again(746); world.pushes = [];
+  o = await tick(T0 + 747 * MIN, { budgetMs: 0 });
+  check('連續送：時間用完就不開新的一批（至少送一批）', o.send.batches === 1 && world.pushes.length === 200 && row().status === 'approved', `${o.send.batches}`);
+  // 送到一半有新的一則核可（恢復）：同一輪就改送新的，舊的停
+  const nextId = db.prepare(`INSERT INTO rail_push_requests (created_ms, system, incident, category, tier, audience, title, body, status, decided_ms) SELECT created_ms, system, incident, 'recovery', tier, audience, title, body, 'pending', decided_ms + 1 FROM rail_push_requests WHERE id = ? RETURNING id`).get(bulk.id).id;
+  world.pushes = []; let n = 0;
+  const midway = (url, init) => { if (String(url).includes('push.apple.com') && ++n === 450) db.prepare(`UPDATE rail_push_requests SET status = 'approved' WHERE id = ?`).run(nextId); return fakeFetch(url, init); };
+  await tick(T0 + 748 * MIN, { fetch: midway });
+  const olds = world.pushes.filter(p => p.payload.rp.id === bulk.id).length, news = world.pushes.filter(p => p.payload.rp.id === nextId).length;
+  check('連續送：送到一半核可了恢復，當批送完就換成恢復、舊的作廢', olds === 600 && news === 3400 && row().status === 'superseded', `${olds} ${news} ${row().status}`);
+  db.prepare(`DELETE FROM rail_push_devices WHERE token LIKE '00ee%'`).run();
+  db.prepare(`UPDATE rail_push_requests SET status = 'sent' WHERE status = 'approved'`).run();
+}
 
 // ── 13. 推播大小 ─────────────────────────────────────────────────────────────────────────────
 const long = '很長'.repeat(400);
@@ -410,17 +436,17 @@ req = lastReq();
 check('自動核可：檢查通過直接 approved、記核可時間，不送核可請求、不存隨機碼', req.system === 'tymc' && req.status === 'approved' && req.decided_ms === T0 + 1105 * MIN
   && req.check_verdict === 'pass' && !req.nonce_hash && !req.admin_sent && world.pushes.length === 0, `${req.status} ${req.decided_ms} admin=${req.admin_sent} pushes=${world.pushes.length}`);
 check('自動核可：同系統還在等人的舊草稿改成作廢', rowOf(tyFail.id).status === 'superseded' && rowOf(tyHalf.id).status === 'superseded');
-// 下一分鐘開始送；同一分鐘整理頁又出一版（恢復），草稿寫在送完這一批之後
+// 下一分鐘開始送；同一分鐘整理頁又出一版（恢復），草稿跟發送同時寫
 world.pushes = [];
 world.draft = b => reply(b.model, draftOut('recovery', '機捷恢復正常'));
 revise(T0 + 1105.5 * MIN, { tymc: entry('正常', '全線恢復', T0 + 1105.5 * MIN) });
-await tick(T0 + 1106 * MIN);
+await tick(T0 + 1106 * MIN, ONE);
 const tyRec = lastReq(), tyStop = rowOf(req.id);
 check('自動核可：下一分鐘起分批推給使用者，沒有核可請求', notices(req.id).length > 0 && world.pushes.every(p => p.payload.rp.kind !== 'approval') && tyStop.sent > 0, `notices=${notices(req.id).length}`);
-check('自動核可前提：推全體一分鐘送不完（還在送），恢復也自動核可（沿用推全體）', tyStop.status === 'approved' && !!tyStop.cursor
+check('自動核可前提：這一輪還沒送完，恢復也自動核可（沿用推全體）', tyStop.status === 'approved' && !!tyStop.cursor
   && tyRec.category === 'recovery' && tyRec.status === 'approved' && tyRec.audience === 'all', `${tyStop.status} ${tyRec.category} ${tyRec.status} ${tyRec.audience}`);
 world.pushes = [];
-await tick(T0 + 1107 * MIN);
+await tick(T0 + 1107 * MIN, ONE);
 const tyStop2 = rowOf(req.id);
 check('同系統新的一則核可了：舊的停在送到的地方（作廢、不再送），新的從頭送', tyStop2.status === 'superseded' && tyStop2.cursor === tyStop.cursor && tyStop2.sent === tyStop.sent
   && notices(req.id).length === 0 && notices(tyRec.id).length > 0, `${tyStop2.status} old=${notices(req.id).length} new=${notices(tyRec.id).length}`);
@@ -428,7 +454,7 @@ check('同系統新的一則核可了：舊的停在送到的地方（作廢、�
 world.pushes = []; world.fcmSends = [];
 world.draft = b => reply(b.model, draftOut('suspension', '北捷測試停駛'));
 db.prepare(`INSERT INTO rail_ai_kv (k, v, updated_ms) VALUES ('push-test:trtc', '1', ?)`).run(T0);
-await tick(T0 + 1110 * MIN);
+await tick(T0 + 1110 * MIN, ONE);
 const tyTest = lastReq();
 check('自動核可：測試請求通過也是 approved、對象是測試機，正式那則照送', tyTest.test === 1 && tyTest.audience === 'testers' && tyTest.status === 'approved' && !approvalOf(tyTest.id)
   && rowOf(tyRec.id).status !== 'superseded', `${tyTest.test} ${tyTest.audience} ${tyTest.status} rec=${rowOf(tyRec.id).status}`);

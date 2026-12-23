@@ -115,7 +115,9 @@ test('省電只跟隨使用者自己打開的', () => {
 
 test('手動優先，其次是七天內量到的結果', () => {
   const auto = { 'trainmap-ride-quality-auto': stored('smooth') };
-  assert.equal(device({ ...phone, local: box(auto) }).board().level(), 'smooth');
+  assert.equal(device({ ...desk, local: box(auto) }).board().level(), 'smooth');
+  // 舊版在手機上記住的順暢，直接換成輕量。
+  assert.equal(device({ ...phone, local: box(auto) }).board().level(), 'light');
   assert.equal(device({ ...phone, local: box({ ...auto, 'trainmap-ride-quality': 'fine', 'trainmap-powersave': '1' }) }).board().level(), 'fine');
   assert.equal(device({ ...phone, local: box(auto), day: 8 }).board().level(), 'standard');
   for (const bad of ['{', 'null', '{"level":"smooth"}', '{"level":"toString","until":1900000000000}']) {
@@ -179,25 +181,39 @@ test('畫布一改尺寸，同一格就補畫', () => {
   }
 });
 
-test('跑不動就逐級下降，即時縮小畫布並記住，不再升回去', () => {
-  const d = device({ ...phone, cost: (level, [x, y]) => 14 + x * y / 4e4 }).board();
-  const before = d.canvas[0] * d.canvas[1];
+test('手機和平板跑不動就從標準直接到輕量，即時縮小畫布並記住，不再升回去', () => {
+  for (const kind of [phone, tablet]) {
+    const seen = new Set();
+    const d = device({ ...kind, cost: level => { seen.add(level); return 45; } }).board();
+    const before = d.canvas[0] * d.canvas[1];
+    d.run(40);
+    assert.deepEqual([...seen], ['standard', 'light']);
+    assert.equal(JSON.parse(d.local.getItem('trainmap-ride-quality-auto')).level, 'light');
+    assert(d.canvas[0] * d.canvas[1] < before && d.sized > 1);
+    assert.equal(d.quality.loaded, 'standard');
+    assert.equal(d.top.RideQuality.stale(d.frame), true);
+    d.cost = 3; d.run(90);
+    assert.equal(d.level(), 'light');
+    assert.equal(d.leave().board().quality.params.quality, 'low');
+  }
+});
+
+test('自己開省電的手機用順暢，還是跑不動才到輕量', () => {
+  const d = device({ ...phone, cost: 20, local: box({ 'trainmap-powersave': '1' }) }).board();
   d.run(40);
-  assert.equal(d.level(), 'smooth');
-  assert.equal(JSON.parse(d.local.getItem('trainmap-ride-quality-auto')).level, 'smooth');
-  assert(d.canvas[0] * d.canvas[1] <= before && d.sized > 1);
-  assert.equal(d.quality.loaded, 'standard');
-  d.cost = 3; d.run(90);
   assert.equal(d.level(), 'smooth');
   d.cost = 45; d.run(20);
   assert.equal(d.level(), 'light');
-  assert.equal(d.leave().board().quality.params.quality, 'low');
 });
 
 test('電腦跟不上也會下降', () => {
   const d = device({ ...desk, cost: (level, [x, y]) => 6 + x * y / 1e5 }).board();
   d.run(20);
   assert.equal(d.level(), 'standard');
+  // 電腦照舊一級一級降。
+  const seen = new Set();
+  device({ ...desk, cost: level => { seen.add(level); return 45; } }).board().run(60);
+  assert.deepEqual([...seen], ['fine', 'standard', 'smooth', 'light']);
 });
 
 test('系統把畫面限在 30 格時不降級', () => {
@@ -308,7 +324,7 @@ test('橫拿時放不下儀表，改用角落小地圖也能上車', () => {
 
 test('回地圖後保留的車窗，級別不合才重新載入', () => {
   const { local, top, frame } = device(phone).board();
-  const stale = level => { local.setItem('trainmap-ride-quality-auto', stored(level)); return device({ ...phone, local }).top.RideQuality.stale(frame); };
+  const stale = level => { local.setItem('trainmap-ride-quality', level); return device({ ...phone, local }).top.RideQuality.stale(frame); };
   assert.equal(top.RideQuality.stale(frame), false);
   assert.deepEqual(['standard', 'smooth', 'light', 'fine'].map(stale), [false, false, true, true]);
 });
@@ -317,7 +333,7 @@ test('儲存空間被瀏覽器關掉時照樣能上車', () => {
   const blocked = { getItem() { throw Error('blocked'); }, setItem() { throw Error('blocked'); }, removeItem() { throw Error('blocked'); } };
   const d = device({ ...phone, cost: 30, local: blocked, session: blocked }).board();
   d.run(20);
-  assert.equal(d.level(), 'smooth');
+  assert.equal(d.level(), 'light');
 });
 
 test('網站的接點都在', () => {

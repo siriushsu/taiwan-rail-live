@@ -140,7 +140,9 @@ const shallowHill=Object.entries(E).filter(([,e])=>e.boreKind==='subsurface'&&e.
 if(JSON.stringify(shallowHill)!==JSON.stringify([...SHALLOW_HILL_EXPECTED].sort()))failures.push(`G4 起伏 ≥20 m 卻判都市地下的有 ${shallowHill.length} 條，與預期名單 ${SHALLOW_HILL_EXPECTED.length} 條不符——新命中要先人工確認現地`);
 // 分類對了還要看畫面：改判之前這兩段在平面地圖浮在地面上 +8 公尺，交會淨距再把新左營的平面臺鐵頂高 3.7 公尺。
 const shallowFlatMax=Math.max(...SHALLOW_HILL_EXPECTED.map(id=>Math.max(...(E[id]?.flatOffsets||[Infinity]))));
-if(!(shallowFlatMax<0))failures.push(`G4 改判為都市地下的段在平面地圖最高 ${shallowFlatMax.toFixed(2)}m，沒有降到地面下`);
+// 洞口與露天段共用節點，露天段的下限是地面，所以洞口那一點剛好是 0；整段仍須降到地面下。
+const shallowFlatTop=Math.max(...SHALLOW_HILL_EXPECTED.map(id=>Math.min(...(E[id]?.flatOffsets||[Infinity]))));
+if(!(shallowFlatMax<=.01&&shallowFlatTop<-3))failures.push(`G4 改判為都市地下的段在平面地圖最高 ${shallowFlatMax.toFixed(2)}m、最淺一段只到 ${shallowFlatTop.toFixed(2)}m，沒有降到地面下`);
 const XZY_AT=[120.3083,22.6887],XZY_TRA=['93484396','501182457','501190266','501190268','501190269','595516451','1061049301'];
 let xzyMax=-Infinity,xzyN=0;
 for(const id of XZY_TRA){const e=E[id],w=wayById.get(id);if(!e?.flatOffsets||!w){failures.push(`G4 新左營臺鐵 ${id} 不見了（來源重切了？）`);continue;}

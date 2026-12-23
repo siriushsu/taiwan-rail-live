@@ -1,7 +1,7 @@
 // AI 營運整理的推播（P2 iOS、P3 Android）：整理頁每出新的一版，就替改到的系統各寫一則推播草稿，再跑 AI 檢查（另一個模型拿官方原文核對）。
-// 檢查通過（每一項都打勾）的直接核可，下一分鐘起分批推給使用者（12-13 起；之前每一則都要人核可，檢查只記錄、不影響發送）。
+// 檢查通過（每一項都打勾）的直接核可，下一分鐘開始推給使用者（12-13 起；之前每一則都要人核可，檢查只記錄、不影響發送）。
 // 沒通過或檢查沒跑完的送核可請求到管理者的手機：按「核可送出」才推，沒人處理就過期，不會自動發。
-// 同系統有新的一則核可了，舊的那則沒送完就停在送到的地方（推全體要分批送幾十分鐘，見 sendApproved）。
+// 同系統有新的一則核可了，舊的那則沒送完就停在送到的地方（推全體要分好幾批送，見 sendApproved）。
 // schema：schema/0016_rail_push.sql。整理本身在 rail_ai_status.mjs。
 //
 // 推給誰由規則決定，模型只判斷這次變化屬於哪一類（category）：
@@ -29,7 +29,10 @@ const PRICES = {
 };
 const PENDING_MAX_MS = 6 * 3600e3; // 核可請求放多久沒人處理就過期
 const INCIDENT_MAX_MS = 7 * 86400e3; // 一件事這麼久沒有新推播，下一則當成新的一件事
-const SEND_BATCH = 200; // 每分鐘最多送幾台：同一個 cron 還有跟車卡等推播迴圈，共用子請求額度
+const SEND_BATCH = 200; // 一批幾台：每批送完就記游標，中途斷掉最多重送這一批
+// 一輪連續送很多批（12-23 起；之前每分鐘只送一批，12,605 台要送 63 分鐘。正式站一批約 4 秒）。
+const SEND_BUDGET_MS = 48e3; // 超過就不開新的一批，剩下的下一分鐘接著送；最慢的一批（每台都逾時）約 50 秒，加起來不會超過 SEND_LOCK_MS
+const SEND_MAX_BATCHES = 20; // 一輪最多 4,000 台：同一個 cron 還有跟車卡等推播迴圈，共用一發 10,000 個子請求
 const SEND_PARALLEL = 20;
 const SEND_LOCK_MS = 2 * 60e3;
 const FAIL_MAX = 3; // 同一個 token 連續幾次 BadDeviceToken 就刪掉
@@ -107,7 +110,7 @@ const DRAFT_SYSTEM = `你替軌島 App 寫鐵道營運推播。輸入是同一�
 - major：重大事故；路線、設備或電車線故障造成區間封鎖，例如單線雙向行車、雙線不通、路線中斷（只封一條正線、另一條還能走也算）；加開列車；颱風或地震的全面營運方案。但沒有整線或主要區段停駛。
 - minor：班距調整、部分車次截短或取消、沒有區間封鎖的列車延誤、單站設施異常等局部調整。
 - recovery：恢復正常營運，或停駛區段部分恢復。
-- none：不值得推，例如措辭小修、只是重述上一版、跟乘客要不要出門或改搭無關。
+- none：不值得推，例如措辭小修、只是重述上一版、只改了預計恢復的時間、跟乘客要不要出門或改搭無關。
 
 寫法：
 - 只用這一版寫明的內容，不推定、不補充。時刻、區間、車次照抄。
@@ -315,81 +318,92 @@ export async function apnsSend(env, jwt, row, payload, { collapseId, ttlSec }, f
   return last;
 }
 
-// 核可過的推播：每分鐘送一批，記游標（token 字典序），送完標 sent。
-async function sendApproved(env, db, now, fetchImpl) {
+// 核可過的推播：一批一批連續送，記游標（token 字典序），送完標 sent、接著送下一則；時間或批數用完就停，下一分鐘接著送。
+async function sendApproved(env, db, now, fetchImpl, { budgetMs, maxBatches }) {
+  const t0 = Date.now();
   const pick = () => db.prepare(`SELECT * FROM rail_push_requests WHERE status = 'approved' ORDER BY decided_ms, id LIMIT 1`).first();
-  let req = await pick();
-  if (!req) return null;
+  if (!await pick()) return null;
   if (!env.APNS_KEY_P8 && !fcmConfigured(env)) return { skipped: 'no push keys' };
   const got = await db.prepare(`INSERT INTO rail_ai_kv (k, v, updated_ms) VALUES ('push_send_lock', ?, ?)
     ON CONFLICT(k) DO UPDATE SET v = excluded.v, updated_ms = excluded.updated_ms WHERE CAST(rail_ai_kv.v AS INTEGER) < ?`)
     .bind(String(now + SEND_LOCK_MS), now, now).run();
   if (!got.meta || got.meta.changes !== 1) return { skipped: 'locked by another run' };
+  const out = { batches: 0, sent: 0, failed: 0, done: [] };
   try {
-    // 同系統有更新的一則核可了，舊的沒送完就停在送到的地方：推全體要分批送幾十分鐘，這期間核可的恢復或更新排在後面，
-    // 後面的人不該先收到過期的那則。已送出的不收回；測試與正式各算各的。放在鎖裡做：送到一半的那一輪最後會把狀態寫回 approved。
-    const stale = await db.prepare(`UPDATE rail_push_requests SET status = 'superseded' WHERE status = 'approved' AND EXISTS (
-      SELECT 1 FROM rail_push_requests n WHERE n.system = rail_push_requests.system AND n.test = rail_push_requests.test
-        AND n.status = 'approved' AND n.id > rail_push_requests.id)`).run();
-    if (stale.meta && stale.meta.changes) req = await pick();
-    // 第一批：記下這件事推到哪個範圍（恢復正常時沿用）。測試請求不算一件事。
-    if (!req.cursor && !req.test && req.category !== 'recovery') {
-      const inc = await kvGet(db, 'push-incident:' + req.system);
-      const wider = inc && inc.id === req.incident && inc.tier !== 'general' ? inc.tier : req.tier;
-      await kvPut(db, 'push-incident:' + req.system, { id: req.incident, tier: wider, at: now }, now).run();
+    while (out.batches < maxBatches && (!out.batches || Date.now() - t0 < budgetMs)) {
+      // 同系統有更新的一則核可了，舊的沒送完就停在送到的地方：送到一半才核可的恢復或更新排在後面，
+      // 後面的人不該先收到過期的那則。已送出的不收回；測試與正式各算各的。每一批之前都看一次；放在鎖裡做：每一批最後會把狀態寫回 approved。
+      await db.prepare(`UPDATE rail_push_requests SET status = 'superseded' WHERE status = 'approved' AND EXISTS (
+        SELECT 1 FROM rail_push_requests n WHERE n.system = rail_push_requests.system AND n.test = rail_push_requests.test
+          AND n.status = 'approved' AND n.id > rail_push_requests.id)`).run();
+      const req = await pick();
+      if (!req) break;
+      const r = await sendBatch(env, db, req, now, fetchImpl);
+      out.batches++; out.sent += r.sent; out.failed += r.failed;
+      if (r.done) out.done.push(req.id);
     }
-    const [where, binds] = audienceWhere(req, now);
-    const rows = (await db.prepare(`SELECT d.token, d.platform, d.topic, d.apns_env, d.lang, d.fail_streak FROM rail_push_devices d
-      WHERE d.token > ? AND ${where} ORDER BY d.token LIMIT ?`).bind(req.cursor || '', ...binds, SEND_BATCH).all()).results;
-    const android = d => d.platform === 'android';
-    const jwt = env.APNS_KEY_P8 && rows.some(d => !android(d)) ? await laJwt(env) : null;
-    let fcm = null;
-    if (fcmConfigured(env) && rows.some(android)) {
-      try { fcm = await fcmAuth(env, fetchImpl); } catch (e) { console.error('[cron rail-push] FCM access token 拿不到:', String((e && e.message) || e)); }
-    }
-    const writes = [];
-    let sent = 0, failed = 0, reset403 = false, resetFcm = false;
-    const drop = d => writes.push(db.prepare('DELETE FROM rail_push_devices WHERE token = ?').bind(d.token));
-    const strike = d => writes.push(d.fail_streak + 1 >= FAIL_MAX ? db.prepare('DELETE FROM rail_push_devices WHERE token = ?').bind(d.token)
-      : db.prepare('UPDATE rail_push_devices SET fail_streak = fail_streak + 1 WHERE token = ?').bind(d.token));
-    const delivered = (d, update) => {
-      sent++;
-      writes.push(update);
-      if (req.tier === 'general' && !req.test) writes.push(db.prepare('INSERT OR IGNORE INTO rail_push_recipients (incident, token, at_ms) VALUES (?, ?, ?)').bind(req.incident, d.token, now));
-    };
-    for (let i = 0; i < rows.length; i += SEND_PARALLEL) {
-      await Promise.all(rows.slice(i, i + SEND_PARALLEL).map(async d => {
-        const lang = LANGS.includes(d.lang) ? d.lang : 'zh';
-        if (android(d)) {
-          if (!fcm) { failed++; return; }
-          const r = await fcmSend(fcm, fcmNoticeMessage(req, lang, d.token), fetchImpl);
-          if (r.ok) return delivered(d, db.prepare('UPDATE rail_push_devices SET fail_streak = 0 WHERE token = ?').bind(d.token));
-          failed++;
-          if (r.code === 'UNREGISTERED') drop(d);
-          else if (r.code === 'INVALID_ARGUMENT' || r.code === 'SENDER_ID_MISMATCH') strike(d);
-          else if (r.status === 401 || r.status === 403) resetFcm = true;
-          return;
-        }
-        if (!jwt) { failed++; return; }
-        const r = await apnsSend(env, jwt, d, noticePayload(req, lang), { collapseId: 'rs-' + req.system, ttlSec: 3 * 3600 }, fetchImpl);
-        if (r.ok) return delivered(d, db.prepare('UPDATE rail_push_devices SET apns_env = ?, fail_streak = 0 WHERE token = ?').bind(r.env, d.token));
-        failed++;
-        if (r.status === 410) drop(d);
-        else if (r.status === 400 && (r.reason === 'BadDeviceToken' || r.reason === 'DeviceTokenNotForTopic')) strike(d);
-        else if (r.status === 403) reset403 = true;
-      }));
-    }
-    if (reset403) laJwtReset();
-    if (resetFcm) fcmReset();
-    const done = rows.length < SEND_BATCH;
-    writes.push(db.prepare(`UPDATE rail_push_requests SET cursor = ?, sent = sent + ?, failed = failed + ?, status = ?, done_ms = ? WHERE id = ?`)
-      .bind(rows.length ? rows[rows.length - 1].token : req.cursor, sent, failed, done ? 'sent' : 'approved', done ? now : null, req.id));
-    if (done && req.category === 'recovery' && !req.test) writes.push(db.prepare('DELETE FROM rail_ai_kv WHERE k = ?').bind('push-incident:' + req.system));
-    await db.batch(writes);
-    return { id: req.id, sent, failed, done };
+    return out;
   } finally {
     await db.prepare(`UPDATE rail_ai_kv SET v = '0', updated_ms = ? WHERE k = 'push_send_lock'`).bind(Date.now()).run();
   }
+}
+
+async function sendBatch(env, db, req, now, fetchImpl) {
+  // 第一批：記下這件事推到哪個範圍（恢復正常時沿用）。測試請求不算一件事。
+  if (!req.cursor && !req.test && req.category !== 'recovery') {
+    const inc = await kvGet(db, 'push-incident:' + req.system);
+    const wider = inc && inc.id === req.incident && inc.tier !== 'general' ? inc.tier : req.tier;
+    await kvPut(db, 'push-incident:' + req.system, { id: req.incident, tier: wider, at: now }, now).run();
+  }
+  const [where, binds] = audienceWhere(req, now);
+  const rows = (await db.prepare(`SELECT d.token, d.platform, d.topic, d.apns_env, d.lang, d.fail_streak FROM rail_push_devices d
+    WHERE d.token > ? AND ${where} ORDER BY d.token LIMIT ?`).bind(req.cursor || '', ...binds, SEND_BATCH).all()).results;
+  const android = d => d.platform === 'android';
+  const jwt = env.APNS_KEY_P8 && rows.some(d => !android(d)) ? await laJwt(env) : null;
+  let fcm = null;
+  if (fcmConfigured(env) && rows.some(android)) {
+    try { fcm = await fcmAuth(env, fetchImpl); } catch (e) { console.error('[cron rail-push] FCM access token 拿不到:', String((e && e.message) || e)); }
+  }
+  const writes = [];
+  let sent = 0, failed = 0, reset403 = false, resetFcm = false;
+  const drop = d => writes.push(db.prepare('DELETE FROM rail_push_devices WHERE token = ?').bind(d.token));
+  const strike = d => writes.push(d.fail_streak + 1 >= FAIL_MAX ? db.prepare('DELETE FROM rail_push_devices WHERE token = ?').bind(d.token)
+    : db.prepare('UPDATE rail_push_devices SET fail_streak = fail_streak + 1 WHERE token = ?').bind(d.token));
+  const delivered = (d, update) => {
+    sent++;
+    writes.push(update);
+    if (req.tier === 'general' && !req.test) writes.push(db.prepare('INSERT OR IGNORE INTO rail_push_recipients (incident, token, at_ms) VALUES (?, ?, ?)').bind(req.incident, d.token, now));
+  };
+  for (let i = 0; i < rows.length; i += SEND_PARALLEL) {
+    await Promise.all(rows.slice(i, i + SEND_PARALLEL).map(async d => {
+      const lang = LANGS.includes(d.lang) ? d.lang : 'zh';
+      if (android(d)) {
+        if (!fcm) { failed++; return; }
+        const r = await fcmSend(fcm, fcmNoticeMessage(req, lang, d.token), fetchImpl);
+        if (r.ok) return delivered(d, db.prepare('UPDATE rail_push_devices SET fail_streak = 0 WHERE token = ?').bind(d.token));
+        failed++;
+        if (r.code === 'UNREGISTERED') drop(d);
+        else if (r.code === 'INVALID_ARGUMENT' || r.code === 'SENDER_ID_MISMATCH') strike(d);
+        else if (r.status === 401 || r.status === 403) resetFcm = true;
+        return;
+      }
+      if (!jwt) { failed++; return; }
+      const r = await apnsSend(env, jwt, d, noticePayload(req, lang), { collapseId: 'rs-' + req.system, ttlSec: 3 * 3600 }, fetchImpl);
+      if (r.ok) return delivered(d, db.prepare('UPDATE rail_push_devices SET apns_env = ?, fail_streak = 0 WHERE token = ?').bind(r.env, d.token));
+      failed++;
+      if (r.status === 410) drop(d);
+      else if (r.status === 400 && (r.reason === 'BadDeviceToken' || r.reason === 'DeviceTokenNotForTopic')) strike(d);
+      else if (r.status === 403) reset403 = true;
+    }));
+  }
+  if (reset403) laJwtReset();
+  if (resetFcm) fcmReset();
+  const done = rows.length < SEND_BATCH;
+  writes.push(db.prepare(`UPDATE rail_push_requests SET cursor = ?, sent = sent + ?, failed = failed + ?, status = ?, done_ms = ? WHERE id = ?`)
+    .bind(rows.length ? rows[rows.length - 1].token : req.cursor, sent, failed, done ? 'sent' : 'approved', done ? now : null, req.id));
+  if (done && req.category === 'recovery' && !req.test) writes.push(db.prepare('DELETE FROM rail_ai_kv WHERE k = ?').bind('push-incident:' + req.system));
+  await db.batch(writes);
+  return { sent, failed, done };
 }
 
 // ── 排程入口（worker.js 每分鐘 cron，在 AI 整理之後）────────────────────────────────────────
@@ -433,17 +447,20 @@ async function runTests(env, db, now, fetchImpl) {
   return out;
 }
 
-export async function railPushScheduled(event, env, { fetch: fetchImpl = fetch } = {}) {
+export async function railPushScheduled(event, env, { fetch: fetchImpl = fetch, budgetMs = SEND_BUDGET_MS, maxBatches = SEND_MAX_BATCHES } = {}) {
   const db = env.DELAY_DB;
   const now = event && event.scheduledTime ? event.scheduledTime : Date.now();
   await db.prepare(`UPDATE rail_push_requests SET status = 'expired' WHERE status = 'pending' AND created_ms < ?`).bind(now - PENDING_MAX_MS).run();
-  const send = await sendApproved(env, db, now, fetchImpl);
-  const key = !!env.ANTHROPIC_API_KEY;
-  const tests = key ? await runTests(env, db, now, fetchImpl) : null;
-  const drafts = key ? await draftChanged(env, db, now, fetchImpl) : null;
+  // 發送與寫草稿同時跑：發送一輪最長快一分鐘，新的一版（例如恢復正常）不能等它送完才開始寫。
+  // 兩邊都跑完才往外拋錯，不然先失敗的那邊會讓 cron 提早結束、把另一邊砍掉。
+  const [sendR, draftR] = await Promise.allSettled([
+    sendApproved(env, db, now, fetchImpl, { budgetMs, maxBatches }),
+    (async () => env.ANTHROPIC_API_KEY ? [await runTests(env, db, now, fetchImpl), await draftChanged(env, db, now, fetchImpl)] : [null, null])(),
+  ]);
   if (new Date(now + 8 * 3600e3).toISOString().slice(11, 16) === '03:04')
     await db.prepare('DELETE FROM rail_push_recipients WHERE at_ms < ?').bind(now - RECIPIENT_KEEP_MS).run();
-  return { send, tests, drafts };
+  for (const r of [sendR, draftR]) if (r.status === 'rejected') throw r.reason;
+  return { send: sendR.value, tests: draftR.value[0], drafts: draftR.value[1] };
 }
 
 // ── 端點（worker.js 先做方法與限流檢查）──────────────────────────────────────────────────────

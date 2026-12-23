@@ -171,6 +171,7 @@ export function createT2Near({ T, U, mat, geo, scene }) {
   mesh.frustumCulled = false;
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.name = "t2-near";
+  const pine = mesh.userData.pine = new Uint8Array(cap);
   mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
   mesh.customDepthMaterial = depthMat(T, U, true);
   scene.add(mesh);
@@ -245,6 +246,7 @@ export function createT2Near({ T, U, mat, geo, scene }) {
     const IM = mesh.instanceMatrix.array, IC = mesh.instanceColor.array, NT = aNT.array, O = aO.array;
     for (let j = 0; j < k; j++) {
       const { m, i } = cand[j], A = m.instanceMatrix.array, W = m.matrixWorld.elements, C = m.instanceColor.array, S = m.geometry.attributes.aNT?.array;
+      pine[j] = m.userData.pine ? m.userData.pine[i] : 0;
       for (let q = 0; q < 16; q++) IM[j * 16 + q] = A[i * 16 + q];
       O[j * 3] = W[12];
       O[j * 3 + 1] = W[13];

@@ -8,7 +8,32 @@
   const MAX_RATE = 1.5;    // 倍速再快，發車與進站就對不上畫面，只放行駛聲
   const DUCK = .53;        // 報站時壓低，跟車包其他聲音相同
 
+  // 聖誕老人雪橇沒有馬達與輪軌，只有馴鹿身上的鈴：跑得快鈴就響，停下來就靜。
+  // 音檔由 scripts/build_sleigh_sound.mjs 產，內容每 BELL 秒重複一次，從哪一點開始循環都接得起來
+  const BELL = 12;
+  function sleighBells(context, synth) {
+    const out = context.createGain(); let source = null, level = 0;
+    synth.disconnect(); out.gain.value = 0; out.connect(window.rideTrainDestination || context.destination);
+    fetch(new URL('../sleigh/bells.mp3', base)).then(r => { if (!r.ok) throw Error('雪橇鈴 ' + r.status); return r.arrayBuffer(); })
+      .then(b => context.decodeAudioData(b)).then(buffer => {
+        source = context.createBufferSource();
+        Object.assign(source, { buffer, loop: true, loopStart: .1, loopEnd: .1 + BELL }); source.connect(out); source.start(0, .1);
+      }).catch(e => console.warn('[列車視角] 雪橇鈴讀不到', e));
+    function set(to, now, slow) { if (Math.abs(to - level) > .01 || !to && level) out.gain.setTargetAtTime(level = to, now, slow); }
+    window.addEventListener('pagehide', () => { try { source?.stop(); } catch {} });
+    return {
+      update(frame, now) {
+        const run = Math.min(1, Math.abs(frame.v || 0) / 45);
+        set(run > .03 ? .3 + .7 * run : 0, now, .25);
+        if (source) source.playbackRate.value = .92 + .12 * run;
+      },
+      stop(now) { set(0, now, .02); },
+      get now() { return source && level ? 'bells' : ''; }
+    };
+  }
+
   window.traWheelSound = function (context, synth) {
+    if (window.sleighRide) return sleighBells(context, synth);
     const out = context.createGain(), clips = {};
     out.connect(context.destination);
     synth.disconnect();

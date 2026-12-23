@@ -1,4 +1,4 @@
-// AI 營運整理（P1）：每 3 分鐘掃官方公告列表與首頁燈號，偵測到營運相關變化就請 Claude 增量改寫那個系統，
+// AI 營運整理（P1）：每分鐘看台鐵官網的路線運行狀態、每 3 分鐘掃其他官方公告列表與首頁燈號，偵測到營運相關變化就請 Claude 增量改寫那個系統，
 // 每一版存進 D1；/api/rail-status 讀最新一版給 rail-status.html。
 // 跟人工彙整（data/rail_weather_bulletin.json、weather-status.html、三個通阻端點裡的「軌島」那則）完全分開，
 // 不改既有端點的輸出。schema：schema/0015_rail_ai_status.sql。原型與颱風重播在 native/build/ai-bulletin-proto/。
@@ -22,7 +22,7 @@ export const RAIL_AI_SYSTEMS = [
 const SYSTEM_IDS = new Set(RAIL_AI_SYSTEMS.map(s => s.id));
 export const labelOf = id => (RAIL_AI_SYSTEMS.find(s => s.id === id) || {}).label || id;
 
-const EVERY_MIN = 3;
+const EVERY_MIN = 3; // 一般來源幾分鐘掃一次；同一個系統兩次整理也至少隔這麼久（標 fast 的來源每分鐘看，但改字改得再勤也不會每分鐘花一次整理的錢）
 const MODEL = 'claude-opus-5-5';
 const PRICE = { input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 }; // US$／百萬 tokens（Opus 5.5，10-06 價目）
 export const MONTHLY_CAP_USD = 60; // 這個功能（含 rail_push.mjs 的推播草稿與檢查）每月最多花多少；超過就只偵測不整理（每月 US$400 額度還要留給其他功能）
@@ -61,11 +61,50 @@ function listItems(html, hrefRe, base) {
 const TRA_OLD = 'https://www.railway.gov.tw/', TRA_NEW = 'https://www.trc.com.tw/';
 const traNew = u => u.startsWith(TRA_OLD) ? TRA_NEW + u.slice(TRA_OLD.length) : u;
 
+// 臺鐵官網「路線運行狀態」：每條線一個狀態，受阻時下面一列一則（發布時刻、區間、說明、預計恢復）。
+// TDX 的台鐵通阻公告就是這一份，但晚到（11-18～12-23 的 13 件：發布後 2～35 分鐘 TDX 才有，中位數 5 分鐘），解除也晚。
+const TRA_LINE_OK = '全線正常運行';
+export function traBlockItems(html) {
+  const levels = Object.fromEntries([...html.matchAll(/style="color:\s*(#[0-9a-f]{6})"\s*><\/dd>\s*<label>([^<(]+?)\s*\([A-Z]/gi)].map(m => [m[1].toUpperCase(), m[2]]));
+  const lines = html.split('<dl class="now_status">').slice(1);
+  if (lines.length < 5) throw new Error('路線運行狀態解析不到路線（版面可能改了）');
+  const items = {}, blocked = [];
+  for (const part of lines) {
+    const line = pageText((part.match(/<dt>([\s\S]*?)<\/dt>/) || [])[1] || ''), state = pageText((part.match(/<label>([\s\S]*?)<\/label>/) || [])[1] || '');
+    if (!line || !state) throw new Error('路線運行狀態解析不到線名或狀態（版面可能改了）');
+    if (state !== TRA_LINE_OK) blocked.push(line + state);
+    for (const [, row] of part.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)) {
+      const td = [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map(m => m[1]);
+      if (td.length < 3) continue;
+      const [at, section, desc, until = ''] = td.map(pageText), level = levels[((td[1].match(/#[0-9a-f]{6}/i) || [])[0] || '').toUpperCase()];
+      items[`${line}｜${section}｜${at}`] = `${section}${level ? `［${level}］` : ''}：${desc}${until ? `（${until}）` : ''}`.slice(0, 2000);
+    }
+  }
+  return { 各線狀態: blocked.join('、') || TRA_LINE_OK, ...items };
+}
+// 同一件事在官網寫「十分-菁桐」、TDX 寫「十分 <--> 菁桐 : 」，換成同一個鍵才對得起來
+const sectionKey = names => names.map(n => n.replace(/臺/g, '台').replace(/站$/, '')).sort().join('|');
+const blockSections = items => Object.keys(items).filter(k => k.includes('｜')).map(k => { const p = k.split('｜')[1].split(/\s*-\s*/); return sectionKey(p.length > 1 ? p : [p[0], p[0]]); });
+const tdxSection = v => { const m = v.match(/^\[\d+\]\s*(\S+)\s*<-->\s*(\S+)\s*:/); return m && sectionKey([m[1], m[2]]); };
+const BLOCK_FRESH_MS = 15 * 60e3; // 官網多久沒讀成功，就改回看 TDX
+const BLOCK_SEEN_MS = 24 * 3600e3;
+// 官網讀得到時，台鐵以官網為準：TDX 只留官網 24 小時內沒出現過的區間（防官網漏列），例行正常也拿掉（官網已經寫不通、
+// TDX 還是正常，兩份一起給模型會互相打架）。不擋的話同一件事會推兩次，恢復之後還會因為 TDX 晚解除又報一次。
+async function tdxNotOnBlock(db, items, now) {
+  const row = await db.prepare(`SELECT updated_ms FROM rail_ai_kv WHERE k = 'src:tra-block'`).first();
+  if (!row || now - row.updated_ms > BLOCK_FRESH_MS) return items;
+  const seen = (await kvGet(db, 'tra-block-seen')) || {};
+  return Object.fromEntries(Object.entries(items).filter(([, v]) => !routineNormal(v) && !(now - seen[tdxSection(v)] < BLOCK_SEEN_MS)));
+}
+
 // 只收 Worker 抓得到內容的來源（10-24 從 Cloudflare 實測 200）。高捷、中捷、桃捷的列表要跑 JavaScript 才有內容，
 // 臉書是登入牆，這幾家目前只能靠 TDX 公告。
 export const RAIL_AI_SOURCES = [
   { id: 'tra-list', system: 'tra', kind: 'list', url: 'https://www.trc.com.tw/tra-tip-web/tip/tip009/tip911/newsList',
     parse: (h, u) => listItems(h, /newsDtl\?newsNo=[0-9a-f]+/, u) },
+  // fast＝每分鐘看；normal＝什麼值代表沒事（其他值一律算營運相關）；label＝給模型看的來源名稱
+  { id: 'tra-block', system: 'tra', kind: 'status', fast: true, normal: TRA_LINE_OK, label: '台鐵官網路線運行狀態（每列的時刻是發布時刻）',
+    url: 'https://www.trc.com.tw/tra-tip-web/tip/tip007/tip711/blockList', parse: traBlockItems },
   { id: 'trtc-list', system: 'trtc', kind: 'list', url: 'https://www.metro.taipei/News.aspx?n=30CCEFD2A45592BF&sms=72544237BBE4C5F6',
     parse: (h, u) => listItems(h, /News_Content\.aspx\?n=30CCEFD2A45592BF/, u) },
   { id: 'afr-list', system: 'afr', kind: 'list', url: 'https://afrch.forest.gov.tw/AllNews',
@@ -84,7 +123,6 @@ export const RAIL_AI_SOURCES = [
 // TDX 通阻公告 → 系統。來源是 worker.js 的三個端點（sysLabel 見 METRO_ALERT_OPS）。
 const TDX_SYSTEM = { tra: 'tra', thsr: 'thsr' };
 const METRO_LABEL_SYSTEM = { '台北捷運': 'trtc', '高雄捷運': 'krtc', '高雄輕軌': 'klrt', '桃園機捷': 'tymc', '台中捷運': 'tmrt' };
-const TDX_SYSTEMS = [...Object.values(TDX_SYSTEM), ...Object.values(METRO_LABEL_SYSTEM)];
 // 只回這一輪確定拿得到的系統：端點失敗（null）整個跳過；捷運端點某一家查失敗時那家是空的，跟「沒有公告」分不出來，
 // 所以捷運系統至少要有一筆（含例行「正常營運」）才算拿到。例行正常留著，值以 [1] 開頭：恢復時它是唯一的正向訊號。
 export function tdxItems(alerts) {
@@ -123,10 +161,10 @@ async function getText(fetchImpl, url) {
 }
 
 // ── 偵測：抓每個來源、跟上一輪比，記下變化；營運相關的變化把系統標成待整理 ──────────────────────
-export async function railAiDetect(env, { now = Date.now(), fetch: fetchImpl = fetch, alerts = null } = {}) {
+export async function railAiDetect(env, { now = Date.now(), fetch: fetchImpl = fetch, alerts = null, from = RAIL_AI_SOURCES, refetch = true } = {}) {
   const db = env.DELAY_DB;
   const events = [], errors = [], newArticles = [];
-  const results = await Promise.all(RAIL_AI_SOURCES.map(async s => {
+  const results = await Promise.all(from.map(async s => {
     try {
       const items = s.parse(await getText(fetchImpl, s.url), s.url);
       if (!Object.keys(items).length) throw new Error('解析不到內容（版面可能改了）');
@@ -134,11 +172,12 @@ export async function railAiDetect(env, { now = Date.now(), fetch: fetchImpl = f
     } catch (e) { errors.push(`${s.id}: ${e.message}`); return null; }
   }));
   const tdx = alerts ? tdxItems(alerts) : null;
+  if (tdx && tdx.tra) tdx.tra = await tdxNotOnBlock(db, tdx.tra, now);
   const sources = results.filter(Boolean);
-  // TDX 只比這一輪確定拿到的系統（什麼時候會傳進來見 railAiScheduled）
+  // TDX 只比這一輪確定拿到的系統
   if (tdx) for (const sys of Object.keys(tdx))
     sources.push({ s: { id: 'tdx-' + sys, system: sys, kind: 'alert' }, items: tdx[sys] });
-  const isRelevant = (s, k, v) => s.kind === 'list' ? RELEVANT.test(k + v) : s.kind === 'alert' ? !routineNormal(v) : RELEVANT.test(k + v);
+  const isRelevant = (s, k, v) => s.normal ? v !== s.normal : s.kind === 'list' ? RELEVANT.test(k + v) : s.kind === 'alert' ? !routineNormal(v) : RELEVANT.test(k + v);
   // 列表上「新出現」的網址如果以前就存過（被擠下去又回來），不算新公告
   const candidates = [];
   for (const { s, items } of sources) if (s.kind === 'list') for (const u of Object.keys(items))
@@ -154,6 +193,10 @@ export async function railAiDetect(env, { now = Date.now(), fetch: fetchImpl = f
     const stored = await kvGet(db, 'src:' + s.id);
     const prev = stored && Object.fromEntries(Object.entries(stored).map(([k, v]) => [traNew(k), v]));
     writes.push(kvPut(db, 'src:' + s.id, items, now));
+    if (s.id === 'tra-block' && blockSections(items).length) {
+      const seen = Object.entries((await kvGet(db, 'tra-block-seen')) || {}).filter(([, at]) => now - at < BLOCK_SEEN_MS);
+      writes.push(kvPut(db, 'tra-block-seen', { ...Object.fromEntries(seen), ...Object.fromEntries(blockSections(items).map(k => [k, now])) }, now));
+    }
     if (!prev) { // 第一次看到這個來源（剛上線、或第一次拿到 TDX）：記基準。上面已經有營運相關的公告或燈號，就存原文、
       // 直接整理一次——不然頁面會在官方還掛著停駛公告時顯示「沒有異常」，要等下一則新公告才補上
       const rel = Object.entries(items).filter(([k, v]) => s.kind === 'list' ? RELEVANT.test(v) : isRelevant(s, k, v));
@@ -187,7 +230,7 @@ export async function railAiDetect(env, { now = Date.now(), fetch: fetchImpl = f
       .bind(a.url, a.system, a.title, now, now, text));
   }));
   // 之前抓不到內文的相關公告（官網偶爾逾時）：每輪補抓幾則，抓到就當成新資訊排整理
-  const missing = (await db.prepare('SELECT url, system, title FROM rail_ai_articles WHERE relevant = 1 AND text IS NULL AND first_seen_ms > ? ORDER BY first_seen_ms DESC LIMIT ?')
+  const missing = !refetch ? [] : (await db.prepare('SELECT url, system, title FROM rail_ai_articles WHERE relevant = 1 AND text IS NULL AND first_seen_ms > ? ORDER BY first_seen_ms DESC LIMIT ?')
     .bind(now - ARTICLE_WINDOW_MS, REFETCH_PER_ROUND).all()).results;
   await Promise.all(missing.map(async a => {
     try {
@@ -220,7 +263,7 @@ const SYSTEM_PROMPT = `你負責軌島 App 的「即時營運整理」：把鐵�
 - 寫出依據的是哪一則官方公告、發布時間；原文標題上的時刻不等於生效或發布時刻，除非原文明說。
 - 被新公告取代的舊方案不能寫成現況。
 - 文章消失、轉址、讀不到，都不能當作復駛或恢復正常的證據；讀不到就寫讀不到。
-- 營運單位的即時狀態（TDX 通阻公告、官網首頁燈號）寫「正常營運」，可以當作目前正常營運的依據。但如果還有寫明時段、還沒結束的官方調整公告，以那則公告為準，並寫出兩邊說法不一致。
+- 營運單位的即時狀態（TDX 通阻公告、官網首頁燈號、台鐵官網路線運行狀態）寫「正常營運」或「全線正常運行」，可以當作目前正常營運的依據。但如果還有寫明時段、還沒結束的官方調整公告，以那則公告為準，並寫出兩邊說法不一致。
 - 寫出來的車次、時刻、區間、班距照原文抄，不自行合併或四捨五入。
 - 列車照常不代表附屬服務（停車場、行李託運、商品館等）都恢復；原文沒寫就不寫。
 - 跟營運無關的公告（促銷、活動、招標、徵才）不寫進去。
@@ -283,7 +326,7 @@ export async function sourceBlocks(db, sys, now) {
   }
   for (const s of RAIL_AI_SOURCES.filter(x => x.system === sys && x.kind === 'status')) {
     const items = await kvGet(db, 'src:' + s.id);
-    if (items) blocks.push(`<source url="${s.url}" title="官方首頁燈號與跑馬（無日期）">\n${Object.entries(items).map(([k, v]) => `${k}：${v}`).join('\n')}\n</source>`);
+    if (items) blocks.push(`<source url="${s.url}" title="${s.label || '官方首頁燈號與跑馬（無日期）'}">\n${Object.entries(items).map(([k, v]) => `${k}：${v}`).join('\n')}\n</source>`);
   }
   const tdx = await kvGet(db, 'src:tdx-' + sys);
   if (tdx && Object.keys(tdx).length) blocks.push(`<tdx>\n${Object.entries(tdx).map(([k, v]) => `${k}\n${v}`).join('\n\n')}\n</tdx>`);
@@ -403,8 +446,11 @@ export async function railAiSummarize(env, { now = Date.now(), fetch: fetchImpl 
   const locked = new Set((await db.prepare('SELECT system FROM rail_ai_locks').all()).results.map(r => r.system));
   // 失敗退避：第 n 次失敗後等 3×2ⁿ 分鐘再試，連續 MAX_FAILS 次就停手；之後偵測到新變化（pending 比上次失敗新）才重來
   const backoff = s => { const f = fails.get(s); return f && !(pending.get(s) > f.at) && (f.n >= MAX_FAILS || now - f.at < EVERY_MIN * 60e3 * 2 ** f.n); };
-  const todo = [...pending.keys()].filter(s => SYSTEM_IDS.has(s) && !locked.has(s) && !backoff(s));
+  let todo = [...pending.keys()].filter(s => SYSTEM_IDS.has(s) && !locked.has(s) && !backoff(s));
   if (!todo.length) return { skipped: 'nothing pending' };
+  const last = ((await latestRevision(db)) || { systems: {} }).systems;
+  todo = todo.filter(s => !(last[s] && now - last[s].updatedAt < EVERY_MIN * 60e3));
+  if (!todo.length) return { skipped: 'just summarized' };
   const spent = (await kvGet(db, monthKey(now))) || 0;
   if (spent >= MONTHLY_CAP_USD) return { skipped: `monthly cap US$${MONTHLY_CAP_USD} reached` };
   // 執行鎖：上一輪還在跑（模型回應要一兩分鐘）就不重複叫
@@ -445,16 +491,14 @@ export async function railAiSummarize(env, { now = Date.now(), fetch: fetchImpl 
   }
 }
 
-// cron 入口（worker.js 每分鐘 cron 的分支）。整點後每 3 分鐘偵測一次，有待整理的系統就接著整理。
-// TDX 公告只在呼叫端給了才比：worker.js 只在 NCDR 有生效示警、而且災害監看已經叫醒三個通阻端點的那一分鐘傳進來，
-// 這時三個端點的 isolate 記憶體快取是熱的，不會為了這裡多打 TDX（端點成本按次數計點）。
-export async function railAiScheduled(event, env, { hazardActive = false, loadAlerts = null, fetch: fetchImpl = fetch } = {}) {
+// cron 入口（worker.js 每分鐘 cron 的分支）。標 fast 的來源每分鐘看；其他來源與 TDX 公告在整點後每 3 分鐘那一輪一起看；有待整理的系統就接著整理。
+// fast 的先看完、寫進去，再看其他的：其他來源慢的時候要一分鐘以上，不能讓它拿舊的一頁蓋掉下一分鐘讀到的。
+// TDX 公告每一輪都讀（12-23 起；之前只在 NCDR 有生效示警時讀，事故跟天氣無關、會漏）。端點自己快取 300 秒，每 3 分鐘讀一次約每兩輪打一次上游。
+export async function railAiScheduled(event, env, { loadAlerts = null, fetch: fetchImpl = fetch } = {}) {
   const now = event && event.scheduledTime ? event.scheduledTime : Date.now();
-  if (Math.floor(now / 60e3) % EVERY_MIN !== 0) return { skipped: 'not this minute' };
-  // 示警結束後恢復營運的系統（高捷、輕軌、桃捷、中捷只有 TDX 看得到）也要看到「正常營運」回來，
-  // 所以頁面上還有 TDX 系統沒恢復（72 小時內）時也讀；端點自己快取 300 秒，每 3 分鐘讀一次約每兩輪打一次上游
-  const alerts = loadAlerts && (hazardActive || await tdxStillOpen(env.DELAY_DB, now)) ? await loadAlerts() : null;
-  const detect = await railAiDetect(env, { now, fetch: fetchImpl, alerts });
+  const detect = [await railAiDetect(env, { now, fetch: fetchImpl, from: RAIL_AI_SOURCES.filter(s => s.fast), refetch: false })];
+  if (Math.floor(now / 60e3) % EVERY_MIN === 0)
+    detect.push(await railAiDetect(env, { now, fetch: fetchImpl, from: RAIL_AI_SOURCES.filter(s => !s.fast), alerts: loadAlerts ? await loadAlerts() : null }));
   const summarize = await railAiSummarize(env, { now, fetch: fetchImpl });
   if (new Date(now + 8 * 3600e3).toISOString().slice(11, 16) === '03:03') await env.DELAY_DB.batch([
     env.DELAY_DB.prepare('DELETE FROM rail_ai_events WHERE at_ms < ?').bind(now - EVENT_KEEP_MS),
@@ -462,10 +506,6 @@ export async function railAiScheduled(event, env, { hazardActive = false, loadAl
     env.DELAY_DB.prepare('DELETE FROM rail_ai_revisions WHERE at_ms < ? AND id < (SELECT MAX(id) FROM rail_ai_revisions)').bind(now - EVENT_KEEP_MS),
   ]);
   return { detect, summarize };
-}
-async function tdxStillOpen(db, now) {
-  const rev = await latestRevision(db);
-  return !!rev && TDX_SYSTEMS.some(s => rev.systems[s] && !isNormal(rev.systems[s]) && now - rev.systems[s].updatedAt < ARTICLE_WINDOW_MS);
 }
 
 // ── /api/rail-status ─────────────────────────────────────────────────────────────────────────

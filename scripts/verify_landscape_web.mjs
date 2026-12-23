@@ -173,15 +173,15 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
         await p.close();
       }
     }
-    // 保底不降解析度：像素比 2 的電腦、門檻壓到 0.01 ms 假裝跑不動 ⇒ 只用原本的像素比量，第一次超過等 3 秒重量、兩次都超過才退回舊地景並跳提示，中間不降像素比
+    // 保底不降解析度：像素比 2 的電腦、門檻壓到 0.01 ms 假裝跑不動 ⇒ 只用原本的像素比量，第一次超過等 3 秒重量、兩次都超過先關陰影與近景草木再量一次，還是超過才退回舊地景並跳提示，中間不降像素比
     {
       const { p } = await open(browser, 'map=landscape&g=all&ls.autoMs=0.01&' + AT, { ctx: { deviceScaleFactor: 2 }, route: p => p.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })) });
       await p.waitForFunction(() => window.railIslandLandscapeWeb?.probe?.state === 'slow', null, { timeout: 90000 }).catch(() => {});
       await p.waitForTimeout(1500);
-      const r = await p.evaluate(() => ({ state: railIslandLandscapeWeb.probe?.state, log: railIslandLandscapeWeb.probe?.log, pr: railIslandLandscapeWeb.api()?.renderer.getPixelRatio(), active: railIslandLandscapeWeb.active,
+      const r = await p.evaluate(() => ({ state: railIslandLandscapeWeb.probe?.state, log: railIslandLandscapeWeb.probe?.log, tier: railIslandLandscapeWeb.tier?.tier, pr: railIslandLandscapeWeb.api()?.renderer.getPixelRatio(), active: railIslandLandscapeWeb.active,
         kind: M.getStyleKind(), bg: M.raw.getLayoutProperty('background', 'visibility') ?? 'visible', toast: [...document.querySelectorAll('.toast, #toast, [class*="toast"]')].some(e => /吃力/.test(e.textContent)) }));
-      const ok = r.state === 'slow' && r.log?.length === 2 && r.log.every(x => x[0] === 2) && r.pr === 2 && !r.active && r.kind === 'landscape' && r.bg === 'visible' && r.toast;
-      check(`${name} 保底跑不動：用原本像素比（2）量兩次都超過才退回舊地景並提示、不降像素比`, ok, JSON.stringify(r));
+      const ok = r.state === 'slow' && r.log?.length === 3 && r.tier === 2 && r.log.every(x => x[0] === 2) && r.pr === 2 && !r.active && r.kind === 'landscape' && r.bg === 'visible' && r.toast;
+      check(`${name} 保底跑不動：用原本像素比（2）量兩次、減量後再量一次都超過才退回舊地景並提示、不降像素比`, ok, JSON.stringify(r));
       await p.close();
     }
     {

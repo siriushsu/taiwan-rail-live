@@ -6358,14 +6358,14 @@ const takeEarlyMore = (() => {
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
-        <li data-cl-of="twfacade1223"><span class="d">12/23</span><span>地景地圖和列車視角裡的房子改得更像台灣街景：正面貼磁磚，側面露出水泥或鐵皮，屋頂有水塔和加蓋，七層以上的大樓也換了外牆。</span></li>
-        <li data-cl-of="openride1223"><span class="d">12/23</span><span>電腦首頁的開場畫面重新錄成十二段。多數先從空中看到列車，再換成坐在車上看沿線風景，也配上新的旅行音樂。</span></li>
-        <li data-cl-of="groundrain1221"><span class="d">12/23</span><span>跟車遇到雷達有回波、但附近雨量站和氣象站都沒下雨時，畫面不再下雨</span></li>
-        <li data-cl-of="xmaswreath1223"><span class="d">12/23</span><span>開啟聖誕換裝時，精武、五權、木柵等 11 座車站的花圈不再卡在鐵軌中間</span></li>
-        <li data-cl-of="ridesilent1223"><span class="d">12/23</span><span>iPhone App 的列車視角，手機開靜音時也聽得到車聲。</span></li>
-        <li data-cl-of="ridesound1223"><span class="d">12/23</span><span>台鐵的列車視角改放在臺南實地錄的車聲，出發、行駛、進站和會車各有不同的聲音。車尾視角拿掉儀表，直接看後方的軌道。</span></li>
-        <li data-cl-of="incident1222"><span class="d">12/23</span><span>新增「回報事故」：從「更多」回報列車事故、旅客衝突等狀況，會依你的位置先填好車次或車站，標在地圖上並寫明是旅客回報。收到後會自動查官方公告與新聞。</span></li>
-        <li data-cl-of="rideship1222"><span class="d">12/23</span><span>新增「列車視角」：點一班車，再按「列車視角」，就能坐上那班車看沿線風景，位置和地圖上相同。按「回地圖」會繼續跟著同一班車。</span></li>
+        <li data-cl-of="xmastrains1223"><span class="d">12/23</span><span>補上台鐵聖誕和元旦期間追加的 10 班自強號，日期是 12/24 到 1/4。</span></li>
+        <li data-cl-of="alishantree1223"><span class="d">12/23</span><span>阿里山一帶的樹改照官方林相種：祝山線兩旁多半是針葉林，對高岳到祝山之間有一段闊葉林。列車視角和地景地圖都看得到。</span></li>
+        <li data-cl-of="ridelinemap1223"><span class="d">12/23</span><span>修正列車視角車廂裡的路線圖：集集線、深澳線、內灣線和松山新店線，現在都寫著自己的線名和車站，不再誤標成平溪線或淡水信義線。</span></li>
+        <li data-cl-of="ridesignal1223"><span class="d">12/23</span><span>台鐵的列車視角加上號誌機，紅、黃、綠燈依前方列車的位置變化。北捷改在道岔旁畫鎖定燈，文湖線是四燈號誌機，並拿掉隧道裡畫錯的號誌。</span></li>
+        <li data-cl-of="pushspeed1223"><span class="d">12/23</span><span>停駛與事故通知送得更快：全部送完從一小時左右縮短到幾分鐘，台鐵的事故也改成每分鐘看一次官網的路線運行狀態。</span></li>
+        <li data-cl-of="ridelight1223"><span class="d">12/23</span><span>手機或平板跑不動列車視角時，自動畫質會直接換成「輕量」，下次搭車起比較順。想維持原本的畫面，可以自己選畫質。</span></li>
+        <li data-cl-of="ridesanta1223"><span class="d">12/23</span><span>聖誕老人視角聽得到鈴聲和聖誕歌了，沿途會飄雪，進隧道就停。兩頭麋鹿的腳步也重新做過，慢慢跑和快跑看起來不一樣。</span></li>
+        <li data-cl-of="rideloop1223"><span class="d">12/23</span><span>山海號和平原號也能坐進列車視角了。到臺北或枋寮折返後，可以再上車坐回程。</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
@@ -6399,9 +6399,23 @@ const takeEarlyMore = (() => {
         <li data-cl="weatherapp1023"><span class="d">10/23</span><span>修正 App 颱風資訊整份重複顯示，改為各系統公告；補上新北環狀線、三鶯線 10/23 約 15 分鐘班距，淡海與安坑仍待確認</span></li>
         <li data-cl="weather1022"><span class="d">10/22</span><span>新增颱風期間全台鐵道營運提醒與官方來源，明確標示停駛、調整班距及待確認資訊；地圖有車不代表實際開行；開啟颱風公告時跟車卡暫時隱藏</span></li>
         <li class="grp">路網與車站</li>
+        <li data-cl="ridesanta1223"><span class="d">12/23</span><span>聖誕老人視角聽得到鈴聲和聖誕歌了，沿途會飄雪，進隧道就停。兩頭麋鹿的腳步也重新做過，慢慢跑和快跑看起來不一樣。</span></li>
+        <li data-cl="rideloop1223"><span class="d">12/23</span><span>山海號和平原號也能坐進列車視角了。到臺北或枋寮折返後，可以再上車坐回程。</span></li>
+        <li data-cl="xmastrains1223"><span class="d">12/23</span><span>補上台鐵聖誕和元旦期間追加的 10 班自強號，日期是 12/24 到 1/4。</span></li>
+        <li data-cl="trayield1223"><span class="d">12/23</span><span>台鐵列車在站內停下讓車時，會先確認真的有車要交會或通過；沒有就不停，讓完就開走。</span></li>
+        <li data-cl="ridecrowd1223"><span class="d">12/23</span><span>列車視角的乘客站對位置了：台鐵、高鐵和林鐵還有空位時不再有人站著，捷運上站著的人彼此拉開，候車和下車的人也不會走到月台外。</span></li>
+        <li data-cl="sleighover1223"><span class="d">12/23</span><span>聖誕老人視角裡，前面同一條軌道上有列車時，麋鹿會拉著雪橇從車頂上飛過去；地圖上的雪橇到了地下段也會飛起來讓車。</span></li>
+        <li data-cl="ridenear1223"><span class="d">12/23</span><span>台鐵的列車視角一進去，旁邊的列車就在該在的位置，不會晚一兩秒才冒出來。</span></li>
+        <li data-cl="alishantree1223"><span class="d">12/23</span><span>阿里山一帶的樹改照官方林相種：祝山線兩旁多半是針葉林，對高岳到祝山之間有一段闊葉林。列車視角和地景地圖都看得到。</span></li>
+        <li data-cl="landnear1223"><span class="d">12/23</span><span>地景地圖拉近後更細緻：鐵路旁有草地、道碴和立體的鋼軌，捷運、高鐵和文湖線各有自己的軌道樣子；河面、空地、背光山坡和傍晚的顏色也修正了。手機上拉遠看更順，跑不動時會先減少草木。</span></li>
+        <li data-cl="pushspeed1223"><span class="d">12/23</span><span>停駛與事故通知送得更快：全部送完從一小時左右縮短到幾分鐘，台鐵的事故也改成每分鐘看一次官網的路線運行狀態。</span></li>
+        <li data-cl="ridelinemap1223"><span class="d">12/23</span><span>修正列車視角車廂裡的路線圖：集集線、深澳線、內灣線和松山新店線，現在都寫著自己的線名和車站，不再誤標成平溪線或淡水信義線。</span></li>
+        <li data-cl="portalgap1223"><span class="d">12/23</span><span>修正地圖上的軌道從地下浮出地面時缺一截的問題：浮洲、南港、關渡、大寮等洞口外，軌道和橋現在會一路接到洞口；浮洲高架道路下的列車，每節車廂也都一樣透明了。</span></li>
         <li data-cl="twfacade1223"><span class="d">12/23</span><span>地景地圖和列車視角裡的房子改得更像台灣街景：正面貼磁磚，側面露出水泥或鐵皮，屋頂有水塔和加蓋，七層以上的大樓也換了外牆。</span></li>
         <li data-cl="groundrain1221"><span class="d">12/23</span><span>跟車遇到雷達有回波、但附近雨量站和氣象站都沒下雨時，畫面不再下雨</span></li>
         <li data-cl="xmaswreath1223"><span class="d">12/23</span><span>開啟聖誕換裝時，精武、五權、木柵等 11 座車站的花圈不再卡在鐵軌中間</span></li>
+        <li data-cl="ridelight1223"><span class="d">12/23</span><span>手機或平板跑不動列車視角時，自動畫質會直接換成「輕量」，下次搭車起比較順。想維持原本的畫面，可以自己選畫質。</span></li>
+        <li data-cl="ridesignal1223"><span class="d">12/23</span><span>台鐵的列車視角加上號誌機，紅、黃、綠燈依前方列車的位置變化。北捷改在道岔旁畫鎖定燈，文湖線是四燈號誌機，並拿掉隧道裡畫錯的號誌。</span></li>
         <li data-cl="ridesilent1223"><span class="d">12/23</span><span>iPhone App 的列車視角，手機開靜音時也聽得到車聲。</span></li>
         <li data-cl="ridesound1223"><span class="d">12/23</span><span>台鐵的列車視角改放在臺南實地錄的車聲，出發、行駛、進站和會車各有不同的聲音。車尾視角拿掉儀表，直接看後方的軌道。</span></li>
         <li data-cl="incident1222"><span class="d">12/23</span><span>新增「回報事故」：從「更多」回報列車事故、旅客衝突等狀況，會依你的位置先填好車次或車站，標在地圖上並寫明是旅客回報。收到後會自動查官方公告與新聞。</span></li>
@@ -7037,6 +7051,7 @@ const takeEarlyMore = (() => {
         <li><span class="d">7/21</span><span>手機大改版：打開就是全螢幕地圖，面板都住進底部；新增「捷」分頁，北中高捷運一張圖同框</span></li>
         <li><span class="d">7/13</span><span>新增「省電」模式（手機預設開啟）：降到 30fps；手機一次只開一個面板</span></li>
         <li class="grp">外觀與品牌</li>
+        <li data-cl="openmusic1223"><span class="d">12/23</span><span>電腦首頁的開場：瀏覽器擋住聲音時，按一下就先播放音樂，再按一次才進地圖。地圖還沒好就按，也會馬上有聲音。</span></li>
         <li data-cl="openride1223"><span class="d">12/23</span><span>電腦首頁的開場畫面重新錄成十二段。多數先從空中看到列車，再換成坐在車上看沿線風景，也配上新的旅行音樂。</span></li>
         <li data-cl="opening1208"><span class="d">12/08</span><span>電腦首頁的開場畫面照最新地景重拍成十二段：新增夕陽下的臺北與淡水河、總統府與中正紀念堂、紅樹林、高雄港、多良海岸、夜裡的西門町，雨景換成雨中的平溪線十分</span></li>
         <li data-cl="openingrerec1124"><span class="d">11/24</span><span>電腦首頁的開場畫面照最新的地景地圖重新錄過，每一段都更清楚；新增夕陽下列車開進嘉義高鐵站、雨中的宜蘭線兩段</span></li>
@@ -7176,6 +7191,7 @@ const takeEarlyMore = (() => {
         <li><span class="d">天氣</span><span>跟車天氣與地景模式的雷達回波、測站與雨量站觀測取自交通部中央氣象署開放資料（資料來源：中央氣象署），依「政府資料開放授權條款－第1版」使用</span></li>
         <li><span class="d">台語</span><span>車站看板的台語站名拼音與發音取自教育部《臺灣台語常用詞辭典》（sutian.moe.edu.tw）附錄的火車線與捷運線站名，著作權屬教育部，依「創用 CC 姓名標示-禁止改作 3.0 臺灣」授權條款使用；錄音原樣播放、未經改作。高鐵與三鶯線沿用同名車站的讀音</span></li>
         <li id="landscapeDataCredit"><span class="d">地景</span><span><span>地形取自內政部 20 公尺網格數值地形模型（經 Mapterhorn，政府資料開放授權條款第1版）；衛星影像取自 Copernicus Sentinel-2（Contains modified Copernicus Sentinel data 2025–2026）；建物輪廓、道路與水域取自 Overture Maps Foundation（© OpenStreetMap 貢獻者，ODbL；部分建物輪廓取自東亞建物資料集 Shi 等 2023，CC BY 4.0）；臺北市部分建物的樓層數取自臺北市建築管理工程處「臺北市建築執照套繪圖」（政府資料開放授權條款第1版）；建物高度（估計樓層）：GHS-BUILT-H R2023A，歐盟執委會聯合研究中心（JRC）；Pesaresi, M.; Politis, P. (2023)，doi:10.2905/85005901-3A49-48DD-9D19-6261354F56FE。註明來源即可重用；地表覆蓋 © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium</span> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="https://doi.org/10.5281/zenodo.7254221" target="_blank" rel="noopener">WorldCover 2021 v200</a></span></li>
+        <li><span class="d">林相</span><span>阿里山林鐵祝山線一帶的針葉林與闊葉林分布取自內政部國土測繪中心「國土利用現況調查」（2022 年，政府資料開放授權條款第1版）；混生比例與每棵樹的樣子為示意</span></li>
         <!-- APP_REPLACE_START status-link:App 包內沒有 status.html 且其相對 API 呼叫在本機來源不通,App build 換成正式站絕對網址外開 -->
         <li><span class="d">狀態</span><a href="status.html">資料源連線狀態頁</a></li>
         <!-- APP_REPLACE_END status-link -->
@@ -8255,7 +8271,16 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1223f：電腦首頁開場重錄十二段（先看到列車、再坐上去），配樂改用旅行曲。
 // v1223g：地景地圖與列車視角的建築外觀改成台灣街屋的樣子。
 // v1223h：跟車下雨改成雷達加地面確認（issue #139）、車站聖誕花圈避開軌道（issue #140）。
-const BUILD = 'v1223h';
+// v1223j：列車視角的乘客站位（有空位不站人、站著的人拉開、候車與下車的人不出月台）。
+// v1223l：地景地圖近景加強、依裝置速度分級減量。
+// v1223n：聖誕老人視角的鈴聲、聖誕歌、飄雪與麋鹿步態；山海號、平原號的列車視角。
+// v1223q：手機跑不動列車視角時自動畫質直接降到輕量。
+// v1223r：事故通知一輪連續送完、台鐵每分鐘看官網路線運行狀態。
+// v1223t：列車視角加台鐵號誌機、北捷道岔鎖定燈，拿掉假號誌。
+// v1223m：手機跑不動列車視角時自動畫質直接降到輕量；台鐵待避排完再核對象與放行時刻；台鐵班表窗推進到 1/5，補 10 班加開車。
+// v1223s：台鐵站內讓車先核對對象、班表到 1/5、聖誕元旦加開 10 班。
+// v1223u：台鐵站內讓車先核對對象、班表到 1/5、聖誕元旦加開 10 班（疊到號誌之後）。
+const BUILD = 'v1223u';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -13632,6 +13657,9 @@ function overtakeTrackFree(tracks, at, tr, j, lo, hi) {
   };
   const cands = here && here.dirs[nb(tr, j, -1) + '>' + nb(tr, j, 1)];
   if (!cands || cands.length > 30) return false;
+  const masksOf = (o, x, k) => here.moves[nb(o, k, -1) + '>' + nb(o, k, 1) + '|' + (!k || k === o.stops.length - 1 || x.stop !== false ? 's' : 'p')]
+    ?.map(r => cands.reduce((acc, c, i) => c.includes(r) ? acc | 1 << i : acc, 0));
+  const SPARE = 2 ** 30;                      // 狀態：低 30 位＝被擋住的股道集合，再上去＝換到不知哪一股的班數
   let reach = [0], later = 0;
   for (const [o, x, k] of at.get(st.name) || []) {
     if (o === tr || x.depSec < lo || x.arrSec > hi) continue;
@@ -13639,14 +13667,18 @@ function overtakeTrackFree(tracks, at, tr, j, lo, hi) {
       if (x.arrSec < st.arrSec || (x.arrSec === st.arrSec && String(o.train) < String(tr.train))) return false;
       later++; continue;
     }
-    const routes = here.moves[nb(o, k, -1) + '>' + nb(o, k, 1) + '|' + (!k || k === o.stops.length - 1 || x.stop !== false ? 's' : 'p')];
-    if (!routes) return false;
+    const masks = masksOf(o, x, k);
+    if (!masks) return false;
+    // 表定停靠的車，停靠期間有別班要從它平常那一股通過：立體地圖會替它換到另一股（motion.js 的 _ttYield），換到哪一股這裡不知道，多留一股給它。
+    // 2026-12-27 的 6077 排在礁溪等 273：北上只有兩股，4187 停靠時已經為了讓 273 換到側線，6077 只能停在 273 要走的正線上。
+    const over = x.stop !== false && k && k < o.stops.length - 1 ? at.get(st.name).filter(([y, z]) => y !== o && y !== tr && !z._plannedDwell
+      && z.arrSec >= x.arrSec && z.depSec <= x.depSec && (z.arrSec > x.arrSec || z.depSec < x.depSec)).flatMap(z => masksOf(...z) || []) : [];
     const next = new Set();
-    for (const r of routes) { const m = cands.reduce((acc, c, i) => c.includes(r) ? acc | 1 << i : acc, 0); for (const s of reach) next.add(s | m); }
+    for (const m of masks) for (const s of reach) next.add(over.some(n => n & m) ? s + SPARE : s - s % SPARE + (s % SPARE | m));
     reach = [...next];
   }
   const blocked = m => { let n = 0; for (; m; m &= m - 1) n++; return n; };
-  return reach.every(m => cands.length - blocked(m) > later);
+  return reach.every(s => cands.length - blocked(s % SPARE) > later + Math.floor(s / SPARE));
 }
 function planSameDirectionOvertakes(trains, union, sections, tracks, banned = new Set()) {
   const stats = { planned: 0, forced: 0, tooClose: 0, unbuildable: 0, deferred: 0, noTrack: 0, retimed: 0, retracted: 0, worse: 0, meetRetimed: 0, meetStuck: 0, log: [] };
@@ -13685,7 +13717,9 @@ function planSameDirectionOvertakes(trains, union, sections, tracks, banned = ne
       if (banned.has(keyOf(L) + ':' + lc + ':' + F.train)) continue;
       if (tracked && !tracked.has(traSectionKey(st.name, st.name).split('|')[0])) continue;
       // 已經有會車停車的站：進站時刻不再提前，只延長停車
-      const arrival = st._plannedDwell ? st.arrSec : Math.min(st.arrSec, fst.arrSec - need), dep = Math.max(st.depSec, fst.depSec + OVERTAKE_CLEAR_SEC);
+      const arrival = st._plannedDwell ? st.arrSec : Math.min(st.arrSec, fst.arrSec - need), clear = fst.depSec + OVERTAKE_CLEAR_SEC;
+      // 原本是通過站：後車清站就放行。它自己內插的通過時刻正是偏晚、要修掉的那個值，不能拿來當放行時刻（會一直停到那時才開）。
+      const dep = st._plannedDwell ? Math.max(st.depSec, clear) : clear;
       if (fst.arrSec - arrival < need) continue;
       if (!(arrival > A.depSec) || dep - arrival > OVERTAKE_MAX_WAIT_SEC || (best && st.arrSec - arrival >= best.adv)) continue;
       if (!overtakeRunBuildable(L, lc, dep, arrival)) continue;
@@ -13870,7 +13904,7 @@ function planSameDirectionOvertakes(trains, union, sections, tracks, banned = ne
       const before = crossingsOf(tr), prev = { arr: st.arrSec, dep: st.depSec, pd: st._plannedDwell, by: st._overtakeBy, ref: st._overtakeRef, d0: st._overtakeDep0 };
       if (st._overtakeDep0 == null) st._overtakeDep0 = st.depSec;
       if (p.advance!=null) st.arrSec=p.advance;
-      st.depSec = Math.max(st.depSec, p.dep); st._plannedDwell = true; st._overtakeBy = p.follower;
+      st.depSec = prev.pd ? Math.max(st.depSec, p.dep) : p.dep; st._plannedDwell = true; st._overtakeBy = p.follower;
       // 車次物件互相引用：不可列舉，序列化／structuredClone 才不會帶著走（同 _overtakePeers）。
       // 待避站已是單線會車停車（planPassStationMeets）就接著延長停車，記下會車停車原本的開車時刻與對向車，
       // 撤銷或重算時退回它（不再略過：2026-10-22 舊資料 6789 在金崙會車後照開，同向的 161 在金崙–太麻里單線追上它）。
@@ -14163,6 +14197,7 @@ function resolveTraTraffic(trains, union, sections, tracks) {
   }
   out.path = planConflictFreeRuns(trains, sections, tracks);
   out.follow = planSameTrackFollowing(trains, sections);
+  out.settle = planConflictFreeRuns(trains, sections, tracks, undefined, true);   // 貼車修正又挪過通過時刻 ⇒ 停車對象再核一次
   // 開機流程據此決定能不能換回離線預算剖面（預算不含本函式的推論）
   trains.forEach((tr, k) => { tr._trafficMoved = (tr.stops || []).some((st, i) => st.arrSec !== passBefore[k][i]); });
   return out;
@@ -14176,22 +14211,23 @@ function resolveTraTraffic(trains, union, sections, tracks) {
 //   ・單線區間（區間表 tracks＝1）兩班對向不能同時在站間（含 PATH_CLEAR_SEC 淨空）；
 //   ・同向兩班在一個站間的先後，兩端站要一致，且相差至少 PATH_HEADWAY_SEC（越行只能在站內發生）；
 //   ・站間行駛時間不短於車種極速＋起停損失，不長於它的 PATH_SLOW_FACTOR 倍；
-//   ・只能在該方向有空股的通過站停車（overtakeTrackFree），停車也算進起停損失；
+//   ・只能在該方向有空股的通過站停車（overtakeTrackFree），而且停車期間站內真的有別班交會或越過（partners）；停車也算進起停損失；
 //   ・正式停靠的到離時刻不動，跑段兩端固定。
 // 目標依序：衝突秒數最少 → 運轉停車最少 → 離目前估計最近。結果的衝突沒有比現在少就不套用。
 // 只處理「目前就有衝突」的跑段；先排正式停靠多的班次，停靠少的（專列）後排，後排的以先排的為已定。
 // 套用後用 buildObsProfile 把各通過站時刻釘成受保護折點重建剖面（照樣過極速／彎道檢查）；釘不住的子跑段
 // 保留 assignRunProfiles 的結果，最後整跑段衝突沒有下降就整班還原。
+// 全部排完再逐筆核對停車的對象（對象可能後來才被移走），等不到的重排或撤銷；recheck＝只做這一步。
 const PATH_STEP_SEC = 10;
 const PATH_WINDOW_SEC = 1200;      // 通過時刻相對目前估計的搜尋範圍
 const PATH_HEADWAY_SEC = OVERTAKE_CLEAR_SEC;   // 同向兩班在站間兩端的最小時間差（與待避放行間隔同一把尺）
 const PATH_CLEAR_SEC = 30;         // 單線對向：一班離開站間到另一班進入的最小間隔
-const PATH_SLOW_FACTOR = 2.5;      // 站間最慢行駛時間＝最短時間×此倍數＋120 秒；再慢就得停車
+const PATH_SLOW_FACTOR = 2.5;      // 站間最慢行駛時間＝最短時間×此倍數＋120 秒（原本就更慢的照原本）；再慢就得停車
 const PATH_W_CONF = 1000;          // 每秒衝突的成本
 const PATH_W_STOP = 15000;         // 每多一次運轉停車的成本（只在能消掉衝突時才值得停）
-const PATH_W_DEP = 20;             // 別班在本站等這班時，這班通過時刻落在對方停車窗外每秒的成本
-function planConflictFreeRuns(trains, sections, tracks, throats = state.sectionThroats) {
-  const stats = { runs: 0, applied: 0, stops: 0, cost0: 0, cost1: 0, unbuilt: 0, worse: 0, log: [] };
+const PATH_W_DEP = 20;             // 別班在本站等這班時，這班通過時刻落在對方停車窗外每秒的成本（另加一次 PATH_W_STOP）
+function planConflictFreeRuns(trains, sections, tracks, throats = state.sectionThroats, recheck = false) {
+  const stats = { runs: 0, applied: 0, stops: 0, cost0: 0, cost1: 0, unbuilt: 0, worse: 0, stale: 0, dropped: 0, log: [] };
   if (!tracks || !Array.isArray(trains)) return stats;
   const list = trains.filter(tr => (!tr.sys || tr.sys === 'tra_sched') && !tr.loop && tr.stops && tr.stops.length >= 3);
   const single = (a, b) => { const p = sections && sections[traSectionKey(a, b)]; return !!p && p.tracks === 1; };
@@ -14281,13 +14317,42 @@ function planConflictFreeRuns(trains, sections, tracks, throats = state.sectionT
       for (const [L, x] of at.get(st.name) || []) {
         if (L === X || !x._plannedDwell || (x._overtakeBy !== no && x._meetStop !== no)) continue;
         if (!(x.arrSec >= st.arrSec - 1800 && x.arrSec <= st.arrSec + 1800)) continue;
-        m.set(j, [x.arrSec, x.depSec - OVERTAKE_CLEAR_SEC]);
+        (m.get(j) || m.set(j, []).get(j)).push([x.arrSec, x.depSec - OVERTAKE_CLEAR_SEC]);
       }
     });
     return m;
   };
+  // 停車要有對象：X 在第 j 站停車的這段時間，站內真的有別班跟它交會或越過它（出貨閘門 verify_overtake_station_planning 逐筆驗的就是這件事）。
+  // 從下一站開來的對向車：進站滿 PATH_CLEAR_SEC 才開；X 到站時它還停在站內也算。往下一站的同向車：越過後滿 OVERTAKE_CLEAR_SEC 才開；
+  // X 到站時它剛要開走（前 30 秒到後一分鐘），X 停下來拉開間隔也算；更早就走的不算——那時它不在 overtakeTrackFree 的空股窗內，兩班會停在同一股。
+  // 回傳 [對象, 它進站（同向為離站）的時刻, f]；f(t)＝X 在 t 到站時，等到這一班最早可以開的時刻，Infinity＝它跟這次停車無關。
+  const partners = (X, j, t0, t1) => {
+    const s = X.stops, N = s[j + 1].name, out = [];
+    for (const [Y, y, k] of at.get(s[j].name)) {
+      const a = y.arrSec, b = y.depSec;
+      if (Y === X || b < t0 - 60 || a > t1) continue;
+      if (k && Y.stops[k - 1].name === N) out.push([Y, a, t => b < t ? Infinity : Math.max(t, a + PATH_CLEAR_SEC)]);
+      else if (Y.stops[k + 1]?.name === N) out.push([Y, b, t => a < t && b <= t + 60 ? (b >= t - OVERTAKE_CLEAR_SEC ? t : Infinity) : b + OVERTAKE_CLEAR_SEC]);
+    }
+    return out;
+  };
+  // 已排的停車現在還等得到對象嗎（對象後來被重排、挪過通過時刻就可能等不到）。判準同上述閘門，另外不收「同向車早就開走」的（見 partners）；
+  // 對向車當天沒開的（只有 _meetStop）沒有車可對。
+  const stopOk = (X, j) => {
+    const s = X.stops, st = s[j], ref = st._overtakeRef, t = st.arrSec, d = st.depSec, no = ref ? ref.meet && ref.meet.by : st._overtakeBy;
+    if (ref) {
+      const f = ref.tr.stops[ref.j], want = Math.max(f.depSec + OVERTAKE_CLEAR_SEC, ref.meet ? ref.meet.dep : -Infinity);
+      if (Math.abs(d - want) > .01 || f.arrSec - t < ref.need - .01) return false;
+    }
+    if (!no) return !!(ref || st._meetStop);
+    return at.get(st.name).some(([Y, y, k]) => {
+      if (String(Y.train) !== no) return false;
+      const same = !ref && (Y.stops[k + 1]?.name === s[j + 1].name || !!k && Y.stops[k - 1].name === s[j - 1].name);
+      return same ? y.depSec >= t - OVERTAKE_CLEAR_SEC && (y.arrSec < t && y.depSec <= t + 60 || d >= y.depSec + OVERTAKE_CLEAR_SEC - .01) : y.arrSec <= d + .5 && y.depSec >= t;
+    });
+  };
   // 在 k0..k1（窗口）內求解；兩端時刻固定，startStop／endStop＝該端是停車（起步／進站有損失）
-  const solve = (X, k0, k1, noStop, startStop, endStop, win) => {
+  const solve = (X, k0, k1, noStop, startStop, endStop, win, early) => {
     const s = X.stops, perf = resolvePerf(X), vK = perf.v > 0 ? perf.v : 120;
     const aK = perf.a > 0 ? perf.a : 1.8, bK = perf.b > 0 ? perf.b : 2.5, vms = vK / 3.6;
     const lossA = vK / (2 * aK), lossB = vK / (2 * bK);
@@ -14296,7 +14361,7 @@ function planConflictFreeRuns(trains, sections, tracks, throats = state.sectionT
     for (let i = k0; i < k1; i++) {
       const L = schedSegKmOf(s, i) * 1000;
       const m = L / vms + (i === k0 && startStop ? lossA : 0) + (i + 1 === k1 && endStop ? lossB : 0);
-      tmin.push(m); tmax.push(m * PATH_SLOW_FACTOR + 120);
+      tmin.push(m); tmax.push(Math.max(m * PATH_SLOW_FACTOR + 120, s[i + 1].arrSec - s[i].depSec + 2 * PATH_STEP_SEC));   // 不比現況嚴，免得原本就慢的一段硬被塞進一次停車
     }
     const sumMin = tmin.reduce((a, b) => a + b, 0);
     if (!(E - D >= sumMin)) return null;
@@ -14335,7 +14400,7 @@ function planConflictFreeRuns(trains, sections, tracks, throats = state.sectionT
         }
         if (!(best < Infinity)) return;
         let extra = Math.abs(t - cur);
-        if (w) extra += PATH_W_DEP * (Math.max(0, w[0] - t) + Math.max(0, t - w[1]));
+        for (const [a, b] of w || []) if (t < a || t > b) extra += PATH_W_STOP + PATH_W_DEP * Math.max(a - t, t - b);   // 對方白停一次，跟自己多停一次一樣貴
         cost[x] = best + extra; arg[x] = bi;
       });
       A[q] = { ts, cost }; Ap[q] = arg;
@@ -14344,11 +14409,13 @@ function planConflictFreeRuns(trains, sections, tracks, throats = state.sectionT
       const ok = !noStop.has(k0 + q) && canStop(X, k0 + q), m = Math.round((dhi[q] - dlo[q]) / Q) + 1;
       const dc = new Array(m).fill(Infinity), dp = new Array(m).fill(null);
       ts.forEach((t, x) => { const i = idx(q, t); if (cost[x] < dc[i]) { dc[i] = cost[x]; dp[i] = [t, false]; } });
-      if (ok) for (let i = 0, x0 = 0; i < m; i++) {
+      const who = ok ? partners(X, k0 + q, lo[q], dhi[q] + early) : [], from = who.length ? ts.map(t => Math.min(...who.map(e => e[2](t)))) : null;
+      if (from) for (let i = 0, x0 = 0; i < m; i++) {
         const d = dlo[q] + i * Q;
         while (x0 < ts.length && d - ts[x0] > dwMax) x0++;
         for (let x = x0; x < ts.length; x++) {
           const dw = d - ts[x]; if (dw < dwMin) break;
+          if (d < from[x] - early) continue;
           const c = cost[x] + PATH_W_STOP;
           if (c < dc[i]) { dc[i] = c; dp[i] = [ts[x], true]; }
         }
@@ -14376,11 +14443,12 @@ function planConflictFreeRuns(trains, sections, tracks, throats = state.sectionT
       st.arrSec = sol.arr[q]; st.depSec = sol.stop[q] ? sol.dep[q] : sol.arr[q];
       if (sol.stop[q]) {
         st._plannedDwell = true;
-        // 讓它停的那一班：下一個站間裡時刻最接近停車結束的對向或同向車
-        const pe = peersOf(X, st.name, s[w0 + q + 1].name, st.arrSec, st.depSec + 120);
-        let by = '', bd = Infinity;
-        for (const [y0, y1, Y] of pe.opp) if (Math.abs(y1 - st.depSec) < bd) { bd = Math.abs(y1 - st.depSec); by = String(Y.train); }
-        for (const [yd, , Y] of pe.same) if (Math.abs(yd - st.depSec) < bd) { bd = Math.abs(yd - st.depSec); by = String(Y.train); }
+        // 讓它停的那一班：停車期間站內真的交會或越過的那幾班裡最晚的；都還沒來（early）就記最快到的那一班
+        let by = '', last = -Infinity;
+        for (const [Y, when, from] of partners(X, w0 + q, st.arrSec, st.depSec + MEET_HEADWAY_SEC)) {
+          const lack = from(st.arrSec) - st.depSec, rank = lack > .01 ? -lack - 1e6 : when;
+          if (lack < Infinity && rank > last) { last = rank; by = String(Y.train); }
+        }
         st._meetStop = st._overtakeBy = by;
       }
     }
@@ -14421,55 +14489,69 @@ function planConflictFreeRuns(trains, sections, tracks, throats = state.sectionT
     }
   };
   const order = list.slice().sort((a, b) => b.stops.filter(x => x.stop !== false).length - a.stops.filter(x => x.stop !== false).length || String(a.train).localeCompare(String(b.train)));
-  for (const X of order) {
-    const s = X.stops; let k0 = 0;
-    for (let k1 = 1; k1 < s.length; k1++) {
-      if (s[k1].stop === false && k1 < s.length - 1) continue;
-      if (k1 - k0 >= 2 && s[k0].rp) {
-        const c0 = runConf(X, k0, k1);
-        if (c0 > 0) {
-          stats.runs++; stats.cost0 += c0;
-          const snap = s.map(x => [x.arrSec, x.depSec, x.rp, x.rpDep, x.rpOff, x.rpSegKm, x._plannedDwell, x._meetStop, x._overtakeBy, x._overtakeRef, x._overtakeDep0]);
-          const restore = () => s.forEach((x, i) => {
-            [x.arrSec, x.depSec, x.rp, x.rpDep, x.rpOff, x.rpSegKm] = snap[i];
-            for (const [f, v] of [['_plannedDwell', snap[i][6]], ['_meetStop', snap[i][7]], ['_overtakeBy', snap[i][8]], ['_overtakeDep0', snap[i][10]]]) { if (v === undefined) delete x[f]; else x[f] = v; }
-            if (snap[i][9] === undefined) delete x._overtakeRef; else Object.defineProperty(x, '_overtakeRef', { value: snap[i][9], configurable: true, writable: true });
-          });
-          // 先只在衝突站間前後各 r 站的窗口內重排（窗口兩端照目前時刻固定），不夠再放大到整個跑段：
-          // 修得越局部，離原本估計越近；也省掉長跑段（兩小時、四十幾站）整段搜尋的成本。
-          let f = -1, l = -1;
-          for (let i = k0; i < k1; i++) if (segConf(X, i) > 0) { if (f < 0) f = i; l = i; }
-          const isStop = i => i === k0 || i === k1 || !!s[i]._plannedDwell;
-          let best = c0, done = false;
-          for (const [r, win] of [[2, PATH_WINDOW_SEC / 3], [6, PATH_WINDOW_SEC * 2 / 3], [Infinity, PATH_WINDOW_SEC]]) {
-            const w0 = Math.max(k0, f - r), w1 = Math.min(k1, l + 1 + r);
-            if (w1 - w0 < 2) continue;
-            const noStop = new Set();
-            for (let attempt = 0; attempt < 3; attempt++) {
-              const sol = solve(X, w0, w1, noStop, isStop(w0), isStop(w1), win);
-              if (!sol) break;
-              apply(X, k0, k1, sol, w0, w1);
-              // 新停車點用真正的時刻重驗空股；被佔就禁掉那一站重搜
-              let blocked = false;
-              for (let q = 1; q < w1 - w0; q++) if (sol.stop[q] && !overtakeTrackFree(tracks, at, X, w0 + q, s[w0 + q].arrSec - OVERTAKE_CLEAR_SEC, s[w0 + q].depSec + OVERTAKE_CLEAR_SEC)) { noStop.add(w0 + q); blocked = true; }
-              const c1 = runConf(X, k0, k1);
-              if (blocked) { restore(); continue; }
-              if (!(c1 < best)) { restore(); stats.worse++; break; }
-              best = c1; done = true;
-              snap.forEach((v, i) => { const x = s[i]; snap[i] = [x.arrSec, x.depSec, x.rp, x.rpDep, x.rpOff, x.rpSegKm, x._plannedDwell, x._meetStop, x._overtakeBy, x._overtakeRef, x._overtakeDep0]; });
-              break;
-            }
-            if (best <= 0 || w0 === k0 && w1 === k1) break;
-          }
-          stats.cost1 += best;
-          if (done) {
-            stats.applied++;
-            if (stats.log.length < 300) stats.log.push({ no: String(X.train), from: s[k0].name, to: s[k1].name, c0: Math.round(c0), c1: Math.round(best), stops: s.slice(k0 + 1, k1).filter(x => x._plannedDwell).map(x => x.name + '←' + x._overtakeBy) });
-          }
-        }
+  const runsOf = X => {
+    const s = X.stops, out = [];
+    for (let k0 = 0, k1 = 1; k1 < s.length; k1++) if (s[k1].stop !== false || k1 === s.length - 1) { if (k1 - k0 >= 2) out.push([k0, k1]); k0 = k1; }
+    return out;
+  };
+  const staleStops = (X, k0, k1) => { const r = []; for (let i = k0 + 1; i < k1; i++) if (X.stops[i]._plannedDwell && !stopOk(X, i)) r.push(i); return r; };
+  const rework = (X, k0, k1, early) => {
+    const s = X.stops, c0 = runConf(X, k0, k1), bad0 = staleStops(X, k0, k1);
+    stats.runs++; stats.cost0 += c0;
+    const snap = s.map(x => [x.arrSec, x.depSec, x.rp, x.rpDep, x.rpOff, x.rpSegKm, x._plannedDwell, x._meetStop, x._overtakeBy, x._overtakeRef, x._overtakeDep0]);
+    const restore = () => s.forEach((x, i) => {
+      [x.arrSec, x.depSec, x.rp, x.rpDep, x.rpOff, x.rpSegKm] = snap[i];
+      for (const [f, v] of [['_plannedDwell', snap[i][6]], ['_meetStop', snap[i][7]], ['_overtakeBy', snap[i][8]], ['_overtakeDep0', snap[i][10]]]) { if (v === undefined) delete x[f]; else x[f] = v; }
+      if (snap[i][9] === undefined) delete x._overtakeRef; else Object.defineProperty(x, '_overtakeRef', { value: snap[i][9], configurable: true, writable: true });
+    });
+    // 先只在衝突站間（與等不到對象的停車）前後各 r 站的窗口內重排（窗口兩端照目前時刻固定），不夠再放大到整個跑段：
+    // 修得越局部，離原本估計越近；也省掉長跑段（兩小時、四十幾站）整段搜尋的成本。
+    let f = bad0.length ? bad0[0] - 1 : -1, l = bad0.length ? bad0[bad0.length - 1] : -1;
+    for (let i = k0; i < k1; i++) if (segConf(X, i) > 0) { if (f < 0 || i < f) f = i; if (i > l) l = i; }
+    const isStop = i => i === k0 || i === k1 || !!s[i]._plannedDwell;
+    let best = c0, bad = early ? 0 : bad0.length, done = false;
+    for (const [r, win] of [[2, PATH_WINDOW_SEC / 3], [6, PATH_WINDOW_SEC * 2 / 3], [Infinity, PATH_WINDOW_SEC]]) {
+      const w0 = Math.max(k0, f - r), w1 = Math.min(k1, l + 1 + r);
+      if (w1 - w0 < 2) continue;
+      const noStop = new Set();
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const sol = solve(X, w0, w1, noStop, isStop(w0), isStop(w1), win, early);
+        if (!sol) break;
+        apply(X, k0, k1, sol, w0, w1);
+        // 新停車點用真正的時刻重驗空股；被佔就禁掉那一站重搜
+        let blocked = false;
+        for (let q = 1; q < w1 - w0; q++) if (sol.stop[q] && !overtakeTrackFree(tracks, at, X, w0 + q, s[w0 + q].arrSec - OVERTAKE_CLEAR_SEC, s[w0 + q].depSec + OVERTAKE_CLEAR_SEC)) { noStop.add(w0 + q); blocked = true; }
+        const c1 = runConf(X, k0, k1), n1 = early ? 0 : staleStops(X, k0, k1).length;
+        if (blocked) { restore(); continue; }
+        if (!(n1 < bad || n1 === bad && c1 < best)) { restore(); stats.worse++; break; }
+        best = c1; bad = n1; done = true;
+        snap.forEach((v, i) => { const x = s[i]; snap[i] = [x.arrSec, x.depSec, x.rp, x.rpDep, x.rpOff, x.rpSegKm, x._plannedDwell, x._meetStop, x._overtakeBy, x._overtakeRef, x._overtakeDep0]; });
+        break;
       }
-      k0 = k1;
+      if (best <= 0 && !bad) break;
     }
+    stats.cost1 += best;
+    if (done) {
+      stats.applied++;
+      if (stats.log.length < 300) stats.log.push({ no: String(X.train), from: s[k0].name, to: s[k1].name, c0: Math.round(c0), c1: Math.round(best), ...(bad0.length && { stale: bad0.map(i => s[i].name) }), stops: s.slice(k0 + 1, k1).filter(x => x._plannedDwell).map(x => x.name + '←' + x._overtakeBy) });
+    }
+  };
+  // 第一趟：對象慢一點才到也先停（最多差 MEET_HEADWAY_SEC）——輪到對象自己重排時，它會照 waitWindows 趕進這次停車。
+  if (!recheck) for (const X of order) for (const [k0, k1] of runsOf(X)) if (X.stops[k0].rp && runConf(X, k0, k1) > 0) rework(X, k0, k1, MEET_HEADWAY_SEC);
+  // 後排的車（或 planSameTrackFollowing）挪了通過時刻，先前等它的停車就可能白等或早放：逐筆重驗，等不到對象的那一段重排。
+  // 重排會再動到別班等它的停車，所以多跑幾輪；最後還等不到的撤銷停車，原站通過。跑段第一站就停車時起站沒有剖面（rp），也要驗。
+  for (let round = 0; round < 4; round++) {
+    let n = 0;
+    for (const X of order) for (const [k0, k1] of runsOf(X)) if (staleStops(X, k0, k1).length) { n++; rework(X, k0, k1, 0); }
+    stats.stale += n; if (!n) break;
+  }
+  for (let n = 1; n;) {
+    n = 0;
+    for (const X of order) for (const [k0, k1] of runsOf(X)) for (const j of staleStops(X, k0, k1)) {
+      apply(X, k0, k1, { arr: [0, X.stops[j].arrSec], dep: [], stop: [], thrPins: new Map() }, j - 1, j + 1); n++;
+      if (stats.log.length < 300) stats.log.push({ no: String(X.train), drop: X.stops[j].name });
+    }
+    stats.dropped += n;
   }
   return stats;
 }
@@ -14719,6 +14801,7 @@ function trainPosAt(tr, t) {
     p?.planStationTracks?.prepareOrigin?.(tr,state.trains,t,state.simSec,p.formationLengthM,
       p.protectTracks?.active ? v=>p.protectTracks.active.has(blockKeyOf(v)) : null);
   }
+  if (tr.loop) { const p=window.S21Loop?.pos(tr,t); if (p) return p; } // 山海號、平原號不在派車表，實體股道由列車視角那邊提供
   const physical=window.railIslandPhysical?.sample(tr,t,{wrap:schedWrapT});if(physical!==undefined)return physical;
   const g = trainSeg(tr, t);
   if (!g) return null;
@@ -22193,6 +22276,8 @@ function retimeLoopTrains() {
     // 末站=回到起點,校準到整圈(吃掉逐段捨入誤差),effT 取模才能無縫接回圈首
     s[s.length - 1].arrSec = s[0].arrSec + LOOP_SEC;
     s[s.length - 1].depSec = s[s.length - 1].arrSec;
+    // 起步、進站的加減速。列車視角補滿沿途車站後用同一組參數重算（ride/entry.js S21Loop），兩邊的位置才會相同
+    assignRunProfiles(s, resolvePerf(tr), null, null, null, null);
     tr._segKm = null; tr._spdProf = null; tr._sp = undefined;
   }
 }
@@ -25050,6 +25135,9 @@ function musicStop() { musicRamp(0, 800, true); }
 // 要在點擊那一拍同步呼叫，瀏覽器才認得是使用者手勢；被擋時 catch 靜默略過，鈕面照實際狀態。
 const MUSIC_SCENE_PASS = ['_pass/hualien-cliffs/Stone River Window-2.mp3', '_pass/hualien-cliffs/Between Cliffs and Blue.mp3'];
 let musicSceneOpen = false, musicSceneSound = false, musicSceneRunning = false, musicSceneStarted = false, musicSceneSaved = null;
+// 聖誕老人視角（ride/entry.js）用同一套：換成聖誕歌，原本在放的先停在那一秒，回地圖接著放。音檔由 scripts/build_sleigh_sound.mjs 產。
+const MUSIC_CAROLS = ['Jingle Bells', 'Deck the Halls', 'Joy to the World', 'Silent Night'].map(n => `Christmas/${n}.mp3`);
+let musicSceneCarols = false, musicSceneWas = null;
 function musicSceneTracks() {
   const piano = MUSIC_FILES.filter(f => f.startsWith('peaceful piano/'));
   return plusIsActive() ? piano.concat(MUSIC_SCENE_PASS) : piano;
@@ -25057,15 +25145,24 @@ function musicSceneTracks() {
 function musicSceneBegin() {
   const m = state.music;
   if (!musicSceneSaved) musicSceneSaved = { list: m.list, idx: m.idx };
-  m.list = musicShuffle(musicSceneTracks());
+  m.list = musicSceneCarols ? MUSIC_CAROLS.slice() : musicShuffle(musicSceneTracks());
   m.idx = 0;
   m._fails = 0;
   musicLoadCur();
 }
-function musicSceneOpened() {
+function musicSceneOpened(carols = false) {
   const m = state.music;
   musicSceneOpen = true;
+  musicSceneCarols = carols;
+  musicSceneWas = null;
   if (!musicAvailable() || !m.enabled) return;
+  if (carols) {
+    if (!m.audio.paused) musicSceneWas = m.audio.currentTime;
+    musicSceneStarted = true;
+    musicSceneBegin();
+    musicStartTrack(1200);
+    return;
+  }
   musicSceneSound = true;
   if (!musicIsApp() && ambAvailable()) ambWebCtx();   // 車聲的 AudioContext 也要在這一拍解開
   if (m.audio.paused) {
@@ -25078,10 +25175,22 @@ function musicSceneOpened() {
 function musicSceneSetRunning(on) { musicSceneRunning = !!on; ambTick(); }
 function musicSceneClosed() {
   if (!musicSceneOpen) return;
-  const m = state.music, saved = musicSceneSaved, started = musicSceneStarted;
-  musicSceneOpen = musicSceneSound = musicSceneRunning = musicSceneStarted = false;
-  musicSceneSaved = null;
+  const m = state.music, saved = musicSceneSaved, started = musicSceneStarted, carols = musicSceneCarols, was = musicSceneWas;
+  musicSceneOpen = musicSceneSound = musicSceneRunning = musicSceneStarted = musicSceneCarols = false;
+  musicSceneSaved = musicSceneWas = null;
   ambTick();
+  if (carols) {
+    // 途中另外選了別的歌單就照他選的。自己按過播放的，回地圖改放原本的清單
+    if (!saved || !m.list.some(f => MUSIC_CAROLS.includes(f))) return;
+    const go = m.enabled && !m.audio.paused && (was != null || !started);
+    clearInterval(m._fade);
+    m.audio.pause();
+    m.list = saved.list; m.idx = saved.idx; m._fails = 0;
+    musicLoadCur();
+    if (was != null) m.audio.currentTime = was;
+    if (go) musicStartTrack(1200);
+    return;
+  }
   if (saved) { m.list = saved.list; m.idx = saved.idx; m._fails = 0; }
   if (started && !m.audio.paused) musicStop();
 }
@@ -25092,7 +25201,8 @@ function setMusicEnabled(on) {
   musicSceneStarted = false;
   saveMusicPref();
   updateMusicBtn();
-  if (on && musicSceneOpen) { musicSceneSound = true; musicSceneBegin(); }
+  if (on && musicSceneOpen && !musicSceneCarols) { musicSceneSound = true; musicSceneBegin(); }
+  else if (on && musicSceneOpen && !musicSceneSaved) musicSceneBegin();   // 上雪橇前音樂是關的，途中才打開
   on ? musicPlay() : musicStop(); // 開關即播/停,放空與否都一樣
   ambTick();
 }
@@ -48082,7 +48192,7 @@ document.addEventListener('DOMContentLoaded', () => boot().finally(finishOpening
   // 都沒點、直接按鍵進入的人照舊：那一拍以音量 0 開播，揭幕再淡入。揭幕時已經在放的就接著放，不重來。
   const track = cur.music, trackName = track.split('/').pop().replace(/\.mp3$/, '');
   const musicOk = () => !!(state.music && state.music.enabled && musicAvailable());
-  let audible = false, asked = false;
+  let audible = false, asked = false, primed = false; // primed＝被擋聲之後已經用過第一下按鍵
   const load = () => {
     const m = state.music;
     m.list = [track].concat(m.list.filter(f => f !== track)); m.idx = 0; m._fails = 0;
@@ -48144,6 +48254,14 @@ document.addEventListener('DOMContentLoaded', () => boot().finally(finishOpening
     snd.querySelector('span').textContent = ask ? t('開聲音') : on ? t('音樂 開') : t('音樂 關');
     snd.querySelector('small').textContent = ask ? trackName : !on ? ''
       : audible ? t('正在播放　{name}', { name: trackName }) : t('進入後播放　{name}', { name: trackName });
+    goSync();
+  };
+  // 瀏覽器要先有一次按鍵或點擊才准網頁出聲：被擋時第一下先放音樂、留在開場，再按一次才進地圖
+  const needTap = () => asked && !audible && !primed && musicOk();
+  const goSync = () => {
+    const first = needTap();
+    goEl.textContent = first ? t('按任意鍵播放音樂') : ready ? t('按任意鍵進入') : want ? t('馬上好') : t('地圖準備中');
+    goEl.classList.toggle('ready', ready || first);
   };
   snd.addEventListener('click', e => { // 開／關音樂（跟網站音樂鈕同一個記憶），不揭幕；開的話在序幕就放
     e.stopPropagation();
@@ -48225,13 +48343,14 @@ document.addEventListener('DOMContentLoaded', () => boot().finally(finishOpening
     prog.style.width = (progF * 100).toFixed(1) + '%';
     if (!ready) { setTimeout(poll, 250); return; }
     prog.classList.add('done');
-    goEl.textContent = t('按任意鍵進入'); goEl.classList.add('ready');
+    goSync();
     if (want) reveal();
   };
   const request = () => {
     if (leaving) return;
-    arm(); want = true;
-    if (ready) reveal(); else goEl.textContent = t('馬上好');
+    if (needTap()) { primed = true; sound(true); goSync(); return; }
+    want = true;
+    if (ready) { arm(); reveal(); } else { sound(true); goSync(); } // 地圖還沒好就先出聲，不用等揭幕
   };
   const onKey = e => {
     if (leaving) return;

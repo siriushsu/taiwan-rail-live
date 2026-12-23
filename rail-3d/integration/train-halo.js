@@ -92,7 +92,8 @@ export function createTrainHalo(scene) {
         if(p[0]&&p[0].z>=-1&&p[0].z<=1)nameplateAt(p[0].x,p[0].y,p[0].z,sample.label||'',color,m.screenPose.haloSizeMul||1,width,height,m.screenPose.systemId==='thsr_sched',m.screenPose.plate);
         continue;
       }
-      const haloAlpha=ownTrain||m.screenPose.followed ? 1 : backgroundAlpha;
+      // 貼近看時光環會把道碴染色，跟著近景淡掉。
+      const haloAlpha=(ownTrain||m.screenPose.followed ? 1 : backgroundAlpha)*(1-.92*(globalThis.railIslandNear||0));
       const sizeMul=ownTrain?(m.screenPose.haloSizeMul||1):1;
       radius*=sizeMul;
       const palette=haloPalette(color,night,ownTrain?{warmMix:false}:undefined);let visible=false;

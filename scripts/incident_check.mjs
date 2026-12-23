@@ -45,7 +45,7 @@ async function officialItems(db, ev, alerts) {
   for (const r of rows) if (listIds.has(r.source)) out.push({ url: r.item_key, title: r.value, text: r.text, seen: r.at_ms });
   for (const s of RAIL_AI_SOURCES.filter(x => x.system === ev.sys && x.kind === 'status')) {
     const v = Object.values(await kvGet(db, 'src:' + s.id) || {}).filter(Boolean).join('。');
-    if (v) out.push({ url: s.url, title: '官網首頁的營運狀況', text: v });
+    if (v) out.push({ url: s.url, title: s.label || '官網首頁的營運狀況', text: v });
   }
   for (const [k, v] of Object.entries((tdxItems(alerts) || {})[ev.sys] || {})) if (!routineNormal(v)) out.push({ url: HOME[ev.sys], title: k.split('｜')[1] || '營運公告', text: `${k} ${v}` });
   return out.slice(0, 12).map((o, i) => ({ id: 'o' + (i + 1), ...o }));

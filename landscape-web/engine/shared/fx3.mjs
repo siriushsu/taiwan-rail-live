@@ -243,6 +243,10 @@ export function fx3GroundPatch(sh, F) {
   // 陡坡岩壁紋（斜率 1204）：影像在陡坡上被拉成直紋、main.js 改取糊 mip 之後沒有細節；用世界座標（沿坡面的水平方向、高度）的雜訊補層狀岩紋，不看影像所以不被拉長；距離淡出
   if (stp > .02) { vec2 asp = normalize(gnS.xz + vec2(1e-5)), tg = vec2(-asp.y, asp.x); float tt = dot(vW.xz, tg), fdS = 1. - smoothstep(400., 2200., dist);
     float st = gN(vec2(tt / 9., vW.y / 3.2)).x * .5 + gN(vec2(tt / 3.1, vW.y / 1.1)).x * .3 + gN(vec2(tt / 29., vW.y / 11.)).x * .2;
+    // 影像裡的峭壁多半連陰影一起拍進來：先墊到岩石該有的亮度、收掉一半色彩，再疊岩紋
+    float lr = max(dot(land, vec3(.3, .59, .11)), .004); vec3 rk = mix(land, vec3(lr) * vec3(1.04, 1., .93), .5) * max(1., .13 / lr);
+    // 長了樹的陡坡不是峭壁，維持原本的底色；坡度取自地形三角面，遠處的面很大，只在有細格地形的地方做並隨距離淡出，不然整片山會碎成三角形
+    if (uSize < 2000.) land = mix(land, rk, stp * .8 * fdS * (1. - ${F.land ? "max(veg, landFo * landW)" : "veg"}));
     land *= 1. + stp * fdS * (st - .5) * 1.1; }
   ${a}`);
   sh.fragmentShader = s;
@@ -405,18 +409,19 @@ ${TW2.soil ? `  if (c > ${LC.construction} - .5 && c < ${LC.construction} + .5) 
   if (c > ${LC.rock} - .5 && c < ${LC.rock} + .5) return mix(lTint(vec3(.16, .155, .145), satL, .5) * (1. + .3 * mott), land, .45);
   if (c > ${LC.greenhouse} - .5 && c < ${LC.greenhouse} + .5) return vec3(.32, .34, .34) * (1. - .2 * lGrid(Q.y, 3.2, .25, px));
   // 街廓（住宅、商業、工業、機關、學校、軍事、ESA 的都市）：柏油與水泥鋪面拼成一塊一塊，接縫；影像很綠的地方是植栽（邊界用雜訊切開，不是糊的）
-  vec2 cs = vec2(11. + 5. * h, 8. + 4. * h); vec2 cell = floor(Q / cs); float pk = gH(cell + c * 3.1), dd = gH(cell * 1.3 + 9.);
+  // 地景加強 1223：原本照多邊形方向切成 11～16 公尺的方塊、一塊一色，近看像拼布。改成柏油、水泥、夯土依連續雜訊分區，邊界不規則，平均色不變
+  float zn = n3 * .6 + n2 * .4 + (h - .5) * .2;
   vec3 asph = vec3(.07, .07, .072), conc = vec3(.19, .185, .17), tile = vec3(.2, .175, .15);
   bool ind = c > ${LC.industrial} - .5 && c < ${LC.industrial} + .5, sch = c > ${LC.school} - .5 && c < ${LC.school} + .5;
   float cf = 1. - smoothstep(.25, 1.6, px);   // 一塊一塊的拼法只在近處看得到，遠了收成平均色（不會變成方格馬賽克）
-  vec3 avg = mix(asph, conc, ind ? .75 : .6), g = pk < (ind ? .25 : .4) ? asph : pk < .85 ? conc : tile; if (sch) g = mix(conc, tile, step(.6, pk));
+  vec3 avg = mix(asph, conc, ind ? .75 : .6); float cw = smoothstep(0., .09, zn - (ind ? .36 : .44)); vec3 g = mix(mix(asph, conc, cw), tile, smoothstep(.62, .72, zn)); if (sch) g = mix(conc, tile, smoothstep(.52, .60, zn));
   g = mix(avg, mix(avg, g, .55), cf);
-  g = lTint(g, satL, .3) * (1. + (.12 * (dd - .5) * cf) + .12 * mott);
+  g = lTint(g, satL, .3) * (1. + .16 * mott);
   if (c > ${LC.urban} - .5 && c < ${LC.urban} + .5) g = mix(g, land, .3);   // ESA 的都市（10 m 衛星分類、鄉下的聚落）裡面有菜園、空地：留一點影像
-  vec2 qc = fract(Q / cs) * cs; g *= 1. - .15 * (lLine(qc.x, .06, px) + lLine(qc.y, .06, px)) * (1. - smoothstep(.2, .8, px));
+  g *= 1. - .10 * cw * max(lGrid(Q.x, 4., .03, px), lGrid(Q.y, 4., .03, px)) * (1. - smoothstep(.06, .25, px));   // 水泥地的伸縮縫，只在近處
   float pl = smoothstep(.5, .54, veg + (n2 - .5) * .35 + (n1 - .5) * .1 * fdF) * (c > ${LC.military} - .5 && c < ${LC.military} + .5 ? 1. : .9);
   return mix(g, lawn * vec3(.85, .95, .85), pl); }`);
-  need("  vec3 pave = ", `  float landW = 0.;
+  need("  vec3 pave = ", `  float landW = 0., landFo = 0.;
   if (uLandOn > .5 && uSize < 2000.) {
     // 第 119 包：地面分類（land.png 2×2 個像素）
     vec2 tc = uvM * 512. - .5, bf = floor(tc), fr = tc - bf; ivec2 b0 = ivec2(bf);
@@ -443,6 +448,7 @@ ${TW2.soil ? `  if (c > ${LC.construction} - .5 && c < ${LC.construction} + .5) 
     // 地表顏色線 11-24：海岸線往內約 30 m、分類不是沙灘的地方（OSM／ESA 把灌叢、林地畫到水邊）：10 m 影像在這一帶混了浪花白沫、礫石、草，顏色偏黃；
     //   沒標沙灘的岸邊多是礫石、礁岩、消波塊——不綠的地方收成同亮度的偏灰礫石色（石城—大里）。沙灘照影像（lCol 的 sand）。
     if (k1 && abs(c1 - ${LC.sand}) > .5) lc = mix(lc, vec3(lLum(lc)) * vec3(1.03, 1., .94), smoothstep(-32., -14., sd) * (1. - veg) * .8);
+    landFo = mix(c2 > ${LC.forest} - .5 && c2 < ${LC.shrub} + .5 ? 1. : 0., c1 > ${LC.forest} - .5 && c1 < ${LC.shrub} + .5 ? 1. : 0., tb);
     landW = (1. - smoothstep(4500., 7000., dist)) * (k1 || (tb < .999 && k2) ? 1. : 0.);
     // 近景／遠景交界 1204：沒有鄰格的那一邊 240 m 內，自然地表（樹林、灌叢、裸地、岩、濕地）的分類底色淡出回影像畫法（外面的遠景塊就是影像畫法），不再在圖磚邊一刀切
     { float eoN = 9999.; if (uOpen.x > .5) eoN = min(eoN, vL.x); if (uOpen.y > .5) eoN = min(eoN, 1280. - vL.x); if (uOpen.z > .5) eoN = min(eoN, vL.y); if (uOpen.w > .5) eoN = min(eoN, 1280. - vL.y);

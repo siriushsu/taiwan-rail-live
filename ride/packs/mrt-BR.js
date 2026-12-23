@@ -91,8 +91,6 @@ T.hook=c=>{T.n=(T.n||0)+1;if(c.box)T.nb=(T.nb||0)+1;const{p,l,J,Lp,G,M,low}=c,bo
  // 聯絡通道（兩孔隧道之間的門）：站間中段每約 250 m 一處
  if(len>420&&d>110){const n=Math.max(1,Math.round(len/250)),step=len/(n+1);for(let i=1;i<=n;i++){const at=Math.round((a0+step*i)/2)*2;if(at===s){const j=-1,y=1.15,x=j*(xw(y)-.05);
    add(x,y,0,.12,2.4,1.8,'#9aa09d');add(x-j*.05,1.05,0,.06,2.1,1.25,'#2f6b4f');add(x-j*.08,1.1,.45,.03,.06,.22,'#d9d9d0');lamp(x-j*.08,2.42,0,.05,.2,.56,'#3ddc84');lamp(x-j*.3,2.8,0,.08,.06,.9,'#f6f1dc')}}}
- // 號誌：往前站的進站前 60 m 與 260 m（綠），出站後 40 m 背向
- if(s===Math.round((b0-60)/2)*2||s===Math.round((b0-260)/2)*2){const j=1,y=1.9,x=j*(xw(y)-.28);add(x,y,0,.26,.62,.18,'#222628');lamp(x,y+.14,-.1,.1,.1,.03,'#3cff7c');lamp(x,y-.14,-.1,.1,.1,.03,'#3a2a26')}
  // 彎道限速牌：進彎前 60 m
  const k2=turn(l,s+60);if(Math.abs(k2)>1/450&&Math.abs(turn(l,s+10))<=1/450&&s%10===0){const j=1,y=2.0,x=j*(xw(y)-.06);add(x,y,0,.03,.5,.5,'#c8322c');add(x-j*.02,y,0,.02,.38,.38,'#f5f3ea');add(x-j*.03,y,0,.01,.18,.06,'#202020')}
  // 坡度標：每 100 m 若坡度 >1.5%

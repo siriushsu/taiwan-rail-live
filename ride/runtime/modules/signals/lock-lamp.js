@@ -1,0 +1,107 @@
+// 北捷道岔旁的燈。平常行車看車上的速限，軌道旁只有道岔才有燈，所以站間與進站前都不設號誌機。
+// 高運量是「鎖定燈」：上面黃燈亮＝轉轍器已鎖定、可安全通過，下面綠色 N＝道岔在正位（臺北市捷運工程局《捷運號誌系統實務》4.1.3）。
+// 本線走側線的道岔不在正位，官方圖上沒有這時的字樣，改用只有黃燈的舊式外形。燈下的道岔編號沒有完整資料，不編號。
+// 文湖線是四燈號誌機：直行箭頭、右轉箭頭、綠、紅，照中山國中到松山機場之間的現場照片。環狀線沒有查到實物，不畫。
+// 列車接近時正線路徑會自動開通，乘客看到的一定是要通過的那一刻，所以燈固定亮著。道岔位置在 switches.js。
+(() => {
+  "use strict";
+  const S = { v: 1, on: true, error: null, job: null };
+  let T = null, kit = null;
+  const known = new WeakSet();
+
+  // ───────────────────────── 擺在哪裡 ─────────────────────────
+  // 分岔在前方的，燈在尖軌旁；從後方併進來的，燈在兩股靠近之前
+  function layout(t) {
+    const rubber = t.style.family === "rubber", list = [], motors = [];
+    for (const [at, way, , aside] of window.rideSwitches?.[t.id] || []) {
+      let s = at - t.a.s; if (s < -90 || s > t.style.trackEnd - 60) continue;
+      motors.push(s); if (way < 0) s -= 32;
+      for (const e of [t.style.from, t.style.to]) if (Math.abs(s - e.s) < e.cap + 6) s = e.s + (s < e.s ? -1 : 1) * (e.cap + 6);
+      const under = t.kind(s) === 2, box = under && !!globalThis.TN1?.box(t, s);
+      if (box) s = Math.floor(s / 6) * 6 + 3;   // 明挖段每 6 公尺一根壁柱，燈在兩根中間
+      if (list.some(x => Math.abs(x.s - s) < 12)) continue;
+      // 高運量在左側，隧道裡掛牆上；文湖線在右側護欄邊。離任何一股不到 1.75 公尺會碰到車身，就換另一側，都不行就不放
+      const near = [0, ...t.style.neighbors(s, t.style.crossSection(s)).filter(n => Math.abs(n.y - t.at(s).y) < 1.5).map(n => n.delta)], out = box ? 2.72 : under ? 2.42 : 2.3, mid = Math.max(...near.filter(d => d < 0)) / 2;
+      const J = (rubber ? [out, -out] : [-out, ...(under || mid < -out ? [] : [mid]), out]).find(v => near.every(d => Math.abs(d - v) >= 1.75)); if (J === undefined) continue;
+      list.push({ s, J, kind: rubber ? "four" : aside ? "one" : "two", wall: under });
+    }
+    return { list, motors: rubber ? [] : motors };
+  }
+
+  // ───────────────────────── 外觀 ─────────────────────────
+  function paint(w, h, draw) {
+    const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"));
+    const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 4;
+    const m = new T.MeshBasicMaterial({ map, toneMapped: false }); m.userData.persist = true; return m;
+  }
+  // LED 燈面：底色一圈，亮點排成格子
+  function leds(x, cx, cy, r, back, color, step, inside) {
+    x.fillStyle = "#2b2623"; x.beginPath(); x.arc(cx, cy, r * 1.2, 0, 7); x.fill(); x.fillStyle = back; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); x.fillStyle = color;
+    for (let v = -r; v <= r; v += step) for (let u = -r; u <= r; u += step) if (inside(u / r, v / r)) { x.beginPath(); x.arc(cx + u, cy + v, step * .47, 0, 7); x.fill(); }
+  }
+  const disc = (u, v) => u * u + v * v < .94;
+  const letterN = (u, v) => Math.abs(v) < .62 && (Math.abs(Math.abs(u) - .42) < .13 || Math.abs(u - v * .68) < .15);
+  function make() {
+    const lambert = color => { const m = new T.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: .16 }); m.userData.persist = true; return m; };
+    const n = 64, d = new Uint8Array(n * n * 4); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = (y * n + x) * 4; d[i] = d[i + 1] = d[i + 2] = 255 * Math.max(0, 1 - Math.hypot(x - 31.5, y - 31.5) / 31.5) ** 2.4; d[i + 3] = 255; }
+    const map = new T.DataTexture(d, n, n); map.magFilter = map.minFilter = T.LinearFilter; map.needsUpdate = true;
+    const halo = color => { const m = new T.MeshBasicMaterial({ map, color, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false }); m.userData.persist = true; return m; };
+    const dark = (x, w, h) => { x.fillStyle = "#0c0d0e"; x.fillRect(0, 0, w, h); };
+    kit = {
+      black: lambert("#16181a"), grey: lambert("#7f8486"), stone: lambert("#8f8c85"), amber: halo("#ff9a1f"), green: halo("#19ff72"), box: new T.BoxGeometry(1, 1, 1), plane: new T.PlaneGeometry(1, 1), hood: new T.CylinderGeometry(1, 1, 1, 14, 1, true, Math.PI * .45, Math.PI * 1.1).rotateX(Math.PI / 2),
+      two: paint(144, 264, x => { dark(x, 144, 264); leds(x, 72, 74, 46, "#a8540a", "#ffd27a", 8, disc); leds(x, 72, 190, 46, "#06381c", "#7dffb0", 7, letterN); }),
+      one: paint(144, 144, x => { dark(x, 144, 144); leds(x, 72, 72, 46, "#a8540a", "#ffd27a", 8, disc); }),
+      four: paint(128, 512, x => {
+        dark(x, 128, 512); const lens = (y, c) => { x.fillStyle = c; x.beginPath(); x.arc(64, y, 45, 0, 7); x.fill(); };
+        const arrow = (y, turn, c) => { lens(y, "#17140f"); x.save(); x.translate(64, y); x.rotate(turn); x.strokeStyle = c; x.lineWidth = 11; x.beginPath(); x.moveTo(0, 32); x.lineTo(0, -28); x.moveTo(-27, 2); x.lineTo(0, -28); x.lineTo(27, 2); x.stroke(); x.restore(); };
+        arrow(64, 0, "#ffb327"); arrow(192, Math.PI / 2, "#3b2c14"); lens(320, "#1fe6a0"); lens(448, "#3a1512");
+      }),
+    };
+  }
+  const SIZE = { two: [.36, .66], one: [.36, .36], four: [.32, 1.28] };
+  // 燈在燈面上的高度（以燈面中心為準）與顏色
+  const LIGHT = { two: [[.145, "amber"], [-.145, "green"]], one: [[0, "amber"]], four: [[.48, "amber"], [-.16, "green"]] };
+  const LENS = { two: [.145, -.145], one: [0], four: [.48, .16, -.16, -.48] };
+
+  function part(g, geo, mat, x, y, z, a, b, c) { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(a, b, c); g.add(m); return m; }
+  // 局部座標：x 向右、y 向上、z 朝來車
+  function place(root, t, s, J) { const c = t.style.crossSection(s), g = new T.Group(); g.position.set(c.x + c.cs * J, c.y, c.z - c.sn * J); g.rotation.y = Math.atan2(c.sn, c.cs); root.add(g); return g; }
+  function lamp(root, t, x) {
+    const g = x.g = place(root, t, x.s, x.J), [w, h] = SIZE[x.kind], four = x.kind === "four", y = four ? 2.5 : x.wall ? 1.72 : .55 + h / 2, deep = four ? .16 : .24;
+    part(g, kit.box, kit.black, 0, y, -deep / 2 - .004, w, h, deep); part(g, kit.plane, kit[x.kind], 0, y, 0, w, h, 1);
+    for (const v of LENS[x.kind]) part(g, kit.hood, kit.black, 0, y + v, .06, w * .4, w * .4, .12);
+    if (x.wall) { part(g, kit.box, kit.black, 0, y - h / 2 - .05, -.12, w * .8, .1, .2); part(g, kit.box, kit.black, -.06, y - h / 2 - .45, -.14, .07, .8, .07); part(g, kit.box, kit.black, -.3, y, -.14, .5, .06, .06); }
+    else { const foot = four ? -.35 : -.3, top = y - h / 2; part(g, kit.box, kit.grey, 0, (top + foot) / 2, -.12, .1, top - foot, .1); part(g, kit.box, kit.stone, 0, foot - .1, -.12, .42, .5, .42); }
+    x.glow = LIGHT[x.kind].map(([v, c]) => { const m = part(g, kit.plane, kit[c], 0, y + v, .14, 1, 1, 1); m.renderOrder = 6; return m; });
+  }
+  // 轉轍器：在沒有第三軌的那一側，兩根桿連到尖軌
+  function motor(root, t, s) {
+    const u = -t.style.thirdSide(s), g = place(root, t, s, 0), under = t.kind(s) === 2, y = under ? -.12 : -.1;
+    part(g, kit.box, kit.grey, u * 1.5, y, 0, .42, .2, .84); part(g, kit.box, kit.black, u * 1.5, y + .11, 0, .34, .03, .7); for (const z of [-.16, .16]) part(g, kit.box, kit.black, u * 1, y - .03, z, .66, .035, .05); part(g, kit.box, kit.stone, u * 1.62, y + .02, 1, .3, .24, .3);
+  }
+
+  function build(sc, t) {
+    if (!kit) make(); const root = new T.Group(), plan = layout(t); root.name = "道岔燈";
+    for (const x of plan.list) lamp(root, t, x); for (const s of plan.motors) motor(root, t, s);
+    sc.add(root); root.updateMatrixWorld(true); return { t, root, list: plan.list };
+  }
+  // 遠處的光暈至少留幾個像素，看得出顏色。過了車頭還要留著，車尾視角看得到燈箱背面
+  function shine(job, eye) { for (const x of job.list) { const far = x.s - eye; x.g.visible = far < 900; for (const m of x.glow) m.scale.setScalar(Math.min(1.5, Math.max(.5, far * .006))); } }
+
+  // ───────────────────────── 掛上與拆下 ─────────────────────────
+  function leave() { S.job?.root.removeFromParent(); S.job = null; }
+  function frame(sc) {
+    // 換場景的第一格，ride.trip 還是上一段的；跟 core90 一致了才動手
+    const t = window.ride?.trip; if (!t?.style || window.lean90?.scene !== sc || window.core90?.trip && window.core90.trip !== t) return;
+    if (S.job?.t !== t) { leave(); S.job = build(sc, t); }
+    shine(S.job, window.ride.state?.s ?? t.clock(window.core90.t).s);
+  }
+  function hook(sc) {
+    known.add(sc); const run = () => { if (S.on && !S.error) try { frame(sc); } catch (e) { S.error = String(e?.stack || e); console.error("[道岔燈] 停用：" + S.error); leave(); } }, prev = sc.onBeforeRender, ds = Object.getOwnPropertyDescriptor(sc, "onBeforeRender");
+    if (ds?.get) Object.defineProperty(sc, "onBeforeRender", { configurable: true, get: () => function (...a) { run(); return ds.get.call(sc)?.apply(this, a); }, set: ds.set });
+    else sc.onBeforeRender = function (...a) { run(); return prev?.apply(this, a); };
+  }
+  (function find() { if (!S.on) return; requestAnimationFrame(find); if (T) for (const sc of window.RideEnv2?.scenes || []) if (sc.fog && !known.has(sc)) hook(sc); })();
+  const ready = import(new URL("three.js", document.baseURI).href).then(m => { T = m; }).catch(e => { S.on = false; S.error = String(e); });
+  window.RideLockLamp = { v: 1, state: S, ready, stop() { S.on = false; leave(); } };
+})();

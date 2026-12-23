@@ -4,6 +4,7 @@
 // 每條線兩個方向各一班，加上幾個車多的車站與幹線，情境有行駛、停站、通過、始發前、終到前、誤點、誤點跳一分鐘、
 // 在停車點比站界早的車站換場景。
 //   --cases=60  --from=0  --take=6  --case=字串   抽幾班、從第幾班開始、只跑幾班、只跑名稱含這個字的
+//   --loop                                   只驗山海號 8888、平原號 8889：一天四程，各程輪流驗行駛、停站、讓車、通過、始發前、終到前
 //   --hold=6                                 每班看幾秒：前 2 秒一倍速，之後四倍速
 //   --engine=webkit  --size=390x844  --theme=dark   換引擎、尺寸（寬度小於 768 當手機）、深色
 //   --list  --shots=資料夾  --json=檔案       只列出班次、每班存一張圖、把量到的數字存檔
@@ -107,6 +108,22 @@ function cover() {
     for (let i = 0; i < todo.length; i += 12) out.push({ train: best.train, todo: todo.slice(i, i + 12) });
   }
   return out;
+}
+
+// 山海號、平原號：兩班各四程（含跨午夜的那一程），每一程輪流挑三種情境
+function loops() {
+  const when = {
+    行駛: s => { let k = 0; s.forEach((x, i) => { if (i + 1 < s.length && s[i + 1].arrSec - x.depSec > s[k + 1].arrSec - s[k].depSec) k = i; }); return (s[k].depSec + s[k + 1].arrSec) / 2; },
+    停站: s => { const x = s.slice(1, -1).filter(x => x.stop); return x[x.length >> 1]?.arrSec + 20; },
+    讓車: s => { const x = s.filter(x => x._plannedDwell); return x[x.length >> 1]?.arrSec + 15; },
+    通過: s => { const x = s.filter(x => !x.stop && x.arrSec === x.depSec); return x[x.length >> 1]?.arrSec - 8; },
+    始發前: s => s[0].depSec - 30, 終到前: s => s.at(-1).arrSec - 25
+  }, kinds = Object.keys(when), rows = [];
+  for (const tr of state.trains.filter(t => t.loop)) S21Loop.trips(tr).forEach(({ stops }, i) => { for (const k of [0, 1, 2]) {
+    const kind = kinds[(i % 2 * 3 + k + (tr.train === '8889' ? 3 : 0)) % 6], sec = when[kind](stops);
+    if (Number.isFinite(sec)) rows.push({ name: `${tr.loopName}往${stops.at(-1).name}`, kind, train: String(tr.train), sec: Math.round(sec) % 86400 });
+  } });
+  return rows;
 }
 
 // ── 量測：裝在地圖頁，跟著車窗的畫格跑 ──
@@ -233,7 +250,7 @@ const worst = o => Object.entries(o).sort((a, b) => b[1].v - a[1].v)[0];
 const clock = s => [s / 3600, s / 60 % 60, s % 60].map(x => String(Math.floor(x)).padStart(2, '0')).join(':');
 if (process.argv.includes('--swaps')) await swaps();
 let browser = await launch(), x = await open(browser);
-const cases = (await x.page.evaluate(choose, count)).map((c, i) => ({ ...c, i, label: `${String(i).padStart(2)} ${c.name} ${c.train}次 ${c.kind} ${clock(c.sec)}` })).filter(c => c.i >= first && c.label.includes(only)).slice(0, +arg('take', 999));
+const cases = (await (process.argv.includes('--loop') ? x.page.evaluate(loops) : x.page.evaluate(choose, count))).map((c, i) => ({ ...c, i, label: `${String(i).padStart(2)} ${c.name} ${c.train}次 ${c.kind} ${clock(c.sec)}` })).filter(c => c.i >= first && c.label.includes(only)).slice(0, +arg('take', 999));
 if (process.argv.includes('--list')) { cases.forEach(c => console.log(c.label)); console.log(`共 ${cases.length} 班`); process.exit(0); }
 if (shots) fs.mkdirSync(shots, { recursive: true });
 const rows = [];

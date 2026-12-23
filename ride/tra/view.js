@@ -21,6 +21,7 @@
   if (window.frameElement?.closest('#en1Ride')) q.set('story50', '0');
   const sleigh = q.get('externalPlan')==='1' && /^xmas-sleigh\/\d{4}-\d{2}-\d{2}\/\d+$/.test(q.get('train90'));
   if (sleigh) {
+    window.sleighRide = true; // rail-sound.js 據此改放雪橇鈴
     q.set('meet90','0');
     q.set('voice50','0');
   }

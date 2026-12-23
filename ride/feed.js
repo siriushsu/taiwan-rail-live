@@ -10,6 +10,9 @@
   const counts=tr=>tr.sys==='tra_sched' && tr.stops?.length>1 && !tr._cancelled && !tr.cancelled && !tr.loop &&
     !tr.xmasSleigh && !isPlayTrain(tr);
 
+  // 聖誕老人雪橇只當本車，不算在別班車的鄰車裡
+  const rides=tr=>counts(tr) || tr.xmasSleigh===true && tr.stops?.length>1;
+
   // 這班車此刻的班表秒，已扣誤點，與地圖畫車用的是同一個時鐘；不在地圖上回 null。
   // 始發前在地圖上停在月台等開車，秒數照樣倒數。
   function clock(tr,r) {
@@ -56,12 +59,12 @@
     line.coordinates.forEach((p,i)=>{xy[i*2]=p[0];xy[i*2+1]=p[1];});
     const sp=specialOf(tr);
     return {first:!first,last:last===n-1,run:{no:car.no,train:String(tr.train),type:tr.typeName,car:tr.carName,to:tr.stops.at(-1).name,
-      len:engine().formationLengthM(tr),named:sp?.named?.id,stock:sp?.stock?.id,branch:sp?.branch?.id,track:{xy,m:line.path.d},t,c}};
+      len:tr.xmasSleigh ? 0 : engine().formationLengthM(tr),over:tr.xmasSleigh || undefined,named:sp?.named?.id,stock:sp?.stock?.id,branch:sp?.branch?.id,track:{xy,m:line.path.d},t,c}};
   }
 
   // 一個車窗頁一份。只記住送過什麼，畫面與計時都在車窗那邊
   function open(tr) {
-    if (!counts(tr) || !engine()?.record?.(tr)) return null;
+    if (!rides(tr) || !engine()?.record?.(tr)) return null;
     const me={no:idOf(tr),tr,legs:3,d:-1}, cars=new Map();
     let part=0, job=null, now=null, sim=null, listed=new Set();
 

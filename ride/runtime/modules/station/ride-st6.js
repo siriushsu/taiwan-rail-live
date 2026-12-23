@@ -16,10 +16,11 @@
   // ───────────────────────── 零件 ─────────────────────────
   // 座標一律用「沿線里程 s、離軌道中心的距離 J（往月台為正）、離軌面的高度 K」。
   class Kit {
-    constructor(line) { this.line = line; this.P = []; this.N = []; this.C = []; this.U = []; this.I = []; }
+    constructor(line, ground = false) { this.line = line; this.ground = ground; this.P = []; this.N = []; this.C = []; this.U = []; this.I = []; }
     put(p, n, c, u, v) { const i = this.P.length / 3; this.P.push(p[0], p[1], p[2]); this.N.push(n[0], n[1], n[2]); this.C.push(c[0], c[1], c[2]); this.U.push(u, v); return i; }
     // 沿線的帶子：a、b 是每一列的 [J, K]，ca、cb 是兩側顏色，uv(列, 哪一側, J, K) 給貼圖位置
     band(rows, a, b, ca, cb = ca, uv = null) {
+      if (this.ground) this.line.floors.push([rows, a, b]);
       const f = (q, r) => typeof q === "function" ? q(r) : q; let last = -1;
       for (const r of rows) {
         const A = f(a, r), B = f(b, r);
@@ -39,6 +40,7 @@
     }
     // 方塊：中心在 (s, J, K)，尺寸 [沿線, 高, 橫向]；lit 是 [朝月台, 背月台, 上, 下, 前後] 的明暗，low 是底部再暗多少
     box(s, J, K, [L, H, D], hex, lit = LIT, low = 1, uv = null) {
+      if (K + H / 2 > this.line.h + .1 && K - H / 2 < this.line.h + 1.75) this.line.solids.push([s, J, L / 2, D / 2]);
       const r = this.line.at(s), p = (x, y, z) => this.line.Q(r, x, J + z, K + y), a = L / 2, h = H / 2, d = D / 2, C = (i, y) => rgb(hex, lit[i] * (y > 0 ? 1 : low)), W = uv ? (n, w) => uv(n, w, H) : () => null;
       const side = (i, A, B, w) => { const t = C(i, 1), b = C(i, -1); this.face(p(A[0], -h, A[1]), p(B[0], -h, B[1]), p(B[0], h, B[1]), p(A[0], h, A[1]), null, W(i, w), [b, b, t, t]); };
       side(0, [-a, d], [a, d], L); side(1, [a, -d], [-a, -d], L); side(4, [a, d], [a, -d], D); side(4, [-a, -d], [-a, d], D);
@@ -215,7 +217,7 @@
   // ───────────────────────── 月台的座標 ─────────────────────────
   function lineOf(t, e) {
     const side = e.side, memo = new Map(), at = s => { let r = memo.get(s); if (!r) { const q = t.style.crossSection(s); memo.set(s, r = { s, x: q.x, y: q.y, z: q.z, c: q.cs, n: q.sn }); } return r; };
-    return { side, at, P: (r, J, K) => [r.x + side * r.c * J, r.y + K, r.z - side * r.n * J], Q: (r, l, J, K) => [r.x + side * r.c * J - r.n * l, r.y + K, r.z - side * r.n * J - r.c * l] };
+    return { side, at, h: e.h, floors: [], solids: [], P: (r, J, K) => [r.x + side * r.c * J, r.y + K, r.z - side * r.n * J], Q: (r, l, J, K) => [r.x + side * r.c * J - r.n * l, r.y + K, r.z - side * r.n * J - r.c * l] };
   }
   // 原本的鋪面每公尺一列，寬度會跟著隔壁股道收窄；照它量，新的地面才會剛好貼齊。
   function widths(g, d) {
@@ -292,8 +294,10 @@
     return pool.length;
   }
   // spots：[里程, J, K, 轉角]，轉角 0 是面向軌道，π 是背向
-  function crowd(job, spots, seed, add = m => job.add(m)) {
-    if (!spots.length || !cast(NEED)) return;
+  function crowd(job, spots, seed, add = m => job.add(m), fits = null) {
+    // 上下車的人怎麼走要等人物那支排好才知道；還沒排好就晚一點再放人，最多等三百格
+    if (!paths(job) && job.hold !== 0) { job.hold ??= 300; job.crowd = () => crowd(job, spots, seed, add, fits); return; }
+    spots = spread(job, spots, fits); if (!spots.length || !cast(NEED)) return;
     const { line } = job, u = line.side, P = [], N = [], C = [], I = [], sP = [], sC = [], sI = [], r0 = Math.floor(dice(seed)() * pool.length);
     spots.forEach(([s, J, K, a], k) => {
       const q = pool[(r0 + k * 5) % pool.length], r = line.at(s), o = line.P(r, J, K), ca = Math.cos(a), sa = Math.sin(a), f = [-ca * u * r.c - sa * r.n, ca * u * r.n - sa * r.c], x = [f[1], -f[0]], base = P.length / 3;
@@ -307,10 +311,46 @@
     const b = mesh(sP, null, sC, 4, sI, under(), "platform-st6-feet"); b.renderOrder = 1;
     job.info = { ...job.info, people: spots.length };
   }
+  // 這個位置站不站得下：腳下前後左右四十公分都要踩在月台上，也不能碰到柱子、椅子、樓梯間
+  function stands(line, s, J, m = .42, deck = line.deck) {
+    const at = (q, r) => typeof q === "function" ? q(r) : q, on = (x, j) => deck?.(x, j) || line.floors.some(([rows, a, b]) => {
+      let i = 0, k = rows.length - 1; if (k < 1 || x < rows[0].s || x > rows[k].s) return false;
+      while (k - i > 1) { const c = (i + k) >> 1; if (rows[c].s > x) k = c; else i = c; }
+      const A = at(a, rows[i]), B = at(b, rows[i]), C = at(a, rows[k]), D = at(b, rows[k]); if (!A || !B || !C || !D) return false;
+      const w = clamp((x - rows[i].s) / (rows[k].s - rows[i].s || 1)), p = mix(A[0], C[0], w), q = mix(B[0], D[0], w); return j > Math.min(p, q) - .01 && j < Math.max(p, q) + .01;
+    });
+    return [[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]].every(([x, j]) => on(s + x, J + j)) && !line.solids.some(q => Math.abs(q[0] - s) < q[2] + .36 && Math.abs(q[1] - J) < q[3] + .36);
+  }
+  // 一個一個排進去：站不下、離別人不到八十公分、或擋到上下車的人要走的路，就在旁邊找位置，找不到就不站
+  const AROUND = [[0, 0], [0, .5], [0, -.5], [.9, 0], [-.9, 0], [0, 1], [0, -1], [1.7, .4], [-1.7, -.4], [0, 1.6], [2.6, .2], [-2.6, .2], [0, 2.4], [0, 3.2], [4.2, .2], [-4.2, .2], [6.4, 0], [-6.4, 0], [6.4, .6], [-6.4, .6]];
+  // 圖包自己也在月台上擺了幾個候車的人（中捷、三鶯等），一人一塊三十個頂點的腳下影子，拿影子當位置
+  function riders(job) {
+    const out = [], { e, line } = job, rows = [], v = new T.Vector3(); let find;
+    for (const w of job.g.children) if (w.name === "月台候車示意") for (const m of w.children) {
+      if (!m.material?.isMeshBasicMaterial) continue; if (!find) { for (let s = e.s - (e.cap || 60) - 30; s <= e.s + (e.cap || 60) + 30; s += 2) rows.push(line.at(s)); find = finder(rows, e.side); }
+      const p = m.geometry.attributes.position; m.updateWorldMatrix(true, false); for (let i = 0; i < p.count; i += 10) out.push(find(...v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld)));
+    }
+    return out;
+  }
+  const paths = job => job.t.crowd135?.walk135?.(job.e === job.t.style.to);
+  function spread(job, spots, fits) {
+    const { e } = job;
+    if (!fits) {
+      const { line } = job, half = (e.cap || 60) + 30, rows = []; for (let s = e.s - half; s <= e.s + half; s += 2) rows.push(line.at(s));
+      const kids = job.g.children.filter(m => m.isInstancedMesh && m.visible), kept = kids.map(m => solid({ ...job, rows }, m, line.h));
+      // 平面車站自己這側的月台面是車站底座鋪的，不在 floors 裡，另外從底座的網格量出來
+      const base = job.g.children.filter(m => m.isMesh && !m.isInstancedMesh && m.visible && /^rail-(slab|paving)$/.test(m.name)), it = taken(rows, e.side, e.d, line.h, base, kids); let k = it.next(); while (!k.done) k = it.next(); line.deck = k.value.on;
+      // 自己這側要離月台邊一公尺以上；鐵軌另一側（對面月台）的邊在靠我們這頭，往這頭也要有地板
+      fits = (s, J) => (J > e.d + 1.1 || J < e.d - 1.5 && stands(line, s, J + .7)) && stands(line, s, J) && kept.every(f => f(s, J));
+    }
+    const walk = (paths(job) || []).concat(job.wait || [], riders(job)), out = [], near = (L, s, J, m) => L.some(q => Math.hypot(q[0] - s, q[1] - J) < m);
+    for (const [s, J, ...q] of spots) for (const [u, V] of AROUND) { const v = J < e.d ? -V : V; if (!near(out, s + u, J + v, .8) && !near(walk, s + u, J + v, .75) && fits(s + u, J + v)) { out.push([s + u, J + v, ...q]); break; } }
+    job.info = { ...job.info, asked: spots.length, walk: walk.length }; return out;
+  }
   // 三三兩兩：一組一到三人，組與組隔開；keep 決定那個位置能不能站
   function groups(r, s0, s1, n, J0, J1, K, face, keep) {
     const out = [], slot = (s1 - s0) / n; let i = 0;
-    while (i < n) { const s = s0 + (i + .2 + r() * .6) * slot, m = r() < .5 ? 1 : r() < .75 ? 2 : 3, J = mix(J0(s), J1(s), r()); for (let k = 0; k < m; k++) { const q = [s + k * (.62 + r() * .35), J + (k ? (r() - .5) * .7 : 0), K, face + (m > 1 && r() < .5 ? (k ? -.9 : .9) : (r() - .5) * 1.1)]; if (keep(...q)) out.push(q); } i += m; }
+    while (i < n) { const s = s0 + (i + .2 + r() * .6) * slot, m = r() < .5 ? 1 : r() < .75 ? 2 : 3, J = mix(J0(s), J1(s), r()); for (let k = 0; k < m; k++) { const q = [s + k * (.86 + r() * .35), J + (k ? (r() - .5) * .5 : 0), K, face + (m > 1 && r() < .5 ? (k ? -.9 : .9) : (r() - .5) * 1.1)]; if (keep(...q)) out.push(q); } i += m; }
     return out;
   }
 
@@ -371,7 +411,7 @@
     smooth(rows, "isl", null); smooth(rows, "opp", -6.3); const far = smooth(rows, "far", null);
     // 對側月台的後牆：有更外側的股道就停在它的月台邊，否則給一般島式月台的一半寬
     for (const r of rows) { const x2 = r.opp - 1.78; r.back = far ? Math.min(x2 - 1.4, Math.max(x2 - 5.4, r.far + 4.6)) : x2 - 5.2; r.edge = hasIsl ? Math.max(r.isl - 1.78, d + r.w + .6) : island ? d + Math.max(r.w + 3, 9.4) : null; r.wall = d + r.w; }
-    const [s0, s1] = [rows[0].s, rows.at(-1).s], K = () => new Kit(line), kit = K(), tile = K(), floor = K(), ceil = K(), light = K(), bed = K();
+    const [s0, s1] = [rows[0].s, rows.at(-1).s], K = () => new Kit(line), kit = K(), tile = K(), floor = new Kit(line, true), ceil = K(), light = K(), bed = K();
     // 原本的柱子每 8 公尺一根，新的磁磚柱就包在它外面
     const find = finder(W.map(q => line.at(q[0])), e.side); let col = e.s, post = [];
     { const m = new T.Matrix4(), p = new T.Vector3(), q = new T.Quaternion(), k = new T.Vector3(); for (let i = 0; i < frames.count; i++) { frames.getMatrixAt(i, m); m.decompose(p, q, k); if (Math.abs(k.x - .175) + Math.abs(k.z - .216) < .02 || Math.abs(k.z - .175) + Math.abs(k.x - .216) < .02) { const [s, J] = find(p.x, p.y, p.z); post.push([s, J]); } } if (post.length) col = post[0][0]; }
@@ -451,7 +491,7 @@
     });
     const s0 = rows[0].s, s1 = rows.at(-1).s, stop = (e === t.style.to ? t.s90b : t.s90a) ?? e.s, free = solid(job, frames, h), W9 = s => nearest(rows, s).w, name = spec.name.replace(/臺/g, "台").replace(/ .*/, ""), rank = RANK.find(([q]) => q.has(name))?.[1] ?? 4, wide = rows.reduce((a, r) => a + r.w, 0) / rows.length;
     const mid = (k, q = rows) => { const v = q.map(r => r[k] ?? null).filter(x => x != null).sort((a, b) => a - b); return v.length > q.length * .6 ? v[v.length >> 1] : null; }, X = stretch(rows), isl = mid("isl"), island = isl != null && isl - d - wide < 3.6, across = X.length > rows.length / 2 && mid("a", X) - mid("b", X) > 7; smooth(rows, "isl", 99, Math.min); if (across) { smooth(X, "a", 0, Math.min); smooth(X, "b", 0, Math.max); }
-    const kit = new Kit(line), floor = new Kit(line), deck = new Kit(line), light = new Kit(line), board = new Kit(line), K1 = h + .014, BK = r => island ? Math.max(d + r.w, r.isl - 1.76) : d + r.w;
+    const kit = new Kit(line), floor = new Kit(line, true), deck = new Kit(line), light = new Kit(line), board = new Kit(line), K1 = h + .014, BK = r => island ? Math.max(d + r.w, r.isl - 1.76) : d + r.w;
     // 鋪面沿用原本那張圖：v 從月台邊往內走，鏡射就是另一側的警示帶
     const v0 = pu.getY(0), dv = (pu.getY(pu.count - 1) - v0) / W.at(-1)[1], pavement = (edge, dir) => (r, i, J) => [r.s / 3, v0 + (J - edge(r)) * dir * dv], C1 = rgb(0xffffff);
     const face = (rows, J, o) => { kit.band(rows, r => [J(r), h - .18], r => [J(r), h], rgb(0xd8d2c4)); kit.band(rows, r => [J(r), h - .31], r => [J(r), h - .18], rgb(0x464f55)); kit.band(rows, r => [J(r), -.6], r => [J(r), h - .31], rgb(0x837e76, .74), rgb(0x837e76)); };
@@ -520,7 +560,7 @@
     const { t, e, g, line } = job, spec = e.spec, d = e.d, h = e.h, idx = e === t.style.to ? 1 : 0, hall = spec.name === "左營", stone = spec.name === "台中", s0 = e.s - e.cap, s1 = e.s + e.cap, stop = (idx ? t.s90b : t.s90a) ?? e.s + e.cap - 3;
     const w0 = t.stations25?.[idx]?.width || e.w, w = w0 < e.w - .05 ? w0 : Math.max(w0, 7), step = LOW ? 10 : 5, rows = []; for (let i = 0, n = Math.round((s1 - s0) / step); i <= n; i++) rows.push({ ...line.at(mix(s0, s1, i / n)) });
     for (const r of rows) for (const b of t.style.neighbors(r.s, t.style.crossSection(r.s))) { const J = b.delta * e.side; if (Math.abs(b.y - r.y) > 1.6) continue; if (J < -3.4 && J > -9) r.near = Math.max(r.near ?? -99, J); if (J < -11.5 && J > -21) r.far = Math.min(r.far ?? 99, J); }
-    const near = smooth(rows, "near", null), far = smooth(rows, "far", hall ? -5 : null) || hall, K = () => new Kit(line), kit = K(), floor = K(), deck = K(), light = K(), bed = K(), b = { kit, floor, deck, light, s0, s1 }, map = signs(spec, true, job);
+    const near = smooth(rows, "near", null), far = smooth(rows, "far", hall ? -5 : null) || hall, K = () => new Kit(line), kit = K(), floor = new Kit(line, true), deck = K(), light = K(), bed = K(), b = { kit, floor, deck, light, s0, s1 }, map = signs(spec, true, job);
     // 月台面、台側、背後的欄杆
     const f = (J, K) => () => [J, K], mid = d + Math.min(w, 8), uvF = (r, i, J) => [r.s / 3.2, 1 - (J - d) / 8];
     floor.band(rows, f(d, h), f(mid, h), rgb(0xffffff), rgb(0xffffff), uvF); if (w > 8) floor.band(rows, f(mid, h), f(d + w, h), rgb(0xffffff), rgb(0xffffff), (r, i, J) => [r.s / 3.2, 1 - (d + w - J) / 8]);
@@ -580,7 +620,7 @@
     const end = u => { let o = 2 * Math.round(e.s / 2); while (Math.abs(o + u - e.s) < e.cap) o += u * 2; return o; }, s0 = end(-1) + 1.1, s1 = end(1) - 1.1, step = LOW ? 10 : 5, rows = [];
     for (let i = 0, n = Math.round((s1 - s0) / step); i <= n; i++) { const r = { ...line.at(mix(s0, s1, i / n)) }; Object.assign(r, around(t, e, r)); delete r.opp; rows.push(r); }
     const isl = smooth(rows, "isl", null), w0 = t.stations25?.[idx]?.width || e.w, island = isl || /island/.test(spec.layout || ""), w = ty || bq ? Math.max(w0, 6.6) : w0; for (const r of rows) { r.edge = island ? isl ? Math.max(r.isl - 1.78, d + w + .4) : d + 9.6 : null; r.wall = d + w; }
-    const K = () => new Kit(line), kit = K(), tile = K(), floor = K(), ceil = K(), light = K(), conc = K(), glass = K(), f = (J, K) => () => [J, K], mid = r => r.edge ? (d + r.edge) / 2 : r.wall, uvC = (r, i, J) => [r.s / 2.4, J / 2.4], b = { kit, light, s0, s1 };
+    const K = () => new Kit(line), kit = K(), tile = K(), floor = new Kit(line, true), ceil = K(), light = K(), conc = K(), glass = K(), f = (J, K) => () => [J, K], mid = r => r.edge ? (d + r.edge) / 2 : r.wall, uvC = (r, i, J) => [r.s / 2.4, J / 2.4], b = { kit, light, s0, s1 };
     const q = ty ? [1.6, 3.4] : bq ? [1.2, 1.2] : [1.2, 1.7], uvT = (r, i, J, K) => [r.s / q[0], (K - h) / q[1]], uvB = (n, w, H) => [[0, 0], [w / q[0], 0], [w / q[0], H / q[1]], [0, H / q[1]]], WALL = ty ? 0xffffff : 0xfffaf0;
     floor.band(rows, f(d, h), r => [mid(r), h], rgb(0xffffff, .96), rgb(0xffffff, .82), (r, i, J) => [r.s / 3.2, 1 - (J - d) / 8]); kit.band(rows, f(d, h - .3), f(d, h), rgb(0x8f8d86, .7), rgb(0xd9d7cf, .9)); kit.band(rows, f(d, -.9), f(d, h - .3), rgb(0x3a3937, .4), rgb(0x55534f, .7));
     ceil.band(rows, f(d - .3, yC), f(d + 1.5, yC), rgb(UP, .93), rgb(UP, .78), uvC); ceil.band(rows, f(d + 1.5, yC), r => [mid(r), yC], rgb(UP, .78), rgb(UP, .68), uvC); kit.band(rows, f(d - .3, yC - .03), f(d - .3, F), rgb(0x9b9a94, .66), rgb(DARK, .6)); lampRow(kit, light, rows, () => d, yC - .05, bq ? -.06 : .35, bq ? .3 : .75, null);
@@ -609,20 +649,57 @@
     crowd(job, all, spec.code); return true;
   }
   // ───────────────────────── 捷運高架站與林鐵站 ─────────────────────────
-  // 月台上已經有的東西（人、柱子、椅子、看板）記在 0.4 公尺的格子裡，新來的人只站空格；順便量出月台實際從哪裡到哪裡
-  function* taken(rows, side, d, h, meshes) {
-    const set = new Set(), span = [1e9, -1e9], n = rows.length - 1, a = rows[0], b = rows[n], dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz, step = (b.s - a.s) / n;
+  // 月台上已經有的東西（人、柱子、椅子、看板）記在 0.4 公尺的格子裡，新來的人只站空格；順便量出月台實際從哪裡到哪裡，
+  // 並把月台面畫進 0.2 公尺的格子：腳下沒有地板的地方不站人
+  // 一塊一塊擺出來的月台：頂面跟月台同高的是地板，站得到人那個高度的是柱子、椅子、玻璃。
+  // 板子可能很長、也可能跟彎的軌道斜著放，所以照它真正的位置和角度去鋪，不當成跟軌道平行
+  function* blocks(rows, side, h, meshes, floor, wall) {
+    const find = finder(rows, side); let k = 0;
     for (const m of meshes) {
-      const p = m.geometry.attributes.position, e = m.matrixWorld.elements, lo = a.y + h - .1, hi = a.y + h + 1.75;
+      const q = m.instanceMatrix.array;
+      for (let i = 0; i < m.count; i++) {
+        if (++k % 120 === 0) yield;
+        const o = i * 16, X = Math.hypot(q[o], q[o + 1], q[o + 2]), Y = Math.hypot(q[o + 4], q[o + 5], q[o + 6]), Z = Math.hypot(q[o + 8], q[o + 9], q[o + 10]), [, j, K] = find(q[o + 12], q[o + 13], q[o + 14]), top = K + Y / 2 - h;
+        const put = Math.abs(top) < .08 ? floor : top > .25 && top - Y < 1.7 && Y > .04 ? wall : null; if (!put || j < -Math.max(X, Z) || j > 16 + Math.max(X, Z)) continue;
+        const e = put === floor ? .15 : .35, nx = Math.ceil(X / e) || 1, nz = Math.ceil(Z / e) || 1; let A, B;
+        for (let z = 0; z <= nz; z++) {
+          // 每兩公尺重新對一次軌道，彎的地方才對得準
+          if (z % Math.ceil(2 / e) === 0) { const p = z / nz - .5, r = (p, u) => find(q[o + 12] + q[o + 8] * p + q[o] * u, q[o + 13], q[o + 14] + q[o + 10] * p + q[o + 2] * u); A = [r(p, -.5), r(p, .5), z]; const w = Math.min(nz, z + Math.ceil(2 / e)); B = [r(w / nz - .5, -.5), r(w / nz - .5, .5), w]; }
+          const t = B[2] > A[2] ? (z - A[2]) / (B[2] - A[2]) : 0;
+          for (let x = 0; x <= nx; x++) { const u = x / nx, s = mix(mix(A[0][0], A[1][0], u), mix(B[0][0], B[1][0], u), t), J = mix(mix(A[0][1], A[1][1], u), mix(B[0][1], B[1][1], u), t); if (J >= 0 && J < 16) put(s, J); }
+        }
+      }
+    }
+  }
+  function* taken(rows, side, d, h, meshes, boxes = []) {
+    const set = new Set(), deck = new Set(), cell = (u, v) => Math.floor(u / .2) * 128 + Math.floor(v / .2), span = [1e9, -1e9], n = rows.length - 1, a = rows[0], b = rows[n], dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz, step = (b.s - a.s) / n;
+    for (const m of meshes) {
+      const p = m.geometry.attributes.position, e = m.matrixWorld.elements, lo = Math.min(...rows.map(r => r.y)) + h - .1, hi = Math.max(...rows.map(r => r.y)) + h + 1.75, at = new Float32Array(p.count * 3).fill(NaN);
       for (let i = 0; i < p.count; i++) {
         if (i % 20000 === 19999) yield;
         const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), y = e[1] * X + e[5] * Y + e[9] * Z + e[13]; if (y < lo - 2 || y > hi + 2) continue;
         const x = e[0] * X + e[4] * Y + e[8] * Z + e[12], z = e[2] * X + e[6] * Y + e[10] * Z + e[14]; let k = Math.round(clamp(((x - a.x) * dx + (z - a.z) * dz) / L2) * n), r, l;
         for (let t = 0; t < 4; t++) { r = rows[k]; l = -(x - r.x) * r.n - (z - r.z) * r.c; const q = clamp(k + Math.round(l / step), 0, n); if (q === k) break; k = q; }
-        if (y > r.y + h + 1.75) continue; const J = side * ((x - r.x) * r.c - (z - r.z) * r.n); if (y < r.y + h + .3) { if (Math.abs(y - r.y - h) < .06 && J > d - .1 && J < d + 1.4) { span[0] = Math.min(span[0], r.s + l); span[1] = Math.max(span[1], r.s + l); } continue; } if (J > 0 && J < 16) set.add(Math.round((r.s + l - a.s) / .4) * 64 + Math.round(J / .4));
+        const J = side * ((x - r.x) * r.c - (z - r.z) * r.n); at[3 * i] = r.s + l - a.s; at[3 * i + 1] = J; at[3 * i + 2] = y - r.y - h; if (y > r.y + h + 1.75) continue; if (y < r.y + h + .3) { if (Math.abs(y - r.y - h) < .06 && J > d - .1 && J < d + 1.4) { span[0] = Math.min(span[0], r.s + l); span[1] = Math.max(span[1], r.s + l); } continue; } if (J > 0 && J < 16) set.add(Math.round((r.s + l - a.s) / .4) * 64 + Math.round(J / .4));
+      }
+      const I = m.geometry.index?.array; if (!I) continue;
+      for (let i = 0; i < I.length; i += 3) {
+        if (i % 60000 === 59997) yield;
+        const [u, v, w] = [3 * I[i], 3 * I[i + 1], 3 * I[i + 2]], A = at[u], B = at[u + 1], C = at[v], D = at[v + 1], E = at[w], F = at[w + 1], ka = at[u + 2], kb = at[v + 2], kc = at[w + 2];
+        // 大片的牆、欄杆、玻璃只有角落有頂點：拿三個高度去切，切到的線也算佔住
+        if (Math.max(A, C, E) - Math.min(A, C, E) > .5 || Math.max(B, D, F) - Math.min(B, D, F) > .5) for (const K of [.55, 1, 1.45]) {
+          const q = []; for (const [a, b, k, c, d, m] of [[A, B, ka, C, D, kb], [C, D, kb, E, F, kc], [E, F, kc, A, B, ka]]) if (k < K !== m < K) { const t = (K - k) / (m - k); q.push(a + (c - a) * t, b + (d - b) * t); }
+          if (q.length === 4) for (let t = 0, n = Math.ceil(Math.hypot(q[2] - q[0], q[3] - q[1]) / .3); t <= n; t++) { const J = mix(q[1], q[3], t / (n || 1)); if (J > 0 && J < 16) set.add(Math.round(mix(q[0], q[2], t / (n || 1)) / .4) * 64 + Math.round(J / .4)); }
+        }
+        const area = (C - A) * (F - B) - (E - A) * (D - B); if (!(Math.abs(ka) < .06 && Math.abs(kb) < .06 && Math.abs(kc) < .06 && Math.abs(area) > .02)) continue;
+        for (let u = Math.floor(Math.min(A, C, E) / .2) * .2 + .1; u < Math.max(A, C, E); u += .2) for (let v = Math.max(0, Math.floor(Math.min(B, D, F) / .2) * .2) + .1; v < Math.min(20, Math.max(B, D, F)); v += .2) {
+          const p = ((C - u) * (F - v) - (E - u) * (D - v)) / area, q = ((E - u) * (B - v) - (A - u) * (F - v)) / area; if (p > -.01 && q > -.01 && p + q < 1.01) deck.add(cell(u, v));
+        }
       }
     }
-    return { span: span[1] - span[0] > 20 ? span : null, free: (s, J) => { const i = Math.round((s - a.s) / .4), j = Math.round(J / .4); for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) if (set.has((i + u) * 64 + j + v)) return false; return true; } };
+    yield* blocks(rows, side, h, boxes, (s, J) => deck.add(cell(s - a.s, J)), (s, J) => set.add(Math.round((s - a.s) / .4) * 64 + Math.round(clamp(J, 0, 16) / .4)));
+    const foot = (s, J) => deck.size < 200 || [[0, 0], [.4, 0], [-.4, 0], [0, .4], [0, -.4]].every(([u, v]) => deck.has(cell(s - a.s + u, J + v)));
+    return { span: span[1] - span[0] > 20 ? span : null, deck: deck.size, on: (s, J) => J >= 0 && deck.has(cell(s - a.s, J)), foot, free: (s, J) => { const i = Math.round((s - a.s) / .4), j = Math.round(J / .4); for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) if (set.has((i + u) * 64 + j + v)) return false; return true; } };
   }
   // 只印了一面的牌子（月台兩端的大站名牌、對面那側的方向牌），另一面原本是空白的：把同一張圖翻過來貼上去
   function backs(root, find, d) {
@@ -640,22 +717,22 @@
   function overMetro(job) {
     const { t, e, g, sc, line } = job, d = e.d, h = e.h, half = Math.max(e.cap || 0, 20), rows = []; for (let s = e.s - half - 50; s <= e.s + half + 50; s += 2) rows.push(line.at(s));
     const find = finder(rows, e.side), done = new Map(), island = /island|島/.test(e.spec.layout || "") || e.w > 7.5, level = window.RailCrowd135?.platformLevel78?.(t, e === t.style.to) ?? 0, n = [.32, .17, .25, .32, .46][level] * (FINE ? 1 : LOW ? .28 : .55); let tick = 0;
-    const fill = function* (root, meshes, add) {
-      const { span, free } = yield* taken(rows, e.side, d, h, meshes), ok = free, r = dice(e.spec.code + "metro"), [a, b] = span ? [span[0] + 2, span[1] - 2] : [e.s - half + 4, e.s + half - 4], w = e.w, L = b - a, all = [], stop = (e === t.style.to ? t.s90b : t.s90a) ?? e.s, doors = (window.rideDoors?.centers?.(stop - e.s) || e.gap78 || []).map(x => e.s + x).filter(x => x > a && x < b), clear = (s, J) => J > d + 2.5 || !doors.some(x => Math.abs(x - s) < 1.05);
+    const fill = function* (root, meshes, add, boxes) {
+      const { span, deck, foot, free } = yield* taken(rows, e.side, d, h, meshes, boxes), ok = (s, J) => free(s, J) && foot(s, J), r = dice(e.spec.code + "metro"), [a, b] = span ? [span[0] + 2, span[1] - 2] : [e.s - half + 4, e.s + half - 4], w = e.w, L = b - a, all = [], stop = (e === t.style.to ? t.s90b : t.s90a) ?? e.s, doors = (window.rideDoors?.centers?.(stop - e.s) || e.gap78 || []).map(x => e.s + x).filter(x => x > a && x < b), clear = (s, J) => J > d + .95 && (J > d + 2.5 || !doors.some(x => Math.abs(x - s) < 1.05));
       // 車門兩旁排隊：一門一側，一到三人，車門正前方留空
-      if (doors.length) { const p = n * L * (island ? .36 : .5) / doors.length / 1.7; for (const x of doors) for (const q of [-1, 1]) if (r() < p / 2 + (x > stop - 12 ? .3 : 0)) for (let i = 0, m = r() < .5 ? 1 : r() < .7 ? 2 : 3; i < m; i++) { const u = [x + q * (1.3 + r() * .2), d + 1.28 + i * (.62 + r() * .14), h, (r() - .5) * .7]; if (u[1] < d + w - .5 && ok(u[0], u[1])) all.push(u); } }
+      if (doors.length) { const p = n * L * (island ? .36 : .5) / doors.length / 1.7; for (const x of doors) for (const q of [-1, 1]) if (r() < p / 2 + (x > stop - 12 ? .3 : 0)) for (let i = 0, m = r() < .5 ? 1 : r() < .7 ? 2 : 3; i < m; i++) { const u = [x + q * (1.3 + r() * .2), d + 1.28 + i * (.85 + r() * .12), h, (r() - .5) * .7]; if (u[1] < d + w - .5 && ok(u[0], u[1])) all.push(u); } }
       all.push(...groups(r, a, b, Math.round(n * L * (doors.length ? (island ? .24 : .36) : island ? .55 : .8)), () => d + 1.15, () => d + Math.min(w - .95, island ? 2.5 : 2.7), h, 0, (s, J) => J > d + .95 && clear(s, J) && ok(s, J) && !all.some(q => Math.abs(q[0] - s) < .5 && Math.abs(q[1] - J) < .5)));
       if (island) all.push(...groups(r, a, b, Math.round(n * L * .6), () => d + w - 2.4, () => d + w - 1.2, h, Math.PI, (s, J) => J < d + w - .95 && ok(s, J)));
-      yield; crowd(job, all, e.spec.code, add); job.info = { ...job.info, span: span?.map(x => Math.round(x - e.s)) };
+      yield; crowd(job, all, e.spec.code, add, (s, J) => clear(s, J) && ok(s, J) && (!island || foot(s, J + .5))); job.info = { ...job.info, deck, span: span?.map(x => Math.round(x - e.s)) };
     };
     // 一格只做一小段，列車開進站時才不會頓一下
     const settle = function* (root) {
-      const list = [], own = root !== g; done.set(root, list);
+      const list = [], own = root !== g; done.set(root, list); job.wait = root.userData.wait135;
       if (own) {
         const inv = root.matrixWorld.clone().invert(), add = m => { m.geometry.applyMatrix4(inv); root.add(m); m.updateMatrixWorld(true); list.push(m); }, back = backs(root, find, d);
         if (back) { root.add(back); back.updateMatrixWorld(true); list.push(back); } yield;
         yield* fill(root, root.children.filter(m => / body$/.test(m.name) && !/leaf/.test(m.name)), add); job.info = { ...job.info, body: true, back: back ? back.geometry.index.count / 6 : 0 };
-      } else { yield* fill(g, g.children.filter(m => m.isMesh && !m.isInstancedMesh && m.geometry.attributes.position.count > 5000 && !/^platform-/.test(m.name)), m => job.add(m)); job.info = { ...job.info, body: false }; }
+      } else { yield* fill(g, g.children.filter(m => m.isMesh && !m.isInstancedMesh && (m.geometry.attributes.position.count > 5000 || /posters/.test(m.name)) && !/^platform-/.test(m.name)), m => job.add(m), g.children.filter(m => m.isInstancedMesh && m.visible)); job.info = { ...job.info, body: false }; }
     };
     // 對向列車靠左走。左邊就是月台、旁邊又沒有股道資料的站，對向列車會畫在預設的四公尺外，正好壓在月台上，這一段先不畫。
     const blind = e.side === -1 && !t.style.neighbors(e.s, t.style.crossSection(e.s)).some(q => q.delta < -2.6 && q.delta > -40);
@@ -679,8 +756,8 @@
   const FOREST = { 嘉義: 12, 北門: 7, 竹崎: 4, 奮起湖: 16, 十字路: 4, 二萬平: 3, 神木: 8, 沼平: 9, 阿里山: 16, 祝山: 10, 對高岳: 4 };
   function forest(job) {
     const { t, e, g, line } = job, d = e.d, h = e.h, half = e.cap || 30, wood = g.children.filter(m => m.isInstancedMesh && m.count > 60)[0]; if (!wood) return false; const rows = job.rows = []; for (let s = e.s - half; s <= e.s + half; s += 2) rows.push(line.at(s));
-    const free = solid(job, wood, h), stop = (e === t.style.to ? t.s90b : t.s90a) ?? e.s, a = Math.max(rows[0].s + 2, Math.min(stop, e.s) - half), b = rows.at(-1).s - 2, n = Math.max(1, Math.round((FOREST[e.spec.name.replace(/站$/, "")] ?? 2) * (FINE ? 1 : LOW ? .4 : .7)));
-    crowd(job, groups(dice(e.spec.name + "people"), a, b, n, () => d + 1.12, () => d + Math.max(1.2, e.w - .75), h, 0, (s, J) => free(s, J, .3) && J > d + 1 && J < d + e.w - .4), e.spec.name); return true;
+    const it = taken(rows, e.side, d, h, [], g.children.filter(m => m.isInstancedMesh && m.visible)); let q; do q = it.next(); while (!q.done); const { free, foot } = q.value, stop = (e === t.style.to ? t.s90b : t.s90a) ?? e.s, a = Math.max(rows[0].s + 2, Math.min(stop, e.s) - half), b = rows.at(-1).s - 2, k = t.stations25?.[e === t.style.to ? 1 : 0]?.narrow, w = Math.min(e.w, k ?? 99), n = Math.max(1, Math.round((FOREST[e.spec.name.replace(/站$/, "")] ?? 2) * (FINE ? 1 : LOW ? .4 : .7)));
+    crowd(job, groups(dice(e.spec.name + "people"), a, b, n, () => d + 1.12, () => d + Math.max(1.2, w - .75), h, 0, () => true), e.spec.name, undefined, (s, J) => free(s, J) && foot(s, J) && foot(s, J - .3) && J > d + .95 && J < d + w - .42 && s > e.s - (e.back ?? half) + .5 && s < e.s + (e.front ?? half) - .5); return true;
   }
 
   // 天花板：2.4 公尺的板子、細縫、偶爾一個出風口
@@ -694,7 +771,7 @@
       const first = g.children[0], box = new T.Box3().setFromObject(first), e = [t.style.from, t.style.to].find(q => { if (!q?.side) return false; const p = t.at(q.s); return box.distanceToPoint(new T.Vector3(p.x, p.y, p.z)) < 9; });
       if (!e) continue;
       const t0 = performance.now(), job = { sc, t, e, g, line: lineOf(t, e), undo: [], add(m) { g.add(m); m.updateMatrixWorld(true); job.undo.push(() => { g.remove(m); m.geometry.dispose(); m.material.dispose(); }); } };
-      jobs.set(g, job); const ug = t.kind(e.s) === 2, fam = t.style.family; let ok = false;
+      jobs.set(g, job); const own = riders(job); if (own.length) (t.riders135 ??= [])[e === t.style.to ? 1 : 0] = own; const ug = t.kind(e.s) === 2, fam = t.style.family; let ok = false;
       try { if (fam === "tra") ok = ug ? underTra(job) : overTra(job); else if (fam === "hsr") ok = ug ? underHsr(job) : overHsr(job); else if (fam === "forest") ok = forest(job); else if (!ug && (fam === "metro" || fam === "rubber")) ok = overMetro(job); } catch (err) { tear(job); throw err; }
       S.list.push(job.log = { at: e.spec?.name, kind: fam + (ug ? "地下" : ""), ok, ms: Math.round(performance.now() - t0), ...job.info }); if (S.list.length > 8) S.list.shift();
     }
@@ -705,7 +782,7 @@
     // 換場景的第一格，ride.trip 還是上一段的；跟 core90 一致了才動手，不然會把上一站蓋到這一站上
     const t = window.ride?.trip; if (!t?.style || window.lean90?.scene !== sc || window.core90?.trip && window.core90.trip !== t) return;
     if (pool.length < NEED && ++frame.k % 9 === 0) cast(pool.length + 1);
-    for (const [g, j] of jobs) if (g.parent !== j.sc) { tear(j); jobs.delete(g); } else if (j.sc === sc) j.late?.();
+    for (const [g, j] of jobs) if (g.parent !== j.sc) { tear(j); jobs.delete(g); } else if (j.sc === sc) { if (j.crowd && (paths(j) || --j.hold <= 0)) { const f = j.crowd; j.crowd = null; j.hold = 0; f(); } j.late?.(); }
     // 沒有月台要蓋的時候，順手收掉已經離開的場景，一格收一座；不收的話整個舊場景都會被留著
     if (sc.children.length === frame.n && frame.t === t && frame.sc === sc) { for (const [g, j] of jobs) if (j.sc !== sc) { tear(j); jobs.delete(g); break; } return; }
     frame.n = sc.children.length; frame.t = t; frame.sc = sc; build(sc, t);
