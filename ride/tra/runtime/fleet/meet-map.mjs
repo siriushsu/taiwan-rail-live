@@ -12,7 +12,7 @@ const up=new T.Vector3(0,1,0),a=new T.Vector3(),b=new T.Vector3(),x=new T.Vector
 async function build(run,root,{manifest,names}){
  const tr={run,built:false,group:null,seen:performance.now()}
  pool.set(run.no,tr)
- const man=await manifest(),line=globalThis.trip23.group
+ const man=await manifest(),line=globalThis.trip23.line
  const spec=formationFor({systemId:'tra_sched',carName:run.car,typeName:run.type,trainNo:run.train,stockId:run.stock,branchId:run.branch,namedId:run.named},'actual')
  // 車窗還沒有這款車身（藍皮、鳴日號這類專車）：用同樣節數的機車牽引客車代替，車次照標、車型不標
  const known=!!man.models[spec.id],plain=assembleFormation(known?spec:{...spec,id:'e200'},man),model=globalThis.train136?.dimensions?.(plain,line)??plain

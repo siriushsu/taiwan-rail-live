@@ -55,7 +55,7 @@
     return { fogC, fogD, hemi, gnd, hemiI, sunC, sunI };
   }
   const C2 = {
-    fog: { day: 11125214, gold: 16757370, blue: 8156840, eve: 3426170, deep: 396058, over: 10989496, cloudy: 11845836, rain: 9345702, heavy: 7305862, mist: 13817304, nmist: 2765381, nrain: 3029072, nover: 4864822 },
+    fog: { day: 11125214, gold: 16757370, blue: 8156840, eve: 3426170, deep: 396058, over: 10989496, cloudy: 11845836, rain: 9345702, heavy: 7305862, mist: 0xbcc5cb, bmist: 0x5d6a7c, nmist: 2765381, nrain: 3029072, nover: 4864822 },
     hemi: { day: 13953535, gold: 16765864, blue: 10133720, eve: 8163532, deep: 4084368, over: 12109008, rain: 10398392 },
     gnd: { day: 11576214, gold: 12882042, blue: 7235208, eve: 4210794, deep: 2763852 },
     sun: { day: 16772561, gold: 16754784, blue: 11839712, night: 8627951, over: 14870770 }
@@ -84,11 +84,17 @@
     fogC = lerp3(fogC, lerp3(g(C2.fog.eve), g(C2.fog.deep), deep), N);
     fogC = lerp3(fogC, g(C2.fog.nover), N * Math.max(cl * 0.55, ov * 0.9) * (1 - sm(0.03, 0.5, rain)));
     fogC = lerp3(fogC, g(C2.fog.nrain), N * sm(0.03, 0.5, rain) * 0.8);
-    fogC = lerp3(fogC, lerp3(g(C2.fog.mist), g(C2.fog.nmist), N), fog * 0.85);
+    // 霧色跟著天光走：日出日落偏暖，太陽下山後轉暗，不能一直是白天的白。
+    let mist = lerp3(g(C2.fog.mist), g(GF), gold * 0.4);
+    mist = lerp3(lerp3(mist, g(C2.fog.bmist), blue), g(C2.fog.nmist), N);
+    const mistK = sm(0, 0.7, fog) * 0.95;
+    fogC = lerp3(fogC, mist, mistK);
     let fogD = mix(58e-5, am ? 95e-5 : 7e-4, gold) * (1 + 0.5 * cl + 1.4 * ov);
     fogD = mix(fogD, mix(11e-4, 42e-4, hv), sm(0.03, 0.4, rain));
     fogD = mix(fogD, mix(95e-5, 12e-4, deep) * (1 - 0.3 * (1 - cl)) * (1 + 0.9 * ov), N * (1 - sm(0.03, 0.4, rain)));
-    fogD *= 1 + fog * 9;
+    // 霧自己的濃度跟雲、雨疊加而不相乘：濃霧看得到約四百公尺，靄只讓遠處變淡。
+    const mistD = 45e-4 * Math.pow(fog, 1.5);
+    fogD = Math.hypot(fogD, mistD);
     let hemi = lerp3(g(C2.hemi.day), g(GH), gold * 0.7);
     hemi = lerp3(hemi, g(C2.hemi.over), Math.max(ov, cl * 0.5));
     hemi = lerp3(hemi, g(C2.hemi.rain), sm(0.03, 0.5, rain));
@@ -110,7 +116,7 @@
     const skyNight = N * mix(0.9, 1, deep);
     const skyTw = clamp(Math.max(gold * 0.9, blue)) * (1 - 0.7 * over) * (1 - N * 0.6);
     const skyCloud = Math.max(cl * 0.5, ov * 0.95, rain > 0.02 ? mix(0.85, 1, hv) : 0);
-    return { fogC, fogD, hemi, gnd, hemiI, sunC, sunI, skyNight, skyTw, skyCloud, F };
+    return { fogC, fogD, mistD, mistK, hemi, gnd, hemiI, sunC, sunI, skyNight, skyTw, skyCloud, F };
   }
   const d1 = { set: d0.set, get: d0.get };
   Object.defineProperty(Object.prototype, "fog", {
@@ -244,6 +250,24 @@
     material.needsUpdate = true;
     island.sky++;
   }
+  // 天空也在霧裡。貼地的霧層厚約四百公尺，視線越平穿過的霧越長，
+  // 山、樹和大樓才會跟背後的天空淡成同一個顏色，不會剩一片白色剪影。
+  function fogSky(material) {
+    const fs = material?.fragmentShader, ray = "varying vec3 ray;";
+    const end = "gl_FragColor=vec4(mix(air,horizon,deep47),1.);";
+    if (!material?.uniforms || !fs?.includes(ray) || !fs.includes(end)) {
+      S.error ??= "找不到天空的霧接點";
+      return;
+    }
+    material.uniforms.mistVeil = { value: 0 };
+    material.fragmentShader = fs.replace(ray, "uniform float mistVeil;\n" + ray).replace(end, `
+  if(mistVeil>0.){
+    float mistPath=mistVeil/max(y,.02);
+    air=mix(air,horizon*(1.+.14*y),1.-exp(-mistPath*mistPath));
+  }
+  ` + end);
+    material.needsUpdate = true;
+  }
   function frame() {
     const now = performance.now();
     if (stamp === now) return;
@@ -264,6 +288,7 @@
     frame();
     if (sc.fog) {
       world(sc);
+      mistOut(sc);
       drawRain(sc, camera, target, renderer);
       return;
     }
@@ -407,6 +432,19 @@
     if (target) size.set(target.width, target.height);
     else renderer.getDrawingBufferSize(size);
   }
+  // 在洞裡、深處照明已經退掉時，看得到的是洞外。那時 k 還是 0，霧要自己先接上，不然出洞前是晴天、一出洞才起霧。
+  function outward() {
+    const R = window.RideEnv.state;
+    return (1 - clamp(R.k)) * (1 - sm(0, .5, R.deep || 0));
+  }
+  function mistOut(sc) {
+    const out = L2.mistD > 0 && sc.__tw1?.sky ? outward() : 0;
+    if (!(out > 0)) return;
+    const f = sc.fog, c = f.color, w = out * L2.mistK, m = L2.fogC;
+    c?.setRGB(mix(c.r, m[0], w), mix(c.g, m[1], w), mix(c.b, m[2], w));
+    // 一幀會畫好幾次（水面反射、鏡子），取較大值才不會越疊越濃。
+    if (f.density != null) f.density = Math.max(f.density, L2.mistD * (clamp(window.RideEnv.state.k) + out));
+  }
   function world(sc) {
     const p = sc.__tw1;
     if (!p || !p.sky) return;
@@ -443,6 +481,7 @@
   }
   function hookSky(m) {
     twilightSky(m.material);
+    fogSky(m.material);
     m.__tw2 = 1;
     const u = m.material.uniforms, ub = m.onBeforeRender;
     m.onBeforeRender = function(...a) {
@@ -452,6 +491,7 @@
         u.islandLight.value[0] = on ? island.strength : 0;
         u.islandLight.value[1] = L2?.F.am || 0;
       }
+      if (u.mistVeil) u.mistVeil.value = on ? 400 * L2.mistD * (clamp(window.RideEnv.state.k) + outward()) : 0;
       if (!on) return;
       u.night.value = L2.skyNight;
       if (u.twilight) u.twilight.value = L2.skyTw;

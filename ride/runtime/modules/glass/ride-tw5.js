@@ -870,10 +870,10 @@
   function frame(sc, renderer, cam) {
     const P = post; if (!P || !window.ride?.state || !env()?.look) return;
     if (cabin !== sc) { if (cabin) leave(); cabin = sc; }
-    const old = rigs.get(sc), rig = old && old.n === sc.children.length && old.view === ride.state.view ? old : build(sc),
+    const old = rigs.get(sc), rig = old && old.n === sc.children.length && old.view === ride.state.view && old.salon === window.RideSalon?.state?.id ? old : build(sc),
       t = rainClock(P.uniforms.clock.value), look = env().look, rain = look.rain > .02 ? look.rain : 0,
       view = window.views19?.current || ride.state.view, rear = !!window.tail90?.rear;
-    rig.view = ride.state.view;
+    rig.view = ride.state.view; rig.salon = window.RideSalon?.state?.id;
     const t0 = performance.now(), cover = env().state.cover || 0, speed = window.core90?.trip?.clock?.(P.uniforms.clock.value)?.v || 0,
       falling = rain * (1 - sm(.015, .352, cover));
     // 沒在畫面裡的那片玻璃先停著，轉過去再接著算。

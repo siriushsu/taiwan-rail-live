@@ -74,7 +74,7 @@ const canopyOn = params.get("canopy") !== "0";
 const treeParams = new URLSearchParams(params);
 if (canopyOn) {
   if (!treeParams.has("t2") && !treeParams.has("t2n")) treeParams.set("t2n", "1");
-  if (!treeParams.has("t2cap")) treeParams.set("t2cap", coarse ? "352" : "1050");
+  if (!treeParams.has("t2cap")) treeParams.set("t2cap", coarse ? "400" : "1200");
   if (!treeParams.has("t2r")) treeParams.set("t2r", coarse ? "320" : "510");
 }
 const T2 = parseT2(treeParams, coarse);

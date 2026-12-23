@@ -24,6 +24,7 @@ export function make(spec) {
       part.number = "";
       part.cabEnd = part.cab ? part.last && !part.flip ? -1 : 1 : 0;
     }
+    part.bare = !!spec.bare; // 轉向架由呼叫端自己畫
     if (spec.carNumbers) part.number = spec.carNumbers[i] || "";
   }
   const { geo, rows } = build136(parts, low);

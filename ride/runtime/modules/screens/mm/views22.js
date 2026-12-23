@@ -49,10 +49,13 @@
     });
   } else V.borrow = true;
   const KIND = { "駕駛室": "pano", "車頭窗": "pano", "前方": "front", "車廂": "salon", "靠窗": "salon", "車尾": "rear", "車尾窗": "rear" };
-  const cur = () => {
+  const base = () => {
     const b = document.getElementById("view");
     return b ? KIND[b.textContent.trim()] || null : null;
   };
+  // 車外不在車包的輪替裡，由 modules/outside 接手鏡頭，底下停在車頭
+  const outside = () => window.RideOutside?.wish ? window.RideOutside : null;
+  const cur = () => outside() ? "outside" : base();
   const hasRear = () => !!(window.tail90 && window.tail90.on && window.a14 && window.a14.applied && window.a14.applied.includes("tail90"));
   const driverless = () => window.tail90 && window.tail90.kind === "window" || document.getElementById("view")?.textContent.trim() === "車頭窗";
   // 各車包的 #view 依序切換駕駛室、前方、車內、車尾。前方用車頭里程、
@@ -61,7 +64,13 @@
     const b = document.getElementById("view");
     if (!b?.onclick || !buttons.some(btn => btn.dataset.v === target) || target === "rear" && !hasRear()) return false;
     V.want = target;
-    for (let i = 0; i < buttons.length - 1 && cur() !== target; i++) {
+    if (target === "outside") {
+      if (!window.RideOutside?.usable() || !outside() && base() !== "front" && !go("front") || !window.RideOutside.show()) return false;
+      sync();
+      return true;
+    }
+    outside()?.hide({ fly: target === "front" });
+    for (let i = 0; i < 4 && cur() !== target; i++) {
       b.click();
       V.clicks++;
     }
@@ -77,7 +86,7 @@
 #views19 button[hidden]{display:none}
 body.clear #views19{opacity:0;pointer-events:none;visibility:hidden}
 @media(max-width:445px){#views19 button{padding-inline:9px}}
-/* 留足四個 44px 觸控目標。最窄的直向版把速度移到進度條旁。 */
+/* 留足五個 44px 觸控目標。最窄的直向版把速度移到進度條旁。 */
 @media(max-width:390px) and (orientation:portrait){
   body #views19 button{padding-inline:2px}
   body #views19:lang(en) button{font-size:12px}
@@ -86,21 +95,26 @@ body.clear #views19{opacity:0;pointer-events:none;visibility:hidden}
   body.s22ride #controls #speed{order:-1;flex:0 0 56px}
   body.s22ride #controls #l90bar{flex-basis:calc(100% - 58px)}
 }
+@media(max-width:560px) and (orientation:portrait){
+  body.s22ride.five19 #controls #speed{order:-1;flex:0 0 56px}
+  body.s22ride.five19 #controls #l90bar{flex-basis:calc(100% - 58px)}
+}
 @media(min-width:561px) and (max-width:960px),(min-width:561px) and (max-height:640px){
   body.a21keys:not(.s22gap) footer{right:calc(var(--r50) + 232px)}
+  body.a21keys.five19:not(.s22gap) footer{right:calc(var(--r50) + var(--five19) + 14px)}
 }`;
   const box = document.createElement("div");
   box.id = "views19";
   box.className = "bar";
   box.setAttribute("role", "group");
   const labels = {
-    "zh-TW": { group: "視角", pano: "駕駛室", window: "前窗", front: "車頭", salon: "車內", rear: "車尾" },
-    en: { group: "View", pano: "Cab", window: "Window", front: "Front", salon: "Inside", rear: "Rear" },
-    ja: { group: "視点", pano: "運転室", window: "前窓", front: "先頭", salon: "車内", rear: "最後尾" },
-    ko: { group: "시점", pano: "운전실", window: "앞창", front: "선두", salon: "객실", rear: "후미" }
+    "zh-TW": { group: "視角", pano: "駕駛室", window: "前窗", front: "車頭", salon: "車內", rear: "車尾", outside: "車外" },
+    en: { group: "View", pano: "Cab", window: "Window", front: "Front", salon: "Inside", rear: "Rear", outside: "Outside" },
+    ja: { group: "視点", pano: "運転室", window: "前窓", front: "先頭", salon: "車内", rear: "最後尾", outside: "車外" },
+    ko: { group: "시점", pano: "운전실", window: "앞창", front: "선두", salon: "객실", rear: "후미", outside: "차 밖" }
   };
   const page = window.frameElement?.ownerDocument.documentElement || document.documentElement;
-  const buttons = ["pano", "front", "salon", "rear"].map(k => {
+  const buttons = ["pano", "front", "salon", "rear", "outside"].map(k => {
     const b = document.createElement("button");
     b.type = "button";
     b.dataset.v = k;
@@ -113,6 +127,7 @@ body.clear #views19{opacity:0;pointer-events:none;visibility:hidden}
     if (e.code === "Space") e.stopPropagation();
   });
   function sync() {
+    if (window.RideOutside?.on && base() !== "front") window.RideOutside.hide(); // 用快捷鍵換到別的視角
     const c = cur(), lang = Object.hasOwn(labels, page.lang) ? page.lang : "zh-TW", text = labels[lang];
     if (box.lang !== lang) {
       box.lang = lang;
@@ -123,6 +138,7 @@ body.clear #views19{opacity:0;pointer-events:none;visibility:hidden}
       const label = k === "pano" && driverless() ? text.window : text[k];
       if (b.textContent !== label) b.textContent = label;
       if (k === "rear") b.hidden = !hasRear();
+      if (k === "outside") b.hidden = !window.RideOutside?.usable();
       if (b.getAttribute("aria-pressed") !== String(on)) b.setAttribute("aria-pressed", String(on));
     }
     const rearCab = c === "rear" && !!window.tail90 && window.tail90.kind === "cab";
@@ -184,7 +200,9 @@ body.clear #views19{opacity:0;pointer-events:none;visibility:hidden}
     }
   }
   function place() {
-    const ctl = document.getElementById("controls"), r = ctl && ctl.getBoundingClientRect(), W = innerWidth, me = box.getBoundingClientRect();
+    const ctl = document.getElementById("controls"), r = ctl && ctl.getBoundingClientRect(), W = innerWidth, me = box.getBoundingClientRect(), five = !buttons[4].hidden;
+    if (document.body.classList.contains("five19") !== five) document.body.classList.toggle("five19", five);
+    if (five) document.body.style.setProperty("--five19", Math.ceil(me.width) + "px"); // 多一顆按鈕，故事列往左讓
     let up = 0;
     if (r && r.width > 2 && r.top > innerHeight / 2 && r.right > W - me.width - 20) up = Math.max(0, innerHeight - r.top + 8);
     const want = up ? up + "px" : "";

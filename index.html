@@ -5662,7 +5662,7 @@ const takeEarlyMore = (() => {
   var HOME_OPENING_ON = true; // 預設開關；?opening=1 強制開、?opening=0 強制關
   var R = window.RI_HOME_OPENING = { eligible: false, run: false, done: false, q: [],
     after: function (fn) { if (R.run && !R.done) R.q.push(fn); else fn(); },
-    // 每段先從外面看到列車，再坐上同一帶的列車；都從網站本身的地景與列車視角錄，列車跑錄影當時刻的時刻表位置。
+    // 多數先從外面看到列車，再坐上同一帶的列車（guishan-coast 兩截都是空中，車窗看不到龜山島）；都從網站本身的地景與列車視角錄，列車跑錄影當時刻的時刻表位置。
     // cues＝[從第幾秒起, 畫面上的地名, 1＝這一截是列車視角（地名後面加「列車視角」）]；music＝這一段配的曲子
     scenes: [
       { id: 'qingshui-ride', music: '_pass/travel-instrumentals/Coastline Drive.mp3',
@@ -5670,7 +5670,9 @@ const takeEarlyMore = (() => {
       { id: 'chishang-ride', music: '_pass/travel-instrumentals/Rolling Fields.mp3',
         cues: [[0, '花東縱谷・池上'], [6, '臺東線・池上－海端', 1]] },
       { id: 'lanyang-ride', music: '_pass/travel-instrumentals/Summer Bound.mp3',
-        cues: [[0, '宜蘭線・外澳海岸'], [6, '宜蘭線・石城－大里', 1]] },
+        cues: [[0, '宜蘭線・大里海岸與龜山島'], [6, '宜蘭線・石城－大里', 1]] },
+      { id: 'guishan-coast', music: '_pass/travel-instrumentals/Summer Bound.mp3',
+        cues: [[0, '日出時的龜山島・宜蘭線龜山'], [6, '宜蘭線・大里海岸與龜山島']] },
       { id: 'thsr-ride', music: '_pass/travel-instrumentals/Sunlit Crossing.mp3',
         cues: [[0, '高鐵・濁水溪橋'], [6, '高鐵・嘉義－台南', 1]] },
       { id: 'kaohsiung-ride', music: '_pass/travel-instrumentals/Harbor Groove.mp3',
@@ -5679,8 +5681,10 @@ const takeEarlyMore = (() => {
         cues: [[0, '夕陽下的淡水河・紅樹林'], [6, '淡海輕軌・沙崙－淡水漁人碼頭', 1]] },
       { id: 'taipei-ride', music: '_pass/travel-instrumentals/Platform Stroll.mp3',
         cues: [[0, '淡水信義線・圓山'], [6, '文湖線・大湖公園－內湖', 1]] },
+      { id: 'taipei-rain', music: '_pass/travel-instrumentals/Rain on Glass.mp3',
+        cues: [[0, '雨夜的文湖線・西湖'], [6, '雨中的文湖線・科技大樓－六張犁', 1]] },
       { id: 'keelung-ride', music: '_pass/travel-instrumentals/Rain on Glass.mp3',
-        cues: [[0, '縱貫線・基隆港'], [6, '雨中的平溪線・十分－望古', 1]] },
+        cues: [[0, '雨中的基隆港'], [6, '雨中的平溪線・十分－望古', 1]] },
       { id: 'neiwan-ride', music: '_pass/travel-instrumentals/Blue Beyond the Tunnel.mp3',
         cues: [[0, '山線・大安溪橋'], [6, '內灣線・富貴－內灣', 1]] },
       { id: 'duoliang-ride', music: '_pass/travel-instrumentals/Coastline Drive.mp3',
@@ -6358,14 +6362,14 @@ const takeEarlyMore = (() => {
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
+        <li data-cl-of="rideoutside1223"><span class="d">12/23</span><span>新自強號的列車視角多了「車外」：在列車旁邊跟著跑，可以拉近、轉方向，看得到窗內的乘客、車燈和轉動的車輪，下雨時還有水花。</span></li>
+        <li data-cl-of="openfilms1223"><span class="d">12/23</span><span>電腦首頁的開場影片用最新的建築和軌道全部重錄，增加到十四段。新加入看得到龜山島的宜蘭海岸，還有下雨的文湖線和基隆港。</span></li>
+        <li data-cl-of="ridezen1223"><span class="d">12/23</span><span>列車視角的控制列旁多了「列車放空」：按下後畫面只留風景，點一下叫回按鈕，換車時淡出淡入，不再跳回地圖。掛超過 20 分鐘，也會繼續換下一班。</span></li>
+        <li data-cl-of="ridecabin1223"><span class="d">12/23</span><span>台鐵列車視角的車內改照這班車的車款：新自強、太魯閣、PP 自強、柴聯自強、莒光和藍皮普快的座椅與內裝都重做過，機捷直達車也是。</span></li>
+        <li data-cl-of="ridemeal1223"><span class="d">12/23</span><span>列車視角的乘客動作更自然，有人會打瞌睡。用餐時間搭台鐵對號列車，還會看到有人拿著筷子吃便當。</span></li>
+        <li data-cl-of="ridefog1223"><span class="d">12/23</span><span>修正列車視角起霧時，遠處的山、樹和大樓變成一片白。現在會慢慢淡進霧裡，天空也一起起霧，傍晚和夜裡的霧跟著變暗。</span></li>
+        <li data-cl-of="treegrow1223"><span class="d">12/23</span><span>地景地圖拉近時，樹不再突然換一個樣子：枝葉會慢慢長出來，遠近交界的樹色也調得更接近。</span></li>
         <li data-cl-of="xmastrains1223"><span class="d">12/23</span><span>補上台鐵聖誕和元旦期間追加的 10 班自強號，日期是 12/24 到 1/4。</span></li>
-        <li data-cl-of="alishantree1223"><span class="d">12/23</span><span>阿里山一帶的樹改照官方林相種：祝山線兩旁多半是針葉林，對高岳到祝山之間有一段闊葉林。列車視角和地景地圖都看得到。</span></li>
-        <li data-cl-of="ridelinemap1223"><span class="d">12/23</span><span>修正列車視角車廂裡的路線圖：集集線、深澳線、內灣線和松山新店線，現在都寫著自己的線名和車站，不再誤標成平溪線或淡水信義線。</span></li>
-        <li data-cl-of="ridesignal1223"><span class="d">12/23</span><span>台鐵的列車視角加上號誌機，紅、黃、綠燈依前方列車的位置變化。北捷改在道岔旁畫鎖定燈，文湖線是四燈號誌機，並拿掉隧道裡畫錯的號誌。</span></li>
-        <li data-cl-of="pushspeed1223"><span class="d">12/23</span><span>停駛與事故通知送得更快：全部送完從一小時左右縮短到幾分鐘，台鐵的事故也改成每分鐘看一次官網的路線運行狀態。</span></li>
-        <li data-cl-of="ridelight1223"><span class="d">12/23</span><span>手機或平板跑不動列車視角時，自動畫質會直接換成「輕量」，下次搭車起比較順。想維持原本的畫面，可以自己選畫質。</span></li>
-        <li data-cl-of="ridesanta1223"><span class="d">12/23</span><span>聖誕老人視角聽得到鈴聲和聖誕歌了，沿途會飄雪，進隧道就停。兩頭麋鹿的腳步也重新做過，慢慢跑和快跑看起來不一樣。</span></li>
-        <li data-cl-of="rideloop1223"><span class="d">12/23</span><span>山海號和平原號也能坐進列車視角了。到臺北或枋寮折返後，可以再上車坐回程。</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
@@ -6399,8 +6403,15 @@ const takeEarlyMore = (() => {
         <li data-cl="weatherapp1023"><span class="d">10/23</span><span>修正 App 颱風資訊整份重複顯示，改為各系統公告；補上新北環狀線、三鶯線 10/23 約 15 分鐘班距，淡海與安坑仍待確認</span></li>
         <li data-cl="weather1022"><span class="d">10/22</span><span>新增颱風期間全台鐵道營運提醒與官方來源，明確標示停駛、調整班距及待確認資訊；地圖有車不代表實際開行；開啟颱風公告時跟車卡暫時隱藏</span></li>
         <li class="grp">路網與車站</li>
+        <li data-cl="rideoutside1223"><span class="d">12/23</span><span>新自強號的列車視角多了「車外」：在列車旁邊跟著跑，可以拉近、轉方向，看得到窗內的乘客、車燈和轉動的車輪，下雨時還有水花。</span></li>
+        <li data-cl="ridecabin1223"><span class="d">12/23</span><span>台鐵列車視角的車內改照這班車的車款：新自強、太魯閣、PP 自強、柴聯自強、莒光和藍皮普快的座椅與內裝都重做過，機捷直達車也是。</span></li>
+        <li data-cl="ridemeal1223"><span class="d">12/23</span><span>列車視角的乘客動作更自然，有人會打瞌睡。用餐時間搭台鐵對號列車，還會看到有人拿著筷子吃便當。</span></li>
+        <li data-cl="treegrow1223"><span class="d">12/23</span><span>地景地圖拉近時，樹不再突然換一個樣子：枝葉會慢慢長出來，遠近交界的樹色也調得更接近。</span></li>
+        <li data-cl="wallflicker1223"><span class="d">12/23</span><span>修正地景地圖有些大樓的窗戶在鏡頭移動時一直閃：兩棟建築的外牆疊在同一個位置時，不再互相搶著顯示。</span></li>
         <li data-cl="ridesanta1223"><span class="d">12/23</span><span>聖誕老人視角聽得到鈴聲和聖誕歌了，沿途會飄雪，進隧道就停。兩頭麋鹿的腳步也重新做過，慢慢跑和快跑看起來不一樣。</span></li>
         <li data-cl="rideloop1223"><span class="d">12/23</span><span>山海號和平原號也能坐進列車視角了。到臺北或枋寮折返後，可以再上車坐回程。</span></li>
+        <li data-cl="ridefog1223"><span class="d">12/23</span><span>修正列車視角起霧時，遠處的山、樹和大樓變成一片白。現在會慢慢淡進霧裡，天空也一起起霧，傍晚和夜裡的霧跟著變暗。</span></li>
+        <li data-cl="openfilms1223"><span class="d">12/23</span><span>電腦首頁的開場影片用最新的建築和軌道全部重錄，增加到十四段。新加入看得到龜山島的宜蘭海岸，還有下雨的文湖線和基隆港。</span></li>
         <li data-cl="xmastrains1223"><span class="d">12/23</span><span>補上台鐵聖誕和元旦期間追加的 10 班自強號，日期是 12/24 到 1/4。</span></li>
         <li data-cl="trayield1223"><span class="d">12/23</span><span>台鐵列車在站內停下讓車時，會先確認真的有車要交會或通過；沒有就不停，讓完就開走。</span></li>
         <li data-cl="ridecrowd1223"><span class="d">12/23</span><span>列車視角的乘客站對位置了：台鐵、高鐵和林鐵還有空位時不再有人站著，捷運上站著的人彼此拉開，候車和下車的人也不會走到月台外。</span></li>
@@ -6418,6 +6429,7 @@ const takeEarlyMore = (() => {
         <li data-cl="ridesignal1223"><span class="d">12/23</span><span>台鐵的列車視角加上號誌機，紅、黃、綠燈依前方列車的位置變化。北捷改在道岔旁畫鎖定燈，文湖線是四燈號誌機，並拿掉隧道裡畫錯的號誌。</span></li>
         <li data-cl="ridesilent1223"><span class="d">12/23</span><span>iPhone App 的列車視角，手機開靜音時也聽得到車聲。</span></li>
         <li data-cl="ridesound1223"><span class="d">12/23</span><span>台鐵的列車視角改放在臺南實地錄的車聲，出發、行駛、進站和會車各有不同的聲音。車尾視角拿掉儀表，直接看後方的軌道。</span></li>
+        <li data-cl="ridezen1223"><span class="d">12/23</span><span>列車視角的控制列旁多了「列車放空」：按下後畫面只留風景，點一下叫回按鈕，換車時淡出淡入，不再跳回地圖。掛超過 20 分鐘，也會繼續換下一班。</span></li>
         <li data-cl="incident1222"><span class="d">12/23</span><span>新增「回報事故」：從「更多」回報列車事故、旅客衝突等狀況，會依你的位置先填好車次或車站，標在地圖上並寫明是旅客回報。收到後會自動查官方公告與新聞。</span></li>
         <li data-cl="rideship1222"><span class="d">12/23</span><span>新增「列車視角」：點一班車，再按「列車視角」，就能坐上那班車看沿線風景，位置和地圖上相同。按「回地圖」會繼續跟著同一班車。</span></li>
         <li data-cl="ridemeet1222"><span class="d">12/23</span><span>坐在列車上看到的對向車和待避車，就是地圖上那幾班；旁邊有車時，會走在另一條軌道上。</span></li>
@@ -8280,7 +8292,8 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1223m：手機跑不動列車視角時自動畫質直接降到輕量；台鐵待避排完再核對象與放行時刻；台鐵班表窗推進到 1/5，補 10 班加開車。
 // v1223s：台鐵站內讓車先核對對象、班表到 1/5、聖誕元旦加開 10 班。
 // v1223u：台鐵站內讓車先核對對象、班表到 1/5、聖誕元旦加開 10 班（疊到號誌之後）。
-const BUILD = 'v1223u';
+// v1223v：列車視角——新自強車外視角、台鐵車內照車款、乘客會打瞌睡與吃便當、列車放空、起霧時遠山與樹不再一片白（疊到 v1223u 之後）；地景的樹拉近時慢慢長出來、重疊外牆的窗戶不再閃；電腦首頁開場影片重錄成十四段。
+const BUILD = 'v1223v';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -23718,6 +23731,7 @@ function camBlocked() { return !!state._theater || document.hidden; }
 // (數十張),且 Stadia 回 max-age=21600(6 小時),第二次進場之後幾乎全走瀏覽器快取。
 function enterTheater() {
   if (!state.ambient || state._theater || !M) return; // 非放空一律不進
+  if (state.ambientStyle === 'train') return; // 列車視角蓋著地圖，沒有圖磚要省；鎖住鏡頭會讓下一班車載不進來
   state._theater = true;
   breathStageRestore();    // 呼吸舞台交棒給劇場:清 CSS scale + 旗標(_theater 已真→內部跳過 setBasemap)
   document.body.classList.add('theater');

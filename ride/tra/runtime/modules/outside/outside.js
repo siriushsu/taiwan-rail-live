@@ -1,0 +1,148 @@
+// 車外視角：站在軌道旁邊看本車，鏡頭跟著列車走。可以拖曳環視、滾輪或雙指調遠近。
+// 由視角列的「車外」進出（見 screens/mm/views22.js）。只在 on 的時候接手鏡頭，平常照原樣畫。
+(() => {
+  'use strict';
+  if (window.RideOutside) return;
+  const base = new URL('./', document.currentScript.src);
+  const NEAR = 6.2, FAR = 70, CAB_MS = 900, FILM_MS = 320;       // 最近看到多近、最遠退到多遠（公尺）
+  // 一開始站的位置：車頭斜前方，離本股約 6 m。雙線的電桿在 7 m 外，站在它內側才不會一直有桿子從眼前掃過。
+  // 直式畫面窄，站遠一點，列車放在路線卡下方
+  const HOME = innerWidth < innerHeight ? { az: -157, el: 7, dist: 15.2, along: 2.6, h: 2.7 } : { az: -149, el: 6, dist: 12, along: 4.6, h: 1.9 };
+  const RAD = Math.PI / 180, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, k) => a + (b - a) * k;
+  const smooth = k => k * k * (3 - 2 * k), turn = a => ((a % 360) + 540) % 360 - 180;
+  // wish：按了「車外」。過隧道時鏡頭先回車頭，出了隧道再自己出來
+  const S = { on: false, ready: false, wish: false, error: null, d: 0 };
+  let T = null, own = null, pose = null, goal = 0, cab = null, last = 0, loading = null, lens = null;
+  const v = {};
+
+  // 有真實比例模型與車內的車款才有車外可看
+  const model = () => window.trip23?.stock?.salon === 'emu3000' ? 'emu3000' : null;
+  const usable = () => !!(model() && !S.error);
+
+  function load() {
+    return loading ||= (async () => {
+      T = await import(new URL('../../three.js', base));
+      const { createOwn } = await import(new URL('own.mjs', base));
+      for (const k of ['eye', 'at', 'fwd', 'right', 'up', 'a', 'b', 'c']) v[k] = new T.Vector3();
+      v.m = new T.Matrix4(); v.q = new T.Quaternion();
+      own = await createOwn({ T, model: model(), run: window.trip23.feed.run(), low: new URLSearchParams(location.search).get('quality') === 'low', touch: matchMedia('(pointer: coarse)').matches });
+      S.ready = true;
+    })().catch(fail);
+  }
+  function fail(e) { S.error = String(e?.stack || e); console.error('[車外] 停用：' + S.error); S.wish = false; if (S.on) shut(); own?.dispose(); own = null; S.ready = false; }
+
+  // 沿線里程 → 車頭往後 back 公尺處的軌面位置。列車行進方向可能與里程相反。
+  const way = n => n.reverse23 ? -1 : 1;
+  const rail = (n, s, back, out) => { const p = n.at(s - way(n) * back); return out.set(p.x, p.y, p.z); };
+  const dark = (n, st) => { for (let d = -8; d <= Math.max(30, st.v / 3.6 * 2.4); d += 9.5) if (n.kind?.(st.s + way(n) * d) === 2) return true; return false; };
+
+  // ── 進出 ──
+  function show() {
+    if (!usable()) return false;
+    S.wish = true; load().then(() => { if (S.wish && S.ready && !S.on && !dark(window.ride.trip, window.ride.state)) open(pose, { fly: true }); }); return true;
+  }
+  function hide({ fly = false } = {}) {
+    S.wish = false; if (!S.on) return;
+    if (fly) enter(); else { film(); shut(); }
+  }
+  // 看的點（車頭往後 along、離軌面 h）、方位（0＝在車後往前看，負值＝站在行進方向右側）、俯角與距離
+  function open(p, { fly = false } = {}) {
+    if (!S.ready || S.error) return false;
+    if (fly) { window.ride?.paint23?.(); film(); } // 先留住原本那一格
+    pose = { ...HOME, ...p }; S.on = true; S.turned = 0; S.tilt = 0; goal = S.d = pose.dist;
+    cab = fly ? { from: 1, to: 0, t0: performance.now(), k: 1 } : null;
+    window.ride?.paint23?.();
+    return true;
+  }
+  function shut() { if (lens) { lens.cam.near = lens.near; lens.cam.updateProjectionMatrix(); lens = null; } if (pose) { pose.az = turn(pose.az + S.turned); pose.el = clamp(pose.el + S.tilt, 2, 78); pose.dist = goal; } S.on = false; cab = null; own?.leave(); }
+  function enter() { if (S.on) cab = { from: cab?.k ?? 0, to: 1, t0: performance.now(), k: cab?.k ?? 0 }; }
+  function push(factor) { if (S.on && !cab) goal = clamp(goal / factor, NEAR, FAR); }
+  function look(dx, dy) { if (!S.on || cab) return; S.turned += dx; S.tilt = clamp(S.tilt + dy, 2 - pose.el, 78 - pose.el); }
+
+  function camera(cam, n, st, dt) {
+    S.d = Math.exp(mix(Math.log(S.d), Math.log(goal), 1 - Math.exp(-dt / .11)));
+    // 越靠近，看的點越往客室的車窗移
+    const q = smooth(clamp(Math.log(HOME.dist / S.d) / Math.log(HOME.dist / NEAR))), along = S.along = mix(pose.along, Math.max(pose.along, 13), q), h = mix(pose.h, Math.max(pose.h, 2.1), q);
+    const el = clamp(pose.el + S.tilt, 2, 80) * RAD, a = turn(pose.az + S.turned) * RAD;
+    rail(n, st.s, along, v.at); rail(n, st.s, along + 3, v.b); rail(n, st.s, along - 3, v.a);
+    v.fwd.subVectors(v.a, v.b).setY(0).normalize(); v.right.set(-v.fwd.z, 0, v.fwd.x); v.at.y += h;
+    // 太貼近車頭車尾會鑽進車裡，把鏡頭推到車身外面
+    v.c.copy(v.fwd).multiplyScalar(Math.cos(a)).addScaledVector(v.right, Math.sin(a)); // 水平的視線
+    let D = S.d; const nose = along + 3; if (Math.abs(Math.sin(a)) * D * Math.cos(el) < 2.6 && D * Math.cos(el) * -Math.cos(a) < nose && Math.sin(el) * D + h < 5) D = Math.min(FAR, Math.max(D, Math.cos(a) < 0 ? nose / Math.max(.2, -Math.cos(a) * Math.cos(el)) : 2.6 / Math.max(.05, Math.abs(Math.sin(a)))));
+    v.eye.copy(v.at).addScaledVector(v.c, -Math.cos(el) * D); v.eye.y += Math.sin(el) * D;
+    let f = pose.focal || innerHeight / 2 / Math.tan((innerWidth < innerHeight ? 58 : 42) * RAD / 2);
+    v.m.lookAt(v.eye, v.at, v.up.set(0, 1, 0)); v.q.setFromRotationMatrix(v.m);
+    if (cab) {
+      const t = clamp((performance.now() - cab.t0) / CAB_MS), e = smooth(cab.k = mix(cab.from, cab.to, t));
+      // 從車頭前方繞出去，不穿過車身
+      v.a.copy(cam.position); v.b.copy(v.a).addScaledVector(v.fwd, 7).addScaledVector(v.c, -4.5);
+      const u = 1 - e; v.eye.multiplyScalar(u * u).addScaledVector(v.b, 2 * u * e).addScaledVector(v.a, e * e);
+      v.q.slerp(cam.quaternion, smooth(clamp(e * 1.06)));
+      f = mix(f, innerHeight / 2 / Math.tan(cam.fov * RAD / 2), e);
+      if (cab.to === 1 && e >= .8 && !S.leaving) { S.leaving = true; queueMicrotask(() => { S.leaving = false; film(); shut(); }); } // 等這一格畫完再留影
+      if (cab.to === 0 && t >= 1) cab = null;
+    }
+    // 站在外面用不到貼臉的距離：近平面推遠，遠處貼近的薄面才分得出前後（座椅、手機不會閃），擦過鏡頭的樹和桿子也不畫
+    lens ||= { cam, near: cam.near };
+    const low = (v.eye.y - v.at.y + h) / Math.sin(Math.min(1.5, el + (innerWidth < innerHeight ? 29 : 21) * RAD)), room = (1 - (cab ? cab.k : 0)) ** 3;
+    cam.near = mix(lens.near, Math.max(.4, Math.min(D * .25, low * .55)), room);
+    cam.position.copy(v.eye); cam.quaternion.copy(v.q);
+    cam.fov = 2 * Math.atan(innerHeight / 2 / f) / RAD; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  }
+  function frame(cam, n, st) {
+    const now = performance.now(), dt = Math.min(.1, (now - last) / 1000); last = now;
+    own.place(window.lean90.scene, n, st, dt); camera(cam, n, st, dt);
+    st.view = 'front'; // 後製照一般鏡頭處理，不套駕駛室玻璃
+    own.draw(cam, n, st, dt, S.along);
+    if (!(cab?.to === 1) && dark(n, st)) enter(); // 快進隧道了：山裡沒有車外可看，先回車頭
+  }
+
+  // ── 操作：拖曳環視、滾輪與雙指遠近。只收畫面上的手勢，按鈕照常 ──
+  const mine = e => S.on && e.target?.id === 'world', take = e => { e.preventDefault?.(); e.stopImmediatePropagation(); };
+  const wake = () => dispatchEvent(new Event('pointerdown')); // 手勢被收走了，照樣要叫出操作列
+  let span = 0; const fingers = new Map();
+  addEventListener('wheel', e => { if (!mine(e)) return; take(e); push(Math.exp(Math.max(-90, Math.min(90, -e.deltaY * (e.deltaMode ? 24 : 1))) * (e.ctrlKey ? .012 : .0026))); }, { capture: true, passive: false });
+  addEventListener('pointerdown', e => {
+    if (!mine(e)) return; fingers.set(e.pointerId, [e.clientX, e.clientY]); take(e); wake();
+    if (fingers.size === 2) { const [a, b] = fingers.values(); span = Math.hypot(a[0] - b[0], a[1] - b[1]); }
+  }, true);
+  addEventListener('pointermove', e => {
+    const p = fingers.get(e.pointerId); if (!p) return;
+    const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; take(e);
+    if (fingers.size === 2) { const [a, b] = fingers.values(), d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (span > 20 && d > 20) push(clamp(d / span, .8, 1.25)); span = d; }
+    else look(dx * 150 / innerWidth, dy * 90 / innerHeight);
+  }, true);
+  for (const type of ['pointerup', 'pointercancel']) addEventListener(type, e => { if (fingers.delete(e.pointerId)) { take(e); wake(); } }, true);
+
+  // 內外切換時留住前一格再淡掉
+  function film() {
+    const c = document.getElementById('world'); if (!c || document.hidden) return;
+    const k = document.createElement('canvas'), r = Math.min(1, 1440 / c.width); k.width = c.width * r; k.height = c.height * r;
+    k.getContext('2d').drawImage(c, 0, 0, k.width, k.height);
+    k.style.cssText = 'pointer-events:none;opacity:1;transition:opacity ' + FILM_MS + 'ms linear'; c.after(k);
+    requestAnimationFrame(() => requestAnimationFrame(() => { k.style.opacity = 0; })); setTimeout(() => k.remove(), FILM_MS + 300);
+  }
+
+  // ── 掛鉤 ──
+  (function hook() {
+    const t = window.trip23, r = window.lean90?.renderer;
+    if (t?.orient && !t.orient.outside) {
+      const was = t.orient;
+      t.orient = (cam, n, st) => {
+        was(cam, n, st); if (!S.ready || S.error) return;
+        try { if (S.on) frame(cam, n, st); else if (S.wish && !cab && !dark(n, st)) queueMicrotask(() => { if (S.wish && !S.on) open(pose, { fly: true }); }); } catch (e) { fail(e); }
+      };
+      t.orient.outside = true;
+    }
+    if (r && !r.render.outside) {
+      const draw = r.render;
+      // 在車外時不畫駕駛室與車內
+      r.render = function (sc, cam) { if (S.on && S.ready && cam.near < .03 && sc !== window.lean90.scene) return; return draw.apply(this, arguments); };
+      r.render.outside = true;
+    }
+    setTimeout(hook, 400);
+  })();
+
+  window.RideOutside = { get on() { return S.on; }, get wish() { return S.wish; }, get ready() { return S.ready; }, get error() { return S.error; }, get own() { return own; }, get state() { return S; },
+    usable, load, show, hide, open, shut, push, look, get dist() { return S.d; }, NEAR };
+})();

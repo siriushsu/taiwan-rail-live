@@ -144,6 +144,17 @@
         }
       });
     }
+    // 四邊收圓的厚墊（椅面、椅背）：x 左右置中、y 由 0 往上、正面朝 +z，厚度往後。
+    pad(w, h, t, r, hex, type) {
+      const n = tier === "light" ? 2 : 4, e = t * .45, rim = [], s = this.p.length / 3; this.col.setHex(hex);
+      for (const [x, y, q] of [[w / 2 - r, h - r, 0], [r - w / 2, h - r, 1], [r - w / 2, r, 2], [w / 2 - r, r, 3]]) for (let k = 0; k <= n; k++) { const a = (q + k / n) * Math.PI / 2; rim.push([x, y, Math.cos(a), Math.sin(a)]); }
+      const m = rim.length;
+      [[-e, 0, 1], [-e * .3, -t * .1, .72], [0, -t * .36, .12], [0, -t * .64, -.12], [-e * .3, -t * .9, -.72], [-e, -t, -1]].forEach(([g, z, d], i) => {
+        const f = Math.sqrt(1 - d * d); for (const [x, y, a, b] of rim) this.put(x + a * (r + g), y + b * (r + g), z, a * f, b * f, d, type * 4 + .5, .5);
+        if (i) for (let k = 0; k < m; k++) { const j = (k + 1) % m, o = s + (i - 1) * m, c = o + m; this.i.push(o + k, c + k, c + j, o + k, c + j, o + j); }
+      });
+      const c = s + 5 * m; for (let k = 1; k < m - 1; k++) { this.i.push(s, s + k, s + k + 1); this.i.push(c, c + k + 1, c + k); }
+    }
     mesh(material) {
       const g = new T.BufferGeometry(); for (const [k, a, s] of [["position", this.p, 3], ["normal", this.n, 3], ["uv", this.u, 2], ["color", this.c, 3]]) g.setAttribute(k, new T.BufferAttribute(new Float32Array(a), s));
       g.setIndex(this.i); const m = new T.Mesh(g, material); m.name = "內裝細修"; m.matrixAutoUpdate = false; S.tris = this.i.length / 3; return m;
@@ -151,7 +162,7 @@
   }
 
   // ───────────────────────── 材質 ─────────────────────────
-  // 種類接在原本的編號後面：18 直條椅布、19 旗形花椅布、20 發光燈板、21 橫肋頂板、22 色塊椅布、23 上下兩色椅面、24 亮面塑膠。
+  // 種類接在原本的編號後面：31 紫底小飛鳥紋椅布、18 直條椅布、19 旗形花椅布、20 發光燈板、21 橫肋頂板、22 色塊椅布、23 上下兩色椅面、24 亮面塑膠。
   const U = {
     in6A: { value: null }, // 燈管內緣、外緣（離車廂正中）、高度、倒影強度
     in6B: { value: null }, // 碎石的密度、格距、車廂半寬、椅面換色的高度
@@ -191,6 +202,11 @@
    #define BAR(c,w) (smoothstep(w+aa,w-aa,abs(x-c)))
    vec3 s=base6;s=mix(s,base6*2.3+vec3(.05,.05,.052),BAR(.16,.035));s=mix(s,base6*1.45+vec3(.022,.018,.034),BAR(.50,.07));s=mix(s,base6*1.9+vec3(.03,.03,.034),BAR(.66,.022));s=mix(s,base6*.6,BAR(.84,.06));
    outgoingLight=mix(s,base6*1.32+vec3(.012,.01,.014),clamp(aa*1.6-.35,0.,1.))*(1.+(hash6(floor(P6.xy*430.))-.5)*.16*clamp(1.4-aa*4.,0.,1.));
+  }else if(t6==31.){
+   // 紫布上稀疏的小勾紋，金色與淺藍輪流
+   vec2 q=flat6*vec2(11.,13.),aa=fwidth(q);q.x+=.5*mod(floor(q.y),2.);vec2 c=floor(q),f=fract(q)-.5+(vec2(hash6(c),hash6(c+5.3))-.5)*.34;float w=.016+max(aa.x,aa.y)*.5;f.x+=f.y*.45;
+   float a6=(1.-smoothstep(w,w*2.,abs(f.x-.07*sin(f.y*14.))))*smoothstep(.15,.11,abs(f.y))*clamp(1.15-max(aa.x,aa.y)*2.6,0.,1.);
+   outgoingLight=mix(base6*(.95+.10*noise6(flat6*vec2(170.,170.))),(mod(c.x+c.y,2.)<.5?vec3(.72,.55,.38):vec3(.42,.50,.78))*max(LIT6,.4),a6*.42);
   }else if(t6==19.){
    // 湖水綠底，米色、灰藍、淺綠的旗形小塊，每塊隨機轉向。
    vec3 lit=base6/max(diffuseColor.rgb,vec3(.004));float aa=length(fwidth(flat6))*17.,far6=clamp(aa*1.6-.4,0.,1.);
@@ -237,7 +253,7 @@
  float noise6(vec2 x){vec2 i=floor(x),f=fract(x);f*=f*(3.-2.*f);return mix(mix(hash6(i),hash6(i+vec2(1.,0.)),f.x),mix(hash6(i+vec2(0.,1.)),hash6(i+1.),f.x),f.y);}
 `;
   function dress(m) {
-    const v = m.clone(), key = m.customProgramCacheKey();
+    const v = m.clone(), woven = stock()?.salon, key = m.customProgramCacheKey() + (woven ? "|coach" : "");
     v.onBeforeCompile = (sh, r) => {
       m.onBeforeCompile(sh, r);
       const known = sh.fragmentShader.includes("vec3 base135"), OUT = "#include <opaque_fragment>";
@@ -245,7 +261,7 @@
       Object.assign(sh.uniforms, U, { in6S: sh.uniforms.shade135 || { value: 1 } });
       sh.vertexShader = "varying vec4 vIn6;uniform float in6O;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvIn6=vec4(position.x,position.y-in6O,position.z,floor(uv.x*.25));");
       sh.fragmentShader = HASH + sh.fragmentShader.replace(OUT, () => (known ? "\n#define LIT6 (.42+.58*in6S)\nvec3 base6=base135,n6=n135;" :
-        "\n#define LIT6 (dot(base6,vec3(.33))/max(dot(diffuseColor.rgb,vec3(.33)),.004))\nvec3 base6=outgoingLight,n6=inverseTransformDirection(normal,viewMatrix);") + LOOK + "\n" + OUT);
+        "\n#define LIT6 (dot(base6,vec3(.33))/max(dot(diffuseColor.rgb,vec3(.33)),.004))\nvec3 base6=outgoingLight,n6=inverseTransformDirection(normal,viewMatrix);") + (woven ? LOOK.replace("  // 燈在車頂", () => stock().coach.CLOTH) : LOOK) + "\n" + OUT);
     };
     v.customProgramCacheKey = () => key + "|in6"; return v;
   }
@@ -298,6 +314,17 @@
   const behind = (s, z) => s.m.clone().multiply(new T.Matrix4().makeTranslation(0, 0, z)).multiply(new T.Matrix4().makeRotationY(PI));
   const wobble = s => { const h = Math.sin(s.x * 91.7 + s.z * 37.3) * 4375.5; return h - Math.floor(h) - .5; };
 
+  // 車門旁窗上的路線圖：站名直接用這班車的車站表
+  function routes(group) {
+    const L = window.core90?.line?.stations || []; if (L.length < 2) return;
+    const c = document.createElement("canvas"); c.width = 1536; c.height = 208; const g = c.getContext("2d"), x = i => 70 + i * (c.width - 170) / (L.length - 1);
+    g.fillStyle = "#f3f2ee"; g.fillRect(0, 0, c.width, c.height); g.strokeStyle = "#7a4a9e"; g.lineWidth = 13; g.beginPath(); g.moveTo(x(0), 158); g.lineTo(x(L.length - 1), 158); g.stroke();
+    L.forEach((q, i) => { g.fillStyle = "#fff"; g.strokeStyle = "#7a4a9e"; g.lineWidth = 5; g.beginPath(); g.arc(x(i), 158, 11, 0, 7); g.fill(); g.stroke(); g.save(); g.translate(x(i) - 4, 134); g.rotate(-.72); write(g, q.name === "台北車站" ? q.name : q.name.replace(/站$/, ""), 0, 0, 23, "#33303a", 170, "left", 600); g.restore(); });
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; const m = new T.MeshBasicMaterial({ map: t, color: 0xdedcd6 }), o = new T.PlaneGeometry(1.86, .252);
+    for (const s of [-1, 1]) for (const z of [-4.0, -15.74]) { const p = new T.Mesh(o, m); p.name = "路線圖"; p.position.set(s * 1.392, .495, z); p.rotation.set(0, -s * Math.PI / 2, 0); p.rotateX(.10); group.add(p); p.updateMatrixWorld(true); rig.undo.push(() => group.remove(p)); }
+    rig.undo.push(() => { t.dispose(); m.dispose(); o.dispose(); });
+  }
+
   const CARS = {
     "thsr-700t"({ b, k, m, room }) {
       // 頭枕布：從椅背頂端垂在前面，後面只收一小段。
@@ -349,6 +376,70 @@
         g.globalAlpha = .75; for (let i = 0; i < 5; i++) { g.fillStyle = c; for (let x = 166; x < 424 - (i % 3) * 26; x += 9) g.fillRect(x, 155 + i * 11, 7, 3.4); } g.globalAlpha = 1;
       });
     },
+    // 機捷直達車：蛋形椅頂的紫色高背椅配白頭枕布，椅背後面是小桌板與網袋；行李架兩端是斜撐的白色框，頂板兩側各一道黑色出風槽。
+    "tymc-express"({ b, k, room, book, group }) {
+      const F = room.floor = -1.4945, T4 = (x, y, z) => new T.Matrix4().makeTranslation(x, y, z), rx = a => new T.Matrix4().makeRotationX(a), ry = a => new T.Matrix4().makeRotationY(a), rz = a => new T.Matrix4().makeRotationZ(a);
+      const LILAC = 0x6c59a9, DEEP = 0x2e2856, WHITE = 0xe9e7df, GREY = 0xb4b7b8, CHROME = 0xc3c8ca, fine = tier !== "light", inside = p => p.z < -1.5 && p.z > -15.4 && Math.abs(p.x) < 1.4;
+      const pans = b.pick(0x5e5490, size(.44, .11, .46, .012)), rears = b.pick(0x5e5490, p => p.h > .7), list = pans.map(p => ({ x: p.x, z: p.z, f: Math.sign(p.z - rears.filter(q => near(q.x, p.x, .02)).reduce((u, q) => Math.abs(q.z - p.z) < Math.abs(u.z - p.z) ? q : u).z) }));
+      for (const h of [0x5e5490, 0x6f63a8, 0x7168a5, 0x48515a, 0x222a2b, 0x4a5254, 0xb4b4ad, 0x585951, 0x8b8e8e]) b.hide(b.pick(h, inside));
+      const metal = group.children.find(o => o.isMesh && o.material.color?.getHex() === 0x98a9b2 && o.geometry.index && o.geometry.attributes.uv), bars = metal && book(metal), steel = f => bars ? bars.pick([...bars.runs.keys()], f) : [];
+      if (bars) bars.hide(steel(p => near(p.w, .92, .01) || near(p.w, .11, .01) && near(p.d, 1.81, .02) || near(p.w, .56, .01)));
+      // 蛋形椅背：一圈一圈往上收，前後兩面都是弧的
+      const wide = y => y < .40 ? .224 : .224 * (1 - .60 * Math.pow((y - .40) / .42, 2.1)), thick = y => .056 - .022 * y / .82, H = .82, nu = { fine: 20, standard: 14, light: 10 }[tier], Y = tier === "light" ? [0, .02, .40, .60, .74, .815, .82] : [0, .012, .05, .40, .52, .62, .70, .76, .80, .817, .82];
+      const shut = y => y > .79 ? Math.sqrt(Math.max(0, 1 - Math.pow((y - .79) / .03, 2))) : y < .03 ? Math.sqrt(1 - Math.pow((.03 - y) / .03, 2) * .9) : 1;
+      const ring = (y, j) => { const t = j / nu * PI * 2, c = Math.cos(t), z = Math.sin(t), q = shut(y), e = .035; return [Math.sign(c) * Math.pow(Math.abs(c), .5) * (wide(y) - e + e * q), y, Math.sign(z) * Math.pow(Math.abs(z), .62) * thick(y) * q - .05]; };
+      const shell = Y.map(y => Array.from({ length: nu }, (_, j) => ring(y, j))), tilt = shell.map((L, i) => L.map((_, j) => {
+        const u = L[(j + 1) % nu], v = L[(j + nu - 1) % nu], o = shell[Math.min(Y.length - 1, i + 1)][j], p = shell[Math.max(0, i - 1)][j], A = [u[0] - v[0], u[1] - v[1], u[2] - v[2]], B = [o[0] - p[0], o[1] - p[1], o[2] - p[2]];
+        const n = [A[2] * B[1] - A[1] * B[2], A[0] * B[2] - A[2] * B[0], A[1] * B[0] - A[0] * B[1]], l = Math.hypot(...n), out = n[0] * L[j][0] + n[2] * (L[j][2] + .05) < 0 ? -1 : 1; return i === Y.length - 1 || !l ? [0, 1, 0] : n.map(q => q / l * out);
+      }));
+      const egg = hex => { k.col.setHex(hex); const s = k.p.length / 3; shell.forEach((L, i) => L.forEach((q, j) => { k.put(...q, ...tilt[i][j], 31 * 4 + .5, .5); if (i) { const e = (j + 1) % nu, o = s + (i - 1) * nu, c = o + nu; k.i.push(o + j, c + e, o + e, o + j, c + j, c + e); } })); };
+      const first = Math.max(...list.map(s => s.z)), last = Math.min(...list.map(s => s.z));
+      for (const s of list) {
+        const near0 = s.z > first - .1 || s.z < last + .1, cloth = near0 ? DEEP : LILAC, side = Math.sign(s.x), out = Math.abs(s.x) > .9, base = T4(s.x, F, s.z).multiply(ry(s.f > 0 ? 0 : PI)), at = (x, y, z) => base.clone().multiply(T4(x, y, z)), isle = -side * s.f, rest = at(0, .455, -.165).multiply(rx(-.15)), rear = rest.clone().multiply(T4(0, 0, -.108)).multiply(ry(PI));
+        k.at(at(0, .50, -.20).multiply(rx(PI / 2)).multiply(ry(PI))); k.pad(.462, .49, .115, .06, cloth, 31); k.at(base); k.box(0, .365, .03, .43, .04, .40, WHITE, 0);
+        k.at(rest); egg(cloth);
+        // 頭枕布翻過椅頂，前面長、後面短
+        const top = [[.60, .004], [.70, -.003], [.775, -.007], [.806, -.012], [.825, -.026], [.8305, -.05], [.825, -.074], [.806, -.088], [.775, -.093], [.745, -.096]]; for (const [u, v] of [[-.098, .098]]) k.strip([...top].reverse(), u, v, 0xf1f0ec, 0);
+        // 椅背後面：小桌板、上緣的杯座、紅框說明、網袋
+        k.at(rear); k.box(0, .400, .004, .315, .105, .020, 0xd5d5cf, 0); k.lathe(0, .447, .004, [[.052, 0], [.052, .012], [0, .012]], fine ? 14 : 8, 0xd5d5cf, 0, 2); k.box(0, .392, .0148, .145, .042, .002, 0xb8403c, 0); k.box(0, .392, .0158, .135, .032, .002, 0xeeeeea, 0);
+        for (const e of [-1, 1]) k.box(e * .165, .375, .008, .022, .10, .024, 0xc4c5c0, 0);
+        k.box(0, .235, .000, .325, .20, .014, 0x1c1b24, 0); if (fine) for (let i = -5; i < 6; i++) for (const e of [-1, 1]) { k.at(rear.clone().multiply(T4(i * .028, .235, .0085)).multiply(rz(e * .62))); k.box(0, 0, 0, .0028, .185, .002, 0x4d4a63, 0); } k.at(rear); k.box(0, .335, .006, .33, .014, .012, 0x2a2834, 0);
+        // 椅肩靠走道那邊的提把
+        if (!out) { k.at(rest.clone().multiply(T4(isle * .190, .575, -.05)).multiply(rz(isle * .30)).multiply(ry(PI / 2)).multiply(T4(0, 0, .022))); k.pad(.095, .185, .045, .04, GREY, 0); }
+        // 扶手：一對椅子兩側各一支，中間沒有
+        const e = out ? -isle : isle; k.at(at(e * .252, .705, -.13).multiply(rx(PI / 2 + .07)).multiply(ry(PI))); k.pad(.052, .345, .032, .022, GREY, 0); k.at(at(e * .252, .56, -.075).multiply(rx(.30))); k.box(0, 0, 0, .034, .27, .062, WHITE, 0);
+        // 椅腳：靠走道一支白柱，靠牆的一側架在牆上
+        k.at(base); if (!out) { k.box(isle * .165, .178, .06, .062, .356, .078, WHITE, 0); k.box(isle * .165, .010, .06, .105, .020, .15, 0xcfcec6, 0); } else k.box(-isle * .20, .335, .02, .16, .06, .12, 0xcfcec6, 0);
+      }
+      // 行李架兩端：白框加斜撐，上緣靠走道的角是斜的；朝座位的一面嵌著螢幕
+      k.at(null); const walls = b.pick(0xaca9be, p => p.h > 1.5); b.hide(walls); b.hide(b.pick([0x929ca4], p => near(p.w, .57, .01) && p.y < -1.3)); b.tint(b.pick(0x929ca4, p => p.w > .4), WHITE);
+      const slab = (A, B, w, z, d, hex) => { const dx = B[0] - A[0], dy = B[1] - A[1], l = Math.hypot(dx, dy); k.at(T4((A[0] + B[0]) / 2, F + (A[1] + B[1]) / 2, z).multiply(rz(Math.atan2(dy, dx)))); k.box(0, 0, 0, l, w, d, hex, 0); };
+      for (const p of walls) {
+        const s = Math.sign(p.x), X = v => s * v, z = p.z, mate = walls.filter(q => q !== p && Math.sign(q.x) === s).reduce((u, q) => Math.abs(q.z - z) < Math.abs(u.z - z) ? q : u, { z: 99 }), n = Math.sign(z - mate.z), a = .80, c = 1.40;
+        for (const [A, B, w] of [[[a, 0], [a, 1.30], .085], [[a, 1.27], [a + .10, 1.70], .085], [[c - .02, 0], [c - .02, 1.70], .075], [[a - .04, .05], [c, .05], .12], [[a + .07, 1.70], [c, 1.70], .10], [[a, 1.20], [c, 1.20], .10], [[a, .62], [c, .62], .07], [[a + .03, .10], [c - .05, .60], .075], [[c - .04, .66], [a + .28, 1.18], .075], [[a + .28, 1.18], [a + .02, .66], .065]]) slab([X(A[0]), A[1]], [X(B[0]), B[1]], w, z, .048, WHITE);
+        slab([X(a + .08), 1.45], [X(c), 1.45], .44, z, .040, WHITE); slab([X(a + .15), 1.455], [X(c - .06), 1.455], .30, z + n * .022, .010, 0x17191d);
+        k.at(T4(X((a + c) / 2 + .045), F + 1.455, z + n * .0285).multiply(ry(n > 0 ? 0 : PI))); k.box(0, 0, 0, .355, .262, .003, 0x24449a, 0); if (fine) for (let i = 0; i < 6; i++) { k.box(0, .098 - i * .037, .0022, .33, i ? .013 : .022, .001, i ? 0x6f8fd8 : 0x7c3f8e, 0); }
+      }
+      // 車門旁的擋板：不鏽鋼圓管彎成門形，下半是灰色面板
+      const curve = (x0, x1, y0, y1, r) => { const L = [[x0, y0]]; for (const [cx, cy, q] of [[x0 + r, y1 - r, 1], [x1 - r, y1 - r, 0]]) for (let i = 0; i <= 5; i++) { const t = q ? PI - i / 5 * PI / 2 : PI / 2 - i / 5 * PI / 2; L.push([cx + r * Math.cos(t), cy + r * Math.sin(t)]); } return [...L, [x1, y0]]; };
+      for (const s of [-1, 1]) for (const [z, e] of [[-1.47, 1], [-18.27, -1]]) {
+        if (walls.some(p => Math.sign(p.x) === s && Math.abs(p.z - z) < .6)) continue;
+        k.at(T4(s * 1.02, F, z)); const L = curve(-.38, .38, .02, 1.12, .13), n = fine ? 9 : 6; k.tube(L, .0185, n, CHROME, 1); k.i.length -= n * 6; /* 管子不繞回起點 */ k.box(0, .52, 0, .68, .78, .014, 0xa9acab, 0); for (const u of [-.2, .2]) k.box(u, 1.03, 0, .05, .16, .034, 0xc9cbc9, 0);
+      }
+      // 走道中央的立柱，中段分成三股
+      for (const z of [-1.78, -18.0]) { k.at(T4(0, F, z)); const top = room.lamp ? room.lamp[2] - F + .03 : 2.22; k.lathe(0, 0, 0, [[.05, 0], [.05, .012], [.019, .03], [.019, .82]], seg, CHROME, 1); k.lathe(0, 0, 0, [[.019, 1.72], [.019, top - .02], [.05, top - .008], [.05, top]], seg, CHROME, 1); for (let i = 0; i < 3; i++) { const t = i * PI * 2 / 3 + .4, L = []; for (let j = 0; j <= 12; j++) { const v = j / 12, r = .085 * Math.pow(Math.sin(v * PI), .6); L.push([r * Math.cos(t), .80 + v * .94, r * Math.sin(t)]); } k.pipe(L, .015, fine ? 8 : 5, CHROME, 1); } }
+      // 牆面米白、窗框同色；窗上緣一條鋁飾條；地板是素面淺灰
+      k.at(null); b.tint(b.pick(0xa4acac, p => near(p.h, .93, .02)), 0xe2dfd4); b.tint(b.pick(0xb7bec2), 0xcfccc2); b.tint(b.pick(0xbec4c5), 0xdedbd0);
+      for (const s of [-1, 1]) k.box(s * 1.408, .345, -9.87, .014, .030, 16.7, 0xa9abaa, 0);
+      const mat = group.children.find(o => o.isMesh && o.material.map && o.geometry.attributes.position.count === 4 && Math.abs(o.geometry.attributes.position.array[1] - F) < .02); if (mat) { mat.visible = false; rig.undo.push(() => { mat.visible = true; }); }
+      b.tint(b.pick(0x9c9d9c, p => p.d > 20), 0xc9c7bf, 6);
+      // 頂板：兩道黑色出風槽、一組一組的回風格柵、一段一段的燈罩
+      const roof = b.pick(0xfff8e9, p => p.w > 2.9); b.tint(roof, 0xe0ddd3); const y = roof[0] ? roof[0].lo[1] - .004 : 2.2;
+      for (const s of [-1, 1]) { for (const u of [.50, .575]) k.box(s * u, y, -9.46, .030, .006, 21.9, 0x25272a, 0); k.box(s * .5375, y - .004, -9.46, .024, .012, 21.9, 0xb9b8b0, 0); k.box(s * .625, y - .005, -9.46, .05, .012, 21.9, 0xc4c2b8, 0); }
+      for (let z = -3.1; z > -18; z -= 3.6) { k.box(0, y, z, .74, .012, .92, 0xbdbbb2, 0); k.box(0, y - .003, z, .66, .012, .84, 0x24262a, 0); for (let i = 0; i < (fine ? 15 : 7); i++) { const g = fine ? 15 : 7; k.box(0, y - .008, z - .40 + (i + .5) * .8 / g, .65, .008, .30 / g, 0xb4b3ab, 0); } k.box(0, y - .010, z, .018, .010, .84, 0xbdbbb2, 0); }
+      if (room.lamp) for (let z = -.2; z > -20; z -= 1.56) for (const s of [-1, 1]) k.box(s * (room.lamp[0] + room.lamp[1]) / 2, room.lamp[2] - .004, z, room.lamp[1] - room.lamp[0] + .02, .012, .035, 0xcfccc2, 0);
+      routes(group);
+    },
     temu2000({ b, k, m, room }) {
       const L = seats(b, 0x767c7c, size(.39, .298, .052, .012), .399, -.129, -.117), grips = b.pick(0x363e4c, p => near(p.h, .197, .012));
       b.hide(grips); b.hide(b.pick([0x858d8f, 0x373e42, 0x414748, 0x969fa3], p => p.y > .9 && p.y < 1.1)); b.hide(b.pick([0x2d363a, 0x707272], p => p.y < .3 && p.w > .29 && p.w < .33)); b.hide(b.pick(0x9aacb2, size(.023, .215, .042, .008)));
@@ -378,6 +469,7 @@
       });
     }
   };
+  // 新自強：車內模型借用普悠瑪的車廂（同樣 13 排、每排 4 位），椅子整組換掉，牆面、地板、燈與隔間門照實車改。
   CARS.emu800 = ({ b, k, room }) => {
     screen(b, k); plates(b);
     b.tint(b.pick(0x2c5083, p => p.type === 16), 0x1f3158, 22); b.tint(b.pick(0x836092, p => p.type === 16), 0x86224c, 22);
@@ -469,7 +561,7 @@
     新竹: "Hsinchu", 北新竹: "North Hsinchu", 千甲: "Qianjia", 新莊: "Xinzhuang", 竹中: "Zhuzhong", 上員: "Shangyuan", 榮華: "Ronghua", 竹東: "Zhudong", 橫山: "Hengshan", 九讚頭: "Jiuzantou", 合興: "Hexing", 富貴: "Fugui", 內灣: "Neiwan" };
   CARS.dr1000 = ({ m, trip }) => {
     // 直通車會跨線：在支線上寫那條支線，開到幹線時寫這班車原本的支線。
-    const here = trip?.id?.slice(0, -2), key = here in BRANCH ? here : window.trip23?.group, en = BRANCH[key], line = en && route(key); if (!line) return;
+    const here = trip?.id?.slice(0, -2), key = here in BRANCH ? here : window.trip23?.line, en = BRANCH[key], line = en && route(key); if (!line) return;
     const names = line.stations.map(s => s.name); if (key === "tra-neiwan" && names[0] === "北新竹") names.unshift("新竹");
     const n = names.length, x0 = 130, gap = (1728 - x0 * 2) / (n - 1), sub = names.map(s => (LATIN[s] || "").split(" "));
     strip(m, g => {
@@ -637,7 +729,8 @@
   }
 
   // ───────────────────────── 掛上與拆下 ─────────────────────────
-  const id = () => window.ride?.state?.fleet39?.id;
+  // 台鐵的對號車由班次決定車款（trip23.stock），客室另外照 coach.mjs 做；藍皮普快跟莒光號共用底子，內裝各自不同。
+  const stock = () => window.trip23?.stock, id = () => stock()?.salon || window.ride?.state?.fleet39?.id;
   function measure(b, group) {
     const F = [...b.runs.keys()].flatMap(h => b.pick(h, p => p.type === 6 && p.w * p.d > .2)), room = { floor: 0, z: [99, -99], half: 0, lamp: null, chips: null, top: null };
     for (const p of F) { room.z[0] = Math.min(room.z[0], p.lo[2]); room.z[1] = Math.max(room.z[1], p.hi[2]); room.half = Math.max(room.half, Math.abs(p.lo[0]), Math.abs(p.hi[0])); }
@@ -655,7 +748,7 @@
   const hangs = o => { const b = new T.Box3().setFromBufferAttribute(o.geometry.attributes.position); return b.max.y < .1 && b.min.y > -.7 && b.max.x - b.min.x < .3 && b.max.z - b.min.z > 2; };
   function mount(cab, home) {
     // 三鶯線的內裝是另一種較簡單的材質，沒有共用的標示貼圖。
-    const plain = id() === "sanying", mine = o => plain ? o.material?.isMeshPhongMaterial && !o.geometry.attributes.blWeight : o.material?.signage135;
+    const { coach } = stock() || {}, spec = coach?.CARS[id()], plain = spec || id() === "sanying" || id() === "tymc-express", mine = o => plain ? o.material?.isMeshPhongMaterial && !o.geometry.attributes.blWeight : o.material?.signage135;
     let main = null; home.traverse(o => { if (o.isMesh && mine(o) && o.geometry.attributes.uv && o.geometry.attributes.color && o.geometry.index && (!main || o.geometry.attributes.position.count > main.geometry.attributes.position.count)) main = o; });
     if (!main) return null;
     const t0 = performance.now(), m = main.material, group = main.parent; rig = { cab, main, m, undo: [], id: id() };
@@ -669,13 +762,14 @@
       else if (g !== group && o.geometry.attributes.color) doors.push(o);
     }
     const car = { b, k, m, room, cab, straps, doors, book, group, main, trip: window.core90?.trip };
-    bags(b); cornice(b, group); CARS[rig.id]?.(car);
+    if (spec) { rig.seating = coach.build({ T, ...car, spec, tier, undo: rig.undo, seed: coach.seedOf(window.trip23?.feed?.run()?.train ?? '') }); if (room.glow) room.top = [9, 0]; }
+    else { bags(b); cornice(b, group); CARS[rig.id]?.(car); }
     // 扶手桿頂到燈罩的地方補上底座。
     if (room.lamp) for (const p of b.pick(0x9aacb2, p => p.h > .9 && p.w < .05 && p.d < .05 && Math.abs(p.hi[1] - room.lamp[2]) < .07 && Math.abs(p.x) > room.lamp[0] - .03 && Math.abs(p.x) < room.lamp[1] + .03)) k.lathe(p.x, room.lamp[2] - .016, p.z, [[.017, -.03], [.030, -.012], [.036, 0], [.036, .014]], seg, 0xa9b6ba, 1);
     const v = rig.v = dress(m); main.material = v; rig.undo.push(() => { main.material = m; spare?.dispose(); spare = v; });
     const V = (x, y, z, w) => new T.Vector4(x, y, z, w), A = room.lamp || [0, 0, 2, 0], C = room.chips, H = room.top;
     U.in6A.value = V(...A); U.in6B.value = V(C && tier !== "light" ? C[0] : 0, C ? C[1] : .03, room.half, H ? H[0] : 9);
-    U.in6C.value = new T.Color(C ? C[2] : 0); U.in6D.value = new T.Color(H ? H[1] : C ? C[3] : 0); U.in6O.value = room.floor;
+    U.in6C.value = new T.Color(C ? C[2] : 0); U.in6D.value = room.glow ? new T.Color(room.glow, 0, 0) : new T.Color(H ? H[1] : C ? C[3] : 0); U.in6O.value = room.floor;
     if (OPEN[rig.id]) through(car, OPEN[rig.id]);
     for (const q of books) q.send();
     if (k.i.length) { const o = k.mesh(v); o.position.copy(main.position); o.updateMatrix(); group.add(o); o.updateMatrixWorld(true); rig.undo.push(() => { group.remove(o); o.geometry.dispose(); }); }
@@ -704,6 +798,7 @@
   // 車內場景裡依序有三組：駕駛室、空的一組、車廂；切換視角就是換哪一組顯示。看車廂那組有沒有顯示，切進來的第一格就掛好，不會先閃一下原來的樣子。
   function frame(sc, target) {
     if (rig && (rig.cab.sc !== sc || !rig.main.parent || rig.id !== id())) { leave(); frame.seen = ""; }
+    const name = stock()?.coach?.CARS[id()]?.name, unit = window.core90?.trip?.fleet39; if (name && unit) unit.name = name; // 左上角的車款說明
     const home = sc.children.filter(o => o.isGroup)[2]; if (!home?.visible) return;
     const seen = sc.children.length + "|" + home.children.length; if (!rig && seen !== frame.seen) { frame.seen = seen; mount(window.mm2gl.cab, home); }
     if (!rig) return; skin(target); if (rig.train) sway(rig.train); lamps(sc);

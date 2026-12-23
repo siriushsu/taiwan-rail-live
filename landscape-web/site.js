@@ -765,17 +765,16 @@ export function attach(map, { opening, tilesBase, hour, date, sunlightOn = () =>
     const cut = perTree && api.forest;
     const vertex = sh(gl.VERTEX_SHADER, leaves
       ? `#version 300 es
-in vec3 p; in mat4 im; in vec2 uv; in float flex; out highp vec2 vUv;
+in vec3 p, bud; in mat4 im; in vec2 uv; in float flex, grow; out highp vec2 vUv;
 uniform mat4 m; uniform float seconds;
 ${api.forest.bend}
-void main(){ vUv=uv; gl_Position=m*im*vec4(branchPosition(p,im,flex,seconds),1.); }`
+void main(){ vUv=uv; gl_Position=m*im*vec4(branchPosition(p,bud,grow,im,flex,seconds),1.); }`
       : perTree
       ? `#version 300 es
 in vec3 p; in mat4 im; uniform mat4 m;
-${cut ? 'uniform vec4 nearCut;' : ''}
+${cut ? 'uniform vec4 nearCut;\n' + cut.far : ''}
 void main(){
-  ${cut ? 'if(nearCut.w>0. && distance(nearCut.xyz,im[3].xyz)<nearCut.w){gl_Position=vec4(2.,2.,2.,1.);return;}' : ''}
-  gl_Position=m*im*vec4(p,1.);
+  gl_Position=m*im*vec4(${cut ? 'nearCut.w>0.?t2Far(p,im[3].xyz,nearCut.xyz,nearCut.w):' : ''}p,1.);
 }`
       : '#version 300 es\nin vec3 p;uniform mat4 m;void main(){gl_Position=m*vec4(p,1.0);}');
     const fragment = sh(gl.FRAGMENT_SHADER, `#version 300 es
@@ -790,7 +789,7 @@ void main(){
     gl.deleteShader(vertex); gl.deleteShader(fragment);
     gl.bindAttribLocation(prog, 0, 'p');
     if (perTree) gl.bindAttribLocation(prog, 1, 'im');
-    if (leaves) { gl.bindAttribLocation(prog, 5, 'uv'); gl.bindAttribLocation(prog, 6, 'flex'); }
+    if (leaves) { gl.bindAttribLocation(prog, 5, 'uv'); gl.bindAttribLocation(prog, 6, 'flex'); gl.bindAttribLocation(prog, 7, 'bud'); gl.bindAttribLocation(prog, 8, 'grow'); }
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(prog));
     return prog;
@@ -838,6 +837,8 @@ void main(){
       gl.bufferData(gl.ARRAY_BUFFER, g.attributes.uv.array, gl.STATIC_DRAW);
       e.flex = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, e.flex);
       gl.bufferData(gl.ARRAY_BUFFER, g.attributes.leafFlex.array, gl.STATIC_DRAW);
+      e.bud = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, e.bud);
+      gl.bufferData(gl.ARRAY_BUFFER, g.attributes.bud.array, gl.STATIC_DRAW);
     }
     occ.treeGeos.set(g, e); return e;
   }
@@ -854,6 +855,10 @@ void main(){
       if (ge.uv) {
         gl.bindBuffer(gl.ARRAY_BUFFER, ge.uv); gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 2, gl.FLOAT, false, 0, 0);
         gl.bindBuffer(gl.ARRAY_BUFFER, ge.flex); gl.enableVertexAttribArray(6); gl.vertexAttribPointer(6, 1, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, ge.bud); gl.enableVertexAttribArray(7); gl.vertexAttribPointer(7, 3, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, e.grow ||= gl.createBuffer());
+        if (e.ver !== ver) gl.bufferData(gl.ARRAY_BUFFER, m.geometry.attributes.aGrow.array, gl.DYNAMIC_DRAW, 0, m.count);
+        gl.enableVertexAttribArray(8); gl.vertexAttribPointer(8, 1, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(8, 1);
       }
       gl.bindBuffer(gl.ARRAY_BUFFER, e.inst);
       if (e.ver !== ver) {
@@ -875,12 +880,12 @@ void main(){
     return e;
   }
   function releaseTrees(gl, keep) {
-    for (const [m, e] of occ.treeMeshes) if (!keep?.has(m)) { if (gl) { gl.deleteVertexArray(e.vao); gl.deleteBuffer(e.inst); } occ.treeMeshes.delete(m); }
+    for (const [m, e] of occ.treeMeshes) if (!keep?.has(m)) { if (gl) { gl.deleteVertexArray(e.vao); gl.deleteBuffer(e.inst); if (e.grow) gl.deleteBuffer(e.grow); } occ.treeMeshes.delete(m); }
     const geos = new Set(keep ? [...keep].map(m => m.geometry) : []);
     for (const [g, e] of occ.treeGeos) if (!geos.has(g)) {
       if (gl) {
         gl.deleteBuffer(e.vbo); gl.deleteBuffer(e.ibo);
-        if (e.uv) { gl.deleteBuffer(e.uv); gl.deleteBuffer(e.flex); }
+        if (e.uv) { gl.deleteBuffer(e.uv); gl.deleteBuffer(e.flex); gl.deleteBuffer(e.bud); }
       }
       occ.treeGeos.delete(g);
     }

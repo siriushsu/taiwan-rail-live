@@ -34,8 +34,11 @@ const NEAR_NRM = `
     float lf = t2Lf(instanceMatrix[3].xyz + aT2O); vec3 P0 = t2Pos(position, sd, lf); t2Nrm = normalize(cross(t2Pos(position + a1 * .05, sd, lf) - P0, t2Pos(position + a2 * .05, sd, lf) - P0)); if (dot(t2Nrm, n0) < 0.) t2Nrm = -t2Nrm; }`;
 const NEAR_POS = `
   if (aT2 > .5) transformed = (aT2 > 1.5 ? position : t2Pos(position, t2Seed(instanceMatrix[3].xyz), t2Lf(instanceMatrix[3].xyz + aT2O))) + inverse(mat3(instanceMatrix)) * aT2O;`;
+// 換成精細樹的交界不是一刀切：半徑最外面這一段，遠樹往樹冠中心縮進去，精細樹同時從裡面長出來（tree-canopy.mjs 的 out 用同一段）。
+// 列車遮擋（site.js）在另一張畫布重畫這些樹，也用這個函式，輪廓才對得起來。o 樹的位置、c 鏡頭、r 半徑；收光時整棵縮成一點。
+export const T2_FAR = `vec3 t2Far(vec3 p, vec3 o, vec3 c, float r){ float k = distance(o, c) / r; return k > .89 ? mix(vec3(0., .8, 0.), p, smoothstep(.89, .98, k)) : vec3(0.); }`;
 const HIDE = `
-  if (aT2 < .5 && uT2R > 0. && distance((modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.)).xyz, uT2C) < uT2R) transformed = vec3(0.);`;
+  if (aT2 < .5 && uT2R > 0.) transformed = t2Far(transformed, (modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.)).xyz, uT2C, uT2R);`;
 export function t2WrapTree(mat, T, U) {
   if (!T.any) return;
   const ob = mat.onBeforeCompile, k0 = mat.customProgramCacheKey();
@@ -48,6 +51,7 @@ export function t2WrapTree(mat, T, U) {
       sh.uniforms.uT2R = U.r;
       v = need(v, "#include <common>", `#include <common>
 attribute float aT2; attribute vec3 aT2O; uniform vec3 uT2C; uniform float uT2R; varying float vT2K; varying vec3 vT2P; varying float vT2R;
+${T2_FAR}
 ${NEAR_FN(T.a, T.lift)}`, "樹 頂點");
       v = need(v, "#include <defaultnormal_vertex>", `#ifdef USE_INSTANCING
   { vec3 t2Nrm = objectNormal;${NEAR_NRM} objectNormal = t2Nrm; }
@@ -87,7 +91,8 @@ function depthMat(T, U, near) {
     sh.uniforms.uT2C = U.c;
     sh.uniforms.uT2R = U.r;
     let v = need(sh.vertexShader, "#include <common>", `#include <common>
-attribute float aT2; uniform vec3 uT2C; uniform float uT2R;${near ? "\nattribute vec3 aT2O;\n" + NEAR_FN(T.a, T.lift) : ""}`, "陰影 頂點");
+attribute float aT2; uniform vec3 uT2C; uniform float uT2R;
+${T2_FAR}${near ? "\nattribute vec3 aT2O;\n" + NEAR_FN(T.a, T.lift) : ""}`, "陰影 頂點");
     v = need(v, "#include <begin_vertex>", `#include <begin_vertex>
 #ifdef USE_INSTANCING${near ? NEAR_POS : HIDE}
 #endif`, "陰影 位置");

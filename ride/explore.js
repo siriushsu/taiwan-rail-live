@@ -68,6 +68,7 @@
   if ($('ambientStyleBtn')) $('ambientStyleBtn').title=modes();
   let tab, busy=false, toastTimer, tripRows=[], drag=null, rail=null, playing=null;
   let tour=null, selected=null;
+  const ambientLabel=()=>tour?tx('停止放空','Stop auto ride','自動乗車を終了','자동 탑승 중지'):tx('列車放空','Auto ride','自動乗車','자동 탑승');
   const waitingText=()=>tx('等候前車通過','Waiting for the train ahead','先行列車の通過待ち','앞 열차가 지나가기를 기다리는 중');
   let waitingFrame=null;
   function note(text,ms=2600) {
@@ -109,6 +110,9 @@
     box.innerHTML=`<button id="rxShuffle" title="${randomLabel}" aria-label="${randomLabel}">${shuffle}</button>
       <button id="rxOpen" aria-label="${tripLabel}" title="${tripLabel}" aria-haspopup="dialog" aria-controls="rxSheet">${tripIcon}<span>${tripLabel}</span></button>`;
     box.append($('en1Back'));$('en1Ride').append(box);
+    const zen=el('button');zen.id='rxZen';zen.onclick=toggleAmbient;
+    const bound=el('div');bound.id='rxBound';
+    $('en1Ride').append(bound,zen);
     $('rxOpen').onclick=()=>open('trip');
     $('rxShuffle').onclick=()=>change();
   }
@@ -152,7 +156,7 @@
     sheet.querySelector('.rx-summary').hidden=tab!=='trip';
     $('rxTitle').textContent=s?title:`${guideLabel} · ${guide.list.length}`;
     $('rxMessage').textContent='';
-    $('rxAmbient').textContent=tour?tx('停止放空','Stop auto ride','自動乗車を終了','자동 탑승 중지'):tx('列車放空','Auto ride','自動乗車','자동 탑승');
+    $('rxAmbient').textContent=ambientLabel();
     $('rxAmbient').setAttribute('aria-pressed',String(!!tour));
     list.replaceChildren();
     if (tab==='guide') guideList();
@@ -614,7 +618,13 @@
     const before=tour;
     try {
       if (state.ambient&&!tour) setAmbient(false);
+      // 換車要先停住舊車，車窗頁會順手把控制列叫回來。淡出時整組先收，不讓它閃一下。
+      const leaving=old?.ready&&tour&&auto?old.frame.contentDocument.body.classList:null;
+      leaving?.add('rx-leave');
+      const item=leaving&&guide.list.find(x=>x.key===key);
+      if(item)$('rxBound').replaceChildren(el('small','',item.lineName),el('b','',`${stationName(item.from,item.sys)} → ${stationName(item.to,item.sys)}`));
       if(old) await T.exit();
+      leaving?.remove('rx-leave');
       if(before && tour!==before)return;
       setSpeed(1);
       const ticket=key?guide.follow(key):guide.followRandom(old);
@@ -628,14 +638,61 @@
       if (views && !views.select(camera)) views.select('front');
       selected=key?{frame:s.frame,until:ticket.arrSec}:null;
       if(opening)playOpening(s.frame);
-      if(tour) resetTour(s);
+      if(tour) {
+        resetTour(s);
+        s.frame.contentDocument.body.classList.toggle('rx-arrive',auto);
+        zenApply(s);
+      }
     } finally {
       busy=false;
       if(!opening?.frame)stopOpening();
       if(tour && !T.snapshot()?.ready)setAmbient(false);
     }
   }
+  // 車窗頁 3.8 秒沒動作會在 body 加 clear，只收控制列。放空時連路線圖、示意列和右上按鈕一起收，沿線故事的字幕留著。
+  // 自動換上的下一班只先亮出車次與站名（rx-arrive），點風景才叫回全部。
+  const ZEN=`:is(#mm1,#mm1open,#info50){transition:opacity .4s,visibility .4s}
+    body.rx-tour:is(.clear,.rx-arrive) :is(#mm1,#mm1open,#info50),body.rx-tour.rx-arrive :is(footer,#views19,#tools){opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+    body.rx-leave :is(#rideTop50,#mm1,#mm1open,footer,#views19){opacity:0!important;visibility:hidden!important;transition:none!important}
+    body.rx-tour.clear,body.rx-tour.clear *{cursor:none!important}`;
+  let zenDoc=null;
+  const zenWatch=new MutationObserver(zenSync);
+  function zenSync(){
+    const c=zenDoc?.body.classList;
+    // classList 沒改到東西也會觸發監看，先確認有才移，不然會繞成無窮迴圈。
+    if(c?.contains('clear')&&c.contains('rx-arrive'))c.remove('rx-arrive');
+    document.body.classList.toggle('rx-clear',!!c?.contains('clear'));
+    document.body.classList.toggle('rx-arrive',!!c?.contains('rx-arrive'));
+  }
+  function zenApply(s){
+    const d=s.frame.contentDocument, zen=$('rxZen');
+    if(zenDoc!==d){
+      zenWatch.disconnect();zenDoc=d;
+      if(!d.getElementById('rxZenCss')){
+        const css=d.createElement('style');css.id='rxZenCss';css.textContent=ZEN;d.head.append(css);
+        d.addEventListener('pointerdown',()=>d.body.classList.remove('rx-arrive'),true);
+      }
+      zenWatch.observe(d.body,{attributes:true,attributeFilter:['class']});
+      zenSync();
+    }
+    if(d.body.classList.contains('rx-tour')!==!!tour)d.body.classList.toggle('rx-tour',!!tour);
+    if(!zen)return;
+    const label=ambientLabel(), bar=d.getElementById('controls')?.getBoundingClientRect();
+    if(zen.textContent!==label)zen.textContent=label;
+    zen.setAttribute('aria-pressed',String(!!tour));
+    if(!bar?.height)return;
+    // 控制列左邊有空位就排同一列，手機沒有空位才放到它上面。
+    const w=zen.offsetWidth, side=bar.left>=w+20;
+    zen.style.left=side?Math.round(bar.left-w-8)+'px':'';
+    zen.style.bottom=Math.round(s.frame.clientHeight-(side?(bar.top+bar.bottom+zen.offsetHeight)/2:bar.top-8))+'px';
+  }
+  function stopTour(){
+    tour=null;
+    document.body.classList.remove('rx-tour');
+    zenDoc?.body?.classList.remove('rx-tour','rx-arrive');
+  }
   function resetTour(s){
+    document.body.classList.add('rx-tour');
     tour.elapsed=0;tour.last=performance.now();
     tour.until=selected?.frame===s.frame && selected.until>s.sec ? selected.until:null;
   }
@@ -660,16 +717,21 @@
       else if(!s.playing)T.play(true);
     } else nextRide();
   }
-  $('rxAmbient').onclick=()=>{
+  function toggleAmbient(){
     if(loadRiding())return note(forbid);
     sheet.close();
     if(tour){setAmbient(false);return;}
     setAmbientStyle('train');
     if(!state.ambient)setAmbient(true);
-  };
+  }
+  $('rxAmbient').onclick=toggleAmbient;
   // 讓車內的快捷鍵和按鈕都經過同一條時間軸，不讓車包單獨走時。
   function shortcuts(e) {
     const s=T.snapshot();
+    if(tour&&s?.ready&&e.key==='Tab'){
+      const w=s.frame.contentWindow;
+      w.document.body.dispatchEvent(new w.PointerEvent('pointerdown',{bubbles:true}));
+    }
     if(!s?.ready||sheet.open||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||
       e.target.closest?.('input,select,textarea,button,[contenteditable]')||
       s.frame.contentDocument.querySelector('dialog[open]')||!$('musicPlModal').hidden)return;
@@ -703,7 +765,7 @@
   }
   function update(s){
     if (!s?.ready || document.hidden)return;
-    themeControls(s.frame.contentDocument);timeline(s);showIntro(s);
+    themeControls(s.frame.contentDocument);timeline(s);showIntro(s);zenApply(s);
     if (s.waiting && waitingFrame!==s.frame && !sheet.open) {
       waitingFrame=s.frame;
       note(waitingText(),4200);
@@ -723,7 +785,7 @@
     tour.elapsed+=dt;
     if (s.sec>=s.end || (tour.until!=null?s.sec>=tour.until:tour.elapsed>90)) nextRide();
   }
-  window.RideExplore={open,langChanged,speaking:()=>!!opening,startAmbient,stopAmbient:()=>{tour=null;},trainLabel:()=>tx('視角：列車','View: Train','視点：列車','시점: 열차')};
+  window.RideExplore={open,langChanged,speaking:()=>!!opening,startAmbient,stopAmbient:stopTour,trainLabel:()=>tx('視角：列車','View: Train','視点：列車','시점: 열차')};
   window.addEventListener('ridetransportchange',()=>{
     window.RideStories?.apply(T.snapshot());
     refresh();

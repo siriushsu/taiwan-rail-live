@@ -3,6 +3,7 @@ import {createFeed,steer} from './feed.mjs'
 import {around,dress,lay} from './joint.mjs'
 import {createConvoy} from '../fleet/convoy.mjs'
 import {bore} from '../fleet/lanes.mjs'
+import {stockOf} from './stock.mjs'
 
 const raf=()=>new Promise(resolve=>requestAnimationFrame(resolve))
 async function local(path,prefix){
@@ -388,7 +389,17 @@ export async function install(q,plan){
    road=steer(model,await Promise.all(model.parts.map(p=>pathOf(p.line))),window.rideRoutes.joints)
    road.follow(feed.run())
   }
+  // 車包照 group 挑車款，先換成這班車的；鄰車要的是原本的路線，另外留著。
+  const line=model.group,stock=feed&&stockOf(feed.run(),line)
+  // 乘客座位表照畫面上這節車廂的車款，不是照路線的代表車。
+  // 有另做客室的那幾款，底子坐的是固定假人，不會跟乘客模組說「這節車可以上人」；給座位表時一起說。
+  globalThis.passengerCar78=stock?.salon?()=>{RailCrowd135.seats135([]);return stock.coach.table(stock.salon)}:trip=>trip.fleet39?.id?{id:trip.fleet39.id}:undefined
+  if(stock){
+   model.group=stock.home;q.set('unit',stock.unit)
+   history.replaceState(null,'',location.pathname+'?'+q)
+  }
   const api=runtime(model,q,done,fail,feed,road,pathOf)
+  Object.assign(api,{line,stock})
   Object.defineProperties(portal,Object.getOwnPropertyDescriptors(api))
   return portal
  }catch(e){fail(e);throw e}

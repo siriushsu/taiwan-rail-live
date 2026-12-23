@@ -7,6 +7,22 @@
  background:var(--paper);color:var(--navy);font:700 calc(14px * var(--ui))/1.25 var(--font);
  border:1.5px solid var(--line);border-radius:var(--r-l);box-shadow:var(--shadow-1)
 }
+/* 放空鈕貼著車窗頁的控制列，跟控制列一起收；位置由 explore.js 量。 */
+#rxZen {appearance:none;cursor:pointer;position:absolute;z-index:3;left:max(8px,var(--sa-l,0px));bottom:120px;min-height:44px;padding:0 14px;white-space:nowrap;
+ background:var(--paper);color:var(--navy);font:700 calc(14px * var(--ui))/1.25 var(--font);border:1.5px solid var(--line);border-radius:var(--r-l);box-shadow:var(--shadow-1);
+ transition:opacity .3s,visibility .3s}
+#rxZen[aria-pressed=true] {color:var(--red);border-color:currentColor}
+#rxZen:focus-visible {outline:2px solid currentColor;outline-offset:-4px}
+@media (hover:hover) {#rxZen:hover {background:var(--bg-stage)}}
+#en1Ride:not(.show) #rxZen,body.rx-clear #rxZen,body.rx-arrive #rxZen,body.rx-tour:is(.rx-clear,.rx-arrive) #en1Ride #rxTools {opacity:0;visibility:hidden;pointer-events:none}
+/* 放空換車：整段蓋著底色淡出淡入，不露出地圖。等的時候寫著下一班去哪，載太久才亮出可以取消的那顆膠囊。 */
+body.rx-tour #en1Ride {visibility:visible!important;transform:none!important}
+body.rx-tour #en1Ride .shade {opacity:1}
+body.rx-tour #en1Ride.on:not(.show) #en1Pill {transition-delay:8s}
+#rxBound {position:absolute;z-index:1;left:50%;top:50%;transform:translate(-50%,-50%);width:max-content;max-width:86vw;text-align:center;color:#fffdf6;font:800 calc(20px * var(--ui))/1.5 var(--font);pointer-events:none;opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s}
+#rxBound small {display:block;font-size:calc(13px * var(--ui));font-weight:700;letter-spacing:.12em;opacity:.72}
+#rxBound b {font-weight:800}
+body.rx-tour #en1Ride:not(.show) #rxBound {opacity:1;visibility:visible}
 #rxTools #rxOpen {background:var(--navy);color:var(--on-navy);border-color:var(--navy);box-shadow:var(--shadow-navy)}
 #rxTools #rxShuffle {padding:0;width:44px}
 #rxTools svg, #rxSheet svg {display:block;flex:none;width:17px;height:17px}

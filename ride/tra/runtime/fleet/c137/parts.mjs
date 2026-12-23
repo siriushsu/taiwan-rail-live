@@ -285,7 +285,7 @@ function sidewall(g, c, fine, low) {
 const chromeTone = "#d7dede";
 function trucks(g, c, fine, low) {
   const r = c.wheel / 2, ax = c.axle / 2, wh = c.rail / 2 + 0.037;
-  for (const f of sides) {
+  for (const f of c.bare ? [] : sides) {
     const z = f * c.truck / 2;
     if (!fine) {
       g.box(0, 0.695, z, wh * 2 - 0.14, 0.318, 2.98, coal, 0, "y");

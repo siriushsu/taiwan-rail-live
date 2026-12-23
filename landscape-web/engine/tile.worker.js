@@ -28,6 +28,7 @@ import { tw2Building, templeRoofHex, tw2Parts } from "./shared/tw2-temple.mjs";
 import { roofPlan, shedPlan, shedHex, makeFits } from "./shared/tw2-roof.mjs";
 import { inClear } from "./shared/tw2-bridge.mjs";
 import { normalizeBuildings } from "./shared/buildings-slim.mjs";
+import { separateCoplanarWalls } from "../coplanar-walls.mjs";
 const cache = /* @__PURE__ */ new Map(), KEEP = 24;
 let shopIndex;
 const shopIndexOf = (url, v) => shopIndex ??= jget(url.replace(/[^/]+\/$/, "") + "shopfronts-index.json", v).then((r) => r.ok ? r.json() : null).then((j) => j?.tiles ? new Set(j.tiles) : null).catch(() => null);
@@ -61,6 +62,7 @@ async function tileData(url, ph = null, vf = {}, rn = 0, retainForNear = true) {
   if (ph) ph.fetch = (ph.fetch || 0) + performance.now() - f0;
   normalizeBuildings(bj);
   const fp0 = shopFp(bj);
+  separateCoplanarWalls(bj);
   if (TW2.temple || TW2.church || TW2.otank || TW2.bclass || TW2.gov || TW2.sport || TW2.campus) {
     const gk = (v) => {
       if (!v) return null;

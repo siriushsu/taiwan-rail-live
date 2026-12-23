@@ -270,7 +270,13 @@ const widths = [360, 375, 414, 768];
 // 12/23：列車視角車廂裡的路線圖 ridelinemap1223。
 // 12/23：地下浮出地面的軌道缺口 portalgap1223。
 // 12/23：開場第一下按鍵先放音樂 openmusic1223。
-const expectedHistoryCount = 788;
+// 12/23：新自強車外視角 rideoutside1223、台鐵車內照車款 ridecabin1223、乘客睡覺與便當 ridemeal1223。
+// 12/23：地景地圖的樹換樣子時慢慢長出來 treegrow1223。
+// 12/23：列車視角的放空 ridezen1223。
+// 12/23：列車視角起霧時遠山與樹不再一片白 ridefog1223。
+// 12/23：地景地圖重疊外牆的窗戶閃爍 wallflicker1223。
+// 12/23：電腦首頁開場影片重錄成十四段 openfilms1223。
+const expectedHistoryCount = 796;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

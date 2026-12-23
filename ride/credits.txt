@@ -34,6 +34,11 @@ Rail Island edited, rearranged and compressed the Kaohsiung MRT recording and re
 CMU Graphics Lab Motion Capture Database · https://mocap.cs.cmu.edu/
 The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 
+乘客與車外視角駕駛的動作、骨架和手取自 Microsoft Rocketbox，經簡化、重新取樣與調整；身體、臉和衣服不是。
+Motion, skeleton and hands of the passengers and the driver adapted from Microsoft Rocketbox Avatar Library · Copyright (c) 2020 Microsoft · MIT
+Their bodies, faces and clothing do not come from that library.
+https://github.com/microsoft/Microsoft-Rocketbox
+
 路線與地景 / Route and landscape data
 
 交通部運輸資料流通服務平臺（TDX） · https://tdx.transportdata.tw/term
