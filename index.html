@@ -6340,6 +6340,7 @@ const takeEarlyMore = (() => {
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
+        <li data-cl-of="ridesilent1223"><span class="d">12/23</span><span>iPhone App 的列車視角，手機開靜音時也聽得到車聲。</span></li>
         <li data-cl-of="ridesound1223"><span class="d">12/23</span><span>台鐵的列車視角改放在臺南實地錄的車聲，出發、行駛、進站和會車各有不同的聲音。車尾視角拿掉儀表，直接看後方的軌道。</span></li>
         <li data-cl-of="incident1222"><span class="d">12/23</span><span>新增「回報事故」：從「更多」回報列車事故、旅客衝突等狀況，會依你的位置先填好車次或車站，標在地圖上並寫明是旅客回報。收到後會自動查官方公告與新聞。</span></li>
         <li data-cl-of="rideship1222"><span class="d">12/23</span><span>新增「列車視角」：點一班車，再按「列車視角」，就能坐上那班車看沿線風景，位置和地圖上相同。按「回地圖」會繼續跟著同一班車。</span></li>
@@ -6347,7 +6348,6 @@ const takeEarlyMore = (() => {
         <li data-cl-of="rideinside1222"><span class="d">12/23</span><span>列車視角的車內和月台，照實車、實站的樣子重做。乘客人數會隨車型和時段變化，月台上也有候車的人。</span></li>
         <li data-cl-of="rideglass1222"><span class="d">12/23</span><span>列車視角的雨水改成一顆一顆落在玻璃上，會被雨刷刷掉，也會跟著車速往後流。各款列車的雨刷也照實車重做。</span></li>
         <li data-cl-of="ridequality1222"><span class="d">12/23</span><span>列車視角會依裝置速度自動調整畫質。想自己選，可以打開「行程」的「跟車設定」，有精細、標準、順暢和輕量四種。</span></li>
-        <li data-cl-of="tratracks1222"><span class="d">12/23</span><span>台鐵列車的進站股道、待避和單線交會更接近實際情況，兩班車疊在一起的情形變少。</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
@@ -6381,6 +6381,7 @@ const takeEarlyMore = (() => {
         <li data-cl="weatherapp1023"><span class="d">10/23</span><span>修正 App 颱風資訊整份重複顯示，改為各系統公告；補上新北環狀線、三鶯線 10/23 約 15 分鐘班距，淡海與安坑仍待確認</span></li>
         <li data-cl="weather1022"><span class="d">10/22</span><span>新增颱風期間全台鐵道營運提醒與官方來源，明確標示停駛、調整班距及待確認資訊；地圖有車不代表實際開行；開啟颱風公告時跟車卡暫時隱藏</span></li>
         <li class="grp">路網與車站</li>
+        <li data-cl="ridesilent1223"><span class="d">12/23</span><span>iPhone App 的列車視角，手機開靜音時也聽得到車聲。</span></li>
         <li data-cl="ridesound1223"><span class="d">12/23</span><span>台鐵的列車視角改放在臺南實地錄的車聲，出發、行駛、進站和會車各有不同的聲音。車尾視角拿掉儀表，直接看後方的軌道。</span></li>
         <li data-cl="incident1222"><span class="d">12/23</span><span>新增「回報事故」：從「更多」回報列車事故、旅客衝突等狀況，會依你的位置先填好車次或車站，標在地圖上並寫明是旅客回報。收到後會自動查官方公告與新聞。</span></li>
         <li data-cl="rideship1222"><span class="d">12/23</span><span>新增「列車視角」：點一班車，再按「列車視角」，就能坐上那班車看沿線風景，位置和地圖上相同。按「回地圖」會繼續跟著同一班車。</span></li>
@@ -8228,8 +8229,8 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1221zb：全島列車視角與台鐵近期回報、進站和分股校正。
 // v1222a：列車視角依裝置速度分四級畫質，橫拿手機也能搭支線列車與阿里山林鐵。
 // v1222b：車內、月台與乘客重做，對向與鄰近列車改用地圖上的位置；隱私權政策補 AR 相機說明。
-// v1223d：台鐵列車視角改放自錄車聲，車尾視角不畫駕駛台。
-const BUILD = 'v1223d';
+// v1223e：iPhone App 的列車視角在靜音時也放車聲。
+const BUILD = 'v1223e';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好

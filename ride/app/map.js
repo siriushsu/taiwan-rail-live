@@ -46,6 +46,9 @@ window.RailRide = (() => {
     if (Base) window[name] = class extends Base { constructor(...a) { super(...a); contexts.push(this); } };
   }
 
+  // iPhone 的網頁聲音預設照靜音鍵。車聲要跟 App 的跟車聲、配樂一樣，切到靜音也放
+  if (window.webkit?.messageHandlers?.railRide && navigator.audioSession) navigator.audioSession.type = 'playback';
+
   function post(message) {
     const ios = window.webkit?.messageHandlers?.railRide;
     if (ios) ios.postMessage(message); else window.RailRideHost?.post(JSON.stringify(message));
