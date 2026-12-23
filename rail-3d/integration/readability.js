@@ -2,6 +2,9 @@
 // 收到 3px 對齊 GL 線圖層的 line-width（data/track_style_layers.json），切換地形時線寬不跳。
 export const routeWidth=zoom=>zoom>=14?Math.min(6.5,4.5+(zoom-14)*.4):Math.max(3,4.5-(14-zoom)*1.5);
 
+// 剛換成立體股道的那幾級，路線加粗、地下段加亮，接得上遠景的實色線；拉近後回到細股道。
+export const midLift=zoom=>Math.max(0,Math.min(1,(16.6-zoom)/1.4));
+
 export function readableScale(model,p,angle,ratio,zoom,project,mode,systemId){
   // 台鐵相鄰月台的股距容不下兩倍寬的車身，與原生版一致保留實際車寬。
   if(systemId==='tra_sched'||mode==='scale'||zoom>=19)return 1;

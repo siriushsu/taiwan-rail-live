@@ -277,6 +277,8 @@
     resetManualHeading(){manualTarget=null;},
     keepBearing(){return !!renderer?.transitioning||(!state.followHeadingUp&&enabled&&M?.raw?.getZoom()>=14&&(sameTarget(manualTarget,currentTarget())||state.ambient&&state.ambientStyle==='follow'));},
     hasModel(target){const id=idFor(target);return enabled&&id&&!!M.raw.getLayer('live-vehicles-3d')&&renderer?.hasModel(id);},
+    // 已換成 3D 的車：對應的班次、Core／官方名冊那一筆，與每節車頂的螢幕位置（index.html 的 drawModelTags）。
+    modelled(){if(!enabled||!M.raw.getLayer('live-vehicles-3d'))return [];return (renderer?.roofs()||[]).map(m=>({...m,target:targets.get(m.id),item:motionItems.get(m.id)})).filter(m=>m.target);},
     hits(point,freq){if(!enabled||!M.raw.getLayer('live-vehicles-3d'))return [];return renderer?.hitTest(point).map(hit=>({...targets.get(hit.id),dist:hit.dist,boxed:true})).filter(hit=>!!hit.ln===freq)||[];},
     profileKeys(){return renderer?.profileKeys()||[];},syncLayerOrder(){renderer?.syncLayerOrder();},setMode:(value,persist)=>setOption('enabled',value?'on':'off',persist),setGroundMode:value=>setOption('ground',value),setFormationMode:value=>setOption('formation',value),setTrainSize:value=>setOption('size',value),setModelMode:value=>setOption('models',value),setAmbientCamera:value=>setOption('camera',value),setInspection:value=>setOption('inspection',value?'on':'off'),syncAppearance,
     shareParams(url){if(state.basemap==='landscape'){url.searchParams.set('map','landscape');url.searchParams.set('ground',effectiveGround());}if(!enabled)url.searchParams.set('scene','2d');if(effectiveGround()==='terrain')url.searchParams.set('ground','terrain');if(formationMode==='three')url.searchParams.set('formation','three');return url;}};

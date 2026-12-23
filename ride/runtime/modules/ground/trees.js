@@ -11,6 +11,7 @@
     patched: 0,
     line: q.get("line"),
     trees: 0,
+    cleared: 0,
     near: 0,
     middle: 0,
     far: 0,
@@ -168,8 +169,69 @@
   // 第一塊地的房屋避讓會交出 Grove。只掛在此路線的類別上，
   // 因此其他區塊、沿軌加植與出隧道後重建的樹也共用同一套方法。
   const installed = new WeakSet();
-  function attach(grove) {
+  const tiles = new WeakMap();
+  let origin = null;
+  // 樹不長進道路與橋面：地塊附來的道路登記成 16 m 索引，每棵樹種下前先量到路緣的距離。
+  // 樹幹在路上就不種，樹冠超過路緣就收窄；橋下的樹壓到梁底以下。
+  const roads = new Map(), known = new Set();
+  // 連續坐很多站時，最早那幾格的登記不留著。
+  function forget(id) {
+    known.delete(id);
+    for (const [key, list] of roads) {
+      const rest = list.filter((part) => part[7] !== id);
+      if (!rest.length) roads.delete(key);
+      else if (rest.length < list.length) roads.set(key, rest);
+    }
+  }
+  function survey(tile) {
+    if (!tile?.data?.[3] || known.has(tile.id)) return;
+    known.add(tile.id);
+    if (known.size > 48) forget(known.values().next().value);
+    const ground = tile.data[0]; // 挖過路塹後的地面，台鐵的橋面跟它走
+    const height = (x, y) => {
+      if (ground.lookup) return ground.lookup(x, y); // 隧道口旁另有細格
+      const a = Math.max(0, Math.min(63.99, x / 20)), b = Math.max(0, Math.min(63.99, y / 20)), i = a | 0, j = b | 0, u = a - i, v = b - j, k = i + j * 65;
+      return (ground[k] * (1 - u) + ground[k + 1] * u) * (1 - v) + (ground[k + 65] * (1 - u) + ground[k + 66] * u) * v;
+    };
+    for (const row of [...tile.data[3], ...tile.data[5] || []]) {
+      const n = row[0] < 0 ? 3 : 2, half = Math.abs(row[0]) * 0.05, deck = n === 3 && row.some((v, i) => i > 0 && i % 3 === 0 && v >= 12);
+      for (let i = 1; i + n < row.length; i += n) {
+        const x = row[i] * 0.25, y = row[i + 1] * 0.25, X = row[i + n] * 0.25, Y = row[i + n + 1] * 0.25, pad = half + 5;
+        const part = [tile.east + x, tile.north + y, X - x, Y - y, half, deck ? height(x, y) + row[i + 2] * 0.1 : null, deck ? height(X, Y) + row[i + 5] * 0.1 : null, tile.id];
+        for (let a = Math.floor((tile.east + Math.min(x, X) - pad) / 16); a <= (tile.east + Math.max(x, X) + pad) / 16; a++)
+          for (let b = Math.floor((tile.north + Math.min(y, Y) - pad) / 16); b <= (tile.north + Math.max(y, Y) + pad) / 16; b++) {
+            const key = a + b * 65536, list = roads.get(key);
+            list ? list.push(part) : roads.set(key, [part]);
+          }
+      }
+    }
+  }
+  function fit(E, N, y, r, h, shrub) {
+    for (const [x, n, dx, dy, half, a, b] of roads.get(Math.floor(E / 16) + Math.floor(N / 16) * 65536) || []) {
+      const t = Math.max(0, Math.min(1, ((E - x) * dx + (N - n) * dy) / (dx * dx + dy * dy || 1)));
+      const edge = Math.hypot(E - x - dx * t, N - n - dy * t) - half;
+      if (edge > r + 0.5) continue;
+      if (a !== null) {
+        const room = a + (b - a) * t - 1.8 - y;
+        if (h <= room) continue;
+        if (edge > r * 0.55) { r = Math.min(r, edge); continue; }
+        if (room < (shrub ? 0.9 : 2.4)) return null;
+        r *= Math.max(0.55, room / h);
+        h = room;
+        continue;
+      }
+      if (edge < 0.4) return null;
+      const reach = edge + (shrub ? 0 : Math.min(0.9, 0.3 * r));
+      if (r <= reach) continue;
+      if (reach < 0.45 * r) return null;
+      h *= 0.5 + 0.5 * reach / r;
+      r = reach;
+    }
+    return [r, h];
+  }
+  function attach(grove, tile) {
     if (!stats.enabled || !grove) return;
+    if (tile) tiles.set(grove, tile), survey(tile);
     const proto = Object.getPrototypeOf(grove);
     if (!proto || installed.has(proto)) return;
     if (!(grove.clumps instanceof Map) || typeof proto.batch !== "function" || typeof proto.plant !== "function" || typeof proto.add !== "function") {
@@ -178,11 +240,22 @@
     }
     const original = proto.plant, add = proto.add;
     proto.plant = function(x, y, z, r, h, d, kind, seed) {
+      const own = tiles.get(this), east = own ? own.east : origin?.[0], north = own ? own.north : origin?.[1];
+      if (east !== undefined && d < 420) {
+        const size = fit(east + x, north - z, y, r, h, kind === 2);
+        if (!size) {
+          stats.cleared++;
+          return;
+        }
+        [r, h] = size;
+      }
       if (!plant(this, x, y, z, r, h, d, kind, seed)) {
         return original.call(this, x, y, z, r, h, d, kind, seed);
       }
     };
     proto.add = function(parent) {
+      const tile = tiles.get(this);
+      if (tile) origin = [tile.east - parent.position.x, tile.north + parent.position.z];
       const first = parent.children.length;
       const result = add.call(this, parent);
       for (let i = first; i < parent.children.length; i++) {

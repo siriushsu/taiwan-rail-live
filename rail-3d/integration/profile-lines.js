@@ -8,7 +8,8 @@
 import * as THREE from '../vendor/three.module.js';
 const LINE_PULL=.015,GHOST=.42;
 export function profileLines(scene,{underground=false}={}){
-  let physicalQuiet=!underground;
+  let physicalQuiet=!underground,lift=0;
+  const solid=()=>underground?.32+.40*lift:1;
   const geometry=new THREE.BufferGeometry(),uniforms={viewport:{value:new THREE.Vector2(1,1)},width:{value:5},physicalWidth:{value:1.4},outline:{value:0},eye:{value:new THREE.Vector4()},fade:{value:new THREE.Vector3(0,1,0)}},inverse=new THREE.Matrix4(),eyeAt=new THREE.Vector4();
   const vertexShader=`attribute vec3 other; attribute float side; attribute float cap; attribute float physical; attribute float pull; attribute vec3 color; varying vec3 vColor; varying float vPhysical; varying float vW; varying float vPull; uniform vec2 viewport; uniform float width; uniform float physicalWidth; uniform vec4 eye;
     void main(){mat4 m=projectionMatrix*modelViewMatrix;vec4 p=m*vec4(position,1.0),q=m*vec4(other,1.0),e=m*vec4(mix(position,eye.xyz,eye.w*pull),1.0);vec2 d=(q.xy/q.w-p.xy/p.w)*viewport;d=length(d)>0.0001?normalize(d):vec2(1.0,0.0);vec2 n=vec2(-d.y,d.x);p.xy+=(n*side*mix(width,physicalWidth,physical)-d*cap)*p.w/viewport;p.z=e.z/e.w*p.w;gl_Position=p;vColor=color;vPhysical=physical;vW=p.w;vPull=pull;}`;
@@ -58,7 +59,8 @@ export function profileLines(scene,{underground=false}={}){
   // （map3d.js 的分段重建用）；算完回傳的函式才把新的一份換上去，途中畫面還是上一份。set 是一次做完的原介面，結果相同。
   const CORNERS=[[0,-1],[0,1],[1,-1],[1,-1],[0,1],[1,1]];
   function* build(segments,due=()=>false){
-    const n=segments.length*6,p=new Float32Array(n*3),o=new Float32Array(n*3),s=new Float32Array(n),cap=new Float32Array(n).fill(1),colors=new Float32Array(n*3),physicalFlags=new Float32Array(n),pulls=new Float32Array(n);
+    // 半透明的地下線不往兩端多伸，接頭重疊處會變成一排深點
+    const n=segments.length*6,p=new Float32Array(n*3),o=new Float32Array(n*3),s=new Float32Array(n),cap=new Float32Array(n).fill(underground?0:1),colors=new Float32Array(n*3),physicalFlags=new Float32Array(n),pulls=new Float32Array(n);
     let v=0,k=0;
     for(const {a,b,color,physical,depth}of segments){if(!(++k&255)&&due())yield;
       const c=new THREE.Color(color).convertLinearToSRGB();
@@ -68,13 +70,15 @@ export function profileLines(scene,{underground=false}={}){
   function set(segments){const job=build(segments);let step;do step=job.next();while(!step.done);step.value();}
   return {set,build,meshes:[line.mesh,casing.mesh],
     // 地下段被新地景大樓擋住的那一遍（map3d.js 的 undergroundBehind）：不透明度乘 k，畫完放回 1
-    setBehind(k){for(const l of [line,casing])l.u.opacity.value=(underground?.32:1)*k;},
+    setBehind(k){for(const l of [line,casing])l.u.opacity.value=solid()*k;},
     setFade(f){if(f&&f.strength>0&&f.to>f.from)uniforms.fade.value.set(f.from,f.to,Math.min(1,f.strength));else uniforms.fade.value.set(0,1,0);},
+    // 中段縮放（map3d.js 的 midLift）：細股道加粗、地下段加亮
+    setLift(k){lift=k;},
     setPhysicalQuiet(value){physicalQuiet=!!value;for(const l of [line,casing,...ghosts.map(g=>g[0])])l.u.physicalQuiet.value=physicalQuiet?1:0;},
     render(width,height,pixels,visible,dark=false,clip=null){uniforms.viewport.value.set(width,height);const v=clip&&eyeAt.set(0,0,1,0).applyMatrix4(inverse.copy(clip).invert());if(v&&v.w!==0&&Number.isFinite(v.x/v.w))uniforms.eye.value.set(v.x/v.w,v.y/v.w,v.z/v.w,LINE_PULL);else uniforms.eye.value.set(0,0,0,0);line.u.width.value=dark?2.2:pixels;casing.u.width.value=dark?9:pixels+2;line.u.physicalWidth.value=dark?1.4:physicalQuiet?1:1.5;casing.u.physicalWidth.value=dark?3:physicalQuiet?1.7:2.5;line.u.night.value=casing.u.night.value=dark?1:0;
       satellite.value=globalThis.RailMapArt?.ink()?1:0;
       paper.value=globalThis.RailMapArt?.paper()?1:0;
       if(satellite.value){line.u.width.value=2.7;casing.u.width.value=4.6;line.u.physicalWidth.value=1.55;casing.u.physicalWidth.value=2.8}
-      line.mesh.visible=casing.mesh.visible=visible;for(const [g,of]of ghosts){g.u.width.value=of.u.width.value;g.u.physicalWidth.value=of.u.physicalWidth.value;g.u.night.value=of.u.night.value;g.mesh.visible=visible;}},
+      if(lift>0){line.u.physicalWidth.value+=1.3*lift;casing.u.physicalWidth.value+=1.6*lift;}for(const l of [line,casing])l.u.opacity.value=solid();line.mesh.visible=casing.mesh.visible=visible;for(const [g,of]of ghosts){g.u.width.value=of.u.width.value;g.u.physicalWidth.value=of.u.physicalWidth.value;g.u.night.value=of.u.night.value;g.mesh.visible=visible;}},
     destroy(){for(const l of [line,casing,...ghosts.map(g=>g[0])]){scene.remove(l.mesh);l.material.dispose();}geometry.dispose();}};
 }

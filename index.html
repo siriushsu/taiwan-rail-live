@@ -6362,20 +6362,21 @@ const takeEarlyMore = (() => {
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
+        <li data-cl-of="metroring1223"><span class="d">12/24</span><span>地圖拉近到街區時，列車會加上路線顏色的亮帶，車站也畫在最上層，晚上更好找。捷運轉乘站改成雙色或三色的圓環，一眼看出有哪幾條線。</span></li>
+        <li data-cl-of="traintag1223"><span class="d">12/24</span><span>觀看設定的「列車」多了「立體列車編號」。打開後，地圖拉近換成立體列車時，編號會一直掛在車頭上方，點編號就能跟車。</span></li>
+        <li data-cl-of="ridetrees1223"><span class="d">12/24</span><span>修正列車視角的樹：鐵路和公路隧道上方的山坡，不再露出一條光禿禿的草地；阿里山線開到一半，樹也不會突然變密。</span></li>
         <li data-cl-of="stories1224"><span class="d">12/24</span><span>沿線小故事新增 36 個車站和 6 則人物故事，全台共 386 則。另外有 46 則改得更像在說故事，寫錯或過期的內容也訂正了，配音一併重錄。</span></li>
         <li data-cl-of="tratracks1223"><span class="d">12/24</span><span>台鐵地圖補上 141 條現場有、原本漏畫的渡線，四城、貢寮等站也補上側線；內壢、平鎮、龍井和康樂到知本改到新軌道的位置。兩班車疊在一起的情形少了八成多，到站和離站時間不變。</span></li>
         <li data-cl-of="trasound1224"><span class="d">12/24</span><span>跟著台鐵列車時，車聲改成實地錄的聲音，會依發車、行駛、進站變化，接近平交道會鳴笛，也聽得到對向列車通過。</span></li>
         <li data-cl-of="sleighoutside1223"><span class="d">12/24</span><span>聖誕老人視角多了「車外」：從旁邊看聖誕老人駕著雪橇、兩頭麋鹿在前面跑，可以拉近、轉方向。雪橇前進時不再抖動，停在終點站時雪也會繼續飄。</span></li>
         <li data-cl-of="ridenextstop1224"><span class="d">12/24</span><span>列車視角離站後也會播「下一站」，快到站時再播一次。沿線小故事念到一半遇到播報會先停，播完接著念。</span></li>
-        <li data-cl-of="ridemeet1224"><span class="d">12/24</span><span>列車視角在單線上遇到對向來車時，對向車會先在有兩條軌道的地方停下來，等你搭的這班車過了再開。</span></li>
-        <li data-cl-of="rideoutside1223"><span class="d">12/23</span><span>新自強號的列車視角多了「車外」：在列車旁邊跟著跑，可以拉近、轉方向，看得到窗內的乘客、車燈和轉動的車輪，下雨時還有水花。</span></li>
-        <li data-cl-of="xmastrains1223"><span class="d">12/23</span><span>補上台鐵聖誕和元旦期間追加的 10 班自強號，日期是 12/24 到 1/4。</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
       <details class="foot-more">
         <summary>完整更新歷史（依主題分類）</summary>
         <ul class="foot-list">
+        <li data-cl="rideroads1224"><span class="d">12/24</span><span>修正列車視角的道路與高架橋：山邊的路不再整條斜貼在山坡上，樹也不會長在路上或穿過橋面；高架橋的坡順了，在鐵路上方斷掉的橋大多接了回來，並補上沿線漏畫的路。</span></li>
         <li data-cl="weatherdanhai1024"><span class="d">10/24</span><span>颱風公告補列淡海官網15至30分鐘班距與停駛資訊不一致，提醒先確認實際開行</span></li>
         <li data-cl="horizonclip1024"><span class="d">10/24</span><span>傾斜視角：地平線後的站名與列車不再畫進天空、遠方線條不再擠成橫帶；起伏地形的示意線改由立體層繪製，遠近粗細一致</span></li>
         <li data-cl="auto3d1024"><span class="d">10/24</span><span>立體列車跑不順時自動切回平面列車並提示，可在觀看設定重新開啟；視角與 3D 建築不受影響</span></li>
@@ -6403,6 +6404,10 @@ const takeEarlyMore = (() => {
         <li data-cl="weatherapp1023"><span class="d">10/23</span><span>修正 App 颱風資訊整份重複顯示，改為各系統公告；補上新北環狀線、三鶯線 10/23 約 15 分鐘班距，淡海與安坑仍待確認</span></li>
         <li data-cl="weather1022"><span class="d">10/22</span><span>新增颱風期間全台鐵道營運提醒與官方來源，明確標示停駛、調整班距及待確認資訊；地圖有車不代表實際開行；開啟颱風公告時跟車卡暫時隱藏</span></li>
         <li class="grp">路網與車站</li>
+        <li data-cl="metroring1223"><span class="d">12/24</span><span>地圖拉近到街區時，列車會加上路線顏色的亮帶，車站也畫在最上層，晚上更好找。捷運轉乘站改成雙色或三色的圓環，一眼看出有哪幾條線。</span></li>
+        <li data-cl="traintag1223"><span class="d">12/24</span><span>觀看設定的「列車」多了「立體列車編號」。打開後，地圖拉近換成立體列車時，編號會一直掛在車頭上方，點編號就能跟車。</span></li>
+        <li data-cl="landlines1224"><span class="d">12/24</span><span>修正地景地圖拉遠時，台鐵縱貫線基隆到竹南和南迴線的軌道畫得太細，靠山靠海的地方位置也有點偏。</span></li>
+        <li data-cl="ridetrees1223"><span class="d">12/24</span><span>修正列車視角的樹：鐵路和公路隧道上方的山坡，不再露出一條光禿禿的草地；阿里山線開到一半，樹也不會突然變密。</span></li>
         <li data-cl="tratracks1223"><span class="d">12/24</span><span>台鐵地圖補上 141 條現場有、原本漏畫的渡線，四城、貢寮等站也補上側線；內壢、平鎮、龍井和康樂到知本改到新軌道的位置。兩班車疊在一起的情形少了八成多，到站和離站時間不變。</span></li>
         <li data-cl="sleighoutside1223"><span class="d">12/24</span><span>聖誕老人視角多了「車外」：從旁邊看聖誕老人駕著雪橇、兩頭麋鹿在前面跑，可以拉近、轉方向。雪橇前進時不再抖動，停在終點站時雪也會繼續飄。</span></li>
         <li data-cl="ridenextstop1224"><span class="d">12/24</span><span>列車視角離站後也會播「下一站」，快到站時再播一次。沿線小故事念到一半遇到播報會先停，播完接著念。</span></li>
@@ -7521,6 +7526,7 @@ const takeEarlyMore = (() => {
     <div class="ms-row ri-basemap-row"><span>地圖風格</span><div class="seg" id="msBasemapSeg" role="group" aria-label="地圖風格"><button type="button" data-map="light">明</button><button type="button" data-map="dark">暗</button><button type="button" data-map="sat">衛星</button><button type="button" data-map="landscape"><span>地景</span> <small class="ri-beta">Beta</small></button></div></div>
     <div class="ms-row ri-basemap-row" id="landscapeVerRow" style="display:none"><span>地景版本</span><div class="seg" id="msLandscapeVerSeg" role="group" aria-label="地景版本"><button type="button" data-lv="new">新版</button><button type="button" data-lv="old">舊版</button></div></div>
     <button class="ms-row" id="sunlightRow" type="button" role="switch" aria-checked="true" disabled title="光線跟隨地圖時間；傾斜地圖可看天空"><span>日夜光影</span><span class="toggle on"></span></button>
+    <button class="ms-row" id="trainTag3dRow" type="button" role="switch" aria-checked="false"><span>立體列車編號</span><span class="toggle"></span></button>
     <button class="ms-row" id="trainHaloRow" type="button" role="switch" aria-checked="true"><span>列車光環</span><span class="toggle on"></span></button>
     <button class="ms-row" id="delayFrameRow" type="button" role="switch" aria-checked="false"><span>誤點外框</span><span class="toggle"></span></button>
     <button class="ms-row" id="map3dRow" data-proxy="map3dBtn" style="display:none"><span>3D 建築</span><span class="toggle" data-tg="map3dBtn"></span></button>
@@ -8298,8 +8304,8 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1223m：手機跑不動列車視角時自動畫質直接降到輕量；台鐵待避排完再核對象與放行時刻；台鐵班表窗推進到 1/5，補 10 班加開車。
 // v1223s：台鐵站內讓車先核對對象、班表到 1/5、聖誕元旦加開 10 班。
 // v1223u：台鐵站內讓車先核對對象、班表到 1/5、聖誕元旦加開 10 班（疊到號誌之後）。
-// v1224a：台鐵補軌與選股、單線會車停等、沿線小故事 386 則、自錄車聲、離站也播下一站、聖誕老人視角車外。
-const BUILD = 'v1224a';
+// v1224b：列車視角的樹與道路、高架橋（圖磚換新目錄）；立體列車編號、捷運轉乘站雙色三色環、街區縮放的列車亮帶；縱貫線北段與南迴線的示意線高度表照新線形重產。
+const BUILD = 'v1224b';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -9398,7 +9404,23 @@ document.getElementById('trainHaloRow').onclick = () => {
 };
 syncTrainHaloUI();
 import('./rail-3d/integration/train-halo-style.js').then(m => { trainHaloStyle = m; }).catch(e => console.warn('列車光環載入失敗', e));
+// 立體列車編號：拉近換成 3D 車之後，車號牌留在車頭上方（預設關；畫法見 drawModelTags）。
+const TRAIN_TAG_3D_PREF_KEY = 'trainmap-train-tag-3d';
+let trainTag3d = false;
+try { trainTag3d = localStorage.getItem(TRAIN_TAG_3D_PREF_KEY) === '1'; } catch (e) {}
+function syncTrainTag3dUI() {
+  const row = document.getElementById('trainTag3dRow');
+  row.setAttribute('aria-checked', String(trainTag3d));
+  row.querySelector('.toggle').classList.toggle('on', trainTag3d);
+}
+document.getElementById('trainTag3dRow').onclick = () => {
+  trainTag3d = !trainTag3d;
+  try { localStorage.setItem(TRAIN_TAG_3D_PREF_KEY, trainTag3d ? '1' : '0'); } catch (e) {}
+  syncTrainTag3dUI(); window.railIslandIntegration?.render();
+};
+syncTrainTag3dUI();
 function drawTrainHalo(p, color, opts) {
+  if (p._onModel) return; // 牌掛在 3D 車上方時，光環已經畫在車上
   // opts.own(自製列車專用):「更多」選單的列車光環開關只管真車,兩個開關互不影響——
   // 自製車的開關已經在呼叫端(ownTrainDraw2D)判斷過,這裡不能再讓 trainHaloEnabled 二次擋下來。
   if (!trainHaloStyle) return;
@@ -9837,7 +9859,7 @@ const RailStationLayout=(()=>{
         const normal=sideLabelAnchor(p,pa,pb,1);
         let nx=normal?normal.x-p.x:0,ny=normal?normal.y-p.y-10.5:-1;
         // 機場站名接替底圖名稱，固定留出含終點字的車牌空間，進站和離站時不改位置。
-        const clearance=id.endsWith('機場')?26:12;
+        const clearance=(id.endsWith('機場')?26:12)+(p._hub?Math.max(0,metroHubRadius(zoom)-6):0);
         const reach=clearance+Math.abs(nx)*half+Math.abs(ny)*6;
         a={x:p.x+nx*reach,y:p.y+10.5+ny*reach};
       }
@@ -9911,7 +9933,10 @@ const BUILDING_LOOKS = {
   landscape: { color: ['interpolate', ['linear'], ['to-number', ['get', 'render_height'], 8], 0, '#d6c2a3', 12, '#e6d9c2', 35, '#dbd5ca', 90, '#cbc8c1'],
     light: { anchor: 'map', color: '#fff4e0', intensity: .58, position: [1.5, 200, 58] }, shade: [.6, 6, .8, 0] },
   light: { color: '#d4d0c5', light: { anchor: 'map', color: '#ffffff', intensity: .5, position: [1.5, 210, 50] }, shade: [.6, 6, .8, 0] },
-  dark: { color: ['interpolate', ['linear'], ['to-number', ['get', 'render_height'], 8], 0, '#34486b', 30, '#3c5379', 90, '#4b6491'],
+  // 中段縮放整片大樓比軌道還亮，列車和車站會被淹沒：那幾級先壓暗，拉近再回到原本的深藍灰
+  dark: { color: ['interpolate', ['linear'], ['zoom'],
+      15, ['interpolate', ['linear'], ['to-number', ['get', 'render_height'], 8], 0, '#1c2942', 30, '#22314d', 90, '#2c3d5e'],
+      16.6, ['interpolate', ['linear'], ['to-number', ['get', 'render_height'], 8], 0, '#34486b', 30, '#3c5379', 90, '#4b6491']],
     light: { anchor: 'map', color: '#d8e4ff', intensity: .5, position: [1.5, 200, 55] }, shade: [.6, 6, .8, 0] },
 };
 window.railIslandBuildingLooks = { ...BUILDING_LOOKS, get light(){return RailMapArt.light()?RailMapArt.building:BUILDING_LOOKS.light} };
@@ -16328,20 +16353,15 @@ function drawFreq(w, h) {
   });
   if (!glTracksActive()) repaintOverpasses(w, h, P, [{ lines: state.lines, color: metroLineColor, visible: ln => state.visible.has(ln.id) && ln.pts }]);
   const freqLabels = [];
+  drawMetroStations(state.lines.filter(ln => state.visible.has(ln.id) && ln.pts), w, h);
   state.lines.forEach(ln => {
     if (!state.visible.has(ln.id) || !ln.pts) return;
     ln.pts.forEach((p, idx) => {
       if (!inView(p)) return;
-      if (!glTracksActive()) {
-        ctx.beginPath(); ctx.arc(p.x, p.y, 2.4 + stationZoomBoost(z) * 4, 0, 7);
-        ctx.fillStyle = RailMapArt.ink()?'#fffdf6':P.stnFill; ctx.fill();
-        ctx.lineWidth = 1.5 + stationZoomBoost(z) * .7; ctx.strokeStyle = metroLineColor(ln.color); ctx.globalAlpha = 0.9; ctx.stroke();
-        ctx.globalAlpha = 1;
-      }
       const isFav = isFavStationName(ln.stations[idx].name);
       const phase=RailStationLayout.phase(ln,idx,isFav,z-ML_Z);
       if (phase ? phase.alpha>0 : ((showStation || (isFav && z >= 11.5)) && inView(p))) freqLabels.push({phase,
-        p, name: stationName(ln.stations[idx].name, ln._sys), isFav,
+        p: metroLabelPoint(ln, idx, p), name: stationName(ln.stations[idx].name, ln._sys), isFav,
         st: { name: ln.stations[idx].name, lat: ln.stations[idx].lat, lon: ln.stations[idx].lon, sys: 'freq', metroSysId: freqSysIdOf(ln) },
         pa: ln.pts[Math.max(0, idx - 1)], pb: ln.pts[Math.min(ln.pts.length - 1, idx + 1)],
       });
@@ -16414,6 +16434,8 @@ function drawFreq(w, h) {
     }
   });
   flushTrainPaint(); // 車在這裡才真的畫出來:交叉口附近依真實高低排序,其餘維持原順序
+  drawTrainBars(w, h);
+  drawModelTags(w, h);
   // 站名最後畫(蓋在列車上層),錨點推到軌道側邊
   ctx.textAlign = 'center';
   if(RailStationLayout.enabled())return RailStationLayout.metro(freqLabels);
@@ -16767,21 +16789,16 @@ function drawDecoBase(w, h) {
     ctx.strokeStyle = metroLineColor(ln.color);
     ctx.lineWidth = 3; ctx.stroke();
   }
+  if (showStop) drawMetroStations(state.decoLines.filter(ln => ln.pts), w, h);
   if (showStop) for (const ln of state.decoLines) {
     if (!ln.pts) continue;
     if (offLine(ln)) continue; // 整條離屏:連站點都不必逐點測
     ln.pts.forEach((p, idx) => {
       if (!inView(p)) return;
-      if (!glTracksActive()) {
-        ctx.beginPath(); ctx.arc(p.x, p.y, 2.4 + stationZoomBoost(z) * 4, 0, 7);
-        ctx.fillStyle = RailMapArt.ink()?'#fffdf6':P.stnFill; ctx.fill();
-        ctx.lineWidth = 1.5 + stationZoomBoost(z) * .7; ctx.strokeStyle = metroLineColor(ln.color); ctx.globalAlpha = 0.9; ctx.stroke();
-        ctx.globalAlpha = 1;
-      }
       const isFav = isFavStationName(ln.stations[idx].name);
       const phase=RailStationLayout.phase(ln,idx,isFav,z-ML_Z);
       if (phase ? phase.alpha>0 : (showStation || (isFav && z >= 11.5))) decoLabels.push({phase,
-        p, name: stationName(ln.stations[idx].name, ln._sys), isFav,
+        p: metroLabelPoint(ln, idx, p), name: stationName(ln.stations[idx].name, ln._sys), isFav,
         st: { name: ln.stations[idx].name, lat: ln.stations[idx].lat, lon: ln.stations[idx].lon, sys: 'deco', metroSysId: freqSysIdOf(ln) },
         pa: ln.pts[Math.max(0, idx - 1)], pb: ln.pts[Math.min(ln.pts.length - 1, idx + 1)],
       });
@@ -17050,7 +17067,7 @@ function glTracksSync() {
     line['line-color'] = ['get', 'colorNeon'];
     line['line-width'] = 2.2; line['line-opacity'] = 1;
     casing['line-opacity'] = 0;
-    stn['circle-color'] = '#0C1322'; stn['circle-stroke-color'] = ['get', 'color'];
+    stn['circle-color'] = ['interpolate', ['linear'], ['zoom'], 11.2, '#0C1322', 12.2, '#fffdf6']; stn['circle-stroke-color'] = ['get', 'color'];
   }
   const satelliteInk=RailMapArt.ink();
   if(RailMapArt.light()&&st==='auto'){
@@ -17076,6 +17093,12 @@ function glTracksSync() {
     for (const [p, v] of Object.entries(casing)) raw.setPaintProperty('track-casing-' + k, p, v);
     for (const [p, v] of Object.entries(line)) raw.setPaintProperty('track-line-' + k, p, v);
   }
+  // 單色圓讓給畫布上的站點：複合站在遠景就讓，其他站從換成立體軌道的那一級開始
+  const shownKeys = new Set(K.stnKeys), hubKeys = (metroHubs([...(state.mode === 'sched' ? state.decoLines || [] : state.lines || [])].filter(ln => shownKeys.has(ln._sys + '|' + ln.id))), [..._metroHubs.keys.keys()]);
+  const single = v => ['step', ['zoom'], hubKeys.length ? ['case', ['in', ['concat', ['get', 'lineKey'], '|', ['get', 'name']], ['literal', hubKeys]], 0, v] : v, 14, 0, 17.5, v];
+  const plain = st !== 'auto';
+  stn['circle-opacity'] = plain ? 1 : single(1); stn['circle-stroke-opacity'] = plain ? .9 : single(.9);
+  if (raw.getLayer('sat-station-rim')) raw.setPaintProperty('sat-station-rim', 'circle-opacity', plain ? .8 : single(.8));
   glTracks.stnBase = ['in', ['get', 'lineKey'], ['literal', K.stnKeys]];
   glStationClipSync(true); // 站點圓的 filter＝線路名單 ∧ 視距半徑，由它寫
   raw.setLayerZoomRange('track-stations', stnMin, 24);
@@ -17336,7 +17359,8 @@ function drawSched(w, h, paintDecoTrains) {
     if (!inView(cp)) continue;
     if (window.railIslandIntegration?.hasModel({tr})) {
       // 近景換成 3D 車模後本來沒有車牌;開著誤點外框時補畫牌,不然放大就看不到誤點。跟隨中的車面板已寫誤點,不擋畫面。
-      if (!isFollow && (delayFrameMin(tr) !== undefined || tr._crowdV != null)) paintTrain(cp.x, cp.y, tr.sys, null, () => {
+      // 開了「立體列車編號」就由 drawModelTags 統一掛牌(誤點框、綠點跟著牌走)。
+      if (!trainTag3d && !isFollow && (delayFrameMin(tr) !== undefined || tr._crowdV != null)) paintTrain(cp.x, cp.y, tr.sys, null, () => {
         drawSchedTag(cp, tr, false);
         drawDelayFrame(cp, tr, true);
         drawCrowdDot(cp, tr, true); // 有乘客回報的車也補畫牌,綠點才有地方放
@@ -17367,6 +17391,8 @@ function drawSched(w, h, paintDecoTrains) {
   if (state.delayClimate) drawReplayTrains(w, h);
   ownTrainDraw2D(); // 自製列車獨立一輪繪製,畫在真車上面
   xmasSleighDraw2D(); // 聖誕老人雪橇（季節彩蛋）畫在最上面
+  drawTrainBars(w, h);
+  drawModelTags(w, h); // 排在站名之前：站名看得到牌佔的位置，會自己讓開
   // 站名標籤:大站先取位、字級隨站等、蓋在列車上層;錨點放軌道側邊(法線方向)——
   // 列車沿軌道跑就壓不到字,標籤與車號牌位置都固定不動(對列車做避讓會讓牌亂跳,已撤)
   ctx.textAlign = 'center';
@@ -17411,6 +17437,259 @@ function drawSched(w, h, paintDecoTrains) {
   // 台糖園區名:排在站名之後參與同一套避讓(站名優先),放記號正下方
   for (const s of sugarLbls) tryLabel(s.cp.x, s.cp.y + 24, t(s.pk.name), '600 10.5px ', 3, s.cp.detailOpacity);
   setText(document.getElementById('count'), t('{n} 班奔跑中', { n: i18nNumber(n) }, n));
+}
+
+// ── 捷運站點 ──────────────────────────────────────────────────────────────
+// 遠景的單線站由地圖圖層 track-stations 畫。拉近到換成立體軌道後，那一層會被建物和軌道蓋住，改由這裡畫在最上面；
+// 複合站（兩條以上不同的捷運線）任何倍率都由這裡畫：深色外框、每條線一段線色、白心，語彙同各捷運公司的路線圖。
+const METRO_HUB_ALIASES = [['凹子底', '愛河之心'], ['凱旋', '前鎮之星'], ['新埔', '新埔民生']]; // 站名不同、官方標為轉乘的
+const metroHubKey = name => {
+  const n = String(name).replaceAll('臺', '台').replace(/車站$|站$/, ''), i = METRO_HUB_ALIASES.findIndex(a => a.includes(n));
+  return i < 0 ? n : '=' + i;
+};
+const metroStationKey = (ln, i) => ln._sys + '|' + ln.id + '|' + ln.stations[i].name;
+// 複合站的站名跟著圓環走（兩條線合成一個環時，環在兩站中間）
+function metroLabelPoint(ln, i, p) {
+  const at = _metroHubs.keys.get(metroStationKey(ln, i)), d = at && at.hub.drawn[at.spot];
+  return d ? { ...p, x: d.x, y: d.y, _hub: true } : p;
+}
+// 兩條線在站旁真正交叉的地方（公尺平面上逐段求交，取離兩站中點最近的）；沒有交叉就回 null
+function lineCrossing(a, b, at, reach = 260) {
+  const cos = Math.cos(at.lat * Math.PI / 180), near = ln => {
+    const pts = (ln.shape || ln.stations.map(s => [s.lat, s.lon])).map(q => [(q[1] - at.lon) * cos * 111195, (q[0] - at.lat) * 111195]), out = [];
+    for (let i = 1; i < pts.length; i++) if (Math.min(Math.hypot(...pts[i]), Math.hypot(...pts[i - 1])) < reach) out.push([pts[i - 1], pts[i]]);
+    return out;
+  };
+  let best = null, dist = reach;
+  const other = near(b);
+  for (const [p, q] of near(a)) for (const [u, v] of other) {
+    const dx = q[0] - p[0], dy = q[1] - p[1], ex = v[0] - u[0], ey = v[1] - u[1], det = dx * ey - dy * ex;
+    if (!det) continue;
+    const s = ((u[0] - p[0]) * ey - (u[1] - p[1]) * ex) / det, t = ((u[0] - p[0]) * dy - (u[1] - p[1]) * dx) / det;
+    if (s < 0 || s > 1 || t < 0 || t > 1) continue;
+    const x = p[0] + dx * s, y = p[1] + dy * s, d = Math.hypot(x, y);
+    if (d < dist) { dist = d; best = { lat: at.lat + y / 111195, lon: at.lon + x / 111195 / cos }; }
+  }
+  return best;
+}
+let _metroHubs = { sig: '', list: [], keys: new Map() };
+function metroHubs(lines) {
+  const sig = lines.map(ln => (ln._sys || '') + ln.id).join();
+  if (sig === _metroHubs.sig) return _metroHubs.list;
+  const byName = new Map();
+  for (const ln of lines) for (let i = 0; i < ln.stations.length; i++) {
+    const key = metroHubKey(ln.stations[i].name);
+    if (!byName.has(key)) byName.set(key, []);
+    byName.get(key).push({ ln, i, st: ln.stations[i] });
+  }
+  const list = [];
+  for (const all of byName.values()) {
+    const at = all[0].st, cos = Math.cos(at.lat * Math.PI / 180);
+    const m = all.filter(o => Math.hypot((o.st.lon - at.lon) * cos, o.st.lat - at.lat) * 111195 < 450);
+    // 支線（R／R_XBT）與同色的分岔（O 的兩端、淡海藍綠山線）算同一條，跟官方路線圖一樣不標成轉乘
+    const colors = [...new Map(m.map(o => [(o.ln._sys || '') + String(o.ln.id).split('_')[0], o.ln.color])).values()];
+    if (new Set(colors).size < 2) continue;
+    const spots = [];
+    for (const o of m) if (!spots.some(q => Math.abs(q.st.lat - o.st.lat) + Math.abs(q.st.lon - o.st.lon) < 4e-4)) spots.push(o); // 約 40 公尺內當同一個站體
+    const mid = { lat: spots.reduce((v, o) => v + o.st.lat, 0) / spots.length, lon: spots.reduce((v, o) => v + o.st.lon, 0) / spots.length };
+    const cross = spots.length === 2 && lineCrossing(spots[0].ln, spots[1].ln, mid);
+    list.push({ colors: [...new Set(colors)], spots, center: cross || mid, cross: !!cross, drawn: [], members: m });
+  }
+  const keys = new Map(), near = (a, b) => Math.abs(a.st.lat - b.st.lat) + Math.abs(a.st.lon - b.st.lon);
+  for (const hub of list) for (const o of hub.members)
+    keys.set(metroStationKey(o.ln, o.i), { hub, spot: hub.spots.reduce((v, q, i) => near(q, o) < near(hub.spots[v], o) ? i : v, 0) });
+  _metroHubs = { sig, list, keys };
+  return list;
+}
+const zoomRamp = (z, stops) => {
+  if (z <= stops[0][0]) return stops[0][1];
+  for (let i = 1; i < stops.length; i++) if (z < stops[i][0]) {
+    const [a, u] = stops[i - 1], [b, v] = stops[i];
+    return u + (v - u) * (z - a) / (b - a);
+  }
+  return stops[stops.length - 1][1];
+};
+const METRO_RING_RIM = '#262b34';
+const metroHubRadius = z => zoomRamp(z, [[9, 3], [11, 5], [12.5, 7], [14, 9.5], [16, 11.5]]);
+function drawStationRing(p, r, band, colors, alpha) {
+  ctx.globalAlpha = alpha; ctx.lineCap = 'butt';
+  ctx.beginPath(); ctx.arc(p.x, p.y, r + 1.5, 0, 7); ctx.fillStyle = METRO_RING_RIM; ctx.fill();
+  ctx.beginPath(); ctx.arc(p.x, p.y, r - band + .4, 0, 7); ctx.fillStyle = '#fffdf6'; ctx.fill();
+  const n = colors.length, gap = n > 1 ? .9 / r : 0; // 兩段之間留一條深色縫，黃線碰橘線（景安、頭前庄）才分得開
+  ctx.lineWidth = band;
+  colors.forEach((c, i) => {
+    const from = Math.PI / 2 + i * 2 * Math.PI / n;
+    ctx.beginPath(); ctx.arc(p.x, p.y, r - band / 2, from + gap, from + 2 * Math.PI / n - gap);
+    ctx.strokeStyle = c; ctx.stroke();
+  });
+}
+function drawMetroStations(lines, w, h) {
+  const z = M.getZoom() - ML_Z, gl = glTracksActive();
+  const near = zoomRamp(z, [[13.9, 0], [14, 1], [17.2, 1], [17.8, 0]]); // 跟圖層的圓在 14 交接（圖層用官方座標，有幾站差幾十公尺，重疊太久會看到兩個圓）；再拉近就看得到月台，讓給立體車站
+  const shown = p => (p.detailOpacity ?? 1) > 0 && p.x >= -20 && p.x <= w + 20 && p.y >= -20 && p.y <= h + 20;
+  const hubs = metroHubs(lines);
+  for (const hub of hubs) hub.drawn = [];
+  if (gl && (state.trackStyle !== 'auto' || greyNet())) return; // 軌道淡化／隱藏與收集地圖：站點照圖層原本的畫法
+  ctx.save();
+  try {
+    if (!gl || near > 0) {
+      const r = zoomRamp(z, [[11, 3.2], [15, 7.4], [17, 8.6]]);
+      for (const ln of lines) ln.pts.forEach((p, i) => { if (shown(p) && !_metroHubs.keys.has(metroStationKey(ln, i))) drawStationRing(p, r, r * .36, [metroLineColor(ln.color)], (p.detailOpacity ?? 1) * (gl ? near : 1)); });
+    }
+    const r = metroHubRadius(z), fade = zoomRamp(z, [[17.2, 1], [17.8, 0]]);
+    for (const hub of hubs) {
+      if (fade <= 0) continue;
+      const pts = hub.spots.map(o => mapDetailPoint([o.st.lat, o.st.lon]));
+      if (!pts.some(shown)) continue;
+      const colors = hub.colors.map(metroLineColor);
+      const { x: cx, y: cy } = pts.length > 1 ? mapDetailPoint([hub.center.lat, hub.center.lon]) : pts[0];
+      // 兩條線的站體隔一段路：遠看合成一個，放在兩線交叉點（沒有交叉就放中間）；拉近到分得開，各自回到自己的站體
+      const far = Math.max(...pts.map(p => Math.hypot(p.x - pts[0].x, p.y - pts[0].y)));
+      const k = Math.max(0, Math.min(1, hub.cross ? (far / r - 4.5) / 1.5 : (far / r - 2.2) / .8));
+      const alpha = Math.max(...pts.map(p => p.detailOpacity ?? 1)) * fade;
+      hub.drawn = pts.map(p => ({ x: cx + (p.x - cx) * k, y: cy + (p.y - cy) * k }));
+      for (const p of k > 0 ? hub.drawn : hub.drawn.slice(0, 1)) drawStationRing(p, r, r * .42, colors, alpha);
+    }
+  } finally { ctx.restore(); }
+}
+
+// ── 中段縮放的列車亮帶 ────────────────────────────────────────────────────
+// 剛換成立體列車的那幾級，車身在畫面上只有三、四個像素寬。沿著整列車疊一條路線色的粗帶，拉近到看得清車型就淡掉。
+function drawTrainBars(w, h) {
+  const z = M.raw.getZoom(), fade = zoomRamp(z, [[15.6, 1], [16.7, 0]]);
+  if (z < 13.8 || fade <= 0 || greyNet() || (photoRide && photoRide.phase !== 'still')) return;
+  const dark = state.mapDark && state.basemap !== 'landscape' && state.basemap !== 'sat', wide = zoomRamp(z, [[14, 6], [16, 7.5]]);
+  const top = Math.max(0, skyTop), models = window.railIslandIntegration?.modelled?.() || [];
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  try {
+    for (const m of [...models].sort((a, b) => a.followed - b.followed)) {
+      if (m.big) continue; // Q 版列車與雪橇本來就放大畫
+      const pts = m.points.filter(Boolean), { tr, ln } = m.target;
+      if (!pts.some(p => p.x > -20 && p.x < w + 20 && p.y > top && p.y < h + 20)) continue;
+      const alpha = M.detailOpacity([m.coordinate[1], m.coordinate[0]]) * m.opacity * fade;
+      if (alpha <= 0) continue;
+      let a = pts[0], b = pts[pts.length - 1];
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      ctx.beginPath(); ctx.moveTo(a.x, a.y);
+      if (len < .5) ctx.lineTo(a.x + .5, a.y); else for (const p of pts) ctx.lineTo(p.x, p.y);
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = dark ? '#0a0f1a' : '#fffdf6'; ctx.lineWidth = wide + 3; ctx.stroke();
+      ctx.strokeStyle = ln ? ln.color : isHSR(tr) ? HSR_ORANGE : tr.color; ctx.lineWidth = wide; ctx.stroke();
+      if (m.points[0]) { ctx.beginPath(); ctx.arc(a.x, a.y, wide * .3, 0, 7); ctx.fillStyle = '#fffdf6'; ctx.fill(); } // 白點是車頭
+    }
+  } finally { ctx.restore(); }
+}
+
+// ── 立體列車編號（觀看 › 列車）────────────────────────────────────────────
+// 拉近換成 3D 車之後，原本那塊牌（車次、終點、誤點框、乘客綠點）照樣掛著，只是移到車頭上方，用一個尖角指著車。
+// 掛車頭、不掛車中間：對向兩班並排停靠時中心會疊在一起，車頭在兩端。牌只跟著車走，兩塊牌相疊也不互相閃開（一閃就會跳）。
+// 拉得很近、車頭出了畫面或被按鈕蓋住時，牌沿著車身滑到露出來的那一節；整列都看不到才不畫。
+const TAG_3D_LIFT = 18;       // 牌中心到車頂：半塊牌高＋尖角＋一點空隙
+const TAG_3D_EDGE = 38;       // 牌中心離畫面左右邊至少這麼遠，字才不會被切掉
+const TAG_3D_EASE_MS = 240;   // 車模晚到貨、或剛打開開關時，牌從原本的位置升上去，不瞬移
+const TAG_3D_DESKTOP_INSETS = { top: 0, left: 0, right: 76, bottom: 128 }; // 桌機右側工具列、下方控制列與它上面那排按鈕；手機用 mapInsets()
+let _tag3dState = new Map();  // 車 → { at 開始掛牌的時刻, u 牌在車身上的位置（第幾節，可帶小數）, t, back 是不是反向行駛 }
+// 折線（車頭 → 車尾）第一個落在框內的位置；沒有就回 -1。
+function polylineEnters(pts, x0, y0, x1, y1) {
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i], q = pts[i + 1] || p;
+    if (!p) continue;
+    const dx = q.x - p.x, dy = q.y - p.y;
+    let from = 0, to = 1;
+    for (const [d, lo, hi] of [[dx, x0 - p.x, x1 - p.x], [dy, y0 - p.y, y1 - p.y]]) {
+      if (!d) { if (lo > 0 || hi < 0) to = -1; continue; }
+      from = Math.max(from, Math.min(lo / d, hi / d)); to = Math.min(to, Math.max(lo / d, hi / d));
+    }
+    if (from <= to) return i + from;
+  }
+  return -1;
+}
+function tagSpot(pts, w, h, top, clear) {
+  const x0 = clear.left, y0 = Math.max(top, clear.top), x1 = w - clear.right, y1 = h - clear.bottom;
+  const open = polylineEnters(pts, x0, y0, x1, y1);
+  if (open >= 0) return open;
+  let best = polylineEnters(pts, 0, top, w, h), dist = Infinity;
+  if (best >= 0) pts.forEach((p, i) => { // 整列都在按鈕底下：停在離露出範圍最近的那一節
+    if (!p) return;
+    const d = Math.hypot(Math.max(x0 - p.x, 0, p.x - x1), Math.max(y0 - p.y, 0, p.y - y1));
+    if (p.x >= 0 && p.x <= w && p.y >= top && p.y <= h && d < dist) { dist = d; best = i; }
+  });
+  return best;
+}
+function drawTagPointer(p, tip, color) {
+  const base = p.y + TAG_H / 2 - 1.5, x = Math.max(p.x - 6, Math.min(p.x + 6, tip.x));
+  if (tip.y - 3 - base < 2) return;
+  ctx.save(); ctx.globalAlpha = p.detailOpacity;
+  try {
+    ctx.beginPath(); ctx.moveTo(x - 4.5, base); ctx.lineTo(tip.x, tip.y - 3); ctx.lineTo(x + 4.5, base); ctx.closePath();
+    ctx.fillStyle = color; ctx.fill();
+    ctx.lineWidth = 1.5; ctx.lineJoin = 'round'; ctx.strokeStyle = pal().tagOutline; ctx.stroke();
+  } finally { ctx.restore(); }
+}
+function drawModelTags(w, h) {
+  const before = _tag3dState; _tag3dState = new Map();
+  // 牡丹觀賞時站名也收起來，牌一起讓出畫面
+  if (!trainTag3d || greyNet() || (photoRide && photoRide.phase !== 'still')) return;
+  const now = performance.now(), top = Math.max(0, skyTop);
+  const near = Math.max(0, Math.min(1, (M.raw.getZoom() - 14) / .6)); // 剛換成 3D 的倍率牌還在原位，再拉近才升到車頭上方
+  const models = window.railIslandIntegration?.modelled?.() || [], tags = [];
+  if (!models.length) return;
+  const clear = window.matchMedia(MOBILE_MQ).matches ? mapInsets() : TAG_3D_DESKTOP_INSETS;
+  for (const m of models) {
+    const ll = [m.coordinate[1], m.coordinate[0]], opacity = M.detailOpacity(ll) * m.opacity;
+    const spot = opacity > 0 ? tagSpot(m.points, w, h, top, clear) : -1;
+    if (spot < 0) continue;
+    const s = before.get(m.id) || { at: now, u: spot, t: now, back: m.back };
+    if (s.back !== m.back) { s.back = m.back; s.u = m.points.length - 1 - s.u; } // 折返換了車頭：從原來那節滑過去
+    s.u = Math.min(m.points.length - 1, s.u + (spot - s.u) * (1 - Math.exp((s.t - now) / 90))); s.t = now; _tag3dState.set(m.id, s);
+    if (!m.points[Math.floor(s.u)] || !m.points[Math.ceil(s.u)]) s.u = spot;
+    const a = m.points[Math.floor(s.u)], b = m.points[Math.ceil(s.u)], f = s.u % 1;
+    const tip = { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
+    const t = Math.min(1, (now - s.at) / TAG_3D_EASE_MS), k = near * t * (2 - t), c = M.toScreen(ll);
+    const x = Math.max(TAG_3D_EDGE, Math.min(w - TAG_3D_EDGE, tip.x)), y = Math.max(top + TAG_H / 2 + 1, tip.y - TAG_3D_LIFT);
+    tags.push({ m, tip, p: { x: c.x + (x - c.x) * k, y: c.y + (y - c.y) * k, detailOpacity: opacity, _onModel: true } });
+  }
+  tags.sort((a, b) => a.m.followed - b.m.followed || a.tip.y - b.tip.y); // 近的（畫面下方）蓋遠的，跟隨中的在最上面
+  for (const { m, tip, p } of tags) {
+    const hit = drawModelTag(m, tip, p);
+    if (hit) state._modelTagHits.push(hit);
+  }
+}
+function drawModelTag({ target, item }, tip, p) {
+  const { tr, ln } = target;
+  if (!ln) {
+    const own = state.myTrains.includes(tr);
+    if (own && !state.ownTrainAppearance.haloOn) return null; // 自製列車關掉光環時，3D 那邊本來就有名牌
+    const hsr = isHSR(tr), color = hsr ? HSR_ORANGE : tr.color;
+    drawTagPointer(p, tip, tagFill(color));
+    if (tr.xmasSleigh || own) {
+      const label = tr.xmasSleigh ? t(tr.label) : tr.label, plate = own && ownTrainPlate(tr);
+      if (plate) drawOwnPlate(p, label, plate, hsr);
+      else if (hsr) drawHSRTag(p, label);
+      else drawTag(p, label, color, tr.xmasSleigh ? '#fff8ec' : textColorFor(color));
+      ctx.font = '700 10px ' + FONT;
+      return { x: p.x, y: p.y, halfW: (ctx.measureText(label).width + HSR_TAG_PAD) / 2, halfH: TAG_H / 2, target };
+    }
+    drawSchedTag(p, tr); drawDelayFrame(p, tr, true); drawCrowdDot(p, tr, true);
+    return { x: p.x, y: p.y, halfW: tagW(tr) / 2, halfH: TAG_H / 2, target };
+  }
+  const hit = { x: p.x, y: p.y, ln, tr, k: target.k, halfW: 6, halfH: 8, target };
+  drawTagPointer(p, tip, tagFill(ln.color));
+  if (item && target.core) drawMetroCoreTag(p, hit, item);
+  else if (item) {
+    const glyph = trtcOfficialVehicleGlyph(item.officialNo, ln.abbr);
+    hit.officialNo = glyph.label; drawMetroNumberTag(p, hit, glyph.label, item.vehicle.dest);
+  } else {
+    const tau = (state.mode === 'sched' ? state.decoElapsed : state.elapsed) * state.speedMult;
+    drawFreqTag(p, hit, textColorFor(ln.color), tr ? null : freqTrainInfo(ln, tau + target.k * ln.period / ln.n));
+  }
+  return hit;
+}
+// 牌畫在最上層，點得到的就是看得見的那塊；車身本身照舊由 3D 那邊判斷。
+function modelTagsAt(cp, metro) {
+  return (state._modelTagHits || []).filter(h => !!h.target.ln === metro && Math.abs(h.x - cp.x) <= h.halfW && Math.abs(h.y - cp.y) <= h.halfH)
+    .map(h => ({ ...h.target, tagLabel: h.tagLabel, officialNo: h.officialNo || '', dist: Math.hypot(h.x - cp.x, h.y - cp.y), boxed: true }))
+    .sort((a, b) => a.dist - b.dist);
 }
 
 // 自製列車 2D 繪製:獨立一輪,畫在真車上面。只在它的系統有畫、chip 開著時畫;
@@ -17721,6 +18000,11 @@ const TAG_PAD = 10;       // 台鐵牌:文字寬 + 這個內距
 const HSR_TAG_PAD = 13;   // 高鐵牌本體內距(比台鐵寬)
 const HSR_NOSE = 5;       // 高鐵牌左右各一個尖角,兩側都超出牌本體
 const DOT_HIT = 12;       // 圓點模式的命中框邊長(drawDot 外圈 r=6)
+// 夜間的綠色號牌稍微提亮，保留原本的路線、方向箭頭和燈色。
+function tagFill(bg) {
+  if (!RailMapArt.dark()) return bg;
+  return { '#16a085': '#42c9ad', '#008659': '#31ba82', '#3aa76d': '#60c581' }[String(bg).toLowerCase()] || bg;
+}
 function drawTag(p, label, bg, fg, halo) {
   const opacity = p.detailOpacity ?? 1;
   if (opacity <= 0) return;
@@ -17738,12 +18022,7 @@ function drawTag(p, label, bg, fg, halo) {
     ctx.arcTo(x0, y0 + ph, x0, y0, rx);
     ctx.arcTo(x0, y0, x0 + pw, y0, rx);
     ctx.closePath();
-    // 夜間的綠色號牌稍微提亮，保留原本的路線、方向箭頭和燈色。
-    if(RailMapArt.dark()){
-      if(/^#16a085$/i.test(bg))bg='#42c9ad';
-      else if(/^#008659$/i.test(bg))bg='#31ba82';
-      else if(/^#3aa76d$/i.test(bg))bg='#60c581';
-    }
+    bg = tagFill(bg);
     ctx.fillStyle = bg; ctx.globalAlpha = opacity * (0.96); ctx.fill(); ctx.globalAlpha = opacity * (1);
     ctx.lineWidth = 1.5; ctx.strokeStyle = pal().tagOutline; ctx.stroke();
     ctx.fillStyle = RailMapArt.active() && /^#(16a085|e8792b|42c9ad|31ba82|3aa76d|60c581)$/i.test(bg) ? '#081b20' : fg; ctx.fillText(label, p.x, p.y + 0.5);
@@ -18130,6 +18409,8 @@ function isHSR(tr) { return tr && tr.sys === 'thsr_sched'; }
 // (捷運示意層的 freqTrainsAt 早就是這個形狀,這裡是把台鐵/高鐵補齊到同一套。)
 const TRAIN_HIT_R = 16; // px:框都沒中時的容錯半徑(維持舊語意)
 function trainsAt(cp) {
+  const tags = modelTagsAt(cp, false);
+  if (tags.length || modelTagsAt(cp, true).length) return tags; // 點在捷運的牌上：交給 freqTrainsAt，不被後面的台鐵車身搶走
   const models = window.railIslandIntegration?.hits(cp, false);
   if (models?.length) return models;
   const boxed = [], near = [];
@@ -21794,6 +22075,8 @@ function renderSavedPins() { // 已存地點:恆掛地圖的釘,點了重開卡;
 }
 // 捷運列車命中：官方車用實際牌寬，同點多車全數保留給歧義選單；牌本身永不位移避讓。
 function freqTrainsAt(cp) {
+  const tags = modelTagsAt(cp, true);
+  if (tags.length) return tags;
   const models = window.railIslandIntegration?.hits(cp, true);
   if (models?.length) return models;
   const source = state._freqHits || [];
@@ -21838,6 +22121,7 @@ function draw() {
   state._ownTrainHits = [];
   state._sleighHits = [];
   state._freqHits = [];
+  state._modelTagHits = [];
   state._crossHits = [];
   state._sugarHits = [];
   labelBoxes = [];
@@ -36081,6 +36365,10 @@ function metroCoreVehicleInfo(rec) {
     nextSec: !rec.terminalDisplay && !train.pending && train.nextCall && Number.isFinite(Number(train.nextCall.arrivalEpoch))
       ? metroCoreEpochSecOfDay(train.nextCall.arrivalEpoch) : null };
 }
+function drawMetroCoreTag(p, hit, item) {
+  const direction = item.train.direction === 2 ? 1 : item.train.direction === 1 ? -1 : null;
+  drawMetroNumberTag(p, hit, item.publicLabel || hit.ln.abbr, item.train.destinationStationIndex, direction);
+}
 function drawMetroCoreVehicle(ln, item, showTrain, inView, collectHit, nowEpoch) {
   const cp = mapDetailPoint([item.pos.lat, item.pos.lon]);
   cp.detailOpacity = (cp.detailOpacity ?? 1) * (item.displayOpacity ?? 1);
@@ -36088,10 +36376,8 @@ function drawMetroCoreVehicle(ln, item, showTrain, inView, collectHit, nowEpoch)
   if (window.railIslandIntegration?.hasModel({ln,vehicleId:item.vehicleId,core:true})) return;
   const hit = { x: cp.x, y: cp.y, ln, core: true, systemId: item.systemId, vehicleId: item.vehicleId, halfW: 6, halfH: 8 };
   if (trtcOfficialSameTarget(state.freqFollow, hit)) drawFreqRing(cp, ln.color);
-  if (showTrain) {
-    const direction = item.train.direction === 2 ? 1 : item.train.direction === 1 ? -1 : null;
-    drawMetroNumberTag(cp, hit, item.publicLabel || ln.abbr, item.train.destinationStationIndex, direction);
-  } else drawDot(cp, ln.color);
+  if (showTrain) drawMetroCoreTag(cp, hit, item);
+  else drawDot(cp, ln.color);
   if (state.dirArrow && showTrain && inView(cp)) {
     const previous = metroCorePositionAt(ln, item.train, nowEpoch - DIR_DT_SEC);
     drawFreqDirArrow(cp, ln, item.train, previous, hit.tagLabel ? hit.halfW : undefined);
@@ -45048,7 +45334,7 @@ const HELP_GROUPS = [
       tip: '跟車時預設不自動旋轉地圖；可在觀看設定的「視角」開啟「跟車時車頭朝上」。近景可手動側看完整編組，指北隨時回正。' },
     { key: 'train3d', ic: '車', nm: '立體列車：開關、編組與大小',
       one: '放大到街區附近，列車會變成立體車廂沿著軌道跑；這一組設定管它的樣子。',
-      steps: ['手機按地圖右上的「觀看」、桌面用地圖右側的直欄，點「列車」', '「立體列車」開／關；「列車編組」選「完整編組」（依車型或路線標準的節數，缺當班資料時改顯示三節）或「三節示意」；「列車大小」選「Q 版」（放大成三節，遠看也清楚）、「容易辨認」（遠看加寬車身）或「原始比例」', '「顯示列車」選「全部近景」或「只看選取」（只畫你正在跟的那班）；「列車光環」是列車四周的光暈，「列車方向箭頭」標出行進方向，各自可以開關'],
+      steps: ['手機按地圖右上的「觀看」、桌面用地圖右側的直欄，點「列車」', '「立體列車」開／關；「列車編組」選「完整編組」（依車型或路線標準的節數，缺當班資料時改顯示三節）或「三節示意」；「列車大小」選「Q 版」（放大成三節，遠看也清楚）、「容易辨認」（遠看加寬車身）或「原始比例」', '「顯示列車」選「全部近景」或「只看選取」（只畫你正在跟的那班）；「列車光環」是列車四周的光暈，「列車方向箭頭」標出行進方向，各自可以開關', '「立體列車編號」打開後，拉近換成立體列車時，車次與終點的牌子仍掛在車頭上方；車頭出了畫面，牌子會停在看得到的那節車廂。點牌子就能跟車'],
       tip: '電腦跑不順時，網頁會自動切回平面並提示一次；要再試就回到這裡打開「立體列車」。放空模式不管「顯示列車」怎麼選，都顯示全部。' },
     { key: 'placeguide', ic: '導', nm: '車站與地標 3D 導覽',
       one: '挑一座做好立體模型的車站或地標，地圖直接飛過去、傾斜到適合欣賞的角度。',

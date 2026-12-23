@@ -145,9 +145,9 @@
     }
     return k;
   }
-  function trees(u, rows) {
+  function trees(u, rows, tile) {
     // 先指定繪樹方法，房屋避讓仍在每株落地前執行。
-    globalThis.__islandTrees?.attach(u);
+    globalThis.__islandTrees?.attach(u, tile);
     if (!rows?.length || u.plant90) return;
     const polys = [], tops = [], grid = /* @__PURE__ */ new Map();
     for (const r of rows) {

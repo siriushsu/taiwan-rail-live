@@ -279,7 +279,11 @@ const widths = [360, 375, 414, 768];
 // 12/23：聖誕老人視角的車外、不再抖動、終點續飄雪 sleighoutside1223。
 // 12/23：台鐵補上漏畫的渡線與側線、四段改到新軌道位置 tratracks1223。
 // 12/24：沿線小故事 stories1224、自錄車聲 trasound1224、離站播下一站 ridenextstop1224、單線會車 ridemeet1224。
-const expectedHistoryCount = 802;
+// 12/24：立體列車編號 traintag1223、捷運轉乘站圓環與列車亮帶 metroring1223。
+// 12/24：列車視角隧道上方草皮帶與山洞樹木突然變密 ridetrees1223。
+// 12/24：縱貫線北段與南迴線拉遠變細 landlines1224。
+// 12/24：列車視角的道路與高架橋 rideroads1224。
+const expectedHistoryCount = 807;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

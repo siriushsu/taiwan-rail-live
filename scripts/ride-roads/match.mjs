@@ -1,0 +1,9 @@
+// node match.mjs：圖磚每條路對照開放街圖的隧道(T)／涵洞(C)／橋(B)／施工(P)，配上貼圖有沒有畫
+import fs from 'node:fs';import {load,DATA} from './base.mjs'
+const O=JSON.parse(fs.readFileSync(DATA+'/osm_tb.json')),G=new Map,C=40
+O.forEach((w,n)=>{const p=w[4];for(let i=2;i<p.length;i+=2){const L=Math.hypot(p[i]-p[i-2],p[i+1]-p[i-1]),m=Math.ceil(L/20)||1,s=new Set;for(let q=0;q<=m;q++){const k=Math.floor((p[i-2]+(p[i]-p[i-2])*q/m)/C)+Math.floor((p[i-1]+(p[i+1]-p[i-1])*q/m)/C)*1e6;if(!s.has(k)){s.add(k);G.has(k)||G.set(k,[]);G.get(k).push([n,i])}}}})
+export const hit=(x,y,ux,uy,R=3.5)=>{let b=null;for(let a=-1;a<2;a++)for(let c=-1;c<2;c++)for(const [n,i] of G.get(Math.floor(x/C)+a+(Math.floor(y/C)+c)*1e6)||[]){const p=O[n][4],dx=p[i]-p[i-2],dy=p[i+1]-p[i-1],L=Math.hypot(dx,dy)||1;if(Math.abs((dx*ux+dy*uy)/L)<.94)continue;const t=Math.max(0,Math.min(1,((x-p[i-2])*dx+(y-p[i-1])*dy)/(L*L))),d=Math.hypot(x-p[i-2]-dx*t,y-p[i-1]-dy*t);if(d<R&&(!b||d<b.d))b={d,w:O[n]}}return b}
+if(process.argv[1].endsWith('match.mjs')){
+ const gh=new Map;for(const p of JSON.parse(fs.readFileSync(DATA+'/ghost_raw.json'))){const k=p[0]+'#'+p[1]+'#'+p[2],c=Math.max(p[7],p[8],p[9])-Math.min(p[7],p[8],p[9]);const g=gh.get(k)||[0,0];g[0]+=c>24;g[1]++;gh.set(k,g)}
+ const S={},add=(a,b,v)=>{(S[a]??={})[b]=(S[a][b]||0)+v/1e3};for(const t of load().values())t.d[3].forEach((r,n)=>{const E=r[0]<0?3:2,deck=E===3&&r.some((q,o)=>o>0&&o%3===0&&q>=12);for(let i=1,s=0;i+E<r.length;i+=E,s++){const x=t.E+r[i]*.25,y=t.N+r[i+1]*.25,X=t.E+r[i+E]*.25,Y=t.N+r[i+E+1]*.25,L=Math.hypot(X-x,Y-y);if(!L)continue;const h=hit((x+X)/2,(y+Y)/2,(X-x)/L,(Y-y)/L),g=gh.get(t.id+'#'+n+'#'+s);add((deck?'橋列':E===3?'低橋列':'平面')+(g?g[0]/g[1]>.6?'·貼圖沒畫':'·貼圖有畫':'·無貼圖'),h?h.w[0]:'一般',L)}})
+ for(const k in S)console.log(k,Object.entries(S[k]).map(([a,b])=>a+' '+b.toFixed(0)+'km').join('  '))}

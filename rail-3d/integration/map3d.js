@@ -5,7 +5,7 @@ import {terrainArchive} from '../terrain-source.js';
 import {createStationLayer} from '../station-layer.js';
 import {createWenhuGeometry,createWenhuMaterial} from '../assets/wenhu-v1/wenhu.js';
 import {createRailClearance} from './rail-clearance.js';
-import {routeWidth,readableScale,stationNames,vehicleMarkers} from './readability.js';
+import {routeWidth,midLift,readableScale,stationNames,vehicleMarkers} from './readability.js';
 import {formationFor,assembleFormation} from './formations.js';
 import {makePath,shapeKey,makeHeightProfile,formationPoses} from './train-path.js';
 import {qScale,qFormation,qParts,clampAnchor,laneSide,createLane,stepLane,laneOffsetM,shiftCoordinate,depthLiftM,depthLifts,depthScale,qUndergroundFloorM,qMaxPushM,Q_BASE_HEIGHT_M,Q_REACH_M} from './q-trains.js';
@@ -612,7 +612,7 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
             beamMs+=performance.now()-beamStart;
           }
           stats.undergroundModels+=poses.some(p=>p.underground||p.separateDepth126)?1:0;hit.modelled=true;positions[i*3+2]=-1e7;stats.models++;stats.poseSamples.push({id:v.id,legFrame:m.legs?m.legs.frame:undefined,flyM:m.model.sleigh?m.flyM:undefined,coordinate:coord,displayHeightM:h,railElevationM:null,level:profile.path.level?.(profile.s)||null,underground:poses.some(p=>p.underground),angle:poses[0].angle,displayScale,lengthScale:1,lengthM:m.model.lengthM,carCount:m.cars.length,formationQuality:m.model.quality,formationMode,modelId:m.model.id,actualCarCount:m.model.actualCarCount,countBasis:m.model.countBasis,lengthKnown:m.model.lengthKnown,caption:m.model.caption,label:v.publicLabel,cars:poses});
-          m.screenPose={p,followed:!!v.followed,color:v.color,displayOpacity:opacity,angle:poses[0].angle,ratio,sample:stats.poseSamples.at(-1),physical:!!v.route?.physical,ownTrain:!!v.ownTrain,haloOn:v.haloOn,haloSizeMul:v.haloSizeMul,plate:v.plate,systemId:v.systemId};
+          m.screenPose={p,followed:!!v.followed,color:v.color,displayOpacity:opacity,angle:poses[0].angle,ratio,sample:stats.poseSamples.at(-1),physical:!!v.route?.physical,ownTrain:!!v.ownTrain,haloOn:v.haloOn,haloSizeMul:v.haloSizeMul,plate:v.plate,systemId:v.systemId,back:(v.formationFacing||1)<0};
         }else stats.modelFallbacks.push({id:v.id,reason:!profile?'來源位置不在線形上':terrainState.terrain&&!profile.path.elevation?'缺少固定顯示高程':'編組超出已知線形端點'});
       }else if(v.followed&&!formationFor(v,fMode()))stats.modelFallbacks.push({id:v.id,reason:'車型或編組長度尚未確認'});
       const screen=!markers&&next.display?.dirArrow?project(p):null;
@@ -757,7 +757,7 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
         // DEM 在 MapLibre 本幀準備完成後才同步橋墩與車體，避免沿用前一幀地表。
         if(terrainRefreshPending&&terrainState.terrain&&frame&&!engineGround()&&Number.isFinite(terrainSample(map.getCenter().toArray()))){if(demRebuildWanted()){dirty=true;lastBuild=-Infinity;update(frame);}if(map.isSourceLoaded('terrain'))terrainRefreshPending=false;}
         alignPierGround();
-        const night=nightAmount(globalThis.railIslandSunlight?.current);outfit.update(night);ambientLight.intensity=1.9*(1-night*.7);sun.intensity=2*(1-night*.94);camera.projectionMatrix.copy(projection.fromArray(args.defaultProjectionData.mainMatrix).multiply(transform));deepenFar(deepProjection.copy(camera.projectionMatrix));updateModelScales();trainHalo.update(models,(c,h,deep)=>project(world(c,h),deep),viewW,viewH,frame?.display);structures.setVisible(map.getZoom()>=14&&!engineGround());rails.setFade(map.railIslandDistanceFade);undergroundRails.setFade(map.railIslandDistanceFade);rails.render(viewW,viewH,routeWidth(map.getZoom()),!engineGround()&&(terrainState.terrain||(map.getZoom()>=14&&frame?.routes.some(r=>r.physical||r.drawingRanges))),frame?.display?.dark,camera.projectionMatrix);webgl.resetState();camera.layers.enable(3);webgl.render(scene,camera);camera.layers.disable(3);stats.frames++;
+        const night=nightAmount(globalThis.railIslandSunlight?.current);outfit.update(night);ambientLight.intensity=1.9*(1-night*.7);sun.intensity=2*(1-night*.94);camera.projectionMatrix.copy(projection.fromArray(args.defaultProjectionData.mainMatrix).multiply(transform));deepenFar(deepProjection.copy(camera.projectionMatrix));updateModelScales();trainHalo.update(models,(c,h,deep)=>project(world(c,h),deep),viewW,viewH,frame?.display);structures.setVisible(map.getZoom()>=14&&!engineGround());rails.setFade(map.railIslandDistanceFade);undergroundRails.setFade(map.railIslandDistanceFade);rails.setLift(midLift(map.getZoom()));rails.render(viewW,viewH,routeWidth(map.getZoom()),!engineGround()&&(terrainState.terrain||(map.getZoom()>=14&&frame?.routes.some(r=>r.physical||r.drawingRanges))),frame?.display?.dark,camera.projectionMatrix);webgl.resetState();camera.layers.enable(3);webgl.render(scene,camera);camera.layers.disable(3);stats.frames++;
         const lead=models.get(frame?.selectedVehicleId)?.cars?.[0],pad=map.getPadding();
         stats.headLockErrorPx=frame?.headLocked&&lead?Math.hypot(project(lead.position.toArray()).x-(viewW+pad.left-pad.right)/2,project(lead.position.toArray()).y-(viewH+pad.top-pad.bottom)/2):null;
       }});vehicleLayer=map.getLayer('live-vehicles-3d');
@@ -791,7 +791,7 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
       // 被大樓擋住的部分另畫一遍淡的（undergroundBehind），看得出車在大樓底下、也還找得到車。投影是同一個往下延伸的（deepenFar），深度可以直接比。
       const mask=map.railIslandUndergroundMask,masked=!!mask&&(webgl.resetState(),mask(gl,deepenFar(deepMain.fromArray(args.defaultProjectionData.mainMatrix)).elements,'depth'));
       if(masked)webgl.resetState();
-      undergroundRails.render(viewW,viewH,routeWidth(map.getZoom()),map.getZoom()>=14||terrainState.terrain,frame?.display?.dark);webgl.render(scene,camera);
+      undergroundRails.setLift(midLift(map.getZoom()));undergroundRails.render(viewW,viewH,routeWidth(map.getZoom()),map.getZoom()>=14||terrainState.terrain,frame?.display?.dark);webgl.render(scene,camera);
       if(masked){
         // 深度還原成原本這一趟畫完的樣子（清掉＋車體），後面的圖層看到的跟沒有新地景時一樣；淡影那一遍畫了就已經是這樣
         if(!undergroundBehind()){webgl.resetState();webgl.clearDepth();camera.layers.set(2);scene.overrideMaterial=vehicleDepthMaterial;webgl.render(scene,camera);scene.overrideMaterial=null;}
@@ -924,6 +924,10 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
       projectedCars(){return [...models].flatMap(([id,m])=>m.group?.visible?m.cars.map((car,index)=>{const mesh=car.children[0],box=mesh.geometry.boundingBox,corners=[];for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z])corners.push(project(new THREE.Vector3(x,y,z).applyMatrix4(mesh.matrixWorld).toArray()));return {id,index,corners,fuzhou128:mesh.userData.fuzhou128===true,center:project(car.position.toArray()),roof:project([car.position.x,car.position.y,car.position.z+2]),scale:car.scale.toArray(),bounds:{left:Math.min(...corners.map(p=>p.x)),right:Math.max(...corners.map(p=>p.x)),top:Math.min(...corners.map(p=>p.y)),bottom:Math.max(...corners.map(p=>p.y))}};}):[]);},
       frontScreen(){const m=models.get(frame?.selectedVehicleId);return m?.group?.visible&&(frame?.headLocked||stats.followFraming?.distanceM>0)?project(m.cars[0].position.toArray()):null;},
       hasModel:id=>!!models.get(id)?.group?.visible,
+      // 立體列車編號用：每一班看得見的車，從車頭到車尾（折返後反向行駛的車倒過來排）每節車頂中心在畫面上的位置（鏡頭後面、裁切面外的那幾節是 null）。
+      roofs(){const out=[],v=new THREE.Vector3();for(const [id,m]of models){if(!m.group?.visible||!m.screenPose)continue;const points=[];
+        for(const car of m.cars){const mesh=car.children[0],b=mesh.geometry.boundingBox,p=project(v.set((b.min.x+b.max.x)/2,(b.min.y+b.max.y)/2,b.max.z).applyMatrix4(mesh.matrixWorld).toArray(),mesh.layers.isEnabled(1));points.push(p.z>=-1&&p.z<=1?p:null);}
+        const {back}=m.screenPose;if(back)points.reverse();if(points.some(Boolean))out.push({id,points,back,big:!!m.model.q,coordinate:m.screenPose.sample.coordinate,opacity:m.screenPose.displayOpacity,followed:m.screenPose.followed});}return out;},
       // 起伏地形下任何縮放都由這層畫示意線（buildFarLines），GL 線圖層要讓開；平面只在近景讓實體股道接手。
       profileKeys:()=>map.getZoom()>=14||terrainState.terrain?[...(terrainState.terrain?(frame?.routes||[]).filter(r=>!r.physical&&pathFor(r)?.elevation).map(r=>r.lineKey):[]),...(map.getZoom()>=14?(frame?.replacedLineKeys||[]):[])]:[],
       // 地下車廂的點擊判定用地下那一趟的深度範圍（x、y 跟畫面相同），才不會因為超出主畫面的遠裁切面而點不到；地面車廂照主畫面。
