@@ -114,11 +114,15 @@ for (const mode of ['terrain','flat']) for (const s of [route.path.d[i],route.pa
 
 
 // 日南北上與苑裡南下不得再於站外共用七公里正線，站內共用仍要算入。
+// 日南北端的渡線改到實際位置後，84、85 只差渡線附近那幾點，兩者仍是同一條走法。
+const rinan=new Set(['2218236245','255865546','2218236241','260872422','2218236212','2218236243','2218236239']);
 for (const [id,ref] of [[1061,20079],[85,84],[87,86]]) {
   assert.equal(pack.paths[id].from,source.paths[id].from);
   assert.equal(pack.paths[id].to,source.paths[id].to);
-  assert.deepEqual(g.unfold(id).nodeIds,original.unfold(ref).nodeIds);
+  const kept=n=>!n.includes('-xo') && (id!==85 || !rinan.has(n));
+  assert.deepEqual(g.unfold(id).nodeIds.filter(kept),original.unfold(ref).nodeIds.filter(kept));
 }
+assert.deepEqual(g.unfold(85).nodeIds,g.unfold(84).nodeIds);
 const sharedM=(u,v)=>{
   const edges=new Set(v.edges.map(e=>e.edgeId));
   return u.edges.reduce((s,e,j)=>s+(edges.has(e.edgeId)?u.path.d[j+1]-u.path.d[j]:0),0);

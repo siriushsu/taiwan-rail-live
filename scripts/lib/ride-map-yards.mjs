@@ -386,6 +386,7 @@ export function sceneTracks(t, net, chains, table, {from = -BACK, to = t.length 
 // ---- 車站月台 ----
 // 直接執行主程式包內決定月台側別與尺寸的函式，回傳 plan(line, i, yards)：
 // 起訖站的 {code, name, side, d, w, front, back, s, limit(s)…}。limit 用來重算月台會被股道擠到多窄。
+// move＝兩站月台沿線挪多少公尺（trip/feed.mjs 的 seat，地圖停車的地方離車窗站點很遠時）
 export function loadPlatforms(root) {
   const base = root + '/ride/tra/', read = f => fs.readFileSync(base + f, 'utf8'), {routes, shared, settings} = JSON.parse(read('routes.js').split(' = ')[1].replace(/;\s*$/, ''));
   const catalog = JSON.parse(read('runtime/catalog.js').split('=')[1].replace(/;\s*$/, '')), pack = read('packs/' + routes['tra-west-north-a'].pack + '.js'), view = read('view.js');
@@ -402,9 +403,9 @@ export function loadPlatforms(root) {
     line.p = c.railPath; run('const open134Table=' + (src.match(/const open134Table=(\{.*?\});/)?.[1] || '{}') + ';\n' + fn(pack, 'open134') + ';\n' + fn(view, 'yard1221') + ';\n' + fn(view, 'keepTra1221'));
     contexts.set(id, {c, line}); return contexts.get(id);
   }
-  return (id, i, rideRoutes, ends = {}) => {
+  return (id, i, rideRoutes, ends = {}, move) => {
     const {c, line} = context(id); c.rideRoutes = rideRoutes; const t = c.Lp(line, i); t.scene23 = ends.id || id + '/' + i; lay(t, ends);
-    const st = c.Pp(t, {...c.railPhysical}); c.tw(t); dress(t, ends); c.Up(t, ...t.position(0)); c.keepTra1221(t);
+    const st = c.Pp(t, {...c.railPhysical}); c.tw(t); dress(t, ends, move); c.Up(t, ...t.position(0)); c.keepTra1221(t);
     return [st.from, st.to].map((e, k) => ({code: e.spec?.code, name: e.spec?.name, type: e.spec?.stationType, side: e.side, d: e.d, w: e.w, front: e.front, back: e.back, cap: e.cap, s: e.s ?? (k ? t.length : 0), widths: () => platformWidths(t, e)}));
   };
 }

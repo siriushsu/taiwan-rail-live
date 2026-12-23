@@ -35,7 +35,7 @@
    "effectiveDateField": "fetchedAt",
    "geometrySource": "TRA-ODS",
    "coordinateBasis": "WGS84(台鐵平交道公開資料的 POS 欄位標示 WGS84,見 scripts/build_crossings.mjs:6)",
-   "checksum": "c7fa5027ed1e247b3dc902e9068f9a95"
+   "checksum": "4c375716b0b468527dd969db7389b25f"
   },
   "data/krtc.json": {
    "sourceDescription": "交通部 TDX 運輸資料流通服務(高雄捷運紅/橘線與高雄輕軌:路線幾何/站序/站間行駛時間,2026-07 抓取);輕軌班距為官方公告估算(尖峰約10分/離峰約15分)",
@@ -128,49 +128,58 @@
    "checksum": "8a9e811f550c6febfdda21b81cfa9633"
   },
   "data/rail_stories.json": {
-   "sourceDescription": "沿線小故事 344 則,與 App 同一份(shared/rail-stories/rail_stories.json,2026-11-26 逐 byte 比對相同);每則出處列在該則的 sources 欄(網址與標題),座標見 GEOMETRY_SOURCE 的 STORY",
+   "sourceDescription": "沿線小故事 386 則,與 App 同一份(shared/rail-stories/rail_stories.json,2026-12-22 逐 byte 比對相同);每則出處列在該則的 sources 欄(網址與標題),座標見 GEOMETRY_SOURCE 的 STORY",
    "sourceField": null,
    "effectiveDate": null,
    "effectiveDateField": null,
    "geometrySource": "STORY",
    "coordinateBasis": "未載明(各則座標分別查自維基百科條目、OpenStreetMap 或官方網頁,查不到的填 null)",
-   "checksum": "56e4d28fbe79e93e78671a5131d3709d"
+   "checksum": "6dbec8660f3023af316ca776078279a1"
   },
   "data/rail_stories_en.json": {
-   "sourceDescription": "沿線小故事的英文譯稿(344 則與分方向版本,鍵是故事 id 或分方向音檔名),與 App 同一份(shared/rail-stories/rail_stories_en.json,2026-11-29 逐 byte 比對相同);由中文原稿翻譯,出處同 data/rail_stories.json 對應 id 的 sources",
+   "sourceDescription": "沿線小故事的英文譯稿(386 則與分方向版本,鍵是故事 id 或分方向音檔名),與 App 同一份(shared/rail-stories/rail_stories_en.json,2026-12-22 逐 byte 比對相同);由中文原稿翻譯,出處同 data/rail_stories.json 對應 id 的 sources",
    "sourceField": null,
    "effectiveDate": null,
    "effectiveDateField": null,
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "897242d067613fa5b277792576d559e2"
+   "checksum": "d0ce555fed2f75471be36718bd1b4ee1"
   },
   "data/rail_stories_ja.json": {
-   "sourceDescription": "沿線小故事的日文譯稿(344 則與分方向版本,鍵是故事 id 或分方向音檔名),與 App 同一份(shared/rail-stories/rail_stories_ja.json,2026-11-29 逐 byte 比對相同);由中文原稿翻譯,出處同 data/rail_stories.json 對應 id 的 sources",
+   "sourceDescription": "沿線小故事的日文譯稿(386 則與分方向版本,鍵是故事 id 或分方向音檔名),與 App 同一份(shared/rail-stories/rail_stories_ja.json,2026-12-22 逐 byte 比對相同);由中文原稿翻譯,出處同 data/rail_stories.json 對應 id 的 sources",
    "sourceField": null,
    "effectiveDate": null,
    "effectiveDateField": null,
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "1cd6cc80ca1854cd621b03dba30115cc"
+   "checksum": "d0a592acdec656af674aa0ce15f2a7b2"
   },
   "data/rail_stories_ko.json": {
-   "sourceDescription": "沿線小故事的韓文譯稿(344 則與分方向版本,鍵是故事 id 或分方向音檔名),與 App 同一份(shared/rail-stories/rail_stories_ko.json,2026-11-29 逐 byte 比對相同);由中文原稿翻譯,出處同 data/rail_stories.json 對應 id 的 sources",
+   "sourceDescription": "沿線小故事的韓文譯稿(386 則與分方向版本,鍵是故事 id 或分方向音檔名),與 App 同一份(shared/rail-stories/rail_stories_ko.json,2026-12-22 逐 byte 比對相同);由中文原稿翻譯,出處同 data/rail_stories.json 對應 id 的 sources",
    "sourceField": null,
    "effectiveDate": null,
    "effectiveDateField": null,
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "37e74657fb987ca4729c9b9fa75d5a34"
+   "checksum": "ed003ac0a3d8007bfedaefa174f79019"
+  },
+  "data/rail_story_ask.json": {
+   "sourceDescription": "沿線小故事「聽完說說看」:每則一句提問,本站自寫(鍵是故事 id)",
+   "sourceField": null,
+   "effectiveDate": null,
+   "effectiveDateField": null,
+   "geometrySource": null,
+   "coordinateBasis": null,
+   "checksum": "8c271a667a5329abd24338c813ff2f50"
   },
   "data/rail_story_directions.json": {
-   "sourceDescription": "沿線小故事的分方向版本(21 則),與 App 同一份(shared/rail-stories/rail_story_directions.json,2026-11-26 逐 byte 比對相同);欄位意義見檔內「說明」,故事出處同 data/rail_stories.json 對應 id 的 sources",
+   "sourceDescription": "沿線小故事的分方向版本(21 則各有自己的字,30 則只標在車窗哪一側:國土測繪中心正射影像疊軌道逐座看過),與 App 同一份(shared/rail-stories/rail_story_directions.json,2026-12-22 逐 byte 比對相同);欄位意義見檔內「說明」,故事出處同 data/rail_stories.json 對應 id 的 sources",
    "sourceField": null,
    "effectiveDate": null,
    "effectiveDateField": null,
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "7766ce83d0820ae84ee581a66a250976"
+   "checksum": "c0f9435052a2e9cd706131576d840d19"
   },
   "data/sanying.json": {
    "sourceDescription": "路線幾何:交通部 TDX 運輸資料流通服務(新北捷運三鶯線,2026-09-27 抓取);車站座標:OpenStreetMap 貢獻者(ODbL,2026-07 擷取);站序站名:新北捷運公司官網;站間行駛時間:交通部 TDX 運輸資料流通服務(新北捷運三鶯線,2026-09-12 抓取);",
@@ -269,7 +278,7 @@
    "effectiveDateField": null,
    "geometrySource": "TDX+OSM",
    "coordinateBasis": "WGS84(OSM 段);TDX 段未載明(payload 無 CRS 欄位)——兩者實測同框,build_tdx.mjs 對 K03 的座標修正即以 OSM 座標落在 TDX 軌道幾何上離軌 0m 為據",
-   "checksum": "b502073988d490857b46c48ecb313b1d"
+   "checksum": "0be551c6ef90989efde133ee6bce01a4"
   },
   "data/tra_gps_runs.json": {
    "sourceDescription": "台鐵站間行駛曲線：由校正懸賞的乘客錄程（判定合格、車次對得上時刻表與官方誤點的資料）以 scripts/build_gps_runs.mjs 煉成。鍵＝起站|到站|加速/減速/極速（index.html gpsRunKey）；f＝段內時間比例 grid（千分比）時的距離比例（千分比），同一鍵多段行駛的中位數。",
@@ -287,7 +296,7 @@
    "effectiveDateField": null,
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "d0fc9430432052904e09c97882e80036"
+   "checksum": "59236e2ad716adbed8796a1c72ade155"
   },
   "data/tra_pass_obs.json": {
    "sourceDescription": "TDX api/historical/v2 Historical/Rail/TRA/LiveTrainDelay",
@@ -314,7 +323,7 @@
    "effectiveDateField": null,
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "1dea20490df49f8f7fc9d73c9665f6c9"
+   "checksum": "c19f919d7c872e2784ddb1c5d0f9a553"
   },
   "data/tra_schedule_dense.json": {
    "sourceDescription": "時刻表來源：https://ods.railway.gov.tw/tra-ods-web/ods/download/dataResource/railway_schedule/JSON/list 清單頁，抓取今天(2026-12-23)起連續 14 天中實際發佈得到的 14 天（2026-12-23…2027-01-0",
@@ -332,7 +341,7 @@
    "effectiveDateField": null,
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "7723b08d127dd90dc91c89492727f703"
+   "checksum": "f896f3c16152a758ae370a173fde0dcf"
   },
   "data/tra_special_trains.json": {
    "sourceDescription": "台鐵特別列車故事檔案。事實查證日期 2026-07-09（兩份網路研究＋台鐵官網/媒體抽驗＋當日時刻表交叉比對）。時效敏感條目（班次數、季節路線、退役進度）標註於 status2026，隔年應重新查證。2026-09-12 補查山嵐號固定車次（6676／6677），其餘條目未重查。",
@@ -368,7 +377,7 @@
    "effectiveDateField": null,
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "f181f121f1d0fcb746b3de9179271680"
+   "checksum": "ff4e16129a5544a5eda0ac8fd8e66b4c"
   },
   "data/track_lines.geojson": {
    "sourceDescription": "由 data/{tra,thsr_track,afr,trtc,tymc,ntdlrt,ntalrt,sanying,krtc,tmrt}.json 的 lines[].shape 與 lines[].stations 轉成 GeoJSON([lon,lat],小數 6 位),scripts/build_track_g",
@@ -377,7 +386,7 @@
    "effectiveDateField": null,
    "geometrySource": "TDX+OSM",
    "coordinateBasis": "WGS84(OSM 段);TDX 段未載明(payload 無 CRS 欄位)——兩者實測同框,build_tdx.mjs 對 K03 的座標修正即以 OSM 座標落在 TDX 軌道幾何上離軌 0m 為據",
-   "checksum": "27c689cf27048960d2a6c63a030096b9"
+   "checksum": "a0f47208de8a8b0b8b2c23b8d6f3237c"
   },
   "data/track_stations.geojson": {
    "sourceDescription": "由 data/{tra,thsr_track,afr,trtc,tymc,ntdlrt,ntalrt,sanying,krtc,tmrt}.json 的 lines[].shape 與 lines[].stations 轉成 GeoJSON([lon,lat],小數 6 位),scripts/build_track_g",

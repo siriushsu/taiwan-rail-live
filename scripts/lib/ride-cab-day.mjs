@@ -43,7 +43,7 @@ export async function cabDay({root, dir, date, modules = root + '/ride/tra/runti
     for (const t of J.trains) { const p = t.count && J.sec(t, sec); if (!p) continue; const run = runs.at(t, sec); if (!run) { count.lost++; continue; } const n = J.sec(t, sec + 1), [x, y] = spot(p.route, p.chain); v.push({t, p, x, y, car: {run, sec: J.clock(t, p), hold: !!n && p.dwell && J.clock(t, n) - J.clock(t, p) < .2}}); }
     live.set(sec, v); if (live.size > 400) live.delete(live.keys().next().value); return v;
   }
-  // 從 from 到 to 每 step 秒一格。each＝{sec, me, all 地圖上的車, l 站間, road, S 場景, convoy, changed 換場景（on 接著上一個場景走，不是瞬移）, ends 車窗裡本車的 [車頭, 車尾]（沒有資料時 null）, leap, bodies 擺出來的鄰車}
+  // 從 from 到 to 每 step 秒一格。each＝{sec, me, all 地圖上的車, l 站間, road, S 場景, convoy, changed 換場景（on 接著上一個場景走，不是瞬移）, ends 車窗裡本車的 [車頭, 車尾]（沒有資料時 null）, leap, bodies 擺出來的鄰車, keep 要有車身的車（車次 → {run, d 離本車幾公尺}）}
   function* frames(O, from, to, step) {
     if (!O.count) return; const first = J.at(O, 0).sec, last = J.at(O, O.count - 1).sec; if (last < from || first >= to) return;
     const {plan, legs} = make(O); if (!legs.length) return;
@@ -60,8 +60,11 @@ export async function cabDay({root, dir, date, modules = root + '/ride/tra/runti
       }
       // 車窗換景後要過一會兒才備妥下一個站間
       if (sec - since === READY && legs[index + 1]) convoy.extend(sceneOf(legs, index + 1));
-      seen = sec; const q = performance.now(), {me: ends, leap, bodies} = convoy.step(sec, me.car, all.filter(o => o !== me && Math.abs(o.x - me.x) < 9000 && Math.abs(o.y - me.y) < 9000).map(o => o.car));
-      yield {sec, first, O, me, all, raw, l, road, run, S, convoy, changed, ends, leap, bodies, took: performance.now() - q};
+      const others = all.filter(o => o !== me && Math.abs(o.x - me.x) < 9000 && Math.abs(o.y - me.y) < 9000).map(o => o.car), back = c => ({...c, sec: c.sec - .1});
+      seen = sec; const q = performance.now(), {me: ends, leap, bodies, keep} = convoy.step(sec, me.car, others);
+      // 真實頁面每收一包資料，時鐘會往回退零點幾秒。退這一點不能當成瞬移，否則安排好的全部重來
+      if (sec % 60 < step) { const x = convoy.step(sec - .1, back(me.car), others.map(back)); if (x.leap || x.bodies.some(c => c.leap)) throw Error(`${date} ${sec} ${O.no}：時鐘退 0.1 秒就被當成瞬移`); }
+      yield {sec, first, O, me, all, raw, l, road, run, S, convoy, changed, ends, leap, bodies, keep, took: performance.now() - q};
     }
   }
   return {J, at, frames, count, convoys, lanes, pointAt, sweep};

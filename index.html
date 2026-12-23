@@ -6354,7 +6354,7 @@ const takeEarlyMore = (() => {
 
   <footer class="site-foot">
     <details class="foot-box">
-      <summary><span>更新紀錄</span><span class="foot-sub">最後更新：2026/12/23</span></summary>
+      <summary><span>更新紀錄</span><span class="foot-sub">最後更新：2026/12/24</span></summary>
       <!-- 第一層是「最近更新」的檢視,不是正本:每一條都用 data-cl-of 指向第二層某條的 data-cl。
            要把一條擠出第一層之前,它的正本必須已經在第二層存在——2026-08-03 就踩過一次:8/1 的
            衛星計費那條只活在第一層(第二層只有一句夾在 7/25 條目裡、日期對不上的附帶說明),
@@ -6362,13 +6362,13 @@ const takeEarlyMore = (() => {
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
+        <li data-cl-of="stories1224"><span class="d">12/24</span><span>沿線小故事新增 36 個車站和 6 則人物故事，全台共 386 則。另外有 46 則改得更像在說故事，寫錯或過期的內容也訂正了，配音一併重錄。</span></li>
+        <li data-cl-of="tratracks1223"><span class="d">12/24</span><span>台鐵地圖補上 141 條現場有、原本漏畫的渡線，四城、貢寮等站也補上側線；內壢、平鎮、龍井和康樂到知本改到新軌道的位置。兩班車疊在一起的情形少了八成多，到站和離站時間不變。</span></li>
+        <li data-cl-of="trasound1224"><span class="d">12/24</span><span>跟著台鐵列車時，車聲改成實地錄的聲音，會依發車、行駛、進站變化，接近平交道會鳴笛，也聽得到對向列車通過。</span></li>
+        <li data-cl-of="sleighoutside1223"><span class="d">12/24</span><span>聖誕老人視角多了「車外」：從旁邊看聖誕老人駕著雪橇、兩頭麋鹿在前面跑，可以拉近、轉方向。雪橇前進時不再抖動，停在終點站時雪也會繼續飄。</span></li>
+        <li data-cl-of="ridenextstop1224"><span class="d">12/24</span><span>列車視角離站後也會播「下一站」，快到站時再播一次。沿線小故事念到一半遇到播報會先停，播完接著念。</span></li>
+        <li data-cl-of="ridemeet1224"><span class="d">12/24</span><span>列車視角在單線上遇到對向來車時，對向車會先在有兩條軌道的地方停下來，等你搭的這班車過了再開。</span></li>
         <li data-cl-of="rideoutside1223"><span class="d">12/23</span><span>新自強號的列車視角多了「車外」：在列車旁邊跟著跑，可以拉近、轉方向，看得到窗內的乘客、車燈和轉動的車輪，下雨時還有水花。</span></li>
-        <li data-cl-of="openfilms1223"><span class="d">12/23</span><span>電腦首頁的開場影片用最新的建築和軌道全部重錄，增加到十四段。新加入看得到龜山島的宜蘭海岸，還有下雨的文湖線和基隆港。</span></li>
-        <li data-cl-of="ridezen1223"><span class="d">12/23</span><span>列車視角的控制列旁多了「列車放空」：按下後畫面只留風景，點一下叫回按鈕，換車時淡出淡入，不再跳回地圖。掛超過 20 分鐘，也會繼續換下一班。</span></li>
-        <li data-cl-of="ridecabin1223"><span class="d">12/23</span><span>台鐵列車視角的車內改照這班車的車款：新自強、太魯閣、PP 自強、柴聯自強、莒光和藍皮普快的座椅與內裝都重做過，機捷直達車也是。</span></li>
-        <li data-cl-of="ridemeal1223"><span class="d">12/23</span><span>列車視角的乘客動作更自然，有人會打瞌睡。用餐時間搭台鐵對號列車，還會看到有人拿著筷子吃便當。</span></li>
-        <li data-cl-of="ridefog1223"><span class="d">12/23</span><span>修正列車視角起霧時，遠處的山、樹和大樓變成一片白。現在會慢慢淡進霧裡，天空也一起起霧，傍晚和夜裡的霧跟著變暗。</span></li>
-        <li data-cl-of="treegrow1223"><span class="d">12/23</span><span>地景地圖拉近時，樹不再突然換一個樣子：枝葉會慢慢長出來，遠近交界的樹色也調得更接近。</span></li>
         <li data-cl-of="xmastrains1223"><span class="d">12/23</span><span>補上台鐵聖誕和元旦期間追加的 10 班自強號，日期是 12/24 到 1/4。</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
@@ -6403,6 +6403,10 @@ const takeEarlyMore = (() => {
         <li data-cl="weatherapp1023"><span class="d">10/23</span><span>修正 App 颱風資訊整份重複顯示，改為各系統公告；補上新北環狀線、三鶯線 10/23 約 15 分鐘班距，淡海與安坑仍待確認</span></li>
         <li data-cl="weather1022"><span class="d">10/22</span><span>新增颱風期間全台鐵道營運提醒與官方來源，明確標示停駛、調整班距及待確認資訊；地圖有車不代表實際開行；開啟颱風公告時跟車卡暫時隱藏</span></li>
         <li class="grp">路網與車站</li>
+        <li data-cl="tratracks1223"><span class="d">12/24</span><span>台鐵地圖補上 141 條現場有、原本漏畫的渡線，四城、貢寮等站也補上側線；內壢、平鎮、龍井和康樂到知本改到新軌道的位置。兩班車疊在一起的情形少了八成多，到站和離站時間不變。</span></li>
+        <li data-cl="sleighoutside1223"><span class="d">12/24</span><span>聖誕老人視角多了「車外」：從旁邊看聖誕老人駕著雪橇、兩頭麋鹿在前面跑，可以拉近、轉方向。雪橇前進時不再抖動，停在終點站時雪也會繼續飄。</span></li>
+        <li data-cl="ridenextstop1224"><span class="d">12/24</span><span>列車視角離站後也會播「下一站」，快到站時再播一次。沿線小故事念到一半遇到播報會先停，播完接著念。</span></li>
+        <li data-cl="ridemeet1224"><span class="d">12/24</span><span>列車視角在單線上遇到對向來車時，對向車會先在有兩條軌道的地方停下來，等你搭的這班車過了再開。</span></li>
         <li data-cl="rideoutside1223"><span class="d">12/23</span><span>新自強號的列車視角多了「車外」：在列車旁邊跟著跑，可以拉近、轉方向，看得到窗內的乘客、車燈和轉動的車輪，下雨時還有水花。</span></li>
         <li data-cl="ridecabin1223"><span class="d">12/23</span><span>台鐵列車視角的車內改照這班車的車款：新自強、太魯閣、PP 自強、柴聯自強、莒光和藍皮普快的座椅與內裝都重做過，機捷直達車也是。</span></li>
         <li data-cl="ridemeal1223"><span class="d">12/23</span><span>列車視角的乘客動作更自然，有人會打瞌睡。用餐時間搭台鐵對號列車，還會看到有人拿著筷子吃便當。</span></li>
@@ -6829,6 +6833,8 @@ const takeEarlyMore = (() => {
         <li><span class="d">7/16</span><span>捷運準確度升級：六家捷運依官方到站看板即時校正，國定假日自動改跑假日班表</span></li>
         <li><span class="d">7/9</span><span>台鐵即時誤點上線——介接交通部 TDX 平臺每分鐘更新；7/11 起開站即真實時刻、捷運改逐班推演</span></li>
         <li class="grp">跟車、搜尋與車站看板</li>
+        <li data-cl="trasound1224"><span class="d">12/24</span><span>跟著台鐵列車時，車聲改成實地錄的聲音，會依發車、行駛、進站變化，接近平交道會鳴笛，也聽得到對向列車通過。</span></li>
+        <li data-cl="stories1224"><span class="d">12/24</span><span>沿線小故事新增 36 個車站和 6 則人物故事，全台共 386 則。另外有 46 則改得更像在說故事，寫錯或過期的內容也訂正了，配音一併重錄。</span></li>
         <li data-cl="taigi1218"><span class="d">12/18</span><span>點車站打開看板，站名旁多了台語念法的標籤，按一下播放教育部《臺灣台語常用詞辭典》的真人錄音；台鐵、高鐵、捷運、輕軌與林鐵共收錄五百多站，辭典沒有的站不顯示</span></li>
         <li data-cl="xferday1218"><span class="d">12/18</span><span>修正跟車卡「你的接續班次」：改照當天的班表列出，週五、週末與假日不再混進別天才有的班次；全台同框的高鐵看板也不再寫「已套用台鐵即時誤點」</span></li>
         <li data-cl="tymcdepart1214"><span class="d">12/14</span><span>修正機場捷運長庚醫院等中途站的即時看板：倒數改照官方表定發車時刻，普通車不再比官網早 2～3 分鐘</span></li>
@@ -8292,8 +8298,8 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1223m：手機跑不動列車視角時自動畫質直接降到輕量；台鐵待避排完再核對象與放行時刻；台鐵班表窗推進到 1/5，補 10 班加開車。
 // v1223s：台鐵站內讓車先核對對象、班表到 1/5、聖誕元旦加開 10 班。
 // v1223u：台鐵站內讓車先核對對象、班表到 1/5、聖誕元旦加開 10 班（疊到號誌之後）。
-// v1223v：列車視角——新自強車外視角、台鐵車內照車款、乘客會打瞌睡與吃便當、列車放空、起霧時遠山與樹不再一片白（疊到 v1223u 之後）；地景的樹拉近時慢慢長出來、重疊外牆的窗戶不再閃；電腦首頁開場影片重錄成十四段。
-const BUILD = 'v1223v';
+// v1224a：台鐵補軌與選股、單線會車停等、沿線小故事 386 則、自錄車聲、離站也播下一站、聖誕老人視角車外。
+const BUILD = 'v1224a';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -14827,7 +14833,7 @@ function trainPosAt(tr, t) {
   return { lat: s[g.i].lat + (s[g.i + 1].lat - s[g.i].lat) * g.f, lon: s[g.i].lon + (s[g.i + 1].lon - s[g.i].lon) * g.f };
 }
 // 位置時鐘只取本車時刻、TDX 及實際定位。車身占用可以影響進路，不能改寫時間。
-function trainPos(tr, t) { const v = liveDelaySec(tr); return trainPosAt(tr, traOriginWaitT(tr, t - v, v)); }
+function trainPos(tr, t) { const v = liveDelaySec(tr), own = traOriginWaitT(tr, t - v, v); return trainPosAt(tr, own - traFollowSec(tr, own)); }
 // 台鐵始發車從表定發車前 TRA_ORIGIN_LEAD_SEC 秒起停在始發月台，到依最新實報推算的發車時刻才開；
 // 誤點後來上調也留在月台，不從地圖消失。App 對應 RailcoreConfig.APP_TRA_ORIGIN_LEAD_SEC、N1Eval.originWait。
 // 只改畫在哪（trainPos），列車時鐘與到離站時刻不變；起點用實體股道排程的首站時刻。
@@ -14850,9 +14856,9 @@ const BLOCK_SYS = { tra_sched: 1 };
 const _blockHold = new Map(), _blockCapped = new Set(), _blockGap = new Map(), _blockPrevD = new Map(), _blockSide = new Map();
 let _blockSim = null, _blockRoster, _blockFeed, _blockPhysical;
 function blockKeyOf(tr) { if (tr._bkTrain !== tr.train || tr._bkSys !== tr.sys) { tr._bkTrain = tr.train; tr._bkSys = tr.sys; tr._blockKey = (tr.sys || '') + ':' + tr.train; } return tr._blockKey; } // 跨系統車次會撞號,不能只用車次;sys 由 applySchedSystems 標定後不再變,鍵記在車上
-function blockHoldSec(tr) { if (isPlayTrain(tr) || tr._crowdV != null) return 0; return _blockHold.size && BLOCK_SYS[tr.sys] ? (_blockHold.get(blockKeyOf(tr)) || 0) : 0; } // 自製車看不到閉塞;乘客回報的位置已經是實際位置,不再疊閉塞扣車
+function blockHoldSec(tr) { if (isPlayTrain(tr) || tr._crowdV != null) return 0; return _blockHold.size && BLOCK_SYS[tr.sys] ? (_blockHold.get(blockKeyOf(tr)) || 0) : traFollowSec(tr, state.simSec - liveDelaySec(tr)); } // 自製車看不到閉塞;乘客回報的位置已經是實際位置,不再疊閉塞扣車
 function restartRideBlocks() {
-  _blockSim = null;
+  _blockSim = _traInferSec.at = null;
   updateBlockHolds();
 }
 function updateBlockHolds() {
@@ -14873,6 +14879,7 @@ function updateBlockHolds() {
   for (const tr of state.trains) if (tr.sys === 'tra_sched') liveDelaySec(tr);
   physical?.planStationTracks?.(state.trains, state.simSec, liveDelaySec, live, schedWrapT,
     physical.formationLengthM, state.live?.obs, null, isDr1000, null, opening?.upstream);
+  traFollowStep();
   state._block = { holds: _blockHold, capped: _blockCapped };
 }
 
@@ -18161,21 +18168,21 @@ function crossingAt(cp) {
 // 精確法(演算法 A):對每班車,找其路徑上位於本平交道所屬線、且 dA/dB 夾住 crossing.d 的
 // 相鄰停靠段,依沿線里程比例線性插值出通過時刻(等同反解 trainPos)。segLn/dA/dB 由
 // assignSchedShapePathsFor 依「路徑組裝時的站-線對應」逐段指派,跨線班次自然吃對線,免自行猜。
+function crossingSegSec(cr, sg, nx) {   // 這一段經過本平交道的表定秒;不經過回 null
+  if (!sg.segLn || sg.segLn.id !== cr.lnId) return null; // 只認貼在本線的段 → 自動濾掉不行經此線的車
+  if (!(sg.dB - sg.dA) || cr.d < Math.min(sg.dA, sg.dB) || cr.d > Math.max(sg.dA, sg.dB)) return null;
+  const f = Math.abs(cr.d - sg.dA) / schedSegmentKm(sg); // 含跨線末端短接續的全段里程比例
+  return sg.rp ? segProgToTime(sg, f)
+    : sg.depSec + f * (nx.arrSec - sg.depSec);         // 加減速反解通過時刻;無跑段曲線退等速
+}
 function crossingPasses(cr) {
   const now = state.simSec;
   const byTrain = new Map();
   for (const tr of state.trains) {
     const s = tr.stops;
     for (let i = 0; i < s.length - 1; i++) {
-      const sg = s[i];
-      if (!sg.segLn || sg.segLn.id !== cr.lnId) continue; // 只認貼在本線的段 → 自動濾掉不行經此線的車
-      const denom = sg.dB - sg.dA;
-      if (!denom) continue;
-      const lo = Math.min(sg.dA, sg.dB), hi = Math.max(sg.dA, sg.dB);
-      if (cr.d < lo || cr.d > hi) continue;
-      const f = Math.abs(cr.d - sg.dA) / schedSegmentKm(sg); // 含跨線末端短接續的全段里程比例
-      const tSched = sg.rp ? segProgToTime(sg, f)
-        : sg.depSec + f * (s[i + 1].arrSec - sg.depSec);   // 加減速反解通過時刻;無跑段曲線退等速
+      const tSched = crossingSegSec(cr, s[i], s[i + 1]);
+      if (tSched == null) continue;
       const dlSec = liveDelaySec(tr);                       // 台鐵即時誤點(貼近現在時刻才作用)
       const pass = tSched + dlSec;
       const delta = ((pass - now) % 86400 + 86400) % 86400; // 跨午夜循環時刻
@@ -23955,6 +23962,9 @@ function railStoriesFetch(lang) {
 function railPodcastFetch() {
   return fetchJSON('./data/podcast_links.json');
 }
+function railStoryAskFetch() {
+  return fetchJSON('./data/rail_story_ask.json');
+}
 function musicPoolById(id) { return (window.MUSIC_DATA.pools || []).find(p => p.id === id) || null; }
 function musicShippedPools() { return (window.MUSIC_DATA.pools || []).filter(p => p.tracks && p.tracks.length); }
 
@@ -24781,6 +24791,101 @@ function ambWebSet(o) {
     }
   });
 }
+// ── 台鐵實錄車聲:跟台鐵列車時取代上面那條 loop ───────────────────────────────────────────
+// 自錄素材,可以公開,所以是一般的 mp3(scripts/build_tra_sound.py 產)。App 對應 railcore 的 M6TraSound,規則要一起改。
+const TRA_SND = { run: 48.8, depart: 38.1, arrive: 24.15 };   // 各段秒數
+const TRA_SND_XF = 2;            // 換段交疊秒數
+const TRA_SND_MAX_RATE = 1.5;    // 倍速再快,發車與進站就對不上畫面,只放行駛聲
+const TRA_SND_HORN_LEAD = 5, TRA_SND_HORN_GAP = 120;   // 到平交道前幾秒鳴笛;市區道口很密,兩聲至少隔這麼久
+const traSnd = { bufs: {}, out: null, cur: null, want: null, bad: false, hornAt: -1e9, met: {} };
+// 列車時鐘 t 這一刻該放哪一段、從第幾秒放。進站段對齊停妥那一刻;通過不停的站不算。
+function traSndCue(stops, t, rate) {
+  if (!(rate > 0 && rate <= TRA_SND_MAX_RATE)) return { clip: 'run', at: 0 };
+  let since = Infinity, left = Infinity;
+  for (const s of stops) {
+    if (s.stop === false) continue;
+    if (s.depSec > t) { left = Math.max(0, s.arrSec - t) / rate; break; }
+    since = (t - s.depSec) / rate;
+  }
+  // 1.5:每秒才判一次,留餘裕給交疊,發車段不會在交疊途中放完
+  if (left <= TRA_SND.arrive) return { clip: 'arrive', at: TRA_SND.arrive - left };
+  if (since < TRA_SND.depart - TRA_SND_XF - 1.5) return { clip: 'depart', at: since };
+  return { clip: 'run', at: 0 };
+}
+function traSndHornDue(tr, t, rate) {
+  const s = tr.stops;
+  for (let i = 0; i < s.length - 1; i++) {
+    if (s[i + 1].arrSec <= t || s[i].depSec > t + TRA_SND_HORN_LEAD * rate) continue;
+    for (const cr of state.crossings || []) {
+      const c = cr.noSched ? null : crossingSegSec(cr, s[i], s[i + 1]);
+      if (c != null && c > t && c <= t + TRA_SND_HORN_LEAD * rate) return true;
+    }
+  }
+  return false;
+}
+function traSndTrain() {
+  const tr = state.followTrain;
+  return !musicIsApp() && !traSnd.bad && tr && tr.sys === 'tra_sched' && !tr.xmasSleigh ? tr : null;
+}
+function traSndLoad(clip) {
+  return traSnd.bufs[clip] || (traSnd.bufs[clip] = fetch('audio/tra/' + clip + '.mp3')
+    .then(r => { if (!r.ok) throw new Error('tra sound ' + r.status); return r.arrayBuffer(); })
+    .then(ab => new Promise((res, rej) => ambWebCtx().decodeAudioData(ab, res, rej))));
+}
+// 兩段直線湊近等功率曲線:交疊中間不會凹一塊
+function traSndRamp(g, to, sec) {
+  const t = ambWeb.ctx.currentTime, v = g.value;
+  g.cancelScheduledValues(t); g.setValueAtTime(v, t);
+  g.linearRampToValueAtTime(to ? .707 : v * .707, t + sec / 2); g.linearRampToValueAtTime(to, t + sec);
+}
+function traSndSource(buf, at, clip) {
+  const ctx = ambWeb.ctx, src = ctx.createBufferSource(), g = ctx.createGain();
+  if (!traSnd.out) { traSnd.out = ctx.createGain(); traSnd.out.connect(ctx.destination); }
+  src.buffer = buf; src.connect(g); g.connect(traSnd.out); src.onended = () => g.disconnect();
+  if (clip === 'run') {   // mp3 前後的編碼空白不進循環:有些引擎解碼時已經去掉,有些留著
+    src.loop = true; src.loopStart = buf.duration - TRA_SND.run > .01 ? 1105 / buf.sampleRate : 0; src.loopEnd = src.loopStart + TRA_SND.run;
+    at += src.loopStart;
+  }
+  src.start(0, at);
+  return { clip, src, g: g.gain };
+}
+function traSndStop(sec) {
+  const c = traSnd.cur; traSnd.want = traSnd.cur = null;
+  if (c) { traSndRamp(c.g, 0, sec); c.src.stop(ambWeb.ctx.currentTime + sec + .1); }
+}
+function traSndFail() { traSndStop(AMB_FADE_S); traSnd.bad = true; }   // 抓不到就回到原本那條 loop
+function traSndFx(clip) {
+  if (!traSnd.cur) return;
+  traSndLoad(clip).then(buf => { if (traSnd.cur) traSndSource(buf, 0, clip).g.value = 1; }).catch(() => {});
+}
+// 交會:對向車的車頭到窗邊時放一次。d=兩車中心距(m),closing=每秒接近幾公尺;80 m 約半列車長。
+function traSndMeet(no, d, closing) {
+  if (!traSnd.cur || state.speedMult * SCHED_K > TRA_SND_MAX_RATE || d > 80 + closing) return;
+  const now = performance.now();
+  if (now - (traSnd.met[no] || -1e9) < 9e5) return;
+  traSnd.met[no] = now; traSndFx('meet');
+}
+function traSndTick(tr, gain, cut) {
+  if (!tr) { if (traSnd.want) traSndStop(cut ? .018 : AMB_FADE_S); return; }
+  const ctx = ambWebCtx();
+  if (ctx.state !== 'running') return;   // 還沒解鎖就排進去,解鎖後會從錯的秒數開始;下一秒再試
+  ['run', 'depart', 'arrive', 'horn', 'meet'].forEach(c => traSndLoad(c).catch(() => {}));
+  const rate = state.speedMult * SCHED_K, t = followDisplaySec(tr), cue = traSndCue(tr.stops, t, rate);
+  if (!traSnd.want || traSnd.want.clip !== cue.clip || traSnd.want.no !== tr.train) {
+    const want = traSnd.want = { clip: cue.clip, no: tr.train }, asked = ctx.currentTime;
+    traSndLoad(cue.clip).then(buf => {
+      if (traSnd.want !== want) return;
+      const at = cue.clip === 'run' ? 0 : cue.at + ctx.currentTime - asked, old = traSnd.cur;
+      if (old) { traSndRamp(old.g, 0, TRA_SND_XF); old.src.stop(ctx.currentTime + TRA_SND_XF + .1); }
+      traSnd.cur = traSndSource(buf, at, cue.clip); traSnd.cur.g.value = 0;
+      traSndRamp(traSnd.cur.g, 1, old ? TRA_SND_XF : AMB_FADE_S);
+      traSnd.out.gain.value = gain;
+    }).catch(() => { if (traSnd.want === want) traSndFail(); });
+  } else if (traSnd.cur && Math.abs(traSnd.out.gain.value - gain) > .001) traSnd.out.gain.setTargetAtTime(gain, ctx.currentTime, .05);
+  if (rate <= TRA_SND_MAX_RATE && performance.now() - traSnd.hornAt > TRA_SND_HORN_GAP * 1000 && traSnd.cur && traSndHornDue(tr, t, rate)) {
+    traSnd.hornAt = performance.now(); traSndFx('horn');
+  }
+}
 function ambLoadPref() { try { return JSON.parse(localStorage.getItem('trainmap-ambience') || '{}').on === true; } catch (e) { return false; } }
 function ambSavePref() { try { localStorage.setItem('trainmap-ambience', JSON.stringify({ on: !!state.amb.on })); } catch (e) {} }
 // 跟隨相機每幀把目標位置丟進來;速度留給 1Hz 的 ambTick 算(每幀算等於 60Hz 的三角函數)。
@@ -24803,13 +24908,16 @@ function ambTick(force) {
   if (a.lat != null) { a.plat = a.lat; a.plon = a.lon; a.pat = a.at; }
   // 車窗有自己的車聲。上車起即讓位，回圖再按跟隨狀態恢復，不改地圖車聲偏好。
   const aboard = !!(a.on && window.RideTransport?.snapshot?.());
-  const want = !!(a.on && moving && !aboard) || (musicSceneSound && musicSceneRunning && state.music.enabled);   // 車庫場景頁不看車聲開關，由音樂鈕一起管
+  const scene = musicSceneSound && musicSceneRunning && state.music.enabled;   // 車庫場景頁不看車聲開關，由音樂鈕一起管
+  const want = !!(a.on && moving && !aboard) || scene;
+  const tra = want && !scene ? traSndTrain() : null, loop = want && !tra;   // 跟台鐵:換成實錄的分段車聲
   const gain = Math.max(0, Math.min(1, state.music.vol * AMB_GAIN));
-  if (force || want !== a.playing || (want && gain !== a.gain)) {
-    a.playing = want; a.gain = gain;
-    (musicIsApp() ? window.RAIL_NATIVE_AUDIO.setAmbience({ on: want, src: AMB_SRC, gain })
-      : ambWebSet({ on: want, gain, cut: aboard })).catch(() => {});
+  if (force || want !== a.playing || loop !== a.loop || (loop && gain !== a.gain)) {
+    a.playing = want; a.loop = loop; a.gain = gain;
+    (musicIsApp() ? window.RAIL_NATIVE_AUDIO.setAmbience({ on: loop, src: AMB_SRC, gain })
+      : ambWebSet({ on: loop, gain, cut: aboard })).catch(() => {});
   }
+  traSndTick(tra, gain, aboard);
 }
 function ambSetOn(on) {
   const a = state.amb; if (!a) return;
@@ -24829,7 +24937,7 @@ function ambBindToggle() {
   fetch(AMB_WEB_SRC, { method: 'HEAD' }).then(r => { if (r.ok) row.classList.add('avail'); }).catch(() => {});
 }
 function initAmbience() {
-  state.amb = { on: false, playing: false, gain: 0, lat: null, lon: null, at: 0, plat: null, plon: null, pat: 0 };
+  state.amb = { on: false, playing: false, loop: false, gain: 0, lat: null, lon: null, at: 0, plat: null, plon: null, pat: 0 };
   if (!ambAvailable()) return;
   state.amb.on = ambLoadPref();
   setInterval(ambTick, 1000);
@@ -32023,8 +32131,11 @@ function scanFollowEvents() {
     const dot = mvx * ovx + mvy * ovy;
     if (dw && dot > 0) pushFollowEvent('pass:' + o.train,
       () => t('{kind} {train} 通過——本列車待避禮讓', { kind: trainTypeName(o.typeName), train: o.train }));
-    else if (dot < 0) pushFollowEvent('meet:' + o.train,
-      () => t('與 {kind} {train} 交會', { kind: trainTypeName(o.typeName), train: o.train }));
+    else if (dot < 0) {
+      pushFollowEvent('meet:' + o.train,
+        () => t('與 {kind} {train} 交會', { kind: trainTypeName(o.typeName), train: o.train }));
+      if (!dw) traSndMeet(o.train, haversineKm(myP, p) * 1000, (haversineKm(myP, myQ) + haversineKm(p, q)) * 1000 / 30);
+    }
     else if (myMoving && dot > 0) { /* 同向併行,不記避免雜訊 */ }
   }
 }
@@ -32390,7 +32501,7 @@ const FP_SPEED_KEEP_SEC = 2, FP_SPEED_KEEP_REAL_SEC = 0.25;
 const _fpEff = { tr: null, hist: [], kmh: 0 };
 // 速度取相鄰幀的同車有效時刻。時鐘反向校正後重建視窗，避免把回跳計入車速。
 function followSpeedKmh(tr) {
-  const s = state.simSec, e = s - liveDelaySec(tr);
+  const s = state.simSec, e = s - liveDelaySec(tr) - blockHoldSec(tr);
   let hist = _fpEff.tr === tr ? _fpEff.hist : [];
   const last = hist[hist.length - 1];
   if (last && last.s === s) {
@@ -34248,33 +34359,50 @@ function applyTraLivePayload(d) {
   if (!_traPrime) evalTraAnomaly(m.size, d10, maxDelay); // 同號重複列只算一班，不膨脹異常比例
   return { total: m.size, delayed, d10, maxDelay };
 }
-// ── 站內待避／交會推定（預設 W1、W1s、W2 都開；window.TRA_INFER 可列出要開的種類，設成 '' 關閉，供重播對照）──
-// W1 同向：L 在可讓後車通過的停靠站到期該開、實報仍在該站、誤點≤2 分，同向 F 照自己誤點會在到期前後兩分鐘內通過、
-//   並在 L 下一個可越過的站之前追上 → L 留到 F 的畫面時鐘通過該站再 30 秒。
-// W1s：班表本身排了 F 在 L 停站期間到達或通過該站（表定越行）時，F 晚到的視窗放寬到 TRA_INFER_SCHED_SEC，其餘條件同 W1。
+// ── 站內待避／交會推定（預設 W1、W1s、W2、W2s、W3、W3s 都開；window.TRA_INFER 可列出要開的種類，設成 '' 關閉，供重播對照）──
+// W1 同向：L 在可讓後車通過的停靠站到期該開、實報仍在該站、誤點≤2 分，同向 F 照自己誤點會在到期前後兩分鐘內到站，而且
+//   ①班表排了 F 在 L 停站期間到達或通過本站（表定越行），到 L 下一個可越過的站時 F 落後不到一分鐘（慢車來不及先走）；或
+//   ②班表上 F 本來早 L 兩分鐘以上、只是晚了，現在會追上（L 不是始發時，F 還要不停本站、實報已在兩站內）
+//   → L 留到 F 的畫面時鐘通過該站再 30 秒。沒排越行又原本就在後面的 F 不算：兩班都準點也會因通過時刻是估計值而看似追上。
+// W1s：①而且 L 誤點≤1 分時，F 晚到的視窗放寬到 TRA_INFER_SCHED_SEC。L 到站就晚三分以上時，F 也晚得差不多（-2 到 4 分）、
+//   不停本站、一分鐘內會到（F 沒有比 L 更晚時要已到期一分鐘）、L 先走會被它貼上一分鐘以上，也照班表讓。
 // W2 單線：Y 在停靠站到期該開、下一段單線，對向 X 照自己誤點已離開下一站 → Y 留到 X 的畫面時鐘到站再 20 秒。
+// W2s 班表排對向先過：X 表定在 Y 開車前就清出這段單線，兩班誤點差不多（X 比 Y 多晚 -2 到 5 分，或多晚 6 到 9 分但四分鐘內會到）時照班表的先後
+//   → Y 到站就晚三分以上、X 還沒離開對面站（Y 要已報到）、Y 還沒報到本站（X 要已離開）、Y 不停本站但排了運轉停車，都一樣留到 X 到站。
+// W3 同向間隔：同一條線上表定早 L 五分鐘內、也停本站的 F，照自己誤點要在 L 到期前兩分鐘到到期後一分鐘（L 始發為兩分鐘）之間才開
+//   → L 留到 F 開出滿兩分鐘。L 之後比 F 快兩分鐘以上的不算（可能先放 L）。F 自己也被推定留站時，從它放行起算。
+// W3s 前車已在本站：實報已把 F 報到本站時先後更確定，三項放寬——L 自己還沒報到本站、L 到站就晚三分以上都算；L 始發時表定差放寬到二十分鐘。
 // W2b／W2p／W2c 只在重播明列時開（見 traInferStep、traInferMeet），七日事後證實率未達採用門檻，預設不開。
 // 證據界線：最近一次到期（表定離站＋目前誤點）後 TRA_INFER_EVIDENCE_SEC 秒本車誤點仍未上調＝其實已開，取消留置回到照誤點的位置；本車實報換站即失效。
 // 只讀現在時刻、班表與近一小時實報（開頁時由附帶歷史重建），連續觀看與重新開頁得到相同結果。
-const TRA_INFER_EVIDENCE_SEC = 240, TRA_INFER_WINDOW_MS = 3600e3, TRA_INFER_SCHED_SEC = 300;
+const TRA_INFER_EVIDENCE_SEC = 240, TRA_INFER_WINDOW_MS = 3600e3, TRA_INFER_SCHED_SEC = 300, TRA_INFER_GAP_SEC = 120;
 const _traInferHist = new Map(); // 車次 → [[來源毫秒, 站序, 誤點分, 班表日]]
 const _traInfer = new Map();     // blockKey → 本秒的留置推定
 let _traInferFrames = new Set(), _traInferNewest = -Infinity, _traInferIdx = null;
-function traInferMode() { const v = globalThis.TRA_INFER; return v === undefined ? 'W1,W1s,W2' : v; }
+function traInferMode() { const v = globalThis.TRA_INFER; return v === undefined ? 'W1,W1s,W2,W2s,W3,W3s' : v; }
 function traInferOn(kind) {
   const v = traInferMode();
   return !!v && (v === true || v === '1' || String(v).split(',').includes(kind));
 }
 function traInferReset() { _traInferHist.clear(); _traInferFrames = new Set(); _traInferNewest = -Infinity; _traInfer.clear(); }
-function traInferMid(day) { return Date.parse(day + 'T00:00:00+08:00'); }
+const _traInferMids = new Map();
+function traInferMid(day) {
+  if (!_traInferMids.has(day)) _traInferMids.set(day, Date.parse(day + 'T00:00:00+08:00'));
+  return _traInferMids.get(day);
+}
 function traInferIndex() {
   if (_traInferIdx?.roster === state.trains) return _traInferIdx;
-  const byNo = new Map(), at = new Map();
+  const byNo = new Map(), run = new Map(), dep = new Map(); // run：'本站>下一站' → [車, 站序]；dep：站名 → 照表定離站時刻排好的 [毫秒, 車, 站序]
   for (const tr of state.trains || []) if (tr.sys === 'tra_sched' && tr.stops?.length) {
     if (!byNo.has(String(tr.train))) byNo.set(String(tr.train), tr);
-    tr.stops.forEach((st, j) => (at.get(st.name) || at.set(st.name, []).get(st.name)).push([tr, j]));
+    tr.stops.forEach((st, j) => {
+      const way = st.name + '>' + tr.stops[j + 1]?.name;
+      (run.get(way) || run.set(way, []).get(way)).push([tr, j]);
+      if (tr._rday) (dep.get(st.name) || dep.set(st.name, []).get(st.name)).push([traInferMid(tr._rday) + st.depSec * 1000, tr, j]);
+    });
   }
-  return _traInferIdx = { roster: state.trains, byNo, at };
+  for (const list of dep.values()) list.sort((a, b) => a[0] - b[0]);
+  return _traInferIdx = { roster: state.trains, byNo, run, dep };
 }
 function traInferRecord(d) {
   if (Array.isArray(d.recent) && !_traInferFrames.size) for (const f of d.recent) traInferAddFrame(f);
@@ -34313,21 +34441,26 @@ function traInferAddFrame(f) {
     for (const x of _traInferFrames) if (x < cut) _traInferFrames.delete(x);
   }
 }
+const _traInferRowsOf = new WeakMap(); // 車 → 上次整理的時刻與結果；同一瞬間會被很多班車問到
 function traInferRows(tr, nowMs) {
-  const floor = nowMs - TRA_INFER_WINDOW_MS;
-  return (_traInferHist.get(String(tr.train)) || []).filter(x => x[3] === tr._rday && x[0] >= floor && x[0] <= nowMs);
+  const list = _traInferHist.get(String(tr.train));
+  if (!list) return [];
+  const now = Math.round(nowMs), size = list.length, memo = _traInferRowsOf.get(tr);
+  if (memo?.now === now && memo.list === list && memo.size === size) return memo.rows;
+  const floor = now - TRA_INFER_WINDOW_MS, rows = list.filter(x => x[3] === tr._rday && x[0] >= floor && x[0] <= now);
+  _traInferRowsOf.set(tr, { now, list, size, rows });
+  return rows;
 }
-function traInferRowAt(rows, ms) { let r = null; for (const x of rows) { if (x[0] > ms) break; r = x; } return r; }
-// 本車畫面時鐘（表定＋當時誤點）走到第 j 站到站的時刻；還沒走到回 Infinity。
-function traInferPassMs(tr, j, nowMs) {
-  const rows = traInferRows(tr, nowMs), target = traInferMid(tr._rday) + tr.stops[j].arrSec * 1000;
-  let start = -Infinity, d = rows.length ? rows[0][2] : 0;
-  for (let i = 0; i <= rows.length; i++) {
-    const end = i < rows.length ? rows[i][0] : nowMs, at = target + d * 60e3;
-    if (at < end) return Math.max(at, start);
-    if (i < rows.length) { start = rows[i][0]; d = rows[i][2]; }
-  }
-  return Infinity;
+function traInferRowAt(rows, ms) { let i = rows.length - 1; while (i >= 0 && rows[i][0] > ms) i--; return i < 0 ? null : rows[i]; }
+// 這班車到第 j 站（at 給 'depSec' 則為離站）的時刻，照過站之前最後一筆誤點算；還沒到回 Infinity。
+// 時鐘走過之後誤點又往上報＝其實還沒到（還沒開），時刻跟著往後移；實報已在更後面的站就不晚於那一筆。
+// 過站之後在別站增減的誤點不回頭改這一站的時刻，否則等它的車放行上路後還會跟著前後跳。
+function traInferPassMs(tr, j, nowMs, at = 'arrSec') {
+  const rows = traInferRows(tr, nowMs), i = rows.findIndex(x => at === 'depSec' ? x[1] > j : x[1] >= j), there = rows[i];
+  const row = !there ? rows[rows.length - 1] : there[1] === j ? there : rows[i - 1] || there;
+  const ms = traInferMid(tr._rday) + tr.stops[j][at] * 1000 + (row ? row[2] : 0) * 60e3;
+  if (there) return Math.min(ms, there[0]);
+  return ms < nowMs ? ms : Infinity;
 }
 // 該站在這班的行進方向有第二股可停：前後各往外走到待避股道表上有的站名（與班表階段 overtakeTrackFree 同一走法），
 // 表上沒有的中間站（例如新設站）不會讓查表落空。
@@ -34341,96 +34474,156 @@ function traInferOvertake(tr, k) {
   const t = here.dirs?.[nb(-1) + '>' + nb(1)];
   return !!t && t.length >= 2;
 }
-// 單線交會：Y 在第 k 站到期 D0 該開、下一段單線；對向 X（下一站是本站）照自己誤點已離開對面站（W2c：或已離開更遠的停靠站、
+// 單線交會：Y（這裡的 L）在第 k 站到期 D0 該開、下一段單線；對向 X（下一站是本站）照自己誤點已離開對面站（W2c：或已離開更遠的停靠站、
 // 途中只經過不停的單線站）、到本站在 D0 後 0–600 秒。取最晚到的 X。
-function traInferMeet(L, k, D0ms, nowMs, chain) {
-  const s = L.stops, { at } = traInferIndex();
+// plan（W2s）：表定先後明確、兩班誤點又差不多（X 多晚 6–9 分的要四分鐘內會到）時照班表——排 X 先過就等它，L 已報到時 X 還沒離開對面站也算；排 L 先過而 X 停得住的不等。
+function traInferMeet(L, k, D0ms, nowMs, { base, plan, chain, reported, d0 }) {
+  const s = L.stops, { run } = traInferIndex(), mid = traInferMid(L._rday);
   if (state.trackSections?.[traSectionKey(s[k].name, s[k + 1].name)]?.tracks !== 1) return null;
   let best = null;
-  for (const [X, j] of at.get(s[k + 1].name) || []) {
-    if (X === L || !X._rday || X.stops[j + 1]?.name !== s[k].name) continue;
+  for (const [X, j] of run.get(s[k + 1].name + '>' + s[k].name) || []) {
+    const x = X.stops;
+    if (X === L || !X._rday) continue;
     const xr = traInferRowAt(traInferRows(X, nowMs), D0ms);
     if (xr && xr[1] >= j + 1) continue;
     let m = j;
-    if (chain) while (m > 0 && X.stops[m].stop === false && state.trackSections?.[traSectionKey(X.stops[m - 1].name, X.stops[m].name)]?.tracks === 1) m--;
-    const dX = xr ? xr[2] : 0, midX = traInferMid(X._rday);
-    const wait = (midX + (X.stops[j + 1].arrSec + dX * 60) * 1000 - D0ms) / 1000;
-    if (midX + (X.stops[m].depSec + dX * 60) * 1000 > D0ms || !(wait > 0 && wait <= 600)) continue;
-    if (!best || wait > best.wait) best = { X, j, wait, chain: m < j };
+    if (chain) while (m > 0 && x[m].stop === false && state.trackSections?.[traSectionKey(x[m - 1].name, x[m].name)]?.tracks === 1) m--;
+    const dX = xr ? xr[2] : 0, midX = traInferMid(X._rday), lag = dX - d0;
+    const wait = (midX + (x[j + 1].arrSec + dX * 60) * 1000 - D0ms) / 1000;
+    if (!(wait > 0 && wait <= 600) || (best && wait <= best.wait)) continue;
+    const left = midX + (x[m].depSec + dX * 60) * 1000 <= D0ms;
+    const xFirst = plan && lag >= -2 && (lag <= 5 || lag <= 9 && wait <= 240) && midX + x[j + 1].arrSec * 1000 <= mid + s[k].depSec * 1000 + 30e3;
+    if (xFirst ? !(left || reported) : !(base && left)) continue;
+    if (plan && lag >= -5 && lag <= 2 && (!j || x[j].stop !== false) && mid + s[k + 1].arrSec * 1000 <= midX + x[j].depSec * 1000 + 30e3) continue;
+    best = { X, j, wait, chain: m < j, sure: !(base && left) };
   }
-  return best && { R: traInferPassMs(best.X, best.j + 1, nowMs) + 20e3, other: String(best.X.train), chain: best.chain };
+  return best && { R: traInferPassMs(best.X, best.j + 1, nowMs) + 20e3, other: String(best.X.train), chain: best.chain, plan: best.sure };
 }
+// 同向間隔（W3）：L 在第 k 站到期 D0；holdOf(F) 回 F 自己這一秒的留置推定。取最晚開的 F。
+// sure＝只認實報已在本站的 F（W3s：L 自己還沒報到本站，或到站時已晚三分以上）；far＝L 始發時表定差的上限秒數。
+function traInferGap(L, k, D0ms, nowMs, holdOf, sure, far) {
+  const s = L.stops, due = traInferMid(L._rday) + s[k].depSec * 1000, line = traInferIndex().dep.get(s[k].name) || [];
+  let best = null, lo = 0, hi = line.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (line[m][0] < due) lo = m + 1; else hi = m; }
+  while (lo-- && line[lo][0] >= due - (k ? 300 : far) * 1000) { // 由緊接在前的一班往更早找，同時要開的取緊接在前的
+    const [depF, F, j] = line[lo], f = F.stops, early = (due - depF) / 1000;
+    const same = i => !s[k + i] || !f[j + i] || s[k + i].name === f[j + i].name;
+    if (F === L || !f[j + 1] || !same(1) || !same(2) || (j > 0 && f[j].stop === false)) continue;
+    const fr = traInferRowAt(traInferRows(F, nowMs), D0ms);
+    if (fr ? fr[1] > j : j > 0) continue;
+    if ((sure || early > 300) && fr?.[1] !== j) continue;
+    const gap = (depF + (fr ? fr[2] : 0) * 60e3 - D0ms) / 1000;
+    if (gap <= -TRA_INFER_GAP_SEC || gap > (k ? 60 : 120) || (best && gap <= best.gap)) continue;
+    let faster = false;
+    for (let a = k + 1, q = j; a < s.length && a <= k + 8 && !faster; a++) {
+      q = f.findIndex((x, i) => i > q && x.name === s[a].name);
+      if (q < 0) break;
+      faster = s[a].arrSec - s[k].depSec - (f[q].arrSec - f[j].depSec) < -120;
+    }
+    if (!faster) best = { F, j, gap, sure: sure || early > 300 };
+  }
+  if (!best) return null;
+  const e = holdOf(best.F), out = traInferPassMs(best.F, best.j, nowMs, 'depSec');
+  return { R: Math.max(out, e?.k === best.j ? traInferMid(best.F._rday) + e.R * 1000 : -Infinity) + TRA_INFER_GAP_SEC * 1000, other: String(best.F.train), why: best.sure ? 'W3s' : 'W3' };
+}
+// 每個模擬秒推一次，同一秒內的其他畫格沿用（全天的班次兩兩比過一遍，每一格都做的話，慢的手機會掉三成畫格）。
+// 只有這一秒內剛要到期的班（soon）每一格重看，不然到期那一瞬間會先開出去、下一秒又退回來。
+const _traInferSec = { at: null, live: null, obs: null, roster: null, done: null, soon: null };
 function traInferStep() {
-  _traInfer.clear();
-  const w1 = traInferOn('W1'), w1s = w1 && traInferOn('W1s'), w2 = traInferOn('W2'), w2b = traInferOn('W2b'), w2p = traInferOn('W2p'), w2c = traInferOn('W2c');
-  if (!(w1 || w2 || w2b || w2p) || !state.live || !liveActive() || !state.trains) return;
-  const { at } = traInferIndex(), live = state.live, log = window.__traInferLog;
-  for (const L of state.trains) {
+  const w1 = traInferOn('W1'), w1s = w1 && traInferOn('W1s'), w2 = traInferOn('W2'), w2b = traInferOn('W2b'), w2p = traInferOn('W2p'), w2c = traInferOn('W2c'), w2s = w2 && traInferOn('W2s'), w3 = traInferOn('W3'), w3s = w3 && traInferOn('W3s');
+  const c = _traInferSec, live = state.live, sec = Math.floor(state.simSec);
+  if (!(w1 || w2 || w2b || w2p || w3) || !live || !liveActive() || !state.trains) { _traInfer.clear(); c.at = null; return; }
+  const same = c.at === sec && c.live === live && c.obs === live.obs && c.roster === state.trains;
+  if (same && !c.soon.size) return;
+  if (!same) { c.at = sec; c.live = live; c.obs = live.obs; c.roster = state.trains; c.done = new Map(); c.soon = new Set(); _traInfer.clear(); }
+  const { run } = traInferIndex(), log = window.__traInferLog, { done, soon } = c;
+  const holdOf = L => {
+    if (!done.has(L)) { done.set(L, null); done.set(L, solve(L)); }
+    return done.get(L);
+  };
+  const solve = L => {
     // 已由明確在站訊號、逐分上調鎖站或乘客定位決定位置的車，不再推定。
-    if (L.sys !== 'tra_sched' || !L._rday || !L.stops?.length || L._crowdV != null || reportedPlatform(L) != null) continue;
+    if (L.sys !== 'tra_sched' || !L._rday || !L.stops?.length || L._crowdV != null || reportedPlatform(L) != null) return null;
     const no = String(L.train), obs = live.obs?.get(no), carry = live.carry?.get(no), s = L.stops;
     let k, dNow = 0;
     if (obs?.stopIndex != null && obs.day === L._rday) { k = obs.stopIndex; dNow = obs.delay || 0; }
     else if (!obs && carry?.idx != null && carry.day === L._rday) { k = carry.idx; dNow = carry.delay || 0; } // 短暫缺列沿用最後一次實報
     else if (!obs && !carry && !live.map.has(no)) k = 0; // 始發尚未出現在看板
-    else continue;
-    if (!s[k] || k >= s.length - 1) continue;
+    else return null;
+    if (!s[k] || k >= s.length - 1) return null;
     const mid = traInferMid(L._rday);
     const wall = schedWrapT(s, state.simSec - dNow * 60, 3600) + dNow * 60;
+    if (wall > s[s.length - 1].arrSec + dNow * 60 + 1800) return null; // 早該到終點的班不用再推
     const nowMs = mid + wall * 1000, rows = traInferRows(L, nowMs);
-    if (rows.some(x => x[1] > k)) continue;
-    // 候選站：實報所在的第 k 站；W2b／W2p 另看實報之後、照目前誤點已到期的站（那些站不回報，誤點仍掛在第 k 站那一列）。
+    if (rows.some(x => x[1] > k)) return null;
+    const early = due => { if (due > wall && due <= wall + 1) soon.add(L); return wall < due; };
+    // 候選站：實報所在的第 k 站；W2b／W2p／W2s／W3s 另看實報之後、照目前誤點已到期的站（那些站不回報或還沒報到，誤點仍掛在第 k 站那一列）。
     let e = null;
     for (let q = k; q < s.length - 1 && !e; q++) {
       const st = s[q], reported = q === k;
-      if (!reported && !(w2b || w2p)) break;
-      if (!reported && st.depSec + dNow * 60 > wall) break;
-      if (st.stop === false ? !w2p : !(reported || w2b)) continue;
+      if (!reported && !(w2b || w2p || w2s || w3s)) break;
+      if (!reported && early(st.depSec + dNow * 60)) break;
+      const ops = st.stop === false && st.depSec - st.arrSec >= 20; // 不停本站但班表排了運轉停車
+      if (st.stop === false ? !(w2p || (w2s && ops)) : !(reported || w2b || w2s || w3s)) continue;
       let d0 = dNow;
       if (reported) {
         const first = rows.find(x => x[1] === k);
         if (k > 0 && !first) continue;
         d0 = first ? first[2] : 0;
+        if (dNow < d0) continue; // 同一站的誤點往下改＝官方把到站誤點換成離站誤點，車已經開了
       }
-      if (d0 > 2 || wall < st.depSec) continue;
+      const tardy = d0 > 2; // 到站就晚三分以上：只看 W1s、W2s、W3s
+      if ((tardy && !(w1s || w2s || w3s)) || early(st.depSec)) continue;
       const D0 = st.depSec + d0 * 60;
       // 每次官方上調都把到期往後移；最近的到期之後 TRA_INFER_EVIDENCE_SEC 秒仍未再上調＝已開出。
-      if (wall < D0 || wall >= st.depSec + Math.max(dNow, d0) * 60 + TRA_INFER_EVIDENCE_SEC) continue;
+      // 還沒報到本站的車不適用（只剩 W2s、W3s 會看）：會回報的站沒回報就是還沒到，不回報的站要等下一筆才知道。
+      const stale = wall >= st.depSec + Math.max(dNow, d0) * 60 + TRA_INFER_EVIDENCE_SEC;
+      if (early(D0) || (stale && (reported || !(w2s || w3s)))) continue;
       const D0ms = mid + D0 * 1000, arrMs = mid + (st.arrSec + d0 * 60) * 1000;
       let R = -Infinity, why = null, other = null;
-      if (w1 && reported && st.stop !== false && (k === 0 || traInferOvertake(L, k))) {
+      if (w1 && (!tardy || w1s) && reported && st.stop !== false && (k === 0 || traInferOvertake(L, k))) {
         let best = null;
-        for (const [F, j] of at.get(st.name) || []) {
-          if (F === L || !F._rday || F.stops[j + 1]?.name !== s[k + 1].name) continue;
+        for (const [F, j] of run.get(st.name + '>' + s[k + 1].name) || []) {
+          if (F === L || !F._rday) continue;
           const fRows = traInferRows(F, nowMs), fr = traInferRowAt(fRows, D0ms);
           if (fr && fr[1] >= j) continue;
           const dF = fr ? fr[2] : 0, midF = traInferMid(F._rday);
           const FS = midF + (F.stops[j].arrSec + dF * 60) * 1000, gap = (FS - D0ms) / 1000;
-          // W1s：班表本身排了 F 在 L 停站期間到達或通過本站（表定越行），F 晚到時視窗放寬到 TRA_INFER_SCHED_SEC。
-          const sched = w1s && midF + F.stops[j].arrSec * 1000 >= mid + st.arrSec * 1000 && midF + F.stops[j].arrSec * 1000 <= mid + st.depSec * 1000;
-          if (gap < -120 || gap > (sched ? TRA_INFER_SCHED_SEC : 120) || FS <= arrMs || (best && gap >= best.gap)) continue;
-          let m = Infinity;
+          const sched = midF + F.stops[j].arrSec * 1000 >= mid + st.arrSec * 1000 && midF + F.stops[j].arrSec * 1000 <= mid + st.depSec * 1000;
+          if (gap < -120 || gap > (sched && w1s && d0 < 2 ? TRA_INFER_SCHED_SEC : 120) || FS <= arrMs || (best && gap >= best.gap)) continue;
+          if (tardy ? !sched || F.stops[j].stop !== false || dF < d0 - 2 || dF > d0 + 4 || gap >= (dF > d0 ? 60 : -60)
+            : !sched && k && (F.stops[j].stop !== false || !fr || j - fr[1] > 2)) continue;
+          let m = Infinity; // F 比 L 晚到幾毫秒（負＝已在前面），取到 L 下一個可越過的停靠站為止最小的一站；減掉兩班誤點差就是表定的差距
           for (let kk = k + 1, jj = j; kk < s.length; kk++) {
             jj = F.stops.findIndex((x, i) => i > jj && x.name === s[kk].name);
             if (jj < 0) break;
             m = Math.min(m, midF + (F.stops[jj].arrSec + dF * 60) * 1000 - (mid + (s[kk].arrSec + d0 * 60) * 1000));
             if (s[kk].stop !== false && kk < s.length - 1 && traInferOvertake(L, kk)) break;
           }
-          if (m < 0) best = { F, j, gap };
+          if (sched ? m < (tardy ? -60e3 : 60e3) : m < 0 && m - (dF - d0) * 60e3 <= -120e3) best = { F, j, gap };
         }
-        if (best) { R = traInferPassMs(best.F, best.j, nowMs) + 30e3; why = best.gap > 120 ? 'W1s' : 'W1'; other = String(best.F.train); }
+        if (best) { R = traInferPassMs(best.F, best.j, nowMs) + 30e3; why = tardy || best.gap > 120 ? 'W1s' : 'W1'; other = String(best.F.train); }
       }
       const kind = st.stop === false ? 'W2p' : reported ? 'W2' : 'W2b';
-      if (traInferOn(kind)) {
-        const m = traInferMeet(L, q, D0ms, nowMs, w2c);
-        if (m && m.R > R) { R = m.R; why = kind + (m.chain ? 'c' : ''); other = m.other; }
+      const base = !tardy && !stale && traInferOn(kind);
+      if (base || w2s) {
+        const m = traInferMeet(L, q, D0ms, nowMs, { base, plan: w2s, chain: w2c, reported, d0 });
+        if (m && m.R > R) { R = m.R; why = m.plan ? 'W2s' : kind + (m.chain ? 'c' : ''); other = m.other; }
+      }
+      if (w3 && (w3s || (reported && !tardy)) && (q === 0 || st.stop !== false)) {
+        const m = traInferGap(L, q, D0ms, nowMs, holdOf, tardy || !reported, w3s ? 1200 : 300);
+        if (m && m.R > R) { R = m.R; why = m.why; other = m.other; }
       }
       if (why) e = { R: (R - mid) / 1000, k: q, why, other, station: st.name };
     }
-    if (!e) continue;
+    if (!e) return null;
     _traInfer.set(blockKeyOf(L), e);
     if (log) log.push([state.simSec, no, L._rday, e.k, e.why, e.other, Math.round(Math.min(wall, e.R) - s[e.k].depSec - dNow * 60), wall < e.R ? 1 : 0]);
-  }
+    return e;
+  };
+  const again = same ? [...soon] : state.trains;
+  if (same) for (const L of again) { soon.delete(L); done.delete(L); _traInfer.delete(blockKeyOf(L)); }
+  for (const L of again) holdOf(L);
 }
 function traInferShift(tr, v) {
   const e = _traInfer.size ? _traInfer.get(blockKeyOf(tr)) : null;
@@ -34450,8 +34643,8 @@ function reportedPlatform(tr) {
   const st=tr.stops[pin.stopIndex];
   // 通過站沒有辦客月台。只有 TDX 以逐分遞增的誤點回報仍在該站時，才照實停在該站。
   if (!st || (st.stop===false && !pin.advancingDelay) || st.depSec<st.arrSec) return null;
-  // 前夜續行班的站表秒數從前一天零點起算（>86400），回報日是今天，要加回一天（App reportedHoldingShift）。
-  const sec=(pin.srcMs-Date.parse(pin.day+'T00:00:00+08:00'))/1000-pin.delay*60+(tr.stops._prevNight?86400:0);
+  // 過了零點還在跑的班（昨夜續行，或今天名冊裡站表秒數超過 86400 的）回報日是今天，照畫面同一套跨日換算加回一天才能跟站表比（App reportedHoldingShift）。
+  const sec=schedWrapT(tr.stops,(pin.srcMs-Date.parse(pin.day+'T00:00:00+08:00'))/1000-pin.delay*60,3600);
   if (!(Math.abs(sec-st.depSec)<43200)) return null;
   const t=schedWrapT(tr.stops,state.simSec-pin.delay*60,3600);
   return pin.delay*60+t-Math.max(st.arrSec,Math.min(t,st.depSec));
@@ -34490,6 +34683,551 @@ function liveDelaySec(tr) {
     traObservationNow() - live.at <= 90e3 ? last.delay * 60 : 0; // 兩包之間的有效窗與 App TraLiveGaps.target 相同
   return traInferMode() ? traInferShift(tr, v) : v;
 }
+// ── 同股同向跟車與對向讓行（預設開；window.TRA_LIVE_FOLLOW = false 全關，window.TRA_LIVE_MEET = false 只關對向）──
+// 同向：後車在同一股追上前車時，畫在前車車尾後方 TRA_LF_GAP_M。對向：兩班照時鐘會同時在同一段股道上時，先清出的先過，
+// 另一班提早放慢，車頭在對方車尾清出那一刻才到入口；落後的額度不夠時，先過的那班也快一點。
+// 畫面時鐘最多落後自己的時鐘 TRA_LF_LAG_SEC 秒（官方誤點只報到整分鐘，一分鐘內仍與實報相容）、最多提前 TRA_LF_LEAD_SEC 秒，
+// 而且一定在下一個正式停靠（含運轉停車）前回到自己的時鐘，正式停靠的到離時刻因此不變。追回與提前最多 TRA_LF_RATE 倍，
+// 畫面車速不超過車種極速。只改畫在哪（trainPos）；列車時鐘、誤點與選股都不動。
+const TRA_LF_GAP_M = 10, TRA_LF_RATE = 1.3, TRA_LF_GRID_SEC = 5, TRA_LF_CAP_KMH = 1.5, TRA_LF_LAG_SEC = 60, TRA_LF_TIE_SEC = 20;
+const TRA_LF_EARLY_SEC = 20, TRA_LF_EARLY_LEAD_SEC = 40, TRA_LF_JUMP_SEC = 1.5, TRA_LF_NEAR = .01, TRA_LF_FAR = .05;
+// 對向：入口與清出各留 TRA_LF_MEET_GAP_M；每 TRA_LF_MEET_SCAN_SEC 秒找一次 TRA_LF_MEET_SEC 秒內會遇到的班次，入口前 TRA_LF_MEET_AHEAD_SEC 秒起決定先後。
+// 放慢最慢到 TRA_LF_CREEP_MPS（公尺／秒，看得出在走），比這更慢累計 TRA_LF_STILL_SEC 秒就不讓了；提前過的用 TRA_LF_EASE 倍慢慢收回；減速平常不超過 TRA_LF_SLEW_MPS2。
+const TRA_LF_LEAD_SEC = 30, TRA_LF_MEET_GAP_M = 5, TRA_LF_MEET_SEC = 240, TRA_LF_MEET_SCAN_SEC = 10, TRA_LF_MEET_AHEAD_SEC = 150;
+const TRA_LF_CREEP_MPS = 1.5, TRA_LF_STILL_SEC = 10, TRA_LF_EASE = .8, TRA_LF_SLEW_MPS2 = 1.2;
+// a＝t0 那一刻畫面上的狀態、b＝照目前資料推到一秒後的狀態，兩者之間內插；每個模擬秒只推一次。
+const _traLF = { t0: null, a: new Map(), b: new Map(), roster: null, runs: new WeakMap(), idx: new WeakMap(),
+  lens: new Map(), cross: new Map(), pairs: new WeakMap(), meets: [], scan: null };
+const TRA_LF_NOWRAP = { wrap: (s, t) => t };
+function traLiveFollowOn() { return globalThis.TRA_LIVE_FOLLOW !== false; }
+function traLFSince() { return _traLF.t0 == null ? -1 : (state.simSec - _traLF.t0 + 129600) % 86400 - 43200; } // 離 t0 幾秒，跨午夜照算
+// 畫面比本班自己的時鐘 t（已扣誤點）落後幾秒，提前是負的。只在跑段裡面有值，到跑段終點前一定歸零，所以正式停靠的到離時刻不受影響。
+function traFollowSec(tr, t) {
+  const L = _traLF, a = L.a.get(tr), b = L.b.get(tr), u = a || b ? traLFSince() : -1;
+  if (!(u >= 0 && u <= 2)) return 0;
+  const p = a ? a.t - a.x : 0, q = b ? b.t - b.x : 0, lag = p + (q - p) * Math.min(1, u);
+  if (!lag) return 0;
+  const s = schedWrapT(tr.stops, t, (b || a).hold), run = [a, b].map(v => v?.run).find(v => v && s > v.t0 && s < v.t1);
+  if (!run?.left) return 0;
+  return lag > 0 ? Math.max(0, Math.min(lag, s - run.t0 - .01, s - traLFLate(run, run.t1 - s))) : Math.min(0, Math.max(lag, s - run.t1 + .01));
+}
+function traFollowStep() {
+  const L = _traLF, now = state.simSec;
+  if (!traLiveFollowOn() || !window.railIslandPhysical?.record || !state.trains || state.mode !== 'sched' || photoRide || !liveActive()) {
+    if (L.t0 != null) { L.t0 = null; L.a = new Map(); L.b = new Map(); }
+    return;
+  }
+  const since = traLFSince(), kept = since >= 0 && since <= 11;
+  if (kept && since < 1 && L.live === state.live && L.roster === state.trains) return;
+  // 接續上一刻畫面：一秒內在 a、b 之間內插，剛過一秒就接 b。
+  let a = new Map();
+  if (kept) {
+    const u = Math.min(1, since), over = Math.max(0, since - 1);
+    if (u === 1) for (const [tr, q] of L.b) a.set(tr, over ? { ...q, t: q.t + over, x: q.x + over } : q);
+    else for (const [tr, q] of L.a) { const b = L.b.get(tr), t = q.t + u, x = b && b.run === q.run ? q.x + (b.x - q.x) * u : q.x + u; a.set(tr, { ...q, t, x }); }
+  }
+  let b = kept ? traLFSolve(a, 1, 1) : null;
+  // 第一次開、或有人的時鐘剛跳（誤點更新）：這一刻就先排好先後，再推下一秒。
+  if (!b || b.jumped) { a = traLFSolve(a, 0, 0).out; b = traLFSolve(a, 1, 1); }
+  L.t0 = now; L.live = state.live; L.roster = state.trains; L.a = a; L.b = b.out;
+}
+function traLFKeep(r, fn) { // 取樣別的時刻會換掉這班的現用線形；算完放回，畫面那一格不必重建
+  const a = r.activeRoute, f = r.routeFrom, t = r.routeTo;
+  try { return fn(); } finally { r.activeRoute = a; r.routeFrom = f; r.routeTo = t; }
+}
+// 本班所在的跑段：前後兩個正式停靠（含運轉停車）之間。at＝各段起點相對於第一次用到那一段的公尺數，用到才算。
+function traLFRun(r, seg) {
+  let c = _traLF.runs.get(r);
+  if (!c || c.plan !== r.plan) _traLF.runs.set(r, c = { plan: r.plan, byK: new Map() });
+  const st = r.stops, stop = s => s.stop !== false || !!s._plannedDwell || !!s._ttYield;
+  let k0 = Math.min(seg, st.length - 2);
+  while (k0 > 0 && !stop(st[k0])) k0--;
+  let run = c.byK.get(k0);
+  if (run) return run;
+  let k1 = k0 + 1;
+  while (k1 < st.length - 1 && !stop(st[k1])) k1++;
+  const t0 = r.schedule[k0].depSec, t1 = r.schedule[k1].arrSec;
+  const ok = !r.meet && !r.afrTiming && t1 > t0 && !r.reversals.some(i => i > k0 && i < k1) && !r.cuts?.slice(k0, k1).some(Boolean);
+  c.byK.set(k0, run = { k0, k1, t0, t1, ok, at: new Map([[seg, 0]]) });
+  return run;
+}
+// 追回能多快：left[k]＝畫面時鐘在跑段第 k 格時，用最快速度走到跑段終點要幾秒。這一段第一次有人落後時才算。
+// 每格用平均車速，留 TRA_LF_CAP_KMH 給格內的尖峰；彎道速限那一段不追。
+function traLFPace(P, F) {
+  const run = F.next;
+  if (run.left) return run;
+  const n = Math.max(1, Math.ceil((run.t1 - run.t0) / TRA_LF_GRID_SEC)), h = run.h = (run.t1 - run.t0) / n, st = F.r.stops, top = speedCapOf(F.tr) - TRA_LF_CAP_KMH;
+  const curve = p => SPEED_ZONES.some(z => [st[p.segmentIndex], st[p.segmentIndex + 1]].some(s => s?.name === z.anchor && haversineKm(p, s) < z.lenKm + .2));
+  const v = [], left = new Float64Array(n + 1), xs = run.xs = new Float64Array(n + 1);
+  traLFKeep(F.r, () => {
+    for (let k = 0, q = null; k <= n; k++) {
+      const p = P.sample(F.tr, Math.min(run.t1 - .01, run.t0 + Math.max(.01, k * h)), TRA_LF_NOWRAP);
+      if (k) v.push(p && q && !curve(p) && !curve(q) ? haversineKm(q, p) / h * 3600 : top);
+      xs[k] = p ? traLFStart(P, F, p.segmentIndex) + p.chainageM - p.route.offsets[p.segmentIndex - F.r.routeFrom] : xs[k - 1] || 0;
+      q = p;
+    }
+  });
+  for (let k = n - 1; k >= 0; k--) left[k] = left[k + 1] + h / Math.max(1, Math.min(TRA_LF_RATE, top / Math.max(v[k - 1] || 0, v[k], v[k + 1] || 0, 1)));
+  run.left = left;
+  return run;
+}
+function traLFLeft(run, x) {
+  const u = Math.max(0, (x - run.t0) / run.h), k = Math.min(run.left.length - 2, Math.floor(u));
+  return run.left[k] + (run.left[k + 1] - run.left[k]) * Math.min(1, u - k);
+}
+// 還有 w 秒就要到跑段終點時，畫面時鐘最慢可以在哪裡。
+function traLFLate(run, w) {
+  const L = run.left;
+  if (w >= L[0]) return run.t0;
+  let lo = 0, hi = L.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (L[m] > w) lo = m; else hi = m; }
+  return run.t0 + (lo + (L[lo] - w) / (L[lo] - L[hi])) * run.h;
+}
+function traLFStart(P, F, g) {
+  const at = F.next.at, len = i => P.geometry.unfold(F.r.plan.pathIds[i]).path.length;
+  if (!at.has(g)) at.set(g, at.has(g - 1) || g > at.keys().next().value ? traLFStart(P, F, g - 1) + len(g - 1) : traLFStart(P, F, g + 1) - len(g));
+  return at.get(g);
+}
+function traLFEdges(u) {
+  let m = _traLF.idx.get(u);
+  if (!m) { _traLF.idx.set(u, m = new Map()); u.edges.forEach((e, j) => { if (!m.has(e.edgeId)) m.set(e.edgeId, j); }); }
+  return m;
+}
+// 另一班車身落在本班跑段（同向的共用邊）上最後面的一點與它的車身中心，都換成本班的沿路座標；不在共用股道上回 null。
+function traLFOn(P, F, p, len, back) {
+  const d = p.route.path.d, edges = p.route.edges, s0 = p.chainageM - len / 2, s1 = p.chainageM + len / 2, ids = F.r.plan.pathIds;
+  const g1 = Math.min(F.run.k1 - 1, F.seg + 1), g0 = Math.max(F.run.k0, Math.min(F.seg, F.q ? F.q.seg : F.seg) - back);
+  let lo = 0, hi = edges.length - 1;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (d[m + 1] <= s0) lo = m + 1; else hi = m; }
+  for (let i = lo; i < edges.length && d[i] < s1; i++) {
+    const e = edges[i];
+    for (let g = g1; g >= g0; g--) {
+      const u = P.geometry.unfold(ids[g]), j = traLFEdges(u).get(e.edgeId);
+      if (j === undefined) continue;
+      const f = u.edges[j], D = u.path.d;
+      if ((e.b > e.a) !== (f.b > f.a)) return null;
+      const s = Math.max(s0, d[i]), w = e.a + (e.b - e.a) * ((s - d[i]) / ((d[i + 1] - d[i]) || 1));
+      const rear = traLFStart(P, F, g) + D[j] + (w - f.a) / ((f.b - f.a) || 1) * (D[j + 1] - D[j]);
+      return { rear, c: rear + p.chainageM - s };
+    }
+  }
+  return null;
+}
+function traLFAt(P, F, clock) {
+  const p = P.sample(F.tr, clock, TRA_LF_NOWRAP);
+  if (!p?.physical) return null;
+  const g = p.segmentIndex;
+  return { p, seg: g, X: F.run && g >= F.run.k0 && g < F.run.k1 ? traLFStart(P, F, g) + p.chainageM - p.route.offsets[g - F.r.routeFrom] : null };
+}
+// [lo, hi] 內走到 X 的時鐘（hi 那一刻在 Xhi，已超過 X）；lo 那一刻就超過了回 null。
+function traLFClock(P, F, X, lo, hi, Xhi) {
+  let Xlo = traLFAt(P, F, lo)?.X;
+  if (Xlo == null || Xlo > X) return null;
+  for (let n = 0; n < 16 && X - Xlo > .5 && hi - lo > .02; n++) {
+    const m = lo + (hi - lo) * Math.max(.08, Math.min(.92, (X - .2 - Xlo) / ((Xhi - Xlo) || 1))), x = traLFAt(P, F, m)?.X;
+    if (x == null) return null;
+    if (x <= X) { lo = m; Xlo = x; } else { hi = m; Xhi = x; }
+  }
+  return lo;
+}
+function traLFLen(P, id) { let v = _traLF.lens.get(id); if (v === undefined) _traLF.lens.set(id, v = P.geometry.unfold(id).path.length); return v; }
+// 兩段路徑方向相反的共用股道：[a 起, a 訖, b 起, b 訖]，各自路徑內的公尺數；沒有回 null。
+function traLFCross(P, ia, ib) {
+  let row = _traLF.cross.get(ia), z;
+  if (!row) _traLF.cross.set(ia, row = new Map());
+  else if ((z = row.get(ib)) !== undefined) return z;
+  const A = P.geometry.unfold(ia), B = P.geometry.unfold(ib), m = traLFEdges(B), da = A.path.d, db = B.path.d;
+  z = null;
+  A.edges.forEach((e, j) => {
+    const k = m.get(e.edgeId);
+    if (k === undefined || (e.b > e.a) === (B.edges[k].b > B.edges[k].a)) return;
+    const q = (z ??= []).at(-1);
+    if (q && Math.abs(q[1] - da[j]) < .01 && Math.abs(q[2] - db[k + 1]) < .01) { q[1] = da[j + 1]; q[2] = db[k]; }
+    else z.push([da[j], da[j + 1], db[k], db[k + 1]]);
+  });
+  row.set(ib, z);
+  return z;
+}
+// 車身中心走到第 g 段起點之後 m 公尺（可跨段）的時鐘：對取樣二分。發車前就已超過回 -Infinity，到終點還走不到回收車時刻。
+function traLFClockAt(P, F, g, m) {
+  const ids = F.r.plan.pathIds, sc = F.r.schedule, slack = F.r.meet ? 600 : 0;
+  while (m < 0) { if (!g) return -Infinity; m += traLFLen(P, ids[--g]); }
+  while (m > traLFLen(P, ids[g])) { m -= traLFLen(P, ids[g]); if (++g >= ids.length) return sc.at(-1).depSec; }
+  let lo = sc[g].depSec - slack, hi = sc[g + 1].arrSec + slack;
+  traLFKeep(F.r, () => {
+    while (hi - lo > .02) {
+      const c = (lo + hi) / 2, p = P.sample(F.tr, c, TRA_LF_NOWRAP), i = p?.segmentIndex;
+      if (p ? i < g || i === g && p.chainageM - p.route.offsets[g - F.r.routeFrom] < m : c < sc[g].depSec) lo = c; else hi = c;
+    }
+  });
+  return hi;
+}
+// A 第 k 段附近與 B 方向相反的共用段；中間空檔短過車身的併成一段。每段記兩班各自的時鐘：E 車頭到入口、K 車尾清出。與誤點無關，換股才重算。
+// first＝誰先過（0／1），null＝還沒決定，-1＝這一刻排不開、維持原樣，-2＝有新的實報之前都不排。
+function traLFPair(P, A, B, k) {
+  let c = _traLF.pairs.get(A.r);
+  if (!c) _traLF.pairs.set(A.r, c = new Map());
+  const old = c.get(B.tr), same = old && old.pa === A.r.plan && old.pb === B.r.plan && old.aa === A.r.approach && old.ab === B.r.approach;
+  if (same && k >= old.k0 && k <= old.k1) return old.list;
+  const ia = A.r.plan.pathIds, ib = B.r.plan.pathIds, stopB = new Map(B.r.stops.map((s, i) => [s.name, i])), st = A.r.stops, span = Math.max(A.len, B.len) + 20, z = [];
+  const k0 = Math.max(0, k - 6), k1 = Math.min(ia.length - 1, k + 8), from = (ids, a, b) => { let v = 0; for (; a < b; a++) v += traLFLen(P, ids[a]); for (; a > b; a--) v -= traLFLen(P, ids[a - 1]); return v; };
+  let mb;
+  for (let g = k0; g <= k1; g++) {
+    const u = stopB.get(st[g].name), v = stopB.get(st[g + 1].name), ms = new Set();
+    for (const p of [u, v]) if (p !== undefined) { if (p > 0) ms.add(p - 1); if (p < ib.length) ms.add(p); }
+    for (const m of ms) {
+      const c = traLFCross(P, ia[g], ib[m]);
+      if (!c) continue;
+      const x = from(ia, k0, g), y = from(ib, mb ??= m, m);
+      for (const q of c) z.push({ x0: x + q[0], x1: x + q[1], y0: y + q[2], y1: y + q[3], a: [g, q[0]], a1: [g, q[1]], b: [m, q[2]], b1: [m, q[3]] });
+    }
+  }
+  z.sort((p, q) => p.x0 - q.x0);
+  const list = [];
+  for (const q of z) {
+    const w = list.at(-1);
+    if (w && q.x0 - w.x1 < span && w.y0 - q.y1 < span) { if (q.x1 > w.x1) { w.x1 = q.x1; w.a1 = q.a1; } if (q.y0 < w.y0) { w.y0 = q.y0; w.b = q.b; } }
+    else list.push(q);
+  }
+  const side = (T, p, p1) => { const h = T.len / 2 + TRA_LF_MEET_GAP_M; return { tr: T.tr, E: traLFClockAt(P, T, p[0], p[1] - h), K: traLFClockAt(P, T, p1[0], p1[1] + h) }; };
+  const out = list.map(w => { const s = [side(A, w.a, w.a1), side(B, w.b, w.b1)]; return same && old.list.find(q => q.s[0].E === s[0].E && q.s[1].E === s[1].E) || { s, first: null }; });
+  c.set(B.tr, { pa: A.r.plan, pb: B.r.plan, aa: A.r.approach, ab: B.r.approach, k0: k0 && k - 2, k1: k1 === ia.length - 1 ? k1 : k + 2, list: out });
+  return out;
+}
+// 接下來 TRA_LF_MEET_SEC 秒內會經過同一車站前後、方向相反又有共用股道的每一對，列出還沒過完的共用段。
+function traLFScan(P, its) {
+  const at = new Map(), out = new Set();
+  for (const F of its) {
+    const st = F.r.stops, sc = F.r.schedule, ids = F.r.plan.pathIds, mine = [];
+    for (let k = Math.max(0, F.seg - 1); k < ids.length && (k <= F.seg || sc[k].depSec < F.t + TRA_LF_MEET_SEC); k++) {
+      mine.push(k);
+      for (const s of [st[k].name, st[k + 1].name]) for (const [L, m] of at.get(s) || []) if (traLFCross(P, ids[k], L.r.plan.pathIds[m])) {
+        for (const z of traLFPair(P, F, L, k)) if (z.s[0].K > F.t - 90 && z.s[1].K > L.t - 90 && z.s[0].E < F.t + 600 && z.s[1].E < L.t + 600) out.add(z);
+      }
+    }
+    for (const k of mine) for (const s of [st[k].name, st[k + 1].name]) { const c = at.get(s); if (c) c.push([F, k]); else at.set(s, [[F, k]]); }
+  }
+  return [...out];
+}
+// 畫面時鐘從 x 走到 e、車速不超過 v（公尺／秒）要幾秒；原本就比 v 慢的地方照原速。
+function traLFNeed(run, x, e, v) {
+  const { h, t0, xs } = run;
+  let s = 0;
+  for (let k = Math.max(0, Math.floor((x - t0) / h)); k < xs.length - 1 && t0 + k * h < e; k++) {
+    const d = Math.min(e, t0 + (k + 1) * h) - Math.max(x, t0 + k * h);
+    s += Math.max(d, (xs[k + 1] - xs[k]) * d / h / v);
+  }
+  return s;
+}
+// 走到沿路座標 X 的畫面時鐘（五秒格內插）。
+function traLFWhen(run, X) {
+  const { h, t0, xs } = run, k = xs.findIndex(v => v >= X);
+  return k < 0 ? run.t1 : k ? t0 + (k - (xs[k] - X) / ((xs[k] - xs[k - 1]) || 1)) * h : t0;
+}
+// 要花 w 秒從 x 走到 e，車速該壓在多少（公尺／秒）；照原速就要這麼久的回 Infinity。
+function traLFSpeed(run, x, e, w) {
+  if (w <= e - x) return Infinity;
+  let lo = .01, hi = 60;
+  for (let n = 0; n < 16; n++) { const v = Math.sqrt(lo * hi); if (traLFNeed(run, x, e, v) > w) lo = v; else hi = v; }
+  return hi;
+}
+// 照原速走到畫面時鐘 x 那一刻的車速（公尺／秒），五秒格中點內插。
+function traLFNatural(run, x) {
+  const { h, t0, xs } = run, u = (x - t0) / h - .5, k = Math.floor(u), n = xs.length - 2, at = i => i < 0 ? xs[0] - xs[1] : i > n ? xs[n] - xs[n + 1] : xs[i + 1] - xs[i];
+  return Math.max(.01, at(k) + (at(k + 1) - at(k)) * (u - k)) / h;
+}
+// 前後十分鐘內可能在線的台鐵車。名冊、即時資料換了或過了一分鐘才重挑，不必每秒掃全部班次。
+function traLFPool(P) {
+  const L = _traLF, now = state.simSec, c = L.pool;
+  if (c && c.live === state.live && c.roster === state.trains && now >= c.at && now < c.at + 60) return c.list;
+  const list = [];
+  for (const tr of state.trains) {
+    if (tr.sys !== 'tra_sched' || tr.loop || !tr.stops?.length || isPlayTrain(tr)) continue;
+    const r = P.record(tr);
+    if (!r) continue;
+    const v = Math.abs(liveDelaySec(tr)) + 600, t0 = r.schedule[0].arrSec - TRA_ORIGIN_LEAD_SEC, t1 = r.schedule.at(-1).depSec + r.maxHold;
+    if ([now, now + 86400].some(t => t + v >= t0 && t - v <= t1)) list.push(tr);
+  }
+  L.pool = { list, live: state.live, roster: state.trains, at: now };
+  return list;
+}
+// 從 prev（dt 秒前畫面上的狀態）推到「現在＋plus 秒」。回 out（各班時鐘 t、畫面時鐘 x…）與 jumped（有人的時鐘跳了）。
+function traLFSolve(prev, dt, plus) {
+  const P = window.railIslandPhysical, now = state.simSec, its = [], byTr = new Map(), near = new Map(), far = new Map(), orders = new Map();
+  const put = (grid, cell, p, F) => { const k = Math.floor(p.lat / cell) * 1e5 + Math.floor(p.lon / cell), c = grid.get(k); if (c) c.push(F); else grid.set(k, [F]); };
+  const around = (grid, cell, p, F, out) => {
+    const a = Math.floor(p.lat / cell), b = Math.floor(p.lon / cell);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const L of grid.get((a + i) * 1e5 + b + j) || []) if (L !== F) out.add(L);
+  };
+  // 往後挪的下限：在跑段終點前追得回。
+  const low = F => F.lo ??= Math.max(F.run.t0 + .01, F.t - TRA_LF_LAG_SEC, traLFLate(traLFPace(P, F), F.run.t1 - F.t));
+  let jumped = false;
+  for (const tr of traLFPool(P)) {
+    const r = P.record(tr);
+    if (!r) continue;
+    const v = liveDelaySec(tr), t = schedWrapT(tr.stops, traOriginWaitT(tr, now - v, v), r.maxHold) + plus;
+    if (t < r.schedule[0].arrSec || t > r.schedule.at(-1).depSec) continue;
+    const F = { tr, r, t, x: t, off: now + plus - t, q: prev.get(tr) || null, i: its.length, run: null }, s = traLFAt(P, F, t);
+    if (!s) continue;
+    const J = F.q ? t - F.q.t - dt : 0;   // 本班自己的時鐘跳了幾秒（誤點更新）
+    F.upd = !F.q || Math.abs(J) > TRA_LF_JUMP_SEC; F.adv = F.upd ? 0 : Math.max(0, Math.min(dt, t - F.q.t));   // 本班時鐘這一步走了幾秒
+    if (F.q && F.upd) jumped = true;
+    F.p0 = s.p; F.seg = s.seg; F.len = P.formationLengthM(tr); F.next = traLFRun(r, s.seg);
+    F.p = F.upd ? s.p : F.q.p;
+    if (F.next.ok && t > F.next.t0 && t < F.next.t1 && tr._crowdV == null && !(!state.clockAtNow && state.rideReplayStops === tr.stops)) {
+      const run = F.run = F.next;
+      F.X0 = traLFStart(P, F, s.seg) + s.p.chainageM - s.p.route.offsets[s.seg - r.routeFrom];
+      if (F.q && F.q.run !== run) { const w = traLFKeep(r, () => traLFAt(P, F, Math.min(t, Math.max(run.t0 + .01, F.q.x)))); if (w) F.q = { ...F.q, run, p: w.p, seg: w.seg, X: w.X }; }
+      F.hi = t;
+      if (F.q && F.q.x < F.q.t && !(F.upd && F.q.gave)) {   // gave＝落後是讓對向車欠的：有新的實報就從頭排
+        const x = F.q.x + Math.max(0, J);
+        F.hi = Math.max(low(F), x < run.t1 ? Math.min(t, traLFLate(run, traLFLeft(run, x) - dt)) : t);
+      } else if (F.q && !F.upd && F.q.x > F.q.t + 1e-6 && F.q.x < run.t1) {
+        // 提前過：慢慢收回，照這個車速到跑段終點剛好準點。
+        const u = traLFNatural(traLFPace(P, F), F.q.x), v = traLFSpeed(run, F.q.x, run.t1, run.t1 - F.q.t), w = run.t1 - F.q.x > 30 ? Math.max(TRA_LF_EASE, ((F.q.v ?? 0) - TRA_LF_SLEW_MPS2 * dt) / u) : TRA_LF_EASE;
+        F.hi = Math.min(t + TRA_LF_LEAD_SEC, Math.max(t, F.q.x + F.adv * Math.min(TRA_LF_RATE, w, v / u)));
+      }
+    }
+    its.push(F); byTr.set(tr, F); put(near, TRA_LF_NEAR, F.p, F);
+  }
+  const wide = its.some(F => F.upd);
+  if (wide) for (const F of its) { put(far, TRA_LF_FAR, F.p0, F); if (F.q) put(far, TRA_LF_FAR, F.q.p, F); }
+  // 兩班都還沒正式停靠前的最後一個共同車站，照各自時鐘 A 比 B 早到幾秒；下一站就分歧回 null。
+  const lead = (A, B) => {
+    const a = A.r.stops, b = B.r.stops;
+    let i = Math.min(A.seg + 1, a.length - 1), j = Math.min(B.seg + 1, b.length - 1);
+    if (a[i].name !== b[j].name) {
+      const i2 = a.findIndex((s, k) => k > i && k <= A.next.k1 && s.name === b[j].name), j2 = b.findIndex((s, k) => k > j && k <= B.next.k1 && s.name === a[i].name);
+      if (i2 >= 0) i = i2; else if (j2 >= 0) j = j2; else return null;
+    }
+    while (i < A.next.k1 && j < B.next.k1 && a[i + 1].name === b[j + 1].name) { i++; j++; }
+    return B.r.schedule[j].arrSec + B.off - A.r.schedule[i].arrSec - A.off;
+  };
+  // 畫面上（沒有上一刻的照自己時鐘）L 是否在 F 前面；兩班車身都不在對方路上回 null。
+  const inFront = (L, F, last) => {
+    const lp = last ? L.q.p : L.p0, fp = last ? F.q.p : F.p0, back = last ? 1 : 4;
+    const first = d => Math.abs(d) < .01 ? L.i < F.i : d > 0;   // 位置完全重合就照名冊順序，不讓浮點尾數決定
+    let on = F.run && traLFOn(P, F, lp, L.len, back);
+    if (on) return first(on.c - (last ? F.q.X : F.X0));
+    on = L.run && traLFOn(P, L, fp, F.len, back);
+    return on ? first((last ? L.q.X : L.X0) - on.c) : null;
+  };
+  // 往後退的下限：再加上不退過已經畫成通過的站。
+  const floor = F => {
+    if (F.floor == null) {
+      let k = F.run.k0, was = F.q ? Math.min(F.t, F.q.x) : 0;
+      while (k + 1 < F.run.k1 && F.r.schedule[k + 1].depSec < was) k++;
+      F.floor = k > F.run.k0 ? Math.max(low(F), F.r.schedule[k].depSec + 1e-3) : low(F);
+    }
+    return F.floor;
+  };
+  // F 這一刻能不能整列在 L 後面：已經在後面，或退得過去。
+  const canTrail = (F, L) => {
+    if (F.run) {
+      const on = traLFOn(P, F, L.upd ? L.p0 : L.q.p, L.len, 4);
+      if (!on) return true;
+      const lim = on.rear - F.len / 2 - TRA_LF_GAP_M, X = F.upd ? F.X0 : F.q.X, x = F.upd ? F.t : Math.min(F.t, F.q.x);
+      return X <= lim || floor(F) < x && traLFKeep(F.r, () => traLFClock(P, F, lim, floor(F), x, X)) != null;
+    }
+    const on = L.run && traLFOn(P, L, F.upd ? F.p0 : F.q.p, F.len, 4);
+    return !!L.run && (!on || on.c + F.len / 2 <= (L.upd ? L.X0 : L.q.X) - L.len / 2);
+  };
+  // L 該不該在 F 前面。平常照上一刻畫面；有人的時鐘剛跳就照共用路段末端誰先到，排不過去再反過來，都不行維持原樣。
+  const ahead = (L, F) => {
+    if (!L.upd && !F.upd) { if (F.q.pass?.has(L.tr)) return false; if (L.q.pass?.has(F.tr)) return true; }
+    const swap = L.i > F.i, A = swap ? F : L, B = swap ? L : F, key = A.i * 4096 + B.i;
+    let v = orders.get(key);
+    if (v === undefined) {
+      v = A.q && B.q ? inFront(A, B, true) : null;
+      v ??= inFront(A, B, false);
+      if (A.upd || B.upd) {
+        const d = lead(A, B), w = d != null && Math.abs(d) >= TRA_LF_TIE_SEC ? d > 0 : v;
+        if (w !== null) v = (w ? canTrail(B, A) : canTrail(A, B)) ? w : (w ? canTrail(A, B) : canTrail(B, A)) ? !w : v ?? w;
+      }
+      orders.set(key, v);
+    }
+    return v !== null && v !== swap;
+  };
+  // ── 對向 ──
+  const s1 = now + plus, s0 = s1 - dt;
+  // 畫面時鐘在 s1 那一刻大約在哪；落後的會追，正被前車壓著的不預期追。
+  const scr = F => F.done ? F.x : !F.run ? F.t : F.upd ? F.hi : F.q.held ? Math.min(F.hi, F.q.x + dt) : F.hi;
+  // 剛更新的班讓對向時最多退到哪裡：floor，而且不退到正停在後面的車身上。
+  const least = F => {
+    if (F.least == null) {
+      F.least = floor(F);
+      const set = new Set();
+      around(far, TRA_LF_FAR, F.p0, F, set);
+      for (const L of set) if (L.p0.dwell) {
+        const on = traLFOn(P, F, L.p0, L.len, 4);
+        if (on && on.c < F.X0) F.least = Math.max(F.least, Math.min(F.t, traLFWhen(traLFPace(P, F), on.c + (L.len + F.len) / 2 + TRA_LF_GAP_M)));
+      }
+    }
+    return F.least;
+  };
+  // 這班從哪個畫面時鐘、哪一刻開始可以調：還沒開就從開車那一刻。
+  const start = (F, back) => F.t <= F.next.t0 ? [F.next.t0, F.next.t0 + F.off] : F.upd ? [back ? least(F) : F.t, s1] : [Math.max(F.next.t0, F.q.x), s0 + Math.max(0, F.next.t0 - F.q.x)];
+  // 走到畫面時鐘 c 是什麼時刻：自己也在讓別班時從讓完那一刻起算，提前的不算進來。
+  const reach = (F, c) => {
+    const w = F.wait || !F.upd && F.q?.wait, own = c + F.off;
+    let s = s1, x = scr(F);
+    if (w && w.C > s && c > w.E && x <= w.E) { s = w.C; x = w.E; }
+    if (s + c - x <= own + .01 || !F.run || c >= F.run.t1) return own;
+    return Math.max(own, F.q?.held || !F.run.left ? s + c - x : s + traLFLeft(F.run, x) - traLFLeft(F.run, c));
+  };
+  const enter = (F, c) => Math.min(reach(F, c), Math.max(s1, s1 + c - scr(F)));
+  const able = F => F.next.ok && (F.t <= F.next.t0 || !!F.run);
+  // 後車馬上要停進 Y 剛離開的那一股：後車到站前 Y 的車尾得讓出來，Y 因此最慢能在什麼時刻走到 e。
+  let arrive = null;
+  const behind = (Y, run, x, s, e) => {
+    if (!arrive) { arrive = new Map(); for (const F of its) if (F.run) { const n = F.r.stops[F.run.k1].name, c = arrive.get(n); if (c) c.push(F); else arrive.set(n, [F]); } }
+    let c = Infinity;
+    for (const F of arrive.get(Y.r.stops[run.k0].name) || []) {
+      const w = F.run.t1 + F.off - 5 - s;
+      if (F === Y || w <= 0 || P.geometry.unfold(F.r.plan.pathIds[F.run.k1 - 1]).to !== P.geometry.unfold(Y.r.plan.pathIds[run.k0]).from) continue;
+      const q = traLFWhen(run, run.xs[0] + (F.len + Y.len) / 2 + TRA_LF_GAP_M);
+      if (q > x) c = Math.min(c, s + traLFNeed(run, x, e, traLFSpeed(run, x, Math.min(q, e), w)));
+    }
+    return c;
+  };
+  // Y 的車頭最晚能在什麼時刻到入口：落後不超過上限、之後追得回、一路看得出在走，也讓得出後車要停的那一股。
+  const latest = (Y, y) => {
+    const run = Y.next;
+    if (!able(Y) || y.E <= run.t0 || y.E >= run.t1) return -Infinity;
+    const [x, s] = start(Y, true);
+    if (x > y.E + .5) return -Infinity;
+    return Math.min(y.E + TRA_LF_LAG_SEC + Y.off, run.t1 - traLFLeft(traLFPace(P, Y), y.E) + Y.off,
+      s + Math.max(TRA_LF_STILL_SEC - (Y.q?.still || 0), traLFNeed(run, x, y.E, TRA_LF_CREEP_MPS)), behind(Y, run, x, s, y.E));
+  };
+  // L 最快什麼時候能清出：提前不超過上限，而且到站前收得回來、收的時候看得出在走。
+  const soonest = (L, l) => {
+    const run = L.next, w = L.q?.wait;
+    if (!able(L) || dt && !L.upd && L.adv < dt / 2 || l.K <= run.t0 || l.K >= run.t1 || L.q?.held && !L.upd) return Infinity;
+    let [x, s] = start(L, false);
+    if (w && !L.upd && w.C > s && l.K > w.E && x <= w.E) { s = w.C; x = w.E; }
+    traLFPace(P, L);
+    return Math.max(s + traLFLeft(run, x) - traLFLeft(run, l.K), l.K + L.off - TRA_LF_LEAD_SEC, run.t1 + L.off - traLFNeed(run, l.K, run.t1, TRA_LF_CREEP_MPS));
+  };
+  const inside = (F, y, x) => x >= y.E && !(F.upd && F.run && least(F) < y.E);
+  // 這一段誰先過。照自己時鐘先清出的先過，排不開才反過來；by＝先過的那班要提前時，該在什麼時刻清出。
+  const decide = z => {
+    if (z.first === -2) return;
+    const [A, B] = z.T, [a, b] = z.s, xa = scr(A), xb = scr(B), was = z.by && z.by + z.T[1 - z.first].off - z.off;
+    z.by = 0;
+    if (xa >= a.K || xb >= b.K) { z.first = null; return; }
+    const clear = [reach(A, a.K), reach(B, b.K)];
+    // 0＝對方等得起，-1＝排不開；約好的清出時刻照讓的那班的時鐘記，只會提早、不往後拖。
+    const plan = v => {
+      const till = latest(z.T[1 - v], z.s[1 - v]), kept = z.first === v && was || Infinity;
+      if (clear[v] <= Math.min(till, kept)) return 0;
+      const q = soonest(z.T[v], z.s[v]);
+      return q <= till - .5 ? Math.max(q, Math.min(till - .5, kept)) : -1;
+    };
+    if (z.first == null || z.first < 0) {
+      z.first = null;
+      if (Math.min(a.E - xa, b.E - xb) > TRA_LF_MEET_AHEAD_SEC || enter(A, a.E) >= clear[1] || enter(B, b.E) >= clear[0]) return;
+      const ia = inside(A, a, xa), ib = inside(B, b, xb);
+      if (ia && ib) { z.first = -1; return; }
+      let w = ia ? 0 : ib ? 1 : a.K + A.off <= b.K + B.off ? 0 : 1, by = plan(w);
+      if (by < 0 && !(w ? ib : ia)) by = plan(w = 1 - w);
+      z.first = by < 0 ? -1 : w; z.by = Math.max(0, by);
+    } else { const by = plan(z.first); if (by < 0) z.first = z.T[1 - z.first].q?.still >= TRA_LF_STILL_SEC ? -2 : -1; else z.by = by; }
+    if (z.by) z.off = z.T[1 - z.first].off;
+  };
+  if (globalThis.TRA_LIVE_MEET !== false) {
+    const tick = Math.floor(now / TRA_LF_MEET_SCAN_SEC);
+    if (wide || _traLF.scan !== tick) { _traLF.scan = tick; _traLF.meets = traLFScan(P, its); }
+    for (const z of _traLF.meets) {
+      const A = byTr.get(z.s[0].tr), B = byTr.get(z.s[1].tr);
+      if (!A || !B) continue;
+      if (A.upd || B.upd) z.first = null;
+      z.T = [A, B]; decide(z);
+      if (z.first === 0 || z.first === 1) { const Y = z.T[1 - z.first], L = z.T[z.first]; (Y.meets ??= []).push(z); if (z.by) (L.leads ??= []).push(z); }
+    }
+  }
+  const drop = [];
+  const solve = F => {
+    if (F.done || F.busy) return;
+    F.busy = true;
+    if (F.run) {
+      const list = new Set(), lims = [];
+      around(near, TRA_LF_NEAR, F.p, F, list);
+      if (wide) {
+        const more = new Set();
+        around(far, TRA_LF_FAR, F.p0, F, more);
+        if (F.q) around(far, TRA_LF_FAR, F.q.p, F, more);
+        for (const L of more) if (F.upd || L.upd) list.add(L);
+      }
+      let cap = Infinity, back = F.upd, forced = false, clk = Infinity;
+      if (F.leads && F.adv) for (const z of F.leads) { // 本班先過、而對方等不了那麼久：追到剛好在 z.by 清出
+        const [x, s] = start(F, false), K = z.s[z.first].K;
+        if (z.by > s && K > x) F.hi = Math.max(F.hi, Math.min(x + (s1 - s) * (K - x) / (z.by - s), traLFLate(F.run, traLFLeft(F.run, x) - (s1 - s)), F.t + TRA_LF_LEAD_SEC, F.run.t1 - .01));
+      }
+      for (const z of F.meets || []) {
+        const y = z.s[1 - z.first], l = z.s[z.first], L = z.T[z.first];
+        solve(L);
+        const C = z.by ? Math.max(z.by, L.run && L.x < l.K ? s1 + traLFLeft(L.run, L.x) - traLFLeft(L.run, l.K) : 0) : reach(L, l.K);
+        if (C <= s1) continue;
+        if (!F.wait || C - y.E > F.wait.C - F.wait.E) F.wait = { E: y.E, C };
+        if (F.upd) clk = Math.min(clk, Math.max(least(F), y.E - C + s1));
+        else {
+          const [x, s] = start(F), v = traLFSpeed(traLFPace(P, F), x, y.E, C - s);
+          clk = Math.min(clk, x + (s1 - s) * Math.min(1, Math.max(v, C - s > 10 && v > 4 && F.q.v ? F.q.v - Math.max(TRA_LF_SLEW_MPS2, (F.q.v - v) * 4 / (C - s)) * dt : 0) / traLFNatural(F.run, x)));
+        }
+      }
+      for (const L of list) {
+        if (!ahead(L, F)) continue;
+        solve(L);
+        const on = traLFOn(P, F, L.p, L.len, F.upd || L.upd || L.moved ? 4 : 1);
+        if (!on) continue;
+        const lim = on.rear - F.len / 2 - TRA_LF_GAP_M;
+        lims.push([L, lim]); cap = Math.min(cap, lim);
+        if (L.upd || L.moved) back = true;
+      }
+      let x = Math.min(F.hi, clk), s = { p: F.p0, X: F.X0, seg: F.seg };
+      if (x !== F.t || F.X0 > cap) traLFKeep(F.r, () => {
+        if (x !== F.t) s = traLFAt(P, F, x) || s;
+        if (s.X <= cap) return;
+        // 前車是因為更新才跳回來的，跟著退；平常只停在原地等它走開。
+        const hold = F.q ? Math.min(x, Math.max(F.q.x, low(F))) : x, lo = back ? floor(F) : hold, c = lo < x ? traLFClock(P, F, cap, lo, x, s.X) : null;
+        forced = c == null && low(F) >= hold;
+        x = Math.min(x, c ?? Math.max(low(F), hold));
+        s = traLFAt(P, F, x) || s;
+      });
+      F.x = x; F.X = s.X; F.p = s.p; F.at = s.seg; F.held = x < F.hi - 1e-6;
+      // 再等就來不及、而且照時鐘本班該先離開：用最快速度從前車身上過去，過完之前由前車等。前車正停在本班路上時趁它還沒開先過。
+      const pass = new Set();
+      for (const [L, lim] of lims) {
+        if (L.meets && s.X > lim - 1 && low(F) > x - 10) drop.push(...L.meets);   // 後面的同向車快等不下去了，前車不再讓對向
+        if (forced && s.X > lim + 1 && !(lead(L, F) > 0)) pass.add(L.tr);
+        else if (L.p.dwell && s.X > lim - 60) {
+          const left = L.r.schedule[L.seg].depSec - L.t;
+          if (left > 0 && left <= TRA_LF_EARLY_SEC && lead(F, L) > TRA_LF_EARLY_LEAD_SEC) pass.add(L.tr);
+        }
+      }
+      if (F.q?.pass && !F.upd) for (const tr of F.q.pass) {
+        const L = byTr.get(tr);
+        if (!L || L.upd || pass.has(tr)) continue;
+        solve(L);
+        const on = traLFOn(P, F, L.p, L.len, 1);
+        if (on && on.c + L.len / 2 + TRA_LF_GAP_M > s.X - F.len / 2) pass.add(tr);
+      }
+      if (pass.size) F.pass = pass;
+    } else { F.p = F.p0; F.at = F.seg; }
+    F.moved = F.q ? F.x < F.q.x - (F.run ? 1e-6 : TRA_LF_JUMP_SEC) : F.x < F.t;
+    F.busy = false; F.done = true;
+  };
+  const out = new Map();
+  for (const F of its) {
+    solve(F);
+    const go = dt && F.run && F.q?.run === F.run && !F.upd, v = go ? (F.X - F.q.X) / dt : F.q?.v;
+    out.set(F.tr, { t: F.t, x: F.x, p: F.p, seg: F.at, X: F.X, run: F.run, pass: F.pass, hold: F.r.maxHold, wait: F.wait, held: F.held, gave: F.x < F.t && !!(F.wait || !F.upd && F.q?.gave),
+      v, still: F.wait ? (F.q?.still || 0) + (go && v < Math.min(TRA_LF_CREEP_MPS - .05, .9 * traLFNatural(F.run, (F.q.x + F.x) / 2)) ? dt : 0) : 0 });
+  }
+  for (const z of drop) { z.first = -2; z.by = 0; }
+  return { out, jumped };
+}
+// ── 同股同向跟車 結束 ──
 // 仍在誤點、還沒回報到終點的車：回傳表定終到與依這筆誤點推算終到的牆上時刻。
 // 時鐘（來源時間扣誤點）不在行程內、或已在終點，則沒有。
 function traLateRun(tr,event,dl,srcMs) {
@@ -44826,7 +45564,7 @@ function setupMapTools() {
     clearInterval(state._diagT);
     // 位置管線的每幀交代(建議書 §10.1 constraintReason):這台車現在在這裡,是表定、即時偏移、
     // 還是防追撞夾持造成的?本專案反覆在「位置不對」的誤判上整輪空轉,而這些量全都算得出來、只是沒露出。
-    // 欄位鍵:lv=即時層(f 校正/e 推估/- 關) ds=誤點回撥秒 bh=防追撞回撥秒 rn=約束原因
+    // 欄位鍵:lv=即時層(f 校正/e 推估/- 關) ds=誤點回撥秒 bh=防追撞回撥秒（負的是提前） rn=約束原因
     //         cr=曲線種類(obs 實測剖面/prof 梯形或惰行/lin 退等速) da=資料齡秒 sk=裝置時鐘偏差秒 km=沿線里程
     const fmtPos = () => {
       const tr = state.followTrain;
@@ -44834,7 +45572,7 @@ function setupMapTools() {
       const ds = blockRunDelay(tr), bh = blockHoldSec(tr);
       const g = trainSeg(tr, state.simSec - ds);
       const capped = !!(state._block && state._block.capped && state._block.capped.has(blockKeyOf(tr)));
-      const rn = capped ? 'cap' : bh > 0 ? 'hold' : (g && g.dwell) ? 'dwell' : '-';
+      const rn = capped ? 'cap' : bh > 0 ? 'hold' : bh < 0 ? 'lead' : (g && g.dwell) ? 'dwell' : '-';
       const cr = !g ? '-' : g.dwell ? 'dwell' : (g.seg && g.seg.rp) ? (g.seg.rp.obs ? 'obs' : 'prof') : 'lin';
       const sk = clockSkewMs();
       return 'pos ' + (tr.sys || '?') + ':' + tr.train

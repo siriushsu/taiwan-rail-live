@@ -56,19 +56,24 @@ for (const [now,label,change] of [
   const pair=tr=>m.record(tr).plan.pathIds.slice(at(tr)-1,at(tr)+1);
   const before=trains.map(pair), times=()=>JSON.stringify(trains.map(tr=>m.record(tr).schedule)), reports=JSON.stringify([...obs]);
   const schedule=times();
-  assert.deepEqual(before.slice(0,3),[[4611,4618],[319,4618],[4611,4618]]);
+  assert.deepEqual(before.slice(0,3),[[4611,4618],[20783,4618],[4611,4618]]);
   m.planStationTracks([],now-1,()=>0,true);
   const shift=tr=>rows[trains.indexOf(tr)][1]*60;
   m.planStationTracks(trains,now,shift,true,undefined,tr=>lengths.get(tr),obs,()=>false,
     undefined,undefined,undefined,label!=='有歷史');
   // 進路聯鎖：19:26 這一刻 2223 已進到彰化月台，不能再換股；要避開時改由還在進站途中的 179 換到另一股
-  //（20279→4614，與 2223 的出站段不同）。之後兩個時點 2223 仍在分歧點前，照舊由 2223 改走 4610→4614。
+  //（20784→4614，與 2223 的出站段不同）。之後兩個時點 2223 仍在分歧點前，照舊由 2223 改走 4610→4614。
   const after=trains.map(pair);
   assert.deepEqual(after[2],before[2]);
-  if (now>69960) assert.deepEqual(after.slice(0,2),[[4610,4614],before[1]]);
-  else {
-    assert.deepEqual(after[0],before[0]);
-    assert.ok([JSON.stringify(before[1]),'[20279,4614]'].includes(JSON.stringify(after[1])));
+  // 2223 在花壇可停正線或第二月台待避股（22014／22056），彰化這一站的判斷不受影響。
+  if (now>69960) {
+    assert.equal(after[0][0],4610);
+    assert.ok([4614,22056].includes(after[0][1]));
+    assert.deepEqual(after[1],before[1]);
+  } else {
+    assert.equal(after[0][0],before[0][0]);
+    assert.ok([before[0][1],22014].includes(after[0][1]));
+    assert.ok([JSON.stringify(before[1]),'[20784,4614]','[20783,22014]'].includes(JSON.stringify(after[1])));
   }
   assert.equal(times(),schedule);
   assert.equal(JSON.stringify([...obs]),reports);

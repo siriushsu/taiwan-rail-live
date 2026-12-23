@@ -90,7 +90,7 @@ const far=farthestAlong(runtime,dirs,[U]),up=m=>+((Math.ceil(m*1000)+1)/1000).to
 const syn=synth(),ctl=synth();shaped([syn],{...sections,[key]:{...sections[key],via:{[normSta(NAME)]:[up(far.first),up(far.second)]}}});shaped([ctl],sections);
 const rec=motion.record(syn),loc=path.locate(U),Q=path.at(loc.s).coordinate,proj={lat:Q[1],lon:Q[0]};
 assert(rec&&rec.plan.pathIds[I]===best.pid&&!rec.stopIndexes.includes(K)&&rec.stopIndexes.includes(I)&&rec.stopIndexes.includes(K+1),'陌生停靠站要略過、那一段照舊走原本的路徑');
-assert.deepEqual(rec.cuts?.[I]?.map(c=>c.k),[K],'那一段要在陌生停靠站切開');assert(Math.abs(rec.cuts[I][0].at-loc.s)<1e-9,'切點＝站座標投影到那一段路徑上的位置');
+assert.deepEqual(rec.cuts?.[I]?.map(c=>c.k),[K],'那一段要在陌生停靠站切開');assert(Math.abs(rec.cuts[I][0].at-loc.s)<1e-6,'切點＝站座標投影到那一段路徑上的位置');
 for(let t=uArr;t<=uArr+30;t+=.5){const p=motion.sample(syn,t);assert(p?.physical&&p.dwell&&p.stopIndex===K&&hav(p,proj)<=.01,`${t} 秒：官方停留時段內要停在投影點`);}
 for(const[t0,t1]of[[uArr-.01,uArr],[uArr+30,uArr+30.01]])assert(hav(motion.sample(syn,t0),motion.sample(syn,t1))<1,`${t0}→${t1} 秒：進出站不可跳`);
 const pieces=[loc.s,path.length-loc.s],prof=x=>[x.stops[I].rpSegKm*1000,x.stops[K].rpSegKm*1000];

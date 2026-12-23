@@ -58,11 +58,11 @@
     '聚落老街': ['Old town', '集落・老街', '마을·옛 거리'], '其他': ['Other', 'その他', '기타'],
     '橋樑': ['Bridge', '橋梁', '다리'], '隧道': ['Tunnel', 'トンネル', '터널'], '宗教': ['Religious site', '宗教', '종교'],
   };
-  /** 多語站名表沒有的三站（帶括號的站名、號誌站）：寫法照翻譯稿（同 App STATION_FIX）。 */
+  /** 多語站名表沒有的四站（帶括號的站名、號誌站、新馬）：寫法照翻譯稿（同 App STATION_FIX）。 */
   const STATION_FIX = {
-    en: { '左營(舊城)': 'Zuoying (Jiucheng)', '新城 (太魯閣)': 'Xincheng (Taroko)', '枋野': 'Fangye' },
-    ja: { '左營(舊城)': '左営（旧城）', '新城 (太魯閣)': '新城（太魯閣）', '枋野': '枋野' },
-    ko: { '左營(舊城)': '쭤잉(주청)', '新城 (太魯閣)': '신청(타이루거)', '枋野': '팡예' },
+    en: { '左營(舊城)': 'Zuoying (Jiucheng)', '新城 (太魯閣)': 'Xincheng (Taroko)', '枋野': 'Fangye', '新馬': 'Xinma' },
+    ja: { '左營(舊城)': '左営（旧城）', '新城 (太魯閣)': '新城（太魯閣）', '枋野': '枋野', '新馬': '新馬' },
+    ko: { '左營(舊城)': '쭤잉(주청)', '新城 (太魯閣)': '신청(타이루거)', '枋野': '팡예', '新馬': '신마' },
   };
   /** 故事用到的線（系統｜線 id → [英, 日, 韓]），同 App StoryLabels.LINES。沒列到的用中文。 */
   const LINES = {
@@ -129,7 +129,8 @@
       /** 「大溪–外澳之間」／「between Daxi and Wai'ao」／「大渓–外澳間」／「… 사이」。 */
       between: (sys, a, b) => (zh ? a + '–' + b + '之間' : lang === 'en' ? 'between ' + station(sys, a) + ' and ' + station(sys, b)
         : lang === 'ja' ? span(sys, a, b) + '間' : span(sys, a, b) + ' 사이'),
-      visible: (rank, raw) => (zh ? raw : pick(VIS_TEXT[rank])),
+      /** 中文照資料原字；「不確定」單獨出現看不懂在說什麼，寫成跟英日韓同義的一句（同 App StoryLabels.visible）。 */
+      visible: (rank, raw) => (zh ? (raw === '不確定' ? '不一定看得到' : raw) : pick(VIS_TEXT[rank])),
       /** 方向版的哪一側：「右側看得到」／「Visible on the right」／「右側に見える」／「오른쪽에서 보여요」。 */
       side: s => (zh ? s + '看得到' : lang === 'en' ? 'Visible ' + (SIDE_EN[s] || 'from the train')
         : lang === 'ja' ? s + 'に見える' : SIDE_KO[s] ? SIDE_KO[s] + '에서 보여요' : pick(VIS_TEXT[0])),
@@ -211,6 +212,8 @@
       sources: (Array.isArray(o.sources) ? o.sources : []).filter(s => s && str(s.title))
         .map(s => ({ title: s.title, url: typeof s.url === 'string' ? s.url : '' })),
       directions: directions || [],
+      /** 通用版的音檔名（資料的 voice，沒有＝故事 id）。重錄過的用新檔名：已上架的 App 文字包在 App 裡、照舊檔名念，舊檔不能覆寫。 */
+      voice: str(o.voice) || o.id,
       lineName, place,
       /** 車站卡開的故事卡位置行：「宜蘭線・大溪–外澳之間」。 */
       placeLine: lineName + L.dot + place,
@@ -247,7 +250,7 @@
         const toward = str(d.toward), story = str(d.story), audio = str(d.audio);
         if (!toward || !story || !audio) continue;
         list.push({ label, lineId: line.slice(line.indexOf('|') + 1), toward, side: str(d.side),
-          from: str(d.from), to: str(d.to), story, audio });
+          from: str(d.from), to: str(d.to), story, audio, voice: str(d.voice) || audio });
       }
       if (!line.includes('|') || !by || list.length < 2 || list.length !== keys.length) { skipped.push(id); continue; }
       out.set(id, [line.slice(0, line.indexOf('|')), list]);
@@ -656,13 +659,13 @@
     return [pass.story.name].concat(sentencesOf(pass.text, lang).flatMap(s => pageSplit(s, lang)));
   }
   /**
-   * 這一則的音檔：`<根>/<語言>_<聲音>/<檔名>.m4a`；檔名是方向版的 audio，沒有方向版＝故事 id（各語言資料夾的檔名相同）。
+   * 這一則的音檔：`<根>/<語言>_<聲音>/<檔名>.m4a`；檔名是方向版的 voice，沒有方向版＝故事的 voice（各語言資料夾的檔名相同；方向版的 audio 是對翻譯稿用的鍵）。
    * [base]＝換掉根網址（除錯用，要以 / 結尾）；[lang]＝念哪一種語言，沒給＝故事本身的語言；[speaker]＝聲音，沒給＝那個語言的預設。
    */
   function voiceUrl(pass, base, lang, speaker) {
     const l = lang || pass.story.lang || 'zh';
     return (base && String(base).trim() ? base : VOICE_BASE) + l + '_' + (speaker || defaultVoice(l)) + '/' +
-      (pass.direction ? pass.direction.audio : pass.story.id) + '.m4a';
+      (pass.direction || pass.story).voice + '.m4a';
   }
   /**
    * 試聽（12-01，同 App railcore `FollowVoice.previewFile`）：沒在念故事時換朗讀的語言或聲音，用那種語言、那個聲音念一句——
@@ -678,14 +681,14 @@
     return index > 0 && cuts.length ? cuts[Math.min(index, cuts.length) - 1] / 1000 : 0;
   }
   /**
-   * 字幕用的那一則：[book]（字幕語言的那份故事）裡同一則，方向版照音檔名對；那份沒有這個方向版＝用它的通用版。
+   * 字幕用的那一則：[book]（字幕語言的那份故事）裡同一則，方向版照方向標籤對（只標左右的兩個方向共用一個音檔名）；那份沒有這個方向版＝用它的通用版。
    * 沒有那份、或那份缺這一則＝原本那一則。站序、時刻照原本那一則。
    */
   function captionPass(pass, book) {
     if (!book || book.lang === pass.story.lang) return pass;
     const s = book.story(pass.story.id);
     if (!s) return pass;
-    const d = pass.direction ? s.directions.find(x => x.audio === pass.direction.audio) || null : null;
+    const d = pass.direction ? s.directions.find(x => x.label === pass.direction.label) || null : null;
     return makePass(s, pass.from, pass.to, pass.lo, pass.hi, pass.enterSec, pass.exitSec, pass.fromOrigin, d);
   }
   /** 各頁在音檔裡結束的毫秒：總長照各頁念得出來的字數（每頁加兩個字的停頓）分，最後一頁到結尾。 */

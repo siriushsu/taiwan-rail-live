@@ -4,10 +4,12 @@
   'use strict';
   if (window.RideOutside) return;
   const base = new URL('./', document.currentScript.src);
-  const NEAR = 6.2, FAR = 70, CAB_MS = 900, FILM_MS = 320;       // 最近看到多近、最遠退到多遠（公尺）
+  const sled = !!window.sleighRide; // 聖誕老人的雪橇：短、前面有鹿，鏡頭另外抓
+  const NEAR = sled ? 3 : 6.2, FAR = 70, CAB_MS = 900, FILM_MS = 320;       // 最近看到多近、最遠退到多遠（公尺）
   // 一開始站的位置：車頭斜前方，離本股約 6 m。雙線的電桿在 7 m 外，站在它內側才不會一直有桿子從眼前掃過。
   // 直式畫面窄，站遠一點，列車放在路線卡下方
-  const HOME = innerWidth < innerHeight ? { az: -157, el: 7, dist: 15.2, along: 2.6, h: 2.7 } : { az: -149, el: 6, dist: 12, along: 4.6, h: 1.9 };
+  const HOME = sled ? innerWidth < innerHeight ? { az: -157, el: 10, dist: 15.5, along: -3.1, h: 1.7 } : { az: -146, el: 8, dist: 11, along: -4.2, h: 1.55 } : innerWidth < innerHeight ? { az: -157, el: 7, dist: 15.2, along: 2.6, h: 2.7 } : { az: -149, el: 6, dist: 12, along: 4.6, h: 1.9 };
+  const CLOSE = sled ? { along: -.2, h: 2.2 } : { along: 13, h: 2.1 }; // 拉到最近時看哪裡：聖誕老人／客室的車窗
   const RAD = Math.PI / 180, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, k) => a + (b - a) * k;
   const smooth = k => k * k * (3 - 2 * k), turn = a => ((a % 360) + 540) % 360 - 180;
   // wish：按了「車外」。過隧道時鏡頭先回車頭，出了隧道再自己出來
@@ -16,16 +18,15 @@
   const v = {};
 
   // 有真實比例模型與車內的車款才有車外可看
-  const model = () => window.trip23?.stock?.salon === 'emu3000' ? 'emu3000' : null;
+  const model = () => sled ? window.sleighRideView?.own && 'sleigh' : window.trip23?.stock?.salon === 'emu3000' ? 'emu3000' : null;
   const usable = () => !!(model() && !S.error);
 
   function load() {
     return loading ||= (async () => {
       T = await import(new URL('../../three.js', base));
-      const { createOwn } = await import(new URL('own.mjs', base));
       for (const k of ['eye', 'at', 'fwd', 'right', 'up', 'a', 'b', 'c']) v[k] = new T.Vector3();
       v.m = new T.Matrix4(); v.q = new T.Quaternion();
-      own = await createOwn({ T, model: model(), run: window.trip23.feed.run(), low: new URLSearchParams(location.search).get('quality') === 'low', touch: matchMedia('(pointer: coarse)').matches });
+      own = sled ? window.sleighRideView.own : await (await import(new URL('own.mjs', base))).createOwn({ T, model: model(), run: window.trip23.feed.run(), low: new URLSearchParams(location.search).get('quality') === 'low', touch: matchMedia('(pointer: coarse)').matches });
       S.ready = true;
     })().catch(fail);
   }
@@ -62,20 +63,20 @@
   function camera(cam, n, st, dt) {
     S.d = Math.exp(mix(Math.log(S.d), Math.log(goal), 1 - Math.exp(-dt / .11)));
     // 越靠近，看的點越往客室的車窗移
-    const q = smooth(clamp(Math.log(HOME.dist / S.d) / Math.log(HOME.dist / NEAR))), along = S.along = mix(pose.along, Math.max(pose.along, 13), q), h = mix(pose.h, Math.max(pose.h, 2.1), q);
+    const q = smooth(clamp(Math.log(HOME.dist / S.d) / Math.log(HOME.dist / NEAR))), along = S.along = mix(pose.along, Math.max(pose.along, CLOSE.along), q), h = mix(pose.h, Math.max(pose.h, CLOSE.h), q);
     const el = clamp(pose.el + S.tilt, 2, 80) * RAD, a = turn(pose.az + S.turned) * RAD;
     rail(n, st.s, along, v.at); rail(n, st.s, along + 3, v.b); rail(n, st.s, along - 3, v.a);
-    v.fwd.subVectors(v.a, v.b).setY(0).normalize(); v.right.set(-v.fwd.z, 0, v.fwd.x); v.at.y += h;
+    v.fwd.subVectors(v.a, v.b).setY(0).normalize(); v.right.set(-v.fwd.z, 0, v.fwd.x); v.at.y += h + (own.lift?.() || 0);
     // 太貼近車頭車尾會鑽進車裡，把鏡頭推到車身外面
     v.c.copy(v.fwd).multiplyScalar(Math.cos(a)).addScaledVector(v.right, Math.sin(a)); // 水平的視線
-    let D = S.d; const nose = along + 3; if (Math.abs(Math.sin(a)) * D * Math.cos(el) < 2.6 && D * Math.cos(el) * -Math.cos(a) < nose && Math.sin(el) * D + h < 5) D = Math.min(FAR, Math.max(D, Math.cos(a) < 0 ? nose / Math.max(.2, -Math.cos(a) * Math.cos(el)) : 2.6 / Math.max(.05, Math.abs(Math.sin(a)))));
+    let D = S.d; const nose = along + 3; if (!sled && Math.abs(Math.sin(a)) * D * Math.cos(el) < 2.6 && D * Math.cos(el) * -Math.cos(a) < nose && Math.sin(el) * D + h < 5) D = Math.min(FAR, Math.max(D, Math.cos(a) < 0 ? nose / Math.max(.2, -Math.cos(a) * Math.cos(el)) : 2.6 / Math.max(.05, Math.abs(Math.sin(a)))));
     v.eye.copy(v.at).addScaledVector(v.c, -Math.cos(el) * D); v.eye.y += Math.sin(el) * D;
     let f = pose.focal || innerHeight / 2 / Math.tan((innerWidth < innerHeight ? 58 : 42) * RAD / 2);
     v.m.lookAt(v.eye, v.at, v.up.set(0, 1, 0)); v.q.setFromRotationMatrix(v.m);
     if (cab) {
       const t = clamp((performance.now() - cab.t0) / CAB_MS), e = smooth(cab.k = mix(cab.from, cab.to, t));
       // 從車頭前方繞出去，不穿過車身
-      v.a.copy(cam.position); v.b.copy(v.a).addScaledVector(v.fwd, 7).addScaledVector(v.c, -4.5);
+      v.a.copy(cam.position); if (sled) { v.b.copy(v.a).addScaledVector(v.right, Math.sin(a) < 0 ? 6 : -6); v.b.y += 2.2; } else v.b.copy(v.a).addScaledVector(v.fwd, 7).addScaledVector(v.c, -4.5); // 雪橇前面有鹿，往旁邊繞
       const u = 1 - e; v.eye.multiplyScalar(u * u).addScaledVector(v.b, 2 * u * e).addScaledVector(v.a, e * e);
       v.q.slerp(cam.quaternion, smooth(clamp(e * 1.06)));
       f = mix(f, innerHeight / 2 / Math.tan(cam.fov * RAD / 2), e);

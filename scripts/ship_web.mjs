@@ -428,6 +428,9 @@ try {
   const railStructures = spawnSync('node', [path.join(wt, 'scripts', 'verify_rail_structures.mjs')], { cwd:wt, encoding:'utf8' });
   process.stdout.write(railStructures.stdout || ''); process.stderr.write(railStructures.stderr || '');
   if (railStructures.status !== 0) fail('軌道橋面與路基驗證未過');
+  const railPatch = spawnSync('node', [path.join(wt, 'scripts', 'verify_landscape_rail_patch.mjs')], { cwd:wt, encoding:'utf8' });
+  process.stdout.write(railPatch.stdout || ''); process.stderr.write(railPatch.stderr || '');
+  if (railPatch.status !== 0) fail('地景地圖的鐵軌沒跟上台鐵路網——列車會開在鐵軌旁邊（重產：node scripts/build_landscape_rail_patch.mjs <圖磚快取資料夾>）');
   const traBinding = spawnSync('node', [path.join(wt, 'scripts', 'verify_tra_plan_binding.mjs')], { cwd:wt, encoding:'utf8' });
   process.stdout.write(traBinding.stdout || ''); process.stderr.write(traBinding.stderr || '');
   if (traBinding.status !== 0) fail('台鐵班表與股道綁定防護未通過');
@@ -842,6 +845,13 @@ try {
   process.stdout.write(traMotion.stdout || ''); process.stderr.write(traMotion.stderr || '');
   if (traMotion.status !== 0) fail('台鐵誤點偏移守門人未過——大跳變沒一步跳回、小增量定格、暫停時車自己動,或追回時超速'
     + '（單獨重跑：ENGINES=chromium,webkit npm run check-tra-motion）');
+
+  // 台鐵站間跟車與對向讓行：畫面可以落後或提前自己的時鐘，但到站與離站時刻不能變、不能超速、不能倒退，
+  // 而且站間同向互穿要真的變少。改壞了畫面照樣有車，只有量位置才看得出來。自己起靜態 server，約 30 秒。
+  const traFollow = spawnSync('node', [path.join(wt, 'scripts', 'verify_tra_live_follow.mjs')], { cwd: wt, encoding: 'utf8' });
+  process.stdout.write(traFollow.stdout || ''); process.stderr.write(traFollow.stderr || '');
+  if (traFollow.status !== 0) fail('台鐵站間跟車守門人未過——到離站時刻被改、追回時超速、倒退，或站間互穿沒有變少'
+    + '（單獨重跑：npm run check-tra-live-follow）');
 
   // ── 2.23 自家營運異常偵測守門人(2026-09-19) ─────────────────────────────
   // 為什麼值得進出貨鏈:捷運徽章(即時更新中／官方即時／官方中斷／班表備案)與台鐵大面積誤點橫幅是異常狀態機

@@ -305,6 +305,15 @@ check('英文那份：名稱、故事、線名、分類、地點、標籤都換�
   eq(R.voiceUrl(ps.t), 'https://tiles.railisland.tw/rail-stories/voice/en_sulafat/t_down.m4a');
   eq(ps.s.tag, 'Daxi · Get off to see');
 });
+check('重錄過的配音讀新檔名：故事與方向版照資料的 voice，翻譯稿照樣用 audio 找字', () => {
+  const again = JSON.parse(JSON.stringify(turtle)); again.byDirection['南下'].voice = 't_down-261222';
+  const items = [item('t', ['外澳', '大溪']), { ...item('s', ['大溪']), voice: 's-261222' }];
+  const urls = b => route(b).passes.map(p => R.voiceUrl(p).split('/voice/')[1]).sort();
+  eq(urls(R.parseBook(items, dirs({ t: again }))), ['zh_pulcherrima/s-261222.m4a', 'zh_pulcherrima/t_down-261222.m4a']);
+  const ja = R.parseBook(items, dirs({ t: again }), tr('ja', { t: ['亀山島', '島。'], t_up: ['亀山島', '上り。'], t_down: ['亀山島', '下り。'], s: ['大渓駅', '駅です。'] }), stationNames);
+  eq(ja.untranslated, []); eq(route(ja).passes.find(p => p.story.id === 't').text, '下り。');
+  eq(urls(ja), ['ja_sadachbia/s-261222.m4a', 'ja_sadachbia/t_down-261222.m4a']);
+});
 check('日文那份：線名照表、地點用「間」、字幕在「、」與句點分頁', () => {
   const ja = tr('ja', { t: ['亀山島', '一文目です。二文目、です。'], t_up: ['亀山島', '上り。'], t_down: ['亀山島', '下り。'], s: ['大渓駅', '駅です。'] });
   const j = R.parseBook([item('t', ['外澳', '大溪']), item('s', ['大溪'])], dirs({ t: turtle }), ja, stationNames);
@@ -361,9 +370,31 @@ const LINES = Object.fromEntries(Object.entries(LINE_FILES).map(([sys, f]) => [s
 const lineNames = (sys, id) => { const l = (LINES[sys] || []).find(x => x.id === id); return l ? l.stations.map(s => s.name) : null; };
 const hms = s => [Math.floor(s / 3600), Math.floor(s / 60) % 60, Math.round(s % 60)].map(v => String(v).padStart(2, '0')).join(':');
 
-check('資料：344 則都收得進來、21 則有方向版', () => {
-  eq(BOOK.stories.length, 344); eq(BOOK.skipped, []); eq(BOOK.directionSkipped, []);
-  eq(new Set(BOOK.stories.map(s => s.id)).size, 344); eq(BOOK.stories.filter(s => s.directions.length).length, 21);
+// 方向版有兩種：每個方向各有自己的字與音檔的，和只標站房（地標）在哪一側的（字與音檔照通用版，audio＝故事 id）。
+const sideOnly = s => s.directions.length > 0 && s.directions.every(d => d.audio === s.id);
+check('資料：386 則都收得進來；方向版 21 則各有自己的字、30 則只標左右', () => {
+  eq(BOOK.stories.length, 386); eq(BOOK.skipped, []); eq(BOOK.directionSkipped, []);
+  eq(new Set(BOOK.stories.map(s => s.id)).size, 386);
+  eq([...new Set(BOOK.stories.map(s => s.rank + s.visibleLabel))].sort(), ['0車上看得到', '1部分路段看得到', '2不一定看得到', '3要下車']);
+  const directed = BOOK.stories.filter(s => s.directions.length), sides = directed.filter(sideOnly);
+  eq([directed.length - sides.length, sides.length], [21, 30]);
+  eq(sides.filter(s => !s.notifiable || s.directions.some(d => d.story !== s.story) ||
+    s.directions.map(d => d.side).sort().join() !== ['右側', '左側'].sort().join()).map(s => s.id), [], '只標左右的要看得到、字照通用版、兩個方向相反');
+});
+check('資料：中文寫法統一（西元年、中文和數字之間不空格、介紹有句尾標點、公制單位、古蹟用「指定」）', () => {
+  const RULES = [['民國年', /民國[\d一二三四五六七八九十百、]+年/], ['中文和數字之間有空格', /[\u4e00-\u9fff，。、；：（）「」] +\d|\d +[\u4e00-\u9fff（「]/],
+    ['立方米', /[立平]方米/], ['定古蹟用「登錄」', /登錄為(國|直轄市|市|縣)定古蹟/]];
+  const bad = [];
+  for (const s of BOOK.stories) {
+    for (const [name, re] of RULES) for (const v of [s.name, s.intro, s.story]) if (re.test(v)) bad.push(s.id + ' ' + name + '「' + re.exec(v)[0] + '」');
+    if (!/[。！？」]$/.test(s.intro)) bad.push(s.id + ' 介紹沒有句尾標點');
+  }
+  eq(bad, []);
+});
+check('資料：「聽完說說看」每則一句問句或一件事，最長 40 字', () => {
+  const ask = readJson('data/rail_story_ask.json');
+  eq(Object.keys(ask).sort(), BOOK.stories.map(s => s.id).sort());
+  eq(Object.entries(ask).filter(([, q]) => typeof q !== 'string' || q.length < 8 || q.length > 40 || !/[？。]$/.test(q)).map(([id]) => id), []);
 });
 check('資料：每一則的線與站在網站的線檔找得到', () => {
   const bad = [];
@@ -386,7 +417,7 @@ check('資料：方向版的 toward 是那條線的兩端、開始站找得到',
   }
   eq(bad, []);
 });
-check('資料：344 則字幕頁接起來等於原文、最長一頁不超過 44 字', () => {
+check('資料：386 則字幕頁接起來等於原文、最長一頁不超過 44 字', () => {
   let longest = '';
   for (const s of BOOK.stories) {
     const p = { story: s, text: s.story, direction: null };
@@ -405,9 +436,9 @@ function traRoute(train) {
   const r = R.schedRoute(BOOK, 'tra_sched', tr.stops.map(s => s.name), tr.stops.map(s => s.arrSec), tr.stops.map(s => s.depSec), id => lineNames('tra_sched', id));
   return { tr, r, dep: n => tr.stops.find(s => s.name === n).depSec };
 }
-check('2173 次（基隆→嘉義）：沿途 71 則、三義–泰安三則平均分', () => {
+check('2173 次（基隆→嘉義）：沿途 82 則、三義–泰安三則平均分', () => {
   const { r, dep } = traRoute('2173');
-  eq(r.passes.length, 71);
+  eq(r.passes.length, 82);
   const seg = r.passes.filter(p => p.place === '三義–泰安' || p.place === '泰安–三義');
   eq(seg.map(p => hms(p.enterSec)), ['12:31:45', '12:33:30', '12:35:15']);
   const fire = r.passes.find(p => p.story.id === 'w-015');
@@ -450,13 +481,36 @@ check('高捷紅線：世運站分往岡山、往小港兩版', () => {
   eq([up.direction.label, down.direction.label].sort(), ['往小港', '往岡山'].sort());
 });
 
-check('資料：英日韓 344 則與 21 則方向版都有翻譯；英韓的字（名稱、地點、標籤、故事）沒有中文字', () => {
+check('資料：重錄過的配音檔名＝原本的名字加日期（舊檔留給已上架的 App）；只標左右的跟通用版同一支', () => {
+  const names = BOOK.stories.flatMap(s => [[s.id, s.voice], ...s.directions.map(d => [d.audio, d.voice])]);
+  eq(names.filter(([k, v]) => v !== k && !(v.startsWith(k + '-') && /^\d{6}$/.test(v.slice(k.length + 1)))), []);
+  eq(BOOK.stories.filter(s => sideOnly(s) && s.directions.some(d => d.voice !== s.voice)).map(s => s.id), []);
+});
+check('只標左右的：真車次兩個方向標出相反的一側，字與音檔照通用版；綁支線的車站照主線看', () => {
+  const pass = (id, ...stops) => { // 班表裡照順序停或通過這幾站的第一班
+    const tr = TRA.find(t => { let at = -1; return stops.every(n => (at = t.stops.findIndex((s, i) => i > at && s.name === n)) >= 0); });
+    ok(tr, '班表裡沒有 ' + stops.join('→'));
+    return traRoute(tr.train).r.passes.find(p => p.story.id === id);
+  };
+  for (const [id, down, up, side] of [['n-017', ['竹北', '新竹', '香山'], ['香山', '新竹', '竹北'], '右側'], ['s-015', ['嘉北', '嘉義', '水上'], ['水上', '嘉義', '嘉北'], '左側'],
+    ['c-029', ['田中', '二水', '林內'], ['林內', '二水', '田中'], '右側'], ['c-015', ['大肚', '追分', '彰化'], ['彰化', '追分', '大肚'], '左側']]) {
+    const a = pass(id, ...down), b = pass(id, ...up);
+    eq([a.seen, b.seen], [side + '看得到', (side === '右側' ? '左側' : '右側') + '看得到'], id);
+    eq([a.text, b.text], [a.story.story, a.story.story], id);
+    // 介面中文、字幕選英文：左右要跟著這班車（兩個方向共用一個音檔名，照音檔名找方向會拿錯邊）
+    const cap = p => /left|right/.exec(R.captionPass(p, TBOOK.en).tag)?.[0];
+    eq([cap(a), cap(b)], side === '右側' ? ['right', 'left'] : ['left', 'right'], id + ' 英文字幕');
+    ok(R.voiceUrl(a).endsWith('/' + a.story.voice + '.m4a') && R.voiceUrl(b) === R.voiceUrl(a), id + ' 音檔 ' + R.voiceUrl(a));
+  }
+});
+
+check('資料：英日韓 386 則與每一則方向版都有翻譯；英韓的字（名稱、地點、標籤、故事）沒有中文字', () => {
   const han = /[㐀-鿿]/;
   const zh = new Map(BOOK.stories.map(s => [s.id, s]));
   for (const l of ['en', 'ja', 'ko']) {
     const b = TBOOK[l];
-    ok(b, l + ' 解析失敗'); eq(b.lang, l); eq(b.stories.length, 344, l); eq(b.untranslated, [], l); eq(b.directionSkipped, [], l);
-    eq(b.stories.filter(s => s.directions.length).length, 21, l);
+    ok(b, l + ' 解析失敗'); eq(b.lang, l); eq(b.stories.length, 386, l); eq(b.untranslated, [], l); eq(b.directionSkipped, [], l);
+    eq(b.stories.filter(s => s.directions.length).length, BOOK.stories.filter(s => s.directions.length).length, l);
     for (const s of b.stories) {
       ok(s.intro === '' && s.story !== zh.get(s.id).story, l + ' ' + s.id + ' 不是翻譯稿');
       eq(s.rank, zh.get(s.id).rank, l + ' ' + s.id);
@@ -504,7 +558,7 @@ check('4172 次英文：龜山島用南下版英文、地點與哪一側是英�
 const html = readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 check('index.html 載入 rail-stories.js', () => ok(html.includes('<script src="./rail-stories.js"></script>')));
 check('資料檔用 ./data/ 字面路徑（data_manifest 掃得到）', () => {
-  const files = ['rail_stories', 'rail_story_directions', 'rail_stories_en', 'rail_stories_ja', 'rail_stories_ko'].map(n => 'data/' + n + '.json');
+  const files = ['rail_stories', 'rail_story_directions', 'rail_stories_en', 'rail_stories_ja', 'rail_stories_ko', 'rail_story_ask'].map(n => 'data/' + n + '.json');
   for (const f of files) ok(html.includes("'./" + f + "'"), 'index.html 沒有 ' + f);
   const m = readJson('data/data_manifest.json');
   for (const f of files) ok(m[f], 'data_manifest 沒有 ' + f);

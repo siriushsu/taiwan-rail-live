@@ -20,10 +20,17 @@ const FIX = new Map([
   ['b8830d1f-b844-45fd-922b-8d7567db03de', { type: 'cks-arch', h: 30, floors: 1, wall: '#f3f2ee', roof: 'flat' }],
 ]);
 
+// 壓在改線、補畫的股道上的房子（內壢、平鎮改線處，貢寮待避股），不畫。清單由 scripts/build_landscape_rail_patch.mjs 列出來。
+const ON_TRACK = new Set([
+  '34f2c2ff-d272-444a-ad1f-88f72100aecc', '84078c0e-e0a2-4ed8-bda6-caa6aa83024f', '4aaf784f-55ef-48f6-a019-171fd31ed37a',
+  'd9274fbd-c6da-4c56-a4fa-73db4c6e3e99', '261b1e8c-3126-4da3-a1a6-8785c7f44695',
+]);
+
 export const LANDMARK_TYPES = new Set(['cks-wall', 'cks-gate', 'cks-arch']);
 
 // tileData 讀到 buildings.json 之後呼叫一次（同一份陣列會被近景、中景共用）
 export function fixLandmarks(list) {
+  for (let i = list.length - 1; i >= 0; i--) if (ON_TRACK.has(list[i].id)) list.splice(i, 1);
   for (const b of list) {
     const f = FIX.get(b.id);
     if (f) Object.assign(b, f, { mark: null, markName: '', addon: 0 });

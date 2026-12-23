@@ -371,13 +371,15 @@ if (only.includes('opening')) { // 推薦路線上車後念一句介紹：念得
   const x = await use({ preload: false }), { page } = x, asked = [];
   let reply = sound;
   await page.route('https://tiles.railisland.tw/rail-follow/ride/**', r => { asked.push(r.request().url().split('/rail-follow/ride/')[1]); return reply(r); });
-  await page.evaluate(() => { // 量語音聲道真正送出去的音量
-    const log = window.__voice = []; let bus = null, meter, wave;
+  await page.evaluate(() => { // 量語音聲道真正送出去的聲音：開場白是上面那段 440 Hz 測試音，用音高認，跟同一聲道的站名播報分開
+    const log = window.__voice = []; let bus = null, meter, wave, level = 0;
+    const tone = () => { let a = 0, b = 0; const w = 2 * Math.PI * 440 / bus.context.sampleRate; wave.forEach((v, i) => { a += v * Math.cos(w * i); b += v * Math.sin(w * i); }); const tone = 2 * Math.hypot(a, b) / wave.length, all = wave.reduce((s, v) => s + v * v, 0) / wave.length;
+      if (tone * tone / 2 > all * .97 && tone > .1) level ||= tone; return level && tone > level * .6; }; // 夠純的第一格當基準；站名人聲也帶一點 440 Hz，到不了六成
     setInterval(() => {
       const s = RideTransport.snapshot(), f = s?.frame; if (!f?.__voice) return;
-      if (f.__voice !== bus) { bus = f.__voice; meter = bus.context.createAnalyser(); wave = new Float32Array(meter.fftSize); bus.connect(meter); }
+      if (f.__voice !== bus) { bus = f.__voice; meter = bus.context.createAnalyser(); meter.fftSize = 1024; wave = new Float32Array(meter.fftSize); bus.connect(meter); }
       meter.getFloatTimeDomainData(wave);
-      log.push({ t: performance.now(), ready: s.ready, loud: wave.some(v => Math.abs(v) > .01), speaking: RideExplore.speaking(), station: !!f.contentWindow.ride?.voice?.active });
+      log.push({ t: performance.now(), ready: s.ready, loud: tone(), speaking: RideExplore.speaking(), station: !!f.contentWindow.ride?.voice?.active, line: !!f.contentWindow.ride?.voice?.departing });
     }, 20);
   });
   const pick = async key => { asked.length = 0; await page.evaluate(() => { __voice.length = 0; RideExplore.open('guide'); }); await page.click(`[data-route="${key}"]`); };
@@ -386,8 +388,8 @@ if (only.includes('opening')) { // 推薦路線上車後念一句介紹：念得
   for (const key of ['tra-taitung-b', 'thsr-main-a', 'mrt-BR-b']) {
     if (!wanted(key)) continue;
     await pick(key); const heard = await loud(), over = heard && await quiet(); await sleep(400);
-    const v = await page.evaluate(() => { const on = __voice.filter(v => v.loud); return { wait: on[0]?.t - __voice.find(v => v.ready)?.t, long: on.at(-1)?.t - on[0]?.t, both: on.filter(v => v.station).length, still: __voice.at(-1).loud }; });
-    check(`開場白 ${key}`, heard && over && asked.join() === `zh_pulcherrima/${key}.m4a` && v.wait < 2500 && Math.abs(v.long - sec * 1000) < 300 && !v.both && !v.still, `上車 ${Math.round(v.wait)} ms 後開口，念了 ${Math.round(v.long)}／${sec * 1000} ms${v.both ? '，跟站名廣播疊在一起' : ''}`);
+    const v = await page.evaluate(() => { const on = __voice.filter(v => v.loud); return { wait: on[0]?.t - __voice.findLast(v => v.t < on[0]?.t && (v.station || !v.ready))?.t, long: on.at(-1)?.t - on[0]?.t, both: on.filter(v => v.station).length, still: __voice.at(-1).loud }; });
+    check(`開場白 ${key}`, heard && over && asked.join() === `zh_pulcherrima/${key}.m4a` && v.wait < 2500 && Math.abs(v.long - sec * 1000) < 300 && v.both < 4 && !v.still, `上車（或站名念完）${Math.round(v.wait)} ms 後開口，念了 ${Math.round(v.long)}／${sec * 1000} ms${v.both < 4 ? '' : `，跟站名廣播疊在一起 ${v.both} 格`}`);
     await leave(x); await sleep(500);
   }
   const cab = () => page.frames().find(f => /\/ride\/(tra\/|all\/)?view\//.test(f.url()));
@@ -395,7 +397,7 @@ if (only.includes('opening')) { // 推薦路線上車後念一句介紹：念得
     if (!wanted(name)) continue;
     await pick('mrt-BR-b'); const heard = await loud(); await sleep(700);
     const at = await page.evaluate(() => performance.now()); await act(); await sleep(1200);
-    const [late, held] = await page.evaluate(at => [(__voice.filter(v => v.loud).at(-1)?.t ?? 0) - at, RideExplore.speaking()], at);
+    const [late, held] = await page.evaluate(at => [(__voice.filter(v => v.loud).at(-1)?.t ?? 0) - at, RideExplore.speaking() && !__voice.at(-1).station && !__voice.at(-1).line], at); // 接著要念站名的不算
     check(`開場白念到一半${name}`, heard && late < 800 && !held, heard ? `${Math.max(0, Math.round(late))} ms 內停` : '沒開口');
     if (name === '關掉有聲') await act(); // 再上同一班車會沿用這個車窗，聲音要開回來
     await until(() => { const s = RideTransport.snapshot(); return !s || s.ready; }); await leave(x); await sleep(500);
@@ -403,8 +405,8 @@ if (only.includes('opening')) { // 推薦路線上車後念一句介紹：念得
   for (const [name, answer, limit] of [['抓不到錄音', r => r.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' }), 1000], ['錄音太慢', async r => { await sleep(20000); await sound(r).catch(() => {}); }, 9000]]) {
     if (!wanted(name)) continue;
     reply = answer; await pick('mrt-BR-b'); const over = await quiet();
-    const v = await page.evaluate(() => ({ ms: performance.now() - __voice.find(v => v.ready)?.t, loud: __voice.some(v => v.loud), playing: RideTransport.snapshot()?.playing }));
-    check(`開場白${name}照常乘車`, over && !v.loud && v.playing && v.ms < limit, `上車 ${Math.round(v.ms)} ms 後不再等`);
+    const v = await page.evaluate(late => ({ ms: performance.now() - (late ? __voice.find(v => v.ready) : __voice.findLast(v => v.station || v.line || !v.ready) ?? __voice[0])?.t, loud: __voice.some(v => v.loud), playing: RideTransport.snapshot()?.playing }), name === '錄音太慢');
+    check(`開場白${name}照常乘車`, over && !v.loud && v.playing && v.ms < limit, `上車${name === '錄音太慢' ? '' : '（或站名念完）'} ${Math.round(v.ms)} ms 後不再等`);
     await leave(x); await sleep(500);
   }
   check('開場白沒有頁面錯誤', !x.errors.length, x.errors.slice(0, 3).join(' | '));

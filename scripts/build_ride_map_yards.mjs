@@ -29,6 +29,7 @@ const NEAR = [6, 16]; // 隔壁股道在 6 m 內時高度完全跟著它，到 1
 const CLIMB = .1;     // 為了避開隔壁股道而升降時，每 2 m 的高度變化
 const FAR = [20, 40]; // 離本線 20 m 內與本線同高，40 m 外照地面走
 const ABOVE = .5;     // 鋼軌至少高出地面這麼多，道床才不會時隱時現
+const GONE = {'tra-west-north-a/19': [1], 'tra-west-north-a/20': [0], 'tra-west-north-b/15': [2], 'tra-west-north-b/16': [0]};   // 主程式包裡現場已經沒有的側線（第幾條）：內壢舊第一股，2023-06 拆除（realigned-tracks.js）
 const MARGIN = 120;   // 計算範圍比輸出的兩端各多這麼長，範圍外的道岔才看得到
 
 const args = process.argv.slice(2), option = name => { const i = args.indexOf(name); return i < 0 ? null : args[i + 1]; };
@@ -75,7 +76,7 @@ export function buildScene(t, net, chains, table, old, platforms, idle = [], fre
   // 不能動的股道：本線、主程式會畫的鄰股、view.js 寫死的站場。
   const fixed = new Map(), lift = new Map(), put = (id, i, x, y = 0) => { if (!fixed.has(id)) { fixed.set(id, new Float64Array(n).fill(NaN)); lift.set(id, new Float64Array(n)); } fixed.get(id)[i] = x; lift.get(id)[i] = y; };
   R.forEach((q, i) => { let k = 0; for (const v of [...q.list].sort((a, b) => a.x - b.x)) if (v.id === 'yard') put('h' + k++, i, v.x); else if (v.id[0] !== 'y') put(v.id, i, v.x, v.y); });
-  const lines = []; let serial = 0;
+  const lines = [], gone = new Set(GONE[t.key]); let serial = 0;
   // 把保留的既有側線搬到它對應的地圖股道上：位移沿線內插，兩端沿用最近的值，再做 20 m 平均。
   // 夾在兩股中間時配對會來回跳，所以先挑出現最多的那一股，其他股只用在它沒有涵蓋的地方。
   const seat = l => {
@@ -95,12 +96,13 @@ export function buildScene(t, net, chains, table, old, platforms, idle = [], fre
   const pairs = old.map(() => new Array(n).fill(null)), spare = sceneTracks(t, net, idle, table, range).tracks;
   const lying = i => [...S.tracks.map(T => ({T, used: true})), ...spare.map(T => ({T}))].filter(({T}) => i >= T.a && i <= T.b && T.ok[i - T.a] && [...fixed.values()].every(x => !(Math.abs(x[i] - T.x[i - T.a]) <= TOL)));
   for (let i = 0; i < n && old.length; i++) {
-    const here = old.map((p, k) => ({k, x: valueAt(p, R[i].r)})).filter(v => v.x != null); if (!here.length) continue; const list = [];
+    const here = old.map((p, k) => ({k, x: valueAt(p, R[i].r)})).filter(v => v.x != null && !gone.has(v.k)); if (!here.length) continue; const list = [];
     for (const {T, used} of lying(i)) for (const v of here) { const e = T.x[i - T.a] - v.x; if (Math.abs(e) < MATCH) list.push({k: v.k, T, used, e}); }
     const taken = new Set(); for (const v of list.sort((p, q) => Math.abs(p.e) - Math.abs(q.e))) if (!pairs[v.k][i] && !taken.has(v.T)) { pairs[v.k][i] = v; taken.add(v.T); }
   }
-  const kept = [], swapped = new Map(), drop = new Set();
+  const kept = [], swapped = new Map(), drop = new Set(gone);
   old.forEach((line, k) => {
+    if (gone.has(k)) return;
     const a = Math.max(0, Math.ceil((line[0][0] - first) / STEP)), b = Math.min(n - 1, Math.floor((line.at(-1)[0] - first) / STEP));
     // 每一股走過的股道各自收成連續區段（中段偏得較多時仍是同一股：150 m 內、差 4.5 m 內），長的優先，重疊的部分讓給長的。
     const hulls = [], far = (T, a, b) => { let m = 0; for (let i = a; i <= b; i++) m = Math.max(m, Math.abs(T.x[i - T.a] - (valueAt(line, R[i].r) ?? Infinity))); return m; }, last = new Map();

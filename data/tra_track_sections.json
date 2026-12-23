@@ -4,8 +4,8 @@
  "pairs": {
   "七堵|八堵": {
    "tracks": 2,
-   "parallelFrac": 0.995,
-   "lengthM": 2398,
+   "parallelFrac": 0.996,
+   "lengthM": 2396,
    "maxPathM": 2411.357,
    "refs": [
     "宜蘭線",
@@ -14,9 +14,9 @@
   },
   "七堵|百福": {
    "tracks": 2,
-   "parallelFrac": 0.954,
-   "lengthM": 2659,
-   "maxPathM": 2656.694,
+   "parallelFrac": 0.949,
+   "lengthM": 2661,
+   "maxPathM": 2657.134,
    "refs": [
     "縱貫線"
    ]
@@ -69,9 +69,9 @@
   },
   "二水|林內": {
    "tracks": 2,
-   "parallelFrac": 0.973,
+   "parallelFrac": 0.975,
    "lengthM": 8178,
-   "maxPathM": 8171.986,
+   "maxPathM": 8173.201,
    "refs": [
     "縱貫線",
     "集集線"
@@ -79,7 +79,7 @@
   },
   "二水|源泉": {
    "tracks": 1,
-   "parallelFrac": 0.037,
+   "parallelFrac": 0.057,
    "lengthM": 2952,
    "maxPathM": 2947.394,
    "refs": [
@@ -88,7 +88,7 @@
   },
   "二結|宜蘭": {
    "tracks": 2,
-   "parallelFrac": 0.971,
+   "parallelFrac": 0.977,
    "lengthM": 5733,
    "maxPathM": 5722.178,
    "refs": [
@@ -133,7 +133,7 @@
   },
   "三民|玉里": {
    "tracks": 1,
-   "parallelFrac": 0.052,
+   "parallelFrac": 0.053,
    "lengthM": 11024,
    "maxPathM": 11019.468,
    "refs": [
@@ -169,7 +169,7 @@
   },
   "三姓橋|香山": {
    "tracks": 2,
-   "parallelFrac": 0.943,
+   "parallelFrac": 0.945,
    "lengthM": 3291,
    "maxPathM": 3280.681,
    "refs": [
@@ -178,7 +178,7 @@
   },
   "三姓橋|新竹": {
    "tracks": 2,
-   "parallelFrac": 0.964,
+   "parallelFrac": 0.974,
    "lengthM": 4812,
    "maxPathM": 4772.529,
    "refs": [
@@ -297,8 +297,8 @@
   },
   "大甲|日南": {
    "tracks": 1,
-   "parallelFrac": 0.121,
-   "lengthM": 4659,
+   "parallelFrac": 0.136,
+   "lengthM": 4658,
    "maxPathM": 4645.876,
    "refs": [
     "縱貫線"
@@ -306,9 +306,9 @@
   },
   "大甲|臺中港": {
    "tracks": 2,
-   "parallelFrac": 0.967,
+   "parallelFrac": 0.973,
    "lengthM": 5286,
-   "maxPathM": 5273.654,
+   "maxPathM": 5274.171,
    "refs": [
     "縱貫線"
    ]
@@ -317,14 +317,14 @@
    "tracks": 2,
    "parallelFrac": 0.973,
    "lengthM": 4598,
-   "maxPathM": 4589.938,
+   "maxPathM": 4590.894,
    "refs": [
     "縱貫線"
    ]
   },
   "大肚|追分": {
    "tracks": 1,
-   "parallelFrac": 0.058,
+   "parallelFrac": 0.061,
    "lengthM": 5068,
    "maxPathM": 5056.728,
    "refs": [
@@ -398,7 +398,7 @@
   },
   "大湖|路竹": {
    "tracks": 2,
-   "parallelFrac": 0.929,
+   "parallelFrac": 0.976,
    "lengthM": 3026,
    "maxPathM": 3028.689,
    "refs": [
@@ -434,8 +434,8 @@
   },
   "大橋|永康": {
    "tracks": 2,
-   "parallelFrac": 0.944,
-   "lengthM": 3730,
+   "parallelFrac": 0.954,
+   "lengthM": 3729,
    "maxPathM": 3738.629,
    "refs": [
     "縱貫線"
@@ -463,15 +463,15 @@
    "tracks": 2,
    "parallelFrac": 0.979,
    "lengthM": 8150,
-   "maxPathM": 8151.807,
+   "maxPathM": 8151.731,
    "refs": [
     "臺東線"
    ]
   },
   "山佳|鶯歌": {
    "tracks": 2,
-   "parallelFrac": 0.918,
-   "lengthM": 4451,
+   "parallelFrac": 0.923,
+   "lengthM": 4450,
    "maxPathM": 4418.63,
    "refs": [
     "縱貫線"
@@ -497,7 +497,7 @@
   },
   "中洲|大湖": {
    "tracks": 2,
-   "parallelFrac": 0.949,
+   "parallelFrac": 0.965,
    "lengthM": 2865,
    "maxPathM": 2863.608,
    "refs": [
@@ -526,9 +526,9 @@
   },
   "中壢|內壢": {
    "tracks": 2,
-   "parallelFrac": 0.977,
-   "lengthM": 3895,
-   "maxPathM": 3866.613,
+   "parallelFrac": 0.981,
+   "lengthM": 3894,
+   "maxPathM": 3864.475,
    "refs": [
     "縱貫線"
    ]
@@ -537,14 +537,14 @@
    "tracks": 2,
    "parallelFrac": 0.97,
    "lengthM": 5856,
-   "maxPathM": 5820.209,
+   "maxPathM": 5822.895,
    "refs": [
     "縱貫線"
    ],
    "via": {
     "平鎮": [
-     1539.986,
-     4280.136
+     1540.1,
+     4282.619
     ]
    }
   },
@@ -631,9 +631,9 @@
   },
   "內壢|桃園": {
    "tracks": 2,
-   "parallelFrac": 0.994,
+   "parallelFrac": 0.993,
    "lengthM": 6076,
-   "maxPathM": 6015.859,
+   "maxPathM": 6018.02,
    "refs": [
     "縱貫線"
    ]
@@ -696,14 +696,14 @@
    "tracks": 1,
    "parallelFrac": 0.017,
    "lengthM": 10947,
-   "maxPathM": 10954.247,
+   "maxPathM": 10954.678,
    "refs": [
     "南迴線"
    ]
   },
   "斗六|斗南": {
    "tracks": 2,
-   "parallelFrac": 0.929,
+   "parallelFrac": 0.934,
    "lengthM": 7655,
    "maxPathM": 7648.033,
    "refs": [
@@ -721,7 +721,7 @@
   },
   "斗南|石龜": {
    "tracks": 2,
-   "parallelFrac": 0.934,
+   "parallelFrac": 0.942,
    "lengthM": 3913,
    "maxPathM": 3911.061,
    "refs": [
@@ -766,7 +766,7 @@
   },
   "冬山|羅東": {
    "tracks": 2,
-   "parallelFrac": 0.942,
+   "parallelFrac": 0.951,
    "lengthM": 4993,
    "maxPathM": 4986.577,
    "refs": [
@@ -822,8 +822,8 @@
   },
   "北新竹|千甲": {
    "tracks": 2,
-   "parallelFrac": 0.981,
-   "lengthM": 2248,
+   "parallelFrac": 0.984,
+   "lengthM": 2249,
    "maxPathM": 2234.593,
    "refs": [
     "內灣線",
@@ -832,8 +832,8 @@
   },
   "北新竹|竹北": {
    "tracks": 2,
-   "parallelFrac": 0.972,
-   "lengthM": 4470,
+   "parallelFrac": 0.973,
+   "lengthM": 4474,
    "maxPathM": 4458.556,
    "refs": [
     "內灣線",
@@ -842,8 +842,8 @@
   },
   "北新竹|新竹": {
    "tracks": 2,
-   "parallelFrac": 0.884,
-   "lengthM": 1393,
+   "parallelFrac": 0.891,
+   "lengthM": 1394,
    "maxPathM": 1388.363,
    "refs": [
     "內灣線",
@@ -854,7 +854,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 3704,
-   "maxPathM": 3699.875,
+   "maxPathM": 3700.078,
    "refs": [
     "宜蘭線"
    ]
@@ -863,7 +863,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 4710,
-   "maxPathM": 4703.739,
+   "maxPathM": 4703.792,
    "refs": [
     "宜蘭線"
    ]
@@ -879,9 +879,9 @@
   },
   "四腳亭|瑞芳": {
    "tracks": 2,
-   "parallelFrac": 0.899,
-   "lengthM": 5145,
-   "maxPathM": 5123.332,
+   "parallelFrac": 0.902,
+   "lengthM": 5144,
+   "maxPathM": 5125.153,
    "refs": [
     "宜蘭線"
    ]
@@ -991,7 +991,7 @@
    "tracks": 2,
    "parallelFrac": 0.947,
    "lengthM": 4328,
-   "maxPathM": 4323.864,
+   "maxPathM": 4323.564,
    "refs": [
     "縱貫線"
    ]
@@ -1009,7 +1009,7 @@
    "tracks": 2,
    "parallelFrac": 0.978,
    "lengthM": 5435,
-   "maxPathM": 5414.573,
+   "maxPathM": 5414.987,
    "refs": [
     "宜蘭線"
    ]
@@ -1025,7 +1025,7 @@
   },
   "光復|萬榮": {
    "tracks": 2,
-   "parallelFrac": 0.959,
+   "parallelFrac": 0.962,
    "lengthM": 5600,
    "maxPathM": 5595.285,
    "refs": [
@@ -1070,8 +1070,8 @@
   },
   "后里|豐原": {
    "tracks": 2,
-   "parallelFrac": 0.972,
-   "lengthM": 6737,
+   "parallelFrac": 0.971,
+   "lengthM": 6740,
    "maxPathM": 6729.212,
    "refs": [
     "縱貫線"
@@ -1079,9 +1079,9 @@
   },
   "成功|追分": {
    "tracks": 2,
-   "parallelFrac": 0.864,
+   "parallelFrac": 0.891,
    "lengthM": 2277,
-   "maxPathM": 2268.805,
+   "maxPathM": 2269.053,
    "refs": [
     "成追線",
     "縱貫線"
@@ -1089,9 +1089,9 @@
   },
   "成功|新烏日": {
    "tracks": 2,
-   "parallelFrac": 0.93,
+   "parallelFrac": 0.927,
    "lengthM": 2352,
-   "maxPathM": 2343.183,
+   "maxPathM": 2343.189,
    "refs": [
     "成追線",
     "縱貫線"
@@ -1108,7 +1108,7 @@
   },
   "池上|海端": {
    "tracks": 1,
-   "parallelFrac": 0.045,
+   "parallelFrac": 0.046,
    "lengthM": 5569,
    "maxPathM": 5579.942,
    "refs": [
@@ -1137,7 +1137,7 @@
    "tracks": 2,
    "parallelFrac": 0.989,
    "lengthM": 4441,
-   "maxPathM": 4427.804,
+   "maxPathM": 4428.585,
    "refs": [
     "縱貫線"
    ]
@@ -1164,16 +1164,16 @@
    "tracks": 1,
    "parallelFrac": 0.17,
    "lengthM": 3154,
-   "maxPathM": 3149.557,
+   "maxPathM": 3150.765,
    "refs": [
     "縱貫線"
    ]
   },
   "沙鹿|龍井": {
    "tracks": 1,
-   "parallelFrac": 0.055,
+   "parallelFrac": 0.061,
    "lengthM": 4655,
-   "maxPathM": 4648.702,
+   "maxPathM": 4649.236,
    "refs": [
     "縱貫線"
    ]
@@ -1201,7 +1201,6 @@
    "parallelFrac": 0.074,
    "lengthM": 3838,
    "maxPathM": 3864.988,
-   "maxThroughM": 3863.694,
    "refs": [
     "屏東線"
    ]
@@ -1230,7 +1229,7 @@
    "tracks": 2,
    "parallelFrac": 0.934,
    "lengthM": 4241,
-   "maxPathM": 4234.474,
+   "maxPathM": 4234.889,
    "refs": [
     "北迴線"
    ],
@@ -1238,9 +1237,9 @@
   },
   "岡山|路竹": {
    "tracks": 2,
-   "parallelFrac": 0.972,
-   "lengthM": 7809,
-   "maxPathM": 7813.782,
+   "parallelFrac": 0.981,
+   "lengthM": 7808,
+   "maxPathM": 7814.213,
    "refs": [
     "縱貫線"
    ]
@@ -1256,8 +1255,8 @@
   },
   "拔林|隆田": {
    "tracks": 2,
-   "parallelFrac": 0.965,
-   "lengthM": 2246,
+   "parallelFrac": 0.987,
+   "lengthM": 2244,
    "maxPathM": 2252.341,
    "refs": [
     "縱貫線"
@@ -1265,9 +1264,9 @@
   },
   "東竹|東里": {
    "tracks": 1,
-   "parallelFrac": 0.038,
-   "lengthM": 5961,
-   "maxPathM": 5962.348,
+   "parallelFrac": 0.036,
+   "lengthM": 5962,
+   "maxPathM": 5962.505,
    "refs": [
     "臺東線"
    ]
@@ -1292,8 +1291,8 @@
   },
   "東澳|永樂": {
    "tracks": 2,
-   "parallelFrac": 0.165,
-   "lengthM": 5988,
+   "parallelFrac": 0.167,
+   "lengthM": 5979,
    "maxPathM": 6062.963,
    "refs": [
     "北迴線"
@@ -1322,14 +1321,14 @@
    "tracks": 2,
    "parallelFrac": 0.964,
    "lengthM": 2538,
-   "maxPathM": 2521.105,
+   "maxPathM": 2557.493,
    "refs": [
     "縱貫線"
    ]
   },
   "板橋|萬華": {
    "tracks": 2,
-   "parallelFrac": 0.949,
+   "parallelFrac": 0.951,
    "lengthM": 4375,
    "maxPathM": 4344.317,
    "refs": [
@@ -1374,9 +1373,9 @@
   },
   "林鳳營|隆田": {
    "tracks": 2,
-   "parallelFrac": 0.963,
+   "parallelFrac": 0.966,
    "lengthM": 5567,
-   "maxPathM": 5562.035,
+   "maxPathM": 5562.003,
    "refs": [
     "縱貫線"
    ]
@@ -1385,7 +1384,7 @@
    "tracks": 2,
    "parallelFrac": 0.978,
    "lengthM": 3160,
-   "maxPathM": 3162.045,
+   "maxPathM": 3162.185,
    "refs": [
     "屏東線"
    ]
@@ -1394,7 +1393,7 @@
    "tracks": 2,
    "parallelFrac": 0.986,
    "lengthM": 13177,
-   "maxPathM": 13160.356,
+   "maxPathM": 13160.361,
    "refs": [
     "北迴線"
    ],
@@ -1404,7 +1403,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 7581,
-   "maxPathM": 7578.709,
+   "maxPathM": 7580.407,
    "refs": [
     "縱貫線"
    ]
@@ -1413,7 +1412,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 2282,
-   "maxPathM": 2279.229,
+   "maxPathM": 2279.92,
    "refs": [
     "臺東線"
    ]
@@ -1422,7 +1421,7 @@
    "tracks": 2,
    "parallelFrac": 0.972,
    "lengthM": 4229,
-   "maxPathM": 4224.413,
+   "maxPathM": 4225.114,
    "refs": [
     "臺東線"
    ]
@@ -1458,7 +1457,7 @@
    "tracks": 2,
    "parallelFrac": 0.964,
    "lengthM": 4652,
-   "maxPathM": 4651.017,
+   "maxPathM": 4651.396,
    "refs": [
     "縱貫線"
    ]
@@ -1467,7 +1466,7 @@
    "tracks": 2,
    "parallelFrac": 0.797,
    "lengthM": 4809,
-   "maxPathM": 4773.866,
+   "maxPathM": 4774.889,
    "refs": [
     "縱貫線"
    ]
@@ -1501,8 +1500,8 @@
   },
   "南靖|水上": {
    "tracks": 2,
-   "parallelFrac": 0.913,
-   "lengthM": 2649,
+   "parallelFrac": 0.927,
+   "lengthM": 2648,
    "maxPathM": 2649.746,
    "refs": [
     "縱貫線"
@@ -1510,7 +1509,7 @@
   },
   "南靖|後壁": {
    "tracks": 2,
-   "parallelFrac": 0.936,
+   "parallelFrac": 0.951,
    "lengthM": 6046,
    "maxPathM": 6044.173,
    "refs": [
@@ -1577,7 +1576,7 @@
    "tracks": 2,
    "parallelFrac": 0.969,
    "lengthM": 7653,
-   "maxPathM": 7649.7,
+   "maxPathM": 7650.19,
    "refs": [
     "縱貫線"
    ]
@@ -1586,7 +1585,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 3687,
-   "maxPathM": 3668.275,
+   "maxPathM": 3669.175,
    "refs": [
     "縱貫線"
    ]
@@ -1638,8 +1637,8 @@
   },
   "埔心|楊梅": {
    "tracks": 2,
-   "parallelFrac": 0.945,
-   "lengthM": 4045,
+   "parallelFrac": 0.946,
+   "lengthM": 4048,
    "maxPathM": 4012.622,
    "refs": [
     "縱貫線"
@@ -1703,7 +1702,7 @@
    "tracks": 2,
    "parallelFrac": 0.967,
    "lengthM": 5435,
-   "maxPathM": 5407.675,
+   "maxPathM": 5408.514,
    "refs": [
     "宜蘭線"
    ]
@@ -1729,7 +1728,7 @@
   },
   "崎頂|香山": {
    "tracks": 2,
-   "parallelFrac": 0.967,
+   "parallelFrac": 0.969,
    "lengthM": 6435,
    "maxPathM": 6403.064,
    "refs": [
@@ -1801,7 +1800,7 @@
   },
   "富岡|新富": {
    "tracks": 2,
-   "parallelFrac": 0.85,
+   "parallelFrac": 0.865,
    "lengthM": 1589,
    "maxPathM": 1573.242,
    "refs": [
@@ -1810,7 +1809,7 @@
   },
   "富岡|楊梅": {
    "tracks": 2,
-   "parallelFrac": 0.945,
+   "parallelFrac": 0.948,
    "lengthM": 6966,
    "maxPathM": 6902.619,
    "refs": [
@@ -1828,9 +1827,9 @@
   },
   "猴硐|瑞芳": {
    "tracks": 2,
-   "parallelFrac": 0.856,
+   "parallelFrac": 0.862,
    "lengthM": 4610,
-   "maxPathM": 4587.446,
+   "maxPathM": 4588.875,
    "refs": [
     "宜蘭線",
     "深澳線"
@@ -1847,7 +1846,7 @@
   },
   "新左營|楠梓": {
    "tracks": 2,
-   "parallelFrac": 0.953,
+   "parallelFrac": 0.949,
    "lengthM": 5091,
    "maxPathM": 5097.083,
    "refs": [
@@ -1856,9 +1855,9 @@
   },
   "新市|永康": {
    "tracks": 2,
-   "parallelFrac": 0.892,
-   "lengthM": 4898,
-   "maxPathM": 4905.936,
+   "parallelFrac": 0.915,
+   "lengthM": 4897,
+   "maxPathM": 4905.942,
    "refs": [
     "縱貫線"
    ]
@@ -1886,7 +1885,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 5795,
-   "maxPathM": 5785.772,
+   "maxPathM": 5788.207,
    "refs": [
     "縱貫線"
    ]
@@ -1931,7 +1930,7 @@
   },
   "新豐|竹北": {
    "tracks": 2,
-   "parallelFrac": 0.908,
+   "parallelFrac": 0.917,
    "lengthM": 4794,
    "maxPathM": 4769.449,
    "refs": [
@@ -1940,7 +1939,7 @@
   },
   "新豐|湖口": {
    "tracks": 2,
-   "parallelFrac": 0.939,
+   "parallelFrac": 0.943,
    "lengthM": 6211,
    "maxPathM": 6169.946,
    "refs": [
@@ -1949,7 +1948,7 @@
   },
   "楠梓|橋頭": {
    "tracks": 2,
-   "parallelFrac": 0.981,
+   "parallelFrac": 0.977,
    "lengthM": 4184,
    "maxPathM": 4188.069,
    "refs": [
@@ -1986,8 +1985,8 @@
   "瑞源|鹿野": {
    "tracks": 1,
    "parallelFrac": 0.065,
-   "lengthM": 5552,
-   "maxPathM": 5555.479,
+   "lengthM": 5553,
+   "maxPathM": 5559.184,
    "refs": [
     "臺東線"
    ]
@@ -1996,7 +1995,7 @@
    "tracks": 2,
    "parallelFrac": 0.787,
    "lengthM": 4839,
-   "maxPathM": 4833.477,
+   "maxPathM": 4834.281,
    "refs": [
     "臺東線"
    ]
@@ -2032,7 +2031,7 @@
    "tracks": 1,
    "parallelFrac": 0.197,
    "lengthM": 1822,
-   "maxPathM": 1819.203,
+   "maxPathM": 1819.687,
    "refs": [
     "臺東線"
    ]
@@ -2049,8 +2048,8 @@
   "彰化|成功": {
    "tracks": 2,
    "parallelFrac": 0.948,
-   "lengthM": 7190,
-   "maxPathM": 7174.446,
+   "lengthM": 7191,
+   "maxPathM": 7175.256,
    "refs": [
     "成追線",
     "縱貫線"
@@ -2067,9 +2066,9 @@
   },
   "彰化|追分": {
    "tracks": 2,
-   "parallelFrac": 0.914,
-   "lengthM": 7197,
-   "maxPathM": 7178.414,
+   "parallelFrac": 0.923,
+   "lengthM": 7196,
+   "maxPathM": 7178.104,
    "refs": [
     "縱貫線"
    ]
@@ -2085,9 +2084,9 @@
   },
   "福隆|貢寮": {
    "tracks": 2,
-   "parallelFrac": 0.963,
-   "lengthM": 3772,
-   "maxPathM": 3732.848,
+   "parallelFrac": 0.965,
+   "lengthM": 3773,
+   "maxPathM": 3733.921,
    "refs": [
     "宜蘭線"
    ]

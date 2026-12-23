@@ -255,7 +255,7 @@ export function buildSleigh(T, {flakes = 1800} = {}) {
     sled.add(new T.TorusGeometry(.03, .006, 6, 16).translate(x, y + .318, z), GOLD, METAL);
     uniforms[s < 0 ? 'lampA' : 'lampB'].at = V(x, y + .13, z - .12);
   }
-  sheet([[-1.16, .78, .4], [1.16, .78, .4]], [[-1.1, .78, -2.1], [1.1, .78, -2.1]], 0x5a1d1a, CLOTH);
+  sheet(rim.map(([x]) => [x, .78, .4]), rim.map(([x, , z]) => [x, .78, z + .04]), 0x5a1d1a, CLOTH);
   const bow = sled.mesh('bow', group);
   // 紅袖子、白毛邊、綠手套
   const HAND = [.105, 2.1, -1.4], arms = [-1, 1].map(s => {
@@ -266,6 +266,122 @@ export function buildSleigh(T, {flakes = 1800} = {}) {
     k.ball([-s * .064, .05, -.022], [.025, .028, .056], PINE, CLOTH, [.35, s * .5, 0], [10, 8]);
     const m = k.mesh('arm', group); m.position.set(s * HAND[0], HAND[1], HAND[2]); return m;
   });
+
+  // ── 車外看得到的部分：雪橇後半、滑板、聖誕老人、禮物。坐在雪橇上時不畫 ──
+  const OUT = [.25, 1.98, -.74]; let outer = null;   // 車外時手握韁繩的位置
+  function exterior() {
+    const g = new T.Group(), hull = shape(), who = shape(), SKIN = lin(0xe9b28f), ROSY = lin(0xd9826c), WOOL = lin(0xf4eee2), BLACK = 0x201b1a;
+    const strip = (a, b, color, finish, kit = hull) => { const p = [], id = []; a.forEach((q, i) => { p.push(...q, ...b[i]); if (i) { const j = i * 2; id.push(j - 2, j - 1, j, j - 1, j + 1, j); } }); const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(p, 3)); q.setIndex(id); q.computeVertexNormals(); kit.add(q, color, finish); };
+    const line = (n, f) => Array.from({length: n}, (_, i) => f(i / (n - 1)));
+    const box = (at, size, color, finish, turn = [0, 0, 0]) => hull.add(new T.BoxGeometry(...size).applyMatrix4(new T.Matrix4().compose(V(...at), new T.Quaternion().setFromEuler(new T.Euler(...turn)), V(1, 1, 1))), color, finish);
+    // 冬青花圈：沿著一條線垂掛，face＝朝外的方向（x, z）
+    const holly = (n, at, [fx, fz]) => { for (let i = 0; i < n; i++) {
+      const [x, y, z] = at((i + rnd()) / n), a = rnd() * TAU, r = .04, o = .02 + rnd() * .03;
+      hull.ball([x + fx * o + Math.abs(fz) * Math.cos(a) * r * .6, y + Math.sin(a) * r, z + fz * o + Math.abs(fx) * Math.cos(a) * r * .6], fx ? [.018, .014, .05] : [.05, .014, .018], i % 3 ? PINE : PINE_DARK, CLOTH, fx ? [a + rnd(), rnd() * 2, rnd()] : [rnd() * 2, rnd(), a + rnd()], [6, 4]);
+      if (i % 8 === 4) hull.ball([x + fx * .055, y - .01, z + fz * .055], .019, RED, LACQUER, [0, 0, 0], [8, 6]);
+      if (i % 11 === 7) hull.ball([x + fx * .06, y + .012, z + fz * .06], .014, GLOW, LIT, [0, 0, 0], [8, 6]);
+    } };
+    holly(130, u => { const x = (u * 2 - 1) * 1.06, b = Math.abs(x / 1.12); return [x, 1.45 + .3 * b ** 2.2 - .09 * Math.abs(Math.sin(u * Math.PI * 4)), -2.285 + .36 * b * b]; }, [0, -1]);
+    // 前擋板下緣接到船底，正中一顆金鈴
+    strip(edge(-1.05, .02), rim.map(([x]) => [x * .66, .4, -1.88]), WINE, CLOTH);
+    hull.tube(edge(-1.05, .02), .02, GOLD, METAL, {n: 30, seg: 6});
+    hull.bell([0, 1.2, -2.34], .085); hull.tube([[-.1, 1.36, -2.31], [-.05, 1.3, -2.345], [0, 1.34, -2.35], [.05, 1.3, -2.345], [.1, 1.36, -2.31]], .018, RED, CLOTH, {n: 12, seg: 6});
+    // 側板接著前半往後揚起，尾端收成捲花；底下往內收成船底
+    for (const s of [-1, 1]) {
+      const top = line(22, u => [s * (1.12 + .02 * Math.sin(Math.PI * u)), 1.445 - .05 * Math.sin(Math.PI * Math.min(1, u * 2)) + .72 * smooth(.25, 1, u), .38 + 1.62 * u]), low = top.map(([x, , z], i) => [x, .6 + .16 * smooth(.6, 1, i / 21), z]);
+      strip(top, low, RED, LACQUER); hull.tube(top, .027, GOLD, METAL, {n: 30, seg: 8}); hull.tube(top.map(([x, y, z]) => [x + s * .012, y - .14, z]), .012, GOLD, METAL, {n: 24, seg: 5});
+      hull.tube(line(30, u => { const a = u * TAU * 1.2 + Math.PI, r = .17 * (1 - .82 * u); return [s * 1.12, 2.1 + r * Math.cos(a) + .13, 2.03 - r * Math.sin(a)]; }), .026, GOLD, METAL, {n: 44, seg: 7, taper: .013});
+      const keel = line(30, u => { const z = mix(-1.88, 2, u), k = smooth(.93, 1, u); return [s * mix(1.12, 1.1, k), .6 + .16 * k * 1.0, z]; });
+      strip(keel, keel.map(([, y, z]) => [s * .74, y - .2, z]), WINE, CLOTH); strip(keel.map(([, y, z]) => [s * .74, y - .2, z]), keel.map(([, y, z]) => [0, y - .22, z]), WINE, CLOTH);
+      hull.tube(keel, .02, GOLD, METAL, {n: 30, seg: 6});
+      // 側面一圈浮雕似的金色卷草
+      for (const [z, y, r, d] of [[-1.35, 1.2, .2, 1], [-.75, 1.12, .24, -1], [-.1, 1.08, .24, 1], [.55, 1.06, .22, -1], [1.15, 1.16, .2, 1]]) hull.tube(line(26, u => { const a = u * TAU * 1.05 + (d > 0 ? .4 : 3.5), q = r * (1 - .78 * u); return [s * 1.178, y + q * Math.sin(a) * d, z + q * Math.cos(a)]; }), .013, GOLD, METAL, {n: 34, seg: 5, taper: .007});
+        // 前角立柱
+      hull.tube([[s * 1.125, 1.86, -1.925], [s * 1.13, 1.4, -1.9], [s * 1.12, .98, -1.85], [s * 1.12, .6, -1.92]], .024, GOLD, METAL, {n: 14, seg: 8});
+      holly(150, u => { const v = u * 1.0, i = v * 20, z = -1.88 + 3.82 * v, y = z < .38 ? 1.865 - .3 * ((z + 1.92) / 2.3) + .12 * Math.sin(Math.PI * 1.5 * (z + 1.92) / 2.3) : 1.445 - .05 * Math.sin(Math.PI * Math.min(1, (z - .38) / .81)) + .72 * smooth(.25, 1, (z - .38) / 1.62); return [s * 1.185, y - .075 - .075 * Math.abs(Math.sin(v * Math.PI * 5)), z]; }, [s, 0]);
+      hull.tube(line(28, u => { const a = u * TAU * 1.1 + .5, r = .2 * (1 - .8 * u); return [s * (.42 + r * Math.cos(a)), .98 + r * Math.sin(a), -2.31 + .13 * (.42 + r * Math.cos(a)) ** 2]; }), .013, GOLD, METAL, {n: 36, seg: 5, taper: .007});
+      // 滑板貼著鐵軌，前端往上捲，三對彎腳撐著車身
+      hull.tube([[.57, .3, 2.12], [.57, .07, 1.9], [.57, .035, 1.2], [.57, .035, -1.9], [.57, .1, -2.4], [.57, .36, -2.78], [.57, .72, -2.82], [.57, .92, -2.62], [.57, .84, -2.42], [.57, .7, -2.5]].map(([x, y, z]) => [s * x, y, z]), .042, GOLD, METAL, {n: 70, seg: 9, taper: .026});
+      for (const z of [-1.45, 0, 1.4]) { hull.tube([[s * .57, .05, z - .16], [s * .6, .22, z - .06], [s * .78, .42, z]], .026, BRASS, METAL, {n: 8, seg: 7}); hull.tube([[s * .57, .05, z + .16], [s * .6, .22, z + .06], [s * .78, .42, z]], .026, BRASS, METAL, {n: 8, seg: 7}); }
+    }
+    for (const z of [-1.45, 0, 1.4]) hull.tube([[-.6, .24, z], [0, .3, z], [.6, .24, z]], .02, BRASS, METAL, {n: 8, seg: 6});
+    strip(line(9, u => [mix(-1.12, 1.12, u), 2.165 + .06 * Math.sin(Math.PI * u), 2]), line(9, u => [mix(-1.12, 1.12, u), .76, 2]), RED, LACQUER);
+    hull.tube(line(13, u => [mix(-1.12, 1.12, u), 2.165 + .06 * Math.sin(Math.PI * u), 2]), .027, GOLD, METAL, {n: 26, seg: 8});
+    holly(120, u => { const a = u * TAU; return [.3 * Math.cos(a), 1.56 + .3 * Math.sin(a), 2.01]; }, [0, 1]);
+    for (const s of [-1, 1]) { hull.tube([[0, 1.29, 2.05], [s * .1, 1.37, 2.07], [s * .15, 1.28, 2.06], [0, 1.28, 2.06]], .022, RED, CLOTH, {n: 14, seg: 6}); hull.tube([[0, 1.28, 2.06], [s * .05, 1.17, 2.06], [s * .1, 1.06, 2.05]], .02, RED, CLOTH, {n: 8, seg: 6, taper: .011}); }
+    strip([[-1.1, .84, .38], [1.1, .84, .38]], [[-1.1, .84, 1.98], [1.1, .84, 1.98]], 0x5a1d1a, CLOTH);
+    // 綠絨座椅，靠背滾金邊
+    box([0, 1.17, .27], [2.18, .66, .84], WINE, LACQUER);
+    for (const x of [-.72, 0, .72]) hull.ball([x, 1.5, .24], [.385, .115, .43], PINE, CLOTH, [0, 0, 0], [18, 10]);
+    const back = line(21, u => { const x = u * 2 - 1; return [x * 1.08, 2.04 + .2 * Math.cos(x * Math.PI / 2) ** 2, .74 + .05 * (1 - x * x)]; });
+    strip(back, back.map(([x, , z]) => [x, 1.4, z - .1]), PINE, CLOTH); strip(back.map(([x, y, z]) => [x, y, z + .09]), back.map(([x, , z]) => [x, .84, z + .02]), WINE, LACQUER);
+    hull.tube(back.map(([x, y, z]) => [x, y, z + .045]), .05, GOLD, METAL, {n: 36, seg: 8});
+    for (let r = 0; r < 2; r++) for (let i = 0; i < 6 - r; i++) hull.ball([(i - (5 - r) / 2) * .34, 1.96 - r * .22, .71 - r * .035], .02, GOLD, METAL, [0, 0, 0], [8, 6]);
+    // 車斗：布袋與禮物
+    const SACK = 0x8d5f34, fold = (x, y, z) => { const a = Math.atan2(x, z - 1.4); return blend(lin(SACK), lin(0x5e3c20), .28 + .34 * Math.sin(a * 9 + y * 3)); };
+    hull.loft([[.86, .3], [.92, .5], [1.15, .64], [1.45, .68], [1.75, .62], [2.02, .48], [2.24, .3], [2.36, .17], [2.4, .15], [2.48, .2], [2.6, .3], [2.63, .29], [2.58, .12]].map(([y, r], i) => [-.12 + .05 * i / 12, y, 1.38 + .1 * i / 12, r * 1.12, r * .82, r * .82, Math.PI / 2]), ([x, y, z]) => fold(x, y, z), [.12, 0, .3, 0], 28);
+    hull.add(new T.TorusGeometry(.165, .034, 8, 22).rotateX(Math.PI / 2).translate(-.08, 2.39, 1.47), RED, CLOTH);
+    for (const s of [-1, 1]) { hull.tube([[-.08, 2.39, 1.29], [-.08 + s * .15, 2.46, 1.22], [-.08 + s * .2, 2.36, 1.21], [-.08, 2.38, 1.28]], .022, RED, CLOTH, {n: 14, seg: 6}); hull.tube([[-.08, 2.38, 1.28], [-.08 + s * .06, 2.24, 1.2], [-.08 + s * .11, 2.1, 1.16]], .02, RED, CLOTH, {n: 8, seg: 6, taper: .012}); }
+    const gift = (at, [w, h, d], color, ribbon, turn) => { const M = new T.Matrix4().compose(V(...at), new T.Quaternion().setFromEuler(new T.Euler(...turn)), V(1, 1, 1)), put = (g, c, f) => hull.add(g.applyMatrix4(M), c, f); put(new T.BoxGeometry(w, h, d), color, [.45, 0, 0, 0]); put(new T.BoxGeometry(w * .16, h + .012, d + .012), ribbon, [.6, 0, 0, 0]); put(new T.BoxGeometry(w + .012, h + .012, d * .16), ribbon, [.6, 0, 0, 0]); for (const s of [-1, 1]) put(new T.TorusGeometry(.055, .016, 6, 14).scale(1, .7, 1).rotateZ(s * .5).translate(s * .055, h / 2 + .045, 0), ribbon, [.6, 0, 0, 0]); };
+    gift([.74, 1.62, 1.12], [.42, .36, .4], PINE, GOLD, [.05, .35, -.08]); gift([.78, 1.36, 1.62], [.44, .5, .42], 0x27506f, IVORY, [0, -.2, 0]); gift([.72, 1.86, 1.62], [.34, .3, .34], RED, GOLD, [.1, .6, .06]);
+    gift([-.84, 1.52, 1.7], [.36, .6, .36], IVORY, RED, [0, .25, .05]); gift([-.88, 1.5, 1.1], [.32, .42, .34], 0x27506f, GOLD, [.05, -.3, .1]);
+    g.add(hull.mesh('stern'));
+
+    // 聖誕老人：坐著、面朝前（-Z），眼睛的高度跟坐在雪橇上看出去的一樣
+    const coat2 = lin(RED), dye = ([x, y, z]) => blend(coat2, lin(0x8f1f1b), .2 + .22 * Math.sin(y * 13 + Math.abs(x) * 6) * smooth(2.1, 1.6, y));
+    who.loft([[1.42, .3, .4, .3, .34], [1.52, .28, .52, .36, .52], [1.7, .26, .55, .37, .58], [1.88, .25, .53, .36, .54], [2.06, .24, .49, .33, .44], [2.22, .22, .43, .28, .33], [2.33, .2, .32, .22, .24], [2.41, .18, .2, .17, .18], [2.46, .17, .14, .14, .14]].map(([y, z, rx, b, f]) => [0, y, z, rx, b, f, Math.PI / 2]), dye, CLOTH, 26);
+    who.loft([[1.555, .0], [1.565, .025], [1.65, .03], [1.66, 0]].map(([y, r]) => [0, y, .27, .542 + r, .367 + r, .552 + r, Math.PI / 2]), BLACK, [.55, 0, 0, 0], 26);
+    who.add(new T.TorusGeometry(.085, .02, 6, 4).rotateZ(Math.PI / 4).scale(1.1, .85, 1).translate(0, 1.61, -.325), GOLD, METAL);
+    who.tube([[0, 2.38, -.0], [0, 2.22, -.125], [0, 2.06, -.215], [0, 1.88, -.305], [0, 1.72, -.335]], .062, IVORY, FURRY, {n: 14, seg: 9});
+    who.loft([[2.33, .28, .22], [2.37, .33, .26], [2.44, .31, .24], [2.48, .23, .19]].map(([y, rx, r]) => [0, y, .17, rx, r, r, Math.PI / 2]), IVORY, FURRY, 20);
+    who.loft([[1.4, .0], [1.41, .05], [1.49, .055], [1.51, .01]].map(([y, r]) => [0, y, .28, .5 + r, .35 + r, .48 + r, Math.PI / 2]), IVORY, FURRY, 24);
+    for (const s of [-1, 1]) {
+      who.tube([[s * .24, 1.56, .1], [s * .27, 1.58, -.28], [s * .28, 1.52, -.56], [s * .28, 1.3, -.64], [s * .28, 1.1, -.62]], .19, RED, CLOTH, {n: 18, seg: 12, taper: .15});
+      who.ball([s * .28, 1.12, -.62], [.175, .06, .175], IVORY, FURRY); who.tube([[s * .28, 1.1, -.62], [s * .28, .94, -.62]], .14, BLACK, [.6, 0, 0, 0], {n: 4, seg: 12}); who.ball([s * .28, .9, -.72], [.13, .09, .23], BLACK, [.6, 0, 0, 0]);
+    }
+    // 臉
+    who.ball([0, 2.69, .12], [.185, .215, .195], ([, , z], [nx, ny, nz]) => blend(SKIN, ROSY, .75 * smooth(.62, .92, -nz * .8 + Math.abs(nx) * .72) * smooth(.35, -.1, ny) * smooth(-.6, -.2, ny)), [.22, 0, .08, 0], [0, 0, 0], [26, 20]);
+    who.ball([0, 2.67, .2], [.2, .18, .16], WOOL, FURRY, [0, 0, 0], [20, 14]);
+    who.ball([0, 2.675, -.095], [.034, .032, .036], blend(SKIN, ROSY, .6), [.3, 0, 0, 0], [0, 0, 0], [12, 9]);
+    for (const s of [-1, 1]) {
+      who.ball([s * .068, 2.725, -.053], [.017, .021, .012], 0x2a1d17, [.95, 0, 0, 0], [0, s * -.3, 0], [12, 9]);
+      who.tube([[s * .03, 2.762, -.078], [s * .072, 2.779, -.07], [s * .12, 2.757, -.037]], .019, WOOL, FURRY, {n: 8, seg: 7, taper: .009});
+      who.tube([[s * .006, 2.632, -.105], [s * .07, 2.618, -.108], [s * .135, 2.6, -.07], [s * .172, 2.635, -.03]], .04, WOOL, FURRY, {n: 14, seg: 9, taper: .01});
+      who.ball([s * .186, 2.66, .11], [.03, .05, .04], SKIN, [.2, 0, 0, 0], [0, 0, 0], [10, 8]);
+      who.ball([s * .165, 2.66, .2], [.06, .13, .1], WOOL, FURRY, [0, 0, 0], [12, 9]);
+    }
+    who.ball([0, 2.605, -.082], [.034, .012, .016], 0x8d3b34, [.3, 0, 0, 0], [0, 0, 0], [10, 6]);
+    // 鬍子：底一層圓胖的，外面再一綹一綹往下收
+    who.loft([[2.63, .03, .15, .1, .12], [2.56, .015, .185, .11, .165], [2.47, .0, .2, .11, .18], [2.36, -.02, .19, .1, .18], [2.25, -.05, .15, .08, .15], [2.15, -.09, .09, .05, .095], [2.09, -.11, .02, .02, .02]].map(([y, z, rx, b, f]) => [0, y, z, rx, b, f, Math.PI / 2]), lin(0xddd4c3), FURRY, 22);
+    for (let r = 0; r < 4; r++) for (let i = 0; i < 11 - r; i++) {
+      // 從鬢角到下巴一圈，根部埋在臉頰裡
+      const u = i / (10 - r) * 2 - 1, a = u * 1.42, lift = .13 * Math.abs(u) ** 2.4, len = (.5 - r * .095) * (1 - .5 * u * u), sx = Math.sin(a), sz = Math.cos(a), y0 = 2.585 + lift - r * .012, w = .012 * Math.sin(i * 2.3 + r * 1.7), R = .19 + r * .008;
+      who.tube([[sx * .13, y0 + .015, .1 - sz * .14], [sx * R, y0 - .03, .06 - sz * R], [sx * (R + .008) + w, y0 - len * .42, .02 - sz * (R + .012)], [sx * R * .74 - w, y0 - len * .76, -.01 - sz * R * .95], [sx * R * .4 + w * 1.6, y0 - len, -.05 - sz * R * .72]], .034, blend(WOOL, lin(0xdcd2bf), (i + r) % 3 * .45), FURRY, {n: 14, seg: 7, taper: .005});
+    }
+    // 紅帽子往後倒，帽尖一顆白毛球
+    who.tube([[0, 2.85, .122], [0, 2.95, .132], [.006, 3.04, .17], [.015, 3.11, .26], [.025, 3.1, .37], [.035, 3.02, .47], [.04, 2.92, .53]], .2, dye, CLOTH, {n: 26, seg: 20, taper: .035});
+    who.add(new T.TorusGeometry(.193, .052, 12, 30).rotateX(Math.PI / 2 - .06).translate(0, 2.85, .125), IVORY, FURRY); who.ball([.043, 2.87, .55], .08, IVORY, FURRY, [0, 0, 0], [14, 10]);
+    const santa = who.mesh('santa'); g.add(santa);
+    // 手臂：手跟著韁繩動，袖子另一頭留在肩膀裡
+    const hands = [-1, 1].map(s => {
+      const k = shape(), at = (x, y, z) => [s * (x - OUT[0]), y - OUT[1], z - OUT[2]];
+      k.tube([at(.3, 2.2, .26), at(.44, 2.14, .2), at(.58, 1.99, .04), at(.62, 1.86, -.18), at(.52, 1.86, -.4), at(.36, 1.94, -.58)], .185, ([x, y, z]) => dye([x + s * OUT[0], y + OUT[1], z]), CLOTH, {n: 26, seg: 14, taper: .1});
+      k.ball(at(.335, 1.95, -.6), [.13, .125, .085], IVORY, FURRY, [.15, s * .62, 0], [16, 12]);
+      k.ball([s * .012, 0, .02], [.085, .075, .1], PINE, CLOTH, [.2, s * .4, 0], [14, 10]); k.ball([-s * .02, .012, -.05], [.07, .06, .05], PINE, CLOTH, [.3, 0, 0], [12, 9]); k.ball([-s * .06, .055, .0], [.028, .03, .055], PINE, CLOTH, [.35, s * .5, 0], [10, 8]);
+      const m = k.mesh('hand'); g.add(m); return m;
+    });
+    // 腳下的影子：兩頭鹿各一塊、雪橇一塊，飛起來時留在軌道上並變淡
+    const dim = new T.ShaderMaterial({transparent: true, depthWrite: false, toneMapped: false, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, uniforms: {k: {value: .5}}, vertexShader: 'varying vec2 q; void main() { q = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform float k; varying vec2 q; void main() { float r = length(q); if (r > 1.) discard; gl_FragColor = vec4(0., 0., 0., k * (1. - smoothstep(.25, 1., r))); }'});
+    const shades = [[-SIDE, -LEAD - .15, .55, 1.5], [SIDE, -LEAD - .15, .55, 1.5], [0, -.1, 1.5, 2.7]].map(([x, z, w, l]) => { const m = new T.Mesh(new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2).scale(w, 1, l), dim); m.position.set(x, -.1, z); m.frustumCulled = false; m.renderOrder = 2; g.add(m); return m; });
+    group.add(g);
+    return {group: g, santa, hands, shade(fly) { dim.uniforms.k.value = .62 / (1 + fly * .9); for (const m of shades) m.position.y = -.1 - fly; }};
+  }
+  // 坐在雪橇上／在車外看：換一雙手，車外才畫聖誕老人與雪橇後半
+  let out = false;
+  function seen(on) {
+    out = on; if (on) outer ??= exterior(); if (outer) outer.group.visible = on;
+    for (const m of arms) m.visible = !on; snow.aim(null);
+  }
 
   // ── 韁繩與挽繩：兩端跟著手、鹿動 ──
   const KNOTS = 16, ropes = deer.flatMap(d => [-1, 1].flatMap(q => [{d, q, rein: true}, {d, q}])), lines = flexible(ropes.map(r => ({rings: KNOTS + 1, color: () => r.rein ? lin(LEATHER) : lin(WINE), finish: () => CLOTH})), 5);
@@ -298,7 +414,7 @@ export function buildSleigh(T, {flakes = 1800} = {}) {
 
   let last = null;
   // open：頭上有沒有天空（0 在隧道裡）；heavy：雪多大，1 為平常
-  function update(seconds, speedMS, {open = 1, heavy = 1} = {}) {
+  function update(seconds, speedMS, {open = 1, heavy = 1, fly = 0} = {}) {
     const v = Math.abs(speedMS) || 0, dt = last === null ? 0 : clamp(seconds - last, 0, .1); last = seconds;
     // 起步先小跑，快了換成奔馳；一秒約一步半到兩步
     const run = smooth(.05, 2.4, v), gallop = smooth(4, 11, v), rate = mix(1.25, 2.0, smooth(3, 24, v));
@@ -318,7 +434,9 @@ export function buildSleigh(T, {flakes = 1800} = {}) {
     });
     legs.done();
     const bounce = run * .5; bow.position.y = bounce * .012 * Math.sin(t * 2 - .47); bow.rotation.z = bounce * .004 * Math.sin(t);
-    arms.forEach((m, i) => { const s = i ? 1 : -1; m.position.set(s * HAND[0], HAND[1] + run * .012 * Math.sin(t - .8 + i * .5) + idle * .003 * Math.sin(seconds * 1.3), HAND[2] + run * .022 * Math.sin(t + i * .5)); });
+    const hold = out ? OUT : HAND;
+    arms.forEach((m, i) => { const s = i ? 1 : -1; m.position.set(s * hold[0], hold[1] + run * .012 * Math.sin(t - .8 + i * .5) + idle * .003 * Math.sin(seconds * 1.3), hold[2] + run * .022 * Math.sin(t + i * .5)); if (out) outer.hands[i].position.copy(m.position); });
+    if (out) { outer.shade(fly); outer.santa.position.y = bow.position.y; outer.santa.rotation.x = run * .008 * Math.sin(t * 2 - .9) + idle * .006 * Math.sin(seconds * 1.3); }
     ropes.forEach((r, i) => {
       const {d, q} = r;
       if (r.rein) { const arm = arms[d.s > 0 ? 1 : 0].position; pt[0].set(arm.x + q * .02, arm.y - .005, arm.z - .07); pt[1].set(q * .13, 1.605 + .03 - PIVOT, -.02).applyMatrix4(d.body.matrix); pt[2].set(q * .092, 1.88 - NECK[1], -1.58 - NECK[2]).applyMatrix4(d.front.matrix).applyMatrix4(d.body.matrix); }
@@ -327,7 +445,7 @@ export function buildSleigh(T, {flakes = 1800} = {}) {
     });
     lines.done(); snow.update(seconds, dt, v, open, heavy);
   }
-  update(0, 0); return {group, update};
+  update(0, 0); return {group, update, seen, aim: snow.aim};
 }
 
 // 雪花在鏡頭前後一個方盒裡循環。迎面速度取車速的三成多，看得出在飛、又還認得出是雪
@@ -346,17 +464,18 @@ function snowfall(T, light, count) {
   const map = new T.CanvasTexture(canvas); map.generateMipmaps = true; map.minFilter = T.LinearMipmapLinearFilter;
   const seed = new Float32Array(count * 3), kind = new Float32Array(count * 4);
   for (let i = 0; i < count; i++) { for (let j = 0; j < 3; j++) seed[i * 3 + j] = Math.random(); kind.set([Math.random(), Math.random(), Math.random(), i / count], i * 4); }
+  const SEAT = new T.Vector3(0, 6, -15.5);   // 坐在雪橇上：前方 32.5 公尺到身後 1.5 公尺
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(seed, 3)); g.setAttribute('kind', new T.BufferAttribute(kind, 4));
-  const uniforms = {map: {value: map}, drift: {value: new T.Vector3()}, height: {value: 800}, show: {value: 1}, amount: {value: 1}, time: {value: 0}, sky: light.sky, ground: light.ground, sun: light.sun, lamp: light.lamp, lampA: light.lampA, lampB: light.lampB};
+  const uniforms = {map: {value: map}, drift: {value: new T.Vector3()}, mid: {value: SEAT.clone()}, height: {value: 800}, show: {value: 1}, amount: {value: 1}, time: {value: 0}, sky: light.sky, ground: light.ground, sun: light.sun, lamp: light.lamp, lampA: light.lampA, lampB: light.lampB};
   const material = new T.ShaderMaterial({uniforms, transparent: true, depthWrite: false, toneMapped: false, fog: false,
     vertexShader: `
-uniform vec3 drift, lamp, lampA, lampB, sky, ground, sun; uniform float height, show, amount, time;
+uniform vec3 drift, mid, lamp, lampA, lampB, sky, ground, sun; uniform float height, show, amount, time;
 attribute vec4 kind; varying float vA, vCell, vTurn; varying vec3 vC;
 const vec3 BOX = vec3(26., 15., 34.);
 void main() {
   vec3 p = position * BOX + drift * vec3(1., floor(30. + 20. * kind.x) / 40., 1.);
   p.x += .35 * sin(time * (.7 + kind.y) + kind.z * 6.28); p.z += .2 * cos(time * (.9 + kind.x) + kind.y * 6.28);
-  p = mod(p, BOX) - vec3(BOX.x * .5, 1.5, BOX.z - 1.5);
+  p = mod(p - mid + BOX * .5, BOX) + mid - BOX * .5;
   vec4 w = modelMatrix * vec4(p, 1.), e = viewMatrix * w; float d = -e.z, wide = mix(.024, .085, kind.x * kind.x * kind.x);
   gl_Position = projectionMatrix * e;
   float px = wide * projectionMatrix[1][1] * height / max(d, .1);
@@ -377,7 +496,7 @@ void main() {
 }`});
   const points = new T.Points(g, material); points.name = 'snow'; points.frustumCulled = false; points.renderOrder = 20;
   points.onBeforeRender = r => { const target = r.getRenderTarget(); uniforms.height.value = target ? target.height : r.domElement.height; };
-  return {points, update(seconds, dt, v, open, heavy) {
+  return {points, aim(at) { uniforms.mid.value.copy(at || SEAT); }, update(seconds, dt, v, open, heavy) {
     const d = uniforms.drift.value; d.x += dt * (.35 + .25 * Math.sin(seconds * .13)); d.y -= dt * 1.15; d.z += dt * (v * .36 + .25);
     d.x %= 26 * 40; d.y %= 15 * 40; d.z %= 34 * 40; uniforms.time.value = seconds % 3600; uniforms.show.value = open; uniforms.amount.value = heavy; points.visible = open > .01;
   }};

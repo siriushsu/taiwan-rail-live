@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { restorePhysicalRoutes } from './restore_physical_routes.mjs';
 import { makeParallelIndex, isTrack, segLen, normSta } from './parallel_tracks.mjs';
+import { removedTracks } from '../../rail-3d/physical/realigned-tracks.js';
 
 // 站場咽喉連接段（F6，scripts/extend_tra_station_throats.mjs 補入的 service=yard 短段）：只在沒有純正線順向路徑時才准走，
 // 一條路徑走 yard／spur 的總長不得超過這個上限（乾跑 81 筆全在 130 m 內），計價以 20 倍長度讓搜尋挑走最少 yard 的走法。
@@ -159,8 +160,10 @@ export function makeDirectionModel({ net, dispatch, system = 'tra_sched', parFra
     for (const [wi, ix, steps] of walk) { const dir = Math.sign(steps); for (let k = 0; k < Math.abs(steps); k++) out.push(ways[wi].id + ':' + (ix + k * dir)); }
     return out;
   }
+  // 現場已拆的股道：舊路徑還認得，但不當候選，重新搜尋也不走。
+  const removed = new Set(removedTracks), standing = p => !p.edgeIds.some(id => removed.has(edges[id].wayId));
   const linkOf = new Map(), bySig = new Map();  // from>to → [pathId]；from>to>edgeIds → pathId（同一條路徑只落成一次）
-  paths.forEach((p, id) => { if (!p) return; const k = p.from + '>' + p.to; (linkOf.get(k) || linkOf.set(k, []).get(k)).push(id); bySig.set(k + '>' + p.edgeIds.join(','), id); });
+  paths.forEach((p, id) => { if (!p) return; const k = p.from + '>' + p.to; if (standing(p)) (linkOf.get(k) || linkOf.set(k, []).get(k)).push(id); bySig.set(k + '>' + p.edgeIds.join(','), id); });
   // 股道群組（fromGroup／toGroup）只有求解器讀；出貨檔裡的群組編號取決於建置時整份 OSM 的節點走訪順序，
   // 出貨版拓樸重算不出同一個編號（同一節點甚至已有兩種編號並存），所以沿用既有路徑在同一節點上先看到的值。
   const groupByNode = new Map();
@@ -186,7 +189,7 @@ export function makeDirectionModel({ net, dispatch, system = 'tra_sched', parFra
     for (const id of linkOf.get(key) || []) if (!wrongOn(paths[id], clean).length && (best === null || paths[id].lengthM < paths[best].lengthM)) best = id;
     let res = best !== null ? { id: best, lengthM: paths[best].lengthM } : null;
     if (!res) {
-      const edgeAllowed = (edge, from) => { const dom = clean.get(edge.wayId); return dom === undefined || (edge.a === from ? 1 : -1) === dom; };
+      const edgeAllowed = (edge, from) => { if (removed.has(edge.wayId)) return false; const dom = clean.get(edge.wayId); return dom === undefined || (edge.a === from ? 1 : -1) === dom; };
       let r = g.shortestPath({ from: a, to: b, system, maxLength: detour(refLen), edgeAllowed });
       if (!r && yardPenalty.size) { r = g.shortestPath({ from: a, to: b, system, maxLength: detour(refLen), edgeAllowed, allowYard: true, penalties: yardPenalty }); if (r && yardLength(r) > YARD_CAP_M) r = null; }
       if (r) { assert.equal(wrongOn({ edgeIds: r.edgeIds, nodeIds: r.nodeIds }, clean).length, 0); res = { id: register(r), lengthM: r.lengthM }; }

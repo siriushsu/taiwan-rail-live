@@ -43,6 +43,8 @@ const BEFORE = 420, FORE = 1080;
 export function dayRuns(J, M) {
   const info = new Map(), of = id => { let v = info.get(id); if (!v) { const r = M.route(J.routes[id]); info.set(id, v = {ids: J.routes[id].split(':')[1].split(',').map(Number), off: Array.from(r.offsets)}); } return v; };
   const cell = (id, c) => { const {ids, off} = of(id); let j = 0; while (j + 1 < ids.length && off[j + 1] <= c) j++; return j; };
+  // 這一筆是從第幾站出發的那一格，減掉站序；同一班車每條路線都一樣。停站時車子正好在兩格交界
+  const base = p => { const {ids, off} = of(p.route); if (!p.dwell) return cell(p.route, p.chain) - p.stop; let j = 0; for (let i = 1; i <= ids.length; i++) if (Math.abs(off[i] - p.chain) < Math.abs(off[j] - p.chain)) j = i; return j - p.stop; };
   // 同一車次一天裡可能有兩趟（前一晚的尾巴＋當天）：兩筆相差超過 20 分鐘就分開
   const build = t => { const cut = [0]; for (let k = 1; k < t.count; k++) if (J.at(t, k).sec - J.at(t, k - 1).sec > 1200) cut.push(k); return cut.flatMap((a, i) => part(t, a, cut[i + 1] ?? t.count)); };
   function part(t, k0, n) {
@@ -50,13 +52,13 @@ export function dayRuns(J, M) {
     const seq = [], slots = [], vers = []; let last = -1;
     for (let k = k0; k < n; k++) { const p = J.at(t, k); if (p.route !== last) { seq.push({k, sec: p.sec, id: p.route}); last = p.route; } }
     seq.forEach((e, i) => {
-      // 跟前一段有相同路徑就照它對齊；整段都換掉時，用換的那一刻車子在哪一格對齊
+      // 跟前一段有相同路徑就照它對齊；整段都換掉時照站序對齊（誤點同時改變的話，車子可能已經跳到下一站）
       const {ids} = of(e.id), prev = seq[i - 1]; e.i0 = 0;
       if (prev) {
         const old = of(prev.id).ids; let hit = null; for (let j = 0; j < ids.length && hit == null; j++) { const d = old.indexOf(ids[j]); if (d >= 0) hit = d - j; }
         // 誤點一次跳很多分鐘，會退回更早走過的路徑
         for (let j = 0; j < ids.length && hit == null; j++) { const d = slots.lastIndexOf(ids[j]); if (d >= 0) hit = d - j - prev.i0; }
-        e.i0 = prev.i0 + (hit ?? cell(prev.id, J.at(t, e.k - 1).chain) - cell(e.id, J.at(t, e.k).chain));
+        e.i0 = prev.i0 + (hit ?? base(J.at(t, e.k - 1)) - base(J.at(t, e.k)));
         if (e.i0 < 0) { const m = -e.i0; for (const x of seq.slice(0, i + 1)) x.i0 += m; slots.unshift(...Array(m)); for (const v of vers) v.slots.unshift(...Array(m)); }
       }
       if (!prev || ids.some((v, j) => slots[e.i0 + j] !== undefined && slots[e.i0 + j] !== v)) vers.push({e: i, sec: e.sec, slots: null});
@@ -71,7 +73,7 @@ export function dayRuns(J, M) {
     let s = 0, top = -Infinity, mark = -Infinity, was = null; const again = [];
     for (let k = k0; k < n; k++) {
       while (s + 1 < seq.length && seq[s + 1].k <= k) s++;
-      const p = J.at(t, k); if (p.raw <= top) { if (!p.dwell) again.push([p, s]); continue; } top = p.raw;
+      const p = J.at(t, k); if (p.raw <= top) { if (!p.dwell || p.raw < rec[0]?.raw - 1) again.push([p, s]); continue; } top = p.raw;
       const edge = was != null && was.dwell !== p.dwell; if (!edge && p.raw - mark < 5 && k < n - 1) { was = p; continue; }
       const push = p => {
         if (rec.length && p.raw <= rec.at(-1).raw) return;
@@ -80,8 +82,8 @@ export function dayRuns(J, M) {
       };
       if (edge && was.raw > mark) push(was); push(p); mark = p.raw; was = p;
     }
-    // 誤點變大時會倒回去重走一段，先前跳過沒取到的班表秒從這裡補
-    for (const [p, s] of again) { let a = 0, b = rec.length; while (a < b) { const m = a + b >> 1; if (rec[m].raw <= p.raw) a = m + 1; else b = m; } if (a && a < rec.length && rec[a].raw - rec[a - 1].raw > 8 && p.raw - rec[a - 1].raw >= 4.9) rec.splice(a, 0, {raw: p.raw, ...place(p, s)}); }
+    // 誤點變大時會倒回去重走一段，先前跳過沒取到的班表秒從這裡補；零點就停在半路的車，還會退到第一筆以前
+    for (const [p, s] of again) { if (p.raw < rec[0].raw - 1) { rec.unshift({raw: p.raw, ...place(p, s)}); continue; } let a = 0, b = rec.length; while (a < b) { const m = a + b >> 1; if (rec[m].raw <= p.raw) a = m + 1; else b = m; } if (a && a < rec.length && rec[a].raw - rec[a - 1].raw > 8 && p.raw - rec[a - 1].raw >= 4.9) rec.splice(a, 0, {raw: p.raw, ...place(p, s)}); }
     return vers.map((v, i) => { const end = vers[i + 1]?.sec ?? Infinity; let run = null; return {sec: v.sec, get run() { return run === null ? run = make(v, i, end) : run; }}; });
     function make(v, i, end) {
       let lo = Infinity, hi = -Infinity; for (let k = seq[v.e].k; k < n; k++) { const p = J.at(t, k); if (p.sec >= end) break; if (p.raw < lo) lo = p.raw; if (p.raw > hi) hi = p.raw; }

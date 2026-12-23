@@ -3,6 +3,7 @@
 // 規則（網頁與 App 相同）：誤點增減都在收到的當下生效，位置＝表定時刻往回推「回報分鐘 × 60」秒。
 //   不慢慢追、不加推估秒差。沒有新資料時，車只能照班表往前走，不得自己移動。
 // 站內待避／交會推定會另外把車留在站內，由 verify_physical_no_overlap 專責，本檔關掉它單獨量誤點。
+// 站間跟車與對向讓行會讓畫面暫時落後或提前，由 verify_tra_live_follow 專責，本檔同樣關掉。
 //
 // 速度量的是未經任何夾限的地圖位移，不讀 #fpSpd：那個字印出來之前就被 speedCapOf 夾過了。
 //
@@ -88,6 +89,7 @@ for (const eng of ENGINES) {
 
   const r = await page.evaluate(async mutate => {
     globalThis.TRA_INFER = '';
+    globalThis.TRA_LIVE_FOLLOW = false;
     const STEP = 2;                       // 每步 2 模擬秒
     const out = { applyBad: [], applied: 0, compared: 0, pausedBad: [], jumpBad: [], heldBad: [], capBad: [], rateBad: [], samples: 0, pausePairs: 0, posPairs: 0, moved: 0 };
     if (mutate === 'ease') {

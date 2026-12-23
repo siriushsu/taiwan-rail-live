@@ -122,7 +122,7 @@ for (const [names,id,next] of [
 });
 
 for (const [stop,next,old,alternate] of [
-  ['彰化','追分',838,20710],['彰化','成功',4826,20184],['二水','源泉',16360,16361]
+  ['彰化','追分',838,20710],['彰化','成功',4826,20184]
 ]) test(stop+'北端或支線始發保留原站間方向及電化條件 '+next,()=>{
   const request=occupied([old],[stop,next],[old]);
   const move=sidings.origin(request);
@@ -130,6 +130,13 @@ for (const [stop,next,old,alternate] of [
   assert.equal(pack.paths[alternate].to,pack.paths[old].to);
   assert.equal(sidings.origin({...request,arr:0}),null);
   assert.equal(sidings.origin(occupied([old],[stop,next],[old,alternate])),null);
+});
+
+test('二水往源泉始發：16361 那一股接得到、但沒有月台，不拿來當始發候選',()=>{
+  const request=occupied([16360],['二水','源泉'],[16360]);
+  assert.ok(sidings.bareStop(pack.paths[16361].from));
+  assert.equal(pack.paths[16361].to,pack.paths[16360].to);
+  assert.notEqual(sidings.origin(request)?.ids[0],16361);
 });
 
 for (const [names,ids,other,alternate] of [
@@ -147,5 +154,29 @@ for (const [names,ids,other,alternate] of [
   assert.equal(pack.paths[alternate].to,pack.paths[ids[0]].to);
   assert.equal(sidings.origin({...q,arr:0}),null);
   assert.equal(sidings.origin({...q,names:q.names.slice().reverse()}),null);
-  if (alternate!==21953) assert.equal(sidings.origin({...q,guarded:false}),null);
+  if (![21953,20428].includes(alternate)) assert.equal(sidings.origin({...q,guarded:false}),null);
 });
+
+// 成組選股給始發、終到車的候選：要逆著平常方向出站的專用登記只給真的在本站始發／終到的車；途中車登記的進出段，始發、終到車也能用自己走的那一頭。
+const stationInfo=read('../../data/tra_station_info.json');
+const at=name=>{const k=name.slice('tra_sched:'.length), v=stationInfo[k]??stationInfo[k.replaceAll('台','臺')]; return v&&[v.lon,v.lat];};
+const plans=Object.entries(dispatch.plans).filter(([k])=>k.startsWith('tra_sched:')).map(([,p])=>({ids:p.pathIds,names:JSON.parse(p.stopSignature).map(x=>x[0])}));
+const offers=(p,w)=>sidings.stationRoutes({ids:p.ids,names:p.names,coords:p.names.map(at),w}).map(c=>c.ids[w ? w-1 : 0]);
+for (const [from,to,id,only] of [
+  ['嘉義','水上',21954,true],['通霄','苑裡',21951,true],['桃園','鳳鳴',21962,true],['玉里','東里',21953],['七堵','百福',380],
+  ['知本','康樂',22096],['頭城','頂埔',21936],['羅東','中里',21934],['岡山','橋頭',21923]
+]) test(`${from}往${to}：始發車可以從登記的 ${id} 出發${only ? '，途中車不行' : ''}`,()=>{
+  const a='tra_sched:'+from, b='tra_sched:'+to, start=plans.filter(p=>p.names[0]===a && p.names[1]===b);
+  assert.ok(start.some(p=>offers(p,0).includes(id)));
+  const through=plans.filter(p=>p.names.indexOf(a)>0 && p.names[p.names.indexOf(a)+1]===b);
+  assert.ok(through.length);
+  if (only) for (const p of through) { const w=p.names.indexOf(a); assert.ok(!sidings.stationRoutes({ids:p.ids,names:p.names,coords:p.names.map(at),w}).some(c=>c.ids[w]===id)); }
+});
+for (const [from,to,id,only] of [['浮洲','樹林',21971,true],['嘉北','嘉義',22020],['頂埔','頭城',21990],['四腳亭','瑞芳',21931],['貢寮','福隆',22218]])
+  test(`${from}到${to}：終到車可以停進登記的 ${id}${only ? '，途中車不行' : ''}`,()=>{
+    const a='tra_sched:'+from, b='tra_sched:'+to, end=plans.filter(p=>p.names.at(-1)===b && p.names.at(-2)===a);
+    assert.ok(end.some(p=>offers(p,p.ids.length).includes(id)));
+    const through=plans.filter(p=>p.names.indexOf(b)>0 && p.names.indexOf(b)<p.ids.length && p.names[p.names.indexOf(b)-1]===a);
+    assert.ok(through.length);
+    if (only) for (const p of through) assert.ok(!offers(p,p.names.indexOf(b)).includes(id));
+  });

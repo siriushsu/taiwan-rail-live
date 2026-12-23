@@ -22,7 +22,7 @@ import {prepare} from '../fleet/convoy.mjs';
 const SNAP = 1.5;
 export function createFeed(clock = () => performance.now()) {
   const runs = new Map(), near = new Map();
-  let at = 0, from = 0, rate = 0, own = null, cars = new Map(), old = null, before = null, after = null;
+  let now = null, from = 0, rate = 0, own = null, cars = new Map(), old = null, before = null, after = null;
   const since = t => (t - from) / 1000 * rate;
   const sec = (c, t) => {
     const w = Math.max(1, 3 * Math.abs(c.off || 0)), u = (t - c.then) / 1000 / w;
@@ -40,6 +40,8 @@ export function createFeed(clock = () => performance.now()) {
     const me = {run: p.own.run || own?.run, sec: p.own.sec, hold: !!p.own.hold}, list = new Map(), still = !p.rate; let seen = false, fresh = false;
     if (!me.run) throw Error('開場包缺少本車的行車資料');
     const leap = join(old || own, me, t, still);
+    // 地圖時刻也一樣慢慢補。直接換上去的話，時鐘每收一包就前後抖零點幾秒，停下來等本車的鄰車也跟著抖
+    const tick = {sec: p.at}; join(now, tick, t, still);
     for (const c of p.cars || []) {
       const run = runs.get(c.no); if (!run) continue;
       const x = {run, sec: c.sec, hold: !!c.hold}, was = cars.get(c.no), hop = join(was, x, t, still);
@@ -52,7 +54,7 @@ export function createFeed(clock = () => performance.now()) {
     if (own && (leap || seen)) before?.(leap);
     if (leap && own) old ??= {...own, sec: sec(own, t), off: 0, then: t, rate, from: t}; else if (!leap) old = null;
     const swapped = own && me.run !== own.run;
-    own = me; cars = list; at = p.at; from = t; rate = p.rate;
+    own = me; cars = list; now = tick; from = t; rate = p.rate;
     for (const no of runs.keys()) if (!cars.has(no)) runs.delete(no);
     if (after) after({leap: leap && !!old, run: swapped ? me.run : null, fresh});
   }
@@ -60,7 +62,7 @@ export function createFeed(clock = () => performance.now()) {
     take, near, on(a, b) { before = a; after = b; },
     get rate() { return rate; }, get paused() { return !rate; },
     // 地圖時刻、本車該在的班表秒、畫面上本車的班表秒（換段還沒準備好時先照原本的走）
-    at: (t = clock()) => at + since(t), goal: (t = clock()) => sec(own, t), run: () => own.run,
+    at: (t = clock()) => sec(now, t), goal: (t = clock()) => sec(own, t), run: () => own.run,
     me: (t = clock()) => old ? old.sec + (old.hold ? 0 : (t - old.from) / 1000 * old.rate) : sec(own, t),
     get pending() { return !!old; }, land() { old = null; },
     hold: () => !!own?.hold, others: (t = clock()) => [...cars.values()].map(c => ({run: c.run, sec: sec(c, t), hold: c.hold}))

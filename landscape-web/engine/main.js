@@ -3,6 +3,7 @@ import { tileWorkerPool } from "../opening-tile-workers.mjs";
 import { createOpeningFarLoads } from "../opening-far-loads.mjs";
 import { presidentialFacade } from "../presidential-facade.mjs";
 import { liftPodiumGlass } from "../landmark-fix.mjs";
+import { patchRails } from "../rail-patch.mjs";
 import { createModelLights } from "../model-lights.mjs";
 import { modelHours } from "../../rail-3d/environment/model-hours.js";
 import { shadeHorizon } from "../atmosphere.mjs";
@@ -1389,7 +1390,7 @@ async function loadTile(id, ti, tj, n = 0, retainForNear = true) {
   const url = DATA + id + "/", e0 = ti * TILE_M, n0 = tj * TILE_M, t = { id, ti, tj, e0, n0, lod: 1, state: "loading", near: null, group: new THREE.Group(), bytes: 0, geomBytes: 0, texBytes: 0, calls: 0 };
   tiles.set(id, t);
   const jv = SV.tile(id), lampRoads = lampMat && !LAMPW ? json(url + "roads.json", null, jv).catch(() => null) : null;
-  const t0 = performance.now(), [meta, rails, stations] = await Promise.all([json(url + "tile.json", null, jv), json(url + "rails.json", null, jv), json(url + "stations.json", null, jv)]), V = (name) => vspec(meta.files, name);
+  const t0 = performance.now(), [meta, rails, stations] = await Promise.all([json(url + "tile.json", null, jv), patchRails(id, json(url + "rails.json", null, jv)), json(url + "stations.json", null, jv)]), V = (name) => vspec(meta.files, name);
   t.vf = { "terrain.bin": V("terrain.bin"), "rtin.bin": V("rtin.bin"), j: jv, ri: ROOTV };
   const PAR = params.get("par") !== "0", soft = (p) => (p?.catch?.(() => {
   }), p);

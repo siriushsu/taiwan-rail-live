@@ -2,7 +2,7 @@
 // 在真的頁面逐班抽驗：進了台鐵列車視角之後，車窗畫出來的本車與鄰車，跟地圖同一瞬間差多少、有沒有互相穿過。
 // 每一個畫格都量，量的是畫面上那些車廂的位置，不是排班的結果。班次由當天班表自動挑：
 // 每條線兩個方向各一班，加上幾個車多的車站與幹線，情境有行駛、停站、通過、始發前、終到前、誤點、誤點跳一分鐘、
-// 在停車點比站界早的車站換場景。
+// 在停車點比站界早的車站換場景、單線會車（對向車晚到，兩車在地圖上會在單線中間碰頭；車窗要讓它停在有別股的地方，等本車整列過去）。
 //   --cases=60  --from=0  --take=6  --case=字串   抽幾班、從第幾班開始、只跑幾班、只跑名稱含這個字的
 //   --loop                                   只驗山海號 8888、平原號 8889：一天四程，各程輪流驗行駛、停站、讓車、通過、始發前、終到前
 //   --hold=6                                 每班看幾秒：前 2 秒一倍速，之後四倍速
@@ -90,6 +90,20 @@ function choose(count) {
     const o = x[Math.floor(x.length / 2)];
     if (o) { used.add(o.tr.train); rows.push({ line, name: n, kind: stop ? '停靠換景' : '通過換景', train: String(o.tr.train), sec: Math.round(o.sec) }); }
   }
+  // 單線會車：班表上對向車比本車離站早到，讓它晚到，兩車就在地圖上這一段的中間碰頭。對方出來的那一站要有第二股可以停。單號、雙號各一班，從開車前看到會過
+  const runs = new Map(), meets = [];
+  for (const { tr } of all) tr.stops.slice(1).forEach((s, i) => { const k = tr.stops[i].name + '|' + s.name; if (!runs.has(k)) runs.set(k, []); runs.get(k).push([tr, i]); });
+  for (const [k, list] of runs) {
+    const [from, to] = k.split('|'), loops = state.overtakeTracks?.[overtakeStationKey(to)]?.dirs; if (state.trackSections?.[traSectionKey(from, to)]?.tracks !== 1 || !Object.values(loops || {}).some(v => v.length > 1)) continue;
+    for (const [tr, i] of list) for (const [other, j] of runs.get(to + '|' + from) || []) {
+      const s = tr.stops, o = other.stops, gap = s[i].depSec - o[j + 1].arrSec, there = s[i + 1].arrSec - s[i].depSec, back = o[j + 1].arrSec - o[j].depSec;
+      if (s[i].stop !== false && fine(s[i].depSec) && gap > 0 && gap <= 120 && there > 150 && there < 270) meets.push({ tr, name: from, other: String(other.train), late: Math.round(gap + (there + back) / 2), sec: s[i].depSec - 20, span: there + 70 });
+    }
+  }
+  for (const odd of [0, 1]) {
+    const list = meets.filter(m => +m.tr.train % 2 === odd && !used.has(m.tr.train)), m = list[list.length >> 1]; if (!m) continue;
+    used.add(m.tr.train); rows.push({ line: '', name: m.name, kind: '單線會車', train: String(m.tr.train), sec: Math.round(m.sec), other: m.other, late: m.late, span: m.span });
+  }
   for (let i = 0; rows.length < count && i < 200; i++) add(TRUNK[i % TRUNK.length] + (i % 2 ? '-b' : '-a'), kinds[(i * 3 + 1) % kinds.length], i + 5);
   return rows.slice(0, count);
 }
@@ -158,6 +172,8 @@ function install() {
     top(out, 'cross', Math.abs(cross), Math.round(sec)); top(out, 'clock', Math.abs(sec - state.simSec), Math.round(sec));
     const a = trainPos(me, sec - .5), b = trainPos(me, sec + .5), v = trip.clock(core.t).v;
     if (calm && a?.route === b?.route) top(out, 'speed', Math.abs(v - (b.chainageM - a.chainageM) * 3.6), Math.round(sec));
+    // 誤點沒有變，本車在車窗裡的紀錄就要一直接著走；斷掉一次，旁邊的車就會整個重新安排一次
+    const rev = conv.state.get(key(me))?.rev; if (run.rev != null && rev !== run.rev && calm) out.redo++; run.rev = rev;
     const was = run.was, gone = was && was.leg === core.leg && now - was.now < 250 && Math.abs(core.t - was.t) < 2;
     if (calm && gone) top(out, 'jump', Math.max(0, Math.hypot(cam.x - was.x, cam.z - was.z) - Math.max(v, was.v) / 3.6 * Math.max(core.t - was.t, 0)), Math.round(sec));
     run.was = { now, t: core.t, leg: core.leg, x: cam.x, z: cam.z, v, cars: new Map() };
@@ -166,14 +182,20 @@ function install() {
     for (let r = eye - 10; r > eye - len; r -= 20) { const c = st.crossSection(r); boxes.push({ key: '本車', x: c.x, y: c.y, z: c.z, fx: -c.sn, fz: -c.cs, half: 9.5, side: 1.4 }); }
     const seen = new Set();
     for (const c of w.meet90.bodies || []) {
-      const tr = w.meet90.map.get(c.key), o = run.trains.get(c.key), q = o && trainPos(o, sec); seen.add(c.key);
+      // 提早、延後或停著等的車，跟它排定該在的那一刻比；提早到終點站的停在那裡，跟終點的位置比。at 是車窗畫這一格時用的時刻：畫面卡一下時，量測的時鐘會走在前面
+      const tr = w.meet90.map.get(c.key), o = run.trains.get(c.key), at = conv.state.get(c.key)?.now ?? sec, spots = o ? (c.shift > 0 && !c.v ? [c.shift, 0] : [c.shift]).map(v => { while (v > 0 && !trainPos(o, at + v)) v--; return trainPos(o, at + v); }).filter(Boolean) : []; seen.add(c.key);
+      if (c.shift) out.shifted[c.key] = Math.round(c.shift); if (c.wait && c.a > eye && c.a < eye + 900 && tr?.group?.visible) out.waited[c.key] = 1; if (out.waited[c.key] && c.b < eye - len) out.passed[c.key] = 1;
       if (tr?.built && tr.group.visible) tr.made.cars.forEach((p, i) => { const e = p.object.matrix.elements; if (p.object.visible) boxes.push({ key: c.key, x: e[12], y: e[13], z: e[14], fx: e[8], fz: e[10], half: tr.model.parts[i].bodyLengthM / 2 - .1, side: tr.model.widthM / 2 - .05 }); });
-      if (!q) { out.extra[c.key] = Math.round(sec); continue; }
-      const m = (c.front + c.rear) / 2, lat = c.lat(m), s = conv.section(m), just = hopped(o, now) < 1000; if (lat == null || !c.inside(m)) continue; run.was.cars.set(c.key, c.lat); if (just) continue;
-      const e = tm2(q.lon, q.lat), u = [s.E + s.cs * lat - e[0], s.N + s.sn * lat - e[1]], far = Math.abs(-u[0] * s.sn + u[1] * s.cs);
+      if (!spots.length) { out.extra[c.key] = Math.round(sec); continue; }
+      const m = (c.front + c.rear) / 2, lat = c.lat(m), s = conv.section(m), just = hopped(o, now) < 1000; if (lat == null || !c.inside(m)) continue; if (just) continue; run.was.cars.set(c.key, { lat: c.lat, m, v: c.v * c.way, at });
+      const far = Math.min(...spots.map(q => { const e = tm2(q.lon, q.lat), u = [s.E + s.cs * lat - e[0], s.N + s.sn * lat - e[1]]; return Math.abs(-u[0] * s.sn + u[1] * s.cs); }));
       if (c.move) top(out.moved, c.key, far, Math.round(c.move)); else top(out.near, c.key, far, Math.round(sec));
       // 換股不能在眼前發生：同一個里程上，前後兩格的橫距要連續
-      const old = was?.cars?.get(c.key); if (gone && old && c.a < eye + 900 && c.b > eye - 420) { const then = old(m), nowAt = c.lat(m); if (then != null) top(out, 'slide', Math.abs(nowAt - then), `${c.key}@${Math.round(sec)}`); }
+      const old = was?.cars?.get(c.key); if (gone && old && c.a < eye + 900 && c.b > eye - 420) {
+        const then = old.lat(m), nowAt = c.lat(m); if (then != null) top(out, 'slide', Math.abs(nowAt - then), `${c.key}@${Math.round(sec)}`);
+        // 前進也要連續：這一格走的距離要跟它的車速對得上
+        top(out, 'hop', Math.abs(m - old.m - (old.v + c.v * c.way) / 2 * (at - old.at)), `${c.key}@${Math.round(sec)}`);
+      }
     }
     for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) { const p = boxes[i], q = boxes[j]; if (p.key !== q.key && Math.abs(p.y - q.y) < 3.5 && Math.hypot(p.x - q.x, p.z - q.z) < 24 && !apart(p, q)) out.hits[p.key + '×' + q.key] ??= Math.round(sec); }
     // 地圖上在本車附近的車，車窗裡都要有：地圖位置投影到車窗的本線
@@ -185,13 +207,13 @@ function install() {
       const e = tm2(q.lon, q.lat); let best = null; for (const [r, s] of line) { const x = Math.hypot(e[0] - s.E, e[1] - s.N); if (!best || x < best[0]) best = [x, r, s]; }
       const [, r, s] = best, lat = (e[0] - s.E) * s.cs + (e[1] - s.N) * s.sn; if (r === line[0][0] || r === line.at(-1)[0] || Math.abs(lat) > 30 || trip.kind(r) === 2 || trip.kind(eye) === 2) continue;
       if (hopped(o, now) < 1000) continue; const tr = w.meet90.map.get(k); out.around[k] = Math.round(lat);
-      if (!seen.has(k)) out.missing[k] = Math.round(sec); else if (!tr?.built) { if (out.frames < 3) out.bare++; else if (now - run.start > 4000) out.missing[k] = '車身沒好'; }
+      if (!seen.has(k)) { if (!conv.traffic.shiftAt(k, sec)) out.missing[k] = Math.round(sec); } else if (!tr?.built) { if (out.frames < 3) out.bare++; else if (now - run.start > 4000) out.missing[k] = '車身沒好'; }
     }
   }
   window.__cab = {
     start(no) {
       const tr = state.followTrain, w = cab(), trains = new Map(state.trains.filter(t => t.sys === 'tra_sched' && !t._cancelled && !t.loop).map(t => [key(t), t]));
-      run = { tr, trains, late: new Map(), start: w.performance.now(), out: { train: no, frames: 0, skipped: 0, bare: 0, near: {}, moved: {}, extra: {}, missing: {}, around: {}, hits: {}, fail: '' } };
+      run = { tr, trains, late: new Map(), start: w.performance.now(), out: { train: no, frames: 0, skipped: 0, bare: 0, redo: 0, near: {}, moved: {}, shifted: {}, waited: {}, passed: {}, extra: {}, missing: {}, around: {}, hits: {}, fail: '' } };
       const mine = run, tick = () => { if (run !== mine || !cab()) return; try { frame(w); } catch (e) { mine.out.fail = String(e.stack || e).slice(0, 300); return; } w.requestAnimationFrame(tick); };
       w.requestAnimationFrame(tick);
     },
@@ -257,8 +279,9 @@ const rows = [];
 for (const c of cases) {
   const { page, errors } = x, from = errors.length, bad = []; let out = null, took = 0;
   try {
-    const ready = await page.evaluate(({ train, sec, kind }) => {
+    const ready = await page.evaluate(({ train, sec, kind, other, late }) => {
       const tr = state.trains.find(t => t.sys === 'tra_sched' && String(t.train) === train && !t.stops._prevNight); __late.clear(); if (/^誤點/.test(kind)) { __late.set(tr, 240); sec += 240; }
+      if (other) __late.set(state.trains.find(t => t.sys === 'tra_sched' && String(t.train) === other && !t.stops._prevNight), late);
       // 上一班開到終點會自動暫停，先把時鐘打開
       setPlaying(true); setSimSec(sec); setFollow(tr, false, false, { keepNow: true }); return !!S21Rail.map(tr);
     }, c);
@@ -266,7 +289,7 @@ for (const c of cases) {
     await sleep(300); const t0 = Date.now(), ok = await page.evaluate(() => RideTransport.enter()); took = Date.now() - t0; if (!ok) throw Error('進不了車窗');
     await page.evaluate(no => __cab.start(no), c.train); await sleep(Math.min(2, hold) * 1000);
     if (c.kind === '誤點跳動') await page.evaluate(() => __cab.shift());
-    if (hold > 2) { if (c.kind !== '誤點跳動') await page.evaluate(() => RideTransport.rate(4)); await sleep((hold - 2) * 1000); }
+    if (hold > 2) { if (c.kind !== '誤點跳動') await page.evaluate(() => RideTransport.rate(4)); await sleep(c.span ? c.span * 250 : (hold - 2) * 1000); }
     out = await page.evaluate(() => __cab.stop()); // 先收數字再截圖：截圖會讓畫面停一下
     // 誤點在一秒內跳到別的站間又跳回來：備好的場景要換回真正的下一站間，不然開到站間盡頭會停住
     if (c.kind === '誤點跳動') {
@@ -286,12 +309,14 @@ for (const c of cases) {
     const near = worst(out.near), hits = Object.entries(out.hits);
     if (out.fail) bad.push('量測出錯 ' + out.fail); if (out.frames < hold * 5) bad.push(`只量到 ${out.frames} 格`); if (!(out.span > Math.min(hold, 4) - .5)) bad.push(`時鐘只走了 ${out.span} 秒`);
     if (out.own?.v > LIMIT.own) bad.push(`本車差 ${out.own.v} m@${out.own.note}`); if (out.land > LIMIT.land) bad.push(`誤點跳動後 ${out.land} ms 才接上`); if (out.speed?.v > LIMIT.speed) bad.push(`車速差 ${out.speed.v} km/h@${out.speed.note}`); if (out.jump?.v > LIMIT.jump) bad.push(`畫面跳 ${out.jump.v} m@${out.jump.note}`);
-    if (near?.[1].v > LIMIT.near) bad.push(`鄰車 ${near[0]} 差 ${near[1].v} m`); if (out.slide?.v > LIMIT.slide) bad.push(`眼前橫移 ${out.slide.v} m ${out.slide.note}`);
+    if (near?.[1].v > LIMIT.near) bad.push(`鄰車 ${near[0]} 差 ${near[1].v} m`); if (out.slide?.v > LIMIT.slide) bad.push(`眼前橫移 ${out.slide.v} m ${out.slide.note}`); if (out.hop?.v > LIMIT.jump) bad.push(`鄰車在眼前跳 ${out.hop.v} m ${out.hop.note}`);
+    if (out.redo) bad.push(`鄰車無故重排 ${out.redo} 次`);
+    if (c.other && !out.waited[c.other]) bad.push(`${c.other} 次沒有停下來等`); else if (c.other && !out.passed[c.other]) bad.push(`${c.other} 次等到了卻沒有會過去`);
     if (hits.length) bad.push('穿車 ' + hits.map(([k, s]) => `${k}@${s}`).join('、')); for (const [k, t] of [['missing', '少了車'], ['extra', '多了車']]) if (Object.keys(out[k]).length) bad.push(`${t} ${JSON.stringify(out[k])}`);
   }
   for (const e of errors.slice(from)) bad.push('頁面錯誤 ' + e);
   rows.push({ ...c, took, bad, out });
-  const o = out || {}, n = worst(o.near || {}), moved = Object.entries(o.moved || {}).map(([k, m]) => `${k} 移 ${m.v} m`).join('、');
+  const o = out || {}, n = worst(o.near || {}), moved = [...Object.entries(o.moved || {}).map(([k, m]) => `${k} 移 ${m.v} m`), ...Object.entries(o.shifted || {}).map(([k, v]) => `${k} ${o.waited[k] ? '停等' : v > 0 ? '提早' : '延後'} ${Math.abs(v)} 秒`)].join('、');
   console.log(`${bad.length ? '未過' : '通過'}  ${c.label}｜進場 ${took} ms，剛進去差 ${o.first?.along} m、途中最多 ${o.own?.v} m、車速差 ${o.speed?.v} km/h、走了 ${o.span} 秒${o.land ? `，誤點跳動 ${o.land} ms 後接上` : ''}｜鄰車 ${Object.keys(o.around || {}).length} 班${n ? `、最多差 ${n[1].v} m` : ''}${moved ? '｜排開 ' + moved : ''}${bad.length ? '\n      ' + bad.join('\n      ') : ''}`);
   // 進不去或出不來就換一頁，不影響下一班；跑久了也換
   if (!out || errors.length > from || rows.length % 20 === 0) { await Promise.race([browser.close(), sleep(8000)]); browser = await launch(); x = await open(browser); }

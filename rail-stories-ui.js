@@ -25,6 +25,7 @@
     books: {}, loading: {}, failed: {}, // 每種語言一份（zh 原稿；en／ja／ko 原稿加翻譯）
     lang: null,            // 現在的路線、清單是哪一種語言的（換介面語言時收掉重算）
     podcasts: null, podcastAsked: false, // 延伸收聽的節目表（只在中文介面載、只試一次）
+    ask: null, askAsked: false,          // 「聽完說說看」每則一句提問（同上）
     auto: false,
     played: new Set(),     // 這次開網頁播過的故事：同一則不重播
     trialKeys: new Set(),  // 這次開網頁試播過的跟車（同一次跟車只試一次）
@@ -32,7 +33,7 @@
     ctx: null, follow: null, route: null, routeKey: null,
     metro: null,           // 主程式 updateFreqCard 送進來的捷運下一站與方向
     cardTr: null,          // 車次卡現在顯示的那班車（主程式 renderTrainCard 送進來）
-    audio: null, voiceTok: 0, gesture: false, duck: null,
+    audio: null, held: null, voiceTok: 0, gesture: false, duck: null,
     prev: null,            // 正在念的試聽（另一個 audio）；沒在念＝null
     vol: 1,                // 朗讀音量 0～1（KEY_VOLUME）；只管念故事的聲音，背景音樂另有自己的音量
     cap: null, row: null, volRow: null, langRows: null, voiceRow: null, voiceRowKey: '', view: null, lastPanelHtml: '', lastTcHtml: null, lastFcHtml: null,
@@ -93,9 +94,19 @@
       renderPanel(false);
     }).catch(() => {});
   }
+  /** 聽完說說看：每則故事最後的一句提問。句子只有中文，載法同延伸收聽。 */
+  function ensureAsk() {
+    if (S.askAsked || uiLang() !== 'zh' || !fn('railStoryAskFetch')) return;
+    S.askAsked = true;
+    Promise.resolve(root.railStoryAskFetch()).then(raw => {
+      S.ask = raw;
+      renderPanel(false);
+    }).catch(() => {});
+  }
   function ensureBook(l) {
     l = l || uiLang();
     ensurePodcasts();
+    ensureAsk();
     if (S.books[l] || S.loading[l] || S.failed[l] || !fn('railStoriesFetch')) return;
     S.loading[l] = true;
     Promise.resolve(root.railStoriesFetch(l)).then(got => (l === 'zh' ? got : whenCatalog().then(() => got))).then(([stories, directions, translation]) => {
@@ -563,8 +574,8 @@
     const fp = vis('#followPanel') || vis('#freqCard');
     const ctl = vis('.controls');
     if (!mob && !amb) {
-      const rb = vis('#randBtn');
-      bottom = rb ? rb.top - 10 : ctl ? ctl.top - 12 : B.bottom - 16;
+      const rb = vis('#randBtn'), sb = vis('#santaBtn'); // 12/1～1/6「找聖誕老人」疊在「隨機跟隨」正上方，字幕要排在它上面
+      bottom = rb ? Math.min(rb.top, sb ? sb.top : rb.top) - 10 : ctl ? ctl.top - 12 : B.bottom - 16;
       center = rb ? rb.left + rb.width / 2 : null;
       if (fp && fp.left < B.left + B.width / 2 && fp.right + 12 + 160 <= Rr && fp.bottom > bottom - 60) L = Math.max(L, fp.right + 12);
       maxW = 580;
@@ -742,6 +753,10 @@
     const more = !expanded && episodes.length > limit ? '<button type="button" class="sp-podcast-more">再看 ' + (episodes.length - limit) + ' 集</button>' : '';
     return '<section class="sp-podcast"><h4>延伸收聽：' + esc(S.podcasts.show) + '</h4>' + rows.join('') + more + '</section>';
   }
+  function askHtml(storyId) {
+    const q = uiLang() === 'zh' && S.ask && S.ask[storyId];
+    return typeof q === 'string' && q ? '<section class="sp-ask"><h4>聽完說說看</h4><p>' + esc(q) + '</p></section>' : '';
+  }
   function cardHtml(v) {
     const story = v.pass ? v.pass.story : v.story;
     if (!story) return head(tr('沿線小故事'));
@@ -754,7 +769,7 @@
       '<div class="sp-place">' + esc(placeLine) + '</div>' +
       (story.intro ? '<p class="sp-intro">' + esc(story.intro) + '</p>' : '') +
       '<p class="sp-text">' + esc(text) + '</p>';
-    h += podcastHtml(story.id, v.podOpen);
+    h += askHtml(story.id) + podcastHtml(story.id, v.podOpen);
     if (story.sources.length) {
       // 出處的標題照原文（多半是中文網頁的標題），只有「出處：」跟著介面語言
       h += '<div class="sp-src">' + story.sources.map(s => {
@@ -1077,7 +1092,20 @@
     language: (caption, l) => pickLang(LANG_ROWS[caption ? 1 : 0], l),
     toggle() { setAuto(!S.auto); tick(); },
     read(pass) { if (S.follow?.passes.includes(pass)) readPass(pass); },
-    close() { stopPlay(); paintCap(); }
+    close() { stopPlay(); paintCap(); },
+    /** 車上播報站名時，念到一半的故事停住；播報完從停的地方接著念，時限往後延。 */
+    hold(on) {
+      const a = S.audio, p = S.play;
+      if (on) {
+        if (S.held || !p?.voice || !a || a.paused || a.ended) return;
+        a.pause(); S.held = { p, at: Date.now() };
+      } else if (S.held) {
+        const h = S.held; S.held = null;
+        if (S.play !== h.p || !p.voice || !a?.paused) return;
+        p.endsAt += Date.now() - h.at;
+        try { a.play()?.catch?.(() => {}); } catch (e) {}
+      }
+    }
   };
   root.RailStoriesUI = { init, noteMetro, trainCardRow, boardRowHtml, closePanel, langChanged: onLangChanged, mountMusicVolume, syncVolume, prepareMusic, musicScale: () => S.duck?.vol ? DUCK : 1, ride, _s: S, _tick: tick };
 })(typeof globalThis === 'object' ? globalThis : this);

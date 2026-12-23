@@ -133,13 +133,21 @@ for (const [key, plan] of Object.entries(original)) {
   assert.deepEqual(restB, restA, key + ' 除了 pathIds 以外的欄位被改了（stopSignature／holds 不得改）');
   if (!key.startsWith('tra_sched:')) assert.deepEqual(b, a, key + ' 不是台鐵卻被改了');
 }
+// 輸入的派車表本來就有的，不算這一輪造成的：同一站間的路徑（例：汐科改停用途表的第一月台，1,254 m），
+// 以及前後兩段的接法（彰化 20783→4622 要載入補軌之後才接得起來，這裡看的是原始路網）。
+const inputLegs = new Set(), inputJoints = new Set();
+for (const plan of Object.values(original)) if (plan.stopSignature) {
+  const sig = JSON.parse(plan.stopSignature); plan.pathIds.forEach((pid, i) => {
+    if (sig[i + 1]) inputLegs.add([sig[i][0], sig[i + 1][0], pid].join('>'));
+    if (i) inputJoints.add(plan.pathIds[i - 1] + '>' + pid); });
+}
 for (const [key, ids] of S.current) {
   const t = S.trainOf.get(key), allowed = S.initialNonElectric.get(key) || new Set();
   assert.equal(ids.length, t.stops.length - 1, key + ' 段數不對');
   for (const pid of ids) for (const wid of S.nonElectricWays(pid)) assert.ok(allowed.has(wid), key + ' 引入新的非電化股道 ' + wid + REBASE_HINT);
   ids.forEach((pid, i) => { const limit = S.basePairMax.get(t.names[i] + '>' + t.names[i + 1]);
-    if (limit) assert.ok(S.paths[pid].lengthM <= limit * MAX_PAIR_STRETCH + 1e-6, `${key} ${t.names[i]}→${t.names[i + 1]} 把站間拉長 ${S.paths[pid].lengthM}/${limit}` + REBASE_HINT); });
-  for (let i = 1; i < ids.length; i++) { assert.equal(S.paths[ids[i - 1]].to, S.paths[ids[i]].from, key + ' 第 ' + i + ' 段不相接'); assert.ok(S.turnOK(ids[i - 1], ids[i]), key + ' 第 ' + i + ' 站進出段接不上'); }
+    if (limit && !inputLegs.has([t.names[i], t.names[i + 1], pid].join('>'))) assert.ok(S.paths[pid].lengthM <= limit * MAX_PAIR_STRETCH + 1e-6, `${key} ${t.names[i]}→${t.names[i + 1]} 把站間拉長 ${S.paths[pid].lengthM}/${limit}` + REBASE_HINT); });
+  for (let i = 1; i < ids.length; i++) if (!inputJoints.has(ids[i - 1] + '>' + ids[i])) { assert.equal(S.paths[ids[i - 1]].to, S.paths[ids[i]].from, key + ' 第 ' + i + ' 段不相接'); assert.ok(S.turnOK(ids[i - 1], ids[i]), key + ' 第 ' + i + ' 站進出段接不上'); }
   if (!S.borrowed.has(key)) assert.strictEqual(dispatch.plans[key].pathIds, ids, key + ' 計畫與名冊脫鉤');
 }
 

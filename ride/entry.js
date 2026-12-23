@@ -1851,13 +1851,13 @@
       }
       state.simSec=sec;
       updateBlockHolds();
-      // 站間的前車限速和共用股道都可能增扣時間。只用實際放行量驅動車身。
+      // 站間的前車限速和共用股道都可能增扣時間，跟在前車後面落後的秒數會再追回。只用實際放行量驅動車身。
       if (physicalRide && elapsed>.001) {
-        const added=blockHoldSec(train)-prior;
-        if (held() || added>.00001) {
-          const pace=1-added/elapsed;
+        const added=blockHoldSec(train)-prior, pace=1-added/elapsed;
+        // 追回時也照地圖那一刻的位置走。放行量遠大於追回上限的是誤點更新，留給下面的對位處理。
+        if (held() || added>.00001 || (added<-.00001 && pace<TRA_LF_RATE+.05)) {
           // 首幀間隔極短，閉塞二分搜尋留下的微秒誤差不表示已放行。
-          rec.trackRate=elapsed-added<.0001 || pace<.002 ? 0 : Math.min(1,pace);
+          rec.trackRate=elapsed-added<.0001 || pace<.002 ? 0 : Math.min(held() ? 1 : TRA_LF_RATE,pace);
         } else rec.trackRate=null;
       }
     };

@@ -13,13 +13,13 @@
   // 聖誕老人雪橇只當本車，不算在別班車的鄰車裡
   const rides=tr=>counts(tr) || tr.xmasSleigh===true && tr.stops?.length>1;
 
-  // 這班車此刻的班表秒，已扣誤點，與地圖畫車用的是同一個時鐘；不在地圖上回 null。
+  // 這班車此刻的班表秒，已扣誤點與跟車落後的秒數，與地圖畫車（trainPos）用的是同一個時鐘；不在地圖上回 null。
   // 始發前在地圖上停在月台等開車，秒數照樣倒數。
   function clock(tr,r) {
-    const late=liveDelaySec(tr), raw=state.simSec-late, s=r.schedule;
-    const shown=schedWrapT(tr.stops,traOriginWaitT(tr,raw,late),r.maxHold);
+    const late=liveDelaySec(tr), raw=state.simSec-late, s=r.schedule, own=traOriginWaitT(tr,raw,late), lag=traFollowSec(tr,own);
+    const shown=schedWrapT(tr.stops,own-lag,r.maxHold);
     if (shown<s[0].arrSec || shown>s.at(-1).depSec) return null;
-    return Math.max(s[0].arrSec-LEAD,Math.min(shown,schedWrapT(tr.stops,raw,r.maxHold)));
+    return Math.max(s[0].arrSec-LEAD,Math.min(shown,schedWrapT(tr.stops,raw-lag,r.maxHold)));
   }
   // 行車資料是照哪一份派車與行駛曲線取的；地圖改派股道或重算曲線就要重取
   const basis=r=>[r,r.plan,r.meet,r.approach,r.cuts];

@@ -91,14 +91,18 @@ function runtime(model,q,done,fail,feed,road,pathOf){
  const skip=new Set(q.get('s21skip')?.split(',').filter(Boolean).map(Number))
  let initialBook=window.rideVoice50.rides[entry.line]
  const routeFor=id=>window.catalog.find(x=>x.id===id)
+ const bookOf=id=>local('book/'+id+'.js','globalThis.rideVoice50=').then(b=>b.rides[id])
+ const calling=l=>legs.find(x=>x.index>=l.index&&x.b.stop)
  const memory=()=>{const m=window.mm2gl?.renderers?.[0]?.info.memory,s=window.ride?.state;return m?[m.geometries,m.textures]:s&&[s.nGeometry,s.nTextures]}
  async function resources(P){
   const l=P?next():entry,id=l.line
-  if(active?.route.id===id)return {...active,step:l}
+  // 下一個停靠站在別條線上：站名錄音記在那條線的資料裡
+  const far=calling(l)?.line,calls=far&&far!==id?await bookOf(far).catch(()=>null):null
+  if(active?.route.id===id)return {...active,step:l,calls}
   const [path,physical,book,_,houses]=await Promise.all([
    pathOf(id),
    local('physical/'+id+'.js','window.railPhysical='),
-   !P&&initialBook?initialBook:local('book/'+id+'.js','globalThis.rideVoice50=').then(b=>b.rides[id]),
+   !P&&initialBook?initialBook:bookOf(id),
    curve(id),
    !window.house90Data?null:!P&&q.get('line')===id?{...window.house90Data}:local('modules/houses/data/r/'+id+'.js','globalThis.house90Data=')
   ])
@@ -110,7 +114,7 @@ function runtime(model,q,done,fail,feed,road,pathOf){
    if(!P&&q.get('line')!==id)for(const k of Object.keys(window.house90Data))delete window.house90Data[k]
    Object.assign(window.house90Data,houses)
   }
-  const data={step:l,route,rails:physical,book,houses}
+  const data={step:l,route,rails:physical,book,calls,houses}
   if(!P)active=data
   return data
  }
@@ -131,9 +135,12 @@ function runtime(model,q,done,fail,feed,road,pathOf){
   Object.defineProperties(n,{s90a:{configurable:true,get:()=>l.A},s90b:{configurable:true,get:()=>l.B},end23:{configurable:true,get:()=>l.A+target.distance+target.M-l.distance}})
   return Object.assign(n,{next23:target.b.name,following23:names[1],last23:destination,leg23:l,clock:u=>motion(l,u),duration:l.run,reverse23:l.reverse})
  }
- function voice({route,book,step:l}){
+ function voice({route,book,calls,step:l}){
   const announce=book.announce?.filter(x=>x.leg===l.leg&&l.b.stop&&!(route.id===entry.line&&skip.has(l.leg)))
-  window.rideVoice50.rides={[route.id]:{...book,announce}}
+  // 離站時念下一個停靠站，中間通過的站不算；從通過站開出不念。
+  const to=l.a.stop&&calling(l)
+  const depart={[l.leg]:to&&(to.line===l.line?book:calls)?.announce?.find(x=>x.leg===to.leg)}
+  window.rideVoice50.rides={[route.id]:{...book,announce,depart}}
   const pick=document.getElementById('line')
   if(pick)pick.value=route.id
  }

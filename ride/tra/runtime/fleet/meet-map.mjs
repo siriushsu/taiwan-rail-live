@@ -1,7 +1,7 @@
 // 地圖餵資料時的鄰車。有哪幾班、在哪裡、走哪一股都由 convoy.mjs 照地圖算，這裡只負責車身與資訊列。
 import * as T from '../three.js'
 import {formationFor,assembleFormation} from './models/formations.js'
-const GRID=5,FRONT=900,BEHIND=420,READY=3500,GONE=8000
+const GRID=5,FRONT=900,BEHIND=420,GONE=8000
 // 車身跨站間沿用，換景時搬到新場景
 const pool=new Map()
 // last 是正在走的站間，ready 是預先備好的下一個
@@ -62,14 +62,15 @@ export function mount(scene,trip,old,kit){
   const t=performance.now(),others=feed.others(t),after=ready?.leg.index===leg.index+1&&ready
   if(after){convoy.extend(after.here);warm(after,others)}
   const own={run:feed.run(),sec:leg.a.depSec+s.t,hold:feed.hold()}
-  const {bodies,me}=convoy.step(feed.at(t),own,others),head=me?me[0]:trip.clock(s.t).s,eye=s.s??head,rear=!!s.rear90
+  const {bodies,me,keep}=convoy.step(feed.at(t),own,others),head=me?me[0]:trip.clock(s.t).s,eye=s.s??head,rear=!!s.rear90
   feed.near.clear()
   let nose=null,best=400
   const drawn=new Set()
   for(const c of bodies){
    const far=Math.max(0,c.a-eye,eye-c.b)
    if(rear?c.b<eye-FRONT||c.a>eye+BEHIND:c.b<eye-BEHIND||c.a>eye+FRONT)continue
-   if(rear?c.a<eye+30:c.b>eye-30)feed.near.set(c.key,far)
+   // 停在側線等本車的，地圖上怎麼跳都還停在那裡，不必淡接
+   if(!c.wait&&(rear?c.a<eye+30:c.b>eye-30))feed.near.set(c.key,far)
    const tr=pool.get(c.key)
    if(!tr?.built)continue
    drawn.add(c.key);tr.group.visible=true
@@ -92,13 +93,13 @@ export function mount(scene,trip,old,kit){
   // 還沒看到的車先把車身備好，一次一班，近的先
   if(t-checked>400&&!busy){
    checked=t
-   const list=others.map(c=>{const e=convoy.ends(c.run,c.sec);return {c,d:e?Math.max(0,Math.min(...e)-head,head-own.run.len-Math.max(...e)):Infinity}}).filter(v=>v.d<READY).sort((p,q)=>p.d-q.d)
-   for(const {c} of list){const tr=pool.get(c.run.no);if(tr)tr.seen=t}
+   const list=[...keep.values()].sort((p,q)=>p.d-q.d)
+   for(const {run} of list){const tr=pool.get(run.no);if(tr)tr.seen=t}
    for(const [no,tr] of pool)if(t-tr.seen>GONE&&(tr.built||tr.failed))drop(no,tr)
-   const next=list.find(v=>!pool.has(v.c.run.no))
+   const next=list.find(v=>!pool.has(v.run.no))
    // 還有車身沒備好：暫停時要繼續補畫
    state.pending=!!next
-   if(next){busy=true;build(next.c.run,root,kit).catch(e=>{console.warn('鄰車車身',e);const tr=pool.get(next.c.run.no);if(tr)tr.failed=true}).finally(()=>{busy=false})}
+   if(next){busy=true;build(next.run,root,kit).catch(e=>{console.warn('鄰車車身',e);const tr=pool.get(next.run.no);if(tr)tr.failed=true}).finally(()=>{busy=false})}
   }
   caption(bodies,head,own.run.len,eye,trip.clock(s.t).v/3.6)
   state.bodies=bodies;state.convoy=convoy;state.trip=trip

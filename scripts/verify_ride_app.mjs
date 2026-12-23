@@ -1,6 +1,6 @@
 // App 車窗頁（ride/app/）：同一個無視窗瀏覽器開兩頁。一頁是主頁地圖，扮演 App，把一班車的位置照 ride/app/map.js 檔首的格式送出；
 // 另一頁是 App 內嵌的車窗頁。確認進得去、車窗跟地圖在同一站間、同一時刻，天氣鈕點得到，回地圖有通知。
-// node scripts/verify_ride_app.mjs [--only=tra,hsr,afr,metro,live,R,KR,C,A,BL,KO] [--shots=資料夾] [--webkit] [--log]
+// node scripts/verify_ride_app.mjs [--only=tra,sleigh,車外,hsr,afr,metro,live,R,KR,C,A,BL,KO] [--shots=資料夾] [--webkit] [--log]
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import fs from 'node:fs';
@@ -73,11 +73,12 @@ try {
         }
       },
       // 今天跑到一半的那一趟；雪橇只有 12 月到 1/6 才有
-      sleigh() {
+      sleigh(out) {
         const tr = state.xmasSleigh.recs.find(r => r._sleighTrip.dep < state.simSec - 60 && r._sleighTrip.arr > state.simSec + 200) || state.xmasSleigh.recs[3];
         if (!tr) return;
         const { day, n, dep, arr } = tr._sleighTrip;
         if (!(state.simSec > dep && state.simSec < arr - 200)) { state.clockAtNow = false; state.simSec = dep + (arr - dep) / 2; }
+        if (out) { state.clockAtNow = false; state.simSec = dep + 300; } // 地下段沒有車外可看，挑地面上的時刻
         return { open: common(tr, { sleigh: { day, n } }), next() { const p = trainPos(tr, state.simSec); return { step: { ...base(), self: { lat: p.lat, lon: p.lon, t: state.simSec } } }; } };
       },
       hsr() {
@@ -150,7 +151,7 @@ try {
     }
     return out;
   };
-  const cases = [['tra'], ['sleigh'], ['hsr'], ['afr'], ['metro', 'mrt', 'R'], ['metro', 'krtc', 'KR'], ['metro', 'krtc', 'C'], ['metro', 'tymc', 'A'], ['live', 'mrt', 'BL'], ['live', 'krtc', 'KO']];
+  const cases = [['tra'], ['sleigh'], ['sleigh', '車外'], ['hsr'], ['afr'], ['metro', 'mrt', 'R'], ['metro', 'krtc', 'KR'], ['metro', 'krtc', 'C'], ['metro', 'tymc', 'A'], ['live', 'mrt', 'BL'], ['live', 'krtc', 'KO']];
   const only = args.only?.split(',');
   for (const [kind, ...a] of cases) {
     if (only && !only.includes(kind) && !only.includes(a.at(-1))) continue;
@@ -201,6 +202,15 @@ try {
       if (args.shots) await page.screenshot({ path: path.join(args.shots, name + '-rain.png') });
       await ride.locator('#sky [data-weather=auto]').tap({ timeout: 4000 });
       assert.equal(await page.evaluate(() => RideWeather.mode), 'auto');
+      if (a[0] === '車外') {   // 雪橇的車外視角：看得到聖誕老人，控制鈕不重疊，按回去就收起來
+        const santa = () => { const w = document.querySelector('#en1Ride.show iframe').contentWindow, o = w.lean90.scene.getObjectByName('santa'); return !!(w.RideOutside?.on && o?.parent.visible); };
+        const view19 = async k => { await page.touchscreen.tap(view.width * .43, view.height * .3); await sleep(500); await ride.locator(`#views19 button[data-v=${k}]`).tap({ timeout: 6000 }); };
+        await view19('outside'); await page.waitForFunction(santa, null, { timeout: 15000 }); await sleep(1800);
+        assert.deepEqual(await page.evaluate(crowded, safe), [], '車外視角時重疊');
+        if (args.shots) await page.screenshot({ path: path.join(args.shots, name + '-outside.png') });
+        await view19('front'); await page.waitForFunction(() => !document.querySelector('#en1Ride.show iframe').contentWindow.RideOutside.on, null, { timeout: 8000 }); await sleep(1200);
+        assert(!await page.evaluate(santa), '回到雪橇上，聖誕老人還在');
+      }
       if (kind === 'tra') {   // 車上螢幕的音樂鍵：照 App 給的狀態顯示，按了只送出去
         const play = ride.getByRole('button', { name: '播放或暫停音樂' }).first(), next = ride.getByRole('button', { name: '換一首' }).first();
         await ride.getByRole('button', { name: '車內', exact: true }).tap({ timeout: 4000 });   // 小地圖卡在車內視角才有

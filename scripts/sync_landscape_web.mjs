@@ -109,6 +109,8 @@ function startFar(id, i, j, lv) { return loadFar(`],
   ['wantMissing = missing;', 'if (openingFar) { openingFar.drain(); if (openingFar.idle) warmOpeningFar = false; if (openingFar.finished) openingFar = null; }\n  wantMissing = missing;'],
   ['const pending = () => (RHL', 'const pending = () => (openingFar?.waiting.size || 0) + (RHL'],
   ["async function loadTile(id, ti, tj, n = 0)", "async function loadTile(id, ti, tj, n = 0, retainForNear = true)"],
+  // 圖磚的鐵軌套上網站的修正檔（rail-patch.mjs）
+  ["json(url + 'rails.json', null, jv)", "patchRails(id, json(url + 'rails.json', null, jv))"],
   ["job('base', { url, lo:", "job('base', { url, compactHeight: true, retainForNear, lo:"],
   ["loadTile(w.id, w.i, w.j, BO.go(w.id))", "loadTile(w.id, w.i, w.j, BO.go(w.id), !openingFar || near)"],
   ["workers = Array.from({ length: WK }, mkWorker), ", ""],
@@ -390,7 +392,7 @@ const patched = new Map([
   ['shared/fx3.mjs', patchFx3Rbt(patchLand(show(WEB + '/shared/fx3.mjs').toString('utf8')))],
   ['shared/tw2.mjs', patchTw2(show(WEB + '/shared/tw2.mjs').toString('utf8'))],
   ['buildings.worker.js', pageBuildingVertices(patchLandmarksBuildings(patchPlaces(show(WEB + '/buildings.worker.js').toString('utf8'), placesFacades)))],
-  ['main.js', "import { compactHeightAt } from \"../height-grid.mjs\";\n" + "import { tileWorkerPool } from '../opening-tile-workers.mjs';\nimport { createOpeningFarLoads } from '../opening-far-loads.mjs';\nimport { presidentialFacade } from '../presidential-facade.mjs';\nimport { liftPodiumGlass } from '../landmark-fix.mjs';\nimport { createModelLights } from '../model-lights.mjs';\nimport { modelHours } from '../../rail-3d/environment/model-hours.js';\nimport { shadeRainGround, shadeRainRail, shadeRainSky, weatherBudget } from '../follow-rain.mjs';\nimport { mayPatchNightMask, patchNightTexture } from '../night-tunnels.mjs';\nimport { tunnelDetail } from '../places.mjs';\nimport { surfaceRoads, withTunnelTrees } from '../tunnel-roads.mjs';\n" + patchPlaces(patchMain(show(WEB + '/main.js').toString('utf8')), placesMain)],
+  ['main.js', "import { compactHeightAt } from \"../height-grid.mjs\";\n" + "import { tileWorkerPool } from '../opening-tile-workers.mjs';\nimport { createOpeningFarLoads } from '../opening-far-loads.mjs';\nimport { presidentialFacade } from '../presidential-facade.mjs';\nimport { liftPodiumGlass } from '../landmark-fix.mjs';\nimport { createModelLights } from '../model-lights.mjs';\nimport { modelHours } from '../../rail-3d/environment/model-hours.js';\nimport { shadeRainGround, shadeRainRail, shadeRainSky, weatherBudget } from '../follow-rain.mjs';\nimport { mayPatchNightMask, patchNightTexture } from '../night-tunnels.mjs';\nimport { tunnelDetail } from '../places.mjs';\nimport { surfaceRoads, withTunnelTrees } from '../tunnel-roads.mjs';\nimport { patchRails } from '../rail-patch.mjs';\n" + patchPlaces(patchMain(show(WEB + '/main.js').toString('utf8')), placesMain)],
   ['tile.worker.js', "import { decodeMask } from '../mask-texture.mjs';\nimport { packHeightGrid } from '../height-grid.mjs';\n" + packSimpleBuildings(placeJob(patchStreetClear(patchLandmarksTile(removeNearHeight(patchRoads(show(WEB + '/tile.worker.js').toString('utf8')))))))],
 ]);
 if (existsSync(OUT)) rmSync(OUT, { recursive: true });

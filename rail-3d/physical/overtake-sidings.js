@@ -18,17 +18,31 @@ const MAX_SPAN = 4;
 const WRONG_WAY_MIN_USES = 20, WRONG_WAY_SHARE = 0.02;
 // 進路聯鎖候選可容許的逆向公尺數：資料裡渡線頭一段約 26.5 m，整段逆向的最短約 183 m。
 const WRONG_WAY_SHORT_M = 30;
+// 逐邊統計的逆向公尺數超過這個值才算站外整段逆行。岔區與站內股借用對向股的合理進路最長約 393 m，新竹—北新竹沿對向正線全程逆行約 1,385 m。
+const WRONG_WAY_LONG_M = 500;
 const normalize = x => String(x || '').replaceAll('臺', '台').replace(/\s*[（(].*?[）)]/g, '').replace(/(火車站|車站)$/, '').replace(/-環島$/, '').trim();
 const distanceM = (a, b) => Math.hypot((a[0] - b[0]) * Math.cos((a[1] + b[1]) / 2 * Math.PI / 180), a[1] - b[1]) * 111320;
 export function createOvertakeSidings(pack, dispatch, geometry) {
   // 只允許配線圖已逐段核對的站內待避，且限指定方向的進出站段。
   const registered = new Map((pack.extensions || []).flatMap(e => Object.entries(e.yieldWrongWay || {})));
+  // 只給在該站始發的車用的登記進路（verified-sidings.js sites 前站留空的那幾列）。
+  const originOnly = new Map((pack.extensions || []).flatMap(e => Object.entries(e.originOnly || {})));
+  // 沒有月台的停車位置（verified-sidings.js bareTracks／noPlatform）。
+  const noPlatform = new Set((pack.extensions || []).flatMap(e => e.noPlatform || []).map(String));
+  const bareStop = node => noPlatform.has(String(node));
+  // 派車表裡同一方向的通過車，有多少比例走這個停車位置；沒有通過車就回傳 null。
+  const passShare = (before, here, after, node) => {
+    const m = index().passes.get(before + '>' + here + '>' + after);
+    return m ? (m.get(node) || 0) / [...m.values()].reduce((a, b) => a + b, 0) : null;
+  };
+  // 派車表在這個站間、這個方向走過的路徑。
+  const pairPaths = (from, to) => [...index().byPair.get(from + '>' + to) || []];
   let idx = null;
   const add = (map, k, v) => (map.get(k) || map.set(k, new Set()).get(k)).add(v);
   const index = () => {
     if (idx) return idx;
-    const byFrom = new Map(), byPair = new Map(), atStation = new Map(), stopAt = new Set(), pairMax = new Map(), uses = new Map(), coord = new Map();
-    for (const [id, p] of Object.entries(pack.paths)) if (p.system === 'tra_sched' && !p.terminalOnly) (byFrom.get(p.from) || byFrom.set(p.from, []).get(p.from)).push(Number(id));
+    const byFrom = new Map(), endFrom = new Map(), byPair = new Map(), atStation = new Map(), stopAt = new Set(), pairMax = new Map(), uses = new Map(), edgeUses = new Map(), coord = new Map(), passes = new Map();
+    for (const [id, p] of Object.entries(pack.paths)) if (p.system === 'tra_sched') { const m = p.terminalOnly ? endFrom : byFrom; (m.get(p.from) || m.set(p.from, []).get(p.from)).push(Number(id)); }
     for (const [key, plan] of Object.entries(dispatch.plans)) {
       if (!key.startsWith('tra_sched:')) continue;
       let sig; try { sig = JSON.parse(plan.stopSignature); } catch { continue; }
@@ -39,12 +53,21 @@ export function createOvertakeSidings(pack, dispatch, geometry) {
         const k = [sig[i][0], sig[i + 1][0]].sort().join('|');
         pairMax.set(k, Math.max(pairMax.get(k) || 0, p.lengthM));
         add(atStation, sig[i][0], p.from); add(atStation, sig[i + 1][0], p.to);
-        for (const [wi, , n] of p.walk) { const u = uses.get(wi) || uses.set(wi, [0, 0]).get(wi); u[n > 0 ? 0 : 1]++; }
+        for (const [wi, start, n] of p.walk) {
+          const u = uses.get(wi) || uses.set(wi, [0, 0]).get(wi); u[n > 0 ? 0 : 1]++;
+          const e = edgeUses.get(wi) || edgeUses.set(wi, [0, 1].map(() => new Int32Array(pack.ways[wi].nodes.length))).get(wi), c = e[n > 0 ? 0 : 1];
+          for (let k = 0; k < Math.abs(n); k++) c[n > 0 ? start + k : start - k]++;
+        }
       });
       sig.forEach((s, i) => {
-        if (i && i < sig.length - 1 && !(s[2] > s[1])) return;
         const node = i < plan.pathIds.length ? pack.paths[plan.pathIds[i]]?.from : pack.paths[plan.pathIds[i - 1]]?.to;
-        if (node != null) stopAt.add(s[0] + '@' + node);
+        if (node == null) return;
+        if (i && i < sig.length - 1 && !(s[2] > s[1])) {
+          const k = sig[i - 1][0] + '>' + s[0] + '>' + sig[i + 1][0], m = passes.get(k) || passes.set(k, new Map()).get(k);
+          m.set(node, (m.get(node) || 0) + 1);
+          return;
+        }
+        stopAt.add(s[0] + '@' + node);
       });
     }
     // 派車表沒派過車的待避側線路徑（scripts/extend_tra_overtake_sidings.mjs），與股道表的 maxPathM 同樣算進最長路徑。
@@ -55,7 +78,7 @@ export function createOvertakeSidings(pack, dispatch, geometry) {
     for (const s of pack.inferredStops || []) add(atStation, s.station, String(s.id));
     for (const w of pack.ways) if (w.system === 'tra_sched') w.nodes.forEach((n, i) => { if (pack.nodeTags?.[n]?.railway === 'stop') coord.set(String(n), w.coordinates[i]); });
     for (const list of byFrom.values()) list.sort((a, b) => a - b);
-    return idx = { byFrom, byPair, atStation, stopAt, pairMax, uses, coord };
+    return idx = { byFrom, endFrom, byPair, atStation, stopAt, pairMax, uses, edgeUses, coord, passes };
   };
   // node 屬不屬於 name 這一站（at＝班表站點 [lon,lat]）。
   const member = (node, name, at) => {
@@ -87,21 +110,46 @@ export function createOvertakeSidings(pack, dispatch, geometry) {
     const total = u[0] + u[1];
     return total >= WRONG_WAY_MIN_USES && u[n > 0 ? 0 : 1] / total <= WRONG_WAY_SHARE;
   });
-  // 逆向走的總公尺數（與 wrongWay 同一條方向判準、不含個別站的例外）。進路聯鎖用：短於 WRONG_WAY_SHORT_M 的
-  // 只是渡線接到對向正線的頭一小段，放行後由逐邊時間占用擋對向車；整段沿對向正線跑的仍不採用。
-  const wrongWayM = id => {
-    const p = pack.paths[id]; if (!p) return 0;
-    const edges = geometry.unfold(id).edges; let k = 0, m = 0;
-    for (const [wi, , n] of p.walk) {
-      let len = 0; for (let j = 0; j < Math.abs(n); j++) { const e = edges[k++]; len += Math.abs(e.b - e.a); }
-      if (pack.ways[wi]?.tags?.service) continue;
-      const u = index().uses.get(wi); if (!u) continue;
-      const total = u[0] + u[1];
-      if (total >= WRONG_WAY_MIN_USES && u[n > 0 ? 0 : 1] / total <= WRONG_WAY_SHARE) m += len;
+  // 沿對向正線逆向走的邊（與 wrongWay 同一條方向判準、不含個別站的例外）與總公尺數。進路聯鎖用：短於 WRONG_WAY_SHORT_M 的
+  // 只是渡線接到對向正線的頭一小段，放行後由逐邊時間占用擋對向車；整段沿對向正線跑的只有已登記的待避進出段可用。
+  // 整條 way 的統計看不出「只有岔區那一小段是雙向」：同一條 way 常從站內一路畫到站外，有車橫越其中一小段，整條就算雙向
+  // （新竹往北的南下正線）。所以另外逐邊統計一次，連起來超過 WRONG_WAY_LONG_M 時以逐邊的結果為準。
+  const wrongRuns = new Map();
+  const wrongRun = id => {
+    if (wrongRuns.has(id)) return wrongRuns.get(id);
+    const p = pack.paths[id], whole = { edges: [], m: 0 }, fine = { edges: [], m: 0 };
+    const edges = p ? geometry.unfold(id).edges : []; let k = 0;
+    const against = (same, both) => both >= WRONG_WAY_MIN_USES && same / both <= WRONG_WAY_SHARE;
+    for (const [wi, start, n] of p?.walk || []) {
+      const part = edges.slice(k, k += Math.abs(n)), way = index().uses.get(wi), edge = index().edgeUses.get(wi), dir = n > 0 ? 0 : 1;
+      if (!way || pack.ways[wi]?.tags?.service) continue;
+      const all = against(way[dir], way[0] + way[1]);
+      part.forEach((e, i) => {
+        const at = n > 0 ? start + i : start - i, m = Math.abs(e.b - e.a);
+        if (all) { whole.edges.push(e); whole.m += m; }
+        if (all || against(edge[dir][at], edge[0][at] + edge[1][at])) { fine.edges.push(e); fine.m += m; }
+      });
     }
-    return m;
+    const run = fine.m > WRONG_WAY_LONG_M ? fine : whole;
+    wrongRuns.set(id, run);
+    return run;
   };
-  const nonElectric = id => (pack.paths[id]?.walk || []).map(([wi]) => wi).filter(wi => pack.ways[wi]?.tags?.electrified === 'no');
+  const wrongWayM = id => wrongRun(id).m;
+  // 這條路徑整段沿對向正線逆行的邊；只有渡線頭一小段的不算。
+  const contraflow = id => wrongRun(id).m > WRONG_WAY_SHORT_M ? wrongRun(id).edges : [];
+  // 這組進出路徑沿對向正線逆行的總公尺數。
+  const contraM = (...ids) => ids.reduce((sum, id) => sum + (id == null ? 0 : wrongWayM(id)), 0);
+  // 已登記的待避進出段（第 k 段）只准用在登記的那一站與那個方向。正在換第 w 站時，鄰站只有本來就排在這個
+  // 待避股的車可以用（那一站的停車位置不變，只換另一頭），不能趁機把鄰站也換進待避股。
+  const permitted = (leg, names, k, w, id, cur) => {
+    const into = leg.leg === 'in', s = into ? k + 1 : k, p = pack.paths[id], q = pack.paths[cur];
+    // 始發車沒有前站、終到車沒有後站，只比有的那一頭：進出段本身已逐段核對過配線，終到車進得去、始發車出得來。
+    const next = (i, name) => i < 0 || i >= names.length || names[i] === 'tra_sched:' + name;
+    return names[s] === 'tra_sched:' + leg.station && next(s - 1, leg.before) && next(s + 1, leg.after) &&
+      (s === w || !!q && (into ? p.to === q.to : p.from === q.from));
+  };
+  const unwired = new Map();
+  const nonElectric = id => unwired.get(id) || unwired.set(id, (pack.paths[id]?.walk || []).map(([wi]) => wi).filter(wi => pack.ways[wi]?.tags?.electrified === 'no')).get(id);
   // 車身壓到的邊資源：進站段最後 half 公尺、出站段最前 half 公尺。
   const tail = (id, half) => { if (id == null) return []; const u = geometry.unfold(id), d = u.path.d, L = u.path.length; return u.edges.filter((e, i) => d[i + 1] > L - half).map(e => e.resource); };
   const head = (id, half) => { if (id == null) return []; const u = geometry.unfold(id), d = u.path.d; return u.edges.filter((e, i) => d[i] < half).map(e => e.resource); };
@@ -165,7 +213,7 @@ export function createOvertakeSidings(pack, dispatch, geometry) {
     for (const id of candidates) {
       const p=pack.paths[id];
       if (first && id!==1344) continue;
-      if (p[end]===base[end] || p[fixed]!==base[fixed] || !stopPosition(p[end],names[terminal?k+1:k])) continue;
+      if (p[end]===base[end] || p[fixed]!==base[fixed] || !stopPosition(p[end],names[terminal?k+1:k]) || bareStop(p[end])) continue;
       if ((registered.has(String(id)) && south!==id) ||
           (id!==21927 && wrongWay(id,!terminal && names[0]==='tra_sched:二水' && names[1]==='tra_sched:田中',id===alt && isChanghua(id),taoyuan?id:tong??south)) ||
           nonElectric(id).some(wi=>!allowed.has(wi))) continue;
@@ -199,8 +247,8 @@ export function createOvertakeSidings(pack, dispatch, geometry) {
   const terminal=options=>endpoint(options,true);
   // ids：綁定站序之間的路徑；names：各站 stationKey；coords：各站班表座標 [lon,lat]；fixed[k]：第 k 站節點不得換
   // （正式停靠、別的待避站）；w：待避站；avoidNodes／avoidRes：待避期間同站其他列車在這一站進出路徑經過的節點與邊資源；
-  // half：待避車半列長（公尺）。回傳 {ids, changed:[站序], node} 或 null（原本就不衝突，或找不到可換的股道）。
-  function reroute({ jinlun = false, terminalPeer = false, dalinPlatform = false, ruifangDiesel = false, throughCenter = false, passLongStay = false, passGuishan = false, ids, names, coords = [], fixed, w, avoidNodes, avoidRes, half, maxSpan = MAX_SPAN, allowPath }) {
+  // half：待避車半列長（公尺）；boards(k)：第 k 站要不要上下客，要的不換到沒有月台的股。回傳 {ids, changed:[站序], node} 或 null（原本就不衝突，或找不到可換的股道）。
+  function reroute({ jinlun = false, terminalPeer = false, dalinPlatform = false, throughCenter = false, passLongStay = false, passGuishan = false, ids, names, coords = [], fixed, w, avoidNodes, avoidRes, half, maxSpan = MAX_SPAN, allowPath, boards }) {
     const N = names.length, nodeAt = k => (k < ids.length ? pack.paths[ids[k]]?.from : pack.paths[ids[k - 1]]?.to);
     const hits = list => list.some(r => avoidRes.has(r));
     if (!throughCenter && !avoidNodes.has(nodeAt(w)) && !hits(tail(ids[w - 1], half)) && !hits(head(ids[w], half))) return null;
@@ -213,8 +261,6 @@ export function createOvertakeSidings(pack, dispatch, geometry) {
       if ((id===21977 || id===21978) && (!allowPath || !dalinPlatform || half!==80 ||
           ids[w-1]!==4791 || ids[w]!==4795 || k!==(id===21977?w-1:w) ||
           names[w-1]!=='tra_sched:石龜' || names[w]!=='tra_sched:大林' || names[w+1]!=='tra_sched:民雄')) return false;
-      if (id===21976 && (!allowPath || !ruifangDiesel || k!==w-1 || ids[w-1]!==1677 || ids[w]!==1693 ||
-          names[w-1]!=='tra_sched:四腳亭' || names[w]!=='tra_sched:瑞芳' || names[w+1]!=='tra_sched:猴硐')) return false;
       if (id===21970 && (!allowPath || ids[w-1]!==1744 || ids[w]!==1126)) return false;
       if (id>=21951 && id<=21954 || id>=21961 && id<=21963) return false;
       // 中壢兩個渡線中間借用北上股，限有實體占用窗檢查的即時選路。
@@ -237,17 +283,13 @@ export function createOvertakeSidings(pack, dispatch, geometry) {
           isChanghua(id)) return !wrongWay(id,false,true);
       if (!leg) return !wrongWay(id);
       if (leg.station==='苑裡' && wrongWay(id,false,false,null,true)) return false;
-      return k === (leg.leg === 'in' ? w - 1 : w) && names[w] === 'tra_sched:' + leg.station
-        && names[w - 1] === 'tra_sched:' + leg.before && names[w + 1] === 'tra_sched:' + leg.after;
+      return permitted(leg, names, k, w, id, ids[k]);
     };
     // 1175179823 的兩個接頭是 179533237 的首尾短邊。後者整條標非電化，
     // 但新側線標有接觸網且只有這兩個出入口。依道岔與電聯車三車交會紀錄推定，
     // 僅這組進出路徑可沿短接頭進電化股，不開放中間非電化停點。
     // https://www.youtube.com/watch?v=kdFK--3Wpm0
     const connector=(k,id,wi)=>{
-      // 瑞芳第三月台的非電化進出段，只給確認為柴油車的配對。
-      if (ruifangDiesel && ((id===21976 && k===w-1 && ['nlsc-1221-ruifang-3','975957766'].includes(pack.ways[wi].id)) ||
-          (id===1698 && k===w && pack.ways[wi].id==='975957769'))) return true;
       if (names[w]!=='tra_sched:太麻里' || names[w-1]!=='tra_sched:知本' ||
           names[w+1]!=='tra_sched:金崙' || pack.ways[wi].id!=='179533237') return false;
       const incoming=k===w-1 && id===21946;
@@ -277,7 +319,6 @@ export function createOvertakeSidings(pack, dispatch, geometry) {
           for (const [last, st] of states) for (const id of options(k, st.node)) {
             if ((last===21918)!==(id===21919) || (last===21968)!==(id===21969)) continue;
             if ((last===21977)!==(id===21978)) continue;
-            if (last===21976 && id!==1698) continue;
             if (last===21970 && id!==20948) continue;
             if ((last===21966)!==(id===21967)) continue;
             if ((last===21958)!==(id===21959 || id===21960)) continue;
@@ -289,6 +330,7 @@ export function createOvertakeSidings(pack, dispatch, geometry) {
             if (allowPath && !allowPath(k, id)) continue;
             if (k === w && hits(head(id, half))) continue;
             const to = pack.paths[id].to;
+            if (to !== nodeAt(k + 1) && boards?.(k + 1) && bareStop(to)) continue;
             if (k + 1 === e0) { if (to !== nodeAt(e0) || (e0 < ids.length && !geometry.joinable(id, ids[e0]))) continue; }
             else if (k + 1 === w) { if (avoidNodes.has(to) || !stopPosition(to, names[w]) || hits(tail(id, half))) continue; }
             else if (fixed[k + 1] && to !== nodeAt(k + 1)) continue;
@@ -311,25 +353,28 @@ export function createOvertakeSidings(pack, dispatch, geometry) {
   // 第 w 站的同起訖進出路徑：前站出發節點與後站停車節點不變，只換本站停車節點（始發只換起點、終到只換終點）。
   // 每條路徑都走資料條件：派車表打包的台鐵路徑、終點屬本站且是停車位置、不超過該站對最長的派車路徑、
   // 不逆向走正線（已登記的待避進出段依登記的站序與方向）、不引入原本沒走的非電化股道、每個接點道岔不倒車。
-  // 不以站名或路徑編號特判。原進路排第一，其餘依長度差排序。回傳 [{ids,node}]。
+  // 不以站名或路徑編號特判。原進路排第一，其餘依長度差排序。回傳 [{ids,node,next}]（next＝下一站停車節點）。
   let byTo = null;
   function stationRoutes({ids, names, coords = [], w, debug}) {
-    const { byFrom, byPair, pairMax } = index();
+    const { byFrom, endFrom, byPair, pairMax } = index();
     const allowed = new Set(ids.flatMap(nonElectric));
+    const startsHere = id => originOnly.get(String(id)) === names[0].slice(names[0].indexOf(':') + 1);
     const pairOK = (id, k) => {
       const p = pack.paths[id];
       if (!p || p.system !== 'tra_sched' || id === ids[k]) return !!p;
       const why = r => { debug?.push([id, r]); return false; };
       if (p.lengthM > (pairMax.get([names[k], names[k + 1]].sort().join('|')) ?? -Infinity) + 1e-3) return why('long');
       if (nonElectric(id).some(wi => !allowed.has(wi))) return why('diesel');
+      // 始發專用、終到專用的登記進路已逐段核對過配線，只給真的在本站始發／終到的車。
+      if (w === 0 && startsHere(id)) return true;
+      if (p.terminalOnly) return w === ids.length || why('terminal');
       const leg = registered.get(String(id));
-      if (leg) return (k === (leg.leg === 'in' ? w - 1 : w) && names[w] === 'tra_sched:' + leg.station &&
-        names[w - 1] === 'tra_sched:' + leg.before && names[w + 1] === 'tra_sched:' + leg.after) || why('registered');
+      if (leg) return permitted(leg, names, k, w, id, ids[k]) || why('registered');
       return wrongWayM(id) <= WRONG_WAY_SHORT_M || why('wrongWay');
     };
     const here = node => member(node, names[w], coords[w]) && stopPosition(node, names[w]);
-    const out = [{ ids, node: w < ids.length ? pack.paths[ids[w]]?.from : pack.paths[ids[w - 1]]?.to }];
-    const push = next => { if (next.some((id, k) => id !== ids[k])) out.push({ ids: next, node: w < ids.length ? pack.paths[next[w]].from : pack.paths[next[w - 1]].to }); };
+    const out = [{ ids, node: w < ids.length ? pack.paths[ids[w]]?.from : pack.paths[ids[w - 1]]?.to, next: pack.paths[ids[w]]?.to }];
+    const push = next => { if (next.some((id, k) => id !== ids[k])) out.push({ ids: next, node: w < ids.length ? pack.paths[next[w]].from : pack.paths[next[w - 1]].to, next: pack.paths[next[w]]?.to }); };
     if (w > 0 && w < ids.length) {
       const before = pack.paths[ids[w - 1]], after = pack.paths[ids[w]];
       if (!before || !after) return out;
@@ -355,7 +400,7 @@ export function createOvertakeSidings(pack, dispatch, geometry) {
     } else if (w === ids.length && w > 0) {
       const before = pack.paths[ids[w - 1]];
       if (!before) return out;
-      const list = new Set(byFrom.get(before.from) || []);
+      const list = new Set([...byFrom.get(before.from) || [], ...endFrom.get(before.from) || []]);
       for (const id of byPair.get(names[w - 1] + '>' + names[w]) || []) if (pack.paths[id]?.from === before.from) list.add(id);
       for (const id of list) {
         if (pack.paths[id].to === before.to || !here(pack.paths[id].to) || !pairOK(id, w - 1) ||
@@ -367,7 +412,7 @@ export function createOvertakeSidings(pack, dispatch, geometry) {
       if (!after) return out;
       if (!byTo) { byTo = new Map(); for (const [id, p] of Object.entries(pack.paths)) if (p.system === 'tra_sched' && !p.terminalOnly) (byTo.get(p.to) || byTo.set(p.to, []).get(p.to)).push(Number(id)); }
       for (const id of byTo.get(after.to) || []) {
-        if (pack.paths[id].from === after.from || !here(pack.paths[id].from) || !pairOK(id, 0) ||
+        if (pack.paths[id].from === after.from || !(startsHere(id) || here(pack.paths[id].from)) || !pairOK(id, 0) ||
             (ids.length > 1 && !geometry.joinable(id, ids[1]))) continue;
         const next = ids.slice(); next[0] = id; push(next);
       }
@@ -377,9 +422,9 @@ export function createOvertakeSidings(pack, dispatch, geometry) {
   }
   // body：停在進站段 inId 終點、之後走出站段 outId 的列車，車身壓到的邊資源（scripts/build_tra_overtake_tracks.mjs 共用）。
   const shulinTerminal=pack.paths[21971]?.terminalOnly===true;
-  const ruifangDiesel=pack.paths[21976]?.to==='3195078997' && pack.paths[1698]?.from==='3195078997' &&
+  const ruifangThird=pack.paths[21976]?.to==='3195078997' && pack.paths[1698]?.from==='3195078997' &&
     pack.paths[21976].walk.some(([wi])=>pack.ways[wi]?.id==='nlsc-1221-ruifang-3');
   const dalin=pack.paths[21977]?.to==='estimated:tra_sched:大林:518370765:3' &&
     pack.paths[21978]?.from===pack.paths[21977].to;
-  return { origin, terminal, reroute, stationRoutes, shulinTerminal, ruifangDiesel, dalin, body: (inId, outId, half) => [...tail(inId, half), ...head(outId, half)] };
+  return { origin, terminal, reroute, stationRoutes, bareStop, passShare, pairPaths, contraflow, contraM, shulinTerminal, ruifangThird, dalin, body: (inId, outId, half) => [...tail(inId, half), ...head(outId, half)] };
 }

@@ -1,6 +1,9 @@
 // BASE=http://127.0.0.1:5179 node scripts/verify_sleigh_ride.mjs [--engine=webkit] [--phone]
 // 聖誕老人視角：真的按「聖誕老人視角」，量送到喇叭前的訊號，並讀麋鹿與雪花當下的位置。
 //   畫面      跑的時候腿在換步、身體在起伏，暫停就停住；露天有雪花而且在飄
+//   不抖      雪橇跟鏡頭擺在同一格；座位上、車外都量前後兩格的距離差
+//   車外      按「車外」看得到聖誕老人與整台雪橇，按「雪橇上」回到座位
+//   終點      走完全程停在站上，雪照樣飄、腳停住
 //   鈴聲      跑的時候有、暫停就靜；車包自己合成的馬達與車門聲不出喇叭
 //   聖誕歌    按下就開始放；暫停、換一首照常；回地圖後原本在放的接著放、原本沒放的不出聲、關掉音樂的人不會被打開
 import { chromium, webkit } from 'playwright';
@@ -53,6 +56,18 @@ try {
   check(go.open > .9 ? '露天有雪花在飄' : '隧道裡沒有雪', go.open > .9 ? go.snow && go.drift > .3 : go.open > .05 || !go.snow, `${go.drift} m`);
   await page.evaluate(() => RideTransport.play(false)); await sleep(1800); const halt = await look(); check('暫停就停住', halt.feet < .01 && halt.drift < .01); const still = await level(); check('暫停行駛就靜', still < loud / 20, still);
   await page.evaluate(() => RideTransport.play(true)); await sleep(1500); const again = await level(); check('繼續行駛又響', again > .003, again);
+  const steady = () => page.evaluate(async () => {   // 每次畫完量鏡頭到雪橇的距離，回傳相鄰兩格的最大差（公尺）
+    const w = RideTransport.snapshot().frame.contentWindow, v = w.sleighRideView, was = v.render, d = [];
+    v.render = function (r, draw, scene, cam) { return was.call(v, r, function (sc, c) { if (c === w.lean90.camera) { const g = scene.getObjectByName('sleighTeam').position; d.push(Math.hypot(c.position.x - g.x, c.position.z - g.z)); } return draw.call(this, sc, c); }, scene, cam); };
+    await new Promise(ok => setTimeout(ok, 2000)); v.render = was; return { n: d.length, step: +Math.max(...d.slice(1).map((x, i) => Math.abs(x - d[i]))).toFixed(4) };
+  });
+  const seat = await steady(); check('坐在雪橇上不抖', seat.n > 5 && seat.step < .02, `${seat.n} 格、相鄰最多差 ${seat.step} m`);
+  // 放著不動控制列會淡出，按之前先動一下叫回來
+  const ride = page.frameLocator('#en1Ride iframe').last(), press = async (k, on) => { const b = ride.locator(`#views19 button[data-v=${k}]`); if (!await b.isVisible() || await b.evaluate(n => getComputedStyle(n.closest('#views19')).opacity < 1 || document.body.classList.contains('clear'))) { await (phone ? page.touchscreen.tap(195, 500) : page.mouse.move(640 + Math.random() * 40, 420)); await sleep(700); } await (phone ? b.tap() : b.click()); await page.waitForFunction(on => !!RideTransport.snapshot().frame.contentWindow.RideOutside?.on === on, on, { timeout: 15000 }); await sleep(1800); };
+  const cast = () => page.evaluate(() => { const g = RideTransport.snapshot().frame.contentWindow.lean90.scene.getObjectByName('sleighTeam'), shown = n => { let o = g.getObjectByName(n); if (!o) return false; for (; o && o !== g; o = o.parent) if (!o.visible) return false; return true; }; return { santa: shown('santa'), stern: shown('stern'), arm: shown('arm') }; });
+  await press('outside', true); let who = await cast(); check('車外看得到聖誕老人與整台雪橇', who.santa && who.stern && !who.arm);
+  const far = await steady(); check('車外不抖', far.n > 5 && far.step < .02, `${far.n} 格、相鄰最多差 ${far.step} m`);
+  await press('front', false); who = await cast(); check('回到雪橇上', !who.santa && !who.stern && who.arm);
   await page.evaluate(() => document.getElementById('musicNextBtn').click()); await sleep(1500); m = await music(); check('換一首還是聖誕歌', m.playing && m.src === 'Christmas/Deck the Halls.mp3', m.name);
   await page.evaluate(() => document.getElementById('musicBtn').click()); await sleep(1300); const p = await music(); check('按暫停會停', !p.playing);
   await page.evaluate(() => document.getElementById('musicBtn').click()); await sleep(1300); m = await music(); check('再按接著同一首', m.playing && m.src === p.src && m.at >= p.at, `${m.name} ${m.at.toFixed(1)} 秒`);
@@ -67,7 +82,14 @@ try {
   await page.evaluate(() => { state.music.enabled = false; }); await board(); m = await music(); check('關掉音樂的人不會被打開', !m.playing && !m.on); const bell = await level(); check('關掉音樂仍有鈴聲', bell > .003, bell);
   await page.evaluate(() => document.getElementById('musicBtn').click()); await sleep(1200); m = await music(); check('途中打開是聖誕歌', m.playing && m.src.startsWith('Christmas/'), m.name);
   await back();
-  // 五、一般列車不受影響
+  // 五、終點：停在站上雪照樣飄，車外也一樣
+  await page.evaluate(() => { const tr = state.xmasSleigh.recs.findLast(r => r._sleighTrip.arr < 86000), t = tr._sleighTrip; setPlaying(true); setSimSec(t.arr - 12); setFollow(tr, false, false, { keepNow: true }); });
+  { const b = page.locator('#sleighRide:visible, [data-sleigh-card] button[aria-label="聖誕老人視角"]:visible').first(); await b.waitFor({ timeout: 15000 }); await (phone ? b.tap() : b.click()); }
+  await page.waitForFunction(() => { const c = RideTransport.snapshot()?.frame?.contentWindow?.core90; return c && !c.playing && c.trip && c.t > c.trip.duration - 1; }, null, { timeout: 60000 }); await sleep(1500);
+  const end = await look(); check('停在終點雪照樣飄、腳停住', end.feet < .01 && (end.open > .9 ? end.drift > .3 : true), `${end.drift} m`);
+  if (end.open > .9) { await press('outside', true); const out = await look(); check('停在終點從車外看也在飄', out.drift > .3 && (await cast()).santa, `${out.drift} m`); }
+  await back();
+  // 六、一般列車不受影響
   await page.evaluate(() => { const tr = state.trains.find(t => t.sys === 'tra_sched' && !t.loop && t.stops[0].depSec < state.simSec - 600 && t.stops.at(-1).arrSec > state.simSec + 1800 && S21Rail.map(t)); setFollow(tr, false, false, { keepNow: true }); return RideTransport.enter(); });
   await sleep(1500); m = await music(); check('一般列車不換歌、照放車聲', !m.src.startsWith('Christmas/') && await page.evaluate(() => { const f = RideTransport.snapshot().frame; return !f.__pack && !f.contentWindow.sleighRide; }), m.name);
 } catch (e) { check('流程', false, String(e).slice(0, 300)); }

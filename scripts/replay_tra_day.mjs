@@ -90,18 +90,29 @@ export async function replayDay(page,setup,date,input,output,station) {
       observedArrivals:0,observedDepartures:0,nominalDwellSeconds:0,atReportBoundary:0,
       inputRows:0,excluded:[],errors:[],
       previewSeconds:0,previewOutside:0,positionMismatch:0,inferMismatch:0,inferredSeconds:0,
-      inferred:{},plannedDwell:0,details:{previewOutside:[],positionMismatch:[],inferMismatch:[],clockMismatch:[]},behind:0,ahead:0,maxBehind:null,maxAhead:null,samples:[]} : null;
+      followSeconds:0,followMax:0,followMismatch:0,leadSeconds:0,leadMax:0,
+      inferred:{},plannedDwell:0,details:{previewOutside:[],positionMismatch:[],inferMismatch:[],clockMismatch:[],followMismatch:[]},behind:0,ahead:0,maxBehind:null,maxAhead:null,samples:[]} : null;
     const wanted=new Set(inspect);
     const note=(k,o)=>{ if (audit.details[k].length<20) audit.details[k].push(o); };
     let inferNow=new Map();
     function checkClock(tr,p,sec) {
       const no=String(tr.train), delay=liveDelaySec(tr), st=tr.stops;
-      const q=trainPosAt(tr,sec-delay);
+      const own=trainPosAt(tr,sec-delay), lag=blockHoldSec(tr), q=lag ? trainPosAt(tr,sec-delay-lag) : own;
+      const brief=x=>x?{i:x.stopIndex,dwell:!!x.dwell,ch:x.chainageM,route:x.route?.id}:null;
       audit.checks++;
+      // 已申報的落後（跟車、讓對向）不超過 60 秒、提前（讓對向先走完）不超過 30 秒，而且停在哪個正式停靠站要跟本班自己的時鐘相同。
+      if (lag) {
+        const at=x=>x?.dwell && st[x.stopIndex].stop!==false ? x.stopIndex : null;
+        if (lag>0) { audit.followSeconds++; audit.followMax=Math.max(audit.followMax,lag); }
+        else { audit.leadSeconds++; audit.leadMax=Math.max(audit.leadMax,-lag); }
+        if (!(lag>=-30 && lag<=60) || at(own)!==at(q)) {
+          audit.followMismatch++;
+          note('followMismatch',{no,sec,delay,lag,own:brief(own),screen:brief(q)});
+        }
+      }
       const same=!!p===!!q && (!q || (p.route?.id===q.route?.id && p.stopIndex===q.stopIndex &&
           p.dwell===q.dwell && Math.abs(p.chainageM-q.chainageM)<.001));
       if (!same) {
-        const brief=x=>x?{i:x.stopIndex,dwell:!!x.dwell,ch:x.chainageM,route:x.route?.id}:null;
         // 始發預覽：本班時鐘還沒到首站時刻，畫面把車放在首站月台。條件由這裡獨立算出。
         if (p && !q) {
           const r=window.railIslandPhysical?.record?.(tr), start=r?r.schedule[0].arrSec:st[0].arrSec;
@@ -123,10 +134,10 @@ export async function replayDay(page,setup,date,input,output,station) {
       }
       if (!p) return;
       audit.positions++;
-      if (blockHoldSec(tr)!==0 || blockRunDelay(tr)!==delay) audit.trackHolds++;
+      if (lag && !traLiveFollowOn() || blockRunDelay(tr)!==delay) audit.trackHolds++;
       // 逐秒從名冊獨立反查停站區間，包含有些實體路徑中途才投影的辦客站。
       // 進站秒和表定離站秒都還在月台，下一秒才在站外。時間更正可能跳過邊界。
-      const stop=st[p.stopIndex], t=schedWrapT(st,sec-delay,0);
+      const stop=st[p.stopIndex], t=schedWrapT(st,sec-delay-lag,0);
       if (!(Math.abs(p.rawTime-t)<.001) || p.estimatedHoldSec>0) {
         audit.physicalMismatch++;
         if (audit.errors.length<5) audit.errors.push({no,sec,t,raw:p.rawTime,hold:p.estimatedHoldSec});
@@ -157,8 +168,8 @@ export async function replayDay(page,setup,date,input,output,station) {
         if (reportedPlatform(tr)!=null) audit.platformPins++;
         else if (diff!==0) {
           const e=inferNow.get(no);
-          // 已申報的推定留站：超出 TDX 誤點的秒數必須等於申報值（log[6]，無條件捨入）。
-          if (e && e[2]===tr._rday && e[6]>0 && Math.abs(diff-e[6])<=1) {
+          // 已申報的推定留站：超出 TDX 誤點的秒數必須等於申報值（log[6]，四捨五入到整秒）；申報 0 的只能差半秒以內。
+          if (e && e[2]===tr._rday && Math.abs(diff-e[6])<=(e[6]>0?1:.5)) {
             audit.inferredSeconds++;
             audit.inferred[e[4]]=(audit.inferred[e[4]]||0)+1;
           } else if (e && e[2]===tr._rday) {
@@ -311,7 +322,7 @@ export async function replayDay(page,setup,date,input,output,station) {
           }
           if (!p) continue;
           const hold=blockHoldSec(t),owner=railIslandPhysical.protectTracks.active?.get(blockKeyOf(t));
-          if (!p.physical || !Number.isFinite(hold) || hold<0) throw Error('股道或等待異常 '+s+' '+t.train);
+          if (!p.physical || !Number.isFinite(hold) || hold<-30) throw Error('股道或等待異常 '+s+' '+t.train);
           if (hold>120 || owner || protection[t.train]?.open) {
             const z=protection[t.train]??={active:0,over:0,peak:0,maxRun:0,last:-2,run:0};
             if (owner) {
@@ -432,8 +443,8 @@ export async function replayDay(page,setup,date,input,output,station) {
   if (clockAudit && (report.audit?.positions!==report.positions ||
       report.audit?.checks!==report.seconds*setup.traTotal || report.audit?.trackHolds ||
       report.audit?.physicalMismatch || report.audit?.unexpectedStops || report.audit?.clockMismatch || report.audit?.unreportedDwell ||
-      report.audit?.previewOutside || report.audit?.positionMismatch || report.audit?.inferMismatch))
-    throw Error('時鐘檢查未通過，請核對當輪誤點、檢查筆數、額外保護、非辦客站停留、始發預覽與推定申報');
+      report.audit?.previewOutside || report.audit?.positionMismatch || report.audit?.inferMismatch || report.audit?.followMismatch))
+    throw Error('時鐘檢查未通過，請核對當輪誤點、檢查筆數、額外保護、非辦客站停留、始發預覽、推定申報與跟車申報');
   if (hourly) {
     if (report.seconds!==(minute?86400:4320) || report.polls!==(minute?1440:72) || !seen.size) throw Error('開頁取樣不足');
     return;

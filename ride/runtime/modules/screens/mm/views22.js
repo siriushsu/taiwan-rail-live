@@ -108,10 +108,10 @@ body.clear #views19{opacity:0;pointer-events:none;visibility:hidden}
   box.className = "bar";
   box.setAttribute("role", "group");
   const labels = {
-    "zh-TW": { group: "視角", pano: "駕駛室", window: "前窗", front: "車頭", salon: "車內", rear: "車尾", outside: "車外" },
-    en: { group: "View", pano: "Cab", window: "Window", front: "Front", salon: "Inside", rear: "Rear", outside: "Outside" },
-    ja: { group: "視点", pano: "運転室", window: "前窓", front: "先頭", salon: "車内", rear: "最後尾", outside: "車外" },
-    ko: { group: "시점", pano: "운전실", window: "앞창", front: "선두", salon: "객실", rear: "후미", outside: "차 밖" }
+    "zh-TW": { group: "視角", pano: "駕駛室", window: "前窗", front: "車頭", salon: "車內", rear: "車尾", outside: "車外", sleigh: "雪橇上" },
+    en: { group: "View", pano: "Cab", window: "Window", front: "Front", salon: "Inside", rear: "Rear", outside: "Outside", sleigh: "Sleigh" },
+    ja: { group: "視点", pano: "運転室", window: "前窓", front: "先頭", salon: "車内", rear: "最後尾", outside: "車外", sleigh: "そり" },
+    ko: { group: "시점", pano: "운전실", window: "앞창", front: "선두", salon: "객실", rear: "후미", outside: "차 밖", sleigh: "썰매" }
   };
   const page = window.frameElement?.ownerDocument.documentElement || document.documentElement;
   const buttons = ["pano", "front", "salon", "rear", "outside"].map(k => {
@@ -135,7 +135,7 @@ body.clear #views19{opacity:0;pointer-events:none;visibility:hidden}
     }
     for (const b of buttons) {
       const k = b.dataset.v, on = k === c;
-      const label = k === "pano" && driverless() ? text.window : text[k];
+      const label = k === "pano" && driverless() ? text.window : k === "front" && window.sleighRide ? text.sleigh : text[k];
       if (b.textContent !== label) b.textContent = label;
       if (k === "rear") b.hidden = !hasRear();
       if (k === "outside") b.hidden = !window.RideOutside?.usable();

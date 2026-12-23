@@ -3,7 +3,8 @@
 import {plane, pointAt, smooth, createRuler, laneOn} from '../trip/track.mjs';
 import {createGrid, createTraffic, sample, spread, STEP, AHEAD, SHIFT, HORIZON} from './lanes.mjs';
 export const BEFORE = 1240, BACK = 900, LOOK = 8000;
-const TICK = 5, REPLAN = 10, LEAP = 25, GAP = 30;
+// JITTER：地圖每送一包資料，車窗的時鐘會跟著校正，可能往回退零點幾秒。退這麼一點不是跳時間。BUDGE：班表秒跳了一段時，位置差這麼多公尺以內算沒動
+const TICK = 5, REPLAN = 10, LEAP = 25, BUDGE = 3, GAP = 30, READY = 3500, JITTER = 2;
 
 const ready = new WeakMap();
 // 一班車的股道與行駛曲線，同一份資料只換算一次。
@@ -50,38 +51,52 @@ export function createConvoy(here, last) {
   }
   // hold＝班表鐘停住（待避中等前車），之後的位置先當作不動
   const later = (c, u) => c.sec + (c.hold && u > 0 ? 0 : u);
+  // 調過時差的車畫在班表第幾秒。提早到終點站的停在那裡，等地圖上那班也到了才一起收掉
+  const drawn = (c, shift) => Math.min(later(c, shift), Math.max(c.sec, c.run.t.at(-1)));
   const course = (c, now, a, b) => { const out = []; for (let u = a; u <= b; u += TICK) { const e = ends(c.run, later(c, u)); if (e) out.push([now + u, e[0], e[1]]); } return out; };
   const spot = (run, sec) => { const P = prepare(run); return pointAt(P.plane, P.curve.at(sec).x); };
-  // 跟上一刻接不起來＝在地圖上瞬移（官方誤點更新）
-  function follow(key, c, now) {
+  // 地圖停在站裡等，車窗裡那班已經提早開走了
+  const early = (c, shift) => shift > 0 && prepare(c.run).curve.at(c.sec + shift).x - prepare(c.run).curve.at(c.sec).x > BUDGE;
+  // 跟上一刻接不起來＝在地圖上瞬移（官方誤點更新）。剛起步就被拉回月台的只差幾公尺，也算。停在站裡時更新的，位置沒變、開車時刻變了：馬上重排
+  function follow(key, c, now, own) {
     const s = state.get(key), e = ends(c.run, c.sec); let rev = s?.rev ?? 0, leap = false;
-    if (s) { const a = spot(c.run, c.sec), b = spot(s.run, later(s, now - s.now)); if (now < s.now || now - s.now > GAP || Math.hypot(a[0] - b[0], a[1] - b[1]) > LEAP) { rev++; leap = true; } }
+    if (s) {
+      const u = now - s.now, wait = c.hold || s.hold, d = c.sec - s.sec - u, jump = Math.abs(d) > JITTER && !(wait && d < 0 && d >= -u), a = spot(c.run, c.sec), b = spot(s.run, later(s, u));
+      if (u < -JITTER || u > GAP || Math.hypot(a[0] - b[0], a[1] - b[1]) > (jump && !own ? BUDGE : LEAP)) { rev++; leap = true; } else if (jump || wait) { if (jump) sign = null; traffic.slip(key, d, wait, wait && early(c, traffic.shiftAt(key, now))); }
+    }
     state.set(key, {run: c.run, sec: c.sec, hold: c.hold, now, rev}); return {e, rev, leap};
   }
   // now 為地圖時刻；own、cars 的 sec 為該車此刻的班表秒
   function step(now, own, cars) {
-    const me = follow(own.run.no, own, now), near = [], out = {me: me.e, leap: me.leap, bodies: []}; if (!me.e) return out;
+    const me = follow(own.run.no, own, now, true), near = [], out = {me: me.e, leap: me.leap, bodies: [], keep: new Map()}; if (!me.e) return out;
     const head = me.e[0], len = own.run.len; let s = me.rev + '|' + ids.get(own.run) + (own.hold ? 'h' : '');
-    for (const c of cars) {
-      const f = follow(c.run.no, c, now); if (!f.e) continue;
-      const lo = Math.min(f.e[0], f.e[1]) - head, hi = Math.max(f.e[0], f.e[1]) - head; if (hi < -len - 2500 || lo > AHEAD + 5500) continue;
-      near.push({...c, ...f, key: c.run.no}); s += '|' + ids.get(c.run) + ',' + f.rev + (c.hold ? 'h' : '');
+    // 要有車身的車：在地圖上或在車窗裡，有一個位置離本車 READY 公尺以內。只看地圖的話，停著等本車的會等到一半不見
+    const keep = (run, a, b) => { const d = Math.max(0, a - head, head - len - b), v = out.keep.get(run.no); if (d < READY && !(v?.d <= d)) out.keep.set(run.no, {run, d}); };
+    // 停著等本車的鄰車，在地圖上可能早就開遠了：行車資料換新或不再送來，都照停下來那時候的走，等到會過車為止
+    const {held} = traffic, late = c => { const h = held.get(c.run.no)?.stop, s = h && state.get(c.run.no); return s && c.run.t[0] > h.sec - 60 ? {...c, run: s.run} : c; }, list = cars.map(late), sent = new Set(cars.map(c => c.run.no));
+    // 晚到的也一樣：地圖上已經到終點站收掉了，車窗裡讓它開完
+    for (const [no, h] of held) if (!sent.has(no) && (h.stop || h.shown && traffic.shiftAt(no, now) < 0)) { const s = state.get(no); if (s && now >= s.now - JITTER && now - s.now <= GAP) list.push({run: s.run, sec: s.sec + now - s.now, hold: false}); }
+    for (const c of list) {
+      const f = follow(c.run.no, c, now), h = held.get(c.run.no), wait = h?.stop, e = wait ? f.e : h && !h.away && ends(c.run, drawn(c, traffic.shiftAt(c.run.no, now))) || f.e; if (!e && !wait) continue; if (f.e) keep(c.run, Math.min(...f.e), Math.max(...f.e));
+      // 車窗裡還在附近的車，地圖上開遠了也不能收掉
+      if (!wait) { const p = f.e || e; if (Math.max(...p, ...e) - head < -len - 2500 || Math.min(...p, ...e) - head > AHEAD + 5500) continue; }
+      const hold = c.hold && (!!wait || !early(c, traffic.shiftAt(c.run.no, now))); near.push({...c, ...f, hold, key: c.run.no}); s += '|' + ids.get(c.run) + ',' + f.rev + (hold ? 'h' : '');
     }
     if (!near.length) traffic.run = me.rev; // 一直看著、旁邊沒有車：之後才出現的車不能冒在眼前
-    if (near.length && (s !== sign || now - planned >= REPLAN || now < planned)) {
+    if (near.length && (s !== sign || now - planned >= REPLAN || now < planned - JITTER)) {
       planned = now; sign = s;
       const points = course(own, now, 0, HORIZON + SHIFT);
-      if (points.length > 1) traffic.plan(now, {len, over: own.run.over, rev: me.rev, points, lane: lane(own.run).at, behind: len + BACK}, near.map(c => ({key: c.key, rev: c.rev, points: course(c, now, -SHIFT, HORIZON + SHIFT), gone: c.hold ? Infinity : now + c.run.t.at(-1) + 1 - c.sec, lane: lane(c.run).at})).filter(c => c.points.length > 1));
+      if (points.length > 1) traffic.plan(now, {len, over: own.run.over, rev: me.rev, sec: own.sec, points, lane: lane(own.run).at, behind: len + BACK}, near.map(c => ({key: c.key, rev: c.rev, sec: c.sec, points: course(c, now, -Math.max(SHIFT, Math.ceil(60 + (held.get(c.key)?.stop ? c.sec - held.get(c.key).stop.sec : -traffic.shiftAt(c.key, now)))), HORIZON + SHIFT), gone: c.hold ? Infinity : now + c.run.t.at(-1) + 1 - c.sec, lane: lane(c.run).at})).filter(c => c.points.length > 1));
       for (const [k, v] of state) if (now - v.now > GAP) state.delete(k);
     }
     for (const c of near) {
       const h = traffic.held.get(c.key), z = h?.z; if (!z) continue;
-      const shift = traffic.shiftAt(c.key, now), at = later(c, shift), e = shift ? ends(c.run, at) : c.e; if (!e) continue;
-      const way = Math.sign(e[0] - e[1]), move = traffic.moveOf(c.key) * way, front = e[0] + move, rear = e[1] + move, a = Math.min(front, rear), b = Math.max(front, rear);
+      const stop = traffic.stopAt(c.key, now, c.sec), shift = stop ? stop.sec - c.sec : traffic.shiftAt(c.key, now), at = stop ? stop.sec : drawn(c, shift), e = shift ? ends(c.run, at) : c.e; if (!e) continue;
+      const way = Math.sign(e[0] - e[1]), move = traffic.moveOf(c.key) * way, front = e[0] + move, rear = e[1] + move, a = Math.min(front, rear), b = Math.max(front, rear); keep(c.run, a, b);
       if (b < head - len - BACK || a > head + AHEAD || a > end) continue;
       const cell = r => z.path[Math.round(r / STEP) - z.ka], real = i => { const p = z.path[i - z.ka]; return !!p && !p.away; }, mix = (r, f) => { const k = r / STEP, i = Math.floor(k), u = z.path[i - z.ka], v = z.path[i + 1 - z.ka]; return u && v ? f(u) + (f(v) - f(u)) * (k - i) : u || v ? f(u || v) : null; };
       const lat = r => { const d = mix(r, p => p.lat); if (d == null || !(r > seam && seam < end && r <= end)) return d; const u = axis(r), v = here.section(r); return (u.E + u.cs * d - v.E) * v.cs + (u.N + u.sn * d - v.N) * v.sn; };
-      out.bodies.push({key: c.key, run: c.run, rev: c.rev, leap: c.leap, front, rear, a, b, way, shift, move, from: c.e, cost: h.cost, v: c.hold && shift >= 0 ? 0 : prepare(c.run).curve.at(at).v,
+      out.bodies.push({key: c.key, run: c.run, rev: c.rev, leap: c.leap, front, rear, a, b, way, shift, move, from: c.e || e, wait: !!stop && !stop.map && !stop.pace, cost: h.cost, v: c.hold && shift >= 0 ? 0 : prepare(c.run).curve.at(at).v * (stop ? stop.pace : 1),
         lat, dy: r => mix(r, p => p.dy), map: r => !!cell(r)?.map, rock: r => !!cell(r)?.rock, inside: r => { const k = r / STEP, i = Math.floor(k); return r <= end && real(i) && (k === i || real(i + 1)); }});
     }
     return out;

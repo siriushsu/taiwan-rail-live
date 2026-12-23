@@ -101,6 +101,9 @@
       };
       const pass = new Set(omit.filter(i => first <= i && i < last - 1));
       const book = window.rideVoice50.rides[line];
+      // 離站時念下一個停靠站，從通過站開出不念。
+      const next = i => book.announce.find(item => item.leg >= i && !pass.has(item.leg));
+      book.depart = Object.fromEntries(selected.stations.slice(0, -1).map((_, i) => [i, pass.has(i - 1) ? null : next(i)]));
       book.announce = book.announce.filter(item => !pass.has(item.leg));
     }
     const forest = line.startsWith('afr-');

@@ -276,7 +276,10 @@ const widths = [360, 375, 414, 768];
 // 12/23：列車視角起霧時遠山與樹不再一片白 ridefog1223。
 // 12/23：地景地圖重疊外牆的窗戶閃爍 wallflicker1223。
 // 12/23：電腦首頁開場影片重錄成十四段 openfilms1223。
-const expectedHistoryCount = 796;
+// 12/23：聖誕老人視角的車外、不再抖動、終點續飄雪 sleighoutside1223。
+// 12/23：台鐵補上漏畫的渡線與側線、四段改到新軌道位置 tratracks1223。
+// 12/24：沿線小故事 stories1224、自錄車聲 trasound1224、離站播下一站 ridenextstop1224、單線會車 ridemeet1224。
+const expectedHistoryCount = 802;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

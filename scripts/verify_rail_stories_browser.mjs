@@ -45,6 +45,8 @@ const results = [];
 const ok = (name, pass, detail) => { results.push({ name, pass: !!pass, detail }); console.log(`${pass ? '✓' : '✗'} ${name}${detail != null ? '  ' + (typeof detail === 'string' ? detail : JSON.stringify(detail)) : ''}`); };
 const note = (name, detail) => { results.push({ name, pass: true, note: true, detail }); console.log(`· ${name}  ${typeof detail === 'string' ? detail : JSON.stringify(detail)}`); };
 
+const ASK = JSON.parse(readFileSync(path.join(ROOT, 'data/rail_story_ask.json'), 'utf8'));
+const STORY_ID = Object.fromEntries(JSON.parse(readFileSync(path.join(ROOT, 'data/rail_stories.json'), 'utf8')).map(s => [s.name, s.id]));
 const T2173 = 12 * 3600 + 31 * 60 + 50; // 2173 開過三義、進三義–泰安第一則（verify_rail_stories 量過 12:31:45 開始）
 
 async function boot(browser, { width, height, mobile, lang = 'zh-TW', storage = {}, url, podcastRoute }) {
@@ -84,7 +86,8 @@ async function overlaps(page, sel = '#storyCap') {
       if (ix > 2 && iy > 2) hits.push(q + (e.id ? '#' + e.id : '') + ` ${Math.round(ix)}×${Math.round(iy)}`);
     }
     const inView = c.left >= -1 && c.top >= -1 && c.right <= innerWidth + 1 && c.bottom <= innerHeight + 1;
-    const rb = document.querySelector('#randBtn'), rbr = rb && !rb.hidden ? rb.getBoundingClientRect() : null;
+    // 「隨機跟隨」上面在 12/1～1/6 還疊著「找聖誕老人」：量兩顆裡比較高的那一顆
+    const rbr = ['#randBtn', '#santaBtn'].map(q => document.querySelector(q)).filter(e => e && !e.hidden).map(e => e.getBoundingClientRect()).filter(r => r.height).sort((a, b) => a.top - b.top)[0] || null;
     const badge = document.querySelector('#statBadge'), br = badge ? badge.getBoundingClientRect() : null;
     const ctl = document.querySelector('.controls'), cr = ctl ? ctl.getBoundingClientRect() : null;
     const fp = document.querySelector('#followPanel'), fr = fp && !fp.hidden ? fp.getBoundingClientRect() : null;
@@ -116,7 +119,7 @@ async function desktop(browser, E) {
   await followAt(page, '2173', T2173);
   // 車次卡那一列
   const tc = await page.waitForFunction(() => { const e = document.getElementById('tcStories'); return e && !e.hidden && e.textContent; }, null, { timeout: 30000 }).then(h => h.jsonValue(), () => '');
-  ok(`${E} 電腦 車次卡「沿途故事」列`, /沿途故事\s*71 則/.test(tc), tc);
+  ok(`${E} 電腦 車次卡「沿途故事」列`, /沿途故事\s*82 則/.test(tc), tc);
   // 第一次跟車＝試播一則、只出字、下面有邀請
   const got = await waitCap(page);
   const c1 = await capInfo(page);
@@ -143,14 +146,14 @@ async function desktop(browser, E) {
   await page.locator('#tcStories').click();
   const list = await page.evaluate(() => { const p = document.getElementById('storyPanel'); return { open: !p.hidden, title: p.querySelector('h3')?.textContent, n: p.querySelectorAll('.sp-li').length,
     now: p.querySelectorAll('.sp-li.now').length, past: p.querySelectorAll('.sp-li.past').length, cap: !document.getElementById('storyCap').hidden }; });
-  ok(`${E} 電腦 沿途清單 71 則、有「現在」、字幕先收起`, list.open && list.n === 71 && list.now >= 1 && !list.cap, list);
+  ok(`${E} 電腦 沿途清單 82 則、有「現在」、字幕先收起`, list.open && list.n === 82 && list.now >= 1 && !list.cap, list);
   await shot(page, `${E}-desktop-list`);
   await page.locator('#storyPanel .sp-seg button[data-seen="1"]').click();
   const seen = await page.evaluate(() => ({ n: document.querySelectorAll('#storyPanel .sp-li').length, want: window.RailStoriesUI._s.follow.seenCount }));
-  ok(`${E} 電腦 「車上看得到」篩選`, seen.n === seen.want && seen.n > 0 && seen.n < 71, seen);
+  ok(`${E} 電腦 「車上看得到」篩選`, seen.n === seen.want && seen.n > 0 && seen.n < 82, seen);
   await page.locator('#storyPanel .sp-li').first().click();
   const card = await page.evaluate(() => { const p = document.getElementById('storyPanel'); return { name: p.querySelector('.sp-name')?.textContent, text: (p.querySelector('.sp-text')?.textContent || '').length, src: p.querySelectorAll('.sp-src a').length, foot: p.querySelector('.sp-foot')?.textContent }; });
-  ok(`${E} 電腦 全文卡（名稱、全文、出處連結、回清單）`, card.name && card.text > 20 && card.src >= 1 && /沿途 71 則故事/.test(card.foot || ''), card);
+  ok(`${E} 電腦 全文卡（名稱、全文、出處連結、回清單）`, card.name && card.text > 20 && card.src >= 1 && /沿途 82 則故事/.test(card.foot || ''), card);
   await shot(page, `${E}-desktop-card`);
   await page.locator('#storyPanel .sp-foot').click();
   const back = await page.evaluate(() => document.querySelectorAll('#storyPanel .sp-li').length);
@@ -233,6 +236,8 @@ async function podcast(browser, E, width, failure) {
       await panel.locator('.sp-text').waitFor();
       assert.equal(await panel.locator('.sp-name').innerText(), '竹崎車站');
       assert.ok(await panel.locator('.sp-src a').count() > 0);
+      await panel.locator('.sp-ask').waitFor({ timeout: 6000 });
+      assert.equal(await panel.locator('.sp-text + .sp-ask p').innerText(), ASK[STORY_ID['竹崎車站']]); // 接在全文下面、延伸收聽與出處上面
     };
     await openCard();
     if (failure) {
@@ -302,8 +307,9 @@ async function podcastEnglish(browser, E) {
     await page.waitForTimeout(1500); // 中文介面這段時間內節目表早就到了
     const r = await page.evaluate(() => ({ name: document.querySelector('#storyPanel .sp-name')?.textContent || '', text: (document.querySelector('#storyPanel .sp-text')?.textContent || '').length,
       src: document.querySelectorAll('#storyPanel .sp-src a').length, podcast: document.querySelectorAll('#storyPanel .sp-podcast').length,
-      req: performance.getEntriesByType('resource').some(x => /podcast_links/.test(x.name)), podcasts: RailStoriesUI._s.podcasts }));
-    ok(E + ' 英文介面 竹崎故事卡照常開、出處還在，沒有延伸收聽、不載節目表', r.text > 0 && r.src > 0 && r.podcast === 0 && !r.req && r.podcasts === null && errors.length === 0, { ...r, errors: errors.slice(0, 3) });
+      ask: document.querySelectorAll('#storyPanel .sp-ask').length,
+      req: performance.getEntriesByType('resource').some(x => /podcast_links|rail_story_ask/.test(x.name)), podcasts: RailStoriesUI._s.podcasts }));
+    ok(E + ' 英文介面 竹崎故事卡照常開、出處還在，沒有延伸收聽與「聽完說說看」、兩份資料都不載', r.text > 0 && r.src > 0 && r.podcast === 0 && r.ask === 0 && !r.req && r.podcasts === null && errors.length === 0, { ...r, errors: errors.slice(0, 3) });
   } finally { await context.close(); }
 }
 
@@ -415,7 +421,7 @@ async function english(browser, E) {
     await page.locator('#tcStories').click();
     const list = await page.evaluate(() => { const p = document.getElementById('storyPanel'); return { open: !p.hidden, title: p.querySelector('h3')?.textContent || '', n: p.querySelectorAll('.sp-li').length, text: p.textContent }; });
     const han = lang === 'ja' ? [] : [...new Set(list.text.match(/[㐀-鿿]+/g) || [])].slice(0, 8);
-    ok(`${E} ${lang} 沿途清單 71 則、${lang === 'ja' ? '標題是日文' : '沒有中文'}`, list.open && list.n === 71 && inLang(list.title) && han.length === 0, { title: list.title, n: list.n, han });
+    ok(`${E} ${lang} 沿途清單 82 則、${lang === 'ja' ? '標題是日文' : '沒有中文'}`, list.open && list.n === 82 && inLang(list.title) && han.length === 0, { title: list.title, n: list.n, han });
     await shot(page, `${E}-${lang}-list`);
     await page.locator('#storyPanel .sp-li').first().click();
     const card = await page.evaluate(() => { const p = document.getElementById('storyPanel'); return { name: p.querySelector('.sp-name')?.textContent || '', text: p.querySelector('.sp-text')?.textContent || '', src: p.querySelectorAll('.sp-src a').length, foot: p.querySelector('.sp-foot')?.textContent || '' }; });
@@ -568,6 +574,19 @@ async function directions(browser, E) {
   const s = out['4172']?.n024, n = out['4171']?.n024;
   if (out['4172']?.missing || out['4171']?.missing) note(`${E} 4171／4172 今天沒開，方向版本只靠 verify_rail_stories 量`, out);
   else ok(`${E} 南下 4172 用南下版、北上 4171 用北上版（n-024）`, s && n && s.dir !== n.dir && /左側/.test(s.tag), out);
+  // 只標左右的：2173 往南，新竹站房在右側；全文卡的標籤跟著寫
+  const side = await page.evaluate(async () => {
+    const tr = findTrain('2173'); if (!tr) return { missing: true };
+    setFollow(tr); state.playing = false;
+    await new Promise(r => setTimeout(r, 2500));
+    document.getElementById('tcStories').click();
+    const S = window.RailStoriesUI._s, p = S.follow.passes.find(x => x.story.id === 'n-017');
+    document.querySelector('#storyPanel .sp-li[data-i="' + S.follow.passes.indexOf(p) + '"]').click();
+    return { tag: p.tag, card: document.querySelector('#storyPanel .sp-tag.ok')?.textContent, same: p.text === p.story.story };
+  });
+  if (side.missing) note(`${E} 2173 今天沒開，只標左右的只靠 verify_rail_stories 量`, side);
+  else ok(`${E} 南下 2173 的新竹車站標「右側看得到」、字照通用版`, side.tag === '新竹・右側看得到' && side.card === '右側看得到' && side.same, side);
+  await shot(page, `${E}-desktop-side`);
   ok(`${E} 方向 沒有 pageerror`, errors.length === 0, errors.slice(0, 3));
   await context.close();
 }

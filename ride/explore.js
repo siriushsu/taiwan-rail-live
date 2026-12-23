@@ -573,6 +573,7 @@
   let opening=null;
   function stopOpening(){
     clearInterval(opening?.timer);
+    try{if(opening?.frame)opening.frame.contentWindow.rideVoiceBusy=false;}catch{}
     opening?.gain?.disconnect();
     opening=null;
   }
@@ -602,9 +603,16 @@
       source.connect(o.gain).connect(out);
       source.onended=()=>{if(opening===o)stopOpening();};
       source.start();
+      w.rideVoiceBusy=true; // 離站播報等這句念完
     },100);
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stopOpening();});
+  // 站名播報與沿線故事不疊在一起：離站那句念完才開始新故事；念到一半的故事在播報開口時停住，播報完接著念。
+  function cabVoice(){
+    try{return T.snapshot()?.frame?.contentWindow?.ride?.voice;}catch{return null;}
+  }
+  function announcing(){const v=cabVoice();return !!(v?.active||v?.departing);}
+  setInterval(()=>window.RailStoriesUI?.ride?.hold(!!cabVoice()?.active),80);
   async function change(key,auto=false) {
     if(busy)return;
     if(loadRiding()||!state.ready || (key&&!guide.resolve(key))){
@@ -785,7 +793,7 @@
     tour.elapsed+=dt;
     if (s.sec>=s.end || (tour.until!=null?s.sec>=tour.until:tour.elapsed>90)) nextRide();
   }
-  window.RideExplore={open,langChanged,speaking:()=>!!opening,startAmbient,stopAmbient:stopTour,trainLabel:()=>tx('視角：列車','View: Train','視点：列車','시점: 열차')};
+  window.RideExplore={open,langChanged,speaking:()=>!!opening||announcing(),startAmbient,stopAmbient:stopTour,trainLabel:()=>tx('視角：列車','View: Train','視点：列車','시점: 열차')};
   window.addEventListener('ridetransportchange',()=>{
     window.RideStories?.apply(T.snapshot());
     refresh();

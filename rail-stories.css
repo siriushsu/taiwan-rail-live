@@ -37,7 +37,8 @@
   font: inherit; font-weight: 700; border-radius: 999px; padding: 3px 14px; cursor: pointer; min-height: 30px;
   border: 1px solid rgba(255, 255, 255, .6); background: none; color: #fff;
 }
-.story-cap .sc-ask button.yes { background: #fff; color: var(--navy, #2A4A73); border-color: #fff; }
+/* 固定色：字幕亮暗主題都是深底，這顆都是白底；暗色主題的 --navy 是淺藍，壓在白底上看不見 */
+.story-cap .sc-ask button.yes { background: #fff; color: #2A4A73; border-color: #fff; }
 .story-cap :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 /* ── 車次卡、車站卡的一列 ── */
@@ -119,6 +120,11 @@ body.music-volume-unavailable #storyVolRow, body.music-volume-unavailable #mplSt
 /* 沒有通行證時標題旁的小字「通行證」（同 App） */
 .story-voice-row .sv-pass { margin-left: 8px; font-size: calc(11px * var(--uis, 1)); font-weight: 700; color: var(--faint); }
 .story-voice-row .sv-pass:empty { display: none; }
+
+/* 故事全文下面的「聽完說說看」：一句提問，樣子同延伸收聽的標題。 */
+.story-panel .sp-ask { margin: 12px 0; }
+.story-panel .sp-ask h4 { margin: 0; font-size: .94em; color: var(--muted); }
+.story-panel .sp-ask p { margin: 2px 0 0; }
 
 /* 故事全文與出處之間的延伸收聽。 */
 .story-panel .sp-podcast { margin: 12px 0; }

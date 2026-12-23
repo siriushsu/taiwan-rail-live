@@ -169,7 +169,29 @@ export function directionalProfiles(profiles) {
 
 // 苑裡西側月台無法由南端直接轉入東正線，須由通霄出站同時選定進站股。
 // 保留通霄與日南端點。其他由同一股進出的車，以及臨時選股的候選，均不更動。
-export function withCoastDispatch(dispatch,{paths},geometry) {
+export function withCoastDispatch(dispatch,pack,geometry) {
+  return shalunTurnback(yuanliDispatch(dispatch,pack,geometry),pack,geometry);
+}
+
+// 沙崙線列車到臺南停第一月台外側折返。進站段要經站南渡線，是擴充路網才有的編號，所以派車表載入時才換；
+// 路網沒有這一段就照派車表停第二月台。
+const tainanTurnback={5534:22249,21177:22250};
+function shalunTurnback(dispatch,{paths},geometry) {
+  let plans;
+  for (const [key,p] of Object.entries(dispatch.plans)) {
+    const last=p.pathIds.at(-1), next=tainanTurnback[last];
+    if (!next || !paths[next]?.terminalOnly || paths[next].from!==paths[last]?.from) continue;
+    let sig;
+    try { sig=JSON.parse(p.stopSignature); } catch { continue; }
+    if (sig?.[0]?.[0]!=='tra_sched:沙崙' || sig.at(-1)[0]!=='tra_sched:台南' || sig.length!==p.pathIds.length+1 ||
+        !geometry.joinable(p.pathIds.at(-2),next)) continue;
+    plans??={...dispatch.plans};
+    plans[key]={...p,pathIds:[...p.pathIds.slice(0,-1),next]};
+  }
+  return plans?{...dispatch,plans}:dispatch;
+}
+
+function yuanliDispatch(dispatch,{paths},geometry) {
   if (paths[1061]?.lengthM!==7781.389843188314 || !paths[1061].walk ||
       paths[1061].walk!==paths[20079]?.walk) return dispatch;
   let plans;

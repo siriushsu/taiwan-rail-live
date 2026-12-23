@@ -121,7 +121,9 @@ for (const [pk, byName] of between) {
   const rec = pairs.get(pk); if (!rec) continue;
   const v = {};
   for (const [name, coords] of [...byName].sort((x, y) => x[0].localeCompare(y[0], 'zh-Hant'))) {
-    const far = farthestAlong(runtime, rec.dir, [...coords].map(c => c.split(',').map(Number)));
+    // 改線或依行駛方向分股之後那一截可能變長，跟 lengthOf 一樣兩份線形都量、取較長的。
+    const at = [runtime, corrected].map(run => farthestAlong(run, rec.dir, [...coords].map(c => c.split(',').map(Number))));
+    const far = Object.fromEntries(['first', 'second', 'errorM'].map(k => [k, Math.max(...at.map(x => x[k]))]));
     v[name] = [far.first, far.second].map(m => +((Math.ceil(m * 1000) + 1) / 1000).toFixed(3));
     viaLog.push(`${pk} 中間 ${name}：離兩端最遠 ${v[name].join(' / ')} m，路徑 ${rec.dir.size} 條，投影誤差最大 ${far.errorM.toFixed(3)} m`);
   }

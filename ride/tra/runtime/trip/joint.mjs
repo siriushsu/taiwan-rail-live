@@ -50,11 +50,15 @@ export function lay(n, {head, tail}) {
     physical = Object.assign(t, {types, runs});
   }});
 }
+// 現場改線後月台換了位置的站：[在行進方向的右（1）左（-1）哪一側, 軌道中心到月台邊, 月台寬]。
+// 內壢 2026-04-26 起兩個方向都停原第三月台的兩側（realigned-tracks.js），島式月台都在右手邊
+const MOVED = {'tra-west-north-a/內壢': [1, 1.77, 5.2], 'tra-west-north-b/內壢': [1, 1.77, 5.2]};
 // 停靠的月台，前後兩個場景用同一份；往站間裡面最多伸到一半不到。回傳起站的那一份。
 // move＝起訖兩站的月台中心要沿線挪多少公尺（地圖停車的地方離車窗的站點很遠時）。
 export function dress(n, {head, tail}, move) {
   // 停車的地方往前移，場景的軌道也跟著畫遠一點（主程式畫到站間末端外約 1 公里）
   if (move) { n.style.from.s = move[0]; n.style.to.s = n.length + move[1]; n.style.trackEnd = Math.floor((n.length + Math.max(0, move[1]) + 1024) / 128) * 128; }
+  for (const [at, stop] of [[n.style.from, n.a], [n.style.to, n.b]]) { const m = MOVED[n.id + '/' + stop.name]; if (m) { const [side, d, w] = m; Object.assign(at, {side, d, w, source: `現況（${side > 0 ? '右' : '左'}）`}); if (at.spec) at.spec = {...at.spec, side, d, w}; } }
   const seat = (J, inner) => {
     const [side, d, w, ...reach] = J.seat, h = 1.05; reach[inner] = Math.min(reach[inner], n.length * .45); const [front, back] = reach;
     return {side, d, w, h, front, back, cap: Math.max(front, back), source: `站模投影（${side > 0 ? '右' : '左'}）`, spec: {...J.site, side, d, w, h, front, back}};

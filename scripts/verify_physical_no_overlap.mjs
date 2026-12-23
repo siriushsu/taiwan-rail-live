@@ -113,6 +113,10 @@ const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, l
 await ctx.addInitScript(() => { localStorage.setItem('trainmap-howto-seen', '1'); });
 // 站內待避／交會推定：頁面預設 W1、W1s、W2 都開。重播帶 TRA_INFER=W1,W2 之類只開列出的種類，TRA_INFER=off 關閉（對照用）。
 await ctx.addInitScript(v => { if (v != null) window.TRA_INFER = v === 'off' ? '' : v; window.__traInferLog = []; }, process.env.TRA_INFER ?? null);
+// 同股同向跟車：TRA_LIVE_FOLLOW=1 打開、0 關閉，不帶就照頁面預設。
+await ctx.addInitScript(v => { if (v != null) window.TRA_LIVE_FOLLOW = v === '1'; }, process.env.TRA_LIVE_FOLLOW ?? null);
+// 對向讓行：TRA_LIVE_MEET=0 單獨關閉。
+await ctx.addInitScript(v => { if (v != null) window.TRA_LIVE_MEET = v === '1'; }, process.env.TRA_LIVE_MEET ?? null);
 const page = await ctx.newPage();
 const clockStart = new Date(TEST_DATE + 'T12:00:00+08:00');
 await page.clock.install({time:clockStart});
@@ -185,6 +189,8 @@ const setup = await page.evaluate(async regularExpectedM => {
     for (const [k, ta] of ra) { const tb = rb.get(k); if (!tb) continue;
       const ov = Math.min(ta[1], tb[1]) - Math.max(ta[0], tb[0]); if (ov > 1e-9) { m += ov * ta[2]; keys.push(k); } }
     return { m, keys }; };
+  // 全日重播（replay_tra_day.mjs）在同一頁用同一把尺，要從 window 拿。
+  Object.assign(window, { __occupancy: occupancy, __sharedMetres: sharedMetres, __modelOf: modelOf });
   window.__scan = () => {
     const vs = [];
     for (const tr of state.trains) {

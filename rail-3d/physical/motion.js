@@ -1,6 +1,7 @@
 import {createRouteRuntime} from './route-runtime.js';
 import {withDirectionalTracks,directionalProfiles,withCoastDispatch} from './directional-tracks.js';
 import {withVerifiedSidings,verifiedSidingProfiles} from './verified-sidings.js';
+import {realignedProfiles} from './realigned-tracks.js';
 import {afrInitialFacing} from './afr-operation.js';
 import {isScheduledTurnback} from './turnbacks.js';
 import {profileProgress,stationKey} from './timing.js';
@@ -14,7 +15,7 @@ export function createPhysicalMotion(pack,profiles,dispatch,{requireSignature=tr
  const directed=withDirectionalTracks(pack);
  if(directed!==pack)profiles=directionalProfiles(profiles);
  pack=withVerifiedSidings(directed);
- if(pack!==directed)profiles=verifiedSidingProfiles(profiles);
+ if(pack!==directed)profiles=realignedProfiles(verifiedSidingProfiles(profiles),pack);
  const geometry=createRouteRuntime(pack,profiles);
  dispatch=withCoastDispatch(dispatch,pack,geometry);
  const cache=new WeakMap(),bind=createPlanBinding(dispatch,{canJoin:geometry.joinable,canReverse:geometry.stationReversal}),sidings=createOvertakeSidings(pack,dispatch,geometry),pending=new Map(),recheck=new Set(),afrPolicy=createAfrTimetablePolicy(dispatch,pack);
@@ -66,7 +67,8 @@ export function createPhysicalMotion(pack,profiles,dispatch,{requireSignature=tr
       for(const n of route.nodes)avoidNodes.add(n);for(const x of route.res)avoidRes.add(x);
      }
      if(!avoidNodes.size)return null;
-     return w&&w<last?sidings.reroute({ids,names,coords,fixed,w,avoidNodes,avoidRes,half}):sidings[w?'terminal':'origin']({ids,names,half,arr:1,avoidNodes,avoidRes});
+     // 要上下客的車留在月台，換股只挑有月台的；沒有第二個月台股時，由聯鎖讓不停的那班走旁邊那一股。
+     return w&&w<last?sidings.reroute({ids,names,coords,fixed,w,avoidNodes,avoidRes,half,boards:k=>stops[k]?.stop!==false}):sidings[w?'terminal':'origin']({ids,names,half,arr:1,avoidNodes,avoidRes});
     };
     // 先避開待避窗前後 120 秒內到離站的每一班（它們的車身那時可能已壓在站場股道上）；排不出空股就從離待避窗最遠的放掉，最少留 ±30 秒那份。
     const [near,wide]=s._plannedDwell?[s._overtakePeers,s._overtakePeersWide]:[s._ttYield.peers,s._ttYield.peersWide];
@@ -140,20 +142,11 @@ export function createPhysicalMotion(pack,profiles,dispatch,{requireSignature=tr
   // 區間改變即替換；WeakMap 跟隨班表物件釋放，不累積整日路線。
   if(!r.activeRoute||r.routeFrom!==from||r.routeTo!==to){r.activeRoute=geometry.route(r.plan.pathIds.slice(from,to),tr.sys||tr.system,tr.color||'#547466',{prefixM:from===legStart?250:0,suffixM:to===legEnd?250:0});r.routeFrom=from;r.routeTo=to;}
   const route=r.activeRoute,formationFacing=r.initialFacing*(r.reversals.filter(k=>k<=segment).length%2?-1:1);
-  let f=0,rawTime,chainageM,stopIndex=r.stopIndexes?r.stopIndexes[i]:i,stopped=dwell;
+  let f=0,rawTime,chainageM,part=null,stopIndex=r.stopIndexes?r.stopIndexes[i]:i,stopped=dwell;
   const cut=!dwell&&r.cuts?.[i];
   if(cut){
-   // 這一段中途有略過的停靠站：先找此刻在哪一截（官方到站時刻過了幾個切點），停在切點上或照那一截的跑段曲線走。
-   // 起站若帶待避（離站延後），整段連同中途停靠一起順延，與沒有切點的段落一樣。
-   const shift=schedule[i].depSec-s.depSec,start=route.offsets[i-from],end=route.offsets[i+1-from]-start;
-   let q=0;while(q<cut.length&&t>=tr.stops[cut[q].k].arrSec+shift)q++;
-   const c=q?cut[q-1]:null,n=q<cut.length?cut[q]:null,p0=c?tr.stops[c.k]:s,at0=c?c.at:0;
-   if(c)stopIndex=c.k;
-   if(c&&t<=p0.depSec+shift){stopped=true;rawTime=Math.min(p0.depSec,p0.arrSec+Math.max(0,t-(p0.arrSec+shift)));chainageM=start+at0;}
-   else{const p1=n?tr.stops[n.k]:stops[i+1],at1=n?n.at:end,elapsed=t-(p0.depSec+shift),span=p1.arrSec-p0.depSec,run=runBetween(tr,c?c.k:r.stopIndexes[i],n?n.k:r.stopIndexes[i+1]);rawTime=p0.depSec+elapsed;
-    let g;if(run){const runTime=(p0.depSec-run.rpDep)+elapsed,distance=profileProgress(run.rp,runTime)*run.rp.L,length=run.rpSegKm*1000;g=length>0?Math.max(0,Math.min(1,(distance-run.rpOff)/length)):0;}
-    else g=span>0?Math.max(0,Math.min(1,elapsed/span)):0;
-    chainageM=start+at0+(at1-at0)*g;}
+   const start=route.offsets[i-from],end=route.offsets[i+1-from]-start,c=alongCut(tr,r,i,t,schedule,start,end);
+   ({stopped,rawTime,chainageM}=c);part=c;if(c.k!=null)stopIndex=c.k;
    f=end>0?(chainageM-start)/end:0;
   }
   else{
@@ -164,21 +157,36 @@ export function createPhysicalMotion(pack,profiles,dispatch,{requireSignature=tr
   }
   chainageM=route.offsets[i-from]+(dwell?0:(route.offsets[i+1-from]-route.offsets[i-from])*f);
   }
-  if (!dwell && r.approach?.w===i) {
-    const {at,start}=r.approach, base=route.offsets[i-from], length=route.offsets[i+1-from]-base;
-    chainageM=base+(f<=start && start>0?at*f/start:at+(length-at)*(f-start)/(1-start));
+  // 有中途停靠站（cuts）的路段，新舊路徑的長度差只在換股當下那一截內吸收，停在那一站的位置不動。
+  if (!dwell && r.approach?.w===i && (!part || part.k===r.approach.part)) {
+    const {at,start}=r.approach, base=route.offsets[i-from], g=part?part.g:f, lo=part?part.lo:0, hi=part?part.hi:route.offsets[i+1-from]-base;
+    chainageM=base+(g<=start && start>0?lo+(at-lo)*g/start:at+(hi-at)*(g-start)/(1-start));
   }
   const point=route.path.at(Math.max(0,Math.min(route.path.length,chainageM)));
   // stopIndex 換回原班表的站序（呼叫端拿它查 tr.stops）；停在中途略過的停靠站或從那裡開出後，是那一站。segmentIndex 是 plan.pathIds 的段序。
-  return {lat:point.coordinate[1],lon:point.coordinate[0],physical:true,route,chainageM,railDirection:1,formationFacing,segmentIndex:segment,stopIndex,dwell:stopped,f,rawTime,estimatedHoldSec:Math.max(0,t-rawTime)};
+  return {lat:point.coordinate[1],lon:point.coordinate[0],physical:true,route,chainageM,railDirection:1,formationFacing,segmentIndex:segment,stopIndex,dwell:stopped,f,part,rawTime,estimatedHoldSec:Math.max(0,t-rawTime)};
  }
- // 第 i 段此刻走到幾成（0＝仍在第 i 站、1＝已到第 i+1 站），與 sampleRoute 非切點段同一條曲線；切點段退回等速。
+ // 第 i 段中途有略過的停靠站（cuts）：先找此刻在哪一截（官方到站時刻過了幾個切點），停在切點上或照那一截的跑段曲線走。
+ // 起站若帶待避（離站延後），整段連同中途停靠一起順延，與沒有切點的段落一樣。start、end＝這一段的起點里程與長度；回傳的 lo、hi、g＝這一截的兩端與走到幾成。
+ function alongCut(tr,r,i,t,schedule,start,end){
+  const cut=r.cuts[i],s=r.stops[i],shift=schedule[i].depSec-s.depSec;
+  let q=0;while(q<cut.length&&t>=tr.stops[cut[q].k].arrSec+shift)q++;
+  const c=q?cut[q-1]:null,n=q<cut.length?cut[q]:null,p0=c?tr.stops[c.k]:s,at0=c?c.at:0,k=c?c.k:null;
+  const p1=n?tr.stops[n.k]:r.stops[i+1],at1=n?n.at:end;
+  if(c&&t<=p0.depSec+shift)return {k,lo:at0,hi:at1,g:0,stopped:true,rawTime:Math.min(p0.depSec,p0.arrSec+Math.max(0,t-(p0.arrSec+shift))),chainageM:start+at0};
+  const elapsed=t-(p0.depSec+shift),span=p1.arrSec-p0.depSec,run=runBetween(tr,c?c.k:r.stopIndexes[i],n?n.k:r.stopIndexes[i+1]);
+  let g;if(run){const runTime=(p0.depSec-run.rpDep)+elapsed,distance=profileProgress(run.rp,runTime)*run.rp.L,length=run.rpSegKm*1000;g=length>0?Math.max(0,Math.min(1,(distance-run.rpOff)/length)):0;}
+  else g=span>0?Math.max(0,Math.min(1,elapsed/span)):0;
+  return {k,lo:at0,hi:at1,g,stopped:false,rawTime:p0.depSec+elapsed,chainageM:start+at0+(at1-at0)*g};
+ }
+ // 第 i 段此刻走到幾成（0＝仍在第 i 站、1＝已到第 i+1 站），與 sampleRoute 同一條曲線。
  // 進路聯鎖用它推算候選進路上每條邊被車身占用的起訖，與畫面同源。
  function progress(tr,r,i,clock){const t=r.meet?r.meet.time(clock):clock,schedule=r.meet?.base||r.schedule,stops=r.stops,s=stops[i];
   if(i+1>=stops.length||t<=schedule[i].depSec)return 0;if(t>=schedule[i+1].arrSec)return 1;
-  const elapsed=t-schedule[i].depSec,span=stops[i+1].arrSec-s.depSec,run=r.cuts?.[i]?null:runOf(r,tr,i);
+  if(r.cuts?.[i]){const L=geometry.unfold(r.plan.pathIds[i]).path.length;return L>0?Math.max(0,Math.min(1,alongCut(tr,r,i,t,schedule,0,L).chainageM/L)):1;}
+  const elapsed=t-schedule[i].depSec,span=stops[i+1].arrSec-s.depSec,run=runOf(r,tr,i);
   if(run){const runTime=(s.depSec-run.rpDep)+elapsed,distance=profileProgress(run.rp,runTime)*run.rp.L,length=run.rpSegKm*1000;return length>0?Math.max(0,Math.min(1,(distance-run.rpOff)/length)):0;}
-  const total=schedule[i+1].arrSec-schedule[i].depSec;return r.cuts?.[i]?(total>0?elapsed/total:1):span>0?Math.max(0,Math.min(1,elapsed/span)):0;}
+  return span>0?Math.max(0,Math.min(1,elapsed/span)):0;}
  const planStationTracks=createStationTrackPlanner({record,geometry,sidings,sample,sampleRoute,lengthOf,progress});
  return {sample,record,geometry,planStationTracks,has:tr=>!!record(tr)};
 }
