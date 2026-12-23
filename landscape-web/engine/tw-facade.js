@@ -118,6 +118,14 @@ void twFacade(out vec3 col, out float rough, out float metal, out vec3 emis) {
   rough = finish < .5 ? .5 : finish < 1.5 ? .58 : .9;
   // 牆腳的髒污、女兒牆下的雨水痕：貼圖以外的大尺度深淺
   col *= mix(.78, 1., smoothstep(-.3, 1.8, v)) * mix(.93, 1., smoothstep(0., .9, abs(top - v)));
+  // 七層以上：小口磚分成直條兩色、底下一兩層貼石材。用牆色當亂數種子，同一棟四面一致。
+  if (twBit(flags, 256.) && !twBit(flags, 8.) && !twBit(flags, 16.) && !twBit(flags, 128.) && abs(win - 10.) > .5) {
+    vec3 q = floor(sqrt(base) * 255. + .5); float h1 = twH3(q), h2 = twH3(q + 17.), h3 = twH3(q + 41.), bT = len / max(bays, 1.);
+    float on = h2 < .62 ? step(mod(floor(s / bT) + floor(h1 * 7.), 2. + floor(h1 * 3.)), .5) : 0.;
+    col *= mix(vec3(1.), h3 < .4 ? vec3(.56, .43, .35) : h3 < .72 ? vec3(.62, .62, .62) : vec3(.80, .70, .60), on);
+    float hb = gh + (F > 11.5 ? uh : 0.);
+    col = mix(texture(tFinish, vec3(s / 4.4, v / 3.3, 3.)).rgb * mix(vec3(.30, .26, .23), vec3(.36, .36, .35), step(.5, h1)), col, step(hb, v));
+  }
   if (uDetail < .5 || v >= top || v < 0. || bays < .5) return;
   float bw = len / bays, sj = s / bw, j = min(floor(sj), bays - 1.), cu = sj - j, k = 0., z0 = 0., fh = F < 1.5 ? top : gh;
   if (F > 1.5 && v >= gh) { k = min(1. + floor((v - gh) / uh), F - 1.); z0 = gh + (k - 1.) * uh; fh = uh; }
@@ -129,8 +137,8 @@ void twFacade(out vec3 col, out float rough, out float metal, out vec3 emis) {
   float layer = -1., type = -1.; vec3 tint = vec3(1.);
   // 每格畫哪一款：照 city-details.js 的規則（側牆少窗、背面小窗與管線、一樓店面／鐵捲門／住家門、樓上本戶窗型、少數改陽台外推）
   if (fTemple) { layer = (!side && !back && k < .5 && fSignEdge && abs(j - floor(bays * .5)) < .5) ? 34. : 35.; }
-  else if (side) { if (k > .5 && r < (fSchool ? .5 : .25) && !fCivic) layer = r < .12 ? 26. : 27.; }
-  else if (back) { if (fSchool) { if (k > .5) { layer = 11.; tint = vTnt; } } else if (r < .6) { float q = floor(r / .12); layer = q < .5 ? 26. : q < 1.5 ? 28. : q < 2.5 ? 29. : q < 3.5 ? 30. : 31.; } }
+  else if (side) { if (k > .5 && finish < 6.5 && r < (fSchool ? .5 : .46) && !fCivic) layer = r < .2 ? 26. : r < .36 ? 27. : 31.; }
+  else if (back) { if (fSchool) { if (k > .5) { layer = 11.; tint = vTnt; } } else if (k > .5 && r > .55 && r < .88) { type = win; layer = type; tint = vTnt; } else if (r < .55) { float q = floor(r / .11); layer = q < .5 ? 26. : q < 1.5 ? 28. : q < 2.5 ? 29. : q < 3.5 ? 30. : 31.; } }
   else if (k < .5) {
     if (fSchool) layer = fSchoolFront ? 32. : 11.;
     else if (fCivic) { float gc = vRn.w, pA = floor(gc / 4096.), gB = floor(mod(gc, 4096.) / 64.), gA = mod(gc, 64.); layer = rb * 10. < pA ? gA : gB; }
@@ -158,18 +166,26 @@ void twFacade(out vec3 col, out float rough, out float metal, out vec3 emis) {
     glass = textureGrad(tWinM, tc, dx, dy).r * w.a * (1. - smoothstep(.45, .75, lum));
   }
   // 鐵窗：圖集第 24 格的鐵窗網，罩在窗外（原本只畫最近 24～40 棟）
-  if (fCage && k > .5 && type > -.5 && !side && !back) { vec3 cg = twCage(type);
+  if (fCage && k > .5 && type > -.5 && !side) { vec3 cg = twCage(type);
     if (cg.x > 0.) { float w = min(bw - .3, (cg.x + .3) * bw / 4.4) / bw, za = (cg.z - .15) / 3.2, zb = za + (cg.y + .3) / 3.2; vec2 q = vec2((cu - .5) / w + .5, (cv - za) / (zb - za));
       if (q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) { vec4 c = textureGrad(tWin, vec3(q.x, 1. - q.y, 24.), vec2(gx.x / w, -gx.y / (zb - za)), vec2(gy.x / w, -gy.y / (zb - za)));
         col = col * (1. - c.a) * .86 + c.rgb * uCages[int(clamp(vRn.y, 0., 6.) + .5)]; glass *= 1. - c.a * .8; } } }
   float px = max(fwidth(s), fwidth(v));
   // 冷氣：窗邊外掛的窗型機（原本只畫最近的幾十棟）
-  if (fAc && k > .5 && layer > -.5 && abs(layer - 10.) > .5 && abs(layer - 11.) > .5 && r3 < .45 && !side && !back && !(fCivic && k < 1.5)) {
+  if (fAc && k > .5 && layer > -.5 && abs(layer - 10.) > .5 && abs(layer - 11.) > .5 && r3 < .45 && !(fCivic && k < 1.5)) {
     float ax = (cu - (.5 + (twH3(vec3(j, k + 7., seed)) < .5 ? -.36 : .36))) * bw, ay = cv * fh - .45; vec2 d = abs(vec2(ax, ay)) - vec2(.4, .275);
     float body = 1. - smoothstep(-px, px, max(d.x, d.y)), sh = (1. - smoothstep(0., .35, -ay - .275)) * step(-.275, -ay) * (1. - smoothstep(.4, .5, abs(ax))) * step(ay, -.275);
     col *= 1. - .3 * sh * (1. - body);
     vec3 ac = vec3(.80, .80, .77) * mix(1., .72, 1. - smoothstep(.13, .17, length(vec2(ax + .14, ay)))) * mix(.9, 1., step(.02, fract(ay * 12.)));
     col = mix(col, ac, body); glass *= 1. - body; }
+  // 側面與背面：樓板接縫、屋頂淌下的水痕、外露的水管
+  if ((side || back) && !fSchool && !fCivic && !fTemple && !fTall && !fWood) {
+    float bare = step(finish, 6.5);
+    col *= 1. - bare * (.1 * smoothstep(.5, .9, twN2(vec2(s * .5, v * .4) + seed)) + .18 * smoothstep(.5, .95, twN2(vec2(s * 2.3 + seed, v * .05))) * smoothstep(top - 7., top, v));
+    if (k > .5) col *= 1. - bare * .16 * (1. - smoothstep(.04, .04 + max(px, .02), v - z0)) * clamp(.12 / px, 0., 1.);
+    float hp = twH3(vec3(j, 5., seed)), xp = (cu - .05 - .06 * hp) * bw;
+    if (hp < .55) { float vis = clamp(.12 / px, 0., 1.), pm = (1. - smoothstep(.045 - px, .045 + px, abs(xp))) * vis, ps = (1. - smoothstep(.0, .16, abs(xp - .1))) * vis;
+      col = mix(col * (1. - .3 * ps), hp < .38 ? vec3(.42, .42, .40) : vec3(.30, .17, .11), pm); glass *= 1. - pm; } }
   // 樓層飾帶
   if (fBands && k > .5 && !side) { float dz = v - z0, bb = max(1. - smoothstep(.08 - px, .08 + px, dz), k < F - 1.5 ? 1. - smoothstep(.08 - px, .08 + px, fh - dz) : 0.);
     col = mix(col, (fSchool || fCivic) ? vec3(.86, .85, .8) : base * .86, bb); glass *= 1. - bb; }

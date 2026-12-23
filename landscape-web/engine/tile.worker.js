@@ -6,6 +6,7 @@ import * as THREE from "./vendor/three.module.js";
 import { decodeTerrain, buildGrid, gridAt, rtinErrors, rtinMesh, toleranceField, borderForce, decodeErrLevels, FINE_N, FINE_STEP, LOD_SCALE, TILE_M } from "./shared/terrain.mjs";
 import { buildDetailed } from "./buildings.worker.js";
 import { deckOf, sheetRoofOf, vhash } from "./shared/tw-variety.mjs";
+import { wallFar } from "./shared/tw-walls.mjs";
 import { orientedBox, hash, wpick, LANDMARKS } from "./kit-building-appearance.js";
 import { aeroDropBuildings } from "./integration/airports-worker.js";
 import { seed, rnd } from "./kit-city-atlas.js";
@@ -285,7 +286,7 @@ function simpleBuildings(list, groundAt, tol = 0, far = 0) {
       farBuilding(b, ring, g, putX, idx, () => n, far);
       continue;
     }
-    const RP = rsatOf(b), top = g + Math.max(3, b.h || 6), wall = rgb(b.wall || "#d0cfca"), roof = b.roof === "flat" ? (b.type === "townhouse" || b.type === "apartment" && b.floors <= 5) && vhash(b.id, "v60", "mid-addon") < (b.addon || 0) ? rgb(RP.deck(b.id)).map((v, k) => (v + rgb(RP.sheet(b.id))[k]) / 2) : rgb(RP.deck(b.id)) : b.roof === "metal" ? rgb(RP.sheet(b.id)) : b.tw2Roof ? rgb(b.tw2Roof) : b.tw2T ? rgb(templeRoofHex(b.id)) : [0.42, 0.2, 0.14];
+    const RP = rsatOf(b), top = g + Math.max(3, b.h || 6), wall = rgb(wallFar(b)), roof = b.roof === "flat" ? (b.type === "townhouse" || b.type === "apartment" && b.floors <= 5) && vhash(b.id, "v60", "mid-addon") < (b.addon || 0) ? rgb(RP.deck(b.id)).map((v, k) => (v + rgb(RP.sheet(b.id))[k]) / 2) : rgb(RP.deck(b.id)) : b.roof === "metal" ? rgb(RP.sheet(b.id)) : b.tw2Roof ? rgb(b.tw2Roof) : b.tw2T ? rgb(templeRoofHex(b.id)) : [0.42, 0.2, 0.14];
     const roofS = TW2.shed ? tw2ShedRoof(b, roof, orientedBox(b.rings[0]), RP.sheet) : roof;
     const foot = b.type === "canopy" ? top - 0.6 : g - 0.6;
     for (let i = 0; i < ring.length; i++) {
@@ -302,7 +303,7 @@ function simpleBuildings(list, groundAt, tol = 0, far = 0) {
   return buffers.finish(n);
 }
 function farBuilding(b, ring, g, putX, idx, cur, far) {
-  const RP = rsatOf(b), top = g + Math.max(3, b.h || 6), wall = rgb(b.wall || "#d0cfca");
+  const RP = rsatOf(b), top = g + Math.max(3, b.h || 6), wall = rgb(wallFar(b));
   let roof = b.roof === "flat" ? (b.type === "townhouse" || b.type === "apartment" && b.floors <= 5) && vhash(b.id, "v60", "mid-addon") < (b.addon || 0) ? rgb(RP.deck(b.id)).map((v, k) => (v + rgb(RP.sheet(b.id))[k]) / 2) : rgb(RP.deck(b.id)) : b.roof === "metal" ? rgb(RP.sheet(b.id)) : b.tw2Roof ? rgb(b.tw2Roof) : b.tw2T ? rgb(templeRoofHex(b.id)) : [0.42, 0.2, 0.14];
   const foot = b.type === "canopy" ? top - 0.6 : g - 0.6, obb = orientedBox(b.rings[0]);
   const code = farCode(b), sd8 = Math.floor(vhash(b.id, "v117") * 256), fl = b.type === "canopy" ? 0 : Math.min(120, Math.max(1, b.floors || 1));

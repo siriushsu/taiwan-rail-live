@@ -5547,6 +5547,11 @@
   #hop .hop-snd.ask .wave { display: inline; }
   #hop .hop-snd.ask .off { display: none; }
   #hop .hop-snd.ask small { color: rgba(11,16,32,.72); letter-spacing: .5px; }
+  /* 英文字距收窄；視窗窄到標語會碰到「開聲音」時，按鈕留在右上角 */
+  #hop:lang(en) .hop-tag { letter-spacing: 1px; }
+  #hop:lang(en) .hop-cap { letter-spacing: .5px; }
+  @media (max-width: 1000px) { #hop .hop-snd.ask { top: 18px; right: 20px; bottom: auto; } }
+  @media (max-width: 1200px) { #hop:lang(en) .hop-snd.ask { top: 18px; right: 20px; bottom: auto; } }
   @keyframes hop-ask { 0% { box-shadow: 0 0 0 0 rgba(210,161,42,.6); } 70%, 100% { box-shadow: 0 0 0 18px rgba(210,161,42,0); } }
   /* 大站名牌：header 那塊的複本放大；揭幕時縮回左上角後淡掉（現行全畫面左上是時鐘，沒有站名牌） */
   #hop .hop-plate { position: absolute; left: 6.6vw; bottom: calc(13vh + 82px); transform: scale(1.7); transform-origin: 0 100%; pointer-events: none; }
@@ -5657,20 +5662,33 @@ const takeEarlyMore = (() => {
   var HOME_OPENING_ON = true; // 預設開關；?opening=1 強制開、?opening=0 強制關
   var R = window.RI_HOME_OPENING = { eligible: false, run: false, done: false, q: [],
     after: function (fn) { if (R.run && !R.done) R.q.push(fn); else fn(); },
-    // name＝畫面上的地名；big＝大範圍鏡頭（挑音樂用）。實景各段都從網站本身的新地景錄：列車是網站的立體列車、跑錄影當時刻的時刻表位置
+    // 每段先從外面看到列車，再坐上同一帶的列車；都從網站本身的地景與列車視角錄，列車跑錄影當時刻的時刻表位置。
+    // cues＝[從第幾秒起, 畫面上的地名, 1＝這一截是列車視角（地名後面加「列車視角」）]；music＝這一段配的曲子
     scenes: [
-      { id: 'taipei-dusk', name: '夕陽下的臺北・淡水河', big: 1 },
-      { id: 'cks-dusk', name: '斜陽下的總統府・中正紀念堂', big: 1 },
-      { id: 'hongshulin-dusk', name: '夕陽下的淡水信義線・紅樹林', big: 0 },
-      { id: 'lanyang-dawn', name: '晨光中的蘭陽平原・龜山島', big: 1 },
-      { id: 'duoliang-day', name: '南迴線・多良海岸', big: 1 },
-      { id: 'kaohsiung-dusk', name: '夕陽下的高雄港・高雄流行音樂中心', big: 1 },
-      { id: 'garage-day', name: '車庫・阿里山林鐵', big: 0 },
-      { id: 'neihu-dusk', name: '高架上的捷運・內湖', big: 0 },
-      { id: 'chiayi-day', name: '午後的高鐵・嘉義站', big: 0 },
-      { id: 'yuanshan-night', name: '夜裡的淡水信義線・圓山', big: 0, night: 1 },
-      { id: 'ximen-night', name: '夜裡的西門町', big: 0, night: 1 },
-      { id: 'shifen-rain', name: '雨中的平溪線・十分', big: 0 }] };
+      { id: 'qingshui-ride', music: '_pass/travel-instrumentals/Coastline Drive.mp3',
+        cues: [[0, '清水斷崖・崇德'], [6, '北迴線・和仁－崇德', 1]] },
+      { id: 'chishang-ride', music: '_pass/travel-instrumentals/Rolling Fields.mp3',
+        cues: [[0, '花東縱谷・池上'], [6, '臺東線・池上－海端', 1]] },
+      { id: 'lanyang-ride', music: '_pass/travel-instrumentals/Summer Bound.mp3',
+        cues: [[0, '宜蘭線・外澳海岸'], [6, '宜蘭線・石城－大里', 1]] },
+      { id: 'thsr-ride', music: '_pass/travel-instrumentals/Sunlit Crossing.mp3',
+        cues: [[0, '高鐵・濁水溪橋'], [6, '高鐵・嘉義－台南', 1]] },
+      { id: 'kaohsiung-ride', music: '_pass/travel-instrumentals/Harbor Groove.mp3',
+        cues: [[0, '高雄港・愛河口'], [6, '高雄輕軌・真愛碼頭－駁二大義', 1]] },
+      { id: 'tamsui-ride', music: '_pass/travel-instrumentals/Southern Breeze.mp3',
+        cues: [[0, '夕陽下的淡水河・紅樹林'], [6, '淡海輕軌・沙崙－淡水漁人碼頭', 1]] },
+      { id: 'taipei-ride', music: '_pass/travel-instrumentals/Platform Stroll.mp3',
+        cues: [[0, '淡水信義線・圓山'], [6, '文湖線・大湖公園－內湖', 1]] },
+      { id: 'keelung-ride', music: '_pass/travel-instrumentals/Rain on Glass.mp3',
+        cues: [[0, '縱貫線・基隆港'], [6, '雨中的平溪線・十分－望古', 1]] },
+      { id: 'neiwan-ride', music: '_pass/travel-instrumentals/Blue Beyond the Tunnel.mp3',
+        cues: [[0, '山線・大安溪橋'], [6, '內灣線・富貴－內灣', 1]] },
+      { id: 'duoliang-ride', music: '_pass/travel-instrumentals/Coastline Drive.mp3',
+        cues: [[0, '南迴線・多良海岸'], [3.5, '南迴線・金崙－瀧溪', 1]] },
+      { id: 'alishan-ride', music: '_pass/travel-instrumentals/Bands of Light.mp3',
+        cues: [[0, '日出時的祝山線・對高岳－祝山', 1], [6, '阿里山林鐵・樟腦寮－獨立山', 1]] },
+      { id: 'metro-ride', music: '_pass/travel-instrumentals/Between Signals.mp3',
+        cues: [[0, '機場捷運・泰山貴和－體育大學', 1], [6, '淡水信義線・芝山－明德', 1]] }] };
   try {
     var qs = new URLSearchParams(location.search), ov = qs.get('opening');
     if (!(ov === '1' || (ov !== '0' && HOME_OPENING_ON))) return;
@@ -6340,14 +6358,14 @@ const takeEarlyMore = (() => {
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
+        <li data-cl-of="twfacade1223"><span class="d">12/23</span><span>地景地圖和列車視角裡的房子改得更像台灣街景：正面貼磁磚，側面露出水泥或鐵皮，屋頂有水塔和加蓋，七層以上的大樓也換了外牆。</span></li>
+        <li data-cl-of="openride1223"><span class="d">12/23</span><span>電腦首頁的開場畫面重新錄成十二段。多數先從空中看到列車，再換成坐在車上看沿線風景，也配上新的旅行音樂。</span></li>
+        <li data-cl-of="groundrain1221"><span class="d">12/23</span><span>跟車遇到雷達有回波、但附近雨量站和氣象站都沒下雨時，畫面不再下雨</span></li>
+        <li data-cl-of="xmaswreath1223"><span class="d">12/23</span><span>開啟聖誕換裝時，精武、五權、木柵等 11 座車站的花圈不再卡在鐵軌中間</span></li>
         <li data-cl-of="ridesilent1223"><span class="d">12/23</span><span>iPhone App 的列車視角，手機開靜音時也聽得到車聲。</span></li>
         <li data-cl-of="ridesound1223"><span class="d">12/23</span><span>台鐵的列車視角改放在臺南實地錄的車聲，出發、行駛、進站和會車各有不同的聲音。車尾視角拿掉儀表，直接看後方的軌道。</span></li>
         <li data-cl-of="incident1222"><span class="d">12/23</span><span>新增「回報事故」：從「更多」回報列車事故、旅客衝突等狀況，會依你的位置先填好車次或車站，標在地圖上並寫明是旅客回報。收到後會自動查官方公告與新聞。</span></li>
         <li data-cl-of="rideship1222"><span class="d">12/23</span><span>新增「列車視角」：點一班車，再按「列車視角」，就能坐上那班車看沿線風景，位置和地圖上相同。按「回地圖」會繼續跟著同一班車。</span></li>
-        <li data-cl-of="ridemeet1222"><span class="d">12/23</span><span>坐在列車上看到的對向車和待避車，就是地圖上那幾班；旁邊有車時，會走在另一條軌道上。</span></li>
-        <li data-cl-of="rideinside1222"><span class="d">12/23</span><span>列車視角的車內和月台，照實車、實站的樣子重做。乘客人數會隨車型和時段變化，月台上也有候車的人。</span></li>
-        <li data-cl-of="rideglass1222"><span class="d">12/23</span><span>列車視角的雨水改成一顆一顆落在玻璃上，會被雨刷刷掉，也會跟著車速往後流。各款列車的雨刷也照實車重做。</span></li>
-        <li data-cl-of="ridequality1222"><span class="d">12/23</span><span>列車視角會依裝置速度自動調整畫質。想自己選，可以打開「行程」的「跟車設定」，有精細、標準、順暢和輕量四種。</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
@@ -6381,6 +6399,9 @@ const takeEarlyMore = (() => {
         <li data-cl="weatherapp1023"><span class="d">10/23</span><span>修正 App 颱風資訊整份重複顯示，改為各系統公告；補上新北環狀線、三鶯線 10/23 約 15 分鐘班距，淡海與安坑仍待確認</span></li>
         <li data-cl="weather1022"><span class="d">10/22</span><span>新增颱風期間全台鐵道營運提醒與官方來源，明確標示停駛、調整班距及待確認資訊；地圖有車不代表實際開行；開啟颱風公告時跟車卡暫時隱藏</span></li>
         <li class="grp">路網與車站</li>
+        <li data-cl="twfacade1223"><span class="d">12/23</span><span>地景地圖和列車視角裡的房子改得更像台灣街景：正面貼磁磚，側面露出水泥或鐵皮，屋頂有水塔和加蓋，七層以上的大樓也換了外牆。</span></li>
+        <li data-cl="groundrain1221"><span class="d">12/23</span><span>跟車遇到雷達有回波、但附近雨量站和氣象站都沒下雨時，畫面不再下雨</span></li>
+        <li data-cl="xmaswreath1223"><span class="d">12/23</span><span>開啟聖誕換裝時，精武、五權、木柵等 11 座車站的花圈不再卡在鐵軌中間</span></li>
         <li data-cl="ridesilent1223"><span class="d">12/23</span><span>iPhone App 的列車視角，手機開靜音時也聽得到車聲。</span></li>
         <li data-cl="ridesound1223"><span class="d">12/23</span><span>台鐵的列車視角改放在臺南實地錄的車聲，出發、行駛、進站和會車各有不同的聲音。車尾視角拿掉儀表，直接看後方的軌道。</span></li>
         <li data-cl="incident1222"><span class="d">12/23</span><span>新增「回報事故」：從「更多」回報列車事故、旅客衝突等狀況，會依你的位置先填好車次或車站，標在地圖上並寫明是旅客回報。收到後會自動查官方公告與新聞。</span></li>
@@ -7016,6 +7037,7 @@ const takeEarlyMore = (() => {
         <li><span class="d">7/21</span><span>手機大改版：打開就是全螢幕地圖，面板都住進底部；新增「捷」分頁，北中高捷運一張圖同框</span></li>
         <li><span class="d">7/13</span><span>新增「省電」模式（手機預設開啟）：降到 30fps；手機一次只開一個面板</span></li>
         <li class="grp">外觀與品牌</li>
+        <li data-cl="openride1223"><span class="d">12/23</span><span>電腦首頁的開場畫面重新錄成十二段。多數先從空中看到列車，再換成坐在車上看沿線風景，也配上新的旅行音樂。</span></li>
         <li data-cl="opening1208"><span class="d">12/08</span><span>電腦首頁的開場畫面照最新地景重拍成十二段：新增夕陽下的臺北與淡水河、總統府與中正紀念堂、紅樹林、高雄港、多良海岸、夜裡的西門町，雨景換成雨中的平溪線十分</span></li>
         <li data-cl="openingrerec1124"><span class="d">11/24</span><span>電腦首頁的開場畫面照最新的地景地圖重新錄過，每一段都更清楚；新增夕陽下列車開進嘉義高鐵站、雨中的宜蘭線兩段</span></li>
         <li data-cl="tamsuinight1119"><span class="d">11/19</span><span>電腦首頁夜裡的淡水信義線開場畫面重新錄過，圓山大飯店晚上會亮燈，不再是一整塊黑影</span></li>
@@ -8230,7 +8252,10 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1222a：列車視角依裝置速度分四級畫質，橫拿手機也能搭支線列車與阿里山林鐵。
 // v1222b：車內、月台與乘客重做，對向與鄰近列車改用地圖上的位置；隱私權政策補 AR 相機說明。
 // v1223e：iPhone App 的列車視角在靜音時也放車聲。
-const BUILD = 'v1223e';
+// v1223f：電腦首頁開場重錄十二段（先看到列車、再坐上去），配樂改用旅行曲。
+// v1223g：地景地圖與列車視角的建築外觀改成台灣街屋的樣子。
+// v1223h：跟車下雨改成雷達加地面確認（issue #139）、車站聖誕花圈避開軌道（issue #140）。
+const BUILD = 'v1223h';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -48052,14 +48077,10 @@ document.addEventListener('DOMContentLoaded', () => boot().finally(finishOpening
   let want = !!R.early, ready = false, leaving = false, armed = false, fsDone = false, readyAt = 0, progF = 0.1;
   const t0 = performance.now();
 
-  // 音樂：小範圍鏡頭抽 Evening Interchange／Peaceful Piano，大範圍抽 Moonlake／Peaceful Piano；揭幕後交回網站自己的播放器
+  // 音樂：放第一段配的曲子，換片不換歌；揭幕後交回網站自己的播放器
   // 開場一出現就試著出聲（瀏覽器放行就在序幕淡入）；被擋就把音樂鈕換成「開聲音」，點了在序幕直接放。
   // 都沒點、直接按鍵進入的人照舊：那一拍以音量 0 開播，揭幕再淡入。揭幕時已經在放的就接著放，不重來。
-  const NAMES = { '_pass/urban-jazz/Evening Interchange.mp3': 'Evening Interchange', 'Moonlake/Untitled-5.mp3': 'Moonlake',
-    'peaceful piano/Inspired by peaceful piano.mp3': 'Peaceful Piano' };
-  const pool = cur.big ? ['Moonlake/Untitled-5.mp3', 'peaceful piano/Inspired by peaceful piano.mp3']
-    : ['_pass/urban-jazz/Evening Interchange.mp3', 'peaceful piano/Inspired by peaceful piano.mp3'];
-  const track = pool[Math.floor(Math.random() * pool.length)], trackName = NAMES[track];
+  const track = cur.music, trackName = track.split('/').pop().replace(/\.mp3$/, '');
   const musicOk = () => !!(state.music && state.music.enabled && musicAvailable());
   let audible = false, asked = false;
   const load = () => {
@@ -48109,8 +48130,9 @@ document.addEventListener('DOMContentLoaded', () => boot().finally(finishOpening
       root.appendChild(plate);
     }
   } catch (e) { plate = null; }
-  const tx = el('div', 'hop-tx hop-ui'), cap = el('div', 'hop-cap', t(cur.name));
-  tx.append(el('div', 'hop-tag', t('一張會動的台灣鐵道地圖')), cap);
+  const tx = el('div', 'hop-tx hop-ui'), capAt = (s, sec) => { const c = s.cues.filter(c => c[0] <= sec).pop(); return c[2] ? t('{place}・列車視角', { place: t(c[1]) }) : t(c[1]); },
+    cap = el('div', 'hop-cap', capAt(cur, 0));
+  tx.append(el('div', 'hop-tag', t('一張可以搭乘的台灣鐵道地圖')), cap);
   const goEl = el('button', 'hop-go hop-ui', t('地圖準備中')); goEl.type = 'button';
   const snd = el('button', 'hop-snd hop-ui'); snd.type = 'button';
   snd.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5z"/>'
@@ -48153,7 +48175,7 @@ document.addEventListener('DOMContentLoaded', () => boot().finally(finishOpening
     nextEl.classList.add('on'); old.classList.remove('on');
     const p = nv.play(); if (p && p.catch) p.catch(() => {});
     curEl = nextEl; cur = nextSc; nextEl = nextSc = null;
-    cap.textContent = t(cur.name);
+    cap.textContent = capAt(cur, 0);
     try { localStorage.setItem('ri-home-opening-last', cur.id); } catch (e) {}
     setTimeout(() => {
       R.releaseVideo(old.querySelector('video')); old.remove();
@@ -48164,9 +48186,10 @@ document.addEventListener('DOMContentLoaded', () => boot().finally(finishOpening
     wire(curEl);
   };
   const wire = sc => {
+    const v = sc.querySelector('video'), s = cur;
+    v.addEventListener('timeupdate', () => { if (cur === s) { const x = capAt(s, v.currentTime); if (cap.textContent !== x) cap.textContent = x; } });
     if (R.pool.length < 2) return;
-    const v = sc.querySelector('video');
-    v.addEventListener('timeupdate', () => { if (!nextEl && !leaving && v.duration && v.currentTime > v.duration - 4) prepNext(); });
+    v.addEventListener('timeupdate', () => { if (cur === s && !nextEl && !leaving && v.duration && v.currentTime > v.duration - 4) prepNext(); });
     v.addEventListener('ended', swap, { once: true });
   };
   wire(curEl);

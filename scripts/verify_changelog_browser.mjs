@@ -253,7 +253,10 @@ const widths = [360, 375, 414, 768];
 // 12/22：補記併進來時沒有跟著加的 4 條：rideship1222、ridemeet1222、rideglass1222、tratracks1222（762→766，靜態檢查同樣數到 766）。
 // 12/23：台鐵列車視角的車聲與車尾 ridesound1223。
 // 12/23：iPhone 靜音時的車聲 ridesilent1223。
-const expectedHistoryCount = 769;
+// 12/23：電腦首頁開場重錄十二段 openride1223。
+// 12/23：地景地圖與列車視角的建築外觀 twfacade1223。
+// 12/23：下雨加地面確認 groundrain1221、聖誕花圈避開軌道 xmaswreath1223。
+const expectedHistoryCount = 773;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

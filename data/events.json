@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-18",
+  "updated": "2026-12-23",
   "events": [
     {
       "id": "tra-20260924-pokemon30-skm",
@@ -10,16 +10,6 @@
       "end": "2026-12-13",
       "anchor": { "kind": "system", "sys": "tra_sched" },
       "url": "https://www.trc.com.tw/tra-tip-web/tip/tip009/tip911/newsDtl?newsNo=8ae4cac2a0cfb55601a0d3373b9c04fd&page=0"
-    },
-    {
-      "id": "trtc-20260923-xinzhongshan-art",
-      "source": "official",
-      "title": "心中山「是誰躲起來了？」展覽",
-      "note": "心中山線形公園北段的裝置作品，用電箱和拆建殘料蓋出的微型棲居空間，呼應赤峰街打鐵五金的過去",
-      "start": "2026-09-23",
-      "end": "2026-11-22",
-      "anchor": { "kind": "station", "sys": "mrt", "name": "雙連" },
-      "url": "https://www.metro.taipei/News_Content.aspx?n=30CCEFD2A45592BF&sms=72544237BBE4C5F6&s=681B26EB737DAB11"
     },
     {
       "id": "afr-20260901-guaiguai-beimen",
@@ -167,11 +157,11 @@
       "id": "trtc-20261201-maokong-newyear",
       "source": "official",
       "title": "貓空纜車元旦「慢享晨光迎新票」",
-      "note": "元旦早上 9 點起在貓纜動物園站一樓服務臺現場賣，599 元、限量 116 套，含一日票、水晶車廂升等與早餐盒，不收現金。",
+      "note": "599 元，限量、售完為止；在 Klook 線上預購，元旦早上 9 點起到貓纜動物園站一樓服務臺兌換。含一日票、水晶車廂升等與早餐盒。",
       "start": "2027-01-01",
       "end": "2027-01-01",
       "anchor": { "kind": "station", "sys": "mrt", "name": "動物園" },
-      "url": "https://www.metro.taipei/News_Content.aspx?n=30CCEFD2A45592BF&sms=72544237BBE4C5F6&s=AAE2BF73E2918CFD"
+      "url": "https://www.metro.taipei/News_Content.aspx?n=30CCEFD2A45592BF&sms=72544237BBE4C5F6&s=F552C480A61F6187"
     },
     {
       "id": "afr-20261202-zhuqi-sun",
@@ -202,6 +192,26 @@
       "end": "2026-12-31",
       "anchor": { "kind": "station", "sys": "mrt", "name": "劍潭" },
       "url": "https://www.metro.taipei/News_Content.aspx?n=30CCEFD2A45592BF&sms=72544237BBE4C5F6&s=E49DAD8561A5EF74"
+    },
+    {
+      "id": "tmrt-20261222-starlight-movie",
+      "source": "official",
+      "title": "冬日耶誕星光電影院",
+      "note": "在豐樂公園站 1 樓戶外廣場放映《超級瑪利歐銀河電影版》，下午 5 點半開演，4 點起有街頭藝人表演；原定 12/19，因雨改到這天。",
+      "start": "2026-12-25",
+      "end": "2026-12-25",
+      "anchor": { "kind": "station", "sys": "tmrt", "name": "豐樂公園" },
+      "url": "https://www.tmrt.com.tw/announcement/latest-news/detail?id=568c3974-a288-482a-a031-6e63e199af17"
+    },
+    {
+      "id": "afr-20261222-train-carnival",
+      "source": "official",
+      "title": "「列車嘉年華」市集",
+      "note": "在嘉義車庫園區靜態展示蒸汽機車、柴油機車和元旦才上線的森里號，並安排定時內裝參觀；公告沒寫時段。",
+      "start": "2026-12-25",
+      "end": "2026-12-25",
+      "anchor": { "kind": "system", "sys": "afr_sched" },
+      "url": "https://afrch.forest.gov.tw/AllNews/0079833"
     }
   ]
 }

@@ -2,7 +2,8 @@ import { appendBuildingVertex, finishBuildingChunk } from "../building-vertex-pa
 import * as THREE from "./vendor/three.module.js";
 import { hash, pick, orientedBox, STYLES, ACCENT_WALLS, ROOF_TILE, REDBRICK_WALLS, WOOD_WALLS, OLD_FINISH, wpick, fitFinish } from "./kit-building-appearance.js";
 import { HILL_STYLES } from "./shared/hill-styles.mjs";
-import { wallOf, deckOf, sheetRoofOf, addonWallOf } from "./shared/tw-variety.mjs";
+import { deckOf, sheetRoofOf, addonWallOf } from "./shared/tw-variety.mjs";
+import { frontWall, sideWall, sideSheet, wallHex, wallKey, isLow } from "./shared/tw-walls.mjs";
 import { cvsCode } from "./shared/cvs-look.mjs";
 import { LANDMARK_TYPES, buildLandmark } from "../landmark-fix.mjs";
 import { roofPaint, rcOf } from "./shared/tw-houses.mjs";
@@ -117,7 +118,7 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
     if (b.type === "school") return { color: b.color, win: 11, finish: r("finish") < 0.5 ? 0 : 2, frame: pick(["#ffffff", "#6f8f78", "#d2d6d4"], r("frame")), cage: null, bands: true, ac: false, parapet: 0, deck: pick(DECKS, r("deck")), school: true };
     if (b.type === "temple") return { color: b.color, win: -1, finish: 2, frame: "#ffffff", cage: null, bands: false, ac: false, parapet: 0, deck: "#a7a9a4", temple: true };
     const finish = hall ? r("finish") < 0.6 ? 3 : 0 : slot === 0 && b.finish !== null ? b.finish : fitFinish(wpick(S.finish, r("finish")), b.type, b.floors);
-    let color = b.type === "townhouse" && slot > 0 ? wallOf({ key: b.key, slot, type: b.type, floors: b.floors, style: b.styleKey }) || (r("accent") < S.accent ? pick(ACCENT_WALLS, r("accent-color")) : pick(S.walls, r("color"))) : b.color;
+    let color = b.type === "townhouse" && slot > 0 ? b.styleKey === "villa" ? r("accent") < S.accent ? pick(ACCENT_WALLS, r("accent-color")) : pick(S.walls, r("color")) : frontWall({ key: b.wallKey, slot, type: b.type, floors: b.floors, style: b.styleKey }) : b.color;
     if (slot > 0 && finish === 4) color = pick(REDBRICK_WALLS, r("color"));
     if (slot > 0 && finish === 6) color = pick(WOOD_WALLS, r("color"));
     const tint = OLD_FINISH.has(finish) ? pick(["#ffffff", "#f4efe9", "#ebe5de", "#f9f4ee"], r("tint")) : null;
@@ -370,9 +371,11 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
       if (!(t1 - t02 > 1.5 && inRing(e2.at(t02 + 0.3, -D)) && inRing(e2.at(t1 - 0.3, -D)) && inRing(e2.at(e2.len / 2, -D - 1.5)))) return null;
       return { D, t0: t02, t1, zc: floor0 + gh, zg: floor0 + gh, pa: e2.at(t02, -D), pb: e2.at(t1, -D) };
     }) : null;
+    const low = isLow(b.type, F) && b.type !== "hall" && b.type !== "school" && b.type !== "temple" && !b.mark && b.styleKey !== "villa";
     edges.forEach((e2, ei) => {
       const shopE = b.sf ? b.sf.get(ei) : void 0;
-      const role = shopE || fronts.includes(e2) ? "front" : b.type !== "townhouse" && e2.len >= 3 ? "front" : e2.n[0] * fn[0] + e2.n[1] * fn[1] < -0.7 ? "back" : "side";
+      const across = Math.abs(e2.n[0] * fn[0] + e2.n[1] * fn[1]) < 0.5, gable = low && b.type === "apartment" && across && e2.len < 16;
+      const role = shopE || fronts.includes(e2) ? "front" : b.type !== "townhouse" && e2.len >= 3 && !gable ? "front" : e2.n[0] * fn[0] + e2.n[1] * fn[1] < -0.7 ? "back" : "side";
       const P = (s, o, hh) => [...e2.at(s, o), hh], n3 = [e2.n[0], e2.n[1], 0];
       if (metal) {
         const su = e2.len / 6, sv = (z - bottom) / 6;
@@ -400,8 +403,9 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
           if (t < e2.len - 0.3) opn.push([0, t, ap.zc]);
         }
       }
-      const wallRun = (s0, s1, h, pt = part, cw = 0) => {
-        const finish = role === "side" && b.type === "townhouse" && !OLD_FINISH.has(h.finish) ? 2 : h.finish, base = rgb(h.tint || h.color), color = role === "side" ? shade(base, 0.93) : base;
+      const wallRun = (s0, s1, h, pt = part, cw = 0, slot = 0) => {
+        const rear = low && role !== "front" && !h.wood && !OLD_FINISH.has(h.finish), sheet = rear && role === "side" ? sideSheet(b.wallKey, slot) : null;
+        const finish = sheet ? 7 : rear ? (rnd(b.id, 811 + slot) < 0.3 ? 5 : 2) : role === "side" && b.type === "townhouse" && !OLD_FINISH.has(h.finish) ? 2 : h.finish, base = rgb(h.tint || h.color), color = sheet ? rgb(sheet) : rear ? rgb(sideWall({ key: b.wallKey, slot, front: h.color })) : role === "side" ? shade(base, 0.93) : base;
         const zt = z + (role === "front" && h.parapet && !pitched ? h.parapet : 0);
         let flags = (h.cage !== null ? FL.cage : 0) | (h.bands ? FL.bands : 0) | (h.ac ? FL.ac : 0) | (h.school ? FL.school : 0) | (h.civic ? FL.civic : 0) | (h.temple ? FL.temple : 0) | (h.wood ? FL.wood : 0) | (b.type === "hall" ? FL.hall : 0) | (h.tall || b.floors >= 7 ? FL.tall : 0) | (shops ? FL.shops : 0) | (h.school && facing > 0.5 ? FL.schoolFront : 0) | (e2 === signEdge ? FL.signEdge : 0) | (b.quiet ? FL.quiet : 0) | (b.sf !== void 0 && pt === 1 && b.type === "apartment" && b.floors >= 7 ? FL.lobby : 0) | (fx3 & 2 ? b.type === "townhouse" ? 16384 : b.type === "apartment" && b.floors <= 5 ? 32768 : 0 : 0);
         let groundCode = 0;
@@ -448,6 +452,16 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
             quad([P(sa, d, vb + 0.04), P(sb, d, vb + 0.04), P(sb, 0, vb + 0.04), P(sa, 0, vb + 0.04)], P_PLAIN, [0.5, 0.51, 0.5]);
           }
         }
+        // 樓上窗戶外加的遮雨棚：鐵皮或採光罩，近處才做
+        if (low && role !== "side" && !h.wood && !h.civic && F > 1 && dCtr <= 240) {
+          const j0 = Math.round(s0 / bw), j1 = Math.round(s1 / bw), rate = role === "front" ? 0.24 : 0.16;
+          for (let j = j0; j < j1; j++) for (let k = 1; k < F; k++) {
+            const q = rnd(b.id, ei * 7919 + j * 131 + k * 17 + 7e5);
+            if (q >= rate) continue;
+            const half = bw * (q < rate * 0.4 ? 0.46 : 0.3), m = (j + 0.5) * bw, zt = level(k) + 0.79 * uh, d = 0.55 + q * 1.4, ac = rgb(["#8f9695", "#b9bdb8", "#6f7b78", "#4f7a63", "#5f7893", "#9b9f98", "#8c6a58"][Math.floor(q * 997) % 7]);
+            quad([P(m - half, d, zt - 0.24), P(m + half, d, zt - 0.24), P(m + half, 0.02, zt), P(m - half, 0.02, zt)], P_PLAIN, ac);
+          }
+        }
         const zi = b.rings.length > 1 ? bottom : top;
         if (inner && zt > zi + 0.01) {
           const I = [[s0, zi], [s1, zi], [s1, zt], [s0, zt]], ni = [-n3[0], -n3[1], 0];
@@ -462,7 +476,7 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
           return slotOf(m[0], m[1]);
         })() : null, grp = j < bays && shopE?.cg ? shopE.cg.get(j) : null, key = slot === null || !shopE ? slot : slot * 2 + (shopE.bays.has(j) ? 1 : 0) + (grp ? 1e5 * (grp.gi + 1) : 0);
         if (j === bays || key !== runKey) {
-          if (runKey !== null) wallRun(runStart, j * bw, H(runSlot), shopE ? shopE.bays.has(runJ) ? 0 : 1 : part, runCw);
+          if (runKey !== null) wallRun(runStart, j * bw, H(runSlot), shopE ? shopE.bays.has(runJ) ? 0 : 1 : part, runCw, runSlot);
           runStart = j * bw;
           runSlot = slot;
           runKey = key;
@@ -804,7 +818,7 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
     }
     if (only && !only(cx, cy)) continue;
     const sfe = shopfronts ? shopfronts.b[src.id] : void 0, sf = !shopfronts ? void 0 : sfe && sfe.r === ring.length ? new Map(sfe.e.map(([ei, bays, vk, cv]) => [ei, { bays: new Set(bays), vk, cg: cv?.length ? new Map(cv.flatMap(([brand, j0, n], gi) => Array.from({ length: n }, (_, d) => [j0 + d, { gi, code: cvsCode(brand, j0, n) }]))) : null }])) : null;
-    const b = { sf, quiet: !!(shopfronts && shopfronts.x[src.id]), key: src.id, id: seed(src.id), type: src.type || "townhouse", floors: Math.max(1, src.floors || 1), h: Math.max(3, src.h || 6), color: src.wall || "#d0cfca", roof: src.roof || "flat", finish: src.finish, addon: Number(src.addon) || 0.3, style: STYLES[src.style] || HILL_STYLES[src.style] || STYLES.town, styleKey: src.style, mark: src.mark, markName: src.markName, sceneRoof: src.sceneRoof, rings: src.rings, ground: gmin, cols: src.canopy?.cols, facility: src.facility };
+    const b = { sf, quiet: !!(shopfronts && shopfronts.x[src.id]), key: src.id, wallKey: wallKey(src), id: seed(src.id), type: src.type || "townhouse", floors: Math.max(1, src.floors || 1), h: Math.max(3, src.h || 6), color: wallHex(src), roof: src.roof || "flat", finish: src.finish, addon: Number(src.addon) || 0.3, style: STYLES[src.style] || HILL_STYLES[src.style] || STYLES.town, styleKey: src.style, mark: src.mark, markName: src.markName, sceneRoof: src.sceneRoof, rings: src.rings, ground: gmin, cols: src.canopy?.cols, facility: src.facility };
     if (src.rc) b.rc = src.rc;
     if (src.tw2Roof) b.tw2Roof = src.tw2Roof;
     if (src.tw2T) b.tw2T = src.tw2T;

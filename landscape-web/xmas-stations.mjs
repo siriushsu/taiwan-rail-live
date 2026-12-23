@@ -45,15 +45,17 @@ function tracksNear([lng,lat],radius) {
  }
  return out;
 }
+// 花圈盤面離軌道中心線至少留這麼多（同上：放大兩倍的車身半寬 3.4 公尺）；高度只看軌面下 1 公尺（道床、橋面）到上 5.5 公尺（車身與電車線），掛在高架橋下或跨站天橋上的不算卡到。
+const WREATH_GAP = 3.5,TRACK_LOW = 1,TRACK_HIGH = 5.5;
 const REACH = 160;   // 樹最遠種在站房網格外框外約 130 公尺（30 公尺的樹往外 2 倍）＋樹圍
 export function createLandscapeXmas(api,{data = null} = {}) {
  const material = createGlowMaterial(THREE),built = new WeakMap(),toZup = new RT.Matrix4().makeRotationX(Math.PI / 2);
  let wornAt = -Infinity,owned = null,trackWait = null;
- // 每格圖磚要避開的東西（圖磚內公尺，跟 frame 同一個座標）：建物外框 [{ring,x0,y0,x1,y1}]，車道與鐵軌的線段 [{a,b,hw,rail,x0,y0,x1,y1}]。
+ // 每格圖磚要避開的東西（圖磚內公尺，跟 frame 同一個座標）：建物外框 [{ring,x0,y0,x1,y1}]，車道與鐵軌的線段 [{a,b,hw,rail,z,x0,y0,x1,y1}]（z＝圖磚鐵軌兩端的軌面高）。
  // 跟 engine 同網址與版本抓 buildings.json、roads.json、rails.json；抓的時候是 Promise，抓完換成 {b,s}；抓不到的檔當成沒有東西。
  const footprints = new Map(),T = api.TILE_M;
  const CAR = new Set(['motorway','trunk','primary','secondary','tertiary','residential','unclassified','service','living_street','unknown']);   // 車走的路（人行道、步道、階梯、自行車道不算）
- const seg = (a,b,hw,rail) => ({a,b,hw,rail,x0:Math.min(a[0],b[0]),y0:Math.min(a[1],b[1]),x1:Math.max(a[0],b[0]),y1:Math.max(a[1],b[1])});
+ const seg = (a,b,hw,rail,z = null) => ({a,b,hw,rail,z,x0:Math.min(a[0],b[0]),y0:Math.min(a[1],b[1]),x1:Math.max(a[0],b[0]),y1:Math.max(a[1],b[1])});
  function footprintsOf(id) {
   let f = footprints.get(id);if (f) return f.then ? null : f;
   const v = api.tiles.get(id)?.vf?.j,get = name => !data ? Promise.resolve(null) : fetch(data + id + '/' + name + '.json' + (v ? '?v=' + v : '')).then(r => r.ok ? r.json() : null).catch(() => null);
@@ -62,7 +64,7 @@ export function createLandscapeXmas(api,{data = null} = {}) {
     const xs = ring.map(p => p[0]),ys = ring.map(p => p[1]);return [{ring,x0:Math.min(...xs),y0:Math.min(...ys),x1:Math.max(...xs),y1:Math.max(...ys)}];});
    const s = [];
    for (const r of rd?.roads || []) if (CAR.has(r.cls) && !r.bridge && r.pts?.length > 1) for (let k = 1;k < r.pts.length;k++) s.push(seg(r.pts[k - 1],r.pts[k],(r.w || 6) / 2,false));   // 高架道路底下不擋
-   for (const tk of rl?.tracks || []) if (tk.kind !== 2) {const p = tk.p || [];for (let k = 4;k + 1 < p.length;k += 4) s.push(seg([p[k - 4],p[k - 3]],[p[k],p[k + 1]],0,true));}   // kind 2＝隧道（engine 也不畫）
+   for (const tk of rl?.tracks || []) if (tk.kind !== 2) {const p = tk.p || [];for (let k = 4;k + 1 < p.length;k += 4) s.push(seg([p[k - 4],p[k - 3]],[p[k],p[k + 1]],0,true,[p[k - 2],p[k + 2]]));}   // kind 2＝隧道（engine 也不畫）
    footprints.set(id,{b,s});
   }).catch(() => footprints.set(id,{b:[],s:[]}));
   footprints.set(id,f);
@@ -88,7 +90,7 @@ export function createLandscapeXmas(api,{data = null} = {}) {
    const fp = footprintsOf(id);if (!fp) {wait = true;continue;}
    const ox = (i - tile.ti) * T,oy = (j - tile.tj) * T,near = o => o.x1 + ox > W.x0 && o.x0 + ox < W.x1 && o.y1 + oy > W.y0 && o.y0 + oy < W.y1;
    for (const o of fp.b) if (near(o)) b.push(ox || oy ? {ring:o.ring.map(p => [p[0] + ox,p[1] + oy]),x0:o.x0 + ox,y0:o.y0 + oy,x1:o.x1 + ox,y1:o.y1 + oy} : o);
-   for (const o of fp.s) if (near(o)) s.push(ox || oy ? seg([o.a[0] + ox,o.a[1] + oy],[o.b[0] + ox,o.b[1] + oy],o.hw,o.rail) : o);
+   for (const o of fp.s) if (near(o)) s.push(ox || oy ? seg([o.a[0] + ox,o.a[1] + oy],[o.b[0] + ox,o.b[1] + oy],o.hw,o.rail,o.z) : o);
   }
   if (wait) return null;
   // 列車的實體股道；開頁時可能比圖磚晚到，最多等 8 秒（載不到就只照圖磚的鐵軌）
@@ -104,6 +106,20 @@ export function createLandscapeXmas(api,{data = null} = {}) {
  }
  // 點到線段的距離
  const segDist = (x,y,{a,b}) => {const dx = b[0] - a[0],dy = b[1] - a[1],L = dx * dx + dy * dy,t = L ? Math.max(0,Math.min(1,((x - a[0]) * dx + (y - a[1]) * dy) / L)) : 0;return Math.hypot(a[0] + dx * t - x,a[1] + dy * t - y);};
+ // 花圈（圓心 x,y,z、外圈半徑 R、盤面沿 theta 轉正後的 x 方向）卡到的那段軌道的方位角；沒卡到回 null。實體股道沒有高度，只比圖磚的鐵軌。
+ function wreathTrack(rails,x,y,z,R,theta) {
+  const c = Math.cos(theta),s = -Math.sin(theta),near = R + WREATH_GAP;
+  for (const o of rails) {
+   if (o.x1 < x - near || o.x0 > x + near || o.y1 < y - near || o.y0 > y + near) continue;
+   const dx = o.b[0] - o.a[0],dy = o.b[1] - o.a[1],L = dx * dx + dy * dy;if (!L) continue;
+   for (let k = -8;k <= 8;k++) {
+    const u = k / 8 * R,h = Math.sqrt(R * R - u * u),px = x + c * u,py = y + s * u;
+    const t = Math.max(0,Math.min(1,((px - o.a[0]) * dx + (py - o.a[1]) * dy) / L)),top = o.z[0] + (o.z[1] - o.z[0]) * t;
+    if (z + h > top - TRACK_LOW && z - h < top + TRACK_HIGH && Math.hypot(o.a[0] + dx * t - px,o.a[1] + dy * t - py) < WREATH_GAP) return (Math.atan2(dx,dy) * 180 / Math.PI + 360) % 360;
+   }
+  }
+  return null;
+ }
  // 圖磚群組的座標（y 朝上、−z 朝北）→ 公尺、z 朝上；地面高照 engine 的 groundAt 換到同一個座標。
  function build(tile,st) {
   tile.group.updateMatrixWorld(true);
@@ -118,14 +134,31 @@ export function createLandscapeXmas(api,{data = null} = {}) {
     || ob.s.some(o => {const w = o.rail ? r + RAIL_GAP : o.hw + pot;return o.x1 > x - w && o.x0 < x + w && o.y1 > y - w && o.y0 < y + w && segDist(x,y,o) < w;});};
   // 個別站房的覆寫（MAP_PLACE，例：新竹的正面朝向）優先於從月台推的朝向；web 裡那幾項只給新地景，蓋過外層同名的。
   const fix = MAP_PLACE[st.id],web = fix?.web,want = web?.front ?? fix?.front,fronts = o.bearing != null ? [null] : want != null ? [want] : o.front != null ? [o.front] : [180,0,90,270];
-  let geometry = null,report = null;
+  const rails = ob.s.filter(o => o.z),onTrack = (...a) => wreathTrack(rails,...a);
+  const dress = (front,more,center = o.center) => decorateMapStation(st.far,{id:st.id,bearing:o.bearing,place:front == null ? web && {...fix,...web} : {wreath:o.wreath,small:o.small,...fix,...web,front,...more},frame,ground:g.y,center,blocked,onTrack});
+  let geometry = null,report = null,hung = null;
   for (const front of fronts) {
-   const r = decorateMapStation(st.far,{id:st.id,bearing:o.bearing,place:o.bearing != null ? web && {...fix,...web} : {wreath:o.wreath,small:o.small,...fix,...web,front},frame,ground:g.y,center:o.center,blocked});
+   const r = dress(front);
    geometry?.dispose();geometry = r.geometry;report = r.report;if (report.tree) break;
   }
+  // 推出來的正面是順著軌道的（高架站的站房偏在月台一端），花圈會卡在軌道上：樹留在原地，花圈改掛垂直軌道的兩側，先試靠近原本正面的那側；
+  // 每側先對站房本體的中線、那裡沒有牆再對整座站的中線；都掛不了就不掛。
+  if (report.wreathTrack != null) {
+   const was = fronts[0] ?? web?.front ?? o.bearing + 180,turn = a => Math.abs(((a - was) % 360 + 540) % 360 - 180);
+   const sides = [report.wreathTrack + 90,report.wreathTrack + 270].sort((a,b) => turn(a) - turn(b));
+   for (const [front,center] of sides.flatMap(f => [[f,o.center],[f,null]])) {
+    const r = dress(front,{tree:false,wall:true},center);
+    if (r.report.wreath) {hung = r.geometry;report = {...r.report,...report};break;}
+    r.geometry.dispose();
+   }
+  }
   const geo = new THREE.BufferGeometry();
-  for (const name of ['position','normal','color','glow']) {const a = geometry.getAttribute(name);geo.setAttribute(name,new THREE.BufferAttribute(a.array,a.itemSize));}
-  geo.computeBoundingSphere();geometry.dispose();
+  for (const name of ['position','normal','color','glow']) {
+   const a = geometry.getAttribute(name),w = hung?.getAttribute(name);let array = a.array;
+   if (w) {array = new Float32Array(w.array.length + a.array.length);array.set(w.array);array.set(a.array,w.array.length);}   // 改掛的花圈在前、樹在後（同 decorateMapStation 的順序）
+   geo.setAttribute(name,new THREE.BufferAttribute(array,a.itemSize));
+  }
+  geo.computeBoundingSphere();geometry.dispose();hung?.dispose();
   const mesh = new THREE.Mesh(geo,material);mesh.name = 'xmas-station';mesh.userData.report = report;mesh.visible = false;mesh.rotation.x = -Math.PI / 2;mesh.position.y = g.y;tile.group.add(mesh);
   return mesh;
  }

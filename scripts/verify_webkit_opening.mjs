@@ -11,7 +11,7 @@ const lateVisible = args.includes('--late-visible');
 assert.ok(!(lateVisible && (idle || exact)), '--late-visible 使用自然播放，請單獨執行');
 const url = new URL(args.find(s => !s.startsWith('--')) || 'https://railisland.tw/');
 url.searchParams.set('opening', '1');
-const films = ['kaohsiung-dusk', 'taipei-dusk'];
+const films = ['kaohsiung-ride', 'taipei-ride'];
 const clockStart = '2026-12-09T19:56:00+08:00';
 const browser = await webkit.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2,
@@ -133,7 +133,7 @@ try {
   if (exact) {
     await page.waitForFunction(() => {
       const v = document.querySelector('#hop .hop-sc.on video');
-      return v?.currentSrc.endsWith('/taipei-dusk.mp4') && !v.paused && v.currentTime >= 1.90;
+      return v?.currentSrc.endsWith('/taipei-ride.mp4') && !v.paused && v.currentTime >= 1.90;
     }, null, { timeout: 10000 });
     await page.locator('#hop .hop-sc.on video').evaluate(v => { v.pause(); v.currentTime = 2; });
     await page.waitForFunction(() => {
@@ -167,7 +167,7 @@ try {
   lastSample = await result.jsonValue(); lastSampleAt = Date.now();
   const { input, outcome, firstComputedRadiusMs } = lastSample;
   assert.equal(outcome, 'ready');
-  assert.ok(input?.trusted && input.src.endsWith('/taipei-dusk.mp4'), '進站鍵或影片未對上');
+  assert.ok(input?.trusted && input.src.endsWith('/taipei-ride.mp4'), '進站鍵或影片未對上');
   const timing = { scheduledUnixMs: targetUnixMs, sentUnixMs: keySent, deliveredUnixMs: input.unixMs,
     deliveryMs: input.unixMs - keySent, actualVideoSeconds: input.time };
   log('key-timing', timing);

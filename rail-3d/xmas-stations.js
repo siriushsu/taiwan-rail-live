@@ -290,6 +290,8 @@ function covered(model,rot,x,y,r,G,h) {
  });
  return hit;
 }
+// 花圈外圈（甜甜圈加鈴鐺）是半徑參數的幾倍。
+const WREATH_R = 1.34;
 // 樹圍：廣場大樹最下層樹冠的半徑（高 10.9 的樹是 3.3＋燈串 .1，跟著樹高縮放）再留 2 公尺。
 export const treeRadius = th => th * 3.4 / 10.9 + 2;
 // 圓（x,y,r）碰不碰到多邊形（[[x,y],…]，頭尾不用重複）：圓心在裡面，或離任一邊不到 r。
@@ -316,8 +318,9 @@ export function modelFootprint(model,frame,G) {
 // frame：把 model 的世界座標換成「公尺、+x 東、+y 北、+z 上」的矩陣（舊地景 station-layer 的場景本來就是，不用給；新地景的 y 朝上，要給）；
 // ground：那個座標裡的地面高（不給就用 model.position.z）；center：站房本體的中心 [x,y]（frame 的座標，不給就用整座模型含月台的外框中心）。
 // blocked(x,y,r,th)：frame 座標裡圓心 (x,y)、樹圍半徑 r、高 th 的樹種得下嗎（新地景給圖磚裡的建物外框、車道、鐵軌與別座站房；舊地景給 3D 建物圖層；不給就只避開站房自己）。
+// onTrack(x,y,z,R,theta)：frame 座標裡圓心 (x,y,z)、外圈半徑 R、面朝 theta 轉正後 −y 的花圈會不會卡在軌道上；會就回傳那段軌道的方位角（不掛花圈，記在 report.wreathTrack），不會回 null。place.tree 給 false＝不種樹；place.wall＝花圈正後方要有牆才掛。
 // 回傳合併好的幾何（同一個座標、z 以地面為 0）與找到的位置（report.treeAt 是 frame 座標、report.treeR 是樹圍半徑）。
-export function decorateMapStation(model,{id,bearing = 0,place = MAP_PLACE[id] || {},frame = null,ground = null,center = null,blocked = null}) {
+export function decorateMapStation(model,{id,bearing = 0,place = MAP_PLACE[id] || {},frame = null,ground = null,center = null,blocked = null,onTrack = null}) {
  const kit = createStationKit({glow:false}),root = new THREE.Group(),G = ground ?? model.position.z;
  // 把站房轉成「正面朝 −y」：正面朝向＝鏡頭在的那一側（bearing 的反方向）。
  const b = (place.front ?? bearing + 180) * Math.PI / 180,ux = Math.sin(b),uy = Math.cos(b),theta = -Math.PI / 2 - Math.atan2(uy,ux);
@@ -330,13 +333,16 @@ export function decorateMapStation(model,{id,bearing = 0,place = MAP_PLACE[id] |
   // 花圈：最前面那一層牆（離最前緣 4 公尺內）的六成高、介於 3～14 公尺，貼在那個高度的牆面上；平房小站的花圈跟著牆高縮小（半徑 1.2～2.4 公尺）。
   let wallTop = G;rows.forEach((y,k) => {if (y < front + 4) wallTop = Math.max(wallTop,G + k * 2 + 2);});
   const wr = Math.max(1.2,Math.min(2.4,(wallTop - G) * .22)),z = G + (place.z ?? Math.max(3,Math.min(14,(wallTop - G) * .6)));
-  const wy = (place.z != null ? frontProfile(model,rot,cx,wr,G,top) : rows)[Math.floor((z - G) / 2)];
-  if (place.wreath !== false && Number.isFinite(wy)) {kit.facadeWreath(root,[cx,wy - .4,z],wr);report.wreath = [+cx.toFixed(1),+(wy - .4).toFixed(1),+(z - G).toFixed(1)];}
+  const row = Math.floor((z - G) / 2);let wy = (place.z != null ? frontProfile(model,rot,cx,wr,G,top) : rows)[row];
+  if (place.wall && !(frontProfile(model,rot,cx,wr / 2,G,top)[row] < wy + 4)) wy = Infinity;   // 圓心左右半個半徑內、後方 4 公尺內（門廊深度，同 wallTop）沒有牆＝掛在站體外的半空中
+  const wf = wy - .4,hit = place.wreath !== false && Number.isFinite(wy) ? onTrack?.(Math.cos(theta) * cx + Math.sin(theta) * wf,-Math.sin(theta) * cx + Math.cos(theta) * wf,z,wr * WREATH_R,theta) ?? null : null;
+  if (hit !== null) report.wreathTrack = hit;
+  else if (place.wreath !== false && Number.isFinite(wy)) {kit.facadeWreath(root,[cx,wy - .4,z],wr);report.wreath = [+cx.toFixed(1),+(wy - .4).toFixed(1),+(z - G).toFixed(1)];}
   // 樹：正面前方 16 公尺、中心線右邊 22 公尺（不擋正門）；那裡上空有站房（雨棚、天棚）或樹圍碰到別的建物（blocked）就換左邊、再往前。
   // 八處都不行就照同樣八個方向往外 1.5、2 倍再找；還是不行就把樹縮成 3/4、1/2 重找一輪；都不行這座不種樹（花圈照掛）。
   // 樹高跟著站房：平房小站 16 公尺、大站最高 30；地下站出入口旁 7 公尺。樹越大離站房越遠，上空有站房的位置要避開整個樹圍。
   const th0 = place.small ? 7 : Math.max(16,Math.min(30,12 + (top - G) * .4)),c = Math.cos(theta),s = Math.sin(theta);
-  search: for (const th of place.tree ? [th0] : [th0,th0 * .75,th0 * .5]) {
+  search: for (const th of place.tree === false ? [] : place.tree ? [th0] : [th0,th0 * .75,th0 * .5]) {
    const k = place.small ? .35 : Math.max(1,th / 18),base = th * .3,R = treeRadius(th);
    for (const m of place.tree ? [1] : [1,1.5,2]) for (const [dx,dy] of place.tree ? [place.tree] : [[22,16],[-22,16],[22,26],[-22,26],[34,20],[-34,20],[22,38],[-22,38]].map(([x,y]) => [x * k * m,y * k * m])) {
     const x = cx + dx,y = front - dy,fx = c * x + s * y,fy = -s * x + c * y;   // (fx,fy)＝轉正之前（frame）的座標

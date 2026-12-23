@@ -910,7 +910,8 @@
     if (samples.some(s => s.rain && s.at <= start + 600e3) && late.length && !late.some(s => s.rain)) out.push('clear');
     return out;
   }
-  // /api/weather 的一筆。規則跟 App 的 railcore LiveWeather 同一份：雷達 3×3 最大值 20 dBZ 以上算下雨，霧看測站能見度與天氣欄。
+  // /api/weather 的一筆。規則跟 App 的 railcore LiveWeather 同一份：雷達 3×3 最大值 20 dBZ 以上、而且地面確認才算下雨（groundRain），
+  // 霧看測站能見度與天氣欄。
   const numOf = s => (s.trim() !== '' && Number.isFinite(+s) ? +s : null);
   function visibilityKm(v) {
     if (typeof v !== 'string') return null;
@@ -938,12 +939,28 @@
     try { cells = Uint8Array.from(atob(r.data), c => c.charCodeAt(0)); } catch (e) { cells = null; }
     const radar = cells && r.w > 0 && r.h > 0 && r.res > 0 && cells.length === r.w * r.h ? { lon0: r.lon0, lat0: r.lat0, res: r.res, w: r.w, h: r.h, cells } : null;
     const o = body.obs || {}, f = Array.isArray(o.fields) ? o.fields : [], iLon = f.indexOf('lon'), iLat = f.indexOf('lat'), iW = f.indexOf('weather'), iV = f.indexOf('vis');
-    const stations = [];
+    const stations = [], wx = [];
     for (const c of Array.isArray(o.rows) ? o.rows : []) {
       const fog = Array.isArray(c) ? fogOf(c[iW], c[iV]) : null;
       if (fog !== null && Number.isFinite(c[iLon]) && Number.isFinite(c[iLat])) stations.push({ lon: c[iLon], lat: c[iLat], fog });
+      if (Array.isArray(c) && typeof c[iW] === 'string' && Number.isFinite(c[iLon]) && Number.isFinite(c[iLat])) wx.push({ lon: c[iLon], lat: c[iLat], wet: c[iW].includes('雨') });
     }
-    return { at, radar, stations };
+    // 雨量站（O-A0002-001）10 分鐘雨量；沒值的站不算。
+    const g = body.rain || {}, gf = Array.isArray(g.fields) ? g.fields : [], gLon = gf.indexOf('lon'), gLat = gf.indexOf('lat'), gP = gf.indexOf('p10m'), gauges = [];
+    for (const c of Array.isArray(g.rows) ? g.rows : []) {
+      if (Array.isArray(c) && Number.isFinite(c[gLon]) && Number.isFinite(c[gLat]) && Number.isFinite(c[gP])) gauges.push({ lon: c[gLon], lat: c[gLat], wet: c[gP] > 0 });
+    }
+    return { at, radar, stations, wx, gauges };
+  }
+  // 地面確認（issue #139）：最近 4 個雨量站裡有一站 10 分鐘雨量 > 0，或最近 4 個測站裡有一站天氣欄有「雨」字，就是地面有雨。
+  // 只看 25 公里內（跟霧同一套取站）。兩種站都沒有回 null，呼叫端退回只看雷達。
+  function groundRain(frame, lon, lat) {
+    const kx = 111.32 * Math.cos(lat * Math.PI / 180);
+    const near = list => (list || []).map(s => ({ d2: ((s.lon - lon) * kx) ** 2 + ((s.lat - lat) * 110.57) ** 2, wet: s.wet }))
+      .filter(s => s.d2 <= 625).sort((a, b) => a.d2 - b.d2).slice(0, 4);
+    const g = near(frame.gauges), o = near(frame.wx);
+    if (!g.length && !o.length) return null;
+    return g.some(s => s.wet) || o.some(s => s.wet);
   }
   function weatherAt(frame, lon, lat, visual = false) {
     const r = frame.radar;
@@ -960,7 +977,8 @@
     const near = frame.stations.map(s => ({ w: 1 / (((s.lon - lon) * kx) ** 2 + ((s.lat - lat) * 110.57) ** 2 + 1), fog: s.fog }))
       .filter(s => 1 / s.w - 1 <= 625).sort((a, b) => b.w - a.w).slice(0, 4);
     const sum = near.reduce((n, s) => n + s.w, 0);
-    const rain = dbz >= 20;
+    // 雷達到門檻但附近地面站都說沒雨（雨下不到地面、雨區邊緣、雨停後殘留回波）就不畫雨；附近沒有站才只看雷達。
+    const rain = dbz >= 20 && groundRain(frame, lon, lat) !== false;
     const amount = rain ? .3 + .7 * Math.min(1, (dbz - 20) / 25) : 0;
     return { rain, ...(visual ? { amount } : {}), fog: sum ? near.reduce((n, s) => n + s.w * s.fog, 0) / sum : 0 };
   }

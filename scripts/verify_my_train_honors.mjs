@@ -297,7 +297,8 @@ section('天氣資料', () => {
   const W = 6, cells = new Uint8Array(W * W);
   cells[3 * W + 3] = 25; cells[0] = 255; cells[5 * W] = 19;
   const body = { radar: { at: '2026-01-01T00:00:00+08:00', res: .1, w: W, h: W, lon0: 120, lat0: 23, data: Buffer.from(cells).toString('base64') },
-    obs: { fields: ['id', 'lon', 'lat', 'weather', 'vis'], rows: [['a', 120.3, 23.3, '有霧', '<1'], ['b', 123, 26, '晴', '>30'], ['c', 'x', 23, '霧', '1'], ['d', 121, 24, null, null]] } };
+    obs: { fields: ['id', 'lon', 'lat', 'weather', 'vis'], rows: [['a', 120.3, 23.3, '有霧', '<1'], ['b', 123, 26, '晴', '>30'], ['c', 'x', 23, '霧', '1'], ['d', 121, 24, null, null]] },
+    rain: { fields: ['id', 'lon', 'lat', 'p10m', 'p1h'], rows: [['g', 120.3, 23.3, .5, 1]] } };
   const frame = P.weatherFrame(body), at = (lon, lat) => { const out = P.weatherAt(frame, lon, lat); golden.push({ fn: 'weatherAt', body, lon, lat, out }); return out; };
   check(frame && frame.radar && frame.stations.length === 2, '格式正確的資料讀得進來，座標或天氣缺的站不算');
   check(at(120.3, 23.3).rain, '站在回波上有雨');
@@ -314,6 +315,26 @@ section('天氣資料', () => {
   check(P.weatherFrame(null) === null && P.weatherFrame({}) === null && P.weatherFrame({ radar: { at: 'x' } }) === null, '時間不對回 null');
   check(P.weatherFrame({ radar: { ...body.radar, data: '%%' } })?.radar === null, 'base64 壞掉只丟雷達');
   check(P.weatherFrame({ radar: { ...body.radar, w: 5 } })?.radar === null, '長寬對不上只丟雷達');
+  // issue #139：雷達到門檻還要地面確認（最近 4 個雨量站 10 分鐘雨量 > 0，或最近 4 個測站天氣欄有「雨」），附近沒站才只看雷達。
+  const OBS = body.obs.fields, GAUGE = body.rain.fields;
+  const wet = (obs, gauges, lon = 120.3, lat = 23.3) => {
+    const b = { radar: body.radar, obs: { fields: OBS, rows: obs }, rain: { fields: GAUGE, rows: gauges } };
+    const out = P.weatherAt(P.weatherFrame(b), lon, lat); golden.push({ fn: 'weatherAt', body: b, lon, lat, out });
+    const vis = P.weatherAt(P.weatherFrame(b), lon, lat, true);
+    check(out.rain === (vis.amount > 0), '畫面雨量跟下不下雨一致', js(vis));
+    return out.rain;
+  };
+  check(!wet([['k', 120.32, 23.31, '陰', '>30']], [['g', 120.31, 23.3, 0, 0]]), '回波 25 dBZ 但雨量站 0、測站「陰」不下雨（#139）');
+  check(!wet([], [['g', 120.31, 23.3, 0, 1.5]]), '只有 1 小時雨量、10 分鐘是 0 不算（雨停了）');
+  check(wet([], [['g', 120.31, 23.3, .5, .5]]), '雨量站 10 分鐘 > 0 下雨');
+  for (const w of ['陰有雨', '雷雨', '陣雨', '多雲有陣雨']) check(wet([['k', 120.32, 23.31, w, null]], [['g', 120.31, 23.3, 0, 0]]), `測站寫「${w}」下雨`);
+  check(wet([['k', 121.5, 23.3, '陰', null]], [['g', 121.5, 23.3, 0, 0]]), '25 公里內一站都沒有：只看雷達');
+  check(!wet([['k', 120.32, 23.31, '陰', null]], [['g', 120.31, 23.3, null, null]]), '雨量站沒值的不算，改看測站：沒寫雨就不下雨');
+  check(wet([], [['g', 120.31, 23.3, null, null]]), '附近的站全都沒值：只看雷達');
+  const ring = [1, 2, 3, 4].map(k => ['g' + k, 120.3 + k * .01, 23.3, 0, 0]);
+  check(!wet([], [...ring, ['g5', 120.36, 23.3, .5, .5]]), '第 5 近的站有雨不算（最近 4 站）');
+  check(wet([], [...ring.slice(0, 3), ['g5', 120.36, 23.3, .5, .5]]), '第 4 近的站有雨算');
+  check(!wet([['k', 120, 23.5, '大雨', null]], [['g', 120, 23.5, 5, 9]], 120, 23.5), '地面有雨但回波只有 19 dBZ 不算');
   const fog = (vis, weather) => P.weatherAt(P.weatherFrame({ radar: body.radar, obs: { fields: body.obs.fields, rows: [['a', 120, 23, weather, vis]] } }), 120, 23).fog;
   check(fog('<1', '') > fog('2-5', '') && fog('2-5', '') > fog('>30', ''), '能見度級距排得出順序', `${fog('<1', '')} ${fog('2-5', '')} ${fog('>30', '')}`);
   check(fog('>30', '有霾') === .3 && fog('>30', '霧') === .85, '天氣描述蓋過好的能見度');
