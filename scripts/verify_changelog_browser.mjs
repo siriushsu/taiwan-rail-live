@@ -287,7 +287,9 @@ const widths = [360, 375, 414, 768];
 // 12/24：列車視角上方與小地圖的英日韓 ridelabels1224。
 // 12/24：列車視角橫拿時避開動態島 rideisland1224。
 // 12/24：列車視角的左窗、右窗 ridewindow1224。
-const expectedHistoryCount = 811;
+// 12/24：列車視角的陽光 ridesun1224。
+// 12/24：沿線老站房 rideheritage1224。
+const expectedHistoryCount = 813;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
