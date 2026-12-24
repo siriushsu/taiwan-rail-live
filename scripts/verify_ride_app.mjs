@@ -1,6 +1,8 @@
 // App 車窗頁（ride/app/）：同一個無視窗瀏覽器開兩頁。一頁是主頁地圖，扮演 App，把一班車的位置照 ride/app/map.js 檔首的格式送出；
 // 另一頁是 App 內嵌的車窗頁。確認進得去、車窗跟地圖在同一站間、同一時刻，天氣鈕點得到，回地圖有通知。
-// node scripts/verify_ride_app.mjs [--only=tra,sleigh,車外,hsr,afr,metro,live,R,KR,C,A,BL,KO] [--shots=資料夾] [--webkit] [--log]
+// node scripts/verify_ride_app.mjs [--only=tra,sleigh,車外,hsr,afr,metro,live,R,KR,C,A,BL,KO] [--shots=資料夾] [--webkit] [--log] [--wide] [--turn] [--lang=en|ja|ko]
+// --wide 橫拿進場；--turn 進場之後才轉向（直轉橫，加 --wide 是橫轉直），後面的檢查都用轉過去的那一邊。
+// 帶 --lang 只驗上方那排字：每個視角都是譯文、不壓到「回地圖」，車內螢幕讀到的仍是中文原字。
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import fs from 'node:fs';
@@ -11,7 +13,7 @@ import { chromium, webkit } from 'playwright';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = Object.fromEntries(process.argv.slice(2).map(a => { const [k, v = '1'] = a.replace(/^--/, '').split('='); return [k, v]; }));
-for (const k of Object.keys(args)) if (!['only', 'shots', 'webkit', 'log', 'wide'].includes(k)) { console.error('不認得的參數：' + k); process.exit(2); }
+for (const k of Object.keys(args)) if (!['only', 'shots', 'webkit', 'log', 'wide', 'turn', 'lang'].includes(k)) { console.error('不認得的參數：' + k); process.exit(2); }
 execFileSync(process.execPath, [path.join(root, 'scripts/build_ride_app.mjs'), '--check'], { stdio: 'inherit' });
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml',
@@ -32,8 +34,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const browser = args.webkit ? await webkit.launch({ headless: true })
   : await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
 let failed = 0;
-// --wide＝橫拿。safe 依序是上、右、下、左
-const view = args.wide ? { width: 852, height: 393 } : { width: 393, height: 852 }, safe = args.wide ? [0, 59, 21, 59] : [59, 0, 34, 0];
+// safe 依序是上、右、下、左
+const tall = { view: { width: 393, height: 852 }, safe: [59, 0, 34, 0] }, wide = { view: { width: 852, height: 393 }, safe: [0, 59, 21, 59] };
+const first = args.wide ? wide : tall, last = args.turn ? (args.wide ? tall : wide) : first;
+let { view, safe } = first;
 try {
   const context = await browser.newContext({ viewport: view, locale: 'zh-TW', timezoneId: 'Asia/Taipei', isMobile: !args.webkit, hasTouch: true, deviceScaleFactor: 2 });
   await context.route('https://**', r => r.abort());
@@ -138,6 +142,20 @@ try {
     return ['mm1', 'mm1open'].map(id => d.getElementById(id)).filter(e => e?.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map(e => e.getBoundingClientRect())
       .filter(r => r.width > 1 && r.right > right - 98 && r.left < right && r.top < top + 44 && r.bottom > top).map(r => [r.left, r.top, r.right, r.bottom].map(Math.round));
   };
+  // 看得到的字、按鈕與面板都不能伸到動態島、瀏海或底部橫條底下
+  const cut = ([st, sr, sb, sl]) => {
+    const d = document.querySelector('#en1Ride.show iframe').contentDocument, W = innerWidth, H = innerHeight, out = [];
+    for (const e of d.querySelectorAll('button, a, input, #hint, #l90left, #l90title, #l90next, #mm1, #mm1open, #storyCaption, #controls, #views19, #sky')) {
+      const r = e.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2 || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      if (r.left < sl - .5 || r.top < st - .5 || r.right > W - sr + .5 || r.bottom > H - sb + .5) out.push([e.id || e.textContent.trim().slice(0, 8), ...[r.left, r.top, r.right, r.bottom].map(Math.round)].join(' '));
+    }
+    return out;
+  };
+  const underBack = ([st, sr]) => {
+    const d = document.querySelector('#en1Ride.show iframe').contentDocument, right = innerWidth - Math.max(8, sr), top = Math.max(10, st);
+    return ['l90title', 'l90next', 'hint', 'l90left'].map(id => d.getElementById(id)).filter(e => e?.checkVisibility()).filter(e => { const r = e.getBoundingClientRect(); return r.right > right - 98 && r.top < top + 44 && r.bottom > top; }).map(e => e.id);
+  };
   // 天氣鈕跟同時看得到的控件、安全範圍、右上角留給 App 的「回地圖」都不能重疊
   const crowded = ([st, sr, sb, sl]) => {
     const d = document.querySelector('#en1Ride.show iframe').contentDocument, sky = d.getElementById('sky'), W = innerWidth, H = innerHeight;
@@ -151,20 +169,43 @@ try {
     }
     return out;
   };
+  // 各視角畫到頁面上的字。textContent 給車內螢幕讀，是中文原字，所以這裡讀文字節點
+  const labelled = async () => {
+    const f = document.querySelector('#en1Ride.show iframe'), w = f.contentWindow, d = f.contentDocument, out = [];
+    const ids = ['#l90title', '#l90next', '#l90left', '#hint b', '#scope'];
+    for (const b of [...d.querySelectorAll('#views19 button[data-v]')].filter(b => b.offsetWidth || !b.hidden)) {
+      d.body.dispatchEvent(new w.PointerEvent('pointerdown', { bubbles: true }));   // 上方那排久沒碰會收起
+      b.click(); await new Promise(ok => setTimeout(ok, 700));
+      const shown = ids.map(q => d.querySelector(q)).filter(e => e?.checkVisibility()).map(e => [...e.childNodes].map(n => n.data ?? '').join(''));
+      const tail = w.getComputedStyle(d.querySelector('#l90next'), '::after').content;
+      if (/^"/.test(tail)) shown.push(tail.slice(1, -1));
+      // 整頁看得到的字也一起讀，找沒翻到的
+      const all = [], walk = d.createTreeWalker(d.body, NodeFilter.SHOW_TEXT);
+      while (walk.nextNode()) if (walk.currentNode.data.trim() && !/^(SCRIPT|STYLE)$/.test(walk.currentNode.parentElement.tagName) && walk.currentNode.parentElement.checkVisibility({ opacityProperty: true, visibilityProperty: true })) all.push(walk.currentNode.data.trim());
+      out.push({ view: b.dataset.v, shown, all, source: d.querySelector('#l90next').textContent });
+    }
+    return out;
+  };
   const cases = [['tra'], ['sleigh'], ['sleigh', '車外'], ['hsr'], ['afr'], ['metro', 'mrt', 'R'], ['metro', 'krtc', 'KR'], ['metro', 'krtc', 'C'], ['metro', 'tymc', 'A'], ['live', 'mrt', 'BL'], ['live', 'krtc', 'KO']];
   const only = args.only?.split(',');
   for (const [kind, ...a] of cases) {
     if (only && !only.includes(kind) && !only.includes(a.at(-1))) continue;
     const name = [kind, ...a].join('-'), errors = [];
+    ({ view, safe } = first);
     const page = await context.newPage();
+    // 手機系統給的安全範圍。WebKit 無視窗給不了，那邊驗的是只靠 App 進場時那組數字
+    const cdp = args.webkit ? null : await context.newCDPSession(page);
+    const hold = async to => { ({ view, safe } = to); await page.setViewportSize(view);
+      await cdp?.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: safe[0], right: safe[1], bottom: safe[2], left: safe[3] } }); };
     try {
+      await hold(first);
       page.on('pageerror', e => errors.push(String(e).slice(0, 300)));
       if (args.log) page.on('console', m => { if (!/favicon/.test(m.text())) console.log('   ›', m.type(), m.text().slice(0, 400)); });
       await page.addInitScript(() => { window.posts = []; window.RailRideHost = { post: j => window.posts.push(JSON.parse(j)) }; });
       if (args.log) await page.addInitScript(() => { if (top === window) setInterval(() => { const f = document.querySelector('#en1Ride iframe')?.contentWindow; if (f) console.log('狀態', f.document.readyState, 'trip23', !!f.trip23?.load, 'feed', !!f.rideFeed, 'line', f.core90?.line?.id, 'changing', f.core90?.changing, 'ride', !!f.ride?.state, 'failed', f.rideFailed, f.location.href.slice(-160)); }, 3000); });
       const open = await map.evaluate(a => fakeApp.start(...a), [kind, ...a]);
       assert(open, '地圖上找不到這種車');
-      await page.goto(`${site}ride/app/?app=1&lang=zh-TW&theme=light&safe=${safe}&tier=standard`);
+      await page.goto(`${site}ride/app/?app=1&lang=${args.lang || 'zh-TW'}&theme=light&safe=${safe}&tier=standard`);
       await page.waitForFunction(() => posts.some(p => p.type === 'loaded'), null, { timeout: 15000 });
       const t0 = Date.now();
       await page.evaluate(j => RailRide.open(j), JSON.stringify(open));
@@ -178,6 +219,27 @@ try {
       await page.waitForFunction(() => posts.some(p => p.type === 'ready' || p.type === 'failed'), null, { timeout: 60000 });
       const posts = await page.evaluate(() => window.posts), ms = Date.now() - t0;
       assert(posts.some(p => p.type === 'ready'), '沒有進到車窗：' + JSON.stringify(posts));
+      if (args.turn) { await hold(last); await sleep(900); await page.touchscreen.tap(view.width * .43, view.height * .3); }   // 碰一下，上方那排才不會在檢查途中收起
+      if (args.lang) {
+        const seen = await page.evaluate(labelled);
+        for (const x of seen) {
+          console.log('   ', x.view, JSON.stringify(x.shown));
+          if (args.log) console.log('    整頁', JSON.stringify([...new Set(x.all)]));
+          assert(x.shown.length >= 4 || kind === 'sleigh', '上方的字沒有齊：' + x.shown);
+          for (const s of [...x.shown, ...x.all]) assert(!(args.lang === 'ja' ? /下一站|停靠|停站|示意|距下|[台臺]鐵|駕駛|號誌| 次 | 往 |車尾/ : /[\u4e00-\u9fff]/).test(s), `${x.view} 還有中文：${s}`);
+        }
+        if (kind !== 'sleigh') assert(/^(下一站|停靠|終點|待避|折返) /.test(seen[0].source), '車內螢幕讀的原字變了：' + seen[0].source);
+        if (args.shots) { fs.mkdirSync(args.shots, { recursive: true }); await page.screenshot({ path: path.join(args.shots, `${name}-${args.lang}.png`) }); }
+        assert.deepEqual(await page.evaluate(crowded, safe), [], '上方的字壓到別的控件');
+        assert.deepEqual(await page.evaluate(underBack, safe), [], '上方的字壓到回地圖');
+        await sleep(4300); // 控制列收起後，上方換成窄的排法
+        const head = await page.evaluate(heading);
+        assert(head.top >= safe[0] && head.left >= safe[3] && head.right <= view.width - safe[1] - 106 && head.side <= view.width - safe[1], '頂端說明的位置：' + JSON.stringify(head));
+        assert.deepEqual(errors, []);
+        on = false; await pump;
+        console.log('✓', name, args.lang);
+        continue;
+      }
       const rows = [];
       for (let i = 0; i < 6; i++) {
         await sleep(2000);
@@ -187,7 +249,9 @@ try {
       const head = await page.evaluate(heading);
       assert(head.top >= safe[0] && head.left >= safe[3] && head.right <= view.width - safe[1] - 106 && head.side <= view.width - safe[1] && !head.env, '頂端說明的位置：' + JSON.stringify(head));
       assert.deepEqual(await page.evaluate(cardUnderBack, safe), [], '小地圖卡片壓到回地圖');
+      await page.touchscreen.tap(view.width * .43, view.height * .3); await sleep(500);
       if (args.shots) { fs.mkdirSync(args.shots, { recursive: true }); await page.screenshot({ path: path.join(args.shots, name + '.png') }); }
+      assert.deepEqual(await page.evaluate(cut, safe), [], '伸到動態島或螢幕邊緣底下');
       assert(await page.evaluate(async () => {
         const d = document.querySelector('#en1Ride.show iframe').contentDocument, css = d.createElement('style');
         css.textContent = 'x-late{top:env(safe-area-inset-top)}'; d.head.append(css); await new Promise(requestAnimationFrame);
@@ -214,7 +278,7 @@ try {
       if (kind === 'tra') {   // 車上螢幕的音樂鍵：照 App 給的狀態顯示，按了只送出去
         const play = ride.getByRole('button', { name: '播放或暫停音樂' }).first(), next = ride.getByRole('button', { name: '換一首' }).first();
         await ride.getByRole('button', { name: '車內', exact: true }).tap({ timeout: 4000 });   // 小地圖卡在車內視角才有
-        await ride.getByRole('button', { name: '展開', exact: true }).tap({ timeout: 8000 });
+        if (view.height > view.width) await ride.getByRole('button', { name: '展開', exact: true }).tap({ timeout: 8000 });   // 橫拿本來就是整張
         assert(await play.isDisabled(), 'App 還沒送音樂狀態，按鍵應該停用');
         await page.evaluate(() => RailRide.music('{"playing":false,"title":"測試曲"}'));
         await play.tap({ timeout: 5000 }); await next.tap({ timeout: 5000 });

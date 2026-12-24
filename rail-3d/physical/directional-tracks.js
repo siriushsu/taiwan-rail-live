@@ -192,8 +192,8 @@ function shalunTurnback(dispatch,{paths},geometry) {
 }
 
 function yuanliDispatch(dispatch,{paths},geometry) {
-  if (paths[1061]?.lengthM!==7781.389843188314 || !paths[1061].walk ||
-      paths[1061].walk!==paths[20079]?.walk) return dispatch;
+  // 兩條走法相同＝苑裡—日南已改成左側進路。比內容，不比長度或同一個物件：後面還會照空照圖重描股道，兩者都會變。
+  if (!paths[1061]?.walk || JSON.stringify(paths[1061].walk)!==JSON.stringify(paths[20079]?.walk)) return dispatch;
   let plans;
   for(const [key,p] of Object.entries(dispatch.plans)){
    if(!key.startsWith('tra_sched:'))continue;

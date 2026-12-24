@@ -18,6 +18,7 @@ const T = 1280;      // 一格的邊長
 const TOL = 1.5;     // 差這麼多才看得出列車不在鐵軌上；圖磚用的是拉開並排股道的那份路網，本來就有一公尺上下的差
 const STEP = 10;     // 點距，跟圖磚一樣
 const JOIN = 80;     // 換過的股道接到沒換的，用這麼長漸漸靠過去
+const THIN = .02;    // 直線上的點拿掉也差不到這麼多（公尺）就不寫，檔案小一半以上；網頁載入時照 STEP 補回來
 const SNAP = 8;      // 隧道裡的股道不畫，只提供列車高度；site.js 在這個距離內就對得到
 const RISE = .015;   // 抬高時的坡度上限
 const COVER = .25;   // 地面至少要比軌頂低這麼多，道碴與鋼軌才露得出來
@@ -45,7 +46,9 @@ for (const w of traWays()) {
   const way = { id: String(w.id), tags: w.tags || {}, q, ends: [w.nodes[0], w.nodes.at(-1)] };
   ways.set(way.id, way);
   for (const n of new Set(w.nodes)) { if (!joints.has(n)) joints.set(n, new Set()); joints.get(n).add(way.id); }
-  for (const p of q) { const id = cellOf(p[0], p[1]); if (!cells.has(id)) cells.set(id, new Set()); cells.get(id).add(String(w.id)); }
+  for (const [i, p] of q.entries()) for (let k = i ? 0 : STEP; k <= STEP; k++) { // 每一公尺看一次在哪一格：只切過格子一角的也要算
+    const a = q[i - 1] || p, f = k / STEP, id = cellOf(a[0] + (p[0] - a[0]) * f, a[1] + (p[1] - a[1]) * f); if (!cells.has(id)) cells.set(id, new Set()); cells.get(id).add(String(w.id));
+  }
 }
 
 // ---- 圖磚裡的台鐵股道，換回全台座標
@@ -190,6 +193,16 @@ function crossings(t) {
 }
 
 // ---- 寫出
+function thin(q) { // q＝[x, y, 里程, 高]
+  if (!THIN || q.length < 3) return q;
+  const keep = new Set([0, q.length - 1]), todo = [[0, q.length - 1]];
+  while (todo.length) {
+    const [a, b] = todo.pop(), [ax, ay, , az] = q[a], dx = q[b][0] - ax, dy = q[b][1] - ay, L = dx * dx + dy * dy || 1; let far = THIN, at = -1;
+    for (let i = a + 1; i < b; i++) { const f = ((q[i][0] - ax) * dx + (q[i][1] - ay) * dy) / L, d = Math.max(Math.hypot(ax + f * dx - q[i][0], ay + f * dy - q[i][1]), Math.abs(az + f * (q[b][3] - az) - q[i][3])); if (d > far) { far = d; at = i; } }
+    if (at > 0) { keep.add(at); todo.push([a, at], [at, b]); }
+  }
+  return q.filter((_, i) => keep.has(i));
+}
 const patch = {}, rows = [];
 let count = 0, metres = 0;
 for (const t of tiles.values()) {
@@ -205,7 +218,7 @@ for (const t of tiles.values()) {
         const e = way.q.at(-side), far = q => Math.hypot(q[0] - e[0], q[1] - e[1]); return far(o[0]) < 2 ? o[1] : far(o.at(-1)) < 2 ? o.at(-2) : null;
       };
       add.push({ way: w, name: was?.name ?? tag.name ?? '', kind: run.kind, electrified: was ? was.electrified : !!tag.electrified && tag.electrified !== 'no', service: was ? was.service : tag.service || '',
-        pre: xy(c.pre || outside(first, 0)), post: xy(c.post || outside(last, 1)), s: r2(first), p: c.pts.flatMap(p => [...xy(p), r2(p[3])]) });
+        pre: xy(c.pre || outside(first, 0)), post: xy(c.post || outside(last, 1)), s: r2(first), p: thin(c.pts).flatMap(p => [...xy(p), r2(p[3])]) });
       count++; metres += last - first;
       if (!run.kind) for (const p of c.pts) rows.push([p[0], p[1], p[3], w]);
     }

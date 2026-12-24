@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createPhysicalMotion} from './motion.js';
 import {createOvertakeSidings} from './overtake-sidings.js';
-import {bareTracks,withVerifiedSidings} from './verified-sidings.js';
+import {bareTracks,recentred,withVerifiedSidings} from './verified-sidings.js';
 import {createRouteRuntime} from './route-runtime.js';
 import {withDirectionalTracks} from './directional-tracks.js';
 import {distanceM} from '../integration/train-path.js';
@@ -30,9 +30,9 @@ const previous=createRouteRuntime(directed,null);
 const signs=new Set();
 const relaid={84:'rinan-xo-n',85:'rinan-xo-n',20729:'rinan-xo-n',1795:'taitung-xo-n',1797:'taitung-xo-n',20788:'taitung-xo-n',20789:'taitung-xo-n',20791:'taitung-xo-n',20792:'taitung-xo-n',4614:'changhua-xo-s',1126:'zhunan-xo-n',
   824:'miaoli-xo-n',1739:'miaoli-xo-n',21079:'changhua-xo-s',21166:'changhua-xo-s'};
-// 渡線原本畫偏、換到正確位置的：樹林、和仁、中壢、富岡、埔心、三坑、西勢。
+// 渡線原本畫偏、換到正確位置的：樹林、和仁、中壢、富岡、埔心、三坑、西勢；清水往臺中港改走月台東側直接上正線的接軌。
 const moved={1347:'shulin-xo-n1',538:'shulin-xo-n2',3722:'heren-xo-n1',4265:'heren-xo-n1',20101:'heren-xo-n1',4282:'heren-xo-n2',20078:'zhongli-xo-s2',
-  707:'fugang-xo-1',1255:'puxin-xo-s',20294:'puxin-xo-s',20300:'puxin-xo-s',333:'sankeng-xo-1',1544:'sankeng-xo-2',5242:'xishi-xo-n'};
+  707:'fugang-xo-1',1255:'puxin-xo-s',20294:'puxin-xo-s',20300:'puxin-xo-s',333:'sankeng-xo-1',1544:'sankeng-xo-2',5242:'xishi-xo-n',928:'qingshui-n'};
 for (const [id,name] of Object.entries(relaid)) relaid[id]='nlsc-1222-'+name;
 for (const [id,name] of Object.entries(moved)) relaid[id]='nlsc-1223-'+name;
 // 改走另一條正線的既有路徑，值是兩站之間應該走的那一股。
@@ -40,18 +40,23 @@ const rerouted={352:'194095481',354:'194095481',380:'194095458',1504:'194095477'
 // 龍井往沙鹿端：待避股的接軌 2023 年底改到站內側。值是新接法併在一起的那一點。
 const longjing={260:'nlsc-1223-longjing-n:b',898:'nlsc-1223-longjing-n:b',20720:'nlsc-1223-longjing-n:b',20758:'nlsc-1223-longjing-n:b',
   894:'11391494257',20142:'11391494257',20756:'11391494257',20757:'11391494257'};
-// 整股補上的側線與渡線，端點插在既有正線上；改線區段另外補了新線形的折點（realigned-tracks.js），長度可差到 3 m（康樂往知本改彎道短了 8.6 m）。
-const bend=n=>/:r\d+$/.test(n), added=n=>String(n).startsWith('nlsc-') || n==='estimated:tra_sched:大林:518370765:3' || bend(n);
+// 整股補上的側線與渡線，端點插在既有正線上；改線區段另外補了新線形的折點（realigned-tracks.js），長度可差到 3.2 m（太麻里往知本十公里，原線一路小鋸齒，拉順後累計短 3.1 m）。
+// 這幾股原圖把彎道畫寬了，照空照改直之後短得多：康樂往知本、龍井往大肚、大甲往清水、新營兩端。
+const rebent={85729873:8.7,101322681:6.3,27527328:5.2,100978354:4.3,461912851:4.3};
+const bend=n=>/:r\d+$/.test(n), slack=ids=>ids.some(bend) ? Math.max(3.2,...ids.filter(bend).map(n=>rebent[n.split(':r')[0]] || 0)) : 0;
+const placeOf=(p,n)=>{ const w=p.ways.find(w=>w.nodes.includes(n)); return w.coordinates[w.nodes.indexOf(n)]; };
+// 停車點移到月台中間的幾站（recentred），起訖在那幾點的路徑長短差就是停車點移動的距離。
+const stopShift=p=>[p.from,p.to].filter(n=>recentred[n]).reduce((s,n)=>s+distanceM(placeOf(directed,n),placeOf(pack,n)),0);
+const added=n=>String(n).startsWith('nlsc-') || n==='estimated:tra_sched:大林:518370765:3' || bend(n);
 for (const [id,p] of Object.entries(directed.paths)) {
-  if (p===pack.paths[id] || relaid[id] || rerouted[id] || longjing[id]) continue;
+  if (p===pack.paths[id] || relaid[id] || rerouted[id] || longjing[id] || pack.paths[id].terminalOnly) continue; // 玉里三條終到車的路徑改停第一月台，在最後一節另外驗
   const prior=previous.unfold(id), changed=g.unfold(id);
   if (!changed.nodeIds.some(added)) continue;
   // 礁溪待避股北端併回正線的那一點（11582436129）是補在正線上的，舊路徑沒有。
   assert.deepEqual(changed.nodeIds.filter(n=>!added(n) && (n!=='11582436129' || prior.nodeIds.includes(n))),prior.nodeIds);
   // 台東、玉里的停點還原到合併前的位置（splitMergedStops），路徑本來就差 0.10 m、0.50 m，跟插點無關。
-  // 板橋第二月台兩股的停點移到兩端岔口正中間，起訖在那兩點的路徑因此長短差 38 m 左右，另有一段專門核對。
-  const shifted=['9748939621','9748939622'].some(n=>n===prior.from || n===prior.to) ? 38.5 : {2083:.105,2084:.105,20093:.105,20531:.5,21107:.5,21109:.5}[id];
-  assert.ok(Math.abs(prior.path.length-changed.path.length)<(changed.nodeIds.some(n=>String(n).startsWith('85729873:r')) ? 8.7 : changed.nodeIds.some(bend) ? 3 : shifted || .001),id);
+  const merged={2083:.105,2084:.105,20093:.105,20531:.5,21107:.5,21109:.5}[id];
+  assert.ok(Math.abs(prior.path.length-changed.path.length)<stopShift(prior)+(slack(changed.nodeIds) || merged || .001),id);
   changed.edges.forEach((e,i)=>{ if (added(changed.nodeIds[i])) signs.add(Math.sign(e.b-e.a)); });
 }
 assert.deepEqual(signs,new Set([-1,1]));
@@ -63,7 +68,7 @@ for (const [id,crossover] of Object.entries(relaid)) {
   const dropped=prior.nodeIds.filter(n=>!is.has(n)).length;
   assert.ok(dropped<=(id==='20078' ? 15 : 5),`${id} ${dropped}`); // 中壢那條往埔心方向移了 600 m
   assert.deepEqual(now.nodeIds.filter(n=>was.has(n)),prior.nodeIds.filter(n=>is.has(n)));
-  assert.deepEqual([...new Set(now.edges.map(e=>e.wayId).filter(w=>w.includes('-xo')))],[crossover]);
+  assert.deepEqual([...new Set(now.edges.map(e=>e.wayId).filter(w=>w.includes('-xo') || w===crossover))],[crossover]);
 }
 // 龍井：起訖不變、長度差不到半公尺，不再走拆掉的那截，改從站內側的道岔接回正線；拆掉的那截也不留在圖上。
 for (const [id,joint] of Object.entries(longjing)) {
@@ -225,10 +230,10 @@ for (const [id,p] of Object.entries(display)) p.level=levels[id];
 Object.assign(profiles.entries,display);
 const joints=[[21736,'nlsc-1024-houtong-link',2],[21735,'194081466',1]];
 for (const id of [...addedPaths.map(([id])=>id),...Object.keys(relaid)]) for (const {wayId} of g.unfold(id).edges) {
-  if (wayId.includes('-xo') || ['nlsc-1221-ruifang-3','nlsc-1222-hanben-w-s','nlsc-1222-hanben-e-n','nlsc-1222-tongxiao-4n'].includes(wayId)) joints.push([id,wayId,2]);
+  if (wayId.includes('-xo') || ['nlsc-1221-ruifang-3','nlsc-1222-hanben-w-s','nlsc-1222-hanben-e-n','nlsc-1222-tongxiao-4n','nlsc-1223-qingshui-n'].includes(wayId)) joints.push([id,wayId,2]);
 }
 const crossed=new Set(joints.slice(2).map(x=>x[1]));
-assert.equal(crossed.size,68);
+assert.equal(crossed.size,69);
 for (const id of ['huatan-xo-n','huatan-xo-s','nangang-xo-e','changhua-xo-s','zhunan-xo-n','zhunan-xo-s1','zhunan-xo-s2','rinan-xo-n','taitung-xo-n',
   'hanben-xo-s1','hanben-w-s','hanben-xo-n2','hanben-e-n','ruisui-xo-s','tongxiao-xo-n','tongxiao-4n','fulong-xo-w','fulong-xo-e1','dali-xo-s1','tainan-xo-s2']) assert.ok(crossed.has('nlsc-1222-'+id),id);
 for (const id of ['yilan-xo-s2',...Object.values(moved)]) assert.ok(crossed.has('nlsc-1223-'+id),id);
@@ -735,8 +740,9 @@ assert.deepEqual(g.unfold(21964).nodeIds,[...g.unfold(21228).nodeIds].reverse())
   assert.equal(a.to,b.from);
   assert.equal(pack.nodeTags[a.to].railway,'stop');
   for (const id of [key,'975957766','975957769']) assert.equal(g.wayById.get(id).tags.electrified,'contact_line');
-  assert.equal(a.edges.at(-3).wayId,key);
-  assert.ok(a.path.length-a.path.d.at(-3)>30+35 && b.path.d[3]>30+35);
+  // 停車點離兩端道岔夠遠：進站端是接軌那一股的尾端，出站端是 3195078999。
+  const link=a.edges.findLastIndex(e=>e.wayId===key);
+  assert.ok(link>0 && a.path.length-a.path.d[link+1]>30+35 && b.path.d[b.nodeIds.indexOf('3195078999')]>30+35);
   const old=withVerifiedSidings({...directed,paths:{...directed.paths,21976:{}}});
   assert.ok(!createOvertakeSidings(old,dispatch,createRouteRuntime(old,null)).ruifangThird);
   const route=g.route(pair,'tra_sched','#000');
@@ -763,10 +769,10 @@ assert.deepEqual(g.unfold(21964).nodeIds,[...g.unfold(21228).nodeIds].reverse())
   assert.equal(exit.to,g.unfold(4795).to);
   assert.equal(enter.nodeIds.at(-2),old);
   assert.equal(exit.nodeIds[1],'5056618074');
-  assert.deepEqual(pack.paths[4792],directed.paths[4792]);
+  assert.deepEqual({...pack.paths[4792],lengthM:0},{...directed.paths[4792],lengthM:0}); // 走法不變，只有停車點往月台中間移
   assert.equal(g.unfold(20405).from,old);
   assert.equal(pack.nodeTags[n].railway,'stop');
-  const offset=enter.path.length-g.unfold(4792).path.length;
+  const offset=enter.path.length-previous.unfold(4792).path.length;
   assert.ok(Math.abs(offset-91.05)<.001 && offset+33.9>80+35 && 216-offset>80+35);
   assert.ok(enter.path.length-enter.path.d[enter.nodeIds.indexOf('5056618072')]>80+35);
   assert.ok(exit.path.d[exit.nodeIds.indexOf('5056618075')]>80+35);
@@ -857,14 +863,15 @@ for (const [train,station,side,before] of [['2542','新埔',[21996,20384]],['313
 // 新埔 12B 在東股 4036446771→4036446770 邊內北行 155 m（邊長 175.06 m 的 0.8854），秋茂園平交道南側。
 // 只換既有試點，不另拆母邊；進站段仍在新埔|通霄股道表上限內。
 {
-  const host=pack.ways.find(w=>w.id==='401195762'), i=host.nodes.indexOf('nlsc-1222-xinpu-xo:b');
-  assert.deepEqual([host.nodes[i-1],host.nodes[i+1]],['4036446770','4036446771']);
+  const host=pack.ways.find(w=>w.id==='401195762'), i=host.nodes.indexOf('nlsc-1222-xinpu-xo:b'), south=host.nodes.indexOf('4036446771');
+  const kept=host.nodes.filter(n=>!bend(n)), j=kept.indexOf(host.nodes[i]);
+  assert.deepEqual([kept[j-1],kept[j+1]],['4036446770','4036446771']);
   assert.equal(host.nodes.filter(n=>n.startsWith('nlsc-1222-xinpu-xo:')).length,1);
-  const [x,y,b]=[i+1,i-1,i].map(k=>host.coordinates[k]);
-  const f=(b[0]-x[0])/(y[0]-x[0]);
-  assert.ok(Math.abs(f-0.88541985)<1e-6 && Math.abs((b[1]-x[1])/(y[1]-x[1])-f)<1e-6);
+  const leg=host.coordinates.slice(i,south+1).reduce((s,c,k,a)=>k ? s+distanceM(a[k-1],c) : 0,0);
+  assert.ok(Math.abs(leg-155.56)<.1);
+  assert.ok(distanceM(host.coordinates[i],[120.694549766,24.536602106])<1); // 正線照空照重描後，岔位仍在量到的地方
   const u=g.unfold(21996);
-  assert.ok(Math.abs(u.lengthM-5781.7605)<.001);
+  assert.ok(Math.abs(u.lengthM-5781.7605)<3);
   assert.ok(u.lengthM<=limits['新埔|通霄'].maxPathM);
 }
 // 和平 1A 北出：由 1A 停點經 1A 北端斜接回西正線，終點與原 10882 相同（漢本 2074603441）。

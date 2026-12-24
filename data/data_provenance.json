@@ -35,7 +35,7 @@
    "effectiveDateField": "fetchedAt",
    "geometrySource": "TRA-ODS",
    "coordinateBasis": "WGS84(台鐵平交道公開資料的 POS 欄位標示 WGS84,見 scripts/build_crossings.mjs:6)",
-   "checksum": "4c375716b0b468527dd969db7389b25f"
+   "checksum": "c3e437d93261f9e20ff270115daf64fe"
   },
   "data/krtc.json": {
    "sourceDescription": "交通部 TDX 運輸資料流通服務(高雄捷運紅/橘線與高雄輕軌:路線幾何/站序/站間行駛時間,2026-07 抓取);輕軌班距為官方公告估算(尖峰約10分/離峰約15分)",
@@ -278,7 +278,7 @@
    "effectiveDateField": null,
    "geometrySource": "TDX+OSM",
    "coordinateBasis": "WGS84(OSM 段);TDX 段未載明(payload 無 CRS 欄位)——兩者實測同框,build_tdx.mjs 對 K03 的座標修正即以 OSM 座標落在 TDX 軌道幾何上離軌 0m 為據",
-   "checksum": "0be551c6ef90989efde133ee6bce01a4"
+   "checksum": "619e2300ef1d3f5e875e9e234e1efa69"
   },
   "data/tra_gps_runs.json": {
    "sourceDescription": "台鐵站間行駛曲線：由校正懸賞的乘客錄程（判定合格、車次對得上時刻表與官方誤點的資料）以 scripts/build_gps_runs.mjs 煉成。鍵＝起站|到站|加速/減速/極速（index.html gpsRunKey）；f＝段內時間比例 grid（千分比）時的距離比例（千分比），同一鍵多段行駛的中位數。",
@@ -296,7 +296,7 @@
    "effectiveDateField": null,
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "59236e2ad716adbed8796a1c72ade155"
+   "checksum": "c05dc51bcb27caba76ed4ba74a659596"
   },
   "data/tra_pass_obs.json": {
    "sourceDescription": "TDX api/historical/v2 Historical/Rail/TRA/LiveTrainDelay",
@@ -323,7 +323,7 @@
    "effectiveDateField": null,
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "c19f919d7c872e2784ddb1c5d0f9a553"
+   "checksum": "4d09060667e309ea60a38d4d75ed427d"
   },
   "data/tra_schedule_dense.json": {
    "sourceDescription": "時刻表來源：https://ods.railway.gov.tw/tra-ods-web/ods/download/dataResource/railway_schedule/JSON/list 清單頁，抓取今天(2026-12-23)起連續 14 天中實際發佈得到的 14 天（2026-12-23…2027-01-0",
@@ -377,7 +377,7 @@
    "effectiveDateField": null,
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "ff4e16129a5544a5eda0ac8fd8e66b4c"
+   "checksum": "9b621ca26d885cb01f560b573cd6c990"
   },
   "data/track_lines.geojson": {
    "sourceDescription": "由 data/{tra,thsr_track,afr,trtc,tymc,ntdlrt,ntalrt,sanying,krtc,tmrt}.json 的 lines[].shape 與 lines[].stations 轉成 GeoJSON([lon,lat],小數 6 位),scripts/build_track_g",
@@ -386,7 +386,7 @@
    "effectiveDateField": null,
    "geometrySource": "TDX+OSM",
    "coordinateBasis": "WGS84(OSM 段);TDX 段未載明(payload 無 CRS 欄位)——兩者實測同框,build_tdx.mjs 對 K03 的座標修正即以 OSM 座標落在 TDX 軌道幾何上離軌 0m 為據",
-   "checksum": "a0f47208de8a8b0b8b2c23b8d6f3237c"
+   "checksum": "b8a864432832ac9f7cf4aea1ee896c81"
   },
   "data/track_stations.geojson": {
    "sourceDescription": "由 data/{tra,thsr_track,afr,trtc,tymc,ntdlrt,ntalrt,sanying,krtc,tmrt}.json 的 lines[].shape 與 lines[].stations 轉成 GeoJSON([lon,lat],小數 6 位),scripts/build_track_g",

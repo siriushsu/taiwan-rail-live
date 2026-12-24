@@ -1661,6 +1661,20 @@
     const busy = land?.active && (!land.revealed || land.api?.()?.pending?.() > 0);
     return now - calm.at > (busy ? 9000 : 1500);
   }
+  // 上方那排字的譯文。中文介面不載；中途換語言時，留著的車窗也一起換。
+  let labels = null;
+  function labelFrames() {
+    if (!labels) {
+      if (typeof I18N_LANG === 'undefined' || I18N_LANG === 'zh-TW') return;
+      labels = new Promise(done => {
+        const s = document.createElement('script'); s.src = new URL('./labels.js', base).href; s.onload = done;
+        s.onerror = () => { labels = null; };
+        document.head.append(s);
+      });
+    }
+    labels.then(() => { for (const f of document.querySelectorAll('#en1Ride iframe')) try { window.RideLabels.mount(f); } catch (e) {} });
+  }
+  new MutationObserver(labelFrames).observe(document.documentElement, { attributes:true, attributeFilter:['lang'] });
   function makeFrame(t) {
     const f = document.createElement('iframe'); f.title = T('列車視角'); f.allow = 'autoplay; fullscreen';
     ensureOverlay().insertBefore(f, ov.querySelector('.veil'));
@@ -1668,6 +1682,7 @@
     f.addEventListener('load', () => {
       const d = f.contentDocument; // 連不上時瀏覽器換成跨來源的錯誤頁，讀不到內容
       if (!d || (d.URL !== 'about:blank' && d.contentType === 'text/plain')) f.loadError = '試乘頁載入失敗';
+      else labelFrames();
     });
     f.src = src;
     hookFrame(f);
@@ -2168,6 +2183,31 @@
     alignPlayback(rec);
     return true;
   }
+  // 動態島、瀏海與底部橫條的寬度，由外層量好送進車窗：內層框架不一定讀得到，轉向後也要跟著換邊。App 另有自己的數字（ride/app/map.js 的 RideEdges）。
+  const EDGES = ['top', 'right', 'bottom', 'left'];
+  let ruler = null;
+  function sendEdges() {
+    if (!ov) return;
+    if (!ruler) {
+      ruler = document.createElement('span');
+      ruler.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;' + EDGES.map(k => `padding-${k}:var(--safe-area-inset-${k},env(safe-area-inset-${k},0px))`).join(';');
+      ov.append(ruler);
+    }
+    const cs = getComputedStyle(ruler), seen = EDGES.map(k => parseFloat(cs.getPropertyValue('padding-' + k)) || 0), px = window.RideEdges?.(seen) || seen;
+    for (const f of ov.querySelectorAll('iframe')) {
+      let st; try { st = f.contentDocument.documentElement.style; } catch (e) { continue; }
+      EDGES.forEach((k, i) => { const v = px[i] + 'px'; if (st.getPropertyValue('--edge-' + k) !== v) st.setProperty('--edge-' + k, v); });
+    }
+  }
+  function hookEdges(d) {
+    const swap = () => { for (const s of d.querySelectorAll('style')) if (s.textContent.includes('env(safe-area-inset-'))
+      s.textContent = s.textContent.replace(/env\(safe-area-inset-(top|right|bottom|left)[^)]*\)/g, 'var(--edge-$1,0px)'); };
+    const s = d.createElement('style'); s.textContent = '#mm1,#mm1open{margin-right:max(0px,calc(var(--edge-right,0px) - 12px))}'; // 橫拿時小地圖固定離螢幕邊 12 px
+    d.head.append(s);
+    swap(); sendEdges();
+    new d.defaultView.MutationObserver(swap).observe(d.head, { childList:true }); // 小地圖和視角鈕的樣式比較晚到
+  }
+  window.addEventListener('resize', sendEdges);
   function hookFrame(f) {
     // 試乘頁自己的「選路線」、跳站、換向、暫停、倍速、拖進度條、終點換向都不顯示（會讓試乘離開地圖那班車）；
     // 交會卡（#meet90）也藏起來；縮小地圖的「回地圖」改成回到這一頁的地圖
@@ -2180,7 +2220,7 @@
       d.addEventListener('click', e => { const a = e.target.closest && e.target.closest('#mini95map,#mm1map'); if (a && ifr === f) { e.preventDefault(); e.stopPropagation(); exitRide('mini'); } }, true);
       d.addEventListener('keydown', e => { if (ifr === f && !d.querySelector('dialog[open]') && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); exitRide('esc'); } }, true);
     };
-    const iv = setInterval(() => { if (!f.isConnected) return clearInterval(iv); tryHook(); let d; try { d = f.contentDocument; } catch (e) {} if (d && d.__en1 && d.readyState !== 'loading') clearInterval(iv); }, 20);
+    const iv = setInterval(() => { if (!f.isConnected) return clearInterval(iv); tryHook(); let d; try { d = f.contentDocument; } catch (e) {} if (d && d.__en1 && d.readyState !== 'loading') { clearInterval(iv); hookEdges(d); } }, 20);
   }
   function exitRide(how) {
     const rec = cur; if (!rec) return closing || Promise.resolve();
@@ -2252,6 +2292,7 @@
   }
   function placeBack() {
     if (!ov || !ifr || !riding) return;
+    sendEdges(); // 有的手機轉向後才更新數字，比 resize 晚
     let d; try { d = ifr.contentDocument; } catch (e) { return; } if (!d) return;
     const b = ov.querySelector('#en1Back'), W = innerWidth, H = innerHeight, bw = b.offsetWidth, bh = b.offsetHeight, ob = obstacles(d), m = 8;
     const free = (x, y) => x >= 4 && y >= 4 && x + bw <= W - 4 && y + bh <= H - 4 && !ob.some(r => x < r.right + m && x + bw > r.left - m && y < r.bottom + m && y + bh > r.top - m);

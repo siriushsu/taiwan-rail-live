@@ -186,6 +186,7 @@
     "check-ride-quality": "node scripts/verify_ride_quality.mjs",
     "check-ride-app": "node scripts/verify_ride_app.mjs",
     "check-ride-voice": "node scripts/verify_ride_departure_voice.mjs",
+    "check-ride-labels": "node scripts/verify_ride_labels.mjs",
     "check-train-single-pass": "node scripts/verify_train_single_pass.mjs",
     "check-tra-motion": "node scripts/verify_tra_motion.mjs",
     "check-tra-live-anchor": "node scripts/verify_tra_live_anchor.mjs",

@@ -298,6 +298,15 @@ try {
   const railLevels = spawnSync('node', [path.join(wt, 'scripts', 'verify_rail_levels.mjs')], { cwd:wt, encoding:'utf8' });
   process.stdout.write(railLevels.stdout || ''); process.stderr.write(railLevels.stderr || '');
   if (railLevels.status !== 0) fail('軌道上下層、交叉淨距或來源剖面版本未通過');
+  // 示意線的高度表用線形指紋查：線形改了沒重產就查不到，那條線退回平面圖層、沒有錯誤訊息——
+  // 起伏地形上變粗變糊，新地景上多疊一條彩色線（其他線在新地景下都收起來了）。
+  const farProfiles = spawnSync('node', [path.join(wt, 'scripts', 'verify_3d_terrain_clearance.mjs')], { cwd:wt, encoding:'utf8' });
+  process.stdout.write(farProfiles.stdout || ''); process.stderr.write(farProfiles.stderr || '');
+  if (farProfiles.status !== 0) fail('示意線的高度表沒跟上線形，或軌道穿進地形（重產：npm run build-3d-display-profiles；單獨重跑：npm run check-3d-terrain-clearance）');
+  // 場景包裡有寫死高度的隧道列，線形改了沒對上，車開到那個站間車窗就停住。
+  const tunnelRows = spawnSync('node', [path.join(wt, 'scripts', 'verify_ride_tunnel_rows.mjs')], { cwd:wt, encoding:'utf8' });
+  process.stdout.write(tunnelRows.stdout || ''); process.stderr.write(tunnelRows.stderr || '');
+  if (tunnelRows.status !== 0) fail('列車視角的隧道高度跟線形對不上，車開到那裡車窗會停住（單獨重跑：node scripts/verify_ride_tunnel_rows.mjs）');
   const flatGrade = spawnSync('node', [path.join(wt, 'scripts', 'verify_flat_rail_grade.mjs')], { cwd:wt, encoding:'utf8' });
   process.stdout.write(flatGrade.stdout || ''); process.stderr.write(flatGrade.stderr || '');
   if (flatGrade.status !== 0) fail('平坦地圖的橋梁、引道或列車縱坡未通過');

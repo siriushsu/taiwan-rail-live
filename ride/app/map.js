@@ -127,21 +127,21 @@ window.RailRide = (() => {
     return { i, dwell: false, f };
   }
 
-  // 內層框架讀不到手機的瀏海與底部橫條，換成 App 量好給的數字
-  const inset = (rideArg.get('safe') || '').split(',').map(x => (+x || 0) + 'px');
-  document.documentElement.style.setProperty('--safe-top', inset[0] || '0px');
-  document.documentElement.style.setProperty('--safe-right', inset[1] || '0px');
-  function fit() {
-    for (const f of document.querySelectorAll('#en1Ride iframe')) for (const css of f.contentDocument.querySelectorAll('style')) {
-      if (css.textContent.includes('env(safe-area-inset-')) css.textContent = css.textContent.replace(/env\(safe-area-inset-(top|right|bottom|left)[^)]*\)/g,
-        (_, side) => inset[['top', 'right', 'bottom', 'left'].indexOf(side)] || '0px');
-    }
-    // 右側小地圖固定離螢幕邊 12 px，橫拿時瀏海可能在那一側
-    for (const f of document.querySelectorAll('#en1Ride iframe')) for (const id of ['mm1', 'mm1open']) {
-      const el = f.contentDocument.getElementById(id);
-      if (el) el.style.marginRight = `max(0px, calc(${inset[1] || '0px'} - 12px))`;
-    }
+  // 動態島、瀏海與底部橫條：App 只在進場時量一次（上,右,下,左）。轉向後先照手機的習慣換邊，再跟網頁量到的 seen 取大的。
+  const [st = 0, sr = 0, sb = 0, sl = 0] = (rideArg.get('safe') || '').split(',').map(x => +x || 0);
+  let wide = sr || sl ? true : null;   // 進場時是不是橫拿。左右有留白一定是；沒有就等頁面有了尺寸再看
+  function turned() {
+    const now = innerWidth > innerHeight, cut = Math.max(st, sr, sl);
+    if (wide == null && innerWidth) wide = now;
+    if (now === wide || Math.min(screen.width, screen.height) >= 700) return [st, sr, sb, sl];   // 平板轉向不換邊
+    if (!now) return [cut, 0, Math.max(sb, 34), 0];
+    return sb ? [0, cut, Math.min(sb, 21), cut] : [0, 0, 0, 0];   // 有主畫面鍵的 iPhone 橫拿沒有留白
   }
+  window.RideEdges = seen => {
+    const px = turned().map((x, i) => Math.max(x, seen[i])), css = document.documentElement.style;
+    css.setProperty('--safe-top', px[0] + 'px'); css.setProperty('--safe-right', px[1] + 'px');
+    return px;
+  };
 
   function follow() {
     const p = pack, sys = p.sys;
@@ -168,10 +168,7 @@ window.RailRide = (() => {
     if (!window.RideTransport?.canEnter()) return fail('unsupported');
     const ok = await window.RideTransport.enter();
     if (!ok || !window.RideTransport.snapshot()) return fail(trouble || 'enter');
-    fit();
-    const doc = window.RideTransport.snapshot().frame.contentDocument;
-    new doc.defaultView.MutationObserver(fit).observe(doc.head, { childList: true });   // 小地圖和視角鈕的樣式有時比進場晚到
-    window.RideSky.mount(doc);
+    window.RideSky.mount(window.RideTransport.snapshot().frame.contentDocument);
     drift = 0;
     return true;
   }
@@ -267,6 +264,20 @@ var xmasSleighDay = () => state.xmasSleigh?.day ?? null, xmasSleighFollowTick = 
 var t = text => ({ 下一站: ['Next stop', '次の駅', '다음 역'], 已抵達終點: ['Arrived at the terminus', '終点に到着しました', '종점 도착'] })[text]?.[['en', 'ja', 'ko'].indexOf(I18N_LANG)] || text;
 
 // 捷運、輕軌
+// 站名譯名跟主頁同一份索引
+var stationNames = {};
+if (I18N_LANG !== 'zh-TW') fetch('i18n/stations.json').then(r => r.json()).then(d => {
+  stationNames = d.systems;
+  for (const f of document.querySelectorAll('#en1Ride iframe')) f.__labels?.paint();
+}).catch(() => {});
+function stationName(name, sys) {
+  const rows = stationNames[sys] || {}, bare = name.replace(/(?:車站|站)$/, '');
+  for (const s of [name, bare]) for (const key of [s, s.replace(/台/g, '臺'), s.replace(/臺/g, '台')]) {
+    const found = rows[key]?.[I18N_LANG];
+    if (found) return found.replace(/_([^_]+)/g, ' ($1)');
+  }
+  return name;
+}
 function freqSysIdOf(ln) { return ln._sys; }
 function freqTripKey(ln, tr) { return [ln._sys, ln.id, tr[0], tr[1], tr.at(-2), tr.at(-1)].join(':'); }
 function freqThroughTrip(ln, tr) { return tr; }

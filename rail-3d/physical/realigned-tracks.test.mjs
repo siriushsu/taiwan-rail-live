@@ -7,6 +7,7 @@ import {createOvertakeSidings} from './overtake-sidings.js';
 import {withDirectionalTracks} from './directional-tracks.js';
 import {withVerifiedSidings} from './verified-sidings.js';
 import {retiredPaths} from './realigned-tracks.js';
+import {createRouteRuntime} from './route-runtime.js';
 import {distanceM} from '../integration/train-path.js';
 
 const read=f=>JSON.parse(readFileSync(new URL(f,import.meta.url)));
@@ -98,4 +99,57 @@ test('現場沒有的渡線不留在任何還在用的路徑裡',()=>{
   for (const id of ['808104270','809638530','809638531','839062667','797575907','576375141']) assert.equal(now.get(id).system,'retired',id);
   assert.deepEqual(Object.entries(pack.paths).filter(([,p])=>p.system==='tra_sched'&&p.walk?.some(([w])=>gone.has(w))).map(([id])=>id),[]);
   for (const id of ['824','1739','21079','21166','5242']) assert.equal(pack.paths[id].system,'tra_sched',id);
+});
+
+// 改線會在股道中間補折點（節點名 <股道>:r<k>），後面的段號跟著往後移；用段號認道岔的規則會因此安靜失效，不會報錯。
+test('選股規則用「股道:第幾段」指名的軌道，改線後仍是原來那兩個節點之間',()=>{
+  const ends={
+    '1322881958:0':['7928458885','2438359691'], '1322881958:1':['2438359691','12336890900'], '1322881958:2':['12336890900','7928457484'],
+    '1553579166:0':['7450680251','2087548767'], '211886381:0':['2218236082','2218236096'], '211886381:12':['2218236239','2218236243'],
+    '30889475:0':['3298479883','9748937626'], '30889475:1':['9748937626','3298481430'], '30889475:2':['3298481430','5056618072'],
+    '30889475:6':['5056618075','343448432'], '479817133:2':['5981084441','4728600480'], '746106060:0':['6431447803','11395954561'],
+    '746106060:1':['11395954561','11395954540'], '747411523:0':['2087548767','5091246535'], '747411523:1':['5091246535','2087545876'],
+    '747411526:0':['2218236247','2218236249'], '789641632:0':['255865492','255865512'], '789641634:0':['2218236082','255865512'],
+    '789641635:1':['260872422','2218236241'], '796686557:0':['7450680251','7899645072'], '809478090:0':['5056618040','9748938231'],
+    '809478090:1':['9748938231','9748938232'], '975957770:0':['3195078999','4791869584']
+  };
+  const src=['overtake-sidings.js','station-tracks.js','route-runtime.js','turnbacks.js'].map(f=>readFileSync(new URL(f,import.meta.url),'utf8')).join('\n');
+  const named=new Set([...src.matchAll(/'(\d{6,}):(\d+)'/g)].map(m=>m[1]+':'+m[2]));
+  for (const m of src.matchAll(/'(\d{6,}):'\+n/g)) for (const k of [0,1,2]) named.add(m[1]+':'+k);
+  assert.ok(named.size>15);
+  for (const key of named) {
+    const [id,k]=key.split(':'), n=now.get(id)?.nodes;
+    assert.ok(ends[key],key+' 沒有登記兩端節點');
+    assert.deepEqual(n?.slice(+k,+k+2),ends[key],key+' 的段號移位了，規則要改用節點認');
+  }
+});
+
+// 同一股分兩截改線時，兩截補的折點曾經同名，路網把相距幾百公尺的兩點當成同一點，走法在中間繞回去。
+test('改線補的折點每一個都是獨立的點，沒有路徑重複經過同一個節點',()=>{
+  const geometry=createRouteRuntime(pack);
+  for (const w of pack.ways) { const bends=w.nodes.filter(n=>/:r\d+$/.test(n)); assert.equal(new Set(bends).size,bends.length,w.id+' 有同名折點'); }
+  for (const id of Object.keys(pack.paths)) { const u=geometry.unfold(id); assert.equal(new Set(u.nodeIds).size,u.nodeIds.length,id+' 重複經過同一個節點'); }
+});
+
+// 高程表照里程存；道岔搬得比旁邊遠時，只換算取樣點會讓接點兩側的高度差到十幾公分。
+test('全部台鐵路徑的接點，前後兩股高度相同',()=>{
+  const profiles={entries:{}}, geometry=createPhysicalMotion(source,profiles,dispatch).geometry;
+  const display=read('display-profiles.json').entries, levels=read('level-profiles.json').entries;
+  for (const [id,p] of Object.entries(display)) p.level=levels[id];
+  Object.assign(profiles.entries,display);
+  let joints=0;
+  for (const [id,p] of Object.entries(pack.paths)) {
+    if (p.system!=='tra_sched') continue;
+    const u=geometry.unfold(id);
+    for (let i=1;i<u.edges.length;i++) {
+      const a=u.edges[i-1], b=u.edges[i];
+      if (a.wayId===b.wayId) continue;
+      joints++;
+      for (const mode of ['terrain','flat']) {
+        const d=Math.abs(geometry.atHeight(a.wayId,a.b,mode)-geometry.atHeight(b.wayId,b.a,mode));
+        assert.ok(d<.002,`${id} 在 ${u.nodeIds[i]} 差 ${d.toFixed(3)} m`);
+      }
+    }
+  }
+  assert.ok(joints>20000);
 });

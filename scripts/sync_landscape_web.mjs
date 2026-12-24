@@ -111,6 +111,9 @@ function startFar(id, i, j, lv) { return loadFar(`],
   ["async function loadTile(id, ti, tj, n = 0)", "async function loadTile(id, ti, tj, n = 0, retainForNear = true)"],
   // 圖磚的鐵軌套上網站的修正檔（rail-patch.mjs）
   ["json(url + 'rails.json', null, jv)", "patchRails(id, json(url + 'rails.json', null, jv))"],
+  // 股道搬了位置的車站，月台跟著搬
+  ['for (const [k, s] of (P24.stn ? stations : []).entries()) {', 'for (const [k, s] of (P24.stn ? stations : []).entries()) { s.platformShift = rails.platformShift;'],
+  ['t.stations.push({ id: s.id,', 't.stations.push({ id: s.id, platformShift: s.platformShift,'],
   ["job('base', { url, lo:", "job('base', { url, compactHeight: true, retainForNear, lo:"],
   ["loadTile(w.id, w.i, w.j, BO.go(w.id))", "loadTile(w.id, w.i, w.j, BO.go(w.id), !openingFar || near)"],
   ["workers = Array.from({ length: WK }, mkWorker), ", ""],
@@ -217,7 +220,7 @@ const placesMain = [
   ['if (NC.win &&', 'modelLights.setTime(h, twDate(), stationLitOn.v);\n  if (NC.win &&'],
   // T7 5090b0d 起 stationGroup 多第三個參數 lm（地標改用 stationSolidLm）：網站的 site、parts 接在它後面，交給 modelLights 的實心材質也照 lm 挑
   ['function stationGroup(buf, lod, lm = false) {', 'function stationGroup(buf, lod, lm, site, parts) { const siteId=site.id;'],
-  ['for (const part of lod.drawGroups) {', 'liftPodiumGlass(siteId, parts, pos, nor, index); for (const raw of parts) { const part = siteId === "taipei101-landmark-v1" && isWeekly(raw) ? {...raw, nightWeeklyHours:[12,23]} : raw;'],
+  ['for (const part of lod.drawGroups) {', 'liftPodiumGlass(siteId, parts, pos, nor, index); movePlatforms(site, parts, pos, index); for (const raw of parts) { const part = siteId === "taipei101-landmark-v1" && isWeekly(raw) ? {...raw, nightWeeklyHours:[12,23]} : raw;'],
   ["() => stationGroup(buf, lod, s.set === 'landmarks')", "() => modelLights.group(s, lod, parts => stationGroup(buf, lod, s.set === 'landmarks', s, parts), s.set === 'landmarks' ? stationSolidLm : stationSolid, stationGlass)"],
   ['() => stationGroup(sb, st.near, st.lm)', '() => modelLights.group(st, st.near, parts => stationGroup(sb, st.near, st.lm, st, parts), st.lm ? stationSolidLm : stationSolid, stationGlass)'],
   ['g.userData.bytes = pos.byteLength', 'let detailBytes = 0; if (siteId === "presidential-office") { const geometry=presidentialFacade(THREE,site.at[0]%TILE_M,site.at[1]%TILE_M,lod.origin[2],lod.file.endsWith(".near.bin")); addMesh(g,geometry,stationSolid).name="presidential-facade"; detailBytes=geomBytes(geometry); } g.userData.bytes = detailBytes + pos.byteLength'],
@@ -392,7 +395,7 @@ const patched = new Map([
   ['shared/fx3.mjs', patchFx3Rbt(patchLand(show(WEB + '/shared/fx3.mjs').toString('utf8')))],
   ['shared/tw2.mjs', patchTw2(show(WEB + '/shared/tw2.mjs').toString('utf8'))],
   ['buildings.worker.js', pageBuildingVertices(patchLandmarksBuildings(patchPlaces(show(WEB + '/buildings.worker.js').toString('utf8'), placesFacades)))],
-  ['main.js', "import { compactHeightAt } from \"../height-grid.mjs\";\n" + "import { tileWorkerPool } from '../opening-tile-workers.mjs';\nimport { createOpeningFarLoads } from '../opening-far-loads.mjs';\nimport { presidentialFacade } from '../presidential-facade.mjs';\nimport { liftPodiumGlass } from '../landmark-fix.mjs';\nimport { createModelLights } from '../model-lights.mjs';\nimport { modelHours } from '../../rail-3d/environment/model-hours.js';\nimport { shadeRainGround, shadeRainRail, shadeRainSky, weatherBudget } from '../follow-rain.mjs';\nimport { mayPatchNightMask, patchNightTexture } from '../night-tunnels.mjs';\nimport { tunnelDetail } from '../places.mjs';\nimport { surfaceRoads, withTunnelTrees } from '../tunnel-roads.mjs';\nimport { patchRails } from '../rail-patch.mjs';\n" + patchPlaces(patchMain(show(WEB + '/main.js').toString('utf8')), placesMain)],
+  ['main.js', "import { compactHeightAt } from \"../height-grid.mjs\";\n" + "import { tileWorkerPool } from '../opening-tile-workers.mjs';\nimport { createOpeningFarLoads } from '../opening-far-loads.mjs';\nimport { presidentialFacade } from '../presidential-facade.mjs';\nimport { liftPodiumGlass } from '../landmark-fix.mjs';\nimport { createModelLights } from '../model-lights.mjs';\nimport { modelHours } from '../../rail-3d/environment/model-hours.js';\nimport { shadeRainGround, shadeRainRail, shadeRainSky, weatherBudget } from '../follow-rain.mjs';\nimport { mayPatchNightMask, patchNightTexture } from '../night-tunnels.mjs';\nimport { tunnelDetail } from '../places.mjs';\nimport { surfaceRoads, withTunnelTrees } from '../tunnel-roads.mjs';\nimport { movePlatforms, patchRails } from '../rail-patch.mjs';\n" + patchPlaces(patchMain(show(WEB + '/main.js').toString('utf8')), placesMain)],
   ['tile.worker.js', "import { decodeMask } from '../mask-texture.mjs';\nimport { packHeightGrid } from '../height-grid.mjs';\n" + packSimpleBuildings(placeJob(patchStreetClear(patchLandmarksTile(removeNearHeight(patchRoads(show(WEB + '/tile.worker.js').toString('utf8')))))))],
 ]);
 if (existsSync(OUT)) rmSync(OUT, { recursive: true });

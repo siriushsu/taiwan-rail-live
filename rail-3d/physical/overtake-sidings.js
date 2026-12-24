@@ -90,6 +90,13 @@ export function createOvertakeSidings(pack, dispatch, geometry) {
     return named ? named === name.slice(name.indexOf(':') + 1) && distanceM(c, at) < 500 : distanceM(c, at) < 300;
   };
   const stopPosition = (node, name) => pack.nodeTags?.[node]?.railway === 'stop' || String(node).startsWith('estimated:') || index().stopAt.has(name + '@' + node);
+  // 這一段走的是不是 way 上由 from 到 to 的那一截。改線會在股道中間補折點，「第幾段、走幾段」會變，用兩端節點認。
+  const spans = ([wi,start,n],way,from,to) => {
+    const w=pack.ways[wi], a=n<0 ? start+1 : start;
+    return w?.id===way && w.nodes[a]===from && w.nodes[a+n]===to;
+  };
+  // 通霄 4 股接回 3 股的那一小段（14 號道岔到出站端）。
+  const tongxiaoLink = seg => !!seg && spans(seg,'747411531','6622967263','279159291');
   const wrongWay = (id,originExit=false,changhua=false,platform=null,yuan=false) => (pack.paths[id]?.walk || []).some(([wi, start, n],j) => {
     // 通霄始發只替換站內第一段。苑裡端在分向後以北上居多，與原派車
     // 逐段相同的剩餘進路不應因方向統計被誤拒。接點及共用邊仍逐一檢查。
@@ -97,10 +104,10 @@ export function createOvertakeSidings(pack, dispatch, geometry) {
     // 二水 2702、2728 北上出站都沿此兩條邊接回正線，不開放站外逆向。
     if (originExit && id===3085 && pack.paths[id].from==='9168777182' &&
         pack.ways[wi]?.id==='746106060' && start===0 && n===2) return false;
-    if (yuan && pack.ways[wi]?.id==='729710121' &&
-        (id===20728 ? start===0 && n===5 : start===5 && n===1)) return false;
+    if (yuan && (id===20728 ? spans([wi,start,n],'729710121','2218236392','2218235890') :
+        spans([wi,start,n],'729710121','2218235890','2218236329'))) return false;
     if (id===platform && (id===21951 || id===21952) &&
-        pack.ways[wi]?.id==='747411531' && start===0 && n===-1) return false;
+        tongxiaoLink([wi,start,n])) return false;
     if (id===platform && (id===21961 || id===21962) && pack.ways[wi]?.id==='197231532' &&
         start+n===28 && start===(id===21961?23:21)) return false;
     if (id===platform && id===21954 && pack.ways[wi]?.id==='374524087' && start===3 && n===-3) return false;
@@ -189,9 +196,8 @@ export function createOvertakeSidings(pack, dispatch, geometry) {
     const tong=!terminal && names[0]==='tra_sched:通霄' && names[1]==='tra_sched:苑裡' &&
       base.from==='6993567586' ? ids[0]===72 ? 21951 : ids[0]===71 ? 21952 : null : null;
     if (tong && pack.paths[tong]?.from==='estimated:tra_sched:通霄:nlsc-1221-tongxiao-4:1' && guarded) {
-      const walk=pack.paths[tong].walk, link=walk[1];
-      if (walk.length===base.walk.length+1 && pack.ways[link?.[0]]?.id==='747411531' &&
-          link[1]===0 && link[2]===-1 &&
+      const walk=pack.paths[tong].walk;
+      if (walk.length===base.walk.length+1 && tongxiaoLink(walk[1]) &&
           walk.slice(2).every((seg,j)=>seg.every((v,k)=>v===base.walk[j+1][k]))) candidates.add(tong);
     }
     if (!terminal && names[0]==='tra_sched:玉里' && names[1]==='tra_sched:東里' &&
@@ -222,14 +228,14 @@ export function createOvertakeSidings(pack, dispatch, geometry) {
       // 仍由逐幀的共用段入口檢查守住車頭；未接上該檢查時拒絕借用。
       const u=geometry.unfold(id);
       // 通霄 4 股向南接回 3 股。只有車頭尚未抵達 14 號道岔，且已開啟共用段檢查才可選。
-      if (id===tong && u.path.d[2]<=half+8) continue;
+      if (id===tong && u.path.d[u.nodeIds.indexOf('6622967263')]<=half+8) continue;
       if (first && ![2,1,0].every((n,i)=>u.edges[i+6]?.edgeId==='1322881958:'+n &&
           u.path.d[i+6]>half+35 && clearExit?.(u,i+6))) continue;
       const protectedExit=(e,j)=>id===alt && guarded && isChanghua(id) && e.edgeId==='1553579166:0' && u.path.d[j]>half+35 ||
         first && j>=6 && j<=8 ||
         taoyuan && (id===21961 || id===21962) && e.wayId==='197231532' &&
           u.path.d[j]>half+35 && clearExit?.(u,j) ||
-        id===tong && e.edgeId==='747411531:0' ||
+        id===tong && e.wayId==='747411531' && j<u.nodeIds.indexOf('279159291') ||
         id===south && u.path.d[j]>half+35 && (id===21927 || e.wayId==='374524087' || e.edgeId==='809478090:1' || e.edgeId==='809478090:0') || guarded && !terminal && id===3085 && p.from==='9168777182' &&
         names[0]==='tra_sched:二水' && names[1]==='tra_sched:田中' &&
         (e.edgeId==='746106060:0' || e.edgeId==='746106060:1') && u.path.d[j]>half+35;

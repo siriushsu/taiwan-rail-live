@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {withDirectionalTracks,withCoastDispatch} from './directional-tracks.js';
+import {withVerifiedSidings} from './verified-sidings.js';
 import {createRouteRuntime} from './route-runtime.js';
 import {createPhysicalMotion} from './motion.js';
 
@@ -119,7 +120,7 @@ const rinan=new Set(['2218236245','255865546','2218236241','260872422','22182362
 for (const [id,ref] of [[1061,20079],[85,84],[87,86]]) {
   assert.equal(pack.paths[id].from,source.paths[id].from);
   assert.equal(pack.paths[id].to,source.paths[id].to);
-  const kept=n=>!n.includes('-xo') && (id!==85 || !rinan.has(n));
+  const kept=n=>!n.includes('-xo') && !/:r\d+$/.test(n) && (id!==85 || !rinan.has(n)); // :r 是改線補的折點
   assert.deepEqual(g.unfold(id).nodeIds.filter(kept),original.unfold(ref).nodeIds.filter(kept));
 }
 assert.deepEqual(g.unfold(85).nodeIds,g.unfold(84).nodeIds);
@@ -164,3 +165,6 @@ for (const [key,p] of Object.entries(dispatch.plans)) {
 }
 assert.ok(updated.plans['tra_sched:2517:31320:40020'].pathIds.includes(84));
 assert.ok(updated.plans['tra_sched:6509:30000:75780'].pathIds.includes(86));
+// 產品用的是照空照圖重描後的路網，長度與走法都跟這裡的不同，改派仍要成立。
+const product=withVerifiedSidings(pack), traced=withCoastDispatch(dispatch,product,createRouteRuntime(product,profiles));
+for (const [key,p] of Object.entries(updated.plans)) if (p!==dispatch.plans[key] && p.pathIds.includes(72)) assert.deepEqual(traced.plans[key].pathIds,p.pathIds);

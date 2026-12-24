@@ -16,19 +16,75 @@ export function railsKey(rails) {
 
 export function applyRailPatch(p, rails) {
   if (!p || p.key !== railsKey(rails)) return rails;
-  const drop = new Set(p.drop), moved = new Set((p.piers || []).map(q => String(q.way)));
+  const drop = new Set(p.drop), moved = new Set((p.piers || []).map(q => String(q.way))), before = rails.tracks;
   rails.tracks = rails.tracks.filter(t => t.system !== 'tra_sched' || !drop.has(String(t.way))).concat(p.add.map(({ s, p: at, ...t }) => {
     const full = []; // [x, y, 軌頂, 里程]
-    for (let i = 0; i < at.length; i += 3) {
-      if (i) s += Math.hypot(at[i] - at[i - 3], at[i + 1] - at[i - 2]);
-      full.push(at[i], at[i + 1], at[i + 2], s);
+    for (let i = 0; i < at.length; i += 3) { // 直線上省掉的點補回來，每 10 公尺一點，跟圖磚一樣
+      const from = at.slice(i - 3, i), L = i ? Math.hypot(at[i] - from[0], at[i + 1] - from[1]) : 0, n = Math.max(1, Math.ceil(L / 10 - .01));
+      for (let k = i ? 1 : n; k < n; k++) full.push(...from.map((v, j) => +(v + (at[i + j] - v) * k / n).toFixed(2)), s + L * k / n);
+      full.push(at[i], at[i + 1], at[i + 2], s += L);
     }
     return { system: 'tra_sched', gauge: 1067, elevated: false, ...t, p: full };
   }));
+  rails.platformShift = platformShift(before, rails.tracks);
   if (moved.size) rails.piers = rails.piers.filter(q => !moved.has(String(q.way))).concat(p.piers);
   for (const [x, y, row] of p.lx || []) {
     const i = rails.levelCrossings.findIndex(c => Math.abs(c[0] - x) < .1 && Math.abs(c[1] - y) < .1);
     if (i >= 0) rails.levelCrossings[i] = row;
   }
   return rails;
+}
+
+// 車站模型的月台是貼著圖磚原本的股道做的，股道搬了月台也要搬：月台兩側各照自己旁邊那一股的位移走，中間（雨棚、柱子）漸變，邊緣到軌道的距離不變。
+// 原本的股道與月台之間補了一股新的，月台就讓到新的那一股外面。
+const EDGE = 2.2;     // 離股道中心這麼近的算月台邊緣，完全跟著那一股
+const BETWEEN = 6;    // 新股道離原本那一股不到這麼遠，中間放不下月台，一定是在月台的這一側
+function foot(x, y, segs) {
+  let best = { d: Infinity };
+  for (const [ax, ay, dx, dy, L, way] of segs) {
+    const f = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L)), px = ax + f * dx, py = ay + f * dy, d = Math.hypot(px - x, py - y);
+    if (d < best.d) best = { d, x: px, y: py, dx, dy, way };
+  }
+  return best;
+}
+export function platformShift(before, after) {
+  const old = before.filter(t => t.kind !== 2), had = new Set(old.map(t => String(t.way))), fresh = after.filter(t => t.system === 'tra_sched' && !before.includes(t));
+  if (!fresh.length) return null;
+  return ([x0, y0, x1, y1]) => { // 這一站的範圍；只留附近的線段
+    const cut = list => list.flatMap(t => {
+      const out = [], way = t.system === 'tra_sched' ? String(t.way) : '', p = t.p, n = p.length, add = (ax, ay, dx, dy) => { if (Math.max(ax, ax + dx) > x0 && Math.min(ax, ax + dx) < x1 && Math.max(ay, ay + dy) > y0 && Math.min(ay, ay + dy) < y1) out.push([ax, ay, dx, dy, dx * dx + dy * dy || 1, way]); };
+      for (let i = 4; i < n; i += 4) add(p[i - 4], p[i - 3], p[i] - p[i - 4], p[i + 1] - p[i - 3]);
+      for (const [a, b] of [[0, 4], [n - 4, n - 8]]) if ([p[a], p[a + 1]].some(v => v < .5 || v > 1279.5)) { // 股道在格邊被切斷，月台會伸到隔壁格：順著延長
+        const dx = p[a] - p[b], dy = p[a + 1] - p[b + 1], k = 60 / (Math.hypot(dx, dy) || 1); add(p[a], p[a + 1], dx * k, dy * k);
+      }
+      return out;
+    });
+    const was = Map.groupBy(cut(old), s => s[5]), now = Map.groupBy(cut(fresh), s => s[5]), added = [...now].filter(([w]) => !had.has(w)).map(([, s]) => s);
+    if (!now.size) return null;
+    const move = (f, x, y) => { // 這一股從 f 搬到哪裡
+      let to = now.has(f.way) ? foot(f.x, f.y, now.get(f.way)) : f; if (to.d > 15) to = f;
+      for (const s of added) { const a = foot(to.x, to.y, s), ex = a.x - to.x, ey = a.y - to.y; if (a.d > .3 && a.d < BETWEEN && ex * (x - f.x) + ey * (y - f.y) > 0 && Math.abs(ex * f.dx + ey * f.dy) < .3 * a.d * Math.hypot(f.dx, f.dy)) to = a; }
+      return [to.x - f.x, to.y - f.y];
+    };
+    return (x, y) => {
+      const near = [...was.values()].map(s => foot(x, y, s)).filter(f => f.d < 60).sort((a, b) => a.d - b.d), a = near[0]; if (!a) return null;
+      const u = move(a, x, y), b = near.find(f => (f.x - x) * (a.x - x) + (f.y - y) * (a.y - y) < 0 && f.d < 14); if (!b) return u;
+      const v = move(b, x, y), k = Math.max(0, Math.min(1, (a.d - EDGE) / Math.max(.1, a.d + b.d - 2 * EDGE)));
+      return [u[0] + (v[0] - u[0]) * k, u[1] + (v[1] - u[1]) * k];
+    };
+  };
+}
+// 只動 platform-* 部件的頂點；別的部件也用到的頂點不動
+export function movePlatforms(site, parts, pos, index) {
+  if (!site.platformShift || !/^tra-/.test(site.id)) return;
+  const mine = new Set(), others = new Set(), box = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const g of parts) for (let i = g.start; i < g.start + g.count; i++) (/^platform/.test(g.component) ? mine : others).add(index[i]);
+  for (const v of mine) { box[0] = Math.min(box[0], pos[v * 3] - 60); box[1] = Math.min(box[1], pos[v * 3 + 1] - 60); box[2] = Math.max(box[2], pos[v * 3] + 60); box[3] = Math.max(box[3], pos[v * 3 + 1] + 60); }
+  const shift = mine.size ? site.platformShift(box) : null; if (!shift) return;
+  const seen = new Map(); // 上下疊著的頂點只算一次
+  for (const v of mine) {
+    if (others.has(v)) continue;
+    const x = pos[v * 3], y = pos[v * 3 + 1], key = Math.round(x * 10) * 1e6 + Math.round(y * 10); let d = seen.get(key); if (d === undefined) seen.set(key, d = shift(x, y));
+    if (d) { pos[v * 3] += d[0]; pos[v * 3 + 1] += d[1]; }
+  }
 }

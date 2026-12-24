@@ -1,4 +1,5 @@
 import {distanceM} from '../integration/train-path.js';
+import {surveyed} from './realigned-lines.js';
 
 // 現場已經改線或拆除、來源路網還是舊位置的股道。只換線形，不換編號：道岔、停車點與進出路徑都沿用，
 // 節點沿垂直方向投影到新折線，再補進新折線自己的折點，走行長度重算。
@@ -103,6 +104,8 @@ const retiredWays=[...removedTracks,
   '839062667', // 苗栗往豐富端：現場那一條離站較遠（nlsc-1222-miaoli-xo-n）
   '797575907', // 彰化往花壇端：接到早已荒廢的側線，現場那一條離站較近（nlsc-1222-changhua-xo-s）
   '576375141', // 西勢往麟洛端
+  '1175179825', // 關山南端：現場第四股直直往南併進第三股，地圖把同一段另外畫成一股
+  '211870581','211870591', // 清水往臺中港端：由 nlsc-1223-qingshui-n 取代
 ];
 // 站端改接後拆掉的那一截：股道只留 [起點, 終點] 之間。龍井往沙鹿端待避兩股原本過平交道才併回正線，
 // 2023 年底改到站內側（依據見 verified-sidings.js 的 nlsc-1223-longjing-n），進出路徑已先換成新接法。
@@ -116,40 +119,45 @@ export const retiredPaths={1265:1264,20460:1269,20463:1271};
 export function withRealignedTracks(pack) {
   const ways=pack.ways.slice(), index=new Map(ways.map((w,i)=>[w.id,i]));
   const changed=new Map(), moved=new Map(), touched=new Set();
-  for (const {ways:ids,from,to,line} of realigned) {
+  // 同一股可能分幾次改（一次改一截），索引對照要接續前一次的。
+  const remap=(wi,map)=>{ changed.set(wi,changed.has(wi) ? changed.get(wi).map(k=>map[k]) : map); touched.add(wi); };
+  for (const [id,ends] of Object.entries(trimmed)) {
+    const wi=index.get(id), w=ways[wi], [i,j]=ends.map(n=>w ? w.nodes.indexOf(n) : -1);
+    if (i<0 || j<=i) return pack;
+    ways[wi]={...w,nodes:w.nodes.slice(i,j+1),coordinates:w.coordinates.slice(i,j+1),_path:null};
+    remap(wi,w.nodes.map((_,k)=>k<i || k>j ? undefined : k-i));
+  }
+  for (const {ways:ids,from,to,line,pins} of [...realigned,...surveyed]) {
     const along=line.reduce((s,c,i)=>(s.push(i ? s[i-1]+distanceM(line[i-1],c) : 0),s),[]);
     let at=null, done=false;
     for (const id of ids) {
       const wi=index.get(id), w=ways[wi], nodes=[], coordinates=[], map=[];
       if (!w) return pack;
+      // 折點的編號接在這一股前一次改線的後面，不然兩截的折點同名，會被當成同一個點。
+      const base=w.nodes.reduce((m,n)=>Math.max(m,+(/:r(\d+)$/.exec(n)?.[1] ?? -1)+1),0);
       w.nodes.forEach((n,k)=>{
         let c=w.coordinates[k];
-        if (n===from) at=0;
+        if (n===from) { at=0; c=moved.get(n)||line[0]; moved.set(n,c); }
         else if (at!==null && !done) {
-          const next=n===to ? {s:along.at(-1),c:line.at(-1)} : project(line,along,c);
+          const next=n===to ? {s:along.at(-1),c:line.at(-1)} : project(line,along,moved.get(n)||pins?.[n]||c); // pins＝現場道岔離舊位置遠，指定落點
           // 兩個舊節點之間補進新折線的折點；離節點不到 1 m 的不補。
-          line.forEach((p,i)=>{ if (along[i]>at+1 && along[i]<next.s-1) { nodes.push(`${id}:r${i}`); coordinates.push(p); } });
-          if (next.s<at) done=null;
-          at=next.s; c=next.c; moved.set(n,c);
+          line.forEach((p,i)=>{ if (along[i]>at+1 && along[i]<next.s-1) { nodes.push(`${id}:r${base+i}`); coordinates.push(p); } });
+          if (next.s<at-.01) done=null; // 兩股的共用節點會投影兩次，差不到 1 公分是浮點誤差，不是走回頭
+          at=Math.max(at,next.s); c=moved.get(n)||next.c; // 前面已經移過的道岔留在新位置
+          moved.set(n,c);
           if (n===to) done=true;
         }
         map.push(nodes.length); nodes.push(n); coordinates.push(c);
       });
       if (done===null) return pack;
       ways[wi]={...w,nodes,coordinates,_path:null};
-      changed.set(wi,map); touched.add(wi);
+      remap(wi,map);
     }
     if (!done) return pack;
   }
-  for (const [id,ends] of Object.entries(trimmed)) {
-    const wi=index.get(id), w=ways[wi], [i,j]=ends.map(n=>w ? w.nodes.indexOf(n) : -1);
-    if (i<0 || j<=i) return pack;
-    ways[wi]={...w,nodes:w.nodes.slice(i,j+1),coordinates:w.coordinates.slice(i,j+1),_path:null};
-    changed.set(wi,w.nodes.map((_,k)=>k<i || k>j ? undefined : k-i)); touched.add(wi);
-  }
   // 接在改線區段中間的渡線與側線，共用節點跟著移。
   ways.forEach((w,wi)=>{
-    if (changed.has(wi) || !w.nodes.some(n=>moved.has(n))) return;
+    if (!w.nodes.some(n=>moved.has(n))) return;
     ways[wi]={...w,coordinates:w.coordinates.map((c,k)=>moved.get(w.nodes[k])||c),_path:null}; touched.add(wi);
   });
   const paths={...pack.paths};
@@ -178,6 +186,14 @@ export function withRealignedTracks(pack) {
 }
 
 // 高程表照沿線里程存，線形換了里程也要跟著換算，否則跟相鄰股道、渡線的接點會差到十幾公分。
+// 道岔搬得比旁邊遠時，兩個取樣點之間的伸縮不均勻，所以留下的節點也各補一個取樣點，接點高度才不會變。
+function resample(p,nodes,at) {
+  const d=p.distances, from=[...d,...nodes.filter(s=>s>d[0] && s<d.at(-1) && !d.some(x=>Math.abs(x-s)<1e-6))].sort((a,b)=>a-b), out={...p,distances:from.map(at)};
+  let i=1;
+  const spots=from.map(s=>{ while (i<d.length-1 && d[i]<s) i++; return [i,(s-d[i-1])/(d[i]-d[i-1])]; });
+  for (const [k,v] of Object.entries(p)) if (k!=='distances' && Array.isArray(v) && v.length===d.length) out[k]=spots.map(([i,f])=>v[i-1]+(v[i]-v[i-1])*f);
+  return out;
+}
 export function realignedProfiles(profiles,pack) {
   if (!profiles?.entries || !pack.stretched) return profiles;
   const source=profiles.entries, entries=Object.create(source);
@@ -187,7 +203,7 @@ export function realignedProfiles(profiles,pack) {
     Object.defineProperty(entries,id,{get() {
       const p=source[id];
       if (cached || !p?.level) return cached || p;
-      return cached={...p,distances:p.distances.map(at),level:{...p.level,distances:p.level.distances.map(at)}};
+      return cached={...resample(p,was,at),level:resample(p.level,was,at)};
     }});
   }
   return {entries};

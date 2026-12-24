@@ -294,13 +294,14 @@ export function buildScene(t, net, chains, table, old, platforms, idle = [], fre
 }
 
 // 既有側線是照站間自己的中心線記錄的，換到共用路徑上重新量一次。與共用路徑重合的那一段就是本車走的股道，拿掉，兩頭接回本線。
+// 剩下的若全程離本線不到 2 m（車身寬 2.9 m），也是同一股：舊側線畫偏而已，留著會貼著月台多一股。
 export const moveYards = (L, V, i, old) => old.flatMap(line => {
   const ax = axis(V), a = L.stations[i].s, out = []; let hint = null;
   for (let r = line[0][0], end = line.at(-1)[0]; ; r = Math.min(end, (Math.floor(r / STEP + 1e-6) + 1) * STEP)) { const c = section(L, a + r), x = valueAt(line, r), v = onAxis(ax, c.E + x * c.cs, c.N + x * c.sn, hint ?? Math.max(0, Math.min(ax.count - 1, Math.round((a + r + ax.pad) / STEP)))); if (v && !(v.s - a <= out.at(-1)?.[0])) { hint = v.i; out.push([v.s - a, v.x]); } if (r >= end) break; }
   const parts = []; let from = 0;
   for (let j = 0; j < out.length; j++) if (Math.abs(out[j][1]) < 1.5) { let k = j; while (k + 1 < out.length && Math.abs(out[k + 1][1]) < 1.5) k++; if (out[k][0] - out[j][0] >= 44) { const near = (u, d) => { let q = u; while (q + d >= j && q + d <= k && Math.abs(out[q + d][1]) < Math.abs(out[q][1])) q += d; return q; }; parts.push([from, near(j, 1)]); from = near(k, -1); } j = k; }
   parts.push([from, out.length - 1]);
-  return parts.map(([u, v]) => out.slice(u, v + 1)).filter(p => p.length > 1 && p.at(-1)[0] - p[0][0] > 8 && Math.max(...p.map(q => Math.abs(q[1]))) > 1.5);
+  return parts.map(([u, v]) => out.slice(u, v + 1)).filter(p => p.length > 1 && p.at(-1)[0] - p[0][0] > 8 && Math.max(...p.map(q => Math.abs(q[1]))) > 2);
 });
 
 async function work(ids, file) {

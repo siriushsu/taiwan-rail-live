@@ -621,7 +621,7 @@
     }
     busy=true;
     stopOpening();
-    const old=T.snapshot(),camera=old?.frame.contentWindow.views19?.current || 'front';
+    const old=T.snapshot(),eyes=old?.frame.contentWindow.views19,camera=eyes?.choice || eyes?.current || 'front';
     sheet.close();
     const before=tour;
     try {

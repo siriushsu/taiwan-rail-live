@@ -3,7 +3,7 @@ import { tileWorkerPool } from "../opening-tile-workers.mjs";
 import { createOpeningFarLoads } from "../opening-far-loads.mjs";
 import { presidentialFacade } from "../presidential-facade.mjs";
 import { liftPodiumGlass } from "../landmark-fix.mjs";
-import { patchRails } from "../rail-patch.mjs";
+import { movePlatforms, patchRails } from "../rail-patch.mjs";
 import { createModelLights } from "../model-lights.mjs";
 import { modelHours } from "../../rail-3d/environment/model-hours.js";
 import { shadeHorizon } from "../atmosphere.mjs";
@@ -1118,6 +1118,7 @@ function stationGroup(buf, lod, lm, site, parts, gm) {
   const siteId = site.id;
   const { pos, nor, index: index2 } = decodeStation(buf, lod), n = lod.vertexCount, col = new Float32Array(n * 3), vg = gm ? new Float32Array(n).fill(-1) : null, solid = [], glass = [], lit = /* @__PURE__ */ new Map(), wk = /* @__PURE__ */ new Map();
   liftPodiumGlass(siteId, parts, pos, nor, index2);
+  movePlatforms(site, parts, pos, index2);
   for (const raw of parts) {
     const part = siteId === "taipei101-landmark-v1" && isWeekly(raw) ? { ...raw, nightWeeklyHours: [12, 23] } : raw;
     const e = Array.isArray(part.nightEmissive) && part.nightEmissive.length === 3 ? part.nightEmissive : null, list = isWeekly(part) ? wk.get(part) || wk.set(part, []).get(part) : e ? lit.get(e.join(",")) || lit.set(e.join(","), []).get(e.join(",")) : part.metalness > 0.15 ? glass : solid;
@@ -1588,9 +1589,10 @@ async function loadTile(id, ti, tj, n = 0, retainForNear = true) {
   });
   t.stations = [];
   for (const [k, s] of (P24.stn ? stations : []).entries()) {
+    s.platformShift = rails.platformShift;
     const lod = s.lods.far || s.lods.near, buf = await (pStn ? pStn[k] : bin(url + lod.file, V(lod.file), n)), g = tm("tile.station", () => modelLights.group(s, lod, (parts, gm) => stationGroup(buf, lod, s.set === "landmarks", s, parts, gm), s.set === "landmarks" ? stationSolidLm : stationSolid, stationGlass));
     t.group.add(g);
-    t.stations.push({ id: s.id, name: s.name, lm: s.set === "landmarks", far: g, near: s.lods.far && !P24.stnFar ? s.lods.near : null, at: s.at, comp: s.components });
+    t.stations.push({ id: s.id, platformShift: s.platformShift, name: s.name, lm: s.set === "landmarks", far: g, near: s.lods.far && !P24.stnFar ? s.lods.near : null, at: s.at, comp: s.components });
   }
   if (base.lamp || lampRoads) {
     const [rd, tunnels] = base.lamp ? [null, null] : await Promise.all([lampRoads, tunnelDetail(url)]);

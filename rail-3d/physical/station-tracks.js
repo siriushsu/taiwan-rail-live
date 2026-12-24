@@ -121,15 +121,20 @@ export function createStationTrackPlanner({record,geometry,sidings,sample,sample
         exit.path.d[k]<=a.meta.half+35) return false;
     // 南北端原本共用的道岔仍須錯時。從原曲線反算最末共邊的車尾與第一共邊的車頭。
     const towards=geometry.unfold(1021);
+    // name＝股道段號，或那一段的兩端節點。改線會在股道中間補折點、段號跟著往後移，那種股道要用節點認。
     function ahead(x,y,name) {
-      const m=x.path.edges.findIndex(e=>e.edgeId===name), n=y.path.edges.findIndex(e=>e.edgeId===name);
+      const at=(u,last)=>{
+        if (!Array.isArray(name)) return u.edges.findIndex(e=>e.edgeId===name);
+        const [i,j]=name.map(k=>u.nodeIds.indexOf(k)).sort((p,q)=>p-q); return i<0 ? -1 : last ? j-1 : i;
+      };
+      const m=at(x.path,true), n=at(y.path,false);
       if (m<0 || n<0 || x.path.nodeIds[m]!==y.path.nodeIds[n+1] ||
           x.path.nodeIds[m+1]!==y.path.nodeIds[n]) return false;
       const off=windowOn(x.v,x.k,x.path,m,x.path.path.d[m+1]+x.v.meta.half+35);
       const on=windowOn(y.v,y.k,y.path,n,y.path.path.d[n]-y.v.meta.half-35);
       return off && on && off[1]<0 && on[0]>0 && off[1]+STEP<on[0];
     }
-    return ahead({v:a,k:a.w-1,path:side},{v:b,k:b.w,path:B},'211886392:14') &&
+    return ahead({v:a,k:a.w-1,path:side},{v:b,k:b.w,path:B},['2218236326','2218236329']) &&
         ahead({v:b,k:b.w-1,path:towards},{v:a,k:a.w,path:exit},'789641632:0');
   }
   function centerConflict(a,b) {
@@ -567,7 +572,7 @@ export function createStationTrackPlanner({record,geometry,sidings,sample,sample
     const others=group.filter(c=>c.tr!==b.tr);
     // 第三月台發車的 1344 和進站段共用相反方向的整個尾段。
     // 核對完整節點序列後，在最外共用邊反算兩車進出時窗，車頭進入前必須淨空。
-    const cleared=new Set(), sharedStart=path.edges.findIndex(e=>e.edgeId==='746106070:5');
+    const cleared=new Set(), sharedStart=path.nodeIds.findIndex((n,i)=>n==='7928458887' && path.nodeIds.indexOf('7928458888')>i);
     for (const c of others) {
       if (c.w || idsOf(c)[0]!==1344) continue;
       const other=geometry.unfold(1344), start=sharedStart;
@@ -597,7 +602,7 @@ export function createStationTrackPlanner({record,geometry,sidings,sample,sample
   function ruifangEntry(a,b) {
     if (!sidings.ruifangThird || !sample) return false;
     const path=geometry.unfold(21976), other=geometry.unfold(1677), exit=geometry.unfold(1698);
-    const j=path?.edges.findIndex(e=>e.edgeId==='975957767:2'), k=exit?.edges.findIndex(e=>e.edgeId==='975957770:0');
+    const j=path?.nodeIds.indexOf('nlsc-1221-ruifang-3:a')-1, k=exit?.edges.findIndex(e=>e.edgeId==='975957770:0');
     if (!(j>=0 && k>=0 && other.edges[j]?.edgeId===path.edges[j].edgeId &&
         path.edges[j+1]?.wayId==='nlsc-1221-ruifang-3' &&
         path.path.length-path.path.d[j+2]>a.meta.half+35 && exit.path.d[k]>a.meta.half+35)) return false;

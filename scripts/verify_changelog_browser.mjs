@@ -283,7 +283,11 @@ const widths = [360, 375, 414, 768];
 // 12/24：列車視角隧道上方草皮帶與山洞樹木突然變密 ridetrees1223。
 // 12/24：縱貫線北段與南迴線拉遠變細 landlines1224。
 // 12/24：列車視角的道路與高架橋 rideroads1224。
-const expectedHistoryCount = 807;
+// 12/24：台鐵軌道照空照圖重描 traaerial1224。
+// 12/24：列車視角上方與小地圖的英日韓 ridelabels1224。
+// 12/24：列車視角橫拿時避開動態島 rideisland1224。
+// 12/24：列車視角的左窗、右窗 ridewindow1224。
+const expectedHistoryCount = 811;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
