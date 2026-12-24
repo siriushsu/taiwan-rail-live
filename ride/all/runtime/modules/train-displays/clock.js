@@ -1,7 +1,15 @@
 export const hm = (s) => [Math.floor(s / 3600), Math.floor(s / 60)].map((x, i) => String((x % (i ? 60 : 24) + (i ? 60 : 24)) % (i ? 60 : 24)).padStart(2, "0")).join(":");
 export const groupOf = (trip) => trip.id.slice(0, -2);
 export const direction = (trip) => trip.id.endsWith("-a") ? 1 : -1;
-export function local(period, date = new Date(Date.now() + 288e5)) {
+// 月台視角：看板跟著畫面的時刻，不看裝置的時鐘
+const query = new URLSearchParams(typeof location === "undefined" ? "" : location.search);
+export const seat8 = query.has("seat") ? Date.parse(query.get("tw1at") + "Z") || 0 : 0;
+export const seatNow = (near) => {
+  if (!seat8) return null;
+  const s = window.RideSeat?.now?.() || 0;
+  return s > 1 ? s - 86400 * Math.round((s - near) / 86400) : near;
+};
+export function local(period, date = new Date(seat8 || Date.now() + 288e5)) {
   const t = { morning: 8, day: 13, evening: 18, night: 23 }[period] * 3600;
   return { day: date.getUTCDay(), epoch: Math.floor(date.getTime() / 864e5), at: t || date.getUTCHours() * 3600 + date.getUTCMinutes() * 60 + date.getUTCSeconds() };
 }
@@ -97,7 +105,7 @@ export function waiting(lines, clock, code, dir) {
         const j = find(run.p, i);
         if (j < 0 || j === run.p.length - 2) continue;
         const depart = run.start + run.p[j + 1];
-        if (depart >= clock.base - 8 && depart <= clock.base + clock.duration + 7200) out.push({ run, j, depart });
+        if (depart >= clock.base - 8 && depart <= clock.base + clock.duration + (seat8 ? 43200 : 7200)) out.push({ run, j, depart });
       }
     }
   }
@@ -111,13 +119,23 @@ export function metroPlan(lines, trip, clock, arrive, own, config, plan) {
   const terminal = own && !!run && here === run.p.length - 2 || !line.loop && (dir > 0 ? i === line.stops.length - 1 : i === 0);
   const candidates = waiting(lines, clock, code, dir);
   const branch = g.startsWith("mrt-O_") && i < 12 && dir > 0;
+  // 月台視角的班次照地圖上的車，終點與沿途站名查班表
+  const live = (now) => {
+    const R = window.RideSeat, off = R.now() - now, all = own && run && here >= 0 ? [...candidates, { run, j: here, depart: run.start + run.p[here + 1] }] : candidates;
+    return (R.next || []).filter((n) => n.own === own && n.stop && !n.ends && n.dep - off > now).slice(0, 3).flatMap((n) => {
+      const dep = n.dep - off, wait = Math.max(0, Math.ceil(n.arr - off - now)), ends = (c) => c.run.line.stops[c.run.p.at(-2)].name;
+      const same = all.filter((c) => ends(c) === n.to), c = (same.length ? same : all).reduce((a, b) => !a || Math.abs(b.depart - dep) < Math.abs(a.depart - dep) ? b : a, null);
+      if (!c) return [];
+      return [{ ...record(c.run, c.j, now), ...same.length ? {} : { dest: n.to, en: "" }, seconds: wait, time: hm(dep), depart: dep, state: wait ? wait <= 15 ? "將進" : "行駛" : dep - now <= 2 ? "將離" : "停靠" }];
+    });
+  };
   return (st) => {
-    const now = st.t <= 0 ? base + st.t : st.t >= trip.duration ? clock.stop + (st.t - trip.duration) : base + (clock.stop - base) * st.t / trip.duration;
+    const seat = seatNow(clock.base), now = seat !== null ? seat : st.t <= 0 ? base + st.t : st.t >= trip.duration ? clock.stop + (st.t - trip.duration) : base + (clock.stop - base) * st.t / trip.duration;
     const delta = arrive ? trip.duration - st.t : -st.t;
-    const rows = [];
+    const rows = seat !== null ? live(now) : [];
     const approaching = !own && !arrive && !terminal && Number.isFinite(st.meet) && st.meet >= 0 && st.meet < trip.length && trip.visit25;
     const approach = approaching && Number.isFinite(plan?.speed) && plan.speed > 0 ? Math.ceil(st.meet / plan.speed) : null;
-    if (own && run && here >= 0 && (arrive || st.t < 5)) {
+    if (seat === null && own && run && here >= 0 && (arrive || st.t < 5)) {
       const row = record(run, here, now);
       row.seconds = arrive ? Math.max(0, Math.ceil(delta)) : 0;
       row.track = arrive && delta > 0 ? 1 : 0;
@@ -126,7 +144,7 @@ export function metroPlan(lines, trip, clock, arrive, own, config, plan) {
       if (!terminal) rows.push(row);
       else if (delta > 0) rows.push({ ...row, dest: "", en: "", type: "", time: "", seconds: null });
     }
-    for (const { run: r, j, depart } of candidates) {
+    for (const { run: r, j, depart } of seat === null ? candidates : []) {
       if (depart <= now || rows.length && depart <= (arrive ? clock.next : base)) continue;
       const next = record(r, j, now);
       if (approach !== null && (trip.visit25 === line.stops[i].name || trip.visit25 === next.dest) && !rows.length && next.stations.at(-2)?.code === trip.b.code && next.seconds > 0 && Math.abs(next.seconds - approach) <= r.p[j + 1] - r.p[j - 1]) {

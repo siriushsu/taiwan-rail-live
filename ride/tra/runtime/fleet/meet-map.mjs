@@ -26,8 +26,9 @@ async function build(run,root,{manifest,names}){
 }
 const drop=(no,tr)=>{pool.delete(no);tr.made?.dispose();tr.group?.removeFromParent()}
 
-export function mount(scene,trip,old,kit){
- const ride=globalThis.trip23,{feed}=ride,leg=trip.leg23,st=trip.style,state=globalThis.meet90
+// ride.still：看的人站在月台上的里程，沒有本車（見 runtime/modules/seat/trains.mjs）
+export function mount(scene,trip,old,kit,ride=globalThis.trip23){
+ const {feed}=ride,leg=trip.leg23,st=trip.style,state=globalThis.meet90
  const root=new T.Group();root.name='鄰車';scene.add(root)
  const cuts=new Map(),cut=i=>{let c=cuts.get(i);if(!c)cuts.set(i,c=st.crossSection(i*GRID));return c}
  const o=trip.position(0),E=o[0]-cut(0).x,N=o[1]+cut(0).z
@@ -61,7 +62,7 @@ export function mount(scene,trip,old,kit){
   }
   const t=performance.now(),others=feed.others(t),after=ready?.leg.index===leg.index+1&&ready
   if(after){convoy.extend(after.here);warm(after,others)}
-  const own={run:feed.run(),sec:leg.a.depSec+s.t,hold:feed.hold()}
+  const own={run:feed.run(),sec:leg.a.depSec+s.t,hold:feed.hold(),still:ride.still}
   const {bodies,me,keep}=convoy.step(feed.at(t),own,others),head=me?me[0]:trip.clock(s.t).s,eye=s.s??head,rear=!!s.rear90
   feed.near.clear()
   let nose=null,best=400

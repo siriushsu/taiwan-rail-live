@@ -35,6 +35,30 @@ export const metroData = {
     grade: "編組、尺寸與門數有據，窗數示意",
     basis: "總長 68.43。車高採捷運局第一階段 3.58，鐵道局表列 3.60。白色外殼、黃色頂邊和側帶，深色觀景窗外圍黃框。"
   },
+  sanying: {
+    title: "三鶯線電聯車",
+    group: ["sanying-LB"],
+    n: 2,
+    lengths: [17.5, 17.5],
+    width: 2.6,
+    height: 3.58,
+    doors: [3, 3],
+    windows: [5, 5],
+    grade: "節數與長寬沿用對向車原本的設定，門窗與配色示意",
+    basis: "與環狀線同廠的中運量車型，借同款車頭，白色外殼配藍色側帶。"
+  },
+  ankeng: {
+    title: "安坑輕軌電聯車",
+    group: ["ntalrt-K"],
+    n: 5,
+    lengths: [8.25, 6.68, 4.59, 6.68, 8.25],
+    width: 2.65,
+    height: 3.75,
+    doors: [1, 1, 0, 1, 1],
+    windows: [2, 2, 2, 2, 2],
+    grade: "與淡海輕軌同款車體，配色示意",
+    basis: "五模組，沿用淡海輕軌的分節與門位，換成安坑的金黃色系。"
+  },
   danhai: {
     title: "淡海輕軌行武者號",
     group: ["ntdlrt-V", "ntdlrt-VB"],

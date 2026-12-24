@@ -1,4 +1,4 @@
-import { direction, groupOf, local, hm } from "./clock.js";
+import { direction, groupOf, local, hm, seat8, seatNow } from "./clock.js";
 export function serviceDate(dates, epoch) {
   const stamp = new Date(epoch * 864e5), ymd = stamp.toISOString().slice(0, 10);
   const sample = Object.keys(dates);
@@ -60,7 +60,7 @@ export function railRows(data, trip, timing, arrive, own, config) {
   const platform = config.platforms?.[dir === 1 ? 0 : 1] || "";
   const side = group === "thsr-main" || group.startsWith("tra-west") || ["tra-mountain", "tra-pingtung", "tra-coast"].includes(group) ? dir === 1 ? "南下" : "北上" : "";
   const day = Math.floor(base / 86400);
-  const list = [day - 1, day, day + 1].flatMap((off) => runs(data, group, epoch, k, off)).filter((v) => v.dir === dir && v.departure > base - 4 && v.departure < end + 10800 && v.key !== run?.key).sort((a, b) => a.departure - b.departure);
+  const list = [day - 1, day, day + 1].flatMap((off) => runs(data, group, epoch, k, off)).filter((v) => v.dir === dir && v.departure > base - 4 && v.departure < end + (seat8 ? 43200 : 10800) && v.key !== run?.key).sort((a, b) => a.departure - b.departure);
   function row(v, j, now) {
     const { p, offset, idx } = v, dep = offset * 86400 + p[j + 2], arr = offset * 86400 + p[j + 1];
     const remaining = [];
@@ -83,12 +83,12 @@ export function railRows(data, trip, timing, arrive, own, config) {
     };
   }
   return (st) => {
-    const now = st.t <= 0 ? base + st.t : st.t >= trip.duration ? end + st.t - trip.duration : base + (end - base) * st.t / trip.duration;
+    const seat = seatNow(base), now = seat !== null ? seat : st.t <= 0 ? base + st.t : st.t >= trip.duration ? end + st.t - trip.duration : base + (end - base) * st.t / trip.duration;
     const rows = [];
     const j = run ? run.j + (arrive ? 3 : 0) : 0;
-    if (own && run && j < run.p.length - 3 && (arrive || st.t < 2)) {
+    if (own && run && j < run.p.length - 3 && (seat !== null || arrive || st.t < 2)) {
       const r = row(run, j, now);
-      r.seconds = arrive ? Math.max(0, Math.ceil(trip.duration - st.t)) : 0;
+      if (seat === null) r.seconds = arrive ? Math.max(0, Math.ceil(trip.duration - st.t)) : 0;
       if (r.depart >= now - 2) rows.push(r);
     }
     for (const v of list) {

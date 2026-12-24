@@ -6362,20 +6362,22 @@ const takeEarlyMore = (() => {
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
+        <li data-cl-of="rideoutsideall1224"><span class="d">12/24</span><span>列車視角的「車外」擴大到台鐵、高鐵、捷運、輕軌和阿里山林鐵：在列車旁邊跟著跑，看得到窗內的座椅和乘客，晚上車燈和窗光也會亮。全線在地下的路線沒有這個視角。</span></li>
+        <li data-cl-of="rideplatform1224"><span class="d">12/24</span><span>地圖點車站，多了「到月台坐坐」：坐在月台看列車進出，也能起來散步、換人物、拍照。有站廳的站，還能搭手扶梯走到閘門口。站廳的樣子是示意。</span></li>
         <li data-cl-of="rideflash1224"><span class="d">12/24</span><span>修正列車視角：車子開到下一段路時，車內會閃一下、月台也會消失一瞬間，現在會順順地接過去。</span></li>
         <li data-cl-of="rideheritage1224"><span class="d">12/24</span><span>列車視角的沿線多了四座老站房：山佳、關山、北門驛和舊打狗驛，看得到屋瓦、木板牆和窗格，天黑後窗戶會亮燈。</span></li>
         <li data-cl-of="ridesun1224"><span class="d">12/24</span><span>列車視角的光線更像真的太陽：清晨和黃昏，向陽的牆面變暖、背陽的變冷，朝太陽看過去的空氣也會發亮。畫質選「精細」時，還有光束和光暈。</span></li>
         <li data-cl-of="ridewindow1224"><span class="d">12/24</span><span>列車視角多了「左窗」和「右窗」：坐在車廂窗邊往外看，左右兩側都能選。拖曳可以轉頭看四周，換到別班車也會留在同一側。</span></li>
         <li data-cl-of="traaerial1224"><span class="d">12/24</span><span>台鐵軌道照空照圖重新描過：瑞芳、樹林、宜蘭、關山等站並排停靠的兩班車，車角不再碰在一起，站和站之間畫偏的路段也移回正確位置。到站和離站時間不變。</span></li>
-        <li data-cl-of="ridelabels1224"><span class="d">12/24</span><span>列車視角上方的路線、下一站和距離，還有小地圖上的站名，現在也有英文、日文、韓文。</span></li>
         <li data-cl-of="metroring1223"><span class="d">12/24</span><span>地圖拉近到街區時，列車會加上路線顏色的亮帶，車站也畫在最上層，晚上更好找。捷運轉乘站改成雙色或三色的圓環，一眼看出有哪幾條線。</span></li>
-        <li data-cl-of="traintag1223"><span class="d">12/24</span><span>觀看設定的「列車」多了「立體列車編號」。打開後，地圖拉近換成立體列車時，編號會一直掛在車頭上方，點編號就能跟車。</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
       <details class="foot-more">
         <summary>完整更新歷史（依主題分類）</summary>
         <ul class="foot-list">
+        <li data-cl="rideoutsideall1224"><span class="d">12/24</span><span>列車視角的「車外」擴大到台鐵、高鐵、捷運、輕軌和阿里山林鐵：在列車旁邊跟著跑，看得到窗內的座椅和乘客，晚上車燈和窗光也會亮。全線在地下的路線沒有這個視角。</span></li>
+        <li data-cl="rideplatform1224"><span class="d">12/24</span><span>地圖點車站，多了「到月台坐坐」：坐在月台看列車進出，也能起來散步、換人物、拍照。有站廳的站，還能搭手扶梯走到閘門口。站廳的樣子是示意。</span></li>
         <li data-cl="rideflash1224"><span class="d">12/24</span><span>修正列車視角：車子開到下一段路時，車內會閃一下、月台也會消失一瞬間，現在會順順地接過去。</span></li>
         <li data-cl="rideheritage1224"><span class="d">12/24</span><span>列車視角的沿線多了四座老站房：山佳、關山、北門驛和舊打狗驛，看得到屋瓦、木板牆和窗格，天黑後窗戶會亮燈。</span></li>
         <li data-cl="ridesun1224"><span class="d">12/24</span><span>列車視角的光線更像真的太陽：清晨和黃昏，向陽的牆面變暖、背陽的變冷，朝太陽看過去的空氣也會發亮。畫質選「精細」時，還有光束和光暈。</span></li>
@@ -8314,8 +8316,9 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1224d：列車視角的新光線（向陽暖、背陽冷、朝太陽的空氣較亮；精細畫質加光束、泛光、自動曝光）；沿線四座老站房換成有材質的模型。
 // v1224c：台鐵站內股道與偏掉的路段照空照重描，並排停車不再碰車角；示意線高度表照新線形重產，檢查掛進出貨。列車視角上方與小地圖有英日韓，橫拿時避開動態島；多了左窗、右窗。
 // v1224b：列車視角的樹與道路、高架橋（圖磚換新目錄）；立體列車編號、捷運轉乘站雙色三色環、街區縮放的列車亮帶；縱貫線北段與南迴線的示意線高度表照新線形重產。
-// v1224e：列車視角換到下一段路時，第一格就掛好內裝、玻璃、月台與號誌，不再閃一格。
-const BUILD = 'v1224e';
+// v1224f：月台視角——全台 561 站可以坐在月台看車、走到閘門口，圓山有雨夜。
+// v1224g：列車視角的車外視角擴到全部有車內的車款（台鐵、高鐵、捷運、輕軌、林鐵），塗裝、座椅、乘客、車燈與窗光跟車內一致。
+const BUILD = 'v1224g';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -41533,6 +41536,7 @@ function renderBoard() {
   renderBoardBody();
   boardRouteBackMount(el);
   window.RailNightBoard?.decorate(el, () => state.simSec, t('下一班'));
+  window.RidePlatform?.decorate(el);
   boardAlignColumns(el);
   // 公車區 mount 前短暫變空，重繪會把 scrollTop 夾到較短的高度。
   // 內容與夜間看板都恢復後才還原；換站仍由 renderBoardBody 歸零。
@@ -49484,7 +49488,7 @@ document.addEventListener('DOMContentLoaded', () => boot().finally(finishOpening
   if (!TRAIN_VIEW_ENABLED || window.top !== window || !/^https?:$/.test(location.protocol)) return;
   if (typeof IS_NATIVE_APP === 'undefined' || IS_NATIVE_APP || window.RAIL_APP_VERSION) return;
   if (Object.keys(window).some(k => k.startsWith('RAIL_NATIVE_') && window[k])) return;
-  for (const name of ['quality', 'entry', 'guide', 'weather', 'stories', 'explore']) {
+  for (const name of ['quality', 'entry', 'guide', 'weather', 'stories', 'explore', 'seat']) {
     const script = document.createElement('script');
     script.async = false;
     script.src = './ride/' + name + '.js';

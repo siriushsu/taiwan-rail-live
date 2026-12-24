@@ -269,10 +269,13 @@
     job.late = () => {
       if (tick++ % 20) return; let done = 0;
       for (const box of job.sc.children) if (/^E\d+_N\d+$/.test(box.children[0]?.name)) for (const tile of box.children) for (const m of tile.children) {
-        if (!m.isMesh || seen.has(m) || m.name === "ground" || done > 1) continue; seen.add(m); const g = m.geometry; if (!g?.index || m.isInstancedMesh) continue; m.updateWorldMatrix(true, false); if (!g.boundingSphere) g.computeBoundingSphere(); sp.copy(g.boundingSphere).applyMatrix4(m.matrixWorld); if (sp.center.distanceTo(mid) > sp.radius + L / 2 + 20) continue;
+        if (!m.isMesh || seen.has(m) || m.name === "ground" || done > 1) continue; const cut = globalThis.lean90?.cuts?.find(r => r.o === m); if (cut && !cut.src) continue; seen.add(m); const g = m.geometry; if (!g?.index || m.isInstancedMesh) continue; m.updateWorldMatrix(true, false); if (!g.boundingSphere) g.computeBoundingSphere(); sp.copy(g.boundingSphere).applyMatrix4(m.matrixWorld); if (sp.center.distanceTo(mid) > sp.radius + L / 2 + 20) continue;
         const v = g.attributes.position, e = m.matrixWorld.elements, hit = new Uint8Array(v.count); let n = 0;
         for (let i = 0; i < v.count; i++) { const x = v.getX(i) + e[12], y = v.getY(i) + e[13], z = v.getZ(i) + e[14], q = (x - a.x) * ux + (z - a.z) * uz, w = (x - a.x) * uz - (z - a.z) * ux; if (q < -1 || q > L + 1 || Math.abs(w) > wide) continue; const [, J, K] = find(x, y, z); if (J > J0 && J < J1 && K > K0 && K < K1) { hit[i] = 1; n++; } }
-        done++; if (!n) continue; const old = g.index, keep = []; for (let i = 0; i < old.count; i += 3) { const p = old.getX(i), q = old.getX(i + 1), r = old.getX(i + 2); if (!(hit[p] && hit[q] && hit[r])) keep.push(p, q, r); }
+        done++; if (!n) continue;
+        // 樹林只畫看得到的那幾段，索引每隔一陣子就從底稿重抄一次：要收的三角形在底稿裡壓扁，長度不變
+        if (cut) { const src = cut.src, was = src.slice(); for (let i = 0; i < src.length; i += 3) if (hit[src[i]] && hit[src[i + 1]] && hit[src[i + 2]]) src[i + 1] = src[i + 2] = src[i]; cut.at = null; job.undo.push(() => { src.set(was); cut.at = null; }); continue; }
+        const old = g.index, keep = []; for (let i = 0; i < old.count; i += 3) { const p = old.getX(i), q = old.getX(i + 1), r = old.getX(i + 2); if (!(hit[p] && hit[q] && hit[r])) keep.push(p, q, r); }
         g.setIndex(keep); job.undo.push(() => { g.setIndex(old); });
       }
     };

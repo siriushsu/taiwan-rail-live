@@ -6,7 +6,7 @@ export function select137(id, line, count) {
   if (id === "metro") {
     const group = String(line || "").replace(/-[ab]$/, "");
     if (group === "mrt-R") return null;
-    key = { "mrt-Y": "yellow", "mrt-G": "c371", "mrt-BL": "c321", "mrt-BR": "br", "mrt-O_XINZHUANG": "c371", "mrt-O_LUZHOU": "c371", "krtc-KR": "krtc", "krtc-KO": "krtc", "tmrt-TG": "tmrt", "tymc-A": count === 5 ? "express" : "airport", "ntdlrt-V": "danhai", "ntdlrt-VB": "danhai", "krtc-C": "caf" }[group];
+    key = { "mrt-Y": "yellow", "mrt-G": "c371", "mrt-BL": "c321", "mrt-BR": "br", "mrt-O_XINZHUANG": "c371", "mrt-O_LUZHOU": "c371", "krtc-KR": "krtc", "krtc-KO": "krtc", "tmrt-TG": "tmrt", "tymc-A": count === 5 ? "express" : "airport", "ntdlrt-V": "danhai", "ntdlrt-VB": "danhai", "krtc-C": "caf", "ntalrt-K": "ankeng", "sanying-LB": "sanying" }[group];
     if (models[key]?.n !== count) return null;
   }
   return Object.hasOwn(models, key) ? key : null;
@@ -17,6 +17,8 @@ const looks = {
   br: [0.48, ivory, "#2268ac", "#56af8c", "bubble", "動物園", 2.1],
   yellow: [1.21, ivory, "#ffcd21", "#f6af15", "hitachi", "新北產業園區", 1.6],
   danhai: [1.39, "#58c4ca", "#107876", "#c7f4e2", "wave", "崁頂", 1.32],
+  ankeng: [1.39, "#d9ba69", "#b49443", "#f6ecd0", "wave", "十四張", 1.32],
+  sanying: [1.21, ivory, "#419bd3", "#2f7fb8", "hitachi", "鶯桃福德", 1.6],
   caf: [1.24, ivory, "#8dca38", "#139354", "urbos", "順行", 1.3],
   citadis: [1.52, ivory, "#8ecf47", "#159868", "citadis", "逆行", 1.36],
   airport: [1.32, steel, "#147ab8", "#8260a4", "airport", "環北", 1.4],
@@ -41,8 +43,8 @@ export const exemplar = (id) => looks[id][5];
 const each = (v, k) => Array.isArray(v) ? v[k] : v;
 export function carList(id, count, rev = false) {
   const row = models[id], [nose, skin, band, accent, style, example, door] = looks[id];
-  const tram = ["danhai", "caf", "citadis"].includes(id), rubber = id === "br", forest = id === "dl", hsr = id === "thsr700t";
-  const subway = id.startsWith("c3"), metro = ["krtc", "br", "yellow", "airport", "express", "tmrt"].includes(id) || subway || tram;
+  const tram = ["danhai", "ankeng", "caf", "citadis"].includes(id), rubber = id === "br", forest = id === "dl", hsr = id === "thsr700t";
+  const subway = id.startsWith("c3"), metro = ["krtc", "br", "yellow", "sanying", "airport", "express", "tmrt"].includes(id) || subway || tram;
   const local = id.startsWith("emu"), diesel = id === "dr3100", drawn = forest || id === "chu";
   return Array.from({ length: count }, (_, i) => {
     const last = i === count - 1, edge = i === 0 || last;

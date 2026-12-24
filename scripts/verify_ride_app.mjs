@@ -85,8 +85,10 @@ try {
         if (out) { state.clockAtNow = false; state.simSec = dep + 300; } // 地下段沒有車外可看，挑地面上的時刻
         return { open: common(tr, { sleigh: { day, n } }), next() { const p = trainPos(tr, state.simSec); return { step: { ...base(), self: { lat: p.lat, lon: p.lon, t: state.simSec } } }; } };
       },
-      hsr() {
-        const tr = trains('thsr_sched').find(t => S21HSR.map(t)?.frac > .15), line = tr.stops[0].segLn || state.trackLines.find(l => l.id === 'THSR');
+      hsr(out) {
+        // 板橋以北整段在地下，沒有車外可看；驗車外要挑前後兩站都在地面上的班次
+        const open = t => { const g = trainSeg(t, state.simSec); return g && [g.i, g.i + 1].every(i => t.stops[i] && !/^(板橋|[台臺]北|南港)$/.test(t.stops[i].name)); };
+        const tr = trains('thsr_sched').find(t => S21HSR.map(t)?.frac > .15 && (!out || open(t))), line = tr.stops[0].segLn || state.trackLines.find(l => l.id === 'THSR');
         const at = sec => { const g = trainSeg(tr, sec); return g && g.i + (g.dwell ? 0 : g.f); };
         let last = -1e9;
         return { open: common(tr, { stations: line.stations.map(s => ({ name: s.name, d: s.d })) }), next() {
@@ -186,7 +188,8 @@ try {
     }
     return out;
   };
-  const cases = [['tra'], ['sleigh'], ['sleigh', '車外'], ['hsr'], ['afr'], ['metro', 'mrt', 'R'], ['metro', 'krtc', 'KR'], ['metro', 'krtc', 'C'], ['metro', 'tymc', 'A'], ['live', 'mrt', 'BL'], ['live', 'krtc', 'KO']];
+  const cases = [['tra'], ['sleigh'], ['sleigh', '車外'], ['hsr'], ['afr'], ['metro', 'mrt', 'R'], ['metro', 'krtc', 'KR'], ['metro', 'krtc', 'C'], ['metro', 'tymc', 'A'],
+    ['tra', '車外'], ['hsr', '車外'], ['afr', '車外'], ['metro', 'mrt', 'BR', '車外'], ['metro', 'krtc', 'C', '車外'], ['metro', 'tymc', 'A', '車外'], ['live', 'mrt', 'BL'], ['live', 'krtc', 'KO']];
   const only = args.only?.split(',');
   for (const [kind, ...a] of cases) {
     if (only && !only.includes(kind) && !only.includes(a.at(-1))) continue;
@@ -266,14 +269,15 @@ try {
       if (args.shots) await page.screenshot({ path: path.join(args.shots, name + '-rain.png') });
       await ride.locator('#sky [data-weather=auto]').tap({ timeout: 4000 });
       assert.equal(await page.evaluate(() => RideWeather.mode), 'auto');
-      if (a[0] === '車外') {   // 雪橇的車外視角：看得到聖誕老人，控制鈕不重疊，按回去就收起來
-        const santa = () => { const w = document.querySelector('#en1Ride.show iframe').contentWindow, o = w.lean90.scene.getObjectByName('santa'); return !!(w.RideOutside?.on && o?.parent.visible); };
+      if (a.at(-1) === '車外') {   // 車外視角：雪橇看得到聖誕老人，列車看得到車廂與裡面的乘客；控制鈕不重疊，按回去就收起來
+        const santa = kind === 'sleigh' ? () => { const w = document.querySelector('#en1Ride.show iframe').contentWindow, o = w.lean90.scene.getObjectByName('santa'); return !!(w.RideOutside?.on && o?.parent.visible); }
+          : () => { const O = document.querySelector('#en1Ride.show iframe').contentWindow.RideOutside; return !!(O?.on && !O.error && O.own.train.cars[0].object.visible && [...O.own.cabin.rooms.values()].some(r => r.ready && r.visible && r.count > 1)); };
         const view19 = async k => { await page.touchscreen.tap(view.width * .43, view.height * .3); await sleep(500); await ride.locator(`#views19 button[data-v=${k}]`).tap({ timeout: 6000 }); };
         await view19('outside'); await page.waitForFunction(santa, null, { timeout: 15000 }); await sleep(1800);
         assert.deepEqual(await page.evaluate(crowded, safe), [], '車外視角時重疊');
         if (args.shots) await page.screenshot({ path: path.join(args.shots, name + '-outside.png') });
         await view19('front'); await page.waitForFunction(() => !document.querySelector('#en1Ride.show iframe').contentWindow.RideOutside.on, null, { timeout: 8000 }); await sleep(1200);
-        assert(!await page.evaluate(santa), '回到雪橇上，聖誕老人還在');
+        assert(!await page.evaluate(santa), '回到車上，車外的車身還在');
       }
       if (kind === 'tra') {   // 車上螢幕的音樂鍵：照 App 給的狀態顯示，按了只送出去
         const play = ride.getByRole('button', { name: '播放或暫停音樂' }).first(), next = ride.getByRole('button', { name: '換一首' }).first();

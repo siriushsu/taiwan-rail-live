@@ -379,7 +379,7 @@ if (only.includes('opening')) { // 推薦路線上車後念一句介紹：念得
       const s = RideTransport.snapshot(), f = s?.frame; if (!f?.__voice) return;
       if (f.__voice !== bus) { bus = f.__voice; meter = bus.context.createAnalyser(); meter.fftSize = 1024; wave = new Float32Array(meter.fftSize); bus.connect(meter); }
       meter.getFloatTimeDomainData(wave);
-      log.push({ t: performance.now(), ready: s.ready, loud: tone(), speaking: RideExplore.speaking(), station: !!f.contentWindow.ride?.voice?.active, line: !!f.contentWindow.ride?.voice?.departing });
+      log.push({ t: performance.now(), ready: s.ready, loud: s.ready && tone(), /* 車窗就緒前不會開口；剛下車又上同一班時，這裡還留著上一段的波形 */ speaking: RideExplore.speaking(), station: !!f.contentWindow.ride?.voice?.active, line: !!f.contentWindow.ride?.voice?.departing });
     }, 20);
   });
   const pick = async key => { asked.length = 0; await page.evaluate(() => { __voice.length = 0; RideExplore.open('guide'); }); await page.click(`[data-route="${key}"]`); };

@@ -151,7 +151,9 @@
       scan(sc);
     }
     const e = cam.matrixWorld.elements;
-    if (cam.far > 4400 || !w.hw) {
+    const own = window.RideOutside?.on && window.RideOutside.own;
+    if (own) w.hw = own.lamp();
+    else if (cam.far > 4400 || !w.hw) {
       let fx = -e[8], fz = -e[10];
       const l = Math.hypot(fx, fz) || 1;
       fx /= l;

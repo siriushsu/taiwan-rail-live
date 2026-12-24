@@ -99,7 +99,7 @@ function core(g, c, low, pts) {
   const L = c.bodyLengthM / 2, A = -L, B = L - c.nose, F = c.floor, H = c.roof;
   for (const s of sides) for (let j = 1; j < pts.length; j++) {
     const [y, x] = pts[j - 1], [u, b] = pts[j], r = hypot(u - y, b - x);
-    const col = c.power && !c.forest ? c.id === "e1000" ? steel : c.band : c.skin;
+    const col = c.lid && y > H - 0.5 ? c.lid : c.power && !c.forest ? c.id === "e1000" ? steel : c.band : c.skin;
     const inox = c.local || c.diesel || c.subway || ["airport", "express", "krtc", "tmrt"].includes(c.id);
     g.face([s * x, y, A], [s * x, y, B], [s * b, u, B], [s * b, u, A], col, inox ? 9 : 10, null, [s * (u - y) / r, (x - b) / r, 0]);
   }
@@ -132,11 +132,13 @@ function core(g, c, low, pts) {
     }
     if (!c.hsr && !c.tram) {
       const h = F + 0.016;
-      g.box(0, h - 0.055, s * (L - 0.02), 0.31, 0.145, 0.344, dark);
-      g.box(0, h - 0.027, s * (L + 0.143), 0.41, 0.19, 0.1, iron);
+      // 尖頭車的車頭下緣往後收，橫樑與連結器跟著縮進去
+      const tuck = c.bare && c.cab && s === 1 && c.nose > 0.8 ? c.nose * 0.2 : 0;
+      g.box(0, h - 0.055, s * (L - 0.02 - tuck), 0.31, 0.145, 0.344, dark);
+      g.box(0, h - 0.027, s * (L + 0.143 - tuck), 0.41, 0.19, 0.1, iron);
       if (outside) {
-        g.box(0, F - 0.2, s * (L - 0.28), min(1.86, c.width * 0.8), 0.14, 0.3, iron, 1);
-        for (const u of sides) g.box(u * 0.446, h - 0.104, s * (L - 0.151), 0.21, 0.14, 0.14, black);
+        g.box(0, F - 0.2, s * (L - 0.28 - tuck), tuck ? 1.1 : min(1.86, c.width * 0.8), 0.14, 0.3, iron, 1);
+        for (const u of sides) g.box(u * 0.446, h - 0.104, s * (L - 0.151 - tuck), 0.21, 0.14, 0.14, black);
       }
     }
   }
@@ -161,7 +163,8 @@ function side(g, c, fine, low, pts) {
     const span = r + L, mid = (r - L) / 2;
     const sill = cy - 0.5 * ch;
     if (!fine) {
-      if (c.subway) {
+      if (c.belts) for (const v of c.belts) band(...v);
+      else if (c.subway) {
         band(1.631, 0.245, B);
         band(1.423, 0.054, A);
       } else if (c.tram) {
@@ -319,6 +322,7 @@ function side(g, c, fine, low, pts) {
   }
 }
 function bogies(g, c, fine, low) {
+  if (c.bare) return; // 轉向架由呼叫端自己畫
   const tire = c.rubber, small = c.forest || c.tram;
   const R = c.tram ? 0.285 : tire ? 0.384 : c.forest ? c.power ? 0.3395 : 0.301 : c.hsr ? 0.43 : 0.419;
   const ax = c.tram ? 0.87 : c.forest ? c.power ? 0.635 : 0.716 : tire ? 0.825 : 1.137;
@@ -393,6 +397,25 @@ function equipment(g, c, fine, low) {
     g.box(0, y + h, z - 0.36, 1.381, 0.026, 0.058, dark);
   }
 }
+// 四面牆，窗戶留洞：side [中心 z, 寬, 中心 y, 高]，ends 是前牆的窗 [中心 x, 寬]，rear 是後牆的，沒給就跟前牆一樣
+export function walls(g, { z, w, d, lo, hi, side, ends, rear, y, h }, color) {
+  const quad = (p, q, a, b, n) => b > a + 1e-3 && g.face([p[0], b, p[1]], [q[0], b, q[1]], [q[0], a, q[1]], [p[0], a, p[1]], color, 10, null, n);
+  const run = (at, a, b, holes, y2, h2, n) => {
+    let t = a;
+    for (const [c, k] of holes) {
+      const l = c - k / 2 + 0.02, r = c + k / 2 - 0.02;
+      quad(at(t), at(l), lo, hi, n);
+      quad(at(l), at(r), lo, y2 - h2 / 2 + 0.02, n);
+      quad(at(l), at(r), y2 + h2 / 2 - 0.02, hi, n);
+      t = r;
+    }
+    quad(at(t), at(b), lo, hi, n);
+  };
+  for (const s of sides) {
+    run((v) => [s * w / 2, v], z - d / 2, z + d / 2, side ? [[side[0], side[1]]] : [], side?.[2], side?.[3], [s, 0, 0]);
+    run((v) => [v, z + s * d / 2], -w / 2, w / 2, s > 0 ? ends : rear || ends, y, h, [0, 0, s]);
+  }
+}
 function mountain(g, c, fine, low) {
   const red = c.skin, L = c.bodyLengthM / 2;
   function panel(s, x, y, z, w, h, tex) {
@@ -402,7 +425,9 @@ function mountain(g, c, fine, low) {
     g.box(0, 0.751, 0, 2.03, 0.234, 2 * L, black);
     g.box(0, 0.886, 0, 2.026, 0.097, 2 * L, red);
     g.box(0, 0.52, 0, 1.01, 0.51, 3.01, dark);
-    g.box(0, 1.926, 2.2, 1.948, 2.036, 2.26, red, 10);
+    // 本車的駕駛室看得進去，牆上照窗戶的位置留洞
+    if (c.bare) walls(g, { z: 2.2, w: 1.948, d: 2.26, lo: 0.908, hi: 2.944, side: [2.23, 1.736, 2.378, 0.803], ends: [[-0.481, 0.832], [0.481, 0.832]], y: 2.3915, h: 0.797 }, red);
+    else g.box(0, 1.926, 2.2, 1.948, 2.036, 2.26, red, 10);
     g.box(0, 2.96, 2.2, 2.058, 0.117, 2.469, iron);
     g.box(0, 3.04, 2.2, 1.69, 0.094, 2.417, iron);
     g.box(0, 1.438, 3.96, 1.232, 1.064, 1.266, red, 10);
@@ -443,6 +468,10 @@ function mountain(g, c, fine, low) {
 }
 export function shape137(g, c, fine, low) {
   const start = g.p.length;
+  if (c.build) {
+    c.build(g, c, fine, low, { walls, lights });
+    return;
+  }
   const pts = outline(c);
   if (c.forest && c.power) {
     mountain(g, c, fine, low);

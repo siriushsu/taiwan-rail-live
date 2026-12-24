@@ -15,8 +15,9 @@
 
   // 這班車此刻的班表秒，已扣誤點與跟車落後的秒數，與地圖畫車（trainPos）用的是同一個時鐘；不在地圖上回 null。
   // 始發前在地圖上停在月台等開車，秒數照樣倒數。
-  function clock(tr,r) {
-    const late=liveDelaySec(tr), raw=state.simSec-late, s=r.schedule, own=traOriginWaitT(tr,raw,late), lag=traFollowSec(tr,own);
+  // ahead＝月台視角快轉時，比地圖時刻多走了幾秒
+  function clock(tr,r,ahead=0) {
+    const late=liveDelaySec(tr), raw=state.simSec+ahead-late, s=r.schedule, own=traOriginWaitT(tr,raw,late), lag=traFollowSec(tr,own);
     const shown=schedWrapT(tr.stops,own-lag,r.maxHold);
     if (shown<s[0].arrSec || shown>s.at(-1).depSec) return null;
     return Math.max(s[0].arrSec-LEAD,Math.min(shown,schedWrapT(tr.stops,raw-lag,r.maxHold)));
@@ -62,16 +63,17 @@
       len:tr.xmasSleigh ? 0 : engine().formationLengthM(tr),over:tr.xmasSleigh || undefined,named:sp?.named?.id,stock:sp?.stock?.id,branch:sp?.branch?.id,track:{xy,m:line.path.d},t,c}};
   }
 
-  // 一個車窗頁一份。只記住送過什麼，畫面與計時都在車窗那邊
-  function open(tr) {
-    if (!rides(tr) || !engine()?.record?.(tr)) return null;
-    const me={no:idOf(tr),tr,legs:3,d:-1}, cars=new Map();
-    let part=0, job=null, now=null, sim=null, listed=new Set();
+  // 一個車窗頁一份。只記住送過什麼，畫面與計時都在車窗那邊。
+  // spot＝月台視角：沒有本車，以車站 {lon,lat} 為中心，送附近每一班車
+  function open(tr,spot) {
+    if (spot ? !engine()?.record : !rides(tr) || !engine()?.record?.(tr)) return null;
+    const me=spot ? {} : {no:idOf(tr),tr,legs:3,d:-1}, cars=new Map();
+    let part=0, job=null, now=null, sim=null, listed=new Set(), ahead=0;
 
     function due(car) {
       const r=engine().record(car.tr);
       if (!r) return null;
-      car.sec=clock(car.tr,r);
+      car.sec=clock(car.tr,r,ahead);
       if (car.sec==null) { if (car!==me) return null; car.sec=r.schedule.at(-1).depSec; }
       const b=basis(r), s=r.schedule;
       if (alike(car.bad,b)) return null;
@@ -82,19 +84,19 @@
       return {car,b,it:trace(car,r,car.sec,car.legs||0)};
     }
     function pick() {
-      let v=due(me);
+      let v=spot ? null : due(me);
       if (v) return v;
       for (const car of [...cars.values()].sort((x,y)=>x.d-y.d)) if ((v=due(car))) return v;
       return null;
     }
     function scan() {
-      const p=trainPos(tr,state.simSec);
+      const p=spot || trainPos(tr,state.simSec);
       if (!p) return;
       const kx=111195*Math.cos(p.lat*Math.PI/180);
       for (let i=part;i<state.trains.length;i+=SLICES) {
         const o=state.trains[i];
         if (o===tr || !counts(o)) continue;
-        const no=idOf(o), q=no!==me.no && trainPos(o,state.simSec);
+        const no=idOf(o), q=no!==me.no && trainPos(o,state.simSec+ahead);
         const d=q?.physical ? Math.hypot((q.lon-p.lon)*kx,(q.lat-p.lat)*111195) : Infinity;
         if (d>BOX) { if (cars.get(no)?.tr===o) cars.delete(no); continue; }
         const car=cars.get(no);
@@ -135,7 +137,8 @@
       work, look,
       get own() { return me.run; },
       // 本車備妥、名冊掃過一輪
-      prepare(ms) { if (!cars.size) look(); work(ms); return !!me.run; },
+      prepare(ms) { if (!cars.size) look(); return work(ms) && !!spot || !!me.run; },
+      set ahead(v) { ahead=v; },
       // 換到新的車窗頁：全部重送
       reset() { me.sent=null; for (const car of cars.values()) car.sent=null; },
       // 這一刻的行駛包。most＝這次最多附幾班新的行車資料
@@ -145,18 +148,18 @@
         if (step<-43200) step+=86400; else if (step>43200) step-=86400;
         now=now==null ? state.simSec : now+step; sim=state.simSec;
         scan();
-        const r=engine().record(tr), sec=r && clock(tr,r);
-        const own=state1(me,sec??me.run.t.at(-1)), list=[], runs={}, on=new Set();
-        if (me.sent!==me.run) own.run=me.sent=me.run;
+        const r=!spot && engine().record(tr), sec=r && clock(tr,r);
+        const own=spot ? null : state1(me,sec??me.run.t.at(-1)), list=[], runs={}, on=new Set();
+        if (own && me.sent!==me.run) own.run=me.sent=me.run;
         for (const car of [...cars.values()].sort((x,y)=>x.d-y.d)) {
-          const v=car.run && engine().record(car.tr), t=v && clock(car.tr,v);
+          const v=car.run && engine().record(car.tr), t=v && clock(car.tr,v,ahead);
           if (t==null || t===false || t>car.run.t.at(-1)+1) continue;
           if (car.sent!==car.run) { if (most-->0) runs[car.no]=car.sent=car.run; else if (!car.sent) continue; }
           list.push({no:car.no,...state1(car,t)}); on.add(car.no);
         }
         for (const no of listed) if (!on.has(no) && cars.has(no)) cars.get(no).sent=null;
         listed=on;
-        return {v:1,at:now,rate,own,cars:list,runs};
+        return {v:1,at:now+ahead,rate,own,cars:list,runs};
       }
     };
   }

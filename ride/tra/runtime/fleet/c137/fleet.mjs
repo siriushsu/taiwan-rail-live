@@ -109,7 +109,8 @@ export function openings(c) {
   const span = b - a;
   const dw = Math.min(c.door, (span - 0.22 * Math.max(1, nd)) / Math.max(1, nd) * 0.81);
   let groups = new Array(nd + 1).fill(0);
-  if (c.id === "tmrt") groups = [1, 1, 1, 1, 1, 1];
+  if (c.groups) groups = [...c.groups];
+  else if (c.id === "tmrt") groups = [1, 1, 1, 1, 1, 1];
   else if (!nd) groups[0] = nw;
   else if (nd === 1) {
     groups = c.tram ? [Math.floor(nw / 2), Math.ceil(nw / 2)] : c.cab ? [0, nw] : [nw, 0];

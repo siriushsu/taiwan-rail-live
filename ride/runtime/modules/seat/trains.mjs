@@ -1,0 +1,282 @@
+// 月台前後的列車。台鐵交給車窗的鄰車擺放器（站在月台上的人沒有本車），捷運照地圖給的站間位置擺。
+// 停妥後開門：在車身的著色器裡把車門往兩側推開，露出車廂內部。
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ease = k => { k = clamp(k); return k * k * (3 - 2 * k); };
+const DOOR_H = 1.87;
+
+const HEAD = `
+uniform mat4 projectionMatrix;uniform float open137,side137[16];float deep137;uniform vec3 eye137[16];uniform vec4 doors137[16];uniform float half137;uniform vec3 seat137;uniform vec4 hole137;
+vec3 room137(vec3 p,vec3 d,float s,float F,float lit,vec4 far){
+ float C=F+2.12,W=half137;
+ float tw=(-s*W-p.x)/d.x,ty=(d.y<0.?F-p.y:C-p.y)/d.y,t=min(tw,ty);
+ vec3 h=p+d*t,c;
+ float tb=(-s*(W-.46)-p.x)/d.x;vec3 b=p+d*tb;
+ float gap=9.;for(int k=0;k<4;k++)gap=min(gap,abs(b.z-far[k]));
+ if(tb<t&&gap>.92&&b.y<F+.45&&b.y>F){c=seat137*(b.y>F+.36?1.:.34);t=tb;h=b;}
+ else if(t==tw){
+  float y=h.y-F,g=9.;for(int k=0;k<4;k++)g=min(g,abs(h.z-far[k]));
+  bool door=g<.66;
+  c=vec3(.70,.72,.71);
+  if(door&&y<1.9)c=vec3(.60,.63,.64)*(abs(g)<.014?.45:1.);
+  if(!door&&y<.98)c=seat137*.86;
+  bool pane=door?(g<.52&&g>.1&&y>.82&&y<1.66):(y>1.0&&y<1.78);
+  if(pane)c=mix(vec3(.47,.60,.68),vec3(.012,.018,.03),lit);
+ }else if(d.y<0.){c=vec3(.23,.245,.25);if(abs(h.x)>W-.46)c*=.6;}
+ else{c=vec3(.66,.67,.66);c+=vec3(.95,.95,.88)*smoothstep(.13,.10,abs(abs(h.x)-.62));}
+ deep137=min(t,2.3/max(.02,abs(d.x)));
+ float shade=exp(-t*.06)*mix(.72,1.06,lit);
+ return c*shade;
+}
+vec2 leaf137(vec2 at,out float room){
+ room=0.;vec2 u=(at*1024.-vec2(466.,222.))/vec2(232.,360.);
+ int i=int(flag136.x+.5);
+ if(open137<.002||int(flag136.y+.5)!=4||u.x<0.||u.x>1.||u.y<0.||u.y>1.||at136.x*side137[i]<=0.)return at;
+ float x=u.x*2.-1.,gap=open137*.94;
+ if(abs(x)<gap){room=1.;return at;}
+ x-=sign(x)*gap;
+ return vec2((466.+232.*(.5+.5*x))/1024.,at.y);
+}
+void main(){
+ // 門扇後面還貼著一層車身板，開門時把門洞範圍內的挖掉
+ if(open137>.002&&int(flag136.y+.5)!=4&&at136.y>hole137.x&&at136.y<hole137.y){int i=int(flag136.x+.5);if(at136.x*side137[i]>hole137.w)for(int k=0;k<4;k++)if(abs(at136.z-doors137[i][k])<hole137.z)discard;}
+ gl_FragDepth=gl_FragCoord.z;`;
+
+// 沿車長挪門窗：門附近整塊平移，門與門之間均勻伸縮，車頭車尾不動
+const SHIFT = `uniform vec4 own137[16],slot137[16];uniform float long137[16];
+float shift137(float z,int i){
+ float p=-long137[i],q=0.,e=long137[i];
+ for(int k=0;k<5;k++){
+  bool end=k>3||own137[i][k]>90.;float a=end?e:own137[i][k]-.74,o=end?0.:slot137[i][k]-own137[i][k];
+  if(z<a||end)return mix(q,o,clamp((z-p)/max(.01,a-p),0.,1.));
+  if(z<a+1.48)return o;
+  p=a+1.48;q=o;
+ }
+ return 0.;
+}
+void main(){
+ vec3 at137=position;at137.z+=shift137(position.z,int(tag136.x+.5));`;
+
+export async function createTrains({ T, kind, trip, end, scene, world, wide = end.w, twin = false }) {
+  const load = p => import(new URL(p, document.baseURI));
+  const { layout, resolve, cars136 } = await load('fleet/c137/sizes.mjs'), { openings } = await load('fleet/c137/fleet.mjs');
+  const doorsOf = part => (part.ext ? openings(part) : layout(part)).doors;
+  const list = [];           // 給聲音與下一班資訊用：每班離站中心多遠、多快、車門開多少
+  const lift = end.side * (end.d + end.w / 2);
+
+  // ── 車門 ──
+  const eye = new T.Vector3(), inv = new T.Matrix4(), axis = new T.Vector3();
+  function fit(made) {
+    if (made.doors137) return made.doors137;
+    let mesh = null; made.lod ||= made.cars[0].object.parent?.getObjectByName('train136');
+    made.lod?.traverse(o => { if (!mesh && o.isMesh && o.material?.uniforms?.pose) mesh = o; });
+    if (!mesh) return null;
+    const mat = mesh.material, u = mat.uniforms, n = 16;
+    const body = mat.fragmentShader, a = 'void main(){', b = 'vec4 src=read136(pixel136);', c = ' float fog=1.-exp(';
+    if (body.split(a).length !== 2 || body.split(b).length !== 2 || body.split(c).length !== 2) { console.warn('[月台] 車身著色器不同，車門不開'); return made.doors137 = { set() {} }; }
+    u.open137 = { value: 0 }; u.side137 = { value: new Float32Array(n) }; u.half137 = { value: (made.parts[0].width || 2.85) / 2 - .09 };
+    u.eye137 = { value: Array.from({ length: n }, () => new T.Vector3()) };
+    const four = rows => ({ value: Array.from({ length: n }, (_, i) => new T.Vector4(...[0, 1, 2, 3].map(k => rows[i]?.[k] ?? 99))) }), own = made.parts.map(doorsOf);
+    u.doors137 = four(made.slots || own);
+    { // 門扇那幾片在車身上的範圍：下緣、上緣、半寬、離中線多遠
+      const { position: p, tag136: t } = mesh.geometry.attributes, e = [9, -9, 0, 9]; for (let i = 0; i < p.count; i++) if (Math.round(t.getY(i)) === 4) { const near = Math.min(...own[Math.round(t.getX(i))].map(z => Math.abs(p.getZ(i) - z))); e[0] = Math.min(e[0], p.getY(i)); e[1] = Math.max(e[1], p.getY(i)); if (near < .9) e[2] = Math.max(e[2], near); e[3] = Math.min(e[3], Math.abs(p.getX(i))); }
+      u.hole137 = { value: new T.Vector4(e[0] + .01, e[1] - .01, e[2] - .02, e[3] - .3) };
+    }
+    u.seat137 = { value: new T.Color(kind === 'metro' ? '#4a6fa5' : '#2f5f8d') };
+    mat.fragmentShader = body.replace(a, HEAD).replace(b, 'float room;vec4 src=read136(leaf137(pixel136,room));')
+      .replace(c, ` if(room>.5){
+  int car=int(flag136.x+.5);float base=at136.y-(1.-(pixel136.y*1024.-222.)/360.)*${DOOR_H.toFixed(2)};
+  result=room137(at136,normalize(at136-eye137[car]),side137[car],base,max(night,tunnel),doors137[car]);
+  // 門洞的深度換成車廂裡的深度，走進去的人才不會被門面切掉；最多推到對面車身之前，不然會看到對面那片車身的內側
+  gl_FragDepth=min(.999999,gl_FragCoord.z+.5*projectionMatrix[3][2]*gl_FragCoord.w*(1./(1.+deep137/length(at136-eye137[car]))-1.));
+ }${c}`);
+    if (made.slots) {
+      const [top, main] = mat.vertexShader.split(a);
+      u.own137 = four(own); u.slot137 = u.doors137; u.long137 = { value: Float32Array.from({ length: n }, (_, i) => (made.parts[i]?.lengthM || 20) / 2) };
+      mat.vertexShader = top + SHIFT + main.replace(/\bposition\b/g, 'at137');
+    }
+    mat.needsUpdate = true;
+    const was = mesh.onBeforeRender;
+    mesh.onBeforeRender = function (r, sc, cam) {
+      was.apply(this, arguments);
+      if (u.open137.value > .002) for (let i = 0; i < made.cars.length; i++) u.eye137.value[i].copy(eye.setFromMatrixPosition(cam.matrixWorld)).applyMatrix4(inv.multiplyMatrices(mesh.matrixWorld, u.pose.value[i]).invert());
+    };
+    return made.doors137 = { set(open, way, right) { // way：車門在本線橫向的哪一側
+      u.open137.value = open;
+      if (open > 0) made.cars.forEach((c, i) => { axis.setFromMatrixColumn(c.object.matrix, 0); u.side137.value[i] = Math.sign(axis.dot(right) * way) || 1; });
+    } };
+  }
+  // 車停在緊鄰月台的股道才朝這邊開門；中間還隔著一股的，靠的是另一座月台
+  const beside = lat => (lat - lift) * end.side < 0 ? Math.abs(lat) < 1 : Math.abs(lat * end.side - 2 * end.d - wide) < 1.3; // 另一側要真的貼著月台邊才算，隔一段空地的是別座月台
+  const right = new T.Vector3(); { const a = trip.angle(end.s); right.set(Math.cos(a), 0, -Math.sin(a)); }
+  const swing = (since, left) => ease((since - .9) / 1.9) * (1 - ease((3.4 - left) / 1.9));
+
+  // ── 台鐵 ──
+  async function rail() {
+    const [{ createFeed }, { mount }, { createConvoy, prepare }, { bore }] = await Promise.all(['trip/feed.mjs', 'fleet/meet-map.mjs', 'fleet/convoy.mjs', 'fleet/lanes.mjs'].map(load));
+    const feed = createFeed(), run = { no: '#月台', train: '', type: '', to: '', len: 0, track: { xy: [121, 24, 121.001, 24], m: [0, 100] }, t: [-1e9, 1e9], c: [0, 0] };
+    let man = null, calls = new Map();
+    // 地下的島式月台：背後那一股也看得到，列車視角原本把隧道裡的別股都收掉
+    const far = end.spec?.stationType === 'underground' && wide > 5 ? end.side * (2 * end.d + wide) : 0, hole = off => { const r = bore(off); return far ? [Math.min(r[0], far - 1.4), Math.max(r[1], far + 1.4)] : r; };
+    const ride = { feed, step: trip.leg23, group: window.trip23.group, train: null, createConvoy, bore: hole, still: end.s };
+    const kit = { names: {}, hudLine: () => null, fitHud() {}, manifest: () => man ??= fetch(new URL('fleet/models/manifest.json', document.baseURI)).then(r => r.json()) };
+    // 那一股在站內順著月台邊擺平：圖資的間距與高低有出入，車會離月台太遠或矮一截；出站 40 公尺內接回原來的位置
+    const hold = r => (far ? 1 - clamp((Math.abs(r - end.s) - end.cap) / 40) : 0), ours = lat => Math.abs(lat - far) < 2.6;
+    const line = !far ? trip : Object.assign(Object.create(trip), {
+      style: Object.assign(Object.create(trip.style), { neighbors(r, h) {
+        const k = hold(r), l = trip.style.neighbors(r, h); return !k || !l ? l : l.map(n => { const lat = (n.x - h.x) * h.cs - (n.z - h.z) * h.sn, d = (far - lat) * k; return ours(lat) ? Object.assign(Object.create(n), { x: n.x + d * h.cs, z: n.z - d * h.sn, y: n.y + (h.y - n.y) * k }) : n; });
+      } }),
+      ...(trip.yardRails1221 && { yardRails1221(r, h) { const k = hold(r), l = trip.yardRails1221(r, h); return !k || !l ? l : l.map(n => ours(n.delta) ? Object.assign(Object.create(n), { delta: n.delta + (far - n.delta) * k, rise: (n.rise || 0) * (1 - k) }) : n); } })
+    });
+    const update = mount(scene, line, null, kit, ride), state = window.meet90;
+    // 停站的起訖：行車資料裡里程不變的那一段
+    const pause = (r, sec) => { for (let i = 0; i < r.t.length - 1; i++) if (sec >= r.t[i] - .01 && sec <= r.t[i + 1] && Math.abs(r.c[i + 1] - r.c[i]) < .5) return [r.t[i], r.t[i + 1]]; return null; };
+    let some = false;
+    return {
+      push(p, t) { calls = new Map((p.next || []).map(n => [n.key, n])); feed.take({ ...p, own: { sec: p.at, run } }, t); some = true; },
+      frame(st, now) {
+        list.length = 0; if (!some) return;
+        update({ t: 0, s: end.s, night: st.night, rain: st.rain, cover47: st.cover47 });
+        const secs = new Map(feed.others().map(c => [c.run.no, c]));
+        for (const b of state.bodies || []) {
+          const tr = state.map.get(b.key), mid = (b.a + b.b) / 2, lat = b.lat(clamp(mid, b.a, b.b)) ?? 0, c = secs.get(b.key), still = c && pause(b.run, c.sec + b.shift);
+          let open = 0;
+          if (still && calls.get(b.key)?.stop && Math.abs(mid - end.s) < end.cap + 30 && beside(lat)) open = swing(c.sec + b.shift - still[0], c.hold ? 99 : still[1] - c.sec - b.shift);
+          if (tr?.built && tr.group.visible) fit(tr.made)?.set(open, Math.sign(lift - lat), right);
+          list.push({ key: b.key, s: mid - end.s, a: b.a - end.s, b: b.b - end.s, len: b.b - b.a, v: b.v, way: b.way, lat, open, metro: false });
+        }
+      },
+      // 本線那班車停妥時，離鏡頭最近一節車廂的中心：乘客照這節車廂的門排隊
+      stopFor(n, s = 0) {
+        const tr = state.map?.get(n.key), r = tr?.run; if (!tr?.built || !state.convoy) return undefined;
+        const i = r.t.findIndex((t, k) => k < r.t.length - 1 && Math.abs(r.c[k + 1] - r.c[k]) < .5 && Math.abs(t - n.sec) < 90); if (i < 0) return undefined;
+        const e = state.convoy.ends(r, r.t[i]); if (!e) return undefined;
+        const way = Math.sign(e[0] - e[1]); let x = (e[0] + e[1]) / 2 + way * tr.model.lengthM / 2, best = null;
+        for (const p of tr.model.parts) { const m = x - way * p.lengthM / 2; x -= way * p.lengthM; if (best == null || Math.abs(m - end.s - s) < Math.abs(best - end.s - s)) best = m; }
+        return best + (window.rideDoors?.offset ?? Math.min(32, trip.length * .08));
+      },
+      // 停妥的車，各車門離站中心多遠
+      doorsAt(key) {
+        const tr = state.map?.get(key); if (!tr?.built) return []; const out = [], q = trip.at(end.s), a = trip.angle(end.s), dir = [-Math.sin(a), -Math.cos(a)];
+        tr.made.cars.forEach((c, i) => { c.object.updateWorldMatrix(true, false); for (const z of doorsOf(tr.made.parts[i])) { eye.set(0, 0, z).applyMatrix4(c.object.matrixWorld); out.push((eye.x - q.x) * dir[0] + (eye.z - q.z) * dir[1]); } }); return out;
+      },
+      // 停在哪一股：還沒靠近不知道（undefined），停的是別座月台回 null
+      latOf: n => { const b = state.bodies?.find(b => b.key === n.key); if (!b) return undefined; const lat = b.lat(clamp(end.s, b.a, b.b)); return lat != null && beside(lat) ? lat : null; },
+      over: n => { const b = state.bodies?.find(b => b.key === n.key), lat = b?.lat(clamp(end.s, b.a, b.b)); return lat == null ? null : lat * end.side < 1; }, // 跟本線同一側的股道（不在這座月台背後）；還沒靠近不知道，回 null
+      get state() { return state; }, feed
+    };
+  }
+
+  // ── 捷運 ──
+  async function metro() {
+    const { stockFor } = await load('fleet/stock90.js'), group = trip.id.slice(0, -2), route = window.catalog.find(r => r.id === trip.id), stops = route.stations, here = window.core90.leg + 1, N = stops.length;
+    const ring = stops[0].name === stops.at(-1).name ? stops.at(-1).s - stops[0].s : 0; // 環狀線一圈多長
+    const root = new T.Group(); root.name = '月台列車'; scene.add(root);
+    const GRID = 5, cuts = new Map(), cut = i => { let c = cuts.get(i); if (!c) cuts.set(i, c = trip.style.crossSection(i * GRID)); return c; };
+    const beside = new Map(), other = i => { let v = beside.get(i); if (v === undefined) {
+      const h = cut(i), all = (trip.style.neighbors(i * GRID, h) || []).map(n => ({ lat: (n.x - h.x) * h.cs - (n.z - h.z) * h.sn, dy: n.y - h.y, g: n.type?.gauge })).filter(n => (n.g === 1435 || n.g === 1880) && Math.abs(n.lat) > 2.4 && Math.abs(n.dy) < 2);
+      v = all.sort((a, b) => Math.abs(a.lat) - Math.abs(b.lat))[0] || null; beside.set(i, v); } return v; };
+    // 高鐵站中間有兩股給通過的車走，外側兩股靠月台。由站中心往兩頭，一格一格跟著同一股走
+    const four = /^thsr/.test(group), mid0 = Math.round(end.s / GRID), lanes = new Map();
+    const tracks = i => { const h = cut(i); return (trip.style.neighbors(i * GRID, h) || []).filter(n => n.type?.gauge === 1435).map(n => ({ lat: (n.x - h.x) * h.cs - (n.z - h.z) * h.sn, dy: n.y - h.y })).filter(n => Math.abs(n.dy) < 2).sort((a, b) => Math.abs(a.lat) - Math.abs(b.lat)); };
+    const laneOf = (way, pass) => { const n = tracks(mid0).length; return n < 3 ? way > 0 ? 0 : 1 : way > 0 ? +pass : pass ? 2 : 3; }; // 0 是本線，其餘由近到遠
+    function lane(k, i) {
+      if (!k) return { lat: 0, dy: 0 };
+      let m = lanes.get(k); if (!m) lanes.set(k, m = new Map([[mid0, tracks(mid0)[k - 1] || null]]));
+      if (!m.get(mid0)) return null;
+      for (const d of [Math.sign(i - mid0)]) for (let j = mid0; j !== i;) { const was = m.get(j); j += d; if (m.has(j)) continue; const near = [{ lat: 0, dy: 0 }, ...tracks(j)].reduce((a, b) => Math.abs(b.lat - was.lat) < Math.abs(a.lat - was.lat) ? b : a); m.set(j, Math.abs(near.lat - was.lat) < 1 ? near : { lat: was.lat, dy: was.dy }); }
+      return m.get(i);
+    }
+    const far = Math.min(trip.style.trackEnd ?? 1e9, end.s + 760), back = end.s - 760;
+    const a = new T.Vector3(), b = new T.Vector3(), x = new T.Vector3(), y = new T.Vector3(), z = new T.Vector3(), up = new T.Vector3(0, 1, 0), mid = new T.Vector3();
+    const place = (r, way, to, k) => {
+      const i = Math.floor(r / GRID), p = cut(i), q = cut(i + 1), u = r / GRID - i; let lat = 0, dy = 0;
+      if (four ? k : way < 0) { const m = four ? lane(k, i) : other(i), n = four ? lane(k, i + 1) : other(i + 1); if (!m || !n) return false; lat = m.lat + (n.lat - m.lat) * u; dy = m.dy + (n.dy - m.dy) * u; }
+      const cs = p.cs + (q.cs - p.cs) * u, sn = p.sn + (q.sn - p.sn) * u;
+      to.set(p.x + (q.x - p.x) * u + cs * lat, p.y + (q.y - p.y) * u + dy, p.z + (q.z - p.z) * u - sn * lat); return true;
+    };
+    // 停妥時列車中心離站中心多遠（車頭停在停車點上），a 方向為正
+    const rest = (window.stop90?.at?.(trip.id, here) ?? 0), pool = new Map(), spare = []; let source = () => [], busy = false;
+    const stock = stockFor(group, window.catalog.find(r => r.id === trip.id)?.color);
+    const real = stock ? null : (await load('fleet/models/formations.js')).formationFor({ systemId: /^thsr/.test(group) ? 'thsr_sched' : 'afr_sched', carName: '', trainNo: '', branchId: group }, 'actual'); // 高鐵與林鐵照編成表
+    const row = (id, more, lengths) => ({ id, reverse: false, ...more, parts: lengths.map((L, k, all) => ({ mesh: null, kind: k ? k === all.length - 1 ? 'rear' : 'car' : 'front', lengthM: L, bodyLengthM: L, flip: k === all.length - 1 })) });
+    const sized = spec => window.train136.dimensions(spec, group) ?? spec, ahead = way => trip.id.endsWith('-a') === way > 0; // 往目錄的 a 方向
+    const model = sized(real ? row(real.id, { widthM: real.widthM, lengthM: real.lengths.reduce((a, b) => a + b, 0), countBasis: real.countBasis }, real.lengths) : row('metro', { stock, widthM: stock.width, lengthM: stock.length, countBasis: 'timetable' }, stock.lengths));
+    // 機捷直達車五節（四客一行李），往台北時行李車領頭
+    const express = {}, modelOf = (v, way) => !v.express ? model : express[way] ||= sized(row('airportexpress', { reverse: !ahead(way), stock: { ...stock, lengths: Array(5).fill(stock.lengths[0]), length: 5 * stock.lengths[0] }, widthM: stock.width, lengthM: 5 * stock.lengths[0], countBasis: 'timetable' }, Array(5).fill(stock.lengths[0])));
+    // 林鐵的機車留在下山那一端推，過一次之字形折返就換成在前面拉
+    const push = way => real?.id === 'dl25' && ahead(way) === !/main-2|shenmu/.test(group);
+    const nudgeOf = m => rest ? rest - m.lengthM / 2 : 0, toward = way => twin ? 1 : way; // 島式月台兩側的門畫在同一處，對向車也停在那裡
+    // 車身外觀的門距跟這條線月台門、地面標線、乘客走的門位差幾十公分。算出每節車廂的門該在哪裡，畫車身時把門與窗沿車長挪過去
+    const slots = (() => {
+      const at = window.rideDoors?.centers?.(0, 1), known = resolve(model.id, group, model.parts.length); if (!rest || !at || !known) return null; // 支線三節車沒有細修過的車身，照原樣
+      let head = 0; const cars = cars136(known, model.parts.length);
+      const out = cars.map(p => { const m = head - p.lengthM / 2, own = doorsOf(p), k = p.flip ? -1 : 1; head -= p.lengthM; return at.filter(x => Math.abs(x - m) < p.lengthM / 2).map(x => (x - m) * k).sort((x, y) => x - y).filter((x, n, all) => all.length === own.length && Math.abs(x - own[n]) < 1.6); });
+      return out.every((v, n) => v.length === doorsOf(cars[n]).length && v.length <= 4) ? out : null;
+    })();
+    async function build(v, model) {
+      const used = spare.findIndex(m => m.to === v.term && m.model === model);
+      let made = used >= 0 ? spare.splice(used, 1)[0] : null;
+      if (!made) {
+        made = await window.train136.make({ model: model.id, line: group, name: model.id, trainNo: v.no || v.key, type: real ? /^thsr/.test(group) ? '高鐵' : '林鐵' : '捷運', destination: v.term, reverse: !!model.reverse, express: false, widthM: model.widthM, lengthM: model.lengthM, countBasis: model.countBasis,
+          cars: model.parts.map(p => ({ mesh: p.mesh, lengthM: p.lengthM, bodyLengthM: p.bodyLengthM, flip: !!p.flip })) });
+        if (!made) throw Error('沒有這款車身 ' + model.id);
+        made.to = v.term; made.model = model; made.slots = model.id === 'airportexpress' ? null : slots;
+        made.group = new T.Group(); made.cars.forEach(c => { c.object.matrixAutoUpdate = false; c.object.visible = false; made.group.add(c.object); });
+      }
+      root.add(made.group); return made;
+    }
+    const opposite = () => (four ? lane(laneOf(-1, false), mid0) : other(mid0))?.lat ?? null;
+    const travel = (L, run, left) => { const r = Math.max(run, 2 * Math.sqrt(L) + 2), h = clamp(r - left, 0, r), k = Math.max(1, 4 * L / (r * r)), d = (r - Math.sqrt(Math.max(0, r * r - 4 * L / k))) / 2, o = L / (r - d), p = Math.min(h, r - h), x = p < d ? o * p * p / d / 2 : o * (p - d / 2); return h > r / 2 ? L - x : x; };
+    const drop = (k, c) => { pool.delete(k); if (!c.made) return; c.made.group.removeFromParent(); spare.push(c.made); while (spare.length > 2) spare.shift().dispose(); };
+    return {
+      push() {}, set source(f) { source = f; },
+      frame(st, now, dt) {
+        list.length = 0;
+        const seen = new Set();
+        for (const v of source()) {
+          // 官方給的是到站時間。離站還有幾秒，就照這段的加速、巡航、煞車倒推人車在哪裡
+          const way = v.dir === 'a' ? 1 : -1, where = n => stops[way > 0 ? n : N - 1 - n]?.s;
+          const far0 = v.at != null ? where(v.at) : v.frac != null ? where(v.k) + (where(v.k + 1) - where(v.k)) * v.frac : where(v.k) + way * travel(Math.abs(where(v.to ?? v.k + 1) - where(v.k)), v.run, v.left), s = ring ? ((far0 - stops[here].s + ring * 1.5) % ring + ring) % ring - ring / 2 : far0 - stops[here].s;
+          const line = four ? laneOf(way, v.pass) : 0, lat = four ? lane(line, mid0)?.lat : way > 0 ? 0 : other(mid0)?.lat;
+          if (!Number.isFinite(s) || Math.abs(s) > 1500 || lat == null) continue;
+          let c = pool.get(v.key); seen.add(v.key);
+          if (!c) pool.set(v.key, c = { v: 0, way, made: null, first: true, model: modelOf(v, way) });
+          const at = v.at != null && Math.abs(s) < 60, shown = (at ? 0 : s) + toward(way) * nudgeOf(c.model), speed = c.first ? 0 : Math.abs(shown - (c.shown ?? shown)) / Math.max(dt, .001);
+          c.v += (speed - c.v) * (1 - Math.exp(-dt / .25)); c.shown = shown; c.first = false;
+          if (at) { c.since ??= c.seen ? now : now - 9; c.left = v.secondsLeft; } else { c.since = null; c.seen = true; }
+          c.open = c.since != null ? swing(now - c.since, c.left ?? 99) : 0;
+          const half = c.model.lengthM / 2, near = Math.abs(shown) < 760 + half;
+          if (near && !c.made && !c.failed && !busy) { busy = true; build(v, c.model).then(m => { if (pool.get(v.key) === c) c.made = m; else spare.push(m); }).catch(e => { c.made = null; c.failed = true; console.warn('[月台] 車身', e); }).finally(() => { busy = false; }); }
+          list.push({ key: v.key, s: shown, a: shown - half, b: shown + half, len: half * 2, v: c.v, way, lat, open: c.open, metro: true });
+          if (!c.made) continue;
+          let head = end.s + shown + way * half, any = false;
+          const parts = c.model.parts, turn = push(way);
+          parts.forEach((_, n) => {
+            const k = turn ? parts.length - 1 - n : n, q = parts[k], L = q.lengthM, m = head - way * L / 2, w = .35 * L, o = c.made.cars[k].object; head -= way * L;
+            if (m + w > far || m - w < back || !place(m + way * w, way, a, line) || !place(m - way * w, way, b, line)) { o.visible = false; return; }
+            z.subVectors(a, b).normalize().multiplyScalar(q.flip !== turn ? -1 : 1); x.crossVectors(up, z).normalize(); y.crossVectors(z, x);
+            o.matrix.makeBasis(x, y, z).setPosition(mid.lerpVectors(a, b, .5)); o.matrixWorldNeedsUpdate = true; o.visible = any = true;
+          });
+          c.made.group.visible = any;
+          c.made.update({ night: st.night ? 1 : 0, rain: clamp(st.rain || 0), tunnel: 0, shade: .38 + .62 * clamp(st.cover47 ?? 1) });
+          if (any) fit(c.made)?.set(c.open, Math.sign(lift - lat) * (lat * end.side < -1 ? -1 : 1), right); // 隔著本線的對向車，門開在它自己月台那一側
+        }
+        for (const [k, c] of pool) if (!seen.has(k)) drop(k, c);
+      },
+      // 本線停在站上的車：停了幾秒、還有幾秒開
+      berth(way) { for (const c of pool.values()) if (c.way === way && c.since != null) return c; return null; },
+      // 乘客程式只排車頭那節車廂的門。往後挪整數節，讓上下車出現在離鏡頭最近的車廂
+      stopFor(n, s = 0) {
+        const all = k => window.rideDoors.centers(rest, k), per = slots?.[0].length; if (!per) return null;
+        const c = all(toward(n.own ? 1 : -1)), own = all(1), mid = i => (c[i] + c[i + per - 1]) / 2; let best = 0;
+        for (let i = 0; i + per <= c.length; i += per) if (Math.abs(mid(i) - s) < Math.abs(mid(best) - s)) best = i;
+        return end.s + rest + c[best] - own[own.length - per];
+      },
+      over: n => n.own || (opposite() ?? 0) * end.side < 0,
+      latOf: n => n.own ? 0 : opposite(),
+      gates: way => window.rideDoors?.centers?.(rest, toward(way)) || [],
+      pool, root
+    };
+  }
+  const core = kind === 'tra' ? await rail() : await metro();
+  return Object.assign(core, { list, doorsOf });
+}

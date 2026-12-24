@@ -12,6 +12,7 @@ export function outfit(id, rnd = Math.random) {
 import { grip } from './chopsticks.mjs';
 import { unpack } from './unpack.mjs';
 const NECK = 5, HEAD = 6;
+export const lamp = { value: 0 }; // 地下月台的燈光：場景的光照不到那裡，人自己補亮
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const times = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
 const rot = (q, v) => { const t = cross(q, v).map(c => c * 2), u = cross(q, t); return [v[0] + q[3] * t[0] + u[0], v[1] + q[3] * t[1] + u[1], v[2] + q[3] * t[2] + u[2]]; };
@@ -60,12 +61,13 @@ export async function createPeople(T, { lite = false, from = HERE } = {}) {
   const none = new T.DataTexture(new Uint8Array(4), 1, 1); none.needsUpdate = true;
   function dress(l, { top, bottom, mask, glasses, bag, hero, sign } = {}) {
     const color = c => { const v = new T.Color(c ?? '#fff'); return new T.Vector4(v.r, v.g, v.b, c ? 1 : 0); }, u = { top9: { value: color(top) }, bottom9: { value: color(bottom) }, mean9: { value: new T.Vector2(...l.mean) }, mask9: { value: color(mask) }, glass9: { value: color(glasses) }, bag9: { value: color(bag) }, hero9: { value: color(hero) }, sign9: { value: sign || none }, signAt9: { value: l.tall * .72 }, eye9: { value: new T.Vector3(...l.eye) }, fade9: { value: 1 }, lid9: { value: 0 }, cheek9: { value: new T.Vector2(...l.cheek) } };
-    const m = new T.MeshLambertMaterial({ map: l.map, alphaTest: .42, side: T.DoubleSide }); m.name = '人物'; m.wear = u;
+    const m = new T.MeshLambertMaterial({ map: l.map, alphaTest: .42, side: T.DoubleSide }); m.name = '人物'; m.wear = u; u.lamp9 = lamp;
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, u);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float kit; varying float vKit; varying vec4 vRest; uniform vec4 mask9, glass9, bag9;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKit = kit; vRest = vec4(position, normal.z); if ((kit > .5 && kit < 1.5 && mask9.a < .5) || (kit > 1.5 && kit < 2.5 && glass9.a < .5) || (kit > 2.5 && bag9.a < .5)) transformed = vec3(0.);');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + LID + '\nvarying float vKit; varying vec4 vRest; uniform vec4 top9, bottom9, mask9, glass9, bag9, hero9; uniform vec2 mean9; uniform sampler2D sign9; uniform vec3 eye9; uniform float signAt9, fade9, lid9; uniform vec2 cheek9;')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + LID + '\nvarying float vKit; varying vec4 vRest; uniform vec4 top9, bottom9, mask9, glass9, bag9, hero9; uniform vec2 mean9; uniform sampler2D sign9; uniform vec3 eye9; uniform float signAt9, fade9, lid9; uniform vec2 cheek9; uniform float lamp9;')
+        .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * lamp9 * mix(.6, 1., dot(normalize(normal), (viewMatrix * vec4(0., 1., 0., 0.)).xyz) * .5 + .5);\n#include <opaque_fragment>')
         .replace('#include <map_fragment>', `if (fade9 < .999 && fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584)))) >= fade9) discard;
 if (vKit > .5) {
   if (vKit < 1.5) { float f = 0.; for (int i = 0; i < 3; i++) { float d = vMapUv.y - .36 - float(i) * .16; f += smoothstep(.03, 0., abs(d)) * .16; } float e = smoothstep(.07, .03, min(vMapUv.y, 1. - vMapUv.y)); diffuseColor = vec4(mask9.rgb * (1. - f - e * .1), 1.); }

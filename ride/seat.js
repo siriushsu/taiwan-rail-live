@@ -1,0 +1,694 @@
+// 月台視角的地圖端：從車站看板走上月台，把班次、時刻、天氣送進車窗頁，介面與環境聲也在這裡。
+// 場景、鏡頭與走路見 ride/runtime/modules/seat/。
+(() => {
+  'use strict';
+  if (window.RidePlatform || typeof state === 'undefined') return;
+  // 一站一筆：用哪一條線的第幾段站間（stop）的終點站，台鐵另外寫順著這個方向的下一站
+  // sound 是背景聲：sea 海邊、city 市區、under 地下，不寫就是安靜的小站
+  const tra = (name, line, stop, after, more) => ({ name, sys: 'tra_sched', url: `./ride/tra/view/?line=tra-${line}-a&stop=${stop}`, after: [after], ...more });
+  const mrt = (name, line, stop, sound) => ({ name, sys: 'mrt', line, url: `./ride/view/?line=mrt-${line}-a&stop=${stop}`, sound });
+  const PLACES = {
+    dali: tra('大里', 'yilan', 14, '石城', { sound: 'sea', side: 180 }),
+    fulong: tra('福隆', 'yilan', 16, '貢寮'),
+    sandiaoling: tra('三貂嶺', 'yilan', 20, '猴硐'),
+    shifen: tra('十分', 'pingxi', 1, '望古'),
+    pingtung: tra('屏東', 'pingtung', 7, '歸來', { sound: 'city' }),
+    yuanshan: mrt('圓山', 'R', 12, 'city'),
+    hongshulin: mrt('紅樹林', 'R', 25),
+    daanpark: mrt('大安森林公園', 'R', 4, 'under'),
+    dahu: mrt('大湖公園', 'BR', 18, 'city')
+  };
+  // 其餘車站照場景目錄的站序自動產生：坐在每一段站間的終點站，每條線的第一站改用反方向
+  const LINES = {
+    'tra-yilan': '蘇澳 蘇澳新 新馬 冬山 羅東 中里 二結 宜蘭 四城 礁溪 頂埔 頭城 外澳 龜山 大溪 大里 石城 福隆 貢寮 雙溪 牡丹 三貂嶺 猴硐 瑞芳 四腳亭 暖暖 八堵',
+    'tra-west-north': '基隆 三坑 八堵 七堵 百福 五堵 汐止 汐科 南港 松山 台北 萬華 板橋 浮洲 樹林 南樹林 山佳 鶯歌 鳳鳴 桃園 內壢 中壢 平鎮 埔心 楊梅 富岡 新富 北湖 湖口 新豐 竹北 北新竹 新竹 三姓橋 香山 崎頂 竹南',
+    'tra-mountain': '竹南 造橋 豐富 苗栗 南勢 銅鑼 三義 泰安 后里 豐原 栗林 潭子 頭家厝 松竹 太原 精武 台中 五權 大慶 烏日 新烏日 成功 彰化',
+    'tra-coast': '竹南 談文 大山 後龍 龍港 白沙屯 新埔 通霄 苑裡 日南 大甲 台中港 清水 沙鹿 龍井 大肚 追分 彰化',
+    'tra-west-south': '彰化 花壇 大村 員林 永靖 社頭 田中 二水 林內 石榴 斗六 斗南 石龜 大林 民雄 嘉北 嘉義 水上 南靖 後壁 新營 柳營 林鳳營 隆田 拔林 善化 南科 新市 永康 大橋 台南 保安 仁德 中洲 大湖 路竹 岡山 橋頭 楠梓 新左營 左營 內惟 美術館 鼓山 三塊厝 高雄',
+    'tra-pingtung': '高雄 民族 科工館 正義 鳳山 後庄 九曲堂 六塊厝 屏東 歸來 麟洛 西勢 竹田 潮州 崁頂 南州 鎮安 林邊 佳冬 東海 枋寮',
+    'tra-south-link': '枋寮 加祿 內獅 枋山 枋野 大武 瀧溪 金崙 太麻里 知本 康樂 台東',
+    'tra-taitung': '台東 山里 鹿野 瑞源 瑞和 關山 海端 池上 富里 東竹 東里 玉里 三民 瑞穗 富源 大富 光復 萬榮 鳳林 南平 林榮新光 豐田 壽豐 平和 志學 吉安 花蓮',
+    'tra-north-link': '花蓮 北埔 景美 新城 崇德 和仁 和平 漢本 武塔 南澳 東澳 永樂 蘇澳新',
+    'tra-pingxi': '三貂嶺 大華 十分 望古 嶺腳 平溪 菁桐',
+    'tra-shenao': '瑞芳 海科館 八斗子',
+    'tra-neiwan': '北新竹 千甲 新莊 竹中 上員 榮華 竹東 橫山 九讚頭 合興 富貴 內灣',
+    'tra-liujia': '竹中 六家',
+    'tra-jiji': '二水 源泉 濁水 龍泉 集集 水里 車埕',
+    'tra-shalun': '中洲 長榮大學 沙崙',
+    'tra-chengzhui': '追分 成功',
+    'mrt-R': '廣慈/奉天宮 象山 台北101/世貿 信義安和 大安 大安森林公園 東門 中正紀念堂 台大醫院 台北車站 中山 雙連 民權西路 圓山 劍潭 士林 芝山 明德 石牌 唭哩岸 奇岩 北投 復興崗 忠義 關渡 竹圍 紅樹林 淡水',
+    'mrt-BL': '頂埔 永寧 土城 海山 亞東醫院 府中 板橋 新埔 江子翠 龍山寺 西門 台北車站 善導寺 忠孝新生 忠孝復興 忠孝敦化 國父紀念館 市政府 永春 後山埤 昆陽 南港 南港展覽館',
+    'mrt-G': '新店 新店區公所 七張 大坪林 景美 萬隆 公館 台電大樓 古亭 中正紀念堂 小南門 西門 北門 中山 松江南京 南京復興 台北小巨蛋 南京三民 松山',
+    'mrt-O_XINZHUANG': '南勢角 景安 永安市場 頂溪 古亭 東門 忠孝新生 松江南京 行天宮 中山國小 民權西路 大橋頭 台北橋 菜寮 三重 先嗇宮 頭前庄 新莊 輔大 丹鳳 迴龍',
+    'mrt-O_LUZHOU': '南勢角 景安 永安市場 頂溪 古亭 東門 忠孝新生 松江南京 行天宮 中山國小 民權西路 大橋頭 三重國小 三和國中 徐匯中學 三民高中 蘆洲',
+    'mrt-BR': '動物園 木柵 萬芳社區 萬芳醫院 辛亥 麟光 六張犁 科技大樓 大安 忠孝復興 南京復興 中山國中 松山機場 大直 劍南路 西湖 港墘 文德 內湖 大湖公園 葫洲 東湖 南港軟體園區 南港展覽館',
+    'mrt-Y': '大坪林 十四張 秀朗橋 景平 景安 中和 橋和 中原 板新 板橋 新埔民生 頭前庄 幸福 新北產業園區',
+    'mrt-R_XBT': '北投 新北投',
+    'mrt-G_XBT': '七張 小碧潭',
+    'krtc-KR': '小港 高雄國際機場 草衙 前鎮高中 凱旋 獅甲 三多商圈 中央公園 美麗島 高雄車站 後驛 凹子底 巨蛋 生態園區 左營 世運 油廠國小 楠梓科技園區 後勁 都會公園 青埔 橋頭糖廠 橋頭火車站 岡山高醫 岡山車站',
+    'krtc-KO': '哈瑪星 鹽埕埔 前金 美麗島 信義國小 文化中心 五塊厝 苓雅運動園區 衛武營 鳳山西站 鳳山 大東 鳳山國中 大寮',
+    'krtc-C': '籬仔內 凱旋瑞田 前鎮之星 凱旋中華 夢時代 經貿園區 軟體園區 高雄展覽館 旅運中心 光榮碼頭 真愛碼頭 駁二大義 駁二蓬萊 哈瑪星 壽山公園站 文武聖殿站 鼓山區公所站 鼓山 馬卡道 臺鐵美術館 內惟藝術中心 美術館 聯合醫院 龍華國小 愛河之心 新上國小 大順民族 灣仔內(大順鼎山) 高雄高工 樹德家商 科工館 聖功醫院 凱旋公園站 衛生局站 五權國小站 凱旋武昌站 凱旋二聖站 輕軌機廠站 籬仔內',
+    'tymc-A': '台北車站 三重站 新北產業園區站 新莊副都心站 泰山站 泰山貴和站 體育大學站 長庚醫院站 林口站 山鼻站 坑口站 機場第一航廈站 機場第二航廈站 機場旅館站 大園站 橫山站 領航站 高鐵桃園站 桃園體育園區站 興南站 環北站 老街溪站',
+    'tmrt-TG': '北屯總站 舊社 松竹 四維國小 文心崇德 文心中清 文華高中 文心櫻花 市政府 水安宮 文心森林公園 南屯 豐樂公園 大慶 九張犁 九德 烏日 高鐵臺中站',
+    'ntdlrt-V': '紅樹林 竿蓁林 淡金鄧公 淡江大學 淡金北新 新市一路 淡水行政中心 濱海義山 濱海沙崙 淡海新市鎮 崁頂',
+    'ntdlrt-VB': '紅樹林 竿蓁林 淡金鄧公 淡江大學 淡金北新 新市一路 淡水行政中心 濱海義山 濱海沙崙 台北海洋大學 沙崙 淡水漁人碼頭',
+    'ntalrt-K': '雙城 玫瑰中國城 台北小城 耕莘安康院區 景文科大 安康 陽光運動公園 新和國小 十四張',
+    'sanying-LB': '頂埔 媽祖田 長壽山 橫溪 龍埔 三峽 臺北大學 鶯歌車站 陶瓷老街 國華 永吉公園 鶯桃福德',
+    'thsr-main': '南港 台北 板橋 桃園 新竹 苗栗 台中 彰化 雲林 嘉義 台南 左營',
+    'afr-main-1': '嘉義 北門 鹿麻產 竹崎 樟腦寮 獨立山 梨園寮 交力坪 水社寮 奮起湖 多林 十字路 屏遮那 第一分道',
+    'afr-main-3': '第二分道 二萬平 神木',
+    'afr-shenmu': '神木 阿里山',
+    'afr-zhushan': '阿里山 對高岳 祝山',
+    'afr-zhaoping': '阿里山 沼平'
+  };
+  // 兩條支線共用月台的那一段，只收在主線下面，班次兩條一起放
+  const SHARE = { O_LUZHOU: 'O_XINZHUANG', VB: 'V' };
+  // 這幾站往前這個方向的月台被兩股軌道夾得很窄（或根本不在這一側），改坐同站另一個方向的月台
+  const TURN = 'yilan-1 yilan-21 west-north-2 west-north-25 mountain-2 mountain-4 west-south-6 west-south-30 west-south-34 taitung-6 taitung-15'.split(' ');
+  {
+    const SYS = { tra: 'tra_sched', thsr: 'thsr_sched', afr: 'afr_sched' };
+    const rows = Object.entries(LINES).map(([key, names]) => { const [, head, line] = key.match(/^([a-z]+)-(.+)$/); return { key, head, line: head === 'thsr' ? 'thsr' : line, sys: SYS[head] || head, names: names.split(' ') }; });
+    const has = (sys, line, name) => Object.values(PLACES).some(p => p.sys === sys && p.name === name && (/_sched$/.test(sys) || p.line === line));
+    const add = (r, i) => {
+      const n = r.names, id = r.line + '-' + (i ? i - 1 : 'b'), turn = TURN.includes(id), back = !i || turn, stop = back ? n.length - 2 - i : i - 1;
+      const p = PLACES[id] = { name: n[i], sys: r.sys, url: `./ride/${{ tra: 'tra/', mrt: '' }[r.head] ?? 'all/'}view/?line=${r.key}-${back ? 'b' : 'a'}&stop=${stop}`, auto: true };
+      if (r.sys !== 'tra_sched') { p.back = back; if (/_sched$/.test(r.sys)) Object.assign(p, { row: r.names, i, key: r.key }); else p.line = r.line; }
+      // 台鐵：順著這個方向的下一站。線的盡頭接著別條線時，那幾條線的第一站都算
+      else p.after = turn ? [n[i - 1]] : back ? [] : n[i + 1] ? [n[i + 1]] : rows.filter(x => x !== r && x.sys === r.sys && (x.names[0] === n[i] || x.names.at(-1) === n[i])).map(x => x.names[0] === n[i] ? x.names[1] : x.names.at(-2)).filter(x => x !== n[i - 1]);
+    };
+    // 台鐵、高鐵、林鐵一站一座：先用車站在中間的那條線，再用終點，最後才是起點。折返用的分道沒有月台
+    for (const sys of Object.values(SYS)) for (const name of new Set(rows.filter(r => r.sys === sys).flatMap(r => r.names))) {
+      if (has(sys, null, name) || /分道$/.test(name)) continue;
+      const at = rows.filter(r => r.sys === sys && r.names.includes(name)).map(r => [r, r.names.indexOf(name)]);
+      add(...(at.find(([r, i]) => i && i < r.names.length - 1) || at.find(([, i]) => i) || at[0]));
+    }
+    // 捷運與輕軌一線一座。環狀線頭尾是同一站，只收一次；支線自己的短線不重複收起點站
+    for (const r of rows) if (!/_sched$/.test(r.sys)) {
+      const trunk = rows.find(x => x.line === SHARE[r.line])?.names, loop = r.names[0] === r.names.at(-1);
+      r.names.forEach((name, i) => { if (has(r.sys, r.line, name) || (/_XBT$/.test(r.line) || loop) && !i || trunk?.[i] === name) return; add(r, i); });
+    }
+    for (const [twig, trunk] of Object.entries(SHARE)) for (const p of Object.values(PLACES)) if (p.line === trunk && rows.find(r => r.line === twig).names.includes(p.name)) p.also = [twig];
+  }
+  const L = {
+    'zh-TW': { go: '到月台坐坐', behind: '身後', seat: '{s}月台', load: '正在走上月台', next: '下一班', to: '往 {s}', pass: '通過', stop: '停靠', soon: '即將進站', passing: '即將通過', here: '停靠中', left: '即將開車', min: '{n} 分後{x}', arr: '進站',
+      up: '站起來', sit: '坐下', skip: '快轉下一班', on: '聲音開', off: '靜音', back: '回地圖', sim: '模擬時刻', now: '回到現在', none: '目前沒有接近的班次', tip: '拖曳可以轉頭看。點地面會走過去，點長椅會坐下。', fail: '暫時走不上月台，請稍後再試。', view: '月台視角。左右鍵轉頭，上下鍵走路，空白鍵坐下或站起來，V 切換第三人稱，P 拍照，Esc 回地圖', no: '{n} 次',
+      hall: '去站廳', deck: '回月台', third: '第三人稱', first: '第一人稱', shot: '拍照', who: '換人', orbit: '拖曳可以繞著看，兩指或滾輪調整遠近。', aim: '按圓鈕拍照，兩指或滾輪可以拉近。', exit: '離開', snap: '按快門', face: '看鏡頭', nat: '自然', wave: '揮手', cheer: '歡呼', hair: '撥頭髮', plate: '放上站名牌', save: '下載照片', share: '存到相簿或分享', again: '再拍一張', bad: '這張沒拍成，請再按一次。', photo: '{s}的照片' },
+    en: { go: 'Sit on the platform', behind: 'Behind you', seat: '{s} platform', load: 'Walking up to the platform', next: 'Next', to: 'for {s}', pass: 'passing', stop: 'stopping', soon: 'Arriving', passing: 'About to pass', here: 'At the platform', left: 'Departing', min: '{x} in {n} min', arr: 'arriving',
+      up: 'Stand', sit: 'Sit', skip: 'Next train', on: 'Sound on', off: 'Muted', back: 'Map', sim: 'Simulated time', now: 'Back to now', none: 'No trains nearby', tip: 'Drag to look around. Tap the ground to walk, tap a bench to sit.', fail: 'The platform could not load. Please try again later.', view: 'Platform view. Left and right to turn, up and down to walk, space to sit or stand, V for third person, P for photos, Esc for the map', no: 'No. {n}',
+      hall: 'Concourse', deck: 'Platform', third: 'Third person', first: 'First person', shot: 'Photo', who: 'Character', orbit: 'Drag to look around yourself. Pinch or scroll to move closer or farther.', aim: 'Press the round button to take a photo. Pinch or scroll to zoom.', exit: 'Exit', snap: 'Take photo', face: 'Face camera', nat: 'Natural', wave: 'Wave', cheer: 'Cheer', hair: 'Fix hair', plate: 'Add the station sign', save: 'Download photo', share: 'Save or share', again: 'Take another', bad: 'That photo did not work. Please try again.', photo: 'Photo at {s}' },
+    ja: { go: 'ホームで座って眺める', behind: '後ろ', seat: '{s}駅のホーム', load: 'ホームへ向かっています', next: '次の列車', to: '{s}行き', pass: '通過', stop: '停車', soon: 'まもなく到着', passing: 'まもなく通過', here: '停車中', left: 'まもなく発車', min: '{n}分後に{x}', arr: '到着',
+      up: '立つ', sit: '座る', skip: '次の列車へ', on: '音あり', off: '消音', back: '地図へ', sim: 'シミュレーション時刻', now: '現在に戻る', none: '近づく列車はありません', tip: 'ドラッグで見回せます。床をタップすると歩き、ベンチをタップすると座ります。', fail: 'ホームを読み込めません。しばらくしてからもう一度お試しください。', view: 'ホーム視点。左右キーで見回す、上下キーで歩く、スペースで座る・立つ、Vで三人称、Pで写真、Escで地図へ', no: '{n}号',
+      hall: '改札階へ', deck: 'ホームへ', third: '三人称', first: '一人称', shot: '写真', who: '人物変更', orbit: 'ドラッグで周りを見回せます。二本指かホイールで距離を変えられます。', aim: '丸いボタンで撮影します。二本指かホイールで拡大できます。', exit: '終了', snap: '撮影する', face: 'カメラ目線', nat: '自然', wave: '手を振る', cheer: 'バンザイ', hair: '髪を触る', plate: '駅名標を入れる', save: '写真を保存', share: '保存・共有', again: 'もう一枚', bad: '撮影できませんでした。もう一度お試しください。', photo: '{s}駅の写真' },
+    ko: { go: '승강장에 앉아 보기', behind: '뒤쪽', seat: '{s}역 승강장', load: '승강장으로 가는 중', next: '다음 열차', to: '{s}행', pass: '통과', stop: '정차', soon: '곧 도착', passing: '곧 통과', here: '정차 중', left: '곧 출발', min: '{n}분 후 {x}', arr: '도착',
+      up: '일어서기', sit: '앉기', skip: '다음 열차로', on: '소리 켬', off: '음소거', back: '지도', sim: '시뮬레이션 시각', now: '현재로', none: '다가오는 열차가 없습니다', tip: '드래그해서 둘러보세요. 바닥을 누르면 걸어가고 벤치를 누르면 앉습니다.', fail: '승강장을 불러올 수 없습니다. 잠시 후 다시 시도하세요.', view: '승강장 시점. 좌우 키로 둘러보고 상하 키로 걷고 스페이스로 앉거나 일어서고 V로 3인칭, P로 사진, Esc로 지도로 돌아갑니다', no: '{n}호',
+      hall: '대합실로', deck: '승강장으로', third: '3인칭', first: '1인칭', shot: '사진', who: '인물 변경', orbit: '드래그하면 주위를 돌며 볼 수 있습니다. 두 손가락이나 휠로 거리를 조절하세요.', aim: '둥근 버튼으로 촬영합니다. 두 손가락이나 휠로 확대할 수 있습니다.', exit: '나가기', snap: '촬영', face: '카메라 보기', nat: '자연스럽게', wave: '손 흔들기', cheer: '만세', hair: '머리 만지기', plate: '역명판 넣기', save: '사진 저장', share: '저장 또는 공유', again: '다시 찍기', bad: '촬영하지 못했습니다. 다시 시도하세요.', photo: '{s}역 사진' }
+  };
+  const T = (k, v = {}) => ((L[typeof I18N_LANG === 'undefined' ? 'zh-TW' : I18N_LANG] || L['zh-TW'])[k] || k).replace(/\{(\w)\}/g, (_, x) => v[x] ?? '');
+  const day = s => ((s % 86400) + 86400) % 86400, near = d => d > 43200 ? d - 86400 : d < -43200 ? d + 86400 : d;
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), station = (n, sys) => stationName(n, sys);
+  // 第三人稱與拍照時可以換的人物，編號見 ride/runtime/modules/people/real/people.mjs
+  const CAST = ['w2', 'h1', 'w1', 'h2', 'w3', 'h3', 'w4', 'h4', 'w5', 'h5', 'w6', 'h6', 'w7', 'h7', 'w8', 'h8', 'w9', 'h9'], POSES = ['', 'wave', 'cheer', 'hair'];
+  let cur = null, muted = false, who = CAST[0];
+  try { muted = localStorage.getItem('railisland:platform-muted') === '1'; const w = localStorage.getItem('railisland:platform-who'); if (CAST.includes(w)) who = w; } catch {}
+
+  // ── 北捷：每班車接下來各站的到開時刻。位置由到站時間倒推，時間以官方為準 ──
+  const lineOf = (p, id = p.line) => [...(state.lines || []), ...(state.decoLines || [])].find(l => l.id === id && freqSysIdOf(l) === p.sys) || null;
+  // 環狀線的站序會繞回頭，一律先折回 0～n-1
+  const wrap = (ln, i) => ln.loop ? (i % ln.stations.length + ln.stations.length) % ln.stations.length : i;
+  const runOf = (ln, a, b) => runBetween(ln, wrap(ln, a), wrap(ln, b)) || 100, dwellOf = (ln, i) => trtcOfficialDwellAt(ln, wrap(ln, i)) || 25;
+  // 這條線現在的官方即時名冊；沒有就回 null，照班表
+  function roster(ln, epoch) {
+    const id = metroCoreSystemIdForLine(ln); if (!id || !state.clockAtNow) return null;
+    if (!ntmFeedForSystem(id) && (!metroCoreSnapshotLive(epoch) || metroCoreLineBlocked(id, ln.id))) return null;
+    return metroCoreSystem(id, epoch);
+  }
+  // 軌跡只算到幾分鐘後，再往後用各站官方行駛秒與停靠秒接下去
+  function course(ln, train) {
+    const step = Number(train.direction) === 2 ? 1 : -1, dest = Number(train.destinationStationIndex), P = train.trajectory, calls = [];
+    if (!P?.length) return null;
+    const last = P.at(-1), whole = x => Math.abs(x - Math.round(x)) < 1e-6;
+    const from = whole(P[0].progress) && P[0].stateAfter !== 'running' ? Math.round(P[0].progress) - step : step > 0 ? Math.floor(P[0].progress) : Math.ceil(P[0].progress);
+    for (const p of P) {
+      const x = Number(p.progress); if (!whole(x)) continue;
+      const i = Math.round(x), c = calls.at(-1);
+      if (c?.i === i) { if (p.stateAfter === 'running') c.dep = Number(p.epoch); else c.dep = null; } else if (i !== from) calls.push({ i, arr: Number(p.epoch), dep: p.stateAfter === 'running' ? Number(p.epoch) : null });
+    }
+    let c = calls.at(-1), i, t;
+    if (whole(last.progress) && c) { if (c.dep == null) c.dep = Math.max(Number(last.epoch), c.arr + dwellOf(ln, c.i)); i = c.i; t = c.dep; }
+    else { const x = Number(last.progress); i = step > 0 ? Math.floor(x) : Math.ceil(x); t = Number(last.epoch) - Math.abs(x - i) * runOf(ln, i, i + step); }
+    for (let n = 0; i !== dest && ln.stations[wrap(ln, i + step)] && n < 40; n++) { const r = runOf(ln, i, i + step); i += step; calls.push({ i, arr: t + r, dep: t += r + dwellOf(ln, i) }); }
+    return { from, step, dest, calls };
+  }
+  function timetable(ln, tr) {
+    const calls = [], step = ln.loop ? klrtTripDirection(ln, tr) || 1 : Math.sign(tr.at(-2) - tr[0]);
+    // 班表只有一個時刻的線，那是開車時刻：提早進站，停滿該站的停靠秒數再準點開走
+    const hold = i => { const d = Number(ln.stations[wrap(ln, i)]?.dwell); return d >= 10 && d <= 60 ? d : 20; };
+    for (let j = 2; j < tr.length; j += 2) { const span = tr[j + 1] - tr[j - 1], run = Math.min(span, runBetween(ln, tr[j - 2], tr[j]) || span, Math.max(span * .5, span - hold(tr[j]))); calls.push({ i: tr[j], arr: tr[j - 1] + run, dep: tr[j + 1] }); }
+    return { from: tr[0], step, dest: tr.at(-2), calls, start: tr[1], table: true, express: ln.id === 'A' && tr.some((_, j) => j > 1 && j % 2 === 0 && /^(0-2|2-7|7-11)$/.test([tr[j - 2], tr[j]].sort((a, b) => a - b).join('-'))) };
+  }
+  // 某一刻在第幾站之後幾成（照時間算），以及反過來：走到這裡是哪一刻
+  const legs = (ln, c, j) => { const x = c.calls[j], prev = j ? c.calls[j - 1].i : c.from; return { prev, run: c.table ? x.arr - (j ? c.calls[j - 1].dep : c.start) : Math.min(runOf(ln, prev, x.i), j ? x.arr - c.calls[j - 1].dep : 1e9) }; };
+  function whereAt(ln, c, t) { const j = c.calls.findIndex(x => x.dep > t); if (j < 0) return null; const x = c.calls[j]; return x.arr <= t ? { j, i: x.i, f: 0, stop: true } : { j, i: x.i, f: clamp((x.arr - t) / legs(ln, c, j).run) }; }
+  function whenAt(ln, c, w, t) { const j = c.calls.findIndex(x => x.i === w.i); if (j < 0) return t; const x = c.calls[j]; return w.stop ? clamp(t, x.arr, x.dep - .01) : x.arr - w.f * legs(ln, c, j).run; }
+  // 官方每十幾秒更新一次。新舊差幾秒時，車從原來的位置接著走，用稍快或稍慢追上，不往回退
+  function follow(rows, dt) {
+    const seen = new Set(rows.map(r => r[0])), all = cur.tracks;
+    for (const [key, c, t, ln] of rows) {
+      let k = all.get(key);
+      if (!k) {
+        const w = whereAt(ln, c, t), old = w && [...all].find(([id, o]) => { if (seen.has(id) || o.c.step !== c.step) return false; const v = whereAt(ln, o.c, o.t); return v && Math.abs((v.i - v.f * c.step) - (w.i - w.f * c.step)) < .4; });
+        if (old) { all.delete(old[0]); k = old[1]; } else k = { id: key, c, off: 0, t };
+        all.set(key, k);
+      }
+      if (k.c !== c) { const w = whereAt(ln, k.c, k.t); if (w) { const x = whenAt(ln, c, w, t) - t; k.off = Math.abs(x) < 60 ? x : 0; } k.c = c; }
+      if (cur.jump) k.off = 0; else k.off -= Math.sign(k.off) * Math.min(Math.abs(k.off), dt * (.12 + Math.min(.25, Math.abs(k.off) * .05)));
+      k.t = t + k.off;
+    }
+    for (const id of all.keys()) if (!seen.has(id)) all.delete(id);
+  }
+  // 這班車下一次（或剛才）停這站。環狀線一趟可能經過兩次
+  const visit = (ln, c, here, t) => { let last = null; for (const x of c.calls) if (wrap(ln, x.i) === here) { last = x; if (x.dep > t - 45) break; } return last; };
+  // 過站不停：照這段的加減速，算出經過這站是哪一刻
+  const share = (h, run, L) => { const k = Math.max(1, 4 * L / (run * run)), d = (run - Math.sqrt(Math.max(0, run * run - 4 * L / k))) / 2, o = L / (run - d), q = Math.min(h, run - h), x = q < d ? o * q * q / d / 2 : o * (q - d / 2); return (h > run / 2 ? L - x : x) / L; };
+  function skipAt(ln, c, here) {
+    for (let j = 0; j < c.calls.length; j++) {
+      const { prev, run } = legs(ln, c, j), x = c.calls[j]; if (ln.loop || (here - prev) * (x.i - here) <= 0) continue;
+      const S = ln.stations, L = Math.abs(S[x.i].d - S[prev].d), want = Math.abs(S[here].d - S[prev].d) / L; if (!(L > 0)) return null;
+      let a = 0, b = run; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (share(m, run, L * 1000) < want) a = m; else b = m; } return x.arr - run + a;
+    }
+    return null;
+  }
+  function metro(p, ahead) {
+    const main = lineOf(p); if (!main) return { cars: [], next: [] };
+    const epoch = Date.now() / 1000, cars = [], next = [], rows = [];
+    const stamp = roster(main, epoch), mark = stamp && ntmFeedForSystem(metroCoreSystemIdForLine(main)) ? Math.floor(epoch / 5) : state.metroCore?.snapshot;
+    if (cur.snap !== mark) { cur.snap = mark; cur.courses = new Map(); }
+    const plan = (key, make) => { let c = cur.courses.get(key); if (!c) cur.courses.set(key, c = make()); return c; };
+    for (const ln of [main, ...(p.also || []).map(id => lineOf(p, id)).filter(Boolean)]) {
+      const mine = [], here = ln.stations.findIndex(s => s.name === p.name), sys = ln === main ? stamp : roster(ln, epoch);
+      for (const v of sys?.trains || []) { if (String(v.lineId) !== ln.id || v.terminalDisplay) continue; const c = plan(v.vehicleId, () => course(ln, v)); if (c?.calls.length) mine.push([String(v.vehicleId), c, epoch + ahead, ln]); }
+      // 沒有即時資料時照班表。快轉到即時資料還沒涵蓋的時間，也由班表接下去，已經有即時資料的那幾班不重複放
+      const live = mine.length, at = (c, t) => { const h = visit(ln, c, here, t); return h ? h.arr - t : null; }, edge = { '-1': -1e9, 1: -1e9 }, extra = [];
+      for (const [, c, t] of mine) edge[c.step] = Math.max(edge[c.step], at(c, t) ?? -1e9);
+      if (!live || ahead > 0) for (const tr0 of ln._tt || []) {
+        const tr = freqThroughTrip(ln, tr0), t = freqTrainTime(tr, day(cur.sim() + ahead)); if (t == null) continue;
+        const key = 'tt:' + (ln === main ? '' : ln.id + ':') + tr[0] + ':' + tr[1] + ':' + tr.at(-2), c = plan(key, () => timetable(ln, tr));
+        if (!live || cur.tracks.has(key) || at(c, t) > edge[c.step] + 120) extra.push([key, c, t, ln]);
+      }
+      if (live && extra.length) for (let i = mine.length; i--;) { const [key, c, t] = mine[i], x = at(c, t); if (!cur.tracks.has(key) && x != null && extra.some(e => e[1].step === c.step && Math.abs(at(e[1], e[2]) - x) < 100)) mine.splice(i, 1); }
+      rows.push(...mine, ...extra);
+    }
+    const now = performance.now(), dt = Math.min(1, (now - (cur.metroAt || now)) / 1000); cur.metroAt = now;
+    follow(rows, dt);
+    for (const [key, c, t0, ln] of rows) {
+      // 車站場景朝哪個方向，那個方向就是本線（a）；序號一律照車的行進方向數
+      const k = cur.tracks.get(key), t = k.t, j = c.calls.findIndex(x => x.dep > t), here = ln.stations.findIndex(s => s.name === p.name), own = c.step > 0 === !p.back;
+      const n = ln.stations.length, idx = i => ln.loop ? wrap(ln, c.step > 0 ? i : n - i) : c.step > 0 ? i : n - 1 - i, way = own ? 'a' : 'b';
+      const term = ln.loop ? c.step > 0 ? '順行' : '逆行' : ln.stations[c.dest]?.name;
+      if (j >= 0) {
+        const x = c.calls[j], g = legs(ln, c, j);
+        cars.push(x.arr <= t ? { key: k.id, dir: way, at: idx(x.i), secondsLeft: x.dep - t, term, express: c.express } : { key: k.id, dir: way, k: idx(g.prev), to: idx(x.i) || n * !!ln.loop, left: x.arr - t, run: g.run, term, express: c.express });
+      }
+      const h = visit(ln, c, here, t), off = h ? null : skipAt(ln, c, here);
+      if (h && h.dep > t - 45) next.push({ key: k.id, own, stop: true, in: h.arr - t0, seen: h.arr - t, dep: h.dep - t, to: term, loop: !!ln.loop });
+      else if (off != null && off > t - 20) next.push({ key: k.id, own, stop: false, in: off - t0, seen: off - t, dep: off - t, to: term });
+    }
+    return { cars, next: next.sort((a, b) => a.in - b.in) };
+  }
+
+  // ── 台鐵：停靠與通過都列，誤點照地圖 ──
+  function rail(p, ahead) {
+    const out = [], now = cur.sim() + ahead, plain = n => String(n || '').replace(/臺/g, '台'), here = plain(p.name), beyond = p.after.map(plain); // 班表寫「臺北」，路線表寫「台北」
+    for (const tr of state.trains || []) {
+      if (tr.sys !== p.sys || tr._cancelled || tr.cancelled || tr.loop || isPlayTrain(tr)) continue;
+      const i = tr.stops.findIndex(s => plain(s.name) === here); if (i < 0) continue;
+      const s = tr.stops[i], late = liveDelaySec(tr), t = near(day(s.arrSec + late) - day(now)), d = t + s.depSec - s.arrSec;
+      if (d < -45 || t > 10800) continue;
+      const ends = i === tr.stops.length - 1, own = tr.stops[i + 1] ? beyond.includes(plain(tr.stops[i + 1].name)) : !beyond.includes(plain(tr.stops[i - 1]?.name));
+      out.push({ key: String(tr.train) + (tr.stops._prevNight ? '*' : ''), own, stop: s.stop !== false, in: t, dep: d, sec: s.arrSec, to: tr.stops.at(-1).name, ends, kind: trainDisplayKind(tr), no: trainDisplayNo(tr) });
+    }
+    return { next: out.sort((a, b) => a.in - b.in) };
+  }
+
+  // ── 高鐵與林鐵：車在哪裡照地圖的行車位置，跟列車視角同一個來源 ──
+  function coach(p, ahead) {
+    const hsr = p.sys === 'thsr_sched', locate = (hsr ? window.S21HSR : window.S21Rail)?.map, now = cur.sim() + ahead, cars = [], next = [], N = p.row.length;
+    const plain = n => String(n).replace(/臺/g, '台'), rank = n => p.row.findIndex(x => plain(x) === plain(n));
+    for (const tr of state.trains || []) {
+      if (tr.sys !== p.sys || tr._cancelled || tr.cancelled || tr.loop || isPlayTrain(tr)) continue;
+      const S = tr.stops, h = S.findIndex(x => plain(x.name) === plain(p.name)); let own, stop = false, arr = null, dep = null;
+      if (h >= 0) {
+        const a = h ? rank(S[h - 1].name) : -1, b = S[h + 1] ? rank(S[h + 1].name) : -1; own = (b >= 0 ? b > p.i : a >= 0 ? a < p.i : true) === !p.back;
+        stop = S[h].stop !== false; arr = S[h].arrSec; dep = S[h].depSec;
+      } else if (hsr) { // 名冊只列停靠站的班次：中途通過的時刻從行車位置反查
+        const j = S.findIndex((x, i) => S[i + 1] && (rank(x.name) - p.i) * (rank(S[i + 1].name) - p.i) < 0); if (j < 0) continue;
+        own = rank(S[j + 1].name) > p.i === !p.back;
+        const key = 'pass:' + tr.train + ':' + S[j].depSec; let t = cur.courses.get(key);
+        if (t == null) { let a = S[j].depSec, b = S[j + 1].arrSec; const want = rank(S[j + 1].name) > p.i ? p.i : N - 1 - p.i; for (let i = 0; i < 22; i++) { const m = (a + b) / 2, q = locate?.(tr, m)?.q; if (q == null || q < want) a = m; else b = m; } cur.courses.set(key, t = a); }
+        arr = dep = t;
+      } else continue;
+      const t = near(day(arr) - day(now)), d = t + dep - arr, key = String(tr.train) + (S._prevNight ? '*' : '');
+      if (d < -45 || t > (hsr ? 10800 : 43000)) continue; // 林鐵一天只有幾班，整天的都列
+      next.push({ key, own, stop, in: t, dep: d, to: S.at(-1).name, ends: h === S.length - 1, kind: trainDisplayKind(tr), no: trainDisplayNo(tr) });
+      if (t > 420) continue; // 還遠的班次不用算位置
+      const m = locate?.(tr, day(now)); if (!m) continue;
+      const car = { key, dir: own ? 'a' : 'b', term: S.at(-1).name, no: String(tr.train), pass: !stop };
+      if (hsr) { if ((m.dir === 'a') === !p.back !== own) continue; cars.push(m.atStation ? { ...car, at: m.k + Math.round(m.frac), secondsLeft: m.secondsLeft ?? d } : { ...car, k: m.k, frac: m.frac }); }
+      else if (String(m.line).slice(0, -2) === p.key) cars.push(m.dwell && m.t >= m.run || m.t < 0 ? { ...car, at: m.t < 0 ? m.leg : m.leg + 1, secondsLeft: d } : { ...car, k: m.leg, left: m.run - m.t, run: m.run });
+    }
+    return { cars, next: next.sort((a, b) => a.in - b.in) };
+  }
+
+  // ── 聲音：台鐵與捷運的車聲、汽笛用自錄素材（scripts/build_platform_sound.mjs、build_tra_sound.py），其餘即時合成。
+  // 不放任何車站的真實廣播與進站旋律，提示音是自己寫的 ──
+  function sound(p) {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return { set() {}, frame() {}, stop() {}, wake() {} };
+    const ac = new AC(), out = ac.createGain(), t0 = ac.currentTime; out.gain.value = 0;
+    const limit = ac.createDynamicsCompressor(); limit.threshold.value = -15; limit.knee.value = 10; limit.ratio.value = 5; limit.attack.value = .008; limit.release.value = .5; out.connect(limit).connect(ac.destination);
+    const len = ac.sampleRate * 6, buf = ac.createBuffer(1, len, ac.sampleRate), pink = ac.createBuffer(1, len, ac.sampleRate);
+    { const w = buf.getChannelData(0), q = pink.getChannelData(0); let a = 0, b = 0, c = 0; for (let i = 0; i < len; i++) { const x = Math.random() * 2 - 1; w[i] = x; a = .99765 * a + x * .099046; b = .963 * b + x * .2965164; c = .57 * c + x * 1.0526913; q[i] = (a + b + c + x * .1848) * .2; }
+      for (const d of [w, q]) for (let i = 0, n = 4000; i < n; i++) { const k = i / n; d[i] = d[i] * k + d[len - n + i] * (1 - k); } }
+    const noise = (b, rate = 1) => { const s = ac.createBufferSource(); s.buffer = b; s.loop = true; s.loopEnd = (len - 4000) / ac.sampleRate; s.playbackRate.value = rate; s.start(0, Math.random() * 4); return s; };
+    const filter = (type, f, q = .7) => { const n = ac.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; return n; };
+    const gain = v => { const g = ac.createGain(); g.gain.value = v; return g; }, pan = () => ac.createStereoPanner ? ac.createStereoPanner() : Object.assign(gain(1), { pan: { value: 0, setTargetAtTime() {} } });
+    const to = (param, v, s = .12) => param.setTargetAtTime(v, ac.currentTime, s), chain = (...n) => { n.reduce((a, b) => a.connect(b)); return n.at(-1); };
+    // 海浪：三道速度不同的起伏疊在一起，退下去的時候高頻較多
+    const sea = p.sound === 'sea' ? [[.071, 520], [.103, 760], [.047, 1900]].map(([f, cut], i) => { const g = gain(0), s = pan(); chain(noise(pink, .82 + i * .13), filter('lowpass', cut), g, s, out); return { f, g, s, k: [.105, .085, .042][i], ph: i * 2.1 }; }) : [];
+    const metro = !/^(tra|afr)_sched$/.test(p.sys); let under = p.sound === 'under'; // 地下站聽不到雨、鳥與蟲，換成通風的聲音，回音長一點
+    const low = gain(p.sound === 'city' ? .042 : under ? .03 : .012); const lowcut = filter('lowpass', p.sound === 'city' ? 260 : under ? 180 : 420); chain(noise(pink, .5), lowcut, low, out);
+    const rain = gain(0), roof = gain(0); chain(noise(buf), filter('highpass', 1400), filter('lowpass', 7200), rain, out); chain(noise(buf, .6), filter('bandpass', 520, .5), roof, out);
+    // 空間感：高架站的雨棚下回音長一點，海邊的小站短一點
+    const room = gain(0), hall = ac.createConvolver(), echo = () => { room.gain.value = under ? .62 : metro ? .5 : .24; const n = Math.round(ac.sampleRate * (under ? 2.1 : metro ? 1.5 : .7)), ir = ac.createBuffer(2, n, ac.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let l = 0; for (let i = 0; i < n; i++) { l += (Math.random() * 2 - 1 - l) * .45; d[i] = l * (1 - i / n) ** 3.2 * (i < 400 ? i / 400 : 1); } } hall.buffer = ir; }; echo(); chain(room, hall, out);
+    const files = {}; for (const [k, u] of [['roar', 'audio/platform/roar.mp3'], ...(p.sys !== 'tra_sched' ? [] : [['horn', 'audio/platform/horn.mp3'], ['depart', 'audio/tra/depart.mp3']])]) fetch(u).then(x => x.ok ? x.arrayBuffer() : Promise.reject(x.status)).then(b => new Promise((y, n) => ac.decodeAudioData(b, y, n))).then(b => { files[k] = b; }).catch(e => console.warn('[月台] 聲音', k, e));
+    const play = (node, b, v, { rate = 1, loop = false, cut = 0 } = {}) => { const x = ac.createBufferSource(), g = gain(v); x.buffer = b; x.playbackRate.value = rate; x.loop = loop; if (cut) chain(x, filter('lowpass', cut), g, node); else chain(x, g, node); x.start(0, loop ? Math.random() * b.duration : 0); return { x, g }; };
+    // 兩道車聲：低頻的滾動、高頻的風與輪軌，錄音載好以後以錄音為主；加速減速時有馬達聲
+    const voices = [0, 1].map(() => { const s = pan(), g = gain(0), body = filter('lowpass', 200), hiss = filter('bandpass', 1500, .5), hg = gain(0), idle = gain(0); chain(noise(pink), body, g, s); chain(noise(buf), hiss, hg, s); chain(noise(pink, .7), filter('bandpass', 170, 3), idle, s); s.connect(out); s.connect(room); const real = filter('lowpass', 600, .5), rg = gain(0), mg = gain(0), mf = filter('bandpass', 900, .8), o = [1, 2.004].map((k, i) => { const x = ac.createOscillator(); x.type = i ? 'triangle' : 'sawtooth'; x.frequency.value = 500 * k; x.connect(mf); x.start(); return x; }); chain(real, rg, s); chain(mf, mg, s); return { s, g, body, hiss, hg, idle, real, rg, mg, mf, o, key: null, n: 0, v: 0, a: 0 }; });
+    const hit = (node, at, f, v, d) => { const s = ac.createBufferSource(), g = gain(0); s.buffer = pink; s.playbackRate.value = .9; g.gain.setValueAtTime(v, at); g.gain.exponentialRampToValueAtTime(.0005, at + d); chain(s, filter('lowpass', f, 1.2), g, node); s.start(at, Math.random() * 5, d + .05); };
+    const tone = (node, at, f, v, d, type = 'sine') => { const o = ac.createOscillator(), g = gain(0); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + .012); g.gain.exponentialRampToValueAtTime(.0004, at + d); chain(o, g, node); o.start(at); o.stop(at + d + .05); };
+    const puff = (node, at, f, v, d, q = .7) => { const x = ac.createBufferSource(), g = gain(0); x.buffer = buf; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + d * .12); g.gain.exponentialRampToValueAtTime(.0004, at + d); chain(x, filter('bandpass', f, q), g, node); x.start(at, Math.random() * 4, d + .05); };
+    // 車門：滑軌聲，到底輕輕一聲
+    const slide = (node, at, v, close) => { puff(node, at, 760, .05 * v, 1.5, 1.1); puff(node, at + .1, 2100, .016 * v, 1.2, 1.4); hit(node, at + 1.35, close ? 240 : 320, .3 * v, .16); };
+    // 月台上的說話聲，聽得到有人在講話，聽不出內容
+    const talk = [[430, 2.2], [640, 2.6], [980, 3]].map(([f, q], i) => { const g = gain(0), x = pan(), fl = filter('bandpass', f, q); chain(noise(pink, 1 + i * .1), fl, g, x, out); x.connect(room); x.pan.value = (i - 1) * .5; return { g, f, fl, at: 0 }; }), feet = [0, 1, 2, 3].map(() => { const x = pan(); x.connect(out); x.connect(room); return x; }); let foot = 0;
+    const air = gain(0), wind = gain(0); if (metro) { chain(noise(pink, .7), filter('bandpass', 240, 1.6), air, out); to(air.gain, under ? .05 : .02, 2); } else chain(noise(pink), filter('bandpass', 420, 3), wind, out);
+    const told = new Set(); let bird = 3, cricket = 0, doors = new Map(), step = 0;
+    return {
+      ac, set(on) { to(out.gain, on ? .9 : 0, on ? .9 : .12); if (on && ac.state !== 'running') ac.resume().catch(() => {}); },
+      wake() { if (ac.state !== 'running') ac.resume().catch(() => {}); },
+      // 場景開好才知道是地下站還是高架站
+      place(kind) { if (p.sound || !kind) return; if (kind === 2) { under = true; echo(); to(low.gain, .03, 1); to(lowcut.frequency, 180); if (metro) to(air.gain, .05, 2); } else if (kind === 1) { to(low.gain, .042, 1); to(lowcut.frequency, 260); } },
+      // 快門：兩下短促的機械聲
+      click() { const t = ac.currentTime; hit(out, t, 2400, .22, .035); puff(out, t, 4200, .1, .03); hit(out, t + .085, 1500, .2, .05); puff(out, t + .085, 3000, .07, .05); },
+      stop() { to(out.gain, 0, .12); setTimeout(() => ac.close().catch(() => {}), 700); },
+      // me：人在哪、面向哪；list：每班車離人多遠、多快
+      frame(dt, me, list, env) {
+        if (ac.state !== 'running') return;
+        const t = ac.currentTime, yaw = (me.yaw + me.turn) * Math.PI / 180, night = env.night, from = (ds, side) => clamp(Math.sin(Math.atan2(ds * me.way, -side * me.way) - yaw) * .85, -1, 1); // 面向本線為 0
+        if (files.roar) for (const v of voices) if (!v.on) { v.on = files.roar; play(v.real, files.roar, 1, { loop: true, rate: 1 }); }
+        if (!metro) to(wind.gain, .03 * (.4 + .6 * Math.sin(t * .19) * Math.sin(t * .083 + 1)) ** 2, 1);
+        // 走動的人有腳步聲，跟畫面上的腳同一拍；聊天的人越多，說話聲越明顯
+        let near = 0; for (const f of env.folk || []) { if ((f.lv || 0) !== me.lv) continue; const c = f.P.clip, ds = f.s - me.s, side = me.out * f.j - me.out * me.j, d = Math.hypot(ds, side); if (f.inside) continue; if (d < 22) near += (/talk/.test(f.P.name) ? 1 : .12) / (1 + d / 5); if (!c?.stride || d > 13) { f.beat = null; continue; } const n = Math.floor(f.P.t / c.dur * 2); if (f.beat != null && n !== f.beat) { const x = feet[foot = (foot + 1) % 4], v = .055 / (1 + (d / 3) ** 1.6); x.pan.setValueAtTime(from(ds, side), t); hit(x, t, 900, v, .06); puff(x, t, 2600, v * .16, .05); } f.beat = n; }
+        for (const m of talk) if (t > m.at) { m.at = t + .09 + Math.random() * .16; to(m.g.gain, Math.min(.05, near * (metro ? .035 : .02)) * (Math.random() < .25 ? .1 : .4 + Math.random() * .6), .05); to(m.fl.frequency, m.f * (.85 + Math.random() * .35), .06); }
+        // 進站前的提示音
+        for (const n of env.next || []) { const k = n.key + (n.own ? '' : '-'), when = metro ? 22 : 50; if (!env.fast && n.in > 10 && n.in < when && !told.has(k)) { told.add(k); if (told.size > 60) told.clear(); if (metro) [659.3, 880, 740, 987.8].forEach((f, i) => { tone(room, t + i * .3, f, .05, 1.4); tone(out, t + i * .3, f, .018, 1.1); }); else [784, 622.3].forEach((f, i) => { tone(room, t + i * .62, f, .07, 1.8); tone(out, t + i * .62, f, .02, 1.5); }); } }
+        for (const w of sea) { const h = .5 + .5 * Math.sin(t * w.f * 6.283 + w.ph + .8 * Math.sin(t * .031 * 6.283)); to(w.g.gain, w.k * (.22 + .78 * h * h), .3); to(w.s.pan, clamp(Math.sin((p.side || 0) * Math.PI / 180 - yaw) * .65, -1, 1), .2); }
+        if (!under) { to(rain.gain, .11 * env.rain, .8); to(roof.gain, .2 * env.rain, .8); }
+        if (!under && !env.rain && (bird -= dt) < 0 && !night) { bird = 5 + Math.random() * 14; const s = pan(); s.pan.value = Math.random() * 1.6 - .8; s.connect(out); const f = 2600 + Math.random() * 1500; for (let i = 0, n = 2 + Math.random() * 4 | 0; i < n; i++) tone(s, t + i * (.11 + Math.random() * .08), f * (1 + .12 * Math.sin(i * 2)), .008 + Math.random() * .009, .1); }
+        if (!under && night && !env.rain && (cricket -= dt) < 0) { cricket = .55 + Math.random() * .5; const s = pan(); s.pan.value = Math.sin(t * .2) * .7; s.connect(out); for (let i = 0; i < 4; i++) tone(s, t + i * .045, p.sound === 'sea' ? 4300 : 3900, .0055, .05); }
+        const pace = Math.floor(me.step / .72); if (pace !== step) { step = pace; if (me.pace > .3) hit(out, t, 620, .05, .07); }
+        const order = list.map(c => ({ c, d: Math.hypot(clamp(me.s, c.a, c.b) - me.s, 3 + Math.abs(c.lat - me.lat)) })).sort((a, b) => a.d - b.d).slice(0, 2);
+        for (const v of voices) if (v.key && !order.some(o => o.c.key === v.key)) { v.key = null; for (const g of [v.g, v.hg, v.idle, v.rg, v.mg]) to(g.gain, 0, .3); if (v.go) { to(v.go.g.gain, 0, .5); v.go.x.stop(t + 3); v.go = null; } }
+        for (const { c, d } of order) {
+          let v = voices.find(x => x.key === c.key); if (!v) { v = voices.find(x => !x.key); if (!v) continue; v.key = c.key; v.n = null; v.off = 0; }
+          const speed = Math.min(c.v, 40), power = clamp(speed / 26) ** .95, far = (1 - .74 * me.up) / (1 + (d / 13) ** 1.45); // 站廳裡聽到的車聲悶悶的
+          const ds = clamp(me.s, c.a, c.b) - me.s, side = c.lat - me.lat, real = v.on ? .3 : 1;
+          to(v.s.pan, from(ds, side), .06);
+          to(v.g.gain, 1.1 * power * far * real); to(v.body.frequency, 130 + speed * 17 * (.35 + .65 * far)); to(v.hg.gain, .34 * power * far * far * real); to(v.hiss.frequency, 900 + speed * 45);
+          to(v.rg.gain, (metro ? 3.7 : 2.7) * power * far ** 1.05); to(v.real.frequency, 260 + 5200 * power * far ** 1.4);
+          // 馬達：起步與煞車時跟著車速升降，滑行時幾乎沒有
+          if (v.n === null) { v.v = c.v; v.a = 0; } else if (dt > 0) v.a += ((c.v - v.v) / dt - v.a) * Math.min(1, dt * 2.5);
+          const kmh = c.v * 3.6, sing = kmh < 9 ? 520 : kmh < 26 ? 190 + kmh * 24 : kmh < 48 ? 90 + kmh * 15 : kmh * 9.5; for (const [i, o] of v.o.entries()) to(o.frequency, sing * (i ? 2.004 : 1), .05); to(v.mf.frequency, 380 + sing * 1.15, .08); to(v.mg.gain, c.v > .15 && !env.fast ? (metro ? .017 : .012) * clamp(Math.abs(v.a) / .55) * clamp(kmh / 7) * far : 0, .16);
+          if (!env.fast && d < 45) { // 停妥時洩氣，起步放自錄的發車聲
+            if (v.v >= .12 && c.v < .12) { puff(v.s, t + .15, 3400, .11 * far, 1.1, .5); hit(v.s, t, 200, .22 * far, .22); }
+            if (v.v < .12 && c.v >= .12) { puff(v.s, t, 2900, .07 * far, .6, .5); if (files.depart) v.go = play(v.s, files.depart, 0, { cut: 2600 }); }
+          }
+          if (v.go) { to(v.go.g.gain, 2.4 * far, .2); if (c.v < .05) { to(v.go.g.gain, 0, .2); v.go.x.stop(t + 1); v.go = null; } }
+          if (files.horn && !env.fast && c.v > 14 && !told.has('h' + c.key)) { const off = Math.min(Math.abs(c.a - me.s), Math.abs(c.b - me.s)); if (off < 330 && off > 90 && v.off > off) { told.add('h' + c.key); play(v.s, files.horn, .34); } v.off = off; }
+          v.v = c.v;
+          to(v.idle.gain, d < 40 ? .16 * far * (1 - power) : 0, .5);
+          // 每節車廂前後各一組輪子，經過人面前的接縫
+          const L = c.len / Math.max(1, Math.round(c.len / 20)), n = Math.floor((me.s - c.a) / L * 2);
+          if (v.n != null && n !== v.n && c.v > 1.5 && me.s > c.a - 1 && me.s < c.b + 1) { const g = Math.min(.5, .16 + power * .5) * Math.min(1, 5 / (3 + Math.abs(side))), gap = clamp(2.2 / c.v, .05, .5); hit(v.s, t, 360, g, .1); hit(v.s, t + gap, 300, g * .8, .1); }
+          v.n = n;
+          const was = doors.get(c.key) || 0; if (d < 60 && !env.fast) { const k = Math.min(1, far * 1.5); if (c.open > .02 && was <= .02) { slide(v.s, t, k); if (metro) slide(v.s, t + .25, k * .7); tone(v.s, t, 988, .04 * k, .7); tone(v.s, t + .32, 784, .04 * k, .9); } if (c.open < .98 && was >= .98) { for (let i = 0; i < 5; i++) tone(v.s, t + i * .24, 1320, .024 * k, .13); slide(v.s, t + .1, k, true); if (metro) slide(v.s, t + .4, k * .7, true); } }
+          doors.set(c.key, c.open);
+        }
+        if (doors.size > 40) doors = new Map();
+      }
+    };
+  }
+
+  // ── 介面 ──
+  const icon = { hall: '<path d="M3 19.5h4.5L17 8h4M9.5 19.5l8-9.5"/><path d="M6 11V4.5M3.2 7.2L6 4.4l2.8 2.8"/>', deck: '<path d="M3 19.5h4.5L17 8h4M9.5 19.5l8-9.5"/><path d="M6 4v6.5M3.2 7.8L6 10.6l2.8-2.8"/>', up: '<path d="M12 4.2v0M9.5 21v-6l-1.5-2V8.8a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2V13l-1.5 2v6"/><circle cx="12" cy="3.6" r="1.7"/>', sit: '<circle cx="9" cy="4" r="1.7"/><path d="M8 8v6h6.5l1.5 6M8 10.5h5M5 9v8h6M5 17v4"/>', skip: '<path d="M5 6l7 6-7 6zM13 6l7 6-7 6z"/>', on: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>', off: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/>', back: '<path d="M9 4.5L3.5 7v13L9 17.5l6 2.5 5.5-2.5v-13L15 7zM9 4.5v13M15 7v13"/>',
+    third: '<circle cx="12" cy="7" r="2.6"/><path d="M7.5 19v-3.5a4.5 4.5 0 0 1 9 0V19M3.5 8V4.5H7M20.5 8V4.5H17"/>', first: '<path d="M2.5 12S6 6 12 6s9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.7"/>', shot: '<path d="M3.5 8h4l1.6-2.5h5.8L16.5 8h4v11h-17z"/><circle cx="12" cy="13" r="3.4"/>', who: '<circle cx="9" cy="8" r="2.6"/><path d="M4 19v-2.5a5 5 0 0 1 8.4-3.7M14 17.5h6.5M18 15l2.5 2.5L18 20"/>', exit: '<path d="M6 6l12 12M18 6L6 18"/>' };
+  const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">${icon[k]}</svg>`;
+  const css = document.createElement('style');
+  css.textContent = `
+  .sr-go{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;min-height:44px;margin:2px 0 10px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg-stage);color:var(--navy);font:inherit;font-weight:850;font-size:calc(13.5px * var(--uis,1));letter-spacing:.04em;cursor:pointer}
+  .sr-go:hover{border-color:var(--navy)}.sr-go:focus-visible{outline:3px solid var(--red);outline-offset:2px}.sr-go svg{width:20px;height:20px;flex:none}
+  .sr-line{display:flex;flex-wrap:wrap;align-items:center;gap:12px 10px;margin-top:6px}.board .stnMeta .sr-line .mapLink{margin:0 auto 0 0}
+  .sr-set{display:flex;flex-wrap:wrap;align-items:center;gap:24px 7px;color:var(--navy);font-weight:800;font-size:calc(12px * var(--uis,1))}
+  .sr-line .sr-go{position:relative;width:auto;min-height:30px;margin:-6px 0;padding:2px 11px;gap:5px;border-radius:99px;font-size:calc(12.5px * var(--uis,1))}.sr-line .sr-go::before{content:'';position:absolute;inset:-7px -2px -11px}.sr-line .sr-go svg{width:17px;height:17px}
+  #seatRide{position:fixed;inset:0;z-index:2147480000;background:#0d1b28;color:#14293b;opacity:0;transition:opacity .35s;font:600 15px/1.35 system-ui,"PingFang TC","Noto Sans TC",sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  #seatRide.in{opacity:1}
+  #seatRide iframe{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;transition:opacity 1.1s;pointer-events:none}
+  #seatRide.live iframe{opacity:1}
+  #seatRide .touch{position:absolute;inset:0;touch-action:none;cursor:grab;outline-offset:-4px}#seatRide .touch.drag{cursor:grabbing}
+  #seatRide .plate{position:absolute;left:calc(env(safe-area-inset-left,0px) + 14px);top:calc(env(safe-area-inset-top,0px) + 14px);padding:9px 14px 10px;border-radius:6px;background:#fffdf6;border-bottom:5px solid var(--c,#c8372d);box-shadow:0 3px 12px rgba(0,0,0,.22)}
+  #seatRide .plate b{display:block;font-size:21px;font-weight:900;letter-spacing:.14em;margin-right:-.14em}
+  #seatRide:lang(en) .plate b,#seatRide:lang(ko) .plate b{letter-spacing:.02em}
+  #seatRide .plate .clock{display:block;font-size:14px;font-variant-numeric:tabular-nums;color:#4a5c69}
+  #seatRide .plate .now{display:none;margin-top:6px;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid #c9d4db;background:transparent;color:#a92c23;font:inherit;font-size:14px;font-weight:800;cursor:pointer}
+  #seatRide.sim .plate .now{display:block}
+  #seatRide .foot{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:10px;width:max-content;max-width:calc(100vw - 20px);pointer-events:none}
+  #seatRide .foot>*{pointer-events:auto}
+  #seatRide .line{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap;justify-content:center;min-height:44px;box-sizing:border-box;padding:10px 18px;border:0;border-radius:22px;background:rgba(12,27,39,.72);color:#fff;font:inherit;cursor:pointer;text-align:center;transition:background .6s;font-variant-numeric:tabular-nums}
+  #seatRide .line i{font-style:normal;color:#c5d2da;font-size:13px}#seatRide .line b{font-size:17px;font-weight:800}
+  #seatRide.quiet .line{background:rgba(12,27,39,.42)}
+  #seatRide .tools{display:flex;gap:2px;padding:4px;border-radius:16px;background:#fffdf6;box-shadow:0 4px 16px rgba(0,0,0,.24)}
+  #seatRide .tools button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:74px;min-height:56px;padding:4px 6px;border:0;border-radius:12px;background:transparent;color:#14293b;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+  #seatRide .tools button:hover{background:#eef1ec}#seatRide .tools button[disabled]{opacity:.45;cursor:default}#seatRide .tools svg{width:22px;height:22px}#seatRide .tools [hidden]{display:none}
+  #seatRide .plate,#seatRide .tools,#seatRide .tip{transition:opacity .7s,visibility .7s}
+  #seatRide.quiet .plate,#seatRide.quiet .tools,#seatRide .tip:not(.on),#seatRide:not(.live) .foot,#seatRide:not(.live) .plate{opacity:0;visibility:hidden;pointer-events:none}
+  #seatRide .tip{padding:9px 16px;border-radius:12px;background:rgba(12,27,39,.72);color:#fff;font-size:14px;text-align:center;text-wrap:balance;max-width:min(420px,calc(100vw - 40px));pointer-events:none}
+  #seatRide .ring{position:absolute;width:34px;height:15px;margin:-7px 0 0 -17px;border:2.5px solid #fff;border-radius:50%;pointer-events:none;animation:srRing .75s ease-out forwards}
+  @keyframes srRing{from{transform:scale(.4);opacity:.95}to{transform:scale(1.7);opacity:0}}
+  #seatRide .wait{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);min-width:min(280px,80vw);padding:18px 24px;border-radius:14px;background:#fffdf6;text-align:center;transition:opacity .4s,visibility .4s}
+  #seatRide .wait b{display:block;font-size:21px;font-weight:900;letter-spacing:.12em}#seatRide .wait span{display:block;margin:4px 0 12px;font-size:14px;color:#4a5c69}
+  #seatRide .wait .bar{height:4px;border-radius:4px;background:#dfe6ea;overflow:hidden}#seatRide .wait .bar i{display:block;height:100%;width:30%;background:#c8372d;animation:srBar 1.2s ease-in-out infinite}
+  @keyframes srBar{0%{transform:translateX(-100%)}100%{transform:translateX(340%)}}
+  #seatRide .wait button{margin-top:14px;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid #c9d4db;background:transparent;color:inherit;font:inherit;font-size:14px;cursor:pointer}
+  #seatRide.live .wait{opacity:0;visibility:hidden}
+  #seatRide .touch{outline:none}#seatRide button:focus-visible,#seatRide.kbd .touch:focus{outline:3px solid #f3b83f}
+  #seatRide .side{position:absolute;right:calc(env(safe-area-inset-right,0px) + 14px);top:calc(env(safe-area-inset-top,0px) + 14px);display:flex;flex-direction:row-reverse;gap:2px;padding:4px;border-radius:16px;background:#fffdf6;box-shadow:0 4px 16px rgba(0,0,0,.24)}
+  #seatRide .side button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:58px;min-height:52px;padding:3px 5px;border:0;border-radius:12px;background:transparent;color:#14293b;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+  #seatRide .side button:hover{background:#eef1ec}#seatRide .side svg{width:21px;height:21px}#seatRide:not(.third) .side [data-do=who]{display:none}
+  #seatRide .side{transition:opacity .7s,visibility .7s}#seatRide.quiet .side,#seatRide:not(.live) .side{opacity:0;visibility:hidden;pointer-events:none}
+  /* 拍照 */
+  #seatRide.photo :is(.plate,.foot,.side),#seatRide:not(.photo) .cam,#seatRide:not(.third) .cam .me{display:none}
+  #seatRide .cam{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:12px;width:max-content;max-width:calc(100vw - 16px);pointer-events:none}#seatRide .cam button{pointer-events:auto}
+  #seatRide .opts{display:flex;gap:6px}#seatRide .opts button{min-width:48px;min-height:44px;padding:0 13px;border:0;border-radius:22px;background:rgba(12,27,39,.72);color:#fff;font:inherit;font-size:14px;font-weight:700;white-space:nowrap;cursor:pointer;font-variant-numeric:tabular-nums}#seatRide .opts button[aria-pressed=true]{background:#fffdf6;color:#14293b}
+  #seatRide .row{display:grid;grid-template-columns:84px 76px 84px;align-items:center;justify-items:center;gap:18px}
+  #seatRide .row button:not(.snap){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:84px;min-height:56px;padding:4px;border:0;border-radius:14px;background:rgba(12,27,39,.72);color:#fff;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}#seatRide .row svg{width:22px;height:22px}
+  #seatRide .snap{width:76px;height:76px;padding:5px;border:4px solid #fff;border-radius:50%;background:rgba(12,27,39,.3);box-shadow:0 2px 12px rgba(0,0,0,.35);cursor:pointer}#seatRide .snap i{display:block;width:100%;height:100%;border-radius:50%;background:#fff;transition:transform .1s}#seatRide .snap:active i,#seatRide .snap[disabled] i{transform:scale(.86)}
+  #seatRide .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}#seatRide .flash.on{animation:srFlash .38s ease-out}@keyframes srFlash{from{opacity:.85}to{opacity:0}}
+  #seatRide .print{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px calc(env(safe-area-inset-bottom,0px) + 12px);background:rgba(8,18,27,.78)}#seatRide .print.on{display:flex}
+  #seatRide .sheet{display:flex;flex-direction:column;align-items:center;gap:10px;max-width:100%;padding:10px;border-radius:12px;background:#fffdf6;box-shadow:0 12px 40px rgba(0,0,0,.4);animation:srPrint .32s ease-out}@keyframes srPrint{from{transform:translateY(16px);opacity:0}}
+  #seatRide .sheet canvas{display:block;max-width:min(100%,1100px);max-height:calc(100dvh - 150px);border-radius:5px}
+  #seatRide .acts{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:100%}#seatRide .acts button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 18px;border:1px solid #c9d4db;border-radius:23px;background:transparent;color:#14293b;font:inherit;font-size:14.5px;font-weight:800;cursor:pointer}#seatRide .acts .main{border-color:#c8372d;background:#c8372d;color:#fff}
+  #seatRide .acts [role=switch]{border-color:transparent;padding:0 8px}#seatRide .acts [role=switch] i{position:relative;width:38px;height:22px;border-radius:11px;background:#b9c5cc;transition:background .2s}#seatRide .acts [role=switch] i::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s}#seatRide .acts [aria-checked=true] i{background:#1b4a86}#seatRide .acts [aria-checked=true] i::after{transform:translateX(16px)}
+  @media(max-width:480px){#seatRide .side{flex-direction:column}#seatRide .opts button{padding:0 11px;font-size:13.5px}}
+  @media(max-width:420px){#seatRide .tools button{min-width:0;width:calc((100vw - 38px)/var(--n,4))}#seatRide.hall .tools{--n:5}#seatRide.hall .tools button{padding:4px 2px;font-size:12px}#seatRide .line{padding:9px 14px}}
+  @media(max-width:374px){#seatRide.hall .tools button{font-size:11px;letter-spacing:-.4px}}
+  @media(max-height:430px){#seatRide .foot,#seatRide .cam{bottom:calc(env(safe-area-inset-bottom,0px) + 8px);gap:6px}#seatRide .tools button{flex-direction:row;min-height:44px}#seatRide .snap{width:62px;height:62px}#seatRide .sheet{flex-direction:row}#seatRide .sheet canvas{max-width:calc(100vw - 230px);max-height:calc(100dvh - 50px)}#seatRide .acts{flex-direction:column;width:auto}}
+  @media(prefers-reduced-motion:reduce){#seatRide,#seatRide iframe,#seatRide *{transition-duration:.01s!important}#seatRide .bar i{animation-duration:4s!important}}`;
+  document.head.append(css);
+
+  const tick0 = window.tick;
+  window.tick = function (now) { if (cur?.live) return; return tick0(now); }; // 人在月台上時地圖停畫
+
+  function open(id) {
+    const p = PLACES[id]; if (cur || !p || !state.ready || document.querySelector('#en1Ride.on')) return false;
+    const el = document.createElement('div'), title = station(p.name, p.sys);
+    el.id = 'seatRide'; el.lang = document.documentElement.lang; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', T('seat', { s: title }));
+    el.innerHTML = `<iframe title="${T('seat', { s: title })}" tabindex="-1" aria-hidden="true" allow="autoplay"></iframe><div class="touch" tabindex="0" role="application" aria-label="${T('view')}"></div>
+      <div class="plate"><b></b><span class="clock"></span><button type="button" class="now">${T('now')}</button></div>
+      <div class="foot"><div class="tip" role="status">${T('tip')}</div><div class="tools"><button type="button" data-do="pose"></button><button type="button" data-do="hall" hidden></button><button type="button" data-do="view"></button><button type="button" data-do="photo">${svg('shot')}<span>${T('shot')}</span></button><button type="button" data-do="skip">${svg('skip')}<span>${T('skip')}</span></button></div><button type="button" class="line"></button></div>
+      <div class="side"><button type="button" data-do="back">${svg('back')}<span>${T('back')}</span></button><button type="button" data-do="sound"></button><button type="button" data-do="who">${svg('who')}<span>${T('who')}</span></button></div>
+      <div class="cam"><div class="tip" role="status">${T('aim')}</div><div class="opts"><button type="button" data-do="lens"></button><button type="button" data-do="gesture" class="me"></button><button type="button" data-do="face" class="me">${T('face')}</button><button type="button" data-do="who" class="me">${T('who')}</button></div>
+        <div class="row"><button type="button" data-do="exit">${svg('exit')}<span>${T('exit')}</span></button><button type="button" data-do="snap" class="snap" aria-label="${T('snap')}"><i></i></button><button type="button" data-do="view"></button></div></div>
+      <div class="flash"></div>
+      <div class="print" role="dialog" aria-label="${T('photo', { s: title })}"><div class="sheet"><canvas role="img" aria-label="${T('photo', { s: title })}"></canvas><div class="acts"><button type="button" data-do="plate" role="switch"><i></i><span>${T('plate')}</span></button><button type="button" data-do="again">${T('again')}</button><button type="button" data-do="save" class="main"></button></div></div></div>
+      <div class="wait"><b></b><span>${T('load')}</span><div class="bar"><i></i></div><button type="button" data-do="back">${T('back')}</button></div>`;
+    const $ = s => el.querySelector(s), frame = $('iframe'), touch = $('.touch'), ln = p.line && lineOf(p);
+    $('.plate b').textContent = $('.wait b').textContent = title; if (ln) el.style.setProperty('--c', ln.color); else el.style.setProperty('--c', '#1b4a86');
+    const rec = cur = { id, p, el, live: false, ahead: 0, shift: 0, jump: null, courses: new Map(), tracks: new Map(), next: [], sim0: state.simSec, real0: performance.now(), focus: document.activeElement, seen: performance.now() };
+    // 地圖的時刻照走。地圖停畫期間，待避與誤點也要逐秒推進，回去時才接得上
+    rec.sim = () => rec.sim0 + (performance.now() - rec.real0) / 1000;
+    const advance = () => {
+      let sec = day(rec.sim());
+      if (state.mode === 'sched' && state.trains && typeof _blockSim !== 'undefined' && _blockSim != null) {
+        let dt = near(sec - _blockSim);
+        if (dt > 8) { if (state.clockAtNow) { alignLiveClock(sec); return; } rec.sim0 -= dt; sec = _blockSim; dt = 0; }
+        while (dt > 1) { state.simSec = day(_blockSim + 1); updateBlockHolds(); dt -= 1; }
+        state.simSec = sec; updateBlockHolds();
+      } else state.simSec = sec;
+    };
+    const world = () => { try { return frame.contentWindow; } catch { return null; } };
+    const spot = p.sys === 'tra_sched' ? stnInfo(p.name) : p.row ? state.trackLines.filter(l => l.sys === p.sys).flatMap(l => l.stations).find(s => s.name.replace(/臺/g, '台') === p.name) : ln?.stations.find(s => s.name === p.name), pos = { lon: spot.lon, lat: spot.lat };
+    const feed = p.sys === 'tra_sched' ? window.RideFeed?.open(null, pos) : null;
+    const list = () => (feed ? rail : p.row ? coach : metro)(p, rec.ahead);
+    rec.look = () => rec.next[0];
+
+    // ── 送進車窗 ──
+    let sentAt = 0, envAt = 0, wasRate = 1;
+    const at = () => rec.sim() + rec.ahead;
+    function send(now, rate) {
+      const w = world(); if (!w?.RideSeat || !rec.live) return;
+      const got = list(), base = at(); rec.next = got.next;
+      const next = got.next.map(n => ({ ...n, arr: base + (n.seen ?? n.in), dep: base + n.dep }));
+      if (feed) { feed.ahead = rec.ahead; const packet = feed.packet(rate, 3), d = packet.at - base; for (const n of next) { n.arr += d; n.dep += d; } w.RideSeat.push({ ...packet, next }); }
+      else w.RideSeat.push({ v: 1, at: base, rate, cars: [], runs: {}, next });
+      sentAt = now; paint();
+    }
+    function env(now, jump, rate = 1) {
+      const w = world(), wx = window.RideBridge?.weather?.(pos); envAt = now;
+      const s = at(), d = new Date(Date.parse(window.RideBridge?.date?.() || new Date().toISOString().slice(0, 10)) + (s >= 86400 ? 864e5 : 0));
+      const o = { rate, clock: { date: d.toISOString().slice(0, 10), sec: day(s), jump }, pos }; if (wx) o.weather = wx;
+      w?.RideEnv?.set(o);
+    }
+
+    // ── 畫面上的字 ──
+    const say = n => {
+      if (!n) return '';
+      const x = n.stop ? T(n.in > 25 ? 'arr' : 'soon') : T('pass');
+      if (n.in <= 0) return n.stop ? T(n.dep > 6 ? 'here' : 'left') : T('passing');
+      return n.in < 45 ? T(n.stop ? 'soon' : 'passing') : T('min', { n: Math.max(1, Math.round(n.in / 60)), x: n.stop ? T(feed || p.row ? 'stop' : 'arr') : x });
+    };
+    let shown = '', pose = null, quiet = 0;
+    // 看得到的那一側優先：面海坐著時，先等海側的車。沿月台方向看時兩側都算
+    let floor9; const back = n => { const R = world()?.RideSeat, y = R?.me?.yaw; if (y == null || R.me.lv) return false; const c = Math.cos((y + (R.me.turn || 0)) * Math.PI / 180); return Math.abs(c) > .5 && c > 0 !== !!(R.trains?.over?.(n) ?? n.own); };
+    const ahead = from => rec.next.find(x => x.in > from && !back(x) && x.in < 5400) || rec.next.find(x => x.in > from);
+    function paint() {
+      const s = day(at()), clock = fmtHM(Math.floor(s / 60) * 60), n = rec.next.find(x => x.in > -4 && x.in < 40) || rec.next.find(x => x.in <= 0 && x.dep > 0 && !back(x)) || ahead(0), sim = Math.abs(rec.ahead) > 1;
+      el.classList.toggle('sim', sim && !rec.jump);
+      const text = clock + (sim ? '　' + T('sim') : ''); if ($('.clock').textContent !== text) $('.clock').textContent = text;
+      const e = x => String(x).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+      const html = n ? `${n.in < 40 && back(n) ? `<i>${T('behind')}</i>` : n.in > 0 ? `<i>${T('next')}</i>` : ''}<b>${fmtHM(Math.floor(day(at() + Math.max(n.in, n.stop ? n.in : 0)) / 60) * 60)}</b><span>${n.kind ? e(n.kind) + ' ' + e(n.no) + '　' : ''}${e(n.loop ? t(n.to) : T('to', { s: station(n.to, p.sys) }))}</span><span>${say(n)}</span>` : `<span>${T('none')}</span>`;
+      if (html !== shown) $('.line').innerHTML = shown = html;
+      const w = world(), up = !w?.RideSeat?.seated; if (up !== pose) { pose = up; $('[data-do=pose]').innerHTML = svg(up ? 'sit' : 'up') + `<span>${T(up ? 'sit' : 'up')}</span>`; }
+      const low = w?.RideSeat?.hall ? !w.RideSeat.me.lv : null; if (low !== floor9) { floor9 = low; const b = $('[data-do=hall]'); b.hidden = low === null; el.classList.toggle('hall', low !== null); b.innerHTML = low === null ? '' : svg(low ? 'hall' : 'deck') + `<span>${T(low ? 'hall' : 'deck')}</span>`; }
+      $('[data-do=skip]').disabled = !!rec.jump || !ahead(45);
+    }
+    const voice = () => { $('[data-do=sound]').innerHTML = svg(muted ? 'off' : 'on') + `<span>${T(muted ? 'off' : 'on')}</span>`; $('[data-do=sound]').setAttribute('aria-pressed', String(!muted)); };
+    const show = (ms = 5200) => { quiet = performance.now() + ms; el.classList.remove('quiet'); };
+
+    // ── 快轉：時間在幾秒內流過去，停在下一班快到的時候 ──
+    function skip() {
+      const n = ahead(45); if (!n || rec.jump) return;
+      const go = n.in - (n.stop ? 24 : 20); rec.jump = { t: performance.now(), from: rec.ahead, go, ms: clamp(2600 + go * 5, 3000, 7000) };
+      feed?.look(); show(rec.jump.ms + 3000);
+    }
+    function real() { if (!rec.ahead) return; rec.ahead = 0; rec.jump = null; feed?.look(); env(performance.now(), true); send(performance.now(), 1); show(); }
+
+    // ── 視角與拍照 ──
+    const seat = () => world()?.RideSeat, cam = { on: false, lens: 1, plate: true, busy: false, shot: null, file: null };
+    try { cam.plate = localStorage.getItem('railisland:platform-photo-plate') !== '0'; } catch {}
+    const keep = (k, v) => { try { localStorage.setItem('railisland:' + k, v); } catch {} };
+    function modes() {
+      const s = seat(), third = !!s?.view.third, me = s?.me; el.classList.toggle('third', third); el.classList.toggle('photo', cam.on);
+      for (const b of el.querySelectorAll('[data-do=view]')) b.innerHTML = svg(third ? 'first' : 'third') + `<span>${T(third ? 'first' : 'third')}</span>`;
+      $('[data-do=gesture]').textContent = T(me?.pose || 'nat'); $('[data-do=face]').setAttribute('aria-pressed', String(!!me?.face)); lens();
+    }
+    const lens = () => { const z = seat()?.view.lens || 1, t = (z < 9.95 && Math.abs(z - Math.round(z)) > .05 ? z.toFixed(1) : Math.round(z)) + '×'; if ($('[data-do=lens]').textContent !== t) $('[data-do=lens]').textContent = t; };
+    const hint = (box, key) => { const t = box.querySelector('.tip'); t.textContent = T(key); t.classList.add('on'); clearTimeout(t.gone); t.gone = setTimeout(() => t.classList.remove('on'), 5200); };
+    function view() { const s = seat(); if (!s) return; s.third(); modes(); if (s.view.third && !cam.on) hint($('.foot'), 'orbit'); }
+    function photo(on = !cam.on) {
+      const s = seat(); if (!s || !rec.live || on && rec.jump) return; cam.on = on; s.photo(on); print(null); modes();
+      if (on) hint($('.cam'), 'aim'); else show(); (on ? $('.snap') : touch).focus({ preventScroll: true });
+    }
+    function print(shot) { cam.shot = shot; cam.file = null; $('.print').classList.toggle('on', !!shot); if (shot) { compose(); $('.acts .main').focus({ preventScroll: true }); } }
+    async function snap() {
+      const s = seat(); if (!s || cam.busy || cam.shot) return; cam.busy = true; $('.snap').disabled = true; let shot = null;
+      const s0 = day(at()), date = new Date(Date.parse(window.RideBridge?.date?.() || new Date().toISOString().slice(0, 10)) + (at() >= 86400 ? 864e5 : 0)).toISOString().slice(0, 10).replace(/-/g, '.');
+      try {
+        await s.shoot(c => { const k = document.createElement('canvas'); k.width = c.width; k.height = c.height; k.getContext('2d').drawImage(c, 0, 0); shot = { pic: k, when: `${date}　${fmtHM(Math.floor(s0 / 60) * 60)}`, name: `railisland-${id}-${date.replace(/\./g, '')}-${fmtHM(Math.floor(s0 / 60) * 60).replace(':', '')}.jpg` }; });
+        if (cur !== rec) return;
+        if (!muted) rec.sound?.click?.(); const f = $('.flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
+        setTimeout(() => { if (cur === rec && cam.on) print(shot); }, 260);
+      } catch (e) { console.warn('[月台] 拍照', e); hint($('.cam'), 'bad'); }
+      finally { cam.busy = false; $('.snap').disabled = false; }
+    }
+    // 照片：左下角可以放站名牌，右下角固定留小小的出處
+    function compose() {
+      const { pic, when } = cam.shot, c = $('.sheet canvas'), g = c.getContext('2d'), w = c.width = pic.width, h = c.height = pic.height, u = Math.min(w, h) / 100, face = 'system-ui,"PingFang TC","Noto Sans TC",sans-serif';
+      g.drawImage(pic, 0, 0); g.textBaseline = 'alphabetic';
+      if (cam.plate) {
+        g.font = `900 ${5.6 * u}px ${face}`; const a = g.measureText(title).width; g.font = `600 ${2.7 * u}px ${face}`; const b = g.measureText(when).width, W = Math.max(a, b) + 6.4 * u, H = 14 * u, x = 4 * u, y = h - 4 * u - H;
+        g.save(); g.shadowColor = 'rgba(0,0,0,.28)'; g.shadowBlur = 2 * u; g.shadowOffsetY = .5 * u; g.fillStyle = '#fffdf6'; g.fillRect(x, y, W, H); g.restore();
+        g.fillStyle = el.style.getPropertyValue('--c'); g.fillRect(x, y + H - 1.3 * u, W, 1.3 * u);
+        g.textAlign = 'center'; g.fillStyle = '#14293b'; g.font = `900 ${5.6 * u}px ${face}`; g.fillText(title, x + W / 2, y + 6.7 * u); g.fillStyle = '#4a5c69'; g.font = `600 ${2.7 * u}px ${face}`; g.fillText(when, x + W / 2, y + 10.7 * u);
+      }
+      g.save(); g.textAlign = 'right'; g.font = `600 ${1.9 * u}px ${face}`; g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = .9 * u; g.fillStyle = 'rgba(255,255,255,.92)'; g.fillText('railisland.tw　© OpenStreetMap', w - 2.6 * u, h - 2.6 * u); g.restore();
+      $('[data-do=plate]').setAttribute('aria-checked', String(cam.plate));
+      const shot = cam.shot; cam.file = new Promise((ok, no) => c.toBlob(b => b ? ok(new File([b], shot.name, { type: 'image/jpeg' })) : no(Error('照片存檔')), 'image/jpeg', .93)); cam.file.then(x => { const can = matchMedia('(pointer:coarse)').matches && !!navigator.canShare?.({ files: [x] }); if (cam.shot === shot) { $('[data-do=save]').textContent = T(can ? 'share' : 'save'); cam.can = can; } }, () => {});
+    }
+    async function save() {
+      let file; try { file = await cam.file; } catch { print(null); hint($('.cam'), 'bad'); return; } if (!file) return;
+      if (cam.can) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+      const a = document.createElement('a'), u = URL.createObjectURL(file); a.href = u; a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 2e4);
+    }
+    const next = (list, x) => list[(list.indexOf(x) + 1) % list.length];
+
+    // ── 每格 ──
+    let last = performance.now(), stepAt = 0;
+    function loop() {
+      if (cur !== rec) return;
+      requestAnimationFrame(loop);
+      const now = performance.now(), dt = Math.min(.1, (now - last) / 1000); last = now;
+      if (!rec.live) return;
+      let rate = 1;
+      if (rec.jump) {
+        const j = rec.jump, k = clamp((now - j.t) / j.ms), f = x => x * x * x * (x * (x * 6 - 15) + 10);
+        rec.ahead = j.from + j.go * f(k); rate = 1 + j.go * 30 * k * k * (1 - k) ** 2 / (j.ms / 1000);
+        if (k >= 1) rec.jump = null;
+        env(now, false, rate); send(now, rate);
+      }
+      if (now - stepAt > 200) { stepAt = now; advance(); }
+      feed?.work(rec.jump ? 6 : 2);
+      if (now - sentAt > 250) send(now, 1);
+      if (now - envAt > 5000 || wasRate !== 1 && rate === 1) env(now, false);
+      wasRate = rate;
+      const w = world(), me = w?.RideSeat?.me, sky = w?.RideEnv?.look;
+      if (keys.size) { const x = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0); if (x) w.RideSeat.look(-x * dt * innerHeight * 1.15, 0); }
+      if (me && w.RideSeat.trains) { const e = w.RideSeat.end; rec.sound?.frame(dt, { s: me.s, yaw: me.yaw, turn: me.turn, step: me.step, pace: me.pace, way: e.side, lat: e.side * (e.d + me.j), j: me.j, out: e.side, lv: me.lv, up: w.RideSeat.hall ? me.y / w.RideSeat.hall.floor : 0 }, w.RideSeat.trains.list, { rain: clamp(w.RideEnv?.state?.wx?.rain ?? w.RideEnv?.look?.rain ?? 0), night: (sky?.tod ?? 12) < 5.6 || (sky?.tod ?? 12) > 18.2, fast: rate > 1.5, next: rec.next, folk: w.RideSeat.folk?.list }); }
+      if (cam.on) lens(); else if (!el.classList.contains('quiet') && now > quiet && !el.querySelector(':is(.tools,.plate,.side) :focus-visible')) { el.classList.add('quiet'); $('.tip').classList.remove('on'); }
+    }
+
+    // ── 手與鍵盤 ──
+    const keys = new Set(), hands = new Map(); let down = null, pinch = 0;
+    const spread = () => { const [a, b] = hands.values(); return Math.hypot(a.x - b.x, a.y - b.y); };
+    const hold = () => { const h = seat()?.hold; if (!h) return; h.fwd = (keys.has('ArrowUp') || keys.has('KeyW') ? 1 : 0) - (keys.has('ArrowDown') || keys.has('KeyS') ? 1 : 0); h.side = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0); };
+    const act = { pose() { const s = world()?.RideSeat; if (s) s.seated ? s.stand() : s.sit(); }, hall() { const s = seat(); s?.level(s.me.lv ? 0 : 1); show(); }, skip, back: close, sound() { muted = !muted; try { localStorage.setItem('railisland:platform-muted', muted ? '1' : '0'); } catch {} rec.sound?.set(!muted); voice(); },
+      view, photo: () => photo(true), exit: () => photo(false), snap, again: () => { print(null); $('.snap').focus({ preventScroll: true }); }, save,
+      plate() { cam.plate = !cam.plate; keep('platform-photo-plate', cam.plate ? '1' : '0'); compose(); },
+      who() { const s = seat(); if (s) { who = s.me.who = next(CAST, s.me.who); keep('platform-who', who); } },
+      gesture() { const s = seat(); if (s) { s.me.pose = next(POSES, s.me.pose); modes(); } }, face() { const s = seat(); if (s) { s.face(); modes(); } },
+      lens() { const s = seat(); if (s) { const z = s.view.lens; s.view.lens = z < 1.95 ? 2 : z < 2.95 ? 3 : 1; lens(); } } };
+    touch.addEventListener('pointerdown', e => { if (e.button) return; hands.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (hands.size === 2) { pinch = spread(); if (down) { down.far = down.two = true; try { touch.setPointerCapture(e.pointerId); } catch {} } } if (down) return; down = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), far: false }; try { touch.setPointerCapture(e.pointerId); } catch {} seat()?.fling(false); rec.sound?.wake(); });
+    touch.addEventListener('pointermove', e => {
+      const f = hands.get(e.pointerId); if (f) { f.x = e.clientX; f.y = e.clientY; }
+      if (hands.size === 2) { const d = spread(); if (pinch > 20 && d > 20) seat()?.zoom(d / pinch); pinch = d; if (e.pointerId === down?.id) { down.x = e.clientX; down.y = e.clientY; } return; } // 兩指：遠近
+      if (!down) { if (e.pointerType === 'mouse' && !cam.on) show(2600); return; }
+      if (e.pointerId !== down.id) return;
+      if (!down.far && Math.hypot(e.clientX - down.sx, e.clientY - down.sy) > 7) { down.far = true; touch.classList.add('drag'); $('.tip').classList.remove('on'); }
+      if (down.far) seat()?.look(e.clientX - down.x, e.clientY - down.y);
+      down.x = e.clientX; down.y = e.clientY;
+    });
+    const lift = e => {
+      hands.delete(e.pointerId); if (!down || e.pointerId !== down.id) return; const d = down; down = null; touch.classList.remove('drag'); if (d.far && !d.two) seat()?.fling(e.type === 'pointerup');
+      if (d.far || e.type !== 'pointerup' || performance.now() - d.t > 700) return;
+      const hit = seat()?.tap(d.x, d.y);
+      if (hit) { const r = document.createElement('div'); r.className = 'ring'; r.style.left = d.x + 'px'; r.style.top = d.y + 'px'; el.append(r); setTimeout(() => r.remove(), 800); $('.tip').classList.remove('on'); if (!cam.on) show(3200); }
+      else if (cam.on) return;
+      else if (el.classList.contains('quiet')) show(); else { quiet = 0; }
+    };
+    touch.addEventListener('pointerup', lift); touch.addEventListener('pointercancel', lift);
+    touch.addEventListener('wheel', e => { e.preventDefault(); if (!e.ctrlKey || seat()?.view.third || cam.on) seat()?.zoom(Math.exp(-clamp(e.deltaY, -120, 120) * (e.ctrlKey ? .01 : .0018))); }, { passive: false });
+    touch.addEventListener('contextmenu', e => e.preventDefault());
+    el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.do) { if (!cam.on) show(); act[b.dataset.do](); } else if (b.classList.contains('now')) real(); else if (b.classList.contains('line')) el.classList.contains('quiet') ? show(8000) : (quiet = 0); });
+    el.addEventListener('focusin', e => { if (e.target.closest('.tools,.plate,.side')) show(); });
+    const key = e => {
+      if (e.type === 'keyup') { keys.delete(e.code); hold(); return; }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (cam.shot) act.again(); else if (cam.on) photo(false); else close(); return; }
+      if (e.key === 'Tab') { // 焦點留在這一層
+        const all = [...(cam.shot ? $('.print') : el).querySelectorAll('.touch,button')].filter(b => b.offsetParent && getComputedStyle(b).display !== 'none'); show(); const i = all.indexOf(document.activeElement), n = all[(i + (e.shiftKey ? -1 : 1) + all.length) % all.length]; e.preventDefault(); el.classList.add('kbd'); n?.focus(); return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const b = (e.code === 'Space' || e.code === 'Enter') && e.target.closest?.('#seatRide button');
+      if (b) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) b.click(); return; } // 地圖頁也有空白鍵的快捷鍵，所以自己觸發
+      if (cam.shot) return;
+      if (e.code === 'KeyV' && !e.repeat) { e.preventDefault(); view(); return; }
+      if (e.code === 'KeyP' && !e.repeat) { e.preventDefault(); photo(); return; }
+      if (cam.on && (e.code === 'Space' || e.code === 'Enter') && !e.target.closest?.('button')) { e.preventDefault(); if (!e.repeat) snap(); return; }
+      if (e.code === 'Space' && !e.target.closest?.('button')) { e.preventDefault(); if (!e.repeat) act.pose(); return; }
+      if (/^(Arrow|Key[WASD])/.test(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); keys.add(e.code); hold(); rec.sound?.wake(); }
+    };
+    addEventListener('keydown', key, true); addEventListener('keyup', key, true);
+    const blur = () => { keys.clear(); hold(); }; addEventListener('blur', blur);
+    const vis = () => { if (document.hidden) rec.sound?.ac?.suspend().catch(() => {}); else { rec.sound?.wake(); last = performance.now(); } }; document.addEventListener('visibilitychange', vis);
+    rec.off = () => { removeEventListener('keydown', key, true); removeEventListener('keyup', key, true); removeEventListener('blur', blur); document.removeEventListener('visibilitychange', vis); };
+
+    // ── 進場 ──
+    rec.sound = sound(p); rec.sound.wake(); voice();
+    document.body.append(el); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));
+    touch.focus({ preventScroll: true });
+    const wx = window.RideBridge?.weather?.(pos), s = day(at()), hms = [s / 3600, s / 60 % 60, s % 60].map(x => String(Math.floor(x)).padStart(2, '0')).join(':');
+    const q = new URLSearchParams({ seat: p.auto ? 'any' : id, tw1at: `${window.RideBridge?.date?.() || new Date().toISOString().slice(0, 10)}T${hms}`, tw1lat: pos.lat.toFixed(4), tw1lon: pos.lon.toFixed(4) });
+    if (wx) q.set('tw1wx', `rain:${wx.rain},fog:${wx.fog},cloud:${wx.cloud}`);
+    frame.src = p.url + '&' + q;
+    const lost = () => { if (cur !== rec) return; $('.wait span').textContent = T('fail'); $('.wait .bar').hidden = true; rec.failed = true; };
+    (async () => {
+      const t0 = performance.now(); let w;
+      feed?.look();
+      while (!(w = world())?.RideSeat) { if (cur !== rec) return; if (performance.now() - t0 > 6e4 || w?.rideFailed) return lost(); await new Promise(r => setTimeout(r, 80)); }
+      // 等場景的時候先把附近的班次備好
+      const busy = setInterval(() => feed?.work(8), 40);
+      try { if (w.RideSeat.me) w.RideSeat.me.who = who; await w.RideSeat.ready; } catch { clearInterval(busy); return lost(); }
+      clearInterval(busy); if (cur !== rec) return;
+      if (!feed) w.RideSeat.trains.source = () => cur === rec ? list().cars : [];
+      w.RideSeat.me.who = who; modes();
+      rec.live = true; env(performance.now(), true); send(performance.now(), 1);
+      for (let i = 0; i < 6; i++) await new Promise(r => requestAnimationFrame(r));
+      if (cur !== rec) return;
+      el.classList.add('live'); $('.tip').classList.add('on'); show(7000); rec.sound.place?.(w.RideSeat.end.spec?.kind); rec.sound.set(!muted);
+    })();
+    requestAnimationFrame(loop);
+    return true;
+  }
+
+  function close() {
+    const rec = cur; if (!rec) return;
+    rec.off(); rec.sound?.stop(); const live = rec.live;
+    if (live) state.simSec = day(rec.sim());
+    cur = null; rec.live = false;
+    if (live) { syncTimeUI(); state.t0 = 0; try { armTick(); } catch {} }
+    rec.el.classList.remove('in');
+    setTimeout(() => { const f = rec.el.querySelector('iframe'); f.src = 'about:blank'; rec.el.remove(); }, 380);
+    if (rec.focus?.isConnected) rec.focus.focus({ preventScroll: true });
+  }
+
+  // ── 入口：車站看板 ──
+  const placesOf = st => Object.keys(PLACES).filter(id => { const p = PLACES[id]; const plain = n => String(n || '').replace(/臺/g, '台'); if (plain(p.name) !== plain(st?.name) || /_sched$/.test(p.sys) && p.sys !== st.sys || !/_sched$/.test(p.sys) && /_sched$/.test(st.sys || '')) return false;
+    return /_sched$/.test(p.sys) || metroStationSystemId(st, [...(state.lines || []), ...(state.decoLines || [])]) === p.sys && lineOf(p); }); // 紅樹林在淡海輕軌也有同名站
+  // 由 renderBoard 在還原捲動與鍵盤焦點之前呼叫：看板每次重畫都整張換掉，事後才插按鈕焦點會掉
+  function decorate(el) {
+    const ids = placesOf(state.boardStation);
+    if (ids.length && el && !el.hidden && !el.querySelector('.sr-go') && !el.querySelector('.fare-page')) {
+      const after = el.querySelector('.stnMeta') || el.querySelector('h3'), many = ids.length > 1;
+      const make = (id, short) => { const b = document.createElement('button'), ln = many && lineOf(PLACES[id]), full = T('go') + (ln ? '　' + metroLineFullLabel(ln) : ''); b.type = 'button'; b.className = 'sr-go'; b.innerHTML = short ? '' : svg('sit'); b.append(Object.assign(document.createElement('span'), { textContent: short ? routeName(ln.name || ln.abbr, ln._sys) : full })); if (short) b.setAttribute('aria-label', full); b.onclick = () => open(id); return b; };
+      const link = document.body.classList.contains('mobile-shell') && after?.querySelector('.mapLink');
+      if (link) {
+        // 手機的看板只有半個畫面高：按鈕放在地圖連結同一行，接下來的班次才不會被擠到下面。轉乘站只寫一次「到月台坐坐」，後面每條線一顆
+        const line = document.createElement('div'), set = document.createElement('div'); line.className = 'sr-line'; set.className = 'sr-set';
+        link.replaceWith(line); if (many) set.append(T('go'));
+        set.append(...ids.map(id => make(id, many))); line.append(link, set);
+      } else after?.after(...ids.map(id => make(id))); // 轉乘站每條線一顆，按鈕上寫路線名
+    }
+  }
+  window.RidePlatform = { open, close, decorate, places: PLACES, get current() { return cur; } };
+  // 網址帶 platform=dali 可以直接走上月台
+  const want = new URLSearchParams(typeof LANDSCAPE_Q !== 'undefined' ? LANDSCAPE_Q : location.search).get('platform');
+  if (Object.hasOwn(PLACES, want || '')) { const t0 = performance.now(), iv = setInterval(() => { if (performance.now() - t0 > 6e4) return clearInterval(iv); if (state.ready && (PLACES[want].line ? lineOf(PLACES[want]) : state.trains?.some(tr => tr.sys === PLACES[want].sys) && (PLACES[want].row || window.railIslandPhysical?.record)) && open(want)) clearInterval(iv); }, 300); }
+})();

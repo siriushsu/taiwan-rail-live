@@ -1,6 +1,7 @@
 // 近看用的車身質感：把鄰車共用的車身材質換上場景同一組日光、會映出沿線的烤漆、有縱深的車窗，以及雨水。
 // 只改本車自己的那一份材質，鄰車照舊。找不到要換的段落就丟例外，由外層停用。
-const HEAD = `
+// 沿線的倒影、雨水：各款車共用
+export const NATURE = `
 uniform vec3 sunDir90,sunCol90,hemiSky90,hemiLand90,haze90;uniform float mist90,wet90,rain90,clock90,run90,fine90,open90[16];uniform vec4 bays90[16];uniform vec2 doors90[16];uniform sampler2D seats90;
 varying vec3 look90;
 float h90(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
@@ -49,7 +50,8 @@ vec3 rings90(vec2 p){
  return w*near*rain90;
 }
 float box90(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
-// 遠處車廂的裡面：從車窗看進去，依視線算出碰到的座椅、乘客、對側車窗或天花板。座位表跟近處的立體車廂同一份
+`;
+const HEAD = NATURE + `// 遠處車廂的裡面：從車窗看進去，依視線算出碰到的座椅、乘客、對側車窗或天花板。座位表跟近處的立體車廂同一份
 vec3 cabin90(vec3 at,vec3 d,float dark){
  vec4 bay=bays90[int(flag136.x+.5)];float side=sign(at.x);vec3 p=vec3(1.36*side,at.y,at.z);
  vec3 day=hemiSky90*.13+sunCol90*.03,lamp=day+vec3(1.,.965,.9)*mix(.14,.6,dark),view=mix(haze90*.72,vec3(.02,.025,.035),dark);
@@ -86,7 +88,7 @@ const HOLES = `
   if(doors90[car].y<6.&&box90(vec2(at136.z-6.176,at136.y-2.4),vec2(.155,.41),.04)<0.)discard; // 駕駛室門
  }
 #endif`;
-const FRONT = 'void main(){\n if(opacity136<.001)discard;';
+export const FRONT = 'void main(){\n if(opacity136<.001)discard;';
 // 近處車窗的玻璃：車身在這裡挖空，另外疊一層會反光、掛雨水的薄片。顏色已乘上不透明度
 const PANE = `
 #ifdef GLASS90
@@ -99,6 +101,16 @@ const PANE = `
   return;}
 #endif
 `;
+// 日光、天光、倒影、霧：各款車共用的替換
+export const common = [
+  ['float light=(.61+.25*max(0.,dot(n,normalize(vec3(.51,.83,.33))))+.14*n.y)*mix(.45,1.,ao);',
+    ` vec3 light=(mix(hemiLand90,hemiSky90,mix(n.y*.5+.5,min(n.y*.5+.5,.4),down90))*.318+sunCol90*.318*max(0.,dot(n,sunDir90))*(1.-down90*step(.5,n.y)))*mix(.36,1.,ao);`],
+  ['light*=mix(1.,.31,night)*shade*(1.-.17*rain);', 'light*=shade;'],
+  ['vec3 incident=mix(sky,env,.415)*(1.-.71*dark);', 'float down90=1.-smoothstep(.12,1.25,y);vec3 incident=around90(ref,where136)*(1.-.72*down90);'],
+  ['result=result*(1.-metal*.31+brush)+incident*(metal*.29+rim*.1)+glint*.23*metal;', 'result=result*(1.-metal*.31+brush)+incident*(metal*.15+rim*.1)+glint*.23*metal;'],
+  ['float glint=pow(max(0.,dot(ref,normalize(vec3(.62,.68,.31)))),24.);', 'float glint=pow(max(0.,dot(ref,sunDir90)),40.)*(1.-rain90);'],
+  ['result=mix(result,mix(vec3(.715,.79,.83),vec3(.027,.033,.05),dark),fog);', 'result=mix(result,haze90,fog);']
+];
 const swaps = [
   [FRONT, `void main(){\n if(opacity136<.001)discard;\n vec3 drop90=vec3(0.);float gloss90=0.,pane90=1.;`],
   ['int mode=int(flag136.y+.5);', 'int mode=int(flag136.y+.5);' + HOLES],
@@ -111,12 +123,7 @@ const swaps = [
   vec3 along=normalize(cross(vec3(0.,1.,0.),lat90));
   n=normalize(n+(lid?vec3(drop90.x,0.,drop90.y)*.34:along*drop90.x*.42+vec3(0.,1.,0.)*drop90.y*.42)*min(1.,drop90.z));
  }`],
-  ['float light=(.61+.25*max(0.,dot(n,normalize(vec3(.51,.83,.33))))+.14*n.y)*mix(.45,1.,ao);',
-    ` vec3 light=(mix(hemiLand90,hemiSky90,mix(n.y*.5+.5,min(n.y*.5+.5,.4),down90))*.318+sunCol90*.318*max(0.,dot(n,sunDir90))*(1.-down90*step(.5,n.y)))*mix(.36,1.,ao);`],
-  ['light*=mix(1.,.31,night)*shade*(1.-.17*rain);', 'light*=shade;'],
-  ['vec3 incident=mix(sky,env,.415)*(1.-.71*dark);', 'float down90=1.-smoothstep(.12,1.25,y);vec3 incident=around90(ref,where136)*(1.-.72*down90);'],
-  ['result=result*(1.-metal*.31+brush)+incident*(metal*.29+rim*.1)+glint*.23*metal;', 'result=result*(1.-metal*.31+brush)+incident*(metal*.15+rim*.1)+glint*.23*metal;'],
-  ['float glint=pow(max(0.,dot(ref,normalize(vec3(.62,.68,.31)))),24.);', 'float glint=pow(max(0.,dot(ref,sunDir90)),40.)*(1.-rain90);'],
+  ...common,
   ['vec3 result=pigment*light;', `if(mode==2||mode==0||mode==1){
   // 車側下緣的塵土、雨水乾掉的直痕
   float dust=(1.-smoothstep(.95,1.75,y))*(.45+.55*n90(vec2(at136.z*1.7+flag136.x*9.,y*2.6)))*.26+.05*smoothstep(.55,.9,n90(vec2(at136.z*13.+flag136.x*31.,y*.7)))*step(.8,y);
@@ -165,20 +172,19 @@ const swaps = [
 #endif
 `],
   ['float fog=1.-exp(-.000004*range*range);', PANE + `if(wet90>0.&&!(seat90&&fine90>.5)){float k=min(1.,drop90.z)*(mode==4||mode==5||mode==2?1.:.4);result=mix(result,result*.84+incident*(mode==2?.17:.24),k);}
- float fog=1.-exp(-mist90*mist90*range*range);`],
-  ['result=mix(result,mix(vec3(.715,.79,.83),vec3(.027,.033,.05),dark),fog);', 'result=mix(result,haze90,fog);']
+ float fog=1.-exp(-mist90*mist90*range*range);`]
 ];
-export function reskin(T, material) {
+export function reskin(T, material, more) {
   let f = material.fragmentShader, v = material.vertexShader;
   const swap = (s, a, b) => { if (s.split(a).length !== 2) throw Error('車身材質對不上：' + a.slice(0, 40)); return s.replace(a, () => b); };
-  for (const [a, b] of swaps) f = swap(f, a, b);
-  f = swap(f, 'float band(float y,float a,float b){', HEAD + '\nfloat band(float y,float a,float b){');
+  for (const [a, b] of more?.swaps || swaps) f = swap(f, a, b);
+  f = swap(f, 'float band(float y,float a,float b){', (more?.HEAD || HEAD) + '\nfloat band(float y,float a,float b){');
   v = swap(v, 'varying vec2 pixel136;', 'varying vec3 look90;varying vec2 pixel136;');
   v = swap(v, 'at136=position;', 'at136=position;look90=transpose(mat3(p))*(cameraPosition-where136);');
   material.fragmentShader = f; material.vertexShader = v;
   const u = { sunDir90: { value: new T.Vector3(0, 1, 0) }, sunCol90: { value: new T.Vector3() }, hemiSky90: { value: new T.Vector3() }, hemiLand90: { value: new T.Vector3() }, haze90: { value: new T.Vector3() },
     mist90: { value: 0 }, wet90: { value: 0 }, rain90: { value: 0 }, clock90: { value: 0 }, run90: { value: 0 }, fine90: { value: 1 }, open90: { value: new Float32Array(16) }, bays90: { value: Array.from({ length: 16 }, () => new T.Vector4(0, 1.16, 13, 1)) }, doors90: { value: Array.from({ length: 16 }, () => new T.Vector2(99, 99)) }, seats90: { value: null } };
-  Object.assign(material.uniforms, u); material.needsUpdate = true;
+  Object.assign(material.uniforms, u, more?.uniforms); material.needsUpdate = true;
   return u;
 }
 // 玻璃薄片：跟車身共用頂點與數值，只取車窗、車門窗與前擋風的四邊形，疊在車身後面畫

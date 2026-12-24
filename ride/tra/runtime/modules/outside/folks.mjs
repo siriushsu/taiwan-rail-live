@@ -33,6 +33,11 @@ export async function createFolks(T, lite) {
 
   // 一個人擺好姿勢：回傳身體的蒙皮矩陣、手機或便當的位置
   function sit(w, k) {
+    if (w.stand) { // 站著：手抓吊環的就抓，其他人看手機
+      const P = person(w.cast), l = P.look, t = draw(w.look, 12) * 40, clip = w.grip ? 'idle_neutral_01' : 'cell_phone_textmessage'; P.clip = null; P.play(clip, { at: t % 3 }); P.fade = 1; P.drop = 0; P.pin = P.feet = P.arms = P.grab = P.torso = null; P.nod = P.gaze = P.roll = 0; P.pose();
+      if (w.grip) { const [X, Y, Z] = w.grip, e = X > 0 ? 1 : -1, side = X > 0 ? 'l' : 'r', point = [e * .1, .97, .2], palm = [-e * .55, -.05, .83]; P.arms = [{ side, at: [X - point[0] * .085 - palm[0] * .03, Y - point[1] * .085, Z - point[2] * .085 - palm[2] * .03], elbow: [e * .9, -.8, -.1], point, palm, k: 1 }]; P.grab = [{ side, k: 1 }]; P.pose(); return { P }; }
+      return { P, phone: true };
+    }
     const P = person(w.cast), l = P.look, clip = 'sit_chair_idle_neutral_01', c = K.clips.get(P.sex + '_' + clip), t = draw(w.look, 12) * 40; P.clip = null; P.play(clip, { at: draw(w.look, 13) * 12 }); P.fade = 1; P.drop = w.seat + .1 - K.hip(l, c, 0); P.pin = [0, l.id[0] === 'k' ? .02 : -.06, 1]; P.feet = null; P.arms = P.grab = P.torso = null; P.nod = P.gaze = P.roll = 0; P.pose();
     const out = { P }; if (w.driver) { P.nod = .1; P.arms = [{ side: 'l', at: [.24, w.seat + .33, .44], elbow: [.8, -1, -.2] }, { side: 'r', at: [-.24, w.seat + .33, .44], elbow: [-.8, -1, -.2] }]; }
     else if (w.kind.startsWith('phone')) { P.nod = .4; P.pose(); const b = l.bind; Object.assign(P, texting(P.on(4, [0, b[33], b[34]]), .17, 0, 1, w.kind === 'phone2')); out.phone = true; }
@@ -50,7 +55,7 @@ export async function createFolks(T, lite) {
   function job(list) {
     const chunks = [], who = new Float32Array(4 * 64 * 4); let i = 0;
     function one(w, k) {
-      const m = models[w.cast], l = looks[w.cast], yaw = (w.f > 0 ? 0 : Math.PI) + w.turn, C = Math.cos(yaw), S = Math.sin(yaw), { glasses, top, bottom } = w.wear, mask = w.kind === 'eat' ? null : w.wear.mask, A = sit(w, 0), M = A.P.rig.boneMatrices, boxes = [];
+      const m = models[w.cast], l = looks[w.cast], yaw = (w.yaw ?? (w.f > 0 ? 0 : Math.PI)) + w.turn, C = Math.cos(yaw), S = Math.sin(yaw), { glasses, top, bottom } = w.wear, mask = w.kind === 'eat' ? null : w.wear.mask, A = sit(w, 0), M = A.P.rig.boneMatrices, boxes = [];
       if (A.phone) { const h = A.P.palm, o = spin(h.subarray(0, 4), [.085, .025, .016]), f = [[h[4] + o[0], h[5] + o[1], h[6] + o[2]], [...h.subarray(0, 4)]]; boxes.push([[0, 0, 0, .074, .152, .009], '#1b1c1f', 5, f, f], [[0, 0, .0052, .066, .14, .0006], '#1b1c1f', 6, f, f]); }
       const neck = A.P.on(5, [l.bind[39], l.bind[40], l.bind[41]]);
       const parts = [m.parts[0], mask ? m.parts[1] : [], glasses ? m.parts[2] : []], tri = parts.reduce((a, p) => a + p.length, 0); let other = null;

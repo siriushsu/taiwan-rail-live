@@ -24,6 +24,7 @@ export function make(spec) {
       part.number = "";
       part.cabEnd = part.cab ? part.last && !part.flip ? -1 : 1 : 0;
     }
+    if (spec.tint) Object.assign(part, typeof spec.tint === "function" ? spec.tint(part) : spec.tint);
     part.bare = !!spec.bare; // 轉向架由呼叫端自己畫
     if (spec.carNumbers) part.number = spec.carNumbers[i] || "";
   }

@@ -289,8 +289,10 @@ const widths = [360, 375, 414, 768];
 // 12/24：列車視角的左窗、右窗 ridewindow1224。
 // 12/24：列車視角的陽光 ridesun1224。
 // 12/24：沿線老站房 rideheritage1224。
+// 12/24：到月台坐坐 rideplatform1224。
 // 12/24：列車視角換場景不再閃一格 rideflash1224。
-const expectedHistoryCount = 814;
+// 12/24：車外視角擴到全部車款 rideoutsideall1224。
+const expectedHistoryCount = 816;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

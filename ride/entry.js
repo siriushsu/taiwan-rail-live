@@ -2340,8 +2340,8 @@
     const c = best.startsWith('晴') ? 0 : best.startsWith('多雲') ? .55 : best.startsWith('陰') ? .95 : .6
     return { cloud: c, text: best, rainText: best.includes('雨') }
   }
-  function weather() {
-    const p = where(); if (!p || !wx.frame || !window.MyTrainPlan) return null
+  function weather(p = where()) {
+    if (!p || !wx.frame || !window.MyTrainPlan) return null
     if (Date.now() - wx.frame.at > 1800e3) return null // 超過半小時沒更新就不算（同網站）
     const a = MyTrainPlan.weatherAt(wx.frame, p.lon, p.lat, true), c = cloudAt(p.lon, p.lat)
     let rain = a.rain ? a.amount : 0, cloud = c ? c.cloud : 0
@@ -2383,7 +2383,7 @@
     if (m.pos) { q.set('tw1lat', m.pos.lat.toFixed(4)); q.set('tw1lon', m.pos.lon.toFixed(4)) }
     return q.toString()
   }
-  window.RideBridge = { params, sync:()=>send(true) }
+  window.RideBridge = { params, sync:()=>send(true), date, weather:p=>{ fetchWx(); const w=weather(p); return window.RideWeather ? RideWeather.pick(w) : w } }
 })()
 
 ;(() => {

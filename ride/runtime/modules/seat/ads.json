@@ -1,0 +1,48 @@
+{
+ "說明": "站廳看板的換圖設定。boards 依序比對，match 是看板代號，可用 * 代表任意字，例如 BL11-W01（西門站第 1 面牆上橫式）、BL11-*、*-D*。img 是圖檔位置（相對於本檔）。沒有比對到的看板放 house 裡軌島自己的圖。代號的字母：W 牆上橫式 2:1、P 牆上直式 2:3、C 柱子直式 1:2、D 立式電子看板 9:16。",
+ "boards": [],
+ "house": [
+  {
+   "img": "ads/dali.webp",
+   "title": "大里",
+   "line": "坐下來，等海邊的日出",
+   "color": "#1f6fb5",
+   "x": 0.62
+  },
+  {
+   "img": "ads/dahu.webp",
+   "title": "大湖公園",
+   "line": "月台外就是大湖",
+   "color": "#c48c31",
+   "x": 0.3
+  },
+  {
+   "img": "ads/sandiaoling.webp",
+   "title": "三貂嶺",
+   "line": "山壁和河之間的小站",
+   "color": "#1f6fb5",
+   "x": 0.62
+  },
+  {
+   "img": "ads/hongshulin.webp",
+   "title": "紅樹林",
+   "line": "看天色慢慢變",
+   "color": "#e3002c",
+   "x": 0.4
+  },
+  {
+   "img": "ads/shifen.webp",
+   "title": "十分",
+   "line": "月台旁就是基隆河",
+   "color": "#1f6fb5",
+   "x": 0.72
+  },
+  {
+   "img": "ads/fulong.webp",
+   "title": "福隆",
+   "line": "去海邊，在這站下車",
+   "color": "#1f6fb5",
+   "x": 0.35
+  }
+ ]
+}

@@ -14,19 +14,23 @@
   const smooth = k => k * k * (3 - 2 * k), turn = a => ((a % 360) + 540) % 360 - 180;
   // wish：按了「車外」。過隧道時鏡頭先回車頭，出了隧道再自己出來
   const S = { on: false, ready: false, wish: false, error: null, d: 0 };
-  let T = null, own = null, pose = null, goal = 0, cab = null, last = 0, loading = null, lens = null;
+  let T = null, own = null, pose = null, goal = 0, cab = null, last = 0, loading = null, lens = null, shot = null;
   const v = {};
 
-  // 有真實比例模型與車內的車款才有車外可看
-  const model = () => sled ? window.sleighRideView?.own && 'sleigh' : window.trip23?.stock?.salon === 'emu3000' ? 'emu3000' : null;
+  // 這班車是哪一款：跟車內視角同一個代號，資料在 cars.mjs。整條線都在地下的沒有車外可看
+  const CARS = new Set('emu3000 temu2000 temu1000 pp-e1000 dr3100 e200-chukuang blue emu800 dr1000 thsr-700t alishan-dl c381 c321 bt370 y100 sanying tymc-commuter tymc-express krtc-siemens klrt-citadis danhai-lrt ankeng-lrt tmrt-green'.split(' ')), DEEP = /^mrt-(BL|G|O_XINZHUANG|O_LUZHOU)(-|$)/;
+  const model = () => { if (sled) return window.sleighRideView?.own && 'sleigh'; const n = window.ride?.trip, s = window.trip23?.stock?.salon, k = CARS.has(s) ? s : n?.fleet39?.id; return CARS.has(k) && !DEEP.test(n?.id || '') ? k : null; };
+  // 車頭顯示的終點與車次：台鐵與林鐵有班表資料，其他路線取這個方向的最後一站
+  const run = () => { const r = window.trip23?.feed?.run?.(); if (r?.to) return r; const n = window.ride?.trip, line = window.catalog?.find(l => l.id === n?.id); return { to: (line?.stations.at(-1).name || n?.b?.name || '').replace(/([^車])站$/, '$1'), train: new URLSearchParams(location.search).get('train90') || n?.id || '' }; };
   const usable = () => !!(model() && !S.error);
 
   function load() {
+    if (own && !sled && own.key !== model()) { own.dispose(); own = loading = null; S.ready = false; } // 換了別款車
     return loading ||= (async () => {
       T = await import(new URL('../../three.js', base));
       for (const k of ['eye', 'at', 'fwd', 'right', 'up', 'a', 'b', 'c']) v[k] = new T.Vector3();
       v.m = new T.Matrix4(); v.q = new T.Quaternion();
-      own = sled ? window.sleighRideView.own : await (await import(new URL('own.mjs', base))).createOwn({ T, model: model(), run: window.trip23.feed.run(), low: new URLSearchParams(location.search).get('quality') === 'low', touch: matchMedia('(pointer: coarse)').matches });
+      own = sled ? window.sleighRideView.own : await (async key => (await import(new URL('own.mjs', base))).createOwn({ T, model: key, kit: key === 'emu3000' ? null : (await import(new URL('cars.mjs', base))).CARS[key], run: run(), low: new URLSearchParams(location.search).get('quality') === 'low', touch: matchMedia('(pointer: coarse)').matches }))(model());
       S.ready = true;
     })().catch(fail);
   }
@@ -63,7 +67,7 @@
   function camera(cam, n, st, dt) {
     S.d = Math.exp(mix(Math.log(S.d), Math.log(goal), 1 - Math.exp(-dt / .11)));
     // 越靠近，看的點越往客室的車窗移
-    const q = smooth(clamp(Math.log(HOME.dist / S.d) / Math.log(HOME.dist / NEAR))), along = S.along = mix(pose.along, Math.max(pose.along, CLOSE.along), q), h = mix(pose.h, Math.max(pose.h, CLOSE.h), q);
+    const q = smooth(clamp(Math.log(HOME.dist / S.d) / Math.log(HOME.dist / NEAR))), close = own.close || CLOSE, along = S.along = mix(pose.along, Math.max(pose.along, close.along), q), h = mix(pose.h, own.close ? close.h : Math.max(pose.h, close.h), q);
     const el = clamp(pose.el + S.tilt, 2, 80) * RAD, a = turn(pose.az + S.turned) * RAD;
     rail(n, st.s, along, v.at); rail(n, st.s, along + 3, v.b); rail(n, st.s, along - 3, v.a);
     v.fwd.subVectors(v.a, v.b).setY(0).normalize(); v.right.set(-v.fwd.z, 0, v.fwd.x); v.at.y += h + (own.lift?.() || 0);
@@ -135,10 +139,20 @@
       };
       t.orient.outside = true;
     }
+    // 沒有 trip23 的路線：鏡頭擺好之後車包會算車燈（tail90.light），從那裡記下鏡頭，等這一格第一次畫場景時接手
+    const l = window.tail90;
+    if (!t?.orient && l?.light && !l.light.outside) {
+      const was = l.light;
+      l.light = function (lamp, cam, a, b, st) { const v = was.apply(this, arguments); shot = !window.trip23?.orient && S.ready && !S.error && cam ? { cam, st: st || window.ride.state } : null; return v; };
+      l.light.outside = true;
+    }
     if (r && !r.render.outside) {
       const draw = r.render;
       // 在車外時不畫駕駛室與車內
-      r.render = function (sc, cam) { if (S.on && S.ready && cam.near < .03 && sc !== window.lean90.scene) return; return draw.apply(this, arguments); };
+      r.render = function (sc, cam) {
+        if (shot && sc === window.lean90.scene && cam === shot.cam) { const { st } = shot, n = window.ride.trip; shot = null; try { if (S.on) frame(cam, n, st); else if (S.wish && !cab && !dark(n, st)) queueMicrotask(() => { if (S.wish && !S.on) open(pose, { fly: true }); }); } catch (e) { fail(e); } }
+        if (S.on && S.ready && cam.near < .03 && sc !== window.lean90.scene) return; return draw.apply(this, arguments);
+      };
       r.render.outside = true;
     }
     setTimeout(hook, 400);

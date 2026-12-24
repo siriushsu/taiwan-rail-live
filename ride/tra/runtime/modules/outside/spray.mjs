@@ -1,10 +1,10 @@
 // 雨打在車頂、道碴與鋼軌上的水花，車輪帶起的水珠與水霧。全部由顯示卡計算，一次送繪。
 // 位置用「沿軌道、離中心、離軌面」表示：打在地上的固定在地面，打在車頂的跟著車走。
 const SPAN = 64; // 只在鏡頭看的地方前後這麼長的範圍內有水花（公尺）
-export function createSpray(T, { mids, parts, low, touch }) {
+export function createSpray(T, { mids, parts, low, touch, axles, half = 1.44 }) {
   const k = low ? .3 : touch ? .5 : 1, len = parts.reduce((a, p) => a + p.lengthM, 0);
   const rows = [], add = (n, kind, f = () => [0, 0]) => { for (let i = 0; i < Math.round(n * k); i++) { const [a, b] = f(i); rows.push([Math.random(), Math.random(), Math.random(), kind, a, b]); } };
-  const wheels = []; parts.forEach((p, i) => { for (const e of [1, -1]) for (const g of [1, -1]) wheels.push(mids[i] - e * p.truck / 2 - g * p.axle / 2); });
+  const wheels = axles || []; if (!axles) parts.forEach((p, i) => { for (const e of [1, -1]) for (const g of [1, -1]) wheels.push(mids[i] - e * p.truck / 2 - g * p.axle / 2); });
   add(2800, 0); add(2000, 1);                                                   // 地面、車頂
   add(wheels.length * 11, 2, i => [wheels[i % wheels.length], i % 2 ? 1 : -1]);    // 車輪水霧
   add(wheels.length * 20, 3, i => [wheels[i % wheels.length], i % 2 ? 1 : -1]);   // 車輪甩出的水珠
@@ -13,10 +13,10 @@ export function createSpray(T, { mids, parts, low, touch }) {
   g.setAttribute('seed', new T.InstancedBufferAttribute(new Float32Array(rows.flatMap(r => r.slice(0, 4))), 4));
   g.setAttribute('spot', new T.InstancedBufferAttribute(new Float32Array(rows.flatMap(r => r.slice(4))), 2)); g.instanceCount = rows.length;
   const V3 = () => ({ value: new T.Vector3() }), F = (v = 0) => ({ value: v });
-  const u = { O: V3(), D: V3(), K: V3(), haze: V3(), lamp: V3(), clock: F(), run: F(), rain: F(), wet: F(), nose: F(), here: F(), len: F(len), top: F(parts[1].roof) };
+  const u = { O: V3(), D: V3(), K: V3(), haze: V3(), lamp: V3(), clock: F(), run: F(), rain: F(), wet: F(), nose: F(), here: F(), len: F(len), top: F((parts[1] || parts[0]).roof), half9: F(half) };
   const mat = new T.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, side: T.DoubleSide, vertexShader: `
 attribute vec4 seed;attribute vec2 spot;
-uniform vec3 O,D,K;uniform float clock,run,rain,wet,nose,here,len,top;
+uniform vec3 O,D,K;uniform float clock,run,rain,wet,nose,here,len,top,half9;
 varying vec2 q;varying float age,kind,tone,rnd;
 float h(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 void main(){
@@ -33,7 +33,7 @@ void main(){
   // 車底淋不到雨
   if(a<1.25&&x<nose&&x>nose-len)tone=0.;
  }else if(kind<1.5){ // 車頂
-  x=mod(seed.x*L+r1*2.+nose,L)-L*.5;lat=(seed.y*2.-1.)*1.36;float c=abs(lat)/1.44;y=top-.06-.42*pow(c,4.)-.03*c;
+  x=mod(seed.x*L+r1*2.+nose,L)-L*.5;lat=(seed.y*2.-1.)*1.36*half9/1.44;float c=abs(lat)/half9;y=top-.06-.42*pow(c,4.)-.03*c;
   size=vec2(.085,.09)*(.55+1.1*r3);tone=step(r3*.98,rain);x-=age*life*run*.35*(.3+r2);
   if(x>nose-2.4||x<nose-len+2.4)tone=0.;
  }else if(kind<2.5){ // 水霧
@@ -43,7 +43,7 @@ void main(){
   float v=run*(.35+.4*r1),s=age*life;x=nose-spot.x-(run-v*.55)*s;lat=spot.y*(.72+(1.2+3.6*r2)*s*(.5+fast));y=.1+(1.3+3.1*r3)*fast*s-4.9*s*s;
   size=vec2(.014+.07*fast,.011)*(.6+r3);tone=fast*wet;
  }else{ // 車頂水霧
-  x=mod(seed.x*L+r1*6.+nose,L)-L*.5;x-=run*life*age*.6;lat=(r2*2.-1.)*1.3;y=top-.42*pow(abs(lat)/1.44,4.)+.02+.3*age*(.4+r3);
+  x=mod(seed.x*L+r1*6.+nose,L)-L*.5;x-=run*life*age*.6;lat=(r2*2.-1.)*1.3*half9/1.44;y=top-.42*pow(abs(lat)/half9,4.)+.02+.3*age*(.4+r3);
   size=vec2(mix(.18,.8,age)*(1.+fast),mix(.05,.2,age));tone=rain*(.2+.8*fast)*.55;
   if(x>nose-3.||x<nose-len+2.)tone=0.;
  }

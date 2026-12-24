@@ -312,8 +312,8 @@ export function createTraffic(grid, from, to) {
     // 慢慢加來不及：已在眼前的車加減速再明顯一點
     if (car.shown && top.cost >= BAN) for (let d = 5; d <= SHIFT; d += 10) for (const s of [base + d, base - d]) if (Math.abs(s) <= SHIFT) { const x = attempt(car, s, fixed, car.move, false, HURRY); if (good(x)) return x; }
     if (kept) { const x = attempt(car, 0, fixed); if (x.cost < top.cost) return x; }
-    // 晚到的上限也用完了：還沒看到的對向車先停在前面等，不要冒在旁邊
-    return car.hidden > 1 && car.way < 0 && car.where > 0 && top.cost >= BAN ? elsewhere(Math.max(ka, Math.ceil(me.head / STEP))) : top;
+    // 晚到的上限也用完了：還沒看到的對向車先停在前面等，不要冒在旁邊。站在月台上看的，車照地圖進站，不藏
+    return !me.still && car.hidden > 1 && car.way < 0 && car.where > 0 && top.cost >= BAN ? elsewhere(Math.max(ka, Math.ceil(me.head / STEP))) : top;
   }
   // 留在視野外
   const away = (since = clock) => { const n = kb - ka + 1; return {shift: -SHIFT, move: 0, was: -SHIFT, rate: RATE, stop: null, cost: 0, seen: new Uint8Array(n), z: null, away: true, since: since ?? clock, occ: {ka, kb, on: new Float64Array(n).fill(Infinity), off: new Float64Array(n).fill(-Infinity)}}; };
@@ -381,7 +381,7 @@ export function createTraffic(grid, from, to) {
   // now 為現在秒數。points 要涵蓋 −SHIFT 到 HORIZON＋SHIFT（本車從 0 起）。rev 變了代表這班車在地圖上瞬移（誤點更新），畫面會淡出重排，不受原本股道限制。
   function plan(now, own, cars) {
     clock = now; limit = now + HORIZON; const first = run !== own.rev; if (first) for (const [key, h] of held) if (!h.stop) held.delete(key); run = own.rev;
-    me = {sec: own.sec, points: own.points, occ: occupy(own.points, ka, kb, 0, PAD), lane: own.lane, over: own.over, head: own.points[0][1], rear: own.points[0][2]}; const front = own.ahead ?? AHEAD, back = own.behind ?? own.len + 80;
+    me = {still: !!own.still, sec: own.sec, points: own.points, occ: occupy(own.still ? [] : own.points, ka, kb, 0, PAD), lane: own.lane, over: own.over, head: own.points[0][1], rear: own.points[0][2]}; const front = own.ahead ?? AHEAD, back = own.behind ?? own.len + 80;
     me.see = sight(own.points, front, back);
     const list = cars.map(c => {
       // 地圖上瞬移的車重新安排；已經停著等的不受影響，照樣停在那裡

@@ -68,7 +68,8 @@ export function createConvoy(here, last) {
   }
   // now 為地圖時刻；own、cars 的 sec 為該車此刻的班表秒
   function step(now, own, cars) {
-    const me = follow(own.run.no, own, now, true), near = [], out = {me: me.e, leap: me.leap, bodies: [], keep: new Map()}; if (!me.e) return out;
+    // own.still：看的人站在 r 不動（月台），沒有車身，也不佔股道
+    const stay = own.still, me = stay == null ? follow(own.run.no, own, now, true) : {e: [stay, stay], rev: 0, leap: false}, near = [], out = {me: me.e, leap: me.leap, bodies: [], keep: new Map()}; if (!me.e) return out;
     const head = me.e[0], len = own.run.len; let s = me.rev + '|' + ids.get(own.run) + (own.hold ? 'h' : '');
     // 要有車身的車：在地圖上或在車窗裡，有一個位置離本車 READY 公尺以內。只看地圖的話，停著等本車的會等到一半不見
     const keep = (run, a, b) => { const d = Math.max(0, a - head, head - len - b), v = out.keep.get(run.no); if (d < READY && !(v?.d <= d)) out.keep.set(run.no, {run, d}); };
@@ -85,8 +86,8 @@ export function createConvoy(here, last) {
     if (!near.length) traffic.run = me.rev; // 一直看著、旁邊沒有車：之後才出現的車不能冒在眼前
     if (near.length && (s !== sign || now - planned >= REPLAN || now < planned - JITTER)) {
       planned = now; sign = s;
-      const points = course(own, now, 0, HORIZON + SHIFT);
-      if (points.length > 1) traffic.plan(now, {len, over: own.run.over, rev: me.rev, sec: own.sec, points, lane: lane(own.run).at, behind: len + BACK}, near.map(c => ({key: c.key, rev: c.rev, sec: c.sec, points: course(c, now, -Math.max(SHIFT, Math.ceil(60 + (held.get(c.key)?.stop ? c.sec - held.get(c.key).stop.sec : -traffic.shiftAt(c.key, now)))), HORIZON + SHIFT), gone: c.hold ? Infinity : now + c.run.t.at(-1) + 1 - c.sec, lane: lane(c.run).at})).filter(c => c.points.length > 1));
+      const points = stay == null ? course(own, now, 0, HORIZON + SHIFT) : [[now, stay, stay], [now + HORIZON + SHIFT, stay, stay]];
+      if (points.length > 1) traffic.plan(now, {len, over: own.run?.over, rev: me.rev, sec: own.sec, points, still: stay != null, lane: stay == null ? lane(own.run).at : () => 0, behind: len + BACK}, near.map(c => ({key: c.key, rev: c.rev, sec: c.sec, points: course(c, now, -Math.max(SHIFT, Math.ceil(60 + (held.get(c.key)?.stop ? c.sec - held.get(c.key).stop.sec : -traffic.shiftAt(c.key, now)))), HORIZON + SHIFT), gone: c.hold ? Infinity : now + c.run.t.at(-1) + 1 - c.sec, lane: lane(c.run).at})).filter(c => c.points.length > 1));
       for (const [k, v] of state) if (now - v.now > GAP) state.delete(k);
     }
     for (const c of near) {

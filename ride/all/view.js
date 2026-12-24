@@ -21,6 +21,8 @@
   // 地圖已在跟車朗讀。車包只播放報站與提示音，避免另起同一則故事。
   if (window.frameElement?.closest('#en1Ride')) q.set('story50', '0');
   for (const [key, value] of Object.entries(quality?.params || {})) q.set(key, value);
+  // 月台視角：停在站上看車，不開車也不播報
+  if (/^[a-z]+$/.test(input.get('seat') || '')) for (const [key, value] of Object.entries({seat:input.get('seat'), meet90:'0', story50:'0', voice50:'0'})) q.set(key, value);
   history.replaceState(null, '', location.pathname + '?' + q);
   const route = routes[key];
   const on = Object.fromEntries([...q].map(([k,v]) => [k,v === '1']));

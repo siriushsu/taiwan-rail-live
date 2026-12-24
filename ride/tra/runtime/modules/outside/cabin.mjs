@@ -6,10 +6,10 @@ import { moodAt } from '../../../../runtime/modules/people/real/moods.mjs';
 import { LID } from '../../../../runtime/modules/people/real/people.mjs';
 import { blind } from '../../../../runtime/modules/salon/coach.mjs';
 const FLOOR = 1.15, SEAT = FLOOR + .45, WALL = 1.35, SKIN = 1.437, PANE = [2.37, .462], COLS = [-1.075, -.565, .565, 1.075], WIDE = [-1.02, .42, 1.04];
-const hex = (c, o, a) => { const h = parseInt((c || '#8b9099').slice(1), 16); a[o] = h >> 16; a[o + 1] = h >> 8 & 255; a[o + 2] = h & 255; };
-const rng = s => () => (s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9e3779b9 | 0, ((s ^ s >>> 13) >>> 0) / 4294967296);
+export const hex = (c, o, a) => { const h = parseInt((c || '#8b9099').slice(1), 16); a[o] = h >> 16; a[o + 1] = h >> 8 & 255; a[o + 2] = h & 255; };
+export const rng = s => () => (s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9e3779b9 | 0, ((s ^ s >>> 13) >>> 0) / 4294967296);
 // 20 位人物原本那套上衣的平均色，遠處車廂用
-const BASE = ['#464754', '#8c8f7f', '#656a7c', '#833043', '#71735c', '#69404e', '#d2bfac', '#78b5ac', '#eae5e7', '#729584', '#a4acbb', '#661621', '#b1c3e7', '#bba88b', '#243f51', '#d3b092', '#cf742c', '#4a6953', '#a54e3a', '#353e52'], ROOM = 1; // ROOM：車內視角坐在第幾節（從 0 算）
+export const BASE = ['#464754', '#8c8f7f', '#656a7c', '#833043', '#71735c', '#69404e', '#d2bfac', '#78b5ac', '#eae5e7', '#729584', '#a4acbb', '#661621', '#b1c3e7', '#bba88b', '#243f51', '#d3b092', '#cf742c', '#4a6953', '#a54e3a', '#353e52'], ROOM = 1; // ROOM：車內視角坐在第幾節（從 0 算）
 
 // 每節車廂的窗距、座位與乘客。一扇窗配一排座位
 function plan(parts, panesOf, seed) {
@@ -33,7 +33,7 @@ function board(L, crew) {
 }
 
 // ── 幾何 ──
-class Bag {
+export class Bag {
   constructor() { this.p = []; this.n = []; this.c = []; }
   // 四個角要從正面看逆時針；kind 0 一般、1 發光、2 布面
   quad(a, b, c, d, col, kind = 0, n) {
@@ -121,7 +121,7 @@ function shell(T, L, p) {
 }
 
 // ── 材質 ──
-const LIGHT = `
+export const LIGHT = `
 uniform vec3 sunDir90,sunCol90,hemiSky90,hemiLand90,haze90;uniform float mist90,rain90;uniform vec4 weather,bay90;
 varying vec3 at9,face9,far9;varying vec3 sun9;
 // 陽光照得到這一點嗎：往太陽的方向走到車側，看是不是落在窗戶裡
@@ -144,7 +144,7 @@ vec3 room9(vec3 a,vec3 n,vec3 p,float cab){
 }
 vec3 air9(vec3 c){float r=length(far9);return mix(c,haze90,1.-exp(-mist90*mist90*r*r));}`;
 const PLACE = `gl_Position=projectionMatrix*viewMatrix*w;far9=w.xyz-cameraPosition;sun9=normalize(transpose(mat3(modelMatrix))*sunDir90);`;
-const SHELL = { v: `attribute vec4 color;varying vec4 tint9;varying vec3 at9,face9,far9,sun9;uniform vec3 sunDir90;
+export const SHELL = { v: `attribute vec4 color;varying vec4 tint9;varying vec3 at9,face9,far9,sun9;uniform vec3 sunDir90;
 void main(){at9=position;face9=normal;tint9=vec4(pow(color.rgb/255.,vec3(2.2)),color.a);vec4 w=modelMatrix*vec4(position,1.);${PLACE}}`,
 f: `varying vec4 tint9;${LIGHT}
 float hash9(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
@@ -155,7 +155,7 @@ void main(){
  gl_FragColor=vec4(air9(r),1.);
  #include <colorspace_fragment>
 }` };
-const RIDER = { v: `attribute vec4 top,bottom,aux,bite;attribute float kit;varying vec4 cheek9;varying vec3 eye9;varying vec4 top9,low9;varying vec3 at9,face9,far9,sun9;varying vec2 uv9,mean9;varying float kit9;
+export const RIDER = { v: `attribute vec4 top,bottom,aux,bite;attribute float kit;varying vec4 cheek9;varying vec3 eye9;varying vec4 top9,low9;varying vec3 at9,face9,far9,sun9;varying vec2 uv9,mean9;varying float kit9;
 uniform vec3 sunDir90;uniform sampler2D who9;uniform float clock90;
 vec3 spin(vec3 v,vec3 k,float a){float c=cos(a),s=sin(a);return v*c+cross(k,v)*s+k*dot(k,v)*(1.-c);}
 float slow(float t){float i=floor(t),f=t-i;f=smoothstep(.0,.22,f);return mix(fract(sin(i*12.9898)*43758.5453),fract(sin((i+1.)*12.9898)*43758.5453),f);}

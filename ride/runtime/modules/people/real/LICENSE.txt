@@ -1,5 +1,5 @@
 Microsoft Rocketbox Avatar Library — https://github.com/microsoft/Microsoft-Rocketbox
-The motion clips (clips.bin), the 53-bone skeleton layout and the characters' hands come from that library, reduced, adapted and repacked. The characters' bodies, faces and clothing do not.
+The motion clips (clips.bin), the 53-bone skeleton layout and the characters' hands come from that library, reduced, adapted and repacked. The characters' bodies, faces and clothing, and the cat, do not.
 
 MIT License
 

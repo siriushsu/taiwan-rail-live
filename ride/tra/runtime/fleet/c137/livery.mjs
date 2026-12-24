@@ -2,10 +2,12 @@ const dark = "#12202a", ink = "#0c171e", silver = "#c4cdd0", white = "#f6f5ee", 
 export function mask137(c, p, dest, pen, grad, glass) {
   const { rect, text, circle, bolt, path, frame } = pen;
   const { style: f, skin: S, band: B, accent: A } = p;
+  if (p.mask) return p.mask(c, p, dest, pen, grad, glass);
   const metal = grad(c, [0, 0], [458, 0], ["#859198", "#dce1df", "#b7c1c1", "#cfd6d7", "#899499"]);
   const sign = (x = 229, y = 74, w = 186, h = 39) => {
     rect(x - w / 2 - 4, y - h / 2 - 4, w + 8, h + 8, 6, shadow, 2, "#758184");
     rect(x - w / 2, y - h / 2, w, h, 4, ink);
+    p.sign = [x, y, w, h]; // 夜裡只有這一格會亮
     text(dest, x, y, h * 0.78, "#ffac38", w - 13, 600);
     for (let i = 0; i < h; i += 4) rect(x - w / 2, y - h / 2 + i, w, 0.6, 0, "#13202b55");
   };
@@ -237,13 +239,13 @@ export function mask137(c, p, dest, pen, grad, glass) {
   }
 }
 export function lights(p) {
-  return { siemens: [52, 362, 16], bubble: [46, 392, 17], bud: [55, 363, 14], hitachi: [52, 370, 15], airport: [51, 352, 15], wave: [59, 367, 14], citadis: [61, 359, 14], urbos: [61, 382, 15], beak: [60, 366, 16], smile: [61, 345, 15], bullet: [111, 196, 12], pp: [62, 272, 15], puyuma: [72, 274, 14], taroko: [73, 259, 13], forest: [126, 240, 15] }[p.style] || [54, 365, 16];
+  return p.lamp || { siemens: [52, 362, 16], bubble: [46, 392, 17], bud: [55, 363, 14], hitachi: [52, 370, 15], airport: [51, 352, 15], wave: [59, 367, 14], citadis: [61, 359, 14], urbos: [61, 382, 15], beak: [60, 366, 16], smile: [61, 345, 15], bullet: [111, 196, 12], pp: [62, 272, 15], puyuma: [72, 274, 14], taroko: [73, 259, 13], forest: [126, 240, 15] }[p.style] || [54, 365, 16];
 }
 export function door137(c, p, name, pen, grad, glass, w, h) {
   const { rect, frame, bolt } = pen;
   const double = name === "door" && (p.local || p.metro && p.id !== "express");
-  const painted = p.tram || p.rubber || p.style === "hitachi" || p.forest || p.drawn || p.hsr || p.style === "pp" || p.id.startsWith("temu");
-  const color = p.tram || p.style === "hitachi" ? p.band : p.skin;
+  const painted = p.plain || p.tram || p.rubber || p.style === "hitachi" || p.forest || p.drawn || p.hsr || p.style === "pp" || p.id.startsWith("temu");
+  const color = p.tram || p.style === "hitachi" && !p.plain ? p.band : p.skin;
   rect(0, 0, w, h, 0, ink);
   const leaves = double ? 2 : 1;
   for (let i = 0; i < leaves; i++) {
@@ -285,7 +287,8 @@ export function door137(c, p, name, pen, grad, glass, w, h) {
         belt(1.617, 0.225, p.band);
         belt(1.772, 0.061, p.accent);
       }
-      if (p.id === "tmrt") belt(1.604, 0.29, p.band);
+      if (p.id === "tmrt" && !p.plain) belt(1.604, 0.29, p.band);
+      for (const [y, ht, col] of p.belts || []) belt(y, ht, col);
       if (p.style === "airport") {
         belt(1.412, 0.426, p.band);
         belt(1.721, 0.094, p.accent);

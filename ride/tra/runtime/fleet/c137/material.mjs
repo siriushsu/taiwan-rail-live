@@ -37,7 +37,7 @@ vec4 read136(vec2 at){
  vec3 rgb=clamp(vec3(ya.x)+vec3(1.402*cr.y,-.344136*cr.x-.714136*cr.y,1.772*cr.x),0.,1.);
  return vec4(rgb,ya.y);
 }
-uniform int family;uniform float cap137,depth137;
+uniform int family;uniform float cap137,depth137;uniform vec4 sign136;
 varying vec3 face136,where136,at136,pigment136,flag136;
 varying vec2 pixel136;varying float opacity136;
 float band(float y,float a,float b){
@@ -111,7 +111,7 @@ void main(){
   if(mode==5)glass*=.79;
   if(mode==5&&family<0)glass=mix(glass,vec3(.009,.023,.036)+incident*(.068+.16*rim),.56);
   result=mix(result,glass,1.-src.a);
-  if(mode==5&&src.r>.74&&src.g>.26&&src.b<.43&&y>3.052)result+=pigment*.67;
+  vec2 at9=abs(pixel136-sign136.xy);if(mode==5&&at9.x<sign136.z&&at9.y<sign136.w&&src.r>.74&&src.g>.26&&src.b<.43)result+=pigment*.67;
  }
  if(mode==6)result+=pigment*(.36+.53*dark);
  if(mode==7||mode==8){
@@ -134,6 +134,7 @@ export function shellMaterial(c, atlas, pose) {
     depth137: { value: c.windowH ? 0.97 / c.windowH : 0.96 },
     cap137: { value: c.paneY ? c.paneY + c.windowH * 0.5 : 2.91 },
     fade136: { value: new Float32Array(16) },
+    sign136: { value: new T.Vector4(...(c.sign ? [c.sign[0], c.sign[1], c.sign[2] / 2, c.sign[3] / 2] : [-9, -9, 0, 0]).map((a) => a / 1024)) },
     family: { value: ["emu800", "emu3000", "dr1000", "c381"].indexOf(c.id) },
     weather: { value: weather },
     atlas: { value: atlas.light },
