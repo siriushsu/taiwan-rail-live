@@ -187,6 +187,7 @@
   }
 
   function allLines() {
+    if (window.RideTransport?.transfer) return; // 這一頁只載了一個系統，沒有別的可以切
     if (state.group !== 'all') selectGroup(GROUPS.find(g => g.id === 'all'), true);
   }
 
@@ -275,7 +276,7 @@
       const tm = effTLive(tr);
       if (tm >= tr.stops[0].depSec && tm + 60 < tr.stops.at(-1).arrSec) choices.push({train:tr});
     }
-    for (const ln of state.decoLines || []) {
+    for (const ln of state.decoLines || state.lines || []) {
       if (!supports(ln)) continue;
       for (const tr of ln._tt || []) {
         const through = freqThroughTrip(ln,tr), tm = freqTrainTime(through,sec);

@@ -459,5 +459,45 @@ world.lists['tra-list'] = savedTra;
   check('解析：路線數不對就報版面改了，不回空的', /版面/.test(threw), threw);
 }
 
+// 25. 沒有結束時間的舊「未確認」（北捷 10/24 颱風速報，官方沒公告結束，一路沿用到 12/25）：即時狀態正常、放超過三天就不再吐出
+{
+  const DAY = 86400e3, f = fresh(), at = TB;
+  const no = { from: '', until: '', trains: [], line: '*', fromStation: '', toStation: '', trainClass: '全部', fromAt: '', untilAt: '' };
+  const typhoon = { ...no, scope: '10月24日颱風營運速報所列班距調整（官方未公告結束）', state: '未確認' }, ok = { ...no, scope: '台北捷運 全線', state: '正常' };
+  const put = (impacts, id = 'trtc') => f.db.prepare('INSERT INTO rail_ai_revisions (at_ms, changed, systems, cost_usd) VALUES (?, ?, ?, 0)')
+    .run(at, JSON.stringify([id]), JSON.stringify({ [id]: { ...entry('各線正常營運'), impacts, id, label: id, updatedAt: at } }));
+  const live = (k, v, now) => f.db.prepare('INSERT INTO rail_ai_kv (k, v, updated_ms) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, updated_ms = excluded.updated_ms').run('src:' + k, JSON.stringify(v), now);
+  const get = async (now, id = 'trtc', qs = '') => (await (await railAiStatus(new Request('https://railisland.tw/api/rail-status' + qs), f.env, now)).json()).systems.find(x => x.id === id);
+  const states = e => e ? e.impacts.map(i => i.state).join() : null;
+  const T3 = at + 3 * DAY + 60e3;
+  put([ok, typhoon]);
+  live('tdx-trtc', { a: '[1] 正常營運' }, T3);
+  check('舊的未確認：超過三天、即時狀態正常 → 這個系統不再列出', await get(T3) === undefined, states(await get(T3)));
+  live('tdx-trtc', { a: '[1] 正常營運', b: '[2] 非營運時段' }, T3);
+  check('舊的未確認：半夜收班（非營運時段）也不會又冒出來', await get(T3) === undefined);
+  check('看舊版（?rev=）照原樣吐', states(await get(T3, 'trtc', '?rev=1')) === '正常,未確認');
+  live('tdx-trtc', { a: '[1] 正常營運' }, T3 - DAY);
+  check('對照：即時狀態一天沒更新，不當成正常', states(await get(T3)) === '正常,未確認');
+  live('tdx-trtc', { a: '[1] 正常營運', b: '[2] 文湖線(BR)有異常情況' }, T3);
+  check('對照：即時狀態還有異常就照列', states(await get(T3)) === '正常,未確認');
+  live('tdx-trtc', { a: '[1] 正常營運' }, at + 2 * DAY);
+  check('對照：還沒滿三天照列', states(await get(at + 2 * DAY)) === '正常,未確認');
+  live('tdx-trtc', { a: '[1] 正常營運' }, T3);
+  put([ok, { ...typhoon, until: '12月31日' }, { ...typhoon, scope: '1/3 疏運', state: '減班或改點' }]);
+  check('對照：寫了結束時間的、不是「未確認」的都留著', states(await get(T3)) === '正常,未確認,減班或改點');
+  put([typhoon], 'tra'); live('tdx-tra', {}, T3); live('tra-block', { 各線狀態: '全線正常運行' }, T3);
+  check('台鐵照官網路線運行狀態判斷', await get(T3, 'tra') === undefined, states(await get(T3, 'tra')));
+  live('tra-block', { 各線狀態: '平溪線部份受阻' }, T3);
+  check('對照：台鐵官網有路線受阻就照列', states(await get(T3, 'tra')) === '未確認');
+
+  // 下一次整理也不能再抄下去：提示要寫明哪些不沿用、哪些要留
+  put([ok, typhoon]);
+  f.db.prepare(`INSERT INTO rail_ai_kv (k, v, updated_ms) VALUES ('pending:trtc', ?, ?)`).run(String(T3), T3);
+  world.claudeCalls.length = 0; world.claude = () => reply('正常營運', '正常');
+  await railAiSummarize(f.env, { now: T3, fetch: fakeFetch });
+  const p = world.claudeCalls.at(-1).body.messages[0].content;
+  check('提示寫明過期的舊事項不沿用、日期還沒到的保留', p.includes('最後核讀到現在超過 3 天') && p.includes('日期還沒到的照樣保留'));
+}
+
 console.log(fails ? `\n${fails} 項失敗` : '\n全部通過');
 process.exit(fails ? 1 : 0);

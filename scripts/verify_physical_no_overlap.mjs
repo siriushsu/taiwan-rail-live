@@ -93,6 +93,12 @@ const server = createServer((req, res) => {
   // GPS 站間曲線（tra_gps_runs.json）也是每次重算就整份換的衍生資料，而且 0ef6fa24 那時還沒有這個檔：
   // 固定考卷一律當它不存在。2026-11-13 曲線從 31 條重算成 95 條，沒釘的話同一份考卷 B 37→33、C 13→12、A′ 9→12，程式一行沒動。
   if (FIXTURE && url.pathname === '/data/tra_gps_runs.json') { res.statusCode = 404; return res.end('nf'); }
+  // 名冊的季節車次也照考卷那天：2026-09-13 的海風號是 6652／6655，現行名冊換季後不含這兩班，不釘會被當成 8 節通勤車。
+  if (FIXTURE && url.pathname === '/data/tra_special_trains.json') {
+    const roster = JSON.parse(readFileSync(path.join(ROOT, 'data/tra_special_trains.json'), 'utf8'));
+    roster.namedTrains.find(n => n.id === 'haifeng').trainNos = ['6652', '6655'];
+    res.setHeader('content-type', MIME['.json']); return res.end(JSON.stringify(roster));
+  }
   let fp = path.join(ROOT, decodeURIComponent(url.pathname));
   if (existsSync(fp) && statSync(fp).isDirectory()) fp = path.join(fp, 'index.html');
   if (!path.resolve(fp).startsWith(ROOT) || !existsSync(fp)) { res.statusCode = 404; return res.end('nf'); }

@@ -1,4 +1,5 @@
-import { appendBuildingVertex, finishBuildingChunk } from "../building-vertex-pages.mjs";
+import { byCell, cellOf, runsOf } from "../chunk-cull.mjs";
+import { appendBuildingVertex, finishBuildingChunk, mergeBuildingParts } from "../building-vertex-pages.mjs";
 import * as THREE from "./vendor/three.module.js";
 import { hash, pick, orientedBox, STYLES, ACCENT_WALLS, ROOF_TILE, REDBRICK_WALLS, WOOD_WALLS, OLD_FINISH, wpick, fitFinish } from "./kit-building-appearance.js";
 import { HILL_STYLES } from "./shared/hill-styles.mjs";
@@ -37,32 +38,43 @@ const twH3 = (x, y, z) => {
   return fr32(f32(f32(a + b) * c));
 };
 export const SHOP_SIGN = { h: 0.85, awning: 0.3 };
-export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0, only = null, inner = 0, shopfronts = null, fx3 = 0, ctr = null }) {
-  const t0 = performance.now();
-  const GRID = 20, roadGrid = /* @__PURE__ */ new Map();
-  for (const line of roads) for (let i = 1; i < line.length; i++) {
-    const a = line[i - 1], b = line[i];
-    for (let x = Math.floor(Math.min(a[0], b[0]) / GRID); x <= Math.floor(Math.max(a[0], b[0]) / GRID); x++) for (let y = Math.floor(Math.min(a[1], b[1]) / GRID); y <= Math.floor(Math.max(a[1], b[1]) / GRID); y++) {
-      const k = x + "," + y;
-      let l = roadGrid.get(k);
-      if (!l) roadGrid.set(k, l = []);
-      l.push([a, b]);
+// 離最近的馬路多遠（只看前後各兩個 20 公尺方格）。同一格的馬路索引建一次就留著；已經找到更近的，就不查更遠的方格
+const ROAD_GRID = 20, roadsKept = /* @__PURE__ */ new WeakMap(), roadKey = (x, y) => (x + 4096) * 16384 + y + 4096;
+const roadCells = [];
+for (let x = -2; x <= 2; x++) for (let y = -2; y <= 2; y++) roadCells.push([x, y]);
+roadCells.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+export function roadsNear(roads) {
+  let grid = roadsKept.get(roads);
+  if (!grid) {
+    roadsKept.set(roads, grid = /* @__PURE__ */ new Map());
+    for (const line of roads) for (let i = 1; i < line.length; i++) {
+      const a = line[i - 1], b = line[i], x1 = Math.floor(Math.max(a[0], b[0]) / ROAD_GRID), y1 = Math.floor(Math.max(a[1], b[1]) / ROAD_GRID);
+      for (let x = Math.floor(Math.min(a[0], b[0]) / ROAD_GRID); x <= x1; x++) for (let y = Math.floor(Math.min(a[1], b[1]) / ROAD_GRID); y <= y1; y++) {
+        const k = roadKey(x, y), l = grid.get(k);
+        l ? l.push(a, b) : grid.set(k, [a, b]);
+      }
     }
   }
-  const roadDistance = (p) => {
+  return (p) => {
+    const cx = Math.floor(p[0] / ROAD_GRID), cy = Math.floor(p[1] / ROAD_GRID), fx = p[0] - cx * ROAD_GRID, fy = p[1] - cy * ROAD_GRID;
     let best = Infinity;
-    const cx = Math.floor(p[0] / GRID), cy = Math.floor(p[1] / GRID);
-    for (let x = cx - 2; x <= cx + 2; x++) for (let y = cy - 2; y <= cy + 2; y++) {
-      const l = roadGrid.get(x + "," + y);
-      if (l) for (const [a, b] of l) {
-        const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
-        best = Math.min(best, Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy));
+    for (const [x, y] of roadCells) {
+      // 範圍外的馬路至少 40 公尺遠，所以找到 40 公尺內的之後才能跳過方格
+      if (best < 40 && Math.max(x * ROAD_GRID - fx, fx - (x + 1) * ROAD_GRID, y * ROAD_GRID - fy, fy - (y + 1) * ROAD_GRID) > best + 1e-6) continue;
+      const l = grid.get(roadKey(cx + x, cy + y));
+      if (l) for (let i = 0; i < l.length; i += 2) {
+        const a = l[i], b = l[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))), qx = p[0] - a[0] - t * dx, qy = p[1] - a[1] - t * dy;
+        if (Math.abs(qx) <= best && Math.abs(qy) <= best) best = Math.min(best, Math.hypot(qx, qy));
       }
     }
     return best;
   };
+}
+export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0, only = null, inner = 0, shopfronts = null, fx3 = 0, ctr = null, reuse = null }) {
+  const t0 = performance.now();
+  const roadDistance = roadsNear(roads);
   const chunks = /* @__PURE__ */ new Map();
-  let out = null;
+  let out = null, built = null, spare = null; // spare：一棟一棟建的時候共用同一塊暫存
   const V = new Float64Array(STRIDE);
   const vert = (p, n, sv, lv, hs, rn, col, tnt) => {
     if (mode === 1 ? hs[0] >= 7 : mode === 2 && hs[0] < 7) return;
@@ -351,8 +363,15 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
     }
     const maxLen = Math.max(...edges.map((e2) => e2.len)), south = b.type === "school" ? [...edges].filter((e2) => e2.len >= 0.6 * maxLen).sort((p, q) => p.n[1] - q.n[1])[0] : null, fn = south ? south.n : fronts[0].n, signEdge = south || [...fronts].sort((p, q) => q.len - p.len)[0], shops = !b.mark && b.type !== "school" && b.type !== "temple" && (b.sf !== void 0 ? !!b.sf : hash(b.key, "shop") < (b.style.shop ?? 1));
     const wallColorOf = H(0).tint ? rgb(H(0).tint) : rgb(H(0).color);
-    const dCtr = ctr && (TW2.cage || TW2.arcade) ? ((c) => Math.hypot(c[0] - ctr[0], c[1] - ctr[1]))(obb ? obb.center : ring[0]) : 0;
-    const cageNear = TW2.cage && TW2.num("cageGeo", 0) > 0 && mode !== 1 && ctr && F <= 5 && dCtr <= TW2.num("cageR", 200);
+    const mid = ctr && (TW2.cage || TW2.arcade) ? obb ? obb.center : ring[0] : null, dCtr = mid ? Math.hypot(mid[0] - ctr[0], mid[1] - ctr[1]) : 0;
+    const closeTo = (r) => {
+      if (built && mid) {
+        built.mid = mid;
+        built.near.set(r, dCtr <= r);
+      }
+      return dCtr <= r;
+    };
+    const cageNear = TW2.cage && TW2.num("cageGeo", 0) > 0 && mode !== 1 && ctr && F <= 5 && closeTo(TW2.num("cageR", 200));
     const arcBld = TW2.arcade && !b.mark && !b.quiet && (b.type === "townhouse" || b.type === "apartment" && F < 12) && !H(0).wood && !H(0).civic;
     const inRing = (p) => {
       let yes = false;
@@ -453,7 +472,7 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
           }
         }
         // 樓上窗戶外加的遮雨棚：鐵皮或採光罩，近處才做
-        if (low && role !== "side" && !h.wood && !h.civic && F > 1 && dCtr <= 240) {
+        if (low && role !== "side" && !h.wood && !h.civic && F > 1 && closeTo(240)) {
           const j0 = Math.round(s0 / bw), j1 = Math.round(s1 / bw), rate = role === "front" ? 0.24 : 0.16;
           for (let j = j0; j < j1; j++) for (let k = 1; k < F; k++) {
             const q = rnd(b.id, ei * 7919 + j * 131 + k * 17 + 7e5);
@@ -490,7 +509,7 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
         quad([P(0, 0, bm), P(e2.len, 0, bm), P(e2.len, 0, zg), P(0, 0, zg)], P_PLAIN, bc);
         quad([P(0, 0, zc), P(t02, -D, zc), P(t1, -D, zc), P(e2.len, 0, zc)], P_PLAIN, shade(wallColorOf, 0.82));
         quad([P(e2.len, 0, g(e2.len, 0)), P(t1, -D, g(t1, -D)), P(t02, -D, g(t02, -D)), P(0, 0, g(0, 0))], P_DECK, [0.21, 0.205, 0.195]);
-        const cs = Array.from({ length: bays - 1 }, (_, j) => (j + 1) * bw).filter((s) => s >= t02 + 0.4 && s <= t1 - 0.4), cc = shade(wallColorOf, 0.97), full = dCtr <= TW2.num("arcColR", 150);
+        const cs = Array.from({ length: bays - 1 }, (_, j) => (j + 1) * bw).filter((s) => s >= t02 + 0.4 && s <= t1 - 0.4), cc = shade(wallColorOf, 0.97), full = closeTo(TW2.num("arcColR", 150));
         for (const s of cs) {
           const m = e2.at(s, -0.4);
           box([m[0], m[1], (bottom + zc) / 2], [0.5, 0.5, zc - bottom], P_PLAIN, cc, e2.angle, full ? [2, 3, 5] : [2]);
@@ -804,7 +823,7 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
     }
   }
   let skipped = 0;
-  for (const src of buildings) {
+  for (const src of byCell(buildings, 1280, 16)) {
     const ring = src.rings[0];
     if (!ring || ring.length < 3) {
       skipped++;
@@ -812,11 +831,28 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
     }
     let gmin = Infinity, cx = 0, cy = 0;
     for (const p of ring) {
-      gmin = Math.min(gmin, groundAt(p[0], p[1]));
       cx += p[0] / ring.length;
       cy += p[1] / ring.length;
     }
     if (only && !only(cx, cy)) continue;
+    const key = Math.floor(cx / chunkSize) + "," + Math.floor(cy / chunkSize);
+    let c = chunks.get(key);
+    if (!c) chunks.set(key, c = { data: null, used: 0, pages: [], index: [], marks: [], parts: [], indices: 0, n: 0, count: 0 });
+    c.count++;
+    const add = (part) => {
+      if (!part.n) return;
+      c.marks.push(c.indices, cellOf(ring, 1280, 16));
+      c.parts.push(part);
+      c.n += part.n;
+      c.indices += part.idx.length;
+    };
+    // 上次算過、離鏡頭遠近也沒跨過會改變細節的那幾條線，就直接用
+    const had = reuse?.get(src), same = had?.find((o) => [...o.near].every(([r, yes]) => Math.hypot(o.mid[0] - ctr[0], o.mid[1] - ctr[1]) <= r === yes));
+    if (same) {
+      add(same.part);
+      continue;
+    }
+    for (const p of ring) gmin = Math.min(gmin, groundAt(p[0], p[1]));
     const sfe = shopfronts ? shopfronts.b[src.id] : void 0, sf = !shopfronts ? void 0 : sfe && sfe.r === ring.length ? new Map(sfe.e.map(([ei, bays, vk, cv]) => [ei, { bays: new Set(bays), vk, cg: cv?.length ? new Map(cv.flatMap(([brand, j0, n], gi) => Array.from({ length: n }, (_, d) => [j0 + d, { gi, code: cvsCode(brand, j0, n) }]))) : null }])) : null;
     const b = { sf, quiet: !!(shopfronts && shopfronts.x[src.id]), key: src.id, wallKey: wallKey(src), id: seed(src.id), type: src.type || "townhouse", floors: Math.max(1, src.floors || 1), h: Math.max(3, src.h || 6), color: wallHex(src), roof: src.roof || "flat", finish: src.finish, addon: Number(src.addon) || 0.3, style: STYLES[src.style] || HILL_STYLES[src.style] || STYLES.town, styleKey: src.style, mark: src.mark, markName: src.markName, sceneRoof: src.sceneRoof, rings: src.rings, ground: gmin, cols: src.canopy?.cols, facility: src.facility };
     if (src.rc) b.rc = src.rc;
@@ -827,24 +863,34 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
     if (src.tw2Plain) b.tw2Plain = 1;
     if (src.tw2Gym) b.tw2Gym = src.tw2Gym;
     if (src.tw2Stand) b.tw2Stand = src.tw2Stand;
-    const key = Math.floor(cx / chunkSize) + "," + Math.floor(cy / chunkSize);
-    let c = chunks.get(key);
-    if (!c) chunks.set(key, c = { data: null, used: 0, pages: [], index: [], n: 0, count: 0 });
-    out = c;
-    c.count++;
+    if (reuse) {
+      out = { data: spare, used: 0, pages: [], index: [], n: 0 };
+      built = { mid: null, near: new Map(), part: null };
+    } else {
+      out = c;
+      c.marks.push(c.index.length, cellOf(ring, 1280, 16));
+    }
     try {
       buildOne(b);
     } catch (err) {
       skipped++;
+    }
+    if (reuse) {
+      spare = out.data;
+      built.part = out.n ? finishBuildingChunk(out, packChunk) : { n: 0 };
+      if (had) had.push(built);
+      else reuse.set(src, [built]);
+      add(built.part);
     }
   }
   const result = [];
   let verts = 0, rawVerts = 0, bytes = 0;
   for (const [key, c] of chunks) {
     if (!c.n) continue;
-    const packed = finishBuildingChunk(c, packChunk);
+    const packed = reuse ? mergeBuildingParts(c.parts, c.n, c.indices) : finishBuildingChunk(c, packChunk);
+    packed.runs = runsOf(packed.pos, packed.idx, c.marks);
     verts += c.n;
-    rawVerts += c.index.length;
+    rawVerts += packed.idx.length;
     bytes += packed.bytes;
     result.push({ key, buildings: c.count, ...packed });
   }

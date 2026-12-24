@@ -4,7 +4,8 @@ import { layout } from '../../fleet/c137/sizes.mjs';
 import { openings } from '../../fleet/c137/fleet.mjs';
 import { tiles } from '../../fleet/c137/paint.mjs';
 import { blue, sanying, ankeng, ALISHAN } from './loco.mjs';
-// 內裝：cloth 椅布、alt 另一種椅布、cover 頭枕布、shell 椅背後面、floor 地板、wall 牆、low 窗台以下、end 隔板、ceil 天花板
+import { kitOf } from './tour.mjs';
+// 內裝：cloth 椅布、alt 另一種椅布、cover 頭枕布（長椅是椅背上半）、shell 椅背後面、floor 地板、wall 牆、low 窗台以下、end 隔板、ceil 天花板
 // 椅子的樣子 seat：recline 對號椅、shell 塑膠長椅、bench 布面長椅、tub 一般橫排椅。strap 吊環、pole 扶手桿、rack 行李架、drape 窗簾、shade 捲簾
 const grey = '#dfe2e2', steel = '#c3cacd';
 export const CARS = {
@@ -16,9 +17,15 @@ export const CARS = {
   blue: { model: 'chu', n: 5, tint: blue, seat: 'recline', back: .62, cloth: '#23392d', shell: '#23392d', arm: '#23292a', floor: '#77736a', wall: '#4d86b5', low: '#467dab', end: '#4a80ad', ceil: '#c9bb9c', rack: '#c9ccca', lamp: 'tube' },
   'thsr-700t': { model: 'thsr700t', n: 12, seat: 'recline', cloth: '#1c666d', cover: '#ced1d0', shell: '#4a4744', arm: '#3b3b3c', floor: '#8f8b80', wall: '#e9e8e3', low: '#e1e0da', end: '#d6d8d6', ceil: '#eeeeea', rack: '#1272ad', shade: .1 },
   'alishan-dl': { model: 'dl', n: 6, seat: 'recline', back: .66, cloth: '#5f8f63', cover: '#93bf8f', shell: '#567f59', arm: '#b8935c', floor: '#5b86b8', wall: '#e4dcc8', low: '#c79d68', end: '#c39a66', ceil: '#e6ddc6', rack: '#b98f5c' },
+  emu900: { model: 'emu900', n: 10, seat: 'bench', cloth: '#5763b4', cover: '#79b9e4', floor: '#8b919b', wall: '#e2e5e6', low: '#d6dadc', end: '#d0d5d7', ceil: '#eef0f0', strap: '#eef0ee', pole: steel, rack: '#b4bec6' },
+  emu500: { model: 'emu500', n: 4, seat: 'bench', cloth: '#2b3a3b', floor: '#4f8460', wall: '#dedbd0', low: '#d3d0c5', end: '#d0cdc2', ceil: '#e4dfd0', strap: '#dccba4', pole: steel },
+  haifeng: kitOf('haifeng'),
+  shanlan: kitOf('shanlan'),
   emu800: { model: 'emu800', n: 8, seat: 'tub', cloth: '#2d3a78', floor: '#8fa3ab', wall: grey, low: '#d5d9da', end: '#cfd4d6', ceil: '#e9ebea', strap: '#eef0ee', pole: steel, rack: '#3b57a3' },
   dr1000: { model: 'dr1000', n: 3, seat: 'bench', cloth: '#2f7a5c', floor: '#b3c6b4', wall: '#dcdcd2', low: '#d2d2c7', end: '#d5d5cb', ceil: '#e7e7e0', strap: '#eceee9', pole: steel, rack: '#c6cbca', drape: '#ddd6be' },
   c381: { model: 'c381', n: 6, seat: 'shell', cloth: '#3f5a9a', alt: '#3f9d97', floor: '#c9cbc7', wall: grey, low: '#d3d7d8', end: '#cdd2d3', ceil: '#eceeed', strap: '#8a5a4a', pole: steel },
+  // 新北投、小碧潭支線的三節編組
+  c371: { model: 'c371', n: 3, seat: 'shell', cloth: '#6cc4c4', floor: '#ddd7c8', wall: '#dfe2e2', low: '#d0d4d6', end: '#ccd1d3', ceil: '#eef0ee', strap: '#e3b21c', pole: steel },
   c321: { model: 'c321', n: 6, seat: 'shell', cloth: '#4fa9ad', floor: '#d6cfbf', wall: '#d2d8da', low: '#c5cdd1', end: '#c2cacf', ceil: '#eceeed', strap: '#eef0ee', pole: steel },
   bt370: { model: 'br', n: 4, seat: 'shell', cloth: '#4a80bf', floor: '#a3b3cf', wall: '#e3e1da', low: '#dbd9d1', end: '#d6d5ce', ceil: '#eeeeea', strap: '#d9dcdc', pole: '#6e8bb0', free: true },
   y100: { model: 'yellow', n: 4, seat: 'shell', cloth: '#f0bd2e', alt: '#2f468c', floor: '#d8d8d4', wall: '#e4e4df', low: '#d9d9d4', end: '#d5d5cf', ceil: '#efefeb', strap: '#eebb2a', pole: '#eebb2a', free: true },
@@ -44,7 +51,7 @@ export function shapeOf(p, atlas) {
   const L = p.bodyLengthM / 2, r = L - p.nose, s = { p, L, r, m: p.ext && p.diesel && p.i % 3 === 2 && !p.last ? -1 : 1, f: p.flip ? -1 : 1 };
   if (p.ext) {
     const o = openings(p), cw = p.hsr ? 0 : p.tram ? .83 : p.rubber ? .64 : p.forest ? .67 : 1.185;
-    Object.assign(s, { glass: o.glass, doors: o.doors, dw: o.dw, doorY: p.base + .929, doorH: 1.886, cy: p.paneY, ch: p.windowH, cabs: p.cab && !p.power && cw ? [{ z: r - cw / 2 - .076, w: cw }] : [], cabH: p.windowH * .963 });
+    Object.assign(s, { glass: o.glass, doors: o.doors, dw: o.dw, doorY: p.base + .929, doorH: 1.886, cy: p.paneY, ch: p.windowH, cabs: p.cab && !p.power && cw ? [{ z: r - (p.cabW || cw) / 2 - .076, w: p.cabW || cw }] : [], cabH: p.cabT || p.windowH * .963, cabY: p.cabY });
     s.front = p.cab ? cw ? r - cw - .2 : r - .1 : L - .12; s.back = -L + .12; s.round = p.tram ? .13 : p.hsr ? .16 : p.metro ? .09 : p.id.startsWith('temu') ? .11 : .06; s.empty = p.power || !o.glass.length;
     s.arc = p.forest && p.power ? [90, 91] : p.hsr ? [p.roof - 1.05, p.roof + .02] : [p.roof - .62, p.roof + .02]; s.low = p.floor;
     // 機車：沒有客室，只有駕駛室看得進去。hood 是柴油機車那種獨立的駕駛室，其餘在車頭車尾各一間
@@ -54,10 +61,10 @@ export function shapeOf(p, atlas) {
     Object.assign(s, { glass: o.panes.filter(a => a.role === 'seat'), doors: o.doors, dw: p.doors + .087, doorH: (m ? 1.86 : d ? 1.8 : 1.84) + .044, cy: m ? 2.355 : 2.35, ch: m ? 1.036 : 1.01, cabs: o.panes.filter(a => a.role === 'cab').map(a => d && a.z < 0 ? { z: -8.59, w: .66 } : a), cabH: m ? 1.036 : 1.01 });
     s.doorY = p.base + (s.doorH - .044) / 2; s.front = p.cab ? d ? 7.42 : m ? 9.05 : 6.62 : L - .12; s.back = d ? -7.42 : -L + .12; s.round = m ? .08 : .06; s.arc = [p.roof - .6, p.roof + .03]; s.low = .8;
   }
-  s.skin = p.width / 2 - .03; s.base = p.base;
+  s.skin = p.width / 2 - .03; s.base = p.base; if (p.round) s.round = p.round;
   // 車門、駕駛室側窗的玻璃：左右兩側的貼圖互為鏡像，單片的取兩邊都有的範圍
   const cut = (list, w, h, y, panes) => { const out = []; let lo = 0, hi = 0; for (const [a, b, t, d] of panes) { lo = y + h * (.5 - d); hi = y + h * (.5 - t); for (const c of list) { const A = (a - .5) * (w ?? c.w), B = (b - .5) * (w ?? c.w), l = Math.max(A, -B), g = Math.min(B, -A); if (panes.length > 1) out.push([c.z + A, c.z + B]); else out.push([c.z + l, c.z + g]); } } return { spans: out, lo, hi }; };
-  s.doorGlass = cut(s.doors.map(z => ({ z })), s.dw, s.doorH, s.doorY, panesIn(atlas, 'door')); if (s.crews) s.doorGlass = cut(s.crews, .819, 1.836, 2.142, panesIn(atlas, 'crew')); const g = panesIn(atlas, 'cab'); s.cabGlass = cut(s.cabs, null, s.cabH, s.cy, g.length ? [[g[0][0], g.at(-1)[1], g[0][2], g[0][3]]] : g); // 中間的窗框在貼圖上，牆上開一整格
+  s.doorGlass = cut(s.doors.map(z => ({ z })), s.dw, s.doorH, s.doorY, panesIn(atlas, 'door')); if (s.crews) s.doorGlass = cut(s.crews, .819, 1.836, 2.142, panesIn(atlas, 'crew')); s.tall = p.open ? p.open(p).tall : []; for (const o of s.tall) s.doorGlass.spans.push([o.z - o.w / 2 + .075, o.z + o.w / 2 - .075]); const g = panesIn(atlas, 'cab'); s.cabY ||= s.cy; s.cabGlass = cut(s.cabs, null, s.cabH, s.cabY, g.length ? [[g[0][0], g.at(-1)[1], g[0][2], g[0][3]]] : g); // 中間的窗框在貼圖上，牆上開一整格
   return s;
 }
 

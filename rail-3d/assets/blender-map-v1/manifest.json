@@ -497,7 +497,7 @@
       "appearance": "blender-map-lod",
       "source": {
         "metadata": "rail-3d/assets/garage-blender-v1/haifeng.json",
-        "rawSha256": "6dad2b2db020a1729cc28fed2a74192f015fea9d930900652e8474e2b67e3b0f",
+        "rawSha256": "f367e3ba2a0b85316543d5f47196a4be33d132ea40b4310d524352c97e925c03",
         "engineeringDimensionsM": null
       },
       "sources": [
@@ -530,7 +530,7 @@
       "appearance": "blender-map-lod",
       "source": {
         "metadata": "rail-3d/assets/garage-blender-v1/shanlan.json",
-        "rawSha256": "6dad2b2db020a1729cc28fed2a74192f015fea9d930900652e8474e2b67e3b0f",
+        "rawSha256": "66f62e81aa3661e2d9119248f59b4a5c1add6f6c4eee3cef719b1b685e7b45a6",
         "engineeringDimensionsM": null
       },
       "sources": [
@@ -3471,9 +3471,9 @@
     },
     "haifeng": {
       "file": "haifeng.bin",
-      "sha256": "48e867905ccc48ee8b25a1559e26ae26664156fca3c7bdc88c633ff1efc120d2",
-      "byteLength": 954960,
-      "vertexCount": 23874,
+      "sha256": "694e6bc2d8e7f78853480a000df7cd0bf0a8992ba21c44cb56b8f103a1ed0c63",
+      "byteLength": 959520,
+      "vertexCount": 23988,
       "min": [
         -4.64900016784668,
         -1.4809999465942383,
@@ -3486,14 +3486,14 @@
       ],
       "source": {
         "metadata": "rail-3d/assets/garage-blender-v1/haifeng.json",
-        "rawSha256": "6dad2b2db020a1729cc28fed2a74192f015fea9d930900652e8474e2b67e3b0f",
+        "rawSha256": "f367e3ba2a0b85316543d5f47196a4be33d132ea40b4310d524352c97e925c03",
         "engineeringDimensionsM": null
       },
       "appearance": "blender-map-lod"
     },
     "haifeng-mid": {
       "file": "haifeng-mid.bin",
-      "sha256": "834633c010799c5aad820dcf55b0e7643f3999e18c9c3d4cb083eab121a44820",
+      "sha256": "be1e09da983b97c917ac4c9fb8c57984b6ae4bd654df7d99008b1965848ea8c3",
       "byteLength": 919800,
       "vertexCount": 22995,
       "min": [
@@ -3508,16 +3508,16 @@
       ],
       "source": {
         "metadata": "rail-3d/assets/garage-blender-v1/haifeng.json",
-        "rawSha256": "6dad2b2db020a1729cc28fed2a74192f015fea9d930900652e8474e2b67e3b0f",
+        "rawSha256": "f367e3ba2a0b85316543d5f47196a4be33d132ea40b4310d524352c97e925c03",
         "engineeringDimensionsM": null
       },
       "appearance": "blender-map-lod"
     },
     "shanlan": {
       "file": "shanlan.bin",
-      "sha256": "42e77ca30be1d9178325c51d0ab4d2897297b69121da152c01060498668be377",
-      "byteLength": 954960,
-      "vertexCount": 23874,
+      "sha256": "18fbd34c1d1da89bb99628e6157201ef1035f4bc762f3e84c44d5c583f7e45d1",
+      "byteLength": 954240,
+      "vertexCount": 23856,
       "min": [
         -4.64900016784668,
         -1.4809999465942383,
@@ -3530,14 +3530,14 @@
       ],
       "source": {
         "metadata": "rail-3d/assets/garage-blender-v1/shanlan.json",
-        "rawSha256": "6dad2b2db020a1729cc28fed2a74192f015fea9d930900652e8474e2b67e3b0f",
+        "rawSha256": "66f62e81aa3661e2d9119248f59b4a5c1add6f6c4eee3cef719b1b685e7b45a6",
         "engineeringDimensionsM": null
       },
       "appearance": "blender-map-lod"
     },
     "shanlan-mid": {
       "file": "shanlan-mid.bin",
-      "sha256": "cfb5072cecdfecc66f46740b460a35efd6931077a997c5accf6d1c8f91358be4",
+      "sha256": "84f8a2564d335347774f03a7d6edba94f419c4fa919af839b35c27b34741a3db",
       "byteLength": 919800,
       "vertexCount": 22995,
       "min": [
@@ -3552,7 +3552,7 @@
       ],
       "source": {
         "metadata": "rail-3d/assets/garage-blender-v1/shanlan.json",
-        "rawSha256": "6dad2b2db020a1729cc28fed2a74192f015fea9d930900652e8474e2b67e3b0f",
+        "rawSha256": "66f62e81aa3661e2d9119248f59b4a5c1add6f6c4eee3cef719b1b685e7b45a6",
         "engineeringDimensionsM": null
       },
       "appearance": "blender-map-lod"

@@ -60,3 +60,23 @@ export function finishBuildingChunk(chunk, pack) {
   chunk.pages.length = 0;
   return { ...result, idx, n, bytes };
 }
+
+// 把一棟一棟分開打包的結果接成一塊，跟一口氣建出來的逐位元相同
+export function mergeBuildingParts(parts, n, indices) {
+  const result = {}, idx = n > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
+  let bytes = idx.byteLength;
+  for (const [key, first] of Object.entries(parts[0])) {
+    if (key === 'idx' || !ArrayBuffer.isView(first)) continue;
+    const merged = new first.constructor(first.length / parts[0].n * n);
+    let offset = 0;
+    for (const part of parts) { merged.set(part[key], offset); offset += part[key].length; }
+    result[key] = merged;
+    bytes += merged.byteLength;
+  }
+  let vertex = 0, at = 0;
+  for (const part of parts) {
+    for (let i = 0; i < part.idx.length; i++) idx[at++] = part.idx[i] + vertex;
+    vertex += part.n;
+  }
+  return { ...result, idx, n, bytes };
+}

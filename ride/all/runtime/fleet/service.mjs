@@ -30,9 +30,23 @@ export function segment(G, routeId, i) {
   const n = G.stations.length;
   if (!b) return { from: i, to: i + 1, dir: 1 };
   const name = (k) => G.bStations[k]?.name;
+  // 兩個方向站序相反時直接照位置對：環線頭尾兩站同名，用站名找會認成另一頭
+  if (G.stations[n - 1 - i]?.name === name(i) && G.stations[n - 2 - i]?.name === name(i + 1)) return { from: n - 1 - i, to: n - 2 - i, dir: -1 };
   const from = G.stations.findIndex((s) => s.name === name(i)), to = G.stations.findIndex((s) => s.name === name(i + 1));
   if (from < 0 || to < 0) return { from: n - 1 - i, to: n - 2 - i, dir: -1 };
   return { from, to, dir: Math.sign(to - from) };
+}
+// 班表檔裡的站點里程是產檔當時的 a 方向。改用車窗這個方向自己的里程，
+// 別班車在每一段的位置都跟本車同一把尺，換站間時才不會跳。
+export function alignStations(G, routeId, catalog) {
+  if (G?.sys !== "metro" || G.alignedTo === routeId) return G;
+  const own = catalog?.find((c) => c.id === routeId)?.stations, n = G.stations.length, back = routeId === G.routes.b;
+  if (own?.length !== n) return G;
+  const at = (j) => own[back ? n - 1 - j : j];
+  if (G.stations.some((s, j) => s.name !== at(j).name)) return G;
+  G.stations = G.stations.map((s, j) => ({ ...s, s: back ? own[n - 1].s - at(j).s : at(j).s }));
+  G.alignedTo = routeId;
+  return G;
 }
 const at = (t, j) => t.st.find((x) => x[0] === j);
 const nm = (n) => String(n).replace(/臺/g, "台").replace(/\s+/g, "").replace(/\(.*\)$/, "");

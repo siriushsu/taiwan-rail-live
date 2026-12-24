@@ -99,6 +99,11 @@
   Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'none'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.railisland.tw; media-src 'self' data: blob: https://tiles.railisland.tw; font-src 'self' data:; frame-src 'none'; worker-src 'self' blob:; connect-src 'self' https://tiles.railisland.tw https://cloudflareinsights.com
   X-Robots-Tag: noindex
 
+# 地圖頁換上、換下列車視角時經過的轉接頁。這條跟地圖頁不同，瀏覽器進出都會換程序，舊頁的記憶體才會馬上放掉。
+/ride/relay/
+  Cross-Origin-Opener-Policy: same-origin
+  X-Robots-Tag: noindex
+
 # 其他車廂頁也只允許同源嵌入。
 /ride/tra/view/
   ! X-Frame-Options

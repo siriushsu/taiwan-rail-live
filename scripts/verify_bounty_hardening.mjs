@@ -2230,6 +2230,7 @@ const PL_PINS = [
   ['判定：誤點加成（這一班已入帳的加成）', /FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=w AND day=\? AND kind='adjust' AND substr\(ref, 1, 5\) = 'late\|' AND instr\(ref, \?\) > 0\)/],
   ['bounty-me：誤點加成紀錄', /^SELECT ref, delta FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=\? AND kind='adjust' AND substr\(ref,1,5\)='late\|' ORDER BY day DESC LIMIT 240$/],
   ['bounty-me：誤點車的搭乘紀錄', /^SELECT trip_date, train_no, sys, late FROM ride_log INDEXED BY sqlite_autoindex_ride_log_1 WHERE actor=\? AND late > 0$/],
+  ['bounty-me：巡軌島民稱號', /^SELECT \(SELECT COUNT\(\*\) FROM \(SELECT 1 FROM bounty_samples INDEXED BY idx_samples_trip WHERE actor=\? AND verdict='ok' .* FROM ride_log INDEXED BY sqlite_autoindex_ride_log_1 WHERE actor=\? AND late > 0 LIMIT \?\)\) AS late,/],
   ['判定：入帳（這一班沒入過帳）', /NOT EXISTS \(SELECT 1 FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=w AND day=\? AND \(\(kind='trip' OR/],
   ['認領：刪同一張卡的舊認領', /^DELETE FROM bounty_claims INDEXED BY idx_claims_actor WHERE actor=\? AND status='open' AND train_kind=\?/],
   ['認領：回傳的認領人數', /COUNT\(DISTINCT actor\) AS n FROM bounty_claims INDEXED BY idx_claims_unit WHERE seg_key=\?/],

@@ -28,6 +28,7 @@ export function simpleBuildingBuffers(list, i8) {
     return v;
   }
   const idx = {
+    get length() { return used; },
     push(a, b, c, d, e, f) {
       indices[used++] = a;
       indices[used++] = b;

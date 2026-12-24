@@ -465,9 +465,9 @@
           w.ride?.paint23?.();
         };
         rec.snapDone = (async () => {
-          // 初次載入時，缺報追趕中的地圖可能已多走一段。趁上車畫面還在先對時。
-          const initial=tr.sys==='tra_sched' && state.clockAtNow && !rec.warm && !rec.paused ? drift() : null;
-          if (rec.warm || rec.paused || rec.trackRate===0 || (initial && (initial.over || Math.abs(initial.eS)>3))) {
+          // 載入要好幾秒，地圖上的車照樣往前開。趁上車畫面還在先對時，不然進場後只能每秒多走 0.18 秒慢慢追。
+          const initial=rec.warm || rec.paused ? null : drift();
+          if (rec.warm || rec.paused || rec.trackRate===0 || (initial && (initial.over || Math.abs(initial.eS)>.75))) {
             w.core90.play(false);
             await ride.ready;
             if (!rec.live) return;
@@ -2058,6 +2058,7 @@
       showToast(T(failure),{wrap:true});
     }
   }
+  const relays = typeof RIDE_RELAY !== 'undefined', lite = relays && RIDE_LITE; // App 的車窗外殼沒有地圖，不用交接
   let closing=null;
   window.RideTransport=Object.freeze({snapshot,seek,play,rate,
     canEnter:()=>!!target(),
@@ -2066,10 +2067,134 @@
       const t=!cur && target();
       return !!(t && await board(t,'transport'));
     },
-    exit:()=>exitRide('transport')
+    exit:()=>exitRide('transport'),
+    transfer:lite ? transfer : null
   });
   // 車窗、行程與天色共用同一個可暫停的時鐘。地圖停畫期間仍更新環境橋接。
   setInterval(() => { if (riding && cur) cur.traffic(cur.mapSec(),true); },1000);
+  // ── 記憶體較小的手機，地圖加上車窗會超過系統給一個網頁的上限，整頁被收掉重開 ──
+  // 上車時先記下這班車。真的被收掉，重開的那一頁只載這個系統（index.html 的 RIDE_LITE），自動接回同一班；
+  // 之後這台手機（RideQuality.lite）上車就直接換成那一頁。下車，或換到別的系統，再重開一次。
+  const lineAt = f => f.ln || (f.core ? metroCoreLineForId(f.systemId, f.lineId) : trtcOfficialLineForId(f.lineId));
+  const spot = i => i?.pos && [i.pos.lat ?? i.lat, i.pos.lon ?? i.lon];
+  // 重開後怎麼認出同一班：台鐵、高鐵、林鐵用車次，捷運用班次或官方編號，另外記終點和位置備用。
+  // 台鐵、高鐵另外帶著完乘進度（同 index.html 的 photoOrigin）。只載一個系統的那一頁不蓋章，回完整地圖才判定。
+  const PROGRESS = ['followTimeJumped', 'followStartEff', '_lapAcc', '_lapPrev', '_followSpeedSaved', '_preFollowSpd'], NEVER = 1e9;
+  function passenger() {
+    const tr = state.followTrain, f = state.freqFollow;
+    if (tr) {
+      if (isMyTrain(tr)) return null;
+      const progress = Object.fromEntries(PROGRESS.map(k => [k, state[k]])), was = lite && RIDE_RELAY.who;
+      if (lite) progress.followStartEff = was?.train === String(tr.train) ? was.progress.followStartEff : NEVER;
+      return { sys:tr.sys, train:String(tr.train), dep:tr.stops[0].depSec, progress };
+    }
+    const ln = f && lineAt(f); if (!ln) return null;
+    const i = info(f, state.simSec);
+    return { sys:freqSysIdOf(ln), line:ln.id, core:!!f.core, id:f.vehicleId, trip:f.tr && freqTripKey(ln, f.tr), k:f.k, term:i?.termName, at:spot(i) };
+  }
+  // 找得到就跟回去。官方名冊晚幾秒才到，先等；等太久（late）就改用時刻表上最近的一班。
+  function recognise(p, late) {
+    if (p.train) {
+      const same = state.trains.filter(o => o.sys === p.sys && String(o.train) === p.train);
+      const tr = same.find(o => o.stops[0].depSec === p.dep) || same[0];
+      if (!tr) return false;
+      setFollow(tr, false, true, { keepNow:true });
+      Object.assign(state, p.progress, lite && { followStartEff:NEVER });
+      return state.followTrain === tr;
+    }
+    const ln = [...state.lines || [], ...state.decoLines || []].find(l => l.id === p.line && freqSysIdOf(l) === p.sys);
+    if (!ln) return false;
+    const live = [
+      ...(metroCoreItemsForLine(ln) || []).map(v => ({ ln, core:true, systemId:v.systemId, vehicleId:v.vehicleId })),
+      ...(trtcOfficialItemsForLine(ln) || []).map(v => ({ ln, vehicleId:v.vehicleId }))
+    ], timed = (ln._tt || []).map(tr => ({ ln, tr }));
+    const far = h => {
+      const i = info({ ...h, lineId:ln.id }, state.simSec), q = spot(i);
+      return q && p.at && i.termName === p.term ? Math.hypot((q[0] - p.at[0]) * 111000, (q[1] - p.at[1]) * 101000) : Infinity;
+    };
+    const nearest = list => list.map(h => [far(h), h]).filter(x => x[0] < 2000).sort((a, b) => a[0] - b[0])[0]?.[1];
+    const hit = p.id != null ? live.find(h => String(h.vehicleId) === String(p.id) && !!h.core === p.core) || nearest(live) :
+      p.trip ? timed.find(h => freqTripKey(ln, h.tr) === p.trip) : p.k != null ? { ln, k:p.k } : null;
+    const found = hit || (late && nearest(timed));
+    if (found) setFreqFollow(found);
+    return !!found && !!state.freqFollow;
+  }
+  function relay(more) {
+    const m = M.raw, c = M.getCenter(), who = passenger();
+    const home = lite ? { ...RIDE_RELAY.home, at:who?.at || [c.lat, c.lng] } : { group:state.group, at:[c.lat, c.lng], zoom:M.getZoom(), pitch:m.getPitch(), bearing:m.getBearing(),
+      sel:[...(state.mode === 'sched' ? state.schedSel : state.freqSel) || []] };
+    try {
+      sessionStorage.setItem('trainmap-ride-relay', JSON.stringify({ at:Date.now(), url:location.href, sys:who?.sys, who, home,
+        clock:{ live:!!state.clockAtNow, sec:state.simSec, speed:state.speedMult, playing:!!state.playing }, ...more }));
+      return true;
+    } catch (e) { return false; }
+  }
+  let leaving = false;
+  // 直接重新整理會留在同一個程序，舊頁還沒回收就疊上新頁，所以繞經 ride/relay/ 換一個程序。
+  // 先確認連得上再換頁，不然在隧道裡會掉到瀏覽器的錯誤頁：上車連不上就留在地圖，下車與換車等連上再走。
+  async function reopen(more) {
+    if (leaving || !relay(more)) return false;
+    leaving = true;
+    rideCover(more.say);
+    while (!await fetch('./ride/relay/', { cache:'no-store', signal:AbortSignal.timeout(8000) }).then(r => r.ok, () => false)) {
+      if (!lite) {
+        leaving = false;
+        sessionStorage.removeItem('trainmap-ride-relay');
+        document.documentElement.classList.remove('ride-cover');
+        showToast(T(failure), { wrap:true });
+        return true;
+      }
+      await sleep(2000);
+    }
+    relay(more); // 等了一會兒，時刻與位置重記一次
+    sessionStorage.removeItem('trainmap-ride-quality-live'); // 換了程序，舊頁的 pagehide 可能比新頁開好還晚；先清掉，才不會被當成當掉
+    location.replace('./ride/relay/');
+    return true;
+  }
+  const boarding = label => T('正在進入列車視角') + (label ? '\n' + label : '');
+  // 下車：換回完整地圖，還是跟著同一班車
+  function goHome(failed) {
+    reopen({ lite:false, failed, say:T('回地圖') });
+  }
+  // 車窗裡換到別的系統
+  function transfer(sys, key, tour) {
+    // 在完整地圖上換路線會切到「全台」，下車後也照這樣
+    const home = { ...RIDE_RELAY.home, group:'all', sel:[] };
+    reopen({ lite:true, sys, who:null, home, swap:{ key, tour }, say:boarding() });
+  }
+  async function resume(r) {
+    const until = async (ok, ms) => {
+      for (const t0 = performance.now();; await sleep(100)) {
+        const t = performance.now() - t0; let v = null;
+        try { v = ok(t); } catch (e) {}
+        if (v || t > ms) return v;
+      }
+    };
+    await until(() => state.ready && state.wallDay, 60000); // 日期晚一拍才有，太早上車，班次代號會少了日期
+    const c = r.clock;
+    if (!c.live) {
+      setSimSec(c.sec + (r.crash && c.playing ? (Date.now() - r.at) / 1000 * c.speed : 0));
+      setSpeed(c.speed);
+    }
+    setPlaying(c.playing);
+    if (r.swap) {
+      await until(() => window.RideExplore, 10000);
+      await window.RideExplore.arrive(r.swap);
+    } else {
+      const found = r.who && await until(t => recognise(r.who, t > 12000), 20000);
+      if (!lite) {
+        if (found) M.raw.jumpTo({ pitch:r.home.pitch, bearing:r.home.bearing });
+        if (r.failed) showToast(T(failure), { wrap:true });
+        return;
+      }
+      const t = found && await until(target, 10000);
+      if (t) await board(t, 'relay');
+    }
+    await sleep(1000); // 按取消或載入失敗時，exitRide 自己會帶著對的理由回地圖，讓它先走
+    if (!cur) goHome(true);
+  }
+  if (relays && RIDE_RELAY) resume(RIDE_RELAY);
+
   // 進場途中出了沒料到的錯，也要把地圖還給乘客。
   const board = (t, how) => enterRide(t, how).catch(e => {
     console.warn('[列車視角]', e);
@@ -2088,7 +2213,13 @@
   }
   addEventListener('keydown', e => { if (e.key === 'Escape' && cur && !riding) { e.preventDefault(); e.stopImmediatePropagation(); exitRide('esc'); } }, true);
   async function enterRide(t, how) {
-    if (riding || cur || closing || ov?.classList.contains('on')) return;
+    if (riding || cur || closing || leaving || ov?.classList.contains('on')) return;
+    if (relays && !lite && !matchMedia('(pointer:fine)').matches && passenger()) {
+      const next = { lite:true, say:boarding(t.label) };
+      if (!window.RideQuality?.lite) relay({ ...next, crash:true });
+      else if (await reopen(next)) return;
+    }
+    if (lite) document.documentElement.dataset.ride = '';
     unlockAudio();
     const rec = { key: t.key, how, t0: performance.now(), wall0: Date.now(), url: t.url, label: t.label };
     prepareTransport(rec,t);
@@ -2107,7 +2238,7 @@
     const joined = !reuse && pre?.key === t.key ? pre : null; // 預載到一半就按，接著等同一個
     if (pre && !joined) dropPre();
     pre = null;
-    const fly = () => { rec.flight ||= window.RideFlight?.start(rec, { view:() => rec.frame?.contentWindow, ms:FLY_MS }) || null; };
+    const fly = () => { if (!lite) rec.flight ||= window.RideFlight?.start(rec, { view:() => rec.frame?.contentWindow, ms:FLY_MS }) || null; };
     fly();
     placePill();
     ov.className = 'on';
@@ -2178,6 +2309,7 @@
       if (cur !== rec) return;
       blending = false; ov.classList.add('dim'); rec.flight?.hold(); // 地圖停畫
       document.body.classList.remove('en1-wait');
+      document.documentElement.classList.remove('ride-cover');
     }, 400);
     try { ifr.focus(); } catch (e) {}
     alignPlayback(rec);
@@ -2218,6 +2350,8 @@
       const s = d.createElement('style'); s.textContent = '#weather,#tw1Follow,#route,#menu,#step,#reverse,#play,#rate,#l90end,#meet90,#mm1map,#mini95map{display:none!important}#mm1 .row{grid-template-columns:1fr 1fr!important}#l90bar{pointer-events:none!important}@media(max-width:560px) and (orientation:portrait){  body.s22ride.clear #rideTop50{grid-template-areas:"info ." "caption caption"}  body.s22ride.clear #info50{flex-direction:column;align-items:flex-start;min-width:0;min-height:48px}  body.s22ride.clear #info50 #hint{max-width:100%}}';
       d.head.appendChild(s);
       d.addEventListener('click', e => { const a = e.target.closest && e.target.closest('#mini95map,#mm1map'); if (a && ifr === f) { e.preventDefault(); e.stopPropagation(); exitRide('mini'); } }, true);
+      // 整頁重開後還沒有點擊，喇叭放行要等乘客碰一下車窗
+      d.addEventListener('pointerup', () => { if (ifr === f && f.__busOn && !running()) actx.resume().catch(() => {}); }, true);
       d.addEventListener('keydown', e => { if (ifr === f && !d.querySelector('dialog[open]') && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); exitRide('esc'); } }, true);
     };
     const iv = setInterval(() => { if (!f.isConnected) return clearInterval(iv); tryHook(); let d; try { d = f.contentDocument; } catch (e) {} if (d && d.__en1 && d.readyState !== 'loading') { clearInterval(iv); hookEdges(d); } }, 20);
@@ -2277,6 +2411,7 @@
       closing = null;
       rest();
     })();
+    if (lite) setTimeout(() => { if (!cur) goHome(/failed/.test(how)); }, how === 'transport' ? 900 : 0); // 換車會先下車再上車，等一下
     changed();
     return closing;
   }

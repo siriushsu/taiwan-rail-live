@@ -22,11 +22,12 @@ await page.goto(`${base.origin}/?g=all&opening=0&lang=zh-TW&t=10:00`, { waitUnti
 await page.waitForFunction(() => typeof state !== 'undefined' && state.ready && window.S21Rail && window.RideTransport && state.xmasSleigh?.recs?.length, null, { timeout: 60000 });
 
 // 挑一趟正在兩站之間跑的雪橇，按跟車卡上的按鈕
+let pick = 0;
 async function board() {
-  await page.evaluate(() => {
+  await page.evaluate(pick => {
     const now = state.simSec, runs = state.xmasSleigh.recs.map(tr => { const s = tr.stops; for (let i = 0; i + 1 < s.length; i++) if (s[i + 1].arrSec - s[i].depSec > 150) return { tr, sec: s[i].depSec + 45, off: Math.abs(s[i].depSec - now) }; }).filter(Boolean).sort((a, b) => a.off - b.off);
-    setPlaying(true); setSimSec(runs[0].sec); setFollow(runs[0].tr, false, false, { keepNow: true });
-  });
+    const run = runs[pick % runs.length]; setPlaying(true); setSimSec(run.sec); setFollow(run.tr, false, false, { keepNow: true });
+  }, pick);
   const button = page.locator('#sleighRide:visible, [data-sleigh-card] button[aria-label="聖誕老人視角"]:visible').first();
   await button.waitFor({ timeout: 15000 }); await (phone ? button.tap() : button.click());
   await page.waitForFunction(() => document.querySelector('#en1Ride.on.show, #en1Ride.on') && RideTransport.snapshot()?.frame?.contentWindow?.sleighRideView?.frames > 5, null, { timeout: 60000 });
@@ -42,7 +43,10 @@ const back = async () => { await page.evaluate(() => document.querySelector('#en
 try {
   // 一、原本沒在放
   await page.evaluate(() => { state.music.audio.pause(); state.music.enabled = true; });
-  await board(); let m = await music();
+  // 快進隧道時不開車外、已經在車外的也會回車頭（outside.js 的 dark）。每天的班次不同，換到前面 1.5 公里都露天的那一趟再量
+  const open = () => page.evaluate(() => { const w = RideTransport.snapshot().frame.contentWindow, n = w.ride.trip, s = w.ride.state.s, way = n.reverse23 ? -1 : 1; for (let d = -10; d <= 1500; d += 5) if (n.kind?.(s + way * d) === 2) return false; return true; });
+  await board(); while (!await open() && pick < 11) { pick++; await back(); await board(); }
+  check('找得到前面都是露天的一趟', await open(), `第 ${pick + 1} 趟`); let m = await music();
   check('按下就放聖誕歌', m.playing && m.src.startsWith('Christmas/') && m.at > .5, `${m.name} ${m.at.toFixed(1)} 秒`);
   const loud = await level(); check('跑的時候有鈴聲', loud > .003, loud);
   check('車包合成的聲音沒接喇叭', await page.evaluate(() => !!__pack && RideTransport.snapshot().frame.contentWindow.sleighRide === true));

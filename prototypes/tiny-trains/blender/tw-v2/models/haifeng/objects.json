@@ -1896,6 +1896,24 @@
     "modifiers": []
   },
   {
+    "name": "識別牌 海",
+    "type": "FONT",
+    "polygons": 246,
+    "modifiers": []
+  },
+  {
+    "name": "識別牌 HAIFENG",
+    "type": "FONT",
+    "polygons": 219,
+    "modifiers": []
+  },
+  {
+    "name": "識別牌 風",
+    "type": "FONT",
+    "polygons": 180,
+    "modifiers": []
+  },
+  {
     "name": "車頭上緣燈座",
     "type": "MESH",
     "polygons": 98,

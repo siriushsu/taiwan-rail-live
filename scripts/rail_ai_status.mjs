@@ -374,7 +374,10 @@ ${prevView ? `
 請以上一版為基礎更新：
 - 原文跟上一版一致的部分，沿用上一版的內容。
 - 有新公告就改寫成新方案；被取代的舊方案不寫成現況，只在不寫會讓人誤會時一句帶過。
-- 上一版有依據、但這次讀不到的來源，保留上一版的方案並寫明最後成功核讀的時間，不能當作已撤銷或已恢復。` : ''}`;
+- 上一版有依據、但這次讀不到的來源，保留上一版的方案並寫明最後成功核讀的時間，不能當作已撤銷或已恢復。
+- 例外：下面兩種整項拿掉，detail 與 impacts 都不再提，也不用說明拿掉了。日期還沒到的照樣保留。
+  - 寫明的日期或時段已經過了。
+  - 沒寫明什麼時候結束、最後核讀到現在超過 3 天，而且營運單位的即時狀態現在寫「正常營運」或「全線正常運行」。` : ''}`;
   return { text, urls };
 }
 
@@ -540,6 +543,14 @@ export async function railAiStatus(request, env, now = Date.now()) {
     const locks = new Map((await db.prepare('SELECT system, locked_ms, note FROM rail_ai_locks').all()).results.map(r => [r.system, r]));
     const kv = (await db.prepare(`SELECT k, v, updated_ms FROM rail_ai_kv WHERE k LIKE 'src:%' OR k LIKE 'pending:%'`).all()).results;
     const srcState = kv.filter(r => r.k.startsWith('src:'));
+    // 營運單位的即時狀態現在是不是整個系統都正常：TDX 通阻公告與有標 normal 的官網狀態，一小時內讀到的才算
+    const liveNormal = id => {
+      const ok = [['tdx-' + id, routineNormal], ...RAIL_AI_SOURCES.filter(s => s.system === id && s.normal).map(s => [s.id, v => v === s.normal])].flatMap(([k, normal]) => {
+        const r = srcState.find(x => x.k === 'src:' + k && now - x.updated_ms < 3600e3);
+        return r ? Object.values(JSON.parse(r.v)).map(normal) : [];
+      });
+      return ok.length > 0 && ok.every(Boolean);
+    };
     const checkedAt = srcState.length ? Math.max(...srcState.map(r => r.updated_ms)) : null;
     // 偵測到新變化卻一直沒整理進來（失敗、被鎖、到了月上限）：列出來，頁面提醒先看官方
     const lagging = revId ? [] : kv.filter(r => r.k.startsWith('pending:') && now - Number(r.v) > LAG_MS).map(r => r.k.slice(8)).filter(id => SYSTEM_IDS.has(id))
@@ -556,6 +567,10 @@ export async function railAiStatus(request, env, now = Date.now()) {
       let e = rev && rev.systems[id] ? { ...rev.systems[id], basis: 'ai' } : null;
       if (locks.has(id)) e = manualEntry(id, now) || (e && { ...e, basis: 'ai-frozen' });
       if (!e) continue;
+      // 沒寫結束時間的「未確認」不會有官方公告來收尾（北捷 10/24 的颱風速報一路列到 12/25，搭北捷的行程都被標可能受影響）：
+      // 放超過三天、即時狀態又正常，就不再吐出
+      if (!revId && e.basis !== 'manual' && now - e.updatedAt > ARTICLE_WINDOW_MS && (e.impacts || []).some(i => i.state === '未確認') && liveNormal(id))
+        e = { ...e, impacts: e.impacts.filter(i => i.state !== '未確認' || i.until || i.untilAt) };
       if (!revId && e.basis !== 'manual' && isNormal(e) && now - e.updatedAt > SHOW_NORMAL_MS) continue;
       const stale = e.basis !== 'manual' && !isNormal(e) && now - e.updatedAt > STALE_MS;
       systems.push({ ...e, locked: locks.has(id), stale, sources: (e.sourceUrls || []).map(u => ({ url: u, title: titles.get(u) || null })) });

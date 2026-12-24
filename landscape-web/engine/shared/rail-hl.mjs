@@ -110,7 +110,7 @@ function ribbon(lines) {
   g.userData.verts = nv;
   return g;
 }
-export function createRailHl({ params, DATA, index, TILE_M, scene, origin, shared, jv }) {
+export function createRailHl({ params, tileUrl, index, TILE_M, scene, origin, shared, jv }) {
   const code = params.get("railhl");
   if (!code || !STYLES[code]) return null;
   const S = { ...BASE, ...STYLES[code] };
@@ -190,7 +190,7 @@ export function createRailHl({ params, DATA, index, TILE_M, scene, origin, share
   });
   async function farFetch(id, i, j) {
     try {
-      const r = await jget(DATA + id + "/rails.json", jv?.(id));
+      const r = await jget(tileUrl(id) + "rails.json", jv?.(id));
       const rails = await r.json(), out = [];
       for (const tr of rails.tracks) {
         if (tr.service) continue;

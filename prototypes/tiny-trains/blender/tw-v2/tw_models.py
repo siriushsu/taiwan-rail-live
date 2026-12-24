@@ -149,7 +149,7 @@ def emu500_like(s,tour=False):
  海風號／山嵐號（tour）：參考：Commons「TRA EMU573 HAIFENG Dali Station 20260718.jpg」「TR EMC573 at Platform 2A, Qidu Station 202508」「TR Haifeng head passing Platform 2B, Baifu Station」（作者與授權見 catalog-source.json）。
  門框拆掉、貫通門平貼車身，門窗跟兩側前窗同高、大圓角；整車上色、下緣淡出，深灰車頂、前後兩端灰白斜面冷氣罩（側面有深色格柵）；
  頭燈座是跟車身同色的矮盒、平貼車頭上緣，兩顆鍍鉻圈大燈；下方每側一個藥丸形淺色燈座（外側大白環尾燈、內側鍍鉻圈頭燈）；
- 車側兩組對開門配細長窗、中間門位改成單一高窗、小圓角窗留間距，駕駛室側面一扇亮框小窗；黑色下裙繞過車角。"""
+ 車側兩組對開門配細長窗、中間門位改成單一高窗、小圓角窗留間距，駕駛室側面一扇亮框小窗；黑色下裙繞過車角；車頭中央直排車名。"""
  L,W,H=s['L'],s['W'],s['H']
  color('e5stain','BAC4C7',.50,.32,.12);color('e5blue','2A5CB4',.08,.34,.30);color('e5frame','76695A',.35,.40,.10);color('e5navy','1F2C55',.10,.40,.20)
  profile=[(.83,L/2-.04),(1.00,L/2),(H-.30,L/2-.02),(H,L/2-.22)]
@@ -213,6 +213,11 @@ def emu500_like(s,tour=False):
  if s.get('label'):
   front_panel('車號牌',f,-.94,wz1-.10,.42,.10,'white',.02,.056)
   text_label(s['label'],(f(-.94,wz1-.10)+.070,-.94,wz1-.10),.060)
+ # 車名直排在中央窗下、兩側燈座之間；用 Blender 內建的 Noto Sans CJK，不描車上的標準字
+ if s.get('nameplate'):
+  color('e5name','8A6A3A',.20,.45,.10)
+  for text,z,size in zip(s['nameplate'],(1.60,1.43,1.255),(.225,.06,.225)):
+   o=text_label(text,(f(0,z)+.012,0,z),size);o.data.materials[0]=p.M['e5name'];o.data.resolution_u=2;o.data.bevel_depth=0
  # 車頂前緣中央的雙頭燈座：盒子坐在車頂上，兩顆圓燈朝前
  use('03');xf=L/2-.22
  if not tour:

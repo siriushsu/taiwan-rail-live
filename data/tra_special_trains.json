@@ -1,7 +1,7 @@
 {
   "version": 1,
   "generated": "2026-07-09",
-  "note": "台鐵特別列車故事檔案。事實查證日期 2026-07-09（兩份網路研究＋台鐵官網/媒體抽驗＋當日時刻表交叉比對）。時效敏感條目（班次數、季節路線、退役進度）標註於 status2026，隔年應重新查證。2026-09-12 補查山嵐號固定車次（6676／6677），其餘條目未重查。2026-09-24 新增寶可夢30周年主題列車（trainNosByDate 依日期輪替車次，12/13 後移除）。2026-11-05 新增 commuterStock：區間車車型推估，改編自臺灣鐵道維基館（CC BY-SA 4.0），見該段 source。",
+  "note": "台鐵特別列車故事檔案。事實查證日期 2026-07-09（兩份網路研究＋台鐵官網/媒體抽驗＋當日時刻表交叉比對）。時效敏感條目（班次數、季節路線、退役進度）標註於 status2026，隔年應重新查證。2026-09-12 補查山嵐號固定車次（6676／6677），其餘條目未重查。2026-12-24 海風號改為 2026–27 冬季海線車次（6629／6630）。2026-09-24 新增寶可夢30周年主題列車（trainNosByDate 依日期輪替車次，12/13 後移除）。2026-11-05 新增 commuterStock：區間車車型推估，改編自臺灣鐵道維基館（CC BY-SA 4.0），見該段 source。",
   "matching": {
     "how": "先以 trainNos 精確比對 namedTrains（車次號優先；有 trainNosByDate 的條目依日期輪替車次，只用該班車所屬營運日那天的清單比對，trainNos 留空）；未命中者再以 carNames 比對 rollingStock；branchLines 以 matchStations 比對列車停站。",
     "fields": { "trainNo": "trains[].train", "carName": "trains[].carName", "stationName": "trains[].stops[].name" }
@@ -173,17 +173,17 @@
     {
       "id": "haifeng",
       "name": "海風號",
-      "trainNos": ["6652", "6655"],
+      "trainNos": ["6629", "6630"],
       "carNames": ["電車(專)"],
-      "route": "南港↔二結（2026 夏季路線，4–10 月週五至週日）",
+      "route": "竹北↔臺中（海線；2026/11/6–2027/4/5，週五至週日為主）",
       "operator": "台鐵（雄獅旅遊協力）",
       "tags": ["觀光列車", "甜點列車", "季節限定"],
-      "story": "台灣第一輛甜點觀光列車，由 EMU500 改造，湛藍與翠綠塗裝呼應近海風情，全景大窗配面海座位，車上供應與烘焙工作室合作的限定甜點。2026 年夏季開出南港—宜蘭新路線，是班表上「電車(專)」神祕車次的真身。",
-      "status2026": "營運中；6652/6655 為 2026 年 4–10 月季節性車次，車次號每季可能調整，長期顯示需留意時效。",
+      "story": "台灣第一輛甜點觀光列車，由 EMU500 改造，湛藍與翠綠塗裝呼應近海風情，全景大窗配面海座位，車上供應與烘焙工作室合作的限定甜點。冬天沿著海線往返新竹與臺中，夏天改跑南港到宜蘭；班表上寫著「電車(專)」的神祕車次就是它。",
+      "status2026": "營運中；6629 為南下（竹北→臺中）、6630 為北上（臺中→竹北）。2026-12-24 查證：官方逐日時刻表只標「電車(專)」、沒寫海風號，但兩班各站到開時刻與海風號售票時刻逐站相同，Note 欄的行駛日 2026/11/6–2027/4/5 也與這一季的售票期間相同；雄獅官網標示 11–4 月行駛新竹—台中。新竹站月台顯示器 2026-11-15 的照片直接寫「09:01 臺中 6629 海風號」（Wikimedia Commons）。車次每年 4 月、11 月換季都會換（2026 夏季南港—二結是 6652／6655），scripts/verify_formations.mjs 會在登記的車次從班表消失、又出現沒登記的同類專車時擋下。",
       "confidence": "high",
       "sources": [
         "https://www.railway.gov.tw/tra-tip-web/tip/tip009/tip911/newsDtl?newsNo=8ae4cac292f89b970192fb93617d0354&page=0",
-        "https://event.liontravel.com/zh-tw/railtour/haifeng",
+        "https://event.liontravel.com/zh-tw/railtour/haifeng", "https://commons.wikimedia.org/wiki/File:Haifeng_Train_at_Hsinchu_Station_2026-11-15.jpg",
         "https://www.cna.com.tw/news/ahel/202502020050.aspx"
       ]
     },

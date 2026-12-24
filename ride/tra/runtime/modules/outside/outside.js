@@ -18,7 +18,7 @@
   const v = {};
 
   // 這班車是哪一款：跟車內視角同一個代號，資料在 cars.mjs。整條線都在地下的沒有車外可看
-  const CARS = new Set('emu3000 temu2000 temu1000 pp-e1000 dr3100 e200-chukuang blue emu800 dr1000 thsr-700t alishan-dl c381 c321 bt370 y100 sanying tymc-commuter tymc-express krtc-siemens klrt-citadis danhai-lrt ankeng-lrt tmrt-green'.split(' ')), DEEP = /^mrt-(BL|G|O_XINZHUANG|O_LUZHOU)(-|$)/;
+  const CARS = new Set('emu3000 temu2000 temu1000 pp-e1000 dr3100 e200-chukuang blue emu900 emu800 emu500 haifeng shanlan dr1000 thsr-700t alishan-dl c381 c371 c321 bt370 y100 sanying tymc-commuter tymc-express krtc-siemens klrt-citadis danhai-lrt ankeng-lrt tmrt-green'.split(' ')), DEEP = /^mrt-(BL|G|O_XINZHUANG|O_LUZHOU)(-|$)/;
   const model = () => { if (sled) return window.sleighRideView?.own && 'sleigh'; const n = window.ride?.trip, s = window.trip23?.stock?.salon, k = CARS.has(s) ? s : n?.fleet39?.id; return CARS.has(k) && !DEEP.test(n?.id || '') ? k : null; };
   // 車頭顯示的終點與車次：台鐵與林鐵有班表資料，其他路線取這個方向的最後一站
   const run = () => { const r = window.trip23?.feed?.run?.(); if (r?.to) return r; const n = window.ride?.trip, line = window.catalog?.find(l => l.id === n?.id); return { to: (line?.stations.at(-1).name || n?.b?.name || '').replace(/([^車])站$/, '$1'), train: new URLSearchParams(location.search).get('train90') || n?.id || '' }; };

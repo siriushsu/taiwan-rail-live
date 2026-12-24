@@ -266,6 +266,7 @@ export async function prepare(routeId, i) {
   const g = routeId.slice(0, -2);
   manifestP ??= json("models/manifest.json");
   state.G = state.G?.group === g ? state.G : await json("data/" + g + ".json");
+  S.alignStations(state.G, routeId, window.catalog);
   const date = q.get("date90") || void 0, time = q.get("time90");
   const sec = time ? time.split(":").reduce((a, x, k) => a + +x * [3600, 60, 1][k], 0) : void 0;
   const train = q.get("train90") || state.train || void 0;

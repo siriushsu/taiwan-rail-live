@@ -136,6 +136,31 @@ for (const id of withNos) {
   if (!Number.isInteger(spec.actualCarCount) || spec.actualCarCount < 4) failures.push(`具名列車 ${id} 未顯示完整或推估編組`);
 }
 
+// ── 具名列車登記的車次過期 ───────────────────────────────────────
+// 海風號 2026-11-06 換季改跑海線，車次從 6652／6655 換成 6629／6630，名冊沒跟上，
+// 它就被畫成 EMU800 通勤車將近七週。班表的車種名只寫「電車(專)」，不會說是哪一輛。
+// 只有「登記的車次整組不在班表」還不能擋：換季空檔本來就會停駛幾週。同一份班表裡另有
+// 同車種名、沒登記、開行三天以上的專車（單日的郵輪式列車不算），才是換了車次。
+const sched = JSON.parse(fs.readFileSync('data/tra_schedule_dense.json'));
+const runDays = new Map(); // 車次 → {carName, 開行日}
+for (const [day, idx] of Object.entries(sched.dates)) for (const i of idx) {
+  const t = sched.trains[i], no = String(t.train);
+  if (!runDays.has(no)) runDays.set(no, {carName: t.carName, days: new Set(), from: t.stops[0].name, to: t.stops.at(-1).name});
+  runDays.get(no).days.add(day);
+}
+assert.ok(runDays.size > 500, `台鐵班表只讀到 ${runDays.size} 個車次，車次過期檢查沒有對象可比`);
+const registered = new Set(NAMED.flatMap(n => [...n.trainNos, ...Object.values(n.trainNosByDate || {}).flat()]).map(String));
+for (const n of NAMED) {
+  if (!n.trainNos.length || ['shanhai', 'pingyuan'].includes(n.id)) continue; // 本站虛構的兩輛不在官方班表
+  if (n.trainNos.some(no => runDays.has(String(no)))) continue;
+  const carName = namedLook[n.id][0];
+  const others = [...runDays].filter(([no, r]) => r.carName === carName && r.days.size >= 3 && !registered.has(no));
+  if (others.length) failures.push(`${n.name} 登記的車次 ${n.trainNos.join('／')} 已不在班表（${sched.dateRange.join('～')}），`
+    + `但有沒登記的「${carName}」：${others.map(([no, r]) => `${no}（${r.from}→${r.to}，${r.days.size} 天）`).join('、')}。`
+    + '查證是不是換季改了車次，再更新 data/tra_special_trains.json 與各語系介紹');
+  else console.log(`提醒：${n.name} 登記的車次 ${n.trainNos.join('／')} 這兩週沒有開行`);
+}
+
 // 具名覆蓋率斷言：這兩張表是手寫的，少一列不會有任何錯誤訊息。
 assert.equal(cases.length, 21, '標準編組檢查表被改動，請同時更新這個數字');
 assert.equal(estimated.length, 15, '推估編組檢查表被改動，請同時更新這個數字');

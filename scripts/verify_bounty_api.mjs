@@ -675,8 +675,8 @@ INSERT INTO bounty_claims (id,actor,seg_key,train_kind,dir,kind,slot,points_lock
   ok('I11b 同一組：dwellStops＝2（大武、臺東；suspect 的七堵不算）；拿掉停站那一組是 0',
     mixed.b.dwellStops === 2 && trackOnly.b.dwellStops === 0, JSON.stringify({ mixed: mixed.b.dwellStops, trackOnly: trackOnly.b.dwellStops }));
   const keysOf = r => Object.keys(r.b).sort().join();
-  ok('I11c 回應的欄位：只多了 dwellStops 與 lateBonus（誤點車加成紀錄，2026-12-10，契約第 10 節），其餘欄位的名字不變（原生 App 也讀這支）',
-    keysOf(mixed) === ['actor', 'corrected', 'dwellStops', 'firsts', 'lateBonus', 'lines', 'points', 'trips'].join() && same(Object.keys(mixed.b.corrected), ['segs', 'adopted']), keysOf(mixed));
+  ok('I11c 回應的欄位：只多了 dwellStops、lateBonus（誤點車加成紀錄，2026-12-10，契約第 10 節）與 patrol（巡軌島民稱號，2026-12-24），其餘欄位的名字不變（原生 App 也讀這支）',
+    keysOf(mixed) === ['actor', 'corrected', 'dwellStops', 'firsts', 'lateBonus', 'lines', 'patrol', 'points', 'trips'].join() && same(Object.keys(mixed.b.corrected), ['segs', 'adopted']), keysOf(mixed));
   // 沒有任何覆蓋段的人（空陣列、還沒判定）：dwellStops 是 0，而且是數字
   const none = await ask([['n1', 'ok', []], ['n22', 'pending', null]]);
   ok('I11d 沒有任何覆蓋段（空陣列的 ok、還沒判定的）：dwellStops 是數字 0、corrected＝{0,0}', none.status === 200 && none.b.dwellStops === 0 && same(none.b.corrected, { segs: 0, adopted: 0 }), JSON.stringify(none.b));

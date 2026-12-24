@@ -294,7 +294,7 @@ try {
       on = false; await pump;
       assert(rows.every(r => r.line && r.playing), '車窗沒有在動：' + JSON.stringify(rows.at(-1)));
       // 台鐵的時刻逐包跟著 App；其他系統是車窗自己的時鐘，差兩秒以上才重新對位，這裡多留一秒多給對位的過程
-      if (rows[0].sec != null) for (const r of rows) assert(Math.abs(r.sec - r.truth) < (kind === 'tra' ? 1.5 : 3.5), `班表秒差 ${(r.sec - r.truth).toFixed(2)}`);
+      if (rows[0].sec != null) for (const r of rows) assert(Math.abs(r.sec - r.truth) < 1.5, `班表秒差 ${(r.sec - r.truth).toFixed(2)}`);
       if (kind === 'metro') for (const r of rows) {
         const expect = await map.evaluate(sec => fakeApp.made.at(sec), r.truth);
         assert(expect.k === r.leg || Math.abs(expect.q - Math.round(expect.q)) < .1, `站間不同：地圖第 ${expect.q.toFixed(2)} 站、車窗第 ${r.leg} 段`);

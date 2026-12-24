@@ -615,6 +615,11 @@
   setInterval(()=>window.RailStoriesUI?.ride?.hold(!!cabVoice()?.active),80);
   async function change(key,auto=false) {
     if(busy)return;
+    // 只載一個系統的頁面（entry.js 的 relay）換到別的系統，要整頁重開
+    if(T.transfer&&T.snapshot()&&!loadRiding()){
+      const line=lineNow(),item=key?guide.list.find(x=>x.key===key):anyOf(guide.list.filter(x=>x.line!==line));
+      if(away(item)){sheet.close();return T.transfer(item.sys,key,!!tour);}
+    }
     if(loadRiding()||!state.ready || (key&&!guide.resolve(key))){
       if(tour&&auto)setAmbient(false);
       return note(loadRiding()?forbid:unavailable);
@@ -704,20 +709,31 @@
     tour.elapsed=0;tour.last=performance.now();
     tour.until=selected?.frame===s.frame && selected.until>s.sec ? selected.until:null;
   }
+  const lineNow=()=>T.snapshot()?.frame.contentWindow.core90?.line?.id?.slice(0,-2);
+  const anyOf=x=>x[Math.floor(Math.random()*x.length)];
+  const away=x=>T.transfer&&!state.systems.some(y=>y.id===x.sys);
+  // 整頁重開後接著上車
+  let first=null;
+  async function arrive({key,tour:auto}){
+    if(!auto)return change(key);
+    first=guide.list.find(x=>x.key===key);
+    setAmbientStyle('train');setAmbient(true);
+    while(busy)await new Promise(ok=>setTimeout(ok,100));
+  }
   function nextRide(){
-    const current=T.snapshot()?.frame.contentWindow.core90?.line?.id?.slice(0,-2);
+    const current=lineNow();
     if(!tour.queue.length){
       const bag=guide.list.slice();
       while(bag.length)tour.queue.push(bag.splice(Math.floor(Math.random()*bag.length),1)[0]);
     }
-    const i=tour.queue.findIndex(x=>x.line!==current&&guide.resolve(x.key));
+    const i=tour.queue.findIndex(x=>x.line!==current&&(current&&away(x)||guide.resolve(x.key)));
     const next=tour.queue.splice(i<0?0:i,1)[0];
     return change(next.key,true);
   }
   function startAmbient(){
     if(tour)return;
     if(loadRiding()) {queueMicrotask(()=>{setAmbient(false);note(forbid);});return;}
-    tour={queue:[]};
+    tour={queue:first?[first]:[]};first=null;
     const s=T.snapshot();
     if(s?.ready){
       resetTour(s);
@@ -793,7 +809,7 @@
     tour.elapsed+=dt;
     if (s.sec>=s.end || (tour.until!=null?s.sec>=tour.until:tour.elapsed>90)) nextRide();
   }
-  window.RideExplore={open,langChanged,speaking:()=>!!opening||announcing(),startAmbient,stopAmbient:stopTour,trainLabel:()=>tx('視角：列車','View: Train','視点：列車','시점: 열차')};
+  window.RideExplore={open,langChanged,arrive,speaking:()=>!!opening||announcing(),startAmbient,stopAmbient:stopTour,trainLabel:()=>tx('視角：列車','View: Train','視点：列車','시점: 열차')};
   window.addEventListener('ridetransportchange',()=>{
     window.RideStories?.apply(T.snapshot());
     refresh();

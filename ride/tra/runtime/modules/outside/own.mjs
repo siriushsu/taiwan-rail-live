@@ -48,7 +48,7 @@ export async function createOwn({ T, model, run, low, touch, kit = null }) {
     fragmentShader: 'uniform float k,w,a,b,l;uniform vec3 pane[16];varying vec2 q;void main(){float x=abs(q.x);if(x<w)discard;float far=x-w,g=.5+.5*cos((q.y-b)*a),rim=.35;g=mix(smoothstep(.25,.8,g),.55,min(1.,far/2.4));if(a==0.){g=0.;rim=1.3;float s=.16+far*.3;for(int i=0;i<16;i++)g=max(g,pane[i].z*(1.-smoothstep(-s,s,abs(q.y-pane[i].x)-pane[i].y)));}float e=g*(1.-smoothstep(l*.5-2.8,l*.5-1.4,abs(q.y)))*exp(-far*.75)*(1.-smoothstep(2.4,3.45,far))*smoothstep(0.,rim,far);gl_FragColor=vec4(vec3(1.,.93,.82)*e*k,1.);}' });
   if (kit) { const t = spill.uniforms, s = shapes.find(s => s.glass.length && !s.empty), g = s.glass; t.w.value = s.skin - .05; t.l.value = s.p.lengthM; t.a.value = kit.seat === 'recline' && g.length > 1 ? Math.PI * 2 * (g.length - 1) / (g.at(-1).z - g[0].z) : 0; t.b.value = g[0].z;
     // 通勤車的窗戶與車門間隔不一，照各自的位置投下來（z、半寬、亮度）
-    [...g.map(p => [p.z, p.w / 2 - .06, .8]), ...s.doors.map(z => [z, s.dw / 2 - .2, .55])].slice(0, 16).forEach((p, i) => t.pane.value[i].set(...p)); }
+    [...g.map(p => [p.z, p.w / 2 - .06, .8]), ...s.tall.map(p => [p.z, p.w / 2 - .06, .8]), ...s.doors.map(z => [z, s.dw / 2 - .2, .55])].slice(0, 16).forEach((p, i) => t.pane.value[i].set(...p)); }
   const floor9 = inst(pool, spill, n12); floor9.name = '窗光'; floor9.renderOrder = 3;
   // 光暈直接算成像素，不經過 canvas：Safari 讀 canvas 會加防追蹤的雜訊，淡的地方會變成一顆顆彩點
   const H = 128, dots = new Uint8Array(H * H * 4).fill(255); for (let i = 0; i < H * H; i++) { const u = (i % H + .5) / H * 2 - 1, v = ((i / H | 0) + .5) / H * 2 - 1, r = Math.min(1, u * u + v * v); dots[i * 4 + 3] = 255 * Math.min(1, .75 * Math.exp(-r * 95) + .4 * Math.exp(-r * 11) * (1 - r) ** 2); }

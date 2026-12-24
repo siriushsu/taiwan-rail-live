@@ -310,6 +310,10 @@ try {
   const tunnelRows = spawnSync('node', [path.join(wt, 'scripts', 'verify_ride_tunnel_rows.mjs')], { cwd:wt, encoding:'utf8' });
   process.stdout.write(tunnelRows.stdout || ''); process.stderr.write(tunnelRows.stderr || '');
   if (tunnelRows.status !== 0) fail('列車視角的隧道高度跟線形對不上，車開到那裡車窗會停住（單獨重跑：node scripts/verify_ride_tunnel_rows.mjs）');
+  // 車外視角的車款名單漏了哪一款，那款車就少一顆「車外」鈕，沒有錯誤訊息。
+  const outsideCars = spawnSync('node', [path.join(wt, 'scripts', 'verify_ride_outside_cars.mjs')], { cwd:wt, encoding:'utf8' });
+  process.stdout.write(outsideCars.stdout || ''); process.stderr.write(outsideCars.stderr || '');
+  if (outsideCars.status !== 0) fail('有車款坐進去沒有「車外」可看（單獨重跑：node scripts/verify_ride_outside_cars.mjs）');
   const flatGrade = spawnSync('node', [path.join(wt, 'scripts', 'verify_flat_rail_grade.mjs')], { cwd:wt, encoding:'utf8' });
   process.stdout.write(flatGrade.stdout || ''); process.stderr.write(flatGrade.stderr || '');
   if (flatGrade.status !== 0) fail('平坦地圖的橋梁、引道或列車縱坡未通過');

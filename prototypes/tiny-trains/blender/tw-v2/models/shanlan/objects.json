@@ -1896,6 +1896,24 @@
     "modifiers": []
   },
   {
+    "name": "識別牌 山",
+    "type": "FONT",
+    "polygons": 38,
+    "modifiers": []
+  },
+  {
+    "name": "識別牌 SHANLAN",
+    "type": "FONT",
+    "polygons": 226,
+    "modifiers": []
+  },
+  {
+    "name": "識別牌 嵐",
+    "type": "FONT",
+    "polygons": 209,
+    "modifiers": []
+  },
+  {
     "name": "車頭上緣燈座",
     "type": "MESH",
     "polygons": 98,

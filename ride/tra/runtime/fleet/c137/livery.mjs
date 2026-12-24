@@ -242,6 +242,7 @@ export function lights(p) {
   return p.lamp || { siemens: [52, 362, 16], bubble: [46, 392, 17], bud: [55, 363, 14], hitachi: [52, 370, 15], airport: [51, 352, 15], wave: [59, 367, 14], citadis: [61, 359, 14], urbos: [61, 382, 15], beak: [60, 366, 16], smile: [61, 345, 15], bullet: [111, 196, 12], pp: [62, 272, 15], puyuma: [72, 274, 14], taroko: [73, 259, 13], forest: [126, 240, 15] }[p.style] || [54, 365, 16];
 }
 export function door137(c, p, name, pen, grad, glass, w, h) {
+  if (p.leaf) return p.leaf(c, p, name, pen, grad, glass, w, h);
   const { rect, frame, bolt } = pen;
   const double = name === "door" && (p.local || p.metro && p.id !== "express");
   const painted = p.plain || p.tram || p.rubber || p.style === "hitachi" || p.forest || p.drawn || p.hsr || p.style === "pp" || p.id.startsWith("temu");

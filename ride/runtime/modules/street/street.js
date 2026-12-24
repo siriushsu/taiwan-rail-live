@@ -19,6 +19,7 @@
   }[window.rideQuality?.loaded] || { R: 215, move: 150, near: 30, mid: 90, man: 58, still: 260 };
   // 一天之中每個整點的車流多寡，尖峰為 1
   const BUSY = [.34, .22, .16, .14, .16, .32, .7, 1, 1, .92, .9, .92, .95, .92, .9, .92, .97, 1, 1, .95, .88, .78, .62, .46];
+  const PUSH = matchMedia('(pointer:fine)').matches ? .3 : .5; // 陰影圖的格子在手機上大一倍
   const TILE = 1280, CELL = 32, { hypot, min, max, floor, ceil, abs, PI } = Math;
   const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
   const hash = (a, b, c = 0) => { let h = Math.imul(a | 0, 1972281) ^ Math.imul(b | 0, 0x9716a5e9) ^ Math.imul(c | 0, 0x54be9175); h = Math.imul(h ^ h >>> 16, 0x7feb352d); h = Math.imul(h ^ h >>> 15, 0x846ca68b); return (h ^ h >>> 16) >>> 0; };
@@ -67,6 +68,13 @@
     return true;
   }
 
+  // 投影。畫陰影圖時沿光線往後挪一點，牆面與橋面才不會被自己的影子畫出細條紋；n 是只畫前幾個索引
+  function casts(mesh, n) {
+    let start = 0, count = Infinity; mesh.castShadow = true;
+    mesh.onBeforeShadow = (r, o, c, s, g) => { o.modelViewMatrix.elements[14] -= PUSH; if (n) { ({ start, count } = g.drawRange); g.setDrawRange(0, n); } };
+    if (n) mesh.onAfterShadow = (r, o, c, s, g) => g.setDrawRange(start, count);
+  }
+
   // ───────── 路網 ─────────
   const AXIS = (hx, hz) => { let a = Math.atan2(hz, hx); if (a < 0) a += PI; return a >= PI ? a - PI : a; };
   const turnOf = (a, b) => { const d = abs(a - b); return min(d, PI - d); };
@@ -102,7 +110,7 @@
       yield;
       this.fixtures();
       yield;
-      for (const t of tiles.values()) yield* this.fells(this.parent.getObjectByName(t.id));
+      for (const t of tiles.values()) { const g = this.parent.getObjectByName(t.id); yield* this.fells(g); yield* this.shade(g); }
       const foot = { p: [], a: [], i: [] }; for (const t of tiles.values()) { yield* this.foot(t, foot); t.rows = null; }
       this.footing(foot);
       yield;
@@ -200,6 +208,26 @@
         }
         let n = 0; for (let k = 0; k < I.length; k += 3) { const h = hit[I[k]]; if (h && h === hit[I[k + 1]] && h === hit[I[k + 2]]) { I[k + 1] = I[k + 2] = I[k]; n++; } }
         if (n) { index.needsUpdate = true; this.stats.fell = (this.stats.fell || 0) + n; } yield;
+      }
+    }
+    // 房子、高架橋與橋墩也投影：把軌道附近的三角形排到索引最前面，畫陰影圖時只畫那一段；貼地的路面不必投
+    *shade(group) {
+      const far = { fine: 130, standard: 95, smooth: 95 }[window.rideQuality?.loaded] || 0; if (!far || !group) return;
+      this.parent.updateWorldMatrix(true, false); const o = this.parent.matrixWorld.elements, { E, N, height, dist } = this, near = new Map();
+      const close = (x, z) => { const k = floor(x / 16) + floor(z / 16) * 65536; let d = near.get(k); if (d === undefined) near.set(k, d = dist((floor(x / 16) + .5) * 16, (floor(z / 16) + .5) * 16) < far); return d; };
+      for (const mesh of group.children) {
+        const { index, attributes: { position: pos } = {} } = mesh.geometry || {}; if (!mesh.isMesh || mesh.isInstancedMesh || mesh.name && mesh.name !== '道路橋梁飾面' || !index?.array || !pos?.array) continue;
+        mesh.updateWorldMatrix(true, false); const e = mesh.matrixWorld.elements, X = e[12] - o[12], Y = e[13] - o[13], Z = e[14] - o[14], v = pos.array, I = index.array, rest = []; let n = 0;
+        for (let k = 0; k < I.length; k += 3) {
+          if (k % 24000 === 23997) yield;
+          const a = I[k], b = I[k + 1], c = I[k + 2], p = a * 3, q = b * 3, r = c * 3, x = v[p] + X, z = v[p + 2] + Z; let cast = a !== b && close(x, z);
+          if (cast) {
+            const ux = v[q] - v[p], uy = v[q + 1] - v[p + 1], uz = v[q + 2] - v[p + 2], wx = v[r] - v[p], wy = v[r + 1] - v[p + 1], wz = v[r + 2] - v[p + 2], ny = uz * wx - ux * wz;
+            if (abs(ny) > .9 * hypot(uy * wz - uz * wy, ny, ux * wy - uy * wx) && v[p + 1] + Y - height(E + x, N - z) < 1.6) cast = false;
+          }
+          if (cast) { I[n] = a; I[n + 1] = b; I[n + 2] = c; n += 3; } else rest.push(a, b, c);
+        }
+        if (!n) continue; I.set(rest, n); index.needsUpdate = true; casts(mesh, n); this.stats.shade = (this.stats.shade || 0) + n / 3; yield;
       }
     }
     footing({ p, a, i }) {
@@ -367,6 +395,7 @@
     draw(t, eye, parent) {
       const root = parent.parent; if (!root) return;
       if (kit.group.parent !== root) root.add(kit.group);
+      for (const m of root.children) if ((m.name === 'viaduct' || m.name === 'railPier') && !m.castShadow) casts(m); // 軌道的高架橋與橋墩
       const jump = this.at == null || t < this.at - .01 || t - this.at > 3 || !this.last || hypot(eye.x - this.last.x, eye.z - this.last.z) > 160;
       let dt = jump ? 0 : t - this.at;
       const look = window.RideEnv3?.look; this.night = look?.N || 0; if (jump || !((this.count = (this.count || 0) + 1) % 60)) { const h = ((window.RideEnv?.look?.tod ?? 43200) / 3600 + 24) % 24, i = floor(h); this.calm = BUSY[i] + (BUSY[(i + 1) % 24] - BUSY[i]) * (h - i); } kit.u.stHaze.value = clamp(look?.fog || 0); for (const m of this.lamps || []) m.visible = this.night > .2;
@@ -420,7 +449,8 @@
     stand(g) {
       const { E, N, height, dist } = this, near = (x, z) => height(E + x, N - z); g.items = [];
       for (const [kind, seed, u, v, angle] of g.raw) {
-        const x = u + g.dx, z = v + g.dz, y = near(x, z); if (y < .6 || dist.pier(x, z, true) < [7.49, 6.1, 5.4][kind]) continue;
+        const x = u + g.dx, z = v + g.dz; if (kind === 2 && (seed >>> 9) % 100 > 10 + this.town(x, z) * 300) continue; // 沒什麼房子的地方，路邊只留零星的人
+        const y = near(x, z); if (y < .6 || dist.pier(x, z, true) < [7.49, 6.1, 5.4][kind]) continue;
         const ex = (near(x + 1, z) - near(x - 1, z)) * .5, ez = (near(x, z + 1) - near(x, z - 1)) * .5; if (ex * ex + ez * ez > .027) continue;
         const cs = Math.cos(angle), sn = Math.sin(angle), it = { kind, x, y: y + .02, z, cs, sn, tilt: ex * cs + ez * sn, hide: false };
         look(it, seed, kind, this.town(x, z), rng(seed)); g.items.push(it);
@@ -463,7 +493,7 @@
         return { n, off: Array.from({ length: n }, (_, i) => w < 2.6 ? .15 : lo + use / n * (i + .5)), bike: w < 2.6 ? .9 : w - max(.72, e + .5) };
       });
       p.solo = w < 2.6 ? p.h & 1 : -1; // 窄巷汽車只走一個方向
-      const big = w >= 5.6 ? 2.5 : w >= 3.9 ? 1.9 : w >= 2.9 ? .9 : .22, rural = .25 + .75 * town;
+      const big = w >= 5.6 ? 2.5 : w >= 3.9 ? 1.9 : w >= 2.9 ? .9 : .22, least = w >= 5 ? .7 : w >= 3.9 ? .45 : .25, rural = least + (1 - least) * town; // 大路有過路車，郊外也不會空著
       p.cars = p.dead ? 0 : p.b ? (w >= 3.9 ? 2.3 : .5) : big * rural;
       p.bikes = p.dead ? 0 : p.b && w >= 4.4 ? 0 : (w >= 3.9 ? 3 : w >= 2.9 ? 1.6 : .6) * (.16 + .84 * town);
       p.v = p.b && w >= 4.4 ? 19 : w >= 5.6 ? 13.5 : w >= 3.9 ? 11.5 : w >= 2.9 ? 9 : 5.5;
@@ -701,7 +731,7 @@
   }
   // 街廓貼圖漏畫的路：路網畫成兩公尺一格的距離圖交給地面著色器，路該在的地方若是草或土就補成柏油；巷弄一併壓成柏油色
   const WALK = 1.9; // 牆腳地坪寬（公尺）
-  const MASK = 640, LIT = 256; // 同一張圖下半截另存五公尺一格的路燈亮度，省一個貼圖位
+  const MASK = 640, LIT = 256, STEP = TILE / (MASK - 1), GLOWS = TILE / (LIT - 1); // 首尾兩格對齊圖磚邊緣，隔壁的圖磚才接得起來。 同一張圖下半截另存五公尺一格的路燈亮度，省一個貼圖位
   const U = { stNight: { value: 0 }, stWet: { value: 0 }, stHaze: { value: 0 } };
   function mend(parent, t) {
     const tile = parent.getObjectByName(t.id), mesh = tile?.getObjectByName('ground'), mat = mesh?.material; if (!mat || !T) return null;
@@ -730,10 +760,10 @@
   function fillMask({ data, tex, p, m }, roads, lights) {
     let any = false;
     for (const [lx, , lz, , tone, reach] of lights || []) { // 每盞燈在地上的光：中心最亮，往外柔和變暗
-      const x = (lx - p) / 5, y = (m - lz) / 5, k = reach / 5, white = abs(tone % 10) < 3 ? 0 : 1;
+      const x = (lx - p) / GLOWS, y = (m - lz) / GLOWS, k = reach / GLOWS, white = abs(tone % 10) < 3 ? 0 : 1;
       if (x < -k || y < -k || x > LIT + k || y > LIT + k) continue; any = true;
-      for (let j = max(0, ceil(y - .5 - k)); j <= min(LIT - 1, floor(y - .5 + k)); j++) for (let i = max(0, ceil(x - .5 - k)); i <= min(LIT - 1, floor(x - .5 + k)); i++) {
-        const f = 1 - ((i + .5 - x) ** 2 + (j + .5 - y) ** 2) / (k * k); if (f <= 0) continue;
+      for (let j = max(0, ceil(y - k)); j <= min(LIT - 1, floor(y + k)); j++) for (let i = max(0, ceil(x - k)); i <= min(LIT - 1, floor(x + k)); i++) {
+        const f = 1 - ((i - x) ** 2 + (j - y) ** 2) / (k * k); if (f <= 0) continue;
         const q = (i + (MASK + j) * MASK) * 2, add = min(255 - data[q], f * f * 168 | 0); data[q] += add; if (white) data[q + 1] += add;
       }
     }
@@ -742,11 +772,11 @@
       const lane = r.w < 2.6, pad = r.w + 4;
       for (let i = 1; i < r.n; i++) {
         if (!r.plot[i] || r.shut[i]) continue;
-        const ax = r.x[i - 1] - p, ay = m - r.z[i - 1], bx = r.x[i] - p, by = m - r.z[i], x0 = max(0, floor((min(ax, bx) - pad) / 2)), x1 = min(MASK - 1, floor((max(ax, bx) + pad) / 2)), y0 = max(0, floor((min(ay, by) - pad) / 2)), y1 = min(MASK - 1, floor((max(ay, by) + pad) / 2));
+        const ax = r.x[i - 1] - p, ay = m - r.z[i - 1], bx = r.x[i] - p, by = m - r.z[i], x0 = max(0, floor((min(ax, bx) - pad) / STEP)), x1 = min(MASK - 1, ceil((max(ax, bx) + pad) / STEP)), y0 = max(0, floor((min(ay, by) - pad) / STEP)), y1 = min(MASK - 1, ceil((max(ay, by) + pad) / STEP));
         if (x0 > x1 || y0 > y1) continue; any = true;
         const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy || 1;
         for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-          const u = x * 2 + 1 - ax, v = y * 2 + 1 - ay, k = clamp((u * dx + v * dy) / l), d = hypot(u - dx * k, v - dy * k), q = (x + y * MASK) * 2, e = clamp((r.w - d) / 8 + .5) * 255 | 0;
+          const u = x * STEP - ax, v = y * STEP - ay, k = clamp((u * dx + v * dy) / l), d = hypot(u - dx * k, v - dy * k), q = (x + y * MASK) * 2, e = clamp((r.w - d) / 8 + .5) * 255 | 0;
           if (e > data[q]) data[q] = e; if (!lane && e > data[q + 1]) data[q + 1] = e;
         }
       }
@@ -916,16 +946,17 @@ diffuseColor.rgb=vec3(.1233,.121,.1193)*mix(1.,dot(sampledDiffuseColor.rgb,vec3(
 #endif`;
   // R 離路緣距離（寬路與巷弄）、G 只算寬路；單位 8 公尺。紅藍差：柏油 .05 以下，草地與泥土 .13 以上
   const LIT_GLSL = `
-{vec2 stL=texture2D(stMask,vec2(vMapUv.x*.4,.7142857+clamp(vMapUv.y,.002,.998)*.2857143)).rg;
+{vec2 stL=texture2D(stMask,(vMapUv*255.+vec2(.5,640.5))/vec2(640.,896.)).rg;
 totalEmissiveRadiance+=diffuseColor.rgb*stL.r*smoothstep(.2,.8,stNight)*mix(vec3(.62,.35,.13),vec3(.62,.55,.44),stL.g/max(stL.r,.004));}`;
   const MEND = `
-{vec2 stM=(texture2D(stMask,vec2(vMapUv.x,min(vMapUv.y,.999)*.7142857)).rg-.5)*8.;float stF=max(fwidth(stM.x),.03),stS=land45.r+land45.g+land45.b+.001,stC=(land45.r-land45.b)/stS,stG=(land45.g*2.-land45.r-land45.b)/stS;
-float stIn=smoothstep(-stF,stF,stM.g)*valid45,stGap=stIn*smoothstep(.075,.115,stC)*(1.-smoothstep(.3,.38,stC))*smoothstep(-.07,-.02,stG);
+{vec2 stM=(texture2D(stMask,(vMapUv*639.+.5)/vec2(640.,896.)).rg-.5)*8.;float stF=max(fwidth(stM.x),.03),stS=land45.r+land45.g+land45.b+.001,stC=(land45.r-land45.b)/stS,stG=(land45.g*2.-land45.r-land45.b)/stS;
+float stIn=smoothstep(-stF,stF,stM.g)*valid45,stGap=stIn*smoothstep(.075,.115,stC)*max(1.-smoothstep(.3,.38,stC),smoothstep(.2,.32,stG))*smoothstep(-.07,-.02,stG);
 vec3 stTar=vec3(.122,.121,.12);stTar=mix(stTar,vec3(.5),(1.-smoothstep(.08,.08+stF,abs(stM.g-.42)))*clamp(.16/stF,0.,1.));
 land45=mix(land45,stTar,stGap);
-float stAl=smoothstep(-.15-stF,.15+stF,stM.x)*(1.-stIn)*valid45*smoothstep(.3,.42,stS)*(1.-smoothstep(1.,1.3,stS));
+float stAy=smoothstep(-.15-stF,.15+stF,stM.x)*(1.-stIn)*valid45,stAl=stAy*smoothstep(.3,.42,stS)*(1.-smoothstep(1.,1.3,stS));
+stAl=max(stAl,smoothstep(-2.6,-.5,stM.x)*(1.-stIn)*valid45*smoothstep(.3,.42,stS)*(1.-smoothstep(.72,.95,stS))*(1.-smoothstep(.05,.1,abs(stC))));
 land45=mix(land45,land45*vec3(.66,.68,.72),stAl);
-land45=mix(land45,vec3(.145,.143,.14),stAl*smoothstep(.1,.15,stC)*(1.-smoothstep(.3,.38,stC))*.85);}
+land45=mix(land45,vec3(.145,.143,.14),max(stAl*(1.-smoothstep(.3,.38,stC)),stAy*smoothstep(.2,.32,stG))*smoothstep(.1,.15,stC)*.85);}
 `;
   // 紅綠燈與平交道閃光燈；時相要跟 green() 一致
   const SIGNAL = `

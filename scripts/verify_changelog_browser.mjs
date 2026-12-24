@@ -299,7 +299,19 @@ const widths = [360, 375, 414, 768];
 // 12/24：山海號、平原號進出臺北 rideloopplatform1224。
 // 12/24：車站標記整理 metroonsite1224。
 // 12/24：捷運與輕軌停在月台中間 metrostops1224。
-const expectedHistoryCount = 823;
+// 12/24：旅程護照的「巡軌島民」稱號 patrol1224。
+// 12/25：車外視角補三款、林鐵與雪橇進場先對時 rideoutsidemore1224。
+// 12/25：路線完乘寫出還差哪一段 linemissing1224。
+// 12/25：海風號改認冬季車次、兩款觀光列車重新配色 haifeng1224。
+// 12/24：新北大橋搬到正確位置（圖磚已先上線）xinbeibridge1224。
+// 12/25：列車視角的海風號與山嵐號 ridehaifeng1224。
+// 12/25：iPhone 進列車視角整頁重新載入 rideiphone1224。
+// 12/25：地景地圖 27 座地標（圖磚已先上線）landmarkfix1225。
+// 12/25：列車視角的捷運與輕軌停車點 ridestops1225。
+// 12/25：地景地圖臺中重蓋 landtaichung1224。
+// 12/25：列車視角沿線街景第四輪 ridestreet1225。
+// 12/25：App 行程不再被北捷 10/24 颱風舊公告標成可能受影響 railstatusstale1225。
+const expectedHistoryCount = 835;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

@@ -1,6 +1,6 @@
 import { jget } from "../shared/fetch-v.mjs";
 let idx = null;
-const indexOf = (url, v) => idx ??= jget(url.replace(/[^/]+\/$/, "") + "aero-index.json", v).then((r) => r.ok ? r.json() : null).then((j) => new Set(j?.tiles || [])).catch(() => /* @__PURE__ */ new Set());
+const indexOf = (url, v) => idx ??= jget(url.replace(/(?:web-[^/]+\/)?[^/]+\/$/, "") + "aero-index.json", v).then((r) => r.ok ? r.json() : null).then((j) => new Set(j?.tiles || [])).catch(() => /* @__PURE__ */ new Set());
 export async function aeroDropBuildings(url, list, vf = {}) {
   const id = url.match(/([^/]+)\/$/)?.[1], set = await indexOf(url, vf.ri?.["aero-index.json"]);
   if (!set.has(id)) return 0;

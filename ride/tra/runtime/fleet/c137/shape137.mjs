@@ -99,7 +99,7 @@ function core(g, c, low, pts) {
   const L = c.bodyLengthM / 2, A = -L, B = L - c.nose, F = c.floor, H = c.roof;
   for (const s of sides) for (let j = 1; j < pts.length; j++) {
     const [y, x] = pts[j - 1], [u, b] = pts[j], r = hypot(u - y, b - x);
-    const col = c.lid && y > H - 0.5 ? c.lid : c.power && !c.forest ? c.id === "e1000" ? steel : c.band : c.skin;
+    const col = c.lid && y > H - (c.lidAt || 0.5) ? c.lid : c.power && !c.forest ? c.id === "e1000" ? steel : c.band : c.skin;
     const inox = c.local || c.diesel || c.subway || ["airport", "express", "krtc", "tmrt"].includes(c.id);
     g.face([s * x, y, A], [s * x, y, B], [s * b, u, B], [s * b, u, A], col, inox ? 9 : 10, null, [s * (u - y) / r, (x - b) / r, 0]);
   }
@@ -144,7 +144,7 @@ function core(g, c, low, pts) {
   }
 }
 function side(g, c, fine, low, pts) {
-  const { glass, doors, dw, r } = openings(c), L = c.bodyLengthM / 2;
+  const { glass, doors, dw, r, tall = [] } = openings(c), L = c.bodyLengthM / 2;
   const { roof: H, base: Y, paneY: cy, windowH: ch, style: f, band: B, accent: A, floor: F } = c;
   for (const s of sides) {
     let band = function(y, h, col) {
@@ -255,10 +255,11 @@ function side(g, c, fine, low, pts) {
       }
       band(F + 0.071, 0.115, c.tram ? iron : "#667078");
       for (const o of glass) patch(o.z, cy, o.w, ch, white, 4, "window", 9e-3);
+      for (const o of tall) patch(o.z, o.y, o.w, o.h, white, 4, "crew", 9e-3); // 接近落地的高窗
       for (const z of doors) patch(z, Y + 0.929, dw, 1.886, white, 4, "door", 0.013);
       if (c.cab && (!c.power || c.forest)) {
-        const cw = c.hsr ? 0.63 : c.tram ? 0.83 : c.rubber ? 0.64 : c.forest ? 0.67 : 1.185;
-        if (!c.hsr) patch(r - cw / 2 - 0.076, cy, cw, ch * 0.963, white, 5, "cab", 0.011);
+        const cw = c.cabW ? c.cabW : c.hsr ? 0.63 : c.tram ? 0.83 : c.rubber ? 0.64 : c.forest ? 0.67 : 1.185;
+        if (!c.hsr) patch(r - cw / 2 - 0.076, c.cabY || cy, cw, c.cabT || ch * 0.963, white, 5, "cab", 0.011);
       }
       if (c.power) {
         if (!c.forest) for (const v of sides) {
@@ -282,15 +283,15 @@ function side(g, c, fine, low, pts) {
         }
       }
       if (!c.power && !c.forest && !c.hsr && c.id !== "chu" && span > 5.1 && glass.length) {
-        const signZ = glass.at(Math.floor(glass.length * 0.32))?.z ?? doors[0] ?? mid;
+        const signZ = tall[0]?.z ?? glass.at(Math.floor(glass.length * 0.32))?.z ?? doors[0] ?? mid;
         patch(signZ, min(cy + ch / 2 + 0.153, H - 0.21), 1.116, 0.186, white, 6, "side", 0.014);
       }
       continue;
     }
     if (!low) {
       for (const o of glass) {
-        patch(o.z, sill - 9e-3, o.w + 0.01, 0.021, steel, 1, null, 0.014);
-        if (c.forest || c.id === "emu500") patch(o.z, cy + 0.19, o.w - 0.028, 0.025, iron, 1, null, 0.015);
+        if (!c.open) patch(o.z, sill - 9e-3, o.w + 0.01, 0.021, steel, 1, null, 0.014);
+        if (c.forest || c.id === "emu500" && !c.open) patch(o.z, cy + 0.19, o.w - 0.028, 0.025, iron, 1, null, 0.015);
       }
       for (let j = 1; j < Math.floor(span / 1.75); j++) {
         const z = -L + j * 1.75;
@@ -354,7 +355,8 @@ function bogies(g, c, fine, low) {
 function equipment(g, c, fine, low) {
   const L = c.bodyLengthM / 2, H = c.roof, F = c.floor, w = c.width;
   const unit = min(3.292, L * 0.56), hh = min(c.height - H, 0.235);
-  const zs = c.tram ? [0] : sides.map((s) => s * L * 0.434);
+  const zs = c.pods ? [] : c.tram ? [0] : sides.map((s) => s * L * 0.434);
+  c.pods?.(g, c, fine, low);
   if (!fine) {
     if (!c.tram) {
       if (c.hsr) {

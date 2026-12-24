@@ -88,7 +88,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
       check(`${name} 地面一律起伏（跟新地景同一份地形）`, ground.g === 'terrain' && ground.terrain, JSON.stringify(ground));
       const attr = await p.evaluate(() => document.querySelector('.maplibregl-ctrl-attrib-inner')?.textContent || '');
       // 地圖右下角的署名 11 月中縮短過（index.html c54e46418「新地景署名縮短（來源都留）」：臺北市建築執照套繪圖→臺北市建管處套繪圖），完整名稱在聲明頁 #landscapeDataCredit
-      check(`${name} 署名有地景來源`, attr.includes('Overture Maps') && attr.includes('Sentinel-2') && attr.includes('臺北市建管處套繪圖'), attr.slice(0, 160));
+      check(`${name} 署名有地景來源`, attr.includes('Overture Maps') && attr.includes('Sentinel-2') && attr.includes('臺北市建管處套繪圖') && attr.includes('臺中市政府建物圖'), attr.slice(0, 160));
       // 換底圖：地景畫布收起、舊圖層放回；再切回來重新啟用
       check(`${name} 拉遠時隱藏道路名牌`, (await vis(p, ['landscape-road-signs']))[0] === 'none');
       await p.evaluate(() => M.raw.jumpTo({ center: [121.541435, 25.038204], zoom: 18.4, pitch: 18, bearing: 0 }));

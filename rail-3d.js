@@ -17,7 +17,9 @@
   // 官方另有「跳站的普通車」,回推會把它畫成 5 節直達車。實測今日兩種日型 607 班官方全部有標,
   // 回推則 11 班猜不出、6 班猜錯。官方沒標的留 null,照舊退成 3 節示意並標「當班編組待確認」。
   const TYMC_SERVICE={com:'local',exp:'express'};
-  const physicalLoad=params.get('tracks')!=='legacy'?import('./rail-3d/physical/client.js').then(m=>m.loadPhysicalMotion()).then(m=>{m.formationLengthM=formationLengthM;window.railIslandPhysical=m;glTracks.sig='';return m;}).catch(e=>{console.error('實體股道',e);return null;}):Promise.resolve(null);
+  // 只為了坐列車視角而開的頁面看不到地圖：不掛立體層。捷運的車窗也用不到實體股道
+  const lite=typeof RIDE_LITE!=='undefined'&&RIDE_LITE;
+  const physicalLoad=params.get('tracks')!=='legacy'&&!(lite&&!/_sched$/.test(RIDE_RELAY.sys))?import('./rail-3d/physical/client.js').then(m=>m.loadPhysicalMotion()).then(m=>{m.formationLengthM=formationLengthM;window.railIslandPhysical=m;glTracks.sig='';return m;}).catch(e=>{console.error('實體股道',e);return null;}):Promise.resolve(null);
   // 這一區的 ri-* 全是使用者在「觀看設定」裡按過的選擇(立體列車開關、編組、地形、車身大小、透視…),
   // 原本記在 sessionStorage,分頁一關(手機上就是把 app 滑掉)整組就沒了,下次開又回預設——
   // 這正是實際踩到過的問題。設定要跨次開啟活著,只能放 localStorage,
@@ -184,7 +186,7 @@
   // 掛了也畫不出東西(下面 13.8 以下直接清空),卻讓每個人開機多載、多解析這一大包。
   // 漫遊、鎖頭跟車、衛星原貌／地形、?scene=3d 與 ?visit 深連結一律視為要用,照舊一開始就掛。
   let attachPending=false,attachFailed=false;
-  function rendererWanted(){return state.basemap==='landscape'||effectiveGround()==='terrain'||!!state.ambient||followHeadLocked()||M.raw.getZoom()>=12.5||params.get('scene')==='3d'||params.has('visit');}
+  function rendererWanted(){return !lite&&(state.basemap==='landscape'||effectiveGround()==='terrain'||!!state.ambient||followHeadLocked()||M.raw.getZoom()>=12.5||params.get('scene')==='3d'||params.has('visit'));}
   // 「該掛還沒掛」：render() 下一幀就會開始掛。對外的 loading 也把這一幀算進去,輪詢 loading／renderer 的驗收
   // 不會搶在 attach 之前過。掛失敗(map3d.js 或剖面載不到)不在每幀重試,等下一次 style.load 或選項呼叫 attach()。
   function attachDue(){return !renderer&&!loading&&!attachPending&&!attachFailed&&state.ready&&M.isStyleReady()&&rendererWanted();}

@@ -163,6 +163,38 @@ console.log('\n護照「路線完乘」渲染:', t5 ? t5.all.join(' | ') : '(無
 ok('T5 護照那一列印出 100% 且標記完成', !!t5 && /100%$/.test(t5.text || '') && t5.done,
   t5 ? t5.text : '');
 
+// ── T6:快走完的線要寫出還差哪一段(12-24 有人宜蘭線停在 97%,看不出是蘇澳–蘇澳新) ─────
+const t6 = await page.evaluate(() => {
+  const net = lineNetwork(), yl = net.get('tra_sched|宜蘭線'), pingxi = net.get('tra_sched|PINGXI');
+  const row = (rec, skip) => {
+    const sg = {};
+    rec.segs.forEach((s, i) => { if (!skip(s, i)) sg[s.key] = { n: 1, nv: 0, u: 1750000000000 }; });
+    localStorage.setItem('trainmap-checkins-v1', JSON.stringify({ v: 2, st: {}, sg }));
+    const host = document.createElement('div'); host.innerHTML = buildLineBars();
+    const e = [...host.querySelectorAll('.ph-line')].find(x => x.querySelector('.pl-name').textContent === rec.name.replace(/（.*$/, ''));
+    return { pct: e.querySelector('.pl-pct').textContent, miss: e.querySelector('.pl-miss')?.textContent ?? null };
+  };
+  const has = (s, ...n) => n.includes(s.a) && n.includes(s.b);
+  // 真的搭一班跨過宜蘭線、不進蘇澳的車(八堵一路到花蓮方向),不手工挑段
+  localStorage.removeItem('trainmap-checkins-v1');
+  const tr = state.trains.find(x => x.sys === 'tra_sched' && !x.loop && x.stops.some(s => s.name === '花蓮')
+    && x.stops.some(s => s.name === '八堵' || s.name === '七堵') && !x.stops.some(s => s.name === '蘇澳'));
+  writeSegments(tr, 0, tr.stops.length - 1, 1);
+  const real = lineCompletion().find(x => x.id === '宜蘭線');
+  return { train: tr.train, realPct: Math.round(real.pct * 100), realMiss: lineMissingText(real),
+    suao: row(yl, s => has(s, '蘇澳', '蘇澳新')),
+    merged: row(yl, s => has(s, '大里', '石城') || has(s, '石城', '福隆')),
+    three: row(yl, s => has(s, '蘇澳', '蘇澳新') || has(s, '大里', '石城') || has(s, '四腳亭', '暖暖')),
+    done: row(yl, () => false), half: row(yl, (s, i) => i % 2 === 0),
+    short: row(pingxi, (s, i) => i === pingxi.segs.length - 1) };
+});
+ok('T6a 真的搭一班往花蓮的車:宜蘭線 97%,寫出還差蘇澳–蘇澳新', t6.realPct === 97 && t6.realMiss === '還差 蘇澳–蘇澳新', `車次 ${t6.train} ${t6.realPct}% ${t6.realMiss}`);
+ok('T6b 護照那一列也寫出來', t6.suao.pct === '97%' && t6.suao.miss === '還差 蘇澳–蘇澳新', JSON.stringify(t6.suao));
+ok('T6c 相鄰兩段併成一處', t6.merged.miss === '還差 大里–福隆', JSON.stringify(t6.merged));
+ok('T6d 超過兩處只寫兩處,其餘給數量', t6.three.miss === '還差 蘇澳–蘇澳新、大里–石城，另外 1 處', JSON.stringify(t6.three));
+ok('T6e 走完或才走一半都不寫', t6.done.miss === null && t6.half.miss === null, JSON.stringify([t6.done, t6.half]));
+ok('T6f 短線只差一段也寫', t6.short.miss === '還差 平溪–菁桐', JSON.stringify(t6.short));
+
 ok('Z 全程零 JS 例外', errs.length === 0, errs.slice(0, 3).join(' / '));
 
 console.log(`\n總計 ${pass} PASS / ${fail} FAIL`);

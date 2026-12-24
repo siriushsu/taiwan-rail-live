@@ -10,7 +10,7 @@
     light: {pixels:50e4, ratio:1.1, fps:30, leaf:8}
   };
   const order = Object.keys(LEVELS);
-  const KEY = 'trainmap-ride-quality', AUTO = KEY + '-auto', LIVE = KEY + '-live';
+  const KEY = 'trainmap-ride-quality', AUTO = KEY + '-auto', LIVE = KEY + '-live', LITE = 'trainmap-ride-lite';
   const known = level => Object.hasOwn(LEVELS, level) ? level : '';
   function load(key, box = 'localStorage') {
     try { return window[box].getItem(key); } catch { return null; }
@@ -61,12 +61,18 @@
   function mark() {
     save(LIVE, window.RideTransport?.snapshot() && !document.hidden ? now : null, 'sessionStorage');
   }
+  // 手機當掉多半是記憶體不夠，降畫質省不了多少。記住這台，以後坐車時地圖只載那個系統（entry.js 的 relay）。
   function crashed(level) {
+    if (!matchMedia('(pointer:fine)').matches) save(LITE, String(Date.now() + 30 * 864e5));
     chosen = ''; save(KEY, null);
     remember(level === 'fine' ? 'standard' : 'light', 30);
   }
   const last = known(load(LIVE, 'sessionStorage'));
-  if (last) { crashed(last); save(LIVE, null, 'sessionStorage'); }
+  if (last) {
+    crashed(last); save(LIVE, null, 'sessionStorage');
+    // 重開的頁面會自動接回同一班車。接不回來的，至少說一聲發生什麼事。
+    if (typeof RIDE_LITE !== 'undefined' && !RIDE_LITE) setTimeout(() => showToast(text()[12], {wrap:true}), 1500);
+  }
   window.addEventListener('ridetransportchange', mark);
   window.addEventListener('pagehide', () => save(LIVE, null, 'sessionStorage'));
   let back = -Infinity; // 上次從背景回來的時間
@@ -215,5 +221,5 @@
     if (panel.parentNode !== el) el.replaceChildren(panel);
     paint();
   }
-  window.RideQuality = {attach, stale, mount, level:() => now};
+  window.RideQuality = {attach, stale, mount, level:() => now, get lite() { return load(LITE) > Date.now(); }};
 })();

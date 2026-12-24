@@ -4,6 +4,8 @@ import { createOpeningFarLoads } from "../opening-far-loads.mjs";
 import { presidentialFacade } from "../presidential-facade.mjs";
 import { liftPodiumGlass } from "../landmark-fix.mjs";
 import { movePlatforms, patchRails } from "../rail-patch.mjs";
+import { webTiles } from "../web-tiles.mjs";
+import { cullSpans } from "../chunk-cull.mjs";
 import { createModelLights } from "../model-lights.mjs";
 import { modelHours } from "../../rail-3d/environment/model-hours.js";
 import { shadeHorizon } from "../atmosphere.mjs";
@@ -88,7 +90,7 @@ const P28 = { fSide: 0, fWin: 1, fBasic: 0, rd: 1, rdLines: 1, rdFar: 0, rdStep:
 for (const k of Object.keys(P28)) if (params.has(k)) P28[k] = +params.get(k);
 if (params.get("ui") === "0") document.body.classList.add("noui");
 const DATA = params.get("data") || "/tiles/", FAR_M = TILE_M * 4;
-const LIMIT = coarse ? { near: 700, mid: 2600, far: 11e3, maxNear: 6, maxMid: 24, loads: 2, shadow: 2048, trees: 0.55, forestAdd: 0, extraR: 350, shadowMove: 0.2, shadowGap: 400, adapt: 1, prMin: 1.5, stage: 1, maxMidMove: 16, still: 10, stillKB: 4096, stillLoads: 4, late: 1, lo: 2.5, loR: 1e3, chunk: 4, mvpr: 1 } : { near: 1100, mid: 4200, far: 16e3, maxNear: 12, maxMid: 60, loads: 3, shadow: 4096, trees: 1, forestAdd: 1, extraR: 700, shadowMove: 0.04, shadowGap: 0, adapt: 0, prMin: 1, stage: 0, maxMidMove: 60, still: 0, stillKB: 4096, stillLoads: 0, late: 0, lo: 0, loR: 1e3, chunk: 2, mvpr: 0 };
+const LIMIT = coarse ? { near: 700, mid: 2600, far: 11e3, maxNear: 6, maxMid: 24, loads: 2, shadow: 2048, trees: 0.55, forestAdd: 0, extraR: 350, shadowMove: 0.2, shadowGap: 400, adapt: 1, prMin: 1.5, stage: 1, maxMidMove: 16, still: 10, stillKB: 4096, stillLoads: 4, late: 1, lo: 2.5, loR: 1e3, chunk: 4, mvpr: 1, extraGap: 900, nearMove: 1, extraMax: 700 } : { near: 1100, mid: 4200, far: 16e3, maxNear: 12, maxMid: 60, loads: 3, shadow: 4096, trees: 1, forestAdd: 1, extraR: 700, shadowMove: 0.04, shadowGap: 0, adapt: 0, prMin: 1, stage: 0, maxMidMove: 60, still: 0, stillKB: 4096, stillLoads: 0, late: 0, lo: 0, loR: 1e3, chunk: 2, mvpr: 0, extraGap: 0, nearMove: 0, extraMax: 0 };
 for (const k of Object.keys(LIMIT)) if (params.has(k)) LIMIT[k] = +params.get(k);
 const prFixed = parseFloat(params.get("pr")) || 0;
 for (const k of Object.keys(LIMIT)) if (params.has(k)) LIMIT[k] = +params.get(k);
@@ -205,7 +207,7 @@ const BO = {
 const blackTex = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
 blackTex.needsUpdate = true;
 status("讀索引…");
-const store = await jget(DATA + "store.json").then((r) => r.ok ? r.json() : null).catch(() => null);
+const WEBT = webTiles(DATA, jget), store = await jget(DATA + "store.json").then((r) => r.ok ? r.json() : null).catch(() => null).then(WEBT.store);
 const SV = {
   root: (name) => store?.root?.find((r) => r[0] === name)?.[2]?.slice(0, 16),
   tile: (id) => store?.tiles?.[id]?.[0],
@@ -213,7 +215,7 @@ const SV = {
   far: (dir, id) => (dir ? store?.farLod?.[dir]?.blocks?.[id] : store?.far?.[id])?.[0]
 };
 const ROOTV = { "shopfronts-index.json": SV.root("shopfronts-index.json"), "aero-index.json": SV.root("aero-index.json"), "bridges-index.json": SV.root("bridges-index.json") };
-const ixRaw = {}, index = await json(DATA + "index.json", ixRaw, SV.root("index.json"));
+const ixRaw = {}, index = await json(DATA + "index.json", ixRaw, SV.root("index.json")).then(WEBT.index);
 const VER = await hex16(ixRaw.text), vspec = (files, name) => fspec(files, name) || { v: VER };
 ixRaw.text = null;
 if (params.get("vsha") === "0") VSHA.on = false;
@@ -833,6 +835,13 @@ function reflectGround(sh) {
   sh.fragmentShader = f;
 }
 const NOISE_WRAP = TILE_M * 16, noiseOrg = (e0, n0) => new THREE.Vector2((e0 % NOISE_WRAP + NOISE_WRAP) % NOISE_WRAP, (n0 % NOISE_WRAP + NOISE_WRAP) % NOISE_WRAP);
+// 網格資料一用完就把記憶體還回去，不等瀏覽器回收：近處細節每移動一小段就整批換新，舊的會一路堆到好幾百 MB。舊瀏覽器沒有 transfer 就照舊
+const giveBack = (list) => {
+  for (const a of new Set(list)) if (a?.array?.byteLength && a.array.buffer.transfer) {
+    a.sent = a.array.byteLength;
+    a.array.buffer.transfer(0);
+  }
+};
 const geom = (o, extra = {}) => {
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.BufferAttribute(o.pos, 3));
@@ -841,9 +850,15 @@ const geom = (o, extra = {}) => {
   for (const [k, v] of Object.entries(extra)) g.setAttribute(k, v);
   if (o.idx) g.setIndex(new THREE.BufferAttribute(o.idx, 1));
   g.computeBoundingSphere();
+  g.addEventListener("dispose", () => giveBack([...Object.values(g.attributes), g.index]));
   return g;
 };
-const geomBytes = (g) => [...new Set(Object.values(g.attributes))].reduce((s, a) => s + (a.array?.byteLength || a.data?.array.byteLength || 0), 0) + (g.index?.array.byteLength || 0);
+// 房子的位置還要拿去算遮擋；其餘的送進顯示卡之後就用不到，只留顯示卡那一份
+const lean = (g) => {
+  for (const [k, a] of Object.entries(g.attributes)) if (k !== "position") a.onUpload(() => giveBack([a]));
+  return g;
+};
+const geomBytes = (g) => [...new Set(Object.values(g.attributes))].reduce((s, a) => s + (a.sent || a.array?.byteLength || a.data?.array.byteLength || 0), 0) + (g.index?.array.byteLength || 0);
 // 只產生拱口內可見的道床，使用和洞外相同的橫斷面、軌距與枕木相位。
 // 取入口所屬圖塊的洞內樣點。跨圖塊時不依賴另一塊的軌道是否已載入。
 function portalRails128(rails, groups) {
@@ -960,7 +975,7 @@ float rN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); re
   shadeRainRail(sh);
   nearRail(sh);
 };
-const RHL = createRailHl({ params, DATA, index, TILE_M, scene, origin, shared, jv: SV.tile });
+const RHL = createRailHl({ params, tileUrl: WEBT.url, index, TILE_M, scene, origin, shared, jv: SV.tile });
 if (RHL?.band) RHL.band.patch(railMat);
 const fieldMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.97, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
 const fieldFlatMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.97, side: THREE.DoubleSide, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
@@ -1309,7 +1324,7 @@ const roadFarCheck = () => {
   roadFar = far;
   for (const m of roadMeshes) roadRange(m);
 };
-const facadeGeometry = (c) => geom(c, { aSV: new THREE.BufferAttribute(c.sv, 4), aLv: new THREE.BufferAttribute(c.lv, 4), aHs: new THREE.BufferAttribute(c.hs, 4), aRn: new THREE.BufferAttribute(c.rn, 4), aCol: new THREE.BufferAttribute(c.col, 4, true), aTnt: new THREE.BufferAttribute(c.tnt, 4, true) });
+const facadeGeometry = (c) => lean(geom(c, { aSV: new THREE.BufferAttribute(c.sv, 4), aLv: new THREE.BufferAttribute(c.lv, 4), aHs: new THREE.BufferAttribute(c.hs, 4), aRn: new THREE.BufferAttribute(c.rn, 4), aCol: new THREE.BufferAttribute(c.col, 4, true), aTnt: new THREE.BufferAttribute(c.tnt, 4, true) }));
 const tiles = /* @__PURE__ */ new Map(), fars = /* @__PURE__ */ new Map(), total = { bytes: 0, tiles: 0, geomBytes: 0, texBytes: 0, buildMs: 0 };
 const gridAt = (h, n, step, x, y) => {
   const u = Math.max(0, Math.min(n - 1 - 1e-6, x / step)), v = Math.max(0, Math.min(n - 1 - 1e-6, y / step)), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * n + i;
@@ -1388,7 +1403,7 @@ function drainStage() {
   return kb;
 }
 async function loadTile(id, ti, tj, n = 0, retainForNear = true) {
-  const url = DATA + id + "/", e0 = ti * TILE_M, n0 = tj * TILE_M, t = { id, ti, tj, e0, n0, lod: 1, state: "loading", near: null, group: new THREE.Group(), bytes: 0, geomBytes: 0, texBytes: 0, calls: 0 };
+  const url = WEBT.url(id), e0 = ti * TILE_M, n0 = tj * TILE_M, t = { id, ti, tj, e0, n0, lod: 1, state: "loading", near: null, group: new THREE.Group(), bytes: 0, geomBytes: 0, texBytes: 0, calls: 0 };
   tiles.set(id, t);
   const jv = SV.tile(id), lampRoads = lampMat && !LAMPW ? json(url + "roads.json", null, jv).catch(() => null) : null;
   const t0 = performance.now(), [meta, rails, stations] = await Promise.all([json(url + "tile.json", null, jv), patchRails(id, json(url + "rails.json", null, jv)), json(url + "stations.json", null, jv)]), V = (name) => vspec(meta.files, name);
@@ -1424,11 +1439,13 @@ async function loadTile(id, ti, tj, n = 0, retainForNear = true) {
     t.mat = groundMaterial({ tSat: { value: tSat }, tMask: { value: tMask }, tHarbor: { value: tHarbor }, tFarm: { value: tFarm }, ...t.nightR ? { tNightR: t.nightR, uNightK: t.nightK, uNightRo: t.nightRo } : {}, ...FX3.land ? { tLand: { value: tLand }, uLandOn: { value: tLand !== blackTex ? 1 : 0 }, uLandV: { value: landV }, uOpen: { value: new THREE.Vector4(...[[-1, 0], [1, 0], [0, -1], [0, 1]].map(([di, dj]) => index.tiles[tileId(t.ti + di, t.tj + dj)] ? 0 : 1)) } } : {}, uSat: { value: new THREE.Vector2(10, 1300) }, uSize: { value: TILE_M }, uNoise: { value: noiseOrg(e0, n0) }, uHide: { value: new Array(16).fill(0) }, ...aeroUniforms(aero) });
   });
   tm("tile.terrain", () => {
-    t.terrain = base.lods.map((l) => addMesh(t.group, geom(l), t.mat));
+    t.terrain = base.lods.map((l) => cullSpans(THREE, addMesh(t.group, geom(l), t.mat)));
     for (const m of t.terrain) m.renderOrder = GROUND_ORDER;
     t.terrainTris = base.lods.map((l) => l.idx.length / 3);
-    t.simple = base.simple.n ? addMesh(t.group, farGeom(geom(base.simple)), simpleMat) : null;
-    t.simpleLo = base.simpleLo?.n ? addMesh(t.group, farGeom(geom(base.simpleLo)), simpleMat) : null;
+    t.simple = base.simple.n ? addMesh(t.group, lean(farGeom(geom(base.simple))), simpleMat) : null;
+    cullSpans(THREE, t.simple, base.simple.runs);
+    t.simpleLo = base.simpleLo?.n ? addMesh(t.group, lean(farGeom(geom(base.simpleLo))), simpleMat) : null;
+    cullSpans(THREE, t.simpleLo, base.simpleLo?.runs);
     if (t.simpleLo) t.simpleLo.visible = false;
   });
   if (TW2.ocs || TW2.lrt) t.tw2Tracks = rails.tracks;
@@ -1723,13 +1740,13 @@ function phoneTrees(buf, meta) {
 }
 async function loadNear(t, rn = 0) {
   t.near = "loading";
-  const url = DATA + t.id + "/", V = (name) => vspec(t.meta.files, name), [r, treeBuf] = await Promise.all([job("near", { url, chunk: LIMIT.chunk, skip: SKIP, lines: P28.rdLines, farStep: P28.rdFar > 0 ? P28.rdStep : 0, deck: P28.rdDeck, pier: P28.rdPier, side: P28.rdSide, rdMode: P28.rdMode, ...FX3.worker ? { fx3: FX3.worker } : {}, inner: P28.fSide && !P28.fBasic && P28.fInner ? 1 : 0, vf: t.vf, rn }), bin(url + "trees.bin", V("trees.bin"), rn).then((b) => phoneTrees(b, t.meta))]);
+  const url = WEBT.url(t.id), V = (name) => vspec(t.meta.files, name), [r, treeBuf] = await Promise.all([job("near", { url, chunk: LIMIT.chunk, skip: SKIP, lines: P28.rdLines, farStep: P28.rdFar > 0 ? P28.rdStep : 0, deck: P28.rdDeck, pier: P28.rdPier, side: P28.rdSide, rdMode: P28.rdMode, ...FX3.worker ? { fx3: FX3.worker } : {}, inner: P28.fSide && !P28.fBasic && P28.fInner ? 1 : 0, vf: t.vf, rn }), bin(url + "trees.bin", V("trees.bin"), rn).then((b) => phoneTrees(b, t.meta))]);
   if (tiles.get(t.id) !== t || t.near !== "loading") return;
   const g = new THREE.Group();
   let bytes = 0;
   tm("near.facade", () => {
     for (const c of r.buildings.chunks) {
-      const m = addMesh(g, facadeGeometry(c), facadeFar ? facadeFarMat : facadeMat, { receive: !!P28.fShd });
+      const m = cullSpans(THREE, addMesh(g, facadeGeometry(c), facadeFar ? facadeFarMat : facadeMat, { receive: !!P28.fShd }), c.runs);
       facadeMeshes.add(m);
       if (AO2) m.layers.enable(AO2.LAYER);
       bytes += geomBytes(m.geometry);
@@ -1881,17 +1898,31 @@ async function loadNear(t, rn = 0) {
   } else setLod(t, t.wantLod ?? 0);
   shadowDirty = true;
 }
-const extras = { e: 1e12, n: 1e12, key: "", busy: false, meshes: [], bytes: 0 };
+const extras = { e: 1e12, n: 1e12, key: "", busy: false, meshes: [], bytes: 0, t: -1e9 };
+// 手機：房子特別密的地方（鏡頭周圍 700 公尺見方超過 extraMax 棟）細節範圍跟著縮小，每次重送的資料量才不會多好幾倍。最小 180 公尺；一般地方照舊
+function extrasRadius(e, n) {
+  const R = LIMIT.extraR;
+  if (!(LIMIT.extraMax > 0)) return R;
+  let count = 0;
+  for (let i = Math.floor((e - R) / TILE_M); i * TILE_M < e + R; i++) for (let j = Math.floor((n - R) / TILE_M); j * TILE_M < n + R; j++) {
+    const w = Math.min(e + R, (i + 1) * TILE_M) - Math.max(e - R, i * TILE_M), h = Math.min(n + R, (j + 1) * TILE_M) - Math.max(n - R, j * TILE_M);
+    count += (index.tiles[tileId(i, j)]?.counts?.buildings || 0) * w * h / (TILE_M * TILE_M);
+  }
+  return count > LIMIT.extraMax ? Math.min(R, Math.max(180, Math.round(R * Math.sqrt(LIMIT.extraMax / count) / 10) * 10)) : R;
+}
 async function updateExtras() {
   if (extras.busy || !(LIMIT.extraR > 0)) return;
   const near = [...tiles.values()].filter((t) => t.state === "ready" && t.lod === 0 && t.near?.group), key = near.map((t) => t.id).join() + "@" + LIMIT.extraR;
-  if (!near.length || Math.hypot(view.e - extras.e, view.n - extras.n) < LIMIT.extraR / 4 && key === extras.key) return;
+  const radius = extrasRadius(view.e, view.n);
+  if (!near.length || Math.hypot(view.e - extras.e, view.n - extras.n) < radius / 4 && key === extras.key) return;
+  // 手機快速滑動時別每 0.25 秒就整批換一次（連影子和遮擋都要跟著重送）；停下來馬上補。跟著列車走夠慢，碰不到這個間隔
+  if (performance.now() < movingUntil && performance.now() - extras.t < LIMIT.extraGap) return;
   extras.busy = true;
   const e = view.e, n = view.n;
   try {
     const made = [];
-    await Promise.all(near.filter((t) => rectDist(e, n, t.e0, t.n0, TILE_M) <= LIMIT.extraR).map(async (t) => {
-      const r = await job("extras", { url: DATA + t.id + "/", cx: e - t.e0, cy: n - t.n0, r: LIMIT.extraR, chunk: LIMIT.chunk, skip: SKIP, vf: t.vf });
+    await Promise.all(near.filter((t) => rectDist(e, n, t.e0, t.n0, TILE_M) <= radius).map(async (t) => {
+      const r = await job("extras", { url: WEBT.url(t.id), cx: e - t.e0, cy: n - t.n0, r: radius, chunk: LIMIT.chunk, skip: SKIP, vf: t.vf });
       for (const c of r.chunks) made.push({ t, c });
     }));
     const old = extras.meshes, drop = () => {
@@ -1901,7 +1932,7 @@ async function updateExtras() {
       }
     };
     if (!stageOn()) drop();
-    extras.meshes = tm("extras", () => made.filter((m) => tiles.get(m.t.id) === m.t && m.t.near?.group).map(({ t, c }) => addMesh(t.near.group, facadeGeometry(c), P28.fBasic ? facadeMat : facade.material)));
+    extras.meshes = tm("extras", () => made.filter((m) => tiles.get(m.t.id) === m.t && m.t.near?.group).map(({ t, c }) => cullSpans(THREE, addMesh(t.near.group, facadeGeometry(c), P28.fBasic ? facadeMat : facade.material), c.runs)));
     if (stageOn()) {
       for (const m of extras.meshes) {
         m.layers.set(HIDDEN);
@@ -1913,12 +1944,13 @@ async function updateExtras() {
         return false;
       } });
     }
-    Object.assign(extras, { e, n, key, bytes: extras.meshes.reduce((s, m) => s + geomBytes(m.geometry), 0) });
+    Object.assign(extras, { e, n, key, radius, bytes: extras.meshes.reduce((s, m) => s + geomBytes(m.geometry), 0) });
     shadowDirty = true;
   } catch (err) {
     status("建物細節失敗：" + err.message);
   } finally {
     extras.busy = false;
+    extras.t = performance.now();
   }
 }
 const stnFarMode = () => view.dist >= P24.stnNearD;
@@ -2011,7 +2043,7 @@ async function loadFar(id, fi, fj, lv = 1, rn = 0) {
     f.hy = [a, b];
   }
   f.mat = groundMaterial({ tSat: { value: tSat }, tMask: { value: tMask }, tHarbor: { value: blackTex }, tFarm: { value: blackTex }, ...f.nU || {}, ...FX3.land ? { tLand: { value: blackTex }, uLandOn: { value: 0 }, uLandV: { value: landV } } : {}, uSat: { value: L ? new THREE.Vector2(L.satGutterPx * L.satMpp, M + 2 * L.satGutterPx * L.satMpp) : new THREE.Vector2(40, FAR_M + 80) }, uSize: { value: M }, uNoise: { value: noiseOrg(e0, n0) }, uHide: { value: f.hide } });
-  f.mesh = tm("far", () => new THREE.Mesh(geom(r.mesh), f.mat));
+  f.mesh = tm("far", () => cullSpans(THREE, new THREE.Mesh(geom(r.mesh), f.mat)));
   f.mesh.receiveShadow = true;
   f.mesh.renderOrder = GROUND_ORDER;
   f.tris = r.mesh.idx.length / 3;
@@ -2344,7 +2376,7 @@ function fsInfo() {
   const list = [...tiles.values()].filter((t) => t.state === "ready");
   return { fsK, far: lv, farTris: tris, farGeomMB: +(geo / 1048576).toFixed(1), farTexMB: +(texB / 1048576).toFixed(1), tiles: list.length, tileGeomMB: +(list.reduce((s, t) => s + t.geomBytes, 0) / 1048576).toFixed(1), tileTexMB: +(list.reduce((s, t) => s + t.texBytes, 0) / 1048576).toFixed(1), loadedMB: +(total.bytes / 1048576).toFixed(2), net: { ...net }, dist: view.dist };
 }
-let loading = 0, movingUntil = 0, wantMissing = 0;
+let loading = 0, movingUntil = 0, wantMissing = 0, nearLoading = 0;
 function tileLoadFinished() {
   loading--;
   if (workerPool.opening) lastSched = -Infinity;
@@ -2411,8 +2443,10 @@ function schedule() {
         } else swap();
       }
     }
-    if (near && !t.near && !BO.wait("n:" + w.id) && loading < maxLoads) {
+    // 手機移動中一次只蓋一格近景，兩格一起蓋會跟畫面搶處理器
+    if (near && !t.near && !BO.wait("n:" + w.id) && loading < maxLoads && !(LIMIT.nearMove > 0 && nearLoading >= LIMIT.nearMove && now < movingUntil)) {
       loading++;
+      nearLoading++;
       loadNear(t, BO.go("n:" + w.id)).then(() => {
         if (tiles.get(w.id) === t) BO.ok("n:" + w.id);
       }, (err) => {
@@ -2420,7 +2454,10 @@ function schedule() {
         status("圖磚 " + w.id + " 近景失敗：" + err.message);
         if (t.near === "loading") t.near = null;
         BO.fail("n:" + w.id, err);
-      }).finally(tileLoadFinished);
+      }).finally(() => {
+        nearLoading--;
+        tileLoadFinished();
+      });
     }
     if (t.lod !== t.wantLod || t.lod === 0 && t.stnFarMode !== stnFarMode()) setLod(t, t.wantLod);
     if (t.near?.treeMesh) {
@@ -3017,6 +3054,13 @@ function adaptMove(dir, now) {
 }
 const stat = { fps: 0, ms: 0, calls: 0, tris: 0, near: 0, mid: 0, far: 0, mb: 0, geomMB: 0, texMB: 0 };
 let frames = 0, acc = 0, lastT = performance.now(), slow = 0, lastSched = 0, sample = null, frameT0 = 0, lastDt = 0;
+// 手機切走再回來，瀏覽器可能清掉顯示卡上的資料、要求重送一次。房子那份已經還回去了，所以各格重新載入；環境光也重算，不然會一直偏暗
+renderer.domElement.addEventListener("webglcontextrestored", () => {
+  for (const t of [...tiles.values()]) unloadTile(t);
+  Object.assign(extras, { key: "", meshes: [], bytes: 0 });
+  envDirty = shadowDirty = true;
+  lastSched = 0;
+});
 const bloom = BLOOM_ON ? createBloom(renderer, FX2.grade ? { uGr2: { value: FX2U.gr } } : {}) : null;
 const drawFrame = () => {
   shared.uSeaOrigin.value.set(origin.e - 245760, origin.n - 2498560);

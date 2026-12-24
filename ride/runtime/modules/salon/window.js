@@ -6,9 +6,9 @@
   const RAD = Math.PI / 180, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
   // away：眼睛離玻璃多遠（窗高的幾倍）；back：坐在窗中心後方多少；yaw：從車頭方向往窗外轉幾度（公尺、度）
   const WIDE = { away: .95, back: .2, ahead: -1.4, up: .05, yaw: 74, pitch: -2, fov: 60 }, TALL = { away: 1.05, back: .12, ahead: -1.4, up: .05, yaw: 80, pitch: -2, fov: 74 };
-  // 個別車款：對號座往前坐一點、看正側面，自己的椅背才不會擋住半扇窗；三鶯線的窗中間有柱子；C371 左側前方那扇有扶手桿
+  // 個別車款：對號座往前坐一點、看正側面，自己的椅背才不會擋住半扇窗；三鶯線的窗中間有柱子；C371 左側前方那扇有扶手桿；海風號、山嵐號坐到第二扇窗，前面是桌子不是櫃子
   const ROW = { back: -.25, yaw: 88 };
-  const SEATS = { temu2000: ROW, 'thsr-700t': ROW, 'alishan-dl': { back: -.3, yaw: 82 }, sanying: { back: .95 }, c371: { left: { ahead: -4.3 } }, temu1000: { right: { ahead: .4 } } };
+  const SEATS = { temu2000: ROW, 'thsr-700t': ROW, 'alishan-dl': { back: -.3, yaw: 82 }, sanying: { back: .95 }, c371: { left: { ahead: -4.3 } }, temu1000: { right: { ahead: .4 } }, haifeng: { ahead: -3.72 }, shanlan: { ahead: -3.72 } };
   const S = { side: 0, error: null, seat: null, tune: null };
   const rooms = new WeakMap(), cabs = new WeakMap(); // 車廂 → 兩側的窗；世界鏡頭 → 同一段的車內場景與鏡頭
 

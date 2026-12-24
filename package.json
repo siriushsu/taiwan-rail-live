@@ -186,6 +186,7 @@
     "check-3d-render-perf": "node scripts/verify_3d_performance.mjs",
     "check-3d-capture-scope": "node scripts/verify_3d_capture_scope.mjs",
     "check-ride-quality": "node scripts/verify_ride_quality.mjs",
+    "check-ride-relay": "node scripts/verify_ride_relay.mjs",
     "check-ride-app": "node scripts/verify_ride_app.mjs",
     "check-ride-voice": "node scripts/verify_ride_departure_voice.mjs",
     "check-ride-labels": "node scripts/verify_ride_labels.mjs",

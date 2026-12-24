@@ -104,6 +104,7 @@ export function carList(id, count, rev = false) {
   });
 }
 export function openings(c) {
+  if (c.open) return c.open(c); // 門窗位置另外給的車（海風號、山嵐號）
   const { nd, nw } = c, L = c.bodyLengthM / 2, doors = [], glass = [];
   const r = L - c.nose, a = -L + 0.29, b = r - 0.22 - (c.cab ? c.hsr ? 0 : c.tram ? 0.92 : c.rubber ? 0.78 : c.forest ? 0.6 : 1.48 : 0);
   const span = b - a;

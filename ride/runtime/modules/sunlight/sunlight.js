@@ -39,6 +39,13 @@
    #endif
    gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor+slA,fogFactor);
   #endif`;
+  // 影子只算到列車附近。越靠近範圍邊緣越淡，房子和高架橋的長影子才不會被切成一直線。
+  const PARS = "#include <shadowmap_pars_fragment>", EDGE = `
+#ifdef USE_SHADOWMAP
+float slShadow(sampler2D m,vec2 s,float k,float b,float r,vec4 c){vec2 e=abs(c.xy/c.w-.5);return getShadow(m,s,k*(1.-smoothstep(.34,.49,max(e.x,e.y))),b,r,c);}
+#define getShadow slShadow
+#endif
+`;
   const seen = new WeakSet();
   function paint(m) {
     seen.add(m);
@@ -49,7 +56,7 @@
       const fs = sh.fragmentShader;
       if (fs.split(LIGHT).length !== 2 || fs.split(FOG).length !== 2) { S.skip++; return; }
       Object.assign(sh.uniforms, U);
-      sh.fragmentShader = HEAD + fs.replace(LIGHT, () => LIGHT + SIDES).replace(FOG, () => AIR);
+      sh.fragmentShader = HEAD + fs.replace(PARS, () => PARS + EDGE).replace(LIGHT, () => LIGHT + SIDES).replace(FOG, () => AIR);
     };
     m.customProgramCacheKey = () => key + "|sl";
     m.needsUpdate = true;

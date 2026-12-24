@@ -1725,6 +1725,7 @@
                  border:1px solid var(--line); border-radius:var(--r-m); background:var(--bg-stage); }
   .ph-founding .pf-mark { flex:none; width:30px; height:30px; border-radius:var(--r-pill); display:grid; place-items:center;
                           font-weight:900; font-size: calc(15px * var(--ui)); color:var(--paper); background:var(--gold); }
+  .ph-founding.patrol .pf-mark { background:var(--navy); }
   .ph-founding .pf-txt { display:flex; flex-direction:column; line-height:1.35; }
   .ph-founding .pf-txt b { font-size: calc(13.5px * var(--ui)); color:var(--ink-strong); }
   .ph-founding .pf-txt i { font-style:normal; font-size: calc(11.5px * var(--uis)); color:var(--faint); }
@@ -1825,12 +1826,13 @@
   .stn-seal .cnt { font-size: calc(8px * var(--uis)); font-weight: 900; opacity: .95; }
   /* 各線完乘率:線名 + 進度條 + 百分比,一行一條線 */
   .ph-lines { display: flex; flex-direction: column; gap: 4px; margin: 2px 0 4px; }
-  .ph-line { display: flex; align-items: center; gap: 8px; font-size: calc(11.5px * var(--uis)); }
+  .ph-line { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 8px; font-size: calc(11.5px * var(--uis)); }
   .ph-line .pl-name { flex: none; width: 92px; font-weight: 800; color: var(--ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ph-line .pl-bar { flex: 1; min-width: 0; height: 6px; border-radius: 3px; background: var(--line-faint); overflow: hidden; }
   .ph-line .pl-bar i { display: block; height: 100%; border-radius: 3px; }
   .ph-line .pl-pct { flex: none; width: 34px; text-align: right; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }
   .ph-line .pl-pct.done { color: var(--gold); }
+  .ph-line .pl-miss { flex: 0 0 100%; box-sizing: border-box; padding-left: 100px; color: var(--muted); font-weight: 700; line-height: 1.45; text-wrap:balance; word-break:keep-all; overflow-wrap:anywhere; } /* 100px＝線名 92＋間距 8，對齊進度條 */
   /* 收集地圖入口:靠右擠在「路線完乘」那條分隔線上;高度給滿觸控門檻(≥28×44) */
   .ph-sec .pl-map {
     margin-left: auto; flex: none; align-self: center; font-family: inherit;
@@ -5584,6 +5586,24 @@
   if (fsz === 'large' || fsz === 'xlarge') document.documentElement.setAttribute('data-fs', fsz);
 } catch (e) {} })();
 </script>
+<script>
+// 記憶體較小的手機，地圖加上列車視角會超過系統給一個網頁的上限，整頁被收掉重開。
+// ride/entry.js 上車時先記下那班車。重開後只載那班車的系統，先蓋住畫面，開好就接回車窗；下車再換回完整地圖。
+const RIDE_RELAY = (function () { try {
+  var box = sessionStorage, r = JSON.parse(box.getItem('trainmap-ride-relay')), died = box.getItem('trainmap-ride-quality-live');
+  box.removeItem('trainmap-ride-relay');
+  // crash＝上車時留的底，車窗還開著就斷掉才算數。其餘是頁面自己交接的，一分鐘內有效。
+  return r && r.home && (r.crash ? died : Date.now() - r.at < 60000) ? r : null;
+} catch (e) { return null; } })();
+const RIDE_LITE = !!(RIDE_RELAY && RIDE_RELAY.lite);
+function rideCover(say) {
+  var h = document.documentElement;
+  if (!document.getElementById('rideCover')) document.head.insertAdjacentHTML('beforeend', '<style id="rideCover">html.ride-cover::before{content:attr(data-ride);position:fixed;inset:0;z-index:2147479000;display:flex;align-items:center;justify-content:center;padding:24px;background:#0d1b28;color:#fffdf6;font:700 16px/1.8 system-ui,"PingFang TC",sans-serif;text-align:center;white-space:pre-line}</style>');
+  h.dataset.ride = say || '';
+  h.classList.add('ride-cover');
+}
+if (RIDE_LITE) rideCover(RIDE_RELAY.say);
+</script>
 <link rel="stylesheet" href="./rail-3d.css">
 <link rel="stylesheet" href="./rail-platform.css">
 <link rel="stylesheet" href="./rail-stories.css">
@@ -6354,7 +6374,7 @@ const takeEarlyMore = (() => {
 
   <footer class="site-foot">
     <details class="foot-box">
-      <summary><span>更新紀錄</span><span class="foot-sub">最後更新：2026/12/24</span></summary>
+      <summary><span>更新紀錄</span><span class="foot-sub">最後更新：2026/12/25</span></summary>
       <!-- 第一層是「最近更新」的檢視,不是正本:每一條都用 data-cl-of 指向第二層某條的 data-cl。
            要把一條擠出第一層之前,它的正本必須已經在第二層存在——2026-08-03 就踩過一次:8/1 的
            衛星計費那條只活在第一層(第二層只有一句夾在 7/25 條目裡、日期對不上的附帶說明),
@@ -6362,20 +6382,29 @@ const takeEarlyMore = (() => {
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
-        <li data-cl-of="metrostops1224"><span class="d">12/24</span><span>地圖上的立體捷運和輕軌列車，會停在月台中間了：一共修正 29 個車站，像是中山國中、機捷三重、淡海輕軌紅樹林、南港、廣慈／奉天宮。</span></li>
-        <li data-cl-of="metroonsite1224"><span class="d">12/24</span><span>地圖上的車站標記全面整理：捷運轉乘站一站只畫一個圓環，雙色只留給不用出站就能轉乘的站；台鐵、高鐵的圓點對回軌道上，站名不再蓋住圓點。</span></li>
-        <li data-cl-of="rideloopplatform1224"><span class="d">12/24</span><span>修正山海號和平原號的列車視角：進出臺北時，旁邊的列車不會再突然跳走。臺北的開車時刻改成山海號 08:05 和 20:05、平原號 08:06 和 20:06。</span></li>
-        <li data-cl-of="ridebridges1224"><span class="d">12/24</span><span>列車視角裡斷在半空的橋都接好了：跨過鐵路的陸橋、交流道匝道和小橋，兩頭都會落到路面，或接上另一座橋。</span></li>
-        <li data-cl-of="thsrextra1224"><span class="d">12/24</span><span>高鐵當天臨時加開的班次，現在會依高鐵官網公告的時刻自動補上，地圖和查詢都看得到。</span></li>
-        <li data-cl-of="ridestreet1224"><span class="d">12/24</span><span>列車視角的沿線街道更熱鬧了：汽機車會停紅燈、等平交道，路邊多了號誌、電線桿和路燈，晚上店家招牌會亮。原本畫成草地的路也補上了。</span></li>
-        <li data-cl-of="ringfaded1224"><span class="d">12/24</span><span>軌道顯示選「淡化」時，捷運轉乘站也會顯示雙色環。</span></li>
-        <li data-cl-of="rideoutsideall1224"><span class="d">12/24</span><span>列車視角的「車外」擴大到台鐵、高鐵、捷運、輕軌和阿里山林鐵：在列車旁邊跟著跑，看得到窗內的座椅和乘客，晚上車燈和窗光也會亮。全線在地下的路線沒有這個視角。</span></li>
+        <li data-cl-of="rideiphone1224"><span class="d">12/25</span><span>改善部分 iPhone 進列車視角時整頁重新載入、進不去的問題：遇到時會自動接回同一班車，之後這支手機改用省記憶體的方式開，上下車會多等幾秒。</span></li>
+        <li data-cl-of="patrol1224"><span class="d">12/25</span><span>旅程護照多了「巡軌島民」稱號：用 App 錄校正懸賞，合格滿 5 趟，或在誤點的台鐵車上錄滿 2 趟就會拿到。達標後一直保留，沒有通行證也有。</span></li>
+        <li data-cl-of="ridehaifeng1224"><span class="d">12/25</span><span>列車視角做好海風號和山嵐號了：車內照改造後的樣子重做，有靠窗座位、圓桶椅、拱形隔屏和穿孔天花板；車外換上淺青綠和黃綠車身，車頭寫著車名。</span></li>
+        <li data-cl-of="haifeng1224"><span class="d">12/25</span><span>海風號改跑新竹到臺中的海線了：地圖現在認得出它，也看得到介紹、收得到章。海風號和山嵐號的車身顏色重新調過，更接近實車，跟車小卡也會寫出車名。</span></li>
+        <li data-cl-of="ridestreet1225"><span class="d">12/25</span><span>列車視角窗外的房屋和高架橋有了影子，會跟著太陽的方向變。路面的色差和巷子裡的草斑也修好了，郊外的大路看得到車經過。</span></li>
+        <li data-cl-of="ridestops1225"><span class="d">12/25</span><span>列車視角裡，高雄輕軌、淡海輕軌、安坑輕軌和三鶯線的列車停在月台中間了，後半列車不再停到月台外；機捷三重、蘆洲、廣慈／奉天宮等站，也跟地圖停在同一處。</span></li>
+        <li data-cl-of="landtaichung1224"><span class="d">12/25</span><span>網站的地景地圖裡，臺中重新蓋過：房子改用臺中市政府的建物圖，鐵路和捷運沿線從 9 萬多棟增加到 32 萬多棟，透天厝、鐵皮屋和樓高都更接近實際。App 之後再換。</span></li>
+        <li data-cl-of="landmarkfix1225"><span class="d">12/25</span><span>地景地圖校正了 27 座地標的位置和造型，像是基隆中正公園觀音像、社子大橋、夢時代摩天輪、桃園機場塔台和高雄展覽館。</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
       <details class="foot-more">
         <summary>完整更新歷史（依主題分類）</summary>
         <ul class="foot-list">
+        <li data-cl="ridehaifeng1224"><span class="d">12/25</span><span>列車視角做好海風號和山嵐號了：車內照改造後的樣子重做，有靠窗座位、圓桶椅、拱形隔屏和穿孔天花板；車外換上淺青綠和黃綠車身，車頭寫著車名。</span></li>
+        <li data-cl="rideiphone1224"><span class="d">12/25</span><span>改善部分 iPhone 進列車視角時整頁重新載入、進不去的問題：遇到時會自動接回同一班車，之後這支手機改用省記憶體的方式開，上下車會多等幾秒。</span></li>
+        <li data-cl="haifeng1224"><span class="d">12/25</span><span>海風號改跑新竹到臺中的海線了：地圖現在認得出它，也看得到介紹、收得到章。海風號和山嵐號的車身顏色重新調過，更接近實車，跟車小卡也會寫出車名。</span></li>
+        <li data-cl="ridestreet1225"><span class="d">12/25</span><span>列車視角窗外的房屋和高架橋有了影子，會跟著太陽的方向變。路面的色差和巷子裡的草斑也修好了，郊外的大路看得到車經過。</span></li>
+        <li data-cl="ridestops1225"><span class="d">12/25</span><span>列車視角裡，高雄輕軌、淡海輕軌、安坑輕軌和三鶯線的列車停在月台中間了，後半列車不再停到月台外；機捷三重、蘆洲、廣慈／奉天宮等站，也跟地圖停在同一處。</span></li>
+        <li data-cl="landtaichung1224"><span class="d">12/25</span><span>網站的地景地圖裡，臺中重新蓋過：房子改用臺中市政府的建物圖，鐵路和捷運沿線從 9 萬多棟增加到 32 萬多棟，透天厝、鐵皮屋和樓高都更接近實際。App 之後再換。</span></li>
+        <li data-cl="landmarkfix1225"><span class="d">12/25</span><span>地景地圖校正了 27 座地標的位置和造型，像是基隆中正公園觀音像、社子大橋、夢時代摩天輪、桃園機場塔台和高雄展覽館。</span></li>
+        <li data-cl="railstatusstale1225"><span class="d">12/25</span><span>App 的行程搭北捷時，不再一直標「可能受影響」：10 月 24 日的颱風舊公告沒有清掉，現在修好了。之後沒寫結束時間的舊公告，過三天而且官方顯示正常營運，就不再影響行程。</span></li>
+        <li data-cl="xinbeibridge1224"><span class="d">12/24</span><span>地景地圖的新北大橋搬到正確位置了：斜張橋原本誤放在旁邊的重翠大橋上，現在回到二重疏洪道入口，橋塔和斜索也照實景重做。</span></li>
         <li data-cl="metrostops1224"><span class="d">12/24</span><span>地圖上的立體捷運和輕軌列車，會停在月台中間了：一共修正 29 個車站，像是中山國中、機捷三重、淡海輕軌紅樹林、南港、廣慈／奉天宮。</span></li>
         <li data-cl="metroonsite1224"><span class="d">12/24</span><span>地圖上的車站標記全面整理：捷運轉乘站一站只畫一個圓環，雙色只留給不用出站就能轉乘的站；台鐵、高鐵的圓點對回軌道上，站名不再蓋住圓點。</span></li>
         <li data-cl="rideloopplatform1224"><span class="d">12/24</span><span>修正山海號和平原號的列車視角：進出臺北時，旁邊的列車不會再突然跳走。臺北的開車時刻改成山海號 08:05 和 20:05、平原號 08:06 和 20:06。</span></li>
@@ -6383,6 +6412,7 @@ const takeEarlyMore = (() => {
         <li data-cl="thsrextra1224"><span class="d">12/24</span><span>高鐵當天臨時加開的班次，現在會依高鐵官網公告的時刻自動補上，地圖和查詢都看得到。</span></li>
         <li data-cl="ridestreet1224"><span class="d">12/24</span><span>列車視角的沿線街道更熱鬧了：汽機車會停紅燈、等平交道，路邊多了號誌、電線桿和路燈，晚上店家招牌會亮。原本畫成草地的路也補上了。</span></li>
         <li data-cl="ringfaded1224"><span class="d">12/24</span><span>軌道顯示選「淡化」時，捷運轉乘站也會顯示雙色環。</span></li>
+        <li data-cl="rideoutsidemore1224"><span class="d">12/25</span><span>列車視角的「車外」補上宜蘭線等路線的區間車、六家出發的區間車，以及新北投、小碧潭支線。阿里山林鐵和聖誕老人雪橇進列車視角時，不再比地圖慢幾秒。</span></li>
         <li data-cl="rideoutsideall1224"><span class="d">12/24</span><span>列車視角的「車外」擴大到台鐵、高鐵、捷運、輕軌和阿里山林鐵：在列車旁邊跟著跑，看得到窗內的座椅和乘客，晚上車燈和窗光也會亮。全線在地下的路線沒有這個視角。</span></li>
         <li data-cl="rideplatform1224"><span class="d">12/24</span><span>地圖點車站，多了「到月台坐坐」：坐在月台看列車進出，也能起來散步、換人物、拍照。有站廳的站，還能搭手扶梯走到閘門口。站廳的樣子是示意。</span></li>
         <li data-cl="rideflash1224"><span class="d">12/24</span><span>修正列車視角：車子開到下一段路時，車內會閃一下、月台也會消失一瞬間，現在會順順地接過去。</span></li>
@@ -6967,6 +6997,8 @@ const takeEarlyMore = (() => {
         <li><span class="d">7/13</span><span>新增「附近火車」：地圖上落一根釘，查周邊 60 分鐘內會通過的車次</span></li>
         <li><span class="d">7/12</span><span>新增平交道功能：點一下查接下來會通過的列車（7/13 補上貨運線 21 處）</span></li>
         <li class="grp">收藏、護照與成就</li>
+        <li data-cl="linemissing1224"><span class="d">12/25</span><span>旅程護照的「路線完乘」快滿時，會寫出還差哪一段。例如宜蘭線停在 97%，多半是還沒搭過蘇澳到蘇澳新。</span></li>
+        <li data-cl="patrol1224"><span class="d">12/25</span><span>旅程護照多了「巡軌島民」稱號：用 App 錄校正懸賞，合格滿 5 趟，或在誤點的台鐵車上錄滿 2 趟就會拿到。達標後一直保留，沒有通行證也有。</span></li>
         <li data-cl="laterescue1215"><span class="d">12/15</span><span>在誤點 5 分以上的台鐵車上用 App 錄行程，誤點那段的島民點數 ×2（算在每天 500 點內）；印章簿新增「誤點救援章」，蓋滿 5 格送限定車「EMU900 救援綠」</span></li>
         <li data-cl="coldlines1201"><span class="d">12/01</span><span>12/1～12/14 在海線、內灣線、六家線、集集線、平溪線、深澳線錄行程，島民點數加倍</span></li>
         <li data-cl="collectmap1129"><span class="d">11/29</span><span>護照的「收集地圖」回到網站：全台路網轉灰，只有你搭過的區間會亮起來；搭過的區間來自軌島 App 的搭乘模式，有通行證並登入同一個帳號就會同步過來</span></li>
@@ -7229,7 +7261,7 @@ const takeEarlyMore = (() => {
         <li><span class="d">底圖</span><span><!-- APP_REPLACE_START basemap-credit（App 換 OpenFreeMap/Stadia/Esri 授權版文字，prepare-web.mjs 替換） -->OpenFreeMap（© OpenFreeMap © OpenMapTiles © OpenStreetMap 貢獻者，街道圖）、Esri World Imagery（衛星影像）與內政部「直轄市、縣市界線」（離線海陸輪廓，政府資料開放授權條款第1版）<!-- APP_REPLACE_END basemap-credit --></span></li>
         <li><span class="d">天氣</span><span>跟車天氣與地景模式的雷達回波、測站與雨量站觀測取自交通部中央氣象署開放資料（資料來源：中央氣象署），依「政府資料開放授權條款－第1版」使用</span></li>
         <li><span class="d">台語</span><span>車站看板的台語站名拼音與發音取自教育部《臺灣台語常用詞辭典》（sutian.moe.edu.tw）附錄的火車線與捷運線站名，著作權屬教育部，依「創用 CC 姓名標示-禁止改作 3.0 臺灣」授權條款使用；錄音原樣播放、未經改作。高鐵與三鶯線沿用同名車站的讀音</span></li>
-        <li id="landscapeDataCredit"><span class="d">地景</span><span><span>地形取自內政部 20 公尺網格數值地形模型（經 Mapterhorn，政府資料開放授權條款第1版）；衛星影像取自 Copernicus Sentinel-2（Contains modified Copernicus Sentinel data 2025–2026）；建物輪廓、道路與水域取自 Overture Maps Foundation（© OpenStreetMap 貢獻者，ODbL；部分建物輪廓取自東亞建物資料集 Shi 等 2023，CC BY 4.0）；臺北市部分建物的樓層數取自臺北市建築管理工程處「臺北市建築執照套繪圖」（政府資料開放授權條款第1版）；建物高度（估計樓層）：GHS-BUILT-H R2023A，歐盟執委會聯合研究中心（JRC）；Pesaresi, M.; Politis, P. (2023)，doi:10.2905/85005901-3A49-48DD-9D19-6261354F56FE。註明來源即可重用；地表覆蓋 © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium</span> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="https://doi.org/10.5281/zenodo.7254221" target="_blank" rel="noopener">WorldCover 2021 v200</a></span></li>
+        <li id="landscapeDataCredit"><span class="d">地景</span><span><span>地形取自內政部 20 公尺網格數值地形模型（經 Mapterhorn，政府資料開放授權條款第1版）；衛星影像取自 Copernicus Sentinel-2（Contains modified Copernicus Sentinel data 2025–2026）；建物輪廓、道路與水域取自 Overture Maps Foundation（© OpenStreetMap 貢獻者，ODbL；部分建物輪廓取自東亞建物資料集 Shi 等 2023，CC BY 4.0）；臺北市部分建物的樓層數取自臺北市建築管理工程處「臺北市建築執照套繪圖」（政府資料開放授權條款第1版）；臺中市多數建物的輪廓、樓層與構造取自臺中市政府數位發展局「臺中市建物GIS圖資（114年版本）」（政府資料開放授權條款第1版）；建物高度（估計樓層）：GHS-BUILT-H R2023A，歐盟執委會聯合研究中心（JRC）；Pesaresi, M.; Politis, P. (2023)，doi:10.2905/85005901-3A49-48DD-9D19-6261354F56FE。註明來源即可重用；地表覆蓋 © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium</span> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="https://doi.org/10.5281/zenodo.7254221" target="_blank" rel="noopener">WorldCover 2021 v200</a></span></li>
         <li><span class="d">林相</span><span>阿里山林鐵祝山線一帶的針葉林與闊葉林分布取自內政部國土測繪中心「國土利用現況調查」（2022 年，政府資料開放授權條款第1版）；混生比例與每棵樹的樣子為示意</span></li>
         <!-- APP_REPLACE_START status-link:App 包內沒有 status.html 且其相對 API 呼叫在本機來源不通,App build 換成正式站絕對網址外開 -->
         <li><span class="d">狀態</span><a href="status.html">資料源連線狀態頁</a></li>
@@ -8326,7 +8358,8 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1224f：月台視角——全台 561 站可以坐在月台看車、走到閘門口，圓山有雨夜。
 // v1224g：列車視角的車外視角擴到全部有車內的車款（台鐵、高鐵、捷運、輕軌、林鐵），塗裝、座椅、乘客、車燈與窗光跟車內一致。
 // v1224h：列車視角沿線的汽機車、道路與夜間街景、橋端接好、環島車進出臺北；車站標記整理；捷運停車點對到月台；高鐵當天加開班次依官網公告自動補班；軌道淡化也畫轉乘環。
-const BUILD = 'v1224h';
+// v1225a：護照的巡軌島民稱號、路線完乘寫出還差哪一段；海風號改認冬季車次；列車視角車外視角補三款、林鐵與雪橇進場先對時；手機記憶體不夠時列車視角改用只載一個系統的頁面；列車視角的海風號與山嵐號、捷運與輕軌停車點；地景地圖臺中重蓋；列車視角沿線街景第四輪。
+const BUILD = 'v1225a';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -9135,7 +9168,7 @@ function createMaplibreEngine(containerId, view) {
   // 幾毫秒後再 setStyle 成暗色,飛行中的亮色樣式請求會被中止,MapLibre 對那份已卸下的 Style 印 AbortError(沒有監聽者接得到)。
   // FOUC 腳本在 <head> 就已把偏好套成 html[data-theme],開機時拿它當初值,暗色偏好從第一份樣式就是暗色。
   let styleKind = (state.mapDark || document.documentElement.getAttribute('data-theme') === 'dark') ? 'dark' : 'light';
-  try { if (LANDSCAPE_REQUESTED || OPENING_LANDSCAPE || localStorage.getItem('trainmap-basemap') === 'landscape') { state.basemap = styleKind = 'landscape'; } } catch (e) {}
+  try { if (RIDE_LITE) {} else if (LANDSCAPE_REQUESTED || OPENING_LANDSCAPE || localStorage.getItem('trainmap-basemap') === 'landscape') { state.basemap = styleKind = 'landscape'; } } catch (e) {}
   let tileHook = null; // M1a:每個 raster tile 請求(含重試)呼叫一次,由 setTileRequestHook 裝上(Esri 記帳)
   let styleLoaded = false; // M1a:style JSON 載好就 true(自己記;raw.isStyleLoaded() 要等圖磚與 sprite 全到,圖磚在飛時恆 false,拿它當「可以加層了」會漏裝)
   // 空圖磚在本機回覆，場館很多的市區才逐格下載；中斷拖曳的請求沿用 MapLibre 的取消訊號。
@@ -27362,7 +27395,7 @@ function renderRidePanel() {
       stat(t('總里程'), i18nNumber(totalKm) + ' km') +
       stat(t('收集章'), collAll ? i18nNumber(collGot) + ' / ' + i18nNumber(collAll) : i18nNumber(collGot)) + `</div>` +
     `<div class="sub">${escHtml(t('從發車一路跟到終點就蓋一枚完乘章（調速可以・跳時間不算）· 灰色的章點了帶你搭一趟'))}</div>` +
-    buildGarageEntry(rides) + buildFoundingSeal() +
+    buildGarageEntry(rides) + buildFoundingSeal() + buildPatrolSeal() +
     buildStamps(rides, { date: true }) +
     buildStationStamps(rides) +
     buildLineBars() +
@@ -28953,6 +28986,16 @@ function writeSegments(tr, fromIdx, toIdx, verified) {
   // stops[i] 描述的是「第 i 站到第 i+1 站」那一段,所以走到 toIdx 要迭代到 toIdx-1
   writeSegKeys(tr.stops.slice(fromIdx, toIdx).flatMap(seg => rideSegKeys(net, seg)), verified);
 }
+// 還沒走過的最細區間,相鄰的併成一處(「大里–石城」「石城–福隆」→「大里–福隆」),順序照線上里程
+function lineMissingRuns(segs, sg) {
+  const runs = [];
+  let last = null;
+  for (const s of segs) {
+    if (sg[s.key]) { last = null; continue; }
+    if (last) { last.b = s.b; last.n++; } else runs.push(last = { a: s.a, b: s.b, n: 1 });
+  }
+  return runs;
+}
 // 各線完乘率:只列走過至少一段的線(全 0 的線列出來只是噪音)
 function lineCompletion() {
   const sg = segmentCollection(), out = [];
@@ -28960,7 +29003,8 @@ function lineCompletion() {
     let ridKm = 0, ridN = 0;
     for (const s of rec.segs) if (sg[s.key]) { ridKm += s.km; ridN++; }
     if (ridN) out.push({ id: rec.id, name: rec.name, sys: rec.sys, color: rec.color,
-      ridKm, ridN, nSeg: rec.segs.length, km: rec.km, pct: rec.km > 0 ? ridKm / rec.km : 0 });
+      ridKm, ridN, nSeg: rec.segs.length, km: rec.km, pct: rec.km > 0 ? ridKm / rec.km : 0,
+      miss: lineMissingRuns(rec.segs, sg) });
   }
   return out.sort((a, b) => b.pct - a.pct || b.ridKm - a.ridKm);
 }
@@ -31595,6 +31639,16 @@ function lineFullNameI18n(l) {
   const ends = m[2].split(/[–－]/).map(s => stationName(s, l.sys)).join('–');
   return I18N_LANG === 'ja' ? `${t(m[1])}（${ends}）` : `${t(m[1])} (${ends})`;
 }
+// 快走完的線寫出還差哪裡。只看百分比猜不到:宜蘭線的終點是蘇澳,往花蓮的車在蘇澳新就轉走,很多人停在 97%。
+// 快走完＝里程滿八成,或整條只差一段(兩三段的短線差一段就掉到八成以下)。最多寫兩處,其餘給數量。App 端同一套(PassportRoutes)。
+const LINE_MISS_PCT = 0.8, LINE_MISS_SHOW = 2;
+function lineMissingText(l) {
+  if (!l.miss.length || (l.pct < LINE_MISS_PCT && l.nSeg - l.ridN > 1)) return '';
+  const segs = l.miss.slice(0, LINE_MISS_SHOW).map(r => `${stationName(r.a, l.sys)}–${stationName(r.b, l.sys)}`)
+    .join(I18N_LANG === 'zh-TW' || I18N_LANG === 'ja' ? '、' : ', ');
+  const rest = l.miss.length - LINE_MISS_SHOW;
+  return rest > 0 ? t('還差 {segs}，另外 {n} 處', { segs, n: i18nNumber(rest) }, rest) : t('還差 {segs}', { segs });
+}
 // 各線完乘率(分母每條線各自算)。只列走過的線,由高到低;沒搭過任何一段就整區不出現
 function buildLineBars() {
   const lines = lineCompletion();
@@ -31605,12 +31659,13 @@ function buildLineBars() {
     (COLLECT_MAP_ENABLED ? `<button class="pl-map" data-act="collectmap" title="${escHtml(t('收集地圖——全路網轉灰，只有你搭過的區間亮起'))}">${escHtml(t('收集地圖'))}</button>` : '')) +
     `<div class="ph-lines">` +
     lines.map(l => {
-      const pct = Math.round(l.pct * 100);
+      const pct = Math.round(l.pct * 100), miss = lineMissingText(l);
       // 「段」單字鍵的英文是縮寫 Seg,跟在數字後面既不像句子也沒有單複數;改用整句樣板,依總段數選單複數。
       return `<div class="ph-line" title="${escHtml(`${lineFullNameI18n(l)}${i18nSep(true)}${t('{n} 段', { n: `${l.ridN}/${l.nSeg}` }, l.nSeg)}${i18nSep(true)}${l.ridKm.toFixed(1)}/${l.km.toFixed(1)} km`)}">` +
         `<span class="pl-name">${escHtml(t(l.name.replace(/（.*$/, '')))}</span>` +
         `<span class="pl-bar"><i style="width:${pct}%;background:${escHtml(l.color || 'var(--red)')}"></i></span>` +
-        `<span class="pl-pct${pct >= 100 ? ' done' : ''}">${pct}%</span></div>`;
+        `<span class="pl-pct${pct >= 100 ? ' done' : ''}">${pct}%</span>` +
+        (miss ? `<span class="pl-miss">${escHtml(miss)}</span>` : '') + `</div>`;
     }).join('') + `</div>`;
 }
 // 護照的「校正貢獻」節(規格 §8)。
@@ -31968,6 +32023,13 @@ function buildFoundingSeal() {
   return `<div class="ph-founding"><span class="pf-mark">${escHtml(t('創'))}</span>` +
     `<span class="pf-txt"><b>${escHtml(t('創始島民'))}</b><i>${escHtml(t('謝謝你在最早的時候就決定支持軌島'))}</i></span></div>`;
 }
+// 「巡軌島民」：常錄校正懸賞、或常回報問題的人。達標由伺服器判斷（worker.js patrolTitle），跟通行證無關。
+function buildPatrolSeal() {
+  const by = BOUNTY_ENABLED && bountyMeMem ? bountyMeMem.patrol : null;
+  if (by !== 'rides' && by !== 'report') return '';
+  return `<div class="ph-founding patrol"><span class="pf-mark">${escHtml(t('巡'))}</span>` +
+    `<span class="pf-txt"><b>${escHtml(t('巡軌島民'))}</b><i>${escHtml(by === 'rides' ? t('謝謝你一趟一趟搭車回報，讓地圖上的車更準') : t('謝謝你回報問題，把軌島修得更好'))}</i></span></div>`;
+}
 function renderPassport() {
   window.TrainGarage?.refresh();
   const el = document.getElementById('passport');
@@ -31977,7 +32039,7 @@ function renderPassport() {
   const longest = rides.reduce((a, r) => Math.max(a, Number(r.km) || 0), 0);
   // Batch B:收集章/成就/完乘列改走共用 builder(輸出與舊版逐字相同,桌面護照零變化)
   const rideSort = getRideSortMode();
-  const stamps = buildFoundingSeal() + buildStamps(rides) + buildStationStamps(rides) + buildLineBars() + buildCorrectSection() + buildAchv(rides, 'seal');
+  const stamps = buildFoundingSeal() + buildPatrolSeal() + buildStamps(rides) + buildStationStamps(rides) + buildLineBars() + buildCorrectSection() + buildAchv(rides, 'seal');
   const stnCount = stationCollection(rides).size;
   const list = buildRideRows(rides, rideSort);
   // 排序切換鈕:有記錄才顯示(空清單沒東西可排);選中狀態直接烤進 HTML,不用另外 sync
@@ -32820,7 +32882,9 @@ function setFollowHead(tr, it = trainIntro(tr)) {
   setFollowTitle(tr);
   // 車型名(區間車（通勤電聯車）…)是資料檔 rollingStock 的名稱,要走 i18nContentData 才有外語(同 renderTrainCard 的 tcKind);
   // DR1000 那種被 trainIntro 覆寫掉的 kind 已不是車型名,照舊走 trainTypeName。
-  document.getElementById('fpKind').textContent = tr.loop ? trainDisplayKind(tr) : it.model ? commuterKindText(tr, it)
+  // 具名列車(海風號、山嵐號…)這行直接寫車名:班表只給「電車(專)」,照車種寫會變成「其他」。寶可夢列車的車名已疊在車次上方,不重複。
+  document.getElementById('fpKind').textContent = tr.loop ? trainDisplayKind(tr)
+    : it.named && !it.named.mapLabel ? i18nContentData('namedTrains', it.named, 'name') : it.model ? commuterKindText(tr, it)
     : it.stock && it.kind === it.stock.name ? i18nContentData('rollingStock', it.stock, 'name') : trainTypeName(it.kind || tr.typeName);
   const first = tr.stops[0], last = tr.stops[tr.stops.length - 1];
   document.getElementById('fpDest').textContent = tr.loop
@@ -43984,7 +44048,7 @@ function glAttributionSync() {
   glAttrNeedDtm = landscapeWebOn() && !dtmShown;
   if (!glAttrHooked && M.raw) { glAttrHooked = true; M.raw.on('sourcedata', e => { if (glAttrNeedDtm && e.sourceId === 'terrain') { glAttrNeedDtm = false; setTimeout(glAttributionSync, 0); } }); }
   if (landscapeWebOn()) list.push(t('資料來源：中央氣象署') + (landscapeWeatherReplay() ? ' · '+archiveWeatherAt.slice(0,16).replace('T',' ')+' '+t('雷達重播') : ''));
-  if (landscapeWebOn()) list.push(t(dtmShown ? '地景：Copernicus Sentinel-2、Overture Maps（© OpenStreetMap 貢獻者、Shi 等 2023）、臺北市建管處套繪圖' : '地景：內政部 20 m DTM（經 Mapterhorn）、Copernicus Sentinel-2、Overture Maps（© OpenStreetMap 貢獻者、Shi 等 2023）、臺北市建管處套繪圖'));
+  if (landscapeWebOn()) list.push(t(dtmShown ? '地景：Copernicus Sentinel-2、Overture Maps（© OpenStreetMap 貢獻者、Shi 等 2023）、臺北市建管處套繪圖、臺中市政府建物圖' : '地景：內政部 20 m DTM（經 Mapterhorn）、Copernicus Sentinel-2、Overture Maps（© OpenStreetMap 貢獻者、Shi 等 2023）、臺北市建管處套繪圖、臺中市政府建物圖'));
   M.setAttribution(list);
 }
 // MapLibre 引擎的衛星:整份 style=「background(海面色)+ z6 保底 raster + 主 raster」,離線陸地由 glLandInstall 在 style.load 插進 background 之上。
@@ -47805,31 +47869,34 @@ async function boot() {
   // track/times 依 SYS_DEFS 先發:它們是 def 自己的欄位,與班表載入結果無關;班表失敗的系統
   // 多抓一個檔的代價 << 少一輪往返,且缺檔時的行為與改動前逐字相同(fetchJSON 失敗回 null)。
   const _p = p => p.catch(() => null);   // 開機期任何一個檔壞掉都只該退成 null,不該變成 unhandledrejection
-  const sysP = SYS_DEFS.map(d => _p((async () => {
+  // 只為了坐列車視角而開的頁面，只載那班車的系統；捷運也用不到台鐵的附檔
+  const defs = RIDE_LITE ? SYS_DEFS.filter(d => d.id === RIDE_RELAY.sys) : SYS_DEFS;
+  const traFile = url => RIDE_LITE && RIDE_RELAY.sys !== 'tra_sched' ? null : _p(fetchJSON(url));
+  const sysP = defs.map(d => _p((async () => {
     let raw = await fetchJSON(d.url);
     if (!raw && d.fallbackUrl) raw = await fetchJSON(d.fallbackUrl); // API 失敗(非 2xx/網路錯)退回打包靜態檔,目前僅高鐵設有 fallbackUrl
     let day = resolveScheduleDay(raw);                    // 多日班表→挑台北營運日當日子集;舊格式原樣通過
     day = await refreshStaleSchedule(d, day);             // 保險:清單機制沒生效時,台鐵這一份仍會自救
     return day ? { ...d, data: day } : null;
   })()));
-  const trackP = new Map(SYS_DEFS.filter(d => d.track).map(d => [d.id, _p(fetchJSON(d.track))]));
-  const timesP = new Map(SYS_DEFS.filter(d => d.times).map(d => [d.id, _p(fetchJSON(d.times))]));
+  const trackP = new Map(defs.filter(d => d.track).map(d => [d.id, _p(fetchJSON(d.track))]));
+  const timesP = new Map(defs.filter(d => d.times).map(d => [d.id, _p(fetchJSON(d.times))]));
   const transfersP = _p(fetchJSON('./data/station_transfers.json'));
   // 轉乘接續表一天一份(data/transfer_departures/<台北日期>.json),抓今天那份。走 apiUrl:App 殼的 bundle
   // 只有打包那幾天的檔,今天那份要向網站拿。抓不到就退回舊的單日檔;兩者都要過下面的日期核對——
   // 舊檔只在班表窗推進那天才是今天的。
   const xferDay    = todayStr('Asia/Taipei');   // 與台鐵名冊同一把尺(resolveScheduleDay)
   const xferDepP   = _p(fetchJSONAt(apiUrl('data/transfer_departures/' + xferDay + '.json')).then(d => d || fetchJSON('./data/transfer_departures.json')));
-  const stnClassP  = _p(fetchJSON('./data/tra_station_class.json'));
-  const stnInfoP   = _p(fetchJSON('./data/tra_station_info.json'));
-  const platformsP = _p(fetchJSON('./data/tra_platforms.json'));
-  const passObsP   = _p(fetchJSON('./data/tra_pass_obs.json'));
-  const runProfP   = _p(fetchJSON('./data/tra_run_profiles.json'));
-  const gpsRunsP   = _p(fetchJSON('./data/tra_gps_runs.json'));
-  const sectionsP  = _p(fetchJSON('./data/tra_track_sections.json'));
-  const throatsP   = _p(fetchJSON('./data/tra_section_throats.json'));
-  const overtakeTracksP = _p(fetchJSON('./data/tra_overtake_tracks.json'));
-  const specialP   = _p(fetchJSON('./data/tra_special_trains.json'));
+  const stnClassP  = traFile('./data/tra_station_class.json');
+  const stnInfoP   = traFile('./data/tra_station_info.json');
+  const platformsP = traFile('./data/tra_platforms.json');
+  const passObsP   = traFile('./data/tra_pass_obs.json');
+  const runProfP   = traFile('./data/tra_run_profiles.json');
+  const gpsRunsP   = traFile('./data/tra_gps_runs.json');
+  const sectionsP  = traFile('./data/tra_track_sections.json');
+  const throatsP   = traFile('./data/tra_section_throats.json');
+  const overtakeTracksP = traFile('./data/tra_overtake_tracks.json');
+  const specialP   = traFile('./data/tra_special_trains.json');
 
   // 以下只是「收貨」,順序與改動前逐字相同(state.systems 仍照 SYS_DEFS 順序 push)
   for (const s of await Promise.all(sysP)) if (s) state.systems.push(s);
@@ -47922,7 +47989,7 @@ async function boot() {
   const photo = RAIL_PHOTO_SPOTS.find(s => s.id === new URLSearchParams(location.search).get('photo'));
   let deepTrain = null, deepT = null, deepG = null, deepAt = null, deepZ = null, deepTrip = null, deepJourney = null;
   try {
-    const qs = new URLSearchParams(location.search);
+    const qs = new URLSearchParams(RIDE_RELAY ? '' : location.search); // 換頁前跟車留下的 ?train= 不算深連結
     deepTrain = qs.get('train');
     const mt = (photo ? /^(\d{1,2}):([0-5]\d)(?::([0-5]\d))?$/ : /^(\d{1,2}):(\d{2})$/).exec(qs.get('t') || '');
     if (mt) deepT = (+mt[1] % 24) * 3600 + (+mt[2]) * 60 + Number(mt[3]||0);
@@ -47946,10 +48013,12 @@ async function boot() {
   const lastView = (deepG || deepAt || deepTrain || deepTrip || deepJourney || defPlace) ? null : loadLastView();
   // 開場群組:分享連結帶 g 就開該群組;預設地點沿用全台同框(all,已是預設值);其次上次待的群組
   let bootGroup = GROUPS.find(g => g.id === 'all');
-  if (deepG) { const gg = GROUPS.find(g => g.id === deepG); if (gg) bootGroup = gg; }
+  if (RIDE_RELAY) bootGroup = GROUPS.find(g => g.id === (!RIDE_LITE ? RIDE_RELAY.home.group : /_sched$/.test(RIDE_RELAY.sys) ? 'all' : 'metro')) || bootGroup;
+  else if (deepG) { const gg = GROUPS.find(g => g.id === deepG); if (gg) bootGroup = gg; }
   else if (lastView) { const gg = GROUPS.find(g => g.id === lastView.g); if (gg) bootGroup = gg; }
   if (bootGroup) {
-    const lastSel = lastView && lastView.g === bootGroup.id ? lastView.sel : null; // 上次勾了哪幾個系統
+    const relaySel = RIDE_LITE ? [RIDE_RELAY.sys] : RIDE_RELAY ? RIDE_RELAY.home.sel : [];
+    const lastSel = relaySel.length ? new Set(relaySel) : lastView && lastView.g === bootGroup.id ? lastView.sel : null; // 上次勾了哪幾個系統
     if (bootGroup.mode === 'all') loadAllGroup(bootGroup, stationOpening ? 'opening' : false);
     else if (bootGroup.mode === 'sched') loadSchedGroup(bootGroup, lastSel); // 台鐵+高鐵同框(缺高鐵資料時自動退回單台鐵)
     else loadFreqGroup(bootGroup, lastSel);
@@ -47963,7 +48032,10 @@ async function boot() {
     applyTripLink(deepTrip);
   } else {
     if (deepT != null) setSimSec(deepT);
-    if (deepTrain && state.mode === 'sched') {
+    if (RIDE_RELAY) {
+      M.setView(RIDE_RELAY.home.at, RIDE_RELAY.home.zoom, { animate: false }); // 跟回同一班車由 ride/entry.js 接手
+      state._lastViewHold = RIDE_LITE;
+    } else if (deepTrain && state.mode === 'sched') {
       const tr0 = findTrain(deepTrain);
       if (tr0) { document.getElementById('trainSearch').value = tr0.train; setFollow(tr0); }
     } else if (Array.isArray(landmark) && M?.raw) {
@@ -47998,7 +48070,7 @@ async function boot() {
   taigiLoad(); // 台語站名資料開機後先抓好,第一次開看板就有標籤
   // 查詢 sheet 開關記憶(spec §6.2):沒有深連結、教學卡沒出現、沒別的 sheet ⇒ 上次自己開著就以瀏覽態開回來。
   // 自動開(queryMaybeAutoOpen)走 applyBootGeo 的非同步路徑、一定晚於這裡,它自己有「已有 sheet 不疊」的守門,故此處不判(整枝審查 #33)
-  if (window.matchMedia(MOBILE_MQ).matches && !(deepG || deepAt || deepTrain || deepTrip || deepJourney)) {
+  if (window.matchMedia(MOBILE_MQ).matches && !(RIDE_RELAY || deepG || deepAt || deepTrain || deepTrip || deepJourney)) {
     let want = null; try { want = localStorage.getItem(QUERY_OPEN_KEY); } catch (e) {}
     const hw = document.getElementById('howtoWrap');
     if (want === '1' && !(hw && !hw.hidden) && !activeSheetEl()) openSearchPanel({ user: false });

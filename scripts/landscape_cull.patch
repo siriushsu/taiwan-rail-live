@@ -1,0 +1,554 @@
+diff --git a/landscape-web/engine/buildings.worker.js b/landscape-web/engine/buildings.worker.js
+index 7f1e670a7..4f16fe934 100644
+--- a/landscape-web/engine/buildings.worker.js
++++ b/landscape-web/engine/buildings.worker.js
+@@ -1,4 +1,5 @@
+-import { appendBuildingVertex, finishBuildingChunk } from "../building-vertex-pages.mjs";
++import { byCell, cellOf, runsOf } from "../chunk-cull.mjs";
++import { appendBuildingVertex, finishBuildingChunk, mergeBuildingParts } from "../building-vertex-pages.mjs";
+ import * as THREE from "./vendor/three.module.js";
+ import { hash, pick, orientedBox, STYLES, ACCENT_WALLS, ROOF_TILE, REDBRICK_WALLS, WOOD_WALLS, OLD_FINISH, wpick, fitFinish } from "./kit-building-appearance.js";
+ import { HILL_STYLES } from "./shared/hill-styles.mjs";
+@@ -37,32 +38,43 @@ const twH3 = (x, y, z) => {
+   return fr32(f32(f32(a + b) * c));
+ };
+ export const SHOP_SIGN = { h: 0.85, awning: 0.3 };
+-export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0, only = null, inner = 0, shopfronts = null, fx3 = 0, ctr = null }) {
+-  const t0 = performance.now();
+-  const GRID = 20, roadGrid = /* @__PURE__ */ new Map();
+-  for (const line of roads) for (let i = 1; i < line.length; i++) {
+-    const a = line[i - 1], b = line[i];
+-    for (let x = Math.floor(Math.min(a[0], b[0]) / GRID); x <= Math.floor(Math.max(a[0], b[0]) / GRID); x++) for (let y = Math.floor(Math.min(a[1], b[1]) / GRID); y <= Math.floor(Math.max(a[1], b[1]) / GRID); y++) {
+-      const k = x + "," + y;
+-      let l = roadGrid.get(k);
+-      if (!l) roadGrid.set(k, l = []);
+-      l.push([a, b]);
++// 離最近的馬路多遠（只看前後各兩個 20 公尺方格）。同一格的馬路索引建一次就留著；已經找到更近的，就不查更遠的方格
++const ROAD_GRID = 20, roadsKept = /* @__PURE__ */ new WeakMap(), roadKey = (x, y) => (x + 4096) * 16384 + y + 4096;
++const roadCells = [];
++for (let x = -2; x <= 2; x++) for (let y = -2; y <= 2; y++) roadCells.push([x, y]);
++roadCells.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
++export function roadsNear(roads) {
++  let grid = roadsKept.get(roads);
++  if (!grid) {
++    roadsKept.set(roads, grid = /* @__PURE__ */ new Map());
++    for (const line of roads) for (let i = 1; i < line.length; i++) {
++      const a = line[i - 1], b = line[i], x1 = Math.floor(Math.max(a[0], b[0]) / ROAD_GRID), y1 = Math.floor(Math.max(a[1], b[1]) / ROAD_GRID);
++      for (let x = Math.floor(Math.min(a[0], b[0]) / ROAD_GRID); x <= x1; x++) for (let y = Math.floor(Math.min(a[1], b[1]) / ROAD_GRID); y <= y1; y++) {
++        const k = roadKey(x, y), l = grid.get(k);
++        l ? l.push(a, b) : grid.set(k, [a, b]);
++      }
+     }
+   }
+-  const roadDistance = (p) => {
++  return (p) => {
++    const cx = Math.floor(p[0] / ROAD_GRID), cy = Math.floor(p[1] / ROAD_GRID), fx = p[0] - cx * ROAD_GRID, fy = p[1] - cy * ROAD_GRID;
+     let best = Infinity;
+-    const cx = Math.floor(p[0] / GRID), cy = Math.floor(p[1] / GRID);
+-    for (let x = cx - 2; x <= cx + 2; x++) for (let y = cy - 2; y <= cy + 2; y++) {
+-      const l = roadGrid.get(x + "," + y);
+-      if (l) for (const [a, b] of l) {
+-        const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+-        best = Math.min(best, Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy));
++    for (const [x, y] of roadCells) {
++      // 範圍外的馬路至少 40 公尺遠，所以找到 40 公尺內的之後才能跳過方格
++      if (best < 40 && Math.max(x * ROAD_GRID - fx, fx - (x + 1) * ROAD_GRID, y * ROAD_GRID - fy, fy - (y + 1) * ROAD_GRID) > best + 1e-6) continue;
++      const l = grid.get(roadKey(cx + x, cy + y));
++      if (l) for (let i = 0; i < l.length; i += 2) {
++        const a = l[i], b = l[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))), qx = p[0] - a[0] - t * dx, qy = p[1] - a[1] - t * dy;
++        if (Math.abs(qx) <= best && Math.abs(qy) <= best) best = Math.min(best, Math.hypot(qx, qy));
+       }
+     }
+     return best;
+   };
++}
++export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0, only = null, inner = 0, shopfronts = null, fx3 = 0, ctr = null, reuse = null }) {
++  const t0 = performance.now();
++  const roadDistance = roadsNear(roads);
+   const chunks = /* @__PURE__ */ new Map();
+-  let out = null;
++  let out = null, built = null, spare = null; // spare：一棟一棟建的時候共用同一塊暫存
+   const V = new Float64Array(STRIDE);
+   const vert = (p, n, sv, lv, hs, rn, col, tnt) => {
+     if (mode === 1 ? hs[0] >= 7 : mode === 2 && hs[0] < 7) return;
+@@ -351,8 +363,15 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
+     }
+     const maxLen = Math.max(...edges.map((e2) => e2.len)), south = b.type === "school" ? [...edges].filter((e2) => e2.len >= 0.6 * maxLen).sort((p, q) => p.n[1] - q.n[1])[0] : null, fn = south ? south.n : fronts[0].n, signEdge = south || [...fronts].sort((p, q) => q.len - p.len)[0], shops = !b.mark && b.type !== "school" && b.type !== "temple" && (b.sf !== void 0 ? !!b.sf : hash(b.key, "shop") < (b.style.shop ?? 1));
+     const wallColorOf = H(0).tint ? rgb(H(0).tint) : rgb(H(0).color);
+-    const dCtr = ctr && (TW2.cage || TW2.arcade) ? ((c) => Math.hypot(c[0] - ctr[0], c[1] - ctr[1]))(obb ? obb.center : ring[0]) : 0;
+-    const cageNear = TW2.cage && TW2.num("cageGeo", 0) > 0 && mode !== 1 && ctr && F <= 5 && dCtr <= TW2.num("cageR", 200);
++    const mid = ctr && (TW2.cage || TW2.arcade) ? obb ? obb.center : ring[0] : null, dCtr = mid ? Math.hypot(mid[0] - ctr[0], mid[1] - ctr[1]) : 0;
++    const closeTo = (r) => {
++      if (built && mid) {
++        built.mid = mid;
++        built.near.set(r, dCtr <= r);
++      }
++      return dCtr <= r;
++    };
++    const cageNear = TW2.cage && TW2.num("cageGeo", 0) > 0 && mode !== 1 && ctr && F <= 5 && closeTo(TW2.num("cageR", 200));
+     const arcBld = TW2.arcade && !b.mark && !b.quiet && (b.type === "townhouse" || b.type === "apartment" && F < 12) && !H(0).wood && !H(0).civic;
+     const inRing = (p) => {
+       let yes = false;
+@@ -453,7 +472,7 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
+           }
+         }
+         // 樓上窗戶外加的遮雨棚：鐵皮或採光罩，近處才做
+-        if (low && role !== "side" && !h.wood && !h.civic && F > 1 && dCtr <= 240) {
++        if (low && role !== "side" && !h.wood && !h.civic && F > 1 && closeTo(240)) {
+           const j0 = Math.round(s0 / bw), j1 = Math.round(s1 / bw), rate = role === "front" ? 0.24 : 0.16;
+           for (let j = j0; j < j1; j++) for (let k = 1; k < F; k++) {
+             const q = rnd(b.id, ei * 7919 + j * 131 + k * 17 + 7e5);
+@@ -490,7 +509,7 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
+         quad([P(0, 0, bm), P(e2.len, 0, bm), P(e2.len, 0, zg), P(0, 0, zg)], P_PLAIN, bc);
+         quad([P(0, 0, zc), P(t02, -D, zc), P(t1, -D, zc), P(e2.len, 0, zc)], P_PLAIN, shade(wallColorOf, 0.82));
+         quad([P(e2.len, 0, g(e2.len, 0)), P(t1, -D, g(t1, -D)), P(t02, -D, g(t02, -D)), P(0, 0, g(0, 0))], P_DECK, [0.21, 0.205, 0.195]);
+-        const cs = Array.from({ length: bays - 1 }, (_, j) => (j + 1) * bw).filter((s) => s >= t02 + 0.4 && s <= t1 - 0.4), cc = shade(wallColorOf, 0.97), full = dCtr <= TW2.num("arcColR", 150);
++        const cs = Array.from({ length: bays - 1 }, (_, j) => (j + 1) * bw).filter((s) => s >= t02 + 0.4 && s <= t1 - 0.4), cc = shade(wallColorOf, 0.97), full = closeTo(TW2.num("arcColR", 150));
+         for (const s of cs) {
+           const m = e2.at(s, -0.4);
+           box([m[0], m[1], (bottom + zc) / 2], [0.5, 0.5, zc - bottom], P_PLAIN, cc, e2.angle, full ? [2, 3, 5] : [2]);
+@@ -804,7 +823,7 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
+     }
+   }
+   let skipped = 0;
+-  for (const src of buildings) {
++  for (const src of byCell(buildings, 1280, 16)) {
+     const ring = src.rings[0];
+     if (!ring || ring.length < 3) {
+       skipped++;
+@@ -812,11 +831,28 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
+     }
+     let gmin = Infinity, cx = 0, cy = 0;
+     for (const p of ring) {
+-      gmin = Math.min(gmin, groundAt(p[0], p[1]));
+       cx += p[0] / ring.length;
+       cy += p[1] / ring.length;
+     }
+     if (only && !only(cx, cy)) continue;
++    const key = Math.floor(cx / chunkSize) + "," + Math.floor(cy / chunkSize);
++    let c = chunks.get(key);
++    if (!c) chunks.set(key, c = { data: null, used: 0, pages: [], index: [], marks: [], parts: [], indices: 0, n: 0, count: 0 });
++    c.count++;
++    const add = (part) => {
++      if (!part.n) return;
++      c.marks.push(c.indices, cellOf(ring, 1280, 16));
++      c.parts.push(part);
++      c.n += part.n;
++      c.indices += part.idx.length;
++    };
++    // 上次算過、離鏡頭遠近也沒跨過會改變細節的那幾條線，就直接用
++    const had = reuse?.get(src), same = had?.find((o) => [...o.near].every(([r, yes]) => Math.hypot(o.mid[0] - ctr[0], o.mid[1] - ctr[1]) <= r === yes));
++    if (same) {
++      add(same.part);
++      continue;
++    }
++    for (const p of ring) gmin = Math.min(gmin, groundAt(p[0], p[1]));
+     const sfe = shopfronts ? shopfronts.b[src.id] : void 0, sf = !shopfronts ? void 0 : sfe && sfe.r === ring.length ? new Map(sfe.e.map(([ei, bays, vk, cv]) => [ei, { bays: new Set(bays), vk, cg: cv?.length ? new Map(cv.flatMap(([brand, j0, n], gi) => Array.from({ length: n }, (_, d) => [j0 + d, { gi, code: cvsCode(brand, j0, n) }]))) : null }])) : null;
+     const b = { sf, quiet: !!(shopfronts && shopfronts.x[src.id]), key: src.id, wallKey: wallKey(src), id: seed(src.id), type: src.type || "townhouse", floors: Math.max(1, src.floors || 1), h: Math.max(3, src.h || 6), color: wallHex(src), roof: src.roof || "flat", finish: src.finish, addon: Number(src.addon) || 0.3, style: STYLES[src.style] || HILL_STYLES[src.style] || STYLES.town, styleKey: src.style, mark: src.mark, markName: src.markName, sceneRoof: src.sceneRoof, rings: src.rings, ground: gmin, cols: src.canopy?.cols, facility: src.facility };
+     if (src.rc) b.rc = src.rc;
+@@ -827,24 +863,34 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
+     if (src.tw2Plain) b.tw2Plain = 1;
+     if (src.tw2Gym) b.tw2Gym = src.tw2Gym;
+     if (src.tw2Stand) b.tw2Stand = src.tw2Stand;
+-    const key = Math.floor(cx / chunkSize) + "," + Math.floor(cy / chunkSize);
+-    let c = chunks.get(key);
+-    if (!c) chunks.set(key, c = { data: null, used: 0, pages: [], index: [], n: 0, count: 0 });
+-    out = c;
+-    c.count++;
++    if (reuse) {
++      out = { data: spare, used: 0, pages: [], index: [], n: 0 };
++      built = { mid: null, near: new Map(), part: null };
++    } else {
++      out = c;
++      c.marks.push(c.index.length, cellOf(ring, 1280, 16));
++    }
+     try {
+       buildOne(b);
+     } catch (err) {
+       skipped++;
+     }
++    if (reuse) {
++      spare = out.data;
++      built.part = out.n ? finishBuildingChunk(out, packChunk) : { n: 0 };
++      if (had) had.push(built);
++      else reuse.set(src, [built]);
++      add(built.part);
++    }
+   }
+   const result = [];
+   let verts = 0, rawVerts = 0, bytes = 0;
+   for (const [key, c] of chunks) {
+     if (!c.n) continue;
+-    const packed = finishBuildingChunk(c, packChunk);
++    const packed = reuse ? mergeBuildingParts(c.parts, c.n, c.indices) : finishBuildingChunk(c, packChunk);
++    packed.runs = runsOf(packed.pos, packed.idx, c.marks);
+     verts += c.n;
+-    rawVerts += c.index.length;
++    rawVerts += packed.idx.length;
+     bytes += packed.bytes;
+     result.push({ key, buildings: c.count, ...packed });
+   }
+diff --git a/landscape-web/engine/integration/airports-worker.js b/landscape-web/engine/integration/airports-worker.js
+index a10add037..bf0be0362 100644
+--- a/landscape-web/engine/integration/airports-worker.js
++++ b/landscape-web/engine/integration/airports-worker.js
+@@ -1,6 +1,6 @@
+ import { jget } from "../shared/fetch-v.mjs";
+ let idx = null;
+-const indexOf = (url, v) => idx ??= jget(url.replace(/[^/]+\/$/, "") + "aero-index.json", v).then((r) => r.ok ? r.json() : null).then((j) => new Set(j?.tiles || [])).catch(() => /* @__PURE__ */ new Set());
++const indexOf = (url, v) => idx ??= jget(url.replace(/(?:web-[^/]+\/)?[^/]+\/$/, "") + "aero-index.json", v).then((r) => r.ok ? r.json() : null).then((j) => new Set(j?.tiles || [])).catch(() => /* @__PURE__ */ new Set());
+ export async function aeroDropBuildings(url, list, vf = {}) {
+   const id = url.match(/([^/]+)\/$/)?.[1], set = await indexOf(url, vf.ri?.["aero-index.json"]);
+   if (!set.has(id)) return 0;
+diff --git a/landscape-web/engine/main.js b/landscape-web/engine/main.js
+index 7c6d679f8..ee4cf3399 100644
+--- a/landscape-web/engine/main.js
++++ b/landscape-web/engine/main.js
+@@ -4,6 +4,8 @@ import { createOpeningFarLoads } from "../opening-far-loads.mjs";
+ import { presidentialFacade } from "../presidential-facade.mjs";
+ import { liftPodiumGlass } from "../landmark-fix.mjs";
+ import { movePlatforms, patchRails } from "../rail-patch.mjs";
++import { webTiles } from "../web-tiles.mjs";
++import { cullSpans } from "../chunk-cull.mjs";
+ import { createModelLights } from "../model-lights.mjs";
+ import { modelHours } from "../../rail-3d/environment/model-hours.js";
+ import { shadeHorizon } from "../atmosphere.mjs";
+@@ -88,7 +90,7 @@ const P28 = { fSide: 0, fWin: 1, fBasic: 0, rd: 1, rdLines: 1, rdFar: 0, rdStep:
+ for (const k of Object.keys(P28)) if (params.has(k)) P28[k] = +params.get(k);
+ if (params.get("ui") === "0") document.body.classList.add("noui");
+ const DATA = params.get("data") || "/tiles/", FAR_M = TILE_M * 4;
+-const LIMIT = coarse ? { near: 700, mid: 2600, far: 11e3, maxNear: 6, maxMid: 24, loads: 2, shadow: 2048, trees: 0.55, forestAdd: 0, extraR: 350, shadowMove: 0.2, shadowGap: 400, adapt: 1, prMin: 1.5, stage: 1, maxMidMove: 16, still: 10, stillKB: 4096, stillLoads: 4, late: 1, lo: 2.5, loR: 1e3, chunk: 4, mvpr: 1 } : { near: 1100, mid: 4200, far: 16e3, maxNear: 12, maxMid: 60, loads: 3, shadow: 4096, trees: 1, forestAdd: 1, extraR: 700, shadowMove: 0.04, shadowGap: 0, adapt: 0, prMin: 1, stage: 0, maxMidMove: 60, still: 0, stillKB: 4096, stillLoads: 0, late: 0, lo: 0, loR: 1e3, chunk: 2, mvpr: 0 };
++const LIMIT = coarse ? { near: 700, mid: 2600, far: 11e3, maxNear: 6, maxMid: 24, loads: 2, shadow: 2048, trees: 0.55, forestAdd: 0, extraR: 350, shadowMove: 0.2, shadowGap: 400, adapt: 1, prMin: 1.5, stage: 1, maxMidMove: 16, still: 10, stillKB: 4096, stillLoads: 4, late: 1, lo: 2.5, loR: 1e3, chunk: 4, mvpr: 1, extraGap: 900, nearMove: 1, extraMax: 700 } : { near: 1100, mid: 4200, far: 16e3, maxNear: 12, maxMid: 60, loads: 3, shadow: 4096, trees: 1, forestAdd: 1, extraR: 700, shadowMove: 0.04, shadowGap: 0, adapt: 0, prMin: 1, stage: 0, maxMidMove: 60, still: 0, stillKB: 4096, stillLoads: 0, late: 0, lo: 0, loR: 1e3, chunk: 2, mvpr: 0, extraGap: 0, nearMove: 0, extraMax: 0 };
+ for (const k of Object.keys(LIMIT)) if (params.has(k)) LIMIT[k] = +params.get(k);
+ const prFixed = parseFloat(params.get("pr")) || 0;
+ for (const k of Object.keys(LIMIT)) if (params.has(k)) LIMIT[k] = +params.get(k);
+@@ -205,7 +207,7 @@ const BO = {
+ const blackTex = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+ blackTex.needsUpdate = true;
+ status("讀索引…");
+-const store = await jget(DATA + "store.json").then((r) => r.ok ? r.json() : null).catch(() => null);
++const WEBT = webTiles(DATA, jget), store = await jget(DATA + "store.json").then((r) => r.ok ? r.json() : null).catch(() => null).then(WEBT.store);
+ const SV = {
+   root: (name) => store?.root?.find((r) => r[0] === name)?.[2]?.slice(0, 16),
+   tile: (id) => store?.tiles?.[id]?.[0],
+@@ -213,7 +215,7 @@ const SV = {
+   far: (dir, id) => (dir ? store?.farLod?.[dir]?.blocks?.[id] : store?.far?.[id])?.[0]
+ };
+ const ROOTV = { "shopfronts-index.json": SV.root("shopfronts-index.json"), "aero-index.json": SV.root("aero-index.json"), "bridges-index.json": SV.root("bridges-index.json") };
+-const ixRaw = {}, index = await json(DATA + "index.json", ixRaw, SV.root("index.json"));
++const ixRaw = {}, index = await json(DATA + "index.json", ixRaw, SV.root("index.json")).then(WEBT.index);
+ const VER = await hex16(ixRaw.text), vspec = (files, name) => fspec(files, name) || { v: VER };
+ ixRaw.text = null;
+ if (params.get("vsha") === "0") VSHA.on = false;
+@@ -833,6 +835,13 @@ function reflectGround(sh) {
+   sh.fragmentShader = f;
+ }
+ const NOISE_WRAP = TILE_M * 16, noiseOrg = (e0, n0) => new THREE.Vector2((e0 % NOISE_WRAP + NOISE_WRAP) % NOISE_WRAP, (n0 % NOISE_WRAP + NOISE_WRAP) % NOISE_WRAP);
++// 網格資料一用完就把記憶體還回去，不等瀏覽器回收：近處細節每移動一小段就整批換新，舊的會一路堆到好幾百 MB。舊瀏覽器沒有 transfer 就照舊
++const giveBack = (list) => {
++  for (const a of new Set(list)) if (a?.array?.byteLength && a.array.buffer.transfer) {
++    a.sent = a.array.byteLength;
++    a.array.buffer.transfer(0);
++  }
++};
+ const geom = (o, extra = {}) => {
+   const g = new THREE.BufferGeometry();
+   g.setAttribute("position", new THREE.BufferAttribute(o.pos, 3));
+@@ -841,9 +850,15 @@ const geom = (o, extra = {}) => {
+   for (const [k, v] of Object.entries(extra)) g.setAttribute(k, v);
+   if (o.idx) g.setIndex(new THREE.BufferAttribute(o.idx, 1));
+   g.computeBoundingSphere();
++  g.addEventListener("dispose", () => giveBack([...Object.values(g.attributes), g.index]));
++  return g;
++};
++// 房子的位置還要拿去算遮擋；其餘的送進顯示卡之後就用不到，只留顯示卡那一份
++const lean = (g) => {
++  for (const [k, a] of Object.entries(g.attributes)) if (k !== "position") a.onUpload(() => giveBack([a]));
+   return g;
+ };
+-const geomBytes = (g) => [...new Set(Object.values(g.attributes))].reduce((s, a) => s + (a.array?.byteLength || a.data?.array.byteLength || 0), 0) + (g.index?.array.byteLength || 0);
++const geomBytes = (g) => [...new Set(Object.values(g.attributes))].reduce((s, a) => s + (a.sent || a.array?.byteLength || a.data?.array.byteLength || 0), 0) + (g.index?.array.byteLength || 0);
+ // 只產生拱口內可見的道床，使用和洞外相同的橫斷面、軌距與枕木相位。
+ // 取入口所屬圖塊的洞內樣點。跨圖塊時不依賴另一塊的軌道是否已載入。
+ function portalRails128(rails, groups) {
+@@ -960,7 +975,7 @@ float rN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); re
+   shadeRainRail(sh);
+   nearRail(sh);
+ };
+-const RHL = createRailHl({ params, DATA, index, TILE_M, scene, origin, shared, jv: SV.tile });
++const RHL = createRailHl({ params, tileUrl: WEBT.url, index, TILE_M, scene, origin, shared, jv: SV.tile });
+ if (RHL?.band) RHL.band.patch(railMat);
+ const fieldMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.97, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+ const fieldFlatMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.97, side: THREE.DoubleSide, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+@@ -1309,7 +1324,7 @@ const roadFarCheck = () => {
+   roadFar = far;
+   for (const m of roadMeshes) roadRange(m);
+ };
+-const facadeGeometry = (c) => geom(c, { aSV: new THREE.BufferAttribute(c.sv, 4), aLv: new THREE.BufferAttribute(c.lv, 4), aHs: new THREE.BufferAttribute(c.hs, 4), aRn: new THREE.BufferAttribute(c.rn, 4), aCol: new THREE.BufferAttribute(c.col, 4, true), aTnt: new THREE.BufferAttribute(c.tnt, 4, true) });
++const facadeGeometry = (c) => lean(geom(c, { aSV: new THREE.BufferAttribute(c.sv, 4), aLv: new THREE.BufferAttribute(c.lv, 4), aHs: new THREE.BufferAttribute(c.hs, 4), aRn: new THREE.BufferAttribute(c.rn, 4), aCol: new THREE.BufferAttribute(c.col, 4, true), aTnt: new THREE.BufferAttribute(c.tnt, 4, true) }));
+ const tiles = /* @__PURE__ */ new Map(), fars = /* @__PURE__ */ new Map(), total = { bytes: 0, tiles: 0, geomBytes: 0, texBytes: 0, buildMs: 0 };
+ const gridAt = (h, n, step, x, y) => {
+   const u = Math.max(0, Math.min(n - 1 - 1e-6, x / step)), v = Math.max(0, Math.min(n - 1 - 1e-6, y / step)), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * n + i;
+@@ -1388,7 +1403,7 @@ function drainStage() {
+   return kb;
+ }
+ async function loadTile(id, ti, tj, n = 0, retainForNear = true) {
+-  const url = DATA + id + "/", e0 = ti * TILE_M, n0 = tj * TILE_M, t = { id, ti, tj, e0, n0, lod: 1, state: "loading", near: null, group: new THREE.Group(), bytes: 0, geomBytes: 0, texBytes: 0, calls: 0 };
++  const url = WEBT.url(id), e0 = ti * TILE_M, n0 = tj * TILE_M, t = { id, ti, tj, e0, n0, lod: 1, state: "loading", near: null, group: new THREE.Group(), bytes: 0, geomBytes: 0, texBytes: 0, calls: 0 };
+   tiles.set(id, t);
+   const jv = SV.tile(id), lampRoads = lampMat && !LAMPW ? json(url + "roads.json", null, jv).catch(() => null) : null;
+   const t0 = performance.now(), [meta, rails, stations] = await Promise.all([json(url + "tile.json", null, jv), patchRails(id, json(url + "rails.json", null, jv)), json(url + "stations.json", null, jv)]), V = (name) => vspec(meta.files, name);
+@@ -1424,11 +1439,13 @@ async function loadTile(id, ti, tj, n = 0, retainForNear = true) {
+     t.mat = groundMaterial({ tSat: { value: tSat }, tMask: { value: tMask }, tHarbor: { value: tHarbor }, tFarm: { value: tFarm }, ...t.nightR ? { tNightR: t.nightR, uNightK: t.nightK, uNightRo: t.nightRo } : {}, ...FX3.land ? { tLand: { value: tLand }, uLandOn: { value: tLand !== blackTex ? 1 : 0 }, uLandV: { value: landV }, uOpen: { value: new THREE.Vector4(...[[-1, 0], [1, 0], [0, -1], [0, 1]].map(([di, dj]) => index.tiles[tileId(t.ti + di, t.tj + dj)] ? 0 : 1)) } } : {}, uSat: { value: new THREE.Vector2(10, 1300) }, uSize: { value: TILE_M }, uNoise: { value: noiseOrg(e0, n0) }, uHide: { value: new Array(16).fill(0) }, ...aeroUniforms(aero) });
+   });
+   tm("tile.terrain", () => {
+-    t.terrain = base.lods.map((l) => addMesh(t.group, geom(l), t.mat));
++    t.terrain = base.lods.map((l) => cullSpans(THREE, addMesh(t.group, geom(l), t.mat)));
+     for (const m of t.terrain) m.renderOrder = GROUND_ORDER;
+     t.terrainTris = base.lods.map((l) => l.idx.length / 3);
+-    t.simple = base.simple.n ? addMesh(t.group, farGeom(geom(base.simple)), simpleMat) : null;
+-    t.simpleLo = base.simpleLo?.n ? addMesh(t.group, farGeom(geom(base.simpleLo)), simpleMat) : null;
++    t.simple = base.simple.n ? addMesh(t.group, lean(farGeom(geom(base.simple))), simpleMat) : null;
++    cullSpans(THREE, t.simple, base.simple.runs);
++    t.simpleLo = base.simpleLo?.n ? addMesh(t.group, lean(farGeom(geom(base.simpleLo))), simpleMat) : null;
++    cullSpans(THREE, t.simpleLo, base.simpleLo?.runs);
+     if (t.simpleLo) t.simpleLo.visible = false;
+   });
+   if (TW2.ocs || TW2.lrt) t.tw2Tracks = rails.tracks;
+@@ -1723,13 +1740,13 @@ function phoneTrees(buf, meta) {
+ }
+ async function loadNear(t, rn = 0) {
+   t.near = "loading";
+-  const url = DATA + t.id + "/", V = (name) => vspec(t.meta.files, name), [r, treeBuf] = await Promise.all([job("near", { url, chunk: LIMIT.chunk, skip: SKIP, lines: P28.rdLines, farStep: P28.rdFar > 0 ? P28.rdStep : 0, deck: P28.rdDeck, pier: P28.rdPier, side: P28.rdSide, rdMode: P28.rdMode, ...FX3.worker ? { fx3: FX3.worker } : {}, inner: P28.fSide && !P28.fBasic && P28.fInner ? 1 : 0, vf: t.vf, rn }), bin(url + "trees.bin", V("trees.bin"), rn).then((b) => phoneTrees(b, t.meta))]);
++  const url = WEBT.url(t.id), V = (name) => vspec(t.meta.files, name), [r, treeBuf] = await Promise.all([job("near", { url, chunk: LIMIT.chunk, skip: SKIP, lines: P28.rdLines, farStep: P28.rdFar > 0 ? P28.rdStep : 0, deck: P28.rdDeck, pier: P28.rdPier, side: P28.rdSide, rdMode: P28.rdMode, ...FX3.worker ? { fx3: FX3.worker } : {}, inner: P28.fSide && !P28.fBasic && P28.fInner ? 1 : 0, vf: t.vf, rn }), bin(url + "trees.bin", V("trees.bin"), rn).then((b) => phoneTrees(b, t.meta))]);
+   if (tiles.get(t.id) !== t || t.near !== "loading") return;
+   const g = new THREE.Group();
+   let bytes = 0;
+   tm("near.facade", () => {
+     for (const c of r.buildings.chunks) {
+-      const m = addMesh(g, facadeGeometry(c), facadeFar ? facadeFarMat : facadeMat, { receive: !!P28.fShd });
++      const m = cullSpans(THREE, addMesh(g, facadeGeometry(c), facadeFar ? facadeFarMat : facadeMat, { receive: !!P28.fShd }), c.runs);
+       facadeMeshes.add(m);
+       if (AO2) m.layers.enable(AO2.LAYER);
+       bytes += geomBytes(m.geometry);
+@@ -1881,17 +1898,31 @@ async function loadNear(t, rn = 0) {
+   } else setLod(t, t.wantLod ?? 0);
+   shadowDirty = true;
+ }
+-const extras = { e: 1e12, n: 1e12, key: "", busy: false, meshes: [], bytes: 0 };
++const extras = { e: 1e12, n: 1e12, key: "", busy: false, meshes: [], bytes: 0, t: -1e9 };
++// 手機：房子特別密的地方（鏡頭周圍 700 公尺見方超過 extraMax 棟）細節範圍跟著縮小，每次重送的資料量才不會多好幾倍。最小 180 公尺；一般地方照舊
++function extrasRadius(e, n) {
++  const R = LIMIT.extraR;
++  if (!(LIMIT.extraMax > 0)) return R;
++  let count = 0;
++  for (let i = Math.floor((e - R) / TILE_M); i * TILE_M < e + R; i++) for (let j = Math.floor((n - R) / TILE_M); j * TILE_M < n + R; j++) {
++    const w = Math.min(e + R, (i + 1) * TILE_M) - Math.max(e - R, i * TILE_M), h = Math.min(n + R, (j + 1) * TILE_M) - Math.max(n - R, j * TILE_M);
++    count += (index.tiles[tileId(i, j)]?.counts?.buildings || 0) * w * h / (TILE_M * TILE_M);
++  }
++  return count > LIMIT.extraMax ? Math.min(R, Math.max(180, Math.round(R * Math.sqrt(LIMIT.extraMax / count) / 10) * 10)) : R;
++}
+ async function updateExtras() {
+   if (extras.busy || !(LIMIT.extraR > 0)) return;
+   const near = [...tiles.values()].filter((t) => t.state === "ready" && t.lod === 0 && t.near?.group), key = near.map((t) => t.id).join() + "@" + LIMIT.extraR;
+-  if (!near.length || Math.hypot(view.e - extras.e, view.n - extras.n) < LIMIT.extraR / 4 && key === extras.key) return;
++  const radius = extrasRadius(view.e, view.n);
++  if (!near.length || Math.hypot(view.e - extras.e, view.n - extras.n) < radius / 4 && key === extras.key) return;
++  // 手機快速滑動時別每 0.25 秒就整批換一次（連影子和遮擋都要跟著重送）；停下來馬上補。跟著列車走夠慢，碰不到這個間隔
++  if (performance.now() < movingUntil && performance.now() - extras.t < LIMIT.extraGap) return;
+   extras.busy = true;
+   const e = view.e, n = view.n;
+   try {
+     const made = [];
+-    await Promise.all(near.filter((t) => rectDist(e, n, t.e0, t.n0, TILE_M) <= LIMIT.extraR).map(async (t) => {
+-      const r = await job("extras", { url: DATA + t.id + "/", cx: e - t.e0, cy: n - t.n0, r: LIMIT.extraR, chunk: LIMIT.chunk, skip: SKIP, vf: t.vf });
++    await Promise.all(near.filter((t) => rectDist(e, n, t.e0, t.n0, TILE_M) <= radius).map(async (t) => {
++      const r = await job("extras", { url: WEBT.url(t.id), cx: e - t.e0, cy: n - t.n0, r: radius, chunk: LIMIT.chunk, skip: SKIP, vf: t.vf });
+       for (const c of r.chunks) made.push({ t, c });
+     }));
+     const old = extras.meshes, drop = () => {
+@@ -1901,7 +1932,7 @@ async function updateExtras() {
+       }
+     };
+     if (!stageOn()) drop();
+-    extras.meshes = tm("extras", () => made.filter((m) => tiles.get(m.t.id) === m.t && m.t.near?.group).map(({ t, c }) => addMesh(t.near.group, facadeGeometry(c), P28.fBasic ? facadeMat : facade.material)));
++    extras.meshes = tm("extras", () => made.filter((m) => tiles.get(m.t.id) === m.t && m.t.near?.group).map(({ t, c }) => cullSpans(THREE, addMesh(t.near.group, facadeGeometry(c), P28.fBasic ? facadeMat : facade.material), c.runs)));
+     if (stageOn()) {
+       for (const m of extras.meshes) {
+         m.layers.set(HIDDEN);
+@@ -1913,12 +1944,13 @@ async function updateExtras() {
+         return false;
+       } });
+     }
+-    Object.assign(extras, { e, n, key, bytes: extras.meshes.reduce((s, m) => s + geomBytes(m.geometry), 0) });
++    Object.assign(extras, { e, n, key, radius, bytes: extras.meshes.reduce((s, m) => s + geomBytes(m.geometry), 0) });
+     shadowDirty = true;
+   } catch (err) {
+     status("建物細節失敗：" + err.message);
+   } finally {
+     extras.busy = false;
++    extras.t = performance.now();
+   }
+ }
+ const stnFarMode = () => view.dist >= P24.stnNearD;
+@@ -2011,7 +2043,7 @@ async function loadFar(id, fi, fj, lv = 1, rn = 0) {
+     f.hy = [a, b];
+   }
+   f.mat = groundMaterial({ tSat: { value: tSat }, tMask: { value: tMask }, tHarbor: { value: blackTex }, tFarm: { value: blackTex }, ...f.nU || {}, ...FX3.land ? { tLand: { value: blackTex }, uLandOn: { value: 0 }, uLandV: { value: landV } } : {}, uSat: { value: L ? new THREE.Vector2(L.satGutterPx * L.satMpp, M + 2 * L.satGutterPx * L.satMpp) : new THREE.Vector2(40, FAR_M + 80) }, uSize: { value: M }, uNoise: { value: noiseOrg(e0, n0) }, uHide: { value: f.hide } });
+-  f.mesh = tm("far", () => new THREE.Mesh(geom(r.mesh), f.mat));
++  f.mesh = tm("far", () => cullSpans(THREE, new THREE.Mesh(geom(r.mesh), f.mat)));
+   f.mesh.receiveShadow = true;
+   f.mesh.renderOrder = GROUND_ORDER;
+   f.tris = r.mesh.idx.length / 3;
+@@ -2344,7 +2376,7 @@ function fsInfo() {
+   const list = [...tiles.values()].filter((t) => t.state === "ready");
+   return { fsK, far: lv, farTris: tris, farGeomMB: +(geo / 1048576).toFixed(1), farTexMB: +(texB / 1048576).toFixed(1), tiles: list.length, tileGeomMB: +(list.reduce((s, t) => s + t.geomBytes, 0) / 1048576).toFixed(1), tileTexMB: +(list.reduce((s, t) => s + t.texBytes, 0) / 1048576).toFixed(1), loadedMB: +(total.bytes / 1048576).toFixed(2), net: { ...net }, dist: view.dist };
+ }
+-let loading = 0, movingUntil = 0, wantMissing = 0;
++let loading = 0, movingUntil = 0, wantMissing = 0, nearLoading = 0;
+ function tileLoadFinished() {
+   loading--;
+   if (workerPool.opening) lastSched = -Infinity;
+@@ -2411,8 +2443,10 @@ function schedule() {
+         } else swap();
+       }
+     }
+-    if (near && !t.near && !BO.wait("n:" + w.id) && loading < maxLoads) {
++    // 手機移動中一次只蓋一格近景，兩格一起蓋會跟畫面搶處理器
++    if (near && !t.near && !BO.wait("n:" + w.id) && loading < maxLoads && !(LIMIT.nearMove > 0 && nearLoading >= LIMIT.nearMove && now < movingUntil)) {
+       loading++;
++      nearLoading++;
+       loadNear(t, BO.go("n:" + w.id)).then(() => {
+         if (tiles.get(w.id) === t) BO.ok("n:" + w.id);
+       }, (err) => {
+@@ -2420,7 +2454,10 @@ function schedule() {
+         status("圖磚 " + w.id + " 近景失敗：" + err.message);
+         if (t.near === "loading") t.near = null;
+         BO.fail("n:" + w.id, err);
+-      }).finally(tileLoadFinished);
++      }).finally(() => {
++        nearLoading--;
++        tileLoadFinished();
++      });
+     }
+     if (t.lod !== t.wantLod || t.lod === 0 && t.stnFarMode !== stnFarMode()) setLod(t, t.wantLod);
+     if (t.near?.treeMesh) {
+@@ -3017,6 +3054,13 @@ function adaptMove(dir, now) {
+ }
+ const stat = { fps: 0, ms: 0, calls: 0, tris: 0, near: 0, mid: 0, far: 0, mb: 0, geomMB: 0, texMB: 0 };
+ let frames = 0, acc = 0, lastT = performance.now(), slow = 0, lastSched = 0, sample = null, frameT0 = 0, lastDt = 0;
++// 手機切走再回來，瀏覽器可能清掉顯示卡上的資料、要求重送一次。房子那份已經還回去了，所以各格重新載入；環境光也重算，不然會一直偏暗
++renderer.domElement.addEventListener("webglcontextrestored", () => {
++  for (const t of [...tiles.values()]) unloadTile(t);
++  Object.assign(extras, { key: "", meshes: [], bytes: 0 });
++  envDirty = shadowDirty = true;
++  lastSched = 0;
++});
+ const bloom = BLOOM_ON ? createBloom(renderer, FX2.grade ? { uGr2: { value: FX2U.gr } } : {}) : null;
+ const drawFrame = () => {
+   shared.uSeaOrigin.value.set(origin.e - 245760, origin.n - 2498560);
+diff --git a/landscape-web/engine/shared/rail-hl.mjs b/landscape-web/engine/shared/rail-hl.mjs
+index 7fe0a5180..21cee55da 100644
+--- a/landscape-web/engine/shared/rail-hl.mjs
++++ b/landscape-web/engine/shared/rail-hl.mjs
+@@ -110,7 +110,7 @@ function ribbon(lines) {
+   g.userData.verts = nv;
+   return g;
+ }
+-export function createRailHl({ params, DATA, index, TILE_M, scene, origin, shared, jv }) {
++export function createRailHl({ params, tileUrl, index, TILE_M, scene, origin, shared, jv }) {
+   const code = params.get("railhl");
+   if (!code || !STYLES[code]) return null;
+   const S = { ...BASE, ...STYLES[code] };
+@@ -190,7 +190,7 @@ export function createRailHl({ params, DATA, index, TILE_M, scene, origin, share
+   });
+   async function farFetch(id, i, j) {
+     try {
+-      const r = await jget(DATA + id + "/rails.json", jv?.(id));
++      const r = await jget(tileUrl(id) + "rails.json", jv?.(id));
+       const rails = await r.json(), out = [];
+       for (const tr of rails.tracks) {
+         if (tr.service) continue;
+diff --git a/landscape-web/engine/tile.worker.js b/landscape-web/engine/tile.worker.js
+index 31c116340..d1b405e13 100644
+--- a/landscape-web/engine/tile.worker.js
++++ b/landscape-web/engine/tile.worker.js
+@@ -2,6 +2,7 @@ import { coastCuts, coastSkirtLines } from "../coast.mjs";
+ import { decodeMask } from "../mask-texture.mjs";
+ import { packHeightGrid } from "../height-grid.mjs";
+ import { simpleBuildingBuffers } from "../simple-building-buffers.mjs";
++import { byCell, cellOf, runsOf } from "../chunk-cull.mjs";
+ import * as THREE from "./vendor/three.module.js";
+ import { decodeTerrain, buildGrid, gridAt, rtinErrors, rtinMesh, toleranceField, borderForce, decodeErrLevels, FINE_N, FINE_STEP, LOD_SCALE, TILE_M } from "./shared/terrain.mjs";
+ import { buildDetailed } from "./buildings.worker.js";
+@@ -31,7 +32,7 @@ import { normalizeBuildings } from "./shared/buildings-slim.mjs";
+ import { separateCoplanarWalls } from "../coplanar-walls.mjs";
+ const cache = /* @__PURE__ */ new Map(), KEEP = 24;
+ let shopIndex;
+-const shopIndexOf = (url, v) => shopIndex ??= jget(url.replace(/[^/]+\/$/, "") + "shopfronts-index.json", v).then((r) => r.ok ? r.json() : null).then((j) => j?.tiles ? new Set(j.tiles) : null).catch(() => null);
++const shopIndexOf = (url, v) => shopIndex ??= jget(url.replace(/(?:web-[^/]+\/)?[^/]+\/$/, "") + "shopfronts-index.json", v).then((r) => r.ok ? r.json() : null).then((j) => j?.tiles ? new Set(j.tiles) : null).catch(() => null);
+ const shopFp = (bj) => `${bj.length}:${bj.reduce((s, b) => s + (b.rings?.[0]?.length || 0), 0)}:${bj[0]?.id || ""}:${bj[bj.length - 1]?.id || ""}`;
+ async function shopfrontsOf(url, vf = {}) {
+   const idx = await shopIndexOf(url, vf.ri?.["shopfronts-index.json"]), id = url.match(/([^/]+)\/$/)?.[1];
+@@ -45,7 +46,7 @@ async function shopfrontsOf(url, vf = {}) {
+ }
+ let tw2BridgeIx;
+ async function tw2BridgeData(url, roads, vf = {}) {
+-  const ix = await (tw2BridgeIx ??= jget(url.replace(/[^/]+\/$/, "") + "bridges-index.json", vf.ri?.["bridges-index.json"]).then((r) => r.ok ? r.json() : null).catch(() => null)), tid = (url.match(/([^/]+)\/$/) || [])[1];
++  const ix = await (tw2BridgeIx ??= jget(url.replace(/(?:web-[^/]+\/)?[^/]+\/$/, "") + "bridges-index.json", vf.ri?.["bridges-index.json"]).then((r) => r.ok ? r.json() : null).catch(() => null)), tid = (url.match(/([^/]+)\/$/) || [])[1];
+   if (!ix?.tiles?.[tid]) return null;
+   const d = await jget(url + "bridges.json", vf.j).then((r) => r.ok ? r.json() : null).catch(() => null);
+   return d && d.fp?.[0] === roads.roads.length && d.fp?.[1] === (roads.piers || []).length ? d : null;
+@@ -80,6 +81,7 @@ async function tileData(url, ph = null, vf = {}, rn = 0, retainForNear = true) {
+   if (cache.size > KEEP) cache.delete(cache.keys().next().value);
+   return t;
+ }
++const nearMade = /* @__PURE__ */ new Map();
+ const i8 = (v) => Math.max(-127, Math.min(127, Math.round(v * 127)));
+ function terrainMesh(h, n, step, err, threshold, skirt, nd) {
+   const { verts, indices } = rtinMesh(err, n, threshold), nv = verts.length, edge = [[], [], [], []];
+@@ -261,7 +263,8 @@ function tw2ShedRoof(b, roof, obb, sheetOf = sheetRoofOf) {
+   return roof.map((v, k) => v * (1 - f) + avg[k] * f);
+ }
+ function simpleBuildings(list, groundAt, tol = 0, far = 0) {
+-  const buffers = simpleBuildingBuffers(list, i8), { nor, col, idx } = buffers;
++  list = byCell(list, TILE_M, 8);
++  const buffers = simpleBuildingBuffers(list, i8), { nor, col, idx } = buffers, marks = [];
+   let n = 0;
+   const put = (x, y, z, nx, ny, nz, c, k) => buffers.put(n++, x, y, z, nx, ny, nz, c, k);
+   const putX = (x, y, z, c, k, ex) => {
+@@ -276,6 +279,7 @@ function simpleBuildings(list, groundAt, tol = 0, far = 0) {
+   for (const b of list) {
+     let ring = b.rings[0];
+     if (!ring || ring.length < 3) continue;
++    marks.push(idx.length, cellOf(ring, TILE_M, 8));
+     if (tol > 0) ring = simplifyRing(ring, tol);
+     let a2 = 0, g = Infinity;
+     for (let i = 0; i < ring.length; i++) {
+@@ -302,7 +306,8 @@ function simpleBuildings(list, groundAt, tol = 0, far = 0) {
+     for (const p of ring) put(p[0], p[1], top, 0, 0, 1, roofS, 1);
+     for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(ring.map((p) => new THREE.Vector2(p[0], p[1])), [])) idx.push(first + i, first + j, first + k);
+   }
+-  return buffers.finish(n);
++  const made = buffers.finish(n);
++  return { ...made, runs: runsOf(made.pos, made.idx, marks) };
+ }
+ function farBuilding(b, ring, g, putX, idx, cur, far) {
+   const RP = rsatOf(b), top = g + Math.max(3, b.h || 6), wall = rgb(wallFar(b));
+@@ -464,8 +469,15 @@ const jobs = {
+   async extras({ url, cx, cy, r, chunk = 2, skip = "", vf }) {
+     const t = await tileData(url, null, vf);
+     if (!t.roads) t.roads = (await jget(url + "roads.json", vf?.j).then((x) => x.json())).context;
+-    const grid = buildGrid(decodeTerrain(t.terrain));
++    // 鏡頭一路移動，近處的房子大多上一次才算過：留著重用，只算新進來的。每個背景程式只留最近三格、範圍外 100 公尺以內的
++    const had = nearMade.get(t) || { grid: buildGrid(decodeTerrain(t.terrain)), houses: /* @__PURE__ */ new Map() };
++    nearMade.delete(t);
++    nearMade.set(t, had);
++    if (nearMade.size > 3) nearMade.delete(nearMade.keys().next().value);
++    const { grid, houses } = had;
++    for (const b of houses.keys()) if (Math.hypot(b.rings[0][0][0] - cx, b.rings[0][0][1] - cy) > r + 100) houses.delete(b);
+     return buildDetailed({
++      reuse: houses,
+       buildings: keepStyles(t.buildings, skip),
+       roads: t.roads,
+       groundAt: (x, y) => gridAt(grid, x, y),

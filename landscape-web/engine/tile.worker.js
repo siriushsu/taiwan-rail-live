@@ -2,6 +2,7 @@ import { coastCuts, coastSkirtLines } from "../coast.mjs";
 import { decodeMask } from "../mask-texture.mjs";
 import { packHeightGrid } from "../height-grid.mjs";
 import { simpleBuildingBuffers } from "../simple-building-buffers.mjs";
+import { byCell, cellOf, runsOf } from "../chunk-cull.mjs";
 import * as THREE from "./vendor/three.module.js";
 import { decodeTerrain, buildGrid, gridAt, rtinErrors, rtinMesh, toleranceField, borderForce, decodeErrLevels, FINE_N, FINE_STEP, LOD_SCALE, TILE_M } from "./shared/terrain.mjs";
 import { buildDetailed } from "./buildings.worker.js";
@@ -31,7 +32,7 @@ import { normalizeBuildings } from "./shared/buildings-slim.mjs";
 import { separateCoplanarWalls } from "../coplanar-walls.mjs";
 const cache = /* @__PURE__ */ new Map(), KEEP = 24;
 let shopIndex;
-const shopIndexOf = (url, v) => shopIndex ??= jget(url.replace(/[^/]+\/$/, "") + "shopfronts-index.json", v).then((r) => r.ok ? r.json() : null).then((j) => j?.tiles ? new Set(j.tiles) : null).catch(() => null);
+const shopIndexOf = (url, v) => shopIndex ??= jget(url.replace(/(?:web-[^/]+\/)?[^/]+\/$/, "") + "shopfronts-index.json", v).then((r) => r.ok ? r.json() : null).then((j) => j?.tiles ? new Set(j.tiles) : null).catch(() => null);
 const shopFp = (bj) => `${bj.length}:${bj.reduce((s, b) => s + (b.rings?.[0]?.length || 0), 0)}:${bj[0]?.id || ""}:${bj[bj.length - 1]?.id || ""}`;
 async function shopfrontsOf(url, vf = {}) {
   const idx = await shopIndexOf(url, vf.ri?.["shopfronts-index.json"]), id = url.match(/([^/]+)\/$/)?.[1];
@@ -45,7 +46,7 @@ async function shopfrontsOf(url, vf = {}) {
 }
 let tw2BridgeIx;
 async function tw2BridgeData(url, roads, vf = {}) {
-  const ix = await (tw2BridgeIx ??= jget(url.replace(/[^/]+\/$/, "") + "bridges-index.json", vf.ri?.["bridges-index.json"]).then((r) => r.ok ? r.json() : null).catch(() => null)), tid = (url.match(/([^/]+)\/$/) || [])[1];
+  const ix = await (tw2BridgeIx ??= jget(url.replace(/(?:web-[^/]+\/)?[^/]+\/$/, "") + "bridges-index.json", vf.ri?.["bridges-index.json"]).then((r) => r.ok ? r.json() : null).catch(() => null)), tid = (url.match(/([^/]+)\/$/) || [])[1];
   if (!ix?.tiles?.[tid]) return null;
   const d = await jget(url + "bridges.json", vf.j).then((r) => r.ok ? r.json() : null).catch(() => null);
   return d && d.fp?.[0] === roads.roads.length && d.fp?.[1] === (roads.piers || []).length ? d : null;
@@ -80,6 +81,7 @@ async function tileData(url, ph = null, vf = {}, rn = 0, retainForNear = true) {
   if (cache.size > KEEP) cache.delete(cache.keys().next().value);
   return t;
 }
+const nearMade = /* @__PURE__ */ new Map();
 const i8 = (v) => Math.max(-127, Math.min(127, Math.round(v * 127)));
 function terrainMesh(h, n, step, err, threshold, skirt, nd) {
   const { verts, indices } = rtinMesh(err, n, threshold), nv = verts.length, edge = [[], [], [], []];
@@ -261,7 +263,8 @@ function tw2ShedRoof(b, roof, obb, sheetOf = sheetRoofOf) {
   return roof.map((v, k) => v * (1 - f) + avg[k] * f);
 }
 function simpleBuildings(list, groundAt, tol = 0, far = 0) {
-  const buffers = simpleBuildingBuffers(list, i8), { nor, col, idx } = buffers;
+  list = byCell(list, TILE_M, 8);
+  const buffers = simpleBuildingBuffers(list, i8), { nor, col, idx } = buffers, marks = [];
   let n = 0;
   const put = (x, y, z, nx, ny, nz, c, k) => buffers.put(n++, x, y, z, nx, ny, nz, c, k);
   const putX = (x, y, z, c, k, ex) => {
@@ -276,6 +279,7 @@ function simpleBuildings(list, groundAt, tol = 0, far = 0) {
   for (const b of list) {
     let ring = b.rings[0];
     if (!ring || ring.length < 3) continue;
+    marks.push(idx.length, cellOf(ring, TILE_M, 8));
     if (tol > 0) ring = simplifyRing(ring, tol);
     let a2 = 0, g = Infinity;
     for (let i = 0; i < ring.length; i++) {
@@ -302,7 +306,8 @@ function simpleBuildings(list, groundAt, tol = 0, far = 0) {
     for (const p of ring) put(p[0], p[1], top, 0, 0, 1, roofS, 1);
     for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(ring.map((p) => new THREE.Vector2(p[0], p[1])), [])) idx.push(first + i, first + j, first + k);
   }
-  return buffers.finish(n);
+  const made = buffers.finish(n);
+  return { ...made, runs: runsOf(made.pos, made.idx, marks) };
 }
 function farBuilding(b, ring, g, putX, idx, cur, far) {
   const RP = rsatOf(b), top = g + Math.max(3, b.h || 6), wall = rgb(wallFar(b));
@@ -464,8 +469,15 @@ const jobs = {
   async extras({ url, cx, cy, r, chunk = 2, skip = "", vf }) {
     const t = await tileData(url, null, vf);
     if (!t.roads) t.roads = (await jget(url + "roads.json", vf?.j).then((x) => x.json())).context;
-    const grid = buildGrid(decodeTerrain(t.terrain));
+    // 鏡頭一路移動，近處的房子大多上一次才算過：留著重用，只算新進來的。每個背景程式只留最近三格、範圍外 100 公尺以內的
+    const had = nearMade.get(t) || { grid: buildGrid(decodeTerrain(t.terrain)), houses: /* @__PURE__ */ new Map() };
+    nearMade.delete(t);
+    nearMade.set(t, had);
+    if (nearMade.size > 3) nearMade.delete(nearMade.keys().next().value);
+    const { grid, houses } = had;
+    for (const b of houses.keys()) if (Math.hypot(b.rings[0][0][0] - cx, b.rings[0][0][1] - cy) > r + 100) houses.delete(b);
     return buildDetailed({
+      reuse: houses,
       buildings: keepStyles(t.buildings, skip),
       roads: t.roads,
       groundAt: (x, y) => gridAt(grid, x, y),

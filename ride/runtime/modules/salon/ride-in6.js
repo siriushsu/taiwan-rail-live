@@ -253,7 +253,7 @@
  float noise6(vec2 x){vec2 i=floor(x),f=fract(x);f*=f*(3.-2.*f);return mix(mix(hash6(i),hash6(i+vec2(1.,0.)),f.x),mix(hash6(i+vec2(0.,1.)),hash6(i+1.),f.x),f.y);}
 `;
   function dress(m) {
-    const v = m.clone(), woven = stock()?.salon, key = m.customProgramCacheKey() + (woven ? "|coach" : "");
+    const v = m.clone(), woven = stock()?.salon, key = m.customProgramCacheKey() + (woven ? "|" + (stock().coach.key || "coach") : "");
     v.onBeforeCompile = (sh, r) => {
       m.onBeforeCompile(sh, r);
       const known = sh.fragmentShader.includes("vec3 base135"), OUT = "#include <opaque_fragment>";

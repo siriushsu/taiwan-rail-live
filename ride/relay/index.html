@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>軌島</title>
+<style>html{background:#0d1b28}p{position:fixed;inset:0;margin:0;display:flex;align-items:center;justify-content:center;padding:24px;color:#fffdf6;font:700 16px/1.8 system-ui,"PingFang TC",sans-serif;text-align:center;white-space:pre-line}</style>
+</head>
+<body>
+<p id="say"></p>
+<script>
+// 地圖頁換上、換下列車視角時經過這裡（ride/entry.js 的 reopen）。_headers 給這一頁不同的 Cross-Origin-Opener-Policy，
+// 瀏覽器進出都會換一個程序，上一頁的記憶體當場還給手機。畫面跟 index.html 的 rideCover 一樣，看不出中間換過頁。
+let r = null;
+try { r = JSON.parse(sessionStorage.getItem('trainmap-ride-relay')); } catch (e) {}
+document.getElementById('say').textContent = r?.say || '';
+setTimeout(() => location.replace(r?.url || '../../'), 50);
+</script>
+</body>
+</html>

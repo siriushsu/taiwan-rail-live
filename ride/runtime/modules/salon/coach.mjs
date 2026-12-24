@@ -59,14 +59,14 @@ const lerp = (a, b, t) => a + (b - a) * t, PI = Math.PI;
 const rnd = s => () => (s = Math.imul(s ^ s >>> 15, 0x2c1b3c6d) + 0x6d2b79f5 | 0, (s >>> 0) / 4294967296);
 
 // 任意四角的面，n 給想要的朝向，順序錯了自動翻過來
-function face(k, P, N, hex, type) {
+export function face(k, P, N, hex, type) {
   const [a, b, , d] = P, e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], f = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], n0 = Array.isArray(N[0]) ? N : [N, N, N, N];
   const c = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], s = k.p.length / 3, flip = c[0] * n0[0][0] + c[1] * n0[0][1] + c[2] * n0[0][2] < 0;
   P.forEach((q, i) => { k.col.setHex(Array.isArray(hex) ? hex[i] : hex); k.put(...q, ...n0[i], type * 4 + .5, .5); });
   k.i.push(...flip ? [s, s + 2, s + 1, s, s + 3, s + 2] : [s, s + 1, s + 2, s, s + 2, s + 3]);
 }
 // 沿車長拉出去的斷面，左右對稱。點是 [x, y, 顏色]，由牆邊往車頂正中排；轉折小於 35 度的地方法線接順
-function sweep(k, L, z0, z1, type, sides = [-1, 1]) {
+export function sweep(k, L, z0, z1, type, sides = [-1, 1]) {
   const N = L.slice(1).map((q, i) => { const p = L[i], x = q[0] - p[0], y = q[1] - p[1], l = Math.hypot(x, y) || 1, n = [y / l, -x / l]; return n[0] * -(p[0] + q[0]) / 2 + n[1] * (1.25 - (p[1] + q[1]) / 2) < 0 ? [-n[0], -n[1]] : n; });
   const join = (a, b) => a && b && a[0] * b[0] + a[1] * b[1] > .82 ? [a[0] + b[0], a[1] + b[1]] : null;
   for (const s of sides) N.forEach((n, i) => {
@@ -75,7 +75,7 @@ function sweep(k, L, z0, z1, type, sides = [-1, 1]) {
   });
 }
 // 圓角窗框：外圈平面加上往玻璃的斜邊
-function ring(k, s, x, y, z, w, h, band, r, deep, hex, dark, n) {
+export function ring(k, s, x, y, z, w, h, band, r, deep, hex, dark, n) {
   const at = (W, H, R) => { const o = []; for (const [a, b, q] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) for (let i = 0; i <= n; i++) { const t = (q + i / n) * PI / 2; o.push([a * (W / 2 - R) + R * Math.cos(t), b * (H / 2 - R) + R * Math.sin(t), Math.cos(t), Math.sin(t)]); } return o; };
   const A = at(w + band * 2, h + band * 2, r + band), B = at(w, h, r), C = at(w - .05, h - .05, Math.max(.01, r - .025)), m = A.length;
   for (let i = 0; i < m; i++) {

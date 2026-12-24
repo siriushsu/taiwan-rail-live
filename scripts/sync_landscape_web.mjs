@@ -109,6 +109,13 @@ function startFar(id, i, j, lv) { return loadFar(`],
   ['wantMissing = missing;', 'if (openingFar) { openingFar.drain(); if (openingFar.idle) warmOpeningFar = false; if (openingFar.finished) openingFar = null; }\n  wantMissing = missing;'],
   ['const pending = () => (RHL', 'const pending = () => (openingFar?.waiting.size || 0) + (RHL'],
   ["async function loadTile(id, ti, tj, n = 0)", "async function loadTile(id, ti, tj, n = 0, retainForNear = true)"],
+  // 只有網站先用的圖磚：那幾格改讀另一個資料夾（web-tiles.mjs）
+  ["const store = await jget(DATA + 'store.json').then(r => r.ok ? r.json() : null).catch(() => null);", "const WEBT = webTiles(DATA, jget), store = await jget(DATA + 'store.json').then(r => r.ok ? r.json() : null).catch(() => null).then(WEBT.store);"],
+  ["index = await json(DATA + 'index.json', ixRaw, SV.root('index.json'));", "index = await json(DATA + 'index.json', ixRaw, SV.root('index.json')).then(WEBT.index);"],
+  ["const url = DATA + id + '/', e0 = ti * TILE_M", "const url = WEBT.url(id), e0 = ti * TILE_M"],
+  ["const url = DATA + t.id + '/', V = name", "const url = WEBT.url(t.id), V = name"],
+  ["job('extras', { url: DATA + t.id + '/', cx", "job('extras', { url: WEBT.url(t.id), cx"],
+  ["createRailHl({ params, DATA, index,", "createRailHl({ params, tileUrl: WEBT.url, index,"],
   // 圖磚的鐵軌套上網站的修正檔（rail-patch.mjs）
   ["json(url + 'rails.json', null, jv)", "patchRails(id, json(url + 'rails.json', null, jv))"],
   // 股道搬了位置的車站，月台跟著搬
@@ -348,6 +355,12 @@ const patchTileBody = src => "import { readTileResponse, readTileBuffer } from '
   ["const NULL_BODY = new Set([101, 204, 205, 304]);\nexport async function fetchI(u, init) {\n  const ac = new AbortController(); let tm = 0; const arm = () => { clearTimeout(tm); tm = setTimeout(() => ac.abort(Error(`${u} ${STALL.ms / 1e3} 秒沒有進度`)), STALL.ms); }; arm();\n  try { const r = await fetch(u, { ...init, signal: ac.signal }), rd = r.body?.getReader(), parts = []; let n = 0;\n    if (rd) for (;;) { arm(); const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.byteLength; }\n    const buf = new Uint8Array(n); let o = 0; for (const p of parts) { buf.set(p, o); o += p.byteLength; }\n    return new Response(NULL_BODY.has(r.status) ? null : buf, { status: r.status, statusText: r.statusText, headers: r.headers });\n  } finally { clearTimeout(tm); } }\n", "export function fetchI(u, init) { return readTileResponse(u, init, STALL.ms); }\n"],
   ["export async function fetchV(u, spec, n = 0, st = null) { const r = await fetchI(vurl(u, spec, n)); if (!r.ok) throw Error(u + ' ' + r.status); return checkBuf(u, await r.arrayBuffer(), spec, st); }", "export async function fetchV(u, spec, n = 0, st = null) {\n  const { response, length, buffer } = await readTileBuffer(vurl(u, spec, n), spec.bytes, STALL.ms);\n  if (!response.ok) throw Error(u + \" \" + response.status);\n  if (spec.bytes != null && length !== spec.bytes) throw Error(`${u} 長度 ${length}，應為 ${spec.bytes}`);\n  return checkBuf(u, buffer, spec, st);\n}"],
 ]);
+// 只有網站先用的圖磚多一層資料夾（web-tiles.mjs），共用索引要從上兩層找
+const patchTileRoot = (src, file, want) => {
+  const old = "url.replace(/[^/]+\\/$/, '')", n = src.split(old).length - 1;
+  if (n !== want) throw Error(`${file} 找共用索引的地方有 ${n} 處，應為 ${want}`);
+  return src.replaceAll(old, "url.replace(/(?:web-[^/]+\\/)?[^/]+\\/$/, '')");
+};
 const patchBloom = src => hook(src, 'shared/night-bloom.mjs', [
   ["  return {\n", "  let warming = false;\n  return {\n    warm(draw) {\n      warming = true;\n      try { draw(); } finally { warming = false; }\n    },\n"],
   ["renderer.getDrawingBufferSize(size);", "if (warming) size.set(16, 16); else renderer.getDrawingBufferSize(size);"],
@@ -390,13 +403,18 @@ const patched = new Map([
   ['shared/fx2.mjs', hook(show(WEB + '/shared/fx2.mjs').toString('utf8'), 'shared/fx2.mjs', [
     ["const LAYER = 7, mk = () => new THREE.WebGLRenderTarget(size, size, { depthBuffer: true,", "const LAYER = 7, mk = () => new THREE.WebGLRenderTarget(size, size, { format: THREE.RedFormat, depthBuffer: false,"],
   ])],
+  ['shared/rail-hl.mjs', hook(show(WEB + '/shared/rail-hl.mjs').toString('utf8'), 'shared/rail-hl.mjs', [
+    ["createRailHl({ params, DATA, index,", "createRailHl({ params, tileUrl, index,"],
+    ["jget(DATA + id + '/rails.json', jv?.(id))", "jget(tileUrl(id) + 'rails.json', jv?.(id))"],
+  ])],
+  ['integration/airports-worker.js', patchTileRoot(show(WEB + '/integration/airports-worker.js').toString('utf8'), 'integration/airports-worker.js', 1)],
   ['shared/fetch-v.mjs', patchTileBody(show(WEB + '/shared/fetch-v.mjs').toString('utf8'))],
   ['shared/night-bloom.mjs', patchBloom(show(WEB + '/shared/night-bloom.mjs').toString('utf8'))],
   ['shared/fx3.mjs', patchFx3Rbt(patchLand(show(WEB + '/shared/fx3.mjs').toString('utf8')))],
   ['shared/tw2.mjs', patchTw2(show(WEB + '/shared/tw2.mjs').toString('utf8'))],
   ['buildings.worker.js', pageBuildingVertices(patchLandmarksBuildings(patchPlaces(show(WEB + '/buildings.worker.js').toString('utf8'), placesFacades)))],
-  ['main.js', "import { compactHeightAt } from \"../height-grid.mjs\";\n" + "import { tileWorkerPool } from '../opening-tile-workers.mjs';\nimport { createOpeningFarLoads } from '../opening-far-loads.mjs';\nimport { presidentialFacade } from '../presidential-facade.mjs';\nimport { liftPodiumGlass } from '../landmark-fix.mjs';\nimport { createModelLights } from '../model-lights.mjs';\nimport { modelHours } from '../../rail-3d/environment/model-hours.js';\nimport { shadeRainGround, shadeRainRail, shadeRainSky, weatherBudget } from '../follow-rain.mjs';\nimport { mayPatchNightMask, patchNightTexture } from '../night-tunnels.mjs';\nimport { tunnelDetail } from '../places.mjs';\nimport { surfaceRoads, withTunnelTrees } from '../tunnel-roads.mjs';\nimport { movePlatforms, patchRails } from '../rail-patch.mjs';\n" + patchPlaces(patchMain(show(WEB + '/main.js').toString('utf8')), placesMain)],
-  ['tile.worker.js', "import { decodeMask } from '../mask-texture.mjs';\nimport { packHeightGrid } from '../height-grid.mjs';\n" + packSimpleBuildings(placeJob(patchStreetClear(patchLandmarksTile(removeNearHeight(patchRoads(show(WEB + '/tile.worker.js').toString('utf8')))))))],
+  ['main.js', "import { compactHeightAt } from \"../height-grid.mjs\";\n" + "import { tileWorkerPool } from '../opening-tile-workers.mjs';\nimport { webTiles } from '../web-tiles.mjs';\nimport { createOpeningFarLoads } from '../opening-far-loads.mjs';\nimport { presidentialFacade } from '../presidential-facade.mjs';\nimport { liftPodiumGlass } from '../landmark-fix.mjs';\nimport { createModelLights } from '../model-lights.mjs';\nimport { modelHours } from '../../rail-3d/environment/model-hours.js';\nimport { shadeRainGround, shadeRainRail, shadeRainSky, weatherBudget } from '../follow-rain.mjs';\nimport { mayPatchNightMask, patchNightTexture } from '../night-tunnels.mjs';\nimport { tunnelDetail } from '../places.mjs';\nimport { surfaceRoads, withTunnelTrees } from '../tunnel-roads.mjs';\nimport { movePlatforms, patchRails } from '../rail-patch.mjs';\n" + patchPlaces(patchMain(show(WEB + '/main.js').toString('utf8')), placesMain)],
+  ['tile.worker.js', "import { decodeMask } from '../mask-texture.mjs';\nimport { packHeightGrid } from '../height-grid.mjs';\n" + packSimpleBuildings(placeJob(patchStreetClear(patchLandmarksTile(removeNearHeight(patchRoads(patchTileRoot(show(WEB + '/tile.worker.js').toString('utf8'), 'tile.worker.js', 2)))))))],
 ]);
 if (existsSync(OUT)) rmSync(OUT, { recursive: true });
 let bytesIn = 0;
@@ -421,6 +439,8 @@ execFileSync('git', ['apply', '--no-index', '--whitespace=error-all', ...skipTre
 // 晨昏與近景樹木沿用前一步的天際線及樹冠篩選，套完再檢查所有相對 import。
 const twilight = path.join(ROOT, 'scripts', 'landscape_twilight.patch');
 execFileSync('git', ['apply', '--no-index', '--whitespace=error-all', twilight], {cwd: ROOT});
+// 房子、地形、遠景只畫看得到的那幾段（chunk-cull.mjs），要在前面的改動都套完之後套。
+execFileSync('git', ['apply', '--no-index', '--whitespace=error-all', path.join(ROOT, 'scripts', 'landscape_cull.patch')], {cwd: ROOT});
 const bytesOut = FILES.reduce((sum, [, to]) => sum + readFileSync(path.join(OUT, to)).length, 0);
 // 上游新 import 一支沒同步的模組（例如 ride/、trains/）時，上面的補丁照樣全對到，網站卻整個引擎載不起來：每條相對 import 都要找得到檔
 const missing = [];

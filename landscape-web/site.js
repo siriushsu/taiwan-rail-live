@@ -9,6 +9,7 @@
 // 兩張畫布不共用深度。建物與樹的遮擋由網站畫布的 drawOccluder 處理。
 import { createFollowRain } from './follow-rain.mjs';
 import { createNear } from './near.mjs';
+import { geometryRuns, visibleSpans } from './chunk-cull.mjs';
 import { sampleTrainSun } from '../rail-3d/integration/train-lighting.js';
 import { createRegionalPlaces } from './regional-places.mjs';
 import { createLandscapeXmas } from './xmas-stations.mjs';
@@ -798,7 +799,7 @@ void main(){
   function occEntry(gl, g) {
     let e = occ.entries.get(g); if (e) return e;
     const pos = g.attributes.position, idx = g.index, types = GL_TYPE(gl);
-    if (!pos || !pos.array || pos.itemSize !== 3) return null;
+    if (!pos || !pos.array?.length || pos.itemSize !== 3) return null;
     const vao = gl.createVertexArray(), vbo = gl.createBuffer(); gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, pos.array, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, types.get(pos.array.constructor), !!pos.normalized, 0, 0);
@@ -956,7 +957,7 @@ void main(){
   }
   // 用 matrix（墨卡托 → 裁切空間）畫遮擋網格（大樓，或另給一份清單），GL 狀態由呼叫端設好。回傳畫了幾個網格。
   function drawCasters(gl, matrix, meshes = occ.casters) {
-    const base = mul(matrix, sceneToMerc(api.origin).M), u = new Float32Array(16);
+    const base = mul(matrix, sceneToMerc(api.origin).M), u = new Float32Array(16), spans = [];
     gl.useProgram(occ.prog); gl.disable(gl.CULL_FACE);
     let n = 0;
     for (const m of meshes) {
@@ -972,7 +973,10 @@ void main(){
         const size = Math.min(count, e.count - start);
         if (!(size > 0)) continue;
         gl.drawElements(gl.TRIANGLES, size, e.itype, start * m.geometry.index.array.BYTES_PER_ELEMENT);
-      } else if (e.ibo) gl.drawElements(gl.TRIANGLES, e.count, e.itype, 0); else gl.drawArrays(gl.TRIANGLES, 0, e.count);
+      } else if (e.ibo) {
+        const s = visibleSpans(geometryRuns(m.geometry), u, spans), size = m.geometry.index.array.BYTES_PER_ELEMENT;
+        for (let i = 0; i < s.length; i += 2) gl.drawElements(gl.TRIANGLES, s[i + 1], e.itype, s[i] * size);
+      } else gl.drawArrays(gl.TRIANGLES, 0, e.count);
       n++;
     }
     gl.bindVertexArray(null);

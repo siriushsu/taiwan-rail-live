@@ -282,6 +282,36 @@ test('看車窗時整頁當掉，下次改用較低的級別', () => {
   crash({ ...phone, local: box({ 'trainmap-ride-quality': 'fine' }) }, 'standard');
 });
 
+test('手機當掉過就記一個月，坐車時地圖只載那個系統；電腦不用', () => {
+  const again = (options, end = () => {}) => {
+    const d = device(options).board(); end(d);
+    return day => device({ ...options, local: d.local, session: d.session, day }).top.RideQuality.lite;
+  };
+  assert.equal(device(phone).top.RideQuality.lite, false);
+  assert.deepEqual([0, 29, 31].map(again(phone)), [true, true, false]);
+  assert.equal(again(desk)(0), false);
+  assert.equal(again(phone, d => d.leave())(0), false);
+});
+
+// index.html 檔頭：重開的這一頁要不要接回剛才那班車
+test('只有車窗還開著就斷掉，或一分鐘內自己交接的，才接回剛才那班車', () => {
+  const head = read('index.html').match(/const RIDE_RELAY = [\s\S]*?(?=<\/script>)/)[0];
+  const at = 1.8e12, open = (relay, live) => {
+    const session = box({ ...(relay && { 'trainmap-ride-relay': JSON.stringify(relay) }), ...(live && { 'trainmap-ride-quality-live': live }) });
+    const page = { sessionStorage: session, Date: { now: () => at }, JSON, document: { documentElement: { dataset: {}, classList: { add: c => { page.covered = c; } } }, getElementById: () => ({}) } };
+    vm.runInNewContext(head + '\nresult = [RIDE_RELAY?.sys, RIDE_LITE];', page);
+    assert.equal(session.getItem('trainmap-ride-relay'), null); // 只用一次，不會一直重開
+    return [...page.result, page.covered === 'ride-cover'];
+  };
+  const ride = { sys: 'krtc', home: {}, lite: true, crash: true, at: at - 6e5 };
+  assert.deepEqual(open(ride, 'standard'), ['krtc', true, true]);
+  assert.deepEqual(open(ride), [undefined, false, false]); // 正常下車或重新整理過
+  assert.deepEqual(open({ ...ride, crash: false }, 'standard'), [undefined, false, false]); // 放太久
+  assert.deepEqual(open({ ...ride, crash: false, at: at - 5e3 }), ['krtc', true, true]);
+  assert.deepEqual(open({ ...ride, crash: false, lite: false, at: at - 5e3 }), ['krtc', false, false]); // 下車回完整地圖
+  assert.deepEqual(open(null, 'standard'), [undefined, false, false]);
+});
+
 test('回地圖、切到背景、離開網頁都不算當掉', () => {
   for (const end of [d => d.leave(), d => d.hide(true), d => d.top.dispatchEvent(new Event('pagehide'))]) {
     const d = device(phone).board();
@@ -349,6 +379,9 @@ test('網站的接點都在', () => {
     const all = read(file).match(/devicePixelRatio/g).length, own = read(file).match(/window\.rideScreenRatio\s*\?\?\s*devicePixelRatio/g)?.length;
     assert.equal(own, all, file);
   }
+  // 轉接頁的這條標頭跟地圖頁不同，瀏覽器才會換程序、把舊頁的記憶體還給手機。
+  assert.match(read('_headers'), /\n\/ride\/relay\/\n(?: {2}.*\n)*? {2}Cross-Origin-Opener-Policy: same-origin\n/);
+  assert(!/Cross-Origin-Opener-Policy/.test(read('_headers').replace(/\n\/ride\/relay\/\n(?: {2}.*\n)*/, '')), '地圖頁不能有一樣的標頭');
   const entry = read('ride/entry.js');
   assert.match(entry, /RideQuality\?\.stale\(/);
   assert.match(entry, /classList\.add\('show'\)/); // 看得到車窗才量速度

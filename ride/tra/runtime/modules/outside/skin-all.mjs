@@ -2,7 +2,7 @@
 import { NATURE, FRONT, common } from './skin.mjs';
 import { CUT, holesOf } from './cars.mjs';
 const HEAD = NATURE.replace(/uniform vec4 bays90\[16\];.*$/m, `uniform vec4 bays90[16],pane90[16],door90[16],side90[16],body90[16];uniform sampler2D seats90;
-uniform vec4 room90;uniform vec3 cloth90,cover90,back90,wall90,sill90,floor90,ceil90;uniform float cols90[5];uniform int ncol90;`) + CUT + `
+uniform vec4 room90;uniform vec3 cloth90,cover90,back90,wall90,sill90,floor90,ceil90;uniform float cols90[5],leaf90;uniform int ncol90;`) + CUT + `
 // 遠處車廂的裡面：依視線算出碰到的座椅、乘客、對側車窗或天花板。座位表跟近處的立體車廂同一份
 vec3 cabin90(vec3 at,vec3 d,float dark){
  int car=int(flag136.x+.5);vec4 bay=bays90[car],g=pane90[car],dr=door90[car];float side=sign(at.x),W=room90.z,F=room90.x;bool bench=room90.w>.5;vec3 p=vec3((W-.02)*side,at.y,at.z);
@@ -83,6 +83,8 @@ const swaps = [
  if((mode==0||mode==1)&&wet90>0.)result+=incident*wet90*(.07+.5*rim);`],
   ['if(mode==4||mode==5){', `
  bool seat90=mode==4&&pixel136.x>465./1024.&&pixel136.x<813./1024.&&pixel136.y<215./1024.;
+ // 細長的門窗、落地窗：玻璃範圍用開孔表算，不看貼圖的透明度，遠處才不會糊成斑點
+ if(leaf90>.5&&mode==4&&!seat90){float e=hole90(cut9.y+.02,abs(at136.y-door90[car90].x)-door90[car90].y+.02,.07),aa=clamp(fwidth(at136.y)+fwidth(at136.z),.002,.08);src.a=smoothstep(-aa,aa,e);}
 #ifdef GLASS90
  float keep90=1.;if(!open||mode!=4&&mode!=5)discard;
 #endif
@@ -116,7 +118,7 @@ const swaps = [
 ];
 export const linear = hex => { const h = parseInt(hex.slice(1), 16); return [h >> 16, h >> 8 & 255, h & 255].map(v => (v / 255) ** 2.2); };
 export function extras(T, shapes, kit) {
-  const V4 = () => ({ value: Array.from({ length: 16 }, () => new T.Vector4()) }), c = k => ({ value: new T.Vector3(...linear(kit[k] || kit.cloth)) }), u = { holes90: { value: holesOf(T, shapes) }, pane90: V4(), door90: V4(), side90: V4(), body90: V4(), room90: { value: new T.Vector4(...kit.box, kit.rows ? 0 : 1) }, cols90: { value: new Float32Array(5) }, ncol90: { value: 4 },
+  const V4 = () => ({ value: Array.from({ length: 16 }, () => new T.Vector4()) }), c = k => ({ value: new T.Vector3(...linear(kit[k] || kit.cloth)) }), u = { holes90: { value: holesOf(T, shapes) }, pane90: V4(), door90: V4(), side90: V4(), body90: V4(), room90: { value: new T.Vector4(...kit.box, kit.rows ? 0 : 1) }, cols90: { value: new Float32Array(5) }, ncol90: { value: 4 }, leaf90: { value: kit.tour ? 1 : 0 },
     cloth90: c('cloth'), cover90: c('cover'), back90: c('shell'), wall90: c('wall'), sill90: c('low'), floor90: c('floor'), ceil90: c('ceil') };
   for (const [i, s] of shapes.entries()) { const mid = g => [(g.lo + g.hi) / 2, (g.hi - g.lo) / 2]; u.pane90.value[i].set(s.cy, s.ch, s.round, s.p.tram ? s.L : 0); u.door90.value[i].set(...mid(s.doorGlass), 0, 0); u.side90.value[i].set(...mid(s.cabGlass), 0, 0); u.body90.value[i].set(s.p.nose ? s.r - .01 : 90, ...s.arc, Math.min(2.2, Math.max(1, .8 / s.low))); }
   return u;

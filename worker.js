@@ -8903,6 +8903,21 @@ async function bountyNotify(request, env) {
   } catch { return reply(503, 'not_ready'); }
 }
 
+// 「巡軌島民」稱號（護照最上方、創始島民下面那一列）：判定合格的錄程滿 PATROL_TRIPS 趟，或在誤點車上錄到滿 PATROL_LATE_TRIPS 趟。
+// 每次讀的時候現算：樣本與搭乘紀錄只有刪帳號才會清，達標之後不會掉，也跟通行證無關。
+// 回報問題的人沒有錄程可以算，手動在帳本加一列（kind 'adjust'、delta 0、ref 'title|patrol|<uid>'、day NULL），不影響點數。
+// 回 'rides'（錄程達標）｜'report'（手動給的）｜null。兩個子查詢數到門檻就停，常錄的人不會每次讀完全部樣本。
+const PATROL_TRIPS = 5, PATROL_LATE_TRIPS = 2;
+async function patrolTitle(db, actor) {
+  const r = await db.prepare(
+    "SELECT (SELECT COUNT(*) FROM (SELECT 1 FROM bounty_samples INDEXED BY idx_samples_trip WHERE actor=? AND verdict='ok'" +
+    " AND COALESCE(client,'') NOT LIKE '%\"simulator\":true%' GROUP BY trip_date, train_no LIMIT ?)) AS trips," +
+    ' (SELECT COUNT(*) FROM (SELECT 1 FROM ride_log INDEXED BY sqlite_autoindex_ride_log_1 WHERE actor=? AND late > 0 LIMIT ?)) AS late,' +
+    " EXISTS (SELECT 1 FROM chip_ledger WHERE kind='adjust' AND ref=? AND actor=?) AS given"
+  ).bind(actor, PATROL_TRIPS, actor, PATROL_LATE_TRIPS, 'title|patrol|' + actor, actor).first();
+  return r.trips >= PATROL_TRIPS || r.late >= PATROL_LATE_TRIPS ? 'rides' : r.given ? 'report' : null;
+}
+
 // GET /api/bounty-me：護照「校正貢獻」那一節的資料來源。
 // 🔴 護照顯示兩個數字不是一個（規格 §8）：「校正 12 段（其中 9 段已採用）」。
 // 只顯示前者會讓使用者不知道自己的資料其實常常不能用、失去改善機會；只顯示後者則是把 unusable 的
@@ -9033,7 +9048,7 @@ async function bountyMe(request, env) {
       corrected: { segs: segSeen.size, adopted: segOk.size },
       dwellStops: dwellSeen.size,
       lines: [...byLine.values()].sort((a, b) => b.segs - a.segs),
-      firsts, trips, lateBonus, rides,
+      firsts, trips, lateBonus, rides, patrol: await patrolTitle(env.DELAY_DB, actor),
     }, 200, 'no-store');
   } catch (e) {
     return jsonRes({ error: 'not_ready' }, 503, 'no-store');
