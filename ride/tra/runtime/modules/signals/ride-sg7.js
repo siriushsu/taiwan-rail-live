@@ -202,10 +202,11 @@
   // ───────────────────────── 掛上與拆下 ─────────────────────────
   function leave() { S.job?.drop(); S.job = null; }
   function frame(sc) {
-    const t = window.ride?.trip; if (!t?.style || t.style.family !== "tra" || window.lean90?.scene !== sc || window.core90?.trip && window.core90.trip !== t) return;
+    // 換場景的第一格，ride 還是上一段的，要看 core90 的
+    const t = window.core90?.trip || window.ride?.trip; if (!t?.style || t.style.family !== "tra" || window.lean90?.scene !== sc) return;
     // 地圖的行車資料晚一步到時停車點會變，跟著重擺
     if (S.job?.t !== t || halts(t).some((v, i) => Math.abs(v - S.job.halts[i]) > 5)) { leave(); S.job = build(sc, t); }
-    const now = performance.now(), s = window.ride.state; if (now - S.job.checked > 200 || S.job.at !== window.core90.t && window.core90.playing === false) { S.job.checked = now; S.job.at = window.core90.t; decide(S.job, now); depart2(S.job); }
+    const now = performance.now(), s = window.ride?.trip === t ? window.ride.state : null; if (now - S.job.checked > 200 || S.job.at !== window.core90.t && window.core90.playing === false) { S.job.checked = now; S.job.at = window.core90.t; decide(S.job, now); depart2(S.job); }
     shine(S.job, s?.s ?? t.clock(window.core90.t).s);
   }
   function quit(e) { S.error = String(e?.stack || e); console.error("[號誌] 停用：" + S.error); leave(); }

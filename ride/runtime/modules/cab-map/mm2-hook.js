@@ -34,6 +34,9 @@
                 else if (sc.children.some((c) => c.isHemisphereLight)) {
                   G.cab = { sc, cam, r: this };
                   G.frame++;
+                  // 換場景後主程式馬上畫第一格，等模組自己下一格來找就晚了，會閃一格沒加工的車廂。
+                  window.RideGlass?.meet?.(sc);
+                  window.RideSalon?.meet?.(sc);
                   // 車尾只看後方軌道，不畫駕駛室。無人駕駛的後窗與末節客車端門沒有儀表，照畫。
                   if (window.tail90?.rear && window.tail90.kind === "cab") return;
                 }

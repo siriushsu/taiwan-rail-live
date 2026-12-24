@@ -1031,20 +1031,24 @@
   const known = new WeakSet();
   (function find() {
     requestAnimationFrame(find); if (!T || !window.RideEnv2) return;
-    const cab = window.mm2gl?.cab?.sc;
-    for (const sc of [cab, ...RideEnv2.scenes]) if (sc && !known.has(sc)) {
+    const cab = window.mm2gl?.cab?.sc; if (cab) meet(cab);
+    for (const sc of RideEnv2.scenes) if (sc && !known.has(sc)) {
       const m = film(sc);
-      if (sc === cab) { known.add(sc); wrap(sc, "onBeforeRender", (r, s, c) => { if (window.mm2gl?.cab?.sc === sc) frame(sc, r, c); }); }
-      else if (m) {
+      if (m) {
         known.add(sc); wrap(sc, "onBeforeRender", () => soak(m)); wrap(sc, "onAfterRender", r => { if (m === post) washed(r); });
       }
       else if (sc.fog) { known.add(sc); wrap(sc, "onBeforeRender", world); }
     }
   })();
+  // 駕駛室與車廂的玻璃。mm2-hook 在新車廂第一次要畫之前也會叫這裡，第一格就有
+  function meet(sc) {
+    if (!T || !window.RideEnv2 || known.has(sc)) return;
+    known.add(sc); wrap(sc, "onBeforeRender", (r, s, c) => { if (window.mm2gl?.cab?.sc === sc) frame(sc, r, c); });
+  }
   const ready = import(new URL("three.js", document.baseURI).href).then(m => {
     T = m; outside = new Outside(); room = new Room();
   }).catch(e => { S.on = false; S.error = String(e); });
   window.RideGlass = {
-    v: 5, state: S, ready, get front() { return front; }, get side() { return side; }, get cycle() { return cyc / Math.PI / 2; }
+    v: 5, state: S, ready, meet, get front() { return front; }, get side() { return side; }, get cycle() { return cyc / Math.PI / 2; }
   };
 })();

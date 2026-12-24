@@ -719,7 +719,8 @@
   }
   // 每節車照自己那段軌道的方向擺，再加一點行駛中的搖晃。
   function sway(r) {
-    const t = window.ride?.trip, s = window.ride?.state?.s; if (!t?.angle || !(Math.abs(s - r.s) > .04 || r.s !== r.s)) return; r.s = s;
+    // 換場景的第一格，ride 還是上一段的，要看 core90 的
+    const t = window.core90?.trip || window.ride?.trip, s = t && window.ride?.trip !== t ? t.clock?.(window.core90.t).s : window.ride?.state?.s; if (!t?.angle || !(Math.abs(s - r.s) > .04 || r.s !== r.s)) return; r.s = s;
     const a0 = t.angle(s), live = clamp((window.ride.state.v || 0) / 15), E = r.E ||= new T.Euler(0, 0, 0, "YXZ"), M = r.M ||= new T.Matrix4(); let x = 0, z = r.cut;
     r.cars.forEach((g, i) => {
       let a = t.angle(s + r.pitch * (i + 1)) - a0; a = Math.atan2(Math.sin(a), Math.cos(a)); if (!(Math.abs(a) < .9)) a = 0;
@@ -818,9 +819,13 @@
   (function find() {
     if (!S.on) return; requestAnimationFrame(find); const cab = window.mm2gl?.cab, sc = cab?.sc; if (!T || !sc) return;
     if (!spare && !rig && !S.error && tries < 600 && ++tries % 15 === 0) try { early(cab); } catch (e) { quit(e); }
-    if (known.has(sc)) return;
-    known.add(sc); frame.seen = ""; wrap(sc, "onBeforeRender", (r, s, c, target) => frame(s, target)); wrap(sc, "onAfterRender", dim, true);
+    meet(sc);
   })();
+  // mm2-hook 在新車廂第一次要畫之前也會叫這裡，第一格就是加工好的樣子
+  function meet(sc) {
+    if (!S.on || !T || known.has(sc)) return;
+    known.add(sc); frame.seen = ""; wrap(sc, "onBeforeRender", (r, s, c, target) => frame(s, target)); wrap(sc, "onAfterRender", dim, true);
+  }
   const ready = import(new URL("three.js", document.baseURI).href).then(m => { T = m; }).catch(e => { S.on = false; S.error = String(e); });
-  window.RideSalon = { v: 6, state: S, ready, get rig() { return rig; }, stop() { S.on = false; depth = 1; dim(); leave(); spare?.dispose(); spare = null; } };
+  window.RideSalon = { v: 6, state: S, ready, meet, get rig() { return rig; }, stop() { S.on = false; depth = 1; dim(); leave(); spare?.dispose(); spare = null; } };
 })();

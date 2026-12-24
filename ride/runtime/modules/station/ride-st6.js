@@ -779,8 +779,8 @@
   function tear(job) { for (const f of job.undo.reverse()) try { f(); } catch {} job.undo.length = 0; }
   function leave() { for (const j of jobs.values()) tear(j); jobs.clear(); }
   function frame(sc) {
-    // 換場景的第一格，ride.trip 還是上一段的；跟 core90 一致了才動手，不然會把上一站蓋到這一站上
-    const t = window.ride?.trip; if (!t?.style || window.lean90?.scene !== sc || window.core90?.trip && window.core90.trip !== t) return;
+    // 換場景的第一格，ride.trip 還是上一段的，要看 core90 的，不然會把上一站蓋到這一站上，或是閃一格沒有月台
+    const t = window.core90?.trip || window.ride?.trip; if (!t?.style || window.lean90?.scene !== sc) return;
     if (pool.length < NEED && ++frame.k % 9 === 0) cast(pool.length + 1);
     for (const [g, j] of jobs) if (g.parent !== j.sc) { tear(j); jobs.delete(g); } else if (j.sc === sc) { if (j.crowd && (paths(j) || --j.hold <= 0)) { const f = j.crowd; j.crowd = null; j.hold = 0; f(); } j.late?.(); }
     // 沒有月台要蓋的時候，順手收掉已經離開的場景，一格收一座；不收的話整個舊場景都會被留著

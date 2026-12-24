@@ -91,10 +91,10 @@
   // ───────────────────────── 掛上與拆下 ─────────────────────────
   function leave() { S.job?.root.removeFromParent(); S.job = null; }
   function frame(sc) {
-    // 換場景的第一格，ride.trip 還是上一段的；跟 core90 一致了才動手
-    const t = window.ride?.trip; if (!t?.style || window.lean90?.scene !== sc || window.core90?.trip && window.core90.trip !== t) return;
+    // 換場景的第一格，ride 還是上一段的，要看 core90 的
+    const t = window.core90?.trip || window.ride?.trip; if (!t?.style || window.lean90?.scene !== sc) return;
     if (S.job?.t !== t) { leave(); S.job = build(sc, t); }
-    shine(S.job, window.ride.state?.s ?? t.clock(window.core90.t).s);
+    shine(S.job, (window.ride?.trip === t ? window.ride.state?.s : null) ?? t.clock(window.core90.t).s);
   }
   function hook(sc) {
     known.add(sc); const run = () => { if (S.on && !S.error) try { frame(sc); } catch (e) { S.error = String(e?.stack || e); console.error("[道岔燈] 停用：" + S.error); leave(); } }, prev = sc.onBeforeRender, ds = Object.getOwnPropertyDescriptor(sc, "onBeforeRender");
