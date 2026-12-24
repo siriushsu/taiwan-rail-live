@@ -292,7 +292,14 @@ const widths = [360, 375, 414, 768];
 // 12/24：到月台坐坐 rideplatform1224。
 // 12/24：列車視角換場景不再閃一格 rideflash1224。
 // 12/24：車外視角擴到全部車款 rideoutsideall1224。
-const expectedHistoryCount = 816;
+// 12/24：沿線街景第一輪 ridestreet1224。
+// 12/24：高鐵當天加開補班 thsrextra1224。
+// 12/24：軌道淡化也畫轉乘環 ringfaded1224。
+// 12/24：列車視角斷在半空的橋接好 ridebridges1224。
+// 12/24：山海號、平原號進出臺北 rideloopplatform1224。
+// 12/24：車站標記整理 metroonsite1224。
+// 12/24：捷運與輕軌停在月台中間 metrostops1224。
+const expectedHistoryCount = 823;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

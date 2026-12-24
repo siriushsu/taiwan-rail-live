@@ -5,6 +5,7 @@ import { incidentList, incidentPost, incidentPurge, incidentScheduled } from './
 import { notifySchema, validNotifyDevice, setNotify, notifyScheduled } from './scripts/bounty_notify.mjs';
 import { tripAsk, tripExplain, tripAskStatus, tripAskScheduled, tripAskPurge, normDevice } from './scripts/trip_ask.mjs';
 import { WEATHER_CRON, weatherScheduled, weatherApi } from './scripts/weather_frames.mjs';
+import { fetchThsrNews, thsrParseExtras, thsrMergeExtras } from './scripts/thsr_extra.mjs';
 import traScheduleSupplements from './scripts/tra_schedule_supplements.json' with { type: 'json' };
 import { schedulePeriodOn } from './scripts/lib/schedule_period.mjs';
 import {createPlatformProxy} from './scripts/tra_platform_proxy.mjs';
@@ -13309,13 +13310,14 @@ async function ingestThsrSchedule(env) {
   for (let i = 0; i < THSR_SCHED_FETCH_DAYS; i++) wanted.push(addDays(today, i));
   const stationMap = await thsrStationMap(env);
 
-  let days = {}, metas = {};
+  let days = {}, metas = {}, extra = {};
   try {
     const row = await db.prepare('SELECT v FROM kv_blobs WHERE k=?').bind(THSR_SCHED_BLOB_KEY).first();
     if (row && row.v) {
       const parsed = JSON.parse(row.v);
       if (parsed && parsed.days && typeof parsed.days === 'object') days = { ...parsed.days };
       if (parsed && parsed._meta && typeof parsed._meta === 'object') metas = { ...parsed._meta };
+      if (parsed && parsed._extra && typeof parsed._extra === 'object') extra = { ...parsed._extra };
     }
   } catch (e) { console.warn('[cron thsr-sched] 讀既有 blob 失敗,視為空:', (e && e.message) || String(e)); }
 
@@ -13351,6 +13353,7 @@ async function ingestThsrSchedule(env) {
       }
       const dayKey = dateIso.replace(/-/g, '');
       days[dayKey] = doc;
+      if (extra[dayKey]) delete extra[dayKey].added;   // 剛從 TDX 重抓，裡面沒有我們補的車
       metas[dayKey] = { total: meta.total, converted: meta.converted, skipped: meta.skipped };
       results[dateIso] = { ok: true, total: meta.total, converted: meta.converted, skipped: meta.skipped.length };
     } catch (e) {
@@ -13364,6 +13367,8 @@ async function ingestThsrSchedule(env) {
     return { results, written: false };
   }
 
+  thsrMergeExtras(days, extra);   // 官網公告的當日加開併回重抓後的班表
+
   const keys = Object.keys(days).sort();   // YYYYMMDD 字串序=時間序,見 thsrKeyToMs 註解
   while (keys.length > THSR_SCHED_KEEP_DAYS) { const drop = keys.shift(); delete days[drop]; delete metas[drop]; }
 
@@ -13371,12 +13376,14 @@ async function ingestThsrSchedule(env) {
   // 一天的 dense 文件約 160KB,7 天約 1.1MB——還有餘裕,但班表會長(加開日更多車次),而超過上限
   // 的後果是 INSERT 整個失敗 ⇒ 那天起靜默停更,正是 2026-08-17 那次事故的形狀。寧可少留幾天:
   // 從最舊的日鍵開始丟到塞得下為止(最舊的＝過去的日子,對「今天要畫什麼車」毫無用處)。
-  let json = JSON.stringify({ fetchedAt: new Date().toISOString(), days, _meta: metas });
+  const todayDayKey = today.replace(/-/g, '');
+  for (const k of Object.keys(extra)) if (!days[k] && k < todayDayKey) delete extra[k];
+  let json = JSON.stringify({ fetchedAt: new Date().toISOString(), days, _meta: metas, _extra: extra });
   while (json.length > THSR_BLOB_MAX_BYTES && Object.keys(days).length > 1) {
     const drop = Object.keys(days).sort()[0];
     console.warn(`[cron thsr-sched] blob ${json.length} bytes 超過上限,丟棄最舊日鍵 ${drop}`);
     delete days[drop]; delete metas[drop];
-    json = JSON.stringify({ fetchedAt: new Date().toISOString(), days, _meta: metas });
+    json = JSON.stringify({ fetchedAt: new Date().toISOString(), days, _meta: metas, _extra: extra });
   }
   await db.prepare("INSERT OR REPLACE INTO kv_blobs(k,v,updated) VALUES(?,?,datetime('now'))").bind(THSR_SCHED_BLOB_KEY, json).run();
   console.log(`[cron thsr-sched] 完成: ${JSON.stringify(results)}, 保留日鍵 ${JSON.stringify(Object.keys(days))}, bytes=${json.length}`);
@@ -13464,6 +13471,41 @@ async function thsrSelfHeal(event, env) {
   const healed = !!(rt && rt.written && (rt.dayKeys || []).includes(todayKey));
   console.log(`[thsr 自癒] 補抓結束 written=${rt && rt.written} 今天補上了=${healed} dayKeys=${JSON.stringify((rt && rt.dayKeys) || [])}`);
   return { ok: true, present: false, healed, written: !!(rt && rt.written) };
+}
+
+// ── 高鐵當日加開補班(掛 WEATHER_CRON 那一發,每 30 分鐘)────────────────────────
+// 一次一個官網請求(公告列表 JSON,壓縮後約 70 KB),台北 05:07～23:37。抓不到或認不得就什麼都不寫。
+// 只改今天那一天;UPDATE 不動 updated 欄,thsrSelfHeal 靠它判斷「TDX 今天更新過沒」。
+async function thsrExtraCheck(event, env) {
+  const tw = new Date(((event && event.scheduledTime) || Date.now()) + 8 * 3600 * 1000);
+  if (tw.getUTCMinutes() % 30 !== 7) return { skipped: 'cadence' };
+  if (tw.getUTCHours() < THSR_HEAL_FROM_HOUR) return { skipped: 'off-hours' };
+  const todayIso = twToday();
+  const todayKey = todayIso.replace(/-/g, '');
+  const parsed = thsrParseExtras(await fetchThsrNews(env), todayIso, await thsrStationMap(env), THSR_COLOR);
+  for (const w of parsed.warnings) console.warn('[thsr 加開] 不補:', w);
+  if (!Object.keys(parsed.news).length) return { ok: true, found: 0 };
+  const db = env.DELAY_DB;
+  const row = await db.prepare('SELECT v FROM kv_blobs WHERE k=?').bind(THSR_SCHED_BLOB_KEY).first();
+  if (!row || !row.v) return { ok: false, reason: 'no_blob' };
+  const blob = JSON.parse(row.v);
+  const extra = blob._extra || {};
+  const day = extra[todayKey] || {};
+  extra[todayKey] = { ...day, news: { ...day.news, ...parsed.news } };
+  blob._extra = extra;
+  thsrMergeExtras(blob.days, { [todayKey]: extra[todayKey] });
+  const json = JSON.stringify(blob);
+  const added = extra[todayKey].added || [];
+  if (json === row.v) return { ok: true, added, written: false };
+  if (json.length > THSR_BLOB_MAX_BYTES) { console.warn(`[thsr 加開] blob ${json.length} bytes 超過上限,不寫`); return { ok: false, reason: 'too_big' }; }
+  // fetchedAt 對不上＝讀寫之間每日 ingest 寫過新的一版,這次放掉,下一輪再併。
+  await db.prepare("UPDATE kv_blobs SET v=? WHERE k=? AND json_extract(v, '$.fetchedAt')=?").bind(json, THSR_SCHED_BLOB_KEY, blob.fetchedAt).run();
+  console.log(`[thsr 加開] ${todayIso} 併入 ${JSON.stringify(added)}`);
+  if (blob.days[todayKey]) {
+    try { await thsrArchiveDays(db, { [todayKey]: blob.days[todayKey] }); }
+    catch (e) { console.warn('[thsr 加開] 精簡班表存檔失敗:', (e && e.message) || String(e)); }
+  }
+  return { ok: true, added, written: true };
 }
 
 // ══ 台鐵「今日官方車次名冊」(停駛偵測)══════════════════════════════════════════════
@@ -13998,6 +14040,9 @@ export default {
       // 同一發順便存台鐵營運通阻公告歷史；不另開 cron（ship-web 不會登記新 cron，見 check_deploy_config）。
       try { console.log('[cron tra-alert-log]', JSON.stringify(await archiveTraAlert(env, (event && event.scheduledTime) || Date.now()))); }
       catch (e) { console.error('[cron tra-alert-log] 失敗:', (e && e.stack) || String(e)); }
+      // 高鐵當日加開(自己看時刻,大多數 tick 直接回)。
+      try { await thsrExtraCheck(event, env); }
+      catch (e) { console.error('[thsr 加開] 失敗:', (e && e.message) || String(e)); }
       // 凌晨補判（見 bountyCatchUpDue）：排在天氣之後，天氣那幾句不在計數器裡，BOUNTY_SUBREQ_BUDGET 已經替它們留了餘裕。
       if (bountyCatchUpDue((event && event.scheduledTime) || Date.now())) await bountyJudgeAndFlag(bountyCounted(env));
       try {
@@ -14359,6 +14404,6 @@ export const _thsr = {
   thsrConvertFreeSeat, thsrFreeSeatUrl, thsrFreeSeat,
   thsrConvertSeatList, isThsrSeatCode, thsrSeatUrl, thsrSeat,
   // 自我檢查:測試要自備 env(DELAY_DB/ASSETS/TDX 覆寫)與 event.scheduledTime(節奏閘門看它,不看真時鐘)。
-  thsrSelfHeal, THSR_SCHED_FETCH_DAYS, THSR_SCHED_KEEP_DAYS, THSR_HEAL_EVERY_MIN, THSR_HEAL_FROM_HOUR,
+  thsrSelfHeal, thsrExtraCheck, THSR_SCHED_FETCH_DAYS, THSR_SCHED_KEEP_DAYS, THSR_HEAL_EVERY_MIN, THSR_HEAL_FROM_HOUR,
   THSR_REFRESH_SLOTS, THSR_FETCH_TIMEOUT_MS,
 };

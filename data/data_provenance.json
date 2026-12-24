@@ -395,7 +395,7 @@
    "effectiveDateField": null,
    "geometrySource": "TDX+OSM",
    "coordinateBasis": "WGS84(OSM 段);TDX 段未載明(payload 無 CRS 欄位)——兩者實測同框,build_tdx.mjs 對 K03 的座標修正即以 OSM 座標落在 TDX 軌道幾何上離軌 0m 為據",
-   "checksum": "4f664f596e3122e630702ec231d373ec"
+   "checksum": "7ad1fa1996715e891bd1f5f01dad1bf5"
   },
   "data/track_style_layers.json": {
    "sourceDescription": "軌道/站點的 MapLibre style 片段(三層、四種 runtime 狀態、三主題、跟隨兩層),顏色由 index.html 的 MAP_PAL 與 railMix 常數推導;scripts/verify_track_geojson.mjs G8/G10 對 index.html 逐值驗算",
@@ -449,7 +449,7 @@
    "effectiveDateField": null,
    "geometrySource": "TDX",
    "coordinateBasis": "未載明(TDX 回傳 PositionLat/PositionLon,payload 無 CRS 欄位)",
-   "checksum": "f38a0f61c1eb6b57a00853dfd3e41e78"
+   "checksum": "c833aec8ae5abf2f08270ed7c523f7db"
   },
   "data/tymc_times.json": {
    "sourceDescription": "桃園機場捷運各站時刻表:交通部TDX運輸資料流通服務(2026-10-15 抓取);普通車與直達車皆依實際時刻",

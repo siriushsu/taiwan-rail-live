@@ -5,7 +5,7 @@
   function asset(key) {
     if (!/^[a-zA-Z0-9_/-]+[.](webp|json|bin|m4a|mp3)$/.test(key)) throw Error('素材路徑錯誤 ' + key);
     // 地形、道路與高架橋的圖磚三個系統共用一份，由 scripts/ride-roads 重建。
-    if (key.startsWith('tile/')) return 'https://tiles.railisland.tw/street/1/roads-0449ab405ce4d7a4/' + key;
+    if (key.startsWith('tile/')) return 'https://tiles.railisland.tw/street/1/roads-9587e1c4317b4a3b/' + key;
     return 'https://tiles.railisland.tw/' + (reuse.has(key) ? 'street/1/707a40122561-ba7b688f/' : 'street/1/tra-e3326c8534094550/') + key;
   }
   function file(path) {

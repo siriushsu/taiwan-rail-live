@@ -464,6 +464,9 @@ function assemble({ id, name, color, ids, stations, parts, maps, freq, loop, est
     // 機捷同時有直達車/普通車;此處以全線 22 站的普通車停站型態繪製,班距取 TDX(每日 15 分)。
     assemble({ id: 'A', name: '機場捷運', color: '#8246AF', ids: sol.get('A'), parts: shapes.get('A'), stations, maps, freq: freqOf('TYMC_Frequency.json', 'A', 'A-1') }),
   ];
+  // 老街溪站的里程算出來比軌道盡頭還遠 31 m，標記會浮在線外；收回月台位置（經緯度照官方值不動）。
+  const end = lines[0].stations.at(-1);
+  if (end.name === '老街溪站' && end.d > 51.82) end.d = 51.82;
   writeFileSync(path.join(ROOT, 'data/tymc.json'), JSON.stringify({
     system: 'TYMC',
     source_notes: '交通部 TDX 運輸資料流通服務(桃園機場捷運:路線幾何/站序/班距/站間行駛時間,2026-07 抓取);以普通車全站停靠型態繪製',

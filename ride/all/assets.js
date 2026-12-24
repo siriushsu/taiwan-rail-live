@@ -13,7 +13,7 @@
   function asset(key) {
     if (!/^[a-zA-Z0-9_/-]+[.](webp|json|bin|m4a|mp3)$/.test(key)) throw Error('素材路徑錯誤 ' + key);
     // 地形、道路與高架橋的圖磚三個系統共用一份，由 scripts/ride-roads 重建。
-    if (key.startsWith('tile/')) return root + 'street/1/roads-0449ab405ce4d7a4/' + key;
+    if (key.startsWith('tile/')) return root + 'street/1/roads-9587e1c4317b4a3b/' + key;
     if (key.startsWith('front/')) {
       const target = facades[families[line]]?.[key.slice(6,-4)];
       if (!target) throw Error('外牆未列入 ' + line + ' ' + key);

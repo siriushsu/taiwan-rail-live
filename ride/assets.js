@@ -2,7 +2,7 @@
 (() => {
   const root = 'https://tiles.railisland.tw/street/1/707a40122561-ba7b688f/';
   // 地形、道路與高架橋的圖磚三個系統共用一份，由 scripts/ride-roads 重建。
-  const land = 'https://tiles.railisland.tw/street/1/roads-0449ab405ce4d7a4/';
+  const land = 'https://tiles.railisland.tw/street/1/roads-9587e1c4317b4a3b/';
   const asset = key => new URL(key, key.startsWith('tile/') ? land : root).href;
   const storyFronts = { E236_N2167:'82fce41e0b/', E236_N2166:'8cef9f19f9/' };
   function file(path) {

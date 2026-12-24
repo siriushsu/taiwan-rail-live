@@ -184,6 +184,9 @@ try {
   const thsrDay = spawnSync('node', [path.join(wt, 'scripts', 'verify_thsr_schedule_day.mjs')], { cwd: wt, encoding: 'utf8' });
   process.stdout.write(thsrDay.stdout || ''); process.stderr.write(thsrDay.stderr || '');
   if (thsrDay.status !== 0) fail('高鐵指定日期守門未過（單獨重跑：node scripts/verify_thsr_schedule_day.mjs）');
+  const thsrExtra = spawnSync('node', [path.join(wt, 'scripts', 'verify_thsr_extra.mjs')], { cwd: wt, encoding: 'utf8' });
+  process.stdout.write(thsrExtra.stdout || ''); process.stderr.write(thsrExtra.stderr || '');
+  if (thsrExtra.status !== 0) fail('高鐵當日加開補班守門未過（單獨重跑：npm run check-thsr-extra）');
 
   // 🔴 位置不可移到 strip 之後:check_i18n 的 evaluateConstBlock 拿【註解】當區塊結束標記
   //    （'// 有精選特色'、'// 播放/速度/時間'），strip 把註解刪光之後它會報「找不到內容區塊」
@@ -399,6 +402,9 @@ try {
   const nangangStop = spawnSync('node', [path.join(wt, 'scripts', 'verify_nangang_stop_position.mjs')], { cwd:wt, encoding:'utf8' });
   process.stdout.write(nangangStop.stdout || ''); process.stderr.write(nangangStop.stderr || '');
   if (nangangStop.status !== 0) fail('文湖線南港展覽館停車位置未通過——兩方向必須停在月台內的 OSM 正式停車點（單獨重跑：npm run check-nangang-stop-position）');
+  const metroStops = spawnSync('node', [path.join(wt, 'scripts', 'verify_metro_stop_positions.mjs')], { cwd:wt, encoding:'utf8' });
+  process.stdout.write(metroStops.stdout || ''); process.stderr.write(metroStops.stderr || '');
+  if (metroStops.status !== 0) fail('捷運停車點未通過——有車站停在道岔上或離月台中點超過 1 m（單獨重跑：npm run check-metro-stop-positions）');
   const sun = spawnSync('node', [path.join(wt, 'scripts', 'verify_sun.mjs')], { cwd:wt, encoding:'utf8' });
   process.stdout.write(sun.stdout || ''); process.stderr.write(sun.stderr || '');
   if (sun.status !== 0) fail('日夜光影的太陽位置與時間連續性驗證未過');

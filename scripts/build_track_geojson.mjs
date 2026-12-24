@@ -49,6 +49,37 @@ const lineKey = (sys, id) => `${sys}\u0000${id}`;
 const displayKey = key => key.replace('\u0000', '/');
 const round6 = value => Number(Number(value).toFixed(6));
 
+// 站點落在自己的軌道上，跟網頁近景的標記同一點，放大時才不會跳位。來源檔的官方座標有些是另一條線的月台、站房或站體中心。
+// 捷運同網頁 ensureCum（沿線里程 d 在線形上的位置，差 300 公尺以上不動）；國鐵同網頁 schedStationPoint（同系統線形上最近的一點；差 80 公尺以上＝線形沒畫到站，用 SCHED_STOP_AT 的停車點）。
+const METRO = new Set(['mrt', 'krtc', 'tymc', 'tmrt', 'ntdlrt', 'ntalrt', 'sanying']);
+function haversineKm(a, b) {
+  const rad = Math.PI / 180, dLat = (b[0] - a[0]) * rad, dLon = (b[1] - a[1]) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+const SCHED_STOP_AT = { 'tra_sched|車埕': [23.832567, 120.866118] };
+function nearestOnRail(at, shapes, stop = at) {
+  const cos = Math.cos(at[0] * Math.PI / 180) * 111195;
+  let best = 80, on = stop;
+  for (const shape of shapes) for (let i = 1; i < shape.length; i++) {
+    const a = shape[i - 1], b = shape[i], ax = (a[1] - at[1]) * cos, ay = (a[0] - at[0]) * 111195, dx = (b[1] - a[1]) * cos, dy = (b[0] - a[0]) * 111195;
+    const q = dx * dx + dy * dy, t = q ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / q)) : 0, d = Math.hypot(ax + dx * t, ay + dy * t);
+    if (d < best) { best = d; on = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }
+  }
+  return on;
+}
+function stationPoint(sys, shape, cum, station, records) {
+  const at = [station.lat, station.lon], d = Number(station.d);
+  if (!METRO.has(sys)) return nearestOnRail(at, records.filter(record => record.sys === sys).map(record => record.line.shape), SCHED_STOP_AT[sys + '|' + station.name]);
+  if (!Number.isFinite(d)) return at;
+  let hi = cum.findIndex(value => value > d);
+  if (hi < 0) hi = cum.length - 1;
+  if (hi === 0) hi = 1;
+  const length = cum[hi] - cum[hi - 1], f = length > 0 ? Math.max(0, Math.min(1, (d - cum[hi - 1]) / length)) : 0;
+  const on = [0, 1].map(k => shape[hi - 1][k] + (shape[hi][k] - shape[hi - 1][k]) * f);
+  return haversineKm(at, on) < .3 ? on : at;
+}
+
 function railMix(color, keep = RAIL_DIM, base = RAIL_CASE.dark) {
   if (!/^#[0-9a-fA-F]{6}$/.test(color) || !/^#[0-9a-fA-F]{6}$/.test(base)) return color;
   const ch = (value, index) => parseInt(value.slice(index, index + 2), 16);
@@ -311,21 +342,28 @@ function build() {
     };
   });
 
-  const stationFeatures = records.flatMap(record => record.line.stations.map(station => ({
-    type: 'Feature',
-    properties: {
-      sys: record.sys,
-      lineId: record.line.id,
-      lineKey: `${record.sys}|${record.line.id}`,
-      name: station.name,
-      color: record.line.color,
-      ...runtimeColors(record.line.color),
-    },
-    geometry: {
-      type: 'Point',
-      coordinates: [round6(station.lon), round6(station.lat)],
-    },
-  })));
+  const stationFeatures = records.flatMap(record => {
+    const { shape, stations } = record.line, cum = [0];
+    for (let i = 1; i < shape.length; i++) cum.push(cum[i - 1] + haversineKm(shape[i - 1], shape[i]));
+    return stations.map(station => {
+      const [lat, lon] = stationPoint(record.sys, shape, cum, station, records);
+      return {
+        type: 'Feature',
+        properties: {
+          sys: record.sys,
+          lineId: record.line.id,
+          lineKey: `${record.sys}|${record.line.id}`,
+          name: station.name,
+          color: record.line.color,
+          ...runtimeColors(record.line.color),
+        },
+        geometry: {
+          type: 'Point',
+          coordinates: [round6(lon), round6(lat)],
+        },
+      };
+    });
+  });
 
   fs.writeFileSync(path.join(DATA_DIR, 'track_lines.geojson'), `${JSON.stringify({
     type: 'FeatureCollection',

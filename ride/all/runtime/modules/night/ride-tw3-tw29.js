@@ -31,7 +31,8 @@
   };
   const U = {
     tw3a: { value: [0, 0, 0, 0] },
-    // x 車頭燈、y 窗燈、z 路燈、w 車站補光
+    tw3s: { value: 0 },
+    // x 車頭燈、y 窗燈、z 沒用到（路燈由街道模組照）、w 車站補光
     tw3hp: { value: [0, 0, 0] },
     // 車頭燈位置（相機座標）
     tw3hd: { value: [0, 0, -1] }
@@ -127,8 +128,9 @@
     const pano = F.view !== "salon";
     U.tw3a.value[0] = (pano ? 1 : 0) * N * k * (LOW ? 1.6 : 2) * (1 - 0.35 * sm(0.3, 1, fog));
     U.tw3a.value[1] = N * k * mix(0.55, 1, late);
-    U.tw3a.value[2] = LOW ? 0 : N * k * URBAN;
     U.tw3a.value[3] = N * k;
+    const hour = (Number.isFinite(P.tod) ? P.tod : 43200) / 3600;
+    U.tw3s.value = hour < 6 ? 0.15 : hour < 10 ? 0.15 + 0.18 * (hour - 6) : hour < 21 ? 0.9 : hour < 23 ? 0.9 - 0.36 * (hour - 21) : 0.18;
     SKY.tw3s.value[0] = N * clear * mix(0.6, 1, late);
     SKY.tw3s.value[1] = N * clear * late;
     SKY.tw3s.value[2] = N * mix(0.5, 1, URBAN) * (1 - 0.3 * sm(0.3, 1, rain)) * (1 - clear);
@@ -247,9 +249,18 @@
    outgoingLight+=diffuseColor.rgb*vec3(1.,.93,.8)*tw3f*(.25+.75*max(dot(normal,-tw3L),0.));
   }`;
   const FACADE = `
-  tw3E+=glassRatio*paneLight*vec3(.94,.58,.24)*tw3a.y*.45;`;
+  tw3E+=glassRatio*paneLight*vec3(.94,.4,.08)*tw3a.y*.2;`;
+  // 店面：招牌燈箱與店裡的燈；tw3s 是還開著的店比例，深夜只剩少數
+  const SHOP = `
+  if(slot44>=12.&&tw3s>.01){
+   float tw3o=step(fract(slot44*.618034+.21),tw3s),tw3y=uv54.y;
+   vec3 tw3p=pow(max(sampledDiffuseColor.rgb,0.),vec3(.4545));
+   tw3E+=tw3o*tw3a.w*(tw3p*step(.7,tw3y)*.78+(tw3p*vec3(.62,.5,.34)+vec3(.13,.095,.05))*step(.1,tw3y)*step(tw3y,.69));
+  }`;
+  // 沒有貼圖的牆當成遠方大樓畫亮窗；近處的房子都有貼圖，素面的只剩牆腳、燈桿與護欄，不畫
   const WALL = `
-  if(tw3a.y>0.){
+  float tw3v=smoothstep(230.,310.,length(vViewPosition));
+  if(tw3a.y>0.&&tw3v>0.){
    vec3 tw3n=normalize((vec4(normal,0.)*viewMatrix).xyz);
    if(abs(tw3n.y)<.35){
     vec2 tw3t=normalize(vec2(-tw3n.z,tw3n.x));
@@ -257,16 +268,11 @@
     vec2 tw3g=vec2(dot(vWall90.xz,tw3t)/3.1,vWall90.y/3.2);
     vec2 tw3id=floor(tw3g),tw3q=fract(tw3g);
     float tw3h=fract(sin(dot(tw3id+tw3face*vec2(7.1,3.3),vec2(41.3,17.9)))*4375.85);
-    float tw3w=step(.2,tw3q.x)*step(tw3q.x,.8)*step(.28,tw3q.y)*step(tw3q.y,.78)*step(.52,tw3h);
+    float tw3w=step(.2,tw3q.x)*step(tw3q.x,.8)*step(.28,tw3q.y)*step(tw3q.y,.78)*step(.52,tw3h)*tw3v;
     vec3 tw3k=mix(vec3(1.,.66,.3),vec3(.72,.82,1.),step(.9,tw3h));
     outgoingLight=mix(outgoingLight,outgoingLight*.35,tw3w*tw3a.y*.6);
     tw3E+=tw3w*tw3k*tw3a.y*(.22+.18*fract(tw3h*13.));
    }
-  }`;
-  const STREET = `
-  if(tw3a.z>0.){
-   vec2 tw3c=fract(riP.xz/27.+.5)-.5;float tw3p=exp(-dot(tw3c,tw3c)*95.);
-   outgoingLight+=vec3(1.,.62,.3)*tw3a.z*(tw3p*.16+.012);
   }`;
   const STATION = `
   outgoingLight+=diffuseColor.rgb*vec3(1.,.88,.7)*tw3a.w*.55;`;
@@ -290,14 +296,12 @@
       let add = HEAD;
       if (fs.includes("paneLight") && fs.includes("glassRatio")) {
         add += FACADE;
+        if (fs.includes("float slot44") && fs.includes("vec2 uv54")) add += SHOP, sh.uniforms.tw3s = U.tw3s, fs = "uniform float tw3s;\n" + fs;
         kind = "facade";
         if (sh.uniforms.riNight) riHook(sh.uniforms.riNight);
       } else if (fs.includes("varying vec3 vWall90")) {
         add += WALL;
         kind = "wall";
-      } else if (fs.includes("varying vec3 riP") && !LOW) {
-        add += STREET;
-        kind = "street";
       }
       if (tag === "stn") add += STATION;
       sh.uniforms.tw3a = U.tw3a;

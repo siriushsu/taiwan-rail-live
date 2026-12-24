@@ -55,11 +55,12 @@
     m.needsUpdate = true;
     S.mats++;
   }
+  const cover = root => root.traverse(o => {
+    if (o.isMesh && o.material) for (const m of [].concat(o.material)) if (!seen.has(m)) paint(m);
+  });
   function world(sc, cam) {
     // 夜景模組剛掃過新材質的那一格一起改，才只編譯一次。
-    if (sc.__tw3?.scan === 0 && sc.__tw3.n >= 0) sc.traverse(o => {
-      if (o.isMesh && o.material) for (const m of [].concat(o.material)) if (!seen.has(m)) paint(m);
-    });
+    if (sc.__tw3?.scan === 0 && sc.__tw3.n >= 0) cover(sc);
     const F = window.RideEnv2?.look?.F, sun = sc.__tw1?.sun;
     U.slK.value = 0; U.slGlow.value.fill(0); U.slHalo.value.fill(0);
     if (!S.on || !F || !sun) return;
@@ -234,5 +235,5 @@
       Object.defineProperty(this, "onBeforeRender", { configurable: true, get: () => mine, set: ds.set });
     }
   });
-  window.RideSunlight = { state: S, uniforms: U, post: P, get gear() { return gear; } };
+  window.RideSunlight = { early: o => { if (!S.error) cover(o); }, state: S, uniforms: U, post: P, get gear() { return gear; } };
 })();
