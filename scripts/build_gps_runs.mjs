@@ -35,6 +35,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { compareGpsTime } from './lib/tra_gps_time.mjs';
 import { makeSandbox } from './build_run_profiles.mjs';
+import { KEPT_FROM, KEPT_SQL, keptRows } from './bounty_erase_core.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE = join(ROOT, '.cache', 'gps_runs');
@@ -91,6 +92,14 @@ function fetchRows() {
     process.stderr.write(`\r抓到 ${rows.length} 列`);
     if (r.length < 400) break;
     last = r[r.length - 1].id;
+  }
+  // 本人刪掉的趟留下的不記名部分（沒有乘客也沒有日期）
+  const seen = new Set();   // 來信刪除的工具中斷重跑會把同一趟留兩份，內容一字不差的只算一次
+  for (let from = KEPT_FROM;;) {
+    const r = d1(KEPT_SQL.replace('?1', `'${from}'`));
+    rows.push(...keptRows(r.filter(x => !seen.has(x.v) && seen.add(x.v))));
+    if (r.length < 100) break;
+    from = r[r.length - 1].k;
   }
   process.stderr.write('\n');
   mkdirSync(CACHE, { recursive: true });
@@ -205,7 +214,8 @@ function main() {
 
   const trips = new Map();
   for (const r of rows) {
-    const k = `${r.rider}|${r.day}|${r.train}`;
+    if (evaluate && !r.day) continue;   // 不記名的沒有日期，分不出在截止日前或後
+    const k = `${r.rider}|${r.day}|${r.train}|${r.trip || ''}`;
     (trips.get(k) || trips.set(k, []).get(k)).push(r);
   }
   const groups = new Map();
@@ -220,7 +230,7 @@ function main() {
       const key = ctx.gpsRunKey(run.a, run.b, perf);
       if (evaluate && day > evaluate) { tests.push({ ...run, key }); continue; }
       (groups.get(key) || groups.set(key, { perf, runs: [] }).get(key)).runs.push({ ...run, rider });
-      nRuns++; days.add(day);
+      nRuns++; if (day) days.add(day);
     }
   }
 
@@ -305,7 +315,7 @@ function main() {
       + '以 scripts/build_gps_runs.mjs 煉成。鍵＝起站|到站|加速/減速/極速（index.html gpsRunKey）；'
       + 'f＝段內時間比例 grid（千分比）時的距離比例（千分比），同一鍵多段行駛的中位數。'
       + 'deltaSec＝實測歷時減表定歷時的中位數，僅作月台占用預測。'
-      + `每條至少 ${GATE.minRuns} 段、${GATE.minRiders} 位不同乘客；不含乘客身分、乘車日與時刻。`
+      + `每條至少 ${GATE.minRuns} 段、${GATE.minRiders} 位不同乘客（本人刪掉後不記名留下的合計算一位）；不含乘客身分、乘車日與時刻。`
       + '前端只在該跑段沒有官方通過站觀測時採用，走 buildObsProfile（限速閘門照樣守），建不出來退梯形。')},\n`
     + ` "built_from": ${JSON.stringify({ days: sortedDays.length ? [sortedDays[0], sortedDays[sortedDays.length - 1]] : [], runs: keptRuns })},\n`
     + ` "grid": ${JSON.stringify(KNOTS)},\n`

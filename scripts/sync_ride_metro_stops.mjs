@@ -1,5 +1,8 @@
 #!/usr/bin/env node
-// 列車視角的捷運／輕軌停車點，對到地圖同一方向的停車點（lib/metro_stop_positions.mjs 那 29 站，加上三鶯線鶯桃福德）。
+// 列車視角的捷運／輕軌停車點，對到地圖同一方向的停車點。第一批＝lib/metro_stop_positions.mjs 原本 29 站加三鶯線鶯桃福德；
+// 第二批（12-25）＝官方站間距離不支持 OSM 月台、地圖留在官方座標的 13 個北捷站，加上機捷老街溪、淡水。
+// 第三批（12-25）＝地圖也停在官方座標、改到月台中點的各系統車站，加上台北車站板南線與南港展覽館文湖線。
+// 第四批（12-25）＝環狀線中和（沒有月台圖資，用空照圖量站體）、新埔民生。
 // 車窗的站體、月台、看板都跟著站點里程畫，所以搬的是站點里程；到站時間由地圖餵入，這裡不動任何秒數。
 //   一、catalog.js：站點里程。
 //   二、線形不夠長的端點站，照地圖同一股往外接；環線把線尾接到起點前面。起點往外用負里程，其他里程都不變。
@@ -20,13 +23,13 @@ import {tm2} from './lib/ride-map-yards.mjs';
 import {loadLines} from './report_metro_stop_platforms.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const MARK = '\n//ride-metro-stops\n';
+const MARKS = ['//ride-metro-stops', '//ride-metro-stops-2', '//ride-metro-stops-3', '//ride-metro-stops-4']; // 場景包搬過哪幾批，寫在檔尾
 const NEAR = .5;      // 差在這以內就算已經同一處
 const KNOT = 7.5;     // 接出去的線形幾公尺一點，跟原本的疏密相同
 const EASE = 40;      // 接點原本差的那幾公分，在這段裡漸漸收掉
 const LOOP = 200;     // 環線起點往前接多長
 // 搬之前的里程。場景包裡的資料以起站為原點，換回舊包重跑時要靠這份算位移。
-const WAS = {
+const BATCHES = [{
   'mrt-R-a': {'廣慈/奉天宮': 70.8}, 'mrt-R-b': {'廣慈/奉天宮': 29638.8},
   'mrt-O_LUZHOU-a': {'蘆洲': 18337.8}, 'mrt-O_LUZHOU-b': {'蘆洲': 0}, 'mrt-Y-a': {'十四張': 1601.77},
   'tymc-A-a': {'三重站': 4228, '領航站': 42875.7}, 'tymc-A-b': {'山鼻站': 22237.8, '三重站': 47535},
@@ -36,9 +39,57 @@ const WAS = {
   'ntdlrt-VB-a': {'紅樹林': 0, '淡水漁人碼頭': 8288.27}, 'ntdlrt-VB-b': {'紅樹林': 8305.02},
   'ntalrt-K-a': {'耕莘安康院區': 1775, '安康': 3806.77}, 'ntalrt-K-b': {'十四張': 0, '安康': 3153.07, '耕莘安康院區': 5190.09},
   'sanying-LB-a': {'橫溪': 3785.23, '鶯歌車站': 9895.52, '鶯桃福德': 13765.67}, 'sanying-LB-b': {'鶯桃福德': 0, '橫溪': 9984.87},
-};
-// 不在停車點清單、但列車視角跟地圖不同處的：這一站的地圖停在線端往內半列車，列車視角原本停在線端
-const FOLLOW = new Set(['sanying:LB|鶯桃福德']);
+}, {
+  'mrt-BR-a': {'大直': 14689.74}, 'mrt-BR-b': {'大直': 10563.33},
+  'mrt-R-a': {'中山': 9419.8, '淡水': 29645.8}, 'mrt-R-b': {'淡水': 27.7, '中山': 20256.7},
+  'mrt-O_XINZHUANG-a': {'忠孝新生': 8036.3, '菜寮': 14630.8, '三重': 15494.3, '新莊': 19681.4, '輔大': 21410.6},
+  'mrt-O_XINZHUANG-b': {'輔大': 2698.2, '新莊': 4429.9, '三重': 8622.4, '菜寮': 9491.2, '忠孝新生': 16016},
+  'mrt-O_LUZHOU-a': {'忠孝新生': 8036.3, '三重國小': 14189.5, '三和國中': 15550.1, '三民高中': 17253},
+  'mrt-O_LUZHOU-b': {'三民高中': 1000.7, '三和國中': 2700.1, '三重國小': 4060.8, '忠孝新生': 10146.6},
+  'mrt-BL-a': {'亞東醫院': 6084.5, '板橋': 8251, '江子翠': 10242.7}, 'mrt-BL-b': {'江子翠': 16585.67, '板橋': 18578.47, '亞東醫院': 20750.87},
+  'tymc-A-a': {'老街溪站': 51787.16}, 'tymc-A-b': {'老街溪站': 0},
+}, {
+  'mrt-BR-a': {'南港展覽館': 25214.74},
+  'mrt-BR-b': {'南港展覽館': 47.63},
+  'mrt-R-a': {'紅樹林': 27542.6},
+  'mrt-R-b': {'紅樹林': 2126.3},
+  'mrt-G-a': {'公館': 6607.4},
+  'mrt-G-b': {'公館': 12244.2},
+  'mrt-G_XBT-a': {'小碧潭': 1884.1},
+  'mrt-G_XBT-b': {'小碧潭': 0},
+  'mrt-O_XINZHUANG-a': {'景安': 674.7, '永安市場': 1863.9},
+  'mrt-O_XINZHUANG-b': {'永安市場': 22200.7, '景安': 23391.2},
+  'mrt-O_LUZHOU-a': {'景安': 674.7, '永安市場': 1863.9},
+  'mrt-O_LUZHOU-b': {'永安市場': 16331.3, '景安': 17521.8},
+  'mrt-BL-a': {'台北車站': 16029.9},
+  'mrt-BL-b': {'台北車站': 10817.87},
+  'mrt-Y-a': {'橋和': 6685.27, '中原': 7419.07, '頭前庄': 12785.87},
+  'mrt-Y-b': {'頭前庄': 2371.9, '中原': 7745.4, '橋和': 8478.8, '十四張': 13531},
+  'tymc-A-a': {'新北產業園區站': 7617.8, '新莊副都心站': 9025.7, '林口站': 21249.7, '機場旅館站': 37085.6, '桃園體育園區站': 46273.4},
+  'tymc-A-b': {'桃園體育園區站': 5519.5, '領航站': 8861.6, '機場旅館站': 14705.8, '林口站': 30536.5, '新莊副都心站': 42765.1, '新北產業園區站': 44171.1},
+  'krtc-KR-a': {'橋頭糖廠': 25101.4, '岡山車站': 29775},
+  'krtc-KR-b': {'岡山車站': 0, '橋頭糖廠': 4673.9},
+  'krtc-KO-a': {'鳳山國中': 10772.3},
+  'krtc-KO-b': {'鳳山國中': 2366.7},
+  'krtc-C-a': {'真愛碼頭': 6425.1, '美術館': 12623.5, '聖功醫院': 18601.25},
+  'krtc-C-b': {'聖功醫院': 3351.53, '美術館': 9337.91, '真愛碼頭': 15551.49},
+  'ntdlrt-V-a': {'淡江大學': 2664.44},
+  'ntdlrt-V-b': {'淡江大學': 4497.57},
+  'ntdlrt-VB-a': {'淡江大學': 2664.44},
+  'ntdlrt-VB-b': {'淡江大學': 5641.65},
+  'ntalrt-K-a': {'新和國小': 6065.62},
+  'ntalrt-K-b': {'新和國小': 990.08},
+  'sanying-LB-a': {'陶瓷老街': 10607.7, '永吉公園': 12822.67, '鶯桃福德': 13746.3},
+  'sanying-LB-b': {'鶯桃福德': 19.14, '永吉公園': 938.93, '陶瓷老街': 3159.09},
+}, {
+  'mrt-Y-a': {'中和': 5968.67, '新埔民生': 11133.47},
+  'mrt-Y-b': {'新埔民生': 4026.8, '中和': 9195.9},
+}];
+// 不在停車點清單、但列車視角跟地圖不同處的。鶯桃福德、老街溪：地圖停在線端往內半列車，列車視角原本停在線端。
+// 南港展覽館文湖線：地圖停在 OSM 的停車節點，兩方向月台只差 3 m。
+// 其餘 14 站：列車視角停在 OSM 月台，但官方站間距離與出入口都對不上那個位置，地圖與站點標記留在官方座標。
+const FOLLOW = new Set(['sanying:LB|鶯桃福德', 'tymc:A|老街溪站', 'mrt:BR|大直', 'mrt:R|中山', 'mrt:O_XINZHUANG|忠孝新生', 'mrt:O_XINZHUANG|菜寮', 'mrt:O_XINZHUANG|三重', 'mrt:O_XINZHUANG|新莊', 'mrt:O_XINZHUANG|輔大',
+  'mrt:O_LUZHOU|忠孝新生', 'mrt:O_LUZHOU|三重國小', 'mrt:O_LUZHOU|三和國中', 'mrt:O_LUZHOU|三民高中', 'mrt:BL|亞東醫院', 'mrt:BL|板橋', 'mrt:BL|江子翠', 'mrt:BL|台北車站', 'mrt:BR|南港展覽館']);
 
 const round = (v, n) => Math.round(v * 10 ** n) / 10 ** n;
 const file = p => path.join(ROOT, p), text = p => fs.readFileSync(file(p), 'utf8');
@@ -75,7 +126,7 @@ function mapRoute(id) {
   throw Error('地圖上沒有這個方向 ' + id);
 }
 const lengthOf = p => p.d.at(-1);
-const at = (p, s) => tm2(...p.at(s).coordinate);
+const at = (p, s) => tm2(...p.at(Math.max(0, Math.min(lengthOf(p), s))).coordinate); // 夾住端點的浮點誤差
 // 地圖股道上離一點最近的里程：先每 5 m 找，再細找
 function near(p, E, N) {
   let best = [Infinity, 0]; const n = lengthOf(p), look = s => { const q = at(p, Math.max(0, Math.min(n, s))), d = Math.hypot(q[0] - E, q[1] - N); if (d < best[0]) best = [d, Math.max(0, Math.min(n, s))]; };
@@ -109,14 +160,20 @@ function extendSide(unit, own, other, side) {
   return out;
 }
 
+const routesText = {'ride': text('ride/routes.js'), 'ride/all': text('ride/all/routes.js')};
+const packOf = id => { const dir = id.startsWith('mrt-') ? 'ride' : 'ride/all', w = {location: {search: '?line=' + id}}, r = Function('window', 'location', 'URLSearchParams', routesText[dir] + ';return window.rideRoutes')(w, w.location, URLSearchParams).routes, key = Object.hasOwn(r, id) ? id : id.replace(/-[ab]$/, ''); return `${dir}/packs/${r[key].pack}.js`; };
+// 這個場景包搬過第 n 批了沒
+const applied = (src, n) => src.split('\n').includes(MARKS[n]);
+
 const plan = {}, writes = new Map(), notes = [];
-for (const [id, was] of Object.entries(WAS)) {
+for (const id of new Set(BATCHES.flatMap(b => Object.keys(b)))) {
+  const pack = text(packOf(id)), left = BATCHES.filter((b, n) => b[id] && !applied(pack, n)).map(b => b[id]), was = Object.assign({}, ...BATCHES.map(b => b[id]), ...left.toReversed()), last = Object.assign({}, ...BATCHES.map(b => b[id])), settled = new Set(Object.keys(was).filter(name => !left.some(b => name in b))); // 同一站搬過兩次時，場景包從還沒套的最早一批算起
   const [sys, line] = parts(id), map = mapRoute(id), S = catalogOf(id).stations, dir = base(id), f = `${dir}/lines/${id}.js`, L = load(f, text(f).includes('window.railPath=') ? 'window.railPath=' : 'window.railPath = ');
   const moved = {};
   for (const name of Object.keys(was)) {
     const ks = S.flatMap((s, k) => s.name === name ? [k] : []), i = map.names.indexOf(name), from = [was[name]].flat(); // 環線的起站在頭尾各一次
     if (ks.length !== from.length || i < 0 || !FOLLOW.has(`${sys}:${line}|${name}`) && !STOP_TARGETS.some(([key, station, dirs]) => key === sys + ':' + line && station === name && dirs[map.dir])) throw Error('不在停車點清單 ' + id + ' ' + name);
-    ks.forEach((k, n) => { moved[k] = {k, name, was: from[n], now: S[k].s, E: at(map.path, map.offsets[i])}; });
+    ks.forEach((k, n) => { moved[k] = {k, name, was: from[n], last: [last[name]].flat()[n], now: S[k].s, E: at(map.path, map.offsets[i])}; });
   }
   // 站在線外：先把線接過去
   for (const side of [-1, 1]) {
@@ -160,20 +217,18 @@ for (const [id, was] of Object.entries(WAS)) {
     const hit = foot(L.v, ...m.E, m.was); if (hit.d > 1.2) throw Error(`${id} ${m.name} 停車點離本線 ${hit.d.toFixed(2)} m`);
     m.to = round(hit.s, 2); m.done = Math.abs(m.to - m.now) <= NEAR; if (m.done) m.to = m.now;
     if (!m.done) {
-      if (Math.abs(m.now - m.was) > .01) throw Error(`${id} ${m.name} 目前里程 ${m.now} 不是預期的 ${m.was}`);
+      if (Math.abs(m.now - m.was) > .01 && Math.abs(m.now - m.last) > .01) throw Error(`${id} ${m.name} 目前里程 ${m.now} 不是預期的 ${m.was}`);
       const cp = `${dir}/catalog.js`, ct = writes.get(cp) ?? text(cp), from = ct.indexOf(`"${id}"`), nth = S.slice(0, m.k).filter(s => s.name === m.name).length, next = [...ct.slice(from).matchAll(new RegExp(`"name":\\s*"${m.name}"`, 'g'))][nth]?.index ?? -1, tail = ct.slice(from + next), re = /("s":\s*)-?[\d.]+/;
       if (next < 0) throw Error('catalog 找不到 ' + m.name);
       writes.set(cp, ct.slice(0, from + next) + tail.replace(re, (_, h) => h + m.to)); notes.push(`${id} ${m.name} 站點 ${m.was} → ${m.to}（${m.to > m.was ? '+' : ''}${(m.to - m.was).toFixed(1)} m）`);
     }
   }
-  const Sold = S.map((s, k) => moved[k]?.was ?? s.s), Snew = S.map((s, k) => moved[k]?.to ?? s.s);
+  const Sold = S.map((s, k) => !moved[k] ? s.s : settled.has(s.name) ? moved[k].to : moved[k].was), Snew = S.map((s, k) => moved[k]?.to ?? s.s);
   const side = writes.get(`${dir}/physical/${id}.js`) ?? text(`${dir}/physical/${id}.js`);
-  plan[id] = {moved, Sold, Snew, L: L.v, sides: load(`${dir}/physical/${id}.js`, side.match(/window\.railPhysical ?= ?/)[0]).v.parallel, legs: [...new Set(Object.keys(moved).flatMap(k => [+k - 1, +k]))].filter(i => i >= 0 && i < S.length - 1).sort((a, b) => a - b)};
+  plan[id] = {moved, Sold, Snew, L: L.v, sides: load(`${dir}/physical/${id}.js`, side.match(/window\.railPhysical ?= ?/)[0]).v.parallel, legs: [...new Set(Object.keys(moved).filter(k => !settled.has(moved[k].name)).flatMap(k => [+k - 1, +k]))].filter(i => i >= 0 && i < S.length - 1).sort((a, b) => a - b)};
 }
 
 // ── 場景包 ──
-const routesText = {'ride': text('ride/routes.js'), 'ride/all': text('ride/all/routes.js')};
-const packOf = id => { const dir = id.startsWith('mrt-') ? 'ride' : 'ride/all', w = {location: {search: '?line=' + id}}, r = Function('window', 'location', 'URLSearchParams', routesText[dir] + ';return window.rideRoutes')(w, w.location, URLSearchParams).routes, key = Object.hasOwn(r, id) ? id : id.replace(/-[ab]$/, ''); return `${dir}/packs/${r[key].pack}.js`; };
 const jsArray = s => JSON.parse(s.replace(/(^|[[,:-])\.(\d)/g, '$10.$2'));
 const closing = (t, i) => { let d = 0, q = false; for (let k = i; ; k++) { const c = t[k]; if (c === '"' && t[k - 1] !== '\\') q = !q; else if (!q) { if ('[{'.includes(c)) d++; else if (']}'.includes(c) && !--d) return k + 1; } } };
 const even = v => 2 * Math.round(v / 2);
@@ -201,8 +256,8 @@ function centre(src) {
   swap(R('\\u5DF2\\u62B5\\u9054":Math.round(r-', v, ')'), (all, z) => all.replace(`(r-${z})`, `((n.s90b??r)-${z})`), 1);
   return src;
 }
-const wantTiles = [], NO_TILE = new Set(['d-17_25', 'd-18_25']); // 紅樹林站南邊 115 m 外，素材主機沒有這兩塊
-function patchPack(src, ids) {
+const wantTiles = [], NO_TILE = new Set(['d-17_25', 'd-18_25', 'd7_2', 'd7_3', 'd8_2']); // 素材主機沒有的：紅樹林站南邊 115 m 外兩塊、大直站地下段三塊
+function patchPack(src, ids, todo) {
   const edits = [];
   for (const id of ids) for (const i of plan[id].legs) {
     const {Sold, Snew, L} = plan[id], d = Snew[i] - Sold[i], len = Snew[i + 1] - Snew[i];
@@ -227,13 +282,13 @@ function patchPack(src, ids) {
     }
   }
   edits.sort((x, y) => y[0] - x[0]); let out = src; for (const [a, b, s] of edits) out = out.slice(0, a) + s + out.slice(b);
-  return {out: (ids.some(centred) ? centre(out) : out).replace(/\n*$/, MARK), edits};
+  return {out: (todo.includes(0) && ids.some(centred) ? centre(out) : out).replace(/\n*$/, '\n' + todo.map(n => MARKS[n] + '\n').join('')), edits};
 }
 const byPack = Map.groupBy(Object.keys(plan), packOf); let packs = 0, renamed = [];
 for (const [p, ids] of byPack) {
-  const src = text(p); if (src.includes(MARK.trim())) continue;
+  const src = text(p), todo = BATCHES.flatMap((b, n) => ids.some(id => b[id]) && !applied(src, n) ? [n] : []); if (!todo.length) continue;
   const name = path.basename(p, '.js'), hashed = /^[0-9a-f]{64}$/.test(name); if (hashed && sha(src) !== name) throw Error(p + ' 檔名跟內容對不上，先不要改');
-  const {out, edits} = patchPack(src, ids); packs++; notes.push(`${p.slice(0, 32)} 改 ${edits.length} 筆（${ids.join('、')}）`);
+  const {out, edits} = patchPack(src, ids, todo); if (!edits.length && !(todo.includes(0) && ids.some(centred))) continue; packs++; // 整條在地下的沒有站間資料要搬 notes.push(`${p.slice(0, 32)} 改 ${edits.length} 筆（${ids.join('、')}）`);
   if (hashed) { renamed.push([name, sha(out), p]); writes.set(`ride/all/packs/${sha(out)}.js`, out); } else writes.set(p, out);
 }
 {
@@ -245,7 +300,7 @@ for (const [p, ids] of byPack) {
     for (const [from, rx, to] of [['"settings":', /"st2":"0"/, '"st2":"1"'], ['"routes":', /("modules\/rivers\/bed92\.js",)(?!"modules\/stopping)/, `$1${need},`], ['"routes":', /("bed92",)(?!"stop92")/, '$1"stop92",']]) { const [a, b] = span(from); t = t.slice(0, a) + t.slice(a, b).replace(rx, to) + t.slice(b); }
     const n = c.stations.length, h = len / 2; rows.push([c.id, JSON.stringify({len, m: 2, off: Array(n).fill(h), ext: Array(n).fill(0), pf: Array(n).fill([h + 2, h + 2])})]);
   }
-  if (t !== routesText['ride/all']) { writes.set('ride/all/routes.js', t); notes.push('四條線的車身中央停在站點：routes.js'); }
+  if (t !== routesText['ride/all']) { writes.set('ride/all/routes.js', t); notes.push('routes.js 換場景包檔名或停車方式'); }
   const d = text(dp), key = '  const base = window.stops91data'; if (d.split(key).length !== 2) throw Error(dp + ' 改版了');
   const block = '  Object.assign(M, {' + rows.map(([id, v]) => `\n    "${id}": ${v}`).join(',') + '\n  });\n', now = d.replace(/  Object\.assign\(M, \{\n    "krtc-C-a"[\s\S]*?\n  \}\);\n/, '').replace(key, () => block + key);
   if (now !== d) { writes.set(dp, now); notes.push(`停點表加上 ${rows.length} 個方向`); }

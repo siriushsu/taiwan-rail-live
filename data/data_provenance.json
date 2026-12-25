@@ -44,7 +44,7 @@
    "effectiveDateField": null,
    "geometrySource": "TDX",
    "coordinateBasis": "未載明(TDX 回傳 PositionLat/PositionLon,payload 無 CRS 欄位)",
-   "checksum": "b3cb09bbfd78ea6b39725322dfde0701"
+   "checksum": "4a7a50df92c0f749d255694c2bcd0a9e"
   },
   "data/krtc_times.json": {
    "sourceDescription": "高雄捷運/高雄輕軌各站時刻表:交通部TDX運輸資料流通服務(2026-09-23 抓取);高捷班表分平日(週一~四)/假日前一天(週五)/假日(週六)/週日,國定假日跑假日班表",
@@ -71,7 +71,7 @@
    "effectiveDateField": null,
    "geometrySource": "TDX",
    "coordinateBasis": "未載明(TDX 回傳 PositionLat/PositionLon,payload 無 CRS 欄位)",
-   "checksum": "130c38e73866812210067323d224f76a"
+   "checksum": "b2bbfc11f7cff3f7138dfe59f0e47b78"
   },
   "data/ntalrt_times.json": {
    "sourceDescription": "安坑輕軌各站時刻表:交通部TDX運輸資料流通服務(2026-09-14 抓取)",
@@ -89,7 +89,7 @@
    "effectiveDateField": null,
    "geometrySource": "TDX",
    "coordinateBasis": "未載明(TDX 回傳 PositionLat/PositionLon,payload 無 CRS 欄位)",
-   "checksum": "9dce13e83ef6ef72a5193e9b4b4575e4"
+   "checksum": "137df41aa14bcaf68ea2dcff435ddf4a"
   },
   "data/ntdlrt_times.json": {
    "sourceDescription": "淡海輕軌各站時刻表:交通部TDX運輸資料流通服務(2026-09-14 抓取);綠山線/藍海線各依實際時刻",
@@ -188,7 +188,7 @@
    "effectiveDateField": null,
    "geometrySource": "OSM",
    "coordinateBasis": "WGS84(OpenStreetMap 定義即 WGS84)",
-   "checksum": "f847a681a563656d4d4474b8dbf7b388"
+   "checksum": "0f7aba14f9694a66ccac5ff3aff6ebe5"
   },
   "data/sanying_times.json": {
    "sourceDescription": "三鶯線無公開逐班時刻表:營運時段06:00-24:00(各站首末班)與站間行駛時間取自交通部TDX運輸資料流通服務(新北捷運三鶯線,2026-09-12 抓取),班距依新北捷運公司公告(平日尖峰06:30-08:30、17:30-19:30 6分/平日離峰及假日8分)合成,非公告時刻",
@@ -386,7 +386,7 @@
    "effectiveDateField": null,
    "geometrySource": "TDX+OSM",
    "coordinateBasis": "WGS84(OSM 段);TDX 段未載明(payload 無 CRS 欄位)——兩者實測同框,build_tdx.mjs 對 K03 的座標修正即以 OSM 座標落在 TDX 軌道幾何上離軌 0m 為據",
-   "checksum": "b8a864432832ac9f7cf4aea1ee896c81"
+   "checksum": "2708a1f09737b261e80ec65d17f20163"
   },
   "data/track_stations.geojson": {
    "sourceDescription": "由 data/{tra,thsr_track,afr,trtc,tymc,ntdlrt,ntalrt,sanying,krtc,tmrt}.json 的 lines[].shape 與 lines[].stations 轉成 GeoJSON([lon,lat],小數 6 位),scripts/build_track_g",
@@ -395,7 +395,7 @@
    "effectiveDateField": null,
    "geometrySource": "TDX+OSM",
    "coordinateBasis": "WGS84(OSM 段);TDX 段未載明(payload 無 CRS 欄位)——兩者實測同框,build_tdx.mjs 對 K03 的座標修正即以 OSM 座標落在 TDX 軌道幾何上離軌 0m 為據",
-   "checksum": "7ad1fa1996715e891bd1f5f01dad1bf5"
+   "checksum": "ab2449a70617a98461acffe6094fccc7"
   },
   "data/track_style_layers.json": {
    "sourceDescription": "軌道/站點的 MapLibre style 片段(三層、四種 runtime 狀態、三主題、跟隨兩層),顏色由 index.html 的 MAP_PAL 與 railMix 常數推導;scripts/verify_track_geojson.mjs G8/G10 對 index.html 逐值驗算",
@@ -422,7 +422,7 @@
    "effectiveDateField": null,
    "geometrySource": "TDX+OSM",
    "coordinateBasis": "WGS84(OSM 段);TDX 段未載明(payload 無 CRS 欄位)——兩者實測同框,build_tdx.mjs 對 K03 的座標修正即以 OSM 座標落在 TDX 軌道幾何上離軌 0m 為據",
-   "checksum": "ca50bca35be0826e63fc7dac77411010"
+   "checksum": "778cf9473ff122559a99c81903bc79ba"
   },
   "data/trtc_codes.json": {
    "sourceDescription": "交通部 TDX Rail/Metro/TRTC/Station 的站碼與站名(實查 data/tdx/TRTC_Station.json,121/121 逐筆一致);所屬路線取自同批 TRTC_StationOfLine",
@@ -449,7 +449,7 @@
    "effectiveDateField": null,
    "geometrySource": "TDX",
    "coordinateBasis": "未載明(TDX 回傳 PositionLat/PositionLon,payload 無 CRS 欄位)",
-   "checksum": "c833aec8ae5abf2f08270ed7c523f7db"
+   "checksum": "1ce55073a29909c52ee8c1b0e3d3fa7f"
   },
   "data/tymc_times.json": {
    "sourceDescription": "桃園機場捷運各站時刻表:交通部TDX運輸資料流通服務(2026-10-15 抓取);普通車與直達車皆依實際時刻;12/31 起深夜改點,TDX 還沒更新,改照桃園捷運官網各站時刻表(12/25 查)",

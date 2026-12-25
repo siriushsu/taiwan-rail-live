@@ -316,9 +316,11 @@ const widths = [360, 375, 414, 768];
 // 12/25：機捷 12/31 起深夜改點 tymclate1231。
 // 12/25：車號後面寫完整終點、觀光列車長停的說法 tagdest1225。
 // 12/25：捷運與輕軌座椅旁的扶手 metrorail1225。
+// 12/25：列車視角到站前改念「○○站，快到了」 ridesoon1225。
 // 12/25：高鐵接續班次與懸賞選車改用當天班表 thsrday1225。
 // 12/25：隱私權政策更正 privacy1225、校正懸賞謝禮 thanks1225。
-const expectedHistoryCount = 843;
+// 12/25：捷運與輕軌車站對到同一處 metrostops1225、地景環狀線上下兩層 circularstack1225。
+const expectedHistoryCount = 846;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

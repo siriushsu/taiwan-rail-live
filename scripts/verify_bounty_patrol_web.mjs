@@ -48,6 +48,8 @@ async function open(br, { patrol = 'rides', lang = 'zh-TW', width = 1280, height
   await page.goto(`${BASE}?lang=${lang}${query}`);
   await page.waitForFunction(() => { try { return state.ready === true && !!state.account?.user?.uid; } catch (e) { return false; } }, null, { timeout: 90000 });
   if (!query) await page.waitForFunction(() => { try { return !!bountyMeMem; } catch (e) { return false; } }, null, { timeout: 30000 });
+  // bountyMeMem 有值時護照未必重畫完（產品要等籌碼也回來才 renderPassport）：該有那一列的情境等它出現；逾時照舊往下讀，由 ok() 判紅
+  if (!query && (patrol === 'rides' || patrol === 'report')) await page.waitForFunction(() => !!document.querySelector('#passport .ph-founding.patrol'), null, { timeout: 10000 }).catch(() => {});
   if (dark) await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
   return { ctx, page, errors, calls: () => meCalls };
 }

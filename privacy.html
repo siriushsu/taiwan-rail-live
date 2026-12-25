@@ -12,7 +12,7 @@
     h1{margin:0 0 8px;font-size:clamp(26px,6vw,38px);letter-spacing:.06em}h2{margin:30px 0 8px;font-size:20px}h3{margin:22px 0 5px;font-size:16px}p,li{font-size:15px}ul,ol{padding-left:1.4em}
     a{color:#324f75}.brand{color:#9c2f27;font-weight:800;letter-spacing:.12em}.lead{font-size:16px;color:#554a38}.effective{color:#6b604e;font-size:14px;margin:0 0 20px}.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:26px 0}
     .action{display:flex;align-items:center;justify-content:center;padding:13px 16px;background:#b43b31;color:#fff;text-align:center;text-decoration:none;font-weight:800;border-radius:4px;min-height:52px}
-    .action.secondary{background:#324f75}.action:focus-visible,a:focus-visible{outline:3px solid #243247;outline-offset:3px}.note{padding:13px 15px;background:#f5eddc;border-left:4px solid #b49a67;color:#554a38}
+    .action.secondary{background:#324f75}.action:focus-visible,a:focus-visible{outline:3px solid #243247;outline-offset:3px}.note{padding:13px 15px;background:#f5eddc;color:#554a38}
     .note a,.linkline a{display:inline-flex;align-items:center;min-height:44px}
     footer{margin-top:30px;color:#6b604e;font-size:14px}footer a{display:inline-flex;align-items:center;min-height:44px}
     @media(max-width:520px){main{width:100%;margin:0;min-height:100vh;padding:26px 20px;border:0;box-shadow:none}.actions{grid-template-columns:1fr}}
@@ -155,7 +155,7 @@
   <ul>
     <li>你在目前裝置新增或修改的最愛地點、最愛列車、最愛車站、完乘紀錄與自製列車，會先保存在該裝置；清除網站資料或移除 App 會刪除這些本機資料。</li>
     <li>App 的「搭乘紀錄」（按「我上車了」搭完一趟時記下的日期與上車時間、車次、車種、上下車站與公里）只保存在目前裝置，不會上傳到軌島，也不會同步到帳號。你可以在護照裡逐筆刪除或全部清除；在 App 刪除軌島帳號或移除 App 時也會一併刪除。如果你開啟了手機系統的備份（例如 iCloud 或 Google 備份），這份紀錄可能包含在你自己的備份裡。</li>
-    <li>App 的「搭乘紀錄」也會列出你錄過的校正懸賞（下一版 App 起）：每一趟的日期與開始時間、車次、車種、上下車站與公里，由軌島伺服器用你已經上傳的校正旅程資料算出來，傳回你的手機，並在手機上留一份，沒有網路時也看得到；不會為此多蒐集資料。在「搭乘紀錄」刪除這類趟次，只會從這支手機的清單拿掉，伺服器上的校正旅程資料不受影響；刪除帳號時會一併刪除。</li>
+    <li>App 的「搭乘紀錄」也會列出你錄過的校正懸賞：每一趟的日期與開始時間、車次、車種、上下車站與公里，由軌島伺服器用你已經上傳的校正旅程資料算出來，傳回你的手機，並在手機上留一份，沒有網路時也看得到；不會為此多蒐集資料。在「搭乘紀錄」刪除這類趟次，伺服器上那一趟的校正旅程資料也會一起刪除，只留下看不出是誰、哪一天的校正數據，見下方說明（從可以自選刪除的 App 版本起；更早的版本只會從手機的清單拿掉）；刪除帳號時會全部刪除。</li>
     <li>App 為了下次開啟時快速落點而保存的最近一次定位座標，只留在裝置本機；超過 30 天不再被使用，但不會主動刪除，會留到被下一次定位覆蓋，或你移除 App、清除網站資料為止。</li>
     <li>整段旅程分享以匿名短效識別碼保存在 Cloudflare D1，最長 12 小時。若你開啟即時位置，只保存最新一筆座標、定位精度與更新時間，不保存移動歷史；按「停止分享並刪除」會刪除整列，否則於到期後停止公開並由系統清理。任何拿到公開連結的人都能在到期前查看其中的旅程與位置，請只分享給你信任的人。</li>
     <li>iOS 的軌道邊鎖定畫面卡片（通行證功能）：為了在手機鎖定時更新倒數與誤點，App 會把接下來 2 小時經過你定位點的列車車次與系統（台鐵或高鐵）、表定通過時刻、前一站的表定時刻、是否為隔天的班次，連同你的帳號識別碼與系統推播用的裝置代碼，送到 Cloudflare D1。這些資料不含座標與站名，但從車次與時刻可以推知大約位置。卡片結束（最長約 2 小時）、你關掉卡片或重新定位時，這筆資料就刪除。</li>
@@ -165,7 +165,7 @@
     <li>島民點數明細、兌換的車庫場景、車款與換裝、搭乘章與雲端搭乘紀錄（見一之 9）保存在 Cloudflare D1，沒有預設的到期時間，保存到你刪除帳號為止。</li>
     <li>使用量測量紀錄（見一之 6）以不含識別資訊的形式保存在 Cloudflare Analytics Engine，依其服務設定到期後自動刪除；因為不含識別資訊，無法對應到特定使用者，也就無法個別刪除。</li>
     <li>曾在通行證資格有效期間同步的五類資料保存在 Firebase；停止訂閱或資格失效不會自動刪除雲端副本，會保留到你在軌島帳號面板刪除帳號。</li>
-    <li>校正旅程上傳的資料（見一之 3）保存在 Cloudflare D1，包括每一趟途中連續記下的里程、時間與速度。登入後，這些資料記在你的帳號底下，不是匿名的。軌島用它校正列車位置、計算島民點數，以及列出你的搭乘紀錄；重新校正時，開發者會把部分資料下載到自己的電腦處理。這些資料沒有預設的到期時間，會保存到你刪除帳號或要求刪除為止；只想刪除其中幾趟，也可以寄信申請。</li>
+    <li>校正旅程上傳的資料（見一之 3）保存在 Cloudflare D1，包括每一趟途中連續記下的里程、時間與速度。登入後，這些資料記在你的帳號底下，不是匿名的。軌島用它校正列車位置、計算島民點數，以及列出你的搭乘紀錄；重新校正時，開發者會把部分資料下載到自己的電腦處理。這些資料沒有預設的到期時間，會保存到你刪除為止；你可以在 App 的「搭乘紀錄」自己選要刪哪幾趟，或寄信申請，刪除帳號時也會全部刪除。錄程要等判定完才能個別刪除，通常是隔天早上。刪除判定合格的台鐵趟次時，會先抽出校正列車位置要用的部分留下來：車次、路線、里程、速度，以及每一筆跟第一筆相隔幾秒；裡面沒有你的帳號或裝置，也沒有日期和時刻，看不出是誰、哪一天，所以之後也沒辦法再個別刪除。直接刪除帳號則不會留下這一份。刪掉最近 7 天內的趟次時，會留下那天的日期和一組打亂過的代碼，用來防止同一趟重複上傳與重複領點，過期後自動刪除；已經拿到的點數會留著，但不再記是哪一趟。</li>
     <li>用校正旅程算出的站間行駛時間與速度變化會公開放在網站上，裡面沒有你的身分、乘車日期與時刻；刪除帳號後，這些計算結果會保留。</li>
     <li>保存在 Cloudflare D1 的資料（例如校正旅程、島民點數與搭乘章）刪除後，資料庫的自動備份裡最多會再保留 30 天，之後自動消失。</li>
     <li>乘客回報的即時資料（見一之 3）與「有多少人在看」的計數（見一之 6）保存在 Cloudflare D1，在乘車日隔天台北時間清晨 4 點過後刪除。這份即時資料不含帳號或裝置識別碼本身（只有由它算出的雜湊值），刪除帳號不會另外刪它，但最晚隔天清晨就會自動刪除。「回報這班車的位置」與回報提醒的每日總數不含識別資訊，沒有預設的到期時間。</li>

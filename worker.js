@@ -3,6 +3,7 @@ import { railAiScheduled, railAiStatus } from './scripts/rail_ai_status.mjs';
 import { railPushScheduled, railPushRegister, railPushUnregister, railPushDecide } from './scripts/rail_push.mjs';
 import { incidentList, incidentPost, incidentPurge, incidentScheduled } from './scripts/incident_report.mjs';
 import { notifySchema, validNotifyDevice, setNotify, notifyScheduled } from './scripts/bounty_notify.mjs';
+import { erasePlan, erasedKey, isJudging, ridesOf, sweepSteps, waitingOf } from './scripts/bounty_erase_core.mjs';
 import { tripAsk, tripExplain, tripAskStatus, tripAskScheduled, tripAskPurge, normDevice } from './scripts/trip_ask.mjs';
 import { WEATHER_CRON, weatherScheduled, weatherApi } from './scripts/weather_frames.mjs';
 import { fetchThsrNews, thsrParseExtras, thsrMergeExtras } from './scripts/thsr_extra.mjs';
@@ -47,6 +48,7 @@ import { tripPoints, priceOfNth, canRedeem, taipeiDay, cloudRideCounts, itemPric
 // + /api/metro-alert 捷運營運狀態公告(五家聚合)
 // + /api/hazard-alert NCDR 生效中災害示警(只當營運檢查觸發器,不參與列車名冊/位置)
 // + /api/delay-stats 台鐵準點率統計(唯讀查 D1 預先算好的 blob,原樣回傳,不解析)
+// + /api/bounty-erase 本人刪掉自己選的錄程(App 護照的「搭乘紀錄」)
 // 金鑰只存在 Worker 環境變數(dashboard Variables and Secrets),前端不直連 TDX。
 // 雙層快取護住 TDX 用量:PoP 邊緣快取 55 秒(workers.dev 網域上 Cache API 無效,
 // 屆時靠 isolate 記憶體快取,約每 isolate 每分鐘 1 次)——用量恆定,不隨訪客數增加。
@@ -7597,7 +7599,7 @@ const APP_ORIGINS = new Set(['capacitor://localhost', 'https://localhost']);
 // 不可以改成「全部放行」——擋掉的是「隨手對唯讀端點打 POST」這類探測,而那正是最便宜的防線。
 // ⚠️ 這道門的粒度是「路徑」不是「方法」：列進來等於該路徑的所有非 GET 方法都到得了處理函式。
 // /api/pass-admin 正是需要這樣（POST 匯入、DELETE 清批），它自己在函式內分派方法、未知的回 405。
-const API_POST_ALLOWED = new Set(['/api/account-delete', '/api/bounty-claim', '/api/bounty-submit', '/api/bounty-notify', '/api/incident', '/api/bounty-merge', '/api/garage-redeem', '/api/garage-collect', '/api/stamp-claim', '/api/cloud-ride', '/api/revenuecat-webhook', '/api/la/bind', '/api/la/unbind', '/api/metro-wait/bind', '/api/metro-wait/unbind', '/api/tra-wait/bind', '/api/tra-wait/unbind', '/api/trackside/bind', '/api/trackside/unbind', '/api/pass-claim', '/api/pass-admin', '/api/journey-share', '/api/push/register', '/api/push/unregister', '/api/rail-push/decide', '/api/pass-monthly', '/api/pass-redeem', '/api/wish-vote', '/api/trip-ask', '/api/trip-ask/explain', '/api/crowd-event']);
+const API_POST_ALLOWED = new Set(['/api/account-delete', '/api/bounty-claim', '/api/bounty-submit', '/api/bounty-notify', '/api/bounty-erase', '/api/incident', '/api/bounty-merge', '/api/garage-redeem', '/api/garage-collect', '/api/stamp-claim', '/api/cloud-ride', '/api/revenuecat-webhook', '/api/la/bind', '/api/la/unbind', '/api/metro-wait/bind', '/api/metro-wait/unbind', '/api/tra-wait/bind', '/api/tra-wait/unbind', '/api/trackside/bind', '/api/trackside/unbind', '/api/pass-claim', '/api/pass-admin', '/api/journey-share', '/api/push/register', '/api/push/unregister', '/api/rail-push/decide', '/api/pass-monthly', '/api/pass-redeem', '/api/wish-vote', '/api/trip-ask', '/api/trip-ask/explain', '/api/crowd-event']);
 // /api 端點白名單——只給流量埋點的 blob 用(不是路由閘門,路由在 fetch 裡)。不在名單內一律記成
 // 'other',否則隨便打 /api/<亂數> 就能把 blob 基數炸開。新增端點時要一起加進來。
 const API_ENDPOINTS = new Set([
@@ -7609,7 +7611,7 @@ const API_ENDPOINTS = new Set([
   'trackside/bind', 'trackside/unbind', 'push/register', 'push/unregister', 'rail-push/decide', 'weather',
   'pass-monthly', 'points-summary', 'pass-redeem', 'wish-vote',
   'trip-ask', 'trip-ask/explain', 'trip-ask/status',
-  'tra-crowd', 'crowd-event', 'bounty-notify', 'incident',
+  'tra-crowd', 'crowd-event', 'bounty-notify', 'bounty-erase', 'incident',
 ]);
 
 function addAppCors(headers, origin) {
@@ -8286,9 +8288,12 @@ async function bountySubmit(request, env, ctx) {
     }
     // 每人每日批次上限。idx_samples_trip (actor, trip_date, train_no) 正好服務這個 COUNT，
     // 而且擋在 INSERT 之前——擋在後面等於已經寫進去了才說不行。
+    // gone：本人已經刪掉這一趟（/api/bounty-erase）。手機裡還沒傳完的批次照樣回成功讓它清掉，但不入庫。
+    const marks = await Promise.all([b.actor, actor].map(a => erasedKey(a, String(b.tripDate), String(b.trainNo), String(b.sys))));
     const used = await env.DELAY_DB.prepare(
-      'SELECT COUNT(*) AS n FROM bounty_samples INDEXED BY idx_samples_trip WHERE actor=? AND trip_date=?'
-    ).bind(actor, String(b.tripDate)).first();
+      'SELECT COUNT(*) AS n, EXISTS (SELECT 1 FROM kv_blobs WHERE k IN (?,?)) AS gone FROM bounty_samples INDEXED BY idx_samples_trip WHERE actor=? AND trip_date=?'
+    ).bind(...marks, actor, String(b.tripDate)).first();
+    if (used && used.gone) return jsonRes(okBody(fixedId || 'erased'), 200, 'no-store');
     if ((Number(used && used.n) || 0) >= BOUNTY_MAX_BATCHES_PER_DAY)
       return jsonRes({ error: 'daily_quota' }, 429, 'no-store');
     // submitted_at 與上面的乘車日窗用同一個時鐘（BOUNTY_NOW 是測試鉤，正式環境沒設＝真時鐘，行為不變）：
@@ -8679,6 +8684,7 @@ async function crowdPrune(env, nowMs) {
   const r = await env.DELAY_DB.batch([
     env.DELAY_DB.prepare('DELETE FROM tra_crowd_live WHERE trip_date < ?').bind(today),
     env.DELAY_DB.prepare('DELETE FROM tra_crowd_watch WHERE trip_date < ?').bind(today),
+    ...sweepSteps(addDays(today, -BOUNTY_TRIP_DATE_BACK_DAYS)).map(s => env.DELAY_DB.prepare(s.sql).bind(...s.params)),   // 刪過的錄程留下的短期記號
   ]);
   return { live: r[0].meta.changes, watch: r[1].meta.changes };
 }
@@ -9389,6 +9395,56 @@ async function bountyPurgeUid(env, uid, deviceActor) {
   };
 }
 
+// POST /api/bounty-erase：本人刪掉自己選的錄程（App 護照的「搭乘紀錄」）。body：{ actor?, trips: 'all' ｜ [[乘車日, 車次, 系統], …] }。
+// 身分規則同 bounty-me：帶 Bearer 就是那個帳號（含併進來的裝置）；沒帶的只有還沒併進帳號的匿名裝置能刪自己的。
+// 刪哪些、點數怎麼留都在 scripts/bounty_erase_core.mjs。一次 batch＝單一交易，不會刪一半。
+// 判定 cron 正在跑的那幾分鐘回 409 judging，請人等一下再刪（理由見 isJudging）。
+// 還沒判定完的趟不刪，算在 waiting（每天凌晨判定；理由見 waitingOf）。
+// 沒有這一趟（重按、別台已經刪了）一樣回 ok，erased 是這次真的刪到的趟數。寫入總閘（bountyWritesOff）關著也照刪：刪自己的資料不該被維護擋住。
+const BOUNTY_ERASE_MAX = 100;
+async function bountyErase(request, env) {
+  const reply = (code, body) => jsonRes(body, code, 'no-store');
+  if (request.method !== 'POST') return reply(405, { error: 'method not allowed' });
+  if (await rateLimited(env.BOUNTY_LIMITER, request, true)) return reply(429, { error: 'rate_limited' });
+  let b;
+  try { b = await request.json(); } catch (e) { return reply(400, { error: 'bad_json' }); }
+  const all = !!b && b.trips === 'all';
+  if (!all && !(b && Array.isArray(b.trips) && b.trips.length && b.trips.length <= BOUNTY_ERASE_MAX && b.trips.every(t => Array.isArray(t) && t.length === 3 &&
+    /^\d{4}-\d{2}-\d{2}$/.test(t[0]) && /^[0-9A-Za-z]{1,8}$/.test(t[1]) && /^[A-Za-z0-9_-]{1,16}$/.test(t[2])))) return reply(400, { error: 'bad_trips' });
+  try {
+    let who;
+    const header = request.headers.get('Authorization');
+    if (header != null) {
+      if (await rateLimited(env.AUTH_LIMITER, request, true)) return reply(429, { error: 'rate_limited' });
+      const m = header.match(/^Bearer\s+(.+)$/i);
+      who = m && await firebaseUid(env, m[1]);
+      if (!who || !isActorId(who)) return reply(401, { error: 'unauthorized' });
+      await bountyEnsureAccount(env, who);
+    } else {
+      if (!isActorId(b.actor)) return reply(400, { error: 'bad_actor' });
+      const idn = await bountyIdentity(request, env, b.actor, 'wallet');
+      if (idn.res) return idn.res;
+      who = idn.who;
+    }
+    const db = env.DELAY_DB, query = async (sql, params) => (await db.prepare(sql).bind(...params).all()).results || [];
+    if (await isJudging(query, Date.now())) return reply(409, { error: 'judging' });
+    const people = [who, ...(await query('SELECT actor FROM bounty_points WHERE merged_into=? AND uid IS NULL', [who])).map(r => String(r.actor))];
+    const want = all ? null : new Set(b.trips.map(t => t.join('|')));
+    const now = Number(env.BOUNTY_NOW) || Date.now(), since = addDays(isoFromDate(new Date(now + 8 * 3600e3)), -BOUNTY_TRIP_DATE_BACK_DAYS);
+    const key = r => `${r.date}|${r.train}|${r.sys}`, hold = await waitingOf(query, people, since);
+    const picked = (await ridesOf(query, people)).filter(r => all || want.has(key(r))), rides = picked.filter(r => !hold.has(key(r)));
+    if (rides.length || all) {
+      // 還有沒判定完的趟：開著的認領先留著（判定要查接單時鎖定的點數），判完再按一次全部清除才刪
+      const { steps } = await erasePlan({ people, rides, all: all && !hold.size, now, since });
+      await db.batch(steps.map(s => db.prepare(s.sql).bind(...s.params)));
+    }
+    return reply(200, { ok: true, erased: rides.length, waiting: picked.length - rides.length });
+  } catch (e) {
+    console.error('[bounty-erase] 失敗:', (e && e.message) || String(e));
+    return reply(503, { error: 'not_ready' });
+  }
+}
+
 // ── 路段懸賞：點數餘額與車庫兌換端點（v3：點數；v2 留下的籌碼列照 chips.chipToPoints 換算）──────────────
 // 🔴 這一區（chipsMe、garageRedeem 與它們的輔助函式）完全不讀任何通行證欄位、不查通行證資格、回應裡也不帶：
 // 點數、價格、解鎖與通行證無關。請求裡就算帶了 plus 之類的欄位也只是被無視。
@@ -9409,7 +9465,8 @@ async function bountyChipsRules(env) {
 }
 // 帳本一列值幾點（schema/0017 的 unit）：v2 的籌碼列（unit='chip'）1 顆值 chipToPoints 點，其餘本來就是點。綁定：chipToPoints。
 const BOUNTY_POINTS_OF_ROW = "(CASE WHEN unit='chip' THEN delta * CAST(? AS INTEGER) ELSE delta END)";
-const BOUNTY_TRIP_DAY_ROWS = "(kind='trip' OR (kind='adjust' AND (substr(ref, 1, 8) = 'rejudge|' OR substr(ref, 1, 5) = 'late|')))";
+// 'erased|'：本人刪掉的趟留下的不記名點數列（scripts/bounty_erase_core.mjs），照樣佔當天的上限；不佔的話，刪一趟就能多領一次。
+const BOUNTY_TRIP_DAY_ROWS = "(kind='trip' OR (kind='adjust' AND (substr(ref, 1, 8) = 'rejudge|' OR substr(ref, 1, 5) = 'late|' OR substr(ref, 1, 7) = 'erased|')))";
 // 點數餘額（一個子查詢，綁定：chipToPoints、actor）。v2 的籌碼換算有「還沒補換算列」「已補」兩種狀態，兩種都要算對：
 //   餘額＝Σ delta ＋ max(0, (chipToPoints − 1) × Σ籌碼列 − Σ換算列)
 // 換算列（kind='adjust'、ref 'v3points|…'，bountyPointsConvert）只是記錄：補進去之前，第二項就是它的數額；補進去之後第二項是 0。
@@ -14215,6 +14272,7 @@ export default {
     else if (url.pathname === '/api/crowd-event') res = await crowdEvent(request, env);
     else if (url.pathname === '/api/bounty-me') res = await bountyMe(request, env);
     else if (url.pathname === '/api/bounty-notify') res = await bountyNotify(request, env);
+    else if (url.pathname === '/api/bounty-erase') res = await bountyErase(request, env);
     else if (url.pathname === '/api/incident') res = await incidentRoute(request, env, ctx);
     else if (url.pathname === '/api/bounty-merge') res = await bountyMerge(request, env);
     else if (url.pathname === '/api/chips-me') res = await chipsMe(request, env);
@@ -14346,7 +14404,7 @@ export const _accountDelete = { deleteAccountData, deletePlusEntitlement };
 // 端點也導出的理由同 _rateLimit：這些不是純函式，測試要自備 env 替身才驗得到「節流有沒有擋在
 // D1 寫入之前」「回應裡有沒有夾帶 reject_code」這類只在編排層才成立的性質。
 export const _bounty = { BOUNTY_NEW_ACTOR_DAILY_BYTES, bountyCardId, bountySegLine, groupBoardRows, bountyBoard, isActorId, resolveActor,
-  bountyClaim, hasGeoKeys, sanitizeSamples, sanitizeClient, bountySubmit, firebaseUid, bountyMe, bountyMerge, bountyPurgeUid,
+  bountyClaim, hasGeoKeys, sanitizeSamples, sanitizeClient, bountySubmit, firebaseUid, bountyMe, bountyErase, bountyMerge, bountyPurgeUid,
   chipsMe, garageRedeem, garageCollect, stampClaim, traCarOf, cloudRide, passMonthly, pointsSummary, passRedeem, wishVote, bountyLogRide, passRedeemStatus, rcGrantPromo, plusPaidFromTruth,
   bountyMedian, bountyL1, bountyL2, bountyPointsOf, bountyUnlocked, bountyValuationCron,
   assembleTrip, integrityGate, qualityGate, verdictOf, coverageOf, bountyCoverage, bountyKeptSegments, bountyUnionLen, bountyLineMeters, bountyPriorGroups, bountyVerifyCron, bountyResetMemCaches, bountyCounted, BOUNTY_BYTES_PER_ROW, bountyUsableFlags, bountyUsableCron, BOUNTY_USABLE };

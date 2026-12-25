@@ -42,7 +42,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import worker, { _bounty } from '../worker.js';
+import worker, { _bounty, _crowd } from '../worker.js';
 import { openTestDb } from './d1_local.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -2100,7 +2100,8 @@ function plDb(shape) {
   return db;
 }
 const plPlan = (db, sql) => {
-  try { return db.prepare('EXPLAIN QUERY PLAN ' + sql).all(...Array((sql.match(/\?/g) || []).length).fill(null)).map(r => String(r.detail)); }
+  const nums = [...sql.matchAll(/\?(\d+)/g)].map(m => +m[1]);   // ?1、?2 這種編號參數：同一個可以用好幾次
+  try { return db.prepare('EXPLAIN QUERY PLAN ' + sql).all(...Array(nums.length ? Math.max(...nums) : (sql.match(/\?/g) || []).length).fill(null)).map(r => String(r.detail)); }
   catch (e) { return ['ERR ' + String((e && e.message) || e)]; }
 };
 const touchesGrow = sql => GROW7.some(t => new RegExp(`\\b${t}\\b`).test(sql));
@@ -2199,13 +2200,17 @@ async function plCapture() {
     const launched = await call(_bounty.chipsMe, get('/api/chips-me', bearer(U)), { ...jan, ASSETS: doneAssets, BOUNTY_NOW: String(Date.parse('2027-01-25T02:00:00Z')) });
     st.wishGrant = `${launched.status} ${!!(launched.json && (launched.json.items || []).some(x => x.item === 'scene:neiwan'))}`;
   } finally { globalThis.fetch = fetch0; }
+  // 本人刪錄程：先選一趟、再全部刪（那時都過了 7 天，沒有還在等判定的，認領那一句才會跑到）；再跑一次每日清理（清掉過期的記號與日期）
+  st.erase = [(await call(_bounty.bountyErase, post('/api/bounty-erase', { trips: [[D28, 'PL2', 'tra_sched']] }, bearer(U)), w.env)).json,
+    (await call(_bounty.bountyErase, post('/api/bounty-erase', { trips: 'all' }, bearer(U)), { ...w.env, BOUNTY_NOW: String(Date.parse('2027-01-05T02:00:00Z')) })).json].map(j => (j && j.erased) || 0);
+  await _crowd.crowdPrune(w.env, Date.parse('2027-01-05T04:23:00+08:00'));
   st.del = (await delAccount(w, { actor: B }, U)).status;
   return { sqls: seen, st };
 }
 // PLc 的指名清單：每一族句子寫的是哪一個索引（第三欄＝至少要攔到幾句；合併的「刪較晚」與「刪孿生」同一個寫法兩句）。
 // 這份清單刻意手寫、不從 worker.js 產生：從原始碼產生的話，拿掉一處 INDEXED BY 只會讓清單少一項，而不是變紅。
 const PL_PINS = [
-  ['上傳：每人每日批數', /COUNT\(\*\) AS n FROM bounty_samples INDEXED BY idx_samples_trip WHERE actor=\? AND trip_date=\?$/],
+  ['上傳：每人每日批數', /^SELECT COUNT\(\*\) AS n, EXISTS \(SELECT 1 FROM kv_blobs WHERE k IN \(\?,\?\)\) AS gone FROM bounty_samples INDEXED BY idx_samples_trip WHERE actor=\? AND trip_date=\?$/],
   ['bounty-me：最近 60 趟', /FROM bounty_samples INDEXED BY idx_samples_trip WHERE actor=\? GROUP BY trip_date, train_no, sys ORDER BY trip_date DESC, last_at DESC, train_no, sys LIMIT 60\)/],
   ['bounty-me：每一趟的各批次', /FROM recent r CROSS JOIN bounty_samples s INDEXED BY idx_samples_trip WHERE s.actor=\? AND s.trip_date=r.trip_date AND s.train_no=r.train_no AND s.sys=r.sys/],
   ['bounty-me：基本點', /AS points FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=\? AND day IN \(SELECT value FROM json_each\(\?\)\)/],
@@ -2225,7 +2230,7 @@ const PL_PINS = [
   ['可用標記：讀一班', /FROM bounty_samples INDEXED BY idx_samples_trip WHERE actor=\? AND trip_date=\? AND train_no=\? AND verdict='ok' AND sys=\?\)/],
   ['可用標記：太大或出錯整班蓋掉', /^UPDATE bounty_samples INDEXED BY idx_samples_trip SET usable=NULL, usable_at=\? WHERE actor=\? AND trip_date=\? AND train_no=\? AND verdict='ok' AND sys=\?$/],
   ['可用標記：寫入', /^UPDATE bounty_samples INDEXED BY sqlite_autoindex_bounty_samples_1 SET usable=\?, usable_at=\? WHERE id IN \(SELECT value FROM json_each\(\?\)\) AND \+verdict='ok'$/],
-  ['判定：入帳（今天已得的點數，v2 籌碼列照換算）', /\(SELECT COALESCE\(SUM\(\(CASE WHEN unit='chip' THEN delta \* CAST\(\? AS INTEGER\) ELSE delta END\)\), 0\) FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=w AND \(kind='trip' OR \(kind='adjust' AND \(substr\(ref, 1, 8\) = 'rejudge\|' OR substr\(ref, 1, 5\) = 'late\|'\)\)\) AND day=\?\)/],
+  ['判定：入帳（今天已得的點數，v2 籌碼列照換算）', /\(SELECT COALESCE\(SUM\(\(CASE WHEN unit='chip' THEN delta \* CAST\(\? AS INTEGER\) ELSE delta END\)\), 0\) FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=w AND \(kind='trip' OR \(kind='adjust' AND \(substr\(ref, 1, 8\) = 'rejudge\|' OR substr\(ref, 1, 5\) = 'late\|' OR substr\(ref, 1, 7\) = 'erased\|'\)\)\) AND day=\?\)/],
   // 誤點車加成（2026-12-10，契約第 10 節）：寫加成那一句裡「這班車已入帳的加成」、bounty-me 的加成紀錄與誤點車的搭乘紀錄。
   ['判定：誤點加成（這一班已入帳的加成）', /FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=w AND day=\? AND kind='adjust' AND substr\(ref, 1, 5\) = 'late\|' AND instr\(ref, \?\) > 0\)/],
   ['bounty-me：誤點加成紀錄', /^SELECT ref, delta FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=\? AND kind='adjust' AND substr\(ref,1,5\)='late\|' ORDER BY day DESC LIMIT 240$/],
@@ -2294,6 +2299,19 @@ const PL_PINS = [
     ['garage_unlocks', 'sqlite_autoindex_garage_unlocks_1'], ['garage_items', 'sqlite_autoindex_garage_items_1'], ['cloud_rides', 'sqlite_autoindex_cloud_rides_1'],
     ['bounty_seg_contrib', 'idx_seg_contrib_actor'], ['ride_log', 'sqlite_autoindex_ride_log_1']]
     .map(([t, i]) => [`刪帳號：${t}（uid 自己＋併進的裝置寫成一個 IN）`, new RegExp(`^DELETE FROM ${t} INDEXED BY ${i} WHERE actor IN \\(SELECT \\? UNION ALL SELECT actor FROM bounty_points`)]),
+  // 本人刪錄程（scripts/bounty_erase_core.mjs；/api/bounty-erase 與 scripts/erase_rides.mjs 共用）
+  ['刪錄程：列出錄過的趟', /^SELECT trip_date, train_no, sys, COUNT\(\*\) AS n, .* FROM bounty_samples INDEXED BY idx_samples_trip WHERE actor IN \(SELECT value FROM json_each\(\?1\)\) GROUP BY 1,2,3$/],
+  ['刪錄程：列出搭乘章', /^SELECT trip_date, train_no, sys FROM ride_log INDEXED BY sqlite_autoindex_ride_log_1 WHERE actor IN \(SELECT value FROM json_each\(\?1\)\)$/],
+  ['刪錄程：列出帳本裡的趟', /^SELECT ref FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor IN \(SELECT value FROM json_each\(\?1\)\) AND \(kind='trip'/],
+  ['刪錄程：還沒用上的趟', /^SELECT DISTINCT trip_date \|\| '\|' \|\| train_no \|\| '\|' \|\| sys AS k FROM bounty_samples INDEXED BY idx_samples_trip WHERE actor IN \(SELECT value FROM json_each\(\?1\)\) AND trip_date >= \?2 AND /],
+  ['刪錄程：留校正用', /^INSERT INTO kv_blobs \(k, v, updated\) WITH p AS \(SELECT .* FROM bounty_samples s INDEXED BY idx_samples_trip, json_each\(.*\) j WHERE s\.actor IN \(SELECT value FROM json_each\(\?1\)\)/],
+  ['刪錄程：路段貢獻', /^DELETE FROM bounty_seg_contrib INDEXED BY idx_seg_contrib_actor WHERE actor IN \(SELECT value FROM json_each\(\?1\)\) AND seg_key IN \(SELECT .* FROM bounty_samples s INDEXED BY idx_samples_trip, json_each\(s\.segs\) j .* AND seg_key NOT IN \(SELECT .* FROM bounty_samples s INDEXED BY idx_samples_trip, json_each\(s\.segs\) j /],
+  ['刪錄程：貢獻時間', /^UPDATE bounty_seg_contrib INDEXED BY idx_seg_contrib_actor SET first_ok_at=x\.at FROM \(SELECT .* FROM bounty_samples s INDEXED BY idx_samples_trip, json_each\(s\.segs\) j .* AND seg_key IN \(SELECT .* FROM bounty_samples s INDEXED BY idx_samples_trip, json_each\(s\.segs\) j /],
+  ['刪錄程：帳本改成不記名', /^UPDATE chip_ledger INDEXED BY idx_chip_ledger_actor_day SET id='adjust\|erased\|' /],
+  ['刪錄程：搭乘章', /^DELETE FROM ride_log INDEXED BY sqlite_autoindex_ride_log_1 WHERE actor IN \(SELECT value FROM json_each\(\?1\)\) AND trip_date/],
+  ['刪錄程：軌跡', /^DELETE FROM bounty_samples INDEXED BY idx_samples_trip WHERE actor IN \(SELECT value FROM json_each\(\?1\)\) AND trip_date/],
+  ['刪錄程：認領（全部刪時）', /^DELETE FROM bounty_claims INDEXED BY idx_claims_actor WHERE actor IN \(SELECT value FROM json_each\(\?1\)\)$/],
+  ['刪錄程：過期的日期拿掉', /^UPDATE chip_ledger INDEXED BY sqlite_autoindex_chip_ledger_2 SET day=NULL WHERE kind='adjust' AND ref >= 'erased\|'/],
   ['刪帳號：body 帶的裝置（樣本）', /^DELETE FROM bounty_samples INDEXED BY idx_samples_trip WHERE actor=\? AND NOT EXISTS/],
   ['刪帳號：body 帶的裝置（認領）', /^DELETE FROM bounty_claims INDEXED BY idx_claims_actor WHERE actor=\? AND NOT EXISTS/],
 ];
@@ -2341,12 +2359,12 @@ const PL_ORDER_FREE = [
 await attempt('PL', async () => {
   const { sqls, st } = await plCapture();
   ok('PL0 [前提] 每一步都真的走到了：上傳、認領、看板 200；A 那班 ok、B 那班超量 suspect；資料可用略過 4 MB 以上的一班；估值上架 1 個新單位；bounty-me 有首位校正者與誤點加成紀錄；' +
-    'chips-me、兌換、換車、集章領車、雲端搭乘與它的重送、通行證每月點數（這一次入帳）、點數彙總、合併、7 天島民證（這一次送出）、許願投票、許願上架送到、刪帳號都 200',
+    'chips-me、兌換、換車、集章領車、雲端搭乘與它的重送、通行證每月點數（這一次入帳）、點數彙總、合併、7 天島民證（這一次送出）、許願投票、許願上架送到、刪帳號都 200；本人刪錄程真的刪到（選一趟、全部）',
     st.submit === 200 && st.claim === 200 && st.board === 200 && st.fire === 'ok' && st.verdictA === 'ok' && st.verdictB === 'suspect' && st.usableSkip === 1 &&
       JSON.parse(st.valuation).inserted === 1 && st.chipsMe === 200 && st.bountyMe === 200 && Array.isArray(st.firsts) && st.firsts.length > 0 && st.lateBonus === 1 &&
       st.redeem === 200 && st.collect === 200 && st.stamp === 200 && st.cloud === 200 && st.cloudResend === 200 &&
       st.passMonthly === '200 granted true' && st.pointsSummary === 200 && st.merge === 200 &&
-      st.passRedeem === '200 true' && st.wishVote === 200 && st.wishGrant === '200 true' && st.del === 200, J(st));
+      st.passRedeem === '200 true' && st.wishVote === 200 && st.wishGrant === '200 true' && st.erase[0] === 1 && st.erase[1] > 0 && st.del === 200, J(st));
   // PLa：worker.js（整行註解以外）每一處 INDEXED BY 所在的字串片段；片段數必須等於 INDEXED BY 出現的次數（抽取本身沒有漏）。
   const code = readFileSync(join(ROOT, 'worker.js'), 'utf8').split('\n').filter(l => !/^\s*\/\//.test(l));
   const frags = [];

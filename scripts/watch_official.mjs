@@ -10,7 +10,7 @@
 //   node scripts/watch_official.mjs                 # 巡檢並回報(不寫基準)
 //   node scripts/watch_official.mjs --accept        # 把當前現況收為新基準(處理完變動後跑)
 //   node scripts/watch_official.mjs --json <path>   # 另外寫一份機器可讀報告
-//   node scripts/watch_official.mjs --only tdx|news|tra|thsr|trtc
+//   node scripts/watch_official.mjs --only tdx|news|tra|thsr|afr|trtc
 // 離開碼:0=無變動 10=有變動待處理 1=探針自己壞了(網路/憑證/解析)
 //
 // 基準存 .cache/watch/state.json(.gitignore 與 .assetsignore 都已含 .cache,不會進版控也不會上線)。
@@ -18,6 +18,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
+import { schedulePeriodOn } from './lib/schedule_period.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STATE_DIR = path.join(ROOT, '.cache', 'watch');
@@ -563,6 +564,98 @@ async function probeTrtc() {
   state.trtc = { seen, counts: [...hist, report.trtc.counts.trains].slice(-7) };
 }
 
+// ═══════════════ 阿里山林鐵官方時刻表 ═══════════════
+// 林鐵沒有逐日名冊:TDX 只有一份定期時刻表,支線還缺班。以官網的本線、支線時刻表頁為準,逐班比車種與每站時刻。
+// 頁碼不寫死:從「林鐵本線」「林鐵支線」兩個列表頁找時刻表連結,依標題的適用日期挑當天那份,官網換表會自己跟上。
+// 比不到的:臨時加開/停駛只寫在業務公告(上面官網公告那節在盯);祝山線觀日列車沒有固定時刻,站上是推算的。
+const AFR_SITE = 'https://afrch.forest.gov.tw', AFR_LISTS = [['本線', '/0000115'], ['支線', '/0000300']], AFR_DAYS = 14;
+const cellText = h => h.replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/\s+/g, ' ').trim();
+const afrTables = html => (html.replace(/<(script|style)[\s\S]*?<\/\1>/g, '').match(/<table[\s\S]*?<\/table>/g) || [])
+  .map(t => (t.match(/<tr[\s\S]*?<\/tr>/g) || []).map(r => (r.match(/<t[dh][\s\S]*?<\/t[dh]>/g) || []).map(cellText)));
+// 一頁 → Map(車次 → { kind, stops:[[站, 到, 開]] }),官網沒給的那一個時刻是 null
+function parseAfrPage(html) {
+  const out = new Map();
+  const add = (no, kind, stops) => { if (out.has(no)) throw new Error(`官網同一頁有兩個 ${no} 次`); out.set(no, { kind, stops }); };
+  for (const [head, ...rows] of afrTables(html)) {
+    if (!head) continue;
+    if (/車種.*車次/.test(head[0])) { // 本線:一欄一班,由上往下是行進方向
+      head.slice(1).forEach((h, i) => {
+        const m = h.match(/^(\S+?)\s*(\d+)\s*車次\s*[(（](.+?)[)）]$/);
+        if (!m) throw new Error(`看不懂本線表頭「${h}」`);
+        if (m[3] !== '每日行駛') throw new Error(`${m[2]} 次不是每日行駛(${m[3]}),班表檔放不下,要人看`);
+        const stops = [];
+        for (const r of rows) {
+          const c = r[i + 1] || '', t = c.match(/\d{1,2}:\d{2}/g);
+          if (t) stops.push([r[0], t.length > 1 ? t[0] : null, t.at(-1)]);
+          else if (!/^[-－/／]?$/.test(c)) throw new Error(`看不懂 ${m[2]} 次 ${r[0]} 的「${c}」`);
+        }
+        const last = stops.at(-1); if (last && !last[1]) { last[1] = last[2]; last[2] = null; } // 終點給的是到站
+        add(m[2], m[1], stops);
+      });
+    } else if (head[0] === '車次') { // 支線:一列一班
+      const [a, b] = head.slice(1).map(h => h.replace(/[(（].*$/, '').trim());
+      for (const [no, dep, arr] of rows) add(no, [a, b].includes('沼平') ? '沼平線' : '神木線', [[a, null, dep], [b, arr, null]]);
+    } // 其餘是日出時間表
+  }
+  return out;
+}
+async function probeAfr() {
+  const out = { days: [], notYet: [], promote: null, error: null };
+  report.afr = out;
+  try {
+    const get = async u => {
+      for (let n = 0; ; n++) {
+        const r = await fetch(u, { headers: { 'user-agent': UA, 'cache-control': 'no-cache' }, signal: AbortSignal.timeout(60000) }).catch(e => ({ ok: false, status: String(e.message || e) }));
+        if (r.ok) return r.text();
+        if (n >= 3) throw new Error(`HTTP ${r.status} ${u.split('?')[0]}`);
+        await new Promise(k => setTimeout(k, 8000 * (n + 1)));
+      }
+    };
+    const ours = JSON.parse(await get(`${SITE}/data/afr_schedule_dense.json?cb=${Date.now()}`));
+    const roc = m => m && `${+m[1] + 1911}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+    const pages = [];
+    for (const [line, url] of AFR_LISTS) {
+      const html = await get(AFR_SITE + url);
+      const links = [...html.matchAll(/<a\b[^>]*href="(\/\d+)"[^>]*>([\s\S]*?)<\/a>/g)].map(m => [m[1], cellText(m[2])])
+        .filter(([h, t]) => t.includes(line) && t.includes('時刻表') && h !== url);
+      // 只剩一份時官網會把表直接放在列表頁
+      for (const [h, title] of new Map(links.length ? links : [[url, line]])) {
+        const trains = parseAfrPage(h === url ? html : await get(AFR_SITE + h));
+        if (!trains.size) throw new Error(`官網 ${h}「${title}」解析不到車次`);
+        pages.push({ line, title, trains, until: roc(title.match(/適用至\s*(\d+)年(\d+)月(\d+)日/)), from: roc(title.match(/(\d+)年(\d+)月(\d+)日起/)) });
+      }
+    }
+    const mm = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+    const today = new Date(Date.now() + 8 * 3600e3);
+    for (let i = 0; i < AFR_DAYS; i++) {
+      const day = new Date(today.getTime() + i * 86400e3).toISOString().slice(0, 10);
+      const official = new Map();
+      for (const [line] of AFR_LISTS) {
+        const hit = pages.filter(p => p.line === line && (!p.from || p.from <= day) && (!p.until || day <= p.until));
+        if (hit.length !== 1) throw new Error(`官網${line}適用 ${day} 的時刻表有 ${hit.length} 份(${hit.map(p => p.title).join('、') || '沒有'})`);
+        for (const [no, t] of hit[0].trains) official.set(no, t);
+      }
+      const mine = new Map(schedulePeriodOn(ours, day).trains.map(t => [String(t.train), t]));
+      // 班表檔另外標了開行日、當天還沒到的班(官網表格只寫每日行駛,開行日寫在公告):列出來,不算少車
+      const later = new Map([ours, ...(ours.periods || [])].flatMap(p => p.trains).filter(t => t.from > day).map(t => [String(t.train), t.from]));
+      const same = (o, t) => {
+        const st = t.stops.filter(s => s.stop !== false);
+        return o.kind === t.typeName && st.length === o.stops.length && o.stops.every(([name, arr, dep], k) => st[k].name === name
+          && (arr === null || mm(arr) === Math.floor(st[k].arrSec / 60)) && (dep === null || mm(dep) === Math.floor(st[k].depSec / 60)));
+      };
+      const missing = [...official.keys()].filter(n => !mine.has(n));
+      for (const n of missing.filter(n => later.has(n))) out.notYet.push(`${day} 官網有 ${n} 次,班表檔標 ${later.get(n)} 起開行`);
+      out.days.push({ day, official: official.size, ours: mine.size, added: missing.filter(n => !later.has(n)),
+        removed: [...mine.keys()].filter(n => !official.has(n)),
+        retimed: [...official.keys()].filter(n => mine.has(n) && !same(official.get(n), mine.get(n))) });
+    }
+    // 新表全部開行後要搬到頂層:不認得 periods 的舊版 App 只讀頂層,不搬就一直顯示舊表
+    const next = (ours.periods || []).find(p => p.from);
+    const ready = next && [next.from, ...next.trains.map(t => t.from).filter(Boolean)].sort().at(-1);
+    if (ready && ready <= today.toISOString().slice(0, 10)) out.promote = ready;
+  } catch (e) { out.error = String(e.message || e); }
+}
+
 // ═══════════════ 執行 ═══════════════
 let probeFailed = false;
 try {
@@ -571,6 +664,7 @@ try {
   if (want('news')) await probeNews();
   if (want('tra')) await probeTra();
   if (want('thsr')) await probeThsr();
+  if (want('afr')) await probeAfr();
 } catch (e) { probeFailed = true; report.fatal = String(e.stack || e); }
 
 // 北捷這面的健康度也算「要處理」:上游斷線與結構變動同樣會讓站上畫錯,
@@ -581,7 +675,8 @@ const acted = report.tdx.changed.length || report.news.newItems.length || (repor
   // 站清單三種都要人看:具名命中(等的新站上架了)、指紋變動(有站被加/刪/改名),
   // 以及探針自己看不到站——陰性結果不可信,不能靜靜 exit 0(比照上面北捷健康度那條)。
   || (traSt && (traSt.hits.length || traSt.changed || traSt.error))
-  || (report.thsr && (report.thsr.needsRefresh || report.thsr.error)); // 沒比成也要有人看
+  || (report.thsr && (report.thsr.needsRefresh || report.thsr.error)) // 沒比成也要有人看
+  || (report.afr && (report.afr.error || report.afr.promote || report.afr.days.some(d => d.added.length || d.removed.length || d.retimed.length)));
 report.verdict = probeFailed ? 'probe-error' : acted ? 'action' : 'clean';
 
 // ── 人看的摘要 ──
@@ -633,14 +728,24 @@ if (hm.tra && hm.tra.roster) {
       + [d.added.length ? `官方多出 ${d.added.join('、')}` : null, d.removed.length ? `班表多出 ${d.removed.join('、')}` : null].filter(Boolean).join(';'));
   }
 }
+const dayList = (label, a) => a.length ? `${label} ${a.slice(0, 12).join('、')}${a.length > 12 ? `…共 ${a.length} 班` : ''}` : null;
+const dayDiffs = days => days.filter(d => d.added.length || d.removed.length || d.retimed.length);
+const printDays = days => { for (const d of dayDiffs(days)) console.log(`  ${d.day} 官方 ${d.official} 班、班表檔 ${d.ours} 班:`
+  + [dayList('官方多出', d.added), dayList('班表多出', d.removed), dayList('時刻或停靠不同', d.retimed)].filter(Boolean).join(';')); };
 if (hm.thsr) {
-  const diff = hm.thsr.days.filter(d => d.added.length || d.removed.length || d.retimed.length);
-  const list = (label, a) => a.length ? `${label} ${a.slice(0, 12).join('、')}${a.length > 12 ? `…共 ${a.length} 班` : ''}` : null;
+  const n = dayDiffs(hm.thsr.days).length;
   console.log('\n▍高鐵官方逐日班次(TDX vs 正式站班表檔):' + (hm.thsr.error ? `✗ 沒比成:${hm.thsr.error}`
-    : diff.length ? `${hm.thsr.days.length} 天裡 ${diff.length} 天對不上  ⚠ 需重抓上線(npm run fetch-schedule && npm run check-schedule,與台鐵同一條)`
+    : n ? `${hm.thsr.days.length} 天裡 ${n} 天對不上  ⚠ 需重抓上線(npm run fetch-schedule && npm run check-schedule,與台鐵同一條)`
       : `今天起 ${hm.thsr.days.length} 天逐班相同(檔案到 ${hm.thsr.rangeEnd})`));
-  for (const d of diff) console.log(`  ${d.day} 官方 ${d.official} 班、班表檔 ${d.ours} 班:`
-    + [list('官方多出', d.added), list('班表多出', d.removed), list('時刻或停靠不同', d.retimed)].filter(Boolean).join(';'));
+  printDays(hm.thsr.days);
+}
+if (hm.afr) {
+  const n = dayDiffs(hm.afr.days).length;
+  console.log('\n▍阿里山林鐵官方時刻表(官網 vs 正式站班表檔):' + (hm.afr.error ? `✗ 沒比成:${hm.afr.error}`
+    : n ? `${hm.afr.days.length} 天裡 ${n} 天對不上  ⚠ 要改班表檔` : `今天起 ${hm.afr.days.length} 天逐班相同`));
+  printDays(hm.afr.days);
+  for (const x of hm.afr.notYet) console.log(`  (${x})`);
+  if (hm.afr.promote) console.log(`  ⚠ ${hm.afr.promote} 起的新表還沒搬到頂層,舊版 App 仍顯示舊表:node scripts/promote_afr_period.mjs`);
 }
 if (hm.tra && hm.tra.stations) {
   const st = hm.tra.stations;

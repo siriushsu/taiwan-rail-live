@@ -58,7 +58,7 @@ const EXTRA_GATE_DEPENDENCIES = new Map([
     'scripts/verify_bounty_plus.mjs', 'scripts/verify_bounty_monthly.mjs', 'scripts/verify_bounty_merge_web.mjs', 'scripts/verify_bounty_recorder_web.mjs', 'scripts/verify_bounty_chips_web.mjs',
     'scripts/verify_bounty_redeem2.mjs', 'scripts/verify_bounty_redeem2_web.mjs',
     'scripts/verify_bounty_crowd.mjs', 'scripts/verify_bounty_late.mjs', 'scripts/verify_bounty_notify.mjs',
-    'scripts/verify_bounty_patrol.mjs', 'scripts/verify_bounty_patrol_web.mjs',
+    'scripts/verify_bounty_patrol.mjs', 'scripts/verify_bounty_patrol_web.mjs', 'scripts/verify_bounty_erase.mjs',
   ]],
 ]);
 const hash = value => crypto.createHash('sha256').update(value).digest('hex');

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // 全站軌道幾何回歸：尖刺、反向重走、站距投影、shapeLen 與 AFR OSM 補線。
 
+import { MARKER_STATIONS } from './lib/metro_stop_positions.mjs';
 import { readFileSync } from 'node:fs';
 
 const FILES = ['tra', 'thsr_track', 'trtc', 'tymc', 'ntdlrt', 'ntalrt', 'sanying', 'tmrt', 'krtc', 'afr'];
@@ -72,6 +73,7 @@ function reverseRevisits(shape) {
   return 0;
 }
 
+const byStop = new Set(MARKER_STATIONS.map(([key, station]) => `${key.split(':')[0].replace(/^mrt$/, 'trtc')}/${key.split(':')[1]}/${station}`));
 const allLines = [];
 for (const file of FILES) {
   const data = JSON.parse(readFileSync(`data/${file}.json`, 'utf8'));
@@ -95,7 +97,8 @@ for (const { file, line } of allLines) {
   const cum = cumOf(line.shape);
   if (Number.isFinite(line.shapeLen)) ok(Math.abs(line.shapeLen - cum.at(-1)) < 0.001, `${label} shapeLen 與實際折線一致`);
   if (file !== 'afr' && !line.loop) {
-    const worst = (line.stations || []).filter(s => Number.isFinite(s.d)).reduce((w, st) => {
+    // 里程改指列車停車點的捷運站不跟官方座標比，由 verify_metro_stop_positions 對停車點驗。
+    const worst = (line.stations || []).filter(s => Number.isFinite(s.d) && !byStop.has(`${file}/${line.id}/${s.name}`)).reduce((w, st) => {
       const pr = project([st.lat, st.lon], line.shape, cum), delta = Math.abs(pr.d - st.d);
       return delta > w.delta ? { name: st.name, delta } : w;
     }, { name: '', delta: 0 });
