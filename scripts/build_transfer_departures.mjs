@@ -97,6 +97,14 @@ for (const { raw, bySys } of groups) {
   outGroups.push({ id: raw.id, name: raw.normalizedName, members });
 }
 
+// 同週幾裡日期最近的一天
+function sameWeekday(day, keys) {
+  const ms = k => Date.parse(k + 'T00:00:00Z'), gap = k => Math.abs(ms(k) - ms(day));
+  const same = keys.filter(k => (ms(k) - ms(day)) % (7 * 86400000) === 0).sort((a, b) => gap(a) - gap(b));
+  if (!same.length) throw new Error(`班表裡沒有跟 ${day} 同週幾的日子`);
+  return same[0];
+}
+
 // 3)、4) 是「某一天」的事：DATE 是那一天，回傳那一天的整份接續表。
 function buildDay(DATE) {
 const out = { schemaVersion: 1, date: DATE, groups: outGroups };
@@ -107,10 +115,10 @@ for (const [sys, d] of Object.entries(SCHED)) {
   // 今天用不到的臨時改點變體（同車次可能出現兩筆不同時刻，例如本檔的車次
   // 2561：idx15 用於多數日、idx972 只用於 09-10）。d.dates[d.date] 是產生腳本
   // （fetch_tra_schedule.py）自己給的「那一天實際發車的那份索引」，逐車次唯一、
-  // 無重覆。THSR／AFR 沒有這層多日聯集（各自的 trains 就是單日班表），不需要這步。
-  // 林鐵定期班表有換表日，照這份接續表的營運日挑。
-  const trains = sys === 'TRA' && Array.isArray(d.dates?.[DATE])
-    ? d.dates[DATE].map(i => d.trains[i])
+  // 無重覆。高鐵同一種格式；它的窗比台鐵短時，沒有的那天用同週幾最近的一天（同前端的退法）。
+  // 林鐵定期班表沒有 dates、有換表日，照這份接續表的營運日挑。
+  const trains = d.dates
+    ? d.dates[d.dates[DATE] ? DATE : sameWeekday(DATE, Object.keys(d.dates))].map(i => d.trains[i])
     : schedulePeriodOn(d, DATE).trains;
 
   const wantNames = wantNamesBySys[sys];

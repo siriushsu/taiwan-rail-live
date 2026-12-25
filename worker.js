@@ -13317,7 +13317,7 @@ async function thsrStationMap(env) {
 // scheduled handler 的高鐵班表 ingest:抓「今天起 THSR_SCHED_FETCH_DAYS 天」,轉換失敗的那天
 // 保留既有值(console.warn),全部失敗就整體不覆寫既有 blob(冪等,下次 cron 續補)。days 只留最新
 // THSR_SCHED_KEEP_DAYS 個日鍵;skip 統計放進 blob 的 _meta(不進 denseDoc 本體,denseDoc 頂層鍵
-// 須與現行靜態檔完全一致)。
+// 與靜態檔一致,只差靜態檔是逐日聯集、多了 dates／dateRange)。
 async function ingestThsrSchedule(env) {
   const db = env.DELAY_DB;
   const today = twToday();

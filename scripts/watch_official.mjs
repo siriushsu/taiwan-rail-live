@@ -10,7 +10,7 @@
 //   node scripts/watch_official.mjs                 # 巡檢並回報(不寫基準)
 //   node scripts/watch_official.mjs --accept        # 把當前現況收為新基準(處理完變動後跑)
 //   node scripts/watch_official.mjs --json <path>   # 另外寫一份機器可讀報告
-//   node scripts/watch_official.mjs --only tdx|news|tra|trtc
+//   node scripts/watch_official.mjs --only tdx|news|tra|thsr|trtc
 // 離開碼:0=無變動 10=有變動待處理 1=探針自己壞了(網路/憑證/解析)
 //
 // 基準存 .cache/watch/state.json(.gitignore 與 .assetsignore 都已含 .cache,不會進版控也不會上線)。
@@ -102,7 +102,7 @@ const J = f => JSON.parse(readFileSync(path.join(ROOT, f), 'utf8'));
 const report = { ranAt: new Date().toISOString(), tdx: { changed: [], errors: [], firstRun: [], emptyRetry: [] },
   news: { newItems: [], errors: [], firstRun: [] },
   trtc: { added: [], gone: [], health: [], errors: [], firstRun: null, counts: null, ageMs: null, src: null },
-  tra: null, verdict: 'clean' };
+  tra: null, thsr: null, verdict: 'clean' };
 const state = readState();
 
 // ═══════════════ 探針一:TDX 機讀資料 ═══════════════
@@ -424,6 +424,50 @@ async function probeTra() {
   if (report.tra.roster.days.some(d => d.added.length || d.removed.length)) report.tra.needsRefresh = true;
 }
 
+// ═══════════════ 高鐵官方逐日班次 ═══════════════
+// 上面那些探針都照不到高鐵:TDX_OPS 只列捷運業者,逐日名冊只比台鐵。2026-12-25 發現 App 懸賞選車讀的
+// data/thsr_schedule_dense.json 停在 7/9 那一天,加開車選不到、沒開的車反而選得到。
+// 比的是正式站正在供應的那份(App 自動更新也抓它),所以「改好了但沒上線」一樣會報。
+// 高鐵同車次不同日可能改點、改停靠,所以車次之外也比每站到離時刻。無基準、不必 --accept。
+const THSR_DAYS = 7;
+const SITE = process.env.RAIL_SITE || 'https://railisland.tw';
+async function probeThsr() {
+  const out = { days: [], rangeEnd: null, needsRefresh: false, error: null };
+  report.thsr = out;
+  try {
+    const get = async (u, headers) => {
+      for (let n = 0; ; n++) {
+        const r = await fetch(u, { headers, signal: AbortSignal.timeout(60000) }).catch(e => ({ ok: false, status: String(e.message || e) }));
+        if (r.ok) return r.json();
+        if (n >= 3) throw new Error(`HTTP ${r.status} ${u.split('?')[0]}`);
+        await new Promise(k => setTimeout(k, 8000 * (n + 1)));
+      }
+    };
+    const ours = await get(`${SITE}/data/thsr_schedule_dense.json?cb=${Date.now()}`, { 'user-agent': UA, 'cache-control': 'no-cache' });
+    out.rangeEnd = (ours.dateRange || [])[1] || null;
+    const token = await tdxToken();
+    const sec = t => { const [h, m, x] = t.split(':').map(Number); return h * 3600 + m * 60 + (x || 0); };
+    // 過了午夜的站 TDX 從 00:00 重新算,班表檔是一路往上加,所以都折回一天之內再比
+    const sig = stops => stops.map(([n, a, d]) => `${n} ${a % 86400} ${d % 86400}`).join('|');
+    const today = new Date(Date.now() + 8 * 3600e3);
+    for (let i = 0; i < THSR_DAYS; i++) {
+      const day = new Date(today.getTime() + i * 86400e3).toISOString().slice(0, 10);
+      if (i) await new Promise(k => setTimeout(k, 1200)); // TDX 限流
+      const raw = await get(`https://tdx.transportdata.tw/api/basic/v2/Rail/THSR/DailyTimetable/TrainDate/${day}?$format=JSON`, { authorization: 'Bearer ' + token });
+      const official = new Map(raw.map(r => [String(r.DailyTrainInfo.TrainNo), sig(r.StopTimes.map(s =>
+        [s.StationName.Zh_tw, sec(s.ArrivalTime || s.DepartureTime), sec(s.DepartureTime || s.ArrivalTime)]))]));
+      if (official.size < 100) throw new Error(`TDX ${day} 只有 ${official.size} 班,視為上游有問題`);
+      const mine = new Map((((ours.dates || {})[day]) || []).map(k => ours.trains[k])
+        .map(t => [String(t.train), sig(t.stops.map(s => [s.name, s.arrSec, s.depSec]))]));
+      out.days.push({ day, official: official.size, ours: mine.size,
+        added: [...official.keys()].filter(n => !mine.has(n)).sort(),
+        removed: [...mine.keys()].filter(n => !official.has(n)).sort(),
+        retimed: [...official.keys()].filter(n => mine.has(n) && mine.get(n) !== official.get(n)).sort() });
+    }
+    out.needsRefresh = out.days.some(d => d.added.length || d.removed.length || d.retimed.length);
+  } catch (e) { out.error = String(e.message || e); }
+}
+
 // ═══════════════ 探針四:北捷自家會員 API(經 /api/trtc-live) ═══════════════
 // 為什麼要另立一支:**雙北捷運不走 TDX**。北捷的名冊與到站倒數來自自家會員 API
 // (api.metro.taipei 的 getTrackInfo,見 worker.js「北捷官方會員 API 代理」那段;
@@ -526,6 +570,7 @@ try {
   if (want('trtc')) await probeTrtc();
   if (want('news')) await probeNews();
   if (want('tra')) await probeTra();
+  if (want('thsr')) await probeThsr();
 } catch (e) { probeFailed = true; report.fatal = String(e.stack || e); }
 
 // 北捷這面的健康度也算「要處理」:上游斷線與結構變動同樣會讓站上畫錯,
@@ -535,7 +580,8 @@ const acted = report.tdx.changed.length || report.news.newItems.length || (repor
   || report.trtc.added.length || report.trtc.gone.length || report.trtc.health.length
   // 站清單三種都要人看:具名命中(等的新站上架了)、指紋變動(有站被加/刪/改名),
   // 以及探針自己看不到站——陰性結果不可信,不能靜靜 exit 0(比照上面北捷健康度那條)。
-  || (traSt && (traSt.hits.length || traSt.changed || traSt.error));
+  || (traSt && (traSt.hits.length || traSt.changed || traSt.error))
+  || (report.thsr && (report.thsr.needsRefresh || report.thsr.error)); // 沒比成也要有人看
 report.verdict = probeFailed ? 'probe-error' : acted ? 'action' : 'clean';
 
 // ── 人看的摘要 ──
@@ -586,6 +632,15 @@ if (hm.tra && hm.tra.roster) {
     for (const d of diff) console.log(`  ${d.day} 官方 ${d.official} 班(ODS ${d.updateTime})、班表 ${d.ours} 班:`
       + [d.added.length ? `官方多出 ${d.added.join('、')}` : null, d.removed.length ? `班表多出 ${d.removed.join('、')}` : null].filter(Boolean).join(';'));
   }
+}
+if (hm.thsr) {
+  const diff = hm.thsr.days.filter(d => d.added.length || d.removed.length || d.retimed.length);
+  const list = (label, a) => a.length ? `${label} ${a.slice(0, 12).join('、')}${a.length > 12 ? `…共 ${a.length} 班` : ''}` : null;
+  console.log('\n▍高鐵官方逐日班次(TDX vs 正式站班表檔):' + (hm.thsr.error ? `✗ 沒比成:${hm.thsr.error}`
+    : diff.length ? `${hm.thsr.days.length} 天裡 ${diff.length} 天對不上  ⚠ 需重抓上線(npm run fetch-schedule && npm run check-schedule,與台鐵同一條)`
+      : `今天起 ${hm.thsr.days.length} 天逐班相同(檔案到 ${hm.thsr.rangeEnd})`));
+  for (const d of diff) console.log(`  ${d.day} 官方 ${d.official} 班、班表檔 ${d.ours} 班:`
+    + [list('官方多出', d.added), list('班表多出', d.removed), list('時刻或停靠不同', d.retimed)].filter(Boolean).join(';'));
 }
 if (hm.tra && hm.tra.stations) {
   const st = hm.tra.stations;

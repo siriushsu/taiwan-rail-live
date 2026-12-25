@@ -1,8 +1,5 @@
 #!/usr/bin/env node
-// 高鐵當日時刻表 → 前端 sched 模式資料檔,輸出兩檔:
-//   data/thsr_schedule_dense.json  班表(schema 同 tra_schedule_dense.json)
-//     { system, date, source_notes, types:[{key,color}],
-//       trains:[{ train, typeName, carName, color, stops:[{name,lat,lon,order,arrSec,depSec,stop}] }] }
+// 高鐵當日時刻表 → 前端 sched 模式的軌道檔（班表檔由 build_thsr_days.mjs 產）:
 //   data/thsr_track.json           軌道底圖(schema 同 tra.json 的 lines[])
 //     { system, source_notes, lines:[{ id, name, color, shape:[[lat,lon]…], shapeLen, stations:[{name,lat,lon,d}] }] }
 // 輸入(由 fetch_thsr.py 抓):data/tdx/THSR_{Station,Shape,DailyTimetable}.json
@@ -172,15 +169,7 @@ for (const rec of daily) {
   });
 }
 
-const date = (daily[0] && daily[0].TrainDate || '').replace(/-/g, '');
-const out = {
-  system: '高鐵時刻表',
-  date,
-  source_notes: `時刻表來源:交通部 TDX Rail/THSR/DailyTimetable/Today(${date} 當日逐車次,含加開/停駛);路線幾何 Rail/THSR/Shape;站間通過點沿路線幾何依弧長內插`,
-  types: [{ key: '高鐵', color: THSR_COLOR }],
-  trains,
-};
-writeFileSync(path.join(ROOT, 'data/thsr_schedule_dense.json'), JSON.stringify(out));
+// 班表檔 data/thsr_schedule_dense.json 改由 build_thsr_days.mjs 產（逐日）；這裡只留軌道檔，不要再寫單日版蓋掉它。
 
 // 軌道底圖:單線 = RDP 簡化後的 THSR 主線;stations 依南下(弧長遞增)排序供貼軌
 const stationList = [...stMap.values()].sort((a, b) => a.s - b.s)

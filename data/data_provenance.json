@@ -236,13 +236,13 @@
    "checksum": "3945fbe83c174d40dee022af41f1a1b0"
   },
   "data/thsr_schedule_dense.json": {
-   "sourceDescription": "時刻表來源:交通部 TDX Rail/THSR/DailyTimetable/Today(20260709 當日逐車次,含加開/停駛);路線幾何 Rail/THSR/Shape;站間通過點沿路線幾何依弧長內插",
+   "sourceDescription": "時刻表來源:交通部 TDX Rail/THSR/DailyTimetable/TrainDate(2026-12-23…2027-01-05 逐日車次,含加開/停駛,2026-12-23T03:11:42Z 抓取);trains 是各日去重後的班次,某一天開哪些車看 dates;",
    "sourceField": "source_notes",
-   "effectiveDate": "20260709",
-   "effectiveDateField": "date",
+   "effectiveDate": "2026-12-23…2027-01-05",
+   "effectiveDateField": "dateRange",
    "geometrySource": "TDX",
    "coordinateBasis": "未載明(TDX 回傳 PositionLat/PositionLon,payload 無 CRS 欄位)",
-   "checksum": "98dd578c73a007df753bf7d2fd22ae33"
+   "checksum": "441d43c54979b9a12cc5f46badcfa8a3"
   },
   "data/thsr_track.json": {
    "sourceDescription": "交通部 TDX Rail/THSR/Shape(路線幾何,RDP 簡化)與 Rail/THSR/Station(站點),2026-07 抓取",
@@ -413,7 +413,7 @@
    "effectiveDateField": "date",
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "9f245aacc1e9da2ab8f311d34b682805"
+   "checksum": "aca8b11bc31ddd15870f91656c37d34e"
   },
   "data/trtc.json": {
    "sourceDescription": "信義東延段廣慈/奉天宮站(R01):站點座標取 TDX 官方值(2026-09-10 上架後換掉先行補入的 OSM 值);線形取自 OSM(TDX 的 R 線幾何仍無東延段);沿線里程指 OSM 月台停車點;站間行駛時間仍為估算(TDX 尚未提供 R01 區間),上架後應以官方值取代;",

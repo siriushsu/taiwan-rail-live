@@ -168,7 +168,8 @@ console.log(`[準備] fixture ${FIX.map(f => `${f.label}=${f.daily.length} 班`)
 // ══════════════════════════ V2: 結構等價 ══════════════════════════
 {
   const { doc } = thsrConvertDaily(FA.daily, FA.label, stationMap);
-  const topKeysWant = Object.keys(currentDenseDoc).sort();
+  // 靜態檔是逐日聯集，多了 dates／dateRange；API 給的是單日文件，沒有這兩個
+  const topKeysWant = Object.keys(currentDenseDoc).filter(k => k !== 'dates' && k !== 'dateRange').sort();
   const topKeysGot = Object.keys(doc).sort();
   ok('V2 頂層鍵完全相同', JSON.stringify(topKeysWant) === JSON.stringify(topKeysGot), `want=${topKeysWant} got=${topKeysGot}`);
   const trainKeysWant = Object.keys(currentDenseDoc.trains[0]).sort();
@@ -1166,9 +1167,12 @@ async function runV5() {
         await page.goto(BASE, { waitUntil: 'domcontentloaded' });
         await waitReady(page);
         const r = await readThsr(page);
-        ok(`V5-${engineName}(b) API 500→退回靜態檔(日期=現行 dense 檔 ${currentDenseDoc.date})`,
-          r.found && r.date === currentDenseDoc.date, JSON.stringify(r));
-        ok(`V5-${engineName}(b) 靜態檔車數與現行檔一致(${currentDenseDoc.trains.length})`, r.trainCount === currentDenseDoc.trains.length, `got=${r.trainCount}`);
+        // 靜態檔是逐日聯集:退路要剛好是今天那幾班,加上昨天開、過了午夜還在跑的班
+        const isoTW = back => new Date(Date.now() + 8 * 3600e3 - back * 86400e3).toISOString().slice(0, 10);
+        const dayTrains = iso => (currentDenseDoc.dates[iso] || []).map(i => currentDenseDoc.trains[i]);
+        const wantN = dayTrains(isoTW(0)).length + dayTrains(isoTW(1)).filter(t => t.stops[t.stops.length - 1].arrSec >= 86400).length;
+        ok(`V5-${engineName}(b) API 500→退回靜態檔的今天(${isoTW(0)})`, r.found && r.date === isoTW(0), JSON.stringify(r));
+        ok(`V5-${engineName}(b) 退路車數＝今天的班＋昨天跨夜的班(${wantN})`, dayTrains(isoTW(0)).length > 0 && r.trainCount === wantN, `got=${r.trainCount}`);
         ok(`V5-${engineName}(b) 高鐵車仍畫得出來(退路真的接上)`, r.hasHsrTrains === true, JSON.stringify(r));
         ok(`V5-${engineName}(b) 零 pageerror/console.error(除資源載入雜訊)`, errs.length === 0, errs.slice(0, 3).join(' | '));
         await ctx.close();
