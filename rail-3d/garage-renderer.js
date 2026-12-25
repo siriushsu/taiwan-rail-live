@@ -3,6 +3,7 @@
 import * as THREE from './vendor/three.module.js';
 import {createCoast,createCoastReflection} from './garage-coast.js';
 import {createLoop} from './garage-loop.js';
+import {createShade,createContact,createStudio} from './garage-shade.js';
 import {loadGarageModel,createConsist,COACH_LEAD} from './garage-model.js';
 import {createDiorama,SCENES} from './garage-diorama.js';
 import {dressConsist,outfitSystem,modelOutfitSystem,wornOutfits,outfitSeason,outfitSwitchOn,setOutfitSwitch,OUTFIT_ITEMS} from './xmas-outfit.js';
@@ -24,21 +25,33 @@ export function createRenderer(onLost = () => {}) {
   for (const [color,intensity,pos] of [['#fff5e6',3,[7,-9,14]],['#d7e8ff',1.5,[-7,5,8]]]) {
     const light = new THREE.DirectionalLight(color,intensity);light.position.set(...pos);scene.add(light);lights.push(light);
   }
-  const studio = new THREE.Scene();studio.background = new THREE.Color(.30,.34,.38);
-  const cards=[];
-  for(const [position,size,strength] of [[[9,-8,11],[8,3],4.8],[[-9,5,7],[7,4],2.8],[[0,1,14],[9,5],3.6]]) {
-    const card=new THREE.Mesh(new THREE.PlaneGeometry(...size),new THREE.MeshBasicMaterial({color:new THREE.Color(strength,strength,strength),side:THREE.DoubleSide}));
-    card.position.set(...position);card.lookAt(0,0,1);studio.add(card);cards.push(card);
+  // 攝影棚的反光、暗部與近看那一格車底的影子（garage-shade.js）。
+  const environment=createStudio(renderer);scene.environment=environment.texture;
+  const shade=createShade(renderer),contact=createContact(renderer),key=lights[0];scene.add(contact.group,key.target);
+  key.shadow.mapSize.set(2048,2048);key.shadow.bias=-.0002;
+  // 主光的影子只框住這一格的東西：half＝半徑（世界單位）。
+  function castKey(on,x=0,y=0,z=0,half=1,way=[7/17,-9/17,14/17]){
+   key.castShadow=on;renderer.shadowMap.enabled=on;if(!on)return;
+   key.target.position.set(x,y,z);key.position.set(x+way[0]*half*3,y+way[1]*half*3,z+way[2]*half*3);Object.assign(key.shadow.camera,{left:-half,right:half,top:half,bottom:-half,near:half,far:half*5});key.shadow.camera.updateProjectionMatrix();key.shadow.normalBias=half*.0035;
   }
-  const pmrem=new THREE.PMREMGenerator(renderer), environment=pmrem.fromScene(studio,.07,.1,60);
-  scene.environment=environment.texture;cards.forEach(c=>{c.geometry.dispose();c.material.dispose();});pmrem.dispose();
+  // 跑不動就自動退級：2＝暗部＋投影，1＝只留投影，0＝都不畫。每種畫面頭幾格等 GPU 畫完量時間（前兩格在編著色器，不算；剛換車或換場景的那一格在上傳模型，也不算），取最快的一格比。
+  const paces=new Map(),onePixel=new Uint8Array(4);
+  const paceOf=key=>paces.get(key)||(paces.set(key,{level:2,n:0,best:Infinity}),paces.get(key));
+  function timed(pace,floor,draw){
+   if(pace.n>=6||pace.level<=floor)return draw();
+   if(pace.seen!==loadKey){pace.seen=loadKey;return draw();}
+   const start=performance.now(),out=draw(),gl=renderer.getContext();gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,onePixel);
+   if(pace.n++>=2)pace.best=Math.min(pace.best,performance.now()-start);
+   if(pace.n===6&&pace.best>(pace.level===2?14:24))Object.assign(pace,{level:pace.level-1,n:0,best:Infinity});
+   return out;
+  }
   const trainRoot=new THREE.Group();scene.add(trainRoot);
   let coast,loop,primary,consist,car,abort,coastalReflection,reflectedTheme,diorama,revision=0,disposed=false,lost=false,id='',loadKey='',dioramaKey='',family='';
   const focus=new THREE.Vector3(),project=new THREE.Vector3(),loopFocus=new THREE.Vector3(),viewRight=new THREE.Vector3(),viewUp=new THREE.Vector3();
   const dropDiorama=()=>{diorama?.dispose();diorama=null;dioramaKey='';};
   // 聖誕換裝（兌換品，xmas-outfit.js）：近看那一節、環形與海岸的編組，draw 帶 outfit.train 才掛；關掉、換車、編組重建就拆。
   // 近看的網格沒有歸零（同 createConsist 的 body 位移），掛在一個反向位移的 holder 裡，裝飾才落在車身上。
-  let dressedCar=null,dressedConsist=null;
+  let dressedCar=null,dressedConsist=null,shadowOf=null;
   const undress=()=>{dressedCar?.o.dispose();dressedCar?.holder.removeFromParent();dressedCar=null;dressedConsist?.o.dispose();dressedConsist=null;};
   function dress(on,onScene){
    const lead={leadFamily:COACH_LEAD[id]?.family};
@@ -61,42 +74,42 @@ export function createRenderer(onLost = () => {}) {
       const key=nextId+':'+mode+(mode==='scene'?':'+sceneId:'');if(key===loadKey){revision++;abort?.abort();return;}
       const ticket=++revision;abort?.abort();abort=new AbortController();const {signal}=abort;
       if(id!==nextId){clear();const a=await loadGarageModel(nextId,signal);if(disposed||ticket!==revision){a.dispose();return;}
-        primary=a;car=new THREE.Mesh(a.geometry,a.materials);trainRoot.add(car);id=nextId;
+        primary=a;car=new THREE.Mesh(a.geometry,a.materials);car.castShadow=car.receiveShadow=true;trainRoot.add(car);id=nextId;
       }
-      if((mode==='loop'||mode==='track')&&!consist){const c=await createConsist(id,primary,signal);if(disposed||ticket!==revision){c.dispose();return;}consist=c;scene.add(c.root);}
-      if(mode==='scene'&&dioramaKey!==sceneId){dropDiorama();const d=await createDiorama(renderer,sceneId,id,primary,{family:nextFamily,signal,mates});if(disposed||ticket!==revision){d.dispose();return;}diorama=d;dioramaKey=sceneId;}
+      if((mode==='loop'||mode==='track')&&!consist){const c=await createConsist(id,primary,signal);if(disposed||ticket!==revision){c.dispose();return;}consist=c;c.root.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true;});scene.add(c.root);}
+      if(mode==='scene'&&dioramaKey!==sceneId){dropDiorama();const d=await createDiorama(renderer,sceneId,id,primary,{family:nextFamily,signal,mates,shade});if(disposed||ticket!==revision){d.dispose();return;}diorama=d;dioramaKey=sceneId;}
       if(!disposed&&ticket===revision){loadKey=key;family=nextFamily||'';}
     },
     draw(target,row,angle,options={}){
       if(disposed||lost||row.id!==id||!car)return false;
       const onDiorama=options.mode==='scene',pan=options.pan||[0,0];
       if(onDiorama&&(!diorama||dioramaKey!==options.scene))return false;
-      const rect=target.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,onDiorama&&options.lite?1:1.5),w=Math.max(1,Math.round(rect.width*dpr)),h=Math.max(1,Math.round(rect.height*dpr)),aspect=w/h;
+      const rect=target.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,onDiorama&&options.lite?1:options.lite?1.5:2),w=Math.max(1,Math.round(rect.width*dpr)),h=Math.max(1,Math.round(rect.height*dpr)),aspect=w/h;
       if(target.width!==w||target.height!==h){target.width=w;target.height=h;}
       if(renderer.domElement.width!==w||renderer.domElement.height!==h)renderer.setSize(w,h,false);
       if(onDiorama){
         // 海岸行旅的燈材質跟場景的編組共用，先關掉；場景的車燈每節車另有一份材質（garage-coast.js createTrainLamps）。
         if(coast){coast.group.visible=false;coast.lights(null);}
         const zoom=Math.max(.7,Math.min(1.8,options.zoom??1)),elevation=Math.max(.2,Math.min(1.2,options.elevation??diorama.meta.world));
+        diorama.light(options.period);
         for(const a of new Set(diorama.consists.flatMap(x=>x.cars.map(c=>c.asset))))for(const m of [...a.materials,...a.lockedMaterials])if(m.name==='glass'||m.name==='glass:locked'){
           if(m.envMap!==diorama.scene.environment){m.envMap=diorama.scene.environment;m.needsUpdate=true;}m.envMapIntensity=1;
         }
         this.festive=row.owned&&primary.materials.some(m=>m.userData.festoon!==undefined);
-        const shot=diorama.draw(w,h,{period:options.period,time:options.time||0,trainView:!!options.trainView,yaw:angle,elevation,zoom,owned:row.owned,lite:!!options.lite,lights:options.lights!==false,pan,
-          outfit:{train:!!options.outfit?.train&&row.owned,station:!!options.outfit?.station}});
+        const pace=paceOf('scene:'+options.scene+!!options.trainView),shot=timed(pace,1,()=>diorama.draw(w,h,{shaded:pace.level>1,period:options.period,time:options.time||0,trainView:!!options.trainView,yaw:angle,elevation,zoom,owned:row.owned,lite:!!options.lite,lights:options.lights!==false,pan,
+          outfit:{train:!!options.outfit?.train&&row.owned,station:!!options.outfit?.station}}));
         const ctx=target.getContext('2d');ctx.clearRect(0,0,w,h);ctx.drawImage(renderer.domElement,0,0);
         Object.assign(target.dataset,{rendered:id,appearance:'blender-original',lock:row.owned?'off':'grey',vertices:String(primary.geometry.attributes.position.count),mode:'scene',scene:options.scene,
-          yaw:String(angle),zoom:String(zoom),elevation:String(elevation),drawCalls:String(renderer.info.render.calls),triangles:String(renderer.info.render.triangles),carCount:'3',projection:'orthographic',
-          period:shot.period,distance:String(shot.distance),trainView:String(!!options.trainView),shadows:String(shot.shadows),catenary:String(diorama.wires),inTunnel:String(shot.inTunnel),lampHalos:String(shot.halos),pixelRatio:String(dpr),
+          yaw:String(angle),zoom:String(zoom),elevation:String(elevation),drawCalls:String(shot.calls),triangles:String(shot.triangles),carCount:'3',projection:'orthographic',
+          period:shot.period,distance:String(shot.distance),trainView:String(!!options.trainView),shadows:String(shot.shadows),effects:String(pace.level),catenary:String(diorama.wires),inTunnel:String(shot.inTunnel),lampHalos:String(shot.halos),pixelRatio:String(dpr),
           formation:JSON.stringify(boundsIn(diorama.consist.cars,diorama.camera,w,h))});
         // 這一幀的鏡頭留給手勢換算（train-garage.js lens）；u＝每 CSS px 幾個世界單位。
         this.view={key:'scene:'+options.scene+(options.trainView?':train':''),u:2*shot.span/rect.height,zoom,base:shot.base,box:shot.box,pan:[shot.focus[0]-shot.base[0],shot.focus[1]-shot.base[1]]};
         Object.assign(target.dataset,{focus:JSON.stringify(shot.focus),probe:probe(diorama.camera,shot.focus,rect),pan:JSON.stringify(this.view.pan)});
         return true;
       }
-      renderer.shadowMap.enabled=false; // 只有場景頁有投影的太陽
-      const elevation=Math.max(.08,Math.min(1.48,options.elevation??.39)),onTrack=options.mode==='track',onLoop=options.mode==='loop',onScene=onTrack||onLoop;
-      car.material=row.owned?primary.materials:primary.lockedMaterials;dress(!!options.outfit?.train&&row.owned,onScene)?.update(options.period||'day');trainRoot.visible=!onScene;if(consist)consist.root.visible=onScene;if(loop)loop.group.visible=onLoop;if(coast)coast.group.visible=onTrack;
+          const elevation=Math.max(.08,Math.min(1.48,options.elevation??.39)),onTrack=options.mode==='track',onLoop=options.mode==='loop',onScene=onTrack||onLoop,pace=paceOf(onTrack?'track':onLoop?'loop':'model');
+      car.material=row.owned?primary.materials:primary.lockedMaterials;dress(!!options.outfit?.train&&row.owned,onScene)?.update(options.period||'day');trainRoot.visible=!onScene;contact.group.visible=!onScene;if(consist)consist.root.visible=onScene;if(loop)loop.group.visible=onLoop;if(coast)coast.group.visible=onTrack;
       const zoom=Math.max(.7,Math.min(3,options.zoom??1));camera.zoom=coastCamera.zoom=zoom;
       let view=camera,u,base,box,baseAt;
       if(onTrack){
@@ -109,7 +122,7 @@ export function createRenderer(onLost = () => {}) {
         const theme=coast.update(options.distance||0,options.period,view,options.time||0);coast.shadow.scale.x=consist.length/14;
         if(reflectedTheme!==theme){const reflection=createCoastReflection(renderer,theme);coastalReflection?.dispose();coastalReflection=reflection;reflectedTheme=theme;}scene.environment=coastalReflection.texture;
         hemi.color.set(theme.ambient);hemi.groundColor.set('#525c4a');hemi.intensity=theme.night?.75:1.05;
-        lights[0].color.set(theme.light);lights[0].intensity=theme.power;lights[0].position.set(-45,-25,theme.night?32:42);lights[1].intensity=theme.night?.28:.7;
+        castKey(pace.level>0,0,0,1,consist.length/2+2,[-.50,-.58,.643]);lights[0].color.set(theme.light);lights[0].intensity=theme.power;coast.lite(!!options.lite);lights[1].intensity=theme.night?.28:.7;
         if(!scene.fog)scene.fog=new THREE.FogExp2();scene.fog.color.set(theme.horizon);scene.fog.density=theme.night?.0024:.0018;renderer.toneMappingExposure=theme.night?.75:1.0;
         scene.updateMatrixWorld(true);
         // options.lights===false 關車燈（同 App 的 r3dCoastLights 0），給量玻璃反射的閘門用。
@@ -120,12 +133,12 @@ export function createRenderer(onLost = () => {}) {
         target.dataset.formation=JSON.stringify(bounds);target.dataset.coastAnchors=JSON.stringify(anchors);target.dataset.carCount='3';target.dataset.projection='perspective';
         target.dataset.trackX=String(-(options.distance||0));target.dataset.trackY='0';target.dataset.trackHeading=String(heading);target.dataset.distance=String(options.distance||0);target.dataset.period=options.period||'day';
       }else{
-        if(coast){coast.group.visible=false;coast.lights(null);}scene.environment=environment.texture;scene.fog=null;hemi.color.set('#e6efff');hemi.groundColor.set('#938670');hemi.intensity=1.75;lights[0].color.set('#fff5e6');lights[0].position.set(7,-9,14);lights[0].intensity=3;lights[1].intensity=1.5;renderer.toneMappingExposure=1.02;
+        if(coast){coast.group.visible=false;coast.lights(null);}scene.environment=environment.texture;scene.fog=null;hemi.color.set('#e6efff');hemi.groundColor.set('#938670');hemi.intensity=.5;lights[0].color.set('#fff3e2');lights[0].intensity=2.3;lights[1].intensity=.6;renderer.toneMappingExposure=1.09;
         if(onLoop){
-          if(!consist)return false;if(!loop){loop=createLoop();scene.add(loop.group);}loop.group.visible=true;
+          if(!consist)return false;if(!loop){loop=createLoop(renderer);scene.add(loop.group);}loop.group.visible=true;loop.lite(!!options.lite);
           consist.update(row.owned);consist.follow(loop,options.distance||0,options.direction);
           const horizontal=loop.half*Math.abs(Math.sin(angle))+loop.outer,vertical=Math.sin(elevation)*(loop.half*Math.abs(Math.cos(angle))+loop.outer)+2.3*Math.cos(elevation),span=Math.max(horizontal/aspect,vertical)*1.07;
-          scene.updateMatrixWorld(true);focus.set(0,0,1.0);
+          renderer.toneMappingExposure=.94;castKey(pace.level>0,0,0,0,loop.half+loop.outer+.4);scene.updateMatrixWorld(true);focus.set(0,0,1.0);
           {
             // 依畫面方向取得整列車的中心，彎道也同時照顧前、中、後三節。
             // 100% 保留全景；100–120% 隨縮放連續轉向列車，之後鎖住編組。每幀都算：手勢以游標為準縮放時要知道放大後焦點在哪（baseAt）。
@@ -149,7 +162,8 @@ export function createRenderer(onLost = () => {}) {
           target.dataset.poses=JSON.stringify(consist.cars.map(c=>({model:c.id,x:c.car.position.x,y:c.car.position.y,heading:c.car.rotation.z,length:c.length})));
           target.dataset.formation=JSON.stringify(consist.cars.map(c=>{const b=new THREE.Box3().setFromObject(c.car),points=[];for(const x of [b.min.x,b.max.x])for(const y of [b.min.y,b.max.y])for(const z of [b.min.z,b.max.z]){project.set(x,y,z).project(camera);points.push([(project.x+1)*w/2,(1-project.y)*h/2]);}return{model:c.id,left:Math.min(...points.map(p=>p[0])),right:Math.max(...points.map(p=>p[0])),top:Math.min(...points.map(p=>p[1])),bottom:Math.max(...points.map(p=>p[1]))};}));
         }else{
-        const {size,center}=primary,diag=Math.hypot(size.x,size.y),span=Math.max(diag/2/aspect,diag*Math.sin(elevation)/2+size.z*Math.cos(elevation)/2)*1.12;
+        const {size,center}=primary,diag=Math.hypot(size.x,size.y);castKey(pace.level>0,center.x,center.y,center.z,diag*.62);contact.frame.set(w,h);if(shadowOf!==car){shadowOf=car;contact.update(trainRoot,primary.geometry.boundingBox);}
+        const span=Math.max(diag/2/aspect,diag*Math.sin(elevation)/2+size.z*Math.cos(elevation)/2)*1.12;
         // 平移：焦點限在車身底面再往外半個畫面高（這個縮放下），車身最近的一點還在畫面裡。
         const margin=.5*span/zoom;base=[center.x,center.y];box=[center.x-size.x/2-margin,center.y-size.y/2-margin,center.x+size.x/2+margin,center.y+size.y/2+margin];u=2*span/(zoom*rect.height);
         focus.set(Math.max(box[0],Math.min(box[2],center.x+pan[0])),Math.max(box[1],Math.min(box[3],center.y+pan[1])),center.z);
@@ -162,9 +176,11 @@ export function createRenderer(onLost = () => {}) {
       }
       // 燈串：近看與環形是攝影棚的亮度，海岸行旅照時段；沒入庫掛的是灰階材質，不會亮。festive＝這一幀有燈在跑，舞台要一直重畫。
       this.festive=lightFestoon(onScene?consist.cars.map(c=>c.body):[car],onTrack?options.period||'day':'studio',options.lights!==false);
-      renderer.render(scene,view);const ctx=target.getContext('2d');ctx.clearRect(0,0,w,h);ctx.drawImage(renderer.domElement,0,0);
+      // 海岸的遠景只有天空與海，暗部只算得到列車與近岸。
+      const calls=timed(pace,0,()=>{renderer.render(scene,view);const {calls}=renderer.info.render;if(pace.level>1)shade.draw(scene,view,w,h,{unit:onScene?1:primary.size.y/1.25,strength:onTrack&&options.period==='night'?.6:1});return calls;});
+      const ctx=target.getContext('2d');ctx.clearRect(0,0,w,h);ctx.drawImage(renderer.domElement,0,0);
       target.dataset.rendered=id;target.dataset.appearance='blender-original';target.dataset.lock=row.owned?'off':'grey';target.dataset.vertices=String(primary.geometry.attributes.position.count);
-      target.dataset.mode=onLoop?'loop':onTrack?'track':'model';target.dataset.yaw=String(angle);target.dataset.zoom=String(zoom);target.dataset.elevation=String(elevation);target.dataset.drawCalls=String(renderer.info.render.calls);
+      target.dataset.mode=onLoop?'loop':onTrack?'track':'model';target.dataset.yaw=String(angle);target.dataset.zoom=String(zoom);target.dataset.elevation=String(elevation);target.dataset.drawCalls=String(calls);target.dataset.effects=String(pace.level);
       this.view={key:target.dataset.mode,u,zoom,base,box,baseAt,pan:[focus.x-base[0],focus.y-base[1]]};
       Object.assign(target.dataset,{focus:JSON.stringify([focus.x,focus.y,focus.z]),probe:probe(view,[focus.x,focus.y,focus.z],rect),pan:JSON.stringify(this.view.pan)});
       return true;
@@ -179,6 +195,6 @@ export function createRenderer(onLost = () => {}) {
       if(coast){scene.remove(coast.group);coast.dispose();coast=null;}if(loop){scene.remove(loop.group);loop.dispose();loop=null;}
       coastalReflection?.dispose();coastalReflection=null;reflectedTheme=undefined;scene.environment=environment.texture;scene.fog=null;
       renderer.setSize(1,1,false);},
-    dispose(){disposed=true;revision++;abort?.abort();clear();coast?.dispose();loop?.dispose();coastalReflection?.dispose();environment.dispose();renderer.dispose();renderer.forceContextLoss();}
+    dispose(){disposed=true;revision++;abort?.abort();clear();coast?.dispose();loop?.dispose();coastalReflection?.dispose();environment.dispose();shade.dispose();contact.dispose();key.shadow.map?.dispose();renderer.dispose();renderer.forceContextLoss();}
   };
 }

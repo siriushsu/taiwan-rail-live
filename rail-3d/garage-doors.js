@@ -1,6 +1,7 @@
 // 車門：讀車模 doors 中繼資料（garage-doors-v1），依門開度在頂點著色器位移門扇。門扇與車身仍是同一次繪製，draw call 不增加。
 // 任何需要門位置的程式（乘客走位、驗收）都從 doorOffset 算，不讀 GPU。
 import * as THREE from './vendor/three.module.js';
+import {glazeCabin} from './garage-finish.js';
 export const MAX_DOORS=8,INWARD_SHARE=.4/3;
 const ease=t=>t*t*(3-2*t),clamp01=v=>Math.min(1,Math.max(0,v));
 // 門開度 0..1 → 車模座標位移：前 0.4 秒內退到壁袋平面，後 2.6 秒滑進壁袋；關門倒過來走同一條路。
@@ -57,11 +58,12 @@ const FRAGMENT_HEAD='#include <common>\nuniform vec3 doorGlowColor;\nvarying flo
 const FRAGMENT_GLOW='#include <emissivemap_fragment>\ntotalEmissiveRadiance+=doorGlowColor*vDoorGlow;';
 // 同一段 shader 修改、同一個快取鍵；uniform 則是每節車自己一份（onBeforeCompile 對每個材質各跑一次）。
 function patch(material,uniforms){
- material.onBeforeCompile=shader=>{shader.uniforms.doorOffsets=uniforms.doorOffsets;shader.uniforms.doorGlowColor=uniforms.doorGlowColor;
+ const before=material.userData.cabin?glazeCabin(material).onBeforeCompile:null;
+ material.onBeforeCompile=(shader,renderer)=>{before?.call(material,shader,renderer);shader.uniforms.doorOffsets=uniforms.doorOffsets;shader.uniforms.doorGlowColor=uniforms.doorGlowColor;
   shader.vertexShader=shader.vertexShader.replace('#include <common>',VERTEX_HEAD).replace('#include <begin_vertex>',VERTEX_MOVE);
   // 深度材質沒有自發光那一段，只多宣告不使用。
   if(shader.fragmentShader)shader.fragmentShader=shader.fragmentShader.replace('#include <common>',FRAGMENT_HEAD).replace('#include <emissivemap_fragment>',FRAGMENT_GLOW);};
- material.customProgramCacheKey=()=>'garage-doors-v1';material.needsUpdate=true;return material;
+ material.customProgramCacheKey=()=>'garage-doors-v1'+(before?'|cabin':'');material.needsUpdate=true;return material;
 }
 export function createDoorControl(cars){
  const rows=[],q=new THREE.Quaternion(),v=new THREE.Vector3();

@@ -1,5 +1,7 @@
 // 頭城海岸風景示意。天空、島、海、陸地與軌道全部經同一個世界座標及相機投影。
 import * as THREE from './vendor/three.module.js';
+import {glazeCabin} from './garage-finish.js';
+import {bushGeometry,skyward,tuftGeometry} from './garage-clutter.js';
 const THEMES={
  sunrise:{top:'#596f9c',horizon:'#f6c8a4',sea:'#306b88',shallow:'#5da3ac',sun:'#ffe2b1',light:'#ffdbc0',ambient:'#adc1df',power:2.0,night:0,sunZ:.045},
  day:{top:'#4193d0',horizon:'#c4e3ee',sea:'#125e89',shallow:'#369caa',sun:'#fff5db',light:'#fff4de',ambient:'#cee4f4',power:2.6,night:0,sunZ:.48},
@@ -27,7 +29,7 @@ const spillGLSL=`vec3 coastTrainSpill(vec3 p,vec4 cabin,vec4 beam){float ground=
 const lampGLSL='outgoingLight+=vec3(1.,.91,.68)*5.*lampHead.z*step(lampHead.x,lightWorld.x)*step(lightWorld.x,lampHead.y)+vec3(1.,.05,.02)*2.5*lampTail.z*(1.-lampTail.w)*step(lampTail.x,lightWorld.x)*step(lightWorld.x,lampTail.y);';
 const tailGLSL='outgoingLight+=vec3(1.,.05,.02)*2.5*lampTail.z*lampTail.w*step(lampTail.x,lightWorld.x)*step(lightWorld.x,lampTail.y);';
 // 車內燈在天花板：窗上緣亮、下緣（座椅背）暗；兩端駕駛室不亮。顏色、強度、下緣同 App（11-02 改暖、改柔）。
-const cabinGLSL='outgoingLight+=vec3(1.,.8,.52)*cabin.x*mix(.3,1.,smoothstep(.55,1.25,lightWorld.z))*smoothstep(cabin.y+.35,cabin.y+.8,lightWorld.x)*(1.-smoothstep(cabin.z-.8,cabin.z-.35,lightWorld.x));';
+const cabinGLSL='\n#ifdef GARAGE_CABIN\nvec3 inside=mix(vec3(1.),cabinView.rgb*1.5+.18,cabinView.w);\n#else\nvec3 inside=vec3(1.);\n#endif\noutgoingLight+=inside*vec3(1.,.8,.52)*cabin.x*mix(.3,1.,smoothstep(.55,1.25,lightWorld.z))*smoothstep(cabin.y+.35,cabin.y+.8,lightWorld.x)*(1.-smoothstep(cabin.z-.8,cabin.z-.35,lightWorld.x));';
 const groundGLSL='outgoingLight+=material.diffuseColor*coastTrainSpill(lightWorld,cabin,beam)/PI;';
 // 在 PBR 材質加世界座標，色調映射前把車燈光加進 outgoingLight（同 App 在 ACES 前加色）。燈關著時 uniform 全 0，畫面不變。
 // 快取鍵接上原本的鍵：道床已有 onBeforeCompile，不分開的話鋼軌會拿到道床的程式。
@@ -103,7 +105,7 @@ export function createTrainLamps(consist,environment,sharedBeam=null){
  // 從 litMaterials 複製：有車門的車那幾份是開門位移的複本（garage-doors.js），clone() 不帶 onBeforeCompile，接回去再疊燈；
  // 其餘是車模原本那份，海岸行旅可能已在上面疊過它自己的燈，照舊丟掉。
  const cars=consist.cars.map(c=>{const frame=c.body.matrixWorld.clone();
-  const materials=c.litMaterials.map((src,i)=>{if(!code[src.name])return src;const m=src.clone();if(src!==c.asset.materials[i])Object.assign(m,{onBeforeCompile:src.onBeforeCompile,customProgramCacheKey:src.customProgramCacheKey});if(m.name==='glass')Object.assign(m,{envMap:environment,envMapIntensity:1});clones.push(m);
+  const materials=c.litMaterials.map((src,i)=>{if(!code[src.name])return src;const m=src.clone();if(src!==c.asset.materials[i])Object.assign(m,{onBeforeCompile:src.onBeforeCompile,customProgramCacheKey:src.customProgramCacheKey});else glazeCabin(m);if(m.name==='glass')Object.assign(m,{envMap:environment,envMapIntensity:1});clones.push(m);
    return addLight(m,{...train,lampFrame:{value:frame}},code[m.name],true);});
   return{c,frame,inverse:frame.clone().invert(),materials};});
  // 車頭前 1.8 m、軌面上 1 m 的點光（同 App：場景的燈是 9 cd、7 m，這盞亮一點、照遠一點）；一直掛著、白天強度 0，燈數不變就不重編場景的材質。
@@ -174,13 +176,24 @@ export function createCoast(){
  const land=mesh(new THREE.PlaneGeometry(400,120,220,86).translate(0,-20,0),shader(`
  varying vec3 world;uniform float distance;${noiseGLSL}${shoreGLSL}
  void main(){vec3 p=position;float x=p.x-distance,sh=shoreAt(x);float dune=smoothstep(1.5,3.,abs(p.y))*(1.-smoothstep(4.,sh,p.y));
- p.z=-.18+dune*(.05+fbm(vec2(x*.35,p.y*.5))*.18)-smoothstep(sh-3.,sh+1.,p.y)*.62;
+ p.z=dune*(.05+fbm(vec2(x*.35,p.y*.5))*.18)-smoothstep(sh-3.,sh+1.,p.y)*.62;
  world=(modelMatrix*vec4(p,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);}`,`
- varying vec3 world;uniform float distance,night;uniform vec3 horizon;uniform vec4 cabin,beam;${noiseGLSL}${shoreGLSL}${spillGLSL}
- void main(){vec2 p=world.xy;p.x-=distance;float sh=shoreAt(p.x),grain=noise(p*95.),variation=fbm(p*.7);vec3 meadow=mix(vec3(.095,.16,.085),vec3(.24,.31,.13),variation);
- vec3 sand=mix(vec3(.18,.19,.175),vec3(.34,.33,.29),variation);vec3 c=mix(meadow,sand,smoothstep(sh-4.,sh-2.,p.y));c*=.82+grain*.32;
- c*=1.-smoothstep(sh-1.9,sh+.2,p.y)*.40;vec3 trainLight=c*coastTrainSpill(world,cabin,beam)*.3;c*=mix(1.,.32,night);c+=trainLight;c=mix(c,horizon,(1.-exp(-length(world-cameraPosition)*.002))*.6);${finish}}
- `,{toneMapped:false}));
+ varying vec3 world;uniform float distance,night;uniform vec3 horizon,sun;uniform vec4 cabin,beam;${noiseGLSL}${shoreGLSL}${spillGLSL}
+ void main(){vec2 p=world.xy;p.x-=distance;float sh=shoreAt(p.x),grain=noise(p*95.),variation=fbm(p*.7);float view=length(world-cameraPosition),near=1.-smoothstep(14.,34.,view);
+ // 草地：大片深淺、枯草斑、順著坡面的明暗，近處看得到一撮一撮的草
+ float wide=fbm(p*.16+7.),clump=fbm(p*vec2(2.3,3.1)),tuft=noise(p*vec2(15.,24.)),slope=fbm(p*.7+vec2(.16,.2))-variation;
+ vec3 meadow=mix(vec3(.085,.165,.060),vec3(.235,.335,.105),clamp(variation*.65+wide*.55-.08,0.,1.));
+ meadow=mix(meadow,vec3(.36,.36,.17),smoothstep(.56,.74,fbm(p*.42+31.))*.55);meadow*=(.80+clump*.42)*(1.+slope*1.5)*mix(1.,.74+tuft*.52,near);
+ // 道碴坡腳：踩實的土與碎石
+ float verge=1.-smoothstep(1.42,1.95+clump*.5,abs(p.y));meadow=mix(meadow,vec3(.25,.235,.195)*(.66+tuft*.6),verge*.85);
+ vec3 sand=mix(vec3(.18,.19,.175),vec3(.34,.33,.29),variation);vec3 c=mix(meadow,sand,smoothstep(sh-4.,sh-2.,p.y));c*=mix(1.,.82+grain*.32,.45+.55*near);
+ c*=1.-smoothstep(sh-1.9,sh+.2,p.y)*.40;vec3 trainLight=(c+vec3(.05,.03,0.))*coastTrainSpill(world,cabin,beam)*.5;c*=mix(mix(vec3(1.),sun,.5)*1.06,vec3(.27,.31,.37),night);c+=trainLight;c=mix(c,horizon,(1.-exp(-length(world-cameraPosition)*.002))*.6);${finish}}
+ `,{toneMapped:false}));land.position.z=-.18;
+ // 列車落在草地上的影子：跟草地同一片起伏，只畫影子。
+ const shade=new THREE.Mesh(land.geometry,material(new THREE.ShadowMaterial({color:'#0b1410',opacity:.42,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})));
+ shade.material.onBeforeCompile=s=>{s.uniforms.distance=uniforms.distance;s.vertexShader='uniform float distance;'+noiseGLSL+shoreGLSL+'\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  {float x=position.x-distance,sh=shoreAt(x);float dune=smoothstep(1.5,3.,abs(position.y))*(1.-smoothstep(4.,sh,position.y));transformed.z=dune*(.05+fbm(vec2(x*.35,position.y*.5))*.18)-smoothstep(sh-3.,sh+1.,position.y)*.62;}`);};
+ shade.position.z=-.18;shade.receiveShadow=true;group.add(shade);
  // 龜甲、龜首和低平龜尾是有深度的山體；細分山坡保留侵蝕溝與海崖，不用平面剪影。
  const islandGeometry=new THREE.PlaneGeometry(76,40,220,110),ip=islandGeometry.attributes.position;
  const colors=new Float32Array(ip.count*3);
@@ -206,29 +219,41 @@ export function createCoast(){
  const ground={cabin:uniforms.cabin,beam:uniforms.beam},receive=m=>addLight(m,ground,groundGLSL);
  const train={lampHead:uniforms.lampHead,lampTail:uniforms.lampTail,cabin:uniforms.cabin},lit=new WeakSet();
  const bedMat=material(new THREE.MeshStandardMaterial({color:'#7b817d',roughness:1}));
- bedMat.onBeforeCompile=s=>{s.uniforms.distance=uniforms.distance;s.vertexShader='varying vec3 groundPos;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ngroundPos=position;');s.fragmentShader='uniform float distance;varying vec3 groundPos;\n'+noiseGLSL+s.fragmentShader;s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat grain=noise(vec2((groundPos.x-distance)*65.,groundPos.y*65.));diffuseColor.rgb*=.64+grain*.65;');};receive(bedMat);
+ bedMat.onBeforeCompile=s=>{s.uniforms.distance=uniforms.distance;s.vertexShader='varying vec3 groundPos;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ngroundPos=position;');s.fragmentShader='uniform float distance;varying vec3 groundPos;\n'+noiseGLSL+s.fragmentShader;s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat grain=noise(vec2((groundPos.x-distance)*65.,groundPos.y*65.));float lump=noise(vec2((groundPos.x-distance)*19.,groundPos.y*19.));diffuseColor.rgb*=(.60+grain*.62)*(.80+lump*.42)*mix(vec3(1.),vec3(1.10,1.,.88),lump);');};receive(bedMat);
  function box(w,d,h,m,x,y,z){const o=mesh(new THREE.BoxGeometry(w,d,h),m);o.position.set(x,y,z);return o;}
- const bed=box(400,2.05,.14,bedMat,0,0,-.08);
- const steel=receive(new THREE.MeshStandardMaterial({color:'#85949b',roughness:.34,metalness:.75}));for(const y of [-.55,.55]){box(400,.07,.095,steel,0,y,.11);box(400,.13,.025,steel,0,y,.16);}
- const sleepers=new THREE.InstancedMesh(geometry(new THREE.BoxGeometry(.16,1.80,.10)),material(receive(new THREE.MeshStandardMaterial({color:'#756d60',roughness:1}))),321);group.add(sleepers);instances.push(sleepers);
+ // 道碴兩側有坡肩
+ const bed=box(400,2.05,.24,bedMat,0,0,-.13);{const at=bed.geometry.attributes.position;for(let i=0;i<at.count;i++)if(at.getZ(i)<0)at.setY(i,at.getY(i)*1.42);bed.geometry.computeVertexNormals();}
+ const steel=receive(new THREE.MeshStandardMaterial({color:'#85949b',roughness:.34,metalness:.75}));for(const y of [-.55,.55]){box(400,.07,.095,steel,0,y,.11);box(400,.13,.025,steel,0,y,.16).receiveShadow=true;}bed.receiveShadow=true;
+ const sleepers=new THREE.InstancedMesh(geometry(new THREE.BoxGeometry(.16,1.80,.10)),material(receive(new THREE.MeshStandardMaterial({color:'#756d60',roughness:1}))),321);sleepers.receiveShadow=true;group.add(sleepers);instances.push(sleepers);
  const dummy=new THREE.Object3D();
- // 草叢與岸邊碎石使用少量 instancing；它們和道床一起移動，遠島維持遠景。
- let seed=1977;const random=()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646;};
- const rocks=new THREE.InstancedMesh(geometry(new THREE.IcosahedronGeometry(1,0)),material(receive(new THREE.MeshStandardMaterial({color:'#7b8078',roughness:1}))),220),rockData=[];group.add(rocks);instances.push(rocks);
- for(let i=0;i<220;i++)rockData.push([random()*160-80,17.5+random()*2.1,.10+random()*.23,random()*6.28]);
- const blades=[];for(let j=0;j<3;j++){const a=j*2.1,dx=Math.cos(a)*.05,dy=Math.sin(a)*.05;blades.push(-dx,-dy,0,dx,dy,0,dx*.8,dy*.8,.24+j*.045);}
- const grassG=new THREE.BufferGeometry();grassG.setAttribute('position',new THREE.Float32BufferAttribute(blades,3));grassG.computeVertexNormals();
- const grass=new THREE.InstancedMesh(geometry(grassG),material(receive(new THREE.MeshStandardMaterial({color:'#7b9562',side:THREE.DoubleSide,roughness:1}))),620),grassData=[];group.add(grass);instances.push(grass);
- for(let i=0;i<620;i++)grassData.push([random()*160-80,i%2?-2.3-random()*4:2.3+random()*3,.5+random(),random()*6.28]);
- const shadow=mesh(new THREE.PlaneGeometry(14,2.2),new THREE.ShaderMaterial({transparent:true,depthWrite:false,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 v;void main(){float a=(1.-smoothstep(.2,.5,abs(v.y-.5)))*(1.-smoothstep(.43,.5,abs(v.x-.5)));gl_FragColor=vec4(.015,.025,.03,a*.27);}'}));shadow.position.z=-.001;
+ // 草叢、野花、灌木與岸邊碎石：位置固定，排成 160 長的一段、前後接兩份，整組跟著道床一起移動，每幀不用重算。
+ const TILE=160,meadow=new THREE.Group();group.add(meadow);
+ let seed=1977;const random=()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646;},tone=new THREE.Color();
+ const rise=y=>-.18+THREE.MathUtils.smoothstep(Math.abs(y),1.5,3)*(1-THREE.MathUtils.smoothstep(y,4,20))*.14-THREE.MathUtils.smoothstep(y,17,21)*.62;
+ function strew(count,g,m,place){const o=new THREE.InstancedMesh(geometry(g),material(receive(m)),count*2);
+  for(let i=0;i<count;i++){const x=random()*TILE;place(x);for(const k of [0,1]){dummy.position.x=x+k*TILE;dummy.updateMatrix();o.setMatrixAt(i*2+k,dummy.matrix);o.setColorAt(i*2+k,tone);}}
+  o.receiveShadow=true;o.userData.full=count;o.computeBoundingSphere();meadow.add(o);instances.push(o);return o;}
+ const put=(y,z,sx,sy,sz)=>{dummy.position.set(0,y,z);dummy.rotation.set(0,0,random()*6.28);dummy.scale.set(sx,sy,sz);};
+ // 靠鏡頭那側與軌道旁密，往海邊漸疏；一片一片長，不均勻撒
+ const patch=(x,y)=>.5+.5*Math.sin(x*Math.PI/20+Math.sin(y*.9)*1.4)*Math.cos(y*.7+Math.sin(x*Math.PI/8)*.8),side=()=>random()<.68?-1.95-Math.pow(random(),1.25)*11:1.95+Math.pow(random(),1.5)*13.5;
+ strew(2600,tuftGeometry(),skyward(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.95})),x=>{const y=side(),lush=patch(x,y),h=(.13+random()*.17)*(.7+lush*.75),dry=random()*.6+(1-lush)*.4;
+  put(y,rise(y)-.02,.8+random()*.8,.8+random()*.8,h);tone.setRGB(.095+dry*.12,.155+dry*.105,.034+dry*.026);});
+ const petals=['#f1eee0','#f0cf58','#d98fae'].map(color);
+ strew(420,new THREE.IcosahedronGeometry(1,0),new THREE.MeshStandardMaterial({roughness:.8}),x=>{const y=side(),r=patch(x,y)>.58?.030+random()*.022:0;put(y,rise(y)+.10+random()*.09,r,r,r*.7);tone.copy(petals[Math.floor(patch(x+40,y)*2.99)]);});
+ strew(130,bushGeometry(),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.92,flatShading:true}),x=>{const shore=random()<.72,y=shore?11+random()*5.6:random()<.5?-6.5-random()*6:3.4+random()*5,h=shore?.42+random()*.55:.28+random()*.3,t=.75+random()*.5;
+  put(y,rise(y)-.05,h*(1.1+random()*.6),h*(1+random()*.5),h);tone.setRGB(.085*t,.165*t,.062*t);});
+ strew(260,new THREE.IcosahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:'#7b8078',roughness:1,flatShading:true}),()=>{const y=17.5+random()*2.1,r=.10+random()*random()*.42;put(y,-.04,r,r,r*.65);tone.setScalar(.8+random()*.4);});
+ const shadow=mesh(new THREE.PlaneGeometry(14,2.5),new THREE.ShaderMaterial({transparent:true,depthWrite:false,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 v;void main(){float a=(1.-smoothstep(.2,.5,abs(v.y-.5)))*(1.-smoothstep(.43,.5,abs(v.x-.5)));gl_FragColor=vec4(.015,.022,.024,a*.52);}'}));shadow.position.z=-.001;
  const halos=createHalos();group.add(halos.mesh);
  let previousPeriod;
- return {group,island,land,sea,bed,sky,shadow,update(distance,period,camera,time=0){
+ return {group,island,land,sea,bed,sky,shadow,
+ // 手機草叢畫少一點：順序是隨機的，取前面就是均勻變疏。
+ lite(on){for(const o of meadow.children)o.count=2*Math.ceil(o.userData.full*(on?.45:1));},update(distance,period,camera,time=0){
   const p=THEMES[period]||THEMES.day;uniforms.distance.value=distance;uniforms.time.value=time;
   sky.position.copy(camera.position);
   if(period!==previousPeriod){for(const [key,value]of Object.entries({top:p.top,horizon:p.horizon,deep:p.sea,shallow:p.shallow,sun:p.sun}))uniforms[key].value.set(value);uniforms.night.value=p.night;uniforms.sunDir.value.set(-.24,.96,p.sunZ).normalize();previousPeriod=period;}
   const phase=wrap(distance,.5);for(let i=0;i<321;i++){dummy.position.set((i-160)*.5+phase,0,.015);dummy.rotation.set(0,0,0);dummy.scale.setScalar(1);dummy.updateMatrix();sleepers.setMatrixAt(i,dummy.matrix);}sleepers.instanceMatrix.needsUpdate=true;
-  for(const [o,data]of [[rocks,rockData],[grass,grassData]]){data.forEach(([x,y,s,r],i)=>{dummy.position.set(wrap(x+distance+80,160)-80,y,o===rocks?-.04:-.10);dummy.scale.set(s,s,o===rocks?s*.65:s);dummy.rotation.set(0,0,r);dummy.updateMatrix();o.setMatrixAt(i,dummy.matrix);});o.instanceMatrix.needsUpdate=true;}
+  meadow.position.x=wrap(distance,TILE)-TILE*1.5;
   return p;
  },
  // 海岸行旅的車燈，同 App 的 trackLights：列車沿世界 x 軸排成直線（呼叫前要更新過 matrixWorld），行進方向那端是頭燈、另一端是尾燈。

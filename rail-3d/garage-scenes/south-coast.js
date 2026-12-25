@@ -39,10 +39,12 @@ export function createScene(palmsKit=null,stationKit=null){
  float glint=pow(max(0.,sin(coastPosition.x*.8+coastPosition.y*3.2+coastTime*.5)),28.)*smoothstep(.4,.8,sin(coastPosition.x*.61-coastPosition.y*.42))*.025;
  diffuseColor.rgb=mix(diffuseColor.rgb,shallow,exp(-max(d,0.)*.28)*.7)+foam*.2+glint;`);};
  const shore=x=>-9+Math.sin(x*.14)*.8+Math.sin(x*.31)*.35;
- function coastStrip(offset,width,z,material){const v=[],idx=[],N=160;for(let i=0;i<=N;i++){const x=-31+i/N*62;for(const k of [0,1])v.push(x,shore(x)+offset+k*width,z+(k? .03:0));if(i<N){const n=i*2;idx.push(n,n+1,n+2,n+1,n+3,n+2);}}const g=geo(new THREE.BufferGeometry());g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex(idx);g.computeVertexNormals();return mesh(g,material);}
+ function coastStrip(offset,width,z,material){const v=[],idx=[],N=160;for(let i=0;i<=N;i++){const x=-33+i/N*66;for(const k of [0,1])v.push(x,shore(x)+offset+k*width,z+(k? .03:0));if(i<N){const n=i*2;idx.push(n,n+1,n+2,n+1,n+3,n+2);}}const g=geo(new THREE.BufferGeometry());g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex(idx);g.computeVertexNormals();return mesh(g,material);}
  coastStrip(-.35,1.4,-.54,sand);coastStrip(.65,1.7,-.32,gravel);
- const shape=new THREE.Shape();shape.moveTo(-31,shore(-31)+1.1);for(let i=1;i<=160;i++){const x=-31+i/160*62;shape.lineTo(x,shore(x)+1.1);}shape.lineTo(31,16);shape.quadraticCurveTo(31,18,28,18);shape.lineTo(-28,18);shape.quadraticCurveTo(-31,18,-31,16);shape.closePath();
- mesh(geo(new THREE.ExtrudeGeometry(shape,{depth:.62,bevelEnabled:false,curveSegments:16})),grass,[0,0,-.7]);
+ const shape=new THREE.Shape();shape.moveTo(-33,shore(-33)+1.1);for(let i=1;i<=160;i++){const x=-33+i/160*66;shape.lineTo(x,shore(x)+1.1);}shape.lineTo(33,16);shape.quadraticCurveTo(33,20,29,20);shape.lineTo(-29,20);shape.quadraticCurveTo(-33,20,-33,16);shape.closePath();
+ // 陸地一路鋪到底座邊緣：上面薄薄一層草皮，切面是土。
+ mesh(geo(new THREE.ExtrudeGeometry(shape,{depth:.5,bevelEnabled:false,curveSegments:16})),mat('#94805f'),[0,0,-.7]);
+ mesh(geo(new THREE.ExtrudeGeometry(shape,{depth:.12,bevelEnabled:false,curveSegments:16})),grass,[0,0,-.2]);
  // 平緩的沿海環線；車與軌道共用同一個弧長取樣，藏在山後的回程不切換座標。
  const half=20,radius=7.4,length=half*4+2*Math.PI*radius,cy=2.4;
  function sample(s){let q=((s+half)%length+length)%length,x,y,heading;if(q<half*2){x=-half+q;y=cy-radius;heading=0;}else if((q-=half*2)<Math.PI*radius){const a=-Math.PI/2+q/radius;x=half+radius*Math.cos(a);y=cy+radius*Math.sin(a);heading=a+Math.PI/2;}else if((q-=Math.PI*radius)<half*2){x=half-q;y=cy+radius;heading=Math.PI;}else{q-=half*2;const a=Math.PI/2+q/radius;x=-half+radius*Math.cos(a);y=cy+radius*Math.sin(a);heading=a+Math.PI/2;}return{x,y,z:.18,heading};}

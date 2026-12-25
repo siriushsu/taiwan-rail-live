@@ -47,6 +47,7 @@ export async function createPeople(T, { lite = false, from = HERE } = {}) {
     const size = lite || PHONE ? 512 : 1024, img = await createImageBitmap(blob, { resizeWidth: size, resizeHeight: Math.round(size * (head.high || 1)), resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
     const map = new T.Texture(img); map.flipY = false; map.colorSpace = T.SRGBColorSpace; map.generateMipmaps = true; map.minFilter = T.LinearMipmapLinearFilter; map.anisotropy = lite ? 1 : 4; map.needsUpdate = true;
     map.onUpdate = () => { map.onUpdate = null; img.close(); }; // 傳上顯示卡就放掉暫存；斷線會整頁重載，不會再用到
+    map.dispose = () => {}; // 每段場景都用這一張；換場景清舊場景時不能放掉，原圖已經關了，再傳上去會全黑
     // 骨頭在自己上層骨頭座標裡的位置，以及綁定姿勢的反轉
     const rest = new Float32Array(KEEP * 3), un = new Float32Array(KEEP * 4), q = i => bind.subarray(i * 7, i * 7 + 4), p = i => bind.subarray(i * 7 + 4, i * 7 + 7);
     for (let i = 0; i < KEEP; i++) { un.set([-q(i)[0], -q(i)[1], -q(i)[2], q(i)[3]], i * 4); const u = PARENT[i]; if (u < 0) continue; const d = [p(i)[0] - p(u)[0], p(i)[1] - p(u)[1], p(i)[2] - p(u)[2]]; turn(-q(u)[0], -q(u)[1], -q(u)[2], q(u)[3], d[0], d[1], d[2], rest, i * 3); }

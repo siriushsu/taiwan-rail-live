@@ -3,6 +3,7 @@ import * as THREE from './vendor/three.module.js';
 import {createDoorControl} from './garage-doors.js';
 import {buildGarageParts,createPantograph} from './garage-parts.js';
 import {festoonChannel} from './garage-festoon.js';
+import {finishMaterial,measureCabin,glazeCabin} from './garage-finish.js';
 const base=new URL('./assets/garage-blender-v1/',import.meta.url),mapBase=new URL('./assets/blender-map-v1/',import.meta.url);
 // 這些中間車已有車庫等級的 Blender 資產（門、集電弓），不再借用地圖 LOD。
 const GARAGE_OWN=new Set(['emu3000-mid','xmas-emu3000-mid']);
@@ -32,7 +33,7 @@ export async function loadGarageModel(id,signal,mapMeta,reference){
     // 地圖 LOD 保留了色票與粗糙度；還原完整模型的材質，避免中間車整節共用塑膠表面。
     materials=reference.materials.map(m=>m.clone());lockedMaterials=reference.lockedMaterials.map(m=>grey(m.clone()));
     const key=(r,g,b,gloss)=>[r,g,b,gloss].map(v=>Math.round(v*10000)).join(','),palette=new Map(),swatches=[],buckets=materials.map(()=>[]);
-    for(const [i,m]of materials.entries()){const s=m.color.clone().convertLinearToSRGB();palette.set(key(s.r,s.g,s.b,1-m.roughness),i);swatches.push([s.r,s.g,s.b,1-m.roughness]);}
+    for(const [i,m]of materials.entries()){const s=m.color.clone().convertLinearToSRGB();const gloss=m.userData.gloss;palette.set(key(s.r,s.g,s.b,gloss),i);swatches.push([s.r,s.g,s.b,gloss]);}
     const a=new THREE.Vector3(),b=new THREE.Vector3(),n=new THREE.Vector3();
     for(let i=0;i<data.length/10;i+=3){
      const j=i*10,k=key(data[j+6],data[j+7],data[j+8],data[j+9]);let mi=palette.get(k);
@@ -59,12 +60,14 @@ export async function loadGarageModel(id,signal,mapMeta,reference){
     // 帶車門的資產把燈的材質叫 railLight:<位置>:<材質>（例如 railLight:headFront:lamp）；車燈（garage-coast.js）認的是最後一段 lamp／glass。
     const name=g.name.startsWith('railLight:')?g.name.slice(g.name.lastIndexOf(':')+1):g.name;
     geometry.addGroup(g.start,g.count,i);materials.push(new THREE.MeshPhysicalMaterial({name,color:new THREE.Color(...g.color),metalness:g.metalness,roughness:g.roughness,clearcoat:g.clearcoat,side:THREE.DoubleSide}));
-    materials[i].userData.railLightingRole=g.lightingRole||null;
+    materials[i].userData.railLightingRole=g.lightingRole||null;finishMaterial(materials[i],name);
     // 燈串（garage-festoon.js）：自發光用燈泡自己的顏色，亮度每幀由 lightFestoon 寫；沒入庫的灰階材質不帶標記、不亮。
     const festoon=festoonChannel(name);if(festoon>=0){materials[i].emissive.setRGB(...g.color);materials[i].emissiveIntensity=0;materials[i].userData.festoon=festoon;}
     const l=flat(.2126*g.color[0]+.7152*g.color[1]+.0722*g.color[2]);lockedMaterials.push(grey(new THREE.MeshPhysicalMaterial({name:name+':locked',color:new THREE.Color(l,l,l),roughness:.9,side:THREE.DoubleSide})));
    }
   }
+  // 車窗看得進車內：尺寸照這一節自己的側窗。
+  for(const g of geometry.groups){const m=materials[g.materialIndex];if(m?.name==='glass'){delete m.userData.cabin;glazeCabin(m,measureCabin(geometry,g,id));}}
   geometry.computeBoundingBox();geometry.computeBoundingSphere();const center=new THREE.Vector3(),size=new THREE.Vector3();geometry.boundingBox.getCenter(center);geometry.boundingBox.getSize(size);
   return{geometry,materials,lockedMaterials,center,size,doors,pantograph,dispose(){geometry.dispose();[...materials,...lockedMaterials].forEach(m=>m.dispose());}};
  }catch(e){geometry.dispose();[...materials,...lockedMaterials].forEach(m=>m.dispose());throw e;}

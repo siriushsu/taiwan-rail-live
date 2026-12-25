@@ -97,7 +97,8 @@ export function createScene(kits=null){
  k.slab('#357f8c',75,47,-.65,.67,5);k.slab('#78936c',72,29.6,-.55,4.2,13);
  // 海面 roughness 1：正交相機＋平行光＋一整片平面，整片海的半角向量完全一樣，粗糙度低的話鏡面波瓣一對準太陽（黃昏、白天從山側往海看，日出從另一側）
  // 整片海同時反成白米色。roughness 1 的波瓣寬到不會亮起來；預設視角的白天海色幾乎不變（ΔE≈1）。只改多良的海，不動共用 kit 的預設。
- const sea=mat('#3b8d9d',{metalness:.2,roughness:1});block(sea,[69,14,.035],[0,-10.8,.045]);
+ const sea=mat('#3b8d9d',{metalness:.2,roughness:1}),shelf=mat('#357f8c');sea.userData.water=shelf.userData.water=true; // shelf＝海面外圈那片底座，跟著海一起換時段的顏色
+ block(sea,[69,14,.035],[0,-10.8,.045]);
  const waves=[],foam=mat('#bcd7c9',{transparent:true,opacity:.48,depthWrite:false});
  for(let i=0;i<30;i++){const w=mesh(new THREE.BoxGeometry(1.8+rand()*5,.045,.012),foam,[-33+rand()*66,-17+rand()*11,.09+i*.001]);waves.push({w,y:w.position.y,phase:rand()*6.28});}
  // 沿彎軌的擋土結構、排水孔與岩岸；不把階梯月台架在平板上。
@@ -162,5 +163,5 @@ export function createScene(kits=null){
  for(let s=-22;s<=22;s+=8){const p=offsetPoint(path,s,1.15,5.065);k.part(wireGroup,wireMat,[.08,.08,2.13],p);const q=offsetPoint(path,s,.5,6.01);k.part(wireGroup,wireMat,[.10,1.35,.08],q,[0,0,path.sample(s).heading]);}
  for(let s=-25;s<25;s+=.5){const a=offsetPoint(path,s,0,5.95),b=offsetPoint(path,s+.5,0,5.95),v=new THREE.Vector3(...b).sub(new THREE.Vector3(...a));const o=k.part(wireGroup,wireMat,[v.length(),.023,.023],a);o.position.addScaledVector(v,.5);o.rotation.z=path.sample(s).heading;}
  // nativeFx：浪花的基準 y 與相位，給原生烘焙器照下面 update 的公式逐幀擺（網頁自己不用）。
- k.bake();let state={};return{...k,path,kind:'duoliang',contactWireZ:5.95-.0115,focus:[0,5,6],nativeFx:{waves:waves.map(({w,y,phase})=>({mesh:w,y,phase}))},update(time,period,train){const light=k.illumination(period);sea.color.set(period==='night'?'#193e52':period==='dawn'?'#8c9999':period==='sunset'?'#658c93':'#3b8d9d');for(const {w,y,phase}of waves){w.position.y=y+Math.sin(time*.35+phase)*.18;w.scale.x=1+Math.sin(time*.5+phase)*.12;}visitors?.update(time,train.cars??[],UNIT_PER_M[train.id]??METER);wireGroup.visible=train.wires??train.id==='emu3000';state={visitors:specs.length,watching:visitors?.seen??0,lights:light,electrified:wireGroup.visible,stairs,tunnels,curved:true};},get state(){return state;},inspect:()=>visitors?.inspect()??[],dispose(){k.dispose();visitors?.dispose();}};
+ k.bake();let state={};return{...k,path,kind:'duoliang',contactWireZ:5.95-.0115,focus:[0,5,6],nativeFx:{waves:waves.map(({w,y,phase})=>({mesh:w,y,phase}))},update(time,period,train){const light=k.illumination(period);sea.color.set(period==='night'?'#193e52':period==='dawn'?'#8c9999':period==='sunset'?'#658c93':'#3b8d9d');shelf.color.copy(sea.color);for(const {w,y,phase}of waves){w.position.y=y+Math.sin(time*.35+phase)*.18;w.scale.x=1+Math.sin(time*.5+phase)*.12;}visitors?.update(time,train.cars??[],UNIT_PER_M[train.id]??METER);wireGroup.visible=train.wires??train.id==='emu3000';state={visitors:specs.length,watching:visitors?.seen??0,lights:light,electrified:wireGroup.visible,stairs,tunnels,curved:true};},get state(){return state;},inspect:()=>visitors?.inspect()??[],dispose(){k.dispose();visitors?.dispose();}};
 }

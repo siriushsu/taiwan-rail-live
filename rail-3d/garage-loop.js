@@ -1,11 +1,13 @@
 // 同一條閉合路徑同時生成軌道與編組位置，避免彎道和車體使用不同曲線。
 import * as THREE from './vendor/three.module.js';
 import {createTaiwanTrees} from './garage-scenes/taiwan-trees.js';
+import {createClutter} from './garage-clutter.js';
+import {enrichSurfaces} from './garage-surface.js';
 
-export function createLoop(){
+export function createLoop(renderer){
  const group=new THREE.Group(),geometries=new Set(),materials=new Set(),half=5,radius=7,outer=8.65,length=half*4+Math.PI*radius*2;
  const geometry=g=>(geometries.add(g),g),material=(color,roughness=.86)=>{const m=new THREE.MeshStandardMaterial({color,roughness});materials.add(m);return m;};
- const turf=material('#92ac76'),edge=material('#d5c8a9'),ballast=material('#7e8279'),wood=material('#776e5a'),steel=material('#c0c5c2',.3);
+ const turf=material('#849f66'),edge=material('#d5c8a9'),ballast=material('#7e8279'),wood=material('#776e5a'),steel=material('#c0c5c2',.3);
  const cream=material('#e8dfc5'),roof=material('#56746c'),glass=material('#537880',.28);
  const box=geometry(new THREE.BoxGeometry(1,1,1));
  function block(mat,size,pos){const m=new THREE.Mesh(box,mat);m.scale.set(...size);m.position.set(...pos);group.add(m);return m;}
@@ -43,10 +45,9 @@ export function createLoop(){
  const trees=createTaiwanTrees({geo:geometry,material:m=>(materials.add(m),m),ground:turf.color});
  for(const [species,x,y,h]of TREES)trees.plant(species,x,y,-.07,h);
  trees.build(group);
- // 柔和接地陰影只由幾何構成，避免另開高成本的陰影貼圖：小站一塊、較大的兩棵樹各一塊（光源不投影，樹的影子也用這種貼片）。
- const shade=new THREE.MeshBasicMaterial({color:'#44503b',transparent:true,opacity:.13,depthWrite:false});materials.add(shade);
- const disc=(x,y,rx,ry)=>{const m=new THREE.Mesh(geometry(new THREE.CircleGeometry(1,40)),shade);m.position.set(x,y,-.065);m.scale.set(rx,ry,1);group.add(m);};
- for(const [x,y,s]of [[0,-3.6,1.9]])disc(x+.3,y+.2,s*1.25,s*.8);
- for(const [,x,y,,rx]of TREES)if(rx)disc(x+.3,y+.2,rx,rx*.65);
- return{group,sample,length,half,radius,outer,dispose(){group.clear();geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());}};
+ // 影子由主光投（garage-renderer.js castKey）。
+ group.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+ // 草皮與屋瓦的細節、草叢小花，跟場景頁同一套；草叢要靠算繪器找草地，沒給就只有路徑與軌道。
+ const clutter=renderer?createClutter(renderer,{group,path:{sample,length}},{density:1.5}):null;enrichSurfaces(group,{turf:[.95,1,.86]});if(clutter)group.add(clutter.group);
+ return{group,sample,length,half,radius,outer,lite(on){clutter?.lite(on);},dispose(){clutter?.dispose();group.clear();geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());}};
 }
