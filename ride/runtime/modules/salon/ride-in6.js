@@ -53,7 +53,8 @@
       if (p.kept) return; p.kept = true; S.parts++;
       for (const [k, s] of [["P", 3], ["N", 3], ["U", 2], ["C", 3]]) this.kept.push([this[k], p.a * s, this[k].slice(p.a * s, p.b * s)]);
     }
-    hide(L) { for (const p of L) { this.keep(p); this.used.add("position"); for (let i = p.a + 1; i < p.b; i++) this.P.copyWithin(i * 3, p.a * 3, p.a * 3 + 3); p.gone = true; } }
+    // 收成一點就看不見。C321 的零件頂點不連續，會切成碎片，要給同一個 to 才不會在碎片之間留下殘面。
+    hide(L, to) { for (const p of L) { this.keep(p); this.used.add("position"); const q = to || this.P.slice(p.a * 3, p.a * 3 + 3); for (let i = p.a; i < p.b; i++) this.P.set(q, i * 3); p.gone = true; } }
     tint(L, hex, type) {
       const c = this.col.setHex(hex);
       for (const p of L) { this.keep(p); this.used.add("color"); for (let i = p.a; i < p.b; i++) { this.C[i * 3] = c.r; this.C[i * 3 + 1] = c.g; this.C[i * 3 + 2] = c.b; } if (type != null) this.kind([p], type); }
@@ -123,14 +124,23 @@
         for (let k = 0; k < 4; k++) { const e = (k + 1) % 4; this.i.push(o + k, m + e, m + k, o + k, o + e, m + e); }
       });
     }
-    // 沿著封閉曲線走的圓管，曲線躺在 xy 平面上。
-    tube(L, r, sides, hex, type) {
+    // 有厚度的平板，輪廓是 xy 平面上的凸多邊形。
+    slab(L, z, t, hex, type) {
+      const n = L.length, area = L.reduce((s, q, i) => s + q[0] * L[(i + 1) % n][1] - L[(i + 1) % n][0] * q[1], 0); if (area < 0) L = [...L].reverse(); this.col.setHex(hex);
+      for (const e of [1, -1]) {
+        const v = this.p.length / 3; for (const q of L) this.put(q[0], q[1], z + e * t / 2, 0, 0, e, type * 4 + .5, .5);
+        for (let i = 1; i < n - 1; i++) e > 0 ? this.i.push(v, v + i, v + i + 1) : this.i.push(v, v + i + 1, v + i);
+      }
+      L.forEach((q, i) => { const w = L[(i + 1) % n], a = z - t / 2, b = z + t / 2; this.quad([...q, a], [...w, a], [...w, b], [...q, b], hex, type); });
+    }
+    // 沿著曲線走的圓管，曲線躺在 xy 平面上；open 為真時頭尾不相接。
+    tube(L, r, sides, hex, type, open = false) {
       this.col.setHex(hex); const s = this.p.length / 3, n = L.length;
       L.forEach((q, i) => {
-        const a = L[(i + n - 1) % n], b = L[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, ox = dy / l, oy = -dx / l, m = s + (i + 1) % n * sides, o = s + i * sides;
+        const a = L[open ? Math.max(0, i - 1) : (i + n - 1) % n], b = L[open ? Math.min(n - 1, i + 1) : (i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, ox = dy / l, oy = -dx / l, m = s + (i + 1) % n * sides, o = s + i * sides;
         for (let k = 0; k < sides; k++) {
           const t = k / sides * Math.PI * 2, c = Math.cos(t), z = Math.sin(t), e = (k + 1) % sides; this.put(q[0] + ox * r * c, q[1] + oy * r * c, r * z, ox * c, oy * c, z, type * 4 + .5, .5);
-          this.i.push(o + k, m + e, m + k, o + k, o + e, m + e);
+          if (!open || i < n - 1) this.i.push(o + k, m + e, m + k, o + k, o + e, m + e);
         }
       });
     }
@@ -305,7 +315,8 @@
 
   // ───────────────────────── 各款車 ─────────────────────────
   const near = (a, b, e = .006) => Math.abs(a - b) < e, size = (w, h, d, e = .006) => p => near(p.w, w, e) && near(p.h, h, e) && near(p.d, d, e);
-  const PI = Math.PI, seg = { fine: 14, standard: 9, light: 6 }[tier];
+  const PI = Math.PI, seg = { fine: 14, standard: 9, light: 6 }[tier], STEP = { fine: 10, standard: 7, light: 4 }[tier], SIDES = { fine: 12, standard: 8, light: 6 }[tier]; // 圓周、彎角、管子各分幾段
+  const arc = (x, y, rx, ry, a = 0, b = PI / 2, n = STEP) => Array.from({ length: n + 1 }, (_, i) => { const q = mix(a, b, i / n); return [x + rx * Math.cos(q), y + ry * Math.sin(q)]; });
   // 對號車的椅子都朝車頭。每張椅背後面有一塊桌板，用它的中心推回椅背自己的座標：y 沿椅背向上、z 朝乘客。
   const seats = (b, hex, at, y, z, tilt) => b.pick(hex, at).map(p => {
     const m = new T.Matrix4().makeTranslation(p.x, p.y, p.z).multiply(new T.Matrix4().makeRotationY(PI)).multiply(new T.Matrix4().makeRotationX(tilt)).multiply(new T.Matrix4().makeTranslation(0, -y, -z));
@@ -518,7 +529,9 @@
   function bags(b) {
     b.hide(b.pick([0x292c33, 0x393f45], p => p.y > 1.6 && p.w < .07 && p.h > .024 && p.h < .14)); b.hide(b.pick([0xb78e4f, 0xfdf6e1], p => p.y > 1.6 && p.w < .02)); b.hide(b.pick(0x1c2428, p => p.y > 1.6 && p.w < .0025 && p.h < .009));
   }
-  CARS["krtc-siemens"] = ({ b, straps }) => {
+  CARS["krtc-siemens"] = ({ b, k, straps, group }) => {
+    // 座椅端是落地到頂的立柱，椅側只有一小塊斜的白色側板。
+    ends(b, k, group, { post: [.918, 1.497], wall: 1.428, line: [[.918, .02], [.918, 1.80], [.905, 1.85], [.8565, 1.905]], clips: [], clip: [], cap: [0xe4e5e0, [[1.46, .355], [1.46, .60], [1.37, .60], [1.01, .465], [.955, .41], [.955, .355]], .030] });
     // 吊環是一條寬扁帶繞成的水滴形，黑色座扣在橫桿上。
     const drop = [], n = { fine: 18, standard: 12, light: 8 }[tier];
     for (let i = 0; i < n; i++) { const a = i / n * PI * 2, t = (1 - Math.cos(a)) / 2; drop.push([Math.sin(a) * mix(.008, .058, Math.pow(t, .8)), .006 - t - .04 * Math.sin(a / 2)]); }
@@ -532,12 +545,59 @@
     }
     b.tint(b.pick(0x399e88, p => p.type === 8), 0x25936f); b.tint(b.pick(0xabb0b1, p => p.type === 6), 0xbcbdb8);
   };
+  // 高雄輕軌 Urbos 3：走道側的椅背頂上是一支寬而低的不鏽鋼橫桿，背對背的兩張共用一支。原本是插在椅角的黑色馬蹄形握把。
+  CARS["klrt-urbos3"] = ({ b, k }) => {
+    const old = b.pick(0x1f2a31, p => near(p.w, .12, .01) && near(p.h, .2, .01)), backs = b.pick([0x92b4c3, 0x8fbd72], p => near(p.w, .436, .01) && near(p.h, .489, .01));
+    const HALF = .158, RISE = .092, R = .05, LEAN = .09, done = new Set();
+    for (const p of old) {
+      // 椅背在椅子靠近握把的那一端，頂緣厚 4.7 公分，桿子立在正中間
+      const top = s => Math.abs(s.lo[2] - p.z) < Math.abs(s.hi[2] - p.z) ? s.lo[2] + .0235 : s.hi[2] - .0235, near2 = backs.filter(s => s.x * p.x > 0 && Math.abs(top(s) - p.z) < .06);
+      if (!near2.length) continue; b.hide([p]);
+      const X = near2.reduce((x, s) => Math.abs(s.x) < Math.abs(x) ? s.x : x, 9), L = near2.filter(s => near(s.x, X, .01)), z = L.reduce((t, s) => t + top(s), 0) / L.length, id = X.toFixed(1) + "|" + z.toFixed(1);
+      if (done.has(id)) continue; done.add(id);
+      const y = L[0].hi[1] + RISE, side = arc(HALF - R, y - R, R, R, LEAN), leg = [side[0][0] + .1 * Math.sin(LEAN), side[0][1] - .1 * Math.cos(LEAN)], half = [leg, ...side];
+      k.at(new T.Matrix4().makeTranslation(X, 0, z)); k.tube([...half.map(([x, h]) => [-x, h]), ...half.reverse()], .0125, SIDES, 0x9aacb2, 1, true);
+    }
+    k.at(null);
+  };
+  // 淡海、安坑輕軌：每張椅背頂上都有一個跟椅背同寬的黑色提框。原本只有走道側的椅角插一支馬蹄形握把。
+  CARS["danhai-lrt"] = CARS["ankeng-lrt"] = ({ b, k }) => {
+    const BLACK = 0x1f2a31, R = .026, UP = .066, LOW = -.002, HALF = .204, n = { fine: 4, standard: 3, light: 2 }[tier], sides = { fine: 8, standard: 6, light: 5 }[tier];
+    b.hide(b.pick(BLACK, p => near(p.w, .12, .01) && near(p.h, .2, .01)));
+    const side = [[1, UP - R], [-1, UP - R], [-1, LOW + R], [1, LOW + R]].flatMap(([e, y], i) => arc(e * (HALF - R), y, R, R, i * PI / 2, (i + 1) * PI / 2, n));
+    for (const s of b.pick([0x76b9d8, 0x235987, 0xe1ad36, 0x9f3537], p => near(p.h, .489, .01) && (near(p.w, .436, .01) || near(p.d, .436, .01)))) {
+      // 椅背在頂緣所在的那一邊；橫向座椅沿 x、長椅沿 z
+      const across = near(s.w, .436, .01), d = across ? 2 : 0; let sum = 0, hit = 0;
+      for (let i = s.a; i < s.b; i++) if (b.P[i * 3 + 1] > s.hi[1] - .03) { sum += b.P[i * 3 + d]; hit++; }
+      const at = sum / hit < (s.lo[d] + s.hi[d]) / 2 ? s.lo[d] + .0235 : s.hi[d] - .0235;
+      k.at(new T.Matrix4().makeTranslation(across ? s.x : at, s.hi[1], across ? at : s.z).multiply(new T.Matrix4().makeRotationY(across ? 0 : PI / 2))); k.tube(side, .0125, sides, BLACK, 0); k.box(0, -.013, 0, .404, .032, .051, BLACK, 0); // 下緣包住椅背的上緣
+    }
+    k.at(null);
+  };
+  // 桃園機捷普通車：座椅端是向走道鼓出來的亮管，白色夾座夾著下白上灰的隔板。
+  CARS["tymc-commuter"] = ({ b, k, group }) => {
+    const line = smooth([[.915, .02], [.858, .30], [.826, .66], [.824, 1.02], [.862, 1.34], [.965, 1.545], [1.12, 1.625], [1.25, 1.64], [1.389, 1.64]]);
+    ends(b, k, group, { post: [.858, 1.467], wall: 1.389, line, clips: [.31, .955, 1.36], clip: [0xe2e5e4, .085, .070, .034], board: [.285, .955, 0xe6e7e2], glass: [.965, 1.5], gap: .045, smoke: true });
+  };
+  // 中捷的座椅端是四分之一圓的扶手：從車壁彎到椅緣，底下一片透明板，椅子同色的夾座。
+  const QUARTER = [[.885, .345], [.84, .348], [.81, .368], [.80, .41], ...arc(1.29, .52, -.49, .50), [1.336, 1.02]];
   // 中捷的地板是深綠亮面，連頂板都映著綠。
-  CARS["tmrt-green"] = ({ b, room }) => {
+  CARS["tmrt-green"] = ({ b, k, room, group }) => {
+    const seats = b.pick([0xef96ab, 0x88bd4e], p => p.h > .4); ends(b, k, group, { post: [.865, 1.494], wall: 1.336, line: QUARTER, clips: [.50], clip: [(s, z) => seats.filter(q => q.x * s > 0).reduce((a, q) => Math.abs(q.z - z) < Math.abs(a.z - z) ? q : a).hex, .075, .050, .034], glass: [.40, 9], gap: .03, smoke: true });
     b.tint(b.pick(0x719e97, p => p.type === 6), 0x238567); b.tint(b.pick(0xe3e3da, p => p.type === 9 && p.y > 2), 0xc3d8cc); b.tint(b.pick([0x727c79, 0x606663], p => p.y > 1.9), 0x6c8d7e); if (room.lamp) room.lamp[3] = 1.9;
   };
-  // 支線的車內牌寫自己的線名與代表色。
-  CARS.c371 = ({ m, trip }) => {
+  // 環狀線：黃色扶手立在椅端的白色托座上，往上彎到車壁。
+  CARS.y100 = ({ b, k, group }) => {
+    ends(b, k, group, { hex: 0xf9c126, type: 0, post: [.661, 1.442], wall: 1.184, line: [[.668, .37], [.668, .92], ...arc(.948, .92, -.28, .28), [1.184, 1.20]], clips: [.55, .88], clip: [0xf9c126, .052, .075, .020], cap: [0xe6e7e4, [[1.17, .445], [1.17, .345], ...arc(.69, .395, -.05, -.05, PI / 2, 0), ...arc(.69, .395, -.05, .05)], .044] });
+  };
+  // 板南線與中和新蘆線：座椅端一支落地立柱，到窗頂往走道彎進吊環橫桿；三個夾座夾住一片高隔板。
+  const pillar = o => ({ post: [.911, 1.497], wall: 1.42, line: [[.911, .02], [.911, 1.56], ...Array.from({ length: STEP }, (_, i) => { const t = (i + 1) / STEP; return [mix(.911, .8565, t * t * (3 - 2 * t)), mix(1.56, 1.78, t)]; }), [.8565, 1.905]],
+    clips: [.27, .81, 1.38], plate: [[1.416, .13], ...arc(1.036, .22, -.09, -.09, PI / 2, 0), ...arc(1.036, 1.43, -.09, .09), [1.416, 1.52]], ...o });
+  CARS.c321 = ({ b, k, group }) => ends(b, k, group, pillar({ clip: [0x1d2327, .085, .050, .026], smoke: true }));
+  CARS.c371 = ({ b, k, m, trip, group }) => {
+    // 椅背上沒有握把；走道側那支立柱是真的
+    b.hide(b.pick(0x9aacb2, p => p.n === 90 && near(p.w, .129, .01) && near(p.h, .224, .01))); ends(b, k, group, pillar({ clip: [0xb4bcbe, .095, .072, .026] }));
+    // 支線的車內牌寫自己的線名與代表色。
     if (!/支線/.test(trip?.line || "")) return; const c = trip.color, ink = "#33292c";
     plate(m, 10, 94, 612, 106, (g, w, h) => {
       g.fillStyle = "#faf7ee"; g.fillRect(0, 0, w, h); g.fillStyle = c; g.fillRect(0, 0, 124, h); g.fillRect(139, 76, 451, 6);
@@ -576,7 +636,8 @@
     // 車廂廣告裡的地名也跟著換。
     plate(m, 22, 399, 95, 15, (g, w, h) => { g.fillStyle = "#d9eedc"; g.fillRect(0, 0, w, h); write(g, line.line.slice(0, -1) + "風景明信片", 47.5, 7, 12.5, "#246356", 93, "center", 600); });
   };
-  CARS.c381 = ({ m, trip }) => {
+  CARS.c381 = ({ b, k, m, trip, group }) => {
+    ends(b, k, group, { post: null, wall: 1.451, line: x => [[x, .02], ...arc(x + .13, 1.583, -.13, .13), [1.451, 1.713]], clips: [.31, .86, 1.45], clip: [0xb4bcbe, .077, .058, .024], glass: [.24, 9], gap: .034 });
     const line = /^mrt-G-[ab]$/.test(trip?.id || "") && route("mrt-G"); if (!line) return;
     const names = line.stations.map(s => s.name), n = names.length, x0 = 54, gap = (1728 - x0 * 2) / (n - 1), c = line.color;
     strip(m, g => {
@@ -659,9 +720,54 @@
       for (const x of [-1, 1]) k.box(x * (half + .05 + a), (y0 + y1) / 2, q, .10, y1 - y0, .088, c); k.box(0, y1 + .04 + a, q, half * 2 + .2, .08, .088, c); k.box(0, y0 - .003, q, half * 2, .010, .080, i & 1 ? 0x8d9699 : 0x6b7478);
     }
   }
+  const smooth = P => new T.CatmullRomCurve3(P.map(([x, y]) => new T.Vector3(x, y, 0))).getPoints(STEP * 3).map(v => [v.x, v.y]);
+  // 長椅兩端的扶手：一支彎管加上夾座與隔板，取代原本的立柱、折角框與矮隔板。尺寸都從車廂正中往車壁量，左右對稱。
+  // post 是原本立柱的 [位置, 高]，line 是新管子由下往上的走法，clips 是夾座的高度，clip 是夾座的 [顏色, 寬, 高, 厚]。
+  // board 與 glass 是順著管子彎的隔板，寫 [下緣, 上緣]，離管子 gap；plate 是自己有輪廓的透明板；smoke 是灰玻璃；cap 是椅端托座或側板的 [顏色, 輪廓, 厚]。
+  function ends(b, k, group, { hex = 0x9aacb2, type = 1, post, wall, line, clips, clip, board, glass, plate, gap, smoke, cap }) {
+    const r = .0165, panes = new Kit(), at = [], old = p => p.d < .04 && (post ? near(Math.abs(p.x), post[0], .02) && near(p.h, post[1], .02) : near(p.w, .032, .004) && near(p.h, 1.88, .02));
+    for (const p of b.pick(hex, old)) {
+      const s = Math.sign(p.x), L = b.pick(hex, q => q.x * s > 0 && Math.abs(q.z - p.z) < .02 && near(q.x, p.x, .02)), z = (Math.min(...L.map(q => q.lo[2])) + Math.max(...L.map(q => q.hi[2]))) / 2;
+      if (!at.some(q => q.s === s && near(q.z, z, .05))) at.push({ s, z, x: Math.abs(p.x) });
+    }
+    const beside = (x, z, e) => at.some(q => q.s * x > 0 && Math.abs(q.z - z) < e);
+    const gone = b.pick([hex, 0xb6b8af, 0x364553, 0xacbdc1], p => p.d < .06 && beside(p.x, p.z, .03) && (old(p) || p.h < 1.7 && Math.abs(p.x) < wall));
+    for (const { s, z, x } of at) b.hide(gone.filter(p => p.x * s > 0 && Math.abs(p.z - z) < .03), [s * x, .3, z]);
+    for (const { s, z, x } of at) {
+      const L = typeof line === "function" ? line(x) : line, flip = Q => Q.map(([u, y]) => [s * u, y]), up = y => { const i = Math.max(1, L.findIndex(q => q[1] >= y)), a = L[i - 1], c = L[i]; return mix(a[0], c[0], clamp((y - a[1]) / (c[1] - a[1] || 1))); };
+      k.at(new T.Matrix4().makeTranslation(0, 0, z)); k.tube(flip(L), r, SIDES, hex, type, true); k.at(null);
+      if (L[0][1] < .05) k.lathe(s * L[0][0], 0, z, [[.030, 0], [.028, .030], [r, .055]], seg, hex, type);
+      const [ex, ey] = L[L.length - 1]; if (ex === wall) { k.at(new T.Matrix4().makeTranslation(s * wall, ey, z).multiply(new T.Matrix4().makeRotationZ(s * PI / 2))); k.lathe(0, 0, 0, [[.026, 0], [.025, .012], [r, .016]], seg, hex, type); k.at(null); }
+      else if (ey > 1.8) {
+        // 頂端接進吊環橫桿；橫桿沒伸到立柱這裡的，補一截過來
+        const bar = b.pick(hex, q => q.d > .3 && q.x * s > 0 && near(Math.abs(q.x), ex, .02) && near(q.y, ey, .02)).map(q => clamp(z, q.lo[2], q.hi[2])).reduce((m, q) => Math.abs(q - z) < Math.abs(m - z) ? q : m, 99), d = Math.abs(bar - z), Y = 1.915;
+        if (d > .001 && d < .4) { k.at(new T.Matrix4().makeTranslation(s * ex, Y, (bar + z) / 2).multiply(new T.Matrix4().makeRotationY(PI / 2))); k.tube([[-d / 2, 0], [d / 2, 0]], .0155, SIDES, hex, type, true); k.at(null); }
+        k.lathe(s * ex, Y, z, [[0, -.024], [.020, -.020], [.020, .020], [0, .024]], seg, hex, type, 2);
+      }
+      // 夾座：套住管子的一截，加上往車壁伸的方塊
+      const [ch, cw, chh, cd] = clip, tone = typeof ch === "function" ? ch(s, z) : ch, ct = tone === 0xb4bcbe ? 1 : 0;
+      for (const y of clips) { const q = up(y), h = chh / 2 + .009; k.lathe(s * q, y, z, [[r, -h], [.0225, -h + .002], [.0225, h - .002], [r, h]], seg, ct ? hex : tone, ct ? type : 0); k.box(s * (q + .017 + (cw - .017) / 2), y, z, cw - .017, chh, cd, tone, ct); }
+      if (cap) k.slab(flip(cap[1]), z, cap[2], cap[0], 9);
+      // 順著管子的隔板輪廓：每一點朝車壁那側退 gap，再接到車壁
+      const inner = gap && L.map((q, i) => { const a = L[Math.max(0, i - 1)], c = L[Math.min(L.length - 1, i + 1)], dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy) || 1; return [q[0] + dy / l * gap, q[1] - dx / l * gap]; });
+      const cut = ([lo, hi]) => { const Q = [], P = inner.filter((q, i) => !i || q[1] > inner[i - 1][1]); P.forEach((q, i) => { const a = P[i - 1]; for (const y of [lo, hi]) if (a && a[1] < y && q[1] > y) Q.push([mix(a[0], q[0], (y - a[1]) / (q[1] - a[1])), y]); if (q[1] >= lo && q[1] <= hi && q[0] < wall - .006) Q.push(q); }); const e = wall - .006; return [[e, lo], ...Q, [e, Q[Q.length - 1][1]]]; };
+      if (board) k.slab(flip(cut(board)), z, .020, board[2], 9);
+      const G = plate || glass && cut(glass); if (!G) continue;
+      const Q = flip(G), v = panes.p.length / 3; panes.col.setHex(0xffffff); for (const q of Q) panes.put(q[0], q[1], z, 0, 0, 1, .5, .5); for (let i = 1; i < Q.length - 1; i++) panes.i.push(v, v + i, v + i + 1);
+      for (let i = 1; i < Q.length; i++) { const u = Q[i - 1], w = Q[i]; k.at(new T.Matrix4().makeTranslation((u[0] + w[0]) / 2, (u[1] + w[1]) / 2, z).multiply(new T.Matrix4().makeRotationZ(Math.atan2(w[1] - u[1], w[0] - u[0])))); k.box(0, 0, 0, Math.hypot(w[0] - u[0], w[1] - u[1]), .004, .009, smoke ? 0x4d575b : 0xc4d6d8); }
+      k.at(null);
+    }
+    pane(panes, group, smoke);
+    // 折角框裡的舊玻璃跟車窗併在同一塊網格，一片四個頂點，只收這幾片。
+    group.traverse(o => {
+      const A = o.material?.isShaderMaterial && o.geometry?.index && o.geometry.attributes.position; if (!A) return; const P = A.array, keep = P.slice(); let hit = 0;
+      for (let i = 0; i + 12 <= P.length; i += 12) if ([2, 5, 8, 11].every(j => beside(P[i], P[i + j], .02)) && Math.abs(P[i]) < wall - .02) { for (let v = 3; v < 12; v++) P[i + v] = P[i + v % 3]; hit++; }
+      if (hit) { A.needsUpdate = true; rig.undo.push(() => { P.set(keep); A.needsUpdate = true; }); }
+    });
+  }
   // 透明隔板另外一塊，不寫深度。
-  function pane(k, group) {
-    if (!k.i.length) return; const m = new T.MeshBasicMaterial({ color: 0xe3eef0, transparent: true, opacity: .13, side: T.DoubleSide, depthWrite: false }), o = k.mesh(m);
+  function pane(k, group, smoke) {
+    if (!k.i.length) return; const m = new T.MeshBasicMaterial({ color: smoke ? 0x2c3437 : 0xe3eef0, transparent: true, opacity: smoke ? .34 : .13, side: T.DoubleSide, depthWrite: false }), o = k.mesh(m);
     o.name = "玻璃隔板"; o.updateMatrix(); group.add(o); o.updateMatrixWorld(true); rig.undo.push(() => { group.remove(o); o.geometry.dispose(); m.dispose(); });
   }
 

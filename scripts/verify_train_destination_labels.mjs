@@ -51,7 +51,7 @@ function checkMap(live) {
     frame(25.05, 121.524, 13);
     // 中山站的兩班車在快照裡正好疊在一起，接下來實際點選其中一班。
     for (const [no, end] of [['438', '蘆洲'], ['411', '迴龍'], ['420', '南勢角'], ['239', '頂埔'], ['301', '新店'], ['330', '松山']]) {
-      check(state._freqHits.find(h => h.core && h.tagLabel === no + ' 往' + end), no + ' ' + end[0]);
+      check(state._freqHits.find(h => h.core && h.tagLabel === no + ' 往' + end), no + ' ' + end);
     }
     const hit = state._freqHits.find(h => h.tagLabel === '330 往松山');
     return { x: Math.round(hit.x), y: Math.round(hit.y) };
@@ -62,19 +62,19 @@ function checkMap(live) {
   state.simSec = 12 * 3600;
   frame(25.04, 121.51);
   for (const dest of ['蘆洲', '迴龍', '南勢角']) {
-    check(state._freqHits.find(h => h.tr && h.tagLabel === 'O 往' + dest), 'O ' + dest[0]);
+    check(state._freqHits.find(h => h.tr && h.tagLabel === 'O 往' + dest), 'O ' + dest);
   }
   frame(24.15, 120.66);
   for (const dest of ['北屯總站', '高鐵臺中站']) {
-    check(state._freqHits.find(h => h.ln.id === 'TG' && h.tagLabel === 'TG 往' + dest), 'TG ' + dest[0]);
+    check(state._freqHits.find(h => h.ln.id === 'TG' && h.tagLabel === 'TG 往' + dest), 'TG ' + dest);
   }
   frame(22.62, 120.30);
-  for (const [step, label] of [[1, 'C 順'], [-1, 'C 逆']]) {
+  for (const [step, label] of [[1, 'C 順行'], [-1, 'C 逆行']]) {
     check(state._freqHits.find(h => h.ln.id === 'C' && h.tr &&
       (h.tr[2] - h.tr[0] - step) % h.ln.stations.length === 0), label);
   }
   const line = (state.deco ? state.decoLines : state.lines).find(l => l.id === 'A');
-  for (const [dest, label] of [['機場第一航廈站', '普 一航'], ['機場第二航廈站', '直 二航']]) {
+  for (const [dest, label] of [['機場第一航廈站', '普 機場第一航廈站'], ['機場第二航廈站', '直 機場第二航廈站']]) {
     const tr = line._tt.find(t => line.stations[t.at(-2)].name === dest && tymcKindOf(line, t) === (label.startsWith('普') ? 'com' : 'exp'));
     state.simSec = (tr[1] + tr.at(-1)) / 2;
     const pos = freqTrainPosAt(line, tr, state.simSec);
@@ -83,18 +83,15 @@ function checkMap(live) {
   }
   if (!state.deco) return;
 
-  // 不寫死每日車次，以實際開行的班次定位。新竹／新左營、台中／台北須保留全名。
-  for (const [sys, dest, suffix] of [
-    ['tra', '新竹', '新竹'], ['tra', '新左營', '新左營'], ['tra', '基隆', '基'],
-    ['thsr', '台中', '台中'], ['thsr', '台北', '台北'], ['thsr', '左營', '左'], ['thsr', '南港', '南'],
-    ['afr', '嘉義', '嘉'], ['afr', '十字路', '十'],
-  ]) {
+  // 不寫死每日車次，以實際開行的班次定位。
+  for (const [sys, dest] of [['tra', '新竹'], ['tra', '新左營'], ['tra', '基隆'], ['thsr', '台中'], ['thsr', '台北'],
+    ['thsr', '左營'], ['thsr', '南港'], ['afr', '嘉義'], ['afr', '十字路']]) {
     const tr = state.trains.find(t => t.sys === sys + '_sched' && !t.loop && t.stops.at(-1).name === dest);
     if (!tr) throw Error('班表缺少往' + dest + '的樣本');
     state.simSec = (tr.stops[0].depSec + tr.stops.at(-1).arrSec) / 2;
     const pos = trainPos(tr, state.simSec);
     frame(pos.lat, pos.lon);
-    check(state._trainHits.find(h => h.tr === tr), trainDisplayNo(tr) + ' ' + suffix);
+    check(state._trainHits.find(h => h.tr === tr), trainDisplayNo(tr) + ' ' + dest);
   }
 }
 

@@ -102,7 +102,15 @@ const KIND_LABEL = { '1': N('普通車', 'Commuter', '普通列車', '보통열�
 // 臨時營運調整的頁面附註：data/special_ops.json 仍有該條、且頁面日期（M.date，由資料日期決定、不讀時鐘）不晚於 until 才輸出。
 // 文字改寫自該條 `quote`（桃園捷運官網原文，已在 special_ops.json 留存）；站名／站號從資料線的站序取，不手打。
 // text(lang, a, z)：a／z＝區間起訖站（「站名（站號）」）。
-const SPECIAL_NOTES = [];
+// set：改版區間換上的班表名。TDX 換版後該條停用、資料裡就沒有這個 set，附註跟著消失。末班時刻從那份班表算。
+const SPECIAL_NOTES = [
+  { opId: 'tymc-20261231-late-night', until: '2027-06-30', lineIds: ['A'], fromIdx: 0, toIdx: 21, set: '改點平日',
+    text: (lang, a, z, down, up) => pick(lang,
+      `12/31 起，晚上 10 點以後的班次晚 1～4 分（依桃園捷運官網各站時刻表）。末班普通車改為${a} ${down} 往${z}、${z} ${up} 往${a}。下列首末班車是 12/30 以前的班表。`,
+      `From Dec 31, trains after 10 pm run 1–4 minutes later (per the station timetables on the Taoyuan Metro website). The last Commuter trains leave ${a} at ${down} for ${z}, and ${z} at ${up} for ${a}. The first and last trains listed below are from the timetable valid through Dec 30.`,
+      `12/31から、22時以降の列車が1〜4分遅くなります（桃園メトロ公式サイトの各駅時刻表による）。普通列車の終電は、${a}発${z}行きが${down}、${z}発${a}行きが${up}になります。以下の始発・終電は12/30までのダイヤです。`,
+      `12/31부터 밤 10시 이후 열차가 1~4분 늦어져요(타오위안 메트로 공식 사이트의 역별 시간표 기준). 보통열차 막차는 ${a}에서 ${z} 방면 ${down}, ${z}에서 ${a} 방면 ${up}에 출발해요. 아래 첫차·막차는 12/30까지의 시간표예요.`) },
+];
 
 // ── 共用小工具 ───────────────────────────────────────────────────────────────────
 const pad2 = n => String(n).padStart(2, '0');
@@ -914,9 +922,11 @@ function svcTitle(lang, page, lineId, svc) {
 function specialNotesFor(lang, page) {
   const ids = new Set((M.specialOps.ops || []).map(o => o.id));
   const label = (lineId, idx) => { const r = stRow(lineId, idx); return r.code ? (lang === 'en' ? `${pn(lang, r)} (${r.code})` : lang === 'ko' ? `${pn(lang, r)}(${r.code})` : `${pn(lang, r)}（${r.code}）`) : pn(lang, r); };
+  const trains = n => M.lineModels[n.lineIds[0]].times.sets[n.set];
+  const last = (n, a, z) => hmOf(Math.max(...trains(n).filter(t => t[0] === a && t[t.length - 2] === z).map(t => t[1]))).text;
   return SPECIAL_NOTES
-    .filter(n => ids.has(n.opId) && M.date <= n.until && n.lineIds.some(id => page.dataLineIds.includes(id)))
-    .map(n => ({ opId: n.opId, text: n.text(lang, label(n.lineIds[0], n.fromIdx), label(n.lineIds[0], n.toIdx)) }));
+    .filter(n => ids.has(n.opId) && trains(n) && M.date <= n.until && n.lineIds.some(id => page.dataLineIds.includes(id)))
+    .map(n => ({ opId: n.opId, text: n.text(lang, label(n.lineIds[0], n.fromIdx), label(n.lineIds[0], n.toIdx), last(n, n.fromIdx, n.toIdx), last(n, n.toIdx, n.fromIdx)) }));
 }
 
 // ── 來源差異附註（2026-09-30） ─────────────────────────────

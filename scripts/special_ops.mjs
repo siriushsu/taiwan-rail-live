@@ -3,6 +3,7 @@
 // (幽靈列車家族的老坑)。這一層在寫檔前套用,重建幾次都在。
 // 產出:lines[id].sets[setName] = 例外班表;lines[id].dates = { 'YYYY-MM-DD': setName }。
 // 前端 prepFreqTimes() 先查 dates,命中就用該 set,沒命中才走原本的 週幾/國定假日 判定。
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -127,7 +128,9 @@ function addEarly(trains, early, base, linesOut, baseName, id, lid) {
 // rule.overnight 的二元陣列都是 [站索引遞增, 遞減]:
 //   ref／headwaySec:共線參考站／官方班距;from:固定班距第一班的起站發車時刻,此前(看 ref 的通過時刻,留半個班距)沿用基準班次;like:隔天基準裡當型態的全程車(省略＝op.overnight.until 那班,即首班車)
 //   night:官方「3時至6時」那段的第一班,之後每 op.overnight.nightMin 分一班;extend:過了這站的車一律延駛到站 0
-//   joins:06:00 還在路上的車接到隔天原班表 06:00 起的哪班中途始發車 [起站發車, 站索引, 該站時刻, 另一條共線(可省)],同一台車不重複
+//   shortTurn:[遞增, 遞減] 半途折返站;op.overnight.from 之後開到這站為止的站站停車延駛到終點,站間時分照模板
+//   kind:線有 kinds(機捷)時,補的與延駛的班次標這個車種
+//   joins:06:00 還在路上的車接到隔天原班表 06:00 起的哪班中途始發車 [起站發車, 站索引, 該站時刻, 另一條共線(可省)],同一台車不重複;那班中間沒列的站照模板補
 const DAY = 86400, SPLIT = 4 * 3600;
 const idxOf = tr => tr.filter((_, i) => i % 2 === 0), timeAt = (tr, st) => { const i = tr.findIndex((v, j) => j % 2 === 0 && v === st); return i < 0 ? null : tr[i + 1]; };
 const shifted = (tr, d) => tr.map((v, i) => (i % 2 ? v + d : v));
@@ -144,6 +147,11 @@ function overnight(trains, dawnTrains, rule, op, id, lid, linesOut) {
     const night0 = DAY + toSec(R.night[k]), refFrom = first + timeAt(tpl, R.ref) - R.headwaySec / 2;
     for (const tr of same) {
       if ((timeAt(tr, R.ref) ?? depOf(tr)) >= refFrom) continue;
+      const last = tr[tr.length - 2];
+      if (depOf(tr) >= start && last === R.shortTurn?.[k] && tr.length / 2 === Math.abs(last - tr[0]) + 1) {
+        eve.push([...tr, ...idxOf(tpl).filter(s => (asc ? s > last : s < last)).flatMap(s => [s, endOf(tr) + timeAt(tpl, s) - timeAt(tpl, last)])]);
+        continue;
+      }
       // 延駛:過了 extend 站(且在 from 之後)的車補上到站 0 那一段,站間時分照首班車
       const at = R.extend == null ? null : timeAt(tr, R.extend), base = at - timeAt(tpl, R.extend ?? 0);
       if (at == null || Math.min(at, base) < start || (asc ? tr[0] : tr[tr.length - 2]) !== R.extend) { eve.push(tr); continue; }
@@ -163,15 +171,17 @@ function overnight(trains, dawnTrains, rule, op, id, lid, linesOut) {
       }
       if (endOf(tr) <= SPLIT) { eve.push(shifted(tr, DAY)); continue; }
       const j = (R.joins?.[k] || []).find(x => toSec(x[0]) === depOf(tr));
-      if (!j) { if (endOf(tr) > toSec(O.until) && R.joins) throw new Error(`special_ops ${id}: ${lid} ${asc ? '遞增' : '遞減'} ${dep - DAY} 秒發車的班次過了 ${O.until} 還在路上,沒有指定接哪一班`); dawn.push(tr); continue; }
+      if (!j) { if (tr[tr.length - 3] > toSec(O.until) && R.joins) throw new Error(`special_ops ${id}: ${lid} ${asc ? '遞增' : '遞減'} ${dep - DAY} 秒發車的班次過了 ${O.until} 還在路上,沒有指定接哪一班`); dawn.push(tr); continue; }
       const pool = j[3] ? linesOut[j[3]].sets[op.dawn.setName] : dawn;
       const hits = pool.filter(t => ascOf(t) === asc && t[0] === j[1] && Math.floor(depOf(t) / 60) * 60 === toSec(j[2]));
       if (hits.length !== 1) throw new Error(`special_ops ${id}: ${lid} 站 ${j[1]} ${j[2]} 發車的隔日班次有 ${hits.length} 班(要恰好 1 班才能接)`);
       // 接點時刻是官方班表的,前段按比例伸縮去對齊
       const d0 = depOf(tr), ratio = (depOf(hits[0]) - d0) / (timeAt(tr, j[1]) - d0);
-      const cut = tr.findIndex((v, i) => i % 2 === 0 && v === j[1]);
+      const cut = tr.findIndex((v, i) => i % 2 === 0 && v === j[1]), hit = hits[0];
+      const rest = idxOf(tr.slice(cut)).flatMap(s => [s, timeAt(hit, s) ?? timeAt(tr, s)]);
+      const tail = rest.slice(0, rest.findIndex((v, i) => i % 2 === 0 && v === hit[hit.length - 2]) + 2);
       pool.splice(pool.indexOf(hits[0]), 1);
-      dawn.push([...tr.slice(0, cut).map((v, i) => (i % 2 ? Math.round(d0 + (v - d0) * ratio) : v)), ...hits[0]]);
+      dawn.push([...tr.slice(0, cut).map((v, i) => (i % 2 ? Math.round(d0 + (v - d0) * ratio) : v)), ...tail]);
     }
   }
   return [eve, dawn];
@@ -180,10 +190,11 @@ function overnight(trains, dawnTrains, rule, op, id, lid, linesOut) {
 // 臺北日期;SPECIAL_OPS_TODAY=YYYY-MM-DD 覆寫(測過期路徑)
 const taipeiToday = () => process.env.SPECIAL_OPS_TODAY || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date());
 
+// 回傳要接在 source_notes 後面的說明(改版區間真的套用時才有)
 export function applySpecialOps(out, outPath, ROOT, log = console.log) {
-  let cfg;
+  let cfg, notes = '';
   try { cfg = JSON.parse(readFileSync(path.join(ROOT, 'data/special_ops.json'), 'utf8')); }
-  catch { return; }                                 // 沒有例外檔就什麼都不做
+  catch { return notes; }                           // 沒有例外檔就什麼都不做
   const today = taipeiToday();
   for (const op of cfg.ops || []) {
     if (op.out !== outPath) continue;
@@ -193,15 +204,16 @@ export function applySpecialOps(out, outPath, ROOT, log = console.log) {
     const expired = !!op.dates && op.dates.every(d => d < today);
     for (const [lid, rule] of Object.entries(op.lines)) {
       const L = out.lines[lid];
-      if (op.from) { applyRange(L, lid, rule, op, outPath, ROOT, log); continue; }
+      if (op.from) { if (applyRange(L, lid, rule, op, outPath, ROOT, log)) notes += op.sourceNote || ''; continue; }
       try { applyLine(L, lid, rule, op, outPath, out, log); }
       catch (e) {
         if (!expired) throw e;
-        if (L) { delete L.sets[op.setName]; if (op.dawn) delete L.sets[op.dawn.setName]; if (L.kinds) delete L.kinds[op.setName]; }
+        if (L) { delete L.sets[op.setName]; if (op.dawn) delete L.sets[op.dawn.setName]; if (L.kinds) { delete L.kinds[op.setName]; if (op.dawn) delete L.kinds[op.dawn.setName]; } }
         log(`  ⚑ ${op.id}: 例外日 ${op.dates.join(' ')} 都已過、基準已換版套不上,這次不套用,本條可刪(${e.message})`);
       }
     }
   }
+  return notes;
 }
 
 function applyLine(L, lid, rule, op, outPath, out, log) {
@@ -214,7 +226,8 @@ function applyLine(L, lid, rule, op, outPath, out, log) {
     log(`  ⚑ ${lid} 例外日 ${op.dates.join(' ')} 改跑「${op.use}」`);
     return;
   }
-  const baseName = rule.base || op.base;             // 同一則公告跨多條線、各線假日 set 名稱不同時逐線指定
+  // 同一則公告跨多條線、各線假日 set 名稱不同時逐線指定;那天已改版就以改版後的班表為基準
+  const baseName = revised(L, rule.base || op.base, op.dates?.[0]);
   const base = L.sets[baseName];
   if (!base) throw new Error(`special_ops ${op.id}: ${lid} 沒有基準 set「${baseName}」`);
   if (!op.dates) { addTrips(L, baseName, rule.add || [], op.id, log); return; }
@@ -229,10 +242,15 @@ function applyLine(L, lid, rule, op, outPath, out, log) {
   // trimBefore:基準裡早於這個時刻的站是建置時回推的始發站(官方沒有那筆發車),例外日照官方拿掉
   if (rule.trimBefore) for (const tr of trains) while (depOf(tr) < toSec(rule.trimBefore)) tr.splice(0, 2);
   if (rule.overnight) {
-    const pre = L.sets[rule.dawnBase || op.dawn.base].map(tr => tr.slice());
+    const dawnBase = revised(L, rule.dawnBase || op.dawn.base, op.dawn.dates[0]), pre = L.sets[dawnBase].map(tr => tr.slice()), dk = L.kinds?.[dawnBase];
+    if (dk) pre.forEach((tr, i) => kindOf.set(tr, dk[i]));
     let dawn;
     [trains, dawn] = overnight(trains, pre, rule, op, op.id, lid, out.lines);
     L.sets[op.dawn.setName] = dawn.sort((a, b) => depOf(a) - depOf(b) || endOf(a) - endOf(b));
+    if (dk) {
+      for (const tr of [...trains, ...dawn]) if (!kindOf.has(tr)) kindOf.set(tr, rule.overnight.kind);
+      L.kinds[op.dawn.setName] = dawn.map(tr => kindOf.get(tr)).join('');
+    }
     for (const d of op.dawn.dates) (L.dates ||= {})[d] = op.dawn.setName;
     log(`  ⚑ ${lid} 例外日 ${op.dawn.dates.join(' ')} 用「${op.dawn.setName}」: ${dawn.length} 班`);
   }
@@ -247,33 +265,50 @@ function applyLine(L, lid, rule, op, outPath, out, log) {
 }
 
 // 改版區間(op 有 from/until、沒有 dates):官方某日起整份班表換版,TDX 卻還掛著舊版(TDX 班表沒有生效日期)。
-// op.snapshot 是新版各日型的完整班表(含車種),rule.replace = { 基準日型: 輸出 set 名 }。
+// op.snapshot 是新版各日型的完整班表(含車種),rule.replace = { 基準日型: 輸出 set 名 }。要排在同一條線的其他 op 前面。
 // from～until 每一天照前端 prepFreqTimes() 的挑法(國定假日/補假→holiday、補班→days[1]、其餘看週幾)
-// 算出原本走哪個日型,有對應的就在 dates 改指快照。已被其他 op 指定的日子不動(單日例外優先)。
-// 基準換版就停用:某日型的基準(TDX)已經沒有 rule.untilBaseLacks 兩站之間的區間車,代表 TDX 已換成新版,
-// 那個日型不再套用並印「本條可刪」——不重複套,也不讓巡檢的 sync-metro 在 TDX 換版那天失敗。
+// 算出原本走哪個日型,有對應的就在 dates 改指快照。單日例外之後會蓋過去。
+// 什麼時候停用,逐日型看基準(TDX)的內容、不看版本號:
+//   跟快照逐站時刻與車種完全相同 → TDX 已換成新版,不再套,印「本條可刪」
+//   還是舊版(rule.known 的指紋)   → 照套
+//   兩個都不像(TDX 給了壞資料,或官方又改了一版)→ 照套並印警告;現有檔案的基準認得出來就沿用它,不收這份
+const contentKey = (set, kinds) => createHash('sha256').update((set || []).flatMap((tr, i) => {
+  const at = [];
+  for (let j = 0; j < tr.length - 2; j += 2) at.push(`${STOP[tr[j]]}${ascOf(tr) ? 'S' : 'N'} ${hm24(tr[j + 1])} ${kinds?.[i] ?? '-'}`);
+  return at;   // 終點站只有到站,官方出發時刻表沒有那筆
+}).sort().join('\n')).digest('hex');
+const STOP = ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'A9', 'A10', 'A11', 'A12', 'A13', 'A14a', 'A15', 'A16', 'A17', 'A18', 'A19', 'A20', 'A21', 'A22'];
+const hm24 = s => { const m = Math.floor(s / 60) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+const RANGES = new WeakMap();                       // 線 → { 基準日型: 改版後的 set 名 }
+const revised = (L, name, date) => { const s = RANGES.get(L)?.[name]; return s && L.dates?.[date] === s ? s : name; };
 function applyRange(L, lid, rule, op, outPath, ROOT, log) {
   if (!L) throw new Error(`special_ops ${op.id}: 線 ${lid} 不存在於 ${outPath}`);
-  const snap = JSON.parse(readFileSync(path.join(ROOT, op.snapshot), 'utf8'));
-  const DT = JSON.parse(readFileSync(path.join(ROOT, 'data/tw_daytype.json'), 'utf8'));
-  const [a, b] = rule.untilBaseLacks;
-  const between = tr => (tr[0] === a && tr[tr.length - 2] === b) || (tr[0] === b && tr[tr.length - 2] === a);
+  const J = f => JSON.parse(readFileSync(path.join(ROOT, f), 'utf8'));
+  const snap = J(op.snapshot), DT = J('data/tw_daytype.json');
+  let prev = null;
+  try { prev = J(outPath).lines[lid]; } catch { /* 第一次建置還沒有舊檔 */ }
   const live = {};
   for (const [day, setName] of Object.entries(rule.replace)) {
-    const base = L.sets[day];
-    if (!base) throw new Error(`special_ops ${op.id}: ${lid} 沒有基準 set「${day}」`);
-    if (!base.some(between)) {
-      log(`  ⚑ ${op.id}: 基準「${day}」已沒有站 ${a}↔${b} 的區間車(TDX 已換版),不再套「${setName}」,本條可刪`);
-      continue;
-    }
+    if (!L.sets[day]) throw new Error(`special_ops ${op.id}: ${lid} 沒有基準 set「${day}」`);
     const sp = snap.sets?.[day], ks = snap.kinds?.[day];
     if (!sp?.length) throw new Error(`special_ops ${op.id}: 快照 ${op.snapshot} 沒有「${day}」`);
     if (L.kinds && ks?.length !== sp.length) throw new Error(`special_ops ${op.id}: 快照「${day}」車種 ${ks?.length} 字、班表 ${sp.length} 班,要等長`);
+    const want = contentKey(sp, ks), old = rule.known[day], key = contentKey(L.sets[day], L.kinds?.[day]);
+    if (key === want) {
+      log(`  ⚑ ${op.id}: 基準「${day}」已跟官網快照逐筆相同(TDX 已換版),不再套「${setName}」,本條可刪`);
+      continue;
+    }
+    if (key !== old) {
+      const keep = [old, want].includes(contentKey(prev?.sets?.[day], prev?.kinds?.[day]));
+      log(`  ⚠ ${op.id}: TDX 的「${day}」(${L.sets[day].length} 班)既不是舊版、也對不上官網快照,${op.from} 起繼續用快照${keep ? `,「${day}」沿用現有檔案` : ''}。請比對官網:node scripts/check_tymc_official_dates.mjs --special=14`);
+      if (keep) { L.sets[day] = prev.sets[day]; if (L.kinds) L.kinds[day] = prev.kinds[day]; }
+    }
     L.sets[setName] = sp.map(tr => tr.slice());
     if (L.kinds) L.kinds[setName] = ks;
     live[day] = setName;
   }
-  if (!Object.keys(live).length) return;
+  if (!Object.keys(live).length) return false;
+  RANGES.set(L, live);
   L.dates = L.dates || {};
   const next = d => new Date(Date.parse(d + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10);
   let n = 0;
@@ -283,4 +318,5 @@ function applyRange(L, lid, rule, op, outPath, ROOT, log) {
     L.dates[d] = live[day]; n++;
   }
   log(`  ⚑ ${lid} 改版「${Object.values(live).join('／')}」${op.from}～${op.until} 共 ${n} 天`);
+  return true;
 }

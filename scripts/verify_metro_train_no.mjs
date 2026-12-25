@@ -99,8 +99,8 @@ async function checkOrangeTags(page, source) {
     try { draw(); } finally { ctx.fillText = original; }
     return state._freqHits.filter(h => h.ln.id.startsWith('O_')).map(h => {
       // 對向車可能停在同一站，座標之外也要比對這張牌的文字。
-      const short = h.tagLabel?.replace(/ 往(.).+$/, ' $1');
-      const tag = texts.find(t => t.text === short && t.x === h.x && Math.abs(t.y - h.y) < 1);
+      const label = h.tagLabel?.replace(' 往', ' ');
+      const tag = texts.find(t => t.text === label && t.x === h.x && Math.abs(t.y - h.y) < 1);
       const edge = freqTrainsAt({ x: h.x + h.halfW - 2, y: h.y });
       return { source: h.core ? 'Core' : h.vehicleId ? '名冊' : '班表', id: h.vehicleId, no: h.officialNo,
         menu: h.tagLabel, text: tag?.text, widthOK: tag && Math.abs(h.halfW * 2 - tag.width - TAG_PAD) < .1,
@@ -110,13 +110,13 @@ async function checkOrangeTags(page, source) {
   const tags = rows.filter(r => r.source === source);
   if (tags.some(r => !r.widthOK || !r.clickable)) console.log(source, tags.filter(r => !r.widthOK || !r.clickable));
   for (const dest of ['蘆洲', '迴龍', '南勢角']) {
-    ok(tags.some(r => r.text?.endsWith(' ' + dest[0]) && r.menu?.endsWith(' 往' + dest)), source + ' 車牌顯示首字，選單顯示往' + dest);
+    ok(tags.some(r => r.text?.endsWith(' ' + dest) && r.menu?.endsWith(' 往' + dest)), source + ' 車牌寫完整終點，選單顯示往' + dest);
   }
   ok(tags.length && tags.every(r => r.widthOK && r.clickable), source + ' 的 ' + tags.length + ' 張車牌寬度與文字相符，點終點也能選車');
   if (source === 'Core') {
     for (const [no, name] of [['439', '蘆洲'], ['411', '迴龍'], ['420', '南勢角'], ['446', '南勢角'], ['O', '迴龍']]) {
       const label = no + ' 往' + name;
-      ok(tags.some(r => r.menu === label && r.text === no + ' ' + name[0]), '快照對照 ' + label);
+      ok(tags.some(r => r.menu === label && r.text === no + ' ' + name), '快照對照 ' + label);
     }
   } else if (source === '名冊') {
     const numbered = tags.filter(r => DISK_LIVE_NOS.has(r.no));

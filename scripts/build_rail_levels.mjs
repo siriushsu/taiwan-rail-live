@@ -1,4 +1,5 @@
 import {collectLevelCrossings} from './lib/rail_level_crossings.mjs';
+import {collectStackedPairs} from './lib/stacked_viaducts.mjs';
 import {applyFlatRailGrade,FLAT_BASIS} from './lib/flat_rail_grade.mjs';
 import {applyLinkouRailGrade} from './lib/linkou_rail_grade.mjs';
 import {applyTunnelGrade} from './lib/tunnel_rail_grade.mjs';
@@ -23,7 +24,7 @@ for(const [nf,pf]of [['network.json','display-profiles.json'],['metro-network.js
 if(nf==='network.json')for(const path of Object.values(n.paths)){stops.add(path.from);stops.add(path.to);}
 for(const w of n.ways){const path=makePath(w.coordinates),e=p.entries[w.id],c={...classify(w.tags,OFFICIAL_IGNORE.has(String(w.id))?null:official[w.id]),...(rankOverrides[w.id]!==undefined?{rank:rankOverrides[w.id],correction:'來源 level=B1；與 layer=-3 衝突，採與相鄰 B1 股道一致的樓層序'}:{})},at=s=>{let i=0,j=e.distances.length-1;while(j-i>1){const k=(i+j)>>1;if(e.distances[k]<=s)i=k;else j=k;}const f=(s-e.distances[i])/(e.distances[j]-e.distances[i]||1);return e.values[i]*(1-f)+e.values[j]*f;},r={w,path,e,c,at,pins:[]};records.push(r);
 }}
-const crossings=collectLevelCrossings(records);
+const crossings=collectLevelCrossings(records);crossings.push(...collectStackedPairs(records));
 // ── 顯示層位：用 tier，不用 rank ────────────────────────────────────
 // rank 直接取自 OSM layer。**橋梁**的 layer 純粹是相交上下序的記帳，不是橋面高度：
 // 拿它乘 8 公尺，layer=4 的高鐵高架橋就畫在離地 32 公尺（全網路最高 40 公尺），

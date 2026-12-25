@@ -257,9 +257,8 @@ async function run(browser, tag, vp = { width: 1280, height: 800 }, coreOnly = f
       // 期望值從繪製公式推導,不用寬鬆容差:drawTag 是 measureText+10、drawHSRTag 是 +13 再加兩端尖頭 2×5
       const want = h => {
         const no = trainDisplayNo(h.tr), dest = h.tr.loop ? '' : h.tr.stops.at(-1)?.name;
-        const [first] = dest || '';
         const drawn = paint.find(p => p.x === h.x && p.y === h.y + .5 &&
-          (dest ? p.text === no + ' ' + first || p.text === no + ' ' + dest : p.text === no));
+          p.text === (dest ? no + ' ' + dest : no));
         return drawn ? drawn.width + (isHSR(h.tr) ? 23 : 10) : -1;
       };
       const mism = withBox.filter(h => tagMode ? (h.h !== 15 || Math.abs(h.w - want(h)) > 1) : (h.w !== 12 || h.h !== 12));

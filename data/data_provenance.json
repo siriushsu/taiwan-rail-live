@@ -452,13 +452,13 @@
    "checksum": "c833aec8ae5abf2f08270ed7c523f7db"
   },
   "data/tymc_times.json": {
-   "sourceDescription": "桃園機場捷運各站時刻表:交通部TDX運輸資料流通服務(2026-10-15 抓取);普通車與直達車皆依實際時刻",
+   "sourceDescription": "桃園機場捷運各站時刻表:交通部TDX運輸資料流通服務(2026-10-15 抓取);普通車與直達車皆依實際時刻;12/31 起深夜改點,TDX 還沒更新,改照桃園捷運官網各站時刻表(12/25 查)",
    "sourceField": "source_notes",
    "effectiveDate": null,
    "effectiveDateField": null,
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "306b25674022f818a1cfad72f3dfd8af"
+   "checksum": "d83e69cfb37cbce78f285a2c817cdb64"
   }
  }
 }

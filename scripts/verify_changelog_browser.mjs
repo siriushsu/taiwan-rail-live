@@ -311,7 +311,12 @@ const widths = [360, 375, 414, 768];
 // 12/25：地景地圖臺中重蓋 landtaichung1224。
 // 12/25：列車視角沿線街景第四輪 ridestreet1225。
 // 12/25：App 行程不再被北捷 10/24 颱風舊公告標成可能受影響 railstatusstale1225。
-const expectedHistoryCount = 835;
+// 12/25：機捷跨年 41 小時 tymcnewyear1225。
+// 12/25：環狀線中和—中原上下兩層 ylinelevels1225。
+// 12/25：機捷 12/31 起深夜改點 tymclate1231。
+// 12/25：車號後面寫完整終點、觀光列車長停的說法 tagdest1225。
+// 12/25：捷運與輕軌座椅旁的扶手 metrorail1225。
+const expectedHistoryCount = 840;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

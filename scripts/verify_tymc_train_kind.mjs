@@ -107,9 +107,7 @@ const probe = () => {
     if (cp.x < 0 || cp.y < 0 || cp.x > map.getSize().x || cp.y > map.getSize().y) continue;
     const hit = drawn.find(d => Math.abs(d.x - cp.x) < 1.5 && Math.abs(d.y - (cp.y + 0.5)) < 1.5);
     if (!hit) continue;                       // 這台被別的東西蓋掉/沒畫牌，不列入
-    const dest = ln.stations[tr.at(-2)].name;
-    const short = { 機場第一航廈站: '一航', 機場第二航廈站: '二航' }[dest] || dest[0];
-    const want = EXPECT[String(truthStrict(tr))] + ' ' + short;
+    const want = EXPECT[String(truthStrict(tr))] + ' ' + ln.stations[tr.at(-2)].name;   // 終點寫完整站名
     matched++;
     if (String(truthStrict(tr)) === 'null') blanks++;
     if (hit.s !== want) mismatches.push({ stops: tr.filter((_, i) => i % 2 === 0).join(','), want, got: hit.s });

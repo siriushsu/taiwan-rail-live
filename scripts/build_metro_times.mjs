@@ -884,13 +884,13 @@ const snapshotDate = sys => {
   const newest = Math.max(...files.filter(Boolean).map(f => statSync(path.join(ROOT, f)).mtimeMs));
   return new Date(newest + 8 * 3600e3).toISOString().slice(0, 10);
 };
-function settleLines(out, sys) {
+function settleLines(out, sys, opNote) {
   let prev = null;
   try { prev = J(sys.out); } catch { /* 第一次建置還沒有舊檔 */ }
   const same = prev && linesKey(prev.lines) === linesKey(out.lines);
   if (same) out.lines = prev.lines;
   const kept = same && /(\d{4}-\d{2}-\d{2}) 抓取/.exec(prev.source_notes)?.[1];
-  out.source_notes = sys.src.replace('FETCH_DATE', kept || snapshotDate(sys));
+  out.source_notes = sys.src.replace('FETCH_DATE', kept || snapshotDate(sys)) + opNote;
 }
 
 // 🔴 路線涵蓋閘門:TDX 多一條沒有 spec 接手的路線,那條路線的班次會整批消失、建置照樣成功
@@ -957,8 +957,8 @@ for (const sys of SYSTEMS) {
   }
   for (const n of notes) console.log(`  ℹ ${n}`);
   applyGapFill(out, data);   // 站別記錄缺口造成的假折返:補回真端點(見 metro_times_gapfill.mjs)
-  applySpecialOps(out, sys.out, ROOT);
-  settleLines(out, sys);
+  const opNote = applySpecialOps(out, sys.out, ROOT);
+  settleLines(out, sys, opNote);
   writeFileSync(path.join(ROOT, sys.out), JSON.stringify(out));
   console.log(`  → ${sys.out} ${(JSON.stringify(out).length / 1024).toFixed(0)}KB`);
 }

@@ -116,12 +116,12 @@ function compare(date, off) {
 
 // ---- 要查哪幾天 ----
 const args = process.argv.slice(2), DETAIL = args.includes('--detail'), GATE = args.includes('--gate');
+// special_ops 改版區間(有 from 的 op)指過去的 set 整段每天都在 dates 裡,不是單日例外:--special 同一版只查第一天,--gate 當平常日
+const RANGE = new Set((J('data/special_ops.json').ops || []).filter(o => o.from && o.out === 'data/tymc_times.json').flatMap(o => Object.values(o.lines?.A?.replace || {})));
 let dates = args.filter(a => /^\d{4}-\d{2}-\d{2}$/.test(a));
 const sp = args.find(a => a.startsWith('--special='));
 if (sp) {
   const n = Number(sp.split('=')[1]), today = taipeiToday(), want = new Set(), why = {}, seen = new Set();
-  // special_ops 改版區間(有 from 的 op)指過去的 set 整段每天都在 dates 裡,不是單日例外:同一版只查第一天
-  const RANGE = new Set((J('data/special_ops.json').ops || []).filter(o => o.from && o.out === 'data/tymc_times.json').flatMap(o => Object.values(o.lines?.A?.replace || {})));
   let plainWd = null, plainWe = null;
   for (let i = 0; i <= n; i++) {
     const d = addDays(today, i);
@@ -136,7 +136,7 @@ if (sp) {
 }
 if (GATE) {
   if (!execFileSync('git', ['status', '--porcelain', '--', TIMES], { cwd: ROOT, encoding: 'utf8' }).trim()) { console.log('機捷班表跟 HEAD 相同，不比官網'); process.exit(0); }
-  const plain = test => { for (let i = 1; i <= 14; i++) { const d = addDays(taipeiToday(), i); if (!DT[d] && !T.dates?.[d] && test(wd(d))) return d; } };
+  const plain = test => { for (let i = 1; i <= 14; i++) { const d = addDays(taipeiToday(), i); if (!DT[d] && (!T.dates?.[d] || RANGE.has(T.dates[d])) && test(wd(d))) return d; } };
   dates = [plain(w => w >= 1 && w <= 5), plain(w => w === 0 || w === 6)].filter(Boolean);
 }
 if (!dates.length) { console.error('用法：node scripts/check_tymc_official_dates.mjs YYYY-MM-DD … ｜ --special=天數 [--detail]'); process.exit(2); }

@@ -377,7 +377,7 @@
       '終點 {time} 抵達': 'Arrives at the terminus at {time}', '{n} 分': { one: '{n} min', other: '{n} min' },
       '已抵達終點': 'Arrived at the terminus', '⏸ 停靠 {station} · {time}後開車': '⏸ At {station} · departs in {time}',
       '{n} 分 ': { one: '{n} min ', other: '{n} min ' }, '{n} 秒': { one: '{n} sec', other: '{n} sec' },
-      '（待避／調度長停）': ' (held to let another train pass)', '▶ 行進中': '▶ In motion', '臺北⇄枋寮 永續來回中': 'Taipei ⇄ Fangliao continuous loop',
+      '（待避／調度長停）': ' (held to let another train pass)', '（觀光列車，停留較久）': ' (sightseeing train, longer stop)', '▶ 行進中': '▶ In motion', '臺北⇄枋寮 永續來回中': 'Taipei ⇄ Fangliao continuous loop',
       '查無車次「{query}」': 'No train found for “{query}”', '共 {n} 站符合': { one: '{n} station found', other: '{n} stations found' },
       '（顯示前 {n}）': ' (showing first {n})', '查無車站、車次或列車': 'No matching station, train number or train',
       // 公車站牌搜尋與到站（單元 C 第一批）。
@@ -958,7 +958,7 @@
       '臺北 ⇄ 枋寮 永續來回 · 一輪 12 小時 · 永不到站': '台北 ⇄ 枋寮を連続往復・1周12時間',
       '終點 {time} 抵達': '終点に{time}到着', '{n} 分': '{n}分', '已抵達終點': '終点に到着しました',
       '⏸ 停靠 {station} · {time}後開車': '⏸ {station}停車中・あと{time}で発車', '{n} 分 ': '{n}分', '{n} 秒': '{n}秒',
-      '（待避／調度長停）': '（待避・運行調整による長時間停車）', '▶ 行進中': '▶ 走行中', '臺北⇄枋寮 永續來回中': '台北⇄枋寮を連続往復中',
+      '（待避／調度長停）': '（待避・運行調整による長時間停車）', '（觀光列車，停留較久）': '（観光列車のため長めに停車）', '▶ 行進中': '▶ 走行中', '臺北⇄枋寮 永續來回中': '台北⇄枋寮を連続往復中',
       '查無車次「{query}」': '「{query}」に一致する列車はありません', '共 {n} 站符合': '{n}駅が見つかりました',
       '（顯示前 {n}）': '（先頭{n}件を表示）', '查無車站、車次或列車': '一致する駅・列車番号・列車はありません',
       // 公車站牌搜尋與到站（單元 C 第一批）。到站狀態用詞沿用 i18n/bus-transfer-translations.js，

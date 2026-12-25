@@ -1,4 +1,4 @@
-import fs from 'node:fs';import crypto from 'node:crypto';import assert from 'node:assert/strict';import {makePath} from '../rail-3d/integration/train-path.js';import {createRouteRuntime} from '../rail-3d/physical/route-runtime.js';
+import fs from 'node:fs';import crypto from 'node:crypto';import assert from 'node:assert/strict';import {makePath} from '../rail-3d/integration/train-path.js';import {createRouteRuntime} from '../rail-3d/physical/route-runtime.js';import {collectStackedPairs} from './lib/stacked_viaducts.mjs';
 const read=f=>JSON.parse(fs.readFileSync('rail-3d/physical/'+f)),levels=read('level-profiles.json'),segments=[],grid=new Map(),nodes=new Map();let shared=0;
 for(const [nf,pf]of [['network.json','display-profiles.json'],['metro-network.json','metro-display-profiles.json']]){const n=read(nf),p=read(pf);for(const [id,e]of Object.entries(p.entries))e.level=levels.entries[id]||null;const r=createRouteRuntime(n,p);
  for(const w of n.ways){const path=makePath(w.coordinates);for(let i=0;i<w.nodes.length;i++){const key=w.system+':'+w.nodes[i],h=r.atHeight(w.id,path.d[i]),flat=r.atHeight(w.id,path.d[i],'flat');assert.ok(Number.isFinite(h)&&Number.isFinite(flat));if(nodes.has(key)){const prev=nodes.get(key);assert.ok(Math.abs(h-prev.h)<.005&&Math.abs(flat-prev.flat)<.005,'同股道節點高度不連續 '+key);shared++;}nodes.set(key,{h,flat});}
@@ -11,6 +11,10 @@ for(const ids of grid.values())for(let i=0;i<ids.length;i++)for(let j=i+1;j<ids.
  const la=levels.entries[a.w.id]?.rank||0,lb=levels.entries[b.w.id]?.rank||0;if(la===lb)continue;const sa=a.s+a.length*t,sb=b.s+b.length*u,sign=Math.sign(la-lb),flat=(a.r.atHeight(a.w.id,sa,'flat')-b.r.atHeight(b.w.id,sb,'flat'))*sign,height=(a.r.atHeight(a.w.id,sa)-b.r.atHeight(b.w.id,sb))*sign;
  rows.push({a:a.w.id,b:b.w.id,la,lb,flat,height,coordinate:[a.a[0]+da[0]*t,a.a[1]+da[1]*t],pass:flat>6.995&&height>5});
 }
+// 上下疊的雙軌在平面上幾乎同一條線、不相交，上面的交叉掃描看不到，另外沿線逐點量。
+{const n=read('metro-network.json'),p=read('metro-display-profiles.json');for(const [id,e]of Object.entries(p.entries))e.level=levels.entries[id]||null;const r=createRouteRuntime(n,p),pairs=collectStackedPairs(n.ways.map(w=>({w,path:makePath(w.coordinates)})));
+ let flat=Infinity,height=Infinity;for(const [u,l]of pairs){flat=Math.min(flat,r.atHeight(u.r.w.id,u.s,'flat')-r.atHeight(l.r.w.id,l.s,'flat'));height=Math.min(height,r.atHeight(u.r.w.id,u.s)-r.atHeight(l.r.w.id,l.s));}
+ console.log({stackedSamples:pairs.length,flat,height});assert.ok(pairs.length>100,'疊式高架取樣異常縮水');assert.ok(flat>6.99&&height>5,'上下疊的兩股沒有拉開，對向列車會畫在同一個位置');}
 fs.mkdirSync('output/rail-levels',{recursive:true});fs.writeFileSync('output/rail-levels/crossings.json',JSON.stringify(rows,null,2));console.log({ways:Object.keys(levels.entries).length,shared,crossings:rows.length,failed:rows.filter(r=>!r.pass).length,examples:rows.filter(r=>!r.pass).slice(0,8)});
 for(const [id,e]of Object.entries(levels.entries)){assert.equal(e.offsets.length,e.distances.length);assert.equal(e.values.length,e.distances.length);assert.ok(e.values.every(Number.isFinite)&&e.offsets.every(Number.isFinite));for(let i=1;i<e.offsets.length;i++){assert.ok(e.distances[i]>e.distances[i-1],'取樣里程必須遞增 '+id);assert.ok(Math.abs(e.offsets[i]-e.offsets[i-1])<=(e.distances[i]-e.distances[i-1])*.08+.002,'顯示坡道不連續 '+id);}}
 // display-profiles 那兩支的取樣里程也必須嚴格遞增。level-profiles 那份上面已經驗了，這兩支一直

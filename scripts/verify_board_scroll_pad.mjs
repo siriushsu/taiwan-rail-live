@@ -740,29 +740,37 @@ async function walk(page, eng, id) {
 // 聚焦前才抓鈕、聚焦後確認焦點還在它身上:平交道卡、落釘卡每一模擬秒整張 innerHTML 重寫(renderCrossingCard／
 // renderPinCard),看板每 20 秒重繪。聚焦到被換掉的舊鈕＝什麼都沒發生,捲動當然不動 ⇒ J 假綠、對照假不紅
 // (2026-09-26 落釘卡實測兩個引擎都這樣,還因此誤判成「卡太矮量不出來」)。沒留住就等下一次重繪之後重量,
-// 四次都沒留住 ⇒ jump 記 NaN,J 與對照都判不過。v0926j 起這兩張的卡頭沒變就不換,這道重試留著當保險
+// 四次都沒留住 ⇒ jump 記 NaN,J 與對照都判不過。v0926j 起這兩張的卡頭沒變就不換,這道重試留著當保險。
+// 量測窗口內卡片自己不能變(2026-12-25):列車卡的時速每一模擬秒換值,字寬一變「準點」就換行或收回,.tc-head 180⇄159、
+// 捲動跟著差 21px,被記成聚焦造成的跳動。窗口內停住模擬時鐘(量完放回原狀,出錯也放回);高度還是變了(非時鐘的重繪)
+// 這一次作廢重量,四次都在變 ⇒ 一樣 NaN
 const JUMP = async ([id, sel]) => {
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const p = document.getElementById(id);
   const pick = () => { const b = [...p.querySelectorAll(sel)].filter(e => !e.disabled && e.getClientRects().length); return b[b.length - 1]; };
   const rerender = () => new Promise(res => { const mo = new MutationObserver(() => { mo.disconnect(); res(); }); mo.observe(p, { childList: true }); setTimeout(() => { mo.disconnect(); res(); }, 1500); });
   if (!pick()) return { none: true };
+  const shape = () => [p.scrollHeight, ...[...p.children].map(e => e.getBoundingClientRect().height)].join();
   let r;
   for (let i = 0; i < 4; i++) {
     if (i) await rerender();
     if (document.activeElement) document.activeElement.blur();
-    const max = p.scrollHeight - p.clientHeight;
-    p.scrollTop = Math.floor(max * 0.8);
-    await sleep(150);
-    const btn = pick();
-    if (!btn) return { none: true };
-    const before = p.scrollTop;
-    btn.focus();
-    await sleep(450);
-    const after = p.scrollTop, held = btn.isConnected && document.activeElement === btn;
-    btn.blur();
-    r = { btn: __bsp.desc(btn) + (held ? '' : '(焦點留不住)'), max, before, after, jump: held ? before - after : NaN };
-    if (held) break;
+    const playing = state.playing;
+    state.playing = false;
+    try {
+      const max = p.scrollHeight - p.clientHeight;
+      p.scrollTop = Math.floor(max * 0.8);
+      await sleep(150);
+      const btn = pick();
+      if (!btn) return { none: true };
+      const before = p.scrollTop, shape0 = shape();
+      btn.focus();
+      await sleep(450);
+      const after = p.scrollTop, held = btn.isConnected && document.activeElement === btn, still = shape() === shape0;
+      btn.blur();
+      r = { btn: __bsp.desc(btn) + (held ? '' : '(焦點留不住)') + (still ? '' : '(量測中卡片高度變了)'), max, before, after, jump: held && still ? before - after : NaN };
+      if (held && still) break;
+    } finally { state.playing = playing; }
   }
   return r;
 };
