@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-23",
+  "updated": "2026-12-25",
   "events": [
     {
       "id": "tra-20260924-pokemon30-skm",
@@ -212,6 +212,26 @@
       "end": "2026-12-25",
       "anchor": { "kind": "system", "sys": "afr_sched" },
       "url": "https://afrch.forest.gov.tw/AllNews/0079833"
+    },
+    {
+      "id": "trtc-20261224-maokong-love-lights",
+      "source": "official",
+      "title": "貓空纜車「LOVE鋼纜」聖誕點燈",
+      "note": "用退役鋼纜做的 LOVE 裝置在貓空站迎賓牆，三天都是下午 5 點亮起紅綠雙色燈；從動物園站轉搭貓纜上山。",
+      "start": "2026-12-24",
+      "end": "2026-12-26",
+      "anchor": { "kind": "station", "sys": "mrt", "name": "動物園" },
+      "url": "https://www.metro.taipei/News_Content.aspx?n=30CCEFD2A45592BF&sms=72544237BBE4C5F6&s=5A92F137ED3A8D95"
+    },
+    {
+      "id": "tymc-20261218-taoyuan-newyear",
+      "source": "official",
+      "title": "2027 桃園跨年晚會",
+      "note": "晚上 7 點開始，到隔天凌晨 0 點 30 分；會場在橫山站旁廣場，出站走約 5 分鐘。",
+      "start": "2026-12-31",
+      "end": "2027-01-01",
+      "anchor": { "kind": "station", "sys": "tymc", "name": "橫山站" },
+      "url": "https://www.tymetro.com.tw/tymetro-new/tw/_pages/news/show-2465-1.html"
     }
   ]
 }
