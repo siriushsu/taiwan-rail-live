@@ -329,7 +329,8 @@ const widths = [360, 375, 414, 768];
 // 12/26：平鎮站的台鐵列車進得去列車視角 ridepingzhen1226。
 // 12/26：132 次出軌後不再畫成照常行駛 tra132stop1226。
 // 12/26：列車視角月台旅客不再浮空 ridefloat1226。
-const expectedHistoryCount = 856;
+// 12/26：幫忙定位的車頁面 crowdpage1226、下車忘了停錄不再卡住車 crowdgone1226。
+const expectedHistoryCount = 858;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

@@ -1778,6 +1778,7 @@ const sitemapPaths = [
   '/ko/accuracy/',
   '/ko/data-sources/',
   '/day/',
+  '/crowd/',
   '/drive/',
   ...LANGS4.flatMap(lang => [stationIndexHref(lang), ...pagesIn(lang).map(station => stationHref(lang, station.slug))]),
   ...metro.paths,
@@ -1794,6 +1795,7 @@ const lastmodOf = pathname => {
   if (pathname === '/data-sources/' || pathname === '/ko/data-sources/') return sourcesUpdated;
   if (pathname === '/day/') return '2026-12-09';   // 「軌島的一天」頁（day/index.html 由「軌島的一天」專案的 build_鐵道網頁.py --web 產生）
   if (pathname === '/drive/') return '2026-12-24';
+  if (pathname === '/crowd/') return '2026-12-26';
   if (pathname === '/ko/' || pathname.startsWith('/ko/')) return koGuideDate;
   // 首頁的 title／description 與「捷運路線圖」入口跟捷運頁同一批（09-29）改過
   if (pathname === '/' || pathname === '/about/') return metro.templateDate;

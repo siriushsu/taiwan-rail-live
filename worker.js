@@ -8361,6 +8361,7 @@ const CROWD = {
   LATE_MAX: 3600,         // TDX 斷線時：晚超過 60 分 → 不收
   BACK_M: 200,            // 比上一點倒退超過 200 m → 那一點丟掉
   VMAX: 45,               // m/s（162 km/h）；台鐵最快 150 km/h，兩點相隔 ≥ 20 秒才比
+  AHEAD_M: 1000,          // 這一點比官方新、官方卻已報到前方這麼遠以外的站 → 人不在車上（12-26 重播 159 個比官方新的點，官方最多在前方 120 m）
   ROUTE_M: 500,           // 點在這班車沿線站的里程範圍外超過 500 m → 那一點丟掉
   MERGE_SEC: 90,          // 同一班多位乘客：90 秒內的點用 v×Δt 推到最新那一點的時刻取中位數
   OFFICIAL_FRESH_MS: 600e3, // 官方資料（TrainLiveBoard UpdateTime）10 分內才算「TDX 沒斷」
@@ -8506,6 +8507,13 @@ function crowdJudge(row, train, line, off) {
     const tol = Math.max(CROWD.MISMATCH_MIN, off.delay / 2);
     // 停在站上時只看「官方比這一站允許的還晚」：官方只在離站時更新，車被扣在站上時乘客的偏移會一直長、官方停著不動，那不是選錯車。
     if (S ? off.delay - hiEst > tol : Math.abs(est - off.delay) > tol) return { bad: 'mismatch' };
+    // 人不在車上（下車忘了停錄、改搭別的）：這一點比官方資料新，官方卻已經報到前方 AHEAD_M 以外的站。停著、在走都算，不必在車站旁。
+    // 誤點大時上面的 tol 跟著放寬到幾十分鐘，擋不掉：12-26 晚 101 分的 653 次，回報的人在汐科—南港之間 27 分鐘沒動，車早過了松山，地圖一直停在那裡。
+    // 用站序比，官方那一站不在這條錄程線上也比得出來。
+    if (off.sta && off.atSec != null && t >= off.atSec) {
+      const nx = K.find(k => (k.m - d) * sgn > CROWD.AHEAD_M);
+      if (nx && st.findIndex(s => s.name === off.sta) >= nx.i) return { bad: 'alighted' };
+    }
     // 下車忘了停錄：點沒動超過 2 分、這一點比官方資料新，而官方說這班車已經在後面的站、或已經離開這一站。
     if (off.sta && off.atSec != null && t >= off.atSec && t - Number(row.still_at) >= CROWD.STILL_SEC) {
       const here = near();

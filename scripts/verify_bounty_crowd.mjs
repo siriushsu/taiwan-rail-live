@@ -343,6 +343,29 @@ for (const F of [UP, DN]) {
     const r = await crowd(ENV(DELAY_DB));
     ok('B14 站上停住 >2 分、官方已在後面的站 → 不列、bad=alighted', !r.json.trains.length && liveRows(db)[0].bad === 'alighted', JSON.stringify(liveRows(db)[0]));
   }
+  // B14b 人在兩站之間（不在停靠站旁），車晚 100 分：官方已經報到前方 1 公里以外的站，這一點又比官方新 → 不在車上，不列。
+  //      差 0 分也要擋：誤點大時「跟官方差」的容許值跟著放寬到 50 分。停著、在走（下車改搭別的）都算。
+  for (const F of [UP, DN]) for (const still of [true, false]) {
+    const { db, DELAY_DB } = openTestDb(), m0 = mid(F), tag = F === UP ? '遞增' : '遞減';
+    const t1 = Math.round(m0.tau + 6000);
+    setNow(t1 + 10);
+    await post(ENV(DELAY_DB), batch(F, { actor: 'dev-crowd-b14b', tEnd: t1, dEnd: m0.d, still }));
+    LIVE = official(F, 100, { staName: F.c.name, status: 2 });
+    LIVE.at = twIso(NOW_MS - 60e3);
+    const r = await crowd(ENV(DELAY_DB));
+    ok(`B14b ${tag} 站間${still ? '停著' : '在走'}、晚 100 分、官方已在前方的站 → 不列、bad=alighted`, !r.json.trains.length && liveRows(db)[0]?.bad === 'alighted', JSON.stringify(liveRows(db)[0]));
+  }
+  // B14c 對照：官方還在後面的站（車真的卡在站間）→ 照列；官方在前方但資料比這一點新（這一點只是舊了）→ 照列。
+  for (const F of [UP, DN]) for (const [name, staName, ageSec] of [['官方還在後面的站', F.a.name, 60], ['這一點比官方舊', F.c.name, -20]]) {
+    const { db, DELAY_DB } = openTestDb(), m0 = mid(F), tag = F === UP ? '遞增' : '遞減';
+    const t1 = Math.round(m0.tau + 6000);
+    setNow(t1 + 30);
+    await post(ENV(DELAY_DB), batch(F, { actor: 'dev-crowd-b14c', tEnd: t1, dEnd: m0.d, still: true }));
+    LIVE = official(F, 100, { staName, status: 2 });
+    LIVE.at = twIso((BASE + t1 - ageSec) * 1000);
+    const r = await crowd(ENV(DELAY_DB));
+    ok(`B14c ${tag} ${name} → 照列`, r.json.trains.length === 1 && !liveRows(db)[0]?.bad, JSON.stringify(liveRows(db)[0]));
+  }
   // B15 同線四位回報，兩位可合成。取最新一點，另一位用 v×Δt 推過去取中位數。
   {
     const { db, DELAY_DB } = openTestDb();

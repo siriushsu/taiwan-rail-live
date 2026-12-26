@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>哪些車上有島民在幫忙定位？｜軌島</title>
+  <meta name="description" content="即時列出哪些台鐵列車上有島民在回報位置，以及誤點、還沒有人幫忙的車。點一班就到地圖上看它在哪。">
+  <meta name="robots" content="index,follow,max-image-preview:large">
+  <link rel="canonical" href="https://railisland.tw/crowd/">
+  <meta property="og:locale" content="zh_TW">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="軌島 Rail Island">
+  <meta property="og:title" content="哪些車上有島民在幫忙定位？">
+  <meta property="og:description" content="即時列出哪些台鐵列車上有島民在回報位置，以及誤點、還沒有人幫忙的車。">
+  <meta property="og:url" content="https://railisland.tw/crowd/">
+  <meta property="og:image" content="https://railisland.tw/og-1200x630.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-180.png">
+  <meta name="theme-color" content="#F2EDE2">
+  <script>(function(){try{var a=localStorage.getItem('trainmap-appearance')||localStorage.getItem('trainmap-theme')||'auto';if(a!=='light'&&a!=='dark')a='auto';var d=a==='auto'?matchMedia('(prefers-color-scheme: dark)').matches:a==='dark';document.documentElement.setAttribute('data-theme',d?'dark':'light');var m=document.querySelector('meta[name=theme-color]');if(m)m.content=d?'#10141c':'#F2EDE2';}catch(e){}})();</script>
+  <link rel="stylesheet" href="/assets/aeo.css">
+  <style>
+    .cw-top { padding: clamp(20px, 4vw, 40px); }
+    .cw-top h1 { font-size: clamp(28px, 6vw, 46px); word-break: keep-all; }
+    .cw-now { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px 28px; margin: 20px 0 0; padding: 14px 20px; border-radius: 12px; background: var(--navy); color: var(--white); }
+    .cw-now b { margin-right: 4px; font-size: clamp(34px, 9vw, 52px); line-height: 1.2; font-variant-numeric: tabular-nums; }
+    .cw-now span { font-weight: 700; }
+    .cw-upd { position: relative; z-index: 1; margin: 10px 0 0; color: var(--muted); font-size: 14px; }
+    .cw-sec { padding-top: clamp(28px, 5vw, 44px); }
+    .cw-list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--paper); box-shadow: 0 2px 0 rgba(42, 74, 115, .10); }
+    .cw-list li + li { border-top: 1px solid var(--line-faint); }
+    .cw-row { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; min-height: 64px; padding: 12px 16px; color: var(--ink); text-decoration: none; }
+    .cw-row:hover { background: var(--stage); color: var(--ink); }
+    .cw-row:focus-visible { outline: 3px solid var(--navy); outline-offset: -3px; }
+    .cw-dot { grid-row: 1 / span 2; width: 12px; height: 12px; border-radius: 50%; background: #1B8F4D; }
+    .cw-late .cw-dot { background: none; border: 2.5px solid var(--red); }
+    .cw-no { color: var(--strong); font-size: 18px; font-weight: 900; }
+    .cw-no small { display: inline-block; margin-left: 8px; color: var(--muted); font-size: 14px; font-weight: 700; }
+    .cw-at span { display: inline-block; }
+    .cw-at .cw-who { color: var(--muted); }
+    .cw-at .cw-who:not(:first-child)::before { content: "・"; }
+    .cw-at { grid-column: 2; font-size: 15px; }
+    .cw-d { grid-column: 3; grid-row: 1 / span 2; color: var(--red); font-weight: 900; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .cw-d.ok { color: var(--muted); font-weight: 700; }
+    .cw-msg { margin: 0; padding: 18px 16px; color: var(--muted); }
+    .cw-more { margin-top: 12px; cursor: pointer; font-family: inherit; font-size: 16px; }
+    .cw-how { margin: 0 0 20px; padding-left: 1.4em; font-size: 17px; }
+    .cw-how li + li { margin-top: 6px; }
+    @media (max-width: 560px) {
+      .header-inner { flex-direction: row; align-items: center; min-height: 60px; padding-block: 6px; }
+      .site-nav { width: auto; }
+      .cw-row { padding-inline: 12px; column-gap: 10px; }
+      .cw-no small { margin-left: 6px; font-size: 13px; }
+      .cw-at .cw-who { display: block; font-size: 14px; }
+      .cw-at .cw-who:not(:first-child)::before { content: none; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要內容</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/" aria-label="軌島首頁"><img class="brand-mark" src="/favicon-192.png" alt="" width="40" height="40" decoding="async"><span>軌島 Rail Island</span></a>
+      <nav class="site-nav" aria-label="主要導覽"><a class="nav-live" href="/">打開即時地圖</a></nav>
+    </div>
+  </header>
+  <main class="page-shell" id="main">
+    <section class="hero cw-top">
+      <p class="eyebrow">台鐵・即時</p>
+      <h1>哪些車上有島民<wbr>在幫忙定位？</h1>
+      <p class="cw-now" id="now"><span><b id="nTrain">–</b>班車</span><span><b id="nRider">–</b>位島民</span></p>
+      <p class="cw-upd" id="upd" role="status">讀取中…</p>
+    </section>
+
+    <section class="cw-sec" aria-labelledby="h-on">
+      <h2 id="h-on">有人幫忙定位的車</h2>
+      <p class="section-intro">地圖上這些車照車上島民的位置畫，不是照誤點分鐘推算。點一班就到地圖上看它。</p>
+      <ul class="cw-list" id="on"><li><p class="cw-msg">讀取中…</p></li></ul>
+    </section>
+
+    <section class="cw-sec" aria-labelledby="h-off">
+      <h2 id="h-off">誤點，還沒有人幫忙的車</h2>
+      <p class="section-intro">你在其中一班車上嗎？錄一段，大家就看得到車開到哪了。</p>
+      <ul class="cw-list cw-late" id="off"><li><p class="cw-msg">讀取中…</p></li></ul>
+      <button class="button secondary cw-more" id="more" type="button" hidden></button>
+    </section>
+
+    <section class="cw-sec" aria-labelledby="h-how">
+      <h2 id="h-how">在車上怎麼幫忙</h2>
+      <div class="answer-box">
+        <ol class="cw-how">
+          <li>打開軌島 App，按「看車」，找你這班車</li>
+          <li>按「我在這班車上」</li>
+          <li>按「開始錄製」。可以關螢幕，會繼續錄</li>
+        </ol>
+        <div class="hero-actions"><a class="button" href="https://apps.apple.com/tw/app/id6792673516" target="_blank" rel="noopener">iPhone 下載</a><a class="button" href="https://play.google.com/store/apps/details?id=tw.railisland.app" target="_blank" rel="noopener">Android 下載</a></div>
+        <p>這一頁只顯示人數，不會顯示是誰。</p>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="site-footer-inner">
+      <div>誤點與車站：台鐵即時資料（交通部 TDX）。搭車請以台鐵公告為準。軌島是獨立維護的網站，與台鐵無關。</div>
+      <div class="footer-links"><a href="/accuracy/">準確度與限制</a><a href="/data-sources/">資料來源</a></div>
+    </div>
+  </footer>
+<script>
+(() => {
+  const POLL = 30e3, LATE_MIN = 5, FIRST = 15;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const norm = s => String(s).replace(/台/g, '臺').replace(/[（(].*?[）)]/g, '').trim();
+  // 對時用回應的 Date 標頭（邊緣每次現填）；內容裡的 srv／at 會跟著邊緣快取變舊，最多差 55 秒
+  const get = async u => { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(u + ' ' + r.status); const at = Date.parse(r.headers.get('date')); if (at) skew = at - Date.now(); return r.json(); };
+  let sched = null, names = null, crowd = null, live = null, skew = 0, all = false, timer = 0;
+
+  const now = () => Date.now() + skew;                                  // 對伺服器時鐘
+  const tpe = ms => new Date(ms + 8 * 3600e3);                          // 台北時間，用 getUTC* 讀
+  const dayOf = ms => tpe(ms).toISOString().slice(0, 10);
+  const secOf = (ms, day) => (ms - Date.parse(day + 'T00:00:00+08:00')) / 1000;
+
+  // 車次 → 今天（凌晨也看昨天）正在跑的那一班
+  function trip(no, day, delay) {
+    if (!sched) return null;
+    const days = day ? [day] : [dayOf(now()), dayOf(now() - 864e5)];
+    for (const d of days) {
+      const i = (sched.byDay[d] || (sched.byDay[d] = new Map((sched.dates[d] || []).map(k => [sched.trains[k][0], k])))).get(no);
+      if (i == null) continue;
+      const [, type, st] = sched.trains[i], s = secOf(now(), d), stops = st.filter(x => x[3]);
+      const a = stops[0], z = stops[stops.length - 1];
+      if (!day && (s < a[1] - 1800 || s > z[1] + (delay || 0) * 60 + 1200)) continue;
+      const nm = x => sched.stations[x[0]][0];
+      return { type, from: nm(a), to: nm(z), seq: st.map(x => norm(nm(x))) };
+    }
+    return null;
+  }
+  // 沿線里程 → 「哪站到哪站之間」，照行進方向寫
+  function where(x, tp) {
+    if (x.stopped && x.sta) return '停在 ' + x.sta;
+    const L = (crowd.lines || {})[x.ln];
+    if (!L || L.length < 2) return '';
+    let k = L.findIndex(p => p[1] > x.d);
+    if (k < 0) k = L.length - 1;
+    if (k === 0) k = 1;
+    let a = L[k - 1][0], b = L[k][0];
+    if (tp) { const i = tp.seq.indexOf(norm(a)), j = tp.seq.indexOf(norm(b)); if (i >= 0 && j >= 0 && i > j) [a, b] = [b, a]; }
+    return a + ' → ' + b + ' 之間';
+  }
+  const ago = s => s < 60 ? s + ' 秒前' : Math.floor(s / 60) + ' 分鐘前';
+  const row = (no, tp, at, d) => `<li><a class="cw-row" href="/?train=${encodeURIComponent(no)}"><span class="cw-dot" aria-hidden="true"></span>`
+    + `<span class="cw-no">${esc(no)} 次${tp ? `<small>${esc(tp.type)} ${esc(tp.from)} → ${esc(tp.to)}</small>` : ''}</span>`
+    + `<span class="cw-at">${at}</span>${d == null ? '' : `<span class="cw-d${d >= LATE_MIN ? '' : ' ok'}">${d > 0 ? '晚 ' + d + ' 分' : '準點'}</span>`}</a></li>`;
+  const msg = s => `<li><p class="cw-msg">${esc(s)}</p></li>`;
+
+  function draw() {
+    const delay = new Map((live ? live.trains : []).map(x => [String(x.no), x]));
+    const on = crowd ? crowd.trains.filter(x => x.sys === 'tra' && now() / 1000 - x.t <= 300) : [];
+    if (crowd) {
+      $('nTrain').textContent = on.length;
+      $('nRider').textContent = on.reduce((s, x) => s + Math.max(1, x.n || 1), 0);
+      on.sort((a, b) => (delay.get(String(b.no))?.delay || 0) - (delay.get(String(a.no))?.delay || 0));
+      $('on').innerHTML = on.length ? on.map(x => {
+        const tp = trip(String(x.no), x.date), s = Math.max(0, Math.round(now() / 1000 - x.t)), w = where(x, tp);
+        return row(String(x.no), tp, `${w ? `<span>${esc(w)}</span>` : ''}<span class="cw-who">${Math.max(1, x.n || 1)} 位島民・${ago(s)}</span>`, delay.get(String(x.no))?.delay ?? null);
+      }).join('') : msg('現在沒有島民在車上回報。你在車上的話，可以當第一個。');
+    }
+    const fresh = live && now() - Date.parse(live.at) < 10 * 60e3;
+    if (live && !fresh) { $('off').innerHTML = msg('台鐵即時資料中斷，暫時列不出誤點的車。'); $('more').hidden = true; }
+    else if (live && sched && crowd) {
+      const has = new Set(on.map(x => String(x.no)));
+      const late = live.trains.filter(x => x.delay >= LATE_MIN && !has.has(String(x.no))).map(x => ({ x, tp: trip(String(x.no), null, x.delay), sta: names[x.sta] }))
+        .filter(o => o.tp && !(o.x.status !== 0 && norm(o.sta || '') === norm(o.tp.to))).sort((a, b) => b.x.delay - a.x.delay);
+      const verb = { 0: '快到 ', 1: '停在 ', 2: '已離開 ' };
+      $('off').innerHTML = late.length ? (all ? late : late.slice(0, FIRST)).map(o => row(String(o.x.no), o.tp, o.sta ? esc((verb[o.x.status] || '') + o.sta) : '', o.x.delay)).join('')
+        : msg('現在沒有晚 5 分以上、又沒人幫忙的車。');
+      $('more').hidden = all || late.length <= FIRST;
+      $('more').textContent = `再看 ${late.length - FIRST} 班`;
+    }
+  }
+  async function poll() {
+    clearTimeout(timer);
+    if (!document.hidden) {
+      const [c, l] = await Promise.allSettled([get('/api/tra-crowd'), get('/api/tra-live')]);
+      if (l.status === 'fulfilled' && Array.isArray(l.value.trains)) live = l.value;
+      if (c.status === 'fulfilled' && Array.isArray(c.value.trains)) crowd = c.value;
+      const bad = c.status !== 'fulfilled';
+      $('upd').textContent = bad ? (crowd ? '這次沒更新到，30 秒後再試' : '讀不到資料，30 秒後再試') : `${tpe(now()).toISOString().slice(11, 16)} 更新，每 30 秒自動更新`;
+      draw();
+    }
+    timer = setTimeout(poll, POLL);
+  }
+  $('more').onclick = () => { all = true; draw(); };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+  setInterval(() => { if (!document.hidden && crowd) draw(); }, 5000);
+  Promise.all([get('/data/tra_widget_schedule.json'), get('/data/tra_station_info.json')]).then(([s, i]) => {
+    sched = Object.assign(s, { byDay: {} });
+    names = Object.fromEntries(Object.values(i).map(x => [x.id, x.name]));
+    draw();
+  }).catch(() => { $('off').innerHTML = msg('讀不到班表，重新整理再試一次。'); });
+  poll();
+})();
+</script>
+</body>
+</html>
