@@ -170,6 +170,10 @@ try {
     process.stdout.write(incident.stdout || ''); process.stderr.write(incident.stderr || '');
     if (incident.status !== 0) fail(`旅客事故回報守門未過：${args[0]}（單獨重跑：npm run check-incident）`);
   }
+  // 開列車今日任務的排名（/api/drive-rank）：算名次、灌票上限、截止時間、每日刪除與總開關。本機 D1，不連正式庫。
+  const driveRank = spawnSync('node', [path.join(wt, 'scripts', 'verify_drive_rank.mjs')], { cwd: wt, encoding: 'utf8' });
+  process.stdout.write(driveRank.stdout || ''); process.stderr.write(driveRank.stderr || '');
+  if (driveRank.status !== 0) fail('開列車排名守門未過（單獨重跑：npm run check-drive-rank）');
   // AI 一句話排行程（/api/trip-ask*）：試用與上限、說明的車次時刻驗證、7 天刪除。本機 D1＋假 Claude＋假 Firebase。
   const tripAsk = spawnSync('node', [path.join(wt, 'scripts', 'verify_trip_ask.mjs')], { cwd: wt, encoding: 'utf8' });
   process.stdout.write(tripAsk.stdout || ''); process.stderr.write(tripAsk.stderr || '');
@@ -310,6 +314,22 @@ try {
   const tunnelRows = spawnSync('node', [path.join(wt, 'scripts', 'verify_ride_tunnel_rows.mjs')], { cwd:wt, encoding:'utf8' });
   process.stdout.write(tunnelRows.stdout || ''); process.stderr.write(tunnelRows.stderr || '');
   if (tunnelRows.status !== 0) fail('列車視角的隧道高度跟線形對不上，車開到那裡車窗會停住（單獨重跑：node scripts/verify_ride_tunnel_rows.mjs）');
+  // 開列車靠車包裡的幾個接點接手駕駛；車包重做後少一個，車就開不動
+  const driveHooks = spawnSync('node', [path.join(wt, 'scripts', 'check_drive_hooks.mjs')], { cwd:wt, encoding:'utf8' });
+  process.stdout.write(driveHooks.stdout || driveHooks.stderr || '');
+  if (driveHooks.status !== 0) fail('開列車接不上車窗頁的車包（單獨重跑：node scripts/check_drive_hooks.mjs）');
+  // 速限、坡度、停車點照車窗頁的里程排，線形改了沒重產就停不準月台
+  const driveTrack = spawnSync('node', [path.join(wt, 'scripts', 'build_drive_track.mjs'), '--check'], { cwd:wt, encoding:'utf8' });
+  process.stderr.write(driveTrack.stderr || '');
+  if (driveTrack.status !== 0) fail('開列車的線路資料沒跟上車窗頁的線形（重產約 20 秒：node scripts/build_drive_track.mjs；單獨重跑：加 --check）');
+  // 解鎖的車少一款、多一款都沒有錯誤訊息；今日任務的題目用完就改成當場抽，抽到的不一定開得完
+  const driveUnlocks = spawnSync('node', [path.join(wt, 'scripts', 'check_drive_unlocks.mjs')], { cwd:wt, encoding:'utf8' });
+  process.stdout.write(driveUnlocks.stdout || ''); process.stderr.write(driveUnlocks.stderr || '');
+  if (driveUnlocks.status !== 0) fail('開列車的解鎖規則、四語文字或今日任務題目檔不對（單獨重跑：node scripts/check_drive_unlocks.mjs）');
+  // 路線、車種或班表改了，排好的題目可能對不上站名、停幾站或表定秒數
+  const driveDaily = spawnSync('node', [path.join(wt, 'scripts', 'build_drive_daily.mjs'), '--check'], { cwd:wt, encoding:'utf8' });
+  process.stdout.write(driveDaily.stdout || ''); process.stderr.write(driveDaily.stderr || '');
+  if (driveDaily.status !== 0) fail('今日任務的題目檔跟現在的路線或車種對不上（單獨重跑：node scripts/build_drive_daily.mjs --check）');
   // 車外視角的車款名單漏了哪一款，那款車就少一顆「車外」鈕，沒有錯誤訊息。
   const outsideCars = spawnSync('node', [path.join(wt, 'scripts', 'verify_ride_outside_cars.mjs')], { cwd:wt, encoding:'utf8' });
   process.stdout.write(outsideCars.stdout || ''); process.stderr.write(outsideCars.stderr || '');

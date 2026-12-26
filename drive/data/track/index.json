@@ -1,0 +1,1946 @@
+{
+ "generated": "2026-12-26",
+ "osm": "2026-12-20",
+ "note": {
+  "zh": "速限依序取：官方文件、OpenStreetMap 現場標誌、彎道半徑推算、線路上限；官方時刻證明跑得更快的站間不採 OpenStreetMap 的值。推算值與坡度是遊戲用的估計，不是官方資料。",
+  "src": {
+   "official": "官方文件逐字值",
+   "osm": "OpenStreetMap 標籤或速限標",
+   "curve": "由彎道半徑推算",
+   "line": "線路上限"
+  }
+ },
+ "sources": {
+  "ttsb-6432": {
+   "title": "運安會 臺鐵第 6432 次車新馬站事故調查報告、事實資料報告",
+   "url": "https://www.ttsb.gov.tw/media/7291/1021臺鐵第6432次車新馬站重大鐵道事故-補強-調查報告-第一冊.pdf"
+  },
+  "motc-6432": {
+   "title": "行政院 1021 鐵路事故行政責任調查報告（摘要版）",
+   "url": "https://www.motc.gov.tw/201812270001/app/data/doc?id=1986&module=metting&detailNo=1&serno=201907180001&type=s"
+  },
+  "ttsb-408": {
+   "title": "運安會 臺鐵第 408 次車清水隧道事故調查報告",
+   "url": "https://www.ttsb.gov.tw/media/7912/0402臺鐵第408次車清水隧道重大鐵道事故調查報告.pdf"
+  },
+  "ttsb-3198": {
+   "title": "運安會 臺鐵第 3198 次車屏山巷平交道事故調查報告（引行車實施要點第 73 條）",
+   "url": "https://www.ttsb.gov.tw/media/5143/0410臺鐵第3198次車屏山巷平交道重大鐵道事故調查報告.pdf#page=63"
+  },
+  "ttsb-2721": {
+   "title": "運安會 臺鐵第 2721 次車濁水站事故事實資料報告 表 1.8-1",
+   "url": "https://www.ttsb.gov.tw/media/4780/0601臺鐵第2721次車濁水站重大鐵道事故事實資料報告.pdf#page=27"
+  },
+  "tra-340": {
+   "title": "臺灣鐵路 第 340 期 表 1.3-1（2009 年，歷史值）",
+   "url": "https://tip.railway.gov.tw/tra-tip-web/tip/file/9dcdec22-11a1-45e5-9da4-54b93fd03f7b#page=21"
+  },
+  "rb-east": {
+   "title": "鐵道局 花東地區鐵路雙軌電氣化計畫綜合規劃報告 表 4.3-3 臺鐵曲線速度限制",
+   "url": "https://www.rb.gov.tw/public/files/artsinfo/1622512124-m0.pdf#page=182"
+  },
+  "rb-south": {
+   "title": "鐵路改建工程局 臺鐵南迴鐵路臺東潮州段電氣化工程建設計畫（改善前 110）",
+   "url": "https://www.rb.gov.tw/public/files/artsinfo/1578022991-m0.pdf#page=88"
+  },
+  "shalun": {
+   "title": "中華技術 沙崙站至中洲站機電測試及電聯車試運轉（試運轉最高 90）",
+   "url": "https://www.ceci.org.tw/Upload/Download/5FCBA69A-BC0C-436F-B371-5B615119C385.pdf#page=21"
+  },
+  "liujia": {
+   "title": "六家線技術資料（二手彙整）",
+   "url": "https://zh.wikipedia.org/wiki/六家線"
+  },
+  "ttsb-664": {
+   "title": "運安會 林鐵第 664 次車事故調查報告 區段速限表",
+   "url": "https://www.ttsb.gov.tw/media/5318/1015阿里山林業鐵路及文化資產管理處第664次車本線70k處重大鐵道事故調查報告.pdf#page=75"
+  },
+  "ttsb-survey": {
+   "title": "運安會 112 年鐵道紀錄裝置普查報告",
+   "url": "https://www.ttsb.gov.tw/media/7136/112年鐵道紀錄裝置普查報告.pdf?mediaDL=true"
+  },
+  "tymetro": {
+   "title": "桃園捷運 機場捷運路線說明",
+   "url": "https://www.tymetro.com.tw/tymetro-new/tw/_pages/travel-guide/road03.php"
+  },
+  "tmrt": {
+   "title": "臺中捷運 常見問答",
+   "url": "https://www.tmrt.com.tw/our-services/faq"
+  },
+  "ntmetro": {
+   "title": "新北捷運 列車介紹",
+   "url": "https://www.ntmetro.com.tw/basic/?node=10012"
+  },
+  "xbt": {
+   "title": "新北投支線降速報導（歷史值）",
+   "url": "https://news.tvbs.com.tw/life/1152597"
+  },
+  "rule": {
+   "title": "鐵路修建養護規則 第 7、12 條（坡度上限、站內坡度）",
+   "url": "https://law.moj.gov.tw/LawClass/LawAll.aspx?PCode=K0030002"
+  },
+  "osm": {
+   "title": "OpenStreetMap contributors（ODbL 1.0）：速限標籤、淡海輕軌速限標、輕軌與林鐵平交道、道岔",
+   "url": "https://www.openstreetmap.org/copyright"
+  },
+  "crossings": {
+   "title": "交通部台鐵局 平交道公開資料",
+   "url": "https://ods.railway.gov.tw/tra-ods-web/ods/download/dataResource/e3ad2d341b2143b0a5d3db8da7be4467"
+  }
+ },
+ "caps": {
+  "tra-west-north": [
+   {
+    "kmh": 130,
+    "src": "ttsb-3198"
+   }
+  ],
+  "tra-west-south": [
+   {
+    "kmh": 130,
+    "src": "ttsb-3198"
+   }
+  ],
+  "tra-coast": [
+   {
+    "kmh": 130,
+    "src": "ttsb-3198"
+   }
+  ],
+  "tra-mountain": [
+   {
+    "kmh": 130,
+    "src": "tra-340"
+   }
+  ],
+  "tra-chengzhui": [
+   {
+    "kmh": 130,
+    "src": "tra-340"
+   }
+  ],
+  "tra-yilan": [
+   {
+    "kmh": 130,
+    "src": "ttsb-6432"
+   }
+  ],
+  "tra-north-link": [
+   {
+    "kmh": 130,
+    "src": "ttsb-408"
+   }
+  ],
+  "tra-taitung": [
+   {
+    "kmh": 130,
+    "src": "rb-east"
+   }
+  ],
+  "tra-south-link": [
+   {
+    "kmh": 110,
+    "src": "rb-south"
+   }
+  ],
+  "tra-pingtung": [
+   {
+    "kmh": 120,
+    "src": "tra-340"
+   },
+   {
+    "kmh": 110,
+    "src": "tra-340",
+    "from": "屏東",
+    "to": "枋寮"
+   }
+  ],
+  "tra-shalun": [
+   {
+    "kmh": 90,
+    "src": "shalun"
+   }
+  ],
+  "tra-liujia": [
+   {
+    "kmh": 90,
+    "src": "liujia"
+   }
+  ],
+  "tra-neiwan": [
+   {
+    "kmh": 70,
+    "src": "tra-340"
+   },
+   {
+    "kmh": 90,
+    "src": "liujia",
+    "from": "北新竹",
+    "to": "竹中"
+   },
+   {
+    "kmh": 50,
+    "src": "tra-340",
+    "from": "九讚頭",
+    "to": "內灣"
+   }
+  ],
+  "tra-pingxi": [
+   {
+    "kmh": 40,
+    "src": "tra-340"
+   }
+  ],
+  "tra-shenao": [
+   {
+    "kmh": 40,
+    "src": "tra-340"
+   }
+  ],
+  "tra-jiji": [
+   {
+    "kmh": 60,
+    "src": "ttsb-2721"
+   },
+   {
+    "kmh": 70,
+    "src": "ttsb-2721",
+    "from": "二水",
+    "to": "濁水"
+   }
+  ],
+  "thsr-main": [
+   {
+    "kmh": 300,
+    "src": "ttsb-survey"
+   }
+  ],
+  "tymc-A": [
+   {
+    "kmh": 100,
+    "src": "tymetro"
+   },
+   {
+    "kmh": 80,
+    "src": "osm",
+    "from": "台北車站",
+    "to": "三重站"
+   }
+  ],
+  "tmrt-TG": [
+   {
+    "kmh": 75,
+    "src": "tmrt"
+   }
+  ],
+  "krtc-KR": [
+   {
+    "kmh": 80,
+    "src": "ttsb-survey"
+   }
+  ],
+  "krtc-KO": [
+   {
+    "kmh": 80,
+    "src": "ttsb-survey"
+   }
+  ],
+  "krtc-C": [
+   {
+    "kmh": 50,
+    "src": "ttsb-survey"
+   }
+  ],
+  "ntdlrt-V": [
+   {
+    "kmh": 70,
+    "src": "ttsb-survey"
+   }
+  ],
+  "ntdlrt-VB": [
+   {
+    "kmh": 70,
+    "src": "ttsb-survey"
+   }
+  ],
+  "ntalrt-K": [
+   {
+    "kmh": 70,
+    "src": "ttsb-survey"
+   }
+  ],
+  "sanying-LB": [
+   {
+    "kmh": 80,
+    "src": "ntmetro"
+   }
+  ],
+  "mrt-BR": [
+   {
+    "kmh": 70,
+    "src": "ttsb-survey"
+   }
+  ],
+  "mrt-R_XBT": [
+   {
+    "kmh": 25,
+    "src": "xbt"
+   }
+  ],
+  "mrt-Y": [
+   {
+    "kmh": 80,
+    "src": "ntmetro"
+   }
+  ]
+ },
+ "zones": {
+  "tra-yilan": [
+   {
+    "k": [
+     80100,
+     88000
+    ],
+    "regular": 130,
+    "tilting": 130,
+    "puyuma": 130,
+    "src": "motc-6432"
+   },
+   {
+    "k": [
+     88000,
+     89300
+    ],
+    "regular": 65,
+    "tilting": 85,
+    "puyuma": 75,
+    "src": "ttsb-6432"
+   }
+  ],
+  "tra-north-link": [
+   {
+    "k": [
+     51058,
+     51450
+    ],
+    "regular": 115,
+    "tilting": 130,
+    "puyuma": 130,
+    "src": "ttsb-408"
+   }
+  ]
+ },
+ "forest": {
+  "afr-main-1": [
+   {
+    "straight": 25,
+    "curve": 22
+   },
+   {
+    "straight": 30,
+    "curve": 28,
+    "from": "嘉義",
+    "to": "北門"
+   },
+   {
+    "straight": 45,
+    "curve": 40,
+    "from": "北門",
+    "to": "竹崎"
+   }
+  ],
+  "afr-main-2": [
+   {
+    "straight": 25,
+    "curve": 22
+   }
+  ],
+  "afr-main-3": [
+   {
+    "straight": 25,
+    "curve": 22
+   },
+   {
+    "straight": 25,
+    "curve": 18,
+    "from": "二萬平",
+    "to": "神木"
+   }
+  ],
+  "afr-shenmu": [
+   {
+    "straight": 25,
+    "curve": 18
+   }
+  ],
+  "afr-zhaoping": [
+   {
+    "straight": 20,
+    "curve": 18
+   }
+  ],
+  "afr-zhushan": [
+   {
+    "straight": 20,
+    "curve": 18
+   }
+  ]
+ },
+ "tracks": [
+  {
+   "id": "tra-chengzhui-a",
+   "system": "台鐵",
+   "line": "成追線",
+   "from": "追分",
+   "to": "成功",
+   "length": 2269,
+   "legs": 1,
+   "limits": 2,
+   "kmh": [
+    95,
+    110
+   ],
+   "grade": 5.9,
+   "src": {
+    "curve": 100
+   }
+  },
+  {
+   "id": "tra-chengzhui-b",
+   "system": "台鐵",
+   "line": "成追線",
+   "from": "成功",
+   "to": "追分",
+   "length": 2270,
+   "legs": 1,
+   "limits": 2,
+   "kmh": [
+    95,
+    110
+   ],
+   "grade": 6,
+   "src": {
+    "curve": 100
+   }
+  },
+  {
+   "id": "tra-coast-a",
+   "system": "台鐵",
+   "line": "海線",
+   "from": "竹南",
+   "to": "彰化",
+   "length": 90261,
+   "legs": 17,
+   "limits": 30,
+   "kmh": [
+    80,
+    130
+   ],
+   "grade": 18.6,
+   "src": {
+    "line": 89,
+    "curve": 11
+   }
+  },
+  {
+   "id": "tra-coast-b",
+   "system": "台鐵",
+   "line": "海線",
+   "from": "彰化",
+   "to": "竹南",
+   "length": 90234,
+   "legs": 17,
+   "limits": 29,
+   "kmh": [
+    75,
+    130
+   ],
+   "grade": 14.6,
+   "src": {
+    "curve": 11,
+    "line": 89
+   }
+  },
+  {
+   "id": "tra-jiji-a",
+   "system": "台鐵",
+   "line": "集集線",
+   "from": "二水",
+   "to": "車埕",
+   "length": 29589,
+   "legs": 6,
+   "limits": 16,
+   "kmh": [
+    45,
+    70
+   ],
+   "grade": 26.8,
+   "src": {
+    "line": 89,
+    "curve": 11
+   }
+  },
+  {
+   "id": "tra-jiji-b",
+   "system": "台鐵",
+   "line": "集集線",
+   "from": "車埕",
+   "to": "二水",
+   "length": 29590,
+   "legs": 6,
+   "limits": 16,
+   "kmh": [
+    45,
+    70
+   ],
+   "grade": 26.8,
+   "src": {
+    "line": 88,
+    "curve": 12
+   }
+  },
+  {
+   "id": "tra-liujia-a",
+   "system": "台鐵",
+   "line": "六家線",
+   "from": "竹中",
+   "to": "六家",
+   "length": 3110,
+   "legs": 1,
+   "limits": 3,
+   "kmh": [
+    25,
+    75
+   ],
+   "grade": 20.8,
+   "src": {
+    "osm": 100
+   }
+  },
+  {
+   "id": "tra-liujia-b",
+   "system": "台鐵",
+   "line": "六家線",
+   "from": "六家",
+   "to": "竹中",
+   "length": 3117,
+   "legs": 1,
+   "limits": 3,
+   "kmh": [
+    25,
+    75
+   ],
+   "grade": 20.8,
+   "src": {
+    "osm": 100
+   }
+  },
+  {
+   "id": "tra-mountain-a",
+   "system": "台鐵",
+   "line": "山線",
+   "from": "竹南",
+   "to": "彰化",
+   "length": 85521,
+   "legs": 22,
+   "limits": 17,
+   "kmh": [
+    80,
+    130
+   ],
+   "grade": 23.4,
+   "src": {
+    "osm": 34,
+    "line": 60,
+    "curve": 6
+   }
+  },
+  {
+   "id": "tra-mountain-b",
+   "system": "台鐵",
+   "line": "山線",
+   "from": "彰化",
+   "to": "竹南",
+   "length": 85521,
+   "legs": 22,
+   "limits": 17,
+   "kmh": [
+    80,
+    130
+   ],
+   "grade": 23.3,
+   "src": {
+    "curve": 5,
+    "line": 61,
+    "osm": 34
+   }
+  },
+  {
+   "id": "tra-neiwan-a",
+   "system": "台鐵",
+   "line": "內灣線",
+   "from": "北新竹",
+   "to": "內灣",
+   "length": 26576,
+   "legs": 11,
+   "limits": 10,
+   "kmh": [
+    40,
+    90
+   ],
+   "grade": 34.4,
+   "src": {
+    "osm": 100
+   }
+  },
+  {
+   "id": "tra-neiwan-b",
+   "system": "台鐵",
+   "line": "內灣線",
+   "from": "內灣",
+   "to": "北新竹",
+   "length": 26574,
+   "legs": 11,
+   "limits": 11,
+   "kmh": [
+    40,
+    90
+   ],
+   "grade": 34.2,
+   "src": {
+    "osm": 99,
+    "line": 1
+   }
+  },
+  {
+   "id": "tra-north-link-a",
+   "system": "台鐵",
+   "line": "北迴線",
+   "from": "花蓮",
+   "to": "蘇澳新",
+   "length": 79533,
+   "legs": 12,
+   "limits": 27,
+   "kmh": [
+    75,
+    130
+   ],
+   "grade": 23.4,
+   "src": {
+    "line": 89,
+    "curve": 10,
+    "official": 0
+   }
+  },
+  {
+   "id": "tra-north-link-b",
+   "system": "台鐵",
+   "line": "北迴線",
+   "from": "蘇澳新",
+   "to": "花蓮",
+   "length": 79407,
+   "legs": 12,
+   "limits": 25,
+   "kmh": [
+    75,
+    130
+   ],
+   "grade": 21.8,
+   "src": {
+    "curve": 7,
+    "line": 92,
+    "official": 0
+   }
+  },
+  {
+   "id": "tra-pingtung-a",
+   "system": "台鐵",
+   "line": "屏東線",
+   "from": "高雄",
+   "to": "枋寮",
+   "length": 61191,
+   "legs": 20,
+   "limits": 14,
+   "kmh": [
+    75,
+    120
+   ],
+   "grade": 11.3,
+   "src": {
+    "line": 96,
+    "curve": 4
+   }
+  },
+  {
+   "id": "tra-pingtung-b",
+   "system": "台鐵",
+   "line": "屏東線",
+   "from": "枋寮",
+   "to": "高雄",
+   "length": 61192,
+   "legs": 20,
+   "limits": 13,
+   "kmh": [
+    75,
+    120
+   ],
+   "grade": 12.3,
+   "src": {
+    "line": 96,
+    "curve": 4
+   }
+  },
+  {
+   "id": "tra-pingxi-a",
+   "system": "台鐵",
+   "line": "平溪線",
+   "from": "三貂嶺",
+   "to": "菁桐",
+   "length": 12985,
+   "legs": 6,
+   "limits": 5,
+   "kmh": [
+    25,
+    40
+   ],
+   "grade": 31.3,
+   "src": {
+    "line": 28,
+    "osm": 72
+   }
+  },
+  {
+   "id": "tra-pingxi-b",
+   "system": "台鐵",
+   "line": "平溪線",
+   "from": "菁桐",
+   "to": "三貂嶺",
+   "length": 12952,
+   "legs": 6,
+   "limits": 5,
+   "kmh": [
+    25,
+    40
+   ],
+   "grade": 31.4,
+   "src": {
+    "osm": 72,
+    "line": 28
+   }
+  },
+  {
+   "id": "tra-shalun-a",
+   "system": "台鐵",
+   "line": "沙崙線",
+   "from": "中洲",
+   "to": "沙崙",
+   "length": 5625,
+   "legs": 2,
+   "limits": 7,
+   "kmh": [
+    50,
+    90
+   ],
+   "grade": 10.6,
+   "src": {
+    "curve": 34,
+    "line": 66
+   }
+  },
+  {
+   "id": "tra-shalun-b",
+   "system": "台鐵",
+   "line": "沙崙線",
+   "from": "沙崙",
+   "to": "中洲",
+   "length": 5657,
+   "legs": 2,
+   "limits": 6,
+   "kmh": [
+    55,
+    90
+   ],
+   "grade": 7.2,
+   "src": {
+    "line": 65,
+    "curve": 35
+   }
+  },
+  {
+   "id": "tra-shenao-a",
+   "system": "台鐵",
+   "line": "深澳線",
+   "from": "瑞芳",
+   "to": "八斗子",
+   "length": 4680,
+   "legs": 2,
+   "limits": 5,
+   "kmh": [
+    40,
+    60
+   ],
+   "grade": 34.5,
+   "src": {
+    "osm": 95,
+    "line": 5
+   }
+  },
+  {
+   "id": "tra-shenao-b",
+   "system": "台鐵",
+   "line": "深澳線",
+   "from": "八斗子",
+   "to": "瑞芳",
+   "length": 4680,
+   "legs": 2,
+   "limits": 5,
+   "kmh": [
+    40,
+    60
+   ],
+   "grade": 34.4,
+   "src": {
+    "osm": 95,
+    "line": 5
+   }
+  },
+  {
+   "id": "tra-south-link-a",
+   "system": "台鐵",
+   "line": "南迴線",
+   "from": "枋寮",
+   "to": "臺東",
+   "length": 97891,
+   "legs": 11,
+   "limits": 33,
+   "kmh": [
+    65,
+    110
+   ],
+   "grade": 21.9,
+   "src": {
+    "curve": 10,
+    "line": 90
+   }
+  },
+  {
+   "id": "tra-south-link-b",
+   "system": "台鐵",
+   "line": "南迴線",
+   "from": "臺東",
+   "to": "枋寮",
+   "length": 97890,
+   "legs": 11,
+   "limits": 32,
+   "kmh": [
+    70,
+    110
+   ],
+   "grade": 22,
+   "src": {
+    "line": 90,
+    "curve": 10
+   }
+  },
+  {
+   "id": "tra-taitung-a",
+   "system": "台鐵",
+   "line": "臺東線",
+   "from": "臺東",
+   "to": "花蓮",
+   "length": 150865,
+   "legs": 26,
+   "limits": 30,
+   "kmh": [
+    75,
+    130
+   ],
+   "grade": 23.2,
+   "src": {
+    "line": 97,
+    "curve": 3
+   }
+  },
+  {
+   "id": "tra-taitung-b",
+   "system": "台鐵",
+   "line": "臺東線",
+   "from": "花蓮",
+   "to": "臺東",
+   "length": 150855,
+   "legs": 26,
+   "limits": 30,
+   "kmh": [
+    75,
+    130
+   ],
+   "grade": 23.3,
+   "src": {
+    "line": 97,
+    "curve": 3
+   }
+  },
+  {
+   "id": "tra-west-north-a",
+   "system": "台鐵",
+   "line": "縱貫線北段",
+   "from": "基隆",
+   "to": "竹南",
+   "length": 125347,
+   "legs": 36,
+   "limits": 75,
+   "kmh": [
+    30,
+    130
+   ],
+   "grade": 19.3,
+   "src": {
+    "osm": 13,
+    "curve": 17,
+    "line": 70
+   }
+  },
+  {
+   "id": "tra-west-north-b",
+   "system": "台鐵",
+   "line": "縱貫線北段",
+   "from": "竹南",
+   "to": "基隆",
+   "length": 125423,
+   "legs": 36,
+   "limits": 84,
+   "kmh": [
+    30,
+    130
+   ],
+   "grade": 18.3,
+   "src": {
+    "osm": 11,
+    "curve": 18,
+    "line": 71
+   }
+  },
+  {
+   "id": "tra-west-south-a",
+   "system": "台鐵",
+   "line": "縱貫線南段",
+   "from": "彰化",
+   "to": "高雄",
+   "length": 189058,
+   "legs": 45,
+   "limits": 44,
+   "kmh": [
+    55,
+    130
+   ],
+   "grade": 13,
+   "src": {
+    "line": 96,
+    "curve": 4,
+    "osm": 0
+   }
+  },
+  {
+   "id": "tra-west-south-b",
+   "system": "台鐵",
+   "line": "縱貫線南段",
+   "from": "高雄",
+   "to": "彰化",
+   "length": 189062,
+   "legs": 45,
+   "limits": 47,
+   "kmh": [
+    75,
+    130
+   ],
+   "grade": 12.6,
+   "src": {
+    "curve": 4,
+    "line": 96
+   }
+  },
+  {
+   "id": "tra-yilan-a",
+   "system": "台鐵",
+   "line": "宜蘭線",
+   "from": "蘇澳",
+   "to": "八堵",
+   "length": 93494,
+   "legs": 26,
+   "limits": 70,
+   "kmh": [
+    60,
+    130
+   ],
+   "grade": 23.7,
+   "src": {
+    "curve": 28,
+    "line": 47,
+    "osm": 15,
+    "official": 10
+   }
+  },
+  {
+   "id": "tra-yilan-b",
+   "system": "台鐵",
+   "line": "宜蘭線",
+   "from": "八堵",
+   "to": "蘇澳",
+   "length": 93493,
+   "legs": 26,
+   "limits": 69,
+   "kmh": [
+    60,
+    130
+   ],
+   "grade": 22.7,
+   "src": {
+    "curve": 30,
+    "osm": 14,
+    "line": 47,
+    "official": 10
+   }
+  },
+  {
+   "id": "mrt-BL-a",
+   "system": "台北捷運",
+   "line": "板南線",
+   "from": "頂埔",
+   "to": "南港展覽館",
+   "length": 26679,
+   "legs": 22,
+   "limits": 34,
+   "kmh": [
+    55,
+    80
+   ],
+   "grade": 37.6,
+   "src": {
+    "line": 82,
+    "curve": 18
+   }
+  },
+  {
+   "id": "mrt-BL-b",
+   "system": "台北捷運",
+   "line": "板南線",
+   "from": "南港展覽館",
+   "to": "頂埔",
+   "length": 26654,
+   "legs": 22,
+   "limits": 33,
+   "kmh": [
+    55,
+    80
+   ],
+   "grade": 36.4,
+   "src": {
+    "line": 83,
+    "curve": 17
+   }
+  },
+  {
+   "id": "mrt-BR-a",
+   "system": "台北捷運",
+   "line": "文湖線",
+   "from": "動物園",
+   "to": "南港展覽館",
+   "length": 25161,
+   "legs": 23,
+   "limits": 41,
+   "kmh": [
+    30,
+    70
+   ],
+   "grade": 37.7,
+   "src": {
+    "curve": 19,
+    "line": 81
+   }
+  },
+  {
+   "id": "mrt-BR-b",
+   "system": "台北捷運",
+   "line": "文湖線",
+   "from": "南港展覽館",
+   "to": "動物園",
+   "length": 25144,
+   "legs": 23,
+   "limits": 39,
+   "kmh": [
+    30,
+    70
+   ],
+   "grade": 37.3,
+   "src": {
+    "curve": 21,
+    "line": 79
+   }
+  },
+  {
+   "id": "mrt-G-a",
+   "system": "台北捷運",
+   "line": "松山新店線",
+   "from": "新店",
+   "to": "松山",
+   "length": 18745,
+   "legs": 18,
+   "limits": 21,
+   "kmh": [
+    55,
+    80
+   ],
+   "grade": 34.3,
+   "src": {
+    "line": 88,
+    "curve": 12
+   }
+  },
+  {
+   "id": "mrt-G-b",
+   "system": "台北捷運",
+   "line": "松山新店線",
+   "from": "松山",
+   "to": "新店",
+   "length": 18764,
+   "legs": 18,
+   "limits": 16,
+   "kmh": [
+    55,
+    80
+   ],
+   "grade": 34.9,
+   "src": {
+    "line": 88,
+    "curve": 12
+   }
+  },
+  {
+   "id": "mrt-G_XBT-a",
+   "system": "台北捷運",
+   "line": "小碧潭支線",
+   "from": "七張",
+   "to": "小碧潭",
+   "length": 1860,
+   "legs": 1,
+   "limits": 7,
+   "kmh": [
+    55,
+    80
+   ],
+   "grade": 37,
+   "src": {
+    "line": 56,
+    "curve": 44
+   }
+  },
+  {
+   "id": "mrt-G_XBT-b",
+   "system": "台北捷運",
+   "line": "小碧潭支線",
+   "from": "小碧潭",
+   "to": "七張",
+   "length": 1872,
+   "legs": 1,
+   "limits": 6,
+   "kmh": [
+    55,
+    80
+   ],
+   "grade": 37,
+   "src": {
+    "curve": 37,
+    "line": 63
+   }
+  },
+  {
+   "id": "mrt-O_LUZHOU-a",
+   "system": "台北捷運",
+   "line": "中和新蘆線（蘆洲）",
+   "from": "南勢角",
+   "to": "蘆洲",
+   "length": 18360,
+   "legs": 16,
+   "limits": 28,
+   "kmh": [
+    55,
+    80
+   ],
+   "grade": 34,
+   "src": {
+    "line": 73,
+    "curve": 27
+   }
+  },
+  {
+   "id": "mrt-O_LUZHOU-b",
+   "system": "台北捷運",
+   "line": "中和新蘆線（蘆洲）",
+   "from": "蘆洲",
+   "to": "南勢角",
+   "length": 18307,
+   "legs": 16,
+   "limits": 25,
+   "kmh": [
+    55,
+    80
+   ],
+   "grade": 32.9,
+   "src": {
+    "line": 74,
+    "curve": 26
+   }
+  },
+  {
+   "id": "mrt-O_XINZHUANG-a",
+   "system": "台北捷運",
+   "line": "中和新蘆線（迴龍）",
+   "from": "南勢角",
+   "to": "迴龍",
+   "length": 24097,
+   "legs": 20,
+   "limits": 39,
+   "kmh": [
+    55,
+    80
+   ],
+   "grade": 34,
+   "src": {
+    "line": 78,
+    "curve": 22
+   }
+  },
+  {
+   "id": "mrt-O_XINZHUANG-b",
+   "system": "台北捷運",
+   "line": "中和新蘆線（迴龍）",
+   "from": "迴龍",
+   "to": "南勢角",
+   "length": 24056,
+   "legs": 20,
+   "limits": 37,
+   "kmh": [
+    55,
+    80
+   ],
+   "grade": 32.4,
+   "src": {
+    "line": 75,
+    "curve": 25
+   }
+  },
+  {
+   "id": "mrt-R-a",
+   "system": "台北捷運",
+   "line": "淡水信義線",
+   "from": "廣慈/奉天宮",
+   "to": "淡水",
+   "length": 29572,
+   "legs": 27,
+   "limits": 37,
+   "kmh": [
+    55,
+    80
+   ],
+   "grade": 32.4,
+   "src": {
+    "curve": 19,
+    "line": 81
+   }
+  },
+  {
+   "id": "mrt-R-b",
+   "system": "台北捷運",
+   "line": "淡水信義線",
+   "from": "淡水",
+   "to": "廣慈/奉天宮",
+   "length": 29609,
+   "legs": 27,
+   "limits": 37,
+   "kmh": [
+    55,
+    80
+   ],
+   "grade": 32.4,
+   "src": {
+    "line": 81,
+    "curve": 19
+   }
+  },
+  {
+   "id": "mrt-R_XBT-a",
+   "system": "台北捷運",
+   "line": "新北投支線",
+   "from": "北投",
+   "to": "新北投",
+   "length": 1033,
+   "legs": 1,
+   "limits": 1,
+   "kmh": [
+    25,
+    25
+   ],
+   "grade": 10.3,
+   "src": {
+    "line": 100
+   }
+  },
+  {
+   "id": "mrt-R_XBT-b",
+   "system": "台北捷運",
+   "line": "新北投支線",
+   "from": "新北投",
+   "to": "北投",
+   "length": 1043,
+   "legs": 1,
+   "limits": 1,
+   "kmh": [
+    25,
+    25
+   ],
+   "grade": 10.2,
+   "src": {
+    "line": 100
+   }
+  },
+  {
+   "id": "mrt-Y-a",
+   "system": "新北捷運",
+   "line": "環狀線",
+   "from": "大坪林",
+   "to": "新北產業園區",
+   "length": 15038,
+   "legs": 13,
+   "limits": 25,
+   "kmh": [
+    30,
+    80
+   ],
+   "grade": 37.7,
+   "src": {
+    "line": 72,
+    "curve": 28
+   }
+  },
+  {
+   "id": "mrt-Y-b",
+   "system": "新北捷運",
+   "line": "環狀線",
+   "from": "新北產業園區",
+   "to": "大坪林",
+   "length": 15058,
+   "legs": 13,
+   "limits": 26,
+   "kmh": [
+    30,
+    80
+   ],
+   "grade": 37.4,
+   "src": {
+    "curve": 28,
+    "line": 72
+   }
+  },
+  {
+   "id": "afr-main-1-a",
+   "system": "阿里山林鐵",
+   "line": "本線（嘉義－第一分道）",
+   "from": "嘉義",
+   "to": "第一分道",
+   "length": 63201,
+   "legs": 13,
+   "limits": 32,
+   "kmh": [
+    22,
+    45
+   ],
+   "grade": 58.9,
+   "src": {
+    "official": 100
+   }
+  },
+  {
+   "id": "afr-main-1-b",
+   "system": "阿里山林鐵",
+   "line": "本線（嘉義－第一分道）",
+   "from": "第一分道",
+   "to": "嘉義",
+   "length": 63205,
+   "legs": 13,
+   "limits": 31,
+   "kmh": [
+    22,
+    45
+   ],
+   "grade": 58.8,
+   "src": {
+    "official": 100
+   }
+  },
+  {
+   "id": "afr-main-2-a",
+   "system": "阿里山林鐵",
+   "line": "本線（第一分道－第二分道）",
+   "from": "第一分道",
+   "to": "第二分道",
+   "length": 1322,
+   "legs": 1,
+   "limits": 1,
+   "kmh": [
+    22,
+    22
+   ],
+   "grade": 55,
+   "src": {
+    "official": 100
+   }
+  },
+  {
+   "id": "afr-main-2-b",
+   "system": "阿里山林鐵",
+   "line": "本線（第一分道－第二分道）",
+   "from": "第二分道",
+   "to": "第一分道",
+   "length": 1322,
+   "legs": 1,
+   "limits": 1,
+   "kmh": [
+    22,
+    22
+   ],
+   "grade": 55.1,
+   "src": {
+    "official": 100
+   }
+  },
+  {
+   "id": "afr-main-3-a",
+   "system": "阿里山林鐵",
+   "line": "本線（第二分道－神木）",
+   "from": "第二分道",
+   "to": "神木",
+   "length": 5340,
+   "legs": 2,
+   "limits": 2,
+   "kmh": [
+    18,
+    22
+   ],
+   "grade": 59.5,
+   "src": {
+    "official": 100
+   }
+  },
+  {
+   "id": "afr-main-3-b",
+   "system": "阿里山林鐵",
+   "line": "本線（第二分道－神木）",
+   "from": "神木",
+   "to": "第二分道",
+   "length": 5340,
+   "legs": 2,
+   "limits": 2,
+   "kmh": [
+    18,
+    22
+   ],
+   "grade": 59.5,
+   "src": {
+    "official": 100
+   }
+  },
+  {
+   "id": "afr-shenmu-a",
+   "system": "阿里山林鐵",
+   "line": "神木線",
+   "from": "神木",
+   "to": "阿里山",
+   "length": 1522,
+   "legs": 1,
+   "limits": 1,
+   "kmh": [
+    18,
+    18
+   ],
+   "grade": 59.7,
+   "src": {
+    "official": 100
+   }
+  },
+  {
+   "id": "afr-shenmu-b",
+   "system": "阿里山林鐵",
+   "line": "神木線",
+   "from": "阿里山",
+   "to": "神木",
+   "length": 1522,
+   "legs": 1,
+   "limits": 1,
+   "kmh": [
+    18,
+    18
+   ],
+   "grade": 59.7,
+   "src": {
+    "official": 100
+   }
+  },
+  {
+   "id": "afr-zhaoping-a",
+   "system": "阿里山林鐵",
+   "line": "沼平線",
+   "from": "阿里山",
+   "to": "沼平",
+   "length": 1207,
+   "legs": 1,
+   "limits": 1,
+   "kmh": [
+    18,
+    18
+   ],
+   "grade": 59.2,
+   "src": {
+    "official": 100
+   }
+  },
+  {
+   "id": "afr-zhaoping-b",
+   "system": "阿里山林鐵",
+   "line": "沼平線",
+   "from": "沼平",
+   "to": "阿里山",
+   "length": 1213,
+   "legs": 1,
+   "limits": 1,
+   "kmh": [
+    18,
+    18
+   ],
+   "grade": 59.2,
+   "src": {
+    "official": 100
+   }
+  },
+  {
+   "id": "afr-zhushan-a",
+   "system": "阿里山林鐵",
+   "line": "祝山線",
+   "from": "阿里山",
+   "to": "祝山",
+   "length": 6066,
+   "legs": 2,
+   "limits": 1,
+   "kmh": [
+    18,
+    18
+   ],
+   "grade": 59.3,
+   "src": {
+    "official": 100
+   }
+  },
+  {
+   "id": "afr-zhushan-b",
+   "system": "阿里山林鐵",
+   "line": "祝山線",
+   "from": "祝山",
+   "to": "阿里山",
+   "length": 6064,
+   "legs": 2,
+   "limits": 1,
+   "kmh": [
+    18,
+    18
+   ],
+   "grade": 59.3,
+   "src": {
+    "official": 100
+   }
+  },
+  {
+   "id": "krtc-C-a",
+   "system": "高雄輕軌",
+   "line": "環狀輕軌",
+   "from": "籬仔內",
+   "to": "籬仔內",
+   "length": 22028,
+   "legs": 38,
+   "limits": 34,
+   "kmh": [
+    20,
+    50
+   ],
+   "grade": 23.3,
+   "src": {
+    "curve": 11,
+    "line": 89,
+    "osm": 0
+   }
+  },
+  {
+   "id": "krtc-C-b",
+   "system": "高雄輕軌",
+   "line": "環狀輕軌",
+   "from": "籬仔內",
+   "to": "籬仔內",
+   "length": 22060,
+   "legs": 38,
+   "limits": 39,
+   "kmh": [
+    15,
+    50
+   ],
+   "grade": 24.8,
+   "src": {
+    "line": 88,
+    "curve": 11,
+    "osm": 1
+   }
+  },
+  {
+   "id": "krtc-KO-a",
+   "system": "高雄捷運",
+   "line": "橘線",
+   "from": "哈瑪星",
+   "to": "大寮",
+   "length": 13127,
+   "legs": 13,
+   "limits": 17,
+   "kmh": [
+    50,
+    80
+   ],
+   "grade": 25,
+   "src": {
+    "line": 88,
+    "curve": 12
+   }
+  },
+  {
+   "id": "krtc-KO-b",
+   "system": "高雄捷運",
+   "line": "橘線",
+   "from": "大寮",
+   "to": "哈瑪星",
+   "length": 13121,
+   "legs": 13,
+   "limits": 17,
+   "kmh": [
+    50,
+    80
+   ],
+   "grade": 24.9,
+   "src": {
+    "line": 88,
+    "curve": 12
+   }
+  },
+  {
+   "id": "krtc-KR-a",
+   "system": "高雄捷運",
+   "line": "紅線",
+   "from": "小港",
+   "to": "岡山車站",
+   "length": 29830,
+   "legs": 24,
+   "limits": 26,
+   "kmh": [
+    50,
+    80
+   ],
+   "grade": 34.9,
+   "src": {
+    "line": 93,
+    "curve": 7
+   }
+  },
+  {
+   "id": "krtc-KR-b",
+   "system": "高雄捷運",
+   "line": "紅線",
+   "from": "岡山車站",
+   "to": "小港",
+   "length": 29831,
+   "legs": 24,
+   "limits": 24,
+   "kmh": [
+    50,
+    80
+   ],
+   "grade": 32.1,
+   "src": {
+    "line": 93,
+    "curve": 7
+   }
+  },
+  {
+   "id": "ntalrt-K-a",
+   "system": "安坑輕軌",
+   "line": "安坑輕軌",
+   "from": "雙城",
+   "to": "十四張",
+   "length": 7095,
+   "legs": 8,
+   "limits": 29,
+   "kmh": [
+    10,
+    70
+   ],
+   "grade": 48.7,
+   "src": {
+    "osm": 100
+   }
+  },
+  {
+   "id": "ntalrt-K-b",
+   "system": "安坑輕軌",
+   "line": "安坑輕軌",
+   "from": "十四張",
+   "to": "雙城",
+   "length": 7102,
+   "legs": 8,
+   "limits": 31,
+   "kmh": [
+    10,
+    70
+   ],
+   "grade": 48.4,
+   "src": {
+    "osm": 100
+   }
+  },
+  {
+   "id": "ntdlrt-V-a",
+   "system": "淡海輕軌",
+   "line": "綠山線",
+   "from": "紅樹林",
+   "to": "崁頂",
+   "length": 7276,
+   "legs": 10,
+   "limits": 13,
+   "kmh": [
+    20,
+    70
+   ],
+   "grade": 49.3,
+   "src": {
+    "osm": 96,
+    "official": 4
+   }
+  },
+  {
+   "id": "ntdlrt-V-b",
+   "system": "淡海輕軌",
+   "line": "綠山線",
+   "from": "崁頂",
+   "to": "紅樹林",
+   "length": 7283,
+   "legs": 10,
+   "limits": 14,
+   "kmh": [
+    20,
+    70
+   ],
+   "grade": 49.3,
+   "src": {
+    "curve": 3,
+    "osm": 97
+   }
+  },
+  {
+   "id": "ntdlrt-VB-a",
+   "system": "淡海輕軌",
+   "line": "藍海線",
+   "from": "紅樹林",
+   "to": "淡水漁人碼頭",
+   "length": 8392,
+   "legs": 11,
+   "limits": 21,
+   "kmh": [
+    20,
+    70
+   ],
+   "grade": 49.3,
+   "src": {
+    "osm": 89,
+    "official": 3,
+    "curve": 8
+   }
+  },
+  {
+   "id": "ntdlrt-VB-b",
+   "system": "淡海輕軌",
+   "line": "藍海線",
+   "from": "淡水漁人碼頭",
+   "to": "紅樹林",
+   "length": 8381,
+   "legs": 11,
+   "limits": 18,
+   "kmh": [
+    20,
+    70
+   ],
+   "grade": 48.9,
+   "src": {
+    "curve": 7,
+    "osm": 93
+   }
+  },
+  {
+   "id": "sanying-LB-a",
+   "system": "新北捷運",
+   "line": "三鶯線",
+   "from": "頂埔",
+   "to": "鶯桃福德",
+   "length": 13766,
+   "legs": 11,
+   "limits": 44,
+   "kmh": [
+    25,
+    80
+   ],
+   "grade": 39.1,
+   "src": {
+    "curve": 39,
+    "line": 61
+   }
+  },
+  {
+   "id": "sanying-LB-b",
+   "system": "新北捷運",
+   "line": "三鶯線",
+   "from": "鶯桃福德",
+   "to": "頂埔",
+   "length": 13771,
+   "legs": 11,
+   "limits": 42,
+   "kmh": [
+    25,
+    80
+   ],
+   "grade": 39.3,
+   "src": {
+    "curve": 41,
+    "line": 59
+   }
+  },
+  {
+   "id": "thsr-main-a",
+   "system": "高鐵",
+   "line": "高鐵",
+   "from": "南港",
+   "to": "左營",
+   "length": 348413,
+   "legs": 11,
+   "limits": 11,
+   "kmh": [
+    80,
+    300
+   ],
+   "grade": 24.7,
+   "src": {
+    "osm": 7,
+    "curve": 2,
+    "line": 92
+   }
+  },
+  {
+   "id": "thsr-main-b",
+   "system": "高鐵",
+   "line": "高鐵",
+   "from": "左營",
+   "to": "南港",
+   "length": 348412,
+   "legs": 11,
+   "limits": 11,
+   "kmh": [
+    80,
+    300
+   ],
+   "grade": 24.7,
+   "src": {
+    "osm": 7,
+    "curve": 2,
+    "line": 92
+   }
+  },
+  {
+   "id": "tmrt-TG-a",
+   "system": "台中捷運",
+   "line": "綠線",
+   "from": "北屯總站",
+   "to": "高鐵臺中站",
+   "length": 16965,
+   "legs": 17,
+   "limits": 14,
+   "kmh": [
+    30,
+    75
+   ],
+   "grade": 29.1,
+   "src": {
+    "line": 89,
+    "curve": 11
+   }
+  },
+  {
+   "id": "tmrt-TG-b",
+   "system": "台中捷運",
+   "line": "綠線",
+   "from": "高鐵臺中站",
+   "to": "北屯總站",
+   "length": 16964,
+   "legs": 17,
+   "limits": 14,
+   "kmh": [
+    30,
+    75
+   ],
+   "grade": 30.4,
+   "src": {
+    "line": 89,
+    "curve": 11
+   }
+  },
+  {
+   "id": "tymc-A-a",
+   "system": "桃園捷運",
+   "line": "機場捷運",
+   "from": "台北車站",
+   "to": "老街溪站",
+   "length": 51734,
+   "legs": 21,
+   "limits": 94,
+   "kmh": [
+    40,
+    100
+   ],
+   "grade": 40,
+   "src": {
+    "curve": 30,
+    "line": 67,
+    "osm": 4
+   }
+  },
+  {
+   "id": "tymc-A-b",
+   "system": "桃園捷運",
+   "line": "機場捷運",
+   "from": "老街溪站",
+   "to": "台北車站",
+   "length": 51729,
+   "legs": 21,
+   "limits": 85,
+   "kmh": [
+    30,
+    100
+   ],
+   "grade": 40,
+   "src": {
+    "line": 68,
+    "curve": 29,
+    "osm": 4
+   }
+  }
+ ]
+}

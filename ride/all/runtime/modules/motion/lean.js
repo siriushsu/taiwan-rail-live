@@ -21,6 +21,7 @@ function view(c, height = 1) {
     z: e[14],
     yaw: Math.atan2(-e[8], -e[10]),
     focal: p[5] * height / 2,
+    span: p[0],
     inView: (box, extra) => {
       for (let i = 0; i < planes.length; i++) {
         const p = planes[i];
@@ -206,10 +207,11 @@ function pick(runs, q, sun, limit, wide, kept) {
 function stale(at, q, main, step2) {
   if (!at) return 2;
   const d = Math.hypot(q.x - at.x, q.z - at.z), t = at.wide ? 0 : turn(q.yaw, at.yaw);
-  if (d > SLACK || t > 0.08) return 2;
+  // 手機從直拿轉成橫拿，左右突然變寬，兩側的樹要一次補齊。
+  if (d > SLACK || t > 0.08 || main && !at.wide && q.span < at.span * 0.96) return 2;
   return main && (d > step2 || t > 0.03 || Math.abs(q.focal / at.focal - 1) > 0.04) ? 1 : 0;
 }
-const mark = (q, wide) => ({ x: q.x, z: q.z, yaw: q.yaw, focal: q.focal, wide });
+const mark = (q, wide) => ({ x: q.x, z: q.z, yaw: q.yaw, focal: q.focal, span: q.span, wide });
 class Boxes {
   constructor(parent) {
     this.parent = parent;
@@ -632,6 +634,8 @@ function update(s, c) {
   while (s.jobs.length && performance.now() < end) step(s);
   s.first = false;
   const main = c === s.camera, q = view(c, (renderer.getRenderTarget() ?? renderer.domElement).height);
+  // 倒影畫在小畫布上，照它自己的大小會把主畫面要用的葉片一起省掉。拖曳轉視角時倒影每格重畫，樹就整片不見。
+  if (!main) q.focal = Math.max(q.focal, s.camera.projectionMatrix.elements[5] * renderer.domElement.height / 2);
   q.forest = s.forest && main && q.y > 1441 && globalThis.core90?.line?.id?.startsWith("afr-");
   if (!main && !renderer.shadowMap.autoUpdate && /^thsr-main-[ab]$/.test(window.core90?.line?.id)) {
     s.hsrMirror = {level: q.y + s.camera.position.y, focal: q.focal};

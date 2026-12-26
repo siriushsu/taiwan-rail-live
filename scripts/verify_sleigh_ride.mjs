@@ -95,7 +95,8 @@ try {
   await back();
   // 六、一般列車不受影響
   await page.evaluate(() => { const tr = state.trains.find(t => t.sys === 'tra_sched' && !t.loop && t.stops[0].depSec < state.simSec - 600 && t.stops.at(-1).arrSec > state.simSec + 1800 && S21Rail.map(t)); setFollow(tr, false, false, { keepNow: true }); return RideTransport.enter(); });
-  await sleep(1500); m = await music(); check('一般列車不換歌、照放車聲', !m.src.startsWith('Christmas/') && await page.evaluate(() => { const f = RideTransport.snapshot().frame; return !f.__pack && !f.contentWindow.sleighRide; }), m.name);
+  await sleep(1500); m = await music(); const plain = await page.evaluate(() => { const f = RideTransport.snapshot().frame, a = window.__train = f.__train.context.createAnalyser(); a.fftSize = 32768; f.__train.connect(a); return !f.contentWindow.sleighRide; }), own = await level();
+  check('一般列車不換歌、照放車聲', plain && !m.src.startsWith('Christmas/') && own > .003, `${m.name} ${own}`);
 } catch (e) { check('流程', false, String(e).slice(0, 300)); }
 for (const e of errors) check('頁面錯誤', false, e);
 await Promise.race([browser.close(), sleep(8000)]);

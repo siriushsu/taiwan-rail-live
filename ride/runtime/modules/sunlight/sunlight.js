@@ -33,7 +33,9 @@
    vec3 slV=-normalize(vViewPosition);float slS=max(0.,1.-length(slV-slSun));slS*=slS;slS*=slS;
    vec3 slA=slGlow*pow(max(dot(slV,slSun),0.),7.)+slHalo*slS*(.37+.54*slS*slS*slS);
    #ifdef FOG_EXP2
-   float fogFactor=1.-exp(-fogDensity*fogDensity*vFogDepth*vFogDepth*(1.+3.*slA.r));
+   // 八百公尺外改成大約跟距離成正比，山、樹、房子才會一層比一層淡，不會過一公里突然全白。遠山模組用同一條。
+   float slQ=vFogDepth/800.;
+   float fogFactor=1.-exp(-fogDensity*fogDensity*6.4e5*(slQ>1.?pow(slQ,.85):slQ*slQ)*(1.+3.*slA.r));
    #else
    float fogFactor=smoothstep(fogNear,fogFar,vFogDepth);
    #endif
@@ -93,7 +95,18 @@ float slShadow(sampler2D m,vec2 s,float k,float b,float r,vec4 c){vec2 e=abs(c.x
   }
 
   // ───────── 精細畫質的後製 ─────────
-  const fine = () => { try { return parent.RideQuality.level() === "fine"; } catch { return false; } };
+  const level = () => { try { return parent.RideQuality.level(); } catch { /* 單獨開啟 */ } };
+  const fine = () => level() === "fine";
+  // 陰影的粗細與反鋸齒在搭好場景時就定了。換了畫質當場跟上，不必等到下一站；輕量的車包沒開陰影，要下次上車。
+  let picture = null;
+  function fit(sun, rt) {
+    const now = level();
+    if (!now || !sun?.castShadow) return;
+    const { shadow } = sun, size = now === "fine" ? 2048 : 1024, samples = now === "fine" ? 4 : 0;
+    if (shadow.mapSize.x !== size) { shadow.mapSize.setScalar(size); shadow.map?.dispose(); shadow.map = null; }
+    // 這一格正畫在上面，畫完才能換。
+    if (rt && rt.texture === picture && rt.samples !== samples) queueMicrotask(() => { if (rt.samples !== samples) { rt.samples = samples; rt.dispose(); } });
+  }
   const P = { slLight: { value: null }, slEye: { value: null }, slOn: { value: 0 } };
   const ANCHOR = "float dist=length((tex-sunUV.xy)*vec2(aspect,1.));", TEX = "varying vec2 tex;";
   const MIX = `if(slOn>0.){
@@ -209,11 +222,12 @@ float slShadow(sampler2D m,vec2 s,float k,float b,float r,vec4 c){vec2 e=abs(c.x
   }
   function finish(renderer, sc) {
     P.slOn.value = 0;
-    if (!S.on || !T || !window.RideEnv2?.look || !fine()) return;
     const c = sc.__sl;
     if (c.n !== sc.children.length) { c.n = sc.children.length; c.post = film(sc); }
     const m = c.post;
     if (!m) return;
+    picture = m.uniforms.picture.value;
+    if (!S.on || !T || !window.RideEnv2?.look || !fine()) return;
     if (!m.uniforms.slOn) {
       if (![ANCHOR, TEX].every(s => m.fragmentShader.split(s).length === 2)) return quit("後製著色器的接點變了");
       Object.assign(m.uniforms, P);
@@ -237,7 +251,7 @@ float slShadow(sampler2D m,vec2 s,float k,float b,float r,vec4 c){vec2 e=abs(c.x
       const mine = function (renderer, sc, cam, rt) {
         prev.call(this, renderer, sc, cam, rt);
         if (S.error) return;
-        try { this.fog ? world(this, cam) : finish(renderer, this); } catch (e) { P.slOn.value = 0; quit(e); }
+        try { if (this.fog) { fit(this.__tw1?.sun, rt); world(this, cam); } else finish(renderer, this); } catch (e) { P.slOn.value = 0; quit(e); }
       };
       Object.defineProperty(this, "onBeforeRender", { configurable: true, get: () => mine, set: ds.set });
     }

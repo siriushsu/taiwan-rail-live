@@ -767,6 +767,12 @@ export async function mount90(scene, trip, old) {
         }
       }
     }
+    // 給放會車聲的看：耳朵旁邊那條對向軌道。apart 是隔著隧道牆或那裡沒有軌道，聽不到；lat 是隔幾公尺，左邊是正的
+    if (nose != null) {
+      const ear = eye - (st.view === "salon" ? window.rideDoors?.offset ?? 70.5 : 0), side = G.sys === "metro" ? -1 : 1, c = trip.style.crossSection(ear), beside = railAt(ear, side, tmp);
+      state.apart = beside.hidden;
+      state.lat = beside.hidden ? 0 : -side * Math.hypot(beside.x - c.x, beside.z - c.z);
+    }
     return nose;
   };
   update.plan = { destination: old?.plan?.destination || null, a9: true, train: pick.t.n, encounters: list };

@@ -1,5 +1,5 @@
 // 列車視角的畫質分四級。電腦從精細開始，手機和平板從標準開始。
-// 開車後量實際速度，跟不上就降級並記在這台裝置。手動選過就照手動的。
+// 開車後量實際速度，跟不上就降級並記在這台裝置。電腦忙完會自己升回來。手動選過就照手動的。
 (() => {
   'use strict';
   // pixels、ratio：畫布上限。fps：每秒最多幾格。leaf：遠處樹葉的省略門檻，越大省略越多。
@@ -21,21 +21,37 @@
 
   let chosen = known(load(KEY)), result = null, now = 'standard', view = null, panel = null;
   try { result = JSON.parse(load(AUTO)); } catch {}
+  if (result?.until > Date.now() + 8 * 864e5) result.hold = true; // 記三十天的是當掉過，舊紀錄沒寫明
 
+  const desk = () => matchMedia('(pointer:fine)').matches;
   // 跑不動時降到哪一級。順暢畫一格的時間跟標準差不多，手機要直接到輕量才會變快。
-  const lower = level => level === 'standard' && !matchMedia('(pointer:fine)').matches ? 'light' : order[order.indexOf(level) + 1];
+  const lower = level => level === 'standard' && !desk() ? 'light' : order[order.indexOf(level) + 1];
   // 量到的結果七天後重新量，避免一次過熱就一直停在低畫質。舊版在手機上記的順暢也換成輕量。
   function measured() {
     const level = result && Date.now() < result.until ? known(result.level) : '';
     return level === 'smooth' ? lower('standard') : level;
   }
-  function remember(level, days = 7) {
-    result = level && {level, until:Date.now() + days * 864e5};
+  function remember(level, days = 7, more) {
+    result = level && {level, until:Date.now() + days * 864e5, ...more};
     save(AUTO, result && JSON.stringify(result));
+  }
+  // 電腦變慢多半是別的程式在忙，過一陣子就好。先等一分鐘再試著升回去；升上去十分鐘內又跟不上，下次等四倍久。
+  // 手機多半是過熱或本來就不夠快，不升。當掉過的也不升。
+  const MIN = 6e4;
+  function drop() {
+    const at = Date.now(), {up, next, wait} = result || {};
+    // 剛升上去就跟不上，等四倍；連著往下降，照上一次的；其餘從一分鐘算起。
+    const hold = at - up < 10 * MIN ? Math.min(wait * 4, 10080 * MIN) : next > at ? wait : MIN;
+    remember(lower(now), 7, desk() && {wait:hold, next:at + hold});
+  }
+  const dropped = () => desk() && !chosen && !result?.hold && now === measured() && now !== 'fine';
+  function rise() {
+    remember(now === 'standard' ? 'fine' : 'standard', 7, {wait:result.wait || MIN, up:Date.now()});
+    update();
   }
   function pick() {
     if (chosen) return chosen;
-    const level = measured() || (matchMedia('(pointer:fine)').matches ? 'fine' :
+    const level = measured() || (desk() ? 'fine' :
       navigator.deviceMemory <= 2 ? 'light' : 'standard');
     // 手機的省電預設開著。只跟隨使用者自己打開的。
     return load('trainmap-powersave') === '1' && order.indexOf(level) < 2 ? 'smooth' : level;
@@ -63,9 +79,9 @@
   }
   // 手機當掉多半是記憶體不夠，降畫質省不了多少。記住這台，以後坐車時地圖只載那個系統（entry.js 的 relay）。
   function crashed(level) {
-    if (!matchMedia('(pointer:fine)').matches) save(LITE, String(Date.now() + 30 * 864e5));
+    if (!desk()) save(LITE, String(Date.now() + 30 * 864e5));
     chosen = ''; save(KEY, null);
-    remember(level === 'fine' ? 'standard' : 'light', 30);
+    remember(level === 'fine' ? 'standard' : 'light', 30, {hold:true});
   }
   const last = known(load(LIVE, 'sessionStorage'));
   if (last) {
@@ -98,8 +114,12 @@
         const ms = cost.sort((a,b) => a - b)[4];
         cost = null;
         if (slow) {
-          if (ms > budget) { remember(lower(now)); update(); quiet = ts + 3000; }
+          if (ms > budget) { drop(); update(); quiet = ts + 3000; }
           else quiet = ts + 30000;
+        } else if (dropped()) {
+          quick = ms > 8 ? 0 : quick + 1;
+          again = ts + (quick ? 5000 : 60000);
+          if (quick === 3) { quick = 0; rise(); quiet = ts + 3000; }
         } else if (ms > 8) remember(now);
         else if (++quick === 3) remember('fine');
         return;
@@ -111,7 +131,7 @@
       sum = frames = 0;
       slow = now !== 'light' && mean > budget * 1.25 ? slow + 1 : 0;
       if (slow > 1 || (slow && mean > budget * 2)) cost = [];
-      else if (!slow && now === 'standard' && !measured() && ts > again) { again = ts + 20000; cost = []; }
+      else if (!slow && ts > again && (dropped() ? Date.now() > (result.next || 0) : now === 'standard' && !measured())) { again = ts + 20000; cost = []; }
     };
   }
 
@@ -160,7 +180,8 @@
     return w.rideQuality = {
       loaded: now,
       get leaf() { return LEVELS[now].leaf; },
-      params: {phone78:'0', ...(now === 'light' && {quality:'low'})}
+      // 電腦暫時降級時，地面照片照樣載大張的，升回去就不用重新上車。
+      params: {phone78:'0', ...(now === 'light' ? {quality:'low'} : now === 'standard' && dropped() && {quality:'full'})}
     };
   }
   // 標準與順暢只差馬上能換的項目，留著的車窗可以沿用。
@@ -172,21 +193,21 @@
 
   const words = {
     'zh-TW': ['畫質', '自動', '精細', '標準', '順暢', '輕量', '自動選擇：', '下次搭車起全部套用。',
-      '線條和陰影較細緻，適合電腦和新手機。', '適合一般手機和平板。',
+      '線條、陰影和光線最細緻，適合電腦和新手機。', '適合一般手機和平板。',
       '每秒約 30 格，遠處樹葉較少，比較省電。', '關閉陰影，簡化樹木和駕駛室，適合較舊的裝置。',
-      '列車視角的畫面中斷了，再點一次「列車視角」就能繼續。'],
+      '列車視角的畫面中斷了，再點一次「列車視角」就能繼續。', '剛才跑不順，先調低了，順了會自己調回來。'],
     en: ['Graphics', 'Auto', 'High', 'Standard', 'Steady', 'Light', 'Auto: ', 'Fully applied from your next ride.',
-      'Smoother edges and finer shadows. Best on computers and newer phones.', 'For most phones and tablets.',
+      'The finest edges, shadows and light. Best on computers and newer phones.', 'For most phones and tablets.',
       'About 30 frames a second with fewer distant leaves. Uses less battery.', 'No shadows, with simpler trees and cab. For older devices.',
-      'Train view was interrupted. Tap Train view again to continue.'],
+      'Train view was interrupted. Tap Train view again to continue.', 'Turned down because it was running slowly. It will go back up by itself.'],
     ja: ['画質', '自動', '高精細', '標準', '安定', '軽量', '自動選択：', '次の乗車からすべて反映されます。',
-      '輪郭と影が細かくなります。パソコンや新しいスマホ向けです。', '一般的なスマホとタブレット向けです。',
+      '輪郭、影、光をいちばん細かく描きます。パソコンや新しいスマホ向けです。', '一般的なスマホとタブレット向けです。',
       '毎秒約30コマ。遠くの葉を減らし、電池の消費を抑えます。', '影をなくし、木と運転室を簡略にします。古い端末向けです。',
-      '列車視点の表示が中断しました。もう一度「列車視点」を押すと再開します。'],
+      '列車視点の表示が中断しました。もう一度「列車視点」を押すと再開します。', '動きが重かったので一時的に下げています。軽くなれば自動で戻ります。'],
     ko: ['화질', '자동', '고화질', '표준', '안정', '경량', '자동 선택: ', '다음 탑승부터 모두 적용됩니다.',
-      '윤곽과 그림자가 더 섬세합니다. 컴퓨터와 최신 휴대폰에 알맞습니다.', '일반 휴대폰과 태블릿에 알맞습니다.',
+      '윤곽, 그림자, 빛이 가장 섬세합니다. 컴퓨터와 최신 휴대폰에 알맞습니다.', '일반 휴대폰과 태블릿에 알맞습니다.',
       '초당 약 30프레임. 먼 나뭇잎을 줄여 배터리를 아낍니다.', '그림자를 끄고 나무와 운전실을 단순하게 표시합니다. 오래된 기기용입니다.',
-      '열차 시점 화면이 중단되었습니다. 열차 시점을 다시 누르면 이어집니다.']
+      '열차 시점 화면이 중단되었습니다. 열차 시점을 다시 누르면 이어집니다.', '조금 전 느려져서 잠시 낮췄습니다. 여유가 생기면 저절로 돌아갑니다.']
   };
   const text = () => words[I18N_LANG] || words['zh-TW'];
   function paint() {
@@ -200,7 +221,7 @@
       b.textContent = w[i + 1];
       b.setAttribute('aria-pressed', String(b.dataset.level === chosen));
     });
-    panel.querySelector('p').textContent = w[at + 8] + (loaded && kind(loaded) !== kind(now) ? w[7] : '');
+    panel.querySelector('p').textContent = dropped() ? w[13] : w[at + 8] + (loaded && kind(loaded) !== kind(now) ? w[7] : '');
   }
   function mount(el) {
     if (!panel) {

@@ -107,7 +107,7 @@ const localBuild = (idxSrc.match(/const BUILD = '([^']*)'/) || [])[1] || '?';
 console.log(`\n目標: ${path.join(ROOT, 'index.html')}\n      md5=${md5}  BUILD=${localBuild}  ${idxSrc.split('\n').length} 行\n`);
 
 // ── localStorage 白名單／永遠不准變(腳本啟動先印出來)───────────
-const LS_WHITELIST = ['trainmap-my-fleet-v1', 'trainmap-fprail-min', 'trainmap-follow-heading-up', 'trainmap-map-pitch', 'trainmap-last-view'];
+const LS_WHITELIST = ['trainmap-my-fleet-v1', 'trainmap-fprail-min', 'trainmap-follow-heading-up', 'trainmap-map-pitch', 'trainmap-last-view', 'railisland.drive.garage'];
 const LS_NEVER = ['trainmap-user-data-v1', 'trainmap-rides', 'trainmap-riding-v1', 'trainmap-checkins-v1', 'trainmap-bounty-v1',
   'trainmap-local-reminders-v1', 'trainmap-local-reminders-next-id-v1', 'trainmap-local-reminder-walk-v1',
   'trainmap-favs', 'trainmap-fav-stations', 'trainmap-pins', 'trainmap-last-board-v1'];

@@ -278,6 +278,9 @@ html = replaceHtmlRegion(html, 'basemap-credit',
 html = replaceHtmlRegion(html, 'status-link',
   '<li><span class="d">狀態</span><a href="https://railisland.tw/status.html" target="_blank" rel="noopener">資料源連線狀態頁</a></li>');
 
+// (4c) 開列車:遊戲只放網頁版,App 整列拿掉
+html = replaceHtmlRegion(html, 'drive-link', '');
+
 // about/ accuracy/ stations/ metro/ 這幾棵沒有打包進 bundle（上面那份逐檔清單裡沒有），而 Capacitor 的
 // router 對【無副檔名】的路徑一律回 index.html（ios 的 Router.swift「if pathUrl.pathExtension.isEmpty」、
 // android 的 WebViewLocalServer 同一條）——所以它不是 404，是把首頁再送一份、但 document URL 已經

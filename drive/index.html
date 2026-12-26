@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="在瀏覽器裡開台灣的火車、捷運與森林鐵路。非官方作品。">
+<title>開列車｜軌島</title>
+<link rel="canonical" href="https://railisland.tw/drive/">
+<meta property="og:title" content="開列車｜軌島">
+<meta property="og:description" content="在瀏覽器裡開台灣的火車、捷運與森林鐵路。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://railisland.tw/drive/">
+<meta property="og:image" content="https://railisland.tw/drive/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-180.png">
+<script>
+(() => {
+  try {
+    const mode = localStorage.getItem('trainmap-appearance') || localStorage.getItem('trainmap-theme');
+    const dark = mode === 'dark' || mode !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches;
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    const size = localStorage.getItem('trainmap-fontscale');
+    if (size === 'large' || size === 'xlarge') document.documentElement.dataset.fs = size;
+  } catch {}
+})();
+</script>
+<link rel="stylesheet" href="drive.css">
+<link rel="stylesheet" href="ui/menu.css">
+<link rel="stylesheet" href="ui/hud.css">
+<link rel="stylesheet" href="ui/controls.css">
+<link rel="stylesheet" href="ui/guide.css">
+<link rel="stylesheet" href="ui/arrive.css">
+<link rel="stylesheet" href="ui/shell.css">
+<link rel="stylesheet" href="ui/intro.css">
+<link rel="stylesheet" href="ui/handoff.css">
+<link rel="stylesheet" href="ui/mirror.css">
+<link rel="stylesheet" href="ui/stopcue.css">
+<link rel="stylesheet" href="ui/desk.css" media="(min-width: 1100px) and (min-height: 640px) and (hover: hover) and (pointer: fine)">
+<link rel="stylesheet" href="ui/music.css">
+</head>
+<body>
+<script>
+// 從列車視角過來：第一格就是剛才的畫面，中間不閃
+(() => {
+  try {
+    if (!/[?&]from=ride\b/.test(location.search)) return;
+    const { frame } = JSON.parse(sessionStorage.getItem('railisland.drive.handover')) || {};
+    if (!frame) return;
+    const pic = new Image();
+    pic.id = 'held'; pic.alt = ''; pic.decoding = 'sync'; pic.src = frame;
+    document.body.append(pic);
+  } catch {}
+})();
+</script>
+<!-- main.js 把車窗 iframe 放進 #en1Ride；車窗頁靠這個 id 和 show 決定畫質、收掉沿線故事 -->
+<div id="en1Ride"></div>
+<div id="hud"></div>
+<div id="controls"></div>
+<div id="menuRoot" hidden></div>
+<div id="resultRoot" hidden></div>
+<noscript><p style="padding:24px">開列車需要 JavaScript。</p></noscript>
+<script src="../ride/quality.js"></script>
+<script type="module" src="main.js"></script>
+</body>
+</html>

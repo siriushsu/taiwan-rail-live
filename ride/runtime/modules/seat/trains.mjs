@@ -193,8 +193,8 @@ export async function createTrains({ T, kind, trip, end, scene, world, wide = en
       const cs = p.cs + (q.cs - p.cs) * u, sn = p.sn + (q.sn - p.sn) * u;
       to.set(p.x + (q.x - p.x) * u + cs * lat, p.y + (q.y - p.y) * u + dy, p.z + (q.z - p.z) * u - sn * lat); return true;
     };
-    // 停妥時列車中心離站中心多遠（車頭停在停車點上），a 方向為正
-    const rest = (window.stop90?.at?.(trip.id, here) ?? 0), pool = new Map(), spare = []; let source = () => [], busy = false;
+    // 停妥時列車中心離站中心多遠（車頭停在停車點上），a 方向為正。林鐵不管幾節都停在月台正中央
+    const rest = group.startsWith('afr-') ? 0 : (window.stop90?.at?.(trip.id, here) ?? 0), pool = new Map(), spare = []; let source = () => [], busy = false;
     const stock = stockFor(group, window.catalog.find(r => r.id === trip.id)?.color);
     const real = stock ? null : (await load('fleet/models/formations.js')).formationFor({ systemId: /^thsr/.test(group) ? 'thsr_sched' : 'afr_sched', carName: '', trainNo: '', branchId: group }, 'actual'); // 高鐵與林鐵照編成表
     const row = (id, more, lengths) => ({ id, reverse: false, ...more, parts: lengths.map((L, k, all) => ({ mesh: null, kind: k ? k === all.length - 1 ? 'rear' : 'car' : 'front', lengthM: L, bodyLengthM: L, flip: k === all.length - 1 })) });

@@ -1,0 +1,68 @@
+:root { --da: min(272px, 64vw); }   /* 成績牌多寬 */
+/* 停妥的成績牌：硬票的樣子，評語是蓋上去的章。放在畫面上面，下面留給月台上的停車尺與車門 */
+.da {
+  position: fixed; z-index: 46; left: 50%; top: 13%; width: var(--da); transform: translateX(var(--dx, -50%)); padding: 9px 22px 11px;
+  background: var(--paper); color: var(--ink); border: 2px solid var(--ink-strong); border-radius: 10px; font-size: calc(15px * var(--ui)); line-height: 1.35; text-align: center; pointer-events: none; animation: da-in .2s ease-out;
+  --hole: radial-gradient(circle 9px at 0 50%, #0000 97%, #000) 0 / 51% no-repeat, radial-gradient(circle 9px at 100% 50%, #0000 97%, #000) 100% / 51% no-repeat;
+  -webkit-mask: var(--hole); mask: var(--hole);
+}
+.da p { margin: 0; font-weight: 800; }
+.da-at { color: var(--ink-strong); letter-spacing: 2px; }
+.da strong { display: inline-block; margin: 7px 0 5px; padding: 0 .3em; border: 4px double var(--red); border-radius: 12px; color: var(--red); font-size: 2.15em; font-weight: 900; line-height: 1.36; white-space: nowrap; transform: rotate(-4deg); animation: da-stamp .3s .16s cubic-bezier(.3, 0, .4, 1.4) both; }
+.da:not(:lang(zh)) strong { font-size: 1.75em; line-height: 1.5; }
+
+/* 小量尺：綠是 30 公分內，黃是停得進去的範圍，左邊早了、右邊過頭；車往左開的月台反過來，跟月台上那把尺同一個方向 */
+.da-ruler { position: relative; height: 12px; margin: 9px 2px 5px; border: 2px solid var(--ink-strong); border-radius: 3px; background: linear-gradient(90deg, #c9301f 14%, #f0b92f 14% 34%, #1b8448 34% 66%, #f0b92f 66% 86%, #c9301f 86%); }
+.da-ruler i { position: absolute; left: var(--at); top: -8px; width: 0; height: 0; margin-left: -8px; border: 8px solid transparent; border-bottom-width: 0; border-top: 11px solid var(--ink-strong); animation: da-point .5s .1s cubic-bezier(.2, .8, .3, 1.2) both; }
+.da-ruler i::after { content: ""; position: absolute; left: -1px; top: -4px; width: 2px; height: 16px; background: var(--ink-strong); }
+.da-off { color: var(--ink-strong); font-size: 1.25em; font-weight: 900 !important; font-variant-numeric: tabular-nums; }
+.da dl { display: flex; flex-wrap: wrap; justify-content: center; gap: 1px 14px; margin: 6px -8px 0; padding-top: 6px; border-top: 2px dashed var(--line); }
+.da dl div { display: flex; gap: 5px; white-space: nowrap; }
+.da dt { color: var(--muted); font-weight: 700; }
+.da dd { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* 月台鏡頭開著：點哪裡都是跳過。踏板、暫停、緊急在它上面，照樣能按 */
+.da-skip { position: fixed; inset: 0; z-index: 1; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.da-skip span { position: absolute; left: var(--at, 50%); bottom: var(--sit, 20%); transform: translateX(var(--mid, -50%)); padding: 5px 14px; border-radius: var(--r-pill); background: rgba(12, 20, 36, .72); color: #fff; font: 700 calc(14px * var(--ui))/1.4 var(--font); white-space: nowrap; }
+:root:not([data-arrive=cam]) .da-skip span { display: none; }   /* 還沒切到月台，先看牌子 */
+
+/* 重播的時候寫在角落 */
+.da-replay { position: fixed; z-index: 46; left: max(var(--edge), var(--sa-l)); bottom: calc(var(--sit, 20%) + var(--up, 0em)); margin: 0; padding: 3px 12px; border: 2px solid var(--ink-strong); border-radius: var(--r-m); background: var(--paper); color: var(--ink-strong); font: 800 calc(15px * var(--ui))/1.4 var(--font); letter-spacing: 1px; pointer-events: none; }
+
+@media (min-width: 900px) and (min-height: 700px) { :root { --da: 320px; } .da { font-size: calc(17px * var(--ui)); } }
+/* 直拿：上面讓給站名牌與速度，右邊讓給暫停、緊急那一排。牌子會蓋到的那幾塊先收起來 */
+@media (orientation: portrait) and (max-width: 599px) {
+  .da { top: calc(max(8px, var(--sa-t)) + 64px); left: calc(50% - 26px); }
+  :root:has(.da:not([hidden])) :is(.dh-signal, .dh-strip, .dh-greet, .ds-coach) { visibility: hidden; }
+}
+/* 橫的畫面中間要留給車頭與停車尺：放左上角，先蓋掉站名牌（牌子上有站名） */
+@media (orientation: landscape) {
+  .da { --dx: 0; left: max(8px, var(--sa-l)); top: max(8px, var(--sa-t)); }
+  :root:has(.da:not([hidden])) :is(.dh-left, .dc-root > .mu) { visibility: hidden; }
+  :root:has(.da:not([hidden])) .ds-note { --from: calc(max(8px, var(--sa-l)) + var(--da) + 8px); --to: calc(max(var(--edge), calc(var(--sa-r) + 8px)) + var(--col) + 16px); left: calc((100vw + var(--from) - var(--to)) / 2); max-width: calc(100vw - var(--from) - var(--to)); }   /* 短訊息排到牌子右邊 */
+}
+/* 手機橫拿、折疊：左右把手的上緣就在牌子下面，改成左邊蓋章、右邊量尺與明細。直拿的手機也是 */
+@media (orientation: landscape) and (max-height: 640px), (orientation: portrait) and (max-width: 599px) {
+  :root { --da: min(330px, 41vw); }
+  .da { display: grid; grid-template: auto 1fr auto / auto minmax(0, 1fr); align-items: center; column-gap: 12px; padding: 4px 16px 5px; font-size: min(calc(13px * var(--ui)), 15px); line-height: 1.3; }
+  .da[hidden] { display: none; }
+  .da-at { max-width: 9em; letter-spacing: 1px; }
+  .da strong { grid-area: 2 / 1 / 4 / 2; margin: 0; font-size: 1.95em; }
+  .da:not(:lang(zh)) strong { font-size: 1.5em; }
+  .da-ruler { grid-column: 2; margin: 8px 0 3px; height: 11px; }
+  .da-off { grid-column: 2; font-size: 1.15em; }
+  .da dl { grid-column: 2; gap: 0 10px; margin: 2px 0 0; padding-top: 3px; }
+}
+@media (orientation: portrait) and (max-width: 599px) { :root { --da: calc(100vw - 2 * var(--edge) - 52px); } }
+@media (orientation: portrait) and (min-width: 600px) { .da { top: max(13%, 150px); } }   /* 上面留給短訊息 */
+
+/* 停站的時候不顯示倍率；月台鏡頭開著時，停車尺看月台上那一把 */
+[data-arrive] .dg-sign::after { display: none !important; }
+[data-arrive] .ds-buttons [data-act=fast] { display: none !important; }
+[data-arrive] .drv-hud:is([data-assist=easy], [data-assist=own]):not([data-phase=running]) .dh-row:has(.dh-dist b:empty) { display: none; }   /* 停妥後沒有距離要寫，站名牌縮成兩行 */
+[data-arrive=cam] .dk > :not(.dk-now) { visibility: hidden; }   /* 看月台的時候只留時刻，地圖與車次不擋畫面 */
+
+@keyframes da-in { from { opacity: 0; transform: translate(var(--dx, -50%), -14px); } }
+@keyframes da-stamp { from { opacity: 0; transform: rotate(-4deg) scale(2.1); } }
+@keyframes da-point { from { left: 0; } }
+@media (prefers-reduced-motion: reduce) { .da, .da strong, .da-ruler i { animation: none; } }

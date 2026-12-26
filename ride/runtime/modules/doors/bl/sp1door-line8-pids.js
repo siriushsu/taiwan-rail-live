@@ -1348,7 +1348,7 @@ function A0(A, E, g = {}) {
   let p = a ? new A.BufferAttribute(new Float32Array(l * 2), 2).setUsage(A.DynamicDrawUsage) : null;
   p && w.setAttribute("uv", p);
   let d = new A.Mesh(w, C), x = J2(A, s.length, Q);
-  d.name = "BL12 月台旅客", d.renderOrder = -1, d.frustumCulled = false, E.add(d, x.mesh);
+  d.name = "BL12 月台旅客", d.userData.actors = s, d.renderOrder = -1, d.frustumCulled = false, E.add(d, x.mesh);
   for (let k of s) k.legs = [{}, null, {}], k.level = -1;
   let Y = { count: s.length, levels: [0, 0, 0], triangles: 0, draws: 0, walkers: s.filter((k) => k.travel).length, flows: s.filter((k) => k.flow).length }, m = s.slice(), b = NaN, H = NaN, v = NaN, L = false;
   function U(k = 0, S = 0, F = 0, y = 0, R = "arrival", G, N) {

@@ -292,6 +292,7 @@ const widths = [360, 375, 414, 768];
 // 12/24：到月台坐坐 rideplatform1224。
 // 12/24：列車視角換場景不再閃一格 rideflash1224。
 // 12/24：車外視角擴到全部車款 rideoutsideall1224。
+// 12/24：開列車 drive1224。
 // 12/24：沿線街景第一輪 ridestreet1224。
 // 12/24：高鐵當天加開補班 thsrextra1224。
 // 12/24：軌道淡化也畫轉乘環 ringfaded1224。
@@ -311,6 +312,7 @@ const widths = [360, 375, 414, 768];
 // 12/25：地景地圖臺中重蓋 landtaichung1224。
 // 12/25：列車視角沿線街景第四輪 ridestreet1225。
 // 12/25：App 行程不再被北捷 10/24 颱風舊公告標成可能受影響 railstatusstale1225。
+// 12/25：車聲換成真車錄音 trainsounds1225。
 // 12/25：機捷跨年 41 小時 tymcnewyear1225。
 // 12/25：環狀線中和—中原上下兩層 ylinelevels1225。
 // 12/25：機捷 12/31 起深夜改點 tymclate1231。
@@ -323,7 +325,9 @@ const widths = [360, 375, 414, 768];
 // 12/25：收藏車庫的光影與材質 garagelight1225。
 // 12/26：列車視角離站後乘客不再變黑影 ridedarkfolk1226。
 // 12/26：台鐵列車不再互穿 tranocross1225、軌道第三輪 tratracks1225、環島列車讓車 loopyield1225。
-const expectedHistoryCount = 851;
+// 12/26：開列車 drive1224、真車聲音 trainsounds1225。
+// 12/26：平鎮站的台鐵列車進得去列車視角 ridepingzhen1226。
+const expectedHistoryCount = 854;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

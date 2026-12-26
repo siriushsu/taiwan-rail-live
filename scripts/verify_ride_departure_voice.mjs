@@ -76,7 +76,8 @@ for (const dir of ['packs/', 'all/packs/', 'tra/packs/']) await Promise.all(read
   near((await leg(script, { depart: null })).said[0][1], 77.6, 78.6, why);
   // 中途上車、關掉語音、抓不到錄音
   near((await leg(script, { from: 40 })).said[0][1], 77.6, 78.6, why);
-  assert.equal((await leg(script, { voice: false })).said.length, 0, why);
+  const quiet = await leg(script, { voice: false });
+  assert.equal(quiet.said.length, 0, why); assert.equal(quiet.read.ringCount, 1, why + ' 關掉語音，到站鈴照響（開列車靠這個）');
   const lost = await leg(script, { depart: 'x/far.m4a', missing: ['far'] });
   near(lost.said[0][1], 77.6, 78.6, why); assert(lost.busy.at(-1) < 1, why + ' 抓不到錄音時不能一直擋著故事');
   // 往後跳會中斷；跳回發車前會重念
@@ -100,4 +101,17 @@ for (const dir of ['', 'all/', 'tra/']) {
   assert.equal(got[0], 'https://tiles.railisland.tw/rail-follow/announce/zh_pulcherrima/soon/tra_sched/taipei.m4a', dir);
   assert.match(got[1], /^https:\/\/tiles\.railisland\.tw\/street\/1\/.*\/voice\/tra_sched\/taipei\.m4a$/, dir);
 }
-console.log(packs, '個車包：離站與到站播報通過');
+// 沒有錄音的站（平鎮、枋野、新馬）不能交給車包：車包念到站時會拿原本那句頂替，沒有檔就整頁停在「進不了車窗」
+const trip = read('tra/runtime/trip/c15m-ride.mjs'), voice = trip.slice(trip.indexOf(' function voice('), closing(trip, trip.indexOf(' function voice(')));
+let silent = 0;
+for (const name of readdirSync(new URL('tra/runtime/book/', root))) {
+  const w = {}; w.window = w.globalThis = w; vm.runInNewContext(read('tra/runtime/book/' + name), w);
+  for (const [id, book] of Object.entries(w.rideVoice50.rides)) for (const { leg: at, file } of book.announce) {
+    const got = { rideVoice50: {} };
+    new Function('window', 'document', 'entry', 'skip', 'calling', voice + ';return voice')(got, { getElementById: () => null }, { line: id }, new Set(), () => null)({ route: { id }, book, step: { line: id, leg: at, a: {}, b: { stop: true } } });
+    assert.equal(got.rideVoice50.rides[id].announce.length, file ? 1 : 0, `${id} 第 ${at} 段`);
+    silent += !file;
+  }
+}
+assert.equal(silent, 6);
+console.log(packs, '個車包：離站與到站播報通過；沒有錄音的', silent, '段不念');

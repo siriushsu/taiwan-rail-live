@@ -212,7 +212,7 @@ function hull(g, c, low) {
       g.box(0, 2.11, z, 1.3, 2.16, depth, coal, 0, "x");
     }
     if (c.d || c.m || !exterior) {
-      g.box(0, 0.84, side * (c.lengthM / 2 - 0.19), 0.275, 0.2, 0.38, coal);
+      g.box(0, 0.84, side * (c.lengthM / 2 - 0.2), 0.275, 0.2, 0.38, coal);
       g.box(0, 0.84, side * (c.lengthM / 2 - 0.052), 0.45, 0.237, 0.105, gray);
     }
     if (exterior) {
@@ -258,7 +258,7 @@ function sidewall(g, c, fine, low) {
       }
       const height = c.m ? 1.86 : c.d ? 1.8 : c.x ? 1.87 : 1.84;
       for (const z of doors) patch(z, c.base + height * 0.5, c.doors + 0.087, height + 0.044, "door", 4, white, 0.011);
-      if (c.cab && !c.d && !c.m) patch(c.x ? 6.176 : 7.243, 2.09, c.x ? 0.477 : 0.8, 1.84, "crew", 5);
+      if (c.cab && !c.d && !c.m) patch(c.x ? 6.176 : 7.243, 2.09, c.x ? 0.477 : 0.8, 1.84, "crew", 5, white, 0.01);
       const boards = c.m ? [-5.55, 5.05] : c.x ? [-7.36] : c.d ? [3.04] : [-3.38];
       for (const z of boards) patch(z, c.m ? 3.022 : c.x ? 3.023 : 3.031, c.d ? 1.18 : 1.09, 0.194, "side", 6, white, 0.013);
       if (c.number) patch(c.m ? -6.62 : c.d ? -4.26 : c.x ? -5.55 : -5.7, c.m ? 1.321 : 1.285, c.x ? 0.75 : 0.82, 0.165, numberTile(c.i), 0, white, 0.015);
@@ -275,7 +275,7 @@ function sidewall(g, c, fine, low) {
       for (const z of stations) patch(z, 1.207, 7e-3, 0.297, null, 0, gray, 8e-3);
       for (const z of doors) {
         patch(z, c.base + (c.m ? 1.904 : c.d ? 1.855 : c.x ? 1.927 : 1.903), c.doors + 0.216, 0.031, null, 1, al, 0.012);
-        patch(z, c.base + (c.m ? 1.88 : c.d ? 1.831 : c.x ? 1.903 : 1.879), c.doors + 0.172, 0.013, null, 0, coal, 0.012);
+        patch(z, c.base + (c.m ? 1.88 : c.d ? 1.831 : c.x ? 1.903 : 1.879), c.doors + 0.172, 0.013, null, 0, coal, 0.0125);
       }
     }
     if (c.d) for (let j = 0; j < 5; j++) for (const [z, w] of [[0, 12], [-8.11, 2], [8.11, 2]]) patch(z, 1.059 + j * 0.048, w, 0.014, null, 1, al, 0.011);

@@ -326,7 +326,7 @@
       state.pending++;
       const engine = trip.id.startsWith("tra-") ? import("./runtime/three.js") : import("../all/runtime/three.js");
       Promise.all([request, engine]).then(([model, T]) => {
-        if (!model || owner.cur !== trip || owner.scene !== scene) return;
+        if (!model) return;
         const {position:p, color, index, ground} = model;
         const ox = model.east-east, oz = north-model.north;
         const center = frame(trip,s);
@@ -383,7 +383,7 @@
         mesh.receiveShadow = true;
         mesh.name = "stationHall";
         scene.add(mesh);
-        owner.meshes.push(mesh);
+        if (owner.cur === trip) owner.meshes.push(mesh);
         mesh.userData.stationCode = station.code;
         const result = {code:station.code,id:model.id,base:ground,scale,top,lo,hi,left,right,foot,triangles:index.length/3};
         state.models.push(result);

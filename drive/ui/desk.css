@@ -1,0 +1,116 @@
+/* 電腦版右欄的資訊卡，接在車速下面。只有 index.html 掛這支的條件成立才生效，手機與平板不會讀到 */
+.dk {
+  --top: calc(var(--st) + 130px); --floor: calc(var(--sb) + var(--lh) + 8px);
+  position: absolute; right: var(--sr); top: var(--top); width: var(--col); height: calc(min(max(64dvh, 420px), 100dvh - var(--floor)) - var(--top)); container: desk / size;
+  display: flex; flex-direction: column; gap: 6px; color: var(--ink-strong); line-height: 1.3;
+}
+/* 右下角沒有把手就能長一點；三顆踏板的停在鳴笛上面，第一列左邊讓給緊急鈕；實車看駕駛台的表，上面沒有車速卡 */
+.dc-root:is([data-size=mini], [data-free=r]) > .dk { --floor: 0px; }
+.dc-root[data-pedals] > .dk { --top: calc(var(--st) + 112px); --floor: calc(var(--sb) + var(--ph) + var(--gap) + var(--hh) + 10px); }
+:root[data-sight] .dk[data-real] { --top: calc(var(--st) + 50px); }
+:root[data-sight] .dk[data-lean] :is(.dk-car, .dk-map, .dk-list) { display: none; }
+.dk > * { flex: none; overflow: hidden; }
+.dk :is(b, small, i) { font-style: normal; }
+.dk .dm-bit { display: inline-block; }
+
+.dk-now { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 34px; padding: 0 12px; font-size: calc(14px * var(--ui)); font-weight: 700; white-space: nowrap; }
+.dk-now b { font-size: calc(18px * var(--ui)); font-weight: 800; }
+.dk-now small { color: var(--muted); font-size: calc(13px * var(--ui)); font-weight: 600; }
+.dc-root[data-pedals] .dk-now { min-height: 44px; margin-right: 52px; }
+.dc-root[data-pedals]:has(> .dk) .dc-btn[data-act=eb] { width: 46px; padding: 2px 1px; white-space: normal; }   /* 按下後字變長，折兩行 */
+.dc-root[data-pedals]:has(> .dk) .dc-btn[data-act=eb]:lang(en) { font-size: 11px; }
+
+.dk-train { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; width: 100%; padding: 6px 12px 8px; color: inherit; font: inherit; text-align: left; pointer-events: auto; cursor: pointer; }
+.dk-train::after { content: ""; position: absolute; right: 14px; top: 13px; width: 7px; height: 7px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(-135deg); }
+.dk-train[aria-expanded=false]::after { top: 9px; transform: rotate(45deg); }
+.dc-root[data-pedals] .dk-train[aria-expanded=false] { width: auto; margin-right: 52px; }
+.dk-kick { padding-right: 20px; color: var(--navy); font-size: calc(12px * var(--ui)); font-weight: 700; }
+.dk-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; font-size: calc(20px * var(--ui)); font-weight: 800; line-height: 1.25; text-wrap: balance; }
+.dk-name em { padding: 1px 8px; border-radius: 6px; background: var(--navy); color: var(--on-navy); font-size: .75em; font-style: normal; white-space: nowrap; }
+.dk-train .dm-ends { gap: 10px; margin: 0; font-size: calc(14px * var(--ui)); }
+.dk-train .dm-ends b, .dk-pair b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; min-width: 0; overflow: hidden; word-break: keep-all; overflow-wrap: break-word; }
+.dk-train .dm-ends i { flex: 0 1 40px; height: 5px; }
+.dk-train .dm-ends i::before, .dk-train .dm-ends i::after { width: 11px; height: 11px; }
+.dk-car { display: flex; align-items: center; gap: 10px; margin-top: 5px; padding-top: 6px; border-top: 1px solid var(--line-faint); color: var(--ink); font-size: calc(13px * var(--ui)); font-weight: 700; }
+.dk-car .dm-pic { flex: none; width: 100px; margin: -5px 0 -6px -4px; aspect-ratio: 1.6; object-fit: cover; }
+.dk-car > span { word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; }
+.dk-train[aria-expanded=false] .dk-car, .dk:has(.dk-train[aria-expanded=false]) > :not(.dk-train) { display: none; }
+
+.dk-where { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 7px 12px 9px; }
+.dk-where > * { flex: none; }
+.dk-where header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; font-size: calc(14px * var(--ui)); }
+.dk-where header b { font-weight: 800; }
+.dk-where .dm-tag { width: 18px; margin-right: 7px; }
+.dk-town { font-size: calc(13px * var(--ui)); font-weight: 700; }
+/* 夾著現在位置的兩站：名字在上、多遠在下，中間那條是自己走到哪 */
+.dk-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; margin-top: 5px; font-size: calc(16px * var(--ui)); }
+.dk-pair > div { min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; }
+.dk-pair > div + div { text-align: right; }
+.dk-pair b { font-weight: 800; line-height: 1.2; }
+.dk:not(:lang(zh)) :is(.dk-pair, .dm-ends) b { font-size: .84em; -webkit-line-clamp: 3; }
+.dk:not(:lang(zh)) .dm-ends { gap: 5px; font-size: calc(13px * var(--ui)); }
+.dk:not(:lang(zh)) .dm-ends i { flex-basis: 26px; }
+.dk-pair span { color: var(--muted); font-size: calc(13px * var(--ui)); font-weight: 700; }
+.dk-pair [data-on=true] span { color: var(--ok); }
+.dk-strip { position: relative; height: 16px; margin: 3px 8px 0; }
+.dk-strip::before, .dk-strip::after { content: ""; position: absolute; z-index: 1; top: 1px; box-sizing: border-box; width: 14px; height: 14px; border: 3px solid var(--line-color); border-radius: 50%; background: var(--paper); }
+.dk-strip::before { left: -8px; border-color: var(--dk-past); }
+.dk-strip::after { right: -8px; }
+.dk-strip[data-at=from]::before, .dk-strip[data-at=to]::after { visibility: hidden; }   /* 停在這一站：箭頭就是它 */
+.dk-rail { position: absolute; inset: 0 3px; overflow: hidden; background: linear-gradient(var(--dk-past) 0 0) center / 100% 2.4px no-repeat; }
+.dk-rail::before { content: ""; position: absolute; inset: 5px 0 auto; height: 6px; background: linear-gradient(var(--line-color) 0 0) center / 100% 5px no-repeat var(--paper); transform: translateX(var(--at)); }
+.dk-run { position: absolute; z-index: 2; inset: 0; transform: translateX(var(--at)); }
+.dk-run svg { position: absolute; left: -10px; top: -2px; transform: rotate(90deg); }
+.dk { --dk-past: color-mix(in srgb, var(--muted) 45%, var(--paper)); --sea: #cfdde4; --land: #f3f1eb; --shore: #b9c9cf; }
+:root[data-theme=dark] .dk { --sea: #0a0f1a; --land: #182033; --shore: #2b3752; }
+
+.dk-map { position: relative; flex: 1 1 170px; min-height: 0; margin: 8px -12px 0; overflow: hidden; border-block: 1px solid var(--line-faint); background: var(--sea); }
+.dk-map.none { display: none; }
+.dk-where:has(.dk-map.none) { padding-bottom: 9px; }
+.dk-map svg { position: absolute; left: 0; top: 0; }
+.dk-land path { fill: none; stroke-width: 1.8; stroke-linejoin: round; }
+.dk-land .shore, .dk-isle path { fill: var(--land); stroke: var(--shore); stroke-width: 1; }
+.dk-land .rim { stroke: var(--paper); stroke-width: 3.6; }
+.dk-land .near { opacity: .5; }
+.dk-isle rect { fill: var(--sea); stroke: var(--line); }
+.dk-isle circle { fill: var(--red); stroke: var(--paper); stroke-width: 1; }
+.dk-way path { fill: none; stroke-width: 4.5; stroke-linejoin: round; stroke-linecap: butt; }
+.dk-way .rim { stroke: var(--paper); stroke-width: 7.5; }
+.dk-way .past path { stroke: var(--paper); stroke-width: 6; }
+.dk-way .past path + path { stroke: var(--dk-past); stroke-width: 2.4; }
+.dk-way .notch { stroke: var(--paper); stroke-width: 1.5; }
+.dk-way circle { fill: var(--paper); stroke: var(--ink-strong); stroke-width: 2.4; }
+.dk-way text { fill: var(--ink-strong); stroke: var(--paper); stroke-width: 3; paint-order: stroke; stroke-linejoin: round; font-size: calc(12px * var(--ui)); font-weight: 700; }
+.dk-way .mid { fill: var(--ink); }
+.dk-mates path { stroke: var(--paper); stroke-width: 2.6; paint-order: stroke; stroke-linejoin: round; }
+.dk-me { will-change: transform; }
+.dk-me path { fill: var(--ink-strong); stroke: var(--paper); stroke-width: 2; paint-order: stroke; stroke-linejoin: round; }
+
+.dk-list { margin-top: 7px; font-size: calc(14px * var(--ui)); }
+.dk-list > span { color: var(--navy); font-size: calc(12px * var(--ui)); font-weight: 700; }
+.dk-list ol { margin: 0; padding: 0; list-style: none; }
+.dk-list li { display: flex; justify-content: space-between; gap: 10px; line-height: 1.5; }
+.dk-list li b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+
+/* 高度不夠時依序收掉：接下來幾站、時刻、車的圖 */
+@container desk (max-height: 519px) { .dk-list { display: none; } .dk-where { padding-bottom: 0; } .dk-map { border-bottom: 0; } }
+@container desk (max-height: 379px) { .dk-train .dk-car { display: none; } }
+@container desk (max-height: 299px) { .dc-root:not([data-pedals]) .dk-now, .dc-root[data-pedals] .dk-kick { display: none; } .dc-root[data-pedals] .dk-name { padding-right: 16px; font-size: calc(18px * var(--ui)); } }
+/* 外文站名長，最小的視窗改成上下兩行，線畫在左邊 */
+@container desk (max-height: 299px) {
+  .dk:not(:lang(zh)) .dm-ends { display: grid; grid-template-columns: 5px 1fr; gap: 1px 11px; padding-left: 3px; }
+  .dk:not(:lang(zh)) .dm-ends b { grid-column: 2; -webkit-line-clamp: 1; word-break: break-all; }
+  .dk:not(:lang(zh)) .dm-ends i { grid-area: 1 / 1 / 3 / 2; width: 5px; align-self: stretch; min-width: 0; height: auto; margin: 7px 0; }
+  .dk:not(:lang(zh)) .dm-ends i::before { top: 0; left: 50%; }
+  .dk:not(:lang(zh)) .dm-ends i::after { top: 100%; left: 50%; }
+  .dk:not(:lang(zh)) .dk-pair b { -webkit-line-clamp: 4; }
+  .dk:not(:lang(zh)) .dk-now small { display: none; }
+}
+@container desk (max-height: 299px) {
+  .dk-town { display: none; }
+  .dk-where { padding-block: 4px 5px; }
+  .dk-pair { margin-top: 2px; }
+  .dk:not(:lang(zh)) .dk-pair b { font-size: .76em; }
+}
+@container desk (max-height: 229px) { .dk:not(:lang(zh)) .dk-pair span { display: none; } }   /* 左上已經寫了還有多遠 */
+@container desk (max-height: 259px) { .dk:not(:lang(zh)) .dk-kick { display: none; } .dk:not(:lang(zh)) .dk-name { padding-right: 16px; } }

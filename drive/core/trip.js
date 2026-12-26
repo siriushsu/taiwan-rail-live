@@ -1,0 +1,508 @@
+// 一趟車的規則：時刻、停站、車門、換段、倍速。把物理、保安、號誌串起來，每格給一份 snap。不碰畫面。
+// 秒數與距離沒有註明的都是遊戲設定。
+import { brakeRate, createTrain } from './physics.js';
+import { createSafety, override } from './safety.js';
+import { createPace, pacing } from './pace.js';
+
+export const LEAD = 10;      // 第一站：開車前幾秒坐上車。關門與等號訊本來就比較久的，再多幾秒
+const DOOR = 3;              // 開門、關門各幾秒
+const BOARD = 12;            // 門至少開幾秒
+const SETTLE = 0.6;          // 停穩多久才算停好
+const LOOK = 1.2;            // 車長或乘客看到停妥，多久後開門
+const NUDGE = 5;             // 沒停進容許範圍，車長多等幾秒讓司機挪
+const CHECK = 2;             // 車長看過車門關妥，多久後給號訊
+const POINTS = 6;            // 分道上車長扳轉轍器幾秒
+const WHISTLE = 1.5;         // 適度汽笛一聲（舊行車細則）
+const MISS = 100;            // 停過頭超過這麼多就算過站
+const EARLY = 5;             // 早開幾秒以上算早開
+const JAM = 4;               // 車門夾到東西，重新打開幾秒
+const SHOW = 2.2;            // 三顆鈕：門開好以後，等開車的時間不管多長都濃縮成幾秒，看完上下車就關門
+const PARK = 0.6;            // 停著時幫忙踩住的軔
+const FAST = 4;              // 站間快轉幾倍
+const QUIET = 12;            // 幾秒後就有事要做的，不快轉
+const HOLD = 16;             // 按著煞車時，離停下來還有幾秒以上才能快轉
+const CREEP = 150;           // 上手停短了，差這麼多以內按住前進是慢慢挪過去
+const TAKE = 15, SOON = 7;   // 半路接手，手還沒放上踏板前車子自己照原速跑幾秒；離該煞車剩 SOON 秒就不等了
+
+// 各系統怎麼站停。open、close：車長（guard）做，或司機要按的那一件；lead：開車前幾秒關門
+// sign：要等出發號訊；reply：司機怎麼回應，call 呼喚、horn 鳴笛、time 核對時刻
+const WORK = {
+  tra: { open: 'guard', close: 'guard', lead: 8, sign: true, reply: 'call' },
+  steam: { open: 'guard', close: 'guard', lead: 8, sign: true, reply: 'horn' },
+  hsr: { open: 'release', close: 'guard', lead: 12, reply: 'time' },
+  metro: { open: 'open', close: 'close', lead: 5 },
+  tram: { open: 'release', close: 'close', lead: 5 },
+};
+const workOf = ({ kind, system }) => WORK[kind === 'agt' ? 'metro' : /^(afr|tsc)$/.test(system) ? 'steam' : kind] ?? WORK.tra;
+
+// 停準的範圍（公尺）：輕鬆、上手、標準、實車
+const STOP = { metro: [2.5, 1.8, 1, 0.5], tram: [4, 3.5, 3, 2], rail: [3, 2.5, 2, 1] };
+const LEVEL = { easy: 0, own: 1, standard: 2, real: 3 };
+const doorsOnPlatform = (vehicle) => /^(metro|agt|hsr)$/.test(vehicle.kind);   // 有月台門，停不準就開不了
+export function toleranceOf(vehicle, assist) {
+  const group = /^(metro|agt)$/.test(vehicle.kind) ? 'metro' : vehicle.kind === 'tram' || /^(afr|tsc)$/.test(vehicle.system) ? 'tram' : 'rail';
+  return STOP[group][LEVEL[assist] ?? LEVEL.standard];
+}
+
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+
+const REACT = 0.5;           // 看到提示到手動作，算幾秒
+const STEADY = 0.6;          // 「會停在哪」的說法換了，至少留幾秒
+const SPOT = 0.5;            // 差幾公尺以內算剛好
+const FAR = 300;             // 會停過頭這麼多公尺以上，就當作停不下來
+const CRAWL = 8;             // 上手：時速幾公里以下，會停在範圍裡就不再叫人微調
+const LOOSE = 1, AGAIN = 0.55;   // 上手：會停短，差到車速走幾秒的距離才叫他鬆；鬆到剩幾秒的距離就叫他按回去
+const AGAIN_IN = 5;          // 幾秒內又要煞車，就不叫他放開
+const SOFT = 0.48;           // 停住那一刻減速度這麼多以內，站著的人不會晃
+
+// 真把手（標準）：照現在這一段煞下去會停在哪、該換到第幾段。煞車有多大力、車有多重，看車子的反應學，坐滿或下雨都對得上
+function createHint(vehicle, nb, tolerance, tilt) {
+  const { brake: B, lengthM } = vehicle, rate = brakeRate(vehicle), piped = /auto|steam/.test(B.type), wait = B.buildS + (piped ? lengthM / 250 : 0) + 1;
+  const up = piped ? B.buildS / 2.3 + 0.4 + lengthM / 220 : B.buildS, down = piped ? B.releaseS / 2.3 + 0.4 + lengthM / 100 : B.releaseS;
+  let mass = vehicle.massT * 1.15, gain = 1, grip = 0, held = 0, was = 0, v = 0, m = 0, drag = 0, stopping = false, age = 1, hint = null;
+
+  function feel(dt, st, brake) {
+    const F = st.forces, force = F.electric + F.air;
+    v = st.v;
+    if (v > 1 && Math.abs(st.a) > 0.25) mass += (clamp((F.traction + F.grade - F.resist - force) / st.a, 0.9 * vehicle.massT, 1.6 * vehicle.massT) - mass) * Math.min(1, dt / 4);
+    held = brake === was ? held + dt : 0;
+    was = brake;
+    grip = force / mass;
+    drag = F.resist / mass / (1 + (v / 12) ** 2);
+    const full = brake * (rate(v) - F.resist / mass);
+    if (held > 2.5 * up && v > 2 && full > 0.08) gain += (clamp(grip / full, 0.5, 1.2) - gain) * Math.min(1, dt / 1.5);
+  }
+  // 換到第 n 段（late 秒後才換），還要幾公尺才會慢到 to
+  function reach(n, late = 0, to = 0) {
+    let x = 0, u = v, b = grip;
+    for (let i = 0; i < 400 && u > to; i++) {
+      const h = Math.max(0.12, u / 30), air = drag * (1 + (u / 12) ** 2), want = (late > 0 ? was : n / nb) * gain * Math.max(0, rate(u) - air);
+      b += (want - b) * Math.min(1, h / (want > b ? up : down));
+      const a = b * (1 + 0.1 / (1 + u * u)) + air + tilt(m + x), w = u - a * h;
+      if (w <= to) return x + (u * u - to * to) / 2 / a;
+      if (w > v + 8 || (a <= 0 && late <= 0 && Math.abs(want - b) < 0.02)) return Infinity;
+      x += (u + w) / 2 * h;
+      u = w;
+      late -= h;
+    }
+    return u > to ? Infinity : x;
+  }
+  const least = (fits) => { let n = 0; while (n < nb && !fits(n)) n++; return n; };
+
+  /** 回傳 { word, to, landing }：to 是該換到的段數。word：good fine later press ease soft（在停這一站）、keep harder enough（在減到某個速度）、null（還沒煞） */
+  function judge(snap, brake) {
+    const { toStop: d, leg, safety, limit, phase } = snap, n = Math.round(brake * nb), kmh = v * 3.6, firm = Math.round(0.65 * nb);
+    const { targetKind: kind, targetKmh, targetDist } = safety, legal = Math.min(safety.legalKmh, limit.now), over = kmh > Math.min(legal, safety.allowKmh ?? Infinity) + 0.5;
+    // 前面有要先慢下來的地方：哪一段剛好來得及，還要全程不碰到保安的線。比停車點還遠的（終點站後面的路線盡頭）不算
+    const goal = kind && kind !== 'stop' && !(leg.stops && d > -tolerance && targetDist > d) && kmh > targetKmh + (safety.system === 'code' ? 0 : 1) ? targetKmh / 3.6 : null;
+    const room = (k) => (k > 0.88 * nb ? targetDist : targetDist - (safety.system === 'code' ? goal * 0.5 + 1 : Math.max(goal * wait, rate(0) * wait * wait / (2 * nb / Math.max(1, k) - 2 / 0.9))));
+    let slow = goal === null ? 0 : Math.max(1, least((k) => reach(k, REACT, goal) <= room(k)));
+    if (goal === 0 && !over && kmh < 0.75 * safety.guideKmh) slow = 0;                               // 前車還遠、已經慢很多了，不用一路煞到停
+    if (over) slow = Math.max(slow, safety.system === 'code' ? Math.ceil(nb / 2) : 2, least((k) => reach(k, 0, (legal - 1) / 3.6) < (wait + 3) * v));
+    const parks = leg.stops && d > -tolerance && phase === 'running' && v > 0.05, near = parks && d < (stopping ? 3 : 1.6) * reach(firm) + 30;
+    stopping = near && (n ? stopping || goal === null : stopping && !(snap.input.power > 0));
+    if (stopping && n && slow <= n) {
+      const past = Math.min(FAR, reach(n) - d), at = (k) => (k === n ? past : reach(k, REACT) - d), off = Math.abs(past), was = hint?.word, mark = 0.2 * tolerance - 0.01 * d;
+      // 停得到、快停了：鬆到停住時不會頓的那一段
+      const soft = v < 3.5 && least((k) => (k + 1) / nb * gain * rate(0) > SOFT);
+      if (soft && soft < n && at(soft) < -0.1 * tolerance && at(soft) > -tolerance) return { word: 'soft', to: soft, landing: past };
+      if (off <= SPOT * (was === 'good' ? 1.6 : 1)) return { word: 'good', to: n, landing: past };
+      if (off <= (was === 'good' || was === 'fine' ? 1 : 0.8) * tolerance) return { word: 'fine', to: n, landing: past };
+      // 寧可先煞重一點，等鬆一段剛好停得到的時候再鬆，不用來回換
+      const fit = Math.max(1, least((k) => k > 0 && at(k) <= mark));
+      if (past > 0) return { word: past > Math.max(0.04 * d, (v < 1.2 ? 1.3 : 0) * tolerance) ? 'press' : 'later', to: fit > n ? fit : 0, landing: past };
+      return at(1) < -Math.max(tolerance * 0.8, 1.5 * v) ? { word: 'ease', to: 0, landing: past } : { word: fit < n ? 'ease' : 'later', to: fit, landing: past };
+    }
+    // 還沒煞：該拉到第幾段。0 是還不用煞：前面那個速限已經符合了，或拉一段都還會停短
+    if (!n) return { word: null, to: goal !== null || over ? slow : (near || kind === 'stop') && reach(1, REACT) > d - Math.max(tolerance, 1.5 * v) ? Math.max(1, least((k) => reach(k, REACT) <= d + 0.2 * tolerance)) : 0, landing: null };
+    const level = tilt(m) + drag * (1 + (v / 12) ** 2) < 0 && kmh > legal - 4;                   // 下坡：放開就會超過
+    return { word: slow > n ? (over || goal !== null && reach(n, 0, goal) > targetDist - goal ? 'harder' : 'keep') : !level && !(safety.brakeIn !== null && safety.brakeIn < AGAIN_IN) && (!slow || slow < n - 1) ? 'enough' : 'keep', to: slow, landing: null };
+  }
+  return (dt, st, snap, brake) => {
+    feel(dt, st, brake);
+    m = snap.m;
+    if ((age += dt) >= 0.1) { age = 0; hint = judge(snap, brake); }
+    return hint;
+  };
+}
+
+// 照這款車該有的加速、速限與煞車，走到 f 成時該用掉幾成時間（services.js 排時刻時算好的）
+function spent({ plan }, f) {
+  const x = clamp(f, 0, 1) * (plan.length - 1), k = Math.min(plan.length - 2, Math.floor(x));
+  return plan[k] + (plan[k + 1] - plan[k]) * (x - k);
+}
+
+/**
+ * run：buildRun() 的結果。lines：openLines() 的結果，依序排好的 { first, last, track, blocks }。
+ * controls：操作模組，每格讀它的 input 與 notch。weather()：{ rain, night }。
+ */
+export function createTrip({ vehicle: car, run, lines, config = {}, controls, emit = () => {}, weather = () => ({}), incidents = { slow: [], jam: new Set() } }) {
+  const { legs } = run, { input } = controls, assist = config.assist in LEVEL ? config.assist : 'standard';
+  const easy = assist === 'easy', own = assist === 'own', auto = easy || own;   // 輕鬆與上手：三顆鈕，車門、號訊、換向自動。上手的停車與速限自己顧
+  // 只有兩顆踏板，機車拉的列車改成每一節同時煞、同時放，不必估氣走完整列車的時間，也煞得比較有力，不然進站要按住一兩分鐘；軔管的錶照樣會動
+  const vehicle = auto && /auto|steam/.test(car.brake.type) ? { ...car, brake: { ...car.brake, type: 'ep', buildS: easy ? 2 : 1.4, releaseS: easy ? 2 : 1.2, gauge: true, serviceKmhs: Math.max(2.8, car.brake.serviceKmhs), emergencyKmhs: Math.max(3.6, car.brake.emergencyKmhs) } } : car, work = workOf(vehicle);
+  const tolerance = toleranceOf(vehicle, assist);
+  const reach = own || doorsOnPlatform(vehicle) ? tolerance : tolerance + 5;
+  for (const line of lines) line.safety = createSafety({ vehicle, track: line.track, assist, emit });
+  const lineOf = (k) => lines.find((x) => k >= x.first && k <= x.last);
+  const geo = legs.map((l, k) => ({ ...lineOf(k).track.legs[l.legIndex] }));
+  const hint = assist === 'standard' && createHint(vehicle, config.simple ? 20 : vehicle.notches?.brake || 7, tolerance, (m) => 0.93 * 9.81 * line.track.grade(m - vehicle.lengthM, m) / 1000);   // 單一滑桿一格是 5%
+  const tempo = createPace({ legs, trackOf: (k) => lineOf(k).track, vehicle });
+  const flips = (k) => !!legs[k].reverse !== !!legs[k - 1].reverse;
+
+  // 相鄰兩段的里程換算。同一條線接在前段終點；換線對齊停車點（竹南、八堵那幾站兩條線差一兩百公尺）；換向就反過來
+  const seam = (k) => (lineOf(k) === lineOf(k - 1) ? [geo[k - 1].length, 0] : [geo[k - 1].stopB, geo[k].stopA]);
+  const ahead = (x, k) => { const [a, b] = seam(k); return (x - a) * (flips(k) ? -1 : 1) + b; };
+  const behind = (x, k) => { const [a, b] = seam(k); return (x - b) * (flips(k) ? -1 : 1) + a; };
+
+  let line = lines[0], cur = 0, page = 0, s = geo[0].stopA, odo = 0;
+  const most = Math.max(LEAD, work.lead + 2), lead = clamp(config.lead ?? most, work.lead + 2, most);   // 接手停在月台的車：它剩幾秒開車就等幾秒
+  let taking = 0, cruise = 0;                            // 還沒換手：剩幾秒、照多快跑
+  let t = legs[0].dep - lead, phase = 'loading', doors = 'open', timer = 0, open = BOARD, rest = 0, asked = false, excused = 0, was = 0;
+  let started = false, arrived = false, late = null, owed = 0, ending = 0;
+  let guard = null, leaving = false, replied = false, whistle = 0;   // guard：close 等車長號訊、ready 可以開了。leaving：關了門還沒動
+  let hasty = false, frozen = false, shown = 0, scale = 1, rush = false, hand = 0, posted = 0, safe = null, snap = null, slipping = false, sliding = false, held = false, backing = false, creeping = false, contact = false;
+  let told = null, toldFor = 0;                          // 「會停在哪」現在的說法、說了幾秒
+  const hour = t / 3600 % 24, busy = (hour > 7 && hour < 9) || (hour > 17 && hour < 19);
+  let train = make(0);
+
+  function make(k) { return createTrain(vehicle, { load: busy && vehicle.system !== 'afr' ? 0.8 : 0.35, pushing: !!legs[k].reverse }); }
+
+  const last = () => cur === legs.length - 1;
+  const departure = () => (arrived ? legs[cur + 1] ?? legs[cur] : legs[cur]).dep;
+  const toStop = () => geo[cur].stopB - s;
+  const closing = () => departure() - work.lead;                         // 該關門的時刻
+  const blocked = () => !!snap?.red && snap.red.why !== 'junction';      // 前面不通就先不關門；路口號誌關好門再等
+  const due = () => open >= BOARD && t >= closing() && !blocked();
+  const show = /^(easy|own)$/.test(assist) && config.mode !== 'lesson', brief = () => show && arrived && phase === 'dwell' && !blocked();   // 起點站等開車、前面不通都照舊
+  const parked = () => phase === 'stopped' && legs[cur].stops && !legs[cur].turn && rest >= SETTLE && Math.abs(toStop()) <= reach;
+  // 現在輪到司機做的那一件
+  function todo() {
+    if (auto) return null;
+    if (phase === 'stopped') return work.open !== 'guard' && !asked && parked() ? work.open : null;
+    if (phase === 'dwell') return work.close === 'close' && due() ? 'close' : null;
+    return guard === 'ready' && !replied ? 'answer' : null;
+  }
+  // 現在（或下一次）開門的是哪一側
+  // 月台在哪一邊是照行進方向記的；林鐵倒退開的那一段駕駛室朝後，左右要對調
+  const side = () => { const v = line.track.stations[legs[cur].legIndex + (started || arrived ? 1 : 0)]?.side ?? null; return legs[cur].reverse ? { left: 'right', right: 'left' }[v] ?? v : v; };
+  // 車窗頁還沒換段時，換算成它那一段的里程
+  function onPage() {
+    let x = s;
+    for (let k = cur; k > page; k--) x = behind(x, k);
+    return x;
+  }
+
+  function enter(k) {
+    s = ahead(s, k);
+    if (flips(k)) { train = make(k); odo = 0; }
+    cur = k;
+    started = arrived = hasty = false;
+    late = null;
+    if (k > line.last) { line = lineOf(k); emit('line', { track: line.track }); }
+    emit('leg', { index: k, from: legs[k].from, to: legs[k].to, stops: legs[k].stops });
+  }
+
+  function openDoors() {
+    phase = 'opening'; doors = 'opening'; timer = 0; arrived = true;
+    owed = Math.max(0, late);
+    excused = Math.min(excused, owed);                     // 已經追回來的就不必再原諒
+    emit('doors', { state: 'opening', side: side() });
+    emit('arrive', { station: legs[cur].to, error: -toStop(), late, last: last() });
+  }
+  function closeDoors() {
+    phase = 'closing'; doors = 'closing'; timer = 0;
+    leaving = true; replied = false;
+    emit('doors', { state: 'closing', side: side() });
+    if (work.close === 'guard') { guard = 'close'; emit('guard', { kind: 'close' }); }
+    if (arrived) enter(cur + 1);
+  }
+  // 車真的動了：沒等到號訊、時刻還沒到都算違規
+  function depart() {
+    const early = departure() - t;
+    started = true; owed = 0;
+    if (guard === 'close' && work.sign && !auto) emit('violation', { kind: 'guard' });
+    if (leaving) emit('depart', { station: legs[cur].from, early: early > EARLY && !auto ? early : 0 });
+    guard = null; leaving = false;
+  }
+  function reply() {
+    replied = true;
+    if (work.reply === 'horn' && !input.horn) whistle = WHISTLE;
+    emit('answer');
+  }
+  function swing(state) { doors = state; emit('doors', { state, side: side() }); }
+  function fail(reason) {
+    if (phase === 'failed' || phase === 'finished') return;
+    phase = 'failed'; ending = 0;
+    emit('fail', { reason });
+  }
+
+  // 車門與停站。用真實秒，畫面上的門才跟得上
+  function stations(dt) {
+    const leg = legs[cur], still = train.state.v === 0, off = toStop();
+    timer += dt;
+    rest = still ? rest + dt : 0;
+    if (!still) asked = false;
+    if (Math.abs(train.state.v) > 0.3 && !started) depart();
+    if (phase === 'dwell') {
+      open += dt * scale;
+      if ((auto || work.close === 'guard') && due()) closeDoors();
+    } else if (phase === 'closing') {
+      if (timer > DOOR * 0.7 && incidents.jam.delete(cur)) { timer = -2 * DOOR - JAM; emit('jam'); swing('opening'); }
+      else if (timer < 0) { if (doors === 'opening' && timer >= -DOOR - JAM) swing('open'); else if (doors === 'open' && timer > -DOOR) swing('closing'); }
+      if (timer >= DOOR && page === cur) { doors = 'closed'; phase = 'running'; timer = 0; emit('doors', { state: 'closed' }); }
+    } else if (phase === 'opening') {
+      if (timer < DOOR) return;
+      doors = 'open'; open = show && work.open !== 'guard' ? LOOK : 0;   // 開門前多等的，算在停站時間裡
+      emit('doors', { state: 'open' });
+      phase = last() ? 'finished' : 'dwell';
+    } else if (phase === 'finished' || phase === 'failed') {
+      if ((ending += dt) > (hasty ? 0.3 : 2.5) && ending < Infinity) { ending = Infinity; emit('finish', { failed: phase === 'failed' }); }
+    } else {
+      if (!leg.stops && off <= 0) return enter(cur + 1);
+      if (off < -MISS) {
+        if (last() || leg.turn) return fail('overrun');
+        emit('violation', { kind: 'missed' });
+        return enter(cur + 1);
+      }
+      if (s < geo[cur].stopA - 130) return fail('back');
+      if (phase === 'running' && still && started) {
+        phase = 'stopped';
+        if (leg.stops && Math.abs(off) <= MISS) late = lateness();
+        emit('stop', { toStop: off, accel: train.state.stopAccel });
+      } else if (phase === 'stopped' && !still) phase = 'running';
+      if (guard === 'close' && still && !blocked() && (work.sign ? timer >= CHECK : t >= departure() - 1)) {
+        guard = 'ready';
+        if (work.sign) emit('guard', { kind: 'ready' });
+      }
+      // 分道是在尾軌折返，開過頭一點也能換向
+      if (leg.turn && phase === 'stopped' && rest > 2 && off <= reach) {
+        enter(cur + 1); phase = 'running'; replied = false; timer = CHECK - POINTS;
+        if (work.sign) guard = 'close';
+      } else if (parked()) {
+        if (show && !hasty && rest < SETTLE + LOOK) return;   // 留一點時間看停得準不準
+        if (work.open === 'guard' ? rest >= SETTLE + (Math.abs(off) > tolerance ? NUDGE : show && hasty ? 0 : LOOK) : auto || asked && (work.open === 'open' || timer >= LOOK)) openDoors();
+      }
+    }
+  }
+
+  function lateness() {
+    const leg = legs[cur], { stopA, stopB } = geo[cur], T = leg.arr - leg.dep;
+    if (arrived) return last() ? late : Math.max(late, t - departure());
+    if (!started) return Math.max(0, t - leg.dep);
+    return t - leg.dep - T * spent(leg, (s - stopA) / (stopB - stopA));
+  }
+
+  // 現在最多能快轉幾倍；有事要做，或快到速限變化、號誌、車站，就是 1
+  function spare() {
+    if (phase === 'dwell') return Math.max(blocked() ? 10 : 1, Math.min((closing() - t - 1) / 2, open < BOARD ? FAST : 40));
+    if (phase === 'stopped') return snap?.red && rest > 1 ? 10 : 1;
+    if (phase !== 'running' || !snap) return 1;
+    const v = Math.abs(snap.v), kmh = v * 3.6, soon = (x) => x.state === 'now' || (x.state === 'ahead' && x.dist < 40 + v * QUIET);
+    if (safe.warn || safe.penalty || kmh < Math.min(20, 0.6 * snap.limit.now) || (safe.duty && !(auto && safe.duty.kind === 'horn') && soon(safe.duty)) || snap.friends?.some(soon)) return 1;
+    if (easy && input.park) return 2 * snap.toStop / v > HOLD ? FAST : 1;                                    // 按著煞車等它停的時候也能快轉
+    if (auto && !input.power && kmh < 0.75 * pacing(snap).top) return 1;                                   // 滑到太慢，該加速了
+    const next = legs[cur].stops && safe.park ? safe.park.brakeIn : Infinity;
+    if (easy) return next > QUIET + 2 ? FAST : 1;                                                             // 速限變低車子會自己慢下來
+    if (own) return !input.brake && Math.min(next, safe.brakeIn ?? Infinity) > QUIET + 2 && kmh + Math.max(0, snap.a) * 36 < safe.legalKmh + 1 ? FAST : 1;
+    return safe.brakeIn === null && kmh + Math.max(0, snap.a) * 36 < Math.min(snap.limit.now, safe.allowKmh ?? Infinity) + 1 ? FAST : 1;
+  }
+  // 玩家按了才快轉，動了把手或有事要做就自己關掉。輕鬆只有煞車才關：打招呼的時候先慢下來，過了再接著快
+  function pace(dt) {
+    const now = input.power + 3 * input.brake + 7 * (input.reverser ?? 1) + 17 * (input.holdKmh || 0), room = spare();
+    if (auto && phase === 'dwell' && open > 3) rush = true;   // 三顆鈕：等開車的時間自己快轉
+    if (auto && phase === 'running' ? input.brake > 0 && !input.park : room <= 1 || (phase === 'running' && (now !== hand || snap.limit.now !== posted))) rush = false;
+    hand = now; posted = snap?.limit.now;
+    shown = phase === 'dwell' ? shown + dt : 0;
+    if (brief()) { rush = false; return scale = clamp(Math.max(closing() - t, BOARD - open) / Math.max(dt, (hasty ? 0 : SHOW) - shown), 1, 60); }
+    const want = rush ? room : 1;
+    scale = want < scale ? Math.max(want, scale - 12 * dt) : Math.min(want, scale + (want > FAST ? 20 : 1.5) * dt);
+    if (doors === 'opening' || doors === 'closing') scale = 1;
+    return scale;
+  }
+
+  const env = {
+    grade: (a, b) => line.track.grade(a, b), curvature: (a, b) => line.track.curvature(a, b), tunnel: (m) => line.track.tunnel(m),
+  };
+
+  // 從半路接手：config.at 是那班車真的在哪、多快（f 是整列車的中間走了幾成，頭尾兩端各對到停車點）；沒有就看車窗頁停在哪，車速照表定行程算。時刻都照表定行程；前面有慢行、號誌或別的車，就先慢下來
+  function join() {
+    const leg = legs[0], { stopA, stopB } = geo[0], T = leg.arr - leg.dep;
+    if (config.at) s = clamp(config.at.s ?? stopA + config.at.f * (stopB - stopA), stopA + 1, stopB - 1);
+    const f = clamp((s - stopA) / (stopB - stopA), 0.01, 0.99);
+    const pace = 0.02 * (stopB - stopA) / T / (spent(leg, f + 0.01) - spent(leg, f - 0.01));
+    t = leg.dep + T * spent(leg, f);
+    phase = 'running'; doors = 'closed'; started = true;
+    cruise = Math.min(config.at?.v ?? pace, (config.at ? 0.98 : 0.92) * shoot(0, weather()).safety.guideKmh / 3.6);
+    taking = auto ? TAKE : 0;
+    train.reset(cruise);
+  }
+
+  /** 每格一次，dt 是真實秒。回傳給車窗頁的位置、車速與車門 */
+  function frame(dt) {
+    if (phase === 'loading') { if (config.midway) join(); else phase = 'dwell'; }
+    if (frozen && phase === 'stopped') {                   // 在看重播：時刻與成績都停在這一刻，只有停穩多久照算，看完馬上開門
+      rest += dt; timer += dt;
+      snap = { ...snap, dt: 0, scale: 0, input: { ...input }, act: todo() };
+      return { s: onPage(), v: 0, doors, go: false };
+    }
+    const h = dt * pace(dt), shut = doors === 'closed', st = train.state;
+    t += h;
+    const over = phase === 'finished' || phase === 'failed';
+    if (taking > 0 && (input.power || input.brake || input.horn || input.emergency || (legs[cur].stops && safe?.park?.brakeIn < SOON) || (taking -= dt) <= 0)) taking = 0;
+    const cmd = override(taking ? { ...input, power: 1, holdKmh: cruise * 3.6 } : input, safe), sky = weather();
+    whistle = Math.max(0, whistle - dt);
+    if (work.reply === 'horn' && input.horn && todo() === 'answer') reply();
+    // 三顆鈕停過頭：方向自動切到後退，推加速就倒回去，到停車點自己停住
+    const past = auto && phase === 'stopped' && legs[cur].stops && !legs[cur].turn && toStop() < -reach;
+    if (past) backing = true;
+    else if (phase !== 'running' && phase !== 'stopped') backing = false;
+    const home = backing && (toStop() > -0.6 - st.v * st.v || (st.v === 0 && toStop() >= -reach)), fast = backing && Math.abs(st.v) > 0.9;   // 倒車每小時 3 公里上下
+    // 上手停短了：按住前進就用走路的速度挪過去，放開就停，到停車點自己停住
+    if (!own || !legs[cur].stops || legs[cur].turn || !/running|stopped/.test(phase)) creeping = false;
+    else if (phase === 'stopped' && !backing) creeping = toStop() > 0 && toStop() < CREEP;
+    const inch = creeping ? cmd.brake || !cmd.power || toStop() < 0.2 ? 0 : Math.min(4, Math.sqrt(0.4 * toStop())) : null;
+    if (inch !== null) {
+      const more = inch - st.v, climb = clamp(-st.forces.grade / vehicle.massT / (vehicle.accelKmhs / 3.6), 0, 0.8);
+      cmd.power = more > 0 ? cmd.power * Math.min(1, climb + 0.1 + 0.8 * more) : 0;
+      cmd.brake = Math.max(cmd.brake || 0, !inch ? 0.35 : more < -0.1 ? Math.min(0.6, -more) : 0);
+    }
+    if (own && phase === 'stopped' && legs[cur].stops && !legs[cur].turn && toStop() <= 0 && !backing) { cmd.power = 0; cmd.brake = Math.max(cmd.brake || 0, 0.35); }   // 停在範圍裡了，還按著前進也不再動
+    const heading = auto ? (backing ? -1 : input.reverser || 1) : (input.reverser ?? 1) * (legs[cur].reverse ? -1 : 1);
+    // 坡上起步：出力還撐不住坡度之前先不放軔。電車按著軔沒有出力，照電門開多大估
+    const push = vehicle.loco ? st.forces.traction * heading : (cmd.holdKmh > 0 ? 1 : cmd.power || 0) * vehicle.accelKmhs / 3.6 * vehicle.massT;
+    const weak = push + st.forces.grade * heading < 0;
+    held = !shut || home || (over ? st.v === 0 : assist !== 'real' && (auto ? st.v * heading : Math.abs(st.v)) < 0.1 && (!(cmd.power > 0) || weak));   // 三顆鈕在坡上往後溜也要停住
+    env.m = line.track.at(legs[cur].legIndex, s);
+    env.adhesion = 1 - (auto ? 0.1 : 0.4) * (sky.rain || 0) * (env.tunnel(env.m) ? 0 : 1);   // 三顆鈕沒有撒砂，雨天只滑一點點
+    env.power = safe?.powered !== false;
+    train.step(shut ? h : dt, {
+      ...cmd, reverser: heading, power: shut && !over && !home && !fast ? Math.min(cmd.power, backing ? 0.4 : 1) : 0, holdKmh: shut && !over ? cmd.holdKmh : null,
+      brake: held || over ? Math.max(cmd.brake || 0, PARK) : fast ? Math.max(cmd.brake || 0, 0.3) : cmd.brake,
+    }, env);
+    s += st.s - odo;
+    odo = st.s;
+    stations(dt);
+    snap = shoot(h, sky);
+    // 等車長、等號訊、被號誌擋住而多晚的不算司機的：班表車另外記著，自由行駛就把後面的時刻順延
+    const lost = snap.late <= owed ? 0 : st.v ? Math.max(0, 1 - (safe.heldKmh ?? Infinity) / snap.limit.now) : +(!snap.act && !!(snap.red || guard === 'close' || /dwell|closing/.test(phase)));
+    if (run.serviceId) excused += h * lost;
+    else if (lost) for (const l of legs.slice(arrived ? cur + 1 : cur)) { l.dep += h * lost; l.arr += h * lost; }
+    for (const z of incidents.slow) if (!z.done && z.leg === cur && snap.m > z.b) { z.done = true; excused += z.cost; }
+    // 車頭壓過道岔；換線那一格里程會跳，不算
+    if (snap.m > was && snap.m - was < 40 && line.track.turnouts.some((x) => x.m > was && x.m <= snap.m)) emit('turnout');
+    was = snap.m;
+    if (snap.slip > 0.3 !== slipping && (slipping = !slipping)) emit('slip');
+    if (snap.slide > 0.3 !== sliding && (sliding = !sliding)) emit('slide');
+    if (!!snap.contact !== contact) emit('contact', { on: contact = !contact });
+    return { s: onPage(), v: page < cur && flips(cur) ? -train.state.v : train.state.v, doors, go: page < cur };
+  }
+
+  // 速限牌顯示線路速限與這款車極速取小的
+  function limits({ now, next }) {
+    const top = Math.min(now, vehicle.vmaxKmh), then = next && Math.min(next.kmh, vehicle.vmaxKmh);
+    return { now: top, next: next && then !== top ? { ...next, kmh: then } : null };
+  }
+
+  // 最近的平交道還有幾公尺，負的是過去了。輕軌的路口沒有警報機
+  function crossing(m) {
+    let near = null;
+    if (line.blocks.system !== 'sight') for (const c of line.track.crossings ?? []) if (Math.abs(c.m - m) < Math.abs(near ?? 300)) near = c.m - m;
+    return near;
+  }
+
+  function shoot(h, sky) {
+    const leg = legs[cur], g = geo[cur], { track, blocks, safety } = line, st = train.state, m = track.at(leg.legIndex, s);
+    const signals = blocks.update(t, m), halt = signals.find((x) => x.m > m && x.kmh === 0), bend = track.curvature(m - 20, m + 20), tunnel = track.tunnel(m), rain = sky.rain || 0;
+    const now = {
+      t, dt: h, phase, scale, assist, tolerance, s, m,
+      v: st.v, a: st.a, jerk: st.jerk, sway: st.sway, wheel: st.wheel, slip: st.slip, slide: st.slide, amps: st.amps, tap: st.tap, compressor: st.compressor,
+      forces: st.forces, pressure: st.pressure, engine: st.engine, steam: st.steam, coupler: st.coupler, contact: st.contact,
+      leg: { index: cur, from: leg.from, to: leg.to, length: g.length, span: g.stopB - g.stopA, stops: leg.stops, turn: !!leg.turn, reverse: !!leg.reverse, last: last() },
+      toStop: g.stopB - s, due: { arr: leg.arr, dep: arrived ? legs[cur + 1]?.dep ?? null : started ? null : leg.dep },
+      late: lateness(), excused,
+      limit: limits(safety.limit(m)), signals, signal: blocks.next(m),
+      // 擋在前面、要等它開通的那個；捷運與高鐵沒有燈，只看前車。路線盡頭不算
+      red: halt && halt.why !== 'end' && halt.m - m < (halt.wayside ? 400 : 60) ? { dist: halt.m - m, why: halt.why, who: halt.who } : null,
+      input: { ...input, ...(whistle > 0 && { horn: true }), ...(backing && { reverser: -1 }) }, backing, creeping, notch: { ...controls.notch },
+      // 現在輪到司機做的那一件；guard：車長關門了、給號訊了；reply：這款車怎麼回應號訊
+      act: todo(), guard, reply: work.reply ?? null,
+      // 快轉：null 現在不行、false 可以按、true 開著
+      brief: brief(),   // 等開車的時間正濃縮成幾秒
+      fast: brief() ? null : rush || ((phase === 'dwell' ? closing() - t > BOARD || blocked() : spare() > 1) ? false : null),
+      // 方向該放哪邊：1 前進、-1 後退；自動換向時是 0
+      need: auto ? 0 : (leg.reverse ? -1 : 1) * (leg.stops && !leg.turn && g.stopB - s < -reach ? -1 : 1),
+      doors, doorSide: side(), held, taking: taking > 0,
+      grade: track.grade(m - 20, m + 20), bend, radius: Math.abs(bend) > 1e-5 ? 1 / Math.abs(bend) : null, tunnel, bridge: track.bridge(m), crossing: crossing(m),
+      rain, wet: rain > 0 && !tunnel, night: !!sky.night,
+    };
+    now.safety = safe = safety.update(h, now);
+    now.aim = tempo.update({ t, v: Math.abs(st.v), s: s - g.stopA, cur, drag: Math.abs(st.forces?.resist ?? 0) / vehicle.massT / (1 + (st.v / 12) ** 2) });
+    // 上手：現在起一直按住煞車會停在哪，跟停車點差幾公尺，正的是超過、負的是不到。開始煞這一站之後才有，放開時會往前移，
+    // 又按「前進」、停下來、或沒在停站就是 null
+    now.landing = safe.landing;
+    // land：會停在哪，指示牌、理由、對位尺都照這一個字，三邊才不會說得不一樣
+    let next = null;
+    if (hint) { next = hint(h, st, now, input.brake); now.landing = next.landing; now.hint = next; } else if (own && now.landing !== null) next = { word: ownLand(now) };
+    const word = now.landing === null ? null : next.word;
+    toldFor += h / Math.max(1, scale);
+    // 換了段數，剛才那句馬上就不對了，不留
+    const stale = told && (/good|fine/.test(told.word) ? word === 'good' || Math.abs(now.landing) > (told.word === 'good' ? 1 : 1.15) * tolerance : told.word === 'press' ? now.landing < 0 : told.word === 'ease' && now.landing > 0);
+    if (!word || !told || stale || word === told.word || toldFor >= STEADY) { if (word !== told?.word) toldFor = 0; told = word && next; }
+    now.land = told?.word !== 'soft' ? told?.word ?? null : Math.abs(now.landing) <= SPOT ? 'good' : Math.abs(now.landing) <= tolerance ? 'fine' : 'ease';
+    if (told && hint) now.hint = { ...now.hint, ...told };
+    return now;
+  }
+
+  // 上手：會停短很多就叫他鬆一下，鬆到剩一點就按回去。快停了、會停在範圍裡就不再微調
+  function ownLand({ landing, v, a, grade }) {
+    const short = -landing, slip = v * (1 + 0.0091 * Math.max(0, -grade) / Math.max(0.15, -a));   // 下坡放開一秒，會多滑的比車速走一秒還遠
+    const loose = !(input.brake > 0) ? short > AGAIN * slip + 0.2 : v * 3.6 < CRAWL ? short > 0.5 * tolerance : short > Math.max(0.4 * tolerance, (told?.word === 'ease' ? 0.8 : 1) * LOOSE * slip);
+    return loose ? 'ease' : Math.abs(landing) <= SPOT ? 'good' : Math.abs(landing) <= tolerance ? 'fine' : landing > 0 ? 'press' : 'later';
+  }
+
+  /** 司機做一件事：open、release、close、answer。做不到時回傳原因 */
+  function act(name) {
+    if (auto) return 'auto';
+    if (name === 'answer') {
+      if (todo() !== 'answer') return work.reply === 'time' ? 'time' : 'sign';
+      reply();
+      return null;
+    }
+    if ((name === 'close' ? work.close : work.open) === 'guard') return 'guard';
+    if (name === 'close') {
+      if (phase !== 'dwell') return 'moving';
+      if (open < BOARD) return 'board';
+      closeDoors();
+      return null;
+    }
+    if (phase !== 'stopped' || !legs[cur].stops || legs[cur].turn) return 'moving';
+    if (Math.abs(toStop()) > reach) return toStop() > 0 ? 'short' : 'over';
+    if (!asked) { asked = true; timer = 0; }             // 停穩了才開，坡道上車速碰到 0 那一瞬間不算
+    return null;
+  }
+
+  return {
+    tolerance, reach, opens: work.open, frame,
+    get snap() { return snap; },
+    get time() { return t; },
+    /** 車窗頁上車或換好段。leg 是它量到的站間長度與停車點 */
+    paged(leg) {
+      if (phase === 'loading') s = leg.start ?? s; else page++;
+      if (page && page === cur && lineOf(page) !== lineOf(page - 1)) s += leg.stopA - geo[page].stopA;
+      Object.assign(geo[page], { length: leg.length, stopA: leg.stopA, stopB: leg.stopB });
+    },
+    act,
+    /** 開關快轉，回傳現在有沒有開著 */
+    fast(on = true) { return rush = on && spare() > 1; },
+    /** 不看上下車了：這一站馬上開門、馬上關門 */
+    hurry() { hasty = true; },
+    /** 停妥之後把行程停住，等重播看完 */
+    freeze(on) { frozen = on; },
+    ack() { line.safety.ack(); },
+    mode(name) { line.safety.mode(name); },
+    get boards() { return line.safety.boards; },
+    get track() { return line.track; },
+    get trains() { return line.blocks.trains(); },
+  };
+}

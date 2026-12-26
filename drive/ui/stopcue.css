@@ -1,0 +1,82 @@
+/* 停站指示：跟儀表同一種卡片，排在畫面上緣正中間。越矮越好，後面就是月台上的停車門框；下面的卡片照它實際多高往下讓（hud.js 的 --m1） */
+.sc {
+  --tint: var(--dc-navy); --mark: var(--dc-on); --w: min(500px, var(--mid)); --num: clamp(32px, calc(var(--w) * .112), 56px);
+  position: absolute; z-index: 1; left: var(--cx, 50%); top: var(--st); transform: translateX(-50%); width: var(--w); padding: 5px 14px 7px;
+  display: flex; flex-direction: column; justify-content: center; gap: 5px; border: 3px solid var(--tint); border-radius: 16px; background: var(--dc-paper); color: var(--dc-ink);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .38); pointer-events: none; animation: sc-in .22s ease-out;
+}
+.sc p { margin: 0; }
+.sc:is([data-state=now], [data-state=past], [data-state=over]) { --tint: #c9301f; --mark: #fff; }
+.sc:is([data-state=off], [data-state=near]) { --tint: #f0b92f; --mark: #2a1f00; }
+.sc:is([data-state=good], [data-state=parked]) { --tint: #1b8448; --mark: #fff; }
+.sc-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 10px; }
+.sc-far { flex: none; display: flex; align-items: baseline; gap: 7px; }
+.sc-far small { max-width: 6.4em; color: var(--dc-muted); font-size: calc(13px * var(--ui)); font-weight: 700; line-height: 1.12; }
+.sc-far span { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+.sc-num { font-size: var(--num); font-weight: 900; line-height: 1; letter-spacing: -.01em; }
+.sc-unit { color: var(--dc-muted); font-size: calc(var(--num) * .4); font-style: normal; font-weight: 800; }
+.sc[data-close="1"] { --num: clamp(38px, calc(var(--w) * .144), 72px); }
+.sc-do { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 6px 14px 6px 9px; border-radius: 12px; background: var(--tint); color: var(--mark); font-size: calc(clamp(15px, var(--w) * .048, 24px) * var(--ui)); line-height: 1.15; }
+.sc-word { font-weight: 900; word-break: keep-all; overflow-wrap: anywhere; }
+.sc-icon { flex: none; display: grid; }
+.sc-icon:empty { display: none; }
+.sc-icon svg { width: 1.25em; height: 1.25em; }
+/* 輪到煞車的那一刻：整張翻成紅的，閃兩下就停 */
+.sc[data-state=now] { background: #c9301f; color: #fff; border-color: #fff; animation: sc-now .44s ease-in-out 2; }
+.sc[data-state=now] :is(small, .sc-unit) { color: #fff; }
+.sc[data-state=now] .sc-do { background: #fff; color: #a92c1d; }
+.sc[data-state=parked] { background: #14623a; color: #fff; }
+.sc[data-state=parked] :is(small, .sc-unit) { color: #fff; }
+.sc[data-state=parked] .sc-do { background: #fff; color: #14623a; }
+
+.sc-ruler { position: relative; height: 16px; margin: 3px 0; border-radius: 5px; background: color-mix(in srgb, var(--dc-muted) 30%, var(--dc-paper)); }
+.sc-zone { position: absolute; top: 0; bottom: 0; min-width: 6px; border-radius: 3px; background: #1b8448; }
+.sc-mark { position: absolute; left: var(--mark, 90%); top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 0 1px rgba(20, 26, 36, .55); }
+.sc-nose { position: absolute; top: 50%; width: 0; height: 0; margin: -9px 0 0 -14px; border: 9px solid transparent; border-left: 14px solid var(--dc-ink); border-right: 0; }
+/* 會停在哪：虛線一路接到直條 */
+.sc-path { position: absolute; top: calc(50% - 2px); height: 4px; background: repeating-linear-gradient(90deg, var(--land) 0 7px, #0000 7px 12px); }
+.sc-land { position: absolute; top: -5px; bottom: -5px; width: 7px; margin-left: -3.5px; border-radius: 4px; background: var(--land); box-shadow: 0 0 0 2px var(--dc-paper); transition: left .12s linear; }
+.sc { --land: #c67a1b; }
+.sc[data-state=good] { --land: #0f5a2f; }
+.sc[data-state=now] .sc-ruler { background: rgba(255, 255, 255, .35); }
+.sc-will { font-size: calc(clamp(13px, var(--w) * .034, 16px) * var(--ui)); font-weight: 700; line-height: 1.3; text-align: center; }
+
+/* 停站的時候，前方清單、招呼次數與站名牌上的小距離先收起來 */
+:root:has(.sc:not([hidden])) .drv-hud :is(.dh-strip, .dh-greet) { display: none; }
+:root:has(.sc:not([hidden])) .dh-dist { display: none; }
+:root:has(.sc:not([hidden])) .drv-hud:is([data-assist=easy], [data-assist=own]):not([data-phase=running]) .dh-row { display: none; }
+/* 有成績牌就換它說 */
+[data-arrive] .sc { display: none; }
+
+/* 電腦與大平板：左邊是音樂鈕，不寬的窗子要讓開它；短訊息排在最上面時也是 */
+@media (min-width: 1040px) and (max-width: 1239px) and (min-height: 541px) {
+  .sc { --w: min(500px, calc(var(--mid) - 228px)); }
+  :root:not([data-arrive]) .ds-note { max-width: min(460px, calc(var(--mid) - 214px)); }
+}
+/* 直拿：站名牌與速度下面那一格，右邊讓給暫停那排小鈕 */
+@media (max-width: 599px) and (orientation: portrait) {
+  .sc { --w: calc(100vw - 76px); --num: 40px; left: max(var(--edge), calc(var(--sa-l) + 8px)); right: calc(max(8px, var(--sa-r)) + 50px); top: calc(var(--st) + 60px); width: auto; transform: none; padding: 3px 10px 5px; gap: 3px; border-radius: 14px; }
+  .sc[data-close="1"] { --num: 50px; }
+  .sc-far { gap: 5px; }
+  .sc-far small { font-size: 12px; }
+  .sc-do { padding: 6px 11px 6px 8px; gap: 5px; font-size: min(calc(19px * var(--ui)), 5.6vw); }
+  .sc-ruler { height: 14px; }
+  .sc-will { font-size: min(calc(14px * var(--ui)), 4vw); }
+  :root:has(.sc:not([hidden])) .dh-signal { display: none; }
+}
+/* 橫拿：螢幕很矮，字小一級 */
+@media (orientation: landscape) and (max-height: 540px) {
+  .sc { --w: min(400px, var(--mid)); --num: 32px; padding: 1px 10px 3px; gap: 1px; border-radius: 13px; }
+  .sc[data-close="1"] { --num: 38px; }
+  .sc-far { gap: 5px; }
+  .sc-far small { font-size: 11px; }
+  .sc-do { padding: 3px 10px 3px 7px; gap: 5px; font-size: min(calc(18px * var(--ui)), 2.6vw); }
+  .sc-ruler { height: 12px; }
+  .sc-will { font-size: min(calc(13px * var(--ui)), 1.9vw); line-height: 1.2; }
+}
+/* 矮的：大字、直條與該怎麼做都在，下面那一句先收，軌道盡頭的停車牌才看得到 */
+@media (orientation: landscape) and (max-height: 340px), (orientation: portrait) and (max-width: 599px) and (max-height: 600px) { .sc-will { display: none; } }
+@keyframes sc-in { from { opacity: 0; transform: translate(var(--dx, -50%), -10px); } }
+@keyframes sc-now { 50% { filter: brightness(1.35); } }
+@media (max-width: 599px) and (orientation: portrait) { .sc { --dx: 0; } }
+@media (prefers-reduced-motion: reduce) { .sc, .sc[data-state=now] { animation: none; } }

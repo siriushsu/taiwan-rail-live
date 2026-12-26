@@ -280,6 +280,9 @@ h3 { margin: 0 0 8px; font-size: 20px; }
 .fact-row + .fact-row { border-top: 1px solid var(--line-faint); }
 .fact-label, .fact-value { padding: 14px 18px; }
 .fact-label { color: var(--muted); background: var(--stage); font-weight: 800; }
+.answer-box + .fact-table { margin-top: 18px; }
+.credit-list { margin: 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+.credit-list li + li { margin-top: 6px; }
 
 .notice {
   padding: 18px 20px;

@@ -61,7 +61,7 @@ function roof(g, c, fine, low) {
   for (const x of [-.145, .145]) { g.rod([x, y, z + .06], [x, y, z + .105], .108, '#c9cfd0', 1, low ? 8 : 16, true); const r = .088, w = z + .112; g.face([x - r, y + r, w], [x + r, y + r, w], [x + r, y - r, w], [x - r, y - r, w], c.edge && !c.last ? '#ffffff' : '#a9b0b2', c.edge && !c.last ? 7 : 1, null, [0, 0, 1]); g.tex.splice(-8, 8, 0, 0, 1, 0, 1, 1, 0, 1); }
 }
 export const tour = id => p => { const P = PAINT[id], F = p.floor + .13; return { skin: P.skin, band: P.skin, accent: P.skin, lid: '#565e64', lidAt: .27, plain: true, local: false, round: .13, paneY: 2.4375, windowH: .95, open, cabW: .80, cabT: .66, cabY: 2.585, leaf: leaf(P), mask: mask(P), pods: roof, lamp: p.last ? [47, 394, 13] : [97, 394, 13],
-  belts: [...Array.from({ length: 7 }, (_, i) => [F + .045 + i * .09, .092, mix(P.fade, P.skin, (i + .5) / 7)]), ...[1.83, 1.70, 3.02].map(y => [y, .012, P.line])] }; };
+  belts: [...Array.from({ length: 7 }, (_, i) => [F + .045 + i * .09, .09, mix(P.fade, P.skin, (i + .5) / 7)]), ...[1.83, 1.70, 3.02].map(y => [y, .012, P.line])] }; };
 
 // ── 從車外看進去的客室 ──
 export const kitOf = id => { const S = CARS[id]; return { model: 'emu500', n: 4, room: 0, own: true, tour: id, tint: tour(id), seat: 'tub', cloth: css(S.cloth), floor: css(S.floor), wall: css(S.wall), low: css(S.wall), end: css(S.end), ceil: css(S.duct), roof: css(S.roof), warm: true }; };

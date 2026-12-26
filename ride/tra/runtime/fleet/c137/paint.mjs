@@ -201,7 +201,7 @@ export function paint(cars, dest, low) {
     draw(w, h);
     c.restore();
   }
-  tile("face", () => p.ext ? mask137(c, p, dest, pen(c), grad, glass) : nose(c, p, dest));
+  tile("face", () => p.ext || p.mask ? mask137(c, p, dest, pen(c), grad, glass) : nose(c, p, dest));
   for (const name of ["window", "cab"]) tile(name, (w, h) => {
     frame(0.5, 0.5, w - 1, h - 1, x ? 30 : m ? 15 : p.hsr ? 54 : p.tram ? 21 : p.metro ? 18 : p.ext && p.id.startsWith("temu") ? 31 : 10);
     rect(5, h - 8, w - 10, 1.5, 0.5, "#e8eceb");
@@ -296,7 +296,7 @@ export function paint(cars, dest, low) {
     }
   });
   tile("back", (w, h) => {
-    rect(0, 0, w, h, 0, steel);
+    rect(0, 0, w, h, 0, p.endSkin || steel);
     rect(41, 23, 162, 283, 2, line);
     frame(56, 35, 128, 142);
     for (const a of [9, 209]) for (let j = 0; j < 12; j++) rect(a, 43 + j * 18, 23, 4, 0, rubber);

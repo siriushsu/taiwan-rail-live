@@ -146,10 +146,14 @@
   function data() {
     const snapshot = host.snapshot();itemPrices = snapshot?.itemPrices || {};
     rows = collection(snapshot, globalThis.RailGarageCatalog || {});
+    if (!demo) shareOwned();
     if (demo) for (const row of rows) if (['emu3000','e200','e1000','700t','blue','temu2000'].includes(row.id)) {
       row.owned = true; row.date = ''; // 展示只改此輪檢視物件，不寫入護照。
     }
   }
+  // 開列車（drive/core/unlock.js）讀這份：車庫入庫的車在遊戲裡直接能開，兩邊車款代號相同。只加不減，錢包還沒讀到時不會少掉換來的車。
+  const DRIVE_KEY='railisland.drive.garage';
+  function shareOwned(){try{const had=JSON.parse(localStorage.getItem(DRIVE_KEY))||[],all=[...new Set([...had,...rows.filter(r=>r.owned).map(r=>r.id)])];if(all.length>had.length)localStorage.setItem(DRIVE_KEY,JSON.stringify(all));}catch{}}
   let renderSession = 0, modelTicket = 0, loadedId = '', loadedMode = '', rendererPromise, gridKey = '';
   async function startRenderer() {
     const session=++renderSession;

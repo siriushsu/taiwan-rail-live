@@ -108,6 +108,11 @@ if (!fs.existsSync(aiPath)) {
   const cut = git(['-c', 'core.quotePath=false', 'ls-files', '-c', '-i', '--exclude-from=.assetsignore', '--', 'ride']);
   if (ride.includes('ride/app/index.html') && !cut.length) ok(`列車視角 ${ride.length} 個檔都會上傳`);
   else fail(`🔴 .assetsignore 擋掉列車視角 ${cut.length} 個檔（共 ${ride.length} 個）：${cut.slice(0, 6).join('、') || '找不到 ride/app/index.html'}`);
+  // 開列車（drive/）同理
+  const drive = git(['-c', 'core.quotePath=false', 'ls-files', '--', 'drive']);
+  const lost = git(['-c', 'core.quotePath=false', 'ls-files', '-c', '-i', '--exclude-from=.assetsignore', '--', 'drive']);
+  if (drive.includes('drive/index.html') && !lost.length) ok(`開列車 ${drive.length} 個檔都會上傳`);
+  else fail(`🔴 .assetsignore 擋掉開列車 ${lost.length} 個檔（共 ${drive.length} 個）：${lost.slice(0, 6).join('、') || '找不到 drive/index.html'}`);
 }
 
 // ── 3. 新北捷官網的集中出口（NtmPoller）與它的帳 ───────────────────────────────

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { buildMetroPages, THEME_BOOT, BRAND_MARK } from './build_metro_pages.mjs';
 import { loadStationTimetableInputs, traStationTimetable, thsrStationTimetable } from './station_timetable.mjs';
+import { soundCreditRows, withSoundCredits } from './sound_credits.mjs';
 
 // 預設：重產所有頁面並寫檔。--check：在記憶體重產，和磁碟逐 byte 比對，有差異就列出檔名並以非零離開（不寫檔）。
 const checkMode = process.argv.includes('--check');
@@ -698,7 +699,7 @@ metro.linkSectionText.ko = { h: K(metro.linkSectionText.zh.h), text: K(metro.lin
 const koGuideDate = '2026-11-05';
 const KO_GUIDE_LINKS = {
   '/': { href: '/?lang=ko' }, '/about/': { href: '/ko/about/' }, '/accuracy/': { href: '/ko/accuracy/' }, '/data-sources/': { href: '/ko/data-sources/' },
-  '/stations/': { href: '/ko/stations/' }, '/metro/': { href: metro.overviewHref('ko') }, '/status.html': { href: '/status.html', hreflang: 'zh-Hant' },
+  '/stations/': { href: '/ko/stations/' }, '/metro/': { href: metro.overviewHref('ko') }, '/status.html': { href: '/status.html', hreflang: 'zh-Hant' }, '/ride/credits.txt': { href: '/ride/credits.txt' },
 };
 const KO_GUIDE_ALT = { 'TDX 運輸資料流通服務標章 / Transport Data eXchange': 'TDX / Transport Data eXchange' };
 function koGuideContent(html) {
@@ -712,9 +713,9 @@ function koGuideContent(html) {
       if (!KO_GUIDE_ALT[alt]) throw new Error(`韓文說明頁沒有對應的圖片替代文字「${alt}」（KO_GUIDE_ALT）`);
       return `alt="${escapeHtml(KO_GUIDE_ALT[alt])}"`;
     })
-    .replace(/>([^<>]+)</g, (all, text) => {
+    .replace(/(translate="no"[^<>]*)?>([^<>]+)</g, (all, original, text) => {   // 人名與作品名照原文
       const source = text.trim();
-      if (!/\p{Script=Han}/u.test(source)) return all;
+      if (original || !/\p{Script=Han}/u.test(source)) return all;
       return `>${text.replace(source, () => escapeHtml(K(source)))}<`;
     });
   return out;
@@ -789,8 +790,8 @@ writeGuide({
   </div></section>`,
 });
 
-// 資料來源頁 11-29 補上 3D 軌道、通用電子地圖、公車、中央氣象署與新地景；12-14 補 Podcast《歡迎來到軌世界》。日期跟著這頁走（zh、ko 同一天）。
-const sourcesUpdated = '2026-12-18';
+// 資料來源頁 11-29 補上 3D 軌道、通用電子地圖、公車、中央氣象署與新地景；12-14 補 Podcast《歡迎來到軌世界》；12-25 補列車聲音。日期跟著這頁走（zh、ko 同一天）。
+const sourcesUpdated = '2026-12-25';
 const podcastCredit = '沿線小故事卡的「延伸收聽」連到 podcast《歡迎來到軌世界》（主持人胡皓宸，SoundOn 代管）各集的節目頁，經主持人同意列出；每集旁的一句介紹由軌島撰寫，節目內容著作權屬原節目所有';
 const podcastTitle = 'Podcast《歡迎來到軌世界》';
 const podcastLink = '歡迎來到軌世界（SoundOn）';
@@ -799,6 +800,13 @@ function podcastFact(lang) {
   const dict = i18nBox.window.RAIL_I18N_MESSAGES[lang];
   return [dict[podcastTitle], dict[podcastCredit], [podcastUrl, dict[podcastLink]]];
 }
+// 列車聲音：說明走字典，錄音清單由 sound_credits.mjs 照素材庫帶出來
+const soundCredit = '列車視角、地圖跟車和月台視角的真車聲，取自公開授權的錄音，加上軌島在臺南錄的台鐵列車；錄音都經過剪接與濾波，再照畫面上的車速重排播放。取自 CC BY-SA 錄音的檔案，以同樣的授權公開';
+function soundFact(lang) {
+  const dict = i18nBox.window.RAIL_I18N_MESSAGES[lang];
+  return [dict['列車聲音'], dict[soundCredit], [`${lang === 'ko' ? '/ko' : ''}/data-sources/#train-sounds`, dict['錄音者、標題與授權']]];
+}
+write('ride/credits.txt', withSoundCredits(fs.readFileSync(path.join(root, 'ride/credits.txt'), 'utf8')));
 const sourcesDescription = '軌島整合台鐵 OpenData、交通部 TDX、各捷運營運機構公開資料與 OpenStreetMap；不同資料分別負責班表、即時校正、車站與軌道幾何。';
 writeGuide({
   title: '軌島資料來源：台鐵、TDX、捷運與 OpenStreetMap',
@@ -823,6 +831,9 @@ writeGuide({
     <div class="fact-row"><div class="fact-label">林相</div><div class="fact-value">阿里山林鐵祝山線一帶的針葉林與闊葉林分布取自內政部國土測繪中心「國土利用現況調查」（2022 年，政府資料開放授權條款第1版）；混生比例與每棵樹的樣子為示意</div></div>
     <div class="fact-row"><div class="fact-label">${podcastTitle}</div><div class="fact-value">${podcastCredit}<br><a href="${podcastUrl}">${podcastLink}</a></div></div>
     <div class="fact-row"><div class="fact-label">地圖圖磚</div><div class="fact-value">網站街道圖使用 OpenFreeMap，衛星影像使用 Esri World Imagery；App 的 OpenFreeMap 載入失敗時改用 Stadia Maps。實際授權標示會顯示在地圖上。</div></div>
+  </div></section>
+  <section class="content-section" id="train-sounds"><h2>列車聲音</h2><div class="answer-box"><p>${soundCredit}</p><p><a href="/ride/credits.txt">每一段錄音改了什麼</a></p></div><div class="fact-table">
+    ${soundCreditRows(escapeHtml)}
   </div></section>
   <section class="content-section"><h2>為什麼不只用一個 API</h2><div class="answer-box"><p>班表、站點、路線幾何、逐車狀態與營運公告通常分散在不同來源，而且每個鐵道系統公開的欄位不同。軌島保留來源差異：有即時訊號就校正，只有班表就明確當作推演，不用一種資料精度冒充所有系統。</p></div></section>
   <section class="content-section"><h2>更新與可追溯性</h2><div class="card-grid">
@@ -1556,6 +1567,7 @@ const landings = {
         ['Taiwan Railway Wiki', 'Estimated models for local trains are adapted from a community-compiled rolling-stock roster (CC BY-SA 4.0). Official timetables do not separate these series, so treat them as estimates.'],
         ['Ministry of Education Taiwanese dictionary', "Taiwanese (Taigi) station names and pronunciation on station boards come from the Ministry of Education's online Taiwanese (Taigi) dictionary (sutian.moe.edu.tw), appendix lists of railway and metro station names. © Ministry of Education, used under CC BY-ND 3.0 Taiwan; recordings are played as published, unmodified. High speed rail and Sanying Line stations use the reading of the same-named station."],
         podcastFact('en'),
+        soundFact('en'),
       ] },
       { h: 'Open the map', type: 'cta', text: 'Rail Island opens in Traditional Chinese by default. The button below opens the live map in English.' },
       { h: 'Not a replacement for official travel information', type: 'notice', lead: 'Important:', text: 'Rail Island is good for exploring the network, not as the only basis for catching a train, safety decisions or operations. Check the operator\'s app, website, station boards or announcements for temporary suspensions and platform changes.' },
@@ -1600,6 +1612,7 @@ const landings = {
         ['臺灣鐵道維基館', '区間車の車種推定は、有志がまとめた編成運用表（CC BY-SA 4.0）を改変して使っています。公式時刻表は世代を区別しないため、参考情報です。'],
         ['教育部『臺灣台語常用詞辭典』', "駅の案内板に出る台湾語（台語）の駅名ローマ字と発音は、教育部『臺灣台語常用詞辭典』（sutian.moe.edu.tw）付録の鉄道・メトロ駅名にもとづきます。著作権は教育部にあり、「クリエイティブ・コモンズ 表示-改変禁止 3.0 台湾」ライセンスで利用しています。録音は改変せずそのまま再生します。高鉄と三鶯線は同名駅の読みを使っています。"],
         podcastFact('ja'),
+        soundFact('ja'),
       ] },
       { h: '地図を開く', type: 'cta', text: '軌島の地図は最初、繁体字中国語で表示されます。下のボタンから日本語表示で開けます。' },
       { h: '公式の運行情報の代わりにはなりません', type: 'notice', lead: '重要：', text: '軌島は路線網を眺めて楽しみ、理解するための地図です。列車に間に合うかどうかや安全にかかわる判断、運行管理の唯一の根拠にはしないでください。臨時運休やのりばの変更は、運行会社のアプリ、ウェブサイト、駅の案内、お知らせで確認してください。' },
@@ -1644,6 +1657,7 @@ const landings = {
         [K('臺灣鐵道維基館'), K('區間車車型推估改編自社群整理的編組運用表（CC BY-SA 4.0）；官方班表不分世代，僅供參考。')],
         [K('教育部《臺灣台語常用詞辭典》'), K("車站看板的台語站名拼音與發音取自教育部《臺灣台語常用詞辭典》（sutian.moe.edu.tw）附錄的火車線與捷運線站名，著作權屬教育部，依「創用 CC 姓名標示-禁止改作 3.0 臺灣」授權條款使用；錄音原樣播放、未經改作。高鐵與三鶯線沿用同名車站的讀音")],
         podcastFact('ko'),
+        soundFact('ko'),
       ] },
       { h: '지도 열기', type: 'cta', text: 'Rail Island 지도는 처음에 번체 중국어로 열려요. 아래 버튼을 누르면 한국어 화면으로 열려요.' },
       { h: K('不能取代官方行車資訊'), type: 'notice', lead: K('重要：').trim(), text: K('軌島適合探索與輔助理解路網，不應作為趕車、安全決策或營運調度的唯一依據。臨時停駛、月台異動與現場狀況請以營運機構公告為準。') },
@@ -1764,6 +1778,7 @@ const sitemapPaths = [
   '/ko/accuracy/',
   '/ko/data-sources/',
   '/day/',
+  '/drive/',
   ...LANGS4.flatMap(lang => [stationIndexHref(lang), ...pagesIn(lang).map(station => stationHref(lang, station.slug))]),
   ...metro.paths,
   '/status.html',
@@ -1778,6 +1793,7 @@ const lastmodOf = pathname => {
   if (pathname === '/en/' || pathname === '/ja/') return landingUpdated;
   if (pathname === '/data-sources/' || pathname === '/ko/data-sources/') return sourcesUpdated;
   if (pathname === '/day/') return '2026-12-09';   // 「軌島的一天」頁（day/index.html 由「軌島的一天」專案的 build_鐵道網頁.py --web 產生）
+  if (pathname === '/drive/') return '2026-12-24';
   if (pathname === '/ko/' || pathname.startsWith('/ko/')) return koGuideDate;
   // 首頁的 title／description 與「捷運路線圖」入口跟捷運頁同一批（09-29）改過
   if (pathname === '/' || pathname === '/about/') return metro.templateDate;

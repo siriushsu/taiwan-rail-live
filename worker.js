@@ -2,6 +2,7 @@ import { withRailWeatherNotice } from './scripts/rail_weather_bulletin.mjs';
 import { railAiScheduled, railAiStatus } from './scripts/rail_ai_status.mjs';
 import { railPushScheduled, railPushRegister, railPushUnregister, railPushDecide } from './scripts/rail_push.mjs';
 import { incidentList, incidentPost, incidentPurge, incidentScheduled } from './scripts/incident_report.mjs';
+import { driveRank, driveRankPurge } from './scripts/drive_rank.mjs';
 import { notifySchema, validNotifyDevice, setNotify, notifyScheduled } from './scripts/bounty_notify.mjs';
 import { erasePlan, erasedKey, isJudging, ridesOf, sweepSteps, waitingOf } from './scripts/bounty_erase_core.mjs';
 import { tripAsk, tripExplain, tripAskStatus, tripAskScheduled, tripAskPurge, normDevice } from './scripts/trip_ask.mjs';
@@ -4479,6 +4480,20 @@ async function incidentRoute(request, env, ctx) {
   catch (e) { console.error('[incident] 失敗:', (e && e.message) || String(e)); return jsonRes({ error: 'not_ready' }, 503, 'no-store'); }
 }
 
+// 開列車今日任務的排名（scripts/drive_rank.mjs）。題目檔跟遊戲讀的是同一份；節流用自己的 DRIVE_LIMITER，failClosed：這是寫入端點。
+// 來源網路的雜湊借 TDX_CLIENT_SECRET 當密鑰，換了金鑰只是當天的來源重新數。沒有它，排名就當成關著。
+let driveBookMem = null;
+async function driveBook(env) {
+  if (driveBookMem) return driveBookMem;
+  const r = await env.ASSETS.fetch(new Request('https://railisland.tw/drive/data/daily.json'));
+  if (!r.ok) throw new Error('drive daily.json unavailable: ' + r.status);
+  return driveBookMem = await r.json();
+}
+const driveRankRoute = (request, env) => driveRank(request, {
+  mode: env.DRIVE_RANK, db: env.DELAY_DB, book: () => driveBook(env),
+  net: rateLimitKey(request.headers.get('cf-connecting-ip')), secret: env.TDX_CLIENT_SECRET, limited: () => rateLimited(env.DRIVE_LIMITER, request, true),
+});
+
 // AI 一句話排行程（scripts/trip_ask.mjs）。身分：有通行證＝plus；登入但沒有通行證＝free（checkPlusEntitlement 的 403 也帶 uid）；
 // 沒帶 token 但帶了 X-RI-Device（第 2 版 App 產生的 UUID）＝不登入；兩個都沒有 401 login_required；Firebase／RevenueCat 查不到 503。
 // 帶了 token 就照 token 驗，驗不過是 401，不退回不登入（免得登入的人默默掉成每天 5 次）。
@@ -7599,7 +7614,7 @@ const APP_ORIGINS = new Set(['capacitor://localhost', 'https://localhost']);
 // 不可以改成「全部放行」——擋掉的是「隨手對唯讀端點打 POST」這類探測,而那正是最便宜的防線。
 // ⚠️ 這道門的粒度是「路徑」不是「方法」：列進來等於該路徑的所有非 GET 方法都到得了處理函式。
 // /api/pass-admin 正是需要這樣（POST 匯入、DELETE 清批），它自己在函式內分派方法、未知的回 405。
-const API_POST_ALLOWED = new Set(['/api/account-delete', '/api/bounty-claim', '/api/bounty-submit', '/api/bounty-notify', '/api/bounty-erase', '/api/incident', '/api/bounty-merge', '/api/garage-redeem', '/api/garage-collect', '/api/stamp-claim', '/api/cloud-ride', '/api/revenuecat-webhook', '/api/la/bind', '/api/la/unbind', '/api/metro-wait/bind', '/api/metro-wait/unbind', '/api/tra-wait/bind', '/api/tra-wait/unbind', '/api/trackside/bind', '/api/trackside/unbind', '/api/pass-claim', '/api/pass-admin', '/api/journey-share', '/api/push/register', '/api/push/unregister', '/api/rail-push/decide', '/api/pass-monthly', '/api/pass-redeem', '/api/wish-vote', '/api/trip-ask', '/api/trip-ask/explain', '/api/crowd-event']);
+const API_POST_ALLOWED = new Set(['/api/account-delete', '/api/bounty-claim', '/api/bounty-submit', '/api/bounty-notify', '/api/bounty-erase', '/api/incident', '/api/bounty-merge', '/api/garage-redeem', '/api/garage-collect', '/api/stamp-claim', '/api/cloud-ride', '/api/revenuecat-webhook', '/api/la/bind', '/api/la/unbind', '/api/metro-wait/bind', '/api/metro-wait/unbind', '/api/tra-wait/bind', '/api/tra-wait/unbind', '/api/trackside/bind', '/api/trackside/unbind', '/api/pass-claim', '/api/pass-admin', '/api/journey-share', '/api/push/register', '/api/push/unregister', '/api/rail-push/decide', '/api/pass-monthly', '/api/pass-redeem', '/api/wish-vote', '/api/trip-ask', '/api/trip-ask/explain', '/api/crowd-event', '/api/drive-rank']);
 // /api 端點白名單——只給流量埋點的 blob 用(不是路由閘門,路由在 fetch 裡)。不在名單內一律記成
 // 'other',否則隨便打 /api/<亂數> 就能把 blob 基數炸開。新增端點時要一起加進來。
 const API_ENDPOINTS = new Set([
@@ -7611,7 +7626,7 @@ const API_ENDPOINTS = new Set([
   'trackside/bind', 'trackside/unbind', 'push/register', 'push/unregister', 'rail-push/decide', 'weather',
   'pass-monthly', 'points-summary', 'pass-redeem', 'wish-vote',
   'trip-ask', 'trip-ask/explain', 'trip-ask/status',
-  'tra-crowd', 'crowd-event', 'bounty-notify', 'bounty-erase', 'incident',
+  'tra-crowd', 'crowd-event', 'bounty-notify', 'bounty-erase', 'incident', 'drive-rank',
 ]);
 
 function addAppCors(headers, origin) {
@@ -14147,6 +14162,9 @@ export default {
       // 逐站事件保留期清理:獨立 try/catch,不影響上面 ingest 的成功/失敗(rethrow)語意;finally 確保 ingest 失敗也會跑
       try { await pruneStationEvents(env); }
       catch (e) { console.error('[cron station-events] 清理失敗:', (e && e.stack) || String(e)); }
+      // 開列車排名刪 8 天前的（scripts/drive_rank.mjs）：獨立 try/catch，理由同上。
+      try { await driveRankPurge(env.DELAY_DB); }
+      catch (e) { console.error('[cron drive-rank] 清理失敗:', (e && e.message) || String(e)); }
       // 高鐵未來班表 ingest:獨立 try/catch,不影響上面台鐵 ingest 的成功/失敗(rethrow)語意,
       // 也不被它拖垮(擺在 finally,ingestDelayHistory 失敗一樣會跑到這裡)。
       try {
@@ -14274,6 +14292,7 @@ export default {
     else if (url.pathname === '/api/bounty-notify') res = await bountyNotify(request, env);
     else if (url.pathname === '/api/bounty-erase') res = await bountyErase(request, env);
     else if (url.pathname === '/api/incident') res = await incidentRoute(request, env, ctx);
+    else if (url.pathname === '/api/drive-rank') res = await driveRankRoute(request, env);
     else if (url.pathname === '/api/bounty-merge') res = await bountyMerge(request, env);
     else if (url.pathname === '/api/chips-me') res = await chipsMe(request, env);
     else if (url.pathname === '/api/points-summary') res = await pointsSummary(request, env);

@@ -70,6 +70,7 @@ export function section(L, s) {
 }
 export const typeAt = (L, s) => L.types[L.runs[find(L.runs, s, 0)][2]];
 // 主程式的 neighbors()。這是候選清單，真正會不會畫另由 drawable() 判斷。
+// 高度照主程式畫出來的樣子：同一種結構、同一層的鄰股，離本線 7.2 m 內跟本線同高，到 12.2 m 平滑回到自己的高度。
 export function neighbors(L, s, c = section(L, s)) {
   const out = [], own = typeAt(L, s);
   L.parallel.forEach((u, path) => {
@@ -80,7 +81,8 @@ export function neighbors(L, s, c = section(L, s)) {
     if (Math.abs(delta) < .06) return;
     const type = L.types[p[4]], other = type.layer != null && own.layer != null && type.layer !== own.layer;
     if (Math.abs(h - c.h) > 4.5 || other && Math.abs(delta) < 8 && Math.abs(h - c.h) > 1.35) return;
-    out.push({path, delta, h, E, N, way: String(type.way), type});
+    const flat = type.kind === own.kind && !other ? smooth((12.2 - Math.abs(delta)) / 5) : 0;
+    out.push({path, delta, h: h + (c.h - h) * flat, E, N, way: String(type.way), type});
   });
   return out.sort((a, b) => Math.abs(a.delta) - Math.abs(b.delta));
 }
@@ -128,7 +130,7 @@ export function sceneFactory(root, cab, {yards = readYards(root), extra = {}} = 
       neighbors: (r, h = style.crossSection(r)) => neighbors(L, a.s + r, {E: E0 + h.x, N: N0 - h.z, h: h.y, cs: h.cs, sn: h.sn}).map(v => ({...v, index: v.path, path: L.parallel[v.path], x: v.E - E0, y: v.h, z: N0 - v.N, s: r, cs: h.cs, sn: h.sn})),
       at: r => ({...typeAt(L, a.s + r)}), same: () => false, from: {cap: 0}, to: {cap: 0},
       // 雙線隧道同一孔裡的另一股，與主程式相同
-      boreOffset: r => { if (typeAt(L, a.s + r).kind !== 2) return 0; const h = style.crossSection(r); return style.neighbors(r, h).filter(v => v.type.kind === 2 && Math.abs(v.delta) > 2.15 && Math.abs(v.delta) < (box ? 6.25 : 5.85) && Math.abs(v.y - h.y) < .8).sort((p, q) => Math.abs(p.delta) - Math.abs(q.delta))[0]?.delta || 0; }
+      boreOffset: r => { if (typeAt(L, a.s + r).kind !== 2) return 0; const h = style.crossSection(r); return style.neighbors(r, h).filter(v => v.type.kind === 2 && Math.abs(v.delta) > 2.15 && Math.abs(v.delta) < (v.type.bore ? 8.5 : box ? 6.25 : 5.85) && Math.abs(v.y - h.y) < .8).sort((p, q) => Math.abs(p.delta) - Math.abs(q.delta))[0]?.delta || 0; }
     };
     const t = {id: line, i, key, scene23: key, a, b, L, length: b.s - a.s, kind: r => typeAt(L, a.s + r).kind, style, physical: {parallel: L.parallel, types: L.types}};
     const r = hook()(t); if (r?.style) Object.assign(style, r.style);
@@ -396,7 +398,8 @@ export function seats(L, k, points) {
 // 直接執行主程式包內決定月台側別與尺寸的函式，回傳 plan(line, i, yards)：
 // 起訖站的 {code, name, side, d, w, front, back, s, limit(s)…}。limit 用來重算月台會被股道擠到多窄。
 // move＝兩站月台沿線挪多少公尺（trip/feed.mjs 的 seat，地圖停車的地方離車窗站點很遠時）
-export function loadPlatforms(root) {
+// bare 只用車包自己的站模，不套停點表的月台範圍（重算那份表時用）。
+export function loadPlatforms(root, {bare} = {}) {
   const base = root + '/ride/tra/', read = f => fs.readFileSync(base + f, 'utf8'), {routes, shared, settings} = JSON.parse(read('routes.js').split(' = ')[1].replace(/;\s*$/, ''));
   const catalog = JSON.parse(read('runtime/catalog.js').split('=')[1].replace(/;\s*$/, '')), pack = read('packs/' + routes['tra-west-north-a'].pack + '.js'), view = read('view.js');
   const between = (a, b) => { const i = pack.indexOf(a), j = pack.indexOf(b, i); if (i < 0 || j < 0) throw Error('主程式包結構改變：找不到 ' + a.slice(0, 30)); return pack.slice(i, j); };
@@ -414,8 +417,8 @@ export function loadPlatforms(root) {
   }
   return (id, i, rideRoutes, ends = {}, move) => {
     const {c, line} = context(id); c.rideRoutes = rideRoutes; const t = c.Lp(line, i); t.scene23 = ends.id || id + '/' + i; lay(t, ends);
-    const st = c.Pp(t, {...c.railPhysical}); c.tw(t); dress(t, ends, move); c.Up(t, ...t.position(0)); c.keepTra1221(t);
-    return [st.from, st.to].map((e, k) => ({code: e.spec?.code, name: e.spec?.name, type: e.spec?.stationType, side: e.side, d: e.d, w: e.w, front: e.front, back: e.back, cap: e.cap, s: e.s ?? (k ? t.length : 0), widths: () => platformWidths(t, e)}));
+    const st = c.Pp(t, {...c.railPhysical}); c.tw(t); dress(t, ends, move, bare ? null : c.stop90); c.Up(t, ...t.position(0)); c.keepTra1221(t);
+    return [st.from, st.to].map((e, k) => ({code: e.spec?.code, name: e.spec?.name, type: e.spec?.stationType, fill: e.spec?.fill, side: e.side, d: e.d, w: e.w, front: e.front, back: e.back, cap: e.cap, s: e.s ?? (k ? t.length : 0), widths: as => platformWidths(t, as ? {...e, ...as} : e)}));
   };
 }
 // 與主程式 ZM() 相同：沿月台每 1 m 取被股道擠出的寬度，回傳站中心寬度與最窄處。

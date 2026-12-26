@@ -187,6 +187,7 @@ const MUST_KEEP = [
   // M4-B(2026-09-05)：leaflet-cdn 區塊已隨 Leaflet 一起從 index.html 拔掉，這裡跟著移除；
   // 留著會讓出貨鏈在「必要字串遺失」這一關直接 exit 1。
   '<!-- APP_REPLACE_START status-link', '<!-- APP_REPLACE_END status-link',
+  '<!-- APP_REPLACE_START drive-link', '<!-- APP_REPLACE_END drive-link',
   '臺灣輪廓：內政部', 'OpenStreetMap',
 ];
 for (const s of MUST_KEEP) {

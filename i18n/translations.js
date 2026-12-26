@@ -2,6 +2,9 @@
   'use strict';
   window.RAIL_I18N_MESSAGES = {
     en: {
+      "列車聲音": "Train sounds",
+      "列車視角、地圖跟車和月台視角的真車聲，取自公開授權的錄音，加上軌島在臺南錄的台鐵列車；錄音都經過剪接與濾波，再照畫面上的車速重排播放。取自 CC BY-SA 錄音的檔案，以同樣的授權公開": "The real train sounds in Ride view, on station platforms and while you follow a train on the map come from openly licensed recordings, plus TRA trains Rail Island recorded in Tainan. The recordings were cut and filtered, then rearranged and played to match the speed on screen. Files made from CC BY-SA recordings are released under the same license",
+      "錄音者、標題與授權": "Recordists, titles and licenses",
       "節目": "Podcast",
       "沿線小故事卡的「延伸收聽」連到 podcast《歡迎來到軌世界》（主持人胡皓宸，SoundOn 代管）各集的節目頁，經主持人同意列出；每集旁的一句介紹由軌島撰寫，節目內容著作權屬原節目所有": "The “Listen more” links on trackside story cards go to episode pages of the podcast 《歡迎來到軌世界》 (hosted by 胡皓宸, on SoundOn), listed with the host’s permission; the one-line note beside each episode is written by Rail Island, and the show’s content is copyrighted by the show",
       "歡迎來到軌世界（SoundOn）": "歡迎來到軌世界 (SoundOn)",
@@ -641,6 +644,9 @@
       '已接續追蹤 {system} {train} 次': 'Now following {system} train {train}',
     },
     ja: {
+      "列車聲音": "列車の音",
+      "列車視角、地圖跟車和月台視角的真車聲，取自公開授權的錄音，加上軌島在臺南錄的台鐵列車；錄音都經過剪接與濾波，再照畫面上的車速重排播放。取自 CC BY-SA 錄音的檔案，以同樣的授權公開": "列車視点、地図での追跡中、駅のホームで流れる実車の走行音は、公開ライセンスの録音と、軌島が台南で録音した台鉄の列車を使っています。録音は切り出しとフィルター処理を行い、画面の速度に合わせて並べ替えて再生しています。CC BY-SA の録音から作ったファイルは、同じライセンスで公開しています",
+      "錄音者、標題與授權": "録音者・タイトル・ライセンス",
       "節目": "番組",
       "沿線小故事卡的「延伸收聽」連到 podcast《歡迎來到軌世界》（主持人胡皓宸，SoundOn 代管）各集的節目頁，經主持人同意列出；每集旁的一句介紹由軌島撰寫，節目內容著作權屬原節目所有": "沿線こぼれ話カードの「関連番組」は、ポッドキャスト《歡迎來到軌世界》（ホスト：胡皓宸、SoundOn 配信）の各エピソードページへのリンクで、ホストの同意を得て掲載しています。各エピソードの一言紹介は軌島が書いたもので、番組内容の著作権は番組に帰属します",
       "歡迎來到軌世界（SoundOn）": "歡迎來到軌世界（SoundOn）",

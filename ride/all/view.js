@@ -14,7 +14,7 @@
     return;
   }
   const q = new URLSearchParams({ ...shared, ...settings[key], line, stop:0 });
-  for (const key of ['stop','tw1at','tw1lat','tw1lon','tw1wx','externalPlan','train90','date90','time90','run','s21clock','s21term','s21from','s21skip','s21dwell','at']) {
+  for (const key of ['stop','tw1at','tw1lat','tw1lon','tw1wx','externalPlan','train90','date90','time90','run','s21clock','s21term','s21from','s21skip','s21dwell','at','loco',...(input.has('drive') ? ['drive','unit'] : [])]) {
     if (input.has(key)) q.set(key, input.get(key));
   }
   for (const key of ['trees', 'twilight']) if (input.get(key) === '0') q.set(key, '0');
@@ -51,6 +51,16 @@
     return {train:q.get('train90'), stops, start:{part:0, leg:stop, t:0},
       parts:[{line:selected.id,first:0,last:stops.length-2,
         from:stops[0].name,to:stops.at(-1).name,stop:true}]};
+  }
+  // 開列車時沒有地圖告訴車窗現在在哪。太陽照這一段起站的經緯度算，冬天的南部才不會早十分鐘天黑。
+  async function whereabouts() {
+    const { placeAt } = await import('../../drive/core/weather.js');
+    const tell = () => {
+      const { line, leg } = window.core90, at = placeAt(line.p, line.stations[leg].s);
+      if (at) window.RideEnv?.set({ pos: { lon:at[0], lat:at[1] } });
+    };
+    window.RideDrive.on('ready', tell);
+    window.RideDrive.on('leg', () => setTimeout(tell, 1000)); // 換線時線路資料晚一步才換
   }
   async function boot() {
     const selected = catalog.find(r => r.id === line);
@@ -94,6 +104,7 @@
     await Promise.all([script('../../runtime/modules/people/cast.js'), script('book/' + line + '.js'),
       script('modules/ground/trees.js').catch(e => console.warn(e)),
       ...(line.startsWith('afr-') ? [script('../../runtime/modules/ground/forest-alishan.js').catch(e => console.warn(e))] : []), ...route.preload.map(src => script(src.replace('{line}', line)))]);
+    if (line.startsWith('afr-')) await script('modules/stopping/afr-berth.js');
     // 高鐵、機捷與淡海輕軌的通過站仍會切換站間，僅保留本班實際停靠站的到站預告。
     if (q.get('s21skip') && (window.rideStops || line.startsWith('ntdlrt-'))) {
       const {first, last, omit} = window.rideStops ?? {
@@ -109,11 +120,17 @@
       book.announce = book.announce.filter(item => !pass.has(item.leg));
     }
     const forest = line.startsWith('afr-');
+    let boarding;
     if (forest) {
       const trip = await import('./runtime/trip/c15m-ride.mjs');
-      await trip.install(q, q.get('externalPlan') === '1' ? null : demoPlan(selected,stop,q));
+      boarding = trip.install(q, q.get('externalPlan') === '1' ? null : demoPlan(selected,stop,q));
     }
-    await script('../packs/' + route.pack + '.js');
+    if (q.has('drive')) {
+      await script('../../runtime/modules/drive/drive.js');
+      whereabouts().catch(e => console.warn(e));
+    }
+    await boarding;
+    await (window.RideDrive?.pack ?? script)('../packs/' + route.pack + '.js');
     // 只續播因分頁隱藏而暫停的這一趟。回到地圖時保留的預載車廂必須靜音停駛。
     let resumeRide = null;
     const pauseOnHide = document.onvisibilitychange;

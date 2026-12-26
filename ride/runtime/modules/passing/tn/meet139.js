@@ -467,6 +467,8 @@ export async function mount90(scene, trip, old) {
     }
     return true;
   }
+  // 有兩股上下交叉（fly）的站間：對向那一股會從頭上或底下換到另一側，來車跟著同一股過去，到換回來為止
+  const over = !!trip.physical?.types.some((t) => t.fly);
   function laneRaw(s, side) {
     const c = trip.style.crossSection(s), d = trip.style.crossSection(s + 1);
     fwd.set(d.x - c.x, d.y - c.y, d.z - c.z).normalize();
@@ -474,21 +476,27 @@ export async function mount90(scene, trip, old) {
     const list2 = [];
     for (const n of trip.style.neighbors(s, c) || []) {
       const dx = n.x - c.x, dz = n.z - c.z, right = fwd.x * dz - fwd.z * dx > 0 ? 1 : -1, dist = Math.hypot(dx, dz);
-      if (right === side && dist > 2.6 && dist < 40) list2.push({ path: n.path, dist, lat: dx * left.x + dz * left.z, dy: n.y - c.y });
+      const on = right === side && dist > 2.6;
+      if ((on || over && side === -1) && dist < 40) list2.push({ path: n.path, dist, lat: dx * left.x + dz * left.z, dy: n.y - c.y, on, fly: n.type.fly });
     }
     return list2;
   }
   function lane(side) {
     if (lanes.has(side)) return lanes.get(side);
     const n = Math.ceil((trip.length + 400 - LANE_A) / LANE_STEP) + 1, lat = new Float32Array(n), dy = new Float32Array(n), real = new Uint8Array(n), hidden = new Uint8Array(n), path = new Array(n).fill(null);
-    let cur = null;
+    let cur = null, away = false, cross = -Infinity;
+    // 換邊的地方橫距本來就變得快，前後 100 m 內同一股不再磨平
+    const steep = new Uint8Array(n);
     for (let k = 0; k < n; k++) {
-      const s = LANE_A + k * LANE_STEP, list2 = laneRaw(s, side);
+      const s = LANE_A + k * LANE_STEP, list2 = laneRaw(s, side).filter((x) => x.on || x.fly || away && x.path === cur);
       let pick2 = cur != null && list2.find((x) => x.path === cur);
       if (!pick2) {
         pick2 = list2.filter((x) => x.dist < 14).sort((a, b) => a.dist - b.dist)[0];
         cur = pick2 ? pick2.path : null;
       }
+      away = !!pick2 && !pick2.on;
+      if (pick2?.fly) cross = k, steep.fill(1, Math.max(0, k - 50), k + 1);
+      else if (k - cross <= 50) steep[k] = 1;
       if (bore139 && s > (trip.style.from.cap || 0) + 6 && s < trip.length - (trip.style.to.cap || 0) - 6 && trip.kind(s) === 2) {
         hidden[k] = 1;
         lat[k] = k ? lat[k - 1] : -side * sideDefault;
@@ -522,7 +530,7 @@ export async function mount90(scene, trip, old) {
     for (let k = 0; k + 1 < n; k++) {
       if (hidden[k] || hidden[k + 1]) continue;
       const D = raw[k + 1] - raw[k], DY = rawY[k + 1] - rawY[k];
-      if (Math.abs(D) <= 0.15 && Math.abs(DY) <= 0.15) continue;
+      if (Math.abs(D) <= 0.15 && Math.abs(DY) <= 0.15 || steep[k] && path[k] && path[k] === path[k + 1]) continue;
       const Lm = Math.min(600, Math.max(60, 43 * Math.abs(D))), h = Math.round(Lm / 2 / LANE_STEP);
       const a = Math.max(0, k - h), b = Math.min(n - 1, k + 1 + h);
       for (let j = a; j <= b; j++) {
@@ -768,6 +776,12 @@ export async function mount90(scene, trip, old) {
           fitHud(h, hudText);
         }
       }
+    }
+    // 給放會車聲的看：耳朵旁邊那條對向軌道。apart 是隔著隧道牆或那裡沒有軌道，聽不到；lat 是隔幾公尺，左邊是正的
+    if (nose != null) {
+      const ear = eye - (st.view === "salon" ? window.rideDoors?.offset ?? 70.5 : 0), side = G.sys === "metro" ? -1 : 1, c = trip.style.crossSection(ear), beside = railAt(ear, side, tmp);
+      state.apart = beside.hidden;
+      state.lat = beside.hidden ? 0 : -side * Math.hypot(beside.x - c.x, beside.z - c.z);
     }
     return nose;
   };

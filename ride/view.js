@@ -13,7 +13,7 @@
     return;
   }
   const q = new URLSearchParams({ ...shared, ...settings[group], line });
-  for (const key of ['stop','tw1at','tw1lat','tw1lon','tw1wx']) {
+  for (const key of ['stop','tw1at','tw1lat','tw1lon','tw1wx',...(input.has('drive') ? ['drive','unit','at'] : [])]) {
     if (input.has(key)) q.set(key, input.get(key));
   }
   for (const key of ['trees', 'twilight']) if (input.get(key) === '0') q.set(key, '0');
@@ -51,7 +51,8 @@
       ...route.preload.map(src => script(src.replace('{line}', line)))
     ]);
     await script('modules/people/cast.js');
-    await script('../packs/' + route.pack + '.js');
+    if (q.has('drive')) await script('modules/drive/drive.js');
+    await (window.RideDrive?.pack ?? script)('../packs/' + route.pack + '.js');
     // 只續播因分頁隱藏而暫停的這一趟。回到地圖時保留的預載車廂必須靜音停駛。
     let resumeRide = null;
     const pauseOnHide = document.onvisibilitychange;

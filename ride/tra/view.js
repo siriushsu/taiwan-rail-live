@@ -13,7 +13,7 @@
     return;
   }
   const q = new URLSearchParams({ ...shared, ...settings[line], line });
-  for (const key of ['stop','tw1at','tw1lat','tw1lon','tw1wx','externalPlan','train90','date90','time90','run','s21clock']) {
+  for (const key of ['stop','tw1at','tw1lat','tw1lon','tw1wx','externalPlan','train90','date90','time90','run','s21clock',...(input.has('drive') ? ['drive','unit'] : [])]) {
     if (input.has(key)) q.set(key, input.get(key));
   }
   for (const key of ['trees', 'twilight']) if (input.get(key) === '0') q.set(key, '0');
@@ -169,6 +169,10 @@ function yard1221(t){
   const sample=(u,v,z)=>({s:mix(u.s,v.s,z),x:mix(u.x,v.x,z),y:mix(u.y,v.y,z),z:mix(u.z,v.z,z),sn:mix(u.sn,v.sn,z),cs:mix(u.cs,v.cs,z)})
  const joins=[...new Set(paths.flatMap(p=>p.map(v=>home+sign*v[0])))].sort((a,b)=>a-b)
  const short=paths.map(p=>p[p.length-1][0]-p[0][0]<12)
+ // 補畫股道的兩頭：後面沒有另一條補畫折線接著的，股道之間的碎石在 FADE 公尺內收成主程式那樣的路肩與草坡（比補畫的高 0.43 m），兩邊接得起來。
+ const FADE=14,meet=(v,p,i)=>paths.some((q,k)=>q!==p&&k>=old&&Math.abs(q[i?0:q.length-1][0]-v[0])<2.5&&Math.abs(q[i?0:q.length-1][1]-v[1])<.6)
+ const tips=paths.map((p,j)=>j<old?[]:[p[0],p[p.length-1]].filter((v,i)=>!meet(v,p,i)).map(v=>v[0]))
+ const fading=(j,s)=>Math.max(0,...tips[j].map(v=>1-Math.abs((s-home)*sign-v)/FADE))
  // 獨立橋的橋面：相鄰的股道併成同一片，[左, 右, 左（下一斷面）, 右（下一斷面）]。
  const strips=(list,half,gap)=>{
   const out=[]
@@ -195,9 +199,24 @@ function yard1221(t){
   const ends=[a,b].map((o,j)=>({...o,get y(){end=j;return o.y}})),level=(p,q)=>Math.abs(p-q)<1e-6?p:{valueOf:()=>end?q:p}
   const face=(L,R,color,batch=side,dy=0,from=130,to=300)=>batch.span(ends,[L[0],level(L[2]+dy,L[3]+dy),from],[R[0],level(R[2]+dy,R[3]+dy),to],color,[L[1],R[1]])
   const plate=(L,R)=>{face(L,R,"#a7a69e");face(L,R,"#615f58",side,-.77)}
+  // 盡頭線的端面：和兩側一樣的草坡，從路基邊緣斜到坡腳。沒有這一面，從外面看過去邊坡只剩一層皮。
+  // x、y 是斷面 j 上的兩點 [橫距, 高度]；corner 是側坡的坡腳橫距，這時只補兩面坡之間的轉角。
+  const bottom=-Math.min(6,Math.max(.9,a.y,b.y)+.65)
+  const tip=(j,x,y,corner)=>{
+   const h=[a,b][j],foot=Math.min(bottom,x[1]-.4,y[1]-.4),s=h.s+(j*2-1)*(top-bottom)*1.4,out=st.crossSection(s),bend=corner!=null
+   const long=(Math.max(x[1],y[1])-foot)*1.4>=4
+   const pair=[{...h,get y(){end=0;return h.y}},{...out,s,get y(){end=1;return h.y}}]
+   bed.span(pair,[x[0],level(x[1],foot),long?380:130],[bend?corner:y[0],bend?foot:level(y[1],foot),long?510:300],long?grass(j):soil(1),[x[0],y[0]])
+  }
   // 股道之間是碎石，往下成了邊坡就漸漸轉成草色，和主程式的草坡相接
   const soil=u=>"#"+[[230,228],[221,250],[202,158]].map(([p,q])=>Math.round(mix(p,q,Math.round(u*8)/8)).toString(16)).join("")
+  // 露在外側的長坡：跟主程式草坡同一個色調。一格只能一個顏色，深淺只差一點點，差大了會看出方塊
+  const grass=i=>{
+   const p=a.s*.31+i*.8,v=.5+.5*Math.sin(p+1.7*Math.sin(p*.37+i*.5))
+   return "#"+[[186,206],[203,223],[110,130]].map(([x,y])=>Math.round(mix(x,y,v)).toString(16)).join("")
+  }
   if(deck)for(const o of list)plate(edge(o,-1),edge(o,1))
+  for(const o of list)for(const j of [0,1])if(o.cut?.[j])tip(j,...[-1,1].map(way=>[edge(o,way)[j],edge(o,way)[j+2]]))
   for(let k=0;k<=all.length;k++){
    const A=all[k-1],B=all[k]
    if(A&&B){
@@ -211,12 +230,14 @@ function yard1221(t){
     const sink=[],free=[],drop=v=>v<.62?v*.67/.62:.67+(v-.62)/1.4
     const cut=[0,1].map(j=>{
      const g=R[j]-L[j]||1e-6,e=R[j+2]-L[j+2],m=Math.min(.62,g/2),x=Math.max(m,Math.min(g-m,(g-1.4*e)/2))
-     sink[j]=inner?0:Math.max(0,Math.min(1,Math.max((gap[j]-wide[j])/2,(Math.abs(e)-.6)/.6)))
+     const fade=inner?0:Math.max(A.fade?.[j]??0,B.fade?.[j]??0),fall=v=>Math.max(0,drop(v)-.43*fade)
+     sink[j]=inner?0:Math.max(fade,Math.min(1,Math.max((gap[j]-wide[j])/2,(Math.abs(e)-.6)/.6)))
      free[j]=x>m&&x<g-m
-     return [0,Math.min(.62,x),x,g-Math.min(.62,g-x),g].map(d=>[d,mix(L[j+2]+e*d/g,Math.max(L[j+2]-Math.max(drop(d),-e*d/g),R[j+2]-Math.max(drop(g-d),e*(g-d)/g)),sink[j]),130+170*d/g])
+     return [0,Math.min(.62,x),x,g-Math.min(.62,g-x),g].map(d=>[d,mix(L[j+2]+e*d/g,Math.max(L[j+2]-Math.max(fall(d),-e*d/g),R[j+2]-Math.max(fall(g-d),e*(g-d)/g)),sink[j]),130+170*d/g])
     })
     if(!deck&&(Math.min(...sink)<1||!free.every(Boolean)&&!(A.h[0]>B.h[0]?A:B).rail)){
      const deep=(sink[0]+sink[1])/2,at=i=>[L[0]+cut[0][i][0],L[1]+cut[1][i][0],cut[0][i][1],cut[1][i][1]],tone=(i,v)=>mix((cut[0][i][2]+cut[1][i][2])/2,v,deep)
+     for(const j of [0,1])if(A.cut?.[j]||B.cut?.[j])for(let i=0;i<4;i++)tip(j,[at(i)[j],at(i)[j+2]],[at(i+1)[j],at(i+1)[j+2]])
      if(!deep)face(L,R,soil(0),bed)
      else for(let i=0;i<4;i++)face(at(i),at(i+1),soil(i%3?deep:0),bed,0,tone(i,i<2?130:300),tone(i+1,i<2?300:130))
      continue
@@ -230,7 +251,17 @@ function yard1221(t){
     const foot=Math.min(-Math.min(6,Math.max(.9,a.y,b.y)+.65),S[2]-.4),run=o.old?0:(S[2]-foot)*1.4
     const slope=[S[0]+way*run,S[1]+way*run,foot,foot+S[3]-S[2]]
     if(o.old){face(E,S,"#968a72");face(S,slope,"#817761")}
-    else{face(E,S,soil(0),bed);face(S,slope,soil(1),bed)}
+    else{
+     // 這一批的紋理是道碴與水泥，整片拉開會變成平綠；長坡分成幾條，各貼沒有深淺帶的那一段（380～510）
+     const n=Math.max(1,Math.round(run/2)),at=i=>S.map((v,k)=>mix(v,slope[k],i/n))
+     face(E,S,soil(0),bed)
+     if(run<4)face(S,slope,soil(1),bed)
+     else for(let i=0;i<n;i++)face(at(i),at(i+1),grass(i),bed,0,i%2?510:380,i%2?380:510)
+    }
+    for(const j of [0,1])if(o.cut?.[j]){
+     tip(j,[E[j],E[j+2]],[S[j],S[j+2]])
+     tip(j,[S[j],S[j+2]],[S[j],S[j+2]],slope[j])
+    }
    }
   }
  }
@@ -253,6 +284,11 @@ function yard1221(t){
   })
   bridges[j].push([l,r,lone])
   return lone
+ }
+ // 這一股到斷面 s 就沒有了，而且 3 m 內沒有別股可接
+ const stub=(j,v,s,way,rails)=>{
+  const x=(s+way*.2-home)*sign
+  return value(paths[j],x)==null&&[...rails,...v.ds.filter((_,k)=>k!==j),...paths.map(q=>value(q,x)*v.gap||null)].every(d=>d==null||Math.abs(d-v.ds[j])>3)
  }
  const draw=(a,b,wire,bed,side,rail)=>{
   const p=section(a.s,a),q=section(b.s,b)
@@ -307,7 +343,7 @@ function yard1221(t){
   }
   if(f&&t.kind((a.s+b.s)/2)===0&&old<paths.length){
    const list=[]
-   for(let j=0;j<paths.length;j++)if(p.ds[j]!=null&&q.ds[j]!=null&&!short[j])list.push({v:[p.ds[j],q.ds[j]],h:[p.hs[j],q.hs[j]],old:j<old})
+   for(let j=0;j<paths.length;j++)if(p.ds[j]!=null&&q.ds[j]!=null&&!short[j])list.push({v:[p.ds[j],q.ds[j]],h:[p.hs[j],q.hs[j]],old:j<old,fade:[fading(j,a.s),fading(j,b.s)],cut:[p,q].map((v,k)=>stub(j,v,[a,b][k].s,k*2-1,protectedRails.map(r=>r[k])))})
    if(list.length)formation(a,b,list,protectedRails,lift,bed,side,false)
   }else if(f&&t.kind((a.s+b.s)/2)===0){
    const hull=v=>[Math.min(0,...v.ds)-1.63,Math.max(0,...v.ds)+1.63]
@@ -403,7 +439,7 @@ function yard1221(t){
 }
 function keepTra1221(t){
  yard1221(t)
- const k=t.id+"/"+t.i,ranges=({"tra-mountain-a/1":[[2200,2760,14,"194146307","26547680"]],"tra-mountain-a/7":[[1308,1808,49,"479817561","26547688"]],"tra-mountain-a/8":[[2370,2556,53,"442254426","26547677"]],"tra-mountain-b/13":[[4148,4336,13,"26547677","442254426"]],"tra-mountain-b/14":[[788,1288,17,"26547688","479817561"]],"tra-mountain-b/20":[[3146,3766,48,"26547680","194146307"]],"tra-pingtung-a/2":[[1260,1576,0,"595516467","574405403"]],"tra-pingtung-b/17":[[144,460,20,"574405403","595516467"]],"tra-taitung-b/6":[[60,726,9,"549750562","74928729"]],"tra-west-south-a/42":[[192,282,172,"576403132","595516459"]],"tra-west-south-a/43":[[1284,1408,172,"576403132","595516459"]],"tra-west-south-a/44":[[246,284,172,"576403132","595516459"]],"tra-west-south-b/0":[[630,666,0,"595516459","576403132"]],"tra-west-south-b/1":[[370,496,0,"595516459","576403132"]],"tra-west-south-b/2":[[818,906,0,"595516459","576403132"]],"tra-yilan-a/14":[[1228,1318,58,"194064884","194064882"]],"tra-yilan-a/16":[[1524,3420,72,"107096201","194060810"]],"tra-yilan-a/18":[[4118,4192,85,"107096260","194060017"],[4220,4456,85,"107096260","194060017"]],"tra-yilan-a/22":[[620,640,105,"193630412","193939740"]],"tra-yilan-b/3":[[3912,3942,22,"193939740","193630412"]],"tra-yilan-b/7":[[942,1172,38,"194060017","107096260"],[1204,1276,38,"194060017","107096260"]],"tra-yilan-b/9":[[1980,3876,54,"194060810","107096201"]],"tra-yilan-b/11":[[3400,3490,68,"194064882","194064884"]],"tra-north-link-a/5":[[818,3658,32,"197175334","178547501"]],"tra-north-link-b/6":[[4158,7030,44,"178547501","197175334"]],"tra-mountain-a/6":[[9008,9142,47,"479986429","26547691"]],"tra-mountain-b/15":[[1730,1868,18,"26547691","479986429"]],"tra-coast-a/10":[[660,740,30,"25367792","211870538"]],"tra-coast-b/6":[[4522,4602,31,"211870538","25367792"]],"tra-pingtung-a/3":[[104,1280,0,"595516467","574405403"]],"tra-pingtung-a/4":[[110,1018,0,"595516467","574405403"]],"tra-pingtung-b/15":[[2768,3678,20,"574405403","595516467"]],"tra-pingtung-b/16":[[178,1354,20,"574405403","595516467"]],"tra-taitung-a/19":[[1544,2212,34,"74928729","549750562"]],"tra-taitung-a/20":[[60,2412,34,"74928729","549750562"]],"tra-taitung-b/5":[[3768,6120,9,"549750562","74928729"]],"tra-west-south-a/39":[[1242,1970,172,"576403132","595516459"]],"tra-west-south-a/40":[[86,1050,172,"576403132","595516459"]],"tra-west-south-a/41":[[86,1504,172,"576403132","595516459"]],"tra-west-south-b/3":[[184,1604,0,"595516459","576403132"]],"tra-west-south-b/4":[[86,1052,0,"595516459","576403132"]],"tra-west-south-b/5":[[88,816,0,"595516459","576403132"]]})[k]||[],joints=({"tra-west-north-a/9":[[828,834,24,"23403470","194118022",[4.5156,4.5475,4.5798,4.6124]],[2150,2258,25,"194118022","194118021",[5.1131,5.0869,5.0597,5.0318,5.0033,4.9748,4.9463,4.918,4.8899,4.8622,4.8352,4.8091,4.7841,4.7605,4.7384,4.718,4.6993,4.6823,4.6672,4.6539,4.6426,4.6332,4.6259,4.6208,4.6177,4.6167,4.6177,4.6209,4.6261,4.6333,4.6426,4.6537,4.6664,4.6806,4.6959,4.7121,4.7291,4.7467,4.7646,4.7827,4.8008,4.8186,4.8361,4.8531,4.8693,4.8845,4.8987,4.9115,4.9228,4.9325,4.9403,4.946,4.9495,4.9508,4.9499]],[5662,5724,26,"194118021","194118023",[3.0531,3.0577,3.0631,3.0693,3.0764,3.0844,3.0935,3.1036,3.1148,3.127,3.1403,3.1546,3.17,3.1864,3.2039,3.2224,3.2417,3.2618,3.2826,3.304,3.3259,3.3482,3.3708,3.3934,3.416,3.4383,3.4602,3.4815,3.502,3.5216,3.5403,3.558]]],"tra-west-north-b/26":[[686,750,92,"615600482","194118011",[3.5567,3.5401,3.5226,3.5041,3.4847,3.4644,3.4433,3.4218,3.3998,3.3777,3.3556,3.3336,3.3119,3.2906,3.2699,3.2497,3.2303,3.2118,3.1941,3.1774,3.1618,3.1473,3.1338,3.1214,3.11,3.0996,3.0904,3.0821,3.0749,3.0686,3.0632,3.0586,3.0547]],[4152,4260,93,"194118011","194118012",[4.953,4.9525,4.9498,4.9447,4.9376,4.9285,4.9176,4.9051,4.8912,4.8762,4.8601,4.8432,4.8256,4.8076,4.7893,4.771,4.7527,4.7348,4.7174,4.7006,4.6847,4.6699,4.6565,4.6446,4.6345,4.6265,4.6204,4.6165,4.6146,4.6148,4.6172,4.6216,4.6282,4.6368,4.6475,4.6602,4.6748,4.6912,4.7094,4.7294,4.7511,4.7743,4.799,4.8249,4.8518,4.8794,4.9075,4.9358,4.9643,4.9928,5.0213,5.0494,5.0768,5.1031,5.1281]],[5576,5582,94,"194118012","194118031",[4.538,4.5119,4.486,4.4605]]]})[k]||[]
+ const k=t.id+"/"+t.i,ranges=({"tra-mountain-a/1":[[2200,2760,14,"194146307","26547680"]],"tra-mountain-a/7":[[1308,1808,49,"479817561","26547688"]],"tra-mountain-a/8":[[2370,2556,53,"442254426","26547677"]],"tra-mountain-b/13":[[4148,4336,13,"26547677","442254426"]],"tra-mountain-b/14":[[788,1288,17,"26547688","479817561"]],"tra-mountain-b/20":[[3146,3766,48,"26547680","194146307"]],"tra-pingtung-a/2":[[1260,1576,0,"595516467","574405403"]],"tra-pingtung-b/17":[[144,460,20,"574405403","595516467"]],"tra-taitung-b/6":[[60,726,9,"549750562","74928729"]],"tra-west-south-a/42":[[192,282,172,"576403132","595516459"]],"tra-west-south-a/43":[[1284,1408,172,"576403132","595516459"]],"tra-west-south-a/44":[[246,284,172,"576403132","595516459"]],"tra-west-south-b/0":[[630,666,0,"595516459","576403132"]],"tra-west-south-b/1":[[370,496,0,"595516459","576403132"]],"tra-west-south-b/2":[[818,906,0,"595516459","576403132"]],"tra-yilan-a/14":[[1228,1318,58,"194064884","194064882"]],"tra-yilan-a/16":[[1524,3420,72,"107096201","194060810"]],"tra-yilan-a/18":[[4118,4192,85,"107096260","194060017"],[4220,4456,85,"107096260","194060017"]],"tra-yilan-a/22":[[620,640,105,"193630412","193939740"]],"tra-yilan-b/3":[[3912,3942,22,"193939740","193630412"]],"tra-yilan-b/7":[[942,1172,38,"194060017","107096260"],[1204,1276,38,"194060017","107096260"]],"tra-yilan-b/9":[[1980,3876,54,"194060810","107096201"]],"tra-yilan-b/11":[[3400,3490,68,"194064882","194064884"]],"tra-north-link-a/5":[[818,3658,32,"197175334","178547501"]],"tra-north-link-b/6":[[4158,7030,44,"178547501","197175334"]],"tra-mountain-a/6":[[9008,9142,47,"479986429","26547691"]],"tra-mountain-b/15":[[1730,1868,18,"26547691","479986429"]],"tra-coast-a/10":[[660,740,30,"25367792","211870538"]],"tra-coast-b/6":[[4522,4602,31,"211870538","25367792"]],"tra-pingtung-a/3":[[104,1280,0,"595516467","574405403"]],"tra-pingtung-a/4":[[110,1018,0,"595516467","574405403"]],"tra-pingtung-b/15":[[2768,3678,20,"574405403","595516467"]],"tra-pingtung-b/16":[[178,1354,20,"574405403","595516467"]],"tra-taitung-a/19":[[1544,2212,34,"74928729","549750562"]],"tra-taitung-a/20":[[60,2412,34,"74928729","549750562"]],"tra-taitung-b/5":[[3768,6120,9,"549750562","74928729"]],"tra-west-south-a/39":[[1242,1970,172,"576403132","595516459"]],"tra-west-south-a/40":[[86,1050,172,"576403132","595516459"]],"tra-west-south-a/41":[[86,1504,172,"576403132","595516459"]],"tra-west-south-b/3":[[184,1604,0,"595516459","576403132"]],"tra-west-south-b/4":[[86,1052,0,"595516459","576403132"]],"tra-west-south-b/5":[[88,816,0,"595516459","576403132"]],"tra-taitung-a/0":[[1770,1794,44,"372059091","700495282"]],"tra-taitung-b/25":[[6322,6346,43,"372059091","700495282"]],"tra-south-link-a/4":[[13106,17526,15,"81151569","575070551"],[17938,17978,16,"81151563","575070553"],[18856,19450,18,"81151552","575070557"]],"tra-south-link-b/6":[[3714,4308,18,"81151552","575070557"],[5186,5226,16,"81151563","575070553"],[5638,10058,15,"81151569","575070551"]],"tra-west-north-a/7":[[3672,3690,127,"365993923","365993922"],[3690,3694,21,"365993923","381111235"],[4520,4614,21,"194118020","194118029"]],"tra-west-north-b/28":[[512,548,98,"194118029","194118020"]]})[k]||[],joints=({"tra-west-north-a/9":[[828,834,24,"23403470","194118022",[4.5156,4.5475,4.5798,4.6124]],[2150,2258,25,"194118022","194118021",[5.1131,5.0869,5.0597,5.0318,5.0033,4.9748,4.9463,4.918,4.8899,4.8622,4.8352,4.8091,4.7841,4.7605,4.7384,4.718,4.6993,4.6823,4.6672,4.6539,4.6426,4.6332,4.6259,4.6208,4.6177,4.6167,4.6177,4.6209,4.6261,4.6333,4.6426,4.6537,4.6664,4.6806,4.6959,4.7121,4.7291,4.7467,4.7646,4.7827,4.8008,4.8186,4.8361,4.8531,4.8693,4.8845,4.8987,4.9115,4.9228,4.9325,4.9403,4.946,4.9495,4.9508,4.9499]],[5662,5724,26,"194118021","194118023",[3.0531,3.0577,3.0631,3.0693,3.0764,3.0844,3.0935,3.1036,3.1148,3.127,3.1403,3.1546,3.17,3.1864,3.2039,3.2224,3.2417,3.2618,3.2826,3.304,3.3259,3.3482,3.3708,3.3934,3.416,3.4383,3.4602,3.4815,3.502,3.5216,3.5403,3.558]]],"tra-west-north-b/26":[[686,750,92,"615600482","194118011",[3.5567,3.5401,3.5226,3.5041,3.4847,3.4644,3.4433,3.4218,3.3998,3.3777,3.3556,3.3336,3.3119,3.2906,3.2699,3.2497,3.2303,3.2118,3.1941,3.1774,3.1618,3.1473,3.1338,3.1214,3.11,3.0996,3.0904,3.0821,3.0749,3.0686,3.0632,3.0586,3.0547]],[4152,4260,93,"194118011","194118012",[4.953,4.9525,4.9498,4.9447,4.9376,4.9285,4.9176,4.9051,4.8912,4.8762,4.8601,4.8432,4.8256,4.8076,4.7893,4.771,4.7527,4.7348,4.7174,4.7006,4.6847,4.6699,4.6565,4.6446,4.6345,4.6265,4.6204,4.6165,4.6146,4.6148,4.6172,4.6216,4.6282,4.6368,4.6475,4.6602,4.6748,4.6912,4.7094,4.7294,4.7511,4.7743,4.799,4.8249,4.8518,4.8794,4.9075,4.9358,4.9643,4.9928,5.0213,5.0494,5.0768,5.1031,5.1281]],[5576,5582,94,"194118012","194118031",[4.538,4.5119,4.486,4.4605]]]})[k]||[]
  const mouths=({"tra-west-north-a/1":[[1076,1078,4,5]],"tra-west-north-a/12":[[1716,1718,27,28],[1752,1754,28,29]],"tra-west-north-a/15":[[1614,1618,33,34],[1468,1470,32,33]],"tra-west-north-b/20":[[230,232,86,87],[376,380,87,88]],"tra-west-north-b/23":[[800,802,92,92],[764,766,91,92]],"tra-west-north-b/34":[[730,732,112,112]],"tra-mountain-a/1":[[2118,2122,13,14]],"tra-mountain-a/3":[[2334,2336,29,30]],"tra-mountain-a/4":[[320,324,35,36],[650,654,36,37]],"tra-mountain-a/6":[[706,708,44,45],[8056,8058,45,46]],"tra-mountain-a/8":[[2816,2818,53,54]],"tra-mountain-b/13":[[3886,3888,12,13],[3874,3876,11,12]],"tra-mountain-b/15":[[2814,2816,19,20]],"tra-mountain-b/17":[[3486,3490,26,27],[3818,3822,27,28]],"tra-mountain-b/18":[[3274,3276,33,34],[4244,4246,34,35]],"tra-coast-a/10":[[658,660,29,30],[740,742,30,31]],"tra-coast-b/6":[[4602,4604,31,31],[4520,4522,30,31]],"tra-pingtung-a/4":[[1016,1018,0,1]],"tra-pingtung-b/15":[[2766,2768,19,20]],"tra-south-link-a/4":[[208,212,2,3]],"tra-south-link-b/6":[[22952,22956,9,10]],"tra-taitung-a/16":[[1644,1648,19,20],[3952,3956,20,21]],"tra-taitung-a/17":[[1938,1942,23,24]],"tra-taitung-a/19":[[1542,1544,33,34]],"tra-taitung-b/6":[[726,728,9,10]],"tra-taitung-b/8":[[2884,2888,18,19],[1738,1742,16,17]],"tra-taitung-b/9":[[1620,1622,21,22],[3924,3928,22,23]],"tra-north-link-a/5":[[774,778,31,32],[3866,3872,32,33]],"tra-north-link-a/7":[[1302,1304,39,40],[11616,11618,40,40]],"tra-north-link-a/8":[[174,176,44,45],[1800,1802,45,46]],"tra-north-link-a/10":[[566,568,59,60],[400,402,58,59]],"tra-north-link-b/1":[[5316,5320,13,14],[5484,5486,14,15]],"tra-north-link-b/3":[[1924,1926,29,30],[3544,3546,30,31]],"tra-north-link-b/4":[[1492,1494,35,36],[11806,11808,36,37]],"tra-north-link-b/6":[[3942,3946,43,44],[7040,7044,44,45]],"tra-yilan-a/12":[[2342,2344,44,45],[1576,1580,43,44],[2484,2488,45,46]],"tra-yilan-a/13":[[1744,1746,50,51],[2160,2164,51,52]],"tra-yilan-a/14":[[814,816,57,58],[1516,1518,58,59]],"tra-yilan-a/18":[[3632,3634,82,83],[4494,4498,85,86],[4880,4884,88,89],[3364,3366,81,82],[4030,4034,84,85],[5002,5004,89,90],[4858,4860,87,88]],"tra-yilan-a/20":[[3094,3098,100,101]],"tra-yilan-a/22":[[338,342,104,105],[1932,1934,106,107],[2342,2344,107,107],[3800,3804,116,117],[3948,3950,117,118],[918,922,105,106]],"tra-yilan-a/23":[[2956,2958,119,120],[3256,3258,120,121],[3908,3912,123,124],[4290,4292,124,124]],"tra-yilan-b/2":[[798,800,2,3],[1176,1180,3,4]],"tra-yilan-b/3":[[2614,2616,20,21],[4212,4214,22,23],[590,592,7,8],[736,740,8,9],[2202,2204,19,20],[3630,3634,21,22]],"tra-yilan-b/5":[[498,502,25,26]],"tra-yilan-b/7":[[516,518,37,37],[900,902,38,38],[1756,1760,40,41],[394,398,36,37],[1358,1362,38,39],[2024,2026,41,42],[538,542,37,38]],"tra-yilan-b/11":[[3198,3200,67,68],[3900,3902,68,69]],"tra-yilan-b/12":[[2822,2826,72,73],[2404,2406,71,72]],"tra-yilan-b/13":[[1242,1244,77,78],[2324,2326,79,79],[1098,1100,76,77],[2008,2012,78,79]]})[k]||[]
  if(!ranges.length&&!joints.length&&!mouths.length)return
  const st=t.style,base=st.boreOffset
@@ -427,11 +463,13 @@ function keepTra1221(t){
  }
  const choose=(s,h,list,pad)=>{
   const a=st.at(s)
-  if(a.kind!==2||a.gauge!==1067||st.same(s))return
+  // 兩個方向的本線資料同一股（same）的地方，另一股是 fill_ride_parallels.mjs 補的（bore）才有得選
+  if(a.kind!==2||a.gauge!==1067||st.same(s)&&!list.some(v=>v.type.bore))return
   for(const [start,end,index,main,other] of ranges){
    if(s<start-pad||s>end+pad||a.way!==main)continue
    const q=list.find(v=>v.path===t.physical.parallel[index]&&v.type.way===other)
-   if(q&&q.type.kind===2&&q.type.gauge===1067&&a.layer===q.type.layer&&q.delta>2.15&&q.delta<(k==="tra-north-link-a/5"||k==="tra-north-link-b/6"?10.5:k==="tra-west-south-a/40"||k==="tra-west-south-b/4"?9.5:8.5)&&Math.abs(q.y-h.y)<.8&&q.cs*h.cs+q.sn*h.sn>.99)return {...q,rail1221:true}
+   const wide=q&&Math.abs(q.delta)
+   if(q&&q.type.kind===2&&q.type.gauge===1067&&a.layer===q.type.layer&&wide>2.15&&wide<(k==="tra-north-link-a/5"||k==="tra-north-link-b/6"?10.5:k==="tra-west-south-a/40"||k==="tra-west-south-b/4"?9.5:8.5)&&Math.abs(q.y-h.y)<.8&&q.cs*h.cs+q.sn*h.sn>.99)return {...q,rail1221:true}
   }
   for(const joint of joints){
    const [start,end,index,left,right,offset]=joint
@@ -450,6 +488,8 @@ function keepTra1221(t){
   const h=st.crossSection(s)
   return choose(s,h,st.neighbors(s,h),32)?.delta||orig
  }
+ // 地面挖洞與鄰車看不看得見，主程式各自問 style 這一孔多寬
+ if(ranges.some(([,,i])=>t.physical.parallel[i]?.some(v=>t.physical.types[v[4]].bore)))st.boreOffset=boreOffset
  t.rail1221=(s,h,list)=>{
   const q=seams.get(s)||choose(s,h,list,0)
   return q?[q,...list.filter(v=>v.path!==q.path)]:list
@@ -481,6 +521,16 @@ function keepTra1221(t){
       parts:[{line:selected.id,first:0,last:stops.length-2,
         from:stops[0].name,to:stops.at(-1).name,stop:true}]};
   }
+  // 開列車時沒有地圖告訴車窗現在在哪。太陽照這一段起站的經緯度算，冬天的南部才不會早十分鐘天黑。
+  async function whereabouts() {
+    const { placeAt } = await import('../../drive/core/weather.js');
+    const tell = () => {
+      const { line, leg } = window.core90, at = placeAt(line.p, line.stations[leg].s);
+      if (at) window.RideEnv?.set({ pos: { lon:at[0], lat:at[1] } });
+    };
+    window.RideDrive.on('ready', tell);
+    window.RideDrive.on('leg', () => setTimeout(tell, 1000)); // 換線時線路資料晚一步才換
+  }
   async function boot() {
     const selected = catalog.find(r => r.id === line);
     const stop = Number(q.get('stop'));
@@ -493,8 +543,13 @@ function keepTra1221(t){
     await Promise.all([script('../../runtime/modules/people/cast.js'), script('book/' + line + '.js'),
       script('modules/ground/trees.js').catch(e => console.warn(e)), ...route.preload.map(src => script(src.replace('{line}', line)))]);
     const trip = await import('./runtime/trip/c15m-ride.mjs');
-    await trip.install(q, q.get('externalPlan') === '1' ? null : demoPlan(selected,stop,q));
-    await script('../packs/' + route.pack + '.js');
+    const boarding = trip.install(q, q.get('externalPlan') === '1' ? null : demoPlan(selected,stop,q));
+    if (q.has('drive')) {
+      await script('../../runtime/modules/drive/drive.js');
+      whereabouts().catch(e => console.warn(e));
+    }
+    await boarding;
+    await (window.RideDrive?.pack ?? script)('../packs/' + route.pack + '.js');
     // 只續播因分頁隱藏而暫停的這一趟。回到地圖時保留的預載車廂必須靜音停駛。
     let resumeRide = null;
     const pauseOnHide = document.onvisibilitychange;

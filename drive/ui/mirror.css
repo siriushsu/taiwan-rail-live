@@ -1,0 +1,82 @@
+/* 後照鏡：跟儀表同一種卡片，靠右放在車速下面。--mw 是寬，--mr 離右邊多遠，--my 離上緣多遠；
+   開著的時候 hud.js 把整頁記成 data-mr（small、big、fold），上緣中間的卡片照 --mid、--cx 讓開它 */
+:root { --mr: max(var(--edge), calc(var(--sa-r) + 8px)); --my: 146px; --mw: clamp(150px, 19vw, min(300px, calc((100dvh - var(--lh) - 194px) * 1.77))); }
+:root:where(:has(.dc-root[data-pedals])) { --my: 172px; }                /* 緊急鈕在車速下面 */
+:root:is([data-mr=small], [data-mr=big]) { --mid: calc(var(--full) - 2 * max(0px, var(--mw) - var(--col))); }
+.mr, .mr-open { position: absolute; z-index: 1; right: var(--mr); top: calc(var(--st) + var(--my)); border: 1px solid var(--dc-line); background: var(--dc-paper); box-shadow: var(--shadow-1); pointer-events: auto; }
+.mr { width: var(--mw); padding: 4px; border-radius: 12px; }
+.mr-pic { position: relative; display: block; width: 100%; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: #10161f; color: #fff; font: inherit; cursor: pointer; touch-action: manipulation; }
+.mr-pic canvas { display: block; width: 100%; aspect-ratio: 16 / 9; }
+.mr-title, .mr-left { position: absolute; left: 5px; padding: 1px 8px; border-radius: 999px; background: rgba(12, 20, 36, .82); font-size: calc(13px * var(--ui)); font-weight: 800; line-height: 1.45; white-space: nowrap; }
+.mr-title { bottom: 5px; }
+.mr-left { top: 5px; background: #c9301f; }
+:root:has(.sc:not([hidden])) .mr-left { display: none; }   /* 停站指示已經寫著幾公尺 */
+/* 字小，按得到的範圍大 */
+.mr-fold { position: absolute; right: 4px; top: 4px; display: grid; justify-items: end; align-content: start; min-width: 56px; min-height: 44px; padding: 5px; border: 0; background: none; color: #fff; font: inherit; cursor: pointer; touch-action: manipulation; }
+.mr-fold span { padding: 1px 8px; border-radius: 999px; background: rgba(12, 20, 36, .82); font-size: calc(12px * var(--ui)); font-weight: 800; line-height: 1.5; }
+.mr-open { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px 0 10px; border-radius: 12px; color: var(--dc-ink); font: inherit; font-size: calc(14px * var(--ui)); font-weight: 800; cursor: pointer; touch-action: manipulation; }
+:root[data-arrive] :is(.mr, .mr-open) { display: none; }          /* 到站畫面出來就讓開 */
+:root[data-mr]:not([data-mr=""]) .ds-note { text-wrap: balance; }
+/* 放大：往畫面中間長，停在停站大牌下面；短訊息改到它左邊。矮的視窗站到右邊把手的左邊，才長得大 */
+@media (min-width: 600px), (orientation: landscape) and (min-height: 541px) {
+  :root[data-mr=big] { --mid: var(--full); --my: max(172px, calc(var(--m2, 0px) + 2px)); --mw: clamp(210px, 38vw, min(560px, calc((100dvh - var(--lh) - 224px) * 1.77))); }
+  :root[data-mr=big]:has(:is(.sc, .dh-alert):not([hidden])) .ds-note { --from: calc(max(var(--edge), calc(var(--sa-l) + 8px)) + var(--col) + 8px); --to: calc(var(--mr) + var(--mw) + 8px); left: calc((100vw + var(--from) - var(--to)) / 2); max-width: min(460px, calc(100vw - var(--from) - var(--to))); }
+}
+@media (min-width: 600px) and (min-height: 541px) and (max-height: 699px), (orientation: landscape) and (max-width: 599px) and (min-height: 541px) {
+  :root[data-mr=big] { --mr: calc(max(var(--edge), calc(var(--sa-r) + 8px)) + var(--lw) + 12px); --mw: clamp(150px, 34vw, calc((100dvh - var(--floor, 218px) - var(--my) - 28px) * 1.77)); }
+}
+/* 電腦右欄有資訊卡的時候，排到它左邊，短訊息再往左讓 */
+:root:has(.dc-root > .dk):is([data-mr=small], [data-mr=big], [data-mr=fold]) { --mr: calc(max(var(--edge), calc(var(--sa-r) + 8px)) + var(--col) + 12px); --my: max(196px, calc(var(--m2, 0px) + 2px)); --mid: var(--full); }
+:root:has(.dc-root > .dk):has(:is(.sc, .dh-alert):not([hidden])):is([data-mr=small], [data-mr=big]) .ds-note { --from: calc(max(var(--edge), calc(var(--sa-l) + 8px)) + var(--col) + 8px); --to: calc(var(--mr) + var(--mw) + 8px); left: calc((100vw + var(--from) - var(--to)) / 2); max-width: min(460px, calc(100vw - var(--from) - var(--to))); }
+
+/* 直拿：跟停站大牌、警示、任務卡同一欄，接在它們下面；右邊讓給暫停那排小鈕，短訊息再接在它下面 */
+@media (max-width: 599px) and (orientation: portrait) {
+  :root { --mw: 208px; --mid: var(--full); }
+  /* 放大：寬到右邊那排小鈕，高到指示牌；有短訊息時再留一行給它 */
+  :root[data-mr=big] { --mw: clamp(208px, calc((100dvh - max(8px, var(--sa-t)) - 60px - var(--m3, 56px) - var(--floor, 300px) - var(--say, 0px) - 18px) * 1.77), calc(100vw - 2 * var(--edge) - 52px)); }
+  :root[data-mr=big]:has(.ds-note:not([hidden])) { --say: 48px; }
+  .mr, .mr-open { left: var(--sl); right: auto; top: calc(var(--st) + 60px + var(--m3, 56px)); }
+  :root[data-mr]:not([data-mr=""]) .ds-note { left: var(--edge); max-width: calc(100vw - 2 * var(--edge) - 96px); transform: none; }   /* 右邊讓給快轉與緊急 */
+  :root:is(:lang(en), :lang(ja), :lang(ko)):has(.mr:not([hidden])) .ds-buttons [data-act=fast] > span { display: none; }   /* 外語的字長，會伸到小畫面上 */
+}
+/* 矮的手機：提示列小一號，才不會壓到指示牌 */
+@media (max-width: 599px) and (max-height: 700px) and (orientation: portrait) {
+  :root[data-mr]:not([data-mr=""]) .ds-note { padding: 7px 12px; font-size: calc(14px * var(--ui)); }
+}
+/* 橫拿：上緣中間分兩半，右半給後照鏡，左半是停站大牌（或「前方」）、警示與短訊息，由上往下排 */
+@media (orientation: landscape) and (max-height: 540px) {
+  :root { --mr: calc(50vw - var(--full) / 2); --mw: clamp(110px, calc(var(--full) * .42), 178px); }
+  :root[data-mr=big] { --mw: max(clamp(110px, calc(var(--full) * .42), 178px), min(calc(var(--full) - 202px), calc((100dvh - 146px) * 1.77))); }
+  :root[data-mr=fold] { --mw: calc(66px + 40px * var(--ui)); }
+  :root:is([data-mr=small], [data-mr=big], [data-mr=fold]) { --mid: calc(var(--full) - var(--mw) - 8px); --cx: calc(50vw - (var(--mw) + 8px) / 2); }
+  .mr, .mr-open { top: var(--st); }
+  .mr-open { max-width: var(--mw); }
+  .mr-open:lang(ja) { gap: 4px; padding: 0 6px; font-size: 13px; }
+  :root:is([data-mr=small], [data-mr=big]) .ds-note { font-size: min(calc(14px * var(--ui)), 4.8dvh); padding: 6px 12px; }
+  :root:has(:is(.dc-drawer, .ds-table):not([hidden])) .mr { display: none; }
+  /* 清單只留最近的一件 */
+  :root:is([data-mr=small], [data-mr=big]) .dh-strip[aria-expanded=true] :is(.dh-title, .dh-next ~ .dh-next, .dh-n-act) { display: none; }
+}
+/* 橫拿、中間很窄的（折疊機外螢幕、小手機）：分兩半都太窄，後照鏡改接在中間那一欄下面，短訊息站到指示牌的位置 */
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 700px) {
+  :root:is([data-mr=small], [data-mr=big], [data-mr=fold]) { --mid: var(--full); --cx: 50%; }
+  :root:is([data-mr=small], [data-mr=big]) { --mw: clamp(112px, calc((100dvh - max(8px, var(--sa-t)) - var(--m2, 0px) - max(var(--floor, 0px), 130px) - 20px) * 1.77), min(var(--full), var(--most, 150px))); }
+  :root[data-mr=big] { --most: 300px; }
+  :root .mr, :root .mr-open { left: 50%; right: auto; top: calc(max(8px, var(--sa-t)) + var(--m2, 0px)); transform: translateX(-50%); }
+  :root[data-mr=fold] .dh-strip[aria-expanded=true] :is(.dh-title, .dh-next ~ .dh-next), :root[data-mr=fold] .ds-coach { display: none; }
+  :root:is([data-mr=small], [data-mr=big], [data-mr=fold]):not(:has(.dg-note:not([hidden]))) .ds-note { left: 50%; top: calc(100dvh - max(var(--floor, 0px), var(--bar, 98px) + 62px)); margin: 0; max-width: var(--in); }
+  :root:is([data-mr=small], [data-mr=big], [data-mr=fold]):has(.ds-note:not([hidden])) .dg-sign { visibility: hidden; }
+}
+/* 直拿、矮的：清單只留最近的一件，後照鏡才有地方 */
+@media (max-width: 599px) and (max-height: 760px) and (orientation: portrait) {
+  :root:is([data-mr=small], [data-mr=big], [data-mr=fold]) .dh-strip[aria-expanded=true] :is(.dh-title, .dh-next ~ .dh-next) { display: none; }
+}
+/* 直拿的矮手機：一起出來的東西多，指示牌收成一行；停站大牌也在時，該怎麼做大牌上有，位置整個讓給後照鏡 */
+@media (max-width: 599px) and (max-height: 600px) and (orientation: portrait) {
+  :root { --mw: 178px; --dock: 226px; }
+  :root[data-mr=fold] .dh-strip[aria-expanded=true] :is(.dh-title, .dh-next ~ .dh-next), :root[data-mr=fold] .ds-coach { display: none; }
+  :root:has(.dc-root[data-pedals]) { --dock: 118px; }
+  :root[data-mr=big] { --mw: clamp(178px, calc((100dvh - max(8px, var(--sa-t)) - 60px - var(--m3, 56px) - var(--floor, 300px) - 18px) * 1.77), calc(100vw - 2 * var(--edge) - 52px)); }
+  :root:is([data-mr=small], [data-mr=big]):has(.sc:not([hidden])) { --mw: clamp(130px, calc((100dvh - max(8px, var(--sa-t)) - 60px - var(--m3, 56px) - var(--dock) - 18px) * 1.77), calc(100vw - 2 * var(--edge) - 52px)); }
+  :root:is([data-mr=small], [data-mr=big]):has(.sc:not([hidden])) .dg-sign, :root:has(.sc:not([hidden])):has(.ds-note:not([hidden])) .mr { visibility: hidden; }   /* 短訊息出來的兩三秒先給它 */
+}

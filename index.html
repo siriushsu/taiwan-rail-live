@@ -6374,7 +6374,7 @@ const takeEarlyMore = (() => {
 
   <footer class="site-foot">
     <details class="foot-box">
-      <summary><span>更新紀錄</span><span class="foot-sub">最後更新：2026/12/25</span></summary>
+      <summary><span>更新紀錄</span><span class="foot-sub">最後更新：2026/12/26</span></summary>
       <!-- 第一層是「最近更新」的檢視,不是正本:每一條都用 data-cl-of 指向第二層某條的 data-cl。
            要把一條擠出第一層之前,它的正本必須已經在第二層存在——2026-08-03 就踩過一次:8/1 的
            衛星計費那條只活在第一層(第二層只有一句夾在 7/25 條目裡、日期對不上的附帶說明),
@@ -6382,23 +6382,26 @@ const takeEarlyMore = (() => {
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
+        <li data-cl-of="drive1224"><span class="d">12/26</span><span>新增「開列車」：在列車視角按「自己開」，就換你開那班車，照指示按三顆鈕。也能從「更多」挑路線和車款：一開始有 15 款車，每條路線都有車開，另外 59 款開著開著就會拿到。</span></li>
+        <li data-cl-of="trainsounds1225"><span class="d">12/26</span><span>車聲換成真車錄音，會隨車速變化，列車視角、地圖跟車和月台都聽得到。高鐵、機捷、文湖線、普悠瑪、莒光號、DR1000、林鐵放自己的錄音，輕軌、中捷等用相近的車。</span></li>
         <li data-cl-of="tranocross1225"><span class="d">12/26</span><span>台鐵列車在地圖上不會再互相穿過或疊在一起：要走同一段軌道時，後面的車會在車站或岔路前等，前一班過了再走。即時資料斷線、快轉、回看過去的時刻也一樣。</span></li>
         <li data-cl-of="tratracks1225"><span class="d">12/26</span><span>台鐵軌道再修一輪：臺北往萬華的岔道照配線圖改正，南港補上第三月台，蘇澳新補上一條渡線；靠得太近的兩條線拉開，通霄、吉安、海端等站的停車位置移到月台中間。</span></li>
         <li data-cl-of="loopyield1225"><span class="d">12/26</span><span>山海號和平原號會讓路給台鐵的列車了：前面有車或對面來車時會先等，所以會比時刻表晚。</span></li>
         <li data-cl-of="ridedarkfolk1226"><span class="d">12/26</span><span>列車視角裡，列車離站後，車上的乘客不會再變成黑影。</span></li>
         <li data-cl-of="garagelight1225"><span class="d">12/26</span><span>收藏車庫的光影和材質重做了：列車有落地的影子，從車窗看得到車內；環形試跑、海岸行旅和每座場景的草地、水面、屋瓦都更細緻，幾座山坡也種上了樹。</span></li>
         <li data-cl-of="metrostops1225"><span class="d">12/25</span><span>捷運與輕軌的車站重新對過位置：地圖上的列車、車站標記、列車視角和地景地圖的車站建築，現在都在同一處，像是台北車站、中正紀念堂、中和、台北小巨蛋。</span></li>
-        <li data-cl-of="circularstack1225"><span class="d">12/25</span><span>地景地圖的環狀線中和、橋和、中原改成上下兩層，往大坪林的列車走上層，往新北產業園區的走下層。</span></li>
-        <li data-cl-of="ridesoon1225"><span class="d">12/25</span><span>列車視角快到站時，廣播改成「○○站，快到了」，站名重新錄過，也念得慢一點。離站時照舊播「下一站」。</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
       <details class="foot-more">
         <summary>完整更新歷史（依主題分類）</summary>
         <ul class="foot-list">
+        <li data-cl="drive1224"><span class="d">12/26</span><span>新增「開列車」：在列車視角按「自己開」，就換你開那班車，照指示按三顆鈕。也能從「更多」挑路線和車款：一開始有 15 款車，每條路線都有車開，另外 59 款開著開著就會拿到。</span></li>
+        <li data-cl="trainsounds1225"><span class="d">12/26</span><span>車聲換成真車錄音，會隨車速變化，列車視角、地圖跟車和月台都聽得到。高鐵、機捷、文湖線、普悠瑪、莒光號、DR1000、林鐵放自己的錄音，輕軌、中捷等用相近的車。</span></li>
         <li data-cl="tranocross1225"><span class="d">12/26</span><span>台鐵列車在地圖上不會再互相穿過或疊在一起：要走同一段軌道時，後面的車會在車站或岔路前等，前一班過了再走。即時資料斷線、快轉、回看過去的時刻也一樣。</span></li>
         <li data-cl="tratracks1225"><span class="d">12/26</span><span>台鐵軌道再修一輪：臺北往萬華的岔道照配線圖改正，南港補上第三月台，蘇澳新補上一條渡線；靠得太近的兩條線拉開，通霄、吉安、海端等站的停車位置移到月台中間。</span></li>
         <li data-cl="loopyield1225"><span class="d">12/26</span><span>山海號和平原號會讓路給台鐵的列車了：前面有車或對面來車時會先等，所以會比時刻表晚。</span></li>
+        <li data-cl="ridepingzhen1226"><span class="d">12/26</span><span>停在平鎮站的台鐵列車，現在進得去列車視角了。</span></li>
         <li data-cl="ridedarkfolk1226"><span class="d">12/26</span><span>列車視角裡，列車離站後，車上的乘客不會再變成黑影。</span></li>
         <li data-cl="garagelight1225"><span class="d">12/26</span><span>收藏車庫的光影和材質重做了：列車有落地的影子，從車窗看得到車內；環形試跑、海岸行旅和每座場景的草地、水面、屋瓦都更細緻，幾座山坡也種上了樹。</span></li>
         <li data-cl="ridehaifeng1224"><span class="d">12/25</span><span>列車視角做好海風號和山嵐號了：車內照改造後的樣子重做，有靠窗座位、圓桶椅、拱形隔屏和穿孔天花板；車外換上淺青綠和黃綠車身，車頭寫著車名。</span></li>
@@ -7282,6 +7285,7 @@ const takeEarlyMore = (() => {
         <!-- APP_REPLACE_START status-link:App 包內沒有 status.html 且其相對 API 呼叫在本機來源不通,App build 換成正式站絕對網址外開 -->
         <li><span class="d">狀態</span><a href="status.html">資料源連線狀態頁</a></li>
         <!-- APP_REPLACE_END status-link -->
+        <li id="trainSoundCredit"><span class="d">車聲</span><span>列車視角、地圖跟車和月台視角的真車聲，取自公開授權的錄音，加上軌島在臺南錄的台鐵列車；錄音都經過剪接與濾波，再照畫面上的車速重排播放。取自 CC BY-SA 錄音的檔案，以同樣的授權公開<br><a href="https://railisland.tw/data-sources/#train-sounds" target="_blank" rel="noopener">錄音者、標題與授權</a></span></li>
         <li id="podcastDataCredit"><span class="d">節目</span><span>沿線小故事卡的「延伸收聽」連到 podcast《歡迎來到軌世界》（主持人胡皓宸，SoundOn 代管）各集的節目頁，經主持人同意列出；每集旁的一句介紹由軌島撰寫，節目內容著作權屬原節目所有<br><a href="https://player.soundon.fm/p/4efe3bd7-e1c9-471d-8d8f-64cf0c5ae3b0" target="_blank" rel="noopener noreferrer">歡迎來到軌世界（SoundOn）</a></span></li>
       </ul>
       <p class="foot-note">本站為個人愛好者專案，與台灣鐵路公司及各捷運公司皆無關。台鐵套用官方即時誤點；北捷與環狀線營運時段依北捷官方秒級到站倒數逐班校正位置（環狀線由新北捷運營運，其到站倒數同源於北捷到站看板）；高捷、桃園機捷與高雄輕軌依官方到站看板即時校正；新北捷運淡海輕軌與安坑輕軌依官方列車動態即時校正；其餘捷運／輕軌依當日官方時刻表推演（軌島的資料來源沒有部分路線的逐班時刻，這些路線為班距推算）。實際到離站時刻請以各營運機構官方資訊為準。</p>
@@ -7577,6 +7581,9 @@ const takeEarlyMore = (() => {
          尾巴那格由 syncMoreSheet() 依 plusIsActive() 換字:未持證=看方案,已持證=已啟用(不對已付費的人推銷) -->
     <button class="ms-row" data-proxy="plusBtn" data-close="1" style="display:none"><span>軌島通行證</span><span class="ms-tail"><b id="msPassVal">看方案</b><span class="chev">›</span></span></button>
     <button class="ms-row" data-act="musicpl" data-close="1"><span>音樂播放器</span><span class="chev">›</span></button>
+    <!-- APP_REPLACE_START drive-link:開列車只放網頁版,App build 整列拿掉 -->
+    <a class="ms-row" id="driveLink" href="./drive/index.html"><span>開列車</span><span class="chev">›</span></a>
+    <!-- APP_REPLACE_END drive-link -->
     <a class="ms-row" id="tainanMemoryLink" href="./memories/tainan-2026-09-12/index.html"><span>台南地面鐵道・歷史重播</span><span class="chev">›</span></a>
     <a class="ms-row" id="tainanMemory1016Link" href="./memories/tainan-2026-10-16/index.html"><span>臺南地面鐵道最後一天・歷史重播</span><span class="chev">›</span></a>
     <div class="ms-row" data-act="language"><span>語言</span><span class="seg" id="msLangSeg" role="group" aria-label="選擇介面語言"><button data-lang="zh-TW">繁中</button><button data-lang="en">EN</button><button data-lang="ja">日本語</button><button data-lang="ko">한국어</button></span></div>
@@ -8375,7 +8382,7 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1224g：列車視角的車外視角擴到全部有車內的車款（台鐵、高鐵、捷運、輕軌、林鐵），塗裝、座椅、乘客、車燈與窗光跟車內一致。
 // v1224h：列車視角沿線的汽機車、道路與夜間街景、橋端接好、環島車進出臺北；車站標記整理；捷運停車點對到月台；高鐵當天加開班次依官網公告自動補班；軌道淡化也畫轉乘環。
 // v1225a：護照的巡軌島民稱號、路線完乘寫出還差哪一段；海風號改認冬季車次；列車視角車外視角補三款、林鐵與雪橇進場先對時；手機記憶體不夠時列車視角改用只載一個系統的頁面；列車視角的海風號與山嵐號、捷運與輕軌停車點；地景地圖臺中重蓋；列車視角沿線街景第四輪。
-const BUILD = 'v1226b';
+const BUILD = 'v1226c';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -25309,7 +25316,7 @@ function ambWebSet(o) {
     const g = w.gain.gain, t = ctx.currentTime;
     clearTimeout(w.stopTimer);
     g.cancelScheduledValues(t); g.setValueAtTime(g.value, t);
-    g.linearRampToValueAtTime(o.on ? o.gain : 0, t + (o.cut || !o.gain ? 0.018 : AMB_FADE_S));
+    g.linearRampToValueAtTime(o.on ? o.gain : 0, t + (o.cut || !o.gain ? 0.018 : o.sec ?? AMB_FADE_S));
     if (o.on && !w.src) {
       w.src = ctx.createBufferSource(); w.src.buffer = buf; w.src.loop = true; w.src.connect(w.gain);
       w.src.start(0, w.offset); w.startedAt = t - w.offset;
@@ -25385,19 +25392,27 @@ function traSndStop(sec) {
   if (c) { traSndRamp(c.g, 0, sec); c.src.stop(ambWeb.ctx.currentTime + sec + .1); }
 }
 function traSndFail() { traSndStop(AMB_FADE_S); traSnd.bad = true; }   // 抓不到就回到原本那條 loop
+// 汽笛與交會聲。換成真車聲音的那幾款也用這兩聲:那邊的引擎沒有汽笛,也不知道對向車在哪
+function traSndLive() { return traSnd.cur || trainSnd.on && traSndTrain(); }
 function traSndFx(clip) {
-  if (!traSnd.cur) return;
-  traSndLoad(clip).then(buf => { if (traSnd.cur) traSndSource(buf, 0, clip).g.value = 1; }).catch(() => {});
+  if (!traSndLive()) return;
+  traSndLoad(clip).then(buf => { if (traSndLive()) { traSndSource(buf, 0, clip).g.value = 1; traSnd.out.gain.value = ambGain(); } }).catch(() => {});
 }
 // 交會:對向車的車頭到窗邊時放一次。d=兩車中心距(m),closing=每秒接近幾公尺;80 m 約半列車長。
 function traSndMeet(no, d, closing) {
-  if (!traSnd.cur || state.speedMult * SCHED_K > TRA_SND_MAX_RATE || d > 80 + closing) return;
+  if (!traSndLive() || state.speedMult * SCHED_K > TRA_SND_MAX_RATE || d > 80 + closing) return;
   const now = performance.now();
   if (now - (traSnd.met[no] || -1e9) < 9e5) return;
   traSnd.met[no] = now; traSndFx('meet');
 }
-function traSndTick(tr, gain, cut) {
-  if (!tr) { if (traSnd.want) traSndStop(cut ? .018 : AMB_FADE_S); return; }
+function traSndHorn(tr) {
+  const rate = state.speedMult * SCHED_K;
+  if (rate <= TRA_SND_MAX_RATE && performance.now() - traSnd.hornAt > TRA_SND_HORN_GAP * 1000 && traSndLive() && traSndHornDue(tr, followDisplaySec(tr), rate)) {
+    traSnd.hornAt = performance.now(); traSndFx('horn');
+  }
+}
+function traSndTick(tr, gain, cut, sec = AMB_FADE_S) {
+  if (!tr) { if (traSnd.want) traSndStop(cut ? .018 : sec); return; }
   const ctx = ambWebCtx();
   if (ctx.state !== 'running') return;   // 還沒解鎖就排進去,解鎖後會從錯的秒數開始;下一秒再試
   ['run', 'depart', 'arrive', 'horn', 'meet'].forEach(c => traSndLoad(c).catch(() => {}));
@@ -25409,13 +25424,88 @@ function traSndTick(tr, gain, cut) {
       const at = cue.clip === 'run' ? 0 : cue.at + ctx.currentTime - asked, old = traSnd.cur;
       if (old) { traSndRamp(old.g, 0, TRA_SND_XF); old.src.stop(ctx.currentTime + TRA_SND_XF + .1); }
       traSnd.cur = traSndSource(buf, at, cue.clip); traSnd.cur.g.value = 0;
-      traSndRamp(traSnd.cur.g, 1, old ? TRA_SND_XF : AMB_FADE_S);
+      traSndRamp(traSnd.cur.g, 1, old ? TRA_SND_XF : sec);
       traSnd.out.gain.value = gain;
     }).catch(() => { if (traSnd.want === want) traSndFail(); });
   } else if (traSnd.cur && Math.abs(traSnd.out.gain.value - gain) > .001) traSnd.out.gain.setTargetAtTime(gain, ctx.currentTime, .05);
-  if (rate <= TRA_SND_MAX_RATE && performance.now() - traSnd.hornAt > TRA_SND_HORN_GAP * 1000 && traSnd.cur && traSndHornDue(tr, t, rate)) {
-    traSnd.hornAt = performance.now(); traSndFx('horn');
+}
+// ── 真車聲音:跟的車有自己那一款的錄音,就照車速與車門即時算(ride/map-sound.js),取代上面兩種 ──────────────
+// 沒有錄音的車、不支援的瀏覽器、省流量、素材抓不到:都照放上面兩種。App 的地圖頁沒有 ride/、drive/,不走這裡。
+const trainSnd = { on: false, want: false, mod: null };   // on=真車聲音正在響,上面兩種讓位
+function trainSndCover(on, sec) { trainSnd.on = on; ambTick(false, sec); }
+// 每秒確認一次有沒有在跑。真的聽得到才載:沒開車聲、音量 0、還沒點過畫面的人不多下載
+function trainSndStart() {
+  const ctx = ambWebCtx();
+  if (ctx.state !== 'running' || !ctx.audioWorklet || navigator.connection?.saveData) return;
+  trainSnd.mod ||= import('./ride/map-sound.js').catch(e => { console.warn('[車聲] 真車聲音載不到,維持原本的車聲', e); return { run() {} }; });
+  trainSnd.mod.then(m => m.run({ ctx, now: trainSndNow, cover: trainSndCover }));
+}
+// 跟著的這班車此刻的樣子,ride/map-sound.js 每格問一次。不該有真車聲音(沒跟車、上了車、關掉…)回 null;
+// quiet=還在跟,只是這一刻不出聲。leg(t)=它自己的時刻 t 走到哪,way(p)=那裡是隧道還是橋(p=第幾站,捷運才要給)
+function trainSndNow() {
+  const tr = state.followTrain, f = tr ? null : state.freqFollow, ln = f && (f.core ? f.lastRecord?.ln : f.tr && f.ln);
+  if (!trainSnd.want || !(tr?.stops && !tr.loop || ln)) return null;
+  const quiet = !state.playing || !!state._scrubTime || performance.now() - state.amb.at > 2500, gain = ambGain();
+  if (tr) {
+    const own = state.simSec - liveDelaySec(tr);   // 與 trainPos 同一個時刻
+    return { key: tr, quiet, gain, rate: state.speedMult * SCHED_K, t: schedWrapT(tr.stops, own, 3600) - traFollowSec(tr, own),
+      car: () => { const sp = specialOf(tr); return { systemId: tr.sys, modelId: tr.modelId, xmasSleigh: tr.xmasSleigh, trainNo: String(tr.train),
+        carName: tr.carName, typeName: tr.typeName, stockId: sp?.stock?.id, branchId: sp?.branch?.id, namedId: sp?.named?.id }; },
+      leg: t => trainSndLeg(tr, t), way: () => trainSndWay(followLocation.pos) };
   }
+  const trip = f.tr && freqTripAt(ln, f.tr, state.simSec), sec = trip && freqTrainTime(trip, state.simSec);
+  if (trip && sec == null) return null;
+  return { key: f, quiet, gain, rate: trip ? state.speedMult * SCHED_K : 1,
+    t: trip ? Math.max(trip[1], Math.min(trip.at(-1), sec - metroShiftSec(ln, trip))) : Date.now() / 1000,   // 與 freqTrainBaseAt 同一個時刻;即時車照現在
+    car: () => ({ systemId: freqSysIdOf(ln), routeId: String(ln.id), airportService: { com: 'local', exp: 'express' }[tymcKindOf(ln, f.tr)] }),
+    leg: t => trip ? trainSndTrip(ln, trip, t) : trainSndCore(f, ln, t),
+    way: (p, dir) => trainSndWay(window.railIslandPhysical?.metro?.sample(ln, { progress: p }, dir)) };
+}
+// leg 的答案有兩種。停在站上:{ since, until, open }=幾點到、幾點開、有沒有開門。行駛中:{ dep, arr, rp }=幾點開、幾點到、
+// 畫這班車用的速度曲線;沒有曲線的給 m=兩站相隔幾公尺,讓那邊自己解。捷運另外給 from、to=從第幾站到第幾站。
+function trainSndLeg(tr, t) {
+  const r = window.railIslandPhysical?.record?.(tr), own = !r || !!r.stopIndexes;   // 派車表少了一站的照原班表
+  const s = own ? tr.stops : r.stops, at = own ? s : r.schedule, last = s.length - 1;
+  let i = 0; while (i < last && at[i + 1].arrSec <= t) i++;
+  if (i === last || t < at[i].depSec) return { since: t < at[0].arrSec ? -Infinity : at[i].arrSec, until: i < last ? at[i].depSec : Infinity, open: s[i].stop !== false };
+  if (s[i].rp) { const dep = s[i].rpDep + at[i].depSec - s[i].depSec; return { dep, arr: dep + s[i].rp.T, rp: s[i].rp }; }
+  const through = k => s[k].stop === false && !s[k]._plannedDwell;
+  let a = i, b = i + 1, km = 0;
+  while (a > 0 && through(a)) a--;
+  while (b < last && through(b)) b++;
+  for (let k = a; k < b; k++) km += schedSegKmOf(s, k);
+  return { dep: at[a].depSec, arr: at[b].arrSec, m: km * 1000 };
+}
+function trainSndGap(ln, ia, ib) {   // 兩站相隔幾公尺;環線取短的那一邊
+  const a = metroCoreStationAt(ln, ia), b = metroCoreStationAt(ln, ib);
+  if (!ln.hasShape) return haversineKm(a, b) * 1000;
+  const d = Math.abs(a.d - b.d);
+  return (ln.loop ? Math.min(d, (ln.loopLen || ln.cum.at(-1)) - d) : d) * 1000;
+}
+function trainSndTrip(ln, tr, t) {   // 照時刻表的捷運,段落同 freqTrainPosRaw
+  let k = tr.length / 2 - 1; while (k && tr[k * 2 + 1] > t) k--;
+  const [ia, dep, ib, next] = tr.slice(k * 2, k * 2 + 4);
+  if (ib == null) return { since: dep, until: Infinity, open: true, from: ia };
+  const run = runBetween(ln, ia, ib), arr = dep + (run && run < next - dep ? run : next - dep);
+  if (t >= arr) return { since: arr, until: next, open: true, from: ib };
+  const n = ln.stations.length, to = ln.loop && Math.abs(ib - ia) > n / 2 ? ib + Math.sign(ia - ib) * n : ib;
+  return { dep, arr, m: trainSndGap(ln, ia, ib), from: ia, to };
+}
+function trainSndCore(f, ln, t) {   // 即時的捷運輕軌:軌跡是一串 { 時刻, 第幾站 },每十幾秒換一包,到站時刻會跟著變
+  const ps = f.lastRecord.train.trajectory, last = ps.length - 1;
+  let i = 0; while (i < last && ps[i + 1].epoch <= t) i++;
+  const p = ps[i], q = ps[i + 1], up = q ? q.progress - p.progress : 0, way = Math.sign(up);
+  const from = way ? way * Math.floor(way * p.progress + 1e-6) : p.progress, to = way ? way * Math.ceil(way * q.progress - 1e-6) : from;
+  const slow = way && (q.epoch - p.epoch) / Math.abs(up);   // 一站要走幾秒
+  // 一包從半路開始,看不出幾點離站(或到站)。同一段用第一次看到的,才不會每換一包就變一次
+  const id = from + '>' + to, at = p.epoch - Math.abs(p.progress - from) * slow, live = f.snd?.id === id ? f.snd : f.snd = { id, at };
+  if (!way) return { since: live.at, until: q ? q.epoch : Infinity, open: Math.abs(from - Math.round(from)) < 1e-6, from, live: true };   // 也可能停在半路等
+  return { dep: live.at, arr: q.epoch + Math.abs(to - q.progress) * slow, m: trainSndGap(ln, from, to), from, to, live: true };
+}
+function trainSndWay(pos) {
+  if (!pos?.physical) return {};   // 沒有實體股道的當明線
+  const { route, chainageM } = pos, kind = route.level(chainageM)?.kind, high = s => route.elevation(s), { length } = route.path;
+  return { tunnel: +(kind === 'tunnel'), bridge: +(kind === 'bridge'), grade: (high(length) - high(0)) / length || 0 };   // 坡度取前後幾站的平均;沒載地形剖面時是 0
 }
 function ambLoadPref() { try { return JSON.parse(localStorage.getItem('trainmap-ambience') || '{}').on === true; } catch (e) { return false; } }
 function ambSavePref() { try { localStorage.setItem('trainmap-ambience', JSON.stringify({ on: !!state.amb.on })); } catch (e) {} }
@@ -25425,7 +25515,8 @@ function ambNotePos(lat, lon) {
   followLocation.target = state.followTrain || state.freqFollow;
   followLocation.lat = lat; followLocation.lon = lon;
   const a = state.amb; if (!a) return; a.lat = lat; a.lon = lon; a.at = performance.now(); }
-function ambTick(force) {
+function ambGain() { return Math.max(0, Math.min(1, state.music.vol * AMB_GAIN)); }
+function ambTick(force, sec) {   // sec=換聲音要在幾秒內完成,沒給就照平常的淡入淡出
   const a = state.amb; if (!a || !ambAvailable()) return;   // App 沒內建音檔/瀏覽器沒有 Web Audio:整條路徑不碰
   const now = performance.now();
   let moving = false;
@@ -25441,14 +25532,18 @@ function ambTick(force) {
   const aboard = !!(a.on && window.RideTransport?.snapshot?.());
   const scene = musicSceneSound && musicSceneRunning && state.music.enabled;   // 車庫場景頁不看車聲開關，由音樂鈕一起管
   const want = !!(a.on && moving && !aboard) || scene;
-  const tra = want && !scene ? traSndTrain() : null, loop = want && !tra;   // 跟台鐵:換成實錄的分段車聲
-  const gain = Math.max(0, Math.min(1, state.music.vol * AMB_GAIN));
+  const tr = want && !scene ? traSndTrain() : null, real = trainSnd.on && !scene;
+  const tra = real ? null : tr, loop = want && !tr && !real;   // 跟台鐵:換成實錄的分段車聲;真車聲音在響:兩種都收掉
+  const gain = ambGain();
   if (force || want !== a.playing || loop !== a.loop || (loop && gain !== a.gain)) {
     a.playing = want; a.loop = loop; a.gain = gain;
     (musicIsApp() ? window.RAIL_NATIVE_AUDIO.setAmbience({ on: loop, src: AMB_SRC, gain })
-      : ambWebSet({ on: loop, gain, cut: aboard })).catch(() => {});
+      : ambWebSet({ on: loop, gain, cut: aboard, sec })).catch(() => {});
   }
-  traSndTick(tra, gain, aboard);
+  traSndTick(tra, gain, aboard, sec);
+  if (tr) traSndHorn(tr);
+  trainSnd.want = !musicIsApp() && a.on && !aboard && !scene && gain > 0;
+  if (trainSnd.want && (state.followTrain || state.freqFollow)) trainSndStart();
 }
 function ambSetOn(on) {
   const a = state.amb; if (!a) return;

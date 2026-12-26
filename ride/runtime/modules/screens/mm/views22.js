@@ -55,7 +55,8 @@
   };
   // 車外不在車包的輪替裡，由 modules/outside 接手鏡頭，底下停在車頭
   const outside = () => window.RideOutside?.wish ? window.RideOutside : null;
-  const cur = () => outside() ? "outside" : base();
+  // 開列車到站時鏡頭在月台上，也算車外；底下留著玩家原本的視角
+  const cur = () => outside() || window.RideOutside?.lent ? "outside" : base();
   // 靠窗也停在車包的「車內」，由 modules/salon/window.js 把眼睛移到窗邊。
   // V.current 仍回「車內」（玻璃倒影與車內燈光照車內算），V.choice 才分得出左窗、右窗。
   const SEAT = { left: -1, right: 1 };
@@ -65,6 +66,7 @@
   // 各車包的 #view 依序切換駕駛室、前方、車內、車尾。前方用車頭里程、
   // 不畫車內場景，切離車尾時也由車包一併還原行進方向、燈光與轉頭角度。
   function go(target, fresh = false) {
+    if (window.RideOutside?.lent) window.RideBerth?.close({ fade: false }); // 自己換視角就不看月台了
     const b = document.getElementById("view");
     if (!b?.onclick || !buttons.some(btn => btn.dataset.v === target) || target === "rear" && !hasRear()) return false;
     if (target in SEAT) {
@@ -152,7 +154,7 @@ body.clear #views19{opacity:0;pointer-events:none;visibility:hidden}
     if (e.code === "Space") e.stopPropagation();
   });
   function sync() {
-    if (window.RideOutside?.on && base() !== "front") window.RideOutside.hide(); // 用快捷鍵換到別的視角
+    if (window.RideOutside?.on && !window.RideOutside.lent && base() !== "front") window.RideOutside.hide(); // 用快捷鍵換到別的視角
     if (window.RideWindow?.side && base() !== "salon") window.RideWindow.hide();
     const c = choice(), lang = Object.hasOwn(labels, page.lang) ? page.lang : "zh-TW", text = labels[lang];
     if (box.lang !== lang) {

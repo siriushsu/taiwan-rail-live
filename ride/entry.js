@@ -1750,6 +1750,11 @@
     border:2px solid var(--red,#c8372d);background:var(--red,#c8372d);color:var(--paper,#fffdf6);font:inherit;font-weight:800;font-size:calc(14px * var(--uis,1));cursor:pointer;letter-spacing:.04em}
   .en1-board:hover{filter:brightness(1.06)}.en1-board[hidden]{display:none!important}
   .en1-board svg{width:16px;height:16px;flex:none}
+  .en1-row{display:flex;gap:6px;margin-top:8px}.en1-row .en1-board{flex:1;margin-top:0;min-width:0}
+  .en1-drive{display:flex;align-items:center;justify-content:center;flex:none;min-height:44px;box-sizing:border-box;padding:0 12px;border-radius:var(--r-pill,999px);
+    border:2px solid var(--red,#c8372d);color:var(--red,#c8372d);background:none;font-weight:800;font-size:calc(14px * var(--uis,1));text-decoration:none;letter-spacing:.04em}
+  .en1-board[hidden]+.en1-drive,.follow-panel.fp-min .en1-row{display:none}
+  @media (max-width:768px){.en1-row .en1-board svg{display:none}.en1-row>*{letter-spacing:0;white-space:nowrap}.en1-drive{padding:0 10px}}
   .follow-panel.fp-min .en1-board{display:none!important}
   #en1Ride{position:fixed;inset:0;z-index:2147480000;pointer-events:none}
   #en1Ride.on{pointer-events:auto}
@@ -1795,9 +1800,9 @@
   const warning = '模擬畫面，載入沿線風景會使用行動數據。';
   const failure = '暫時無法載入列車視角，請稍後再試。';
   const locating = '正在更新列車位置';
-  const L10N = { en: { [locating]:'Updating train position', [warning]:'Simulated view. Loading scenery uses data.', [failure]:'Train view could not load. Please try again later.', '列車視角': 'Train view', '列車視角：換成這班車的車窗視角': 'Train view: switch to the window view of this train', '回地圖': 'Back to map', '正在進入列車視角': 'Opening train view', '取消': 'Cancel' },
-    ja: { [locating]:'列車の位置を更新中', [warning]:'風景はイメージです。読み込みには通信量がかかります。', [failure]:'列車視点を読み込めません。しばらくしてからもう一度お試しください。', '列車視角': '列車視点', '列車視角：換成這班車的車窗視角': '列車視点：この列車の車窓に切り替え', '回地圖': '地図に戻る', '正在進入列車視角': '列車視点を準備中', '取消': 'キャンセル' },
-    ko: { [locating]:'열차 위치 업데이트 중', [warning]:'시뮬레이션 화면입니다. 풍경을 불러올 때 데이터가 사용됩니다.', [failure]:'열차 시점을 불러올 수 없습니다. 잠시 후 다시 시도하세요.', '列車視角': '열차 시점', '列車視角：換成這班車的車窗視角': '열차 시점: 이 열차의 창밖 풍경으로 전환', '回地圖': '지도로 돌아가기', '正在進入列車視角': '열차 시점 여는 중', '取消': '취소' } };
+  const L10N = { en: { [locating]:'Updating train position', [warning]:'Simulated view. Loading scenery uses data.', [failure]:'Train view could not load. Please try again later.', '列車視角': 'Train view', '列車視角：換成這班車的車窗視角': 'Train view: switch to the window view of this train', '開車：自己駕駛這班車': 'Drive: take the controls of this train', '回地圖': 'Back to map', '正在進入列車視角': 'Opening train view', '取消': 'Cancel' },
+    ja: { [locating]:'列車の位置を更新中', [warning]:'風景はイメージです。読み込みには通信量がかかります。', [failure]:'列車視点を読み込めません。しばらくしてからもう一度お試しください。', '列車視角': '列車視点', '列車視角：換成這班車的車窗視角': '列車視点：この列車の車窓に切り替え', '開車：自己駕駛這班車': '運転：この列車を自分で運転', '回地圖': '地図に戻る', '正在進入列車視角': '列車視点を準備中', '取消': 'キャンセル' },
+    ko: { [locating]:'열차 위치 업데이트 중', [warning]:'시뮬레이션 화면입니다. 풍경을 불러올 때 데이터가 사용됩니다.', [failure]:'열차 시점을 불러올 수 없습니다. 잠시 후 다시 시도하세요.', '列車視角': '열차 시점', '列車視角：換成這班車的車窗視角': '열차 시점: 이 열차의 창밖 풍경으로 전환', '開車：自己駕駛這班車': '운전: 이 열차를 직접 운전', '回地圖': '지도로 돌아가기', '正在進入列車視角': '열차 시점 여는 중', '取消': '취소' } };
   const T = s => { try { const lg = typeof I18N_LANG !== 'undefined' ? I18N_LANG : 'zh-TW'; if (lg === 'zh-TW') return s; const m = typeof I18N_MESSAGES !== 'undefined' && I18N_MESSAGES[lg] && I18N_MESSAGES[lg][s]; return typeof m === 'string' ? m : (L10N[lg] && L10N[lg][s]) || (lg === 'ko' && L10N.en[s]) || s; } catch (e) { return s; } };
   // 搭乘時會隱藏選線視窗，錄音與圖資出處另列在地圖既有的資料來源清單。
   const landscape = document.getElementById('landscapeDataCredit');
@@ -1827,7 +1832,58 @@
     b.addEventListener('click', async e => { e.stopPropagation(); e.preventDefault(); unlockAudio(); if (closing) await closing; const t = target(); if (t) board(t, 'button'); });
     return b;
   }
-  function relabel(b) { const sp = b.querySelector('span'), w = T('列車視角'), a = T('列車視角：換成這班車的車窗視角'); if (sp.textContent !== w) sp.textContent = w; if (b.getAttribute('aria-label') !== a) b.setAttribute('aria-label', a); }
+  function relabel(b) { const sp = b.querySelector('span'), w = T('列車視角'), a = T('列車視角：換成這班車的車窗視角'); if (sp.textContent !== w) sp.textContent = w; if (b.getAttribute('aria-label') !== a) b.setAttribute('aria-label', a);
+    const d = b.nextElementSibling; if (!d?.matches('.en1-drive')) return;
+    const go = ({ en:'Drive', ja:'運転', ko:'운전' })[document.documentElement.lang] || '開車', say = T('開車：自己駕駛這班車'); if (d.textContent !== go) d.textContent = go; if (d.getAttribute('aria-label') !== say) d.setAttribute('aria-label', say); }
+
+  // 地圖此刻把這班車畫在哪、多快、是不是停在站上。捷運與輕軌沒有現成的車速，留最近幾秒的位置（placeButtons 每 0.25 秒記一次），用差值算
+  const trail = { key:null, at:[] };
+  function metroPos() { const i = info(state.freqFollow, state.simSec), p = i?.pos, lat = p?.lat ?? i?.lat, lon = p?.lon ?? i?.lon; return Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null; }
+  function track(t) {
+    const p = metroPos(), s = state.simSec, last = trail.at.at(-1);
+    if (!p || trail.key !== t.key || (last && s < last.s)) { trail.key = t.key; trail.at = []; }
+    if (!p || last?.s === s) return;
+    trail.at.push({ ...p, s });
+    while (trail.at.length > 2 && trail.at[0].s < s - 3) trail.at.shift();
+  }
+  function placed(t) {
+    try {
+      const tr = state.followTrain;
+      if (tr) { const p = trainPos(tr, state.simSec); return p && { lat:p.lat, lon:p.lon, halt:p.dwell ?? !!followDwellOf(tr, followDisplaySec(tr)), kmh:followSpeedKmh(tr) }; }
+      track(t);
+      const p = metroPos(), was = trail.at[0], now = trail.at.at(-1), kmh = was && now.s > was.s ? haversineKm(was, now) / (now.s - was.s) * 3600 : null;
+      return p && { ...p, kmh, halt:!!t.m.atStation && !(kmh > 3) };
+    } catch (e) { return null; }
+  }
+
+  // 「開車」：到開車頁接手這班車，路線、站序與車次沿用列車視角算好的
+  function driveLink() {
+    const a = document.createElement('a'); a.className = 'en1-drive'; a.href = './drive/';
+    const stop = e => e.stopPropagation();
+    a.addEventListener('pointerdown', stop); a.addEventListener('touchstart', stop, { passive: true });
+    a.addEventListener('click', e => {
+      e.stopPropagation();
+      const t = target(); if (!t) return;
+      const ride = new URL(t.url, location.href).searchParams, no = ride.get('train90');
+      const sec = ride.get('time90')?.split(':').reduce((a, b) => a * 60 + +b, 0) ?? state.simSec;   // 誤點的車，班表走到的時刻跟現在不同
+      const q = new URLSearchParams({ line: ride.get('line'), stop: ride.get('stop'), sec: Math.round(sec) });
+      if (/^\d+$/.test(no)) q.set('no', no);
+      const p = placed(t), f = t.m.frac ?? t.m.t / t.m.run;
+      if (p) {                                             // 開車頁從地圖此刻畫的這個位置、這個速度接著開
+        q.set('from', 'map'); q.set('at', p.lon.toFixed(6) + ',' + p.lat.toFixed(6));
+        if (Number.isFinite(f)) q.set('f', Math.max(0, Math.min(1, f)).toFixed(4));
+        if (p.halt) q.set('halt', 1); else if (p.kmh != null) q.set('kmh', Math.round(p.kmh));
+      }
+      a.href = './drive/?' + q;
+    });
+    return a;
+  }
+  function boardRow(id, card, after) {
+    const row = document.createElement('div'), b = mkBtn(id); row.className = 'en1-row';
+    row.append(b, driveLink());
+    if (after) after.after(row); else card.appendChild(row);
+    return b;
+  }
 
   const base = document.currentScript?.src || location.href;
   let flightAsked = false;
@@ -1865,10 +1921,7 @@
         return;
       }
       if (!btnF?.isConnected) {
-        btnF = mkBtn('en1BoardF');
-        const after = fp.querySelector('.fp-next');
-        if (after) after.after(btnF);
-        else fp.appendChild(btnF);
+        btnF = boardRow('en1BoardF', fp, fp.querySelector('.fp-next'));
       }
       const hide = riding || !(state.followTrain.sys === 'thsr_sched' ? window.S21HSR : window.S21Rail).map(state.followTrain);
       if (btnF.hidden !== hide) btnF.hidden = hide;
@@ -1878,12 +1931,11 @@
     if (!fc || fc.hidden || !state.ready) return;
     if (state.followTrain || !state.freqFollow) { if (btnC) btnC.hidden = true; return; }
     if (!btnC?.isConnected) {
-      btnC = mkBtn('en1BoardC');
-      const after = fc.querySelector('.fc-next');
-      if (after) after.after(btnC);
-      else fc.appendChild(btnC);
+      btnC = boardRow('en1BoardC', fc, fc.querySelector('.fc-next'));
     }
-    btnC.hidden = riding || !target();
+    const t = !riding && target();
+    btnC.hidden = !t;
+    if (t) track(t);
     relabel(btnC);
   }
   setInterval(placeButtons, 250);
@@ -1928,6 +1980,7 @@
       gain.setValueAtTime(immediate ? value : from, now);
       if (!immediate) gain.linearRampToValueAtTime(value, now + 0.018);
     }
+    hear(f);
   }
   function notifyMix() {
     syncRideSound(ifr);
@@ -1991,8 +2044,9 @@
       f.__train = actx.createGain();
       f.__voice.connect(f.__bus);
       f.__train.connect(f.__bus);
-      // 雪橇沒有車門與馬達：車包合成的聲音不接喇叭，只留 rail-sound.js 的鈴聲
-      if (/xmas-sleigh/.test(f.src)) f.__pack = actx.createGain();
+      // 車包自己的聲音獨立一路，真車聲音接手後才關得掉。雪橇沒有車門與馬達，這一路不接喇叭，只留 rail-sound.js 的鈴聲
+      f.__pack = actx.createGain();
+      if (!/xmas-sleigh/.test(f.src)) f.__pack.connect(f.__train);
       syncRideSound(f, true);
     }
     w.rideVoiceDestination = f.__voice;
@@ -2001,8 +2055,22 @@
     try { give.prototype = w.AudioContext && w.AudioContext.prototype; } catch (e) {}
     w.AudioContext = give; w.webkitAudioContext = give;
   }
-  function audioOn(f) { if (!actx || !f) return; clearTimeout(idleT); try { if (f.__bus && !f.__busOn) { syncRideSound(f, true); f.__bus.connect(realDest); } f.__busOn = true; } catch (e) {} if (!running()) actx.resume().catch(() => {}); }
-  function audioOff(f) { if (!actx || !f) return; try { if (f.__bus) f.__bus.disconnect(); f.__busOn = false; } catch (e) {} if (!cur) actx.suspend().catch(() => {}); }
+  // 真車聲音坐上車、開著車聲才載；載不到就一直是車包原本的聲音
+  let real = null;
+  function hear(f) {
+    if (!trainVolume || !f.__busOn) return;
+    real ||= import(new URL('./ride-sound.js', base).href).catch(e => { real = null; console.warn('[列車視角] 真車聲音讀不到', e); });
+    real.then(m => { if (m && f === ifr && f.__busOn) (f.__ear ||= m.listen(f, actx))?.on(); });
+  }
+  function audioOn(f) { if (!actx || !f) return; clearTimeout(idleT); try { if (f.__bus && !f.__busOn) { syncRideSound(f, true); f.__bus.connect(realDest); } f.__busOn = true; } catch (e) {} if (!running()) actx.resume().catch(() => {}); hear(f); }
+  function audioOff(f) {
+    if (!actx || !f) return;
+    const fading = f.__ear?.off(!cur);
+    const cut = () => { if (f.__busOn) return; try { if (f.__bus) f.__bus.disconnect(); } catch (e) {} if (!cur) actx.suspend().catch(() => {}); };
+    f.__busOn = false;
+    if (!cur) f.__ear = null;
+    if (fading) setTimeout(cut, 40); else cut();
+  }
 
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && riding && cur?.live && ifr?.__busOn && !ifr.inert) audioOn(ifr);

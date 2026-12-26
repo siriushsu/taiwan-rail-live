@@ -1,0 +1,190 @@
+/* 指示牌：踏板與真把手共用。直拿排在踏板或把手上面，其他拿法放在左右中間。踏板的寬高在 controls.css，把手的在 drive.css */
+.dg {
+  position: absolute; left: calc(var(--sl) + var(--pw) + 18px); right: calc(var(--sr) + var(--pw) + 18px); bottom: var(--sb); max-width: 600px; margin: 0 auto;
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+}
+.dc-root:not([data-pedals]) .dg { left: calc(var(--sl) + var(--lw) + 18px); right: calc(var(--sr) + var(--lw) + 18px); bottom: calc(var(--sb) + var(--bar, 48px) + 12px); }
+.dg-sign {
+  --tint: var(--dc-navy); --mark: var(--dc-on);
+  position: relative; width: 100%; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 9px 12px; padding: 10px 16px 11px 11px;
+  background: var(--dc-paper); border: 2px solid var(--tint); border-radius: 14px; box-shadow: var(--shadow-1), 0 6px 18px rgba(0, 0, 0, .3);
+}
+.dg-sign[data-point=go] { --tint: #1b8448; --mark: #fff; }
+.dg-sign[data-point=brake] { --tint: #c9301f; --mark: #fff; }
+.dg-sign[data-point=horn] { --tint: #f0b92f; --mark: #2a1f00; }
+.dg-sign[data-point=""][data-tone=good] { --tint: var(--ok); }
+.dg-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; background: var(--tint); color: var(--mark); }
+.dg-icon svg { width: 32px; height: 32px; }
+.dg-text { min-height: 2.5em; margin: 0; align-content: center; font-size: calc(23px * var(--ui)); font-weight: 800; line-height: 1.25; }
+.dg-text > span { display: inline-block; text-wrap: balance; }
+.dg-text span span { white-space: nowrap; }
+.dg:is(:lang(en), :lang(ko)) .dg-text > span { margin-right: .25em; }
+.dg:lang(ko) .dg-text { word-break: keep-all; }
+.dg-sign:not([data-pace=""])::after { content: attr(data-pace); position: absolute; right: 10px; top: -11px; padding: 1px 9px; border-radius: 999px; background: var(--dc-navy); color: var(--dc-on); font-weight: 800; }
+
+/* 下面一行為什麼，右邊是開關。收起來時開關排到主句旁邊 */
+.dg-sign:has(> .dg-why) { grid-template: "icon text text" "why why switch" "line line line" / auto minmax(0, 1fr) auto; }
+.dg-sign > .dg-icon { grid-area: icon; }
+.dg-sign:has(> .dg-why) > .dg-text { grid-area: text; }
+.dg-sign > .dg-line { grid-area: line; }
+.dg-why { grid-area: why; align-self: stretch; min-height: 2.7em; margin: 0; padding-top: 6px; border-top: 1px solid var(--dc-line); align-content: center; font-size: calc(16px * var(--ui)); font-weight: 600; line-height: 1.35; }
+.dg-why:empty { border-color: transparent; }   /* 沒有理由可說：位置留著，線收掉 */
+.dg-why > span { display: inline-block; }
+.dg:is(:lang(en), :lang(ko)) .dg-why > span { display: inline; }
+.dg:lang(ko) .dg-why { word-break: keep-all; }
+.dg-switch { grid-area: switch; display: grid; place-items: center; align-content: center; gap: 3px; min-width: 50px; min-height: 44px; padding: 0 2px; border: 0; border-radius: 10px; background: none; color: var(--dc-navy, var(--navy)); font: 800 min(calc(13px * var(--ui)), 16px)/1.1 var(--font); white-space: nowrap; pointer-events: auto; touch-action: manipulation; cursor: pointer; }
+.dg-switch i { position: relative; width: 38px; height: 20px; border-radius: 10px; background: color-mix(in srgb, var(--muted) 55%, var(--paper)); transition: background .15s; }
+.dg-switch i::after { content: ""; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.dg-switch[aria-checked=true] i { background: var(--dc-navy, var(--navy)); }
+.dg-switch[aria-checked=true] i::after { background: var(--paper); transform: translateX(18px); }
+:root[data-why=off] .dg-sign:has(> .dg-why) { grid-template: "icon text switch" "line line line" / auto minmax(0, 1fr) auto; row-gap: 4px; }
+:root[data-why=off] .dg-why { display: none; }
+/* 沒話說的時候只剩開關 */
+.dg-sign[data-empty="1"] { align-self: flex-end; width: auto; padding: 0 4px; border-color: var(--dc-line); }
+.dg-sign[data-empty="1"]:has(> .dg-why) { grid-template: "switch"; }
+.dg-sign[data-empty="1"] > :not(.dg-switch) { display: none; }
+/* 小顆的角上沒有空位，快轉幾倍排在開關左邊 */
+.dg-sign[data-empty="1"]:not([data-pace=""]) { grid-template: "pace switch"; gap: 0 4px; padding-left: 7px; }
+.dg-sign[data-empty="1"]:not([data-pace=""])::after { position: static; grid-area: pace; }
+/* 暫停選單裡的同一個開關，寫完整的一句 */
+.dg-switch[data-full="1"] { display: flex; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; padding: 4px 12px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--bg-stage); color: var(--ink); font-size: calc(16px * var(--ui)); font-weight: 700; white-space: normal; text-align: left; }
+.dg-switch[data-full="1"] i { flex: none; }
+
+/* 五個進度點，像路線圖 */
+.dg-line { --off: color-mix(in srgb, var(--dc-muted) 50%, var(--dc-paper)); display: flex; align-items: center; height: 12px; margin: 0 3px; }
+.dg-line i { position: relative; flex: 1; height: 3px; background: var(--off); }
+.dg-line i:first-child { flex: none; width: 12px; background: none; }
+.dg-line i::after { content: ""; position: absolute; right: 0; top: 50%; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%; border: 3px solid var(--off); background: var(--dc-paper); }
+.dg-line i:is(.past, .now) { background: var(--dc-navy); }
+.dg-line i:is(.past, .now)::after { border-color: var(--dc-navy); }
+.dg-line i.past::after { background: var(--dc-navy); }
+.dg-line i.now::after { background: var(--dc-paper); box-shadow: 0 0 0 3px var(--dc-navy); }
+.dg-line i:first-child { background: none; }
+
+/* 煞車早晚與停好後的評語 */
+.dg-note {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0 12px; margin: 0; padding: 8px 20px; border-radius: 14px; border: 2px solid #7a5a00; background: #ffe7a3; color: #2b2100;
+  font-size: calc(16px * var(--ui)); font-weight: 700; text-align: center; animation: dg-pop .28s ease-out;
+}
+.dg-note b { font-size: 1.4em; font-weight: 900; }
+.dg-note[data-tone=good] { background: #14623a; border-color: #fff; color: #fff; }
+
+/* 縮進來的圈：--ring 1 → 0，貼齊鈕邊就按。煞車在螢幕左下角，圈從右上方縮過來，才不會有兩邊跑到螢幕外面 */
+.dg-ring { --off: calc(var(--ring, 0) * var(--far, 84px)); position: absolute; inset: calc(-6px - var(--off) * var(--up, 1)) calc(-6px - var(--off) * var(--side, 1)) -6px -6px; border: 6px solid #ffd23f; border-radius: calc(22px + var(--ring, 0) * 20px); box-shadow: 0 0 0 2px rgba(30, 20, 0, .7), inset 0 0 0 2px rgba(30, 20, 0, .7); pointer-events: none; z-index: 1; }
+
+/* 第一次開：亮著的鈕上示範手勢 */
+.dg-hand {
+  position: absolute; z-index: 1; left: 50%; bottom: calc(100% - 2px); display: flex; align-items: center; gap: 4px; padding: 3px 11px 3px 7px; border-radius: 999px; background: #fff; color: #1e2c40; box-shadow: 0 2px 7px rgba(0, 0, 0, .45);
+  font-size: calc(14px * var(--ui)); line-height: 1.3; white-space: nowrap; pointer-events: none; transform: translateX(-50%); animation: dg-press 1.2s ease-in-out infinite;
+}
+.dg-hand svg { width: 20px; height: 20px; }
+.on > .dg-hand { display: none; }
+@keyframes dg-press { 50% { transform: translate(-50%, 5px); } }
+@keyframes dg-pop { from { opacity: 0; transform: scale(.8); } }
+
+@media (orientation: portrait) and (max-width: 599px) {
+  .dg { left: var(--sl); right: var(--sr); bottom: calc(var(--sb) + var(--ph) + 16px); }
+  .dc-root:not([data-pedals]) .dg { left: max(8px, var(--sa-l)); right: max(8px, var(--sa-r)); bottom: calc(var(--sb) + var(--rise, var(--lh)) + 8px); }
+  .dg-sign:has(> .dg-why) { gap: 6px 10px; padding: 8px 10px 9px; }
+  .dg-sign[data-empty="1"] { padding: 0 4px; }
+  .dg-text { font-size: min(calc(19px * var(--ui)), 6.1vw); }
+  .dg-why { font-size: min(calc(14.5px * var(--ui)), 4.3vw); padding-top: 4px; }
+  .dg-note { padding: 6px 18px; font-size: min(calc(16px * var(--ui)), 4.4vw); line-height: 1.2; }
+  .dg-ring { --far: 72px; --up: .3; }   /* 上面就是指示牌，別蓋到字 */
+  .dg-hand { bottom: calc(100% - 9px); font-size: min(calc(14px * var(--ui)), 3.4vw); }
+}
+/* 直拿的矮手機：字小一號；後照鏡開著、停站的時候收成一行 */
+@media (orientation: portrait) and (max-width: 599px) and (max-height: 700px) {
+  .dg-text { font-size: min(calc(17px * var(--ui)), 5vw); }
+  .dg-why { font-size: min(calc(13.5px * var(--ui)), 4vw); }
+  :root:is([data-mr=small], [data-mr=big], [data-arrive], :has(.sc:not([hidden]))) .dg-sign:has(> .dg-why):not([data-empty="1"]) { grid-template: "icon text switch" "line line line" / auto minmax(0, 1fr) auto; row-gap: 4px; }
+  :root:is([data-mr=small], [data-mr=big], [data-arrive], :has(.sc:not([hidden]))) .dg-why { display: none; }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .dg-ring { --side: .14; }                /* 右邊就是指示牌 */
+  .dg { left: calc(var(--sl) + var(--pw) + 14px); right: calc(var(--sr) + var(--pw) + 14px); gap: 6px; }
+  .dg-sign { gap: 6px 10px; padding: 7px 12px 8px 9px; }
+  .dg-icon { width: 40px; height: 40px; }
+  .dg-icon svg { width: 27px; height: 27px; }
+  .dg-text { font-size: min(calc(18px * var(--ui)), 2.9vw, 5.8dvh); }
+  .dc-root:not([data-pedals]) .dg { left: calc(var(--sl) + var(--wl) + 12px); right: calc(var(--sr) + var(--wr) + 12px); bottom: calc(var(--sb) + var(--bar, 48px) + 6px); }
+  .dc-root:is([data-free=l], [data-free=r]) .dg { bottom: var(--sb); }
+  .dg-why { font-size: min(calc(14px * var(--ui)), 2.3vw); padding-top: 3px; }
+  .dg-switch { min-width: 46px; }
+  /* 矮的螢幕：圖示站旁邊，主句與為什麼上下兩行 */
+  .dg-sign:has(> .dg-why) { grid-template: "icon text text" "icon why switch" "line line line" / auto minmax(0, 1fr) auto; row-gap: 0; }
+  .dg-sign:has(> .dg-why) > .dg-text { min-height: 1.25em; }
+  .dg-why { min-height: 0; border-top: 0; padding-top: 0; }
+}
+/* 手機橫拿：停站的時候細節看大牌與成績牌，指示牌收成一行，軌道與月台才看得到 */
+@media (orientation: landscape) and (max-height: 540px) {
+  :root:is([data-arrive], :has(.sc:not([hidden]))) .dg-sign:has(> .dg-why):not([data-empty="1"]) { grid-template: "icon text switch" "line line line" / auto minmax(0, 1fr) auto; row-gap: 4px; }
+  :root:is([data-arrive], :has(.sc:not([hidden]))) .dg-why { display: none; }
+}
+/* 一般手機橫拿：有警告、短訊息或停好的評語時也是 */
+@media (orientation: landscape) and (max-height: 400px) {
+  :root:has(:is(.dh-alert, .ds-note, .dg-note):not([hidden])) .dg-sign:has(> .dg-why):not([data-empty="1"]) { grid-template: "icon text switch" "line line line" / auto minmax(0, 1fr) auto; row-gap: 4px; }
+  :root:has(:is(.dh-alert, .ds-note, .dg-note):not([hidden])) .dg-why { display: none; }
+}
+/* 矮的：點開「前方」的說明時先讓位 */
+@media (orientation: landscape) and (max-height: 600px), (orientation: portrait) and (max-width: 599px) { :root:has(.dh-about:not([hidden])) .dg-sign { visibility: hidden; } }
+/* 用駕駛室把手的平板：只剩開關時放中間，不壓到右邊的把手 */
+@media (min-width: 600px) and (max-width: 1279px) and (min-height: 541px) { .dc-root[data-size=mini] .dg-sign[data-empty="1"] { align-self: center; } }
+/* 最窄的手機：警告跟短訊息都在時，指示牌等短訊息收掉再回來 */
+@media (orientation: landscape) and (max-height: 399px) and (max-width: 660px) { :root:has(.dh-alert:not([hidden])):has(.ds-note:not([hidden])) .dg-sign { display: none; } }
+/* 評語與短訊息同時出來，矮的跟窄的放不下三樣：指示牌等評語收掉再回來 */
+@media (orientation: landscape) and (max-height: 410px), (max-width: 799px) {
+  :root:has(.ds-note:not([hidden])) .dg-note:not([hidden]) ~ .dg-sign { display: none; }
+}
+/* 停站大牌、警告、短訊息三樣都在上面時也一樣 */
+@media (orientation: landscape) and (min-height: 541px) and (max-height: 600px) {
+  :root:has(.sc:not([hidden])):has(.dh-alert:not([hidden])):has(.ds-note:not([hidden])) .dg-sign { display: none; }
+}
+/* 最小的手機、三支把手的車：打滑時要按的那一顆自己寫了要做什麼，指示牌先讓開 */
+@media (orientation: landscape) and (max-height: 339px) and (max-width: 660px) {
+  :root:has(.dc-dock > .dc-lever + .dc-lever):has(.dc-bar [data-act=sand].now) .dg-sign { display: none; }
+}
+/* 不寬的平板與分割畫面：字跟著寬度縮，才不會一行只剩一個字 */
+@media (min-width: 600px) and (max-width: 979px) and (min-height: 541px), (orientation: landscape) and (max-width: 599px) and (min-height: 541px) {
+  .dg-text { font-size: min(calc(23px * var(--ui)), 3vw); }
+  .dg-why { font-size: min(calc(16px * var(--ui)), 2.3vw); }
+  :root:has(.ds-table:not([hidden])) .dg { visibility: hidden; }
+}
+/* 前進上面就是鳴笛：手勢示範放進鈕裡，換掉圖示。橫拿手機的鳴笛右上是緊急，示範往左靠 */
+@media (orientation: landscape), (min-width: 600px) {
+  .dc-pedal[data-pedal=go] > .dg-hand { bottom: auto; top: 5px; }
+  .dc-pedal[data-pedal=go]:not(.on):has(> .dg-hand:not([hidden])) > svg { visibility: hidden; }
+}
+@media (orientation: landscape) and (max-height: 540px) { .dc-pedal[data-pedal=horn] > .dg-hand { left: -12px; transform: none; animation-name: dg-press-side; } }
+@media (orientation: landscape) and (max-height: 300px) { .dc-pedal[data-pedal=horn] > .dg-hand { left: -6px; } }
+@media (orientation: landscape) and (max-height: 540px) { .dg-sign:not([data-empty="1"], [data-pace=""])::after { right: 4px; top: -14px; } }   /* 指示牌的字靠右，倍數往角落讓 */
+@keyframes dg-press-side { 50% { transform: translateY(5px); } }
+/* 更矮的：踏板只剩一行字高，示範跟字排成一行，讀起來是「按住 前進」 */
+@media (orientation: landscape) and (max-height: 345px) {
+  .dc-pedal:not([data-pedal=horn], .on):has(> .dg-hand:not([hidden])) { flex-direction: row; gap: 5px; font-size: min(calc(21px * var(--ui)), 6.4dvh); }
+  .dc-pedal:not([data-pedal=horn]) > .dg-hand { position: static; order: -1; padding: 1px 7px; font-size: min(calc(14px * var(--ui)), 5dvh); transform: none; animation-name: dg-press-in; }
+  .dc-pedal:not([data-pedal=horn]):has(> .dg-hand:not([hidden])) svg { display: none; }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  html:is([data-fs=xlarge], [data-fs=large]:lang(ko)) .dc-pedal:not([data-pedal=horn], .on):has(> .dg-hand:not([hidden])) { flex-direction: row; gap: 5px; font-size: min(calc(21px * var(--ui)), 6.4dvh); }
+  html:is([data-fs=xlarge], [data-fs=large]:lang(ko)) .dc-pedal:not([data-pedal=horn]) > .dg-hand { position: static; order: -1; padding: 1px 7px; font-size: min(calc(14px * var(--ui)), 5dvh); transform: none; animation-name: dg-press-in; }
+  html:is([data-fs=xlarge], [data-fs=large]:lang(ko)) .dc-pedal:not([data-pedal=horn]):has(> .dg-hand:not([hidden])) svg { display: none; }
+}
+/* 一排放不下四個字的「ブレーキ」，或畫面窄字又特別大：示範站到踏板上緣，煞車上面本來就是空的 */
+@media (orientation: landscape) and (max-height: 345px) {
+  .dc-pedal[data-pedal=brake]:lang(ja) > .dg-hand:not([hidden]) { position: absolute; left: 50%; top: 0; bottom: auto; transform: translate(-50%, -66%); animation: none; }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  html[data-fs=xlarge] .dc-pedal[data-pedal=brake]:lang(ja) > .dg-hand:not([hidden]) { position: absolute; left: 50%; top: 0; bottom: auto; transform: translate(-50%, -66%); animation: none; }
+}
+@media (orientation: landscape) and (min-height: 401px) and (max-height: 480px) and (max-width: 700px) {
+  html[data-fs=xlarge] .dc-pedal[data-pedal=brake] > .dg-hand:not([hidden]) { position: absolute; left: 50%; top: 0; bottom: auto; transform: translate(-50%, -66%); animation: none; }
+}
+@media (orientation: landscape) and (max-height: 300px) { html:is([data-fs=xlarge], [data-fs=large]) .dc-pedal[data-pedal=brake]:lang(ja) > .dg-hand:not([hidden]) { transform: translate(-50%, -84%); } }   /* 踏板只剩一行字高 */
+@keyframes dg-press-in { 50% { transform: translateY(2px); } }
+@media (prefers-reduced-motion: reduce) {
+  .dg-note, .dg-hand { animation: none; }
+  /* 圈改成倒數的數字 */
+  .dg-ring { inset: 6px 8px auto auto; border: 0; box-shadow: none; }
+  .dg-ring::before { content: attr(data-count); display: grid; place-items: center; min-width: 30px; height: 30px; border-radius: 50%; background: #ffd23f; color: #2a1f00; font-size: 20px; font-weight: 900; }
+}

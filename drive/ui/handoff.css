@@ -1,0 +1,25 @@
+/* 從列車視角接手：剛才的畫面蓋在車窗上面、踏板下面 */
+#held { position: fixed; inset: 0; z-index: 2; width: 100%; height: 100%; object-fit: cover; background: #0d1b28; pointer-events: none; animation: dt-push 9s cubic-bezier(.2, .6, .4, 1) forwards; }   /* 等的時候慢慢往前，不會像當掉 */
+#controls .dc-root .dc-pedal { transition: transform .07s, box-shadow .07s, opacity .3s; }
+.taking #hud { opacity: 0; }
+#hud { transition: opacity .4s; }
+.taking .dc-root.off { opacity: 1; }
+.taking .dc-pedal { opacity: .5; animation: dt-rise .45s cubic-bezier(.2, .8, .3, 1) backwards; }
+#controls :is(.ds-buttons, .dc-foot) { transition: opacity .4s; }
+.taking :is(.ds-buttons, .dc-foot) { opacity: 0; }
+.taking :is(.dg:not(.dt), .dg-hand) { visibility: hidden; }
+.dt { animation: dt-rise .45s cubic-bezier(.2, .8, .3, 1) backwards; }
+.dt .dg-text { min-height: 0; }
+.dt-line { margin: 2px 0 0; color: var(--dc-muted); font-size: calc(15px * var(--ui)); font-weight: 700; line-height: 1.35; }
+.dt-bar { grid-column: 1 / -1; height: 4px; margin: 4px 3px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, var(--dc-muted) 30%, var(--dc-paper)); }
+.dt-bar::after { content: ""; display: block; width: 100%; height: 100%; border-radius: inherit; background: #1b8448; transform-origin: 0 0; animation: dt-load 6s cubic-bezier(.1, .7, .3, 1) forwards; }
+/* 載很久才需要的出口 */
+.dt-links { display: flex; gap: 8px; pointer-events: auto; animation: dt-late .3s 6s backwards; }
+.dt-links button { text-wrap: balance; min-height: 44px; padding: 0 14px; border: 2px solid var(--dc-navy); border-radius: 12px; background: var(--dc-paper); color: var(--dc-navy); font: 800 calc(15px * var(--ui))/1.2 var(--font); cursor: pointer; }
+.dt.fail .dt-links { animation: none; }
+.dt.fail .dt-bar { visibility: hidden; }
+@keyframes dt-rise { from { transform: translateY(46px); opacity: 0; } }
+@keyframes dt-push { to { transform: scale(1.06); } }
+@keyframes dt-load { from { transform: scaleX(.04); } to { transform: scaleX(.94); } }
+@keyframes dt-late { from { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .dt, #held, .taking .dc-pedal { animation: none; } #hud { transition: none; } }

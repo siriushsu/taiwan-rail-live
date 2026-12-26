@@ -59,6 +59,8 @@ function runtime(model,q,done,fail){
  // 同車的時速錶刻度沿用整趟旅次的速度範圍。
  const scale23=Math.max(...legs.map(l=>l.clock(l.fromPause+l.span/2).v))
  const next=()=>seekTo?.leg??legs[step.index+1]
+ // 沿線場景從車頭所在的那一段備起。推進時機車在站後，從它過站界的那一刻算。
+ const onto=(l,time)=>{let u=time;while(u<l.run&&l.clock(u).s<0)u++;return u}
  const skip=new Set(q.get('s21skip')?.split(',').filter(Boolean).map(Number))
  let initialBook=window.rideVoice50.rides[entry.line]
  const routeFor=id=>window.catalog.find(x=>x.id===id)
@@ -134,7 +136,7 @@ function runtime(model,q,done,fail){
    if(window.N90.key!==d.key)throw Error('陳舊預備槽')
    return window.N90
   }
-  const P=window.N90={key:d.key,part:d.part,line:d.line,leg:d.leg,start23:seekTo?.t??d.start,t0:performance.now()}
+  const P=window.N90={key:d.key,part:d.part,line:d.line,leg:d.leg,start23:onto(d,seekTo?.t??d.start),t0:performance.now()}
   try{
    await build(P)
    P.ms=performance.now()-P.t0
@@ -173,7 +175,7 @@ function runtime(model,q,done,fail){
     while(retiring||(window.N90&&!window.N90.ready&&!stats.error))await raf()
     if(stats.error)throw Error(stats.error)
     const stale=window.N90
-    if(stale&&(stale.key!==leg.key||Math.floor(leg.clock(at).s/2000)!==Math.floor(leg.clock(stale.start23).s/2000))){
+    if(stale&&(stale.key!==leg.key||Math.floor(leg.clock(onto(leg,at)).s/2000)!==Math.floor(leg.clock(stale.start23).s/2000))){
      while(stale.early&&stale.early.left==null)await raf()
      stale.dead=true;stale.retire();window.N90=null;window.V90=null
      if(stale.line!==step.line){
@@ -216,7 +218,7 @@ function runtime(model,q,done,fail){
   const k=legs.filter(l=>l.index>=step.index&&l.b.stop)
   return (k.length?k:[legs.at(-1)]).map(l=>({name:l.b.name,s:l.distance+l.M}))
  }
- const api={scale23,scheduled,get seeking(){return seeking},seek,train,destination,distance,group,initial:t,legs,stats,bind,resources,voice,prepare,where,canSwap,commit,retired,advance,orient,sync,
+ const api={scale23,scheduled,get seeking(){return seeking},seek,train,destination,distance,group,initial:onto(entry,t),legs,stats,bind,resources,voice,prepare,where,canSwap,commit,retired,advance,orient,sync,
   syncLocal(v){return sync(step.a.depSec+v)},
   wait(){stats.waits++},
   get part(){return step.part},get step(){return step},get next(){return next()},get local(){return step.leg-parts[step.part].first},
@@ -224,6 +226,7 @@ function runtime(model,q,done,fail){
   async mounted(){
    while(!window.ride?.state||window.core90.changing)await raf()
    window.core90.through=true
+   if(entry.clock(t).s<0)window.core90.t=t
    try{
     const requested=['1','2','3'].includes(q.get('mm1'))&&q.get('mm2')!=='0'&&q.get('scr21')!=='0'
     const start=performance.now()

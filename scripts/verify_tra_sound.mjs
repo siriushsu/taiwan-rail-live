@@ -32,6 +32,7 @@ async function boot(browser, missing) {
     ? r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { tilejson: '3.0.0', tiles: ['https://tiles.openfreemap.org/empty/{z}/{x}/{y}.pbf'], minzoom: 0, maxzoom: 14 } })
     : r.fulfill({ headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: '{}' }));
   await ctx.addInitScript(() => { try { localStorage.setItem('trainmap-howto-seen', '1'); localStorage.setItem('ri-home-opening', '0'); localStorage.setItem('trainmap-ambience', '{"on":true}'); } catch (e) {} });
+  await ctx.route('**/ride/map-sound.js', r => r.fulfill({ status: 404, body: '' }));   // 有真車錄音的車會換成真車聲音(verify_map_sound.mjs 驗);這裡驗沒有錄音、或用不了的時候
   if (missing) await ctx.route('**/audio/tra/**', r => r.fulfill({ status: 404, body: '' }));
   const page = await ctx.newPage(), errs = [];
   page.on('pageerror', e => errs.push(String(e).slice(0, 160)));

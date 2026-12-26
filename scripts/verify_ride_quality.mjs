@@ -216,6 +216,48 @@ test('電腦跟不上也會下降', () => {
   assert.deepEqual([...seen], ['fine', 'standard', 'smooth', 'light']);
 });
 
+test('電腦忙過之後自己升回精細，不必等七天', () => {
+  const d = device({ ...desk, cost: 45 }).board();
+  d.run(60);
+  assert.equal(d.level(), 'light');
+  d.cost = 4; d.run(10);
+  assert.equal(d.level(), 'light'); // 先等一分鐘
+  const began = d.now;
+  while (d.level() !== 'fine' && d.now - began < 6e5) d.run(1);
+  assert(d.now - began < 9e4, `過了 ${(d.now - began) / 1e3} 秒才回到精細`);
+  // 記在這台，下次上車直接用精細。
+  assert.equal(d.leave().board().level(), 'fine');
+  // 之前留下的舊紀錄也會自己升回來。
+  const old = device({ ...desk, cost: 4, local: box({ 'trainmap-ride-quality-auto': stored('standard') }) }).board();
+  assert.equal(old.quality.params.quality, 'full');
+  old.run(40);
+  assert.equal(old.level(), 'fine');
+});
+
+test('電腦升上去又跟不上，愈等愈久，不會反覆升降', () => {
+  // 標準很輕鬆、精細就是跑不動的電腦，連續坐六小時。
+  const d = device({ ...desk, cost: level => level === 'fine' ? 25 : 6 }).board();
+  let last = d.level(), ups = 0, fine = 0;
+  for (let i = 0; i < 21600; i += 5) { d.run(5); const now = d.level(); if (now === 'fine') { fine += 5; if (last !== 'fine') ups++; } last = now; }
+  assert.equal(last, 'standard');
+  assert(ups >= 2 && ups <= 5 && fine < 90, `升了 ${ups} 次，在精細待了 ${fine} 秒`);
+  // 標準就已經吃力的，一次都不試。
+  const weak = device({ ...desk, cost: level => level === 'fine' ? 25 : 12 }).board(), seen = [];
+  for (let i = 0; i < 3600; i += 5) { weak.run(5); if (weak.level() !== seen.at(-1)) seen.push(weak.level()); }
+  assert.equal(seen.at(-1), 'standard');
+  assert(seen.length <= 2);
+});
+
+test('電腦當掉過就停在標準，不自己升', () => {
+  const d = device(desk).board(), again = device({ ...desk, cost: 4, local: d.local, session: d.session }).board();
+  again.run(600);
+  assert.equal(again.level(), 'standard');
+  // 舊版留下的當掉紀錄沒寫明，看天數認得出來。
+  const old = device({ ...desk, cost: 4, local: box({ 'trainmap-ride-quality-auto': JSON.stringify({ level: 'standard', until: 1.8e12 + 25 * 864e5 }) }) }).board();
+  old.run(600);
+  assert.equal(old.level(), 'standard');
+});
+
 test('系統把畫面限在 30 格時不降級', () => {
   const d = device({ ...phone, hz: 30, cost: 9 }).board();
   d.run(60);

@@ -1,0 +1,134 @@
+// 一趟車要走的路線：載入軌道、班次與號誌，換線的地方前後接起來，並準備車窗頁的網址與行程。
+import { loadTrack, underground } from './track.js';
+import { buildRun, listServices } from './services.js';
+import { createBlocks } from './signals.js';
+import { LEAD } from './trip.js';
+import { span } from './notices.js';
+
+const other = (dirId) => dirId.replace(/-(a|b)$/, (_, d) => (d === 'a' ? '-b' : '-a'));
+const two = (n) => String(Math.floor(n)).padStart(2, '0');
+const hhmm = (sec) => `${two(sec / 3600 % 24)}:${two(sec / 60 % 60)}`;
+
+// 里程超出這條線時改問隔壁那條，速限、坡度在換線前後才接得上
+function join(track, from, to, before, after) {
+  const pick = (m) => (after && m > to ? [after.track, m - to + after.from] : before && m < from ? [before.track, m - from + before.to] : [track, m]);
+  const at = (name) => (m) => { const [x, k] = pick(m); return x[name](k); };
+  const span = (name) => (m0, m1) => { const [x, k] = pick((m0 + m1) / 2); return x[name](k - (m1 - m0) / 2, k + (m1 - m0) / 2); };
+  return Object.assign(Object.create(track), { limit: at('limit'), tunnel: at('tunnel'), bridge: at('bridge'), grade: span('grade'), curvature: span('curvature') });
+}
+
+// 自由行駛：捷運與輕軌不能超車，跟在前車後面會一路晚點。前面的車提早開，全程離本車至少 AHEAD 秒
+const AHEAD = 100, REPLACED = 90;   // 同站前後 90 秒內開的那班由本車頂替，不必挪
+function cleared(services, dirId, legs) {
+  const mine = legs.filter((l) => l.dirId === dirId), limit = new Map(mine.map((l, i) => [l.legIndex, i ? mine[i - 1].arr : l.dep]));
+  const common = (s) => s.legs.filter((l) => l.dirId === dirId && limit.has(l.legIndex));
+  const front = services.map((s) => ({ s, on: common(s) })).filter(({ on }) => on.length && on[0].dep < limit.get(on[0].legIndex)
+    && !on.some((l) => l.legIndex === mine[0].legIndex && Math.abs(l.dep - mine[0].dep) < REPLACED));
+  front.sort((a, b) => (limit.get(a.on[0].legIndex) - a.on[0].dep) - (limit.get(b.on[0].legIndex) - b.on[0].dep));
+  const moved = new Map();
+  for (const { s, on } of front) {
+    const early = Math.max(0, ...on.map((l) => l.dep + AHEAD - limit.get(l.legIndex)));
+    for (const l of on) limit.set(l.legIndex, l.dep - early);
+    if (early) moved.set(s, { ...s, legs: s.legs.map((l) => ({ ...l, dep: l.dep - early, arr: l.arr - early })) });
+  }
+  return services.map((s) => moved.get(s) ?? s);
+}
+
+const FOREST = 70;   // 車窗頁裡林鐵的編組長，跟 afr-berth.js 一樣
+
+/** 依序排好的 [{ dirId, first, last, track, blocks }]；first、last 是這趟的第幾段站間。news：官方公告（notices.js） */
+export async function openLines(run, vehicle, { hold = null, news = [] } = {}) {
+  const parts = [];
+  run.legs.forEach((leg, i) => {
+    const part = parts.at(-1);
+    if (part?.dirId === leg.dirId && run.legs[i - 1].legIndex + 1 === leg.legIndex) part.last = i;
+    else parts.push({ dirId: leg.dirId, first: i, last: i });
+  });
+  const list = (dirId) => listServices({ dirId, date: run.date }).catch(() => []);
+  await Promise.all(parts.map(async (p) => {
+    [p.track, p.services, p.opposite] = await Promise.all([loadTrack(p.dirId, { vehicle }), list(p.dirId), list(other(p.dirId))]);
+    if (!run.serviceId && !/^(tra|thsr|afr|tymc)-/.test(p.dirId)) p.services = cleared(p.services, p.dirId, run.legs);
+    // 直通的神木線由機車在後面推，里程算在車尾：停車點整組往後移一列車長
+    if (run.legs[p.first].reverse && !p.track.reverse) for (const l of p.track.legs) { l.stopA -= FOREST; l.stopB -= FOREST; }
+    // 接點取停車點：換線的站，兩條線的站界不一定在同一個地方
+    const [a, b] = [p.first, p.last].map((k) => run.legs[k].legIndex);
+    p.ends = [p.track.legs[a], p.track.legs[b]];
+  }));
+  parts.forEach((p, i) => {
+    const [first, final] = p.ends, came = parts[i - 1]?.ends[1];
+    if (came && /^tra-/.test(p.dirId)) {   // 換線的站是同一座月台：停點照來的那條線，側別看接的是哪條
+      const { track } = parts[i - 1], at = run.legs[p.first - 1].legIndex + 1, side = track.stations[at].via?.[p.dirId] ?? track.stations[at].side;
+      first.stopA = came.stopB - came.length;
+      for (const [t, k] of [[track, at], [p.track, run.legs[p.first].legIndex]]) t.stations = t.stations.map((s, n) => (n === k ? { ...s, side } : s));
+    }
+    p.from = p.track.at(run.legs[p.first].legIndex, first.stopA);
+    p.to = p.track.at(run.legs[p.last].legIndex, final.stopB);
+  });
+  // 換向的地方前後不是同一個方向，不接
+  const linked = (a, b) => a && b && !!run.legs[a.last].reverse === !!run.legs[b.first].reverse;
+  let gone = 0;   // 開到這條線之前已經走的距離
+  const lines = parts.map((p, i) => {
+    const [before, after] = [parts[i - 1], parts[i + 1]];
+    const track = join(p.track, p.from, p.to, linked(before, p) ? before : null, linked(p, after) ? after : null);
+    track.signals = p.track.signalsFrom(p.from - gone);   // 跟畫面上立的位置一樣
+    gone += p.to - p.from;
+    const single = new Set(news.filter((n) => n.kind === 'single').flatMap((n) => { const [a, b] = span(n, p.dirId, track.stations.map((s) => s.name)) ?? [0, 0]; return Array.from({ length: b - a }, (_, j) => a + j); }));
+    return { dirId: p.dirId, first: p.first, last: p.last, track,
+      blocks: createBlocks(track, p.services, { opposite: p.opposite, run, lengthM: vehicle.lengthM, hold: i ? null : hold, single }) };
+  });
+  // 直通別條線：換線之前就看得到那條線的號誌
+  parts.forEach((p, i) => { if (linked(p, parts[i + 1])) lines[i].blocks.follow(lines[i + 1].blocks, p.to, parts[i + 1].from); });
+  return lines;
+}
+
+/** 自由行駛沒有表定時刻：起站前面有車擋著，就改成它走遠了再坐上車，不在月台上乾等 */
+export async function clearStart(config, vehicle) {
+  let run = await buildRun(config), sec = config.startSec;
+  if (config.mode !== 'free' || config.service) return run;
+  for (let n = 0; n < 5; n++) {
+    const [{ track, blocks }] = await openLines(run, vehicle), k = run.legs[0].legIndex, m = track.at(k, track.legs[k].stopA);
+    const shut = (t) => blocks.update(t, m).some((p) => p.kmh === 0 && p.m > m && p.m - m < 400 && !/end|junction/.test(p.why));
+    let late = 0;
+    while (late < 1800 && shut(run.dep - LEAD + late)) late += 5;   // 一坐上車就要通，車長才會準時關門
+    if (!late || late >= 1800) break;
+    run = await buildRun({ ...config, startSec: sec += late });
+  }
+  return run;
+}
+
+/** 車窗頁的網址 */
+export function rideUrl(run, lines, vehicle, { weather, midway = 0 } = {}) {
+  const { legs } = run, first = legs[0], line = first.dirId;
+  const planned = /^(tra|afr)-/.test(line), page = line.startsWith('tra-') ? 'tra/view' : line.startsWith('mrt-') ? 'view' : 'all/view';
+  const q = new URLSearchParams({ line, stop: first.legIndex, drive: 1, tw1at: `${run.date}T${hhmm(run.dep)}` });
+  if (midway) q.set('at', Math.round(midway * lines[0].track.legs[first.legIndex].duration));   // 自走的車包照自己的秒數跑，不是班表的
+  if (vehicle.rideUnit) q.set('unit', vehicle.rideUnit);
+  q.set('body', vehicle.id === 'emu500' ? 'emu500-blue' : vehicle.id);   // 車外的車身。同系列換色的車借同一個車窗頁，只有這裡分得出來
+  const no = /^dl(\d\d)$/.exec(vehicle.id)?.[1]; if (no) q.set('loco', `DL-${no}`);   // 林鐵柴油機車共用一份車身，號牌跟著選的車
+  if (underground(line)) weather = { cloud: 0 };
+  if (weather?.cloud !== undefined) q.set('tw1wx', `rain:${weather.rain || 0},fog:${weather.fog || 0},cloud:${weather.cloud || 0}`);
+  if (planned) q.set('externalPlan', 1);
+  else if (page === 'all/view') {
+    const skip = legs.filter((l) => !l.stops).map((l) => l.legIndex);
+    q.set('s21from', first.legIndex);
+    q.set('s21term', legs.at(-1).legIndex + 1);
+    if (skip.length) q.set('s21skip', skip.join(','));
+  }
+  return { url: `/ride/${page}/?${q}`, planned };
+}
+
+// 借同系列的車窗頁、但客室與外觀另外做的車
+const OWN_SALON = ['blue', 'haifeng', 'shanlan'];
+
+/** 台鐵與林鐵的行程，交給車窗頁的 trip23.load() */
+export function ridePlan(run, lines, vehicle, { midway = 0 } = {}) {
+  const { legs } = run;
+  return {
+    train: 'drive', len: vehicle.lengthM, salon: OWN_SALON.includes(vehicle.id) ? vehicle.id : vehicle.rideUnit, start: { part: 0, leg: legs[0].legIndex, t: midway ? Math.round(midway * (legs[0].arr - legs[0].dep)) : -4 },
+    stops: [{ name: legs[0].from, arrSec: legs[0].dep - 30, depSec: legs[0].dep, stop: true },
+      ...legs.map((l, i) => ({ name: l.to, arrSec: l.arr, depSec: legs[i + 1]?.dep ?? l.arr + 30, stop: l.stops }))],
+    parts: lines.map(({ dirId, first, last }) => ({
+      line: dirId, first: legs[first].legIndex, last: legs[last].legIndex, from: legs[first].from, to: legs[last].to, stop: legs[last].stops,
+    })),
+  };
+}

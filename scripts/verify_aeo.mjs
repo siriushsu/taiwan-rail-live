@@ -74,8 +74,8 @@ for (const file of pages) {
   if (text(source).length < 430) fail(`${relative} 可讀正文過薄（${text(source).length} 字）`);
   // 韓文頁只准語言切換連結留原文；說明頁是把中文換成字典譯文，漏換的字串會在這裡現形。
   if (langOf(file) === 'ko') {
-    const visible = `${title} ${description} ${text(source.replace(/<a\b[^>]*\blang="(?:zh-Hant|en|ja)"[^>]*>[^<]*<\/a>/g, ''))}`;
-    // 節目與主持人以原名署名。
+    const visible = `${title} ${description} ${text(source.replace(/<a\b[^>]*\blang="(?:zh-Hant|en|ja)"[^>]*>[^<]*<\/a>/g, '').replace(/<(a|div)\b[^>]*\btranslate="no"[^>]*>[^<]*<\/\1>/g, ''))}`;
+    // 節目與主持人以原名署名；標了 translate="no" 的是錄音者與作品原名。
     const prose = relative === 'ko/data-sources/index.html' ? visible.replace(/歡迎來到軌世界|胡皓宸/g, '') : visible;
     const leak = prose.match(/[\u3040-\u30ff\u3400-\u9fff]+/);
     if (leak) fail(`${relative} 韓文頁殘留中日文字：${leak[0]}`);

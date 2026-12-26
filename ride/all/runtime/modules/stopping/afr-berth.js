@@ -1,0 +1,50 @@
+// 林鐵的停車點與月台。機車固定在同一頭：牽引時里程算在車頭，推進時算在車尾，車廂伸在前面。
+// 一般站整列停在月台正中央。分道沒有旅客，整列開過道岔才折返。
+(() => {
+  'use strict';
+  const w = window;
+  const HALF = 35;                       // 編組 70 公尺的一半：機車 10＋客車 5×12
+  const PAST = 15;                       // 分道：列車中央要超過站點幾公尺，車尾才離開道岔
+  const REACH = HALF + 2;                // 月台從站點往前後各伸多遠
+  const EDGE = 1.18;                     // 月台邊離軌道中心，車寬 2.1 公尺，縫約 13 公分
+  const fork = name => /^第[一二]分道$/.test(name);
+  const stations = id => w.catalog.find(l => l.id === id).stations;
+  // 列車中央停在站點前方幾公尺。分道是每條線的頭或尾，出發時方向反過來
+  const middle = (id, k) => fork(stations(id)[k].name) ? k ? PAST : -PAST : 0;
+
+  // 機車在後面推的：兩分道之間，以及跟本線直通的神木線
+  const back = id => /^afr-main-2-/.test(id) || (w.core90?.trip?.id === id && !!w.core90.trip.reverse23);
+
+  w.stop90 = {
+    fit,
+    at: (id, k, pushed = back(id)) => middle(id, k) + (pushed ? -HALF : HALF),
+    // 其他列車（對向車、同向車）的最前端停在哪裡
+    stopFor: (id, k, len) => middle(id, k) + len / 2,
+    index: (id, name) => stations(id).findIndex(s => s.name.replace(/臺/g, '台') === name.replace(/臺/g, '台')),
+  };
+
+  // 車包的月台只從站點往兩頭各畫九到三十公尺，補到蓋得住整列車；邊緣離車身有的四公分、有的三十公分，統一。
+  // 獨立山鄰股太近、分道不辦客運，照車包原本的站棚。
+  const fitted = new WeakSet();
+  function fit(trip) {
+    if (fitted.has(trip)) return;
+    fitted.add(trip);
+    for (const e of [trip.style.from, trip.style.to]) {
+      if (fork(e.spec.name) || e.spec.name === '獨立山') continue;
+      e.cap = Math.max(e.cap, REACH);
+      e.d = EDGE;
+    }
+  }
+  // 車包先排乘客再蓋月台，兩處都可能是第一個用到月台尺寸的。月台視角的乘客另有一層，隨時重讀尺寸，不必先補
+  if (w.b90) {
+    const { begin } = w.b90;
+    w.b90.begin = function(scene, trip) { fit(trip); return begin.apply(this, arguments); };
+  }
+  if (w.RailCrowd135 && !new URLSearchParams(location.search).has('seat')) {
+    const crowd = w.RailCrowd135;
+    w.RailCrowd135 = Object.create(crowd, {install:{enumerable:true, configurable:true, writable:true, value(three, trip, ...rest) {
+      fit(trip);
+      return crowd.install(three, trip, ...rest);
+    }}});
+  }
+})();

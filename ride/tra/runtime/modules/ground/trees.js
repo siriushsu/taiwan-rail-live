@@ -16,6 +16,7 @@
     middle: 0,
     far: 0,
     shrubs: 0,
+    bushes: 0,
     conifers: 0,
     branches: 0,
     sprays: 0,
@@ -270,6 +271,35 @@
     installed.add(proto);
     stats.patched++;
     stats.active = true;
+  }
+  // 台鐵、高鐵、林鐵的車包把坡地灌叢與果樹畫成五、六面的實心塊，近看很突兀。
+  // 站間資料讀進來時就改列植栽，由上面的枝葉來種；石頭、檳榔與竹子照舊。
+  function leafy(cell) {
+    if (!cell?.rural129?.length || !Array.isArray(cell.grove)) return cell;
+    const rest = [];
+    for (const row of cell.rural129) {
+      const [x, y, kind, seed] = row, u = seed / 43920;
+      if (kind === 2) cell.grove.push([x, y, 2, 0.8 + 1.4 * u, 1.6 + 2.2 * u]);
+      else if (kind === 1) cell.grove.push([x, y, 1, 1.4 + 0.8 * u, 2.6 + u]);
+      else {
+        rest.push(row);
+        continue;
+      }
+      stats.bushes++;
+    }
+    cell.rural129 = rest;
+    return cell;
+  }
+  if (stats.enabled && /^(tra|thsr|afr)-/.test(stats.line)) {
+    const get = window.fetch;
+    window.fetch = async (url, options) => {
+      const response = await get(url, options);
+      if (typeof url === "string" && /\/plots\/[^/]+\.json$/.test(url)) {
+        const json = response.json.bind(response);
+        response.json = async () => leafy(await json());
+      }
+      return response;
+    };
   }
   window.__islandTrees = { stats, attach, get active() {
     return stats.active;

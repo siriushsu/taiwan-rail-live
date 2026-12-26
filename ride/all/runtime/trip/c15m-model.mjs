@@ -25,12 +25,15 @@ export function compile(plan,catalog,q){
  }
  assert(stops.length===legs.length+1,'站數不符')
  const turn=x=>sys==='afr'&&(/^第[一二]分道$/.test(x.name)||shenmu&&x.name==='神木')
+ // 分道只折返，沒有旅客上下
+ const opens=x=>x.stop&&!(sys==='afr'&&/^第[一二]分道$/.test(x.name))
  let distance=0
  for(const [i,l] of legs.entries()){
   const prev=legs[i-1],next=legs[i+1]
-  const offset=(k,x,shared)=>turn(x)||shared?0:(globalThis.stop90?.at?.(l.line,k)??0)
-  l.A=offset(l.leg,l.a,prev&&prev.part!==l.part)
-  l.B=l.len+offset(l.leg+1,l.b,next&&next.part!==l.part)
+  // 林鐵換線時接前後都一樣停在月台中央，機車在哪一頭由推進決定
+  const offset=(k,shared)=>sys==='afr'?globalThis.stop90?.at(l.line,k,l.reverse)??0:shared?0:(globalThis.stop90?.at?.(l.line,k)??0)
+  l.A=offset(l.leg,prev&&prev.part!==l.part)
+  l.B=l.len+offset(l.leg+1,next&&next.part!==l.part)
   l.M=l.B-l.A
   assert(l.M>0,'無效站距 '+i)
   l.distance=distance;distance+=l.M
@@ -55,8 +58,8 @@ export function compile(plan,catalog,q){
    const h=Math.max(0,Math.min(l.span,t-l.fromPause)),k=l.span-h
    const x=h<d?ramp(h,l.v0):k<d?l.M-ramp(k,l.v1):ramp(d,l.v0)+v*(h-d)
    const speed=h<d?l.v0+(v-l.v0)*h/d:k<d?l.v1+(v-l.v1)*k/d:v
-   const door=t<0&&l.a.stop?smooth((-t-.4)/Math.min(2.4,Math.max(.1,-l.start-.4))):
-    t>l.run&&l.b.stop?smooth((t-l.run-.4)/Math.min(2.4,Math.max(.1,l.hold-.4))):0
+   const door=t<0&&opens(l.a)?smooth((-t-.4)/Math.min(2.4,Math.max(.1,-l.start-.4))):
+    t>l.run&&opens(l.b)?smooth((t-l.run-.4)/Math.min(2.4,Math.max(.1,l.hold-.4))):0
    return {s:l.A+x,v:speed*3.6,door}
   }
  }

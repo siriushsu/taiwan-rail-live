@@ -1,0 +1,261 @@
+/* 儀表都靠邊，中間讓給擋風玻璃。左欄：站名牌、號誌、前方線形、任務卡；右上：速度。欄寬、把手寬高在 drive.css */
+.drv-hud {
+  --x: max(var(--edge), calc(var(--sa-l) + 8px)); --xr: max(var(--edge), calc(var(--sa-r) + 8px)); --y: max(8px, var(--sa-t));
+  position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  color: var(--ink-strong); font: 13px/1.3 var(--font); font-variant-numeric: tabular-nums;
+}
+.drv-hud :is(b, i, em) { font-style: normal; }
+.dh-card { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-1); min-width: 0; }
+.dh-left { position: absolute; left: var(--x); top: var(--y); width: var(--col); max-height: calc(100dvh - var(--lh) - 32px); display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.drv-hud:is([data-assist=easy], [data-assist=own]) .dh-left { max-height: calc(100dvh - 172px); }   /* 踏板比把手矮 */
+
+.dh-plate {
+  position: relative; container-type: inline-size; overflow: hidden; align-self: stretch; flex: none; display: grid; grid-template: "kick clock" "name name" "row row" / minmax(0, 1fr) auto; align-items: baseline; column-gap: 6px;
+  padding: 5px 12px 7px; pointer-events: auto; cursor: pointer;
+}
+/* 這三處擺不下的字整個掉到下一行藏起來，不切一半 */
+.dh-kicker, .dh-row, .dh-now { display: flex; flex-wrap: wrap; row-gap: 8px; overflow: hidden; }
+.dh-kicker::before { content: "\200b"; }
+.dh-kicker { height: 16px; align-items: baseline; color: var(--navy); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.dh-clock { color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.dh-clock[data-state=late] { color: var(--red); }
+/* --n：站名有幾個字寬，長的縮小一點 */
+.dh-station { grid-area: name; font-size: clamp(14px, calc((100cqw - 26px) / var(--n, 1)), calc(20px * var(--big, 1))); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dh-row { grid-area: row; justify-content: space-between; align-items: center; column-gap: 5px; height: 31px; }
+.dh-dist { white-space: nowrap; }
+.dh-dist b { font-size: 26px; line-height: 1.1; font-weight: 800; }
+.dh-dist i { margin-left: 3px; color: var(--muted); }
+.dh-late { font-weight: 800; white-space: nowrap; padding: 0 7px; border-radius: 999px; border: 2px solid var(--ok); }
+.dh-late[data-state=late] { border-color: var(--red); border-style: dashed; }
+.dh-late[data-state=early] { border-color: var(--gold); }
+
+.dh-signal { flex: none; min-height: 44px; max-width: 100%; display: flex; align-items: center; gap: 8px; padding: 3px 10px 3px 6px; pointer-events: auto; cursor: pointer; }
+.dh-signal > span:last-child { min-width: 0; }
+.dh-signal :is(b, small) { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; }
+.dh-signal b { font-size: 14px; }
+.dh-signal small { font-size: 12px; color: var(--muted); }
+.dh-lamp { flex: none; display: flex; flex-direction: column; gap: 2px; padding: 3px; border-radius: 9px; background: #1a1f26; }
+.dh-lamp i { width: 12px; height: 12px; border-radius: 50%; background: #454b55; }
+.dh-signal[data-aspect=red] .dh-lamp i:last-child { background: #ff4b3e; }
+.dh-signal[data-aspect=green] .dh-lamp i:first-child { background: #35d07f; }
+.dh-signal[data-aspect=yellow] .dh-lamp i:first-child, .dh-signal[data-aspect=double] .dh-lamp i { background: #ffc233; }
+.dh-signal[data-aspect=yellowgreen] .dh-lamp i:first-child { background: #ffc233; }
+.dh-signal[data-aspect=yellowgreen] .dh-lamp i:last-child { background: #35d07f; }
+.dh-signal[data-aspect=red] { outline: 2px solid var(--red); outline-offset: -2px; }
+
+.dh-speed { position: absolute; right: var(--xr); top: calc(var(--y) + 50px); display: grid; grid-template-columns: auto auto; justify-content: end; align-items: center; gap: 0 10px; padding: 4px 8px 5px 12px; }
+.dh-now { justify-content: flex-end; align-items: baseline; height: 1em; font-size: 44px; line-height: 1; white-space: nowrap; }
+.dh-now b { min-width: 3ch; text-align: right; font-weight: 800; }
+.dh-now i { margin-left: 3px; font-size: 11px; color: var(--muted); }
+/* 圈是用底色畫的，不是邊框：數字一變，iPhone 只重畫字那一小塊，會漏畫邊框，圈就缺一角 */
+.dh-limit { --ring: var(--red); position: relative; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; border: 5px solid transparent; background: linear-gradient(#fff, #fff) padding-box, linear-gradient(var(--ring), var(--ring)) border-box; color: #111; pointer-events: auto; cursor: pointer; }
+.dh-limit b { font-size: 18px; font-weight: 800; }
+.dh-limit::after { content: ""; position: absolute; inset: -11px; }   /* 牌子小，按的範圍大一點 */
+.dh-limit b[data-n="3"] { font-size: 15px; }
+/* 保安系統壓得比速限低：黃圈 */
+.dh-limit[data-by=safety] { --ring: #e0a100; }
+.dh-sub { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 8px; min-height: 17px; font-weight: 600; }
+.dh-sub span:empty, .dh-sub:not(:has(span:not(:empty))) { display: none; }
+.dh-over { color: var(--red); font-weight: 800; }
+.dh-speed[data-over="1"] { outline: 3px solid var(--red); outline-offset: -1px; }
+.dh-speed[data-over="1"] .dh-now b { color: var(--red); }
+
+.dh-alert { position: absolute; z-index: 1; left: var(--cx, 50%); top: calc(var(--y) + var(--m1, 0px)); transform: translateX(-50%); width: max-content; max-width: min(420px, var(--mid)); text-align: center; padding: 5px 14px; border-radius: 10px; background: #ffe7a3; color: #2b2100; border: 2px solid #7a5a00; }
+.dh-alert b { display: block; font-size: 16px; }
+.dh-alert:is([data-kind=service], [data-kind=emergency]) { background: #b3261a; color: #fff; border-color: #fff; }
+
+/* 接下來會遇到的事：收著只有最近的一件，點開由近到遠列出來 */
+.dh-strip { position: relative; flex: none; display: grid; align-content: center; gap: 4px; min-height: 48px; max-width: 100%; padding: 3px 30px 3px 6px; color: inherit; font: inherit; text-align: left; pointer-events: auto; cursor: pointer; }
+.dh-strip::after { content: ""; position: absolute; right: 12px; top: 18px; width: 7px; height: 7px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.dh-strip[aria-expanded=true] { align-self: stretch; padding: 4px 10px 6px 6px; }
+.dh-strip[aria-expanded=true]::after { top: 13px; transform: rotate(-135deg); }
+.dh-title { display: none; padding-left: 6px; color: var(--navy); font-size: 13px; line-height: 20px; }
+.dh-strip[aria-expanded=true] .dh-title { display: block; }
+.dh-next { display: grid; grid-template: "icon name dist" "icon act act" / 36px minmax(0, auto) auto; justify-content: start; align-items: center; column-gap: 8px; line-height: 1.2; white-space: nowrap; }
+.dh-strip:not([aria-expanded=true]) .dh-next ~ .dh-next { display: none; }
+.dh-strip[aria-expanded=true] .dh-next { grid-template-columns: 36px minmax(0, 1fr) auto; min-height: 40px; }
+.dh-n-icon { grid-area: icon; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9px; background: var(--navy); color: var(--on-navy); }
+.dh-n-icon svg { width: 24px; height: 24px; }
+.dh-n-name { overflow: hidden; text-overflow: ellipsis; align-self: end; font-size: 15px; font-weight: 800; }
+.dh-n-dist { align-self: end; font-size: 14px; font-weight: 700; }
+.dh-n-act { grid-area: act; align-self: start; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 13px; font-weight: 600; }
+.dh-next:is([data-kind=slower], [data-kind=faster]) .dh-n-icon { border-radius: 50%; border: 4px solid var(--red); background: #fff; color: #111; font-size: 15px; font-weight: 800; }
+.dh-next .dh-n-icon[data-n="3"] { font-size: 12px; }
+.dh-next:is([data-kind=red], [data-kind=yellow]) .dh-n-icon { width: 24px; margin: 0 6px; padding: 3px; gap: 2px; align-content: center; background: #1a1f26; }
+.dh-n-icon i { width: 13px; height: 13px; border-radius: 50%; background: #454b55; }
+.dh-next[data-kind=red] i:last-child { background: #ff4b3e; }
+.dh-next[data-kind=yellow] i:first-child { background: #ffc233; }
+
+/* 標題列是收合鈕，每一列是自己的鈕。收著的時候那一列佔滿整張卡，點哪裡都會展開 */
+.dh-strip { -webkit-tap-highlight-color: transparent; }
+.dh-strip[aria-expanded=true] { min-width: 210px; }   /* 平板直拿的左欄太窄，名稱會只剩一個字 */
+.dh-strip button { margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; touch-action: manipulation; cursor: pointer; }
+.dh-strip button:focus-visible { outline: 2px solid var(--navy); outline-offset: 1px; }
+.dh-strip .dh-title { margin: -4px -10px -4px -6px; padding: 4px 30px 4px 12px; color: var(--navy); font-size: 13px; font-weight: 700; line-height: 20px; }
+.dh-strip:not([aria-expanded=true]) .dh-next { margin: -3px -30px -3px -6px; padding: 3px 30px 3px 6px; }
+.dh-strip[aria-expanded=true] .dh-next { width: 100%; }
+.dh-strip[aria-expanded=true] .dh-next[aria-describedby] { border-radius: 9px; background: color-mix(in srgb, var(--navy) 15%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--navy) 15%, transparent); }
+@media (pointer: coarse) { .dh-strip .dh-title { padding-block: 9px 7px; } .dh-strip[aria-expanded=true]::after { top: 17px; } }
+/* 清單裡那一件的說明：位置由 hud.js 量，讓開按鈕與儀表 */
+.dh-about { position: fixed; z-index: 2; padding: 8px 12px 9px; font-size: 14px; line-height: 1.45; text-wrap: pretty; }
+.dh-about b { display: block; color: var(--ink-strong); font-size: 15px; font-weight: 800; }
+.dh-about span { display: block; color: var(--ink); }
+.dh-about em { display: block; margin-top: 3px; color: var(--navy); font-weight: 700; }
+.dh-about:lang(ko) { word-break: keep-all; }
+.dh-about[data-tight] { padding-block: 5px 6px; font-size: 12.5px; line-height: 1.35; }
+@media (orientation: landscape) and (max-height: 540px) { .dh-about { padding: 5px 10px 6px; font-size: 13px; line-height: 1.4; } .dh-about b { display: none; } .dh-about em { margin-top: 1px; } .dh-about[data-tight] { padding-block: 3px 4px; font-size: 12px; line-height: 1.25; } }   /* 名稱上面那一列就有 */
+
+/* 實車：速度看駕駛台的表，停車看停車標，螢幕只留時刻卡。手機的表小又被把手擋住，留著速度 */
+@media (min-width: 600px) and (min-height: 541px) { :root[data-sight] .drv-hud[data-assist=real] .dh-speed { display: none; } }
+.dh-dist:has(b:empty) { visibility: hidden; }
+
+/* 輕鬆與上手：只留車速、速限、下一站、早晚幾秒與招呼次數，站名與招呼跟著字級放大 */
+.drv-hud:is([data-assist=easy], [data-assist=own]) { --big: var(--ui); }
+.drv-hud:is([data-assist=easy], [data-assist=own]) :is(.dh-clock, .dh-sub), .drv-hud:is([data-assist=easy], [data-assist=own]):not([data-phase=running]) .dh-late { display: none; }
+.dh-greet { flex: none; display: flex; align-items: center; gap: 6px; padding: 5px 12px 5px 8px; color: var(--navy); font-size: calc(16px * var(--ui)); white-space: nowrap; }
+.dh-greet svg { width: 1.6em; height: 1.6em; }
+
+/* 手機兩種拿法共用：字小一級 */
+@media (max-width: 599px) and (orientation: portrait), (orientation: landscape) and (max-height: 540px) {
+  .dh-plate { padding: 3px 9px 4px; }
+  .dh-station { line-height: calc(21px * var(--big, 1)); }
+  .dh-dist b { font-size: 18px; }
+  .dh-row { height: 23px; }
+  .dh-late { font-size: 12px; border-width: 1.5px; }
+  .dh-sub { height: 16px; min-height: 0; overflow: hidden; font-size: 12px; }
+}
+/* 直拿：上面兩列，第一列站名牌與速度，第二列號誌與前方線形（停車時換成停站大牌，stopcue.css） */
+@media (max-width: 599px) and (orientation: portrait) {
+  .drv-hud { inset: var(--y) var(--xr) auto var(--x); display: grid; grid-template: 54px minmax(50px, auto) auto / auto minmax(0, 1fr) 146px; gap: 6px; }
+  .dh-left { display: contents; }
+  .dh-plate { grid-area: 1 / 1 / 2 / 3; display: flex; flex-wrap: wrap; align-content: center; }
+  .dh-plate::after { content: ""; order: 1; flex-basis: 100%; }
+  .dh-row { display: contents; }
+  .dh-kicker { flex: 1 1 0; }
+  .dh-clock { order: 1; }
+  @container (max-width: 185px) { .dh-clock, .dh-late { font-size: 11px; } .dh-late { padding: 0 4px; } }   /* 360 寬：「下一站」才放得下 */
+  .dh-station { order: 2; flex: 1 1 50%; font-size: clamp(12px, calc((100cqw - 92px) / var(--n, 1)), calc(17px * var(--big, 1))); }
+  .dh-dist { order: 3; }
+  .dh-speed { position: static; grid-area: 1 / 3; grid-template-columns: 1fr 1fr; justify-items: center; padding: 2px 6px; column-gap: 0; place-content: center stretch; }
+  .dh-limit { width: 38px; height: 38px; border-width: 4px; }
+  .dh-limit b { font-size: 15px; }
+  .dh-limit b[data-n="3"] { font-size: 12.6px; }
+  /* 單位放在數字下面，整組放中間 */
+  .dh-now { display: grid; justify-items: center; height: auto; font-size: 28px; }
+  .dh-now b { min-width: 0; text-align: center; }
+  .dh-now i { margin: 0; line-height: 1; }
+  /* 底下那行有話要說（車門、超速、前方限速）時，單位先讓出來 */
+  .dh-speed:has(.dh-sub span:not(:empty)) .dh-now i { display: none; }
+  .dh-speed:has(.dh-sub span:not(:empty)) .dh-limit { width: 33px; height: 33px; }
+  .dh-sub { width: 100%; justify-content: center; }
+  .dh-signal { grid-area: 2 / 1; max-width: 45vw; }
+  .dh-greet { font-size: min(calc(16px * var(--ui)), 4.4vw); }
+  .dh-strip { grid-area: 2 / 2 / 3 / 4; justify-self: start; }
+  /* 列出來就佔整列，號誌也在裡面；右邊讓給那排小鈕 */
+  .dh-strip[aria-expanded=true] { grid-area: 2 / 1 / 3 / 4; justify-self: stretch; margin-right: 50px; }
+  .drv-hud:has(.dh-strip[aria-expanded=true]:not([hidden])) :is(.dh-signal, .dh-greet) { display: none; }
+  :root:has(.sc:not([hidden])) .drv-hud { grid-template-rows: 54px calc(var(--m1) - 6px) auto; }
+  .drv-hud .dh-alert { top: calc(60px + var(--m1, 56px)); max-width: 70vw; }
+  /* 警告出來時，清單先收成最近的一件 */
+  :root:has(.dh-alert:not([hidden])) .dh-strip[aria-expanded=true] :is(.dh-title, .dh-next ~ .dh-next) { display: none; }
+}
+/* 直拿的矮手機：暫停那排小鈕往上接在車速下面，第二列的右邊讓給它；長站名折兩行 */
+@media (max-width: 599px) and (max-height: 600px) and (orientation: portrait) { .dh-strip { margin-right: 50px; } }
+@media (max-width: 599px) and (orientation: portrait) {
+  .dh-station[data-long] { white-space: normal; font-size: 12px; line-height: 1.05; }
+  .dh-strip .dh-n-name[data-long] { white-space: normal; font-size: 12.5px; line-height: 1.1; }
+}
+/* 儀表欄窄的時候長站名分兩行，招呼的字跟著欄寬縮 */
+@media (min-height: 541px) and (min-width: 1280px) { .dh-n-name[data-long] { white-space: normal; } }
+@media (min-height: 541px) and (min-width: 600px) and (max-width: 1279px), (min-height: 541px) and (orientation: landscape) and (max-width: 599px) { .dh-station[data-long], .dh-n-name { white-space: normal; } }
+@media (min-height: 541px) and (min-width: 600px) and (max-width: 1099px), (min-height: 541px) and (orientation: landscape) and (max-width: 599px) {
+  .dh-dist b { font-size: 21px; }
+  .dh-dist i { margin-left: 2px; }
+  .dh-late { padding: 0 3px; border-width: 1.5px; font-size: 12px; letter-spacing: -.03em; }
+  .dh-n-name { font-size: 14px; }
+}
+@media (orientation: landscape), (min-width: 600px) { .dh-greet { font-size: min(calc(16px * var(--ui)), calc((var(--col) - 26px) / 7.4)); } }
+/* 不寬的平板、分割畫面、矮視窗：車速的單位排到數字下面，「前方」每件的要做什麼自己一行 */
+@media (min-width: 600px) and (max-width: 979px) and (min-height: 541px), (orientation: landscape) and (max-width: 599px) and (min-height: 541px) {
+  .dh-speed { grid-template-columns: minmax(0, auto) auto; max-width: var(--col); }
+  .dh-now { display: grid; gap: 5px; justify-items: center; height: auto; font-size: 38px; }
+  .dh-now b { min-width: 2.2ch; text-align: center; }
+  .dh-now i { margin: 0; line-height: 1; }
+}
+/* 平板的「前方」：要做什麼自己一行；名字跟距離擠不下時，距離換到下一行 */
+@media (min-height: 541px) and (min-width: 600px) and (max-width: 1279px), (min-height: 541px) and (orientation: landscape) and (max-width: 599px) {
+  .dh-strip[aria-expanded=true] { min-width: 0; }
+  .dh-strip .dh-next { position: relative; display: flex; flex-wrap: wrap; align-content: center; gap: 0 4px; padding-left: 44px; min-height: 40px; }
+  .dh-strip:not([aria-expanded=true]) .dh-next { padding-left: 50px; }
+  .dh-n-icon { position: absolute; left: 0; top: 2px; }
+  .dh-strip:not([aria-expanded=true]) .dh-n-icon { left: 6px; top: 5px; }
+  .dh-n-name { flex: 1 0 min-content; max-width: 100%; word-break: keep-all; overflow-wrap: break-word; }   /* 名字不從中間斷開 */
+  .dh-n-act { flex: 1 0 100%; white-space: normal; }
+}
+/* 矮視窗：清單打開時號誌也在裡面 */
+@media (min-height: 541px) and (max-height: 719px) { .drv-hud:has(.dh-strip[aria-expanded=true]:not([hidden])) .dh-signal { display: none; } }
+/* 橫拿：左欄是站名牌與號誌，「前方」在上緣中間 */
+@media (orientation: landscape) and (max-height: 540px) {
+  .drv-hud .dh-left { max-height: none; gap: 5px; }
+  .dh-plate { padding: 2px 8px 3px; }
+  .dh-station { font-size: clamp(11px, calc((100cqw - 21px) / var(--n, 1)), calc(16px * var(--big, 1))); line-height: calc(20px * var(--big, 1)); }
+  .dh-station[data-long] { white-space: normal; font-size: 11.5px; line-height: 13px; }
+  .dh-kicker, .dh-clock { height: 15px; font-size: 11px; }
+  .dh-row { height: 22px; column-gap: 3px; }
+  .dh-dist i { margin-left: 2px; font-size: 11px; }
+  .dh-late { padding: 0 2px; font-size: 11px; letter-spacing: -.03em; }
+  .dh-signal { gap: 6px; padding-right: 6px; }
+  .dh-signal small { font-size: 11px; }
+  .dh-speed { padding: 2px 6px; gap: 0 5px; grid-template-columns: minmax(0, auto) auto; width: max-content; max-width: var(--col); }
+  .dh-now { display: grid; gap: 3px; justify-items: center; height: auto; font-size: 28px; }
+  .dh-now b { min-width: 2.2ch; text-align: center; }
+  .dh-now i { margin: 0; line-height: 1; }
+  .dh-limit { width: 38px; height: 38px; border-width: 4px; }
+  .dh-limit b { font-size: 15px; }
+  .dh-limit b[data-n="3"] { font-size: 12.6px; }
+  .dh-over:has(+ span:not(:empty)) { display: none; }   /* 前方要降速時先寫多遠：超速有紅框與紅字 */
+  .dh-strip { position: fixed; z-index: 1; left: var(--cx, 50%); top: var(--y); transform: translateX(-50%); min-height: 44px; }
+  .dh-strip { max-width: var(--mid); }
+  .dh-strip:not([aria-expanded=true]) .dh-n-name[data-long] { white-space: normal; font-size: 12.5px; line-height: 1.1; }
+  .dh-strip[aria-expanded=true] { width: min(380px, var(--mid), var(--in)); }
+  /* 警告或短訊息出來時，清單先收成最近的一件；更多選單與時刻表打開時整個讓位 */
+  :root:has(:is(.ds-note, .dh-alert):not([hidden])) .dh-strip[aria-expanded=true] :is(.dh-title, .dh-next ~ .dh-next) { display: none; }
+  :root:has(:is(.ds-note, .dh-alert):not([hidden])) .dh-strip[aria-expanded=true] { padding-right: 28px; }
+  :root:has(:is(.dc-drawer, .ds-table):not([hidden])) .dh-strip { display: none; }
+  /* 列出來一件一行，才不會碰到下面的指示牌 */
+  .dh-strip[aria-expanded=true] { gap: 2px; }
+  .dh-strip[aria-expanded=true] .dh-next { grid-template: "icon name act dist" 32px / 32px fit-content(52%) minmax(0, 1fr) auto; min-height: 32px; column-gap: 7px; }
+  .dh-strip[aria-expanded=true] :is(.dh-n-name, .dh-n-act, .dh-n-dist) { align-self: center; font-size: 13.5px; }
+  .dh-strip[aria-expanded=true] .dh-n-act { font-size: 12.5px; }
+  .dh-strip[aria-expanded=true] :is(.dh-n-name, .dh-n-act) { white-space: normal; line-height: 1.12; }
+  .dh-strip[aria-expanded=true] .dh-n-icon { width: 30px; height: 30px; }
+  .dh-strip[aria-expanded=true] .dh-next:is([data-kind=red], [data-kind=yellow]) .dh-n-icon { width: 20px; margin: 0 5px; padding: 2px; gap: 1px; }
+  .dh-strip[aria-expanded=true] .dh-next:is([data-kind=slower], [data-kind=faster]) .dh-n-icon { border-width: 3px; font-size: 13px; }
+}
+/* 任務卡收著的時候跟「前方」並排：接縫在正中間，寫得長就往左推到底。中間太窄的（摺疊機外螢幕、最小的手機）照樣上下排 */
+@media (orientation: landscape) and (max-height: 399px) and (min-width: 560px), (orientation: landscape) and (max-height: 540px) and (min-width: 800px) {
+  .dh-left:has(.coach[data-fold] li) .dh-strip:not([aria-expanded=true]) { left: max(var(--cx, 50vw) - 3px, var(--cx, 50vw) - var(--mid) / 2 + var(--sw, 0px)); transform: translateX(-100%); max-width: calc(var(--mid) - 146px); }
+}
+/* 最窄的手機並排時，「前方」只留是什麼、還有多遠 */
+@media (orientation: landscape) and (max-height: 399px) and (min-width: 560px) and (max-width: 660px) {
+  .dh-left:has(.coach[data-fold] li) .dh-strip:not([aria-expanded=true]) { max-width: calc(var(--mid) * .52); padding-right: 20px; }
+  .dh-left:has(.coach[data-fold] li) .dh-strip:not([aria-expanded=true])::after { right: 8px; }
+  .dh-left:has(.coach[data-fold] li) .dh-strip:not([aria-expanded=true]) .dh-next { grid-template: "icon name" "icon dist" / auto minmax(0, 1fr); }
+  .dh-left:has(.coach[data-fold] li) .dh-strip:not([aria-expanded=true]) .dh-n-act { display: none; }
+  .dh-left:has(.coach[data-fold] li) .dh-strip:not([aria-expanded=true]) .dh-n-name { font-size: 13px; }
+  .dh-left:has(.coach[data-fold] li) .dh-strip:not([aria-expanded=true]) .dh-n-dist { justify-self: start; align-self: start; font-size: 13px; }
+}
+/* 窄的手機：站名牌收緊一點；長站名佔掉兩行時，圖示已經說了要停車，不再寫一次 */
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 700px) {
+  .dh-plate { padding-inline: 5px; }
+  .dh-row { column-gap: 2px; }
+  .dh-dist i { margin-left: 1px; }
+  .dh-strip[aria-expanded=true] .dh-n-name[data-long] ~ .dh-n-act { display: none; }
+}
+/* 最矮的：緊急站在車速卡左邊（controls.css），卡片貼齊上面那排鈕、寬度固定 */
+@media (orientation: landscape) and (max-height: 300px) { .drv-hud:is([data-assist=easy], [data-assist=own]) .dh-speed { right: max(8px, var(--sa-r)); width: 109px; justify-content: space-between; } }
+/* 更矮的（小手機，或瀏覽器的網址列還在）：警告跟短訊息同時出來時，「前方」先收起來；再矮的警告只留標題 */
+@media (orientation: landscape) and (max-height: 360px), (orientation: landscape) and (max-height: 540px) and (max-width: 700px) { :root:has(.dh-alert:not([hidden])):has(.ds-note:not([hidden])) .dh-strip { display: none; } }
+@media (orientation: landscape) and (max-height: 330px) { :root:has(.ds-note:not([hidden])) .dh-alert span { display: none; } }
+/* 最小的手機：清單在把手上面，不用跟著下面那兩支把手讓寬 */
+@media (orientation: landscape) and (max-height: 339px) and (max-width: 660px) { .dh-strip[aria-expanded=true] { width: min(380px, var(--mid)); } }

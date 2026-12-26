@@ -1,0 +1,74 @@
+// 開列車（ride/runtime/modules/drive/）靠車包與共用模組裡的這些接點。車包重新產生、共用模組更新之後跑一次。
+// 用法：node scripts/check_drive_hooks.mjs   全部都在就離開碼 0，缺一個就 1。
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const RIDE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../ride');
+const read = file => fs.readFileSync(path.join(RIDE, file), 'utf8');
+const missing = [], kinds = {};
+
+const EVERY = {
+  '場景建好時交出行程 b90.begin(場景, 行程)': /b90\?\.begin\?\.\([\w$]+,[\w$]+\)/,
+  '停站幾秒 window.dw90 由車包指定': /window\.dw90=/,
+  '到站後等 dw90() 才換段': />=[\w$.]+\+window\.dw90\(\)/,
+  '備好的下一段 window.N90': /window\.N90\??\.ready/,
+  '播放狀態 window.core90': /window\.core90=\{/,
+  'core90.t': /get t\(\)\{return/,
+  'core90.trip': /get trip\(\)\{return/,
+  'core90.leg': /get leg\(\)\{return/,
+  'core90.changing': /get changing\(\)\{return/,
+  'core90.play()': /play\([\w$]+\)\{/,
+  '頭燈 tail90.light': /tail90\.light\(/,
+  '會車 tail90.meet': /tail90\.meet\(/,
+  '駕駛室 tail90.cab': /tail90\.cab\(/,
+  '月台人群 crowd$135': /crowd\$135\?\.\(/,
+  '網址寫 voice50=0 就不報站': /voice:[\w$]+\.get\("voice50"\)!=="0"/,
+};
+const KIND = {
+  自走:{
+    '時間往前時先問一次 dw90()': /Math\.min\([\w$.]+\+window\.dw90\(\),/,
+    'core90.sync21()': /sync21\([\w$]+\)\{/,
+    '車款登記表（drive.js 載入時換一格）': /\{c381:"mrt-R",[^}]*"?c371"?:"mrt-R_XBT"[^}]*\}/,
+  },
+  trip23:{
+    'trip23.advance()': /window\.trip23\.advance\(/,
+    'trip23.commit()': /window\.trip23\.commit\(/,
+    'trip23.canSwap()': /window\.trip23\.canSwap\(\)/,
+    '照 trip23.group 挑車款': /=window\.trip23\.group/,
+  },
+};
+for (const dir of ['packs', 'all/packs', 'tra/packs']) for (const name of fs.readdirSync(path.join(RIDE, dir))) {
+  if (!name.endsWith('.js')) continue;
+  const text = read(`${dir}/${name}`), kind = /trip23\.advance\(/.test(text) ? 'trip23' : '自走';
+  kinds[kind] = (kinds[kind] || 0) + 1;
+  for (const [what, hook] of Object.entries({...EVERY, ...KIND[kind]})) if (!hook.test(text)) missing.push(`${dir}/${name.slice(0, 16)}  ${what}`);
+}
+
+// 共用模組：drive.js 用到的入口。
+const SHARED = [
+  ['all/runtime/trip/c15m-ride.mjs', ['advance', 'commit', 'canSwap', 'group', 'ready']],
+  ['tra/runtime/trip/c15m-ride.mjs', ['advance', 'commit', 'canSwap', 'group', 'ready']],
+  ['runtime/modules/screens/mm/views22.js', ['select', 'choice']],
+  ...['', 'all/', 'tra/'].map(tree => [tree + 'runtime/modules/sky/ride-tw1-tw29.js', ['RideEnv', 'jump', 'snap']]),
+];
+for (const [file, names] of SHARED) {
+  const text = read(file);
+  for (const name of names) if (!new RegExp(`\\b${name}\\b`).test(text)) missing.push(`${file}  ${name}`);
+}
+
+// 啟動程式：沒帶 drive 就不載。帶了要在行程開始準備之後（外殼收到 ridedrive 才給得了行程）、車包之前。
+const ORDER = [/trip\.install\(/, /if \(q\.has\('drive'\)\) (?:\{\s*)?await script\('[^']*modules\/drive\/drive\.js'\)/, /await boarding;/, /await \(window\.RideDrive\?\.pack \?\? script\)\('\.\.\/packs\/'/];
+for (const file of ['view.js', 'all/view.js', 'tra/view.js']) {
+  const text = read(file), at = (file === 'view.js' ? [ORDER[1], ORDER[3]] : ORDER).map(r => text.search(r));
+  // at：從半路接手。其餘兩支本來就收 at，或由行程給起點
+  if (!text.includes(`...(input.has('drive') ? ['drive','unit'${file === 'view.js' ? ",'at'" : ''}] : [])`)) missing.push(`${file}  網址白名單沒有 drive`);
+  if (at.some((x, i) => x < 0 || x < at[i - 1])) missing.push(`${file}  drive.js 沒載，或順序不對`);
+}
+
+// 報站由遊戲自己播（drive/audio/announce.js），車包的要關掉，不然兩邊一起講。關掉之後不出聲、鈴照響由 verify_ride_departure_voice.mjs 看
+if (!read('runtime/modules/drive/drive.js').includes("query.set('voice50', '0')")) missing.push('drive.js  沒有關掉車包的報站');
+
+console.log(`車包 ${Object.values(kinds).reduce((a, b) => a + b, 0)} 個（${Object.entries(kinds).map(([k, n]) => `${k} ${n}`).join('、')}），缺 ${missing.length} 個接點`);
+for (const line of missing) console.log('  缺', line);
+process.exit(missing.length ? 1 : 0);

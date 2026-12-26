@@ -282,24 +282,69 @@
     const files = {}; for (const [k, u] of [['roar', 'audio/platform/roar.mp3'], ...(p.sys !== 'tra_sched' ? [] : [['horn', 'audio/platform/horn.mp3'], ['depart', 'audio/tra/depart.mp3']])]) fetch(u).then(x => x.ok ? x.arrayBuffer() : Promise.reject(x.status)).then(b => new Promise((y, n) => ac.decodeAudioData(b, y, n))).then(b => { files[k] = b; }).catch(e => console.warn('[月台] 聲音', k, e));
     const play = (node, b, v, { rate = 1, loop = false, cut = 0 } = {}) => { const x = ac.createBufferSource(), g = gain(v); x.buffer = b; x.playbackRate.value = rate; x.loop = loop; if (cut) chain(x, filter('lowpass', cut), g, node); else chain(x, g, node); x.start(0, loop ? Math.random() * b.duration : 0); return { x, g }; };
     // 兩道車聲：低頻的滾動、高頻的風與輪軌，錄音載好以後以錄音為主；加速減速時有馬達聲
-    const voices = [0, 1].map(() => { const s = pan(), g = gain(0), body = filter('lowpass', 200), hiss = filter('bandpass', 1500, .5), hg = gain(0), idle = gain(0); chain(noise(pink), body, g, s); chain(noise(buf), hiss, hg, s); chain(noise(pink, .7), filter('bandpass', 170, 3), idle, s); s.connect(out); s.connect(room); const real = filter('lowpass', 600, .5), rg = gain(0), mg = gain(0), mf = filter('bandpass', 900, .8), o = [1, 2.004].map((k, i) => { const x = ac.createOscillator(); x.type = i ? 'triangle' : 'sawtooth'; x.frequency.value = 500 * k; x.connect(mf); x.start(); return x; }); chain(real, rg, s); chain(mf, mg, s); return { s, g, body, hiss, hg, idle, real, rg, mg, mf, o, key: null, n: 0, v: 0, a: 0 }; });
+    const voices = [0, 1].map(() => { const s = gain(1), w = pan(), g = gain(0), body = filter('lowpass', 200), hiss = filter('bandpass', 1500, .5), hg = gain(0), idle = gain(0); chain(noise(pink), body, g, s); chain(noise(buf), hiss, hg, s); chain(noise(pink, .7), filter('bandpass', 170, 3), idle, s); chain(s, w, out); w.connect(room); const real = filter('lowpass', 600, .5), rg = gain(0), mg = gain(0), mf = filter('bandpass', 900, .8), o = [1, 2.004].map((k, i) => { const x = ac.createOscillator(); x.type = i ? 'triangle' : 'sawtooth'; x.frequency.value = 500 * k; x.connect(mf); x.start(); return x; }); chain(real, rg, s); chain(mf, mg, s); return { s, w, g, body, hiss, hg, idle, real, rg, mg, mf, o, key: null, n: 0, v: 0, a: 0 }; });
     const hit = (node, at, f, v, d) => { const s = ac.createBufferSource(), g = gain(0); s.buffer = pink; s.playbackRate.value = .9; g.gain.setValueAtTime(v, at); g.gain.exponentialRampToValueAtTime(.0005, at + d); chain(s, filter('lowpass', f, 1.2), g, node); s.start(at, Math.random() * 5, d + .05); };
     const tone = (node, at, f, v, d, type = 'sine') => { const o = ac.createOscillator(), g = gain(0); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + .012); g.gain.exponentialRampToValueAtTime(.0004, at + d); chain(o, g, node); o.start(at); o.stop(at + d + .05); };
     const puff = (node, at, f, v, d, q = .7) => { const x = ac.createBufferSource(), g = gain(0); x.buffer = buf; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + d * .12); g.gain.exponentialRampToValueAtTime(.0004, at + d); chain(x, filter('bandpass', f, q), g, node); x.start(at, Math.random() * 4, d + .05); };
     // 車門：滑軌聲，到底輕輕一聲
     const slide = (node, at, v, close) => { puff(node, at, 760, .05 * v, 1.5, 1.1); puff(node, at + .1, 2100, .016 * v, 1.2, 1.4); hit(node, at + 1.35, close ? 240 : 320, .3 * v, .16); };
+    const faint = (d, up) => (1 - .74 * up) / (1 + (d / 13) ** 1.45); // 站廳裡聽到的車聲悶悶的
+    // 真車聲音（見 train-sound.js）：最近的兩班裡挑一班，那款車有真車錄音就交給它，聽的人在車外。別的車照舊。
+    // 一直量它有沒有出聲，真的有才把那班車原本的聲音收掉；還在下載、換車、快轉、壞掉的時候，就是原本的聲音
+    const ear = { heard: ac.createAnalyser(), cut: filter('lowpass', 800, .5), g: gain(0), mix: gain(0), w: pan(), key: null, on: null, unit: null, train: null, live: 0, from: 0 }, wave = new Float32Array(ear.heard.fftSize);
+    // 引擎原本的大小要補幾 dB，跟原本的車聲才差不多大（逐車量過）：[時速五十五以上, 停著與開關門]，中間照車速接起來。第三個數是高頻留多少：機車拉的車，煞車洩氣在車外太尖
+    const FOREST = [-3, -7, 3000], LOUD = {
+      'thsr-700t': [11, 4], 'tymc-commuter': [10, -1], 'tymc-express': [9.5, -2], bt370: [6, 2], val256: [7, 1], y100: [8, -4], sanying: [10.5, -4], 'tmrt-green': [9, -1], 'danhai-lrt': [7, 2], 'ankeng-lrt': [7, 2], 'klrt-urbos3': [8, 2], 'klrt-citadis': [8, 2],
+      temu1000: [9.5, -1], temu2000: [10, -1], dr1000: [7.5, -2.5], dr3100: [7, -2], 'e200-chukuang': [6, -4.5, 3000], 'alishan-dl': FOREST, 'alishan-fusen': FOREST, 'alishan-xuyue': FOREST,
+    };
+    chain(ear.heard, ear.cut, ear.g, ear.mix, ear.w, out); ear.w.connect(room); let kit = null, open = false;
+    function listen(t, dt, me, order, env, from) {
+      if (kit === false || !open && !ear.key) return;
+      if (!kit) { kit = {}; import('./train-sound.js').then(m => { kit = m; }, e => console.warn('[月台] 真車聲音', e)); }
+      // 聽的是比較大聲的那一班：旁邊停著一班，正在通過的那班優先，開遠了再換回來。差得夠多才換，不會換來換去
+      const ok = o => o && open && !env.fast && kit.hasSound?.(env.unit(o.c.key)), loud = o => faint(o.d, 0) * (.03 + clamp(o.c.v / 25) ** 1.5), mine = order.find(o => o.c.key === ear.key);
+      let best = order.reduce((a, b) => loud(b) > loud(a) ? b : a, order[0]); if (mine && loud(mine) * 1.6 > loud(best)) best = mine; if (!ok(best)) best = null;
+      if (ear.key && !(best && best === mine)) { ear.bye ??= t; if (t > ear.bye + .5) { ear.train.feed(null); ear.key = null; } } else ear.bye = null;
+      if (!ear.key) { // 還沒輪到的也先下載好，車到眼前才不會換聲音
+        const o = best || order.find(ok), unit = o && env.unit(o.c.key);
+        if (unit && unit !== ear.unit) { ear.train?.stop(); ear.unit = unit; ear.train = kit.trainSound({ unit, ctx: ac, out: ear.heard, cover(on) { if (!on) ear.from = ac.currentTime + 1; }, outside: true }); }
+        if (best) Object.assign(ear, { key: best.c.key, bye: null, from: t, v: best.c.v, a: 0, saw: best.c.v, odd: [t, best.c.s], doors: 'closed', fed: 0 });
+      }
+      // live：最近一次有出聲；from：最近一次沒出聲。連續出聲半秒多才放出來；車速忽然跳掉時引擎會停 0.2 秒再接回，那一下不算沒出聲
+      ear.heard.getFloatTimeDomainData(wave); if (wave.some(x => Math.abs(x) > 1e-4)) ear.live = t; const mute = t > ear.live + .35; if (mute) ear.from = t;
+      ear.on = ear.key && !ear.bye && !mute && t > ear.from + .6 ? ear.key : null; to(ear.mix.gain, ear.on ? 1 : 0, .15);
+      const o = order.find(o => o.c.key === ear.key); if (!o) return;
+      const { c, d } = o, far = faint(d, me.up), ds = clamp(me.s, c.a, c.b) - me.s, side = c.lat - me.lat, left = env.left(c.key), was = ear.doors;
+      // 車速與加速度：地圖給的位置有點抖，直接相減會讓馬達一直開開關關，所以濾過。
+      // 車子剛出現、畫面卡一下、車子跳一段的時候，場景算的車速會衝高，一秒多才回來。這時先照原本的走，0.3 秒後看它實際走了多遠，真的變了才跟上，剩下的差距慢慢補
+      if (dt > 0) {
+        const k = Math.exp(-dt / .3), r = c.v - (ear.v += ear.a * dt), [when, where] = ear.odd || [], since = t - when, v = Math.abs(c.s - where) / since;
+        if (Math.abs(r) < (.6 + ear.v / 40) / (ear.odd ? 3 : 1)) { ear.odd = null; ear.v += (1 - k * k) * r; ear.a = clamp(ear.a + (1 - k) ** 2 * r / dt, -2, 2); }
+        else if (!ear.odd || c.v > ear.saw + .5) ear.odd = [t, c.s];
+        else if (since > 1.5) ear.v += clamp(r, -3 * dt, 3 * dt);
+        else if (since > .3 && Math.abs(v - ear.v) > 1 + ear.v / 8) { ear.v = v; ear.a = 0; }
+        ear.saw = c.v;
+      }
+      // 關門聲送出 3 秒後鎖上，畫面上的門在開車前 1.5 秒關好。關好了也不改口，不然會多一聲司機台上的關門燈
+      ear.doors = c.open < .02 ? was === 'closing' ? was : 'closed' : left < 4.5 || c.open < .98 && (was === 'open' || was === 'closing') ? 'closing' : c.open < .98 ? 'opening' : 'open';
+      if (t > ear.fed + .03) { ear.fed = t; ear.train.feed({ v: Math.max(0, ear.v), a: ear.a, doors: ear.doors }); }
+      // 輪子集中在車廂兩頭，一節一節經過面前時大小聲跟著起伏，聽得出一列車有多長
+      const L = c.len / Math.max(1, Math.round(c.len / (p.sys === 'thsr_sched' ? 25 : 20))), beat = .45 * Math.cos((me.s + ds - c.a) / L * 2 * Math.PI) * clamp(c.v / 3) * Math.min(1, 5 / (3 + Math.abs(side)));
+      const [run, still, top = 12000] = LOUD[ear.unit] || [8, 0], dB = still + (run - still) * clamp((ear.v - 1) / 14) ** .6 - kit.CARS[ear.unit].dB;
+      to(ear.w.pan, from(ds, side), .06); to(ear.cut.frequency, (800 + top * far ** 1.7) * (1 + beat), .04); to(ear.g.gain, 10 ** (dB / 20) * faint(d, 0) ** .8 * (1 - .8 * me.up) * (1 + beat), .04);
+    }
     // 月台上的說話聲，聽得到有人在講話，聽不出內容
     const talk = [[430, 2.2], [640, 2.6], [980, 3]].map(([f, q], i) => { const g = gain(0), x = pan(), fl = filter('bandpass', f, q); chain(noise(pink, 1 + i * .1), fl, g, x, out); x.connect(room); x.pan.value = (i - 1) * .5; return { g, f, fl, at: 0 }; }), feet = [0, 1, 2, 3].map(() => { const x = pan(); x.connect(out); x.connect(room); return x; }); let foot = 0;
     const air = gain(0), wind = gain(0); if (metro) { chain(noise(pink, .7), filter('bandpass', 240, 1.6), air, out); to(air.gain, under ? .05 : .02, 2); } else chain(noise(pink), filter('bandpass', 420, 3), wind, out);
     const told = new Set(); let bird = 3, cricket = 0, doors = new Map(), step = 0;
     return {
-      ac, set(on) { to(out.gain, on ? .9 : 0, on ? .9 : .12); if (on && ac.state !== 'running') ac.resume().catch(() => {}); },
+      ac, set(on) { open = on; to(out.gain, on ? .9 : 0, on ? .9 : .12); if (on && ac.state !== 'running') ac.resume().catch(() => {}); },
       wake() { if (ac.state !== 'running') ac.resume().catch(() => {}); },
       // 場景開好才知道是地下站還是高架站
       place(kind) { if (p.sound || !kind) return; if (kind === 2) { under = true; echo(); to(low.gain, .03, 1); to(lowcut.frequency, 180); if (metro) to(air.gain, .05, 2); } else if (kind === 1) { to(low.gain, .042, 1); to(lowcut.frequency, 260); } },
       // 快門：兩下短促的機械聲
       click() { const t = ac.currentTime; hit(out, t, 2400, .22, .035); puff(out, t, 4200, .1, .03); hit(out, t + .085, 1500, .2, .05); puff(out, t + .085, 3000, .07, .05); },
-      stop() { to(out.gain, 0, .12); setTimeout(() => ac.close().catch(() => {}), 700); },
+      stop() { ear.train?.stop(); to(out.gain, 0, .12); setTimeout(() => ac.close().catch(() => {}), 700); },
       // me：人在哪、面向哪；list：每班車離人多遠、多快
       frame(dt, me, list, env) {
         if (ac.state !== 'running') return;
@@ -318,11 +363,13 @@
         const pace = Math.floor(me.step / .72); if (pace !== step) { step = pace; if (me.pace > .3) hit(out, t, 620, .05, .07); }
         const order = list.map(c => ({ c, d: Math.hypot(clamp(me.s, c.a, c.b) - me.s, 3 + Math.abs(c.lat - me.lat)) })).sort((a, b) => a.d - b.d).slice(0, 2);
         for (const v of voices) if (v.key && !order.some(o => o.c.key === v.key)) { v.key = null; for (const g of [v.g, v.hg, v.idle, v.rg, v.mg]) to(g.gain, 0, .3); if (v.go) { to(v.go.g.gain, 0, .5); v.go.x.stop(t + 3); v.go = null; } }
+        try { listen(t, dt, me, order, env, from); } catch (e) { console.warn('[月台] 真車聲音', e); kit = false; ear.on = null; ear.train?.stop(); }
+        for (const v of voices) to(v.s.gain, v.key && v.key === ear.on ? 0 : 1, .15);
         for (const { c, d } of order) {
           let v = voices.find(x => x.key === c.key); if (!v) { v = voices.find(x => !x.key); if (!v) continue; v.key = c.key; v.n = null; v.off = 0; }
-          const speed = Math.min(c.v, 40), power = clamp(speed / 26) ** .95, far = (1 - .74 * me.up) / (1 + (d / 13) ** 1.45); // 站廳裡聽到的車聲悶悶的
+          const speed = Math.min(c.v, 40), power = clamp(speed / 26) ** .95, far = faint(d, me.up);
           const ds = clamp(me.s, c.a, c.b) - me.s, side = c.lat - me.lat, real = v.on ? .3 : 1;
-          to(v.s.pan, from(ds, side), .06);
+          to(v.w.pan, from(ds, side), .06);
           to(v.g.gain, 1.1 * power * far * real); to(v.body.frequency, 130 + speed * 17 * (.35 + .65 * far)); to(v.hg.gain, .34 * power * far * far * real); to(v.hiss.frequency, 900 + speed * 45);
           to(v.rg.gain, (metro ? 3.7 : 2.7) * power * far ** 1.05); to(v.real.frequency, 260 + 5200 * power * far ** 1.4);
           // 馬達：起步與煞車時跟著車速升降，滑行時幾乎沒有
@@ -333,7 +380,7 @@
             if (v.v < .12 && c.v >= .12) { puff(v.s, t, 2900, .07 * far, .6, .5); if (files.depart) v.go = play(v.s, files.depart, 0, { cut: 2600 }); }
           }
           if (v.go) { to(v.go.g.gain, 2.4 * far, .2); if (c.v < .05) { to(v.go.g.gain, 0, .2); v.go.x.stop(t + 1); v.go = null; } }
-          if (files.horn && !env.fast && c.v > 14 && !told.has('h' + c.key)) { const off = Math.min(Math.abs(c.a - me.s), Math.abs(c.b - me.s)); if (off < 330 && off > 90 && v.off > off) { told.add('h' + c.key); play(v.s, files.horn, .34); } v.off = off; }
+          if (files.horn && !env.fast && c.v > 14 && !told.has('h' + c.key)) { const off = Math.min(Math.abs(c.a - me.s), Math.abs(c.b - me.s)); if (off < 330 && off > 90 && v.off > off) { told.add('h' + c.key); play(v.w, files.horn, .34); } v.off = off; }
           v.v = c.v;
           to(v.idle.gain, d < 40 ? .16 * far * (1 - power) : 0, .5);
           // 每節車廂前後各一組輪子，經過人面前的接縫
@@ -445,6 +492,11 @@
       } else state.simSec = sec;
     };
     const world = () => { try { return frame.contentWindow; } catch { return null; } };
+    // 給真車聲音用：這班車是哪一款、還有幾秒開車（不在站上的回空）。台鐵看那班車的車身與行車資料，車身還沒蓋好就先不知道；其他系統一條線一款，機捷另有直達車。
+    // 沒有自己車身的專車借莒光號的來畫，場景不標車型（label 是空的）；當中只有藍皮算同一款，其餘沒有錄音
+    const BODY = { e200: 'e200-chukuang', e1000: 'pp-e1000' };
+    const unitOf = key => { const w = world(), L = w.RideSeat.trains, c = (L.pool || L.state?.map)?.get(key), id = c?.model?.id; return !L.pool ? (c?.label || c?.run.named === 'blue-train') && (BODY[id] || id) : id === 'airportexpress' ? 'tymc-express' : w.core90.trip.fleet39?.id; };
+    const leftOf = key => { const L = world().RideSeat.trains; if (L.pool) return L.pool.get(key)?.left; const b = L.state?.bodies?.find(b => b.key === key), o = b && L.feed.others().find(o => o.run.no === key); if (!o || o.hold) return; const sec = o.sec + b.shift, i = b.run.t.findIndex(t => t > sec); if (i > 0 && Math.abs(b.run.c[i] - b.run.c[i - 1]) < .5) return b.run.t[i] - sec; };
     const spot = p.sys === 'tra_sched' ? stnInfo(p.name) : p.row ? state.trackLines.filter(l => l.sys === p.sys).flatMap(l => l.stations).find(s => s.name.replace(/臺/g, '台') === p.name) : ln?.stations.find(s => s.name === p.name), pos = { lon: spot.lon, lat: spot.lat };
     const feed = p.sys === 'tra_sched' ? window.RideFeed?.open(null, pos) : null;
     const list = () => (feed ? rail : p.row ? coach : metro)(p, rec.ahead);
@@ -571,7 +623,7 @@
       wasRate = rate;
       const w = world(), me = w?.RideSeat?.me, sky = w?.RideEnv?.look;
       if (keys.size) { const x = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0); if (x) w.RideSeat.look(-x * dt * innerHeight * 1.15, 0); }
-      if (me && w.RideSeat.trains) { const e = w.RideSeat.end; rec.sound?.frame(dt, { s: me.s, yaw: me.yaw, turn: me.turn, step: me.step, pace: me.pace, way: e.side, lat: e.side * (e.d + me.j), j: me.j, out: e.side, lv: me.lv, up: w.RideSeat.hall ? me.y / w.RideSeat.hall.floor : 0 }, w.RideSeat.trains.list, { rain: clamp(w.RideEnv?.state?.wx?.rain ?? w.RideEnv?.look?.rain ?? 0), night: (sky?.tod ?? 12) < 5.6 || (sky?.tod ?? 12) > 18.2, fast: rate > 1.5, next: rec.next, folk: w.RideSeat.folk?.list }); }
+      if (me && w.RideSeat.trains) { const e = w.RideSeat.end; rec.sound?.frame(dt, { s: me.s, yaw: me.yaw, turn: me.turn, step: me.step, pace: me.pace, way: e.side, lat: e.side * (e.d + me.j), j: me.j, out: e.side, lv: me.lv, up: w.RideSeat.hall ? me.y / w.RideSeat.hall.floor : 0 }, w.RideSeat.trains.list, { rain: clamp(w.RideEnv?.state?.wx?.rain ?? w.RideEnv?.look?.rain ?? 0), night: (sky?.tod ?? 12) < 5.6 || (sky?.tod ?? 12) > 18.2, fast: rate > 1.5, next: rec.next, folk: w.RideSeat.folk?.list, unit: unitOf, left: leftOf }); }
       if (cam.on) lens(); else if (!el.classList.contains('quiet') && now > quiet && !el.querySelector(':is(.tools,.plate,.side) :focus-visible')) { el.classList.add('quiet'); $('.tip').classList.remove('on'); }
     }
 

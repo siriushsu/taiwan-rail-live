@@ -1,0 +1,206 @@
+.ds-loading, .ds-ask { position: fixed; inset: 0; z-index: 60; display: grid; place-content: center; padding: 24px; }
+.ds-loading { background: var(--bg-page); color: var(--ink); text-align: center; gap: 18px; transition: opacity .45s; }
+.ds-loading.out { opacity: 0; pointer-events: none; }
+.ds-loading h1 { margin: 0; color: var(--ink-strong); font-size: calc(24px * var(--ui)); }
+.ds-loading p { margin: 0; color: var(--muted); font-size: calc(15px * var(--ui)); min-height: 1.5em; }
+.ds-rail { position: relative; width: min(280px, 70vw); height: 10px; margin: auto; border-block: 2px solid var(--line); overflow: hidden; }
+.ds-rail i { position: absolute; top: 1px; bottom: 1px; width: 34%; border-radius: 4px; background: var(--navy); animation: ds-run 1.6s ease-in-out infinite alternate; }
+@keyframes ds-run { from { left: 0; } to { left: 66%; } }
+@media (prefers-reduced-motion: reduce) { .ds-rail i { animation-duration: 6s; } }
+
+.ds-ask { background: rgba(8, 14, 26, .55); }
+.ds-ask section {
+  width: min(420px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; padding: 18px;
+  background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-l); box-shadow: var(--shadow-1);
+}
+.ds-ask h2 { margin: 0 0 10px; color: var(--ink-strong); font-size: calc(20px * var(--ui)); }
+.ds-ask p { margin: 0 0 14px; line-height: 1.6; }
+.ds-choices { display: grid; gap: 8px; margin-top: 14px; }
+.ds-choices button { min-height: 48px; width: 100%; color: inherit; text-wrap: balance; font-size: calc(16px * var(--ui)); }   /* 沒指定顏色，iPhone 會給系統的藍字 */
+.ds-ask :is(.rx-set, .ds-voice) { margin-top: 4px; }
+.ds-ask .dg-switch + .ds-voice { margin-top: 14px; }
+.ds-voice { margin-bottom: 14px; }
+.ds-ask .rx-level-head { display: flex; justify-content: space-between; gap: 8px; }
+.ds-ask .rx-music { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.ds-ask .rx-music button { flex: 1 0 auto; min-height: 44px; min-width: 56px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--bg-stage); color: var(--ink); font: inherit; }
+.ds-voice .rx-music { display: grid; grid-template-columns: repeat(3, 1fr); }
+.ds-ask .rx-music button[aria-pressed=true] { background: var(--navy); color: var(--on-navy); }
+.ds-ask .rx-desc { font-size: 13px; color: var(--muted); margin: 0; }
+/* 橫拿的手機與折疊機：設定在左、按鈕在右，第一眼就看得到「繼續開」 */
+@media (orientation: landscape) and (max-height: 640px) {
+  .ds-ask { padding: 8px max(12px, var(--sa-r)) max(8px, var(--sa-b)) max(12px, var(--sa-l)); }
+  .ds-ask section { width: min(420px, 100%); max-height: calc(100dvh - 8px - max(8px, var(--sa-b))); padding: 10px 14px; }
+  .ds-ask h2 { margin-bottom: 8px; line-height: 1.3; }
+  .ds-ask p { margin-bottom: 0; line-height: 1.45; }
+  .ds-choices { gap: 7px; margin-top: 10px; }
+  .ds-choices button { min-height: 44px; }
+  .ds-ask section:has(.rx-set) { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.12fr); align-items: start; gap: 0 16px; width: min(720px, 100%); overflow: hidden; }
+  .ds-ask section:has(.rx-set) h2 { grid-column: 1 / -1; }
+  .ds-ask section:has(.rx-set) > :is(div, .ds-choices) { grid-row: 2; max-height: 100%; overflow: auto; overscroll-behavior: contain; }   /* 設定那一欄自己捲，按鈕留在原地 */
+  .ds-ask section:has(.rx-set) .ds-choices { grid-template-columns: 1fr 1fr; margin: 0; }
+  .ds-ask section:has(.rx-set) .ds-choices :is(.dm-go, :last-child:nth-child(even)) { grid-column: 1 / -1; }
+  .ds-ask section:has(.rx-set) .ds-choices .dm-back { padding: 2px 8px; font-size: min(calc(15px * var(--ui)), 17px); line-height: 1.2; }
+}
+/* 直拿的矮手機：設定自己捲，「繼續開」那幾顆一直在下面 */
+@media (orientation: portrait) and (max-width: 599px) and (max-height: 900px) {
+  .ds-ask { padding: 12px; }
+  .ds-ask section:has(.rx-set) { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); max-height: calc(100dvh - 24px); padding: 12px 14px; overflow: hidden; }
+  .ds-ask section:has(.rx-set) > div:not(.ds-choices) { overflow: auto; overscroll-behavior: contain; }
+  .ds-ask section:has(.rx-set) .ds-choices { grid-template-columns: 1fr 1fr; margin-top: 10px; }
+  .ds-ask section:has(.rx-set) .ds-choices button { min-height: 44px; padding: 4px 8px; font-size: min(calc(15px * var(--ui)), 17px); line-height: 1.2; }
+  .ds-ask section:has(.rx-set) .ds-choices :is(.dm-go, :last-child:nth-child(even)) { grid-column: 1 / -1; }
+}
+@media (orientation: landscape) and (max-height: 300px) { .ds-ask section:has(.rx-set) h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }   /* 最矮的：標題只留給念出來的，設定才不會切掉半行 */
+
+/* 行車時刻表 */
+.ds-table {
+  position: fixed; z-index: 44; left: var(--at-x); top: var(--at-y); width: min(340px, calc(100vw - 16px)); max-height: min(56dvh, 460px); display: flex; flex-direction: column; overflow: hidden;
+  background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-1); font-variant-numeric: tabular-nums;
+}
+.ds-table[hidden] { display: none; }
+.ds-table header { display: flex; align-items: center; justify-content: space-between; padding-left: 14px; color: var(--ink-strong); border-bottom: 1px solid var(--line); }
+.ds-table header button { width: 44px; height: 44px; border: 0; background: none; color: inherit; font-size: 22px; }
+.ds-rows { position: relative; overflow: auto; overscroll-behavior: contain; }
+.ds-table table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.ds-table th, .ds-table td { padding: 5px 6px; text-align: right; font-weight: 600; white-space: nowrap; }
+.ds-table th:first-child { padding-left: 14px; text-align: left; font-weight: 800; white-space: normal; }
+.ds-table td:last-child, .ds-table thead th:last-child { padding-right: 14px; }
+.ds-table thead th { position: sticky; z-index: 1; top: 0; background: var(--paper); color: var(--muted); font-size: 12px; font-weight: 600; }
+.ds-table small { margin-left: 2px; color: var(--muted); font-size: 11px; }
+.ds-table i { margin-right: 6px; color: var(--muted); font-size: 12px; font-style: normal; }
+.ds-table .pass th, .ds-table .pass td { color: var(--muted); font-weight: 500; }
+.ds-table .done { opacity: .75; }
+.ds-table .next { background: var(--navy); color: var(--on-navy); }
+.ds-table .next :is(th, td, small, i) { color: inherit; }
+.ds-table td[data-tone=ok] { color: var(--dc-ok, #14623a); }
+.ds-table td[data-tone=late] { color: var(--red, #a92c1d); }
+@media (orientation: portrait) and (max-width: 599px) {
+  .ds-table { max-height: 240px; width: min(340px, 100vw - 72px); }   /* 右邊讓給暫停那排 */
+  :root:has(:is(.dc-drawer, .ds-table):not([hidden])) .drv-hud :is(.dh-signal, .dh-greet, .dh-strip, .ds-coach), :root:has(.dh-about:not([hidden])) .ds-coach { visibility: hidden; }
+}
+/* 打開時，會被它蓋到的先收起來；高度停在把手上面 */
+@media (orientation: landscape), (min-width: 600px) {
+  :root:has(.ds-table:not([hidden])) :is(.dh-signal, .dh-greet, .dh-strip, .ds-coach) { visibility: hidden; }
+  .ds-table { --top: max(var(--at-y), calc(max(12px, var(--sa-t)) + var(--m2, 0px))); top: var(--top); }
+  :root[data-levers=big] .ds-table { max-height: min(56dvh, 460px, calc(100dvh - var(--top) - var(--lh) - 24px)); }
+}
+
+.ds-note {
+  position: fixed; z-index: 45; left: var(--cx, 50%); top: max(12px, var(--sa-t)); transform: translateX(-50%); width: max-content; max-width: min(var(--mid), 460px); padding: 9px 16px;
+  border-radius: var(--r-l); background: rgba(12, 20, 36, .88); color: #fff; font-size: calc(16px * var(--ui)); font-weight: 700; text-align: center; pointer-events: none;
+}
+.ds-note { margin-top: calc(var(--m2, 0px) + min(4px, var(--m2, 0px))); }   /* 排在停站大牌與保安警示下面（hud.js 量的） */
+.ds-note[data-tone=good] { background: rgba(20, 98, 56, .92); }
+.ds-note[data-tone=late] { background: rgba(140, 78, 0, .94); }
+.ds-note[data-tone=bad] { background: rgba(150, 32, 22, .92); }
+
+/* 右上角的小鈕 */
+.ds-buttons { position: absolute; right: max(8px, var(--sa-r)); top: var(--st); display: flex; flex-direction: row-reverse; gap: 4px; pointer-events: auto; }
+.ds-buttons button {
+  width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border-radius: 12px; border: 1px solid var(--dc-line);
+  background: color-mix(in srgb, var(--dc-paper) 88%, transparent); color: var(--dc-ink); cursor: pointer;
+}
+.ds-buttons button:has(span) { display: flex; align-items: center; justify-content: center; gap: 4px; width: auto; min-width: 44px; padding: 0 12px 0 8px; font: inherit; font-size: 15px; font-weight: 800; white-space: nowrap; }
+.ds-buttons button[hidden] { display: none; }
+/* 視角鈕寫著現在是哪個視角；手機只在圖下面寫「視角」 */
+.ds-buttons [data-act=view] b { margin-left: 6px; font-weight: 800; }
+@media (max-width: 979px), (max-height: 540px) {
+  .ds-buttons [data-act=view]:has(span) { width: 44px; padding: 0; flex-direction: column; gap: 0; font-size: 10px; line-height: 1.1; }
+  .ds-buttons [data-act=view] svg { height: 20px; }
+  .ds-buttons [data-act=view] > span { display: block !important; }
+  .ds-buttons [data-act=view] b { display: none; }
+}
+:root:has(.dh-strip[aria-expanded=true]:not([hidden])) .ds-buttons button > span { display: none; }   /* 清單打開時讓位置 */
+@media (max-width: 1099px) and (min-width: 600px), (max-width: 1099px) and (orientation: landscape) { .ds-buttons [data-act=fast] > span { display: none; } }
+@media (max-width: 979px) and (min-width: 600px), (max-width: 979px) and (orientation: landscape), (orientation: landscape) and (max-height: 540px) { .ds-buttons [data-act=view]:has(span) { font-size: 11px; } }
+.ds-buttons button[aria-pressed=true] { background: var(--dc-navy); color: var(--dc-on); }
+
+/* 教學與任務卡：桌機接在左欄下面 */
+.ds-coach { align-self: stretch; display: flex; flex-direction: column; min-height: 66px; overflow: hidden; pointer-events: auto; }   /* 再擠也留得下標題 */
+/* 高度不夠就在卡片裡面捲，圓角與底邊一直看得到；下面還有字時底邊有一道影子 */
+.ds-coach .coach { flex: 0 1 auto; min-height: 0; width: 100%; overflow: auto; overscroll-behavior: contain; background: linear-gradient(transparent, var(--paper) 75%) 0 100% / 100% 34px no-repeat local, linear-gradient(transparent, color-mix(in srgb, var(--ink) 34%, transparent)) 0 100% / 100% 16px no-repeat scroll, var(--paper); }
+.ds-coach:empty { display: none; }
+/* 矮視窗的左欄放不下清單加任務：清單打開時任務卡只留標題 */
+@media (min-width: 600px) and (min-height: 541px) and (max-height: 719px), (orientation: landscape) and (min-height: 541px) and (max-height: 719px) { :root:has(.dh-strip[aria-expanded=true]:not([hidden])) .ds-coach .coach:has(li) .coach-body > * { display: none; } }
+
+@media (orientation: portrait) and (max-width: 599px) {
+  .ds-note { top: calc(max(8px, var(--sa-t)) + 60px + var(--m4, 56px)); margin-top: 0; max-width: calc(100vw - 116px); }
+  .ds-buttons { top: calc(var(--st) + 116px); flex-direction: column; align-items: flex-end; }
+  .ds-coach { grid-area: 3 / 1 / 4 / 4; min-height: 0; margin-right: 50px; max-height: max(48px, calc(100dvh - max(8px, var(--sa-t)) - 60px - var(--m1, 56px) - var(--floor, 260px) - 16px)); }
+  .ds-coach .coach { padding: 0 12px 6px; line-height: 1.35; }
+  .ds-coach .coach button { position: relative; margin-bottom: -10px; }
+  /* 警告在同一個位置：任務卡先收起來，課程的卡是現在該做的事，往下讓 */
+  :root:has(.dh-alert:not([hidden])) .ds-coach:has(li) { display: none; }
+  :root:has(.dh-alert:not([hidden])) .ds-coach { margin-top: calc(var(--m2, 0px) - var(--m1, 0px)); }
+  /* 後照鏡開著、停站時有短訊息、展開著又有短訊息：任務卡也先收 */
+  :root:is([data-mr=small], [data-mr=big]) .ds-coach:has(li), :root:has(.sc:not([hidden])):has(.ds-note:not([hidden])) .ds-coach:has(li), :root:has(.ds-note:not([hidden])) .ds-coach:has(.coach:not([data-fold]) li) { display: none; }
+  /* 旁邊有卡片時，快轉只留圖 */
+  :root:has(:is(.ds-coach .coach, .sc:not([hidden]), .ds-note:not([hidden]), .da:not([hidden]), .mr:not([hidden]))) .ds-buttons [data-act=fast] > span { display: none; }
+  :root:has(:is(.ds-coach .coach, .sc:not([hidden]), .ds-note:not([hidden]), .da:not([hidden]), .mr:not([hidden]))) .ds-buttons [data-act=fast] { width: 44px; padding: 0; }
+}
+/* 直拿：警示、停站大牌或後照鏡開著時，短訊息站到指示牌的位置，指示牌等它收掉再回來。有煞車評語時排在評語上面 */
+@media (orientation: portrait) and (max-width: 599px) {
+  :root:has(.dg:not([hidden]) > .dg-sign:not([data-empty="1"])):not(:has(.dg-note:not([hidden]))):is([data-mr=small], [data-mr=big], :has(:is(.sc, .dh-alert):not([hidden]))) .ds-note { left: 50%; top: calc(100dvh - var(--floor, 260px) + var(--note-at, 66px)); max-width: calc(100vw - 2 * var(--edge)); transform: translate(-50%, var(--note-up, -100%)); }
+  :root:has(.ds-note:not([hidden])):is([data-mr=small], [data-mr=big], :has(:is(.sc, .dh-alert):not([hidden]))) .dg-sign { visibility: hidden; }
+  :root:has(.dg-note:not([hidden])):has(.dg-sign) .ds-note { left: 50%; top: auto; bottom: calc(var(--floor, 260px) + 6px); max-width: calc(100vw - 2 * var(--edge) - 104px); transform: translateX(-50%); }
+}
+/* 直拿的矮手機：停站時任務卡先收 */
+@media (orientation: portrait) and (max-width: 599px) and (max-height: 700px) { :root:has(.sc:not([hidden])) .ds-coach:has(li) { display: none; } }
+/* 直拿的矮手機：右上的小鈕往上接在車速下面，才不會碰到指示牌；短訊息一律站到指示牌的位置 */
+@media (orientation: portrait) and (max-width: 599px) and (max-height: 600px) {
+  .dc-root .ds-buttons { top: calc(var(--st) + 60px); }
+  .ds-note { --note-at: 0px; --note-up: 0%; padding-block: 4px; font-size: 13.5px; line-height: 1.15; }
+  .dc-root .ds-buttons [data-act=fast] { width: 44px; padding: 0; }
+  .dc-root .ds-buttons [data-act=fast] > span { display: none; }
+  :root:has(.dg:not([hidden]) > .dg-sign:not([data-empty="1"])):not(:has(.dg-note:not([hidden]))) .ds-note { left: 50%; top: calc(100dvh - var(--floor, 260px)); max-width: calc(100vw - 2 * var(--edge)); transform: translateX(-50%); }
+  :root:has(.ds-note:not([hidden])) :is(.dg-sign, .ds-coach) { visibility: hidden; }
+  .ds-table { max-height: min(240px, calc(100dvh - max(8px, var(--sa-t)) - 66px - var(--floor, 226px))); }
+}
+@media (orientation: landscape), (min-width: 600px) { .ds-coach .coach button { text-wrap: balance; } }
+@media (orientation: landscape) and (max-height: 540px) {
+  .ds-note { top: max(8px, var(--sa-t)); max-width: min(var(--mid), var(--in), 460px); font-size: min(calc(16px * var(--ui)), 4.8dvh); text-wrap: balance; }
+  .ds-note:lang(ko) { word-break: keep-all; }
+  /* 停站大牌下面就是軌道上的大字：這時短訊息改站到指示牌的位置，指示牌等它收掉再回來。有煞車評語時留在上面 */
+  :root:has(.sc:not([hidden])):not([data-arrive], :has(.dg-note:not([hidden]))) .ds-note { left: calc(50% + (var(--wl) - var(--wr)) / 2); top: auto; bottom: calc(max(8px, var(--sa-b)) + var(--bar, 48px) + 6px); margin: 0; max-width: min(calc(var(--in) - 20px), 460px); }
+  :root:has(.sc:not([hidden])):has(.dc-root:is([data-pedals], [data-free=l], [data-free=r]) > .dg:not([hidden])):not([data-arrive], :has(.dg-note:not([hidden]))) .ds-note { bottom: max(8px, var(--sa-b)); }
+  :root:has(.sc:not([hidden])):has(.ds-note:not([hidden])):not([data-arrive], :has(.dg-note:not([hidden]))) .dg-sign { visibility: hidden; }
+  /* 任務卡接在「前方」下面，最低到指示牌上緣。清單、警告、短訊息、更多選單、時刻表出來時讓位；課程的卡是現在該做的事，警告出來也留著 */
+  .ds-coach { position: fixed; left: var(--cx, 50%); top: calc(max(8px, var(--sa-t)) + var(--m2, 0px)); transform: translateX(-50%); width: min(420px, var(--mid), var(--in)); min-height: 0; max-height: calc(100dvh - max(8px, var(--sa-t)) - var(--m2, 0px) - max(var(--floor, 0px), 64px) - 8px); }
+  :root:has(:is(.ds-note, .dc-drawer, .ds-table, .dh-strip[aria-expanded=true]):not([hidden])) .ds-coach, :root:has(.dh-alert:not([hidden])) .ds-coach:has(li) { display: none; }
+  /* 時刻表站在站名牌旁邊，指示牌先收起來 */
+  .ds-table { --top: calc(max(8px, var(--sa-t)) + var(--m2, 0px)); left: var(--cx, 50%); transform: translateX(-50%); width: min(340px, var(--mid), var(--in)); }
+  .ds-table table { font-size: clamp(12px, calc(var(--mid) / 21), 15px); }
+  .ds-table :is(th, td) { padding-inline: 3px; }
+  .ds-table th:first-child { padding-left: 10px; }
+  .ds-table :is(td, thead th):last-child { padding-right: 8px; }
+  .ds-table, :root[data-levers=big] .ds-table { max-height: calc(100dvh - var(--top) - max(8px, var(--sa-b))); }
+  :root:is([data-dock=lr], :has(.dg[hidden])) .ds-table { max-height: calc(100dvh - var(--top) - max(8px, var(--sa-b)) - var(--bar, 0px) - 6px); }
+  :root:has(.ds-table:not([hidden])) .dg { visibility: hidden; }
+  .ds-coach .coach { max-width: none; display: flex; align-items: flex-start; gap: 12px; padding: 0 10px; font-size: 13px; line-height: 1.35; }
+  .ds-coach .coach > * { margin-block: auto; }   /* 上下置中；太高要捲的時候從頭開始 */
+  .ds-coach .coach button { flex: none; width: auto; max-width: max(40%, 128px); text-wrap: balance; }
+  .ds-coach .coach-body { flex: 1; min-width: 0; padding: 4px 0; }
+  .ds-coach:has(.coach[data-fold]) { width: max-content; max-width: min(420px, var(--mid)); }   /* 收起來只佔標題的寬 */
+  /* 進站：軌道盡頭、停車門框與地上的字都在正中間，任務卡收掉；後照鏡開著時也是 */
+  :root:has(.sc:not([hidden])) .ds-coach:has(li), :root:is([data-mr=small], [data-mr=big]) .ds-coach:has(li), .ds-coach:has(.coach[data-near] li) { display: none; }
+  .ds-coach .coach[data-fold] .coach-body { padding: 0; }
+  .ds-coach .coach[data-fold] button { flex: 0 1 auto; min-width: 0; max-width: none; }   /* 長標題折成兩行，做到幾項一直看得到 */
+  .ds-coach .coach-body > * { margin: 0; }
+  .ds-coach .coach button { line-height: 1.2; }
+  .ds-coach .coach[data-fold] .coach-n { flex: none; }
+}
+/* 收起的任務卡跟「前方」並排在畫面上緣：接縫在正中間，「前方」長的時候往右讓（--sw 是它多寬，hud.js 量的）。條件跟 hud.css 的「前方」一樣 */
+@media (orientation: landscape) and (max-height: 399px) and (min-width: 560px), (orientation: landscape) and (max-height: 540px) and (min-width: 800px) {
+  :root:has(.dh-strip:not([hidden], [aria-expanded=true])) .ds-coach:has(li):has(.coach[data-fold]) { --seam: max(var(--cx, 50vw) + 3px, var(--cx, 50vw) - var(--mid) / 2 + var(--sw, 0px) + 6px); left: var(--seam); top: max(8px, var(--sa-t)); transform: none; max-width: min(420px, var(--cx, 50vw) + var(--mid) / 2 - var(--seam)); max-height: calc(100dvh - max(8px, var(--sa-t)) - max(var(--floor, 0px), 64px) - 8px); }
+}
+/* 最小的手機：短訊息跟任務卡在把手的名牌上面，不用跟著下面那兩支把手讓寬；打滑時中間留給「撒砂」 */
+@media (orientation: landscape) and (max-height: 339px) and (max-width: 660px) {
+  .ds-note { max-width: var(--mid); }
+  .ds-coach:has(.coach:not([data-fold])) { width: min(420px, var(--mid)); max-height: calc(100dvh - max(8px, var(--sa-t)) - var(--m2, 0px) - max(150px, var(--floor, 0px) + 8px)); }
+  :root:has(.dc-dock > .dc-lever + .dc-lever):has(.dc-bar [data-act=sand].now) .ds-coach { display: none; }
+}
+@media (orientation: landscape) and (max-height: 339px) and (max-width: 600px) { .ds-table { width: min(340px, var(--mid)); } }
+/* 一邊有兩支把手的車：時刻表放在左右兩欄剩下的正中間，四欄才排得下 */
+@media (orientation: landscape) and (max-height: 339px) and (min-width: 601px) and (max-width: 700px) {
+  :root:has(.dc-dock > .dc-lever + .dc-lever) .ds-table { --l: max(var(--wl), var(--col)); --r: max(var(--wr), var(--col)); left: calc(50% + (var(--l) - var(--r)) / 2); width: min(340px, calc(100vw - 2 * max(var(--edge), calc(max(var(--sa-l), var(--sa-r)) + 8px)) - var(--l) - var(--r) - 10px)); }
+}

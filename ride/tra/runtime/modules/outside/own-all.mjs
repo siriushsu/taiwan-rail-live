@@ -3,8 +3,8 @@ import { bogieParts } from './bogie.mjs';
 import { bogiesOf } from './cars.mjs';
 // 同尺寸的轉向架共用一份幾何。各款依輪徑等比例縮放；低地板電車的框架壓低，不頂到車廂地板
 export function trucksOf(T, parts, simple) {
-  const sets = new Map(), cars = parts.map(p => { const b = bogiesOf(p), key = [b.R, b.axle, b.rail, p.tram, b.three].join(); let s = sets.get(key);
-    if (!s) { const k = b.R / .42, long = b.three ? 1.42 : 1, g = bogieParts(T, { wheel: .84, axle: b.axle / k / long, rail: b.rail / k }, simple), m = new T.Matrix4().makeScale(k, k, k); g.body.applyMatrix4(p.tram ? new T.Matrix4().makeScale(k, k * .5, k) : new T.Matrix4().makeScale(k, k, k * long)); g.set.applyMatrix4(m); if (b.tyre) tyres(T, g, b); sets.set(key, s = { ...g, R: b.R, n: 0, wheels: b.three ? [1, 0, -1] : [1, -1] }); }
+  const sets = new Map(), cars = parts.map(p => { const b = bogiesOf(p), key = [b.R, b.axle, b.rail, p.tram, b.three, !!b.make].join(); let s = sets.get(key);
+    if (!s) { const k = b.R / .42, long = b.three ? 1.42 : 1, g = bogieParts(T, { wheel: .84, axle: b.axle / k / long, rail: b.rail / k }, simple), m = new T.Matrix4().makeScale(k, k, k); g.body.applyMatrix4(p.tram ? new T.Matrix4().makeScale(k, k * .5, k) : new T.Matrix4().makeScale(k, k, k * long)); g.set.applyMatrix4(m); if (b.tyre) tyres(T, g, b); if (b.make) { g.body.dispose(); g.body = b.make(T, simple); b.tone?.(g.set); } sets.set(key, s = { ...g, R: b.R, n: 0, wheels: b.three ? [1, 0, -1] : [1, -1] }); }
     const at = b.z.map(z => ({ z, k: s.n++ })); return { set: s, at, axle: b.axle, chord: p.tram ? p.bodyLengthM * .4 : Math.max(2, Math.abs(b.z[0] - b.z.at(-1)) / 2), arc: b.z.length > 1 ? 1 : 0 }; });
   return { sets: [...sets.values()], cars };
 }

@@ -37,7 +37,7 @@
     const out = context.createGain(), clips = {};
     out.connect(context.destination);
     synth.disconnect();
-    let cur = null, want = null, bad = false, asked = -1, moved = null, gap = null, volume = 1;
+    let cur = null, want = null, bad = false, rest = false, asked = -1, moved = null, gap = null, volume = 1;
 
     function load(clip) {
       return clips[clip] ??= fetch(new URL(clip + '.mp3', base)).then(r => {
@@ -101,10 +101,11 @@
     function update(frame, now, reset, position) {
       level(frame.voiceActive ? DUCK : 1, now, frame.voiceActive ? .059 : .29);
       const trip = window.trip23;
-      if (bad || !trip?.where) return;
+      if (bad || rest || !trip?.where) return;
       const rate = trip.feed ? trip.feed.rate : parseFloat(document.getElementById('rate')?.textContent) || 1;
-      // 對向車的車頭到窗邊時放一次
-      const next = Number.isFinite(frame.meet) ? frame.dir * (frame.meet - position) : null;
+      // 對向車的車頭到窗邊時放一次。隔著隧道牆、看不到的那一班不放
+      const other = window.meet90?.bodies?.find(c => c.front === frame.meet), apart = other && (!other.inside(position) || other.rock(position));
+      const next = Number.isFinite(frame.meet) && !apart ? frame.dir * (frame.meet - position) : null;
       if (cur && !reset && rate <= MAX_RATE && gap > 0 && next <= 0 && next != null && gap - next < 60) {
         load('meet').then(b => { if (cur) play('meet', b, 0); }).catch(() => {});
       }
@@ -133,6 +134,8 @@
       moved = gap = null; asked = -1;
     }
     window.addEventListener('pagehide', () => stop(context.currentTime));
+    // ride-sound.js 換上真車聲音後，這幾段解開的四十幾 MB 用不到，先放掉；換回來時再載
+    window.traWheelRest = on => { rest = on; if (on) { quiet(context.currentTime, .4); for (const clip in clips) delete clips[clip]; } };
     // 驗收腳本看現在放哪一段
     return { update, stop, get now() { return bad ? 'synth' : cur?.clip || ''; } };
   };

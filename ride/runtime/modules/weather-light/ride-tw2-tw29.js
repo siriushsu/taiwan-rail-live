@@ -55,9 +55,9 @@
     return { fogC, fogD, hemi, gnd, hemiI, sunC, sunI };
   }
   const C2 = {
-    fog: { day: 11125214, gold: 16757370, blue: 8156840, eve: 3426170, deep: 396058, over: 10989496, cloudy: 11845836, rain: 9345702, heavy: 7305862, mist: 0xbcc5cb, bmist: 0x5d6a7c, nmist: 2765381, nrain: 3029072, nover: 4864822 },
-    hemi: { day: 13953535, gold: 16765864, blue: 10133720, eve: 8163532, deep: 4084368, over: 12109008, rain: 10398392 },
-    gnd: { day: 11576214, gold: 12882042, blue: 7235208, eve: 4210794, deep: 2763852 },
+    fog: { day: 11125214, gold: 16757370, blue: 0x7480a4, eve: 3426170, deep: 396058, over: 10989496, cloudy: 11845836, rain: 9345702, heavy: 7305862, mist: 0xbcc5cb, bmist: 0x5d6a7c, nmist: 2765381, nrain: 3029072, nover: 4864822 },
+    hemi: { day: 13953535, gold: 16765864, blue: 0x98a8cc, eve: 8163532, deep: 4084368, over: 12109008, rain: 10398392 },
+    gnd: { day: 11576214, gold: 12882042, blue: 0x666f80, eve: 4210794, deep: 2763852 },
     sun: { day: 16772561, gold: 16754784, blue: 11839712, night: 8627951, over: 14870770 }
   };
   function phases(P2) {
@@ -175,6 +175,16 @@
     fog: [.44, .28, .38], sky: [.57, .61, 1], ground: [.41, .28, .26],
     sun: [1, .36, .145], window: [1, .356, .194], room: { r: .80, g: .688, b: .886 }
   };
+  // 天空球 14 度高那一圈的平均色。雲底、雲緣和晴空的顏色跟天空球的算式相同，雲量取方位平均。
+  function skyMean(look) {
+    const n = look.skyNight, t = look.skyTw, r = look.skyCloud, cover = .58 + .36 * r, lit = .18 - .07 * r;
+    let clear = lerp3([.044, .212, .481], [.083, .126, .256], t);
+    clear = lerp3(lerp3(clear, [.088, .126, .17], r), [.003, .008, .032], n);
+    const air = lerp3(look.fogC, clear, .73);
+    const base = lerp3(lerp3([.29, .37, .53], [.26, .266, .331], t), [.105, .139, .18], r);
+    const edge = lerp3(lerp3([1.12, 1.03, .91], [1.26, .76, .47], t), [.63, .696, .732], r);
+    return lerp3(air, lerp3(base, edge, lit).map(v => v * (1 - .96 * n)), cover);
+  }
   function twilight(p, look, env) {
     const { el, az, cloud, fog, rain, tod } = p;
     const k = clamp(Number.isFinite(env.k) ? env.k : 0), am = look.F.am;
@@ -185,7 +195,12 @@
     const t = follow ? low * dry : 0;
     // 雲量與地面能見度分開。雨霧、夜色和隧道仍由原本的天氣與遮蔽權重接手。
     const air = follow ? (1 - sm(.02, .24, rain)) * (1 - sm(0, .22, fog)) * sm(-4, 2, el) : 0;
-    look.fogD *= mix(1, mix(.54, .46, sm(.35, .95, cloud)), air);
+    look.fogD *= mix(1, mix(.54, .38, sm(.35, .95, cloud)), air);
+    // 太陽在地平線下時空氣一樣透，一兩公里外的山還看得出樹；遠處淡成背後那片天的顏色，不是單一的紫。
+    const under = 1 - sm(-4, 2, el), plain = (1 - sm(.02, .24, rain)) * (1 - sm(0, .22, fog));
+    look.fogD *= mix(1, mix(.7, .37, sm(.2, .95, cloud)), under * plain);
+    look.fogD *= mix(1, .68, (1 - under) * plain * sm(.5, .95, cloud)); // 白天只是陰，不是起霧，兩公里外的山還看得到綠
+    look.fogC = lerp3(look.fogC, skyMean(look), under * (.35 + .5 * look.skyCloud) * (1 - look.mistK));
     look.hemiI *= mix(1, .87, air);
     look.air = air;
     island.frames++;

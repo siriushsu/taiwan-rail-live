@@ -221,13 +221,16 @@ export function buildScene(t, net, chains, table, old, platforms, idle = [], fre
       const walls = bound(R[i].r);
       for (let step = 0; step < 60; step++) {
         let worst = 0;
-        for (const v of list) if (!v.b.fixed && v.b.src !== 'old') for (const p of walls) { const x = v.o * p.side; if (x < 1.2) continue; const need = Math.min(p.edge, .1 * joints(v.b, base0[0])[i]) - v.x * p.side; if (need > .001) { v.x += need * p.side; worst = Math.max(worst, need); } }
+        for (const v of list) if (!v.b.fixed) for (const p of walls) { const x = v.o * p.side; if (x < 1.2) continue; const need = Math.min(p.edge, .1 * joints(v.b, base0[0])[i]) - v.x * p.side; if (need > .001) { v.x += need * p.side; worst = Math.max(worst, need); } }
         for (const [p, q, m] of pairs) { const e = m - (q.x - p.x); if (e <= .001) continue; const w = (p.b.w || 0) + (q.b.w || 0); p.x -= e * p.b.w / w; q.x += e * q.b.w / w; worst = Math.max(worst, e); }
         if (worst < .005) break;
       }
       for (const v of list) if (!v.b.fixed) v.b.x[i] = v.x;
     }
   };
+  // 既有側線原本就跟旁邊的鄰股疊在一起（不到 2.2 m、合計 60 m 以上），地圖上卻隔得開的，先搬到地圖的位置。
+  const squeezed = l => { let c = 0; for (let i = l.a; i <= l.b; i++) { const v = pairs[l.k][i]; if (v && !v.used && [...fixed].some(([id, x]) => id !== 'own' && Math.abs(l.x[i] - x[i]) < 2.2 && Math.abs(l.x[i] + v.e - x[i]) >= 2.6)) c++; } return c >= 30; };
+  const tight = lines.filter(l => l.src === 'old' && squeezed(l)); tight.forEach(seat); if (tight.length) for (let k = 0; k < 2; k++) for (const l of lines) attach(l);
   for (let pass = 0; pass < 4; pass++) {
     relax(); const moved = lines.filter(l => l.src === 'old' && !l.seated && l.x.some((x, i) => Math.abs(x - l.x1[i]) > .1)); if (!moved.length || pass === 3) break;
     for (const l of lines) { l.x = l.x1; l.tips = l.tips1; } for (const l of moved) seat(l); for (let k = 0; k < 2; k++) for (const l of lines) attach(l);
@@ -323,6 +326,8 @@ async function work(ids, file) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  // 認不得的參數不能當沒看到：會照樣整份重產，少了 --ground 還會蓋掉對的那份
+  const odd = args.find((v, i) => !(i % 2) && !['--ground', '--lines', '--jobs', '--out', '--debug', '--worker', '--file'].includes(v)); if (odd) { console.error('不認得的參數：' + odd + '（用法見檔頭）'); process.exit(2); }
   if (option('--worker')) { await work(option('--worker').split(','), option('--file')); process.exit(0); }
   const ids = option('--lines')?.split(',') || loadCab(ROOT).ids, tmp = fs.mkdtempSync(os.tmpdir() + '/ride-yards-'), n = Math.min(+option('--jobs') || 7, ids.length), groups = Array.from({length: n}, () => []);
   ids.forEach((id, i) => groups[i % n].push(id));

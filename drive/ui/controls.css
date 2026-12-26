@@ -1,0 +1,284 @@
+html.dc-lock, html.dc-lock body { overscroll-behavior: none; }
+:root { --wl: var(--lw); --wr: var(--lw); --in: var(--mid); }   /* 左右兩邊的把手各佔多寬、兩邊把手中間剩多寬 */
+
+.dc-root {
+  --dc-paper: var(--paper, #141d31); --dc-line: var(--line, #2a3b5c); --dc-ink: var(--ink-strong, #ecf0f8);
+  --dc-muted: var(--muted, #93a3c0); --dc-navy: var(--navy, #7fa6e0); --dc-on: var(--on-navy, #0a0f1c); --dc-red: var(--red-deep, #a92c1d);
+  /* 刻在深色金屬板上的顏色，兩種主題一樣 */
+  --power: #8ab8ff; --brake: #ffb65c; --eb: #ff6a5c; --n: #eef2f5;
+  --sl: max(var(--edge), calc(var(--sa-l, 0px) + 8px)); --sr: max(var(--edge), calc(var(--sa-r, 0px) + 8px));
+  --sb: max(8px, var(--sa-b, 0px)); --st: max(8px, var(--sa-t, 0px)); --gap: 6px;
+  position: fixed; inset: 0; z-index: 30; pointer-events: none;
+  font: 14px/1.25 var(--font, -apple-system, "PingFang TC", "Noto Sans TC", sans-serif);
+  color: var(--dc-ink); font-variant-numeric: tabular-nums;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+}
+.dc-root.off { opacity: .45; }
+.dc-root [hidden] { display: none !important; }
+
+/* ── 把手 ── */
+.dc-dock { position: absolute; bottom: var(--sb); display: flex; flex-direction: column; justify-content: flex-end; gap: var(--gap); }
+.dc-l { left: var(--sl); }
+.dc-r { right: var(--sr); }
+.dc-root[data-size=mini] .dc-dock { display: none; }
+/* 高度照畫的比例，擺不下才縮 */
+.dc-lever { --tone: var(--n); --tall: calc((var(--lh) - var(--gap)) / 2); pointer-events: auto; width: var(--lw); height: min(var(--tall), calc(var(--lw) * var(--ratio, 1) + 26px)); display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.dc-dock > .dc-lever:only-child { --tall: var(--lh); }
+/* 單閥用得少，讓一點高度給自閥 */
+.dc-lever[data-lever=indep] { --tall: calc(var(--lh) * .43 - var(--gap)); }
+.dc-lever[data-lever=auto] { --tall: calc(var(--lh) * .57); }
+:is(.dc-lever, .dc-gauge)[data-tone=power] { --tone: var(--power); }
+:is(.dc-lever, .dc-gauge)[data-tone=brake] { --tone: var(--brake); }
+:is(.dc-lever, .dc-gauge)[data-tone=eb] { --tone: var(--eb); }
+.dc-cap {
+  flex: none; max-width: 100%; display: flex; align-items: center; gap: 6px; padding: 2px 3px 2px 9px; border-radius: 999px;
+  background: var(--dc-paper); border: 1px solid var(--dc-line); font-size: 12px; font-weight: 700; line-height: 18px; white-space: nowrap;
+}
+.dc-cap span { overflow: hidden; text-overflow: ellipsis; }
+/* 單一滑桿的段位本身就寫著加速或煞車 */
+.dc-lever[data-lever=simple] .dc-cap { padding-left: 3px; }
+.dc-lever[data-lever=simple] .dc-cap span { display: none; }
+.dc-cap b { min-width: 32px; padding: 0 7px; border-radius: 999px; background: var(--tone); color: #14181d; font-size: 15px; font-weight: 800; text-align: center; }
+/* 主電路接上了：電門旁的小燈亮 */
+.dc-root[data-contact="1"] .dc-lever:is([data-lever=master], [data-lever=simple], [data-lever=power], [data-lever=speedset]) .dc-cap::before { content: ""; flex: none; width: 7px; height: 7px; margin-left: -3px; border-radius: 50%; background: var(--ok, #3dbf77); }
+.dc-track { flex: 1; min-height: 0; width: 100%; touch-action: none; cursor: grab; border-radius: 12px; outline-offset: 2px; }
+.dc-lever.held .dc-track { cursor: grabbing; }
+.dc-track svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.m-rim { fill: none; stroke: #7d868e; stroke-width: 9; stroke-linejoin: round; }
+.m-plate { stroke-width: 7; stroke-linejoin: round; }
+.m-strip { fill: #0e1013; }
+.m-eb { fill: #8c211b; }
+.m-now { fill: var(--tone); }
+.m-tick { stroke: #aeb6bd; stroke-width: 1.4; }
+.m-tick[data-tone=n] { stroke: #fff; stroke-width: 2.4; }
+.m-tick[data-tone=eb] { stroke: var(--eb); stroke-width: 2.4; }
+.m-text { fill: #d5dbe0; font-weight: 700; text-anchor: middle; }
+.m-text[data-tone=power] { fill: var(--power); }
+.m-text[data-tone=brake] { fill: var(--brake); }
+.m-text[data-tone=eb] { fill: #fff; }
+.m-text.on { fill: #14181d; font-weight: 800; }
+.m-slot { fill: #040506; stroke: #596169; stroke-width: 1.2; }
+.m-shade { fill: #000; opacity: .38; }
+.m-bolt { fill: #1b1f23; stroke: #8b949b; stroke-width: 1; }
+.m-rack { fill: none; stroke: #8b949b; stroke-width: 5; stroke-dasharray: 1.1 1.1; }
+.m-pin { fill: #ff6a5c; }
+
+/* ── 按鈕 ── */
+.dc-foot {
+  position: absolute; left: 50%; bottom: var(--sb); transform: translateX(-50%); display: flex; align-items: center; justify-content: center; gap: var(--gap);
+  width: max-content; max-width: calc(100vw - 2 * (var(--lw) + var(--sl)) - 24px);
+}
+.dc-root[data-size=mini] .dc-foot { max-width: calc(100vw - var(--sl) - var(--sr)); }
+.dc-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--gap); pointer-events: auto; }
+.dc-btn {
+  min-width: 56px; min-height: 48px; padding: 4px 12px; border-radius: 12px; border: 1px solid var(--dc-line); background: var(--dc-paper); color: var(--dc-ink);
+  font: inherit; font-size: 15px; font-weight: 700; line-height: 1.15; text-wrap: balance; pointer-events: auto; touch-action: manipulation; cursor: pointer;
+}
+.dc-btn small { display: block; color: var(--dc-muted); font-size: 11px; font-weight: 600; }
+.dc-btn:active { transform: translateY(1px); }
+.dc-btn.on { background: var(--dc-navy); color: var(--dc-on); }
+.dc-btn.on small { color: inherit; }
+.dc-btn[data-act=eb] { background: var(--dc-red); border-color: var(--dc-red); color: #fff; }
+.dc-btn:is([data-act=door], [data-act=ack], [data-act=flip]) { background: var(--dc-navy); border-color: var(--dc-navy); color: var(--dc-on); }
+.dc-btn[data-act=ack] { background: #ffe7a3; border-color: #7a5a00; color: #2b2100; }
+.dc-btn[data-act=door] { font-size: 17px; }
+/* 車輪正在打滑：撒砂跳出來 */
+.dc-btn[data-act=sand].now { outline: 4px solid #ffd23f; outline-offset: 1px; background: #ffe7a3; border-color: #7a5a00; color: #2b2100; }
+.dc-btn[data-act=sand].now small { color: inherit; }
+.dc-btn[data-act=sand].now.on { background: #7a5a00; color: #fff; }
+.dc-btn[data-act=levers] { order: 1; font-size: 13px; }
+
+/* 看得到駕駛台的把手時，螢幕只留一條段位 */
+.dc-mini { display: flex; gap: var(--gap); }
+.dc-root:not([data-size=mini]) .dc-mini { display: none; }
+.dc-gauge { --tone: var(--n); min-width: 104px; padding: 5px 10px 7px; border-radius: 12px; border: 1px solid var(--dc-line); background: var(--dc-paper); display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 2px 8px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.dc-gauge b { justify-self: end; padding: 0 7px; border-radius: 999px; background: var(--tone); color: #14181d; font-size: 15px; font-weight: 800; }
+.dc-gauge i { grid-column: 1 / -1; position: relative; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #c0392b calc(var(--eb-to, 0) * 100%), #c67a1b 0 calc(var(--zero) * 100%), #3f73b8 0); }
+.dc-gauge i::after { content: ""; position: absolute; top: -3px; bottom: -3px; left: calc(var(--at) * 100%); width: 4px; margin-left: -2px; border-radius: 2px; background: var(--dc-ink); box-shadow: 0 0 0 1.5px var(--dc-paper); transition: left .08s; }
+
+/* ── 更多 ── */
+.dc-drawer {
+  --low: calc(var(--sb) + var(--bar, 48px) + 10px);
+  position: absolute; z-index: 2; left: calc(var(--sl) + var(--lw) + 18px); right: calc(var(--sr) + var(--lw) + 18px); bottom: var(--low); max-width: 420px; max-height: calc(100dvh - var(--low) - var(--st) - var(--m2, 0px)); margin: 0 auto; overflow: auto;
+  display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 16px; border: 1px solid var(--dc-line); background: var(--dc-paper); box-shadow: var(--shadow-1); pointer-events: auto;
+}
+.dc-root[data-size=mini] .dc-drawer { left: 8px; right: 8px; }
+.dc-drawer .dc-lever { flex: none; --lw: 128px; --tall: 132px; }
+.dc-drawer .dc-lever { width: auto; min-width: var(--lw); }   /* 名牌多長就多寬，字不切 */
+.dc-drawer .dc-track { width: var(--lw); }
+.dc-drawer { flex-wrap: wrap; }
+.dc-root:has(.dc-drawer:not([hidden])) .dg { visibility: hidden; }   /* 打開時先收起指示牌 */
+.dc-about { flex: 1 1 120px; margin: 0; font-size: 14px; line-height: 1.45; }
+.dc-grid { flex: 1 1 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); grid-auto-rows: max-content; gap: 6px; }
+.dc-grid .dc-btn { display: grid; align-content: start; gap: 2px; min-width: 0; padding: 6px 10px 7px; text-align: left; }
+.dc-grid .dc-btn small { font-size: 12px; line-height: 1.3; }
+.dc-what { display: flex; justify-content: space-between; gap: 6px; }
+.dc-what em { color: var(--dc-navy); font-style: normal; }
+.dc-btn.on .dc-what em { color: inherit; }
+.dc-drawer:has(table) { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); align-items: start; }
+.dc-drawer table { border-collapse: collapse; font-size: 13px; }
+.dc-drawer caption { padding-bottom: 4px; text-align: left; font-weight: 800; }
+.dc-drawer th, .dc-drawer td { padding: 2px 6px 2px 0; text-align: left; vertical-align: top; }
+.dc-drawer th { white-space: nowrap; }
+.dc-drawer td { color: var(--dc-muted); }
+
+.dc-toast {
+  position: absolute; z-index: 1; left: 50%; bottom: calc(var(--sb) + var(--bar, 48px) + 12px); transform: translateX(-50%); width: max-content; max-width: min(80vw, 420px); padding: 8px 14px;
+  border-radius: 12px; background: rgba(12, 20, 36, .92); color: #fff; font-weight: 700; text-align: center;
+}
+
+/* 橫拿的摺疊機、平板與分割畫面，把手畫在螢幕上的單把手車：跟手機一樣，按鈕從空的那一側的角落往中間排。鳴笛與緊急固定在最外面兩格，臨時要按的排在最後，出現與消失都不會把別顆推走 */
+@media (orientation: landscape) and (min-width: 600px) and (min-height: 541px) and (pointer: coarse) {
+  .dc-root:is([data-free=l], [data-free=r]):not([data-size=mini]) { --out: row; }
+  .dc-root[data-free=r]:not([data-size=mini]) { --out: row-reverse; }
+  .dc-root:is([data-free=l], [data-free=r]):not([data-size=mini]) .dc-foot { left: var(--sl); right: calc(var(--sr) + var(--lw) + 12px); width: auto; max-width: none; transform: none; flex-direction: var(--out); justify-content: flex-start; }
+  .dc-root[data-free=r]:not([data-size=mini]) .dc-foot { left: calc(var(--sl) + var(--lw) + 12px); right: var(--sr); }
+  .dc-root:is([data-free=l], [data-free=r]):not([data-size=mini]) .dc-bar { flex-flow: var(--out) wrap-reverse; justify-content: flex-start; }
+  .dc-root:is([data-free=l], [data-free=r]):not([data-size=mini]) .dc-bar .dc-btn { min-width: 48px; padding: 4px 8px; }
+  .dc-root:is([data-free=l], [data-free=r]):not([data-size=mini]) .dc-bar .dc-btn[data-act=eb] { width: 64px; padding: 4px 2px; }
+  .dc-root:is([data-free=l], [data-free=r]):not([data-size=mini]) .dc-bar .dc-btn:is([data-act=door], [data-act=ack], [data-act=flip], [data-act=sand].now) { order: 1; }
+}
+
+/* 平板與分割畫面，中間排不下一排時（字大、鈕多、畫面窄）：鳴笛與緊急固定在最下面那排，臨時要按的疊在上面 */
+@media (orientation: landscape) and (min-height: 541px) and (pointer: coarse) {
+  .dc-root:not([data-pedals]) .dc-bar { flex-wrap: wrap-reverse; }
+  .dc-root:not([data-pedals]) .dc-bar .dc-btn:is([data-act=door], [data-act=ack], [data-act=flip], [data-act=sand].now) { order: 1; }
+}
+@media (orientation: landscape) and (min-width: 600px) and (max-width: 699px) and (min-height: 541px) and (pointer: coarse) { .dc-root:is([data-free=l], [data-free=r]) .dc-bar .dc-btn { padding: 4px !important; } }
+
+/* 直拿：把手在兩個下角，按鈕夾在中間；單把手的車按鈕在空的那一側 */
+@media (orientation: portrait) and (max-width: 599px) {
+  .dc-foot { left: calc(var(--sl) + var(--lw) + 8px); right: calc(var(--sr) + var(--lw) + 8px); width: auto; max-width: none; transform: none; }
+  .dc-root[data-free=l] .dc-foot { left: var(--sl); }
+  .dc-root[data-free=r] .dc-foot { right: var(--sr); }
+  .dc-cap { padding-left: 6px; gap: 3px; }
+  :root:lang(en) .dc-cap { font-size: 11px; }
+  .dc-cap b { min-width: 28px; padding: 0 5px; font-size: 14px; }
+  .dc-bar { flex: 1; }
+  .dc-bar .dc-btn { flex: 1 1 calc(50% - var(--gap)); min-width: 46px; padding: 4px; font-size: 14px; }
+  .dc-root:is([data-free=l], [data-free=r]) .dc-bar .dc-btn { flex-basis: calc(33% - var(--gap)); }
+  .dc-root .dc-bar .dc-btn:is([data-act=door], [data-act=ack], [data-act=flip], [data-act=sand].now) { flex-basis: 100%; }
+  .dc-drawer { left: 8px; right: 8px; bottom: calc(var(--sb) + var(--rise, var(--lh)) + 8px); max-height: calc(100dvh - var(--sb) - var(--rise, var(--lh)) - var(--st) - 176px); gap: 8px; padding: 10px 8px; }   /* 上面留給暫停鈕 */
+  .dc-drawer .dc-lever { --lw: 100px; --tall: 104px; }
+  .dc-drawer:has(table):not(:lang(zh)) { grid-template-columns: 1fr; }   /* 外文字長，兩張表上下排 */
+  .dc-root:has(.dc-drawer:not([hidden])) .ds-buttons button:not(:first-child) { display: none; }   /* 右邊那排只留暫停 */
+  .dc-grid .dc-btn { flex-basis: auto; font-size: 14px; }
+}
+/* 橫拿：同上，單把手的車按鈕排在空的那一側的下角 */
+@media (orientation: landscape) and (max-height: 540px) {
+  .dc-cap { padding-left: 6px; gap: 3px; }
+  :root:lang(en) .dc-cap { font-size: 11px; letter-spacing: -.02em; }
+  .dc-cap b { min-width: 28px; padding: 0 5px; font-size: 14px; }
+  .dc-track[data-tiny] .m-text { display: none; }   /* 刻字小到看不清楚就不畫，現在的段位看名牌 */
+  .dc-btn { min-height: 44px; }
+  /* 鳴笛與緊急固定在最下面那排，臨時要按的疊在上面：出現與消失都不會把緊急推走 */
+  .dc-root:not([data-pedals]) .dc-bar { flex-wrap: wrap-reverse; }
+  .dc-root:not([data-pedals]) .dc-bar .dc-btn:is([data-act=door], [data-act=ack], [data-act=flip], [data-act=sand].now) { order: 1; }
+  .dc-root:is([data-free=l], [data-free=r]) .dc-foot { left: var(--sl); right: auto; width: var(--lw); max-width: none; transform: none; }
+  .dc-root[data-free=r] .dc-foot { left: auto; right: var(--sr); }
+  .dc-root:is([data-free=l], [data-free=r]) .dc-bar { flex: 1; }
+  .dc-root:is([data-free=l], [data-free=r]) .dc-bar .dc-btn { flex: 1 1 calc(50% - var(--gap)); min-width: auto; padding: 4px 2px; font-size: 14px; }
+  .dc-root:is([data-free=l], [data-free=r]) .dc-bar .dc-btn:is([data-act=door], [data-act=ack], [data-act=flip], [data-act=sand].now) { flex-basis: 100%; }
+  .dc-drawer { left: calc(var(--sl) + max(var(--wl) + 18px, var(--col) + 4px)); right: calc(var(--sr) + max(var(--wr) + 18px, var(--col) + 4px)); max-width: min(480px, max(276px, calc(var(--mid) + 8px))); }
+  .dc-grid { grid-template-columns: 1fr 1fr; }
+  .dc-what { flex-wrap: wrap; gap: 0 6px; }
+  .dc-drawer:has(table) { grid-template-columns: repeat(auto-fit, minmax(192px, 1fr)); }
+  .dc-root:is([data-free=l], [data-free=r]):has(> .dg:not([hidden])) .dc-drawer { --low: var(--sb); }
+  /* 實車沒有指示牌，單把手的車按鈕往中間排開，不往上疊 */
+  .dc-root:is([data-free=l], [data-free=r]):has(> .dg[hidden]) .dc-foot { width: max-content; max-width: calc(100vw - var(--sl) - var(--sr) - var(--lw) - 18px); }
+  .dc-root:is([data-free=l], [data-free=r]):has(> .dg[hidden]) .dc-bar { justify-content: flex-start; }
+  .dc-root[data-free=r]:has(> .dg[hidden]) .dc-bar { flex-direction: row-reverse; }
+  .dc-root:is([data-free=l], [data-free=r]):has(> .dg[hidden]) .dc-bar .dc-btn { flex: none; min-width: 56px; padding: 4px 10px; }
+}
+/* 再矮一點，疊兩支就矮到拉不動：改成左右並排，中間的鈕、指示牌、清單照兩邊各多寬讓開 */
+@media (orientation: landscape) and (max-height: 339px) {
+  :root { --twin: 94px; --in: calc(100vw - 2 * (max(var(--edge), calc(max(var(--sa-l), var(--sa-r)) + 8px)) + max(var(--wl), var(--wr)) + 8px)); }
+  :root:has(.dc-l > .dc-lever + .dc-lever) { --wl: calc(2 * var(--twin) + 6px); }
+  :root:has(.dc-r > .dc-lever + .dc-lever) { --wr: calc(2 * var(--twin) + 6px); }
+  .dc-dock:has(> .dc-lever + .dc-lever) { flex-direction: row; align-items: flex-end; justify-content: flex-start; }
+  .dc-dock > .dc-lever:not(:only-child) { --tall: var(--lh); --lw: var(--twin); }
+  .dc-dock > .dc-lever:not(:only-child) .dc-cap { flex-wrap: wrap; justify-content: center; row-gap: 0; max-width: 100%; }   /* 名字長的，段位排到第二行 */
+  .dc-root:not([data-pedals], [data-free=l], [data-free=r]) .dc-foot { left: calc(var(--sl) + var(--wl) + 8px); right: calc(var(--sr) + var(--wr) + 8px); width: auto; max-width: none; transform: none; }
+}
+/* 更矮的（有網址列的小手機）：要按的那一顆不再佔整排 */
+@media (orientation: landscape) and (max-height: 339px) {
+  .dc-root:is([data-free=l], [data-free=r]) .dc-bar .dc-btn:is([data-act=door], [data-act=ack], [data-act=flip], [data-act=sand].now) { flex-basis: calc(50% - var(--gap)); }
+}
+
+/* ── 三顆踏板（輕鬆模式）：煞車左下、前進右下、鳴笛在前進上方。--n：右上角前面有幾顆小鈕 ── */
+.dc-root[data-pedals] { --pw: clamp(160px, 15vw, 216px); --ph: 112px; --hh: 66px; --gap: 10px; --lip: 7px; --n: 2; --top: max(8px, var(--sa-r)); }
+.dc-root[data-pedals]:has(.ds-buttons [data-act=fast]:not([hidden])) { --n: 3; }
+.dc-pedal {
+  --face: #1b8448; --deep: #0b4f28; --on: #fff;
+  position: absolute; bottom: calc(var(--sb) + var(--lip)); width: var(--pw); height: calc(var(--ph) - var(--lip));
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px 4px 16px;
+  border: 0; border-radius: 18px; background: linear-gradient(color-mix(in srgb, var(--face) 80%, #fff), var(--face) 60%); color: var(--on);
+  box-shadow: 0 0 0 2px var(--dc-paper), 0 var(--lip) 0 var(--deep), 0 var(--lip) 0 2px var(--dc-paper), 0 calc(var(--lip) + 5px) 14px rgba(0, 0, 0, .45);
+  font: 800 calc(21px * var(--ui))/1.1 var(--font); white-space: nowrap; pointer-events: auto; touch-action: none; cursor: pointer; transition: transform .07s, box-shadow .07s;
+}
+.dc-pedal[data-pedal=brake] { --face: #c9301f; --deep: #7d160c; left: var(--sl); }
+.dc-pedal[data-pedal=go] { right: var(--sr); }
+.dc-pedal[data-pedal=horn] { --face: #f0b92f; --deep: #96690a; --on: #2a1f00; right: var(--sr); bottom: calc(var(--sb) + var(--ph) + var(--gap) + var(--lip)); height: calc(var(--hh) - var(--lip)); flex-direction: row; gap: 8px; padding: 4px; }
+.dc-pedal.on { transform: translateY(var(--lip)); box-shadow: 0 0 0 2px var(--dc-paper), inset 0 5px 12px rgba(0, 0, 0, .4); }
+.dc-pedal svg { flex: none; width: 34px; height: 34px; }
+.dc-pedal b { font-weight: inherit; }
+.dc-pedal i { position: absolute; left: 14px; right: 14px; bottom: 9px; height: 7px; border-radius: 4px; overflow: hidden; background: rgba(0, 0, 0, .32); }
+.dc-pedal i::after { content: ""; display: block; height: 100%; border-radius: inherit; background: #fff; transform: translateX(calc((var(--force, 0) - 1) * 100%)); }
+.dc-pedal[data-pedal=horn] i { display: none; }
+.dc-pedal kbd { display: none; position: absolute; left: 9px; top: 9px; min-width: 24px; padding: 3px 6px; border-radius: 6px; border: 1px solid currentColor; font: 700 12px/1.2 var(--font); opacity: .85; }
+@media (hover: hover) and (pointer: fine) {
+  .dc-root[data-pedals] { --hh: 82px; }
+  .dc-pedal kbd { display: block; }
+  /* 「空白鍵」比箭頭寬，排到字的下面 */
+  .dc-pedal[data-pedal=horn] { display: grid; grid-template-columns: auto auto; place-content: center; place-items: center; gap: 1px 8px; }
+  .dc-pedal[data-pedal=horn] kbd { position: static; grid-column: 1 / -1; }
+}
+
+/* 現在要動的那一個：踏板、把手、按鈕都用 */
+.dc-lit { --far: 3px; outline: 4px solid #ffd23f; outline-offset: 1px; animation: dc-lit .9s ease-in-out infinite alternate; }
+.dc-pedal.dc-lit { --far: 7px; z-index: 1; outline-width: 5px; outline-offset: 3px; }
+.dc-lever.dc-lit { border-radius: 14px; }
+.dc-lit.on { animation: none; }
+.dc-pedal[data-pedal=horn].dc-lit:not(.on) { animation: dc-lit .9s ease-in-out infinite alternate, dc-hop 1.4s ease-out infinite; }
+@keyframes dc-lit { to { outline-color: #fff; outline-offset: var(--far); } }
+@keyframes dc-hop { 12% { transform: translateY(-13px); } 26% { transform: none; } 36% { transform: translateY(-5px); } 46% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .dc-lit, .dc-pedal[data-pedal=horn].dc-lit:not(.on) { animation: none; } }
+
+/* 緊急縮成小鈕，放在車速下面。窄的車速卡高一點（單位在數字下面） */
+.dc-root[data-pedals] .dc-foot { left: auto; right: var(--top); top: calc(var(--st) + 112px); bottom: auto; width: auto; max-width: none; transform: none; }
+.dc-root[data-pedals] .dc-btn { min-width: 44px; min-height: 44px; padding: 2px 6px; font-size: 13px; }
+.dc-root[data-pedals] .dc-toast { bottom: auto; top: 30%; }
+@media (min-width: 600px) and (max-width: 979px) and (min-height: 541px), (orientation: landscape) and (max-width: 599px) and (min-height: 541px) { .dc-root[data-pedals] .dc-foot { top: calc(var(--st) + 118px); } }
+
+@media (orientation: portrait) and (max-width: 599px) {
+  .dc-root[data-pedals] { --sl: max(8px, var(--sa-l)); --sr: max(8px, var(--sa-r)); --gap: 8px; --pw: calc((100vw - var(--sl) - var(--sr) - 2 * var(--gap)) * .415); --ph: clamp(86px, 13dvh, 112px); }
+  .dc-pedal[data-pedal=horn] { left: calc(var(--sl) + var(--pw) + var(--gap)); right: calc(var(--sr) + var(--pw) + var(--gap)); bottom: calc(var(--sb) + var(--lip)); width: auto; height: calc(var(--ph) - var(--lip)); flex-direction: column; gap: 4px; font-size: min(calc(16px * var(--ui)), 5.6vw); }
+  .dc-root[data-pedals] .dc-foot { top: calc(var(--st) + 116px + var(--n) * 48px); }
+  .dc-root[data-pedals] .dc-btn[data-act=eb] { max-width: 48px; padding-inline: 1px; white-space: normal; }   /* 按下後字變長，折兩行才不會伸到任務卡上 */
+  .dc-root .dc-btn[data-act=eb]:lang(en) { padding-inline: 1px; font-size: 11px; }
+  .dc-pedal svg { width: calc(var(--ph) * .3); height: calc(var(--ph) * .3); }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  /* --k：高度不到 340 時少幾 px，兩顆踏板與中間的縫照比例縮，右上的緊急才不會疊到鳴笛 */
+  .dc-root[data-pedals] { --k: clamp(-57px, calc(100dvh - var(--sb) - var(--st) - 319px), 0px); --pw: clamp(132px, 18vw, 168px); --ph: calc(92px + var(--k) * .72); --hh: calc(58px + var(--k) * .13); --gap: calc(10px + var(--k) * .1); --lip: 6px; }
+  .dc-root[data-pedals] .dc-foot { top: calc(var(--st) + 100px); }
+  .dc-pedal { font-size: min(calc(21px * var(--ui)), 8.4dvh); }
+  .dc-pedal svg { width: calc(28px + var(--k) * .25); height: calc(28px + var(--k) * .25); }
+}
+/* 直拿的矮手機：「快轉」排到「視角」旁邊去了（shell.css），緊急往上接 */
+@media (orientation: portrait) and (max-width: 599px) and (max-height: 600px) { .dc-root .dc-bar .dc-btn:lang(ja) { padding: 4px 1px; font-size: 12.5px; } }
+@media (orientation: portrait) and (max-width: 599px) and (max-height: 600px) { .dc-root[data-pedals] .dc-foot { top: calc(var(--st) + 60px + var(--n) * 48px); } }
+/* 最矮的單把手車：按鈕那一側放寬一點，「解除緊急」不用自己佔一排 */
+@media (orientation: landscape) and (max-height: 300px) {
+  :root:has(.dc-root[data-free=l]) { --wl: var(--col); }
+  :root:has(.dc-root[data-free=r]) { --wr: var(--col); }
+  .dc-root:is([data-free=l], [data-free=r]):has(> .dg:not([hidden])) .dc-foot { width: var(--col); }
+}
+/* 最矮的：右邊放不下車速、緊急、鳴笛三層，緊急改站在車速卡左邊。車速卡留三位數的寬，緊急才不會跟著數字移動 */
+@media (orientation: landscape) and (max-height: 300px) {
+  .dc-pedal:not([data-pedal=horn]) svg { display: none; }
+  .dc-root[data-pedals] .dc-foot { --speed: 109px; top: calc(var(--st) + 50px); right: calc(var(--top) + var(--speed) + 6px); }
+  .dc-root[data-pedals] .dc-btn { width: 44px; padding: 2px 1px; }
+  :root:lang(en) .dc-root[data-pedals] .dc-btn { width: 48px; font-size: 11px; }
+}
+@media (orientation: landscape) and (max-height: 339px) and (max-width: 600px) { .dc-drawer:has(table) { grid-template-columns: 1fr; } }   /* 欄寬比抽屜還寬會切到最後一個字 */

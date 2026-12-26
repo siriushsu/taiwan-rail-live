@@ -1,14 +1,20 @@
 // A17 stop90 執行期：停點表的唯一讀取口（主程式包補丁、line90 進度條、meet90 對向車、tail90 車尾都從這裡讀）。
 // 先載入 stops90-data.js（window.stops90data，由 table.mjs 產生）。網址 stop90=0 時不建立 window.stop90，主程式包也不會被補丁。
 // 位移 off：車頭停點相對站點的距離（公尺），沿「該方向的行車方向」量，正＝往前。站點、站體、看板、月台都不動。
+// 台鐵（表裡有 centre）沒有固定的 off：站點就是地圖上整列車中心停的位置，所以車頭＝站點＋半列，跟地圖、停車標（車越長停得越前面）一致；
+// 車尾或車頭會出月台時才往回夾，比月台長的車對齊前端。月台範圍由 scripts/build_ride_platforms.mjs 產生，joint.mjs 的 dress() 照它畫。
 ;(()=>{
  if(new URLSearchParams(location.search).get('stop90')==='0')return
  const D0=window.stops90data,q=new URLSearchParams(location.search)
  if(!D0)throw Error('stop90：停點表 stops90-data.js 未載入')
  // plat91（月台接回／示意延伸）開著且 stops91-data.js 已載入時，改讀 plat91 版停點表；讀取時才判斷，與載入順序無關
  const data=()=>(q.get('plat91')!=='0'&&window.stops91data)||D0
- const off=(id,k)=>{const d=data()[id];const v=d?.off?.[k];return Number.isFinite(v)?v:0}
+ const halt=([back,front],m,len)=>{const g=Math.min(m,(back+front-len)/2);return g<0?front:Math.min(front-g,Math.max(len-back+g,len/2))}
+ // 本車多長：地圖餵的這班車、遊戲選的車（own），都沒有就用表裡的
+ const own=d=>window.trip23?.feed?.run()?.len??window.stop90.own??d.len
+ const off=(id,k)=>{const d=data()[id];if(d?.centre)return d.pf[k]?halt(d.pf[k],d.m,own(d)):0;const v=d?.off?.[k];return Number.isFinite(v)?v:0}
  window.stop90={
+  own:null,
   version:'A17-1217',
   get data(){return data()},
   // 第 i 段（第 i 站→第 i+1 站）：出發停點 a、到站停點 b（相對各自站點）
@@ -21,9 +27,13 @@
   // 停點表用的列車長（與 tail90.js 車型表同源）
   len:id=>data()[id]?.len??null,
   // 其他長度的列車（meet90 的對向車、同向車）用同一套規則算車頭停點：月台夠長→前端往內 m；只多一點→置中；比車短→對齊前端
-  stopFor:(id,k,len)=>{const d=data()[id],p=d?.pf?.[k];if(!p||!(len>0))return off(id,k);const m=d.m??0,P=p[0]+p[1];return P>=len+2*m?p[1]-m:P>=len?p[1]-(P-len)/2:p[1]},
+  stopFor:(id,k,len)=>{const d=data()[id],p=d?.pf?.[k];if(!p||!(len>0))return off(id,k);if(d.centre)return halt(p,d.m,len);const m=d.m??0,P=p[0]+p[1];return P>=len+2*m?p[1]-m:P>=len?p[1]-(P-len)/2:p[1]},
   // 第 k 站月台範圍 [後端, 前端]（相對站點，沿行車方向；已含示意補長）
   platform:(id,k)=>{const p=data()[id]?.pf?.[k];return p?[-p[0],p[1]]:null},
+  // 月台換到另一側的站（1 右、-1 左），沒有換就是 undefined
+  side:(id,k)=>data()[id]?.side?.[k],
+  // 地圖停車的地方離站點很遠、月台要跟著搬時，沿線最多能搬到哪裡 [往後, 往前]
+  room:(id,k)=>data()[id]?.room?.[k],
   // 站名 → 該方向站序（臺／台視為同字）；找不到回 -1
   index:(id,name)=>{const L=window.catalog?.find(x=>x.id===id),n=s=>String(s).replace(/臺/g,'台');return L?L.stations.findIndex(x=>n(x.name)===n(name)):-1},
  }

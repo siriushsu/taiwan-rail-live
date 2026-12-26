@@ -1269,7 +1269,7 @@ function _e(e, t, n = {}) {
   let R = f ? new e.BufferAttribute(new Float32Array(L * 2), 2).setUsage(e.DynamicDrawUsage) : null;
   R && g.setAttribute("uv", R);
   let y = new e.Mesh(g, b), S = dt(e, h.length, c);
-  y.name = "BL12 月台旅客", y.frustumCulled = false, t.add(y, S.mesh);
+  y.name = "BL12 月台旅客", y.userData.actors = h, y.frustumCulled = false, t.add(y, S.mesh);
   for (let A of h) A.legs = [{}, null, {}], A.level = -1;
   let D = { count: h.length, levels: [0, 0, 0], triangles: 0, draws: 0, walkers: h.filter((A) => A.travel).length, flows: h.filter((A) => A.flow).length }, N = h.slice(), P = NaN, k = NaN, M = NaN, X = false;
   function Z(A = 0, q = 0, F = 0, C = 0, G = "arrival", I, U) {

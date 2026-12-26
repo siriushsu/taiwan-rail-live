@@ -170,7 +170,7 @@ try {
           assert.equal(await page.getAttribute('html','lang'),'ko',file);
           const check=await page.evaluate(()=>{
             const values=new Set(Object.values(window.RAIL_I18N_LEGAL_MESSAGES.ko)),walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),residual=[];
-            while(walker.nextNode()){const n=walker.currentNode,v=n.textContent.trim();if(!/^(SCRIPT|STYLE)$/.test(n.parentElement.tagName)&&/[\u3400-\u9fff]/.test(v)&&!values.has(v))residual.push(v);}
+            while(walker.nextNode()){const n=walker.currentNode,v=n.textContent.trim();if(!/^(SCRIPT|STYLE)$/.test(n.parentElement.tagName)&&n.parentElement.translate&&/[\u3400-\u9fff]/.test(v)&&!values.has(v))residual.push(v);}
             return {residual,overflow:document.documentElement.scrollWidth>innerWidth};
           });
           assert.deepEqual(check.residual,[],file+' 未翻譯原文');

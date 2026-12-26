@@ -1,0 +1,43 @@
+/* 音樂鈕與控制面板 */
+.mu { position: relative; pointer-events: auto; }
+.mu[data-open] { z-index: 5; }
+.mu svg, .mu-box svg { display: block; flex: none; width: 22px; height: 22px; }
+.mu .mu-btn {
+  display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-width: 44px; height: 44px; padding: 0 12px 0 9px; white-space: nowrap;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--ink-strong); font: 800 15px/1.1 var(--font); cursor: pointer; touch-action: manipulation;
+}
+.mu .mu-btn[data-on="1"] { border-color: var(--navy); background: var(--navy); color: var(--on-navy); }
+
+.mu-box { display: grid; grid-template: "note name play next" 52px "slide slide slide slide" 44px / auto minmax(0, 1fr) auto auto; align-items: center; gap: 0 8px; color: var(--ink); font-size: 15px; text-align: left; }
+.mu .mu-box { position: absolute; top: calc(100% + 6px); right: 0; width: min(336px, 100vw - 20px); padding: 8px 12px 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); box-shadow: var(--shadow-1), 0 10px 28px rgba(8, 14, 26, .28); }
+.mu-note { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9px; background: var(--bg-stage); color: var(--navy); }
+.mu-box p { margin: 0; line-height: 1.22; }
+.mu-box p > * { display: block; }
+.mu-box p b { color: var(--ink-strong); font-size: 13px; }
+.mu-name { display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 13px; overflow-wrap: anywhere; }
+.mu-box button {
+  display: grid; justify-items: center; align-content: center; gap: 1px; min-width: 56px; height: 46px; min-height: 0; padding: 0 6px; white-space: nowrap;
+  border: 1px solid var(--line); border-radius: var(--r-m); background: var(--bg-stage); color: var(--ink-strong); font: 700 12px/1.2 var(--font); cursor: pointer; touch-action: manipulation;
+}
+.mu-box .mu-play { border-color: var(--navy); background: var(--navy); color: var(--on-navy); }
+.mu-box label { grid-area: slide; display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.mu-box input { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--navy); cursor: pointer; touch-action: none; }
+.mu :focus-visible, .mu-box :focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+
+/* 暫停選單裡。橫拿時怎麼分左右在 shell.css */
+.ds-ask .mu-box { margin: 8px 0; padding: 4px 10px 0; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--bg-stage); }
+.ds-ask .mu-box p { margin: 0; line-height: 1.22; }
+.ds-ask .mu-note, .ds-ask .mu-next { background: var(--paper); }
+
+/* 開車時：排在站名牌右邊，寬的畫面才放得下 */
+.dc-root > .mu { position: absolute; left: calc(var(--sl) + var(--col) + 8px); top: var(--st); }
+.dc-root > .mu .mu-box { left: 0; right: auto; }
+@media not all and (min-width: 1040px) and (min-height: 541px) { .dc-root > .mu { display: none; } }
+
+/* 選單與成績頁：排在標題右邊 */
+.dm-head > .mu { justify-self: end; }
+.dm-head .mu-btn { box-shadow: var(--shadow-1); }
+@media (max-width: 520px) {
+  .dm-head:has(> .mu) { grid-template-columns: auto 1fr auto; }
+  .dm-head .mu-btn { flex-direction: column; gap: 0; width: 44px; padding: 0; font-size: 10px; }
+}

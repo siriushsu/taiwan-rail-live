@@ -1,0 +1,253 @@
+// 開列車的場景接點：月台門的容許誤差，停車時照樣走的天氣與人車，沿線號誌機的燈號，報站與車聲。
+// 車包不改，執行時包一層。要排在 drive.js 之後、車包之前。
+(() => {
+  'use strict';
+  const w = window, ride = w.RideDrive, tail = w.tail90, crowd = w.RailCrowd135, plan = w.trip23;
+  const seen = new WeakSet();          // 已經接好的東西
+  let dt = 0, stamp = 0;               // 這一格過了幾秒，暫停是 0
+  let sky = 0;                         // 天氣的時鐘，列車停著也走
+  let hour = 0, told = false;          // 遊戲時刻，鄰車照它走
+  let walk = null;                     // 乘客這一格用的秒數
+  let reach = 0, signals = [], head = 0, base = 0;
+
+  // 每格畫面最先問到的接點
+  const {light, meet} = tail;
+  tail.light = function(lamp, eye, tangent, exposure, state) {
+    const {trip, playing} = w.core90, now = performance.now();
+    dt = playing ? Math.min(.25, (now - stamp)/1000) : 0;
+    stamp = now;
+    sky += dt;
+    if (!told) hour += dt;
+    head = state.s;
+    base = trip.a.s;
+    dress(lamp.parent);
+    pair();
+    return light.apply(this, arguments);
+  };
+
+  // 雨、水面、雲與玻璃上的水共用天空材質的 clock；路上的車另外傳秒數
+  function dress(scene) {
+    for (const o of scene.children) {
+      if (seen.has(o)) continue;
+      seen.add(o);
+      const {solar, clock} = o.material?.uniforms ?? {}, drive = o.userData.drawStreet48;
+      if (solar && clock) Object.defineProperty(clock, 'value', {get:() => sky, set() {}});
+      if (drive) o.userData.drawStreet48 = (t, at) => drive(sky, at);
+    }
+  }
+
+  // 實景月台的門跟著車門開。實景載不到時換回車包自帶的月台，它要車頭正對月台中心才開，容許範圍內就當作對到
+  const {stn91} = w;
+  if (stn91) w.stn91 = (three, scene, trip, at, make) => stn91(three, scene, trip, at, () => {
+    const draw = make();
+    return (state, eye) => {
+      const stop = at.s ? ride.leg.stopB : ride.leg.stopA;
+      draw(state.door > 0 && Math.abs(state.s - stop) <= reach ? {...state, s:at.s} : state, eye);
+    };
+  });
+
+  // 拿天氣、鄰車或乘客的秒數來問里程的，回答列車現在的
+  const near = w.b90, {begin} = near;
+  near.begin = function(scene, trip) {
+    const out = begin.apply(this, arguments), {clock} = trip;
+    if (seen.has(trip)) return out;
+    seen.add(trip);
+    trip.clock = u => {
+      const {trip:now, t} = w.core90 ?? {};
+      if (now !== trip) return clock(u);
+      if (u === sky || u === hour) return clock(t);
+      return clock(walk !== null && Math.abs(u - walk) <= 1 ? t + u - walk : u);
+    };
+    return out;
+  };
+
+  // ── 乘客 ────────────────────────────────────────────
+  // 列車停在半路時自己往下演，演到到站前半分鐘等列車跟上，下車的人才不會提早走
+  w.RailCrowd135 = Object.create(crowd, {install:{enumerable:true, configurable:true, writable:true, value(three, trip, ...rest) {
+    const draw = crowd.install(three, trip, ...rest), end = trip.duration - 30;
+    let at = -Infinity;
+    return state => {
+      at = state.t < 0 || state.t > end ? state.t : Math.max(state.t, Math.min(at + dt, end));
+      walk = at;
+      try { draw?.({...state, t:at}); } finally { walk = null; }
+    };
+  }}});
+
+  // ── 鄰車 ────────────────────────────────────────────
+  // 車窗頁從班表挑一班當本車，照那班的時刻找會遇到誰。改成直接照遊戲時刻：
+  // 接下來一小時會出現在這兩站之間的對向車都算，停站等會車才等得到；同向的只算在這兩站待避的
+  const setHour = ride.clock, others = w.meet90 ??= {}, query = new URLSearchParams(location.search);
+  const [date, time = '0:0'] = (query.get('tw1at') ?? '').split('T'), [hh, mm] = time.split(':');
+  hour = hh*3600 + mm*60;
+  ride.clock = (sec, more) => { hour = sec; setHour(sec, more); };
+  tail.meet = function(state) { return {...meet.call(this, state), t:hour}; };
+  query.set('date90', date);
+  query.set('time90', time);
+
+  // 每個站間的對向車與鄰軌。下一個站間會提早蓋好，所以照站間分開記；鄰軌在另一條隧道裡，旁邊有車也看不到、聽不到
+  const beside = {};
+  Object.defineProperty(others, 'railAt', {configurable:true, enumerable:true, set(at) { beside[others.routeId + others.i] = {at, root:others.root, G:others.G, dir:others.pick?.seg.dir}; }});
+
+  let list = null;
+  Object.defineProperty(others, 'encounters', {configurable:true, enumerable:true, get:() => list, set(found) {
+    const {G, pick, routeId, i} = others, {from, to, dir} = pick.seg, leg = plan?.legs.find(l => l.line === routeId && l.leg === i);
+    const lo = Math.min(from, to), hi = Math.max(from, to), spans = (k, next) => next && Math.min(k, next[0]) < hi && Math.max(k, next[0]) > lo;
+    // 這兩站的時刻；跳站沒列的，拿前後停的那兩站
+    const here = ({st}) => st.filter(([k], n) => k === from || k === to || spans(k, st[n - 1]) || spans(k, st[n + 1]));
+    const mine = leg ? [[from, leg.a.arrSec, leg.a.depSec], [to, leg.b.arrSec, leg.b.depSec]] : here(pick.t);
+    const near = G.trains.map(t => ({t, at:here(t)})).filter(({at}) => at.length);
+    const meets = (at, test) => at.some(([k, arr, dep]) => mine.some(([j, a, d]) => j === k && test(arr, dep, a, d)));
+    const own = near.filter(({t, at}) => t.dir === dir && meets(at, (arr, dep, a, d) => Math.abs(dep - d) < 100)).map(({t}) => t.n);
+    const met = near.filter(({t, at}) => t.dir === dir ? !own.includes(t.n) && meets(at, (arr, dep, a, d) => arr <= d && dep >= a)
+      : at[0][1] < hour + 3600 && at.at(-1)[2] > hour - 60);
+    met.sort((p, q) => p.at[0][1] - q.at[0][1]);
+    found.splice(0, found.length, ...met.map(({t}) => ({train:t.n, s:(G.stations[from].s + G.stations[to].s)/2})));
+    Object.assign(pick, {dep:0, run:0}); // 之後就直接用遊戲時刻問各車的位置
+    list = found;
+  }});
+  // 班表讀進來先整理
+  let book = null;
+  if (plan) query.set('train90', 'drive');
+  Object.defineProperty(others, 'G', {configurable:true, enumerable:true, get:() => book, set(G) {
+    if (G === book) return;
+    book = G;
+    const {stations, trains} = G, order = [...stations.keys()], end = order.at(-1);
+    if (stations[0].name === stations[end].name) {
+      // 環狀的輕軌：繞完一圈的終點寫成了起點那一站，反向的班次大半標成正向
+      G.bStations = [];
+      for (const t of trains) {
+        const up = t.st[2][0] > t.st[1][0], turn = up ? t.st.at(-1) : t.st[0];
+        t.dir = up ? 1 : -1;
+        if (turn[0] === 0) turn[0] = end;
+      }
+    }
+    if (plan) {
+      // 沒有車停的站挑不到本車，整段就沒有鄰車：墊一班每站都停的給它挑，時間在很久以前，不會被畫出來
+      const back = others.routeId === G.routes.b;
+      if (back) order.reverse();
+      trains.push({n:'drive', dir:back ? -1 : 1, m:-1, d:'', st:order.map((k, n) => [k, n*1e4 - 1e7, n*1e4 - 1e7, 1])});
+      G.resolvedDate = date; // 車窗頁會自己錯開單線上的班次，那就跟遊戲的時刻對不起來了
+    }
+  }});
+  history.replaceState(null, '', location.pathname + '?' + query);
+
+  // 遊戲裡會等本車的列車，畫面上晚一樣久
+  const due = new WeakMap();
+  function delay({no, late}) {
+    for (const t of others.G?.trains ?? []) {
+      const {st, by} = due.get(t) ?? {st:t.st, by:0};
+      if (t.n !== no || late === by) continue;
+      due.set(t, {st, by:late});
+      t.st = st.map(([k, arr, dep, how]) => [k, arr + late, dep + late, how]);
+    }
+  }
+
+  // ── 沿線號誌機 ──────────────────────────────────────
+  // 遊戲只給車頭前方的，由近到遠。本車過了的照車窗頁原本的，車身還在後面就是紅的
+  const LAMP = {green:'G', yellow:'Y', double:'Y', red:'R'}, board = w.RideSignals?.state;
+  const ruled = x => signals.length > 0 && x.way > 0 && x.kind !== 'go' && x.s > head;
+  function aspect(x) {
+    const it = signals.find(p => p.wayside && Math.abs(p.m - base - x.s) < 60);
+    if (it) return it.aspect;
+    return signals.find(p => p.m - base > x.s)?.aspect === 'red' ? 'yellow' : 'green'; // 遊戲沒有這一架，照前面那架推
+  }
+  let job = null, second = null;
+  if (board) Object.defineProperty(board, 'job', {configurable:true, enumerable:true, get:() => job, set(next) {
+    job = next;
+    if (!job) return;
+    job.halts = [];                    // 停得偏一點不必整組重擺
+    for (const x of job.plan.list) {
+      let own = x.show;
+      Object.defineProperty(x, 'show', {get:() => ruled(x) ? LAMP[aspect(x)] : own, set(v) { own = v; }});
+    }
+    // 燈頭一次只亮一顆，雙黃的第二顆借同一片光往下挪一格
+    const {glow, root} = job, {attributes, index} = glow.geometry;
+    const shape = Object.assign(new glow.geometry.constructor(), {attributes, index});
+    glow.geometry.addEventListener('dispose', () => shape.dispose());
+    second = new glow.constructor(shape, glow.material);
+    second.frustumCulled = second.visible = false;
+    second.renderOrder = glow.renderOrder;
+    root.add(second);
+  }});
+  function pair() {
+    if (!job) return;
+    const i = job.plan.list.findIndex(x => ruled(x) && aspect(x) === 'double');
+    second.visible = i >= 0;
+    if (i < 0) return;
+    second.geometry.setDrawRange(6*i, 6);
+    second.position.y = job.plan.list[i].tall ? -.34 : -.27; // 上下兩顆燈的間距
+  }
+
+  // ── 聲音 ────────────────────────────────────────────
+  // 車包把車聲直接接到喇叭，報站與到站鈴先問 rideVoiceDestination。分成車聲、離站報站、到站報站三條各自開關；
+  // 車聲一開始就關著，上車那一下才不會漏出來
+  const {connect} = AudioNode.prototype, open = {cars:false, voice:true, arrive:true};
+  let lanes = null, stops = true;
+  function set(name, on) {
+    open[name] = on;
+    lanes?.[name].gain.setTargetAtTime(+on, lanes.cars.context.currentTime, .03);
+  }
+  AudioNode.prototype.connect = function(to, ...rest) {
+    if (!(to instanceof AudioDestinationNode)) return connect.call(this, to, ...rest);
+    if (lanes?.cars.context !== this.context) {
+      const [cars, voice, arrive] = ['cars', 'voice', 'arrive'].map(name => new GainNode(this.context, {gain:+open[name]}));
+      lanes = {cars, voice, arrive};
+      connect.call(cars, to);
+      connect.call(voice, to);
+      connect.call(arrive, voice);
+    }
+    return connect.call(this, lanes.cars, ...rest);
+  };
+  Object.defineProperty(w, 'rideVoiceDestination', {configurable:true, get:() => lanes?.[w.core90.t > w.core90.trip.duration/2 ? 'arrive' : 'voice']});
+  ride.on('leg', () => set('arrive', stops));
+  // 被系統停掉就叫醒；狀態寫著在跑、時鐘卻不動，是喇叭那頭斷了，停一下再走會重新接上
+  let clock = 0, checked = 0;
+  function wake() {
+    w.sound90?.unlock?.();
+    const at = lanes?.cars.context, now = performance.now();
+    if (!at) return;
+    if (at.state !== 'running') at.resume().catch(() => {});
+    else if (now - checked > 900) {
+      if (at.currentTime === clock) { at.suspend().catch(() => {}); at.resume().catch(() => {}); }
+      clock = at.currentTime;
+      checked = now;
+    }
+  }
+
+  w.DriveScene = {
+    /** 離停車點幾公尺以內月台門照開 */
+    tolerance(m) { reach = m; },
+    /** 照時刻表播的車聲關掉；報站與到站鈴不受影響 */
+    muteRecorded(on) { set('cars', !on); },
+    /** 選單的靜音，連報站一起 */
+    mute(on) { set('voice', !on); },
+    /** 玩家碰畫面的那一下、還有每一秒叫一次，報站的聲音才不會停了就不回來 */
+    wake,
+    /** 遊戲進到下一個站間時呼叫，on：前面那一站停不停。畫面上還沒停妥就離開代表過站，正在報的也收掉 */
+    announce(on) {
+      stops = on;
+      if (w.core90.t < w.core90.trip.duration) set('arrive', false);
+    },
+    /** 耳朵在車頭後面幾公尺：坐在車廂裡是那個座位，車外是鏡頭對著的那一段車身，其他都在車頭 */
+    get behind() {
+      if (w.RideOutside?.on) return w.RideOutside.state.along ?? 0;
+      return w.ride?.state?.view === 'salon' ? w.rideDoors?.offset ?? Math.min(32, w.core90.trip.length*.08) : 0; // 跟車窗頁擺鏡頭同一個算法
+    },
+    /** 正在接近或正在旁邊經過的對向列車：車頭離耳朵幾公尺（過了是負的）、在左邊還是右邊、兩條軌道隔幾公尺。附近沒有、或隔著隧道壁就是 null */
+    get oncoming() {
+      const {meet} = w.ride?.state ?? {}, {id, i} = w.core90.trip, left = others.G?.sys === 'metro';
+      const {behind} = this, near = beside[id + i];
+      if (!Number.isFinite(meet) || !near?.root.children.some(t => t.visible && t.children.some(car => car.visible && car.count !== 0))) return null;
+      const track = near.at(head - behind, left ? -1 : 1, {set() {}, lerpVectors() {}});
+      return track.hidden ? null : {gap:meet - head + behind, side:left ? 'left' : 'right', far:Math.abs(track.lat) || 4};
+    },
+    /** 這一段的對向車：root 放車的群組、G 班表、dir 本車在班表裡是哪個方向 */
+    get beside() { const {id, i} = w.core90.trip; return beside[id + i]; },
+    /** 每格一次。list：遊戲的號誌；sec：遊戲時刻，沒給就從上次對時自己走；trains：線上其他列車與各晚幾秒 */
+    signal(list, sec, trains = []) {
+      signals = list;
+      if (sec !== undefined) { hour = sec; told = true; }
+      for (const x of trains) if (x.late) delay(x);
+    },
+  };
+})();

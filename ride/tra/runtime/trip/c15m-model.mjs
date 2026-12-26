@@ -28,7 +28,8 @@ export function compile(plan,catalog,q){
  let distance=0
  for(const [i,l] of legs.entries()){
   const prev=legs[i-1],next=legs[i+1]
-  const offset=(k,x,shared)=>turn(x)||shared?0:(globalThis.stop90?.at?.(l.line,k)??0)
+  // 台鐵換線車站前後兩個場景是同一座月台，停點照來的那條線；林鐵換線一律停站點
+  const offset=(k,x,shared)=>turn(x)||shared&&sys==='afr'?0:shared&&k===l.leg?prev.B-prev.len:(globalThis.stop90?.at?.(l.line,k)??0)
   l.A=offset(l.leg,l.a,prev&&prev.part!==l.part)
   l.B=l.len+offset(l.leg+1,l.b,next&&next.part!==l.part)
   l.M=l.B-l.A

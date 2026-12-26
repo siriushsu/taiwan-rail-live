@@ -27,3 +27,5 @@ export function stockOf(run,group){
  const room=[coach,lounge].find(m=>m.CARS[salon])
  return room?{unit,home,salon,coach:room}:{unit,home}
 }
+// 開列車自己挑車款，行程裡只給客室的代號
+export const salonOf=id=>{const room=[coach,lounge].find(m=>m.CARS[id]);return room?{salon:id,coach:room}:null}

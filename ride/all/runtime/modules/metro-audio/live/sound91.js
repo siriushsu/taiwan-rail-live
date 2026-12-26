@@ -122,7 +122,7 @@ export async function start(ctx) {
       view = st.view;
       outside.frequency.setTargetAtTime(salon ? 4370 : 8600, now, 0.105);
     }
-    const gap = Number.isFinite(st.meet) ? st.meet - (st.s - (salon ? 70.5 : 0)) : 1e4;
+    const gap = Number.isFinite(st.meet) && !window.meet90?.apart ? st.meet - (st.s - (salon ? 70.5 : 0)) : 1e4;
     const swish = ease((66 - gap) / 68) * ease((gap + 184) / 44), nose = Math.exp(-Math.abs(gap) / 9), tail = Math.exp(-Math.abs(gap + 141) / 11), rain = (st.rain || 0) * (1 - (st.cover47 || 0));
     pass(592 + 190 * swish, 0.392 * swish, 0.039);
     passLow(131 + 46 * swish, 0.698 * swish, 0.043);

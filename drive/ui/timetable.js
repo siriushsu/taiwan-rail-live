@@ -1,0 +1,48 @@
+// 行車時刻表：點左上角的站名牌展開，列出每一站的到、開、通過時刻，開過的站補上實際早晚。
+import { t, pickText, stationName } from '../i18n/index.js';
+import { h } from './menu.js';
+
+const two = (n) => String(Math.floor(n)).padStart(2, '0');
+function clock(sec) {
+  if (!Number.isFinite(sec)) return '';
+  const s = ((Math.round(sec) % 86400) + 86400) % 86400;
+  return [`${two(s / 3600)}:${two((s / 60) % 60)}`, h('small', null, two(s % 60))];
+}
+function gap(late) {
+  const s = Math.abs(Math.round(late));
+  return s < 5 ? '0' : `${late > 0 ? '+' : '−'}${s < 60 ? s : `${Math.floor(s / 60)}:${two(s % 60)}`}`;
+}
+
+/** run 是整趟行程。go(k)：現在開的是第 k 段；mark(k, 秒)：第 k 段的到站早晚 */
+export function createTimetable(run) {
+  const { legs } = run, title = run.no ? `${run.no} ${pickText(run.type)}` : t('main.table');
+  const row = (name, arr, dep, stops) => h('tr', { class: stops ? '' : 'pass' }, h('th', { scope: 'row' }, stationName(name)),
+    stops ? [h('td', null, clock(arr)), h('td', null, clock(dep))] : h('td', { colspan: '2' }, h('i', null, t('table.pass')), clock(arr)), h('td'));
+  const rows = [row(legs[0].from, NaN, legs[0].dep, true), ...legs.map((l, i) => row(l.to, l.arr, legs[i + 1]?.dep, l.stops))];
+  const list = h('div', { class: 'ds-rows' }, h('table', null,
+    h('thead', null, h('tr', null, [t('table.station'), t('table.arr'), t('table.dep'), t('table.diff')].map((x) => h('th', { scope: 'col' }, x)))), h('tbody', null, rows)));
+  const el = h('section', { class: 'ds-table', 'aria-label': t('main.table'), hidden: true },
+    h('header', null, h('b', null, title), h('button', { type: 'button', 'aria-label': t('table.close'), onclick: () => { el.hidden = true; } }, '×')), list);
+  document.body.append(el);
+  let now = 0;
+  const show = () => rows.forEach((r, i) => { r.classList.toggle('done', i <= now); r.classList.toggle('next', i === now + 1); });
+  const centre = () => { const r = rows[now + 1]; if (r) list.scrollTop = r.offsetTop - list.clientHeight / 2; };
+  show();
+  return {
+    toggle(plate) {
+      el.hidden = !el.hidden;
+      if (el.hidden) return;
+      const { left, bottom } = plate.getBoundingClientRect();
+      el.style.setProperty('--at-x', `${left}px`); el.style.setProperty('--at-y', `${bottom + 8}px`);
+      centre();
+    },
+    go(k) { now = k; show(); if (!el.hidden) centre(); },
+    mark(k, late) {
+      const cell = rows[k + 1]?.lastChild;
+      if (!cell || !Number.isFinite(late)) return;
+      cell.textContent = gap(late);
+      cell.dataset.tone = Math.abs(late) < 5 ? 'ok' : late > 0 ? 'late' : 'early';
+    },
+    destroy() { el.remove(); },
+  };
+}

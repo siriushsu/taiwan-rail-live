@@ -15,26 +15,29 @@
   // wish：按了「車外」。過隧道時鏡頭先回車頭，出了隧道再自己出來
   const S = { on: false, ready: false, wish: false, error: null, d: 0 };
   let T = null, own = null, pose = null, goal = 0, cab = null, last = 0, loading = null, lens = null, shot = null;
+  let lent = null, solo = false, aimed = false, after = null; // 月台鏡頭（runtime/modules/drive/berth.js）借用中；solo：借之前人不在車外；aimed：這一格已經擺過了；after：下一次畫完場景要做的事
   const v = {};
 
   // 這班車是哪一款：跟車內視角同一個代號，資料在 cars.mjs。整條線都在地下的沒有車外可看
-  const CARS = new Set('emu3000 temu2000 temu1000 pp-e1000 dr3100 e200-chukuang blue emu900 emu800 emu500 haifeng shanlan dr1000 thsr-700t alishan-dl c381 c371 c321 bt370 y100 sanying tymc-commuter tymc-express krtc-siemens klrt-citadis danhai-lrt ankeng-lrt tmrt-green'.split(' ')), DEEP = /^mrt-(BL|G|O_XINZHUANG|O_LUZHOU)(-|$)/;
-  const model = () => { if (sled) return window.sleighRideView?.own && 'sleigh'; const n = window.ride?.trip, s = window.trip23?.stock?.salon, k = CARS.has(s) ? s : n?.fleet39?.id; return CARS.has(k) && !DEEP.test(n?.id || '') ? k : null; };
+  const CARS = new Set('emu3000 temu2000 temu1000 pp-e1000 dr3100 dr3000 dr2800 dr2700 e200-chukuang mingri shanhai pingyuan blue emu900 emu900-rescue emu800 emu800r emu700 emu500 emu500-blue haifeng shanlan dr1000 thsr-700t alishan-dl c381 cr381a c371 c341 c321 c301 bt370 y100 sanying tymc-commuter tymc-express krtc-siemens klrt-urbos3 klrt-citadis danhai-lrt ankeng-lrt tmrt-green'.split(' ')), DEEP = /^mrt-(BL|G|O_XINZHUANG|O_LUZHOU)(-|$)/;
+  const paint = new URLSearchParams((window.frameElement?.src || '').split('?')[1]).get('body'); // 開列車挑的車：同系列換色的車，車種代號跟原款相同，另外給
+  const body = () => { if (sled) return window.sleighRideView?.own && 'sleigh'; const s = CARS.has(paint) ? paint : window.trip23?.stock?.salon, k = CARS.has(s) ? s : window.ride?.trip?.fleet39?.id; return CARS.has(k) ? k : null; };
+  const model = () => DEEP.test(window.ride?.trip?.id || '') ? null : body();
   // 車頭顯示的終點與車次：台鐵與林鐵有班表資料，其他路線取這個方向的最後一站
   const run = () => { const r = window.trip23?.feed?.run?.(); if (r?.to) return r; const n = window.ride?.trip, line = window.catalog?.find(l => l.id === n?.id); return { to: (line?.stations.at(-1).name || n?.b?.name || '').replace(/([^車])站$/, '$1'), train: new URLSearchParams(location.search).get('train90') || n?.id || '' }; };
   const usable = () => !!(model() && !S.error);
 
   function load() {
-    if (own && !sled && own.key !== model()) { own.dispose(); own = loading = null; S.ready = false; } // 換了別款車
+    if (own && !sled && own.key !== body()) { own.dispose(); own = loading = null; S.ready = false; } // 換了別款車
     return loading ||= (async () => {
       T = await import(new URL('../../three.js', base));
       for (const k of ['eye', 'at', 'fwd', 'right', 'up', 'a', 'b', 'c']) v[k] = new T.Vector3();
       v.m = new T.Matrix4(); v.q = new T.Quaternion();
-      own = sled ? window.sleighRideView.own : await (async key => (await import(new URL('own.mjs', base))).createOwn({ T, model: key, kit: key === 'emu3000' ? null : (await import(new URL('cars.mjs', base))).CARS[key], run: run(), low: new URLSearchParams(location.search).get('quality') === 'low', touch: matchMedia('(pointer: coarse)').matches }))(model());
+      own = sled ? window.sleighRideView.own : await (async key => (await import(new URL('own.mjs', base))).createOwn({ T, model: key, kit: key === 'emu3000' ? null : (await import(new URL('cars.mjs', base))).CARS[key], run: run(), low: new URLSearchParams(location.search).get('quality') === 'low', touch: matchMedia('(pointer: coarse)').matches }))(body());
       S.ready = true;
     })().catch(fail);
   }
-  function fail(e) { S.error = String(e?.stack || e); console.error('[車外] 停用：' + S.error); S.wish = false; if (S.on) shut(); own?.dispose(); own = null; S.ready = false; }
+  function fail(e) { S.error = String(e?.stack || e); console.error('[車外] 停用：' + S.error); S.wish = false; lent = null; if (S.on) shut(); own?.dispose(); own = null; S.ready = false; }
 
   // 沿線里程 → 車頭往後 back 公尺處的軌面位置。列車行進方向可能與里程相反。
   const way = n => n.reverse23 ? -1 : 1;
@@ -47,7 +50,7 @@
     S.wish = true; load().then(() => { if (S.wish && S.ready && !S.on && !dark(window.ride.trip, window.ride.state)) open(pose, { fly: true }); }); return true;
   }
   function hide({ fly = false } = {}) {
-    S.wish = false; if (!S.on) return;
+    S.wish = false; if (lent) solo = true; if (!S.on || lent) return;
     if (fly) enter(); else { film(); shut(); }
   }
   // 看的點（車頭往後 along、離軌面 h）、方位（0＝在車後往前看，負值＝站在行進方向右側）、俯角與距離
@@ -59,7 +62,18 @@
     window.ride?.paint23?.();
     return true;
   }
-  function shut() { if (lens) { lens.cam.near = lens.near; lens.cam.updateProjectionMatrix(); lens = null; } if (pose) { pose.az = turn(pose.az + S.turned); pose.el = clamp(pose.el + S.tilt, 2, 78); pose.dist = goal; } S.on = false; cab = null; own?.leave(); }
+  function shut() { if (pose) { pose.az = turn(pose.az + S.turned); pose.el = clamp(pose.el + S.tilt, 2, 78); pose.dist = goal; } off(); }
+  // 接手鏡頭前先記下原本的樣子。還的時候方向也要還：台鐵與林鐵換段那一刻會照鏡頭當下的方向接下去
+  const keep = cam => { lens ||= { cam, near: cam.near, q: new T.Quaternion() }; lens.q.copy(cam.quaternion); };
+  function off() { if (lens) { lens.cam.near = lens.near; lens.cam.quaternion.copy(lens.q); lens.cam.updateProjectionMatrix(); lens = null; } S.on = false; cab = null; own?.leave(); }
+  // 鏡頭借給月台鏡頭擺（aim），過隧道不收。給 null 就還：本來在車外的留在車外，其他的回到原本的視角
+  function lend(to) {
+    if (!S.ready || S.error) return false;
+    if (to && !lent) { solo = !S.on || !S.wish; S.on = true; cab = null; }
+    const back = lent && !to; lent = to;
+    if (back && solo) off();
+    return true;
+  }
   function enter() { if (S.on) cab = { from: cab?.k ?? 0, to: 1, t0: performance.now(), k: cab?.k ?? 0 }; }
   function push(factor) { if (S.on && !cab) goal = clamp(goal / factor, NEAR, FAR); }
   function look(dx, dy) { if (!S.on || cab) return; S.turned += dx; S.tilt = clamp(S.tilt + dy, 2 - pose.el, 78 - pose.el); }
@@ -76,6 +90,14 @@
     let D = S.d; const nose = along + 3; if (!sled && Math.abs(Math.sin(a)) * D * Math.cos(el) < 2.6 && D * Math.cos(el) * -Math.cos(a) < nose && Math.sin(el) * D + h < 5) D = Math.min(FAR, Math.max(D, Math.cos(a) < 0 ? nose / Math.max(.2, -Math.cos(a) * Math.cos(el)) : 2.6 / Math.max(.05, Math.abs(Math.sin(a)))));
     v.eye.copy(v.at).addScaledVector(v.c, -Math.cos(el) * D); v.eye.y += Math.sin(el) * D;
     let f = pose.focal || innerHeight / 2 / Math.tan((innerWidth < innerHeight ? 58 : 42) * RAD / 2);
+    // 站在列車旁邊往前後看：彎道上車廂會彎過來，快碰到就升到車頂上方；近平面也不能遠過車身，不然車廂會被切開看到裡面
+    let side = Infinity;
+    if (!sled) {
+      const back = along + Math.cos(a) * Math.cos(el) * D; rail(n, st.s, back, v.a);
+      const gap = Math.abs(v.b.subVectors(v.eye, v.a).dot(v.right)); v.eye.y += Math.max(0, v.a.y + 4.8 - v.eye.y) * smooth(clamp((2.55 - gap) / .75)) * clamp(back);
+      const wide = Math.atan(Math.hypot(innerWidth, innerHeight) / 2 / f), away = Math.acos(Math.abs(Math.cos(a)) * Math.cos(el));
+      if (back > -1) side = Math.hypot(Math.max(0, gap - 1.7), Math.max(0, v.eye.y - v.a.y - 4)) * Math.cos(wide) / Math.sin(Math.min(Math.PI / 2, away + wide));
+    }
     v.m.lookAt(v.eye, v.at, v.up.set(0, 1, 0)); v.q.setFromRotationMatrix(v.m);
     if (cab) {
       const t = clamp((performance.now() - cab.t0) / CAB_MS), e = smooth(cab.k = mix(cab.from, cab.to, t));
@@ -88,22 +110,25 @@
       if (cab.to === 0 && t >= 1) cab = null;
     }
     // 站在外面用不到貼臉的距離：近平面推遠，遠處貼近的薄面才分得出前後（座椅、手機不會閃），擦過鏡頭的樹和桿子也不畫
-    lens ||= { cam, near: cam.near };
     const low = (v.eye.y - v.at.y + h) / Math.sin(Math.min(1.5, el + (innerWidth < innerHeight ? 29 : 21) * RAD)), room = (1 - (cab ? cab.k : 0)) ** 3;
-    cam.near = mix(lens.near, Math.max(.4, Math.min(D * .25, low * .55)), room);
+    cam.near = mix(lens.near, Math.max(.4, Math.min(D * .25, low * .55, side)), room);
     cam.position.copy(v.eye); cam.quaternion.copy(v.q);
     cam.fov = 2 * Math.atan(innerHeight / 2 / f) / RAD; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
   function frame(cam, n, st) {
     const now = performance.now(), dt = Math.min(.1, (now - last) / 1000); last = now;
-    own.place(window.lean90.scene, n, st, dt); camera(cam, n, st, dt);
+    const at = lent?.at?.(st) || st; // 月台鏡頭重播進站：只有本車擺在當時的位置，其他東西照常
+    own.place(window.lean90.scene, n, at, dt);
+    if (!aimed) keep(cam); aimed = false;
+    if (lent) { S.along = 0; lent.aim(cam, n); } else camera(cam, n, st, dt);
     st.view = 'front'; // 後製照一般鏡頭處理，不套駕駛室玻璃
-    own.draw(cam, n, st, dt, S.along);
-    if (!(cab?.to === 1) && dark(n, st)) enter(); // 快進隧道了：山裡沒有車外可看，先回車頭
+    lent?.frame(cam, n, st, dt);
+    own.draw(cam, n, at, dt, S.along);
+    if (!lent && !(cab?.to === 1) && dark(n, st)) enter(); // 快進隧道了：山裡沒有車外可看，先回車頭
   }
 
   // ── 操作：拖曳環視、滾輪與雙指遠近。只收畫面上的手勢，按鈕照常 ──
-  const mine = e => S.on && e.target?.id === 'world', take = e => { e.preventDefault?.(); e.stopImmediatePropagation(); };
+  const mine = e => S.on && !lent && e.target?.id === 'world', take = e => { e.preventDefault?.(); e.stopImmediatePropagation(); };
   const wake = () => dispatchEvent(new Event('pointerdown')); // 手勢被收走了，照樣要叫出操作列
   let span = 0; const fingers = new Map();
   addEventListener('wheel', e => { if (!mine(e)) return; take(e); push(Math.exp(Math.max(-90, Math.min(90, -e.deltaY * (e.deltaMode ? 24 : 1))) * (e.ctrlKey ? .012 : .0026))); }, { capture: true, passive: false });
@@ -120,12 +145,12 @@
   for (const type of ['pointerup', 'pointercancel']) addEventListener(type, e => { if (fingers.delete(e.pointerId)) { take(e); wake(); } }, true);
 
   // 內外切換時留住前一格再淡掉
-  function film() {
+  function film(ms = FILM_MS) {
     const c = document.getElementById('world'); if (!c || document.hidden) return;
     const k = document.createElement('canvas'), r = Math.min(1, 1440 / c.width); k.width = c.width * r; k.height = c.height * r;
     k.getContext('2d').drawImage(c, 0, 0, k.width, k.height);
-    k.style.cssText = 'pointer-events:none;opacity:1;transition:opacity ' + FILM_MS + 'ms linear'; c.after(k);
-    requestAnimationFrame(() => requestAnimationFrame(() => { k.style.opacity = 0; })); setTimeout(() => k.remove(), FILM_MS + 300);
+    k.style.cssText = 'pointer-events:none;opacity:1;transition:opacity ' + ms + 'ms linear'; c.after(k);
+    requestAnimationFrame(() => requestAnimationFrame(() => { k.style.opacity = 0; })); setTimeout(() => k.remove(), ms + 300);
   }
 
   // ── 掛鉤 ──
@@ -141,9 +166,13 @@
     }
     // 沒有 trip23 的路線：鏡頭擺好之後車包會算車燈（tail90.light），從那裡記下鏡頭，等這一格第一次畫場景時接手
     const l = window.tail90;
-    if (!t?.orient && l?.light && !l.light.outside) {
+    if (l?.light && !l.light.outside) {
       const was = l.light;
-      l.light = function (lamp, cam, a, b, st) { const v = was.apply(this, arguments); shot = !window.trip23?.orient && S.ready && !S.error && cam ? { cam, st: st || window.ride.state } : null; return v; };
+      l.light = function (lamp, cam, a, b, st) {
+        const v = was.apply(this, arguments);
+        if (lent && cam && st) try { st.view = 'front'; keep(cam); aimed = true; lent.aim(cam, window.ride.trip); } catch (e) { fail(e); } // 月台鏡頭要趕在擺人之前就位，不然原本鏡頭背後的人會被省掉
+        shot = !window.trip23?.orient && S.ready && !S.error && cam ? { cam, st: st || window.ride.state } : null; return v;
+      };
       l.light.outside = true;
     }
     if (r && !r.render.outside) {
@@ -151,7 +180,8 @@
       // 在車外時不畫駕駛室與車內
       r.render = function (sc, cam) {
         if (shot && sc === window.lean90.scene && cam === shot.cam) { const { st } = shot, n = window.ride.trip; shot = null; try { if (S.on) frame(cam, n, st); else if (S.wish && !cab && !dark(n, st)) queueMicrotask(() => { if (S.wish && !S.on) open(pose, { fly: true }); }); } catch (e) { fail(e); } }
-        if (S.on && S.ready && cam.near < .03 && sc !== window.lean90.scene) return; return draw.apply(this, arguments);
+        if (S.on && S.ready && cam.near < .03 && sc !== window.lean90.scene) return;
+        const v = draw.apply(this, arguments); if (after && sc === window.lean90.scene) { const fn = after; after = null; fn(cam); } return v;
       };
       r.render.outside = true;
     }
@@ -159,5 +189,5 @@
   })();
 
   window.RideOutside = { get on() { return S.on; }, get wish() { return S.wish; }, get ready() { return S.ready; }, get error() { return S.error; }, get own() { return own; }, get state() { return S; },
-    usable, load, show, hide, open, shut, push, look, get dist() { return S.d; }, NEAR };
+    get lent() { return !!lent; }, set after(fn) { after = fn; }, get fits() { return !sled && !!body(); }, usable, load, show, hide, open, shut, lend, film, push, look, get dist() { return S.d; }, NEAR };
 })();

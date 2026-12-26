@@ -27,8 +27,51 @@
 
   // ───────── 從場景包收資料 ─────────
   const bags = new WeakMap();
+  // 這一點鋪半寬 w 的路，左右會不會碰到隧道襯：會的話回傳襯裡面的高低範圍。near 要先量過這一點
+  const bore = (near, x, z, w) => {
+    const top = near.track(), b = near.kind134?.() === 2 && top != null && globalThis.b90?.bore?.(near.p90()); if (!b) return null;
+    const a = (x - b.x) * b.cs - (z - b.z) * b.sn; return a > b.lo - w && a < b.hi + w ? [top - 4.3, top + b.top + .2] : null;
+  };
+  // 地形資料比洞頂低的地方，路會橫穿隧道。場景包自己畫的路面：跨過隧道的那一段壓到地底，兩端在襯外面垂直折下去
+  function bury(K, p, m, w, near, street) {
+    for (let e = K.length - 1; e > 0; e--) { // 有街廓貼圖的段落場景包不畫，只看連續沒貼圖的 K[g..e]
+      const bare = i => !street?.((K[i].x + K[i - 1].x) / 2, (K[i].y + K[i - 1].y) / 2);
+      if (!bare(e)) continue;
+      let g = e - 1, len = K[e].len; while (g > 0 && bare(g)) len += K[g--].len;
+      if (near(p + K[g].x, m - K[g].y) - len <= w + NEAR) sink(K, g, e, p, m, w, near);
+      e = g + 1;
+    }
+  }
+  const NEAR = 24, deep = q => ({ ...q, top: -90 });
+  function sink(K, g, e, p, m, w, near) {
+    const at = (i, t) => { const a = K[i - 1], b = K[i]; return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, top: a.top + (b.top - a.top) * t, len: 0 }; };
+    const runs = []; let run = null, last = null;
+    for (let i = g + 1; i <= e; i++) {
+      const c = at(i, .5), n = near(p + c.x, m - c.y) - K[i].len / 2 > w + NEAR ? 1 : ceil(K[i].len / 1.8) || 1;
+      for (let k = i > g + 1 ? 1 : 0; k <= n; k++) {
+        const q = at(i, k / n), x = p + q.x, z = m - q.y, h = near(x, z) < w + NEAR ? bore(near, x, z, w) : null;
+        if (h) { run || runs.push(run = { from: last, to: null, low: false }); if (q.top > h[0] && q.top < h[1]) run.low = true; }
+        else if (run) { run.to = [i, q]; run = null; }
+        last = [i, q];
+      }
+    }
+    for (const { from: u, to: v, low } of runs.reverse()) {
+      if (!low) continue; const i = u ? u[0] : g, j = v ? v[0] : e + 1;
+      const add = [...u ? [u[1], deep(u[1])] : [deep(K[g])], ...v ? [deep(v[1]), v[1]] : [deep(K[e])]];
+      K.splice(i, j - i, ...add);
+    }
+  }
+  // 單洞雙線的中央離兩股都夠遠，場景包會在洞裡種草：量離軌距離時，襯裡面一律當成貼著軌道
+  function narrow(near) {
+    const pier = near.pier; if (!pier || near.lined) return; near.lined = true;
+    near.pier = (x, z, all) => { const d = pier(x, z, all); return all && d < NEAR && bore(near, x, z, 0) ? 0 : d; };
+  }
   // K 是這條路的取樣點（圖磚座標，top 是路面高），half 半寬，near 是離本線軌道的距離
   function road(parent, p, m, K, half, bridge, near, tile) {
+    narrow(near); collect(parent, p, m, K, half, bridge, near, tile);
+    if (!bridge) try { bury(K, p, m, half + .3, near, tile.plot44?.street); } catch (e) { quit(e); }
+  }
+  function collect(parent, p, m, K, half, bridge, near, tile) {
     if (off() || half < 1.9 || K.length < 2) return;
     try {
       if (!bridge) uproot(tile, K, half - .2);
@@ -155,14 +198,14 @@
       for (const walk of [1, 0]) for (const r of list) {
         let last = -1;
         for (let i = 1; i < r.n; i++) {
-          if (!r.plot[i]) { last = -1; continue; }
+          if (!r.plot[i] || r.dark?.[i]) { last = -1; continue; }
           const put = j => { // 一個橫斷面：左緣、右緣，含兩側人行道
             const a = max(0, j - 1), b = min(r.n - 1, j + 1), dx = r.x[b] - r.x[a], dz = r.z[b] - r.z[a], l = hypot(dx, dz) || 1, w = r.w + (walk ? 1.9 : .06), near = this.lines(r, r.arc[j]);
             for (const k of [-1, 1]) { pos.push(r.x[j] - dz / l * w * k, r.y[j] + .05, r.z[j] + dx / l * w * k); lane.push(w * k, r.arc[j], walk ? -r.w : r.w, near); }
             return pos.length / 3 - 2;
           };
           if (last < 0) last = put(i - 1);
-          if (i < r.n - 1 && r.plot[i + 1] && !r.gates.some(g => r.arc[i] > g.r0 - 3 && r.arc[i] < g.r1 + 3) && r.arc[i] - lane[last * 4 + 1] < 7.5 && this.lines(r, r.arc[i]) === lane[last * 4 + 3]) continue;
+          if (i < r.n - 1 && r.plot[i + 1] && !r.dark?.[i + 1] && !r.gates.some(g => r.arc[i] > g.r0 - 3 && r.arc[i] < g.r1 + 3) && r.arc[i] - lane[last * 4 + 1] < 7.5 && this.lines(r, r.arc[i]) === lane[last * 4 + 3]) continue;
           const at = put(i); idx.push(last, last + 1, at, at, last + 1, at + 1); last = at;
         }
       }
@@ -641,7 +684,7 @@
     }
 
     paint(t, eye) {
-      const { near, mid, man, R, still } = LEVEL, k = kit, st = this.stats, a = {}, b = {}, lit = this.night;
+      const { near, mid, man, R, still } = LEVEL, k = kit, st = this.stats, a = {}, b = {}, c = {}, m = {}, lit = this.night;
       const rain = window.RideEnv3?.look?.rain || 0; this.wet = rain > .1; k.begin(lit, rain); k.u.stEye.value.set(eye.x, eye.z);
       st.parkCar = st.parkBike = st.person = st.driveCar = st.driveBike = 0;
       for (const q of this.V) {
@@ -651,7 +694,7 @@
         const state = 1 + (q.a < -.7 || q.v < .4 ? 2 : 0);
         k.add(q.bike ? 1 : 0, q.bike ? (e < near ? 0 : 1) : e < near ? 0 : e < mid ? 1 : 2, q, x, y, z, cs, sn, tilt, fade, state);
         if (e < mid * 1.3) k.shade(x, y, z, cs, sn, tilt, fade * .62, q.wide / 2, q.long / 2);
-        if (lit > .15 && e < R * .8) k.beam(x + cs * h, y, z + sn * h, cs, sn, tilt, fade, q.bike);
+        if (lit > .15 && e < R * .8) { const far = q.bike ? 6 : 9; this.put(q, q.s + h + far / 2, m); this.put(q, q.s + h + far, c); k.beam(x + cs * h, a.y, z + sn * h, cs, sn, clamp((c.y - a.y) / far, -.3, .3), fade, q.bike, clamp(m.y - (a.y + c.y) / 2, -.6, .6)); } // 光貼著車頭前方的路面，不照車身的斜度
         q.bike ? st.driveBike++ : st.driveCar++;
       }
       k.u.stTime.value = t; let na = 0; const ds = this.at0 == null ? 9 : abs(t - this.at0); this.at0 = t;
@@ -662,7 +705,7 @@
       for (; na < k.arms.length; na++) k.arms[na].visible = false;
       let n = 0;
       const stand = it => {
-        if (it.hide || n >= still) return;
+        if (it.hide || n >= still || it.kind === 2 && S.folk) return; // S.folk：自己開的時候，路人由 modules/drive/folk.js 畫
         const e = hypot(it.x - eye.x, it.z - eye.z), lim = it.kind === 2 ? man : it.kind ? mid * 1.15 : R * .85; if (e > lim) return;
         const fade = min(1, (lim - e) / 10); n++;
         k.add(it.kind ? 1 : 0, it.kind ? (e < near * (it.kind === 2 ? .8 : .7) ? 0 : 1) : e < near ? 0 : e < mid ? 1 : 2, it, it.x, it.y, it.z, it.cs, it.sn, it.tilt, fade, 0);
@@ -703,9 +746,9 @@
     const put = (x, y, z, plot) => {
       if (X.length) { const l = hypot(x - X.at(-1), z - Z.at(-1)); if (l < .05) return; s += l; }
       const d = dist(x, z), ty = dist.track(), under = ty == null || dist.kind134?.() === 2; if (plot) y = height(E + x, N - z) + .02;
-      let m = 0, near = 99; const dy = under ? -99 : ty - y;
+      let m = 0, near = 99; const dy = under ? -99 : ty - y, hole = under && d < w + NEAR && bore(dist, x, z, w + 2.2);
       if (abs(dy) <= 4.3 && d < 60) near = dist.pier(x, z, true);
-      if (near < 7.4) m = 1; else if (dy > 4.3 && d < 3.1) m = 2;
+      if (near < 7.4) m = 1; else if (dy > 4.3 && d < 3.1) m = 2; if (hole && y > hole[0] && y < hole[1]) m = 3;
       X.push(x); Y.push(y); Z.push(z); A.push(s); P.push(plot); D.push(d); M.push(m); H.push(ty); Q.push(near);
     };
     put(a[0], a[1], a[2], f[1]);
@@ -714,9 +757,10 @@
       for (let u = 1; u <= n; u++) put(a[k] + (a[j] - a[k]) * u / n, a[k + 1] + (a[j + 1] - a[k + 1]) * u / n, a[k + 2] + (a[j + 2] - a[k + 2]) * u / n, f[i]);
     }
     const n = X.length; if (n < 2) return null;
-    const gates = [], block = [];
+    const gates = [], block = []; let dark = null;
     for (let i = 0; i < n; i++) {
       if (!M[i]) continue;
+      if (M[i] === 3) { let j = i; while (j + 1 < n && M[j + 1] === 3) j++; block.push([A[max(0, i - 1)], A[min(n - 1, j + 1)]]); M.fill(0, i, j + 1); for (let k = i; k <= min(n - 1, j + 1); k++) (dark ||= new Uint8Array(n))[k] = 1; i = j; continue; }
       if (M[i] === 2) { let j = i; while (j + 1 < n && M[j + 1] === 2) j++; if (A[j] - A[i] > 9) block.push([A[max(0, i - 1)], A[min(n - 1, j + 1)]]); M.fill(0, i, j + 1); i = j; continue; }
       const k = 1, from = i; let low = i; while (i + 1 < n && M[i + 1] === k) { i++; if (D[i] < D[low]) low = i; }
       const s0 = A[max(0, from - 1)], s1 = A[min(n - 1, i + 1)];
@@ -727,7 +771,7 @@
       else block.push([s0, s1]);
       if (gates.at(-1)?.s1 === min(s, s1 + 1)) for (let j = from; j <= i; j++) M[j] = 0;
     }
-    return { x: Float32Array.from(X), y: Float32Array.from(Y), z: Float32Array.from(Z), arc: Float32Array.from(A), plot: Uint8Array.from(P), shut: Uint8Array.from(M), pier: Float32Array.from(Q), n, len: s, w, b, gates, block, dir: 0 };
+    return { x: Float32Array.from(X), y: Float32Array.from(Y), z: Float32Array.from(Z), arc: Float32Array.from(A), plot: Uint8Array.from(P), shut: Uint8Array.from(M), pier: Float32Array.from(Q), dark, n, len: s, w, b, gates, block, dir: 0 };
   }
   // 街廓貼圖漏畫的路：路網畫成兩公尺一格的距離圖交給地面著色器，路該在的地方若是草或土就補成柏油；巷弄一併壓成柏油色
   const WALK = 1.9; // 牆腳地坪寬（公尺）
@@ -879,7 +923,8 @@
       return this.mesh(s, mat);
     }
     quads(cap, [vert, frag], add) {
-      const geo = new T.InstancedBufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, -1, 1, 0, 1, -1, 0, 1]), 3));
+      const geo = new T.InstancedBufferGeometry(), at = [], n = add ? 5 : 1; for (let i = 0; i < n; i++) { const a = i * 2 / n - 1, b = a + 2 / n; at.push(-1, 0, a, 1, 0, a, 1, 0, b, -1, 0, a, 1, 0, b, -1, 0, b); } // 車燈的光切五段，路有起伏也貼得住
+      geo.setAttribute('position', new T.BufferAttribute(new Float32Array(at), 3));
       const s = this.buffer(geo, cap), mat = new T.MeshBasicMaterial({ color: add ? 0xffffff : 0, transparent: true, depthWrite: false, fog: false, side: T.DoubleSide, blending: add ? T.AdditiveBlending : T.NormalBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
       mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, this.u); sh.vertexShader = sh.vertexShader.replace('#include <common>', () => '#include <common>\nattribute vec4 iA,iB,iC;varying vec2 stQ;varying vec4 stV;uniform float stNight;').replace('#include <begin_vertex>', () => vert); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', () => '#include <common>\nvarying vec2 stQ;varying vec4 stV;uniform float stNight,stWet;').replace('#include <color_fragment>', () => '#include <color_fragment>\n' + frag); };
       mat.customProgramCacheKey = () => 'street90' + (add ? 'g' : 's');
@@ -892,7 +937,7 @@
       for (let l = lod; l < sets.length; l++) if (this.row(sets[l], x, y, z, it.row, cs, sn, tilt, fade, r, g, b, state)) { this.tri += sets[l].tris[it.row]; return; }
     }
     shade(x, y, z, cs, sn, tilt, k, w, l) { this.row(this.shadow, x, y + .012, z, 0, cs, sn, tilt, k, w, l, 0, 0); }
-    beam(x, y, z, cs, sn, tilt, k, bike) { this.row(this.glow, x, y + .02, z, bike ? 1 : 0, cs, sn, tilt, k, bike ? 1.1 : 1.9, bike ? 6 : 9, 0, 0); }
+    beam(x, y, z, cs, sn, tilt, k, bike, bow) { this.row(this.glow, x, y + .02, z, bike ? 1 : 0, cs, sn, tilt, k, bike ? 1.1 : 1.9, bike ? 6 : 9, bow, 0); }
     end(st) {
       let draws = 0;
       for (const s of [...this.sets.flat(), this.shadow, this.glow]) { s.mesh.visible = s.n > 0; if (!s.n) continue; draws++; s.geo.instanceCount = s.n; s.buf.clearUpdateRanges(); s.buf.addUpdateRange(0, s.n * 12); s.buf.needsUpdate = true; }
@@ -982,6 +1027,6 @@ vec3 transformed=vec3(iA.x+stL.x*iB.y+stL.y*iB.x,iA.y+iB.z*stL.y,iA.z-stL.x*iB.x
 vec2 stD=max(abs(stQ)-stV.xy+vec2(.18),0.);diffuseColor.a=stV.z*(1.-smoothstep(0.,.5,length(stD)));`];
   const GLOW = [`
 stQ=vec2(position.x,position.z*.5+.5);stV=vec4(iB.w,iA.w,0.,0.);vec2 stL=vec2(position.x*iC.x*(.55+.9*stQ.y),stQ.y*iC.y);
-vec3 transformed=vec3(iA.x+stL.x*iB.y+stL.y*iB.x,iA.y+iB.z*stL.y,iA.z-stL.x*iB.x+stL.y*iB.y);`, `
+vec3 transformed=vec3(iA.x+stL.x*iB.y+stL.y*iB.x,iA.y+iB.z*stL.y+iC.z*4.*stQ.y*(1.-stQ.y),iA.z-stL.x*iB.x+stL.y*iB.y);`, `
 float stG=(1.-stQ.x*stQ.x)*smoothstep(0.,.16,stQ.y)*(1.-stQ.y)*(1.-stQ.y);diffuseColor=vec4(vec3(1.,.9,.7)*stG*stV.x*stNight*.42,1.);`];
 })();

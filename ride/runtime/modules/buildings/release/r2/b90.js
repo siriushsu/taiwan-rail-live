@@ -5,6 +5,12 @@
   const low = q.get("quality") === "low";
   const BRANCH = /^(tra-(pingxi|shenao|jiji)|afr-)/;
   const B = globalThis.b90 = { F, low, cur: null, zones: [], runs: [], cx: [], crossAll: [], cutHits: [], audit: [], stats: {}, meshes: [] };
+  // 車包進一個站間就先蓋好下一個站間，兩邊的路段輪流蓋，資料要各存一份。here 是正在蓋的那一個，B.cur 是最後開蓋的那一個。
+  let here = null;
+  const kept = /* @__PURE__ */ new WeakMap();
+  // 車包的軌道取樣點 → 那一段隧道襯的左右寬、半徑與洞頂高，街道模組用來把洞裡的路與車拿掉
+  const bores = /* @__PURE__ */ new WeakMap(), lining = { mountain_rail: [3, 7], box: [2.75, 6.5], shield: [2.8, 4.6], narrow: [2.1, 4.5], mountain: [2.5, 5.1] };
+  B.bore = (p) => bores.get(p);
   const fam = (st) => st.family;
   const edgeOf = (st) => {
     const f = st.family, S1 = st.rubber ? 1.86 : f === "forest" ? 1.31 : f === "tram" ? 1.66 : f === "hsr" ? 2.35 : 2.05;
@@ -26,18 +32,19 @@
     }
     return out;
   }
-  const runAt = (s) => B.runs.find((r) => s >= r.s0 - 1 && s <= r.s1 + 1);
+  const runAt = (s) => here.runs.find((r) => s >= r.s0 - 1 && s <= r.s1 + 1);
   B.begin = (scene, trip) => {
-    B.cur = trip;
-    B.scene = scene;
-    B.secMap = null;
-    B.zones = [];
-    B.meshes = [];
-    const st = trip.style;
-    B.edge = edgeOf(st);
-    B.contact = st.family === "hsr" ? 5.3 : st.family === "tram" ? 4.9 : 5.1;
-    B.runs = runsOf(trip);
-    B.cx = B.crossAll.filter((c) => match(trip, c));
+    const st = trip.style, gauge = st.gauge;
+    const S = here = {
+      trip, zones: [], gaps: /* @__PURE__ */ new Map(), fresh: false,
+      edge: edgeOf(st), contact: st.family === "hsr" ? 5.3 : st.family === "tram" ? 4.9 : 5.1,
+      runs: runsOf(trip), cx: B.crossAll.filter((c) => match(trip, c))
+    };
+    kept.set(trip, S).set(st, S);
+    // 車包每畫一格軌道、架線與側牆之前都先問這個站間的軌距，趁這時換成它的資料
+    st.gauge = (t) => (here = S, gauge(t));
+    const { zones, edge, contact, runs, cx } = S;
+    Object.assign(B, { cur: trip, scene, secMap: null, meshes: [], zones, edge, contact, runs, cx });
     if (!F.deck) return;
     for (const sta of [st.from, st.to]) {
       if (!sta || sta.side == null || !sta.d) continue;
@@ -55,18 +62,18 @@
         const L = lateralOf(f0, nb.x, nb.z);
         if (L * K > 0 && Math.abs(L) > Z - 0.8 && Math.abs(L) < Z + 6) island = Math.min(island ?? 99, Math.abs(L));
       }
-      const outer = island != null ? island - B.edge : Z + 0.05;
+      const outer = island != null ? island - S.edge : Z + 0.05;
       const run = runAt(sta.s);
       const s0 = 2 * Math.floor(Math.max(run ? run.s0 : -1e9, sta.s - half) / 2), s1 = 2 * Math.ceil(Math.min(run ? run.s1 : 1e9, sta.s + half) / 2);
       if (s1 - s0 < 20) continue;
-      B.zones.push({ name: sta.name || "", s: sta.s, K, Z, half, outer, island: island != null, s0, s1, c0: s0, c1: s1 });
+      S.zones.push({ name: sta.name || "", s: sta.s, K, Z, half, outer, island: island != null, s0, s1, c0: s0, c1: s1 });
     }
   };
   const smooth = (t) => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
   function outerAt(z, s) {
     if (s >= z.c0 && s <= z.c1) return z.outer;
     const t = s < z.c0 ? (s - z.s0) / Math.max(1, z.c0 - z.s0) : (z.s1 - s) / Math.max(1, z.s1 - z.c1);
-    return B.edge + (z.outer - B.edge) * smooth(t);
+    return here.edge + (z.outer - here.edge) * smooth(t);
   }
   B.outerAt = outerAt;
   B.secs = (M, scene, trip) => {
@@ -75,8 +82,9 @@
   B.wlog = /* @__PURE__ */ new Map();
   B.wall = (x1, t1, c, skip0) => {
     const r = wall0(x1, t1, c, skip0);
-    if (B.cur && c.p) {
-      const L = c.p.delta == null ? 0 : Math.round(lateralOf(frame(B.cur, x1), c.p.x, c.p.z));
+    if (here && c.p) {
+      here.fresh = true;
+      const L = c.p.delta == null ? 0 : Math.round(lateralOf(frame(here.trip, x1), c.p.x, c.p.z));
       const k = L + "|" + t1;
       if (!B.wlog.has(k)) B.wlog.set(k, /* @__PURE__ */ new Map());
       B.wlog.get(k).set(Math.round(x1), [skip0 ? 0 : 1, r ? 0 : 1]);
@@ -110,22 +118,22 @@
     return n;
   }
   function wall0(x1, t1, c, skip0) {
-    if (!B.cur) return skip0;
+    if (!here) return skip0;
     if (skip0) {
       const onlyNb = c.E === t1 && c.E !== 2 && !(c.g && t1 === c.g.side);
       if (!(F.fence && onlyNb)) return true;
       if (inner(x1, t1, c)) return true;
       B.stats.innerFill = (B.stats.innerFill || 0) + 1;
     } else if (F.fence && inner(x1, t1, c)) return true;
-    if (F.deck && B.zones.length) {
+    if (F.deck && here.zones.length) {
       const p = c.p, isMain = p.delta == null;
-      for (const z of B.zones) {
+      for (const z of here.zones) {
         if (x1 < z.s0 - 0.01 || x1 > z.s1 - 1.99) continue;
         let L;
-        if (isMain) L = t1 * B.edge;
+        if (isMain) L = t1 * here.edge;
         else {
-          const f = frame(B.cur, x1);
-          L = lateralOf(f, p.x + p.cs * t1 * B.edge, p.z - p.sn * t1 * B.edge);
+          const f = frame(here.trip, x1);
+          L = lateralOf(f, p.x + p.cs * t1 * here.edge, p.z - p.sn * t1 * here.edge);
         }
         if (L * z.K > 0 && Math.abs(L) < outerAt(z, x1) + 0.35) {
           B.stats.wallSkip = (B.stats.wallSkip || 0) + 1;
@@ -133,9 +141,9 @@
         }
       }
     }
-    if (F.rail && !c.hsr && !c.rub && /^(tra|forest)$/.test(B.cur.style.family)) {
+    if (F.rail && !c.hsr && !c.rub && /^(tra|forest)$/.test(here.trip.style.family)) {
       const r = runAt(x1), len = r && r.k === 1 ? r.s1 - r.s0 : 1e9;
-      if (len < 400 || BRANCH.test(B.cur.id) && len < 1e3) {
+      if (len < 400 || BRANCH.test(here.trip.id) && len < 1e3) {
         const a = c.a, t = t1, S = c.span, K = c.dark;
         S(K, a + 0.02 * t, -1.23, a + 0.02 * t, -0.36, "#56605f");
         S(K, a - 0.035 * t, 0.64, a + 0.035 * t, 0.64, "#7d8887"), S(K, a, 0.58, a, 0.64, "#5d6766");
@@ -180,20 +188,31 @@
   };
   const HW = 16;
   B.wcap = (s) => {
-    if (!F.wire || !B.cx.length || s == null) return void 0;
+    if (!F.wire || !here?.cx.length || s == null) return void 0;
     let cap = 1 / 0;
-    for (const c of B.cx) {
+    for (const c of here.cx) {
       const d = Math.abs(s - c.s);
       if (d > HW + 50) continue;
       const v = c.under - 0.3 + Math.max(0, d - HW) * 0.03;
       cap = Math.min(cap, v);
     }
-    return cap === 1 / 0 ? void 0 : Math.max(cap, B.contact + 0.18);
+    return cap === 1 / 0 ? void 0 : Math.max(cap, here.contact + 0.18);
   };
-  B.nomast = (s) => F.wire && B.cx.some((c) => Math.abs(s - c.s) < HW + 3);
+  B.nomast = (s) => F.wire && !!here && here.cx.some((c) => Math.abs(s - c.s) < HW + 3);
   B.cut = (cv, M, st, T, D) => {
     if (!F.under || !st?.from) return null;
     const a = Math.min(cv[4], M[4]), b = Math.max(cv[4], M[4]);
+    // 地面至少挖到跟隧道襯一樣寬，不然洞裡會留一塊山壁
+    const trip = kept.get(st)?.trip, bore = trip?.open134;
+    let L = T, R = D;
+    if (bore) for (let s = 2 * Math.floor(a / 2); s < b + 2; s += 2) {
+      const o = bore(s);
+      L = Math.max(L, -o.lo), R = Math.max(R, o.hi);
+    }
+    if (trip) {
+      const g = trip.angle(cv[4]), [r, top] = lining[st.tunnel] || lining.mountain;
+      bores.set(cv, { x: cv[0], z: cv[1], cs: Math.cos(g), sn: Math.sin(g), lo: -L - r, hi: R + r, top });
+    }
     for (const sta of [st.from, st.to]) {
       if (!sta) continue;
       const half = halfOf(sta);
@@ -201,9 +220,9 @@
       const ext = Math.max(outerZ(sta) + 1.6, 9.5) - 3.46;
       const h = st.family === "hsr" ? 8.4 : 7.8;
       B.cutHits.push({ id: B.cur?.id, sta: sta.name, s: a });
-      return [Math.max(T, ext), Math.max(D, ext), h];
+      return [Math.max(L, ext), Math.max(R, ext), h];
     }
-    return null;
+    return L > T || R > D ? [L, R, /^(mountain_rail|box)$/.test(st.tunnel) ? 7.21 : 5.64] : null;
   };
   function kit(scene) {
     let mesh = null, tex = null;
@@ -295,7 +314,7 @@
     m.name = name;
     m.receiveShadow = true;
     scene.add(m);
-    B.meshes.push(m);
+    if (here.trip === B.cur) B.meshes.push(m);
     return m;
   }
   function samples(trip, s0, s1, step, keep) {
@@ -308,22 +327,20 @@
     return out;
   }
   const GAP = 7.25, MINRUN = 10;
-  const gapCache = /* @__PURE__ */ new Map();
   function gapAt(trip, s, L0, t1, y0) {
-    const k = trip.id + "|" + Math.round(L0 * 2) + "|" + t1 + "|" + s;
-    if (gapCache.has(k)) return gapCache.get(k);
+    const { gaps } = here, k = Math.round(L0 * 2) + "|" + t1 + "|" + s;
+    if (gaps.has(k)) return gaps.get(k);
     const f = frame(trip, s);
     let g = 1e9;
     for (const t of tracksAt(trip, s, f)) {
       const d = (t.L - L0) * t1;
       if (d > 1.45 && Math.abs((t.dy || 0) - y0) < 1.75) g = Math.min(g, d);
     }
-    if (gapCache.size > 2e5) gapCache.clear();
-    gapCache.set(k, g);
+    gaps.set(k, g);
     return g;
   }
   function inner(x1, t1, c) {
-    const trip = B.cur, p = c.p;
+    const { trip } = here, p = c.p;
     if (x1 < 0 || x1 > trip.length) return false;
     let L0 = 0, y0 = 0;
     if (p.delta != null) {
@@ -359,8 +376,8 @@
   const RV = (r) => 1 - r / 1536;
   function deck(scene, trip, k) {
     const fam2 = trip.style.family, hsr = fam2 === "hsr", ph = trip.style.rubber ? 0.83 : hsr ? 1.33 : 1.02;
-    for (const z of B.zones) {
-      const b = builder(), K = z.K, E = B.edge;
+    for (const z of here.zones) {
+      const b = builder(), K = z.K, E = here.edge;
       const fr = samples(trip, z.s0, z.s1, 2).map((f) => (f.o = outerAt(z, f.s), f));
       const U = (f) => f.s / 7.68;
       const W2 = 2 * E, nT = Math.max(1, Math.ceil((z.outer - E) / W2));
@@ -447,7 +464,7 @@
     if (!(st.family === "metro") || st.rubber) return;
     const stations = [st.from, st.to].filter(Boolean);
     const kindChanges = [];
-    for (let i = 1; i < B.runs.length; i++) kindChanges.push(B.runs[i].s0);
+    for (let i = 1; i < here.runs.length; i++) kindChanges.push(here.runs[i].s0);
     const ok = (s) => trip.kind(s) === 0 && stations.every((a) => Math.abs(s - a.s) > halfOf(a) + 6) && kindChanges.every((c) => Math.abs(s - c) > 24) && s >= 0 && s <= st.length;
     const b = builder(), net = builder();
     let len = 0, minMain = 1e9, minNb = 1e9;
@@ -561,8 +578,9 @@
     if (b.idx.length) finish(k, b, new k.mesh.material.constructor({ vertexColors: true, side: 2 }), "stationLining", scene);
 }
   B.mount = (scene, trip) => {
-    if (trip !== B.cur) return;
-    const need = { deck: F.deck && B.zones.length > 0, fence: F.fence && trip.style.family === "metro" && !trip.style.rubber };
+    const S = kept.get(trip);
+    if (!S) return;
+    const need = { deck: F.deck && S.zones.length > 0, fence: F.fence && trip.style.family === "metro" && !trip.style.rubber };
     if (F.under && [trip.style.from, trip.style.to].some((t) => t && trip.kind(t.s) === 2)) {
       need.lining = true;
       const p0 = scene.onBeforeRender;
@@ -575,13 +593,12 @@
     need.wing = F.open && !!globalThis.b90open?.[trip.id] && q.get("wing90") !== "0";
     if (!need.deck && !need.fence && !need.wing && !need.lining) return;
     const prev = scene.onBeforeRender;
-    let tries = 0;
     scene.onBeforeRender = function(...a) {
       prev.apply(this, a);
-      if (trip !== B.cur || ++tries > 3600) {
-        scene.onBeforeRender = prev;
-        return;
-      }
+      // 橋面的材質要等蓋到橋才有，其餘一開始就有。沒有新蓋的橋就不必再找
+      if (!need.fence && !need.wing && !need.lining && !(need.deck && S.fresh)) return;
+      S.fresh = false;
+      here = S;
       const k = kit(scene);
       if (need.lining && k.mesh) { underground(scene, trip, k); need.lining = false; }
       if (need.fence && k.mesh) {
@@ -596,7 +613,6 @@
         wing(scene, trip, k);
         need.wing = false;
       }
-      if (!need.deck && !need.fence && !need.wing && !need.lining) scene.onBeforeRender = prev;
     };
   };
   function wing(scene, trip, k) {

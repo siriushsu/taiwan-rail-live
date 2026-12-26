@@ -3,7 +3,7 @@ import {createFeed,steer} from './feed.mjs'
 import {around,dress,lay} from './joint.mjs'
 import {createConvoy} from '../fleet/convoy.mjs'
 import {bore} from '../fleet/lanes.mjs'
-import {stockOf} from './stock.mjs'
+import {stockOf,salonOf} from './stock.mjs'
 
 const raf=()=>new Promise(resolve=>requestAnimationFrame(resolve))
 async function local(path,prefix){
@@ -122,7 +122,7 @@ function runtime(model,q,done,fail,feed,road,pathOf){
   const l=data.step
   if(l.line!==n.id||l.leg!==n.i)throw Error('站間不符 '+l.key)
   // 換線車站與線路端點走共用路徑：前後兩個場景的本線、月台、旁邊的股道都在同一個位置
-  const ends=around(window.rideRoutes.joints,legs,l.index),hold=road?l.A+60:18
+  const ends=around(window.rideRoutes.joints,legs,l.index),hold=l.A+60
   let station=null
   lay(n,ends)
   n.scene23=ends.id
@@ -136,7 +136,8 @@ function runtime(model,q,done,fail,feed,road,pathOf){
   return Object.assign(n,{next23:target.b.name,following23:names[1],last23:destination,leg23:l,clock:u=>motion(l,u),duration:l.run,reverse23:l.reverse})
  }
  function voice({route,book,calls,step:l}){
-  const announce=book.announce?.filter(x=>x.leg===l.leg&&l.b.stop&&!(route.id===entry.line&&skip.has(l.leg)))
+  // 平鎮、枋野、新馬沒有錄音：不交給車包，當成不念
+  const announce=book.announce?.filter(x=>x.file&&x.leg===l.leg&&l.b.stop&&!(route.id===entry.line&&skip.has(l.leg)))
   // 離站時念下一個停靠站，中間通過的站不算；從通過站開出不念。
   const to=l.a.stop&&calling(l)
   const depart={[l.leg]:to&&(to.line===l.line?book:calls)?.announce?.find(x=>x.leg===to.leg)}
@@ -389,7 +390,10 @@ export async function install(q,plan){
  ready.then(at=>tell({type:'ready',at}),e=>tell({type:'error',message:String(e?.message||e)}))
  try{
   if(plan)portal.load(plan)
-  const trip=await given,model=compile(trip,window.catalog,q),paths=new Map()
+  const trip=await given
+  // 停車點照這班車的長度算
+  if(window.stop90)window.stop90.own=trip.feed?trip.feed.run().len:trip.len
+  const model=compile(trip,window.catalog,q),paths=new Map()
   const pathOf=id=>{if(!paths.has(id))paths.set(id,local('lines/'+id+'.js','window.railPath='));return paths.get(id)}
   let road=null
   if(trip.feed){
@@ -398,11 +402,11 @@ export async function install(q,plan){
    road.follow(feed.run())
   }
   // 車包照 group 挑車款，先換成這班車的；鄰車要的是原本的路線，另外留著。
-  const line=model.group,stock=feed&&stockOf(feed.run(),line)
+  const line=model.group,stock=feed?stockOf(feed.run(),line):salonOf(trip.salon)
   // 乘客座位表照畫面上這節車廂的車款，不是照路線的代表車。
   // 有另做客室的那幾款，底子坐的是固定假人，不會跟乘客模組說「這節車可以上人」；給座位表時一起說。
   globalThis.passengerCar78=stock?.salon?()=>{RailCrowd135.seats135([]);return stock.coach.table(stock.salon)}:trip=>trip.fleet39?.id?{id:trip.fleet39.id}:undefined
-  if(stock){
+  if(stock?.home){
    model.group=stock.home;q.set('unit',stock.unit)
    history.replaceState(null,'',location.pathname+'?'+q)
   }

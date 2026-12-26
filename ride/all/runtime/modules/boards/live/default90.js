@@ -6,9 +6,11 @@
     history.replaceState(history.state, "", location.pathname + "?" + q + location.hash);
   }
   const KEY = "railisland.ride.sound90";
+  // 開列車的車窗：聲音由遊戲的選單管，玩家在列車視角按過的靜音這裡不看也不改
+  const drive = q.get("drive") === "1";
   const read = () => {
     try {
-      return localStorage.getItem(KEY);
+      return drive ? null : localStorage.getItem(KEY);
     } catch {
       return null;
     }
@@ -21,7 +23,7 @@
   };
   const button = () => document.getElementById("mute");
   const on = () => button()?.textContent === "有聲";
-  const state = window.sound90 = { pref: read(), allowed: null, auto: false, hint: false, via: null };
+  const state = window.sound90 = { pref: read(), allowed: null, auto: false, via: null, unlock: null };
   const until = (f, ms) => new Promise((r) => {
     const t0 = performance.now();
     const tick = () => f() ? r(true) : performance.now() - t0 > ms ? r(false) : setTimeout(tick, 60);
@@ -40,32 +42,15 @@
       if (changed) {
         state.pref = on() ? "on" : "off";
         store(state.pref);
-        if (!on()) hint(false);
       }
     });
   }, true);
-  function hint(show) {
-    let h = document.getElementById("sound90");
-    state.hint = show;
-    if (!show) {
-      h?.remove();
-      return;
-    }
-    if (h) return;
-    h = document.createElement("small");
-    h.id = "sound90";
-    h.setAttribute("role", "status");
-    h.textContent = "點一下開啟聲音";
-    h.style.cssText = "position:fixed;left:50%;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 84px);transform:translateX(-50%);z-index:2;pointer-events:none;white-space:nowrap;font-size:12px;line-height:1.45;letter-spacing:.015em;padding:4px 10px;border-radius:8px;background:#0c192adb;color:#f4f7fc;box-shadow:0 1px 8px #08172525";
-    document.body.append(h);
-  }
   const turnOn = async (via) => {
     state.auto = true;
     state.via = via;
     button().click();
     await until(on, 9e3);
     state.auto = false;
-    if (on()) hint(false);
   };
   async function start() {
     if (state.pref === "off") return;
@@ -84,24 +69,22 @@
     }
     state.allowed = allowed;
     if (allowed) return turnOn("auto");
-    hint(true);
+    // 瀏覽器還沒准出聲：第一次碰畫面就自己打開
     const kinds = ["touchend", "click", "keydown"];
     const first = (e) => {
       if (e.type === "keydown" && e.key === "Escape") return;
       if (navigator.userActivation && !navigator.userActivation.isActive) return;
       for (const k of kinds) removeEventListener(k, first, true);
-      if (on() || state.pref === "off") {
-        hint(false);
-        return;
-      }
+      state.unlock = null;
+      if (on() || state.pref === "off") return;
       if (button()?.contains(e.target)) {
         state.via = "button";
-        until(on, 9e3).then(() => on() && hint(false));
         return;
       }
       turnOn(e.type);
     };
     for (const k of kinds) addEventListener(k, first, true);
+    if (drive) state.unlock = () => first({ type: "game" });
   }
   start();
 })();

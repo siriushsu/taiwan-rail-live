@@ -101,7 +101,7 @@ function core(g, c, low, pts) {
     const [y, x] = pts[j - 1], [u, b] = pts[j], r = hypot(u - y, b - x);
     const col = c.lid && y > H - (c.lidAt || 0.5) ? c.lid : c.power && !c.forest ? c.id === "e1000" ? steel : c.band : c.skin;
     const inox = c.local || c.diesel || c.subway || ["airport", "express", "krtc", "tmrt"].includes(c.id);
-    g.face([s * x, y, A], [s * x, y, B], [s * b, u, B], [s * b, u, A], col, inox ? 9 : 10, null, [s * (u - y) / r, (x - b) / r, 0]);
+    g.face([s * x, y, A], [s * x, y, B], [s * b, u, B], [s * b, u, A], col, inox ? 9 : c.coat || 10, null, [s * (u - y) / r, (x - b) / r, 0]);
   }
   const w = pts[0][1];
   g.face([-w, F, A], [-w, F, B], [w, F, B], [w, F, A], dark, 0, null, [0, -1, 0]);
@@ -137,7 +137,7 @@ function core(g, c, low, pts) {
       g.box(0, h - 0.055, s * (L - 0.02 - tuck), 0.31, 0.145, 0.344, dark);
       g.box(0, h - 0.027, s * (L + 0.143 - tuck), 0.41, 0.19, 0.1, iron);
       if (outside) {
-        g.box(0, F - 0.2, s * (L - 0.28 - tuck), tuck ? 1.1 : min(1.86, c.width * 0.8), 0.14, 0.3, iron, 1);
+        g.box(0, F - 0.2, s * (L - 0.28 - tuck), tuck ? 1.108 : min(1.86, c.width * 0.8), 0.14, 0.3, iron, 1);
         for (const u of sides) g.box(u * 0.446, h - 0.104, s * (L - 0.151 - tuck), 0.21, 0.14, 0.14, black);
       }
     }
@@ -147,8 +147,8 @@ function side(g, c, fine, low, pts) {
   const { glass, doors, dw, r, tall = [] } = openings(c), L = c.bodyLengthM / 2;
   const { roof: H, base: Y, paneY: cy, windowH: ch, style: f, band: B, accent: A, floor: F } = c;
   for (const s of sides) {
-    let band = function(y, h, col) {
-      patch(mid, y, span, h, col, 10, null, 3e-3);
+    let band = function(y, h, col, inc = 3e-3) {
+      patch(mid, y, span, h, col, c.coat || 10, null, inc);
     };
     const patch = (z, y, w, h, col, mode = 0, map = null, inc = 6e-3) => {
       const U = min(H - 0.03, y + h / 2), D = max(F + 8e-3, y - h / 2);
@@ -169,7 +169,7 @@ function side(g, c, fine, low, pts) {
         band(1.423, 0.054, A);
       } else if (c.tram) {
         band(cy, ch + 0.265, black);
-        band(0.65, 0.26, B);
+        band(0.648, 0.256, B);
         band(H - 0.264, 0.28, B);
         if (f === "wave") band(0.453, 0.086, A);
         if (f === "citadis") band(0.455, 0.129, A);
@@ -253,7 +253,7 @@ function side(g, c, fine, low, pts) {
         band(sill - 0.018, 0.057, A);
         band(H - 0.364, 0.112, B);
       }
-      band(F + 0.071, 0.115, c.tram ? iron : "#667078");
+      band(F + 0.071, 0.115, c.tram ? iron : "#667078", 5e-3); // 壓在色帶外面，不能跟它同一平面
       for (const o of glass) patch(o.z, cy, o.w, ch, white, 4, "window", 9e-3);
       for (const o of tall) patch(o.z, o.y, o.w, o.h, white, 4, "crew", 9e-3); // 接近落地的高窗
       for (const z of doors) patch(z, Y + 0.929, dw, 1.886, white, 4, "door", 0.013);
@@ -295,19 +295,19 @@ function side(g, c, fine, low, pts) {
       }
       for (let j = 1; j < Math.floor(span / 1.75); j++) {
         const z = -L + j * 1.75;
-        patch(z, F + 0.261, 7e-3, 0.237, iron, 0, null, 5e-3);
+        patch(z, F + 0.261, 7e-3, 0.237, iron, 0, null, 6.5e-3);
       }
       patch(mid, H - 0.439, span, 0.019, iron, 0, null, 9e-3);
     }
     if (c.power && !low) {
       for (const z of [-L + 2.322, r - 2.322]) {
         patch(z, 1.834, 0.042, 1.434, steel, 1, null, 0.018);
-        patch(z, 1.842, 0.026, 1.337, dark, 0, null, 0.019);
+        patch(z, 1.842, 0.026, 1.337, dark, 0, null, 0.0205);
       }
     }
     for (const z of doors) {
       for (const b of sides) patch(z + b * (dw / 2 + 0.021), Y + 0.926, 0.018, 1.835, steel, 1, null, 0.017);
-      patch(z, Y + 6e-3, dw + 0.096, 0.054, iron, 1, null, 0.018);
+      patch(z, Y + 6e-3, dw + 0.096, 0.054, iron, 1, null, 0.0195);
       patch(z, Y + 1.908, dw + 0.111, 0.031, steel, 1, null, 0.015);
       if (!low) {
         patch(z, Y - 0.033, dw + 0.056, 0.013, white, 1, null, 0.019);
@@ -425,11 +425,9 @@ function mountain(g, c, fine, low) {
   }
   if (!fine) {
     g.box(0, 0.751, 0, 2.03, 0.234, 2 * L, black);
-    g.box(0, 0.886, 0, 2.026, 0.097, 2 * L, red);
+    g.box(0, 0.886, 0, 2.026, 0.097, 2 * L - 0.012, red);
     g.box(0, 0.52, 0, 1.01, 0.51, 3.01, dark);
-    // 本車的駕駛室看得進去，牆上照窗戶的位置留洞
-    if (c.bare) walls(g, { z: 2.2, w: 1.948, d: 2.26, lo: 0.908, hi: 2.944, side: [2.23, 1.736, 2.378, 0.803], ends: [[-0.481, 0.832], [0.481, 0.832]], y: 2.3915, h: 0.797 }, red);
-    else g.box(0, 1.926, 2.2, 1.948, 2.036, 2.26, red, 10);
+    g.box(0, 1.926, 2.2, 1.948, 2.036, 2.26, red, 10);
     g.box(0, 2.96, 2.2, 2.058, 0.117, 2.469, iron);
     g.box(0, 3.04, 2.2, 1.69, 0.094, 2.417, iron);
     g.box(0, 1.438, 3.96, 1.232, 1.064, 1.266, red, 10);

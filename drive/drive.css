@@ -1,0 +1,44 @@
+/* 頁面外殼。色票與主站相同。 */
+:root {
+  --paper:#FFFDF6; --bg-page:#EFE6D2; --bg-stage:#F7F0DD; --line:#C9B98F; --line-faint:#ECE2C8;
+  --ink:#3A3226; --muted:#6B5F4A; --ink-strong:#1E2C40; --navy:#2A4A73; --on-navy:#FFFDF6;
+  --plate-ink:#26497E; --plate-g1:#FFFFFF; --plate-g2:#F7F5EE; --plate-g3:#EDEBE0; --plate-frame:#767061;
+  --red:#D23C2A; --red-deep:#A92C1D; --gold:#D2A12A; --ok:#1B8F4D; --warn-ink:#A3641A;
+  --shadow-1:0 2px 0 var(--line); --shadow-red:0 2px 0 var(--red-deep);
+  --r-s:4px; --r-m:8px; --r-l:12px; --r-pill:999px;
+  --font:-apple-system,"PingFang TC","Noto Sans TC",sans-serif;
+  --sa-t:env(safe-area-inset-top,0px); --sa-r:env(safe-area-inset-right,0px);
+  --sa-b:env(safe-area-inset-bottom,0px); --sa-l:env(safe-area-inset-left,0px);
+  --ui:1;
+  --edge:16px; --lw:168px; --lh:min(330px, 42dvh); --col:clamp(168px, calc(20vw - 28px), 280px);
+  --full:calc(100vw - 2 * (max(var(--edge), calc(max(var(--sa-l), var(--sa-r)) + 8px)) + var(--col) + 8px)); --mid:var(--full);
+  color-scheme:light;
+}
+/* 上面最後兩行是操縱台的尺寸：離邊多遠、把手的寬與高、儀表欄寬；--full 是左右兩欄中間剩多寬；--mid 平常跟它一樣，後照鏡開著時再讓出一塊（mirror.css），上緣中間的東西都不超過它、都對齊 --cx */
+@media (orientation:portrait) and (max-width:599px) { :root { --edge:10px; --lw:min(31vw, 140px); --lh:clamp(200px, 30.4dvh, 300px); } }
+@media (orientation:landscape) and (max-height:540px) { :root { --edge:12px; --lw:clamp(118px, calc(20vw - max(12px, var(--sa-l) + 8px)), 160px); --lh:min(250px, calc(100dvh - max(8px, var(--sa-b)) - 128px)); --col:max(var(--lw), clamp(136px, calc(6vw + 96px), 146px)); } }
+/* 最矮的：左右兩欄留寬一點，緊急站得進車速卡旁邊 */
+@media (orientation:landscape) and (max-height:300px) { :root { --col:max(var(--lw), 146px); } }
+/* 最小的手機開踏板的車：緊急站在車速卡左邊，中間那欄再讓一點 */
+@media (orientation:landscape) and (max-height:300px) and (max-width:700px) { :root:has(.dc-root[data-pedals]) { --full:calc(100vw - 2 * (max(var(--edge), calc(max(var(--sa-l), var(--sa-r)) + 8px)) + var(--col) + 15px)); } }
+html[data-fs=large] { --ui:1.18; }
+html[data-fs=xlarge] { --ui:1.34; }
+html[data-theme=dark] {
+  --paper:#141D31; --bg-page:#0A0F1C; --bg-stage:#0E1526; --line:#2A3B5C; --line-faint:#22304C;
+  --ink:#ECF0F8; --muted:#93A3C0; --ink-strong:#ECF0F8; --navy:#7FA6E0; --on-navy:#0A0F1C;
+  --plate-ink:#CFE0F8; --plate-g1:#1B2740; --plate-g2:#141D31; --plate-g3:#10182A; --plate-frame:#3A4E76;
+  --red:#F0564A; --red-deep:#B23227; --gold:#E8B84B; --ok:#3DBF77; --warn-ink:#E8B183;
+  --shadow-1:0 2px 0 rgba(0,0,0,.5); --shadow-red:0 2px 0 rgba(0,0,0,.5);
+  color-scheme:dark;
+}
+* { box-sizing:border-box; }
+/* 手指按久一點或連點，手機不要跳出「拷貝」那排選項；要打字的欄位照舊 */
+html { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+input, textarea { -webkit-user-select:text; user-select:text; }
+[hidden] { display:none !important; }
+html, body { margin:0; background:var(--bg-page); color:var(--ink); font-family:var(--font); -webkit-text-size-adjust:100%; }
+body:not(.menu-open) { overflow:hidden; overscroll-behavior:none; }
+#en1Ride { position:fixed; inset:0; background:#0d1b28; }
+#en1Ride:not(.show) { display:none; }
+#en1Ride iframe { width:100%; height:100%; border:0; display:block; }
+body.menu-open > :is(#en1Ride, #hud, #controls) { visibility:hidden; }

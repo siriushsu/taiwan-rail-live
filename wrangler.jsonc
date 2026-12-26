@@ -27,9 +27,12 @@
   "placement": { "mode": "smart" },
   // Plus 資格文件的 Firestore REST 寫入身分。project/email 都是公開識別值；
   // 對應的 FIRESTORE_SERVICE_ACCOUNT_PRIVATE_KEY 仍只放 Cloudflare secret，絕不進版控。
+  // DRIVE_RANK：開列車今日任務排名的總開關（scripts/drive_rank.mjs）。on 開放；preview 只有帶過 /drive/?rank=preview 的瀏覽器看得到；
+  // 其他都是關，API 不碰資料庫。要開之前先把 schema/0037 套到正式庫。在 dashboard 改的值，下次出貨會被這裡蓋掉。
   "vars": {
     "FIRESTORE_PROJECT_ID": "railisland",
-    "FIRESTORE_SERVICE_ACCOUNT_EMAIL": "firebase-adminsdk-fbsvc@railisland.iam.gserviceaccount.com"
+    "FIRESTORE_SERVICE_ACCOUNT_EMAIL": "firebase-adminsdk-fbsvc@railisland.iam.gserviceaccount.com",
+    "DRIVE_RANK": "off"
   },
   // D1 綁定:預先算好的統計 blob(如台鐵準點率)存放處,/api/delay-stats 唯讀單列查詢用
   "d1_databases": [
@@ -152,7 +155,10 @@
       // CROWD_LIMITER：/api/crowd-event（乘客回報的提醒計數，2026-12-10）。一則提醒跳出、按下各送一次，真人一分鐘到不了 20 次。
       { "name": "CROWD_LIMITER", "type": "ratelimit", "namespace_id": "1012", "simple": { "limit": 20, "period": 60 } },
       // INCIDENT_LIMITER：/api/incident（旅客事故回報與現場回覆）。真人一分鐘到不了 10 次；GET 不算。
-      { "name": "INCIDENT_LIMITER", "type": "ratelimit", "namespace_id": "1013", "simple": { "limit": 10, "period": 60 } }
+      { "name": "INCIDENT_LIMITER", "type": "ratelimit", "namespace_id": "1013", "simple": { "limit": 10, "period": 60 } },
+      // DRIVE_LIMITER：/api/drive-rank（開列車排名，查詢、出發、送成績都算）。一整班同學共用一個網路，每人一分鐘兩三發，
+      // 所以開到 120。灌票靠每個網路一天幾個代號擋（scripts/drive_rank.mjs），不靠這一格。
+      { "name": "DRIVE_LIMITER", "type": "ratelimit", "namespace_id": "1014", "simple": { "limit": 120, "period": 60 } }
     ]
   },
   "assets": {

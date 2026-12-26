@@ -39,9 +39,201 @@
       copies.set(t, t);
       return t;
     }
-    const o = { ...t, parallel: d.parallel };
+    const own = d.c || d.p, o = { ...t, parallel: even(level(stitch(d.parallel, t, own), t, own), t, own) };
     copies.set(t, o);
     return o;
+  }
+  const runAt = (t, s) => t.types[(t.runs.findLast((r) => r[0] <= s) || t.runs[0])[2]];
+  const along = (p, s) => {
+    let a = 0, b = p.length - 1;
+    while (a + 1 < b) {
+      const m = a + b >> 1;
+      if (p[m][3] <= s) a = m;
+      else b = m;
+    }
+    const u = p[a], v = p[a + 1], k = (s - u[3]) / (v[3] - u[3] || 1);
+    return [u[0] + (v[0] - u[0]) * k, u[1] + (v[1] - u[1]) * k, u[2] + (v[2] - u[2]) * k, s, u[4]];
+  };
+  const typed = (v, ty) => [v[0], v[1], v[2], v[3], ty];
+  // 型別 x → y 的交界（原本在 s）該放哪裡。本線在 4 m 內有同樣的交界就對齊本線：主程式一格畫不畫看本線這一格的中點、
+  // 鄰軌這一格的起點，所以洞口要早 1 m；其他交界看斷面本身，放在同一個里程。
+  // 換條時前後兩段中間空著的，本線的洞口落在空著的那一段（from 起算）也對齊，不然洞裡會先走一段露天的高度。
+  const edge = (t, s, x, y, from = s) => {
+    const X = t.types[x], Y = t.types[y], hole = (X.kind === 2) !== (Y.kind === 2);
+    const same = (u, v) => hole ? (u.kind === 2) === (v.kind === 2) : u.kind === v.kind && u.layer === v.layer;
+    if (!hole && same(X, Y)) return null;
+    const r = t.runs.find((r, i) => i && r[0] > (hole ? Math.min(from, s) : s) - 4 && r[0] < s + 4 && same(t.types[t.runs[i - 1][2]], X) && same(t.types[r[2]], Y));
+    return r ? hole ? r[0] - 1 : r[0] : null;
+  };
+  // 折線 p 在 s 的型別交界 x → y 搬到 to
+  const move = (p, s, to, x, y) => to > p[0][3] && to < p.at(-1)[3] ? [...p.filter((v) => v[3] < to).map((v) => v[3] >= s ? typed(v, x) : v), typed(along(p, to), y), ...p.filter((v) => v[3] > to).map((v) => v[3] < s ? typed(v, y) : v)] : p;
+  // 這幾個接點車包自己會接（引道 rampBind29），兩端的點要保持原樣
+  const tied = { "mrt-Y-b": [14085], "tymc-A-a": [2214, 50431.4] };
+  // 鄰軌在橋頭、隧道口換一條 way 就另起一條折線。主程式每 2 m 畫一格，前後兩個斷面要是同一條才畫，
+  // 換條的那一格就整格空著（鋼軌、道床、橋面、路堤都沒有）。每一條都往回多走兩格，貼著前一條的尾巴；條數和序號不變。
+  // 兩格是因為洞口前後車包只認離本線最近的一股，認到哪一條都要在前後那一格找得到同一條；往本線靠 2 mm，讓它固定認後面這一條。
+  const CELL = 2.001;
+  function stitch(paths, t, own) {
+    const hole = (k) => t.types[k].kind === 2, main = (k) => !t.types[k].service;
+    // 離本線的橫距（往左為正）
+    const off = (v) => {
+      const c = along(own, v[3]), a = along(own, v[3] - 2), b = along(own, v[3] + 2), x = b[0] - a[0], y = b[1] - a[1];
+      return ((v[1] - c[1]) * x - (v[0] - c[0]) * y) / (Math.hypot(x, y) || 1);
+    };
+    const out = paths.map((p) => {
+      let o = p;
+      for (let i = 1; i < p.length; i++) if (p[i][4] !== p[i - 1][4]) {
+        const to = edge(t, p[i][3], p[i - 1][4], p[i][4]);
+        if (to !== null && Math.abs(to - p[i][3]) > 5e-3) o = move(o, p[i][3], to, p[i - 1][4], p[i][4]);
+      }
+      // 線路端點差不到一格的補到端點，起訖站的第一格才不會空著
+      const z = own.at(-1)[3];
+      if (o.length > 1 && o[0][3] > 5e-3 && o[0][3] < CELL) o = [along(o, 0), ...o];
+      if (o.length > 1 && z - o.at(-1)[3] > 5e-3 && z - o.at(-1)[3] < CELL) o = [...o, typed(along(o, z), o.at(-2)[4])];
+      return o;
+    });
+    for (const j of paths.map((p, j) => j).filter((j) => paths[j].length > 1).sort((a, b) => paths[a][0][3] - paths[b][0][3])) {
+      const f = out[j][0];
+      let from = null, best = Infinity;
+      for (const p of out) {
+        if (p === out[j] || p.length < 2) continue;
+        const e = p.at(-1), u = p.at(-2), r = Math.hypot(e[0] - u[0], e[1] - u[1]) || 1, x = (e[0] - u[0]) / r, y = (e[1] - u[1]) / r;
+        const ds = f[3] - e[3], dx = f[0] - e[0], dy = f[1] - e[1], side = Math.abs(dx * y - dy * x), room = 0.6 + Math.abs(ds) * 0.05;
+        // 前後相距 12 m 內（兩邊都是正線放寬到 25 m）、高度差不多，而且在同一直線上或離本線一樣遠（急彎），才是同一股
+        if (ds <= -CELL || ds > (main(p.at(-2)[4]) && main(f[4]) ? 25.1 : 12) || Math.abs(f[2] - e[2]) > room) continue;
+        const bend = Math.abs(dx * x + dy * y - ds) > room || side > room ? Math.abs(off(f) - off(e)) : 0;
+        if (bend > room || bend && dx * x + dy * y < 0) continue;
+        const near = (bend || side) + Math.abs(ds) * 0.1;
+        if (near < best) best = near, from = p;
+      }
+      if (!from) continue;
+      const e = from.at(-1), x = from.at(-2)[4], y = f[4], end = Math.min(e[3], f[3]);
+      if (tied[t.id]?.some((s) => e[3] < s && s < f[3])) continue;
+      const cut = edge(t, f[3], x, y, e[3]) ?? (hole(x) && !hole(y) ? -Infinity : f[3]);
+      const a = Math.max(from[0][3], Math.min(e[3] - 2 * CELL, cut === -Infinity ? Infinity : cut));
+      if (end - a < 0.01) continue;
+      const at = [a, ...from.map((v) => v[3]).filter((s) => s > a + 5e-3 && s < end - 5e-3), ...f[3] - end < 5e-3 ? [] : [end]];
+      if (cut > a + 5e-3 && cut < end - 5e-3) at.push(cut);
+      const add = at.sort((p, q) => p - q).map((s) => typed(along(from, s), s < cut && !(hole(x) && hole(y)) ? x : y));
+      for (const v of add) {
+        const [E, N] = along(own, v[3]), r = Math.hypot(E - v[0], N - v[1]) || 1;
+        v[0] += (E - v[0]) / r * 2e-3;
+        v[1] += (N - v[1]) / r * 2e-3;
+      }
+      out[j] = [...add, ...cut > f[3] ? move(out[j], f[3], cut, x, y).map((v) => v[3] === f[3] ? typed(v, x) : v) : out[j]];
+    }
+    return out;
+  }
+  // 本線跟旁邊那股標示不同（一邊橋一邊平地，或層數不同）的一段，主程式不會把它拉到跟本線同高，畫出來忽高忽低，
+  // 層數不同又差超過 1.35 m 的還會整段不畫。這種段落照主程式對同種結構的規則先拉好：7.2 m 內同高，到 12.2 m 回到自己的高度。
+  function level(paths, t, own) {
+    const cuts = t.runs.map((r) => r[0]), all = [];
+    const diff = (v) => {
+      const [x, y, h] = along(own, v[3]), u = Math.hypot(v[0] - x, v[1] - y), r = Math.max(0, Math.min(1, (12.2 - u) / 5));
+      return { u, d: h - v[2], k: r * r * (3 - 2 * r) };
+    };
+    paths.forEach((p, j) => {
+      const spans = [];
+      for (let i = 1; i < p.length; i++) {
+        const u = p[i - 1], v = p[i], T = t.types[u[4]], at = [u[3], ...cuts.filter((s) => s > u[3] && s < v[3]), v[3]];
+        for (let i = 1; i < at.length; i++) {
+          const o = runAt(t, (at[i - 1] + at[i]) / 2), apart = T.layer != null && o.layer != null && T.layer !== o.layer;
+          if (!apart && o.kind === T.kind || T.fly) continue;
+          // 一邊在洞裡、一邊在洞外
+          const mouth = (o.kind === 2) !== (T.kind === 2), l = spans.at(-1), to = at[i];
+          if (l && l.stack === (apart && !mouth) && l.mouth === mouth && at[i - 1] - l.b < 1e-6) l.b = to;
+          else spans.push({ j, a: at[i - 1], b: to, stack: apart && !mouth, mouth });
+        }
+      }
+      for (const e of spans) {
+        // 洞口前後只有一格會畫到
+        if (e.mouth && e.b - e.a > 5) continue;
+        const at = [e.a, ...p.map((v) => v[3]).filter((s) => s > e.a + 1e-3 && s < e.b - 1e-3), e.b - 1e-6];
+        for (let s = e.a + 4; s < e.b - 1; s += 4) at.push(s);
+        e.list = at.sort((x, y) => x - y).map((s) => along(p, s));
+        e.ds = e.list.map(diff);
+        e.lost = e.ds.map((v) => v.u > 1.45 && v.u < 8 && Math.abs(v.d) > 1.35);
+        all.push(e);
+      }
+    });
+    // 層數不同的段落接成一串一起看：整串差距都在 2.5 m 內的不可能是上下兩層，只是標示不同，差到 0.7 m 以上看得出來的整串拉平
+    const stack = all.filter((e) => e.stack), chain = new Map();
+    for (const e of stack) if (!chain.has(e)) {
+      const list = [e];
+      chain.set(e, list);
+      for (const m of list) for (const n of stack) if (!chain.has(n)) {
+        const [x, y] = m.a < n.a ? [m, n] : [n, m], u = x.list.at(-1), v = along(paths[y.j], Math.min(Math.max(u[3], y.a), y.b));
+        if (Math.abs(y.a - x.b) < 5 && Math.hypot(u[0] - v[0], u[1] - v[1]) < Math.abs(y.a - x.b) + 1) list.push(n), chain.set(n, list);
+      }
+    }
+    const lift = (e) => {
+      const { stack, list, ds, lost } = e;
+      const flat = () => list.map((v, i) => [v[0], v[1], v[2] + ds[i].d * ds[i].k, v[3], v[4]]);
+      // 洞口那一格前後都已經拉平，差幾公分就看得出一個小折角，門檻比橋頭低
+      if (!stack) return ds.some((v) => v.k && Math.abs(v.d) > (e.mouth ? 0.03 : 0.3) && Math.abs(v.d) <= 4.5) ? flat() : null;
+      const group = chain.get(e);
+      if (!group.some((m) => m.ds.some((v) => v.u > 1.45 && v.u < 8 && Math.abs(v.d) > 0.7))) return null;
+      if (!group.some((m) => m.ds.some((v) => v.k && Math.abs(v.d) > 2.5))) return flat();
+      // 還在爬升的那一段：只把差距收到畫得出來的範圍，離開之後每公尺放寬 3 公分
+      const hold = [];
+      for (let i = 0; i < lost.length; i++) if (lost[i]) {
+        let k = i;
+        while (lost[k + 1]) k++;
+        if (i && k < lost.length - 1 && ds.slice(i, k + 1).every((v) => Math.abs(v.d) <= 2.5)) hold.push([list[i][3] - 8, list[k][3] + 8]);
+        i = k;
+      }
+      return hold.length ? list.map((v, i) => {
+        const room = Math.min(...hold.map(([p, q]) => 1.3 + 0.03 * Math.max(0, p - v[3], v[3] - q))), d = ds[i].d;
+        return [v[0], v[1], v[2] + Math.sign(d) * Math.max(0, Math.abs(d) - room), v[3], v[4]];
+      }) : null;
+    };
+    const out = paths.slice();
+    for (const e of all) {
+      const p = paths[e.j], o = out[e.j], flat = lift(e);
+      if (flat) out[e.j] = [...o.filter((v) => v[3] < e.a), ...e.a > p[0][3] ? [along(p, e.a - 1e-6)] : [], ...flat, ...e.b < p.at(-1)[3] ? [along(p, e.b)] : [], ...o.filter((v) => v[3] > e.b)];
+    }
+    return out;
+  }
+  // 主程式把 7.2 m 內的鄰股拉到跟本線同高，到 12.2 m 回到自己的高度。鄰股只是往外靠一下（沒有超過 12.2 m）又回來、
+  // 或就在這個範圍裡結束的，自己的高度跟本線差多少就會凹下去或拱起來多少：看得出來的整段跟本線同高。差超過 4.5 m 的是真的分開，上下交叉的（fly）也是，都不動。
+  function even(paths, t, own) {
+    const all = [];
+    paths.forEach((p, j) => {
+      let e = null, last = -Infinity;
+      if (p.length > 1) p.forEach((v, i) => {
+        const [x, y, h] = along(own, v[3]), u = Math.hypot(v[0] - x, v[1] - y), r = Math.max(0, Math.min(1, (12.2 - u) / 5)), d = t.types[v[4]].fly ? Infinity : h - v[2];
+        if (u > 7.2 && u < 12.2) {
+          if (!e) all.push(e = { j, a: i, from: i ? last : null, d: 0, y: 0 });
+          e.b = i;
+          e.d = Math.max(e.d, Math.abs(d));
+          e.y = Math.max(e.y, Math.abs(d) * (1 - r * r * (3 - 2 * r)));
+          if (i === p.length - 1) e.to = null;
+        } else if (e) e.to = u, e = null;
+        last = u;
+      });
+    });
+    // 換一條接著畫的，前後兩段一起看
+    const tip = (e, side) => paths[e.j][side ? e.b : e.a], group = new Map();
+    for (const e of all) if (!group.has(e)) {
+      const list = [e];
+      group.set(e, list);
+      for (const m of list) for (const [side, open] of [[0, m.from], [1, m.to]]) if (open === null) for (const n of all) {
+        if (group.has(n) || (side ? n.from : n.to) !== null) continue;
+        const u = tip(m, side), v = tip(n, 1 - side);
+        if (Math.abs(u[3] - v[3]) < 5 && Math.hypot(u[0] - v[0], u[1] - v[1]) < Math.abs(u[3] - v[3]) + 1) list.push(n), group.set(n, list);
+      }
+    }
+    const out = paths.slice(), copied = new Set();
+    for (const e of all) {
+      const list = group.get(e);
+      if (list.some((m) => m.from > 12 || m.to > 12 || m.d > 4.5) || !list.some((m) => m.y > 0.3)) continue;
+      if (!copied.has(e.j)) copied.add(e.j), out[e.j] = paths[e.j].slice();
+      for (let i = e.a; i <= e.b; i++) {
+        const v = paths[e.j][i];
+        out[e.j][i] = [v[0], v[1], along(own, v[3])[2], v[3], v[4]];
+      }
+    }
+    return out;
   }
   function second(S, V, d0, d1) {
     const n = S.length, cp = new Float64Array(n), dp = new Float64Array(n), M = new Float64Array(n);
