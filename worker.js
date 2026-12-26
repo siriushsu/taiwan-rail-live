@@ -13647,12 +13647,20 @@ function traParseOdsList(html) {
 // 從名冊拿掉 ⇒ 前端走停駛那條路(不畫車、看板標「停駛」)。只認指定營運日,隔天自動失效。
 const TRA_TERMINATED = [
   { date: '2026-12-26', no: '132' },   // 15:08 柳營站出軌,旅客改乘他車
+  // 配合柳營站搶修,台鐵 12/26 22:50 公告隔天清晨停駛;同一則的 3118 只停前半段,在下面那份
+  { date: '2026-12-27', no: '3117' },
+  { date: '2026-12-27', no: '3122' },
+];
+// 前半段停駛、從 from 站起照常開的車。車次留在名冊,前端把 from 以前截掉(看板標「停駛」)。
+const TRA_LATE_START = [
+  { date: '2026-12-27', no: '3118', from: '嘉義' },
 ];
 
 async function traDailyTrains(request, env) {
   const off = new Set(TRA_TERMINATED.filter(t => t.date === twToday()).map(t => t.no));
+  const late = TRA_LATE_START.filter(t => t.date === twToday()).map(({ no, from }) => ({ no, from }));
   // 名單進快取鍵:改名單重新部署後立刻生效,不用等 30 分鐘的邊緣快取過期
-  const cacheKey = new Request(new URL('/api/tra-daily-trains' + (off.size ? '?off=' + [...off].join(',') : ''), request.url), { method: 'GET' });
+  const cacheKey = new Request(new URL('/api/tra-daily-trains' + (off.size || late.length ? '?off=' + [...off, ...late.map(t => t.no + '-' + encodeURIComponent(t.from))].join(',') : ''), request.url), { method: 'GET' });
   const edge = caches.default;
   const hit = await edge.match(cacheKey);
   if (hit) return hit;
@@ -13689,7 +13697,7 @@ async function traDailyTrains(request, env) {
         if (e.date !== today || known.has(no)) continue;
         trains.push(no); known.add(no); supplements.push(no);
       }
-      traDailyMem = { date: today, updateTime: String((raw && raw.UpdateTime) || ''), count: trains.length, trains, supplements };
+      traDailyMem = { date: today, updateTime: String((raw && raw.UpdateTime) || ''), count: trains.length, trains, supplements, ...(late.length && { lateStart: late }) };
       traDailyMemAt = Date.now();
     }
     // 🔴 不可以用 `edge.put(cacheKey, res.clone())` 再 `return res`:clone 是把同一條 body

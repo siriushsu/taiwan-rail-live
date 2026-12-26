@@ -6374,7 +6374,7 @@ const takeEarlyMore = (() => {
 
   <footer class="site-foot">
     <details class="foot-box">
-      <summary><span>更新紀錄</span><span class="foot-sub">最後更新：2026/12/26</span></summary>
+      <summary><span>更新紀錄</span><span class="foot-sub">最後更新：2026/12/27</span></summary>
       <!-- 第一層是「最近更新」的檢視,不是正本:每一條都用 data-cl-of 指向第二層某條的 data-cl。
            要把一條擠出第一層之前,它的正本必須已經在第二層存在——2026-08-03 就踩過一次:8/1 的
            衛星計費那條只活在第一層(第二層只有一句夾在 7/25 條目裡、日期對不上的附帶說明),
@@ -6396,6 +6396,7 @@ const takeEarlyMore = (() => {
       <details class="foot-more">
         <summary>完整更新歷史（依主題分類）</summary>
         <ul class="foot-list">
+        <li data-cl="trastop1227"><span class="d">12/27</span><span>台鐵配合柳營站搶修，12/27 清晨 3117、3122 次停駛，3118 次改從嘉義開車；地圖照這樣畫，停駛的車站在看板上會標示停駛。</span></li>
         <li data-cl="crowdgone1226"><span class="d">12/26</span><span>誤點車不會再卡在原地：幫忙定位的人下車後忘了停止錄製時，地圖會改用官方誤點和時間推算，讓車繼續往前走。</span></li>
         <li data-cl="crowdpage1226"><span class="d">12/26</span><span>新增「幫忙定位的車」頁面：即時列出哪幾班台鐵有島民在車上回報位置，也列出誤點、還沒有人回報的車，點一班就到地圖上看。</span></li>
         <li data-cl="drive1224"><span class="d">12/26</span><span>新增「開列車」：在列車視角按「自己開」，就換你開那班車，照指示按三顆鈕。也能從「更多」挑路線和車款：一開始有 15 款車，每條路線都有車開，另外 59 款開著開著就會拿到。</span></li>
@@ -8388,7 +8389,7 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1224g：列車視角的車外視角擴到全部有車內的車款（台鐵、高鐵、捷運、輕軌、林鐵），塗裝、座椅、乘客、車燈與窗光跟車內一致。
 // v1224h：列車視角沿線的汽機車、道路與夜間街景、橋端接好、環島車進出臺北；車站標記整理；捷運停車點對到月台；高鐵當天加開班次依官網公告自動補班；軌道淡化也畫轉乘環。
 // v1225a：護照的巡軌島民稱號、路線完乘寫出還差哪一段；海風號改認冬季車次；列車視角車外視角補三款、林鐵與雪橇進場先對時；手機記憶體不夠時列車視角改用只載一個系統的頁面；列車視角的海風號與山嵐號、捷運與輕軌停車點；地景地圖臺中重蓋；列車視角沿線街景第四輪。
-const BUILD = 'v1226g';
+const BUILD = 'v1226i';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -42002,6 +42003,7 @@ function schedBoardRows(st) {
       if (s.name !== st.name || s.stop === false || tr.sys !== st.sys) continue; // 同框:只列該站所屬系統的班次
       const isLast = i === stops.length - 1;
       if (tr.loop && isLast) continue; // 環島車的末站=起點,同站已有發車列,不重複列「終點到達」
+      if (i >= tr._cutAt) break;   // 只停駛前半段的車(applyTraDailyDelta),這站起由照常開的那一段列
       const off = tr._cancelled === true;
       const dl = off ? 0 : Math.round((tr.loop ? traFollowSec(tr) : liveDelaySec(tr)) / 60);   // 停駛車不談誤點；山海號、平原號沒有官方誤點，看它自己讓車慢了多久
       // 山海/平原號一輪來回 12 小時=同站每日多個時刻(去程/回程×兩輪),每個都要上看板
@@ -44364,6 +44366,15 @@ function applyTraDailyDelta(sys, daily) {
     // applySchedSystems 只對留在名冊裡的車補 tr.sys,這批已經被移出去了,自己補(看板要用它分系統)
     for (const t of r.cancelled) { t.sys = sys.id; t._cancelled = true; }
     state.traCancelled = r.cancelled;
+  }
+  // 只停駛前半段的車:名冊裡換成從 from 站開的那一段;原班留給看板,from 以前的站標「停駛」
+  for (const { no, from } of daily.lateStart || []) {
+    const k = sys.data.trains.findIndex(t => String(t.train) === no && !t.stops._prevNight);
+    const full = sys.data.trains[k], cut = full ? full.stops.findIndex(s => s.name === from) : -1;
+    if (cut < 1 || cut > full.stops.length - 2) continue;
+    const stops = Object.assign(full.stops.slice(cut), { _noPrevWrap: full.stops._noPrevWrap, _rosterDay: full.stops._rosterDay });
+    sys.data.trains[k] = { ...full, stops };
+    state.traCancelled = [...state.traCancelled, { ...full, sys: sys.id, _cancelled: true, _cutAt: cut }];
   }
   console.info('[台鐵今日名冊] ' + daily.date + '(官方更新 ' + (daily.updateTime || '?') + '):'
     + '名冊 ' + r.stats.roster + '、官方 ' + r.stats.official

@@ -330,7 +330,8 @@ const widths = [360, 375, 414, 768];
 // 12/26：132 次出軌後不再畫成照常行駛 tra132stop1226。
 // 12/26：列車視角月台旅客不再浮空 ridefloat1226。
 // 12/26：幫忙定位的車頁面 crowdpage1226、下車忘了停錄不再卡住車 crowdgone1226。
-const expectedHistoryCount = 858;
+// 12/27：清晨 3117、3122 停駛，3118 改從嘉義開車 trastop1227。
+const expectedHistoryCount = 859;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

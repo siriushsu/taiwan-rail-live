@@ -80,7 +80,7 @@ for (const eng of (process.env.ENGINES || 'chromium,webkit').split(',')) {
   ck(base.n > 500, `${eng} 基準名冊 ${base.n} 班`);
   ck(base.daily && base.daily.ok === false && base.cancelledN === 0,
     `${eng} 端點 502 → 不套用、名冊不動(fail-open)`);
-  // 挑一班「此刻起三小時內在某站有停靠」的車當受測停駛對象,並記下該站
+  // 挑一班「此刻起三小時內在某站有停靠」的車當受測停駛對象,並記下該站與下一個停靠站
   const pick = await p0.evaluate(() => {
     const now = state.simSec;
     for (const tr of state.trains) {
@@ -89,7 +89,8 @@ for (const eng of (process.env.ENGINES || 'chromium,webkit').split(',')) {
         const s = tr.stops[i];
         if (s.stop === false) continue;
         const d = s.depSec - now;
-        if (d > 900 && d < 2 * 3600) return { train: String(tr.train), station: s.name, depSec: s.depSec };
+        const next = tr.stops.slice(i + 1, -1).find(x => x.stop !== false);
+        if (d > 900 && next && next.depSec - now < 3 * 3600 - 300) return { train: String(tr.train), station: s.name, depSec: s.depSec, next: next.name };
       }
     }
     return null;
@@ -199,6 +200,18 @@ for (const eng of (process.env.ENGINES || 'chromium,webkit').split(',')) {
   ck(!!row && row.no === null && row.title === null, `${eng} 停駛列沒有 data-no/title(點不動、不會去跟一台不存在的車)`);
   ck(b2.html.includes('今日官方停駛 3 班'), `${eng} 看板副標標出停駛班數`);
   await p2.close();
+
+  // ── 只停駛前半段:受測那班從下一個停靠站才開始,原本那站的看板標停駛,之後的站照常只列一次
+  const p4 = await open(br, { ...ALL, lateStart: [{ no: pick.train, from: pick.next }] });
+  const s4 = await p4.evaluate(SNAP);
+  const first = await p4.evaluate(no => state.trains.find(t => t.sys === 'tra_sched' && !t.stops._prevNight && String(t.train) === no)?.stops[0].name, pick.train);
+  ck(s4.n === base.n && s4.daily.cancelled === 0 && first === pick.next, `${eng} 前半段停駛 → 名冊數不變,${pick.train} 次從 ${first} 開始`);
+  const at4 = await p4.evaluate(() => Math.round(nowSecOfDay()) + 60);
+  const b4 = await boardOf(p4, pick.station, at4), n4 = await boardOf(p4, pick.next, at4);
+  ck(b4.off.length === 1 && b4.off[0].txt.includes(pick.train), `${eng} ${pick.station} 看板標停駛:「${b4.off.map(r => r.txt).join('|') || '無'}」`);
+  const kept = n4.html.split(`" data-no="${pick.train}" data-sys="tra_sched"`).length - 1;
+  ck(n4.off.length === 0 && kept === 1, `${eng} ${pick.next} 看板照常列一次(${kept})、沒有停駛列(${n4.off.length})`);
+  await p4.close();
 
   // ── 守門三則:都必須「不套用」,名冊與基準相同
   const guards = [

@@ -22,13 +22,11 @@ const worker = (await import(path.join(ROOT, 'worker.js'))).default;
 
 let fail = 0;
 const ck = (ok, m) => { console.log((ok ? '  ✓ ' : '  ✗ ') + m); if (!ok) fail++; };
-const twToday = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
-const TODAY = twToday(), YMD = TODAY.replace(/-/g, '');
 
 // ── SMOKE=1:不套任何 override,直接打真的臺鐵 ODS,證明「網址、解析、上游可達」在現實中成立。
 // fixture 驗的是壞掉時的行為,這一段驗的是好的時候真的通——兩邊都要,少一邊就是只驗了替身。
 if (process.env.SMOKE === '1') {
-  const t0 = Date.now();
+  const t0 = Date.now(), TODAY = new Date(t0 + 8 * 3600e3).toISOString().slice(0, 10);
   const r = await worker.fetch(new Request('https://localhost/api/tra-daily-trains'), {});
   const b = await r.json();
   ck(r.status === 200, `真 ODS → ${r.status}(${Date.now() - t0}ms)` + (r.status !== 200 ? ' ' + JSON.stringify(b).slice(0, 120) : ''));
@@ -45,7 +43,12 @@ if (process.env.SMOKE === '1') {
 }
 
 // ── fixture server:mode 由外部變數切換,一台 server 演完所有上游情境 ──
-let mode = 'ok', dayYmd = YMD;
+// 時鐘固定:名冊會隨日期變(補登的加開車、途中終止的車),用真實時間跑,換一天班數就對不上。
+// 選的這天兩份名單都沒有;台北 07:30 在 UTC 還是前一天,順便守住「今日」用的是台北日期。
+// 後面的情境只能把時鐘往後撥:往回撥會早於 worker 記憶體的抓取時間,它就不重抓。
+const TODAY = '2026-08-18';
+let mode = 'ok', clock = TODAY + 'T07:30:00+08:00';
+const RealDate = Date;
 const RID = 'deadbeef0123456789abcdef01234567';
 const mkDay = (n, upd) => JSON.stringify({
   UpdateTime: upd,
@@ -59,13 +62,13 @@ const srv = createServer((req, res) => {
       return res.end(`<a href="/x/exceptionDataResource/${RID}">20991231.json</a>`);
     }
     if (mode === 'list-500') { res.statusCode = 500; return res.end('boom'); }
-    return res.end(`<td><a href="/x/exceptionDataResource/${RID}">${dayYmd}.json</a></td>` +
+    return res.end(`<td><a href="/x/exceptionDataResource/${RID}">${clock.slice(0, 10).replace(/-/g, '')}.json</a></td>` +
       `<td><a href="/x/exceptionDataResource/aaaa1111bbbb2222cccc3333dddd4444">20991231.json</a></td>`);
   }
   if (u.pathname.startsWith('/day/')) {
     if (mode === 'day-500') { res.statusCode = 500; return res.end('boom'); }
     if (mode === 'day-empty') return res.end(JSON.stringify({ UpdateTime: 'x', TrainInfos: [] }));
-    if (mode === 'terminated') { const d = JSON.parse(mkDay(119, 'x')); d.TrainInfos.push({ Train: '132' }, { Train: '134' }); return res.end(JSON.stringify(d)); }
+    if (mode === 'terminated') { const d = JSON.parse(mkDay(119, 'x')); d.TrainInfos.push(...['132', '134', '3117', '3118', '3122'].map(Train => ({ Train }))); return res.end(JSON.stringify(d)); }
     return res.end(mkDay(120, '2026-08-18 14:38:08'));
   }
   res.statusCode = 404; res.end('nope');
@@ -78,11 +81,15 @@ const ENV = {
   TRA_DAILY_TTL_MS_OVERRIDE: '0',
 };
 const call = async () => {
-  const r = await worker.fetch(new Request('https://localhost/api/tra-daily-trains'), ENV);
-  return { status: r.status, cc: r.headers.get('cache-control'), body: await r.json() };
+  const ms = RealDate.parse(clock);
+  globalThis.Date = class extends RealDate { constructor(...a) { a.length ? super(...a) : super(ms); } static now() { return ms; } };
+  try {
+    const r = await worker.fetch(new Request('https://localhost/api/tra-daily-trains'), ENV);
+    return { status: r.status, cc: r.headers.get('cache-control'), body: await r.json() };
+  } finally { globalThis.Date = RealDate; }
 };
 
-console.log(`台北今日 ${TODAY}｜fixture ${base}`);
+console.log(`時鐘固定在 ${clock}｜fixture ${base}`);
 
 // W1 清單頁沒有今天 → 502(此時 mem 還是空的,沒有舊值可退)
 mode = 'list-no-today';
@@ -135,17 +142,20 @@ ck(r.status === 200 && r.body.count === 120, `空回應沒有污染 mem(仍是 1
 
 // W7 途中終止運轉的車(TRA_TERMINATED):只在指定營運日從名冊拿掉,而且換一把快取鍵
 {
-  const RealDate = Date, at = iso => { const ms = RealDate.parse(iso);
-    globalThis.Date = class extends RealDate { constructor(...a) { a.length ? super(...a) : super(ms); } static now() { return ms; } }; };
   const keys = [], put = caches.default.put;
   caches.default.put = async (k, res) => { keys.push(new URL(k.url).search); return put(k, res); };
-  const run = async (iso, ymd) => { at(iso); dayYmd = ymd; try { return await call(); } finally { globalThis.Date = RealDate; } };
   mode = 'terminated';
-  const on = await run('2026-12-26T16:40:00+08:00', '20261226'), next = await run('2026-12-27T08:00:00+08:00', '20261227');
-  ck(on.body.count === 120 && !on.body.trains.includes('132') && on.body.trains.includes('134'), `12/26 名冊沒有 132、其他車都在(${on.body.count} 班)`);
-  ck(next.body.trains.includes('132'), `12/27 的 132 照常在名冊上(${next.body.count} 班,含補登的加開 ${next.body.supplements.length} 班)`);
-  ck(keys[0] === '?off=132' && keys[1] === '', `快取鍵跟著名單變(${JSON.stringify(keys)})`);
-  caches.default.put = put; dayYmd = YMD;
+  clock = '2026-12-26T16:40:00+08:00'; const on = await call();
+  clock = '2026-12-27T08:00:00+08:00'; const next = await call();
+  clock = '2026-12-28T08:00:00+08:00'; const after = await call();
+  const has = (r, no) => r.body.trains.includes(no);
+  ck(on.body.count === 123 && !has(on, '132') && ['134', '3117', '3118', '3122'].every(n => has(on, n)), `12/26 名冊沒有 132、其他車都在(${on.body.count} 班)`);
+  ck(has(next, '132') && !has(next, '3117') && !has(next, '3122'), `12/27 的 132 照常,3117、3122 不在名冊上(${next.body.count} 班)`);
+  // 只停駛前半段的車(TRA_LATE_START):車次留在名冊,另外告訴前端從哪一站開始
+  ck(has(next, '3118') && JSON.stringify(next.body.lateStart) === '[{"no":"3118","from":"嘉義"}]', `12/27 的 3118 留在名冊,從嘉義開始(${JSON.stringify(next.body.lateStart)})`);
+  ck(['132', '3117', '3118', '3122'].every(n => has(after, n)) && !('lateStart' in on.body) && !('lateStart' in after.body), `12/28 四班都照常,沒有停駛的日子不多帶欄位`);
+  ck(keys[0] === '?off=132' && keys[1] === '?off=3117,3122,3118-%E5%98%89%E7%BE%A9' && keys[2] === '', `快取鍵跟著名單變(${JSON.stringify(keys)})`);
+  caches.default.put = put;
 }
 
 srv.close();

@@ -511,6 +511,8 @@ if (SECTIONS.has('D')) {
         // 🔴 設計第二版:票價不在列底下往下長,而是整個看板 body 換成子頁(卡頭變「‹ ○○看板」)。
         //    先記下捲動位置,返回時要還原——這是子頁相對於展開層的主要好處之一。
         await page.evaluate(() => { document.getElementById('board').scrollTop = 120; });
+        // 不寫死 120:page.click 按之前可能先捲到那一列(第一班是哪一列每天不同),要比的是按下當下的位置。
+        await page.evaluate(() => document.addEventListener('click', () => { window.__topAtFareClick = document.getElementById('board').scrollTop; }, { capture: true, once: true }));
         await page.click(`${rowSel} + .brow-sub .fareBtn`);
         await page.waitForTimeout(150);
         const expand = await page.evaluate(() => {
@@ -570,9 +572,10 @@ if (SECTIONS.has('D')) {
           page: !!document.querySelector('.fare-page'),
           listRows: document.querySelectorAll('.board .row[data-no]').length,
           top: document.getElementById('board').scrollTop,
+          topAtClick: window.__topAtFareClick,
         }));
         ok(`D2i[${engineName}] 點「‹ 看板」返回,子頁消失、班次列回來`, after.page === false && after.listRows > 0, JSON.stringify(after));
-        ok(`D2i2[${engineName}] 返回還原進入子頁前的捲動位置(不是丟回最上面)`, after.top === 120, JSON.stringify(after));
+        ok(`D2i2[${engineName}] 返回還原進入子頁前的捲動位置(不是丟回最上面)`, after.topAtClick > 0 && after.top === after.topAtClick, JSON.stringify(after));
         ok(`D2j[${engineName}] 全程零 console error`, consoleErrors.length === 0, consoleErrors.join(' | '));
         await ctx.close();
       }
