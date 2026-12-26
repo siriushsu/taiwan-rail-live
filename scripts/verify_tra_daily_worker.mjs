@@ -45,7 +45,7 @@ if (process.env.SMOKE === '1') {
 }
 
 // ── fixture server:mode 由外部變數切換,一台 server 演完所有上游情境 ──
-let mode = 'ok';
+let mode = 'ok', dayYmd = YMD;
 const RID = 'deadbeef0123456789abcdef01234567';
 const mkDay = (n, upd) => JSON.stringify({
   UpdateTime: upd,
@@ -59,12 +59,13 @@ const srv = createServer((req, res) => {
       return res.end(`<a href="/x/exceptionDataResource/${RID}">20991231.json</a>`);
     }
     if (mode === 'list-500') { res.statusCode = 500; return res.end('boom'); }
-    return res.end(`<td><a href="/x/exceptionDataResource/${RID}">${YMD}.json</a></td>` +
+    return res.end(`<td><a href="/x/exceptionDataResource/${RID}">${dayYmd}.json</a></td>` +
       `<td><a href="/x/exceptionDataResource/aaaa1111bbbb2222cccc3333dddd4444">20991231.json</a></td>`);
   }
   if (u.pathname.startsWith('/day/')) {
     if (mode === 'day-500') { res.statusCode = 500; return res.end('boom'); }
     if (mode === 'day-empty') return res.end(JSON.stringify({ UpdateTime: 'x', TrainInfos: [] }));
+    if (mode === 'terminated') { const d = JSON.parse(mkDay(119, 'x')); d.TrainInfos.push({ Train: '132' }, { Train: '134' }); return res.end(JSON.stringify(d)); }
     return res.end(mkDay(120, '2026-08-18 14:38:08'));
   }
   res.statusCode = 404; res.end('nope');
@@ -131,6 +132,21 @@ ck(r.status === 200 && r.body.count === 120, `清單頁 500 → 仍退回舊名�
 mode = 'day-empty';
 r = await call();
 ck(r.status === 200 && r.body.count === 120, `空回應沒有污染 mem(仍是 120 班,不是 0 班)`);
+
+// W7 途中終止運轉的車(TRA_TERMINATED):只在指定營運日從名冊拿掉,而且換一把快取鍵
+{
+  const RealDate = Date, at = iso => { const ms = RealDate.parse(iso);
+    globalThis.Date = class extends RealDate { constructor(...a) { a.length ? super(...a) : super(ms); } static now() { return ms; } }; };
+  const keys = [], put = caches.default.put;
+  caches.default.put = async (k, res) => { keys.push(new URL(k.url).search); return put(k, res); };
+  const run = async (iso, ymd) => { at(iso); dayYmd = ymd; try { return await call(); } finally { globalThis.Date = RealDate; } };
+  mode = 'terminated';
+  const on = await run('2026-12-26T16:40:00+08:00', '20261226'), next = await run('2026-12-27T08:00:00+08:00', '20261227');
+  ck(on.body.count === 120 && !on.body.trains.includes('132') && on.body.trains.includes('134'), `12/26 名冊沒有 132、其他車都在(${on.body.count} 班)`);
+  ck(next.body.trains.includes('132'), `12/27 的 132 照常在名冊上(${next.body.count} 班,含補登的加開 ${next.body.supplements.length} 班)`);
+  ck(keys[0] === '?off=132' && keys[1] === '', `快取鍵跟著名單變(${JSON.stringify(keys)})`);
+  caches.default.put = put; dayYmd = YMD;
+}
 
 srv.close();
 // 🔴 結構性斷言。上面那三條在 Node 裡對「舊的 clone 寫法」也會通過——Node 的 clone 分流是好的,

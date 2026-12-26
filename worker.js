@@ -13635,8 +13635,16 @@ function traParseOdsList(html) {
   return out;
 }
 
+// 已發車、途中終止運轉的車。官方名冊是當日計畫,不會拿掉它;TDX 又照回誤點 0 分,地圖會一路畫到終點。
+// 從名冊拿掉 ⇒ 前端走停駛那條路(不畫車、看板標「停駛」)。只認指定營運日,隔天自動失效。
+const TRA_TERMINATED = [
+  { date: '2026-12-26', no: '132' },   // 15:08 柳營站出軌,旅客改乘他車
+];
+
 async function traDailyTrains(request, env) {
-  const cacheKey = new Request(new URL('/api/tra-daily-trains', request.url), { method: 'GET' });
+  const off = new Set(TRA_TERMINATED.filter(t => t.date === twToday()).map(t => t.no));
+  // 名單進快取鍵:改名單重新部署後立刻生效,不用等 30 分鐘的邊緣快取過期
+  const cacheKey = new Request(new URL('/api/tra-daily-trains' + (off.size ? '?off=' + [...off].join(',') : ''), request.url), { method: 'GET' });
   const edge = caches.default;
   const hit = await edge.match(cacheKey);
   if (hit) return hit;
@@ -13662,7 +13670,7 @@ async function traDailyTrains(request, env) {
       const trains = [];
       for (const t of list) {
         const no = t && t.Train != null ? String(t.Train) : '';
-        if (no) trains.push(no);
+        if (no && !off.has(no)) trains.push(no);
       }
       // 官網已公告、逐站時刻已核對，但 ODS 還沒入庫的車不能被舊名冊誤判停駛。
       // 和 fetch_tra_schedule.py 共用同一份快照，只認指定營運日，ODS 已有時不重複。

@@ -6383,11 +6383,11 @@ const takeEarlyMore = (() => {
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
         <li data-cl-of="drive1224"><span class="d">12/26</span><span>新增「開列車」：在列車視角按「自己開」，就換你開那班車，照指示按三顆鈕。也能從「更多」挑路線和車款：一開始有 15 款車，每條路線都有車開，另外 59 款開著開著就會拿到。</span></li>
+        <li data-cl-of="ridefloat1226"><span class="d">12/26</span><span>列車視角裡，月台上的旅客不會再站到月台外面、浮在半空中。</span></li>
         <li data-cl-of="trainsounds1225"><span class="d">12/26</span><span>車聲換成真車錄音，會隨車速變化，列車視角、地圖跟車和月台都聽得到。高鐵、機捷、文湖線、普悠瑪、莒光號、DR1000、林鐵放自己的錄音，輕軌、中捷等用相近的車。</span></li>
         <li data-cl-of="tranocross1225"><span class="d">12/26</span><span>台鐵列車在地圖上不會再互相穿過或疊在一起：要走同一段軌道時，後面的車會在車站或岔路前等，前一班過了再走。即時資料斷線、快轉、回看過去的時刻也一樣。</span></li>
         <li data-cl-of="tratracks1225"><span class="d">12/26</span><span>台鐵軌道再修一輪：臺北往萬華的岔道照配線圖改正，南港補上第三月台，蘇澳新補上一條渡線；靠得太近的兩條線拉開，通霄、吉安、海端等站的停車位置移到月台中間。</span></li>
         <li data-cl-of="loopyield1225"><span class="d">12/26</span><span>山海號和平原號會讓路給台鐵的列車了：前面有車或對面來車時會先等，所以會比時刻表晚。</span></li>
-        <li data-cl-of="ridedarkfolk1226"><span class="d">12/26</span><span>列車視角裡，列車離站後，車上的乘客不會再變成黑影。</span></li>
         <li data-cl-of="garagelight1225"><span class="d">12/26</span><span>收藏車庫的光影和材質重做了：列車有落地的影子，從車窗看得到車內；環形試跑、海岸行旅和每座場景的草地、水面、屋瓦都更細緻，幾座山坡也種上了樹。</span></li>
         <li data-cl-of="metrostops1225"><span class="d">12/25</span><span>捷運與輕軌的車站重新對過位置：地圖上的列車、車站標記、列車視角和地景地圖的車站建築，現在都在同一處，像是台北車站、中正紀念堂、中和、台北小巨蛋。</span></li>
       </ul>
@@ -6397,10 +6397,12 @@ const takeEarlyMore = (() => {
         <summary>完整更新歷史（依主題分類）</summary>
         <ul class="foot-list">
         <li data-cl="drive1224"><span class="d">12/26</span><span>新增「開列車」：在列車視角按「自己開」，就換你開那班車，照指示按三顆鈕。也能從「更多」挑路線和車款：一開始有 15 款車，每條路線都有車開，另外 59 款開著開著就會拿到。</span></li>
+        <li data-cl="ridefloat1226"><span class="d">12/26</span><span>列車視角裡，月台上的旅客不會再站到月台外面、浮在半空中。</span></li>
         <li data-cl="trainsounds1225"><span class="d">12/26</span><span>車聲換成真車錄音，會隨車速變化，列車視角、地圖跟車和月台都聽得到。高鐵、機捷、文湖線、普悠瑪、莒光號、DR1000、林鐵放自己的錄音，輕軌、中捷等用相近的車。</span></li>
         <li data-cl="tranocross1225"><span class="d">12/26</span><span>台鐵列車在地圖上不會再互相穿過或疊在一起：要走同一段軌道時，後面的車會在車站或岔路前等，前一班過了再走。即時資料斷線、快轉、回看過去的時刻也一樣。</span></li>
         <li data-cl="tratracks1225"><span class="d">12/26</span><span>台鐵軌道再修一輪：臺北往萬華的岔道照配線圖改正，南港補上第三月台，蘇澳新補上一條渡線；靠得太近的兩條線拉開，通霄、吉安、海端等站的停車位置移到月台中間。</span></li>
         <li data-cl="loopyield1225"><span class="d">12/26</span><span>山海號和平原號會讓路給台鐵的列車了：前面有車或對面來車時會先等，所以會比時刻表晚。</span></li>
+        <li data-cl="tra132stop1226"><span class="d">12/26</span><span>台鐵 132 次 12/26 在柳營站出軌後停駛，地圖不再畫它繼續往北開，車站看板會標示停駛。</span></li>
         <li data-cl="ridepingzhen1226"><span class="d">12/26</span><span>停在平鎮站的台鐵列車，現在進得去列車視角了。</span></li>
         <li data-cl="ridedarkfolk1226"><span class="d">12/26</span><span>列車視角裡，列車離站後，車上的乘客不會再變成黑影。</span></li>
         <li data-cl="garagelight1225"><span class="d">12/26</span><span>收藏車庫的光影和材質重做了：列車有落地的影子，從車窗看得到車內；環形試跑、海岸行旅和每座場景的草地、水面、屋瓦都更細緻，幾座山坡也種上了樹。</span></li>
@@ -8382,7 +8384,7 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1224g：列車視角的車外視角擴到全部有車內的車款（台鐵、高鐵、捷運、輕軌、林鐵），塗裝、座椅、乘客、車燈與窗光跟車內一致。
 // v1224h：列車視角沿線的汽機車、道路與夜間街景、橋端接好、環島車進出臺北；車站標記整理；捷運停車點對到月台；高鐵當天加開班次依官網公告自動補班；軌道淡化也畫轉乘環。
 // v1225a：護照的巡軌島民稱號、路線完乘寫出還差哪一段；海風號改認冬季車次；列車視角車外視角補三款、林鐵與雪橇進場先對時；手機記憶體不夠時列車視角改用只載一個系統的頁面；列車視角的海風號與山嵐號、捷運與輕軌停車點；地景地圖臺中重蓋；列車視角沿線街景第四輪。
-const BUILD = 'v1226c';
+const BUILD = 'v1226e';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好

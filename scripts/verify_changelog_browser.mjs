@@ -327,7 +327,9 @@ const widths = [360, 375, 414, 768];
 // 12/26：台鐵列車不再互穿 tranocross1225、軌道第三輪 tratracks1225、環島列車讓車 loopyield1225。
 // 12/26：開列車 drive1224、真車聲音 trainsounds1225。
 // 12/26：平鎮站的台鐵列車進得去列車視角 ridepingzhen1226。
-const expectedHistoryCount = 854;
+// 12/26：132 次出軌後不再畫成照常行駛 tra132stop1226。
+// 12/26：列車視角月台旅客不再浮空 ridefloat1226。
+const expectedHistoryCount = 856;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
