@@ -76,7 +76,7 @@ window.RailRide = (() => {
       packet(_, most = 2) {
         const f = step.feed, more = lag(), now = clock();
         at = at == null ? now : at + rideNear(now - base, 0); base = now;
-        const go = c => c.hold ? { sec: c.sec, hold: true } : { sec: c.sec + more };
+        const go = c => c.hold ? { sec: c.sec, hold: true } : c.pace ? { sec: c.sec + more * c.pace, pace: c.pace } : { sec: c.sec + more };
         const me = go(f.own), cars = [], add = {}, on = new Set();
         if (ownSent !== own) me.run = ownSent = own;
         for (const c of f.cars || []) {

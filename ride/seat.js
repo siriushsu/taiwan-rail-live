@@ -222,7 +222,7 @@
     for (const tr of state.trains || []) {
       if (tr.sys !== p.sys || tr._cancelled || tr.cancelled || tr.loop || isPlayTrain(tr)) continue;
       const i = tr.stops.findIndex(s => plain(s.name) === here); if (i < 0) continue;
-      const s = tr.stops[i], late = liveDelaySec(tr), t = near(day(s.arrSec + late) - day(now)), d = t + s.depSec - s.arrSec;
+      const s = tr.stops[i], late = liveDelaySec(tr) + blockHoldSec(tr), t = near(day(s.arrSec + late) - day(now)), d = t + s.depSec - s.arrSec;
       if (d < -45 || t > 10800) continue;
       const ends = i === tr.stops.length - 1, own = tr.stops[i + 1] ? beyond.includes(plain(tr.stops[i + 1].name)) : !beyond.includes(plain(tr.stops[i - 1]?.name));
       out.push({ key: String(tr.train) + (tr.stops._prevNight ? '*' : ''), own, stop: s.stop !== false, in: t, dep: d, sec: s.arrSec, to: tr.stops.at(-1).name, ends, kind: trainDisplayKind(tr), no: trainDisplayNo(tr) });

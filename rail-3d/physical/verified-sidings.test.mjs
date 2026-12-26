@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import {createPhysicalMotion} from './motion.js';
 import {createOvertakeSidings} from './overtake-sidings.js';
 import {bareTracks,recentred,withVerifiedSidings} from './verified-sidings.js';
+import {centred} from './realigned-tracks.js';
 import {createRouteRuntime} from './route-runtime.js';
 import {withDirectionalTracks} from './directional-tracks.js';
 import {distanceM} from '../integration/train-path.js';
@@ -46,17 +47,22 @@ const rebent={85729873:8.7,101322681:6.3,27527328:5.2,100978354:4.3,461912851:4.
 const bend=n=>/:r\d+$/.test(n), slack=ids=>ids.some(bend) ? Math.max(3.2,...ids.filter(bend).map(n=>rebent[n.split(':r')[0]] || 0)) : 0;
 const placeOf=(p,n)=>{ const w=p.ways.find(w=>w.nodes.includes(n)); return w.coordinates[w.nodes.indexOf(n)]; };
 // 停車點移到月台中間的幾站（recentred），起訖在那幾點的路徑長短差就是停車點移動的距離。
-const stopShift=p=>[p.from,p.to].filter(n=>recentred[n]).reduce((s,n)=>s+distanceM(placeOf(directed,n),placeOf(pack,n)),0);
+// 停車點沿股道挪到月台中央的（centred）也一樣；挪動時掠過的節點，路徑會多走到或少走到。
+const slid=new Set(centred.map(([,stop])=>stop));
+const passed=new Set(centred.flatMap(([id,stop])=>{ const [a,b]=[directed,pack].map(p=>p.ways.find(w=>w.id===id)?.nodes), side=(l,n)=>Math.sign(l.indexOf(n)-l.indexOf(stop)); return a ? a.filter(n=>n!==stop && side(a,n)!==side(b,n)) : []; }));
+const stopShift=p=>[p.from,p.to].filter(n=>recentred[n] || slid.has(n)).reduce((s,n)=>s+distanceM(placeOf(directed,n),placeOf(pack,n)),0);
 const added=n=>String(n).startsWith('nlsc-') || n==='estimated:tra_sched:大林:518370765:3' || bend(n);
 for (const [id,p] of Object.entries(directed.paths)) {
   if (p===pack.paths[id] || relaid[id] || rerouted[id] || longjing[id] || pack.paths[id].terminalOnly) continue; // 玉里三條終到車的路徑改停第一月台，在最後一節另外驗
   const prior=previous.unfold(id), changed=g.unfold(id);
   if (!changed.nodeIds.some(added)) continue;
   // 礁溪待避股北端併回正線的那一點（11582436129）是補在正線上的，舊路徑沒有。
-  assert.deepEqual(changed.nodeIds.filter(n=>!added(n) && (n!=='11582436129' || prior.nodeIds.includes(n))),prior.nodeIds);
+  const near=[...prior.nodeIds,...changed.nodeIds].some(n=>slid.has(n)), same=n=>!near || !passed.has(n) && !slid.has(n);
+  assert.deepEqual([changed.from,changed.to],[prior.from,prior.to],id);
+  assert.deepEqual(changed.nodeIds.filter(n=>!added(n) && same(n) && (n!=='11582436129' || prior.nodeIds.includes(n))),prior.nodeIds.filter(same),id);
   // 台東、玉里的停點還原到合併前的位置（splitMergedStops），路徑本來就差 0.10 m、0.50 m，跟插點無關。
   const merged={2083:.105,2084:.105,20093:.105,20531:.5,21107:.5,21109:.5}[id];
-  assert.ok(Math.abs(prior.path.length-changed.path.length)<stopShift(prior)+(slack(changed.nodeIds) || merged || .001),id);
+  assert.ok(Math.abs(prior.path.length-changed.path.length)<stopShift(prior)+(slack(changed.nodeIds) || merged || .01),id);
   changed.edges.forEach((e,i)=>{ if (added(changed.nodeIds[i])) signs.add(Math.sign(e.b-e.a)); });
 }
 assert.deepEqual(signs,new Set([-1,1]));
@@ -64,7 +70,7 @@ assert.deepEqual(signs,new Set([-1,1]));
 for (const [id,crossover] of Object.entries(relaid)) {
   const prior=previous.unfold(id), now=g.unfold(id), was=new Set(prior.nodeIds), is=new Set(now.nodeIds);
   assert.deepEqual([now.from,now.to],[prior.from,prior.to]);
-  assert.ok(Math.abs(prior.path.length-now.path.length)<(now.nodeIds.some(bend) ? 4 : .7),id);
+  assert.ok(Math.abs(prior.path.length-now.path.length)<stopShift(prior)+(now.nodeIds.some(bend) ? 4 : .7),id);
   const dropped=prior.nodeIds.filter(n=>!is.has(n)).length;
   assert.ok(dropped<=(id==='20078' ? 15 : 5),`${id} ${dropped}`); // 中壢那條往埔心方向移了 600 m
   assert.deepEqual(now.nodeIds.filter(n=>was.has(n)),prior.nodeIds.filter(n=>is.has(n)));
@@ -233,10 +239,10 @@ for (const id of [...addedPaths.map(([id])=>id),...Object.keys(relaid)]) for (co
   if (wayId.includes('-xo') || ['nlsc-1221-ruifang-3','nlsc-1222-hanben-w-s','nlsc-1222-hanben-e-n','nlsc-1222-tongxiao-4n','nlsc-1223-qingshui-n'].includes(wayId)) joints.push([id,wayId,2]);
 }
 const crossed=new Set(joints.slice(2).map(x=>x[1]));
-assert.equal(crossed.size,69);
+assert.equal(crossed.size,70);
 for (const id of ['huatan-xo-n','huatan-xo-s','nangang-xo-e','changhua-xo-s','zhunan-xo-n','zhunan-xo-s1','zhunan-xo-s2','rinan-xo-n','taitung-xo-n',
   'hanben-xo-s1','hanben-w-s','hanben-xo-n2','hanben-e-n','ruisui-xo-s','tongxiao-xo-n','tongxiao-4n','fulong-xo-w','fulong-xo-e1','dali-xo-s1','tainan-xo-s2']) assert.ok(crossed.has('nlsc-1222-'+id),id);
-for (const id of ['yilan-xo-s2',...Object.values(moved)]) assert.ok(crossed.has('nlsc-1223-'+id),id);
+for (const id of ['yilan-xo-s2','suaoxin-xo-s',...Object.values(moved)]) assert.ok(crossed.has('nlsc-1223-'+id),id);
 function checkElevation(route,i,count) {
   assert.ok(i>0 && i+count<=route.edges.length);
   for (const mode of ['terrain','flat']) for (let k=i;k<i+count;k++) {
@@ -382,7 +388,7 @@ for (const [arr,dep] of [[21955,21956],[21958,21959]]) {
   const north=new Set([1257,1269].flatMap(id=>g.unfold(id).edges.map(e=>e.resource)));
   for (const id of [arr,dep]) {
     const path=g.unfold(id);
-    assert.equal(path.edges.filter(e=>e.wayId.startsWith('nlsc-1221-zhongli-xo-')).length,1);
+    assert.equal(new Set(path.edges.map(e=>e.wayId).filter(w=>w.startsWith('nlsc-1221-zhongli-xo-'))).size,1);
     assert.ok(path.edges.some(e=>north.has(e.resource)));
   }
   assert.equal(sidings.body(arr,dep,80).some(e=>north.has(e)),arr===21955);
@@ -530,9 +536,9 @@ for (const id of ['nlsc-1222-hsinchu-xo-n','nlsc-1222-zhunan-xo-s3']) assert.equ
   const alternative=g.unfold(20184), out=alternative.edges[2];
   assert.deepEqual([cross.resource,cross.a,cross.b],[out.resource,out.b,out.a]);
   // 進路聯鎖以逐邊時間占用判斷：145 反向用短邊的時段與 3238 出站錯開時可以改股，重疊時不行。
-  // 只要求 3238 留在原股或改到 20184 出站、145 與 154 進路不動，且 3238 從到站到下一站，車身逐 2 秒都不與 145 共用任何一邊。
+  // 只要求 3238 留在原股、改到 20184 出站或換到旁邊的 103544837（22057，跟 145 的進路完全錯開）、145 與 154 進路不動，且 3238 從到站到下一站，車身逐 2 秒都不與 145 共用任何一邊。
   plan([a,b,c]);
-  assert.ok([4826,20184].includes(tracks(a,w)[1]));
+  assert.ok([4826,20184,22057].includes(tracks(a,w)[1]));
   assert.deepEqual(tracks(c,south),[20783,4618]);
   assert.deepEqual(tracks(b,i),[5311,4826]);
   const touch=(x,y,sec)=>{
@@ -657,19 +663,23 @@ assert.deepEqual(g.unfold(21964).nodeIds,[...g.unfold(21228).nodeIds].reverse())
   opp.stops[index(opp)]._ttYield={by:[peer],peers:[peer]};
   const at=fast.stops[index(fast)-1].arrSec-75;
   const plan=trains=>motion.planStationTracks(trains,at,tr=>tr===opp?31200:0,true,undefined,
-    tr=>tr===fast?245.7:160);
+    tr=>tr===fast?245.7:160,new Map());
   const schedules=()=>[slow,fast,opp].map(tr=>JSON.stringify(motion.record(tr).schedule));
   const initial=schedules();
   assert.deepEqual(pair(slow),local);
   assert.deepEqual(pair(fast),local);
   assert.deepEqual(pair(opp),south);
+  // 原股空著就不換；慢車停在原股、對向車停在第二股時兩邊都會碰到（23 秒對 16 秒），取碰得短的。對向車都不動。
   plan([slow,fast,opp]);
-  assert.deepEqual(pair(fast),local);
+  assert.deepEqual(pair(fast),pass);
   assert.deepEqual(pair(opp),south);
   plan([slow,fast]);
   assert.deepEqual(pair(fast),pass);
   assert.deepEqual(pair(slow),local);
   assert.deepEqual(schedules(),initial);
+  const free=createPhysicalMotion(source,profiles,dispatch), alone=load('439');
+  free.planStationTracks([alone,opp],at,tr=>tr===opp?31200:0,true,undefined,tr=>tr===alone?245.7:160);
+  assert.deepEqual(free.record(alone).plan.pathIds.slice(index(alone)-1,index(alone)+1),local);
 }
 
 // 竹南另股只准即時查完對向所有占用後成對使用。離站仍用原有進路。
@@ -871,7 +881,7 @@ for (const [train,station,side,before] of [['2542','新埔',[21996,20384]],['313
   assert.ok(Math.abs(leg-155.56)<.1);
   assert.ok(distanceM(host.coordinates[i],[120.694549766,24.536602106])<1); // 正線照空照重描後，岔位仍在量到的地方
   const u=g.unfold(21996);
-  assert.ok(Math.abs(u.lengthM-5781.7605)<3);
+  assert.ok(Math.abs(u.lengthM-(5781.7605-103))<3); // 通霄停車點挪到月台中央，近了 103 公尺
   assert.ok(u.lengthM<=limits['新埔|通霄'].maxPathM);
 }
 // 和平 1A 北出：由 1A 停點經 1A 北端斜接回西正線，終點與原 10882 相同（漢本 2074603441）。
@@ -960,7 +970,7 @@ for (const [train,station,side,before] of [['2542','新埔',[21996,20384]],['313
   assert.ok(g.joinable(21987,21988) && g.joinable(21988,8657));
   assert.deepEqual(b.nodeIds.slice(0,5),['2045693855','2045693898','nlsc-1222-shuangxi-xo:a','nlsc-1222-shuangxi-xo:b','2045693949']);
   assert.ok(a.lengthM<=limits['貢寮|雙溪'].maxPathM && b.lengthM<=limits['牡丹|雙溪'].maxPathM);
-  assert.ok(Math.abs(a.lengthM-5402.3564)<.001 && Math.abs(b.lengthM-3241.5318)<.001);
+  assert.ok(Math.abs(a.lengthM-5402.3564)<3 && Math.abs(b.lengthM-3241.5318)<3); // 兩側正線重描後各差不到 1 公尺
   for (const u of [a,b]) assert.equal(new Set(u.nodeIds).size,u.nodeIds.length);
   for (const [w,x] of [['194060012',['2045694002','2045693898']],['194060018',['2045693949','289131177']]]) {
     const host=pack.ways.find(v=>v.id===w), i=host.nodes.findIndex(n=>n.startsWith('nlsc-1222-shuangxi-xo'));
@@ -1043,13 +1053,13 @@ for (const [inId,outId,stop] of [[22012,20938,'estimated:tra_sched:猴硐:197122
   }
   assert.ok(moved>500,String(moved));
 }
-// 板橋第二月台兩股：停點在兩端岔口正中間，最長 245.7 m 的列車停妥後頭尾都不壓到岔口外兩股共用的軌道。
+// 板橋第二月台兩股：最長 245.7 m 的列車停妥後，頭尾離兩端岔口都還有 40 公尺以上（12 號岔拉開到 3.2 公尺約需 38 公尺），不碰到隔壁股的車。
 for (const [stop,way] of [['9748939621','633685394'],['9748939622','633685395']]) {
   const w=pack.ways.find(w=>w.id===way), at=n=>w.nodes.indexOf(n), ends=[at('5981539713'),at('5981539708')].sort((a,b)=>a-b), k=at(stop);
   assert.ok(ends[0]>=0 && ends[0]<k && k<ends[1],stop);
   const run=(a,b)=>{let n=0; for (let i=a;i<b;i++) n+=distanceM(w.coordinates[i],w.coordinates[i+1]); return n;};
   const before=run(ends[0],k), after=run(k,ends[1]);
-  assert.ok(Math.abs(before-after)<1 && Math.min(before,after)>245.7/2,`${stop} ${before} ${after}`);
+  assert.ok(Math.min(before,after)>245.7/2+40,`${stop} ${before} ${after}`);
 }
 // 七堵—八堵有好幾條正線，兩方向派車走不同股，不能當單線要停站車等；金崙—太麻里只有一條線，每一組都共用。
 {
@@ -1057,4 +1067,14 @@ for (const [stop,way] of [['9748939621','633685394'],['9748939622','633685395']]
   const pairs=(a,b)=>sidings.pairPaths('tra_sched:'+a,'tra_sched:'+b).flatMap(x=>sidings.pairPaths('tra_sched:'+b,'tra_sched:'+a).map(y=>shared(x,y)));
   assert.ok(Math.min(...pairs('七堵','八堵'))<.2);
   assert.ok(Math.min(...pairs('金崙','太麻里'))>.5);
+}
+
+// 南港第三月台：只給在南港終到或始發的車當備用，一路開過去的車選不到。
+{
+  const names=['汐科','南港','松山'].map(n=>'tra_sched:'+n), at=[121.6069,25.0533], third=[22252,22253,22254,22255,22256,22257];
+  const routes=(ids,from,to,w)=>sidings.stationRoutes({ids,names:names.slice(from,to),coords:[null,at,null].slice(from,to),w}).flatMap(r=>r.ids);
+  const end=routes([21236],0,2,1), start=routes([451],1,3,0), past=routes([21236,451],0,3,1);
+  assert.deepEqual(third.filter(id=>end.includes(id)),[22252,22253]);
+  assert.deepEqual(third.filter(id=>start.includes(id)),[22254,22256]);
+  assert.ok(third.every(id=>!past.includes(id) && sidings.spare(id)));
 }

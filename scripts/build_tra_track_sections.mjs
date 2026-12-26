@@ -36,6 +36,7 @@ import { unknownStationsBetween, farthestAlong } from './lib/track_section_via.m
 import { withVerifiedSidings } from '../rail-3d/physical/verified-sidings.js';
 import { withDirectionalTracks } from '../rail-3d/physical/directional-tracks.js';
 import { createRouteRuntime } from '../rail-3d/physical/route-runtime.js';
+import { LONG_SLACK_M } from '../rail-3d/physical/overtake-sidings.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const net = JSON.parse(readFileSync(path.join(ROOT, 'rail-3d/physical/network.json'), 'utf8'));
@@ -66,7 +67,7 @@ function pathStats(p) {
   }
   return { total, par, refs };
 }
-// maxPathM＝這個站對派過的路徑裡最長的那一條，給 index.html 當跑段剖面的站間長度下限（schedSegKmOf）。
+// maxPathM＝這個站對派過的路徑裡最長的那一條＋LONG_SLACK_M（即時選股最多可換到長這麼多的股道），給 index.html 當跑段剖面的站間長度下限（schedSegKmOf）。
 // 為什麼要它：剖面原本只照示意線形的站間長建，畫車卻是把同一個比例投到實體股道上
 // （rail-3d/physical/motion.js 的 sample()），點速＝剖面速度×（實體站間長÷示意站間長）。實測剖面會把
 // 峰值夾在剛好等於車種極速，只要實體比示意長一點點就超速——2026-09-19 量到 271 段、137 班，
@@ -99,6 +100,28 @@ for (const [key, plan] of Object.entries(dispatch.plans)) {
     const st = pathStats(p); rec.total += st.total; rec.par += st.par; for (const r of st.refs) rec.refs.add(r);
     rec.maxPath = Math.max(rec.maxPath, lengthOf(pid));
   }
+}
+// own＝這個站間有兩條線各走自己的軌道（北新竹—新竹：西部幹線與六家／內灣線）時，班次較少的那條線接出去的鄰站。
+// 判法：從站對的同一端接到不同鄰站的兩群車，各自最常派的路徑在兩個方向都沒有共用任何一段軌道。班表推論拿它判斷
+// 兩班同向車是不是真的走同一股（index.html traOwnTrack），不然西部幹線的快車會為了「讓」隔壁那條線的車改通過時刻。
+const beyond = new Map();   // "站對\t站" → 鄰站 → [順向, 逆向] 各是 Map(路徑 id → 班數)
+for (const [key, plan] of Object.entries(dispatch.plans)) {
+  if (!key.startsWith('tra_sched:')) continue;
+  const names = JSON.parse(plan.stopSignature).map(s => s[0].split(':')[1]);
+  plan.pathIds.forEach((pid, i) => {
+    const pk = sectionKey(names[i], names[i + 1]), d = normSta(names[i]) === pk.split('|')[0] ? 0 : 1;
+    for (const [end, nb] of [[names[i], names[i - 1]], [names[i + 1], names[i + 2]]]) if (nb && net.paths[pid]) {
+      const k = pk + '\t' + normSta(end), m = beyond.get(k) || beyond.set(k, new Map()).get(k), r = m.get(normSta(nb)) || m.set(normSta(nb), [new Map(), new Map()]).get(normSta(nb));
+      r[d].set(pid, (r[d].get(pid) || 0) + 1);
+    }
+  });
+}
+const usual = m => { const top = [...m].sort((x, y) => y[1] - x[1] || String(x[0]).localeCompare(String(y[0])))[0]; if (!top) return null;
+  const s = new Set(); for (const [w, i, n] of net.paths[top[0]].walk) for (let k = 0; k < Math.abs(n); k++) s.add(w + ':' + (n > 0 ? i + k : i - k)); return s; };
+for (const [k, m] of beyond) {
+  const lines = [...m].map(([nb, r]) => ({ nb, n: r.reduce((a, x) => a + [...x.values()].reduce((p, q) => p + q, 0), 0), way: r.map(usual) })).sort((x, y) => y.n - x.n), rec = pairs.get(k.split('\t')[0]);
+  const own = lines.slice(1).filter(x => x.way.every((e, d) => e && lines[0].way[d] && ![...e].some(z => lines[0].way[d].has(z)))).map(x => x.nb);
+  if (rec && own.length) rec.own = [...(rec.own || []), ...own].sort();
 }
 // 待避側線路徑（extend_tra_overtake_sidings.mjs 補的，派車表沒有）：待避車換股時也會畫在上面，只算進最長路徑。
 for (const rec of pairs.values()) rec.maxThrough = rec.maxPath;
@@ -134,9 +157,9 @@ for (const [pk, r] of [...pairs].sort((x, y) => x[0].localeCompare(y[0], 'zh-Han
   const frac = r.total > 0 ? r.par / r.total : 0, refs = [...r.refs].sort();
   const known = refs.length && refs.every(x => KNOWN_DOUBLE_REFS[x]) ? refs.map(x => KNOWN_DOUBLE_REFS[x]).join('；') : null;
   out[pk] = { tracks: known || frac >= DOUBLE_FRAC ? 2 : 1, parallelFrac: +frac.toFixed(3), lengthM: Math.round(r.total / r.paths.size),
-    maxPathM: +((Math.ceil(r.maxPath * 1000) + 1) / 1000).toFixed(3),
-    ...(r.maxThrough < r.maxPath ? {maxThroughM: (Math.ceil(r.maxThrough * 1000) + 1) / 1000} : {}),
-    refs, ...(known ? { override: known } : {}), ...(via.has(pk) ? { via: via.get(pk) } : {}) };
+    maxPathM: +((Math.ceil((r.maxPath + LONG_SLACK_M) * 1000) + 1) / 1000).toFixed(3),
+    ...(r.maxThrough < r.maxPath ? {maxThroughM: (Math.ceil((r.maxThrough + LONG_SLACK_M) * 1000) + 1) / 1000} : {}),
+    refs, ...(known ? { override: known } : {}), ...(r.own ? { own: r.own } : {}), ...(via.has(pk) ? { via: via.get(pk) } : {}) };
 }
 const file = path.join(ROOT, 'data/tra_track_sections.json');
 writeFileSync(file, JSON.stringify({
@@ -148,10 +171,10 @@ writeFileSync(file, JSON.stringify({
     + '核實證據 scripts/fixtures/tra-parallel-verified-tdx-0914.json（產生器 scripts/build_tdx_parallel_evidence.mjs）；'
     + 'TDX 與台鐵官方《路線修築沿革》衝突時以沿革為準（南迴線無添築雙線紀錄 ⇒ 不算；山里─臺東 2013 添築雙線 ⇒ 算）。'
     + 'maxThroughM 為任一端不辦客時可選進路的最長長度，只有與全體最長值不同時另列。'
-    + 'maxPathM＝該站對派過的實體股道路徑中最長者（公尺，進位到公釐再加 1 公釐），index.html 建跑段剖面時站間長度取它與示意線形長的較大者，'
+    + 'maxPathM＝該站對派過的實體股道路徑中最長者再加 3 公尺（即時選股可換的長度上限；公尺，進位到公釐再加 1 公釐），index.html 建跑段剖面時站間長度取它與示意線形長的較大者，'
     + '畫在任一條實體股道或示意線形上的點速才不會超過剖面速度（＝不超過車種極速）。'
     + '鍵＝兩站名正規化成班表用字「臺」後排序、以 | 相接（讀表端 index.html 用班表站名查）。'
-    + (via.size ? 'via＝班表（data/tra_schedule_dense.json）排在站對中間、派車表沒有的站，其座標投影到該站對每條派過路徑上離鍵的第一站、第二站各最遠多少公尺'
+    + (via.size ? 'own＝這個站間有兩條線各走自己的軌道時，班次較少的那條線接出去的鄰站（北新竹—新竹：六家／內灣線走自己的股道，接千甲），index.html 排同向先後時不把兩條線的車當成同一股。via＝班表（data/tra_schedule_dense.json）排在站對中間、派車表沒有的站，其座標投影到該站對每條派過路徑上離鍵的第一站、第二站各最遠多少公尺'
       + '（進位規則同 maxPathM），index.html 當停在那一站的前後兩截剖面長下限。' : '')
     + '產生器 scripts/build_tra_track_sections.mjs。',
   pairs: out,

@@ -28,7 +28,9 @@ export async function loadPhysicalMotion(){
  // 平面定位只要股道幾何與派車表。高程／層位／洞口三份顯示剖面(解壓後約 23 MB)只有立體算繪會讀
  // (route-runtime 的 elevation／level／levelAt 都是查詢當下才看 profiles.entries),所以先給空殼,
  // 等 rail-3d 要掛算繪器時呼叫 ensureProfiles() 再抓、填進同一個物件——只看平面圖的人不必下載這一包。
- const [network,allDispatch,metroNetwork]=await Promise.all(['network.json','dispatch.json','metro-network.json'].map(json));
+ // 這三個檔少一個，整頁台鐵就沒有排位、立體車身全落回同一條示意線：抓不到就隔幾秒再抓，抓到為止。立體圖層會等它（rail-3d.js attach），這段期間只有平面的圓點與車牌。
+ const sure=async file=>{for(let wait=1;;wait=Math.min(30,wait*2))try{return await json(file);}catch{await new Promise(done=>setTimeout(done,wait*1000));}};
+ const [network,allDispatch,metroNetwork]=await Promise.all(['network.json','dispatch.json','metro-network.json'].map(sure));
  const dispatch=dispatchOn(allDispatch,new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei'}).format(new Date()));
  const profiles={entries:{}},metroProfiles={entries:{}};let levels={entries:{},portals:[]},profilesLoad=null,portalPaths=null;
  const ensureProfiles=()=>profilesLoad||(profilesLoad=Promise.all(['display-profiles.json','metro-display-profiles.json','level-profiles.json'].map(json)).then(([p,mp,l])=>{

@@ -4,9 +4,11 @@
 // 純函式，車窗與離線驗收共用。r 為站間公尺（起點站為 0），橫距以本車行進方向右側為正。
 export const STEP = 10, WIDTH = 2.9, AHEAD = 900, SHIFT = 420, HORIZON = 240;
 const BAN = 1e4, TIGHT = 5, JUMP = 2500, HOLD = 1e5, JOIN = 1.6, TIP = 2.4, CLEAR = .4, RATE = .25, HURRY = .6, PAD = 5, SLIDE = 30, LATE = 15, FAR = 15, NEAR = 1.2, CLOSE = 720, LINGER = 400, YARD = 2000, BLEND = 400;
+// 地圖上走得比班表快或慢的車，LASTS 秒內照現在的快慢算，再往後當作照班表
+export const LASTS = 30;
 export const SKY = 40;
 // 單線會車：差 NUDGE 秒以內的直接挪，本車還沒開、對方就要進站的提早 EARLY 秒以內（本車晚不到 KEEP 秒時，地圖會自己等）；其餘停下來等，停在離道岔 FOUL 公尺的地方，煞停與加速各花 BRAKE、GAIN 秒，最多等 WAIT 秒
-const WAIT = 900, NUDGE = 45, EARLY = 120, KEEP = 130, FOUL = 30, BRAKE = 30, GAIN = 40, OPEN = WIDTH + .15;
+const WAIT = 900, NUDGE = 45, EARLY = 120, KEEP = 130, FOUL = 30, BRAKE = 30, GAIN = 40, OPEN = WIDTH + .15, EXTRA = 20, SOON = 5;
 
 // 停下來等的走法 h：at 停在行駛曲線上的哪一刻、go 再開的時刻、brake 與 gain 煞停與加速的秒數（地圖上本來就停在那裡的是 0）、lag 煞車前已經晚了幾秒、early 停之前比地圖早幾秒。
 // halt 由畫面時刻求曲線時刻，reach 反過來
@@ -107,7 +109,7 @@ export function wanted(lat, own, moved = false, yard = false) {
 
 // 沿股道找一條走法。wish 想走的 [橫距, 走法]、seen 乘客看得到（1 在畫面內、2 剛離開畫面）、ban 要避開的橫距清單、keep 已經走在哪、
 // mine 本車在地圖上走的那一股（車窗裡本車走本線，那一股是空的）。都以格為單位。
-export function thread(grid, ka, kb, {wish, seen, ban, keep, mine}) {
+export function thread(grid, ka, kb, {wish, seen, ban, keep, mine, exact}) {
   const N = kb - ka + 1, layers = Array(N), from = Array(N), want = Array(N), way = Array(N), away = new Uint8Array(N);
   for (let n = 0, v = null; n < N; n++) { const [w, x] = wish(ka + n); if (w == null) away[n] = 1; want[n] = v = w ?? v; way[n] = x; }
   for (let n = N - 1, v = null; n >= 0; n--) want[n] = v = want[n] ?? v;
@@ -124,7 +126,7 @@ export function thread(grid, ka, kb, {wish, seen, ban, keep, mine}) {
     // 地圖上真的有、車窗沒畫出來的股道，優先走畫出來的
     const fresh = v => v != null && !nodes.some(q => Math.abs(q.lat - v) < wide(v));
     // 整站平移的路段只有相對位置可靠：同一側有畫出來的股道就優先走那一股，接不過去才照相對位置
-    if (!away[n] && fresh(w)) nodes.push({lat: w, dy: 0, map: true, off: 0, spare: way[n] === 1 && Math.abs(w) > JOIN && list.some(q => q.lat * w > 0 && Math.abs(q.lat) > JOIN)});
+    if (!away[n] && (fresh(w) || exact)) nodes.push({lat: w, dy: 0, map: true, off: 0, spare: way[n] === 1 && Math.abs(w) > JOIN && list.some(q => q.lat * w > 0 && Math.abs(q.lat) > JOIN)});
     if (!away[n] && fresh(mine?.(k))) nodes.push({lat: mine(k), dy: 0, map: true, mine: true, off: null});
     if (bored) for (const q of nodes) q.rock = !q.away && behind(list, q.lat);
     // by：這一格和上一格旁邊的車。一格之間橫跳時，斜著走的那 10 公尺會不會掃到
@@ -161,9 +163,9 @@ export function thread(grid, ka, kb, {wish, seen, ban, keep, mine}) {
 // 一個站間裡所有鄰車的走法。own、cars 的 points 是照地圖推算的行駛曲線，lane(k) 是地圖股道橫距。
 export function createTraffic(grid, from, to) {
   const ka = Math.floor(from / STEP), kb = Math.ceil(to / STEP), held = new Map();
-  let me = null, clock = 0, limit = 0, run = null;
+  let me = null, clock = 0, limit = 0, heed = 0, run = null; // heed：只管這個時刻以前的衝突
   // 兩車在同一格的時段有沒有碰到；只看 HORIZON 內會發生的
-  const near = (o, k, a, b) => { const j = k - o.ka; return o.off[j] > -Infinity && o.on[j] - CLEAR < b && a < o.off[j] + CLEAR && Math.max(o.on[j], a) < limit; };
+  const near = (o, k, a, b) => { const j = k - o.ka; return o.off[j] > -Infinity && o.on[j] - CLEAR < b && a < o.off[j] + CLEAR && Math.max(o.on[j], a) < heed; };
   // 本車能從上方飛過去的格子：前後 SKY 公尺都不在隧道裡。那裡的鄰車照地圖留在本車這一股
   const above = k => { if (!me.over) return false; for (let i = -SKY / STEP; i <= SKY / STEP; i++) if (grid(k + i).bored) return false; return true; };
   // 每格看得到的時段：車頭走到它後方 ahead 起，到越過它 behind 為止；more 為前後再多看幾公尺
@@ -180,6 +182,8 @@ export function createTraffic(grid, from, to) {
     const s = Math.sign(x.shift - x.was), t = x.start + (c - x.start - x.was) / (1 + s * x.rate);
     return t < x.start ? c - x.was : (t - x.start) * x.rate < Math.abs(x.shift - x.was) ? t : c - x.shift;
   };
+  // 這班車自己的時鐘 → 畫面時刻：它走得比班表慢（pace 小於 1）時，同一段路要花比較久
+  const real = (car, t) => { const w = t - clock, p = car.pace ?? 1; return p === 1 || !(w > 0) ? t : w < LASTS * p ? clock + w / p : t + LASTS * (1 - p); };
   // 提早到終點站的車停在那裡，等地圖上那班也到了才一起收掉
   const till = (car, off, t) => off === car.gone ? Math.max(off, t) : t;
   // 照某個時差與挪動量試一次；late 代表現在先不動，晚一點才開始加；stop 代表停下來等
@@ -190,7 +194,7 @@ export function createTraffic(grid, from, to) {
     let lo = Infinity, hi = -Infinity;
     for (let k = ka; k <= kb; k++) {
       const j = k - ka; if (occ.on[j] === Infinity) { on[j] = Infinity; off[j] = -Infinity; continue; }
-      const a = on[j] = when(occ.on[j], time), b = off[j] = till(car, occ.off[j], when(occ.off[j], time)), into = more => { const [u, v] = me.see(k, more); return a < v && u < b && Math.max(a, u) < limit; };
+      const a = on[j] = stop ? when(occ.on[j], time) : real(car, when(occ.on[j], time)), b = off[j] = till(car, occ.off[j], stop ? when(occ.off[j], time) : real(car, when(occ.off[j], time))), into = more => { const [u, v] = me.see(k, more); return a < v && u < b && Math.max(a, u) < limit; };
       // 已經離開的格子不再算。2＝畫面外、只為了晚點放手才留著的
       if (b >= clock - 1 && (seen[j] = into(car.long) ? 1 : car.shown && into(car.long + LINGER) ? 2 : 0)) { if (k < lo) lo = k; hi = k; }
     }
@@ -198,14 +202,14 @@ export function createTraffic(grid, from, to) {
     if (hi < lo) return out;
     // 剛才還看不到的車，不能這一刻忽然冒在近處，也不能從本車前方換到後方（或反過來）：乘客會等不到它，或再會一次
     if (car.hidden && (close(on, off, car.wish, car.hidden, shift !== car.last) || car.where * side(spot(car.points, stop ? halt(clock, stop) : clock + time.was)) < 0)) { out.cost = Infinity; return out; }
-    const bans = Array(n);
+    const bans = Array(n), same = calm(car, time) && !move;
     for (let k = lo; k <= hi; k++) {
       const j = k - ka; if (!seen[j]) continue; let l = null;
-      if (near(me.occ, k, on[j], off[j]) && !above(k)) { l = [0]; l.own = true; }
-      for (const o of fixed) { if (!o.z || !o.seen[j]) continue; const p = o.z.path[k - o.z.ka]; if (p && !p.rock && !p.away && near(o.occ, k, on[j], off[j])) (l ||= []).push(p.lat); }
+      if (near(me.occ, k, on[j], off[j]) && !above(k) && !(same && trust(car, me, k))) { l = [0]; l.own = true; }
+      for (const o of fixed) { if (!o.z || !o.seen[j]) continue; const p = o.z.path[k - o.z.ka]; if (p && !p.rock && !p.away && !(same && o.calm && trust(car, o, k)) && near(o.occ, k, on[j], off[j])) (l ||= []).push(p.lat); }
       if (l) bans[j] = l;
     }
-    out.z = thread(grid, Math.max(ka, lo - 1), Math.min(kb, hi + 1), {wish: car.wish, seen: k => seen[k - ka], ban: k => bans[k - ka], keep: car.keep, mine: me.lane});
+    out.z = thread(grid, Math.max(ka, lo - 1), Math.min(kb, hi + 1), {wish: car.wish, seen: k => seen[k - ka], ban: k => bans[k - ka], keep: car.keep, mine: me.lane, exact: car.exact});
     out.cost = out.z.cost; out.bans = bans; return out;
   }
   // 此刻有看得見的車身在本車前後 CLOSE 公尺內；level 為 1 只看車頭前方。moved 為換了時差，挪到旁邊另一條路線上也算，馬上就會匯進來
@@ -216,8 +220,35 @@ export function createTraffic(grid, from, to) {
   // 忽然冒出來雖然難看，仍好過兩車疊在一起。真的沒辦法時，先准它在遠處換到本車的另一頭，再來才准冒在近處，先試車頭後方
   function best(car, fixed) {
     let x = search(car, fixed);
-    if (car.hidden) for (const hidden of [2, 1, 0]) { if (x.cost < BAN) break; const y = search({...car, where: 0, kept: null, hidden}, fixed); if (y.cost < x.cost) x = y; }
-    return x;
+    const early = x => { if (car.hidden) for (const hidden of [2, 1, 0]) { if (x.cost < BAN) break; const y = search({...car, where: 0, kept: null, hidden}, fixed); if (y.cost < x.cost) x = y; } return x; };
+    // 眼前那班佔著本車的本線、地圖又讓它停在那裡等，SOON 秒內就要碰到了：先准它換到旁邊的股道；換不過去的，照地圖上兩車的相對位置擺（地圖上本來就沒碰到）。都比穿過去好。
+    // 還早的先不動：地圖多半會讓其中一班停下來，提早換股反而是平白在眼前橫跳。還沒進到眼前的隨時可以換
+    if (x.cost < BAN) return early(x);
+    let spare = null;
+    // 怎麼排都排不開：遠的留給地圖自己解（多半會讓其中一班停下來），先照原本的走、只避開 LASTS 秒內的。為了躲遠的硬排，眼前反而會碰到
+    if (car.keep) { heed = clock + LASTS; const y = asis(car, fixed); heed = limit; if (y.cost < BAN || calm(car, y) && !hits(car, y, fixed)) spare = y; else if (!hits(car, x, fixed)) spare = early(x); if (spare) return spare; }
+    // 兩種都行就選眼前車身移得少的
+    const moved = y => { let d = 0; if (car.keep) for (let k = y.z.ka; k <= y.z.kb; k++) { const v = car.keep(k); if (v != null) d = Math.max(d, Math.abs(y.z.path[k - y.z.ka].lat - v)); } return d; };
+    const two = [car.keep && search({...car, keep: null}, fixed), search({...car, keep: null, exact: true, wish: k => { const w = car.lane(k), o = me.lane(k); return w == null || o == null ? car.wish(k) : [w - o, 1]; }}, fixed)].filter((y, i) => y && y.cost < BAN && y.z && !(i && y.away));
+    if (two[1] && moved(two[1]) < moved(two[0]) - 1) two.shift();
+    return two[0] ? early(two[0]) : spare || early(x);
+  }
+  // 就畫在地圖上的位置
+  const calm = (car, x) => !x.shift && !x.stop && !car.now;
+  // 兩班都畫在地圖上的位置、地圖上也在同一股：先後與距離地圖會顧好（該等的會讓它等），不必照班表推估去避開
+  // 只在一格上碰頭、前後都岔開的是立體交叉，地圖不會讓它們互等
+  const near1 = (car, o, k) => Math.abs((car.lane(k) ?? 99) - (o.lane(k) ?? -99)) < WIDTH, trust = (car, o, k) => near1(car, o, k) && (near1(car, o, k - 1) || near1(car, o, k + 1));
+  // 照這樣走，SOON 秒內會不會碰到本車或別班車（own 往內縮 PAD，抵掉對方身上多留的）
+  // 對方已經擺在本車要經過的地方、地圖上卻不跟本車同一股：地圖不會讓本車停下來等它，far 秒前就換，不要拖到眼前
+  function hits(car, x, fixed) {
+    if (!x.z) return false; const {on, off} = x.occ, own = me.bare ??= occupy(me.still ? [] : me.points, ka, kb, 0, -PAD), same = calm(car, x), soon = clock + (me.hold ? 8 * SOON : SOON), far = Math.max(soon, clock + 4 * SOON); // 地圖讓本車停著等：確定會碰到，趁對方還遠就換
+    for (let k = x.z.ka; k <= x.z.kb; k++) {
+      const j = k - ka, p = x.z.path[k - x.z.ka]; if (!x.seen[j] || p.away || p.rock || on[j] >= soon) continue;
+      const meet = (o, lat, by = soon) => Math.abs(p.lat - lat) < WIDTH && o.on[j] < by && Math.max(clock, o.on[j], on[j]) + .5 < Math.min(o.off[j], off[j]);
+      if (!above(k) && !(same && trust(car, me, k)) && meet(own, 0, on[j] <= clock ? far : soon)) return true;
+      for (const o of fixed) { if (same && o.calm && trust(car, o, k)) continue; const q = o.seen[j] && o.z?.path[k - o.z.ka]; if (q && !q.rock && !q.away && meet(o.occ, q.lat)) return true; }
+    }
+    return false;
   }
   // 這一格有沒有別股讓得開本車：畫面上畫出來的，或地圖上那班車本來就走在別股
   const open = (car, k) => grid(k).some(q => Math.abs(q.lat) >= OPEN) || Math.abs(car.wish(k)[0] ?? 0) >= OPEN;
@@ -226,6 +257,8 @@ export function createTraffic(grid, from, to) {
     let i = 1; while (i < points.length - 1 && points[i][0] < t) i++;
     const p = points[i - 1], q = points[i], f = Math.max(0, Math.min(1, (t - p[0]) / (q[0] - p[0]))); return [p[1] + (q[1] - p[1]) * f, p[2] + (q[2] - p[2]) * f];
   }
+  // 照某個時差，此刻有沒有車身在可視範圍
+  const inView = (car, shift) => { const e = spot(car.points, clock + shift); return Math.min(...e) < me.head + me.front && Math.max(...e) > me.head - me.back; };
   // 在本車的前方 1、後方 -1，還是並排 0
   const side = e => Math.min(...e) > me.head ? 1 : Math.max(...e) < me.rear ? -1 : 0;
   // 對向車照這些時段走（再提早 early 秒），within 秒內會在哪一格單線上碰到本車。attempt 只看 HORIZON 秒，差一點點就放行的話，越靠近越不夠
@@ -268,7 +301,7 @@ export function createTraffic(grid, from, to) {
   function waits(car, k) {
     const out = [];
     for (let from = null; k <= kb && out.length < 3; k++) {
-      if (!open(car, k)) { from = null; continue; } from ??= k;
+      if (!open(car, k) || car.wish(k)[0] == null) { from = null; continue; } from ??= k;
       if ((k - from) * STEP < car.long + 2 * FOUL) continue;
       const w = park(car, from); if (w) out.push(w);
       while (k < kb && open(car, k + 1)) k++;
@@ -276,10 +309,18 @@ export function createTraffic(grid, from, to) {
     return out;
   }
   // 先照地圖；不行就挪 SLIDE 公尺以內；差幾秒的整段提早或延後。單線上碰頭的停下來等，等不成才加大時差。需要的時差晚點再加也來得及時，現在先照地圖走。
+  // 沿用現在的安排
+  const asis = (car, fixed) => { const {kept} = car; return kept ? attempt(car, kept.shift, fixed, car.move, false, RATE, kept.stop) : attempt(car, car.shift, fixed, car.move, false, car.rate, car.stop); };
   function search(car, fixed) {
     // 畫面上的先後跟地圖不同（在等本車、或已經提早會過了）：安排沿用到兩邊一致為止，才不會不見或再會一次
-    const {kept} = car, base = kept ? kept.shift : car.shift, plain = kept ? attempt(car, base, fixed, car.move, false, RATE, kept.stop) : attempt(car, base, fixed, car.move, false, car.rate, car.stop); let top = plain;
-    if (top.cost < JUMP && car.since == null) return top;
+    const {kept} = car, base = kept ? kept.shift : car.shift, plain = asis(car, fixed); let top = plain;
+    if (top.cost < JUMP && car.since == null) {
+      // 地圖讓本車停著等，多半就是等這班對向車過去：它在車窗裡晚到的，趁現在追回地圖的位置，免得本車開走時它還擋在前面
+      if (me.hold && car.way < 0 && car.shift < 0 && !car.stop && !kept) { const x = attempt(car, 0, fixed); if (x.cost < top.cost + TIGHT) return x; }
+      // 剛好隔一個車寬的，車角會擦到：還沒看到的車先前後挪幾公尺。對向車只往後挪：它可能在道岔外停下來等，往前挪車頭就伸進本車的路
+      if (!car.shown && !kept && !car.stop && top.bans?.some(l => l?.own) && top.cost >= TIGHT) for (let m = 5; m <= SLIDE; m += 5) for (const v of car.way < 0 ? [-m] : [m, -m]) { const x = attempt(car, base, fixed, v); if (x.cost < top.cost - TIGHT / 2) return x; }
+      return top;
+    }
     const good = x => { if (x.cost < JUMP) return true; if (x.cost < top.cost - JUMP) top = x; return false; };
     if (car.past) { const x = attempt(car, car.past, fixed); if (good(x)) return x; }
     // 停著等的車多等一會兒，畫面上不會動：等到再開之後不會碰上別班車
@@ -302,7 +343,17 @@ export function createTraffic(grid, from, to) {
         y.shift = car.now; y.wait = s; return y;
       }
     };
-    x = nudge(2, NUDGE, 1, -1); if (x) return x;
+    // 同向匯進同一股：地圖上誰先到匯合點就照誰先走。本車先到的讓它延後跟在後面，它先到的才提早；這樣排不開再試另一邊
+    let lead = 0; if (car.way > 0) for (let j = 0; j <= kb - ka; j++) if (plain.bans?.[j]?.own && Math.abs(plain.z.path[j + ka - plain.z.ka]?.lat ?? 9) < WIDTH) { lead = me.occ.on[j] < real(car, car.occ.on[j]) ? -1 : 1; break; }
+    x = lead ? nudge(2, NUDGE, lead) || nudge(2, NUDGE, -lead) : nudge(2, NUDGE, 1, -1);
+    // 要延後的車，算出來剛好讓得開的秒數會越跑越不夠：前面那班在地圖上起步常比班表曲線慢。還停著的多停幾秒、還沒看到的晚幾秒出現，畫面上看不出來；原本看得到的不能因此退到畫面外
+    if (x && k == null && (x.wait ?? x.shift) < base) for (const d of [EXTRA, EXTRA / 2]) {
+      const s = (x.wait ?? x.shift) - d; if (car.shown ? s < car.still[0] : inView(car, x.shift) && !inView(car, s)) continue;
+      const y = attempt(car, s, fixed); if (y.cost < JUMP) return y;
+    }
+    // 提早出站的也一樣：本車在地圖上追回落後時走得比班表快，會追上去
+    if (x && k == null && (x.wait ?? x.shift) > base && (!car.shown || car.still[1] > car.now)) for (const d of [EXTRA / 2, EXTRA / 4]) { const y = attempt(car, (x.wait ?? x.shift) + d, fixed); if (y.cost < JUMP) return y; }
+    if (x) return x;
     if (k != null) {
       if (facing(car, k) && (x = nudge(NUDGE + 5, EARLY, 1))) return x;
       if (x = elsewhere(k)) return x;
@@ -356,15 +407,13 @@ export function createTraffic(grid, from, to) {
       const x = rest(k); if (Math.abs(x) >= .3 && lane(k) != null) return [lane(k) - x, 4];
       // 本車另走一條路線時，地圖上走本線的車不在本車旁邊
       if (far.has(k) && Math.abs(lane(k) ?? 9) < 1.6) return [null, 0];
-      const w = wanted(lane(k), own(k), moved.some(([a, b]) => k >= a && k < b), yards.has(k));
-      // 本車已經開過去的地方不必再對調，照地圖原位
-      return w[1] > 1 && k * STEP < me.rear - SLIDE ? [lane(k), 0] : w;
+      const w = wanted(lane(k), own(k), moved.some(([a, b]) => k >= a && k < b), false);
+      // 後面看不到的地方不必再對調，照地圖原位；看得到的這一段一律對調，不然跟來的車會跟還沒走遠的車擠在同一股
+      return w[1] > 1 && k * STEP < me.head - me.back - SLIDE && !me.swap.has(k) ? [lane(k), 0] : w;
     }}); return v.at;
   }
   // 現在這一刻已經加上去的時差
   const live = (h, now) => { if (h.stop) return halt(now, h.stop) - now; const d = h.shift - h.was; return h.was + Math.sign(d) * Math.min(Math.abs(d), Math.max(0, now - h.from) * h.rate); };
-  // 已經停在等的地方（或等完開走了）
-  const stands = (s, now) => now >= s.at + s.lag + s.brake / 2;
   // 停在原地不動的這段時間，時差在這個範圍內怎麼改，畫面上都不會動
   function still(points, now, at) {
     let i = 0; while (i < points.length - 1 && points[i + 1][0] <= now + at) i++;
@@ -373,24 +422,24 @@ export function createTraffic(grid, from, to) {
     return [Math.min(at, points[a][0] - now), Math.max(at, points[b][0] - now)];
   }
   // 上一次的安排接到現在。本車過去了、它也追上地圖（或根本還沒走到停的地方）：不用等了，照地圖走。redo 為本車在地圖上瞬移過，得重新看。
-  // 地圖上這班車瞬移（leap）或停住時 at 會往後跑：已經站著的照樣站著、等地圖也開到這裡才一起走；還在路上又晚到的趁這時候追上
+  // 地圖上這班車瞬移（leap）或停住時 at 會往後跑：已經站著的照樣站著、等地圖也開到這裡才一起走；還在路上又晚到的趁這時候追上；煞車煞到一半的接著煞，不從頭來過
   function resume(h, sec, now, redo, leap) {
-    if (!h.stop) return h; const {stop: s} = h, at = now + s.sec - sec, late = stands(s, now) ? Math.min(s.lag, now - at - s.brake / 2) : s.lag > 0 && !leap ? Math.max(0, s.lag - Math.max(0, at - s.at)) : s.lag, stop = {...s, at, lag: late};
+    if (!h.stop) return h; const {stop: s} = h, at = now + s.sec - sec, late = s.stood ? Math.min(s.lag, now - at - s.brake / 2) : !leap && now > s.at + s.lag - s.brake / 2 ? s.lag - Math.max(0, at - s.at) : s.lag > 0 && !leap ? Math.max(0, s.lag - Math.max(0, at - s.at)) : s.lag, stop = {...s, at, lag: late};
     return stop.go <= now && !redo && at <= now + s.early && halt(now, stop) - now >= s.early ? {...h, stop: null, shift: s.early, was: s.early} : {...h, stop};
   }
   // now 為現在秒數。points 要涵蓋 −SHIFT 到 HORIZON＋SHIFT（本車從 0 起）。rev 變了代表這班車在地圖上瞬移（誤點更新），畫面會淡出重排，不受原本股道限制。
   function plan(now, own, cars) {
-    clock = now; limit = now + HORIZON; const first = run !== own.rev; if (first) for (const [key, h] of held) if (!h.stop) held.delete(key); run = own.rev;
-    me = {still: !!own.still, sec: own.sec, points: own.points, occ: occupy(own.still ? [] : own.points, ka, kb, 0, PAD), lane: own.lane, over: own.over, head: own.points[0][1], rear: own.points[0][2]}; const front = own.ahead ?? AHEAD, back = own.behind ?? own.len + 80;
-    me.see = sight(own.points, front, back);
+    clock = now; heed = limit = now + HORIZON; const first = run !== own.rev; if (first) for (const [key, h] of held) if (!h.stop) held.delete(key); run = own.rev;
+    me = {still: !!own.still, hold: own.hold, sec: own.sec, points: own.points, occ: occupy(own.still ? [] : own.points, ka, kb, 0, PAD), lane: own.lane, over: own.over, head: own.points[0][1], rear: own.points[0][2], swap: new Set()}; const front = own.ahead ?? AHEAD, back = own.behind ?? own.len + 80;
+    Object.assign(me, {front, back, see: sight(own.points, front, back)});
     const list = cars.map(c => {
       // 地圖上瞬移的車重新安排；已經停著等的不受影響，照樣停在那裡
-      const h = held.get(c.key), leap = !!h && h.rev !== c.rev, old = !h || leap && !(h.stop && (h.stop.sec <= c.sec || stands(h.stop, now))) ? null : resume(h, c.sec, now, first, leap), move = old?.z ? old.move : 0, occ = occupy(c.points, ka, kb, move, room(move), c.gone), car = {...c, occ, old, move, wish: wishOf(c.lane), long: Math.abs(c.points[0][1] - c.points[0][2]) || 0, way: Math.sign(c.points[0][1] - c.points[0][2]), stop: null, wait: null, kept: null, since: null, shown: false, now: 0, shift: 0, last: old && !old.away ? live(old, now) : 0, rate: old?.rate || RATE};
+      const h = held.get(c.key), leap = !!h && h.rev !== c.rev, old = !h || leap && !(h.stop && (h.stop.sec <= c.sec || h.stop.stood)) ? null : resume(h, c.sec, now, first, leap), move = old?.z ? old.move : 0, occ = occupy(c.points, ka, kb, move, room(move), c.gone), car = {...c, occ, old, move, wish: wishOf(c.lane), long: Math.abs(c.points[0][1] - c.points[0][2]) || 0, way: Math.sign(c.points[0][1] - c.points[0][2]), stop: null, wait: null, kept: null, since: null, shown: false, now: 0, shift: 0, last: old && !old.away ? live(old, now) : 0, rate: old?.rate || RATE};
       if (old?.z) {
         // 已經在乘客眼前的車身不換股。車身有一部分進到可視範圍，整列都畫；剛駛出範圍的多留 LINGER 公尺才放手，免得重排時又回到眼前
         const at = live(old, now), rock = k => old.z.path[k - old.z.ka]?.rock, body = k => { const j = k - ka; return old.seen[j] && !rock(k - 1) && !rock(k) && !rock(k + 1) && occ.on[j] - at <= now + 1 && till(c, occ.off[j], occ.off[j] - at) >= now - 1; }, here = k => { if (!body(k)) return false; const [u, v] = me.see(k, old.shown ? LINGER : 0); return u <= now + 1 && v >= now - 1; };
         for (let k = old.z.ka; k <= old.z.kb; k++) if (here(k)) { car.shown = true; break; }
-        if (car.shown) { car.now = at; car.shift = old.shift; if (old.stop) { car.stop = again(car, old.stop, first && side(spot(c.points, now + at)) >= 0); car.shift = car.stop.shift; } car.still = still(c.points, now, at); car.keep = k => body(k) ? old.z.at(k) : null; }
+        if (car.shown) { car.now = at; car.shift = old.shift; if (old.stop) { car.stop = again(car, old.stop, first && side(spot(c.points, now + at)) >= 0); car.shift = car.stop.shift; } car.still = still(c.points, now, at); car.keep = k => body(k) ? old.z.at(k) : null; for (let k = old.z.ka; k <= old.z.kb; k++) if (body(k) && Math.abs(old.z.at(k) - (c.lane(k) ?? old.z.at(k))) >= 1.6) me.swap.add(k); }
       }
       // where 為車窗裡這班車在本車的前方或後方
       car.where = old ? old.away ? 1 : side(spot(c.points, now + car.last)) : 0;
@@ -408,7 +457,7 @@ export function createTraffic(grid, from, to) {
     list.sort((a, b) => !!b.shown - !!a.shown || (a.old?.no ?? 1e9) - (b.old?.no ?? 1e9));
     const pass = order => {
       const out = []; let cost = 0;
-      for (const car of order) { const x = best(car, out); Object.assign(x, {key: car.key, rev: car.rev, no: car.old?.no ?? now, from: now, shown: car.shown, past: car.past && x.shift === car.past ? car.past : 0}); const late = x.wait ?? x.shift; cost += x.cost + (x.stop || x.away || late < 0 && car.way < 0 && !car.shown ? -late : Math.abs(late) * 10) + Math.abs(x.move); out.push(x); }
+      for (const car of order) { const x = best(car, out); Object.assign(x, {key: car.key, lane: car.lane, calm: calm(car, x) && !x.move, rev: car.rev, no: car.old?.no ?? now, from: now, shown: car.shown, past: car.past && x.shift === car.past ? car.past : 0}); const late = x.wait ?? x.shift; cost += x.cost + (x.stop || x.away || late < 0 && car.way < 0 && !car.shown ? -late : Math.abs(late) * 10) + Math.abs(x.move); out.push(x); }
       return [out, cost];
     };
     let [done, sum] = pass(list);
@@ -451,12 +500,14 @@ export function createTraffic(grid, from, to) {
   // 晚到的車照樣開進站、提早開走的（gone）照樣往前開，都不會陪著地圖凍在半路
   function slip(key, d, wait, gone) {
     const h = held.get(key), to = v => v < 0 ? Math.min(0, v - d) : wait && !gone ? 0 : v && v - d;
-    if (h && !h.stop && !h.away && (h.shift || h.was)) held.set(key, {...h, shift: to(h.shift), was: to(h.was)});
+    if (h && !h.stop && !h.away && (h.shift || h.was)) held.set(key, {...h, shift: to(h.shift), was: to(h.was), from: wait && d < 0 ? h.from - d : h.from}); // 地圖停住時，加到一半的時差先停在那裡，不然畫面會倒退
   }
-  return {plan, take, slip, held, ka, get run() { return run; }, set run(v) { run = v; }, shiftAt: (key, now) => { const h = held.get(key); return h ? live(h, now) : 0; },
+  // 地圖上這班車走得比時鐘慢 d 秒（快為負）：正在加的時差跟著它自己的快慢加。照時鐘加的話，它慢下來時畫面會停住、甚至往回退
+  function drag(key, d) { const h = held.get(key); if (h && !h.stop && h.shift !== h.was) held.set(key, {...h, from: h.from + d}); }
+  return {plan, take, slip, drag, held, ka, get tight() { for (const h of held.values()) if (h.z && h.cost >= BAN) return true; return false; }, get run() { return run; }, set run(v) { run = v; }, shiftAt: (key, now) => { const h = held.get(key); return h ? live(h, now) : 0; },
     // 停下來等的車：此刻該畫在班表第幾秒的位置、走得多快（1 為照常）；還沒開始煞車或沒在等的回 null。sec 為地圖上此刻的班表秒：停等只會讓車比地圖晚，地圖上還沒開走就照樣站著
     stopAt(key, now, sec) {
       const h = held.get(key)?.stop; if (!h || now <= h.at + h.lag - h.brake / 2) return null;
-      const x = h.at + h.lag + h.brake / 2 - now, y = now - h.go; const s = h.sec + halt(now, h) - h.at, top = Math.max(sec + h.early, stands(h, now) ? h.sec : -Infinity); return s > top ? {sec: top, pace: 1, map: true} : {sec: s, pace: x > 0 ? x / h.brake : y <= 0 ? 0 : y < h.gain ? y / h.gain : 1};
+      const x = h.at + h.lag + h.brake / 2 - now, y = now - h.go; const s = h.sec + halt(now, h) - h.at, top = Math.max(sec + h.early, (h.stood ||= Math.min(s, sec + h.early) >= h.sec - .01) ? h.sec : -Infinity); return s > top ? {sec: top, pace: 1, map: true} : {sec: s, pace: x > 0 ? x / h.brake : y <= 0 ? 0 : y < h.gain ? y / h.gain : 1};
     }, moveOf: key => held.get(key)?.move || 0};
 }

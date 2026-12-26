@@ -12,6 +12,9 @@ export async function replayDay(page,setup,date,input,output,station) {
   // 上限實驗（只供量測，不是產品行為）：RAIL_LOOKAHEAD=N 讓每一包先看到之後 N 分鐘的實報，
   // 等同畫面延後 N 分鐘顯示。用來分辨互穿有多少來自誤點晚報。
   const lookN=Number(process.env.RAIL_LOOKAHEAD||0);
+  // TRA_SUB=.4 在兩個整秒之間每 .4 秒再畫一格，只看車身有沒有重疊，不進其他統計。
+  const sub=Number(process.env.TRA_SUB||0);
+  if (!(sub>=0 && sub<1)) throw Error('TRA_SUB 必須介於 0 到 1');
   const inspect=String(process.env.TRA_CLOCK_TRAINS||'').split(',').filter(Boolean);
   const minute=process.env.TRA_MINUTE_START==='1';
   // 兩種考卷分開。帶歷史時只採當輪之前已收到的記錄，缺歷史的分鐘照常檢查。
@@ -29,7 +32,7 @@ export async function replayDay(page,setup,date,input,output,station) {
     throw Error('回放檔需完整涵蓋指定日期的 1,440 分鐘');
   if (date!==setup.serviceDate || setup.traTotal!==setup.hasCovered || !setup.physicalReady)
     throw Error('班表服務日或實體路徑覆蓋不符');
-  const meta=await page.evaluate(({midnight,station,clockAudit,inspect,lookN})=>{
+  const meta=await page.evaluate(({midnight,station,clockAudit,inspect,lookN,sub})=>{
     const lookStats={rows:0,changed:0,pinned:0};
     function foresee(all,k,s) {
       const body=all[k], srcMs=Date.parse(body.at), fut=[];
@@ -73,6 +76,8 @@ export async function replayDay(page,setup,date,input,output,station) {
     const ref=station && state.stnInfoMap[traStnKey(station)];
     if (station && !ref) throw Error('無此站 '+station);
     const roster=state.trains.filter(tr=>tr.sys==='tra_sched'&&!tr.loop);
+    // 山海號、平原號（虛構環島列車）畫在同一張圖上，疊車一併算；不進班表、即時資料與等待的統計。
+    const loops=state.trains.filter(tr=>tr.sys==='tra_sched'&&tr.loop);
     const tmeta={};
     for (const t of roster) {
       const m=__modelOf(t);
@@ -90,7 +95,7 @@ export async function replayDay(page,setup,date,input,output,station) {
       observedArrivals:0,observedDepartures:0,nominalDwellSeconds:0,atReportBoundary:0,
       inputRows:0,excluded:[],errors:[],
       previewSeconds:0,previewOutside:0,positionMismatch:0,inferMismatch:0,inferredSeconds:0,
-      followSeconds:0,followMax:0,followMismatch:0,leadSeconds:0,leadMax:0,
+      followSeconds:0,followMax:0,followMismatch:0,leadSeconds:0,leadMax:0,hiddenSeconds:0,
       inferred:{},plannedDwell:0,details:{previewOutside:[],positionMismatch:[],inferMismatch:[],clockMismatch:[],followMismatch:[]},behind:0,ahead:0,maxBehind:null,maxAhead:null,samples:[]} : null;
     const wanted=new Set(inspect);
     const note=(k,o)=>{ if (audit.details[k].length<20) audit.details[k].push(o); };
@@ -100,15 +105,21 @@ export async function replayDay(page,setup,date,input,output,station) {
       const own=trainPosAt(tr,sec-delay), lag=blockHoldSec(tr), q=lag ? trainPosAt(tr,sec-delay-lag) : own;
       const brief=x=>x?{i:x.stopIndex,dwell:!!x.dwell,ch:x.chainageM,route:x.route?.id}:null;
       audit.checks++;
-      // 已申報的落後（跟車、讓對向）不超過 60 秒、提前（讓對向先走完）不超過 30 秒，而且停在哪個正式停靠站要跟本班自己的時鐘相同。
+      // 畫面比自己的時鐘慢多久沒有上限，但變慢要查得到是被哪一班擋著（見 waitCause，全日重播一律檢查）。
+      // 畫面比時鐘早只准早到「TDX 已回報到了前面的站」所證明的那麼多。
       if (lag) {
-        const at=x=>x?.dwell && st[x.stopIndex].stop!==false ? x.stopIndex : null;
         if (lag>0) { audit.followSeconds++; audit.followMax=Math.max(audit.followMax,lag); }
         else { audit.leadSeconds++; audit.leadMax=Math.max(audit.leadMax,-lag); }
-        if (!(lag>=-30 && lag<=60) || at(own)!==at(q)) {
+        if (lag< -(_traLF.a.get(tr)?.ex||0)-2) {
           audit.followMismatch++;
           note('followMismatch',{no,sec,delay,lag,own:brief(own),screen:brief(q)});
         }
+      }
+      // 始發站那一股還有別班在，還沒登場。只准發生在從來沒畫出來過的車。
+      if (!p && q && traLFHidden(tr)) {
+        audit.hiddenSeconds++;
+        if (visible[tr.train]) { audit.positionMismatch++; note('positionMismatch',{no,sec,delay,screen:null,clock:brief(q),hidden:true}); }
+        return;
       }
       const same=!!p===!!q && (!q || (p.route?.id===q.route?.id && p.stopIndex===q.stopIndex &&
           p.dwell===q.dwell && Math.abs(p.chainageM-q.chainageM)<.001));
@@ -188,6 +199,40 @@ export async function replayDay(page,setup,date,input,output,station) {
       if (wanted.has(no) && (sec%60===0 || sec===27073 || sec===25619)) audit.samples.push(sample());
     }
     let previous=new WeakMap(), recent=new WeakMap(), counted=new WeakMap();
+    // 這一刻畫面比自己的時鐘慢，是因為哪一班：擋在前面或照先後該先走的車號；官方更新後重新站位的那一刻記「校正」。
+    // 每一步都先把下一秒算好，原因記在那一筆（ahead）；有新誤點而重算的看重算後的。
+    let ahead=new Map();
+    const waitCause=tr=>{ const z=_traLF.a.get(tr), by=z?.by || ahead.get(tr)?.by; return by ? String(by.train) : z?.put ? '校正' : null; };
+    let waited=new WeakMap(); const noCause=[];
+    // 官方說已經在始發站月台上（到站時刻已過）、畫面卻還沒有的班次：秒數，以及其中那一股上根本沒有別班車的秒數（empty）。
+    // midway＝半路上找不到地方放、整班沒畫的；forced＝怎麼排都排不開、直接疊著畫的。
+    // rewind＝沒收到新資料、自己的時鐘也沒跳，畫面卻往回退 30 秒以上的（開出站又被拉回去）。下一秒的位置早一秒排好，所以新資料到的那一秒和再下一秒都不算。
+    const lateShow={}, midway=[], forced=[], rewind=[]; let placed=new Map(), packets=[];
+    function checkShown(s) {
+      for (const F of _traLF.hidden) {
+        const sc=F.r.schedule;
+        if (!F.org) { if (midway.length<200) midway.push([s,F.tr.train]); continue; }
+        if (F.pre>sc[0].depSec-sc[0].arrSec) continue;
+        const z=lateShow[F.tr.train]??={from:s,seconds:0,empty:0};
+        z.seconds++; if (F.why!=='有車') z.empty++;
+        z.by=F.by ? String(F.by.tr.train) : null;
+      }
+      for (const F of _traLF.last||[]) if (F.bad && forced.length<200) forced.push([s,F.tr.train]);
+      const now=new Map();
+      for (const [tr,q] of _traLF.a) {
+        const p=placed.get(tr); now.set(tr,q);
+        if (p && packets.every(z=>z===state.live) && q.t>p.t-1.5 && p.x-q.x>30 && rewind.length<200) rewind.push([s,tr.train,Math.round(p.x-q.x)]);
+      }
+      placed=now; packets=[state.live,packets[0]];
+    }
+    function checkWait(tr,s,hold) {
+      const was=waited.get(tr), own=s-liveDelaySec(tr), x=_traLF.a.get(tr)?.x;
+      const why=waitCause(tr) || (was && was.x===x ? was.why : null); // 一步也沒動的，原因跟上一秒一樣（官方更新的那一刻原地重算，不另外記）
+      // 推定留站放行的那一秒畫面會晚一格（一秒以內），接著幾秒追回；提早到的（負值）等自己的時鐘追上；
+      // 新的一分鐘把誤點調小、自己的時鐘一次往前跳，車接著追——都不是在等別班。
+      if (was && was.s===s-1 && hold>1.05 && hold>was.hold+.02 && own<was.own+1.05 && !why && noCause.length<200) noCause.push([s,tr.train,+was.hold.toFixed(2),+hold.toFixed(2)]);
+      waited.set(tr,{s,hold,own,x,why});
+    }
     // 與當秒實際收到的 TDX 誤點比較。沒有回報時不把缺值當作準點，也不以漸變後的值代替原值。
     const timing={}, visible={},protection={};
     // 逐班記錄畫面上的站序變化與收到的實報，供事後核對到離站時間。不影響任何判定。
@@ -235,26 +280,26 @@ export async function replayDay(page,setup,date,input,output,station) {
       } else if (!q.length) recent.delete(t);
       return prior;
     }
+    const stopsOf=t=>(t.loop ? S21Loop.trip(t) : t).stops;
     const details=({t,p,m,prior})=>({
       prior,
-      n:String(t.train),id:m.id,i:p.stopIndex,st:t.stops[p.stopIndex].name,to:t.stops[p.stopIndex+1]?.name,
+      n:String(t.train),id:m.id,i:p.stopIndex,st:stopsOf(t)[p.stopIndex].name,to:stopsOf(t)[p.stopIndex+1]?.name,
       d:!!p.dwell,h:blockHoldSec(t),shift:blockRunDelay(t),raw:liveDelaySec(t),dl:state.live.map.get(String(t.train)),
       routeId:p.route.id,chainageM:p.chainageM,formationFacing:p.formationFacing,lat:p.lat,lon:p.lon
     });
     // 同時量首開前用來判定進路的歷史。不可把互穿提前到畫面出現前就算成零。
-    let opening=null, priorHold=new Map();
+    let opening=null;
     const step=updateBlockHolds;
     updateBlockHolds=function(...args) {
+      ahead=_traLF.b;
       const result=step(...args);
       if (!_traPrime || !opening) return result;
       const sampled=[];
       opening.steps++;
       for (const tr of _traPrime.trains) {
-        const p=trainPos(tr,state.simSec), h=blockHoldSec(tr);
-        if (h>120 && h>(priorHold.get(tr)||0)+.001 && !railIslandPhysical.protectTracks.active.has(blockKeyOf(tr)))
-          throw Error('重建時缺少等待依據 '+state.simSec+' '+tr.train);
-        priorHold.set(tr,h);
+        const p=trainPos(tr,state.simSec);
         if (!p) continue;
+        checkWait(tr,state.simSec,blockHoldSec(tr));
         if (!p.physical) throw Error('重建時缺少實體路線 '+tr.train);
         const a=__occupancy(p.route,p.chainageM,__modelOf(tr).lengthM);
         for (const [other,b] of sampled) {
@@ -270,15 +315,14 @@ export async function replayDay(page,setup,date,input,output,station) {
       const all=lookN && ahead?.length ? inputs.concat(ahead) : inputs;
       opening=reset ? {start,frames:inputs[0].recent?.length||0,steps:0,positions:0,hits:[]} : null;
       if (reset) {
-        priorHold.clear();
         // 只沿用已載入的班表和靜態幾何。各輪間隔足以讓動態選股走 seek 還原原進路。
         state.live=null;
         __reset(); _easedShift.clear(); _traLiveStationObs.clear(); _traGateEp.on=false;
         if (traInferMode()) traInferReset();
-        previous=new WeakMap(); recent=new WeakMap(); counted=new WeakMap();
+        previous=new WeakMap(); recent=new WeakMap(); counted=new WeakMap(); waited=new WeakMap();
       }
-      const seen=new Set(),found=[],near=[],jumps=[];
-      let positions=0;
+      const seen=new Set(),found=[],near=[],jumps=[],between=[];
+      let positions=0,midFrames=0;
       for (let s=start;s<start+inputs.length*60;s++) {
         state.simSec=s;
         if (!(s%60)) {
@@ -293,6 +337,7 @@ export async function replayDay(page,setup,date,input,output,station) {
         }
         if (!liveActive()) throw Error('即時模式未生效 '+s);
         updateBlockHolds();
+        checkShown(s);
         if (audit && s%60===0) {
           const body=inputs[(s-start)/60];
           for (const row of body.trains) {
@@ -321,8 +366,9 @@ export async function replayDay(page,setup,date,input,output,station) {
             }
           }
           if (!p) continue;
-          const hold=blockHoldSec(t),owner=railIslandPhysical.protectTracks.active?.get(blockKeyOf(t));
-          if (!p.physical || !Number.isFinite(hold) || hold<-30) throw Error('股道或等待異常 '+s+' '+t.train);
+          const hold=blockHoldSec(t),owner=hold>.5 ? waitCause(t) : null;
+          if (!p.physical || !Number.isFinite(hold)) throw Error('股道或等待異常 '+s+' '+t.train);
+          checkWait(t,s,hold);
           if (hold>120 || owner || protection[t.train]?.open) {
             const z=protection[t.train]??={active:0,over:0,peak:0,maxRun:0,last:-2,run:0};
             if (owner) {
@@ -331,10 +377,6 @@ export async function replayDay(page,setup,date,input,output,station) {
               z.last=s;
               if (z.run>z.maxRun) { z.maxRun=z.run; z.end=s; z.owner=owner; }
             }
-            // 超過一般間距預估時，只能由仍然有效的待避或實體占用增加。
-            // 解除後允許受速度限制慢慢回收，不能再憑空增加等待。
-            if (hold>120 && !owner && hold>(s===start && reset ? priorHold.get(t)||0 : z.hold||0)+.001)
-              throw Error('缺少等待依據 '+s+' '+t.train+' '+hold);
             z.hold=hold; z.lastSeen=s;
             if (hold>120) { z.over++; z.open=true; }
             else if (z.open) { z.open=false; z.released=s; }
@@ -364,6 +406,11 @@ export async function replayDay(page,setup,date,input,output,station) {
           if (a.local && Math.abs(p.lat-ref.lat)<.029 && Math.abs(p.lon-ref.lon)<.031) near.push([s,details(a)]);
           active.push(a); seen.add(t.train); positions++;
         }
+        for (const t of loops) {
+          const p=trainPos(t,s);
+          if (!p?.physical) throw Error('環島列車缺少實體路線 '+s+' '+t.train);
+          active.push({t,p,m:__modelOf(t)});
+        }
         active.sort((a,b)=>a.p.lat-b.p.lat);
         const occ=a=>a.occ??=__occupancy(a.p.route,a.p.chainageM,a.m.lengthM);
         for (let i=0;i<active.length;i++) for (let j=i+1;j<active.length;j++) {
@@ -386,12 +433,22 @@ export async function replayDay(page,setup,date,input,output,station) {
           }
           found.push(hit);
         }
+        for (let k=1;sub && k*sub<1-1e-6;k++) {
+          state.simSec=s+k*sub; updateBlockHolds(); midFrames++;
+          const mid=roster.concat(loops).map(t=>({t,p:trainPos(t,state.simSec),m:__modelOf(t)})).filter(a=>a.p).sort((a,b)=>a.p.lat-b.p.lat);
+          for (let i=0;i<mid.length;i++) for (let j=i+1;j<mid.length && mid[j].p.lat-mid[i].p.lat<=.0035;j++) {
+            const A=mid[i], B=mid[j];
+            if (haversineKm(A.p,B.p)*1000>(A.m.lengthM+B.m.lengthM)/2+10) continue;
+            const {m,keys}=__sharedMetres(occ(A),occ(B));
+            if (m>.01) between.push([+state.simSec.toFixed(2),A.t.train,B.t.train,+m.toFixed(2),keys[0]]);
+          }
+        }
       }
       const infer=traInferMode() ? window.__traInferLog.splice(0) : null;
-      return {timing,visible,protection,found,near,jumps,positions,opening,audit,seen:[...seen],events,reports,stopTimes,lookStats,infer};
+      return {timing,visible,protection,found,near,jumps,positions,opening,audit,seen:[...seen],events,reports,stopTimes,lookStats,infer,noCause:noCause.splice(0),between,midFrames,lateShow,midway:midway.splice(0),forced:forced.splice(0),rewind:rewind.splice(0)};
     };
     return {tmeta};
-  },{midnight,station,clockAudit,inspect,lookN});
+  },{midnight,station,clockAudit,inspect,lookN,sub});
   const report={setup,meta,found:[],near:[],jumps:[],positions:0,seconds:0,polls:0,windows:0,pairSeconds:0};
   if (recentMinute) {
     if (!rows.some(r=>r.body.recent?.length)) throw Error('全日沒有任何開頁歷史');
@@ -423,6 +480,9 @@ export async function replayDay(page,setup,date,input,output,station) {
     for (const k of ['found','near','jumps']) report[k].push(...block[k]);
     for (const n of block.seen) seen.add(n);
     if (block.infer) (report.infer??=[]).push(...block.infer);
+    for (const k of ['noCause','midway','forced','rewind']) (report[k]??=[]).push(...block[k]);
+    report.lateShow=block.lateShow;
+    if (sub) { (report.between??=[]).push(...block.between); report.midFrames=(report.midFrames||0)+block.midFrames; }
     if (clockAudit) report.audit=block.audit;
     report.timing=block.timing;
     report.visible=block.visible; report.protection=block.protection;
@@ -445,6 +505,17 @@ export async function replayDay(page,setup,date,input,output,station) {
       report.audit?.physicalMismatch || report.audit?.unexpectedStops || report.audit?.clockMismatch || report.audit?.unreportedDwell ||
       report.audit?.previewOutside || report.audit?.positionMismatch || report.audit?.inferMismatch || report.audit?.followMismatch))
     throw Error('時鐘檢查未通過，請核對當輪誤點、檢查筆數、額外保護、非辦客站停留、始發預覽、推定申報與跟車申報');
+  if (sub) console.log('整秒之間',report.midFrames,'格，重疊',report.between.length,'次');
+  if (report.between?.length) throw Error('整秒之間有重疊，例：'+JSON.stringify(report.between.slice(0,3)));
+  const waiting=Object.entries(report.lateShow), sum=k=>waiting.reduce((n,[,z])=>n+z[k],0);
+  console.log('官方已到始發站還沒畫',waiting.length,'班',sum('seconds'),'秒，其中那一股沒有別班車',sum('empty'),'秒｜半路沒畫',report.midway.length,'次｜疊著畫',report.forced.length,'次｜沒有新資料卻往回退',report.rewind.length,'次');
+  if (waiting.some(([,z])=>z.empty>60)) throw Error('始發車在官方到站之後還沒畫，那一股又沒有別班車，例：'+JSON.stringify(waiting.filter(([,z])=>z.empty>60).slice(0,3)));
+  const slow=Object.entries(report.protection||{}).filter(([,z])=>z.peak>60).sort((a,b)=>b[1].peak-a[1].peak);
+  console.log('比自己的時鐘慢過 1 分鐘',slow.length,'班；最久',slow.slice(0,3).map(([n,z])=>n+' '+Math.round(z.peak)+' 秒（'+z.peakPosition.st+'，擋它的是 '+z.peakPosition.owner+'）').join('、')||'無');
+  if (slow[0]?.[1].peak>1200) throw Error('有列車慢了 20 分鐘以上，多半是兩班互等：'+JSON.stringify(slow[0]));
+  if (report.midway.length || report.forced.length) throw Error('有列車排不進去，例：'+JSON.stringify([...report.midway.slice(0,3),...report.forced.slice(0,3)]));
+  if (report.rewind.length) throw Error('沒有新資料，車卻被拉回去，例：'+JSON.stringify(report.rewind.slice(0,3)));
+  if (report.noCause.length) throw Error('有 '+report.noCause.length+' 次落後變多卻查不到被哪一班擋住，例：'+JSON.stringify(report.noCause.slice(0,3)));
   if (hourly) {
     if (report.seconds!==(minute?86400:4320) || report.polls!==(minute?1440:72) || !seen.size) throw Error('開頁取樣不足');
     return;

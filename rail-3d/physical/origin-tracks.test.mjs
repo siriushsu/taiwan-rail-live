@@ -47,17 +47,17 @@ test('車尾占用或接不上後續路徑就不能選該股',()=>{
   assert.equal(sidings.origin({...request,ids:[724,5364]}),null);
 });
 
+const chaozhou=(id,arrSec,depSec)=>{
+  const stops=[{name:'潮州',stop:true,arrSec,depSec},{name:'竹田',stop:true,arrSec:depSec+240,depSec:depSec+270}];
+  const rec={stops,schedule:stops,plan:{pathIds:[5360]},maxHold:0,reversals:[]};
+  return {train:id,sys:'tra_sched',stops,rec};
+};
 test('潮州兩班發車前同時停站，只能為尚未顯示的車另選始發股',()=>{
   function run(now,live=true,delay=0,crowd=false) {
-    const train=(id,arrSec,depSec)=>{
-      const stops=[{name:'潮州',stop:true,arrSec,depSec},{name:'竹田',stop:true,arrSec:depSec+240,depSec:depSec+270}];
-      const rec={stops,schedule:stops,plan:{pathIds:[5360]},maxHold:0,reversals:[]};
-      return {train:id,sys:'tra_sched',stops,rec};
-    };
-    const a=train('3242',58260,58800), b=train('5182',57600,58320);
+    const a=chaozhou('3242',58260,58800), b=chaozhou('5182',57600,58320);
     if (crowd) a._crowdV=1;
     const plan=createStationTrackPlanner({record:t=>t.rec,geometry,sidings,lengthOf:()=>160});
-    plan([a,b],now,t=>t===a?delay:0,live);
+    plan([a,b],now,t=>t===a?delay:0,live,undefined,undefined,new Map());
     assert.equal(b.rec.plan.pathIds[0],5360);
     return a.rec.plan.pathIds[0];
   }
@@ -67,6 +67,29 @@ test('潮州兩班發車前同時停站，只能為尚未顯示的車另選始�
   assert.equal(run(58260),5360);
   // 誤點 30 秒、牆上 58270：仍在始發預覽窗內（表定前 180 秒起），連續觀看早在預覽登場前就選了 5358，開頁第一輪補選同一個答案。
   assert.equal(run(58270,true,30),5358);
+});
+
+// 實報參數是 null＝沒有即時資料（照班表走、把時間拖到別處）。
+test('沒有即時資料時跳到別的時刻，已停在同一股的兩班重新分股；有即時資料時不動畫面上的車',()=>{
+  const at=obs=>{
+    const a=chaozhou('3242',58260,58800), b=chaozhou('5182',57600,58320);
+    createStationTrackPlanner({record:t=>t.rec,geometry,sidings,lengthOf:()=>160})([a,b],58290,()=>0,true,undefined,undefined,obs);
+    return [a,b].map(t=>t.rec.plan.pathIds[0]);
+  };
+  assert.deepEqual(at(new Map()),[5360,5360]);
+  assert.deepEqual(at(null).sort(),[5358,5360]);
+});
+
+// 剛開頁還沒收到 5182 的資料，先當準點、照班表開走了；3242 接著停上同一股。下一包說 5182 晚 15 分、還沒發車。
+test('先照班表開走、實報才說還沒發車的始發車，另選一股，停在月台的那班不動',()=>{
+  const a=chaozhou('3242',58260,58800), b=chaozhou('5182',57600,58320), first=()=>[a,b].map(t=>t.rec.plan.pathIds[0]);
+  const plan=createStationTrackPlanner({record:t=>t.rec,geometry,sidings,lengthOf:()=>160});
+  const go=(sec,late)=>plan([a,b],sec,t=>t===b?late:0,true,undefined,undefined,new Map());
+  go(58400,0);
+  assert.deepEqual(first(),[5360,5360]);
+  go(58401,900);
+  assert.equal(first()[0],5360);
+  assert.notEqual(first()[1],5360);
 });
 
 test('始發股不得借用逆向正線、待避進出例外或非電化股道',()=>{
@@ -180,3 +203,18 @@ for (const [from,to,id,only] of [['浮洲','樹林',21971,true],['嘉北','嘉�
     assert.ok(through.length);
     if (only) for (const p of through) assert.ok(!offers(p,p.names.indexOf(b)).includes(id));
   });
+
+// 441 剛從海端開出，實報說它還在海端，被拉回站上等池上開來的 428；前面的 4547 已經開到池上停好了。
+// 不能再算 4547 會在海端等 428（那是它開走之前的事），否則 441 會為了讓開一班不在那裡的車，換到 428 正要通過的那一股。
+test('已經開到下一站的車，不再算它停在前一站等對向車',()=>{
+  const train=(id,pathIds,list)=>{ const stops=list.map(([name,arrSec,depSec])=>({name,stop:arrSec!==depSec,arrSec,depSec})); return {train:id,sys:'tra_sched',stops,rec:{stops,schedule:stops,plan:{pathIds},maxHold:0,reversals:[]}}; };
+  const a=train('441',[1857,20815,1880],[['關山',65082,65082],['海端',65367,65367],['池上',65593,65593],['富里',65790,65790]]);
+  const b=train('428',[21205,21206,20547],[['富里',63870,63960],['池上',64320,64380],['海端',64680,64680],['關山',64980,65160]]);
+  const c=train('4547',[1859,1870,20819],[['關山',63840,64140],['海端',64560,64710],['池上',65040,65100],['富里',65520,65820]]);
+  const now=65541, late={441:[21,174],428:[1060,1060],4547:[490,490]}; let k=0;
+  const plan=createStationTrackPlanner({record:t=>t.rec,geometry,sidings,lengthOf:()=>160});
+  const go=sec=>plan([a,b,c],sec,t=>late[t.train][k],true,undefined,undefined,new Map());
+  go(now-10); k=1; go(now);
+  const mine=new Set(geometry.unfold(a.rec.plan.pathIds[0]).edges.slice(-3).map(e=>e.edgeId));
+  for (const id of b.rec.plan.pathIds.slice(1)) assert.ok(!geometry.unfold(id).edges.some(e=>mine.has(e.edgeId)));
+});

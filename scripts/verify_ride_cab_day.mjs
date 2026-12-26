@@ -12,8 +12,8 @@
 //   另外列出眼前橫移、憑空出現、走在沒畫出來的股道
 //
 //   node scripts/dump_tra_day_positions.mjs …        先匯出整天的地圖位置
-//   node scripts/verify_ride_cab_day.mjs <匯出夾> <日期…> [--step 5] [--slices 14,21,36] [--only 1203,218] [--jobs 7] [--top 12] [--json 夾]
-// 一天切成 48 片（每片半小時）分給 --jobs 個程序，整天約一分鐘；--modules 指定另一份 ride/tra/runtime 的模組（比較前後版本用）；--trace 1 印出每一組穿車第一格的兩車走法與當地股道。
+//   node scripts/verify_ride_cab_day.mjs <匯出夾> <日期…> [--step 1] [--slices 14,21,36] [--only 1203,218] [--jobs 7] [--top 12] [--json 夾]
+// 一天切成 48 片（每片半小時）分給 --jobs 個程序，整天約三分鐘。--step 是每幾秒一格，真的頁面一秒好幾格：隔太久，走得比班表慢的車會被當成瞬移，量出假的「不見、停住、會兩次」；--modules 指定另一份 ride/tra/runtime 的模組（比較前後版本用）；--trace 1 印出每一組穿車第一格的兩車走法與當地股道。
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -62,7 +62,7 @@ async function replay(date, from, to, step, only, trace) {
         // 沿線一步走了多遠：不會倒退，也不會比車速走得到的還遠（調時差最多讓它快六成），車速還在就不會停住。站著等的車，地圖上瞬移也不能動。用平面座標比，換場景那一刻也量得到
         if (x?.spot && spot && !(c.leap && !x.wait) && c.seen && x.seen && x.next) { const n = convoy.section(mid), step1 = ((spot[0] - x.spot[0]) * -n.sn + (spot[1] - x.spot[1]) * n.cs) * c.way, over = Math.max(-step1, step1 - Math.max(x.v, c.v) * step * 1.6 - 15), tell = () => `${where(mid)} 這一步走了 ${step1.toFixed(0)} m，時速 ${(x.v * 3.6).toFixed(0)}→${(c.v * 3.6).toFixed(0)}`; if (over > 3) note(out.hop, tag, tell); else if (step1 < Math.min(x.v, c.v) * step * .4 - 10) note(out.stall, tag, tell); }
         // 車身中央跟上一刻走的那條路徑差多遠；換場景也照平面座標比。離本線走廊太遠的車不會畫
-        if (x && !c.leap && spot && c.inside(mid) && !c.rock(mid) && !x.rock((x.a + x.b) / 2) && mid > head - len && mid < head + BACK) { const d = off(x, spot); if (d > .6 && d > Math.abs(mid - head) * .002) note(out.slide, tag, () => `${where(mid)} 移${d.toFixed(1)}m 現在橫${lat.toFixed(1)}`); }
+        if (x && !c.leap && spot && c.inside(mid) && !c.rock(mid) && !x.rock((x.a + x.b) / 2) && mid > head - len && mid < head + BACK) { const d = off(x, spot); if (d > .6 && d > Math.abs(mid - head) * .002) note(out.slide, tag, () => `${where(mid)} 移${d.toFixed(1)}m 現在橫${lat.toFixed(1)} 離本車${Math.round(mid - head)}m`); }
         // 沒有從遠處開過來、直接出現在眼前。地圖上自己瞬移的、剛開進軌道盡頭的不算
         if (!x && !c.leap && !leap && !(changed && !changed.on) && sec - step >= Math.max(from, first < 120 ? 120 : first) && at(sec - step).some(o => o.t.no === c.key)) { const y = all.find(o => o.t.no === c.key), z = at(sec - step).find(o => o.t.no === c.key), was = y && Math.hypot(y.x - z.x, y.y - z.y) < 60 * step && convoy.ends(c.run, y.car.sec + c.shift - step), h = convoy.ends(run, me.car.sec - step)?.[0]; if (was && h != null && Math.min(...was) < Math.min(h + 700, S.end) && Math.max(...was) > h - len && c.a < head + 700 && c.b > head - len && c.inside(mid) && !c.rock(mid)) note(out.pop, tag, () => `${where(mid)} 距車頭${(c.a - head).toFixed(0)}`); }
         for (let r = Math.ceil(c.a / STEP) * STEP; r <= c.b; r += STEP) if (c.map(r) && c.inside(r) && !S.bored(r)) { note(out.bare, near(r) + '橫' + Math.round(c.lat(r)), () => `${where(r)} 看${O.no} 的 ${c.key}`); break; }
@@ -94,7 +94,7 @@ async function replay(date, from, to, step, only, trace) {
 
 if (flags.worker) { const [date, from, to] = flags.worker.split(','); fs.writeFileSync(flags.json, JSON.stringify(await replay(date, +from, +to, +flags.step, flags.only?.split(','), !!flags.trace))); process.exit(0); }
 
-const step = flags.step || '5', slices = flags.slices ? flags.slices.split(',').map(Number) : [...Array(34).keys()].map(i => i + 12).concat([...Array(12).keys()], 46, 47), top = +(flags.top || 12), tmp = fs.mkdtempSync(os.tmpdir() + '/ride-cab-day-'), jobs = dates.flatMap(date => slices.map(i => ({date, i, file: `${tmp}/${date}.${i}.json`})));
+const step = flags.step || '1', slices = flags.slices ? flags.slices.split(',').map(Number) : [...Array(34).keys()].map(i => i + 12).concat([...Array(12).keys()], 46, 47), top = +(flags.top || 12), tmp = fs.mkdtempSync(os.tmpdir() + '/ride-cab-day-'), jobs = dates.flatMap(date => slices.map(i => ({date, i, file: `${tmp}/${date}.${i}.json`})));
 const run = async () => { for (let j; j = jobs.shift();) await new Promise((ok, no) => spawn(process.execPath, ['--no-warnings', fileURLToPath(import.meta.url), dir, j.date, '--worker', [j.date, j.i * SLICE, (j.i + 1) * SLICE], '--step', step, '--json', j.file, '--modules', MOD, ...(flags.only ? ['--only', flags.only] : []), ...(flags.trace ? ['--trace', '1'] : [])], {stdio: 'inherit'}).on('exit', c => c ? no(Error(`${j.date} 第 ${j.i} 片失敗`)) : ok())); };
 await Promise.all(Array.from({length: +(flags.jobs || 7)}, run));
 const LABEL = {hit: '穿車', far: '本車離地圖超過 20 m', gone: '缺車', twice: '同一班車會兩次', hop: '鄰車在眼前跳', stall: '該走卻停住', vanish: '忽然不見', blank: '鄰車閃一下不見', shift: '鄰車離地圖超過 30 m', slide: '眼前橫移', pop: '憑空出現', bare: '走在沒畫出來的股道'}; let bad = false;

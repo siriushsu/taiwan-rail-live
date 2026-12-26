@@ -40,8 +40,8 @@ export async function cabDay({root, dir, date, modules = root + '/ride/tra/runti
   // 某一刻地圖上所有的車
   function at(sec) {
     let v = live.get(sec); if (v) return v; v = [];
-    for (const t of J.trains) { const p = t.count && J.sec(t, sec); if (!p) continue; const run = runs.at(t, sec); if (!run) { count.lost++; continue; } const n = J.sec(t, sec + 1), [x, y] = spot(p.route, p.chain); v.push({t, p, x, y, car: {run, sec: J.clock(t, p), hold: !!n && p.dwell && J.clock(t, n) - J.clock(t, p) < .2}}); }
-    live.set(sec, v); if (live.size > 400) live.delete(live.keys().next().value); return v;
+    for (const t of J.trains) { const p = t.count && J.sec(t, sec); if (!p) continue; const run = runs.at(t, sec); if (!run) { count.lost++; continue; } const n = J.sec(t, sec + 1), [x, y] = spot(p.route, p.chain); v.push({t, p, x, y, car: {run, sec: J.clock(t, p), hold: !!n && J.clock(t, n) - J.clock(t, p) < .2, frozen: !!n && J.clock(t, n) - J.clock(t, p) < .01}}); }
+    live.set(sec, v); if (live.size > 2000) live.delete(live.keys().next().value); return v;
   }
   // 從 from 到 to 每 step 秒一格。each＝{sec, me, all 地圖上的車, l 站間, road, S 場景, convoy, changed 換場景（on 接著上一個場景走，不是瞬移）, ends 車窗裡本車的 [車頭, 車尾]（沒有資料時 null）, leap, bodies 擺出來的鄰車, keep 要有車身的車（車次 → {run, d 離本車幾公尺}）}
   function* frames(O, from, to, step) {
@@ -50,12 +50,12 @@ export async function cabDay({root, dir, date, modules = root + '/ride/tra/runti
     const model = compile(plan, catalog, new URLSearchParams({line: legs[0].line, stop: legs[0].leg})), road = steer(model, model.parts.map(p => pathOf(p.line)), joints);
     let index = -1, S, convoy = null, seen = -1e9, run = null, since = 0;
     for (let sec = Math.max(from, first); sec < Math.min(to, last); sec += step) {
-      const all = at(sec), me = all.find(o => o.t === O); if (!me) { index = -1; convoy = null; continue; }
+      const all = at(sec).map(o => o.t === O ? {...o, car: {...o.car, hold: o.car.frozen}} : o), me = all.find(o => o.t === O); if (!me) { index = -1; convoy = null; continue; }
       if (run !== me.car.run) road.follow(run = me.car.run);
       const raw = Math.max(model.legs[0].a.depSec + model.legs[0].start, Math.min(model.legs.at(-1).b.arrSec + model.legs.at(-1).hold, me.car.sec)), l = model.legs.find(l => raw < l.b.arrSec + l.hold) || model.legs.at(-1);
       let changed = null;
       if (l.index !== index) {
-        const old = l.index === index + 1 && sec - seen < 30 ? convoy : null; index = l.index; S = sceneOf(legs, index); convoy = convoys.createConvoy(S, old);
+        const near = sec - seen < 30, old = near && Math.abs(l.index - index) === 1 ? convoy : null, back = l.index < index; index = l.index; S = sceneOf(legs, index); convoy = convoys.createConvoy(S, back ? null : old); if (back && old) convoy.adopt(old, -convoy.length);
         changed = {on: !!old}; since = sec;
       }
       // 車窗換景後要過一會兒才備妥下一個站間

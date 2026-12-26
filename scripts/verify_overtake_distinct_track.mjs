@@ -12,6 +12,8 @@
 //   C. 待避期間逐秒取樣兩車畫面位置（trainPosAt，畫面同一個入口），車身（整列中心前後各半列，編組長取
 //      formations.js 同一份對照）佔用的股道資源不相交——這條才是「超越車穿過停著的待避車」本身，A、B 只是節點層的必要條件。
 //   D. 待避期間停在實體股道同一點。
+//   A–C、E 先照載入後的初始安排量；初始安排同股的那幾筆，把時鐘撥到待避前五分鐘逐秒往下走，量畫面當時真的畫在哪：
+//   同時在站的車是快到站時才一起選股的（station-tracks.js），規劃器也是照「選得出一種排法」判有空股。
 //   E. 待避期間逐秒，待避車車身與同站其他列車（超越車以外，前後 120 秒內在該站停靠或通過的）不共用股道：
 //      換到的那一股不能正停著別班、也不能有另一班從旁穿過（9/13 考卷實測：埔心 173 換到 1161 正停著的待避線）。
 // 修法兩層：rail-3d/physical/overtake-sidings.js 把待避車換到另一股；index.html 選待避站時查 data/tra_overtake_tracks.json，
@@ -92,7 +94,7 @@ for (const [engine, launcher] of [['Chromium', chromium], ['WebKit', webkit]]) {
           if (d[i + 1] > p.chainageM - h && d[i] < p.chainageM + h) out.add(p.route.edges[i].resource);
         return out;
       };
-      const rows = [];
+      const rows = [], refs = new Map();
       for (const t of state.trains) t.stops.forEach((s, j) => {
         if (!s._plannedDwell) return;
         const peerless = !!s._meetStop && !s._overtakeBy;
@@ -118,11 +120,34 @@ for (const [engine, launcher] of [['Chromium', chromium], ['WebKit', webkit]]) {
           const pf = trainPosAt(F, x); if (!pf?.physical) continue;
           for (const res of body(pf, hF)) if (bl.has(res)) { overlapSec++; firstOverlap ??= x; break; }
         }
-        rows.push({ tag, dir: Math.sign(s.dB - s.dA), dwell: Math.round(s.depSec - s.arrSec), nodeL: L.node, nodeF: R ? R.node : '—', basisL: L.basis, basisF: R ? R.basis : '—',
+        const row = { tag, dir: Math.sign(s.dB - s.dA), dwell: Math.round(s.depSec - s.arrSec), nodeL: L.node, nodeF: R ? R.node : '—', basisL: L.basis, basisF: R ? R.basis : '—',
           sameNode: !!R && L.node === R.node, throughL: !!R && R.nodes.has(L.node), overlapSec, firstOverlap, fixed, physical, halfL: hL, halfF: hF,
           others: others.length, otherHits: [...otherSec].map(([k, v]) => `${k}×${v}s`),
-          moved: L.moved });
+          moved: L.moved };
+        rows.push(row); refs.set(row, { t, j, s, F, hL, hF, others });
       });
+      state.playing = false;
+      for (const [row, { t, j, s, F, hL, hF, others }] of refs) {
+        if (!row.sameNode && !row.throughL && !row.overlapSec && !row.otherHits.length) continue;
+        const fj = F ? F.stops.findIndex(x => x.name === s.name) : -1, passAt = F ? Math.floor(Math.min(s.depSec - 1, F.stops[fj].arrSec)) : -1;
+        const otherSec = new Map(); let anchor = null;
+        Object.assign(row, { live: true, overlapSec: 0, firstOverlap: null, fixed: true, physical: true });
+        for (let x = Math.floor(s.arrSec - 300); x <= Math.floor(s.depSec - 1); x++) {
+          state.simSec = x; await new Promise(r => requestAnimationFrame(r));
+          if (x < s.arrSec + 1) continue;
+          const pl = trainPos(t, x);
+          if (!pl?.physical) { row.physical = false; continue; }
+          if (!anchor) anchor = pl; else if (Math.hypot(pl.lat - anchor.lat, pl.lon - anchor.lon) > 1e-9) row.fixed = false;
+          const bl = body(pl, hL), hit = (o, h) => { const po = trainPos(o, x); return !!po?.physical && [...body(po, h)].some(res => bl.has(res)); };
+          for (const o of others) if (hit(o, half(o))) otherSec.set(String(o.train), (otherSec.get(String(o.train)) || 0) + 1);
+          if (F && hit(F, hF)) { row.overlapSec++; row.firstOverlap ??= x; }
+          if (x === passAt) {
+            const L = at(t, j), R = at(F, fj);
+            Object.assign(row, { nodeL: L.node, nodeF: R.node, sameNode: L.node === R.node, throughL: R.nodes.has(L.node), moved: L.moved });
+          }
+        }
+        row.otherHits = [...otherSec].map(([k, v]) => `${k}×${v}s`);
+      }
       return { build: BUILD, day: state.data?._schedDay, rows };
     });
     report.errors = errors;
@@ -148,7 +173,7 @@ for (const [engine, launcher] of [['Chromium', chromium], ['WebKit', webkit]]) {
   const crowded = bound.filter(r => r.otherHits.length), checkedOthers = bound.reduce((n, r) => n + r.others, 0);
   ok(engine, `E 待避期間待避車不與同站其他列車共用股道（${bound.length - crowded.length}/${bound.length}，同站前後 120 秒內共 ${checkedOthers} 班次）`,
     bound.length > 0 && !crowded.length, list(crowded, r => `${r.tag}:${r.otherHits.join('+')}`));
-  for (const r of bound) console.log(`   ${r.tag} 方向${r.dir} 停${r.dwell}s 待避節點 ${r.nodeL}${r.moved ? '（改道）' : ''}／超越車 ${r.nodeF} 車身重疊 ${r.overlapSec}s${r.otherHits.length ? '／同站他車重疊 ' + r.otherHits.join('+') : ''} ${r.basisL}/${r.basisF}`);
+  for (const r of bound) console.log(`   ${r.tag} 方向${r.dir} 停${r.dwell}s 待避節點 ${r.nodeL}${r.moved ? '（改道）' : ''}${r.live ? '（撥到當時量）' : ''}／超越車 ${r.nodeF} 車身重疊 ${r.overlapSec}s${r.otherHits.length ? '／同站他車重疊 ' + r.otherHits.join('+') : ''} ${r.basisL}/${r.basisF}`);
   ok(engine, '頁面無 runtime 錯誤', report.errors.length === 0, report.errors.slice(0, 3).join(' | '));
   await browser.close();
 }

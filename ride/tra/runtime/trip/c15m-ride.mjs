@@ -144,9 +144,10 @@ function runtime(model,q,done,fail,feed,road,pathOf){
   const pick=document.getElementById('line')
   if(pick)pick.value=route.id
  }
+ // 車速照實際走的快慢：停著等是 0，起步加速時比行駛曲線慢，追回落後時比較快
  function motion(l,time){
-  const p=l.clock(time)
-  return following&&l===step?{...p,v:p.v*following.rate}:p
+  const p=l.clock(time),k=following?following.rate:feed?feed.pace():1
+  return k!==1&&l===step?{...p,v:p.v*k}:p
  }
  function where(){
   const elapsed=window.core90?.t??t,{s,v,door}=motion(step,elapsed)

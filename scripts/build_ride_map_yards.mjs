@@ -14,7 +14,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
-import {STEP, BACK, ahead, smooth, valueAt, loadCab, readYards, readJoints, joined, variants, section, axis, onAxis, sceneFactory, loadNetwork, usedSet, projectWays, buildChains, wayTable, sceneTracks, place, chainAt, loadPlatforms, overrun, loadGround, groundBeside} from './lib/ride-map-yards.mjs';
+import {STEP, BACK, ahead, smooth, valueAt, loadCab, readYards, readJoints, joined, variants, section, axis, onAxis, sceneFactory, loadNetwork, usedSet, projectWays, buildChains, wayTable, sceneTracks, place, chainAt, loadPlatforms, overrun, seats, tm2, loadGround, groundBeside} from './lib/ride-map-yards.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const USED = ROOT + '/scripts/fixtures/ride-map-used-tracks-1214-1220.json';
@@ -305,10 +305,12 @@ export const moveYards = (L, V, i, old) => old.flatMap(line => {
 });
 
 async function work(ids, file) {
-  const cab = loadCab(ROOT), net = await loadNetwork(ROOT), {edges} = connected(net, usedSet(USED)), yards = readYards(ROOT), scene = sceneFactory(ROOT, cab, {yards: {}}), plan = loadPlatforms(ROOT), out = {}, spots = variants(cab, readJoints(ROOT));
+  const cab = loadCab(ROOT), net = await loadNetwork(ROOT), {edges} = connected(net, usedSet(USED)), yards = readYards(ROOT), scene = sceneFactory(ROOT, cab, {yards: {}}), plan = loadPlatforms(ROOT), out = {}, spots = variants(cab, readJoints(ROOT)), stops = JSON.parse(fs.readFileSync(USED, 'utf8')).stops.map(p => tm2(...p));
   const rail = L => { const P = projectWays(L, net); return {chains: buildChains(net, P, edges), idle: buildChains(net, P, new Map([...P].map(([k, e]) => [k, new Set([...e.keys()].filter(i => !edges.get(k)?.has(i)))]))), table: wayTable(P)}; };
   const one = (t, {chains, idle, table}, old, ends) => {
-    const platforms = plan(t.id, t.i, ends ? {yardsMap: {[t.key]: [old]}} : {yards1221: yards}, ends).map(p => ({...p, width: p.widths().center})), q = buildScene(t, net, chains, table, old, platforms, idle, !!ends);
+    // 停車點離站點很遠的車站，月台會搬過去：那裡也要讓出來
+    const at = move => plan(t.id, t.i, ends ? {yardsMap: {[t.key]: [old]}} : {yards1221: yards}, ends, move).map(p => ({...p, width: p.widths().center})), far = k => [...new Set(seats(cab.line(t.id), t.i + k, stops).map(d => Math.round(d / 5) * 5))].filter(Boolean);
+    const platforms = [...at(), ...far(0).map(d => at([d, 0])[0]), ...far(1).map(d => at([0, d])[1])], q = buildScene(t, net, chains, table, old, platforms, idle, !!ends);
     if (ends) q.drop = [...(yards[t.id + '/' + t.i] || []).keys()]; if (!q.lines.length && !q.drop.length && !ends) return;
     out[t.key] = {drop: q.drop, add: q.lines.map(l => simplify(l.pts, .04).map(([r, x, y]) => [round(r, 10), round(x, 100), ...(round(y, 20) ? [round(y, 20)] : [])])), info: q.lines.map(l => ({src: l.src, ways: l.ways, ends: l.kinds, worst: l.worst && round(l.worst, 100), shift: round(l.shift, 100)})), notes: q.notes};
   };

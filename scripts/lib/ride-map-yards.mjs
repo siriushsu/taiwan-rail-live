@@ -383,6 +383,15 @@ export function sceneTracks(t, net, chains, table, {from = -BACK, to = t.length 
   return {rows, own, anchors, bend, tracks: out};
 }
 
+// 地圖停車的地方離車窗站點超過 60 m，月台就搬過去（trip/feed.mjs 的 FAR）。points＝停車點（TM2），回傳第 k 站的月台要搬多遠；不是停這一站的略過
+export function seats(L, k, points) {
+  const {s} = L.stations[k], c = L.at(s), out = [];
+  for (const [E, N] of points) {
+    if (Math.hypot(E - c[0], N - c[1]) > 500) continue; const q = project(L, E, N, s, 800), d = q.s - s;
+    if (q.d <= 60 && Math.abs(d) <= 500 && !L.stations.some(o => Math.abs(q.s - o.s) < Math.abs(d) - 1)) out.push(Math.abs(d) > 60 ? d : 0);
+  }
+  return out;
+}
 // ---- 車站月台 ----
 // 直接執行主程式包內決定月台側別與尺寸的函式，回傳 plan(line, i, yards)：
 // 起訖站的 {code, name, side, d, w, front, back, s, limit(s)…}。limit 用來重算月台會被股道擠到多窄。

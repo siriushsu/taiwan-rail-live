@@ -17,7 +17,8 @@
   // 始發前在地圖上停在月台等開車，秒數照樣倒數。
   // ahead＝月台視角快轉時，比地圖時刻多走了幾秒
   function clock(tr,r,ahead=0) {
-    const late=liveDelaySec(tr), raw=state.simSec+ahead-late, s=r.schedule, own=traOriginWaitT(tr,raw,late), lag=traFollowSec(tr,own);
+    if (!ahead && traLFHidden(tr)) return null;
+    const late=liveDelaySec(tr), raw=state.simSec+ahead-late, s=r.schedule, own=traOriginWaitT(tr,raw,late), lag=traFollowSec(tr,ahead ? undefined : own);
     const shown=schedWrapT(tr.stops,own-lag,r.maxHold);
     if (shown<s[0].arrSec || shown>s.at(-1).depSec) return null;
     return Math.max(s[0].arrSec-LEAD,Math.min(shown,schedWrapT(tr.stops,raw-lag,r.maxHold)));
@@ -129,8 +130,10 @@
     function state1(car,sec) {
       const stuck=(m,least)=>!!m && now-m.now>=least && now-m.now<5 && sec-m.sec>-.1 && sec-m.sec<.2*(now-m.now), m=car.mark;
       if (!m || now-m.now>=.8 || now<m.now) { car.hold=stuck(m,.8); car.mark={now,sec}; }
-      const still=stuck(car.prev,.15);
+      const still=stuck(car.prev,.15), p=car===me ? traFollowPace(tr) : null;
       car.prev={now,sec};
+      // 本車直接問地圖：停著等是 0；起步加速比 1 慢、追回落後比 1 快，讓車窗照同樣的快慢接下去
+      if (p!=null) return p<.003 ? {sec,hold:true} : Math.abs(p-1)>.02 ? {sec,pace:Math.round(p*1000)/1000} : {sec};
       return car.hold || still ? {sec,hold:true} : {sec};
     }
     return {
@@ -151,8 +154,11 @@
         const r=!spot && engine().record(tr), sec=r && clock(tr,r);
         const own=spot ? null : state1(me,sec??me.run.t.at(-1)), list=[], runs={}, on=new Set();
         if (own && me.sent!==me.run) own.run=me.sent=me.run;
+        // 停在往前的那個時刻時照那時另外排一次位，附近的車才不會疊在一起；快轉那幾秒車子一閃而過，用不著
+        const read=a=>new Map([...cars.values()].map(car=>{ const v=car.run && engine().record(car.tr); return [car,v && clock(car.tr,v,a)]; }));
+        const secs=ahead && rate<4 ? traLFLook(ahead,()=>read(0)) : read(ahead);
         for (const car of [...cars.values()].sort((x,y)=>x.d-y.d)) {
-          const v=car.run && engine().record(car.tr), t=v && clock(car.tr,v,ahead);
+          const t=secs.get(car);
           if (t==null || t===false || t>car.run.t.at(-1)+1) continue;
           if (car.sent!==car.run) { if (most-->0) runs[car.no]=car.sent=car.run; else if (!car.sent) continue; }
           list.push({no:car.no,...state1(car,t)}); on.add(car.no);

@@ -3,7 +3,7 @@
  "source": "scripts/build_tra_section_throats.mjs（rail-3d/physical/network.json＋dispatch.json）",
  "sections": {
   "三民|瑞穗": {
-   "lengthM": 9331,
+   "lengthM": 9330,
    "single": [
     [
      0,

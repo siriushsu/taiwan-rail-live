@@ -140,33 +140,12 @@
 (() => {
   'use strict';
   if (!window.S21Trips) return;
-  const DAY=86400, cache=new WeakMap();
-  // 每一程在兩個大站之間停下來讓車的地方 [站名,到,開]，順序是 build 的四程。真車的時刻與股道不動，由這兩班自己讓。
-  // 由 scripts/build_loop_waits.mjs 依真車的到開時刻算出
-  const WAITS = {
-    8888: [
-      [["南港",29610,29670],["瑞芳",31185,31275],["羅東",33980,34055],["崇德",36785,36845],["吉安",38780,39575],["關山",43760,43835],["康樂",45961,46021],["加祿",49321,49906]],
-      [["汐科",72960,73050],["四城",75855,76485],["冬山",77720,78440],["東里",85865,86510]],
-      [["金崙",53551,53656],["康樂",54766,54871],["瑞源",56311,56896],["池上",57736,57796],["東竹",58381,58756],["瑞穗",60031,60196],["北埔",63057,63492],["中里",66762,66822],["礁溪",67840,68095],["瑞芳",70450,70630],["百福",71215,71275]],
-      [["四城",24550,24610],["七堵",27130,27220],["汐止",27820,27895],["汐科",28075,28135],["南港",28405,28465]]
-    ],
-    8889: [
-      [["浮洲",29595,29655],["新富",31863,31953],["崎頂",33508,33613],["太原",36598,36658],["二水",40082,40157],["永康",44479,44719],["中洲",45704,45899],["三塊厝",47159,47219],["鳳山",47919,48414]],
-      [["浮洲",72795,72855],["內壢",74178,74238],["三姓橋",76378,76438],["太原",79828,80023],["大慶",80574,80634],["員林",82427,82577],["大林",84437,84497],["新營",86254,86509]],
-      [["林邊",51000,51060],["南州",51660,51720],["三塊厝",53737,53977],["田中",60942,61002],["大慶",63480,63540],["太原",64267,64447],["香山",67462,67522],["內壢",69739,69979],["南樹林",71369,71429],["板橋",71969,72029]],
-      [["新豐",25684,25759],["中壢",26824,26884],["鳳鳴",27719,27794],["浮洲",28499,28574]]
-    ]
-  };
-  function build(tr,plain) {
-    const api=window.S21Trips, whole=tr.stops, apex=tr.loopApexIdx, at=new Map(), here=n=>at.get(api.keyOf(n))||[];
+  const DAY=86400, cache=new WeakMap(), owner=new WeakMap(), key=n=>window.S21Trips.keyOf(n);
+  function build(tr) {
+    const api=window.S21Trips, whole=tr.stops, apex=tr.loopApexIdx, at=new Map();
     const lines=state.systems?.find(s=>s.id===tr.sys)?._track?.lines;
     if (!lines || !(apex>0) || !(whole[0].depSec>whole[0].arrSec)) return null;
-    for (const o of state.trains) if (o.sys===tr.sys && !o.loop && !isPlayTrain(o)) for (const s of o.stops) {
-      const k=api.keyOf(s.name); if (!at.has(k)) at.set(k,[]); at.get(k).push([o,s]);
-    }
-    // 停車前後 sec 秒內也在這一站的車，離得近的在前；立體股道據此替這兩班挑沒有人走的那一股
-    const peers=(s,sec) => here(s.name).map(([o,x])=>[o,Math.min(...[-DAY,0,DAY].map(d=>Math.max(0,s.arrSec-x.depSec-d,x.arrSec+d-s.depSec)))])
-      .filter(v=>v[1]<=sec).sort((a,b)=>a[1]-b[1]).map(v=>v[0]);
+    for (const o of state.trains) if (o.sys===tr.sys && !o.loop && !isPlayTrain(o)) for (const s of o.stops) if (!at.has(key(s.name))) at.set(key(s.name),s);
     const trips=[];
     for (const [a,b] of [[0,apex],[apex,whole.length-1]]) {
       const way=[];
@@ -176,53 +155,446 @@
           const names=api.between(tr.sys,whole[i-1].name,name);
           if (!names) return null;
           for (const n of names.slice(1,-1)) {
-            const s=here(n)[0]?.[1]; if (!s) return null;
+            const s=at.get(key(n)); if (!s) return null;
             way.push({name:s.name,lat:s.lat,lon:s.lon,arrSec,depSec:arrSec,stop:false});
           }
         }
         // 折返站的停靠算在下一程的開頭
         way.push({name,lat,lon,arrSec,depSec:i===b ? arrSec : depSec,stop:stop!==false});
       }
-      const base={sys:tr.sys,train:tr.train,typeName:tr.typeName,carName:tr.carName,color:tr.color,loopName:tr.loopName,yieldsAll:true};
+      const base={sys:tr.sys,train:tr.train,typeName:tr.typeName,carName:tr.carName,color:tr.color,loopName:tr.loopName};
       assignSchedShapePathsFor([{...base,stops:way}],lines);
       // 一圈 12 小時，同一程一天跑兩次。跨午夜的那次照一般夜車寫成超過 86400 秒
       for (const k of [0,1]) {
         const d=k*tr.loopSec, shift=way[0].arrSec+d>=DAY ? d-DAY : d;
         // 站間長度與地圖同樣取示意線形，不用實體股道的上限
         const stops=way.map(s=>({...s,arrSec:s.arrSec+shift,depSec:s.depSec+shift,physKm:undefined}));
-        for (const [name,arrSec,depSec] of !plain && WAITS[tr.train]?.[trips.length] || []) {
-          const s=stops.find(x=>!x.stop && x.name===name);
-          if (s) Object.assign(s,{arrSec,depSec,_plannedDwell:true});
-        }
         assignRunProfiles(stops,resolvePerf(tr),null,null,null,null);
-        if (!plain) for (const s of stops) {
-          if (!(s.depSec>s.arrSec) && s!==stops.at(-1)) continue;
-          const near=peers(s,30), wide=peers(s,120);
-          if (s._plannedDwell) Object.assign(s,{_overtakePeers:near,_overtakePeersWide:wide});
-          else if (wide.length) s._ttYield={by:[],peers:near,peersWide:wide};
-        }
-        trips.push({...base,stops});
+        const trip={...base,stops}; owner.set(trip,tr); trips.push(trip);
       }
     }
     return trips;
   }
-  // 地圖時刻 sec 時正在跑的那一程，以及它在那一程的班表秒
-  function find(tr,sec) {
+  const tripsOf=tr => {
     const s=tr.stops, line=s[0].segLn, mark=s[1].arrSec;
     let c=cache.get(tr);
     if (c?.stops!==s || c.line!==line || c.mark!==mark) cache.set(tr,c={stops:s,line,mark,trips:build(tr)});
+    return c.trips||[];
+  };
+  // 地圖時刻 sec 時正在跑的那一程，以及它在那一程的班表秒
+  function find(tr,sec) {
     sec=(sec%DAY+DAY)%DAY;
-    for (const trip of c.trips||[]) for (const t of [sec,sec+DAY])
+    for (const trip of tripsOf(tr)) for (const t of [sec,sec+DAY])
       if (t>=trip.stops[0].arrSec && t<trip.stops.at(-1).arrSec) return {trip,sec:t};
     return null;
   }
-  const trip=(tr,sec=state.simSec) => find(tr,sec)?.trip || null;
+  const trip=(tr,sec=state.simSec) => find(tr,sec-lag(tr))?.trip || null;
   // 地圖也照這一程的實體股道畫，與車窗在同一個位置
   function pos(tr,sec) {
     const f=find(tr,sec);
     return f && window.railIslandPhysical?.sample(f.trip,f.sec,{wrap:(s,t)=>t}) || null;
   }
-  window.S21Loop=Object.freeze({trip,pos,trips:build});
+
+  // ── 讓真車 ──
+  // 真車的時刻與股道完全不看這兩班，由這兩班自己讓：停在有空股的站，算好一路開到下一個有空股的站都不會跟真車搶同一段軌道才開。
+  // 等掉的秒數記成落後（lag），跟真車被前車擋住時是同一個量，地圖、面板與車窗都照它扣；沒事就加速追回，不會開得比班表早。
+  // BEHIND／MEET＝跟同向、對向的車至少隔幾秒，愈久以後的事愈不準，最多再加 VAGUE 秒；STAY＝要停下來等的那一股至少空這麼久；LOOK＝往前看幾秒；STOP＝晚了的時候大站最少停幾秒；GAP＝車頭離前車幾公尺；
+  // LEAD＝始發車提前幾秒停在月台；DODGE＝真車幾秒內要用這一股就讓開；TRIES＝每次最多推演幾段。
+  const BEHIND=40, MEET=20, STAY=600, LOOK=1500, STOP=30, GAP=20, LEAD=180, DODGE=60, TRIES=200, VAGUE=60, LATE=60;
+  const runs=new Map(), pairs=new Map(), zones=new WeakMap(), tails=new Map();
+  let names=null;
+  const P=() => window.railIslandPhysical, len=id => traLFLen(P(),id);
+  const apart=(a,b) => (a-b+129600)%DAY-43200;   // 兩個地圖時刻差幾秒，跨午夜也對
+  const next=(trips,i) => trips.findIndex(o => (o.stops[0].arrSec-trips[i].stops.at(-1).arrSec)%DAY===0);
+  // 班表曲線：第 k 段走到幾成是離站後第幾秒、以及反過來
+  function curve(tr,r,k) {
+    const a=r.stopIndexes?.[k] ?? k, b=r.stopIndexes?.[k+1] ?? k+1, s=tr.stops[a], span=r.stops[k+1].arrSec-r.stops[k].depSec;
+    let p=s.rp, km=0;
+    for (let q=a;q<b;q++) if (tr.stops[q].rp===p) km+=tr.stops[q].rpSegKm; else p=null;
+    if (!p || !(km>0)) return {time:f => span*f, part:t => span>0 ? t/span : 1};
+    return {time:f => Math.max(0,Math.min(span,s.rpDep+profProgToTime(p,(s.rpOff+f*km*1000)/p.L)-s.depSec)),
+      part:t => Math.max(0,Math.min(1,(profTimeToProg(p,s.depSec+t-s.rpDep)*p.L-s.rpOff)/(km*1000)))};
+  }
+  const clock=(tr,r,k,m) => m<=0 ? r.schedule[k].depSec : r.schedule[k].depSec+curve(tr,r,k).time(Math.min(1,m/len(r.plan.pathIds[k])));
+  // 真車車身中心走到第 j 段段首後 m 公尺處的班表秒；正好是停著的位置時，out 取離站、否則取到站
+  function passes(tr,r,j,m,out) {
+    const ids=r.plan.pathIds, sc=r.schedule;
+    while (m<0 && j) m+=len(ids[--j]);
+    while (m>=len(ids[j]) && j<ids.length-1) m-=len(ids[j++]);
+    if (m<=0) return out ? sc[j].depSec : sc[j].arrSec-(j ? 0 : LEAD);
+    if (m>=len(ids[j])) return out ? sc.at(-1).depSec : sc.at(-1).arrSec;
+    return clock(tr,r,j,m);
+  }
+  // 起站停著時後半個車身在路徑外面：往後延伸的那段軌道當成另一條路徑，回傳它的代號
+  function tail(id) {
+    const k='後'+id; if (tails.has(k)) return k;
+    const r=P().geometry.route([id],'tra_sched',null,{prefixM:250}), n=r.path.d.findIndex(d => d>=r.offsets[0]-.01);
+    tails.set(k,{edges:r.edges.slice(0,n),path:{d:r.path.d.slice(0,n+1),length:r.path.d[n]}}); return k;
+  }
+  // 兩條路徑共用的軌道，a 上的 a0～a1 公尺就是 b 上的 b0～b1 公尺；up＝同方向
+  function shared(a,b) {
+    const k=a+'|'+b; let v=pairs.get(k); if (v) return v;
+    const A=tails.get(a) || P().geometry.unfold(a), B=tails.get(b) || P().geometry.unfold(b), m=traLFEdges(B), da=A.path.d, db=B.path.d; v=[];
+    A.edges.forEach((e,j) => {
+      const n=m.get(e.edgeId); if (n===undefined) return;
+      const up=(e.b>e.a)===(B.edges[n].b>B.edges[n].a), q=v.at(-1);
+      if (q && q.up===up && Math.abs(q.a1-da[j])<.01 && Math.abs(up ? q.b1-db[n] : q.b0-db[n+1])<.01) { q.a1=da[j+1]; if (up) q.b1=db[n+1]; else q.b0=db[n]; }
+      else v.push({up,a0:da[j],a1:da[j+1],b0:db[n],b1:db[n+1]});
+    });
+    pairs.set(k,v); return v;
+  }
+  // 共用的軌道，頭尾再接上岔口兩條腿還沒拉開的那一截：軌道不同，車身照樣會擦到。跟真車的排位用同一張表（index.html traLFFoul）
+  function near(a,b) {
+    const k=a+'~'+b; let v=pairs.get(k); if (v) return v;
+    const A=tails.get(a) || P().geometry.unfold(a), B=tails.get(b) || P().geometry.unfold(b), m=traLFEdges(B), foul=traLFFoul(P()), l=shared(a,b).slice(); v=[];
+    const at=(R,j,f) => { const e=R.edges[j], d=R.path.d; return d[j]+(e.b>e.a ? f : 1-f)*(d[j+1]-d[j]); };
+    A.edges.forEach((e,j) => { for (const z of foul.get(e.edgeId) || []) {
+      const n=m.get(z.id); if (n===undefined) continue;
+      const x=[at(A,j,z.lo),at(A,j,z.hi)].sort((p,q) => p-q), y=[at(B,n,z.lo2),at(B,n,z.hi2)].sort((p,q) => p-q);
+      l.push({up:((e.b>e.a)===(B.edges[n].b>B.edges[n].a))!==z.flip,a0:x[0],a1:x[1],b0:y[0],b1:y[1]});
+    } });
+    for (const z of l.sort((p,q) => p.a0-q.a0)) {
+      const q=v.at(-1); if (q && q.up===z.up && z.a0<=q.a1+.5 && z.b0<=q.b1+.5 && z.b1>=q.b0-.5) Object.assign(q,{a1:Math.max(q.a1,z.a1),b0:Math.min(q.b0,z.b0),b1:Math.max(q.b1,z.b1)}); else v.push({...z});
+    }
+    pairs.set(k,v); return v;
+  }
+  // 另一班環島列車佔著 b 這條路徑，會不會碰到 id 的 lo～hi 公尺；起站往後延伸的那段，只有靠起站的半個車身才算
+  const held=(id,b,lo,hi) => near(id,b).find(q => q.a1>lo && q.a0<hi && (!tails.has(b) || q.b1>tails.get(b).path.length-64));
+  // 每一站有哪些真車、是它的第幾站
+  function roster() {
+    if (names?.list===state.trains) return names.at;
+    const at=new Map();
+    for (const tr of state.trains) {
+      if (tr.sys!=='tra_sched' || tr.loop || isPlayTrain(tr)) continue;
+      P().record(tr)?.stops.forEach((s,i) => { const k=key(s.name), l=at.get(k); if (l) l.push([tr,i]); else at.set(k,[[tr,i]]); });
+    }
+    names={list:state.trains,at}; return at;
+  }
+  // 真車的班表秒加多少是這一程的時間軸：[最早,最晚,半個車長]。被擋住的車可能追回來，所以有兩個值；今天不會再出現的回 null。
+  // 有官方誤點的時候再前後各放寬 LATE 秒：誤點一改就是一分鐘，真車會當場挪位置
+  function shift(E,tr,r) {
+    let v=E.shift.get(tr); if (v!==undefined) return v;
+    // 正好在這一秒跑完的車，下一秒的站位裡已經沒有它，此刻還停在終點
+    const half=P().formationLengthM(tr)/2, last=_traLF.b.has(tr) ? null : _traLF.a.get(tr), b=last || _traLF.b.get(tr), sc=r.schedule, at=last && !_traLF.flat ? E.at-1 : E.at;
+    if (tr._cancelled || tr.cancelled) v=null;
+    else if (b) v=[at-Math.max(b.t,b.x),at-Math.min(b.t,b.x),half];
+    else if (_traLF.hidden.some(F => F.tr===tr)) v=[E.at-sc[0].depSec,E.at-sc[0].depSec,half];
+    else if (tr.stops._prevNight) v=null; // 昨晚跨夜過來的班已經開完
+    else {
+      let d=E.at-E.sim+liveDelaySec(tr);
+      if (sc[0].arrSec+d<E.at-LEAD) d+=DAY;
+      v=[d,d,half];
+    }
+    if (v && _traLF.on && !E.close) { v[0]-=LATE; v[1]+=LATE; }
+    E.shift.set(tr,v); return v;
+  }
+  // 接下來會用到第 k 段這條路徑的真車（同一次推演裡每條路徑只查一次）
+  function foes(E,o,k,id) {
+    const memo=o.i+'|'+k+'|'+id, had=E.foes.get(memo); if (had) return had;
+    const out=[], seen=new Set(), at=roster(); E.foes.set(memo,out);
+    for (const n of [o.r.stops[k].name,o.r.stops[k+1].name]) for (const [tr,i] of at.get(key(n)) || []) {
+      const r=P().record(tr), v=r && shift(E,tr,r); if (!v || r.schedule[i].depSec+v[1]<E.own-600 || r.schedule[i].arrSec+v[0]>E.own+2*LOOK) continue;
+      for (const j of [i-1,i]) {
+        const b=r.plan.pathIds[j]; if (b===undefined) continue;
+        let c=zones.get(r.plan); if (!c) zones.set(r.plan,c=new Map());
+        let z=c.get(j+'|'+id); if (z && seen.has(z)) continue;
+        if (!z) c.set(j+'|'+id,z=near(id,b).map(q => {
+          const when=(a,out) => { const x=q.up ? q.b0+a-q.a0 : q.b1-a+q.a0; return passes(tr,r,j,out ? x+v[2] : x-v[2],out); };
+          return {tr,...q,when,in0:when(q.a0),out0:when(q.a0,true),in1:when(q.a1),out1:when(q.a1,true)};
+        }));
+        seen.add(z); for (const q of z) out.push({z:q,e:v[0],l:v[1]});
+      }
+    }
+    return out;
+  }
+  // 本車第 k 段照 at(s)（車身中心到 s 公尺的時刻）開，lo～hi 公尺之間會不會跟真車搶：會＝null（E.by 是哪一班、E.wait 要再晚幾秒才行、E.m 從哪裡開始）；
+  // 不會＝到段尾要再慢幾秒才不會追上前車
+  function clash(E,o,k,id,at,lo,hi,half) {
+    let late=0;
+    const no=(tr,more,m) => { E.by=tr; E.wait=Math.max(5,more); E.m=m; return null; };
+    for (const b of E.other) { const q=held(id,b,lo,hi); if (q) return no(null,15,q.a0); }
+    for (const {z,e,l} of foes(E,o,k,id)) {
+      const a0=Math.max(z.a0,lo), a1=Math.min(z.a1,hi); if (a1-a0<1) continue;
+      const out0=(a0>z.a0 ? z.when(a0,true) : z.out0)+l, in1=(a1<z.a1 ? z.when(a1) : z.in1)+e, t=at(a0-half), gap=(z.up ? BEHIND : MEET)+(E.close ? 0 : Math.min(VAGUE,Math.max(0,t-E.own)*.1));
+      if (!z.up) { if (t>=out0+gap || at(a1+half)+gap<=in1) continue; return no(z.tr,out0+gap-t,z.a0); }
+      if (t>=out0+gap || a0>z.a0 && out0<=E.own) { late=Math.max(late,(a1<z.a1 ? z.when(a1,true) : z.out1)+l+BEHIND-at(a1-half)); continue; }
+      if (at(a0+half)+gap<=(a0>z.a0 ? z.when(a0) : z.in0)+e && at(a1+half)+gap<=in1) continue;
+      return no(z.tr,out0+gap-t,z.a0);
+    }
+    return late;
+  }
+  // 從第 k 段 s0 公尺處、時刻 t0、速度 v0 開到段尾（rest＝在那裡停 stay 秒）：回傳到達時刻，會跟真車搶就回 null
+  function go(E,o,k,id,off,{t0,s0,v0},rest,stay,L) {
+    E.tries++; E.wait=15; E.m=NaN;
+    const n=len(id), sc=o.r.schedule[k].depSec+off, c=curve(o.trip,o.r,k), {cap,acc,brake,half}=L, up=(cap*cap-v0*v0)/(2*acc), down=cap*cap/(2*brake); let extra=0;
+    const run=d => d<=0 ? 0 : d<=up ? (Math.sqrt(v0*v0+2*acc*d)-v0)/acc : (cap-v0)/acc+(d-up)/cap;
+    const reach=s => Math.max(t0+run(s-s0)+(rest ? cap/(2*brake)*Math.max(0,1-(n-s)/down) : 0)+extra*(s-s0)/Math.max(1,n-s0),sc+c.time(s/n));
+    const at=s => s<=s0 ? t0-(v0>0 ? (s0-s)/cap : 0) : s<=n ? reach(s) : reach(n)+(rest ? stay+Math.sqrt(2*(s-n)/acc) : (s-n)/cap);
+    for (let i=0;i<4;i++) {
+      const late=clash(E,o,k,id,at,s0-half,n,half);
+      if (late===null || (extra+=late)>300) return null;
+      if (late<1) return reach(n);
+    }
+    return null;
+  }
+  // 時刻 t 以後，第 k 段這條路徑的 lo～hi 公尺要到什麼時候才有真車要用；現在就有人用＝-1。brief＝只看當下
+  function busy(E,o,k,id,lo,hi,t,brief) {
+    let u=Infinity; const use=(i,x) => { if (x+10>t && (!brief || i-20<=t)) u=Math.min(u,i-20<=t ? -1 : i); };
+    if (E.other.some(b => held(id,b,lo,hi))) return -1;
+    for (const {z,e,l} of foes(E,o,k,id)) if (Math.min(z.a1,hi)-Math.max(z.a0,lo)>.5) use(z.when(z.up ? Math.max(z.a0,lo) : Math.min(z.a1,hi))+e,z.when(z.up ? Math.min(z.a1,hi) : Math.max(z.a0,lo),true)+l);
+    return u;
+  }
+  // 停在 c 這一股，要到什麼時候才有真車要用
+  function until(E,c,t,half) {
+    const u=Math.min(busy(E,c.p,c.j,c.b,0,half+5,t),c.a===undefined ? Infinity : busy(E,c.o,c.k,c.a,len(c.a)-half-5,len(c.a),t,c.hop));
+    if (c.j) return u;
+    const id=tail(c.b), n=tails.get(id).path.length; return Math.min(u,busy(E,c.p,0,id,n-half-5,n,t));
+  }
+  // 第 w 站可以停的每一股：第 o 程第 k 段走 a 進站、第 p 程第 j 段走 b 出站，set＝選它要換掉哪幾段；第一個是現行的
+  function berths(o,w) {
+    const n=o.ids.length, list=P().stationRoutes(o.trip,w,o.ids);
+    if (!w) return list.map(c => ({set:[[o,0,c.ids[0]]],p:o,j:0,b:c.ids[0]}));
+    if (w<n) return list.filter(c => c.next===list[0].next).map(c => ({set:[[o,w-1,c.ids[w-1]],[o,w,c.ids[w]]],o,k:w-1,a:c.ids[w-1],p:o,j:w,b:c.ids[w]}));
+    // 折返：進站停哪一股，下一程就從同一股開出。臺北到站與開車的股接不起來，到站後換到另一邊月台（hop）
+    const p=o.turn, all=list.flatMap(c => P().stationRoutes(p.trip,0,p.ids).map(d => ({set:[[o,n-1,c.ids[n-1]],[p,0,d.ids[0]]],o,k:n-1,a:c.ids[n-1],p,j:0,b:d.ids[0],
+      hop:!shared(c.ids[n-1],d.ids[0]).some(q => q.a1>len(c.ids[n-1])-30)}))), same=all.filter(c => !c.hop);
+    return same.length ? same : all;
+  }
+  // 往前看：從這裡開下去要在哪裡停、停到什麼時候，才能一路不跟真車搶。回傳接下來要停的站 {i,k}；LOOK 秒內都不必停＝null
+  function look(L,E) {
+    const S=[], ctx=new Map();
+    const open=i => { let o=ctx.get(i); if (!o) { const trip=L.trips[i], r=P().record(trip); ctx.set(i,o={i,trip,r,ids:r.plan.pathIds.slice(),get turn() { return open(next(L.trips,i)); }}); } return o; };
+    // 往前第 q 段：第 o 程的第 k 段，那一程的班表秒加 off 是現在的時間軸
+    const seg=q => {
+      while (S.length<=q) {
+        const g=S.at(-1); if (!g) { S.push({o:open(L.i),k:L.k,off:0}); continue; }
+        S.push(g.k+1<g.o.ids.length ? {o:g.o,k:g.k+1,off:g.off} : {o:g.o.turn,k:0,off:g.off+g.o.r.schedule.at(-1).arrSec-g.o.turn.r.schedule[0].arrSec});
+      }
+      return S[q];
+    };
+    const put=set => { for (const [o,j,id] of set) o.ids[j]=id; };
+    // 換股不能動到車身已經壓著的地方
+    const fits=(q,c) => {
+      const g=S[0], old=g.o.ids[g.k]; if (q || old===c.a) return true;
+      const z=shared(old,c.a)[0]; return !!z && z.up && z.a0<1 && z.b0<1 && z.a1>L.m+L.half+30;
+    };
+    // 開進第 q 段段尾那一站：每一股幾時到（t）、幾時起有真車要用（u），空得最久的在前
+    const stops=(q,from) => {
+      const g=seg(q), l=[];
+      for (const c of berths(g.o,g.k+1)) {
+        if (!fits(q,c)) continue;
+        const t=go(E,g.o,g.k,c.a,g.off,from,true,c.hop ? 0 : STOP,L), u=t===null ? -1 : until(E,c,t,L.half);
+        if (u>=t+MEET && u>0) l.push({q,c,t,u});
+      }
+      return l.sort((x,y) => y.u-x.u);
+    };
+    // 從第 q 段開頭照 from 開：回傳接下來要停的那一站，[]＝不必停，null＝怎麼開都會搶
+    const plan=(q,from) => {
+      const legs=[]; let w=q, f=from, wait=15, must=null;
+      for (;;w++) { // 先一路不停，開到要停的大站或會搶的地方
+        const g=seg(w); legs.push(f); if (f.t0>=E.own+LOOK) return [];
+        const last=g.k+1===g.o.ids.length; if (last || g.o.r.stops[g.k+1].stop!==false) { must=(last ? g.o.turn.r.schedule[0].depSec-g.o.turn.r.schedule[0].arrSec+g.o.r.schedule.at(-1).arrSec : g.o.r.schedule[g.k+1].depSec)+g.off; break; }
+        const t=go(E,g.o,g.k,g.o.ids[g.k],g.off,f,false,0,L); if (t===null) { wait=E.wait; break; }
+        f={t0:t,s0:0,v0:L.cap};
+      }
+      for (let n=w;n>=q && E.tries<TRIES;n--) for (const x of stops(n,legs[n-q])) { // 再由遠到近找停得久、或停一下還走得掉的站
+        if (x.u>=x.t+STAY) return [x];
+        const keep=x.c.set.map(([o,j]) => [o,j,o.ids[j]]); put(x.c.set);
+        for (let t=n===w && must!==null ? Math.max(x.t+STOP,must) : x.t+5;t+MEET<=x.u && E.tries<TRIES;t+=E.wait) if (plan(n+1,{t0:t,s0:0,v0:0})) return [x];
+        put(keep);
+      }
+      E.wait=wait; return null;
+    };
+    // 選定的股寫回去，並記下佔著哪幾段（另一班環島列車要避開）
+    const settle=(n,set) => {
+      for (const [o,j,id] of set || []) if (o.r.plan.pathIds[j]!==id) { const ids=o.r.plan.pathIds.slice(); ids[j]=id; o.r.plan={...o.r.plan,pathIds:ids}; o.r.activeRoute=null; }
+      seg(n); L.held=S.slice(0,n+1).map(g => g.o.r.plan.pathIds[g.k]); L.held.push(L.k ? S[0].o.r.plan.pathIds[L.k-1] : tail(L.held[0]));
+    };
+    const stopAt=x => { settle(x.q+1,x.c.set); const g=S[x.q+1]; return {i:g.o.i,k:g.k}; };
+    const s0=open(L.i).r.schedule[L.k], stay=s0.depSec-s0.arrSec, rest=L.m ? 0 : Math.max(0,s0.depSec-L.x); // 還在大站停靠的，停完才開
+    const from={t0:E.own+(L.lag>0 && stay>STOP ? rest*STOP/stay : rest),s0:L.m,v0:L.v};
+    // 離真車太近、照寬鬆的間隔走不了：停著的繼續等，跑著的先到最近一個空得夠久的站拉開距離，都不行才貼近一點開
+    const refuge=f => {
+      if (!L.m && !L.v) return until(E,berths(S[0].o,L.k)[0],E.own,L.half)>=E.own+STAY/2 ? [] : null;
+      for (let q=0;f && f.t0<E.own+LOOK;q++) {
+        const g=seg(q), x=stops(q,f).find(x => x.u>=x.t+STAY); if (x) return [x];
+        const t=g.k+1===g.o.ids.length || g.o.r.stops[g.k+1].stop!==false ? null : go(E,g.o,g.k,g.o.ids[g.k],g.off,f,false,0,L);
+        f=t===null ? null : {t0:t,s0:0,v0:L.cap};
+      }
+      return null;
+    };
+    // 停著的這一股，開走以前不能有真車要用
+    const sit=() => L.m || L.v || until(E,berths(seg(0).o,L.k)[0],E.own,L.half)>=from.t0+MEET;
+    let got=sit() ? plan(0,from) : null;
+    if (!got && !E.close) {
+      Object.assign(E,{close:true,tries:0,shift:new Map(),foes:new Map()}); got=refuge(from);
+      if (got && !got.length) { L.by=E.by; L.ok=true; settle(0); return {i:L.i,k:L.k}; }
+      got ||= sit() ? plan(0,from) : null;
+    }
+    L.by=got && !got.length ? null : E.by; L.ok=!!got;
+    if (got) { if (got.length) return stopAt(got[0]); settle(S.length-1); return null; }
+    const here=L.m || L.v ? [] : berths(S[0].o,L.k).map(c => ({c,u:until(E,c,E.own,L.half)})), soon=E.own+DODGE;
+    // 停著等的這一股有真車臨時要用、又還開不走：換到同一站空得最久的那一股
+    if (here.some(x => x.u>=soon)) {
+      settle(0,here[0].u<soon ? here.reduce((a,b) => b.u>a.u+DODGE ? b : a).c.set : null); return {i:L.i,k:L.k};
+    }
+    // 找不到萬全的停法：停在站上，或停在會搶的那段軌道前面（站外），看哪裡能等得久
+    let best=null, f=from;
+    for (let q=0;f;q++) {
+      const g=seg(q), id=g.o.ids[g.k], big=g.k+1===g.o.ids.length || g.o.r.stops[g.k+1].stop!==false;
+      for (const x of stops(q,f)) if (!best || x.u-x.t>best.u-best.t) best=x;
+      const t=go(E,g.o,g.k,id,g.off,f,big,big ? STOP : 0,L), m=E.m-L.half-GAP;
+      if (t===null && m>(q ? L.half : L.m+L.v*L.v/(2*L.brake))) { const u=busy(E,g.o,g.k,id,m-L.half-5,m+L.half,f.t0); if (u>0 && (!best || u-f.t0>best.u-best.t)) best={q,m,t:f.t0,u}; }
+      f=t===null || big ? null : {t0:t,s0:0,v0:L.cap};
+    }
+    if (best?.m) { settle(best.q); const g=S[best.q]; return {i:g.o.i,k:g.k,m:best.m}; }
+    if (best) return stopAt(best);
+    settle(0); return here.length ? {i:L.i,k:L.k} : L.lim;
+  }
+  // 這條路徑（或畫車用的整段路線）上每一列真車的車身：從第幾公尺到第幾公尺，岔口另一條腿上會擦到的也算
+  function bodies(occ,{edges,path:{d}}) {
+    const out=[];
+    edges.forEach((e,j) => { for (const z of occ.get(e.edgeId) || []) { const w=d[j+1]-d[j], up=e.b>e.a; out.push([d[j]+(up ? z.lo : 1-z.hi)*w,d[j]+(up ? z.hi : 1-z.lo)*w]); } });
+    return out;
+  }
+  // 真車之外，再加上另一班環島列車的車身
+  function both(occ,L,now) {
+    const m=new Map(occ);
+    for (const o of runs.values()) {
+      const p=o!==L && o.t0!==null && Math.abs(apart(now,o.t0))<=11 && P().sample(o.trips[o.i],o.x,{wrap:(s,t)=>t}); if (!p) continue;
+      const d=p.route.path.d, a=p.chainageM-o.half, b=p.chainageM+o.half;
+      p.route.edges.forEach((e,j) => {
+        const w=d[j+1]-d[j], u=Math.max(0,(a-d[j])/w), v=Math.min(1,(b-d[j])/w), up=e.b>e.a;
+        if (v>u) m.set(e.edgeId,[...(m.get(e.edgeId) || []),{lo:up ? u : 1-v,hi:up ? v : 1-u}]);
+      });
+    }
+    return m;
+  }
+  // 車頭前方最近的車離幾公尺
+  function ahead(L,occ) {
+    let i=L.i, k=L.k, s=L.m+L.half, gone=0;
+    while (gone<900) {
+      const ids=P().record(L.trips[i]).plan.pathIds, n=len(ids[k]), best=Math.min(...bodies(occ,P().geometry.unfold(ids[k])).filter(z => z[1]>s).map(z => Math.max(0,z[0]-s)));
+      if (best<Infinity) return gone+best;
+      gone+=Math.max(0,n-s); s=Math.max(0,s-n);
+      if (++k===ids.length) { i=next(L.trips,i); k=0; }
+    }
+    return Infinity;
+  }
+  // 有沒有車壓在身上或在岔口擦到（照地圖畫的車身比）。官方誤點一更新，真車可能當場挪過來
+  function hit(L,occ) {
+    const p=P().sample(L.trips[L.i],L.x,{wrap:(s,t)=>t});
+    return !!p && bodies(occ,p.route).some(z => Math.min(z[1],p.chainageM+L.half)-Math.max(z[0],p.chainageM-L.half)>.01);
+  }
+  // 往前開 h 秒
+  function move(L,h,clear) {
+    const trip=L.trips[L.i], r=P().record(trip), sc=r.schedule, own=L.x+L.lag+h, lim=k => L.lim && L.lim.i===L.i && L.lim.k===k;
+    const set=(k,m,x) => { L.k=k; L.m=m; L.x=x; L.lag=own-x; };
+    if (!L.m && L.x<sc[L.k].depSec) { // 大站停靠：晚了就少停
+      const d=sc[L.k].depSec-sc[L.k].arrSec; L.v=0;
+      set(L.k,0,Math.min(sc[L.k].depSec,own,L.x+h*(L.lag>0 && d>STOP ? d/STOP : 1))); return;
+    }
+    if (!L.m && (own<L.x || lim(L.k) && !L.lim.m)) { L.v=0; set(L.k,0,L.x); return; }
+    // 到下一個要停的地方還有幾公尺
+    let left=-L.m, stop=null;
+    for (let k=L.k;left<1500 && stop===null;) {
+      if (lim(k) && L.lim.m) { left+=L.lim.m; stop=-1; break; }
+      left+=len(r.plan.pathIds[k++]); if (k===r.plan.pathIds.length || r.stops[k].stop!==false || lim(k) && !L.lim.m) stop=k;
+    }
+    const room=Math.max(0,Math.min(stop===null ? Infinity : left,clear-GAP));
+    L.v=Math.min(L.v+L.acc*h,L.cap,Math.sqrt(2*L.brake*room));
+    let ds=Math.min(L.v*h,room), k=L.k, m=L.m+ds;
+    while (k<r.plan.pathIds.length && m>=len(r.plan.pathIds[k])-.05) { if (k+1===stop && ds>=left-.05) { m=0; k++; break; } m-=len(r.plan.pathIds[k]); k++; }
+    if (k===r.plan.pathIds.length) { // 到折返站，接著開下一程
+      const i=next(L.trips,L.i), x=P().record(L.trips[i]).schedule[0].arrSec, was=sc.at(-1).arrSec; L.i=i; L.v=0; L.k=0; L.m=0; L.x=x; L.lag=own-was; return;
+    }
+    m=Math.max(0,m);
+    const x=m ? clock(trip,r,k,m) : sc[k].arrSec;
+    if (x<=own) { if (!m && (stop===k)) L.v=0; set(k,m,x); return; }
+    // 追上班表了：照班表的曲線走
+    k=L.k; while (k<r.plan.pathIds.length-1 && sc[k+1].arrSec<=own) k++;
+    m=own<=sc[k].depSec ? 0 : curve(trip,r,k).part(own-sc[k].depSec)*len(r.plan.pathIds[k]);
+    let gone=m-L.m; for (let j=L.k;j<k;j++) gone+=len(r.plan.pathIds[j]);
+    L.v=gone/h; set(k,m,own);
+  }
+  // 這一刻的時間對照：own＝這一程的時間軸、at＝真車那份站位（b）的時刻、sim＝同一刻的地圖時刻；h＝離那份站位還有幾秒
+  const moment=(L,h) => ({own:L.x+L.lag,at:L.x+L.lag+h,sim:_traLF.t0+(_traLF.flat ? 0 : 1),tries:0,shift:new Map(),foes:new Map(),other:[...runs.values()].filter(o => o!==L && o.t0!==null && Math.abs(apart(_traLF.t0,o.t0))<=11).flatMap(o => o.held)});
+  // 剛開頁或跳了時間：照班表的位置放得下、接下來也不會搶就放那裡，否則停到附近有空股的站
+  function place(L,sim) {
+    const f=find(L.tr,sim); if (!f) return false;
+    const i=L.trips.indexOf(f.trip), r=P().record(f.trip), sc=r.schedule, own=f.sec; let k=0; while (k<r.plan.pathIds.length-1 && sc[k+1].arrSec<=own) k++;
+    const part=t => curve(f.trip,r,k).part(Math.max(0,t-sc[k].depSec))*len(r.plan.pathIds[k]);
+    Object.assign(L,{i,k,m:part(own),v:part(own+1)-part(own),x:own,lag:0,lim:null,held:[],look:10});
+    const E=moment(L,_traLF.flat ? 0 : 1), o={i,trip:f.trip,r,ids:r.plan.pathIds.slice()};
+    if (L.m && busy(E,o,k,o.ids[k],L.m-L.half-5,L.m+L.half,own)>own || !L.m && until(E,berths(o,k)[0],own,L.half)>own) { L.lim=look(L,E); if (L.ok) return true; }
+    park(L,E); return true;
+  }
+  // 停到離現在位置最近、空得夠久或之後走得掉的站；都沒有就挑空得最久的
+  function park(L,E) {
+    const {i,k,m}=L, trip=L.trips[i], r=P().record(trip), n=r.plan.pathIds.length, ids=r.plan.pathIds.slice(), o={i,trip,r,ids}, list=[];
+    const put=x => {
+      const l=ids.slice(), t=r.schedule[x.w].depSec; for (const [,j,id] of x.c.set) l[j]=id;
+      r.plan={...r.plan,pathIds:l}; r.activeRoute=null;
+      Object.assign(L,{k:x.w,m:0,v:0,x:t,lag:E.own-t,lim:{i,k:x.w},held:x.w ? l.slice(x.w-1,x.w+1) : [l[0],tail(l[0])],look:0});
+    };
+    for (let w=0,d=-m-ids.slice(0,k).reduce((a,id) => a+len(id),0);w<n;d+=len(ids[w++])) if (Math.abs(d)<30000) list.push({w,d:Math.abs(d)});
+    let best=null, q=0;
+    for (const x of list.sort((x,y) => x.d-y.d)) for (const c of berths(o,x.w)) {
+      const u=until(E,c,E.own-15,L.half), y={...x,c,u}; if (!best || u>best.u) best=y;
+      if (u>=E.own+STAY) return put(y);
+      if (u>=E.own+DODGE && q++<6) { put(y); Object.assign(E,{close:false,tries:0,shift:new Map(),foes:new Map()}); L.lim=look(L,E); if (L.ok) return; r.plan={...r.plan,pathIds:ids}; }
+    }
+    put(best);
+  }
+  // 地圖每排一次真車的位置，接著排這兩班（index.html stepBlockHolds）
+  function step() {
+    const now=_traLF.t0, on=now!=null, lead=_traLF.flat ? 0 : 1; let occ=null, moved=null;
+    const taken=list => { const m=new Map(); for (const F of list || []) for (const [id,z] of F.on || []) { const l=m.get(id); if (l) l.push(z); else m.set(id,[z]); } return m; };
+    for (const tr of state.trains) {
+      if (!tr.loop || tr.sys!=='tra_sched') continue;
+      const trips=tripsOf(tr); if (!on || !trips.length || !trips.every(o => P()?.record(o))) { runs.delete(tr); continue; }
+      let L=runs.get(tr);
+      if (L?.trips!==trips) { const p=resolvePerf(tr); runs.set(tr,L={tr,trips,half:P().formationLengthM(tr)/2,cap:p.v/3.6,acc:p.a/3.6,brake:p.b/3.6,t0:null,held:[]}); for (const o of trips) P().record(o); }
+      const since=L.t0===null ? -1 : apart(now,L.t0);
+      if (since===0 && L.flat===_traLF.flat && L.seen===_traLF.b) continue;
+      L.seen=_traLF.b;
+      // 同一秒裡真車又重排了一次（收到新包、暫停時即時資料過期）：退回那一秒的開頭重排
+      if (since>=0 && since<1-1e-6 && !L.flat && L.s0) { Object.assign(L,L.s0); L.ahead=0; }
+      const jump=!(since>=0 && since<=11);
+      if (jump) { if (!place(L,now)) { runs.delete(tr); continue; } L.a=L.b=L.lag; L.ahead=0; }
+      if (!occ) { occ=taken(_traLF.last); moved=lead && _traLF.moved ? taken(_traLF.moved) : null; }
+      const all=both(occ,L,now);
+      // b 比地圖時刻早排 lead 秒；上一輪已經排到的秒數扣掉
+      let h=(jump ? 0 : since-L.ahead)+lead; L.a=lead ? L.b : null; L.ahead=lead; L.t0=now; L.flat=_traLF.flat;
+      // 這一刻有真車當場挪了位置、正好壓在身上：現在就讓開，不等下一秒
+      for (let d;h>1e-6;h-=d) {
+        d=Math.min(1,lead && h>1+1e-6 ? h-1 : h);
+        // 走到 t0 了：a 記的是這一刻，之後才是多排的那一秒
+        if (lead && Math.abs(h-1)<1e-6) { if (moved && hit(L,moved)) { park(L,moment(L,h)); L.hits=(L.hits||0)+1; } L.a=L.lag; L.s0={i:L.i,k:L.k,m:L.m,x:L.x,v:L.v,lag:L.lag}; }
+        L.look-=d;
+        const halt=!L.m && L.lim && L.lim.i===L.i && L.lim.k===L.k;
+        if (L.look<=0) {
+          L.lim=look(L,moment(L,h)); L.look=halt ? 5 : 10;
+          // 前面換了一股，這一段的長度會差幾公尺：車留在原地，班表秒照新的長度重算
+          if (L.m) { const t=L.trips[L.i], x=clock(t,P().record(t),L.k,L.m); L.lag+=L.x-x; L.x=x; if (lead && h<=1) L.a=L.lag; }
+        }
+        const {i,k,m,x,lag}=L; move(L,d,ahead(L,all));
+        // 臺北到站後要換過去的那一股還有真車：先停在到站的地方
+        if (L.i!==i && hit(L,all)) Object.assign(L,{i,k,m,x,lag:lag+d,v:0});
+      }
+      if (hit(L,all)) { park(L,moment(L,0)); L.a=null; L.hits=(L.hits||0)+1; }
+      L.b=L.lag; L.a??=L.b;
+    }
+  }
+  // 畫面比自己的班表慢幾秒
+  function lag(tr) {
+    const L=runs.get(owner.get(tr) || tr); if (!L || L.t0===null) return 0;
+    const u=apart(state.simSec,L.t0);
+    return u>=0 && u<=2 ? L.a+(L.b-L.a)*Math.min(1,u) : 0;
+  }
+  // 班表秒此刻一秒走幾秒（見 traFollowPace）
+  function pace(tr) { const L=runs.get(owner.get(tr) || tr); return L && L.t0!==null ? Math.max(0,1-(L.b-L.a)) : null; }
+  window.S21Loop=Object.freeze({trip,pos,trips:build,step,lag,pace,runs});
 })();
 
 // 地圖保存完整車次，試乘只收同一營運日的指向、停站與到開秒。

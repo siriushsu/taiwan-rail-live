@@ -22,13 +22,16 @@ const body = p => p.route.edges.filter((e,k)=>p.route.path.d[k]<p.chainageM+100 
 
 // 前車被扣在站內：時刻表位置每一刻都預估馬上就走，站區衝突一直算不出來，只有尾巴占用看得出後車會追上。
 // 後車照時刻進站，走到分歧點前要改到另一股；兩班的時刻都不變。
-for (const [lead,follow,st] of [['3157','2113','斗南'],['401','5249','池上'],['2502','2504','白沙屯'],['4516','22','鹿野'],['4103','4107','龜山']]) {
-  test(`${st}：前車 ${lead} 被扣在站內，後車 ${follow} 不進同一股`,()=>{
+// 拖回來＝先準點走過一遍（這一站較晚的時刻重看過）再把時間拖回去，結果要一樣。
+for (const [lead,follow,st,back] of [['3157','2113','斗南'],['401','5249','池上'],['2502','2504','白沙屯'],['4516','22','鹿野'],['4103','4107','龜山'],
+  ['3157','2113','斗南',true],['4103','4107','龜山',true]]) {
+  test(`${st}：前車 ${lead} 被扣在站內，後車 ${follow} 不進同一股${back ? '（時間拖回來）' : ''}`,()=>{
     const motion=createPhysicalMotion(pack,{entries:{}},dispatch), a=load(lead), b=load(follow);
     const i=a.stops.findIndex(s=>s.name===st), w=b.stops.findIndex(s=>s.name===st);
     const leave=a.stops[i].depSec, when=b.stops[w].arrSec;
     const schedules=()=>JSON.stringify([a,b].map(tr=>motion.record(tr).schedule)), before=schedules();
     const obs=new Map([[lead,{day:'today',status:2,stopIndex:i}],[follow,{day:'today',status:2,stopIndex:w-1}]]);
+    if (back) for (let sec=b.stops[w-1].depSec-90;sec<=when;sec+=10) motion.planStationTracks([a,b],sec,()=>0,true,undefined,()=>200,obs);
     for (let sec=b.stops[w-1].depSec-90;sec<=when;sec+=10)
       motion.planStationTracks([a,b],sec,tr=>tr===a ? Math.max(0,sec-leave) : 0,true,undefined,()=>200,obs);
     const pa=motion.sample(a,leave), pb=motion.sample(b,when), busy=new Set(body(pa));
@@ -53,7 +56,8 @@ function heldBack(a,b,st,gap,back) {
     const old=motion.sample(b,sec);
     motion.planStationTracks([a,b],sec,tr=>tr===a && sec>=leave+back ? sec-leave : 0,true,undefined,()=>200,obs);
     const now=motion.sample(b,sec);
-    if (old && now) jump=Math.max(jump,Math.hypot((now.lat-old.lat)*110574,(now.lon-old.lon)*100900));
+    // 第一輪是開頁選股，畫面上還沒有車；從第二輪起，畫面上的車換股不得瞬間移動。
+    if (old && now && sec>b.stops[w-1].depSec-300) jump=Math.max(jump,Math.hypot((now.lat-old.lat)*110574,(now.lon-old.lon)*100900));
   }
   const busy=new Set(body(motion.sample(a,leave))), arrived=motion.sample(b,when);
   assert.ok(arrived.dwell);
@@ -145,3 +149,39 @@ for (const [stay,origin,st,after] of [['3137','6659','岡山',260],['4128','4106
     const busy=new Set(body(motion.sample(b,leave)));
     assert.deepEqual(body(motion.sample(a,leave)).filter(e=>busy.has(e)),[]);
   });
+
+// 官方實報把通過車一下子帶過某一站：進站前該選股的時刻被跳過了，停在那裡的車還佔著同一股。
+// 同一輪就要補選，不然畫面排位只能把停著的車往回推一整段。
+for (const [stay,pass,st] of [['411','422','太麻里'],['4513','472','三民'],['4513','5268','富源']])
+  test(`${st}：${pass} 被實報一下子帶過站，同一輪就改走別股，不跟停著的 ${stay} 同股`,()=>{
+    const motion=createPhysicalMotion(pack,{entries:{}},dispatch), a=load(stay), b=load(pass);
+    const i=a.stops.findIndex(s=>s.name===st), w=b.stops.findIndex(s=>s.name===st), now=Math.round((a.stops[i].arrSec+a.stops[i].depSec)/2);
+    const move=now+60-b.stops[w].arrSec; for (const s of b.stops) { s.arrSec+=move; s.depSec+=move; }
+    const plan=(sec,shift,at)=>motion.planStationTracks([a,b],sec,tr=>tr===b ? shift : 0,true,undefined,()=>200,
+      new Map([[stay,{day:'today',status:2,stopIndex:i}],[pass,{day:'today',status:2,stopIndex:at}]]));
+    const shared=()=>{ const p=motion.sample(a,now), d=p.route.path.d, on=new Set(p.route.edges.filter((e,q)=>d[q]<p.chainageM+100 && d[q+1]>p.chainageM-100).map(e=>e.edgeId));
+      return [w-1,w].some(k=>motion.geometry.unfold(motion.record(b).plan.pathIds[k]).edges.some(e=>on.has(e.edgeId))); };
+    const late=b.stops[w].arrSec-b.stops[w-1].depSec+300;
+    for (let sec=now-20;sec<=now;sec+=10) plan(sec,late,w-1);
+    assert.ok(shared(),'還在前一站時是預設的同一股');
+    plan(now+10,-90,w);
+    assert.ok(!shared());
+  });
+
+// 還沒輪到選股的車，進路只是預設的。畫面排位拿別班的進路擋車以前先問一句：它還避得開這些軌道嗎。
+test('還沒選股、有別股可走的車不算會來佔；選定了、或那一站只有一股可走才算',()=>{
+  const motion=createPhysicalMotion(pack,{entries:{}},dispatch), plan=motion.planStationTracks, len=()=>200;
+  const a=load('2535'), b=load('129'), k=b.stops.findIndex(s=>s.name==='北湖'), go=sec=>plan([a,b],sec,()=>0,true,undefined,len,new Map());
+  // 2535 從北湖始發、停著的那一股；129 十分鐘裡會通過北湖
+  const spot=()=>{ const p=motion.sample(a,a.stops[0].depSec-1), d=p.route.path.d; return new Set(p.route.edges.filter((e,q)=>d[q]<p.chainageM+100 && d[q+1]>p.chainageM-100).map(e=>e.edgeId)); };
+  const hits=()=>{ const on=spot(); return [k-1,k].some(q=>motion.geometry.unfold(motion.record(b).plan.pathIds[q]).edges.some(e=>on.has(e.edgeId))); };
+  const open=sec=>plan.open(b,sec,k,k-1,k,spot(),len);
+  const from=a.stops[0].arrSec-240;
+  go(from); assert.ok(hits(),'預設進路壓過始發股'); assert.ok(open(from),'還沒選股，避得開');
+  for (let sec=from+10;sec<b.stops[k].arrSec;sec+=10) go(sec);
+  assert.ok(!hits(),'選好之後走別股'); assert.ok(!open(b.stops[k].arrSec-10),'已經選定，不再當成避得開');
+  // 崁頂只有一股
+  const c=load('3301'), j=c.stops.findIndex(s=>s.name==='崁頂'), p=motion.sample(c,c.stops[j].arrSec), d=p.route.path.d;
+  const only=new Set(p.route.edges.filter((e,q)=>d[q]<p.chainageM+10 && d[q+1]>p.chainageM-10).map(e=>e.edgeId));
+  assert.ok(only.size && !plan.open(c,c.stops[j-1].arrSec,j,j-1,j,only,len),'只有一股可走');
+});

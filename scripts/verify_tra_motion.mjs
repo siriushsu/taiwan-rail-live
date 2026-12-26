@@ -90,6 +90,10 @@ for (const eng of ENGINES) {
   const r = await page.evaluate(async mutate => {
     globalThis.TRA_INFER = '';
     globalThis.TRA_LIVE_FOLLOW = false;
+    // 排位一格算一次，暫停而且沒有新資料時不重算：關掉之後先讓畫面照常走，等排好的站位清掉再暫停，下面量的才是誤點本身。
+    const frame = () => new Promise(r => requestAnimationFrame(r));
+    for (let i = 0; i < 300 && traLFSince() >= 0; i++) await frame();
+    state.playing = false;                // 由本腳本自己推進 simSec，不讓 tick 插手
     const STEP = 2;                       // 每步 2 模擬秒
     const out = { applyBad: [], applied: 0, compared: 0, pausedBad: [], jumpBad: [], heldBad: [], capBad: [], rateBad: [], samples: 0, pausePairs: 0, posPairs: 0, moved: 0 };
     if (mutate === 'ease') {
@@ -113,9 +117,8 @@ for (const eng of ENGINES) {
     const use = (inRun.length ? inRun : cand).slice(0, 20);
     const onTime = cand.find(t => !use.includes(t));
     // P0 的量：釘鐘生效、實體股道已接手、受測車此刻真的畫在地圖上（問產品 trainPos，不問班表秒數）
-    out.p0 = { simSec: state.simSec, now: nowSecOfDay(), phys: !!window.railIslandPhysical, inRun: inRun.length,
+    out.p0 = { cleared: traLFSince() < 0, simSec: state.simSec, now: nowSecOfDay(), phys: !!window.railIslandPhysical, inRun: inRun.length,
       nUse: use.length, useOnMap: use.filter(t => trainPos(t, state.simSec)).length };
-    state.playing = false;                // 由本腳本自己推進 simSec，不讓 tick 插手
     const report = min => { state.live = { map: new Map(min == null ? [] : use.map(t => [String(t.train), min])), at: Date.now(), delayed: min ? use.length : 0, srcAt: '' }; };
 
     // 第一段：首見、小增、大增、小減、大減、收回。模擬時間不前進，查詢的當下就要等於回報分鐘數。
@@ -136,6 +139,7 @@ for (const eng of ENGINES) {
 
     // 第二段：帶著 10 分誤點暫停約 0.7 秒真實時間。沒有新資料、時鐘不走，數值與位置都不准變。
     report(10);
+    for (let i = 0; i < 3; i++) await frame();   // 畫面收下這一筆時會照新的位置重選股道，那一格不算「沒有新資料」
     const v0 = use.map(t => liveDelaySec(t)), p0 = use.map(t => trainPos(t, state.simSec)), sim0 = state.simSec;
     for (let i = 0; i < 40; i++) await new Promise(r => requestAnimationFrame(r));
     out.simMoved = state.simSec - sim0;
@@ -176,8 +180,8 @@ for (const eng of ENGINES) {
   }, process.env.MUTATE || '');
 
   check(`[${eng}] P0 前提：時鐘釘在 ${hms(PIN_SEC)}、實體股道已接手、受測車此刻都畫在地圖上（否則位置判準量的是「沒有車」）`,
-    Math.abs(r.p0.simSec - PIN_SEC) < 60 && r.p0.now === PIN_SEC && r.p0.phys && r.p0.inRun > 0 && r.p0.useOnMap === r.p0.nUse,
-    `模擬時刻 ${hms(r.p0.simSec)}、nowSecOfDay ${hms(r.p0.now)}、railIslandPhysical ${r.p0.phys ? '已載入' : '未載入'}（開機 ${boots} 次）、`
+    Math.abs(r.p0.simSec - PIN_SEC) < 60 && r.p0.now === PIN_SEC && r.p0.phys && r.p0.cleared && r.p0.inRun > 0 && r.p0.useOnMap === r.p0.nUse,
+    `模擬時刻 ${hms(r.p0.simSec)}、nowSecOfDay ${hms(r.p0.now)}、railIslandPhysical ${r.p0.phys ? '已載入' : '未載入'}（開機 ${boots} 次）、排位${r.p0.cleared ? '已清掉' : '還留著'}、`
       + `此刻在跑 ${r.p0.inRun} 班、受測 ${r.p0.nUse} 台中 ${r.p0.useOnMap} 台在地圖上`);
 
   const eg = x => `${x.n} 筆，例：${JSON.stringify(x.eg)}`;

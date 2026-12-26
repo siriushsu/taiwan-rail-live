@@ -322,7 +322,8 @@ const widths = [360, 375, 414, 768];
 // 12/25：捷運與輕軌車站對到同一處 metrostops1225、地景環狀線上下兩層 circularstack1225。
 // 12/25：收藏車庫的光影與材質 garagelight1225。
 // 12/26：列車視角離站後乘客不再變黑影 ridedarkfolk1226。
-const expectedHistoryCount = 848;
+// 12/26：台鐵列車不再互穿 tranocross1225、軌道第三輪 tratracks1225、環島列車讓車 loopyield1225。
+const expectedHistoryCount = 851;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

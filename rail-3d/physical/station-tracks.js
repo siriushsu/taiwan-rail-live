@@ -974,11 +974,14 @@ export function createStationTrackPlanner({record,geometry,sidings,sample,sample
   const DECIDE = 60, REVISIT = 30, SPLIT_AHEAD = 1500, ZONE_M = 1000, GROUP_MAX = 8, COMBOS = 4096, TABLE_STEP = 2, SIDE_DEG = 10;
   // TDX 的誤點約落後實況兩分鐘：還沒被報到下一站的車，到期後 TAIL 秒內可能仍在站內。只當成本，不改任何時刻。
   // 七日真實重播：0 秒 57,627、120 秒 53,534、180 秒 54,007 車對秒；180 讓雙線對向多一成。
-  const TAIL = 120;
+  // 兩班在單線交會的先後可能對調，會車就改到這一站：對這種車，到期後 MEET_TAIL 秒內都算可能還在（成本仍以 TAIL 秒為上限）。
+  const TAIL = 120, MEET_TAIL = 600;
   // 尾巴風險併進主要成本：站區衝突 1 秒抵尾巴 LATE_SHARE 秒。別站差一秒的小衝突，不該換來「前車晚走就整段撞上」。
   // 主要成本一律以 1/LATE_SHARE 秒為單位（整數，同分才比得準）。兩日真實重播：不併 18,131、10:1 為 18,061、
   // 4:1 為 18,143、2:1 為 18,169 車對秒。
   const LATE_SHARE = 10;
+  // 備用進路（verified-sidings.js spare）要能少等一分鐘以上才走。
+  const SPARE = 60*LATE_SHARE;
   // 還沒登場的始發車：這麼多秒內會出現在月台上的，先到站的列車選股時就要看得到它等一下占哪一股。
   const ORIGIN_AHEAD = 1800;
   // 官方仍報在本站、同一站的誤點連續上調這麼多次：時鐘就算走過離站時刻，車也還在站內。
@@ -990,7 +993,7 @@ export function createStationTrackPlanner({record,geometry,sidings,sample,sample
     const key=[ids[k-2],ids[k-1],ids[k],ids[k+1],meta.names[k-1],meta.names[k],meta.names[k+1],k===0,k===ids.length].join('|');
     if (!routeSets.has(key)) {
       const list=sidings.stationRoutes?.({ids,names:meta.names,coords:meta.coords,w:k})||[{ids}];
-      routeSets.set(key,{key,list:list.map((c,i)=>({in:c.ids[k-1],out:c.ids[k],after:c.ids[k+1],through:sidings.passShare?.(meta.names[k-1],meta.names[k],meta.names[k+1],c.node)??null,off:!!sidings.bareStop?.(c.node),bare:i>0 && !!sidings.bareStop?.(c.node),
+      routeSets.set(key,{key,list:list.map((c,i)=>({in:c.ids[k-1],out:c.ids[k],after:c.ids[k+1],spare:[c.ids[k-1],c.ids[k]].some(id=>sidings.spare?.(id)) ? SPARE : 0,through:sidings.passShare?.(meta.names[k-1],meta.names[k],meta.names[k+1],c.node)??null,off:!!sidings.bareStop?.(c.node),bare:i>0 && !!sidings.bareStop?.(c.node),
         bareNext:i>0 && c.next!==list[0].next && !!sidings.bareStop?.(c.next)}))});
     }
     return routeSets.get(key);
@@ -1008,6 +1011,17 @@ export function createStationTrackPlanner({record,geometry,sidings,sample,sample
       splits.set(key,u.path.d[j]);
     }
     return splits.get(key);
+  }
+  // 現行出站路徑離停車節點幾公尺才跟候選走上同一段（一直沒有就回傳 0）。
+  const joins = new Map();
+  function joinAt(curOut,altOut) {
+    if (curOut===altOut) return 0;
+    const key=curOut+'>'+altOut;
+    if (!joins.has(key)) {
+      const u=geometry.unfold(curOut), alt=new Set(geometry.unfold(altOut).edges.map(e=>e.edgeId));
+      joins.set(key,u.path.d[Math.max(0,u.edges.findIndex(e=>alt.has(e.edgeId)))]);
+    }
+    return joins.get(key);
   }
   const swapped=(ids,j,c)=>{ const next=ids.slice(); if (j>0) next[j-1]=c.in; if (j<ids.length) next[j]=c.out; if (j+1<ids.length) next[j+1]=c.after; return next; };
   // 中途停靠站（cuts，例：平鎮）所在的路段換了路徑：車身停在那一站時壓到的邊必須是同一段，停車里程照新路徑重新量；做不到就不准換。
@@ -1068,11 +1082,22 @@ export function createStationTrackPlanner({record,geometry,sidings,sample,sample
     pre=j===0 ? Math.round(pre) : 0;
     const key=c.in+'|'+c.out+'|'+Math.round(half)+'|'+zone+'|'+pre;
     if (m.has(key)) return m.get(key);
+    // 先只算起訖；逐邊的占用表等到真的要比時才建（多數候選用不到），也不讓還沒建表的候選抓著整段路徑不放。
+    const {U,V,L1,at,start,end}=passage(tr,r,j,c,pre), du=U?.path.d, dv=V?.path.d;
+    const lo=U ? at(du[U.edges.findIndex((_,k)=>du[k+1]>L1-zone-half)]-half,true) : start;
+    const hi=V ? at(L1+dv[V.edges.findLastIndex((_,k)=>dv[k]<zone+half)+1]+half,false) : end;
+    let built=null;
+    const build=()=>built??=occupancy(tr,r,half,j,c,zone,pre);
+    const out={lo,hi,get map() { return build().map; },get ids() { return build().ids; }};
+    m.set(key,out);
+    return out;
+  }
+  // 第 j 站走候選 c 進出的路徑，與車身中心第一次到達（strict 時為越過）里程 x 的時刻；x 從進站段起點量起，超出兩端時取前後站的停站時刻。
+  function passage(tr,r,j,c,pre) {
     const s=r.schedule, last=s.length-1;
     const U=j>0 && c.in!=null ? geometry.unfold(c.in) : null, V=j<last && c.out!=null ? geometry.unfold(c.out) : null;
     const L1=U ? U.path.length : 0, L2=V ? V.path.length : 0, tin=U && table(tr,r,j-1), tout=V && table(tr,r,j);
     const start=j>0 ? s[j-1].arrSec : s[0].arrSec-pre, end=j<last ? s[j+1].depSec : s[j].depSec;
-    // 車身中心第一次到達（strict 時為越過）里程 x 的時刻；x 從進站段起點量起，超出兩端時取前後站的停站時刻。
     const at=(x,strict)=>{
       if (x<0) return start;
       if (Math.abs(x-L1)<1e-6) return strict ? (V ? s[j].depSec : end) : s[j].arrSec;
@@ -1080,7 +1105,10 @@ export function createStationTrackPlanner({record,geometry,sidings,sample,sample
       if (x<L1+L2) return reach(tout,(x-L1)/L2);
       return end;
     };
-    const map=new Map(), ids=new Set();
+    return {U,V,L1,at,start,end};
+  }
+  function occupancy(tr,r,half,j,c,zone,pre) {
+    const {U,V,L1,at}=passage(tr,r,j,c,pre), map=new Map(), ids=new Set();
     const add=(e,a,b)=>{
       const from=at(a-half,true), to=at(b+half,false);
       if (!(to>from)) return;
@@ -1099,11 +1127,7 @@ export function createStationTrackPlanner({record,geometry,sidings,sample,sample
       const R=geometry.route([c.in],tr.sys||tr.system||'tra_sched',tr.color||'#547466',{suffixM:250}), d=R.path.d;
       R.edges.forEach((e,k)=>{ if (d[k+1]>L1) add(e,d[k],d[k+1]); });
     }
-    let lo=Infinity, hi=-Infinity;
-    for (const [f,t] of map.values()) { lo=Math.min(lo,f); hi=Math.max(hi,t); }
-    const out={map,ids,lo,hi};
-    m.set(key,out);
-    return out;
+    return {map,ids};
   }
   // 離站超過 PAST 秒的站不會再拿來比，丟掉它的占用表與跑段表，整天開著的頁面記憶體才不會一直長。
   const PAST=600;
@@ -1143,18 +1167,27 @@ export function createStationTrackPlanner({record,geometry,sidings,sample,sample
     turnCache.set(key,deg);
     return deg;
   }
+  // 兩班照這樣走，後到的要等先到的讓開幾秒（每一段共用軌道各算一次等待時段，取聯集）。只算兩班重疊幾秒會漏算：
+  // 通過車占用月台才十幾秒，跟在停站車後面卻要等到它開走。
   // tx、ty：這班車可能晚開時的尾巴 {arr,held}，到站之後的邊占用延長 TAIL 秒；null 照原占用。
-  const lateEnd=(t,late)=>late && t>late.arr ? Math.max(t,late.held)+TAIL : t;
-  const lateHi=(x,late)=>late ? Math.max(x.hi,late.held)+TAIL : x.hi;
-  function overlapSec(x,dx,y,dy,tx=null,ty=null) {
-    if (lateHi(x,tx)+dx<=y.lo+dy || lateHi(y,ty)+dy<=x.lo+dx) return 0;
+  const lateEnd=(t,late,tail)=>late && t>late.arr ? Math.max(t,late.held)+tail : t;
+  const lateHi=(x,late,tail)=>late ? Math.max(x.hi,late.held)+tail : x.hi;
+  // 兩班此刻就壓在同一條邊上（t、u＝各自的時鐘）。已經停在那裡的車讓不開，選過去等於有一班要整個退回站外，當成 HERE 秒的衝突。
+  const HERE=3600;
+  function hereNow(x,t,y,u) {
+    if (t<x.lo || t>=x.hi || u<y.lo || u>=y.hi) return false;
+    for (const [res,w] of x.map) { const v=t>=w[0] && t<w[1] && y.map.get(res); if (v && u>=v[0] && u<v[1]) return true; }
+    return false;
+  }
+  function overlapSec(x,dx,y,dy,tx=null,ty=null,tail=TAIL) {
+    if (lateHi(x,tx,tail)+dx<=y.lo+dy || lateHi(y,ty,tail)+dy<=x.lo+dx) return 0;
     const iv=[];
     const [p,dp,tp,q,dq,tq]=x.map.size<=y.map.size ? [x,dx,tx,y,dy,ty] : [y,dy,ty,x,dx,tx];
     for (const [res,w] of p.map) {
       const v=q.map.get(res);
       if (!v) continue;
-      const lo=Math.max(w[0]+dp,v[0]+dq), hi=Math.min(lateEnd(w[1],tp)+dp,lateEnd(v[1],tq)+dq);
-      if (hi>lo) iv.push([lo,hi]);
+      const a=w[0]+dp, b=v[0]+dq, x=lateEnd(w[1],tp,tail)+dp, y=lateEnd(v[1],tq,tail)+dq, lo=Math.max(a,b);
+      if (Math.min(x,y)>lo) iv.push([lo,a<b ? x : a>b ? y : Math.min(x,y)]);
     }
     if (!iv.length) return 0;
     iv.sort((u,v)=>u[0]-v[0]);
@@ -1165,7 +1198,7 @@ export function createStationTrackPlanner({record,geometry,sidings,sample,sample
   // 一班車在第 j 站此刻還能選的候選（第一個是現行進路）。已決定、已到站、已越過分歧點、
   // 折返或切點段只剩現行進路；行駛中只可換車頭前方 35 m 以外才分歧、長度相近的路徑。
   // mode='all' 是診斷用：不看決定與位置，只看路網條件。mode='fresh'（剛開頁或跳時後第一輪）：開頁重建時已停在站內的車也可改（畫面還沒畫出）；行駛中的車照常受分歧點與長度限制。
-  // mode='leap'（實報讓這班剛跳進第 j 站停站時間）：位置這一輪本來就會整個換掉，不看決定與分歧點。
+  // mode='leap'（實報讓這班剛跳進、跳過第 j 站）：位置這一輪本來就會整個換掉，不看決定與分歧點。
   const boardsAt=(r,j)=>r.stops[j]?.stop!==false;
   function choices(a,j,mode) {
     const {tr,r,meta,t}=a, ids=r.plan.pathIds, s=r.schedule;
@@ -1175,6 +1208,8 @@ export function createStationTrackPlanner({record,geometry,sidings,sample,sample
     const usable=set.list.filter(c=>!(c.bare && boardsAt(r,j)) && !(c.bareNext && boardsAt(r,j+1)));
     if (usable.length<2 || tr._crowdV!=null || [j-1,j,j+1].some(i=>r.reversals.includes(i))) return [cur];
     const list=r.cuts?.some(Boolean) ? usable.filter(c=>recut(r,meta.half,swapped(ids,j,c))) : usable;
+    // 下一站也在這一輪補選名單上（已經先選好）：這一站怎麼換都不動到下一站停哪一股。
+    if (mode==='leap' && a.leap?.includes(j+1)) return list.filter(c=>c.after===cur.after);
     if (mode==='all' || mode==='leap') return list;
     if (mode!=='seed' && mode!=='fresh' && decided.get(r)?.has(j)) return [cur];
     if (j===0) return t<s[0].arrSec || (mode==='fresh' && rebuilding) ? list : [cur];
@@ -1216,9 +1251,10 @@ export function createStationTrackPlanner({record,geometry,sidings,sample,sample
     }
     return singles.get(key);
   }
-  // 單線會車：停站車到點該開時，前方單線上已有對向車朝本站開來（照兩班目前的誤點），要等它進站才開得出去。
-  // 回傳估計多停的秒數；條件與畫面的單線交會推定（index.html traInferMeet）相同。只用來估股道占用，不改任何到離站時刻。
-  const MEET_WAIT=600, MEET_CLEAR=20;
+  // 照畫面排位（index.html traLFSolve）的先後規則，估這班車在第 j 站要多等幾秒才開得出去。只用來估股道占用，不改任何到離站時刻。
+  //   單線對向：班表排它先過這一段的，除非它比本班多晚超過 LATE_MEET，否則等它進站；它已經開進來了也等。
+  //   同向：班表上該排在本班前面、快要到了的（多晚 LATE_SAME 以內看 YIELD_FAR 秒，否則只看 YIELD_NEAR 秒），讓它先過。
+  const MEET_WAIT=900, MEET_CLEAR=20, LATE_MEET=720, LATE_SAME=360, YIELD_FAR=300, YIELD_NEAR=120;
   // 這一輪每一站有哪些車、是各自的第幾站，照 pool 的順序；名冊只建一次，不必每次求解都把全部列車的站名再找一遍。
   const atStation=(pool,name)=>{
     if (!pool.byName) {
@@ -1232,25 +1268,51 @@ export function createStationTrackPlanner({record,geometry,sidings,sample,sample
   };
   function meetWait(a,j,pool,simSec) {
     const {r,meta}=a, s=r.schedule, out=r.plan.pathIds[j], here=meta.names[j], next=meta.names[j+1];
-    if (next===undefined || out==null || r.stops[j]?.stop===false || !singleTrack(here,next)) return 0;
-    const due=s[j].depSec+simSec-a.t;
+    if (next===undefined || out==null || a.t>s[j].depSec+.5) return 0; // 已經開出這一站的不會再等
+    const shift=simSec-a.t, due=s[j].depSec+shift, plan=due-a.v;
     let wait=0;
-    for (const [b,k] of atStation(pool,next)) {
+    if (singleTrack(here,next)) for (const [b,k] of atStation(pool,next)) {
       if (b===a || b.meta.names[k+1]!==here) continue;
-      const q=b.r.schedule, d=simSec-b.t;
-      if (q[k].depSec+d>due) continue;
-      const w=q[k+1].arrSec+d-due;
-      if (w>wait && w<=MEET_WAIT && opposed(out,b.r.plan.pathIds[k])) wait=w;
+      const q=b.r.schedule, d=simSec-b.t, w=q[k+1].arrSec+d-due;
+      if (w<=wait || w>MEET_WAIT) continue;
+      const entered=q[k].depSec+d<=due, itsTurn=q[k+1].arrSec+d-b.v<=plan+30;
+      const myTurn=plan+(s[j+1].arrSec-s[j].depSec)<=q[k].depSec+d-b.v+30;
+      if (itsTurn ? !entered && b.v-a.v>LATE_MEET : !entered || myTurn && a.v-b.v<=LATE_MEET) continue;
+      if (opposed(out,b.r.plan.pathIds[k])) wait=w;
+    }
+    if (boardsAt(r,j) || s[j].depSec-s[j].arrSec>=20) for (const [b,k] of atStation(pool,here)) {
+      if (b===a || b.meta.names[k+1]!==next) continue;
+      const q=b.r.schedule, d=simSec-b.t, y=q[k].depSec+d-due;
+      if (y>wait && q[k].depSec+d-b.v<plan && y<=(b.v-a.v<=LATE_SAME ? YIELD_FAR : YIELD_NEAR)) wait=y;
     }
     return wait && wait+MEET_CLEAR;
   }
+  // 兩班方向相反、而且這一站至少有一側是單線：誰先誰後一變，會車就可能改在這一站。
+  const mayMeet=(m,n)=>{
+    const p=m.a.meta.names, q=n.a.meta.names, h=p[m.j], a=p[m.j-1], b=p[m.j+1], c=q[n.j-1], e=q[n.j+1];
+    return (b!==undefined && b===c && singleTrack(h,b)) || (a!==undefined && a===e && singleTrack(h,a));
+  };
+  // 候選進路停在哪個節點；兩班是不是迎面而來（一班的下一站是另一班的上一站）。
+  const stopOf=c=>c.node??=c.in!=null ? geometry.unfold(c.in).nodeIds.at(-1) : geometry.unfold(c.out).nodeIds[0];
+  const facing=(m,n)=>{
+    const p=m.a.meta.names, q=n.a.meta.names, a=p[m.j-1], b=p[m.j+1];
+    return (b!==undefined && b===q[n.j-1]) || (a!==undefined && a===q[n.j+1]);
+  };
   // 占用表改成晚 w 秒才開：離站後才用到的邊整段後移，月台上的邊延長。
   function departLater(x,dep,w) {
     if (!w) return x;
-    const map=new Map();
-    for (const [k,[f,t]] of x.map) map.set(k,[f>=dep ? f+w : f,t>=dep ? t+w : t]);
-    return {map,ids:x.ids,lo:x.lo,hi:x.hi+w};
+    let map=null;
+    return {lo:x.lo,hi:x.hi+w,get map() {
+      if (!map) { map=new Map(); for (const [k,[f,t]] of x.map) map.set(k,[f>=dep ? f+w : f,t>=dep ? t+w : t]); }
+      return map;
+    }};
   }
+  // 從第 i 站開出去時第 k 站要不要先選好：下一站一定要；再過去的站，一路都是單線、中間的站都只是通過時也要——進了單線就讓不開了。
+  const through=(a,i,k)=>{
+    if (k===i+1) return true;
+    for (let q=i+1;q<=k;q++) if (!singleTrack(a.meta.names[q-1],a.meta.names[q]) || q<k && (a.r.stops[q]?.stop!==false || a.r.schedule[q].depSec-a.r.schedule[q].arrSec>=20)) return false;
+    return true;
+  };
   // 以 seed（第 j0 站）為起點，把同一時段用到這一站的列車收成一組，找總衝突最小的組合。
   function solve(seed,j0,pool,simSec,mode) {
     const name=seed.meta.names[j0];
@@ -1273,7 +1335,7 @@ export function createStationTrackPlanner({record,geometry,sidings,sample,sample
       if (a===seed && j===j0) continue;
       const s=a.r.schedule[j], d=simSec-a.t;
       if (s.depSec+d<simSec-PAST || s.arrSec+d>simSec+3600) continue;
-      rest.push(member(a,j,mode==='leap' ? undefined : mode));
+      rest.push(member(a,j,mode==='leap' ? (a.loose?.has(j) ? mode : undefined) : mode));
     }
     // 依序加入時窗與組內任一班重疊的列車，先收到站時刻離 seed 近的。可選股的成員最多 GROUP_MAX 班；
     // 只剩一條進路的（已決定、已停在站內、已越過分歧點）不增加組合數，時窗重疊就一律收進來當限制，
@@ -1289,7 +1351,7 @@ export function createStationTrackPlanner({record,geometry,sidings,sample,sample
       for (let i=0;i<rest.length;i++) {
         const x=rest[i], fixed=x.opts.length<2;
         if (!fixed && free>=GROUP_MAX) continue;
-        if (!M.some(m=>x.lo<m.hi && m.lo<x.hi) &&
+        if (!M.some(m=>{ const g=mayMeet(m,x) ? MEET_TAIL : 0; return x.lo<m.hi+g && m.lo<x.hi+g; }) &&
             !(fixed && seedSpan && (([lo,hi])=>seedSpan.some(w=>lo<w[1] && w[0]<hi))(span(x,0)))) continue;
         M.push(x); rest.splice(i--,1); grew=true;
         if (!fixed) free++;
@@ -1309,14 +1371,19 @@ export function createStationTrackPlanner({record,geometry,sidings,sample,sample
         return (seen[n]||=1+(M[i].a.tr===M[k].a.tr ? 0 : f(M[i],o,M[k],q)))-1;
       };
     };
-    const cost=once((m,o,n,q)=>overlapSec(m.cross[o],m.d,n.cross[q],n.d));
+    const cost=once((m,o,n,q)=>overlapSec(m.cross[o],m.d,n.cross[q],n.d)+(mode!=='all' && hereNow(m.cross[o],m.a.t,n.cross[q],n.a.t) ? HERE : 0));
     // 次要目標（站區衝突同分時才比）：整段進出路徑的衝突秒。站區 1 km 外的多正線區間，出站段換到前車那條正線時，
     // 站區看不到；用整段占用分出同分組合裡不跟車的那一組。主要目標仍只看站區（整段當主要目標時延後情境的站內同向較差）。
     const cost2=once((m,o,n,q)=>m.opts.length<2 && n.opts.length<2 ? 0 : overlapSec(whole(m,o),m.d,whole(n,q),n.d));
     const second=mode!=='all';
     // 尾巴：到站之後的邊，占用延長 TAIL 秒（可能晚開）。
-    const late3=once((m,o,n,q)=>overlapSec(m.cross[o],m.d,n.cross[q],n.d,m.late,n.late));
+    const late3=once((m,o,n,q)=>{
+      const v=overlapSec(m.cross[o],m.d,n.cross[q],n.d,m.late,n.late);
+      return v || !mayMeet(m,n) ? v : Math.min(TAIL,overlapSec(m.cross[o],m.d,n.cross[q],n.d,m.late,n.late,MEET_TAIL));
+    });
     const cost3=(i,o,k,q)=>M[i].late || M[k].late ? late3(i,o,k,q) : cost(i,o,k,q);
+    // 迎面而來的兩班前後腳停同一個位置：前一班只要晚開，後一班就整列進不來。這種尾巴照站區衝突算，不打折。
+    const swap=(i,o,k,q)=>facing(M[i],M[k]) && stopOf(M[i].opts[o])===stopOf(M[k].opts[q]) ? (LATE_SHARE-1)*cost3(i,o,k,q) : 0;
     // 讓開的代價（只在總衝突同分時比）：通過車繞側線記 3，不論它現在派在哪一股——正線沒被占時通過車走直通。側線＝派車表裡
     // 同方向的通過車不到一成走的股道；這個方向沒有通過車時，改看站區累積轉角比最直的候選多 SIDE_DEG 度以上（正線本身在彎道上時
     // 轉角分不出來，例：瑞芳）。停站車換股記 1＋1/(1＋停站分鐘)（停越久越該讓）；
@@ -1338,16 +1405,26 @@ export function createStationTrackPlanner({record,geometry,sidings,sample,sample
     // 對每個候選，取它在下一站還能選的各組進出路徑裡，與其他用到下一站的列車（現行進路）衝突最小者，加到該候選上。
     // 下一站已經選定時，進下一站的那一段就是這裡選的出站段，不能指望下一站再改一次：輪到它重看時，車可能已經開走。
     const S=M[0], ids0=S.a.r.plan.pathIds, j1=S.j+1, nextName=S.a.meta.names[j1];
-    const ahead=new Array(S.opts.length).fill(0), settled=!!decided.get(S.a.r)?.has(j1);
+    const ahead=new Array(S.opts.length).fill(0), ahead3=ahead.slice(), settled=!!decided.get(S.a.r)?.has(j1);
+    let lookNext=null;
     if (mode!=='all' && nextName && j1<ids0.length && S.opts.some(c=>c.out!==S.opts[0].out)) {
       const others=[];
       for (const [b,j] of atStation(pool,nextName)) {
         if (b===S.a) continue;
         const sb=b.r.schedule[j], d=simSec-b.t, ib=b.r.plan.pathIds;
         if (sb.depSec+d<simSec-PAST || sb.arrSec+d>simSec+3600) continue;
-        others.push([crossing(b.tr,b.r,b.meta.half,j,{in:ib[j-1],out:ib[j]},ZONE_M,j===0 ? originLead(b.tr,b.r,b.t,simSec) : 0),d]);
+        const x=crossing(b.tr,b.r,b.meta.half,j,{in:ib[j-1],out:ib[j]},ZONE_M,j===0 ? originLead(b.tr,b.r,b.t,simSec) : 0);
+        others.push([departLater(x,sb.depSec,meetWait(b,j,pool,simSec)),d,mayMeet({a:S.a,j:j1},{a:b,j}) && {arr:sb.arrSec,held:-Infinity}]);
       }
-      if (others.length) S.opts.forEach((c,o)=>{
+      const s1=S.a.r.schedule[j1], mine={arr:s1.arrSec,held:-Infinity}, wait1=others.length ? meetWait(S.a,j1,pool,simSec) : 0;
+      // 這班到下一站照某組進出路徑走，跟別班的衝突秒與（會在那裡會車的）尾巴秒。
+      const clash=n=>{
+        const x=departLater(crossing(S.a.tr,S.a.r,S.a.meta.half,j1,n),s1.depSec,wait1);
+        let sum=0, sum3=0;
+        for (const [y,d,late] of others) { sum+=overlapSec(x,S.d,y,d); if (late) sum3+=Math.min(TAIL,overlapSec(x,S.d,y,d,mine,late,MEET_TAIL)); }
+        return [sum,sum3];
+      };
+      if (others.length) lookNext=(c,o)=>{
         const next=ids0.slice();
         if (S.j>0) next[S.j-1]=c.in;
         next[S.j]=c.out;
@@ -1355,22 +1432,23 @@ export function createStationTrackPlanner({record,geometry,sidings,sample,sample
         const boards=boardsAt(S.a.r,j1), key=next.slice(Math.max(0,j1-2),j1+2).join(',')+'|'+S.a.meta.names.slice(j1-1,j1+2).join(',')+'|'+boards+'|'+settled;
         if (!nextSets.has(key)) nextSets.set(key,(sidings.stationRoutes?.({ids:next,names:S.a.meta.names,coords:S.a.meta.coords,w:j1})||[{ids:next}])
           .filter((x,i)=>!i || (!settled || x.ids[j1-1]===c.out) && (!boards || !sidings.bareStop?.(x.node))).map(x=>({in:x.ids[j1-1],out:x.ids[j1]})));
-        let low=Infinity;
+        let low=Infinity, low3=Infinity;
         for (const n of nextSets.get(key)) {
-          const x=crossing(S.a.tr,S.a.r,S.a.meta.half,j1,n);
-          let sum=0;
-          for (const [y,d] of others) sum+=overlapSec(x,S.d,y,d);
-          low=Math.min(low,sum);
-          if (!low) break;
+          const [sum,sum3]=clash(n);
+          if (sum<low || sum===low && sum3<low3) { low=sum; low3=sum3; }
+          if (!low && !low3) break;
         }
-        ahead[o]=low;
-      });
+        ahead[o]=low; ahead3[o]=low3;
+        // 下一站還能再選，但這個候選先帶它去的那一股就會撞到人：同分時排後面。
+        const [sum,sum3]=clash({in:next[j1-1],out:next[j1]});
+        S.odd[o]+=sum+sum3;
+      };
     }
     // 站區以外沿對向正線走的那一段（汐科 1B 往南港、臺北進萬華待避股）：走不走由這次選股決定，對向車在那裡的占用
     // 要算進主要成本，不能等同分才比。逐一比用到這一站的其他列車（現行進路、整段占用）。
     // 兩邊都可能晚到：各把占用延長 TAIL 秒再比一次，放進尾巴成本，否則「前車可能晚開」會壓過「對向車可能晚到」。
     const contra=new Array(S.opts.length).fill(0), contra3=contra.slice();
-    if (mode!=='all') S.opts.forEach((c,o)=>{
+    const lookContra=(c,o)=>{
       const wrong=against(c);
       if (!wrong.size) return;
       const own=new Map(), late=new Map();
@@ -1388,21 +1466,29 @@ export function createStationTrackPlanner({record,geometry,sidings,sample,sample
         contra[o]+=overlapSec(all(own),S.d,all(other),d);
         contra3[o]+=overlapSec(all(late),S.d,all(met),d);
       }
-    });
+    };
+    const look=o=>{ lookNext?.(S.opts[o],o); if (mode!=='all') lookContra(S.opts[o],o); };
     const pick=new Array(M.length);
     let best=null;
     const tail=mode==='all' ? 0 : 1;
+    look(0);
+    let now=LATE_SHARE*(ahead[0]+contra[0])+tail*(contra3[0]+ahead3[0]);
+    for (const m of M) now+=m.opts[0].spare||0;
+    for (let i=0;i<M.length;i++) for (let k=0;k<i;k++) now+=LATE_SHARE*cost(k,0,i,0)+tail*(cost3(k,0,i,0)+swap(k,0,i,0));
+    // 重看時至少要省 LATE_SHARE 才換股（interlock）：現行的還不到這麼多，不必找。
+    if ((mode==='revisit' || mode==='leap') && now<LATE_SHARE) return {M,best,now,cost,name};
+    for (let o=1;o<S.opts.length;o++) look(o);
     const dfs=(i,acc,acc3,acc2,p)=>{
       if (best && (acc>best.cost || (acc===best.cost && (acc3>best.cost3 || (acc3===best.cost3 && (acc2>best.cost2 || (acc2===best.cost2 && p>=best.pen-1e-9))))))) return;
       if (i===M.length) { best={cost:acc,cost3:acc3,cost2:acc2,pen:p,pick:pick.slice()}; return; }
       for (let o=0;o<M[i].opts.length;o++) {
-        let add=i ? 0 : LATE_SHARE*(ahead[o]+contra[o])+tail*contra3[o], add2=M[i].odd[o], add3=i ? 0 : contra3[o];
+        let add=(M[i].opts[o].spare||0)+(i ? 0 : LATE_SHARE*(ahead[o]+contra[o])+tail*(contra3[o]+ahead3[o])), add2=M[i].odd[o], add3=i ? 0 : contra3[o]+ahead3[o];
         // 各項都不會是負的：加到一半就超過目前最好的，這條分支不必算完。
         for (let k=0;k<i && !(best && acc+add>best.cost);k++) {
           add+=LATE_SHARE*cost(k,pick[k],i,o);
           if (!second) continue;
           const late=cost3(k,pick[k],i,o);
-          add+=tail*late; add3+=late;
+          add+=tail*(late+swap(k,pick[k],i,o)); add3+=late;
         }
         if (best && (acc+add>best.cost || (acc+add===best.cost && acc3+add3>best.cost3))) continue;
         if (second) for (let k=0;k<i;k++) add2+=cost2(k,pick[k],i,o);
@@ -1411,11 +1497,16 @@ export function createStationTrackPlanner({record,geometry,sidings,sample,sample
       }
     };
     dfs(0,0,0,0,0);
-    let now=LATE_SHARE*(ahead[0]+contra[0])+tail*contra3[0];
-    for (let i=0;i<M.length;i++) for (let k=0;k<i;k++) now+=LATE_SHARE*cost(k,0,i,0)+tail*cost3(k,0,i,0);
     return {M,best,now,cost,name};
   }
   let rebuilding = false;
+  // 時鐘過了第 j 站的離站時刻，車尾還壓在站內那一股（還沒走到各股併回同一段的地方）。
+  function inStation(a,j) {
+    const {tr,r,t}=a, out=r.plan.pathIds[j], p=out!=null && (a.pos??=sampleRoute?.(tr,r,t,{wrap:(_,x)=>x})||null);
+    if (!p?.route || p.segmentIndex!==j || j<r.routeFrom || j>=r.routeTo) return false;
+    const tail=p.chainageM-a.meta.half-p.route.offsets[j-r.routeFrom];
+    return routesAt(r,a.meta,j).list.some(c=>c.out!=null && tail<joinAt(out,c.out));
+  }
   function interlock(trains,simSec,shiftOf,wrap,formationLengthM,rebuild=false,observations=null) {
     rebuilding=rebuild; obsNow=observations;
     const pending=[], pool=[];
@@ -1428,14 +1519,14 @@ export function createStationTrackPlanner({record,geometry,sidings,sample,sample
       if (t<s[0].arrSec-pre-ORIGIN_AHEAD) continue;
       forget(r,t);
       if (t>s.at(-1).depSec) continue;
-      const a={tr,r,meta:metadata(tr,r,formationLengthM),t,early};
+      const a={tr,r,meta:metadata(tr,r,formationLengthM),t,early,v:shiftOf(tr)};
       pool.push(a);
-      // 最新實報讓這班一下子跳到（或跳回）某一站的停站時間裡：進站前的決定時刻被跳過了，位置本來就要校正，這一輪補選那一站。
+      // 最新實報讓這班一下子跳過、跳進（或跳回）某一站：進站前的決定時刻被跳過了，位置本來就要校正，這一輪補選那一站。
       const was=clocks.get(r); clocks.set(r,[simSec,t]);
-      const jumped=was && !fresh && simSec>=was[0] && Math.abs(t-was[1]-(simSec-was[0]))>=60;
+      const jumped=was && !fresh && simSec>=was[0] && Math.abs(t-was[1]-(simSec-was[0]))>=59.9; // 官方誤點整分跳：剛好一分鐘也算，不受小數誤差影響
       if (jumped) {
-        const j=s.findIndex(q=>q.arrSec<=t && t<=q.depSec);
-        if (j>=0 && !(s[j].arrSec<=was[1] && was[1]<=s[j].depSec)) a.leap=j;
+        const j=Math.max(0,s.findLastIndex(q=>q.arrSec<=t)); // 拉回還沒發車的，始發那一股也要重選
+        if (t>=s[j].arrSec && was[1]<s[j].arrSec || was[1]>s[j].depSec && (t<=s[j].depSec || inStation(a,j))) a.leap=[j];
       }
       if (early) continue;
       // 始發車只在第一次顯示前選股（與既有始發選股同一個判準：表定到站還沒到）。
@@ -1450,15 +1541,16 @@ export function createStationTrackPlanner({record,geometry,sidings,sample,sample
           // 現行進路比最佳組合多 1 秒以上站區衝突才換（例：前車誤點一直上調、留在站內比決定當時預估得久；
           // 或前車被扣在站內，每一刻都預估馬上就走，只有尾巴看得出會撞）。
           const seen=revisits.get(r)||revisits.set(r,new Map()).get(r);
-          if (k===i+1 && !fresh && simSec-(seen.get(k)??-Infinity)>=REVISIT) {
+          if (through(a,i,k) && !fresh && simSec-(seen.get(k)??-Infinity)>=REVISIT) {
             seen.set(k,simSec);
             if (routesAt(r,a.meta,k).list.length>1 && choices(a,k,'seed').length>1) pending.push({a,k,at:s[k].arrSec-t,mode:'revisit'});
           }
           continue;
         }
-        if (k===i+1 && t<=s[i].depSec) {
+        if (t<=s[i].depSec) {
+          if (!through(a,i,k)) break;
           if (t>=s[i].depSec-DECIDE) pending.push({a,k,at:s[k].arrSec-t});
-          break;
+          continue;
         }
         const set=routesAt(r,a.meta,k);
         if (set.list.length<2) continue;
@@ -1467,8 +1559,9 @@ export function createStationTrackPlanner({record,geometry,sidings,sample,sample
         const head=p.chainageM+a.meta.half-p.route.offsets[k-1-r.routeFrom];
         const split=Math.min(...set.list.map(c=>splitAt(r.plan.pathIds[k-1],c.in)));
         // 最新實報讓車直接跳過分歧點：位置本來就要校正，這一輪照樣選這一站，不留在原派車。
-        if (head+35>split) { if (jumped && k===i+1) a.leap=k; else if (!fresh) (decided.get(r)||decided.set(r,new Set()).get(r)).add(k); continue; }
-        if (head>=split-SPLIT_AHEAD) pending.push({a,k,at:s[k].arrSec-t});
+        if (head+35>split) { if (jumped && k===i+1) (a.leap??=[]).push(k); else if (!fresh) (decided.get(r)||decided.set(r,new Set()).get(r)).add(k); continue; }
+        // 單線區間在開進去之前就要選好，兩班才知道在哪一站會車。
+        if (head>=Math.min(split,singleTrack(a.meta.names[k-1],a.meta.names[k]) ? 0 : Infinity)-SPLIT_AHEAD) pending.push({a,k,at:s[k].arrSec-t});
         break;
       }
     }
@@ -1489,13 +1582,16 @@ export function createStationTrackPlanner({record,geometry,sidings,sample,sample
       if (k>=s.length || decided.get(r)?.has(k) || pending.some(p=>p.a===a && p.k===k)) continue;
       pending.push({a,k,at:s[k].arrSec-t,mode:'fresh'});
     }
-    if (fresh) for (const p of pending) p.mode='fresh';
-    else for (const a of pool) if (a.leap!=null && !pending.some(p=>p.a===a && p.k===a.leap)) pending.push({a,k:a.leap,at:0,mode:'leap'});
+    // 沒有即時資料時把時間拖到別處：整個畫面都會換掉，已經過了分歧點、停在站內的車也一起重擺，不留在原派車那一股。
+    // 這一輪還沒輪到的車也都還沒畫出來，一起當作可換（loose），需要兩班同時換股才避得開的才找得到。
+    if (fresh) for (const p of pending) { p.mode=observations || rebuilding ? 'fresh' : 'leap'; if (p.mode==='leap') (p.a.loose??=new Set()).add(p.k); }
+    else for (const a of pool) for (const k of a.leap||[]) if (!pending.some(p=>p.a===a && p.k===k)) pending.push({a,k,at:0,mode:'leap'});
     fresh=false;
-    pending.sort((x,y)=>x.at-y.at || String(x.a.tr.train).localeCompare(String(y.a.tr.train)) || x.k-y.k);
+    pending.sort((x,y)=>x.at-y.at || String(x.a.tr.train).localeCompare(String(y.a.tr.train)) || (x.mode==='leap' ? y.k-x.k : x.k-y.k)); // 補選的先選車頭前面那一站
     let count=0;
     for (const {a,k,mode} of pending) {
       const {tr,r,meta,t}=a, ids=r.plan.pathIds, s=r.schedule;
+      a.loose?.delete(k);
       if (mode==='revisit' || mode==='leap') {
         const {M,best,now}=solve(a,k,pool,simSec,mode);
         const pick=best && now-best.cost>=LATE_SHARE && M[0].opts[best.pick[0]];
@@ -1523,6 +1619,18 @@ export function createStationTrackPlanner({record,geometry,sidings,sample,sample
         // 換了股才鎖站，既有選路分支不再改；維持原進路時，既有選路分支的已核對例外仍可接手。
         meta.locked.add(k);
       }
+      // 會在這一站會車的對向班次還沒輪到它選，現行進路卻跟這班選好的同一股：先照這次成組的結果換過去（輪到它時仍會重看），
+      // 否則在它選之前，兩班看起來只能在別站會車。
+      if (best) for (let i=1;i<M.length;i++) {
+        const m=M[i], b=m.a, o=best.pick[i], jb=m.j, at=b.r.schedule;
+        if (!o || !mayMeet(M[0],m) || decided.get(b.r)?.has(jb) || (jb ? b.t>at[jb-1].depSec : b.t>=at[0].arrSec)) continue;
+        const clashSec=q=>overlapSec(M[0].cross[best.pick[0]],M[0].d,m.cross[q],m.d,M[0].late,m.late,MEET_TAIL);
+        if (clashSec(0)<=clashSec(o)) continue;
+        const next=swapped(b.r.plan.pathIds,jb,m.opts[o]), cuts=recut(b.r,b.meta.half,next);
+        if (b.r.cuts && !cuts) continue;
+        assign({r:b.r,tr:b.tr,meta:b.meta,w:jb},{ids:next,cuts:b.r.cuts && cuts});
+        b.pos=null; count++;
+      }
     }
     return count;
   }
@@ -1536,7 +1644,7 @@ export function createStationTrackPlanner({record,geometry,sidings,sample,sample
       if (!r) continue;
       const t=wrap(tr.stops,simSec-shiftOf(tr),r.maxHold), s=r.schedule;
       if (t<s[0].arrSec-3600 || t>s.at(-1).depSec+600) continue;
-      pool.push({tr,r,meta:metadata(tr,r,formationLengthM),t});
+      pool.push({tr,r,meta:metadata(tr,r,formationLengthM),t,v:shiftOf(tr)});
     }
     const A=pool.find(a=>a.tr===trA), B=pool.find(a=>a.tr===trB);
     if (!A || !B) return null;
@@ -1598,7 +1706,7 @@ export function createStationTrackPlanner({record,geometry,sidings,sample,sample
       }
       if (seek && startAt!=null && sample) resetBusySidings(trains,startAt,shiftOf,wrap,formationLengthM);
     } else if (elapsed<STEP && live===lastLive && (!live || observations===lastObs)) return 0;
-    if (seek || live!==lastLive) { reached=new WeakMap(); passes=new WeakMap(); confirmed=new WeakMap(); decided=new WeakMap(); fresh=true; }
+    if (seek || live!==lastLive) { reached=new WeakMap(); passes=new WeakMap(); confirmed=new WeakMap(); decided=new WeakMap(); revisits=new WeakMap(); fresh=true; }
     lastObs=observations;
     last=simSec; roster=trains; lastLive=live;
     const waiting=planStationTracks.waiting=new WeakMap();
@@ -1606,6 +1714,16 @@ export function createStationTrackPlanner({record,geometry,sidings,sample,sample
   }
   // 從過去的觀測重建在站順序時，沿用當前的進出股道。使用獨立站序，
   // 不可把歷史上的待避和站況帶給同時間的其他列車。
+  // 第 j 站走哪一股還沒選定、而且有別的走法讓第 from～to 段碰不到 taken（edgeId）：現在的進路只是預設，畫面排位不拿它來擋別班。t＝本班時鐘。
+  planStationTracks.open=(tr,t,j,from,to,taken,formationLengthM)=>{
+    const r=record(tr);
+    if (!r || decided.get(r)?.has(j)) return false;
+    return choices({tr,r,t,meta:metadata(tr,r,formationLengthM)},j,'seed').some(c=>{
+      const ids=swapped(r.plan.pathIds,j,c);
+      for (let k=from;k<=to;k++) if (geometry.unfold(ids[k]).edges.some(e=>taken.has(e.edgeId))) return false;
+      return true;
+    });
+  };
   planStationTracks.diagnose=diagnose;
   planStationTracks.openingWait=(history,simSec,shiftOf,wrap,formationLengthM,observations,blocked)=>{
     if (!history.waiting || simSec-history.checked>=STEP || observations!==history.obs) {

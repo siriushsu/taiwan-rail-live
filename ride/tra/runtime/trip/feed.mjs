@@ -4,9 +4,10 @@
 // window.rideFeed.on(fn) 收通知 {type: 'ready' | 'leave' | 'error', …}。
 //
 // 開場包 {v:1, plan:{train, date?, parts, stops, start}, at, rate, own:{sec, hold?, run}}
-// 行駛包 {v:1, at, rate, own:{sec, hold?, run?}, cars:[{no, sec, hold?}], runs?:{編號: run}}
+// 行駛包 {v:1, at, rate, own:{sec, hold?, pace?, run?}, cars:[{no, sec, hold?}], runs?:{編號: run}}
 //   at    地圖時刻（當日秒數，可超過 86400）；rate 為倍速，暫停為 0
-//   sec   那班車此刻的班表秒，已扣誤點；始發前停在月台時照樣倒數。hold 表示班表鐘停住（待避中等前車）
+//   sec   那班車此刻的班表秒，已扣誤點；始發前停在月台時照樣倒數。hold 表示班表鐘停住（待避中等前車）；
+//         pace 是班表鐘走得比地圖時刻快或慢幾倍，沒送就是 1（待避完起步加速、追回落後的時候）
 //   cars  本車附近的每一班車；沒列到就是不在附近。run、runs 只在第一次出現、快用完或改派股道時送
 // 一班車的行車資料 run {no, train, type, car, to, len, over?, named?, stock?, branch?, track:{xy:[經,緯,…], m:[里程,…]}, t:[班表秒,…], c:[里程,…]}
 //   no 為這班車的編號（同一天不重複）、train 為車次、to 為終點、len 為編組長（公尺）
@@ -26,7 +27,7 @@ export function createFeed(clock = () => performance.now()) {
   const since = t => (t - from) / 1000 * rate;
   const sec = (c, t) => {
     const w = Math.max(1, 3 * Math.abs(c.off || 0)), u = (t - c.then) / 1000 / w;
-    return c.sec + (c.hold ? 0 : since(t)) + (c.off && u < 1 ? c.off * (1 - u) ** 2 : 0);
+    return c.sec + (c.hold ? 0 : since(t) * (c.pace ?? 1)) + (c.off && u < 1 ? c.off * (1 - u) ** 2 : 0);
   };
   // 接在畫面上原本的位置之後；回傳是不是瞬移
   function join(was, next, t, still) {
@@ -37,7 +38,7 @@ export function createFeed(clock = () => performance.now()) {
   function take(p, t = clock()) {
     if (p?.v !== 1 || !p.own) throw Error('行車資料格式不符');
     for (const [no, run] of Object.entries(p.runs || {})) runs.set(no, run);
-    const me = {run: p.own.run || own?.run, sec: p.own.sec, hold: !!p.own.hold}, list = new Map(), still = !p.rate; let seen = false, fresh = false;
+    const me = {run: p.own.run || own?.run, sec: p.own.sec, hold: !!p.own.hold, pace: p.own.pace}, list = new Map(), still = !p.rate; let seen = false, fresh = false;
     if (!me.run) throw Error('開場包缺少本車的行車資料');
     const leap = join(old || own, me, t, still);
     // 地圖時刻也一樣慢慢補。直接換上去的話，時鐘每收一包就前後抖零點幾秒，停下來等本車的鄰車也跟著抖
@@ -65,7 +66,7 @@ export function createFeed(clock = () => performance.now()) {
     at: (t = clock()) => sec(now, t), goal: (t = clock()) => sec(own, t), run: () => own.run,
     me: (t = clock()) => old ? old.sec + (old.hold ? 0 : (t - old.from) / 1000 * old.rate) : sec(own, t),
     get pending() { return !!old; }, land() { old = null; },
-    hold: () => !!own?.hold, others: (t = clock()) => [...cars.values()].map(c => ({run: c.run, sec: sec(c, t), hold: c.hold}))
+    hold: () => !!own?.hold, pace: () => own?.hold ? 0 : own?.pace ?? 1, others: (t = clock()) => [...cars.values()].map(c => ({run: c.run, sec: sec(c, t), hold: c.hold}))
   };
 }
 

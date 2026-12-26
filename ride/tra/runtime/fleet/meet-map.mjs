@@ -56,6 +56,7 @@ export function mount(scene,trip,old,kit,ride=globalThis.trip23){
   if(!live){
    live=true
    if(last&&last.leg.index===leg.index-1)convoy.adopt(last.convoy)
+   else if(last&&last.leg.index===leg.index+1)convoy.adopt(last.convoy,-convoy.length)
    last?.convoy.release()
    last={leg,convoy,root}
    for(const tr of pool.values())if(tr.group)root.add(tr.group)

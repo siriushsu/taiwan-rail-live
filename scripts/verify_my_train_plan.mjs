@@ -1463,8 +1463,9 @@ section('車隊', () => {
 // 用的是單一快照日期（data/thsr_schedule_dense.json、afr_schedule_dense.json 的 .date），不是滾動窗，
 // 不需要另外釘。
 const GOLDEN_PINNED_TRA_DATE = '2026-09-19';
+// 2026-12-25：emu800 那班的公里數少 2.4 公尺，是 data/tra.json 的線形照改線後的軌道重產；停靠站數、時刻與各站座標都沒變。
 const GOLDEN_EXPECTED = {
-  'emu800-taipei-hualien-major': { stops: 46, km: 194.652555, totalSec: 9707, depSec: 28800, arrSec: 38507 },
+  'emu800-taipei-hualien-major': { stops: 46, km: 194.650136, totalSec: 9707, depSec: 28800, arrSec: 38507 },
   '700t-nangang-zuoying-express': { stops: 12, km: 349.3049, totalSec: 5597, depSec: 32400, arrSec: 37997 },
   'dl25-chiayi-fenchihu-all': { stops: 10, km: 45.8806, totalSec: 15458, depSec: 27000, arrSec: 42458 },
 };

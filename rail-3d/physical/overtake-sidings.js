@@ -4,8 +4,8 @@
 // 這裡把待避車在待避站前後一小段換到另一股，條件：
 //   ・只用出貨路網裡已打包的台鐵路徑（派車表現在或以前派過的實體股道，不憑空造股道）；每一段的終點要屬於
 //     下一站（派車表在該站用過的節點、推估停車點，或 OSM 同名／300 m 內匿名的停車位置，與 topology.stopCandidates 同一套），
-//     長度不超過派車表該站對最長的那條（含 scripts/extend_tra_overtake_sidings.mjs 補的待避側線路徑；
-//     data/tra_track_sections.json 的 maxPathM 就是它，跑段剖面照它算，換股不會超速）；
+//     長度不超過派車表該站對最長的那條（含 scripts/extend_tra_overtake_sidings.mjs 補的待避側線路徑）＋LONG_SLACK_M；
+//     data/tra_track_sections.json 的 maxPathM 用同一個上限，跑段剖面照它算，換股不會超速；
 //   ・不逆向走正線：沒有 service 標記的股道，派車表幾乎只單向使用（≥20 次、另一向 ≤2%）就不准反著走，僅開放已核對的站內待避進出段；
 //   ・待避站換到停車位置（OSM railway=stop、推估停車點或派車表正式停過的節點）；
 //   ・車身（取樣點是整列中心，前後各半列）不壓到待避期間同站其他列車（超越車在內，motion.js 從 _overtakePeers 取）
@@ -15,6 +15,8 @@
 // 窗口從前後各一站開始，找不到再往外擴（五堵北上的第三股要到七堵才併回正線）。原本就不衝突
 // （五堵 4022／472：超越車自己走第三股）就不動；找不到就照舊，由 scripts/verify_overtake_distinct_track.mjs 列出來。
 const MAX_SPAN = 4;
+// 站內各股的停車點差個幾公尺，不該讓整股待避線消失（東竹、大肚、玉里各有一股差不到這個數）。
+export const LONG_SLACK_M = 3;
 const WRONG_WAY_MIN_USES = 20, WRONG_WAY_SHARE = 0.02;
 // 進路聯鎖候選可容許的逆向公尺數：資料裡渡線頭一段約 26.5 m，整段逆向的最短約 183 m。
 const WRONG_WAY_SHORT_M = 30;
@@ -310,7 +312,7 @@ export function createOvertakeSidings(pack, dispatch, geometry) {
     const options = (k, node) => (byFrom.get(node) || []).filter(id => {
       if (id === ids[k]) return true;
       const p = pack.paths[id];
-      return member(p.to, names[k + 1], coords[k + 1]) && p.lengthM <= (pairMax.get([names[k], names[k + 1]].sort().join('|')) ?? -Infinity) + 1e-3
+      return member(p.to, names[k + 1], coords[k + 1]) && p.lengthM <= (pairMax.get([names[k], names[k + 1]].sort().join('|')) ?? -Infinity) + LONG_SLACK_M
         && directionOK(id, k) && !nonElectric(id).some(wi => !allowed.has(wi) && !connector(k,id,wi));
     });
     for (let span = 2; span <= maxSpan; span++) {
@@ -326,6 +328,7 @@ export function createOvertakeSidings(pack, dispatch, geometry) {
             if ((last===21918)!==(id===21919) || (last===21968)!==(id===21969)) continue;
             if ((last===21977)!==(id===21978)) continue;
             if (last===21970 && id!==20948) continue;
+            if (pack.paths[id].spare) continue;
             if ((last===21966)!==(id===21967)) continue;
             if ((last===21958)!==(id===21959 || id===21960)) continue;
             if ((last===21955)!==(id===21956 || id===21957)) continue;
@@ -369,7 +372,7 @@ export function createOvertakeSidings(pack, dispatch, geometry) {
       const p = pack.paths[id];
       if (!p || p.system !== 'tra_sched' || id === ids[k]) return !!p;
       const why = r => { debug?.push([id, r]); return false; };
-      if (p.lengthM > (pairMax.get([names[k], names[k + 1]].sort().join('|')) ?? -Infinity) + 1e-3) return why('long');
+      if (p.lengthM > (pairMax.get([names[k], names[k + 1]].sort().join('|')) ?? -Infinity) + LONG_SLACK_M) return why('long');
       if (nonElectric(id).some(wi => !allowed.has(wi))) return why('diesel');
       // 始發專用、終到專用的登記進路已逐段核對過配線，只給真的在本站始發／終到的車。
       if (w === 0 && startsHere(id)) return true;
@@ -423,7 +426,7 @@ export function createOvertakeSidings(pack, dispatch, geometry) {
         const next = ids.slice(); next[0] = id; push(next);
       }
     }
-    const len = c => c.ids.reduce((n, id, k) => n + Math.abs(lengthOf(id) - lengthOf(ids[k])), 0);
+    const len = c => c.ids.reduce((n, id, k) => n + Math.abs(lengthOf(id) - lengthOf(ids[k])) , 0);
     return [out[0], ...out.slice(1).sort((a, b) => len(a) - len(b) || a.ids[Math.max(0, w - 1)] - b.ids[Math.max(0, w - 1)])];
   }
   // body：停在進站段 inId 終點、之後走出站段 outId 的列車，車身壓到的邊資源（scripts/build_tra_overtake_tracks.mjs 共用）。
@@ -432,5 +435,5 @@ export function createOvertakeSidings(pack, dispatch, geometry) {
     pack.paths[21976].walk.some(([wi])=>pack.ways[wi]?.id==='nlsc-1221-ruifang-3');
   const dalin=pack.paths[21977]?.to==='estimated:tra_sched:大林:518370765:3' &&
     pack.paths[21978]?.from===pack.paths[21977].to;
-  return { origin, terminal, reroute, stationRoutes, bareStop, passShare, pairPaths, contraflow, contraM, shulinTerminal, ruifangThird, dalin, body: (inId, outId, half) => [...tail(inId, half), ...head(outId, half)] };
+  return { origin, terminal, reroute, stationRoutes, spare: id => !!pack.paths[id]?.spare, bareStop, passShare, pairPaths, contraflow, contraM, shulinTerminal, ruifangThird, dalin, body: (inId, outId, half) => [...tail(inId, half), ...head(outId, half)] };
 }

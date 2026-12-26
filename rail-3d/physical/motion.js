@@ -46,15 +46,13 @@ export function createPhysicalMotion(pack,profiles,dispatch,{requireSignature=tr
    const names=stops.map(s=>stationKey('tra_sched',s.name)),coords=stops.map(s=>Number.isFinite(s.lon)&&Number.isFinite(s.lat)?[s.lon,s.lat]:null),last=stops.length-1;
    const half=lengthOf(tr)/2,moves=[];let ids=plan.pathIds;
    stops.forEach((s,w)=>{
-    // 起訖站平常不換股；山海號、平原號不在派車表，起訖站也要避開真車
-    if(!yieldsAt(s)||(!w||w===last)&&!tr.yieldsAll)return;
+    if(!yieldsAt(s)||!w||w===last)return;
     const fixed=stops.map((x,k)=>!k||k===last||x.stop!==false||(!!x._plannedDwell&&k!==w));
     const pick=(peers,platforms)=>{
      const avoidNodes=new Set(),avoidRes=new Set();
      for(const T of peers){
       const ts=T.stops?.find(x=>stationKey('tra_sched',x.name)===names[w]);
-      // 山海號、平原號一律讓真車，不看誰先到。
-      const later=!tr.yieldsAll&&yieldsAt(ts)&&!servedFirst(T,ts,tr,s);
+      const later=yieldsAt(ts)&&!servedFirst(T,ts,tr,s);
       // 晚到的待避車自己會再選股。但它若是表定停靠（_ttYield），平常那股就是它的月台：預排待避的車先避開，沒有別股可停才讓它去換。
       if(later&&!(platforms&&s._plannedDwell&&ts._ttYield))continue;
       // 先到的待避車還在排別站時，這一站的月台可能尚未定案。
@@ -68,7 +66,7 @@ export function createPhysicalMotion(pack,profiles,dispatch,{requireSignature=tr
      }
      if(!avoidNodes.size)return null;
      // 要上下客的車留在月台，換股只挑有月台的；沒有第二個月台股時，由聯鎖讓不停的那班走旁邊那一股。
-     return w&&w<last?sidings.reroute({ids,names,coords,fixed,w,avoidNodes,avoidRes,half,boards:k=>stops[k]?.stop!==false}):sidings[w?'terminal':'origin']({ids,names,half,arr:1,avoidNodes,avoidRes});
+     return sidings.reroute({ids,names,coords,fixed,w,avoidNodes,avoidRes,half,boards:k=>stops[k]?.stop!==false});
     };
     // 先避開待避窗前後 120 秒內到離站的每一班（它們的車身那時可能已壓在站場股道上）；排不出空股就從離待避窗最遠的放掉，最少留 ±30 秒那份。
     const [near,wide]=s._plannedDwell?[s._overtakePeers,s._overtakePeersWide]:[s._ttYield.peers,s._ttYield.peersWide];
@@ -188,5 +186,7 @@ export function createPhysicalMotion(pack,profiles,dispatch,{requireSignature=tr
   if(run){const runTime=(s.depSec-run.rpDep)+elapsed,distance=profileProgress(run.rp,runTime)*run.rp.L,length=run.rpSegKm*1000;return length>0?Math.max(0,Math.min(1,(distance-run.rpOff)/length)):0;}
   return span>0?Math.max(0,Math.min(1,elapsed/span)):0;}
  const planStationTracks=createStationTrackPlanner({record,geometry,sidings,sample,sampleRoute,lengthOf,progress});
- return {sample,record,geometry,planStationTracks,has:tr=>!!record(tr)};
+ // 這班車在第 w 站還能走哪幾股：[{ids,node,next}…]，第一個是現行進路（ids 沒給就用現行的）。
+ const stationRoutes=(tr,w,ids)=>{const r=record(tr);return sidings.stationRoutes({ids:ids||r.plan.pathIds,names:r.stops.map(s=>stationKey('tra_sched',s.name)),coords:r.stops.map(s=>[s.lon,s.lat]),w});};
+ return {sample,record,geometry,planStationTracks,stationRoutes,has:tr=>!!record(tr)};
 }

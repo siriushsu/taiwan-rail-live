@@ -3,15 +3,21 @@
 // 站距：沒改線的站加上前面累積的長度差，改線範圍內的站重新投影到新線。平交道的道路位置沒動，照官方座標重貼。
 // 路段懸賞抄的站距與分段里程一起換。
 // 跑法：node scripts/realign_tra_2d.mjs [--dry]
+// 已經搬過一次、軌道又改了：FROM=<上一次搬線那一版的樹> node scripts/realign_tra_2d.mjs，從那一版的位置搬到現在的位置。
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
+import path from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {withDirectionalTracks} from '../rail-3d/physical/directional-tracks.js';
 import {withVerifiedSidings} from '../rail-3d/physical/verified-sidings.js';
+import {centred} from '../rail-3d/physical/realigned-tracks.js';
 
 const DRY = process.argv.includes('--dry');
 const load = f => { const raw = fs.readFileSync(f, 'utf8'), v = JSON.parse(raw); assert.equal(JSON.stringify(v), raw, `${f} 序列化方式跟 JSON.stringify 不同`); return v; };
-const old = JSON.parse(fs.readFileSync('rail-3d/physical/network.json', 'utf8')), pack = withVerifiedSidings(withDirectionalTracks(old));
+const net = JSON.parse(fs.readFileSync('rail-3d/physical/network.json', 'utf8')), pack = withVerifiedSidings(withDirectionalTracks(net));
 assert(pack.stretched, '改線沒有套用');
+const FROM = process.env.FROM, mod = f => import(pathToFileURL(path.join(FROM, 'rail-3d/physical', f)).href);
+const old = FROM ? (await mod('verified-sidings.js')).withVerifiedSidings((await mod('directional-tracks.js')).withDirectionalTracks(JSON.parse(fs.readFileSync(path.join(FROM, 'rail-3d/physical/network.json'), 'utf8')))) : net;
 const now = new Map(pack.ways.map(w => [w.id, w])), ll = c => [+c[1].toFixed(6), +c[0].toFixed(6)], key = p => p[0] + ',' + p[1], same = (p, q) => p[0] === q[0] && p[1] === q[1];
 const R = 6371, rad = Math.PI / 180, distKm = (p, q) => Math.hypot((q[1] - p[1]) * Math.cos((p[0] + q[0]) / 2 * rad) * rad * R, (q[0] - p[0]) * rad * R);
 const cumOf = s => s.reduce((c, p, i) => (c.push(i ? c[i - 1] + distKm(s[i - 1], p) : 0), c), []);
@@ -21,10 +27,12 @@ const foot = (pt, s, cum, lo = -Infinity, hi = Infinity) => { let best = {dist: 
     const r = [p[0] + vy * t, p[1] + (q[1] - p[1]) * t], dist = distKm(pt, r); if (dist < best.dist) best = {dist, d: cum[i] + distKm(p, r), foot: r}; }
   return best; };
 
-// 舊座標 → 是哪些股道的第幾個節點；只收改線動到的股道
-const at = new Map(), lines = new Map();
-for (const w of old.ways) { if (!pack.stretched[w.id]) continue; w.coordinates.forEach((c, i) => { const k = key(ll(c)); (at.get(k) || at.set(k, []).get(k)).push([w.id, i]); }); lines.set(w.id, w); }
-const fresh = new Set(pack.ways.flatMap(w => pack.stretched[w.id] ? w.coordinates.map(c => key(ll(c))) : [])); // 已經在新位置的點不再搬
+// 舊座標 → 是哪些股道的第幾個節點；只收改線動到的股道。上一次補的折點、挪到月台中央的停車點（gone）不是線形節點，由這一版的折點接手。
+const at = new Map(), lines = new Map(), gone = new Set(), slid = new Set(centred.map(([, stop]) => stop)), metres = c => c.reduce((o, p, i) => (o.push(i ? o[i - 1] + distKm(ll(c[i - 1]), ll(p)) * 1000 : 0), o), []);
+const touched = w => FROM ? now.has(w.id) && JSON.stringify(now.get(w.id).coordinates) !== JSON.stringify(w.coordinates) : !!pack.stretched[w.id];
+const stretch = id => { if (!FROM) return pack.stretched[id]; const a = lines.get(id), b = now.get(id), x = metres(a.coordinates), y = metres(b.coordinates), both = a.nodes.filter(n => !/:r\d+$/.test(n) && !slid.has(n) && b.nodes.includes(n)); return [both.map(n => x[a.nodes.indexOf(n)]), both.map(n => y[b.nodes.indexOf(n)])]; };
+for (const w of old.ways) { if (!touched(w)) continue; w.coordinates.forEach((c, i) => { const k = key(ll(c)); if (FROM && (/:r\d+$/.test(w.nodes[i]) || slid.has(w.nodes[i]))) return void gone.add(k); (at.get(k) || at.set(k, []).get(k)).push([w.id, i]); }); lines.set(w.id, w); }
+const fresh = new Set(pack.ways.flatMap(w => FROM || lines.has(w.id) ? w.coordinates.map(c => key(ll(c))) : [])); // 已經在新位置的點不再搬
 const place = (id, node) => { const w = now.get(id), i = w.nodes.indexOf(node); return i < 0 ? null : ll(w.coordinates[i]); };
 const between = (id, a, b) => { // 改線在這兩個舊節點之間新增的折點
   const w = now.get(id), i = w.nodes.indexOf(a), j = w.nodes.indexOf(b), out = []; if (i < 0 || j < 0) return out;
@@ -33,19 +41,20 @@ const between = (id, a, b) => { // 改線在這兩個舊節點之間新增的折
 const tra = load('data/tra.json'), cross = load('data/crossings.json'), bounty = load('data/bounty_units.json'), sections = load('data/bounty_sections.json');
 let changedLines = 0;
 for (const ln of tra.lines) {
-  const S = ln.shape, hit = S.map(p => at.get(key(p)) || []), shape = [], from = []; // from[k]＝新點 k 對應的舊點（補的折點是 -1）
+  const S = ln.shape, hit = S.map(p => at.get(key(p)) || []), keep = S.map((p, i) => hit[i].length > 0 || !gone.has(key(p))), shape = [], from = []; // from[k]＝新點 k 對應的舊點（補的折點是 -1）
   let moved = 0, added = 0, loose = 0, far = 0;
   const push = (p, i) => { if (shape.length && same(shape.at(-1), p)) return; shape.push(p); from.push(i); };
   S.forEach((p, i) => {
-    let q = p;
+    if (!keep[i]) { moved++; return; }
+    let q = p, h = i - 1; while (h > 0 && !keep[h]) h--;
     for (const [id, k] of hit[i]) { const c = place(id, lines.get(id).nodes[k]); if (c) { q = c; break; } }
     if (!hit[i].length && !fresh.has(key(p))) { // 不是節點的點（早期平滑過的幾段）：夾在兩個搬過的點中間才跟著搬，照離它最近那一股的位移
       const prev = hit.slice(0, i).findLast(h => h.length), next = hit.slice(i + 1).find(h => h.length); let best = null;
       for (const [id] of [...prev || [], ...next || []]) { const w = lines.get(id), o = w.coordinates.map(ll), f = foot(p, o, cumOf(o)); if (!best || f.dist < best.f.dist) best = {f, id, o}; }
-      if (best && best.f.dist < .003) { const [was, is] = pack.stretched[best.id], s = best.f.d * 1000, k = Math.max(1, was.findIndex(x => x >= s)), t = was[k] ? is[k - 1] + (s - was[k - 1]) * (is[k] - is[k - 1]) / (was[k] - was[k - 1]) : null;
+      if (best && best.f.dist < .003) { const [was, is] = stretch(best.id), s = best.f.d * 1000, k = Math.max(1, was.findIndex(x => x >= s)), t = was[k] ? is[k - 1] + (s - was[k - 1]) * (is[k] - is[k - 1]) / (was[k] - was[k - 1]) : null;
         if (t != null) { const n = now.get(best.id).coordinates.map(ll), c = cumOf(n); let j = 1; while (j < c.length - 1 && c[j] * 1000 < t) j++; const g = Math.max(0, Math.min(1, (t / 1000 - c[j - 1]) / (c[j] - c[j - 1] || 1))); q = [0, 1].map(a => +(n[j - 1][a] + (n[j][a] - n[j - 1][a]) * g).toFixed(6)); loose++; } }
     }
-    if (i) for (const [id, k] of hit[i]) { const m = hit[i - 1].find(([v]) => v === id); if (!m) continue; const w = lines.get(id), mid = between(id, w.nodes[m[1]], w.nodes[k]); mid.forEach(c => push(c, -1)); added += mid.length; break; }
+    if (i) for (const [id, k] of hit[i]) { const m = hit[h].find(([v]) => v === id); if (!m) continue; const w = lines.get(id), mid = between(id, w.nodes[m[1]], w.nodes[k]); mid.forEach(c => push(c, -1)); added += mid.length; break; }
     if (i && S[i + 1] && same(S[i - 1], S[i + 1]) && same(p, q) && !same(S[i - 1], shape.at(-1))) return; // 出去又原路回來的站點，軌道搬走就不留
     if (!same(p, q)) { const d = distKm(p, q); if (d > 5e-5) moved++; far = Math.max(far, d * 1000); }
     push(q, i);

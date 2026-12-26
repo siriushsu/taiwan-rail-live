@@ -26,13 +26,13 @@ const CONSTS = ['PERF_DEFAULT', 'PERF_HSR', 'HSR_DEP_MID_SEC', 'TRA_CAL_EMU', 'P
   'SPEED_ZONES', 'ZONE_KNOT_GAP', '_rpPre', 'MEET_HEADWAY_SEC', 'MEET_NEAR_SEC',
   'OVERTAKE_LOOKAHEAD_KM', 'OVERTAKE_CLEAR_SEC', 'OVERTAKE_MAX_WAIT_SEC', 'overtakeStationKey', 'MEET_STOP_MIN_SEC',
   'FOLLOW_GAP_M', 'FOLLOW_SCAN_SEC', 'FOLLOW_STEP_SEC', 'FOLLOW_SAMPLE_SEC', 'FOLLOW_RUN_FRAC',
-  'PATH_STEP_SEC', 'PATH_WINDOW_SEC', 'PATH_HEADWAY_SEC', 'PATH_CLEAR_SEC', 'PATH_SLOW_FACTOR', 'PATH_W_CONF', 'PATH_W_STOP', 'PATH_W_DEP'];
+  'PATH_STEP_SEC', 'PATH_WINDOW_SEC', 'PATH_HEADWAY_SEC', 'PATH_CLEAR_SEC', 'PATH_SLOW_FACTOR', 'PATH_EASE', 'PATH_W_CONF', 'PATH_W_STOP', 'PATH_W_DEP'];
 const FUNCS = ['haversineKm', 'ensureCum', 'posAlongShape', 'isHSR', 'isMyTrain', 'specialOf', 'namedTrainNosOn', 'isDr1000', 'resolvePerf',
   'speedZoneClassOf', 'runSpeedZones', 'zoneProfileOk', 'zoneNatural', 'speedZoneKnots',
   'buildProfile', 'buildObsProfile', 'profTimeToProg', 'profProgToTime',
   'schedSegmentKm', 'schedSegKmOf', 'gpsRunKey', 'readGpsRuns', 'assignRunProfiles', 'canonicalizeAliasTrains',
   'projectOntoShape', 'assignSchedShapePathsFor', 'traSectionKey',
-  'inferMeetPassTimes', 'inferMeetRun', 'reanchorRunProfile', 'applyRunProfile'];
+  'inferMeetPassTimes', 'inferMeetRun', 'reanchorRunProfile', 'applyRunProfile', 'traOwnTrack'];
 FUNCS.push('clearPlannedOvertakes', 'reassignTrainProfile', 'overtakeRunBuildable', 'overtakeTrackFree',
   'planSameDirectionOvertakes', 'planPassStationMeets', 'planConflictFreeRuns', 'planSameTrackFollowing', 'resolveTraTraffic');
 
@@ -151,6 +151,8 @@ export function collectProfiles(schedule) {
 // 夾回數與重建不合格數本身會跟著每週重抓的班表漂移，所以不跟「今天的資料」比：基線記的是
 // 量測當下那幾個資料檔的 git blob，每次都拿【目前的程式碼】重跑那份凍結資料再比。
 // 資料更新不會讓它紅，只有程式碼退步會。門檻由 --update-meet-ratchet 實測寫入，不手打。
+// 2026-12-24 換了凍結資料重量：夾回 278、不合格 30。同一份資料用上一版程式是 295／26，差在六家、內灣線的車不再拿來推縱貫線的通過時刻（夾回少），
+// 以及吉安、精武、潭子、田中一帶夾回後曲線會衝過車站再折返的改成不採用（不合格多 4）。
 const RATCHET_PATH = join(ROOT, 'scripts/meet_ratchet.json');
 const RATCHET_INPUTS = {
   schedule: 'data/tra_schedule_dense.json', track: 'data/tra.json', passObs: 'data/tra_pass_obs.json',

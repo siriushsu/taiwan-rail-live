@@ -82,18 +82,23 @@ export function dayRuns(J, M) {
       };
       if (edge && was.raw > mark) push(was); push(p); mark = p.raw; was = p;
     }
+    // 車子進終點站就從地圖上收掉，最後一筆常停在到站前幾秒；到站那一刻照最後的位置補上（ride/feed.js 一定會送這一點）
+    { const arr = t.stops.at(-1)[1], z = rec.at(-1); if (z && arr > z.raw && arr - z.raw < 8) { let p = J.at(t, k0); for (let k = k0; k < n; k++) { const q = J.at(t, k); if (q.raw > p.raw && q.raw <= arr) p = q; } rec.push({raw: arr, ...place(p, seq.findLastIndex(e => e.sec <= p.sec))}); } }
     // 誤點變大時會倒回去重走一段，先前跳過沒取到的班表秒從這裡補；零點就停在半路的車，還會退到第一筆以前
     for (const [p, s] of again) { if (p.raw < rec[0].raw - 1) { rec.unshift({raw: p.raw, ...place(p, s)}); continue; } let a = 0, b = rec.length; while (a < b) { const m = a + b >> 1; if (rec[m].raw <= p.raw) a = m + 1; else b = m; } if (a && a < rec.length && rec[a].raw - rec[a - 1].raw > 8 && p.raw - rec[a - 1].raw >= 4.9) rec.splice(a, 0, {raw: p.raw, ...place(p, s)}); }
     return vers.map((v, i) => { const end = vers[i + 1]?.sec ?? Infinity; let run = null; return {sec: v.sec, get run() { return run === null ? run = make(v, i, end) : run; }}; });
     function make(v, i, end) {
-      let lo = Infinity, hi = -Infinity; for (let k = seq[v.e].k; k < n; k++) { const p = J.at(t, k); if (p.sec >= end) break; if (p.raw < lo) lo = p.raw; if (p.raw > hi) hi = p.raw; }
+      // on：這段期間車頭實際壓到最後面的那一格。停站時車子跨在兩格上，只看車身中央會少算一格
+      let lo = Infinity, hi = -Infinity, on = -Infinity; for (let k = seq[v.e].k, s = v.e; k < n; k++) { while (s + 1 < seq.length && seq[s + 1].k <= k) s++; const p = J.at(t, k); if (p.sec >= end) break; if (p.raw < lo) lo = p.raw; if (p.raw > hi) hi = p.raw; on = Math.max(on, seq[s].i0 + cell(p.route, p.chain + t.len / 2)); }
       // 至少取到這一段站間的離站時刻，與 ride/feed.js 相同
       const back = Math.max(-Infinity, ...t.stops.filter(s => s[1] <= lo - BEFORE).map(s => s[1])), use = rec.filter(r => r.raw >= back && r.raw <= hi + FORE); if (use.length < 2) return;
       // 這一份有效期間真的走到的格照這一份；之後的格照後來實際的派車，接不上就到此為止
-      const a = Math.min(...use.map(r => r.slot)), b = Math.max(...use.map(r => r.slot)), here = Math.max(a, ...rec.filter(r => r.raw >= lo && r.raw <= hi).map(r => r.slot));
+      const a = Math.min(...use.map(r => r.slot)), b = Math.max(...use.map(r => r.slot)), here = Math.min(b, Math.max(a, on));
       const later = k => { for (let w = i + 1; w < vers.length; w++) if (vers[w].slots[k] !== undefined) { let z = w; while (z + 1 < vers.length && vers[z + 1].slots[k] !== undefined && vers[z + 1].slots[k] !== vers[z].slots[k]) z++; return vers[z].slots[k]; } return v.slots[k]; };
       let route = null, ids;
-      for (let cut = b; cut >= here && !route; cut--) for (const [keep, mix] of [[here, true], [here - 1, true], [b, false]]) {
+      // 這段期間真的走過的格絕不換掉：後面接不上就先試全照這一份、再縮短，最後才動車頭壓著的那一格
+      const cuts = Array.from({length: b - here + 1}, (_, i) => b - i), tries = [...cuts.flatMap(c => [[c, here, true], [c, b, false]]), ...cuts.map(c => [c, here - 1, true])];
+      for (const [cut, keep, mix] of tries) {
         ids = []; for (let k = a; k <= cut; k++) ids.push(k <= keep || !mix ? v.slots[k] ?? later(k) : later(k)); if (ids.includes(undefined)) continue;
         try { route = M.geometry.route(ids, 'tra_sched', null, {prefixM: 250, suffixM: 250}); break; } catch { route = null; }
       }

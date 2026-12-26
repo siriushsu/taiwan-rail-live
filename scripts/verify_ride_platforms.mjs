@@ -7,12 +7,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {loadCab, loadPlatforms, project, readJoints, readMapYards, readYards, tm2} from './lib/ride-map-yards.mjs';
+import {loadCab, loadPlatforms, readJoints, readMapYards, readYards, seats, tm2} from './lib/ride-map-yards.mjs';
 import {readDay, tripMaker, loadMap, dayRuns} from './lib/ride-map-day.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), [dir, ...dates] = process.argv.slice(2);
 if (!dir || !dates.length || process.argv.some(a => a.startsWith('--'))) { console.error('用法見檔首'); process.exit(2); }
-const FAR = 60, REACH = 500;   // FAR 同 ride/tra/runtime/trip/feed.mjs：停車點離站點超過這麼遠，月台才搬過去。REACH 以外就不是這一站的停車點
 const mod = f => import(ROOT + '/ride/tra/runtime/trip/' + f), {around} = await mod('joint.mjs'), {steer} = await mod('feed.mjs'), {compile} = await mod('c15m-model.mjs');
 const M = await loadMap(ROOT), cab = loadCab(ROOT), joints = readJoints(ROOT), make = tripMaker(ROOT), plan = loadPlatforms(ROOT), catalog = [...cab.lines.values()], routes = {yards1221: readYards(ROOT), yardsMap: readMapYards(ROOT + '/ride/tra/yards-map.js')};
 const stops = new Map(), paths = new Map(), seen = new Set(), moved = new Set(); let bad = 0;
@@ -31,8 +30,7 @@ for (const date of dates) {
     // 1. 派到的每個停車點
     const used = new Set(); for (let k = 0; k < O.count; k++) used.add(J.at(O, k).route); const points = [...used].flatMap(i => stopsOf(J.routes[i]));
     legs.forEach(({line, leg}, i) => [leg, leg + 1].forEach((at, k) => {
-      const L = cab.line(line), {s} = L.stations[at], c = L.at(s);
-      for (const [E, N] of points) { if (Math.hypot(E - c[0], N - c[1]) > REACH) continue; const q = project(L, E, N, s, 800), d = q.s - s; if (q.d <= 60 && Math.abs(d) <= REACH && !L.stations.some(o => Math.abs(q.s - o.s) < Math.abs(d) - 1)) check(i, k, Math.abs(d) > FAR ? d : 0); }
+      for (const d of seats(cab.line(line), at, points)) check(i, k, d);
     }));
     // 2. 派車表沒有的站與通過的站，照走行曲線上那一刻的位置。那一刻沒有紀錄可取的（誤點一跳，車直接換到下一段）不算
     const model = compile(trip, catalog, new URLSearchParams({line: legs[0].line, stop: legs[0].leg})), road = steer(model, model.parts.map(p => pathOf(p.line)), joints);

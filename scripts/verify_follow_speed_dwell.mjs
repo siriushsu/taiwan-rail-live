@@ -15,7 +15,7 @@
 // 另驗反方向一班（AGENTS.md：有方向性的資料兩個方向各至少一例）、真時鐘 1× 跑過發車那一刻（使用者的實際動作），
 // 以及旅程日誌在真時鐘下會記到下一站的停靠（錄影只記到福隆，是錄影腳本把 dt 固定為 0、日誌掃描不會觸發）。
 //
-// 台鐵不再因為前車而加等待：全天掃一遍，任何車都不得被額外擋下（W1）。
+// 班表日全天每分鐘跳一格掃一遍：大家都準點時幾乎不必等；真的要等的，都查得到是為了避開哪一班（W1）。
 // 另以真時鐘跑過發車加速段，逐幀比面板讀數與「地圖上的車實際畫在哪」換算的時速，並驗暫停時讀數不跳。
 //
 // 班表每週重抓（data/tra_schedule_dense.json 的 dates 只涵蓋兩週），所以日期與車次從資料裡挑：
@@ -343,21 +343,24 @@ async function frameRun(page, tag, run) {
   }
 }
 
-// 班表日全天掃一遍：每一刻都不得有台鐵車被額外擋下。
+// 班表日全天掃一遍：畫面比表定慢的台鐵車，只能是排位讓它等（查得到是哪一班），而且整天加起來極少。
 const scanHolds = page => page.evaluate(() => {
   state.playing = false;
-  const held = new Map();
-  let running = 0;
+  const odd = new Map();
+  let running = 0, waiting = 0;
   for (let s = 5 * 3600; s <= 23.5 * 3600; s += 60) {
     state.simSec = s; updateBlockHolds();
     for (const tr of state.trains) {
-      if (tr.sys !== 'tra_sched' || !(s > tr.stops[0].depSec && s < tr.stops.at(-1).arrSec)) continue;
+      // 山海號、平原號自己讓真車、時刻不固定，由整日重播檢查
+      if (tr.sys !== 'tra_sched' || tr.loop || !(s > tr.stops[0].depSec && s < tr.stops.at(-1).arrSec)) continue;
       running++;
-      const h = blockHoldSec(tr);
-      if (h !== 0 && !held.has(tr.train)) held.set(tr.train, h);
+      const h = blockHoldSec(tr), q = _traLF.a.get(tr);
+      if (h === 0) continue;
+      waiting++;
+      if (h !== traFollowSec(tr) || !q?.by && !q?.put) odd.set(tr.train, h);
     }
   }
-  return { running, held: [...held] };
+  return { running, waiting, odd: [...odd] };
 });
 
 async function journeyLog(page, tag, st) {
@@ -418,8 +421,8 @@ try {
     // 高倍率一幀推進 2 模擬秒以上（手機省電跟車約 30 fps、開 60× 就是一幀 2 秒）：面板仍要找得到前一幀
     await frameRun(page, `${tag}[高倍率]`, { from: st.dep, to: st.dep + 60, mult: 150, pause: false, minFrames: 15, minStep: 2 });
     const scan = await scanHolds(page);
-    check(`[全天] W1 沒有任何台鐵車因為前車而被額外擋下（掃過 ${scan.running} 個行駛中的車次時點）`,
-      scan.running > 1000 && scan.held.length === 0, JSON.stringify(scan.held.slice(0, 4)));
+    check(`[全天] W1 台鐵車比表定慢的都查得到是避開哪一班，而且不到千分之一（${scan.running} 個行駛中的車次時點裡 ${scan.waiting} 個）`,
+      scan.running > 1000 && scan.odd.length === 0 && scan.waiting < scan.running / 1000, JSON.stringify(scan.odd.slice(0, 4)));
     check(`${tag} 頁面沒有例外`, errors.length === 0, errors.slice(0, 3).join(' | '));
     await context.close();
   }

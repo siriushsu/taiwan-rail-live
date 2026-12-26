@@ -338,8 +338,7 @@ try {
   // 兩列車互相穿越:issue #17 的防追撞在 0f5bb774 被 railIslandPhysical.has() 短路掉之後,台鐵整整
   // 五天是 100% 死碼,而唯一那支相關閘門(verify_no_overtake)量的是示意線形管線、照樣全綠。
   // 🔴 所以這支一定要掛在出貨鏈上,而且它自己會先具名斷言「physical 已就緒、has() 覆蓋 918/918」
-  //    ——分母塌掉的話它會紅,不會像前一支那樣靜靜地驗錯管線。全日重放約五分鐘,不接受縮短取樣:
-  //    BASE_A/B/C/OPP 那幾個棘輪基線是在 SAMPLE=120 下量的,改取樣密度會讓棘輪失去意義。
+  //    ——分母塌掉的話它會紅,不會像前一支那樣靜靜地驗錯管線。全日重放約五分鐘,四類互穿都必須是 0(2026-12-24 起)。
   const overlap = spawnSync('node', [path.join(wt, 'scripts', 'verify_physical_no_overlap.mjs')], { cwd:wt, encoding:'utf8' });
   process.stdout.write(overlap.stdout || ''); process.stderr.write(overlap.stderr || '');
   if (overlap.status !== 0) fail('實體股道上的列車互穿檢查未通過（單獨重跑：npm run check-physical-overlap）');
@@ -865,11 +864,12 @@ try {
   if (traMotion.status !== 0) fail('台鐵誤點偏移守門人未過——大跳變沒一步跳回、小增量定格、暫停時車自己動,或追回時超速'
     + '（單獨重跑：ENGINES=chromium,webkit npm run check-tra-motion）');
 
-  // 台鐵站間跟車與對向讓行：畫面可以落後或提前自己的時鐘，但到站與離站時刻不能變、不能超速、不能倒退，
-  // 而且站間同向互穿要真的變少。改壞了畫面照樣有車，只有量位置才看得出來。自己起靜態 server，約 30 秒。
+  // 台鐵畫面排位：一段股道同一時間只給一列車，擋到別班的在畫面上等，列車自己的時鐘（班表＋官方誤點）不動。
+  // 驗任兩班任何方向都不共用同一段軌道、等候查得到被誰擋、追回不超速、不倒退、畫出來的車不會不見；沒有即時資料、快轉、畫格慢時也一樣。
+  // 改壞了畫面照樣有車，只有量位置才看得出來。自己起靜態 server，約 1 分鐘。
   const traFollow = spawnSync('node', [path.join(wt, 'scripts', 'verify_tra_live_follow.mjs')], { cwd: wt, encoding: 'utf8' });
   process.stdout.write(traFollow.stdout || ''); process.stderr.write(traFollow.stderr || '');
-  if (traFollow.status !== 0) fail('台鐵站間跟車守門人未過——到離站時刻被改、追回時超速、倒退，或站間互穿沒有變少'
+  if (traFollow.status !== 0) fail('台鐵畫面排位守門人未過——有兩班車疊在同一段軌道、等候查不到原因、追回時超速、倒退，或有車不見'
     + '（單獨重跑：npm run check-tra-live-follow）');
 
   // ── 2.23 自家營運異常偵測守門人(2026-09-19) ─────────────────────────────

@@ -8,7 +8,7 @@
 // 那是「判準沒在量出貨的那個東西」的教科書實例，所以這支的第一件事就是**具名斷言 physical
 // 已就緒且覆蓋率夠**，分母不准無聲縮水。
 //
-// 判準（比車身交集，另設既有數量棘輪）：
+// 判準（比車身交集）：
 //   * 位置只吃 `trainPos()` —— 畫面用的同一個入口，不讀 `trainSeg` 的簿記。
 //   * 「互相穿越」＝兩列車的車身佔用了**同一個 `resource`**（`system:節點A:節點B`，＝一段實體
 //     股道；`route-runtime.js:12` 造的那把鍵，也是派車求解器用的同一把）。兩列車同時佔同一段
@@ -18,22 +18,17 @@
 //     ——餘裕等於沒有）。距離型門檻在這個幾何上結構性地分不開「同軌」與「鄰軌」。
 //   * 分組（同向／對向／停站中）用 `trainSeg`；分組不是判準，判準是分組之後量到的佔用交集。
 //
-// A 類沿用固定取樣基線，實際重疊另用逐秒重播檢查。不可改動分母或基線來隱藏衝突。
-// 2026-12-22：台鐵位置改成只照班表與官方誤點走，原本讓後車原地等的防追撞已移除。G4 改成確認畫面上沒有多出來的等待，
-// G8 改用刻意疊在一起的複製車當對照；驗防追撞細節的 G10～G13 隨機制一起移除。
-// 既有 B／A′／C 仍有殘餘，棘輪只代表不得惡化，不代表零互穿。
-// 2026-09-12 補回太麻里來源月台股道與四段路徑，固定重放的 B 48→42、A′ 19→17。
-// 兩分鐘取樣會漏掉短暫衝突；具名案例另由 verify_verified_station_routes_browser 逐秒檢查。
-// 不能把西部雙線的錯股指派概括為「官方班表錯」或「單線無解」。
+// 2026-12-24：沒有即時資料時也由「台鐵畫面排位」（index.html）逐秒安排，四類都必須是 0，不再有棘輪。
+// 擋到別班的車在畫面上等，自己的時鐘照班表走：G4 確認每一個偏離都是排位讓它等的（查得到落後幾秒），沒有來路不明的位移。
+// 即時誤點下的 0 互穿由 verify_tra_live_follow（假誤點 30 分鐘）與 replay_tra_day（實報整日重播）驗；
+// 兩分鐘取樣會漏掉短暫衝突，逐秒的也在那兩支。
 //
 // 跑法（自帶 node:http 靜態站，不需要外部 server）：
 //   node scripts/verify_physical_no_overlap.mjs
 //   可選 PORT=／STEP=（重放步長秒，預設 4）／SAMPLE=（取樣間隔秒，預設 120）
 //   TEST_DATE=YYYY-MM-DD 用磁碟上的班表重放該服務日（探真實日子用）；不給就重放釘死的班表快照
 //   （FIXTURE_REF 那顆 commit 的 tra_schedule_dense.json、FIXTURE_DATE 那一天）。
-//   🔴 2026-09-22：棘輪基線是拿 9/13 那份班表量的，但台鐵班表是每週滾動的 14 天窗，拿「今天」
-//   重放等於每週換一份考卷——9/22、9/23 全日連對照組都是 0 筆（G8 結構性紅）、9/25 中秋加班日
-//   A=12／C=21（比基線多一倍）——四個日期沒有一天全綠，出貨鏈整條被擋。棘輪要量的是**程式與派軌
+//   🔴 2026-09-22：台鐵班表是每週滾動的 14 天窗，拿「今天」重放等於每週換一份考卷。這支要量的是**程式與派軌
 //   有沒有退步**，輸入就得釘死；真實日子的互穿另有 check-physical-overlap-families 逐日看。
 //   FORMATION_PROBE=long 只在瀏覽器試驗長編組，不寫回產品。
 //   ENGINE=webkit 可換真實引擎；REPORT= 指定完整事件報告。
@@ -48,8 +43,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let PORT = Number(process.env.PORT || 0);
-// 釘死的考卷：132e1ebb 是 9/9 抓的班表（窗 09-09～09-22），9/13 就是 BASE_* 那幾條棘輪量基線的服務日。
-// 換基線時這兩個值與 BASE_* 一起改，並在 commit 訊息附新舊四個數字。
+// 釘死的考卷：132e1ebb 是 9/9 抓的班表（窗 09-09～09-22），9/13 是週日。
 const FIXTURE_REF = '132e1ebb', FIXTURE_DATE = '2026-09-13';
 const FIXTURE = !process.env.TEST_DATE;
 const TEST_DATE = process.env.TEST_DATE || FIXTURE_DATE;
@@ -67,14 +61,6 @@ const STEP = Number(process.env.STEP || 4);
 const SAMPLE = Number(process.env.SAMPLE || 120);
 const FROM = Number(process.env.FROM || 5 * 3600);
 const TO = Number(process.env.TO || 24 * 3600 - 1);
-// 2026-09-22 重量基線：輸入釘死之後重放是決定性的（同一份快照在 main 與正式站 v0920e
-// 兩棵樹各跑一次，四個數字逐一相同），所以棘輪直接取實測值，不留餘裕。舊值 5／55／10／18 是 9/12–13
-// 在短編組、各自不同服務日量的，9/14 開放完整編組後車身變長、互穿本來就會多，只是之後每次出貨
-// 剛好都在數字夠低的日子跑過。要動這四個值，先在正式站那顆 commit 的乾淨樹跑同一支當對照組。
-const BASE_A = 7;             // 同向在途互穿。棘輪,只准往下
-const BASE_B = 37;            // 兩車都停站同節點
-const BASE_C = 13;            // 一停一跑同軌(站區道岔)
-const BASE_OPP = 9;           // 對向同股道
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
 const server = createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
@@ -173,7 +159,7 @@ const setup = await page.evaluate(async regularExpectedM => {
   const ptSeg = (p, a, b) => { const x = b[0] - a[0], y = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / (x * x + y * y || 1))); return Math.hypot(p[0] - a[0] - x * t, p[1] - a[1] - y * t); };
   const cr = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
   const segDist = (a, b, c, d) => (cr(a, b, c) * cr(a, b, d) < 0 && cr(c, d, a) * cr(c, d, b) < 0) ? 0 : Math.min(ptSeg(a, c, d), ptSeg(b, c, d), ptSeg(c, a, b), ptSeg(d, a, b));
-  window.__reset = () => { _blockHold.clear(); _blockGap.clear(); _blockPrevD.clear(); _blockCapped.clear(); _blockSim = null; };
+  window.__reset = () => { _blockHold.clear(); _blockGap.clear(); _blockPrevD.clear(); _blockCapped.clear(); _blockSim = null; Object.assign(_traLF, { t0: null, a: new Map(), b: new Map(), hidden: [] }); };
   window.__step = (sec) => { state.playing = false; setSimSec(sec); updateBlockHolds(); };
   // 車身佔用的實體股道:鍵取 edgeId(來源 way ＋ 節點序號,全網唯一且與方向無關),
   // 值是「這段 edge 被車身蓋到的區間」——只比鍵不比區間會假陽性:同一段 400 公尺長的 edge 上
@@ -199,8 +185,8 @@ const setup = await page.evaluate(async regularExpectedM => {
   Object.assign(window, { __occupancy: occupancy, __sharedMetres: sharedMetres, __modelOf: modelOf });
   window.__scan = () => {
     const vs = [];
-    for (const tr of state.trains) {
-      if (tr.sys !== 'tra_sched' || tr.loop) continue;
+    for (const tr of state.trains) { // 山海號、平原號（虛構環島列車）也畫在同一張圖上，一併算
+      if (tr.sys !== 'tra_sched') continue;
       // 位置走畫面同一個入口。
       const p = trainPos(tr, state.simSec);
       if (!p || !p.physical) continue;
@@ -209,7 +195,7 @@ const setup = await page.evaluate(async regularExpectedM => {
       const res = occupancy(p.route, p.chainageM, m.lengthM);
       const hold = blockHoldSec(tr);
       vs.push({ no: String(tr.train), dwell: !!p.dwell, dir: g?.dir ?? null, lat: p.lat, lon: p.lon,
-        stop: tr.stops[p.stopIndex]?.name, lenM: m.lengthM, res, hold: +hold.toFixed(1),
+        stop: (tr.loop ? S21Loop.trip(tr) : tr).stops[p.stopIndex]?.name, lenM: m.lengthM, res, hold: +hold.toFixed(1),
         parts: m.parts, chainageM: p.chainageM, facing: (p.railDirection || 1) * (p.formationFacing || 1), path: p.route.path });
     }
     const hits = [];
@@ -235,19 +221,20 @@ const setup = await page.evaluate(async regularExpectedM => {
     }
     return { running: vs.length, compared, hits };
   };
-  // 台鐵位置只准照班表＋官方誤點走：畫面位置和「現在時刻減官方誤點」那一點的距離就是憑空多出來的等待。
+  // 畫面位置和「現在時刻減官方誤點」那一點不同的，一定是排位讓它等（查得到落後幾秒，或始發月台還沒空出來），否則就是來路不明的位移。
   // 始發前先停在月台上的預覽（traOriginWaitT）不算等待，那段時間列車本來就還沒開。
   window.__waits = () => {
-    let checked = 0, moved = 0; const who = [];
+    let checked = 0, moved = 0, waiting = 0, longest = 0; const who = [];
     for (const tr of state.trains) {
       if (tr.sys !== 'tra_sched' || tr.loop) continue;
       const raw = state.simSec - liveDelaySec(tr), b = trainPosAt(tr, raw);
       if (!b) continue;
       checked++;
-      const a = trainPos(tr, state.simSec);
-      if (blockHoldSec(tr) > 0 || !a || haversineKm(a, b) * 1000 > 1) { moved++; if (who.length < 5) who.push(String(tr.train)); }
+      const a = trainPos(tr, state.simSec), hold = blockHoldSec(tr);
+      if (hold > 1) { waiting++; longest = Math.max(longest, hold); }
+      if (!hold && !traLFHidden(tr) && (!a || haversineKm(a, b) * 1000 > 1)) { moved++; if (who.length < 5) who.push(String(tr.train)); }
     }
-    return { checked, moved, who };
+    return { checked, moved, waiting, longest, who };
   };
   // 獨立的具名判準：支線與觀光車不能因主線區間車放長而一起變成 8 節。
   const identityRoster=(await (await fetch('/data/tra_schedule_dense.json')).json()).trains;
@@ -298,11 +285,11 @@ ok(`G1b2 formationLengthM helper 與畫面實際 245.7m／${FORMATION_BRIDGE_REG
     && Math.abs(r.modelM - [245.7, FORMATION_BRIDGE_REGULAR_M][i]) < 1e-9 && Math.abs(r.helperM - r.modelM) < 1e-9),
   JSON.stringify(setup.formationBridge));
 ok('G1c 班表服務日與固定重放日一致', setup.serviceDate===TEST_DATE, `${setup.serviceDate} / ${TEST_DATE}${FIXTURE ? `（班表快照 ${FIXTURE_REF}，通過時刻與跑段剖面快照 ${FIXTURE_DERIVED_REF}）` : '（磁碟班表）'}`);
-// ── 連續重放（棘輪要演化,快照掃描量不到真實動態）────────────────────────────────
+// ── 連續重放（排位要一秒一秒推,快照掃描量不到真實動態）────────────────────────────────
 await page.evaluate(([f]) => { __reset(); __step(f); }, [FROM]);
 const cls = h => h.dwellA && h.dwellB ? 'B 兩車都停站' : (!h.sameDir ? 'A′ 對向' : (h.dwellA || h.dwellB ? 'C 一停一跑' : 'A 同向在途'));
 const counts = {}, uniq = new Map(), events = [];
-let samples = 0, runSum = 0, comparedSum = 0, waitChecked = 0, waitMoved = 0; const waitWho = new Set();
+let samples = 0, runSum = 0, comparedSum = 0, waitChecked = 0, waitMoved = 0, waiting = 0, longest = 0; const waitWho = new Set();
 for (let hour = FROM; hour <= TO; hour += 3600) {
   const end = Math.min(TO, hour + 3600 - 1);
   const chunk = await page.evaluate(([from, to, step, sample]) => {
@@ -315,7 +302,7 @@ for (let hour = FROM; hour <= TO; hour += 3600) {
   }, [hour, end, STEP, SAMPLE]);
   for (const r of chunk) {
     samples++; runSum += r.running; comparedSum += r.compared;
-    waitChecked += r.waits.checked; waitMoved += r.waits.moved; for (const no of r.waits.who) waitWho.add(no);
+    waitChecked += r.waits.checked; waitMoved += r.waits.moved; waiting += r.waits.waiting; longest = Math.max(longest, r.waits.longest); for (const no of r.waits.who) waitWho.add(no);
     for (const h of r.hits) {
       events.push({timeSec:r.s,...h});
       const k = cls(h); counts[k] = (counts[k] || 0) + 1;
@@ -329,25 +316,27 @@ const A = counts['A 同向在途'] || 0, Ap = counts['A′ 對向'] || 0, B = co
 const list = (k) => [...uniq.values()].filter(v => v.k === k).sort((a, b) => b.sharedM - a.sharedM).slice(0, 6)
   .map(v => `${hhmm(v.t)} ${v.a}/${v.b}@${v.stop} 共用${v.sharedM}m 車頭距${v.headM}m 軸距${v.minM}m hold=${v.holds}×${v.n}`).join('; ');
 
-ok(`G2 同向在途的台鐵列車互穿不得比基線更糟 ≤${BASE_A}`, A <= BASE_A,
+ok('G2 同向在途的台鐵列車沒有互穿', !A,
   `取樣 ${samples} 個時點、比對 ${comparedSum} 對次, 互穿 ${A} 筆`
   + ` ← ${list('A 同向在途')}`);
 ok('G3 分母沒有無聲縮水', samples >= 500 && runSum / samples >= 100 && comparedSum >= 3000,
   `每時點在跑 ${(runSum / samples).toFixed(0)} 班, 平均比對 ${(comparedSum / samples).toFixed(1)} 對/時點`);
 const waitControl = await page.evaluate(t => {
-  const orig = window.traOriginWaitT; __reset(); __step(t);
-  try { window.traOriginWaitT = (tr, x) => x - 30; return __waits(); } finally { window.traOriginWaitT = orig; __reset(); }
+  // 直接讓畫出來的位置晚 30 秒：撥列車的時鐘造不出來，時鐘突然往回跳時畫面會先留在排好的位置。
+  const orig = window.trainPos; __reset(); __step(t);
+  try { window.trainPos = (tr, x) => orig(tr, x - 30); return __waits(); } finally { window.trainPos = orig; __reset(); }
 }, 12 * 3600);
-ok('G4 台鐵位置只照班表與官方誤點走，沒有為了避開互穿多等', waitChecked >= 50000 && waitMoved === 0 && waitControl.moved > waitControl.checked / 3,
-  `比對 ${waitChecked} 班次時點，偏離 ${waitMoved} 筆${waitWho.size ? '（' + [...waitWho].slice(0, 5).join('、') + '）' : ''}；對照：人為多等 30 秒時 ${waitControl.checked} 班有 ${waitControl.moved} 班被抓到`);
-ok(`G5 已知未修 C（一停一跑同軌,站區道岔）不得比基線更糟 ≤${BASE_C}`, C <= BASE_C, `${C} 筆 ← ${list('C 一停一跑')}`);
-ok(`G6 已知未修 B（同停站同節點）不得比基線更糟 ≤${BASE_B}`, B <= BASE_B, `${B} 筆 ← ${list('B 兩車都停站')}`);
-ok(`G7 已知未修 A′（對向同股道）不得比基線更糟 ≤${BASE_OPP}`, Ap <= BASE_OPP, `${Ap} 筆 ← ${list('A′ 對向')}`);
+ok('G4 沒有即時資料時九成八以上的班次照自己的時鐘走，偏離的都是排位讓它等的', waitChecked >= 50000 && waiting < waitChecked * .02 && waitMoved === 0 && waitControl.moved > waitControl.checked / 3,
+  `比對 ${waitChecked} 班次時點，等候中 ${waiting}、最久 ${longest.toFixed(0)} 秒，來路不明的偏離 ${waitMoved} 筆${waitWho.size ? '（' + [...waitWho].slice(0, 5).join('、') + '）' : ''}；對照：人為多等 30 秒時 ${waitControl.checked} 班有 ${waitControl.moved} 班被抓到`);
+ok('G5 一停一跑沒有共用股道', !C, `${C} 筆 ← ${list('C 一停一跑')}`);
+ok('G6 兩車停站沒有共用股道', !B, `${B} 筆 ← ${list('B 兩車都停站')}`);
+ok('G7 對向沒有共用股道', !Ap, `${Ap} 筆 ← ${list('A′ 對向')}`);
 
 // ── 正向對照：同一班車複製一份、晚 1 秒開（時速 130 公里也只差 36 公尺，短於最短的 60 公尺車），兩列車身一定疊在一起，掃描必須抓得到，否則上面的 0 沒有意義 ─────────
 // 複製車沿用原車次：通過時刻、行車曲線與股道都用車次查，改了名就會跑成另一條時間線。
 const control = await page.evaluate(() => {
   const saved = state.trains, out = { tried: 0, caught: 0, missed: [] };
+  window.TRA_LIVE_FOLLOW = false; // 關掉排位才會疊在一起
   try {
     for (const T of saved) {
       if (out.tried >= 20) break;
@@ -362,14 +351,14 @@ const control = await page.evaluate(() => {
       out.tried++;
       if (r.hits.some(h => h.sameDir && !h.dwellA && !h.dwellB)) out.caught++; else out.missed.push(String(T.train));
     }
-  } finally { state.trains = saved; __reset(); }
+  } finally { state.trains = saved; delete window.TRA_LIVE_FOLLOW; __reset(); }
   return out;
 });
 ok('G8 正向對照：晚 1 秒的複製車必須被判成同向互穿', control.tried >= 20 && control.caught === control.tried,
   `${control.tried} 組抓到 ${control.caught} 組${control.missed.length ? '，漏 ' + control.missed.slice(0, 6).join('、') : ''}`);
 ok('G9 頁面沒有 JS 例外', errors.length === 0, errors.slice(0, 2).join(' | ') || '0');
 
-console.log(`\n分類統計 A=${A}A′=${Ap} B=${B} C=${C}｜判準＝車身共用股道；數量採棘輪上限`);
+console.log(`\n分類統計 A=${A}A′=${Ap} B=${B} C=${C}｜判準＝車身共用股道，必須全是 0`);
 const reportPath=process.env.REPORT || path.join(ROOT,'output/physical-no-overlap.json');
 mkdirSync(path.dirname(reportPath),{recursive:true});
 writeFileSync(reportPath,JSON.stringify({serviceDate:setup.serviceDate,formationProbe:process.env.FORMATION_PROBE||'production',setup,step:STEP,sample:SAMPLE,samples,counts,events,results},null,2));

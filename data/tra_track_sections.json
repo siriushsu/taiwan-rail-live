@@ -1,12 +1,12 @@
 {
  "version": 1,
- "source_notes": "本站自算，無外部上游：由 rail-3d/physical/network.json（OSM 股道幾何）與 rail-3d/physical/dispatch.json（各站對實際派過的路徑）算出相鄰兩站之間有平行正線股道的長度佔比，≥0.5 判雙線（tracks=2）否則單線（tracks=1）。南迴線／臺東線同名隧道 way 是否為第二股，2026-09-14 已用交通部 TDX GIS 圖資 v3「軌道路網實體路線」（逐股道官方幾何，政府資料開放授權條款-1.0）逐對核實：核實過的算平行股道，未核實／經核實只有一股的仍不算。核實證據 scripts/fixtures/tra-parallel-verified-tdx-0914.json（產生器 scripts/build_tdx_parallel_evidence.mjs）；TDX 與台鐵官方《路線修築沿革》衝突時以沿革為準（南迴線無添築雙線紀錄 ⇒ 不算；山里─臺東 2013 添築雙線 ⇒ 算）。maxThroughM 為任一端不辦客時可選進路的最長長度，只有與全體最長值不同時另列。maxPathM＝該站對派過的實體股道路徑中最長者（公尺，進位到公釐再加 1 公釐），index.html 建跑段剖面時站間長度取它與示意線形長的較大者，畫在任一條實體股道或示意線形上的點速才不會超過剖面速度（＝不超過車種極速）。鍵＝兩站名正規化成班表用字「臺」後排序、以 | 相接（讀表端 index.html 用班表站名查）。via＝班表（data/tra_schedule_dense.json）排在站對中間、派車表沒有的站，其座標投影到該站對每條派過路徑上離鍵的第一站、第二站各最遠多少公尺（進位規則同 maxPathM），index.html 當停在那一站的前後兩截剖面長下限。產生器 scripts/build_tra_track_sections.mjs。",
+ "source_notes": "本站自算，無外部上游：由 rail-3d/physical/network.json（OSM 股道幾何）與 rail-3d/physical/dispatch.json（各站對實際派過的路徑）算出相鄰兩站之間有平行正線股道的長度佔比，≥0.5 判雙線（tracks=2）否則單線（tracks=1）。南迴線／臺東線同名隧道 way 是否為第二股，2026-09-14 已用交通部 TDX GIS 圖資 v3「軌道路網實體路線」（逐股道官方幾何，政府資料開放授權條款-1.0）逐對核實：核實過的算平行股道，未核實／經核實只有一股的仍不算。核實證據 scripts/fixtures/tra-parallel-verified-tdx-0914.json（產生器 scripts/build_tdx_parallel_evidence.mjs）；TDX 與台鐵官方《路線修築沿革》衝突時以沿革為準（南迴線無添築雙線紀錄 ⇒ 不算；山里─臺東 2013 添築雙線 ⇒ 算）。maxThroughM 為任一端不辦客時可選進路的最長長度，只有與全體最長值不同時另列。maxPathM＝該站對派過的實體股道路徑中最長者再加 3 公尺（即時選股可換的長度上限；公尺，進位到公釐再加 1 公釐），index.html 建跑段剖面時站間長度取它與示意線形長的較大者，畫在任一條實體股道或示意線形上的點速才不會超過剖面速度（＝不超過車種極速）。鍵＝兩站名正規化成班表用字「臺」後排序、以 | 相接（讀表端 index.html 用班表站名查）。own＝這個站間有兩條線各走自己的軌道時，班次較少的那條線接出去的鄰站（北新竹—新竹：六家／內灣線走自己的股道，接千甲），index.html 排同向先後時不把兩條線的車當成同一股。via＝班表（data/tra_schedule_dense.json）排在站對中間、派車表沒有的站，其座標投影到該站對每條派過路徑上離鍵的第一站、第二站各最遠多少公尺（進位規則同 maxPathM），index.html 當停在那一站的前後兩截剖面長下限。產生器 scripts/build_tra_track_sections.mjs。",
  "pairs": {
   "七堵|八堵": {
    "tracks": 2,
    "parallelFrac": 0.996,
    "lengthM": 2396,
-   "maxPathM": 2411.357,
+   "maxPathM": 2414.357,
    "refs": [
     "宜蘭線",
     "縱貫線"
@@ -16,7 +16,7 @@
    "tracks": 2,
    "parallelFrac": 0.949,
    "lengthM": 2661,
-   "maxPathM": 2657.134,
+   "maxPathM": 2660.134,
    "refs": [
     "縱貫線"
    ]
@@ -25,7 +25,7 @@
    "tracks": 2,
    "parallelFrac": 0.978,
    "lengthM": 4969,
-   "maxPathM": 4999.212,
+   "maxPathM": 5002.264,
    "refs": [
     "屏東線"
    ]
@@ -34,7 +34,7 @@
    "tracks": 2,
    "parallelFrac": 0.952,
    "lengthM": 4166,
-   "maxPathM": 4185.86,
+   "maxPathM": 4188.86,
    "refs": [
     "屏東線"
    ]
@@ -43,7 +43,7 @@
    "tracks": 1,
    "parallelFrac": 0.045,
    "lengthM": 2173,
-   "maxPathM": 2165.521,
+   "maxPathM": 2168.521,
    "refs": [
     "內灣線"
    ]
@@ -52,7 +52,7 @@
    "tracks": 1,
    "parallelFrac": 0.02,
    "lengthM": 2074,
-   "maxPathM": 2067.548,
+   "maxPathM": 2070.548,
    "refs": [
     "內灣線"
    ]
@@ -61,7 +61,7 @@
    "tracks": 2,
    "parallelFrac": 0.965,
    "lengthM": 5826,
-   "maxPathM": 5822.717,
+   "maxPathM": 5825.717,
    "refs": [
     "縱貫線",
     "集集線"
@@ -71,7 +71,7 @@
    "tracks": 2,
    "parallelFrac": 0.975,
    "lengthM": 8178,
-   "maxPathM": 8173.201,
+   "maxPathM": 8176.201,
    "refs": [
     "縱貫線",
     "集集線"
@@ -81,7 +81,7 @@
    "tracks": 1,
    "parallelFrac": 0.057,
    "lengthM": 2952,
-   "maxPathM": 2947.394,
+   "maxPathM": 2950.394,
    "refs": [
     "集集線"
    ]
@@ -90,7 +90,7 @@
    "tracks": 2,
    "parallelFrac": 0.977,
    "lengthM": 5733,
-   "maxPathM": 5722.409,
+   "maxPathM": 5725.409,
    "refs": [
     "宜蘭線"
    ]
@@ -99,7 +99,7 @@
    "tracks": 1,
    "parallelFrac": 0.022,
    "lengthM": 388,
-   "maxPathM": 384.634,
+   "maxPathM": 387.634,
    "refs": [
     "深澳線"
    ]
@@ -108,7 +108,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 1638,
-   "maxPathM": 1625.878,
+   "maxPathM": 1628.878,
    "refs": [
     "宜蘭線"
    ]
@@ -117,7 +117,7 @@
    "tracks": 1,
    "parallelFrac": 0.097,
    "lengthM": 2868,
-   "maxPathM": 2846.762,
+   "maxPathM": 2849.762,
    "refs": [
     "平溪線"
    ]
@@ -126,7 +126,7 @@
    "tracks": 1,
    "parallelFrac": 0.154,
    "lengthM": 1721,
-   "maxPathM": 1710.017,
+   "maxPathM": 1713.017,
    "refs": [
     "平溪線"
    ]
@@ -135,7 +135,7 @@
    "tracks": 1,
    "parallelFrac": 0.053,
    "lengthM": 11024,
-   "maxPathM": 11019.468,
+   "maxPathM": 11022.468,
    "refs": [
     "臺東線"
    ]
@@ -144,7 +144,7 @@
    "tracks": 2,
    "parallelFrac": 0.981,
    "lengthM": 9329,
-   "maxPathM": 9325.43,
+   "maxPathM": 9328.43,
    "refs": [
     "臺東線"
    ]
@@ -153,7 +153,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 2355,
-   "maxPathM": 2353.426,
+   "maxPathM": 2356.426,
    "refs": [
     "縱貫線"
    ]
@@ -162,7 +162,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 1282,
-   "maxPathM": 1277.725,
+   "maxPathM": 1280.725,
    "refs": [
     "縱貫線"
    ]
@@ -171,7 +171,7 @@
    "tracks": 2,
    "parallelFrac": 0.945,
    "lengthM": 3291,
-   "maxPathM": 3282.216,
+   "maxPathM": 3285.216,
    "refs": [
     "縱貫線"
    ]
@@ -180,7 +180,7 @@
    "tracks": 2,
    "parallelFrac": 0.974,
    "lengthM": 4812,
-   "maxPathM": 4772.529,
+   "maxPathM": 4775.529,
    "refs": [
     "內灣線",
     "縱貫線"
@@ -190,7 +190,7 @@
    "tracks": 1,
    "parallelFrac": 0.17,
    "lengthM": 3663,
-   "maxPathM": 3637.035,
+   "maxPathM": 3640.035,
    "refs": [
     "宜蘭線",
     "平溪線"
@@ -200,7 +200,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 3634,
-   "maxPathM": 3604.218,
+   "maxPathM": 3607.218,
    "refs": [
     "宜蘭線"
    ]
@@ -209,7 +209,7 @@
    "tracks": 2,
    "parallelFrac": 0.959,
    "lengthM": 2456,
-   "maxPathM": 2453.758,
+   "maxPathM": 2456.807,
    "refs": [
     "宜蘭線"
    ]
@@ -218,7 +218,7 @@
    "tracks": 2,
    "parallelFrac": 0.837,
    "lengthM": 903,
-   "maxPathM": 909.619,
+   "maxPathM": 912.619,
    "refs": [
     "縱貫線"
    ]
@@ -227,7 +227,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 1774,
-   "maxPathM": 1784.856,
+   "maxPathM": 1787.856,
    "refs": [
     "縱貫線"
    ]
@@ -236,7 +236,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 10924,
-   "maxPathM": 10904.743,
+   "maxPathM": 10907.743,
    "refs": [
     "縱貫線"
    ]
@@ -245,7 +245,7 @@
    "tracks": 2,
    "parallelFrac": 0.983,
    "lengthM": 7504,
-   "maxPathM": 7495.895,
+   "maxPathM": 7498.836,
    "refs": [
     "縱貫線"
    ]
@@ -254,7 +254,7 @@
    "tracks": 1,
    "parallelFrac": 0.056,
    "lengthM": 2665,
-   "maxPathM": 2641.672,
+   "maxPathM": 2644.672,
    "refs": [
     "內灣線"
    ]
@@ -263,7 +263,7 @@
    "tracks": 1,
    "parallelFrac": 0.018,
    "lengthM": 4458,
-   "maxPathM": 4436.654,
+   "maxPathM": 4439.654,
    "refs": [
     "內灣線"
    ]
@@ -272,7 +272,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 2998,
-   "maxPathM": 2984.773,
+   "maxPathM": 2987.773,
    "refs": [
     "內灣線"
    ]
@@ -281,7 +281,7 @@
    "tracks": 2,
    "parallelFrac": 0.999,
    "lengthM": 3706,
-   "maxPathM": 3696.604,
+   "maxPathM": 3699.604,
    "refs": [
     "縱貫線"
    ]
@@ -290,7 +290,7 @@
    "tracks": 1,
    "parallelFrac": 0.318,
    "lengthM": 6843,
-   "maxPathM": 6804.661,
+   "maxPathM": 6807.661,
    "refs": [
     "縱貫線"
    ]
@@ -299,7 +299,7 @@
    "tracks": 1,
    "parallelFrac": 0.136,
    "lengthM": 4658,
-   "maxPathM": 4645.876,
+   "maxPathM": 4648.876,
    "refs": [
     "縱貫線"
    ]
@@ -308,7 +308,7 @@
    "tracks": 2,
    "parallelFrac": 0.973,
    "lengthM": 5286,
-   "maxPathM": 5274.171,
+   "maxPathM": 5277.171,
    "refs": [
     "縱貫線"
    ]
@@ -317,7 +317,7 @@
    "tracks": 2,
    "parallelFrac": 0.973,
    "lengthM": 4598,
-   "maxPathM": 4590.894,
+   "maxPathM": 4594.077,
    "refs": [
     "縱貫線"
    ]
@@ -326,7 +326,7 @@
    "tracks": 1,
    "parallelFrac": 0.061,
    "lengthM": 5068,
-   "maxPathM": 5056.728,
+   "maxPathM": 5059.728,
    "refs": [
     "成追線",
     "縱貫線"
@@ -336,7 +336,7 @@
    "tracks": 1,
    "parallelFrac": 0,
    "lengthM": 4975,
-   "maxPathM": 4969.662,
+   "maxPathM": 4994.969,
    "refs": [
     "縱貫線"
    ]
@@ -345,7 +345,7 @@
    "tracks": 2,
    "parallelFrac": 0.964,
    "lengthM": 2716,
-   "maxPathM": 2694.968,
+   "maxPathM": 2697.968,
    "refs": [
     "宜蘭線"
    ]
@@ -354,7 +354,7 @@
    "tracks": 2,
    "parallelFrac": 0.938,
    "lengthM": 5801,
-   "maxPathM": 5797.931,
+   "maxPathM": 5800.931,
    "refs": [
     "縱貫線"
    ]
@@ -363,8 +363,8 @@
    "tracks": 2,
    "parallelFrac": 0.984,
    "lengthM": 4641,
-   "maxPathM": 4728.876,
-   "maxThroughM": 4721.375,
+   "maxPathM": 4731.876,
+   "maxThroughM": 4724.375,
    "refs": [
     "縱貫線"
    ]
@@ -373,7 +373,7 @@
    "tracks": 2,
    "parallelFrac": 0.739,
    "lengthM": 23033,
-   "maxPathM": 23176.689,
+   "maxPathM": 23179.689,
    "refs": [
     "南迴線"
    ]
@@ -382,7 +382,7 @@
    "tracks": 1,
    "parallelFrac": 0.023,
    "lengthM": 11680,
-   "maxPathM": 11686.702,
+   "maxPathM": 11689.702,
    "refs": [
     "南迴線"
    ]
@@ -391,7 +391,7 @@
    "tracks": 1,
    "parallelFrac": 0.013,
    "lengthM": 3070,
-   "maxPathM": 3067.197,
+   "maxPathM": 3070.197,
    "refs": [
     "臺東線"
    ]
@@ -400,7 +400,7 @@
    "tracks": 2,
    "parallelFrac": 0.976,
    "lengthM": 3026,
-   "maxPathM": 3028.689,
+   "maxPathM": 3031.689,
    "refs": [
     "縱貫線"
    ]
@@ -409,7 +409,7 @@
    "tracks": 2,
    "parallelFrac": 0.96,
    "lengthM": 4751,
-   "maxPathM": 4722.136,
+   "maxPathM": 4725.149,
    "refs": [
     "宜蘭線"
    ]
@@ -418,7 +418,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 4600,
-   "maxPathM": 4583.054,
+   "maxPathM": 4586.054,
    "refs": [
     "宜蘭線"
    ]
@@ -427,7 +427,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 3046,
-   "maxPathM": 3037.551,
+   "maxPathM": 3040.551,
    "refs": [
     "縱貫線"
    ]
@@ -436,7 +436,7 @@
    "tracks": 2,
    "parallelFrac": 0.954,
    "lengthM": 3729,
-   "maxPathM": 3738.629,
+   "maxPathM": 3741.629,
    "refs": [
     "縱貫線"
    ]
@@ -445,7 +445,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 2817,
-   "maxPathM": 2817.695,
+   "maxPathM": 2820.695,
    "refs": [
     "縱貫線"
    ]
@@ -454,7 +454,7 @@
    "tracks": 1,
    "parallelFrac": 0.05,
    "lengthM": 6147,
-   "maxPathM": 6206.856,
+   "maxPathM": 6209.856,
    "refs": [
     "臺東線"
    ]
@@ -463,7 +463,7 @@
    "tracks": 2,
    "parallelFrac": 0.979,
    "lengthM": 8150,
-   "maxPathM": 8151.731,
+   "maxPathM": 8154.731,
    "refs": [
     "臺東線"
    ]
@@ -472,7 +472,7 @@
    "tracks": 2,
    "parallelFrac": 0.923,
    "lengthM": 4450,
-   "maxPathM": 4418.63,
+   "maxPathM": 4421.63,
    "refs": [
     "縱貫線"
    ]
@@ -481,7 +481,7 @@
    "tracks": 2,
    "parallelFrac": 0.915,
    "lengthM": 1279,
-   "maxPathM": 1277.964,
+   "maxPathM": 1280.964,
    "refs": [
     "宜蘭線"
    ]
@@ -490,7 +490,7 @@
    "tracks": 2,
    "parallelFrac": 0.919,
    "lengthM": 1905,
-   "maxPathM": 1903.537,
+   "maxPathM": 1906.537,
    "refs": [
     "宜蘭線"
    ]
@@ -499,7 +499,7 @@
    "tracks": 2,
    "parallelFrac": 0.965,
    "lengthM": 2865,
-   "maxPathM": 2863.608,
+   "maxPathM": 2866.608,
    "refs": [
     "沙崙線",
     "縱貫線"
@@ -509,7 +509,7 @@
    "tracks": 2,
    "parallelFrac": 0.963,
    "lengthM": 2569,
-   "maxPathM": 2571.813,
+   "maxPathM": 2574.813,
    "refs": [
     "沙崙線",
     "縱貫線"
@@ -519,7 +519,7 @@
    "tracks": 2,
    "parallelFrac": 0.917,
    "lengthM": 2565,
-   "maxPathM": 2586.39,
+   "maxPathM": 2589.39,
    "refs": [
     "沙崙線"
    ]
@@ -528,7 +528,7 @@
    "tracks": 2,
    "parallelFrac": 0.981,
    "lengthM": 3894,
-   "maxPathM": 3864.475,
+   "maxPathM": 3867.475,
    "refs": [
     "縱貫線"
    ]
@@ -537,13 +537,13 @@
    "tracks": 2,
    "parallelFrac": 0.97,
    "lengthM": 5856,
-   "maxPathM": 5822.895,
+   "maxPathM": 5824.94,
    "refs": [
     "縱貫線"
    ],
    "via": {
     "平鎮": [
-     1540.1,
+     1539.986,
      4282.619
     ]
    }
@@ -552,7 +552,7 @@
    "tracks": 2,
    "parallelFrac": 0.943,
    "lengthM": 1453,
-   "maxPathM": 1448.28,
+   "maxPathM": 1451.28,
    "refs": [
     "縱貫線"
    ]
@@ -561,7 +561,7 @@
    "tracks": 2,
    "parallelFrac": 0.917,
    "lengthM": 3088,
-   "maxPathM": 3118.716,
+   "maxPathM": 3121.716,
    "refs": [
     "縱貫線"
    ]
@@ -570,7 +570,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 2102,
-   "maxPathM": 2096.887,
+   "maxPathM": 2099.887,
    "refs": [
     "縱貫線"
    ]
@@ -579,7 +579,7 @@
    "tracks": 2,
    "parallelFrac": 0.922,
    "lengthM": 2269,
-   "maxPathM": 2263.179,
+   "maxPathM": 2266.179,
    "refs": [
     "縱貫線"
    ]
@@ -588,7 +588,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 1425,
-   "maxPathM": 1429.15,
+   "maxPathM": 1432.15,
    "refs": [
     "縱貫線"
    ]
@@ -597,7 +597,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 1139,
-   "maxPathM": 1141.31,
+   "maxPathM": 1144.31,
    "refs": [
     "縱貫線"
    ]
@@ -606,7 +606,7 @@
    "tracks": 2,
    "parallelFrac": 0.913,
    "lengthM": 1694,
-   "maxPathM": 1695.656,
+   "maxPathM": 1698.656,
    "refs": [
     "縱貫線"
    ]
@@ -615,7 +615,7 @@
    "tracks": 1,
    "parallelFrac": 0.01,
    "lengthM": 3344,
-   "maxPathM": 3351.63,
+   "maxPathM": 3354.63,
    "refs": [
     "南迴線"
    ]
@@ -624,7 +624,7 @@
    "tracks": 1,
    "parallelFrac": 0.034,
    "lengthM": 4920,
-   "maxPathM": 4924.318,
+   "maxPathM": 4927.318,
    "refs": [
     "南迴線"
    ]
@@ -633,7 +633,7 @@
    "tracks": 2,
    "parallelFrac": 0.993,
    "lengthM": 6076,
-   "maxPathM": 6018.02,
+   "maxPathM": 6021.02,
    "refs": [
     "縱貫線"
    ]
@@ -642,7 +642,7 @@
    "tracks": 1,
    "parallelFrac": 0.077,
    "lengthM": 2247,
-   "maxPathM": 2235.46,
+   "maxPathM": 2238.46,
    "refs": [
     "內灣線"
    ]
@@ -651,7 +651,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 3130,
-   "maxPathM": 3127.265,
+   "maxPathM": 3130.265,
    "refs": [
     "六家線"
    ]
@@ -660,7 +660,7 @@
    "tracks": 2,
    "parallelFrac": 0.926,
    "lengthM": 2235,
-   "maxPathM": 2249.199,
+   "maxPathM": 2252.199,
    "refs": [
     "屏東線"
    ]
@@ -669,7 +669,7 @@
    "tracks": 2,
    "parallelFrac": 0.935,
    "lengthM": 1771,
-   "maxPathM": 1769.864,
+   "maxPathM": 1772.864,
    "refs": [
     "縱貫線"
    ]
@@ -678,7 +678,7 @@
    "tracks": 2,
    "parallelFrac": 0.93,
    "lengthM": 1697,
-   "maxPathM": 1694.852,
+   "maxPathM": 1697.852,
    "refs": [
     "縱貫線"
    ]
@@ -687,7 +687,7 @@
    "tracks": 1,
    "parallelFrac": 0.03,
    "lengthM": 11778,
-   "maxPathM": 11789.9,
+   "maxPathM": 11792.9,
    "refs": [
     "南迴線"
    ]
@@ -696,7 +696,7 @@
    "tracks": 1,
    "parallelFrac": 0.017,
    "lengthM": 10947,
-   "maxPathM": 10955.268,
+   "maxPathM": 10958.268,
    "refs": [
     "南迴線"
    ]
@@ -705,7 +705,7 @@
    "tracks": 2,
    "parallelFrac": 0.934,
    "lengthM": 7655,
-   "maxPathM": 7648.033,
+   "maxPathM": 7651.033,
    "refs": [
     "縱貫線"
    ]
@@ -714,7 +714,7 @@
    "tracks": 2,
    "parallelFrac": 0.978,
    "lengthM": 4786,
-   "maxPathM": 4781.09,
+   "maxPathM": 4784.09,
    "refs": [
     "縱貫線"
    ]
@@ -723,7 +723,7 @@
    "tracks": 2,
    "parallelFrac": 0.942,
    "lengthM": 3913,
-   "maxPathM": 3911.061,
+   "maxPathM": 3914.061,
    "refs": [
     "縱貫線"
    ]
@@ -732,7 +732,7 @@
    "tracks": 2,
    "parallelFrac": 0.98,
    "lengthM": 7795,
-   "maxPathM": 7783.377,
+   "maxPathM": 7786.374,
    "refs": [
     "縱貫線"
    ]
@@ -741,7 +741,7 @@
    "tracks": 1,
    "parallelFrac": 0.054,
    "lengthM": 2250,
-   "maxPathM": 2249.43,
+   "maxPathM": 2252.43,
    "refs": [
     "集集線"
    ]
@@ -750,7 +750,7 @@
    "tracks": 1,
    "parallelFrac": 0.061,
    "lengthM": 7341,
-   "maxPathM": 7328.701,
+   "maxPathM": 7331.701,
    "refs": [
     "集集線"
    ]
@@ -759,7 +759,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 4244,
-   "maxPathM": 4222.994,
+   "maxPathM": 4225.994,
    "refs": [
     "宜蘭線"
    ]
@@ -768,7 +768,7 @@
    "tracks": 2,
    "parallelFrac": 0.951,
    "lengthM": 4993,
-   "maxPathM": 4986.577,
+   "maxPathM": 4989.577,
    "refs": [
     "宜蘭線"
    ]
@@ -777,7 +777,7 @@
    "tracks": 1,
    "parallelFrac": 0.009,
    "lengthM": 5346,
-   "maxPathM": 5363.988,
+   "maxPathM": 5366.988,
    "refs": [
     "南迴線"
    ]
@@ -786,7 +786,7 @@
    "tracks": 2,
    "parallelFrac": 0.965,
    "lengthM": 4608,
-   "maxPathM": 4605.296,
+   "maxPathM": 4608.296,
    "refs": [
     "北迴線"
    ],
@@ -796,7 +796,7 @@
    "tracks": 2,
    "parallelFrac": 0.987,
    "lengthM": 6522,
-   "maxPathM": 6516.302,
+   "maxPathM": 6519.302,
    "refs": [
     "北迴線"
    ],
@@ -806,7 +806,7 @@
    "tracks": 2,
    "parallelFrac": 0.925,
    "lengthM": 2520,
-   "maxPathM": 2512.862,
+   "maxPathM": 2515.862,
    "refs": [
     "縱貫線"
    ]
@@ -815,7 +815,7 @@
    "tracks": 2,
    "parallelFrac": 0.9,
    "lengthM": 1596,
-   "maxPathM": 1588.514,
+   "maxPathM": 1591.514,
    "refs": [
     "縱貫線"
    ]
@@ -824,7 +824,7 @@
    "tracks": 2,
    "parallelFrac": 0.984,
    "lengthM": 2249,
-   "maxPathM": 2234.593,
+   "maxPathM": 2237.593,
    "refs": [
     "內灣線",
     "縱貫線"
@@ -834,7 +834,7 @@
    "tracks": 2,
    "parallelFrac": 0.973,
    "lengthM": 4474,
-   "maxPathM": 4458.556,
+   "maxPathM": 4461.556,
    "refs": [
     "內灣線",
     "縱貫線"
@@ -844,17 +844,20 @@
    "tracks": 2,
    "parallelFrac": 0.891,
    "lengthM": 1394,
-   "maxPathM": 1388.363,
+   "maxPathM": 1391.363,
    "refs": [
     "內灣線",
     "縱貫線"
+   ],
+   "own": [
+    "千甲"
    ]
   },
   "四城|宜蘭": {
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 3704,
-   "maxPathM": 3700.282,
+   "maxPathM": 3703.266,
    "refs": [
     "宜蘭線"
    ]
@@ -863,7 +866,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 4710,
-   "maxPathM": 4703.739,
+   "maxPathM": 4706.739,
    "refs": [
     "宜蘭線"
    ]
@@ -872,7 +875,7 @@
    "tracks": 2,
    "parallelFrac": 0.929,
    "lengthM": 2250,
-   "maxPathM": 2225.333,
+   "maxPathM": 2228.333,
    "refs": [
     "宜蘭線"
    ]
@@ -881,7 +884,7 @@
    "tracks": 2,
    "parallelFrac": 0.902,
    "lengthM": 5144,
-   "maxPathM": 5125.15,
+   "maxPathM": 5127.897,
    "refs": [
     "宜蘭線"
    ]
@@ -890,7 +893,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 3663,
-   "maxPathM": 3646.634,
+   "maxPathM": 3649.634,
    "refs": [
     "宜蘭線"
    ]
@@ -899,7 +902,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 3612,
-   "maxPathM": 3592.237,
+   "maxPathM": 3595.314,
    "refs": [
     "宜蘭線"
    ]
@@ -908,7 +911,7 @@
    "tracks": 2,
    "parallelFrac": 0.852,
    "lengthM": 2056,
-   "maxPathM": 2060.997,
+   "maxPathM": 2063.997,
    "refs": [
     "縱貫線"
    ]
@@ -917,7 +920,7 @@
    "tracks": 1,
    "parallelFrac": 0.022,
    "lengthM": 2957,
-   "maxPathM": 2954.3,
+   "maxPathM": 2957.3,
    "refs": [
     "臺東線"
    ]
@@ -926,7 +929,7 @@
    "tracks": 1,
    "parallelFrac": 0.08,
    "lengthM": 1775,
-   "maxPathM": 1772.326,
+   "maxPathM": 1775.326,
    "refs": [
     "平溪線"
    ]
@@ -935,7 +938,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 1704,
-   "maxPathM": 1715.501,
+   "maxPathM": 1718.501,
    "refs": [
     "屏東線"
    ]
@@ -944,7 +947,7 @@
    "tracks": 2,
    "parallelFrac": 0.828,
    "lengthM": 1449,
-   "maxPathM": 1461.693,
+   "maxPathM": 1464.693,
    "refs": [
     "屏東線"
    ]
@@ -953,7 +956,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 1163,
-   "maxPathM": 1170.899,
+   "maxPathM": 1173.899,
    "refs": [
     "屏東線"
    ]
@@ -962,7 +965,7 @@
    "tracks": 2,
    "parallelFrac": 0.876,
    "lengthM": 1279,
-   "maxPathM": 1289.428,
+   "maxPathM": 1292.428,
    "refs": [
     "屏東線",
     "縱貫線"
@@ -972,7 +975,7 @@
    "tracks": 2,
    "parallelFrac": 0.939,
    "lengthM": 3723,
-   "maxPathM": 3718.724,
+   "maxPathM": 3721.724,
    "refs": [
     "縱貫線"
    ]
@@ -981,7 +984,7 @@
    "tracks": 2,
    "parallelFrac": 0.502,
    "lengthM": 5062,
-   "maxPathM": 5053.206,
+   "maxPathM": 5056.206,
    "refs": [
     "北迴線"
    ],
@@ -991,7 +994,7 @@
    "tracks": 2,
    "parallelFrac": 0.947,
    "lengthM": 4328,
-   "maxPathM": 4323.564,
+   "maxPathM": 4326.564,
    "refs": [
     "縱貫線"
    ]
@@ -1000,7 +1003,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 8174,
-   "maxPathM": 8141.709,
+   "maxPathM": 8144.72,
    "refs": [
     "縱貫線"
    ]
@@ -1009,7 +1012,7 @@
    "tracks": 2,
    "parallelFrac": 0.978,
    "lengthM": 5435,
-   "maxPathM": 5414.987,
+   "maxPathM": 5418.198,
    "refs": [
     "宜蘭線"
    ]
@@ -1018,7 +1021,7 @@
    "tracks": 1,
    "parallelFrac": 0.038,
    "lengthM": 7653,
-   "maxPathM": 7646.239,
+   "maxPathM": 7648.2,
    "refs": [
     "臺東線"
    ]
@@ -1027,7 +1030,7 @@
    "tracks": 2,
    "parallelFrac": 0.962,
    "lengthM": 5600,
-   "maxPathM": 5597.42,
+   "maxPathM": 5691.553,
    "refs": [
     "臺東線"
    ]
@@ -1036,7 +1039,7 @@
    "tracks": 1,
    "parallelFrac": 0,
    "lengthM": 1436,
-   "maxPathM": 1426.256,
+   "maxPathM": 1429.256,
    "refs": [
     "內灣線"
    ]
@@ -1045,7 +1048,7 @@
    "tracks": 1,
    "parallelFrac": 0.004,
    "lengthM": 8973,
-   "maxPathM": 8956.673,
+   "maxPathM": 8959.673,
    "refs": [
     "臺東線"
    ]
@@ -1054,7 +1057,7 @@
    "tracks": 1,
    "parallelFrac": 0.14,
    "lengthM": 3443,
-   "maxPathM": 3437.878,
+   "maxPathM": 3552.878,
    "refs": [
     "臺東線"
    ]
@@ -1063,7 +1066,7 @@
    "tracks": 2,
    "parallelFrac": 0.916,
    "lengthM": 2607,
-   "maxPathM": 2604.122,
+   "maxPathM": 2607.122,
    "refs": [
     "縱貫線"
    ]
@@ -1072,7 +1075,7 @@
    "tracks": 2,
    "parallelFrac": 0.971,
    "lengthM": 6740,
-   "maxPathM": 6729.212,
+   "maxPathM": 6732.212,
    "refs": [
     "縱貫線"
    ]
@@ -1081,7 +1084,7 @@
    "tracks": 2,
    "parallelFrac": 0.891,
    "lengthM": 2277,
-   "maxPathM": 2269.053,
+   "maxPathM": 2272.053,
    "refs": [
     "成追線",
     "縱貫線"
@@ -1091,7 +1094,7 @@
    "tracks": 2,
    "parallelFrac": 0.927,
    "lengthM": 2352,
-   "maxPathM": 2343.189,
+   "maxPathM": 2346.189,
    "refs": [
     "成追線",
     "縱貫線"
@@ -1101,7 +1104,7 @@
    "tracks": 2,
    "parallelFrac": 0.915,
    "lengthM": 1261,
-   "maxPathM": 1254.133,
+   "maxPathM": 1257.133,
    "refs": [
     "縱貫線"
    ]
@@ -1110,7 +1113,7 @@
    "tracks": 1,
    "parallelFrac": 0.046,
    "lengthM": 5569,
-   "maxPathM": 5694.841,
+   "maxPathM": 5748.841,
    "refs": [
     "臺東線"
    ]
@@ -1119,7 +1122,7 @@
    "tracks": 2,
    "parallelFrac": 0.946,
    "lengthM": 3686,
-   "maxPathM": 3688.959,
+   "maxPathM": 3691.959,
    "refs": [
     "屏東線"
    ]
@@ -1128,7 +1131,7 @@
    "tracks": 2,
    "parallelFrac": 0.976,
    "lengthM": 5368,
-   "maxPathM": 5358.463,
+   "maxPathM": 5362.8,
    "refs": [
     "縱貫線"
    ]
@@ -1137,7 +1140,7 @@
    "tracks": 2,
    "parallelFrac": 0.989,
    "lengthM": 4441,
-   "maxPathM": 4428.578,
+   "maxPathM": 4431.542,
    "refs": [
     "縱貫線"
    ]
@@ -1146,7 +1149,7 @@
    "tracks": 2,
    "parallelFrac": 0.961,
    "lengthM": 2402,
-   "maxPathM": 2406.006,
+   "maxPathM": 2409.006,
    "refs": [
     "屏東線"
    ]
@@ -1155,7 +1158,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 3064,
-   "maxPathM": 3073.721,
+   "maxPathM": 3076.721,
    "refs": [
     "沙崙線"
    ]
@@ -1164,7 +1167,7 @@
    "tracks": 1,
    "parallelFrac": 0.17,
    "lengthM": 3154,
-   "maxPathM": 3150.653,
+   "maxPathM": 3153.653,
    "refs": [
     "縱貫線"
    ]
@@ -1173,7 +1176,7 @@
    "tracks": 1,
    "parallelFrac": 0.061,
    "lengthM": 4655,
-   "maxPathM": 4649.031,
+   "maxPathM": 4652.031,
    "refs": [
     "縱貫線"
    ]
@@ -1182,7 +1185,7 @@
    "tracks": 2,
    "parallelFrac": 0.756,
    "lengthM": 3303,
-   "maxPathM": 3306.529,
+   "maxPathM": 3310.051,
    "refs": [
     "宜蘭線"
    ]
@@ -1191,7 +1194,7 @@
    "tracks": 1,
    "parallelFrac": 0.022,
    "lengthM": 3056,
-   "maxPathM": 3077.341,
+   "maxPathM": 3080.341,
    "refs": [
     "屏東線"
    ]
@@ -1200,7 +1203,7 @@
    "tracks": 1,
    "parallelFrac": 0.074,
    "lengthM": 3838,
-   "maxPathM": 3864.988,
+   "maxPathM": 3867.988,
    "refs": [
     "屏東線"
    ]
@@ -1209,7 +1212,7 @@
    "tracks": 2,
    "parallelFrac": 0.953,
    "lengthM": 7889,
-   "maxPathM": 7894.03,
+   "maxPathM": 7897.03,
    "refs": [
     "北迴線"
    ],
@@ -1219,7 +1222,7 @@
    "tracks": 2,
    "parallelFrac": 0.14,
    "lengthM": 10142,
-   "maxPathM": 10149.655,
+   "maxPathM": 10152.655,
    "refs": [
     "北迴線"
    ],
@@ -1229,7 +1232,7 @@
    "tracks": 2,
    "parallelFrac": 0.934,
    "lengthM": 4241,
-   "maxPathM": 4234.889,
+   "maxPathM": 4237.889,
    "refs": [
     "北迴線"
    ],
@@ -1239,7 +1242,7 @@
    "tracks": 2,
    "parallelFrac": 0.981,
    "lengthM": 7808,
-   "maxPathM": 7814.213,
+   "maxPathM": 7907.432,
    "refs": [
     "縱貫線"
    ]
@@ -1248,7 +1251,7 @@
    "tracks": 2,
    "parallelFrac": 0.982,
    "lengthM": 3571,
-   "maxPathM": 3570.638,
+   "maxPathM": 3573.638,
    "refs": [
     "縱貫線"
    ]
@@ -1257,7 +1260,7 @@
    "tracks": 2,
    "parallelFrac": 0.987,
    "lengthM": 2244,
-   "maxPathM": 2252.341,
+   "maxPathM": 2255.363,
    "refs": [
     "縱貫線"
    ]
@@ -1266,7 +1269,7 @@
    "tracks": 1,
    "parallelFrac": 0.036,
    "lengthM": 5962,
-   "maxPathM": 5962.673,
+   "maxPathM": 6025.673,
    "refs": [
     "臺東線"
    ]
@@ -1275,7 +1278,7 @@
    "tracks": 2,
    "parallelFrac": 0.983,
    "lengthM": 6714,
-   "maxPathM": 6720.003,
+   "maxPathM": 6746.366,
    "refs": [
     "臺東線"
    ]
@@ -1284,7 +1287,7 @@
    "tracks": 1,
    "parallelFrac": 0.006,
    "lengthM": 4145,
-   "maxPathM": 4153.265,
+   "maxPathM": 4156.265,
    "refs": [
     "屏東線"
    ]
@@ -1293,7 +1296,7 @@
    "tracks": 2,
    "parallelFrac": 0.167,
    "lengthM": 5979,
-   "maxPathM": 6062.963,
+   "maxPathM": 6065.963,
    "refs": [
     "北迴線"
    ],
@@ -1303,7 +1306,7 @@
    "tracks": 2,
    "parallelFrac": 0.974,
    "lengthM": 6475,
-   "maxPathM": 6410.311,
+   "maxPathM": 6413.311,
    "refs": [
     "縱貫線"
    ]
@@ -1312,7 +1315,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 1699,
-   "maxPathM": 1697.695,
+   "maxPathM": 1700.695,
    "refs": [
     "縱貫線"
    ]
@@ -1321,7 +1324,7 @@
    "tracks": 2,
    "parallelFrac": 0.964,
    "lengthM": 2538,
-   "maxPathM": 2557.493,
+   "maxPathM": 2559.792,
    "refs": [
     "縱貫線"
    ]
@@ -1330,7 +1333,7 @@
    "tracks": 2,
    "parallelFrac": 0.951,
    "lengthM": 4375,
-   "maxPathM": 4344.317,
+   "maxPathM": 4347.317,
    "refs": [
     "縱貫線"
    ]
@@ -1339,7 +1342,7 @@
    "tracks": 1,
    "parallelFrac": 0.009,
    "lengthM": 6909,
-   "maxPathM": 6956.408,
+   "maxPathM": 6959.408,
    "refs": [
     "南迴線"
    ]
@@ -1348,7 +1351,7 @@
    "tracks": 2,
    "parallelFrac": 0.993,
    "lengthM": 4751,
-   "maxPathM": 4745.001,
+   "maxPathM": 4748.001,
    "refs": [
     "縱貫線"
    ]
@@ -1357,7 +1360,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 6202,
-   "maxPathM": 6194.627,
+   "maxPathM": 6197.627,
    "refs": [
     "臺東線"
    ]
@@ -1366,7 +1369,7 @@
    "tracks": 2,
    "parallelFrac": 0.948,
    "lengthM": 3870,
-   "maxPathM": 3865.739,
+   "maxPathM": 3868.739,
    "refs": [
     "縱貫線"
    ]
@@ -1375,7 +1378,7 @@
    "tracks": 2,
    "parallelFrac": 0.966,
    "lengthM": 5567,
-   "maxPathM": 5562.003,
+   "maxPathM": 5565.003,
    "refs": [
     "縱貫線"
    ]
@@ -1384,7 +1387,7 @@
    "tracks": 2,
    "parallelFrac": 0.978,
    "lengthM": 3160,
-   "maxPathM": 3162.185,
+   "maxPathM": 3165.185,
    "refs": [
     "屏東線"
    ]
@@ -1393,7 +1396,7 @@
    "tracks": 2,
    "parallelFrac": 0.986,
    "lengthM": 13177,
-   "maxPathM": 13160.361,
+   "maxPathM": 13163.356,
    "refs": [
     "北迴線"
    ],
@@ -1403,7 +1406,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 7581,
-   "maxPathM": 7580.407,
+   "maxPathM": 7645.305,
    "refs": [
     "縱貫線"
    ]
@@ -1412,7 +1415,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 2282,
-   "maxPathM": 2279.698,
+   "maxPathM": 2282.698,
    "refs": [
     "臺東線"
    ]
@@ -1421,7 +1424,7 @@
    "tracks": 2,
    "parallelFrac": 0.972,
    "lengthM": 4229,
-   "maxPathM": 4224.413,
+   "maxPathM": 4227.413,
    "refs": [
     "臺東線"
    ]
@@ -1430,7 +1433,7 @@
    "tracks": 1,
    "parallelFrac": 0.161,
    "lengthM": 2444,
-   "maxPathM": 2442.192,
+   "maxPathM": 2445.192,
    "refs": [
     "屏東線"
    ]
@@ -1439,7 +1442,7 @@
    "tracks": 2,
    "parallelFrac": 0.972,
    "lengthM": 3768,
-   "maxPathM": 3764.569,
+   "maxPathM": 3767.569,
    "refs": [
     "屏東線"
    ]
@@ -1448,7 +1451,7 @@
    "tracks": 2,
    "parallelFrac": 0.965,
    "lengthM": 2925,
-   "maxPathM": 2921.94,
+   "maxPathM": 2924.94,
    "refs": [
     "縱貫線"
    ]
@@ -1457,7 +1460,7 @@
    "tracks": 2,
    "parallelFrac": 0.964,
    "lengthM": 4652,
-   "maxPathM": 4651.396,
+   "maxPathM": 4654.396,
    "refs": [
     "縱貫線"
    ]
@@ -1466,7 +1469,7 @@
    "tracks": 2,
    "parallelFrac": 0.797,
    "lengthM": 4809,
-   "maxPathM": 4774.889,
+   "maxPathM": 4778.397,
    "refs": [
     "縱貫線"
    ]
@@ -1475,7 +1478,7 @@
    "tracks": 2,
    "parallelFrac": 0.751,
    "lengthM": 2718,
-   "maxPathM": 2694.634,
+   "maxPathM": 2699.874,
    "refs": [
     "縱貫線"
    ]
@@ -1484,7 +1487,7 @@
    "tracks": 2,
    "parallelFrac": 0.992,
    "lengthM": 6614,
-   "maxPathM": 6591.972,
+   "maxPathM": 6594.972,
    "refs": [
     "縱貫線"
    ]
@@ -1493,7 +1496,7 @@
    "tracks": 2,
    "parallelFrac": 0.952,
    "lengthM": 4160,
-   "maxPathM": 4156.498,
+   "maxPathM": 4159.433,
    "refs": [
     "縱貫線"
    ]
@@ -1502,7 +1505,7 @@
    "tracks": 2,
    "parallelFrac": 0.927,
    "lengthM": 2648,
-   "maxPathM": 2651.029,
+   "maxPathM": 2654.029,
    "refs": [
     "縱貫線"
    ]
@@ -1511,7 +1514,7 @@
    "tracks": 2,
    "parallelFrac": 0.951,
    "lengthM": 6046,
-   "maxPathM": 6044.173,
+   "maxPathM": 6047.173,
    "refs": [
     "縱貫線"
    ]
@@ -1520,7 +1523,7 @@
    "tracks": 2,
    "parallelFrac": 0.928,
    "lengthM": 1861,
-   "maxPathM": 1846.005,
+   "maxPathM": 1849.005,
    "refs": [
     "縱貫線"
    ]
@@ -1529,7 +1532,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 2133,
-   "maxPathM": 2121.487,
+   "maxPathM": 2124.487,
    "refs": [
     "縱貫線"
    ]
@@ -1538,7 +1541,7 @@
    "tracks": 2,
    "parallelFrac": 0.141,
    "lengthM": 7895,
-   "maxPathM": 7904.248,
+   "maxPathM": 7907.292,
    "refs": [
     "北迴線"
    ],
@@ -1548,7 +1551,7 @@
    "tracks": 2,
    "parallelFrac": 0.927,
    "lengthM": 3744,
-   "maxPathM": 3728.952,
+   "maxPathM": 3731.952,
    "refs": [
     "北迴線"
    ],
@@ -1558,7 +1561,7 @@
    "tracks": 2,
    "parallelFrac": 0.946,
    "lengthM": 2676,
-   "maxPathM": 2685.475,
+   "maxPathM": 2688.475,
    "refs": [
     "屏東線"
    ]
@@ -1567,7 +1570,7 @@
    "tracks": 2,
    "parallelFrac": 0.949,
    "lengthM": 3761,
-   "maxPathM": 3785.63,
+   "maxPathM": 3788.63,
    "refs": [
     "屏東線"
    ]
@@ -1576,7 +1579,7 @@
    "tracks": 2,
    "parallelFrac": 0.969,
    "lengthM": 7653,
-   "maxPathM": 7650.338,
+   "maxPathM": 7653.335,
    "refs": [
     "縱貫線"
    ]
@@ -1585,7 +1588,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 3687,
-   "maxPathM": 3669.175,
+   "maxPathM": 3672.175,
    "refs": [
     "縱貫線"
    ]
@@ -1594,7 +1597,7 @@
    "tracks": 2,
    "parallelFrac": 0.892,
    "lengthM": 1101,
-   "maxPathM": 1100.568,
+   "maxPathM": 1103.568,
    "refs": [
     "縱貫線"
    ]
@@ -1603,7 +1606,7 @@
    "tracks": 1,
    "parallelFrac": 0.097,
    "lengthM": 6180,
-   "maxPathM": 6165.741,
+   "maxPathM": 6272.392,
    "refs": [
     "縱貫線"
    ]
@@ -1612,7 +1615,7 @@
    "tracks": 2,
    "parallelFrac": 0.955,
    "lengthM": 4041,
-   "maxPathM": 4037.981,
+   "maxPathM": 4040.981,
    "refs": [
     "縱貫線"
    ]
@@ -1621,7 +1624,7 @@
    "tracks": 2,
    "parallelFrac": 0.952,
    "lengthM": 3568,
-   "maxPathM": 3563.865,
+   "maxPathM": 3566.865,
    "refs": [
     "縱貫線"
    ]
@@ -1630,7 +1633,7 @@
    "tracks": 2,
    "parallelFrac": 0.95,
    "lengthM": 3496,
-   "maxPathM": 3492.319,
+   "maxPathM": 3495.319,
    "refs": [
     "縱貫線"
    ]
@@ -1639,7 +1642,7 @@
    "tracks": 2,
    "parallelFrac": 0.946,
    "lengthM": 4048,
-   "maxPathM": 4012.622,
+   "maxPathM": 4015.622,
    "refs": [
     "縱貫線"
    ]
@@ -1648,7 +1651,7 @@
    "tracks": 1,
    "parallelFrac": 0.036,
    "lengthM": 4809,
-   "maxPathM": 4815.452,
+   "maxPathM": 4818.452,
    "refs": [
     "屏東線"
    ]
@@ -1657,7 +1660,7 @@
    "tracks": 2,
    "parallelFrac": 0.934,
    "lengthM": 2508,
-   "maxPathM": 2505.472,
+   "maxPathM": 2508.472,
    "refs": [
     "縱貫線"
    ]
@@ -1666,7 +1669,7 @@
    "tracks": 2,
    "parallelFrac": 0.933,
    "lengthM": 2621,
-   "maxPathM": 2615.486,
+   "maxPathM": 2618.486,
    "refs": [
     "縱貫線"
    ]
@@ -1675,7 +1678,7 @@
    "tracks": 2,
    "parallelFrac": 0.983,
    "lengthM": 3285,
-   "maxPathM": 3269.067,
+   "maxPathM": 3272.067,
    "refs": [
     "縱貫線"
    ]
@@ -1684,7 +1687,7 @@
    "tracks": 1,
    "parallelFrac": 0.241,
    "lengthM": 4326,
-   "maxPathM": 4304.031,
+   "maxPathM": 4307.031,
    "refs": [
     "深澳線"
    ]
@@ -1693,7 +1696,7 @@
    "tracks": 1,
    "parallelFrac": 0.077,
    "lengthM": 6497,
-   "maxPathM": 6491.71,
+   "maxPathM": 6494.71,
    "refs": [
     "臺東線"
    ]
@@ -1702,7 +1705,7 @@
    "tracks": 2,
    "parallelFrac": 0.967,
    "lengthM": 5435,
-   "maxPathM": 5408.514,
+   "maxPathM": 5410.785,
    "refs": [
     "宜蘭線"
    ]
@@ -1711,7 +1714,7 @@
    "tracks": 2,
    "parallelFrac": 0.922,
    "lengthM": 5236,
-   "maxPathM": 5228.51,
+   "maxPathM": 5231.51,
    "refs": [
     "北迴線"
    ],
@@ -1721,7 +1724,7 @@
    "tracks": 2,
    "parallelFrac": 0.96,
    "lengthM": 4573,
-   "maxPathM": 4563.804,
+   "maxPathM": 4566.804,
    "refs": [
     "縱貫線"
    ]
@@ -1730,7 +1733,7 @@
    "tracks": 2,
    "parallelFrac": 0.969,
    "lengthM": 6435,
-   "maxPathM": 6403.501,
+   "maxPathM": 6443.501,
    "refs": [
     "縱貫線"
    ]
@@ -1739,7 +1742,7 @@
    "tracks": 1,
    "parallelFrac": 0,
    "lengthM": 7037,
-   "maxPathM": 7044.377,
+   "maxPathM": 7047.377,
    "refs": [
     "南迴線"
    ]
@@ -1748,7 +1751,7 @@
    "tracks": 1,
    "parallelFrac": 0.054,
    "lengthM": 4546,
-   "maxPathM": 4558.752,
+   "maxPathM": 4561.752,
    "refs": [
     "南迴線"
    ]
@@ -1757,7 +1760,7 @@
    "tracks": 2,
    "parallelFrac": 0.979,
    "lengthM": 6049,
-   "maxPathM": 6032.685,
+   "maxPathM": 6035.685,
    "refs": [
     "縱貫線"
    ]
@@ -1766,7 +1769,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 2216,
-   "maxPathM": 2208.28,
+   "maxPathM": 2210.638,
    "refs": [
     "宜蘭線"
    ]
@@ -1775,7 +1778,7 @@
    "tracks": 2,
    "parallelFrac": 0.975,
    "lengthM": 4667,
-   "maxPathM": 4670.407,
+   "maxPathM": 4673.407,
    "refs": [
     "縱貫線"
    ]
@@ -1784,7 +1787,7 @@
    "tracks": 1,
    "parallelFrac": 0.014,
    "lengthM": 6904,
-   "maxPathM": 6903.98,
+   "maxPathM": 6906.98,
    "refs": [
     "臺東線"
    ]
@@ -1793,7 +1796,7 @@
    "tracks": 1,
    "parallelFrac": 0.026,
    "lengthM": 6229,
-   "maxPathM": 6230.134,
+   "maxPathM": 6232.919,
    "refs": [
     "臺東線"
    ]
@@ -1802,7 +1805,7 @@
    "tracks": 2,
    "parallelFrac": 0.865,
    "lengthM": 1589,
-   "maxPathM": 1573.603,
+   "maxPathM": 1576.603,
    "refs": [
     "縱貫線"
    ]
@@ -1811,7 +1814,7 @@
    "tracks": 2,
    "parallelFrac": 0.948,
    "lengthM": 6966,
-   "maxPathM": 6902.702,
+   "maxPathM": 6982.994,
    "refs": [
     "縱貫線"
    ]
@@ -1820,7 +1823,7 @@
    "tracks": 1,
    "parallelFrac": 0.031,
    "lengthM": 9251,
-   "maxPathM": 9241.715,
+   "maxPathM": 9244.715,
    "refs": [
     "臺東線"
    ]
@@ -1829,7 +1832,7 @@
    "tracks": 2,
    "parallelFrac": 0.862,
    "lengthM": 4610,
-   "maxPathM": 4588.875,
+   "maxPathM": 4592.051,
    "refs": [
     "宜蘭線",
     "深澳線"
@@ -1839,7 +1842,7 @@
    "tracks": 1,
    "parallelFrac": 0.116,
    "lengthM": 4356,
-   "maxPathM": 4349.6,
+   "maxPathM": 4352.6,
    "refs": [
     "集集線"
    ]
@@ -1848,7 +1851,7 @@
    "tracks": 2,
    "parallelFrac": 0.949,
    "lengthM": 5091,
-   "maxPathM": 5097.083,
+   "maxPathM": 5100.083,
    "refs": [
     "縱貫線"
    ]
@@ -1857,7 +1860,7 @@
    "tracks": 2,
    "parallelFrac": 0.915,
    "lengthM": 4897,
-   "maxPathM": 4905.942,
+   "maxPathM": 4908.971,
    "refs": [
     "縱貫線"
    ]
@@ -1866,7 +1869,7 @@
    "tracks": 2,
    "parallelFrac": 0.721,
    "lengthM": 5363,
-   "maxPathM": 5352.299,
+   "maxPathM": 5355.299,
    "refs": [
     "北迴線"
    ],
@@ -1876,7 +1879,7 @@
    "tracks": 1,
    "parallelFrac": 0.217,
    "lengthM": 3051,
-   "maxPathM": 3044.235,
+   "maxPathM": 3047.235,
    "refs": [
     "縱貫線"
    ]
@@ -1885,7 +1888,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 5795,
-   "maxPathM": 5790.55,
+   "maxPathM": 5788.772,
    "refs": [
     "縱貫線"
    ]
@@ -1894,7 +1897,7 @@
    "tracks": 2,
    "parallelFrac": 0.829,
    "lengthM": 931,
-   "maxPathM": 926.888,
+   "maxPathM": 929.888,
    "refs": [
     "縱貫線"
    ]
@@ -1903,7 +1906,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 988,
-   "maxPathM": 986.981,
+   "maxPathM": 989.981,
    "refs": [
     "北迴線",
     "宜蘭線"
@@ -1913,7 +1916,7 @@
    "tracks": 2,
    "parallelFrac": 0.987,
    "lengthM": 1348,
-   "maxPathM": 1342.382,
+   "maxPathM": 1345.382,
    "refs": [
     "內灣線",
     "六家線"
@@ -1923,7 +1926,7 @@
    "tracks": 2,
    "parallelFrac": 0.932,
    "lengthM": 3333,
-   "maxPathM": 3331.943,
+   "maxPathM": 3334.943,
    "refs": [
     "縱貫線"
    ]
@@ -1932,7 +1935,7 @@
    "tracks": 2,
    "parallelFrac": 0.917,
    "lengthM": 4794,
-   "maxPathM": 4770.402,
+   "maxPathM": 4773.402,
    "refs": [
     "縱貫線"
    ]
@@ -1941,7 +1944,7 @@
    "tracks": 2,
    "parallelFrac": 0.943,
    "lengthM": 6211,
-   "maxPathM": 6169.946,
+   "maxPathM": 6172.946,
    "refs": [
     "縱貫線"
    ]
@@ -1950,7 +1953,7 @@
    "tracks": 2,
    "parallelFrac": 0.977,
    "lengthM": 4184,
-   "maxPathM": 4188.069,
+   "maxPathM": 4191.079,
    "refs": [
     "縱貫線"
    ]
@@ -1959,7 +1962,7 @@
    "tracks": 1,
    "parallelFrac": 0.036,
    "lengthM": 7886,
-   "maxPathM": 7880.147,
+   "maxPathM": 7883.147,
    "refs": [
     "集集線"
    ]
@@ -1968,7 +1971,7 @@
    "tracks": 1,
    "parallelFrac": 0.115,
    "lengthM": 2707,
-   "maxPathM": 2704.654,
+   "maxPathM": 2707.654,
    "refs": [
     "臺東線"
    ]
@@ -1977,7 +1980,7 @@
    "tracks": 1,
    "parallelFrac": 0.002,
    "lengthM": 7590,
-   "maxPathM": 7585.292,
+   "maxPathM": 7588.292,
    "refs": [
     "臺東線"
    ]
@@ -1986,7 +1989,7 @@
    "tracks": 1,
    "parallelFrac": 0.065,
    "lengthM": 5553,
-   "maxPathM": 5555.479,
+   "maxPathM": 5558.479,
    "refs": [
     "臺東線"
    ]
@@ -1995,7 +1998,7 @@
    "tracks": 2,
    "parallelFrac": 0.787,
    "lengthM": 4839,
-   "maxPathM": 4834.521,
+   "maxPathM": 4837.55,
    "refs": [
     "臺東線"
    ]
@@ -2004,7 +2007,7 @@
    "tracks": 2,
    "parallelFrac": 0.971,
    "lengthM": 6720,
-   "maxPathM": 6714.685,
+   "maxPathM": 6717.685,
    "refs": [
     "縱貫線"
    ]
@@ -2013,7 +2016,7 @@
    "tracks": 2,
    "parallelFrac": 0.941,
    "lengthM": 2524,
-   "maxPathM": 2525.672,
+   "maxPathM": 2528.672,
    "refs": [
     "縱貫線"
    ]
@@ -2022,7 +2025,7 @@
    "tracks": 2,
    "parallelFrac": 0.96,
    "lengthM": 6698,
-   "maxPathM": 6696.986,
+   "maxPathM": 6700.124,
    "refs": [
     "縱貫線"
    ]
@@ -2031,7 +2034,7 @@
    "tracks": 1,
    "parallelFrac": 0.197,
    "lengthM": 1822,
-   "maxPathM": 1819.203,
+   "maxPathM": 1822.203,
    "refs": [
     "臺東線"
    ]
@@ -2040,7 +2043,7 @@
    "tracks": 2,
    "parallelFrac": 0.97,
    "lengthM": 2731,
-   "maxPathM": 2727.183,
+   "maxPathM": 2730.183,
    "refs": [
     "臺東線"
    ]
@@ -2049,7 +2052,7 @@
    "tracks": 2,
    "parallelFrac": 0.948,
    "lengthM": 7191,
-   "maxPathM": 7175.256,
+   "maxPathM": 7177.446,
    "refs": [
     "成追線",
     "縱貫線"
@@ -2059,7 +2062,7 @@
    "tracks": 2,
    "parallelFrac": 0.952,
    "lengthM": 6612,
-   "maxPathM": 6603.819,
+   "maxPathM": 6648.355,
    "refs": [
     "縱貫線"
    ]
@@ -2068,7 +2071,7 @@
    "tracks": 2,
    "parallelFrac": 0.923,
    "lengthM": 7196,
-   "maxPathM": 7178.104,
+   "maxPathM": 7181.104,
    "refs": [
     "縱貫線"
    ]
@@ -2077,7 +2080,7 @@
    "tracks": 1,
    "parallelFrac": 0.263,
    "lengthM": 1633,
-   "maxPathM": 1624.023,
+   "maxPathM": 1627.023,
    "refs": [
     "內灣線"
    ]
@@ -2086,7 +2089,7 @@
    "tracks": 2,
    "parallelFrac": 0.965,
    "lengthM": 3773,
-   "maxPathM": 3733.921,
+   "maxPathM": 3736.562,
    "refs": [
     "宜蘭線"
    ]
@@ -2095,7 +2098,7 @@
    "tracks": 2,
    "parallelFrac": 0.915,
    "lengthM": 1923,
-   "maxPathM": 1920.704,
+   "maxPathM": 1923.704,
    "refs": [
     "縱貫線"
    ]
@@ -2104,7 +2107,7 @@
    "tracks": 2,
    "parallelFrac": 0.97,
    "lengthM": 2862,
-   "maxPathM": 2846.246,
+   "maxPathM": 2849.246,
    "refs": [
     "縱貫線"
    ]
@@ -2113,7 +2116,7 @@
    "tracks": 2,
    "parallelFrac": 0.959,
    "lengthM": 4936,
-   "maxPathM": 4912.343,
+   "maxPathM": 4915.343,
    "refs": [
     "縱貫線"
    ]
@@ -2122,7 +2125,7 @@
    "tracks": 2,
    "parallelFrac": 0.912,
    "lengthM": 1928,
-   "maxPathM": 1926.376,
+   "maxPathM": 1929.376,
    "refs": [
     "縱貫線"
    ]
@@ -2131,7 +2134,7 @@
    "tracks": 2,
    "parallelFrac": 0.956,
    "lengthM": 4122,
-   "maxPathM": 4119.816,
+   "maxPathM": 4122.816,
    "refs": [
     "屏東線"
    ]
@@ -2140,7 +2143,7 @@
    "tracks": 2,
    "parallelFrac": 0.987,
    "lengthM": 2891,
-   "maxPathM": 2881.183,
+   "maxPathM": 2884.183,
    "refs": [
     "縱貫線"
    ]
@@ -2149,7 +2152,7 @@
    "tracks": 1,
    "parallelFrac": 0.062,
    "lengthM": 3474,
-   "maxPathM": 3453.643,
+   "maxPathM": 3456.643,
    "refs": [
     "內灣線"
    ]
@@ -2158,7 +2161,7 @@
    "tracks": 1,
    "parallelFrac": 0.116,
    "lengthM": 4853,
-   "maxPathM": 4850.554,
+   "maxPathM": 4853.554,
    "refs": [
     "集集線"
    ]
@@ -2167,7 +2170,7 @@
    "tracks": 1,
    "parallelFrac": 0.014,
    "lengthM": 979,
-   "maxPathM": 971.589,
+   "maxPathM": 974.589,
    "refs": [
     "平溪線"
    ]
@@ -2176,7 +2179,7 @@
    "tracks": 1,
    "parallelFrac": 0.015,
    "lengthM": 2071,
-   "maxPathM": 2054.237,
+   "maxPathM": 2057.237,
    "refs": [
     "平溪線"
    ]
@@ -2185,7 +2188,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 4099,
-   "maxPathM": 4068.656,
+   "maxPathM": 4071.656,
    "refs": [
     "宜蘭線"
    ]
@@ -2194,7 +2197,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 2281,
-   "maxPathM": 2283.602,
+   "maxPathM": 2286.602,
    "refs": [
     "屏東線"
    ]
@@ -2203,7 +2206,7 @@
    "tracks": 2,
    "parallelFrac": 1,
    "lengthM": 5938,
-   "maxPathM": 5909.743,
+   "maxPathM": 5912.743,
    "refs": [
     "縱貫線"
    ]
@@ -2212,7 +2215,7 @@
    "tracks": 1,
    "parallelFrac": 0.025,
    "lengthM": 8311,
-   "maxPathM": 8311.213,
+   "maxPathM": 8314.213,
    "refs": [
     "南迴線"
    ]
@@ -2221,7 +2224,7 @@
    "tracks": 2,
    "parallelFrac": 0.996,
    "lengthM": 3277,
-   "maxPathM": 3281.269,
+   "maxPathM": 3284.269,
    "refs": [
     "北迴線",
     "宜蘭線"
