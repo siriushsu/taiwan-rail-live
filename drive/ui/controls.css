@@ -329,3 +329,72 @@ html.dc-lock, html.dc-lock body { overscroll-behavior: none; }
   .dc-cap:has(small) span { line-height: 13px; }
   .dc-cap span small { display: block; margin-left: 0; overflow: hidden; font-size: 10px; line-height: 11px; text-overflow: ellipsis; }
 }
+
+/* ── 聖誕老人的雪橇：右邊一副韁繩（上半快跑、下半停下），左邊一條鈴鐺拉繩。--ph 是韁繩的高，--bh 是鈴鐺的高 ── */
+.dc-root[data-reins] { --pw: clamp(176px, 15vw, 216px); --ph: 216px; --bh: 128px; --gold: #e2b04e; --board: linear-gradient(#8a2a24, #5c1713); }
+.dc-reins, .dc-root[data-reins] .dc-pedal[data-pedal=horn] {
+  position: absolute; bottom: var(--sb); box-sizing: border-box; border: 3px solid var(--gold); border-radius: 20px; background: var(--board); color: #fff8e6;
+  box-shadow: inset 0 0 0 1px rgba(60, 10, 5, .7), 0 0 0 1px rgba(60, 10, 5, .55), 0 6px 16px rgba(0, 0, 0, .45); pointer-events: auto; touch-action: none; cursor: grab;
+}
+.dc-reins { right: var(--sr); width: var(--pw); height: var(--ph); }
+.dc-reins:active { cursor: grabbing; }
+.dc-reins::before { content: ''; position: absolute; inset: 0 calc(-3px - var(--sr)) 0 auto; width: calc(3px + var(--sr)); }   /* 一路接到螢幕右緣，手指從邊緣滑進來也抓得到 */
+.dr-art { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; border-radius: 17px; overflow: hidden; pointer-events: none; }
+.dr-art path, .dr-gift .dr-slot { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.dr-under { stroke: rgba(30, 5, 0, .55); stroke-width: 15; }
+.dr-cord { stroke: #f3e3bd; stroke-width: 11; }
+.dr-art .dr-twist { stroke: #c9462f; stroke-width: 9; stroke-dasharray: 5 9; stroke-linecap: butt; }
+.dr-art .dr-sleeve { fill: #c4312a; stroke: #7d1a16; stroke-width: 2; }
+.dr-fur { fill: #fbf6ea; stroke: #cbbd9d; stroke-width: 1.5; }
+.dr-art .dr-mitt { fill: #2a7a4e; stroke: #12402a; stroke-width: 2.4; }
+.dr-art .dr-seam { stroke: #12402a; stroke-width: 2; opacity: .55; }
+/* 上下兩半：平常看得到底色，按著變亮 */
+.dc-reins .dc-pedal { inset: 0 0 auto; width: auto; height: 50%; align-items: flex-start; gap: 0; padding: 4px 6px 4px 78px; border-radius: 17px 17px 0 0; background: none; color: inherit; box-shadow: none; }
+.dc-reins .dc-pedal[data-pedal=brake] { inset: auto 0 0; border-top: 2px dashed rgba(255, 240, 200, .38); border-radius: 0 0 17px 17px; }
+.dc-reins .dc-pedal.on { transform: none; box-shadow: none; }
+.dc-reins .dc-pedal[data-pedal=go].on { background: rgba(40, 170, 90, .42); }
+.dc-reins .dc-pedal[data-pedal=brake].on { background: rgba(255, 120, 70, .4); }
+.dc-reins .dc-pedal i { display: none; }
+.dc-reins .dc-pedal > :is(svg, b) { min-width: 34px; margin-inline: auto; text-align: center; }
+.dc-reins .dc-pedal kbd { left: auto; right: 7px; top: 7px; }
+.dc-reins .dc-pedal[data-pedal=brake] kbd { top: auto; bottom: 7px; }
+/* guide.css 的示範與圈圈是照三顆踏板排的：韁繩在右下角，圈從左上縮過來；示範「快跑」掛在面板上緣、「停下」疊在袖子上，螢幕多矮都一樣，圖示不收 */
+.dc-reins .dc-pedal > .dg-ring { inset: calc(-6px - var(--off) * var(--up, 1)) -6px -6px calc(-6px - var(--off) * var(--side, 1)); }
+.dc-reins .dc-pedal > .dg-hand:not([hidden]) { position: absolute !important; z-index: 2; left: 50% !important; top: auto !important; bottom: calc(100% - 12px) !important; padding: 3px 11px 3px 7px !important; transform: translateX(-50%) !important; animation: none !important; }
+.dc-reins .dc-pedal[data-pedal=brake] > .dg-hand:not([hidden]) { left: 38px !important; bottom: 8px !important; padding: 2px 8px 2px 4px !important; font-size: 13px !important; }
+.dc-reins .dc-pedal:has(> .dg-hand:not([hidden])) svg { display: block !important; visibility: visible !important; }
+.dc-reins .dc-pedal > .dg-hand svg { width: 18px; height: 18px; min-width: 0; }
+/* 鈴鐺：按下去是把繩子往下拉，鈴跟著晃 */
+.dc-root[data-reins] .dc-pedal[data-pedal=horn] { left: var(--sl); width: var(--pw); height: var(--bh); display: flex; flex-direction: row; justify-content: center; gap: 12px; padding: 4px 10px; cursor: pointer; }
+.dc-root[data-reins] .dc-pedal.on[data-pedal=horn] { transform: none; }
+.dc-pedal .dr-gift { width: 72px; height: 76px; overflow: visible; }
+.dr-gift path { stroke: #4a1410; stroke-width: 2.2; stroke-linejoin: round; }
+.dr-box { fill: #2f8a57; }
+.dr-lid { fill: #37a065; }
+.dr-band, .dr-gift .dr-bow { fill: #f6e3b4; }
+.dr-swing { transform-origin: 36px 60px; }
+.dc-pedal.on .dr-swing { animation: dr-toss .5s cubic-bezier(.2, .7, .3, 1); }
+@keyframes dr-toss { 30% { transform: translateY(-26px) rotate(-16deg) scale(.86); } 60% { transform: translateY(-8px) rotate(9deg); } }
+.dr-gold { fill: #f0bb45; stroke: #7c4f0c; stroke-width: 2.4; }
+.dr-gift .dr-slot { stroke: #7c4f0c; stroke-width: 2; }
+@media (hover: hover) and (pointer: fine) { .dc-root[data-reins] .dc-pedal[data-pedal=horn] { flex-wrap: wrap; align-content: center; } .dc-root[data-reins] .dc-pedal[data-pedal=horn] kbd { position: absolute; right: 8px; top: 8px; left: auto; } }
+@media (prefers-reduced-motion: reduce) { .dc-pedal.on .dr-swing { animation: none; } }
+
+@media (orientation: portrait) and (max-width: 599px) {
+  .dc-root[data-reins] { --ph: clamp(112px, 19dvh, 168px); --bh: var(--ph); --bw: calc((100vw - var(--sl) - var(--sr) - var(--gap)) * .36); }
+  .dc-reins { left: calc(var(--sl) + var(--bw) + var(--gap)); width: auto; }
+  .dc-root[data-reins] .dc-pedal[data-pedal=horn] { right: auto; bottom: var(--sb); width: var(--bw); flex-direction: column; gap: 2px; font-size: calc(18px * var(--ui)); }
+  .dc-reins .dc-pedal { flex-direction: row; align-items: center; justify-content: center; gap: 8px; }
+  .dc-reins .dc-pedal > :is(svg, b) { margin-inline: 0; }
+  .dc-reins .dc-pedal svg { width: 28px; height: 28px; min-width: 0; }
+  .dc-root[data-reins] .dc-pedal .dr-gift { width: auto; height: calc(var(--ph) * .55); }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  /* 右上角是車速與緊急，韁繩用剩下的高度 */
+  .dc-root[data-reins] { --pw: clamp(140px, 18vw, 168px); --ph: clamp(120px, calc(100dvh - var(--sb) - var(--st) - 172px), 210px); --bh: clamp(92px, 28dvh, 120px); }
+  .dc-reins .dc-pedal { flex-direction: column !important; padding-left: 74px; }
+  .dc-reins .dc-pedal svg { width: 28px; height: 28px; }
+  .dc-root[data-reins] .dc-pedal[data-pedal=horn] { gap: 8px; padding: 4px 6px; }
+  .dc-root[data-reins] .dc-pedal .dr-gift { width: auto; height: calc(var(--bh) * .62); }
+}
+@media (orientation: landscape) and (max-height: 300px) { .dc-root[data-reins] { --ph: calc(100dvh - var(--sb) - var(--st) - 108px); } }

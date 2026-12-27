@@ -87,6 +87,18 @@ music.toggle(); music.next(); music.duck(400); music.duck(400); music.mute(true)
 must(said.map((m) => m.op + (m.on ?? '')).join() === 'toggle,next,duck,mutetrue,mutefalse', `音樂轉達不對：${said.map((m) => m.op + (m.on ?? ''))}`);
 globalThis.RailDrive('music', { playing: false, title: '' });
 must(!music.now().on, '音樂停了沒有跟著改');
+// 開聖誕老人的雪橇：聖誕歌由網頁自己放，App 的音樂先停，下車接回去
+box.setItem('drive.carols', '0');   // 這裡沒有真的播放器，先當作他關掉了聖誕歌
+globalThis.RailDrive('music', { playing: true, title: 'Song' });
+said.length = 0;
+music.carols(true); music.carols(true);
+must(said.map((m) => m.op).join() === 'toggle' && music.now().carols && !music.now().on, `上雪橇時 App 的音樂沒有停：${said.map((m) => m.op)}`);
+globalThis.RailDrive('music', { playing: false, title: '' });
+music.carols(false);
+must(said.map((m) => m.op).join() === 'toggle,toggle' && !music.now().carols, `下雪橇時 App 的音樂沒有接回來：${said.map((m) => m.op)}`);
+said.length = 0;
+music.carols(true); music.carols(false);
+must(!said.length, '本來就沒放音樂，下雪橇卻放了起來');
 
 // 返回鍵：最後打開的先收，都沒有就離開
 said.length = 0;

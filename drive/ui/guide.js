@@ -81,9 +81,10 @@ export function createSign(host, { dots: staged = false } = {}) {
   };
 }
 
-/** paused()：這一站快煞車時按過暫停，照算 3 秒（只有今日任務給）。why：理由（core/why.js） */
-export function createGuide(host, { controls, why, paused = () => false }) {
+/** paused()：這一站快煞車時按過暫停，照算 3 秒（只有今日任務給）。why：理由（core/why.js）。plain：只說怎麼做，沒有理由與開關（雪橇） */
+export function createGuide(host, { controls, why, plain = false, paused = () => false }) {
   const root = el('div', 'dg', host), note = el('p', 'dg-note', root), sign = createSign(root, { dots: true });
+  if (plain) root.querySelector('.dg-switch').remove();
   const place = watchSign(root), brake = controls.point('brake'), ring = el('span', 'dg-ring', brake), hand = el('span', 'dg-hand', brake);
   note.setAttribute('role', 'status');
   note.hidden = root.hidden = ring.hidden = hand.hidden = true;
@@ -121,7 +122,7 @@ export function createGuide(host, { controls, why, paused = () => false }) {
       const say = step.id !== 'ready' ? step.key : step.point === 'go' ? `guide.climb${calm.matches ? 'Count' : ''}` : calm.matches ? 'guide.count' : step.key;
       const count = String(Math.max(0, Math.ceil(snap.safety?.park?.brakeIn ?? 0)));
       if (ring.dataset.count !== count) ring.dataset.count = count;
-      sign.say(snap, { ...step, id: `${step.stage}.${step.id}`, words: t(say, step.vars), why: why(snap) });
+      sign.say(snap, { ...step, id: `${step.stage}.${step.id}`, words: t(say, step.vars), why: plain ? null : why(snap) });
     },
     event(type, data) {
       if (type === 'cue') {

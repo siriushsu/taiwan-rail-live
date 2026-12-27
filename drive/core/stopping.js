@@ -35,6 +35,7 @@ export function createStopping({ assist, tolerance }) {
     const { phase, toStop, v, reach = tolerance, input, safety, red, backing, creeping } = snap, { stops, turn, reverse } = snap.leg, off = Math.abs(toStop);
     if (snap.leg.index !== index) { index = snap.leg.index; on = called = false; }
     if (!stops || !/^(running|stopped)$/.test(phase)) return null;
+    if (snap.free && !input.park && !input.braked && safety.helper !== 'stop' && Math.abs(v) > STILL) return null;   // 雪橇：沒拉韁繩就是不停
     // 號誌或前車擋在停車點前面，先講那一個
     if (red && red.dist < toStop - reach && toStop > 0) return null;
     const back = !backing && v < 0 && toStop > 0, held = pedals || phase === 'stopped' || input.brake > 0;   // back：上坡沒煞住，往回溜

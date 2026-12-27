@@ -1,6 +1,6 @@
 import { t, pickText, stationName } from '../i18n/index.js';
 import dict from '../i18n/hud.js';
-import { store } from './controls.js';
+import { SIGNS, store } from './controls.js';
 import { write } from './dom.js';
 import { createAhead } from '../core/ahead.js';
 import { pacing } from '../core/pace.js';
@@ -250,6 +250,7 @@ export function createHud(el, { vehicle = {}, track = null, boards = [], assist 
   root.dataset.assist = level;
   root.toggleAttribute('data-bare', BARE.has(vehicle.id));
   root.innerHTML = TEMPLATE;
+  if (vehicle.free) root.querySelector('.dh-greet svg').outerHTML = SIGNS.horn;   // 雪橇數的是送出去的禮物
   el.appendChild(root);
   const q = {};
   for (const n of root.querySelectorAll('[data-k]')) q[n.dataset.k] = n;
@@ -313,7 +314,7 @@ export function createHud(el, { vehicle = {}, track = null, boards = [], assist 
     const wide = widthOf(name);
     put(q.station, 'style', `--n:${wide.toFixed(1)}`);
     q.station.toggleAttribute('data-long', wide > LONG);
-    text(q.clock, Number.isFinite(due) ? `${t(board ? 'hud.dep' : 'hud.arr')} ${fmtClock(due)}` : '');
+    text(q.clock, !snap.free && Number.isFinite(due) ? `${t(board ? 'hud.dep' : 'hud.arr')} ${fmtClock(due)}` : '');
     const past = toStop < 0;
     const off = Math.abs(toStop), [num, unit] = pedals && off < FINE ? [off.toFixed(1), 'm'] : fmtStop(toStop);
     if (level === 'real') {
@@ -326,7 +327,7 @@ export function createHud(el, { vehicle = {}, track = null, boards = [], assist 
       text(q.distUnit, parked ? '' : unit);
     }
     const late = Math.round(snap.late);
-    const timed = Number.isFinite(snap.late) && Number.isFinite(snap.due?.arr);
+    const timed = !snap.free && Number.isFinite(snap.late) && Number.isFinite(snap.due?.arr);
     show(q.late, timed);
     if (timed) {
       const state = Math.abs(late) < 5 ? 'ontime' : late > 0 ? 'late' : 'early';
@@ -338,7 +339,7 @@ export function createHud(el, { vehicle = {}, track = null, boards = [], assist 
     // 速度與速限
     const kmh = Math.round(Math.abs(snap.v) * 3.6);
     text(q.speed, String(kmh));
-    const limit = snap.limit?.now ?? 0, allow = snap.safety?.allowKmh, held = pedals ? Math.floor((snap.safety?.heldKmh ?? 0) / 5) * 5 : allow, cap = held > 0 && !(limit < held) ? held : limit;   // 踏板的只在前面有車時壓低，進站前的煞車由指示牌講
+    const limit = snap.limit?.now ?? 0, allow = snap.safety?.allowKmh, held = pedals ? Math.floor((snap.safety?.heldKmh ?? 0) / 5) * 5 : allow, cap = snap.free ? 0 : held > 0 && !(limit < held) ? held : limit;   // 踏板的只在前面有車時壓低，進站前的煞車由指示牌講
     show(q.limitBox, cap > 0);
     text(q.limit, cap > 0 ? String(Math.round(cap)) : '');
     put(q.limit, 'data-n', cap > 0 ? String(Math.round(cap)).length : 0);

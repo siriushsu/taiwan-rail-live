@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// 聖誕老人視角的聲音：四首聖誕歌與一段雪橇鈴，全部由這支程式合成，曲譜都是公版（1857 年以前的曲子，Jingle Bells 為 1857 年）。
+// 聖誕老人視角的聲音：四首聖誕歌、一段雪橇鈴，與開雪橇時搖的鈴，全部由這支程式合成，曲譜都是公版（1857 年以前的曲子，Jingle Bells 為 1857 年）。
 // 用法：node scripts/build_sleigh_sound.mjs [曲名含的字]　需要 ffmpeg（libmp3lame）。
 //   suno musics/Christmas/*.mp3   由網站的音樂播放器放
+//   drive/audio/bank/sleigh-ring.mp3   開列車的鳴笛鈕，兩種搖法輪流
 //   audio/sleigh/bells.mp3        由 ride/tra/runtime/rail-sound.js 放。內容每 BELL 秒重複一次，任何一點開始循環都接得起來
 import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
@@ -87,6 +88,17 @@ function bells() {
   for (let i = 0; i < 90; i++) shake(out, rnd() * BELL, .14, {count: 3, spread: .05, wrap: true});
   const more = Math.round(.6 * SR); return out.map(x => { const y = new Float32Array(x.length + more); y.set(x); y.set(x.subarray(0, more), x.length); return y; });
 }
+// 開列車的鳴笛鈕：手搖一把雪橇鈴，兩種搖法（一種平均、一種先快後慢），每段 TAKE 秒
+const TAKE = 1.9, SHAKES = [[0, .16, .32, .48, .64, .8, .96, 1.12], [0, .11, .22, .33, .5, .67, .88, 1.12]];
+function ringing() {
+  const out = track(TAKE * SHAKES.length);
+  SHAKES.forEach((at, k) => {
+    const wide = track(TAKE); at.forEach((t, i) => shake(wide, t, (i % 2 ? .38 : .58) * (i > 5 ? .7 : 1), {count: 14, spread: .05}));
+    const wet = room(wide, .16), end = Math.round(.25 * SR);
+    wet.forEach((x, c) => { for (let i = 0; i < TAKE * SR; i++) out[c][Math.round(k * TAKE * SR) + i] = x[i] * Math.min(1, (TAKE * SR - i) / end); });
+  });
+  return out;
+}
 function loudness(file) { const e = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', file, '-af', 'ebur128=framelog=quiet', '-f', 'null', '-'], {encoding: 'utf8'}).stderr; return +/I:\s+(-?[\d.]+) LUFS/.exec(e.slice(e.lastIndexOf('Summary')))[1]; }
 function save(file, out, lufs, rate, title) {
   fs.mkdirSync(path.dirname(file), {recursive: true}); const tmp = file + '.wav';
@@ -100,3 +112,4 @@ function save(file, out, lufs, rate, title) {
 const only = process.argv[2] || '';
 for (const s of SONGS) if (s.name.includes(only)) save(`${ROOT}/suno musics/Christmas/${s.name}.mp3`, song(s), -18.5, '112k', s.name);
 if ('bells'.includes(only)) save(`${ROOT}/audio/sleigh/bells.mp3`, bells(), -27, '96k');
+if ('ringing'.includes(only)) save(`${ROOT}/drive/audio/bank/sleigh-ring.mp3`, ringing(), -18, '96k');

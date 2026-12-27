@@ -143,6 +143,7 @@ export const CLIPS = {
   'wenhu-room': { file: 'wenhu-room.mp3', layer: 'room', sec: 10.85, chan: 2, from: 'ilmari-614989' },
   'wenhu-open': { file: 'wenhu-open.mp3', layer: 'room', sec: 6.35, chan: 2, from: 'ilmari-614989' },
   'wenhu-doors': { file: 'wenhu-doors.mp3', layer: 'shot', sec: 11.35, chan: 2, hits: [[0, 6.14], [6.25, 5.09]], lock: 3.49, from: 'ilmari-614989' },
+  'sleigh-ring': { file: 'sleigh-ring.mp3', layer: 'shot', sec: 3.8, chan: 2, hits: [[0, 1.9], [1.9, 1.9]], from: 'sleigh-own' },
 }
 
 // 作者、授權、改了什麼。share：改作要用同樣的授權公開
@@ -362,5 +363,9 @@ export const CREDITS = {
   'voice-own': {
     title: ['國語、英語、日語、韓語車內廣播', 'Mandarin, English, Japanese and Korean announcements', '中国語・英語・日本語・韓国語の車内放送', '중국어·영어·일본어·한국어 차내 안내방송'], author: ['軌島製作的合成語音', 'Synthesized for RailIsland', '軌島が制作した合成音声', 'Rail Island 제작 합성 음성'],
     note: ['電腦合成的聲音，不是列車或車站的原音。', 'Synthesized speech, not recordings of real train or station announcements.', '合成音声で、実際の列車や駅の放送の録音ではありません。', '합성 음성이며, 실제 열차나 역의 안내방송을 녹음한 것이 아닙니다.'],
+  },
+  'sleigh-own': {
+    title: ['聖誕老人雪橇的鈴聲', 'Santa’s sleigh bells', 'サンタのそりの鈴', '산타 썰매의 방울 소리'], author: ['軌島製作的合成聲音', 'Synthesized for RailIsland', '軌島が制作した合成音', 'Rail Island 제작 합성 소리'],
+    note: ['電腦合成的聲音，不是任何人的錄音。', 'Computer-generated sound, not a recording of anyone.', 'コンピューターで合成した音で、人の録音ではありません。', '컴퓨터로 합성한 소리이며, 사람의 녹음이 아닙니다.'],
   },
 }

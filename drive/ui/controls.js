@@ -1,5 +1,6 @@
 import { t as shared, pickText } from '../i18n/index.js';
 import { createPedals } from '../core/pedals.js';
+import { createReins, GIFT } from './reins.js';
 import { createSlip } from '../core/why.js';
 
 // 把手的方向照實車：捷運和輕軌往上推＝出力、往下拉＝煞車（vehicle.push），其他車相反。
@@ -173,7 +174,7 @@ export const SIGNS = {
   wait: icon('M16 4a12 12 0 1 0 0 24a12 12 0 1 0 0-24zM16 10v6.5l4.5 3'),
 };
 
-// pedals：三顆踏板，按住才作用。內部走單一滑桿那一套，駕駛台的把手跟著動
+// pedals：三顆踏板，按住才作用；聖誕老人的雪橇換成韁繩與拋禮物（reins.js）。內部走單一滑桿那一套，駕駛台的把手跟著動
 // real：實車，每顆鈕都自己來。everyday：把手與鈕寫白話，不照那台車的叫法。sandy：任務會數打滑幾次，下雨就把撒砂擺出來
 export function createControls({ vehicle = {}, simple = false, pedals = false, real = false, everyday = false, sandy = false, skip = () => false, onAction } = {}) {
   const t = (key, vars) => { const id = 'ctl.plain.' + key, text = everyday ? shared(id, vars) : id; return text === id ? words(key, vars) : text; };
@@ -250,7 +251,7 @@ export function createControls({ vehicle = {}, simple = false, pedals = false, r
   let cab = null, hands = plain, grabbed = null, sight = true, big = store('drive.levers') === 'big', swap = store('drive.swap') === '1';
   let playing = 0;
   const gliding = new Set();
-  const feet = { go: new Set(), brake: new Set() }, fingers = new Set(), pedal = {}, shown = {}, force = pedals && createPedals(vehicle);   // feet：誰踩著哪一顆
+  const feet = { go: new Set(), brake: new Set() }, fingers = new Set(), pedal = {}, shown = {}, force = pedals && createPedals(vehicle), sleigh = pedals && vehicle.id === 'xmas-sleigh';   // feet：誰踩著哪一顆
   const slipping = createSlip();
   let ticked = 0, raining = false, grip = false;
 
@@ -386,13 +387,15 @@ export function createControls({ vehicle = {}, simple = false, pedals = false, r
     compute(); paint(mainBrake); buzz([30, 40, 30]); emit('emergency', { on: true }); emit('notch', { ...notch, lever: 'simple', stop: 'eb' }); renderBar();
   }
 
+  let tap = 0;   // 拋禮物點得比一格畫面還快也要算：1 按下還沒輪到一格，2 還沒輪到就放開了，撐到那一格過完
   function hold(name, on, source = 'ui') {
     const set = holds[name];
     const was = set.size > 0;
     if (on) set.add(source); else set.delete(source);
     const now = set.size > 0;
     if (was === now) return;
-    input[name] = now;
+    if (sleigh && name === 'horn') tap = now ? 1 : tap && 2;
+    input[name] = now || (name === 'horn' && tap === 2);
     if (now) buzz(12);
     emit(name, { on: now });
     root?.querySelectorAll(`[data-hold="${name}"]`).forEach(el => el.classList.toggle('on', now));
@@ -409,12 +412,21 @@ export function createControls({ vehicle = {}, simple = false, pedals = false, r
     buzz(12);
     if (name === 'go' && input.emergency) emergency();
   }
-  const releaseAll = () => { letGo(); fingers.clear(); for (const [name, set] of Object.entries({ ...feet, ...holds })) [...set].forEach(s => tread(name, false, s)); };
+  let reins = null;
+  // 韁繩一次只在一邊：哪一根手指、要哪一邊
+  function grab(id, side) {
+    if (!enabled) return false;
+    if (side === undefined) fingers.delete(id); else fingers.add(id);
+    for (const name of ['go', 'brake']) tread(name, name === side, 'p' + id);
+  }
+  const releaseAll = () => { letGo(); reins?.drop(); fingers.clear(); for (const [name, set] of Object.entries({ ...feet, ...holds })) [...set].forEach(s => tread(name, false, s)); };
 
   // 每格把踩著的踏板換成力道，單一滑桿跟著走；跨過整段才發 notch
   function treadle() {
     const now = performance.now(), dt = Math.min(0.1, (now - ticked) / 1000), l = mainPower;
     ticked = now;
+    if (tap === 2) input.horn = false;
+    tap = 0;
     if (input.emergency) { force.reset(); input.park = input.braked = false; }
     else {
       const { cue, ...got } = force.step(dt, { go: feet.go.size > 0, brake: feet.brake.size > 0 }, snap);
@@ -432,6 +444,7 @@ export function createControls({ vehicle = {}, simple = false, pedals = false, r
       const text = much.toFixed(2);
       if (shown[name] !== text) pedal[name].style.setProperty('--force', shown[name] = text);
     }
+    reins?.draw(shown.brake - shown.go, feet.go.size > 0, dt);
   }
   // 雨刷：下雨就自己開，實車自己來
   function wipe() { if (raining !== (snap.rain > 0)) { raining = !raining; wiper = +raining; emit('wiper', { level: wiper }); } }
@@ -645,8 +658,9 @@ export function createControls({ vehicle = {}, simple = false, pedals = false, r
     b.type = 'button';
     b.dataset.pedal = name;
     if (name === 'horn') b.dataset.hold = name;
-    b.innerHTML = SIGNS[name];
+    b.innerHTML = sleigh && name === 'horn' ? GIFT : SIGNS[name];
     b.append(el('b', '', shared('pedal.' + name)), el('kbd', '', key), el('i'));
+    if (sleigh && name !== 'horn') return pedal[name] = b;   // 韁繩自己收手勢
     b.addEventListener('pointerdown', e => {
       e.preventDefault(); e.stopPropagation();
       if (!enabled || e.button) return;
@@ -1056,7 +1070,9 @@ export function createControls({ vehicle = {}, simple = false, pedals = false, r
       if (pedals) {
         root.dataset.pedals = '';
         foot.append(bar);
-        root.append(buildPedal('brake', '↓'), buildPedal('horn', t('space')), buildPedal('go', '↑'), foot, toastEl);
+        const [brake, horn, go] = [buildPedal('brake', '↓'), buildPedal('horn', t('space')), buildPedal('go', '↑')];
+        if (sleigh) { root.dataset.reins = ''; reins = createReins(go, brake, grab); root.append(horn, reins.el, foot, toastEl); }
+        else root.append(brake, horn, go, foot, toastEl);
       } else {
         dock = { l: el('div', 'dc-dock dc-l'), r: el('div', 'dc-dock dc-r') };
         mini = buildMini();
@@ -1139,6 +1155,7 @@ export function createControls({ vehicle = {}, simple = false, pedals = false, r
     // 開場說明用：主要的電門與煞車，往快、往慢各是哪個鍵
     letters() { const of = (l, [up, down]) => (fall(l) > 0 ? [down, up] : [up, down]); return { power: of(mainPower, LETTERS.power), brake: of(mainBrake, single ? LETTERS.power : LETTERS.brake) }; },
     destroy() {
+      reins?.stop();
       releaseAll();
       Object.values(levers).forEach(halt);
       cancelAnimationFrame(raf); raf = 0;

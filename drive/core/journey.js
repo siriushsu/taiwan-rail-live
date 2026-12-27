@@ -35,6 +35,9 @@ function cleared(services, dirId, legs) {
   return services.map((s) => moved.get(s) ?? s);
 }
 
+// 沒有號誌管的雪橇：單線上不排對向來車，才不會迎面穿過去
+const aside = (services, dirId, legs) => services.map((s) => ({ ...s, legs: s.legs.filter((l) => l.dirId !== other(dirId) || legs[legs.length - 1 - l.legIndex]?.tracks !== 1) })).filter((s) => s.legs.length);
+
 const FOREST = 70;   // 車窗頁裡林鐵的編組長，跟 afr-berth.js 一樣
 
 /** 依序排好的 [{ dirId, first, last, track, blocks }]；first、last 是這趟的第幾段站間。news：官方公告（notices.js） */
@@ -73,10 +76,11 @@ export async function openLines(run, vehicle, { hold = null, news = [] } = {}) {
     const [before, after] = [parts[i - 1], parts[i + 1]];
     const track = join(p.track, p.from, p.to, linked(before, p) ? before : null, linked(p, after) ? after : null);
     track.signals = p.track.signalsFrom(p.from - gone);   // 跟畫面上立的位置一樣
+    if (vehicle.free) Object.assign(track, { limit: () => vehicle.vmaxKmh, limits: [] });
     gone += p.to - p.from;
     const single = new Set(news.filter((n) => n.kind === 'single').flatMap((n) => { const [a, b] = span(n, p.dirId, track.stations.map((s) => s.name)) ?? [0, 0]; return Array.from({ length: b - a }, (_, j) => a + j); }));
     return { dirId: p.dirId, first: p.first, last: p.last, track,
-      blocks: createBlocks(track, p.services, { opposite: p.opposite, run, lengthM: vehicle.lengthM, hold: i ? null : hold, single }) };
+      blocks: createBlocks(track, vehicle.free ? [] : p.services, { opposite: vehicle.free ? aside(p.opposite, p.dirId, p.track.legs) : p.opposite, run, lengthM: vehicle.lengthM, hold: i ? null : hold, single }) };
   });
   // 直通別條線：換線之前就看得到那條線的號誌
   parts.forEach((p, i) => { if (linked(p, parts[i + 1])) lines[i].blocks.follow(lines[i + 1].blocks, p.to, parts[i + 1].from); });

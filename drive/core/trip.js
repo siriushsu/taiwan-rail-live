@@ -260,6 +260,7 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
     } else if (phase === 'finished' || phase === 'failed') {
       if ((ending += dt) > (hasty ? 0.3 : 2.5) && ending < Infinity) { ending = Infinity; emit('finish', { failed: phase === 'failed' }); }
     } else {
+      if (vehicle.free && leg.stops && !leg.turn && !last() && off < -reach && train.state.v > 0.3) leg.stops = false;   // 沒停就是路過，不算過站
       if (!leg.stops && off <= 0) return enter(cur + 1);
       if (off < -MISS) {
         if (last() || leg.turn) return fail('overrun');
@@ -417,7 +418,7 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
     const leg = legs[cur], g = geo[cur], { track, blocks, safety } = line, st = train.state, m = track.at(leg.legIndex, s);
     const signals = blocks.update(t, m), halt = signals.find((x) => x.m > m && x.kmh === 0), bend = track.curvature(m - 20, m + 20), tunnel = track.tunnel(m), rain = sky.rain || 0;
     const now = {
-      t, dt: h, phase, scale, assist, tolerance, s, m,
+      t, dt: h, phase, scale, assist, tolerance, s, m, free: !!vehicle.free,
       v: st.v, a: st.a, jerk: st.jerk, sway: st.sway, wheel: st.wheel, slip: st.slip, slide: st.slide, amps: st.amps, tap: st.tap, compressor: st.compressor,
       forces: st.forces, pressure: st.pressure, engine: st.engine, steam: st.steam, coupler: st.coupler, contact: st.contact,
       leg: { index: cur, from: leg.from, to: leg.to, length: g.length, span: g.stopB - g.stopA, stops: leg.stops, turn: !!leg.turn, reverse: !!leg.reverse, last: last() },

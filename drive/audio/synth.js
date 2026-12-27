@@ -308,7 +308,7 @@ export class Synth {
     const dive = this.bored * Math.sin(now.tunnel * HP) ** 2 * (1 - back), has = bed ? Math.sin(this.bedIn * HP) ** 2 * bed.cover(v) * (1 - back - dive) : 0, fake = Math.sqrt(Math.max(0, 1 - back - dive - has)) * this.drift, real = Math.sqrt(has), sway = 0.7 + 0.3 * this.drift
     if (--this.beat < 0) { this.beat = 12; for (const r of this.roll) r.to = 0.42 * this.dice.next() }   // 每個頻帶自己忽大忽小：真車每 0.1 秒的音量差 1.4～2.3 dB
     for (const r of this.roll) { const { band, gain, grow, per } = r; r.sway += (r.to - r.sway) * 0.05; if (per) band.tune(clamp(per * v, 90, 3000)); band.add(L, R, N, dB(p.roll) * gain * x ** grow * fake * (1 + r.sway) * lv.roll) }
-    const gale = dB(p.wind) * (p.jingle ? x ** 1.6 : x ** 2.7 * clamp((v - 25) / 30)) * (1 + 0.6 * now.tunnel)   // 時速九十以下的風聲已經在滾動的錄音裡了；雪橇沒有車廂擋風
+    const gale = dB(p.wind) * (p.jingle ? 1.2 * x : x ** 2.7 * clamp((v - 25) / 30)) * (1 + 0.6 * now.tunnel)   // 時速九十以下的風聲已經在滾動的錄音裡了；雪橇沒有車廂擋風
     this.wind.forEach((band, i) => band.add(L, R, N, gale * (i ? 0.16 : 1) * lv.wind))
     if (bed) bed.add(bedL, bedR, N, v, move * real * sway * this.alone * lv.roll, now.a)
     if (deep) deep.add(bedL, bedR, N, v, move * Math.sqrt(dive) * sway * this.alone * lv.roll, now.a)
@@ -358,7 +358,7 @@ export class Synth {
     }
     if (this.sleigh) {
       if (goal.bell) { if ((this.ring -= dt) <= 0) { this.ring = 0.36; this.sleigh.hit(0.17, 0.5) } } else this.ring = 0
-      if (v > 0.3 && (this.trot += dt * Math.min(6.5, 1.6 + v * 0.3)) >= 1) { this.trot -= 1; this.sleigh.hit(0.017 + 0.006 * dice.next(), 0.3); this.sleigh.hit(0.01, 0.25, 0.06) }
+      if (v > 0.3 && (this.trot += dt * (1.6 + 9 * (1 - Math.exp(-v / 26)))) >= 1) { this.trot -= 1; this.sleigh.hit(0.017 + 0.007 * x + 0.006 * dice.next(), 0.3); this.sleigh.hit(0.01, 0.25, 0.06) }
     }
     this.scrape.add(L, R, a, N, (dB(-26) * now.slip + dB(-21) * now.slide * clamp(v / 4) + dB(-20) * now.skid * clamp(v / 3)) * (0.5 + this.chirp))
     this.grit.add(L, R, a, N, dB(-33) * now.sand)

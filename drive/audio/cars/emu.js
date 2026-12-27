@@ -65,7 +65,7 @@ export const CAR = {
   e1000: { bank: { ...coach, shots: { ...coach.shots, brakeSqueal: [], dump: at('airbrake-dump', -3) } }, drive: inverter([[8, 200], [18, [200, 400]], [30, 13], [44, 9], [60, 7], [78, 3], [999, 1]], { trim: -4, rub: 0.3 }) },
   '700t': { bank: { ...bullet, motor: [at('hsr-up'), at('hsr-down'), at('hsr-up-fast'), at('hsr-down-fast')] }, drive: inverter([[90, 1500], [999, 1]], { trim: -40, lines: [[557, -56, 18, 40, 1]] }), whirr: [[25.4, -57, 0, 14], [32.2, -59, 0, 14, 0.4], [41.6, -65, 0, 14]] },
   shinkansen0: { bank: bullet, drive: { type: 'rectifier', stages: 0, steps: 24, trim: -4 }, wheel: 0.91, bull: 63, mesh: -47, fan: -31, pump: 'piston', horn: air(330, 415) },
-  'xmas-sleigh': { seats: {}, jingle: true, mesh: -103, roll: -30, wind: -27, joint: [25, 0.02], fan: -40, flange: 0, horn: electric(659, 988) },
+  'xmas-sleigh': { bank: { shots: { horn: at('sleigh-ring', -3) } }, seats: {}, jingle: true, mesh: -103, roll: -30, wind: -27, joint: [25, 0.02], fan: -40, flange: 0, horn: electric() },   // 沒有電笛：鳴笛是搖鈴
 }
 
 // 同型或共用機件的車

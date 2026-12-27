@@ -129,7 +129,7 @@ function V(id, system, kind, net, name, trait, o) {
     loco: null, consist: null,
     trait,
     lines: [], allowed: [],
-    driverless: !!o.driverless, fictional: !!o.fictional,
+    driverless: !!o.driverless, fictional: !!o.fictional, ...(o.free && { free: true }),   // free：沒有速限、號誌與時刻，愛怎麼開就怎麼開
     base: o.base || null,
     ...(p.accelStages && { accelStages: p.accelStages.map(([rangeKmh, kmhs]) => ({ rangeKmh, kmhs })) }),
     urls: o.urls || [],
@@ -441,8 +441,8 @@ V('tsc346', 'tsc', 'steam', 'afr', ['台糖 346 號蒸汽機車', 'Taiwan Sugar 
 
 // ═══ 季節彩蛋 ═══
 V('xmas-sleigh', 'tra', 'emu', 'traD', ['聖誕老人雪橇（虛構）', 'Santa’s sleigh (fictional)', 'サンタのそり（架空）', '산타 썰매(가상)'],
-  ['虛構彩蛋，輕飄飄的，一煞就停。', 'Make-believe: light and stops in a blink.', '架空の隠し車。軽くてすぐ止まる。', '가상 이스터에그, 가볍고 금방 서요.'],
-  { fictional: true, g: { vmaxKmh: 130, accelKmhs: 3.0, serviceKmhs: 4.0, emergencyKmhs: 5.0, cars: 3, massT: 6, lengthM: 17.6, powerKw: 300, control: 'one', safety: 'none', rideUnit: 'emu3000' } })
+  ['虛構彩蛋，沒有速限，邊跑邊拋禮物。', 'Make-believe: no speed limit, and presents to throw.', '架空の隠し車。速度制限なし、プレゼントも投げられる。', '가상 이스터에그. 제한 속도 없이 달리며 선물을 던져요.'],
+  { fictional: true, free: true, g: { vmaxKmh: 390, accelKmhs: 12, serviceKmhs: 16, emergencyKmhs: 24, cars: 3, massT: 6, lengthM: 17.6, powerKw: 2400, control: 'one', safety: 'none', rideUnit: 'emu3000' } })
 
 // ── 手感：反應、分段、晃動 ─────────────────────────────
 // respond：跟同類車不一樣的反應時間，欄位見 core/physics.js 的 KIND，全是遊戲設定
@@ -454,6 +454,7 @@ const RESPOND = {
   emu100: OLD, emu200: OLD, emu300: OLD, emu400: OLD, emu1200: OLD, emu500: AIR, emu600: AIR, c301: GTO, c321: GTO,
   e500: { closeS: 0.3, fluxS: 0.3, upS: 3 }, r200: { upS: 6 },
   dhl100: { drive: 'hydraulic', amps: 0, upS: 5 }, // 液力傳動，沒有主電路
+  'xmas-sleigh': { grip: 4, driven: 1, jerk: 1.2, drag: [0.0125, 0.0004, 0.0008, 0.0002] }, // 馴鹿不靠鋼輪抓鋼軌，雪橇也不擋風
 }
 const BRIDGES = { n: 3, toKmh: 72, swing: 0.06 } // 三組整流橋一組一組開
 const WEAK = { n: 3, weak: true, swing: 0.1 } // 相控與斬波的直流馬達：起步平順，快了之後靠弱磁分段（段數是遊戲設定）

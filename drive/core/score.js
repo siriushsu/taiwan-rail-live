@@ -57,7 +57,8 @@ export function timeScore(late) {
 
 const isStopSignal = (g) => !!g && (g.kmh === 0 || /^(r|red|stop)$/i.test(g.aspect));
 
-export function createScore({ run = {}, assist = 'standard', loco = false } = {}) {
+/** free：雪橇，只看停得準不準、有沒有打到招呼 */
+export function createScore({ run = {}, assist = 'standard', loco = false, free = false } = {}) {
   const level = assist in MULTIPLIERS ? assist : 'standard';
   const multiplier = MULTIPLIERS[level];
   const tol = run.tolerance ?? TOLERANCE[run.system] ?? 2;
@@ -91,9 +92,9 @@ export function createScore({ run = {}, assist = 'standard', loco = false } = {}
     cur.done = true;
     if (cur.leg.last && kind !== 'partial') ended = true;   // 最後一站停好就算開完，不等開門與收尾
     const stopsHere = cur.leg.stops !== false;
-    const rest = cur.rest, helped = stopsHere && (own ? cur.saved > SAVED : easy && cur.cue === null);
+    const rest = cur.rest, helped = !free && stopsHere && (own ? cur.saved > SAVED : easy && cur.cue === null);
     let error = null, late = cur.late;
-    if (kind === 'partial') late = null;
+    if (kind === 'partial' || free) late = null;
     else if (stopsHere) {
       if (kind === 'doors' || (rest && Math.abs(rest.toStop) <= Math.max(tol * 10, 15))) {
         const at = rest ?? { toStop: last.toStop, late: last.late };
@@ -106,6 +107,7 @@ export function createScore({ run = {}, assist = 'standard', loco = false } = {}
       if (points >= 0.5) deductions.push({ item, code, points: round(points), vars: { n } });
     };
     const scores = { stop: null, time: null, smooth: null, rules: null, ...(pedals && { greet: null }) };
+    if (free) Object.assign(cur, { accel: 0, jerk: 0, jolt: 0, emergency: 0 });
 
     if (kind !== 'partial' && stopsHere) {
       scores.stop = error === null ? 0 : stopScore(error, tol);

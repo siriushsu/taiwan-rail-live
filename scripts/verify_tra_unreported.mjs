@@ -18,7 +18,7 @@ Object.assign(ctx, { IS_NATIVE_APP: false, window: {}, TRA_INFER: '' }); // 站�
 runInContext(extract(loadIndexSource(page), [
   'photoRide', 'schedWrapT', '_clockSkewSamples', 'CLOCK_SKEW_WARN_MS', 'clockSkewMs', 'clockSkewBad', 'liveFresh', 'isPlayTrain', '_traLF',
   '_traPrime', 'traObservationNow', 'liveDataAgeMs', 'liveActive', 'reportedPlatform', '_traCrowd', 'traStnKey', 'nowSecOfDay', 'traInferMode',
-  'TRA_NO_REPORT', 'TRA_UNREPORTED_LATE_SEC', '_traNextReport', 'traNextReport', 'traUnreportedSec', 'liveDelaySec',
+  'TRA_NO_REPORT', 'TRA_UNREPORTED_LATE_SEC', '_traNextReport', 'traNextReport', '_traInferHist', '_traInferFrames', '_traInferMids', 'traInferMid', 'traInferIndex', 'TRA_LOST_FOLLOWERS', '_traLost', 'traLostReport', 'traUnreportedSec', 'liveDelaySec',
 ]), ctx);
 const NO = new Set(runInContext('[...TRA_NO_REPORT]', ctx));
 ok('U1 網頁與伺服器的「從來不報的站」是同一份', NO.size > 50 && NO.size === _crowd.CROWD_NO_REPORT.size && [...NO].every(x => _crowd.CROWD_NO_REPORT.has(x)));
@@ -35,7 +35,8 @@ for (const t of schedule.trains) {
 const s = tr.stops, n = k + 2;
 ctx.tzOffsetSec = () => 28800;
 let now = 0; ctx.Date = { now: () => midnight + now * 1000, parse: Date.parse };
-Object.assign(ctx.state, { mode: 'sched', schedSystems: [{ id: 'tra_sched', live: true }], clockAtNow: true });
+const twin = no => ({ ...tr, train: no });
+Object.assign(ctx.state, { trains: [tr, twin('A1'), twin('A2'), twin('A3')], mode: 'sched', schedSystems: [{ id: 'tra_sched', live: true }], clockAtNow: true });
 // at：表定時刻軸走到哪裡；delay：官方誤點（分）；idx：官方報到第幾站；age：官方資料幾秒前；ahead：模擬時鐘比現在快幾秒
 function shift(at, { delay = 30, idx = k, age = 30, ahead = 0, status = 2, carry = false } = {}) {
   now = at + delay * 60; ctx.state.simSec = now + ahead;
@@ -58,7 +59,17 @@ const a = shift(at + 600, { age: 150 }), b = shift(at + 900, { age: 450 });
 ok('U9 官方資料中斷：不再往上加，車照原速往前，不會整排停在站前', a === v + 480 && b === a, a + ',' + b);
 ok('U10 快轉到 30 分後：用現在這一刻的落後往前推，不把車釘死', shift(at + 600, { ahead: 1800 }) === v + 480 && shift(at - 600, { ahead: 1800 }) === v);
 ok('U11 後面只剩終點或從來不報的站：不停', shift(s.at(-1).arrSec - 1, { idx: s.length - 2 }) === v);
+// 官方半途不再更新這班車：比它晚報到第 k 站的車，有兩班已報到它還沒報的第 n 站，才不再停著等
+const hist = runInContext('_traInferHist', ctx), T0 = midnight + (at + 1800) * 1000, row = (no, min, idx, late = 0) => hist.set(no, [...(hist.get(no) || []), [T0 + min * 60e3, idx, late, schedule.date]]);
+const follow = (list, own = [[-20, 0]]) => { runInContext('_traLost.clear()', ctx); hist.clear(); for (const [min, late] of own) row(String(tr.train), min, k, late); for (const [no, a, b] of list) { row(no, a, k); if (b != null) row(no, b, n); } return shift(at + 600); };
+ok('U13 後面只有一班先到（多半是待避讓快車）：照樣停著等', follow([['A1', -15, -5], ['A2', -10]]) === v + 480);
+ok('U14 比它早到第 k 站的車不算證據', follow([['A1', -25, -5], ['A2', -24, -4], ['A3', -15, -5]]) === v + 480);
+ok('U15 停在第 k 站讓兩班先過、官方還在加它的誤點：剛開走，照樣停著等', follow([['A1', -15, -5], ['A2', -10, -3]], [[-20, 0], [-12, 8], [-2, 18]]) === v + 480);
+ok('U16 後面兩班都已報到下一站：這班不在路上，不再停著擋車', follow([['A1', -15, -5], ['A2', -10, -1]]) === v);
+hist.clear(); ok('U17 放行以後，歷史被清掉也不會又停回去', shift(at + 900) === v);
+ok('U18 官方又報到新的一站：照新的誤點走', shift(at + 40, { idx: n, delay: 45 }) === 2700);
+runInContext('_traLost.clear()', ctx);
 ctx.TRA_UNREPORTED = false;
-ok('U12 開關關掉回到原本的做法', shift(at + 600) === v);
+ok('U19 開關關掉回到原本的做法', shift(at + 600) === v);
 console.log(`${pass}/${pass + fail} passed`);
 process.exit(fail ? 1 : 0);

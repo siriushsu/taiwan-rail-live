@@ -151,7 +151,7 @@ test('給電門：先合接觸器、過 0.2～0.9 秒才有力，不會頓；收
     assert.ok(wired ? on : train.state.contact === null, `${v.id} 有沒有主電路`);
     if (!wired) continue;
     assert.ok(on >= 0.1 && on < 0.45 && pull > on + 0.1 && pull > 0.2 && pull < 0.95, `${v.id} 接觸器 ${on?.toFixed(2)}、有力 ${pull?.toFixed(2)} 秒`);
-    if (!v.loco) assert.ok(jerkOf(ready(v), { power: 1 }, { max: 6 }) < 1.4, `${v.id} 起步衝動`);
+    if (!v.loco) assert.ok(jerkOf(ready(v), { power: 1 }, { max: 6 }) < (v.free ? 3 : 1.4), `${v.id} 起步衝動`);
     const peak = train.state.forces.traction;
     drive(train, COAST, { max: 5, each: (s, t) => { if (s.forces.traction < peak * 0.1) off ??= t; if (!s.contact) open ??= t; } });
     assert.ok(off < 1.5 && open > off, `${v.id} 收掉 ${off?.toFixed(2)}、斷開 ${open?.toFixed(2)} 秒`);
@@ -186,12 +186,12 @@ test('分段的車：抽頭、整流橋、弱磁一段一段升，每升一段�
   assert.ok(drive(rolling('700t', 100), { power: 1 }, { done: (s) => s.forces.traction > 5 }) < 1);
 });
 
-test('常用煞車的衝動：電車不超過 1.8 m/s³', () => {
+test('常用煞車的衝動：電車不超過 1.8 m/s³；沒有速限的雪橇跑得快，煞得比電車猛', () => {
   for (const v of VEHICLES.filter((x) => !x.loco && x.brake.type === 'ep')) {
     const train = rolling(v, v.vmaxKmh * 0.7);
     drive(train, COAST, { max: 1 });
     const most = jerkOf(train, { brake: 1 }, { done: (s) => s.v * KMH < 15 });
-    assert.ok(most < 1.8, `${v.id} ${most.toFixed(2)}`);
+    assert.ok(most < (v.free ? 5 : 1.8), `${v.id} ${most.toFixed(2)}`);
   }
 });
 

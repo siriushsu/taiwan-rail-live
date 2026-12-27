@@ -10,6 +10,25 @@ const HORN = {
   electric: { parts: [1, 0.42, -0.5, 0.2, 0.3, -0.12, 0.14, 0.05, -0.06], level: -17, up: [0.003], down: [0.012], bend: 0, settle: 0.05, sink: 0, late: 0.002, breath: null, air: -60, waver: 0.008, shimmer: 0.02 },
   whistle: { parts: [1, 0.13, 0.1, 0.03], level: -15.5, up: [0.05, 0.036], down: [0.07, 0.05], bend: -0.075, settle: 0.16, sink: -0.05, late: 0.075, breath: [[1500, 0.6, -5], [3600, 0.6, -3, 0.8, 1]], air: -17, waver: 0.09, shimmer: 0.05 },
 }
+// 點一下就放完一整段的，像雪橇的搖鈴：好幾段輪流，按著不放就接下一段。clip.hits：[起點, 長度]
+class Once {
+  constructor(sr, clip, { gain = 0 } = {}) { Object.assign(this, { sr, clip, trim: dB(gain) / 32768, was: false, k: 0, old: null, now: null }) }
+  add(L, R, n, on) {
+    const { sr, clip, trim } = this, dt = n / sr, { now } = this
+    if (on && (!now || now.at >= now.end || !this.was && now.age > 0.7)) {   // 連點：響一會兒以後才重來
+      this.old = now; const [from, len] = clip.hits[this.k++ % clip.hits.length]
+      this.now = { at: from, end: from + len, age: 0, g: trim }
+    }
+    this.was = on
+    for (const h of [this.old, this.now]) {
+      if (!h || h.at >= h.end) continue
+      const to = h === this.now ? trim : Math.max(0, h.g - trim * dt / 0.12)
+      put(L, clip.l, h.at * clip.sr, clip.sr / sr, n, h.g, to); put(R, clip.r || clip.l, h.at * clip.sr, clip.sr / sr, n, h.g, to)
+      h.g = to; h.at += dt; h.age += dt
+      if (!to) h.at = h.end
+    }
+  }
+}
 export class Horn {
   constructor(sr, p = {}) {
     const { horn = { type: 'air', notes: [400] } } = p, h = this.kind = HORN[horn.type] || HORN.air, dice = this.dice = new Noise(81), m = h.parts.length
@@ -22,7 +41,7 @@ export class Horn {
     this.breath = h.breath && new Jet(sr, h.breath, 82); this.spit = new Drift(sr, 0.012, 88)
   }
   set(on) { this.on = !!on }
-  take(clip) { for (const [, how] of uses(this.p, clip, ['horn'])) if (how.loop || clip.loop) this.next = new Hold(this.sr, clip, how) }
+  take(clip) { for (const [, how] of uses(this.p, clip, ['horn'])) this.next = new (how.loop || clip.loop ? Hold : Once)(this.sr, clip, how) }
   add(L, R, n) {
     if (this.next && !this.on && !this.was && !this.wind) { this.tape = this.next; this.next = null }   // 按到一半才送到的，等放開再換
     if (this.tape) { this.tape.add(L, R, n, this.on); return }

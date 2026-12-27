@@ -37,7 +37,7 @@ export function createGreet({ run, lines, vehicle, date, sure = false, night = (
       const { legIndex, stops } = run.legs[k], { stopA, stopB } = of.track.legs[legIndex], m = of.track.stations[legIndex].m;
       const v = Math.min(of.track.limit(m + stopB - 400), vehicle.vmaxKmh) / 3.6;
       if (open) out.push([m + stopA + AFTER, 0]);
-      out.at(-1)[1] = m + stopB - (stops ? v * v / slow + 5 * v : 0);
+      out.at(-1)[1] = m + stopB - (vehicle.free ? 0 : stops ? v * v / slow + 5 * v : 0);
       open = stops;
     }
     return out;

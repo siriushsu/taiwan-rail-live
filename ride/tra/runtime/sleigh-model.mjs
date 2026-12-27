@@ -449,7 +449,7 @@ export function buildSleigh(T, {flakes = 1800} = {}) {
 }
 
 // 雪花在鏡頭前後一個方盒裡循環。迎面速度取車速的三成多，看得出在飛、又還認得出是雪
-function snowfall(T, light, count) {
+export function snowfall(T, light, count) {
   const size = 128, canvas = document.createElement('canvas'); canvas.width = size * 4; canvas.height = size; const c = canvas.getContext('2d');
   for (let k = 0; k < 4; k++) {
     c.save(); c.translate(size * (k + .5), size / 2); c.fillStyle = c.strokeStyle = '#fff'; c.lineCap = 'round';
@@ -466,11 +466,11 @@ function snowfall(T, light, count) {
   for (let i = 0; i < count; i++) { for (let j = 0; j < 3; j++) seed[i * 3 + j] = Math.random(); kind.set([Math.random(), Math.random(), Math.random(), i / count], i * 4); }
   const SEAT = new T.Vector3(0, 6, -15.5);   // 坐在雪橇上：前方 32.5 公尺到身後 1.5 公尺
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(seed, 3)); g.setAttribute('kind', new T.BufferAttribute(kind, 4));
-  const uniforms = {map: {value: map}, drift: {value: new T.Vector3()}, mid: {value: SEAT.clone()}, height: {value: 800}, show: {value: 1}, amount: {value: 1}, time: {value: 0}, sky: light.sky, ground: light.ground, sun: light.sun, lamp: light.lamp, lampA: light.lampA, lampB: light.lampB};
+  const uniforms = {map: {value: map}, drift: {value: new T.Vector3()}, mid: {value: SEAT.clone()}, height: {value: 800}, show: {value: 1}, amount: {value: 1}, time: {value: 0}, blur: {value: 0}, sky: light.sky, ground: light.ground, sun: light.sun, lamp: light.lamp, lampA: light.lampA, lampB: light.lampB};
   const material = new T.ShaderMaterial({uniforms, transparent: true, depthWrite: false, toneMapped: false, fog: false,
     vertexShader: `
-uniform vec3 drift, mid, lamp, lampA, lampB, sky, ground, sun; uniform float height, show, amount, time;
-attribute vec4 kind; varying float vA, vCell, vTurn; varying vec3 vC;
+uniform vec3 drift, mid, lamp, lampA, lampB, sky, ground, sun; uniform float height, show, amount, time, blur;
+attribute vec4 kind; varying float vA, vCell, vTurn; varying vec3 vC, vLine;
 const vec3 BOX = vec3(26., 15., 34.);
 void main() {
   vec3 p = position * BOX + drift * vec3(1., floor(30. + 20. * kind.x) / 40., 1.);
@@ -479,16 +479,28 @@ void main() {
   vec4 w = modelMatrix * vec4(p, 1.), e = viewMatrix * w; float d = -e.z, wide = mix(.024, .085, kind.x * kind.x * kind.x);
   gl_Position = projectionMatrix * e;
   float px = wide * projectionMatrix[1][1] * height / max(d, .1);
-  gl_PointSize = clamp(px, 1.6, height * .05);
+  gl_PointSize = clamp(px, 1.6, height * .05); vLine = vec3(1., 0., 1.);
+  if (blur > 0. && d > .55) {   // 跑得快，一片雪拉成一條線：頭在這裡，尾在 blur 公尺前
+    vec4 t = projectionMatrix * (viewMatrix * (modelMatrix * vec4(p - vec3(0., 0., blur), 1.))); vec2 half_ = .5 * height * vec2(projectionMatrix[1][1] / projectionMatrix[0][0], 1.);
+    vec2 way = (gl_Position.xy / gl_Position.w - t.xy / t.w) * half_; float far = length(way), wide_ = clamp(px * .6, 1.6, height * .0055), size = min(far + wide_, height * .11);
+    if (far > wide_ * .6) { way /= far; gl_Position.xy -= way * (size - wide_) * .5 / half_ * gl_Position.w; gl_PointSize = size; vLine = vec3(way.x, -way.y, wide_ / size); }
+  }
   vA = show * smoothstep(.55, 1.5, d) * smoothstep(34., 20., d) * min(1., px / 1.6) * step(kind.w, amount);
   vCell = px > 9. ? 1. + floor(kind.y * 2.99) : 0.; vTurn = kind.z * 6.28 + time * (kind.y - .5) * 2.4;
   vec3 a = lampA - w.xyz, b = lampB - w.xyz;
   vC = (sky + ground) * .62 + sun * .45 + lamp * (1. / (.6 + .5 * dot(a, a)) + 1. / (.6 + .5 * dot(b, b))) + vec3(.17, .18, .2);
 }`,
     fragmentShader: `
-uniform sampler2D map; varying float vA, vCell, vTurn; varying vec3 vC;
+uniform sampler2D map; varying float vA, vCell, vTurn; varying vec3 vC, vLine;
 void main() {
-  vec2 q = gl_PointCoord - .5; float s = sin(vTurn), c = cos(vTurn); q = vec2(c * q.x - s * q.y, s * q.x + c * q.y) * 1.02;
+  vec2 q = gl_PointCoord - .5;
+  if (vLine.z < 1.) {
+    float r = .5 * vLine.z, u = dot(q, vLine.xy), e = length(vec2(max(abs(u) - .5 + r, 0.), dot(q, vec2(-vLine.y, vLine.x)))) / (r * mix(.45, 1., u + .5)); if (e > 1.) discard;   // 頭粗尾細，尾巴淡掉
+    gl_FragColor = vec4(min(vC, vec3(1.05)), (1. - e * e) * vA * smoothstep(-.55, .3, u) * .9);
+    #include <colorspace_fragment>
+    return;
+  }
+  float s = sin(vTurn), c = cos(vTurn); q = vec2(c * q.x - s * q.y, s * q.x + c * q.y) * 1.02;
   if (max(abs(q.x), abs(q.y)) > .5) discard;
   float a = texture2D(map, vec2((q.x + .5 + vCell) / 4., q.y + .5)).a * vA; if (a < .01) discard;
   gl_FragColor = vec4(min(vC, vec3(1.05)), a);
@@ -496,8 +508,8 @@ void main() {
 }`});
   const points = new T.Points(g, material); points.name = 'snow'; points.frustumCulled = false; points.renderOrder = 20;
   points.onBeforeRender = r => { const target = r.getRenderTarget(); uniforms.height.value = target ? target.height : r.domElement.height; };
-  return {points, aim(at) { uniforms.mid.value.copy(at || SEAT); }, update(seconds, dt, v, open, heavy) {
+  return {points, aim(at) { uniforms.mid.value.copy(at || SEAT); }, update(seconds, dt, v, open, heavy, blur = 0) {
     const d = uniforms.drift.value; d.x += dt * (.35 + .25 * Math.sin(seconds * .13)); d.y -= dt * 1.15; d.z += dt * (v * .36 + .25);
-    d.x %= 26 * 40; d.y %= 15 * 40; d.z %= 34 * 40; uniforms.time.value = seconds % 3600; uniforms.show.value = open; uniforms.amount.value = heavy; points.visible = open > .01;
+    d.x %= 26 * 40; d.y %= 15 * 40; d.z %= 34 * 40; uniforms.time.value = seconds % 3600; uniforms.show.value = open; uniforms.amount.value = heavy; uniforms.blur.value = blur; points.visible = open > .01;
   }};
 }

@@ -22,7 +22,7 @@ function picker() {
 function paintList(el, list) {
   if (inApp) return;
   if (account.pass && !shelf) lists().then((all) => { shelf = all; repaint(); }).catch(() => {});
-  const row = el.querySelector('.mu-list'), kind = account.pass ? shelf && 'pick' : el.ask && 'ask';
+  const row = el.querySelector('.mu-list'), kind = now().carols ? null : account.pass ? shelf && 'pick' : el.ask && 'ask';
   if (row.dataset.kind !== String(kind)) {
     row.dataset.kind = String(kind);
     row.hidden = !kind;

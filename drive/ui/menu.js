@@ -533,7 +533,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
     function viewDepart() {
       const { dir, line } = s;
       const last = dir.stations.length - 1;
-      const vehicle = data.vehicles.find(v => v.id === s.vehicleId), sets = vehicle && data.consists(vehicle, dir.id);
+      const vehicle = data.vehicles.find(v => v.id === s.vehicleId), sets = vehicle && data.consists(vehicle, dir.id), santa = vehicle?.id === 'xmas-sleigh';   // 雪橇只有一種開法，不問難度
       const fixed = !!(s.service || s.task);
       const options = (first, end) => dir.stations.slice(first, end + 1).map((st, i) =>
         h('option', { value: String(first + i) }, stationName(st.name)));
@@ -553,12 +553,12 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
         !fixed && choice('menu.time', [['now', t('menu.now')], ...Object.keys(TIMES).map(k => [k, `${t(`menu.${k}`)} ${clockText(TIMES[k])}`])],
           s.time, v => { s.time = v; }),
         !underground(dir.id) && choice('menu.weather', ['auto', 'clear', 'overcast', 'rain', 'fog'].map(k => [k, t(`weather.${k}`)]), s.weather, v => { s.weather = v; }),
-        (s.duty || !PEDALS.includes(s.assist)) && choice('menu.controls', [[false, t('menu.full')], [true, t('menu.simple')]], s.simple, v => { s.simple = v; }),
+        !santa && (s.duty || !PEDALS.includes(s.assist)) && choice('menu.controls', [[false, t('menu.full')], [true, t('menu.simple')]], s.simple, v => { s.simple = v; }),
         !s.duty && choice('menu.events', [[true, t('menu.on')], [false, t('menu.off')]], s.events, v => { s.events = v; }, t('menu.events.note')),
         sets?.length > 1 && choice('menu.consist', sets.map(c => [c.id, pickText(c.name)]), s.consistId, v => { s.consistId = v; }),
         vehicle?.urls?.length > 0 && h('p', { class: 'dm-links' }, h('span', null, t('menu.sources')),
           vehicle.urls.map(url => h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, new URL(url).hostname))));
-      const levels = !s.task && h('fieldset', { class: 'dm-levels' }, h('legend', null, t('menu.assist')), ['easy', 'own', 'standard', 'real', hasDuty(dir.id) && 'duty'].filter(Boolean).map(k =>
+      const levels = !s.task && !santa && h('fieldset', { class: 'dm-levels' }, h('legend', null, t('menu.assist')), ['easy', 'own', 'standard', 'real', hasDuty(dir.id) && 'duty'].filter(Boolean).map(k =>
         h('button', { type: 'button', 'data-level': k, 'aria-pressed': String(s.duty ? k === 'duty' : s.assist === k), onclick: () => { if (k === 'duty') return go('duty'); drop(); s.assist = k; render(); } }, h('b', null, t(`assist.${k}`)), h('span', null, t(`assist.${k}.note`)))));
       return [
         header(s.task ? t(`${s.mode}.${s.task.id}.t`) : t('menu.confirm'), !s.task && 3, s.task?.key && dateText(s.task.config.date)),

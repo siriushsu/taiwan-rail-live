@@ -180,7 +180,7 @@ export function createSafety({ vehicle, track, assist = 'standard', emit = () =>
     return { now, next: next ? { kmh: next.kmh, dist: next.m - m } : null };
   }
 
-  const whistle = WHISTLE[line], duties = dutiesOf(track, whistle, wired);
+  const whistle = WHISTLE[line], free = !!vehicle.free, duties = free ? [] : dutiesOf(track, whistle, wired);   // free：不受號誌管，沒拉韁繩就不停
   const limited = pick(LIMITED, track.id), backing = pick(BACKING, track.id);
 
   // ── 狀態 ────────────────────────────────────────────────
@@ -201,6 +201,7 @@ export function createSafety({ vehicle, track, assist = 'standard', emit = () =>
     for (const p of seen) {
       if (!(p.m > lastM && p.m <= m)) continue;
       if (p.wayside !== false) emit('signal', { aspect: p.aspect, kmh: p.kmh, name: p.name, kind: p.kind });
+      if (free) continue;
       route = p.kmh || null;                                // 注意、中速的 60 管到下一架號誌機
       if (p.kmh === 0) {
         violate('spad');
@@ -218,6 +219,7 @@ export function createSafety({ vehicle, track, assist = 'standard', emit = () =>
     };
     for (let i = z + 1; i < zones.length && zones[i].m - m < far; i++) add(zones[i].m - m, zones[i].kmh, 'curve');
     for (const p of seen) {
+      if (free && p.kind !== 'end') continue;
       if ((p.m > m || p.wayside === false) && p.kmh !== null && p.kmh !== undefined) add(p.m - m - (BEFORE[p.kind] ?? 50), p.kmh, p.kind === 'end' ? 'end' : p.kind === 'authority' ? 'train' : 'signal');
     }
     return list;
@@ -411,7 +413,7 @@ export function createSafety({ vehicle, track, assist = 'standard', emit = () =>
         if (v) parking = { dist: left, need: use(left), brakeIn: (left - LAND.d - distance(Math.max(v, LAND.v), LAND.v, k, slope)) / Math.max(0.3, v) - wait };
         const n = !v ? 1 : rest < 0.1 || (v < 0.3 && rest < 1.5) ? Math.max(0.1, (0.3 - slope) / rate(v)) : use(rest - (settled || docking ? 0 : v * wait));
         // 開始幫忙就一路扶到停妥，中途不放手。上坡會停不到位就補一點力
-        docking = v > 0 && (docking || n > (played ? k : on));
+        docking = v > 0 && (docking || n > (played ? k : on) && (played || !free || !!snap.leg?.last || !!snap.leg?.turn));
         if (pressed || docking || (!v && left < 1)) {
           if (n >= need || need <= 0) { need = Math.max(0, n); helper = 'stop'; }
           cut = true;

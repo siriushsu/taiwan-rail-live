@@ -4,7 +4,8 @@ import { sounding } from './engine.js'
 import { account, listen as onAccount } from '../core/account.js'
 import { inApp, boot, hear, post } from '../core/app.js'
 
-const SHARED = 'trainmap-music', ON = 'drive.music', LIST = 'drive.music.list'
+const SHARED = 'trainmap-music', ON = 'drive.music', LIST = 'drive.music.list', CAROL = 'drive.carols'
+const CAROLS = ['Jingle Bells', 'Deck the Halls', 'Joy to the World', 'Silent Night'].map(n => `Christmas/${n}.mp3`)   // 開聖誕老人的雪橇時放的
 const LOUD = 0.7                        // 音量拉到底的增益。實際用平方：預設一半時比開動中的車聲小 6 dB 左右，停站時聽得清楚
 const DUCK = 0.35, UNDER = 0.08         // 報站、鳴笛時剩幾成、最多多大聲。音量拉到底，報站也要聽得到
 const CUES = { guard: 1600, check: 1600, greet: 1600, violation: 1600, fail: 2500 }   // 這些事件會出提示音，壓低幾毫秒
@@ -14,6 +15,7 @@ const site = path => new URL('../../' + encodeURI(path), import.meta.url).href
 
 const save = (key, value) => { try { localStorage.setItem(key, value) } catch {} }
 const shared = () => { try { return JSON.parse(localStorage.getItem(SHARED)) || {} } catch { return {} } }
+const quiet = () => { try { return localStorage.getItem(CAROL) === '0' } catch { return false } }
 const wanted = () => { try { return localStorage.getItem(ON) === '1' } catch { return false } }
 
 const audio = new Audio()
@@ -25,7 +27,10 @@ let state = 'off'                       // off、loading、playing、failed
 let waiting = !inApp && wanted()        // 上次開著，等第一次點擊瀏覽器才准出聲
 let held = false, muted = false, cut = false, hiddenAt = -1e9, low = false, lowTo = 0, resting, lifting, getting, asking
 let ahead = null                        // 先抓好的下一首：{ src, stop, url }
+let back = null                         // 下車後要接回的那一首停在幾秒，平常是 null
+let carol = null                        // 開雪橇的時候是上車之前的樣子 { on, list, at, loaded, sec }，平常是 null
 const ears = new Set()
+const native = () => inApp && !carol    // 放在 App 裡由 App 的播放器放；聖誕歌只有這一頁有，自己放
 
 const live = () => state === 'loading' || state === 'playing'
 const set = next => { state = next; for (const f of ears) f() }
@@ -42,12 +47,16 @@ const songs = () => book ??= fetch(site('data/music.json')).then(r => r.json()).
 // 沒有通行證就放免費的那批，選過的歌單先記著
 const using = () => account.pass && catalog?.pools.find(p => p.id === chosen && p.tracks.length)
 function fill() {
+  if (carol) return false               // 下車再說
   const pool = using()
   if (!catalog || loaded === (pool?.id ?? '')) return false
-  loaded = pool?.id ?? ''; list = shuffle((pool || catalog.free).tracks.map(x => x.src)); at = -1
+  back = null; loaded = pool?.id ?? ''; list = shuffle((pool || catalog.free).tracks.map(x => x.src)); at = -1
+  forget()
+  return true
+}
+function forget() {
   ahead?.stop.abort(); if (ahead?.url && ahead.url !== audio.src) URL.revokeObjectURL(ahead.url)
   ahead = null
-  return true
 }
 // 通行證確認了、到期了：這首放完再換
 onAccount(what => { if (what === 'pass') { fill(); for (const f of ears) f() } })
@@ -70,7 +79,10 @@ async function fetchNext() {
   } catch { if (ahead === one) ahead = null }
 }
 function load() {
-  if (++at >= list.length) { shuffle(list); at = 0 }
+  const from = back
+  back = null
+  if (from !== null) audio.addEventListener('loadedmetadata', () => { audio.currentTime = from }, { once: true })
+  else if (++at >= list.length) { shuffle(list); at = 0 }
   playing = list[at]
   const was = audio.src, ready = ahead?.src === list[at] && ahead.url
   clearTimeout(getting); ahead?.stop.abort()
@@ -83,7 +95,7 @@ function load() {
 
 async function play(another) {
   clearTimeout(resting); clearTimeout(asking); waiting = held = cut = false; fails = 0
-  save(ON, '1')
+  save(carol ? CAROL : ON, '1')
   // iPhone 不准網頁改播放器的音量，所以接到增益節點
   if (!ctx) {
     ctx = new (window.AudioContext || window.webkitAudioContext)(); gain = new GainNode(ctx, { gain: 0 })
@@ -95,7 +107,7 @@ async function play(another) {
     try { await songs() } catch { return rest('failed') }
     if (!live()) return                 // 等的時候又關掉了
   }
-  if (another || at < 0 || audio.error) load()
+  if (another || at < 0 || back !== null || audio.error) load()
   start()
 }
 function start() {
@@ -144,7 +156,7 @@ let far = { playing: false, title: '', ...boot.music }
 hear('music', m => { far = m; for (const f of ears) f() })
 const tell = (op, more) => post({ type: 'music', op, ...more })
 
-export const now = () => inApp ? { state: far.playing ? 'playing' : 'off', on: far.playing, name: far.title, vol, list: '' } : ({ state, on: live(), name: name(), vol, list: using()?.id ?? '' })
+export const now = () => native() ? { state: far.playing ? 'playing' : 'off', on: far.playing, name: far.title, vol, list: '' } : ({ state, on: live(), name: name(), vol, list: carol ? '' : using()?.id ?? '', carols: !!carol })
 /** 有歌的歌單，照首頁的順序：[{ id, family }]。清單還沒下載就先去拿 */
 export const lists = async () => { await songs(); return catalog.pools.filter(p => p.tracks.length).map(({ id, family }) => ({ id, family })) }
 /** 選歌單，空字串是隨機。正在放就馬上換，沒在放就開始放 */
@@ -154,15 +166,39 @@ export async function choose(id) {
 }
 export const listen = f => ears.add(f)
 export function toggle() {
-  if (inApp) return tell('toggle')
+  if (native()) return tell('toggle')
   if (!live()) return play()
-  save(ON, '0'); rest('off')
+  save(carol ? CAROL : ON, '0'); rest('off')
 }
-export const next = () => inApp ? tell('next') : play(true)
+export const next = () => native() ? tell('next') : play(true)
 export function volume(v) { vol = v; level(0.05); save(SHARED, JSON.stringify({ ...shared(), vol })) }
+/** 開聖誕老人的雪橇換成聖誕歌，下車接回原本的那一首。預設會放；關掉的話下次也不放，跟平常的音樂分開記 */
+export function carols(on) {
+  if (on === !!carol) return
+  let go
+  if (on) {
+    const was = inApp ? far.playing : live() || waiting
+    if (inApp && was) tell('toggle')
+    carol = { on: was, list, at, loaded, sec: audio.currentTime || 0 }
+    list = [CAROLS[0], ...shuffle(CAROLS.slice(1))]; at = -1; playing = ''; go = !quiet()
+  } else {
+    const was = carol
+    ;({ list, at, loaded } = was)
+    carol = null; back = at < 0 ? null : was.sec; playing = list[at] ?? ''
+    fill()                              // 開車途中通行證確認了、到期了，現在換歌單
+    if (inApp && was.on) tell('toggle')
+    go = !inApp && was.on
+  }
+  forget(); waiting = false
+  held = !!go && muted                  // 關著聲音就先記著，取消靜音再放
+  if (go && !muted) play(on)
+  else if (live()) rest('off')
+  else for (const f of ears) f()
+}
 /** 遊戲的靜音：停在那一秒，取消靜音再接著放 */
 export function mute(on) {
-  if (inApp) { if (muted !== on) tell('mute', { on }); muted = on; return }
+  if (inApp && muted !== on) tell('mute', { on })
+  if (native()) { muted = on; return }
   muted = on
   if (on && (live() || state === 'failed')) { held = true; rest('off') } else if (!on && (held || waiting)) play()
 }
@@ -170,7 +206,7 @@ export function mute(on) {
 export function duck(ms) {
   const end = performance.now() + ms
   if (end < lowTo) return
-  if (inApp) { if (far.playing && end - lowTo > 150) { lowTo = end; tell('duck', { ms }) } return }
+  if (native()) { if (far.playing && end - lowTo > 150) { lowTo = end; tell('duck', { ms }) } return }
   lowTo = end; clearTimeout(lifting)
   if (!low) { low = true; level(0.08) }
   lifting = setTimeout(() => { low = false; level(0.5) }, ms)

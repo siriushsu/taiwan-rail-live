@@ -49,6 +49,7 @@ export function createCues() {
   let id = null, since = 0, urge = false, next = null, asked = 0;
   /** tip：prompt.js 這一格選的那一句的鍵 */
   return (snap, tip) => {
+    if (snap.free) return snap.step?.point === 'horn' ? { id: 'horn', text: t('cue.horn'), urge: true, zone: null } : null;
     const [want, now] = pick(snap, tip) ?? [null, false];
     if (want !== next) { next = want; asked = snap.t; }
     if (next !== id && (tip === 'tip.rolling' || snap.t - asked >= STEADY)) { id = next; since = snap.t; }

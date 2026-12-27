@@ -1019,5 +1019,7 @@ void main() {
     },
     /** 這一處的人一起揮手 */
     cheer(id) { const site = sites.get(id); if (site) site.cheered = true; },
+    /** 這一處站在最前面的人在場景裡的位置；還沒搭好是 null */
+    folkAt(id) { const site = sites.get(id), f = site?.friends[0]; return f ? site.root.localToWorld(site.root.position.clone().set(...f.at)) : null; },
   });
 })();

@@ -371,7 +371,9 @@ const widths = [360, 375, 414, 768];
 // 12/28：台鐵誤點車留在站上的門檻 trahold3x1228。
 // 12/28：開列車邊緣滑動 driveedge1227、最省畫質也重播 drivereplay1227。
 // 12/28：列車視角與開列車的河流 ridewater1227。
-const expectedHistoryCount = 915;
+// 12/28：開列車聖誕老人雪橇改版 drivesleigh1228。
+// 12/28：台鐵官方半途停止更新的車不再擋路 tralost1228。
+const expectedHistoryCount = 917;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

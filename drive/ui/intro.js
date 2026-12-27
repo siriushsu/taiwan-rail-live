@@ -8,14 +8,16 @@ import { sidewaysTip } from './sideways.js';
 
 // 踏板上的圖示跟開車時的一樣
 const key = (id, x, y) => `<g class="di-key"><rect x="${x}" y="${y}" width="36" height="27" rx="7"/>${SIGNS[id].replace('<svg', `<svg x="${x + 7}" y="${y + 2.5}" width="22" height="22"`)}</g>`;
-const STEPS = {
-  go: `<g class="di-train"><path d="M4 7h16q9 0 12 15H4z"/><path d="M9 14h4M17 14h4"/></g><path d="M3 27h58"/>${key('go', 14, 34)}`,
+// 圖示會跟著車換（ui/sleigh.js），打開這一頁的時候才畫
+const TRAIN = '<path d="M4 7h16q9 0 12 15H4z"/><path d="M9 14h4M17 14h4"/>';
+const arts = () => ({
+  go: `<g class="di-train">${SIGNS.car ?? TRAIN}</g><path d="M3 27h58"/>${key('go', 14, 34)}`,
   horn: `${key('horn', 0, 20)}<path class="di-wave" d="M41 27q4 6.5 0 13"/><circle cx="54" cy="18" r="5"/><path d="M54 25v16M54 41l-5 12M54 41l5 12M54 29l-6 8"/><path class="di-arm" d="M54 29l7-10"/>`,
   brake: `<rect class="di-ring" x="9" y="13" width="46" height="37" rx="12"/>${key('brake', 14, 18)}`,
-};
+});
 // 上手：[文字的代號, 圖, 按哪一顆]
 const EASE = `<path class="di-mark" d="M53 4v19M53 5h9v8h-9"/><path d="M3 27h58"/><g class="di-short"><path d="M2 9h15q9 0 11 13H2z"/><path d="M7 15h4M15 15h4"/></g>${key('brake', 14, 34)}`;
-const OWN = [['limit', STEPS.go, 'go'], ['hold', STEPS.brake, 'brake'], ['ease', EASE, 'brake']];
+const owned = ({ go, brake }) => [['limit', go, 'go'], ['hold', brake, 'brake'], ['ease', EASE, 'brake']];
 // 真把手：一支調速、一支煞車，再來是停站時輪到自己按的那一顆。單把手的車是同一支往上往下；兩支的，推哪邊要等駕駛室載好才知道，這裡不說
 const small = (sign) => SIGNS[sign].replace('<svg', '<svg x="0" y="20" width="24" height="24"');
 const slot = (sign, far) => `<path d="M44 6v52M39 6h10M39 32h10M39 58h10"/><g class="di-key" style="--far:${far}px"><rect x="32" y="25" width="24" height="14" rx="6"/></g>${small(sign)}`;
@@ -60,7 +62,7 @@ export function openIntro({ own = false, lever = null, judge = null, strict = fa
   const pages = [
     lever && { title: 'intro.lever', list: real(lever.names, lever.vehicle), notes: [strict ? !lever.names.single && ['intro.note.free', { zero: lever.names.brake.zero }] : ['intro.note.screen'], strict && !judge && dial, lever.names.way && ['intro.note.steam', { key: lever.names.way.name }], !lever.names.way && lever.names.indep && ['intro.note.loco', { key: lever.names.indep }], keys && typed(lever)] },
     judge && { title: `intro.${judge.id}`, list: judged(judge, lever), notes: judge.id === 'duty' ? [['intro.note.duty'], dial, space, ['intro.note.late']] : [['intro.note.stop', { d: judge.tol }], dial, space, judge.system !== 'none' && [/^(atp|sight)$/.test(judge.system) ? 'intro.note.green' : 'intro.note.code']] },
-    !lever && !judge && { title: own ? 'intro.own' : 'intro.title', list: (own ? OWN : Object.keys(STEPS).filter((id) => people || id !== 'horn').map((id) => [id, STEPS[id], id])).map(pedal), notes: [['intro.note.sign'], own && ['intro.note.own']] },
+    !lever && !judge && { title: own ? 'intro.own' : 'intro.title', list: (own ? owned(arts()) : Object.entries(arts()).filter(([id]) => people || id !== 'horn').map(([id, art]) => [id, art, id])).map(pedal), notes: [['intro.note.sign'], own && ['intro.note.own']] },
   ].filter(Boolean);
   let page = 0;
   const more = () => page < pages.length - 1, title = t(pages[0].title);

@@ -72,7 +72,9 @@ export function createSteps() {
     const now = Math.abs(snap.v) * 3.6;
     if (own && snap.grade < -STEEP && (foot && easing ? now > safety.legalKmh - GAP : now + Math.max(0, snap.a) * 3.6 * 1.5 > safety.legalKmh + 1)) { easing = rolling = true; return hold('run', 'hill', { k: Math.round(safety.legalKmh) }, 'brake'); }
     easing = false;
-    if (friend && cue > 2) return say('run', friend.kind === 'train' ? 'hail' : 'horn', { name: friend.name }, 'horn', 'tap');
+    if (friend && (snap.free || cue > 2)) return say('run', friend.kind === 'train' ? 'hail' : 'horn', { name: friend.name }, 'horn', 'tap');
+    // 雪橇：愛開多快就多快，要不要停也隨他，只在沒動的時候說怎麼走；最後一站自己停
+    if (snap.free && !input.braked) return safety.helper === 'stop' ? say('brake', 'helped', left) : Math.abs(snap.v) < 4 && !(input.power > 0) ? hold('go', 'go', { station }, 'go') : null;
     if (leg.stops && input.braked && !(climb && cue > 0)) return say('brake', toStop <= -0.05 ? 'past' : 'coming', left);   // 按過就放開了，車子會自己停好
     if (leg.stops && safety.helper === 'stop') return hold('brake', 'helped', left, 'brake', { tone: 'warn' });
     if (cue <= 0) return hold('brake', 'brake', left, 'brake', { ring: 0, tone: 'warn' });
@@ -98,6 +100,7 @@ export function createSteps() {
   // 上手：換句至少隔 STAY 秒。停好、換階段、超速與車子出手幫忙不等
   function calm(snap) {
     const step = next(snap);
+    if (!step) return shown = null;
     since += (snap.dt || 0) / Math.max(1, snap.scale || 1);
     if (snap.assist === 'own' && shown && step.id !== shown.id && since < STAY && snap.phase === 'running' && shown.phase === 'running' && !/^(parked|nudge|over|fast|limit|helped|brake)$/.test(step.id)) return shown.step;
     if (step.id !== shown?.id) since = 0;

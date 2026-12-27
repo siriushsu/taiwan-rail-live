@@ -351,11 +351,12 @@
   // 聖誕老人的雪橇（虛構）：露天，木板拼的彎弧前板、金色捲邊。手套拉著韁繩當把手，前面兩頭馴鹿
   const WOOD = [0x8f5d35, 0x7d4f2c, 0x9a673c], GOLD = 0xd9a441, RED = 0xb0252a, FUR = 0xf4eee0, HIDE = 0x9c6135, MANE = 0xe6d3b1, HORN = 0xcfb488, REIN = 0x5d2019;
   const sleigh = {
-    sketch:true, vmax:130, floor:1.3, eye:[0, 1.42, 1.5],
+    sketch:true, vmax:400, floor:1.3, eye:[0, 1.42, 1.5],
     colors:{wall:0xffffff}, shell:{w:2.3, h:2.2, depth:2.4}, front:{sill:.4},
     build(b) {
       const {T} = b, put = (s, m, color, gloss, o) => b.put(s, m, color, {gloss, ...o}), glow = read => b.lamps.push(read) - 1;
-      b.body = new Batch();      // 露天的，不要牆和車頂
+      b.body = new Batch();      // 露天的，不要牆和車頂，也沒有玻璃跟雨刷
+      b.panes.length = 0;
 
       // 前板：平面是一段弧，中間低、兩側高。u 從左 −1 到右 1
       const N = 13, edge = u => [1.04*Math.sin(u*1.25)/Math.sin(1.25), .85 + .42*u*u, .88 - .6*Math.cos(u*1.25)], ring = Array.from({length:N + 1}, (_, j) => edge(j/N*2 - 1));
@@ -395,7 +396,7 @@
         b.block({...o, size:[w, .225, .02], r:.07, color:GOLD, gloss:.8});
         b.block({...o, name, lift:.01, size:[w - .03, .195, .02], r:.055, color:0x6b4023, gloss:.35});
       }
-      b.gauge({on:'middle', at:[0, 0], r:.09, rim:C.brass, major:20, minor:4, zones:[[110, 130, '#c0392b']], hands:[['speed', '#5a1512']]});
+      b.gauge({on:'middle', at:[0, 0], r:.09, rim:C.brass, major:50, minor:4, hands:[['speed', '#5a1512']]});
       b.gauge({on:'left', at:[0, 0], r:.076, rim:C.brass, unit:'kPa', max:500, major:100, minor:2, name:'煞車', hands:[['cylinder', '#5a1512']]});
       for (const k of [-1, 1]) b.pipe({on:'right', pts:[[-.17, k*.079, .012], [.17, k*.079, .012]], r:.01, seg:8, color:GOLD, gloss:.8});
       b.screen({on:'right', at:[0, 0], size:[.3, .148], edge:0, d:.004, hz:2, back:'#ecdcb4', draw(c, s, w, h) {
@@ -420,9 +421,12 @@
       }
 
       // 馴鹿：y 從軌面算、z 從臀部往前算。後腿被前板和身體擋住，不做
-      const gait = s => Math.min(1, Math.abs(s.v)/5);
+      // 步伐跟著車速：越快腳步越密、跨得越大。再快也不超過一秒五步，不然看起來會倒著跑；步數自己累加，車速一變才不會跳一下
+      let steps = 0, last = 0;
+      const gait = s => Math.min(1, Math.abs(s.v)/5)*(1 + .5*Math.min(1, Math.abs(s.v)/80));
+      const stride = s => { const dt = s.t - last; last = s.t; if (dt > 0 && dt < 1) steps += dt*(5 + 27*(1 - Math.exp(-Math.abs(s.v)/28))); return steps; };
       for (const k of [-1, 1]) {
-        const spot = (x, y, z) => [k*.74 + x, y - 1.3, -2.7 - z], beat = k*.95, body = b.place({at:spot(0, .98, 0), face:[180, 0]}), rock = b.part(body, 'x', s => 2.2*gait(s)*Math.sin(s.t*13 + beat), 30);
+        const spot = (x, y, z) => [k*.74 + x, y - 1.3, -2.7 - z], beat = k*.95, body = b.place({at:spot(0, .98, 0), face:[180, 0]}), rock = b.part(body, 'x', s => 2.2*gait(s)*Math.sin(stride(s) + beat), 60);
         const on = (s, m, color, gloss) => put(s, m, color, gloss, {part:rock}), off = (m, x, y, z) => m.clone().multiply(new T.Matrix4().makeTranslation(x, y, z));
         on(turned([[0, 0], [.11, .02], [.18, .1], [.2, .28], [.18, .55], [.195, .8], [.2, .95], [.15, 1.1], [0, 1.16]], 14), body, HIDE, .06);
         on(turned([[0, -.05], [.045, -.03], [.05, .01], [.02, .05]], 8), off(body, 0, .1, 0), MANE, .03);
@@ -437,7 +441,7 @@
           for (const [r, ...pts] of [[.016, [.045, .06, 0], [.11, .22, -.07], [.23, .36, -.11], [.27, .52, -.05], [.2, .66, .04]], [.012, [.1, .2, -.06], [.12, .3, .12]], [.012, [.23, .36, -.11], [.37, .43, -.15]], [.012, [.27, .5, -.06], [.38, .59, -.1]]])
             on(pipe(pts.map(([x, y, z]) => [e*x, y, z]), r, 5, .08), head, HORN, .1);
           const hip = b.place({at:spot(e*.1, .95, .92), face:[180, -90]});
-          put(turned([[.075, -.02], [.062, .2], [.034, .46], [.027, .76], [.036, .85], [.04, .94], [0, .95]], 8), hip, 0x6f4124, .05, {part:b.part(hip, 'x', s => 30*gait(s)*Math.sin(s.t*13 + beat + e*.6), 30)});
+          put(turned([[.075, -.02], [.062, .2], [.034, .46], [.027, .76], [.036, .85], [.04, .94], [0, .95]], 8), hip, 0x6f4124, .05, {part:b.part(hip, 'x', s => 30*gait(s)*Math.sin(stride(s) + beat + e*.6), 60)});
         }
         b.pipe({pts:[spot(-k*.2, .9, .56), [k*.42, -.62, -.2]], r:.009, seg:4, color:REIN, gloss:.2});
       }

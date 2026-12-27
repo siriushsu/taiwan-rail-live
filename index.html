@@ -6382,20 +6382,22 @@ const takeEarlyMore = (() => {
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
+        <li data-cl-of="tralost1228"><span class="d">12/28</span><span>台鐵：官方半途不再更新的誤點車，比較不會停在路上擋住後面的車。</span></li>
+        <li data-cl-of="drivesleigh1228"><span class="d">12/28</span><span>開列車：聖誕老人雪橇改用韁繩駕駛，沒有速限，每一站停不停都隨你。沿路可以拋禮物，還有雪花和聖誕歌。</span></li>
         <li data-cl-of="ridewater1227"><span class="d">12/28</span><span>列車視角和開列車的河流重新畫過：河水有自己的水面，順著河道往下流，不再貼著地面起伏。大河、海邊和側窗看到的倒影也修正了。</span></li>
         <li data-cl-of="tainanride1227"><span class="d">12/28</span><span>列車視角和開列車經過臺南，改走 10/17 通車的地下線，停地下的臺南站。想看或想開以前的地面線，用「臺南路段」切換，舊臺南站也在。隧道深度是推估的。</span></li>
         <li data-cl-of="tainancity1227"><span class="d">12/28</span><span>台南地面鐵道的兩頁歷史重播重新建模：沿線多了街道、房子、路樹和平交道，光線跟著當天的日出日落走。沒有資料可查的房子是示意，頁面裡有說明。</span></li>
         <li data-cl-of="trahold3x1228"><span class="d">12/28</span><span>台鐵誤點車停在站上時，官方連續三次回報它還在同一站，地圖就讓它留在月台，比較不會開出去又被拉回來。</span></li>
         <li data-cl-of="driveedge1227"><span class="d">12/28</span><span>開列車：手指從手機邊緣滑進來，比較不會不小心退回地圖了。按「出發」後還在載入時按返回，也會先提醒一次。</span></li>
         <li data-cl-of="drivereplay1227"><span class="d">12/28</span><span>開列車：手機自動改用最省的畫質時，停妥後一樣會重播進站，也看得到旅客上下車。</span></li>
-        <li data-cl-of="rideperf1227"><span class="d">12/27</span><span>列車視角和開列車在手機上更順：畫質不變，下雨、晚上和進出站時比較不會卡頓。</span></li>
-        <li data-cl-of="stationtrack1227"><span class="d">12/27</span><span>新版地景：新營、龍井、清水、苑裡、通霄、新埔、富岡、宜蘭、龜山等站的天橋，以及壽豐、礁溪、四城的月台，不再壓在鐵軌上（謝謝網友回報）。</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
       <details class="foot-more">
         <summary>完整更新歷史（依主題分類）</summary>
         <ul class="foot-list">
+        <li data-cl="tralost1228"><span class="d">12/28</span><span>台鐵：官方半途不再更新的誤點車，比較不會停在路上擋住後面的車。</span></li>
+        <li data-cl="drivesleigh1228"><span class="d">12/28</span><span>開列車：聖誕老人雪橇改用韁繩駕駛，沒有速限，每一站停不停都隨你。沿路可以拋禮物，還有雪花和聖誕歌。</span></li>
         <li data-cl="taigifix1227"><span class="d">12/28</span><span>台語站名：彰化改念當地說的 Tsiong-huà，車站看板和開列車的報站都換了；開列車另外重錄了一百段台語站名，聲調更準。</span></li>
         <li data-cl="thsrpass1227"><span class="d">12/28</span><span>開列車和列車視角：高鐵直達車過站時，看得到停在月台等它先過的慢車了；直達車也改走車站中間的軌道，不再貼著月台開過去。</span></li>
         <li data-cl="ridewater1227"><span class="d">12/28</span><span>列車視角和開列車的河流重新畫過：河水有自己的水面，順著河道往下流，不再貼著地面起伏。大河、海邊和側窗看到的倒影也修正了。</span></li>
@@ -8445,7 +8447,7 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1224g：列車視角的車外視角擴到全部有車內的車款（台鐵、高鐵、捷運、輕軌、林鐵），塗裝、座椅、乘客、車燈與窗光跟車內一致。
 // v1224h：列車視角沿線的汽機車、道路與夜間街景、橋端接好、環島車進出臺北；車站標記整理；捷運停車點對到月台；高鐵當天加開班次依官網公告自動補班；軌道淡化也畫轉乘環。
 // v1225a：護照的巡軌島民稱號、路線完乘寫出還差哪一段；海風號改認冬季車次；列車視角車外視角補三款、林鐵與雪橇進場先對時；手機記憶體不夠時列車視角改用只載一個系統的頁面；列車視角的海風號與山嵐號、捷運與輕軌停車點；地景地圖臺中重蓋；列車視角沿線街景第四輪。
-const BUILD = 'v1228a';
+const BUILD = 'v1228b';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -35407,6 +35409,36 @@ function traNextReport(s, k) {
   }
   return a[k] ?? -1;
 }
+// 官方有時報到一半就不再更新某班車（同一筆一直重送到收班）。這種車不能停在路上等，會擋住後面真正在跑的車。
+// 證據：官方不再更新它以後才報到 k 站的車，已有 TRA_LOST_FOLLOWERS 班報到了它還沒報的 n 站，它就不可能還在這兩站之間的軌道上。
+// 12-26、12-27 兩天判了 60 次：44 次之後再也沒回報，其餘 16 次官方停了 20 分以上才恢復，都在判定後 4 分內又報到。只看實報，不看等了多久。
+const TRA_LOST_FOLLOWERS = 2;
+const _traLost = new Map(); // 車次 → { day, k, ms, lost }，換站或換日就重算
+function traLostReport(tr, k, n) {
+  const no = String(tr.train), day = tr._rday, ms = state.live.srcMs, old = _traLost.get(no);
+  const same = old && old.day === day && old.k === k;
+  if (same && (old.lost || old.ms === ms)) return old.lost;
+  const kn = traStnKey(tr.stops[k].name), nn = traStnKey(tr.stops[n].name);
+  // 從官方最後一次更新它（報到第 k 站，或在那一站改了誤點）算起。更早超過去的車不算：它那時還停在站裡讓車。
+  const rows = _traInferHist.get(no) || [], own = rows.at(-1)?.[1] === k && rows.at(-1)[3] === day;
+  let q = rows.length - 1;
+  while (own && q > 0 && rows[q - 1][1] === k && rows[q - 1][3] === day && rows[q - 1][2] === rows[q][2]) q--;
+  const since = own ? rows[q][0] : Infinity;
+  const { byNo } = traInferIndex();
+  let count = 0;
+  if (own) for (const [other, list] of _traInferHist) {
+    if (other === no) continue;
+    const s = byNo.get(other)?.stops;
+    if (!s) continue;
+    const i = s.findIndex(x => traStnKey(x.name) === kn), j = i < 0 ? -1 : s.findIndex((x, q) => q > i && traStnKey(x.name) === nn);
+    if (j < 0) continue;
+    const at = list.find(x => x[1] === i), past = at && at[0] > since && list.find(x => x[0] > at[0] && x[1] >= j && x[3] === at[3]);
+    if (past && ++count >= TRA_LOST_FOLLOWERS) break;
+  }
+  const lost = count >= TRA_LOST_FOLLOWERS;
+  _traLost.set(no, { day, k, ms, lost });
+  return lost;
+}
 // 照官方誤點 v 秒推，現在已經超過「還沒報到的下一站」多少秒（扣掉寬限）。
 // 模擬時鐘快轉到未來時用現在這一刻算（之後照這個誤點往前推）；官方資料超過 150 秒沒更新就不再往上加，車照原速往前，不會全部停在站前。
 function traUnreportedSec(tr, v) {
@@ -35420,7 +35452,8 @@ function traUnreportedSec(tr, v) {
   if (ahead > 43200) ahead -= 86400; else if (ahead < -43200) ahead += 86400;
   const stale = (traObservationNow() - live.srcMs) / 1000 - TRA_UNREPORTED_AGE_SEC;
   const t = schedWrapT(s, state.simSec - v, 3600) - Math.max(0, ahead) - Math.max(0, stale);
-  return Math.max(0, t - s[n].arrSec - (v >= 300 ? TRA_UNREPORTED_LATE_SEC : TRA_UNREPORTED_SEC));
+  const wait = t - s[n].arrSec - (v >= 300 ? TRA_UNREPORTED_LATE_SEC : TRA_UNREPORTED_SEC);
+  return wait > 0 && !traLostReport(tr, k, n) ? wait : 0;
 }
 function liveDelaySec(tr) {
   const then = _traLF.late?.get(tr); if (then !== undefined) return then; // 往前看的時候用此刻的誤點（traLFLook）
