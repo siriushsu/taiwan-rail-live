@@ -36,7 +36,7 @@
     const o = {}, i0 = r.arc.findIndex(a => a >= gate.r0), w = r.w + .35; let last = null;
     for (let i = max(0, i0); i < r.n && r.arc[i] <= gate.r1 + .01; i++) {
       const a = max(0, i - 1), b = min(r.n - 1, i + 1), dx = r.x[b] - r.x[a], dz = r.z[b] - r.z[a], l = hypot(dx, dz) || 1, y = r.y[i];
-      const row = [-1, 1].flatMap(k => [[r.x[i] - dz / l * w * k, y, r.z[i] + dx / l * w * k], [r.x[i] - dz / l * (w + .5) * k, y - 1.3, r.z[i] + dx / l * (w + .5) * k]]); row.on = r.pier[i] < 1.75;
+      const row = [-1, 1].flatMap(k => [[r.x[i] - dz / l * w * k, y + (r.grade?.[i] || 0) * w * k, r.z[i] + dx / l * w * k], [r.x[i] - dz / l * (w + .5) * k, y - 1.3, r.z[i] + dx / l * (w + .5) * k]]); row.on = r.pier[i] < 1.75;
       if (last) { const col = row.on || last.on ? C.slab : C.road; g.quad(last[0], last[2], row[2], row[0], col); g.quad(last[0], row[0], row[1], last[1], C.side);
         if (!row.on && !last.on && !r.dir && r.w >= 2.9 && r.arc[i] % 10 < 5) { const c = (e, k) => [(e[0][0] + e[2][0]) / 2 + (e[2][0] - e[0][0]) / w * .035 * k, e[0][1] + .025, (e[0][2] + e[2][2]) / 2 + (e[2][2] - e[0][2]) / w * .035 * k]; g.quad(c(last, -1), c(last, 1), c(row, 1), c(row, -1), C.yellow); } g.quad(last[2], last[3], row[3], row[2], C.side); }
       last = row;

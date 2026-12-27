@@ -399,7 +399,7 @@ export function seats(L, k, points) {
 // 起訖站的 {code, name, side, d, w, front, back, s, limit(s)…}。limit 用來重算月台會被股道擠到多窄。
 // move＝兩站月台沿線挪多少公尺（trip/feed.mjs 的 seat，地圖停車的地方離車窗站點很遠時）
 // bare 只用車包自己的站模，不套停點表的月台範圍（重算那份表時用）。
-export function loadPlatforms(root, {bare} = {}) {
+export function loadPlatforms(root, {bare, scene} = {}) {
   const base = root + '/ride/tra/', read = f => fs.readFileSync(base + f, 'utf8'), {routes, shared, settings} = JSON.parse(read('routes.js').split(' = ')[1].replace(/;\s*$/, ''));
   const catalog = JSON.parse(read('runtime/catalog.js').split('=')[1].replace(/;\s*$/, '')), pack = read('packs/' + routes['tra-west-north-a'].pack + '.js'), view = read('view.js');
   const between = (a, b) => { const i = pack.indexOf(a), j = pack.indexOf(b, i); if (i < 0 || j < 0) throw Error('主程式包結構改變：找不到 ' + a.slice(0, 30)); return pack.slice(i, j); };
@@ -418,6 +418,7 @@ export function loadPlatforms(root, {bare} = {}) {
   return (id, i, rideRoutes, ends = {}, move) => {
     const {c, line} = context(id); c.rideRoutes = rideRoutes; const t = c.Lp(line, i); t.scene23 = ends.id || id + '/' + i; lay(t, ends);
     const st = c.Pp(t, {...c.railPhysical}); c.tw(t); dress(t, ends, move, bare ? null : c.stop90); c.Up(t, ...t.position(0)); c.keepTra1221(t);
+    if (scene) return {trip: t, stops: c.stop90}; // 沿線淨空檢查使用同一組車包線形、月台與補畫股道
     return [st.from, st.to].map((e, k) => ({code: e.spec?.code, name: e.spec?.name, type: e.spec?.stationType, fill: e.spec?.fill, side: e.side, d: e.d, w: e.w, front: e.front, back: e.back, cap: e.cap, s: e.s ?? (k ? t.length : 0), widths: as => platformWidths(t, as ? {...e, ...as} : e)}));
   };
 }

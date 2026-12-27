@@ -347,6 +347,18 @@
           lo = Math.min(lo,u); hi = Math.max(hi,u);
           left = Math.min(left,v); right = Math.max(right,v);
         }
+        // 示意延伸的盡頭式月台不可通過站房。蘇澳站房在軌道旁，六家與沙崙則橫跨端部。
+        // 依站房實際外框讓出空間，僅挪動此場景實例，避免改到共用的地圖模型。
+        if ((s && trip.terminalEnd1221 != null) || (!s && trip.terminalStart1221 != null)) {
+          const beside = station.code === "7120";
+          const du = beside ? 0 : s ? Math.max(0, trip.terminalEnd1221 + 4 - s - lo) : Math.min(0, trip.terminalStart1221 - 4 - hi);
+          const dv = beside ? Math.min(0, -5.5 - right) : 0;
+          for (let i = 0; i < pos.length; i += 3) {
+            pos[i] += dv * center.cs - du * center.sn;
+            pos[i + 2] -= dv * center.sn + du * center.cs;
+          }
+          lo += du; hi += du; left += dv; right += dv;
+        }
         // 只沿原模型接地的牆腳補立面，陰影與臺階仍取模型的輪廓。
         const seen = new Set(), foot = pos.length/3;
         const edge = (i,j) => {

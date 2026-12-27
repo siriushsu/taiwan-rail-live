@@ -45,6 +45,7 @@
     st.gauge = (t) => (here = S, gauge(t));
     const { zones, edge, contact, runs, cx } = S;
     Object.assign(B, { cur: trip, scene, secMap: null, meshes: [], zones, edge, contact, runs, cx });
+    S.turnouts = F.rail && !st.rubber && trip.physical?.parallel ? turnoutLinks(trip) : [];
     if (!F.deck) return;
     for (const sta of [st.from, st.to]) {
       if (!sta || sta.side == null || !sta.d) continue;
@@ -119,6 +120,8 @@
   }
   function wall0(x1, t1, c, skip0) {
     if (!here) return skip0;
+    // 外側岔軌的橋緣跟著岔軌收窄。這段若再畫本線護牆，會直接切到旁軌。
+    if (c.p?.delta == null && here.turnouts.some(t => t.outer === t1 && t.lo <= x1 && x1 < t.hi)) return true;
     if (skip0) {
       const onlyNb = c.E === t1 && c.E !== 2 && !(c.g && t1 === c.g.side);
       if (!(F.fence && onlyNb)) return true;
@@ -598,6 +601,89 @@
     }
     if (b.idx.length) finish(k, b, new k.mesh.material.constructor({ vertexColors: true, side: 2 }), "stationLining", scene);
 }
+  // 兩股中心距不足 1.45 m，車包就不再畫鄰股。只接端點原本就落在本線上的明線道岔。
+  function turnoutLinks(trip) {
+    const links = [], st = trip.style;
+    for (const row of trip.physical.parallel) for (const dir of [-1, 1]) {
+      if (row.length < 2) continue;
+      const end = dir > 0 ? row[0] : row.at(-1), tip = end[3] - trip.a.s;
+      if (tip < -600 || tip > st.trackEnd || trip.kind(tip) === 2) continue;
+      const [x, y] = trip.position(tip);
+      if (Math.hypot(x - end[0], y - end[1]) > .8) continue;
+      // 跟車包同樣從站點起算，每 2 m 一格，兩端都在門檻外才是已畫出的格子。
+      const joint = 2 * Math.round(tip / 2);
+      const at = s => st.neighbors(s, frame(trip, s)).find(p => p.path === row);
+      let start = joint;
+      for (let s = joint + 2 * dir; Math.abs(s - joint) <= 128; s += 2 * dir) {
+        const p = at(s);
+        if (!p || Math.abs(p.delta) < .25) { start = s; continue; }
+        if (Math.abs(p.delta) < 1.45 || !(Math.abs(at(s + 2 * dir)?.delta) >= 1.45)) continue;
+        const main = frame(trip, s);
+        if (p.type.kind === 2 || trip.kind(s) === 2 || Math.abs(p.y - main.y) > .1 || Math.abs(p.delta) > 2.25) break;
+        // 高架最外側的岔軌才延伸護牆，兩股之間的橫渡線要留空。
+        const side = Math.sign(p.delta), lo = Math.min(start, s), hi = Math.max(start, s);
+        const outer = p.type.kind === 1 && trip.kind(s) === 1 && st.family !== "forest" &&
+          !st.neighbors(s, main).some(t => t.path !== row && t.delta * side > 0 && t.delta * side < 7.25 && Math.abs(t.y - main.y) < 1.75);
+        links.push({ start, s, p, main, lo, hi, outer: outer ? side : 0 });
+        break;
+      }
+    }
+    return links;
+  }
+  function turnouts(scene, trip, k) {
+    const b = builder(), deck = builder(), st = trip.style;
+    const forest = st.family === "forest", hsr = st.family === "hsr", tram = st.family === "tram";
+    for (const { start, s, p, main, outer } of here.turnouts) {
+      // 外端貼合車包的斷面，內端收回本線。林鐵每格三根木枕，其餘沿用原軌道的間距。
+      const n = Math.abs(s - start) * (forest ? 1.5 : .5), frames = [];
+      for (let i = 0; i <= n; i++) {
+        const t = i / n, u = start + (s - start) * t, f = frame(trip, u);
+        f.s = u;
+        f.x += (p.x - main.x) * t;
+        f.z += (p.z - main.z) * t;
+        f.y += (p.y - main.y) * t;
+        f.cs += (p.cs - main.cs) * t;
+        f.sn += (p.sn - main.sn) * t;
+        frames.push(f);
+        if (forest && i && i < n) b.box(f, -.84, .84, -.27, -.14, .093, "#594838");
+      }
+      const span = (a, h, c, z, color) => b.strip(frames, () => [a, h], () => [c, z], color);
+      if (outer) {
+        const edge = outer * here.edge, ph = hsr ? 1.33 : 1.02;
+        span(0, -.39, edge, -.39, "#908e85");
+        deck.strip(frames, () => [edge, -1.21], () => [edge, ph], "#d0d3d1",
+          f => [f.s / 7.68, RV(1250), f.s / 7.68, RV(898)]);
+        span(edge, ph, edge + outer * .17, ph, "#dfe1d9");
+        for (const h of [.22, .34]) span(edge - outer * .085, h, edge - outer * .085, h + .055, "#625f59");
+      }
+      if (forest) span(-1.18, -.268, 1.18, -.268, "#6e655d");
+      if (hsr) span(-1.28, -.185, 1.28, -.185, "#b7b1a5");
+      for (const sign of [-1, 1]) {
+        const d = sign * (st.gauge(p.type) / 2000 + .034);
+        if (forest) span(1.18 * sign, -.268, 1.77 * sign, -.67, "#64574b");
+        const groove = tram && p.type.kind === 0;
+        if (groove) span(d - .102, -.025, d + .102, -.025, "#343639");
+        else if (!forest && !hsr) span(d - .18, -.175, d + .18, -.175, "#9b7661");
+        span(d - .034, .001, d + .034, .001, groove ? "#c6c6bf" : "#e7e3d6");
+        for (const edge of [d - .034, d + .034]) span(edge, .001, edge, groove ? -.044 : -.17, groove ? "#605e5a" : "#6d4937");
+      }
+      // 高鐵、輕軌的接觸線和承力索，與車包相同的線高、桿距及垂度。
+      if (st.power(p.type) === "wire" && st.power(st.at(s)) === "wire") {
+        const h = hsr ? 5.3 : tram ? 4.9 : 5.1, pitch = hsr ? 60 : tram ? 40 : 50;
+        const top = f => {
+          const r = 2 * (f.s / pitch - Math.floor(f.s / pitch) - .5);
+          return Math.min(h + (tram ? 1 : 1.4) - (tram ? .6 : .9) * (1 - r * r), B.wcap(f.s) ?? Infinity);
+        };
+        for (const level of [() => h, top]) {
+          b.strip(frames, f => [-.024, level(f)], f => [.024, level(f)], "#4d4240");
+          b.strip(frames, f => [0, level(f) - .024], f => [0, level(f) + .024], "#4d4240");
+        }
+      }
+    }
+    const mat = new k.mesh.material.constructor({ vertexColors: true, side: 2 });
+    finish(k, b, mat, "railTurnouts", scene);
+    if (deck.idx.length) finish(k, deck, k.via || mat, "turnoutWall", scene);
+  }
   B.mount = (scene, trip) => {
     const S = kept.get(trip);
     if (!S) return;
@@ -612,16 +698,18 @@
         return p0.apply(this, a);
       };
     }
+    need.turnouts = S.turnouts.length > 0;
     need.wing = F.open && !!globalThis.b90open?.[trip.id] && q.get("wing90") !== "0";
-    if (!need.deck && !need.fence && !need.wing && !need.lining) return;
+    if (!need.deck && !need.fence && !need.wing && !need.turnouts && !need.lining) return;
     const prev = scene.onBeforeRender;
     scene.onBeforeRender = function(...a) {
       prev.apply(this, a);
       // 橋面的材質要等蓋到橋才有，其餘一開始就有。沒有新蓋的橋就不必再找
-      if (!need.fence && !need.wing && !need.lining && !(need.deck && S.fresh)) return;
+      if (!need.fence && !need.wing && !need.turnouts && !need.lining && !(need.deck && S.fresh)) return;
       S.fresh = false;
       here = S;
       const k = kit(scene);
+      if (need.turnouts && k.mesh) { turnouts(scene, trip, k); need.turnouts = false; }
       if (need.lining && k.mesh) { underground(scene, trip, k); need.lining = false; }
       if (need.fence && k.mesh) {
         fence(scene, trip, k);

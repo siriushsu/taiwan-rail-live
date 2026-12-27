@@ -482,6 +482,22 @@
   // 島式月台另一側的警示帶、側式月台後緣的護欄、大站的販賣機。
   const RANK = [["台北 台中 高雄 花蓮", 34], ["基隆 南港 松山 萬華 板橋 樹林 桃園 中壢 新竹 竹南 苗栗 豐原 彰化 員林 斗六 嘉義 新營 台南 岡山 新左營 屏東 潮州 台東 瑞芳 宜蘭 蘇澳新 玉里 七堵", 24], ["八堵 汐止 鶯歌 大甲 台中港 沙鹿 新烏日 田中 二水 斗南 隆田 善化 永康 中洲 楠梓 鳳山 枋寮 雙溪 羅東 冬山 蘇澳 東澳 和平 新城", 14], ["山佳 內壢 楊梅 富岡 湖口 新豐 竹北 後龍 白沙屯 通霄 苑裡 清水 龍井 大肚 追分 銅鑼 三義 后里 潭子 社頭 林內 大林 民雄 新市 保安 大湖 路竹 橋頭 九曲堂 西勢 南州 林邊 加祿 枋野 大武 金崙 太麻里 知本 四腳亭 猴硐 三貂嶺 福隆 頭城 礁溪 二結 永樂 南澳 漢本 和仁 崇德 北埔 吉安 志學 壽豐 鳳林 萬榮 光復 富源 瑞穗 三民 東里 東竹 富里 池上 關山 瑞源 鹿野 山里", 8]].map(([n, k]) => [new Set(n.split(" ")), k]);
   const STEEL = DECK(["#dcdfdc", "#d2d6d3", "#8e9799"]);
+  // 分岔處的鄰股會離開月台，不能跟著它把月台拉到站外。依原鋪面每公尺的淨寬收邊，
+  // 最多補一條警示帶。已因鄰軌而縮窄的列只補原鋪面與月台邊的留距差（1.97 − 1.76）。
+  function islandEdge(line, e, W, rows) {
+    let i = 1;
+    const edge = W.map(([s, w]) => {
+      while (i < rows.length - 1 && rows[i].s < s) i++;
+      const a = rows[i - 1], b = rows[i], rail = mix(a.isl, b.isl, (s - a.s) / (b.s - a.s));
+      const wall = e.d + w, room = w < e.w - .01 ? .21 : 1.35;
+      return { ...line.at(s), wall, back: clamp(rail - 1.76, wall, wall + room) };
+    });
+    // 換股處從兩端往內收，延用鋪面每列最多變寬 24 公分的斜率。
+    const trim = (r, q) => { r.back = Math.max(r.wall, Math.min(r.back, q.back + .24)); };
+    for (let j = 1; j < edge.length; j++) trim(edge[j], edge[j - 1]);
+    for (let j = edge.length - 2; j >= 0; j--) trim(edge[j], edge[j + 1]);
+    return edge;
+  }
   function overTra(job) {
     const { t, e, g, line } = job, spec = e.spec, d = e.d, h = e.h, by = n => g.children.find(m => m.name === n), pave = by("rail-paving"), slab = by("rail-slab"), frames = by("rail-frames"), names = by("rail-names"); if (!pave || !frames) return false;
     const W = widths(pave.geometry, d), pu = pave.geometry.attributes.uv; if (W.length < 3) return false;
@@ -494,7 +510,7 @@
     });
     const s0 = rows[0].s, s1 = rows.at(-1).s, stop = (e === t.style.to ? t.s90b : t.s90a) ?? e.s, free = solid(job, frames, h), W9 = s => nearest(rows, s).w, name = spec.name.replace(/臺/g, "台").replace(/ .*/, ""), rank = RANK.find(([q]) => q.has(name))?.[1] ?? 4, wide = rows.reduce((a, r) => a + r.w, 0) / rows.length;
     const mid = (k, q = rows) => { const v = q.map(r => r[k] ?? null).filter(x => x != null).sort((a, b) => a - b); return v.length > q.length * .6 ? v[v.length >> 1] : null; }, X = stretch(rows), isl = mid("isl"), island = isl != null && isl - d - wide < 3.6, across = X.length > rows.length / 2 && mid("a", X) - mid("b", X) > 7; smooth(rows, "isl", 99, Math.min); if (across) { smooth(X, "a", 0, Math.min); smooth(X, "b", 0, Math.max); }
-    const kit = new Kit(line), floor = new Kit(line, true), deck = new Kit(line), light = new Kit(line), board = new Kit(line), K1 = h + .014, BK = r => island ? Math.max(d + r.w, r.isl - 1.76) : d + r.w;
+    const kit = new Kit(line), floor = new Kit(line, true), deck = new Kit(line), light = new Kit(line), board = new Kit(line), K1 = h + .014, BK = r => d + r.w;
     // 鋪面沿用原本那張圖：v 從月台邊往內走，鏡射就是另一側的警示帶
     const v0 = pu.getY(0), dv = (pu.getY(pu.count - 1) - v0) / W.at(-1)[1], pavement = (edge, dir) => (r, i, J) => [r.s / 3, v0 + (J - edge(r)) * dir * dv], C1 = rgb(0xffffff);
     const face = (rows, J, o) => { kit.band(rows, r => [J(r), h - .18], r => [J(r), h], rgb(0xd8d2c4)); kit.band(rows, r => [J(r), h - .31], r => [J(r), h - .18], rgb(0x464f55)); kit.band(rows, r => [J(r), -.6], r => [J(r), h - .31], rgb(0x837e76, .74), rgb(0x837e76)); };
@@ -505,7 +521,11 @@
       for (let a = 0, i = 2; i <= u.count; i += 2) { if (i < u.count && u.getX(i) > u.getX(i - 2) && c.getX(i) === c.getX(a) && c.getZ(i) === c.getZ(a)) continue; if (i - a > 8 && same(c, a, 0xb9bcb9)) { roof = [u.getX(a) * 3, u.getX(i - 2) * 3]; for (let j = a; j < i; j += 2) { const w = Math.hypot(v.getX(j) - v.getX(j + 1), v.getZ(j) - v.getZ(j + 1)), q = deck.P.length / 3, S9 = u.getX(j) * 3; for (const z of [0, 1]) deck.put([v.getX(j + z) + m[12], v.getY(j + z) + m[13] - .02, v.getZ(j + z) + m[14]], [0, -1, 0], C1, S9 / 3.2, z * w / 3.2); if (j > a) line.side < 0 ? deck.I.push(q - 2, q - 1, q, q, q - 1, q + 1) : deck.I.push(q - 2, q, q - 1, q, q + 1, q - 1); } } a = i; }
     }
     // 月台後側：島式畫另一條警示帶，側式立護欄（站房前留出入口）
-    if (island) { const J0 = r => Math.min(BK(r) - 1.35, d + r.w); floor.band(rows, r => [J0(r), K1], r => [BK(r), K1], C1, C1, pavement(BK, -1)); face(rows, BK); }
+    if (island) {
+      const edge = islandEdge(line, e, W, rows), back = r => r.back;
+      floor.band(edge, r => [Math.max(d, r.back - 1.35), K1], r => [r.back, K1], C1, C1, pavement(back, -1)); face(edge, back);
+      for (const r of [edge[0], edge.at(-1)]) if (r.back > r.wall) kit.face(line.P(r, r.wall, -.55), line.P(r, r.back, -.55), line.P(r, r.back, K1), line.P(r, r.wall, K1), rgb(0x837e76, .86));
+    }
     else for (const [a, b] of [[s0 + .2, e.s - 5], [e.s + 5, s1 - .2]]) { const q = rows.filter(r => r.s > a && r.s < b); if (q.length < 2) continue; for (const y of [.52, 1.08]) { kit.band(q, r => [BK(r) - .14, h + y - .035], r => [BK(r) - .14, h + y + .035], rgb(0xb4babb, .84), rgb(0xd5dada)); kit.band(q, r => [BK(r) - .14, h + y + .035], r => [BK(r) - .07, h + y + .035], rgb(0xd5dada)); } grid(q[0].s, q.at(-1).s, LOW ? 6 : 2, a, s => kit.box(s, d + W9(s) - .11, h + .56, [.07, 1.12, .07], 0xaab1b2, [.9, .7, 1, null, .82])); }
     // 對面的島式月台：兩股軌道之間空出來的地方。收邊、鋪面、柱子、屋頂跟這一側同款
     const near = r => r.a - 1.76, farE = r => r.b + 1.76, c0 = r => (r.a + r.b) / 2, posts = [];
@@ -519,7 +539,17 @@
         for (const r of [R[0], R.at(-1)]) kit.face(line.P(r, Z(r), Ka - .11), line.P(r, L(r), Ka - .11), line.P(r, L(r), Ka + .2), line.P(r, Z(r), Ka + .2), rgb(blue, .9));
         grid(R[0].s + 2, R.at(-1).s - 2, 8, e.s + 2, s => { const r = nearest(R, s), j = c0(r); posts.push(s); kit.box(s, j, h + 1.7, [.18, 3.4, .22], 0xaeb7ba, [.9, .74, 1, null, .82]); kit.box(s, j, h + .22, [.28, .44, .3], 0x4a565c, [.9, .7, 1, null, .8]); kit.box(s, j, h + 1.74, [.21, .26, .25], 0x2f5f97, [.95, .76, 1, .6, .85]); kit.box(s, j, h + 1.58, [.2, .06, .24], 0xe2b93a, [.95, .76, 1, .6, .85]); kit.box(s, j, Ka - .12, [.17, .19, 2 * H(r) - .3], 0x7f8f99, [.9, .8, 1, .55, .8]); });
         for (let s = R[0].s + 2; s < R.at(-1).s - 2; s += LOW ? 8 : 4) { const r = nearest(R, s), a = line.at(s); for (const q of [L(r) - .75, Z(r) + .75]) { kit.box(s, q, Ka - .07, [1.5, .08, .2], 0xc9cdcc, LIT); light.face(line.Q(a, -.7, q - .07, Ka - .115), line.Q(a, .7, q - .07, Ka - .115), line.Q(a, .7, q + .07, Ka - .115), line.Q(a, -.7, q + .07, Ka - .115), rgb(0xfffdf2, 1.1)); } }
-        posts.forEach((s, i) => { const x = s + 3.4, j = c0(nearest(R, x)); if (i % 2 === 0) { for (const q of [1, -1]) { kit.box(x, j + q * .3, h + .43, [2.2, .07, .42], 0x9a6a45, [.92, .74, 1, .5, .8]); kit.box(x, j + q * .08, h + .76, [2.2, .42, .05], 0x2b5c96, [.95, .8, 1.1, .5, .8]); } for (const q of [-.8, .8]) kit.box(x + q, j, h + .2, [.26, .4, .6], 0x6a767c, [.95, .8, 1, null, .85]); } if (i % 3 === 1 && names?.material.map) { kit.box(x, j, h + 2.62, [2.42, .86, .1], 0x26303a, [.8, .8, 1, .6, .8]); board.card(x, j + .056, h + 2.62, 2.36, .8, [0, 0, 1, 1], 1, 1); board.card(x, j - .056, h + 2.62, 2.36, .8, [0, 0, 1, 1], -1, 1); for (const q of [-.9, .9]) kit.box(x + q, j, h + 3.16, [.05, .26, .05], 0x50585b, LIT); } });
+        // 最後一跨的屋頂或月台可能比柱列短。吊牌或座椅放不下就往前一跨。
+        posts.forEach((s, i) => {
+          const sign = i % 3 === 1 && names?.material.map, bench = i % 2 === 0;
+          if (!sign && !bench) return;
+          let x = s + 3.4;
+          if ((sign && x + 1.21 > R.at(-1).s) || (bench && x + 1.1 > X.at(-1).s)) x -= 8;
+          if (x - 1.21 < R[0].s) return;
+          const j = c0(nearest(R, x));
+          if (bench) { for (const q of [1, -1]) { kit.box(x, j + q * .3, h + .43, [2.2, .07, .42], 0x9a6a45, [.92, .74, 1, .5, .8]); kit.box(x, j + q * .08, h + .76, [2.2, .42, .05], 0x2b5c96, [.95, .8, 1.1, .5, .8]); } for (const q of [-.8, .8]) kit.box(x + q, j, h + .2, [.26, .4, .6], 0x6a767c, [.95, .8, 1, null, .85]); }
+          if (sign) { kit.box(x, j, h + 2.62, [2.42, .86, .1], 0x26303a, [.8, .8, 1, .6, .8]); board.card(x, j + .056, h + 2.62, 2.36, .8, [0, 0, 1, 1], 1, 1); board.card(x, j - .056, h + 2.62, 2.36, .8, [0, 0, 1, 1], -1, 1); for (const q of [-.9, .9]) kit.box(x + q, j, h + 3.16, [.05, .26, .05], 0x50585b, LIT); }
+        });
       }
     }
     // 販賣機與回收桶

@@ -182,17 +182,48 @@
       for (let i = 0; i < 4225; i++) { const k = clamp(v[i] * 1.15 - .12) * .82; if (k <= 0 || c[i * 3 + 2] > c[i * 3] * 1.15) continue; const g = .9 + (hash(i, t.i, t.j) % 100) / 500; for (let j = 0; j < 3; j++) c[i * 3 + j] += (PAVE[j] * g - c[i * 3 + j]) * k; }
       color.needsUpdate = true;
     }
-    // 街廓貼圖只畫到離鏡頭 119～164 公尺；更遠的路在這裡接上，用同一條曲線淡入
+    // 路寬橫跨一段有坡度的鋼軌。從這塊地景的軌道取樣點估算縱坡，
+    // 讓鋪面兩側跟著高低差走，避免上坡前一截鋼軌被水平鋪面埋掉。
+    crossingGrade(r, g) {
+      const dist = this.dist;
+      if (r.b || !dist.p90 || dist(g.x, g.z) > 3.4) return;
+      const p = dist.p90();
+      if (!p || p[2] == null || p[3] !== 0) return;
+      const i = r.arc.findIndex(a => a >= g.mid - .01), a = max(0, i - 1), b = min(r.n - 1, i + 1);
+      const dx = r.x[b] - r.x[a], dz = r.z[b] - r.z[a], len = hypot(dx, dz);
+      if (!len) return;
+      // 道路法向的兩邊各找一點，間距要大於車包最疏的取樣間距。
+      const point = k => { dist(p[0] - k*dz/len, p[1] + k*dx/len); return dist.p90(); };
+      const u = point(-20), v = point(20);
+      if (u?.[2] == null || v?.[2] == null) return;
+      const x = v[0] - u[0], z = v[1] - u[1], l = x*x + z*z, slope = (v[2] - u[2]) / l;
+      if (l < 64 || abs(slope)*Math.sqrt(l) > .1) return;
+      return (X, Z) => p[2] + ((X-p[0])*x + (Z-p[1])*z)*slope;
+    }
     // 平交道兩側的緩坡：路面接到軌頂，遇到路口就在路口前收平
     ramp(r, g) {
+      const rail = this.crossingGrade(r, g);
       let lo = 0, hi = r.len; for (const { n, s } of r.ends) if (n.out.length > 2) { if (s < g.mid) lo = max(lo, s + n.r); else hi = min(hi, s - n.r); }
       for (let j = 0; j < r.n; j++) {
         const a = r.arc[j], q = r.pier[j]; if (q > 40 || abs(a - g.mid) > 40) continue;
-        const room = a < g.mid ? a - lo : hi - a, top = r.y[j] + (g.top[j] - .02 - .075 * max(0, q - 2.1) - r.y[j]) * clamp(room / 4.5); if (!(top > r.y[j])) continue;
+        const room = a < g.mid ? a - lo : hi - a;
+        let y = g.top[j], rise = clamp(room / 4.5), margin = 2.1;
+        if (rail && q < 8 && abs(a - g.mid) < 14) {
+          const h = rail(r.x[j], r.z[j]), weight = clamp((8 - q) / 4);
+          if (abs(h-y) < .5) {
+            y += weight * (h-y);
+            // 路口靠近軌道時，先跨過草皮邊緣，再開始往下接平面道路。
+            if (this.light) { rise = max(rise, clamp((6-q)/3)); margin = 3.2; }
+            const p = max(0,j-1), n = min(r.n-1,j+1), x = r.x[n]-r.x[p], z = r.z[n]-r.z[p];
+            (r.grade ??= [])[j] = weight * (rail(r.x[j]-z, r.z[j]+x)-h) / (hypot(x,z)||1);
+          }
+        }
+        const top = r.y[j] + (y - .02 - .075 * max(0, q - margin) - r.y[j]) * rise; if (!(top > r.y[j])) continue;
         r.y[j] = top; g.r0 = min(g.r0, r.arc[max(0, j - 1)]); g.r1 = max(g.r1, r.arc[min(r.n - 1, j + 1)]);
       }
       g.top = null;
     }
+    // 街廓貼圖只畫到離鏡頭 119～164 公尺；更遠的路在這裡接上，用同一條曲線淡入
     surface() {
       const pos = [], lane = [], idx = [], list = this.roads.filter(r => !r.b).sort((a, b) => a.w - b.w);
       for (const walk of [1, 0]) for (const r of list) {
@@ -201,7 +232,7 @@
           if (!r.plot[i] || r.dark?.[i]) { last = -1; continue; }
           const put = j => { // 一個橫斷面：左緣、右緣，含兩側人行道
             const a = max(0, j - 1), b = min(r.n - 1, j + 1), dx = r.x[b] - r.x[a], dz = r.z[b] - r.z[a], l = hypot(dx, dz) || 1, w = r.w + (walk ? 1.9 : .06), near = this.lines(r, r.arc[j]);
-            for (const k of [-1, 1]) { pos.push(r.x[j] - dz / l * w * k, r.y[j] + .05, r.z[j] + dx / l * w * k); lane.push(w * k, r.arc[j], walk ? -r.w : r.w, near); }
+            for (const k of [-1, 1]) { pos.push(r.x[j] - dz / l * w * k, r.y[j] + (r.grade?.[j] != null ? r.grade[j] * w * k - .01 : .05), r.z[j] + dx / l * w * k); lane.push(w * k, r.arc[j], walk ? -r.w : r.w, near); }
             return pos.length / 3 - 2;
           };
           if (last < 0) last = put(i - 1);

@@ -148,7 +148,7 @@ function runtime(model,q,done,fail){
   if(next()?.key!==p.key||p.key!==data.step.key)throw Error('行程順序不符')
   const old=active
   retiring=true
-  previous=seeking?null:window.ride.cam90
+  previous=seeking?null:window.ride.trip.eye23
   if(old.route!==data.route){
    delete old.route.p
    if(window.curve90Data)delete window.curve90Data[old.route.id]
@@ -205,7 +205,7 @@ function runtime(model,q,done,fail){
  // 折返保留乘客座向。轉轍兩側的切線誤差依離開距離逐步歸零。
  function orient(cam,n,state){
   if(previous){
-   const delta=cam.quaternion.clone().fromArray(previous.q).multiply(cam.quaternion.clone().invert())
+   const delta=previous.clone().multiply(cam.quaternion.clone().invert())
    n.join23=delta;previous=null
   }
   if(n.join23){
@@ -213,6 +213,9 @@ function runtime(model,q,done,fail){
    if(f===1)delete n.join23
    else cam.quaternion.premultiply(n.join23.clone().slerp(cam.quaternion.clone().identity(),f*f*(3-2*f)))
   }
+  // 過站只接續車身方向，側窗與車外視角會在 orient 之後另外套用。
+  n.eye23??=cam.quaternion.clone()
+  n.eye23.copy(cam.quaternion)
  }
  function scheduled(){
   const k=legs.filter(l=>l.index>=step.index&&l.b.stop)

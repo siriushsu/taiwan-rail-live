@@ -8,7 +8,8 @@
   const WIDE = { away: .95, back: .2, ahead: -1.4, up: .05, yaw: 74, pitch: -2, fov: 60 }, TALL = { away: 1.05, back: .12, ahead: -1.4, up: .05, yaw: 80, pitch: -2, fov: 74 };
   // 個別車款：對號座往前坐一點、看正側面，自己的椅背才不會擋住半扇窗；三鶯線的窗中間有柱子；C371 左側前方那扇有扶手桿；海風號、山嵐號坐到第二扇窗，前面是桌子不是櫃子
   const ROW = { back: -.25, yaw: 88 };
-  const SEATS = { temu2000: ROW, 'thsr-700t': ROW, 'alishan-dl': { back: -.3, yaw: 82 }, sanying: { back: .95 }, c371: { left: { ahead: -4.3 } }, temu1000: { right: { ahead: .4 } }, haifeng: { ahead: -3.72 }, shanlan: { ahead: -3.72 } };
+  // 高雄輕軌二期的落地窗要坐近一點、抬高視線，才不會只看到椅背。
+  const SEATS = { 'klrt-citadis': { away: .42, up: .2 }, temu2000: ROW, 'thsr-700t': ROW, 'alishan-dl': { back: -.3, yaw: 82 }, sanying: { back: .95 }, c371: { left: { ahead: -4.3 } }, temu1000: { right: { ahead: .4 } }, haifeng: { ahead: -3.72 }, shanlan: { ahead: -3.72 } };
   const S = { side: 0, error: null, seat: null, tune: null };
   const rooms = new WeakMap(), cabs = new WeakMap(); // 車廂 → 兩側的窗；世界鏡頭 → 同一段的車內場景與鏡頭
 
@@ -19,7 +20,8 @@
     const glass = m => own ? m.uniforms?.room135 : m?.isMeshBasicMaterial && m.transparent && m.map, out = [];
     home.updateWorldMatrix(true, true);
     home.traverse(o => {
-      if (!o.isMesh || !glass(o.material) || !own && (o.isInstancedMesh || o.geometry.attributes.position.count > 64)) return;
+      // 高雄輕軌二期把整列的玻璃合在一個網格。按每片玻璃的尺寸篩選，不能限制整列的頂點數。
+      if (!o.isMesh || !glass(o.material) || !own && o.isInstancedMesh) return;
       const p = o.geometry.attributes.position, ix = o.geometry.index, v = o.position.clone(), n = (ix || p).count;
       for (let t = 0; t + 2 < n; t += 3) {
         const b = { x0: 9e9, x1: -9e9, y0: 9e9, y1: -9e9, z0: 9e9, z1: -9e9 };
@@ -49,10 +51,13 @@
 
   // ── 鏡頭 ──
   let base = null, eye = null, hidden = [];
+  // 動捕載入前的簡易人物合成一個網格，由 cast.js 的著色器按座位逐人排除。
+  // 前兩格是眼睛的 x、z，第三格是窗心 z，最後一格是左右側（0 表示不排除）。
+  const mask = new Float32Array(4);
   function sit(cam, st) {
     const { sc, N } = cabs.get(cam) || {}; if (!N) return;
     const L = walls(sc)?.[S.side]; if (!L) return;
-    const s = S.side, own = SEATS[window.RideSalon?.state?.id], P = { ...(innerWidth < innerHeight ? TALL : WIDE), ...own, ...own?.[s < 0 ? 'left' : 'right'], ...S.tune }, w = pick(L, N.position.z + P.ahead);
+    const s = S.side, own = SEATS[window.RideSalon?.state?.id || window.ride?.trip?.fleet39?.id], P = { ...(innerWidth < innerHeight ? TALL : WIDE), ...own, ...own?.[s < 0 ? 'left' : 'right'], ...S.tune }, w = pick(L, N.position.z + P.ahead);
     eye ??= { p: N.position.clone(), q: N.quaternion.clone(), r: N.rotation.clone(), d: N.position.clone(), t: N.quaternion.clone(), d4: N.quaternion.clone(), fov: 0 };
     eye.p.set(w.x - s * clamp(w.h * P.away, .6, .92), w.y + P.up, w.z + Math.min(P.back, w.w * .2));
     // 拖曳仍由車包處理（左右 ±89°、上下 ±12°），換算成以窗外為中心的環視
@@ -71,6 +76,7 @@
     N.position.copy(eye.p); N.quaternion.copy(eye.q); N.fov = eye.fov; N.updateProjectionMatrix(); N.updateMatrixWorld();
     // 坐在這個位子、或擋在眼睛與窗之間的人先不畫
     const { w, s } = S.seat;
+    mask[0] = eye.p.x; mask[1] = eye.p.z; mask[2] = w.z; mask[3] = s;
     for (const o of sc.children) {
       if (!o.visible || o.name !== '人物') continue;
       const dz = o.position.z - eye.p.z, dx = (o.position.x - eye.p.x) * s;
@@ -78,6 +84,7 @@
     }
   }
   function leave(N) {
+    mask[3] = 0;
     for (const o of hidden) o.visible = true; hidden.length = 0;
     N.position.copy(base.p); N.quaternion.copy(base.q); N.fov = base.fov; N.updateProjectionMatrix(); N.updateMatrixWorld(); base = null;
   }
@@ -118,5 +125,5 @@
     setTimeout(hook, 400);
   })();
 
-  window.RideWindow = { get side() { return S.side; }, get error() { return S.error; }, get state() { return S; }, show, hide, walls };
+  window.RideWindow = { mask, get side() { return S.side; }, get error() { return S.error; }, get state() { return S; }, show, hide, walls };
 })();

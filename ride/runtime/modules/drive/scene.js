@@ -69,7 +69,13 @@
     return state => {
       at = state.t < 0 || state.t > end ? state.t : Math.max(state.t, Math.min(at + dt, end));
       walk = at;
-      try { draw?.({...state, t:at}); } finally { walk = null; }
+      // 乘客使用另一個時鐘，鏡頭卻是同一台。把靠窗標記交還原本的這一格，
+      // 否則外層會再轉一次頭，左右窗都變成朝車尾看。
+      const frame = {...state, t:at};
+      try {
+        draw?.(frame);
+        if (frame.byWindow) state.byWindow = true;
+      } finally { walk = null; }
     };
   }}});
 

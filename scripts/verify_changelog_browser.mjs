@@ -345,7 +345,8 @@ const widths = [360, 375, 414, 768];
 // 12/27：從幫忙定位的車頁面打開誤點車停在現在 crowdlink1227。
 // 12/27：清晨 3117、3122 停駛，3118 改從嘉義開車 trastop1227。
 // 12/27：台鐵列車視角過彎、窗邊換景、軌枕與架線 ridecab1227。
-const expectedHistoryCount = 874;
+// 12/27：全台列車視角軌道、月台和車窗修正 ridenetwork1227。
+const expectedHistoryCount = 875;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

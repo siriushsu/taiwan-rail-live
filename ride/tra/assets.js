@@ -110,6 +110,12 @@
   };
   async function read(kind, id) {
     const [dir, table] = tables[kind];
+    // 崎頂往香山的遠景西北角。這格未收進素材包，20 m 地形資料整格都是海面。
+    // 車包要求完整矩形，缺一格就無法換景。內容為 gzip(Int16Array(65 * 65))。
+    if (kind === 'ridges' && id === 'F45_536') {
+      (window[table] ??= {})[id] = 'H4sIAAAAAAACE+3BAQ0AAADCoPdPbQ43oAAAAAAAAAAA3g0G/bR2AiEAAA==';
+      return;
+    }
     const response = await get(asset(dir + '/' + id + '.bin'));
     if (!response.ok) throw Error(dir + '/' + id + ' ' + response.status);
     const bytes = new Uint8Array(await response.arrayBuffer());

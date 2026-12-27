@@ -58,7 +58,11 @@
     const front = e => e.front ?? e.cap ?? 60, back = e => e.back ?? e.cap ?? 60;
     // 本車方向
     if (yard1) add(Math.max(front(A) + 8, stopA + 12), "start", 1, 1);
-    if (yard2) { add((in2.length ? in2[0].s : L - back(B) - 150) - 45, "home", 1, -1); add(Math.max(L + front(B) + 8, stopB + 12), "start", 1, 1); }
+    // 盡頭式股道只進站，不在車擋外再立出發號誌、月台端也不顯示往前開車的燈。
+    if (yard2) {
+      add((in2.length ? in2[0].s : L - back(B) - 150) - 45, "home", 1, -1);
+      if (t.terminalEnd1221 == null) add(Math.max(L + front(B) + 8, stopB + 12), "start", 1, 1);
+    }
     // 對向：掛在對向那一股的左側，從本車這邊看到的是背面
     if (yard2) add(L - back(B) - 8, "start", -1, -1);
     if (yard1) add((out1.length ? out1.at(-1).s : front(A) + 150) + 45, "home", -1, 1);
@@ -69,7 +73,12 @@
     // 兩股靠得太近、柱子沒地方立的，往站外挪一到三根電桿的距離
     for (const x of list) { seat(t, x, double); const dir = x.kind === "home" ? -x.way : x.way; for (let i = 0, s = x.s; i < 3 && x.J == null; i++) { s = outside(t, s + dir * POLE, dir); if (s == null || s <= -120 || s >= end || list.some(y => y !== x && y.way === x.way && Math.abs(y.s - s) < 160)) break; const y = { ...x, s }; seat(t, y, double); if (y.J != null) Object.assign(x, y); } }
     list.sort((x, y) => x.s - y.s);
-    for (const e of [A, B]) if (e?.side && t.kind(e.s) !== 2) list.push({ s: e.s + front(e) - 1.2, kind: "go", way: 1, J: e.side * (e.d + 1.35), track: 0, deck: e.h, lamp: e.h + 2.55, at: e });
+    for (const [i, e] of [A, B].entries()) if (e?.side && t.kind(e.s) !== 2) {
+      if (i && t.terminalEnd1221 != null) continue;
+      // 岔道會把月台末端擠窄。車包已經量過鋪面最窄處，連燈座和後緣護欄一起留出空間。
+      const depth = Math.min(1.35, (t.stations25?.[i]?.narrow ?? e.w) - .32);
+      list.push({ s: e.s + front(e) - 1.2, kind: "go", way: 1, J: e.side * (e.d + depth), track: 0, deck: e.h, lamp: e.h + 2.55, at: e });
+    }
     return { list: list.filter(x => x.J != null), double, turnouts: [...near, ...far].filter(p => t.kind(p.s) !== 2) };
   }
   // 立在哪一側：行進方向的左邊優先，左邊有別股就改右邊，兩邊都有就用兩股之間的矮柱
@@ -77,10 +86,25 @@
     const r = rails(t, x.s).map(v => v[0]), e = [t.style.from, t.style.to].find(e => e?.side && x.s > e.s - (e.back ?? e.cap) - 3 && x.s < e.s + (e.front ?? e.cap) + 3);
     const mine = x.way > 0 || !double ? 0 : r.filter(d => d > 2.8 && d < 9).sort((a, b) => a - b)[0]; if (mine === undefined) return;
     x.track = mine;
-    const free = J => ![0, ...r].some(d => Math.abs(d - J) < 2.15) && !(e && J * e.side > 0);
-    for (const J of [mine - x.way * 2.6, mine + x.way * 2.6]) if (free(J)) { x.J = J; x.tall = true; return; }
-    const beside = [0, ...r].filter(d => (d - mine) * -x.way > 3).sort((a, b) => Math.abs(a - mine) - Math.abs(b - mine))[0];
-    if (beside !== undefined && Math.abs(beside - mine) < 6 && !(e && (mine + beside) / 2 * e.side > 0)) { x.J = (mine + beside) / 2; x.tall = false; }
+    const tracks = [0, ...r], free = (J, gap) => tracks.every(d => Math.abs(d - J) >= gap) && !(e && J * e.side > 0);
+    for (const J of [mine - x.way * 2.6, mine + x.way * 2.6]) if (free(J, 2.15)) {
+      // 高架橋面只有半寬 2.28 公尺，半寬 .25 的基座要收進橋上。
+      // 道岔剛分出來時從靠基座的那一股算。
+      const side = Math.sign(J - mine), gap = Math.min(...tracks.map(d => (J - d) * side).filter(d => d > 0));
+      x.J = t.kind(x.s) === 1 ? J - side * (gap - 2.02) : J;
+      x.tall = true;
+      return;
+    }
+    const beside = tracks.filter(d => (d - mine) * -x.way > 3).sort((a, b) => Math.abs(a - mine) - Math.abs(b - mine))[0];
+    if (beside === undefined || Math.abs(beside - mine) >= 6) return;
+    const mid = (mine + beside) / 2;
+    if (e && mid * e.side > 0) return;
+    // 道岔處兩股之間還可能有第三股。矮柱連燈罩也要讓開所有股道，
+    // 只調整橫向位置，保留與「開列車」共用的號誌里程、方向和數量。
+    x.tall = false;
+    const fits = free(mid, 1.85) && (t.kind(x.s) !== 1 || tracks.some(d => Math.abs(d - mid) <= 2.02));
+    x.J = fits ? mid : tracks.flatMap(d => [d - 1.86, d + 1.86])
+      .filter(J => free(J, 1.85)).sort((a, b) => Math.abs(a - mine) - Math.abs(b - mine))[0];
   }
 
   // ───────────────────────── 外觀 ─────────────────────────
@@ -107,7 +131,7 @@
   function draw(shape, t, x) {
     const c = t.style.crossSection(x.s), q = (l, J, K) => [c.x + c.cs * J - c.sn * l, c.y + K, c.z - c.sn * J - c.cs * l], f = -x.way, lamps = lampsOf(x), mid = lamps[1][1], w = x.tall ? .56 : .44, h = x.tall ? 1.3 : 1.02, grey = "#8d9192";
     x.q = q; x.face = f;
-    shape.box(q, [0, x.J, -.32], [.5, .5, .5], "#9a968d");
+    shape.box(q, [0, x.J, -.45], [.5, .5, .76], "#9a968d");
     shape.pole(q, 0, x.J, -.1, x.tall ? 2.3 : .5, .085, "#26292b"); shape.pole(q, 0, x.J, x.tall ? 2.3 : .5, mid + .2, .08, grey);
     shape.face(q, plate(f * .17, x.J, mid, w, h), "#111315"); shape.face(q, plate(f * .11, x.J, mid, w, h), "#1b1e20");
     shape.box(q, [f * .1, x.J, mid], [.14, w * .62, h * .8], "#17191b");

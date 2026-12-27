@@ -47,7 +47,8 @@ for (const line of lines) {
     const source = [...types, {way, power:'no'}, {way:'other', usage:'main', power:null}, {way, power:null}].map(t => Object.freeze(t));
     const physical = {types:source};
     const expected = source.map(t => t.power == null && ways.has(t.way) ? 'contact_line' : t.power);
-    ctx.rideRoutes.rail1221({id, i:-1, physical});
+    // rail1221 也會沿站間找雙線隧道的缺口。電力測試只傳股道標記，用無隧道的空站間隔離線形資料。
+    ctx.rideRoutes.rail1221({id, i:-1, physical, length:0, kind:()=>0, style:{boreOffset:()=>0}});
     for (const [i, t] of physical.types.entries()) {
       assert.equal(t.power, expected[i], id + ' way ' + t.way);
     }

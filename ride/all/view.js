@@ -23,6 +23,18 @@
   for (const [key, value] of Object.entries(quality?.params || {})) q.set(key, value);
   // 月台視角：停在站上看車，不開車也不播報
   if (/^[a-z]+$/.test(input.get('seat') || '')) for (const [key, value] of Object.entries({seat:input.get('seat'), meet90:'0', story50:'0', voice50:'0'})) q.set(key, value);
+  // 高雄輕軌兩期的客室不同。保留既有上車區段的代表車，開列車則沿用玩家指定的車款。
+  // 只選一次，否則同一班車經過哈瑪星就會整列換車。會車仍依原本的班表處理。
+  if (/^krtc-C-[ab]$/.test(line)) {
+    const i = Number(q.get('stop')), requested = input.get('unit');
+    // 以正向的站間序號 0 到 37 為準，13 起是二期。跨線試開別款輕軌時，車包仍用在地客室。
+    const first = (line.endsWith('-a') ? i : 37 - i) < 13;
+    const unit = ['klrt-urbos3', 'klrt-citadis'].includes(requested) ? requested : first ? 'klrt-urbos3' : 'klrt-citadis';
+    q.set('unit', unit);
+    // 車包的模型長度都是 34 m。客室原點在列車中點後方，二期由客室前後緣求中點，
+    // 一期照車內座標的 origin.d。與月台旅客共用這個位置，不能隨站間長短換座位。
+    window.rideDoors = { offset: 17 + (unit === 'klrt-urbos3' ? 13.585 : (22.94 - 6.97) / 2) };
+  }
   history.replaceState(null, '', location.pathname + '?' + q);
   const route = routes[key];
   const on = Object.fromEntries([...q].map(([k,v]) => [k,v === '1']));

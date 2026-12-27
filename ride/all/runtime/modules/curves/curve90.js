@@ -16,8 +16,63 @@
     warned.add(id + why);
     console.warn("curve90：" + id + " " + why + "，保留原線");
   }
+  // 高雄輕軌的籬仔內同時是首站和末站。車頭會停在站點前 17 m，車尾也看得到上一圈。
+  // 把車包會畫到的前後兩公里接回同一圈，讓鋼軌、鏡頭和地形取樣用相同的彎道。
+  const laps = new WeakMap();
+  const shift = (v, by) => [v[0], v[1], v[2], v[3] + by, v[4]];
+  function lineData(id) {
+    const d = data[id];
+    if (!d || !/^krtc-C-[ab]$/.test(id)) return d;
+    if (!laps.has(d)) {
+      // 反向首站在負里程，原檔開頭已有一小段上一圈。以線尾那份為準，零點也只留一份。
+      const lap = d.p.at(-1)[3];
+      const wrap = (p) => [
+        ...p.filter(v => v[3] > lap - 2048).map(v => shift(v, -lap)),
+        ...p.filter(v => v[3] > 0),
+        ...p.filter(v => v[3] > 0 && v[3] < 2048).map(v => shift(v, lap))
+      ];
+      laps.set(d, { ...d, lap, p: wrap(d.p), c: d.c && wrap(d.c) });
+    }
+    return laps.get(d);
+  }
+  function loopTracks(rows, lap) {
+    // 站前的對向正線在月台附近分成兩段。stitch 會把接點重疊兩格，只取後段的那一份。
+    // 沿用頭尾的股道編號，讓原本依編號找軌道的會車、月台也能跨過零點。
+    const last = rows.at(-1), prev = rows.at(-2), head = rows[0].filter(v => v[3] > 5);
+    const tail = [...prev.filter(v => v[3] > lap - 2048 && v[3] < last[0][3]), ...last];
+    const out = rows.slice();
+    out[0] = [...tail.map(v => shift(v, -lap)), ...head];
+    out[out.length - 1] = [...last, ...head.filter(v => v[3] < 2048).map(v => shift(v, lap))];
+    return out;
+  }
+  // 林鐵上山方向少收的兩段鄰股。對過下山方向，本線與鄰股在這兩站互換。
+  function forestLinks(t, paths, own) {
+    if (t.id !== "afr-main-1-a") return paths;
+    const out = paths.slice();
+    // 北門第一股的尾端還接著車包裡的站場正線（550543649），前後站間各有一份。
+    // 固定這一股，從分岔前向外接回第二股。兩頭照原來的切線入彎，留出兩格以上的共用區間。
+    const a = paths[1], b = paths[2];
+    if (a?.at(-1)?.[3] === 1446.6 && b?.[0]?.[3] === 1459.76 && b[5]?.[3] === 1474.22) {
+      const start = along(a, 1440), before = along(a, 1436), end = b[4], after = b[5];
+      const span = end[3] - start[3], steps = Math.ceil(span / 2);
+      const bridge = Array.from({ length: steps }, (_, i) => {
+        const t = i / steps, u = 1 - t;
+        const point = [0, 1, 2].map(k => start[k] + (end[k] - start[k]) * t * t * (3 - 2 * t)
+          + span * u * t * (u * (start[k] - before[k]) / 4 - t * (after[k] - end[k]) / (after[3] - end[3])));
+        return [...point, start[3] + span * t, b[0][4]];
+      });
+      out[2] = [...bridge, ...b.slice(4)];
+    }
+    // 獨立山：鄰股最後一點離共軌處還有 6 m，照本線開始共軌的里程收回。
+    const side = paths[5], joint = t.runs.find(r => r[3] && r[0] === 27358.59);
+    if (joint && side?.at(-1)?.[3] === 27352.32) {
+      const s = joint[0];
+      out[5] = [...side.filter(v => v[3] < s - 18), typed(along(own, s), side.at(-1)[4])];
+    }
+    return out;
+  }
   function path(p, route) {
-    const d = data[route.id];
+    const d = lineData(route.id);
     if (!d) return p;
     let ok = checked.get(p);
     if (ok === void 0) {
@@ -31,7 +86,7 @@
     return d.c || d.p;
   }
   function physical(t, trip) {
-    const d = data[t.id];
+    const d = lineData(t.id);
     if (!d || !d.parallel || !t.parallel) return t;
     if (copies.has(t)) return copies.get(t);
     if (d.parallelSource.length !== t.parallel.length || d.parallelSource.some((n, k) => n !== t.parallel[k].length)) {
@@ -39,7 +94,9 @@
       copies.set(t, t);
       return t;
     }
-    const own = d.c || d.p, o = { ...t, parallel: even(level(stitch(d.parallel, t, own), t, own), t, own) };
+    const own = d.c || d.p, rows = forestLinks(t, d.parallel, own);
+    const o = { ...t, parallel: even(level(stitch(rows, t, own), t, own), t, own) };
+    if (d.lap) o.parallel = loopTracks(o.parallel, d.lap);
     copies.set(t, o);
     return o;
   }
@@ -285,7 +342,7 @@
     return at;
   }
   function position(p, route, a, f) {
-    const d = data[route.id];
+    const d = lineData(route.id);
     if (!d || p !== (d.c || d.p) || !d.ends) return f;
     const at = curve(d), base = a.s;
     return (s) => at(s + base, s);
