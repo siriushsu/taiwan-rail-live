@@ -5,6 +5,7 @@ import { t, lang } from '../i18n/index.js';
 import { SIGNS } from './controls.js';
 import { h } from './menu.js';
 import { fmtOff } from './hud.js';
+import { hide, write as put } from './dom.js';
 import { createStopping, SHUT } from '../core/stopping.js';
 
 const SCALES = [10, 30, 100];                              // 尺照「會停在哪」畫的時候，停車點前面畫幾公尺
@@ -29,7 +30,6 @@ export function createStopCue(host, { assist, tolerance, opens, scene, flip, wor
   q.word.setAttribute('role', 'status');
   host.append(root);
   let scale = 0, told = '', edge = 0, count = 0;
-  const put = (el, value) => { if (el.textContent !== value) el.textContent = value; };
   const data = (name, value) => { if (root.dataset[name] !== value) root.dataset[name] = value; };
 
   // 尺：綠色是停得準的範圍，三角是車頭，直條是會停的地方。差得多畫大範圍，差得少放大
@@ -73,7 +73,7 @@ export function createStopCue(host, { assist, tolerance, opens, scene, flip, wor
       if (count++ % 12 === 0) edge = root.hidden ? 0 : root.getBoundingClientRect().bottom;   // 軌道上的牌子要在這張卡片下面才看得到
       scene?.stopmark?.(stand ? { dist: toStop, edge, tol: tolerance, hit: now?.state === 'parked' || (leg.turn ? toStop : Math.abs(toStop)) <= tolerance, text: t('sc.sign'), real, side: snap.doorSide } : null);
 
-      root.hidden = !now || away;
+      hide(root, !now || away);
       if (!now) { told = ''; return; }
       const ended = /^(parked|near|short|over)$/.test(now.state), off = Math.abs(now.dist);
       data('state', now.state);

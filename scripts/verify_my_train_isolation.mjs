@@ -221,6 +221,7 @@ async function bootPage(ctx, qs, lang) {
   // 外部網址的網路載入失敗收進 NET_NOISE(判準見 externalNetNoise),不算這個 context 的例外。
   page.on('console', m => {
     if (m.type() !== 'error') return;
+    if (page.reloading && /^roundhouse train \S+ TypeError: (Load failed|Failed to fetch)/.test(m.text())) return; // 重新整理時車庫車模還在載，被瀏覽器中止
     const u = (m.location() || {}).url, line = 'CONSOLE-ERR: ' + m.text() + (u ? ' @ ' + u : '');
     (externalNetNoise(m.text(), u) ? NET_NOISE : errors).push(line);
   });
@@ -1155,7 +1156,9 @@ async function runDirCheck(browser, engineName, P) {
     ok(P('[順逆行] 發車後 record._ownDir 與存檔 dir 都是 shun'), after.dir === 'shun' && after.saved === 'shun', JSON.stringify(after));
     ok(P('[順逆行] 面板路線列標出「順行」與「山線」'), typeof after.route === 'string' && after.route.includes(' · 順行') && after.route.endsWith(' · 山線'),
       JSON.stringify(after));
+    page.reloading = true;
     await page.reload();
+    page.reloading = false;
     await page.waitForFunction(() => typeof state !== 'undefined' && Array.isArray(state.myTrains) && state.myTrains.length > 0, null, { timeout: 10000 });
     const reloaded = await page.evaluate(() => ({ dir: state.myTrains[0]?._ownDir, gao: state.myTrains[0]?.stops.some(s => s.name === '高雄') }));
     ok(P('[順逆行] 重新整頁後仍是順行(存檔正確讀回)'), reloaded.dir === 'shun' && reloaded.gao, JSON.stringify(reloaded));
@@ -1251,7 +1254,9 @@ async function runColorPlateCheck(browser, engineName, P) {
     });
     ok(P('[車牌顏色] 桌機跟隨列顯示名字「色測」,不是 my: 識別碼,且名字不進自動翻譯'),
       fbar.following && !fbar.hidden && fbar.text === '色測' && fbar.skip, JSON.stringify(fbar));
+    page.reloading = true;
     await page.reload();
+    page.reloading = false;
     // window.state 對 lexical let/const 宣告的 state 恆是 undefined(整份檔案其他地方都用
     // typeof state!=='undefined' 這個安全寫法,如 verify_train_halo.mjs),原本這裡會一路等到逾時。
     await page.waitForFunction(() => typeof state !== 'undefined' && Array.isArray(state.myTrains) && state.myTrains.length > 0, null, { timeout: 10000 });

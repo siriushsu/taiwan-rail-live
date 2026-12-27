@@ -600,8 +600,8 @@
       if(!d.getElementById('rxRailStyle')){
         const css=d.createElement('style');css.id='rxRailStyle';
         css.textContent=`
-        #controls #l90bar:has(.rx-rail){pointer-events:auto!important;overflow:visible;touch-action:none}
-        #l90bar:has(.rx-rail)>:not(.rx-rail){visibility:hidden!important;pointer-events:none}
+        #controls #l90bar.rx-railed{pointer-events:auto!important;overflow:visible;touch-action:none}
+        #l90bar.rx-railed>:not(.rx-rail){visibility:hidden!important;pointer-events:none}
         #l90bar .rx-rail{position:absolute;inset:0;pointer-events:none;min-width:0}
         #l90bar #rxSeek{appearance:none;display:block!important;background:none;margin:0;padding:0;position:absolute;left:0;top:-8px;width:100%;height:44px;pointer-events:auto;cursor:pointer;touch-action:none;border:0;z-index:1}
         #rxSeek::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(90deg,var(--accent,#1cb598) var(--done),var(--rx-line) var(--done))}
@@ -618,7 +618,7 @@
       rail=d.createElement('input');rail.id='rxSeek';rail.type='range';rail.step=1;
       rail.stops=s.stops;rail.setAttribute('aria-label',progress);
       bounds(rail,s);wire(rail);
-      wrap.append(marks,rail);host.append(wrap);
+      wrap.append(marks,rail);host.append(wrap);host.classList.add('rx-railed'); // 不用 :has：車窗每格都在換字，會連帶整頁重算樣式
       for(const x of s.stops.filter(x=>x.stop)){
         const mark=el('i');
         mark.style.left=((x.arr-s.start)/(s.end-s.start)*100)+'%';

@@ -2,7 +2,7 @@
 // 台鐵軌道改了卻沒重產，地景地圖上的列車會開在鐵軌旁邊。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { applyRailPatch, movePlatforms, railsKey } from '../landscape-web/rail-patch.mjs';
+import { applyRailPatch, movePlatforms, platformShift, railsKey } from '../landscape-web/rail-patch.mjs';
 import { networkDigest } from './landscape_rail_network.mjs';
 
 const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8'), patch = JSON.parse(read('landscape-web/rail-patch.json'));
@@ -30,8 +30,32 @@ const pos = () => new Float32Array([1.8, 20, 0, 7.2, 20, 0, 1.8, 28, 0]), parts 
 const shifted = id => { const v = pos(); movePlatforms({ id, platformShift: out.platformShift }, parts, v, index); return [...v].map(x => +x.toFixed(2)); };
 assert.deepEqual(shifted('tra-guanshan'), [4.8, 20, 0, 7.2, 20, 0, 1.8, 28, 0]);
 assert.deepEqual(shifted('hsr-zuoying'), [...pos()].map(x => +x.toFixed(2)));
+// 天橋跟著月台走；接站房的那一端（STAY）留在原地；壓到軌道的站房（WHOLE）整棟搬、不變形
+const line = (way, ...p) => ({ system: 'tra_sched', way, p: p.flatMap(([x, y]) => [x, y, 5, 0]) }), at2 = v => +v.toFixed(2);
+const shiftOf = (before, after, near) => platformShift(before, [...before.filter(t => !after.some(k => k.way === t.way)), ...after], near);
+const run = (id, shift, comps) => { // comps＝[部件, x, y]，一個點一個部件；回傳各點搬了多少
+  const v = new Float32Array(comps.flatMap(c => [c[1], c[2], 0])), was = [...v]; movePlatforms({ id, platformShift: shift }, comps.map((c, i) => ({ component: c[0], start: i, count: 1 })), v, comps.map((_, i) => i));
+  return comps.map((_, i) => [at2(v[i * 3] - was[i * 3]), at2(v[i * 3 + 1] - was[i * 3 + 1])]);
+};
+const one = shiftOf([line('1', [0, 0], [0, 100])], [line('1', [3, 0], [3, 100])]);
+assert.deepEqual(run('tra-x', one, [['platform-0', 1.8, 20], ['bridge-0', 3, 20], ['main', 9, 20]]), [[3, 0], [3, 0], [0, 0]]);
+assert.deepEqual(run('tra-nanping', one, [['platform-0', 1.8, 20], ['main', 9, 20], ['main', 14, 30]]), [[3, 0], [3, 0], [3, 0]]);
+const far = shiftOf([line('1', [730, 600], [730, 700])], [line('1', [727, 600], [727, 700])]);
+assert.deepEqual(run('tra-sicheng', far, [['platform-0', 732, 640], ['bridge-0', 736, 638], ['bridge-0', 742, 638]]), [[-3, 0], [0, 0], [-3, 0]]);
+// 月台伸到隔壁格：照附上的隔壁股道走，不是把格邊的方向直直延長
+const near = { old: [['1', 0, 100, 0, 160]], now: [['1', 3, 100, 8, 160]] };
+assert.deepEqual(run('tra-x', shiftOf([line('1', [0, 0], [0, 100])], [line('1', [3, 0], [3, 100])], near), [['platform-0', 1.8, 20], ['platform-0', 1.8, 158]]).map(d => Math.round(d[0])), [3, 8]);
+// 原本的股道與月台之間補了一股新的：月台讓到新的那一股外面（正南北向的窄月台也要取得到旁邊的股道）
+assert.deepEqual(run('tra-x', shiftOf([line('1', [0, 0], [0, 100]), line('2', [9, 0], [9, 100])], [line('3', [4, 0], [4, 100])]), [['platform-0', 1.8, 20], ['platform-0', 4.5, 28]])[0], [4, 0]);
+// 另一側補了一股、到月台端點才收過來（四城）：月台留在兩股中間、縮到新股道外面，不會被推到新股道的另一邊
+const pinched = shiftOf([line('1', [0, 0], [0, 100])], [line('9', [9, 0], [9, 80], [4.4, 100])]);
+assert.deepEqual(run('tra-x', pinched, [['platform-0', 1.8, 20], ['platform-0', 4.4, 20], ['platform-0', 1.8, 100], ['platform-0', 4.4, 100]]).map(d => at2(d[0])).slice(0, 3), [0, 0, 0]);
+const squeezed = 4.4 + run('tra-x', pinched, [['platform-0', 1.8, 20], ['platform-0', 4.4, 100]])[1][0];
+assert(squeezed > 1.8 && squeezed < 4.4 - 1.6, `月台端點沒有縮到新股道外面：${squeezed}`);
 assert.match(read('landscape-web/engine/main.js'), /movePlatforms\(site, parts, pos, index2\)[\s\S]*s\.platformShift = rails\.platformShift/, '地景引擎沒有接上月台位移');
 
 const add = Object.values(patch.tiles).flatMap(t => t.add);
 assert(add.length > 0 && add.every(t => t.p.length >= 6 && t.p.length % 3 === 0 && t.p.every(Number.isFinite) && Number.isFinite(t.s)), '修正檔有空的或壞掉的股道');
+const reach = Object.values(patch.tiles).filter(t => t.near);
+assert(reach.length > 0 && reach.every(t => [...t.near.old, ...t.near.now].every(r => typeof r[0] === 'string' && r.length >= 5 && r.length % 2 === 1 && r.slice(1).every(Number.isFinite))), '月台伸到隔壁格的車站沒有附上隔壁的股道，或內容壞掉');
 console.log(`地景鐵軌修正檔：${Object.keys(patch.tiles).length} 格、${add.length} 段，跟現行路網一致`);

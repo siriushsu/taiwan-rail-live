@@ -45,14 +45,14 @@ function street(src) {
 }
 
 const sha = s => createHash('sha256').update(s).digest('hex');
-export function patch(root, write) {
+export function patch(root, write, fix_ = fix) {
   let changed = 0, total = 0;
   for (const dir of ['ride/packs', 'ride/tra/packs', 'ride/all/packs']) {
     const base = path.join(root, dir), renamed = [];
     for (const f of fs.readdirSync(base).filter(f => f.endsWith('.js')).sort()) {
       total++;
       const file = path.join(base, f), src = fs.readFileSync(file, 'utf8'), hashed = /^[0-9a-f]{64}\.js$/.test(f);
-      let out; try { out = fix(src); } catch (e) { throw Error(`${dir}/${f}：${e.message}`); }
+      let out; try { out = fix_(src); } catch (e) { throw Error(`${dir}/${f}：${e.message}`); }
       if (hashed && sha(src) + '.js' !== f) throw Error(`${dir}/${f} 檔名跟內容對不上，先不要改`);
       if (out === src) continue;
       changed++;

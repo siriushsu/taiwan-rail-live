@@ -164,7 +164,7 @@
 
   function glowMat() {
     if (!halo) { const n = 64, d = new Uint8Array(n * n * 4); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const r = Math.hypot(x - 31.5, y - 31.5) / 31.5, k = r < .3 ? 1 : Math.max(0, 1 - (r - .3) / .7) ** 2.6 * .5, i = (y * n + x) * 4; d[i] = d[i + 1] = d[i + 2] = Math.round(255 * k); d[i + 3] = 255; } halo = new T.DataTexture(d, n, n); halo.magFilter = halo.minFilter = T.LinearFilter; halo.needsUpdate = true; }
-    return new T.MeshBasicMaterial({ map: halo, vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false, side: T.DoubleSide, toneMapped: false });
+    return new T.MeshBasicMaterial({ map: halo, vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false, side: T.DoubleSide, forceSinglePass: true, toneMapped: false });
   }
 
   function build(sc, t) {

@@ -18,7 +18,7 @@
     const canvas = document.createElement('canvas'), map = new T.CanvasTexture(canvas);
     canvas.width = 1024; canvas.height = 262;
     map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
-    const board = new T.MeshBasicMaterial({...flat, map}), veil = new T.MeshBasicMaterial({...flat, color:LIGHT, transparent:true, opacity:.13, depthWrite:false, side:T.DoubleSide});
+    const board = new T.MeshBasicMaterial({...flat, map}), veil = new T.MeshBasicMaterial({...flat, color:LIGHT, transparent:true, opacity:.13, depthWrite:false, side:T.DoubleSide, forceSinglePass:true});
     const box = (wide, tall, x, y) => { const m = new T.Mesh(new T.BoxGeometry(wide, tall, POST), bar); m.position.set(x, y, 0); group.add(m); };
     for (const side of [-1, 1]) box(POST, TOP, side*HALF, TOP/2);
     box(HALF*2 + POST, POST, 0, TOP);

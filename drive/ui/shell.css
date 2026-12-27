@@ -82,7 +82,10 @@
   .ds-ask section:has(.rx-set) .ds-choices:not(.ds-first) { margin-top: 0; padding-top: 10px; }
   .ds-ask section:has(.rx-set) .ds-choices .dm-back { min-height: 44px; padding: 4px 8px; font-size: min(calc(15px * var(--ui)), 17px); line-height: 1.2; }
 }
-@media (orientation: landscape) and (max-height: 300px) { .ds-ask section:has(.rx-set) h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }   /* 最矮的：標題只留給念出來的，設定才不會切掉半行 */
+@media (orientation: landscape) and (max-height: 300px) {   /* 最矮的：標題只留給念出來的，設定往上補滿，才不會切掉半行 */
+  .ds-ask section:has(.rx-set) h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ds-ask section:has(.rx-set) > div:not(.ds-choices) { grid-row: 1 / 4; }
+}
 
 /* 行車時刻表 */
 .ds-table {

@@ -66,7 +66,7 @@
 /* 停站的時候不顯示倍率；月台鏡頭開著時，停車尺看月台上那一把 */
 [data-arrive] .dg-sign::after { display: none !important; }
 [data-arrive=cam] .ds-buttons [data-act=fast] { display: none !important; }
-[data-arrive] .drv-hud:is([data-assist=easy], [data-assist=own]):not([data-phase=running]) .dh-row:has(.dh-dist b:empty) { display: none; }   /* 停妥後沒有距離要寫，站名牌縮成兩行 */
+[data-arrive] .drv-hud:is([data-assist=easy], [data-assist=own]):not([data-phase=running]) .dh-row:has(.dh-dist b[data-none]) { display: none; }   /* 停妥後沒有距離要寫，站名牌縮成兩行 */
 /* 看月台的時候手上沒有事要做：把手、踏板、緊急與指示牌淡掉，留開關車門與「點一下跳過」 */
 .dc-root :is(.dc-dock, .dc-pedal, .dc-mini, .dg) , .dc-foot .dc-btn { transition: opacity .3s, visibility .3s; }
 [data-arrive=cam] .dc-root :is(.dc-dock, .dc-pedal, .dc-mini, .dg), [data-arrive=cam] .dc-foot .dc-btn:not([data-act=door]) { opacity: 0; visibility: hidden; }

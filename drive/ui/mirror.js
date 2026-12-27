@@ -5,6 +5,7 @@ import { t } from '../i18n/index.js';
 import { h } from './menu.js';
 import { store } from './controls.js';
 import { hush } from './shell.js';
+import { hide } from './dom.js';
 import { createPushing } from '../core/pushing.js';
 
 const KEY = 'drive.mirror';                              // 收起來記在這支手機
@@ -51,11 +52,11 @@ export function createMirror(host, { vehicle, scene, radio }) {
       if (there && said) { hush(); said = false; }         // 小畫面收了，車長的話也收，不壓到成績牌
       on = !there && !document.documentElement.dataset.arrive && (reverse ? !snap.backing : now - back < LINGER);
       const drawn = scene?.mirror?.(on && !folded ? { canvas, length: vehicle.lengthM, way, stop: stops ? toStop * way : null, text: t('mirror.stop') } : null);
-      card.hidden = !on || folded || !drawn;
-      open.hidden = !on || !folded || !scene?.mirror;
+      hide(card, !on || folded || !drawn);
+      hide(open, !on || !folded || !scene?.mirror);
       const far = on && stops && toStop * way > 0 && toStop * way < 1000 ? `${Math.round(toStop * way)} m` : '';
       if (far !== words) left.textContent = words = far;
-      left.hidden = !far;
+      hide(left, !far);
     },
     destroy() {
       scene?.mirror?.(null);

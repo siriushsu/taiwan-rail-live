@@ -1,3 +1,9 @@
+import "./near.js";
+import "./still-text.js";
+import { apart } from "./depth.js";
+import { gauges } from "./gauges.js";
+import { mask, watch } from "./cabin-mask.js";
+import { mirror, ripple } from "./water-mirror.js";
 const TINY = 0.6;
 const LEAF = 1;
 const SLACK = 48;
@@ -267,7 +273,7 @@ class Boxes {
     if (total > this.cap) {
       const old = this.mesh;
       this.cap = Math.ceil(total * 1.6);
-      const mesh = this.mesh = like(o, new o.constructor(o.geometry, o.material, this.cap));
+      const mesh = this.mesh = apart(like(o, new o.constructor(o.geometry, o.material, this.cap)));
       mesh.instanceMatrix.usage = 35048;
       if (o.instanceColor) {
         mesh.instanceColor = new o.instanceColor.constructor(new Float32Array(this.cap * 3), 3);
@@ -442,12 +448,16 @@ function start({ renderer, scene, camera }) {
 export function lean(v) {
   const { renderer, scene } = v;
   now = globalThis.lean90 = scene.userData.lean90 ??= start(v);
+  watch();
+  ripple(now);
   if (renderer.lean90) return;
   renderer.lean90 = true;
   const draw = renderer.render;
   renderer.render = function(s, c) {
+    if (mirror(s, c)) return;
+    gauges(renderer, s, now.scene);
     if (s === now.scene && c.isPerspectiveCamera) update(now, c);
-    return draw.call(this, s, c);
+    return mask(this, draw, s, c, now);
   };
 }
 export function* ahead(v, pose) {

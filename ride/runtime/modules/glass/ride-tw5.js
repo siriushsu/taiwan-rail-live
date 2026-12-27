@@ -1016,7 +1016,8 @@
     WET.wetInv.value.copy(cam.projectionMatrixInverse); WET.wetUp.value.set(0, 1, 0).transformDirection(cam.matrixWorldInverse);
     const wet = env()?.look?.rain || 0, h = sm(.74, 1, wet), F = sc.fog.color; pallK.value = sm(.01, .12, wet);
     WET.wetHaze.value.set(F.r, F.g, F.b, h);
-    const drops = sc.getObjectByName("rideRain"); if (drops?.visible) drops.material.uniforms.intensityRain.value *= 1.75;
+    const drops = sc.__tw2?.rain?.mesh; // 雨滴由 ride-tw2 掛上。用名字找的話，每格都要翻遍整個場景
+    if (drops?.visible) drops.material.uniforms.intensityRain.value *= 1.75;
     for (const o of sc.children) if (o.material?.uniforms?.solar && o.material.fragmentShader) overcast(o.material);
   }
   function washed(renderer) {

@@ -766,7 +766,8 @@ async function honors(browser, tag) {
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${tag}-follow-plate.png`) });
   // 地圖上的牌:畫出來的像素要有框的顏色,不是真車的車牌色。關掉機務段後時鐘要追一兩拍,車才上地圖。
   await page.waitForFunction(() => !!trainPos(state.followTrain, state.simSec), null, { timeout: 5000 });
-  const plate = await page.evaluate(async () => {
+  // 電腦忙的時候鏡頭可能還沒停好，取樣點上沒有車；最多等 5 秒，一直沒畫出來才算紅。
+  const platePixels = () => page.evaluate(async () => {
     const rec = state.followTrain, p = mapDetailPoint([trainPos(rec, state.simSec).lat, trainPos(rec, state.simSec).lon]);
     const dpr = state.dpr, c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -780,7 +781,10 @@ async function honors(browser, tag) {
     }
     return { bronze, navy, three: !!window.railIslandIntegration?.hasModel({ tr: rec }) };
   });
-  ok(P('[地圖] 車牌框畫上地圖'), plate.three || (plate.bronze > 4 && plate.navy > 20), js(plate));
+  const plateOk = p => p.three || (p.bronze > 4 && p.navy > 20);
+  let plate = await platePixels();
+  for (let n = 0; n < 20 && !plateOk(plate); n++) { await page.waitForTimeout(250); plate = await platePixels(); }
+  ok(P('[地圖] 車牌框畫上地圖'), plateOk(plate), js(plate));
   await page.reload({ waitUntil: 'domcontentloaded' });
   await ready(page);
   ok(P('[外觀] 重開頁留著'), js(await lookOf(page, 0)) === js({ mark: 'maiden', plate: 'bronze' }), js(await lookOf(page, 0)));

@@ -248,6 +248,7 @@ export function mount() {
   }, stats, swapped(L) {
     stats.swaps.push({ leg: L, at: performance.now() });
   }, where, seekTo };
+  let at0 = null;
   function frame() {
     requestAnimationFrame(frame);
     if (core.changing || !window.ride?.state) return;
@@ -263,11 +264,15 @@ export function mount() {
       end.hidden = true;
     }
     if (!drag) {
-      fill.style.width = wid(w.x);
-      knob.style.left = pos(w.x);
-    }
+      const x = Math.round(w.x * 1e4) / 1e4; // 不到 0.1 px 的變化不寫，免得每格重排版面
+      if (x !== at0) {
+        at0 = x;
+        fill.style.width = wid(x);
+        knob.style.left = pos(x);
+        track.setAttribute("aria-valuenow", Math.round(x * 100));
+      }
+    } else at0 = null;
     ticks.forEach((t, i) => t.classList.toggle("past", cum[i] <= w.x + 1e-6));
-    track.setAttribute("aria-valuenow", Math.round(w.x * 100));
     const at = w.t >= w.c.r, dep = w.t <= 0;
     const dwellHere = w.t < -1;
     const txt = done ? "終點 " + st.at(-1).name : at ? "停靠 " + st[w.leg + 1].name : dwellHere ? "停靠 " + st[w.leg].name : "下一站 " + st[w.leg + 1].name;

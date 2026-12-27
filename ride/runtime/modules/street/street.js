@@ -115,7 +115,7 @@
   // 投影。畫陰影圖時沿光線往後挪一點，牆面與橋面才不會被自己的影子畫出細條紋；n 是只畫前幾個索引
   function casts(mesh, n) {
     let start = 0, count = Infinity; mesh.castShadow = true;
-    mesh.onBeforeShadow = (r, o, c, s, g) => { o.modelViewMatrix.elements[14] -= PUSH; if (n) { ({ start, count } = g.drawRange); g.setDrawRange(0, n); } };
+    mesh.onBeforeShadow = (r, o, c, s, g, depth) => { globalThis.shadowTwin90?.(mesh, depth); o.modelViewMatrix.elements[14] -= PUSH; if (n) { ({ start, count } = g.drawRange); g.setDrawRange(0, n); } };
     if (n) mesh.onAfterShadow = (r, o, c, s, g) => g.setDrawRange(start, count);
   }
 
@@ -908,14 +908,15 @@
       this.sets = [[0, 1, 2].map(l => this.set(M.big.map(m => m[1](l)), [64, 170, 420][l], l)), [0, 1].map(l => this.set(M.small.map(m => m[1](l)), [90, 460][l], l + 3))];
       this.shadow = this.quads(700, SHADOW, false); this.glow = this.quads(420, GLOW, true);
       for (const s of [...this.sets.flat(), this.shadow, this.glow]) group.add(s.mesh);
-      const road = this.road = new T.MeshLambertMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }); road.dispose = () => {}; this.u.stEye = { value: new T.Vector2() };
+      // 路面、人行道、影子都是朝同一面的平貼片：一次畫完就好。照預設會分背面、正面畫兩次，而且每次都重找著色器
+      const road = this.road = new T.MeshLambertMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }); road.dispose = () => {}; this.u.stEye = { value: new T.Vector2() };
       road.onBeforeCompile = sh => {
         Object.assign(sh.uniforms, this.u);
         sh.vertexShader = sh.vertexShader.replace('#include <common>', () => '#include <common>\nattribute vec4 stLane;varying vec4 stR;varying vec2 stG;').replace('#include <begin_vertex>', () => '#include <begin_vertex>\nstR=stLane;stG=position.xz;');
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', () => '#include <common>\nvarying vec4 stR;varying vec2 stG;uniform vec2 stEye;uniform float stNight;').replace('#include <color_fragment>', () => '#include <color_fragment>\n' + FAR).replace('#include <emissivemap_fragment>', () => '#include <emissivemap_fragment>' + FAR_LIT);
       };
       road.customProgramCacheKey = () => 'street90r';
-      const foot = this.foot = new T.MeshLambertMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); foot.dispose = () => {};
+      const foot = this.foot = new T.MeshLambertMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); foot.dispose = () => {};
       foot.onBeforeCompile = sh => {
         Object.assign(sh.uniforms, this.u);
         sh.vertexShader = sh.vertexShader.replace('#include <common>', () => '#include <common>\nattribute vec4 stFoot;varying vec4 stF;varying vec2 stD;').replace('#include <begin_vertex>', () => '#include <begin_vertex>\nstF=stFoot;stD=position.xz;');
@@ -961,7 +962,7 @@
     quads(cap, [vert, frag], add) {
       const geo = new T.InstancedBufferGeometry(), at = [], n = add ? 5 : 1; for (let i = 0; i < n; i++) { const a = i * 2 / n - 1, b = a + 2 / n; at.push(-1, 0, a, 1, 0, a, 1, 0, b, -1, 0, a, 1, 0, b, -1, 0, b); } // 車燈的光切五段，路有起伏也貼得住
       geo.setAttribute('position', new T.BufferAttribute(new Float32Array(at), 3));
-      const s = this.buffer(geo, cap), mat = new T.MeshBasicMaterial({ color: add ? 0xffffff : 0, transparent: true, depthWrite: false, fog: false, side: T.DoubleSide, blending: add ? T.AdditiveBlending : T.NormalBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      const s = this.buffer(geo, cap), mat = new T.MeshBasicMaterial({ color: add ? 0xffffff : 0, transparent: true, depthWrite: false, fog: false, side: T.DoubleSide, forceSinglePass: true, blending: add ? T.AdditiveBlending : T.NormalBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
       mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, this.u); sh.vertexShader = sh.vertexShader.replace('#include <common>', () => '#include <common>\nattribute vec4 iA,iB,iC;varying vec2 stQ;varying vec4 stV;uniform float stNight;').replace('#include <begin_vertex>', () => vert); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', () => '#include <common>\nvarying vec2 stQ;varying vec4 stV;uniform float stNight,stWet;').replace('#include <color_fragment>', () => '#include <color_fragment>\n' + frag); };
       mat.customProgramCacheKey = () => 'street90' + (add ? 'g' : 's');
       this.mesh(s, mat); s.mesh.renderOrder = add ? 2 : 1; return s;

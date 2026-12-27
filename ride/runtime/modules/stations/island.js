@@ -107,14 +107,17 @@ function geometry(T, trip, data, root, side, d, h, texture) {
     }
     frames.clear();
     batches.clear();
-    let last = 0;
+    let last = 0, posed;
     return {
       move(amount, time, now) {
-        if (body78 && people78.length) {
+        // 等車的人站著不動。姿勢的時間沒變，算出來就跟上次一樣，不必每格重算再重傳。
+        const idle = globalThis.rideIdle35();
+        if (body78 && people78.length && idle !== posed) {
+          posed = idle;
           const {position, normal} = body78.attributes;
           position.clearUpdateRanges(); normal.clearUpdateRanges();
           for (const {actor, yaw, anchor, idx, i} of people78) {
-            const t=globalThis.rideIdle35()+idx*2.37, ph=.78*t, phone=idx%2?.87-.21*cos(t*.7):0;
+            const t=idle+idx*2.37, ph=.78*t, phone=idx%2?.87-.21*cos(t*.7):0;
             actor.pose({time:t,shift:.017*sin(.7*ph),breath:sin(1.5*t),turn:(phone?.09:.34)*sin(.58*ph),phone,swipe:Math.max(0,sin(2.7*t))**4});
             actor.geometry.rotateY(yaw).translate(...anchor);
             const a=actor.geometry.attributes;

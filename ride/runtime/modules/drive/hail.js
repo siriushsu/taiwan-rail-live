@@ -83,6 +83,17 @@
     if (me.idle > 8) { me.seen = false; me.run = 0; }
   }
 
+  // 畫布多高。每格去問會逼瀏覽器當場重算樣式與版面，改成有變才更新
+  let sized = null, height = 0;
+  function tall() {
+    const el = document.getElementById('world');
+    if (el && el !== sized) {
+      sized = el; height = el.clientHeight;
+      new ResizeObserver(() => { height = el.clientHeight; }).observe(el);
+    }
+    return height;
+  }
+
   function look(scene, camera, state) {
     const {trip} = w.core90, here = api.beside;
     list = [];
@@ -103,7 +114,7 @@
       list.push({id:t.n, sys:G.sys, car:t.k, gap:s - state.s, side:G.sys === 'metro' ? 'left' : 'right', far:4, seen:false, at:p, across:{x:-(b.z - to.z)/l, z:(b.x - to.x)/l}});
     }
     list.sort((a, b) => (a.gap < 0) - (b.gap < 0) || a.gap - b.gap);
-    const high = document.getElementById('world')?.clientHeight || innerHeight, scale = camera.projectionMatrix.elements[5]*high/2;
+    const high = tall() || innerHeight, scale = camera.projectionMatrix.elements[5]*high/2;
     shine(scene, camera, scale);
     for (const x of list.slice(0, MOST)) {
       if (x.gap < 0) continue;

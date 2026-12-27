@@ -1,3 +1,4 @@
+import { linked } from "../../../../runtime/modules/motion/linked.js";
 const skip = /* @__PURE__ */ new Set(["street48"]);
 const tile = /^(E-?\d+_N-?\d+|ridges)$/;
 export function warm({ renderer, scene, camera, draw, Target }) {
@@ -93,10 +94,12 @@ export function* upload({ renderer, scene, camera, inside, eye, Target, trip, up
         const key = m.uuid + !!o.isInstancedMesh + !!o.instanceColor + o.receiveShadow;
         if (seen.has(key)) continue;
         seen.add(key);
+        const count = renderer.info.programs.length;
         as(target, () => renderer.compile(o, lens, light));
+        const fresh = renderer.info.programs.length > count;
         yield;
         const p = properties.get(m);
-        while (p.currentProgram && !p.currentProgram.isReady()) yield "wait";
+        if (p.currentProgram) yield* linked(renderer, p.currentProgram, fresh);
         p.currentProgram?.getUniforms();
         p.currentProgram?.getAttributes();
         yield;

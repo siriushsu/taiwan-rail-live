@@ -115,7 +115,8 @@ const out = await page.evaluate(({ FROM, SPAN, mutate }) => {
     globalThis.TRA_LIVE_FOLLOW = mode !== 'off';
     const R = { tail: new Map(), steps: 0, samples: 0, lagged: new Set(), max: 0, min: 0, hidden: new Set(), speedBad: [], backBad: [], causeBad: [], lost: [], pickBad: [], picks: 0, turns: 0, mid: [], hits: 0, pairs: new Set(), eg: [] };
     let was = new Map(), key = -1, map = null; const shown = new Set();
-    state.live = null; traFollowStep();
+    // 每一輪都從頭排。頁面若剛好在 17:20 前十秒內打開，不歸零就會接著頁面當時的站位走，幾輪之間對不起來
+    _traLF.t0 = null; state.live = null; traFollowStep();
     for (let n = 0; n * step <= span; n++) {
       const i = n * step; sec = from + i; state.simSec = sec;
       const k = Math.floor(i / 300), fresh = k !== key;

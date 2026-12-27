@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { toTM2 } from '../landscape-web/engine/proj/tm2.mjs';
 import { decodeTerrain, buildGrid, gridAt } from '../landscape-web/engine/shared/terrain.mjs';
-import { railsKey } from '../landscape-web/rail-patch.mjs';
+import { applyRailPatch, railsKey } from '../landscape-web/rail-patch.mjs';
 import { networkDigest, traWays } from './landscape_rail_network.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), [CACHE, OUT = path.join(ROOT, 'landscape-web', 'rail-patch.json')] = process.argv.slice(2);
@@ -232,6 +232,31 @@ for (const t of tiles.values()) {
   const lx = crossings(t);
   patch[t.id] = { key: railsKey(t.rails), drop: t.drop, add, ...(piers.length ? { piers } : {}), ...(lx.length ? { lx } : {}) };
 }
+
+// ---- 月台伸到隔壁格的車站：附上隔壁格的股道（near：old＝圖磚原本的、now＝換上的，一條＝[股道, x, y, x, y…]），月台那一段才知道要跟誰走
+const AROUND = 60; // 月台外面多少公尺內的股道要看，跟 rail-patch.mjs 的範圍一樣
+let reaching = 0;
+await Promise.all([...tiles.values()].map(async t => { t.stations = JSON.parse(await get(t.id + '/stations.json', t.v)); }));
+for (const t of tiles.values()) {
+  const boxes = t.stations.filter(s => s.id.startsWith('tra-')).map(s => s.footprint.filter(f => /^(platform|bridge)/.test(f.component)).flatMap(f => f.ring)).filter(r => r.length)
+    .map(r => [Math.min(...r.map(p => p[0])), Math.min(...r.map(p => p[1])), Math.max(...r.map(p => p[0])), Math.max(...r.map(p => p[1]))]).filter(b => b[0] < 0 || b[1] < 0 || b[2] > T || b[3] > T);
+  if (!boxes.length) continue;
+  const near = { old: [], now: [] }, put = (list, dx, dy, to) => {
+    for (const { kind, system, way, p } of list) for (let i = 4, run = null; kind !== 2 && i < p.length; i += 4) {
+      const [ax, ay, bx, by] = [p[i - 4] + dx, p[i - 3] + dy, p[i] + dx, p[i + 1] + dy];
+      if (!boxes.some(b => Math.max(ax, bx) > b[0] - AROUND && Math.min(ax, bx) < b[2] + AROUND && Math.max(ay, by) > b[1] - AROUND && Math.min(ay, by) < b[3] + AROUND)) { run = null; continue; }
+      if (!run) to.push(run = [system === 'tra_sched' ? String(way) : '', r2(ax), r2(ay)]);
+      run.push(r2(bx), r2(by));
+    }
+  };
+  for (const a of [-T, 0, T]) for (const b of [-T, 0, T]) {
+    const o = (a || b) && tiles.get(cellOf(t.e0 + a + 1, t.n0 + b + 1)); if (!o) continue;
+    const { tracks } = o.rails; put(tracks, a, b, near.old);
+    put(applyRailPatch(patch[o.id], { ...o.rails }).tracks.filter(k => !tracks.includes(k)), a, b, near.now);
+  }
+  if (!near.now.length && !patch[t.id]) continue;
+  (patch[t.id] ??= { key: railsKey(t.rails), drop: [], add: [] }).near = near; reaching++;
+}
 writeFileSync(OUT, JSON.stringify({ network: networkDigest(), tiles: patch }) + '\n');
 
 // ---- 檢查：格邊接不接得起來、還有沒有被土蓋住的、壓到的房子有沒有都寫進 landmark-fix.mjs 的 ON_TRACK
@@ -251,6 +276,7 @@ for (const [id, p] of Object.entries(patch)) {
   }
 }
 console.log(`比了 ${tiles.size} 格，${Object.keys(patch).length} 格要換：換上 ${count} 段共 ${(metres / 1000).toFixed(1)} 公里，拿掉 ${Object.values(patch).reduce((n, p) => n + p.drop.filter(w => !p.add.some(k => k.way === w)).length, 0)} 段，平交道 ${Object.values(patch).reduce((n, p) => n + (p.lx?.length || 0), 0)} 處`);
+console.log(`月台伸到隔壁格、附上隔壁股道的 ${reaching} 格`);
 console.log(`被地面蓋到而抬高的：${[...redraw].map(w => ways.get(w)).filter(w => w.up > .05).map(w => `${w.id}(${r2(w.up)})`).join('、') || '無'}；仍被蓋住 ${buried} 點；格邊最大落差 ${r2(step)} 公尺`);
 const missing = hits.filter(([id]) => !hidden.includes(id));
 console.log(`壓到的房子 ${hits.length} 棟${missing.length ? '，還沒寫進 landmark-fix.mjs 的：' + missing.map(h => h.join(' ')).join('；') : '，都已經不畫'}`);

@@ -5,6 +5,7 @@ import { t, lang, stationName } from '../i18n/index.js';
 import { h, seconds } from './menu.js';
 import { fmtOff, fmtSpan } from './hud.js';
 import { hush } from './shell.js';
+import { hide } from './dom.js';
 
 const SPOT = 0.3;            // 差幾公尺以內算停得真準，跟停車尺的綠色一樣寬
 const READY = 390;           // 離停車點幾公尺，請車窗頁先把月台鏡頭備好
@@ -197,7 +198,7 @@ export function createArrive({ berth = () => null, assist, pedals = false, camer
         if (!input.emergency) start(spot);
         if (on) land();
       } else if (reel && still) play(dt);
-      if (tag) tag.hidden = !(on && reel && reel.t < STILL + reel.long);
+      if (tag) hide(tag, !(on && reel && reel.t < STILL + reel.long));
 
       since = /opening|dwell|finished/.test(phase) ? since + dt : 0;
       if (on && phase === 'opening' && crew === '') { crew = 'wait'; open('doors'); }
@@ -207,7 +208,7 @@ export function createArrive({ berth = () => null, assist, pedals = false, camer
       }
       // 前面不通、標準級等開車：看完上下車就回去，不等關門
       if (on && phase === 'dwell' && !leg.last && (since > HALF + LONG || (crew === 'done' && since > HALF + WATCH))) { shut = true; close(); }
-      if (veil) veil.hidden = !on && !reel;
+      if (veil) hide(veil, !on && !reel);
       if (on && count++ % 4 === 0) hints();
       mark(on ? 'cam' : scored !== null && /stopped|opening|dwell|finished/.test(phase) ? 'stay' : '');
     },

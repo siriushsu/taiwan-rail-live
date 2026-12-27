@@ -31,7 +31,7 @@
       #sky .rw-controls button{flex:1 0 auto}
       #sky [role=switch]::before{content:'';width:27px;height:17px;border-radius:12px;background:radial-gradient(circle at 8.5px 50%,#fff 6px,transparent 6.5px) #687783}
       #sky [aria-checked=true]::before{transform:scaleX(-1);background-color:#22806f}
-      body:has(#a21zoom:not([hidden])) #sky{display:none}`;
+      body.a21open #sky{display:none}`;
     doc.head.append(css);
     const box = doc.createElement('div'), pill = doc.createElement('button'), card = doc.createElement('div');
     box.id = 'sky'; box.className = 'bar'; pill.type = 'button';

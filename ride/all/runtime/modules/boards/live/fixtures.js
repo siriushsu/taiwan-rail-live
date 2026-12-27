@@ -133,6 +133,14 @@ export function fixtures(scene, trip, data, kind, plan, opt = {}) {
     const look = FACE[kind], x = pad, y = i * step + pad;
     if (!look) {
       paint(temp, kind, row);
+      if (canvas.width !== CW || canvas.height !== CH) {
+        // 畫布縮小過，看板的邊會落在像素中間。先墊一層往外取整的，邊緣才不會透出底色。
+        const sx = canvas.width / CW, sy = canvas.height / CH, x0 = Math.floor(x * sx), y0 = Math.floor(y * sy);
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(temp, x0, y0, Math.ceil((x + W) * sx) - x0, Math.ceil((y + H) * sy) - y0);
+        ctx.restore();
+      }
       ctx.drawImage(temp, x, y);
       return;
     }
@@ -151,27 +159,97 @@ export function fixtures(scene, trip, data, kind, plan, opt = {}) {
     const k = Math.min(W / temp.width, H / temp.height), dw = temp.width * k, dh = temp.height * k;
     ctx.drawImage(temp, x + (W - dw) / 2, y + (H - dh) / 2, dw, dh);
   }
+  // 跑馬燈每秒移三十幾次。只有它在動的時候，只把那一條畫在小畫布上傳過去，大畫布等下次整塊重畫時再補。
+  // 回傳 false＝不能只傳一條。
+  const bands = [], still = [], behind = [];
+  let strip = null;
+  function slide(rows) {
+    const sx = canvas.width / CW, sy = canvas.height / CH, one = sx === 1 && sy === 1, parts = [];
+    if (Math.min(sx, sy) < 0.5) return false;
+    const near = ([a, b, c, d], m) => [Math.max(0, Math.floor(a) - m), Math.max(0, Math.floor(b) - m), Math.min(W, Math.ceil(c) + m), Math.min(H, Math.ceil(d) + m)];
+    let w = 0, h = 0;
+    for (const i of rows) {
+      const b = near(bands[i], 4), y = i * step + pad, box = [Math.floor((pad + b[0]) * sx), Math.floor((y + b[1]) * sy), Math.ceil((pad + b[2]) * sx), Math.ceil((y + b[3]) * sy)];
+      parts.push(box);
+      w = Math.max(w, box[2] - box[0]);
+      h += box[3] - box[1];
+    }
+    strip ??= document.createElement("canvas").getContext("2d");
+    if (strip.canvas.width !== w || strip.canvas.height !== h) {
+      strip.canvas.width = w;
+      strip.canvas.height = h;
+      strip.imageSmoothingEnabled = true;
+      strip.imageSmoothingQuality = "high";
+    }
+    let top = 0;
+    rows.forEach((i, n) => {
+      const [x0, y0, x1, y1] = parts[n], y = i * step + pad;
+      if (one) paint(strip.canvas, kind, frames[i], [x0 - pad, y0 - y, x1 - pad, y1 - y], [0, top]);
+      else {
+        paint(temp, kind, frames[i], near(bands[i], 16));
+        strip.save();
+        strip.beginPath();
+        strip.rect(0, top, x1 - x0, y1 - y0);
+        strip.clip();
+        strip.setTransform(sx, 0, 0, sy, -x0, top - y0);
+        strip.drawImage(temp, pad, y);
+        strip.restore();
+      }
+      top += y1 - y0;
+    });
+    return !!globalThis.gauges90?.patch(globalThis.lean90?.renderer, texture, canvas, parts, strip.canvas);
+  }
+  // 上一格沒有任何一遍畫到這座看板（在車後面、在鏡頭外），就先不重畫；真的又要畫它時，當場補成最新的。
+  let seen = true, late = null;
+  screen.onBeforeRender = () => {
+    seen = true;
+    if (!late) return;
+    const st = late;
+    late = null;
+    refresh(st, true);
+  };
   function update(st) {
     group.visible = Math.abs(st.s - data.s) < data.cap + (trip.style.low ? 130 : 210);
     if (!group.visible) {
       if (shown133) {
         texture.dispose();
         shown133 = false;
+        keys.length = still.length = 0;
         released133++;
       }
       return;
     }
     shown133 = true;
+    if (!seen && paints) {
+      late = st;
+      return;
+    }
+    seen = false;
+    late = null;
+    refresh(st, false);
+  }
+  function refresh(st, whole) {
+    const moved = [];
     let dirty = false;
     for (let i = 0; i < count; i++) {
       const row = frames[i] = plan[i](st), key = faceKey(kind, row);
       if (i in keys && keys[i] === key) continue;
       keys[i] = key;
-      drawFace(i, row);
       paints++;
-      dirty = true;
+      const rest = !FACE[kind] && Number.isFinite(row.shift) ? faceKey(kind, { ...row, shift: 0 }) : null;
+      if (rest !== null && still[i] === rest && bands[i]) moved.push(i);
+      else dirty = true;
+      still[i] = rest;
+      behind[i] = true;
     }
-    if (dirty) {
+    if (!dirty && (!moved.length || !whole && slide(moved))) return;
+    for (let i = 0; i < count; i++) {
+      if (!behind[i]) continue;
+      drawFace(i, frames[i]);
+      bands[i] = frames[i].band;
+      behind[i] = false;
+    }
+    if (whole || !globalThis.gauges90?.patch(globalThis.lean90?.renderer, texture, canvas, [[0, 0, canvas.width, canvas.height]])) {
       texture.needsUpdate = true;
       updates++;
     }

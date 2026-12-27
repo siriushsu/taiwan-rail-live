@@ -106,7 +106,7 @@
   #views19 .side{position:absolute;right:-4px;bottom:calc(100% + 8px);display:flex;gap:2px;padding:3px;border-radius:14px;
     background:var(--rx-paper,#0b1826e8);border:1px solid var(--rx-line,#e5f9ff35);box-shadow:var(--rx-shadow-1,0 9px 42px #08122435)}
   body #views19 .side button{padding-inline:8px}
-  #views19 .side:not(:has(button:not([hidden]))),body:has(#a21zoom:not([hidden])) #views19 .side{display:none}
+  #views19 .side:not(:has(button:not([hidden]))),body.a21open #views19 .side{display:none}
 }
 body.clear #views19{opacity:0;pointer-events:none;visibility:hidden}
 @media(max-width:445px){#views19 button{padding-inline:9px}}
@@ -153,7 +153,18 @@ body.clear #views19{opacity:0;pointer-events:none;visibility:hidden}
   box.addEventListener("keydown", e => {
     if (e.code === "Space") e.stopPropagation();
   });
+  // 車上螢幕放大時讓位。寫成 body:has(…) 的話，車窗每格換字都會讓整頁重算樣式
+  let zoomed = null;
+  function watchZoom() {
+    const zoom = zoomed ? null : document.getElementById("a21zoom");
+    if (!zoom) return;
+    const mark = () => document.body.classList.toggle("a21open", !zoom.hidden);
+    zoomed = new MutationObserver(mark);
+    zoomed.observe(zoom, { attributes: true, attributeFilter: ["hidden"] });
+    mark();
+  }
   function sync() {
+    watchZoom();
     if (window.RideOutside?.on && !window.RideOutside.lent && base() !== "front") window.RideOutside.hide(); // 用快捷鍵換到別的視角
     if (window.RideWindow?.side && base() !== "salon") window.RideWindow.hide();
     const c = choice(), lang = Object.hasOwn(labels, page.lang) ? page.lang : "zh-TW", text = labels[lang];

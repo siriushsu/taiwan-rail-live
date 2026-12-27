@@ -1785,6 +1785,7 @@
   @keyframes en1dot{to{opacity:.25}}
   #en1Pill small{display:block;margin-top:1px;color:var(--muted,#6b7b88);font-weight:500;font-size:11px;letter-spacing:0}
   #en1Pill button{flex:none;min-height:44px;padding:0 16px;border:0;border-left:1px solid var(--line,#d6e0e7);background:transparent;color:var(--red,#c8372d);font:inherit;cursor:pointer}
+  body.en1-covered .eq i,body.en1-covered .badge :is(.live,.mlive)::before{animation-play-state:paused}
   body.en1-fly #overlay,body.en1-fly .maplibregl-control-container,body:is(.en1-fly,.en1-wait) :is(#viewDock,#tabbar,#mapActions>*),
   body:is(.en1-fly,.en1-wait) .stage>:not(#map):not(#overlay):not(#skyTint):not(#veil):not(#toasts):not(#mapActions){opacity:0!important;pointer-events:none!important;transition:opacity .25s!important}
   #en1Ride #rxTools{transition:opacity .3s,visibility .3s}#en1Ride:not(.show) #rxTools{opacity:0}
@@ -2038,6 +2039,9 @@
       clearTimeout(idleT); idleT = setTimeout(() => { if (!cur && running()) actx.suspend().catch(() => {}); }, 4000);
     } catch (err) {}
   }
+  // 車窗頁的音訊處理節點算外層的，音訊暫停期間才不會留著整個車窗頁。訊息埠也由外層先拿一次、留在節點上：
+  // 沒人留著的話瀏覽器會先丟掉，下一則訊息進來再重建，就變成車窗頁的
+  const Worklet = window.AudioWorkletNode && class extends AudioWorkletNode { constructor(...a) { super(...a); this.held = this.port; } };
   function shareAudio(f) {
     let w; try { w = f.contentWindow; } catch (e) { return; }
     if (!actx || !w || w.__en3audio) return; w.__en3audio = 1;
@@ -2058,6 +2062,7 @@
     const give = function () { return actx; };
     try { give.prototype = w.AudioContext && w.AudioContext.prototype; } catch (e) {}
     w.AudioContext = give; w.webkitAudioContext = give;
+    w.AudioWorkletNode = Worklet;
   }
   // 真車聲音坐上車、開著車聲才載；載不到就一直是車包原本的聲音
   let real = null;
@@ -2069,11 +2074,11 @@
   function audioOn(f) { if (!actx || !f) return; clearTimeout(idleT); try { if (f.__bus && !f.__busOn) { syncRideSound(f, true); f.__bus.connect(realDest); } f.__busOn = true; } catch (e) {} if (!running()) actx.resume().catch(() => {}); hear(f); }
   function audioOff(f) {
     if (!actx || !f) return;
-    const fading = f.__ear?.off(!cur);
+    const on = f.__busOn; f.__ear?.off(!cur);
     const cut = () => { if (f.__busOn) return; try { if (f.__bus) f.__bus.disconnect(); } catch (e) {} if (!cur) actx.suspend().catch(() => {}); };
     f.__busOn = false;
     if (!cur) f.__ear = null;
-    if (fading) setTimeout(cut, 40); else cut();
+    if (on) setTimeout(cut, 60); else cut(); // 真車聲音與車包的短音都要約 30 毫秒收完；沒收完就暫停，會爆音，也會留著整個車窗頁
   }
 
   document.addEventListener('visibilitychange', () => {
@@ -2792,7 +2797,7 @@
     setTimeout(() => {
       if (cur !== rec) return;
       blending = false; ov.classList.add('dim'); rec.flight?.hold(); // 地圖停畫
-      document.body.classList.remove('en1-wait');
+      document.body.classList.remove('en1-wait'); document.body.classList.add('en1-covered');
       document.documentElement.classList.remove('ride-cover');
     }, 400);
     try { ifr.focus(); } catch (e) {}
@@ -2857,7 +2862,7 @@
     try { core.play(false); } catch (e) {}
     cur = null; rec.live = false; blending = false;
     if (rec.carols) musicSceneClosed();
-    document.body.classList.remove('en1-wait');
+    document.body.classList.remove('en1-wait', 'en1-covered');
     if (riding) {
       riding = false;
       rec.traffic(sim,true);

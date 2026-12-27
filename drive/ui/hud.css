@@ -56,7 +56,7 @@
 /* 保安系統壓得比速限低：黃圈 */
 .dh-limit[data-by=safety] { --ring: #e0a100; }
 .dh-sub { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 8px; min-height: 17px; font-weight: 600; }
-.dh-sub span:empty, .dh-sub:not(:has(span:not(:empty))) { display: none; }
+.dh-sub span:empty, .dh-sub:not(:has(span:not([data-none]))) { display: none; }
 .dh-over { color: var(--red); font-weight: 800; }
 .dh-speed[data-over="1"] { outline: 3px solid var(--red); outline-offset: -1px; }
 .dh-speed[data-over="1"] .dh-now b { color: var(--red); }
@@ -108,7 +108,7 @@
 
 /* 實車：速度看駕駛台的表，停車看停車標，螢幕只留時刻卡。手機的表小又被把手擋住，留著速度 */
 @media (min-width: 600px) and (min-height: 541px) { :root[data-sight] .drv-hud[data-assist=real]:not([data-bare]) .dh-speed, :root[data-sight] .drv-hud[data-assist=real][data-bare] .dh-now { display: none; } }   /* data-bare：駕駛台上沒有速限的車，留著圓牌 */
-.dh-dist:has(b:empty) { visibility: hidden; }
+.dh-dist:has(b[data-none]) { visibility: hidden; }
 
 /* 輕鬆與上手：只留車速、速限、下一站、早晚幾秒與招呼次數，站名與招呼跟著字級放大 */
 .drv-hud:is([data-assist=easy], [data-assist=own]) { --big: var(--ui); }
@@ -146,8 +146,8 @@
   .dh-now b { min-width: 0; text-align: center; }
   .dh-now i { margin: 0; line-height: 1; }
   /* 底下那行有話要說（車門、超速、前方限速）時，單位先讓出來 */
-  .dh-speed:has(.dh-sub span:not(:empty)) .dh-now i { display: none; }
-  .dh-speed:has(.dh-sub span:not(:empty)) .dh-limit { width: 33px; height: 33px; }
+  .dh-speed:has(.dh-sub span:not([data-none])) .dh-now i { display: none; }
+  .dh-speed:has(.dh-sub span:not([data-none])) .dh-limit { width: 33px; height: 33px; }
   .dh-sub { width: 100%; justify-content: center; }
   .dh-signal { grid-area: 2 / 1; max-width: 45vw; }
   .dh-greet { font-size: min(calc(16px * var(--ui)), 4.4vw); }
@@ -221,7 +221,7 @@
   .dh-limit { width: 38px; height: 38px; border-width: 4px; }
   .dh-limit b { font-size: 15px; }
   .dh-limit b[data-n="3"] { font-size: 12.6px; }
-  .dh-over:has(+ span:not(:empty)) { display: none; }   /* 前方要降速時先寫多遠：超速有紅框與紅字 */
+  .dh-over:has(+ span:not([data-none])) { display: none; }   /* 前方要降速時先寫多遠：超速有紅框與紅字 */
   .dh-strip { position: fixed; z-index: 1; left: var(--cx, 50%); top: var(--y); transform: translateX(-50%); min-height: 44px; }
   .dh-strip { max-width: var(--mid); }
   .dh-strip:not([aria-expanded=true]) .dh-n-name[data-long] { white-space: normal; font-size: 12.5px; line-height: 1.1; }

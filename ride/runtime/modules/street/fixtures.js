@@ -164,7 +164,7 @@
     return geo;
   };
   window.street90Glow = (T, u, flat) => { // flat：橋面光帶
-    const mat = new T.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false, side: T.DoubleSide, blending: T.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }); mat.dispose = () => {};
+    const mat = new T.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false, side: T.DoubleSide, forceSinglePass: true, blending: T.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }); mat.dispose = () => {};
     mat.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, u);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', () => '#include <common>\nattribute vec3 stGlow;varying vec3 stW;varying float stD;').replace('#include <project_vertex>', () => `#include <project_vertex>

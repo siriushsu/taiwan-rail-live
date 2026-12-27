@@ -216,7 +216,8 @@
     const n = nose(rec, state.simSec, null);
     if (!n) return null;
     if (old) {
-      Object.assign(old, { rec, view, ms, t0: performance.now(), from: old.k, to: 1, still: false });
+      wake(old);
+      Object.assign(old, { rec, view, ms, t0: performance.now(), from: old.k, to: 1 });
       if (!old.raf) old.raf = requestAnimationFrame(frame);
       document.body.classList.add('en1-fly');
       return old.api;
@@ -246,14 +247,27 @@
     r.raf = requestAnimationFrame(frame);
     return r.api;
   }
-  // 車窗蓋住地圖後停止算繪，原本的鏡頭留著等回程。
-  function hold() { if (run) { cancelAnimationFrame(run.raf); run.raf = 0; run.still = true; } }
+  // 車窗蓋住地圖後停止算繪，原本的鏡頭留著等回程。圖磚與地景陸續載入也會自己叫地圖再畫一次，
+  // 沒人看得到卻會讓車窗頓一下，所以連這個也先記著，回程第一格一起補。
+  function hold() {
+    const r = run; if (!r) return;
+    cancelAnimationFrame(r.raf); r.raf = 0; r.still = true;
+    if (!Object.hasOwn(r.map, 'triggerRepaint')) { r.owed = false; r.map.triggerRepaint = () => { r.owed = true; }; r.held = true; }
+  }
+  function wake(r) {
+    r.still = false;
+    if (!r.held) return;
+    r.held = false;
+    delete r.map.triggerRepaint;
+    if (r.owed) r.map.triggerRepaint();
+  }
   // 回程先把地圖擺到車頭現在的位置，車窗才淡出。
   function seat() {
     const r = run; if (!r) return false;
     const n = nose(r.rec, state.simSec, null);
     if (!n) { end(r); return false; }
-    Object.assign(r, { still: false, last: null, jumped: true, from: 1, to: 1, k: 1, t0: performance.now(), ms: 1 });
+    wake(r);
+    Object.assign(r, { last: null, jumped: true, from: 1, to: 1, k: 1, t0: performance.now(), ms: 1 });
     draw(r, performance.now());
     if (!r.raf) r.raf = requestAnimationFrame(frame);
     return true;
@@ -264,7 +278,8 @@
     document.body.classList.remove('en1-fly');
     return new Promise(done => {
       r.done = false; r.onEnd = done;
-      Object.assign(r, { still: false, from: r.k, to: 0, ms: Math.max(1, ms * Math.sqrt(Math.max(.15, r.k))), t0: performance.now() + delay });
+      wake(r);
+      Object.assign(r, { from: r.k, to: 0, ms: Math.max(1, ms * Math.sqrt(Math.max(.15, r.k))), t0: performance.now() + delay });
       // 拉回途中一動手就直接到位，讓這個動作落在正常的地圖上。
       r.grab = e => { if (!e.isTrusted || e.key === 'Escape') return; end(r); };
       for (const type of inputs) addEventListener(type, r.grab, { capture: true, passive: true });
@@ -274,6 +289,7 @@
   function end(r) {
     if (run !== r) return;
     run = null; r.done = true;
+    wake(r);
     cancelAnimationFrame(r.raf);
     if (r.grab) for (const type of inputs) removeEventListener(type, r.grab, { capture: true });
     document.body.classList.remove('en1-fly');

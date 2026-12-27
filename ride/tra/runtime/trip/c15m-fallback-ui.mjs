@@ -60,7 +60,7 @@ export function mount(){
   track.insertBefore(tick,knob);track.append(name)
   return {name,tick}
  })
- let last=-1,lastT=NaN,lastView
+ let shownX=null,last=-1,lastT=NaN,lastView
  function layout(){
   const i=api.step.index,W=track.clientWidth-18,used=[]
   const nx=stops.findIndex((x,j)=>x.stop&&j>i)
@@ -95,8 +95,8 @@ export function mount(){
    title.textContent=sleigh ? sleigh.title(destination) : core.line.line+' '+train+' 次 往 '+destination
   }
   lastT=w.t
-  knob.style.left=pos(w.x);fill.style.width='calc('+w.x+' * (100% - 18px))'
-  track.setAttribute('aria-valuenow',Math.round(w.x*100))
+  const x=Math.round(w.x*1e4)/1e4 // 不到 0.1 px 的變化不寫，免得每格重排版面
+  if(x!==shownX){shownX=x;knob.style.left=pos(x);fill.style.width='calc('+x+' * (100% - 18px))';track.setAttribute('aria-valuenow',Math.round(x*100))}
   const at=w.t>=l.run&&l.b.stop,finish=at&&!api.next,turn=l.turn&&w.t>=l.run-l.toPause||l.fromPause&&w.t<l.fromPause
   const technical=(w.t<0&&!l.a.stop)||(w.t>=l.run&&!l.b.stop&&l.dwell>0)
   const txt=sleigh ? sleigh.status(at?l.b.name:w.t<0?l.a.name:w.next,at||w.t<0,finish) : technical?'待避 '+(w.t<0?l.a.name:l.b.name):finish?'終點 '+l.b.name:turn?'折返 '+(l.turn&&w.t>=l.run-l.toPause?l.b.name:l.a.name):at?'停靠 '+l.b.name:w.t<0&&l.a.stop?'停靠 '+l.a.name:'下一站 '+w.next

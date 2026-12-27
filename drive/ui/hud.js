@@ -1,6 +1,7 @@
 import { t, pickText, stationName } from '../i18n/index.js';
 import dict from '../i18n/hud.js';
 import { store } from './controls.js';
+import { write } from './dom.js';
 import { createAhead } from '../core/ahead.js';
 import { pacing } from '../core/pace.js';
 
@@ -45,7 +46,10 @@ function put(el, key, val) {
   if (!m) last.set(el, m = {});
   if (m[key] === val) return;
   m[key] = val;
-  if (key === 'text') el.textContent = val;
+  if (key === 'text') {
+    write(el, val);
+    if (el.hasAttribute('data-none') !== (val === '')) el.toggleAttribute('data-none', val === '');   // 樣式用它看有沒有字：寫成 :has(:empty) 的話，每換一個數字整頁都要重算
+  }
   else if (key === 'hidden') el.toggleAttribute('hidden', val);
   else el.setAttribute(key, val);
 }
@@ -58,7 +62,7 @@ const TEMPLATE = `
   <section class="dh-card dh-plate">
     <span class="dh-kicker" data-k="kicker"></span><b class="dh-clock" data-k="clock"></b>
     <div class="dh-station" data-k="station"></div>
-    <div class="dh-row"><div class="dh-dist"><b data-k="dist"></b><i data-k="distUnit"></i></div><span class="dh-late" data-k="late"></span></div>
+    <div class="dh-row"><div class="dh-dist"><b data-k="dist" data-none></b><i data-k="distUnit"></i></div><span class="dh-late" data-k="late"></span></div>
   </section>
   <div class="dh-card dh-signal" data-k="signal"><span class="dh-lamp" aria-hidden="true"><i></i><i></i></span><span><b data-k="sigText"></b><small data-k="sigMeta"></small></span></div>
   <div class="dh-card dh-greet" data-k="greet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12.5L4.7 9.2a1.5 1.5 0 0 1 2.1-2.1l4 4-5-6.5a1.5 1.5 0 0 1 2.3-1.9l5 6.3-3.6-6a1.5 1.5 0 0 1 2.6-1.5l4.4 7.3.3-3a1.5 1.5 0 0 1 3 .2l-.5 6.7a7 7 0 0 1-12 4.5zM3 15.5a8 8 0 0 0 4 5.5M2 3.5a6 6 0 0 1 2-2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><b data-k="greetText"></b></div>
@@ -67,7 +71,7 @@ const TEMPLATE = `
 <section class="dh-card dh-speed" data-k="speedCard">
   <div class="dh-now"><b data-k="speed">0</b><i>km/h</i></div>
   <div class="dh-limit" data-k="limitBox"><b data-k="limit"></b></div>
-  <div class="dh-sub"><span class="dh-over" data-k="over"></span><span data-k="nextLimit"></span></div>
+  <div class="dh-sub"><span class="dh-over" data-k="over" data-none></span><span data-k="nextLimit" data-none></span></div>
 </section>
 <div class="dh-alert" data-k="alert" role="alert"><b data-k="alertHead"></b><span data-k="alertWhy"></span></div>`;
 

@@ -137,6 +137,7 @@ function layout(g, w, h, frame) {
       g.beginPath();
       g.rect(x - span / 2, y - n / 2, span, n);
       g.clip();
+      frame.band = [x - span / 2, y - n / 2, x + span / 2, y + n / 2];
       offset = -span / (2 * zoom) - Math.min(Math.max(Math.round(frame.shift), 0), len - span / zoom);
     }
     g.translate(x, y);
@@ -650,17 +651,24 @@ function rail(p, id, f, r) {
     text(f.clock, 730, 152, 44, white, 135);
   }
 }
-export function paint(canvas, kind, frame = {}) {
+// only：只重畫這個範圍（整數像素 [左, 上, 右, 下]），其餘保留。at：把那個範圍畫到畫布上的這個位置，畫布大小不動。
+export function paint(canvas, kind, frame = {}, only = null, at = null) {
   const dim = size(kind);
   if (!dim) return null;
   const [w, h] = dim;
-  if (canvas.width !== w) canvas.width = w;
-  if (canvas.height !== h) canvas.height = h;
+  if (!at && canvas.width !== w) canvas.width = w;
+  if (!at && canvas.height !== h) canvas.height = h;
   const id = key(kind), scale = id === "bl" || id === "bl-single" ? 4 : 2;
-  const g = canvas.getContext("2d");
+  const g = canvas.getContext("2d"), dx = at ? at[0] - only[0] : 0, dy = at ? at[1] - only[1] : 0;
   g.save();
   try {
-    g.setTransform(scale, 0, 0, scale, 0, 0);
+    if (only) {
+      g.setTransform(1, 0, 0, 1, dx, dy);
+      g.beginPath();
+      g.rect(only[0], only[1], only[2] - only[0], only[3] - only[1]);
+      g.clip();
+    }
+    g.setTransform(scale, 0, 0, scale, dx, dy);
     g.globalAlpha = 1;
     g.globalCompositeOperation = "source-over";
     g.shadowColor = "transparent";
@@ -668,6 +676,7 @@ export function paint(canvas, kind, frame = {}) {
     if (id.startsWith("tra-") || id.startsWith("hsr-")) rail(p, id, frame, r);
     else if (["klrt", "danhai", "ankeng", "sanying"].includes(id)) light(p, id, frame, r);
     else metro(p, id, frame, r, frame.english === true, kind);
+    frame.band &&= frame.band.map((v) => v * scale);
   } finally {
     g.restore();
   }

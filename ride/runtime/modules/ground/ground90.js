@@ -27,6 +27,26 @@
     return c;
   }
   const RN = 320, RC = 4;
+  // 底下幾張小表把「問集合、數鄰格」一次算好：結果跟逐格去數一樣，蓋一塊場景少停一截
+  const kind = (set) => Uint8Array.from({ length: 64 }, (_, c) => set.has(c) ? 1 : 0);
+  const isVeg = kind(VEG), isRiv = kind(RIV), isBed = kind(BED), isOpen = kind(OPEN), isUrb = kind(URB);
+  // 每一點周圍 r 格內有幾格屬於這一類；超出邊界的格子照原本的算法，重複數邊上那一格
+  function around(C, is, r) {
+    const W = 65 + 2 * r, S = new Uint16Array((W + 1) * (W + 1)), out = new Uint8Array(65 * 65);
+    for (let j = 0; j < W; j++) {
+      const row = 65 * Math.min(64, Math.max(0, j - r));
+      for (let i = 0, line = 0; i < W; i++) {
+        line += is[C[Math.min(64, Math.max(0, i - r)) + row]];
+        S[i + 1 + (W + 1) * (j + 1)] = S[i + 1 + (W + 1) * j] + line;
+      }
+    }
+    const w = 2 * r + 1;
+    for (let j = 0; j < 65; j++) for (let i = 0; i < 65; i++) {
+      const a = i + (W + 1) * j, b = a + (W + 1) * w;
+      out[i + 65 * j] = S[b + w] - S[b] - S[a + w] + S[a];
+    }
+    return out;
+  }
   function roadRaster(RD) {
     const r = new Uint8Array(RN * RN);
     for (const n of RD || []) {
@@ -91,13 +111,18 @@
       if (!hit && i0 <= i1 && j0 <= j1) occ[Math.min(N - 1, Math.max(0, Math.floor((x0 + x1) / 2 / CELL))) + N * Math.min(N - 1, Math.max(0, Math.floor((y0 + y1) / 2 / CELL)))] = 1;
     }
     const dist = new Uint8Array(N * N).fill(6);
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (occ[i + N * j]) {
-      for (let dj = -5; dj <= 5; dj++) for (let di = -5; di <= 5; di++) {
-        const a = i + di, b = j + dj;
-        if (a < 0 || b < 0 || a >= N || b >= N) continue;
-        const d = Math.max(Math.abs(di), Math.abs(dj)), k = a + N * b;
-        if (d < dist[k]) dist[k] = d;
-      }
+    // 離最近的房子幾格（橫、直、斜都算一格），最多數到 6：來回各掃一遍
+    for (let j = 0, k = 0; j < N; j++) for (let i = 0; i < N; i++, k++) {
+      let d = occ[k] ? 0 : 6;
+      if (i) d = Math.min(d, dist[k - 1] + 1);
+      if (j) d = Math.min(d, dist[k - N] + 1, i ? dist[k - N - 1] + 1 : 6, i < N - 1 ? dist[k - N + 1] + 1 : 6);
+      dist[k] = d;
+    }
+    for (let j = N - 1, k = N * N - 1; j >= 0; j--) for (let i = N - 1; i >= 0; i--, k--) {
+      let d = dist[k];
+      if (i < N - 1) d = Math.min(d, dist[k + 1] + 1);
+      if (j < N - 1) d = Math.min(d, dist[k + N] + 1, i < N - 1 ? dist[k + N + 1] + 1 : 6, i ? dist[k + N - 1] + 1 : 6);
+      dist[k] = d;
     }
     const sum = new Uint16Array((N + 1) * (N + 1));
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) sum[i + 1 + (N + 1) * (j + 1)] = occ[i + N * j] + sum[i + (N + 1) * (j + 1)] + sum[i + 1 + (N + 1) * j] - sum[i + (N + 1) * j];
@@ -105,47 +130,26 @@
       const a = Math.max(0, i - r), b = Math.max(0, j - r), c = Math.min(N, i + r + 1), d = Math.min(N, j + r + 1);
       return (sum[c + (N + 1) * d] - sum[a + (N + 1) * d] - sum[c + (N + 1) * b] + sum[a + (N + 1) * b]) / ((c - a) * (d - b));
     };
-    const h = (x, y) => {
-      const i = Math.max(0, Math.min(64, Math.round(x / 20))), j = Math.max(0, Math.min(64, Math.round(y / 20)));
-      return H[i + 65 * j];
-    };
-    const vegN = new Uint8Array(65 * 65), rivN = new Uint8Array(65 * 65), urbN = new Uint8Array(65 * 65), riv3 = new Uint8Array(65 * 65), bed5 = new Uint8Array(65 * 65), open5 = new Uint8Array(65 * 65);
-    for (let j = 0; j < 65; j++) for (let i = 0; i < 65; i++) {
-      let v = 0, r = 0, u = 0, r3 = 0, b5 = 0, o5 = 0;
-      for (let dj = -5; dj <= 5; dj++) for (let di = -5; di <= 5; di++) {
-        const q2 = cls(L[Math.min(64, Math.max(0, i + di)) + 65 * Math.min(64, Math.max(0, j + dj))]), riv = RIV.has(q2);
-        if (BED.has(q2)) b5 = 1;
-        if (OPEN.has(q2)) o5++;
-        if (Math.abs(di) > 3 || Math.abs(dj) > 3) continue;
-        if (riv) r3 = 1;
-        if (Math.abs(di) > 2 || Math.abs(dj) > 2) continue;
-        if (VEG.has(q2)) v++;
-        else if (riv) r++;
-        else if (URB.has(q2)) u++;
-      }
-      const o = i + 65 * j;
-      vegN[o] = v;
-      rivN[o] = r;
-      urbN[o] = u;
-      riv3[o] = r3;
-      bed5[o] = b5 || o5 >= 25;
-    }
+    const C = new Uint8Array(65 * 65);
+    for (let k = 0; k < C.length; k++) C[k] = cls(L[k]);
+    const vegN = around(C, isVeg, 2), rivN = around(C, isRiv, 2), urbN = around(C, isUrb, 2), riv3 = around(C, isRiv, 3), bed5 = around(C, isBed, 5), open5 = around(C, isOpen, 5);
+    for (let k = 0; k < bed5.length; k++) bed5[k] = bed5[k] || open5[k] >= 25 ? 1 : 0;
+    // 這一格、往前二十公尺、往後二十公尺各落在高度表的哪一欄
+    const at = (d) => Uint8Array.from({ length: N }, (_, i) => Math.max(0, Math.min(64, Math.round(((i + 0.5) * CELL + d) / 20))));
+    const mid = at(0), fore = at(20), back = at(-20);
     const out = new Uint8Array(N * N * 4);
     const stat = { gray: 0, fill: 0, urban: 0, rural: 0, left: 0, road: 0 };
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      const x = (i + 0.5) * CELL, y = (j + 0.5) * CELL;
-      const c = cls(L[Math.min(64, Math.round(x / 20)) + 65 * Math.min(64, Math.round(y / 20))]);
-      const gx = (h(x + 20, y) - h(x - 20, y)) / 40, gy = (h(x, y + 20) - h(x, y - 20)) / 40;
-      const slope = Math.hypot(gx, gy);
-      const steep = smooth(0.16, 0.34, slope);
-      const k = 4 * (i + N * j), d = dist[i + N * j], dn = dens(i, j, 3);
+      const li = mid[i] + 65 * mid[j], c = C[li];
+      const gx = (H[fore[i] + 65 * mid[j]] - H[back[i] + 65 * mid[j]]) / 40, gy = (H[mid[i] + 65 * fore[j]] - H[mid[i] + 65 * back[j]]) / 40;
+      const g2 = gx * gx + gy * gy, steep = g2 < 0.0255 ? 0 : g2 > 0.1157 ? 1 : smooth(0.16, 0.34, Math.hypot(gx, gy));
+      const k = 4 * (i + N * j), d = dist[i + N * j];
       let R = 0, G = 0, Bw = 0;
-      const li = Math.min(64, Math.round(x / 20)) + 65 * Math.min(64, Math.round(y / 20));
       const bare = !bed5[li] && (c === 17 ? vegN[li] && vegN[li] >= rivN[li] || urbN[li] && !rivN[li] : c === 18 && vegN[li] && !riv3[li]);
       const gray = GRAY.has(c) || bare, paved = PAVED.has(c);
       if (gray || paved) {
         stat.gray++;
-        const town = paved ? 1 : smooth(0.05, 0.14, dn) * (1 - steep);
+        const town = paved ? 1 : smooth(0.05, 0.14, dens(i, j, 3)) * (1 - steep);
         const yard = (1 - town) * (1 - smooth(1.5, 3.2, d));
         if (opt.yard) {
           R = town;

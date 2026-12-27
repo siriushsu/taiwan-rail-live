@@ -2,6 +2,7 @@
 // 快到站時煞車外面有一圈縮進來，貼齊就按。真把手的那塊在 prompt.js，長得一樣。
 import { t, lang } from '../i18n/index.js';
 import { SIGNS, store } from './controls.js';
+import { hide, refill } from './dom.js';
 import { JUST } from '../core/pedals.js';
 
 const STAGES = ['board', 'go', 'run', 'brake', 'stop'];
@@ -66,8 +67,8 @@ export function createSign(host, { dots: staged = false } = {}) {
       if (fresh && point === to && snap.assist === 'easy' && now - since < STAY) return;   // 上手與真把手在 steps.js、prompt.js 留過了，這裡再留會跟對位尺兜不起來
       const words = step.words, why = step.why ? t(...step.why).trim() : '';
       // 一個子句一塊、引號裡的字一塊，換行就不會斷在詞中間
-      if (text.textContent !== words) text.replaceChildren(...words.match(/.+?(?:[，。！？]|[.!?] |$)/g).map((s) => span(...s.split(/(「.+?」)/).map((w) => w[0] === '「' ? span(w) : w))));
-      if (reason.textContent !== why) reason.replaceChildren(...(why.match(/.+?(?:[，。；]|[.,;] |$)/g) ?? []).map((s) => span(s)));
+      if (text.textContent !== words) refill(text, words.match(/.+?(?:[，。！？]|[.!?] |$)/g).map((s) => span(...s.split(/(「.+?」)/).map((w) => w[0] === '「' ? span(w) : w))));
+      if (reason.textContent !== why) refill(reason, (why.match(/.+?(?:[，。；]|[.,;] |$)/g) ?? []).map((s) => span(s)));
       if (!fresh) return;
       key = step.id; point = to; since = now;
       icon.innerHTML = SIGNS[to ?? (step.tone === 'good' ? 'good' : step.tone === 'warn' && !/red/.test(step.id) ? 'warn' : 'wait')];
@@ -91,10 +92,10 @@ export function createGuide(host, { controls, why, paused = () => false }) {
   function light(step) {
     const left = step?.ring ?? null, target = step?.point && (!left || step.point === 'go') ? controls.point(step.point) : null;   // 圈圈在縮就先不亮煞車；陡的上坡，前進還要按著
     if (target !== lit) { lit?.classList.remove('dc-lit'); target?.classList.add('dc-lit'); lit = target; }
-    ring.hidden = left === null;
+    hide(ring, left === null);
     if (left !== null) brake.style.setProperty('--ring', left.toFixed(3));
     const show = lit && !learned ? step.how : null;
-    hand.hidden = !show;
+    hide(hand, !show);
     if (!show) return;
     if (hand.parentNode !== lit) lit.append(hand);
     if (how !== show) { how = show; hand.innerHTML = FINGER; hand.append(t(`guide.${show}`)); }

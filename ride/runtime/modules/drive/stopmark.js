@@ -108,6 +108,9 @@ void main() {
     kit.laid = at;
   }
 
+  // 每格直接問視窗多高，瀏覽器會先把外層整頁重新排版；大小有變再問。
+  let tall0 = 0;
+  addEventListener('resize', () => { tall0 = 0; });
   function draw(scene, camera, state) {
     const {trip} = w.core90, {s} = state;
     if (held && (!want || held.trip !== trip)) held = null;
@@ -130,7 +133,7 @@ void main() {
     // 停準時要離眼睛多遠，整支才在畫面裡：看得到軌道的地方以外，左右也裝得下
     const wide = Math.tan(camera.fov*Math.PI/360)*camera.aspect, behind = Math.hypot(eye.x - here.x, eye.z - here.z), room = Math.min(17, Math.max(SILL*h, (HALF + .5)/wide)) - behind;
     const spot = held.at + back*room, p = trip.at(spot), {x, y, z} = p, q = trip.at(spot + back*2), qx = q.x - x, qz = q.z - z, turn = Math.atan2(-qx, -qz), far = Math.hypot(x - eye.x, z - eye.z);
-    const px = camera.projectionMatrix.elements[5]*innerHeight/2;                                   // 一公尺在一公尺外是幾個像素
+    const high = tall0 ||= innerHeight, px = camera.projectionMatrix.elements[5]*high/2;                                   // 一公尺在一公尺外是幾個像素
     if (!real && trip.reverse23 && !want.hit && ahead > 0) { group.visible = mat.visible = false; return; }   // 往背後開：停車點還在背後，等車子進了範圍才出現
     if (real) {
       const l = Math.hypot(qx, qz) || 1, right = (want.side === 'left' ? 1 : -1)*1.75, k = Math.min(4, Math.max(1, far*22/px/.62));   // 只加大到看得清楚
@@ -147,7 +150,7 @@ void main() {
     group.rotation.y = turn;
     frame.visible = far < 160;
     group.visible &&= far > CLOSE;
-    const size = Math.max(1, far*SMALL/px/PLATE[0]), tall = PLATE[1]*size, hang = TOP - PLATE[1], seen = (1 - kit.top.set(x, y + hang + tall, z).project(camera).y)*innerHeight/2;
+    const size = Math.max(1, far*SMALL/px/PLATE[0]), tall = PLATE[1]*size, hang = TOP - PLATE[1], seen = (1 - kit.top.set(x, y + hang + tall, z).project(camera).y)*high/2;
     kit.drop += (Math.min(hang + tall, Math.max(0, ((want.edge || 0) + 8 - seen)*far/px)) - kit.drop)*.2;   // 平常掛在門框裡，被卡片蓋到才往下
     board.position.y = hang - kit.drop;
     board.scale.setScalar(size);

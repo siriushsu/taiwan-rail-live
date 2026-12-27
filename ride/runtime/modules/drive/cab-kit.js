@@ -314,7 +314,10 @@
 
   // ── 車身晃動 ──
   // 走得越快搖得越明顯，過道岔彈一下，加減速時前後傾、停住那一刻往回彈。系統設定減少動態效果就不晃。
-  const calm = matchMedia('(prefers-reduced-motion: reduce)'), body = {t:0, at:0, clock:0, nod:0, nodV:0, tilt:0, tiltV:0};
+  // 每格都要用，先記下來：直接讀 matches 會逼瀏覽器當場重算整頁樣式
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)'), calm = {matches:reduced.matches};
+  reduced.addEventListener?.('change', () => { calm.matches = reduced.matches; });
+  const body = {t:0, at:0, clock:0, nod:0, nodV:0, tilt:0, tiltV:0};
   let rough = 1;   // 晃多大。給 DriveMotion 的可以是一組 {amp, …}
   const wave = (hz, shift) => Math.sin(body.clock*hz*2*Math.PI + shift);
   function sway() {

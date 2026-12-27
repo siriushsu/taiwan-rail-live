@@ -18,7 +18,9 @@
   const TINT = {go:'#1b8448', coast:'#1f62ad', slow:'#c9301f', horn:'#f0b92f'};
   const MARK = {go:0, coast:1, slow:2, horn:1};
   const HIDDEN = /^(salon|left|right|outside)$/;
-  const calm = matchMedia('(prefers-reduced-motion: reduce)'), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)'), calm = {matches:reduced.matches};   // 每格直接讀 matches 會逼瀏覽器重算樣式
+  reduced.addEventListener?.('change', () => { calm.matches = reduced.matches; });
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 
   let T = null, kit = null, want = null, shown = null, stamp = 0, age = 0, flow = 0;
   const signs = new Map();
@@ -55,7 +57,7 @@
     return mesh;
   }
   function build() {
-    const how = {transparent:true, depthWrite:false, side:T.DoubleSide, polygonOffset:true, polygonOffsetFactor:-4, polygonOffsetUnits:-8, fog:false, toneMapped:false};
+    const how = {transparent:true, depthWrite:false, side:T.DoubleSide, forceSinglePass:true, polygonOffset:true, polygonOffsetFactor:-4, polygonOffsetUnits:-8, fog:false, toneMapped:false};
     const board = new T.MeshBasicMaterial({...how, depthTest:false});   // 比軌道寬，不關掉會被月台切掉兩邊
     // uv.x 左右 -1 到 1、uv.y 離車頭幾公尺
     const marks = new T.ShaderMaterial({...how, uniforms:{tint:{value:new T.Color()}, red:{value:new T.Color(TINT.slow)}, form:{value:0}, alpha:{value:0}, flow:{value:0}, way:{value:1}, zone:{value:new T.Vector2(1e6, 1e6)}, reach:{value:new T.Vector2(30, 75)}},
