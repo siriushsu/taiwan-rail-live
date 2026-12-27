@@ -24,6 +24,7 @@
 /* 月台鏡頭開著：點哪裡都是跳過。踏板、暫停、緊急在它上面，照樣能按 */
 .da-skip { position: fixed; inset: 0; z-index: 1; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .da-skip span { position: absolute; left: var(--at, 50%); bottom: var(--sit, 20%); transform: translateX(var(--mid, -50%)); padding: 5px 14px; border-radius: var(--r-pill); background: rgba(12, 20, 36, .72); color: #fff; font: 700 calc(14px * var(--ui))/1.4 var(--font); white-space: nowrap; }
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 700px) { .da-skip span { padding-inline: 10px; } }
 :root:not([data-arrive=cam]) .da-skip span { display: none; }   /* 還沒切到月台，先看牌子 */
 
 /* 重播的時候寫在角落 */
@@ -53,6 +54,7 @@
   .da-off { grid-column: 2; font-size: 1.15em; }
   .da dl { grid-column: 2; gap: 0 10px; margin: 2px 0 0; padding-top: 3px; }
 }
+@media (orientation: landscape) and (max-width: 599px) { .da { column-gap: 8px; } .da:lang(zh) strong { font-size: 1.8em; } }
 @media (orientation: portrait) and (max-width: 599px) { :root { --da: calc(100vw - 2 * var(--edge) - 52px); } }
 @media (orientation: portrait) and (min-width: 600px) { .da { top: max(13%, 150px); } }   /* 上面留給短訊息 */
 

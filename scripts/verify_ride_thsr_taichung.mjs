@@ -47,7 +47,9 @@ async function sample(s) {
       const surface = surfaces.find(([, rgb]) => rgb.every((v,j) => Math.abs(color.array[3*i+j] - v) < .001));
       if (!surface) continue;
       const [kind,, width] = surface, a = edge(i), b = edge(i + 2);
-      if ((a[0].d + a[1].d) / 2 < 26 || Math.abs(a[1].d - a[0].d - width) > .02) continue;
+      const w = a[1].d - a[0].d;
+      // 兩片橋面重疊的地方，後畫的那片只畫沒被蓋到的部分（patch_ride_beds.mjs），所以橋面可以比較窄。
+      if ((a[0].d + a[1].d) / 2 < 26 || (kind === 'deck' ? w > width + .02 : Math.abs(w - width) > .02)) continue;
       strips.push({kind, m, a, b});
     }
   });
@@ -68,6 +70,8 @@ function check(id, stop, s, strips) {
     assert.equal(walls.length, 2, label + ' 外牆不完整或有多餘內牆');
     assert.equal(decks.length, (m < s) === arriving ? 2 : 1, label + ' 橋面數');
     assert.equal(rails.length, decks.length * 2, label + ' 鋼軌數');
+    for (const end of ['a', 'b'])
+      assert(decks.at(-1)[end][0].d - decks[0][end][1].d < .02, label + ' 兩片橋面之間有縫');
     for (const k of [0, 1]) {
       const wall = walls[k], deck = decks[k ? decks.length - 1 : 0];
       for (const end of ['a', 'b'])

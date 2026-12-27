@@ -148,8 +148,8 @@ export function createArrive({ berth = () => null, assist, pedals = false, camer
     // 橫的畫面停車尺就在正中間下緣，提示靠到「重播」旁邊；直拿的把手中間很窄，兩個上下排
     const beside = across && innerWidth > innerHeight, was = tag.hidden;
     tag.hidden = false;
-    tag.style.setProperty('--up', across && !beside && box.left + tag.offsetWidth + 8 > mid - half ? '2.4em' : '0em');
-    veil.style.setProperty('--at', beside ? `${Math.round(box.left + tag.offsetWidth + 8)}px` : '50%');
+    tag.style.setProperty('--up', across && !beside && box.left + tag.offsetWidth + 5 > mid - half ? '2.4em' : '0em');
+    veil.style.setProperty('--at', beside ? `${Math.round(box.left + tag.offsetWidth + 5)}px` : '50%');
     veil.style.setProperty('--mid', beside ? '0' : '-50%');
     tag.hidden = was;
   }

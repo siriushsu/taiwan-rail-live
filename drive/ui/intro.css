@@ -15,6 +15,9 @@ body:has(> .di:not(.out)) :is(#hud, #controls) { visibility: hidden; }   /* 儀�
 .di button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
 .di :focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
 .di section:focus-visible { outline: 0; }
+.di header { overflow-wrap: anywhere; }                                      /* 日文一整句當一個詞，欄位窄的時候要折得下來 */
+.di h1:lang(ja) { word-break: normal; text-wrap: balance; }
+.di-train-no:lang(ja) { word-break: keep-all; }
 
 .di header { padding-bottom: 14px; border-bottom: 2px dashed var(--line); text-align: center; }
 .di h1 { margin: 0; color: var(--red); font-size: 1.9em; font-weight: 900; letter-spacing: 2px; line-height: 1.25; }
@@ -89,7 +92,7 @@ body:has(> .di:not(.out)) :is(#hud, #controls) { visibility: hidden; }   /* 儀�
   /* 左邊標題、右邊步驟，出發那一列橫跨兩欄貼底：只有一列高，標題不會被蓋掉 */
   .di { --w: calc(100vw - var(--sa-l) - var(--sa-r)); padding-bottom: var(--sa-b); font-size: calc(16px * var(--ui)); }
   .di section { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 0 16px; padding: 12px 14px 6px; overflow: clip; }
-  .di header { display: grid; align-self: start; align-content: center; min-height: min(100%, 100dvh - 104px - var(--sa-b)); padding: 0; border: 0; }
+  .di header { display: grid; grid-template-columns: minmax(0, 1fr); align-self: start; align-content: center; min-height: min(100%, 100dvh - 104px - var(--sa-b)); padding: 0; border: 0; }
   .di h1 { font-size: min(1.5em, var(--w) * .046); }
   .di-route { font-size: min(1.2em, var(--w) * .04); }
   .di ol { grid-auto-flow: row; align-self: start; gap: 6px; margin: 0 0 8px; }
@@ -106,6 +109,7 @@ body:has(> .di:not(.out)) :is(#hud, #controls) { visibility: hidden; }   /* 儀�
   .di section { grid-template-columns: minmax(0, .8fr) minmax(0, 1.3fr); padding-top: 8px; padding-bottom: 2px; }
   .di ol { gap: 4px; margin-bottom: 4px; }
   .di li { padding-block: 3px; }
+  .di li :is(b, p > span) { line-height: 1.25; }
   .di-icon { width: 3.1em; height: 3.1em; }
   .di footer { padding-block: 0; }
 }
@@ -113,9 +117,12 @@ body:has(> .di:not(.out)) :is(#hud, #controls) { visibility: hidden; }   /* 儀�
   .di section { grid-template-columns: minmax(0, .7fr) minmax(0, 1.4fr); }
   .di li { gap: 6px; padding-block: 3px; }
   .di-icon { width: 2.6em; height: 2.6em; }
+  .di-train-no { font-size: .82em; }
 }
 @media (orientation: landscape) and (max-height: 300px) {   /* 最矮的再讓一點寬，英文的步驟少折一行 */
   .di:not(:has(.dm-foe)) section { grid-template-columns: minmax(0, .65fr) minmax(0, 1.45fr); }
+  .di:has(.dm-foe) h1 { font-size: 1.15em; }
+  .di:has(.dm-foe) header > * { line-height: 1.22; }
   .di ol { gap: 3px; }
   .di li { padding-block: 2px; }
 }
@@ -129,7 +136,7 @@ body:has(> .di:not(.out)) :is(#hud, #controls) { visibility: hidden; }   /* 儀�
   html[data-fs=xlarge] .di-train-no { display: none; }
   html[data-fs=xlarge] .di h1 { font-size: 1.15em; }
 }
-@media (orientation: landscape) and (max-height: 330px) { .di:is([data-state=fail], :has(.dm-foe)) .di-train-no { display: none; } }   /* 最矮的手機：朋友差幾秒、為什麼沒載好，比車名要緊 */
+@media (orientation: landscape) and (max-height: 345px) { .di:is([data-state=fail], :has(.dm-foe)) .di-train-no { display: none; } }   /* 最矮的手機：朋友差幾秒、為什麼沒載好，比車名要緊 */
 /* 分割畫面窄又矮：步驟之間收緊，第三步才不會被「出發」蓋住 */
 @media (orientation: landscape) and (max-width: 599px) and (min-height: 541px) {
   .di li { padding-block: 3px; }

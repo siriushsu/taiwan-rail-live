@@ -1,6 +1,6 @@
-// 真把手的提示：現在該做什麼，一句話，下面一行是為什麼。說明關掉就只講非做不可的；實車模式不說。
+// 真把手的提示：現在該做什麼，一句話，下面一行是為什麼。加減速提示關掉就只講非做不可的；實車模式不說。
 import { t } from '../i18n/index.js';
-import { createSign, explaining, watchSign } from './guide.js';
+import { createSign, coaching, watchSign } from './guide.js';
 import { createSlip } from '../core/why.js';
 import { SHUT } from '../core/stopping.js';
 import { pacing } from '../core/pace.js';
@@ -10,7 +10,8 @@ const EVEN = 5;                                          // 晚不到幾秒算�
 const GAP = 5;                                           // 開始滑行與再加速，至少隔時速幾公里
 const LEAD = 2, CLIMB = 3;                               // 照現在的加速度，幾秒後會到速限就先收電門；上坡只收一點，要早一點說
 const STEEP = 8;                                         // 上坡幾‰以上，滑行會一直慢下來，收一點就好
-const STAY = 0.8;                                        // 一句話至少留幾秒，急的不等
+const STAY = 1.5;                                        // 一句話至少留幾秒，急的不等
+const CALM = 4;                                          // 上坡說了「照這樣就好」，至少幾秒才又叫他收一點
 const MEEK = 4;                                          // 電門只開一點、車又慢，幾秒後就叫他再加
 const AIM = 2;                                           // 叫他拉到第幾段，數字至少留幾秒
 const LANDING = 400;                                     // 沒有換算段數的，離停車點幾公尺以內才照「會停在哪」說
@@ -63,6 +64,8 @@ function advise(snap, { simple, push, names, b, opens }, timing, slipping) {
   // 超過速限一公里就要說：速度碼、ATC 一超過就切電門，不能等到比建議快三公里
   const fast = Math.min(safety.guideKmh + Math.max(1, Math.min(3, safety.guideKmh * 0.08)), hint ? Math.min(limit.now, safety.legalKmh, safety.allowKmh ?? Infinity) + 1 : Infinity);
   if (kmh > fast && !braking) return ['tip.slow', b(hint?.to)];
+  // 陡下坡滑著會一直變快，快超過之前就講
+  if (!braking && !(input.power > 0) && snap.grade < -STEEP && kmh + Math.max(0, snap.a) * 3.6 * LEAD > fast) return ['tip.brake', b(hint?.to)];
   const soon = braking || hint?.to === 0 ? Infinity : safety.brakeIn ?? Infinity;
   if (soon < 2) return ['tip.brake', b(hint?.to)];
   if (sand) return sand;
@@ -114,7 +117,7 @@ export function createAdvice({ simple, push, names, opens, task = false }) {
     // 上坡：收一點、補一點。收到不會再往上衝就停
     if (steep) {
       rolling = false;
-      easing = input.power > 0 && kmh + gain * (easing ? CLIMB : CLIMB - 0.5) > (easing ? 0.98 : full + 0.02) * top;
+      easing = input.power > 0 && kmh + gain * (easing ? CLIMB : CLIMB - 0.5) > (easing ? 1 : full + 0.05) * top;
       if (!input.power) return share > 0.92 ? ['tip.roll'] : more;
       return easing ? ['tip.less', vars] : share < low && snap.a < 0 && input.power < 0.95 ? more : go;
     }
@@ -134,6 +137,7 @@ export function createAdvice({ simple, push, names, opens, task = false }) {
     // 剛說拉到第幾段：手還在往那一段拉，先不改數字、不說煞得不夠
     if (/^tip\.(brake|slow)$/.test(shown?.[0]) && (now?.[0] === shown[0] || /^tip\.(harder|press)$/.test(now?.[0])) && since < AIM) return shown;
     // 換得太快來不及看：上一句留滿時間。急的、停站那幾句（trip.js 已經留過）、換了階段都不等
+    if (/^tip\.(power|powerTo)$/.test(shown?.[0]) && now?.[0] === 'tip.less' && since < CALM && share < 1) return shown;
     const gone = !(snap.input.brake > 0) && HELD.test(shown?.[0]);
     if (shown && now?.[0] !== shown[0] && since < STAY && phase === snap.phase && !gone && !NOW.test(now?.[0]) && !(LAND.test(shown[0]) && LAND.test(now?.[0]))) return shown;
     if (now?.[0] !== shown?.[0]) since = 0;
@@ -161,7 +165,7 @@ export function createPrompt(host, { why, ...options }) {
     /** 回傳這一格該說的那一句的鍵，前方軌道上的提示也照它 */
     update(snap) {
       if (snap.assist === 'real') { root.hidden = true; return null; }
-      const tip = advice(snap, explaining()), key = tip?.[0], name = key?.replace('tip.', '');
+      const tip = advice(snap, coaching()), key = tip?.[0], name = key?.replace('tip.', '');
       sign.say(snap, tip && { id: key, words: t(...tip).trim(), point: POINT[name] ?? null, tone: TONE.test(key) ? 'warn' : '', why: why(snap, key) });
       return QUIET.test(key) ? undefined : key;
     },

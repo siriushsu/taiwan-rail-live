@@ -11,7 +11,8 @@ const HOLD = 0.94;                                         // 加速、滑行輪
 const NEAR = 0.96;                                         // 速限在管的、進站前的，實際開得到最快開法的幾成
 const PACED = 0.88, FULL = 0.97, LATE = 0.93;              // 慢到該開的幾成再加速：時刻表寬鬆的、開到速限也只是剛好的；FULL 開到幾成就放開
 export const EARLY = 15;                                   // 早幾秒以上，直接講「早了」
-const TRIM = { over: 1.15, kmh: 5, wait: 15, hold: 10 };             // 早很多、滑行也慢不下來才煞：比該開的快幾成又多幾公里，離進站煞車還有幾秒以上才開始；hold：已經在煞的，剩幾秒就放
+const BAND = 6, DEEP = 0.7, TIGHT = 0.82, HURRY = 10;                 // 放開到再加速，至少隔時速幾公里。跑得慢的車照成數算只差一公里，會一按一放；再慢也不低於該開的幾成，速限在管的收緊一點才不會誤點。已經晚了幾秒以上就不放寬
+const TRIM = { late: 45, over: 1.15, kmh: 5, wait: 15, hold: 10 };   // 早幾秒以上、滑行也慢不下來才煞（早到不扣分的踏板不煞）：比該開的快幾成又多幾公里，離進站煞車還有幾秒以上才開始；hold：已經在煞的，剩幾秒就放
 const UPHILL = 8;                                          // 上坡放開，撐不到幾秒就要再加速的，不叫人放
 
 export function createPace({ legs, trackOf, vehicle }) {
@@ -77,9 +78,9 @@ export function createPace({ legs, trackOf, vehicle }) {
  * free：現在放開，滑得了夠久
  */
 export function pacing(snap, held = false) {
-  const { safety, limit, aim, late, grade, a } = snap, kmh = Math.abs(snap.v) * 3.6, hard = Math.min(safety.guideKmh, limit.now, safety.legalKmh ?? Infinity), top = Math.max(1, Math.min(hard, aim?.kmh ?? Infinity)), paced = top < hard - 2, low = paced ? PACED : LATE;
+  const { safety, limit, aim, late, grade, a } = snap, kmh = Math.abs(snap.v) * 3.6, hard = Math.min(safety.guideKmh, limit.now, safety.legalKmh ?? Infinity), top = Math.max(1, Math.min(hard, aim?.kmh ?? Infinity)), paced = top < hard - 2, low = Math.min(paced ? PACED : LATE, Math.max(paced ? DEEP : late > HURRY ? PACED : TIGHT, FULL - BAND / top));
   const wait = safety.park?.brakeIn ?? safety.brakeIn ?? Infinity, early = paced && late < -EARLY;
-  const trim = paced && early && (held ? wait > TRIM.hold && kmh > top : wait > TRIM.wait && kmh > TRIM.over * top + TRIM.kmh && (aim.eta < -EARLY || a > 0.02));
+  const trim = early && snap.assist === 'standard' && late < -TRIM.late && (held ? wait > TRIM.hold && kmh > top : wait > TRIM.wait && kmh > TRIM.over * top + TRIM.kmh && (aim.eta < -EARLY || a > 0.02));
   const free = grade < 8 || paced && (kmh - low * top) / 3.6 / (0.0091 * grade) > UPHILL;
   return { kmh, top, share: kmh / top, low, full: FULL, paced, k: paced ? Math.min(aim.say, Math.max(5, Math.floor(hard / 5) * 5)) : Math.round(hard), early, trim, free };
 }

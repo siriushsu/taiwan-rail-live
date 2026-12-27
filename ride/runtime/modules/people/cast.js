@@ -574,3 +574,24 @@ if(document.currentScript&&!/[?&]people=old/.test(location.search))import(new UR
 
 // 車廂和月台沿用各自的靜止姿勢。走動、上下車仍由行程時間控制。
 ;globalThis.rideIdle35 = () => 0;
+
+// 進出隧道時車內的燈花不到一秒接過去。有些車款只分洞內、洞外兩種亮度，會在洞口那一格直接跳。
+{
+  const base = globalThis.RailCrowd135, FADE = 800;
+  globalThis.RailCrowd135 = Object.create(base, { install: { enumerable: true, configurable: true, writable: true, value(three, trip, outside, inside, ...rest) {
+    const frame = base.install(three, trip, outside, inside, ...rest), lamps = new Map();
+    let under, at, view, start = -Infinity;
+    return (state) => {
+      frame?.(state);
+      const now = performance.now(), dark = !!trip.underground, jump = view !== state.view || !(Math.abs(state.s - at) < 40), turned = !jump && dark !== under;
+      if (jump) start = -Infinity; else if (turned) start = now;
+      const x = Math.min(1, (now - start) / FADE), k = x * x * (3 - 2 * x);
+      for (const o of inside.children) if (o.isLight) {
+        const l = lamps.get(o) ?? {}, want = o.intensity === l.shown ? l.want : o.intensity; // 沒被車包改寫的，還是上一格的目標
+        if (turned) l.from = l.shown ?? want;
+        l.want = want; o.intensity = l.shown = k < 1 ? l.from + (want - l.from) * k : want; lamps.set(o, l);
+      }
+      under = dark; at = state.s; view = state.view;
+    };
+  } } });
+}

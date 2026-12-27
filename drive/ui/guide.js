@@ -1,4 +1,4 @@
-// 指示牌：一句話說現在做什麼，下面一行說為什麼（可以關）。踏板的（輕鬆、上手）讀 snap.step，要按的那一顆亮起來，
+// 指示牌：一句話說現在做什麼，下面一行說為什麼（都可以關）。踏板的（輕鬆、上手）讀 snap.step，要按的那一顆亮起來，
 // 快到站時煞車外面有一圈縮進來，貼齊就按。真把手的那塊在 prompt.js，長得一樣。
 import { t, lang } from '../i18n/index.js';
 import { SIGNS, store } from './controls.js';
@@ -7,31 +7,33 @@ import { JUST } from '../core/pedals.js';
 const STAGES = ['board', 'go', 'run', 'brake', 'stop'];
 const STAY = 500;                                        // 要按的鈕沒變，一句至少留幾毫秒
 const LEARNED = 'drive.pedals';                          // 停過一站就不再示範手勢
-const WHY = 'drive.why';                                 // 說明關掉記在這支手機
+const TIPS = 'drive.tips', WHY = 'drive.why', KEY = { tips: TIPS, why: WHY };   // 關掉記在這支手機
+const PACE = /^(cruise|pace|pass|coast|early|held|slowing|limit|hill)(Pass|Go)?$/;   // 路上叫人加速、放開、減速的；出發、停站、鳴笛、紅燈、已經超速不算
 const FINGER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 13V4.5a2 2 0 0 1 4 0V10l5.5 1.3a2.5 2.5 0 0 1 1.9 2.8l-.8 5A3.5 3.5 0 0 1 16.1 22H12a4 4 0 0 1-3-1.3l-4.7-5.2a1.8 1.8 0 0 1 2.5-2.5z" fill="currentColor"/></svg>';
 
 const el = (tag, cls, parent) => { const e = document.createElement(tag); e.className = cls; parent?.append(e); return e; };
 const span = (...kids) => { const e = document.createElement('span'); e.append(...kids); return e; };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-// ---- 說明的開關：指示牌上與暫停選單裡是同一個 ----
-let explain = store(WHY) !== '0';
-export const explaining = () => explain;
-function explainTo(on) {
-  explain = on;
-  document.documentElement.dataset.why = on ? 'on' : 'off';
-  for (const b of document.querySelectorAll('.dg-switch')) b.setAttribute('aria-checked', String(on));
+// ---- 兩個開關：加減速提示（指示牌上與暫停選單裡是同一個）、為什麼要這樣開（在暫停選單）----
+const on = { tips: store(TIPS) !== '0', why: store(WHY) !== '0' };
+export const coaching = () => on.tips;
+function turn(kind, value) {
+  on[kind] = value;
+  document.documentElement.dataset.why = on.why ? 'on' : 'off';
+  for (const b of document.querySelectorAll(`.dg-switch[data-kind=${kind}]`)) b.setAttribute('aria-checked', String(value));
 }
-/** full：寫完整的一句，給暫停選單 */
-export function whySwitch(full) {
+/** kind：tips 或 why。full：寫完整的一句，給暫停選單 */
+export function guideSwitch(kind, full) {
   const b = el('button', 'dg-switch');
   b.type = 'button';
   b.setAttribute('role', 'switch');
-  b.setAttribute('aria-label', t('why.switch'));
+  b.setAttribute('aria-label', t(`${kind}.switch`));
+  b.dataset.kind = kind;
   b.dataset.full = full ? '1' : '';
-  b.append(span(t(full ? 'why.switch' : 'why.label')), el('i', ''));
-  b.addEventListener('click', () => { store(WHY, explain ? '0' : '1'); explainTo(!explain); });
-  b.setAttribute('aria-checked', String(explain));
+  b.append(span(t(full ? `${kind}.switch` : `${kind}.label`)), el('i', ''));
+  b.addEventListener('click', () => { store(KEY[kind], on[kind] ? '0' : '1'); turn(kind, !on[kind]); });
+  b.setAttribute('aria-checked', String(on[kind]));
   return b;
 }
 
@@ -48,11 +50,11 @@ export function watchSign(host) {
 /** 一塊指示牌。say(snap, step)：step 是 { id, words, point, tone, stage, why }，沒話說給 null */
 export function createSign(host, { dots: staged = false } = {}) {
   const sign = el('section', 'dg-sign', host), icon = el('span', 'dg-icon', sign), text = el('p', 'dg-text', sign), reason = el('p', 'dg-why', sign);
-  sign.append(whySwitch());
+  sign.append(guideSwitch('tips'));
   const line = staged && el('span', 'dg-line', sign), dots = staged ? STAGES.map(() => el('i', '', line)) : [];
   host.lang = lang;
   text.setAttribute('role', 'status');
-  explainTo(explain);
+  turn('why', on.why);
   let key = '', point = null, since = 0;
   const put = (node, name, value) => { if (node.dataset[name] !== value) node.dataset[name] = value; };
   return {
@@ -109,11 +111,11 @@ export function createGuide(host, { controls, why, paused = () => false }) {
 
   return {
     update(snap) {
-      const step = snap.step;
+      const step = on.tips || !PACE.test(snap.step?.id) ? snap.step : null;
       own = snap.assist !== 'easy';
-      root.hidden = !step;
+      root.hidden = !snap.step;
       light(step);
-      if (!step) return;
+      if (!step) return sign.say(snap, null);
       // 不要動畫的人看到的是倒數的數字，不是圈
       const say = step.id !== 'ready' ? step.key : step.point === 'go' ? `guide.climb${calm.matches ? 'Count' : ''}` : calm.matches ? 'guide.count' : step.key;
       const count = String(Math.max(0, Math.ceil(snap.safety?.park?.brakeIn ?? 0)));

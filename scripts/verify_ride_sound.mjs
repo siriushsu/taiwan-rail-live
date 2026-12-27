@@ -254,6 +254,8 @@ async function take(clock, t, sec, during) {
   const rows = log.slice(Math.max(log.findLastIndex((l, i) => i && l[0] < landing + .5 && Math.abs(l[1] - log[i - 1][1]) > 1.5), log.findIndex(l => l[0] >= landing)));
   return { sr, n, from, rows, landed: Math.max(0, Math.round((rows[0][0] - from) * sr)), bus: two(0), pack: two(2), fresh: two(4), voice: two(6) };
 }
+// 跳完之後原本的車聲自己會先靜一下才響，電腦忙的時候更久。從真的響起來那一刻算起，最多等 3 秒；一直沒響就從 3 秒那裡量，照樣算沒過
+const sounding = k => { const step = k.sr / 10 | 0, end = k.landed + 3 * k.sr; let a = k.landed + k.sr * .5 | 0; while (a < end && Math.min(level(k.bus, a, a + step), level(k.bus, a + step, a + 2 * step)) < -60) a += step; return a + step; };
 // 跳段那一下有沒有爆音：靜下來之前 0.05 秒到重新出聲後 0.03 秒，相鄰樣本的突變跟平時最大的比；再往後就是錄音裡本來就有的敲擊聲。有淡出就不會是整段最大的（柴油引擎一下一下的，最多到 0.9），不淡出就切掉是 1 到 2
 const jolt = k => {
   const track = level(k.voice, 0, k.n) > -80 ? k.fresh : k.bus, step = k.sr / 100 | 0; let gap = k.landed, back = k.landed;
@@ -318,8 +320,8 @@ async function changed(name, line) {
   notes = []; const clips = '**/drive/audio/bank/**', bank = asked.slice(was).some(u => u.includes('/bank/'));
   await page.route(clips, r => r.abort()); await page.evaluate(on => { window.__deaf = on; }, !bank);
   await board(line); await sleep(2500);
-  const plain = await take(dep + mid, mid, 6), a = plain.landed + plain.sr, low = floor(plain.bus, a, plain.n, plain.sr / 10), rest = level(mixed([plain.bus, 1], [plain.pack, -1], [plain.voice, -1], [plain.fresh, -1]), a, plain.n), took = await page.evaluate(() => !!__ride.frame.__ear?.now), odd = mixed([plain.bus, 1], [plain.pack, -1], [plain.voice, -1], [plain.fresh, -1]);   // fresh 這一路也有台鐵自錄的車聲，正式版本來就會放
-  ok(`${name} 素材讀不到就維持原本的聲音`, !took && low > -75 && rest < -90 && notes.some(x => x.includes('維持原本的車聲')), `最小聲 ${low.toFixed(0)} dB，跟原本差 ${rest.toFixed(0)} dB` + (rest < -90 ? '' : `；每半秒 ${Array.from({ length: Math.floor((plain.n - a) / plain.sr * 2) }, (_, i) => level(odd, a + i * plain.sr / 2 | 0, a + (i + 1) * plain.sr / 2 | 0).toFixed(0)).join(' ')}；四路 ${[plain.bus, plain.pack, plain.fresh, plain.voice].map(x => level(x, a, plain.n).toFixed(0)).join(' ')}；${JSON.stringify(await page.evaluate(() => ({ 音量: ['__pack', '__train', '__voice', '__bus'].map(k => +__ride.frame[k].gain.value.toFixed(3)), 開著的車窗: [...document.querySelectorAll('#en1Ride iframe')].map(f => !!f.__busOn), 直接放出來: [...window.__direct || []] })))}`));
+  const plain = await take(dep + mid, mid, 9), a = sounding(plain), low = floor(plain.bus, a, Math.min(plain.n, a + 5 * plain.sr), plain.sr / 10), rest = level(mixed([plain.bus, 1], [plain.pack, -1], [plain.voice, -1], [plain.fresh, -1]), a, plain.n), took = await page.evaluate(() => !!__ride.frame.__ear?.now), odd = mixed([plain.bus, 1], [plain.pack, -1], [plain.voice, -1], [plain.fresh, -1]);   // fresh 這一路也有台鐵自錄的車聲，正式版本來就會放
+  ok(`${name} 素材讀不到就維持原本的聲音`, !took && low > -75 && rest < -90 && notes.some(x => x.includes('維持原本的車聲')), `跳完 ${((a - plain.landed) / plain.sr).toFixed(1)} 秒起量，最小聲 ${low.toFixed(0)} dB，跟原本差 ${rest.toFixed(0)} dB` + (rest < -90 ? '' : `；每半秒 ${Array.from({ length: Math.floor((plain.n - a) / plain.sr * 2) }, (_, i) => level(odd, a + i * plain.sr / 2 | 0, a + (i + 1) * plain.sr / 2 | 0).toFixed(0)).join(' ')}；四路 ${[plain.bus, plain.pack, plain.fresh, plain.voice].map(x => level(x, a, plain.n).toFixed(0)).join(' ')}；${JSON.stringify(await page.evaluate(() => ({ 音量: ['__pack', '__train', '__voice', '__bus'].map(k => +__ride.frame[k].gain.value.toFixed(3)), 開著的車窗: [...document.querySelectorAll('#en1Ride iframe')].map(f => !!f.__busOn), 直接放出來: [...window.__direct || []] })))}`));
   await leave(); await page.unroute(clips); await page.evaluate(() => { window.__deaf = false; }); notes = [];
   console.log(`     ${name} 共 ${((Date.now() - t0) / 1000).toFixed(0)} 秒`);
 }

@@ -22,7 +22,7 @@ function pick(snap, tip) {
     if (step.id === 'ready' && step.point === 'go') return power ? null : ['go', true];   // 陡的上坡，圈圈縮到底才放開前進
     if (/^(ready|coast|early|held$|ease|takeRoll)/.test(step.id)) return ['coast', power || step.id === 'ease' && input.brake > 0];   // 速度夠了，或圈圈還在縮：放開前進
     if (step.id === 'slowing') return ['slow', false];     // 前面要慢，車子自己先慢下來
-    if (step.point === 'brake') return ['slow', !(input.park || input.brake > 0 && (snap.assist === 'own' || step.id === 'trim'))];
+    if (step.point === 'brake') return ['slow', !(input.park || input.brake > 0 && snap.assist === 'own')];
     return step.point === 'go' ? ['go', !power] : null;
   }
   if (snap.v > 0 && snap.leg.stops && Math.abs(snap.toStop) < CREEP && tip !== 'tip.horn') return null;

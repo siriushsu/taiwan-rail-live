@@ -346,7 +346,19 @@ const widths = [360, 375, 414, 768];
 // 12/27：清晨 3117、3122 停駛，3118 改從嘉義開車 trastop1227。
 // 12/27：台鐵列車視角過彎、窗邊換景、軌枕與架線 ridecab1227。
 // 12/27：全台列車視角軌道、月台和車窗修正 ridenetwork1227。
-const expectedHistoryCount = 876;
+// 12/27：車庫藍皮車頭與客車改名 garageblue1227。
+// 12/27：誤點回報新規則 crowdstay1227。
+// 12/27：roadpeople1226、drivefull1226。
+// 12/27：drivetips1227、drivecross1227、drivewide1227、drivetunnel1227。
+// 12/27：高鐵台中站岔道與護牆 thsrtaichung1227。
+// 12/27：第一次打開列車視角時停頓縮短 ridefirstopen1226。
+// 12/27：trahold1227、platformseat1227、platformdoor1227。
+// 12/27：ridebeds1227。
+// 12/27：salonroof1227。
+// 12/27：drivemeet1227。
+// 12/27：ridememory1227。
+// 12/27：tracancelauto1227、tunnelsun1227。
+const expectedHistoryCount = 895;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

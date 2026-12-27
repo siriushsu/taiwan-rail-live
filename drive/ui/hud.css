@@ -165,6 +165,13 @@
   .dh-station[data-long] { white-space: normal; font-size: 12px; line-height: 1.05; }
   .dh-strip .dh-n-name[data-long] { white-space: normal; font-size: 12.5px; line-height: 1.1; }
 }
+/* 直拿最窄的手機：外文字長，收著的那一列縮一點 */
+@media (max-width: 389px) and (orientation: portrait) {
+  :root:not(:lang(zh)) .dh-strip:not([aria-expanded=true]) .dh-next { grid-template-columns: 32px minmax(0, auto) auto; column-gap: 5px; letter-spacing: -.02em; }
+  :root:not(:lang(zh)) .dh-strip:not([aria-expanded=true]) .dh-n-icon { width: 32px; height: 32px; }
+  :root:not(:lang(zh)) .dh-strip:not([aria-expanded=true]) .dh-n-name { font-size: 13px; }
+  :root:not(:lang(zh)) .dh-strip:not([aria-expanded=true]) :is(.dh-n-dist, .dh-n-act) { font-size: 12.5px; }
+}
 /* 儀表欄窄的時候長站名分兩行，招呼的字跟著欄寬縮 */
 @media (min-height: 541px) and (min-width: 1280px) { .dh-n-name[data-long] { white-space: normal; } }
 @media (min-height: 541px) and (min-width: 600px) and (max-width: 1279px), (min-height: 541px) and (orientation: landscape) and (max-width: 599px) { .dh-station[data-long], .dh-n-name { white-space: normal; } }

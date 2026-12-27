@@ -134,7 +134,7 @@ export default {
   'tip.ready': ['{n} 秒後開始煞車', 'Brake in {n} s', 'あと{n}秒でブレーキ', '{n}초 후 제동'],
   'tip.brake': ['開始煞車{to}', 'Start braking{to}', 'ブレーキ開始{to}', '제동 시작{to}'],
   'tip.slow': ['太快了，煞車{to}', 'Too fast. Brake{to}', '速すぎます。ブレーキをかけて{to}', '너무 빠릅니다. 제동하세요{to}'],
-  'tip.penalty': ['保安煞車中，等車停穩', 'Safety brake on. Wait for a stop.', '保安ブレーキ作動中。停車まで待って', '보안 제동 중. 정차를 기다리세요'],
+  'tip.penalty': ['自動煞車中，等車停穩', 'Automatic braking. Wait for a stop.', '自動ブレーキ作動中。停車まで待って', '자동 제동 중. 정차를 기다리세요'],
   'tip.short': ['再往前 {n} 公尺', '{n} m to go', 'あと{n} m前へ', '{n} m 더 앞으로'],
   'tip.on': ['「{brake}」放到「{zero}」，「{power}」{how}，再往前 {n} 公尺', '{brake} to {zero}. {power}, {how}. {n} m to go.', '「{brake}」を「{zero}」に、「{power}」を{how}前へ。あと{n} m', '‘{brake}’ {zero} 위치로, ‘{power}’ {how} 앞으로. {n} m 남음'],
   'tip.onOne': ['「{power}」{how}，再往前 {n} 公尺', '{power}: {how}. {n} m to go.', '「{power}」を{how}前へ。あと{n} m', '‘{power}’ {how} 앞으로. {n} m 남음'],

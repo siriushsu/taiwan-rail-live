@@ -76,7 +76,7 @@ function tilt(stops, neutral, { up, grip, color = BLACK, left, short }) {
   const el = drawing(120, foot - top, `<defs>${body.def}${rod.def}</defs>
     ${slab(plate)}<path class="m-strip" d="${quad(-0.57, -0.22, -long - 0.08, long + 0.08)}"/>
     ${eb < 0 ? '' : `<path class="m-eb" d="${quad(-0.57, -0.22, z(eb) - half, z(eb) + half)}"/>`}<rect class="m-now" rx="4"/>
-    ${stops.map((s, k) => { const [x, y, q] = see(-0.395, 0, z(k)), a = see(-0.18, 0, z(k)), b = see(text[k] ? slot - 0.1 : -0.06, 0, z(k)); return `<path class="m-tick" data-tone="${s.tone}" d="M${n1(a[0])} ${n1(a[1])}H${n1(b[0])}"/><text class="m-text" data-tone="${s.tone}" x="${n1(x)}" y="${n1(y + 4 * q)}" font-size="${n1(12 * q)}">${text[k]}</text>`; }).join('')}
+    ${stops.map((s, k) => { const [x, y, q] = see(-0.395, 0, z(k)), a = see(-0.18, 0, z(k)), b = see(text[k] ? slot - 0.1 : -0.06, 0, z(k)); return `<path class="m-tick" data-tone="${s.tone}" d="M${n1(a[0])} ${n1(a[1])}H${n1(b[0])}"/><text class="m-text" data-tone="${s.tone}" x="${n1(x)}" y="${n1(y + 4 * q)}" font-size="${n1(12 * q)}" style="transform-origin:${n1(x)}px ${n1(y)}px">${text[k]}</text>`; }).join('')}
     <path class="m-slot" d="${quad(slot - 0.075, slot + 0.075, -long - 0.08, long + 0.08)}"/><ellipse class="m-shade"/><path class="m-rod" fill="${rod.fill}"/><g class="m-grip">${(GRIPS[grip] ?? GRIPS.block)(body.fill)}</g>`, top);
   const [now, shadow, stem, hold] = ['.m-now', '.m-shade', '.m-rod', '.m-grip'].map(c => el.querySelector(c)), names = [...el.querySelectorAll('.m-text')], row = range(last + 1).map(k => grab(k)[1]);
   let at = 0;
@@ -93,7 +93,8 @@ function tilt(stops, neutral, { up, grip, color = BLACK, left, short }) {
       // 段數多的車刻得密，底色縮矮一點才不會蓋到隔壁的字
       const [x, y, q] = see(-0.395, 0, z(i)), next = Math.abs(see(0, 0, z(i ? i - 1 : 1))[1] - y), h = gaps ? 15 * q : Math.min(15 * q, 2 * (next - 4.6 * q));
       for (const [key, v] of [['x', x - 15 * q], ['y', y - h / 2], ['width', 30 * q], ['height', h]]) now.setAttribute(key, n1(v));
-      names.forEach((e, k) => { e.classList.toggle('on', k === i); e.textContent = k === i ? plateText(stops[k]) : text[k]; e.style.visibility = gaps && k !== i && Math.abs(see(0, 0, z(k))[1] - y) < 13 * q ? 'hidden' : ''; });
+      const near = el.parentNode?.hasAttribute('data-tiny') ? 22 * q : gaps ? 13 * q : 0;
+      names.forEach((e, k) => { e.classList.toggle('on', k === i); e.textContent = k === i ? plateText(stops[k]) : text[k]; e.style.visibility = k !== i && Math.abs(see(0, 0, z(k))[1] - y) < near ? 'hidden' : ''; });
     },
     read: (x, y) => locate(row, y),
     pick(x, y) { const g = grab(at); return Math.hypot(x - g[0], y - g[1]) < 22 ? null : clamp(Math.round(locate(range(last + 1).map(k => see(0, 0, z(k))[1]), y)), 0, last); },
@@ -103,7 +104,7 @@ function tilt(stops, neutral, { up, grip, color = BLACK, left, short }) {
 // 平轉：從上面往下看閥座，手臂繞著軸轉。兩端照實車，中間照刻字的寬度排，轉得少的撐開
 function turn(stops, neutral, { deg, brake, grip, color = BLACK, rack }) {
   const last = stops.length - 1, end = ({ value: v }) => { const [a, b, c = b + 0.3 * (b - a)] = v < 0 && brake || deg, u = Math.abs(v); return u > 1 ? c : a + (b - a) * u; }, [from, to] = [end(stops[0]), end(stops[last])];
-  const need = 3 + wideOf(stops[1].mark ?? stops[1].label), span = stops.map(s => Math.max(need, wideOf(s.mark ?? s.label))), steps = range(last).map(k => (span[k] + span[k + 1]) / 2), total = steps.reduce((a, b) => a + b);
+  const need = 3 + wideOf(stops[1].mark ?? stops[1].label), span = stops.map(s => Math.max(need, wideOf(s.mark ?? s.label)) + (s.eb ? 10 : 0)), steps = range(last).map(k => (span[k] + span[k + 1]) / 2), total = steps.reduce((a, b) => a + b);
   const wide = Math.max(Math.abs(to - from), clamp(total / 46 / RAD, 84, 200)) * Math.sign(to - from), angle = [(from + to - wide) / 2];
   for (const d of steps) angle.push(angle.at(-1) + d / total * wide);
   const lo = Math.min(...angle) - 10, hi = Math.max(...angle) + 10, xs = [-0.36, 0.36], ys = [-0.36, 0.36];
@@ -122,7 +123,7 @@ function turn(stops, neutral, { deg, brake, grip, color = BLACK, rack }) {
     <circle class="m-rim" cx="${n1(px)}" cy="${n1(py)}" r="${n1(0.29 * R)}"/><circle cx="${n1(px)}" cy="${n1(py)}" r="${n1(0.31 * R)}" fill="${seat.fill}"/>
     ${[45, 135, 225, 315].map(a => { const [x, y] = spot(a, 0.235); return `<circle class="m-bolt" cx="${n1(x)}" cy="${n1(y)}" r="2.6"/>`; }).join('')}
     <g class="m-grip"><path class="m-shade" d="M-3 4L-1 ${n1(L + 3)}h9L9 4Z"/>${arm}<path d="M-4 ${n1(L + 1)}h8l-4 6z" fill="#fff"/><circle r="9" fill="${rod.fill}"/><circle r="4" fill="#23282d"/></g>
-    <rect class="m-now" height="15" rx="4"/>${stops.map((s, k) => { const [x, y] = spot(angle[k], 0.88); return `<text class="m-text" data-tone="${s.tone}" x="${n1(x)}" y="${n1(y + 4)}" font-size="${n1(size)}">${text[k]}</text>`; }).join('')}`);
+    <rect class="m-now" height="15" rx="4"/>${stops.map((s, k) => { const [x, y] = spot(angle[k], 0.88); return `<text class="m-text" data-tone="${s.tone}" x="${n1(x)}" y="${n1(y + 4)}" font-size="${n1(size)}" style="transform-origin:${n1(x)}px ${n1(y)}px">${text[k]}</text>`; }).join('')}`);
   const now = el.querySelector('.m-now'), hold = el.querySelector('.m-grip'), knob = el.querySelector('.m-knob'), names = [...el.querySelectorAll('.m-text')];
   const angleAt = k => { const i = clamp(Math.floor(k), 0, last - 1); return angle[i] + (angle[i + 1] - angle[i]) * (k - i); };
   let at = 0, seen = 0;
@@ -133,7 +134,8 @@ function turn(stops, neutral, { deg, brake, grip, color = BLACK, rack }) {
     mark(i) {
       const [x, y] = spot(angle[i], 0.88), w = wideOf(plateText(stops[i])) * size / 11.5 + 5;
       now.setAttribute('width', w); now.setAttribute('x', n1(x - w / 2)); now.setAttribute('y', n1(y - 7.5));
-      names.forEach((e, k) => { const [a, b] = spot(angle[k], 0.88); e.classList.toggle('on', k === i); e.textContent = k === i ? plateText(stops[k]) : text[k]; e.style.visibility = gaps && k !== i && Math.hypot(a - x, b - y) < w ? 'hidden' : ''; });
+      const near = el.parentNode?.hasAttribute('data-tiny') ? 1.5 * w : gaps ? w : 0;
+      names.forEach((e, k) => { const [a, b] = spot(angle[k], 0.88); e.classList.toggle('on', k === i); e.textContent = k === i ? plateText(stops[k]) : text[k]; e.style.visibility = k !== i && Math.hypot(a - x, b - y) < near ? 'hidden' : ''; });
     },
     // 繞過正上方時角度會跳一圈，接著上一次的算
     read(x, y, first) { const a = Math.atan2(x - px, y - py) / RAD; seen = first ? a : seen + ((a - seen) % 360 + 540) % 360 - 180; return locate(angle, seen); },
@@ -145,7 +147,7 @@ function turn(stops, neutral, { deg, brake, grip, color = BLACK, rack }) {
 function wheel(stops, neutral, { tight }) {
   const last = stops.length - 1, STEP = tight ? -40 : 40, x = k => 19 + 94 * k / last, rim = sheen(STEEL, [[0, 0.4], [0.5, -0.15], [1, -0.55]]), hub = sheen(0x24262a, [[0, 0.5], [1, -0.4]]);
   const text = engraved(stops, neutral, 94 / last, 17), el = drawing(132, 104, `<defs>${rim.def}${hub.def}</defs>${slab('M9 5H123V21H9Z')}
-    ${stops.map((s, k) => `<path class="m-tick" data-tone="${s.tone}" d="M${n1(x(k))} ${text[k] ? 16 : 19}V24"/>${text[k] ? `<text class="m-text" data-tone="${s.tone}" x="${k ? n1(k === last ? 126 : x(k)) : 6}" y="13.5" font-size="10.5" style="text-anchor:${k ? k === last ? 'end' : 'middle' : 'start'}">${text[k]}</text>` : ''}`).join('')}
+    ${stops.map((s, k) => `<path class="m-tick" data-tone="${s.tone}" d="M${n1(x(k))} ${text[k] ? 16 : 19}V24"/>${text[k] ? `<text class="m-text" data-tone="${s.tone}" x="${k ? n1(k === last ? 126 : x(k)) : 6}" y="13.5" font-size="10.5" style="transform-origin:${k ? n1(k === last ? 126 : x(k)) : 6}px 10px;text-anchor:${k ? k === last ? 'end' : 'middle' : 'start'}">${text[k]}</text>` : ''}`).join('')}
     <path class="m-pin" d="M0 24l5 8h-10z"/><g class="m-grip"><circle r="29" fill="none" stroke="#000" stroke-opacity=".4" stroke-width="9" cy="2"/>
     ${[0, 72, 144, 216, 288].map(a => `<path d="M-3 0L-2.4 -28h4.8L3 0Z" fill="${rim.fill}" transform="rotate(${a})"/>`).join('')}<circle r="29" fill="none" stroke="${rim.fill}" stroke-width="7.5"/><circle r="8.5" fill="${hub.fill}"/><circle cy="-29" r="7.5" fill="${hub.fill}" stroke="#000" stroke-opacity=".5"/></g>`);
   const pin = el.querySelector('.m-pin'), hold = el.querySelector('.m-grip');
@@ -513,7 +515,7 @@ export function createControls({ vehicle = {}, simple = false, pedals = false, r
   }
 
   // 刻字縮到大約 8 px 以下就看不清楚，記一筆讓樣式決定要不要畫
-  const legible = new ResizeObserver(list => { for (const { target } of list) target.toggleAttribute('data-tiny', (target.firstElementChild?.getScreenCTM()?.a ?? 1) < 0.7); });
+  const legible = new ResizeObserver(list => { for (const { target } of list) { const was = target.hasAttribute('data-tiny'), is = target.toggleAttribute('data-tiny', (target.firstElementChild?.getScreenCTM()?.a ?? 1) < 0.7), l = was !== is && Object.values(levers).find(x => x.track === target); if (l?.look) paint(l); } });
   function buildLever(l) {
     const box = el('div', 'dc-lever'), cap = el('div', 'dc-cap'), track = el('div', 'dc-track');
     box.dataset.lever = l.id;

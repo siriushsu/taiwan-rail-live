@@ -24,16 +24,23 @@ export function createTimetable(run) {
   const el = h('section', { class: 'ds-table', 'aria-label': t('main.table'), hidden: true },
     h('header', null, h('b', null, title), h('button', { type: 'button', 'aria-label': t('table.close'), onclick: () => { el.hidden = true; } }, '×')), list);
   document.body.append(el);
-  let now = 0;
+  let now = 0, plate = null;
   const show = () => rows.forEach((r, i) => { r.classList.toggle('done', i <= now); r.classList.toggle('next', i === now + 1); });
   const centre = () => { const r = rows[now + 1]; if (r) list.scrollTop = r.offsetTop - list.clientHeight / 2; };
+  // 接在站名牌下面；開著的時候轉手機、折疊機開合，跟著重排
+  const place = () => {
+    if (el.hidden) return;
+    const { left, bottom } = plate.getBoundingClientRect();
+    el.style.setProperty('--at-x', `${left}px`); el.style.setProperty('--at-y', `${bottom + 8}px`);
+  };
+  addEventListener('resize', place);
   show();
   return {
-    toggle(plate) {
+    toggle(at) {
       el.hidden = !el.hidden;
       if (el.hidden) return;
-      const { left, bottom } = plate.getBoundingClientRect();
-      el.style.setProperty('--at-x', `${left}px`); el.style.setProperty('--at-y', `${bottom + 8}px`);
+      plate = at;
+      place();
       centre();
     },
     go(k) { now = k; show(); if (!el.hidden) centre(); },
@@ -43,6 +50,6 @@ export function createTimetable(run) {
       cell.textContent = gap(late);
       cell.dataset.tone = Math.abs(late) < 5 ? 'ok' : late > 0 ? 'late' : 'early';
     },
-    destroy() { el.remove(); },
+    destroy() { removeEventListener('resize', place); el.remove(); },
   };
 }

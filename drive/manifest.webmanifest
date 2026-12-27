@@ -1,0 +1,18 @@
+{
+  "id": "/drive/",
+  "name": "開列車｜軌島",
+  "short_name": "開列車",
+  "description": "在瀏覽器裡開台灣的火車、捷運與森林鐵路。",
+  "lang": "zh-Hant",
+  "start_url": "/drive/",
+  "scope": "/drive/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#efe6d2",
+  "theme_color": "#F2EDE2",
+  "icons": [
+    { "src": "/favicon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/favicon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

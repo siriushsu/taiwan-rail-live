@@ -7,16 +7,18 @@ const READY = 6;                                           // 該煞車前幾秒
 const CLOSE = 150;                                         // 離停車點幾公尺以內停下來算沒停到位
 const ROLL = 20;                                           // 該煞車前幾秒之內不再叫他加速，直接滑進站
 const GAP = 4;                                              // 快到站時再加速，至少加幾公里才又叫他放開，不要一按一放
-const STEEP = 15;                                          // 上坡幾‰以上，圈圈縮到底之前都按著前進：太早放開，車會自己停在半路
+const STEEP = 15;                                          // 上坡幾‰以上，圈圈縮到底之前都按著前進：太早放開，車會自己停在半路。下坡這麼陡，為速限煞的多煞一點，不然一放又太快
 const EASED = 0.5;                                         // 車子自己減速幾秒以上才說：貼著速限開時輕輕帶一下的不算
 const STAY = 0.6;                                          // 上手：一句話至少留幾秒，手才跟得上
+const SLOWER = 12;                                         // 前面要降速，幾秒以內就不再叫他加速
+const SAME = 5;                                            // 要按的沒變、只是換個說法（到幾公里就好、比時刻表早），至少隔幾秒
 
 // 一直按著煞車的那一句：快停好、過了停車點就不報還有幾公尺
 const holding = (id, toStop) => (toStop <= -0.5 ? 'passed' : toStop < 0.5 ? 'almost' : id);
 const far = (m) => (m >= 950 ? `${(m / 1000).toFixed(1)} km` : `${Math.max(10, Math.round(m / 10) * 10)} m`);
 
 export function createSteps() {
-  let rolling = false, climb = false, easing = false, trimming = false, slowing = false, eased = 0, stop = null, shown = null, since = 0;   // 正在滑行；這一站停在陡的上坡；正在為速限煞車；早太多，正在輕煞；車子自己在減速、減了幾秒；正在停哪一站
+  let rolling = false, climb = false, easing = false, slowing = false, eased = 0, stop = null, shown = null, since = 0, soft = false, kept = SAME;   // 正在滑行；這一站停在陡的上坡；正在為速限煞車；車子自己在減速、減了幾秒；正在停哪一站；講的是「夠了就好、早了」那種說法，講了幾秒
   // 回傳 { id, stage, key, vars, point, how, ring, tone }
   const say = (stage, id, vars, point = null, how = null, more) => ({ id, stage, key: `step.${id}`, vars, point, how, ring: null, tone: '', ...more });
 
@@ -62,7 +64,10 @@ export function createSteps() {
     // 上手的速限自己顧：真的超過，或前面比較慢、再不煞就來不及。煞了就煞到夠慢，不要一放又得按
     const slow = own && safety.targetKind === 'curve' && safety.brakeIn !== null ? safety.brakeIn : Infinity, foot = input.brake > 0;
     if (own && Math.abs(snap.v) * 3.6 > safety.legalKmh + (foot && easing ? 0.5 : 2)) { easing = rolling = true; return hold('run', 'fast', { k: Math.round(safety.legalKmh) }, 'brake', { tone: 'warn' }); }
-    if (slow < (foot && easing ? READY : 1)) { easing = rolling = true; return hold('run', 'limit', { k: Math.round(safety.targetKmh) }, 'brake', { tone: 'warn' }); }
+    if (slow < (foot && easing ? READY * (snap.grade < -STEEP ? 2 : 1) : 1)) { easing = rolling = true; return hold('run', 'limit', { k: Math.round(safety.targetKmh) }, 'brake', { tone: 'warn' }); }
+    // 陡下坡放著會一直變快：快到速限就先煞，煞到低一截再放
+    const now = Math.abs(snap.v) * 3.6;
+    if (own && snap.grade < -STEEP && (foot && easing ? now > safety.legalKmh - GAP : now + Math.max(0, snap.a) * 3.6 * 1.5 > safety.legalKmh + 1)) { easing = rolling = true; return hold('run', 'hill', { k: Math.round(safety.legalKmh) }, 'brake'); }
     easing = false;
     if (friend && cue > 2) return say('run', friend.kind === 'train' ? 'hail' : 'horn', { name: friend.name }, 'horn', 'tap');
     if (leg.stops && input.braked && !(climb && cue > 0)) return say('brake', toStop <= -0.05 ? 'past' : 'coming', left);   // 按過就放開了，車子會自己停好
@@ -70,19 +75,22 @@ export function createSteps() {
     if (cue <= 0) return hold('brake', 'brake', left, 'brake', { ring: 0, tone: 'warn' });
     if (cue < READY) return hold('brake', 'ready', { station }, climb ? 'go' : 'brake', { ring: cue / READY });
     // 加速、滑行輪流：開到速度就放手，慢下來再補。上坡滑不動，就一直加速
-    const { top, share, low, full, paced, k, early, trim, free } = pacing(snap, foot && trimming), d = far(Math.max(0, toStop)), at = { station, d, k };
+    const { kmh, top, share, low, full, paced, k, early, free } = pacing(snap), d = far(Math.max(0, toStop)), at = { station, d, k }, sec = (snap.dt || 0) / Math.max(1, snap.scale || 1);
     if (Math.abs(snap.v) < 4 && share < low) { rolling = false; return hold('go', 'go', { station }, 'go'); }   // 剛起步。本來就該開這麼慢的（林鐵）不算
-    if (trimming = trim) { rolling = true; return hold('run', 'trim', at, 'brake'); }
-    rolling = rolling ? share > low && (paced || free) : free && share > (own ? Math.max(low + 0.03, Math.min(full, 1 - (2 + 2 * Math.max(0, snap.a)) / top)) : full) || snap.grade < 8 && cue < ROLL && share > Math.min(full, low + GAP / top) || !paced && share * top > top + (rolling ? 0 : 3);   // 上手早一點就放：放開之後還會再快一點
+    // 上手早一點就放：放開之後還會再快一點。快到站了就一路滑進去；上坡滑不久，太快才放，慢下來一截再按
+    const ripe = own ? Math.max(low + 0.03, Math.min(full, 1 - (2 + 2 * Math.max(0, snap.a)) / top)) : full, home = cue < ROLL && snap.grade < STEEP, lower = /curve|signal|code/.test(safety.targetKind) && (safety.brakeIn ?? Infinity) < SLOWER && kmh > safety.targetKmh + (rolling ? -3 : own ? 0 : 2);
+    rolling = lower || (rolling ? share > low && (paced || free) || home && share > 0.75 || !paced && kmh > top - (own ? GAP + 2 : 0)
+      : free && share > ripe || home && share > Math.min(full, low + GAP / top) || !paced && kmh > top + (own ? 0 : 3));
     // 輕鬆：前面要慢，車子已經自己在減速，這時候不叫他按前進
-    eased = !own && safety.helper && safety.helper !== 'overspeed' && snap.a < (slowing ? -0.05 : -0.2) ? eased + (snap.dt || 0) / Math.max(1, snap.scale || 1) : 0;
+    eased = !own && safety.helper && safety.helper !== 'overspeed' && snap.a < (slowing ? -0.05 : -0.2) ? eased + sec : 0;
     if (slowing = eased > EASED) { rolling = true; return say('run', 'slowing', {}); }
     if (snap.taking) return rolling ? say('run', 'takeRoll', {}) : hold('go', 'take', {}, 'go');   // 剛換手，車子還照原來的速度跑
     const held = safety.heldKmh;
     if (held > 0 && held < snap.limit.now - 5 && share > low && !paced) return rolling ? say('run', 'held', { k: Math.round(held / 5) * 5 }) : hold('run', 'heldGo', { k: Math.round(held / 5) * 5 }, 'go');
-    const pass = leg.stops ? '' : 'Pass';
-    if (rolling || slow < READY) return say('run', (early ? 'early' : 'coast') + pass, at);
-    return hold('run', paced && Math.abs(snap.v) * 3.6 < k + 1 ? `pace${pass}` : leg.stops ? 'cruise' : 'pass', at, 'go');
+    const pass = leg.stops ? '' : 'Pass', rest = rolling || slow < READY, mild = rest ? early : paced && kmh < k + 1;
+    kept += sec;
+    if (mild !== soft && (kept > SAME || rest !== /^(coast|early)/.test(shown?.id))) { soft = mild; kept = 0; }
+    return rest ? say('run', (soft ? 'early' : 'coast') + pass, at) : hold('run', soft ? `pace${pass}` : leg.stops ? 'cruise' : 'pass', at, 'go');
   }
   // 上手：換句至少隔 STAY 秒。停好、換階段、超速與車子出手幫忙不等
   function calm(snap) {

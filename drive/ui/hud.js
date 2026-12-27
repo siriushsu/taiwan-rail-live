@@ -359,7 +359,7 @@ export function createHud(el, { vehicle = {}, track = null, boards = [], assist 
     show(q.alert, !!(pen || warn));
     if (pen || warn) {
       put(q.alert, 'data-kind', pen || 'warn');
-      text(q.alertHead, pen ? t(`hud.pen.${pen}`) : `${sys} ${t('hud.warn')}`.trim());
+      text(q.alertHead, `${pen && (pen === 'emergency' || sf.system === 'sight') ? '' : sys} ${t(pen ? `hud.pen.${pen}` : 'hud.warn')}`.trim());
       const why = sf.reason ?? (typeof warn === 'string' ? warn : '');
       text(q.alertWhy, !why ? '' : Array.isArray(why) ? nameOf({ name: why }) : has(`hud.why.${why}`) ? t(`hud.why.${why}`) : t(why));
     }

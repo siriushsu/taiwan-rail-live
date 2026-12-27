@@ -93,8 +93,8 @@ try {
   const end = await look(); check('停在終點雪照樣飄、腳停住', end.feet < .01 && (end.open > .9 ? end.drift > .3 : true), `${end.drift} m`);
   if (end.open > .9) { await press('outside', true); const out = await look(); check('停在終點從車外看也在飄', out.drift > .3 && (await cast()).santa, `${out.drift} m`); }
   await back();
-  // 六、一般列車不受影響
-  await page.evaluate(() => { const tr = state.trains.find(t => t.sys === 'tra_sched' && !t.loop && t.stops[0].depSec < state.simSec - 600 && t.stops.at(-1).arrSec > state.simSec + 1800 && S21Rail.map(t)); setFollow(tr, false, false, { keepNow: true }); return RideTransport.enter(); });
+  // 六、一般列車不受影響。雪橇到終點後時間是停住的，先繼續走，不然車子沒動也就沒有車聲
+  await page.evaluate(() => { const tr = state.trains.find(t => t.sys === 'tra_sched' && !t.loop && t.stops[0].depSec < state.simSec - 600 && t.stops.at(-1).arrSec > state.simSec + 1800 && S21Rail.map(t)); setPlaying(true); setFollow(tr, false, false, { keepNow: true }); return RideTransport.enter(); });
   await sleep(1500); m = await music(); const plain = await page.evaluate(() => { const f = RideTransport.snapshot().frame, a = window.__train = f.__train.context.createAnalyser(); a.fftSize = 32768; f.__train.connect(a); return !f.contentWindow.sleighRide; }), own = await level();
   check('一般列車不換歌、照放車聲', plain && !m.src.startsWith('Christmas/') && own > .003, `${m.name} ${own}`);
 } catch (e) { check('流程', false, String(e).slice(0, 300)); }

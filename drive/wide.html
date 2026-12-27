@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- 裝到主畫面、放在 App 裡的開列車一律橫著開。手機直拿或鎖住直向時，把整頁放進轉了 90 度的框，框裡量到的寬高就是橫的。index.html 會轉過來 -->
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>開列車｜軌島</title>
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="開列車">
+<style>
+:root { --t:env(safe-area-inset-top,0px); --r:env(safe-area-inset-right,0px); --b:env(safe-area-inset-bottom,0px); --l:env(safe-area-inset-left,0px); }
+html, body { margin:0; height:100%; overflow:hidden; background:#0A0F1C; }
+iframe { position:fixed; left:0; top:0; border:0; width:100vw; height:100vh; height:100dvh; }
+@media (orientation:portrait) { iframe { width:100vh; width:100dvh; height:100vw; transform-origin:0 0; transform:translateX(100vw) rotate(90deg); } }
+</style>
+</head>
+<body>
+<script>
+// 瀏海與圓角的留白也跟著轉：框的左邊是手機的上緣
+const upright = matchMedia('(orientation: portrait)'), frame = document.createElement('iframe');
+let page = null;
+const fit = () => {
+  const at = getComputedStyle(document.documentElement), [t, r, b, l] = ['--t', '--r', '--b', '--l'].map((k) => at.getPropertyValue(k));
+  Object.entries(upright.matches ? { t: r, r: b, b: l, l: t } : { t, r, b, l }).forEach(([k, v]) => page?.style.setProperty(`--sa-${k}`, v));
+};
+window.wide = (root) => { page = root; fit(); };
+addEventListener('resize', fit);
+frame.title = document.title;
+frame.allow = 'autoplay; fullscreen; screen-wake-lock';
+frame.src = './' + location.search;
+frame.onload = () => frame.contentWindow.focus();
+document.body.append(frame);
+</script>
+</body>
+</html>

@@ -83,6 +83,7 @@ for (const eng of (process.env.ENGINES || 'chromium,webkit').split(',')) {
   // 挑一班「此刻起三小時內在某站有停靠」的車當受測停駛對象,並記下該站與下一個停靠站
   const pick = await p0.evaluate(() => {
     const now = state.simSec;
+    let best = null;   // 挑最快發車的:看板每個方向只列前幾班
     for (const tr of state.trains) {
       if (tr.sys !== 'tra_sched' || tr.loop || !tr.stops) continue;
       for (let i = 0; i < tr.stops.length - 1; i++) {
@@ -90,10 +91,10 @@ for (const eng of (process.env.ENGINES || 'chromium,webkit').split(',')) {
         if (s.stop === false) continue;
         const d = s.depSec - now;
         const next = tr.stops.slice(i + 1, -1).find(x => x.stop !== false);
-        if (d > 900 && next && next.depSec - now < 3 * 3600 - 300) return { train: String(tr.train), station: s.name, depSec: s.depSec, next: next.name };
+        if (d > 900 && next && next.depSec - now < 3600 && (!best || s.depSec < best.depSec)) best = { train: String(tr.train), station: s.name, depSec: s.depSec, next: next.name };
       }
     }
-    return null;
+    return best;
   });
   ck(!!pick, `${eng} 找到受測車次 ${pick ? pick.train + '（' + pick.station + '）' : '（無）'}`);
   // 同一個 PIN 才比得了「逐字相同」:看板的「N 分」是相對 state.simSec 算的,兩趟差幾十秒就會不同。
@@ -234,6 +235,61 @@ for (const eng of (process.env.ENGINES || 'chromium,webkit').split(',')) {
   ck(s3.daily.ok === true && s3.daily.added === 2 && s3.daily.cancelled === 0, `${eng} 官方多 2 班 → 加開 2、停駛 0`);
   ck(s3.n === base.n, `${eng} 加開不進名冊(${s3.n},與基準相同)`);
   await p3.close();
+
+  // ── 開著的頁面自己更新:名冊換了 → 5 分鐘內跟上,不必重新整理 ──────────────────
+  const p5 = await br.newPage({ viewport: { width: 1280, height: 900 } });
+  const errs = []; p5.on('pageerror', e => errs.push(String(e)));
+  await p5.addInitScript(() => { try { localStorage.setItem('trainmap-howto-seen', '1'); } catch (e) {} });
+  await p5.route('**/api/tra-live*', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ at: new Date().toISOString(), srv: Date.now(), trains: [] }) }));
+  let now5 = ALL;
+  await p5.route('**/api/tra-daily-trains*', r => now5 ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(now5) }) : r.fulfill({ status: 502, body: '' }));
+  await p5.goto(VURL, { waitUntil: 'load' });
+  await p5.waitForFunction(() => typeof state !== 'undefined' && state.trains && state.trains.length > 500 && !!state.live, null, { timeout: 60000 });
+  // 正在跑、後面還有四站以上的四班:一班截短、一班整班停、一班中間停、一班當加開的樣板
+  const four = await p5.evaluate(() => {
+    window.__all = state.trains.slice();
+    const run = state.trains.filter(t => t.sys === 'tra_sched' && !t.loop && !t.stops._prevNight && t.stops[0].depSec < state.simSec - 300
+      && t.stops.at(-1).arrSec < state.simSec + 5400 && t.stops.filter(s => s.stop !== false && s.arrSec > state.simSec + 300).length >= 6)
+      .sort((a, b) => a.stops.at(-1).arrSec - b.stops.at(-1).arrSec).slice(0, 4);
+    return run.map(t => ({ no: String(t.train), stops: t.stops.map(s => [s.name, s.lat, s.lon, s.arrSec, s.depSec, s.stop === false ? 0 : 1]),
+      left: t.stops.filter(s => s.stop !== false && s.arrSec > state.simSec + 300).map(s => s.name) }));
+  });
+  ck(four.length === 4, `${eng} 更新測試車:${four.map(t => t.no).join('、')}`);
+  const [short, dropped, mid, model] = four;
+  const refresh = pay => { now5 = pay; return p5.evaluate(async () => { traDailyAt = 0; await refreshTraDaily(); }); };
+  const where = (no, i = 0) => p5.evaluate(([no, i]) => {
+    const t = state.trains.filter(t => t.sys === 'tra_sched' && !t.stops._prevNight && String(t.train) === no)[i];
+    return t && { p: trainPosAt(t, window.__at ??= state.simSec), n: t.stops.length, first: t.stops[0].name, last: t.stops.at(-1).name, end: t.stops.at(-1).depSec - t.stops.at(-1).arrSec, on: t.stops.some(s => s.segLn) };
+  }, [no, i]);
+  const metres = (a, b) => { const g = p => Array.isArray(p) ? p : [p.lat, p.lon ?? p.lng]; const [x, y] = [g(a), g(b)]; return Math.hypot((x[0] - y[0]) * 110600, (x[1] - y[1]) * 101300); };
+  const cutTail = short.left.slice(-2), endAt = short.left.at(-3);
+  const before = await where(short.no);
+  await p5.evaluate(no => { const t = state.trains.find(t => t.sys === 'tra_sched' && !t.stops._prevNight && String(t.train) === no); setFollow(t); }, short.no);
+  const extra = [{ no: 'X777', like: model.no, stops: model.stops }];
+  const midOff = [mid.left[2]];
+  const P5 = { ...ALL, trains: base.ownNos.filter(n => n !== dropped.no).concat('X777'), cut: [{ no: short.no, off: cutTail }, { no: mid.no, off: midOff }], extra };
+  await refresh(P5);
+  const a5 = await where(short.no), x5 = await where('X777'), m5 = await where(model.no), g5 = await where(dropped.no);
+  ck(a5.last === endAt && a5.end === 0 && metres(a5.p, before.p) < 60, `${eng} 後段停駛:${short.no} 次改到 ${a5.last} 為止,當下位置沒有跳(${metres(a5.p, before.p).toFixed(0)} m)`);
+  ck(await p5.evaluate(() => state.trains.includes(state.followTrain)), `${eng} 正在跟的車換成截短後的那一班`);
+  ck(!g5, `${eng} 整班停駛:${dropped.no} 次當場拿掉`);
+  ck(!!(await where(mid.no, 1)) && (await where(mid.no, 0)).last !== (await where(mid.no, 1)).last, `${eng} 中間停一站:${mid.no} 次分成前後兩段`);
+  ck(x5 && x5.on && metres(x5.p, m5.p) < 400, `${eng} 加班車補上地圖、貼在軌道上(離同時刻的 ${model.no} 次 ${x5 ? metres(x5.p, m5.p).toFixed(0) : '-'} m)`);
+  const T5 = await p5.evaluate(() => Math.round(nowSecOfDay()) + 60);
+  const bEnd = await boardOf(p5, cutTail[0], T5), bOk = await boardOf(p5, endAt, T5);
+  ck(bEnd.off.some(r => r.txt.includes(short.no)) && !bOk.off.some(r => r.txt.includes(short.no)), `${eng} 看板:${cutTail[0]} 標停駛、${endAt} 照常`);
+  await p5.evaluate(() => { window.__t = state.trains; });
+  await refresh(P5);
+  ck(await p5.evaluate(() => window.__t === state.trains), `${eng} 名冊沒變就什麼都不動`);
+  await refresh(null);
+  ck(await p5.evaluate(() => window.__t === state.trains), `${eng} 這一輪抓不到:維持上一次的結果`);
+  await p5.evaluate(no => { const t = state.trains.find(t => t.sys === 'tra_sched' && !t.stops._prevNight && String(t.train) === no); setFollow(t); }, short.no);
+  await refresh({ ...ALL, trains: base.ownNos.filter(n => n !== short.no) });
+  ck(!(await p5.evaluate(() => state.followTrain)), `${eng} 正在跟的車整班停駛:結束跟車`);
+  await refresh(ALL);
+  ck(await p5.evaluate(() => window.__all.length === state.trains.length && window.__all.every(t => state.trains.includes(t))), `${eng} 恢復行駛:回到原來那一份名冊`);
+  ck(!errs.length, `${eng} 沒有程式錯誤 ${errs.slice(0, 2).join('|')}`);
+  await p5.close();
 
   await br.close();
 }

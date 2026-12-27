@@ -1,11 +1,10 @@
 {
-"c-004":["彰化扇形車庫","Changhua Roundhouse","彰化扇形車庫","장화 부채꼴 차고"],
-"w-025":["嘉義文創園區","Chiayi Creative Park","嘉義創意文化園区","자이 문화창의 단지"],
-"s-055":["柳營","Liuying","柳営","류잉"],
-"s-016":["林鳳營車站","Linfengying Station","林鳳営駅","린펑잉역"],
-"n-020":["猴硐站","Houtong Station","猴硐駅","허우퉁역"],
-"s-004":["交力坪車站","Jiaoliping Station","交力坪駅","자오리핑역"],
-"s-006":["多林車站","Duolin Station","多林駅","둬린역"],
-"n-030":["蘇澳新車站","Su'aoxin Station","蘇澳新駅","쑤아오신역"],
-"shifen":["十分老街","Shifen Old Street","十分老街","스펀 옛거리"]
+"duoliang":["多良車站","Duoliang Station","多良駅","둬량역"],
+"shifen":["十分老街","Shifen Old Street","十分老街","스펀 옛거리"],
+"pingxi":["平溪老街","Pingxi Old Street","平渓老街","핑시 옛거리"],
+"jingtong":["菁桐老街","Jingtong Old Street","菁桐老街","징퉁 옛거리"],
+"waiao":["外澳海灘","Wai’ao Beach","外澳ビーチ","와이아오 해변"],
+"houtong":["猴硐貓村","Houtong Cat Village","猴硐猫村","허우퉁 고양이 마을"],
+"hexing":["合興車站","Hexing Station","合興駅","허싱역"],
+"roundhouse":["彰化扇形車庫","Changhua Roundhouse","彰化扇形車庫","장화 부채꼴 차고"]
 }

@@ -12,8 +12,8 @@ const GRIP = 6;                                            // 車輪打滑停了
 
 // 現在要做的事：指示牌（steps.js）與一句話提示（prompt.js）的代號，各算哪一種
 const ACT = {
-  board: 'board', boarding: 'board', red: 'wait', go: 'go', take: 'go', takeRoll: 'coast', cruise: 'go', pass: 'go', heldGo: 'under', held: 'coast', coast: 'coast', coastPass: 'coast', early: 'coast', earlyPass: 'coast', pace: 'go', pacePass: 'go', slowing: 'coast', trim: 'trim',
-  horn: 'greet', hail: 'greet', ready: 'stop', brake: 'stop', keep: 'keep', almost: 'keep', passed: 'keep', coming: 'coming', helped: 'helped', press: 'land', ease: 'land', again: 'land', limit: 'slow', fast: 'slow', short: 'off', nudge: 'off', over: 'off', back: 'off', turn: 'turn',
+  board: 'board', boarding: 'board', red: 'wait', go: 'go', take: 'go', takeRoll: 'coast', cruise: 'go', pass: 'go', heldGo: 'under', held: 'coast', coast: 'coast', coastPass: 'coast', early: 'coast', earlyPass: 'coast', pace: 'go', pacePass: 'go', slowing: 'coast',
+  horn: 'greet', hail: 'greet', ready: 'stop', brake: 'stop', keep: 'keep', almost: 'keep', passed: 'keep', coming: 'coming', helped: 'helped', press: 'land', ease: 'land', again: 'land', limit: 'slow', fast: 'slow', hill: 'slow', short: 'off', nudge: 'off', over: 'off', back: 'off', turn: 'turn',
   'tip.wait': 'board', 'tip.board': 'board', 'step.red': 'wait', 'tip.close': 'close', 'tip.lamp': 'lamp', 'tip.guard': 'guard', 'tip.answer': 'answer', 'tip.answerHorn': 'answer', 'tip.answerTime': 'answer',
   'tip.open': 'open', 'tip.release': 'open', 'tip.short': 'off', 'tip.on': 'off', 'tip.onOne': 'off', 'tip.over': 'off', 'tip.overAuto': 'off', 'tip.backing': 'off', 'tip.turn': 'turn', 'tip.reverse': 'reverse', 'tip.rolling': 'rolling',
   'tip.back': 'off', 'tip.backOne': 'off', 'tip.backCut': 'off', 'tip.horn': 'whistle', 'tip.cut': 'neutral', 'tip.neutral': 'neutral', 'tip.penalty': 'penalty', 'tip.sand': 'slip', 'tip.go': 'go', 'tip.goPush': 'go', 'tip.goNotch': 'go', 'tip.goOne': 'go', 'tip.rise': 'go', 'tip.more': 'go', 'tip.moreTo': 'go', 'tip.fuller': 'go', 'tip.power': 'go', 'tip.powerTo': 'go',
@@ -138,7 +138,7 @@ export function createWhy({ track, vmaxKmh = Infinity }) {
       return d !== null && snap.toStop - d > spare && v > 5 ? ['why.stopping', { v, d: far(d) }] : ['why.nearing', { d: far(snap.toStop) }];
     },
     spare(snap) { const v = Math.round(kmhOf(snap)), k = Math.round(snap.safety.guideKmh); return k > v ? ['why.spare', { v, k }] : null; },
-    hill(snap, held) { return snap.grade < (held ? -3 : -5) && kmhOf(snap) > capOf(snap) * (held ? 0.88 : 0.92) ? ['why.hill', { k: Math.round(capOf(snap)) }] : null; },
+    hill(snap, held) { return snap.grade < (held ? -3 : -5) && kmhOf(snap) > capOf(snap) * (held ? 0.7 : 0.8) ? ['why.hill', { k: Math.round(capOf(snap)) }] : null; },
     over(snap, held) { const v = kmhOf(snap), route = routeOf(snap), hold = snap.input.holdKmh, more = hold && hold <= capOf(snap) ? 1.5 : 0; return v > snap.limit.now + more + (held ? 0.5 : 1) ? ['why.over', { k: Math.round(snap.limit.now), v: Math.round(v) }] : route && v > route + more + 1 ? ['why.route', { k: Math.round(route) }] : null; },
     route(snap) { const k = routeOf(snap); return k ? ['why.route', { k: Math.round(k) }] : null; },
     ahead(snap, held) {
@@ -151,7 +151,7 @@ export function createWhy({ track, vmaxKmh = Infinity }) {
     cap: ({ input, limit }) => (input.holdKmh > limit.now + 0.5 ? ['why.cap', { k: Math.round(limit.now) }] : null),
     front: (snap) => ahead(snap),
     tail(snap) { const { m, limit } = snap, front = Math.min(track().limit(m), vmaxKmh); return front > limit.now + 4 && kmhOf(snap) > limit.now * 0.85 ? ['why.tail', { k: Math.round(limit.now) }] : null; },
-    full(snap, held) { const cap = snap.limit.now; return kmhOf(snap) > cap * (held ? 0.88 : 0.92) ? [cap >= vmaxKmh ? 'why.top' : 'why.full', { k: Math.round(cap) }] : null; },
+    full(snap, held) { const cap = snap.limit.now, { low } = pacing(snap); return kmhOf(snap) > cap * (held ? Math.min(0.88, low) : Math.min(0.92, low + 0.02)) ? [cap >= vmaxKmh ? 'why.top' : 'why.full', { k: Math.round(cap) }] : null; },
     down: ({ grade, a, input }, held) => (grade < (held ? -3 : -6) && a > (held ? -0.03 : 0.02) && !(input.power > 0) ? ['why.down'] : null),
     pass: ({ leg, toStop }) => (!leg.stops && toStop > 0 && toStop < 1500 ? ['why.pass', { station: stationName(leg.to) }] : null),
     soon({ leg, safety }) { const s = !leg.stops ? null : safety.park ? safety.park.brakeIn : safety.targetKind === 'stop' ? safety.brakeIn : null; return s !== null && s > 1 && s < SOON ? ['why.soon', { n: Math.ceil(s) }] : null; },

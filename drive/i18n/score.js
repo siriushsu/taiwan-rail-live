@@ -27,7 +27,7 @@ export default {
   'score.overspeed': ['超速 {n} 次', 'Overspeed ({n})', '速度超過 {n} 回', '과속 {n}회'],
   'score.emergency': ['使用緊急煞車 {n} 次', 'Emergency brake used ({n})', '非常ブレーキ使用 {n} 回', '비상 제동 사용 {n}회'],
   'score.penaltyEmergency': ['保安裝置緊急煞停 {n} 次', 'Protection system emergency stop ({n})', '保安装置の非常制動 {n} 回', '보안 장치 비상 제동 {n}회'],
-  'score.penaltyService': ['保安裝置介入減速 {n} 次', 'Protection system intervened ({n})', '保安装置の介入 {n} 回', '보안 장치 개입 {n}회'],
+  'score.penaltyService': ['保安裝置自動減速 {n} 次', 'Protection system intervened ({n})', '保安装置の介入 {n} 回', '보안 장치 개입 {n}회'],
   'score.horn': ['該鳴笛未鳴 {n} 次', 'Missed horn ({n})', '汽笛の吹鳴漏れ {n} 回', '기적 누락 {n}회'],
   'score.neutral': ['中性區間未切斷動力 {n} 次', 'Power on through neutral section ({n})', 'デッドセクションで力行 {n} 回', '절연 구간에서 동력 사용 {n}회'],
   'score.vigilance': ['警醒裝置逾時未回應 {n} 次', 'Vigilance check missed ({n})', '警戒装置の無応答 {n} 回', '경계 장치 미응답 {n}회'],

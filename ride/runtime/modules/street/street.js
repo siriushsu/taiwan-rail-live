@@ -20,6 +20,7 @@
   // 一天之中每個整點的車流多寡，尖峰為 1
   const BUSY = [.34, .22, .16, .14, .16, .32, .7, 1, 1, .92, .9, .92, .95, .92, .9, .92, .97, 1, 1, .95, .88, .78, .62, .46];
   const PUSH = matchMedia('(pointer:fine)').matches ? .3 : .5; // 陰影圖的格子在手機上大一倍
+  const CLEAR = 9; // 停止線沿著路離軌道中心至少幾公尺
   const TILE = 1280, CELL = 32, { hypot, min, max, floor, ceil, abs, PI } = Math;
   const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
   const hash = (a, b, c = 0) => { let h = Math.imul(a | 0, 1972281) ^ Math.imul(b | 0, 0x9716a5e9) ^ Math.imul(c | 0, 0x54be9175); h = Math.imul(h ^ h >>> 16, 0x7feb352d); h = Math.imul(h ^ h >>> 15, 0x846ca68b); return (h ^ h >>> 16) >>> 0; };
@@ -428,7 +429,8 @@
       const chord = (s, t) => { spot(r, s, o); const x = o.x, z = o.z; spot(r, t, o); const l = hypot(o.x - x, o.z - z) || 1; return [(o.x - x) / l, (o.z - z) / l]; };
       p.h0 = chord(a0, min(a1, a0 + 7)); p.h1 = chord(max(a0, a1 - 7), a1);
       spot(r, (a0 + a1) / 2, o); p.mx = o.x; p.mz = o.z;
-      for (const g of r.gates) { if (g.s0 > a0 && g.s0 <= a1) p.stops[0].push({ s: g.s0 - a0, g }); if (g.s1 >= a0 && g.s1 < a1) p.stops[1].push({ s: a1 - g.s1, g }); }
+      // 停止線。這一段從停止線裡面才開始的（岔路口緊鄰軌道、路剛好在平交道斷開），s 是負的：停在還沒開進這一段的地方
+      for (const g of r.gates) { const from = min(g.s0, g.mid - CLEAR), to = max(g.s1, g.mid + CLEAR); if (from <= a1 && g.mid > a0) p.stops[0].push({ s: from - a0, g }); if (to >= a0 && g.mid < a1) p.stops[1].push({ s: a1 - to, g }); }
       n0.out.push({ p, d: 0 }); n1.out.push({ p, d: 1 });
       this.pieces.push(p);
     }
@@ -609,6 +611,7 @@
       q.o = q.to = bike ? l.bike - rnd() * .35 : l.off[q.k];
       q.v0 = (bike ? .92 : 1) * (.86 + rnd() * .28); q.v = p.v * q.v0 * .8;
       const m = q.long / 2 + .8; if (p.len < m * 2) return; s = q.s = clamp(s, m, p.len - m); // 不壓到前後段
+      if (this.onTrack(p.r, d ? p.a1 - s : p.a0 + s, m)) return;
       for (const z of p.q[d]) if (abs(z.o - q.o) < (z.wide + q.wide) / 2 + .2 && abs(z.s - s) < (z.long + q.long) / 2 + 3) return;
       this.choose(q); p.q[d].push(q); this.V.push(q);
     }
@@ -616,7 +619,7 @@
     choose(q) { q.plan = []; q.bn = null; this.extend(q); }
     extend(q) {
       const { plan } = q; let ahead = q.p.len - q.s, a = plan.at(-1) || q; for (const l of plan) ahead += l.p.len;
-      while (ahead < 58 && plan.length < 7) { const l = this.leg(q, a); if (!l) break; plan.push(l); ahead += l.p.len; a = l; }
+      while (ahead < 58 && plan.length < 24) { const l = this.leg(q, a); if (!l) break; plan.push(l); ahead += l.p.len; a = l; }
       const l = plan[0]; q.next = l || null; q.left = !!l?.left; if (l) { q.bend = l.bend; q.no = l.o; q.r = l.r; }
     }
     leg(q, { p, d, k, o }) {
@@ -644,14 +647,16 @@
       if (q.bp && s < q.bp.r) { if (s >= -q.bp.r) return bez(q.bp, .5 + s / (2 * q.bp.r), o); const a = q.bp.a, k = s + q.bp.r; o.x = a.x + a.hx * k; o.y = a.y; o.z = a.z + a.hz * k; return; }
       lane(p, d, s, q.o, o);
     }
-    gates(eye, jump) { // 平交道：列車接近時放下，車尾離開後才開
-      this.clock = (this.clock || 0) + 1;
-      for (const p of this.live) for (const l of p.stops) for (const { g } of l) {
-        const d = hypot(g.x - eye.x, g.z - eye.z); if (g.tick === this.clock) continue; g.tick = this.clock;
-        if (jump || g.d == null) g.shut = d < 420; else if (d < g.d - .02) g.shut = d < 420; else if (d > g.d + .02 && d > g.tail) g.shut = false;
+    gates(eye, jump) { // 平交道：列車接近時放下，車尾離開後才開。眼睛在車尾時後面沒有車廂，其他都當作在車頭，整列過完才放行
+      const rest = max(48, window.tail90?.rear ? 0 : (window.DriveScene?.long || window.tail90?.trainLen || 0) + 15);
+      for (const g of this.doors ||= this.roads.flatMap(r => r.gates)) {
+        const d = hypot(g.x - eye.x, g.z - eye.z);
+        if (jump || g.d == null) g.shut = d < 420; else if (d < g.d - .02) g.shut = d < 420; else if (d > g.d + .02 && d > rest) g.shut = false;
         g.d = d;
       }
     }
+    // 車身有沒有壓在平交道裡；路口的停等不能讓車停在這裡
+    onTrack(r, s, half) { return r.gates.find(g => s + half > g.r0 && s - half < g.r1); }
     step(dt, t, eye) {
       const { V } = this, far = (LEVEL.R + 25) ** 2; let gone = false;
       for (const q of V) {
@@ -668,7 +673,7 @@
     }
     think(q, t) { // 跟車、路口、平交道
       const { p, d } = q; let v0 = p.v * q.v0, gap = 1e3, vl = 0, stop = 1e3;
-      const left = p.len - q.s; if (left < 60 && !(q.next?.p.on) && (d ? p.n0 : p.n1).out.length > 1) this.choose(q);
+      const left = p.len - q.s; if (left < 60 && !(q.next?.p.on) && (d ? p.n0 : p.n1).out.length > 1) this.choose(q); else this.extend(q);
       if (q.next && q.bend < .8 && left < 22) v0 = min(v0, 4.2 + max(0, left - q.r) * .35); if (q.bp && q.bp.r > 3 && q.s < q.bp.r) v0 = min(v0, 5.2);
       if (this.wet) v0 *= .88;
       for (const z of p.q[d]) if (z !== q && z.s >= q.s && abs(z.o - q.o) < (z.wide + q.wide) / 2 + .15 && (z.s > q.s || z.age > q.age)) { const g = z.s - q.s - (z.long + q.long) / 2; if (g < gap) { gap = g; vl = z.v; } }
@@ -797,7 +802,7 @@
       const s0 = A[max(0, from - 1)], s1 = A[min(n - 1, i + 1)];
       const up = low > from ? (D[from] - D[low]) / (A[low] - A[from]) : 0, down = i > low ? (D[i] - D[low]) / (A[i] - A[low]) : 0;
       if (D[low] < 3.4 && max(up, down) > .4 && min(low > from ? up : 1, i > low ? down : 1) > .3 && real(X[low], Z[low])) {
-        gates.push({ s0: max(0, s0 - 1), s1: min(s, s1 + 1), x: X[low], z: Z[low], tail: 48, shut: false, d: null, arm: 0, r0: s0, r1: s1, mid: A[low], top: H });
+        gates.push({ s0: max(0, s0 - 1), s1: min(s, s1 + 1), x: X[low], z: Z[low], shut: false, d: null, arm: 0, r0: s0, r1: s1, mid: A[low], top: H });
       }
       else block.push([s0, s1]);
       if (gates.at(-1)?.s1 === min(s, s1 + 1)) for (let j = from; j <= i; j++) M[j] = 0;

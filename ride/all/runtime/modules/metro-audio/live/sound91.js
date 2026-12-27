@@ -144,6 +144,11 @@ export async function start(ctx) {
     done = true;
     node?.port.postMessage({ end: true });
     node?.disconnect();
+    // 回呼不解、訊息埠不關，瀏覽器會一直留著整頁
+    if (node) {
+      node.onprocessorerror = node.port.onmessage = null;
+      node.port.close();
+    }
     report.worker = 0;
     for (const b of sources) {
       b.stop();

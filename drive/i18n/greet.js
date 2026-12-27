@@ -1,7 +1,6 @@
 // 打招呼的地方。順序：繁中、英、日、韓
 export default {
   'greet.crossing': ['平交道', 'Level crossing', '踏切', '건널목'],
-  'greet.roadside': ['路邊', 'the trackside', '沿線', '선로 옆'],
   'greet.train': ['對向 {n} 次', 'Train {n}', '対向の{n}列車', '맞은편 {n} 열차'],
   'greet.trainPlain': ['對向列車', 'An oncoming train', '対向列車', '맞은편 열차'],
   'greet.trainNo': ['{n} 次', 'Train {n}', '{n}列車', '{n} 열차'],

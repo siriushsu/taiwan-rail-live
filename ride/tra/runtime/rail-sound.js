@@ -34,7 +34,7 @@
 
   window.traWheelSound = function (context, synth) {
     if (window.sleighRide) return sleighBells(context, synth);
-    const out = context.createGain(), clips = {};
+    const out = context.createGain(), clips = {}, live = new Set();   // live：還沒放完的聲音
     out.connect(context.destination);
     synth.disconnect();
     let cur = null, want = null, bad = false, rest = false, asked = -1, moved = null, gap = null, volume = 1;
@@ -63,7 +63,7 @@
     function play(clip, buffer, at) {
       const source = context.createBufferSource(), gain = context.createGain(), now = context.currentTime;
       source.buffer = buffer; source.connect(gain); gain.connect(out);
-      source.onended = () => gain.disconnect();
+      live.add(source); source.onended = () => { live.delete(source); gain.disconnect(); };
       if (clip === 'run') {   // mp3 前後的編碼空白不進循環：有些引擎解碼時已經去掉，有些留著
         source.loop = true;
         source.loopStart = buffer.duration - CLIP.run > .01 ? 1105 / buffer.sampleRate : 0;
@@ -133,7 +133,8 @@
       quiet(now, .035); level(0, now, .012);   // 還在淡出的上一段與會車聲也一起收
       moved = gap = null; asked = -1;
     }
-    window.addEventListener('pagehide', () => stop(context.currentTime));
+    // 這時外層已經把音訊暫停，排好的停止時間走不到；回呼不解掉，瀏覽器會一直留著整頁
+    window.addEventListener('pagehide', () => { stop(context.currentTime); for (const source of live) source.onended = null; });
     // ride-sound.js 換上真車聲音後，這幾段解開的四十幾 MB 用不到，先放掉；換回來時再載
     window.traWheelRest = on => { rest = on; if (on) { quiet(context.currentTime, .4); for (const clip in clips) delete clips[clip]; } };
     // 驗收腳本看現在放哪一段

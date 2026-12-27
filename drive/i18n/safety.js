@@ -19,5 +19,5 @@ export default {
 
   'mode.normal': ['正常', 'Normal', '通常', '정상'],
   'mode.restricted': ['限制模式', 'Restricted', '制限モード', '제한 모드'],
-  'mode.isolated': ['保安隔離', 'Isolated', '保安装置開放', '보안장치 개방'],
+  'mode.isolated': ['保安裝置隔離', 'Isolated', '保安装置開放', '보안장치 개방'],
 };

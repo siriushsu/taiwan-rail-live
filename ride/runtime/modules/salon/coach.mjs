@@ -94,8 +94,9 @@ export function build({ T, b, k, room, group, main, book, spec: S, tier, undo, s
   // ── 底子：窗的位置、車廂兩端 ──
   const panes = b.pick(0xa4acac, p => near(p.h, .93, .02) && p.w < .02), zs = [...new Set(panes.map(p => p.z.toFixed(2)))].map(Number).sort((a, c) => c - a), pitch = zs[0] - zs[1], n = zs.length, y0 = panes[0].y - F, gx = 1.43, open = [panes[0].d - .14, .79];
   const back = b.pick([...b.runs.keys()], p => near(p.w, 1.04, .03) && p.h > 2), solid = [...new Set([...b.pick([0xf6f6f5, 0xecece7]), ...back])], slab = b.pick([...b.runs.keys()], p => p.d > 20 && p.w > 2.9 && p.hi[1] < F + .01);
-  const za = zs[0] + .555, zb = zs[n - 1] - .557;
-  const ends = b.pick(0x838b89), z0 = Math.max(...ends.map(p => p.z)), z1 = Math.min(...ends.map(p => p.z));
+  // 內灣、平溪、深澳、集集、六家線的車包比較舊：車廂兩端沒有客室隔間，窗已經是兩格併一扇的寬窗
+  const ends = b.pick(0x838b89), old = !ends.length, span = old ? slab : ends;
+  const za = zs[0] + (old ? pitch / 2 - .04 : .555), zb = zs[n - 1] - (old ? pitch / 2 - .04 : .557), z0 = Math.max(...span.map(p => old ? p.hi[2] : p.z)), z1 = Math.min(...span.map(p => old ? p.lo[2] : p.z));
   // 椅子、窗簾、行李架、車頂、假人的腿腳都拿掉；車頂以下只留牆、窗框、兩端隔間與門
   const keep = new Set([...solid, ...slab, ...ends, ...panes]);
   all(p => !keep.has(p) && p.z < za - .08 && p.z > zb + .08 && Math.abs(p.x) < 1.4 && p.d < 3 && !(p.w < .03 && Math.abs(p.x) > 1.39));
@@ -111,10 +112,10 @@ export function build({ T, b, k, room, group, main, book, spec: S, tier, undo, s
   home(); for (const s of [-1, 1]) face(k, [[s * .44, .004, za], [s * .44, .004, zb], [s * 1.42, .004, zb], [s * 1.42, .004, za]], [0, 1, 0], S.floor[1], 6);
   sweep(k, [[1.405, .14, STEEL], [1.38, .12, STEEL], [1.37, .006, STEEL]], za, zb, 0);
   // 隔間的裝飾：踢腳與門框
-  for (const [z, e] of [[zb, 1], [za, -1]]) for (const s of [-1, 1]) { k.box(s * .455, .98, z + e * .008, .05, 1.96, .02, STEEL, 0); if (!S.blinds) { k.box(s * .92, 1.28, z + e * .008, .50, .36, .012, 0x4d5557, 0); face(k, [[s * .92 - .23, 1.12, z + e * .016], [s * .92 + .23, 1.12, z + e * .016], [s * .92 + .23, 1.44, z + e * .016], [s * .92 - .23, 1.44, z + e * .016]], [0, 0, e], s > 0 ? [0x7fa77c, 0x9cbf86, 0xb9d7e2, 0xa3c9dc] : [0xb7583f, 0xd08a4a, 0xe8d6a2, 0xe2c787], 0); } }
+  for (const [z, e] of old ? [[z1 + .045, 1]] : [[zb, 1], [za, -1]]) for (const s of [-1, 1]) { k.box(s * (old ? .60 : .455), .98, z + e * .008, .05, 1.96, .02, STEEL, 0); if (!S.blinds) { k.box(s * .92, 1.28, z + e * .008, .50, .36, .012, 0x4d5557, 0); face(k, [[s * .92 - .23, 1.12, z + e * .016], [s * .92 + .23, 1.12, z + e * .016], [s * .92 + .23, 1.44, z + e * .016], [s * .92 - .23, 1.44, z + e * .016]], [0, 0, e], s > 0 ? [0x7fa77c, 0x9cbf86, 0xb9d7e2, 0xa3c9dc] : [0xb7583f, 0xd08a4a, 0xe8d6a2, 0xe2c787], 0); } }
 
   // ── 窗 ──
-  const wide = !!S.wide, wins = []; for (let i = 0; i < n; i++) { if (wide && i % 2 === 0 && i + 1 < n) { wins.push([(zs[i] + zs[i + 1]) / 2, open[0] + pitch]); i++; } else wins.push([zs[i], open[0]]); }
+  const wide = !!S.wide && !old, wins = []; for (let i = 0; i < n; i++) { if (wide && i % 2 === 0 && i + 1 < n) { wins.push([(zs[i] + zs[i + 1]) / 2, open[0] + pitch]); i++; } else wins.push([zs[i], open[0]]); }
   if (wide) {
     b.hide(solid.filter(p => near(p.h, .8, .02) && p.d < .3 && wins.some(w => near(w[0], p.z, .1))));
     b.hide(b.pick(0xa4acac, p => near(p.h, .93, .02))); b.hide(b.pick(0x182027, p => near(p.h, .79, .02) && p.w < .02));
@@ -125,7 +126,7 @@ export function build({ T, b, k, room, group, main, book, spec: S, tier, undo, s
   const glass = flat.find(o => o.material.isMeshBasicMaterial && o.material.transparent && o.geometry.attributes.position.count > 64 && Math.max(...o.geometry.attributes.position.array.filter((_, i) => i % 3 === 0)) > 1.4);
   if (glass) {
     const g = glass.geometry, P = g.attributes.position.array, U = g.attributes.uv.array, parts = [[], [], []];
-    for (let v = 0; v < P.length / 3; v += 4) { const x = P[v * 3], z = (P[v * 3 + 2] + P[v * 3 + 5] + P[v * 3 + 8] + P[v * 3 + 11]) / 4, side = Math.abs(x) > 1.3 && z < za && z > zb; if (!side) parts[2].push([v, null]); else { const i = zs.findIndex(q => near(q, z, .1)), w = wins.find(q => near(q[0], zs[i], .7) && Math.abs(q[0] - zs[i]) < q[1] / 2); if (w && (w[1] < 1.2 || w[0] < zs[i])) parts[x < 0 ? 0 : 1].push([v, w, z]); } }
+    for (let v = 0; v < P.length / 3; v += 4) { const x = P[v * 3], z = (P[v * 3 + 2] + P[v * 3 + 5] + P[v * 3 + 8] + P[v * 3 + 11]) / 4, side = Math.abs(x) > 1.3 && z < za && z > zb; if (!side) parts[2].push([v, null]); else { const i = zs.findIndex(q => near(q, z, .1)), w = wins.find(q => near(q[0], zs[i], .7) && Math.abs(q[0] - zs[i]) < q[1] / 2); if (w && (!wide || w[1] < 1.2 || w[0] < zs[i])) parts[x < 0 ? 0 : 1].push([v, w, z]); } }
     away(glass);
     for (const L of parts) if (L.length) {
       const q = new T.BufferGeometry(), p = [], u = [], i = []; for (const [v, w, z] of L) { const s = p.length / 3; for (let c = 0; c < 4; c++) { p.push(P[(v + c) * 3], P[(v + c) * 3 + 1], w ? w[0] + Math.sign(P[(v + c) * 3 + 2] - z) * (w[1] / 2 - .04) : P[(v + c) * 3 + 2]); u.push(U[(v + c) * 2], U[(v + c) * 2 + 1]); } const I = g.index.array, base = v / 4 * 6; for (let c = 0; c < 6; c++) i.push(s + I[base + c] - v); }
@@ -158,9 +159,10 @@ export function build({ T, b, k, room, group, main, book, spec: S, tier, undo, s
       for (let z = za - .9; z > zb + .5; z -= 2.42) for (const s of [-1, 1]) { k.box(s * .50, 2.243, z, .13, .03, 1.02, 0xb9b3a4, 0); for (const e of [-.03, .03]) { k.at(mul(at(s * .50 + e, 2.212, z), rx(PI / 2))); k.lathe(0, 0, 0, [[.0145, -.48], [.0145, .48]], seg, lampHex, 20); home(); } }
       for (let z = zs[0]; z > zb; z -= pitch * 2) seams(prof, z + pitch / 2); lamp = [.43, .57, 2.21, .7];
     } else {
-      for (const s of [-1, 1]) { k.box(s * .532, 2.206, (za + zb) / 2, .018, .022, za - zb, 0x6c7274, 0); k.box(s * .278, 2.206, (za + zb) / 2, .018, .022, za - zb, 0x6c7274, 0); }
-      const L = (za - zb - .1) / Math.round((za - zb) / 1.22), pan = [[.522, 2.207, lampHex], [.485, 2.178, lampHex], [.405, 2.165, lampHex], [.325, 2.178, lampHex], [.288, 2.207, lampHex]];
-      for (let z = za - .05; z > zb + .3; z -= L) { sweep(k, pan, z, z - L + .016, 20); sweep(k, pan.map(([x, y]) => [x, y + .004, S.warm ? 0x8c7a56 : 0x9aa0a2]), z - L + .016, z - L, 0); }
+      const la = old ? z0 : za, lb = old ? z1 : zb; // 沒有隔間的車包，燈槽一路看得到車頭那端
+      for (const s of [-1, 1]) { k.box(s * .532, 2.206, (la + lb) / 2, .018, .022, la - lb, 0x6c7274, 0); k.box(s * .278, 2.206, (la + lb) / 2, .018, .022, la - lb, 0x6c7274, 0); }
+      const L = (la - lb - .1) / Math.round((la - lb) / 1.22), pan = [[.522, 2.207, lampHex], [.485, 2.178, lampHex], [.405, 2.165, lampHex], [.325, 2.178, lampHex], [.288, 2.207, lampHex]];
+      for (let z = la - .05; z > lb + .3; z -= L) { sweep(k, pan, z, z - L + .016, 20); sweep(k, pan.map(([x, y]) => [x, y + .004, S.warm ? 0x8c7a56 : 0x9aa0a2]), z - L + .016, z - L, 0); }
       for (let i = 0; i < n; i += 2) seams(prof, zs[i] + pitch / 2); for (let z = zs[2]; z > zb + 1; z -= pitch * 4) { k.box(0, 2.212, z, .40, .012, .52, 0xc9cbc7, 0); if (fine) for (let j = -7; j < 8; j++) k.box(0, 2.203, z + j * .032, .36, .006, .012, 0x8e9391, 0); }
       lamp = [.29, .52, 2.175, 1];
     }
@@ -239,12 +241,13 @@ export function build({ T, b, k, room, group, main, book, spec: S, tier, undo, s
 
 // 底子的尺寸：車廂兩端、客室兩端的隔間、第一扇窗與窗距。乘客模組在客室建好以前就要座位表，所以寫在這裡
 const FRAME = { z0: 3.11, z1: -17.38, za: .585, zb: -14.855, w0: .03, pitch: 1.194, n: 13 }, FRAMES = { emu3000: { ...FRAME, z1: -17.56, zb: -15.035, pitch: 1.209 } };
-export const frame = id => FRAMES[id] || FRAME;
+const OLD = /^tra-(neiwan|pingxi|shenao|jiji|liujia)$/, FRAME_OLD = { z0: 1.6, z1: -20.19, za: -1.43, zb: -17.99, w0: -2.43, pitch: 2.08, n: 8, doors: [-.82, -18.6] };
+export const frame = (id, line) => OLD.test(line) ? FRAME_OLD : FRAMES[id] || FRAME;
 export const rowsOf = (S, { w0, pitch, n }) => Array.from({ length: S.rows }, (_, r) => S.rows === n ? w0 - r * pitch + .10 : lerp(w0 + .12, w0 - (n - 1) * pitch - .02, r / (S.rows - 1)));
 // 給乘客模組的座位表：d 沿行車方向、車廂正中是 0，f 是左右側
-export function table(id) {
-  const S = CARS[id], at = frame(id), mid = at.w0 - (at.n - 1) / 2 * at.pitch, seats = [];
+export function table(id, line) {
+  const S = CARS[id], at = frame(id, line), mid = at.w0 - (at.n - 1) / 2 * at.pitch, seats = [];
   for (const s of [-1, 1]) for (const z of rowsOf(S, at).reverse()) for (const x of s < 0 ? [X[0], X[1]] : [X[3], X[2]]) seats.push({ i: seats.length, x, d: mid - z + .072, f: s, yaw: PI, bench: false, id: id + '-' + (seats.length + 1), h: .462, rise: 0 });
-  const doors = [mid - at.z0 + 1.03, mid - at.z1 - 1.45], end = Math.min(at.z0 - mid, mid - at.z1) - .3;
+  const doors = at.doors ? at.doors.map(z => mid - z) : [mid - at.z0 + 1.03, mid - at.z1 - 1.45], end = Math.min(at.z0 - mid, mid - at.z1) - .3;
   return { id, kind: 'end', cap: 8, W: 1.36, H: 2.17, d0: -end, end, doors, gap: .8, doorH: 1.86, seatY: .462, depth: .454, partition: Math.min(at.za - mid, mid - at.zb), aisle: 0, origin: { x: 0, d: -mid }, cam139: { x: 0, d: mid }, seats, holds: [], stands: [], leaves: [-1, 1].flatMap(f => doors.map((d, k) => ({ f, door: k, d, start: d, dir: k ? -1 : 1, size: .88, stroke: .86 }))), decks: [] };
 }

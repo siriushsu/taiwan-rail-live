@@ -60,13 +60,16 @@
 /* 橫拿、中間很窄的（折疊機外螢幕、小手機）：分兩半都太窄，後照鏡改接在中間那一欄下面，短訊息站到指示牌的位置 */
 @media (orientation: landscape) and (max-height: 540px) and (max-width: 700px) {
   :root:is([data-mr=small], [data-mr=big], [data-mr=fold]) { --mid: var(--full); --cx: 50%; }
-  :root:is([data-mr=small], [data-mr=big]) { --mw: clamp(112px, calc((100dvh - max(8px, var(--sa-t)) - var(--m2, 0px) - max(var(--floor, 0px), 130px) - 20px) * 1.77), min(var(--full), var(--most, 150px))); }
+  :root:is([data-mr=small], [data-mr=big]) { --mw: clamp(112px, calc((100dvh - max(8px, var(--sa-t)) - var(--m2, 0px) - max(var(--floor, 0px), var(--bar, 98px) + 66px, 130px) - 20px) * 1.77), min(var(--full), var(--most, 150px))); }
   :root[data-mr=big] { --most: 300px; }
   :root .mr, :root .mr-open { left: 50%; right: auto; top: calc(max(8px, var(--sa-t)) + var(--m2, 0px)); transform: translateX(-50%); }
   :root[data-mr=fold] .dh-strip[aria-expanded=true] :is(.dh-title, .dh-next ~ .dh-next), :root[data-mr=fold] .ds-coach { display: none; }
-  :root:is([data-mr=small], [data-mr=big], [data-mr=fold]):not(:has(.dg-note:not([hidden]))) .ds-note { left: 50%; top: calc(100dvh - max(var(--floor, 0px), var(--bar, 98px) + 62px)); margin: 0; max-width: var(--in); }
+  :root:is([data-mr=small], [data-mr=big], [data-mr=fold]):not(:has(.dg-note:not([hidden]))) .ds-note { left: 50%; top: auto; bottom: calc(max(8px, var(--sa-b)) + var(--bar, 48px) + 6px); margin: 0; max-width: var(--in); }
+  :root:is([data-mr=small], [data-mr=big], [data-mr=fold]):has(.dc-root[data-pedals]):not(:has(.dg-note:not([hidden]))) .ds-note { bottom: max(8px, var(--sa-b)); }
   :root:is([data-mr=small], [data-mr=big], [data-mr=fold]):has(.ds-note:not([hidden])) .dg-sign { visibility: hidden; }
 }
+/* 最矮的橫拿手機停站時放不下兩樣：短訊息出來的兩三秒先給它 */
+@media (orientation: landscape) and (max-height: 330px) and (max-width: 700px) { :root:has(.sc:not([hidden])):has(.ds-note:not([hidden])) .mr { visibility: hidden; } }
 /* 直拿、矮的：清單只留最近的一件，後照鏡才有地方 */
 @media (max-width: 599px) and (max-height: 760px) and (orientation: portrait) {
   :root:is([data-mr=small], [data-mr=big], [data-mr=fold]) .dh-strip[aria-expanded=true] :is(.dh-title, .dh-next ~ .dh-next) { display: none; }

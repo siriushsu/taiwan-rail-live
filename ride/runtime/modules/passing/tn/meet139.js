@@ -587,7 +587,7 @@ export async function mount90(scene, trip, old) {
     boxMat.color.setRGB(0.72 * shade.value, 0.75 * shade.value, 0.77 * shade.value);
     lit.value = 0;
     const eye = st.s ?? trip.clock(t).s;
-    lit.value = trip.kind(eye) === 2 ? 1 : 0;
+    lit.value = trip.light47 ?? +(trip.kind(eye) === 2); // 進出洞口時跟窗外一起漸變
     const rear = !!st.rear90, back0 = rear ? -1200 : -160, backMid = rear ? -1200 : -120;
     let nose = null, best = Infinity, hudText = null;
     const camOff = Math.max(0, trip.clock(t).s - eye);

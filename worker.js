@@ -8,6 +8,7 @@ import { erasePlan, erasedKey, isJudging, ridesOf, sweepSteps, waitingOf } from 
 import { tripAsk, tripExplain, tripAskStatus, tripAskScheduled, tripAskPurge, normDevice } from './scripts/trip_ask.mjs';
 import { WEATHER_CRON, weatherScheduled, weatherApi } from './scripts/weather_frames.mjs';
 import { fetchThsrNews, thsrParseExtras, thsrMergeExtras } from './scripts/thsr_extra.mjs';
+import { TRA_CANCEL_MAX, fetchTrcPage, fetchTrcTrain, trcParseList, trcParseDetail, trcParseNotice, trcParseTrain, traCancelClaims, traCancelKey, traCancelMatch, traCancelDecide, traStops, traStillRuns, traExtraTrains } from './scripts/tra_cancel.mjs';
 import traScheduleSupplements from './scripts/tra_schedule_supplements.json' with { type: 'json' };
 import { schedulePeriodOn } from './scripts/lib/schedule_period.mjs';
 import {createPlatformProxy} from './scripts/tra_platform_proxy.mjs';
@@ -8347,6 +8348,7 @@ async function bountySubmit(request, env, ctx) {
 // 🔴 回應不帶任何乘客 id：表裡的 rider 是 SHA-256(actor|營運日) 的前 16 字，只在伺服器內部用來分「同一位乘客」。
 const CROWD = {
   ACC_MAX: 50,            // 精度 > 50 m 的點不用（隧道、地下段 GPS 凍住時 acc 常 ≥100）
+  ACC_MOVING: 200,        // 整批都 > 50 m：有行車速度的點放寬到這麼多（12-26 重播 100–200 m 的點誤差中位 25 m；凍住的點沒有速度，照舊不用）
   FRESH_SEC: 180,         // 收件時最後一點離現在 ≤ 3 分才寫即時表
   FUTURE_SEC: 60,         // 比現在晚超過 1 分的點（手機時鐘錯）不收
   MAX_AGE: 300,           // /api/tra-crowd 只列最新一點 ≤ 300 秒的車
@@ -8365,6 +8367,9 @@ const CROWD = {
   ROUTE_M: 500,           // 點在這班車沿線站的里程範圍外超過 500 m → 那一點丟掉
   MERGE_SEC: 90,          // 同一班多位乘客：90 秒內的點用 v×Δt 推到最新那一點的時刻取中位數
   OFFICIAL_FRESH_MS: 600e3, // 官方資料（TrainLiveBoard UpdateTime）10 分內才算「TDX 沒斷」
+  PAST_M: 15000,          // 人比官方還沒報到的下一站再過去這麼多 → 搭的是前面另一班（官方晚兩三分鐘才報通過，快車一站接一站，門檻太小會誤擋）
+  PAST_LAG: 180,          // 上一條只在這一點不比官方資料新超過 3 分時比
+  OFFICIAL_OLD_SEC: 7200, // 斷線時還拿斷線前最後一份來比站序與誤點上限的期限
   CACHE_SEC: 15,          // 邊緣快取
   WATCH_FLUSH_MS: 30e3,   // 「正在看」計數在 isolate 記憶體累加，最快 30 秒寫一次 D1
   WATCH_MINUTES: 3,       // watch＝最近 3 個整分鐘桶裡最大的一桶
@@ -8387,18 +8392,22 @@ async function crowdRider(actor, day) {
 // bad、first_at 不動：判過選錯車次、下車忘了停錄的人，要有行車速度的新點又對得上才恢復（crowdBuild）。
 const CROWD_UPSERT =
   'INSERT INTO tra_crowd_live (trip_date,train_no,rider,ln,d,t,v,acc,pd,pt,still_at,first_at,bad,bad_at)' +
-  ' VALUES (?1,?2,?3,?4,?5,?6,?7,?8,NULL,NULL,?9,?10,NULL,NULL)' +
+  ' VALUES (?1,?2,?3,?4,?5,?6,?7,?8,NULL,NULL,?9,?10,?12,?13)' +
   ' ON CONFLICT(trip_date,train_no,rider) DO UPDATE SET' +
   ' pd = CASE WHEN tra_crowd_live.ln = excluded.ln THEN tra_crowd_live.d END,' +
   ' pt = CASE WHEN tra_crowd_live.ln = excluded.ln THEN tra_crowd_live.t END,' +
   ' still_at = CASE WHEN ?11 = 1 AND tra_crowd_live.ln = excluded.ln AND abs(excluded.d - tra_crowd_live.d) <= ' + CROWD.STILL_M +
   ' THEN tra_crowd_live.still_at ELSE excluded.still_at END,' +
+  " bad_at = CASE WHEN ?14 = 1 AND tra_crowd_live.bad = 'wait' THEN NULL ELSE tra_crowd_live.bad_at END," +
+  " bad = CASE WHEN ?14 = 1 AND tra_crowd_live.bad = 'wait' THEN NULL ELSE tra_crowd_live.bad END," +
   ' ln = excluded.ln, d = excluded.d, t = excluded.t, v = excluded.v, acc = excluded.acc' +
   ' WHERE excluded.t > tra_crowd_live.t';
 
 // bountySubmit 收件成功後呼叫。回傳沒寫的原因（測試用），寫了回 'ok'。只收台鐵：高鐵、林鐵不在這個功能裡。
-// 還在月台等車的人不寫：車還沒來，那一點既對不上這班車（會被判成選錯車次），也會把車提早畫到月台。
-// 判法＝這個人這班車還沒有列，而這一批沒有行車速度、人又在車站旁；車卡在站間時才開錄的照寫（那時官方沒有新讀數，乘客位置最有用）。
+// bad 的值除了 schema/0031 列的，還有 wait（可能在月台等車）與 ahead（搭的是前面另一班）。
+// 可能還在月台等車的人先記成 wait、不給地圖：車還沒來時，那一點會把車提早畫到月台。
+// 判法＝這個人這班車還沒有列，而這一批沒有行車速度、人又在車站旁；車卡在站間時才開錄的照用（那時官方沒有新讀數，乘客位置最有用）。
+// 之後有行車速度就取消；官方報這班車正在那一站時也能用（crowdBuild）——車被扣在站上才開錄的人，12-26 有 67 趟 715 分鐘因為整段不寫而沒用到。
 // 營運日收「台北今天」與「昨天」：跨午夜的車過了 00:00 營運日還是昨天；昨天的點能過 3 分鐘新鮮度，就一定是還在跑的跨午夜車。
 async function crowdNoteSubmit(env, actor, b, samples, nowMs, units) {
   // 模擬器的錄程仍供測試判定，但不能改變乘客看到的即時車位。
@@ -8406,7 +8415,9 @@ async function crowdNoteSubmit(env, actor, b, samples, nowMs, units) {
   if (String(b.sys) !== 'tra_sched') return 'sys';
   const today = isoFromDate(new Date(nowMs + 8 * 3600e3)), day = String(b.tripDate);
   if (day !== today && day !== addDays(today, -1)) return 'date';
-  const good = samples.filter(s => s.acc != null && s.acc <= CROWD.ACC_MAX).sort((x, y) => x.t - y.t);
+  let good = samples.filter(s => s.acc != null && s.acc <= CROWD.ACC_MAX);
+  if (!good.length) good = samples.filter(s => s.acc != null && s.acc <= CROWD.ACC_MOVING && s.v != null && s.v >= CROWD.RIDE_V);
+  good.sort((x, y) => x.t - y.t);
   if (!good.length) return 'acc';
   const base = crowdDayBase(day), last = good[good.length - 1], t = base + last.t, nowSec = Math.floor(nowMs / 1000);
   if (nowSec - t > CROWD.FRESH_SEC || t - nowSec > CROWD.FUTURE_SEC) return 'stale';
@@ -8415,10 +8426,9 @@ async function crowdNoteSubmit(env, actor, b, samples, nowMs, units) {
   const rider = await crowdRider(actor, day);
   const riding = good.some(s => s.v != null && s.v >= CROWD.RIDE_V) || Math.abs(last.d - good[0].d) >= CROWD.RIDE_M;
   const line = crowdLineOf(units, String(b.lnId));
-  if (!riding && line && line.list.some(s => Math.abs(s[1] - last.d) <= CROWD.STATION_M) &&
-      !await env.DELAY_DB.prepare('SELECT 1 AS x FROM tra_crowd_live WHERE trip_date = ? AND train_no = ? AND rider = ?').bind(day, String(b.trainNo), rider).first()) return 'waiting';
+  const wait = !riding && !!line && line.list.some(s => Math.abs(s[1] - last.d) <= CROWD.STATION_M);   // 只在第一筆（INSERT）時算數
   await env.DELAY_DB.prepare(CROWD_UPSERT).bind(day, String(b.trainNo), rider, String(b.lnId), last.d, t,
-    last.v == null ? null : last.v, last.acc, base + good[i].t, t, i === 0 ? 1 : 0).run();
+    last.v == null ? null : last.v, last.acc, base + good[i].t, t, i === 0 ? 1 : 0, wait ? 'wait' : null, wait ? t : null, riding ? 1 : 0).run();
   return 'ok';
 }
 
@@ -8463,10 +8473,26 @@ function crowdStnNameOf(info, id) {
   return crowdStnMem.m.get(String(id)) || null;
 }
 
+// 官方從來不報的站（與 index.html 的 TRA_NO_REPORT 同一份）：比「還沒報到的下一站」時跳過，不然車過了這種站會被當成對不上。
+const CROWD_NO_REPORT = new Set(('三坑 三塊厝 三姓橋 上員 中里 九讚頭 五堵 五權 仁德 內惟 內灣 內獅 八堵 八斗子 六塊厝 六家 十分 千甲 ' +
+  '南勢 南樹林 南科 合興 嘉北 基隆 外澳 大富 大慶 大村 大橋 大溪 大華 富貴 崁頂 崎頂 嶺腳 左營 平和 ' +
+  '平溪 平鎮 後庄 拔林 新富 新莊 新馬 暖暖 望古 東海 松竹 林榮新光 柳營 栗林 榮華 橫山 正義 歸來 民族 ' +
+  '水上 水里 永靖 汐科 沙崙 泰安 浮洲 海科館 源泉 濁水 烏日 牡丹 瑞和 百福 石城 石榴 石龜 科工館 竹中 ' +
+  '竹東 竹田 精武 菁桐 蘇澳 豐富 豐田 車埕 造橋 鎮安 長榮大學 集集 頂埔 頭家厝 鳳鳴 麟洛 鼓山 龍泉 龍港').split(' '));
+const crowdNextReport = (st, K, oi) => K.find(k => k.i > oi && !CROWD_NO_REPORT.has(st[k.i].name));
+// 人是不是在「官方報到的站」與「還沒報到的下一站」之間（前後各留一點：官方晚一兩分鐘才報）。官方那一站不在這條錄程線上就當作不知道。
+function crowdBetween(st, K, d, sgn, sta) {
+  const oi = sta ? st.findIndex(s => s.name === sta) : -1, a = K.find(k => k.i === oi);
+  if (!a) return false;
+  const b = crowdNextReport(st, K, oi);
+  return (d - a.m) * sgn >= -CROWD.STATION_M && (!b || (d - b.m) * sgn <= CROWD.AHEAD_M);
+}
+
 // 一位乘客的最新一點過合理性檢查（純函式，測試直接餵）。
-// row：即時表一列；train：crowdTrainOf 的結果；line：crowdLineOf 的結果；off：官方這班車 {delay 秒, sta 站名, status, atSec} 或 null（TDX 斷線、或官方名單沒有這班）。
+// row：即時表一列；train：crowdTrainOf 的結果；line：crowdLineOf 的結果；off：官方這班車 {delay 秒, sta 站名, status, atSec} 或 null（TDX 斷線、或官方名單沒有這班）；
+// old：TDX 斷線時，斷線前最後一份的同一種資料（太舊就 null）。
 // 回 { ok:true, stopped, sta, sgn } ｜ { drop:原因 }（只丟這一點）｜ { bad:原因 }（這位乘客先不用，寫回表；恢復的條件在 crowdBuild）。
-function crowdJudge(row, train, line, off) {
+function crowdJudge(row, train, line, off, old) {
   if (!train || !line) return { drop: 'route' };
   const st = train.stops, K = [];
   for (let i = 0; i < st.length; i++) { const m = line.map.get(st[i].name); if (m != null) K.push({ i, m }); }
@@ -8501,31 +8527,47 @@ function crowdJudge(row, train, line, off) {
   }
   // 終點站停住 2 分以上：車已經到了，不需要乘客位置（不然忘了停錄的人會讓車一直留在終點）。只丟這一點。
   if (S && S.i === st.length - 1 && t - Number(row.still_at) >= CROWD.STILL_SEC) return { drop: 'arrived' };
-  // 比表定早：起站不算（車常提早十幾分鐘停在月台，乘客上車就開始錄）。
-  if (!(S && S.i === 0) && (S ? hiEst : est) < -CROWD.EARLY_SEC) return { bad: 'early' };
+  // 比表定早：起站不算（車常提早十幾分鐘停在月台，乘客上車就開始錄）。通過時刻是估的，車真的會早 3–7 分過站（12-25 有 7 趟因此整趟沒用），
+  // 所以位置跟官方報的站對得上就不算：停著要官方正好報在這一站，在走要在官方那一站與下一站之間。
+  if (!(S && S.i === 0) && (S ? hiEst : est) < -CROWD.EARLY_SEC &&
+      !(off && (S ? off.sta === st[S.i].name : crowdBetween(st, K, d, sgn, off.sta)))) return { bad: 'early' };
   if (off) {
     const tol = Math.max(CROWD.MISMATCH_MIN, off.delay / 2);
-    // 停在站上時只看「官方比這一站允許的還晚」：官方只在離站時更新，車被扣在站上時乘客的偏移會一直長、官方停著不動，那不是選錯車。
-    if (S ? off.delay - hiEst > tol : Math.abs(est - off.delay) > tol) return { bad: 'mismatch' };
+    // 停在站上時只看「官方比這一站允許的還晚」：官方在站上多半每分鐘加，但也有整段不動的，那時乘客的偏移會一直長，那不是選錯車。
+    // 分鐘數對不上時再看位置：車停在兩站之間時官方誤點不會加，要到下一站才補（12-26 的 154 次隆田—林鳳營停 14 分）。
+    // 人在「官方報到的站」與「還沒報到的下一站」之間，就跟官方說的一致，照用。
+    if ((S ? off.delay - hiEst > tol : Math.abs(est - off.delay) > tol) && !crowdBetween(st, K, d, sgn, off.sta)) return { bad: 'mismatch' };
+  }
+  // TDX 斷線時用斷線前最後一份：車只會更往前，站序照樣比得出來。
+  const ref = off || old;
+  if (ref) {
     // 人不在車上（下車忘了停錄、改搭別的）：這一點比官方資料新，官方卻已經報到前方 AHEAD_M 以外的站。停著、在走都算，不必在車站旁。
     // 誤點大時上面的 tol 跟著放寬到幾十分鐘，擋不掉：12-26 晚 101 分的 653 次，回報的人在汐科—南港之間 27 分鐘沒動，車早過了松山，地圖一直停在那裡。
     // 用站序比，官方那一站不在這條錄程線上也比得出來。
-    if (off.sta && off.atSec != null && t >= off.atSec) {
+    if (ref.sta && ref.atSec != null && t >= ref.atSec) {
       const nx = K.find(k => (k.m - d) * sgn > CROWD.AHEAD_M);
-      if (nx && st.findIndex(s => s.name === off.sta) >= nx.i) return { bad: 'alighted' };
+      if (nx && st.findIndex(s => s.name === ref.sta) >= nx.i) return { bad: 'alighted' };
+    }
+    // 反過來，人在官方還沒報到的下一站再過去 PAST_M：搭的是前面另一班。誤點 127 分時容許差到 63 分，分鐘數擋不掉
+    // （12-26 的 167 次，回報的人搭的是前面的車，地圖把這班車畫到前面 16 分鐘）。
+    if (off && off.sta && off.atSec != null && t <= off.atSec + CROWD.PAST_LAG) {
+      const oi = st.findIndex(s => s.name === off.sta), nx = oi >= 0 ? crowdNextReport(st, K, oi) : null;
+      if (nx && (d - nx.m) * sgn > CROWD.PAST_M) return { bad: 'ahead' };
     }
     // 下車忘了停錄：點沒動超過 2 分、這一點比官方資料新，而官方說這班車已經在後面的站。
     // 官方還報同一站就當車真的停著：status 實際上恆為 2（12-26 查 14570 筆），不能當成「已離開」。
     // 12-26 的 150 次在善化停了 39 分，舊條件把車上的人判成下車，36 分鐘沒用乘客位置。
-    if (off.sta && off.atSec != null && t >= off.atSec && t - Number(row.still_at) >= CROWD.STILL_SEC) {
+    if (ref.sta && ref.atSec != null && t >= ref.atSec && t - Number(row.still_at) >= CROWD.STILL_SEC) {
       const here = near();
       if (here) {
         let oi = -1;
-        for (let i = 0; i < st.length; i++) if (st[i].name === off.sta) { oi = i; break; }
+        for (let i = 0; i < st.length; i++) if (st[i].name === ref.sta) { oi = i; break; }
         if (oi > here.i) return { bad: 'alighted' };
       }
     }
-  } else if ((S ? loEst : est) > CROWD.LATE_MAX) return { bad: 'late' };
+  }
+  // TDX 斷線：晚超過 60 分不收；斷線前就已經晚很多的車，上限放寬成「當時的誤點＋之後經過的時間＋5 分」（全程卡住也不會超過）。
+  if (!off && (S ? loEst : est) > (old ? Math.max(CROWD.LATE_MAX, old.delay + Math.max(0, t - old.atSec) + CROWD.MISMATCH_MIN) : CROWD.LATE_MAX)) return { bad: 'late' };
   return { ok: true, stopped: !!S, sta: S ? st[S.i].name : null, sgn };
 }
 
@@ -8557,16 +8599,23 @@ async function crowdBuild(env, nowMs, official) {
   const nowSec = Math.floor(nowMs / 1000);
   const rs = await env.DELAY_DB.prepare(CROWD_LIST_SQL).bind(nowSec - CROWD.MAX_AGE, nowSec + CROWD.FUTURE_SEC).all();
   // 判過 bad 的列：判定之後有行車速度的新點才再看一次（下面又對得上就恢復）。停著的點不算：選錯車次的人停站時看不出來，下車忘了停錄的人一直停著。
-  const rows = (rs.results || []).filter(r => !r.bad || (Number(r.t) > Number(r.bad_at) && r.v != null && Number(r.v) >= CROWD.RIDE_V));
+  const moved = r => Number(r.t) > Number(r.bad_at) && r.v != null && Number(r.v) >= CROWD.RIDE_V;
+  const all = rs.results || [];
   const out = { v: 1, at: nowSec, trains: [], lines: {} };
-  if (!rows.length) return out;
+  if (!all.length) return out;
   const [S, units, info] = await Promise.all([cloudRideAsset(env, 'tra_widget_schedule.json'), bountyUnits(env), cloudRideAsset(env, 'tra_station_info.json')]);
   const groups = new Map(), marks = [];
-  for (const r of rows) {
+  for (const r of all) {
     const train = crowdTrainOf(S, r.trip_date, r.train_no), line = crowdLineOf(units, r.ln);
-    const o = official && official.fresh ? official.byNo.get(String(r.train_no)) : null;
-    const off = o ? { delay: o.delay, sta: crowdStnNameOf(info, o.sta), status: o.status, atSec: official.atSec } : null;
-    const j = crowdJudge(r, train, line, off);
+    const o = official && official.byNo.get(String(r.train_no));
+    const o1 = o ? { delay: o.delay, sta: crowdStnNameOf(info, o.sta), status: o.status, atSec: official.atSec } : null;
+    const off = o1 && official.fresh ? o1 : null, old = o1 && !official.fresh && nowSec - official.atSec <= CROWD.OFFICIAL_OLD_SEC ? o1 : null;
+    if (r.bad && !moved(r)) {
+      // 停著也能恢復的只有一種：官方報這班車就在他停的這一站。車在站上，人在月台或車上，位置都對。
+      const m = off && line ? line.map.get(off.sta) : null;
+      if (m == null || Math.abs(m - Number(r.d)) > CROWD.STATION_M) continue;
+    }
+    const j = crowdJudge(r, train, line, off, old);
     if (j.bad) { if (!r.bad) marks.push([j.bad, nowSec, r.trip_date, r.train_no, r.rider]); continue; }
     if (!j.ok) continue;
     if (r.bad) marks.push([null, null, r.trip_date, r.train_no, r.rider]);
@@ -13572,12 +13621,12 @@ async function thsrSelfHeal(event, env) {
   return { ok: true, present: false, healed, written: !!(rt && rt.written) };
 }
 
-// ── 高鐵當日加開補班(掛 WEATHER_CRON 那一發,每 30 分鐘)────────────────────────
-// 一次一個官網請求(公告列表 JSON,壓縮後約 70 KB),台北 05:07～23:37。抓不到或認不得就什麼都不寫。
+// ── 高鐵當日加開補班(掛 WEATHER_CRON 那一發,每 10 分鐘)────────────────────────
+// 一次一個官網請求(公告列表 JSON,壓縮後約 70 KB),台北 05:07～23:57。抓不到或認不得就什麼都不寫。
 // 只改今天那一天;UPDATE 不動 updated 欄,thsrSelfHeal 靠它判斷「TDX 今天更新過沒」。
 async function thsrExtraCheck(event, env) {
   const tw = new Date(((event && event.scheduledTime) || Date.now()) + 8 * 3600 * 1000);
-  if (tw.getUTCMinutes() % 30 !== 7) return { skipped: 'cadence' };
+  if (tw.getUTCMinutes() % 10 !== 7) return { skipped: 'cadence' };
   if (tw.getUTCHours() < THSR_HEAL_FROM_HOUR) return { skipped: 'off-hours' };
   const todayIso = twToday();
   const todayKey = todayIso.replace(/-/g, '');
@@ -13656,15 +13705,260 @@ const TRA_TERMINATED = [
   { date: '2026-12-27', no: '3122' },
 ];
 // 前半段停駛、從 from 站起照常開的車。車次留在名冊,前端把 from 以前截掉(看板標「停駛」)。
+// 這兩份是人工名單:一律生效、不看即時資料。官網有公告的由下面的 traCancelCheck 自動處理。
 const TRA_LATE_START = [
   { date: '2026-12-27', no: '3118', from: '嘉義' },
 ];
 
+
+// ── 自動停駛(掛 WEATHER_CRON 那一發)──
+// 每 15 分鐘看一次臺鐵官網公告列表,新公告才抓內文;每 5 分鐘拿官方即時觀測重判一次。
+// 結果存 kv_blobs 一列:notices＝昨天、今天公告取出來的停駛;checks＝今天各筆跟官方班表核對的結果;off／late＝現在生效的。
+// 同一發還做兩件事,一樣存在那一列:官方逐站停駛標記(cut,見 traMarkCheck)、官方今日班表比站上多出來的車(extra)。
+// 任何一步失敗都沿用上一份;台北日一換就重算。
+const TRA_CANCEL_BLOB_KEY = 'tra_cancel_auto';
+const TRA_CANCEL_STALE_MS = 30 * 60e3;   // 這麼久沒有重判過(排程停了)就不採用:沒有即時資料把關
+async function traCancelCheck(event, env) {
+  const now = (event && event.scheduledTime) || Date.now();
+  const tw = new Date(now + 8 * 3600e3), date = isoFromDate(tw), yesterday = isoFromDate(new Date(now - 16 * 3600e3));
+  const db = env.DELAY_DB;
+  const row = await db.prepare('SELECT v FROM kv_blobs WHERE k=?').bind(TRA_CANCEL_BLOB_KEY).first();
+  const st = (row && row.v && JSON.parse(row.v)) || { notices: {} };
+  if (tw.getUTCMinutes() % 15 === 2 && tw.getUTCHours() >= 4) {
+    try {
+      const rows = trcParseList(await fetchTrcPage(env, 'newsList'));
+      if (!rows.length) throw new Error('列表認不得');
+      // 第一頁常被置頂公告佔滿,沒置頂的新公告在第二頁
+      try { rows.push(...trcParseList(await fetchTrcPage(env, 'newsList?page=1'))); }
+      catch (e) { console.warn('[tra 停駛] 列表第二頁沒抓到:', (e && e.message) || String(e)); }
+      for (const r of rows) {
+        if (r.date < yesterday || (st.notices[r.id] && st.notices[r.id].title === r.title)) continue;
+        const d = trcParseDetail(await fetchTrcPage(env, 'newsDtl?newsNo=' + r.id));
+        if (!d) { console.warn('[tra 停駛] 內文認不得:', r.id, r.title); continue; }
+        st.notices[r.id] = { title: r.title, ...trcParseNotice(d) };
+      }
+    } catch (e) { console.warn('[tra 停駛] 官網公告沒抓到,沿用上一份:', (e && e.message) || String(e)); }
+    for (const [id, n] of Object.entries(st.notices)) if (isoFromDate(new Date(n.pub + 8 * 3600e3)) < yesterday) delete st.notices[id];
+  }
+  if (st.date !== date) Object.assign(st, { date, checks: {}, off: [], late: [], cut: [], marks: {}, flags: {}, trips: {}, extra: [], extraAt: 0, feedAt: 0 });
+  // 官方當日班表與站名,這一發要用到才抓、只抓一次
+  let day = null;
+  const odsDay = () => day ||= (async () => {
+    const raw = await traOdsDay(env, date.replace(/-/g, ''));
+    const infos = new Map(((raw && raw.TrainInfos) || []).map(t => [String(t.Train), t]));
+    if (!infos.size) throw new Error('ods day 車次為空');
+    return { infos, nameOf: new Map(Object.values(await cloudRideAsset(env, 'tra_station_info.json')).map(x => [String(x.id), x.name])) };
+  })();
+  const claims = traCancelClaims(Object.values(st.notices), date);
+  const fresh = claims.filter(c => !st.checks[traCancelKey(c)]);
+  if (fresh.length) {
+    try {
+      const { infos, nameOf } = await odsDay();
+      for (const c of fresh) {
+        const m = st.checks[traCancelKey(c)] = traCancelMatch(c, infos.get(c.no), nameOf);
+        if (m.kind === 'no') console.warn(`[tra 停駛] 不套 ${c.no} 次(${c.from}→${c.to}):${m.why}`);
+      }
+    } catch (e) { console.warn('[tra 停駛] 官方班表沒抓到,下一輪再核對:', (e && e.message) || String(e)); }
+  }
+  const live = claims.map(c => ({ no: c.no, m: st.checks[traCancelKey(c)] })).filter(x => x.m && x.m.kind !== 'no');
+  const before = JSON.stringify([st.off, st.late, st.cut, (st.extra || []).map(x => x.no)]);
+  let off = [], late = [];
+  if (live.length) {
+    const ms = v => Date.parse(v) || 0;
+    const ev = (await db.prepare('SELECT train_no, sta, obs_at, obs_last FROM tra_station_events WHERE service_date=? AND train_no IN (SELECT value FROM json_each(?))')
+      .bind(date, JSON.stringify(live.map(x => x.no))).all()).results || [];
+    // 全線最新一筆要掃一整天的觀測,只在有車等著它確認時才查
+    const dayMin = tw.getUTCHours() * 60 + tw.getUTCMinutes(), day0 = Date.parse(date + 'T00:00:00+08:00');
+    if (live.some(x => dayMin >= x.m.dep + 10 && st.feedAt < day0 + (x.m.dep + 10) * 60e3)) {
+      const f = await db.prepare('SELECT MAX(IFNULL(obs_last, obs_at)) AS t FROM tra_station_events WHERE service_date=?').bind(date).first();
+      st.feedAt = ms(f && f.t);
+    }
+    for (const { no, m } of live) {
+      const seen = ev.filter(e => e.train_no === no).map(e => ({ sta: String(e.sta), t: ms(e.obs_last || e.obs_at) }));
+      if (!traCancelDecide(m, seen, st.feedAt, date, now)) continue;
+      if (m.kind === 'off') off.push(no); else late.push({ no, from: m.from });
+    }
+    if (off.length + late.length > TRA_CANCEL_MAX) {
+      console.warn(`[tra 停駛] 自動停駛 ${off.length + late.length} 班超過上限 ${TRA_CANCEL_MAX},整批不套`);
+      off = []; late = [];
+    }
+  }
+  let cut = [];
+  try { cut = await traMarkCheck(env, st, date, now, odsDay, off, late); }
+  catch (e) { console.warn('[tra 停駛] 官方逐站標記沒處理完,沿用上一份:', (e && e.message) || String(e)); cut = st.cut || []; }
+  // 官方今日班表比站上多出來(加開)或改了時刻的車:每 30 分鐘比一次
+  if (tw.getUTCMinutes() % 30 === 12 || !st.extraAt) {
+    try {
+      const { infos, nameOf } = await odsDay();
+      const extra = traExtraTrains(infos, await cloudRideAsset(env, 'tra_widget_schedule.json'), date, nameOf);
+      if (extra.length > TRA_EXTRA_MAX) console.warn(`[tra 加開] 官方班表有 ${extra.length} 班跟站上不同,超過上限 ${TRA_EXTRA_MAX},不套`);
+      st.extra = extra.length > TRA_EXTRA_MAX ? [] : extra;
+      st.extraAt = now;
+    } catch (e) { console.warn('[tra 加開] 官方班表沒比成,沿用上一份:', (e && e.message) || String(e)); }
+  }
+  Object.assign(st, { off, late, cut, at: now });
+  const json = JSON.stringify(st);
+  if (before !== JSON.stringify([off, late, cut, (st.extra || []).map(x => x.no)])) console.log(`[tra 停駛] ${date} 整班停 ${JSON.stringify(off)}、前半段停 ${JSON.stringify(late)}、部分站停 ${JSON.stringify(cut.map(c => c.no + ':' + c.off[0] + '～' + c.off.at(-1)))}、補班 ${JSON.stringify((st.extra || []).map(x => x.no))}`);
+  // 今天沒有停駛、公告也沒變就不寫(at 只給有停駛的日子判斷新不新鮮)
+  if (!live.length && !Object.keys(st.marks).length && !Object.keys(st.flags).length && !(st.extra || []).length && row && json.replace(/"at":\d+/, '') === row.v.replace(/"at":\d+/, '')) return { off, late, written: false };
+  await db.prepare("INSERT OR REPLACE INTO kv_blobs(k,v,updated) VALUES(?,?,datetime('now'))").bind(TRA_CANCEL_BLOB_KEY, json).run();
+  return { off, late, written: true };
+}
+
+// ── 官方逐站停駛標記 ──
+// 台鐵多數臨時停駛不發公告,只標在車站看板(TDX RunningStatus=2)與逐日班表(SuspendedFlag,TDX 約 4 小時一版)。
+// 看板只列還沒到表定時刻的站 ⇒ 每班記住標過的站;第一次看到或又多標了站,就去官網車次查詢頁拿整班的標記。
+// off／late 是公告那條路的結果,就地併入:整班停的進 off,其餘回傳 [{ no, off:[停駛的站名] }]。
+const TRA_MARK_URL = 'https://tdx.transportdata.tw/api/basic/v3/Rail/TRA/StationLiveBoard?%24filter=RunningStatus%20eq%202&%24select=StationID%2CTrainNo%2CScheduleDepartureTime&%24top=10000&%24format=JSON';
+const traFlagUrl = date => `https://tdx.transportdata.tw/api/basic/v3/Rail/TRA/DailyTrainTimetable/TrainDate/${date}?%24filter=TrainInfo%2FSuspendedFlag%20ne%200&%24format=JSON`;
+const TRA_MARK_STALE_MS = 10 * 60e3;    // 看板比這還舊就當作沒抓到
+const TRA_MARK_PAGES = 12;              // 一發最多查幾頁官網車次查詢
+const TRA_MARK_MISSES = 2;              // 還沒到時刻的停駛站連續幾發從看板消失,才當作恢復行駛
+const TRA_EXTRA_MAX = 60;
+async function traTdx(env, url) {
+  const r = await fetch(url, { headers: { authorization: 'Bearer ' + await getToken(env) }, redirect: 'manual', signal: AbortSignal.timeout(15000) });
+  if (r.status === 401) tok = null;
+  if (!r.ok) throw new Error('tdx ' + r.status);
+  return r.json();
+}
+async function traMarkCheck(env, st, date, now, odsDay, off, late) {
+  const day0 = Date.parse(date + 'T00:00:00+08:00'), nowMin = (now - day0) / 60e3;
+  st.marks ||= {}; st.flags ||= {};
+  if (new Date(now + 8 * 3600e3).getUTCMinutes() % 15 === 2) {
+    try {
+      const d = await traTdx(env, traFlagUrl(date));
+      if (!Array.isArray(d.TrainTimetables) || d.TrainDate !== date) throw new Error('格式或日期不對');
+      st.flags = Object.fromEntries(d.TrainTimetables.map(t => [String(t.TrainInfo.TrainNo), t.StopTimes.filter(s => s.SuspendedFlag).map(s => String(s.StationID))]));
+    } catch (e) { console.warn('[tra 停駛] 班表停駛旗標沒抓到,沿用上一份:', (e && e.message) || String(e)); }
+  }
+  let board = null;
+  try {
+    const d = await traTdx(env, TRA_MARK_URL);
+    if (!Array.isArray(d.StationLiveBoards) || !(Math.abs(now - Date.parse(d.UpdateTime)) < TRA_MARK_STALE_MS)) throw new Error('看板過舊或格式不對 ' + d.UpdateTime);
+    board = new Map();
+    for (const x of d.StationLiveBoards) {
+      const no = String(x.TrainNo);
+      if (!board.has(no)) board.set(no, new Set());
+      board.get(no).add(String(x.StationID));
+    }
+  } catch (e) { console.warn('[tra 停駛] 車站看板沒抓到,沿用上一份:', (e && e.message) || String(e)); }
+  // 這幾班的停靠站與表定開車分鐘,存起來免得每一發都重抓官方班表
+  st.trips ||= {};
+  const nameOf = new Map(Object.values(await cloudRideAsset(env, 'tra_station_info.json')).map(x => [String(x.id), x.name]));
+  const stopsOf = async no => {
+    if (!st.trips[no]) st.trips[no] = traStops((await odsDay()).infos.get(no), nameOf).map(s => [s.sta, s.dep]);
+    return st.trips[no].map(([sta, dep]) => ({ sta, dep, name: nameOf.get(sta) || '' }));
+  };
+  if (board) {
+    let pages = 0, denied = false;
+    for (const [no, seen] of board) {
+      const m = st.marks[no];
+      if (m && !m.ask && [...seen].every(s => m.off.includes(s))) continue;
+      const stops = await stopsOf(no);
+      // 清晨看到的、排在今天深夜跨午夜那一段的站,是昨晚那班的
+      const mine = new Set(stops.filter(s => seen.has(s.sta) && !(nowMin < 240 && s.dep >= 1440)).map(s => s.sta));
+      if (!mine.size) continue;
+      let ask = m && [...mine].every(s => m.off.includes(s)) ? m.ask : 3;
+      if (m) for (const s of m.off) mine.add(s);
+      if (pages < TRA_MARK_PAGES) {
+        pages++;
+        try {
+          const names = trcParseTrain(await fetchTrcTrain(no, date));
+          if (!names) throw new Error('認不得');
+          // 官網整班都沒有停駛站＝兩份官方資料互相矛盾,這班不藏
+          if (!names.length) { denied = true; console.warn(`[tra 停駛] ${no} 次看板標停駛、官網車次頁沒有,不套`); delete st.marks[no]; continue; }
+          for (const s of stops) if (names.includes(s.name.replace(/台/g, '臺'))) mine.add(s.sta);
+          ask = 0;
+        } catch (e) { ask--; console.warn(`[tra 停駛] 官網查 ${no} 次失敗,先用看板的站:`, (e && e.message) || String(e)); }
+      } else if (denied) continue;   // 這一發的看板有對不上官網的車,沒查過的先不信
+      st.marks[no] = { off: [...mine], ask, miss: 0 };
+    }
+    // 還沒到時刻的停駛站,看板不再標它 ⇒ 恢復行駛
+    for (const [no, m] of Object.entries(st.marks)) {
+      const lost = (await stopsOf(no)).filter(s => m.off.includes(s.sta) && s.dep > nowMin + 5 && !(board.has(no) && board.get(no).has(s.sta))).map(s => s.sta);
+      if (!lost.length) m.miss = 0;
+      else if (++m.miss >= TRA_MARK_MISSES) {
+        console.log(`[tra 停駛] ${no} 次有 ${lost.length} 站看板不再標停駛,恢復`);
+        if (board.has(no)) Object.assign(m, { off: m.off.filter(s => !lost.includes(s)), miss: 0 }); else delete st.marks[no];
+      }
+    }
+  }
+  const nos = [...new Set([...Object.keys(st.marks), ...Object.keys(st.flags)])];
+  if (!nos.length) return [];
+  const ev = (await env.DELAY_DB.prepare('SELECT train_no, sta, obs_at, obs_last FROM tra_station_events WHERE service_date=? AND train_no IN (SELECT value FROM json_each(?))')
+    .bind(date, JSON.stringify(nos)).all()).results || [];
+  const cut = [];
+  for (const no of nos) {
+    if (off.includes(no)) continue;
+    const stops = await stopsOf(no);
+    const gone = new Set([...((st.marks[no] || {}).off || []), ...(st.flags[no] || [])]);
+    if (stops.length < 2 || !stops.some(s => gone.has(s.sta))) continue;
+    // 即時資料看到它開到停駛的站(起站不算,停駛的車會一直掛在那裡)⇒ 以即時為準,不藏
+    if (ev.some(e => e.train_no === no && gone.has(String(e.sta)) && String(e.sta) !== stops[0].sta && Date.parse(e.obs_last || e.obs_at) >= day0 + (stops[0].dep - 5) * 60e3)) continue;
+    const k = late.findIndex(t => t.no === no);
+    if (k >= 0) {
+      const { from } = late.splice(k, 1)[0];
+      for (const s of stops.slice(0, stops.findIndex(s => s.name === from))) gone.add(s.sta);
+    }
+    if (traStillRuns(stops, gone)) cut.push({ no, off: stops.filter(s => gone.has(s.sta)).map(s => s.name) });
+    else off.push(no);
+  }
+  return cut;
+}
+
+// 端點用:現在生效的自動停駛。每個 isolate 一分鐘讀一次 D1;讀不到就沿用上一份,再沒有就當作沒有。
+const TRA_CANCEL_READ_MS = 60e3, TRA_CANCEL_READ_WAIT_MS = 3000;
+let traCancelMem = null, traCancelMemAt = 0;
+async function traCancelNow(env) {
+  if (env && env.DELAY_DB && Math.abs(Date.now() - traCancelMemAt) >= TRA_CANCEL_READ_MS) {
+    let timer;
+    try {
+      const row = await Promise.race([
+        env.DELAY_DB.prepare('SELECT v FROM kv_blobs WHERE k=?').bind(TRA_CANCEL_BLOB_KEY).first(),
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('逾時')), TRA_CANCEL_READ_WAIT_MS); }),
+      ]);
+      const { date, off, late, cut = [], extra = [], at } = JSON.parse((row && row.v) || '{}');
+      traCancelMem = { date, off, late, cut, extra, at };
+    } catch (e) { console.warn('[tra 停駛] 讀取失敗,沿用上一份:', (e && e.message) || String(e)); }
+    finally { clearTimeout(timer); traCancelMemAt = Date.now(); }
+  }
+  const m = traCancelMem;
+  return m && m.date === twToday() && Date.now() - m.at < TRA_CANCEL_STALE_MS && Array.isArray(m.off) && Array.isArray(m.late) ? m : { off: [], late: [], cut: [], extra: [] };
+}
+
+// ODS 某一天的逐日班表原檔。
+async function traOdsDay(env, ymd) {
+  const ua = { 'user-agent': 'railisland/1.0 (+https://railisland.tw)' };
+  const lr = await fetch(traOdsListUrl(env), { headers: ua, redirect: 'manual' });
+  if (!lr.ok) throw new Error('ods list ' + lr.status);
+  const rid = traParseOdsList(await lr.text())[ymd];
+  if (!rid) throw new Error('ods 清單頁沒有 ' + ymd);
+  const dr = await fetch(traOdsDayUrl(env, rid), { headers: ua, redirect: 'manual' });
+  if (!dr.ok) throw new Error('ods day ' + dr.status);
+  return dr.json();
+}
+
 async function traDailyTrains(request, env) {
+  const auto = await traCancelNow(env);
+  const manualLate = TRA_LATE_START.filter(t => t.date === twToday()).map(({ no, from }) => ({ no, from }));
   const off = new Set(TRA_TERMINATED.filter(t => t.date === twToday()).map(t => t.no));
-  const late = TRA_LATE_START.filter(t => t.date === twToday()).map(({ no, from }) => ({ no, from }));
-  // 名單進快取鍵:改名單重新部署後立刻生效,不用等 30 分鐘的邊緣快取過期
-  const cacheKey = new Request(new URL('/api/tra-daily-trains' + (off.size || late.length ? '?off=' + [...off, ...late.map(t => t.no + '-' + encodeURIComponent(t.from))].join(',') : ''), request.url), { method: 'GET' });
+  // 同一班車人工名單有寫就照人工的
+  for (const no of auto.off) if (!manualLate.some(t => t.no === no)) off.add(no);
+  const late = [...manualLate, ...auto.late.filter(t => !off.has(t.no) && !manualLate.some(x => x.no === t.no))];
+  // 部分站停駛:官方逐站標記比人工的「前半段」細,同一班以它為準
+  const cut = auto.cut.filter(t => !off.has(t.no)), cutNo = new Set(cut.map(t => t.no));
+  for (let i = late.length; i--;) if (cutNo.has(late[i].no)) late.splice(i, 1);
+  const extra = auto.extra.filter(t => !off.has(t.no));
+  // 名冊本身(traDailyMem)不含停駛,回應時才扣:停駛名單變了不必重抓名冊
+  const answer = () => {
+    const keep = list => list.filter(no => !off.has(no));
+    const trains = keep(traDailyMem.trains), known = new Set(trains);
+    for (const t of extra) if (!known.has(t.no)) trains.push(t.no);   // 這個機房的名冊可能比加開早抓
+    return { ...traDailyMem, count: trains.length, trains, supplements: keep(traDailyMem.supplements), ...(late.length && { lateStart: late }), ...(cut.length && { cut }), ...(extra.length && { extra }) };
+  };
+  // 名單進快取鍵:名單一變立刻生效,不用等 30 分鐘的邊緣快取過期
+  const cacheKey = new Request(new URL('/api/tra-daily-trains' + (off.size || late.length || cut.length || extra.length ? '?off=' + [...off, ...late.map(t => t.no + '-' + encodeURIComponent(t.from)),
+    ...cut.map(t => t.no + '-' + encodeURIComponent(t.off[0]) + '-' + t.off.length), ...extra.map(t => t.no + '-x' + t.stops[0][3])].join(',') : ''), request.url), { method: 'GET' });
   const edge = caches.default;
   const hit = await edge.match(cacheKey);
   if (hit) return hit;
@@ -13675,14 +13969,7 @@ async function traDailyTrains(request, env) {
     // (0 > 0 為假)會靜默走記憶體快取——驗收腳本正是靠 TTL=0 去測「上游掛掉退回舊名冊」那條分支,
     // 而本機 fixture 快到常常同毫秒 ⇒ 那條斷言五次裡有四次根本沒測到它以為在測的東西。
     if (!traDailyMem || traDailyMem.date !== today || Date.now() - traDailyMemAt >= traDailyTtlMs(env)) {
-      const ua = { 'user-agent': 'railisland/1.0 (+https://railisland.tw)' };
-      const lr = await fetch(traOdsListUrl(env), { headers: ua, redirect: 'manual' });
-      if (!lr.ok) throw new Error('ods list ' + lr.status);
-      const rid = traParseOdsList(await lr.text())[ymd];
-      if (!rid) throw new Error('ods 清單頁沒有 ' + ymd);
-      const dr = await fetch(traOdsDayUrl(env, rid), { headers: ua, redirect: 'manual' });
-      if (!dr.ok) throw new Error('ods day ' + dr.status);
-      const raw = await dr.json();
+      const raw = await traOdsDay(env, ymd);
       const list = (raw && Array.isArray(raw.TrainInfos)) ? raw.TrainInfos : [];
       // 🔴 空名冊絕不可入快取:前端拿它算差集會把「整天所有車」判成停駛。前端另有守門,
       // 但壞資料本來就不該被寫進 30 分鐘的快取——寧可回舊值或 502 讓前端 fail-open。
@@ -13690,7 +13977,7 @@ async function traDailyTrains(request, env) {
       const trains = [];
       for (const t of list) {
         const no = t && t.Train != null ? String(t.Train) : '';
-        if (no && !off.has(no)) trains.push(no);
+        if (no) trains.push(no);
       }
       // 官網已公告、逐站時刻已核對，但 ODS 還沒入庫的車不能被舊名冊誤判停駛。
       // 和 fetch_tra_schedule.py 共用同一份快照，只認指定營運日，ODS 已有時不重複。
@@ -13701,7 +13988,7 @@ async function traDailyTrains(request, env) {
         if (e.date !== today || known.has(no)) continue;
         trains.push(no); known.add(no); supplements.push(no);
       }
-      traDailyMem = { date: today, updateTime: String((raw && raw.UpdateTime) || ''), count: trains.length, trains, supplements, ...(late.length && { lateStart: late }) };
+      traDailyMem = { date: today, updateTime: String((raw && raw.UpdateTime) || ''), count: trains.length, trains, supplements };
       traDailyMemAt = Date.now();
     }
     // 🔴 不可以用 `edge.put(cacheKey, res.clone())` 再 `return res`:clone 是把同一條 body
@@ -13709,7 +13996,7 @@ async function traDailyTrains(request, env) {
     // **半寫入的空 body**(2026-08-20 升正式站當下實測到:冷啟填快取後 151ms 的下一發回空字串,
     // 前端 JSON.parse 失敗 ⇒ 整個停駛偵測那一輪靜默不生效)。
     // 正解:先把 body 定成一個不可變字串,再各自造兩個獨立 Response——完全沒有分流。
-    const body = JSON.stringify(traDailyMem);
+    const body = JSON.stringify(answer());
     const mk = () => new Response(body, { status: 200, headers: {
       'content-type': 'application/json; charset=utf-8',
       'cache-control': 'public, s-maxage=1800, stale-while-revalidate=21600' } });
@@ -13718,7 +14005,7 @@ async function traDailyTrains(request, env) {
   } catch (e) {
     // 同一天稍早抓到的舊名冊仍然可用:官方一天最多改幾次,舊名冊頂多少掉「今天剛加開的那班」,
     // 不會把在跑的車誤判成停駛(誤判方向是安全的那一側)。跨日或從未抓到 → 502,前端 fail-open。
-    if (traDailyMem && traDailyMem.date === today) return jsonRes(traDailyMem, 200, 'public, s-maxage=300');
+    if (traDailyMem && traDailyMem.date === today) return jsonRes(answer(), 200, 'public, s-maxage=300');
     return jsonRes({ error: String(e.message || e) }, 502, 'no-store');
   }
 }
@@ -14158,6 +14445,9 @@ export default {
       // 高鐵當日加開(自己看時刻,大多數 tick 直接回)。
       try { await thsrExtraCheck(event, env); }
       catch (e) { console.error('[thsr 加開] 失敗:', (e && e.message) || String(e)); }
+      // 台鐵臨時停駛公告＋即時重判。
+      try { await traCancelCheck(event, env); }
+      catch (e) { console.error('[tra 停駛] 失敗:', (e && e.message) || String(e)); }
       // 凌晨補判（見 bountyCatchUpDue）：排在天氣之後，天氣那幾句不在計數器裡，BOUNTY_SUBREQ_BUDGET 已經替它們留了餘裕。
       if (bountyCatchUpDue((event && event.scheduledTime) || Date.now())) await bountyJudgeAndFlag(bountyCounted(env));
       try {
@@ -14392,8 +14682,9 @@ export const _hazard = {
   HAZARD_FETCH_TIMEOUT_MS, HAZARD_REFRESH_RECLAIM_MS, HAZARD_MONITOR_TIMEOUT_MS,
 };
 // 純函式導出,供離線回歸測試 import:逐站事件 diff 與 mem.at→台北日換算。
-export const _crowd = { CROWD_LIST_SQL, crowdNoteSubmit, crowdJudge, crowdMerge, crowdBuild, crowdPrune, crowdWatchFlush, crowdWatchBuf, crowdRider, CROWD };
+export const _crowd = { CROWD_NO_REPORT, CROWD_LIST_SQL, crowdNoteSubmit, crowdJudge, crowdMerge, crowdBuild, crowdPrune, crowdWatchFlush, crowdWatchBuf, crowdRider, CROWD };
 export const _stationEvents = { diffTrains, twDayFromMemAt, STATION_EVENT_UPSERT, recordStationEvents };
+export const _traCancel = { traCancelCheck, TRA_CANCEL_BLOB_KEY };
 export const _traAlertLog = { archiveTraAlert, ALERT_LOG_GAP_MS };
 export const _tdxToken = { getToken, TDX_TOKEN_KEY, TDX_TOKEN_BACKOFF_MS, TDX_TOKEN_WAIT_MAX_MS, TDX_TOKEN_RECLAIM_MS, TDX_TOKEN_RENEW_LEFT_MS, TDX_TOKEN_D1_WAIT_MS, TDX_TOKEN_LATE_401_MS };
 // 公車轉乘全臺台鐵站：核心 resolver 在 scripts/bus_transfer_core.mjs，這裡導出 IO 編排供 fixture 測試。

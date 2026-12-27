@@ -5,7 +5,7 @@ import { createControls, store } from './ui/controls.js';
 import { createHud, fmtSpan } from './ui/hud.js';
 import { createCoach } from './ui/coach.js';
 import { createPrompt } from './ui/prompt.js';
-import { createGuide, whySwitch } from './ui/guide.js';
+import { createGuide, coaching, guideSwitch } from './ui/guide.js';
 import { createArrive } from './ui/arrive.js';
 import { openIntro } from './ui/intro.js';
 import { openHandoff } from './ui/handoff.js';
@@ -86,7 +86,7 @@ function keep(ids) {
 const leaveFor = (url) => {
   const to = new URL(url);
   if (music.now().on) to.searchParams.set('music', 1);     // 正在放就帶回去
-  location.href = to.href;
+  top.location.href = to.href;                           // 橫著開時這一頁在框裡
   return new Promise(() => {});
 };
 class Left extends Error {}                              // 在開場頁就離開：menu 選單、back 回列車視角、retry 再載一次
@@ -226,6 +226,7 @@ async function drive(config, off) {
     Promise.resolve(cab.use(vehicle.cab, vehicle.ride)).then(() => controls.fitCab(cab));
   }
   scene?.tolerance(trip.reach);
+  if (scene) scene.long = vehicle.lengthM;
   scene?.muteRecorded(true);
   ride.view('pano');
   ride.clock(trip.time, { date: run.date });
@@ -291,15 +292,15 @@ async function drive(config, off) {
       controls.setEnabled(false);
       const extra = document.createElement('div'), quality = document.createElement('div');
       window.RideQuality?.mount(quality);
-      if (config.assist !== 'real') extra.append(whySwitch(true));
+      if (config.assist !== 'real') extra.append(guideSwitch('tips', true), guideSwitch('why', true));
       extra.append(musicBox(), announcePanel(), quality);
       const choice = await ask(t('main.pause'), [
         ['resume', t('main.resume'), true], ['restart', t('main.restart')],
-        ['sound', t(muted ? 'main.soundOff' : 'main.soundOn')], ...(document.fullscreenEnabled ? [['full', t(document.fullscreenElement ? 'main.window' : 'main.full')]] : []), ...(lesson ? [] : [['quit', t('main.quit')]]), ...(config.back ? [['back', t('main.back')]] : []), ['menu', t('main.menu')],
+        ['sound', t(muted ? 'main.soundOff' : 'main.soundOn')], ...(top.document.fullscreenEnabled && (top.document.fullscreenElement || !matchMedia('(display-mode: fullscreen)').matches) ? [['full', t(top.document.fullscreenElement ? 'main.window' : 'main.full')]] : []), ...(lesson ? [] : [['quit', t('main.quit')]]), ...(config.back ? [['back', t('main.back')]] : []), ['menu', t('main.menu')],
       ], { extra, esc: 'resume' });
       paused = false;
       if (choice === 'sound') music.mute(muted = !muted);
-      if (choice === 'full') (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
+      if (choice === 'full') (top.document.fullscreenElement ? top.document.exitFullscreen() : top.document.documentElement.requestFullscreen()).catch(() => {});   // 橫著開時要放大外框，只放大這一頁會轉回直的
       if (!/^(resume|sound|full)$/.test(choice)) return end(choice);
       quiet(muted);
       if (choice === 'sound') say(t(muted ? 'main.soundOff' : 'main.soundOn'));
@@ -352,11 +353,13 @@ async function drive(config, off) {
     off.push(() => document.removeEventListener('visibilitychange', hidden));
 
     ride.on('leg', (leg) => trip.paged(leg));
-    // 會車：對向車頭離耳朵幾公尺、兩車接近的速度、它多長（沒有資料，當作跟本車一樣）。一格就差太多是換了一班車，那一格不算
-    let gap = null;
+    // 會車：對向車頭離耳朵幾公尺、兩車接近的速度、它多長（沒有資料，當作跟本車一樣）。一格就差太多是換了一班車，那一格不算。
+    // 距離是車窗上一格畫的，要除以那一格的秒數（span）；用這一格的，畫面一頓速度就差好幾倍，會車聲會斷掉或重播
+    let gap = null, span = 0;
     const passing = (dt) => {
-      const near = scene?.oncoming, v = near && dt > 0 ? (gap - near.gap) / dt : 0, same = gap !== null && Math.abs(v) < 200;
+      const near = scene?.oncoming, v = near && span > 0 ? (gap - near.gap) / span : 0, same = gap !== null && Math.abs(v) < 200;
       gap = near ? near.gap : null;
+      span = dt;
       return near && same ? { ...near, v, len: vehicle.lengthM } : null;
     };
     const mirror = createMirror(root, { vehicle, scene, radio: (words, stop) => { say(words); audio.event('check', { state: stop ? 'radioStop' : 'radio' }); } });
@@ -384,7 +387,8 @@ async function drive(config, off) {
         hud.update(snap);
         desk.update(snap);
         const tip = prompt.update(snap);
-        scene?.cue?.(cues(snap, tip));
+        const cue = cues(snap, tip);
+        scene?.cue?.(coaching() || cue?.id === 'horn' ? cue : null);   // 加減速提示關掉，軌道上的字也收
         const gate = gates?.(snap);
         scene?.gate?.(gate ? { dist: gate.dist, text: t('check.sign', gate) } : null);
         mirror.update(snap);

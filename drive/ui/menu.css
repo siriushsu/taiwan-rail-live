@@ -98,6 +98,8 @@ html[data-theme=dark] { --red-ink:var(--red); --red-fill:#CF4034; --ok-ink:var(-
 .dm-ticket .dm-ends b { font-size:1.5em; color:var(--ink-strong); }
 .dm-ticket .dm-ends b:lang(en) { font-size:1.25em; }
 .dm-ticket p { margin:4px 0 0; color:var(--muted); font-size:.9em; }
+.dm-ticket .dm-ends b { overflow-wrap:anywhere; text-wrap:balance; }   /* 站名長的在自己那半邊折行，不伸到框外 */
+.dm-ticket .dm-ends b:lang(ja) { word-break:normal; }
 
 /* 車的小圖 */
 .dm-pic { display:block; width:100%; height:auto; aspect-ratio:52/22; object-fit:contain; }
@@ -315,6 +317,7 @@ html:not(:lang(zh)) .dm-grade strong { font-size:min(2.5em,14vw); line-height:1.
   .dm-wrap:has(.dm-race:not([hidden])) .dm-ticket .dm-ends { gap:8px; font-size:.86em; }
   .dm-wrap:has(.dm-race:not([hidden])) .dm-ticket .dm-ends i { flex-basis:28px; }
 }
+@media (max-width:389px) { .dm-wrap:has(.dm-race:not([hidden])) { --pic:84px; } }
 .di footer .dm-race { width:100%; max-width:420px; margin:0; }
 @media (max-width:599px) and (max-height:760px) {            /* 矮手機：步驟收窄，送出什麼才不會被擠到看不見 */
   .di:has(.dm-race:not([hidden])) li { padding-block:4px; }
@@ -349,7 +352,6 @@ html:not(:lang(zh)) .dm-grade strong { font-size:min(2.5em,14vw); line-height:1.
   .dm-wrap:has(.dm-rules) > :is(.dm-current, .dm-ticket, .dm-sends) { grid-column:1; }
   .dm-wrap:has(.dm-rules) > section { grid-column:2; grid-row:2/span 3; }
   .dm-wrap:has(.dm-rules) > section h2 { margin-top:0; }
-  .dm-wrap:has(.dm-rules) .dm-ends b { overflow-wrap:anywhere; }
 }
 @media (orientation:landscape) and (max-height:540px) and (min-width:800px), (orientation:landscape) and (max-height:700px) and (pointer:coarse) and (min-width:800px) { html:not([data-fs=xlarge]) .dm-wrap:has(.dm-rules) { --pic:88px; } }   /* 窄的、字大的，車圖讓給站名 */
 @media (orientation:landscape) and (max-height:540px) and (max-width:799px) { html[data-fs=xlarge] .dm-wrap:has(.dm-rules) { --pic:112px; display:block; } }   /* 特大字分兩欄放不下 */
@@ -412,6 +414,14 @@ html:not(:lang(zh)) .dm-grade strong { font-size:min(2.5em,14vw); line-height:1.
   .dm-result .dm-new-car:not(.dm-many) > div { grid-template-columns:minmax(72px,120px) minmax(0,1fr); display:grid; align-items:center; gap:8px 12px; text-align:left; }
   .dm-result .dm-new-car:not(.dm-many) .dm-back { grid-column:1/-1; margin:0; }
 }
+/* 橫拿的折疊機外螢幕、小手機：車圖縮小，寬度讓給站名、車名與介紹 */
+@media (orientation:landscape) and (max-height:540px) and (max-width:700px) {
+  .dm-wrap:has(> .dm-lengths) { grid-template-columns:minmax(0,1.8fr) minmax(0,1fr); }
+  .dm-wrap:has(> .dm-lengths) > .dm-ticket { grid-template-columns:minmax(0,92px) minmax(0,1fr); }
+  .dm-result .dm-wrap:has(> .dm-many):not(:has(> .dm-gap)) { grid-template-columns:minmax(150px,.6fr) minmax(0,1.4fr); }
+  .dm-wrap:has(> .dm-many) .dm-grade { padding-inline:6px; }
+  .dm-show { flex-direction:column; gap:4px; }
+}
 /* 手機：開幾站再往上一列，跟路線名並排 */
 @media (orientation:landscape) and (max-height:420px) and (pointer:coarse) {
   .dm-wrap:has(> .dm-lengths) > .dm-current { grid-area:3/1; }
@@ -425,6 +435,15 @@ html:not(:lang(zh)) .dm-grade strong { font-size:min(2.5em,14vw); line-height:1.
   .dm-levels { margin-bottom:8px !important; }
   .dm-levels legend { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
   .dm-sum:not(.dm-new-car ~ *, :has(~ .dm-new-car)) .dm-grade { align-self:start; }   /* 章靠上，不會被貼底的「繼續往下開」蓋住 */
+  .dm-sum .dm-grade > span { display:none; }   /* 分享與最後一項分數也在第一眼 */
+  .dm-marks { gap:4px; padding-block:6px; }
+  .dm-scores { row-gap:4px; }
+  .dm-scores dd { line-height:1.15; }
+  /* 出發頁：起訖站、幾站、幾公里排成一行 */
+  .dm-wrap:has(> .dm-lengths) > .dm-ticket { grid-template-columns:72px auto minmax(0,1fr); margin-top:6px; padding:2px 14px; }
+  .dm-wrap:has(> .dm-lengths) > .dm-ticket .dm-pic { grid-row:1; }
+  .dm-wrap:has(> .dm-lengths) > .dm-ticket p { margin:0; }
+  .dm-wrap:has(> .dm-lengths) > .dm-ticket .dm-ends b { overflow-wrap:normal; white-space:nowrap; }
 }
 /* 最矮的：等第的章第一眼要整顆看得到 */
 @media (orientation:landscape) and (max-height:360px) and (pointer:coarse) {

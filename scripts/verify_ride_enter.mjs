@@ -55,7 +55,7 @@ async function open(browser, { width = 1280, height = 800, mobile = false, prelo
       if (!window.RideFlight) return;
       clearInterval(wrap);
       const start = RideFlight.start;
-      RideFlight.start = (rec, x) => { log.recs.push(rec); return start(rec, x); };
+      RideFlight.start = (rec, x) => { log.recs = [rec]; return start(rec, x); };   // 只留這一趟：紀錄指著車窗頁，全存起來每一頁都放不掉
     }, 30);
   }, { preload });
   await page.goto(`${base.origin}/?g=all&opening=0&lang=${lang}&landscape=new&map=${basemap}${t === 'live' ? '' : '&t=' + t}`, { waitUntil: 'domcontentloaded' });
@@ -80,7 +80,10 @@ async function follow(page, system, i, { zoom = 14, standing = false, moving = f
       let name = null;
       if (system === 'metro') {
         const lines = (state.decoLines || state.lines || []).filter(ln => ln._tt), ln = lines[(i * 3 + step) % lines.length];
-        const list = ln._tt.filter(tr => tr[1] < now - 200 && tr.at(-1) > now + 480), tr = list[(i * 7 + 2) % Math.max(1, list.length)];
+        // 同下面台鐵、高鐵的條件：接下來 40 秒都在走。停站時鏡頭本來就不動，抽到會誤判成停頓
+        const at = (tr, t) => freqTrainInfoAt(ln, tr, t).pos, far = (a, b) => a && b ? Math.hypot((a.lon - b.lon) * 101000, (a.lat - b.lat) * 110540) : 0;
+        const going = tr => { for (let t = now - 5; t < now + 40; t += 3) if (far(at(tr, t), at(tr, t + 3)) < 3) return false; return true; };
+        const list = ln._tt.filter(tr => tr[1] < now - 200 && tr.at(-1) > now + 480 && (!moving || going(tr))), tr = list[(i * 7 + 2) % Math.max(1, list.length)];
         if (tr) { setFreqFollow({ ln, tr }); name = ln.name || ln.id; }
       } else {
         const sys = system + '_sched';

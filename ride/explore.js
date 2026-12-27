@@ -788,6 +788,7 @@
       busy=false;
       if(!opening?.frame)stopOpening();
       if(tour && !T.snapshot()?.ready)setAmbient(false);
+      if(!T.snapshot())zenDrop();
     }
   }
   // 車窗頁 3.8 秒沒動作會在 body 加 clear，只收控制列。放空時連路線圖、示意列和右上按鈕一起收，沿線故事的字幕留著。
@@ -804,6 +805,11 @@
     if(c?.contains('clear')&&c.contains('rx-arrive'))c.remove('rx-arrive');
     document.body.classList.toggle('rx-clear',!!c?.contains('clear'));
     document.body.classList.toggle('rx-arrive',!!c?.contains('rx-arrive'));
+  }
+  // 下車後不再指著那一頁，不然整頁的記憶體要等下次上車才放得掉。先同步一次，外層的狀態才會停在下車那一刻。
+  function zenDrop(){
+    if(!zenDoc)return;
+    zenSync();zenWatch.disconnect();zenDoc=null;
   }
   function zenApply(s){
     const d=s.frame.contentDocument, zen=$('rxZen');
@@ -905,6 +911,7 @@
       rail=drag=selected=null;showIntro(null);toast.hidden=true;
       if(sheet.open&&!sheet.querySelector('.rx-tabs').hidden)sheet.close();
       if(tour&&!busy)setAmbient(false);
+      if(!busy)zenDrop();
       return;
     }
     tools();

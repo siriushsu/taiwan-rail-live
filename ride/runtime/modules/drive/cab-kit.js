@@ -212,10 +212,11 @@
   }
 
   // 亮度跟車包原本的駕駛室同一組公式，進出隧道與天色才接得起來。
+  // buried：0 露天、1 隧道裡，中間值是進出洞口的漸變。
   // 回傳 {hemi, sun, soft} 三盞燈的設定，和給零件的 {room, panel, lamp}
-  function daylight({s = 1e3, night = 0, twilight = 0, rain = 0}, length = 1e6, buried = false) {
+  function daylight({s = 1e3, night = 0, twilight = 0, rain = 0}, length = 1e6, buried = 0) {
     const roof = Math.max(1 - smooth(s, 10, 52), smooth(s, length - 85, length - 21));
-    const L = (1 - .79*night - .39*twilight - .43*rain)*(buried ? .115 : 1 - .54*roof), dark = 1 - smooth(L, .16, .62);
+    const L = (1 - .79*night - .39*twilight - .43*rain)*(.115*buried + (1 - .54*roof)*(1 - buried)), dark = 1 - smooth(L, .16, .62);
     return {
       hemi:[night ? 0x91aac2 : 0xf3f6ff, .73 + .97*L, 0xbdb3a2], sun:[twilight ? 0xffbf8c : 0xffebca, .178 + 1.47*L, [-2, 3, -1]], soft:[night ? 0x88a5b9 : 0xf9f7ef, .46 + .81*L, [1.7, 2, 3]],
       room:clamp(.06 + L), panel:.55*dark, lamp:.5*dark,
@@ -558,6 +559,13 @@
     }));
   }
 
+  // 進出隧道的漸變：跟窗外用同一個遮蔽值，高鐵過洞口太快時最快也要 0.8 秒。跳站、換車就直接到位
+  let depth = null, deepAt = 0;
+  function sink(trip, s, dt) {
+    const to = trip.light47 ?? +!!trip.underground, step = depth === null || Math.abs(s - deepAt) > 40 ? 1 : dt/.8;
+    deepAt = s;
+    return depth = Math.min((depth ?? to) + step, Math.max((depth ?? to) - step, to));
+  }
   const riding = state => !!now && state.view === 'pano' && !state.rear90;
   function draw(scene, trip, state) {
     const mine = riding(state);
@@ -567,8 +575,8 @@
     } else { strip(scene); wear(scene); }
     if (mine !== on) { on = mine; rewet(); }
     if (hands.size && (!mine || window.core90?.playing === false)) letGo();
-    if (!mine) { if (view) { view = null; glow(null); } return; }
-    const time = performance.now(), dt = Math.min(.1, (time - stamp)/1000), light = daylight(state, trip.length, trip.underground);
+    if (!mine) { depth = null; if (view) { view = null; glow(null); } return; }
+    const time = performance.now(), dt = Math.min(.1, (time - stamp)/1000), light = daylight(state, trip.length, sink(trip, state.s, dt));
     stamp = time;
     seat(now, scene, trip.style?.eye ?? 2.59);
     shine(scene, light);

@@ -382,10 +382,16 @@
       s.color.setRGB(mix(s.color.r, L.sunC[0], k), mix(s.color.g, L.sunC[1], k), mix(s.color.b, L.sunC[2], k));
       s.intensity = mix(s.intensity, L.sunI * tun, k);
       if (k > 0) {
-        s.position.copy(s.target.position);
-        s.position.x += P.dir[0] * 185;
-        s.position.y += P.dir[1] * 185;
-        s.position.z += P.dir[2] * 185;
+        // 方位跟亮度一起換。洞裡的光從固定方向來，出洞時直接換成真的太陽，影子會在一格內整個換邊。
+        // 一格可能畫好幾次，已經轉過的就不再轉。
+        const at = s.target.position, was = p.sunAt ??= at.clone();
+        if (!was.equals(s.position)) {
+          s.position.sub(at).multiplyScalar((1 - k) / 185);
+          s.position.x += P.dir[0] * k;
+          s.position.y += P.dir[1] * k;
+          s.position.z += P.dir[2] * k;
+          was.copy(s.position.setLength(185).add(at));
+        }
         s.updateMatrixWorld();
       }
     }

@@ -4,6 +4,7 @@
 //   中捷綠線 四維國小→北屯總站：回程（b）在四維國小過橫渡線後，一路走在去程那條軌上；實際上旁邊還有回程自己的正線。
 //   間距量自 OpenStreetMap（2026-12-26，ODbL）的 647135863、506314055、1594772897、1594772899、1594772900、506832156 對 647135864 等去程各段。
 //   舊社過後約 300 公尺兩條真的分開走，最遠 28 公尺。
+//   台鐵 南港→松山：對向正線在換路段編號的地方斷掉，隧道裡看得到軌頭。照反方向自己的中心線接下去，接到離本線夠遠、藏在隧道牆後面為止。
 // 補了軌以後，往高鐵臺中站方向的北屯總站、舊社，左邊那座月台會壓在對向軌上。兩站都是側式月台（兩條軌在中間），改放右邊；其他站本來就在右邊。
 // 寫進 physical/<線路>.js（來源）與 curves/data/js/<線路>.js，月台側別寫在場景包裡；已經補過就不動。補完要跑 smooth_ride_lines.mjs。
 //
@@ -44,6 +45,20 @@ for (const t of LOST) {
     body.parallel.push(out.map(p => p.slice())); bend.parallel.push(out); bend.parallelSource.push(out.length);
     fs.writeFileSync(L.files[0], L.body.head + JSON.stringify(body) + L.body.tail); fs.writeFileSync(L.files[1], L.bend.head + JSON.stringify(bend) + L.bend.tail); console.log(L.id, `補對向正線 ${out[0][3]}~${out.at(-1)[3]}，${out.length} 點`);
   }
+}
+const TAIL = [{id: 'tra-west-north-a', dir: 'ride/tra/runtime/', like: 'tra-west-north-b', path: 23, end: 21483.55, to: 21573.55}];
+for (const t of TAIL) {
+  const L = load(t.dir, t.id), other = load(t.dir, t.like), {v: bend} = L.bend, p = bend.parallel[t.path], last = p.at(-1);
+  if (last[3] > t.end + 1) { console.log(t.id, '接過了'); continue; }
+  if (Math.abs(last[3] - t.end) > 1) throw Error(`${t.id} 第 ${t.path} 股的尾巴在 ${last[3]}，不是 ${t.end}，先看過再改`);
+  left++; if (check) { console.log(t.id, '還沒接'); continue; }
+  const axis = []; for (let s = 0; s <= other.end; s++) axis.push(other.at(s));
+  for (let s = t.end + 10; s <= t.to + .1; s += 10) {
+    const o = L.at(s), near = axis.filter(q => Math.hypot(q.E - o.E, q.N - o.N) < 20).sort((a, b) => Math.abs((a.E - o.E) * o.y - (a.N - o.N) * o.x) - Math.abs((b.E - o.E) * o.y - (b.N - o.N) * o.x))[0];
+    if (!near) throw Error(`${t.id} ${s} 旁邊找不到反方向的本線`);
+    p.push([round(near.E, 1000), round(near.N, 1000), round(o.h, 1000), round(s, 100), last[4]]);
+  }
+  fs.writeFileSync(L.files[1], L.bend.head + JSON.stringify(bend) + L.bend.tail); console.log(t.id, `接長到 ${p.at(-1)[3]}`);
 }
 // 側別待考的站，場景包預設放左邊；另有一份放右邊的名單，把這兩站加進去
 const RIGHT = ['tmrt-TG-a/G0', 'tmrt-TG-a/G3'], side = src => {

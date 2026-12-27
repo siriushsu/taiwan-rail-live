@@ -24,7 +24,7 @@ export default {
   'hud.sys.code': ['速度碼', 'Speed code', '速度コード', '속도 코드'],
   'hud.sys.cbtc': ['CBTC', 'CBTC', 'CBTC', 'CBTC'],
   'hud.sys.sight': ['目視駕駛', 'Line of sight', '目視運転', '시계 운전'],
-  'hud.pen.service': ['保安煞車介入', 'Safety brake applied', '保安ブレーキ作動', '보안 제동 작동'],
+  'hud.pen.service': ['自動煞車', 'Auto brake', '自動ブレーキ', '자동 제동'],
   'hud.pen.emergency': ['緊急煞車', 'Emergency brake', '非常ブレーキ', '비상 제동'],
   'hud.warn': ['注意', 'Warning', '注意', '주의'],
   'hud.why.overspeed': ['超過速限', 'Over the speed limit', '速度超過', '제한 속도 초과'],

@@ -412,7 +412,7 @@ export async function install(q,plan){
   const line=model.group,stock=feed?stockOf(feed.run(),line):salonOf(trip.salon)
   // 乘客座位表照畫面上這節車廂的車款，不是照路線的代表車。
   // 有另做客室的那幾款，底子坐的是固定假人，不會跟乘客模組說「這節車可以上人」；給座位表時一起說。
-  globalThis.passengerCar78=stock?.salon?()=>{RailCrowd135.seats135([]);return stock.coach.table(stock.salon)}:trip=>trip.fleet39?.id?{id:trip.fleet39.id}:undefined
+  globalThis.passengerCar78=stock?.salon?()=>{RailCrowd135.seats135([]);return stock.coach.table(stock.salon,line)}:trip=>trip.fleet39?.id?{id:trip.fleet39.id}:undefined
   if(stock?.home){
    model.group=stock.home;q.set('unit',stock.unit)
    history.replaceState(null,'',location.pathname+'?'+q)

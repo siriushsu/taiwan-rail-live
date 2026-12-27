@@ -87,7 +87,7 @@ export function mount(scene,trip,old,kit,ride=globalThis.trip23){
     z.subVectors(a,b).normalize().multiplyScalar(p.flip?-mirror:mirror);x.crossVectors(up,z).normalize();y.crossVectors(z,x)
     o.matrix.makeBasis(x,y,z).setPosition(mid.lerpVectors(a,b,.5));o.matrixWorldNeedsUpdate=true;o.visible=true
    })
-   made.update({night:s.night?1:0,rain:Math.min(1,s.rain||0),tunnel:trip.kind(eye)===2?1:0,shade:.38+.62*Math.max(0,Math.min(1,s.cover47??1)),eye})
+   made.update({night:s.night?1:0,rain:Math.min(1,s.rain||0),tunnel:trip.light47??+(trip.kind(eye)===2),shade:.38+.62*Math.max(0,Math.min(1,s.cover47??1)),eye})
    // 對向行駛中的車頭位置，給風切聲用
    if(c.way<0&&c.v>1&&Math.abs(c.front-eye)<best){best=Math.abs(c.front-eye);nose=c.front}
   }

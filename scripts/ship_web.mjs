@@ -191,6 +191,9 @@ try {
   const thsrExtra = spawnSync('node', [path.join(wt, 'scripts', 'verify_thsr_extra.mjs')], { cwd: wt, encoding: 'utf8' });
   process.stdout.write(thsrExtra.stdout || ''); process.stderr.write(thsrExtra.stderr || '');
   if (thsrExtra.status !== 0) fail('高鐵當日加開補班守門未過（單獨重跑：npm run check-thsr-extra）');
+  const traCancel = spawnSync('node', [path.join(wt, 'scripts', 'verify_tra_cancel.mjs')], { cwd: wt, encoding: 'utf8' });
+  process.stdout.write(traCancel.stdout || ''); process.stderr.write(traCancel.stderr || '');
+  if (traCancel.status !== 0) fail('台鐵臨時停駛守門未過（單獨重跑：node scripts/verify_tra_cancel.mjs）');
 
   // 🔴 位置不可移到 strip 之後:check_i18n 的 evaluateConstBlock 拿【註解】當區塊結束標記
   //    （'// 有精選特色'、'// 播放/速度/時間'），strip 把註解刪光之後它會報「找不到內容區塊」
@@ -877,6 +880,11 @@ try {
     if (traAnchor.status !== 0) fail(`台鐵站點錨點守門人(${engine})未過——換站小誤點沒立即對齊、重複列蓋掉較大誤點，或雙向班次其一失效`
       + '（單獨重跑：ENGINE=webkit npm run check-tra-live-anchor）');
   }
+
+  // 官方還沒報到下一站，誤點車就停在那裡等：寬限、資料中斷、快轉與「從來不報的站」名單（網頁與伺服器同一份）。不開瀏覽器，一秒。
+  const traUnreported = spawnSync('node', [path.join(wt, 'scripts', 'verify_tra_unreported.mjs')], { cwd: wt, encoding: 'utf8' });
+  process.stdout.write(traUnreported.stdout || ''); process.stderr.write(traUnreported.stderr || '');
+  if (traUnreported.status !== 0) fail('台鐵未報到停等守門人未過——誤點車會開過官方還沒報到的站，或該走的車被停住（單獨重跑：npm run check-tra-unreported）');
 
   const traMotion = spawnSync('node', [path.join(wt, 'scripts', 'verify_tra_motion.mjs')],
     { cwd: wt, encoding: 'utf8', env: { ...process.env, PORT: '', ROOT: '', ENGINES: 'chromium,webkit' } });

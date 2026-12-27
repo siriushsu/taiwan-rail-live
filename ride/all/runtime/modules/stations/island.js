@@ -484,15 +484,16 @@ export async function makeStation(T, trip, data, base, quick) {
           const s = a + (i + 0.5) * q;
           pane(edge, 0.189, y - 0.054, s - q / 2, s + q / 2, glass, 0.29);
           box(edge, 0.102, s, 0.143, 0.204, q, aluminium);
-          box(edge, 0.042, s, 0.147, 0.054, q, steel);
+          box(edge, 0.042, s, 0.147, 0.054, q + 6e-3, steel);
           box(edge, y - 0.056, s, 0.126, 0.112, q, steel);
-          box(edge, y - 0.023, s, 0.134, 0.037, q, line);
+          box(edge, y - 0.023, s, 0.134, 0.037, q + 6e-3, line);
           box(edge, full ? 1.142 : 0.803, s, 0.059, 0.032, q, silver);
-          box(edge, y / 2, s - q / 2, 0.106, y, 0.053, aluminium);
+          // 門柱頂收進蓋板裡：兩片同高會搶著顯示，走動時一直閃；飾條兩頭各多 3 公厘，跟蓋板的端面錯開
+          box(edge, y / 2 - 0.01, s - q / 2, 0.106, y - 0.02, 0.053, aluminium);
           if (!low) {
             box(edge, 0.224, s, 0.067, 0.025, q, ink);
             box(edge, full ? 1.213 : 0.861, s, 0.048, 0.019, q, silver);
-            box(edge, y - 0.113, s, 0.049, 0.02, q, rubber);
+            box(edge, y - 0.113, s, 0.049, 0.02, q - 6e-3, rubber);
           }
         }
       };
@@ -531,8 +532,8 @@ export async function makeStation(T, trip, data, base, quick) {
           box(x, 0.102, t, 0.068, 0.181, half, aluminium);
           box(x, y - 0.059, t, 0.065, 0.119, half, steel);
           box(x, y - 0.128, t, 0.062, 0.04, half, line);
-          box(x, y / 2, s + j * 0.026, 0.083, y, 0.049, rubber);
-          box(x, y / 2, s + j * (half - 0.025), 0.068, y, 0.048, aluminium);
+          box(x, y / 2 - 25e-4, s + j * 0.026, 0.083, y - 5e-3, 0.049, rubber);
+          box(x, y / 2 - 25e-4, s + j * (half - 0.025), 0.068, y - 5e-3, 0.048, aluminium);
           box(x, full ? 1.142 : 0.803, t, 0.043, 0.029, half, light);
           if (!low) {
             box(x, 0.063, t, 0.074, 0.027, half, steel);

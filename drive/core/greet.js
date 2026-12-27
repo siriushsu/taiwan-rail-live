@@ -1,10 +1,8 @@
 // 路邊等著打招呼的人：決定哪些地方有人、什麼時候可以鳴笛、有沒有打到招呼。
-import { t } from '../i18n/index.js';
 
-const SHARE = { day: 0.8, night: 0.25 };                    // 有人的地方佔幾成
+const SHARE = { day: 0.8, night: 0.25 };                    // 平交道有人的佔幾成；有名的景點白天一定有人
 const APART = 900, CLOSE = 500;                           // 兩個有人的地方至少隔幾公尺；每個點都有人的時候也別太擠
 const AFTER = 150;                                         // 起步後幾公尺內不安排；停車點前留多遠照車速與煞車力算，煞車時不必分心
-const GAP = 1200;                                          // 空這麼長的一段，補一個在路邊看火車的人
 const AHEAD = 1200, PAST = 200, GONE = 400;                // 表裡列前方與後方多遠；機車在後面推的路段鏡頭朝後，過了才看得到，留遠一點
 const NEAR = 40;                                           // 再近就在鏡頭旁邊了，看不到揮手
 const PEOPLE = /^(tra|afr|krtc-C|ntdlrt|ntalrt)-/;         // 平面上會有人靠近軌道的線：台鐵、林鐵、輕軌
@@ -51,23 +49,6 @@ export function createGreet({ run, lines, vehicle, date, sure = false, night = (
     line = next;
     const ok = spans(line);
     spots = line.track.spots.filter((x) => ok.some(([a, b]) => x.m >= a && x.m <= b));
-    if (PEOPLE.test(line.track.id)) for (const [a, b] of ok) spots.push(...roadside(line.track, a, b));
-    spots.sort((x, y) => x.m - y.m);
-  }
-
-  // 沒有平交道也沒有景點的長路段：挑路基上平直的地方，隧道、橋和別的點附近都不要
-  function roadside(track, a, b) {
-    const out = [], edge = [a - GAP / 2, ...spots.map((x) => x.m).filter((m) => m > a && m < b).sort((x, y) => x - y), b + GAP / 2];
-    const clear = (m) => [-60, 0, 60].every((d) => !track.tunnel(m + d) && !track.bridge(m + d)) && Math.abs(track.curvature(m - 60, m + 60)) * track.limit(m) < 0.2   // 開得慢的線，彎一點也看得到人
-      && !track.stations.some((x) => Math.abs(x.m - m) < 250) && !track.turnouts.some((x) => Math.abs(x.m - m) < 150);
-    for (let i = 1; i < edge.length; i++) {
-      const parts = Math.floor((edge[i] - edge[i - 1]) / GAP);
-      for (let k = 1; k < parts; k++) {
-        const at = edge[i - 1] + (edge[i] - edge[i - 1]) * k / parts, m = [0, 60, -60, 120, -120, 180, -180, 240, -240].map((d) => Math.round(at + d)).find((x) => x >= a && x <= b && clear(x));
-        if (m) out.push({ m, kind: 'view', id: `r${track.id}-${m}`, side: hash(`${track.id}${m}`) % 2 ? 1 : -1, name: t('greet.roadside') });
-      }
-    }
-    return out;
   }
 
   function meet(spot, dist) {
@@ -75,7 +56,7 @@ export function createGreet({ run, lines, vehicle, date, sure = false, night = (
     if (!known.has(key)) {
       const roll = hash(`${trip}|${spot.id}`), at = odo + spot.m;
       // 第一次看到就已經太近（半路接手），不安排
-      const here = !(seen ? dist < NEAR : dist < AFTER) && at - lastAt >= (sure ? CLOSE : APART) && (sure || roll % 1000 < 1000 * SHARE[night() ? 'night' : 'day']);
+      const here = !(seen ? dist < NEAR : dist < AFTER) && at - lastAt >= (sure ? CLOSE : APART) && (sure || roll % 1000 < 1000 * (night() ? SHARE.night : spot.kind === 'view' ? 1 : SHARE.day));
       if (here) lastAt = at;
       known.set(key, here ? { id: spot.id, kind: spot.kind, name: spot.name, m: spot.m, side: spot.side, seed: roll, dist, state: 'ahead' } : null);
     }

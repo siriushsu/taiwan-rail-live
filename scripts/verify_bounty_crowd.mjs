@@ -27,6 +27,7 @@ function pick(up) {
     for (let k = 1; k + 2 < st.length; k++) {
       const a = st[k], b = st[k + 1], c = st[k + 2];
       if (!a.stop || !b.stop || !c.stop || !M.has(a.name) || !M.has(b.name) || !M.has(c.name)) continue;
+      if ([a, b, c, st[k - 1]].some(x => _crowd.CROWD_NO_REPORT.has(x.name))) continue;   // 官方從來不報的站不能當「還沒報到的下一站」
       const ma = M.get(a.name), mb = M.get(b.name);
       if ((mb - ma) * (up ? 1 : -1) < 2000 || b.arr - a.dep < 120 || a.dep < 6 * 3600 || b.arr > 21 * 3600 || a.dep - a.arr < 20) continue;
       if (!idOf(c.name) || !idOf(a.name)) continue;
@@ -117,8 +118,12 @@ for (const F of [UP, DN]) {
   const { db, DELAY_DB } = openTestDb();
   const m0 = mid(UP), tEnd = Math.round(m0.tau + 300);
   setNow(tEnd + 30);
-  await post(ENV(DELAY_DB), batch(UP, { actor: 'dev-crowd-acc', tEnd, dEnd: m0.d, acc: 80 }));
-  ok('A8 整批精度都 > 50 m → 不寫即時表（錄程表照收）', liveRows(db).length === 0 && db.prepare('SELECT COUNT(*) n FROM bounty_samples').get().n === 1);
+  await post(ENV(DELAY_DB), batch(UP, { actor: 'dev-crowd-acc', tEnd, dEnd: m0.d, acc: 80, still: true }));
+  await post(ENV(DELAY_DB), batch(UP, { actor: 'dev-crowd-acc2', tEnd, dEnd: m0.d, acc: 300 }));
+  ok('A8 整批精度都 > 50 m：停著的、超過 200 m 的 → 不寫即時表（錄程表照收）', liveRows(db).length === 0 && db.prepare('SELECT COUNT(*) n FROM bounty_samples').get().n === 2);
+  const o8 = openTestDb();
+  await post(ENV(o8.DELAY_DB), batch(UP, { actor: 'dev-crowd-acc3', tEnd, dEnd: m0.d, acc: 150 }));
+  ok('A8b 整批精度 150 m 但有行車速度（地下段、山區）→ 照寫', liveRows(o8.db).length === 1);
   setNow(tEnd + 200);
   await post(ENV(DELAY_DB), batch(UP, { actor: 'dev-crowd-old', tEnd, dEnd: m0.d }));
   ok('A9 最後一點離現在 > 3 分 → 不寫', liveRows(db).length === 0);
@@ -206,13 +211,13 @@ for (const F of [UP, DN]) {
       !r.text.includes(await _crowd.crowdRider('dev-crowd-b1', DAY)) && !/rider|actor/.test(r.text));
     ok(`B3 ${tag} lines 帶這條線的站里程（網頁換算用）`, r.json && Array.isArray(r.json.lines[LN]) && r.json.lines[LN].some(x => x[0] === F.a.name && Math.abs(x[1] - F.ma) < 0.2));
   }
-  // B4 選錯車次（跟官方差太多）：乘客晚 1 分、官方晚 20 分
+  // B4 選錯車次（跟官方差太多，位置也對不上）：乘客晚 1 分在 a、b 之間，官方晚 20 分、還報前一站
   {
     const { db, DELAY_DB } = openTestDb();
     const t1 = Math.round(m0.tau + 60);
     setNow(t1 + 30);
     await post(ENV(DELAY_DB), batch(F, { actor: 'dev-crowd-b4', tEnd: t1, dEnd: m0.d }));
-    LIVE = official(F, 20);
+    LIVE = official(F, 20, { staName: F.st[F.k - 1].name });
     const r = await crowd(ENV(DELAY_DB));
     ok(`B4 ${tag} 跟官方差超過 max(5 分, 官方一半) → 不列`, r.status === 200 && !r.json.trains.some(x => x.no === F.no));
     ok(`B5 ${tag} 判定寫回 bad=mismatch（這一趟不再用）`, liveRows(db)[0].bad === 'mismatch');
@@ -227,7 +232,7 @@ for (const F of [UP, DN]) {
     ok(`B6b ${tag} 判過之後停著的新點不恢復`, !r3.json.trains.some(x => x.no === F.no) && liveRows(db)[0].bad === 'mismatch');
     setNow(t1 + 150);
     await post(ENV(DELAY_DB), batch(F, { actor: 'dev-crowd-b4', tEnd: t1 + 120, dEnd: m0.d + F.sgn * 600 }));
-    LIVE = official(F, 20);
+    LIVE = official(F, 20, { staName: F.st[F.k - 1].name });
     const r4 = await crowd(ENV(DELAY_DB));
     ok(`B6c ${tag} 行車中的新點還是對不上 → 照樣不列`, !r4.json.trains.some(x => x.no === F.no) && liveRows(db)[0].bad === 'mismatch');
     LIVE = official(F, 2);
@@ -235,6 +240,16 @@ for (const F of [UP, DN]) {
     await post(ENV(DELAY_DB), batch(F, { actor: 'dev-crowd-b4', tEnd: t1 + 180, dEnd: m0.d + F.sgn * 1200 }));
     const r5 = await crowd(ENV(DELAY_DB));
     ok(`B6d ${tag} 行車中的新點對得上 → 恢復列出、bad 清掉`, r5.json.trains.some(x => x.no === F.no) && liveRows(db)[0].bad === null, JSON.stringify(liveRows(db)[0]));
+  }
+  // B4b 分鐘數差很多、位置對得上：官方晚 5 分還報 a 站，人在 a、b 之間停到晚 25 分 → 照列（12-26 的 154 次：站間停車時官方誤點不加，到下一站才補）
+  {
+    const { db, DELAY_DB } = openTestDb();
+    const t1 = Math.round(m0.tau + 1500);
+    setNow(t1 + 30);
+    await post(ENV(DELAY_DB), batch(F, { actor: 'dev-crowd-b4b', tEnd: t1, dEnd: m0.d }));
+    LIVE = official(F, 5, { staName: F.a.name });
+    const r = await crowd(ENV(DELAY_DB));
+    ok(`B4b ${tag} 差 20 分但人在官方那一站與下一站之間 → 照列`, r.json.trains.some(x => x.no === F.no) && !liveRows(db)[0].bad, JSON.stringify(liveRows(db)[0]));
   }
   // B7 TDX 斷線：同一個「差很多」的情境，只檢查早/晚 60 分/往前走 → 列出
   {
@@ -261,6 +276,26 @@ for (const F of [UP, DN]) {
     LIVE = null;
     const r = await crowd(ENV(DELAY_DB));
     ok('B9 比表定早 10 分 → 不列、bad=early', !r.json.trains.length && liveRows(db)[0].bad === 'early');
+  }
+  // B9b 車真的早 5 分（通過時刻是估的）：官方也報在 a 站 → 照列
+  {
+    const { db, DELAY_DB } = openTestDb();
+    const t1 = Math.round(m0.tau - 300);
+    setNow(t1 + 30);
+    await post(ENV(DELAY_DB), batch(F, { actor: 'dev-crowd-b9b', tEnd: t1, dEnd: m0.d }));
+    LIVE = official(F, 0, { staName: F.a.name });
+    const r = await crowd(ENV(DELAY_DB));
+    ok('B9b 比表定早 5 分、官方也報在這一段 → 照列', r.json.trains.length === 1 && !liveRows(db)[0].bad, JSON.stringify(liveRows(db)[0]));
+  }
+  // B10b／c 斷線前就晚 100 分的車（官方資料 30 分前）：晚 105 分照收；斷線前只晚 5 分的車晚 105 分不收
+  for (const [name, d0, want] of [['晚 100 分', 100, true], ['晚 5 分', 5, false]]) {
+    const { db, DELAY_DB } = openTestDb();
+    const t1 = Math.round(m0.tau + 6300);
+    setNow(t1 + 30);
+    await post(ENV(DELAY_DB), batch(F, { actor: 'dev-crowd-b10b', tEnd: t1, dEnd: m0.d }));
+    LIVE = official(F, d0, { staName: F.a.name, outage: true });
+    const r = await crowd(ENV(DELAY_DB));
+    ok(`B10b 斷線前官方${name}、乘客晚 105 分 → ${want ? '照列' : '不列、bad=late'}`, want ? r.json.trains.length === 1 && !liveRows(db)[0].bad : !r.json.trains.length && liveRows(db)[0].bad === 'late', JSON.stringify(liveRows(db)[0]));
   }
   // B10 TDX 斷線時晚超過 60 分 → bad=late
   {
@@ -311,7 +346,7 @@ for (const F of [UP, DN]) {
       await post(ENV(DELAY_DB), batch(G, { actor: 'dev-crowd-wait', tEnd: t1, dEnd: G.ma + 40, still: true }));
       LIVE = official(G, i < 3 ? 6 : 12, { staName: G.st[G.k - 1].name });
       const r = await crowd(ENV(DELAY_DB));
-      ok(`B13b ${tag} 月台等車（表定到站 ${w} 秒）→ 不列、即時表不寫`, !r.json.trains.length && liveRows(db).length === 0, JSON.stringify(liveRows(db)));
+      ok(`B13b ${tag} 月台等車（表定到站 ${w} 秒）→ 不列、記成 wait`, !r.json.trains.length && liveRows(db)[0]?.bad === 'wait', JSON.stringify(liveRows(db)));
     }
     const t2 = Math.round(G.a.dep + D + 60);
     setNow(t2 + 30);
@@ -325,7 +360,14 @@ for (const F of [UP, DN]) {
     const o = openTestDb(), t3 = Math.round(mid(G).tau + 480);
     setNow(t3 + 30);
     await post(ENV(o.DELAY_DB), batch(G, { actor: 'dev-crowd-stuck', tEnd: t3, dEnd: dm, still: true }));
-    ok(`B13d ${tag} 車卡在站間時開錄 → 照寫`, liveRows(o.db).length === 1);
+    ok(`B13d ${tag} 車卡在站間時開錄 → 照寫`, liveRows(o.db).length === 1 && !liveRows(o.db)[0].bad);
+    // B13e 車被扣在站上時才開錄（12-26 有 67 趟）：官方報這班車就在這一站 → 列出
+    const h = openTestDb(), t4 = Math.round(G.a.dep + 2400);
+    setNow(t4 + 30);
+    await post(ENV(h.DELAY_DB), batch(G, { actor: 'dev-crowd-held', tEnd: t4, dEnd: G.ma + 40, still: true }));
+    LIVE = official(G, 40, { staName: G.a.name });
+    const rh = await crowd(ENV(h.DELAY_DB)), th = rh.json.trains.find(x => x.no === G.no);
+    ok(`B13e ${tag} 車扣在站上才開錄、官方報同一站 → 列出`, th && th.stopped && th.sta === G.a.name && !liveRows(h.db)[0].bad, JSON.stringify(liveRows(h.db)));
   }
   // B14 下車忘了停錄：在 a 站停住超過 2 分，官方說這班車已經在 c 站（後面的站），乘客點比官方資料新 → bad=alighted
   {
@@ -365,6 +407,24 @@ for (const F of [UP, DN]) {
     LIVE.at = twIso((BASE + t1 - ageSec) * 1000);
     const r = await crowd(ENV(DELAY_DB));
     ok(`B14c ${tag} ${name} → 照列`, r.json.trains.length === 1 && !liveRows(db)[0]?.bad, JSON.stringify(liveRows(db)[0]));
+  }
+  // B14f 車晚 127 分還在很後面，人已經在官方下一站再過去 15 公里以外 → 搭的是前面另一班（誤點大時分鐘數的容許有 63 分，擋不掉）
+  for (const sgn of [1, -1]) {
+    const { db, DELAY_DB } = openTestDb(), tag = sgn > 0 ? '遞增' : '遞減';
+    let G = null;
+    for (const i of S.dates[DAY]) {
+      const st = S.trains[i][2].map(x => ({ name: norm(S.stations[x[0]][0]), arr: x[1], dep: x[1] + x[2] })).filter(x => M.has(x.name)), at = n => M.get(st[n].name);
+      const r1 = st.findIndex((x, n) => n > 0 && !_crowd.CROWD_NO_REPORT.has(x.name));
+      const j = r1 < 0 ? -1 : st.findIndex((x, n) => n > r1 && n + 1 < st.length && (at(n) - at(r1)) * sgn > 15500 && (at(n + 1) - at(n)) * sgn > 1000);
+      if (j > 0 && (at(1) - at(0)) * sgn > 0 && st[0].dep > 6 * 3600 && st[j].dep < 18 * 3600) { G = { no: String(S.trains[i][0]), sgn, st, j, at }; break; }
+    }
+    if (!G) throw new Error('B14f 挑不到夾具車次');
+    const { st, j, at } = G, t1 = Math.round((st[j].dep + st[j + 1].arr) / 2 + 5400);
+    setNow(t1 + 30);
+    await post(ENV(DELAY_DB), batch(G, { actor: 'dev-crowd-b14f', tEnd: t1, dEnd: (at(j) + at(j + 1)) / 2 }));
+    LIVE = official(G, 127, { staName: st[0].name });
+    const r = await crowd(ENV(DELAY_DB));
+    ok(`B14f ${tag} ${G.no} 官方在${st[0].name}晚 127 分、人已過${st[j].name} → 不列、bad=ahead`, !r.json.trains.length && liveRows(db)[0].bad === 'ahead', JSON.stringify(liveRows(db)[0]));
   }
   // B14d 車真的停在站上等：官方一直報同一站（status 恆為 2，不代表已開走）、誤點跟著長 → 停 20 分還是照列，不判下車。
   // B14e 同一班有人留在站上、有人已經跟車往前：用往前的那位，不取兩人中間。

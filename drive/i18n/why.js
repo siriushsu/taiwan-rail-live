@@ -1,6 +1,7 @@
 // 「為什麼要這樣做」的句子，直拿最窄的手機兩行以內。{d} 是帶單位的距離，{n} 是帶單位的時間。
 export default {
-  'why.label': ['說明', 'Why', '理由', '이유'],
+  'tips.label': ['提示', 'Tips', '案内', '안내'],
+  'tips.switch': ['加減速提示', 'Speed-up and slow-down tips', '加速・減速の案内', '가속·감속 안내'],
   'why.switch': ['說明為什麼要這樣開', 'Explain why', '運転の理由を表示', '운전 이유 표시'],
   'why.m': ['{n} 公尺', '{n} m', '{n}m', '{n}m'],
   'why.km': ['{n} 公里', '{n} km', '{n}km', '{n}km'],
@@ -50,7 +51,7 @@ export default {
   'why.wet': ['鐵軌濕了，輪子抓不住；砂子能幫它咬住', 'Wet rails. Sand helps the wheels grip', 'レールが濡れています。砂で滑り止め', '선로가 젖었어요. 모래가 미끄럼을 막아요'],
   'why.spin': ['出力太大，輪子在空轉；砂子能幫它咬住', 'Too much power: wheels spin. Sand helps', '力が強すぎて空転。砂で滑り止め', '힘이 너무 세서 헛돌아요. 모래가 미끄럼을 막아요'],
   'why.slide': ['煞得太重，輪子在滑；砂子能幫它咬住', 'Braking too hard: wheels slide. Sand helps', 'ブレーキが強すぎて滑走。砂で滑り止め', '제동이 너무 세서 미끄러져요. 모래가 막아 줘요'],
-  'why.penalty': ['{why}，保安裝置把車煞住了', '{why}: safety brake on', '{why}。保安装置が作動', '{why}. 보안장치가 제동했어요'],
+  'why.penalty': ['{why}，列車自動煞車了', '{why}: automatic braking', '{why}。保安装置が作動', '{why}. 보안장치가 제동했어요'],
 
   // 車速
   'why.now': ['{why}，現在 {v}', '{why}. You are at {v}', '{why}。今は{v}', '{why}. 지금 {v}'],

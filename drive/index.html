@@ -16,7 +16,18 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="開列車">
 <script>
+// 裝到主畫面、放在 App 裡（?app=1）都橫著開
+(() => {
+  try {
+    if (top !== self) parent.wide?.(document.documentElement);
+    else if ((matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone || /[?&]app=1\b/.test(location.search)) && matchMedia('(pointer: coarse)').matches) location.replace('wide.html' + location.search);
+  } catch {}
+})();
 (() => {
   try {
     const mode = localStorage.getItem('trainmap-appearance') || localStorage.getItem('trainmap-theme');

@@ -1,6 +1,6 @@
 /* 指示牌：踏板與真把手共用。直拿排在踏板或把手上面，其他拿法放在左右中間。踏板的寬高在 controls.css，把手的在 drive.css */
 .dg {
-  position: absolute; left: calc(var(--sl) + var(--pw) + 18px); right: calc(var(--sr) + var(--pw) + 18px); bottom: var(--sb); max-width: 600px; margin: 0 auto;
+  container-type: inline-size; position: absolute; left: calc(var(--sl) + var(--pw) + 18px); right: calc(var(--sr) + var(--pw) + 18px); bottom: var(--sb); max-width: 600px; margin: 0 auto;
   display: flex; flex-direction: column; align-items: center; gap: 10px;
 }
 .dc-root:not([data-pedals]) .dg { left: calc(var(--sl) + var(--lw) + 18px); right: calc(var(--sr) + var(--lw) + 18px); bottom: calc(var(--sb) + var(--bar, 48px) + 12px); }
@@ -29,7 +29,7 @@
 .dg-sign > .dg-line { grid-area: line; }
 .dg-why { grid-area: why; align-self: stretch; min-height: 2.7em; margin: 0; padding-top: 6px; border-top: 1px solid var(--dc-line); align-content: center; font-size: calc(16px * var(--ui)); font-weight: 600; line-height: 1.35; }
 .dg-why:empty { border-color: transparent; }   /* 沒有理由可說：位置留著，線收掉 */
-.dg-why > span { display: inline-block; }
+.dg-why > span { display: inline-block; text-wrap: balance; }
 .dg:is(:lang(en), :lang(ko)) .dg-why > span { display: inline; }
 .dg:lang(ko) .dg-why { word-break: keep-all; }
 .dg:lang(ja) :is(.dg-text, .dg-why) { word-break: auto-phrase; }   /* 日文照詞斷行，不從「なので」中間斷開 */
@@ -50,6 +50,7 @@
 /* 暫停選單裡的同一個開關，寫完整的一句 */
 .dg-switch[data-full="1"] { display: flex; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; padding: 4px 12px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--bg-stage); color: var(--ink); font-size: calc(16px * var(--ui)); font-weight: 700; white-space: normal; text-align: left; }
 .dg-switch[data-full="1"] i { flex: none; }
+.dg-switch + .dg-switch { margin-top: 8px; }
 
 /* 五個進度點，像路線圖 */
 .dg-line { --off: color-mix(in srgb, var(--dc-muted) 50%, var(--dc-paper)); display: flex; align-items: center; height: 12px; margin: 0 3px; }
@@ -83,6 +84,7 @@
 @keyframes dg-press { 50% { transform: translate(-50%, 5px); } }
 @keyframes dg-pop { from { opacity: 0; transform: scale(.8); } }
 
+@media (min-width: 600px) and (max-width: 1239px) and (min-height: 541px) { .dg-ring { --side: .14; } }   /* 右邊就是指示牌 */
 @media (orientation: portrait) and (max-width: 599px) {
   .dg { left: var(--sl); right: var(--sr); bottom: calc(var(--sb) + var(--ph) + 16px); }
   .dc-root:not([data-pedals]) .dg { left: max(8px, var(--sa-l)); right: max(8px, var(--sa-r)); bottom: calc(var(--sb) + var(--rise, var(--lh)) + 8px); }
@@ -92,7 +94,8 @@
   .dg-why { font-size: min(calc(14.5px * var(--ui)), 4.3vw); padding-top: 4px; }
   .dg-note { padding: 6px 18px; font-size: min(calc(16px * var(--ui)), 4.4vw); line-height: 1.2; }
   .dg-ring { --far: 72px; --up: .3; }   /* 上面就是指示牌，別蓋到字 */
-  .dg-hand { bottom: calc(100% - 9px); font-size: min(calc(14px * var(--ui)), 3.4vw); }
+  .dg-hand { bottom: calc(100% - 14px); font-size: min(calc(14px * var(--ui)), 3.4vw); }
+  .dc-pedal[data-pedal=horn] > .dg-hand { padding-inline: 5px 8px; font-size: min(calc(13px * var(--ui)), 3.1vw); }   /* 鳴笛夾在中間，別伸到兩邊的踏板上 */
 }
 /* 直拿的矮手機：字小一號；後照鏡開著、停站的時候收成一行 */
 @media (orientation: portrait) and (max-width: 599px) and (max-height: 700px) {
@@ -121,6 +124,11 @@
 @media (orientation: landscape) and (max-height: 540px) {
   :root:is([data-arrive], :has(.sc:not([hidden]))) .dg-sign:has(> .dg-why):not([data-empty="1"]) { grid-template: "icon text switch" "line line line" / auto minmax(0, 1fr) auto; row-gap: 4px; }
   :root:is([data-arrive], :has(.sc:not([hidden]))) .dg-why { display: none; }
+  :root:is([data-arrive], :has(.sc:not([hidden]))) .dg-text { font-size: min(calc(18px * var(--ui)), 5.8dvh, 6.1cqi); }
+}
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 700px) {   /* 折疊機外螢幕：開關排在旁邊，一行要放得下八個字 */
+  :root:is([data-arrive], :has(.sc:not([hidden]))) .dg-sign { column-gap: 7px; padding-inline: 8px 9px; }
+  :root:is([data-arrive], :has(.sc:not([hidden]))) .dg-icon { width: 36px; height: 36px; }
 }
 /* 一般手機橫拿：有警告、短訊息或停好的評語時也是 */
 @media (orientation: landscape) and (max-height: 400px) {
@@ -159,6 +167,7 @@
 @media (orientation: landscape) and (max-height: 540px) { .dc-pedal[data-pedal=horn] > .dg-hand { left: -12px; transform: none; animation-name: dg-press-side; } }
 @media (orientation: landscape) and (max-height: 300px) { .dc-pedal[data-pedal=horn] > .dg-hand { left: -6px; } }
 @media (orientation: landscape) and (max-height: 540px) { .dg-sign:not([data-empty="1"], [data-pace=""])::after { right: 4px; top: -14px; } }   /* 指示牌的字靠右，倍數往角落讓 */
+@media (orientation: landscape) and (max-height: 330px) { .dg-sign:not([data-empty="1"], [data-pace=""])::after { top: -9px; padding: 0 7px; font-size: 13px; line-height: 1.3; } }
 @keyframes dg-press-side { 50% { transform: translateY(5px); } }
 /* 更矮的：踏板只剩一行字高，示範跟字排成一行，讀起來是「按住 前進」 */
 @media (orientation: landscape) and (max-height: 345px) {

@@ -444,13 +444,22 @@ function project(g, [E, N], max) {
 }
 // ── 有人等著打招呼的地方 ──────────────────────────────
 const GREETS = /^(tra|afr|krtc-C|ntdlrt|ntalrt)/;
-const STORY_LINE = { tra_sched: /^tra/, afr_sched: /^afr/, krtc: /^krtc-C/, ntdlrt: /^ntdlrt/, ntalrt: /^ntalrt/ };
-const SEEN = new Set(['車上看得到', '部分路段看得到']);
-const STORIES = JSON.parse(read('data/rail_stories.json')).filter(x => SEEN.has(x.visibleFromTrain) && x.lat && x.lon && STORY_LINE[x.system])
-  .map(x => ({ ...x, at: tm2(x.lon, x.lat) }));
-// 故事資料裡沒有座標、但一定有人的地方：從哪一站出去幾公尺（遊戲設定）
-const SIGHTS = { 'tra-pingxi-a': [['shifen', '十分', 215]], 'tra-pingxi-b': [['shifen', '十分', -215]] };
-const SIGHT_NAMES = [['shifen', ['十分老街', 'Shifen Old Street', '十分老街', '스펀 옛거리']]];
+// 平交道以外，只有這些有名的地方會有人看火車。每一處都在畫面上看過，旁邊有平地擺得下觀景平台才放。編號、哪一站往前（負的是往回）幾公尺、在左邊（-1）還是右邊（1），都照 a 方向；名稱是中英日韓
+const SIGHTS = {
+  'tra-south-link': [['duoliang', '金崙', -2789, -1, ['多良車站', 'Duoliang Station', '多良駅', '둬량역']]],
+  'tra-pingxi': [
+    ['shifen', '十分', 215, 1, ['十分老街', 'Shifen Old Street', '十分老街', '스펀 옛거리']],
+    ['pingxi', '平溪', 210, -1, ['平溪老街', 'Pingxi Old Street', '平渓老街', '핑시 옛거리']],
+    ['jingtong', '菁桐', -215, -1, ['菁桐老街', 'Jingtong Old Street', '菁桐老街', '징퉁 옛거리']],
+  ],
+  'tra-yilan': [
+    ['waiao', '外澳', 331, 1, ['外澳海灘', 'Wai’ao Beach', '外澳ビーチ', '와이아오 해변']],
+    ['houtong', '猴硐', -280, -1, ['猴硐貓村', 'Houtong Cat Village', '猴硐猫村', '허우퉁 고양이 마을']],
+  ],
+  'tra-neiwan': [['hexing', '合興', -197, 1, ['合興車站', 'Hexing Station', '合興駅', '허싱역']]],
+  'tra-mountain': [['roundhouse', '彰化', -541, 1, ['彰化扇形車庫', 'Changhua Roundhouse', '彰化扇形車庫', '장화 부채꼴 차고']]],
+  'tra-coast': [['roundhouse', '彰化', -541, 1, ['彰化扇形車庫', 'Changhua Roundhouse', '彰化扇形車庫', '장화 부채꼴 차고']]],
+};
 // crossings 是已經去掉重複的那張表。平交道優先，400 公尺內只留一個
 function spotsOf(g, crossings, tunnels, bridges) {
   if (!GREETS.test(g.id)) return [];
@@ -463,25 +472,17 @@ function spotsOf(g, crossings, tunnels, bridges) {
     const [E, N] = c.at.map(v => Math.round(v / 100));
     add(c.at, { m: c.m, kind: 'crossing', id: crossingId(c.at), side: (E + N) % 2 ? 1 : -1 });
   }
-  for (const v of STORIES) {
-    if (!STORY_LINE[v.system].test(g.id)) continue;
-    const m = project(g, v.at, 250);
-    if (m != null) add(v.at, { m: round(m, 0), kind: 'view', id: v.id, side: sideOf(g, m, v.at) });
+  const way = g.id.endsWith('-b') ? -1 : 1;
+  for (const [id, station, off, side] of SIGHTS[groupOf(g.id)] ?? []) {
+    const m = round(g.stations.find(x => x.name === station).m + way * off, 0);
+    if ([...tunnels, ...bridges].some(([a, b]) => m > a - 10 && m < b + 10) || out.some(o => Math.abs(o.m - m) < 400)) throw new Error(`${g.id} ${id} ${m} 在隧道、橋上或離平交道太近`);
+    out.push({ m, kind: 'view', id, side: way * side });
   }
-  for (const [id, station, off] of SIGHTS[g.id] ?? []) { const m = round(g.stations.find(x => x.name === station).m + off, 0); if (out.every(o => Math.abs(o.m - m) >= 400)) out.push({ m, kind: 'view', id, side: Math.sign(off) }); }
   return out.sort((a, b) => a.m - b.m);
 }
-// 順行進方向看，-1 左、1 右
-function sideOf(g, m, [E, N]) {
-  const i = clamp(Math.round((m + PAD) / D), 1, g.X.length - 2);
-  return (g.X[i + 1] - g.X[i - 1]) * (N - g.Y[i]) - (g.Y[i + 1] - g.Y[i - 1]) * (E - g.X[i]) > 0 ? -1 : 1;
-}
-// 名稱只抄景點用到的那幾個；每段站間有幾個點給今日任務挑目標
+// 景點的名稱；每段站間有幾個點給今日任務挑目標
 function writeSpots(files) {
-  const used = new Set(files.flatMap(t => (t.spots ?? []).filter(x => x.kind === 'view').map(x => x.id)));
-  const langs = ['en', 'ja', 'ko'].map(l => JSON.parse(read(`data/rail_stories_${l}.json`)).stories);
-  const short = x => x.split(/[：:（(,，、]/)[0].trim();
-  const names = [...STORIES.filter(x => used.has(x.id)).map(x => [x.id, [x.name, ...langs.map(d => d[x.id]?.title ?? x.name)].map(short)]), ...SIGHT_NAMES];
+  const names = [...new Map(Object.values(SIGHTS).flat().map(x => [x[0], x[4]]))];
   fs.writeFileSync(path.join(ROOT, 'drive/data/spot_names.json'), `{\n${names.map(([id, n]) => `"${id}":${JSON.stringify(n)}`).join(',\n')}\n}\n`);
   // 跟 core/greet.js 一樣只算離起步、離停車點夠遠的；第一排是一般的車，第二排是煞得慢的機車牽引列車
   const legs = files.filter(t => t.spots?.length).map(t => {

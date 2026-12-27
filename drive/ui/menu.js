@@ -133,7 +133,7 @@ function sourceTag(vehicle, field) {
 const INSIDE = [[/\bLine\//i, 'LINE'], [/\bBarcelona\b/i, 'Threads'], [/Instagram/i, 'Instagram'], [/FBAN|FBAV|FB_IAB/i, 'Facebook'], [/MicroMessenger/i, 'WeChat'], [/musical_ly|Bytedance/i, 'TikTok']];
 function inside() {
   const ua = navigator.userAgent, known = INSIDE.find(([app]) => app.test(ua));
-  if (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches) return null;
+  if (top !== self || navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches) return null;
   const ios = /iPhone|iPad|iPod/.test(ua) && /AppleWebKit/i.test(ua) && !/\bSafari\/|CriOS|FxiOS|EdgiOS/i.test(ua), android = /Android/i.test(ua) && /;\s?wv\)/.test(ua);
   return known ? known[1] : ios || android ? '' : null;
 }
@@ -273,7 +273,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
 
     const header = (title, step, sub) => h('header', { class: 'dm-head' },
       s.view === 'lines' && !s.trail.length
-        ? h('a', { class: 'dm-back', href: '../' }, t('menu.home'))
+        ? h('a', { class: 'dm-back', href: '../', target: '_top' }, t('menu.home'))
         : h('button', { class: 'dm-back', type: 'button', onclick: back }, t('menu.back')),
       h('div', { class: 'dm-plate' },
         h('h1', null, title),

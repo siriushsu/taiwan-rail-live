@@ -87,7 +87,7 @@ export function trainSound({ unit, ctx, out, cover, outside }) {
   const level = ctx.createGain(), heard = ctx.createAnalyser(), mix = ctx.createGain(), wave = new Float32Array(heard.fftSize);
   level.gain.value = 10 ** (dB / 20); mix.gain.value = 0;
   level.connect(heard); heard.connect(mix); mix.connect(out);
-  let car, audio, drive, beeps, was, last = null, held = true, late = true, settle = 0, silent = 0, wired = false, shown = 0, under = 0, taken = false, over = false;
+  let car, audio, drive, beeps, was, last = null, held = true, late = true, settle = 0, silent = 0, wired = false, shown = 0, under = 0, taken = false, over = false, node = null;
 
   const show = (value, tau) => { if (value !== shown) mix.gain.setTargetAtTime(shown = value, ctx.currentTime, tau); };
   // 正在響的開關門聲與會車聲也收掉，接回來才不會冒出半截
@@ -101,6 +101,7 @@ export function trainSound({ unit, ctx, out, cover, outside }) {
   function stop() {
     if (over) return;
     over = true; car = null; show(0, .005); audio?.stop(); document.removeEventListener('visibilitychange', hide);
+    if (node) node.onprocessorerror = null;   // 不解掉的話，音訊暫停期間會一直留著整個車窗頁
     if (taken) { taken = false; cover(false, .05); }
     setTimeout(() => mix.disconnect(), 150);
   }
@@ -117,7 +118,7 @@ export function trainSound({ unit, ctx, out, cover, outside }) {
     const got = await audio.start();
     if (over) return;
     if (!got) throw Error('沒有 AudioWorklet');
-    got.node.onprocessorerror = () => fail('聲音程式停了');
+    node = got.node; node.onprocessorerror = () => fail('聲音程式停了');
     if (!await got.loaded) throw Error('素材沒有載齊');
     if (over) return;
     const { doorClose, beep } = got.profile.bank?.shots || {};
