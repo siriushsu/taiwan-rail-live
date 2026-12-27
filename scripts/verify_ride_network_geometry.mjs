@@ -48,7 +48,7 @@ function checkForest({id, runs, parallel}, at) {
 }
 // 車包在 neighbors 之後另畫站場側線。第一點吸到指定股道，下一點直接用車包橫距，
 // 只檢查平行股道的里程是否連續，會漏掉這兩點之間突然橫移的情況。
-function checkForestSpurs({id, stations}, physical, at, pack) {
+function checkSpurs({id, stations}, physical, at, pack) {
   const source = pack.match(/const spurs1221=(\{[^\n]+?\})\[/);
   assert(source, id + ' 缺站場側線');
   let n = 0, worst = 0;
@@ -68,11 +68,27 @@ function checkForestSpurs({id, stations}, physical, at, pack) {
       const dx = b[0] - a[0], dy = b[1] - a[1];
       const delta = ((q[0] - p[0]) * dy - (q[1] - p[1]) * dx) / Math.hypot(dx, dy);
       const error = Math.abs(delta - expected);
+      if (id.startsWith('thsr-')) {
+        // 車包只將端點吸到鄰軌，距端點 2 m 起用表內橫距。逐格檢查，以免把急折推到下一格。
+        assert(error < .03, `${leg} ${m} m 側線接頭橫距差 ${error.toFixed(3)} m`);
+        let last = delta, slope;
+        for (let d = 2; d <= 44; d += 2) {
+          const x = j ? m - d : m + d, k = points.findIndex(v => v[0] >= x);
+          assert(k > 0);
+          const [lo, y] = points[k - 1], [hi, z] = points[k];
+          const lateral = y + (z - y) * (x - lo) / (hi - lo), step = lateral - last;
+          assert(Math.abs(step) < .2 && (slope == null || Math.abs(step - slope) < .05),
+            `${leg} ${x} m 側線急折，前後兩格橫移 ${slope}、${step} m`);
+          last = lateral;
+          slope = step;
+        }
+      }
       assert(error < .25, `${leg} ${m} m 側線接頭橫移 ${error.toFixed(3)} m`);
       worst = Math.max(worst, error);
       n++;
     }
   }
+  if (id.startsWith('thsr-')) assert.equal(n, 3, id + ' 台中站側線接頭數量');
   assert(n, id + ' 未驗到站場接頭');
   console.log(`${id} ${n} 個站場接頭，與車包橫距最大差 ${worst.toFixed(3)} m`);
 }
@@ -104,7 +120,7 @@ for (const folder of ['', 'all/']) {
     assert(points.every((p, i) => !i || p[3] > points[i - 1][3]), id + ' 里程非遞增');
     const at = curve.position(points, line, {s:0});
     if (id.startsWith('afr-')) checkForest(physical, at);
-    if (id.startsWith('afr-main-1-')) checkForestSpurs(line, physical, at, read(folder + 'packs/' + routes[id].pack));
+    if (/^(afr-main-1|thsr-main)-/.test(id)) checkSpurs(line, physical, at, read(folder + 'packs/' + routes[id].pack));
     if (stations[0].name === stations.at(-1).name) checkLoop(line, at, points, physical);
     n++;
     for (let i = 1; i < stations.length; i++) {
