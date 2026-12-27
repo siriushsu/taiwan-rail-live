@@ -94,9 +94,10 @@ export function position(G, t, T) {
     const nx = st[k + 1];
     if (nx && T > d && T < nx[1]) {
       const s0 = G.stations[j].s, s1 = G.stations[nx[0]].s, L = Math.abs(s1 - s0);
-      const De = runTime(G, j, nx[0], nx[1] - d);
+      // 高鐵每一段自己帶行車曲線（hsr.mjs）
+      const De = nx[5] ? nx[1] - d : runTime(G, j, nx[0], nx[1] - d);
       if (T - d > De) return { s: s1, at: nx[0], dwell: true, v: 0, k: k + 1, early: true };
-      const f = profile(L, De, acc, st[k][3], nx[3]), x = f(T - d);
+      const f = nx[5] || profile(L, De, acc, st[k][3], nx[3]), x = f(T - d);
       const v = f(T - d + 0.5) - f(T - d - 0.5);
       return { s: s0 + Math.sign(s1 - s0) * x, at: null, dwell: false, v, k, from: j, to: nx[0] };
     }

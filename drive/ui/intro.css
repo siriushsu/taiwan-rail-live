@@ -43,7 +43,7 @@ body:has(> .di:not(.out)) :is(#hud, #controls) { visibility: hidden; }   /* 儀�
 .di[data-state=ready] .dm-go { animation: di-call 1.6s ease-in-out infinite; }
 .di-line { min-height: 1.45em; color: var(--muted); font-size: .86em; text-align: center; text-wrap: balance; }
 .di[data-state=fail] .di-line { color: var(--red); font-weight: 700; }
-.di-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 18px; }
+.di-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 18px; margin-top: 12px; }   /* 離「出發」遠一點，按偏了不會變成離開 */
 .di-links button { min-height: 44px; padding: 0 6px; border: 0; background: none; color: var(--navy); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 
 /* 三張步驟圖：踏板的顏色跟開車時的一樣 */
@@ -104,7 +104,7 @@ body:has(> .di:not(.out)) :is(#hud, #controls) { visibility: hidden; }   /* 儀�
   .di-line { order: -1; flex: 1 1 100%; }
   .di-line:empty { min-height: 0; }
   .di .dm-go { flex: 1 1 110px; line-height: 1.2; }
-  .di-links { font-size: .92em; }
+  .di-links { margin-top: 0; font-size: .92em; }
 }
 @media (orientation: landscape) and (max-height: 345px) {   /* 最矮的：三個步驟跟「出發」一次看得完 */
   .di section { grid-template-columns: minmax(0, .8fr) minmax(0, 1.3fr); padding-top: 8px; padding-bottom: 2px; }

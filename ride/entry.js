@@ -636,6 +636,15 @@
   }
   const catalog = new WeakMap();
   const api = window.S21Trips;
+  // 臺南段看哪一份：現在的地下線，或 2026-10-17 切換前的地面線（車窗頁帶 tainan=ground）。這個分頁選了就一直用，新開的網頁回到地下線
+  const GROUND = 'railisland.ride.tainan', FIRST = { 'tra-west-south-a':29, 'tra-west-south-b':14 }; // 兩份不一樣的是連續兩段站間：大橋－臺南－保安
+  const viaTainan = plan => !!plan?.parts.some(p => p.first <= FIRST[p.line] + 1 && p.last >= FIRST[p.line]);
+  window.RideTainan = {
+    passes: tr => viaTainan(getPlan(tr)),
+    get ground() { try { return !!sessionStorage.getItem(GROUND); } catch (e) { return false; } },
+    set ground(on) { try { if (on) sessionStorage.setItem(GROUND,'1'); else sessionStorage.removeItem(GROUND); } catch (e) {} },
+  };
+  const surface = plan => window.RideTainan.ground && viaTainan(plan);
   function link(m, plan, date) {
     const q = new URLSearchParams({line:m.line, stop:m.leg, externalPlan:'1', train90:plan.train});
     if (date) q.set('date90',date);
@@ -643,6 +652,7 @@
     q.set('time90',[m.sec / 3600,m.sec / 60 % 60,m.sec % 60].map(two).join(':'));
     const initial = typeof LANDSCAPE_Q !== 'undefined' ? LANDSCAPE_Q : new URLSearchParams(location.search);
     for (const option of ['trees', 'twilight']) if (initial.get(option) === '0') q.set(option, '0');
+    if (surface(plan)) q.set('tainan','ground');
     return (m.line.startsWith('afr-') ? './ride/all/view/?' : './ride/tra/view/?') + q;
   }
   function getPlan(tr) {
@@ -719,7 +729,7 @@
       (m.sec>=86400 || schedWrapT(tr.stops,state.simSec,0)>=86400);
     const date = tr._sleighTrip?.day || (crossed && (tr._rday||tr.stops._rosterDay)) ||
       (tr.sys === 'tra_sched' && traRunDay(tr)) || tr._rday || state.wallDay || '';
-    const key = ['trip23',tr.sys,date,plan.train,tr.stops[0].depSec,plan.parts[0].line,plan.parts[0].first,tr.stops.length].join(':');
+    const key = ['trip23',tr.sys,date,plan.train,tr.stops[0].depSec,plan.parts[0].line,plan.parts[0].first,tr.stops.length,surface(plan) ? 'ground' : ''].join(':');
     const label = tr.xmasSleigh ? '聖誕老人雪橇 往 '+m.term : tr.loopName ? tr.loopName + ' ' + tr.train + ' 次 往 ' + m.term : (tr.sys === 'afr_sched' ? '阿里山林鐵 ' : '台鐵 ') + trainDisplayNo(tr) + ' 次 往 ' + m.term;
     // 等候載入器的時間仍算在地圖班表內，於送出前重新定位。
     let opened = false, loaded = false, error = null, feed = null, sent = 0;
@@ -1863,6 +1873,7 @@
     const ride = new URL(t.url, location.href).searchParams, no = ride.get('train90');
     const sec = ride.get('time90')?.split(':').reduce((a, b) => a * 60 + +b, 0) ?? state.simSec;   // 誤點的車，班表走到的時刻跟現在不同
     const q = new URLSearchParams({ line: ride.get('line'), stop: ride.get('stop'), sec: Math.round(sec) });
+    if (ride.has('tainan')) q.set('tainan', ride.get('tainan'));
     if (/^\d+$/.test(no) && !state.followTrain?.loop) q.set('no', no);   // 環島車是虛構的，接手那段時刻最近的一班
     const p = placed(t), f = t.m.frac ?? t.m.t / t.m.run;
     if (p) {                                               // 開車頁從地圖此刻畫的這個位置、這個速度接著開
@@ -2515,6 +2526,7 @@
     const q=new URLSearchParams({line:line.id,stop:leg,sec:Math.round(s.sec)});
     if (/^\d+$/.test(no)) q.set('no',no);
     const car=w.core90.trip?.fleet39?.id;
+    if (new URLSearchParams(w.location.search).get('tainan')==='ground') q.set('tainan','ground');
     if (car) q.set('car',car);   // 正坐著哪一款車，駕駛台才不會換了樣子
     q.set('from','ride');
     const at=w.ride?.state,tidy=w.document.createElement('style');
@@ -2557,6 +2569,13 @@
       return !!(t && await board(t,'transport'));
     },
     exit:()=>exitRide('transport'),
+    // 同一班車換一份沿線資料，要重新上車。只載一個系統的那一頁沒有地圖可回，整頁重開
+    async again(){
+      if (lite) return reopen({ lite:true, say:boarding(cur?.label) });
+      if (window.RailRide) return RailRide.realign(); // App 的外殼
+      exitRide('transport');
+      return this.enter();
+    },
     transfer:lite ? transfer : null
   });
   // 車窗、行程與天色共用同一個可暫停的時鐘。地圖停畫期間仍更新環境橋接。

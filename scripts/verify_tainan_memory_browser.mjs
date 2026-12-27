@@ -271,7 +271,7 @@ async function lastDayChecks(page,{engine,width,height,click,out}){
   const paint=hex=>page.evaluate(([id,hex])=>{const m=tainanMemory,model=m.models.get(id),scene=model.group.parent;
    if(hex!=null&&!window.__paint){let Basic=null;scene.traverse(o=>{if(!Basic&&o.isMesh&&o.material?.type==='MeshBasicMaterial')Basic=o.material.constructor;});const saved=[];for(const car of model.cars)car.traverse(o=>{if(o.isMesh)saved.push([o,o.material]);});window.__paint={Basic,saved,mats:[]};}
    const p=window.__paint;
-   if(hex!=null){const mat=new p.Basic({color:hex});p.mats.push(mat);for(const [o,orig] of p.saved)o.material=Array.isArray(orig)?orig.map(()=>mat):mat;return p.saved.length;}
+   if(hex!=null){const mat=new p.Basic({color:hex,toneMapped:false});p.mats.push(mat);for(const [o,orig] of p.saved)o.material=Array.isArray(orig)?orig.map(()=>mat):mat;return p.saved.length;}
    for(const [o,orig] of p.saved)o.material=orig;for(const mat of p.mats)mat.dispose();delete window.__paint;return 0;},[tr.id,hex]);
   await setGlow(false);await frames();const without=await page.screenshot({clip:box});
   const painted=await paint(0x000000);assert.ok(painted>0,name+' 找不到車身網格，車身遮罩是空轉');await frames();const mBlack=await page.screenshot({clip:box});await paint(0xffffff);await frames();const mWhite=await page.screenshot({clip:box});
@@ -295,7 +295,7 @@ async function lastDayChecks(page,{engine,width,height,click,out}){
  const marks={};
  await step('地面最後一班 3782：23:05 金色標籤看得見、車身四周金色光暈真的畫出來、不染車身',async()=>{
   marks.ground=await markCheck(gm,{text:'地面最後一班 3782',sec:83100,name:'3782 地面最後一班',file:'mark-3782',
-   hueOk:L=>{const h=toHsl(cssRgb(L.bg));return h.h>=38&&h.h<=52&&h.s>.6;},colorOk:([r,g,b])=>r>=200&&g>=140&&r-b>=60&&g-b>=30});
+   hueOk:L=>{const h=toHsl(cssRgb(L.bg));return h.h>=38&&h.h<=52&&h.s>.6;},colorOk:c=>{const h=toHsl(c);return h.h>=38&&h.h<=52&&h.s>=.4;}});   // 看色相與飽和度：22 點後底色是夜景，不能用絕對亮度當門檻；夠不夠明顯由 pixelDiff 的逐像素變化量管
  });
  await step('最後南下 145：標籤文字、深紅配色、紅色光暈真的畫出來、不染車身',async()=>{
   const at=sm.stops.find(isTainan).arrSec+5;
@@ -865,15 +865,17 @@ for(const [engine,type] of Object.entries({chromium,webkit})){
   // 施工外罩預設蓋上，按鈕可拿掉再蓋回。
   const wrapState=()=>page.evaluate(()=>[tainanMemory.wrap?.visible,document.getElementById('wrap').textContent]);
   assert.deepEqual(await wrapState(),[true,'拿掉外罩']);await click('#wrap');assert.deepEqual(await wrapState(),[false,'蓋回外罩']);await click('#wrap');assert.deepEqual(await wrapState(),[true,'拿掉外罩']);
-  // 周邊建物改成低細節網格：網格在場景裡，群組、材質、頂點數與 model.json 一致，
-  // 香格里拉飯店塔身（封存輪廓漏收、另依 OSM 部件補上的 255990928）也在。
-  assert.deepEqual(await page.evaluate(()=>{const s=tainanMemory.surroundings,n=s?.meta?.lods?.near;return [!!s?.mesh?.parent,n?.drawGroups?.length>0&&s.mesh.geometry.groups.length===n.drawGroups.length,Array.isArray(s?.mesh?.material)&&s.mesh.material.length===n?.drawGroups?.length,s?.mesh?.geometry?.attributes?.position?.count===n?.vertexCount,!!s?.meta?.buildings?.some(b=>b.id===255990928&&b.minHeightM===24)];}),[true,true,true,true,true],'周邊建物網格沒有完整載入');
+  // 街廓：站前近景時，畫面內的街塊都換成近景版（店面、車、路燈），不與簡化版重疊；拉到最近時路人與軌枕要在（矮畫面的站前近景裡它們不到一個像素，會收掉）。
+  const near=()=>page.evaluate(()=>{const e=tainanMemory.env,v=e.tiles.filter(t=>t.near?.visible);return {near:v.length,both:e.tiles.filter(t=>t.near?.visible&&t.far?.visible).length,empty:v.filter(t=>!t.near.children.length&&!t.near.isMesh).length,crowd:e.rail.crowd.visible,sleepers:e.rail.near.visible,platforms:!!e.rail.group.getObjectByName('tainan-platforms')};});
+  await page.waitForFunction(()=>tainanMemory.env.tiles.some(t=>t.near?.visible),null,{timeout:15000});await page.waitForTimeout(600);
+  const city=await near();assert.ok(city.near>0,'近景沒有任何街塊');assert.deepEqual([city.both,city.empty,city.platforms],[0,0,true],'近景的街塊或月台不對');
   // 放大極限 34 公尺：從舊站近景連按放大，視野高度停在 34 m、不會更近。
   for(let i=0;i<8;i++)await click('#zoomin');assert.equal(await page.evaluate(()=>Math.round((tainanMemory.camera.top-tainanMemory.camera.bottom)*1000)/1000),34);
-  // 馬路：柏油、人行道、路緣、白線、黃線五層網格都在場景裡、不是空的；
-  // 標線只有 12～15 cm 寬，放大到 34 m 時完全不透明，切到全線時淡出、不畫（每個像素幾公尺，畫了只會閃爍）。
-  assert.deepEqual(await page.evaluate(()=>{const m=tainanMemory.roads?.meshes||{};return ['asphalt','sidewalk','curb','white','yellow'].map(k=>!!m[k]?.parent&&m[k].geometry.attributes.position.count>0).concat([m.white?.visible,m.white?.material.opacity,m.yellow?.material.opacity]);}),[true,true,true,true,true,true,1,1],'馬路網格或 34 m 的標線不對');
-  await click('#overview');assert.deepEqual(await page.evaluate(()=>{const m=tainanMemory.roads.meshes;return [m.white.visible,m.white.material.opacity,m.yellow.visible];}),[false,0,false],'全線視角的標線沒有淡出');
+  const closest=await near();assert.deepEqual([closest.near>0,closest.both,closest.crowd,closest.sleepers],[true,0,true,true],'34 m 時街塊、路人或軌枕不對');
+  // 全線：每一塊都要建好、換回簡化版，近景細節（路人、軌枕、標線）收掉。
+  await click('#overview');await page.waitForFunction(()=>tainanMemory.env.ready(),null,{timeout:30000});await page.waitForTimeout(400);
+  assert.deepEqual(await near(),{near:0,both:0,empty:0,crowd:false,sleepers:false,platforms:true},'全線視角沒有收掉近景細節');
+  assert.ok(await page.evaluate(()=>tainanMemory.env.tiles.filter(t=>t.far?.visible).length)>100,'全線視角只看得到一小部分街塊');
   await click('#station');
   // EMU3000 集電弓車的位置與朝向（維基編組表：1 號車在屏東／高雄端，集電弓在第 3、7 節靠 1 號車端、第 10 節靠 12 號車端；
   // 網格的集電弓在 -X 端，flip＝轉 180° 後集電弓朝行進前方）。期望值直接寫編組表推出來的結果，不照頁面的排法算。

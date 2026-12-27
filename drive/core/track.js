@@ -77,6 +77,12 @@ export function createTrack(data, stock = 'regular', length = null) {
   };
 }
 
+// 臺南段開哪一份：現在的地下線，或 2026-10-17 切換前的地面線（車窗頁帶 tainan=ground）。一次只開一趟，載入前由 main.js 設定
+export const tainan = { ground: false };
+// 兩份不一樣的站間：大橋－臺南－保安
+const TAINAN = { 'tra-west-south-a': [29, 30], 'tra-west-south-b': [14, 15] };
+export const inTainan = (dirId, legIndex) => !!TAINAN[dirId]?.includes(legIndex);
+
 let names;
 const spotNames = () => names ??= fetch(new URL('../spot_names.json', DATA)).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
 
@@ -92,11 +98,12 @@ async function named(data) {
 }
 
 export async function loadTrack(dirId, { vehicle } = {}) {
-  if (!files.has(dirId)) {
-    const file = fetch(new URL(`${dirId}.json`, DATA)).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`線路資料 ${dirId}：${r.status}`))))
+  const key = tainan.ground && TAINAN[dirId] ? `../track_ground/${dirId}` : dirId;
+  if (!files.has(key)) {
+    const file = fetch(new URL(`${key}.json`, DATA)).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`線路資料 ${dirId}：${r.status}`))))
       .then((data) => (data.spots ? named(data) : data));
-    file.catch(() => files.delete(dirId));
-    files.set(dirId, file);
+    file.catch(() => files.delete(key));
+    files.set(key, file);
   }
-  return createTrack(await files.get(dirId), STOCK[vehicle?.id], vehicle?.lengthM);
+  return createTrack(await files.get(key), STOCK[vehicle?.id], vehicle?.lengthM);
 }

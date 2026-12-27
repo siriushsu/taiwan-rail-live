@@ -8,7 +8,7 @@ import {stockOf,salonOf} from './stock.mjs'
 
 const raf=()=>new Promise(resolve=>requestAnimationFrame(resolve))
 async function local(path,prefix){
- const url=new URL(path,document.baseURI)
+ const url=new URL(window.tainanGround?.file(path)??path,document.baseURI) // 臺南段看切換前的地面線時換檔（ground/tainan.js）
  if(url.origin!==location.origin||url.pathname.startsWith('/api/'))throw Error('試乘只讀同源資料')
  const r=await fetch(url)
  if(!r.ok)throw Error(path+' '+r.status)

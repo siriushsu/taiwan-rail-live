@@ -60,6 +60,20 @@ for (const t of TAIL) {
   }
   fs.writeFileSync(L.files[1], L.bend.head + JSON.stringify(bend) + L.bend.tail); console.log(t.id, `接長到 ${p.at(-1)[3]}`);
 }
+// 高鐵嘉義往北：站南邊不停的車走的中間那股，開頭少了約 170 公尺，照南下方向的同一條軌往回接到本線
+const HEAD = [{id: 'thsr-main-b', dir: 'ride/all/runtime/', like: 'thsr-main-a', way: '706686414', first: 93097.14, from: 92918}];
+for (const t of HEAD) {
+  const L = load(t.dir, t.id), other = load(t.dir, t.like), {v: bend} = L.bend, p = bend.parallel.find(u => Math.abs(u[0][3] - t.first) < 1 && u.length > 9);
+  if (!p) { if (bend.parallel.some(u => Math.abs(u[0][3] - t.from) < 40)) { console.log(t.id, '接過了'); continue; } throw Error(`${t.id} 找不到從 ${t.first} 開始的那一股，先看過再改`); }
+  left++; if (check) { console.log(t.id, '還沒接'); continue; }
+  const type = other.body.v.types.findIndex(q => q.way === t.way), track = other.bend.v.parallel.find(u => u.some(q => q[4] === type)), join = p[0], add = [];
+  for (let s = t.from; s < t.first - 5; s += 10) {
+    const o = L.at(s); let hit = null;   // 本線這一點往旁邊看，那條軌在幾公尺外
+    for (let i = 1; i < track.length; i++) { const [u, v] = [track[i - 1], track[i]], f = q => (q[0] - o.E) * -o.y + (q[1] - o.N) * o.x, a = f(u), b = f(v); if (a * b > 0 || a === b || Math.hypot(u[0] - o.E, u[1] - o.N) > 200) continue; const r = a / (a - b), w = (u[0] + (v[0] - u[0]) * r - o.E) * o.x + (u[1] + (v[1] - u[1]) * r - o.N) * o.y; if (hit === null || Math.abs(w) < Math.abs(hit)) hit = w; }
+    if (hit !== null && Math.abs(hit) < 12) add.push([round(o.E + o.x * hit, 1000), round(o.N + o.y * hit, 1000), round(o.h, 1000), round(s, 100), join[4]]);
+  }
+  p.unshift(...add); fs.writeFileSync(L.files[1], L.bend.head + JSON.stringify(bend) + L.bend.tail); console.log(t.id, `往回接到 ${p[0][3]}，補 ${add.length} 點`);
+}
 // 側別待考的站，場景包預設放左邊；另有一份放右邊的名單，把這兩站加進去
 const RIGHT = ['tmrt-TG-a/G0', 'tmrt-TG-a/G3'], side = src => {
   if (src.includes(`"${RIGHT[0]}"`)) return src; const hit = [...src.matchAll(/=\["tymc-A-a\/A16",/g)]; if (hit.length !== 1) throw Error(`右側月台的名單找到 ${hit.length} 份，應該是 1 份`);

@@ -2,7 +2,7 @@
 import { loadLines } from '../core/lines.js';
 import { daily, loadBook } from '../core/daily.js';
 import { takeover } from '../core/takeover.js';
-import { underground } from '../core/track.js';
+import { inTainan, underground } from '../core/track.js';
 import { status as unlocked, suggest } from '../core/unlock.js';
 import { GROUPS } from '../data/unlocks.js';
 import { VEHICLES, byId } from '../data/vehicles.js';
@@ -190,7 +190,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
     const s = {
       ...loadPrefs(), view: 'lines', page: {}, trail: wanted ? [['lines', {}], ['garage', {}]] : [], mode: 'free', query: '', line: null, dir: null, got,
       fromStop: 0, toStop: 1, vehicleId: null, wanted: byId(wanted), locked: null, consistId: null, service: null, date: now.date,
-      time: now.sec >= 5 * 3600 && now.sec < 22 * 3600 ? 'now' : 'day', task: null,
+      time: now.sec >= 5 * 3600 && now.sec < 22 * 3600 ? 'now' : 'day', task: null, ground: false,
     };
     // 每一頁捲到哪、搜尋了什麼、「其他車種」有沒有打開，返回時還原
     const go = view => { s.page.y = window.scrollY; s.trail.push([s.view, s.page]); s.view = view; s.page = {}; s.got = []; render(); window.scrollTo(0, 0); };
@@ -230,6 +230,9 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
     });
 
     const startSec = () => s.time === 'now' ? taipeiNow().sec : TIMES[s.time] ?? s.time;
+    // 這趟會不會開過臺南地下化的那兩段站間。照班次開到本線終點時會接著開下一條線，整班車都要看
+    const viaTainan = () => (s.service ? s.service.legs.slice(s.service.legs.findIndex(l => l.dirId === s.dir.id && l.legIndex === s.fromStop)).filter(l => l.dirId !== s.dir.id || l.legIndex < s.toStop)
+      : Array.from({ length: s.toStop - s.fromStop }, (_, i) => ({ dirId: s.dir.id, legIndex: s.fromStop + i }))).some(l => inTainan(l.dirId, l.legIndex));
     // 挑戰借用選好的那一班車。換別的難度、換車、換線就還原成原本的設定
     const drop = () => { if (s.duty) Object.assign(s, s.duty.before, { duty: null }); };
     function finish() {
@@ -245,7 +248,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
           mode: s.mode, dirId: s.dir.id, fromStop: s.fromStop, toStop: s.toStop, vehicleId: s.vehicleId,
           service: s.service, date: s.date, startSec: startSec(),
           weather: WEATHER[s.weather] ?? 'auto', assist: s.assist, simple: PEDALS.includes(s.assist) || s.simple, events: s.events,
-          ...(s.consistId && { consistId: s.consistId }),
+          ...(s.consistId && { consistId: s.consistId }), ...(s.ground && !s.duty && viaTainan() && { ground: true }),
           ...(s.duty && { duty: s.duty, span: s.duty.span, assist: 'real', simple: s.simple, events: false }),
         };
       }
@@ -574,6 +577,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
         !fixed && lengths.length > 1 && h('div', { class: 'dm-seg dm-lengths' }, lengths.map(([end, text]) => h('button', {
           type: 'button', 'aria-pressed': String(+end === s.toStop), onclick: () => { s.toStop = +end; render(); },
         }, text))),
+        !s.task && !s.duty && viaTainan() && choice('menu.tainan', [[false, t('menu.tainan.now')], [true, t('menu.tainan.ground')]], s.ground, v => { s.ground = v; }, t('menu.tainan.note')),
         advanced,
         h('div', { class: 'dm-bar' }, s.task?.key && raceChoice(s.task), h('button', { type: 'button', class: 'dm-go', id: 'menuGo', onclick: finish }, t('menu.ready'))),
       ];
@@ -774,6 +778,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
     }
     if (from?.duty) return resume(from);
     const q = from ?? new URLSearchParams(location.search);
+    s.ground = q.get('tainan') === 'ground';
     if (location.search.length > 1) tidy();
     if (q.has('stop')) takeOver(q); else challenge(q);
   });

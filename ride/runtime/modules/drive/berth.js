@@ -16,9 +16,8 @@
   let film = null;                         // 重播中：{off 離停車點幾公尺, v}，本車畫在那裡，真的車不動
 
   // ── 這一站 ──────────────────────────────────────────
-  // 最低畫質、沒有真實比例車身的車不演
-  const able = () => !!(w.RideOutside?.fits && !w.RideOutside.error && w.RideDrive?.leg && w.ride?.trip?.style?.to &&
-    w.rideQuality?.loaded !== 'light' && new URLSearchParams(location.search).get('quality') !== 'low');
+  // 沒有真實比例車身的車不演
+  const able = () => !!(w.RideOutside?.fits && !w.RideOutside.error && w.RideDrive?.leg && w.ride?.trip?.style?.to);
   const can = () => on || !!(job?.ok && job.trip === w.ride?.trip && able() && w.RideOutside.ready && !document.hidden);
 
   function prepare({tol} = {}) {

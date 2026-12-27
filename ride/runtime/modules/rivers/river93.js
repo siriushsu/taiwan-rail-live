@@ -1,0 +1,152 @@
+// 河水。圖磚裡的河只是一片跟著地形起伏的地面，這裡替它補上真正的水：河床順著水流挖出河道，再鋪一片水面。
+// 水位由 scripts/build_ride_rivers.mjs 整條河一起算，只會往下游降，跨圖磚也接得上。
+// 資料在 river93/，一檔是南北 20 公里，開到那裡才下載；對不上圖磚內容的就照原樣畫。
+(() => {
+  const load = window.loadRideResource;
+  if (window.river93 || !load || typeof CompressionStream !== 'function' || new URLSearchParams(location.search).get('river93') === '0') return;
+  const HOME = new URL('river93/', document.currentScript.src).href, files = new Map(), levels = new Map();
+  const S = window.river93 = { tiles: 0, skipped: 0, sheets: 0, tris: 0, levels };
+  const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const pipe = (data, way) => new Response(new Blob([data]).stream().pipeThrough(way));
+  const band = n => {
+    if (!files.has(n)) files.set(n, fetch(HOME + n + '.json').then(r => r.ok ? r.json() : {}).catch(() => (files.delete(n), {})));
+    return files.get(n);
+  };
+
+  async function fix(id) {
+    const packed = (await band(+id.split('_N')[1] >> 4))[id], table = window.__railTerrain;
+    if (!packed || !table?.[id]) return;
+    const [text, buf] = await Promise.all([pipe(bytes(table[id]), new DecompressionStream('gzip')).text(), pipe(bytes(packed), new DecompressionStream('deflate-raw')).arrayBuffer()]);
+    const b = new Uint8Array(buf), cut = text.indexOf(']', text.indexOf(']') + 1), [H, L] = JSON.parse(text.slice(0, cut + 1) + ']');
+    let sum = 2166136261, p = 4;
+    for (let k = 0; k < 4225; k++) sum = Math.imul(sum ^ L[k], 16777619);
+    if (sum >>> 0 !== ((b[0] << 24 | b[1] << 16 | b[2] << 8 | b[3]) >>> 0)) return void S.skipped++;
+    const next = () => { let x = 0, s = 0, c; do { c = b[p++]; x |= (c & 127) << s; s += 7; } while (c & 128); return x & 1 ? -(x + 1) / 2 : x / 2; };
+    const code = new Uint8Array(4225), W = new Float32Array(4225).fill(NaN), edge = [];
+    for (let k = 0; k < 4225;) { const n = next(), c = b[p++]; code.fill(c, k, k + n); k += n; }
+    for (let k = 0, w = 0; k < 4225; k++) {
+      const c = code[k];
+      if (!c) { if (L[k] === 0 && H[k] >= 95) L[k] = 1; continue; } // 沒算到的池塘與小溝維持原本的水色
+      if (c > 5) H[k] = L[k] = 0; // 海平面的水：沉到海面下，露出車包那片有倒影的海面
+      if (c === 7) continue;
+      if (c > 2) W[k] = (w += next()) / 10;
+      if (c === 6) { edge.push(k); continue; } // 河水在這裡淡出，接到海面
+      if (c === 5) { H[k] += next(); continue; } // 岸坡
+      if (c > 2) H[k] = w - next(); else H[k] += next();
+      L[k] = c & 1 ? 34 : 35;
+      if (H[k] < 7 && c > 2 && H[k] < w) H[k] = L[k] = 0; // 太低的河底交給車包沉到海面下
+    }
+    const zip = new Uint8Array(await pipe('[' + JSON.stringify(H) + ',' + JSON.stringify(L) + text.slice(cut + 1), new CompressionStream('gzip')).arrayBuffer());
+    let s = '';
+    for (let i = 0; i < zip.length; i += 16384) s += String.fromCharCode(...zip.subarray(i, i + 16384));
+    table[id] = btoa(s);
+    W.kind = L;
+    W.edge = new Set(edge);
+    levels.set(id, W);
+    S.tiles++;
+  }
+  window.loadRideResource = node => {
+    const id = /\/tiles\/([\w-]+)\.js$/.exec(node.src)?.[1], done = node.onload;
+    if (id) node.onload = () => fix(id).catch(e => console.warn('河水', id, e)).then(done);
+    return load(node);
+  };
+
+  // 車包會在離眼睛近的河床上畫一層會動的水色，有了真的水面就不需要；借 bed92 的記號關掉
+  const g90 = window.ground90, wrap = g90?.wrap;
+  if (wrap) g90.wrap = function(mat, tile) {
+    const m = wrap.apply(this, arguments);
+    if (m && levels.has(tile?.id)) {
+      const f = m.userData.bed92 ??= new Uint8Array(4225), L = tile.data[1], W = levels.get(tile.id);
+      for (let k = 0; k < 4225; k++) if (L[k] % 64 > 33 && L[k] % 64 < 36 || !L[k] && W[k] === W[k] && !W.edge.has(k)) f[k] = 34;
+    }
+    return m;
+  };
+
+  const VERT = `attribute float deep;varying vec3 vP;varying float vD;
+void main(){vD=deep;vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
+  // 光線、天色與霧跟車包的海面同一組數值；倒影只算天空，不另外畫一遍風景
+  const FRAG = `uniform float night,rain,twilight,clock,cover47,thick;uniform vec3 solar,horizon;varying vec3 vP;varying float vD;
+float hash(vec2 q){vec3 r=fract(vec3(q.xyx)*vec3(.1031,.1030,.0973));r+=dot(r,r.yzx+33.33);return fract((r.x+r.y)*r.z);}
+float n(vec2 u){vec2 q=floor(u),a=fract(u);a=a*a*(3.-2.*a);return mix(mix(hash(q),hash(q+vec2(1,0)),a.x),mix(hash(q+vec2(0,1)),hash(q+vec2(1,1)),a.x),a.y);}
+void main(){
+ vec3 ray=vP-cameraPosition;float dist=length(ray);ray/=dist;
+ vec2 uv=mat2(.94,-.34,.34,.94)*vP.xz;
+ float near=1.-smoothstep(48.,185.,dist),calm=1.-smoothstep(120.,700.,dist);
+ float wind=n(uv*.047+clock*vec2(.05,.02)),low=n(uv*vec2(.34,.9)+vec2(.11,.43)*clock+wind);
+ float ripple=n(uv*vec2(.88,3.1)-clock*vec2(.04,.9)+low*1.13),fine=near>0.?n(uv*vec2(2.6,7.6)+clock*vec2(.51,1.3)+wind*1.56):.5;
+ vec2 slope=vec2((low-.5)*.05+(ripple-.5)*.03,(low-.5)*.04+(ripple-.5)*.06+(fine-.5)*.05*near)*(mix(.45,1.2,wind)+.5*rain)*mix(.35,1.,calm);
+ vec3 N=normalize(vec3(slope.x,1.,slope.y)),R=reflect(ray,N);
+ float up=max(R.y,0.);
+ vec3 sky=mix(vec3(.044,.212,.481),vec3(.083,.126,.256),twilight);
+ sky=mix(sky,vec3(.088,.126,.17),rain);sky=mix(sky,vec3(.4,.45,.5),cover47*.35);sky=mix(sky,vec3(.003,.008,.032),night);
+ sky=mix(horizon,sky,1.-exp(-up*4.2));
+ vec3 light=(1.-night*.94)*(1.-rain*.31)*mix(vec3(1.),vec3(.62,.4,.42),twilight);
+ vec3 body=mix(vec3(.034,.082,.082),vec3(.075,.14,.126),wind)*light;
+ float fres=pow(1.-max(dot(-ray,N),0.),4.);
+ vec3 col=mix(body,sky,clamp(.13+fres*.65,.16,.76));
+ float spec=clamp(dot(R,solar),0.,1.);
+ col+=mix(vec3(1.,.91,.79),vec3(1.,.52,.24),twilight)*(pow(spec,900.)*2.4+pow(spec,84.)*.13)*(1.-night)*(1.-rain);
+ float f=thick*thick*(dist>800.?6.4e5*pow(dist/800.,.85):dist*dist);
+ // 岸邊水淺，透出河床
+ gl_FragColor=vec4(mix(horizon,col,exp(-f)),smoothstep(-.02,.35,vD)*.97);
+ #include <colorspace_fragment>
+}`;
+  const mats = new WeakMap();
+  function paint(scene) {
+    if (mats.has(scene)) return mats.get(scene);
+    const sea = scene.children.find(o => o.isMesh && o.material.uniforms?.water47 && o.material.uniforms.reflection);
+    if (!sea) return null;
+    const u = sea.material.uniforms, uniforms = { thick: { value: 0 } };
+    for (const k of ['night', 'rain', 'twilight', 'clock', 'cover47', 'solar', 'horizon']) uniforms[k] = u[k];
+    const m = new sea.material.constructor({ uniforms, vertexShader: VERT, fragmentShader: FRAG, transparent: true });
+    m.name = 'river93';
+    mats.set(scene, m);
+    return m;
+  }
+  // 河床：水邊是濕的深砂，越高越乾越淺
+  const lin = h => [h >> 16, h >> 8 & 255, h & 255].map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+  const WET = lin(0x857d69), DRY = lin(0xb1a78c);
+  function sand(color, W, Y, L) {
+    for (let k = 0; k < 4225; k++) {
+      const c = L[k];
+      if (c !== 34 && c !== 35 && (c || W[k] !== W[k] || W.edge.has(k))) continue;
+      const x = W[k] === W[k] ? Math.min(1, Math.max(0, (Y(k) - W[k]) / 1.5)) : 1, a = x * x * (3 - 2 * x), q = .91 + .12 * (k * 421 % 97) / 97;
+      color.setXYZ(k, ...WET.map((v, i) => (v + (DRY[i] - v) * a) * q));
+    }
+  }
+  // 一塊場景要掛上去之前：替裡面每一塊圖磚鋪水面。只鋪有水的格子，岸線由水面跟地面相交自然形成
+  S.block = (block, scene) => {
+    for (const t of block.children) {
+      const W = levels.get(t.name), ground = W && t.children.find(o => o.name === 'ground' && !o.isInstancedMesh), pos = ground?.geometry.attributes.position;
+      if (!pos || pos.count < 4225 || t.children.some(o => o.name === 'river93')) continue;
+      const mat = paint(scene), Y = k => pos.getY(k), at = new Int32Array(4225).fill(-1), P = [], D = [], I = [];
+      if (!mat) return;
+      const put = k => { if (at[k] < 0) { at[k] = P.length / 3; P.push(k % 65 * 20, W[k], -(k / 65 | 0) * 20); D.push(W.edge.has(k) ? 0 : W[k] - Y(k)); } return at[k]; };
+      const flat = k => k % 65 < 64 && W[k] === W[k + 1] && W[k] === W[k + 65] && W[k] === W[k + 66] && [k, k + 1, k + 65, k + 66].every(a => !W.edge.has(a) && W[a] > Y(a) + .6);
+      for (let k = 0; k < 4160; k++) {
+        if (k % 65 === 64) continue;
+        if (flat(k)) { // 平的大片水面，一列併成一塊
+          const a = k;
+          while (flat(k + 1) && W[k + 1] === W[a]) k++;
+          I.push(...[a, k + 1, a + 65, a + 65, k + 1, k + 66].map(put));
+          continue;
+        }
+        for (const q of [[k, k + 1, k + 65], [k + 65, k + 1, k + 66]]) if (q.some(a => W[a] > Y(a)) && q.every(a => W[a] === W[a])) I.push(...q.map(put));
+      }
+      sand(ground.geometry.attributes.color, W, Y, W.kind);
+      if (!I.length) continue;
+      const G = ground.geometry, A = pos.constructor, g = new G.constructor();
+      g.setAttribute('position', new A(new Float32Array(P), 3));
+      g.setAttribute('deep', new A(new Float32Array(D), 1));
+      g.setIndex(I);
+      const m = new ground.constructor(g, mat);
+      m.name = 'river93';
+      m.renderOrder = -1;
+      m.onBeforeRender = (r, s) => { mat.uniforms.thick.value = s.fog?.density ?? 0; };
+      t.add(m);
+      m.updateMatrixWorld(true);
+      S.sheets++;
+      S.tris += I.length / 3;
+    }
+  };
+})();

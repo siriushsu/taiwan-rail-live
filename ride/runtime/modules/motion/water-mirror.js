@@ -4,13 +4,15 @@
 // 沒畫的時候，貼圖和它對應的投影都留著上一次的，跟車包兩次重畫之間的樣子一樣。
 const RAISE = .5; // 問的時候把水面墊高幾公尺：真的水面露出來之前就會先知道
 const EDGE = 190; // 濕地離眼睛多近才會映出倒影（著色器到 164 公尺為止）
+const LEVEL = .3; // 倒影從這個高度往上畫，比水面（.36）低一點，岸邊才不會露縫
 const LOW = 2;
 const FRESH = 6; // 回答超過幾格就不算數
+const SWAY = .05; // 轉頭差這麼多（弧度）就當格重畫
 const tile = /^E-?\d+_N-?\d+$/;
 const stats = { drawn: 0, skipped: 0, asked: 0, forced: 0 };
 const box90 = globalThis.waterMirror90 = { off: false, stats };
 const worlds = /* @__PURE__ */ new WeakMap(), edges = /* @__PURE__ */ new WeakMap(), idle = [];
-let frame = 0, skip = false, owed = false, painted = false, target = null, forced = null, answer = { seen: true, at: -99 }, asked = [], last = null, main = null;
+let frame = 0, skip = false, owed = false, painted = false, target = null, forced = null, answer = { seen: true, at: -99 }, asked = [], last = null, main = null, start = null, turn = null, aimed = null;
 
 const mirrored = (c) => c.isPerspectiveCamera && c.up.y === -1 && c.near === .21 && c.far === 4100;
 
@@ -94,23 +96,48 @@ function begin(st, camera) {
   frame++;
   settle();
   skip = false;
+  start = camera.quaternion.clone();
   if (box90.off || !main || !painted || !(st?.water47 > 0) || st.dry53) return;
   const gl = main.renderer.getContext();
   if (!water(main.scene, camera, gl)) return;
   listen(gl);
   // 眼睛比墊高的那一片還低時，它遮不到水面，問了不準。
   if (answer.seen || frame - answer.at > FRESH || camera.position.y < LOW || bank(camera.position)) {
-    // 省掉過，貼圖是舊的：讓車包這一格就重畫。
-    if (owed && !st.drag) {
+    // 省掉過，或者剛換了看的方向，貼圖是舊的：讓車包這一格就重畫。
+    if ((owed || turn && turn.angleTo(aimed ?? still(turn)) > SWAY) && !st.drag) {
       st.drag = true;
       forced = st;
       stats.forced++;
     }
   } else skip = true;
 }
+// 倒影的鏡頭在水面下往上看，水底的地面會擋在前面，整條河變成一片暗色。
+// 把投影的近平面換成水面，水面以下的東西就不會畫進來。車包每次重畫前都會重算投影，不用還原。
+function above(c) {
+  const p = c.projectionMatrix.elements, v = c.matrixWorldInverse.elements;
+  const x = v[4], y = v[5], z = v[6], w = -(x * v[12] + y * v[13] + z * v[14]) - LEVEL;
+  const k = 2 / (x * (Math.sign(x) + p[8]) / p[0] + y * (Math.sign(y) + p[9]) / p[5] - z + w * (1 + p[10]) / p[14]);
+  p[2] = x * k;
+  p[6] = y * k;
+  p[10] = z * k + 1;
+  p[14] = w * k;
+}
+const still = (q) => q.clone().identity();
+// 台鐵與高鐵的側窗是車包排好倒影之後才轉過去的，倒影還朝著車頭。照上一格實際轉了多少，把倒影也轉過去。
+function aim(c, at) {
+  aimed = turn;
+  if (!turn || !start || turn.angleTo(still(turn)) < .01) return;
+  const d = c.position.clone().set(0, 0, -1).applyQuaternion(turn.clone().multiply(start));
+  d.y *= -1;
+  c.lookAt(d.add(c.position));
+  c.updateMatrixWorld();
+  at?.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
+}
 // 回傳 true＝這一遍不用畫。
 export function mirror(s, c) {
-  if (s !== main?.scene || !mirrored(c)) return false;
+  if (s !== main?.scene) return false;
+  if (c === main.camera && start) turn = c.quaternion.clone().multiply(start.clone().invert());
+  if (!mirrored(c)) return false;
   const at = worlds.get(s)?.plane.material.uniforms.reproject.value;
   target = main.renderer.getRenderTarget();
   settle();
@@ -120,9 +147,11 @@ export function mirror(s, c) {
     if (at && last) at.copy(last);
     return true;
   }
+  aim(c, at);
   owed = false;
   painted = true;
   stats.drawn++;
+  above(c);
   if (at) last = at.clone();
   return false;
 }

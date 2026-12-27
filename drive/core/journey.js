@@ -1,5 +1,5 @@
 // 一趟車要走的路線：載入軌道、班次與號誌，換線的地方前後接起來，並準備車窗頁的網址與行程。
-import { loadTrack, underground } from './track.js';
+import { loadTrack, tainan, underground } from './track.js';
 import { buildRun, listServices } from './services.js';
 import { createBlocks } from './signals.js';
 import { LEAD } from './trip.js';
@@ -109,12 +109,14 @@ export function rideUrl(run, lines, vehicle, { weather, midway = 0 } = {}) {
   const no = /^dl(\d\d)$/.exec(vehicle.id)?.[1]; if (no) q.set('loco', `DL-${no}`);   // 林鐵柴油機車共用一份車身，號牌跟著選的車
   if (underground(line)) weather = { cloud: 0 };
   if (weather?.cloud !== undefined) q.set('tw1wx', `rain:${weather.rain || 0},fog:${weather.fog || 0},cloud:${weather.cloud || 0}`);
+  if (tainan.ground) q.set('tainan', 'ground');
   if (planned) q.set('externalPlan', 1);
   else if (page === 'all/view') {
     const skip = legs.filter((l) => !l.stops).map((l) => l.legIndex);
     q.set('s21from', first.legIndex);
     q.set('s21term', legs.at(-1).legIndex + 1);
     if (skip.length) q.set('s21skip', skip.join(','));
+    if (line.startsWith('thsr-') && run.no) q.set('train90', run.no);   // 車窗頁靠車次認出本車，旁邊的車才排得對
   }
   return { url: `/ride/${page}/?${q}`, planned };
 }

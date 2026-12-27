@@ -17,6 +17,8 @@
     if (input.has(key)) q.set(key, input.get(key));
   }
   for (const key of ['trees', 'twilight']) if (input.get(key) === '0') q.set(key, '0');
+  const ground = input.get('tainan') === 'ground'; // 臺南段：預設是現在的地下線，ground＝2026-10-17 切換前的地面線
+  if (ground) q.set('tainan', 'ground');
   // 地圖已在跟車朗讀。車包只播放報站與提示音，避免另起同一則故事。
   if (window.frameElement?.closest('#en1Ride')) q.set('story50', '0');
   const sleigh = q.get('externalPlan')==='1' && /^xmas-sleigh\/\d{4}-\d{2}-\d{2}\/\d+$/.test(q.get('train90'));
@@ -594,6 +596,8 @@ function keepTra1221(t){
     // 全線沿用同一份動捕和人物模型，在車包建立乘客前載入。
     await Promise.all([script('../../runtime/modules/people/cast.js'), script('book/' + line + '.js'),
       script('modules/ground/trees.js').catch(e => console.warn(e)), ...route.preload.map(src => script(src.replace('{line}', line)))]);
+    if (ground) await script('ground/tainan.js');
+    await script('../../runtime/modules/rivers/river93.js').catch(e => console.warn(e)); // 要排在山坡（slopes.js）後面
     const trip = await import('./runtime/trip/c15m-ride.mjs');
     const boarding = trip.install(q, q.get('externalPlan') === '1' ? null : demoPlan(selected,stop,q));
     if (q.has('drive')) {

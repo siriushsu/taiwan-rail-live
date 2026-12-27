@@ -51,6 +51,7 @@
       ...route.preload.map(src => script(src.replace('{line}', line)))
     ]);
     await script('modules/people/cast.js');
+    await script('modules/rivers/river93.js').catch(e => console.warn(e)); // 要排在山坡（slopes.js）後面
     if (q.has('drive')) await script('modules/drive/drive.js');
     await (window.RideDrive?.pack ?? script)('../packs/' + route.pack + '.js');
     // 只續播因分頁隱藏而暫停的這一趟。回到地圖時保留的預載車廂必須靜音停駛。

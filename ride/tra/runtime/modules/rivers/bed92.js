@@ -237,7 +237,7 @@
     return { r: PAL.wet[0] + (PAL.dry[0] - PAL.wet[0]) * a, g: PAL.wet[1] + (PAL.dry[1] - PAL.wet[1]) * a, b: PAL.wet[2] + (PAL.dry[2] - PAL.wet[2]) * a };
   }
   const g = globalThis.ground90;
-  const ANCHOR = "f45*=valid45;", VANCHOR = "#include <begin_vertex>";
+  const ANCHOR = "f45*=valid45;", VANCHOR = "#include <begin_vertex>", GRAIN = "#include <alphamap_fragment>";
   stats.attached = 0;
   stats.compiled = 0;
   if (g?.wrap && g?.attach) {
@@ -276,7 +276,17 @@
           if (sh.vertexShader.includes("vB92")) return;
           if (sh.fragmentShader.split(ANCHOR).length !== 2 || sh.vertexShader.split(VANCHOR).length !== 2) return;
           sh.vertexShader = "attribute float b92;\nvarying float vB92;\n" + sh.vertexShader.replace(VANCHOR, () => VANCHOR + "\n vB92=b92;");
-          sh.fragmentShader = "varying float vB92;\n" + sh.fragmentShader.replace(ANCHOR, () => ANCHOR + "f45*=1.-clamp(vB92,0.,1.)*smoothstep(.023,.075,land45.g-land45.r)*smoothstep(.002,.031,land45.b-land45.g);");
+          sh.fragmentShader = "varying float vB92;\n" + sh.fragmentShader.replace(ANCHOR, () => ANCHOR + "f45*=1.-smoothstep(0.,.3,vB92)*smoothstep(.0,.03,land45.g-land45.r)*smoothstep(-.006,.01,land45.b-land45.g);");
+          // 近看才有的砂石顆粒與深淺斑塊；只畫在河床上
+          if (sh.fragmentShader.split(GRAIN).length === 2) sh.fragmentShader = sh.fragmentShader.replace(GRAIN, () => `float bed92=clamp(vB92,0.,1.);
+if(bed92>0.){
+ float near92=1.-smoothstep(25.,110.,range45),mid92=1.-smoothstep(160.,600.,range45);
+ vec3 far92=texture2D(meadow,xy45*.0093).rgb;
+ float grain92=(texture2D(meadow,xy45*.83).g-.48)*.75*near92+(texture2D(meadow,mat2(.8,.6,-.6,.8)*xy45*.17).g-.48)*.6*mid92+(far92.g-.48)*.55;
+ diffuseColor.rgb*=1.+bed92*clamp(grain92,-.4,.4);
+ diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.84,.97,.7),bed92*.35*smoothstep(.02,.13,far92.b-.44));
+}
+` + GRAIN);
           stats.compiled++;
         };
         Object.defineProperty(mat, "onBeforeCompile", {

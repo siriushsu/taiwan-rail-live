@@ -7,6 +7,8 @@
 //   PYTHONPATH=<有 osmium 的資料夾> node scripts/build_drive_track.mjs --pbf <taiwan-latest.osm.pbf>
 //                                                   換新的 OpenStreetMap 標籤，用到的存回 drive_osm.json
 //
+// 縱貫線南段另有一份 drive/data/track_ground/<dirId>.json：臺南段地下化通車前的地面線，車窗頁帶 tainan=ground 時同一份。
+//
 // 車窗路線、車包或平交道資料有變就重跑；產出的檔不要手改。
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -193,7 +195,7 @@ function pack(file) {
   packs.set(file, p);
   return p;
 }
-function openPage(id) {
+function openPage(id, ground) {
   const dir = folder(id), base = `ride/${dir}runtime/`, w = sandbox(`?line=${id}&stop=0`);
   const run = (code, filename) => vm.runInContext(code, w, { filename }), load = f => run(read(base + f), f);
   run(read(`ride/${dir}routes.js`), 'routes.js');
@@ -206,7 +208,9 @@ function openPage(id) {
   for (const f of ['catalog', 'speed59', 'modules/running-time/run90', ...(dir === 'all/' ? ['modules/running-time/run92'] : []), 'modules/dwell/dwell93', 'modules/intervals/dwell94']) load(`${f}.js`);
   for (const f of routes[key].preload) if (/^modules\/(curves|stopping|doors\/sp1x|stations\/stop)/.test(f)) load(f);
   if (id.startsWith('afr-')) load('modules/stopping/afr-berth.js');
-  load(`modules/curves/data/js/${id}.js`); load(`lines/${id}.js`); load(`physical/${id}.js`);
+  if (ground) load('ground/tainan.js');
+  load(ground ? `ground/curves/${id}.js` : `modules/curves/data/js/${id}.js`);
+  for (const f of [`lines/${id}.js`, `physical/${id}.js`]) load(w.tainanGround?.file(f) ?? f);
   if (!dir) load('modules/signals/switches.js');
   const row = w.catalog.find(r => r.id === id), file = `ride/${dir}packs/${routes[key].pack}.js`, P = pack(file);
   row.p = w.railPath;
@@ -383,8 +387,8 @@ function turn(t, e) {
 }
 
 // ── 一個方向 ────────────────────────────────────────────
-function survey(id, osm) {
-  const page = openPage(id), { w, row } = page, st = row.stations, s0 = st[0].s, length = st.at(-1).s - s0, at = w.curve90.curve(w.curve90Data[id]);
+function survey(id, osm, ground) {
+  const page = openPage(id, ground), { w, row } = page, st = row.stations, s0 = st[0].s, length = st.at(-1).s - s0, at = w.curve90.curve(w.curve90Data[id]);
   const p = rulesOf(id), g = { id, spare: id.startsWith('tra-') && w.stop90.data[id].m, kind: kindOf(id), p, system: row.system, line: row.line, length, X: [], Y: [], Z: [], stations: [], legs: [], runs: [], posts: [], turnouts: [] };
   for (let i = 0; i * D <= length + 2 * PAD; i++) { const q = at(s0 - PAD + i * D, 0); g.X.push(q[0]); g.Y.push(q[1]); g.Z.push(q[2]); }
   g.k = mean(median(bend(g, p.half), 2), Math.round(p.mean / 2 / D));
@@ -423,11 +427,23 @@ function survey(id, osm) {
     const along = (b[0] - a[0]) * (g.X[i + 1] - g.X[i - 1]) + (b[1] - a[1]) * (g.Y[i + 1] - g.Y[i - 1]) > 0;
     return along === (n.dir !== 'backward');
   }).map(n => ({ m: n.m, kmh: Number(n.text) })).filter(n => n.kmh > 10);       // 10 是道岔往機廠那一側的
-  g.crossings = id.startsWith('tra-') ? CROSSINGS.map(c => ({ m: project(g, c.at, 25), at: c.at, name: c.name })).filter(c => c.m != null).sort((a, b) => a.m - b.m)
+  g.crossings = id.startsWith('tra-') ? [...CROSSINGS, ...(ground ? CLOSED : [])].map(c => ({ m: project(g, c.at, 25), at: c.at, name: c.name })).filter(c => c.m != null).sort((a, b) => a.m - b.m)
     : marks.filter(n => n.kind === 'crossing').map(n => ({ m: n.m, at: n.at, ...(n.text && { name: n.text }) }));
   return g;
 }
 const CROSSINGS = JSON.parse(read('data/crossings.json')).crossings.map(c => ({ name: c.name, at: tm2(c.lon, c.lat) }));
+// 臺南段地下化時拿掉的平交道，座標取自台鐵平交道公開資料（清單見 lib/crossings_removed.mjs）；只有地面版用
+const CLOSED = [
+  ['實踐路(舊名大光路)', 23.013268, 120.219986],
+  ['東豐路', 23.00384, 120.214276],
+  ['青年路', 22.991508, 120.21194],
+  ['大同路141巷', 22.986029, 120.213335],
+  ['榮譽路', 22.974497, 120.216993],
+  ['生產路', 22.964666, 120.217364],
+  ['龍寶路', 22.960495, 120.217514],
+  ['空軍後勤部', 22.958296, 120.217844],
+].map(([name, lat, lon]) => ({ name, at: tm2(lon, lat) }));
+const GROUND = 'tra-west-south';
 // 車窗裡軌道比路高三公尺以上、路從底下過去的，畫面上不是平交道，也就不鳴笛、沒有人等。編號是座標（百公尺）
 const OVER = new Set([
   'x2046-26033', 'x2056-26042', 'x2080-26034', 'x2094-26032', 'x2101-26048', 'x2136-26034', 'x2187-26001', 'x2242-25989',
@@ -538,6 +554,11 @@ function build(pbf, only) {
     a.official = mirror(b, a); b.official = m => m;
     for (const g of [a, b]) for (const run of g.runs) used.add(run[3]);
     for (const g of [a, b]) fs.writeFileSync(path.join(OUT, `${g.id}.json`), JSON.stringify(toFile(g, osm)));
+    if (group === GROUND) {
+      const old = ['a', 'b'].map(d => survey(`${group}-${d}`, osm, true));
+      old[0].official = mirror(old[1], old[0]); old[1].official = m => m;
+      for (const g of old) fs.writeFileSync(path.join(OUT, '../track_ground', `${g.id}.json`), JSON.stringify(toFile(g, osm)));
+    }
     process.stdout.write(`${group} `);
   }
   console.log();

@@ -1,5 +1,6 @@
 // App 車窗裡的天氣鈕。選項、文字與規則都是 weather.js 那一份，這裡只管放在哪、什麼時候收起。
 // 掛在車窗頁最下面那排控制列的上方，所以會跟著它避開瀏海、一起出現、一起收起。
+// 經過臺南的班次旁邊多一顆「臺南路段」：現在的地下線或切換前的地面線，按了原地重新上車。
 (() => {
   'use strict';
   const W = window.RideWeather, KEY = 'trainmap-ride-weather', KEEP = 36e5;
@@ -15,6 +16,19 @@
     } catch {}
   }
 
+  const word = (...list) => list[['zh-TW', 'en', 'ja', 'ko'].indexOf(I18N_LANG)];
+  function tainan(doc) {
+    const T = window.RideTainan;
+    if (!state.followTrain || !T.passes(state.followTrain)) return '';
+    const box = doc.createElement('span'), b = doc.createElement('button'), now = doc.createElement('b');
+    box.id = 'tainan'; b.type = 'button';
+    now.textContent = T.ground ? word('地面線', 'Surface', '地上線', '지상선') : word('地下線', 'Underground', '地下線', '지하선');
+    b.append(word('臺南路段', 'Tainan', '台南区間', '타이난 구간'), now);
+    b.addEventListener('click', () => { T.ground = !T.ground; RailRide.realign(); });
+    box.append(b);
+    return box;
+  }
+
   function mount(doc) {
     const foot = doc.querySelector('footer');
     if (!foot || doc.getElementById('sky')) return;
@@ -23,8 +37,10 @@
       footer>#sky{position:absolute;left:0;bottom:calc(100% + 8px);display:block;padding:3px;pointer-events:auto}
       #sky button{font-size:13px;gap:6px;padding-inline:8px;-webkit-tap-highlight-color:transparent}
       #sky>button{padding-inline:11px}
-      #sky>button b{color:#b2fce5;font-weight:600}
-      #sky.open>button,#sky:not(.open)>div{display:none}
+      #sky>span{display:block}
+      #sky>span button{padding-inline:11px}
+      #sky button>b{color:#b2fce5;font-weight:600}
+      #sky.open>button,#sky.open>span,#sky:not(.open)>div{display:none}
       #sky .rw-source{display:flex;gap:14px;align-items:baseline;justify-content:space-between;padding:6px 8px 4px;font-size:13px}
       #sky [role=status]{color:#d3dee9;font-size:12px}
       #sky .rw-controls{display:flex;gap:2px}
@@ -57,7 +73,7 @@
       if (performance.now() < until) shell.remove('clear'); else open(false);
     }).observe(doc.body, { attributes: true, attributeFilter: ['class'] });
     label(); open(false);
-    box.append(pill, card); foot.append(box);
+    box.append(pill, tainan(doc), card); foot.append(box);
   }
   window.RideSky = { mount };
 })();

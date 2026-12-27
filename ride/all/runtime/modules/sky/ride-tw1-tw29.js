@@ -434,6 +434,10 @@
     get look() {
       return { ...P, tod: P.tod };
     },
+    // 現在是當天第幾秒
+    get sec() {
+      return nowTod();
+    },
     set(o) {
       if (o.rate != null && Number.isFinite(+o.rate)) {
         wallSec0 = wallSec0 + (performance.now() - wall0) / 1e3 * S.rate;

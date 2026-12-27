@@ -31,7 +31,7 @@ import { start as openAccount, keep as keepInAccount } from './core/account.js';
 import { inApp, home as origin, storage, post, hear, onBack, ready } from './core/app.js';
 import { status } from './core/unlock.js';
 import { createTrip, toleranceOf, LEAD } from './core/trip.js';
-import { underground } from './core/track.js';
+import { tainan, underground } from './core/track.js';
 import { clearStart, openLines, rideReplay, rideUrl, ridePlan } from './core/journey.js';
 import { buildRun } from './core/services.js';
 import { takeover } from './core/takeover.js';
@@ -77,10 +77,11 @@ async function handover() {
   const q = new URLSearchParams(location.search);
   let from = null;
   if (q.get('from') === 'ride') try { from = JSON.parse(sessionStorage.getItem(HANDOVER)); } catch {}
+  tainan.ground = q.get('tainan') === 'ground';
   const config = q.has('stop') ? await takeover(q, { seen: from }).catch(console.warn) : null;   // 從地圖來的，車在哪、多快都寫在網址裡，重新整理也接得回來
   if (!config) { $('held')?.remove(); return null; }     // 找不到這班車就讓選單照網址帶到那條線
   const home = from?.back && new URL(from.back, location.href);
-  return { ...config, weather: from?.weather ?? config.weather, intro: $('held') ? { sight: from.sight, hum: { v: (from.v || 0) / 3.6, tunnel: +!!from.tunnel, rain: from.weather?.rain, view: 'pano' } } : { frame: from?.frame, train: from?.title }, back: inApp ? origin !== 'more' && 'app' : home?.origin === location.origin ? home.href : null };
+  return { ...config, ground: tainan.ground, weather: from?.weather ?? config.weather, intro: $('held') ? { sight: from.sight, hum: { v: (from.v || 0) / 3.6, tunnel: +!!from.tunnel, rain: from.weather?.rain, view: 'pano' } } : { frame: from?.frame, train: from?.title }, back: inApp ? origin !== 'more' && 'app' : home?.origin === location.origin ? home.href : null };
 }
 function forget() {
   tidy();
@@ -105,10 +106,25 @@ const leaveFor = async (url) => {
   top.location.href = to.href;                           // 橫著開時這一頁在框裡
   return new Promise(() => {});
 };
-// 開車途中按返回、或手指從手機邊緣滑進來：先跳暫停選單，不直接離開。做法是出發時多放一筆紀錄，退到底下那筆就叫 halted 暫停、再補一筆；沒在開車或已經暫停就照常退出去。放在 App 裡時由 App 管
+// 開車途中按返回：先跳暫停選單，不直接離開。做法是多放一筆紀錄，退到底下那筆就叫 halted，它收下了就留在這一頁；沒在開車或已經暫停就照常退出去。
+// 不是玩家剛點過的時候放的紀錄，手機會整筆跳過（滑動、按住踏板都不算），所以從開場起每次點完都看一次能不能放。放在 App 裡時由 App 管
 let halted = null;
-const cushion = () => { if (!top.history.state?.drive) top.history.pushState({ drive: 1 }, ''); };
-if (!inApp) top.addEventListener('popstate', (e) => { if (e.state?.drive) return; if (halted?.()) cushion(); else top.history.back(); });
+const cushion = () => { if (halted && !top.history.state?.drive && navigator.userActivation?.isActive !== false) top.history.pushState({ drive: 1 }, ''); };
+const listen = (win) => { if (!inApp) for (const type of ['pointerup', 'keydown']) win.addEventListener(type, cushion, true); };
+listen(window);
+if (!inApp) top.addEventListener('popstate', (e) => { if (!e.state?.drive && !halted?.()) top.history.back(); });
+// 踏板貼著手機的邊，手指從邊緣滑進來會被 Safari 當成回上一頁：四邊鋪一圈看不見的框先收下來，開場和載入的畫面也照這圈框算，按鈕不擋。只能掛在元素上，掛在 window 或車窗那一層 Safari 不認
+function rim() {
+  const el = document.body.appendChild(document.createElement('div'));
+  el.className = 'ds-rim';
+  el.append(...Array.from({ length: 4 }, () => document.createElement('i')));
+  const hold = (e) => {
+    const { clientX: x, clientY: y } = e.changedTouches[0], on = e.target;
+    if (e.cancelable && on.closest('.ds-rim, .di, .ds-loading') && !on.closest('a, button, input, label') && document.elementsFromPoint(x, y).some((k) => k.parentNode === el)) e.preventDefault();
+  };
+  document.body.addEventListener('touchstart', hold, { passive: false });
+  return () => { document.body.removeEventListener('touchstart', hold); el.remove(); };
+}
 class Left extends Error {}                              // 在開場頁就離開：menu 選單、back 回列車視角、retry 再載一次
 
 function board(run, vehicle, lines, config, off) {
@@ -128,6 +144,7 @@ function board(run, vehicle, lines, config, off) {
       const win = frame.contentWindow, style = win.document.createElement('style');
       style.textContent = HIDE;
       win.document.head.append(style);
+      listen(win);
       ride.on('error', (e) => fail(new Error(e.message)));
       ride.on('ready', () => { clearTimeout(timer); done({ frame, win, ride }); });
       if (run.duty) win.driveReplay = await rideReplay(run);
@@ -154,6 +171,11 @@ async function drive(config, off) {
   // 這個難度該先教的：上手的停車、這一種把手、實車或挑戰的規矩。沒看過的才翻出來
   const topics = config.lessonId || config.assist === 'easy' ? [] : own ? [OWN] : [grip, real && (config.duty ? DUTY : REAL)].filter(Boolean), fresh = topics.filter((k) => store(k) !== '1'), pages = fresh.length ? fresh : topics.slice(-1);
   const opening = config.intro === undefined ? (fresh.length > 0 || config.assist === 'easy' && !progress.totals().runs) && {} : config.intro;
+  // 開場和載入時返回：手機正忙，邊緣的滑動不一定攔得到，所以先問一聲，馬上再返回一次才離開
+  let asked = -1e9;
+  const again = () => { if (performance.now() - asked < 4000) return false; asked = performance.now(); say(t('main.again')); return true; };
+  if (!inApp) { halted = again; cushion(); off.push(() => { halted = null; }); }   // 選單上按「出發」的那一下已經放開了，在這裡補放
+  if (!inApp && matchMedia('(any-pointer: coarse)').matches) off.push(rim());
   const audio = createAudio(vehicle), sound = () => { audio.start().catch(console.warn); };
   const hum = opening?.hum && setInterval(() => audio.update(opening.hum), 100);   // 沿線還在載：車聲照剛才的速度先接著響
   off.push(() => clearInterval(hum));
@@ -186,8 +208,8 @@ async function drive(config, off) {
     leave.catch(() => {});
     ready();
   }
-  // 放在 App 裡，載入中按返回就不開了
-  const quit = inApp && new Promise((_, no) => off.push(onBack(() => { if (leave) loading.pick(config.back ? 'back' : 'menu'); else no(new Left('menu')); })));
+  // 放在 App 裡，載入中按兩次返回就不開了
+  const quit = inApp && new Promise((_, no) => off.push(onBack(() => { if (again()) return; if (leave) loading.pick(config.back ? 'back' : 'menu'); else no(new Left('menu')); })));
   if (quit) quit.catch(() => {});
   const news = await readNotices({ config, run }), lines = await openLines(run, vehicle, { hold: wait ? { until: run.dep - LEAD + wait.sec, who: null } : null, news: news.list });
   loading.text(`${config.challenge && config.spot ? t('intro.between', { a: stationName(config.spot.a), b: stationName(config.spot.b) }) : stationName(run.legs[0].from)} → ${stationName(run.legs.at(-1).to)}・${t('main.scenery')}`);
@@ -407,9 +429,8 @@ async function drive(config, off) {
       off.push(onBack(stop), hear('pause', stop));
       for (const [type, f] of Object.entries(ears)) { addEventListener(type, f); off.push(() => removeEventListener(type, f)); }
     } else {
-      cushion();
       halted = () => { const on = !paused && !ended; if (on) pause(); return on; };
-      off.push(() => { halted = null; });
+      cushion();
     }
 
     ride.on('leg', (leg) => trip.paged(leg));
@@ -485,7 +506,7 @@ async function drive(config, off) {
 // 分享成績：連結打開就是同一段、同一款車
 function share(result, config, run, vehicle, last) {
   if (result.failed) return null;
-  const q = new URLSearchParams(config.missionId ? { task: config.missionId } : { line: run.legs[0].dirId, from: config.fromStop, to: last.dirId === run.legs[0].dirId ? last.legIndex + 1 : config.toStop, car: vehicle.id });
+  const q = new URLSearchParams(config.missionId ? { task: config.missionId } : { line: run.legs[0].dirId, from: config.fromStop, to: last.dirId === run.legs[0].dirId ? last.legIndex + 1 : config.toStop, car: vehicle.id, ...(config.ground && { tainan: 'ground' }) });
   return {
     text: t('share.text', { train: pickText(vehicle.name), from: stationName(run.legs[0].from), to: stationName(last.to), grade: t(`score.grade.${result.grade}`), score: result.total }),
     url: `https://railisland.tw/drive/?${q}`,
@@ -496,7 +517,7 @@ function share(result, config, run, vehicle, last) {
 async function further({ service, back, map }, run, done) {
   const last = run.legs[done], leg = last && service.legs[service.legs.findIndex((l) => l.dirId === last.dirId && l.legIndex === last.legIndex) + 1];
   const config = leg && (map || leg.dirId === last.dirId) && await takeover(new URLSearchParams({ line: leg.dirId, stop: leg.legIndex, sec: leg.dep, no: service.no ?? '', ...(map && { from: 'map', f: 0, halt: 1 }) }), { date: run.date });
-  return config ? { ...config, back, intro: null } : null;
+  return config ? { ...config, ground: tainan.ground, back, intro: null } : null;
 }
 
 // 沒開完就離開或畫面中斷：停好過一站就先記，任務不算過關
@@ -548,7 +569,9 @@ async function main() {
   draft(null);
   let config = await handover(), from = null, wanted = null;
   for (;;) {
+    tainan.ground = !!config?.ground;
     config ??= await openMenu({ progress, from, wanted, got: from ? [] : claim() });   // 直接到出發頁的不說拿到什麼車，留到下次
+    tainan.ground = !!config.ground;
     from = wanted = null;
     const off = [];
     try {
@@ -560,7 +583,7 @@ async function main() {
         if (e.message === 'back') await leaveFor(config.back);
         if (e.message === 'menu') {
           forget();
-          from = config.friend ? null : config.duty ? config : new URLSearchParams(config.service ? { line: config.dirId, stop: config.fromStop, sec: config.startSec, no: config.service.no ?? '' } : { line: config.dirId, from: config.fromStop, to: config.toStop, car: config.vehicleId });
+          from = config.friend ? null : config.duty ? config : new URLSearchParams(config.service ? { line: config.dirId, stop: config.fromStop, sec: config.startSec, no: config.service.no ?? '', ...(config.ground && { tainan: 'ground' }) } : { line: config.dirId, from: config.fromStop, to: config.toStop, car: config.vehicleId, ...(config.ground && { tainan: 'ground' }) });
           config = null;
         }
         continue;

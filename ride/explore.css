@@ -148,13 +148,13 @@ body.rx-tour #en1Ride:not(.show) #rxBound {opacity:1;visibility:visible}
 #rxSheet .rx-set button {font-size:calc(13px * var(--uis));color:var(--navy);border:1px solid var(--line);flex:1;line-height:1.25;overflow-wrap:anywhere}
 #rxSheet .rx-music,#rxSheet .rx-links {display:flex;gap:5px;align-items:center;flex-wrap:wrap}
 #rxSheet .rx-music {margin-top:5px}
-#rxSheet #rxLevels,#rxSheet #rxQuality {font-size:calc(14px * var(--uis))}
+#rxSheet #rxLevels,#rxSheet #rxQuality,#rxSheet #rxTainan {font-size:calc(14px * var(--uis))}
 #rxSheet #rxQuality button {flex:1 0 auto;padding-inline:5px}
-#rxSheet #rxQuality .rx-desc {margin:6px 3px 0}
+#rxSheet #rxQuality .rx-desc,#rxSheet #rxTainan .rx-desc {margin:6px 3px 0}
 #rxSheet .rx-level-head {display:flex;align-items:baseline;justify-content:space-between;gap:4px 10px;flex-wrap:wrap}
 #rxSheet #rxVoiceInfo,#rxSheet #rxQualityNow {font-size:calc(12px * var(--uis));font-weight:600;color:var(--rx-hint)}
 #rxSheet #rxBody:has(#rxVoiceVol) #rxStories .rs-vol {display:none}
-#rxSheet #rxLevelsTitle,#rxSheet #rxQualityTitle {color:var(--ink-strong);font-weight:800}
+#rxSheet #rxLevelsTitle,#rxSheet #rxQualityTitle,#rxSheet #rxTainan b {color:var(--ink-strong);font-weight:800}
 #rxSheet .rx-volume {display:grid;grid-template-columns:4.6em minmax(0,1fr) 3.45em;gap:8px;align-items:center;min-height:44px;font-size:calc(13px * var(--uis));font-weight:700}
 #rxSheet .rx-percent {color:var(--navy);font-variant-numeric:tabular-nums;text-align:right}
 #rxSheet .rx-volume input {width:100%;min-width:0;height:44px;padding:0;margin:0;cursor:pointer;touch-action:pan-y;accent-color:var(--rx-accent)}

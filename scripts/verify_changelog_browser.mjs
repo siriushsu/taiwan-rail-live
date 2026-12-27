@@ -360,10 +360,18 @@ const widths = [360, 375, 414, 768];
 // 12/27：ridememory1227。
 // 12/27：tracancelauto1227、tunnelsun1227、tracancellive1227。
 // 12/27：driveturn1227、drivelever1227、drivescore1227、driveonward1227、drivehalt1227、drivepass1227。
+// 12/27：彰化台語讀音與台語報站重錄 taigifix1227。
 // 12/27：車站壓軌 stationtrack1227、離開列車視角不爆音 ridepop1227。
 // 12/27：列車視角與開列車變順 rideperf1227。
 // 12/27：開列車橫拿暫停選單 drivemenu1227。
-const expectedHistoryCount = 907;
+// 12/27：臺南地下線與地面線 tainanride1227。
+// 12/27：台南重播兩頁重新建模 tainancity1227。
+// 12/28：高鐵鄰車 thsrpass1227。
+// 12/28：台語站名彰化改念 taigifix1227。
+// 12/28：台鐵誤點車留在站上的門檻 trahold3x1228。
+// 12/28：開列車邊緣滑動 driveedge1227、最省畫質也重播 drivereplay1227。
+// 12/28：列車視角與開列車的河流 ridewater1227。
+const expectedHistoryCount = 915;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

@@ -84,6 +84,7 @@ void main() {
   // 把長條的每一列放到軌道上。far 第幾列離車頭幾公尺，v 是貼圖的縱向座標
   const p = {x:0, y:0, z:0}, q = {x:0, y:0, z:0};
   function lay(mesh, trip, s, way, far, v, off, half, wide) {
+    trip = trip.through1227 ?? trip;   // 高鐵通過不停的站，走的是中間那股
     const {position:at, uv} = mesh.geometry.attributes, rows = at.count/2;
     for (let i = 0; i < rows; i++) {
       const d = far(i/(rows - 1)), a = trip.at(s + way*d);
@@ -141,7 +142,7 @@ void main() {
       u.form.value = text ? MARK[want.id] : 2;
     }
     if (playing) { age += dt; flow += dt*9; }
-    const {s} = state, way = back ? -1 : 1, here = trip.at(s), eye = camera.position, h = clamp(eye.y - here.y, 1.6, 4);
+    const {s} = state, way = back ? -1 : 1, here = (trip.through1227 ?? trip).at(s), eye = camera.position, h = clamp(eye.y - here.y, 1.6, 4);
     // 閃爍：還沒照做就一直閃；照做了變淡，外殼幾秒後收掉
     const beat = calm.matches ? 1 : .62 + .38*Math.cos(age*BLINK*Math.PI*2), rest = age < 1.5 ? .85 : .5, place = side(camera, h);
     board.visible = !!text && !(zone && zone[1] < FAR*h + 5);   // 快到停車點了，留給停車線

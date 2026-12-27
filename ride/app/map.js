@@ -197,6 +197,8 @@ window.RailRide = (() => {
   }));
 
   return {
+    // 換臺南路段也走這裡：外殼才知道是原地重新上車，不是離開
+    realign,
     // 以下給 entry.js 用的主頁函式讀
     get info() { return pack; }, get self() { return step?.self || null; }, clock, late, observed, segment,
     trouble(text) { trouble = String(text); },
@@ -283,7 +285,8 @@ var followSpeedKmh = () => RailRide.kmh, followDisplaySec = () => RailRide.self.
 function followDwellOf(tr, sec) { const g = RailRide.segment(tr, sec), s = g?.dwell && tr.stops[g.i]; return s && s.stop !== false ? s : null; }
 function traRunDay() { return RailRide.info.date; }
 function trainDisplayNo(tr) { return tr.title || tr.train; }
-window.RideFeed = Object.freeze({ open: () => RailRide.feed });
+// 重新上車是新的車窗，行駛資料要整份重送
+window.RideFeed = Object.freeze({ open: () => { RailRide.feed?.reset(); return RailRide.feed; } });
 var xmasSleighDay = () => state.xmasSleigh?.day ?? null, xmasSleighFollowTick = () => {};   // 換下一趟由 App 的跟車接手
 // 雪橇的車窗向主頁要這兩句
 var t = text => ({ 下一站: ['Next stop', '次の駅', '다음 역'], 已抵達終點: ['Arrived at the terminus', '終点に到着しました', '종점 도착'] })[text]?.[['en', 'ja', 'ko'].indexOf(I18N_LANG)] || text;

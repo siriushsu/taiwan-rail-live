@@ -101,11 +101,13 @@
     // 這兩站的時刻；跳站沒列的，拿前後停的那兩站
     const here = ({st}) => st.filter(([k], n) => k === from || k === to || spans(k, st[n - 1]) || spans(k, st[n + 1]));
     const real = leg && w.driveReplay?.legs[plan.legs.indexOf(leg)];
-    const mine = real ? [[from, ...real[0]], [to, ...real[1]]] : leg ? [[from, leg.a.arrSec, leg.a.depSec], [to, leg.b.arrSec, leg.b.depSec]] : here(pick.t);
+    // 高鐵：hsr.mjs 已經挑好本車（網址帶了車次就是那一班）、算好哪班車在哪一站超過誰，這裡照用
+    const hsr = G.sys === 'thsr' && query.has('train90') && pick.times, twin = t => found.find(e => e.same && e.train === t.n);
+    const mine = hsr || (real ? [[from, ...real[0]], [to, ...real[1]]] : leg ? [[from, leg.a.arrSec, leg.a.depSec], [to, leg.b.arrSec, leg.b.depSec]] : here(pick.t));
     const near = G.trains.map(t => ({t, at:here(t)})).filter(({at}) => at.length);
     const where = (at, test) => at.filter(([k, arr, dep]) => mine.some(([j, a, d]) => j === k && test(arr, dep, a, d))).map(([k]) => k), both = (arr, dep, a, d) => arr <= d && dep >= a, first = (arr, dep, a) => arr < a;
-    const own = w.driveReplay ? [w.driveReplay.no] : near.filter(({t, at}) => t.dir === dir && where(at, (arr, dep, a, d) => Math.abs(dep - d) < 100).length).map(({t}) => t.n);
-    const met = near.filter(({t, at}) => t.dir === dir ? !own.includes(t.n) && where(at, both).length
+    const own = hsr ? [pick.t.n] : w.driveReplay ? [w.driveReplay.no] : near.filter(({t, at}) => t.dir === dir && where(at, (arr, dep, a, d) => Math.abs(dep - d) < 100).length).map(({t}) => t.n);
+    const met = near.filter(({t, at}) => t.dir === dir ? !own.includes(t.n) && (hsr ? twin(t) : where(at, both).length)
       : at[0][1] < hour + 3600 && at.at(-1)[2] > hour - 60);
     met.sort((p, q) => p.at[0][1] - q.at[0][1]);
     found.splice(0, found.length, ...met.map(({t, at}) => ({train:t.n, s:(G.stations[from].s + G.stations[to].s)/2, ...(t.dir === dir && {passes:{at:where(at, both), first:where(at, first)}})}))); // 同向的在哪幾站並排、哪幾站是它先到
@@ -146,12 +148,13 @@
 
   // 遊戲裡會等本車的列車，畫面上晚一樣久
   const due = new WeakMap();
+  const plain = no => String(no).replace(/^0+(?=\d)/, ''); // 高鐵的班表寫 0809，遊戲寫 809
   function delay({no, late}) {
     for (const t of others.G?.trains ?? []) {
       const {st, by} = due.get(t) ?? {st:t.st, by:0};
-      if (t.n !== no || late === by) continue;
+      if (plain(t.n) !== plain(no) || late === by) continue;
       due.set(t, {st, by:late});
-      t.st = st.map(([k, arr, dep, how]) => [k, arr + late, dep + late, how]);
+      t.st = st.map(([k, arr, dep, ...how]) => [k, arr + late, dep + late, ...how]);
     }
   }
 

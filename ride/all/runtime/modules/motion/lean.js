@@ -586,6 +586,7 @@ function* cut(s, r) {
   r.work = null;
 }
 function block(s, x) {
+  globalThis.river93?.block(x, s.scene);
   const strips = /* @__PURE__ */ new Map();
   s.blocks.set(x, strips);
   x.updateMatrixWorld(true);

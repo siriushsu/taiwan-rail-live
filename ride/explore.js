@@ -441,6 +441,30 @@
     }
     return levels;
   }
+  // 臺南段看哪一份：現在的地下線，或切換前的地面線
+  function tainan(s){
+    const R=window.RideTainan;
+    if(!s.train||!R?.passes(s.train))return;
+    const box=el('div','rx-set'),row=el('div','rx-music');
+    box.id='rxTainan';
+    for(const [ground,label] of [[false,tx('地下線（現在）','Underground (today)','地下線（現在）','지하선(현재)')],[true,tx('地面線（切換前）','Surface (before)','地上線（切替前）','지상선(전환 전)')]]){
+      const b=el('button','',label);
+      b.setAttribute('aria-pressed',String(R.ground===ground));
+      b.onclick=async()=>{
+        if(busy||R.ground===ground)return;
+        if(loadRiding())return note(forbid);
+        busy=true;R.ground=ground;sheet.close();
+        try{await T.again();}finally{busy=false;}
+      };
+      row.append(b);
+    }
+    box.append(el('b','',tx('臺南路段','Tainan section','台南区間','타이난 구간')),row,el('p','rx-desc',tx(
+      '2026 年 10 月 17 日起列車改走地下。地面線是切換前的路線。',
+      'Trains moved underground on 17 October 2026. The surface line is the route used before that.',
+      '2026年10月17日から列車は地下を走ります。地上線は切替前の路線です。',
+      '2026년 10월 17일부터 열차는 지하로 다닙니다. 지상선은 전환 전 노선입니다.')));
+    list.append(box);
+  }
   function settings(s){
     const stories=el('div'); stories.id='rxStories';
     const music=el('div','rx-set');
@@ -449,6 +473,7 @@
       <button id="rxPlaylist">${tx('配樂情境','Playlist','選曲','재생목록')}</button></div>`;
     music.firstElementChild.hidden=!!$('musicCtl')?.hidden;
     music.prepend(volumes());
+    tainan(s);
     list.append(weather,quality,music,stories);
     syncLevels();
     $('rxMusic').onclick=()=>$('musicBtn').click();

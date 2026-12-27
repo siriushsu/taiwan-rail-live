@@ -46,6 +46,9 @@ ALIAS = {"二萬平": "二萬坪"}   # 軌島寫法 → 辭典寫法
 #   高鐵:站名就是所在縣市的地名,跟台鐵同名站是同一個詞(雲林沒有同名台鐵站,辭典也只有「雲林縣」,不借)。
 #   三鶯線:頂埔跟板南線頂埔、鶯歌車站跟台鐵鶯歌是同一個地方。
 BORROW_FROM = {"thsr_sched": ["tra_sched"], "sanying": ["mrt", "tra_sched"]}
+# 照當地讀音改播軌島合成音的站:站名 → [台羅, 合成音代號]。音檔在 drive/audio/announce/nan/suisiann-<代號>.m4a,跟開列車的報站同一份。
+#   彰化:附錄的站名主音是 Tsiang-huà、又唸作 Tsiong-huà,官方錄音念前者;同一部辭典的彰化市、彰化縣只收 Tsiong-huà。
+LOCAL_READING = {"彰化": ["Tsiong-huà", "changhua"]}
 STATION_ROWS_WITHOUT_GLOSS = {"動物園"}  # 辭典釋義欄沒寫「站名」但確實是站
 
 
@@ -192,6 +195,10 @@ def main():
                 missing.setdefault(sysid, []).append(n)
                 stat["無"] += 1
                 continue
+            if n in LOCAL_READING:
+                stat["當地讀音"] += 1
+                table[n] = LOCAL_READING[n]
+                continue
             stat["借用" if borrowed else "同系統"] += 1
             needed[hit["su"]] = hit["audio"]
             table[n.replace("臺", "台")] = [hit["tl"], hit["su"]] + ([1] if borrowed else [])
@@ -202,8 +209,9 @@ def main():
         "license": "CC BY-ND 3.0 TW",
         "licenseUrl": "https://creativecommons.org/licenses/by-nd/3.0/tw/",
         "audioBase": "./assets/taigi-stations/",
+        "voiceBase": "./drive/audio/announce/nan/suisiann-",
         "fetched": time.strftime("%Y-%m-%d"),
-        "fields": "站名(台): [台羅, 辭典詞條編號(音檔＝audioBase＋編號＋.mp3), 1=借自其他系統的同名站(見產生腳本的 BORROW_FROM)]",
+        "fields": "站名(台): [台羅, 辭典詞條編號(音檔＝audioBase＋編號＋.mp3), 1=借自其他系統的同名站(見產生腳本的 BORROW_FROM)];編號是文字的站改播軌島合成音(voiceBase＋代號＋.m4a，見 LOCAL_READING)",
         "systems": out,
     }
     path = os.path.join(ROOT, "data", "taigi_station_names.json")
