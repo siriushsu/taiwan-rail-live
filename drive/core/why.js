@@ -16,20 +16,21 @@ const ACT = {
   horn: 'greet', hail: 'greet', ready: 'stop', brake: 'stop', keep: 'keep', almost: 'keep', passed: 'keep', coming: 'coming', helped: 'helped', press: 'land', ease: 'land', again: 'land', limit: 'slow', fast: 'slow', hill: 'slow', short: 'off', nudge: 'off', over: 'off', back: 'off', turn: 'turn',
   'tip.wait': 'board', 'tip.board': 'board', 'step.red': 'wait', 'tip.close': 'close', 'tip.lamp': 'lamp', 'tip.guard': 'guard', 'tip.answer': 'answer', 'tip.answerHorn': 'answer', 'tip.answerTime': 'answer',
   'tip.open': 'open', 'tip.release': 'open', 'tip.short': 'off', 'tip.on': 'off', 'tip.onOne': 'off', 'tip.over': 'off', 'tip.overAuto': 'off', 'tip.backing': 'off', 'tip.turn': 'turn', 'tip.reverse': 'reverse', 'tip.rolling': 'rolling',
-  'tip.back': 'off', 'tip.backOne': 'off', 'tip.backCut': 'off', 'tip.horn': 'whistle', 'tip.cut': 'neutral', 'tip.neutral': 'neutral', 'tip.penalty': 'penalty', 'tip.sand': 'slip', 'tip.go': 'go', 'tip.goPush': 'go', 'tip.goNotch': 'go', 'tip.goOne': 'go', 'tip.rise': 'go', 'tip.more': 'go', 'tip.moreTo': 'go', 'tip.fuller': 'go', 'tip.power': 'go', 'tip.powerTo': 'go',
-  'tip.raise': 'go', 'tip.coast': 'coast', 'tip.early': 'coast', 'tip.trim': 'trim', 'tip.roll': 'coast', 'tip.less': 'less', 'tip.set': 'set', 'tip.hold': 'hold', 'tip.pass': 'coast', 'tip.slow': 'slow', 'tip.brake': 'slow', 'tip.ready': 'slow', 'tip.braking': 'slow', 'tip.harder': 'slow', 'tip.enough': 'enough', 'tip.free': 'enough', 'tip.creep': 'creep',
+  'tip.back': 'off', 'tip.backOne': 'off', 'tip.backCut': 'off', 'tip.horn': 'whistle', 'tip.cut': 'neutral', 'tip.neutral': 'neutral', 'tip.penalty': 'penalty', 'tip.service': 'penalty', 'tip.ack': 'penalty', 'tip.awake': 'awake', 'tip.ebOff': 'penalty', 'tip.powerOff': 'penalty', 'tip.sand': 'slip', 'tip.spin': 'slip', 'tip.go': 'go', 'tip.goPush': 'go', 'tip.goNotch': 'go', 'tip.goOne': 'go', 'tip.rise': 'go', 'tip.more': 'go', 'tip.moreTo': 'go', 'tip.fuller': 'go', 'tip.power': 'go', 'tip.powerTo': 'go',
+  'tip.raise': 'go', 'tip.coast': 'coast', 'tip.early': 'coast', 'tip.trim': 'trim', 'tip.roll': 'coast', 'tip.less': 'less', 'tip.set': 'set', 'tip.hold': 'hold', 'tip.pass': 'coast', 'tip.slow': 'slow', 'tip.slowTo': 'slow', 'tip.brakeTo': 'slow', 'tip.readyTo': 'slow', 'tip.slowing': 'slow', 'tip.stopping': 'stop', 'tip.cap': 'limit', 'tip.brake': 'slow', 'tip.ready': 'slow', 'tip.braking': 'slow', 'tip.harder': 'slow', 'tip.enough': 'enough', 'tip.free': 'enough', 'tip.creep': 'creep',
   'tip.ease': 'land', 'tip.easeOff': 'land', 'tip.press': 'land', 'tip.landing': 'land', 'tip.fine': 'land', 'tip.soft': 'soft',
 };
 // 每一種依序找哪些理由，前面的優先
 const ORDER = {
   board: ['clock', 'overdue'], wait: ['blocked'], close: ['clock', 'overdue'], lamp: ['lamp'], guard: ['guard'], answer: ['answer'], open: ['platform'], off: ['off'], turn: ['zigzag'], reverse: ['zigzag'],
-  rolling: ['rolling'], whistle: ['crossing'], greet: ['greet'], neutral: ['dead'], penalty: ['penalty'], slip: ['slip'], land: ['land', 'stopping'], soft: ['soft'], creep: ['close'], keep: ['land', 'keep'], coming: ['coming'], helped: ['helped'],
+  rolling: ['rolling'], whistle: ['crossing'], greet: ['greet'], neutral: ['dead'], penalty: ['penalty'], awake: ['awake'], slip: ['slip'], land: ['land', 'stopping'], soft: ['soft'], creep: ['close'], keep: ['land', 'keep'], coming: ['coming'], helped: ['helped'],
   stop: ['climb', 'stopping'], slow: ['over', 'land', 'ahead', 'stopping', 'route', 'hill'], enough: ['gentle', 'spare'], trim: ['route', 'ahead', 'trim'],
   under: ['ahead', 'route', 'room'],
   go: ['depart', 'route', 'up', 'capped', 'behind', 'gentle', 'near', 'room', 'pass'],
   coast: ['dead', 'over', 'route', 'ahead', 'tail', 'gentle', 'full', 'down', 'pass', 'soon', 'early', 'even'],
   set: ['route', 'cap', 'front', 'gentle', 'early'],
   less: ['route', 'ahead', 'tail', 'gentle', 'full', 'near'],
+  limit: ['over', 'route', 'ahead', 'tail', 'full', 'near'],
   hold: ['over', 'route', 'ahead', 'tail', 'gentle', 'pass', 'soon', 'early', 'steady'],
 };
 
@@ -55,6 +56,8 @@ export function createSlip(stay = GRIP) {
 export function createWhy({ track, vmaxKmh = Infinity }) {
   const kmhOf = (snap) => Math.abs(snap.v) * 3.6;
   const capOf = ({ limit, safety }) => Math.min(limit.now, routeOf({ limit, safety }) ?? Infinity);
+  // 速度碼比線路速限低的時候，跟速限牌寫同一個數
+  const topOf = ({ limit, safety }) => (safety.system === 'code' ? Math.min(limit.now, safety.allowKmh) : limit.now);
   // 剛過黃燈：到下一架號誌機之前都要守的速度
   const routeOf = ({ limit, safety }) => (safety.heldKmh && !/signal|train/.test(safety.targetKind) && safety.heldKmh < limit.now ? safety.heldKmh : null);
 
@@ -96,10 +99,10 @@ export function createWhy({ track, vmaxKmh = Infinity }) {
   const REASON = {
     clock({ due, t: now }) { return due.dep > now ? ['why.clock', { clock: clock(due.dep) }] : null; },
     overdue({ due, t: now }) { return now - due.dep >= 1 ? ['why.overdue', { n: span(Math.round(now - due.dep)) }] : null; },
-    blocked({ red, signals, m }) { return red && red.why !== 'end' ? red.left > 30 ? ['why.wait.left', { no: train(red.who), n: span(Math.round(red.left / 10) * 10) }] : [`why.wait.${red.why}`, { no: train(red.who), n: signals.find((x) => x.m > m && x.kmh === 0)?.wait }] : null; },
+    blocked({ red, signals, m }) { return red && red.why !== 'end' ? red.left > 30 ? [`why.left.${/^(train|meet|overtake)$/.test(red.why) ? red.why : 'hold'}`, { no: train(red.who), n: span(Math.round(red.left / 10) * 10) }] : [`why.wait.${red.why}`, { no: train(red.who), n: signals.find((x) => x.m > m && x.kmh === 0)?.wait }] : null; },
     lamp: ({ doors }) => (doors !== 'closed' ? ['why.lamp'] : null),
     guard: ({ guard }) => (guard === 'close' ? ['why.guard'] : null),
-    answer: ({ reply }) => (reply === 'time' ? null : ['why.answer']),
+    answer: ({ reply }) => [reply === 'time' ? 'why.time' : 'why.answer'],
     platform: ({ doorSide }) => (/^[lr]/i.test(doorSide) ? [`why.platform.${doorSide[0].toLowerCase()}`] : null),
     off: ({ toStop, tolerance, reach = tolerance }) => (Math.abs(toStop) > reach ? [toStop < 0 ? 'why.past' : 'why.off', { d: near(toStop) }] : null),
     zigzag: ({ leg }) => (leg.turn || leg.reverse ? ['why.zigzag'] : null),
@@ -108,9 +111,10 @@ export function createWhy({ track, vmaxKmh = Infinity }) {
     greet: ({ friends }) => { const f = friends?.find((x) => x.state === 'now'); return f ? [f.kind === 'train' ? 'why.hail' : 'why.greet'] : null; },
     dead({ safety: { duty, powered }, assist }) {
       if (duty?.kind !== 'neutral') return null;
-      return duty.state === 'now' ? !powered && ['why.dead'] : duty.dist < 400 ? [assist === 'standard' ? 'why.neutral' : 'why.neutralAuto', { d: far(duty.dist) }] : null;
+      return duty.state === 'now' ? !powered && ['why.dead'] : duty.dist < 400 ? [/^(standard|real)$/.test(assist) ? 'why.neutral' : 'why.neutralAuto', { d: far(duty.dist) }] : null;
     },
     penalty: ({ safety }) => (safety.penalty && safety.reason ? ['why.penalty', { why: t(safety.reason) }] : null),
+    awake: () => ['why.awake'],
     slip: ({ slide, wet }) => [slide > 0.3 ? 'why.slide' : wet ? 'why.wet' : 'why.spin'],
     // 輕鬆：不是停站，車子自己先慢下來
     auto(snap) {
@@ -148,15 +152,16 @@ export function createWhy({ track, vmaxKmh = Infinity }) {
       return safety.guideKmh < limit.now - (held ? 0 : 2) && v > safety.guideKmh * (held ? 0.75 : 0.85) || safety.brakeIn !== null && safety.brakeIn < 8 ? versus(ahead(snap), v) : null;
     },
     // 定速要調低：設得比這裡的速限高，或前面要先慢下來
-    cap: ({ input, limit }) => (input.holdKmh > limit.now + 0.5 ? ['why.cap', { k: Math.round(limit.now) }] : null),
+    cap: ({ input, limit, assist }, held) => (input.holdKmh > limit.now + 0.5 || held && assist === 'real' && input.holdKmh ? ['why.cap', { k: Math.round(limit.now) }] : null),
     front: (snap) => ahead(snap),
     tail(snap) { const { m, limit } = snap, front = Math.min(track().limit(m), vmaxKmh); return front > limit.now + 4 && kmhOf(snap) > limit.now * 0.85 ? ['why.tail', { k: Math.round(limit.now) }] : null; },
-    full(snap, held) { const cap = snap.limit.now, { low } = pacing(snap); return kmhOf(snap) > cap * (held ? Math.min(0.88, low) : Math.min(0.92, low + 0.02)) ? [cap >= vmaxKmh ? 'why.top' : 'why.full', { k: Math.round(cap) }] : null; },
+    full(snap, held) { const cap = topOf(snap), { low } = pacing(snap); return kmhOf(snap) > cap * (held ? Math.min(0.88, low) : Math.min(0.92, low + 0.02)) ? [cap >= vmaxKmh ? 'why.top' : 'why.full', { k: Math.round(cap) }] : null; },
     down: ({ grade, a, input }, held) => (grade < (held ? -3 : -6) && a > (held ? -0.03 : 0.02) && !(input.power > 0) ? ['why.down'] : null),
     pass: ({ leg, toStop }) => (!leg.stops && toStop > 0 && toStop < 1500 ? ['why.pass', { station: stationName(leg.to) }] : null),
     soon({ leg, safety }) { const s = !leg.stops ? null : safety.park ? safety.park.brakeIn : safety.targetKind === 'stop' ? safety.brakeIn : null; return s !== null && s > 1 && s < SOON ? ['why.soon', { n: Math.ceil(s) }] : null; },
     // 時刻表寬鬆：開多快就準點。跟指示牌、一句話提示唸同一個數字。滑到比它慢了，就不唸數字，不然會以為該加速
     gentle(snap) {
+      if (act === 'set' && snap.assist === 'real') return null;   // 實車只叫他調到速限，不說開多慢就準點
       const { paced, early, k } = pacing(snap), v = kmhOf(snap);
       if (!paced || act === 'go' && v > k + 1) return null;
       return [`why.${act === 'coast' && v < k - 2 ? early ? 'glideEarly' : 'glide' : early ? 'ample' : 'gentle'}`, { n: span(Math.round(-snap.late)), k }];

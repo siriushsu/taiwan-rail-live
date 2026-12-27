@@ -6277,21 +6277,21 @@ async function deletePlusEntitlement(uid, env, nowMs = Date.now(), entitlementEn
   throw new Error(`firestore entitlement delete ${response.status}`);
 }
 
-// 自製列車的雲端文件（users/{uid}/data/mytrains）。其他 kind 由客戶端逐一刪，舊版 App 不認得這個 kind，
+// 自製列車與開列車紀錄的雲端文件（users/{uid}/data/mytrains、drive）。其他 kind 由客戶端逐一刪，舊版 App 不認得這兩個 kind，
 // 用舊版刪帳號時文件會留下來，所以在這裡用伺服器權限刪。正式與 Sandbox 兩邊都刪；200 與 404 都算成功，理由同上。
-async function deleteMyTrainsDoc(uid, env, nowMs = Date.now()) {
-  if (!validFirestoreDocumentId(uid)) throw new Error('invalid mytrains uid');
+async function deleteCloudDocs(uid, env, nowMs = Date.now()) {
+  if (!validFirestoreDocumentId(uid)) throw new Error('invalid cloud data uid');
   const token = await getFirestoreAccessToken(env, nowMs);
   const project = encodeURIComponent(env.FIRESTORE_PROJECT_ID);
   const documentId = encodeURIComponent(uid);
-  for (const collection of ['users', 'sandboxUsers']) {
-    const url = `https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents/${collection}/${documentId}/data/mytrains`;
+  for (const collection of ['users', 'sandboxUsers']) for (const kind of ['mytrains', 'drive']) {
+    const url = `https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents/${collection}/${documentId}/data/${kind}`;
     const response = await fetch(url, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
       redirect: 'manual',                                      // C-1:見檔頭「憑證 subrequest 的 redirect 政策」
     });
-    if (!(response.ok || response.status === 404)) throw new Error(`firestore mytrains delete ${response.status}`);
+    if (!(response.ok || response.status === 404)) throw new Error(`firestore ${kind} delete ${response.status}`);
   }
 }
 
@@ -6373,9 +6373,9 @@ async function deleteAccountData(request, env) {
         console.error('[plus-entitlement] account-delete entitlement deletion failed:', String(e && e.message || e));
         return jsonRes({ error: 'entitlement deletion failed' }, 502, 'no-store');
       }
-      try { await deleteMyTrainsDoc(uid, env, Date.now()); }
+      try { await deleteCloudDocs(uid, env, Date.now()); }
       catch (e) {
-        console.error('[account-delete] mytrains deletion failed:', String(e && e.message || e));
+        console.error('[account-delete] cloud data deletion failed:', String(e && e.message || e));
         return jsonRes({ error: 'cloud data deletion failed' }, 502, 'no-store');
       }
     }

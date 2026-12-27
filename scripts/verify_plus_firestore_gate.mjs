@@ -762,26 +762,26 @@ section(SECTIONS[10]);
 {
   // 11-1：正常情況（文件存在，Firestore 對 DELETE 回 200）⇒ 整支成功，且真的送出了 DELETE，
   // 不是意外經由 PATCH（CAS 寫入路徑不是這支端點該做的事）。
+  const { DELAY_DB } = openTestDb(), ENV_DB = more => ENV({ DELAY_DB, ...more });   // 刪帳號也清 D1 的資料，沒有資料庫會先回錯
   resetIo();
-  let response = await deleteAccountData(deleteAccountRequest(), ENV());
+  let response = await deleteAccountData(deleteAccountRequest(), ENV_DB());
   let respBody = await response.json();
   let deletes = firestoreDeletes();
-  check(response.status === 200 && respBody.ok === true && deletes.length === 4
+  check(response.status === 200 && respBody.ok === true && deletes.length === 6
       && deletes.some(call => call.url.endsWith(`/documents/entitlements/${UID}`))
       && deletes.some(call => call.url.endsWith(`/documents/sandboxEntitlements/${UID}`))
       && firestoreWrites().length === 0,
     '刪帳號同時刪除正式與 Sandbox 資格文件（不是 PATCH），且整體回應成功',
     JSON.stringify({ status: response.status, body: respBody, deletes: deletes.map(c => `${c.method} ${c.url}`) }));
-  // 舊版 App 不認得 mytrains，用舊版刪帳號時客戶端不會刪這份，只能靠這裡。
-  check(deletes.some(call => call.url.endsWith(`/documents/users/${UID}/data/mytrains`))
-      && deletes.some(call => call.url.endsWith(`/documents/sandboxUsers/${UID}/data/mytrains`)),
-    '刪帳號用伺服器權限刪掉正式與 Sandbox 的自製列車同步文件',
+  // 舊版 App 不認得 mytrains、drive，用舊版刪帳號時客戶端不會刪這兩份，只能靠這裡。
+  check(['mytrains', 'drive'].every(kind => ['users', 'sandboxUsers'].every(c => deletes.some(call => call.url.endsWith(`/documents/${c}/${UID}/data/${kind}`)))),
+    '刪帳號用伺服器權限刪掉正式與 Sandbox 的自製列車、開列車紀錄同步文件',
     deletes.map(c => c.url).join(' '));
 
   // 11-2：資格文件本來就不存在（Firestore 對 DELETE 回 404）⇒ 視同成功，不是失敗——冪等。
   resetIo();
   firestoreStatus = 404;
-  response = await deleteAccountData(deleteAccountRequest(), ENV());
+  response = await deleteAccountData(deleteAccountRequest(), ENV_DB());
   check(response.status === 200,
     '資格文件本來就不存在（Firestore DELETE 回 404）⇒ 整支刪帳號仍視為成功，不是失敗',
     `status=${response.status}`);
@@ -793,7 +793,7 @@ section(SECTIONS[10]);
   const entitlementDeleteErrors = [];
   const realConsoleErrorForDelete = console.error;
   console.error = (...args) => entitlementDeleteErrors.push(args.map(String).join(' '));
-  try { response = await deleteAccountData(deleteAccountRequest(), ENV()); }
+  try { response = await deleteAccountData(deleteAccountRequest(), ENV_DB()); }
   finally { console.error = realConsoleErrorForDelete; }
   respBody = await response.json();
   check(response.status !== 200 && respBody.error === 'entitlement deletion failed'
@@ -806,7 +806,7 @@ section(SECTIONS[10]);
   // 撞上競態重新查 RevenueCat，查到的也是 customer 已不存在，最壞只會重建出 active:false 的文件，
   // 不會是 active:true。
   resetIo();
-  response = await deleteAccountData(deleteAccountRequest(), ENV());
+  response = await deleteAccountData(deleteAccountRequest(), ENV_DB());
   const rcDeleteIdx = calls.findIndex(call => call.url.includes('api.revenuecat.com') && call.method === 'DELETE');
   const entitlementDeleteIdx = calls.findIndex(call => call.url.includes('firestore.googleapis.com') && call.method === 'DELETE');
   check(response.status === 200 && rcDeleteIdx >= 0 && entitlementDeleteIdx >= 0 && rcDeleteIdx < entitlementDeleteIdx,
@@ -816,15 +816,15 @@ section(SECTIONS[10]);
   // 11-5：正向對照——未設定 RevenueCat 的環境，資格文件照樣會刪（兩者是各自獨立的判斷，不是
   // 「有 RC 才刪資格文件」）。
   resetIo();
-  response = await deleteAccountData(deleteAccountRequest(), ENV({ REVENUECAT_PROJECT_ID: undefined, REVENUECAT_V2_SECRET_KEY: undefined }));
-  check(response.status === 200 && callsTo('api.revenuecat.com').length === 0 && firestoreDeletes().length === 4,
+  response = await deleteAccountData(deleteAccountRequest(), ENV_DB({ REVENUECAT_PROJECT_ID: undefined, REVENUECAT_V2_SECRET_KEY: undefined }));
+  check(response.status === 200 && callsTo('api.revenuecat.com').length === 0 && firestoreDeletes().length === 6,
     '正向對照：未設定 RevenueCat 時仍會刪除正式與 Sandbox 資格文件（兩者互不綁架）',
     JSON.stringify({ status: response.status, rcCalls: callsTo('api.revenuecat.com').length, entitlementDeletes: firestoreDeletes().length }));
 
   // 11-6：正向對照——未設定 Firestore 的環境（沒有 service account）⇒ 乾乾淨淨跳過，不視為錯誤、
   // 不打任何 Firestore 端點。
   resetIo();
-  response = await deleteAccountData(deleteAccountRequest(), ENV({
+  response = await deleteAccountData(deleteAccountRequest(), ENV_DB({
     FIRESTORE_PROJECT_ID: undefined, FIRESTORE_SERVICE_ACCOUNT_EMAIL: undefined, FIRESTORE_SERVICE_ACCOUNT_PRIVATE_KEY: undefined,
   }));
   check(response.status === 200 && callsTo('firestore.googleapis.com').length === 0,

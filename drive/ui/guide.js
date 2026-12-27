@@ -24,14 +24,14 @@ function turn(kind, value) {
   for (const b of document.querySelectorAll(`.dg-switch[data-kind=${kind}]`)) b.setAttribute('aria-checked', String(value));
 }
 /** kind：tips 或 why。full：寫完整的一句，給暫停選單 */
-export function guideSwitch(kind, full) {
+export function guideSwitch(kind, full, name = `${kind}.switch`) {
   const b = el('button', 'dg-switch');
   b.type = 'button';
   b.setAttribute('role', 'switch');
-  b.setAttribute('aria-label', t(`${kind}.switch`));
+  b.setAttribute('aria-label', t(name));
   b.dataset.kind = kind;
   b.dataset.full = full ? '1' : '';
-  b.append(span(t(full ? `${kind}.switch` : `${kind}.label`)), el('i', ''));
+  b.append(span(t(full ? name : `${kind}.label`)), el('i', ''));
   b.addEventListener('click', () => { store(KEY[kind], on[kind] ? '0' : '1'); turn(kind, !on[kind]); });
   b.setAttribute('aria-checked', String(on[kind]));
   return b;

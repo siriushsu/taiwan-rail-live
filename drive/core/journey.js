@@ -4,6 +4,7 @@ import { buildRun, listServices } from './services.js';
 import { createBlocks } from './signals.js';
 import { LEAD } from './trip.js';
 import { span } from './notices.js';
+import { actual, loadDay, timesOf } from './duty.js';
 
 const other = (dirId) => dirId.replace(/-(a|b)$/, (_, d) => (d === 'a' ? '-b' : '-a'));
 const two = (n) => String(Math.floor(n)).padStart(2, '0');
@@ -44,7 +45,8 @@ export async function openLines(run, vehicle, { hold = null, news = [] } = {}) {
     if (part?.dirId === leg.dirId && run.legs[i - 1].legIndex + 1 === leg.legIndex) part.last = i;
     else parts.push({ dirId: leg.dirId, first: i, last: i });
   });
-  const list = (dirId) => listServices({ dirId, date: run.date }).catch(() => []);
+  const day = run.duty && await loadDay(run.duty);
+  const list = (dirId) => listServices({ dirId, date: run.date }).then((x) => (day ? actual(day, x, dirId) : x)).catch(() => []);
   await Promise.all(parts.map(async (p) => {
     [p.track, p.services, p.opposite] = await Promise.all([loadTrack(p.dirId, { vehicle }), list(p.dirId), list(other(p.dirId))]);
     if (!run.serviceId && !/^(tra|thsr|afr|tymc)-/.test(p.dirId)) p.services = cleared(p.services, p.dirId, run.legs);
@@ -100,7 +102,7 @@ export async function clearStart(config, vehicle) {
 export function rideUrl(run, lines, vehicle, { weather, midway = 0 } = {}) {
   const { legs } = run, first = legs[0], line = first.dirId;
   const planned = /^(tra|afr)-/.test(line), page = line.startsWith('tra-') ? 'tra/view' : line.startsWith('mrt-') ? 'view' : 'all/view';
-  const q = new URLSearchParams({ line, stop: first.legIndex, drive: 1, tw1at: `${run.date}T${hhmm(run.dep)}` });
+  const q = new URLSearchParams({ line, stop: first.legIndex, drive: 1, tw1at: `${run.date}T${hhmm(run.begin ?? run.dep)}` });
   if (midway) q.set('at', Math.round(midway * lines[0].track.legs[first.legIndex].duration));   // 自走的車包照自己的秒數跑，不是班表的
   if (vehicle.rideUnit) q.set('unit', vehicle.rideUnit);
   q.set('body', { emu500: 'emu500-blue', citadis: 'klrt-citadis' }[vehicle.id] || vehicle.id);   // 車外的車身。同系列換色的車、同一條線的兩款輕軌借同一個車窗頁，只有這裡分得出來
@@ -115,6 +117,13 @@ export function rideUrl(run, lines, vehicle, { weather, midway = 0 } = {}) {
     if (skip.length) q.set('s21skip', skip.join(','));
   }
   return { url: `/ride/${page}/?${q}`, planned };
+}
+
+/** 挑戰：車窗頁排其他列車用的那天時刻。no 是本車，times 問別班車，legs 是本車每段兩頭的 [到, 開] */
+export async function rideReplay({ duty, date, no, legs }) {
+  const day = await loadDay(duty), { dirId } = legs[0];
+  const lists = await Promise.all([dirId, other(dirId)].map((id) => listServices({ dirId: id, date }).then((x) => actual(day, x, id), () => [])));
+  return { no, times: timesOf(day, lists.flat()), legs: legs.map((l, i) => [[legs[i - 1]?.real[1] ?? l.real[0] - 30, l.real[0]], [l.real[1], legs[i + 1]?.real[0] ?? l.real[1] + 30]]) };
 }
 
 // 借同系列的車窗頁、但客室與外觀另外做的車

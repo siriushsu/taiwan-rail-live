@@ -21,7 +21,7 @@
 .da dt { color: var(--muted); font-weight: 700; }
 .da dd { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
 
-/* 月台鏡頭開著：點哪裡都是跳過。踏板、暫停、緊急在它上面，照樣能按 */
+/* 月台鏡頭開著：點哪裡都是跳過，只有暫停跟開關車門在它上面 */
 .da-skip { position: fixed; inset: 0; z-index: 1; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .da-skip span { position: absolute; left: var(--at, 50%); bottom: var(--sit, 20%); transform: translateX(var(--mid, -50%)); padding: 5px 14px; border-radius: var(--r-pill); background: rgba(12, 20, 36, .72); color: #fff; font: 700 calc(14px * var(--ui))/1.4 var(--font); white-space: nowrap; }
 @media (orientation: landscape) and (max-height: 540px) and (max-width: 700px) { .da-skip span { padding-inline: 10px; } }
@@ -53,15 +53,23 @@
   .da-ruler { grid-column: 2; margin: 8px 0 3px; height: 11px; }
   .da-off { grid-column: 2; font-size: 1.15em; }
   .da dl { grid-column: 2; gap: 0 10px; margin: 2px 0 0; padding-top: 3px; }
+  .da dt { white-space: normal; }          /* 真的放不下就折行，不切字 */
 }
-@media (orientation: landscape) and (max-width: 599px) { .da { column-gap: 8px; } .da:lang(zh) strong { font-size: 1.8em; } }
+/* 牌子窄、或外文字長：明細排到最下面一整行寬，字才不會切掉 */
+@media (orientation: landscape) and (max-height: 640px) and (max-width: 700px), (orientation: portrait) and (max-width: 380px) { .da dl { grid-area: 4 / 1 / 5 / 3; } }
+@media (orientation: portrait) and (max-width: 599px) { .da:not(:lang(zh)) dl { grid-area: 4 / 1 / 5 / 3; } }
+@media (orientation: portrait) and (max-width: 350px) { .da { column-gap: 8px; } .da:lang(zh) strong { font-size: 1.75em; } .da-off { word-break: keep-all; } }
+@media (orientation: landscape) and (max-width: 599px) { :root { --da: 50vw; } .da { column-gap: 8px; } .da:lang(zh) strong { font-size: 1.8em; } }
 @media (orientation: portrait) and (max-width: 599px) { :root { --da: calc(100vw - 2 * var(--edge) - 52px); } }
 @media (orientation: portrait) and (min-width: 600px) { .da { top: max(13%, 150px); } }   /* 上面留給短訊息 */
 
 /* 停站的時候不顯示倍率；月台鏡頭開著時，停車尺看月台上那一把 */
 [data-arrive] .dg-sign::after { display: none !important; }
-[data-arrive] .ds-buttons [data-act=fast] { display: none !important; }
+[data-arrive=cam] .ds-buttons [data-act=fast] { display: none !important; }
 [data-arrive] .drv-hud:is([data-assist=easy], [data-assist=own]):not([data-phase=running]) .dh-row:has(.dh-dist b:empty) { display: none; }   /* 停妥後沒有距離要寫，站名牌縮成兩行 */
+/* 看月台的時候手上沒有事要做：把手、踏板、緊急與指示牌淡掉，留開關車門與「點一下跳過」 */
+.dc-root :is(.dc-dock, .dc-pedal, .dc-mini, .dg) , .dc-foot .dc-btn { transition: opacity .3s, visibility .3s; }
+[data-arrive=cam] .dc-root :is(.dc-dock, .dc-pedal, .dc-mini, .dg), [data-arrive=cam] .dc-foot .dc-btn:not([data-act=door]) { opacity: 0; visibility: hidden; }
 [data-arrive=cam] .dk > :not(.dk-now) { visibility: hidden; }   /* 看月台的時候只留時刻，地圖與車次不擋畫面 */
 
 @keyframes da-in { from { opacity: 0; transform: translate(var(--dx, -50%), -14px); } }

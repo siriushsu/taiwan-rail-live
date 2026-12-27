@@ -37,6 +37,7 @@ export function createSteps() {
     const hut = SHUT.test(phase === 'closing' || (phase === 'dwell' && off > CLOSE) ? leg.from : leg.to);
     if (phase === 'opening') return say('stop', hut ? 'done' : 'open', {}, null, null, { tone: 'good' });
     if (hut && (phase === 'dwell' || phase === 'closing')) return say('board', 'turn', {});
+    if (/^(dwell|closing)$/.test(phase) && input.power > 0) return say('board', 'soon', {}, null, null, { tone: 'warn' });
     if (phase === 'dwell') {
       const wait = Math.ceil((snap.due.dep ?? snap.t) - snap.t);
       if (wait > 0 && !snap.brief) return say('board', 'board', { n: wait });
@@ -47,11 +48,13 @@ export function createSteps() {
       if (leg.turn && toStop <= reach) return say('stop', 'turn', {});
       if (leg.stops && off <= reach) return say('stop', hut ? 'done' : 'parked', {}, null, null, { tone: 'good' });
       if (snap.red) return say('run', 'red', {}, null, null, { tone: 'warn' });
+      if (input.emergency) return hold('stop', 'unlock', {}, 'go');
       if (leg.stops && toStop < 0) return hold('stop', 'over', left, 'go', { tone: 'warn' });
       if (leg.stops && toStop < CLOSE) return hold('stop', own ? 'nudge' : 'short', left, 'go');
       return hold('go', 'go', { station }, 'go');
     }
     if (phase !== 'running') return say('board', 'boarding', {});
+    if (input.emergency) return say('brake', 'emergency', {}, null, null, { tone: 'warn' });
     if (snap.backing) return hold('stop', 'back', left, 'go');
     if (Math.abs(snap.v) < 0.1 && snap.red && !(leg.stops && off <= reach)) return say('run', 'red', {}, null, null, { tone: 'warn' });
     if (snap.creeping) return hold('stop', 'nudge', left, 'go');
@@ -73,7 +76,7 @@ export function createSteps() {
     if (leg.stops && input.braked && !(climb && cue > 0)) return say('brake', toStop <= -0.05 ? 'past' : 'coming', left);   // 按過就放開了，車子會自己停好
     if (leg.stops && safety.helper === 'stop') return hold('brake', 'helped', left, 'brake', { tone: 'warn' });
     if (cue <= 0) return hold('brake', 'brake', left, 'brake', { ring: 0, tone: 'warn' });
-    if (cue < READY) return hold('brake', 'ready', { station }, climb ? 'go' : 'brake', { ring: cue / READY });
+    if (cue < READY) return hold('brake', 'ready', { station }, climb ? 'go' : 'brake', { ring: cue / READY, ...(climb && { key: 'step.readyGo' }) });
     // 加速、滑行輪流：開到速度就放手，慢下來再補。上坡滑不動，就一直加速
     const { kmh, top, share, low, full, paced, k, early, free } = pacing(snap), d = far(Math.max(0, toStop)), at = { station, d, k }, sec = (snap.dt || 0) / Math.max(1, snap.scale || 1);
     if (Math.abs(snap.v) < 4 && share < low) { rolling = false; return hold('go', 'go', { station }, 'go'); }   // 剛起步。本來就該開這麼慢的（林鐵）不算

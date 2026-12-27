@@ -1856,25 +1856,29 @@
     } catch (e) { return null; }
   }
 
-  // 「開車」：到開車頁接手這班車，路線、站序與車次沿用列車視角算好的
+  // 「開車」：到開車頁接手這班車要帶的網址參數，路線、站序與車次沿用列車視角算好的
+  function driveQuery() {
+    const t = target(); if (!t) return null;
+    const ride = new URL(t.url, location.href).searchParams, no = ride.get('train90');
+    const sec = ride.get('time90')?.split(':').reduce((a, b) => a * 60 + +b, 0) ?? state.simSec;   // 誤點的車，班表走到的時刻跟現在不同
+    const q = new URLSearchParams({ line: ride.get('line'), stop: ride.get('stop'), sec: Math.round(sec) });
+    if (/^\d+$/.test(no) && !state.followTrain?.loop) q.set('no', no);   // 環島車是虛構的，接手那段時刻最近的一班
+    const p = placed(t), f = t.m.frac ?? t.m.t / t.m.run;
+    if (p) {                                               // 開車頁從地圖此刻畫的這個位置、這個速度接著開
+      q.set('from', 'map'); q.set('at', p.lon.toFixed(6) + ',' + p.lat.toFixed(6));
+      if (Number.isFinite(f)) q.set('f', Math.max(0, Math.min(1, f)).toFixed(4));
+      if (p.halt) q.set('halt', 1); else if (p.kmh != null) q.set('kmh', Math.round(p.kmh));
+    }
+    return q;
+  }
   function driveLink() {
     const a = document.createElement('a'); a.className = 'en1-drive'; a.href = './drive/';
     const stop = e => e.stopPropagation();
     a.addEventListener('pointerdown', stop); a.addEventListener('touchstart', stop, { passive: true });
     a.addEventListener('click', e => {
       e.stopPropagation();
-      const t = target(); if (!t) return;
-      const ride = new URL(t.url, location.href).searchParams, no = ride.get('train90');
-      const sec = ride.get('time90')?.split(':').reduce((a, b) => a * 60 + +b, 0) ?? state.simSec;   // 誤點的車，班表走到的時刻跟現在不同
-      const q = new URLSearchParams({ line: ride.get('line'), stop: ride.get('stop'), sec: Math.round(sec) });
-      if (/^\d+$/.test(no)) q.set('no', no);
-      const p = placed(t), f = t.m.frac ?? t.m.t / t.m.run;
-      if (p) {                                             // 開車頁從地圖此刻畫的這個位置、這個速度接著開
-        q.set('from', 'map'); q.set('at', p.lon.toFixed(6) + ',' + p.lat.toFixed(6));
-        if (Number.isFinite(f)) q.set('f', Math.max(0, Math.min(1, f)).toFixed(4));
-        if (p.halt) q.set('halt', 1); else if (p.kmh != null) q.set('kmh', Math.round(p.kmh));
-      }
-      a.href = './drive/?' + q;
+      const q = driveQuery();
+      if (q) a.href = './drive/?' + q;
     });
     return a;
   }
@@ -2500,6 +2504,46 @@
   }
   const relays = typeof RIDE_RELAY !== 'undefined', lite = relays && RIDE_LITE; // App 的車窗外殼沒有地圖，不用交接
   let closing=null;
+  // 從車窗裡接手正在坐的這班車：先收掉車窗上的字再抄一格畫面，位置與天氣一起留給開車頁當第一格。back 是回到這裡用的網址
+  async function driveSeat(back) {
+    const s=snapshot(),w=s.frame.contentWindow,{line,leg}=w.core90,no=s.train?.loop?null:new URLSearchParams(w.location.search).get('train90');
+    const q=new URLSearchParams({line:line.id,stop:leg,sec:Math.round(s.sec)});
+    if (/^\d+$/.test(no)) q.set('no',no);
+    const car=w.core90.trip?.fleet39?.id;
+    if (car) q.set('car',car);   // 正坐著哪一款車，駕駛台才不會換了樣子
+    q.set('from','ride');
+    const at=w.ride?.state,tidy=w.document.createElement('style');
+    tidy.textContent='#rideTop50,#controls,#secondary50,#l90bar,#l90left,#mm1,#views19,#storyCaption,#a21zoom{opacity:0!important;transition:opacity .18s!important}';
+    w.document.head.append(tidy);
+    await new Promise(done=>setTimeout(done,190));
+    const ticket={frame:await shoot(w),s:at?.s,v:at?.v,tunnel:!!at?.cover47,sight:at&&sightOf(at),back,title:s.label,weather:w.RideEnv?.state?.wx};
+    for (const frame of [ticket.frame,null]) try { sessionStorage.setItem('railisland.drive.handover',JSON.stringify({...ticket,frame})); break; } catch {}
+    return {q,undo:()=>tidy.remove()};
+  }
+  // 駕駛室鏡頭往下看幾度、往右看幾度、看多寬，下一頁要把這張畫面對到它的鏡頭上
+  function sightOf({view,aspect,panoHalf,pitch,yaw}) {
+    if (view!=='pano') return null;
+    const x=Math.min(1,Math.max(0,(aspect-.57)/.78));
+    return {dip:.052-pitch,yaw:yaw-(.18+.115*(1-x*x*(3-2*x))),half:Math.max(panoHalf,.66/aspect)};
+  }
+  // 車窗畫完就清掉，要在同一格裡抄；省電時隔格才畫，抄到空的就等下一格
+  function shoot(w) {
+    return new Promise(done=>{
+      const start=performance.now(),timer=setTimeout(()=>done(null),900);
+      w.requestAnimationFrame(function grab(){
+        try {
+          const from=[...w.document.querySelectorAll('canvas')].reduce((a,b)=>a.width*a.height>b.width*b.height?a:b);
+          const k=Math.min(1,1600/Math.max(from.width,from.height)),to=document.createElement('canvas');
+          to.width=Math.round(from.width*k); to.height=Math.round(from.height*k);
+          const pen=to.getContext('2d');
+          pen.drawImage(from,0,0,to.width,to.height);
+          if (pen.getImageData(0,0,to.width,to.height).data.some((x,i)=>i%4<3&&x>8)) { clearTimeout(timer); return done(to.toDataURL('image/jpeg',.8)); }
+          if (performance.now()-start<700) w.requestAnimationFrame(grab);
+        } catch { done(null); }
+      });
+    });
+  }
+  window.RideDrive=Object.freeze({map:driveQuery,seat:driveSeat});
   window.RideTransport=Object.freeze({snapshot,seek,play,rate,
     canEnter:()=>!!target(),
     async enter(){

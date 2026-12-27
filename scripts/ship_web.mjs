@@ -329,6 +329,10 @@ try {
   const driveUnlocks = spawnSync('node', [path.join(wt, 'scripts', 'check_drive_unlocks.mjs')], { cwd:wt, encoding:'utf8' });
   process.stdout.write(driveUnlocks.stdout || ''); process.stderr.write(driveUnlocks.stderr || '');
   if (driveUnlocks.status !== 0) fail('開列車的解鎖規則、四語文字或今日任務題目檔不對（單獨重跑：node scripts/check_drive_unlocks.mjs）');
+  // 紀錄存進帳號要兩台相加、換帳號不混；算錯不會有錯誤訊息，只會把人家的里程弄丟
+  const driveAccount = spawnSync('node', ['--no-warnings', path.join(wt, 'scripts', 'check_drive_account.mjs')], { cwd:wt, encoding:'utf8' });
+  process.stdout.write(driveAccount.stdout || ''); process.stderr.write(driveAccount.stderr || '');
+  if (driveAccount.status !== 0) fail('開列車的登入、通行證或帳號紀錄不對（單獨重跑：node scripts/check_drive_account.mjs）');
   // 路線、車種或班表改了，排好的題目可能對不上站名、停幾站或表定秒數
   const driveDaily = spawnSync('node', [path.join(wt, 'scripts', 'build_drive_daily.mjs'), '--check'], { cwd:wt, encoding:'utf8' });
   process.stdout.write(driveDaily.stdout || ''); process.stderr.write(driveDaily.stderr || '');

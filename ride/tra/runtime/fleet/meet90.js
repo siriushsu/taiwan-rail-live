@@ -5,6 +5,7 @@ import * as T from '../three.js'
 import * as S from './service.mjs'
 import {formationFor,assembleFormation} from './models/formations.js'
 import {stockFor,carGeometry} from './stock90.js'
+import {aside,bore,createGrid,STEP} from './lanes.mjs'
 const BASE=new URL('./',import.meta.url)
 const q=new URLSearchParams(location.search)
 // 列車模型與編組的載入設定。
@@ -125,6 +126,7 @@ function vehicleFor(G,t){
 // HUD：併進試乘頁左上資訊區（#rideTop50），排在「距下一站」那一列下面，一行、不擋擋風玻璃，不用按關閉。
 // 找不到 #rideTop50（別版入口頁）才退回固定在左上。hud90=0 整個不顯示。
 let hud=null
+const unseen=new Map() // 就在眼前、卻整列沒畫的同向車：車次 → 最後一格的時刻
 function hudLine(){
  if(hud?.isConnected)return hud
  if(q.get('hud90')==='0')return null
@@ -289,12 +291,67 @@ export async function mount90(scene,trip,old){
   for(const n of trip.style.neighbors(s,c)||[]){const dx=n.x-c.x,dz=n.z-c.z,right=fwd.x*dz-fwd.z*dx>0?1:-1,dist=Math.hypot(dx,dz);if(right===side&&dist>2.6&&dist<40)list.push({path:n.path,dist,lat:dx*left.x+dz*left.z,dy:n.y-c.y})}
   return list
  }
+ // 同方向的車（開列車給 e.passes：在哪幾站跟本車並排、哪幾站是它先到；service.mjs 的 e.same 只說同不同方向）：平常走本線，前後兩站沿真的接得上的股道讓開，不必平移到月台上
+ const END=trip.style.trackEnd??trip.length+200
+ const bored=s=>trip.kind(s)===2?bore(trip.style.boreOffset?.(s)):null
+ const nums=new Map(),num=p=>nums.get(p)??(nums.set(p,'n'+nums.size),nums.get(p)) // path 是整條折線，直接轉成字串當編號，換站第一格會卡
+ function rails(s){
+  const c=trip.style.crossSection(s),out=[]
+  for(const n of trip.style.neighbors(s,c)||[])if(n.type.gauge===1067||n.type.gauge==null)out.push({lat:(n.x-c.x)*c.cs-(n.z-c.z)*c.sn,dy:n.y-c.y,id:num(n.path)})
+  for(const n of trip.yardRails1221?.(s,c)||[])out.push({lat:n.delta,dy:n.rise||0,id:n.path})
+  return out
+ }
+ const grid=createGrid({rails,bored}) // 整段共用，不必每班車重掃一次股道
+ // 某一刻的車身在本車里程上的 [低, 高]
+ function span(tr,u){const p=S.position(G,tr.t,u);if(!p)return null;const len=tr.model.lengthM,a=own(p.s)+stopShift(tr,p,len),b=a-(tr.dir>0?1:-1)*len;return [Math.min(a,b),Math.max(a,b)]}
+ // 前後兩站要空出來的那一段：停著的車身。long 是那一站停著的車多長
+ function zoneOf(tr,j,long){const {a=0,b=0}=globalThis.stop90?.leg(trip.id,trip.i)??{},at=[j===seg.from?a:trip.length+b,own(G.stations[j].s)+stopOff(tr,j,tr.model.lengthM)];return [j===seg.from?Math.max(-130,Math.min(...at)-long-30):Math.min(...at)-long-30,Math.max(...at)+30]}
+ function route(tr,ban){
+  const {at,first}=tr.e.passes,mine=globalThis.stop90?.own||tr.model.lengthM,its=tr.model.lengthM,ends=[seg.from,seg.to].sort((p,q)=>own(G.stations[p].s)-own(G.stations[q].s))
+  // 班表上沒有並排的站也讓開，誤點時才不會撞在一起；真的沒有別股可走就照走本線
+  const zones=ends.map(j=>({j,must:at.includes(j),z:zoneOf(tr,j,Math.max(mine,its))}))
+  let use=zones,w=aside(grid,use.map(q=>q.z),ban)
+  if(w.dead.some(Boolean)){use=zones.map((q,i)=>w.dead[i]?{...q,z:zoneOf(tr,q.j,first.includes(q.j)?its:mine)}:q);w=aside(grid,use.map(q=>q.z),ban)}
+  if(use.some((q,i)=>w.dead[i]&&!q.must)){use=use.filter((q,i)=>!w.dead[i]||q.must);if(!use.length)return null;w=aside(grid,use.map(q=>q.z),ban)}
+  // 讓不開的那一站不畫，一直到兩站中間；隧道裡看不見的，出了隧道再畫
+  const mid=(zones[0].z[1]+zones[1].z[0])/2,shut=use.filter((q,i)=>w.dead[i]).map(q=>{const far=q.j===ends[1];let e=mid;while(trip.kind(e)===2&&e>-1400&&e<END)e+=far?-10:10;return far?[e,Infinity]:[-Infinity,e]})
+  return {...w,shut,cost:shut.length*1e3+w.gap}
+ }
+ const placed=[] // 已經排好走哪一股的同向車
+ function besides(tr){
+  // 接下來會跟哪些車同時開到同一段：[車, 橫距]
+  const met=new Map(),others=trains.filter(o=>o!==tr&&!o.away&&(o.dir<0||placed.includes(o)))
+  for(let u=clock;u<clock+1800;u+=3){
+   const p=span(tr,u);if(!p||p[1]<-1400||p[0]>END)continue
+   for(const o of others){const q=span(o,u);if(!q)continue
+    for(let k=Math.ceil((Math.max(p[0],q[0],-1400)-40)/STEP);k*STEP<Math.min(p[1],q[1],END)+40;k++)if(!met.get(k)?.has(o)){const r=railAt(k*STEP,o.dir<0?1:o,new T.Vector3());if(!r.hidden)met.set(k,(met.get(k)??new Map()).set(o,-r.lat))}}
+  }
+  placed.push(tr)
+  const free=route(tr),hit=new Set();if(!free)return null
+  for(const [k,m] of met)for(const [o,lat] of m){const q=free.at(k*STEP);if(!q.rock&&Math.abs(q.lat-lat)<2.9)hit.add(o)}
+  if(!hit.size)return free
+  const round=route(tr,k=>met.has(k)?[...met.get(k).values()]:null)
+  if(round&&round.cost<=free.cost+3)return round
+  // 要硬併過去才繞得開：還沒看到的對向車就拿掉。已經看得到的不能在眼前不見，還是繞；真的沒有路，這班就不畫
+  if([...hit].some(o=>o.dir>0||near(o))){if(round&&round.shut.length<=free.shut.length)return round;tr.away=true;return null}
+  for(const o of hit)o.away=true
+  return free
+ }
+ const near=o=>{const p=span(o,clock);return !!p&&p[1]>eye0-450&&p[0]<eye0+900}
  function lane(side){
   if(lanes.has(side))return lanes.get(side)
-  const n=Math.ceil((trip.length+400-LANE_A)/LANE_STEP)+1,lat=new Float32Array(n),dy=new Float32Array(n),real=new Uint8Array(n),hidden=new Uint8Array(n),path=new Array(n).fill(null)
+  const same=typeof side==='object',way=same?besides(side):null
+  const n=Math.ceil(((same?END:trip.length+400)-LANE_A)/LANE_STEP)+1,lat=new Float32Array(n),dy=new Float32Array(n),real=new Uint8Array(n),hidden=new Uint8Array(n),path=new Array(n).fill(null)
   let cur=null
   for(let k=0;k<n;k++){
-   const s=LANE_A+k*LANE_STEP,list=laneRaw(s,side)
+   const s=LANE_A+k*LANE_STEP
+   if(same){
+    const p=way?.at(s)
+    if(side.away||p?.rock||way?.shut.some(([a,b])=>s>=a&&s<=b))hidden[k]=1
+    else if(p&&p.id!==0){const q=rails(s).find(x=>x.id===p.id)??p;lat[k]=-q.lat;dy[k]=q.dy}
+    real[k]=1;continue
+   }
+   const list=laneRaw(s,side)
    let pick=cur!=null&&list.find(x=>x.path===cur)
    if(!pick){pick=list.filter(x=>x.dist<14).sort((a,b)=>a.dist-b.dist)[0];cur=pick?pick.path:null}
    if(pick){lat[k]=pick.lat;dy[k]=pick.dy;real[k]=1;path[k]=pick.path}
@@ -314,8 +371,8 @@ export async function mount90(scene,trip,old){
   for(let k=0;k+1<n;k++){
    if(hidden[k]||hidden[k+1])continue
    const D=raw[k+1]-raw[k],DY=rawY[k+1]-rawY[k];if(Math.abs(D)<=.15&&Math.abs(DY)<=.15)continue
-   const Lm=Math.min(600,Math.max(60,43*Math.abs(D))),h=Math.round(Lm/2/LANE_STEP)
-   const a=Math.max(0,k-h),b=Math.min(n-1,k+1+h)
+   const Lm=Math.min(600,Math.max(60,43*Math.abs(D))),[h0,h1]=(way?.room(LANE_A+k*LANE_STEP,Math.abs(D))??[Lm/2,Lm/2]).map(x=>Math.round(x/LANE_STEP))
+   const a=Math.max(0,k-h0),b=Math.min(n-1,k+1+h1)
    for(let j=a;j<=b;j++){
     if(hidden[j])continue
     const u=(j-a)/Math.max(1,b-a),w=u*u*(3-2*u)
@@ -334,10 +391,10 @@ export async function mount90(scene,trip,old){
   out.set(c.x+left.x*lat,c.y+dy,c.z+left.z*lat);out.real=!!(L.real[k]&&L.real[k+1]);out.hidden=false;out.lat=lat;out.dy=dy;return out
  }
  state.railAt=railAt // 離線檢查（geom.mjs 量偏斜）用
- let budget={tris:0,calls:0}
+ let budget={tris:0,calls:0},clock=0,eye0=0,laid=false,last=NaN
  const update=st=>{
   // 本車在試乘頁的行車秒數若與班表不同（合版頁沒有改 catalog），按比例換算回班表時間，會車地點不變。
-  const t=st.t,Tn=pick.dep+t*(pick.run>0&&trip.duration>0?pick.run/trip.duration:1)
+  const t=st.t,Tn=clock=pick.dep+t*(pick.run>0&&trip.duration>0?pick.run/trip.duration:1)
   // 隧道與棚下跟場景同一個曝光（cover47：1 露天、0 洞內），夜色、雨天用同一格的天氣。
   night.value=st.night?1:0;wet.value=Math.min(1,st.rain||0);shade.value=.38+.62*Math.max(0,Math.min(1,st.cover47??1))
   boxMat.color.setRGB(.72*shade.value,.75*shade.value,.77*shade.value);lit.value=0
@@ -348,42 +405,54 @@ export async function mount90(scene,trip,old){
   const rear=!!st.rear90,back0=rear?-1200:-160,backMid=rear?-1200:-120
   let nose=null,best=Infinity,hudText=null
   const camOff=Math.max(0,trip.clock(t).s-eye)
+  // 同向車一開始就排好走哪一股，要拿掉的對向車才不會開到眼前才不見
+  eye0=eye;if(!laid){laid=true;for(const tr of trains)if(tr.e.passes)lane(tr)}
+  // 剛換到這一段：換過來之前就在眼前、卻沒畫的同向車，這一段也不畫，才不會忽然冒出來
+  if(!(Math.abs(Tn-last)<3))for(const tr of trains)if(tr.e.passes&&Math.abs(Tn-unseen.get(tr.t.n))<3)tr.away=true
+  last=Tn
   // 先挑最近的兩班畫，其餘不建網格。
   const live=[]
   for(const tr of trains){
-   const p=S.position(G,tr.t,Tn)
+   const p=!tr.away&&S.position(G,tr.t,Tn)
    if(!p){if(tr.group)tr.group.visible=false;continue}
    const len=tr.model.lengthM,sNose=own(p.s)+stopShift(tr,p,len)
    // 車身沿本車里程鋪：對向車車頭朝本車（尾端在更遠處），同向車在本車同方向。
    const back=tr.dir>0?-1:1
    const sTail=sNose+back*len
    const lo=Math.min(sNose,sTail),hi=Math.max(sNose,sTail)
-   if(hi<back0||lo>trip.length+160||(rear?hi<eye-900||lo>eye+420:hi<eye-420||lo>eye+900)){if(tr.group)tr.group.visible=false;continue}
-   // 排序：正在相遇（±25 秒）的優先，其次是前方近的；已在身後的排後面。同時只畫兩班，避免被停在站上的車佔掉名額。
+   if(hi<back0||lo>(tr.e.passes?END:trip.length+160)||(rear?hi<eye-900||lo>eye+420:hi<eye-420||lo>eye+900)){if(tr.group)tr.group.visible=false;continue}
+   // 排序：正在相遇（±25 秒）的優先，其次是前方近的；已在身後的排後面。同時只畫兩班（有同向車在旁邊時三班），避免被停在站上的車佔掉名額。
    const d=Math.max(0,lo-eye,eye-hi)+((rear?lo>eye+30:hi<eye-30)?300:0),now=Math.abs(Tn-tr.e.T)<25?0:1
    live.push({tr,p,sNose,back,d,key:now*1e6+d})
   }
   live.sort((a,b)=>a.key-b.key)
   budget={tris:0,calls:0}
+  // 誤點跟預想的不一樣，兩車還是疊到時：同向車疊到的那幾節不畫
+  const most=live.some(L=>L.tr.e.passes)?3:2,ownBack=eye-(globalThis.stop90?.own||0),clash=(k,mid,len,lat)=>{
+   if(Math.abs(lat)<2.6&&mid+len/2>ownBack&&mid-len/2<eye+1)return true
+   return live.slice(0,most).some((M,m)=>{if(m===k||M.tr.away||!M.tr.built||M.tr.e.passes&&m>k)return false
+    const [lo,hi]=[M.sNose,M.sNose+M.back*M.tr.model.lengthM].sort((p,q)=>p-q);if(mid+len/2<lo||mid-len/2>hi)return false
+    const r=railAt(mid,M.tr.e.passes?M.tr:1,new T.Vector3()),hit=!r.hidden&&Math.abs(r.lat-lat)<2.6;if(hit&&M.tr.e.passes)live[k].under=true;return hit})
+  }
   // 兩班合計最多 7 節細節網格（約 56,000 三角形），近的先用。
   let detailLeft=7
   for(const [k,L] of live.entries()){
    const tr=L.tr
-   if(k>=2){if(tr.group)tr.group.visible=false;continue}
+   if(k>=most||tr.away){if(tr.group)tr.group.visible=false;continue}
    if(!tr.built){build(tr);continue}
    tr.group.visible=true
    // 台鐵、高鐵、林鐵靠左行駛（對向在本車右側）；捷運、輕軌靠右（對向在左側，圓山截圖本車在右股）。
-   const side=(tr.dir<0?1:-1)*(G.sys==='metro'?-1:1)
+   const side=tr.e.passes?tr:(tr.dir<0?1:-1)*(G.sys==='metro'?-1:1),reach=tr.e.passes?END-20:trip.length+200
    if(tr.custom){
     // 換模：每節給一個矩陣（車廂座標 x 左、y 上、z 朝該節自己的車端；原點在車廂中心、軌面高），看不到的節 visible=false。
     let off=0;for(const [ci,c] of tr.cars.entries()){const len=c.p.lengthM,mid=L.sNose+L.back*(off+len/2);off+=len;const o=tr.custom.cars[ci].object,pv=.35*len
      const a=railAt(mid+pv,side,new T.Vector3()),b=railAt(mid-pv,side,new T.Vector3())
      if(singleSeg&&!(a.real&&b.real)&&rear&&mid<eye-5){const c=trip.style.crossSection(mid+pv),d2=trip.style.crossSection(mid-pv);a.set(c.x,c.y,c.z);b.set(d2.x,d2.y,d2.z);a.real=b.real=true}
      if(singleSeg&&L.p.dwell&&!(a.real&&b.real)&&mid>=backMid)noSiding(L.p.at)
-     if(mid<backMid||mid>trip.length+200||a.hidden||b.hidden||singleSeg&&!(a.real&&b.real)){o.visible=false;continue}
+     if(mid<backMid||mid>reach||a.hidden||b.hidden||singleSeg&&!(a.real&&b.real)||tr.e.passes&&clash(k,mid,len,(a.lat+b.lat)/2)){o.visible=false;continue}
      const z=new T.Vector3().subVectors(a,b).normalize().multiplyScalar(L.back>0?-1:1);if(c.p.flip)z.multiplyScalar(-1)
      const x=new T.Vector3().crossVectors(up,z).normalize(),y=new T.Vector3().crossVectors(z,x)
-     o.matrix.makeBasis(x,y,z).setPosition(new T.Vector3().lerpVectors(a,b,.5));o.matrixWorldNeedsUpdate=true;o.visible=true}
+     o.matrix.makeBasis(x,y,z).setPosition(new T.Vector3().lerpVectors(a,b,.5));o.matrixWorldNeedsUpdate=true;o.visible=L.seen=true}
     tr.custom.update?.({night:night.value,rain:wet.value,tunnel:lit.value,shade:shade.value,eye})
     if(tr.dir<0&&!L.p.dwell){const d=Math.abs(L.sNose-eye);if(d<best&&d<400){best=d;nose=L.sNose}}
     continue
@@ -395,9 +464,9 @@ export async function mount90(scene,trip,old){
     const len=c.p.lengthM,mid=L.sNose+L.back*(offset+len/2);offset+=len
     const piv=.35*len
     // 試乘只鋪到出發站前 140 m、到達站後 230 m；超出的車廂不畫。
-    if(mid<backMid||mid>trip.length+200)continue
+    if(mid<backMid||mid>reach)continue
     const a=railAt(mid+piv,side,new T.Vector3()),b=railAt(mid-piv,side,new T.Vector3())
-    if(a.hidden||b.hidden)continue
+    if(a.hidden||b.hidden||tr.e.passes&&clash(k,mid,len,(a.lat+b.lat)/2))continue
     // 單線站間：只在有實體鄰股（站內側線）的地方畫，不在單線上平移出一條假股道。
     // 車尾視角：單線上本車已駛過的那段（相機後方）沒有鄰股時，對向車沿本線股道離開，不在出站處消失。
     if(singleSeg&&!(a.real&&b.real)&&rear&&mid<eye-5){const c=trip.style.crossSection(mid+piv),d2=trip.style.crossSection(mid-piv);a.set(c.x,c.y,c.z);b.set(d2.x,d2.y,d2.z);a.real=b.real=true}
@@ -424,7 +493,7 @@ export async function mount90(scene,trip,old){
      const s=new T.Matrix4().makeScale(tr.model.widthM*.97,3.55,len-.4)
      tr.far.setColorAt(tr.far.count,tint);tr.far.setMatrixAt(tr.far.count++,m4.clone().multiply(s));budget.tris+=12
     }
-    shown++
+    shown++;L.seen=true
     if(ci===0||ci===tr.cars.length-1){
      // 頭燈在行進前端、尾燈在後端，高度與前緣取自該節車模本身（車模 +z 朝該節自己的車端：首節＝車頭，翻轉的末節＝車尾）。
      // 目的地牌貼在首節車頭前窗上緣，不再浮在車頂。
@@ -444,9 +513,12 @@ export async function mount90(scene,trip,old){
    // 對向且行駛中的才交給風切聲：回傳車頭在本車里程上的位置。
    if(tr.dir<0&&!L.p.dwell){const d=Math.abs(L.sNose-eye);if(d<best&&d<400){best=d;nose=L.sNose}}
   }
+  // 整列都被另一班同向車蓋住的，這一段就不再畫，那一班開走時才不會忽然冒出來，也不佔名額
+  for(const {tr,under,seen} of live)if(under&&!seen)tr.away=true
+  for(const tr of trains)if(tr.e.passes){const p=span(tr,Tn);if(p&&p[1]>eye-130&&p[0]<eye+270&&!live.some(L=>L.tr===tr&&L.seen))unseen.set(tr.t.n,Tn);else unseen.delete(tr.t.n)}
   // HUD 與畫幾班無關：所有班次照時間窗判斷，取最早進窗的一班。
   // 單線站間只報站內交會；派車與時刻表矛盾（兩班同時在單線上）時車不畫，HUD 也不報。
-  for(const tr of trains){if(singleSeg&&tr.e.station==null)continue;const x=hudFor(tr,Tn,camOff);if(x){hudText=x;break}}
+  for(const tr of trains){if(tr.away||singleSeg&&tr.e.station==null)continue;const x=hudFor(tr,Tn,camOff);if(x){hudText=x;break}}
   state.budget=budget
   {const h=hudLine();if(h){h.style.opacity=hudText?'1':'0';h.style.display=hudText?'':'none'
    const key=hudText?hudText[0]+'|'+innerWidth+'x'+innerHeight:null

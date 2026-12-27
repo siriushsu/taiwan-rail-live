@@ -136,21 +136,16 @@ export function createArrive({ berth = () => null, assist, pedals = false, camer
     hurry();
     return true;
   }
-  // 提示貼在指示牌上緣，不蓋住停車尺與車門；沒有指示牌（或收到剩一顆開關）就貼在按鈕上緣。指示牌會換高低、手機會轉方向，開著時每幾格重擺一次
+  // 提示貼著畫面下緣，開關車門的鈕出來時排在它上面。橫的畫面停車尺就在正中間下緣，提示靠到左下角、「重播」的旁邊；直拿放中間，擠不下就上下排。手機會轉方向，開著時每幾格重擺一次
   function hints() {
     if (!veil || state !== 'cam') return;
-    const [sign, bar] = ['.dg-sign', '.dc-bar'].map((x) => page.querySelector(x)?.getBoundingClientRect()), box = [sign, bar].find((r) => r?.width > 99), mid = innerWidth / 2;
-    if (!box) return;
-    const half = veil.firstElementChild.offsetWidth / 2, across = box.left < mid + half && box.right > mid - half, top = box === bar && sign?.width && sign.left < mid && sign.right > box.left ? Math.min(sign.top, box.top) : box.top;   // 剩下的那顆開關在按鈕正上方時，也要讓開它
-    if (!across) veil.style.removeProperty('--sit');
-    for (const el of across ? [veil, tag] : [tag]) el.style.setProperty('--sit', `${Math.round(innerHeight - top + 8)}px`);
-    tag.style.left = `${Math.round(box.left)}px`;
-    // 橫的畫面停車尺就在正中間下緣，提示靠到「重播」旁邊；直拿的把手中間很窄，兩個上下排
-    const beside = across && innerWidth > innerHeight, was = tag.hidden;
+    const door = page.querySelector('.dc-bar [data-act=door]')?.getBoundingClientRect(), wide = innerWidth > innerHeight, mid = innerWidth / 2, half = veil.firstElementChild.offsetWidth / 2, was = tag.hidden;
     tag.hidden = false;
-    tag.style.setProperty('--up', across && !beside && box.left + tag.offsetWidth + 5 > mid - half ? '2.4em' : '0em');
-    veil.style.setProperty('--at', beside ? `${Math.round(box.left + tag.offsetWidth + 5)}px` : '50%');
-    veil.style.setProperty('--mid', beside ? '0' : '-50%');
+    const { left, right } = tag.getBoundingClientRect(), end = wide ? right + 5 + 2 * half : mid + half;
+    for (const el of [veil, tag]) el.style.setProperty('--sit', door?.width && door.left < end + 8 ? `${Math.round(innerHeight - door.top + 8)}px` : 'calc(var(--sa-b, 0px) + 14px)');
+    tag.style.setProperty('--up', !wide && right + 5 > mid - half ? '2.4em' : '0em');
+    veil.style.setProperty('--at', wide ? `${Math.round(right + 5)}px` : '50%');
+    veil.style.setProperty('--mid', wide ? '0' : '-50%');
     tag.hidden = was;
   }
   function mark(now) {
@@ -174,6 +169,8 @@ export function createArrive({ berth = () => null, assist, pedals = false, camer
 
   return {
     get on() { return on; },
+    /** 成績牌或月台鏡頭還在畫面上 */
+    get showing() { return on || life > 0; },
     /** 在等重播或正在播：行程先停住 */
     get replaying() { return !!reel && !(reel.t < 0 && nudge); },
     /** 重播裡的車速，聲音照它走；沒在播是 null */

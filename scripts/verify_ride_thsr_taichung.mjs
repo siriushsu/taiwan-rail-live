@@ -108,7 +108,13 @@ try {
         // 切換場景時 WebKit 會先取消尚在下載的遠景。
         if (!/Route is already handled|Target page, context or browser has been closed/.test(error.message))
           await route.abort().catch(() => {});
-      } finally { await response?.dispose(); }
+      } finally {
+        // 最後一張圖磚回來時，瀏覽器可能已隨驗收結束一併釋放回應。
+        try { await response?.dispose(); }
+        catch (error) {
+          if (!/Target page, context or browser has been closed|Request context disposed/.test(error.message)) throw error;
+        }
+      }
     });
   }
   for (const [id, stop, s] of cases) {

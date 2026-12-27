@@ -34,7 +34,7 @@ console.log(`[G0] firestore.rules md5=${createHash('md5').update(RULES).digest('
 
 // 預期會執行的斷言數。具名常數，刻意寫死——**不可**從下面的 pass/fail 計數自己推導，
 // 那樣「少跑幾條」永遠會自動通過，這道閘門就變成零資訊的裝飾品。
-const EXPECTED_CHECK_COUNT = 23;
+const EXPECTED_CHECK_COUNT = 25;
 
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.FIRESTORE_EMULATOR_PORT || (process.env.FIRESTORE_EMULATOR_HOST || '').split(':')[1] || 8080);
@@ -251,6 +251,23 @@ await check('R14 自製列車筆數上限 13 有牙（13 可寫、14 寫不了�
   await assertFails(setDoc(dataRef(db, uid, 'mytrains'), { ...validDoc('mytrains'), items: items(14) }));
 });
 
+// 開列車的紀錄：四列共用的加最多四十台裝置，value 是 JSON 字串（drive/core/cloud.js）。
+const driveItems = n => Array.from({ length: n }, (_, i) => ({ id: i < 4 ? ['legs', 'tasks', 'cars', 'greets'][i] : 'd:' + i, value: '{}', updatedAt: 1 }));
+await check('R15 開列車紀錄(drive)本人有資格可寫可刪，無資格寫不了、別人讀不了，上限 60 列', async () => {
+  const uid = 'r15-owner';
+  await seedEntitlement(uid);
+  const db = testEnv.authenticatedContext(uid).firestore();
+  const intruderDb = testEnv.authenticatedContext(UID_B).firestore();
+  await assertSucceeds(getDoc(dataRef(db, uid, 'drive')));
+  await assertSucceeds(setDoc(dataRef(db, uid, 'drive'), { ...validDoc('drive'), items: driveItems(60) }));
+  await assertFails(setDoc(dataRef(db, uid, 'drive'), { ...validDoc('drive'), items: driveItems(61) }));
+  await assertFails(getDoc(dataRef(intruderDb, uid, 'drive')));
+  await assertFails(setDoc(dataRef(intruderDb, uid, 'drive'), validDoc('drive', 2)));
+  await assertSucceeds(deleteDoc(dataRef(db, uid, 'drive')));
+  await removeEntitlement(uid);
+  await assertFails(setDoc(dataRef(db, uid, 'drive'), validDoc('drive')));
+});
+
 await check('R9 entitlements 客戶端一律寫不了（只能由後端 Admin 憑證寫）', async () => {
   const uid = 'r9-owner';
   const db = testEnv.authenticatedContext(uid).firestore();
@@ -376,6 +393,15 @@ await check('S5 Sandbox 的自製列車只認 Sandbox 資格，筆數上限一�
   await assertSucceeds(setDoc(sandboxDataRef(db, uid, 'mytrains'), { ...validDoc('mytrains'), items: items(13) }));
   await assertFails(setDoc(sandboxDataRef(db, uid, 'mytrains'), { ...validDoc('mytrains'), items: items(14) }));
   await assertFails(setDoc(dataRef(db, uid, 'mytrains'), validDoc('mytrains')));
+});
+
+await check('S6 Sandbox 的開列車紀錄只認 Sandbox 資格，上限一樣', async () => {
+  const uid = 's6-drive';
+  await seedSandboxEntitlement(uid);
+  const db = testEnv.authenticatedContext(uid).firestore();
+  await assertSucceeds(setDoc(sandboxDataRef(db, uid, 'drive'), { ...validDoc('drive'), items: driveItems(60) }));
+  await assertFails(setDoc(sandboxDataRef(db, uid, 'drive'), { ...validDoc('drive'), items: driveItems(61) }));
+  await assertFails(setDoc(dataRef(db, uid, 'drive'), validDoc('drive')));
 });
 
 await check('S4 sandboxEntitlements 本人可讀、客戶端一律不可寫', async () => {

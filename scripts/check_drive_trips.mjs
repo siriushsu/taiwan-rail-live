@@ -108,10 +108,12 @@ async function listener(vehicle) {
   const stub = () => new Proxy(function () {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => '' : k === 'matches' ? false : stub()), apply: () => stub(), set: () => true });
   globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} }); globalThis.localStorage ??= { getItem: () => null, setItem() {} };
   globalThis.document ??= { documentElement: { dataset: {} }, querySelectorAll: () => [], createElement: stub, addEventListener() {} };
-  const { createAdvice } = await load('ui/prompt.js'), advice = createAdvice({ simple: false, push: 'down' }), queue = [], nb = vehicle.notches?.brake || 7;
+  const { t } = await load('i18n/index.js'), { createAdvice } = await load('ui/prompt.js'), advice = createAdvice({ simple: false, push: 'down' }), queue = [], nb = vehicle.notches?.brake || 7;
   let power = 0, brake = 0;
   return (snap, input) => {
-    queue.push([advice(snap)?.[0], snap.hint?.to]);
+    const said = advice(snap);
+    if (said && /[{}]/.test(t(...said))) throw new Error(`提示有沒填好的字：${t(...said)}`);
+    queue.push([said?.[0], snap.hint?.to]);
     const [tip, to] = queue.length > 7 ? queue.shift() : queue[0], { safety } = snap;
     snap.told = tip;
     hand(snap, input, vehicle);
@@ -187,11 +189,11 @@ function timeline(now) {
   };
 }
 
-export async function ride(dirId, vehicle, { from = 0, to, service = null, assist = OWN ? 'own' : NOVICE || has('--easy') ? 'easy' : 'standard', mission = null, lesson = null, taken = null, watch = null, news = [] }) {
+export async function ride(dirId, vehicle, { from = 0, to, service = null, assist = OWN ? 'own' : NOVICE || has('--easy') ? 'easy' : 'standard', mission = null, lesson = null, taken = null, made = null, watch = null, news = [] }) {
   const names = (await loadTrack(dirId)).stations.map((x) => x.name), at0 = (x) => (typeof x === 'number' ? x : names.indexOf(x));
   const task0 = (mission ?? lesson)?.config;
   // 課程開門之後還要再開出去，跟頁面一樣多給一站
-  const config = taken ?? (task0 ? { ...task0, date: task0.date ?? DATE, fromStop: at0(task0.fromStop), toStop: Math.min(names.length - 1, at0(task0.toStop) + (lesson ? 1 : 0)) } : { mode: service ? 'service' : 'free', dirId, fromStop: from, toStop: to, service, vehicleId: vehicle.id, date: DATE, startSec: service?.dep ?? 36000, assist, pace: 1 });
+  const config = taken ?? made ?? (task0 ? { ...task0, date: task0.date ?? DATE, fromStop: at0(task0.fromStop), toStop: Math.min(names.length - 1, at0(task0.toStop) + (lesson ? 1 : 0)) } : { mode: service ? 'service' : 'free', dirId, fromStop: from, toStop: to, service, vehicleId: vehicle.id, date: DATE, startSec: service?.dep ?? 36000, assist, pace: 1 });
   const run = await buildRun(config), lines = await openLines(run, vehicle, { news }), notices = locate(news, { run, lines });   // news：官方公告，只有 check_drive_notices.mjs 會給
   let n = 0, seed = dirId.length * 7919 + from;
   const roll = () => { const spot = n++ % 4; return spot < 2 ? 0.03 : (seed = seed * 16807 % 2147483647) / 2147483647; };

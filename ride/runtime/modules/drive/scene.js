@@ -100,14 +100,15 @@
     const lo = Math.min(from, to), hi = Math.max(from, to), spans = (k, next) => next && Math.min(k, next[0]) < hi && Math.max(k, next[0]) > lo;
     // 這兩站的時刻；跳站沒列的，拿前後停的那兩站
     const here = ({st}) => st.filter(([k], n) => k === from || k === to || spans(k, st[n - 1]) || spans(k, st[n + 1]));
-    const mine = leg ? [[from, leg.a.arrSec, leg.a.depSec], [to, leg.b.arrSec, leg.b.depSec]] : here(pick.t);
+    const real = leg && w.driveReplay?.legs[plan.legs.indexOf(leg)];
+    const mine = real ? [[from, ...real[0]], [to, ...real[1]]] : leg ? [[from, leg.a.arrSec, leg.a.depSec], [to, leg.b.arrSec, leg.b.depSec]] : here(pick.t);
     const near = G.trains.map(t => ({t, at:here(t)})).filter(({at}) => at.length);
-    const meets = (at, test) => at.some(([k, arr, dep]) => mine.some(([j, a, d]) => j === k && test(arr, dep, a, d)));
-    const own = near.filter(({t, at}) => t.dir === dir && meets(at, (arr, dep, a, d) => Math.abs(dep - d) < 100)).map(({t}) => t.n);
-    const met = near.filter(({t, at}) => t.dir === dir ? !own.includes(t.n) && meets(at, (arr, dep, a, d) => arr <= d && dep >= a)
+    const where = (at, test) => at.filter(([k, arr, dep]) => mine.some(([j, a, d]) => j === k && test(arr, dep, a, d))).map(([k]) => k), both = (arr, dep, a, d) => arr <= d && dep >= a, first = (arr, dep, a) => arr < a;
+    const own = w.driveReplay ? [w.driveReplay.no] : near.filter(({t, at}) => t.dir === dir && where(at, (arr, dep, a, d) => Math.abs(dep - d) < 100).length).map(({t}) => t.n);
+    const met = near.filter(({t, at}) => t.dir === dir ? !own.includes(t.n) && where(at, both).length
       : at[0][1] < hour + 3600 && at.at(-1)[2] > hour - 60);
     met.sort((p, q) => p.at[0][1] - q.at[0][1]);
-    found.splice(0, found.length, ...met.map(({t}) => ({train:t.n, s:(G.stations[from].s + G.stations[to].s)/2})));
+    found.splice(0, found.length, ...met.map(({t, at}) => ({train:t.n, s:(G.stations[from].s + G.stations[to].s)/2, ...(t.dir === dir && {passes:{at:where(at, both), first:where(at, first)}})}))); // 同向的在哪幾站並排、哪幾站是它先到
     Object.assign(pick, {dep:0, run:0}); // 之後就直接用遊戲時刻問各車的位置
     list = found;
   }});
@@ -126,6 +127,12 @@
         t.dir = up ? 1 : -1;
         if (turn[0] === 0) turn[0] = end;
       }
+    }
+    // 重播某一天：每班車改照那天實際的時刻
+    if (w.driveReplay) for (const t of [...trains]) {
+      const real = w.driveReplay.times(t.n, t.st.map(([k, arr, dep]) => [stations[k].name, arr, dep]));
+      if (real === false) trains.splice(trains.indexOf(t), 1);   // 那天沒開
+      if (real) t.st = t.st.map(([k, , , how], n) => [k, ...real[n], how]);
     }
     if (plan) {
       // 沒有車停的站挑不到本車，整段就沒有鄰車：墊一班每站都停的給它挑，時間在很久以前，不會被畫出來

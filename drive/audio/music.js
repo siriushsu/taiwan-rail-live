@@ -1,8 +1,10 @@
-// 遊戲裡放的音樂：首頁那批免費曲目，隨機一首接一首。整頁共用一份，選單、開車、成績頁之間不斷。
-// 音量跟首頁是同一個（trainmap-music 的 vol），開關記在遊戲自己的鍵，首頁的開關與歌單不動。
+// 遊戲裡放的音樂：首頁那批免費曲目，隨機一首接一首；有通行證可以自己選歌單。整頁共用一份，選單、開車、成績頁之間不斷。
+// 音量跟首頁是同一個（trainmap-music 的 vol），開關與歌單記在遊戲自己的鍵，首頁的不動。
 import { sounding } from './engine.js'
+import { account, listen as onAccount } from '../core/account.js'
+import { inApp, boot, hear, post } from '../core/app.js'
 
-const SHARED = 'trainmap-music', ON = 'drive.music'
+const SHARED = 'trainmap-music', ON = 'drive.music', LIST = 'drive.music.list'
 const LOUD = 0.7                        // 音量拉到底的增益。實際用平方：預設一半時比開動中的車聲小 6 dB 左右，停站時聽得清楚
 const DUCK = 0.35, UNDER = 0.08         // 報站、鳴笛時剩幾成、最多多大聲。音量拉到底，報站也要聽得到
 const CUES = { guard: 1600, check: 1600, greet: 1600, violation: 1600, fail: 2500 }   // 這些事件會出提示音，壓低幾毫秒
@@ -16,10 +18,11 @@ const wanted = () => { try { return localStorage.getItem(ON) === '1' } catch { r
 
 const audio = new Audio()
 audio.preload = 'none'
-let ctx, gain, book, list = [], at = -1, fails = 0, vol = shared().vol
+let ctx, gain, book, catalog, list = [], at = -1, playing = '', fails = 0, vol = shared().vol
+let chosen = (() => { try { return localStorage.getItem(LIST) || '' } catch { return '' } })(), loaded   // 選的歌單，空的是隨機；loaded 是現在 list 裝的
 vol = typeof vol === 'number' ? Math.min(1, Math.max(0, vol)) : 0.5
 let state = 'off'                       // off、loading、playing、failed
-let waiting = wanted()                  // 上次開著，等第一次點擊瀏覽器才准出聲
+let waiting = !inApp && wanted()        // 上次開著，等第一次點擊瀏覽器才准出聲
 let held = false, muted = false, cut = false, hiddenAt = -1e9, low = false, lowTo = 0, resting, lifting, getting, asking
 let ahead = null                        // 先抓好的下一首：{ src, stop, url }
 const ears = new Set()
@@ -35,11 +38,23 @@ function shuffle(a) {
   return a
 }
 const song = src => site('suno musics/' + src)
-const songs = () => book ??= fetch(site('data/music.json')).then(r => r.json()).then(d => { list = shuffle(d.free.tracks.map(x => x.src)) }).catch(e => { book = null; throw e })
+const songs = () => book ??= fetch(site('data/music.json')).then(r => r.json()).then(d => { catalog = d; fill() }).catch(e => { book = null; throw e })
+// 沒有通行證就放免費的那批，選過的歌單先記著
+const using = () => account.pass && catalog?.pools.find(p => p.id === chosen && p.tracks.length)
+function fill() {
+  const pool = using()
+  if (!catalog || loaded === (pool?.id ?? '')) return false
+  loaded = pool?.id ?? ''; list = shuffle((pool || catalog.free).tracks.map(x => x.src)); at = -1
+  ahead?.stop.abort(); if (ahead?.url && ahead.url !== audio.src) URL.revokeObjectURL(ahead.url)
+  ahead = null
+  return true
+}
+// 通行證確認了、到期了：這首放完再換
+onAccount(what => { if (what === 'pass') { fill(); for (const f of ears) f() } })
 
 // 曲名照首頁的寫法：檔名去副檔名，沒取名的用歌單名加編號
 const name = () => {
-  const [folder, file] = (list[at] ?? '').split('/')
+  const [file, folder] = playing.split('/').reverse()
   if (!file) return ''
   const title = file.replace(/\.[^.]+$/, ''), untitled = /^Untitled(?:-(\d+))?$/.exec(title)
   return untitled ? `${folder}-${untitled[1] || 1}` : title.replace(/(\S)-(\d)$/, '$1 ($2)')
@@ -56,13 +71,14 @@ async function fetchNext() {
 }
 function load() {
   if (++at >= list.length) { shuffle(list); at = 0 }
+  playing = list[at]
   const was = audio.src, ready = ahead?.src === list[at] && ahead.url
   clearTimeout(getting); ahead?.stop.abort()
   audio.src = ready || song(list[at])
   for (const old of [was, ahead?.url]) if (old?.startsWith('blob:') && old !== ready) URL.revokeObjectURL(old)
   ahead = null
   // 鎖定畫面只寫曲名，播放與暫停交給系統
-  try { navigator.mediaSession.metadata = new MediaMetadata({ title: name(), artist: 'RailIsland 軌島', album: list[at].split('/')[0], artwork: [512, 192].map(n => ({ src: site(`favicon-${n}.png`), sizes: `${n}x${n}`, type: 'image/png' })) }) } catch {}
+  try { navigator.mediaSession.metadata = new MediaMetadata({ title: name(), artist: 'RailIsland 軌島', album: playing.split('/').at(-2), artwork: [512, 192].map(n => ({ src: site(`favicon-${n}.png`), sizes: `${n}x${n}`, type: 'image/png' })) }) } catch {}
 }
 
 async function play(another) {
@@ -123,16 +139,30 @@ for (const e of ['touchend', 'click', 'keydown']) addEventListener(e, ({ type, t
   if (live()) wake(); else if (waiting && !muted && (type !== 'touchend' || target.closest?.('.dc-root')) && !target.closest?.('.mu-box')) play()
 }, true)
 
-export const now = () => ({ state, on: live(), name: name(), vol })
+// 放在 App 裡由 App 的播放器放，這裡只顯示曲名、轉達按鍵
+let far = { playing: false, title: '', ...boot.music }
+hear('music', m => { far = m; for (const f of ears) f() })
+const tell = (op, more) => post({ type: 'music', op, ...more })
+
+export const now = () => inApp ? { state: far.playing ? 'playing' : 'off', on: far.playing, name: far.title, vol, list: '' } : ({ state, on: live(), name: name(), vol, list: using()?.id ?? '' })
+/** 有歌的歌單，照首頁的順序：[{ id, family }]。清單還沒下載就先去拿 */
+export const lists = async () => { await songs(); return catalog.pools.filter(p => p.tracks.length).map(({ id, family }) => ({ id, family })) }
+/** 選歌單，空字串是隨機。正在放就馬上換，沒在放就開始放 */
+export async function choose(id) {
+  chosen = id; save(LIST, id)
+  if (fill() || !live()) await play(true)
+}
 export const listen = f => ears.add(f)
 export function toggle() {
+  if (inApp) return tell('toggle')
   if (!live()) return play()
   save(ON, '0'); rest('off')
 }
-export const next = () => play(true)
+export const next = () => inApp ? tell('next') : play(true)
 export function volume(v) { vol = v; level(0.05); save(SHARED, JSON.stringify({ ...shared(), vol })) }
 /** 遊戲的靜音：停在那一秒，取消靜音再接著放 */
 export function mute(on) {
+  if (inApp) { if (muted !== on) tell('mute', { on }); muted = on; return }
   muted = on
   if (on && (live() || state === 'failed')) { held = true; rest('off') } else if (!on && (held || waiting)) play()
 }
@@ -140,6 +170,7 @@ export function mute(on) {
 export function duck(ms) {
   const end = performance.now() + ms
   if (end < lowTo) return
+  if (inApp) { if (far.playing && end - lowTo > 150) { lowTo = end; tell('duck', { ms }) } return }
   lowTo = end; clearTimeout(lifting)
   if (!low) { low = true; level(0.08) }
   lifting = setTimeout(() => { low = false; level(0.5) }, ms)

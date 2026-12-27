@@ -17,8 +17,8 @@ const ICON = { now: SIGNS.brake, past: SIGNS.brake, roll: SIGNS.brake, press: MO
 const far = (m) => (m < 10 ? m.toFixed(1) : String(Math.round(m)));
 const rough = (m) => (m >= 3 ? t('guide.m', { n: m >= 10 ? Math.round(m / 5) * 5 : Math.round(m) }) : fmtOff(m));   // 會停偏多少：一直在變，遠的講個大概就好
 
-/** opens：誰開車門（guard 是車長）；scene：車窗頁的 DriveScene；chime()：該開始煞車的那一刻出聲 */
-export function createStopCue(host, { assist, tolerance, opens, scene, chime = () => {} }) {
+/** opens：誰開車門（guard 是車長）；flip(往哪邊)：這台車怎麼換方向；word(代號)：那顆鈕上寫什麼；scene：車窗頁的 DriveScene；chime()：該開始煞車的那一刻出聲 */
+export function createStopCue(host, { assist, tolerance, opens, scene, flip, word, chime = () => {} }) {
   const judge = createStopping({ assist, tolerance }), pedals = assist === 'easy' || assist === 'own', q = {};
   const make = (tag, name, ...kids) => (q[name] = h(tag, { class: `sc-${name}` }, ...kids));
   const root = h('section', { class: 'sc', lang },
@@ -63,6 +63,7 @@ export function createStopCue(host, { assist, tolerance, opens, scene, chime = (
     if (/creep|back/.test(word)) return 'slow';
     return pedals ? (state === 'over' ? 'back' : 'go') : state === 'over' ? (need && input.reverser === need ? 'slow' : 'flip') : 'power';
   };
+  const after = (id, leg) => t(`sc.next.${id}`, id === 'flip' ? { flip: flip(leg.reverse ? 1 : -1) } : id === 'release' ? { key: word('act.release') } : undefined);
 
   return {
     update(snap) {
@@ -91,7 +92,7 @@ export function createStopCue(host, { assist, tolerance, opens, scene, chime = (
       q.ruler.hidden = ended && off > 20;                  // 差太遠，尺上看不出東西
       ruler(now);
       const will = now.landing === null ? '' : now.state === 'good' ? 'good' : (now.landing > 0 ? 'over' : 'short') + (now.state === 'run' && now.dist > SHORTLY ? 'Later' : '');
-      put(q.will, ended ? t(`sc.next.${next(now, snap)}`, { way: t(leg.reverse ? 'ctl.fwd' : 'ctl.rev') }) : will && t(`sc.will.${will}`, { d: rough(Math.abs(now.landing)) }));
+      put(q.will, ended ? after(next(now, snap), leg) : will && t(`sc.will.${will}`, { d: rough(Math.abs(now.landing)) }));
       q.will.hidden = !q.will.textContent;
       data('say', q.will.hidden ? '' : '1');
       if (now.first) chime();

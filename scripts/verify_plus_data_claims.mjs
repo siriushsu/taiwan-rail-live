@@ -24,6 +24,7 @@ const FILES = {
   rules: 'firestore.rules',
   worker: 'worker.js',
   index: 'index.html',
+  drive: 'drive/core/account.js',   // 開列車的紀錄由遊戲自己存，不在首頁的同步清單裡
 };
 const src = Object.fromEntries(Object.entries(FILES).map(([key, file]) => [key, readFileSync(path.join(ROOT, file), 'utf8')]));
 
@@ -126,7 +127,8 @@ if (!indexKindsMatch) throw new Error('找不到 USER_DATA_COLLECTIONS');
 const indexCode = stripComments(src.index);
 const indexKinds = [...quotedValues(indexKindsMatch[1]),
   ...quotedValues((indexCode.match(/const\s+CHECKIN_SYNC_KINDS\s*=\s*\[([^\]]+)\]/) || [])[1] || ''),
-  ...((indexCode.match(/const\s+OWN_SYNC_KIND\s*=\s*'([^']+)'/) || []).slice(1))];
+  ...((indexCode.match(/const\s+OWN_SYNC_KIND\s*=\s*'([^']+)'/) || []).slice(1)),
+  ...[...stripComments(src.drive).matchAll(/\bkind:\s*'([^']+)'/g)].map((m) => m[1])];
 const readDeleteRule = extractAllow(src.rules, 'read, delete');
 const createUpdateRule = extractAllow(src.rules, 'create, update');
 const readDeleteKinds = quotedValues((readDeleteRule.match(/kind\s+in\s*\[([^\]]+)\]/) || [])[1] || '');
@@ -353,7 +355,7 @@ check('B8-GRACE-CEILING-COVERS-BEHAVIOR', '行為', 'M-2:terms.html 揭露的技
 
 check('B1-SYNC-KINDS', '行為', '前端同步集合與規則允許集合一致', () => ({
   pass: sameSet(indexKinds, readDeleteKinds) && sameSet(indexKinds, createUpdateKinds),
-  detail: `index.USER_DATA_COLLECTIONS=[${indexKinds.join(',')}]; read/delete.kind=[${readDeleteKinds.join(',')}]; create/update.kind=[${createUpdateKinds.join(',')}]`,
+  detail: `前端存的種類=[${indexKinds.join(',')}]; read/delete.kind=[${readDeleteKinds.join(',')}]; create/update.kind=[${createUpdateKinds.join(',')}]`,
 }));
 
 check('B2-WRITE-ENTITLEMENT', '行為', '雲端新增與更新要求本人、有效資格及未過期', () => {

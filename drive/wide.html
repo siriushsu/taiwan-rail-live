@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- 裝到主畫面、放在 App 裡的開列車一律橫著開。手機直拿或鎖住直向時，把整頁放進轉了 90 度的框，框裡量到的寬高就是橫的。index.html 會轉過來 -->
+<!-- 手機和平板的開列車放在這個框裡，網頁、裝到主畫面、放在 App 裡都一樣。平常照手機拿的方向；玩家選了「橫的」，直拿時就把框轉 90 度，框裡量到的寬高就是橫的。index.html 會轉過來 -->
 <html lang="zh-TW">
 <head>
 <meta charset="utf-8">
@@ -7,6 +7,7 @@
 <meta name="robots" content="noindex">
 <title>開列車｜軌島</title>
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-180.png">
+<link rel="canonical" href="https://railisland.tw/drive/">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -15,20 +16,40 @@
 :root { --t:env(safe-area-inset-top,0px); --r:env(safe-area-inset-right,0px); --b:env(safe-area-inset-bottom,0px); --l:env(safe-area-inset-left,0px); }
 html, body { margin:0; height:100%; overflow:hidden; background:#0A0F1C; }
 iframe { position:fixed; left:0; top:0; border:0; width:100vw; height:100vh; height:100dvh; }
-@media (orientation:portrait) { iframe { width:100vh; width:100dvh; height:100vw; transform-origin:0 0; transform:translateX(100vw) rotate(90deg); } }
+.turn iframe { width:100vh; width:100dvh; height:100vw; transform-origin:0 0; transform:translateX(100vw) rotate(90deg); }
 </style>
 </head>
 <body>
+<script src="../ride/app/tier.js"></script>
 <script>
 // 瀏海與圓角的留白也跟著轉：框的左邊是手機的上緣
-const upright = matchMedia('(orientation: portrait)'), frame = document.createElement('iframe');
-let page = null;
+const upright = matchMedia('(orientation: portrait)'), phone = Math.min(screen.width, screen.height) < 600;
+const frame = document.createElement('iframe'), root = document.documentElement;
+let page = null, across = 0, held = false, side = null;       // held：現在直拿著、轉得過去；side：'1' 選了橫的，'0' 選了直的，null 還沒選過
+try { side = localStorage.getItem('drive.sideways'); } catch {}
 const fit = () => {
-  const at = getComputedStyle(document.documentElement), [t, r, b, l] = ['--t', '--r', '--b', '--l'].map((k) => at.getPropertyValue(k));
-  Object.entries(upright.matches ? { t: r, r: b, b: l, l: t } : { t, r, b, l }).forEach(([k, v]) => page?.style.setProperty(`--sa-${k}`, v));
+  // 有些 App 內建的瀏覽器跳出鍵盤時會把頁面壓矮，看起來像轉成橫的：正在打字、寬度又沒變就照舊
+  if (innerWidth === across && page?.ownerDocument.activeElement?.matches('input')) return;
+  across = innerWidth;
+  // 平板分割畫面時這一頁只佔螢幕的一部分，轉了反而是歪的
+  held = innerHeight > innerWidth && (phone || innerWidth * innerHeight > 0.8 * screen.width * screen.height);
+  const turn = held && side === '1', at = getComputedStyle(root);
+  root.classList.toggle('turn', turn);
+  const [t, r, b, l] = ['--t', '--r', '--b', '--l'].map((k) => at.getPropertyValue(k));
+  Object.entries(turn ? { t: r, r: b, b: l, l: t } : { t, r, b, l }).forEach(([k, v]) => page?.style.setProperty(`--sa-${k}`, v));
 };
-window.wide = (root) => { page = root; fit(); };
+window.wide = (inner) => { page = inner; fit(); };
+// 遊戲裡的提示與設定從這裡問、從這裡改
+window.sideways = {
+  get held() { return held; },
+  get value() { return side; },
+  set(on) { side = on ? '1' : '0'; try { localStorage.setItem('drive.sideways', side); } catch {} across = 0; fit(); },
+};
+// 放在軌島 App 裡時，留白由 App 說：[上, 右, 下, 左]，單位 px
+window.edges = (px) => { ['--t', '--r', '--b', '--l'].forEach((k, i) => root.style.setProperty(k, `${px[i]}px`)); fit(); };
 addEventListener('resize', fit);
+upright.addEventListener('change', fit);        // iPhone 轉方向時，resize 先到、方向後到
+fit();
 frame.title = document.title;
 frame.allow = 'autoplay; fullscreen; screen-wake-lock';
 frame.src = './' + location.search;

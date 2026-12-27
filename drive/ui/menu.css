@@ -86,6 +86,7 @@ html[data-theme=dark] { --red-ink:var(--red); --red-fill:#CF4034; --ok-ink:var(-
 .dm-lengths { margin-top:10px; }
 .dm-levels { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin:0 0 12px !important; }
 .dm-levels button { display:flex; flex-direction:column; justify-content:flex-start; gap:2px; padding:8px 10px; text-align:left; background:var(--paper); border:1.5px solid var(--line); border-radius:var(--r-m); box-shadow:var(--shadow-1); }
+.dm-levels:has([data-level=duty]) { grid-template-columns:repeat(5,1fr); }
 .dm-levels b { font-size:1.1em; }
 .dm-levels span { color:var(--muted); font-size:.82em; line-height:1.35; text-wrap:balance; }
 .dm-levels button[aria-pressed=true] { background:var(--navy); border-color:var(--navy); color:var(--on-navy); }
@@ -166,6 +167,29 @@ html[data-theme=dark] { --red-ink:var(--red); --red-fill:#CF4034; --ok-ink:var(-
 .dm .dm-many h2 { font-size:1.05em; letter-spacing:0; text-wrap:pretty; overflow-wrap:anywhere; }
 .dm-many p:not(.dm-new) { margin-top:0; font-size:.85em; }
 .dm-many .dm-back { min-width:72px; margin:0; }
+.dm-pass { padding:14px 20px 8px; }
+.dm-cover { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+.dm-hard .dm-cover .dm-pic { width:100%; }
+.dm-pass dl { margin:12px 0 0; text-align:left; }
+.dm-pass dl > div { display:grid; grid-template-columns:4.5em minmax(0,1fr); align-items:baseline; gap:12px; padding:9px 0; border-top:2px dashed var(--line); }
+.dm-pass dt { font-size:.86em; font-weight:700; color:var(--muted); }
+.dm-pass dd { margin:0; font-weight:800; color:var(--ink-strong); text-wrap:balance; }
+/* 登入 */
+.dm-sign { max-width:520px; margin:0 auto 12px; padding:14px 18px; background:var(--paper); border:1.5px solid var(--line); border-radius:var(--r-l); box-shadow:var(--shadow-1); text-align:center; }
+.dm-sign p { margin:0; text-wrap:balance; }
+.dm .dm-sign h2 { margin:10px 0 2px; font-size:1.15em; letter-spacing:0; }
+.dm-sign > .dm-back, .dm-doors { margin-top:10px; }
+.dm-sign > .dm-go { width:100%; letter-spacing:1px; }
+.dm-doors { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr)); gap:8px; }
+.dm-who { overflow-wrap:anywhere; }
+.dm-who small { display:block; font-size:.86em; color:var(--muted); }
+.dm-out .dm-back { min-width:120px; }
+.dm-out .dm-note { margin-top:10px; }
+.dm-out { margin-top:14px; padding-top:12px; border-top:1.5px solid var(--line); }
+.dm-sign .dm-oops { margin-top:10px; color:var(--red-ink); font-weight:700; }
+.dm-buy > span { display:inline-flex; gap:12px; }
+.dm-buy { justify-content:center; margin:4px 0 0; font-size:.9em; }
+.dm .dm-where { min-height:44px; margin-bottom:12px; padding:6px 14px; text-align:center; text-wrap:balance; }
 .dm-near { margin:8px 0 12px; color:var(--red-ink); font-weight:800; text-align:center; text-wrap:balance; }
 .dm-praise { color:var(--ink-strong); }
 .dm-praise + .dm-praise { margin-top:-6px; }
@@ -176,6 +200,7 @@ html[data-theme=dark] { --red-ink:var(--red); --red-fill:#CF4034; --ok-ink:var(-
 .dm-show .dm-pic { width:min(340px,100%); margin:0 auto; aspect-ratio:1.6; object-fit:cover; }
 .dm-show p { margin:0 0 14px; font-weight:700; text-wrap:balance; }
 .dm-other { display:block; width:100%; }
+.dm-other + .dm-other { margin-top:10px; }
 .dm-show ~ button { max-width:520px; margin-inline:auto; }
 .dm-mid { text-align:center; margin-top:12px; text-wrap:balance; }
 .dm-best { margin:2px 0 0; color:var(--red-ink); font-weight:800; text-wrap:balance; }
@@ -243,6 +268,8 @@ html:not(:lang(zh)) .dm-grade strong { font-size:min(2.5em,14vw); line-height:1.
 .dm-line:lang(ko) a { word-break:normal; overflow-wrap:anywhere; }   /* 授權頁的英文檔名在 Safari 會整串不換行 */
 .dm:lang(ja) { word-break:auto-phrase; }
 .dm:lang(ja) .dm-dirs button { word-break:normal; }   /* 站名一整串當一個詞，會只掉最後一個字下來 */
+.dm-result td small { display:block; color:var(--muted); font-size:max(12px,.82em); font-weight:400; }
+.dm-did .dm-part { margin-top:4px; }
 .dm-tip b { display:block; color:var(--muted); font-size:max(12px,.78em); letter-spacing:1px; }
 .dm-acts { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
 .dm-acts .dm-back { flex:1 1 160px; }
@@ -265,6 +292,17 @@ html:not(:lang(zh)) .dm-grade strong { font-size:min(2.5em,14vw); line-height:1.
 .dm-lost li { display:flex; justify-content:space-between; gap:10px; padding:7px 2px; border-bottom:1px solid var(--line-faint); }
 .dm-lost em { font-style:normal; font-weight:800; color:var(--red); white-space:nowrap; }
 
+/* 挑戰 */
+.dm-tags { display:flex !important; flex-wrap:wrap; gap:4px 6px; margin-top:6px; }
+.dm-tags > span { padding:1px 9px; border:1.5px solid var(--line); border-radius:var(--r-s); background:var(--bg-stage); font-size:.85em; font-weight:700; line-height:1.6; }
+.dm-row:has(> .dm-tags) { grid-template-rows:none; }
+.dm-row:has(> .dm-tags) > .dm-pic { grid-row:1/span 5; }
+.dm-replay { display:grid; grid-template-columns:1fr auto; align-items:center; gap:2px 12px; margin-top:10px; padding:10px 14px; background:var(--paper); border:1.5px solid var(--line); border-radius:var(--r-m); box-shadow:var(--shadow-1); }
+.dm-replay p { display:flex; flex-wrap:wrap; gap:0 10px; margin:0; }
+.dm-replay .dm-back { grid-area:1/2/span 2; }
+.dm-days li[data-late] em { color:var(--red-ink); }
+.dm-held em { color:var(--ink-strong); }
+
 @media (max-width:760px) { .dm-garage .dm-pic:nth-of-type(n+4) { display:none; } }
 @media (max-width:520px) {
   .dm-garage .dm-pic { flex-basis:92px; }
@@ -276,7 +314,8 @@ html:not(:lang(zh)) .dm-grade strong { font-size:min(2.5em,14vw); line-height:1.
   .dm-plate { justify-self:stretch; min-width:0; padding-inline:8px; }
   .dm-plate h1 { font-size:1.2em; letter-spacing:2px; text-indent:2px; }
   .dm-entries { grid-template-columns:1fr 1fr; }
-  .dm-levels { grid-template-columns:1fr 1fr; }
+  .dm-levels, .dm-levels:has([data-level=duty]) { grid-template-columns:1fr 1fr; }
+  .dm-levels [data-level=duty] { grid-column:1/-1; }
   .dm-sum { grid-template-columns:1fr; }
   .dm-grade { padding:12px 14px; }
   .dm-marks { padding:14px; border-left:0; border-top:2px dashed var(--line); }
@@ -296,7 +335,7 @@ html:not(:lang(zh)) .dm-grade strong { font-size:min(2.5em,14vw); line-height:1.
   .dm-show .dm-pic { width:150px; margin:0; }
   .dm-show p { margin:0; }
   .dm-hard:not(.dm-many) { padding:8px 20px; }
-  .dm-hard:not(.dm-many, .dm-rank) > div { display:grid; grid-template-columns:120px 1fr auto; align-items:center; gap:12px; text-align:left; }
+  .dm-hard:not(.dm-many, .dm-rank, .dm-pass) > div { display:grid; grid-template-columns:120px 1fr auto; align-items:center; gap:12px; text-align:left; }
   .dm-hard:not(.dm-many) .dm-back { margin:0; min-width:90px; }
   .dm-marks { gap:8px; padding-block:10px; }
   .dm-scores { gap:6px 12px; }
@@ -377,8 +416,12 @@ html:not(:lang(zh)) .dm-grade strong { font-size:min(2.5em,14vw); line-height:1.
   .dm-wrap > .dm-date span { flex:none; margin:0; }
   .dm-instead { padding-block:0 8px; }
 }
-/* 還沒拿到的車：車在左、條件在右，「先試開一站」第一眼就在 */
+/* 還沒拿到的車：車在左、條件在右，「先試開一站」第一眼就在。通行證頁：票在左、登入在右 */
 @media (orientation:landscape) and (max-height:540px), (orientation:landscape) and (max-height:700px) and (pointer:coarse) {
+  .dm-wrap:has(> .dm-pass) { display:grid; grid-template:auto auto 1fr/repeat(2,minmax(0,1fr)); column-gap:12px; align-items:start; }
+  .dm-wrap:has(> .dm-pass) > .dm-head { grid-column:1/-1; }
+  .dm-wrap > .dm-pass { grid-row:2/4; width:100%; }
+  .dm-wrap > .dm-sign { width:100%; }
   .dm-wrap:has(> .dm-show) { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.25fr); column-gap:12px; }
   .dm-wrap:has(> .dm-show) > * { grid-column:1/-1; }
   .dm-wrap:has(> .dm-show) > .dm-show { grid-column:1; align-self:center; }
@@ -388,6 +431,8 @@ html:not(:lang(zh)) .dm-grade strong { font-size:min(2.5em,14vw); line-height:1.
 /* 橫拿的手機與矮的平板 */
 @media (orientation:landscape) and (max-height:700px) and (pointer:coarse) {
   /* 出發頁：車圖縮到左邊，開幾站排在車票旁邊，不會被貼底的「出發」蓋住 */
+  .dm-levels ~ .dm-ticket { display:grid; grid-template-columns:minmax(0,128px) minmax(0,1fr); align-items:center; column-gap:12px; padding:8px 14px; }   /* 只有一站的路線沒有「開幾站」，車圖一樣縮 */
+  .dm-levels ~ .dm-ticket .dm-pic { grid-row:1/3; width:100%; margin:0; }
   .dm-wrap:has(> .dm-lengths) { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:0 12px; }
   .dm-wrap:has(> .dm-lengths) > * { grid-column:1/-1; }
   .dm-wrap:has(> .dm-lengths) > .dm-ticket { grid-column:1; display:grid; grid-template-columns:minmax(0,128px) minmax(0,1fr); align-items:center; column-gap:12px; padding:8px 14px; }
@@ -428,6 +473,13 @@ html:not(:lang(zh)) .dm-grade strong { font-size:min(2.5em,14vw); line-height:1.
   .dm-wrap > .dm-lengths { grid-area:3/2; margin:0; }
   .dm-wrap > .dm-lengths button { min-width:0; padding:0 4px; line-height:1.15; }
   .dm-wrap:has(> .dm-lengths) > .dm-ticket { grid-area:4/1/auto/-1; }
+  /* 沒有「開幾站」的：路線名與車票並排，一眼看得到從哪到哪 */
+  .dm-wrap:has(> .dm-levels):not(:has(> .dm-lengths)) { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.6fr); gap:0 12px; }
+  .dm-wrap:has(> .dm-levels):not(:has(> .dm-lengths)) > * { grid-column:1/-1; }
+  .dm-wrap:has(> .dm-levels):not(:has(> .dm-lengths)) > .dm-current { grid-area:3/1; align-content:center; }
+  .dm-wrap:has(> .dm-levels):not(:has(> .dm-lengths)) > .dm-ticket { grid-area:3/2; grid-template-columns:minmax(0,72px) minmax(0,1fr); margin-top:0; padding:4px 14px; }
+  .dm-levels ~ .dm-ticket .dm-ends { gap:4px 10px; font-size:.86em; }
+  .dm-levels ~ .dm-ticket .dm-ends i { flex-basis:28px; }
 }
 @media (orientation:landscape) and (max-height:420px) and (max-width:600px) and (pointer:coarse) { .dm-wrap:has(> .dm-lengths) { grid-template-columns:minmax(0,1fr) minmax(0,1.2fr); } }
 @media (orientation:landscape) and (max-height:300px) and (pointer:coarse) {
@@ -467,3 +519,63 @@ html:not(:lang(zh)) .dm-grade strong { font-size:min(2.5em,14vw); line-height:1.
 .dm-days li > p { grid-area:rank; margin:0; color:var(--red-ink); font-size:.9em; font-weight:800; text-align:right; white-space:nowrap; }
 .dm-days p span { color:inherit; font-size:1em; }
 :is(.dm-best, .dm-days p) small { display:block; color:var(--muted); font-size:.9em; font-weight:600; }
+
+/* 推薦票含選難度、換一趟與原本的隨機接手。 */
+.dm-recommend {
+  display:grid; grid-template-columns:minmax(0,1fr) 240px; align-items:center; column-gap:22px;
+  padding:10px 16px 14px; margin-bottom:12px; border:1.5px solid var(--line); border-radius:var(--r-l);
+  background:var(--paper); box-shadow:var(--shadow-1); overflow-wrap:anywhere;
+}
+.dm-rec-top { display:flex; align-items:center; gap:14px; min-width:0; }
+.dm-rec-top strong { font-size:1.05em; font-weight:900; color:var(--navy); letter-spacing:.08em; }
+.dm .dm-rec-level {
+  padding:0 10px; width:auto; min-width:6.5em; max-width:55%; font-weight:800; color:var(--ink-strong);
+  border:1.5px solid var(--line); border-radius:var(--r-m); background:var(--bg-stage); cursor:pointer;
+}
+.dm-rec-top:lang(en) strong { letter-spacing:0; text-wrap:balance; }
+.dm-rec-body { grid-column:1; display:grid; grid-template-columns:minmax(0,1fr) 30%; gap:5px 10px; align-items:center; }
+.dm-rec-body p, .dm-rec-note { margin:0; }
+.dm-rec-trip { grid-column:1; }
+.dm-rec-trip .dm-ends { font-size:1.35em; line-height:1.25; color:var(--ink-strong); }
+.dm-rec-trip .dm-ends b { font-weight:900; text-wrap:balance; }
+.dm-rec-trip .dm-ends i { flex-basis:54px; }
+/* 英文先讓站名在空格處換行，遇到整個超長單字才在字中間折行。 */
+.dm-rec-trip:lang(en) .dm-ends b { overflow-wrap:break-word; max-width:calc(50% - 26px); }
+.dm-rec-meta, .dm-rec-car, .dm-rec-note { color:var(--muted); font-size:.88em; }
+.dm-rec-body .dm-rec-meta { margin-top:4px; text-wrap:balance; }
+.dm-rec-meta span { display:inline-block; }
+.dm-rec-car { grid-area:1/2/span 2; text-align:center; font-weight:700; }
+.dm-rec-car .dm-pic { margin:auto; max-width:180px; }
+.dm-rec-why { font-weight:600; text-wrap:pretty; }
+.dm-rec-note { grid-column:1/-1; }
+.dm-rec-note:empty { display:none; }
+.dm-rec-actions { grid-area:1/2/span 2; display:grid; gap:8px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.dm-rec-actions .dm-rec-go {
+  grid-column:1/-1; min-height:54px; font-size:1.22em; letter-spacing:.05em; font-weight:900;
+  background:var(--red-fill); color:#FFFDF6; border:0; border-radius:var(--r-m); box-shadow:var(--shadow-red);
+}
+.dm-rec-actions .dm-quick, .dm-rec-actions .dm-back {
+  margin:0; padding:4px; font-size:.92em !important; letter-spacing:0; font-weight:700;
+  border:1.5px solid var(--line); background:var(--bg-stage); border-radius:var(--r-m); color:var(--ink-strong) !important;
+  box-shadow:var(--shadow-1); align-content:center; line-height:1.3;
+}
+.dm-rec-actions button:disabled { opacity:.65; }
+@media (max-width:739px) {
+  .dm-recommend { grid-template-columns:minmax(0,1fr); gap:6px; padding:7px 12px 12px; }
+  .dm-rec-top { justify-content:space-between; }
+  .dm-rec-body { grid-template-columns:minmax(0,1fr) 32%; }
+  .dm-rec-trip .dm-ends { font-size:1.22em; gap:5px; }
+  .dm-rec-trip .dm-ends i { flex-basis:32px; min-width:14px; height:5px; }
+  .dm-rec-why { grid-column:1/-1; font-size:.93em; }
+  .dm-rec-car { grid-row:1; font-size:.81em; }
+  .dm-rec-actions { grid-area:auto; grid-template-columns:1.15fr 1fr 1fr; }
+  .dm-rec-actions .dm-rec-go { grid-column:auto; min-height:46px; font-size:1.05em; letter-spacing:0; }
+}
+
+@media (max-width:520px) {
+  .dm-rec-top { gap:6px; }
+  .dm-rec-top:lang(en) strong { font-size:.92em; }
+  .dm-rec-trip:lang(en), html[data-fs] .dm-rec-trip { display:contents; }
+  .dm-rec-trip:lang(en) .dm-ends, html[data-fs] .dm-rec-trip .dm-ends { grid-column:1/-1; font-size:1.08em; }
+  .dm-rec-car:lang(en), html[data-fs] .dm-rec-car { grid-row:2; }
+}

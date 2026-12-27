@@ -48,7 +48,7 @@ export function openHandoff(host, { to, minutes, stops, sight, jump, back, onGo 
     });
   });
   return {
-    choice,
+    choice, pick,
     text() {},
     ready() { pick('go'); },
     fail(words) { el.classList.add('fail'); line.textContent = words; links.replaceChildren(link('retry', 'main.retry'), link('menu'), ...(back ? [link('back')] : [])); },

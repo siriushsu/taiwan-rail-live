@@ -16,9 +16,9 @@ export function createStopping({ assist, tolerance }) {
   let index = -1, on = false, called = false, shown = null, since = 0;
 
   // 該煞車的倒數，還沒輪到停這一站就是 null
-  function countdown({ step, safety, input, hint, landing, v }) {
+  function countdown({ step, safety, input, hint, landing, v, coached }) {
     if (pedals) return !/^(ready|brake)$/.test(step?.id) ? null : Math.max(0, landing != null ? -landing / v : safety.park?.brakeIn ?? 0);
-    if (real || input.brake > 0 || input.emergency || safety.targetKind !== 'stop' || hint?.to === 0) return null;
+    if (real && !coached || input.brake > 0 || input.emergency || safety.targetKind !== 'stop' || hint?.to === 0) return null;
     return safety.brakeIn;
   }
   // 照現在這樣煞會停在哪：正的是過頭
@@ -50,10 +50,10 @@ export function createStopping({ assist, tolerance }) {
     if (backing || v < -STILL) return { ...base, state: 'over', word: 'back' };
     if (creeping) return { ...base, state: 'short', word: 'creep' };
     on ||= toStop < NEAR || wait !== null && wait < SOON || landing !== null || !!(input.park || input.braked);
-    // 實車自己看停車標；往背後開看不到，留距離給他，跟車長用無線電報的一樣
-    if (!on || real && !(reverse && toStop > 0)) return null;
-    if (real) return { ...base, state: 'run' };
+    // 實車：提示開著只報還有幾公尺，煞多少自己抓。關掉就自己看停車標；往背後開看不到，留距離給他，跟車長用無線電報的一樣
+    if (!on || real && !snap.coached && !(reverse && toStop > 0)) return null;
     if (toStop < -tolerance && !turn) return { ...base, state: 'past', word: 'past' };
+    if (real) return { ...base, state: 'run' };
     if (landing !== null && snap.step?.id !== 'ready') {
       const soft = snap.hint?.word === 'soft', word = soft ? 'lighter' : landed(snap);   // 停得進去、只是快停住了要鬆一點：還是綠的
       return { ...base, landing, word, state: soft && Math.abs(landing) <= tolerance || /^(good|fine)$/.test(word) ? 'good' : /^(later|stay)$/.test(word) ? 'run' : 'off' };   // 黃的只給現在就要動手的

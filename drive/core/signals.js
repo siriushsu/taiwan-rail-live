@@ -49,13 +49,15 @@ function progress(leg, u) {
  * services、opposite：listServices() 的結果（同向、對向）；run：buildRun() 的結果，用來認出自己的班次與會車順序。
  * single：官方公告正在單線雙向行車的是第幾段站間。
  * hold：{until, who} 讓起點的出發號誌等到那一刻才開通（會車任務用）。t 一律是當日 0 點起的秒。
+ * run.duty：重播真的某一天（duty.js）。列車照 leg.real 的實際時刻開，誰先走也照那天的；有沒有股道、是不是單線仍看班表。
  */
 export function createBlocks(track, services = [], { opposite = [], run = null, lengthM, hold = null, single = new Set() } = {}) {
   const system = lineSystem(track.id), dirId = plain(track.id), last = track.legs.length;
   // 各站停車時車頭的里程
   const at = track.stations.map((s, k) => (k < last ? track.at(k, track.legs[k].stopA ?? 0) : track.at(k - 1, track.legs[k - 1].stopB ?? track.legs[k - 1].length)));
   const length = lengthM ?? LENGTH[system], timed = !!run?.serviceId;
-  const plan = new Map((run?.legs ?? []).filter((l) => plain(l.dirId) === dirId).map((l) => [l.legIndex, l]));
+  const when = (l) => l.real ?? [l.dep, l.arr];
+  const plan = new Map((run?.legs ?? []).filter((l) => plain(l.dirId) === dirId).map((l) => { const [dep, arr] = when(l); return [l.legIndex, { ...l, dep, arr }]; }));
   const [begin] = plan.values(), finish = [...plan.values()].at(-1);
   const trains = [...listed(services, 1), ...listed(opposite, -1)];
 
@@ -74,7 +76,8 @@ export function createBlocks(track, services = [], { opposite = [], run = null, 
           legs = [];
           out.push({ id: s.id, no: s.no || null, way, legs, i: 0, late: 0, head: null, stand: null, left: at[from] });
         }
-        legs.push({ from, to: way > 0 ? k + 1 : k, t0: l.dep, t1: l.arr, stops: l.stops, starts: legs.at(-1)?.stops ?? true });
+        const [t0, t1] = when(l);
+        legs.push({ from, to: way > 0 ? k + 1 : k, t0, t1, lag: t0 - l.dep, stops: l.stops, starts: legs.at(-1)?.stops ?? true });
       }
     }
     return out;
@@ -84,8 +87,8 @@ export function createBlocks(track, services = [], { opposite = [], run = null, 
   const arrives = (x, k) => x.legs.find((l) => l.to === k)?.t1;
   const leaves = (x, k) => x.legs.find((l) => l.from === k)?.t0;
   const siding = (k) => { while (++k < last && !canPass(k)); return k; };
-  // 照班表這班車比本車先離開第 k 站，而且到下一個讓得了車的站都還在前面
-  const ahead = (x, k) => timed && leaves(x, k) < plan.get(k)?.dep && !(arrives(x, siding(k)) > plan.get(siding(k) - 1)?.arr);
+  // 照班表這班車比本車先離開第 k 站，而且到下一個讓得了車的站都還在前面。這一趟的最後一站看誰先到
+  const ahead = (x, k) => timed && (plan.has(k) ? leaves(x, k) < plan.get(k).dep && !(arrives(x, siding(k)) > plan.get(siding(k) - 1)?.arr) : arrives(x, k) < plan.get(k - 1)?.arr);
   // 晚太多就不等。自由行駛一律本車先走
   const first = (x, k) => ahead(x, k) && x.late < PATIENCE;
   // 第 k 站不只一股道：有同向車在這裡起訖，或兩班同時在站
@@ -149,6 +152,12 @@ export function createBlocks(track, services = [], { opposite = [], run = null, 
         for (let q = j > 1 ? 0 : 1; q < n; q++) put(from + (marks[j] - from) * q / n, 'block', 0);
       }
     });
+  }
+  // 那天這班車在這一段多停、多跑了：過了站的第一架號誌晚一樣久才開通，剛好讓它在那天的時刻到下一站
+  const stalls = new Map();
+  for (const l of plan.values()) if (l.stall) {
+    const a = at[l.legIndex], b = at[l.legIndex + 1], p = posts.find((q) => q.m > a && q.m < b);
+    if (p) stalls.set(p, { until: Math.max(l.stall.dep, l.stall.arr - l.stall.run * (b - p.m) / (b - a)), who: l.stall.who });
   }
   const canPass = (k) => yard.has(k) || system === 'atc' || dirId.startsWith('tymc-');   // 高鐵中間站與機捷快慢車分得開
 
@@ -217,18 +226,27 @@ export function createBlocks(track, services = [], { opposite = [], run = null, 
     }
   }
 
+  // 挑戰才預告：那班車的車頭什麼時候到得了 m
+  function reaches(x, m) {
+    const l = x.legs.slice(x.i).find((q) => (at[q.to] - m) * x.way >= 0) ?? x.legs.at(-1);
+    return l.t0 + (l.t1 - l.t0) * Math.min(1, Math.max(0, (m - at[l.from]) / (at[l.to] - at[l.from]))) + x.late;
+  }
+  const left = (t, until) => (run?.duty ? { left: Math.max(5, until - t) } : null);
   function redFor(p, i, t) {
     if (p.kind === 'end') return { why: 'end' };
     const to = posts[i + 1]?.m ?? p.m + 1500, s = sections.find((q) => q.post === p);
     // 單線：對向車在整個區間裡都要等，同方向的只看到下一架。正從這一站的股道開出去的車不擋進站
     const x = live.find((q) => (q.way > 0 || s) && inside(q, p.m, q.way > 0 ? to : s.b) && !(p.kind === 'home' && q.stand === null && q.left === at[p.k]));
-    if (x) return { why: x.way > 0 ? 'train' : 'meet', who: x.no };
+    if (x) return { why: x.way > 0 ? 'train' : 'meet', who: x.no, ...left(t, reaches(x, x.way > 0 ? to + LENGTH[system] : Math.max(p.m - LENGTH[system], at[p.k] ?? 0))) };
     if (hold && p === origin && t < hold.until) return { why: 'meet', who: hold.who };
-    if (p.kind !== 'start') return null;
-    const meet = s && !s.mine && rival(s, t);
-    if (meet) return { why: 'meet', who: meet.no };
-    const pass = trains.find((q) => q.way > 0 && !(q.head > p.m) && first(q, p.k) && leaves(q, p.k) + q.late > t - LINGER);
-    return pass ? { why: 'overtake', who: pass.no } : null;
+    if (p.kind === 'start') {
+      const meet = s && !s.mine && rival(s, t);
+      if (meet) return { why: 'meet', who: meet.no, ...left(t, reaches(meet, at[p.k])) };
+      const pass = trains.find((q) => q.way > 0 && !(q.head > p.m) && first(q, p.k) && leaves(q, p.k) + q.late > t - LINGER);
+      if (pass) return { why: 'overtake', who: pass.no, ...left(t, reaches(pass, to + LENGTH[system])) };
+    }
+    const stall = stalls.get(p);
+    return stall?.until > t ? { why: 'hold', who: stall.who, left: stall.until - t } : null;
   }
 
   // 軌旁三位式：這一架紅，前一架就黃；要進側線等的，進站顯示雙黃
@@ -239,7 +257,7 @@ export function createBlocks(track, services = [], { opposite = [], run = null, 
       if (p.m > me + VIEW || p.m > beyond?.stop) continue;
       const red = redFor(p, i, t);
       const aspect = red ? 'red' : next?.aspect !== 'red' ? 'green' : /meet|overtake/.test(next.why) ? 'double' : 'yellow';
-      next = { m: p.m, aspect, kmh: KMH[aspect], name: p.name, kind: p.kind, wayside: p.wayside, why: red?.why ?? null, who: red?.who ?? null };
+      next = { m: p.m, aspect, kmh: KMH[aspect], name: p.name, kind: p.kind, wayside: p.wayside, why: red?.why ?? null, who: red?.who ?? null, ...(red?.left && { left: red.left }) };
       list.push(next);
     }
     return list.reverse();
@@ -291,7 +309,7 @@ export function createBlocks(track, services = [], { opposite = [], run = null, 
       return p && (system !== 'sight' || p.m - m < SIGHT) ? { ...p, dist: p.m - m } : null;
     },
     /** 線上其他列車：head、tail 是全線里程，way 1 同向、-1 對向 */
-    trains: () => live.map((x) => ({ id: x.id, no: x.no, way: x.way, head: x.head, tail: rear(x), standing: x.stand !== null, late: x.late })),
+    trains: () => live.map((x) => ({ id: x.id, no: x.no, way: x.way, head: x.head, tail: rear(x), standing: x.stand !== null, late: x.late, lag: x.legs[x.i].lag })),
     /** 本車還沒開到、或已經離開的那條線：不動號誌，只照班表看其他列車在哪 */
     elsewhere: (t) => trains.flatMap((x) => { const spot = due(x, t); return spot ? [{ id: x.id, no: x.no, way: x.way, head: spot.head, standing: spot.standing }] : []; }),
   };

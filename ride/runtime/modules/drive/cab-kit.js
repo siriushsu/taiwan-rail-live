@@ -559,6 +559,17 @@
     }));
   }
 
+  // 現在這個視線裡看得到的錶、燈、鈕、螢幕與把手：[{kind, bind, text, x, y, r}]，位置是這一頁的像素
+  function parts() {
+    if (!view) return [];
+    const {cab} = view, sides = box(), at = lens(view, sides);
+    const put = (p, r, o) => {
+      const [x, y, far] = at(p), size = r*at.zoom/far;
+      return far > 0 && x > sides.left + size && x < sides.right - size && y > sides.top + size && y < sides.bottom - size && !cab.hidden(cab.spec.eye, p) ? [{...o, x, y, r:size}] : [];
+    };
+    return [...cab.grips.flatMap(g => put(cab.swing(g.part, blend(...g.ends[0], .5), cab.moves[g.part].now), g.r, {kind:'grip', bind:g.bind, text:''})), ...cab.names.flatMap(({at:p, r, ...o}) => put(p, r, o))];
+  }
+
   // 進出隧道的漸變：跟窗外用同一個遮蔽值，高鐵過洞口太快時最快也要 0.8 秒。跳站、換車就直接到位
   let depth = null, deepAt = 0;
   function sink(trip, s, dt) {
@@ -634,7 +645,7 @@
 
   window.DriveCab = {
     add(list) { Object.assign(specs, list); },
-    use, make, daylight, shine, seat, gaze, tidy, bump, hands:inventory,
+    use, make, daylight, shine, seat, gaze, tidy, bump, hands:inventory, parts,
     set(snap) { fed = snap; },
     reach(cab, eye, height) { view = {cab, eye, height}; },   // 預覽頁自己畫駕駛室時，告訴這裡是哪一間、哪一台相機
     async list() { await files; return Object.keys(specs); },

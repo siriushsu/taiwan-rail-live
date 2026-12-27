@@ -3,6 +3,7 @@
 // 圖磚倉只准正式網域讀，所以由下一個埠轉手，程式與安全標頭裡的網域一起換掉。/api/ 只轉 GET。
 // 今日任務的排名（/api/drive-rank）在本機算，存在記憶體，關掉就沒了。RANK_SEED=<人數> 先放一批假成績，好看畫面；
 // DRIVE_RANK=on|preview|off 看三種開關，沒設就是 on。
+// ACCOUNT=1：登入換成假的，用 Google 進去的有通行證、用 Apple 進去的沒有，紀錄存在這支程式的記憶體（scripts/drive_fake_account.js）。
 import {createServer} from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -78,9 +79,23 @@ function seed(people) {
     }
   }
 }
+// 假帳號的雲端：一個人一份，帶著上次看到的版本來寫，中間有人寫過就回 409 請他重來
+const cloud = new Map(), FAKE = '/__fake/account.js';
+async function fake(req, res, pathname) {
+  const reply = (status, body) => { res.writeHead(status, {'content-type':'application/json', 'cache-control':'no-store'}).end(JSON.stringify(body)); };
+  if (pathname === FAKE) { res.setHeader('content-type', TYPE['.js']); res.setHeader('cache-control', 'no-store'); return send(req, res, fs.readFileSync(path.join(ROOT, 'scripts/drive_fake_account.js'))); }
+  if (pathname === '/api/plus-status') return reply(200, {active:req.headers.authorization === 'Bearer fake-pass', environment:'production'});
+  const key = pathname.slice(14), old = cloud.get(key) || {v:0, data:null};
+  if (req.method === 'GET') return reply(200, old);
+  const chunks = []; for await (const chunk of req) chunks.push(chunk);
+  const {v, data} = JSON.parse(Buffer.concat(chunks));
+  if (v !== old.v) return reply(409, {});
+  cloud.set(key, {v:v + 1, data}); reply(200, {});
+}
 function site(req, res) {
   const url = new URL(req.url, 'http://local'), pathname = decodeURIComponent(url.pathname);
   if (pathname === '/api/drive-rank') return rank(req, res);
+  if (process.env.ACCOUNT && (pathname === '/api/plus-status' || pathname.startsWith('/__fake/'))) return fake(req, res, pathname);
   if (pathname.startsWith('/api/')) return relay(req, res, 'https://railisland.tw' + url.pathname + url.search);
   // 站房模型在本機網址下改要這個路徑
   if (pathname.startsWith('/__landscape_tiles/')) return tile(req, res, url.pathname.slice(18) + url.search);
@@ -94,7 +109,8 @@ function site(req, res) {
   if (!type || CLOSED.has(parts[0]) || parts.some(p => p.startsWith('.')) || !fs.existsSync(file)) { res.writeHead(404).end('404'); return; }
   headers(res, pathname);
   res.setHeader('content-type', type);
-  const body = fs.readFileSync(file);
+  let body = fs.readFileSync(file);
+  if (process.env.ACCOUNT && /^\/drive\/(index\.html)?$/.test(pathname)) body = Buffer.from(body.toString().replace('<head>', `<head><script src="${FAKE}"></script>`));
   send(req, res, /^\/(index\.html)?$|^\/ride\/(tra\/|all\/)?(assets|explore|station-halls)\.js$|^\/drive\/audio\/announce\.js$/.test(pathname) ? Buffer.from(body.toString().replaceAll(TILES, local)) : body);
 }
 
@@ -132,7 +148,7 @@ function tile(req, res, at = req.url) {
 
 function open(port, answer) {
   createServer(async (req, res) => {
-    if (req.method !== 'GET' && req.method !== 'HEAD' && !(req.method === 'POST' && req.url === '/api/drive-rank')) { res.writeHead(405).end(); return; }
+    if (req.method !== 'GET' && req.method !== 'HEAD' && !(req.method === 'POST' && (req.url === '/api/drive-rank' || process.env.ACCOUNT && req.url.startsWith('/__fake/cloud/')))) { res.writeHead(405).end(); return; }
     try { await answer(req, res); }
     catch (e) { console.error(req.url, e.message); if (!res.headersSent) res.writeHead(502); res.end(); }
   }).listen(port, HOST, () => port === PORT && console.log(`試玩站 http://${HOST}:${PORT}/drive/`));

@@ -185,7 +185,7 @@ export function createSafety({ vehicle, track, assist = 'standard', emit = () =>
 
   // ── 狀態 ────────────────────────────────────────────────
   let penalty = null, reason = null, acked = false, still = 0, slow = 0, over2 = 0, helping = false;
-  let route = null, lastM = null, seen = [], lastLimit = null, back = 0, idle = 0, hand = 0, asleep = false, high = false, squeeze = 0, docking = false, played = false, aimed = 0;   // played、aimed：這一站玩家按過煞車了、停車點要挪幾公尺
+  let route = null, lastM = null, seen = [], lastLimit = null, back = 0, roll = 0, idle = 0, hand = 0, asleep = false, high = false, squeeze = 0, docking = false, played = false, aimed = 0;   // played、aimed：這一站玩家按過煞車了、停車點要挪幾公尺
   let grip = { wait: 0, order: 0, force: 0 }, trim = 0, lead = 0, stopping = false, taming = false, keep = 0;   // 上手：煞車跟到哪、力道的修正、會提早停多少、正在停這一站、正在壓速度、下坡守住速度用幾成
   let turn = 0, trip = 0, drawn = null, drawnAt = -1, built = 0;
 
@@ -262,13 +262,14 @@ export function createSafety({ vehicle, track, assist = 'standard', emit = () =>
       const d = Math.max(0, snap.toStop);
       aims.push({ d, kmh: 0, v: 0, kind: 'stop', slope: G * track.grade(m, m + Math.max(d, 10)) / 1000 });
     }
-    let guide = cap, aim = null, brakeIn = Infinity;
+    let guide = cap, aim = null, brakeIn = Infinity, stopIn = null;
     built = Math.min(lag, Math.max(0, built + (input.brake > 0.1 || penalty ? dt : -dt)));   // 煞車建立了幾秒，還沒建立的要先留
     for (const g of aims) {
       const [d, spare] = g.kind === 'stop' ? [g.d, lag - built] : [g.d - early(g, GUIDE), lag - built + SPARE];
       guide = Math.min(guide, 3.6 * fastest(g.v, d, GUIDE, spare, g.slope));
       if (v <= g.v) continue;
       const left = (d - distance(v, g.v, GUIDE, g.slope)) / v - spare;
+      if (g.kind === 'stop') stopIn = left;
       if (left < brakeIn) { brakeIn = left; aim = g; }
     }
     const target = by ?? aim;
@@ -293,13 +294,15 @@ export function createSafety({ vehicle, track, assist = 'standard', emit = () =>
     if (over2 >= 2) { emit('overspeed', { kmh, limit: legal }); over2 = -Infinity; }
     if (posted !== lastLimit) { if (lastLimit !== null) emit('limit', { kmh: posted }); lastLimit = posted; }
 
-    // 倒退：逆轉機在前進位卻往後走，或倒太快、太遠
+    // 倒退：逆轉機在前進位卻往後走，或倒太快、太遠。停過頭倒回停車點的那一段不算太遠；剛倒完切回前進，之前倒的也不算後溜
     const wrong = (snap.v || 0) < -0.05 && system !== 'none', meant = (input.reverser ?? 1) < 0;
-    back = wrong ? back + v * dt : (snap.v || 0) > 0.05 ? 0 : back;
-    if (wrong && !own && (meant ? kmh > backing[1] || back > (backing[2] ?? Infinity) : back > ROLL)) {
+    back = wrong && !(meant && moving && snap.toStop < 0) ? back + v * dt : (snap.v || 0) > 0.05 ? 0 : back;
+    roll = wrong && !meant ? roll + v * dt : 0;
+    if (wrong && !own && (meant ? kmh > backing[1] || back > (backing[2] ?? Infinity) : roll > ROLL)) {
       warn = 'rollback';
       if (!penalty) violate('rollback');
       apply('emergency', 'rollback');
+      back = 0;                                            // 倒太遠：擋下來一次，停住之後可以再倒一段
     }
 
     if (!shut) { cut = true; if (input.power > 0) warn ??= 'doors'; }
@@ -440,10 +443,10 @@ export function createSafety({ vehicle, track, assist = 'standard', emit = () =>
       system, mode,
       allowKmh: system === 'none' ? null : allow, guideKmh: guide, legalKmh: legal,   // legal：現在的速限，含黃燈
       heldKmh: /signal|train/.test(by?.kind) ? allow : route < posted ? route : null,   // 被號誌或前車壓低到多少
-      targetKmh: target?.kmh ?? null, targetDist: target ? Math.max(0, target.d) : null, targetKind: target?.kind ?? null,
-      brakeIn: brakeIn < 30 ? Math.max(0, brakeIn) : null, curve: drawn,
+      targetKmh: target?.kmh ?? null, targetDist: target ? Math.max(0, target.d) : null, targetKind: target?.kind ?? null, heldBy: by?.kind ?? null,   // heldBy：現在是為了什麼壓低
+      brakeIn: brakeIn < 30 ? Math.max(0, brakeIn) : null, stopIn, curve: drawn,   // stopIn：為了停這一站，幾秒後該煞車
       warn, penalty, reason, cut, brake, press, push, helper, powered, duty, park: parking, landing,
-      lamps: { overspeed: over > 0 && system !== 'none', service: penalty === 'service', emergency: penalty === 'emergency', cut, ack: !!penalty && real && !acked,
+      lamps: { overspeed: over > 0 && system !== 'none', service: penalty === 'service', emergency: penalty === 'emergency', cut, ack: !!penalty && real && !acked && (penalty === 'emergency' || system === 'atp' || asleep),   // 其他系統的常用煞車會自己放，不用按
         release: creep !== null, vigilance: idle > patience, neutral: duty?.kind === 'neutral', restricted: manual || off },
     };
   }

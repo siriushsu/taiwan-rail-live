@@ -47,10 +47,14 @@ function minutes(left, { id, min }, data) {
   return (left - !data.tasks[`daily ${today}`]?.won) * 1440 + min;
 }
 
+let pass = false;
+/** 有通行證：全部直接能開。靠玩拿到的車照樣記，通行證到期也留著 */
+export const openAll = (on) => { pass = on; };
+
 /** order：還沒拿到的車，最快拿得到的在前；near 是第一款 */
 export function status(progress) {
   const data = progress.data(), mine = new Set([...Object.keys(data.cars), ...garage()]);
-  const open = (id) => !LOCKED.has(id) || mine.has(id), pulls = VEHICLES.some((v) => WHICH.loco(v) && open(v.id));
+  const open = (id) => pass || !LOCKED.has(id) || mine.has(id), pulls = VEHICLES.some((v) => WHICH.loco(v) && open(v.id));
   const near = [], groups = GROUPS.map((g) => {
     const cars = g.cars.map(([need, id, on]) => ({ id, need, have: have(data, g, on), got: id in data.cars }));
     const left = (c) => Math.ceil(c.need - c.have);

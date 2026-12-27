@@ -55,7 +55,7 @@ const LOOSE = 1, AGAIN = 0.55;   // 上手：會停短，差到車速走幾秒�
 const AGAIN_IN = 5;          // 幾秒內又要煞車，就不叫他放開
 const SOFT = 0.48;           // 停住那一刻減速度這麼多以內，站著的人不會晃
 
-// 真把手（標準）：照現在這一段煞下去會停在哪、該換到第幾段。煞車有多大力、車有多重，看車子的反應學，坐滿或下雨都對得上
+// 真把手（標準、實車）：照現在這一段煞下去會停在哪、該換到第幾段。煞車有多大力、車有多重，看車子的反應學，坐滿或下雨都對得上
 function createHint(vehicle, nb, tolerance, tilt) {
   const { brake: B, lengthM } = vehicle, rate = brakeRate(vehicle), piped = /auto|steam/.test(B.type), wait = B.buildS + (piped ? lengthM / 250 : 0) + 1;
   const up = piped ? B.buildS / 2.3 + 0.4 + lengthM / 220 : B.buildS, down = piped ? B.releaseS / 2.3 + 0.4 + lengthM / 100 : B.releaseS;
@@ -146,7 +146,7 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
   for (const line of lines) line.safety = createSafety({ vehicle, track: line.track, assist, emit });
   const lineOf = (k) => lines.find((x) => k >= x.first && k <= x.last);
   const geo = legs.map((l, k) => ({ ...lineOf(k).track.legs[l.legIndex] }));
-  const hint = assist === 'standard' && createHint(vehicle, config.simple ? 20 : vehicle.notches?.brake || 7, tolerance, (m) => 0.93 * 9.81 * line.track.grade(m - vehicle.lengthM, m) / 1000);   // 單一滑桿一格是 5%
+  const hint = /^(standard|real)$/.test(assist) && createHint(vehicle, config.simple ? 20 : vehicle.notches?.brake || 7, tolerance, (m) => 0.93 * 9.81 * line.track.grade(m - vehicle.lengthM, m) / 1000);   // 單一滑桿一格是 5%
   const tempo = createPace({ legs, trackOf: (k) => lineOf(k).track, vehicle });
   const flips = (k) => !!legs[k].reverse !== !!legs[k - 1].reverse;
 
@@ -158,8 +158,9 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
   let line = lines[0], cur = 0, page = 0, s = geo[0].stopA, odo = 0;
   const most = Math.max(LEAD, work.lead + 2), lead = clamp(config.lead ?? most, work.lead + 2, most);   // 接手停在月台的車：它剩幾秒開車就等幾秒
   let taking = 0, cruise = 0;                            // 還沒換手：剩幾秒、照多快跑
-  let t = legs[0].dep - lead, phase = 'loading', doors = 'open', timer = 0, open = BOARD, rest = 0, asked = false, excused = 0, was = 0;
-  let started = false, arrived = false, late = null, owed = 0, ending = 0;
+  const begin = run.begin ?? legs[0].dep, behindhand = begin - legs[0].dep;   // 挑戰：那天起站就晚開的，照晚的開，不算司機的
+  let t = begin - lead, phase = 'loading', doors = 'open', timer = 0, open = BOARD, rest = 0, asked = false, excused = behindhand, was = 0;
+  let started = false, arrived = false, late = null, owed = behindhand, ending = 0;
   let guard = null, leaving = false, replied = false, whistle = 0;   // guard：close 等車長號訊、ready 可以開了。leaving：關了門還沒動
   let hasty = false, frozen = false, shown = 0, scale = 1, rush = false, hand = 0, posted = 0, safe = null, snap = null, slipping = false, sliding = false, held = false, backing = false, creeping = false, contact = false;
   let told = null, toldFor = 0;                          // 「會停在哪」現在的說法、說了幾秒
@@ -169,7 +170,7 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
   function make(k) { return createTrain(vehicle, { load: busy && vehicle.system !== 'afr' ? 0.8 : 0.35, pushing: !!legs[k].reverse }); }
 
   const last = () => cur === legs.length - 1;
-  const departure = () => (arrived ? legs[cur + 1] ?? legs[cur] : legs[cur]).dep;
+  const departure = () => (arrived ? (legs[cur + 1] ?? legs[cur]).dep : cur ? legs[cur].dep : begin);
   const toStop = () => geo[cur].stopB - s;
   const closing = () => departure() - work.lead;                         // 該關門的時刻
   const blocked = () => !!snap?.red && snap.red.why !== 'junction';      // 前面不通就先不關門；路口號誌關好門再等
@@ -294,9 +295,10 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
   }
 
   // 現在最多能快轉幾倍；有事要做，或快到速限變化、號誌、車站，就是 1
+  const wait = () => clamp((snap?.red?.left ?? 0) / 12, 10, 40);         // 等紅燈：預告要等很久的再快一點
   function spare() {
-    if (phase === 'dwell') return Math.max(blocked() ? 10 : 1, Math.min((closing() - t - 1) / 2, open < BOARD ? FAST : 40));
-    if (phase === 'stopped') return snap?.red && rest > 1 ? 10 : 1;
+    if (phase === 'dwell') return Math.max(blocked() ? wait() : 1, Math.min((closing() - t - 1) / 2, open < BOARD ? FAST : 40));
+    if (phase === 'stopped') return snap?.red && rest > 1 ? wait() : 1;
     if (phase !== 'running' || !snap) return 1;
     const v = Math.abs(snap.v), kmh = v * 3.6, soon = (x) => x.state === 'now' || (x.state === 'ahead' && x.dist < 40 + v * QUIET);
     if (safe.warn || safe.penalty || kmh < Math.min(20, 0.6 * snap.limit.now) || (safe.duty && !(auto && safe.duty.kind === 'horn') && soon(safe.duty)) || snap.friends?.some(soon)) return 1;
@@ -419,11 +421,11 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
       v: st.v, a: st.a, jerk: st.jerk, sway: st.sway, wheel: st.wheel, slip: st.slip, slide: st.slide, amps: st.amps, tap: st.tap, compressor: st.compressor,
       forces: st.forces, pressure: st.pressure, engine: st.engine, steam: st.steam, coupler: st.coupler, contact: st.contact,
       leg: { index: cur, from: leg.from, to: leg.to, length: g.length, span: g.stopB - g.stopA, stops: leg.stops, turn: !!leg.turn, reverse: !!leg.reverse, last: last() },
-      toStop: g.stopB - s, due: { arr: leg.arr, dep: arrived ? legs[cur + 1]?.dep ?? null : started ? null : leg.dep },
+      toStop: g.stopB - s, due: { arr: leg.arr, dep: arrived ? legs[cur + 1]?.dep ?? null : started ? null : departure() },
       late: lateness(), excused,
       limit: limits(safety.limit(m)), signals, signal: blocks.next(m),
       // 擋在前面、要等它開通的那個；捷運與高鐵沒有燈，只看前車。路線盡頭不算
-      red: halt && halt.why !== 'end' && halt.m - m < (halt.wayside ? 400 : 60) ? { dist: halt.m - m, why: halt.why, who: halt.who } : null,
+      red: halt && halt.why !== 'end' && halt.m - m < (halt.wayside ? 400 : 60) ? { dist: halt.m - m, why: halt.why, who: halt.who, ...(halt.left && { left: halt.left }) } : null,
       input: { ...input, ...(whistle > 0 && { horn: true }), ...(backing && { reverser: -1 }) }, backing, creeping, notch: { ...controls.notch },
       // 現在輪到司機做的那一件；guard：車長關門了、給號訊了；reply：這款車怎麼回應號訊
       act: todo(), guard, reply: work.reply ?? null,

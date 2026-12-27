@@ -260,6 +260,19 @@ const REQUIRED = [
   { needle: '自製列車', check: () => fnBodyContains(SRC, 'ownTrainRequire', 'plusIsActive()')
     && fnBodyContains(SRC, 'ownTrainRequire', "plusRequire('my-train'")
     && fnBodyContains(SRC, 'ownTrainRebuild', 'plusIsActive()') },
+  {
+    needle: '開列車',
+    // 判定在 /drive/ 自己的程式：account.js 只有問到 active:true（而且不是 sandbox）才 openAll(true)；
+    // 車在 unlock.js 的 open、歌單在 music.js 的 fill、紀錄在 keep() 各看一次，少一道都算脫鉤。
+    check: () => {
+      const read = f => stripComments(readFileSync(path.join(ROOT, 'drive', f), 'utf8'));
+      const acc = read('core/account.js');
+      return /pass = active === true && environment !== 'sandbox'/.test(acc) && /openAll\(!!pass\)/.test(acc)
+        && /if \(!account\.user \|\| !account\.pass\) return null/.test(acc)
+        && /const open = \(id\) => pass \|\|/.test(read('core/unlock.js')) && /const using = \(\) => account\.pass &&/.test(read('audio/music.js'));
+    },
+  },
+  { needle: '沿線小故事', check: () => /const hasPass = \(\) => !!call\('plusIsActive'\)/.test(readFileSync(path.join(ROOT, 'rail-stories-ui.js'), 'utf8')) },
   { needle: '行程分享', check: () => fnBodyContains(SRC, 'tripShareVisible', 'plusIsActive()') },
   {
     needle: '配樂',
@@ -289,8 +302,7 @@ const REQUIRED = [
     //     關掉或改了數字而清單還寫著舊的,就是對外宣稱與實作脫鉤;百分比不寫死在這支腳本,清單那側讀
     //     plusRender() 實際渲染出的文字(T1F 傳進來的 text),規則檔那側讀檔。
     //  ② bountyPlusPct() 要經 bountyPlusEntitled() 的結果才給百分比(只讀規則檔不問資格＝人人有加成),
-    //     bountyPlusEntitled() 走 RevenueCat 真相(fetchRevenueCatPlusTruth＋plusEntitledFromTruth,
-    //     與 /api/plus-status 同一組判定)。
+    //     bountyPlusEntitled() 走 RevenueCat 真相(fetchRevenueCatPlusTruth＋plusPaidFromTruth)。
     //  ③ 寫加成那一列的 bountyCreditTripChips() 用的是 ② 算出來的 plusPct,不是規則檔的原值。
     // 「加成不算進每天上限」那半句是帳本行為,由 verify_bounty_plus.mjs(S1、T1)在真 SQLite 上驗;
     // 這裡只驗清單與判定鏈的對映,不重複驗帳本。三段都是對原始碼的絆線,不是行為證明。
@@ -301,7 +313,7 @@ const REQUIRED = [
       const parity = Number.isInteger(rulePct) && rulePct > 0 && !!copyPct && Number(copyPct[1]) === rulePct;
       const entitlementGate = fnBodyContains(WSRC, 'bountyPlusPct', 'bountyPlusEntitled(')
         && fnBodyContains(WSRC, 'bountyPlusEntitled', 'fetchRevenueCatPlusTruth(')
-        && fnBodyContains(WSRC, 'bountyPlusEntitled', 'plusEntitledFromTruth(');
+        && fnBodyContains(WSRC, 'bountyPlusEntitled', 'plusPaidFromTruth(');
       const credit = stripComments(extractFnSrc(WSRC, 'bountyCreditTripChips') || '');
       const creditUsesGate = /const plusPct = await bountyPlusPct\(/.test(credit)
         && /bountyCreditPlusBonus\(\s*env,\s*plusPct\b/.test(credit);

@@ -6382,6 +6382,7 @@ const takeEarlyMore = (() => {
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
+        <li data-cl-of="driveduty1227"><span class="d">12/27</span><span>開列車新增「挑戰」難度：選過去 30 天的一天，開一班台鐵真的跑過的車，依當天的誤點紀錄重現會車、待避和前車擋路。開完會列出你和真車逐站晚多久，以及這班車近 30 天的準點率。</span></li>
         <li data-cl-of="trahold1227"><span class="d">12/27</span><span>台鐵誤點車卡在半路、官方還沒報它到下一站時，地圖上的車最多開到下一站附近就停下來等，不再一路往前開。</span></li>
         <li data-cl-of="crowdstay1227"><span class="d">12/27</span><span>車上乘客回報的位置更不容易漏掉：車停在車站時才開始回報、車卡在兩站之間，或經過地下段定位比較不準時，地圖也用得上。</span></li>
         <li data-cl-of="drivetips1227"><span class="d">12/27</span><span>開列車：加減速提示可以關掉了，指示牌和暫停選單都有開關。提示的時機也重新整理過，不會一下叫你加速、一下叫你放開。</span></li>
@@ -6389,13 +6390,20 @@ const takeEarlyMore = (() => {
         <li data-cl-of="thsrtaichung1227"><span class="d">12/27</span><span>高鐵列車視角經過台中站時，遠側高架橋上的岔道接得更平順，也補好了橋邊的護牆。</span></li>
         <li data-cl-of="ridenetwork1227"><span class="d">12/27</span><span>列車視角補齊岔道和路口的鋼軌，修正月台、電桿和號誌的位置。崎頂往香山能順利前進，高雄輕軌可以靠窗看風景，林鐵過站後切回車頭也能看正前方。</span></li>
         <li data-cl-of="platformring1226"><span class="d">12/27</span><span>「到月台坐坐」的環狀線 14 站和捷運台北車站，照實際平面重蓋了：月台、大廳、手扶梯、閘門和出口都在真正的位置，環狀線各站的主題配色、板橋站的直條紋也看得到。</span></li>
-        <li data-cl-of="platformred1226"><span class="d">12/27</span><span>「到月台坐坐」的紅線圓山到淡水、新北投共 16 站，照實際平面重蓋了：月台、大廳、手扶梯、閘門和出口都在真正的位置，劍潭站的斜索、淡水站的紅磚拱廊、新北投站大廳的雕塑也看得到。</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
       <details class="foot-more">
         <summary>完整更新歷史（依主題分類）</summary>
         <ul class="foot-list">
+        <li data-cl="drivepass1227"><span class="d">12/27</span><span>開列車可以用軌島通行證了：用有通行證的帳號登入，全部列車直接能開，音樂可以自己選歌單，開車紀錄也存進帳號，換手機還在。沒有通行證，全部路線和難度照樣能玩，紀錄留在這台裝置。</span></li>
+        <li data-cl="driveturn1227"><span class="d">12/27</span><span>開列車：手機直的、橫的都能玩了，加到主畫面的也不再只能橫著開。直拿時按「橫著玩」就轉過去，暫停時可以換回來。</span></li>
+        <li data-cl="drivelever1227"><span class="d">12/27</span><span>開列車：兩支把手可以連著點了，關掉加速、馬上再點煞車，兩支都會走到你點的位置。鳴笛和緊急煞車的按鈕也分開擺，不容易按錯。</span></li>
+        <li data-cl="drivescore1227"><span class="d">12/27</span><span>開列車：成績頁先用一句話說下次可以怎麼改，也會推薦下一趟開哪裡、用哪個難度。違規的扣分也修正了，多犯一次不會再變高分。</span></li>
+        <li data-cl="driveonward1227"><span class="d">12/27</span><span>開列車的「挑戰」提早結束時，成績會寫你完成了幾站，也能從剛停好的那一站接著開。</span></li>
+        <li data-cl="drivehalt1227"><span class="d">12/27</span><span>開列車：開到一半不小心按到返回，會先暫停，不會直接離開。</span></li>
+        <li data-cl="driveduty1227"><span class="d">12/27</span><span>開列車新增「挑戰」難度：選過去 30 天的一天，開一班台鐵真的跑過的車，依當天的誤點紀錄重現會車、待避和前車擋路。開完會列出你和真車逐站晚多久，以及這班車近 30 天的準點率。</span></li>
+        <li data-cl="drivereal1227"><span class="d">12/27</span><span>開列車每個難度的說明都重寫了，還多了「這是什麼」：點畫面上的鈕、燈或錶，就說它做什麼。「實車」會提醒何時煞車、降到多少；開過頭倒車後不再卡住；停站讓車時，快車不再壓過月台。</span></li>
         <li data-cl="drivetips1227"><span class="d">12/27</span><span>開列車：加減速提示可以關掉了，指示牌和暫停選單都有開關。提示的時機也重新整理過，不會一下叫你加速、一下叫你放開。</span></li>
         <li data-cl="drivecross1227"><span class="d">12/27</span><span>開列車和列車視角：平交道的車會停在停止線後，等整列車過完才走，不再直接穿過列車。</span></li>
         <li data-cl="drivewide1227"><span class="d">12/27</span><span>開列車：加到手機主畫面後，一律橫著開；橫拿時的按鈕和面板也重新排過，不再互相蓋到。</span></li>
@@ -8425,7 +8433,7 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1224g：列車視角的車外視角擴到全部有車內的車款（台鐵、高鐵、捷運、輕軌、林鐵），塗裝、座椅、乘客、車燈與窗光跟車內一致。
 // v1224h：列車視角沿線的汽機車、道路與夜間街景、橋端接好、環島車進出臺北；車站標記整理；捷運停車點對到月台；高鐵當天加開班次依官網公告自動補班；軌道淡化也畫轉乘環。
 // v1225a：護照的巡軌島民稱號、路線完乘寫出還差哪一段；海風號改認冬季車次；列車視角車外視角補三款、林鐵與雪橇進場先對時；手機記憶體不夠時列車視角改用只載一個系統的頁面；列車視角的海風號與山嵐號、捷運與輕軌停車點；地景地圖臺中重蓋；列車視角沿線街景第四輪。
-const BUILD = 'v1227g';
+const BUILD = 'v1227h';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -20719,6 +20727,15 @@ function accountEndSession(uid) { accountForgetIdentity(uid); userDataRenderAll(
 // uid 由呼叫端明確傳入(刪除帳號當下的 state.account.user 可能已經被 onAuthStateChanged 提前清成
 // null——不能靠這裡重新去問「現在是誰」),否則會清錯分區(清到匿名分區,而不是剛被刪除那個帳號
 // 自己的分區)。
+// 開列車的紀錄：帳號刪掉，這台裝置上存進過那個帳號的也刪掉，才不會併進下一個登入的人；沒存進過帳號的不動
+function driveForget(uid) {
+  const key = 'railisland.drive.progress';
+  try {
+    localStorage.removeItem('railisland.drive.pass');
+    localStorage.removeItem(`${key}:uid:${uid}`);
+    for (const k of [key, `${key}.bad`]) if ((localStorage.getItem(k) || '').includes(`"cloud":{"uid":"${uid}"`)) localStorage.removeItem(k);
+  } catch (e) {}
+}
 function accountClearLocal(uid) {
   accountForgetIdentity(uid);
   bountyAccountForget(uid);
@@ -20727,6 +20744,7 @@ function accountClearLocal(uid) {
   userDataWrite(blank(), null); // 共用匿名 key ＋ 四個 legacy 陣列(走 userDataWrite 的 if (!uid) 分支)
   try { localStorage.removeItem(checkinStorageKey(uid)); localStorage.removeItem(CHECKIN_KEY); } catch (e) {} // 打卡／路段兩個分區比照清空
   if (window.MyTrainUI) MyTrainUI.forget(uid);
+  driveForget(uid);
   // 2026-08-04 複審 Minor:LAST_UID 在登出時刻意留著(擋下一個登入的別人),但帳號已經刪掉時
   // 它指向一個不存在的 uid——同一個人重新註冊會拿到新 uid,陌生人判斷因而把他當外人:他在
   // 刪帳號之後、重新註冊之前以匿名身分累積的收藏不會被帶進新帳號。刪除是不可逆的終點,
@@ -20861,7 +20879,7 @@ async function accountDelete() {
     for (const collection of ['users', 'sandboxUsers']) {
       for (const kind of USER_DATA_COLLECTIONS) await a.fb.deleteDoc(a.fb.doc(a.db, collection, u.uid, 'data', kind));
       // rules 還沒放行這幾個 kind 時連文件都不可能存在,被擋就是「沒東西可刪」,不能讓它卡住刪帳號
-      for (const kind of [...CHECKIN_SYNC_KINDS, OWN_SYNC_KIND]) {
+      for (const kind of [...CHECKIN_SYNC_KINDS, OWN_SYNC_KIND, 'drive']) {   // drive：開列車的紀錄，見 drive/core/account.js
         try { await a.fb.deleteDoc(a.fb.doc(a.db, collection, u.uid, 'data', kind)); }
         catch (e) { if (!(e && e.code === 'permission-denied')) throw e; }
       }
@@ -21603,6 +21621,8 @@ function plusRender() {
     //    即時資訊不設付費門檻是資料授權的條件,要把小工具功能放回這裡之前先查授權。
     '收藏與完乘記錄跨裝置雲端同步',
     '行程分享：把你在哪班車上分享給朋友',
+    // /drive/ 自己問 plus-status（drive/core/account.js）：車在 core/unlock.js、歌單在 audio/music.js 判定。
+    '網站的「開列車」：所有列車直接開，紀錄存進帳號，自己選歌單',
     // 播放器與曲庫開放瀏覽，選歌與自動配樂由 plusIsActive() 判定資格。
     '跟車配樂：音樂跟著你在看的那班車與當下時間換情境',
     // 2026-12-07 起網站也有（rail-stories-ui.js 的「朗讀聲音」，資格判定走 plusIsActive()）；字同 App 通行證頁。
@@ -45993,7 +46013,7 @@ const HELP_GROUPS = [
       steps: ['桌面按工具列的「通行證」、手機從「更多」→「軌島通行證」，看裡面有哪些內容',
         '通行證在軌島 App 內購買，網站不收費',
         '在網站用同一個軌島帳號登入，App 訂的資格就會生效（面板裡的「已經在 App 訂閱了？登入以同步」）'],
-      tip: '通行證內容：台鐵列車的誤點履歷（回溯 90 天的逐日紀錄）、自製列車（把車庫裡的車排班開上地圖、取名字）、收藏與完乘紀錄跨裝置雲端同步、行程分享、配樂（App 可自選歌單、指定某一首，或讓音樂跟著你在看的那班車自動換；網站依所看列車的位置與當下時間換情境；免費的背景音樂不受影響）、沿線小故事換朗讀的聲音、軌道邊倒數、匯入 Google Maps 已儲存清單、非跟車時的衛星高解析圖磚、App 校正懸賞錄程的島民點數多 50%、每月的島民點數（2026 年 12 月起，登入後在當月開 App 時入帳）、AI 排行程每天可用的次數較多，以及跟車鎖定畫面（iOS 17.6 以上的鎖定畫面與動態島即時動態、Android 16 即時資訊與 Samsung Now Bar）。',
+      tip: '通行證內容：台鐵列車的誤點履歷（回溯 90 天的逐日紀錄）、自製列車（把車庫裡的車排班開上地圖、取名字）、收藏與完乘紀錄跨裝置雲端同步、行程分享、配樂（App 可自選歌單、指定某一首，或讓音樂跟著你在看的那班車自動換；網站的地圖依所看列車的位置與當下時間換情境；免費的背景音樂不受影響）、網站的「開列車」（所有列車直接開、開車紀錄存進帳號、自己選歌單；沒有通行證也能開全部路線）、沿線小故事換朗讀的聲音、軌道邊倒數、匯入 Google Maps 已儲存清單、非跟車時的衛星高解析圖磚、App 校正懸賞錄程的島民點數多 50%、每月的島民點數（2026 年 12 月起，登入後在當月開 App 時入帳）、AI 排行程每天可用的次數較多，以及跟車鎖定畫面（iOS 17.6 以上的鎖定畫面與動態島即時動態、Android 16 即時資訊與 Samsung Now Bar）。',
       try: 'plus' },
   ]},
   { key: 'c', name: '模式與外觀', open: false, secs: [

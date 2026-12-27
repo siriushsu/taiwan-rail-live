@@ -64,7 +64,7 @@ export const COACHES = [
   C('juguang', ['莒光號客車', 'Chu-Kuang coaches', '莒光号客車', '쥐광호 객차'], 35, 20, 110, pub),
   C('fuxing', ['復興號客車', 'Fu-Hsing coaches', '復興号客車', '푸싱호 객차'], 34, 20, 100, gm),
   C('ppcoach', ['推拉自強客車', 'Push-pull Tze-Chiang coaches', 'プッシュプル自強号客車', '푸시풀 쯔창호 객차'], 31.5, 20.3, 130, { massT: 'derived', lengthM: 'public', vmaxKmh: 'public' }),
-  C('bluecoach', ['藍皮解憂客車', 'Breezy Blue coaches', '藍皮解憂号客車', '란피 복고 객차'], 30, 20, 100, { massT: 'public', lengthM: 'game', vmaxKmh: 'public' }),
+  C('bluecoach', ['藍皮客車', 'Blue ordinary coaches', '藍皮客車', '블루 일반객차'], 30, 20, 100, { massT: 'public', lengthM: 'game', vmaxKmh: 'public' }),
   C('mingricoach', ['鳴日號客車', 'The Future coaches', '鳴日号客車', '밍르호 객차'], 38, 20, 110, gm),
   C('pc32701', ['35PC32701 客廳車', 'Parlour car 35PC32701', '35PC32701 サロン車', '35PC32701 살롱카'], 31.8, 20, 100, pub),
   C('sa32820', ['35SA32820 花車', 'State car 35SA32820', '35SA32820 貴賓車', '35SA32820 귀빈차'], 32.6, 20, 100, { massT: 'public', lengthM: 'game', vmaxKmh: 'public' }),
@@ -272,7 +272,7 @@ V('e100', 'tra', 'loco-electric', 'traE', ['E100 電力機車', 'E100 electric l
   ['最早的電力機車，起步別催太猛。', 'The first electrics: start gently.', '初代電機。起動はそっと。', '초기 전기기관차, 살살 출발하세요.'],
   { p: { vmaxKmh: 110, massT: 72, powerKw: 2051, lengthM: 15.1 }, g: { tractiveKN: 180, rideUnit: 'e200-chukuang' }, loco: { sets: [['juguang', 8], ['juguang', 5], ['fuxing', 8]] }, real: WEST, urls: [traLoco('E100', '電力機車')] })
 for (const [id, label, say] of [
-  ['e200', 'E200', ['自閥管全列，放軔後要等車廂跟上。', 'Train brake is slow: wait for the cars.', '自弁は全車に遅れて効く。待つのがコツ。', '자동제동은 늦게 전달돼요. 기다리세요.']],
+  ['e200', 'E200', ['自閥管全列，放軔後要等車廂跟上。', 'Train brake is slow: wait for the cars.', '自弁は全車に遅れて効く。待つのがコツ。', '열차제동은 늦게 전달돼요. 기다리세요.']],
   ['e300', 'E300', ['與 E200 同門，推牽力道厚實。', 'Sibling of the E200 with solid pull.', 'E200の兄弟機。粘り強い牽引。', 'E200과 형제, 끄는 힘이 묵직해요.']],
 ]) {
   V(id, 'tra', 'loco-electric', 'traE', [`${label} 電力機車`, `${label} electric locomotive`, `${label}形電気機関車`, `${label} 전기기관차`], say,
@@ -305,7 +305,7 @@ for (const [id, label, p, d, real, say] of [
   V(id, 'tra', 'loco-diesel', 'traD', [`${label} 柴電機車`, `${label} diesel locomotive`, `${label}形ディーゼル機関車`, `${label} 디젤기관차`], say,
     { p: { ...p, ...(id === 'r200' ? {} : { brakeType: 'auto', safety: 'atp' }) }, d, g: { rideUnit: 'e200-chukuang' }, loco: { sets: [['juguang', 6], ['juguang', 4], ['fuxing', 6], ['pc32701', 3]] }, real, urls: [traLoco(id === 'r180' ? 'R180、R190' : label, '柴電機車')] })
 }
-like('r100', 'blue', ['藍皮解憂・R135', 'Breezy Blue (R135)', '藍皮解憂号（R135）', '란피 복고열차(R135)'],
+like('r100', 'blue', ['藍皮普快・R135', 'Blue ordinary train (R135)', '藍皮普通列車（R135）', '블루 일반열차(R135)'],
   ['開窗吹海風，南迴彎多坡多慢慢走。', 'Windows open along the hilly south link.', '窓を開けて南回り線をゆっくりと。', '창문 열고 남회선을 천천히.'],
   { sets: [['bluecoach', 4], ['bluecoach', 5]], real: t('south-link') })
 for (const [id, label, p, d, tractiveKN, say] of [

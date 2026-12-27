@@ -350,6 +350,7 @@ const widths = [360, 375, 414, 768];
 // 12/27：誤點回報新規則 crowdstay1227。
 // 12/27：roadpeople1226、drivefull1226。
 // 12/27：drivetips1227、drivecross1227、drivewide1227、drivetunnel1227。
+// 12/27：開列車的挑戰難度 driveduty1227、實車的提醒 drivereal1227。
 // 12/27：高鐵台中站岔道與護牆 thsrtaichung1227。
 // 12/27：第一次打開列車視角時停頓縮短 ridefirstopen1226。
 // 12/27：trahold1227、platformseat1227、platformdoor1227。
@@ -357,8 +358,9 @@ const widths = [360, 375, 414, 768];
 // 12/27：salonroof1227。
 // 12/27：drivemeet1227。
 // 12/27：ridememory1227。
-// 12/27：tracancelauto1227、tunnelsun1227。
-const expectedHistoryCount = 895;
+// 12/27：tracancelauto1227、tunnelsun1227、tracancellive1227。
+// 12/27：driveturn1227、drivelever1227、drivescore1227、driveonward1227、drivehalt1227、drivepass1227。
+const expectedHistoryCount = 903;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

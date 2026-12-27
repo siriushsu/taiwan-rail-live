@@ -104,6 +104,20 @@
   :root:is([data-mr=small], [data-mr=big], [data-arrive], :has(.sc:not([hidden]))) .dg-sign:has(> .dg-why):not([data-empty="1"]) { grid-template: "icon text switch" "line line line" / auto minmax(0, 1fr) auto; row-gap: 4px; }
   :root:is([data-mr=small], [data-mr=big], [data-arrive], :has(.sc:not([hidden]))) .dg-why { display: none; }
 }
+/* 最矮的、或撒砂跳出來把牌子往上頂的：收成一行，才不會碰到緊急 */
+@media (orientation: portrait) and (max-width: 599px) and (max-height: 500px) {
+  .dg-sign:has(> .dg-why):not([data-empty="1"]) { grid-template: "icon text switch" "line line line" / auto minmax(0, 1fr) auto; row-gap: 4px; }
+  .dg-why { display: none; }
+  /* 真把手：右邊讓給那排鈕，提示的開關在暫停選單裡也有 */
+  .dc-root:not([data-pedals]) .dg { right: calc(max(8px, var(--sa-r)) + 50px); }
+  .dc-root:not([data-pedals]) .dg-sign:has(> .dg-why):not([data-empty="1"]) { grid-template: "icon text" "line line" / auto minmax(0, 1fr); }
+  .dc-root:not([data-pedals]) .dg-sign:not([data-empty="1"]) > .dg-switch { display: none; }
+  :root:has(.da:not([hidden])) .dg-sign { visibility: hidden; }   /* 位置留著，短訊息要站在這裡 */
+}
+@media (orientation: portrait) and (max-width: 599px) and (max-height: 600px) {
+  :root:has(.dc-bar [data-act=sand]) .dg-sign:has(> .dg-why):not([data-empty="1"]) { grid-template: "icon text switch" "line line line" / auto minmax(0, 1fr) auto; row-gap: 4px; }
+  :root:has(.dc-bar [data-act=sand]) .dg-why { display: none; }
+}
 @media (orientation: landscape) and (max-height: 540px) {
   .dg-ring { --side: .14; }                /* 右邊就是指示牌 */
   .dg { left: calc(var(--sl) + var(--pw) + 14px); right: calc(var(--sr) + var(--pw) + 14px); gap: 6px; }
@@ -159,16 +173,14 @@
   .dg-why { font-size: min(calc(16px * var(--ui)), 2.3vw); }
   :root:has(.ds-table:not([hidden])) .dg { visibility: hidden; }
 }
-/* 前進上面就是鳴笛：手勢示範放進鈕裡，換掉圖示。橫拿手機的鳴笛右上是緊急，示範往左靠 */
+/* 煞車上面就是鳴笛：手勢示範放進鈕裡，換掉圖示。圈圈會縮過鳴笛，畫在它上面 */
 @media (orientation: landscape), (min-width: 600px) {
-  .dc-pedal[data-pedal=go] > .dg-hand { bottom: auto; top: 5px; }
-  .dc-pedal[data-pedal=go]:not(.on):has(> .dg-hand:not([hidden])) > svg { visibility: hidden; }
+  .dc-pedal[data-pedal=brake] > .dg-hand { bottom: auto; top: 5px; }
+  .dc-pedal[data-pedal=brake]:not(.on):has(> .dg-hand:not([hidden])) > svg { visibility: hidden; }
+  .dc-pedal[data-pedal=brake]:has(> .dg-ring:not([hidden])) { z-index: 1; }
 }
-@media (orientation: landscape) and (max-height: 540px) { .dc-pedal[data-pedal=horn] > .dg-hand { left: -12px; transform: none; animation-name: dg-press-side; } }
-@media (orientation: landscape) and (max-height: 300px) { .dc-pedal[data-pedal=horn] > .dg-hand { left: -6px; } }
 @media (orientation: landscape) and (max-height: 540px) { .dg-sign:not([data-empty="1"], [data-pace=""])::after { right: 4px; top: -14px; } }   /* 指示牌的字靠右，倍數往角落讓 */
 @media (orientation: landscape) and (max-height: 330px) { .dg-sign:not([data-empty="1"], [data-pace=""])::after { top: -9px; padding: 0 7px; font-size: 13px; line-height: 1.3; } }
-@keyframes dg-press-side { 50% { transform: translateY(5px); } }
 /* 更矮的：踏板只剩一行字高，示範跟字排成一行，讀起來是「按住 前進」 */
 @media (orientation: landscape) and (max-height: 345px) {
   .dc-pedal:not([data-pedal=horn], .on):has(> .dg-hand:not([hidden])) { flex-direction: row; gap: 5px; font-size: min(calc(21px * var(--ui)), 6.4dvh); }
@@ -180,7 +192,7 @@
   html:is([data-fs=xlarge], [data-fs=large]:lang(ko)) .dc-pedal:not([data-pedal=horn]) > .dg-hand { position: static; order: -1; padding: 1px 7px; font-size: min(calc(14px * var(--ui)), 5dvh); transform: none; animation-name: dg-press-in; }
   html:is([data-fs=xlarge], [data-fs=large]:lang(ko)) .dc-pedal:not([data-pedal=horn]):has(> .dg-hand:not([hidden])) svg { display: none; }
 }
-/* 一排放不下四個字的「ブレーキ」，或畫面窄字又特別大：示範站到踏板上緣，煞車上面本來就是空的 */
+/* 一排放不下四個字的「ブレーキ」，或畫面窄字又特別大：示範站到踏板上緣，跟鳴笛中間的縫 */
 @media (orientation: landscape) and (max-height: 345px) {
   .dc-pedal[data-pedal=brake]:lang(ja) > .dg-hand:not([hidden]) { position: absolute; left: 50%; top: 0; bottom: auto; transform: translate(-50%, -66%); animation: none; }
 }
@@ -198,3 +210,5 @@
   .dg-ring { inset: 6px 8px auto auto; border: 0; box-shadow: none; }
   .dg-ring::before { content: attr(data-count); display: grid; place-items: center; min-width: 30px; height: 30px; border-radius: 50%; background: #ffd23f; color: #2a1f00; font-size: 20px; font-weight: 900; }
 }
+/* 最矮的橫拿沒有兩張的位置：保安警示先，提醒等它收掉 */
+@media (orientation: landscape) and (max-height: 339px) and (max-width: 660px) { :root:has(.dh-alert:not([hidden])) .dg-sign { display: none; } }

@@ -141,50 +141,17 @@
     if(busy||!s?.ready||s.seeking)return;
     if(loadRiding())return note(forbid);
     busy=true;
-    const w=s.frame.contentWindow,{line,leg}=w.core90,no=s.train?.loop?null:new URLSearchParams(w.location.search).get('train90');
-    const q=new URLSearchParams({line:line.id,stop:leg,sec:Math.round(s.sec)});
-    if(/^\d+$/.test(no))q.set('no',no);
-    const car=w.core90.trip?.fleet39?.id;
-    if(car)q.set('car',car);   // 正坐著哪一款車，駕駛台才不會換了樣子
-    q.set('from','ride');
+    const {line,leg}=s.frame.contentWindow.core90;
     const seat=[...(s.train?[s.train.sys,s.train.train]:[line.id,leg]),Math.round(state.simSec),...(s.live?['now']:[])].join('.');
-    // 先收掉按鈕和名牌再抄畫面，下一頁才接得上
-    const at=w.ride?.state,tidy=w.document.createElement('style'),off=(on)=>{document.getElementById('en1Ride').classList.toggle('rx-away',on);if(on)w.document.head.append(tidy);else tidy.remove();};
-    tidy.textContent='#rideTop50,#controls,#secondary50,#l90bar,#l90left,#mm1,#views19,#storyCaption,#a21zoom{opacity:0!important;transition:opacity .18s!important}';
-    off(true);
-    await new Promise(done=>setTimeout(done,190));
-    const here=location.href,back=new URL('./?aboard='+encodeURIComponent(seat),here).href;
-    const ticket={frame:await shoot(w),s:at?.s,v:at?.v,tunnel:!!at?.cover47,sight:at&&sightOf(at),back,title:s.label,weather:w.RideEnv?.state?.wx};
-    for(const frame of [ticket.frame,null])try{sessionStorage.setItem('railisland.drive.handover',JSON.stringify({...ticket,frame}));break;}catch{}
+    const here=location.href,back=new URL('./?aboard='+encodeURIComponent(seat),here).href,shell=document.getElementById('en1Ride').classList;
+    shell.add('rx-away');                                  // 先收掉按鈕和名牌再抄畫面，下一頁才接得上
+    const {q,undo}=await window.RideDrive.seat(back);
     if(state.music?.enabled&&!state.music.audio.paused)try{localStorage.setItem('drive.music','1');}catch{}   // 正在放音樂就帶過去
     hinted();
     // 手機往回滑也回到這班車；瀏覽器把整頁留著的話，就接著坐、網址放回原樣
-    addEventListener('pageshow',()=>{history.replaceState(history.state,'',here);off(false);busy=false;},{once:true});
+    addEventListener('pageshow',()=>{history.replaceState(history.state,'',here);shell.remove('rx-away');undo();busy=false;},{once:true});
     history.replaceState(history.state,'',back);
     location.href='./drive/?'+q;
-  }
-  // 駕駛室鏡頭往下看幾度、往右看幾度、看多寬，下一頁要把這張畫面對到它的鏡頭上
-  function sightOf({view,aspect,panoHalf,pitch,yaw}){
-    if(view!=='pano')return null;
-    const x=Math.min(1,Math.max(0,(aspect-.57)/.78));
-    return {dip:.052-pitch,yaw:yaw-(.18+.115*(1-x*x*(3-2*x))),half:Math.max(panoHalf,.66/aspect)};
-  }
-  // 車窗畫完就清掉，要在同一格裡抄；省電時隔格才畫，抄到空的就等下一格。
-  function shoot(w){
-    return new Promise(done=>{
-      const start=performance.now(),timer=setTimeout(()=>done(null),900);
-      w.requestAnimationFrame(function grab(){
-        try{
-          const from=[...w.document.querySelectorAll('canvas')].reduce((a,b)=>a.width*a.height>b.width*b.height?a:b);
-          const k=Math.min(1,1600/Math.max(from.width,from.height)),to=el('canvas');
-          to.width=Math.round(from.width*k);to.height=Math.round(from.height*k);
-          const pen=to.getContext('2d');
-          pen.drawImage(from,0,0,to.width,to.height);
-          if(pen.getImageData(0,0,to.width,to.height).data.some((x,i)=>i%4<3&&x>8)){clearTimeout(timer);return done(to.toDataURL('image/jpeg',.8));}
-          if(performance.now()-start<700)w.requestAnimationFrame(grab);
-        }catch{done(null);}
-      });
-    });
   }
   // 第一次坐了十幾秒，指一下「自己開」。
   const HINT='railisland.drive.hint';

@@ -7,7 +7,7 @@
 .drv-hud :is(b, i, em) { font-style: normal; }
 .dh-card { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-1); min-width: 0; }
 .dh-left { position: absolute; left: var(--x); top: var(--y); width: var(--col); max-height: calc(100dvh - var(--lh) - 32px); display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.drv-hud:is([data-assist=easy], [data-assist=own]) .dh-left { max-height: calc(100dvh - 172px); }   /* 踏板比把手矮 */
+.drv-hud:is([data-assist=easy], [data-assist=own]) .dh-left { max-height: calc(100dvh - 232px); }   /* 停在鳴笛上面 */
 
 .dh-plate {
   position: relative; container-type: inline-size; overflow: hidden; align-self: stretch; flex: none; display: grid; grid-template: "kick clock" "name name" "row row" / minmax(0, 1fr) auto; align-items: baseline; column-gap: 6px;
@@ -32,6 +32,7 @@
 .dh-signal { flex: none; min-height: 44px; max-width: 100%; display: flex; align-items: center; gap: 8px; padding: 3px 10px 3px 6px; pointer-events: auto; cursor: pointer; }
 .dh-signal > span:last-child { min-width: 0; }
 .dh-signal :is(b, small) { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; }
+.dh-signal:lang(en) small { white-space: normal; }
 .dh-signal b { font-size: 14px; }
 .dh-signal small { font-size: 12px; color: var(--muted); }
 .dh-lamp { flex: none; display: flex; flex-direction: column; gap: 2px; padding: 3px; border-radius: 9px; background: #1a1f26; }
@@ -106,7 +107,7 @@
 @media (orientation: landscape) and (max-height: 540px) { .dh-about { padding: 5px 10px 6px; font-size: 13px; line-height: 1.4; } .dh-about b { display: none; } .dh-about em { margin-top: 1px; } .dh-about[data-tight] { padding-block: 3px 4px; font-size: 12px; line-height: 1.25; } }   /* 名稱上面那一列就有 */
 
 /* 實車：速度看駕駛台的表，停車看停車標，螢幕只留時刻卡。手機的表小又被把手擋住，留著速度 */
-@media (min-width: 600px) and (min-height: 541px) { :root[data-sight] .drv-hud[data-assist=real] .dh-speed { display: none; } }
+@media (min-width: 600px) and (min-height: 541px) { :root[data-sight] .drv-hud[data-assist=real]:not([data-bare]) .dh-speed, :root[data-sight] .drv-hud[data-assist=real][data-bare] .dh-now { display: none; } }   /* data-bare：駕駛台上沒有速限的車，留著圓牌 */
 .dh-dist:has(b:empty) { visibility: hidden; }
 
 /* 輕鬆與上手：只留車速、速限、下一站、早晚幾秒與招呼次數，站名與招呼跟著字級放大 */
@@ -160,7 +161,7 @@
   :root:has(.dh-alert:not([hidden])) .dh-strip[aria-expanded=true] :is(.dh-title, .dh-next ~ .dh-next) { display: none; }
 }
 /* 直拿的矮手機：暫停那排小鈕往上接在車速下面，第二列的右邊讓給它；長站名折兩行 */
-@media (max-width: 599px) and (max-height: 600px) and (orientation: portrait) { .dh-strip { margin-right: 50px; } }
+@media (max-width: 599px) and (max-height: 700px) and (orientation: portrait) { .dh-strip { margin-right: 50px; } }
 @media (max-width: 599px) and (orientation: portrait) {
   .dh-station[data-long] { white-space: normal; font-size: 12px; line-height: 1.05; }
   .dh-strip .dh-n-name[data-long] { white-space: normal; font-size: 12.5px; line-height: 1.1; }

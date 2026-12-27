@@ -1,4 +1,6 @@
-// 進度紀錄，只存在本機。
+// 進度紀錄，存在本機。有通行證的人另外存進帳號（link，連線在 core/account.js）。
+import { blend } from './cloud.js';
+import { lastDrive, LEVELS } from './recommend.js';
 import { gradeOf } from './score.js';
 import { earned, halted, status, topped } from './unlock.js';
 
@@ -23,6 +25,11 @@ function clean(raw) {
       if ((obj(e) || field === 'cars') && ok(e)) out[field][k] = e; else dropped = true;
     }
   }
+  const last = raw.lastDrive;
+  if (obj(last) && LEVELS.includes(last.assist) && ['vehicleId', 'dirId', 'from', 'to'].every(k => typeof last[k] === 'string') &&
+      typeof last.retry === 'boolean' && [0, 1, 2].includes(last.steady)) out.lastDrive = last;
+  // 存進過帳號才有：是誰的、這台裝置的代號、裡面有多少是從別台加進來的
+  if (typeof raw.cloud?.uid === 'string' && typeof raw.cloud.device === 'string') out.cloud = raw.cloud;
   return { data: out, dropped };
 }
 
@@ -79,6 +86,7 @@ export function createProgress({ storage, now = Date.now } = {}) {
     const m = num(result?.distance) ? result.distance : 0, run = +(result?.stops ?? []).some((s) => s.stops && s.complete && s.error !== null);
     data.totalM += m;
     data.runs += run;
+    if (run) data.lastDrive = lastDrive(result, meta.vehicleId, data.lastDrive);
     if (meta.vehicleId) {
       const e = data.vehicles[meta.vehicleId] ?? { runs: 0, m: 0 };
       data.vehicles[meta.vehicleId] = { runs: e.runs + run, m: e.m + m };
@@ -99,6 +107,25 @@ export function createProgress({ storage, now = Date.now } = {}) {
     const { open } = status({ data: () => data }), cars = award();
     save();
     return { newBest: fresh, newCars: cars.filter((id) => !open(id)), reached: cars.filter((id) => open(id)) };
+  }
+
+  // 跟帳號 uid 的雲端紀錄併在一起，回傳要寫回雲端的列。存檔是別的帳號的就先收到旁邊，換成這個人的；沒認過帳號的直接歸他
+  function link(uid, items) {
+    sync();
+    if (readonly || !store) return null;
+    const last = data.cloud?.uid, shelf = (id) => `${KEY}:uid:${id}`;
+    if (last && last !== uid) {
+      try { store.setItem(shelf(last), JSON.stringify(data)); } catch { return null; }   // 收不下就不換，免得弄丟
+      let kept = null;
+      try { kept = JSON.parse(store.getItem(shelf(uid))); } catch { /* 沒有就從頭 */ }
+      data = obj(kept) && kept.v === VERSION ? clean(kept).data : empty();
+    }
+    data.cloud ??= { uid, device: Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, '0')).join('') };
+    const all = blend(data, items, now());
+    data = clean(all.data).data;
+    award();
+    save();
+    return all;
   }
 
   // totalLegs 給這條線的站間數（track.legs.length）
@@ -122,7 +149,7 @@ export function createProgress({ storage, now = Date.now } = {}) {
 
   const latest = (read) => (...args) => { sync(); return read(...args); };
   return {
-    record, line: latest(line), streak: latest(streak),
+    record, link, line: latest(line), streak: latest(streak),
     task: latest((id) => data.tasks[id] ?? null),
     best: latest((dirId, from, to) => data.legs[legKey(dirId, from, to)] ?? null),
     vehicles: latest(() => ({ ...data.vehicles })),

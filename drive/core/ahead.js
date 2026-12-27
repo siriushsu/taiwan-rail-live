@@ -1,4 +1,4 @@
-// 接下來會遇到的事，由近到遠：速限、號誌、車站、上下坡、隧道、平交道、無電區。畫在儀表的「前方」（ui/hud.js）。
+// 接下來會遇到的事，由近到遠：速限、號誌、分道、上下坡、隧道、平交道、無電區。畫在儀表的「前方」（ui/hud.js）。
 import { stationName } from '../i18n/index.js';
 
 const STEP = 10, LOOK = 60;                               // 每幾公尺看一次；往前看幾秒的路
@@ -8,7 +8,7 @@ const RISE = { kmh: 10, m: 300 };                         // 速限提高多少�
 const SIGHT = 300;                                        // 輕軌的路口號誌一下就換，幾公尺內才說
 const GAP = 60;                                           // 兩個隧道隔不到幾公尺算同一個
 
-/** whistle：平交道要不要玩家鳴笛。neutral：無電區 [{ m }]。notices：這條線上的官方公告（notices.js）。回傳 list(snap, n)：最近的 n 件，下一站一定在裡面 */
+/** whistle：平交道要不要玩家鳴笛。neutral：無電區 [{ m }]。notices：這條線上的官方公告（notices.js）。回傳 list(snap, n)：最近的 n 件。下一站在站名牌上，這裡只列要停下來換方向的分道 */
 export function createAhead({ track, vehicle, whistle, neutral = [], notices = [] }) {
   const { lengthM = 0, vmaxKmh = Infinity } = vehicle, limit = (m) => Math.min(track.limit(m), vmaxKmh);
   let from = Infinity, to = -Infinity, found = [], shown = [];
@@ -47,14 +47,12 @@ export function createAhead({ track, vehicle, whistle, neutral = [], notices = [
     const sig = snap.signals?.find((x) => x.m > m && x.wayside), red = sig?.kmh === 0;
     if (sig && sig.why !== 'end' && sig.m - m < (safety.system === 'sight' ? SIGHT : range) && (red || sig.kmh > 0 && sig.kmh < 100 && /yellow|double/.test(sig.aspect))) list.push({ id: `signal${Math.round(sig.m)}`, kind: red ? 'red' : 'yellow', m: sig.m, dist: sig.m - m, kmh: sig.kmh });
     if (safety.targetKind === 'train' && safety.targetDist < range) list.push({ id: 'train', kind: 'train', dist: safety.targetDist });
-    const stop = toStop > 0 && { id: `stop${leg.index}`, kind: leg.turn ? 'turn' : leg.stops ? 'stop' : 'pass', dist: toStop, name: stationName(leg.to) };
-    if (stop) list.push(stop);
+    if (toStop > 0 && leg.turn) list.push({ id: `stop${leg.index}`, kind: 'turn', dist: toStop, name: stationName(leg.to) });
     // 官方公告：還沒到的照遠近排；已經在那一段裡，就一直留在最下面
     const note = notices.find((x) => m < x.to - 1 && x.from - m < range), here = note && m >= note.from, told = note && { id: note.id, kind: 'notice', notice: note, m: Math.max(m, note.from), dist: Math.max(0, note.from - m) };
     if (told && !here) list.push(told);
     shown = list.map((x) => x.id);
     const most = here && n > 1 ? n - 1 : n, top = list.sort((a, b) => a.dist - b.dist).slice(0, most);
-    if (stop && !top.includes(stop)) top[most - 1] = stop;
     return here && n > 1 ? [...top, told] : top;
   };
 }

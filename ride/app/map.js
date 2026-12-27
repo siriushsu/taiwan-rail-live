@@ -2,8 +2,9 @@
 // 路線選擇、對位、換景、聲音與天色仍由 entry.js 處理，網站改好的 App 也跟著好。
 //
 // App → 頁面（window.RailRide，參數是 JSON 字串）
-//   open(開場包)、curve(曲線)、step(行駛包)、pause(true|false)、sound(true|false)、music({playing, title})
+//   open(開場包)、curve(曲線)、step(行駛包)、pause(true|false)、sound(true|false)、music({playing, title})、drive()
 // 頁面 → App：{type:'loaded'}、{type:'ready'}、{type:'back'}、{type:'failed', why}、{type:'music', op:'toggle'|'next'}
+// 開車：drive() 把車窗換成開車頁（drive/，跟 App 說話的方式寫在 drive/core/app.js）。網址帶 drive=1 是從地圖直接去開，不進車窗：收 open 與約一秒的 step，量出車速就換頁
 // 配樂由 App 的播放器放，車上螢幕的音樂鍵只轉達。App 沒送過 music 就當作沒有音樂，按鍵停用
 //
 // 共同欄位：v 固定 2；simSec 地圖時鐘（當日秒數）；rate 倍速，暫停 0；now 地圖時鐘是否跟著真實時間
@@ -25,21 +26,12 @@ const rideNear = (t, ref) => t + DAY * Math.round((ref - t) / DAY); // 換成最
 var I18N_LANG = ['en', 'ja', 'ko'].includes(rideArg.get('lang')) ? rideArg.get('lang') : 'zh-TW';
 document.documentElement.lang = I18N_LANG;
 document.documentElement.dataset.theme = rideArg.get('theme') === 'dark' ? 'dark' : 'light';
-
-// quality.js 讀這個鍵。上次在前景被系統收掉就從輕量開始；沒量過才用 App 判定的起始級別。
-(() => {
-  const key = 'trainmap-ride-quality-auto';
-  try {
-    const old = JSON.parse(localStorage.getItem(key));
-    const level = rideArg.get('crashed') === '1' ? 'light' : old && Date.now() < old.until ? '' : rideArg.get('tier');
-    if (level) localStorage.setItem(key, JSON.stringify({ level, until: Date.now() + 30 * 864e5 }));
-  } catch {}
-})();
+document.documentElement.dataset.buttons = rideArg.get('buttons') || 1; // App 在右上角畫幾顆鈕
 
 window.RailRide = (() => {
   'use strict';
   let pack = null, step = null, stepAt = 0, prior = null, curve = null;
-  let phase = 'loading', moving = false, trouble = '', drift = 0;
+  let phase = 'loading', moving = false, trouble = '', drift = 0, trail = [], since = 0;
   const contexts = [];
   for (const name of ['AudioContext', 'webkitAudioContext']) {
     const Base = window[name];
@@ -178,6 +170,20 @@ window.RailRide = (() => {
     state.ready = true;
     if (await enter()) { phase = 'shown'; post({ type: 'ready' }); }
   }
+  // 換成開車頁。home 是開完要回哪裡，q 是接手哪班車，沒有就到選單
+  function depart(home, q) {
+    const to = new URLSearchParams({ app: 1, home, lang: I18N_LANG, theme: document.documentElement.dataset.theme });
+    for (const [k, v] of q || []) to.set(k, v);
+    phase = 'gone';
+    location.replace('drive/wide.html?' + to);
+  }
+  // 從地圖直接去開：捷運的車速要看幾步的位置才量得出來
+  function hop() {
+    if (!state.ready) { follow(); state.ready = true; since = performance.now(); }
+    let q = null;
+    try { q = window.RideDrive.map(); } catch (e) { console.warn('[開車]', e); }
+    if (performance.now() - since > 1000) depart('map', q);
+  }
   // 車窗的時鐘是自己走的（台鐵除外），手機休眠回來可能跟 App 差一截；差多了就原地重新對位
   async function realign() {
     if (moving || phase !== 'shown') return;
@@ -195,6 +201,11 @@ window.RailRide = (() => {
     get info() { return pack; }, get self() { return step?.self || null; }, clock, late, observed, segment,
     trouble(text) { trouble = String(text); },
     heard(sec) { drift = rideNear(sec - clock(), 0); },
+    // 最近幾秒平均的時速
+    get kmh() {
+      const a = trail[0], b = trail.at(-1);
+      return b && b.sec > a.sec ? haversineKm(a, b) / (b.sec - a.sec) * 3600 : null;
+    },
     feed: null,
     // 給 App 呼叫
     boot() {
@@ -214,8 +225,20 @@ window.RailRide = (() => {
       state.playing = step.rate > 0;
       state.clockAtNow = !!step.now;
       if (step.feed) this.feed?.take(step.feed);
-      if (pack && phase === 'idle') start().catch(e => { console.warn('[列車視角]', e); fail('error'); });
+      if (step.simSec < trail.at(-1)?.sec) trail = [];
+      trail.push({ lat: step.self.lat, lon: step.self.lon, sec: step.simSec });
+      while (trail[0].sec < step.simSec - 3) trail.shift();
+      if (pack && phase === 'idle' && rideArg.get('drive')) hop();
+      else if (pack && phase === 'idle') start().catch(e => { console.warn('[列車視角]', e); fail('error'); });
       else if (phase === 'shown' && !this.feed && Math.abs(drift) > 2) realign();
+    },
+    async drive() {
+      const until = performance.now() + 4000, ready = () => { const s = window.RideTransport.snapshot(); return s?.ready && !s.seeking; };
+      while (!moving && phase === 'shown' && !ready() && performance.now() < until) await new Promise(done => setTimeout(done, 100));
+      if (moving || phase !== 'shown' || !ready()) return post({ type: 'stay' });
+      moving = true;
+      const { q } = await window.RideDrive.seat('ride');
+      depart('ride', q);
     },
     pause(on) { for (const c of contexts) (on ? c.suspend() : c.resume()).catch(() => {}); },
     sound(on) { for (const c of contexts) (on ? c.resume() : c.suspend()).catch(() => {}); },
@@ -256,6 +279,8 @@ function schedWrapT(s, t) { return rideNear(t - (s[0].segLn ? RailRide.late() : 
 function trainSeg(tr, sec) { return RailRide.segment(tr, sec); }
 function trainPos() { return RailRide.self; }
 function trainPosAt() { return RailRide.self; }
+var followSpeedKmh = () => RailRide.kmh, followDisplaySec = () => RailRide.self.t;
+function followDwellOf(tr, sec) { const g = RailRide.segment(tr, sec), s = g?.dwell && tr.stops[g.i]; return s && s.stop !== false ? s : null; }
 function traRunDay() { return RailRide.info.date; }
 function trainDisplayNo(tr) { return tr.title || tr.train; }
 window.RideFeed = Object.freeze({ open: () => RailRide.feed });

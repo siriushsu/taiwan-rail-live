@@ -7,17 +7,23 @@ import { h, bits, nameBits, picture, ends, praise, prize, dateText, seconds, rel
 import { goalText } from './coach.js';
 import { ticket, versus } from './rank.js';
 import { musicButton } from './music.js';
+import { inApp, onBack, post } from '../core/app.js';
 
 const MOST = 11;                                           // 對向列車最多列幾班，其他的只說還有幾班
 const ADVICE = { helped: 'helped', missed: 'helped', short: 'early', over: 'late', late: 'slow', accel: 'smooth', jerk: 'smooth', jolt: 'smooth', greet: 'greet' };
 const OWN = { ...ADVICE, short: 'loose', over: 'press', again: 'loose', overspeed: 'limit', jerk: 'gentle', jolt: 'gentle' };   // 上手看停在哪，不看按下去的早晚
+// 標準：拉把手的
+const LEVERS = { short: 'short', again: 'short', over: 'over', missed: 'over', late: 'late', accel: 'smooth', jerk: 'smooth', jolt: 'smooth', overspeed: 'limit', penaltyService: 'limit', penaltyEmergency: 'limit',
+  rollback: 'back', early: 'wait', guard: 'wait', doors: 'wait', spad: 'red', emergency: 'soon', hardstop: 'soon', horn: 'horn', neutral: 'dead', ahead: 'ahead' };
 const PEDALS = { go: t('pedal.go'), brake: t('pedal.brake'), horn: t('pedal.horn') };
 const whole = x => x === null || x === undefined ? '－' : String(Math.round(x));
+const exact = x => String(Math.round(x * 10) / 10);       // 總分留一位小數，91.9 和 92.1 等第不同，不能都寫 92
 
-function stopError({ stops, error }) {
+const off = (error) => { const size = Math.abs(error); return size < 0.005 ? fmtOff(0) : t(error > 0 ? 'result.over' : 'result.short', { m: fmtOff(size) }); };
+// 停好又挪過的，另外寫第一次停差多少、挪了幾次
+function stopError({ stops, error, first, moves }) {
   if (stops === false || error === null || error === undefined) return '－';
-  const size = Math.abs(error);
-  return size < 0.005 ? fmtOff(0) : t(error > 0 ? 'result.over' : 'result.short', { m: fmtOff(size) });
+  return moves ? [off(error), h('small', null, t('result.first', { m: off(first), n: moves }))] : off(error);
 }
 function timing({ late }) {
   if (late === null || late === undefined) return '－';
@@ -38,32 +44,41 @@ function gapText({ cue, error, gap }) {
 }
 // 等第，拿到優的標出來
 const gradeText = ({ grade }) => grade === 'you' ? h('b', { class: 'dm-you' }, t('score.grade.you')) : t(`score.grade.${grade}`);
-// 最值得改的一件事：扣掉最多總分的那一項
+// 最值得改的一件事：車子幫忙停的先請他自己停一次，再來是扣掉最多總分的那一項
 function advice(result) {
-  const [worst] = [...result.deductions].sort((a, b) => b.points * EASY.weights[b.item] - a.points * EASY.weights[a.item]);
+  const back = result.deductions.some((d) => d.code === 'rollback');   // 倒太快被擋下來，急停與那一晃都是它帶出來的
+  const [worst] = result.deductions.filter((d) => !(back && /^(hardstop|jolt)$/.test(d.code))).sort((a, b) => b.points * EASY.weights[b.item] - a.points * EASY.weights[a.item]);
   if (!worst && !result.complete) return t('result.tip.finish');
+  const halts = result.stops.filter(s => s.stops && s.complete), jolted = worst?.code === 'jolt' && halts.every(s => s.scores.stop >= 70);   // 停得準，只是最後頓了一下
+  if (halts.some(s => s.helped)) return t('result.tip.helped', PEDALS);
+  if (/^(standard|real|duty)$/.test(result.assist)) {
+    const tip = !worst || result.total >= 97 ? 'none' : jolted ? 'notch' : LEVERS[worst.code];
+    if (tip) return t(`result.tip.${result.assist !== 'standard' && /^(none|over|limit)$/.test(tip) ? 'real' : 'lv'}.${tip}`);
+  }
   if (!worst || result.total >= 97) return t(result.assist === 'own' ? 'result.tip.lever' : 'result.tip.none');
+  if (jolted && result.assist === 'own') return t('result.tip.easeEnd', PEDALS);
   const tip = (result.assist === 'own' ? OWN : ADVICE)[worst.code];
   if (tip) return t(`result.tip.${tip}`, PEDALS);
   return t(`score.${worst.code}`, result.stops.flatMap(s => s.deductions).find(d => d.code === worst.code)?.vars);
 }
 
 async function send(share, button) {
+  if (inApp) return post({ type: 'share', text: share.text, url: share.url });
   if (navigator.share) return navigator.share(share).catch(() => {});
   await navigator.clipboard.writeText(`${share.text} ${share.url}`);
   button.textContent = t('result.copied');
 }
 
 /** lever：'own' 或 'lever'，請他試下一個難度；cars：剛拿到的車；reached：這趟達成、但本來就能開的車；near：「再開 2 趟就能開 EMU300」；daily：今日任務才有，{ date, best 當天差最少的一次（0.01 秒）, race 正在算的名次, friend 跟朋友比 }；reason：中止的原因（trip 的 fail 事件：overrun、back） */
-export function showResult(result, { root = document.getElementById('resultRoot'), next = true, share = null, back = false, lever = false, trip = null, cars = [], reached = [], near = '', daily = null, reason = null } = {}) {
+export function showResult(result, { root = document.getElementById('resultRoot'), next = true, share = null, back = false, lever = false, trip = null, cars = [], reached = [], near = '', daily = null, duty = null, reason = null } = {}) {
   if (!root) root = document.body.appendChild(h('div', { id: 'resultRoot' }));
   root.hidden = false;
   root.classList.add('dm', 'dm-result');
   const easy = result.assist === 'easy', pedals = easy || result.assist === 'own', stops = (result.stops ?? []).filter(s => !pedals || (s.stops && s.complete));
-  const items = ['stop', 'time', 'smooth', 'greet', 'rules'].filter(k => (pedals ? Number.isFinite(result.items?.[k]) : k !== 'greet'));
-  const blank = !items.length;                             // 一站都沒停過就結束，還沒有成績
+  const blank = !result.failed && !result.stops?.length;   // 一站都沒停過就結束，還沒有成績
+  const items = blank && pedals ? [] : ['stop', 'time', 'smooth', 'greet', 'rules'].filter(k => (pedals ? Number.isFinite(result.items?.[k]) : k !== 'greet'));
   lever = result.complete && lever;
-  const columns = daily ? { cue: gapText, error: stopError, grade: gradeText } : easy ? { grade: gradeText, cue: braking, error: stopError } : pedals ? { grade: gradeText, error: stopError, late: timing } : { error: stopError, late: timing };
+  const columns = daily ? { cue: gapText, error: stopError, grade: gradeText } : easy ? { grade: gradeText, cue: braking, error: stopError } : pedals ? { grade: gradeText, error: stopError, late: timing } : duty ? { error: stopError, ...duty.columns } : { error: stopError, late: timing };
   const extra = [result.multiplier > 1 && `${t(`assist.${result.assist}`)} ×${result.multiplier}`, result.calls > 0 && t('result.calls', { n: result.calls, p: result.bonus })].filter(Boolean);
   const lost = stops.flatMap(s => (s.deductions ?? []).map(d => ({ ...d, station: s.to })));
   const met = new Map();
@@ -73,18 +88,20 @@ export function showResult(result, { root = document.getElementById('resultRoot'
   return new Promise(resolve => {
     const still = relayout(root);
     const done = value => () => {
+      off();
       still();
       root.hidden = true;
       root.replaceChildren();
       resolve(value);
     };
+    const off = onBack(done(back ? 'back' : 'menu'));
     const button = (value, main) => h('button', { type: 'button', class: main ? 'dm-go' : 'dm-back', 'data-result': value, onclick: done(value) }, t(`result.${value}`));
     const canNext = next && !result.failed, title = t(daily ? 'mission.daily.t' : result.failed ? 'result.failed' : 'result.title');
     const sharing = share && !blank && h('button', { type: 'button', class: 'dm-back', onclick: e => send(share, e.currentTarget) }, t(share.label ?? 'result.share'));
     const table = (head, rows) => h('table', null, h('thead', null, h('tr', null, head.map(k => h('th', { scope: 'col' }, t(`result.${k}`))))),
       h('tbody', null, rows.map(([name, ...cells]) => h('tr', null, h('th', { scope: 'row' }, stationName(name)), cells.map(x => h('td', null, x))))));
     const soon = [praise(reached), !cars.length && near && h('p', { class: 'dm-near' }, bits(near))].flat();
-    const did = trip && h('section', { class: 'dm-did' }, !cars.includes(trip.vehicle.id) && picture(trip.vehicle), h('div', null, h('p', null, nameBits(trip.vehicle)), ends(trip.from, trip.to)));
+    const did = trip && h('section', { class: 'dm-did' }, !cars.includes(trip.vehicle.id) && picture(trip.vehicle), h('div', null, h('p', null, nameBits(trip.vehicle)), ends(trip.from, trip.to), trip.part && h('p', { class: 'dm-part' }, t('result.part', trip.part))));
     // 底下固定那一列：往下開、試下一個難度；沒有下一個難度就放再開一次
     const spare = canNext && lever, acts = (spare || back) && h('div', { class: 'dm-acts' }, spare && button('again'), back && button('menu'));
     // 今日任務：先看差幾秒，任務過了沒與評等放下面
@@ -95,7 +112,7 @@ export function showResult(result, { root = document.getElementById('resultRoot'
     const mission = result.mission && h('section', null, h('h2', null, t(result.mission.state === 'won' ? 'coach.won' : 'coach.failed')),
       h('ul', { class: 'dm-goals' }, result.mission.goals.map(g => h('li', { 'data-state': g.state }, goalText(g)))));
     const halts = stops.length > 0 && h('section', null, h('h2', null, t(daily ? 'today.stops' : 'result.stops')),
-      table(['station', ...Object.keys(columns)], stops.map(s => [s.to, ...Object.values(columns).map(f => f(s))])));
+      table(['station', ...Object.keys(columns)], stops.filter(s => !duty || s.stops).map(s => [s.to, ...Object.values(columns).map(f => f(s))])));
     root.replaceChildren(h('main', { class: 'dm-wrap', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
       h('header', { class: 'dm-head' }, button(back ? 'back' : 'menu'), h('div', { class: 'dm-plate' }, h('h1', null, title), daily && h('p', null, dateText(daily.date))), musicButton()),
       result.failed && reason && h('p', { class: 'dm-over' }, t(`result.fail.${reason}`).match(/.+?(?:。|$)/g).map((s) => h('span', null, s))),
@@ -112,23 +129,25 @@ export function showResult(result, { root = document.getElementById('resultRoot'
         h('div', { class: 'dm-grade' },
           h('span', null, t('result.grade')),
           h('strong', null, blank ? '－' : t(`score.grade.${result.grade}`)),
-          h('p', null, t('result.total', { n: blank ? '－' : whole(result.total) }),
+          h('p', null, t('result.total', { n: blank ? '－' : exact(result.total) }),
             !easy && extra.length ? `・${extra.join('・')} = ${result.points}` : ''),
           !daily && sharing),
         h('div', { class: 'dm-marks' },
+          h('p', { class: 'dm-tip' }, h('b', null, t('result.tip')), advice(result)),
           h('dl', { class: 'dm-scores' }, items.map(k => {
-            const n = result.items?.[k] ?? null;
+            const n = blank ? null : result.items?.[k] ?? null;
             return h('div', { style: `--n:${n ?? 0}%`, 'data-tone': n >= 82 ? 'good' : n >= 55 ? 'fair' : 'poor' }, h('dt', null, t(`result.${k}`)), h('dd', null, whole(n)));
-          })),
-          pedals && h('p', { class: 'dm-tip' }, h('b', null, t('result.tip')), advice(result)))),
+          })))),
       acts,
+      duty?.head,
       !daily && [mission, halts],
+      duty?.sections,
       met.size > 0 && h('section', null, h('h2', null, t('result.greeted', { n: result.greet.done, total: result.greet.total })),
         h('ul', { class: 'dm-met' }, [...met].map(([name, n]) => h('li', null, n > 1 ? `${name} ×${n}` : name)))),
       trains.length > 0 && h('section', null, h('h2', null, t('result.hailed', { n: trains.length })),
         known.length > 0 && h('ul', { class: 'dm-met' }, known.slice(0, MOST).map(n => h('li', null, t('greet.trainNo', { n }))),
           known.length > MOST && h('li', null, t('result.others', { n: known.length - MOST })))),
-      !easy && (lost.length > 0 || !result.failed) && h('section', null, h('h2', null, t('result.deductions')),
+      !easy && !blank && (lost.length > 0 || !result.failed) && h('section', null, h('h2', null, t('result.deductions')),
         lost.length ? h('ul', { class: 'dm-lost' }, lost.map(d => h('li', null,
           h('span', null, h('b', null, stationName(d.station)), ' ', t(`score.${d.code}`, d.vars)),
           h('em', null, `−${Math.round(d.points)}`))))

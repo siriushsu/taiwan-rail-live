@@ -399,7 +399,7 @@
 
   class Maker {
     constructor(T, {vmax = 120} = {}) {
-      Object.assign(this, {T, C, vmax, faces:{}, body:new Batch(), prints:[], moves:[null], lamps:[null], screens:[], panes:[], grips:[], buttons:[], solids:[], group:new T.Group()});
+      Object.assign(this, {T, C, vmax, faces:{}, body:new Batch(), prints:[], moves:[null], lamps:[null], screens:[], panes:[], grips:[], buttons:[], names:[], solids:[], group:new T.Group()});
     }
 
     // ── 位置與最基本的件 ──
@@ -499,6 +499,8 @@
       this.buttons.push({id, bind:bind ?? say, want, r, deep, part, turn, n, at:[e[12], e[13], e[14]].map((x, j) => x + n[j]*high), k:0});
       return id;
     }
+    // 記下錶、燈、鈕、螢幕在哪、綁什麼、刻什麼字，給「這是什麼」指
+    name(kind, m, bind, text, r) { this.names.push({kind, bind:typeof bind === 'string' ? bind : '', text:typeof text === 'string' ? text : '', r, at:m.elements.slice(12, 15)}); }
     // 會擋到手的方塊；太小的不算，會動的也不算
     solid(m, lo, hi, {part}) { if (!part && hi[0] - lo[0] > .04 && hi[1] - lo[1] > .04) this.solids.push({m, lo, hi}); }
     // 從 eye 看過去，p 前面有沒有方塊擋著。最後 3 公分不算，把手自己的座才不會擋到自己
@@ -576,6 +578,7 @@
       const {T} = this, m = this.place(o), scale = PRESSURE[unit] || 1, up = z => m.clone().multiply(new T.Matrix4().makeTranslation(0, 0, z));
       this.put(turned([[r + .011, 0], [r + .011, .007], [r + .007, .012], [r + .001, .012], [r, .002]], 36), m, rim, {gloss:rim === C.chrome || rim === C.brass ? 1 : .3});
       this.print({...o, size:[2*r, 2*r], r, lift:(o.lift || 0) + .002, glow, gloss:.16, px:r > .045 ? 2600 : 3200, draw(c, w) { c.translate(w/2, w/2); face(c, w/2, {min, max, major, from, to, dark, unit, ...o}); }});
+      this.name('gauge', m, (hands ?? [[bind]]).map(([k]) => (typeof k === 'string' ? k : '')).join('/'), o.name, r);
       (hands || [[bind, dark ? '#f4f4ee' : '#15181a']]).forEach(([key, color], j) => {
         const read = pick(VALUE, key), at = up(.008 + .002*j), L = r*(.82 - .1*j);
         const part = this.part(at, 'z', s => mix(from, to, clamp((read(s)*scale - min)/(max - min), -.03, 1.03)), 7);
@@ -587,6 +590,7 @@
     // 液晶螢幕。draw 是 'speed'、'stops'、'train'、'atp'、'digits' 或自己的 (c, snap, 寬, 高)
     screen({size:[w, h], draw = 'train', hz = 6, edge = .012, back = '#070b0e', frame = C.black, d = .014, ...o}) {
       const paint = typeof draw === 'function' ? draw : pick(SCREEN, draw), px = (lite ? 1100 : 2000)*Math.min(1, .28/w);
+      this.name('screen', this.place(o), draw, '', Math.min(w, h)/2);
       if (edge) this.block({...o, size:[w + 2*edge, h + 2*edge, d], r:.008, color:frame, gloss:.35});
       this.screens.push({w, h, px, hz, m:this.place({...o, lift:(o.lift || 0) + (edge ? d : 0) + .0009}), draw(c, s) {
         c.fillStyle = back; c.fillRect(0, 0, w*1000, h*1000); paint(c, s, w*1000, h*1000, o);
@@ -597,6 +601,7 @@
     lamp({items, step = [.034, 0], at = [0, 0], text, color = C.green, bind = 'on', r = .0085, square, h = .0095, below = r + h*1.2, press = text === '確認', ...o}) {
       if (items) return items.forEach(([text, color, bind], j) => this.lamp({at:[at[0] + step[0]*j, at[1] + step[1]*j, ...at.slice(2)], text, color, bind, r, square, h, below, ...o}));
       const m = this.place({...o, at}), {T} = this, lit = this.lamps.push(pick(LAMP, bind)) - 1, part = press ? this.button(m, {bind:press === true ? undefined : press, text, r:square ? (square[0] + square[1])/4 : r, deep:.003}) : 0;
+      this.name('lamp', m, bind, text, square ? Math.max(...square)/2 : r);
       if (lit >= LAMPS) throw Error(`燈最多 ${LAMPS - 1} 盞`);
       if (square) {
         const [w, H] = square;
@@ -616,6 +621,7 @@
       const m = this.place({...o, at}), {T} = this, ring = p => this.put(turned(p, 16), m, C.steel, {gloss:.7});
       const push = (deep, high, size = r) => this.button(m, {bind:bind ?? (kind === 'mushroom' ? 'eb' : undefined), text, r:size, high, deep});
       bind ??= SAYS[text]?.[0];
+      this.name('key', m, bind ?? (kind === 'mushroom' ? 'eb' : ''), text, r);
       if (kind === 'square') {
         this.put(slab(T, outline(rect(r*2.4, r*2.4), .003, 1), .005, .001), m, C.black, {gloss:.3});
         this.put(slab(T, outline(rect(r*2, r*2), .003, 2), .01, .002), m, color, {gloss:.25, glow:.25, part:push(.004, .01)});

@@ -7,7 +7,7 @@
   "start_url": "/drive/",
   "scope": "/drive/",
   "display": "fullscreen",
-  "orientation": "landscape",
+  "orientation": "any",
   "background_color": "#efe6d2",
   "theme_color": "#F2EDE2",
   "icons": [

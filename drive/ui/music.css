@@ -9,6 +9,9 @@
 .mu .mu-btn[data-on="1"] { border-color: var(--navy); background: var(--navy); color: var(--on-navy); }
 
 .mu-box { display: grid; grid-template: "note name play next" 52px "slide slide slide slide" 44px / auto minmax(0, 1fr) auto auto; align-items: center; gap: 0 8px; color: var(--ink); font-size: 15px; text-align: left; }
+.mu-list { grid-column: 1 / -1; }
+.mu-box .mu-list button { width: 100%; margin-bottom: 4px; height: 44px; font-size: 13px; }
+.mu-box select { flex: 1; min-width: 0; height: 40px; margin: 2px 0 6px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--bg-stage); color: var(--ink-strong); font: 700 max(13px, 1em)/1.2 var(--font); }
 .mu .mu-box { position: absolute; top: calc(100% + 6px); right: 0; width: min(336px, 100vw - 20px); padding: 8px 12px 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); box-shadow: var(--shadow-1), 0 10px 28px rgba(8, 14, 26, .28); }
 .mu-note { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9px; background: var(--bg-stage); color: var(--navy); }
 .mu-box p { margin: 0; line-height: 1.22; }
@@ -20,7 +23,8 @@
   border: 1px solid var(--line); border-radius: var(--r-m); background: var(--bg-stage); color: var(--ink-strong); font: 700 12px/1.2 var(--font); cursor: pointer; touch-action: manipulation;
 }
 .mu-box .mu-play { border-color: var(--navy); background: var(--navy); color: var(--on-navy); }
-.mu-box label { grid-area: slide; display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.mu-box > label { grid-area: slide; }
+.mu-box label { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; white-space: nowrap; }
 .mu-box input { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--navy); cursor: pointer; touch-action: none; }
 .mu :focus-visible, .mu-box :focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
 

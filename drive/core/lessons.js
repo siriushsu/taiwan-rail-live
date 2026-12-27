@@ -80,7 +80,7 @@ export const LESSONS = [
       { key: 'trip', done: (s) => !!(s.safety?.warn || s.safety?.penalty || s.input?.emergency),
         view: (s) => (s.safety?.allowKmh ? { kmh: Math.round(s.safety.allowKmh) } : null) },
       { key: 'recover', done: (s) => still(s) && !power(s) && !s.input?.emergency && !s.safety?.penalty,
-        hint: (s) => (still(s) ? 'lesson.hint.reset' : null) },
+        hint: (s) => (still(s) ? s.input?.emergency ? 'lesson.hint.ebOff' : 'lesson.hint.reset' : null) },
       { key: 'resume', done: (s, m) => held(m, 'a', kmh(s) >= 20 && !s.safety?.warn && !s.safety?.penalty, s.dt, 5) },
     ],
   },

@@ -1,0 +1,39 @@
+/* 「這是什麼」：車停住，畫面上的東西一個一個框起來，說明寫在卡片上 */
+.tw { position: fixed; inset: 0; z-index: 62; background: rgba(8, 14, 26, .3); color: var(--ink); font: calc(16px * var(--ui))/1.45 var(--font); touch-action: manipulation; }
+.tw-spots { position: absolute; inset: 0; }
+.tw-spots button { position: absolute; box-sizing: border-box; margin: 0; padding: 0; border: 2px solid rgba(255, 224, 138, .8); border-radius: 10px; background: none; box-shadow: 0 0 0 1px rgba(8, 14, 26, .5); cursor: pointer; }
+.tw-spots [hidden] { display: none; }
+.tw-spots [aria-pressed=true] { border: 4px solid #ffd23f; box-shadow: 0 0 0 2px rgba(8, 14, 26, .7), 0 0 0 200vmax rgba(8, 14, 26, .42); z-index: 1; }
+.tw-card {
+  position: absolute; z-index: 2; left: 50%; display: flex; flex-direction: column; box-sizing: border-box; width: min(460px, 100vw - 20px - var(--sa-l) - var(--sa-r)); max-height: min(70dvh, 100dvh - 24px); overflow: auto; transform: translateX(-50%); padding: 12px 16px;
+  border: 1px solid var(--line); border-radius: var(--r-l); background: var(--paper); box-shadow: var(--shadow-1), 0 14px 40px rgba(8, 14, 26, .35);
+}
+.tw-card[data-at=top] { top: max(10px, var(--sa-t)); }
+.tw-card[data-at=bottom] { bottom: max(10px, var(--sa-b)); }
+.tw-card[data-side=left] { left: max(10px, var(--sa-l)); transform: none; }
+.tw-card[data-side=right] { left: auto; right: max(10px, var(--sa-r)); transform: none; }
+.tw-card header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.tw-card header b { color: var(--ink-strong); font-size: 1.16em; font-weight: 800; }
+.tw-card header i { color: var(--muted); font-size: .86em; font-style: normal; }
+.tw-count { margin-left: auto; color: var(--muted); font-size: .82em; font-variant-numeric: tabular-nums; }
+.tw-card p { min-height: 2.9em; margin: 4px 0 10px; text-wrap: pretty; white-space: pre-line; }
+.tw-card ul { display: grid; gap: 8px; min-height: 5em; margin: 8px 0 12px; padding: 0; overflow: auto; list-style: none; }
+.tw-card li b { display: block; color: var(--ink-strong); font-weight: 800; }
+.tw-card li span { font-size: .92em; }
+.tw-card [hidden] { display: none; }
+.tw-card button { min-height: 44px; font: inherit; font-weight: 700; cursor: pointer; }
+.tw-card > :not(ul) { flex: none; }
+.tw-card[style*=width] .tw-rare { display: none; }
+.tw-rare { align-self: start; margin: 0 0 4px; padding: 0; border: 0; background: none; color: var(--navy); text-decoration: underline; text-underline-offset: 3px; }
+.tw-card footer { display: grid; grid-template-columns: repeat(2, minmax(min-content, 1fr)) minmax(min-content, 1.4fr); gap: 8px; }
+.tw-card footer button { width: 100%; margin: 0; padding: 4px 8px; font-size: min(1em, 18px); letter-spacing: 1px; line-height: 1.2; white-space: nowrap; }
+.tw :focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
+.tw:lang(ko) { word-break: keep-all; }
+.touring .dc-root.off { opacity: 1; }
+.touring .ds-note { display: none; }
+.touring-cab :is(.dg, .sc, .mr, .ds-coach) { visibility: hidden !important; }
+@media (orientation: landscape) and (max-height: 540px) {
+  .tw-card { width: min(520px, 62vw); max-height: calc(100dvh - 20px); padding: 8px 12px; font-size: min(1em, 17px); }
+  .tw-card p { flex: 0 1 auto; min-height: 0; margin: 2px 0 6px; overflow: auto; line-height: 1.35; }
+  .tw-card button { min-height: 44px; }
+}

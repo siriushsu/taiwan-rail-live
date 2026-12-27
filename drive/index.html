@@ -21,16 +21,16 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="開列車">
 <script>
-// 裝到主畫面、放在 App 裡（?app=1）都橫著開
+// 手機和平板放進 wide.html 的框，直拿時才能照玩家選的把畫面轉橫
 (() => {
   try {
     if (top !== self) parent.wide?.(document.documentElement);
-    else if ((matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone || /[?&]app=1\b/.test(location.search)) && matchMedia('(pointer: coarse)').matches) location.replace('wide.html' + location.search);
+    else if (matchMedia('(pointer: coarse)').matches) location.replace('wide.html' + location.search);
   } catch {}
 })();
 (() => {
   try {
-    const mode = localStorage.getItem('trainmap-appearance') || localStorage.getItem('trainmap-theme');
+    const mode = /[?&]theme=(dark|light)\b/.exec(location.search)?.[1] || localStorage.getItem('trainmap-appearance') || localStorage.getItem('trainmap-theme');
     const dark = mode === 'dark' || mode !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches;
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     const size = localStorage.getItem('trainmap-fontscale');
@@ -46,6 +46,7 @@
 <link rel="stylesheet" href="ui/arrive.css">
 <link rel="stylesheet" href="ui/shell.css">
 <link rel="stylesheet" href="ui/intro.css">
+<link rel="stylesheet" href="ui/tour.css">
 <link rel="stylesheet" href="ui/handoff.css">
 <link rel="stylesheet" href="ui/mirror.css">
 <link rel="stylesheet" href="ui/stopcue.css">

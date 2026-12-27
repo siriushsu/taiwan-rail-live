@@ -30,7 +30,8 @@ const fmtStop = (d) => {
 };
 // 停車差多少，開車中與成績頁都用這個寫法
 export const fmtOff = (m) => (m < 1 ? t('guide.cm', { n: Math.round(m * 100) }) : t('guide.m', { n: m.toFixed(1) }));
-export const fmtSpan = (s) => s < 60 ? t('hud.sec', { s }) : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+export const fmtTol = (m) => (m < 1 ? t('guide.cm', { n: Math.round(m * 100) }) : t('guide.m', { n: +m.toFixed(1) }));
+export const fmtSpan = (s) => s < 60 ? t('hud.sec', { s }) : t(s % 60 ? 'why.min' : 'why.mins', { m: Math.floor(s / 60), s: s % 60 });   // 不寫 8:08，會看成幾點幾分
 const fmtClock = (sec) => {
   if (!Number.isFinite(sec)) return '';
   const s = ((Math.round(sec) % 86400) + 86400) % 86400;
@@ -72,9 +73,8 @@ const TEMPLATE = `
 
 // 前方那一列的圖。速限直接畫成速限牌、號誌畫成燈，不在這裡
 const line = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-const STATION = line('M4 5h16v8H4zM8 13v7M16 13v7M8 9h8');
 const PICTURES = {
-  stop: STATION, pass: STATION, turn: line('M5 20L19 13L5 6M5 6h4M5 6v4'),
+  turn: line('M5 20L19 13L5 6M5 6h4M5 6v4'),
   up: line('M3 19h18V7zM8 9l4-4M12 5v4M12 5H8'), down: line('M21 19H3V7zM13 5l4 4M17 9V5M17 9h-4'),
   tunnel: line('M3 20V12a9 9 0 0 1 18 0v8zM8.5 20v-7a3.5 3.5 0 0 1 7 0v7'), crossing: line('M4 5l16 13M20 5L4 18'),
   notice: line('M12 4v10M12 19h.01M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0'),
@@ -101,7 +101,7 @@ function createNext(host, next, about) {
     if (x.kind === 'yellow') return t('ahead.do.yellow', { k: x.kmh });
     if (x.kind === 'tunnel') return x.dist < IN ? '' : t('ahead.do.tunnel', { d: fmtDist(x.long) });
     if (x.kind === 'crossing') return t(x.whistle ? 'ahead.do.crossing' : 'ahead.do.over');
-    if (x.kind === 'neutral') return t(snap.assist === 'standard' ? 'ahead.do.neutral' : 'ahead.do.roll');
+    if (x.kind === 'neutral') return t(/^(standard|real)$/.test(snap.assist) ? 'ahead.do.neutral' : 'ahead.do.roll');
     if (x.kind === 'faster' && pacing(snap).paced) return t('ahead.do.easy');   // 照時刻表不必開更快
     return t(`ahead.do.${x.kind}`);
   };
@@ -124,6 +124,7 @@ function createNext(host, next, about) {
       text(act, todo(x, snap, kmh));
     });
     about.update(rows, list, snap);
+    return list.length;
   };
 }
 
@@ -133,14 +134,13 @@ function createNext(host, next, about) {
 function createWords({ track, vehicle, tolerance, pedals, notices }) {
   // 整段坡平均幾‰，從坡頭量到變平的地方
   const steep = (m) => { const at = (x) => track.grade(x, x + 50), way = Math.sign(at(m)); let end = m + 300; while (end < m + 5000 && at(end) * way >= 10) end += 50; return Math.round(Math.abs(track.grade(m, end))); };
-  const metres = (d) => (d < 1 ? t('guide.cm', { n: Math.round(d * 100) }) : t('guide.m', { n: +d.toFixed(1) }));
   return (x, snap) => {
     if (x.notice) return [t('ahead.notice'), t('about.notice', { text: x.notice.text }), t(`about.notice.${x.notice.kind}`, { k: x.notice.kmh })];
     const { kind, name } = x, k = Math.round(x.kmh), sign = kind === 'slower' ? track.limits.findLast((s) => s.m <= x.m + 1) : null;
     const topic = !sign ? kind : x.kmh < Math.min(sign.kmh, vehicle.vmaxKmh) ? notices.some((n) => n.kind === 'slow' && x.m >= n.from - 1 && x.m < n.to) ? 'official' : 'works' : x.bend ? 'bend' : kind;
     const g = /up|down/.test(kind) ? steep(x.m) : 0, red = kind === 'red' && snap.signals.find((s) => s.m === x.m);
     const why = red && has(`about.why.${red.why}`) ? t(`about.why.${red.why}`, { n: red.wait }) : '';
-    const vars = { k, g, r: Math.round(sign?.radius), l: Math.round(vehicle.lengthM), d: x.long < 950 ? t('why.m', { n: Math.round(x.long / 10) * 10 }) : t('why.km', { n: (x.long / 1000).toFixed(1) }), why, tol: metres(tolerance), n: STOP_ZONE };
+    const vars = { k, g, r: Math.round(sign?.radius), l: Math.round(vehicle.lengthM), d: x.long < 950 ? t('why.m', { n: Math.round(x.long / 10) * 10 }) : t('why.km', { n: (x.long / 1000).toFixed(1) }), why, tol: fmtTol(tolerance), n: STOP_ZONE };
     const value = /slower|faster|yellow/.test(kind) ? `${t('hud.limit')} ${k}` : g ? `${g}‰` : kind === 'tunnel' ? fmtDist(x.long) : name ? t(kind === 'turn' ? 'ahead.turn' : `ahead.do.${kind}`) : '';
     const slow = kind === 'slower' ? 'slow' : kind, fine = (slow === 'slow' || kind === 'yellow' && !pedals) && Math.abs(snap.v) * 3.6 <= x.kmh + 1 && !due(x, snap);   // 跟清單上「現在不用減速」同一個界線
     const act = [fine ? 'about.fine' : `about.${slow}.${pedals || kind === 'crossing' && !x.whistle ? 'own' : 'std'}`, `about.${slow}.do`].find(has);
@@ -236,18 +236,21 @@ function createAbout(root, strip, words, open, toggle) {
   };
 }
 
+// 駕駛台上看不到速限的車
+export const BARE = new Set('ck101 ck124 ct250 ct273 dt668 tengyun shay31 tsc346 emu200 r20 r150 s200 s400 dhl100 dl25 dl38 dl39 dl45 val256 shinkansen0 xmas-sleigh'.split(' '));
 // met：打過招呼的地方。換線會重開儀表，由外面帶著才會接著數
 export function createHud(el, { vehicle = {}, track = null, boards = [], assist = 'standard', tolerance, met = new Set(), notices = [] } = {}) {
-  const level = levelOf(assist), pedals = level === 'easy' || level === 'own', listed = level === 'standard' || level === 'own';   // listed：有「前方」的難度
+  const level = levelOf(assist), pedals = level === 'easy' || level === 'own', listed = level !== 'easy';   // listed：有「前方」的難度。實車關掉提示就收起來
   const root = document.createElement('div');
   root.className = 'drv-hud';
   root.dataset.assist = level;
+  root.toggleAttribute('data-bare', BARE.has(vehicle.id));
   root.innerHTML = TEMPLATE;
   el.appendChild(root);
   const q = {};
   for (const n of root.querySelectorAll('[data-k]')) q[n.dataset.k] = n;
   const about = listed && track && createAbout(root, q.strip, createWords({ track, vehicle, tolerance, pedals, notices }), () => open === '1', unfold);
-  const next = about && createNext(q.strip, createAhead({ track, vehicle, whistle: level === 'standard' && boards.some((b) => b.kind === 'whistle'), neutral: boards.filter((b) => b.kind === 'neutral-off'), notices }), about);
+  const next = about && createNext(q.strip, createAhead({ track, vehicle, whistle: !pedals && boards.some((b) => b.kind === 'whistle'), neutral: boards.filter((b) => b.kind === 'neutral-off'), notices }), about);
   // 收著只寫最近的一件，點一下全部列出來；寬螢幕一開始就列著。玩家換過就記住
   let open = store('drive.ahead') ?? (matchMedia('(min-width: 900px) and (min-height: 720px)').matches ? '1' : '0'), greeting = met.size > 0;
   function unfold(yes) {
@@ -267,7 +270,9 @@ export function createHud(el, { vehicle = {}, track = null, boards = [], assist 
   // 清單列幾件，看它到底下那一樣（橫拿是指示牌，其他是任務卡與把手）還有多高
   const html = document.documentElement, page = html.style, left = root.querySelector('.dh-left'), low = matchMedia('(orientation: landscape) and (max-height: 540px)'), upright = matchMedia('(orientation: portrait) and (max-width: 599px)');
   const stopping = document.getElementsByClassName('sc'), mirrors = document.getElementsByClassName('mr'), folded = document.getElementsByClassName('mr-open'), tickets = document.getElementsByClassName('da');
-  let most = 4, grown;
+  let most = 4, grown, floor;
+  // 最矮的橫拿，一邊並排兩支把手時會伸到中間：清單停在名牌上面
+  const twins = () => { const e = innerHeight < 340 && document.querySelector('.dc-dock > .dc-lever + .dc-lever'); return e ? innerHeight - e.getBoundingClientRect().top : 0; };
   function stack() {
     const tall = (e) => (e?.offsetHeight ? e.offsetHeight + 6 : 0), stop = tall(stopping[0]), mirror = tall(mirrors[0]) || tall(folded[0]), rows = {};
     rows.m1 = upright.matches ? Math.max(56, stop, tall(q.strip), tall(q.signal)) : Math.max(stop, low.matches ? tall(q.strip) : 0);
@@ -278,7 +283,7 @@ export function createHud(el, { vehicle = {}, track = null, boards = [], assist 
     for (const [k, v] of Object.entries(rows)) page.setProperty(`--${k}`, `${v}px`);
     html.dataset.mr = tall(mirrors[0]) ? mirrors[0].dataset.big ? 'big' : 'small' : mirror ? 'fold' : '';
     if (upright.matches) most = Math.floor((innerHeight - 104 - (left.querySelector('.coach') ? 56 : 0) - (pedals ? 252 : Math.max(200, Math.min(300, innerHeight * .304)) + 141)) / 45);   // 下面是任務卡的標題、指示牌與把手
-    else if (low.matches) most = Math.floor((innerHeight - q.strip.offsetTop - (parseFloat(page.getPropertyValue('--floor')) || 64) - 41) / 34);
+    else if (low.matches) most = Math.floor((innerHeight - q.strip.offsetTop - Math.max(parseFloat(page.getPropertyValue('--floor')) || 64, twins()) - 41) / 34);
     else most = Math.floor((parseFloat(getComputedStyle(left).maxHeight) - tall(left.firstElementChild) - tall(q.signal) - tall(q.greet) - (left.querySelector('.coach') ? 72 : 0) - 34) / (innerWidth < 980 ? 58 : 44));
     most = Math.max(1, Math.min(4, most));
   }
@@ -288,10 +293,10 @@ export function createHud(el, { vehicle = {}, track = null, boards = [], assist 
 
   function update(snap) {
     look(stopping[0], mirrors[0], folded[0], tickets[0], left.querySelector('.ds-coach'));
-    if (grown !== (grown = mirrors[0]?.dataset.big)) stack();   // 放大縮小
+    if (grown !== (grown = mirrors[0]?.dataset.big) | floor !== (floor = page.getPropertyValue('--floor'))) stack();   // 後照鏡放大縮小、指示牌變高變矮
     const toStop = snap.toStop, stops = snap.leg?.stops !== false;
     const still = Math.abs(snap.v) < 0.1;
-    const landing = listed && typeof snap.landing === 'number' && toStop > 0 ? snap.landing : null;
+    const ahead = level === 'real' && !snap.coached ? null : next, landing = ahead && typeof snap.landing === 'number' && toStop > 0 ? snap.landing : null;
     const stopMode = stops && (toStop <= STOP_ZONE || landing !== null) && toStop >= -60 && snap.phase !== 'loading';
     put(root, 'data-mode', stopMode ? 'stop' : 'run');
     put(root, 'data-phase', snap.phase || '');
@@ -337,19 +342,20 @@ export function createHud(el, { vehicle = {}, track = null, boards = [], assist 
     const over = cap > 0 && kmh > cap + 1;
     put(q.speedCard, 'data-over', over ? '1' : '0');
     text(q.over, over ? t('hud.over') : '');
+    const by = { train: 'train', authority: 'train', signal: 'signal', end: 'end', curve: 'slow' }[cap < limit && snap.safety?.heldBy];   // 圓牌比這一段的速限低：說是為了什麼
     // 第二行：開著寫前方速限，停著寫車門
     const doors = snap.doors || 'closed', side = /^l/i.test(snap.doorSide) ? 'left' : /^r/i.test(snap.doorSide) ? 'right' : '';
     const nl = snap.limit?.next, idle = still || doors !== 'closed';
-    text(q.nextLimit, idle ? t(`hud.doors.${doors}`) + (side && doors !== 'closed' ? ` ${t(`hud.side.${side}`)}` : '') : !next && nl && nl.dist <= AHEAD ? t('hud.nextLimit', { k: Math.round(nl.kmh), d: fmtDist(nl.dist) }) : '');
+    text(q.nextLimit, over ? '' : by && !still ? t(`hud.by.${by}`) : idle ? t(`hud.doors.${doors}`) + (side && doors !== 'closed' ? ` ${t(`hud.side.${side}`)}` : '') : !ahead && nl && nl.dist <= AHEAD ? t('hud.nextLimit', { k: Math.round(nl.kmh), d: fmtDist(nl.dist) }) : '');
 
     // 號誌。快停站的時候，停車點後面的先收起來
-    const berth = stopMode && listed;
+    const berth = stopMode && ahead;
     const sig = snap.signal, aspect = aspectOf(sig?.aspect);
     show(q.signal, !!sig && !pedals && (level !== 'real' || (!!aspect && aspect !== 'green')) && !(berth && !(sig.dist < toStop)));
     if (sig) {
       put(q.signal, 'data-aspect', aspect || 'other');
       text(q.sigText, aspect ? t(`hud.sig.${aspect}`) : `${t('hud.signal')} ${sig.aspect ?? ''}`);
-      text(q.sigMeta, snap.red?.left > 10 ? t('hud.sig.left', { n: Math.max(1, Math.round(snap.red.left / 60)) }) : [Number.isFinite(sig.dist) ? fmtDist(sig.dist) : '', sig.kmh > 0 ? `${Math.round(sig.kmh)} km/h` : nameOf(sig.name)].filter(Boolean).join('・'));
+      text(q.sigMeta, still && snap.red?.left > 10 ? t('hud.sig.left', { n: Math.max(1, Math.round(snap.red.left / 60)) }) : [Number.isFinite(sig.dist) ? fmtDist(sig.dist) : '', sig.kmh > 0 ? `${Math.round(sig.kmh)} km/h` : sig.kind === 'block' ? '' : nameOf(sig.name)].filter(Boolean).join('・'));
     }
 
     // 保安
@@ -359,7 +365,8 @@ export function createHud(el, { vehicle = {}, track = null, boards = [], assist 
     show(q.alert, !!(pen || warn));
     if (pen || warn) {
       put(q.alert, 'data-kind', pen || 'warn');
-      text(q.alertHead, `${pen && (pen === 'emergency' || sf.system === 'sight') ? '' : sys} ${t(pen ? `hud.pen.${pen}` : 'hud.warn')}`.trim());
+      const head = t(pen ? `hud.pen.${pen}` : 'hud.warn');
+      text(q.alertHead, level === 'real' && pen === 'service' && sys && sf.system !== 'sight' ? t('hud.pen.sys', { pen: head, sys }) : head);   // 保安設備叫什麼，實車才寫
       const why = sf.reason ?? (typeof warn === 'string' ? warn : '');
       text(q.alertWhy, !why ? '' : Array.isArray(why) ? nameOf({ name: why }) : has(`hud.why.${why}`) ? t(`hud.why.${why}`) : t(why));
     }
@@ -372,9 +379,10 @@ export function createHud(el, { vehicle = {}, track = null, boards = [], assist 
     text(q.greetText, t('hud.greet', { n: met.size }));
     if (met.size > had) q.greet.animate?.([{ transform: 'scale(1.3)' }, { transform: 'none' }], 400);
 
-    // 快停站時清單收起來，停站由大牌講（stopcue.js）
-    show(q.strip, !!next && !stopMode);
-    if (next && !stopMode) next(snap, most); else about?.close?.();
+    // 快停站時清單收起來，停站由大牌講（stopcue.js）；前面沒有要注意的也收
+    const coming = ahead && !stopMode ? ahead(snap, most) : 0;
+    show(q.strip, coming > 0);
+    if (!coming) about?.close?.();
   }
 
   return {

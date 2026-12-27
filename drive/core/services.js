@@ -137,9 +137,13 @@ const TRIPS = {
     const [data, special, net] = await Promise.all([json('data/tra_schedule_dense.json'), json('data/tra_special_trains.json'), network()]);
     const named = new Map(special.namedTrains.flatMap(n => n.trainNos.map(no => [no, n.id])));
     const models = new Map(special.commuterStock.groups.flatMap(g => g.trains.map(no => [String(no), g.models[0].toLowerCase()])));
+    // 借別天的班表時，加班車那天不一定有開；支線沒有逐站紀錄，查不到也留著
+    const days = Object.values(data.dates), often = new Map();
+    if (!data.dates[date]) for (const day of days) for (const no of new Set(day.map(k => data.trains[k].train))) often.set(no, (often.get(no) ?? 0) + 1);
+    const sure = legs => !legs || legs.some(l => /^tra-(neiwan|liujia|jiji)-/.test(l.dirId));
     return data.dates[nearestDay(Object.keys(data.dates), date)].map(k => data.trains[k]).map(t => ({
       id: `tra-${t.train}`, no: t.train, ...traStock(t, named.get(t.train), models.get(t.train)), legs: byNames(net, 'tra', t.stops),
-    }));
+    })).map(s => (often.get(s.no) < days.length && !sure(s.legs) ? { ...s, extra: true } : s));
   },
 
   async afr(date) {
@@ -480,5 +484,7 @@ export async function buildRun(config) {
     serviceId: service?.id ?? null, no: service?.no ?? '', type: service?.type ?? '',
     legs, dep: legs[0].dep, arr: legs.at(-1).arr, retimed: legs.filter(l => l.retimed).length,
   };
+  // 挑戰：從那天真的開出去的時刻開始，前面不通就在現場等
+  if (config.duty) return { ...run, duty: config.duty.date, begin: Math.max(run.dep, legs[0].real[0]) };
   return /^(free|service)$/.test(config.mode) && !config.midway && !config.at ? unblock(run, vehicle, !!service) : run;
 }

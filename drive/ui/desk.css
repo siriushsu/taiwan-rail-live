@@ -4,9 +4,9 @@
   position: absolute; right: var(--sr); top: var(--top); width: var(--col); height: calc(min(max(64dvh, 420px), 100dvh - var(--floor)) - var(--top)); container: desk / size;
   display: flex; flex-direction: column; gap: 6px; color: var(--ink-strong); line-height: 1.3;
 }
-/* 右下角沒有把手就能長一點；三顆踏板的停在鳴笛上面，第一列左邊讓給緊急鈕；實車看駕駛台的表，上面沒有車速卡 */
+/* 右下角沒有把手就能長一點；三顆踏板的停在前進上面，第一列左邊讓給緊急鈕；實車看駕駛台的表，上面沒有車速卡 */
 .dc-root:is([data-size=mini], [data-free=r]) > .dk { --floor: 0px; }
-.dc-root[data-pedals] > .dk { --top: calc(var(--st) + 112px); --floor: calc(var(--sb) + var(--ph) + var(--gap) + var(--hh) + 10px); }
+.dc-root[data-pedals] > .dk { --top: calc(var(--st) + 112px); --floor: calc(var(--sb) + var(--ph) + 10px); }
 :root[data-sight] .dk[data-real] { --top: calc(var(--st) + 50px); }
 :root[data-sight] .dk[data-lean] :is(.dk-car, .dk-map, .dk-list) { display: none; }
 .dk > * { flex: none; overflow: hidden; }
