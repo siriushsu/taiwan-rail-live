@@ -5,6 +5,7 @@ import { createFolks } from './folks.mjs';
 import { moodAt } from '../../../../runtime/modules/people/real/moods.mjs';
 import { LID } from '../../../../runtime/modules/people/real/people.mjs';
 import { blind } from '../../../../runtime/modules/salon/coach.mjs';
+import { loadCab, placeCab } from './cab-kit.mjs';
 const FLOOR = 1.15, SEAT = FLOOR + .45, WALL = 1.35, SKIN = 1.437, PANE = [2.37, .462], COLS = [-1.075, -.565, .565, 1.075], WIDE = [-1.02, .42, 1.04];
 export const hex = (c, o, a) => { const h = parseInt((c || '#8b9099').slice(1), 16); a[o] = h >> 16; a[o + 1] = h >> 8 & 255; a[o + 2] = h & 255; };
 export const rng = s => () => (s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9e3779b9 | 0, ((s ^ s >>> 13) >>> 0) / 4294967296);
@@ -76,7 +77,7 @@ function chair(b, x, z, f, wide, aisle) {
   b.box(x - .17, x + .17, FLOOR, SEAT - .12, z - .16, z + .14, DARK, 0, 'y');
 }
 
-function shell(T, L, p) {
+function shell(T, L, p, desk, nose) {
   const b = new Bag(), { bay, f, doors, seats, wide } = L, half = p.bodyLengthM / 2, holes = [];
   for (let k = 0; k < bay.n; k++) holes.push([bay.z0 + k * bay.pitch, bay.half - .03, PANE[0] - PANE[1], PANE[0] + PANE[1], k]);
   for (const z of doors) holes.push([z, .37, 1.9, 2.87, -1]); holes.sort((a, c) => a[0] - c[0]);
@@ -106,16 +107,12 @@ function shell(T, L, p) {
   const lo = bay.z0 - bay.pitch * .5 - .28, hi = bay.z0 + (bay.n - .5) * bay.pitch + .1;
   for (const [z, open] of [[lo, 1], [hi, 1], [A, 0], [B, 0]]) for (const s of [-1, 1]) { const x0 = open ? .42 : 0; for (const n of [-1, 1]) { const q = z + n * .012; b.quad([s * x0, FLOOR, q], [s * WALL, FLOOR, q], [s * WALL, 3.3, q], [s * x0, 3.3, q], open ? '#d4d3ce' : '#b9bab8', 0, [0, 0, n]); if (open && s > 0) b.quad([-x0, 3.02, q], [x0, 3.02, q], [x0, 3.36, q], [-x0, 3.36, q], '#24272b', 0, [0, 0, n]); } }
   for (const s of seats) chair(b, s.x, s.z, f, wide, -Math.sign(s.x));
-  // 駕駛室：後牆、側牆、操作台與座椅。車頭在 +z
+  // 駕駛室：後牆、側牆，裡面照車款的駕駛室（cab-kit.mjs）。車頭在 +z
   if (p.cab) {
-    const Z0 = 5.98, G = '#4a4e52'; b.quad([-WALL, FLOOR, Z0], [WALL, FLOOR, Z0], [WALL, 3.4, Z0], [-WALL, 3.4, Z0], '#80858a', 0, [0, 0, 1]);
+    const Z0 = 5.98; b.quad([-WALL, FLOOR, Z0], [WALL, FLOOR, Z0], [WALL, 3.4, Z0], [-WALL, 3.4, Z0], '#80858a', 0, [0, 0, 1]);
     b.quad([-WALL, FLOOR + .1, Z0], [-WALL, FLOOR + .1, 8.2], [WALL, FLOOR + .1, 8.2], [WALL, FLOOR + .1, Z0], '#2c2e32', 0, [0, 1, 0]); b.quad([-WALL, 3.36, Z0], [-WALL, 3.36, 8.1], [WALL, 3.36, 8.1], [WALL, 3.36, Z0], '#6d7276', 0, [0, -1, 0]);
     for (const s of [-1, 1]) { const x = s * 1.36, w = (z0, z1, y0, y1) => b.quad([x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0], '#7b8085', 0, [-s, 0, 0]); w(Z0, 8.2, FLOOR, 1.86); w(Z0, 5.99, 1.86, 3.36); w(6.42, 8.0, 1.86, 3.3); w(Z0, 8.0, 2.95, 3.36); }
-    b.box(-1.02, 1.02, FLOOR, 1.96, 8.62, 9.15, G); b.quad([-1.02, 1.96, 8.62], [1.02, 1.96, 8.62], [1.02, 2.12, 8.98], [-1.02, 2.12, 8.98], '#33363a', 0, [0, .9, -.4]);
-    // 前擋風下緣的台面，前緣順著車頭的弧度
-    const front = u => 10.05 - 2.35 * (.11 + .89 * u ** 4); for (let k = -7; k < 7; k++) { const u = k / 8, v = (k + 1) / 8; b.quad([u * 1.4, 1.955, 8.6], [v * 1.4, 1.955, 8.6], [v * 1.4, 1.955, Math.max(8.6, front(v))], [u * 1.4, 1.955, Math.max(8.6, front(u))], '#26282c', 0, [0, 1, 0]); }
-    for (const [x, w] of [[.18, .26], [.52, .26], [.86, .22]]) b.quad([x - w / 2, 2.005, 8.69], [x + w / 2, 2.005, 8.69], [x + w / 2, 2.112, 8.93], [x - w / 2, 2.112, 8.93], '#5d8fb5', 1, [0, .9, -.4]);
-    const at = (u, v, t) => [.45 + u, SEAT + .16 + v, 7.62 - v * .1 - t]; b.pad(at, .5, .78, .12, .08, '#2f3338'); b.pad((u, v, t) => [.45 + u, SEAT + .19 - t, 7.6 + v], .5, .5, .14, .06, '#2f3338'); b.box(.3, .6, FLOOR, SEAT + .06, 7.7, 7.95, DARK, 0, 'y');
+    L.sit = placeCab(b, desk, { ...nose, sill: nose.glass[0], low: FLOOR + .1, back: Z0, wall: WALL }).driver;
   }
   return b.geometry(T);
 }
@@ -193,8 +190,8 @@ void main(){
  #include <colorspace_fragment>
 }` };
 
-export async function createCabin({ T, parts, layout, uniforms: U, seed, lite }) {
-  const plans = plan(parts, layout, seed), folks = await createFolks(T, lite), sec = () => window.trip23?.feed?.at?.() ?? 36000;
+export async function createCabin({ T, parts, layout, front, uniforms: U, seed, lite }) {
+  const plans = plan(parts, layout, seed), [folks, desk] = await Promise.all([createFolks(T, lite), loadCab('emu3000')]), sec = () => window.trip23?.feed?.at?.() ?? 36000;
   // 給車身材質畫遠處車廂用的座位表：一格一個座位，rgb 上衣、a 有沒有人與髮色
   const seats = new Uint8Array(64 * 16 * 4), bays = Array.from({ length: 16 }, () => new T.Vector4(0, 1.16, 13, 1)), table = new T.DataTexture(seats, 64, 16);
   function fill(i) { const L = plans[i]; bays[i].set(L.bay.z0, L.bay.pitch, L.bay.n, L.f); seats.fill(0, i * 256, i * 256 + 256); for (const s of L.seats) if (s.who) { const c = L.wide ? [0, 2, 3][s.c] : s.c, o = (i * 64 + s.r * 4 + c) * 4; hex(folks.wearOf(s.who.cast, s.who.look).top || BASE[s.who.cast], o, seats); seats[o + 3] = 100 + s.who.look % 155; } table.needsUpdate = true; }
@@ -203,7 +200,7 @@ export async function createCabin({ T, parts, layout, uniforms: U, seed, lite })
   function crowd(i) {
     const L = plans[i]; if (i === ROOM) { const c = window.riders9, now = c?.now?.cabin, list = c?.aboard?.(); if (list?.length && now?.seats?.length && now.id === 'emu3000') { const next = board(L, { list, table: now.seats }), key = a => a.map(s => s.who?.look ?? '').join(); if (key(next) !== key(L.seats)) { L.seats = next; fill(i); } } }
     const list = L.seats.filter(s => s.who).map(({ x, z, who }) => { const side = Math.sign(x) * L.f; return { ...who, wear: folks.wearOf(who.cast, who.look), kind: moodAt(who.look, sec(), 'end'), side, turn: (who.look % 97 / 97 - .5) * .1, x, y: FLOOR, z, f: L.f, seat: .45 }; });
-    if (L.driver) list.push({ cast: 4, look: 37, wear: { top: '#34425f', bottom: '#23262c' }, kind: 'plain', driver: true, side: 0, turn: 0, x: .45, y: FLOOR + .19, z: 7.78, f: 1, seat: .45 });
+    if (L.driver && L.sit) list.push({ cast: 4, look: 37, wear: { top: '#34425f', bottom: '#23262c' }, kind: 'plain', driver: true, side: 0, turn: 0, ...L.sit, f: 1, seat: .45 });
     return list;
   }
   for (const i of plans.keys()) fill(i);
@@ -213,7 +210,7 @@ export async function createCabin({ T, parts, layout, uniforms: U, seed, lite })
   const names = list => list.map(w => w.look + w.kind).join();
   function room(i) {
     const L = plans[i], u = { ...shared, bay90: { value: new T.Vector4(L.bay.z0, L.bay.pitch, L.bay.n, L.bay.half) }, cab90: { value: L.cab ? 1 : 0 } }, mat = (s, o, side) => new T.ShaderMaterial({ vertexShader: s.v, fragmentShader: 'uniform float cab90;' + s.f, uniforms: { ...u, ...o }, side });
-    const r = new T.Group(), a = new T.Mesh(shell(T, L, parts[i]), mat(SHELL, {}, T.DoubleSide)); let b = null; r.name = `車廂內 ${i + 1}`; r.matrixAutoUpdate = false; const own = m => { r.add(m); m.frustumCulled = false; m.matrixAutoUpdate = false; }; own(a);
+    const r = new T.Group(), a = new T.Mesh(shell(T, L, parts[i], desk, front(i)), mat(SHELL, {}, T.DoubleSide)); let b = null; r.name = `車廂內 ${i + 1}`; r.matrixAutoUpdate = false; const own = m => { r.add(m); m.frustumCulled = false; m.matrixAutoUpdate = false; }; own(a);
     const drop = () => { if (!b) return; b.removeFromParent(); b.geometry.dispose(); b.material.dispose(); b.data.dispose(); b = null; };
     // 乘客分幾格做完，換心情或換人時在背後重做一份再換上去
     r.check = () => { const list = crowd(i), k = names(list); if (k !== r.who) { r.who = k; r.job = folks.job(list); } };

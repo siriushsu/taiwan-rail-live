@@ -17,6 +17,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import {fileURLToPath} from 'node:url';
+import {tm2} from './lib/ride-map-yards.mjs';
+import {withDirectionalTracks} from '../rail-3d/physical/directional-tracks.js';
+import {withVerifiedSidings} from '../rail-3d/physical/verified-sidings.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), STEP = 2;
 const KINK = 1.2;         // 4 m 內突然轉這麼多度就算折（本線自己的彎已扣掉）
@@ -25,12 +28,16 @@ const SEAM = 24;          // 照反方向中心線放的地方：那條線已經
 const FORK = 45;          // 道岔前後：曲線本來就急，只磨掉手畫的抖動
 const BENT = .5;          // 磨完方向差超過這麼多度的地方才算急轉
 const SAME = 2.6;         // 跟反方向自己的中心線差這麼近的，就是同一條軌
+const TIGHT = 3.4;       // 台鐵：反方向的本線在地圖上靠到比這還近、這一股原本畫得比較開，是地圖把兩條本線畫黏了，不照它放
 const LIMIT = 1;          // 離地圖原本的位置最多這麼遠
 const NEAR = 3.3;         // 磨平後兩股中心不會比這更近（原本就更近的維持原樣）
 const OWN = .8;           // 本線離原位最多這麼遠
+const MAP = 1.5;          // 台鐵改過線的地方，本線離地圖股道最多這麼遠（地圖自己的折角磨圓後會差一點；realign_ride_lines.mjs --check 的門檻是 1.6）
 const CLEAR = {thsr: 3.7, mrt: 3.5, 'mrt-BR': 3, 'mrt-Y': 3, krtc: 3.5, 'krtc-C': 3, tymc: 3.4, tmrt: 3.3, sanying: 3, ntalrt: 3, ntdlrt: 3};   // 兩條正線中心至少隔這麼遠（車寬加三、四十公分）；台鐵、林鐵不管
 const DECK = {under: [3.5, 3.5], open: [1, 2]}, EASE = 90;   // 島式月台旁的對向軌最多往內、往外移多少（地下站的地圖位置只是概略；地面和高架是照空照圖畫的，會壓到月台才多讓）；離開月台後多遠內接回原位
+const PACE = {tra: 500}, SHARE = .3, DEEP = .8;   // 並行的兩個方向，間距每幾十公尺忽寬忽窄（兩條線是分開描的）：比 PACE 短的起伏磨掉，兩邊各讓一半、最多 SHARE；隧道裡空照看不到，地圖位置是估的，最多 DEEP
 const HOLD = 90;          // 停車點前後這麼遠是月台，本線幾乎不動
+const PINNED = {'afr-main-1-a': [1440]};   // 這幾股不磨：嘉義站場的岔道有一段寫死在車包裡，跟這一股頭尾相接，單獨磨它接點會變尖
 const BEND = {thsr: 260, tra: 150, mrt: 110, 'mrt-BR': 70, 'mrt-Y': 70, krtc: 110, 'krtc-C': 45, tymc: 110, tmrt: 90, sanying: 80, ntalrt: 40, ntdlrt: 45, afr: 36};   // 本線彎度在多長的距離內慢慢變
 // 地圖當初畫錯、列車跟著錯的：這一段不看原來的點，直接從兩頭接過去
 const WRONG = {'mrt-BR-b': [[2440, 2550]]};   // 葫洲→東湖：順著橫渡線跨到對向軌又跨回來，實際是兩條直的高架軌
@@ -100,7 +107,8 @@ function reverse(L) {
     return best == null ? null : [best, was, high];
   };
 }
-// 高鐵的對向正線在站前後有幾段是空的，車包用寫死的座標補；線形修順後就對不上。照反方向的中心線補進資料，車包的補段看到接得起來就不會再補
+// 高鐵的對向正線在站前後有幾段是空的，車包用寫死的座標補；線形修順後就對不上。照反方向的中心線補進資料，車包的補段看到接得起來就不會再補。
+// 台鐵只補兩頭都在隧道裡的（view.js 用寫死的橫距接，跟前後對不上會歪一下）；露天的由 yards-map.js 補
 function bridge(L, rev) {
   const P = L.data.parallel, x = (s, v) => { const c = L.cut(s); return lateral(c, v[0], v[1]); }; let n = 0;
   for (const u of P) {
@@ -108,8 +116,8 @@ function bridge(L, rev) {
     let r = x0, hit = null; const add = []; for (let i = Math.ceil(s0 / STEP); i < L.n && i * STEP < s0 + 600; i++) {
       const q = rev(i, r); if (!q || Math.abs(q[0] - r) > (add.length ? .6 : 2.4)) break; r = q[0]; const s = i * STEP; hit = others.find(v => v[0][3] >= s - STEP && v[0][3] < s + STEP && v[0][3] > s0 + 4 && Math.abs(x(v[0][3], v[0]) - r) < 2.4); if (hit) break; if (s > s0 + 1) add.push([s, r, q[2]]);
     }
-    if (!hit || !add.length) continue; const v = hit[0], own = s => L.types[L.runs.findLast(k => k[0] <= s)?.[2] ?? L.runs[0][2]].kind, a = L.types[u.at(-1)[4]].kind, b = L.types[v[4]].kind, d0 = u.at(-1)[2] - add[0][2], d1 = v[2] - add.at(-1)[2], type = u.at(-1)[4];
-    for (const [s, w, h] of add) { const c = L.cut(s), f = (s - s0) / (v[3] - s0), first = a === b ? f < .5 : own(s) === a; u.push([round(c.E + c.cs * w, 1000), round(c.N + c.sn * w, 1000), round(h + d0 + (d1 - d0) * f, 1000), s, first ? type : v[4]]); }
+    if (!hit || !add.length || L.id.startsWith('tra-') && [u.at(-1), hit[0]].some(q => L.types[q[4]].kind !== 2 || L.types[q[4]].service)) continue; const v = hit[0], own = s => L.types[L.runs.findLast(k => k[0] <= s)?.[2] ?? L.runs[0][2]].kind, a = L.types[u.at(-1)[4]].kind, b = L.types[v[4]].kind, d0 = u.at(-1)[2] - add[0][2], d1 = v[2] - add.at(-1)[2], type = u.at(-1)[4];
+    for (const [s, w, h] of add) { const c = L.cut(s), f = (s - s0) / (v[3] - s0), first = L.id.startsWith('tra-') || (a === b ? f < .5 : own(s) === a); u.push([round(c.E + c.cs * w, 1000), round(c.N + c.sn * w, 1000), round(h + d0 + (d1 - d0) * f, 1000), s, first ? type : v[4]]); }
     u.push(v.slice()); n++; console.log(L.id, `補對向空缺 ${s0}~${v[3]}`);
   }
   return n;
@@ -146,8 +154,8 @@ function even(L) {
   return n;
 }
 // 這一股哪幾段就是反方向的線：差距一直在 SAME 內、而且兩頭收在 0.3 公尺內（差越來越大是它走別股去了，不算）
-function snap(c, rev) {
-  const d = c.x.map((v, i) => { const [r, fixed] = rev(c.a + i, v) || []; return r == null || Math.abs(r) < 1.8 || Math.abs(v) < 1.8 && !fixed || Math.abs(r - v) > (fixed ? 6 : 2.5 * SAME) ? null : r - v; }), n = d.length, on = new Uint8Array(n);
+function snap(c, rev, tra) {
+  const d = c.x.map((v, i) => { const [r, fixed] = rev(c.a + i, v) || []; return r == null || Math.abs(r) < 1.8 || Math.abs(v) < 1.8 && !fixed || Math.abs(r - v) > (fixed ? 6 : 2.5 * SAME) || tra && !fixed && Math.abs(r) < TIGHT && Math.abs(v) - Math.abs(r) > .3 ? null : r - v; }), n = d.length, on = new Uint8Array(n);
   // 道岔處地圖畫得急，短短一段會差得比較多；差超過 SAME 又走了一百多公尺的是另一股
   for (let i = 0; i < n; i++) if (d[i] != null && Math.abs(d[i]) > SAME) { let j = i; while (j + 1 < n && d[j + 1] != null && Math.abs(d[j + 1]) > SAME) j++; if (j - i > (i && j < n - 1 ? 60 : c.side ? 0 : 20) || i && d[i - 1] == null || j < n - 1 && d[j + 1] == null) d.fill(null, i, j + 1); i = j; }
   for (let i = 0; i < n; i++) { if (d[i] == null) continue; let a = i, b = i; while (b + 1 < n && d[b + 1] != null && Math.abs(d[b + 1] - d[b]) < 1.6) b++; i = b; if (a > 0) while (a < b && Math.abs(d[a]) > .3) a++; if (b < n - 1) while (b > a && Math.abs(d[b]) > .3) b--; if (b - a >= 20) on.fill(1, a, b + 1); }
@@ -166,8 +174,9 @@ function bendy(cols, w, lam) {
 }
 // 兩個方向太近的地方，本線要往旁邊讓多少（往右為正）。只看地圖原本的位置，兩個方向各讓一半
 function apart(L, stops) {
-  const sys = L.id.split('-'), want = CLEAR[sys.slice(0, 2).join('-')] ?? CLEAR[sys[0]], out = new Float64Array(L.n); if (!want) return out;
-  const rev = reverse(L), W = 45, gap = L.axis.map((c, i) => { let best = null; for (const near of [-4, 4, 0]) { const q = rev(i, near); if (q && Math.abs(q[2] - c.h) < 2 && (best == null || Math.abs(q[0]) < Math.abs(best))) best = q[0]; } return best; });
+  const sys = L.id.split('-'), want = CLEAR[sys.slice(0, 2).join('-')] ?? CLEAR[sys[0]], out = new Float64Array(L.n); if (!want && !PACE[sys[0]]) return out;
+  const rev = reverse(L), W = 45, most = want ? null : share(L), gap = L.axis.map((c, i) => { let best = null; for (const near of [-4, 4, 0]) { const q = rev(i, near); if (q && Math.abs(q[2] - c.h) < (most?.[i] > SHARE ? 15 : 2) && (best == null || Math.abs(q[0]) < Math.abs(best))) best = q[0]; } return best; });
+  if (!want) return pace(L, gap, stops, PACE[sys[0]], most);
   const need = new Float64Array(L.n); for (let i = 0; i < L.n; i++) if (gap[i] != null && Math.abs(gap[i]) < want) {
     let j = i; while (j + 1 < L.n && gap[j + 1] != null && Math.abs(gap[j + 1]) < want) j++;
     // 前後一段內併成同一條軌、或左右互換的，是橫渡線或道岔，不動
@@ -179,22 +188,60 @@ function apart(L, stops) {
   for (let i = 0; i < L.n; i++) if (need[i]) for (let k = Math.max(0, i - W); k <= Math.min(L.n - 1, i + W); k++) { const v = need[i] * Math.cos(Math.PI / 2 * (k - i) / W) ** 2; if (Math.abs(v) > Math.abs(out[k])) out[k] = v; }
   return out.map((v, i) => { let t = 0, n = 0; for (let k = Math.max(0, i - 6); k <= Math.min(L.n - 1, i + 6); k++) t += out[k], n++; return t / n; });
 }
+// 每一刀最多讓多少：露天 SHARE，進隧道 60 m 內放寬到 DEEP。隧道裡兩個方向的高度是各自推的，會差好幾公尺，不拿來判斷是不是並排
+function share(L) {
+  const out = new Float64Array(L.n).fill(SHARE); for (const [a, b, k] of L.runs) if (L.types[k].kind === 2) for (let i = Math.max(0, Math.ceil(a / STEP)); i < L.n && i * STEP <= b; i++) out[i] = SHARE + (DEEP - SHARE) * Math.min(1, Math.min(i * STEP - a, b - i * STEP) / 60);
+  return out;
+}
+// 兩個方向並排走的長段（間距 2.8～7 m、連續、同一邊），間距磨順以後本線該往旁邊挪多少（往右為正）。月台那一段不動，段落兩頭 60 m 內漸漸放掉
+function pace(L, gap, stops, size, most) {
+  const out = new Float64Array(L.n), ok = i => gap[i] != null && Math.abs(gap[i]) > (most[i] > SHARE ? 2 : 2.8) && Math.abs(gap[i]) < 7, hold = new Uint8Array(L.n);
+  for (const s of stops) hold.fill(1, Math.max(0, Math.round((s - HOLD) / STEP)), Math.min(L.n, Math.round((s + HOLD) / STEP) + 1));
+  for (let i = 0; i < L.n; i++) {
+    if (!ok(i)) continue; let j = i; while (j + 1 < L.n && ok(j + 1) && Math.abs(gap[j + 1] - gap[j]) < .3) j++;
+    const x = gap.slice(i, j + 1), n = x.length; if (n * STEP >= 200) {
+      const w = x.map((_, k) => hold[i + k] ? 60 : k < 3 || k > n - 4 ? 400 : 1), wave = new Float64Array(n).fill(size); let y;
+      for (let round = 0; round < 60; round++) { y = flat(x, w, wave.map(v => (v / 2 / Math.PI / STEP) ** 4)); let far = 0; const m = new Float64Array(n).fill(1); for (let k = 0; k < n; k++) if (Math.abs(y[k] - x[k]) > 2 * most[i + k]) { far++; for (let q = Math.max(0, k - 20); q <= Math.min(n - 1, k + 20); q++) m[q] = .92; } if (!far) break; for (let k = 0; k < n; k++) wave[k] = Math.max(30, wave[k] * m[k]); }
+      // 間距裡短的尖點是其中一條線自己的折角，各自的磨順會處理，不要搬一半到另一條
+      const z = flat(x, w, new Float64Array(n).fill((60 / 2 / Math.PI / STEP) ** 4)); for (let k = 0; k < n; k++) { const e = Math.min(1, Math.min(k, n - 1 - k) * STEP / 60); out[i + k] = Math.max(-most[i + k], Math.min(most[i + k], (z[k] - y[k]) / 2 * e * e * (3 - 2 * e))); }
+    } i = j;
+  }
+  return out;
+}
+// 台鐵改過線的股道，本線離地圖多遠（realign_ride_lines.mjs --check 量的就是這個）。回傳 [量的函式, 每一格最多可以多遠]，原本就超過 MAP 的維持原樣
+function offMap(L) {
+  if (!L.id.startsWith('tra-')) return null; const near = [], cap = new Float64Array(L.n).fill(Infinity);
+  const runs = L.runs.map(([a, b, k]) => [a, b, realigned.get(String(L.types[k].way))]);
+  const foot = (i, E, N) => { let d = Infinity; for (const [p, q] of near[i]) { const x = q[0] - p[0], y = q[1] - p[1], t = Math.max(0, Math.min(1, ((E - p[0]) * x + (N - p[1]) * y) / (x * x + y * y || 1))); d = Math.min(d, Math.hypot(p[0] + x * t - E, p[1] + y * t - N)); } return d; };
+  for (let i = 0; i < L.n; i++) {
+    const s = i * STEP, [E, N] = L.curve(s, s), list = near[i] = []; for (const [a, b, xy] of runs) if (xy && a < s + 30 && b > s - 30) for (let k = 1; k < xy.length; k++) { const p = xy[k - 1], q = xy[k]; if (Math.min(p[0], q[0]) < E + 20 && Math.max(p[0], q[0]) > E - 20 && Math.min(p[1], q[1]) < N + 20 && Math.max(p[1], q[1]) > N - 20) list.push([p, q]); }
+    if (runs.some(([a, b, xy]) => xy && a <= s && b >= s)) cap[i] = Math.max(MAP, foot(i, E, N));
+  }
+  return [foot, cap];
+}
 // 本線：回傳要換的里程範圍和新位置
 function straighten(L, stops, aside) {
+  const map = offMap(L); if (map) { // 讓間距的量也不能把線推到離地圖太遠
+    const [foot, cap] = map, t = new Float64Array(L.n).fill(1); L.axis.forEach((c, i) => { if (!aside[i]) return; const p = L.curve(i * STEP, i * STEP); while (t[i] > 0 && foot(i, p[0] + c.cs * aside[i] * t[i], p[1] + c.sn * aside[i] * t[i]) > cap[i]) t[i] = Math.max(0, t[i] - .1); });
+    for (let i = 1; i < L.n; i++) t[i] = Math.min(t[i], t[i - 1] + 1 / 30); for (let i = L.n - 2; i >= 0; i--) t[i] = Math.min(t[i], t[i + 1] + 1 / 30); for (let i = 0; i < L.n; i++) aside[i] *= t[i] * t[i] * (3 - 2 * t[i]);
+  }
   const n = L.n, P = L.axis.map((c, i) => { const p = L.curve(i * STEP, i * STEP); return [p[0] + c.cs * aside[i], p[1] + c.sn * aside[i]]; }), ox = P[0][0], oy = P[0][1], X = P.map(p => p[0] - ox), Y = P.map(p => p[1] - oy), w = new Float64Array(n).fill(1), sys = L.id.split('-'), size = BEND[sys.slice(0, 2).join('-')] ?? BEND[sys[0]];
   for (const s of stops) for (let i = Math.max(0, Math.ceil((s - HOLD) / STEP)); i <= Math.min(n - 1, (s + HOLD) / STEP); i++) w[i] = 40;
   const wrong = WRONG[L.id] || []; for (const [a, b] of wrong) for (let i = a / STEP; i <= b / STEP; i++) w[i] = 1e-7;
   w[0] = w[1] = w[n - 1] = w[n - 2] = 1e4;
   const wave = new Float64Array(n).fill(size), bad = i => wrong.some(([a, b]) => i * STEP >= a && i * STEP <= b); let x, y;
   for (let round = 0; round < 60; round++) {
-    [x, y] = bendy([X, Y], w, wave.map(v => (v / 2 / Math.PI / STEP) ** 6)); const m = new Float64Array(n).fill(1); let far = 0;
-    for (let i = 0; i < n; i++) { const d = Math.hypot(x[i] - X[i], y[i] - Y[i]); if (d <= OWN || bad(i)) continue; far++; for (let k = Math.max(0, i - 12); k <= Math.min(n - 1, i + 12); k++) m[k] = .9; }
-    if (!far) break; for (let k = 0; k < n; k++) wave[k] = Math.max(12, wave[k] * m[k]);
+    [x, y] = bendy([X, Y], w, wave.map(v => (v / 2 / Math.PI / STEP) ** 6)); const m = new Float64Array(n).fill(1), pull = new Float64Array(n).fill(1); let far = 0;
+    for (let i = 0; i < n; i++) { const d = Math.hypot(x[i] - X[i], y[i] - Y[i]); if (bad(i)) continue;
+      // 離地圖太遠的地方往原位拉近一點；縮短彎長會擠出新的急彎
+      if (d > .02 && map && map[1][i] < Infinity && map[0](i, x[i] + ox, y[i] + oy) > map[1][i] + .01) { far++; for (let k = Math.max(0, i - 15); k <= Math.min(n - 1, i + 15); k++) pull[k] = Math.max(pull[k], 1 + .25 * Math.cos(Math.PI / 2 * (k - i) / 16) ** 2); }
+      if (d <= OWN) continue; far++; for (let k = Math.max(0, i - 12); k <= Math.min(n - 1, i + 12); k++) m[k] = .9; }
+    if (!far) break; for (let k = 0; k < n; k++) { wave[k] = Math.max(12, wave[k] * m[k]); w[k] *= pull[k]; }
   }
   // 只換真的有急轉的地方：方向差得夠多才算，前後各留一段漸漸接回原來的線
   const h = (U, V, i) => Math.atan2(V[Math.min(n - 1, i + 1)] - V[Math.max(0, i - 1)], U[Math.min(n - 1, i + 1)] - U[Math.max(0, i - 1)]), turn = i => { let v = h(x, y, i) - h(X, Y, i); if (v > Math.PI) v -= 2 * Math.PI; if (v < -Math.PI) v += 2 * Math.PI; return Math.abs(v) * 180 / Math.PI; };
   const pad = Math.round(size * .4 / STEP), f = new Float64Array(n), out = []; for (let i = 0; i < n; i++) if (turn(i) > BENT || bad(i)) for (let k = Math.max(0, i - 2 * pad); k <= Math.min(n - 1, i + 2 * pad); k++) { const t = Math.min(1, 2 - Math.abs(k - i) / pad); f[k] = Math.max(f[k], t * t * (3 - 2 * t)); }
-  let far = 0; for (let i = 0; i < n; i++) { if (!f[i] && Math.abs(aside[i]) < .002) continue; if (!bad(i)) far = Math.max(far, f[i] * Math.hypot(x[i] - X[i], y[i] - Y[i])); X[i] += (x[i] - X[i]) * f[i]; Y[i] += (y[i] - Y[i]) * f[i]; const v = out.at(-1); if (v && v[1] === i - 1) v[1] = i; else out.push([i, i]); }
+  let far = 0; for (let i = 0; i < n; i++) { if (!f[i] && (PACE[sys[0]] ? !aside[i] : Math.abs(aside[i]) < .002)) continue; if (!bad(i)) far = Math.max(far, f[i] * Math.hypot(x[i] - X[i], y[i] - Y[i])); X[i] += (x[i] - X[i]) * f[i]; Y[i] += (y[i] - Y[i]) * f[i]; const v = out.at(-1); if (v && v[1] >= i - (PACE[sys[0]] ? 20 : 1)) v[1] = i; else out.push([i, i]); }   // 台鐵：隔不到 40 m 的併成一段換，接縫太密曲線會被扯歪
   const at = s => { const i = Math.max(0, Math.min(n - 2, Math.floor(s / STEP))), t = s / STEP - i, one = (v, o) => { if (t > 1) return o + v[n - 1] + (t - 1) * (v[n - 1] - v[n - 2]); const m = k => k > 0 && k < n - 1 ? (v[k + 1] - v[k - 1]) / 2 : k ? v[k] - v[k - 1] : v[1] - v[0]; return o + (2 * t ** 3 - 3 * t * t + 1) * v[i] + (t ** 3 - 2 * t * t + t) * m(i) + (3 * t * t - 2 * t ** 3) * v[i + 1] + (t ** 3 - t * t) * m(i + 1); }; return [one(X, ox), one(Y, oy)]; };
   // 線尾不滿一格的那一小段也要跟著移，不然最後會折一下
   return {ranges: out.map(([a, b]) => [a * STEP, b === n - 1 ? L.data.p.at(-1)[3] : b * STEP]), at, far};
@@ -207,7 +254,9 @@ function grow(L, c, end, on) {
   const turn = Math.abs(Math.atan2((O[0] - P[0]) * (Q[1] - O[1]) - (O[1] - P[1]) * (Q[0] - O[0]), (O[0] - P[0]) * (Q[0] - O[0]) + (O[1] - P[1]) * (Q[1] - O[1]))) * 180 / Math.PI; if (turn > 2.5) return;
   const off = i => { const s = i * STEP; return i > 0 && i < L.n && got(s) ? lateral(L.axis[i], ...at(host, s)) - (on ? on.y[i - on.a] : 0) : null; };
   let i = dir > 0 ? Math.ceil(s0 / STEP) : Math.floor(s0 / STEP), first = off(i), n = 0; if (first == null || Math.abs(first) < .2 || Math.abs(first) > 9) return;
-  while (n < 90 && off(i + dir) != null && Math.abs(off(i)) > .08) i += dir, n++; if (n < 4) return;
+  // 台鐵不往回延長進隧道：洞裡不補畫岔心，鋼軌會在洞口斷掉
+  const inside = s => L.types[L.runs.findLast(k => k[0] <= s)?.[2] ?? tip[4]].kind === 2, stay = L.id.startsWith('tra-') && !inside(s0);
+  while (n < 90 && off(i + dir) != null && Math.abs(off(i)) > .08 && !(stay && inside((i + dir) * STEP))) i += dir, n++; if (n < 4) return;
   // 岔心前後 90 m 改回地圖原本的直線（之前被拉去接甲股），再往回接到 i
   const s1 = i * STEP, lo = Math.min(s0, s1), hi = Math.max(s0, s1), type = (w, k) => L.types[w].kind === L.types[tip[4]].kind ? tip[4] : w, own = s => L.runs.findLast(k => k[0] <= s)?.[2] ?? tip[4], h0 = along(host, s0, 2), dh = tip[2] - h0;
   const S = [s1, ...host.map(q => q[3]).filter(s => s > lo + 1 && s < hi - 1), s0 + dir].sort((p, q) => p - q), add = S.map(s => [...at(host, s), along(on ? host : L.data.p, s, 2) + (on ? dh : 0), s, type(on ? host[find(host, s)][4] : own(s))]);
@@ -217,7 +266,7 @@ function grow(L, c, end, on) {
   c.a = a; c.b = b; c.x = x; c.w = W; c.grown[end ? 1 : 0] = on ? on.y[(end ? b : a) - on.a] : 0; L.count = (L.count || 0) + 1;
 }
 function smooth(L, decks) {
-  const rev = reverse(L); if (/^thsr-/.test(L.id)) bridge(L, rev); mend(L, rev); if (!/^(tra|afr)-/.test(L.id)) reach(L, rev);
+  const rev = reverse(L); if (/^(thsr|tra)-/.test(L.id)) bridge(L, rev); mend(L, rev); if (!/^(tra|afr)-/.test(L.id)) reach(L, rev);
   const rows = L.data.parallel.map((p, k) => p.length > 1 ? sample(L, p, k) : null).filter(Boolean), side = u => !!L.types[u.p[u.p.length >> 1][4]].service;
   const all = chains(rows, u => !side(u)).map(list => {
     const a = list[0].a, b = Math.max(...list.map(u => u.b)), x = new Array(b - a + 1).fill(null), w = new Array(b - a + 1).fill(0);
@@ -227,10 +276,11 @@ function smooth(L, decks) {
   }).sort((p, q) => p.side - q.side || q.b - q.a - p.b + p.a);
   const done = [], docks = beside(L, all, decks);
   for (const c of all) {
+    if ((PINNED[L.id] || []).some(s => s >= c.a * STEP && s <= c.b * STEP)) { c.y = c.x.slice(); c.same = 0; done.push(c); continue; }
     // 端點搭在別股上的：那一股磨完移了多少，這一端就跟著移多少，往外 60 m 漸漸放掉
     const host = i => done.filter(o => c.a + i >= o.a && c.a + i <= o.b && Math.abs(o.x[c.a + i - o.a] - c.x[i]) < .9).sort((p, q) => Math.abs(p.x[c.a + i - p.a] - c.x[i]) - Math.abs(q.x[c.a + i - q.a] - c.x[i]))[0];
     for (const end of [0, 1]) { const i = end ? c.x.length - 1 : 0, on = host(i); if ((on || Math.abs(c.x[i]) < 1.5) && !L.id.startsWith('afr-')) grow(L, c, end, on); }   // 林鐵站場的道岔本來就又短又急，照原樣
-    const x = c.x.slice(), w = c.w.slice(), n = x.length; const ends = [0, 0], same = snap(c, rev); for (let i = 0; i < n; i++) x[i] += same.shift[i]; const moved = same.on.some(v => v);
+    const x = c.x.slice(), w = c.w.slice(), n = x.length; const ends = [0, 0], same = snap(c, rev, L.id.startsWith('tra-')); for (let i = 0; i < n; i++) x[i] += same.shift[i]; const moved = same.on.some(v => v);
     for (const end of [0, n - 1]) {
       const grown = c.grown[end ? 1 : 0]; if (grown != null) { ends[end ? 1 : 0] = 1; w[end] = 400; x[end] = grown; continue; }
       const s = c.a + end, on = host(end), own = Math.abs(c.x[end]) < 1.5;
@@ -248,8 +298,9 @@ function smooth(L, decks) {
         y = solve(); const far = []; for (let i = 0; i < n; i++) if (Math.abs(y[i] - x[i]) > LIMIT && (!i || Math.abs(y[i] - x[i]) >= Math.abs(y[i - 1] - x[i - 1])) && (i === n - 1 || Math.abs(y[i] - x[i]) >= Math.abs(y[i + 1] - x[i + 1]))) far.push(i);
         if (!far.length) break; const m = new Float64Array(n).fill(1); for (const i of far) for (let k = Math.max(0, i - 25); k <= Math.min(n - 1, i + 25); k++) m[k] = Math.min(m[k], .88 + .12 * (Math.abs(k - i) / 25) ** 2); for (let k = 0; k < n; k++) wave[k] = Math.max(16, wave[k] * m[k]);
       }
-      // 太靠近本線的推回去（原本就更近的維持原本的距離）
-      for (let round = 0; round < 30; round++) { let near = 0; for (let i = 0; i < n; i++) { const m = Math.min(NEAR, Math.abs(c.x[i])), e = m - y[i] * Math.sign(c.x[i]); if (c.w[i] && e > .02) x[i] = Math.sign(c.x[i]) * (Math.abs(x[i]) + e), near++; } if (!near) break; y = solve(); }
+      // 太靠近本線的推回去（原本就更近的維持原本的距離）。台鐵的岔心本來就要併攏，不推；其他地方留 15 公分修圓角，硬推會推出折角
+      const tra = L.id.startsWith('tra-');
+      for (let round = 0; round < 30; round++) { let near = 0; for (let i = 0; i < n; i++) { const m = Math.min(NEAR, Math.abs(c.x[i])), e = m - y[i] * Math.sign(c.x[i]); if (tra && m < 2.6) continue; if (c.w[i] && e > (tra ? .15 : .02)) x[i] = Math.sign(c.x[i]) * (Math.abs(x[i]) + e), near++; } if (!near) break; y = solve(); }
     }
     c.y = y; if (docks.has(c)) { L.dock = Math.max(L.dock || 0, dock(c, docks.get(c))); c.flush = level(L, c, docks.get(c)); L.flush = Math.max(L.flush || 0, c.flush); }
     c.same = same.on.reduce((t, v) => t + v, 0) * STEP; done.push(c);
@@ -297,11 +348,34 @@ function level(L, c, decks) {
   return most;
 }
 
-// 磨好的橫距放回折線：端點、換型別的點、高度轉折的點留著，其餘照彎的急緩重新取點
-function rewrite(L, c, u) {
-  const shift = s => { const f = Math.max(0, Math.min(c.y.length - 1.001, s / STEP - c.a)), i = Math.floor(f), t = f - i, y = c.y, m = k => k > 0 && k < y.length - 1 ? (y[k + 1] - y[k - 1]) / 2 : k ? y[k] - y[k - 1] : y[1] - y[0]; return (2 * t ** 3 - 3 * t * t + 1) * y[i] + (t ** 3 - 2 * t * t + t) * m(i) + (3 * t * t - 2 * t ** 3) * y[i + 1] + (t ** 3 - t * t) * m(i + 1); };
-  return resample(u.p, s => { const o = L.cut(s), d = shift(s); return [o.E + o.cs * d, o.N + o.sn * d]; }, 1000);
+// 同一條軌在地圖上中間缺一小段：照磨好的線形補到下一股前面。留白的話，列車視角會拉一條直線接過去
+function fill(L, c) {
+  let n = 0;
+  c.list.forEach((u, i) => {
+    const v = c.list[i + 1]; if (!v) return; const p = L.data.parallel[u.k], q = L.data.parallel[v.k], a = p.at(-1), b = q[0], ds = b[3] - a[3]; if (ds < 3 || ds > 25.1 || Math.abs(b[2] - a[2]) > .6 + ds * .05) return;
+    const m = Math.ceil(ds / STEP), S = Array.from({length: m - 1}, (_, k) => a[3] + ds * (k + 1) / m), at = shifted(L, c);
+    for (const s of S) p.push([...at(s).map(w => round(w, 1000)), round(a[2] + (b[2] - a[2]) * (s - a[3]) / ds, 1000), round(s, 100), a[4]]); n++;
+  });
+  return n;
 }
+// 同一條軌分成兩段，接頭高度差一截：兩邊各讓一半，RAMP 公尺內漸漸接回原來的高度
+const RAMP = 50;
+function seam(L, c) {
+  c.list.forEach((u, i) => {
+    const v = c.list[i + 1]; if (!v) return; const s0 = (u.p.at(-1)[3] + v.p[0][3]) / 2, d = v.p[0][2] - u.p.at(-1)[2]; if (Math.abs(v.p[0][3] - u.p.at(-1)[3]) > 12 || Math.abs(d) < .1 || Math.abs(d) > 1.2) return;
+    for (const [w, half] of [[u, d / 2], [v, -d / 2]]) {
+      const a = w.p[0][3], b = w.p.at(-1)[3], S = Array.from({length: 21}, (_, k) => s0 + (k - 10) * 5).filter(s => s > a + .5 && s < b - .5 && !w.p.some(q => Math.abs(q[3] - s) < .5));
+      w.p = [...w.p, ...S.map(s => [along(w.p, s, 0), along(w.p, s, 1), along(w.p, s, 2), s, w.p[find(w.p, s)][4]])].sort((x, y) => x[3] - y[3]).map(q => { const e = Math.abs(q[3] - s0) / RAMP; return e < 1 ? [q[0], q[1], round(q[2] + half * Math.cos(Math.PI / 2 * e) ** 2, 1000), q[3], q[4]] : q; });
+    }
+    c.flush = Math.max(c.flush || 0, Math.abs(d)); L.seams = (L.seams || 0) + 1;
+  });
+}
+// 磨好的橫距放回折線：端點、換型別的點、高度轉折的點留著，其餘照彎的急緩重新取點
+function shifted(L, c) {
+  const shift = s => { const f = Math.max(0, Math.min(c.y.length - 1.001, s / STEP - c.a)), i = Math.floor(f), t = f - i, y = c.y, m = k => k > 0 && k < y.length - 1 ? (y[k + 1] - y[k - 1]) / 2 : k ? y[k] - y[k - 1] : y[1] - y[0]; return (2 * t ** 3 - 3 * t * t + 1) * y[i] + (t ** 3 - 2 * t * t + t) * m(i) + (3 * t * t - 2 * t ** 3) * y[i + 1] + (t ** 3 - t * t) * m(i + 1); };
+  return s => { const o = L.cut(s), d = shift(s); return [o.E + o.cs * d, o.N + o.sn * d]; };
+}
+const rewrite = (L, c, u) => resample(u.p, shifted(L, c), 1000);
 // own＝本線：車包會核對高度，原來每一點的里程和高度都留著，只換平面位置
 function resample(p, at, unit, own = false) {
   const s0 = p[0][3], s1 = p.at(-1)[3], keep = new Set(own ? p.map(v => v[3]) : [s0, s1]);
@@ -328,6 +402,8 @@ const wide = islands(), decks = id => (wide.get(id) || []).map((v, i) => v && {.
 const args = process.argv.slice(2), list = args.includes('--list'), want = args.filter(v => !v.startsWith('-')); let left = 0;
 const ids = Object.values({...DIRS, all: 'ride/all/runtime/'}).flatMap(d => fs.readdirSync(`${ROOT}/${d}modules/curves/data/js`)).filter(f => f.endsWith('.js') && f !== 'index.js').map(f => f.slice(0, -3)).filter(id => !want.length || want.some(w => id.startsWith(w)));
 // 先全部本線、再全部鄰股：鄰股要照反方向修好的本線放
+const pack = ids.some(id => id.startsWith('tra-')) ? withVerifiedSidings(withDirectionalTracks(JSON.parse(fs.readFileSync(`${ROOT}/rail-3d/physical/network.json`, 'utf8')))) : {ways: []};
+const realigned = new Map(pack.ways.filter(w => pack.stretched[w.id]).map(w => [String(w.id), w.coordinates.map(c => tm2(...c))]));
 const aside = new Map(ids.map(id => [id, apart(load(id), stops.get(id) || [])]));
 for (const id of ids) {
   const L = load(id), fix = straighten(L, stops.get(id) || [], aside.get(id)), gap = aside.get(id).reduce((m, v) => Math.max(m, Math.abs(v)), 0); if (!fix.ranges.length) continue; const km = fix.ranges.reduce((t, [a, b]) => t + b - a, 0) / 1000;
@@ -339,7 +415,9 @@ for (const id of ids) {
   const L = load(id), all = smooth(L, decks(id)), hit = all.filter(c => worst(c.x) >= KINK || c.grown.some(v => v != null) || c.y.some((v, i) => Math.abs(v - c.x[i]) > .05)); if (!hit.length) { console.log(id, '都是順的'); continue; }
   const count = (c, y, k) => kinks(y).filter(v => Math.abs(v) >= k).length, sum = (f) => hit.reduce((t, c) => t + f(c), 0), where = c => `股${c.list.map(u => u.k).join('+')} ${c.a * STEP}~${c.b * STEP}`;
   if (list) { left += hit.length; for (const c of hit) console.log(id, where(c), `最大 ${worst(c.x).toFixed(1)}°，差 ${c.y.reduce((m, v, i) => Math.max(m, Math.abs(v - c.x[i])), 0).toFixed(2)} m`); continue; }
+  if (id.startsWith('tra-')) for (const c of all) seam(L, c); if (L.seams) console.log(id, `接頭高低差接順 ${L.seams} 處`);
   let before = 0, after = 0; for (const c of all) if (c.flush || c.y.some((v, i) => Math.abs(v - c.x[i]) > .005)) for (const u of c.list) { const q = rewrite(L, c, u); before += u.p.length; after += q.length; L.data.parallel[u.k] = q; }
+  const gaps = all.reduce((t, c) => t + (c.list.length > 1 && !c.list.every(u => u.p === L.data.parallel[u.k]) ? fill(L, c) : 0), 0); if (gaps) console.log(id, `同一條軌中間的缺口補 ${gaps} 處`);
   if (L.count) console.log(id, `道岔往回接 ${L.count} 處`);
   if (L.dock > .02) console.log(id, `對向軌跟月台擺平行，最多移 ${L.dock.toFixed(2)} m${L.flush ? `、高低差最多 ${L.flush.toFixed(2)} m` : ''}`);
   const lift = even(L); if (lift) console.log(id, `標示不同、拉到跟本線同高 ${lift} 點`);

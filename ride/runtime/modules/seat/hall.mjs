@@ -3,7 +3,7 @@
 import { picture, FONT, ruler, strip, shown } from './dress.mjs';
 import { look, CEIL, wingGeometry } from './hall-look.mjs';
 
-const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), STEEL = 0xb4babd, DARK = 0x2a3036, CELL = .25;
+export const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), STEEL = 0xb4babd, DARK = 0x2a3036, CELL = .25;
 export const RISE = 3.925, LOFTY = 3.25, PACE = .62; // 站廳地板離月台面、站廳淨高
 
 const LAYER = /^(deck\d*|slab|viaduct|equipment|rail|ground|道岔燈|platform)$/;
@@ -86,7 +86,7 @@ export function dig({ T, scene, world, grid, end, twin, most = 2, lid = 0 }) {
 }
 
 // ── 幾何：同一種材質收成一塊，頂點顏色帶著角落的暗部 ──
-function kit(T, W) {
+export function kit(T, W) {
   const sets = new Map(), v = new T.Vector3(), c = new T.Color(), zero = W(0, 0, 0, new T.Vector3()).clone(), into = n => sets.get(n) || sets.set(n, { P: [], C: [], U: [], I: [] }).get(n);
   const quad = (q, hex, shade = 1, set = 'solid', uv = [[0, 0], [1, 0], [1, 1], [0, 1]]) => { const S = into(set), n = S.P.length / 3; c.set(hex); q.forEach((p, i) => { W(p[0], p[1], p[2], v).sub(zero); S.P.push(v.x, v.y, v.z); const k = shade[i] ?? shade; S.C.push(c.r * k, c.g * k, c.b * k); S.U.push(...uv[i]); }); S.I.push(n, n + 1, n + 2, n, n + 2, n + 3); };
   const cuts = (a, b, step, more = []) => { const l = [a, b]; const n = Math.max(1, Math.round((b - a) / step)); for (let i = 1; i < n; i++) l.push(a + (b - a) * i / n); for (const x of more) if (x > a + .01 && x < b - .01) l.push(x); return [...new Set(l.map(x => +x.toFixed(3)))].sort((x, y) => x - y); };
@@ -104,12 +104,12 @@ function kit(T, W) {
 }
 
 // ── 字與圖 ──
-const font = (x, px, w = 700) => { x.font = `${w} ${px}px ${FONT}`; };
-const fit = (x, text, px, most, w = 700) => { font(x, px, w); const l = x.measureText(text).width; if (l > most) font(x, px * most / l, w); };
-const label = (x, text, X, Y, px, color, { w = 700, most = 1e4, align = 'left' } = {}) => { fit(x, text, px, most, w); x.fillStyle = color; x.textAlign = align; x.textBaseline = 'middle'; x.fillText(text, X, Y); const l = x.measureText(text).width; return align === 'left' ? X + l : X; };
-const arrow = (x, X, Y, r, deg, color) => { x.save(); x.translate(X, Y); x.rotate(deg * Math.PI / 180); x.strokeStyle = color; x.lineWidth = r * .3; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath(); x.moveTo(0, r); x.lineTo(0, -r * .85); x.moveTo(-r * .72, -r * .16); x.lineTo(0, -r * .9); x.lineTo(r * .72, -r * .16); x.stroke(); x.restore(); };
-const pill = (x, X, Y, w, h, r, color) => { x.fillStyle = color; x.beginPath(); x.roundRect(X, Y, w, h, r); x.fill(); };
-const ink = hex => { const n = parseInt(hex.slice(1), 16); return (n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11 > 165 ? '#17202a' : '#fff'; };
+export const font = (x, px, w = 700) => { x.font = `${w} ${px}px ${FONT}`; };
+export const fit = (x, text, px, most, w = 700) => { font(x, px, w); const l = x.measureText(text).width; if (l > most) font(x, px * most / l, w); };
+export const label = (x, text, X, Y, px, color, { w = 700, most = 1e4, align = 'left' } = {}) => { fit(x, text, px, most, w); x.fillStyle = color; x.textAlign = align; x.textBaseline = 'middle'; x.fillText(text, X, Y); const l = x.measureText(text).width; return align === 'left' ? X + l : X; };
+export const arrow = (x, X, Y, r, deg, color) => { x.save(); x.translate(X, Y); x.rotate(deg * Math.PI / 180); x.strokeStyle = color; x.lineWidth = r * .3; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath(); x.moveTo(0, r); x.lineTo(0, -r * .85); x.moveTo(-r * .72, -r * .16); x.lineTo(0, -r * .9); x.lineTo(r * .72, -r * .16); x.stroke(); x.restore(); };
+export const pill = (x, X, Y, w, h, r, color) => { x.fillStyle = color; x.beginPath(); x.roundRect(X, Y, w, h, r); x.fill(); };
+export const ink = hex => { const n = parseInt(hex.slice(1), 16); return (n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11 > 165 ? '#17202a' : '#fff'; };
 
 // info：{ name, en, code, color, line, a:{name,en}, b:{…} }；wells：手扶梯井；side：本線在月台哪一側；adsAt(slot, w, h)：看板貼圖
 export function buildHall({ T, scene, world, spot, root, wells, side, info, palette = {}, ads, lite = false, deck = 1.5, edge = 0, wide = 0 }) {

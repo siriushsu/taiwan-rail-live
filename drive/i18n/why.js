@@ -73,6 +73,8 @@ export default {
   'why.early': ['比時刻表快 {n}，不用趕', '{n} ahead of time. No need to rush', '時刻表より{n}早く、急がなくて大丈夫', '시각표보다 {n} 빨라요. 서두르지 않아도 돼요'],
   'why.gentle': ['這段時間給得多，開 {k} km/h 就準點', 'Plenty of time here: {k} km/h is on time', 'この区間は余裕があり、{k} km/hで定刻です', '이 구간은 여유가 있어 {k} km/h면 정시예요'],
   'why.ample': ['比時刻表快 {n}，開 {k} km/h 就夠', '{n} ahead of time. {k} km/h is enough', '時刻表より{n}早く、{k} km/hで十分です', '시각표보다 {n} 빨라요. {k} km/h면 충분해요'],
+  'why.glide': ['時間還夠，先滑著走', 'There is time, so keep coasting', '時間に余裕があるので、このまま惰行', '시간이 넉넉하니 이대로 타행하세요'],
+  'why.glideEarly': ['比時刻表快 {n}，先滑著走', '{n} ahead of time. Keep coasting', '時刻表より{n}早いので、このまま惰行', '시각표보다 {n} 빨라요. 이대로 타행하세요'],
   'why.trim': ['比時刻表快 {n}，光滑行慢不下來', '{n} ahead of time. Coasting alone will not slow you', '時刻表より{n}早く、惰行だけでは落ちません', '시각표보다 {n} 빨라요. 타행만으로는 안 줄어요'],
   'why.even': ['現在剛好準點，滑著走就好', 'Right on time. Just let it roll', 'ちょうど定刻。このまま惰行で', '지금 정시예요. 그대로 타행하세요'],
   'why.steady': ['把手定在 {k}，車子自己守著這個速度', 'Set to {k}. The train keeps that speed', '{k}に合わせてあり、速度は自動で保ちます', '{k}에 맞춰 두어 속도가 유지돼요'],

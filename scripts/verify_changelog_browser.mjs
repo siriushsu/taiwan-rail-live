@@ -327,11 +327,25 @@ const widths = [360, 375, 414, 768];
 // 12/26：台鐵列車不再互穿 tranocross1225、軌道第三輪 tratracks1225、環島列車讓車 loopyield1225。
 // 12/26：開列車 drive1224、真車聲音 trainsounds1225。
 // 12/26：平鎮站的台鐵列車進得去列車視角 ridepingzhen1226。
+// 12/26：月台視角的北捷 71 站 platformreal1225、文湖線 24 站到齊 platformbr1225。
 // 12/26：132 次出軌後不再畫成照常行駛 tra132stop1226。
 // 12/26：列車視角月台旅客不再浮空 ridefloat1226。
+// 12/26：列車視角第一次換場景不再停住 ridefirstswap1226。
 // 12/26：幫忙定位的車頁面 crowdpage1226、下車忘了停錄不再卡住車 crowdgone1226。
+// 12/26：ridewalls1226。
+// 12/26：drivewords1226。
+// 12/26：drivetake1226。
+// 12/26：drivecitadis1226。
+// 12/26：outsidecab1226。
+// 12/26：wenhusound1226。
+// 12/26：停站等待不判下車 crowdwait1226。
+// 12/27：月台視角的環狀線 14 站與捷運台北車站 platformring1226。
+// 12/27：月台視角的紅線圓山～淡水、新北投 16 站 platformred1226。
+// 12/27：大里站月台坐下不被柱子擋住 platformdali1226。
+// 12/27：從幫忙定位的車頁面打開誤點車停在現在 crowdlink1227。
 // 12/27：清晨 3117、3122 停駛，3118 改從嘉義開車 trastop1227。
-const expectedHistoryCount = 859;
+// 12/27：台鐵列車視角過彎、窗邊換景、軌枕與架線 ridecab1227。
+const expectedHistoryCount = 874;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

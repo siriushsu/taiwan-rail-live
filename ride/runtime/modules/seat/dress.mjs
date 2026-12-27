@@ -59,15 +59,20 @@ function dali({ T, scene, world, width, reach }) {
   }); for (const k of ['wrapS', 'wrapT', 'flipY', 'minFilter', 'magFilter', 'anisotropy', 'colorSpace']) t[k] = map[k]; t.repeat.copy(map.repeat); t.offset.copy(map.offset); return t; };
   const ROOF = [-20.5, 21.4], STAIR = [22.8, 36.2], POST = [-14, -6, 2, 10, 18];
   const outer = new Map(); // 靠海那側第二股軌道的位置，每 4 公尺一格
+  // 長椅跟柱子一樣 8 公尺一張，但從月台尾端排起，月台長度一改就會跟柱子撞在一起：整排挪到兩根柱子正中間
+  const size = m => { const e = m.elements; return [0, 4, 8].map(k => Math.hypot(e[k], e[k + 1], e[k + 2])); }, slide = new T.Matrix4(), v2 = new T.Vector3(); let lag = 0;
+  { let a = 0, b = 0; scene.traverse(o => { if (!o.isInstancedMesh || o.name !== 'rail-frames' || !shown(o)) return; for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); const e = m.elements; find(v.set(e[12], e[13], e[14]).applyMatrix4(o.matrixWorld), q); if (size(m)[1] < .16 && q[2] > .34 && q[2] < .62 && q[0] > ROOF[0] && q[0] < ROOF[1]) { a += Math.cos(q[0] * Math.PI / 4); b += Math.sin(q[0] * Math.PI / 4); } } });
+    if (a || b) { lag = POST[0] + 4 - Math.atan2(b, a) * 4 / Math.PI; lag -= Math.round(lag / 8) * 8; } }
   scene.traverse(o => {
     if (!o.isMesh || !shown(o)) return;
     if (o.name === 'rail' && !o.isInstancedMesh) { const P = o.geometry.attributes.position; for (let i = 0; i < P.count; i++) { find(v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld), q); if (q[1] < 6.6 || q[1] > 10.6 || Math.abs(q[0]) > reach + 8) continue; const k = Math.round(q[0] / 4), e = outer.get(k); if (e) { e[0] = Math.min(e[0], q[1]); e[1] = Math.max(e[1], q[1]); e[2] = Math.max(e[2], q[2]); } else outer.set(k, [q[1], q[1], q[2]]); } return; }
     if (o.isInstancedMesh && /^rail-(frames|lights|names)$/.test(o.name)) {
       if (o.name === 'rail-frames' && o.instanceColor) o.instanceColor = o.instanceColor.clone();
       for (let i = 0; i < o.count; i++) {
-        o.getMatrixAt(i, m); const e = m.elements, w = [0, 4, 8].map(k => Math.hypot(e[k], e[k + 1], e[k + 2])); find(v.set(e[12], e[13], e[14]).applyMatrix4(o.matrixWorld), q); if (Math.abs(q[0]) > reach + 20) continue;
+        o.getMatrixAt(i, m); const e = m.elements, w = size(m); find(v.set(e[12], e[13], e[14]).applyMatrix4(o.matrixWorld), q); if (Math.abs(q[0]) > reach + 20) continue;
+        if (o.name === 'rail-frames' && q[2] < 1.2) { world(q[0], 0, 0, v); world(q[0] + lag, 0, 0, v2).sub(v); o.setMatrixAt(i, m.premultiply(o.matrixWorld).premultiply(slide.makeTranslation(v2.x, v2.y, v2.z)).premultiply(slide.copy(o.matrixWorld).invert())); q[0] += lag; }
         const [s, , h] = q, foot = Math.abs(w[0] - .27) < .03 && Math.abs(w[1] - .44) < .03 && Math.abs(w[2] - .29) < .03;
-        if (o.name !== 'rail-frames' || h > 1.2 || foot || s > STAIR[0] - 2.6 && s < STAIR[1] + 1.5) { o.setMatrixAt(i, none); continue; }
+        if (o.name !== 'rail-frames' || h > 1.2 || foot || s > STAIR[0] - 2.6 && s < STAIR[1] + 2.8) { o.setMatrixAt(i, none); continue; }
         const sheltered = s > ROOF[0] && s < ROOF[1], seat = w[1] < .16 && h < .62, back = h > .6; // 雨棚下是白色塑膠椅，露天是水泥長凳、沒有椅背
         if (back && !sheltered) backs.push([o, i]);
         o.setColorAt(i, tone.set(sheltered ? (seat || back ? 0xe3e1d8 : 0x8d9190) : seat ? 0xd8d3c4 : 0x4d7ba3));

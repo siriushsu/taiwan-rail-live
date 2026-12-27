@@ -238,7 +238,8 @@ export async function mount90(scene,trip,old){
   if(maker){
    const spec={model:tr.model.id,line:G.group,name:NAMES[tr.model.id]||tr.model.id,trainNo:tr.t.n,type:tr.t.ty,destination:tr.t.d.replace(/^臺/,'台'),reverse:!!tr.model.reverse,express:/自強|莒光|高鐵/.test(tr.t.ty),
     widthM:tr.model.widthM,lengthM:tr.model.lengthM,countBasis:tr.model.countBasis,cars:tr.cars.map(c=>({mesh:c.p.mesh,lengthM:c.p.lengthM,bodyLengthM:c.p.bodyLengthM,flip:!!c.p.flip}))}
-   try{const r=await maker(spec);if(r&&r.cars?.length===tr.cars.length){tr.custom=r;r.cars.forEach(c=>{c.object.matrixAutoUpdate=false;g.add(c.object)});root.add(g);tr.group=g;tr.built=true;return}}catch(e){console.warn('A9 train136 換模失敗，改用內建車模',e)}
+   // 車體要到第一次更新位置才掛進場景，下一段路預先準備時就漏了它，換過去那一格才第一次畫。先掛上並藏好，輪到它出場才顯示
+   try{const r=await maker(spec);if(r&&r.cars?.length===tr.cars.length){tr.custom=r;r.cars.forEach(c=>{c.object.matrixAutoUpdate=false;g.add(c.object)});r.update?.();g.visible=false;root.add(g);tr.group=g;tr.built=true;return}}catch(e){console.warn('A9 train136 換模失敗，改用內建車模',e)}
   }
   const mat=material()
   // 同一網格同一縮放共用一個 InstancedMesh：一班車細節最多兩到三次送繪。

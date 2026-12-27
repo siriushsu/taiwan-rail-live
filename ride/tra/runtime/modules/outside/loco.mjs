@@ -2,6 +2,7 @@
 // 做法是 train136 的 tint：傳回要蓋掉的規格；build 是整節自己畫，mask 是車頭正面自己畫。
 import { mask137 } from '../../fleet/c137/livery.mjs';
 import { shape137 } from '../../fleet/c137/shape137.mjs';
+import { placeCab } from './cab-kit.mjs';
 const iron = '#525e65', dark = '#23292e', white = '#ffffff', steel = '#b8c4c8', sides = [-1, 1];
 
 // ── 藍皮普快：藍色柴油機車（車頭短鼻在前、長引擎室在後）加藍色客車 ──
@@ -144,14 +145,12 @@ function sunriseMask(c, p, dest, { rect, path, circle, lamp, frame }) {
 }
 export const sunriseTrain = p => p.power ? { skin: COAL, band: COAL, accent: COAL, build: sunrise, mask: sunriseMask } : { skin: COAL, band: COAL, accent: EMBER, belts: [[1.36, .26, EMBER], [1.58, .05, EMBER]] };
 
-// ── 機車駕駛室裡面：地板、天花板、四面內牆、操作台與司機。r 是 HOOD 那種尺寸表 ──
-export function cabHood(b, r) {
-  const X = r.w / 2 - .035, A = r.z - r.d / 2 + .035, B = r.z + r.d / 2 - .035, floor = Math.max(r.lo + .04, r.y - 1.27), C = r.hi - .05, wall = '#7d8a86', G = '#4a4e52';
+// ── 機車駕駛室裡面：地板、天花板、四面內牆，裡面是照車款的駕駛室。r 是 HOOD 那種尺寸表 ──
+export function cabHood(b, r, desk) {
+  const X = r.w / 2 - .035, A = r.z - r.d / 2 + .035, B = r.z + r.d / 2 - .035, floor = Math.max(r.lo + .04, r.y - 1.27), C = r.hi - .05, wall = '#7d8a86';
   const q = (p0, p1, y0, y1, n, col = wall) => y1 - y0 > .002 && b.quad([p0[0], y0, p0[1]], [p1[0], y0, p1[1]], [p1[0], y1, p1[1]], [p0[0], y1, p0[1]], col, 0, n);
   const run = (at, a, e, holes, y, h, n) => { let t = a; for (const [c, w] of holes) { const l = c - w / 2 + .03, k = c + w / 2 - .03; q(at(t), at(l), floor, C, n); q(at(l), at(k), floor, y - h / 2 + .03, n); q(at(l), at(k), y + h / 2 - .03, C, n); t = k; } q(at(t), at(e), floor, C, n); };
   for (const s of sides) { run(v => [s * X, v], A, B, r.sides || [[r.side[0], r.side[1]]], r.side[2], r.side[3], [-s, 0, 0]); run(v => [v, s > 0 ? B : A], -X, X, s > 0 ? r.ends : r.rear || r.ends, r.y, r.h, [0, 0, -s]); }
   b.quad([-X, floor, A], [-X, floor, B], [X, floor, B], [X, floor, A], '#33363a', 0, [0, 1, 0]); b.quad([-X, C, A], [-X, C, B], [X, C, B], [X, C, A], '#a9b0ad', 0, [0, -1, 0]);
-  const desk = r.y - r.h / 2 - .06; b.box(-X * .9, X * .9, floor, desk, B - .4, B - .05, G); for (const x of [-.32, .04, .36]) b.quad([x - .11, desk + .004, B - .36], [x + .11, desk + .004, B - .36], [x + .11, desk + .05, B - .12], [x - .11, desk + .05, B - .12], '#5d8fb5', 1, [0, .95, -.3]);
-  const x = Math.min(.42, X * .45), z = B - .98; b.pad((u, v, t) => [x + u, floor + .47 + v, z - .16 - v * .1 - t], .46, .56, .11, .08, '#2f3338'); b.pad((u, v, t) => [x + u, floor + .45 - t, z - .2 + v], .46, .46, .12, .06, '#2f3338'); b.box(x - .13, x + .13, floor, floor + .38, z - .1, z + .12, '#26282b');
-  return { x, y: floor, z };
+  return placeCab(b, desk, { at: () => B + .04, half: () => X, sill: r.y - r.h / 2, low: floor, high: floor, back: A, wall: X - .03 }).driver;
 }

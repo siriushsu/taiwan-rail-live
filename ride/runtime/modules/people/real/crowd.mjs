@@ -28,7 +28,7 @@ export async function createCrowd({ T, kind, scene, world, spot, end, grid, rout
   const toward = (p, s, j) => { const l = Math.hypot(s - p.s, j - p.j) || 1; return angle(p.s, (s - p.s) / l, (j - p.j) / l); };
   const ends = () => { const out = []; for (const k of [-1, 1]) for (let R = Math.min(grid.reach, k * (k > 0 ? grid.ends[1] : grid.ends[0])), r = R - .5; r > R - 6; r -= .5) { const j = [...Array(20)].map((_, i) => grid.width(k * r) * (i + .5) / 20).filter(j => grid.free(k * r, j)); if (j.length) { out.push([k * r, j[j.length >> 1]]); break; } } return out; };
   // 站廳：人從閘門進出，搭手扶梯上下。lv 1 是站廳那一層
-  const G = p => p.lv ? hall.grid : grid, floor = p => p.lv ? hall.floor : 0, put = (p, h, out) => (p.lv ? hall.world : world)(p.s, p.j, h, out);
+  const N9 = hall?.nodes, at9 = lv => N9?.[lv].hall || lv < 0 && hall.under || hall.tier?.[lv - 1] || hall, top9 = N9 ? hall.main : hall?.tier?.length || 1, G = p => N9 && p.lv ? N9[p.lv].grid : p.lv < 0 ? hall.deck : p.lv ? at9(p.lv).grid : grid, floor = p => N9 ? N9[p.lv || 0].y : p.lv < 0 ? hall.under.base : p.lv ? (at9(p.lv).base || 0) + at9(p.lv).floor : 0, put = (p, h, out) => (p.lv ? hall.world : world)(p.s, p.j, h, out);
   const up = grid.stair, gates = up ? [up.foot] : ends();
   const seen = (s, j) => { world(s, j, .9, v); sphere.set(v, 1.1); return view.intersectsSphere(sphere) && v.distanceTo(camera().position) < 70; };
   // 有人坐著看風景時，不站在他正前方擋住
@@ -79,10 +79,12 @@ export async function createCrowd({ T, kind, scene, world, spot, end, grid, rout
     if (hall.below || hall.lid) p.P.mesh.traverse(o => { o.renderOrder = -3; }); // 在樓梯口底下的人要跟著站廳先畫
     p.ride = link; p.rising = rising; p.boarding = true; const walk = !!a.walk; if (!walk) play(p, p.mood === 'phone' ? 'cell_phone_textmessage' : 'idle_neutral_01', { at: -1, fade: .4 });
     for (const q of path) for (;;) { const dt = yield, ds = q[0] - p.s, dj = q[1] - p.j, d = Math.hypot(ds, dj), step = (walk ? p.natural * .7 : hall.pace) * dt; if (d <= step) { p.s = q[0]; p.j = q[1]; p.y = q.y; break; } p.s += ds / d * step; p.j += dj / d * step; p.y += (q.y - p.y) * step / d; if (walk) p.moved = step; const w = wrap(angle(p.s, ds / d, dj / d) - p.rot); p.rot += clamp(w, -dt * 3, dt * 3); }
-    p.ride = null; p.boarding = false; p.lv = rising ? 1 : 0; p.y = floor(p); if (!p.lv) p.P.mesh.traverse(o => { o.renderOrder = 0; });
+    p.ride = null; p.boarding = false; p.lv = N9 ? rising ? link.hi : link.lo : (p.lv || 0) + (rising ? 1 : -1); p.y = floor(p); if (!p.lv) p.P.mesh.traverse(o => { o.renderOrder = 0; });
   }
-  const lifts = (rising, s) => hall ? hall.links.filter(k => k.has(rising)).sort((a, b) => Math.abs(a.s - s) - Math.abs(b.s - s)) : [];
-  const wayOut = (out, s) => { const l = hall.ways.filter(w => w.out === out && Math.sign(w.g - hall.mid) === Math.sign(s - hall.mid)); return pick(l.length ? l : hall.ways.filter(w => w.out === out)); };
+  const lifts = (rising, s, lv) => N9 ? hall.edges.filter(k => k.has(rising) && (rising ? k.lo === (lv || 0) && hall.hops(k.hi, top9) < hall.hops(k.lo, top9) : lv == null ? !k.lo : k.hi === lv && hall.hops(k.lo, 0) < hall.hops(lv, 0))).sort((a, b) => Math.abs(a.s - s) - Math.abs(b.s - s)) : lifts9(rising, s, lv);
+  const lifts9 = (rising, s, lv = rising ? 0 : 1) => hall && lv + rising <= top9 ? at9(lv + rising).links.filter(k => !k.two && k.has(rising)).sort((a, b) => Math.abs(a.s - s) - Math.abs(b.s - s)) : [];
+  const thru = (w, a, b = 0) => w.thru ? w.thru(a, b) : w.v ? [w.g + b, w.j + w.d * a] : [w.g + w.d * a, w.j + b]; // 閘門通道前後 a 公尺
+  const wayOut = (out, s) => { const H = at9(top9), l = H.ways.filter(w => w.out === out && Math.sign(w.g - H.mid) === Math.sign(s - H.mid)); return pick(l.length ? l : H.ways.filter(w => w.out === out)); };
   // 天橋樓梯：一個跟一個走，隔一點距離
   function* climb(p, goingUp) {
     const at = goingUp ? up.base[0] : up.top[0]; if (!goingUp) p.want = 0;
@@ -152,7 +154,7 @@ export async function createCrowd({ T, kind, scene, world, spot, end, grid, rout
   function* leave(p) {
     p.leaving = true; const [el, el2] = lifts(true, p.s);
     if (el) { // 搭手扶梯上去；看得到站廳的時候一路走出閘門
-      const k = el2 && Math.random() < .2 ? el2 : el; if (Math.random() < .35) p.mood = 'phone'; yield* travel(p, ...k.foot(true), { pace: 1.05 }); if (Math.hypot(p.s - k.foot(true)[0], p.j - k.foot(true)[1]) < 1.5) { yield* lift(p, k, true); if (me.lv || me.ride) { const w = wayOut(true, p.s); yield* travel(p, w.g - w.d * 1.5, w.j, { pace: 1.05 }); if (Math.abs(p.s - w.g) < 2.6) yield* go(p, [[w.g - w.d * 1.2, w.j], [w.g + w.d * 3.4, w.j + rnd(-.4, .4)]], { raw: true }); } }
+      const k = el2 && Math.random() < .2 ? el2 : el; if (Math.random() < .35) p.mood = 'phone'; yield* travel(p, ...k.foot(true), { pace: 1.05 }); if (Math.hypot(p.s - k.foot(true)[0], p.j - k.foot(true)[1]) < 1.5) { yield* lift(p, k, true); for (let k; p.lv < top9 && (me.lv || me.ride) && (k = lifts(true, p.s, p.lv)[0]);) { yield* travel(p, ...k.foot(true), { pace: 1.05 }); if (Math.hypot(p.s - k.foot(true)[0], p.j - k.foot(true)[1]) > 1.5) break; yield* lift(p, k, true); } if ((me.lv || me.ride) && p.lv === top9 && at9(top9).ways.length) { const w = wayOut(true, p.s); yield* travel(p, ...thru(w, -1.5), { pace: 1.05 }); if (w.thru ? Math.hypot(p.s - w.g, p.j - w.j) < 2.6 : Math.abs((w.v ? p.j - w.j : p.s - w.g)) < 2.6) yield* go(p, [thru(w, -1.2), thru(w, 3.4, rnd(-.4, .4))], { raw: true }); } }
       p.want = 0; while (p.fade > 0) yield; p.gone = true; return;
     }
     const near = gates.slice().sort((a, b) => Math.abs(a[0] - p.s) - Math.abs(b[0] - p.s)), g = near[Math.random() < .7 ? 0 : near.length - 1]; if (Math.random() < .35) p.mood = 'phone';
@@ -171,7 +173,7 @@ export async function createCrowd({ T, kind, scene, world, spot, end, grid, rout
       if (grid.free(s, j) && spotFree(s, j, .62)) return { s, j };
     } return null;
   }
-  const from = to => { const [el] = lifts(false, to.s); if (el && Math.random() < .7) { const w = me.lv && wayOut(false, el.s + el.dir * 12); return w ? Object.assign([w.g + w.d * 3.2, w.j], { el, way: w }) : Object.assign(el.head(false), { el }); } if (up && Math.random() < .55) return [up.top[0], up.foot[1]]; const l = mix(gates).sort((a, b) => Math.abs(a[0] - to.s) - Math.abs(b[0] - to.s)); // 遠的人從看不到的地方進來，不用等一分鐘
+  const from = to => { const [el] = lifts(false, to.s); if (el && Math.random() < .7) { const w = me.lv === top9 && at9(top9).ways.length && wayOut(false, el.s + el.dir * 12); return w ? Object.assign(thru(w, 3.2), { el, way: w }) : Object.assign(el.head(false), { el }); } if (up && Math.random() < .55) return [up.top[0], up.foot[1]]; const l = mix(gates).sort((a, b) => Math.abs(a[0] - to.s) - Math.abs(b[0] - to.s)); // 遠的人從看不到的地方進來，不用等一分鐘
     for (let k = 0; k < 14; k++) { const s = to.s + pick([-1, 1]) * rnd(9, 22), j = rnd(.6, grid.width(clamp(s, -grid.reach, grid.reach)) - .6); if (Math.abs(s) < grid.reach - 1 && grid.free(s, j) && !seen(s, j) && Math.hypot(s - me.s, j - me.j) > 6) return [s, j]; } return pick(l.slice(0, 2)); };
 
   // 優先挑月台上最少的那幾位，同一個人才不會並排出現
@@ -185,7 +187,7 @@ export async function createCrowd({ T, kind, scene, world, spot, end, grid, rout
       const P = await build(fresh()); if (now !== round) { P.dispose(); if (to.seat) to.seat.by = null; return; } const at = seeded ? (to.seat ? [to.seat.s, to.seat.front] : [to.s, to.j]) : from(to);
       const p = add(P, at[0], at[1], angle(at[0], seeded ? rnd(-.35, .35) : 0, -way)); p.way = way; p.place = [to.s, to.j]; p.mood = pick(['phone', 'phone', 'phone', 'idle', 'idle', 'idle', 'music']); if (to.seat) { to.seat.by = null; p.wish = to.seat; }
       p.fone = props.phone(); p.fone.visible = false; p.fone.want = p.fone.k = 0; P.mesh.add(p.fone); p.act = passenger(p, seeded); if (up && at[0] === up.top[0]) { const act = p.act; p.climb = true; p.rot = angle(p.s, -1, 0); p.act = (function* () { yield* climb(p, false); yield* act; })(); }
-      if (at.el) { const act = p.act, w = at.way; p.lv = 1; p.y = hall.floor; p.rot = angle(p.s, w ? -w.d : -at.el.dir, 0); p.act = (function* () { if (w) { yield* go(p, [[w.g - w.d * 1.6, w.j]], { raw: true }); yield* travel(p, ...at.el.head(false)); } yield* lift(p, at.el, false); yield* act; })(); }
+      if (at.el) { const act = p.act, w = at.way; p.lv = w ? top9 : at.el.hi ?? 1; p.y = floor(p); p.rot = w?.v ? angle(p.s, 0, -w.d) : !w && at.el.v ? angle(p.s, 0, -at.el.dir) : angle(p.s, w ? -w.d : -at.el.dir, 0); p.act = (function* () { if (w) { yield* go(p, [thru(w, -1.6)], { raw: true }); for (let k; (N9 ? p.lv !== at.el.hi : p.lv > 1) && (k = lifts(false, p.s, p.lv)[0]);) { yield* travel(p, ...k.head(false)); yield* lift(p, k, false); } yield* travel(p, ...at.el.head(false)); } yield* lift(p, at.el, false); yield* act; })(); }
       // 有時候是兩個人一起來，站著聊天
       if (!to.seat && !at.el && Math.random() < .3 && list.length + making < CAP) for (const k of [-1, 1]) { const s = to.s + k * .78, j = to.j + rnd(-.12, .12); if (!grid.free(s, j) || !spotFree(s, j, .5)) continue; const Q = await build(fresh()); if (now !== round || p.gone) { Q.dispose(); break; } const q = add(Q, seeded ? s : at[0] + .7, seeded ? j : at[1], p.rot); q.way = way; q.place = [s, j]; q.mood = 'idle'; q.mate = p; p.mate = q; p.lead = true; q.seed = p.seed; q.act = passenger(q, seeded); break; }
     } catch (e) { console.warn('[月台] 人物', e); } finally { making--; }
@@ -276,9 +278,9 @@ export async function createCrowd({ T, kind, scene, world, spot, end, grid, rout
   for (const o of strays) { const j = o.j ?? grid.width(o.s) / 2; let at = [o.s, j]; for (let r = 0; r < 4 && !grid.free(...at); r += .25) for (const k of [-1, 1]) for (const e of [-.4, 0, .4]) if (grid.free(o.s + k * r, j + e)) at = [o.s + k * r, j + e]; cat({ ...o, s: at[0], j: at[1] }); }
   if (guest) { const P = await props.guest(guest.kind, K, C); let at = null; for (let k = 0; k < 200 && !at; k++) { const s = guest.s + rnd(-3, 3), j = guest.j != null ? guest.j + rnd(-.5, .5) : rnd(.9, grid.width(s) - .9); if (grid.free(s, j)) at = [s, j]; } at ||= gates[0]; const p = add(P, at[0], at[1], angle(at[0], .2, -(guest.way || 1))); p.home = guest.s; p.way = guest.way || 1; p.mood = 'idle'; p.act = resident(p); }
   // 站廳裡坐著、站著等人的幾位，一直都在
-  if (hall) for (const [k, seat] of [...mix(hall.grid.list).slice(0, lite ? 1 : 3).map(c => [1, c]), ...Array(lite ? 1 : 3).fill([0])]) {
-    const P = await build(fresh()); let s, j; if (seat) { s = seat.s; j = seat.j; } else for (let n = 0; n < 60; n++) { const g = pick(hall.view); s = g.s + rnd(-3.5, 1) * g.dir; j = hall.jc + rnd(-6, 6); if (hall.grid.free(s, j) && !list.some(p => p.lv && Math.hypot(p.s - s, p.j - j) < 1.5)) break; }
-    const p = add(P, s, j, rnd(-3, 3)); p.lv = 1; p.y = hall.floor; p.stay = true; p.mood = seat ? 'idle' : 'phone'; p.fone = props.phone(); p.fone.visible = false; p.fone.want = p.fone.k = 0; P.mesh.add(p.fone); p.way = 0;
+  if (hall) for (const [k, seat] of [...mix(at9(top9).grid.list).slice(0, lite ? 1 : 3).map(c => [1, c]), ...Array(lite ? 1 : 3).fill([0])]) {
+    const P = await build(fresh()); let s, j; if (seat) { s = seat.s; j = seat.j; } else for (let n = 0; n < 60; n++) { const g = pick(at9(top9).view); s = g.s + rnd(-3.5, 1) * g.dir; j = at9(top9).jc + rnd(-6, 6); if (at9(top9).grid.free(s, j) && !list.some(p => p.lv && Math.hypot(p.s - s, p.j - j) < 1.5)) break; }
+    const p = add(P, s, j, rnd(-3, 3)); p.lv = top9; p.y = floor(p); p.stay = true; p.mood = seat ? 'idle' : 'phone'; p.fone = props.phone(); p.fone.visible = false; p.fone.want = p.fone.k = 0; P.mesh.add(p.fone); p.way = 0;
     if (seat) settle(p, seat); else play(p, pick(['cell_phone_textmessage', 'cell_phone_textmessage', 'idle_waiting_01']), { at: -1 }); p.act = (function* () { for (;;) { if (p.seat) yield* linger(p); else yield* rest(p, 20); } })();
   }
   hide();

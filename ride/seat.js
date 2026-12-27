@@ -623,7 +623,7 @@
       wasRate = rate;
       const w = world(), me = w?.RideSeat?.me, sky = w?.RideEnv?.look;
       if (keys.size) { const x = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0); if (x) w.RideSeat.look(-x * dt * innerHeight * 1.15, 0); }
-      if (me && w.RideSeat.trains) { const e = w.RideSeat.end; rec.sound?.frame(dt, { s: me.s, yaw: me.yaw, turn: me.turn, step: me.step, pace: me.pace, way: e.side, lat: e.side * (e.d + me.j), j: me.j, out: e.side, lv: me.lv, up: w.RideSeat.hall ? me.y / w.RideSeat.hall.floor : 0 }, w.RideSeat.trains.list, { rain: clamp(w.RideEnv?.state?.wx?.rain ?? w.RideEnv?.look?.rain ?? 0), night: (sky?.tod ?? 12) < 5.6 || (sky?.tod ?? 12) > 18.2, fast: rate > 1.5, next: rec.next, folk: w.RideSeat.folk?.list, unit: unitOf, left: leftOf }); }
+      if (me && w.RideSeat.trains) { const e = w.RideSeat.end; rec.sound?.frame(dt, { s: me.s, yaw: me.yaw, turn: me.turn, step: me.step, pace: me.pace, way: e.side, lat: e.side * (e.d + me.j), j: me.j, out: e.side, lv: me.lv, up: w.RideSeat.hall ? Math.min(1, Math.abs(me.y / (w.RideSeat.hall.floor || 5))) : 0 }, w.RideSeat.trains.list, { rain: clamp(w.RideEnv?.state?.wx?.rain ?? w.RideEnv?.look?.rain ?? 0), night: (sky?.tod ?? 12) < 5.6 || (sky?.tod ?? 12) > 18.2, fast: rate > 1.5, next: rec.next, folk: w.RideSeat.folk?.list, unit: unitOf, left: leftOf }); }
       if (cam.on) lens(); else if (!el.classList.contains('quiet') && now > quiet && !el.querySelector(':is(.tools,.plate,.side) :focus-visible')) { el.classList.add('quiet'); $('.tip').classList.remove('on'); }
     }
 

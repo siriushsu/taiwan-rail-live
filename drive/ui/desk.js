@@ -15,7 +15,7 @@ const two = (n) => String(Math.floor(n)).padStart(2, '0');
 const clock = (sec) => { const s = ((Math.round(sec) % 86400) + 86400) % 86400; return [`${two(s / 3600)}:${two((s / 60) % 60)}`, `:${two(s % 60)}`]; };
 const text = (el, v) => { if (el.textContent !== v) el.textContent = v; };
 const ARROW = '<svg class="dk-me" viewBox="-10 -10 20 20" width="20" height="20" aria-hidden="true"><path d="M0-8L6 6L0 3L-6 6Z"/></svg>';   // 自己的位置，尖的那頭是車頭
-const MATE = 'M0-6L4.4 4.6L0 2.4L-4.4 4.6Z';               // 其他列車：小一號，用這條線的顏色，尖的那頭也是車頭
+const MATE = 'M0-7L5.2 5.2L0 2.6L-5.2 5.2Z';               // 其他列車：小一號、空心，尖的那頭也是車頭
 const esc = (s) => s.replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // 由小到大的數列裡，v 落在第幾格、那一格的幾成
@@ -39,12 +39,13 @@ async function loadRoute(run, lines, dirs) {
       const point = (s) => { const at = find(S, s); return [mix(path.map((p) => p[0]), at), mix(path.map((p) => p[1]), at), s]; };
       const [from, to] = [stations[a].s, stations[b].s];
       return {
-        color, points: [point(from), ...path.filter((p) => p[3] > from && p[3] < to).map((p) => [p[0], p[1], p[3]]), point(to)],
+        color, whole: path.map((p) => [p[0], p[1], p[3]]), points: [point(from), ...path.filter((p) => p[3] > from && p[3] < to).map((p) => [p[0], p[1], p[3]]), point(to)],
         stops: run.legs.slice(first, last + 1).flatMap((l, i) => [...(first + i ? [] : [{ name: l.from, s: from, end: true }]), ...(l.stops ? [{ name: l.to, s: stations[l.legIndex + 1].s, end: first + i === run.legs.length - 1 }] : [])]),
       };
     })),
   ]);
-  return { parts, coast: base.land.map(pairs), near: base.lines.filter((x) => !own.includes(x.id)).map((x) => ({ color: x.c, points: pairs(x.p) })) };
+  // 自己這條線在這趟之外的部分也淡淡畫出來，上面的車才有路可走
+  return { parts, coast: base.land.map(pairs), near: [...base.lines.filter((x) => !own.includes(x.id)).map((x) => ({ color: x.c, points: pairs(x.p) })), ...parts.map((p) => ({ color: p.color, points: p.whole }))] };
 }
 
 /** 畫一次；之後只移動自己與其他列車的位置，走過的那段換成灰色細線 */
@@ -57,13 +58,15 @@ function drawMap(host, { parts, coast, near }) {
   const seen = (list) => { const p = list.map(([x, y]) => [px(x), py(y)]), [a, b, c, e] = box(p); return a < w && b > 0 && c < H && e > 0 && d(thin(p)); };
   const shore = coast.map(seen).filter(Boolean).map((r) => `${r}Z`).join(''), others = near.map((x) => ({ color: x.color, d: seen(x.points) })).filter((x) => x.d);
 
-  const ways = parts.map(({ points, color, stops }) => {
+  const ways = parts.map(({ points, whole, color, stops }) => {
     const way = thin(points.map(([x, y, s]) => [px(x), py(y), s])), L = [0];
     for (let i = 1; i < way.length; i++) L.push(L[i - 1] + Math.hypot(way[i][0] - way[i - 1][0], way[i][1] - way[i - 1][1]));
     const [X, Y, S] = [0, 1, 2].map((n) => way.map((p) => p[n]));
     // 第 l 像素的位置與方向
     const at = (l) => { const a = find(L, l), p = find(L, l - 4), q = find(L, l + 4); return { x: mix(X, a), y: mix(Y, a), turn: Math.atan2(mix(X, q) - mix(X, p), mix(Y, p) - mix(Y, q)) }; };
-    return { color, d: d(way), L, S, at, size: L.at(-1), upto: (l) => { const p = at(l); return d([...way.slice(0, find(L, l)[0] + 1), [p.x, p.y]]); }, stops: stops.map((s) => ({ ...s, ...at(mix(L, find(S, s.s))) })) };
+    // 整條線上里程 s 的位置與方向，其他列車用
+    const [ax, ay, all] = [px, py, (v) => v].map((f, n) => whole.map((p) => f(p[n]))), spot = (s) => { const a = find(all, s), p = find(all, s - 4 / k), q = find(all, s + 4 / k); return { x: mix(ax, a), y: mix(ay, a), turn: Math.atan2(mix(ax, q) - mix(ax, p), mix(ay, p) - mix(ay, q)) }; };
+    return { color, spot, d: d(way), L, S, at, size: L.at(-1), upto: (l) => { const p = at(l); return d([...way.slice(0, find(L, l)[0] + 1), [p.x, p.y]]); }, stops: stops.map((s) => ({ ...s, ...at(mix(L, find(S, s.s))) })) };
   });
   const stops = ways.flatMap((p) => p.stops), apart = ways.reduce((n, p) => n + p.size, 0) / stops.length;
   const notch = apart < 5 ? '' : stops.filter((s) => !s.end).map(({ x, y, turn }) => { const [a, b] = [Math.cos(turn) * 3.2, Math.sin(turn) * 3.2]; return `M${(x - a).toFixed(1)} ${(y - b).toFixed(1)}L${(x + a).toFixed(1)} ${(y + b).toFixed(1)}`; }).join('');
@@ -98,20 +101,20 @@ function drawMap(host, { parts, coast, near }) {
 
   const svg = (cls, body) => `<svg class="${cls}" viewBox="0 0 ${w} ${H}" width="${w}" height="${H}" aria-hidden="true">${body}</svg>`;
   host.innerHTML = svg('dk-land', `<path class="shore" d="${shore}"/>${others.map((x) => `<path class="rim" d="${x.d}"/>`).join('')}${others.map((x) => `<path class="near" d="${x.d}" stroke="${x.color}"/>`).join('')}`)
-    + svg('dk-way', `${ways.map((p) => `<path class="rim" d="${p.d}"/>`).join('')}${ways.map((p) => `<path d="${p.d}" stroke="${p.color}"/>`).join('')}${ways.map(() => '<g class="past"><path/><path/></g>').join('')}<path class="notch" d="${notch}"/>${stops.filter((s) => s.end).map((s) => `<circle cx="${s.x.toFixed(1)}" cy="${s.y.toFixed(1)}" r="4"/>`).join('')}${labels.join('')}`)
-    + (corner ? svg('dk-isle', `<rect x="${corner.a}" y="${corner.b}" width="${broad}" height="${tall}" rx="4"/><path d="${d(thin(isle.map(([x, y]) => small(x, y))))}Z"/><circle r="3"/>`) : '') + svg('dk-mates', '') + ARROW;
+    + svg('dk-way', `${ways.map((p) => `<path class="rim" d="${p.d}"/>`).join('')}${ways.map((p) => `<path d="${p.d}" stroke="${p.color}"/>`).join('')}${ways.map(() => '<g class="past"><path/><path/></g>').join('')}<path class="notch" d="${notch}"/>${stops.filter((s) => s.end).map((s) => `<circle cx="${s.x.toFixed(1)}" cy="${s.y.toFixed(1)}" r="4"/>`).join('')}${labels.join('')}`) + svg('dk-mates', '')
+    + (corner ? svg('dk-isle', `<rect x="${corner.a}" y="${corner.b}" width="${broad}" height="${tall}" rx="4"/><path d="${d(thin(isle.map(([x, y]) => small(x, y))))}Z"/><circle r="3"/>`) : '') + ARROW;
   const past = [...host.querySelectorAll('.past')], me = host.querySelector('.dk-me'), dot = host.querySelector('.dk-isle circle');
   let was = '';
   const crowd = host.querySelector('.dk-mates');
-  // list：[{ part 第幾條線, s 里程, way 1 同向、-1 對向 }]。只畫看得到的這一段
+  // list：[{ part 第幾條線, s 里程, way 1 同向、-1 對向 }]。只畫圖框裡的
   const mates = (list) => {
-    const seen = list.filter(({ part, s }) => s >= ways[part].S[0] && s <= ways[part].S.at(-1));
+    const seen = list.map(({ part, s, way }) => ({ ...ways[part].spot(s), way })).filter(({ x, y }) => x > 0 && x < w && y > 0 && y < H);
     while (crowd.childElementCount < seen.length) crowd.append(document.createElementNS('http://www.w3.org/2000/svg', 'path'));
     [...crowd.children].forEach((e, i) => {
       e.style.display = seen[i] ? '' : 'none';
       if (!seen[i]) return;
-      const { part, s, way } = seen[i], p = ways[part], { x, y, turn } = p.at(mix(p.L, find(p.S, s)));
-      e.setAttribute('d', MATE); e.setAttribute('fill', p.color);
+      const { x, y, turn, way } = seen[i];
+      e.setAttribute('d', MATE);
       e.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(turn * 180 / Math.PI + (way < 0 ? 180 : 0)).toFixed(0)})`);
     });
   };

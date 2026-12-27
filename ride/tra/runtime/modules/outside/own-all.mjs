@@ -40,7 +40,7 @@ function halfOf(all) {
 }
 export function noseOf(parts, body, atlas, i) {
   if (!parts[i].cab) return null; const g = body.geometry, P = g.attributes.position, U = g.attributes.uv, tag = g.attributes.tag136, pts = [], all = [];
-  for (let v = 0; v < P.count; v++) if (tag.getX(v) === i && tag.getY(v) === 5 && U.getX(v) < 461 / 1024 && U.getY(v) < 531 / 1024) { all.push([P.getX(v), P.getY(v), P.getZ(v)]); if (Math.abs(P.getX(v)) < .5) pts.push([P.getY(v), P.getZ(v), U.getY(v)]); }
+  for (let v = 0; v < P.count; v++) if (tag.getX(v) === i && tag.getY(v) === 5 && P.getZ(v) > 0 && U.getX(v) < 461 / 1024 && U.getY(v) < 531 / 1024) { all.push([P.getX(v), P.getY(v), P.getZ(v)]); if (Math.abs(P.getX(v)) < .5) pts.push([P.getY(v), P.getZ(v), U.getY(v)]); }
   if (pts.length < 4) return null; pts.sort((a, b) => a[0] - b[0]); const read = (key, x, out) => { const q = [...pts].sort((a, b) => a[key] - b[key]); let k = q.findIndex(p => p[key] >= x); if (k < 1) return q[k ? q.length - 1 : 0][out]; const [a, b] = [q[k - 1], q[k]], d = b[key] - a[key]; return d < 1e-5 ? Math.max(a[out], b[out]) : a[out] + (b[out] - a[out]) * (x - a[key]) / d; };
   const { data, width: N } = atlas.light.image, k = N / 1024; let lo = 1e9, hi = -1; for (const x of [150, 231, 312]) for (let y = 40; y < 420; y++) if (data[(Math.round(y * k) * N + Math.round(x * k)) * 2 + 1] < 110) { lo = Math.min(lo, y); hi = Math.max(hi, y); }
   if (hi < 0) return null; return { at: y => read(0, y, 1), half: halfOf(all), glass: [read(2, hi / 1024, 0), read(2, lo / 1024, 0)] };

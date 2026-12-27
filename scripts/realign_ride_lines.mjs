@@ -40,7 +40,8 @@ const stale = (ways, i, E, N) => { if (!touched[ways[i]]) return 0; const n = ne
 const ease = (s, [lo, hi, soft0, soft1]) => { const f = Math.max(0, Math.min(1, soft0 ? (s - lo) / EASE : 1, soft1 ? (hi - s) / EASE : 1)); return f * f * (3 - 2 * f); };
 const lerp = (list, s) => { const i = Math.min(list.length - 2, find(list, s, 3)), p = list[i], q = list[i + 1], f = (s - p[3]) / (q[3] - p[3] || 1); return [0, 1, 2].map(k => p[k] + (q[k] - p[k]) * f); };
 // runs＝[起, 迄, 股道]…；回傳要搬的里程範圍，與這段裡離新位置最遠多少
-const active = (runs, at) => { const ways = runs.map(r => r[2]), out = []; let worst = 0; runs.forEach(([a, b], i) => { if (!touched[ways[i]]) return; for (let s = a; s <= b; s += KNOT / 2) { const p = at(s), d = stale(ways, i, p[0], p[1]); if (!d) continue; worst = Math.max(worst, d); const v = out.at(-1); if (v && s - v[1] < 4 * EASE) { v[1] = s; v[2] = Math.max(v[2], d); } else out.push([s, s, d]); } });
+// --check 不量只有一個點的股段：那是換股的端點，道岔搬走後它標的是還沒走到的那一股
+const active = (runs, at) => { const ways = runs.map(r => r[2]), out = []; let worst = 0; runs.forEach(([a, b], i) => { if (!touched[ways[i]] || CHECK && b - a < .01) return; for (let s = a; s <= b; s += KNOT / 2) { const p = at(s), d = stale(ways, i, p[0], p[1]); if (!d) continue; worst = Math.max(worst, d); const v = out.at(-1); if (v && s - v[1] < 4 * EASE) { v[1] = s; v[2] = Math.max(v[2], d); } else out.push([s, s, d]); } });
   const end = runs.at(-1)[1], start = runs[0][0]; return {worst: worst > MOVED ? worst : 0, ways, ranges: out.filter(v => v[2] > MOVED).map(([a, b]) => [Math.max(start, a - EASE), Math.min(end, b + EASE), a - EASE > start, b + EASE < end])}; };
 // 道岔可能沿線搬了幾十公尺：前後兩股的交界改到共用節點的新位置
 const rejoin = (runs, at) => { for (let i = 1; i < runs.length; i++) { const [p, q] = [runs[i - 1], runs[i]]; if (!touched[p[2]] || !touched[q[2]]) continue; const o = at(q[0]), u = lineOf(p[2], after), v = lineOf(q[2], after); let node = null, near = 200;

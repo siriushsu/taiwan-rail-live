@@ -24,7 +24,7 @@ const ALISHAN = { id: 'dl39', dB: 2.5, tunnel: -4 };
 export const CARS = {
   'thsr-700t': { id: '700t', dB: 3 },
   'tymc-commuter': { id: 'airportlocal', dB: 4.5, tunnel: -1 }, 'tymc-express': { id: 'airportexpress', dB: 4.5, tunnel: -2 },
-  bt370: { id: 'wenhu', dB: 1, tunnel: -1.5 }, val256: { id: 'val256', dB: 5, tunnel: -0.5 },
+  bt370: { id: 'wenhu', dB: -1, tunnel: -1.5 }, val256: { id: 'val256', dB: 5, tunnel: -0.5 },
   y100: { id: 'y100', dB: 3.5 }, sanying: { id: 'sanying', dB: 4 }, 'tmrt-green': { id: 'taichung', dB: 4.5, tunnel: -1 },
   'danhai-lrt': { id: 'danhai', dB: 4.5 }, 'ankeng-lrt': { id: 'ankeng', dB: 4.5 }, 'klrt-urbos3': { id: 'caf', dB: 5.5, tunnel: -4.5 }, 'klrt-citadis': { id: 'citadis', dB: 5.5, tunnel: -4.5 },
   'alishan-dl': ALISHAN, 'alishan-fusen': ALISHAN, 'alishan-xuyue': ALISHAN,

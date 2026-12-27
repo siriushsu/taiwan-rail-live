@@ -31,6 +31,17 @@
     }
     return out.filter((p, i) => !out.slice(0, i).some(o => Math.abs(o.s - p.s) < 25));
   }
+  // 本線上沒有道岔，但旁邊兩股靠到不足 2.4 公尺（只有道岔才會這麼近）、或有股道橫越本線：這一頭一樣是站場，要有進站、出發號誌機
+  function busy(t, from, to) {
+    let was = new Map();
+    for (let s = from; s <= to; s += STEP / 2) {
+      const now = new Map(rails(t, s).filter(([d]) => Math.abs(d) < 9).map(([d, id]) => [id, d])), D = [...now.values()].filter(d => Math.abs(d) > 2.8).sort((a, b) => a - b);
+      if (D.some((d, i) => i && d - D[i - 1] > .5 && d - D[i - 1] < 2.4)) return true;
+      for (const [id, d] of now) if (was.has(id) && d * was.get(id) < 0 && Math.abs(d - was.get(id)) < 2) return true;
+      was = now;
+    }
+    return false;
+  }
   // 電桿每 50 公尺一根，號誌機一律立在兩根中間；dir 是往哪個方向挪
   function between(t, s, dir) { const p = t.phase23 || 0, k = (s + p - POLE / 2) / POLE; return (dir > 0 ? Math.ceil(k) : Math.floor(k)) * POLE + POLE / 2 - p; }
   function outside(t, s, dir) { for (let i = 0; i < 7; i++, s += dir * POLE) if (t.kind(s) !== 2 && t.kind(s + 12) !== 2 && t.kind(s - 12) !== 2) return s; return null; }
@@ -40,7 +51,7 @@
   function layout(t) {
     const [stopA, stopB] = halts(t);
     const L = t.length, end = t.style.trackEnd - 30, A = t.style.from, B = t.style.to, near = points(t, -130, Math.min(L / 2, 1000)), far = points(t, Math.max(L / 2, L - 1100), Math.min(end, L + 900));
-    const out1 = near.filter(p => p.s > 0), in2 = far.filter(p => p.s < L), out2 = far.filter(p => p.s >= L), yard1 = near.length > 0, yard2 = far.length > 0;
+    const out1 = near.filter(p => p.s > 0), in2 = far.filter(p => p.s < L), out2 = far.filter(p => p.s >= L), yard1 = near.length > 0 || busy(t, -130, Math.min(L / 2, 1000)), yard2 = far.length > 0 || busy(t, Math.max(L / 2, L - 1100), Math.min(end, L + 900));
     let twin = 0, all = 0; for (let s = L * .25; s <= L * .75; s += 100) { all++; const r = rails(t, s).map(v => v[0]).filter(d => d > 2.8 && d < 9); if (r.length || t.kind(s) === 2 && rails(t, s).length) twin++; }
     const double = twin / Math.max(1, all) > .5, list = [];
     const add = (s, kind, way, dir) => { s = between(t, s, dir); s = outside(t, s, dir); if (s != null && s > -120 && s < end && !list.some(x => x.way === way && Math.abs(x.s - s) < 160)) list.push({ s, kind, way }); };
@@ -55,8 +66,9 @@
       const own = list.filter(x => x.way === way).map(x => x.s), a = Math.max(0, ...own.filter(s => s < L / 2)), b = Math.min(L, ...own.filter(s => s > L / 2)), n = Math.max(1, Math.round((b - a) / SPAN));
       for (let i = 1; i < n; i++) add(a + (b - a) * i / n, "block", way, way);
     }
+    // 兩股靠得太近、柱子沒地方立的，往站外挪一到三根電桿的距離
+    for (const x of list) { seat(t, x, double); const dir = x.kind === "home" ? -x.way : x.way; for (let i = 0, s = x.s; i < 3 && x.J == null; i++) { s = outside(t, s + dir * POLE, dir); if (s == null || s <= -120 || s >= end || list.some(y => y !== x && y.way === x.way && Math.abs(y.s - s) < 160)) break; const y = { ...x, s }; seat(t, y, double); if (y.J != null) Object.assign(x, y); } }
     list.sort((x, y) => x.s - y.s);
-    for (const x of list) seat(t, x, double);
     for (const e of [A, B]) if (e?.side && t.kind(e.s) !== 2) list.push({ s: e.s + front(e) - 1.2, kind: "go", way: 1, J: e.side * (e.d + 1.35), track: 0, deck: e.h, lamp: e.h + 2.55, at: e });
     return { list: list.filter(x => x.J != null), double, turnouts: [...near, ...far].filter(p => t.kind(p.s) !== 2) };
   }

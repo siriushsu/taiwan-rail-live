@@ -32,6 +32,7 @@
 .dg-why > span { display: inline-block; }
 .dg:is(:lang(en), :lang(ko)) .dg-why > span { display: inline; }
 .dg:lang(ko) .dg-why { word-break: keep-all; }
+.dg:lang(ja) :is(.dg-text, .dg-why) { word-break: auto-phrase; }   /* 日文照詞斷行，不從「なので」中間斷開 */
 .dg-switch { grid-area: switch; display: grid; place-items: center; align-content: center; gap: 3px; min-width: 50px; min-height: 44px; padding: 0 2px; border: 0; border-radius: 10px; background: none; color: var(--dc-navy, var(--navy)); font: 800 min(calc(13px * var(--ui)), 16px)/1.1 var(--font); white-space: nowrap; pointer-events: auto; touch-action: manipulation; cursor: pointer; }
 .dg-switch i { position: relative; width: 38px; height: 20px; border-radius: 10px; background: color-mix(in srgb, var(--muted) 55%, var(--paper)); transition: background .15s; }
 .dg-switch i::after { content: ""; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .15s; }

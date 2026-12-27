@@ -431,7 +431,7 @@
    "to": "彰化",
    "length": 90261,
    "legs": 17,
-   "limits": 30,
+   "limits": 29,
    "kmh": [
     80,
     130
@@ -450,7 +450,7 @@
    "to": "竹南",
    "length": 90234,
    "legs": 17,
-   "limits": 29,
+   "limits": 30,
    "kmh": [
     75,
     130
@@ -469,15 +469,15 @@
    "to": "車埕",
    "length": 29589,
    "legs": 6,
-   "limits": 16,
+   "limits": 15,
    "kmh": [
     45,
     70
    ],
    "grade": 26.8,
    "src": {
-    "line": 89,
-    "curve": 11
+    "line": 90,
+    "curve": 10
    }
   },
   {
@@ -488,15 +488,15 @@
    "to": "二水",
    "length": 29590,
    "legs": 6,
-   "limits": 16,
+   "limits": 15,
    "kmh": [
     45,
     70
    ],
    "grade": 26.8,
    "src": {
-    "line": 88,
-    "curve": 12
+    "line": 90,
+    "curve": 10
    }
   },
   {
@@ -543,7 +543,7 @@
    "to": "彰化",
    "length": 85521,
    "legs": 22,
-   "limits": 17,
+   "limits": 15,
    "kmh": [
     80,
     130
@@ -570,8 +570,8 @@
    ],
    "grade": 23.3,
    "src": {
-    "curve": 5,
-    "line": 61,
+    "curve": 6,
+    "line": 60,
     "osm": 34
    }
   },
@@ -640,7 +640,7 @@
    "to": "花蓮",
    "length": 79407,
    "legs": 12,
-   "limits": 25,
+   "limits": 23,
    "kmh": [
     75,
     130
@@ -660,15 +660,15 @@
    "to": "枋寮",
    "length": 61191,
    "legs": 20,
-   "limits": 14,
+   "limits": 12,
    "kmh": [
     75,
     120
    ],
    "grade": 11.3,
    "src": {
-    "line": 96,
-    "curve": 4
+    "line": 97,
+    "curve": 3
    }
   },
   {
@@ -812,9 +812,9 @@
    "to": "臺東",
    "length": 97891,
    "legs": 11,
-   "limits": 33,
+   "limits": 34,
    "kmh": [
-    65,
+    70,
     110
    ],
    "grade": 21.9,
@@ -888,7 +888,7 @@
    "to": "竹南",
    "length": 125347,
    "legs": 36,
-   "limits": 75,
+   "limits": 76,
    "kmh": [
     30,
     130
@@ -928,7 +928,7 @@
    "to": "高雄",
    "length": 189058,
    "legs": 45,
-   "limits": 44,
+   "limits": 40,
    "kmh": [
     55,
     130
@@ -948,15 +948,15 @@
    "to": "彰化",
    "length": 189062,
    "legs": 45,
-   "limits": 47,
+   "limits": 46,
    "kmh": [
     75,
     130
    ],
    "grade": 12.6,
    "src": {
-    "curve": 4,
-    "line": 96
+    "curve": 5,
+    "line": 95
    }
   },
   {

@@ -1,3 +1,4 @@
+import {cabMotion} from './cab-motion.mjs'
 import {compile} from './c15m-model.mjs'
 import {createFeed,steer} from './feed.mjs'
 import {around,dress,lay} from './joint.mjs'
@@ -200,7 +201,7 @@ function runtime(model,q,done,fail,feed,road,pathOf){
   if(next()?.key!==p.key||p.key!==data.step.key)throw Error('行程順序不符')
   const old=active
   retiring=true
-  previous=seeking?null:window.ride.cam90
+  previous=seeking?null:window.ride.trip.eye23
   if(old.route!==data.route){
    delete old.route.p
    if(window.curve90Data)delete window.curve90Data[old.route.id]
@@ -302,10 +303,12 @@ function runtime(model,q,done,fail,feed,road,pathOf){
   stats.retired++
   requestAnimationFrame(()=>requestAnimationFrame(()=>{event.after=memory();retiring=false}))
  }
+ const orientCab=group.startsWith('tra-')&&!q.has('drive')&&!q.has('seat')&&!window.sleighRide?cabMotion():null
  // 折返保留乘客座向。轉轍兩側的切線誤差依離開距離逐步歸零。
  function orient(cam,n,state){
+  orientCab?.(cam,n,state)
   if(previous){
-   const delta=cam.quaternion.clone().fromArray(previous.q).multiply(cam.quaternion.clone().invert())
+   const delta=previous.clone().multiply(cam.quaternion.clone().invert())
    n.join23=delta;previous=null
   }
   if(n.join23){
@@ -313,6 +316,10 @@ function runtime(model,q,done,fail,feed,road,pathOf){
    if(f===1)delete n.join23
    else cam.quaternion.premultiply(n.join23.clone().slerp(cam.quaternion.clone().identity(),f*f*(3-2*f)))
   }
+  // 靠窗與車外在這個函式之後才接手。若保存最後畫出的方向，過站時
+  // 會再套一次側窗角度，切回車頭也得多走 32 m 才會回正。
+  n.eye23??=cam.quaternion.clone()
+  n.eye23.copy(cam.quaternion)
  }
  function scheduled(){
   const k=legs.filter(l=>l.index>=step.index&&l.b.stop)

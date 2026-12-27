@@ -267,7 +267,7 @@ export async function ride(dirId, vehicle, { from = 0, to, service = null, assis
 
 // 這條線現在真的在跑的車優先
 const usual = (id) => vehiclesForLine(id, { realOnly: true }).sort((a, b) => b.active - a.active)[0] ?? vehiclesForLine(id)[0];
-// 從地圖接手：把車放在車窗軌道上的某一點（旁邊差 8 公尺，像在隔壁股），換成經緯度交給開車頁，看它接在同一個地方、同樣的速度
+// 從地圖接手：把車放在車窗軌道上的某一點（旁邊差 8 公尺，像在隔壁股），換成經緯度交給開車頁，看它接在同一個地方、同樣的速度。地圖給的站間比例只是粗估，站間那種故意差 420 公尺
 const lonLat = ([E, N]) => { let at = placeAt([[E, N, 0, 0]], 0); for (let i = 0; i < 4; i++) { const [e, n] = tm2(...at); at = [at[0] + (E - e) / 102000, at[1] + (N - n) / 110800]; } return at; };
 async function fromMap(id, all) {
   const path = await pathOf(id), { stations } = (await network()).dirs.get(id), out = [];
@@ -280,7 +280,7 @@ async function fromMap(id, all) {
   for (const [name, s, l, part] of cases) {
     if (!l) continue;
     const mean = size(l) / (l.arr - l.dep) * 3.6, kmh = name === '停站' ? 0 : name === '剛離站' ? 12 : name === '快到站' ? Math.max(40, mean) : mean, [lon, lat] = point(stations[l.legIndex].s + part * size(l));
-    const q = new URLSearchParams({ line: id, stop: l.legIndex, sec: l.dep + (l.arr - l.dep) * part, no: s.no ?? '', from: 'map', at: `${lon.toFixed(6)},${lat.toFixed(6)}`, f: Math.min(1, part + 0.03).toFixed(4), ...(kmh ? { kmh: Math.round(kmh) } : { halt: 1 }) });
+    const q = new URLSearchParams({ line: id, stop: l.legIndex, sec: l.dep + (l.arr - l.dep) * part, no: s.no ?? '', from: 'map', at: `${lon.toFixed(6)},${lat.toFixed(6)}`, f: Math.min(1, part + (name === '站間' ? 420 / size(l) : 0.03)).toFixed(4), ...(kmh ? { kmh: Math.round(kmh) } : { halt: 1 }) });
     const taken = await takeover(q, { date: DATE }), next = s.legs[l.k + 1], first = taken && taken.service.legs.find((x) => x.dirId === taken.dirId && x.legIndex === taken.fromStop);
     let begin = null;
     const check = () => {
@@ -288,7 +288,7 @@ async function fromMap(id, all) {
       if (taken.jump === 'next' || taken.jump === 'last') return name !== '快到站' && `不該跳（${taken.jump}）`;
       if (taken.jump) return `不該跳（${taken.jump}）`;
       const { stopA, stopB, length } = begin.geo, off = Math.abs((begin.s - stopA) / (stopB - stopA) * length - part * size(l)), slow = kmh - begin.v * 3.6;
-      gaps.push(off); slows.push([slow, id, name, kmh]);
+      gaps.push(off); slows.push([slow, id, name, kmh]); if (taken.spot?.kmh - begin.v * 3.6 > 5) said.push(`${id} ${name} 寫 ${Math.round(taken.spot.kmh)} 實際 ${Math.round(begin.v * 3.6)}`);
       return off > 5 + begin.v / 5 ? `接手的位置差 ${Math.round(off)} 公尺` : begin.phase !== 'running' ? `不是在跑（${begin.phase}）` : slow > 2 && begin.v * 3.6 < 0.95 * begin.guide ? `慢了 ${Math.round(slow)} km/h` : null;
     };
     if (!taken) { console.log(`✗ ${id} 從地圖接不起來（${name}）`); process.exitCode = 1; continue; }
@@ -298,7 +298,7 @@ async function fromMap(id, all) {
   }
   return out;
 }
-const gaps = [], slows = [], tally = {};
+const gaps = [], slows = [], said = [], tally = {};
 const jobs = [];
 if (!MAIN) { /* 只借 ride */ } else if (only && !has('--takeover')) {
   const vehicle = car ? byId(car) : usual(only), track = await loadTrack(only);
@@ -355,6 +355,6 @@ for (const [id, vehicle, where] of jobs.filter((_, i) => i % parts === part - 1)
 if (MAIN) console.log(`\n${ran} 趟，${ran - red} 趟開得完，${red} 趟有問題`);
 if (gaps.length) {
   gaps.sort((a, b) => a - b); slows.sort((a, b) => b[0] - a[0]);
-  console.log(`從地圖接手 ${JSON.stringify(tally)}：半路接手 ${gaps.length} 趟，位置差中位 ${gaps[gaps.length >> 1].toFixed(1)} m、最大 ${gaps.at(-1).toFixed(1)} m；比地圖慢超過 2 km/h 的 ${slows.filter((x) => x[0] > 2).length} 趟（那裡的速限或煞車線比較低），最多 ${slows.slice(0, 3).map(([d, id, name, v]) => `${id} ${name} ${Math.round(v)}→${Math.round(v - d)}`).join('、')}`);
+  console.log(`從地圖接手 ${JSON.stringify(tally)}：半路接手 ${gaps.length} 趟，位置差中位 ${gaps[gaps.length >> 1].toFixed(1)} m、最大 ${gaps.at(-1).toFixed(1)} m；比地圖慢超過 2 km/h 的 ${slows.filter((x) => x[0] > 2).length} 趟（那裡的速限或煞車線比較低），最多 ${slows.slice(0, 3).map(([d, id, name, v]) => `${id} ${name} ${Math.round(v)}→${Math.round(v - d)}`).join('、')}；說明頁寫的時速差超過 5 km/h 的 ${said.length} 趟 ${said.slice(0, 4).join('、')}`);
 }
 if (off.length) { off.sort((a, b) => a - b); console.log(`${off.length} 站停偏：中位 ${off[off.length >> 1].toFixed(2)} m、九成在 ${off[Math.floor(off.length * 0.9)].toFixed(2)} m 內、最大 ${off.at(-1).toFixed(2)} m`); }

@@ -368,6 +368,9 @@ export async function mount90(scene, trip, old) {
             c.object.matrixAutoUpdate = false;
             g.add(c.object);
           });
+          // 車體要到第一次更新位置才掛進場景，下一段路預先準備時就漏了它，換過去那一格才第一次畫。先掛上並藏好，輪到它出場才顯示
+          r.update?.();
+          g.visible = false;
           root.add(g);
           tr.group = g;
           tr.built = true;

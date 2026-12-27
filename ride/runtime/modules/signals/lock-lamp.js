@@ -5,7 +5,7 @@
 // 列車接近時正線路徑會自動開通，乘客看到的一定是要通過的那一刻，所以燈固定亮著。道岔位置在 switches.js。
 (() => {
   "use strict";
-  const S = { v: 1, on: true, error: null, job: null };
+  const S = { v: 1, on: true, error: null, job: null, next: null };
   let T = null, kit = null;
   const known = new WeakSet();
 
@@ -90,10 +90,13 @@
 
   // ───────────────────────── 掛上與拆下 ─────────────────────────
   function leave() { S.job?.root.removeFromParent(); S.job = null; }
+  function drop() { S.next?.root.removeFromParent(); S.next = null; }
+  // 下一段還在預備時就先蓋好，跟著那一段一起編譯。等換過去才蓋，第一次遇到道岔的那一格會停住
+  function early(sc, t) { if (!S.on || S.error || !T || !t?.style) return; drop(); try { S.next = build(sc, t); } catch (e) { S.error = String(e?.stack || e); console.error("[道岔燈] 停用：" + S.error); } }
   function frame(sc) {
     // 換場景的第一格，ride 還是上一段的，要看 core90 的
     const t = window.core90?.trip || window.ride?.trip; if (!t?.style || window.lean90?.scene !== sc) return;
-    if (S.job?.t !== t) { leave(); S.job = build(sc, t); }
+    if (S.job?.t !== t) { leave(); if (S.next?.t !== t) drop(); S.job = S.next || build(sc, t); S.next = null; }
     shine(S.job, (window.ride?.trip === t ? window.ride.state?.s : null) ?? t.clock(window.core90.t).s);
   }
   function hook(sc) {
@@ -103,5 +106,5 @@
   }
   (function find() { if (!S.on) return; requestAnimationFrame(find); if (T) for (const sc of window.RideEnv2?.scenes || []) if (sc.fog && !known.has(sc)) hook(sc); })();
   const ready = import(new URL("three.js", document.baseURI).href).then(m => { T = m; }).catch(e => { S.on = false; S.error = String(e); });
-  window.RideLockLamp = { v: 1, state: S, ready, stop() { S.on = false; leave(); } };
+  window.RideLockLamp = { v: 1, state: S, ready, early, stop() { S.on = false; leave(); drop(); } };
 })();

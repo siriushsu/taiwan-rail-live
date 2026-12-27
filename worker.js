@@ -8351,7 +8351,7 @@ const CROWD = {
   FUTURE_SEC: 60,         // 比現在晚超過 1 分的點（手機時鐘錯）不收
   MAX_AGE: 300,           // /api/tra-crowd 只列最新一點 ≤ 300 秒的車
   STILL_M: 50,            // 50 m 內算沒動
-  STILL_SEC: 120,         // 沒動超過 2 分、官方已報離開那一站 → 下車忘了停錄
+  STILL_SEC: 120,         // 沒動超過 2 分、官方已報到後面的站 → 下車忘了停錄
   STOP_V: 0.6,            // m/s；停站判定與 bench/crowd.mjs 同值
   STATION_M: 400,         // 離本班停靠站 400 m 內算在站上
   RIDE_V: 5,              // m/s；走路到不了，這麼快就是在車上
@@ -8514,13 +8514,15 @@ function crowdJudge(row, train, line, off) {
       const nx = K.find(k => (k.m - d) * sgn > CROWD.AHEAD_M);
       if (nx && st.findIndex(s => s.name === off.sta) >= nx.i) return { bad: 'alighted' };
     }
-    // 下車忘了停錄：點沒動超過 2 分、這一點比官方資料新，而官方說這班車已經在後面的站、或已經離開這一站。
+    // 下車忘了停錄：點沒動超過 2 分、這一點比官方資料新，而官方說這班車已經在後面的站。
+    // 官方還報同一站就當車真的停著：status 實際上恆為 2（12-26 查 14570 筆），不能當成「已離開」。
+    // 12-26 的 150 次在善化停了 39 分，舊條件把車上的人判成下車，36 分鐘沒用乘客位置。
     if (off.sta && off.atSec != null && t >= off.atSec && t - Number(row.still_at) >= CROWD.STILL_SEC) {
       const here = near();
       if (here) {
         let oi = -1;
         for (let i = 0; i < st.length; i++) if (st[i].name === off.sta) { oi = i; break; }
-        if (oi > here.i || (oi === here.i && Number(off.status) === 2)) return { bad: 'alighted' };
+        if (oi > here.i) return { bad: 'alighted' };
       }
     }
   } else if ((S ? loEst : est) > CROWD.LATE_MAX) return { bad: 'late' };
@@ -8570,7 +8572,7 @@ async function crowdBuild(env, nowMs, official) {
     if (r.bad) marks.push([null, null, r.trip_date, r.train_no, r.rider]);
     const k = r.trip_date + '|' + r.train_no;
     const g = groups.get(k) || { date: r.trip_date, no: String(r.train_no), pts: [] };
-    g.pts.push({ ln: r.ln, line, sgn: j.sgn, d: Number(r.d), t: Number(r.t), v: r.v == null ? null : Number(r.v), stopped: j.stopped, sta: j.sta });
+    g.pts.push({ ln: r.ln, line, sgn: j.sgn, d: Number(r.d), t: Number(r.t), v: r.v == null ? null : Number(r.v), still: Number(r.t) - Number(r.still_at), stopped: j.stopped, sta: j.sta });
     groups.set(k, g);
   }
   if (marks.length) {
@@ -8592,7 +8594,9 @@ async function crowdBuild(env, nowMs, official) {
   const waitBy = new Map((wait.results || []).map(r => [String(r.train_no), Number(r.n) || 0]));
   const watchBy = new Map((watch.results || []).map(r => [r.trip_date + '|' + r.train_no, r]));
   for (const g of [...groups.values()].sort((a, b) => (a.no < b.no ? -1 : a.no > b.no ? 1 : 0))) {
-    const { last, n, d } = crowdMerge(g.pts);
+    // 同一班有人已經跟車往前（行車速度、超出車站範圍）→ 還停在站上的那位是下車的人，不拿來取中位數。
+    const gone = p => p.stopped && p.still >= CROWD.STILL_SEC && g.pts.some(o => o.ln === p.ln && o.v >= CROWD.RIDE_V && Math.abs(o.t - p.t) <= CROWD.MERGE_SEC && (o.d - p.d) * p.sgn > CROWD.STATION_M);
+    const { last, n, d } = crowdMerge(g.pts.filter(p => !gone(p)));
     const w = watchBy.get(g.date + '|' + g.no);
     out.trains.push({
       sys: 'tra', no: g.no, date: g.date, ln: last.ln, d, t: last.t, v: last.v,

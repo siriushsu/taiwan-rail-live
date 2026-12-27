@@ -39,7 +39,7 @@ export async function createFolks(T, lite) {
       return { P, phone: true };
     }
     const P = person(w.cast), l = P.look, clip = 'sit_chair_idle_neutral_01', c = K.clips.get(P.sex + '_' + clip), t = draw(w.look, 12) * 40; P.clip = null; P.play(clip, { at: draw(w.look, 13) * 12 }); P.fade = 1; P.drop = w.seat + .1 - K.hip(l, c, 0); P.pin = [0, l.id[0] === 'k' ? .02 : -.06, 1]; P.feet = null; P.arms = P.grab = P.torso = null; P.nod = P.gaze = P.roll = 0; P.pose();
-    const out = { P }; if (w.driver) { P.nod = .1; P.arms = [{ side: 'l', at: [.24, w.seat + .33, .44], elbow: [.8, -1, -.2] }, { side: 'r', at: [-.24, w.seat + .33, .44], elbow: [-.8, -1, -.2] }]; }
+    const out = { P }; if (w.driver) { P.nod = .1; P.arms = [{ side: 'l', at: w.hands[0], elbow: [.8, -1, -.2] }, { side: 'r', at: w.hands[1], elbow: [-.8, -1, -.2] }]; }
     else if (w.kind.startsWith('phone')) { P.nod = .4; P.pose(); const b = l.bind; Object.assign(P, texting(P.on(4, [0, b[33], b[34]]), .17, 0, 1, w.kind === 'phone2')); out.phone = true; }
     else if (w.kind === 'sleep' || w.kind === 'eat') { let e = act(P, w.kind, w.look, t, w.side, k); P.nod = e.nod; P.roll = e.roll; P.torso = e.torso; if (e.arms) { P.pose(); e = act(P, w.kind, w.look, t, w.side, k); P.arms = e.arms; P.grab = [{ side: 'r', k: 1, sticks: true }]; out.dish = e; } }
     P.pose(); if (out.dish) out.sticks = held(P.grip, P.palm); return out;

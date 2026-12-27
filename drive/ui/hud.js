@@ -82,6 +82,9 @@ const PICTURES = {
 };
 const LAMPS = '<i></i><i></i>', IN = 20;
 
+// 指示牌已經叫他為這個速限煞車：差不到一公里也還要減
+const due = (x, { safety }) => safety.targetKind === 'curve' && safety.brakeIn !== null && safety.brakeIn < 8 && Math.abs(safety.targetKmh - x.kmh) < 1;
+
 /** 接下來會遇到的幾件事，由近到遠。收著只看得到第一件。about：每一列的說明 */
 function createNext(host, next, about) {
   const rows = Array.from({ length: 4 }, () => {
@@ -94,7 +97,7 @@ function createNext(host, next, about) {
   // 要做什麼：跟現在的車速比，已經夠慢就不叫他煞
   const todo = (x, snap, kmh) => {
     if (x.kind === 'notice') return t(`ahead.do.notice.${x.notice.kind}`, { k: x.notice.kmh });
-    if (x.kind === 'slower') return kmh > x.kmh + 1 ? t('ahead.do.slow') : t('ahead.do.fine');
+    if (x.kind === 'slower') return kmh > x.kmh + 1 || due(x, snap) ? t('ahead.do.slow') : t('ahead.do.fine');
     if (x.kind === 'yellow') return t('ahead.do.yellow', { k: x.kmh });
     if (x.kind === 'tunnel') return x.dist < IN ? '' : t('ahead.do.tunnel', { d: fmtDist(x.long) });
     if (x.kind === 'crossing') return t(x.whistle ? 'ahead.do.crossing' : 'ahead.do.over');
@@ -139,7 +142,7 @@ function createWords({ track, vehicle, tolerance, pedals, notices }) {
     const why = red && has(`about.why.${red.why}`) ? t(`about.why.${red.why}`, { n: red.wait }) : '';
     const vars = { k, g, r: Math.round(sign?.radius), l: Math.round(vehicle.lengthM), d: x.long < 950 ? t('why.m', { n: Math.round(x.long / 10) * 10 }) : t('why.km', { n: (x.long / 1000).toFixed(1) }), why, tol: metres(tolerance), n: STOP_ZONE };
     const value = /slower|faster|yellow/.test(kind) ? `${t('hud.limit')} ${k}` : g ? `${g}‰` : kind === 'tunnel' ? fmtDist(x.long) : name ? t(kind === 'turn' ? 'ahead.turn' : `ahead.do.${kind}`) : '';
-    const slow = kind === 'slower' ? 'slow' : kind, fine = (slow === 'slow' || kind === 'yellow' && !pedals) && Math.abs(snap.v) * 3.6 <= x.kmh + 1;   // 跟清單上「現在不用減速」同一個界線
+    const slow = kind === 'slower' ? 'slow' : kind, fine = (slow === 'slow' || kind === 'yellow' && !pedals) && Math.abs(snap.v) * 3.6 <= x.kmh + 1 && !due(x, snap);   // 跟清單上「現在不用減速」同一個界線
     const act = [fine ? 'about.fine' : `about.${slow}.${pedals || kind === 'crossing' && !x.whistle ? 'own' : 'std'}`, `about.${slow}.do`].find(has);
     return [[name ?? t(`ahead.${x.bend ? 'bend' : kind}`), value].filter(Boolean).join('・'), t(`about.${topic}`, vars).trim(), t(act, vars)];
   };

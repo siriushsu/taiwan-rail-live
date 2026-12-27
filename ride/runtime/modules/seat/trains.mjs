@@ -55,7 +55,7 @@ float shift137(float z,int i){
 void main(){
  vec3 at137=position;at137.z+=shift137(position.z,int(tag136.x+.5));`;
 
-export async function createTrains({ T, kind, trip, end, scene, world, wide = end.w, twin = false }) {
+export async function createTrains({ T, kind, trip, end, scene, world, wide = end.w, twin = false, across = 0, stack = 0 /* 對向軌道疊在上面或下面那一層 */ }) {
   const load = p => import(new URL(p, document.baseURI));
   const { layout, resolve, cars136 } = await load('fleet/c137/sizes.mjs'), { openings } = await load('fleet/c137/fleet.mjs');
   const doorsOf = part => (part.ext ? openings(part) : layout(part)).doors;
@@ -172,8 +172,10 @@ export async function createTrains({ T, kind, trip, end, scene, world, wide = en
     const root = new T.Group(); root.name = '月台列車'; scene.add(root);
     const GRID = 5, cuts = new Map(), cut = i => { let c = cuts.get(i); if (!c) cuts.set(i, c = trip.style.crossSection(i * GRID)); return c; };
     const beside = new Map(), other = i => { let v = beside.get(i); if (v === undefined) {
-      const h = cut(i), all = (trip.style.neighbors(i * GRID, h) || []).map(n => ({ lat: (n.x - h.x) * h.cs - (n.z - h.z) * h.sn, dy: n.y - h.y, g: n.type?.gauge })).filter(n => (n.g === 1435 || n.g === 1880) && Math.abs(n.lat) > 2.4 && Math.abs(n.dy) < 2);
-      v = all.sort((a, b) => Math.abs(a.lat) - Math.abs(b.lat))[0] || null; beside.set(i, v); } return v; };
+      const h = cut(i), all = (trip.style.neighbors(i * GRID, h) || []).map(n => ({ lat: (n.x - h.x) * h.cs - (n.z - h.z) * h.sn, dy: n.y - h.y, g: n.type?.gauge })).filter(n => (n.g === 1435 || n.g === 1880) && (stack ? n.dy * stack > 9 && Math.abs(n.lat) < 2.4 : Math.abs(n.lat) > 2.4 && Math.abs(n.dy) < 2));
+      v = all.sort((a, b) => Math.abs(a.lat) - Math.abs(b.lat))[0] || null;
+      if (across) { const k = v ? 1 - clamp((Math.abs(i * GRID - end.s) - end.cap) / 60) : 1, lat = -end.side * across; v = { lat: lat * k + (v?.lat ?? 0) * (1 - k), dy: (v?.dy ?? 0) * (1 - k) }; } // 兩側月台的站：對向車停在對面月台邊
+      beside.set(i, v); } return v; };
     // 高鐵站中間有兩股給通過的車走，外側兩股靠月台。由站中心往兩頭，一格一格跟著同一股走
     const four = /^thsr/.test(group), mid0 = Math.round(end.s / GRID), lanes = new Map();
     const tracks = i => { const h = cut(i); return (trip.style.neighbors(i * GRID, h) || []).filter(n => n.type?.gauge === 1435).map(n => ({ lat: (n.x - h.x) * h.cs - (n.z - h.z) * h.sn, dy: n.y - h.y })).filter(n => Math.abs(n.dy) < 2).sort((a, b) => Math.abs(a.lat) - Math.abs(b.lat)); };
@@ -204,7 +206,7 @@ export async function createTrains({ T, kind, trip, end, scene, world, wide = en
     const express = {}, modelOf = (v, way) => !v.express ? model : express[way] ||= sized(row('airportexpress', { reverse: !ahead(way), stock: { ...stock, lengths: Array(5).fill(stock.lengths[0]), length: 5 * stock.lengths[0] }, widthM: stock.width, lengthM: 5 * stock.lengths[0], countBasis: 'timetable' }, Array(5).fill(stock.lengths[0])));
     // 林鐵的機車留在下山那一端推，過一次之字形折返就換成在前面拉
     const push = way => real?.id === 'dl25' && ahead(way) === !/main-2|shenmu/.test(group);
-    const nudgeOf = m => rest ? rest - m.lengthM / 2 : 0, toward = way => twin ? 1 : way; // 島式月台兩側的門畫在同一處，對向車也停在那裡
+    const nudgeOf = m => rest ? rest - m.lengthM / 2 : 0, toward = way => twin || across < 0 ? 1 : way; // 島式月台兩側的門畫在同一處，對向車也停在那裡
     // 車身外觀的門距跟這條線月台門、地面標線、乘客走的門位差幾十公分。算出每節車廂的門該在哪裡，畫車身時把門與窗沿車長挪過去
     const slots = (() => {
       const at = window.rideDoors?.centers?.(0, 1), known = resolve(model.id, group, model.parts.length); if (!rest || !at || !known) return null; // 支線三節車沒有細修過的車身，照原樣
@@ -258,7 +260,7 @@ export async function createTrains({ T, kind, trip, end, scene, world, wide = en
           });
           c.made.group.visible = any;
           c.made.update({ night: st.night ? 1 : 0, rain: clamp(st.rain || 0), tunnel: 0, shade: .38 + .62 * clamp(st.cover47 ?? 1) });
-          if (any) fit(c.made)?.set(c.open, Math.sign(lift - lat) * (lat * end.side < -1 ? -1 : 1), right); // 隔著本線的對向車，門開在它自己月台那一側
+          if (any) fit(c.made)?.set(c.open, Math.sign(lift - lat) * (lat * end.side < -1 || across < 0 && lat ? -1 : 1), right); // 隔著本線的對向車，門開在它自己月台那一側
         }
         for (const [k, c] of pool) if (!seen.has(k)) drop(k, c);
       },

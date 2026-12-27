@@ -51,9 +51,10 @@ export function openIntro({ own = false, lever = null, train, from, spot, jump, 
   };
   // 朋友的題目：問到排名開放了沒才能出發。兩格一出現會把鈕往下推，再等一下，免得要按「回選單」的手指按到出發
   const race = friend && !friend.old && raceChoice(task), asked = race && looked().then(() => new Promise((done) => setTimeout(done, 400)));
-  // 看說明的時候車停著等人：講清楚停在哪、按下去用多快接著跑，很遠的話路上怎麼辦
+  // 看說明的時候車在原地等：講清楚在哪、按下去用多快接著跑，很遠的話路上怎麼辦
   const far = (m) => (m >= 950 ? `${(m / 1000).toFixed(1)} km` : `${Math.max(10, Math.round(m / 10) * 10)} m`);
   const where = [
+    spot && t('intro.left', { station: stationName(spot.to), d: far(spot.left) }),
     spot && t(spot.kmh >= 10 ? 'intro.runs' : 'intro.starts', { v: Math.round(spot.kmh), go: t('menu.ready') }),
     spot?.far && t('intro.far', { fast: t('main.fast') }),
     jump && t(`intro.${jump}`, { station: stationName(to), d: 5 }),
@@ -64,8 +65,8 @@ export function openIntro({ own = false, lever = null, train, from, spot, jump, 
     h('section', { role: 'dialog', 'aria-modal': 'true', 'aria-label': title, tabindex: '-1' },
       h('header', null, h('h1', null, title),
         h('p', { class: 'di-train-no' }, train),
-        h('p', { class: 'di-route' }, h('b', null, spot ? t('intro.between', { a: stationName(spot.a), b: stationName(spot.b) }) : stationName(from)), h('i', { 'aria-hidden': 'true' }, '▶'), h('b', null, stationName(to))),
-        h('p', { class: 'di-about' }, `${t('intro.about', { n: minutes })}・${t(stops === 1 ? 'intro.stop' : 'intro.stops', { n: stops })}${spot ? `・${t('intro.left', { station: stationName(spot.to), d: far(spot.left) })}` : ''}`), where.map((words) => h('p', { class: 'di-where' }, words)), friend && friendLines(friend), race && sends(task)),
+        h('p', { class: 'di-route' }, h('b', null, spot ? t('intro.between', { a: stationName(spot.a), b: stationName(spot.b) }) : stationName(from)), h('span', null, h('i', { 'aria-hidden': 'true' }, '▶'), h('b', null, stationName(to)))),
+        h('p', { class: 'di-about' }, `${t('intro.about', { n: minutes })}・${t(stops === 1 ? 'intro.stop' : 'intro.stops', { n: stops })}`), where.map((words) => h('p', { class: 'di-where' }, words)), friend && friendLines(friend), race && sends(task)),
       h('ol', { 'aria-label': t('intro.how') }, list.map(step)),
       h('footer', null, race, line, main, h('div', { class: 'di-links' }, link('menu'), back && link('back'))))));
   el.querySelector('section').focus({ preventScroll: true });

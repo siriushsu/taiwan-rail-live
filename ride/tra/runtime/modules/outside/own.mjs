@@ -25,7 +25,7 @@ export async function createOwn({ T, model, run, low, touch, kit = null }) {
   const before = body.onBeforeRender; body.onBeforeRender = (r, scene, cam) => { light(scene); before(r, scene, cam); };
 
   // 車廂裡面與乘客：省電畫質不載，沿用畫在玻璃上的簡化版
-  const cabin = low ? null : kit ? await createRoom({ T, key: model, kit, shapes, mids, uniforms: body.material.uniforms, holes: more.holes90.value, seed: seedOf(run.train), lite: touch, front: i => noseOf(parts, body, atlas, i) }) : await createCabin({ T, parts, layout, uniforms: body.material.uniforms, seed: seedOf(run.train), lite: touch }), glass = cabin && glazing(T, body);
+  const front = i => noseOf(parts, body, atlas, i), cabin = low ? null : kit ? await createRoom({ T, key: model, kit, shapes, mids, uniforms: body.material.uniforms, holes: more.holes90.value, seed: seedOf(run.train), lite: touch, front }) : await createCabin({ T, parts, layout, front, uniforms: body.material.uniforms, seed: seedOf(run.train), lite: touch }), glass = cabin && glazing(T, body);
   if (cabin) { root.add(glass.mesh); U.seats90.value = cabin.table; U.bays90.value = cabin.bays; if (kit) { more.cols90.value.set(cabin.cols); more.ncol90.value = cabin.cols.length; } else for (const [i, l] of cabin.plans.entries()) U.doors90.value[i].set(l.doors[0], l.doors[1]); }
 
   // 轉向架與輪對

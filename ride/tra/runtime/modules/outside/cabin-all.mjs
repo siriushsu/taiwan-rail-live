@@ -7,6 +7,7 @@ import { Bag, BASE, LIGHT, SHELL, RIDER, hex, rng } from './cabin.mjs';
 import { SEATS } from './seats.mjs';
 import { CUT } from './cars.mjs';
 import { cabHood } from './loco.mjs';
+import { loadCab, placeCab } from './cab-kit.mjs';
 import { furnish, ceiling } from './tour.mjs';
 import { outline } from '../../fleet/c137/shape137.mjs';
 const ROOM = 1, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), avg = a => a.reduce((s, v) => s + v, 0) / a.length;
@@ -50,15 +51,17 @@ export function fit(key, kit, shapes, mids) {
 export function boxOf(key, shapes) { const t = SEATS[key] || SEATS['e200-chukuang'], s = shapes.find(s => !s.empty); return [s.base, s.base + Math.min(t.H, s.p.roof - s.base - .13), Math.min(t.W, s.skin - .06)]; }
 
 // ── 乘客名單 ──
+// 站著的人離車廂兩端的牆留一步，背才不會穿到駕駛室裡
+const aisle = (L, z) => clamp(z, L.A + .42, L.B - .42);
 function fill(L, kit, rnd) {
   let last = -1; const cast = () => { let c; do c = Math.floor(rnd() * 20); while (c === last || (c === 6 || c === 7) && rnd() < .6); return last = c; }, who = () => ({ cast: cast(), look: rnd() * 4294967296 >>> 0 });
   for (const s of L.seats) s.who = rnd() < (kit.rows ? Math.abs(s.x) > .8 ? .62 : .4 : .5) ? who() : null;
-  L.up = []; const busy = kit.strap ? L.tram ? 1 : 4 : 0; if (L.straps.length) for (let k = 0; k < busy; k++) { const h = L.straps[Math.floor(rnd() * L.straps.length)], x = h.x * .55; if (L.up.every(u => Math.hypot(u.x - x, u.z - h.z) > .6)) L.up.push({ x, z: h.z, yaw: (h.x > 0 ? 1 : -1) * Math.PI / 2 + (rnd() - .5) * .5, who: who(), grip: h }); }
+  L.up = []; const busy = kit.strap ? L.tram ? 1 : 4 : 0; if (L.straps.length) for (let k = 0; k < busy; k++) { const h = L.straps[Math.floor(rnd() * L.straps.length)], x = h.x * .55; const z = aisle(L, h.z); if (L.up.every(u => Math.hypot(u.x - x, u.z - z) > .6)) L.up.push({ x, z, yaw: (h.x > 0 ? 1 : -1) * Math.PI / 2 + (rnd() - .5) * .5, who: who(), grip: h }); }
 }
 // 車內視角現在車上的人：坐著的換到同一張椅子，站著的換到同一個位置
 function board(L, list, now) {
   const near = w => { let best = null, d = .3; for (const [k, t] of L.t.seats.entries()) { const e = Math.hypot(t[0] - w.x, t[1] - w.d); if (e < d) d = e, best = k; } return best; }, sit = new Map(), up = [], kx = L.W / L.t.W;
-  for (const w of list) { const who = { cast: w.cast, look: w.look }; if (w.q > .5) { const k = near(w); if (k != null) sit.set(k, who); } else if (w.q < .01) { const z = L.to(w.d); if (z > L.A + .2 && z < L.B - .2) up.push({ x: -w.x * L.f * kx, z, yaw: w.a != null ? w.a + (L.f > 0 ? Math.PI : 0) : w.look % 7, who, grip: w.grip && { x: -w.grip.x * L.f * kx, z: L.to(w.grip.d), h: w.grip.h } }); } }
+  for (const w of list) { const who = { cast: w.cast, look: w.look }; if (w.q > .5) { const k = near(w); if (k != null) sit.set(k, who); } else if (w.q < .01) { const z = L.to(w.d); if (z > L.A + .2 && z < L.B - .2) up.push({ x: -w.x * L.f * kx, z: aisle(L, z), yaw: w.a != null ? w.a + (L.f > 0 ? Math.PI : 0) : w.look % 7, who, grip: w.grip && { x: -w.grip.x * L.f * kx, z: L.to(w.grip.d), h: w.grip.h } }); } }
   return { seats: L.seats.map(s => ({ ...s, who: sit.get(s.k) || null })), up };
 }
 
@@ -137,27 +140,22 @@ function shell(T, L, kit, seed, front) {
 }
 // 機車：駕駛室看得進去，其餘是封閉的機械室
 function loco(b, L, kit, front) {
-  const { s, F, C, W } = L; if (s.hood) { L.cab = { z: -99, driver: cabHood(b, s.hood) }; return; }
+  const { s, F, C, W } = L; if (s.hood) { L.cab = { z: -99, driver: cabHood(b, s.hood, L.desk) }; return; }
   if (front) cabRoom(b, L, kit, front); const c = L.cab, z0 = -s.L + .1, z1 = -s.L + 2.4, q = (p, r, y0, y1, n) => b.quad([p[0], y0, p[1]], [r[0], y0, r[1]], [r[0], y1, r[1]], [p[0], y1, p[1]], '#5d6467', 0, n);
   for (const n of [-1, 1]) q([n * .3, z0], [n * .3, z1], F, C, [n, 0, 0]); q([-W, z1], [W, z1], F, C, [0, 0, -1]); q([-W, L.B], [W, L.B], F, C, [0, 0, 1]); b.quad([-W, F, z0], [-W, F, z1], [W, F, z1], [W, F, z0], '#2c2e32', 0, [0, 1, 0]);
   L.cab = { ...c, z: -99 };
 }
-// 車頭裡面：操作台、座椅、側牆。front(y) 是車頭中央在高度 y 的前緣，glass 是前窗上下緣
+// 車頭裡面：照車款的駕駛室（cab-kit.mjs），加上地板、天花板與側牆。at(y) 是車頭中央在高度 y 的前緣，half 是半寬，glass 是前窗上下緣
 function cabRoom(b, L, kit, { at, half, glass }) {
-  const { s, F, W, C } = L, B = L.B, r = s.r, desk = Math.min(glass[0] - .03, glass[1] - .5), nose = at(desk) - .12, floor = kit.free ? F : clamp((glass[0] + glass[1]) / 2 - 1.27, F, F + .75), dark = '#3c4044';
-  if (nose - B < .35) return; const X = W - .02, wide = L.wide || widthOf(s.p), Xc = Math.min(X, wide(C)), Yt = L.Y1 ?? (() => { let y = C; while (y > F + 1.2 && wide(y) < X) y -= .02; return y; })();
-  // 從 z0 到 z1 的一片，寬度跟著車頭收窄；ys 是要避開的高度，box 給底部高度就連側面與背面一起做
-  const slab = (z0, z1, y0, y1, w, ys, col, n, base) => { const K = 8, row = j => { const z = z0 + (z1 - z0) * j / K; return [Math.max(0, Math.min(w, ...ys.map(y => half(y, z) - .07))), y0 + (y1 - y0) * j / K, z]; };
-    for (let j = 0; j < K; j++) { const [x0, a, p] = row(j), [x1, c, q] = row(j + 1); b.quad([-x0, a, p], [x0, a, p], [x1, c, q], [-x1, c, q], col, 0, n); if (base != null) for (const e of [-1, 1]) b.quad([e * x0, base, p], [e * x0, a, p], [e * x1, c, q], [e * x1, base, q], col, 0, [e, 0, 0]); }
-    if (base != null) { const [x, a, p] = row(0); b.quad([-x, base, p], [x, base, p], [x, a, p], [-x, a, p], col, 0, [0, 0, -1]); } };
-  if (kit.free) { slab(B, nose - .2, F, F, W, [F], kit.floor, [0, 1, 0]); { const top = Math.min(desk, F + .72); slab(nose - .62, nose - .12, top, top, W * .72, [F, top], kit.low, [0, 1, 0], F); } L.cab = { z: 99 }; return; }
+  const { s, F, W, C } = L, B = L.B, r = s.r, desk = Math.min(glass[0] - .03, glass[1] - .5), nose = at(desk) - .12;
+  const X = W - .02, { floor, driver } = placeCab(b, L.desk, { at, half, sill: glass[0], low: F, high: kit.free ? F : F + .75, back: B, wall: X }), wide = L.wide || widthOf(s.p), Xc = Math.min(X, wide(C)), Yt = L.Y1 ?? (() => { let y = C; while (y > F + 1.2 && wide(y) < X) y -= .02; return y; })();
+  // 從 z0 到 z1 的一片，寬度跟著車頭收窄；ys 是要避開的高度
+  const slab = (z0, z1, y0, y1, w, ys, col, n) => { const K = 8, row = j => { const z = z0 + (z1 - z0) * j / K; return [Math.max(0, Math.min(w, ...ys.map(y => half(y, z) - .07))), y0 + (y1 - y0) * j / K, z]; };
+    for (let j = 0; j < K; j++) { const [x0, a, p] = row(j), [x1, c, q] = row(j + 1); b.quad([-x0, a, p], [x0, a, p], [x1, c, q], [-x1, c, q], col, 0, n); } };
   slab(B, nose, floor, floor, X, [floor], '#2c2e32', [0, 1, 0]); slab(B, Math.max(B, at(C - .1) - .2), C, C, Xc, [C], '#6d7276', [0, -1, 0]);
   const g = s.cabs.find(a => a.z > 0), lo = s.cabY - s.cabH / 2 + .03, hi = s.cabY + s.cabH / 2 - .03;
   for (const e of [-1, 1]) { const w = (z0, z1, y0, y1) => z1 > z0 && b.quad([e * X, y0, z0], [e * X, y0, z1], [e * X, y1, z1], [e * X, y1, z0], '#7b8085', 0, [-e, 0, 0]); const D = s.doorGlass, holes = [...s.crews ? D.spans.filter(a => a[0] > 0).map(a => [...a, D.lo, D.hi]) : [], ...g ? [[g.z - g.w / 2, g.z + g.w / 2, lo, hi]] : []]; let t = B; for (const [z0, z1, y0, y1] of holes) { w(t, z0, F, Yt); w(z0, z1, F, y0); w(z0, z1, y1, Yt); t = z1; } w(t, r, F, Yt); if (Yt < C) b.quad([e * X, Yt, B], [e * X, Yt, r], [e * Xc, C, r], [e * Xc, C, B], '#7b8085', 0, [-e, 0, 0]); }
-  const back = Math.max(B + .3, nose - .78); slab(back, nose - .2, desk - .1, desk, X * .8, [floor, desk], dark, [0, .95, -.3], floor);
-  const n = (nose - .2 - back) * .75; for (const [x, w] of [[-.3, .24], [.02, .26], [.34, .24]]) b.quad([x - w / 2, desk - .092, back + .06], [x + w / 2, desk - .092, back + .06], [x + w / 2, desk - .012, back + n], [x - w / 2, desk - .012, back + n], '#5d8fb5', 1, [0, .95, -.3]);
-  const z = Math.max(B + .34, back - .42), Y = floor + .45; b.pad((u, v, t) => [u, Y + .02 + v, z - .16 - v * .1 - t], .5, .72, .12, .08, '#2f3338'); b.pad((u, v, t) => [u, Y - t, z - .2 + v], .5, .48, .13, .06, '#2f3338'); b.box(-.14, .14, floor, Y - .06, z - .1, z + .14, DARK, 0, 'y');
-  L.cab = { z: B + .02, driver: { x: 0, y: floor, z } };
+  L.cab = { z: kit.free ? 99 : B + .02, driver };
 }
 
 // ── 材質：光照與新自強同一套，窗戶改查開孔表 ──
@@ -170,8 +168,8 @@ const swap = (s, list) => { for (const [a, b] of list) { if (!s.includes(a)) thr
 const SHELL2 = { v: SHELL.v, f: swap(SHELL.f, [[LIGHT, light], ['step(5.97,at9.z)*step(3.,bay90.z)*cab90', 'step(cabz9,at9.z)']]) }, RIDER2 = { v: RIDER.v, f: swap(RIDER.f, [[LIGHT, light], ['step(5.97,at9.z)*cab90', 'step(cabz9,at9.z)']]) };
 
 export async function createCabin({ T, key, kit, shapes, mids, uniforms: U, holes, seed, lite, front }) {
-  const rnd = rng(seed), plans = fit(key, kit, shapes, mids), folks = await createFolks(T, lite), sec = () => window.trip23?.feed?.at?.() ?? window.RideEnv?.state?.offset ?? 36000, kind = SEATS[key]?.kind || 'end';
-  for (const L of plans) if (!L.empty) fill(L, kit, rnd);
+  const rnd = rng(seed), plans = fit(key, kit, shapes, mids), [folks, desk] = await Promise.all([createFolks(T, lite), loadCab(key)]), sec = () => window.trip23?.feed?.at?.() ?? window.RideEnv?.state?.offset ?? 36000, kind = SEATS[key]?.kind || 'end';
+  for (const L of plans) { L.desk = desk; if (!L.empty) fill(L, kit, rnd); }
   // 車身材質畫遠處車廂用的座位表：一格一個座位，rgb 上衣、a 有沒有人與髮色
   const N = 256, seats = new Uint8Array(N * 16 * 4), bays = Array.from({ length: 16 }, () => new T.Vector4(0, 1, 0, 1)), table = new T.DataTexture(seats, N, 16), live0 = plans.find(L => !L.empty);
   const cols = kit.rows ? [...new Set(live0.seats.map(s => +s.x.toFixed(2)))].sort((a, b) => a - b).slice(0, 5) : (() => { const x = Math.max(...plans.flatMap(L => L.seats || []).map(s => Math.abs(s.x))); return [-x, x, -.3, .3]; })();

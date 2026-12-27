@@ -1,12 +1,16 @@
 import { warm, upload } from "./hitch.js";
 import { lean, ahead } from "./lean.js";
+import { watch, spread } from "../../../../runtime/modules/motion/draws.js";
 const on = (k) => new URLSearchParams(location.search).get(k) === "1";
 let live = null;
 export function mount(v) {
   live = v;
   window.smooth90 ??= { mount, adopt, ahead: prepare, block };
   if (v.scene.userData.early90) return;
-  if (on("hitch90")) warm(v);
+  if (on("hitch90")) {
+    watch(v.renderer);
+    warm(v);
+  }
   if (on("lean90")) lean(v);
 }
 function adopt(v) {
@@ -32,7 +36,10 @@ function prepare(P, v) {
   const work = (function* () {
     if (on("step90")) yield* scene.userData.fill90?.(0) || [];
     if (on("lean90")) yield* ahead(v, () => pose(v));
-    if (on("hitch90")) yield* upload(v);
+    if (on("hitch90")) {
+      yield* upload(v);
+      yield* spread(v, () => window.N90 === P ? window.core90.trip.duration - window.core90.t : -1);
+    }
   })(), log = P.early = { frames: 0, ms: 0, worst: 0 };
   const tick = () => {
     if (P.dead) return;
@@ -54,7 +61,10 @@ function block(x) {
   const v = live, s = on("lean90") && globalThis.lean90, until = performance.now() + 2500;
   const work = (function* () {
     if (s) while (s.block(x)) yield "wait";
-    if (on("hitch90")) yield* upload(v, x);
+    if (on("hitch90")) {
+      yield* upload(v, x);
+      yield* spread(v, () => 0, x);
+    }
   })();
   return new Promise((done) => {
     const tick = () => {

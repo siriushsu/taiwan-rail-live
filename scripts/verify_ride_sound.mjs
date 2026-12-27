@@ -349,7 +349,7 @@ async function passing(name, line) {
   await page.evaluate(() => RideTransport.rate(1));
   ok(`${name} 整段${line.meets ? '會車都聽得到' : '都聽不到會車'}`, at != null && heard === (line.meets ? all.length : 0), `${info.from}→${info.to}，對向車在旁邊 ${all.length} 格，聽得到 ${heard} 格` + (at == null ? `（${pace} 倍速，${saw(whole)}）` : `，第 ${at.toFixed(0)} 秒`));
   if (at == null) return leave();
-  const heardAt = async () => { const k = await take(info.dep + at - 8, at - 8, 16), near = passes(k); if (!near.length) throw Error(`重錄第 ${at.toFixed(0)} 秒沒有會車：${saw(k)}`); const [a, z] = [near[0], near.at(-1)].map(r => Math.round((r[0] - k.from) * k.sr)); return loud(k.pack, k.sr, a, z); };
+  const heardAt = async () => { const k = await take(info.dep + at - 8, at - 8, Math.max(16, all.at(-1)[1] - at + 11)), near = passes(k); if (!near.length) throw Error(`重錄第 ${at.toFixed(0)} 秒沒有會車：${saw(k)}`); const [a, z] = [near[0], near.at(-1)].map(r => Math.round((r[0] - k.from) * k.sr)); return loud(k.pack, k.sr, a, z); };
   const real = await heardAt(); await page.evaluate(() => { const m = __ride.frame.contentWindow.meet90; let { apart } = m; Object.defineProperty(m, 'apart', { configurable: true, get: () => !apart, set: v => { apart = v; } }); });
   const flip = await heardAt(); await page.evaluate(() => { delete __ride.frame.contentWindow.meet90.apart; });
   ok(`${name} 會車那幾秒${line.meets ? '有' : '沒有'}風聲`, line.meets ? real > flip + 1 : flip > real + 1, `${real.toFixed(1)}，反過來 ${flip.toFixed(1)} LUFS`);

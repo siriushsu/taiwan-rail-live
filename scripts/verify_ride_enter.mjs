@@ -73,9 +73,9 @@ async function settle(page, ms = 40000) {
   return false;
 }
 // 換到第 i 個班次；沒有列車視角的班次跳過。standing：只挑正停在地面車站、還要停一陣子的車。
-async function follow(page, system, i, { zoom = 14, standing = false } = {}) {
+async function follow(page, system, i, { zoom = 14, standing = false, moving = false } = {}) {
   for (let step = 0; step < 14; step++) {
-    const label = await page.evaluate(([system, i, step, zoom, standing]) => {
+    const label = await page.evaluate(([system, i, step, zoom, standing, moving]) => {
       const now = state.simSec;
       let name = null;
       if (system === 'metro') {
@@ -86,13 +86,15 @@ async function follow(page, system, i, { zoom = 14, standing = false } = {}) {
         const sys = system + '_sched';
         const under = /^(南港|松山|[臺台]北|萬華|板橋|左營|內惟|美術館|鼓山|三塊厝|高雄|民族|科工館|正義)/;
         const list = state.trains.filter(t => t.sys === sys && !t.stops._prevNight && t.stops[0].depSec < now - 600 && t.stops.at(-1).arrSec > now + 900 &&
-          (!standing || t.stops.some(s => s.stop !== false && s.arrSec < now - 15 && s.depSec > now + 60 && !under.test(s.name))));
+          (!standing || t.stops.some(s => s.stop !== false && s.arrSec < now - 15 && s.depSec > now + 60 && !under.test(s.name))) &&
+          // 要看鏡頭有沒有跟著車動，就不能挑到正停在站上或馬上要停的車
+          (!moving || !t.stops.some(s => s.depSec > s.arrSec && s.arrSec < now + 40 && s.depSec > now - 5)));
         const tr = list[Math.floor((i + .4) * list.length / 6 + step) % list.length];
         if (tr) { setFollow(tr, false, false, { keepNow: true }); name = tr.train + ' 次'; }
       }
       if (name) M.setView(M.getCenter(), zoom, { animate: false });
       return name;
-    }, [system, i, step, zoom, standing]);
+    }, [system, i, step, zoom, standing, moving]);
     if (!label) continue;
     try { await page.waitForFunction(() => document.querySelector('.en1-board:not([hidden])')?.offsetWidth, null, { timeout: 4000 }); return label; } catch {}
   }
@@ -257,7 +259,7 @@ if (only.includes('frames')) {
 if (only.includes('cold')) {
   const x = await use({ preload: false }), { page } = x;
   for (const system of systems) {
-    const label = await follow(page, system, 2);
+    const label = await follow(page, system, 2, { moving: true });
     await settle(page);
     const none = !(await page.$('#en1Ride iframe')), before = await camera(page), cut = await filming(page);
     await press(x, board);

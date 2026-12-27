@@ -165,6 +165,22 @@ export function buildScene(t, net, chains, table, old, platforms, idle = [], fre
       });
     }
   }
+  // 主程式的鄰股離本線不到 1.45 m 就不畫，匯入本線的那一截由這裡補。鄰股自己的資料一路畫到岔心的照它走（它磨順過，岔心會比地圖的節點遠），
+  // 照地圖走的話，兩邊差的一公尺多會擠在幾公尺內接起來。
+  for (const [id, v] of fixed) if (id[0] === 'p') for (const dir of [1, -1]) for (let i = 1; i < n - 1; i++) {
+    if (Number.isNaN(v[i]) || !Number.isNaN(v[i + dir]) || Math.abs(v[i]) > 2.4) continue;
+    const got = new Map([[i, v[i]]]), sign = Math.sign(v[i]), at = k => got.get(k); let j = i;
+    for (let now = id; R[j + dir] && R[j + dir].kind !== 2; j += dir) { // 同一股在這裡換了編號的，順著位置接下一段
+      const x = at(j), list = R[j + dir].next, q = list.find(q => q.id === now) || list.filter(q => q.id[0] === 'p' && Math.abs(q.x - x) < .3).sort((p, q) => Math.abs(p.x - x) - Math.abs(q.x - x))[0];
+      if (!q || q.x * sign < .02 || Math.abs(q.x) > Math.abs(x) + .02) break; now = q.id; got.set(j + dir, q.x);
+    }
+    if (j === i || Math.abs(at(j)) > .3) continue; const a = Math.min(i, j), b = Math.max(i, j), cells = Array.from({length: b - a + 1}, (_, k) => a + k);
+    const over = (x, d) => cells.filter(k => Math.abs(x[k] - at(k)) < d).length >= cells.length - 1; if ([...fixed].some(([o, x]) => o !== id && o !== 'own' && over(x, .25)) || lines.some(l => over(l.x, .1))) continue;
+    const side = dir > 0 ? 0 : 1, small = l => { for (let k = l.a; k <= l.b; k++) if (l.x[k] * sign < -.3 || Math.abs(l.x[k]) > 3.2) return false; return l.a <= b + 8 && l.b >= a - 8; };
+    const l = lines.find(l => l.src === 'map' && !l.fixed && small(l) && l.ends.some(e => e?.id === id)) || make({src: 'map', ways: [R[i].next.find(q => q.id === id).way]});
+    notes.push(['frog', id, R[a].r, R[b].r, l.kinds ? 'map' : 'new']); l.x = new Float64Array(n).fill(NaN); for (const k of cells) l.x[k] = at(k); Object.assign(l, {a, b, fixed: true, tips: [null, null], kinds: ['join', 'join'], worst: Math.abs(v[i])});
+    l.ends = []; l.ends[side] = {r: R[i].r, id}; l.ends[1 - side] = {r: R[j].r, id: 'own'};
+  }
   // 原有側線多半只畫到站中心前後 180 m，常常停在道岔前。同一股往外 120 m 內就接上別股的，延伸過去接好。
   for (const l of lines) if (l.src !== 'map') l.tips.forEach((tip, side) => {
     if (!tip || l.ends[side] && !l.ends[side].both) return; const dir = side ? 1 : -1, c = side ? l.b : l.a, votes = new Map(); if (R[c].r < -BACK || R[c].r > t.length + ahead(t)) return;
@@ -207,7 +223,7 @@ export function buildScene(t, net, chains, table, old, platforms, idle = [], fre
   const bound = (r) => platforms.map(p => { const a = p.s - p.back - 5, b = p.s + p.front + 5, d = r < a ? a - r : r > b ? r - b : 0; return {side: p.side, edge: p.d + CLEAR + Math.min(WIDTH, p.width) - .08 * d, inside: !d, d: p.d}; }).filter(p => p.edge > 1.2);
   // 逐格推開，再把位移的坡度限制在每公尺 6 公分（往外多推、不往回縮），來回三次，股道就不會突然折一下。
   const relax = () => {
-    for (const l of lines) { l.w = l.src === 'map' ? .2 : 1; l.x1 = l.x.slice(); l.x = l.x.slice(); l.tips1 = l.tips.map(p => p && [...p]); } const bodies = [...base0, ...lines];
+    for (const l of lines) { l.w = l.fixed ? 0 : l.src === 'map' ? .2 : 1; l.x1 = l.x.slice(); l.x = l.x.slice(); l.tips1 = l.tips.map(p => p && [...p]); } const bodies = [...base0, ...lines];
     for (let round = 0; round < 3; round++) { near.clear(); if (round) for (const l of lines) ease(l); spread(bodies); }
     for (const l of lines) l.tips = l.tips1.map((p, side) => { const i = side ? l.b : l.a; return p && [p[0], p[1] + l.x[i] - l.x1[i]]; });
   };
@@ -297,14 +313,14 @@ export function buildScene(t, net, chains, table, old, platforms, idle = [], fre
 }
 
 // 既有側線是照站間自己的中心線記錄的，換到共用路徑上重新量一次。與共用路徑重合的那一段就是本車走的股道，拿掉，兩頭接回本線。
-// 剩下的若全程離本線不到 2 m（車身寬 2.9 m），也是同一股：舊側線畫偏而已，留著會貼著月台多一股。
+// 剩下的若全程離本線不到 2.9 m（車身寬），兩股不可能並存，也是同一股：舊側線畫偏而已，留著會貼著月台多一股。
 export const moveYards = (L, V, i, old) => old.flatMap(line => {
   const ax = axis(V), a = L.stations[i].s, out = []; let hint = null;
   for (let r = line[0][0], end = line.at(-1)[0]; ; r = Math.min(end, (Math.floor(r / STEP + 1e-6) + 1) * STEP)) { const c = section(L, a + r), x = valueAt(line, r), v = onAxis(ax, c.E + x * c.cs, c.N + x * c.sn, hint ?? Math.max(0, Math.min(ax.count - 1, Math.round((a + r + ax.pad) / STEP)))); if (v && !(v.s - a <= out.at(-1)?.[0])) { hint = v.i; out.push([v.s - a, v.x]); } if (r >= end) break; }
   const parts = []; let from = 0;
   for (let j = 0; j < out.length; j++) if (Math.abs(out[j][1]) < 1.5) { let k = j; while (k + 1 < out.length && Math.abs(out[k + 1][1]) < 1.5) k++; if (out[k][0] - out[j][0] >= 44) { const near = (u, d) => { let q = u; while (q + d >= j && q + d <= k && Math.abs(out[q + d][1]) < Math.abs(out[q][1])) q += d; return q; }; parts.push([from, near(j, 1)]); from = near(k, -1); } j = k; }
   parts.push([from, out.length - 1]);
-  return parts.map(([u, v]) => out.slice(u, v + 1)).filter(p => p.length > 1 && p.at(-1)[0] - p[0][0] > 8 && Math.max(...p.map(q => Math.abs(q[1]))) > 2);
+  return parts.map(([u, v]) => out.slice(u, v + 1)).filter(p => p.length > 1 && p.at(-1)[0] - p[0][0] > 8 && Math.max(...p.map(q => Math.abs(q[1]))) > 2.9);
 });
 
 async function work(ids, file) {

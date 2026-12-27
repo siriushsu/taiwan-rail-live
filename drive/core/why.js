@@ -7,11 +7,12 @@ const TICK = 1;                                            // 同一句裡的數
 const EVEN = 5;                                            // 差不到幾秒算準時，跟指示用同一個數
 const SOON = 20;                                           // 離該煞車幾秒以內，就不必再加速
 const HELP = { on: 0.3, off: 2 };                          // 車子自己減速：連續幾秒才說、停了幾秒才不說
+const LEFT = 15;                                           // 開出去幾秒以後，就不再說車門關好了
 const GRIP = 6;                                            // 車輪打滑停了之後，撒砂還留幾秒
 
 // 現在要做的事：指示牌（steps.js）與一句話提示（prompt.js）的代號，各算哪一種
 const ACT = {
-  board: 'board', boarding: 'board', red: 'wait', go: 'go', take: 'go', cruise: 'go', pass: 'go', heldGo: 'under', held: 'coast', coast: 'coast', coastPass: 'coast', early: 'coast', earlyPass: 'coast', pace: 'go', pacePass: 'go', slowing: 'coast', trim: 'trim',
+  board: 'board', boarding: 'board', red: 'wait', go: 'go', take: 'go', takeRoll: 'coast', cruise: 'go', pass: 'go', heldGo: 'under', held: 'coast', coast: 'coast', coastPass: 'coast', early: 'coast', earlyPass: 'coast', pace: 'go', pacePass: 'go', slowing: 'coast', trim: 'trim',
   horn: 'greet', hail: 'greet', ready: 'stop', brake: 'stop', keep: 'keep', almost: 'keep', passed: 'keep', coming: 'coming', helped: 'helped', press: 'land', ease: 'land', again: 'land', limit: 'slow', fast: 'slow', short: 'off', nudge: 'off', over: 'off', back: 'off', turn: 'turn',
   'tip.wait': 'board', 'tip.board': 'board', 'step.red': 'wait', 'tip.close': 'close', 'tip.lamp': 'lamp', 'tip.guard': 'guard', 'tip.answer': 'answer', 'tip.answerHorn': 'answer', 'tip.answerTime': 'answer',
   'tip.open': 'open', 'tip.release': 'open', 'tip.short': 'off', 'tip.on': 'off', 'tip.onOne': 'off', 'tip.over': 'off', 'tip.overAuto': 'off', 'tip.backing': 'off', 'tip.turn': 'turn', 'tip.reverse': 'reverse', 'tip.rolling': 'rolling',
@@ -154,12 +155,16 @@ export function createWhy({ track, vmaxKmh = Infinity }) {
     down: ({ grade, a, input }, held) => (grade < (held ? -3 : -6) && a > (held ? -0.03 : 0.02) && !(input.power > 0) ? ['why.down'] : null),
     pass: ({ leg, toStop }) => (!leg.stops && toStop > 0 && toStop < 1500 ? ['why.pass', { station: stationName(leg.to) }] : null),
     soon({ leg, safety }) { const s = !leg.stops ? null : safety.park ? safety.park.brakeIn : safety.targetKind === 'stop' ? safety.brakeIn : null; return s !== null && s > 1 && s < SOON ? ['why.soon', { n: Math.ceil(s) }] : null; },
-    // 時刻表寬鬆：開多快就準點。跟指示牌、一句話提示唸同一個數字
-    gentle(snap) { const { paced, early, k } = pacing(snap); return paced ? [early ? 'why.ample' : 'why.gentle', { n: span(Math.round(-snap.late)), k }] : null; },
+    // 時刻表寬鬆：開多快就準點。跟指示牌、一句話提示唸同一個數字。滑到比它慢了，就不唸數字，不然會以為該加速
+    gentle(snap) {
+      const { paced, early, k } = pacing(snap), v = kmhOf(snap);
+      if (!paced || act === 'go' && v > k + 1) return null;
+      return [`why.${act === 'coast' && v < k - 2 ? early ? 'glideEarly' : 'glide' : early ? 'ample' : 'gentle'}`, { n: span(Math.round(-snap.late)), k }];
+    },
     trim: ({ late }) => ['why.trim', { n: span(Math.round(Math.max(1, -late))) }],
     early: ({ late }, held) => (late < (held ? -2 : -EVEN) ? ['why.early', { n: span(Math.round(-late)) }] : null),
     even: ({ late }, held) => (Math.abs(late) <= EVEN + (held ? 2 : 0) ? ['why.even'] : null),
-    depart: (snap, held) => (kmhOf(snap) < (held ? 20 : 3) && (held || snap.due.dep !== null) && snap.doors === 'closed' && !snap.red ? [snap.signal?.kmh !== 0 && snap.signal ? 'why.clear' : 'why.shut'] : null),
+    depart: (snap, held) => (kmhOf(snap) < (held ? 20 : 3) && !(held && real - since > LEFT) && (held || snap.due.dep !== null) && snap.doors === 'closed' && !snap.red ? [snap.signal?.kmh !== 0 && snap.signal ? 'why.clear' : 'why.shut'] : null),
     // 輕鬆：按著也不會超過速限，車子自己守著
     capped: (snap, held) => (snap.assist === 'easy' && kmhOf(snap) > capOf(snap) * (held ? 0.94 : 0.98) ? ['why.capped', { k: Math.round(capOf(snap)) }] : null),
     up: (snap, held) => (snap.grade > (held ? 6 : 8) && (snap.step || kmhOf(snap) < capOf(snap) - 5) ? ['why.up'] : null),   // 真把手：快到速限時要講的是速限
@@ -177,7 +182,7 @@ export function createWhy({ track, vmaxKmh = Infinity }) {
     const { helper } = snap.safety, step = (snap.dt || 0) / Math.max(1, snap.scale || 1), mine = snap.input.park || typeof snap.landing === 'number', eases = helper && helper !== 'stop' && !mine && snap.a < -0.1 && (helper !== 'overspeed' || kmhOf(snap) > capOf(snap) + 2);
     real += step;
     if (eases) { eased += step; idle = 0; } else if ((idle += step) > HELP.off || mine) eased = 0;
-    if (eased > HELP.on && snap.phase === 'running' && !/horn/.test(tip)) {
+    if (eased > HELP.on && snap.phase === 'running' && !/horn/.test(tip) && !/^(go|under)$/.test(ACT[tip])) {   // 叫他按前進的時候，不說車子自己在慢下來
       const why = eases && REASON.auto(snap);
       if (why && act !== 'auto') start('auto');
       if (why || act === 'auto' && said) return why ? fresh(why) : said;

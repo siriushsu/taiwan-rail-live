@@ -37,11 +37,11 @@ export default {
   'intro.skip': ['離{station}還很遠，先快轉到剩 {d} 分鐘', '{station} is far. Skipping to {d} min before', '{station}まで遠いので、残り{d}分まで進めます', '{station}까지 멀어서 {d}분 전으로 건너뜁니다'],
   'intro.next': ['剛才那站快到了，從月台換你開', 'Almost at the stop. You start from the platform', 'まもなく到着。ホームから交代です', '곧 도착합니다. 승강장에서 교대해요'],
   'intro.last': ['這一站就是終點，退回一點讓你開進站', 'This is the last stop. Going back a little', 'ここが終点なので、少し手前に戻ります', '여기가 종점이라 조금 앞에서 시작해요'],
-  // 從地圖接手半路上的車：現在在哪兩站之間、離下一個停靠站多遠、按出發之後怎麼接
+  // 從地圖接手半路上的車：現在在哪兩站之間、離下一個停靠站多遠、按出發之後怎麼接。一句一行，要短
   'intro.between': ['{a}－{b}之間', 'Between {a} and {b}', '{a}～{b}の間', '{a}–{b} 사이'],
-  'intro.left': ['離{station}還有 {d}', '{d} to {station}', '{station}まで{d}', '{station}까지 {d}'],
-  'intro.runs': ['車先在這裡等你，按「{go}」就照時速 {v} 公里接著跑', 'Your train waits here. Press {go} and it carries on at {v} km/h', '列車はここで待っています。「{go}」を押すと時速{v}キロのまま走ります', '열차가 여기서 기다려요. ‘{go}’을 누르면 시속 {v}km로 이어 달립니다'],
-  'intro.starts': ['車先在這裡等你，按「{go}」就接著開', 'Your train waits here. Press {go} and it moves on', '列車はここで待っています。「{go}」を押すと動きだします', '열차가 여기서 기다려요. ‘{go}’을 누르면 이어서 움직입니다'],
+  'intro.left': ['車在離{station} {d} 的地方等你', 'Waiting for you {d} before {station}', '{station}の{d}手前で待っています', '{station} {d} 앞에서 기다리고 있어요'],
+  'intro.runs': ['按「{go}」就照時速 {v} 公里接著跑', 'Press {go} to carry on at {v} km/h', '「{go}」で時速{v}キロのまま走ります', '‘{go}’을 누르면 시속 {v}km로 이어 달려요'],
+  'intro.starts': ['按「{go}」就接著開', 'Press {go} to carry on', '「{go}」でそのまま動きだします', '‘{go}’을 누르면 이어서 움직여요'],
   'intro.far': ['下一站還很遠，路上可以按「{fast}」', 'The next stop is far. Use “{fast}” on the way', '次の駅まで遠いので、途中で「{fast}」が使えます', '다음 역까지 멀어요. 가는 길에 ‘{fast}’를 쓸 수 있어요'],
   'intro.wait': ['準備中', 'Getting ready', '準備中', '준비 중'],
   'intro.menu': ['換別的車、改設定', 'Change train', '列車や設定を変える', '다른 열차·설정'],

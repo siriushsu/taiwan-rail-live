@@ -92,7 +92,7 @@
         }
     const kind = KIND[key];
     if (kind && !ELEV) return generic();
-    const want = [...window.station91right || [], ...R93].includes(key) ? 1 : -1;
+    const want = [...window.station91right || [], ...R93].includes(key) && !window.station91left93?.[trip.id]?.includes(code) ? 1 : -1;
     if (data.side !== want) {
       console.warn("station91：" + code + " 月台側別 " + data.side + "，站表 " + want + "，用原樣");
       return generic();

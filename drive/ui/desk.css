@@ -82,7 +82,7 @@
 .dk-way circle { fill: var(--paper); stroke: var(--ink-strong); stroke-width: 2.4; }
 .dk-way text { fill: var(--ink-strong); stroke: var(--paper); stroke-width: 3; paint-order: stroke; stroke-linejoin: round; font-size: calc(12px * var(--ui)); font-weight: 700; }
 .dk-way .mid { fill: var(--ink); }
-.dk-mates path { stroke: var(--paper); stroke-width: 2.6; paint-order: stroke; stroke-linejoin: round; }
+.dk-mates path { fill: var(--paper); stroke: var(--ink-strong); stroke-width: 1.6; stroke-linejoin: round; }
 .dk-me { will-change: transform; }
 .dk-me path { fill: var(--ink-strong); stroke: var(--paper); stroke-width: 2; paint-order: stroke; stroke-linejoin: round; }
 

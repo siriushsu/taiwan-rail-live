@@ -103,7 +103,7 @@ export function rideUrl(run, lines, vehicle, { weather, midway = 0 } = {}) {
   const q = new URLSearchParams({ line, stop: first.legIndex, drive: 1, tw1at: `${run.date}T${hhmm(run.dep)}` });
   if (midway) q.set('at', Math.round(midway * lines[0].track.legs[first.legIndex].duration));   // 自走的車包照自己的秒數跑，不是班表的
   if (vehicle.rideUnit) q.set('unit', vehicle.rideUnit);
-  q.set('body', vehicle.id === 'emu500' ? 'emu500-blue' : vehicle.id);   // 車外的車身。同系列換色的車借同一個車窗頁，只有這裡分得出來
+  q.set('body', { emu500: 'emu500-blue', citadis: 'klrt-citadis' }[vehicle.id] || vehicle.id);   // 車外的車身。同系列換色的車、同一條線的兩款輕軌借同一個車窗頁，只有這裡分得出來
   const no = /^dl(\d\d)$/.exec(vehicle.id)?.[1]; if (no) q.set('loco', `DL-${no}`);   // 林鐵柴油機車共用一份車身，號牌跟著選的車
   if (underground(line)) weather = { cloud: 0 };
   if (weather?.cloud !== undefined) q.set('tw1wx', `rain:${weather.rain || 0},fog:${weather.fog || 0},cloud:${weather.cloud || 0}`);

@@ -38,7 +38,8 @@
     const before = m.onBeforeCompile, key = m.customProgramCacheKey();
     m.onBeforeCompile = function (sh, r) {
       before.call(this, sh, r);
-      if (sh.fragmentShader.split(AT).length !== 2) { S.skip++; return; }
+      // 複製出來的材質（高架站挖開的地面）會連原本加過的一起帶過來，再加一次就編不過
+      if (sh.fragmentShader.includes("tlN[") || sh.fragmentShader.split(AT).length !== 2) { S.skip++; return; }
       // 地面一次用到十幾張貼圖，手機最多十六張；再加就超過的，改成不分窗格的一片光
       const maps = (sh.fragmentShader.match(/uniform\s+(?:\w+p\s+)?sampler\w+\s+[^;]+/g) || []).join().split(",").filter(Boolean).length + (m.map ? 1 : 0) + (m.alphaMap ? 1 : 0) + 1, full = maps > 15;
       if (full) S.plain++;

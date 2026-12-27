@@ -1,6 +1,7 @@
 // 從地圖或列車視角接手一班車：現在開到哪就從哪開始，開幾分鐘就收尾，不必選路線、班次與車種。
 import { listServices, network, pathOf, today } from './services.js';
 import { brakeRate } from './physics.js';
+import { loadTrack } from './track.js';
 import { createLine, tm2 } from '../../ride/tra/runtime/trip/track.mjs';
 import { VEHICLES, byId } from '../data/vehicles.js';
 
@@ -20,7 +21,7 @@ function seated(unit, own) {
 // 經緯度落在這條線的第幾公尺。林鐵會繞圈疊過自己、環狀線頭尾相接，所以離 guess 近的優先
 async function locate(dirId, lon, lat, guess) {
   const line = createLine(await pathOf(dirId)), [near, wide] = [NEAR, WIDE].map((span) => line.project(...tm2(lon, lat), guess, span));
-  const at = near.d < wide.d + 20 ? near : wide;
+  const at = Math.abs(near.s - guess) < NEAR && near.d < wide.d + 20 ? near : wide;   // 夾在範圍邊上的不算找到
   return at.d < OFF ? at.s : null;
 }
 
@@ -39,6 +40,19 @@ async function mapped(q, legs, here) {
   const halt = q.has('halt'), kmh = q.has('kmh') ? Math.max(0, parseFloat(q.get('kmh')) || 0) : null, over = halt && mid > size(legs[k]) / 2 && k === legs.length - 1;
   if (halt && !over) { if (mid > size(legs[k]) / 2) k++; mid = 0; }
   return { k, mid, halt, over, kmh, size };
+}
+
+// 地圖上的時速可能比開車頁那裡的速限高，接手只能照速限；說明頁也要寫接手之後真的那個時速
+async function legal(kmh, { dirId, legIndex }, part, vehicle) {
+  const track = await loadTrack(dirId, { vehicle }), { stopA, stopB } = track.legs[legIndex];
+  return Math.min(Math.max(CREEP, kmh), 0.98 * track.limit(track.at(legIndex, stopA + part * (stopB - stopA))));
+}
+
+// 時速越低煞得越有力（高鐵差一倍），所以從現在的速度一路累加到停，才是真的要多長才停得下來
+function reach(v, rate) {
+  let far = v * REACT;
+  for (let u = v; u > 0; u -= 0.5) far += Math.min(0.5, u) * u / (FIRM * rate(u));
+  return far;
 }
 
 // 停站就有加減速（每秒 0.8 公尺），走到 x 公尺時用掉這段時間的幾成。車窗頁先開到這附近，按出發才不會跳一下
@@ -75,11 +89,11 @@ export async function takeover(q, { date = today(), seen = null } = {}) {
     const left = legs.slice(k, stop + 1).reduce((sum, l) => sum + size(l), -mid), ends = () => { jump = 'last'; return Math.max(dep + 4, legs[stop].arr - 90); };
     first = k; start = dep;
     if (over) start = ends();
-    else if (moving && left < v * REACT + v * v / (2 * FIRM * brakeRate(byId(vehicleId))(v))) {
+    else if (moving && left < reach(v, brakeRate(byId(vehicleId)))) {
       if (stop < last) { first = stop + 1; start = legs[first].dep; jump = 'next'; } else start = ends();
     } else if (moving || k && !legs[k - 1].stops) {
       start = Math.max(dep + 4, dep + (arr - dep) * Math.min(0.99, share(mid, size(legs[k]), arr - dep, !k || legs[k - 1].stops, legs[k].stops)));
-      spot = { a: legs[k].from, b: legs[k].to, to: legs[stop].to, left, kmh: map.kmh, far: legs[stop].arr - start > MOST };
+      spot = { a: legs[k].from, b: legs[k].to, to: legs[stop].to, left, kmh: map.kmh === null ? null : await legal(map.kmh, legs[k], mid / size(legs[k]), byId(vehicleId)), far: legs[stop].arr - start > MOST };
     }
   } else if (moving || now > legs[here].dep + 30) {
     const stop = halt(here), rest = legs[stop].arr - start;
@@ -102,7 +116,7 @@ export async function takeover(q, { date = today(), seen = null } = {}) {
   }
   let edge = first;                                        // 分享的連結只認得一條線
   while (edge < end && legs[edge + 1].dirId === legs[edge].dirId) edge++;
-  const at = !midway || jump ? null : spot ? { f: map.mid / map.size(legs[first]), v: map.kmh === null ? undefined : Math.max(CREEP, map.kmh) / 3.6 } : moving && real ? { s: real.s, v: real.v / 3.6 } : null;
+  const at = !midway || jump ? null : spot ? { f: map.mid / map.size(legs[first]), v: spot.kmh === null ? undefined : spot.kmh / 3.6 } : moving && real ? { s: real.s, v: real.v / 3.6 } : null;
   return {
     mode: 'service', challenge: true, dirId: legs[first].dirId, fromStop: legs[first].legIndex, toStop: legs[edge].legIndex + 1, span: map ? end - first + 1 : null, through: false, midway, jump,
     at, spot, map: !!map, lead: midway ? null : Math.max(0, dep - now),

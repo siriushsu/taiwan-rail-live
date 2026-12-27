@@ -366,6 +366,28 @@ for (const F of [UP, DN]) {
     const r = await crowd(ENV(DELAY_DB));
     ok(`B14c ${tag} ${name} → 照列`, r.json.trains.length === 1 && !liveRows(db)[0]?.bad, JSON.stringify(liveRows(db)[0]));
   }
+  // B14d 車真的停在站上等：官方一直報同一站（status 恆為 2，不代表已開走）、誤點跟著長 → 停 20 分還是照列，不判下車。
+  // B14e 同一班有人留在站上、有人已經跟車往前：用往前的那位，不取兩人中間。
+  for (const F of [UP, DN]) {
+    const tag = F === UP ? '遞增' : '遞減', t1 = Math.round(F.a.dep + 1500);
+    for (const moved of [false, true]) {
+      const { db, DELAY_DB } = openTestDb();
+      setNow(t1 - 1280);
+      await boarded(ENV(DELAY_DB), F, 'dev-crowd-b14d', t1 - 1300, F.ma);
+      for (let t = t1 - 1200; t <= t1; t += 120) {
+        setNow(t + 10);
+        await post(ENV(DELAY_DB), batch(F, { actor: 'dev-crowd-b14d', tEnd: t, dEnd: F.ma + 30, still: true }));
+      }
+      const ahead = F.ma + F.sgn * 1500;
+      if (moved) await post(ENV(DELAY_DB), batch(F, { actor: 'dev-crowd-b14e', tEnd: t1 - 5, dEnd: ahead }));
+      setNow(t1 + 30);
+      LIVE = official(F, 25, { staName: F.a.name, status: 2 });
+      LIVE.at = twIso(NOW_MS - 60e3);
+      const r = await crowd(ENV(DELAY_DB)), tr = r.json.trains.find(x => x.no === F.no), row = JSON.stringify({ tr, bad: liveRows(db).map(x => x.bad) });
+      if (!moved) ok(`B14d ${tag} 停在站上 20 分、官方還報同一站 → 照列、不判下車`, tr && tr.stopped && tr.sta === F.a.name && !liveRows(db)[0].bad, row);
+      else ok(`B14e ${tag} 一人留在站上、一人往前 1.5 公里 → 用往前的那位`, tr && tr.n === 1 && !tr.stopped && Math.abs(tr.d - ahead) < 0.2, row);
+    }
+  }
   // B15 同線四位回報，兩位可合成。取最新一點，另一位用 v×Δt 推過去取中位數。
   {
     const { db, DELAY_DB } = openTestDb();

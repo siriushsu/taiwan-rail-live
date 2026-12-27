@@ -9,6 +9,7 @@ export default {
   'step.go': ['按住「前進」出發', 'Hold Go to set off', '「前進」を長押しして出発', '‘전진’을 길게 눌러 출발하세요'],
   'step.take': ['換你開了，按住「前進」', 'You have control. Hold Go', '運転交代です。「前進」を長押し', '이제 직접 운전하세요. ‘전진’을 길게 누르세요'],
   'step.cruise': ['按住「前進」，離{station}還有 {d}', 'Keep holding Go. {d} to {station}', '「前進」を長押し。{station}まで{d}', '‘전진’을 계속 누르세요. {station}까지 {d}'],
+  'step.takeRoll': ['換你開了，速度夠了，先不用按', 'You have control. Fast enough, no need to press', '運転交代です。十分速いので、まだ押しません', '이제 직접 운전하세요. 속도가 충분하니 누르지 마세요'],
   'step.coast': ['速度夠了，放開滑行，離{station}還有 {d}', 'Fast enough. Let go and coast. {d} to {station}', '十分な速度です。離して惰行。{station}まで{d}', '속도가 충분해요. 손을 떼고 타력 주행하세요. {station}까지 {d}'],
   'step.coastPass': ['速度夠了，放開滑行，{station}不停', 'Fast enough. Let go and coast. No stop at {station}', '十分な速度です。離して惰行。{station}は通過', '속도가 충분해요. 손을 떼고 타력 주행하세요. {station}은(는) 통과합니다'],
   'step.slowing': ['前面要慢，車子自己在減速，先放開「前進」', 'Slower ahead. The train is braking by itself. Let go of Go', 'この先は低速です。自動で減速中。「前進」を離してください', '앞은 서행 구간이에요. 열차가 스스로 감속 중이니 ‘전진’에서 손을 떼세요'],

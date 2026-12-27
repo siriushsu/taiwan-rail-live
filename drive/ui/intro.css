@@ -20,6 +20,7 @@ body:has(> .di:not(.out)) :is(#hud, #controls) { visibility: hidden; }   /* å„€è
 .di h1 { margin: 0; color: var(--red); font-size: 1.9em; font-weight: 900; letter-spacing: 2px; line-height: 1.25; }
 .di-train-no { color: var(--muted); font-size: .92em; }
 .di-route { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0 12px; color: var(--ink-strong); font-size: 1.4em; line-height: 1.3; }
+.di-route span { display: flex; align-items: baseline; gap: 12px; }
 .di-route i { color: var(--red); font-size: .7em; font-style: normal; }
 .di-about { font-weight: 700; }
 .di-where { color: var(--navy); font-size: .92em; font-weight: 700; text-wrap: balance; }

@@ -569,11 +569,19 @@
       if (Math.min(sta.s - lo, hi - sta.s) < half + 24) continue;
       const ff = samples(trip, lo, hi, 6);
       if (ff.length < 2) continue;
-      const w = f => Math.max(11, Math.min(24, 24 - (Math.abs(f.s - sta.s) - half - 24) / 2));
+      // 看得到的股道都要在牆裡面，不讓牆從對向軌中間切過去。寬窄之間照同樣的坡度漸變。
+      const tracks = ff.map(f => tracksAt(trip, f.s, f).filter(t => Math.abs(t.L) < 20 && !(Math.abs(t.dy) > 1.6)).map(t => t.L));
+      const widths = side => {
+        const w = ff.map((f, i) => Math.max(11, Math.min(24, 24 - (Math.abs(f.s - sta.s) - half - 24) / 2), ...tracks[i].map(L => side * L + 3.2)));
+        for (let i = 1; i < w.length; i++) w[i] = Math.max(w[i], w[i - 1] - 3);
+        for (let i = w.length - 2; i >= 0; i--) w[i] = Math.max(w[i], w[i + 1] - 3);
+        return new Map(ff.map((f, i) => [f, side * w[i]]));
+      };
+      const left = widths(-1), right = widths(1);
       const base = -.9, roof = 9.8;
-      for (const side of [-1, 1]) b.strip(ff, f => [side * w(f), base], f => [side * w(f), roof], "#606265");
-      b.strip(ff, f => [-w(f), base], f => [w(f), base], "#333638");
-      b.strip(ff, f => [-w(f), roof], f => [w(f), roof], "#686a6c");
+      for (const wall of [left, right]) b.strip(ff, f => [wall.get(f), base], f => [wall.get(f), roof], "#606265");
+      b.strip(ff, f => [left.get(f), base], f => [right.get(f), base], "#333638");
+      b.strip(ff, f => [left.get(f), roof], f => [right.get(f), roof], "#686a6c");
     }
     if (b.idx.length) finish(k, b, new k.mesh.material.constructor({ vertexColors: true, side: 2 }), "stationLining", scene);
 }

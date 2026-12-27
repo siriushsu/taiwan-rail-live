@@ -69,20 +69,20 @@ export function createSteps() {
     if (leg.stops && safety.helper === 'stop') return hold('brake', 'helped', left, 'brake', { tone: 'warn' });
     if (cue <= 0) return hold('brake', 'brake', left, 'brake', { ring: 0, tone: 'warn' });
     if (cue < READY) return hold('brake', 'ready', { station }, climb ? 'go' : 'brake', { ring: cue / READY });
-    if (snap.taking) return hold('go', 'take', {}, 'go');
     // 加速、滑行輪流：開到速度就放手，慢下來再補。上坡滑不動，就一直加速
     const { top, share, low, full, paced, k, early, trim, free } = pacing(snap, foot && trimming), d = far(Math.max(0, toStop)), at = { station, d, k };
     if (Math.abs(snap.v) < 4 && share < low) { rolling = false; return hold('go', 'go', { station }, 'go'); }   // 剛起步。本來就該開這麼慢的（林鐵）不算
     if (trimming = trim) { rolling = true; return hold('run', 'trim', at, 'brake'); }
-    rolling = rolling ? share > low && (paced || free) : free && share > (own ? Math.max(low + 0.03, Math.min(full, 1 - (2 + 2 * Math.max(0, snap.a)) / top)) : full) || snap.grade < 8 && cue < ROLL && share > Math.min(full, low + GAP / top);   // 上手早一點就放：放開之後還會再快一點
+    rolling = rolling ? share > low && (paced || free) : free && share > (own ? Math.max(low + 0.03, Math.min(full, 1 - (2 + 2 * Math.max(0, snap.a)) / top)) : full) || snap.grade < 8 && cue < ROLL && share > Math.min(full, low + GAP / top) || !paced && share * top > top + (rolling ? 0 : 3);   // 上手早一點就放：放開之後還會再快一點
     // 輕鬆：前面要慢，車子已經自己在減速，這時候不叫他按前進
     eased = !own && safety.helper && safety.helper !== 'overspeed' && snap.a < (slowing ? -0.05 : -0.2) ? eased + (snap.dt || 0) / Math.max(1, snap.scale || 1) : 0;
     if (slowing = eased > EASED) { rolling = true; return say('run', 'slowing', {}); }
+    if (snap.taking) return rolling ? say('run', 'takeRoll', {}) : hold('go', 'take', {}, 'go');   // 剛換手，車子還照原來的速度跑
     const held = safety.heldKmh;
-    if (held > 0 && held < snap.limit.now - 5 && share > low) return rolling ? say('run', 'held', { k: Math.round(held / 5) * 5 }) : hold('run', 'heldGo', { k: Math.round(held / 5) * 5 }, 'go');
+    if (held > 0 && held < snap.limit.now - 5 && share > low && !paced) return rolling ? say('run', 'held', { k: Math.round(held / 5) * 5 }) : hold('run', 'heldGo', { k: Math.round(held / 5) * 5 }, 'go');
     const pass = leg.stops ? '' : 'Pass';
     if (rolling || slow < READY) return say('run', (early ? 'early' : 'coast') + pass, at);
-    return hold('run', paced ? `pace${pass}` : leg.stops ? 'cruise' : 'pass', at, 'go');
+    return hold('run', paced && Math.abs(snap.v) * 3.6 < k + 1 ? `pace${pass}` : leg.stops ? 'cruise' : 'pass', at, 'go');
   }
   // 上手：換句至少隔 STAY 秒。停好、換階段、超速與車子出手幫忙不等
   function calm(snap) {

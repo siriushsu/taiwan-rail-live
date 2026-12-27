@@ -62,6 +62,7 @@
     const inner = ds.get.call(sc);
     const mine = function(r, s, cam, rt) {
       const w = this.__tw3;
+      if (!r.__tw3c) early(r);
       unDim(w);
       inner.call(this, r, s, cam, rt);
       try {
@@ -147,8 +148,11 @@
   const EVE = rgb(2241642), HB = rgb(7375064);
   function world(sc, cam) {
     const w = sc.__tw3;
-    if (w.n !== sc.children.length || ++w.scan > 45) {
+    // 途中換上新地塊時數量可能剛好不變，所以也看最後一個物件；晚一步加料，著色器就會在行車中編兩次
+    const last = sc.children[sc.children.length - 1];
+    if (w.n !== sc.children.length || w.last !== last || ++w.scan > 45) {
       w.n = sc.children.length;
+      w.last = last;
       w.scan = 0;
       scan(sc);
     }
@@ -224,6 +228,17 @@
     } catch (e) {
       S.riSkip = 1;
     }
+  }
+  // 每段路各是一個場景。等換過去才加料，整批著色器會在那一格重編、卡住畫面，所以預先編譯時就先加好
+  function early(r) {
+    const compile = r.__tw3c = r.compile;
+    r.compile = function(o, cam, sc) {
+      if (sc && sc.fog && live()) {
+        scan(o);
+        window.RideSunlight?.early(o);
+      }
+      return compile.apply(this, arguments);
+    };
   }
   const PATCHED = /* @__PURE__ */ new WeakSet();
   const STN = /platform|月台|站|側式月台|rail-paving|rail-slab|canopy|hall/;

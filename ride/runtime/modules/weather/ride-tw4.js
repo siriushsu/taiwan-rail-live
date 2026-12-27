@@ -124,7 +124,7 @@
         S.cabins++;
       }
     }
-    if (FIX && !S.rod && !S.rodSkip && sc.children.length <= 2) fixRod(sc);
+    if (FIX && !S.rodSkip && sc.children.length <= 2) fixRod(sc);
     if (FIX && !S.moon && window.RideEnv3 && RideEnv3.sky && RideEnv3.sky.tw3m) {
       const m = RideEnv3.sky.tw3m.value, v = [-0.93, 0.15, 0.12], l = Math.hypot(...v);
       for (let i = 0; i < 3; i++) m[i] = v[i] / l;
