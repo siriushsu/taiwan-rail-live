@@ -373,7 +373,8 @@ const widths = [360, 375, 414, 768];
 // 12/28：列車視角與開列車的河流 ridewater1227。
 // 12/28：開列車聖誕老人雪橇改版 drivesleigh1228。
 // 12/28：台鐵官方半途停止更新的車不再擋路 tralost1228。
-const expectedHistoryCount = 917;
+// 12/28：開列車自由模式 drivefree1228、排行榜 driverank1228。
+const expectedHistoryCount = 919;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

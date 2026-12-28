@@ -40,8 +40,8 @@ const aside = (services, dirId, legs) => services.map((s) => ({ ...s, legs: s.le
 
 const FOREST = 70;   // 車窗頁裡林鐵的編組長，跟 afr-berth.js 一樣
 
-/** 依序排好的 [{ dirId, first, last, track, blocks }]；first、last 是這趟的第幾段站間。news：官方公告（notices.js） */
-export async function openLines(run, vehicle, { hold = null, news = [] } = {}) {
+/** 依序排好的 [{ dirId, first, last, track, blocks }]；first、last 是這趟的第幾段站間。news：官方公告（notices.js）。chased：後面有遊戲自己開的快車（chase.js） */
+export async function openLines(run, vehicle, { hold = null, news = [], chased = false } = {}) {
   const parts = [];
   run.legs.forEach((leg, i) => {
     const part = parts.at(-1);
@@ -79,8 +79,9 @@ export async function openLines(run, vehicle, { hold = null, news = [] } = {}) {
     if (vehicle.free) Object.assign(track, { limit: () => vehicle.vmaxKmh, limits: [] });
     gone += p.to - p.from;
     const single = new Set(news.filter((n) => n.kind === 'single').flatMap((n) => { const [a, b] = span(n, p.dirId, track.stations.map((s) => s.name)) ?? [0, 0]; return Array.from({ length: b - a }, (_, j) => a + j); }));
-    return { dirId: p.dirId, first: p.first, last: p.last, track,
-      blocks: createBlocks(track, vehicle.free ? [] : p.services, { opposite: vehicle.free ? aside(p.opposite, p.dirId, p.track.legs) : p.opposite, run, lengthM: vehicle.lengthM, hold: i ? null : hold, single }) };
+    const guest = chased && !i ? { head: null, lock: null, left: 0 } : null;
+    return { dirId: p.dirId, first: p.first, last: p.last, track, guest,
+      blocks: createBlocks(track, vehicle.free ? [] : p.services, { opposite: vehicle.free ? aside(p.opposite, p.dirId, p.track.legs) : p.opposite, run, lengthM: vehicle.lengthM, hold: i ? null : hold, single, guest }) };
   });
   // 直通別條線：換線之前就看得到那條線的號誌
   parts.forEach((p, i) => { if (linked(p, parts[i + 1])) lines[i].blocks.follow(lines[i + 1].blocks, p.to, parts[i + 1].from); });
@@ -92,7 +93,7 @@ export async function clearStart(config, vehicle) {
   let run = await buildRun(config), sec = config.startSec;
   if (config.mode !== 'free' || config.service) return run;
   for (let n = 0; n < 5; n++) {
-    const [{ track, blocks }] = await openLines(run, vehicle), k = run.legs[0].legIndex, m = track.at(k, track.legs[k].stopA);
+    const [{ track, blocks }] = await openLines(run, vehicle, { chased: config.free === 'chase' }), k = run.legs[0].legIndex, m = track.at(k, track.legs[k].stopA);
     const shut = (t) => blocks.update(t, m).some((p) => p.kmh === 0 && p.m > m && p.m - m < 400 && !/end|junction/.test(p.why));
     let late = 0;
     while (late < 1800 && shut(run.dep - LEAD + late)) late += 5;   // 一坐上車就要通，車長才會準時關門

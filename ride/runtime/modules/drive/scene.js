@@ -106,14 +106,28 @@
     const mine = hsr || (real ? [[from, ...real[0]], [to, ...real[1]]] : leg ? [[from, leg.a.arrSec, leg.a.depSec], [to, leg.b.arrSec, leg.b.depSec]] : here(pick.t));
     const near = G.trains.map(t => ({t, at:here(t)})).filter(({at}) => at.length);
     const where = (at, test) => at.filter(([k, arr, dep]) => mine.some(([j, a, d]) => j === k && test(arr, dep, a, d))).map(([k]) => k), both = (arr, dep, a, d) => arr <= d && dep >= a, first = (arr, dep, a) => arr < a;
+    if (guest.train) {                 // 遊戲自己開的快車：從後面來，在讓得了車的那幾站開過去
+      const at = [from, to].filter(k => guest.yards.includes(G.stations[k].name));
+      if (at.length) found.guest = {train:guest.train.n, s:(G.stations[from].s + G.stations[to].s)/2, passes:{at, first:[]}};
+    }
     const own = hsr ? [pick.t.n] : w.driveReplay ? [w.driveReplay.no] : near.filter(({t, at}) => t.dir === dir && where(at, (arr, dep, a, d) => Math.abs(dep - d) < 100).length).map(({t}) => t.n);
     const met = near.filter(({t, at}) => t.dir === dir ? !own.includes(t.n) && (hsr ? twin(t) : where(at, both).length)
       : at[0][1] < hour + 3600 && at.at(-1)[2] > hour - 60);
     met.sort((p, q) => p.at[0][1] - q.at[0][1]);
-    found.splice(0, found.length, ...met.map(({t, at}) => ({train:t.n, s:(G.stations[from].s + G.stations[to].s)/2, ...(t.dir === dir && {passes:{at:where(at, both), first:where(at, first)}})}))); // 同向的在哪幾站並排、哪幾站是它先到
+    found.splice(0, found.length, ...(found.guest ? [found.guest] : []), ...met.map(({t, at}) => ({train:t.n, s:(G.stations[from].s + G.stations[to].s)/2, ...(t.dir === dir && {passes:{at:where(at, both), first:where(at, first)}})}))); // 同向的在哪幾站並排、哪幾站是它先到
     Object.assign(pick, {dep:0, run:0}); // 之後就直接用遊戲時刻問各車的位置
     list = found;
   }});
+  // 後面有自強號：同方向的班次全部拿掉，換成遊戲自己開的那一班。times 是它經過每一站的秒數，late 整張一起往後挪
+  const guest = {train:null, st:null, yards:[], late:null};
+  function chase(G) {
+    const {times, yards} = w.driveGuest, dir = others.routeId === G.routes.b ? -1 : 1, base = G.trains.find(t => /^自強\(3000/.test(t.k)) ?? G.trains.find(t => t.ty === '自強');
+    const stops = [...G.stations.keys()].filter(k => times[G.stations[k].name] !== undefined).sort((a, b) => times[G.stations[a].name] - times[G.stations[b].name]);
+    guest.st = stops.map(k => [k, times[G.stations[k].name], times[G.stations[k].name], 0]);
+    guest.yards = yards;
+    guest.train = {...base, n:'guest', dir, m:-1, st:guest.st.map(([k, t]) => [k, t - 1e7, t - 1e7, 0])};
+    G.trains.splice(0, G.trains.length, ...G.trains.filter(t => t.dir !== dir), guest.train);
+  }
   // 班表讀進來先整理
   let book = null;
   if (plan) query.set('train90', 'drive');
@@ -136,6 +150,7 @@
       if (real === false) trains.splice(trains.indexOf(t), 1);   // 那天沒開
       if (real) t.st = t.st.map(([k, , , how], n) => [k, ...real[n], how]);
     }
+    if (w.driveGuest) chase(G);
     if (plan) {
       // 沒有車停的站挑不到本車，整段就沒有鄰車：墊一班每站都停的給它挑，時間在很久以前，不會被畫出來
       const back = others.routeId === G.routes.b;
@@ -261,6 +276,12 @@
     },
     /** 這一段的對向車：root 放車的群組、G 班表、dir 本車在班表裡是哪個方向 */
     get beside() { const {id, i} = w.core90.trip; return beside[id + i]; },
+    /** 遊戲自己開的快車：時刻整張往後挪幾秒 */
+    guest(late) {
+      if (!guest.train || late === null || Math.abs(late - guest.late) < .02) return;
+      guest.late = late;
+      guest.train.st = guest.st.map(([k, t]) => [k, t + late, t + late, 0]);
+    },
     /** 每格一次。list：遊戲的號誌；sec：遊戲時刻，沒給就從上次對時自己走；trains：線上其他列車與各晚幾秒 */
     signal(list, sec, trains = []) {
       signals = list;

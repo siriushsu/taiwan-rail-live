@@ -81,10 +81,10 @@ export function createSign(host, { dots: staged = false } = {}) {
   };
 }
 
-/** paused()：這一站快煞車時按過暫停，照算 3 秒（只有今日任務給）。why：理由（core/why.js）。plain：只說怎麼做，沒有理由與開關（雪橇） */
-export function createGuide(host, { controls, why, plain = false, paused = () => false }) {
+/** paused()：這一站快煞車時按過暫停，照算 3 秒（只有今日任務給）。why：理由（core/why.js）。plain：只說怎麼做，沒有理由與開關（雪橇）。quiet：路上不叫人加速、放開 */
+export function createGuide(host, { controls, why, plain = false, paused = () => false, quiet = false }) {
   const root = el('div', 'dg', host), note = el('p', 'dg-note', root), sign = createSign(root, { dots: true });
-  if (plain) root.querySelector('.dg-switch').remove();
+  if (plain) { root.dataset.plain = ''; root.querySelector('.dg-switch').remove(); }
   const place = watchSign(root), brake = controls.point('brake'), ring = el('span', 'dg-ring', brake), hand = el('span', 'dg-hand', brake);
   note.setAttribute('role', 'status');
   note.hidden = root.hidden = ring.hidden = hand.hidden = true;
@@ -113,7 +113,7 @@ export function createGuide(host, { controls, why, plain = false, paused = () =>
 
   return {
     update(snap) {
-      const step = on.tips || !PACE.test(snap.step?.id) ? snap.step : null;
+      const step = on.tips && !quiet || !PACE.test(snap.step?.id) ? snap.step : null;
       own = snap.assist !== 'easy';
       root.hidden = !snap.step;
       light(step);

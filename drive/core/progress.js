@@ -93,8 +93,8 @@ export function createProgress({ storage, now = Date.now } = {}) {
     }
     if (meta.taskId && result.mission) {
       const e = { won: result.mission.state === 'won', score: result.total, grade: result.grade, points: result.points, at: now() }, old = data.tasks[meta.taskId];
-      // 今日任務另外留當天差最少秒的一次：gap 差幾秒（0.01 秒）、n 停幾站
-      const closer = meta.taskId.startsWith('daily ') && num(result.gap) && !(old?.gap <= result.gap), { gap, n } = closer ? { gap: result.gap, n: result.stops.filter((s) => s.stops).length } : old ?? {};
+      // 今日任務與本週挑戰另外留差最少秒的一次：gap 差幾秒（0.01 秒）、n 停幾站
+      const closer = /^(daily|weekly) /.test(meta.taskId) && num(result.gap) && !(old?.gap <= result.gap), { gap, n } = closer ? { gap: result.gap, n: result.stops.filter((s) => s.stops).length } : old ?? {};
       data.tasks[meta.taskId] = { ...(!old || e.won > old.won || (e.won === old.won && e.points > old.points) ? e : old), ...(num(gap) && { gap, n }) };
     }
     // 招呼簿：同一個地方累計次數，first 是第一次打到招呼的時間

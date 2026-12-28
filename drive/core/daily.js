@@ -44,7 +44,7 @@ export const loadBook = () => fetch(new URL('../data/daily.json', import.meta.ur
 export function daily(date, { book, ...pool }) {
   const ready = book?.days[date], { dir, from, to, car, at, sky: [cloud, rain, fog], goals, n, sec } = ready ?? draw(date, pool);
   return {
-    id: 'daily', key: `daily ${date}`, goals, n, sec, ranked: !!ready,
+    id: 'daily', key: `daily ${date}`, board: date, kind: 'gap', goals, n, sec, ranked: !!ready,
     config: { mode: 'mission', dirId: dir, fromStop: from[0], toStop: to[0], vehicleId: car, service: null, date, startSec: at,
       weather: { cloud, rain, fog }, assist: 'easy', simple: true, timed: goals.some((g) => g.k === 'onTime') },
   };

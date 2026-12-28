@@ -1,0 +1,141 @@
+/* 自由模式。開車時的小卡放在任務卡的位置（shell.css 的 .ds-coach），結算借成績頁的外框 */
+:root[data-free] :is(.dh-strip, .dh-late, .dh-greet, .dh-clock, .dg-switch) { display: none !important; }
+.fm { display: grid; gap: 5px; padding: 7px 12px 9px !important; }
+.fm p { margin: 0; }
+.fm-name { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; line-height: 1.3; }
+.fm-name b { color: var(--navy); font-size: 13px; font-weight: 800; }
+.fm-name small { padding: 0 6px; border: 1px dashed var(--line); border-radius: var(--r-s); color: var(--muted); font-size: 11px; font-weight: 700; }
+
+/* 一格電：四格電池，一個數字 */
+.fm-level { position: relative; display: flex; align-items: center; gap: 10px; }
+.fm-cells { position: relative; flex: 0 1 96px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; height: 30px; padding: 3px; border: 2.5px solid var(--ink-strong); border-radius: 7px; }
+.fm-cells::after { content: ""; position: absolute; right: -7px; top: 7px; bottom: 7px; width: 4px; border-radius: 0 3px 3px 0; background: var(--ink-strong); }
+.fm-cells i { border-radius: 2px; background: linear-gradient(90deg, var(--cell, var(--gold)) calc(100% * var(--n, 0)), var(--line-faint) 0); }
+.fm-level strong { color: var(--ink-strong); font-size: 34px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+.fm-level small { margin-left: 2px; color: var(--muted); font-size: 15px; }
+.fm-level em { margin-left: auto; padding: 1px 8px; border-radius: var(--r-pill); background: var(--ok); color: #fff; font-size: 16px; font-style: normal; font-weight: 900; animation: fm-in .35s cubic-bezier(.2, .9, .3, 1.4); }
+.fm-level em[data-good=poor] { background: var(--gold); color: #2b2005; }
+.fm[data-state=reach] { --cell: var(--ok); }
+.fm:is([data-state=thin], [data-state=dry]) { --cell: var(--red); }
+.fm:is([data-state=thin], [data-state=dry]) .fm-level strong { color: var(--red); }
+/* 現在放開會滑到哪：右邊那一豎是下一站 */
+.fm-roll { position: relative; height: 10px; margin-right: 5px; border-radius: 5px; background: var(--line-faint); }
+.fm-roll i { position: absolute; inset: 0 auto 0 0; width: calc(100% * var(--at, 0)); border-radius: 5px; background: var(--muted); }
+.fm[data-state=reach] .fm-roll i { background: var(--ok); }
+.fm-roll s { position: absolute; right: -4px; top: -4px; bottom: -4px; width: 5px; border-radius: 2px; background: var(--ink-strong); }
+.fm-say { color: var(--ink-strong); font-size: calc(14px * var(--ui)); font-weight: 700; line-height: 1.35; text-wrap: balance; }
+.fm[data-state=reach] .fm-say { color: var(--ok); }
+@keyframes fm-in { from { transform: scale(.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .fm-level em { animation: none; } }
+
+/* 兜風：三顆鈕 */
+.fm-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.ds-coach .fm .fm-row button { display: grid; gap: 0; width: 100%; max-width: none; min-height: 48px; margin: 0; padding: 3px 4px; border: 1.5px solid var(--line); border-radius: var(--r-m); background: var(--paper); color: var(--ink-strong); font: inherit; line-height: 1.25; text-align: center; cursor: pointer; touch-action: manipulation; }
+.fm-row small { color: var(--muted); font-size: 11.5px; font-weight: 700; }
+.fm-row b { font-size: 15px; font-weight: 800; }
+.ds-coach .fm .fm-row button[aria-pressed=true] { border-color: var(--navy); background: var(--navy); color: var(--on-navy); }
+.fm-row button[aria-pressed=true] small { color: inherit; }
+.fm-row button:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+
+@media (orientation: portrait) and (max-width: 599px), (orientation: landscape) and (max-height: 540px) {
+  .fm { gap: 3px 12px; padding: 5px 12px 7px !important; }
+  .fm-cells { flex-basis: 84px; height: 26px; }
+  .fm-level strong { font-size: 28px; }
+  .fm-say { font-size: calc(13px * var(--ui)); }
+  .fm-row button { min-height: 44px; }
+}
+
+/* 直拿的平板：那一欄太窄，字會擠成好幾行 */
+@media (orientation: portrait) and (min-width: 600px) { .ds-coach:has(.fm) { width: 240px !important; } }
+
+/* 選單 */
+.dm-play span { flex-basis: 100%; }
+.dm-scene { display: grid; gap: 4px; align-content: start; text-align: left; }
+.dm-scene strong { color: var(--ink-strong); font-size: 1.25em; font-weight: 900; }
+.dm-scene span { color: var(--ink); line-height: 1.45; text-wrap: pretty; }
+.fm-rules { margin: 10px 0; padding: 2px 16px; background: var(--paper); border: 1.5px solid var(--line); border-radius: var(--r-m); box-shadow: var(--shadow-1); list-style: none; }
+.fm-rules li { padding: 9px 0; font-weight: 700; }
+.fm-rules li + li { border-top: 1px solid var(--line-faint); }
+.dm-swap { margin-top: 10px; }
+.dm-swap .dm-back { flex: 1 1 0; }
+.dm-two { grid-template-columns: 1fr 1fr !important; margin-top: 12px !important; }
+
+/* 結算 */
+.fm-sum { padding: 14px; background: var(--paper); border: 1.5px solid var(--line); border-radius: var(--r-l); box-shadow: var(--shadow-1); text-align: center; }
+.fm-sum .dm-pic { width: min(360px, 100%); margin: -4px auto 4px; }
+.fm-sum .dm-ends { justify-content: center; }
+.fm-big { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0 14px; margin: 10px 0 0 !important; color: var(--ink-strong); font-variant-numeric: tabular-nums; }
+.fm-big strong { font-size: 3.4em; font-weight: 900; line-height: 1.15; }
+.fm-big span { font-size: 1.5em; font-weight: 800; }
+.fm-fresh { display: inline-block; margin: 4px 0 0 !important; padding: 1px 14px; border: 4px double var(--red); border-radius: var(--r-l); color: var(--red); font-size: 1.15em; font-weight: 900; transform: rotate(-3deg); }
+.fm-why { margin: 8px 0 0 !important; font-weight: 700; }
+.fm-sum + section { margin-top: 12px; }
+.fm-rows { margin: 0; background: var(--paper); border: 1.5px solid var(--line); border-radius: var(--r-m); box-shadow: var(--shadow-1); }
+.fm-rows div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 14px; }
+.fm-rows div + div { border-top: 1px solid var(--line-faint); }
+.fm-rows dt { color: var(--ink); }
+.fm-rows dd { margin: 0; color: var(--ink-strong); font-weight: 800; font-variant-numeric: tabular-nums; }
+#resultRoot .dm-tip { margin-top: 12px; }
+
+/* 後面有自強號：左邊是它，中間是你，右邊是下一個能讓的站 */
+.fm-far { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.fm-far[hidden] { display: none; }
+.fm-far small { color: var(--ink); font-size: calc(13px * var(--ui)); font-weight: 700; }
+.fm-far strong { color: var(--ink-strong); font-size: 30px; font-weight: 900; line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fm-run { position: relative; height: 14px; margin: 2px 5px 2px 0; }
+.fm-run[hidden] { display: none; }
+.fm-run::before { content: ""; position: absolute; inset: 5px 0; border-radius: 2px; background: var(--line); }
+.fm-run i { position: absolute; top: 0; width: 26px; height: 14px; border-radius: 4px; }
+.fm-run .fast { left: 0; background: var(--gold); }
+.fm-run .me { left: calc((100% - 26px) * var(--at, .5)); background: var(--navy); }
+.fm-run s { position: absolute; right: -5px; top: -3px; width: 6px; height: 20px; border-radius: 2px; background: var(--ok); }
+.fm[data-state=thin] :is(.fm-far strong, .fm-say) { color: var(--red); }
+.fm[data-state=thin] .fm-run .fast { background: var(--red); }
+@media (orientation: portrait) and (max-width: 599px), (orientation: landscape) and (max-height: 540px) { .fm-far strong { font-size: 25px; } }
+
+/* 環島：地圖上走過的塗成紅色 */
+.fm-map { display: block; height: min(300px, 44vh); margin: 0 auto; }
+.fm-map .all { fill: var(--line-faint); stroke: var(--line); stroke-width: 6; stroke-linejoin: round; }
+.fm-map .gone { fill: none; stroke: var(--red); stroke-width: 8; stroke-linejoin: round; stroke-linecap: round; }
+.fm-map .from { fill: var(--paper); stroke: var(--ink-strong); stroke-width: 3; }
+.fm-map .at { fill: var(--red); stroke: var(--paper); stroke-width: 3; }
+.fm[data-scene=ring] .fm-roll { margin-right: 0; }
+.fm[data-scene=ring] .fm-roll i { background: var(--red); }
+.dm-ring { display: grid; grid-template-columns: minmax(84px, 34%) minmax(0, 1fr); align-items: center; gap: 12px; }
+.dm-ring .fm-map { width: 100%; height: auto; max-height: 300px; }
+.dm-ring .dm-ends { gap: 6px; }
+.dm-ring .dm-ends b { font-size: 1.15em; }
+.dm-ring .dm-ends b:lang(zh) { white-space: nowrap; }
+.dm-ring .dm-ends i { flex: 1 1 26px; }
+.dm-ring .dm-pic { margin: 4px auto; }
+.dm-ringnow { color: var(--red) !important; font-weight: 800; }
+/* 橫拿的手機，開車時的小卡：上排名字與數字，下面一條線、一句話 */
+@media (orientation: landscape) and (max-height: 540px) {
+  .ds-coach .coach.fm { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 3px 14px; }
+  .ds-coach .coach.fm > * { margin-block: 0; }
+  .fm > .fm-name { justify-content: flex-start; }
+  .fm > :is(.fm-roll, .fm-run, .fm-say) { grid-column: 1 / -1; }
+  .fm > .fm-run { height: 20px; }
+  .fm > .fm-run::before { inset-block: 8px; }
+  .fm > .fm-run i { top: 3px; }
+  .fm > .fm-run s { top: 0; }
+  .fm-far small { display: none; }
+  .fm-cells { flex: none; width: 84px; }
+  .fm-row { grid-template-columns: repeat(3, minmax(66px, 1fr)); }
+}
+/* 橫拿：左邊說明與票卡，右邊選項 */
+@media (orientation: landscape) and (max-height: 700px) and (min-width: 560px) {
+  .fm-sum { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: calc(44vh + 16px); padding: 8px 14px 8px 42%; }
+  .fm-sum > .dm-ends { width: 100%; }
+  .fm-sum > :first-child { position: absolute; left: 14px; top: 50%; width: 38%; margin: 0; transform: translateY(-50%); }
+  .fm-page { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; align-items: start; }
+  .fm-page > div > :first-child { margin-top: 0; }
+  .fm-page .fm-rules li { padding: 6px 0; }
+  .fm-page .dm-ticket:not(.dm-ring) { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; column-gap: 12px; padding: 6px 14px; }
+  .fm-page .dm-ticket:not(.dm-ring) .dm-pic { grid-row: 1 / 3; width: 100%; margin: 0; }
+  .fm-page .dm-ticket .dm-ends { font-size: .86em; }
+  .fm-page .dm-ring { grid-template-columns: 116px minmax(0, 1fr); padding: 8px 14px; }
+  .fm-page .dm-ring .fm-map { max-height: 48vh; }
+  .fm-page .dm-ring .dm-pic { width: 110px; }
+  .fm-page .dm-ring p { margin: 2px 0; }
+}

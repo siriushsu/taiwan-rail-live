@@ -4481,7 +4481,7 @@ async function incidentRoute(request, env, ctx) {
   catch (e) { console.error('[incident] 失敗:', (e && e.message) || String(e)); return jsonRes({ error: 'not_ready' }, 503, 'no-store'); }
 }
 
-// 開列車今日任務的排名（scripts/drive_rank.mjs）。題目檔跟遊戲讀的是同一份；節流用自己的 DRIVE_LIMITER，failClosed：這是寫入端點。
+// 開列車的兩個排行榜（scripts/drive_rank.mjs）。今日任務的題目檔跟遊戲讀的是同一份；節流用自己的 DRIVE_LIMITER，failClosed：這是寫入端點。
 // 來源網路的雜湊借 TDX_CLIENT_SECRET 當密鑰，換了金鑰只是當天的來源重新數。沒有它，排名就當成關著。
 let driveBookMem = null;
 async function driveBook(env) {
@@ -14480,7 +14480,7 @@ export default {
       // 逐站事件保留期清理:獨立 try/catch,不影響上面 ingest 的成功/失敗(rethrow)語意;finally 確保 ingest 失敗也會跑
       try { await pruneStationEvents(env); }
       catch (e) { console.error('[cron station-events] 清理失敗:', (e && e.stack) || String(e)); }
-      // 開列車排名刪 8 天前的（scripts/drive_rank.mjs）：獨立 try/catch，理由同上。
+      // 開列車排行刪過期的（scripts/drive_rank.mjs）：獨立 try/catch，理由同上。
       try { await driveRankPurge(env.DELAY_DB); }
       catch (e) { console.error('[cron drive-rank] 清理失敗:', (e && e.message) || String(e)); }
       // 高鐵未來班表 ingest:獨立 try/catch,不影響上面台鐵 ingest 的成功/失敗(rethrow)語意,

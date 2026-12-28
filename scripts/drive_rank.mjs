@@ -1,71 +1,112 @@
-// 開列車今日任務的全站排名（/api/drive-rank）：每一站煞車早或晚幾秒，加起來最少的排第一。
-// 只告訴玩家自己第幾名，沒有名字、不用登入。schema：schema/0037_drive_rank.sql。worker.js 與本機試玩站共用這一份。
+// 開列車的兩個排行榜（/api/drive-rank）：今日任務一天一個、本週挑戰一週一個，全站開同一段、同一款車。
+// 榜上只有系統發的代號，不用登入。schema：schema/0038_drive_board.sql。題目與成績換算：drive/core/weekly.js。worker.js 與本機試玩站共用這一份。
 //
-//   POST { act:'start', date, id }       → { ok, day }
-//   POST { act:'done', date, id, gaps }  → { rank, of, best, mine, next: { gap, n } | null, top }
-//   GET  ?date=&id=                      → { on, rank, of, best }，不帶 date 是今天；沒有成績時 rank、best 是 null
-// 秒數一律是 0.01 秒的整數。id 是瀏覽器每天換的 22 字隨機字串。
+//   POST { act:'start', board, id, tag }                 → { ok, board }
+//   POST { act:'done', board, id, tag, gaps, log }       → { rank, of, best, mine, next: { gap, n } | null, top }
+//        比開多遠、讓過幾班的題目，gaps 換成 far（公尺）與 pass（班）
+//   POST { act:'name', board, id, tag }                  → { ok }，換代號
+//   GET  ?board=&id=&rows=1                              → { on, rank, of, best, rows }，不帶 board 是今天；沒有成績時 rank、best 是 null
+//        rows：前 20 名，自己不在裡面就再加自己與前後各一名 [{ rank, tag, score, me }]
+// board：2026-12-28 是那天的今日任務，w2026-12-28 是那個星期一起的本週挑戰。成績一律是越小越前面的整數。
+// id 是瀏覽器每個榜各換一次的 22 字隨機字串，只有本人知道，不會回給別人。tag 是代號：第幾個詞 × 1000 ＋ 號碼。
+// log 是行車記錄：遊戲裡每 5 秒離起點幾公尺。拿來核對有沒有真的開過這一段（odd），不存。
 // 開關 mode：'on' 開放；'preview' 照常收，GET 回 { on:false, preview:true }，由網頁決定給誰看；其他都是關，GET 回 { on:false }，不碰資料庫。沒有密鑰也當成關著。
-// 錯誤：closed 沒開放／bad 格式不對／late 不是今天（前一天的：出發收到 0:05，成績收到凌晨 2 點）／unranked 那天不排名／unknown 沒有出發紀錄／short 太快／busy 太頻繁或太多人。
+// 錯誤：closed 沒開放／bad 格式不對／late 不是這一期（上一期的：出發收到 0:05，成績收到凌晨 2 點）／unranked 那天不排名／unknown 沒有出發紀錄／short 太快／odd 行車記錄對不上／busy 太頻繁或太多人。
+import { cost, isWeek, monday, topic } from '../drive/core/weekly.js';
+import CREWS from '../drive/data/crews.js';
 
-const DAY = 86400e3, LATE_START = 5 * 60e3, LATE_DONE = 2 * 3600e3;   // 午夜後多久還收前一天的出發、前一天的成績
-const KEEP = 7;          // GET 看得到幾天內的；再過一天就刪
+const DAY = 86400e3, LATE_START = 5 * 60e3, LATE_DONE = 2 * 3600e3;   // 換題後多久還收上一期的出發、上一期的成績
+const KEEP = 7, KEEP_WEEK = 34;   // 每日榜、每週榜看得到幾天內的；再過一天就刪
 const PER_NET = 60;      // 同一個來源網路一天幾個新代號（一整班同學共用一個網路，別訂太低）
 const PER_WIDE = 600;    // IPv6 一條線路常拿到整段 /48（六萬多個 /64），另外算一層
-const DONE = 20000, OPEN = 40000;   // 全站一天幾個有成績的、幾個還沒開完的。分開算，光是一直出發占不滿別人的名額；已經出發的都收
+const WEEKLY = 5;        // 每週榜放寬幾倍
+const DONE = 20000, OPEN = 40000;   // 一個榜幾個有成績的、幾個還沒開完的。分開算，光是一直出發占不滿別人的名額；已經出發的都收
 const FASTEST = 0.4;     // 出發到送出至少要表定時間的幾成（快轉開完約一半）
 const CREW = 20;         // 不到幾人就不提下一個目標
+const TOP = 20;          // 榜上列前幾名
+const TICK = 5, REAL = 0.35, SLACK = 1.06;   // 行車記錄幾秒一筆；實際花的時間至少是遊戲時間的幾成；車速可以超過極速多少
 
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 const fail = (error, status = 409) => json({ error }, status);
 const twDay = (ms) => new Date(ms + 8 * 3600e3).toISOString().slice(0, 10);
 const noTable = (e) => /no such table/i.test(String(e?.message ?? e));
 const bytes = (text) => new TextEncoder().encode(text);
+const whole = (x, max) => Number.isInteger(x) && x >= 0 && x <= max;
 // 網路位址總共就那麼多個，沒有密鑰的雜湊一一試就推得回去
-async function hash(secret, day, net) {
+async function hash(secret, board, net) {
   const key = await crypto.subtle.importKey('raw', bytes(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  return [...new Uint8Array(await crypto.subtle.sign('HMAC', key, bytes(`drive-rank|${day}|${net}`)))].slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('');
+  return [...new Uint8Array(await crypto.subtle.sign('HMAC', key, bytes(`drive-rank|${board}|${net}`)))].slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 // 名次只跟這些人比。每一站都剛好 0 的（合計就是 0）先不計，只有自己看得到自己
-const CROWD = 'FROM drive_rank WHERE day = ?1 AND best >= 0 AND (best > 0 OR id = ?2)';
+const CROWD = 'FROM drive_board WHERE board = ?1 AND score >= 0 AND (score > 0 OR id = ?2)';
 
-async function standing(db, day, id, best) {
-  const r = await db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(best < ?3), 0) AS ahead ${CROWD}`).bind(day, id, best).first();
+async function standing(db, board, id, best) {
+  const r = await db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(score < ?3), 0) AS ahead ${CROWD}`).bind(board, id, best).first();
   return { rank: best === null ? null : r.ahead + 1, of: r.n };
 }
 
+// 前 20 名；自己不在裡面，就接著列前一名、自己、後一名
+async function list(db, board, id, best) {
+  const get = async (sql, ...more) => (await db.prepare(`SELECT id, tag, score ${CROWD} ${sql}`).bind(board, id, ...more).all()).results;
+  const rows = await get('ORDER BY score, id LIMIT ?3', TOP);
+  if (best !== null && !rows.some((r) => r.id === id)) {
+    const [mine] = await get('AND id = ?2'), prev = await get('AND (score, id) < (?3, ?2) ORDER BY score DESC, id DESC LIMIT 1', best), next = await get('AND (score, id) > (?3, ?2) ORDER BY score, id LIMIT 1', best);
+    rows.push(...prev.filter((r) => !rows.some((x) => x.id === r.id)), mine, ...next);
+  }
+  const ranks = new Map(rows.slice(0, TOP).map((r) => [r.score, rows.findIndex((x) => x.score === r.score) + 1]));
+  for (const { score } of rows) if (!ranks.has(score)) ranks.set(score, (await standing(db, board, id, score)).rank);
+  return rows.map((r) => ({ rank: ranks.get(r.score), tag: r.tag, score: r.score, ...(r.id === id && { me: true }) }));
+}
+
 // 再進步多少，就能超過前面幾人：往前看最近的兩成，但最多只要求進步三分之一。
-async function goal(db, day, id, best, { rank, of }) {
+async function goal(db, board, id, best, kind, { rank, of }) {
   if (of < CREW || rank === 1) return null;
-  const { near, far } = await db.prepare(`SELECT MAX(best) AS near, MIN(CASE WHEN best >= ?5 THEN best END) AS far FROM (SELECT best ${CROWD} AND best < ?3 ORDER BY best DESC LIMIT ?4)`)
-    .bind(day, id, best, Math.ceil((rank - 1) / 5), best - Math.floor(best / 3)).first();
-  const to = far ?? near, { n } = await db.prepare(`SELECT COUNT(*) AS n ${CROWD} AND best < ?3 AND best >= ?4`).bind(day, id, best, to).first();
+  const { near, far } = await db.prepare(`SELECT MAX(score) AS near, MIN(CASE WHEN score >= ?5 THEN score END) AS far FROM (SELECT score ${CROWD} AND score < ?3 ORDER BY score DESC LIMIT ?4)`)
+    .bind(board, id, best, Math.ceil((rank - 1) / 5), best - Math.floor(Math.abs(cost(kind, {}) - best) / 3)).first();
+  const to = far ?? near, { n } = await db.prepare(`SELECT COUNT(*) AS n ${CROWD} AND score < ?3 AND score >= ?4`).bind(board, id, best, to).first();
   return { gap: best - to + 1, n };
 }
 
 // 第一次出發的時間一直留著：重送、斷線重試都不會變成「太快」。
-async function start(db, day, id, net, secret, now) {
-  const seen = () => db.prepare('SELECT 1 AS yes FROM drive_rank WHERE day = ? AND id = ?').bind(day, id).first();
-  if (await seen()) return json({ ok: true, day });
+async function start(db, board, id, tag, net, secret, now) {
+  const seen = () => db.prepare('SELECT 1 AS yes FROM drive_board WHERE board = ? AND id = ?').bind(board, id).first();
+  if (await seen()) return json({ ok: true, board });
   // wide：IPv6 是 /48，IPv4 跟 net 一樣
-  const wide = await hash(secret, day, net.replace(/:[^:]*::\/64$/, '::/48'));
-  await db.prepare(`INSERT INTO drive_rank (day, id, net, wide, start_ms) SELECT ?1, ?2, ?3, ?4, ?5
-    WHERE (SELECT COUNT(*) FROM drive_rank WHERE day = ?1 AND wide = ?4 AND net = ?3) < ?6 AND (SELECT COUNT(*) FROM drive_rank WHERE day = ?1 AND wide = ?4) < ?7
-      AND (SELECT COUNT(*) FROM drive_rank WHERE day = ?1 AND best >= 0) < ?8 AND (SELECT COUNT(*) FROM drive_rank WHERE day = ?1 AND best IS NULL) < ?9
-    ON CONFLICT (day, id) DO NOTHING`).bind(day, id, await hash(secret, day, net), wide, now, PER_NET, PER_WIDE, DONE, OPEN).run();
-  return await seen() ? json({ ok: true, day }) : fail('busy', 429);
+  const wide = await hash(secret, board, net.replace(/:[^:]*::\/64$/, '::/48')), times = isWeek(board) ? WEEKLY : 1;
+  await db.prepare(`INSERT INTO drive_board (board, id, net, wide, start_ms, tag) SELECT ?1, ?2, ?3, ?4, ?5, ?10
+    WHERE (SELECT COUNT(*) FROM drive_board WHERE board = ?1 AND wide = ?4 AND net = ?3) < ?6 AND (SELECT COUNT(*) FROM drive_board WHERE board = ?1 AND wide = ?4) < ?7
+      AND (SELECT COUNT(*) FROM drive_board WHERE board = ?1 AND score >= 0) < ?8 AND (SELECT COUNT(*) FROM drive_board WHERE board = ?1 AND score IS NULL) < ?9
+    ON CONFLICT (board, id) DO NOTHING`).bind(board, id, await hash(secret, board, net), wide, now, PER_NET * times, PER_WIDE * times, DONE, OPEN, tag).run();
+  return await seen() ? json({ ok: true, board }) : fail('busy', 429);
 }
 
-async function done(db, day, id, gaps, sec, now) {
-  const row = await db.prepare('SELECT start_ms FROM drive_rank WHERE day = ? AND id = ?').bind(day, id).first();
+/** 行車記錄對不對得上這一題：沒有倒退或瞬間移動、花的時間夠、停過該停的站、全長或開的距離符合。改網址亂送的擋得掉，照著規則自己編一份的擋不掉 */
+export function odd(log, { kind, n, m, vmax = 330 }, { far, pass }, spent) {
+  if (!Array.isArray(log) || log.length < 3 || log.length > 5000 || !log.every(Number.isInteger)) return true;
+  const steps = log.map((x, i) => x - (log[i - 1] ?? 0)), end = log.at(-1), fast = vmax / 3.6 * TICK * SLACK + 5;
+  if (steps.some((d) => d < -60 || d > fast) || spent < log.length * TICK * 1000 * REAL) return true;
+  const halts = steps.filter((d, i) => Math.abs(d) <= 1 && !(i && Math.abs(steps[i - 1]) <= 1)).length;   // 起站也算一次
+  if (kind === 'gap') return halts < n || (m ? Math.abs(end - m) > 60 : end < 200 * n);
+  return Math.abs(end - far) > 60 || end > m + 60 || pass > halts;
+}
+
+async function done(db, board, id, tag, task, run, log, now) {
+  const row = await db.prepare('SELECT start_ms FROM drive_board WHERE board = ? AND id = ?').bind(board, id).first();
   if (!row) return fail('unknown');
-  if (now - row.start_ms < sec * 1000 * FASTEST) return fail('short');
-  const mine = gaps.reduce((a, b) => a + b, 0);
-  const { best } = await db.prepare('UPDATE drive_rank SET runs = runs + 1, best = MIN(COALESCE(best, ?3), ?3) WHERE day = ?1 AND id = ?2 RETURNING best')
-    .bind(day, id, mine).first();
-  const at = await standing(db, day, id, best);
-  return json({ ...at, best, mine, next: await goal(db, day, id, best, at), top: at.rank / at.of });
+  if (task.kind === 'gap' && now - row.start_ms < task.sec * 1000 * FASTEST) return fail('short');
+  if (odd(log, task, run, now - row.start_ms)) return fail('odd');
+  const mine = cost(task.kind, run);
+  const { score: best } = await db.prepare('UPDATE drive_board SET runs = runs + 1, tag = ?4, score = MIN(COALESCE(score, ?3), ?3) WHERE board = ?1 AND id = ?2 RETURNING score')
+    .bind(board, id, mine, tag).first();
+  const at = await standing(db, board, id, best);
+  return json({ ...at, best, mine, next: await goal(db, board, id, best, task.kind, at), top: at.rank / at.of });
+}
+
+/** 送來的成績：格式不對回 null */
+function read({ gaps, far, pass = 0 }, { kind, n, m }) {
+  if (kind === 'gap') return Array.isArray(gaps) && gaps.length === n && gaps.every((g) => whole(g, 300)) ? { gap: gaps.reduce((a, b) => a + b, 0) } : null;
+  return whole(far, m + 60) && far > 0 && whole(pass, kind === 'pass' ? n : 0) ? { far, pass } : null;
 }
 
 /** mode 開關；db 是 D1；book() 讀題目檔 drive/data/daily.json；net 來源網路（IPv6 先收成 /64）；secret 只有伺服器知道的字串；limited() 每分鐘節流 */
@@ -75,21 +116,28 @@ export async function driveRank(request, { mode, db, book, net, secret, limited,
   const shut = () => get ? json({ on: false }) : fail('closed', 403);
   if ((mode !== 'on' && mode !== 'preview') || !db || !secret) return shut();
   if (await limited?.()) return fail('busy', 429);
-  const today = twDay(now), b = get ? Object.fromEntries(new URL(request.url).searchParams) : await request.json().catch(() => null);
-  const date = get ? b.date ?? today : b?.date, id = get ? b.id ?? '' : b?.id;
-  if (typeof date !== 'string' || typeof id !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(date) || !(/^[\w-]{20,24}$/.test(id) || get && id === '')) return fail('bad', 400);
+  const b = get ? Object.fromEntries(new URL(request.url).searchParams) : await request.json().catch(() => null);
+  const board = get ? b.board ?? twDay(now) : b?.board, id = get ? b.id ?? '' : b?.id, tag = b?.tag;
+  if (typeof board !== 'string' || typeof id !== 'string' || !/^w?\d{4}-\d\d-\d\d$/.test(board) || !(/^[\w-]{20,24}$/.test(id) || get && id === '')) return fail('bad', 400);
+  if (!get && !(whole(tag, CREWS.length * 1000 - 1) && tag % 1000)) return fail('bad', 400);
+  const week = isWeek(board), date = week ? board.slice(1) : board, at = (ms) => (week ? monday(twDay(ms)) : twDay(ms));   // at：那個時刻的這一期
+  if (Number.isNaN(Date.parse(date)) || week && monday(date) !== date) return fail('bad', 400);
   try {
     if (get) {
-      if (date > today || date < twDay(now - KEEP * DAY)) return fail('late');
-      const best = (await db.prepare('SELECT best FROM drive_rank WHERE day = ? AND id = ?').bind(date, id).first())?.best ?? null;
-      return json({ ...shown, ...await standing(db, date, id, best), best });
+      if (date > at(now) || date < twDay(now - (week ? KEEP_WEEK : KEEP) * DAY)) return fail('late');
+      const best = (await db.prepare('SELECT score FROM drive_board WHERE board = ? AND id = ?').bind(board, id).first())?.score ?? null;
+      return json({ ...shown, ...await standing(db, board, id, best), best, ...(b.rows && { rows: await list(db, board, id, best) }) });
     }
-    if (date !== today && date !== twDay(now - (b.act === 'start' ? LATE_START : LATE_DONE))) return fail('late');
-    const task = (await book()).days[date];   // n 停幾站、sec 表定幾秒
+    if (b.act === 'name') {
+      await db.prepare('UPDATE drive_board SET tag = ?3 WHERE board = ?1 AND id = ?2').bind(board, id, tag).run();
+      return json({ ok: true });
+    }
+    if (date !== at(now) && date !== at(now - (b.act === 'start' ? LATE_START : LATE_DONE))) return fail('late');
+    const day = week ? null : (await book()).days[date], task = week ? topic(date) : day && { ...day, kind: 'gap' };   // n 停幾站、sec 表定幾秒、m 全長幾公尺（每日榜沒有）
     if (!task) return fail('unranked');
-    if (b.act === 'start') return await start(db, date, id, net, secret, now);
-    if (b.act !== 'done' || !Array.isArray(b.gaps) || b.gaps.length !== task.n || !b.gaps.every((g) => Number.isInteger(g) && g >= 0 && g <= 300)) return fail('bad', 400);
-    return await done(db, date, id, b.gaps, task.sec, now);
+    if (b.act === 'start') return await start(db, board, id, tag, net, secret, now);
+    const run = b.act === 'done' ? read(b, task) : null;
+    return run ? await done(db, board, id, tag, task, run, b.log, now) : fail('bad', 400);
   } catch (e) {
     if (noTable(e)) return shut();   // 正式庫還沒建表
     console.error('[drive-rank] 失敗:', e?.message ?? String(e));
@@ -97,8 +145,8 @@ export async function driveRank(request, { mode, db, book, net, secret, limited,
   }
 }
 
-/** 每日 cron：刪掉 8 天前的。開關關著也照刪；還沒建表就當沒事。 */
+/** 每日 cron：刪掉過期的。開關關著也照刪；還沒建表就當沒事。 */
 export async function driveRankPurge(db, now = Date.now()) {
-  try { return (await db.prepare('DELETE FROM drive_rank WHERE day < ?').bind(twDay(now - KEEP * DAY)).run()).meta.changes; }
+  try { return (await db.prepare("DELETE FROM drive_board WHERE board < ?1 OR board >= 'w' AND board < 'w' || ?2").bind(twDay(now - KEEP * DAY), twDay(now - KEEP_WEEK * DAY)).run()).meta.changes; }
   catch (e) { if (noTable(e)) return 0; throw e; }
 }

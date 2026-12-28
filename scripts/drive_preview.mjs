@@ -11,6 +11,8 @@ import zlib from 'node:zlib';
 import {fileURLToPath} from 'node:url';
 import {openTestDb} from './d1_local.mjs';
 import {driveRank} from './drive_rank.mjs';
+import {cost, later, monday, seeded as dice, topic} from '../drive/core/weekly.js';
+import CREWS from '../drive/data/crews.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const HOST = process.env.HOST || '127.0.0.1', PORT = Number(process.argv[2] || 9870);
@@ -61,21 +63,20 @@ async function rank(req, res) {
   const answer = await driveRank(request, {mode:process.env.DRIVE_RANK || 'on', db:DELAY_DB, book:daily, net:req.socket.remoteAddress, secret:'preview'});
   res.writeHead(answer.status, Object.fromEntries(answer.headers)).end(await answer.text());
 }
-// 假成績：每個人有自己的手感（每站平均差 0.1～0.6 秒），偶爾有一站漏按算 3 秒。昨天跟今天各放一批，過了午夜換天會再放。
+// 假成績：每個人有自己的手感（每站平均差 0.1～0.6 秒），偶爾有一站漏按算 3 秒。今天、昨天、本週、上週各放一批，換題了會再放。
 const seeded = new Set();
 function seed(people) {
-  let a;
-  const roll = () => { a = a + 0x6D2B79F5 | 0; let x = Math.imul(a ^ a >>> 15, 1 | a); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 2 ** 32; };
-  const put = db.prepare("INSERT INTO drive_rank (day, id, net, wide, start_ms, best, runs) VALUES (?, ?, '0000000000000000', '0000000000000000', 0, ?, 1)"), {days} = daily();
-  for (const back of [0, 1]) {
-    const day = new Date(Date.now() + 8 * 3600e3 - back * 86400e3).toISOString().slice(0, 10);
-    if (!days[day] || seeded.has(day)) continue;
-    seeded.add(day); a = Date.parse(day) / 864e5;
+  const put = db.prepare("INSERT INTO drive_board (board, id, tag, net, wide, start_ms, score, runs) VALUES (?, ?, ?, '0000000000000000', '0000000000000000', 0, ?, 1)"), {days} = daily();
+  const today = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10), before = new Date(Date.parse(today) - 86400e3).toISOString().slice(0, 10), week = monday(today);
+  for (const [board, task] of [[today, days[today]], [before, days[before]], [`w${week}`, topic(week)], [`w${later(week, -1)}`, topic(later(week, -1))]]) {
+    if (!task || seeded.has(board)) continue;
+    seeded.add(board);
+    const roll = dice(board);
     for (let i = 0; i < people; i++) {
-      const hand = 10 + 50 * roll() ** 1.5;
+      const hand = 10 + 50 * roll() ** 1.5, {kind = 'gap'} = task, far = Math.round(task.m * Math.min(1, 0.12 + 0.5 * roll()));
       let gap = 0;
-      for (let k = 0; k < days[day].n; k++) gap += roll() < 0.03 ? 300 : Math.min(300, Math.round(hand * (0.4 + 1.2 * roll())));
-      put.run(day, `seed${i}`.padEnd(22, '-'), gap);
+      for (let k = 0; k < task.n; k++) gap += roll() < 0.03 ? 300 : Math.min(300, Math.round(hand * (0.4 + 1.2 * roll())));
+      put.run(board, `seed${i}`.padEnd(22, '-'), Math.floor(roll() * CREWS.length) * 1000 + 1 + Math.floor(roll() * 999), cost(kind, {gap, far, pass: kind === 'pass' ? Math.floor(far / task.m * 14) : 0}));
     }
   }
 }

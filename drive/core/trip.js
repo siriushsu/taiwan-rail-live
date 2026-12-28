@@ -158,6 +158,9 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
   let line = lines[0], cur = 0, page = 0, s = geo[0].stopA, odo = 0;
   const most = Math.max(LEAD, work.lead + 2), lead = clamp(config.lead ?? most, work.lead + 2, most);   // 接手停在月台的車：它剩幾秒開車就等幾秒
   let taking = 0, cruise = 0;                            // 還沒換手：剩幾秒、照多快跑
+  const thrift = config.free === 'spark';                // 一格電：本來就要慢慢滑，滑著的時候都能快轉
+  let calm = false;                                      // 旁邊有車正在過，不快轉
+  let dead = false, easing = false;                      // dead：沒有電了，出不了力，煞車照常。easing：放手也照這裡該有的速度自己開
   const begin = run.begin ?? legs[0].dep, behindhand = begin - legs[0].dep;   // 挑戰：那天起站就晚開的，照晚的開，不算司機的
   let t = begin - lead, phase = 'loading', doors = 'open', timer = 0, open = BOARD, rest = 0, asked = false, excused = behindhand, was = 0;
   let started = false, arrived = false, late = null, owed = behindhand, ending = 0;
@@ -298,13 +301,14 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
   // 現在最多能快轉幾倍；有事要做，或快到速限變化、號誌、車站，就是 1
   const wait = () => clamp((snap?.red?.left ?? 0) / 12, 10, 40);         // 等紅燈：預告要等很久的再快一點
   function spare() {
+    if (calm) return 1;
     if (phase === 'dwell') return Math.max(blocked() ? wait() : 1, Math.min((closing() - t - 1) / 2, open < BOARD ? FAST : 40));
     if (phase === 'stopped') return snap?.red && rest > 1 ? wait() : 1;
     if (phase !== 'running' || !snap) return 1;
     const v = Math.abs(snap.v), kmh = v * 3.6, soon = (x) => x.state === 'now' || (x.state === 'ahead' && x.dist < 40 + v * QUIET);
-    if (safe.warn || safe.penalty || kmh < Math.min(20, 0.6 * snap.limit.now) || (safe.duty && !(auto && safe.duty.kind === 'horn') && soon(safe.duty)) || snap.friends?.some(soon)) return 1;
+    if (safe.warn || safe.penalty || kmh < (thrift ? 8 : Math.min(20, 0.6 * snap.limit.now)) || (safe.duty && !(auto && safe.duty.kind === 'horn') && soon(safe.duty)) || snap.friends?.some(soon)) return 1;
     if (easy && input.park) return 2 * snap.toStop / v > HOLD ? FAST : 1;                                    // 按著煞車等它停的時候也能快轉
-    if (auto && !input.power && kmh < 0.75 * pacing(snap).top) return 1;                                   // 滑到太慢，該加速了
+    if (auto && !thrift && !input.power && kmh < 0.75 * pacing(snap).top) return 1;                                   // 滑到太慢，該加速了
     const next = legs[cur].stops && safe.park ? safe.park.brakeIn : Infinity;
     if (easy) return next > QUIET + 2 ? FAST : 1;                                                             // 速限變低車子會自己慢下來
     if (own) return !input.brake && Math.min(next, safe.brakeIn ?? Infinity) > QUIET + 2 && kmh + Math.max(0, snap.a) * 36 < safe.legalKmh + 1 ? FAST : 1;
@@ -353,7 +357,9 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
     t += h;
     const over = phase === 'finished' || phase === 'failed';
     if (taking > 0 && (input.power || input.brake || input.horn || input.emergency || (legs[cur].stops && safe?.park?.brakeIn < SOON) || (taking -= dt) <= 0)) taking = 0;
-    const cmd = override(taking ? { ...input, power: 1, holdKmh: cruise * 3.6 } : input, safe), sky = weather();
+    const alone = easing && !input.power && !input.brake && !input.emergency && { ...input, power: 1, holdKmh: Math.max(5, Math.min(snap?.limit.now ?? 25, safe?.guideKmh ?? 25) - 2) };
+    const cmd = override(taking ? { ...input, power: 1, holdKmh: cruise * 3.6 } : alone || input, safe), sky = weather();
+    if (dead) { cmd.power = 0; cmd.holdKmh = null; }
     whistle = Math.max(0, whistle - dt);
     if (work.reply === 'horn' && input.horn && todo() === 'answer') reply();
     // 三顆鈕停過頭：方向自動切到後退，推加速就倒回去，到停車點自己停住
@@ -502,6 +508,12 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
     hurry() { hasty = true; },
     /** 停妥之後把行程停住，等重播看完 */
     freeze(on) { frozen = on; },
+    /** 沒有電了（或又有了） */
+    drain(on) { dead = on; },
+    /** 先不要快轉 */
+    calm(on) { calm = on; },
+    /** 放手自動開 */
+    hold(on) { easing = on; },
     ack() { line.safety.ack(); },
     mode(name) { line.safety.mode(name); },
     get boards() { return line.safety.boards; },

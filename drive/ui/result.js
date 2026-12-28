@@ -96,7 +96,7 @@ export function showResult(result, { root = document.getElementById('resultRoot'
     };
     const off = onBack(done(back ? 'back' : 'menu'));
     const button = (value, main) => h('button', { type: 'button', class: main ? 'dm-go' : 'dm-back', 'data-result': value, onclick: done(value) }, t(`result.${value}`));
-    const canNext = next && !result.failed, title = t(daily ? 'mission.daily.t' : result.failed ? 'result.failed' : 'result.title');
+    const canNext = next && !result.failed, title = t(daily ? `mission.${daily.task.id}.t` : result.failed ? 'result.failed' : 'result.title');
     const sharing = share && !blank && h('button', { type: 'button', class: 'dm-back', onclick: e => send(share, e.currentTarget) }, t(share.label ?? 'result.share'));
     const table = (head, rows) => h('table', null, h('thead', null, h('tr', null, head.map(k => h('th', { scope: 'col' }, t(`result.${k}`))))),
       h('tbody', null, rows.map(([name, ...cells]) => h('tr', null, h('th', { scope: 'row' }, stationName(name)), cells.map(x => h('td', null, x))))));
@@ -107,20 +107,20 @@ export function showResult(result, { root = document.getElementById('resultRoot'
     // 今日任務：先看差幾秒，任務過了沒與評等放下面
     const today = daily && h('section', { class: 'dm-gap' }, result.gap === null ? h('p', null, t(result.failed ? 'result.failed' : 'today.none')) : [
       h('p', null, t('today.sum', { n: stops.length })), h('strong', null, seconds(result.gap), h('small', null, t('today.unit')))],
-      daily.best !== null && h('p', null, daily.best === result.gap ? t('today.top') : t('today.mine', { s: seconds(daily.best) })),
+      daily.best !== null && h('p', null, daily.best === result.gap ? t(daily.task.id === 'weekly' ? 'week.top' : 'today.top') : daily.task.id === 'weekly' ? t('week.mine', { s: t('board.sec', { s: seconds(daily.best) }) }) : t('today.mine', { s: seconds(daily.best) })),
       daily.friend && result.gap !== null && versus(result.gap, daily.friend));
     const mission = result.mission && h('section', null, h('h2', null, t(result.mission.state === 'won' ? 'coach.won' : 'coach.failed')),
       h('ul', { class: 'dm-goals' }, result.mission.goals.map(g => h('li', { 'data-state': g.state }, goalText(g)))));
     const halts = stops.length > 0 && h('section', null, h('h2', null, t(daily ? 'today.stops' : 'result.stops')),
       table(['station', ...Object.keys(columns)], stops.filter(s => !duty || s.stops).map(s => [s.to, ...Object.values(columns).map(f => f(s))])));
     root.replaceChildren(h('main', { class: 'dm-wrap', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
-      h('header', { class: 'dm-head' }, button(back ? 'back' : 'menu'), h('div', { class: 'dm-plate' }, h('h1', null, title), daily && h('p', null, dateText(daily.date))), musicButton()),
+      h('header', { class: 'dm-head' }, button(back ? 'back' : 'menu'), h('div', { class: 'dm-plate' }, h('h1', null, title), daily?.task.id === 'daily' && h('p', null, dateText(daily.date))), musicButton()),
       result.failed && reason && h('p', { class: 'dm-over' }, t(`result.fail.${reason}`).match(/.+?(?:。|$)/g).map((s) => h('span', null, s))),
       prize(cars, id => done({ drive: id })()),
       !daily && soon,
       did,
       today,
-      daily?.race && ticket(daily.race, daily.best),
+      daily?.race && ticket(daily.race, daily.best, daily.task, done('board')),
       daily && soon,
       daily && halts,
       daily && sharing && h('div', { class: 'dm-acts' }, sharing),

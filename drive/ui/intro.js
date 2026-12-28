@@ -45,12 +45,12 @@ const judged = ({ id, tips, control, names: { power, brake, single } }, taught) 
  * own：上手，教自己停車。lever：第一次用這種把手，{ names 把手的名字（controls.names()）, vehicle, keys 鍵盤（controls.letters()），實車給 null }。judge：第一次開實車或挑戰，{ id: 'real' 或 'duty', names, control 哪種把手, tips 提示開著嗎, tol 停準的範圍, system 號誌哪一種 }；兩個都有就分兩頁，先看把手。strict：實車的操作；bare：駕駛台上看不到速限的車。people：沿線會不會有人，沒有就不教鳴笛。train 是寫好的車次；from、to 是站名，這裡會照語言換；minutes、stops 是數字；frame 是剛才的畫面（圖片網址），沒有就用底色；back 有值才放「回列車視角」。朋友傳來的題目多 friend（朋友的成績）與 task（那一題）。
  * choice：'go'（按下的當下先呼叫 onGo）、'menu'、'back'，載入失敗之後按「再試一次」是 'retry'。
  */
-export function openIntro({ own = false, lever = null, judge = null, strict = false, bare = false, train, from, spot, jump, to, minutes, stops, people = true, frame, back, friend, task, onGo }) {
+export function openIntro({ own = false, lever = null, judge = null, strict = false, bare = false, train, from, spot, jump, to, minutes, stops, people = true, frame, back, friend, task, goal, onGo }) {
   document.documentElement.lang = lang;
   let pick, failed = false;
   const choice = new Promise((resolve) => { pick = resolve; });
   let turned = -1e9;                                       // 剛翻頁：連點兩下、按住 Enter 不會跳過第二頁
-  const press = () => { if (performance.now() - turned < 400) return; if (more()) { turned = performance.now(); return turn(); } if (!failed) { onGo?.(); if (task) commit(task.config.date); } pick(failed ? 'retry' : 'go'); };
+  const press = () => { if (performance.now() - turned < 400) return; if (more()) { turned = performance.now(); return turn(); } if (!failed) { onGo?.(); if (task) commit(task.board); } pick(failed ? 'retry' : 'go'); };
   const main = h('button', { type: 'button', class: 'dm-go', disabled: true, onclick: press, onkeydown: (e) => { if (e.repeat && e.key === 'Enter') e.preventDefault(); } }, t('intro.wait'));
   const line = h('p', { class: 'di-line', role: 'status' });
   const pedal = ([id, art, on]) => ({ id, note: id, art, look: id === 'ease' ? id : on, color: on, words: { key: t(`pedal.${on}`) } });
@@ -96,7 +96,7 @@ export function openIntro({ own = false, lever = null, judge = null, strict = fa
       h('header', null, h1,
         h('p', { class: 'di-train-no' }, train),
         h('p', { class: 'di-route' }, h('b', null, spot ? t('intro.between', { a: stationName(spot.a), b: stationName(spot.b) }) : stationName(from)), h('span', null, h('i', { 'aria-hidden': 'true' }, '▶'), h('b', null, stationName(to)))),
-        h('p', { class: 'di-about' }, `${t('intro.about', { n: minutes })}・${t(stops === 1 ? 'intro.stop' : 'intro.stops', { n: stops })}`.replaceAll(' ', '\u00a0')), where.map((words) => h('p', { class: 'di-where' }, words)), friend && friendLines(friend), race && sends(task)),
+        goal ? h('p', { class: 'di-about' }, h('b', null, goal[0]), h('br'), goal[1]) : h('p', { class: 'di-about' }, `${t('intro.about', { n: minutes })}・${t(stops === 1 ? 'intro.stop' : 'intro.stops', { n: stops })}`.replaceAll(' ', '\u00a0')), where.map((words) => h('p', { class: 'di-where' }, words)), friend && friendLines(friend), race && sends(task)),
       sidewaysTip(), steps, notes,
       h('footer', null, race, line, main, h('div', { class: 'di-links' }, link('menu'), back && link('back'))))));
   el.querySelector('section').focus({ preventScroll: true });

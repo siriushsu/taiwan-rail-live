@@ -49,9 +49,10 @@ function progress(leg, u) {
  * services、opposite：listServices() 的結果（同向、對向）；run：buildRun() 的結果，用來認出自己的班次與會車順序。
  * single：官方公告正在單線雙向行車的是第幾段站間。
  * hold：{until, who} 讓起點的出發號誌等到那一刻才開通（會車任務用）。t 一律是當日 0 點起的秒。
+ * guest：遊戲自己開的快車（chase.js）{ head, lock, left }，lock 是在第幾站等它過。有它就不放班表上同方向的車。
  * run.duty：重播真的某一天（duty.js）。列車照 leg.real 的實際時刻開，誰先走也照那天的；有沒有股道、是不是單線仍看班表。
  */
-export function createBlocks(track, services = [], { opposite = [], run = null, lengthM, hold = null, single = new Set() } = {}) {
+export function createBlocks(track, services = [], { opposite = [], run = null, lengthM, hold = null, single = new Set(), guest = null } = {}) {
   const system = lineSystem(track.id), dirId = plain(track.id), last = track.legs.length;
   // 各站停車時車頭的里程
   const at = track.stations.map((s, k) => (k < last ? track.at(k, track.legs[k].stopA ?? 0) : track.at(k - 1, track.legs[k - 1].stopB ?? track.legs[k - 1].length)));
@@ -59,7 +60,7 @@ export function createBlocks(track, services = [], { opposite = [], run = null, 
   const when = (l) => l.real ?? [l.dep, l.arr];
   const plan = new Map((run?.legs ?? []).filter((l) => plain(l.dirId) === dirId).map((l) => { const [dep, arr] = when(l); return [l.legIndex, { ...l, dep, arr }]; }));
   const [begin] = plan.values(), finish = [...plan.values()].at(-1);
-  const trains = [...listed(services, 1), ...listed(opposite, -1)];
+  const trains = [...(guest ? [] : listed(services, 1)), ...listed(opposite, -1)];
 
   function listed(list, way) {
     const dir = way > 0 ? dirId : flip(dirId), out = [];
@@ -238,6 +239,8 @@ export function createBlocks(track, services = [], { opposite = [], run = null, 
     // 單線：對向車在整個區間裡都要等，同方向的只看到下一架。正從這一站的股道開出去的車不擋進站
     const x = live.find((q) => (q.way > 0 || s) && inside(q, p.m, q.way > 0 ? to : s.b) && !(p.kind === 'home' && q.stand === null && q.left === at[p.k]));
     if (x) return { why: x.way > 0 ? 'train' : 'meet', who: x.no, ...left(t, reaches(x, x.way > 0 ? to + LENGTH[system] : Math.max(p.m - LENGTH[system], at[p.k] ?? 0))) };
+    if (guest && p.kind === 'start' && guest.lock === p.k) return { why: 'overtake', who: null, left: guest.left };
+    if (guest?.head > p.m && guest.head - LENGTH[system] < to) return { why: 'train', who: null, left: Math.max(5, (to + LENGTH[system] - guest.head) / 28) };
     if (hold && p === origin && t < hold.until) return { why: 'meet', who: hold.who };
     if (p.kind === 'start') {
       const meet = s && !s.mine && rival(s, t);

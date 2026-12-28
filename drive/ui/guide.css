@@ -38,8 +38,8 @@
 .dg-switch i::after { content: ""; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .15s; }
 .dg-switch[aria-checked=true] i { background: var(--dc-navy, var(--navy)); }
 .dg-switch[aria-checked=true] i::after { background: var(--paper); transform: translateX(18px); }
-:root[data-why=off] .dg-sign:has(> .dg-why) { grid-template: "icon text switch" "line line line" / auto minmax(0, 1fr) auto; row-gap: 4px; }
-:root[data-why=off] .dg-why { display: none; }
+:is(:root[data-why=off], .dg[data-plain]) .dg-sign:has(> .dg-why) { grid-template: "icon text switch" "line line line" / auto minmax(0, 1fr) auto; row-gap: 4px; }
+:is(:root[data-why=off], .dg[data-plain]) .dg-why { display: none; }
 /* 沒話說的時候只剩開關 */
 .dg-sign[data-empty="1"] { align-self: flex-end; width: auto; padding: 0 4px; border-color: var(--dc-line); }
 .dg-sign[data-empty="1"]:has(> .dg-why) { grid-template: "switch"; }
