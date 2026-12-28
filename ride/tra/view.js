@@ -77,7 +77,49 @@ function yard1221(t){
  // 道岔附近兩股還沒分到一般股距，車包選的架線柱位可能正好踩在岔出的鋼軌上。
  // 本線的斷面已帶著鄰股，與補畫股道一起檢查。兩組接觸線可共用一座支柱。
  const batches1221=new WeakMap()
+ // 這個里程旁邊同高的 1067 軌距股道，離本線幾公尺
+ const beside1228=new Map()
+ t.yardTracks1228=s=>{
+  let list=beside1228.get(s)
+  if(!list){
+   const st=t.style,h=st.crossSection(s),lat=v=>(v.x-h.x)*h.cs-(v.z-h.z)*h.sn
+   list=[...(t.yardSpans1221?.(s)??[]),...st.neighbors(s,h).filter(q=>Math.abs(q.y-h.y)<1.5&&(q.type?.gauge??1067)===1067).map(lat)].filter(Number.isFinite)
+   beside1228.set(s,list)
+  }
+  return list
+ }
+ // 站場三股以上並排的地方用一座跨股門架，不再一股一根桿。月台旁、高架和隧道裡照舊。
+ const gantries1228=new Map()
+ function gantry1228(s){
+  if(gantries1228.has(s))return gantries1228.get(s)
+  let plan=null
+  const st=t.style,station=t.railStationAt?t.railStationAt(s):Math.abs(s)<st.from.cap?st.from:Math.abs(s-t.length)<st.to.cap?st.to:null
+  if(!station&&t.kind(s)===0){
+   const all=[0,...t.yardTracks1228(s)].filter(x=>Math.abs(x)<26).sort((a,b)=>a-b)
+   let i=all.indexOf(0),a=i,b=i
+   while(a>0&&all[a]-all[a-1]<7.5&&all[b]-all[a-1]<24)a--
+   while(b<all.length-1&&all[b+1]-all[b]<7.5&&all[b+1]-all[a]<24)b++
+   // 道岔剛分開、還靠在一起的兩股只算一股
+   const tracks=all.slice(a,b+1).filter((x,k,list)=>x===0||Math.abs(x)>1.5&&(!k||x-list[k-1]>1.5))
+   const h=st.crossSection(s)
+   // 柱子要讓開旁邊所有的股道，含高鐵與高低差不大的別條線
+   const near=[0,...t.yardTracks1228(s),...st.neighbors(s,h).filter(q=>Math.abs(q.y-h.y)<4.8).map(q=>(q.x-h.x)*h.cs-(q.z-h.z)*h.sn)]
+   const stand=(from,way)=>[2.7,2.4,3.1,3.6].map(d=>from+way*d).find(x=>near.every(v=>Math.abs(v-x)>2.1))
+   const left=stand(all[a],-1),right=stand(all[b],1)
+   if(tracks.length>2&&left!==undefined&&right!==undefined){
+    plan={frame:{x:h.x,y:h.y,z:h.z,cs:h.cs,sn:h.sn,s},gantry:{left,right,tracks}}
+   }
+  }
+  gantries1228.set(s,plan)
+  return plan
+ }
+ t.yardGantry1228=gantry1228
  t.yardMast1221=(post,width,batch)=>{
+  const wide1228=globalThis.RideWayside?.state.on&&gantry1228(post.s)
+  if(wide1228){
+   const h=wide1228.frame,at=(post.x-h.x)*h.cs-(post.z-h.z)*h.sn
+   if(at>wide1228.gantry.left&&at<wide1228.gantry.right&&Math.abs(post.y-h.y)<1.5)return wide1228
+  }
   const s=post.s,clear=1.97,extra=t.yardSpans1221?.(s,post.next?post:undefined)??[]
   if(!extra.length&&batches1221.get(batch)?.s!==s&&!post.next?.some(v=>Math.abs(v.delta-width)<clear&&Math.abs(v.y-post.y)<4.8))return null
   const st=t.style,h=post.next?post:st.crossSection(s),lat=v=>(v.x-h.x)*h.cs-(v.z-h.z)*h.sn
@@ -126,6 +168,7 @@ function yard1221(t){
   if(!Number.isFinite(first))return null
   const cantilever=!Number.isFinite(other)
   const bridge=cantilever?[share(first)]:[share(first),share(other)]
+  bridge.reach={posts:bridge.map(x=>({x,shared:reused.has(x)})),tip:cantilever?-Math.sign(first)*.32:null}
   bridge.render=add=>{
    const [first,other=-Math.sign(first)*.32]=bridge
    const z=(first+other)/2,w=Math.abs(other-first),n=Math.ceil(w/1.8)

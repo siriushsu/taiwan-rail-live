@@ -132,6 +132,7 @@
     const bound=el('div');bound.id='rxBound';
     $('en1Ride').append(bound,zen);
     $('rxDrive').onclick=drive;
+    if(window.RIDE_APP)$('rxDrive').style.display='none'; // App 的「開車」在它自己的列車視角裡
     $('rxOpen').onclick=()=>open('trip');
     $('rxShuffle').onclick=()=>change();
   }

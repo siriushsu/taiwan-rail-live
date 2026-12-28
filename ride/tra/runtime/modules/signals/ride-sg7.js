@@ -108,58 +108,96 @@
   }
 
   // ───────────────────────── 外觀 ─────────────────────────
-  class Shape {
-    constructor() { this.P = []; this.N = []; this.C = []; this.I = []; }
-    put(p, n, c) { this.P.push(...p); this.N.push(...n); this.C.push(...c); return this.P.length / 3 - 1; }
-    // q 把（沿行進方向 l、橫向 J、高 K）換成場景座標；color 用畫面上看到的值
-    // 圓片的頭尾兩點重合，法線取頭、三分之一、三分之二處三點；取到重合點會得到無效值，疊在上面的燈光會變黑洞
-    face(q, pts, color) {
-      const v = pts.map(p => q(...p)), a = v[0], b = v[Math.max(1, Math.floor(v.length / 3))], c = v[Math.max(2, Math.floor(v.length * 2 / 3))], e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], g = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-      const n = [e[1] * g[2] - e[2] * g[1], e[2] * g[0] - e[0] * g[2], e[0] * g[1] - e[1] * g[0]], l = Math.hypot(...n) || 1, m = n.map(x => x / l), k = new T.Color(color), i = v.map(p => this.put(p, m, [k.r, k.g, k.b]));
-      for (let j = 1; j < i.length - 1; j++) this.I.push(i[0], i[j], i[j + 1]);
-    }
-    box(q, [l, J, K], [a, b, h], color) {
-      const f = (x, y, z) => [l + x * a / 2, J + y * b / 2, K + z * h / 2];
-      for (const s of [-1, 1]) { this.face(q, [f(s, -1, -1), f(s, 1, -1), f(s, 1, 1), f(s, -1, 1)], color); this.face(q, [f(-1, s, -1), f(1, s, -1), f(1, s, 1), f(-1, s, 1)], color); this.face(q, [f(-1, -1, s), f(1, -1, s), f(1, 1, s), f(-1, 1, s)], color); }
-    }
-    pole(q, l, J, K0, K1, r, color) { const n = LOW ? 5 : 8, at = i => [l + Math.cos(i / n * 2 * Math.PI) * r, J + Math.sin(i / n * 2 * Math.PI) * r]; for (let i = 0; i < n; i++) { const a = at(i), b = at(i + 1); this.face(q, [[...a, K0], [...b, K0], [...b, K1], [...a, K1]], color); } }
-    mesh(mat, name) { const g = new T.BufferGeometry(); for (const [k, a] of [["position", this.P], ["normal", this.N], ["color", this.C]]) g.setAttribute(k, new T.Float32BufferAttribute(a, 3)); g.setIndex(this.I); const m = new T.Mesh(g, mat); m.name = name; return m; }
+  // 照實景：進站、出發是四燈（紅、黃、綠、黃），兩顆黃燈一起亮就是雙黃；閉塞是三燈（綠、黃、紅），桿上掛號碼牌：上行公里，下行百公尺加東西正線與上下行。
+  // 形狀工具借 modules/wayside/wayside.js，座標是 [橫向 J, 高 K, 迎著來車 B]
+  const W = window.RideWayside, STEEL = "#a4a9a8", INK = "#121416";
+  function lampsOf(x) {
+    if (x.kind === "go") return [["G", x.lamp]];
+    if (x.kind === "block") { const top = x.tall ? 4.72 : 1.36, gap = x.tall ? .33 : .27; return [["G", top], ["Y", top - gap], ["R", top - 2 * gap]]; }
+    const top = x.tall ? 4.95 : 1.5, gap = x.tall ? .31 : .25; return [["R", top], ["Y", top - gap], ["G", top - 2 * gap], ["Y2", top - 3 * gap]];
   }
   // 上下兩端是半圓的背板
-  const plate = (l, J, K, w, h) => { const n = LOW ? 5 : 9, r = w / 2, out = []; for (let i = 0; i <= n; i++) { const a = Math.PI * i / n; out.push([l, J + Math.cos(a) * r, K + h / 2 - r + Math.sin(a) * r]); } for (let i = 0; i <= n; i++) { const a = Math.PI * (1 + i / n); out.push([l, J + Math.cos(a) * r, K - h / 2 + r + Math.sin(a) * r]); } return out; };
-  function lampsOf(x) { if (x.kind === "go") return [["G", x.lamp]]; const top = x.lamp ? x.lamp : x.tall ? 4.7 : 1.32, gap = x.tall ? .34 : .27; return [["G", top], ["Y", top - gap], ["R", top - 2 * gap]]; }
-  function draw(shape, t, x) {
-    const c = t.style.crossSection(x.s), q = (l, J, K) => [c.x + c.cs * J - c.sn * l, c.y + K, c.z - c.sn * J - c.cs * l], f = -x.way, lamps = lampsOf(x), mid = lamps[1][1], w = x.tall ? .56 : .44, h = x.tall ? 1.3 : 1.02, grey = "#8d9192";
-    x.q = q; x.face = f;
-    shape.box(q, [0, x.J, -.45], [.5, .5, .76], "#9a968d");
-    shape.pole(q, 0, x.J, -.1, x.tall ? 2.3 : .5, .085, "#26292b"); shape.pole(q, 0, x.J, x.tall ? 2.3 : .5, mid + .2, .08, grey);
-    shape.face(q, plate(f * .17, x.J, mid, w, h), "#111315"); shape.face(q, plate(f * .11, x.J, mid, w, h), "#1b1e20");
-    shape.box(q, [f * .1, x.J, mid], [.14, w * .62, h * .8], "#17191b");
-    for (const [, K] of lamps) {
-      shape.face(q, plate(f * .176, x.J, K, .2, .2), "#2a2d2f");
-      // 遮光罩：燈的上半圈往前伸
-      const n = LOW ? 4 : 7, r = .118; for (let i = 0; i < n; i++) { const a = Math.PI * (-.12 + 1.24 * i / n), b = Math.PI * (-.12 + 1.24 * (i + 1) / n), e = (v, l) => [f * l, x.J + Math.cos(v) * r, K + Math.sin(v) * r]; shape.face(q, [e(a, .17), e(b, .17), e(b, .36), e(a, .36)], "#0d0f10"); }
-    }
-    if (x.tall && !LOW) {
-      // 背後的維修梯與站台
-      for (const j of [-.15, .15]) shape.box(q, [-f * .28, x.J + j, 2.1], [.03, .03, 4.2], grey);
-      for (let K = .35; K < 4.2; K += .32) shape.box(q, [-f * .28, x.J, K], [.022, .3, .022], grey);
-      shape.box(q, [-f * .3, x.J, 3.86], [.5, .62, .04], "#7b8082");
-    }
-    shape.box(q, [-f * .55, x.J, .22], [.34, .42, .74], "#a9adab");
+  function capsule(m, J, K, B, w, h, hex, way) { const n = LOW ? 5 : 9, r = w / 2, out = []; for (const [at, up] of [[0, 1], [1, -1]]) for (let i = 0; i <= n; i++) { const a = Math.PI * (at + i / n); out.push([J + way * Math.cos(a) * r, K + up * (h / 2 - r) + Math.sin(a) * r, B]); } m.face(out, hex); }
+  // 遮光罩：罩住燈的上半圈與兩側，下面留一道缺口
+  function hood(m, J, K, B, r, deep, way) {
+    const n = LOW ? 5 : 10, at = (i, b) => { const a = Math.PI * (-.28 + 1.56 * i / n); return [J + Math.cos(a) * r, K + Math.sin(a) * r, B + way * b]; };
+    for (let i = 0; i < n; i++) { const cut = deep * (1 - .22 * Math.abs(i + .5 - n / 2) / (n / 2)), q = [at(i, 0), at(i, cut), at(i + 1, cut), at(i + 1, 0)]; m.face(q, "#16181a"); m.face([...q].reverse(), "#0b0c0d"); }
   }
-  // 開車指示燈：月台前端一根白柱，頂上一顆圓燈朝後，號誌開通、快要開車時亮
-  function depart(shape, t, x) {
-    const c = t.style.crossSection(x.s), q = (l, J, K) => [c.x + c.cs * J - c.sn * l, c.y + K, c.z - c.sn * J - c.cs * l], f = x.face = -1, K = x.lamp; x.q = q;
-    shape.pole(q, 0, x.J, x.deck, K + .1, .055, "#d9dad6"); shape.box(q, [0, x.J, x.deck + .1], [.24, .24, .2], "#a5803f"); shape.box(q, [f * .06, x.J, K], [.12, .2, .2], "#1a1c1e");
-    shape.face(q, plate(f * .13, x.J, K, .38, .38), "#121416"); shape.face(q, plate(f * .1, x.J, K, .38, .38), "#1b1e20"); shape.face(q, plate(f * .136, x.J, K, .24, .24), "#26403f");
-    const n = LOW ? 5 : 9, r = .135; for (let i = 0; i < n; i++) { const a = Math.PI * (-.1 + 1.2 * i / n), b = Math.PI * (-.1 + 1.2 * (i + 1) / n), e = (v, l) => [f * l, x.J + Math.cos(v) * r, K + Math.sin(v) * r]; shape.face(q, [e(a, .13), e(b, .13), e(b, .4), e(a, .4)], "#0d0f10"); }
+  function draw(m, t, x) {
+    const c = t.style.crossSection(x.s), v = x.way, J = x.J, lamps = lampsOf(x), top = lamps[0][1], low = lamps.at(-1)[1], mid = (top + low) / 2, w = x.tall ? .52 : .42, h = top - low + w;
+    x.q = (l, j, k) => [c.x + c.cs * j - c.sn * l, c.y + k, c.z - c.sn * j - c.cs * l]; x.face = -v; x.twin = lamps[3] ? lamps[1][1] - low : 0; m.on(c);
+    m.box([J, -.45, 0], [.5, .76, .5], "#9a968d");
+    m.tube([J, -.1, 0], [J, x.tall ? top + .34 : low - .1, 0], x.tall ? .08 : .07, STEEL, LOW ? 5 : 9);
+    m.box([J, mid, v * .1], [w * .7, h * .84, .16], "#1a1c1e", true); capsule(m, J, mid, v * .19, w, h, INK, v); capsule(m, J, mid, v * .165, w, h, "#22262a", -v);
+    for (const [, K] of lamps) { m.disc([J, K, v * .194], .108, "#33373a", v); m.disc([J, K, v * .198], .09, "#1d2123", v); hood(m, J, K, v * .19, x.tall ? .128 : .11, x.tall ? .34 : .24, v); }
+    if (x.tall) {
+      const deck = low - .42;
+      if (!LOW) {
+        // 背後的爬梯、工作台與欄杆
+        for (const j of [-.17, .17]) m.box([J + j, (deck - .4) / 2, -v * .3], [.035, deck + .4, .035], STEEL);
+        for (let K = -.1; K < deck; K += .32) m.box([J, K, -v * .3], [.32, .024, .024], STEEL);
+        m.box([J, deck, -v * .42], [.74, .045, .62], "#858b8b", true);
+        for (const [a, b] of [[[-.35, -.72], [.35, -.72]], [[-.35, -.72], [-.35, -.13]], [[.35, -.72], [.35, -.13]]]) for (const K of [.5, .95]) m.tube([J + a[0], deck + K, v * a[1]], [J + b[0], deck + K, v * b[1]], .016, STEEL, 4);
+        for (const [j, b] of [[-.35, -.72], [.35, -.72], [-.35, -.13], [.35, -.13]]) m.tube([J + j, deck, v * b], [J + j, deck + .95, v * b], .018, STEEL, 4);
+      }
+      // 號碼牌。靠左行車，下行走東正線、上行走西正線
+      const km = x.kind === "block" ? W.kmAt(t, x.s) : null; if (km != null) {
+        const n = Math.round(km * 10), down = (W.kmAt(t, x.s + 20) ?? km) > km === v > 0; m.card([J, 2.35, v * .1], .44, .54, "#efeee8", v); m.card([J, 2.35, v * .095], .44, .54, "#9ea2a1", -v); m.card([J, 2.35, v * .103], .34, .014, INK, v);
+        m.text(String(Math.floor(n / 10)).padStart(3, "0"), [J, 2.48, v * .104], .17, INK, v); m.text(n % 10 + (down ? "ED" : "WU"), [J, 2.21, v * .104], .17, INK, v);
+      }
+    }
+    const back = x.tall ? .62 : .5; m.box([J, .22, -v * back], [.46, .8, .34], "#b1b5b3"); m.box([J, .63, -v * back], [.52, .04, .4], "#9a9e9c", true);
+    if (!LOW) { m.box([J, -.2, v * .95], [.07, .5, .07], "#8d9191"); m.box([J, .14, v * .95], [.3, .24, .2], "#d6b32a"); }   // 黃色接線箱
+    // 軌間的列車自動防護感應子，號誌機前成對
+    if (!LOW) for (const b of [4, 7]) m.box([x.track, -.1, v * b], [.42, .07, .3], "#c9a21d");
   }
-  // 轉轍器：道岔旁的電動機箱與連到尖軌的桿
-  function motor(shape, t, p) {
-    const c = t.style.crossSection(p.s), q = (l, J, K) => [c.x + c.cs * J - c.sn * l, c.y + K, c.z - c.sn * J - c.cs * l], u = -p.side;
-    if (rails(t, p.s).some(([d]) => Math.abs(d - u * 1.55) < 1.1 && Math.abs(d) > .5)) return;
-    shape.box(q, [0, u * 1.55, -.1], [.82, .44, .24], "#5d6466"); shape.box(q, [0, u * 1.55, .035], [.7, .36, .05], "#747b7d"); shape.box(q, [.2, u * .95, -.12], [.05, .8, .035], "#6a6660"); shape.box(q, [-.12, u * .95, -.12], [.05, .8, .035], "#6a6660");
+  // 開車指示燈：月台前端一根米白柱，柱頂往前彎，吊一顆藍綠色圓燈朝後，號誌開通、快要開車時亮
+  function depart(m, t, x) {
+    const c = t.style.crossSection(x.s), J = x.J, K = x.lamp, POST = "#ddd8c6"; x.q = (l, j, k) => [c.x + c.cs * j - c.sn * l, c.y + k, c.z - c.sn * j - c.cs * l]; x.face = -1; m.on(c);
+    m.tube([J, x.deck, -.06], [J, K + .2, -.06], .05, POST, LOW ? 5 : 8); m.tube([J, K + .2, -.06], [J, K + .3, .02], .045, POST, LOW ? 4 : 6); m.box([J, x.deck + .03, -.06], [.24, .06, .24], "#8d9191"); m.box([J, K, .05], [.2, .22, .12], "#1a1c1e", true);
+    m.disc([J, K, .13], .2, INK, 1); m.disc([J, K, .115], .2, "#22262a", -1); m.disc([J, K, .134], .115, "#23403f", 1); hood(m, J, K, .13, .14, .3, 1);
+  }
+  // 道岔旁：電動轉轍器（黑身黃蓋）、連到尖軌的桿、兩股分開到 3.3 公尺處的警衝標
+  function motor(m, t, p) {
+    const c = t.style.crossSection(p.s), u = -p.side; m.on(c);
+    if (!rails(t, p.s).some(([d]) => Math.abs(d - u * 1.55) < 1.1 && Math.abs(d) > .5)) {
+      m.box([u * 1.55, -.12, 0], [.44, .22, .86], "#23272a"); m.box([u * 1.55, .02, 0], [.4, .07, .74], "#d0a81f"); for (const b of [-.2, .12]) m.box([u * .95, -.12, b], [.8, .035, .05], "#6a6660");
+    }
+    for (let k = 1; k < 16; k++) {
+      const s = p.s + p.way * k * 5, r = rails(t, s).map(([d]) => d), d = r.filter(d => d * p.side > 2).sort((a, b) => Math.abs(a) - Math.abs(b))[0]; if (d === undefined || Math.abs(d) < 3.3) continue;
+      if (Math.abs(d) < 4.6 && [0, ...r].every(x => Math.abs(x - d / 2) > 1.5)) { m.on(t.style.crossSection(s)); m.box([d / 2, -.12, 0], [.2, .34, .2], "#efeee8"); m.turn([d / 2, .05, 0], [d / 2, .16, 0], [[0, .14], [1, .02]], "#efeee8", 4); }
+      return;
+    }
+  }
+
+  // 站場咽喉：進站號誌機往站內一側，最外股的外側排一列不鏽鋼器具箱（水泥座、深色頂蓋）；兩股中間的道床埋一條加蓋的水泥電纜槽，到月台端為止
+  function throat(m, t, plan) {
+    const L = t.length, A = t.style.from, B = t.style.to, roads = W.span(t), road = roads ? roads.d.x.map(v => (v - roads.base) * L / (roads.next - roads.base)) : [], at = s => t.style.crossSection(s), all = s => [0, ...rails(t, s).map(v => v[0])];
+    const flat = s => t.kind(s) === 0 && road.every(r => Math.abs(r - s) > 14);
+    for (const x of plan.list) if (x.kind === "home") {
+      const s0 = x.s + x.way * 8, near = all(s0), side = Math.sign(x.J - x.track) || 1, J = (side > 0 ? Math.max(...near) : Math.min(...near)) + side * 3.5;
+      if (![0, 3, 6].every(d => flat(s0 + x.way * d) && all(s0 + x.way * d).every(k => Math.abs(k - J) > 2.75))) continue;
+      for (let i = 0; i < (LOW ? 2 : 4); i++) {
+        m.on(at(s0 + x.way * i * 1.3)); m.box([J, -1.1, 0], [.86, 1.7, 1.12], "#9a968d"); m.box([J, .62, 0], [.7, 1.74, 1], "#c6c8c2"); m.box([J, 1.52, 0], [.8, .07, 1.1], "#75695f");
+        if (!LOW) { m.box([J - side * .355, .62, 0], [.012, 1.6, .02], "#83867f"); m.box([J - side * .36, .62, .1], [.02, .2, .04], "#5c5f5b"); }
+      }
+    }
+    if (LOW) return;
+    const home1 = plan.list.find(x => x.kind === "home" && x.way < 0)?.s, home2 = plan.list.find(x => x.kind === "home" && x.way > 0)?.s, low = plan.list.filter(x => !x.tall && x.kind !== "go");
+    for (const [a, b] of [[A && home1 != null ? (A.front ?? A.cap ?? 60) + 4 : 0, home1], [home2, B ? L - (B.back ?? B.cap ?? 60) - 4 : 0]]) {
+      // 左右兩個間隙只選一個，連續 28 公尺以上才埋，免得一段一段跳來跳去
+      let best = [], long = 0; if (!(b - a < 1500)) continue;
+      for (const side of [1, -1]) {
+        const runs = [[]]; let sum = 0;
+        for (let s = a + 2; s < b; s += 4) {
+          const near = all(s), d = near.filter(k => k * side > 3.7 && k * side < 5.4).sort((p, q) => Math.abs(p) - Math.abs(q))[0], run = runs.at(-1), J = d / 2;
+          if (d === undefined || !flat(s) || low.some(x => Math.abs(x.s - s) < 3.2 && Math.abs(x.J - J) < 1) || near.some(k => Math.abs(k - J) < 1.75) || run.length && Math.abs(run.at(-1)[1] - J) > .25) { if (run.length) runs.push([]); continue; }
+          run.push([s, J]);
+        }
+        const keep = runs.filter(r => r.length > 6); for (const r of keep) sum += r.length; if (sum > long) { long = sum; best = keep; }
+      }
+      for (const [s, J] of best.flat()) { m.on(at(s)); m.box([J, -.68, 0], [.4, .5, 4.02], "#8f8c83"); m.box([J, -.41, 0], [.34, .05, 4.02], "#aba89e"); for (const k of [-1.5, -.5, .5, 1.5]) m.box([J, -.383, k], [.34, .012, .025], "#6f6c64"); }
+    }
   }
 
   function glowMat() {
@@ -168,15 +206,16 @@
   }
 
   function build(sc, t) {
-    const t0 = performance.now(), plan = layout(t), shape = new Shape(), root = new T.Group(); root.name = "號誌";
+    const t0 = performance.now(), plan = layout(t), shape = new W.Mold(), root = new T.Group(); root.name = "號誌";
     for (const x of plan.list) x.kind === "go" ? depart(shape, t, x) : draw(shape, t, x);
     for (const p of plan.turnouts) motor(shape, t, p);
-    const body = shape.I.length ? shape.mesh(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, emissive: 0x121519 }), "號誌機") : null; if (body) root.add(body);
+    throat(shape, t, plan);
+    const body = shape.empty() ? null : shape.mesh({ Geometry: T.BufferGeometry, Attribute: T.Float32BufferAttribute, Mesh: T.Mesh, Texture: T.CanvasTexture, Material: T.MeshLambertMaterial }, "號誌機"); if (body) root.add(body);
     const n = plan.list.length, g = new T.BufferGeometry(), uv = [], idx = []; for (let i = 0; i < n; i++) { uv.push(0, 0, 1, 0, 1, 1, 0, 1); idx.push(4 * i, 4 * i + 1, 4 * i + 2, 4 * i, 4 * i + 2, 4 * i + 3); }
     g.setAttribute("position", new T.Float32BufferAttribute(new Float32Array(12 * n), 3)); g.setAttribute("color", new T.Float32BufferAttribute(new Float32Array(12 * n), 3)); g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
     const glow = new T.Mesh(g, glowMat()); glow.name = "號誌燈"; glow.frustumCulled = false; glow.renderOrder = 6; if (n) root.add(glow);
     sc.add(root); root.updateMatrixWorld(true);
-    return { t, halts: halts(t), root, glow, body, plan, checked: -1e9, ms: Math.round(performance.now() - t0), drop() { root.removeFromParent(); body?.geometry.dispose(); body?.material.dispose(); g.dispose(); glow.material.dispose(); } };
+    return { t, halts: halts(t), root, glow, body, plan, checked: -1e9, ms: Math.round(performance.now() - t0), drop() { root.removeFromParent(); body?.geometry.dispose(); g.dispose(); glow.material.dispose(); } };
   }
 
   // ───────────────────────── 燈號 ─────────────────────────

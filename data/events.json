@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-25",
+  "updated": "2026-12-28",
   "events": [
     {
       "id": "tra-20260924-pokemon30-skm",
@@ -232,6 +232,16 @@
       "end": "2027-01-01",
       "anchor": { "kind": "station", "sys": "tymc", "name": "橫山站" },
       "url": "https://www.tymetro.com.tw/tymetro-new/tw/_pages/news/show-2465-1.html"
+    },
+    {
+      "id": "trtc-20261227-kidspark-minecraft",
+      "source": "official",
+      "title": "兒童新樂園數位設計競賽得獎作品展",
+      "note": "中小學生用 Minecraft 重新設計兒童新樂園，14 件得獎作品的海報在園內 DDBOX 劇場入口展出；從劍潭站轉公車前往。",
+      "start": "2026-12-27",
+      "end": "2027-01-11",
+      "anchor": { "kind": "station", "sys": "mrt", "name": "劍潭" },
+      "url": "https://www.metro.taipei/News_Content.aspx?n=30CCEFD2A45592BF&sms=72544237BBE4C5F6&s=5C8D04D5D263CF36"
     }
   ]
 }

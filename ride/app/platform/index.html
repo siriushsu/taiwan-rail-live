@@ -1,0 +1,29 @@
+<!doctype html>
+<!-- App 車站面板的「到月台坐坐」開這一頁：記下去哪一站，換成只載一個系統的主頁（index.html 的 RIDE_LITE），直接走上月台。
+     網址：sys、name 是哪一個系統的哪一站；App 的時鐘不在現在時另帶 sec（當天第幾秒）；lang、theme、safe、tier、crashed 同 ride/app/。
+     跟 App 說話的部分在同資料夾的 app.js。 -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>軌島</title>
+<style>html{background:#0d1b28}</style>
+</head>
+<body>
+<script src="../tier.js"></script>
+<script>
+window.RailRide = {}; // App 靠它知道這一頁有載到
+const q = new URLSearchParams(location.search), sys = q.get('sys'), name = q.get('name'), lang = q.get('lang');
+try {
+  localStorage.setItem('trainmap-language', ['en', 'ja', 'ko'].includes(lang) ? lang : 'zh-TW');
+  sessionStorage.setItem('trainmap-ride-relay', JSON.stringify({
+    at: Date.now(), url: new URL('../../../', location.href).href, lite: true, sys, who: null, say: '',
+    home: { group: 'all', sel: [], at: [23.7, 121], zoom: 8, app: { safe: (q.get('safe') || '').split(',').map(Number), theme: q.get('theme') === 'dark' ? 'dark' : 'light' } },
+    clock: { live: !q.has('sec'), sec: +q.get('sec'), speed: 1, playing: true }, platform: { sys, name }
+  }));
+  location.replace('../../../');
+} catch (e) { (window.webkit?.messageHandlers?.railRide ? m => webkit.messageHandlers.railRide.postMessage(m) : m => window.RailRideHost?.post(JSON.stringify(m)))({ type: 'failed', why: 'storage' }); }
+</script>
+</body>
+</html>

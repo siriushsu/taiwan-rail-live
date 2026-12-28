@@ -340,7 +340,7 @@ test('只有車窗還開著就斷掉，或一分鐘內自己交接的，才接�
   const head = read('index.html').match(/const RIDE_RELAY = [\s\S]*?(?=<\/script>)/)[0];
   const at = 1.8e12, open = (relay, live) => {
     const session = box({ ...(relay && { 'trainmap-ride-relay': JSON.stringify(relay) }), ...(live && { 'trainmap-ride-quality-live': live }) });
-    const page = { sessionStorage: session, Date: { now: () => at }, JSON, document: { documentElement: { dataset: {}, classList: { add: c => { page.covered = c; } } }, getElementById: () => ({}) } };
+    const page = { sessionStorage: session, Date: { now: () => at }, JSON, document: { documentElement: { dataset: {}, classList: { add: c => { page.covered = c; } } }, getElementById: id => id === 'rideCover' ? {} : null } };
     vm.runInNewContext(head + '\nresult = [RIDE_RELAY?.sys, RIDE_LITE];', page);
     assert.equal(session.getItem('trainmap-ride-relay'), null); // 只用一次，不會一直重開
     return [...page.result, page.covered === 'ride-cover'];

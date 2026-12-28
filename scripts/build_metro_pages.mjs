@@ -106,10 +106,10 @@ const KIND_LABEL = { '1': N('普通車', 'Commuter', '普通列車', '보통열�
 const SPECIAL_NOTES = [
   { opId: 'tymc-20261231-late-night', until: '2027-06-30', lineIds: ['A'], fromIdx: 0, toIdx: 21, set: '改點平日',
     text: (lang, a, z, down, up) => pick(lang,
-      `12/31 起，晚上 10 點以後的班次晚 1～4 分（依桃園捷運官網各站時刻表）。末班普通車改為${a} ${down} 往${z}、${z} ${up} 往${a}。下列首末班車是 12/30 以前的班表。`,
-      `From Dec 31, trains after 10 pm run 1–4 minutes later (per the station timetables on the Taoyuan Metro website). The last Commuter trains leave ${a} at ${down} for ${z}, and ${z} at ${up} for ${a}. The first and last trains listed below are from the timetable valid through Dec 30.`,
-      `12/31から、22時以降の列車が1〜4分遅くなります（桃園メトロ公式サイトの各駅時刻表による）。普通列車の終電は、${a}発${z}行きが${down}、${z}発${a}行きが${up}になります。以下の始発・終電は12/30までのダイヤです。`,
-      `12/31부터 밤 10시 이후 열차가 1~4분 늦어져요(타오위안 메트로 공식 사이트의 역별 시간표 기준). 보통열차 막차는 ${a}에서 ${z} 방면 ${down}, ${z}에서 ${a} 방면 ${up}에 출발해요. 아래 첫차·막차는 12/30까지의 시간표예요.`) },
+      `12/31 起，晚上 10 點以後的班次晚 1～4 分（依桃園捷運官網各站時刻表）。末班普通車改為${a} ${down} 往${z}、${z} ${up} 往${a}。下列週一至週五的首末班車是 12/30 以前的班表；週六、週日、國定假日已是新班表。`,
+      `From Dec 31, trains after 10 pm run 1–4 minutes later (per the station timetables on the Taoyuan Metro website). The last Commuter trains leave ${a} at ${down} for ${z}, and ${z} at ${up} for ${a}. The Mon–Fri first and last trains listed below are from the timetable valid through Dec 30; Sat, Sun and public holidays already show the new timetable.`,
+      `12/31から、22時以降の列車が1〜4分遅くなります（桃園メトロ公式サイトの各駅時刻表による）。普通列車の終電は、${a}発${z}行きが${down}、${z}発${a}行きが${up}になります。以下の月〜金曜の始発・終電は12/30までのダイヤで、土曜・日曜・祝日は新ダイヤです。`,
+      `12/31부터 밤 10시 이후 열차가 1~4분 늦어져요(타오위안 메트로 공식 사이트의 역별 시간표 기준). 보통열차 막차는 ${a}에서 ${z} 방면 ${down}, ${z}에서 ${a} 방면 ${up}에 출발해요. 아래 월요일~금요일 첫차·막차는 12/30까지의 시간표이고, 토요일·일요일·휴일은 새 시간표예요.`) },
 ];
 
 // ── 共用小工具 ───────────────────────────────────────────────────────────────────

@@ -379,7 +379,11 @@ const widths = [360, 375, 414, 768];
 // 12/28：高鐵臺鐵 platformrail1227、捷運補齊 platformfill1227、月台走路禮讓 crowdflow1227。
 // 12/28：地景地圖河口與高鐵大漢溪岸邊 riverbank1228。
 // 12/28：開列車路邊行人偶爾不出現 drivefolk1228。
-const expectedHistoryCount = 926;
+// 12/28：北捷車上的下車鈕、新城與左營的看板 platformoff1228。
+// 12/28：基隆開出的台鐵車不在七堵空等 trakeelung1228。
+// 12/28：沿線設備照實景重做 wayside1228。
+// 12/28 併 platformoff1228
+const expectedHistoryCount = 929;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

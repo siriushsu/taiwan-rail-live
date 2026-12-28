@@ -119,6 +119,9 @@
   try { muted = localStorage.getItem('railisland:platform-muted') === '1'; const w = localStorage.getItem('railisland:platform-who'); if (CAST.includes(w)) who = w; } catch {}
 
   // ── 北捷：每班車接下來各站的到開時刻。位置由到站時間倒推，時間以官方為準 ──
+  const bare = n => String(n || '').replace(/臺/g, '台').replace(/\s*[(（].*$/, ''); // 車站資料寫「左營(舊城)」「新城 (太魯閣)」，路線表寫左營、新城
+  // 跟著的捷運車是哪一條線：照班表的車直接帶著，官方即時的車記在最後一次看到的紀錄裡
+  const lineIn = h => h && (h.ln || (h.core ? h.lastRecord : trtcOfficialFollowRecord(h, Date.now() / 1000))?.ln);
   const lineOf = (p, id = p.line) => [...(state.lines || []), ...(state.decoLines || [])].find(l => l.id === id && freqSysIdOf(l) === p.sys) || null;
   // 環狀線的站序會繞回頭，一律先折回 0～n-1
   const wrap = (ln, i) => ln.loop ? (i % ln.stations.length + ln.stations.length) % ln.stations.length : i;
@@ -423,22 +426,25 @@
   .sr-line .sr-go{position:relative;width:auto;min-height:30px;margin:-6px 0;padding:2px 11px;gap:5px;border-radius:99px;font-size:calc(12.5px * var(--uis,1))}.sr-line .sr-go::before{content:'';position:absolute;inset:-7px -2px -11px}.sr-line .sr-go svg{width:17px;height:17px}
   #seatRide{position:fixed;inset:0;z-index:2147480000;background:#0d1b28;color:#14293b;opacity:0;transition:opacity .35s;font:600 15px/1.35 system-ui,"PingFang TC","Noto Sans TC",sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
   #seatRide.in{opacity:1}
+  #seatPick{position:fixed;inset:0;z-index:2147479500;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:calc(var(--sa-t) + 16px) calc(var(--sa-r) + 16px) calc(var(--sa-b) + 16px) calc(var(--sa-l) + 16px);background:#0d1b28;color:#fffdf6;font-family:system-ui,"PingFang TC","Noto Sans TC",sans-serif;overflow:auto}
+  #seatPick b{font-size:26px;font-weight:900}#seatPick>span{margin-bottom:8px;font-size:15px}#seatPick button{display:flex;align-items:center;gap:12px;width:min(300px,100%);min-height:52px;padding:8px 16px;border:0;border-radius:12px;background:#fffdf6;color:#14293b;font:700 16px/1.3 inherit;font-family:inherit;text-align:left;cursor:pointer}
+  #seatPick i{flex:none;min-width:34px;padding:5px 6px;border-radius:7px;background:var(--c);color:#fff;font:800 14px/1 system-ui,sans-serif;text-align:center}#seatPick .off{width:auto;margin-top:8px;min-height:44px;background:transparent;color:#fffdf6;border:1.5px solid rgba(255,253,246,.5)}#seatPick :focus-visible{outline:3px solid #f3b83f;outline-offset:2px}
   #seatRide iframe{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;transition:opacity 1.1s;pointer-events:none}
   #seatRide.live iframe{opacity:1}#seatRide.live iframe.cut{opacity:0}
   /* 上下車：月台與車廂直接疊過去。thru 是正在跨過車門，介面先收起來；under 是還在車上，月台在底下備著 */
   #seatRide.thru :is(.plate,.foot,.side,.cam,.wait),#seatRide.under :is(.plate,.foot,.side,.cam,.wait){opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity .25s,visibility .25s}
   #seatRide.under{z-index:2147479999;opacity:1;transition:none;pointer-events:none}#seatRide.under iframe,#seatRide.swift iframe{transition:none}
-  #seatRide.thru .touch{pointer-events:none}#seatRide .slow{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 28px);transform:translateX(-50%);padding:9px 16px;border-radius:12px;background:rgba(12,27,39,.72);color:#fff;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none}#seatRide .slow.on{opacity:1}
+  #seatRide.thru .touch{pointer-events:none}#seatRide .slow{position:absolute;left:50%;bottom:calc(var(--sa-b) + 28px);transform:translateX(-50%);padding:9px 16px;border-radius:12px;background:rgba(12,27,39,.72);color:#fff;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none}#seatRide .slow.on{opacity:1}
   #seatRide .still{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:srPush 9s cubic-bezier(.2,.6,.3,1) forwards;transition:opacity .3s}#seatRide .still.calm{animation:none}@keyframes srPush{to{transform:scale(1.09)}}
   #srOff{position:absolute;left:50%;top:62px;min-height:44px;padding:0 16px;border-radius:999px;border:2px solid #fffdf6;background:#c8372d;color:#fff;font:700 15px/1 system-ui,"PingFang TC","Noto Sans TC",sans-serif;white-space:nowrap;cursor:pointer;opacity:0;transition:opacity .3s;pointer-events:none}#en1Ride.show #srOff.set{opacity:1;pointer-events:auto}#srOff[hidden]{display:none}#srOff[aria-pressed=true]{background:#fffdf6;color:#a92c23}#srOff:focus-visible{outline:3px solid #f3b83f}
   #seatRide .touch{position:absolute;inset:0;touch-action:none;cursor:grab;outline-offset:-4px}#seatRide .touch.drag{cursor:grabbing}
-  #seatRide .plate{position:absolute;left:calc(env(safe-area-inset-left,0px) + 14px);top:calc(env(safe-area-inset-top,0px) + 14px);padding:9px 14px 10px;border-radius:6px;background:#fffdf6;border-bottom:5px solid var(--c,#c8372d);box-shadow:0 3px 12px rgba(0,0,0,.22)}
+  #seatRide .plate{position:absolute;left:calc(var(--sa-l) + 14px);top:calc(var(--sa-t) + 14px);padding:9px 14px 10px;border-radius:6px;background:#fffdf6;border-bottom:5px solid var(--c,#c8372d);box-shadow:0 3px 12px rgba(0,0,0,.22)}
   #seatRide .plate b{display:block;font-size:21px;font-weight:900;letter-spacing:.14em;margin-right:-.14em}
   #seatRide:lang(en) .plate b,#seatRide:lang(ko) .plate b{letter-spacing:.02em}
   #seatRide .plate .clock{display:block;font-size:14px;font-variant-numeric:tabular-nums;color:#4a5c69}
   #seatRide .plate .now{display:none;margin-top:6px;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid #c9d4db;background:transparent;color:#a92c23;font:inherit;font-size:14px;font-weight:800;cursor:pointer}
   #seatRide.sim .plate .now{display:block}
-  #seatRide .foot{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:10px;width:max-content;max-width:calc(100vw - 20px);pointer-events:none}
+  #seatRide .foot{position:absolute;left:50%;bottom:calc(var(--sa-b) + 16px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:10px;width:max-content;max-width:calc(100vw - 20px);pointer-events:none}
   #seatRide .foot>*{pointer-events:auto}
   #seatRide .line{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap;justify-content:center;min-height:44px;box-sizing:border-box;padding:10px 18px;border:0;border-radius:22px;background:rgba(12,27,39,.72);color:#fff;font:inherit;cursor:pointer;text-align:center;transition:background .6s;font-variant-numeric:tabular-nums}
   #seatRide .line i{font-style:normal;color:#c5d2da;font-size:13px}#seatRide .line b{font-size:17px;font-weight:800}
@@ -459,27 +465,27 @@
   #seatRide .wait button{margin-top:14px;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid #c9d4db;background:transparent;color:inherit;font:inherit;font-size:14px;cursor:pointer}
   #seatRide.live .wait{opacity:0;visibility:hidden}
   #seatRide .touch{outline:none}#seatRide button:focus-visible,#seatRide.kbd .touch:focus{outline:3px solid #f3b83f}
-  #seatRide .side{position:absolute;right:calc(env(safe-area-inset-right,0px) + 14px);top:calc(env(safe-area-inset-top,0px) + 14px);display:flex;flex-direction:row-reverse;gap:2px;padding:4px;border-radius:16px;background:#fffdf6;box-shadow:0 4px 16px rgba(0,0,0,.24)}
+  #seatRide .side{position:absolute;right:calc(var(--sa-r) + 14px);top:calc(var(--sa-t) + 14px);display:flex;flex-direction:row-reverse;gap:2px;padding:4px;border-radius:16px;background:#fffdf6;box-shadow:0 4px 16px rgba(0,0,0,.24)}
   #seatRide .side button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:58px;min-height:52px;padding:3px 5px;border:0;border-radius:12px;background:transparent;color:#14293b;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
   #seatRide .side button:hover{background:#eef1ec}#seatRide .side svg{width:21px;height:21px}#seatRide:not(.third) .side [data-do=who]{display:none}
   #seatRide .side{transition:opacity .7s,visibility .7s}#seatRide.quiet .side,#seatRide:not(.live) .side{opacity:0;visibility:hidden;pointer-events:none}
   /* 拍照 */
   #seatRide.photo :is(.plate,.foot,.side),#seatRide:not(.photo) .cam,#seatRide:not(.third) .cam .me{display:none}
-  #seatRide .cam{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:12px;width:max-content;max-width:calc(100vw - 16px);pointer-events:none}#seatRide .cam button{pointer-events:auto}
+  #seatRide .cam{position:absolute;left:50%;bottom:calc(var(--sa-b) + 14px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:12px;width:max-content;max-width:calc(100vw - 16px);pointer-events:none}#seatRide .cam button{pointer-events:auto}
   #seatRide .opts{display:flex;gap:6px}#seatRide .opts button{min-width:48px;min-height:44px;padding:0 13px;border:0;border-radius:22px;background:rgba(12,27,39,.72);color:#fff;font:inherit;font-size:14px;font-weight:700;white-space:nowrap;cursor:pointer;font-variant-numeric:tabular-nums}#seatRide .opts button[aria-pressed=true]{background:#fffdf6;color:#14293b}
   #seatRide .row{display:grid;grid-template-columns:84px 76px 84px;align-items:center;justify-items:center;gap:18px}
   #seatRide .row button:not(.snap){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:84px;min-height:56px;padding:4px;border:0;border-radius:14px;background:rgba(12,27,39,.72);color:#fff;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}#seatRide .row svg{width:22px;height:22px}
   #seatRide .snap{width:76px;height:76px;padding:5px;border:4px solid #fff;border-radius:50%;background:rgba(12,27,39,.3);box-shadow:0 2px 12px rgba(0,0,0,.35);cursor:pointer}#seatRide .snap i{display:block;width:100%;height:100%;border-radius:50%;background:#fff;transition:transform .1s}#seatRide .snap:active i,#seatRide .snap[disabled] i{transform:scale(.86)}
   #seatRide .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}#seatRide .flash.on{animation:srFlash .38s ease-out}@keyframes srFlash{from{opacity:.85}to{opacity:0}}
-  #seatRide .print{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px calc(env(safe-area-inset-bottom,0px) + 12px);background:rgba(8,18,27,.78)}#seatRide .print.on{display:flex}
+  #seatRide .print{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:calc(var(--sa-t) + 12px) calc(var(--sa-r) + 12px) calc(var(--sa-b) + 12px) calc(var(--sa-l) + 12px);background:rgba(8,18,27,.78)}#seatRide .print.on{display:flex}
   #seatRide .sheet{display:flex;flex-direction:column;align-items:center;gap:10px;max-width:100%;padding:10px;border-radius:12px;background:#fffdf6;box-shadow:0 12px 40px rgba(0,0,0,.4);animation:srPrint .32s ease-out}@keyframes srPrint{from{transform:translateY(16px);opacity:0}}
-  #seatRide .sheet canvas{display:block;max-width:min(100%,1100px);max-height:calc(100dvh - 150px);border-radius:5px}
+  #seatRide .sheet canvas{display:block;max-width:min(100%,1100px);max-height:calc(100dvh - var(--sa-t) - var(--sa-b) - 160px);border-radius:5px}
   #seatRide .acts{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:100%}#seatRide .acts button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 18px;border:1px solid #c9d4db;border-radius:23px;background:transparent;color:#14293b;font:inherit;font-size:14.5px;font-weight:800;cursor:pointer}#seatRide .acts .main{border-color:#c8372d;background:#c8372d;color:#fff}
   #seatRide .acts [role=switch]{border-color:transparent;padding:0 8px}#seatRide .acts [role=switch] i{position:relative;width:38px;height:22px;border-radius:11px;background:#b9c5cc;transition:background .2s}#seatRide .acts [role=switch] i::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s}#seatRide .acts [aria-checked=true] i{background:#1b4a86}#seatRide .acts [aria-checked=true] i::after{transform:translateX(16px)}
   @media(max-width:480px){#seatRide .side{flex-direction:column}#seatRide .opts button{padding:0 11px;font-size:13.5px}}
   @media(max-width:420px){#seatRide .tools button{min-width:0;width:calc((100vw - 38px)/var(--n,4))}#seatRide.hall .tools{--n:5}#seatRide.hall .tools button{padding:4px 2px;font-size:12px}#seatRide .line{padding:9px 14px}}
   @media(max-width:374px){#seatRide.hall .tools button{font-size:11px;letter-spacing:-.4px}}
-  @media(max-height:430px){#seatRide .foot,#seatRide .cam{bottom:calc(env(safe-area-inset-bottom,0px) + 8px);gap:6px}#seatRide .tools button{flex-direction:row;min-height:44px}#seatRide .snap{width:62px;height:62px}#seatRide .sheet{flex-direction:row}#seatRide .sheet canvas{max-width:calc(100vw - 230px);max-height:calc(100dvh - 50px)}#seatRide .acts{flex-direction:column;width:auto}}
+  @media(max-height:430px){#seatRide .foot,#seatRide .cam{bottom:calc(var(--sa-b) + 8px);gap:6px}#seatRide .tools button{flex-direction:row;min-height:44px}#seatRide .snap{width:62px;height:62px}#seatRide .sheet{flex-direction:row}#seatRide .sheet canvas{max-width:calc(100vw - var(--sa-l) - var(--sa-r) - 230px);max-height:calc(100dvh - var(--sa-t) - var(--sa-b) - 50px)}#seatRide .acts{flex-direction:column;width:auto}}
   @media(prefers-reduced-motion:reduce){#seatRide,#seatRide iframe,#seatRide *{transition-duration:.01s!important}#seatRide .bar i{animation-duration:4s!important}}`;
   document.head.append(css);
 
@@ -766,10 +772,11 @@
       }
       g.save(); g.textAlign = 'right'; g.font = `600 ${1.9 * u}px ${face}`; g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = .9 * u; g.fillStyle = 'rgba(255,255,255,.92)'; g.fillText('railisland.tw　© OpenStreetMap', w - 2.6 * u, h - 2.6 * u); g.restore();
       $('[data-do=plate]').setAttribute('aria-checked', String(cam.plate));
-      const shot = cam.shot; cam.file = new Promise((ok, no) => c.toBlob(b => b ? ok(new File([b], shot.name, { type: 'image/jpeg' })) : no(Error('照片存檔')), 'image/jpeg', .93)); cam.file.then(x => { const can = matchMedia('(pointer:coarse)').matches && !!navigator.canShare?.({ files: [x] }); if (cam.shot === shot) { $('[data-do=save]').textContent = T(can ? 'share' : 'save'); cam.can = can; } }, () => {});
+      const shot = cam.shot; cam.file = new Promise((ok, no) => c.toBlob(b => b ? ok(new File([b], shot.name, { type: 'image/jpeg' })) : no(Error('照片存檔')), 'image/jpeg', .93)); cam.file.then(x => { const can = !!window.RIDE_APP || matchMedia('(pointer:coarse)').matches && !!navigator.canShare?.({ files: [x] }); if (cam.shot === shot) { $('[data-do=save]').textContent = T(can ? 'share' : 'save'); cam.can = can; } }, () => {});
     }
     async function save() {
       let file; try { file = await cam.file; } catch { print(null); hint($('.cam'), 'bad'); return; } if (!file) return;
+      if (window.RIDE_APP) { const read = new FileReader(); read.onload = () => RIDE_APP.post({ type: 'photo', name: file.name, data: read.result.split(',')[1] }); read.readAsDataURL(file); return; }
       if (cam.can) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
       const a = document.createElement('a'), u = URL.createObjectURL(file); a.href = u; a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 2e4);
     }
@@ -821,7 +828,7 @@
       if (rec.hop || !seat()?.me.path) return; rec.hop = true; rec.tapped = null; frame.style.transition = 'opacity .13s'; frame.classList.add('cut');
       setTimeout(() => { if (cur !== rec) return; seat()?.arrive(); setTimeout(() => { rec.hop = false; frame.classList.remove('cut'); paint(); }, 70); }, 140);
     }
-    const act = { board() { const s = seat(), k = $('[data-do=board]').dataset.key; window.RideTransport?.unlock(); if (s?.boarding) hop(); else if (s && k && !s.board(k)) ride(k, true); paint(); }, pose() { const s = world()?.RideSeat; if (s) s.me.path && s.me.goal ? hop() : s.seated ? s.stand() : s.sit(); }, hall() { const s = seat(); if (s?.crossing) hop(); else s?.level(s.me.lv ? 0 : 1); paint(); show(); }, skip, back() { if (!rec.gone) return close(); rec.back = true; window.RideTransport.exit(); }, sound() { muted = !muted; try { localStorage.setItem('railisland:platform-muted', muted ? '1' : '0'); } catch {} rec.sound?.set(!muted); voice(); },
+    const act = { board() { const s = seat(), k = $('[data-do=board]').dataset.key; window.RideTransport?.unlock(); if (s?.boarding) hop(); else if (s && k && !s.board(k)) ride(k, true); paint(); }, pose() { const s = world()?.RideSeat; if (s) s.me.path && s.me.goal ? hop() : s.seated ? s.stand() : s.sit(); }, hall() { const s = seat(); if (s?.crossing) hop(); else s?.level(s.me.lv ? 0 : 1); paint(); show(); }, skip, back() { if (!rec.gone || window.RIDE_APP) return close(); rec.back = true; window.RideTransport.exit(); }, sound() { muted = !muted; try { localStorage.setItem('railisland:platform-muted', muted ? '1' : '0'); } catch {} rec.sound?.set(!muted); voice(); },
       view, photo: () => photo(true), exit: () => photo(false), snap, again: () => { print(null); $('.snap').focus({ preventScroll: true }); }, save,
       plate() { cam.plate = !cam.plate; keep('platform-photo-plate', cam.plate ? '1' : '0'); compose(); },
       who() { const s = seat(); if (s) { who = s.me.who = next(CAST, s.me.who); keep('platform-who', who); } },
@@ -874,6 +881,7 @@
     };
     const blur = () => { keys.clear(); if (down) down.walk = false; hold(); };
     const vis = () => { if (document.hidden) rec.sound?.ac?.suspend().catch(() => {}); else { rec.sound?.wake(); last = performance.now(); } };
+    rec.undo = () => cam.shot ? (act.again(), true) : cam.on ? (photo(false), true) : false; // App 的返回鍵：先收照片與拍照模式
     rec.on = () => { addEventListener('keydown', key, true); addEventListener('keyup', key, true); addEventListener('blur', blur); document.addEventListener('visibilitychange', vis); }; rec.on();
     rec.off = () => { removeEventListener('keydown', key, true); removeEventListener('keyup', key, true); removeEventListener('blur', blur); document.removeEventListener('visibilitychange', vis); };
 
@@ -958,7 +966,7 @@
     return { pic: c.toDataURL('image/jpeg', .72), soft: btoa(soft), wide };
   };
   function onboard() {
-    const R = window.RideTransport, ov = document.getElementById('en1Ride'), b = document.createElement('button'), plain = n => String(n || '').replace(/臺/g, '台'); if (!ov) return;
+    const R = window.RideTransport, ov = document.getElementById('en1Ride'), b = document.createElement('button'), plain = bare; if (!ov) return;
     document.getElementById('srOff')?.remove(); b.type = 'button'; b.id = 'srOff'; b.hidden = true; ov.append(b);
     let want = null, made = null, busy = false, paused = false;
     // quick：人已經回地圖了
@@ -968,7 +976,7 @@
     };
     // 車停著時是這一站，開著時是下一個停靠站
     function ahead() {
-      const s = R.snapshot(); if (!s?.ready) return null; const at = R.door(), tr = s.train, ln = !tr && s.hit?.ln, sys = tr ? tr.sys : ln && freqSysIdOf(ln), k = s.frame.contentWindow.core90; let name = null;
+      const s = R.snapshot(); if (!s?.ready) return null; const at = R.door(), tr = s.train, ln = !tr && lineIn(s.hit), sys = tr ? tr.sys : ln && freqSysIdOf(ln), k = s.frame.contentWindow.core90; let name = null;
       if (at) name = k.trip[at.there ? 'b' : 'a'].name;
       else if (tr || s.stops.length) name = (s.stops.find(x => x.stop && day(x.dep - s.sec + 43200) > 43200 - 1 && plain(x.name) !== plain(k.trip.a.name)) || s.stops.at(-1))?.name; // 剛開車那一兩秒，班表上還算停在上一站
       else name = k.trip.b.name;
@@ -1031,12 +1039,13 @@
   };
   function close() {
     const rec = cur; if (!rec) return;
+    if (window.RIDE_APP) return RIDE_APP.leave();
     leave(rec); gone(rec); window.RideTransport?.stage?.(null); window.RideTransport?.home?.(); // 手機只載一個系統的那一頁：離開月台就換回完整地圖
     if (rec.focus?.isConnected) rec.focus.focus({ preventScroll: true });
   }
 
   // ── 入口：車站看板 ──
-  const placesOf = st => Object.keys(PLACES).filter(id => { const p = PLACES[id]; const plain = n => String(n || '').replace(/臺/g, '台'); if (plain(p.name) !== plain(st?.name) || /_sched$/.test(p.sys) && p.sys !== st.sys || !/_sched$/.test(p.sys) && /_sched$/.test(st.sys || '')) return false;
+  const placesOf = st => Object.keys(PLACES).filter(id => { const p = PLACES[id]; if (bare(p.name) !== bare(st?.name) || /_sched$/.test(p.sys) && p.sys !== st.sys || !/_sched$/.test(p.sys) && /_sched$/.test(st.sys || '')) return false;
     return /_sched$/.test(p.sys) || metroStationSystemId(st, [...(state.lines || []), ...(state.decoLines || [])]) === p.sys && lineOf(p); }); // 紅樹林在淡海輕軌也有同名站
   // 由 renderBoard 在還原捲動與鍵盤焦點之前呼叫：看板每次重畫都整張換掉，事後才插按鈕焦點會掉
   function decorate(el) {
@@ -1055,10 +1064,24 @@
   }
   // 這一站的車與股道都載好了沒
   const prepared = id => { const p = PLACES[id]; return state.ready && (p.line ? lineOf(p) : state.trains?.some(tr => tr.sys === p.sys) && (p.row || window.railIslandPhysical?.record)); };
-  window.RidePlatform = { open, close, decorate, melt, smooth, aboard: async () => { await smooth(); window.RideTransport.door(1); onboard(); }, places: PLACES,
+  const until = async ok => { for (let i = 0; i < 300 && !ok(); i++) await new Promise(r => setTimeout(r, 100)); };
+  const pick = ids => new Promise(done => {
+    const el = document.createElement('div'), p = PLACES[ids[0]]; el.id = 'seatPick'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+    el.append(Object.assign(document.createElement('b'), { textContent: station(p.name, p.sys) }), Object.assign(document.createElement('span'), { textContent: T('go') }));
+    for (const id of ids) { const ln = lineOf(PLACES[id]), b = document.createElement('button'); b.type = 'button'; b.style.setProperty('--c', ln.color); b.append(Object.assign(document.createElement('i'), { textContent: ln.abbr || ln.id }), metroLineFullLabel(ln)); b.onclick = () => { el.remove(); done(id); }; el.append(b); }
+    const off = document.createElement('button'); off.type = 'button'; off.className = 'off'; off.textContent = T('back'); off.onclick = () => RIDE_APP.leave(); el.append(off);
+    document.body.append(el); document.documentElement.classList.remove('ride-cover');
+  });
+  window.RidePlatform = { open, close, back: () => !cur?.gone && !!cur?.undo?.(), decorate, melt, smooth, aboard: async () => { await smooth(); window.RideTransport.door(1); onboard(); }, places: PLACES,
     // 換頁後接著走上月台。pic 是剛才車門口那張畫面
-    arrive: async ({ id, s = 0, look, turn, since }, pic) => {
-      for (let i = 0; i < 300 && !prepared(id); i++) await new Promise(r => setTimeout(r, 100));
+    arrive: async ({ id, sys, name, s = 0, look, turn, since }, pic) => {
+      if (!id) { // App 只說哪個系統的哪一站；轉乘站先問哪一條線
+        await until(() => Object.keys(PLACES).some(k => PLACES[k].sys === sys && prepared(k)));
+        const ids = Object.keys(PLACES).filter(k => PLACES[k].sys === sys && bare(PLACES[k].name) === bare(name) && prepared(k));
+        id = ids.length > 1 ? await pick(ids) : ids[0];
+        if (!id) return false;
+      }
+      await until(() => prepared(id));
       const done = async () => { document.documentElement.classList.remove('ride-cover'); clearFollow(); };
       if (!pic) { const ok = open(id, false); await done(); return ok; }
       const img = new Image(); img.className = 'still calm'; img.src = pic; await img.decode().catch(() => {});

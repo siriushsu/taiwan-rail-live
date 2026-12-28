@@ -18,7 +18,7 @@ Object.assign(ctx, { IS_NATIVE_APP: false, window: {}, TRA_INFER: '' }); // 站�
 runInContext(extract(loadIndexSource(page), [
   'photoRide', 'schedWrapT', '_clockSkewSamples', 'CLOCK_SKEW_WARN_MS', 'clockSkewMs', 'clockSkewBad', 'liveFresh', 'isPlayTrain', '_traLF',
   '_traPrime', 'traObservationNow', 'liveDataAgeMs', 'liveActive', 'reportedPlatform', '_traCrowd', 'traStnKey', 'nowSecOfDay', 'traInferMode',
-  'TRA_NO_REPORT', 'TRA_UNREPORTED_LATE_SEC', '_traNextReport', 'traNextReport', '_traInferHist', '_traInferFrames', '_traInferMids', 'traInferMid', 'traInferIndex', 'TRA_LOST_FOLLOWERS', '_traLost', 'traLostReport', 'traUnreportedSec', 'liveDelaySec',
+  'TRA_NO_REPORT', 'TRA_UNREPORTED_LATE_SEC', 'TRA_SKIP_AFTER', '_traNextReport', 'traNextReport', '_traInferHist', '_traInferFrames', '_traInferMids', 'traInferMid', 'traInferIndex', 'TRA_LOST_FOLLOWERS', '_traLost', 'traLostReport', 'traUnreportedSec', 'liveDelaySec',
 ]), ctx);
 const NO = new Set(runInContext('[...TRA_NO_REPORT]', ctx));
 ok('U1 網頁與伺服器的「從來不報的站」是同一份', NO.size > 50 && NO.size === _crowd.CROWD_NO_REPORT.size && [...NO].every(x => _crowd.CROWD_NO_REPORT.has(x)));
@@ -71,5 +71,11 @@ ok('U18 官方又報到新的一站：照新的誤點走', shift(at + 40, { idx:
 runInContext('_traLost.clear()', ctx);
 ctx.TRA_UNREPORTED = false;
 ok('U19 開關關掉回到原本的做法', shift(at + 600) === v);
+// 前一次報在基隆的車，官方常不報七堵、直接報汐止；從別站來的車照樣等七堵
+const at7 = t => t.stops.findIndex(x => key(x) === '七堵'), names = schedule.trains.map(t => ({ t, s: t.stops, j: at7(t) })).filter(x => x.j > 0 && x.j < x.s.length - 1);
+const from = names.filter(x => key(x.s[0]) === '基隆'), other = names.filter(x => key(x.s[0]) !== '基隆');
+const next = (x, i) => { const n = ctx.traNextReport(x.s, i); return n < 0 ? null : key(x.s[n]); };
+ok('U20 基隆開出的車：下一個會報的站是汐止，不是七堵', from.length > 20 && from.every(x => next(x, 0) !== '七堵') && from.filter(x => next(x, 0) === '汐止').length > 20, from.slice(0, 5).map(x => x.t.train + ':' + next(x, 0)).join(' '));
+ok('U21 從別站來的車照樣等七堵', other.length > 20 && other.every(x => { const i = x.s.slice(0, x.j).findLastIndex(y => !NO.has(key(y))); return i < 0 || next(x, i) === '七堵'; }));
 console.log(`${pass}/${pass + fail} passed`);
 process.exit(fail ? 1 : 0);

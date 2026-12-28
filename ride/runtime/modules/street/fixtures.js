@@ -4,7 +4,7 @@
   'use strict';
   const { hypot, min, max, floor, ceil, abs, cos, sin, PI } = Math;
   const lin = c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4, rgb = h => [lin((h >> 16 & 255) / 255), lin((h >> 8 & 255) / 255), lin((h & 255) / 255)];
-  const C = { road: [.088, .086, .086], slab: rgb(0x7f7d77), side: rgb(0x77736a), white: rgb(0xe4e3dd), yellow: rgb(0xe2b21c), black: rgb(0x202224), pole: rgb(0x8d9692), box: rgb(0x23282a), conc: rgb(0x9f9c94), wire: rgb(0x2b2d2f), can: rgb(0x7f8a8c), red: rgb(0xb4231c), dim: rgb(0x171a1a) };
+  const C = { road: [.088, .086, .086], slab: rgb(0x7f7d77), tram: rgb(0xc2a25c), side: rgb(0x77736a), white: rgb(0xe4e3dd), yellow: rgb(0xe2b21c), black: rgb(0x202224), pole: rgb(0x8d9692), box: rgb(0x23282a), conc: rgb(0x9f9c94), wire: rgb(0x2b2d2f), can: rgb(0x7f8a8c), red: rgb(0xb4231c), dim: rgb(0x171a1a) };
   class Bag {
     constructor() { this.p = []; this.n = []; this.c = []; this.l = []; this.at(0, 0, 0, 1, 0); }
     at(x, y, z, hx, hz) { this.o = [x, y, z, hx, hz]; return this; } // 之後的 (r 右, u 上, f 前) 都以這裡為原點
@@ -33,11 +33,13 @@
   }
   // 平交道：路面抬到軌頂、兩側緩坡，柱上有閃光燈，警示格線
   function crossing(g, r, gate, id, lane, light, busy) {
-    const o = {}, i0 = r.arc.findIndex(a => a >= gate.r0), w = r.w + .35; let last = null;
+    const o = {}, i0 = r.arc.findIndex(a => a >= gate.r0), w = r.w + .35; let last = null, lo = Infinity, hi = -1;
+    // 輕軌路口的黃色鋪面從第一股鋪到最後一股，中間不留柏油
+    if (light) for (let i = max(0, i0); i < r.n && r.arc[i] <= gate.r1 + .01; i++) if (r.pier[i] < 1.75) { lo = min(lo, i); hi = i; }
     for (let i = max(0, i0); i < r.n && r.arc[i] <= gate.r1 + .01; i++) {
       const a = max(0, i - 1), b = min(r.n - 1, i + 1), dx = r.x[b] - r.x[a], dz = r.z[b] - r.z[a], l = hypot(dx, dz) || 1, y = r.y[i];
-      const row = [-1, 1].flatMap(k => [[r.x[i] - dz / l * w * k, y + (r.grade?.[i] || 0) * w * k, r.z[i] + dx / l * w * k], [r.x[i] - dz / l * (w + .5) * k, y - 1.3, r.z[i] + dx / l * (w + .5) * k]]); row.on = r.pier[i] < 1.75;
-      if (last) { const col = row.on || last.on ? C.slab : C.road; g.quad(last[0], last[2], row[2], row[0], col); g.quad(last[0], row[0], row[1], last[1], C.side);
+      const row = [-1, 1].flatMap(k => [[r.x[i] - dz / l * w * k, y + (r.grade?.[i] || 0) * w * k, r.z[i] + dx / l * w * k], [r.x[i] - dz / l * (w + .5) * k, y - 1.3, r.z[i] + dx / l * (w + .5) * k]]); row.on = r.pier[i] < 1.75 || i > lo && i < hi;
+      if (last) { const col = row.on || last.on ? light ? C.tram : C.slab : C.road; g.quad(last[0], last[2], row[2], row[0], col); g.quad(last[0], row[0], row[1], last[1], C.side);
         if (!row.on && !last.on && !r.dir && r.w >= 2.9 && r.arc[i] % 10 < 5) { const c = (e, k) => [(e[0][0] + e[2][0]) / 2 + (e[2][0] - e[0][0]) / w * .035 * k, e[0][1] + .025, (e[0][2] + e[2][2]) / 2 + (e[2][2] - e[0][2]) / w * .035 * k]; g.quad(c(last, -1), c(last, 1), c(row, 1), c(row, -1), C.yellow); } g.quad(last[2], last[3], row[3], row[2], C.side); }
       last = row;
     }

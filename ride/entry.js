@@ -2747,6 +2747,7 @@
   const boarding = label => T('正在進入列車視角') + (label ? '\n' + label : '');
   // 下車：換回完整地圖，還是跟著同一班車
   function goHome(failed) {
+    if (window.RIDE_APP) return RIDE_APP.leave(failed && 'platform');
     reopen({ lite:false, failed, say:T('回地圖') });
   }
   // 車窗裡換到別的系統
@@ -2928,7 +2929,7 @@
   }
   // 動態島、瀏海與底部橫條的寬度，由外層量好送進車窗：內層框架不一定讀得到，轉向後也要跟著換邊。App 另有自己的數字（ride/app/map.js 的 RideEdges）。
   const EDGES = ['top', 'right', 'bottom', 'left'];
-  let ruler = null;
+  let ruler = null, edges = [0, 0, 0, 0];
   function sendEdges() {
     if (!ov) return;
     if (!ruler) {
@@ -2936,7 +2937,7 @@
       ruler.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;' + EDGES.map(k => `padding-${k}:var(--safe-area-inset-${k},env(safe-area-inset-${k},0px))`).join(';');
       ov.append(ruler);
     }
-    const cs = getComputedStyle(ruler), seen = EDGES.map(k => parseFloat(cs.getPropertyValue('padding-' + k)) || 0), px = window.RideEdges?.(seen) || seen;
+    const cs = getComputedStyle(ruler), seen = EDGES.map(k => parseFloat(cs.getPropertyValue('padding-' + k)) || 0), px = edges = window.RideEdges?.(seen) || seen;
     for (const f of ov.querySelectorAll('iframe')) {
       let st; try { st = f.contentDocument.documentElement.style; } catch (e) { continue; }
       EDGES.forEach((k, i) => { const v = px[i] + 'px'; if (st.getPropertyValue('--edge-' + k) !== v) st.setProperty('--edge-' + k, v); });
@@ -2969,6 +2970,7 @@
   }
   function exitRide(how) {
     const rec = cur; if (!rec) return closing || Promise.resolve();
+    if (window.RIDE_APP && riding && !/failed|transport/.test(how)) { RIDE_APP.leave(); return Promise.resolve(); }
     const t1 = performance.now();
     const sim=rec.mapSec(t1);
     const wasRiding = riding;
@@ -3040,11 +3042,11 @@
     if (!ov || !ifr || !riding) return;
     sendEdges(); // 有的手機轉向後才更新數字，比 resize 晚
     let d; try { d = ifr.contentDocument; } catch (e) { return; } if (!d) return;
-    const b = ov.querySelector('#en1Back'), off = ov.querySelector('#srOff:not([hidden])'), own = b.offsetWidth, W = innerWidth, H = innerHeight, bw = own + (off ? off.offsetWidth + 8 : 0), bh = b.offsetHeight, ob = obstacles(d), m = 8;
-    const free = (x, y) => x >= 4 && y >= 4 && x + bw <= W - 4 && y + bh <= H - 4 && !ob.some(r => x < r.right + m && x + bw > r.left - m && y < r.bottom + m && y + bh > r.top - m);
+    const b = ov.querySelector('#en1Back'), off = ov.querySelector('#srOff:not([hidden])'), own = b.offsetWidth, W = innerWidth, H = innerHeight, bw = own + (off ? off.offsetWidth + 8 : 0), bh = b.offsetHeight, ob = obstacles(d), m = 8, [et, er, eb, el] = edges;
+    const free = (x, y) => x >= el + 4 && y >= et + 4 && x + bw <= W - er - 4 && y + bh <= H - eb - 4 && !ob.some(r => x < r.right + m && x + bw > r.left - m && y < r.bottom + m && y + bh > r.top - m);
     const mini = ob.filter(r => r.left > W / 2 && r.top < H / 3).reduce((a, r) => Math.max(a, r.bottom), 0);
-    const cand = [[(W - bw) / 2, 10], [W - bw - 12, mini + 10], [12, H * .42], [W - bw - 12, H * .42], [(W - bw) / 2, 60]];
-    for (let yy = 10; yy < H - bh; yy += 24) cand.push([12, yy], [W - bw - 12, yy]);
+    const lx = el + 12, rx = W - er - bw - 12, cand = [[(W - bw) / 2, et + 10], [rx, mini + 10], [lx, H * .42], [rx, H * .42], [(W - bw) / 2, et + 60]];
+    for (let yy = et + 10; yy < H - bh; yy += 24) cand.push([lx, yy], [rx, yy]);
     const was = rideState.backAt;
     const c = (was && free(was.x, was.y) && [was.x, was.y]) || cand.find(([x, y]) => free(x, y)) || cand[0];
     const L = Math.round(c[0]) + 'px', T = Math.round(c[1]) + 'px';
@@ -3137,6 +3139,7 @@
   'use strict';
   const O = location.origin;
   function now() {
+    if (window.RIDE_APP) return RIDE_APP.music; // 配樂由 App 放
     try {
       const m = typeof state !== 'undefined' && state && state.music;   // state 是網站頂層 let，不在 window 上
       const ok = !!(m && m.audio && document.getElementById('musicBtn'));
@@ -3159,6 +3162,7 @@
     if (e.origin !== O || e.source !== document.querySelector('#en1Ride iframe')?.contentWindow) return;
     const d = e.data; if (!d || !d.a21) return;
     if (d.a21 === 'cmd') {
+      if (window.RIDE_APP) { RIDE_APP.post({ type:'music', op:d.op }); return; }
       const id = d.op === 'toggle' ? 'musicBtn' : d.op === 'next' ? 'musicNextBtn' : null;
       const b = id && document.getElementById(id);
       if (b) b.click();

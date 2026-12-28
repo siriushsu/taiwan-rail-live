@@ -22,6 +22,7 @@
     base = trip.a.s;
     dress(lamp.parent);
     pair();
+    junctions(trip);
     return light.apply(this, arguments);
   };
 
@@ -191,7 +192,7 @@
       let own = x.show;
       Object.defineProperty(x, 'show', {get:() => ruled(x) ? LAMP[aspect(x)] : own, set(v) { own = v; }});
     }
-    // 燈頭一次只亮一顆，雙黃的第二顆借同一片光往下挪一格
+    // 燈頭一次只亮一顆，雙黃的第二顆借同一片光往下挪
     const {glow, root} = job, {attributes, index} = glow.geometry;
     const shape = Object.assign(new glow.geometry.constructor(), {attributes, index});
     glow.geometry.addEventListener('dispose', () => shape.dispose());
@@ -202,11 +203,21 @@
   }});
   function pair() {
     if (!job) return;
-    const i = job.plan.list.findIndex(x => ruled(x) && aspect(x) === 'double');
+    const i = job.plan.list.findIndex(x => ruled(x) && x.twin && aspect(x) === 'double');
     second.visible = i >= 0;
     if (i < 0) return;
     second.geometry.setDrawRange(6*i, 6);
-    second.position.y = job.plan.list[i].tall ? -.34 : -.27; // 上下兩顆燈的間距
+    second.position.y = -job.plan.list[i].twin; // 四燈式的第二、第四顆；三燈式只有一顆黃燈
+  }
+
+  // 輕軌路口的列車號誌：停止亮橫槓、通行亮直槓。燈記的是遊戲線路資料的里程，淡海的車窗里程起點跟它差幾十公尺
+  function junctions(trip) {
+    for (const x of w.RideWayside?.state.trams ?? []) {
+      if (x.trip !== trip) continue;
+      const stop = signals.find(p => p.kind === 'junction' && Math.abs(p.m - x.m) < 2)?.aspect === 'stop';
+      x.stop.visible = stop;
+      x.go.visible = !stop;
+    }
   }
 
   // ── 聲音 ────────────────────────────────────────────
