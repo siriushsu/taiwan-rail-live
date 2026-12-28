@@ -6277,14 +6277,14 @@ async function deletePlusEntitlement(uid, env, nowMs = Date.now(), entitlementEn
   throw new Error(`firestore entitlement delete ${response.status}`);
 }
 
-// 自製列車與開列車紀錄的雲端文件（users/{uid}/data/mytrains、drive）。其他 kind 由客戶端逐一刪，舊版 App 不認得這兩個 kind，
+// 自製列車、開列車紀錄與機務段的雲端文件（users/{uid}/data/mytrains、drive、depot）。其他 kind 由客戶端逐一刪，舊版 App 不認得這三個 kind，
 // 用舊版刪帳號時文件會留下來，所以在這裡用伺服器權限刪。正式與 Sandbox 兩邊都刪；200 與 404 都算成功，理由同上。
 async function deleteCloudDocs(uid, env, nowMs = Date.now()) {
   if (!validFirestoreDocumentId(uid)) throw new Error('invalid cloud data uid');
   const token = await getFirestoreAccessToken(env, nowMs);
   const project = encodeURIComponent(env.FIRESTORE_PROJECT_ID);
   const documentId = encodeURIComponent(uid);
-  for (const collection of ['users', 'sandboxUsers']) for (const kind of ['mytrains', 'drive']) {
+  for (const collection of ['users', 'sandboxUsers']) for (const kind of ['mytrains', 'drive', 'depot']) {
     const url = `https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents/${collection}/${documentId}/data/${kind}`;
     const response = await fetch(url, {
       method: 'DELETE',

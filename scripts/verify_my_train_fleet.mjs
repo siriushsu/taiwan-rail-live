@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 自製列車:車隊守門腳本。一個人最多六列同時上地圖,這支從真的介面走多列才會出事的地方:
-//   舊存檔搬進第 1 股、六列同時跑、每一列都跟得上、刪一列不動到其他列、六股滿了、親手發車、
+//   舊存檔搬進第 1 股、六列同時跑、每一列都跟得上、刪一列不動到其他列、十二股滿了、親手發車、
 //   手機寬度。單列的隔離邊界在 verify_my_train_isolation.mjs,純函式在 verify_my_train_plan.mjs。
 //
 // 慣例同 verify_my_train_isolation.mjs:自帶靜態伺服器、語系鎖 zh-TW、pageerror 掛勾、chromium＋webkit。
@@ -141,14 +141,22 @@ async function schedule(page, { name, from, to, depSec, modelId = 'emu800', touc
   await press(page, '#trainGarage .g-close', touch);
   await page.waitForFunction(() => !window.TrainGarage?.isOpen, null, { timeout: 5000 });
 }
-// 滿六股:車庫卡片上的按鈕停用,原因寫在同一張卡片上(全站提示蓋在車庫底下,看不到)。
+// 其餘的股停滿沒排班的車,湊成十二股全滿;空出來就全拿走。
+const fillParked = (page, n) => page.evaluate(count => {
+  let yard = MyTrainYard.load();
+  for (const x of yard.items.filter(x => x.park)) yard = MyTrainYard.drop(yard, x.id);
+  for (let i = 0; i < count; i++) yard = MyTrainYard.put(yard, 'my:parked' + String(i).padStart(3, '0'), { park: { name: '停' + i, modelId: 'e200', firstDay: null, hand: {}, earned: {}, look: {} } });
+  MyTrainYard.save(yard);
+  return MyTrainYard.freeSlot(MyTrainUI.load().trains, yard);
+}, n);
+// 滿十二股:車庫卡片上的按鈕停用,原因寫在同一張卡片上(全站提示蓋在車庫底下,看不到)。
 async function fullNote(page) {
   const note = page.locator('#trainGarage [data-mt-g="note"]');
   await note.scrollIntoViewIfNeeded();
   return note.evaluate(el => {
     const r = el.getBoundingClientRect(), hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
     return { disabled: document.querySelector('#trainGarage [data-mt-g="schedule"]').disabled, text: el.textContent,
-      seen: /六條股道都排滿了/.test(el.textContent) && r.width > 0 && r.left >= 0 && r.right <= window.innerWidth && (hit === el || el.contains(hit)) };
+      seen: /十二條股道都停滿了/.test(el.textContent) && r.width > 0 && r.left >= 0 && r.right <= window.innerWidth && (hit === el || el.contains(hit)) };
   });
 }
 const fleet = page => page.evaluate(() => MyTrainUI.load().trains);
@@ -276,14 +284,17 @@ async function desktop(browser, tag) {
   const pa = await panelLog(ids['五號']), pb = await panelLog(ids['四號']);
   ok(P('[事件列] 從一列換到另一列,面板換成新那列的內容'), /花蓮/.test(pa) && /高雄/.test(pb) && !/花蓮/.test(pb), `${pa.slice(0, 40)} / ${pb.slice(0, 40)}`);
 
-  // ── 六股滿了 ──
+  // ── 十二股滿了 ──
+  await fillParked(page, 6);
   await page.evaluate(() => { if (state.followTrain) clearFollow(); });
   await openGarage(page);
   await pickModel(page, 'emu800');
   const full = await fullNote(page);
-  ok(P('[滿庫] 第七列排不了:按鈕停用,卡片上寫要先刪一列,打得到那行字'), full.disabled && full.seen, js(full));
+  ok(P('[滿庫] 第十三列排不了:按鈕停用,卡片上寫要先刪一列,打得到那行字'), full.disabled && full.seen, js(full));
   await press(page, '#trainGarage .g-close');
   await page.waitForFunction(() => !window.TrainGarage?.isOpen, null, { timeout: 5000 });
+
+  await fillParked(page, 0);
 
   // ── 刪一列 ──
   const before = await fleet(page);
@@ -305,7 +316,8 @@ async function desktop(browser, tag) {
   await page.evaluate(() => clearFollow());
   await schedule(page, { name: '補位', from: '花蓮', to: '臺東', depSec: T0 });
   const refill = await fleet(page);
-  ok(P('[刪除] 空出來的股道給新排的車'), refill.find(t => t.name === '補位')?.track === before.find(t => t.name === '三號').track, js(refill.map(t => [t.name, t.track])));
+  const seat = await page.evaluate(() => MyTrainYard.layout(MyTrainUI.load().trains, MyTrainYard.load()).rows.findIndex(e => e?.train?.name === '補位'));
+  ok(P('[刪除] 空出來的股道給新排的車'), seat === before.find(t => t.name === '三號').track, js([seat, refill.map(t => [t.name, t.track])]));
 
   // ── 親手發車 ──
   // 找一列此刻不在路上的車:把它的每日班次挪到半天後,鏡頭回到現在。
@@ -387,16 +399,19 @@ async function phone(browser, tag, width, height, seed) {
   const dep = await page.evaluate(() => (Math.floor(state.simSec / 60) * 60 + 180) % 86400);
   await schedule(page, { name: '手機', from: '臺北', to: '七堵', depSec: dep, touch: true, stay: true });
   await press(page, '#mtDepot [data-a="go"]', true);
+  await page.locator('#mtDepot [data-a="run"]').waitFor({ state: 'visible', timeout: 15000 }); await page.waitForTimeout(520);
+  await press(page, '#mtDepot [data-a="run"]', true);
   await press(page, '#mtDepot .md-skip', true).catch(() => {}); // 開不了 3D 時沒有動畫可以略過
   await page.waitForFunction(() => !document.getElementById('mtDepot')?.open && isMyTrain(state.followTrain), null, { timeout: 15000 });
   const n = await page.evaluate(() => ({ trains: MyTrainUI.load().trains.length, map: state.myTrains.length, name: document.querySelector('[data-mt-name]')?.textContent }));
   ok(P('排班、親手發車走得完,跟上新排的那列'), n.trains === 6 && n.map === 7 && n.name === '手機', js(n));
   ok(P('跟車時沒有水平捲動'), (await overflow(page)) <= 0, String(await overflow(page)));
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${tag}-${width}-follow.png`) });
+  await fillParked(page, 6);
   await openGarage(page, true);
   await pickModel(page, 'emu800', true);
   const full = await fullNote(page);
-  ok(P('滿六股的提示看得到、沒有超出畫面,按鈕停用'), full.disabled && full.seen, js(full));
+  ok(P('滿十二股的提示看得到、沒有超出畫面,按鈕停用'), full.disabled && full.seen, js(full));
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${tag}-${width}-full.png`) });
   await press(page, '[data-mt-g="view"]', true);
   await page.waitForFunction(() => !window.TrainGarage?.isOpen && isMyTrain(state.followTrain), null, { timeout: 6000 });
@@ -417,7 +432,7 @@ for (const [tag, type, opts] of engines) {
   try {
     const seed = await desktop(browser, tag);
     const widths = tag === 'webkit' ? [[375, 812]] : [[360, 740], [375, 812], [414, 896], [768, 1024]];
-    // 手機情境從五列開始:再排一列就滿六股。
+    // 手機情境從五列開始:再排一列就六列,其餘六股停沒排班的車。
     for (const [w, h] of widths) await phone(browser, tag, w, h, seed);
   } catch (e) {
     ok(`[${tag}] 跑完全程`, false, e.message);

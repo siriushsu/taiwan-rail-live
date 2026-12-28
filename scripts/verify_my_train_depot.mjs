@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 自製列車:機務段守門腳本。從車庫入口走到親手發車接地圖跟車,每顆按鈕都真的按一次:
-//   入口、六格、逐列畫框與換股、三時段、親手發車(看完動畫與略過)、重開後出勤中、編輯、刪除、
-//   排進指定股、回到現在、過期與沒買過、開不了 3D、手機寬度。
+//   入口、十二格、逐列畫框與換股、三時段、看它跑(看完動畫與略過)、重開後出勤中、編輯、刪除、
+//   停車再排班、設計、自己開、回到現在、過期與沒買過、開不了 3D、手機寬度。
 // 車隊規則在 verify_my_train_fleet.mjs,純函式在 verify_my_train_plan.mjs。
 //
 // 慣例同 verify_my_train_fleet.mjs:自帶靜態伺服器、語系鎖 zh-TW、pageerror 掛勾、chromium＋webkit。
@@ -108,6 +108,13 @@ async function openGarage(page, touch) {
 }
 const CHIP = i => `#mtDepot .md-chip[data-i="${i}"]`;
 const A = name => `#mtDepot .md-frame.on [data-a="${name}"]`;
+// 看它跑:開出車庫頁載好再按。
+async function send(page, touch) {
+  await press(page, A('go'), touch);
+  await page.locator(A('run')).waitFor({ state: 'visible', timeout: 15000 });
+  await settle(page);
+  await press(page, A('run'), touch);
+}
 const settle = page => page.waitForTimeout(520); // 畫框滑入 .42 秒,滑到定位才點得準
 // 特寫時選車列收著,先回全景。
 async function chip(page, i, touch) {
@@ -162,16 +169,18 @@ async function seed(page, rows) {
 }
 const ROWS = [[0, '一號', 'emu800', '臺北', '七堵'], [1, '二號', 'emu3000', '七堵', '臺北'], [2, '三號', 'e1000', '臺北', '高雄'], [4, '五號', 'emu800', '花蓮', '臺東']];
 
-// 待命的字樣放得下:六股全滿再多兩列。量完還原,不動後面的案例。
+// 待命的字樣放得下:十二股全滿再多兩列只停著的車。量完還原,不動後面的案例。
 // 手機窄寬會折行,所以除了不溢出,還要量頂列沒有被撐高。里程放大成六列跑過一年的量級,數字短的時候量不出來。
 const standbyFits = page => page.evaluate(() => {
   const head = document.querySelector('#mtDepot .md-head'), tall = head.offsetHeight;
   const cur = MyTrainUI.load(), base = cur.trains[0];
-  const more = Array.from({ length: 8 - cur.trains.length }, (_, i) => ({ ...base, id: 'my:standby0' + i, name: '待命' + i, track: null, legs: [], hand: {}, outRun: null }));
+  const more = Array.from({ length: 12 - cur.trains.length }, (_, i) => ({ ...base, id: 'my:standby' + String(i).padStart(2, '0'), name: '待命' + i, track: null, legs: [], hand: {}, outRun: null }));
   MyTrainUI.save({ ...cur, trains: [...cur.trains.map(t => ({ ...t, legs: t.legs.map(l => ({ ...l, km: l.km * 3000 })) })), ...more] });
+  const yard = MyTrainYard.load(), stop = (y, n) => MyTrainYard.put(y, 'my:parked00' + n, { park: { name: '停' + n, modelId: 'e200', firstDay: null, hand: {}, earned: {}, look: {} } });
+  MyTrainYard.save(stop(stop(yard, 1), 2));
   MyTrainDepot.refresh();
   const el = document.querySelector('#mtDepot .md-fleet'), r = el.getBoundingClientRect(), out = { text: el.textContent, lines: Math.round(r.height / parseFloat(getComputedStyle(el).lineHeight)), head: [tall, head.offsetHeight], fits: head.offsetHeight === tall && el.scrollWidth <= el.clientWidth + 1 && r.left >= -.5 && r.right <= innerWidth + .5 };
-  MyTrainUI.save(cur);
+  MyTrainUI.save(cur); MyTrainYard.save(yard);
   MyTrainDepot.refresh();
   return out;
 });
@@ -216,7 +225,9 @@ async function honorPages(page, P, touch, has3d) {
   await press(page, `${PANEL} [data-a="achClose"]`, touch); await page.waitForTimeout(450);
   ok(P('[成就] 關掉回畫框'), await page.evaluate(() => !document.querySelector('#mtDepot .md-panel').classList.contains('on') && document.querySelector('#mtDepot .md-frame').classList.contains('on')));
 
-  await press(page, A('look'), touch); await page.waitForTimeout(has3d ? 400 : 0);
+  await press(page, A('look'), touch);
+  await page.locator(PICK('tab', 'sign')).waitFor({ state: 'visible', timeout: 20000 }); await settle(page);
+  await press(page, PICK('tab', 'sign'), touch); await page.waitForTimeout(has3d ? 400 : 100);
   const lk = await page.evaluate(() => ({ marks: document.querySelectorAll('#mtDepot .md-mki').length, plates: document.querySelectorAll('#mtDepot .md-pli').length, locked: document.querySelectorAll('#mtDepot .md-mki.lock').length, text: document.querySelector('#mtDepot .md-frame').innerText.replace(/\s+/g, ' ') }));
   ok(P('[外觀] 頭牌 18 款＋不掛、車牌框 8 款,拿到的數字對'), lk.marks === 19 && lk.plates === 8 && lk.locked === 17 && /掛在車頭 1／18/.test(lk.text) && /地圖上看得到 2／8/.test(lk.text), js({ ...lk, text: lk.text.slice(0, 100) }));
   await press(page, PICK('mk', 'maiden'), touch);
@@ -309,15 +320,15 @@ async function desktop(browser, tag, opts) {
   const back = await clock(page);
   ok(P('[入口] 關掉車庫後地圖接回現在,網址沒留尾巴'), back.now && back.off <= 2 && !/garage/.test(back.search), js(back));
 
-  // ── 深連結＋六格 ──
+  // ── 深連結＋十二格 ──
   await page.goto(URL0() + '&garage=depot', { waitUntil: 'domcontentloaded' });
   await ready(page);
   await depotOpen(page);
   await stageUp(page);
   const six = await chips(page);
-  ok(P('[六格] 深連結開得到;四列在庫、兩格空股,順序照股道'), six.length === 6 && six[0].name === '一號' && six[1].name === '二號' && six[2].name === '三號' && six[4].name === '五號' && six[3].cls === 'empty' && six[5].cls === 'empty', js(six.map(c => c.name)));
+  ok(P('[股道] 深連結開得到;四列在庫、兩格空股,順序照股道'), six.length === 12 && six[0].name === '一號' && six[1].name === '二號' && six[2].name === '三號' && six[4].name === '五號' && six[3].cls === 'empty' && six[5].cls === 'empty', js(six.map(c => c.name)));
   const head = await page.evaluate(() => document.querySelector('#mtDepot .md-fleet').textContent);
-  ok(P('[六格] 標題列寫列車數與總里程'), /^4 列車 · [\d,]+ 公里$/.test(head), head);
+  ok(P('[股道] 標題列寫列車數與總里程'), /^4 列車 · [\d,]+ 公里$/.test(head), head);
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${tag}-overview.png`) });
 
   // ── 畫框 ──
@@ -327,14 +338,14 @@ async function desktop(browser, tag, opts) {
   ok(P('[畫框] 第 1 股:名字、車款、起訖、時間'), f0.on && /第 1 股/.test(f0.text) && /一號/.test(f0.text) && /臺北/.test(f0.text) && /七堵/.test(f0.text) && /每天 \d\d:\d\d 開/.test(f0.text), f0.text.slice(0, 70));
   ok(P('[畫框] 紀錄:天數、趟數、親手 2 次,里程與停靠照段落算'), new RegExp(`已行駛\\s*${days}\\s*天`).test(f0.text) && new RegExp(`發車\\s*${days + 2}\\s*趟・親手 2`).test(f0.text)
     && f0.text.includes(`累計里程 ${km.toLocaleString('en-US')}`) && f0.text.includes(`停靠 ${stops.toLocaleString('en-US')}`), f0.text.slice(70, 170));
-  ok(P('[畫框] 在庫的車有發車、編輯、刪除'), ['go', 'edit', 'delete'].every(a => f0.acts.includes(a)), js(f0.acts));
+  ok(P('[畫框] 在庫的車有發車、編輯、刪除'), ['go', 'look', 'edit', 'delete'].every(a => f0.acts.includes(a)), js(f0.acts));
   if (SHOTS) { await page.waitForTimeout(1400); await page.screenshot({ path: path.join(SHOTS, `${tag}-focus0.png`) }); }
   await press(page, A('next')); await settle(page);
   const f1 = await frame(page);
   await press(page, A('prev')); await settle(page);
   await press(page, A('prev')); await settle(page);
   const f5 = await frame(page);
-  ok(P('[畫框] 下一股、上一股,從第 1 股往回繞到第 6 股'), /第 2 股/.test(f1.text) && /二號/.test(f1.text) && /第 6 股/.test(f5.text) && /這股還空著/.test(f5.text), `${f1.text.slice(0, 16)} / ${f5.text.slice(0, 16)}`);
+  ok(P('[畫框] 下一股、上一股,從第 1 股往回繞到第 12 股'), /第 2 股/.test(f1.text) && /二號/.test(f1.text) && /第 12 股/.test(f5.text) && /這股還空著/.test(f5.text), `${f1.text.slice(0, 16)} / ${f5.text.slice(0, 16)}`);
   const sim0 = await page.evaluate(() => state.simSec);
   await page.keyboard.press('ArrowRight'); await settle(page);
   await page.keyboard.press('4');
@@ -397,7 +408,7 @@ async function desktop(browser, tag, opts) {
       .observe(document.querySelector('#mtDepot .md-cap'), { childList: true, characterData: true, subtree: true, attributes: true });
     return MyTrainUI.load().trains[0].hand;
   });
-  await press(page, A('go'));
+  await send(page);
   await page.waitForFunction(() => !document.getElementById('mtDepot').open && isMyTrain(state.followTrain), null, { timeout: 40000 }).catch(async e => {
     console.log('卡在發車:', js(await page.evaluate(() => ({ open: document.getElementById('mtDepot').open, is: MyTrainDepot.isOpen, view: MyTrainDepot.stage?.view, busy: MyTrainDepot.stage?.busy, caps: window.__caps,
       follow: state.followTrain?.train, frame: document.querySelector('#mtDepot .md-frame').innerText.slice(0, 120), row: MyTrainUI.load().trains[0], block: ownTrainHandBlock(MyTrainUI.load().trains[0]), now: state.clockAtNow }))));
@@ -420,7 +431,7 @@ async function desktop(browser, tag, opts) {
   await depotOpen(page);
   await stageUp(page);
   await chip(page, 1);
-  await press(page, A('go'));
+  await send(page);
   if (has3d) await press(page, '#mtDepot .md-skip');
   await page.waitForFunction(() => !document.getElementById('mtDepot').open && isMyTrain(state.followTrain), null, { timeout: 6000 });
   ok(P('[發車] 略過動畫馬上接到地圖'), await page.evaluate(() => state.followTrain._ownBase === MyTrainUI.load().trains[1].id && state.clockAtNow));
@@ -437,7 +448,7 @@ async function desktop(browser, tag, opts) {
   ok(P('[出勤] 重開頁後兩列還是出勤中'), out[0].cls === 'out' && out[1].cls === 'out' && out[0].sub === '出勤中', js(out.slice(0, 3).map(c => [c.cls, c.sub])));
   await chip(page, 0);
   const fo = await frame(page);
-  ok(P('[出勤] 畫框寫幾點開出、現在在哪,只給「去看它」'), /\d\d:\d\d 開出，現在在.+附近/.test(fo.text) && fo.acts.includes('watch') && !fo.acts.includes('go'), fo.text.slice(0, 80));
+  ok(P('[出勤] 畫框寫幾點開出、現在在哪,可以去看它、接過來開、設計'), /\d\d:\d\d 開出，現在在.+附近/.test(fo.text) && ['watch', 'take', 'look'].every(a => fo.acts.includes(a)) && !fo.acts.includes('go'), fo.text.slice(0, 80));
   if (SHOTS) { await page.waitForTimeout(1500); await page.screenshot({ path: path.join(SHOTS, `${tag}-out.png`) }); }
   await press(page, A('watch'));
   await page.waitForFunction(() => !document.getElementById('mtDepot').open && isMyTrain(state.followTrain), null, { timeout: 6000 });
@@ -470,11 +481,13 @@ async function desktop(browser, tag, opts) {
   const del = await page.evaluate(() => ({ n: MyTrainUI.load().trains.length, tracks: MyTrainUI.load().trains.map(t => t.track), map: state.myTrains.filter(r => !r._ownBase).length, chip: document.querySelector('#mtDepot .md-chip[data-i="4"]').className, head: document.querySelector('#mtDepot .md-fleet').textContent, text: document.querySelector('#mtDepot .md-frame').innerText }));
   ok(P('[刪除] 只刪這一列,股道空出來,其他列留在原股'), del.n === before.length - 1 && js(del.tracks) === js([0, 1, 2]) && del.map === 3 && /empty/.test(del.chip) && /這股還空著/.test(del.text) && /^3 列車/.test(del.head), js(del));
 
-  // ── 排進指定股:中間有空股時,點哪一股就進哪一股 ──
+  // ── 停進指定股再排班:中間有空股時,點哪一股就停哪一股,排了班還在那一股 ──
   await chip(page, 5);
-  await press(page, A('pick'));
-  await page.locator('#mtDepot .md-models [data-a="model"]').first().waitFor({ state: 'visible', timeout: 3000 });
-  await press(page, '#mtDepot .md-models [data-a="model"][data-model="emu800"]');
+  await press(page, '#mtDepot .md-models [data-a="park"][data-k="emu800"]');
+  await settle(page);
+  const parked = await frame(page);
+  ok(P('[停車] 停進第 6 股,不用排班,可以直接開出去'), /第 6 股/.test(parked.text) && /沒有排班/.test(parked.text) && ['go', 'look', 'plan', 'delete'].every(a => parked.acts.includes(a)) && (await chips(page))[5].sub === '停在車庫', parked.text.slice(0, 80));
+  await press(page, A('plan'));
   await formOpen(page);
   const label2 = await page.evaluate(() => document.querySelector('[data-mt-f="depart"]').textContent);
   await sugPick(page, 'from', '臺北', false);
@@ -487,24 +500,63 @@ async function desktop(browser, tag, opts) {
   await press(page, '[data-mt-f="depart"]');
   await formClosed(page);
   await page.waitForTimeout(300);
-  const put = await page.evaluate(() => ({ track: MyTrainUI.load().trains.find(t => t.name === '六股')?.track, open: MyTrainDepot.isOpen, h: document.querySelector('#mtDepot .md-frame h2').textContent, cur: document.querySelector('#mtDepot .md-chip[aria-pressed="true"]')?.dataset.i }));
+  const put = await page.evaluate(() => ({ track: MyTrainYard.layout(MyTrainUI.load().trains, MyTrainYard.load()).rows.findIndex(e => e?.train?.name === '六股'), open: MyTrainDepot.isOpen, h: document.querySelector('#mtDepot .md-frame h2').textContent, cur: document.querySelector('#mtDepot .md-chip[aria-pressed="true"]')?.dataset.i }));
   ok(P('[排班] 排進第 6 股,不是第一條空股;留在機務段看新車'), label2 === '排進這一股' && put.track === 5 && put.open && put.h === '六股' && put.cur === '5', js({ label2, ...put }));
+
+  // ── 設計與自己開 ──
+  await chip(page, 7);
+  await press(page, '#mtDepot .md-models [data-a="park"][data-k="emu800"]'); await settle(page);
+  await press(page, A('look'));
+  await page.locator(PICK('pattern', 5)).waitFor({ state: 'visible', timeout: 20000 }); await settle(page);
+  const saved = () => page.evaluate(() => MyTrainYard.load().items.find(x => x.slot === 7));
+  await press(page, PICK('pattern', 5)); await press(page, PICK('area', 'body')); await press(page, PICK('paint', '#1E6EC4'));
+  const d1 = (await saved()).design;
+  ok(P('[設計] 選了圖案與顏色就存,圖案的腰帶跟車身同色'), d1.pattern === 5 && d1.paint.body === '#1E6EC4' && d1.paint.band === 'body' && !!d1.paint.second, js(d1));
+  await press(page, PICK('group', 2)); await press(page, PICK('set', 21));
+  const d3 = (await saved()).design;
+  ok(P('[設計] 整套配色分組選,圖案與細線一起存,按鈕標成選中'), d3.pattern === 1 && d3.paint.line === '#E8568C' && d3.paint.roof === '#0F8468' && await page.locator(PICK('set', 21)).getAttribute('aria-pressed') === 'true', js(d3));
+  await press(page, A('undo'));
+  await press(page, PICK('paint', '#E8A9B8'));
+  ok(P('[設計] 要成就的顏色可以試,不存'), (await saved()).design.paint.body === '#1E6EC4' && /試色中。拿到/.test((await frame(page)).text));
+  await press(page, PICK('tab', 'sign')); await settle(page);
+  await page.locator(A('name')).fill('海風'); await page.locator(A('name')).press('Tab'); await page.waitForTimeout(150);
+  await page.locator(A('no')).fill('E215'); await page.locator(A('no')).press('Tab'); await page.waitForTimeout(150);
+  const d2 = await saved();
+  ok(P('[設計] 名字與車號存進這列車'), d2.park.name === '海風' && d2.design.no === 'E215' && (await chips(page))[7].name === '海風', js([d2.park.name, d2.design.no]));
+  await page.locator(A('name')).fill('超過五個字的名字'); await page.locator(A('name')).press('Tab'); await page.waitForTimeout(150);
+  ok(P('[設計] 名字太長不收,欄位還原'), (await saved()).park.name === '海風' && await page.locator(A('name')).inputValue() === '海風');
+  await press(page, A('undo'));
+  ok(P('[設計] 復原一步:車號回到空的,名字留著'), (d => d.park.name === '海風' && !d.design.no)(await saved()), js((await saved()).design));
+  await press(page, '#mtDepot .md-ff [data-a="lookDone"]'); await settle(page);
+  await press(page, A('go'));
+  await page.waitForFunction(() => { const b = document.querySelector('#mtDepot [data-a="drive"]'); return !!b && !b.disabled; }, null, { timeout: 30000 }); await settle(page);
+  const way = await page.evaluate(() => ({ lines: document.querySelectorAll('#mtDepot [data-a="line"] option').length, text: document.querySelector('#mtDepot [data-a="drive"]').innerText }));
+  ok(P('[自己開] 沒排班的車當場選路線,看它跑要先排一班'), way.lines > 1 && /從.+開到.+/.test(way.text) && (await frame(page)).acts.includes('plan'), js(way));
+  await page.evaluate(() => { ownTrainDrive = (id, trip) => { window.__drive = { id, trip }; return false; }; });
+  await press(page, A('drive'));
+  if (has3d) await press(page, '#mtDepot .md-skip');
+  await page.waitForFunction(() => !!window.__drive, null, { timeout: 8000 });
+  await page.waitForTimeout(300);
+  const drove = await page.evaluate(() => ({ ...window.__drive, at: MyTrainYard.load().items.find(x => x.slot === 7).id, open: MyTrainDepot.isOpen, on: document.querySelector('#mtDepot .md-frame').classList.contains('on') }));
+  ok(P('[自己開] 開出車庫後交給駕駛座的是這一列與選的路線;沒開成就回車庫'), drove.id === drove.at && !!drove.trip.line && drove.trip.to > drove.trip.from && drove.open && drove.on, js(drove));
+  await settle(page);
 
   // ── 時鐘不在現在 ──
   await chip(page, 2);
   await page.evaluate(() => { setSimSec(state.simSec + 3600); MyTrainDepot.refresh(); });
+  await press(page, A('go')); await page.locator(A('drive')).waitFor({ state: 'visible', timeout: 15000 }); await settle(page);
   const off = await frame(page);
-  ok(P('[時鐘] 不在現在時改給「回到現在」,寫原因,不給發車'), off.acts.includes('now') && !off.acts.includes('go') && /回到現在才能親手發車/.test(off.text), js(off.acts));
+  ok(P('[時鐘] 不在現在時改給「回到現在」,寫原因,不給發車'), off.acts.includes('now') && !off.acts.includes('run') && /回到現在才能親手發車/.test(off.text), js(off.acts));
   await press(page, A('now'));
   const on = await frame(page), onClock = await clock(page);
-  ok(P('[時鐘] 按了回到現在就能發車'), on.acts.includes('go') && onClock.now && onClock.off <= 2, js({ acts: on.acts, ...onClock }));
+  ok(P('[時鐘] 按了回到現在就能發車'), on.acts.includes('run') && onClock.now && onClock.off <= 2, js({ acts: on.acts, ...onClock }));
 
   // ── 過期:車隊都在,地圖上不跑,只留開通行證 ──
   await page.evaluate(() => { plusState().active = false; ownTrainEntitlementSync(); });
   await page.waitForTimeout(200);
   const lapse = await frame(page);
-  const left = await page.evaluate(() => ({ map: state.myTrains.length, chips: [...document.querySelectorAll('#mtDepot .md-chip b')].filter(b => b.textContent !== '空股').length, n: MyTrainUI.load().trains.length }));
-  ok(P('[過期] 車都看得到,地圖上不跑'), left.map === 0 && left.chips === left.n && left.n === 4, js(left));
+  const left = await page.evaluate(() => ({ map: state.myTrains.length, chips: [...document.querySelectorAll('#mtDepot .md-chip b')].filter(b => b.textContent !== '空股').length, n: MyTrainUI.load().trains.length + MyTrainYard.load().items.filter(x => x.park).length }));
+  ok(P('[過期] 車都看得到,地圖上不跑'), left.map === 0 && left.chips === left.n && left.n === 4 + 1, js(left));
   ok(P('[過期] 畫框只留開通行證,寫明車隊都還在'), lapse.acts.includes('pass') && !lapse.acts.includes('go') && !lapse.acts.includes('edit') && !lapse.acts.includes('delete') && /車隊都還在/.test(lapse.text), js(lapse.acts));
   if (SHOTS) { await page.waitForTimeout(800); await page.screenshot({ path: path.join(SHOTS, `${tag}-lapsed.png`) }); }
   await press(page, A('pass'));
@@ -529,7 +581,7 @@ async function desktop(browser, tag, opts) {
   if (SHOTS) { await p2.waitForTimeout(1400); await p2.screenshot({ path: path.join(SHOTS, `${tag}-demo.png`) }); }
   await chip(p2, 3);
   const demoEmpty = await frame(p2);
-  ok(P('[示範] 空股也是開通行證,不給排班'), demoEmpty.acts.includes('pass') && !demoEmpty.acts.includes('pick'), js(demoEmpty.acts));
+  ok(P('[示範] 空股也是開通行證,不給排班'), demoEmpty.acts.includes('pass') && !demoEmpty.acts.includes('park'), js(demoEmpty.acts));
   const save1 = await p2.evaluate(k => localStorage.getItem(k), KEY);
   ok(P('[示範] 存檔一個字都沒動'), save0 === save1, String(save1).slice(0, 60));
   ok(P('[示範] 整段沒有頁面錯誤'), errs2.length === 0, errs2.slice(0, 3).join(' | '));
@@ -551,7 +603,7 @@ async function desktop(browser, tag, opts) {
   const f3 = await frame(p3);
   ok(P('[無 3D] 說明開不了 3D,畫框照常'), flat === '這台裝置開不了 3D' && /三號/.test(f3.text), flat);
   if (SHOTS) await p3.screenshot({ path: path.join(SHOTS, `${tag}-flat.png`) });
-  await press(p3, A('go'));
+  await send(p3);
   await p3.waitForFunction(() => !document.getElementById('mtDepot').open && isMyTrain(state.followTrain), null, { timeout: 5000 });
   ok(P('[無 3D] 發車直接接到地圖跟車'), await p3.evaluate(() => state.followTrain._ownBase === MyTrainUI.load().trains[2].id && state.clockAtNow));
   const real3 = errs3.filter(e => !/^CONSOLE: (roundhouse|Failed to load resource)/.test(e));
@@ -570,7 +622,7 @@ async function desktop(browser, tag, opts) {
   await stageUp(p4);
   await chip(p4, 0);
   const t0 = Date.now();
-  await press(p4, A('go'));
+  await send(p4);
   await p4.waitForFunction(() => !document.getElementById('mtDepot').open && isMyTrain(state.followTrain), null, { timeout: 8000 });
   ok(P('[減少動態] 發車幾秒內到地圖'), Date.now() - t0 < 5000, `${Date.now() - t0} ms`);
   ok(P('[減少動態] 沒有頁面錯誤'), errs4.length === 0, errs4.slice(0, 3).join(' | '));
@@ -593,7 +645,8 @@ const scan = (page, sel) => page.evaluate(selector => {
       if (a.r.left < b.r.right - .5 && b.r.left < a.r.right - .5 && a.r.top < b.r.bottom - .5 && b.r.top < a.r.bottom - .5) clash.push(`${a.n}×${b.n}`);
     }
     if (a.r.top < 0 || a.r.bottom > innerHeight + .5) outside.push(a.n);
-    const h = document.elementFromPoint(Math.min(innerWidth - 1, a.r.x + a.r.width / 2), Math.min(innerHeight - 1, a.r.y + a.r.height / 2));
+    // 橫滑列兩端都可能只露一半，中心點夾回畫面內再點
+    const h = document.elementFromPoint(Math.max(0, Math.min(innerWidth - 1, a.r.x + a.r.width / 2)), Math.min(innerHeight - 1, a.r.y + a.r.height / 2));
     if (a.r.right > 0 && a.r.left < innerWidth && !(h === a.e || a.e.contains(h))) miss.push(`${a.n}→${h?.className || h?.tagName}`);
   }
   return { n: rects.length, clash, miss, outside };
@@ -615,7 +668,7 @@ async function phone(browser, tag, width, height) {
   const has3d = await stageUp(page);
   await page.waitForTimeout(300);
 
-  const over = await scan(page, '#mtDepot .md-exit,#mtDepot [data-period],#mtDepot .md-chip');
+  const over = await scan(page, '#mtDepot .md-exit,#mtDepot [data-period],#mtDepot [data-ring],#mtDepot .md-chip');
   ok(P('總覽:控件不互蓋、都點得到、都在畫面內'), clean(over), js(over));
   ok(P('總覽:沒有水平捲動'), (await overflow(page)) <= 0, String(await overflow(page)));
   const stand = await standbyFits(page);
@@ -623,14 +676,14 @@ async function phone(browser, tag, width, height) {
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${tag}-${width}x${height}-overview.png`) });
   for (const id of ['night', 'day']) await press(page, `#mtDepot [data-period="${id}"]`, true);
   ok(P('總覽:時段鈕手指按得到'), await page.evaluate(() => document.querySelector('#mtDepot [data-period="day"]').getAttribute('aria-pressed') === 'true'));
-  // 六格都摸得到:窄螢幕要橫滑。
+  // 十二格都摸得到:窄螢幕要橫滑。
   let reach = 0;
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 12; i++) {
     await page.locator(CHIP(i)).scrollIntoViewIfNeeded();
     const hit = await page.locator(CHIP(i)).evaluate(el => { const r = el.getBoundingClientRect(), h = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return r.left >= 0 && r.right <= innerWidth + .5 && (h === el || el.contains(h)); });
     if (hit) reach++;
   }
-  ok(P('六格橫滑都摸得到'), reach === 6, String(reach));
+  ok(P('十二格橫滑都摸得到'), reach === 12, String(reach));
 
   await chip(page, 0, true);
   await page.waitForTimeout(has3d ? 1300 : 0);
@@ -655,12 +708,11 @@ async function phone(browser, tag, width, height) {
   // 空股的選車清單,每一款都摸得到。
   await page.locator(CHIP(5)).scrollIntoViewIfNeeded();
   await chip(page, 5, true);
-  await press(page, A('pick'), true);
-  await page.locator('#mtDepot .md-models [data-a="model"]').first().waitFor({ state: 'visible', timeout: 3000 });
-  const models = await page.locator('#mtDepot .md-models [data-a="model"]').count();
+  await page.locator('#mtDepot .md-models [data-a="park"]').first().waitFor({ state: 'visible', timeout: 3000 });
+  const models = await page.locator('#mtDepot .md-models [data-a="park"]').count();
   let touched = 0;
   for (let i = 0; i < models; i++) {
-    const loc = page.locator('#mtDepot .md-models [data-a="model"]').nth(i);
+    const loc = page.locator('#mtDepot .md-models [data-a="park"]').nth(i);
     await loc.scrollIntoViewIfNeeded();
     if (await loc.evaluate(el => { const r = el.getBoundingClientRect(), h = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return h === el || el.contains(h); })) touched++;
   }
@@ -671,14 +723,14 @@ async function phone(browser, tag, width, height) {
   // 全畫面狀態:機務段在最上層,不該被 body.fs 影響。
   await page.evaluate(() => document.body.classList.add('fs'));
   await page.waitForTimeout(has3d ? 1500 : 0);
-  const fs1 = await scan(page, '#mtDepot .md-exit,#mtDepot [data-period],#mtDepot .md-chip');
+  const fs1 = await scan(page, '#mtDepot .md-exit,#mtDepot [data-period],#mtDepot [data-ring],#mtDepot .md-chip');
   ok(P('全畫面狀態:總覽一樣'), clean(fs1), js(fs1));
   await page.evaluate(() => document.body.classList.remove('fs'));
 
   // 親手發車,手指按略過,接地圖。
   await page.locator(CHIP(2)).scrollIntoViewIfNeeded();
   await chip(page, 2, true);
-  await press(page, A('go'), true);
+  await send(page, true);
   if (has3d) {
     await page.waitForTimeout(400);
     const dep = await scan(page, '#mtDepot .md-exit,#mtDepot .md-skip');
@@ -711,7 +763,7 @@ async function language(browser, tag, lang) {
   await depotOpen(page);
   const has3d = await stageUp(page);
   await page.waitForTimeout(300);
-  const over = await scan(page, '#mtDepot .md-exit,#mtDepot [data-period],#mtDepot .md-chip');
+  const over = await scan(page, '#mtDepot .md-exit,#mtDepot [data-period],#mtDepot [data-ring],#mtDepot .md-chip');
   ok(P('總覽放得下'), clean(over), js(over));
   const stand = await standbyFits(page);
   ok(P('待命字樣有翻譯、放得下'), stand.fits && !/待命/.test(stand.text), js(stand));
@@ -746,7 +798,7 @@ async function honors(browser, tag) {
 
   // 親手發第一趟:大章只蓋在這列車的第一趟。第 2 股是新車,第 1 股跑過了。
   await chip(page, 1);
-  await press(page, A('go'));
+  await send(page);
   if (has3d) { await page.waitForTimeout(300); await press(page, '#mtDepot .md-skip'); }
   await page.waitForFunction(() => !document.getElementById('mtDepot').open && isMyTrain(state.followTrain), null, { timeout: 8000 });
   await page.waitForTimeout(700);
@@ -757,7 +809,7 @@ async function honors(browser, tag) {
   await depotOpen(page);
   await stageUp(page);
   await chip(page, 0);
-  await press(page, A('go'));
+  await send(page);
   if (has3d) { await page.waitForTimeout(300); await press(page, '#mtDepot .md-skip'); }
   await page.waitForFunction(() => !document.getElementById('mtDepot').open && isMyTrain(state.followTrain) && state.followTrain.label === '一號', null, { timeout: 8000 });
   await page.waitForTimeout(700);

@@ -20,13 +20,26 @@ body.fs.immersive .incident-pin, body.ambient .incident-pin, body.photo-active .
 .incident-modal h3 { margin: 18px 0 8px; font-size: calc(14px * var(--ui)); font-weight: 800; color: var(--ink-strong); }
 .incident-modal p { margin: 6px 0 0; font-size: calc(14px * var(--ui)); line-height: 1.6; }
 .inc-sos { padding: 10px 12px; border: 1.5px solid var(--warn-line); border-radius: var(--r-m); background: var(--warn-bg); font-size: calc(13.5px * var(--ui)); line-height: 1.55; }
-.inc-sos b { color: var(--warn-ink); }
-.inc-sos div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 9px; }
-.inc-sos a {
-  display: grid; place-items: center; min-height: 44px; border-radius: var(--r-pill); background: var(--red-deep); color: #fff;
-  padding: 4px 12px; font-size: calc(15px * var(--ui)); font-weight: 900; line-height: 1.2; text-align: center; text-decoration: none;
+.inc-sos > b { color: var(--warn-ink); font-size: calc(15px * var(--ui)); font-weight: 900; }
+.inc-sos ol { margin: 6px 0 0; padding: 0; list-style: none; counter-reset: step; }
+.inc-sos li { counter-increment: step; display: grid; grid-template-columns: 22px 1fr; gap: 7px; margin-top: 6px; font-size: calc(14px * var(--ui)); line-height: 1.45; }
+.inc-sos li::before {
+  content: counter(step); display: grid; place-items: center; width: 20px; height: 20px; margin-top: 1px; border-radius: 50%;
+  background: var(--warn-ink); color: var(--paper); font-size: 12px; font-weight: 900;
 }
-@media (hover: hover) and (pointer: fine) { .inc-sos div { display: none; } } /* 電腦撥不了電話，只留文字 */
+.inc-sos li b { color: var(--ink-strong); font-weight: 900; }
+.inc-sos li small { display: block; font-size: calc(12.5px * var(--ui)); color: var(--muted); }
+.incident-modal .inc-sos p { margin-top: 9px; font-size: calc(13px * var(--ui)); }
+.inc-tel { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 7px; margin-top: 9px; }
+.inc-tel a {
+  display: grid; place-items: center; min-height: 44px; border: 1.5px solid var(--red-deep); border-radius: var(--r-pill); background: var(--paper); color: var(--red-deep);
+  padding: 3px 8px; font-size: calc(14px * var(--ui)); font-weight: 900; line-height: 1.2; text-align: center; text-decoration: none;
+}
+:root[data-theme="dark"] .inc-tel a:not(.on, .co) { border-color: #FF9384; color: #FF9384; }
+.inc-tel a.on { background: var(--red-deep); border-color: var(--red-deep); color: #fff; }
+.inc-tel a.co { border-color: var(--line); color: var(--ink-strong); }
+.inc-sms a { color: var(--navy); font-weight: 800; text-underline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) { .inc-tel, .incident-modal .inc-sms { display: none; } } /* 電腦撥不了電話，只留文字 */
 .inc-kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
 .inc-kinds button, .inc-vote button, .inc-line {
   min-height: 44px; padding: 5px 9px; border: 1.5px solid var(--line); border-radius: var(--r-m); background: var(--paper); color: var(--ink);

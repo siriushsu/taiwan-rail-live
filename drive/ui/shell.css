@@ -35,7 +35,7 @@ body:has(> :is(.di, .ds-loading):not(.out)) .ds-note { z-index: 63; }   /* é–‹å 
 .ds-tools { display: flex; gap: 8px; margin-bottom: 8px; }
 .ds-tools button { flex: 1; min-height: 48px; padding: 4px 8px; color: inherit; font-size: calc(16px * var(--ui)); line-height: 1.2; }
 .ds-hand { margin-top: 14px; }
-.ds-tools + .ds-hand { margin-bottom: 14px; }
+.mu-box + .ds-hand { margin-bottom: 14px; }
 .ds-hand .rx-music { display: grid !important; grid-template-columns: 1fr 1fr; }
 .ds-keys { margin-top: 8px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--bg-stage); }
 .ds-keys summary { min-height: 44px; padding: 0 12px; line-height: 44px; font-weight: 700; cursor: pointer; }

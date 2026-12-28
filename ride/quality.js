@@ -104,7 +104,7 @@
     let quiet = 0, sum = 0, frames = 0, slow = 0, quick = 0, again = 0, cost = null;
     return (ts, step, begin) => {
       const core = w.core90;
-      if (chosen || step > 2000 || document.hidden || !core?.playing || core.changing || w.trip23?.seeking ||
+      if (chosen || rest || step > 2000 || document.hidden || !core?.playing || core.changing || w.trip23?.seeking ||
           !w.frameElement?.parentElement.classList.contains('show')) quiet = ts + 3000;
       if (ts < quiet) { sum = frames = slow = 0; cost = null; return; }
       const budget = 1000 / LEVELS[now].fps;
@@ -135,6 +135,8 @@
     };
   }
 
+  // 車窗整個被別的頁面蓋住時，隔幾毫秒才畫一格；Infinity 是不畫，0 是照常。
+  let rest = 0;
   // 車窗頁最先呼叫。車包原本就看這幾個值決定畫質，不必改車包。
   function attach(w) {
     now = pick();
@@ -151,7 +153,7 @@
     w.requestAnimationFrame = fn => {
       const n = ++id;
       const run = ts => {
-        if (fn === main && ts - drawn < 1000 / LEVELS[now].fps - 7) { live.set(n, request(run)); return; }
+        if (fn === main && ts - drawn < Math.max(1000 / LEVELS[now].fps - 7, rest)) { live.set(n, request(run)); return; }
         live.delete(n);
         if (fn === main && mine.resized) { mine.resized = false; w.dispatchEvent(new w.Event('resize')); }
         const before = w.ride?.state, begin = performance.now();
@@ -242,5 +244,5 @@
     if (panel.parentNode !== el) el.replaceChildren(panel);
     paint();
   }
-  window.RideQuality = {attach, stale, mount, level:() => now, get lite() { return load(LITE) > Date.now(); }};
+  window.RideQuality = {attach, stale, mount, level:() => now, get lite() { return load(LITE) > Date.now(); }, rest(ms) { rest = ms; }};
 })();

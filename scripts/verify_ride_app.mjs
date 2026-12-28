@@ -1,6 +1,7 @@
 // App 車窗頁（ride/app/）：同一個無視窗瀏覽器開兩頁。一頁是主頁地圖，扮演 App，把一班車的位置照 ride/app/map.js 檔首的格式送出；
 // 另一頁是 App 內嵌的車窗頁。確認進得去、車窗跟地圖在同一站間、同一時刻，天氣鈕點得到，回地圖有通知。
-// node scripts/verify_ride_app.mjs [--only=tra,sleigh,車外,hsr,afr,metro,live,R,KR,C,A,BL,KO] [--shots=資料夾] [--webkit] [--log] [--wide] [--turn] [--lang=en|ja|ko]
+// 最後是跟車卡的「開車」（網址帶 drive=1）：不進車窗，直接換到開車頁，接手同一款車、同一個地方。
+// node scripts/verify_ride_app.mjs [--only=tra,sleigh,車外,開車,hsr,afr,metro,live,R,KR,C,A,BL,KO] [--shots=資料夾] [--webkit] [--log] [--wide] [--turn] [--lang=en|ja|ko]
 // --wide 橫拿進場；--turn 進場之後才轉向（直轉橫，加 --wide 是橫轉直），後面的檢查都用轉過去的那一邊。
 // 帶 --lang 只驗上方那排字：每個視角都是譯文、不壓到「回地圖」，車內螢幕讀到的仍是中文原字。
 import assert from 'node:assert/strict';
@@ -65,6 +66,7 @@ try {
       const tr = list.find(t => t[1] < state.simSec - 200 && t.at(-1) > state.simSec + 400);
       return tr && { ln, tr };
     }
+    const rideLap = (lap, sec) => sec + 86400 * Math.round(((lap.stops[0].arrSec + lap.stops.at(-1).arrSec) / 2 - sec) / 86400);
     const makers = {
       tra() {
         for (const tr of trains('tra_sched')) {
@@ -78,12 +80,26 @@ try {
       },
       // 今天跑到一半的那一趟；雪橇只有 12 月到 1/6 才有
       sleigh(out) {
-        const tr = state.xmasSleigh.recs.find(r => r._sleighTrip.dep < state.simSec - 60 && r._sleighTrip.arr > state.simSec + 200) || state.xmasSleigh.recs[3];
+        let tr = state.xmasSleigh.recs.find(r => r._sleighTrip.dep < state.simSec - 60 && r._sleighTrip.arr > state.simSec + 200) || state.xmasSleigh.recs[3], flat;
+        if (out) for (const r of state.xmasSleigh.recs) {   // 地下段和山洞沒有車外可看，每天的路線又不同：挑平原上露天的一段
+          const i = r.stops.findIndex((s, i, a) => a[i + 1] && [s, a[i + 1]].every(x => /^(桃園|內壢|中壢|彰化|花壇|員林|斗南|嘉義|新營|善化)$/.test(x.name)));
+          if (i >= 0) { tr = r; flat = (r.stops[i].depSec + r.stops[i + 1].arrSec) / 2; break; }
+        }
         if (!tr) return;
         const { day, n, dep, arr } = tr._sleighTrip;
         if (!(state.simSec > dep && state.simSec < arr - 200)) { state.clockAtNow = false; state.simSec = dep + (arr - dep) / 2; }
-        if (out) { state.clockAtNow = false; state.simSec = dep + 300; } // 地下段沒有車外可看，挑地面上的時刻
+        if (flat) { state.clockAtNow = false; state.simSec = flat; }
         return { open: common(tr, { sleigh: { day, n } }), next() { const p = trainPos(tr, state.simSec); return { step: { ...base(), self: { lat: p.lat, lon: p.lon, t: state.simSec } } }; } };
+      },
+      // 山海號、平原號：App 送正在跑的那一程
+      loop(no) {
+        const tr = state.trains.find(t => t.sys === 'tra_sched' && String(t.train) === no), lap = tr && S21Loop.trip(tr);
+        return lap && { open: common(tr, { stops: common(lap).stops }), next() { const p = trainPos(tr, state.simSec); return { step: { ...base(), self: { lat: p.lat, lon: p.lon, t: rideLap(lap, state.simSec) } } }; } };
+      },
+      // 自製列車：拿一班真車的停站表充當
+      mine() {
+        const tr = trains('tra_sched').find(t => S21Trips.make(t));
+        return tr && { open: common(tr, { train: 'my:check', mine: { id: 'my:check', name: '晨跑', modelId: 'emu800' } }), next() { const p = trainPos(tr, state.simSec); return { step: { ...base(), self: { lat: p.lat, lon: p.lon, t: state.simSec } } }; } };
       },
       hsr(out) {
         // 板橋以北整段在地下，沒有車外可看；驗車外要挑前後兩站都在地面上的班次
@@ -307,6 +323,38 @@ try {
       failed++;
       console.log(`✗ ${name}　${e.message}\n   訊息 ${JSON.stringify(await page.evaluate(() => window.posts).catch(() => null))}　錯誤 ${JSON.stringify(errors)}`);
     }
+    await page.close();
+  }
+  for (const [kind, ...a] of [['sleigh'], ['loop', '8888'], ['loop', '8889'], ['mine']]) {
+    if (only && !only.includes('開車')) break;
+    const name = ['開車', kind, ...a].join('-'), errors = [], page = await context.newPage();
+    try {
+      page.on('pageerror', e => errors.push(String(e).slice(0, 300)));
+      await page.addInitScript(() => { window.RailRideHost = { post() {} }; });
+      const open = await map.evaluate(a => fakeApp.start(...a), [kind, ...a]);
+      assert(open, '地圖上找不到這種車');
+      await page.goto(`${site}ride/app/?app=1&lang=zh-TW&theme=light&tier=light&drive=1`);
+      await page.waitForFunction(() => window.RailRide, null, { timeout: 15000 });
+      await page.evaluate(j => RailRide.open(j), JSON.stringify(open));
+      let self;
+      for (let i = 0; i < 60 && !/\/drive\//.test(page.url()); i++) {
+        const { step } = await map.evaluate(() => fakeApp.next()); self = step.self;
+        await page.evaluate(s => window.RailRide?.step(s), JSON.stringify(step)).catch(() => {});   // 換頁的那一下
+        await sleep(170);
+      }
+      const q = new URL(page.url()).searchParams, want = { sleigh: 'xmas-sleigh', 8888: 'shanhai', 8889: 'pingyuan', mine: 'emu800' }[a[0] || kind];
+      assert(/\/drive\//.test(page.url()), '沒有換到開車頁：' + page.url());
+      let card = '';   // 手機直拿時遊戲在內框裡
+      for (let i = 0; i < 240 && !card; i++) {
+        for (const f of page.frames()) card ||= await f.locator('.di header').first().innerText({ timeout: 100 }).catch(() => '');
+        if (!card) await sleep(250);
+      }
+      const i = open.stops.findLastIndex(s => s.arr <= self.t), near = [open.stops[i], open.stops[i + 1]].filter(Boolean).map(s => s.name);
+      assert(near.some(n => card.replace(/台/g, '臺').includes(n.replace(/台/g, '臺').replace(/ .*/, ''))), `說明卡不是這附近（${near}）：${card.slice(0, 80)}`);
+      const car = kind === 'mine' ? await page.evaluate(() => JSON.parse(sessionStorage.getItem('railisland.drive.mine')).modelId) : q.get('car');
+      assert.equal(car, want); assert.deepEqual(errors, []);
+      console.log(`✓ ${name}　${card.replace(/\s+/g, ' ').slice(0, 70)}`);
+    } catch (e) { failed++; console.log(`✗ ${name}　${e.message}　錯誤 ${JSON.stringify(errors)}`); }
     await page.close();
   }
   const lost = [...missing].filter(p => p.startsWith('/ride/'));

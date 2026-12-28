@@ -248,7 +248,7 @@ export function mount() {
   }, stats, swapped(L) {
     stats.swaps.push({ leg: L, at: performance.now() });
   }, where, seekTo };
-  let at0 = null;
+  let at0 = null, misses = 0, again = 0;
   function frame() {
     requestAnimationFrame(frame);
     if (core.changing || !window.ride?.state) return;
@@ -283,11 +283,17 @@ export function mount() {
     const text24 = done ? "全線坐完" : at || dwellHere ? "停站中" : "距下一站 " + Math.round(w.c.L - w.s).toLocaleString("en-US") + " m";
     if (left.textContent !== text24) left.textContent = text24;
     step.hidden = done;
-    if (!last && !window.N90 && w.t > 0.5 && core.playing !== void 0) {
+    if (!last && !window.N90 && w.t > 0.5 && core.playing !== void 0 && performance.now() > again) {
       const L = w.leg + 1;
       window.prep90(L).then((P) => {
+        misses = 0;
         if (!P.dead) stats.preps.push({ leg: L, ms: Math.round(P.ms), chunks: P.k });
-      }).catch((e) => console.error(e));
+      }).catch((e) => {
+        console.error(e);
+        // 少抓到一個檔案就備不好：丟掉這一份，隔一會再備一次。留著它，車會永遠停在下一站。
+        again = performance.now() + Math.min(10, 2 ** ++misses) * 1000;
+        if (window.N90?.leg === L && !window.N90.ready) window.N90 = null;
+      });
     }
     if (done && w.t >= w.c.r + after(w.leg) - 0.1 && end.hidden && !end.dataset.seen) {
       end.dataset.seen = "1";

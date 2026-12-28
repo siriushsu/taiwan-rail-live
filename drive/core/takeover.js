@@ -63,22 +63,23 @@ function share(x, M, T, starts, stops) {
 }
 
 /**
- * q：{ line 方向, stop 第幾段站間, sec 當天第幾秒, no 車次, car 列車視角畫的是哪一款（它的代號） }。seen：列車視角裡它真的在哪 { s 這一段第幾公尺, v 時速 }，沒有就照時刻表算。找不到班次回 null。
+ * q：{ line 方向, stop 第幾段站間, sec 當天第幾秒, no 車次, car 列車視角畫的是哪一款（它的代號） }。service：不在官方班表裡的車（自製列車、core/special.js 的），直接給它的站間。seen：列車視角裡它真的在哪 { s 這一段第幾公尺, v 時速 }，沒有就照時刻表算。找不到班次回 null。
  * 從地圖來的（from=map）多了 { at 經緯度, f 站間走了幾成, kmh 時速, halt 停在站上 }：就從那個地方、那個速度開始，下一站再遠也不跳。
  * 回傳的 at 是同一個地方、同樣的速度：s 是車頭在這一段第幾公尺，f 是整列車的中間走了幾成；lead 是停在月台時還有幾秒開車；jump 是接不起來的理由：'skip' 往前快轉到離下一站 LEAD 秒、'next' 改從下一站、'last' 到終點了退回一點。
  * spot 是從地圖半路接手時，說明頁要講的位置 { a, b 在哪兩站之間, to 下一個停靠站, left 還有幾公尺, kmh, far 很遠 }。
  */
-export async function takeover(q, { date = today(), seen = null } = {}) {
+export async function takeover(q, { date = today(), seen = null, service: own = null } = {}) {
   const dirId = q.get('line'), index = Number(q.get('stop')), sec = Number(q.get('sec')), no = q.get('no');
-  const list = dirId ? await listServices({ dirId, date }).catch(() => []) : [];
+  const list = own ? [own] : dirId ? await listServices({ dirId, date }).catch(() => []) : [];
   const apart = (x) => ((x - sec) % 86400 + 129600) % 86400 - 43200;       // 跨午夜也比得對
   const on = (svc) => svc.legs.findIndex((l) => l.dirId === dirId && l.legIndex === index);
   const off = (svc) => { const l = svc.legs[on(svc)]; return l ? Math.abs(apart((l.dep + l.arr) / 2)) : Infinity; };
   const service = no ? list.find((x) => Number(x.no) === Number(no) && on(x) >= 0) : list.reduce((a, b) => (a && off(a) <= off(b) ? a : b), null);
   if (!service || on(service) < 0) return null;
+  const most = service.loose ? Infinity : MOST;             // 雪橇一路飛到底，不快轉
   const vehicleId = seated(q.get('car'), service.vehicleId), map = q.get('from') === 'map' ? await mapped(q, service.legs, on(service)).catch(() => null) : null;
-  // 從地圖來的整趟車都算，換線照樣接著開；其他的只開車窗正在走的這條線
-  const legs = map ? service.legs : service.legs.filter((l) => l.dirId === dirId), here = legs.findIndex((l) => l.dirId === dirId && l.legIndex === index);
+  // 從地圖來的、不在班表裡的整趟車都算，換線照樣接著開；其他的只開車窗正在走的這條線
+  const legs = map || service.special ? service.legs : service.legs.filter((l) => l.dirId === dirId), here = legs.findIndex((l) => l.dirId === dirId && l.legIndex === index);
   const now = (legs[here].dep + legs[here].arr) / 2 - apart((legs[here].dep + legs[here].arr) / 2), last = legs.length - 1;
   const halt = (k) => { const i = legs.findIndex((l, n) => n >= k && l.stops); return i < 0 ? last : i; };
   const real = Number.isFinite(seen?.s) && Number.isFinite(seen?.v) ? seen : null;   // 少一樣就照時刻表算
@@ -99,10 +100,10 @@ export async function takeover(q, { date = today(), seen = null } = {}) {
     const stop = halt(here), rest = legs[stop].arr - start;
     if (rest < SOON && stop < last) { first = stop + 1; start = legs[first].dep; if (moving) jump = 'next'; }
     else if (rest < SOON) { start = Math.max(legs[here].dep + 4, legs[stop].arr - 90); jump = 'last'; }
-    else if (rest > MOST) { start = legs[stop].arr - LEAD; jump = 'skip'; }
+    else if (rest > most) { start = legs[stop].arr - LEAD; jump = 'skip'; }
   } else start = Math.min(now, legs[here].dep);
   const due = legs[halt(first)].arr;
-  if (!map && start <= legs[first].dep && due - legs[first].dep > MOST) { start = due - LEAD; jump = 'skip'; }
+  if (!map && start <= legs[first].dep && due - legs[first].dep > most) { start = due - LEAD; jump = 'skip'; }
   while (first < last && start >= legs[first].arr) first++;
   while (first > 0 && start < legs[first].dep) { if (legs[first - 1].stops) { start = legs[first].dep; break; } first--; }
   if (first > 0 && !legs[first - 1].stops) start = Math.max(start, legs[first].dep + 4);   // 這班車不停這一站，不能從月台等開車

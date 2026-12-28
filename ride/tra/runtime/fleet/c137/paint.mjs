@@ -186,7 +186,7 @@ export const numberTile = (i) => [440 + i % 3 * 191, 850 + Math.floor(i / 3) * 4
 export function paint(cars, dest, low) {
   const cn = document.createElement("canvas"), N = low ? 512 : 1024;
   cn.width = cn.height = N;
-  const c = cn.getContext("2d", { willReadFrequently: true }), p = cars[0], { x, m, d } = p;
+  const p = cars[0], raw = cn.getContext("2d", { willReadFrequently: true }), c = p.ink?.(raw) || raw, { x, m, d } = p; // ink：下筆前先換顏色（自製列車的塗裝）
   const { rect, text, circle, frame, bolt } = pen(c);
   c.scale(N / 1024, N / 1024);
   c.fillStyle = "#8c999d";

@@ -129,9 +129,10 @@ function runtime(model,q,done,fail){
   const p=window.N90
   return !!(p?.ready&&!p.dead&&next()&&p.key===next().key&&p.leg===next().leg&&p.line===next().line)
  }
+ let misses=0,again=0
  async function prepare(build){
   const d=next()
-  if(!d||retiring||stats.error)return
+  if(!d||retiring||stats.error||!seekTo&&performance.now()<again)return
   if(window.N90){
    if(window.N90.key!==d.key)throw Error('陳舊預備槽')
    return window.N90
@@ -141,8 +142,17 @@ function runtime(model,q,done,fail){
    await build(P)
    P.ms=performance.now()-P.t0
    stats.preps.push({key:d.key,ms:P.ms})
+   misses=0
    return P
-  }catch(e){stats.error=String(e);window.core90.play(false);fail(e);throw e}
+  }catch(e){
+   if(seekTo){stats.error=String(e);window.core90.play(false);fail(e);throw e}
+   // 下一段沒備好（多半是手機訊號斷了一下，少抓到一個檔案）：車照樣走，這一份丟掉，隔一會再備一次。
+   // 停住整趟車的話，錶還指著高速、畫面卻永遠不動，網路回來也救不回來。
+   again=performance.now()+Math.min(10,2**++misses)*1000
+   P.early=null
+   if(window.N90===P)await discard(P)
+   throw e
+  }
  }
  function commit(p,data){
   if(next()?.key!==p.key||p.key!==data.step.key)throw Error('行程順序不符')
@@ -161,6 +171,19 @@ function runtime(model,q,done,fail){
   queueMicrotask(()=>{event.during=memory();window.trip23.refresh?.();window.mm1?.tick(true)})
   return arrival
  }
+ // 預備好的場景不是要去的地方就丟掉
+ async function discard(stale){
+  while(stale.early&&stale.early.left==null)await raf()
+  stale.dead=true;stale.retire?.();window.N90=null;window.V90=null
+  if(stale.line!==step.line){
+   delete routeFor(stale.line).p
+   if(window.curve90Data)delete window.curve90Data[stale.line]
+   if(active.houses){
+    for(const key of Object.keys(window.house90Data))if(!Object.hasOwn(active.houses,key))delete window.house90Data[key]
+    Object.assign(window.house90Data,active.houses)
+   }
+  }
+ }
  async function seek(sec){
   if(seeking)throw Error('正在對位')
   const leg=sec<=legs.at(-1).b.depSec&&legs.find(l=>sec>=l.a.depSec+l.start&&(sec<l.b.arrSec+l.hold||l===legs.at(-1)))
@@ -175,18 +198,7 @@ function runtime(model,q,done,fail){
     while(retiring||(window.N90&&!window.N90.ready&&!stats.error))await raf()
     if(stats.error)throw Error(stats.error)
     const stale=window.N90
-    if(stale&&(stale.key!==leg.key||Math.floor(leg.clock(onto(leg,at)).s/2000)!==Math.floor(leg.clock(stale.start23).s/2000))){
-     while(stale.early&&stale.early.left==null)await raf()
-     stale.dead=true;stale.retire();window.N90=null;window.V90=null
-     if(stale.line!==step.line){
-      delete routeFor(stale.line).p
-      if(window.curve90Data)delete window.curve90Data[stale.line]
-      if(active.houses){
-       for(const key of Object.keys(window.house90Data))if(!Object.hasOwn(active.houses,key))delete window.house90Data[key]
-       Object.assign(window.house90Data,active.houses)
-      }
-     }
-    }
+    if(stale&&(stale.key!==leg.key||Math.floor(leg.clock(onto(leg,at)).s/2000)!==Math.floor(leg.clock(stale.start23).s/2000)))await discard(stale)
     seekTo={leg,t:at}
     await window.prep90()
     if(!canSwap())throw Error('目標站間尚未就緒')

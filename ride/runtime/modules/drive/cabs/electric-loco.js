@@ -1,4 +1,4 @@
-// 電力機車（E100 到 E500）與阿里山林鐵的柴油機車。
+// 電力機車（E100 到 E400）與阿里山林鐵的柴油機車。E500 在 emu-modern.js。
 // 外形、顏色與配置照公開照片的版型擺，尺寸與刻度都是遊戲設定，不是量過的實車數據。
 // 規格寫 sketch:true 的，是車內照片不全、照外觀與同系車推的。
 (() => {
@@ -211,54 +211,6 @@
     },
   };
 
-  // ── E500：東芝。整片曲面前窗、淺灰內裝與灰色金屬台，三片螢幕；窗邊深灰鑄件上斜出一支紅色圓柱握把的軔機 ──
-  const e500 = {
-    sketch:true, vmax:130, floor:1.6, eye:[-.68, 1.38, 1.5], wiper:'emu800',
-    colors:{wall:0xd2d6d7, front:0xb9c0c2, ceil:0xc3c9cb, floor:0x5c6264, desk:0x8f999d, panel:0x343a3d, brow:0x4a5154, shelf:0x7d878b, kick:0x6f797d},
-    shell:{w:2.8, h:2.2, depth:2.3, corner:.24},
-    front:{sill:1, tilt:12, bow:.3, panes:[{pts:[[-1.02, 1.02, .16], [1.02, 1.02, .16], [1.22, 1.24], [1.25, 1.62], [1.04, 1.88], [-1.04, 1.88], [-1.25, 1.62], [-1.22, 1.24]], r:.07}], rim:{w:.05, h:.016}},
-    side:{panes:[[.62, 1.52, 1.02, 1.74, .03]], rim:{w:.05, h:.016}},
-    desk:{x:-.68, w:.82, wings:{L:[24, .24], R:[34, .42]}, bend:.12, panel:[.235, 62], top:[.24, 3], brow:[.06, .03], gloss:.5},
-    screens:[
-      {on:'panel', at:[-.23, -.022], size:[.195, .134], draw:atp, max:130, hz:8, d:.01}, {on:'panel', at:[0, -.02], size:[.215, .152], draw:'speed', max:130, major:20, hz:10, d:.01},
-      {on:'panel', at:[.23, -.022], size:[.195, .134], hz:4, d:.01, draw:bars('機車狀態', ({forces:{traction, electric}, pressure, safety}) => [['電車線', safety.lamps.neutral ? 0 : 25, 30, 'kV', '#7fd4ff'], ['牽引力', Math.max(0, traction), 280, 'kN', '#5fb6ff'], ['電軔力', Math.max(0, electric), 280, 'kN', '#62e39a'], ['軔缸', pressure.cylinder, 500, 'kPa', '#ffb547'], ['總風', pressure.main, 1000, 'kPa', '#cdd6da']])},
-    ],
-    lamps:[
-      {on:'panel', at:[-.29, .083], step:[.052, 0], square:[.044, .022], items:[['車門', C.green, 'closed'], ['定速', C.blue, 'hold'], ['牽引', C.white, 'power']]},
-      {on:'panel', at:[.186, .083], step:[.052, 0], square:[.044, .022], items:[['電軔', C.amber, 'electric'], ['警示', C.amber, 'warn'], ['緊急', C.red, 'emergency']]},
-    ],
-    keys:[
-      switches([-.1, -.02]),
-      {on:'panelR', at:[-.2, -.04], step:[.05, 0], kind:'rotary', r:.011, items:[['暖氣'], ['除霧'], ['音量'], ['列車'], ['模式']]},
-      {on:'panelR', at:[-.2, .05], step:[.05, 0], kind:'square', r:.011, items:[['確認', C.yellow], ['升弓', C.green], ['降弓', C.light], ['主斷', C.red], ['復歸', C.blue]]},
-    ],
-    seats:[{at:[-.68, 2.05], color:0x3a3f42}, {at:[.75, 1.8], color:0x3a3f42}],
-    rounds:[{at:[-.02, 1.79, .42], face:[0, -90], prof:[[.045, 0], [.045, .02], [.036, .045], [.018, .06], [0, .064]], color:C.white, gloss:.6}],
-    blocks:[{at:[-.02, 1.86, .37], size:[.13, .12, .12], r:.012, color:0xb9c0c2}],   // 吊在窗上緣的攝影機
-    prints:[{on:'front', at:[.86, 1.74], lift:-.014, size:[.3, .1], draw(c, w, h) { c.translate(w, 0); c.scale(-1, 1); mark(c, 'E500', w/2, h/2, h*.9, {color:'#eef1f1'}); }}],   // 印在玻璃外側，從裡面看是反的
-    build(b) {
-      for (const k of ['left', 'right']) b.block({on:k, at:[1.06, 1.38], size:[.045, .74, .014], lift:-.012, r:.002, color:C.rubber, gloss:.2});
-      pod(b, {name:'air', at:[-1.18, 1.265, .66], face:[24, 8], size:[.13, .15, .07], r:.02, color:C.black, gloss:.3});
-      meters(b, dials(true, C.steel), 'air', [['duplex', 0, .016, .05]]);
-      // 軔機鑄件與紅色握把
-      pod(b, {name:'cast', at:[-1.13, 1.0, .84], face:[14, 66], size:[.13, .25, .16], r:.03, color:0x3b4144, gloss:.3});
-      b.lever({type:'brake', on:'cast', at:[0, .02], wide:.085, len:.12, plate:[.07, .17], marks:[[0, '緩解'], [1, '常用'], [1.2, '緊急']]});
-      b.lever({...SOLO, on:'top', at:[-.3, .02]});
-      b.lever({type:'power', grip:'block', on:'top', at:[.388, 0], deg:[-32, 2], wide:.085});
-      b.lever({type:'reverser', on:'top', at:[.24, .02]});
-      // 助理側的平台：紅色緊急鈕在小盒上，黑色梨形頭短桿與黃色按鈕
-      b.block({name:'side', at:[.75, .1, .66], face:[0, 90], size:[1.04, .72, .9], step:.3, r:.012, color:0x98a2a6, gloss:.5});
-      b.block({name:'stop', on:'side', at:[-.36, .17], size:[.2, .13, .075], r:.006, color:0x7a8488, gloss:.4});
-      b.key({on:'stop', kind:'mushroom', r:.016});
-      b.lever({on:'side', at:[.2, -.2], grip:'ball', bind:'horn', deg:[0, 18], len:.07, plate:[.07, .07], marks:[]});
-      b.round({on:'side', at:[.32, -.2], prof:[[.018, 0], [.018, .014], [.036, .02], [.034, .03], [0, .034]], color:C.yellow});
-      // 右後方的黑色機架：灰液晶、一排燈、黃色無線電
-      b.block({name:'rack', at:[1.36, 1.24, 1.3], face:[-90, 0], size:[.44, .46, .1], r:.006, color:C.black});
-      b.print({on:'rack', size:[.4, .42], draw(c, w, h) { box(c, 20, 16, w - 40, 62, '#39413f', 3); ['#d23b2f', '#d6a11d', '#2f9a57', '#d23b2f', '#2f9a57', '#d6a11d'].forEach((k, j) => box(c, 40 + j*56, 104, 14, 14, k, 7)); box(c, 60, 150, w - 120, 150, '#d1ad2c', 8); box(c, 84, 176, 120, 60, '#22302c', 4); box(c, 60, 330, w - 120, 60, '#3a4043', 4); }});
-      b.phone({on:'right', at:[.5, 1.5], color:C.black});
-    },
-  };
-
   // ── 阿里山林鐵：窄車身、青綠色高櫃、成列方燈、獨立的黑面速度錶。各代的窗、燈列與把手不同 ──
   const GREEN = 0x388575, DEEP = 0x225952, TILE = [0xb4453a, 0xcc7530, 0xe2d7a7, 0x2f8564, 0x4a9292, 0xc45638];
   const geared = n => s => s.engine?.gear === n, over = s => kmh(s) > s.limit.now + 1;
@@ -365,5 +317,5 @@
     },
   });
 
-  window.DriveCab.add({e100, e200, e300, e400, e500, dl25, dl38, dl39, dl45});
+  window.DriveCab.add({e100, e200, e300, e400, dl25, dl38, dl39, dl45});
 })();

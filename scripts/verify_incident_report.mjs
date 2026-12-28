@@ -3,12 +3,13 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { openTestDb } from './d1_local.mjs';
 import { incidentScheduled, incidentPost, incidentList, incidentPurge, decide } from './incident_report.mjs';
-import { stationsForReport, placeOptions, bearing } from '../incident-near.mjs';
+import { stationsForReport, placeOptions, bearing, helpFor, urgentCall } from '../incident-near.mjs';
 import { mediaOf } from './incident_check.mjs';
 import { railPushRegister } from './rail_push.mjs';
 import { fcmReset } from './fcm_core.mjs';
 import { buildPlaces } from './build_incident_places.mjs';
 import places from '../data/incident_places.json' with { type: 'json' };
+import help from '../data/incident_help.json' with { type: 'json' };
 import worker from '../worker.js';
 
 const counts = [];
@@ -117,6 +118,29 @@ console.log('現場回覆');
   for (let i = 0; i < 3; i++) { const t = T0 + i * 40 * MIN, id = (await w.report('liar', {}, t)).item.id; await w.vote('a', id, 'no', t); await w.vote('b', id, 'no', t); }
   ok('C11 三次被判定沒有這回事就停用回報', (await w.report('liar', {}, T0 + 200 * MIN)).error === 'suspended');
   ok('C12 90 天後恢復', (await w.report('liar', {}, T0 + 91 * 86400e3)).status === 200);
+}
+
+console.log('亂報的處理');
+{
+  const boss = async w => { await w.report('boss', { kind: 'equipment', station: '忠孝復興', ...ZHONGXIAO }); w.db.prepare('UPDATE incident_actors SET admin = 1').run(); await w.cron(); return u => w.post('boss', { act: 'remove', ...u }, T0 + 3 * MIN); };
+  let w = world(); w.phone('p', { watching: ['trtc'], lines: ['trtc|BL'] }); w.phone('boss', { admin: 1, until: 0 }); let judge = await boss(w);
+  const r = await w.report('new', {}, T0, T0 - MIN); await w.cron();
+  ok('J1 新帳號第一位回報：只上地圖，不通知旅客，管理者照樣收到', r.item.notified === 0 && !to() && push.length === 1 && push[0].rp.stage === 'admin' && /沒有發通知/.test(push[0].aps.alert.body), push);
+  await w.report('new2', {}, T0 + MIN, T0 - MIN); await w.cron(T0 + MIN);
+  ok('J2 第二位也回報才送靜音通知', to() === 'p' && !push.find(x => x.token === 'p').aps.sound, to());
+  w = world(); w.phone('boss', { admin: 1, until: 0 }); judge = await boss(w);
+  let id = (await w.report('liar')).item.id; await w.vote('liar', id, 'done', T0 + 55e3); await w.cron(T0 + MIN);
+  ok('J3 報完 55 秒就按已結束：管理者還是收到，寫明已結束', push.filter(x => x.token === 'boss').length === 1 && push[0].aps.alert.title.startsWith('［已結束］'), push);
+  const seen = (await w.post('boss', { act: 'admin' }, T0 + 2 * MIN)).items.find(e => e.id === id);
+  ok('J4 管理者清單看得到已結束的，不含帳號代號', seen.state === 'ended' && seen.reporters.length === 1 && seen.reporters[0].done && seen.reporters[0].sent === 1 && seen.reporters[0].misses === 0 && !/actor|liar/.test(JSON.stringify(seen)), seen);
+  await judge({ id }); await judge({ id });
+  ok('J5 結束之後也能判定亂報，只記一次', w.event(id).state === 'removed' && w.misses()[0] === 1, w.misses());
+  ok('J6 記一次還能回報', (await w.report('liar', {}, T0 + 40 * MIN)).status === 200);
+  id = (await w.report('liar2', { kind: 'smoke' })).item.id; await judge({ id, ban: true });
+  const no = await w.report('liar2', {}, T0 + 60 * MIN);
+  ok('J7 撤下並停用：馬上不能再報，給得出恢復日期', w.event(id).state === 'removed' && no.error === 'suspended' && no.until === T0 + 3 * MIN + 90 * 86400e3 && (await w.post('liar2', { act: 'me' })).until === no.until, no);
+  ok('J8 90 天後恢復', (await w.report('liar2', {}, T0 + 91 * 86400e3)).status === 200);
+  ok('J9 一般人看不到管理清單、不能停用別人', (await w.post('x', { act: 'admin' })).status === 403 && (await w.post('x', { act: 'remove', id, ban: true })).status === 403);
 }
 
 console.log('過期');
@@ -276,6 +300,17 @@ console.log('認出人在哪班車、哪一站');
   ok('I8 捷運記往哪一站的車，推播寫得出來', w.event(id).toward === '頂埔' && (w.phone('t1', { watching: ['trtc'], lines: ['trtc|BL'] }), await w.cron(), /在往頂埔的車上/.test(push[0]?.aps.alert.body)), push[0]?.aps);
   const x = world();
   ok('I9 不是這條線的站名不收，有車次時不記方向', (await x.report('u1', { toward: '<b>' })).item.toward === null && (await x.report('u2', { kind: 'accident', sys: 'tra', line: '縱貫線南段', station: '臺南', trainNo: '123', toward: '屏東', ...TAINAN })).item.toward === null);
+}
+console.log('該找誰');
+{
+  const card = (sys, line, at, o = {}) => (helpFor(help, { sys, line, at, ...o }) || {}).id;
+  ok('K1 每條線的車上與車站都有一張', places.lines.every(l => card(l.sys, l.id, 'car') && card(l.sys, l.id, 'station')));
+  ok('K2 台鐵只有兩種車寫對講機接列車長，其他車型不亂寫', card('tra', '山線', 'car', { stock: 'EMU3000' }) === 'tra-intercom' && card('tra', '山線', 'car', { stock: 'EMU900' }) === 'tra-intercom'
+    && card('tra', '山線', 'car', { stock: 'EMU500／800' }) === 'tra-car' && card('tra', '山線', 'car', { stock: null }) === 'tra-car');
+  ok('K3 沒有司機員的線接行控中心', card('trtc', 'BR', 'car') === 'trtc-br' && card('trtc', 'BL', 'car') === 'trtc-car' && card('ntmetro', 'Y', 'car') === 'ntmetro-y' && card('ntmetro', 'LB', 'car') === 'ntmetro-car');
+  ok('K4 台鐵軌道有異物改打 1933，其他系統不會', card('tra', '山線', 'car', { kind: 'obstacle' }) === 'tra-1933' && card('thsr', 'THSR', 'car', { kind: 'obstacle' }) === 'thsr-car');
+  ok('K5 受傷、火警先打 119，衝突、可疑物品先打 110', urgentCall('injury') === '119' && urgentCall('smoke') === '119' && urgentCall('conflict') === '110' && urgentCall('suspicious') === '110' && urgentCall('equipment') === null);
+  ok('K6 每一站都找得到所在縣市的簡訊報警號碼，四語都有字', places.lines.every(l => l.stations.every(s => /^09\d{8}$/.test(help.sms[s[5]] || ''))) && help.cards.every(c => [c.head, ...c.steps.flat()].every(t => t.length === 4 && t.every(Boolean))));
 }
 console.log(`${counts.filter(Boolean).length}/${counts.length} 通過`);
 process.exit(counts.every(Boolean) ? 0 : 1);

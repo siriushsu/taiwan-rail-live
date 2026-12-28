@@ -1,4 +1,4 @@
-// 台鐵近代電聯車六款。
+// 台鐵近代電聯車六款，和台面同一路數的 E500 電力機車。
 // 外形、顏色與儀表的種類、排列照公開照片的版型擺；尺寸、刻度與螢幕內容都是遊戲設定，不是量過的實車數據。
 // sketch:true 的規格有些地方查不到照片，用同年代車種的樣子補。
 (() => {
@@ -80,6 +80,20 @@
     const say = s.input.emergency || s.safety.penalty ? '緊急緊軔作用' : s.safety.warn ? WARN[s.safety.warn] || '超過允許速度' : shut ? '' : '車門開啟';
     cell(2, 59.5, 96, 6, say ? '#ffd43a' : '#eef0ee'); text(say || `總風 ${Math.round(s.pressure.main)}　軔管 ${Math.round(s.pressure.pipe)}　軔缸 ${Math.round(s.pressure.cylinder)} kPa`, 95, 62.7, 4.6, '#1b1b18', 'right');
     for (let j = 0; j < 8; j++) { cell(2 + j*12.1, 68, 11.3, 6, j ? '#2b57d6' : '#e8ebe6'); text(['主畫面', '壓力', '馬達', '電源', '變流', '監控', '空調', '更多'][j], 7.6 + j*12.1, 71.2, 3.8, j ? '#fff' : '#20252a', 'center'); }
+  }
+
+  // E500 的機車狀態：車頭圖示、主電路、下排功能鍵
+  function ddu(c, s, w, h) {
+    c.scale(w/100, h/75);
+    const G = '#3fd06a', live = !s.safety.lamps.neutral, pull = s.forces.traction > 1, box3 = (x, y, a, b, color) => box(c, x, y, a, b, color, .6), wire = (...p) => { for (let j = 0; j < p.length - 2; j += 2) line(c, p[j], p[j + 1], p[j + 2], p[j + 3], .5, live ? '#e9efe9' : '#666e6a'); };
+    mark(c, hms(s), 3, 4.6, 4.4, {align:'left', color:'#7df0a0'}); mark(c, `電車線 ${live ? 25 : 0} kV`, 24, 4.6, 4.2, {align:'left'}); mark(c, `速度 ${Math.round(kmh(s))}`, 56, 4.6, 4.2, {align:'left'}); line(c, 2, 8.6, 98, 8.6, .6, '#e08a2c');
+    box3(4, 12, 20, 9, '#d9e6ee'); box3(6, 13.6, 6, 4, '#3f7fc4'); for (let j = 0; j < 6; j++) dot(c, 6 + j*3.2, 22.4, 1.2, '#e9efe9');
+    wire(30, 16, 30, 26, 44, 26, 44, 34); wire(30, 26, 14, 26, 14, 44); wire(44, 34, 72, 34, 72, 44); wire(58, 34, 58, 44);
+    [[27, 13, '#dfe5e7'], [40, 23, '#3f7fc4'], [54, 31, '#dfe5e7'], [68, 31, '#3f7fc4']].forEach(([x, y, color]) => box3(x, y, 8, 5, color));
+    [[10, 44], [54, 44], [68, 44]].forEach(([x, y], j) => { box3(x, y, 9, 6, pull ? G : s.forces.electric > 1 ? '#e39a24' : '#3a4441'); mark(c, 'M' + (j + 1), x + 4.5, y + 3.3, 4, {color:'#0d1512'}); });
+    [['牽引', Math.max(0, s.forces.traction), '#58b8ff'], ['電軔', Math.max(0, s.forces.electric), G]].forEach(([name, v, color], j) => { const x = 86 + j*7; mark(c, name, x, 14, 3.4); c.lineWidth = .5; c.strokeStyle = '#cfd6d2'; c.strokeRect(x - 2, 17, 4, 34); box3(x - 2, 51 - 34*clamp(v/280), 4, 34*clamp(v/280), color); });
+    mark(c, `總風 ${Math.round(s.pressure.main)}　軔管 ${Math.round(s.pressure.pipe)}　軔缸 ${Math.round(s.pressure.cylinder)} kPa`, 4, 58, 4.4, {align:'left', color:'#cfe9d6'}); box3(2, 62, 96, 3.6, '#eef0ee');
+    for (let j = 0; j < 9; j++) { box3(2 + j*10.7, 67.4, 10, 6, j > 7 ? '#d8392e' : j === 5 ? '#e8ebe6' : '#2b57d6'); mark(c, ['主畫面', '電路', '牽引', '軔機', '輔助', '狀態', '紀錄', '測試', '返回'][j], 7 + j*10.7, 70.6, 3.2, {color:j === 5 ? '#20252a' : '#fff'}); }
   }
 
   // 行車無線電的觸控螢幕
@@ -208,8 +222,8 @@
   }
   const speeds = max => Array.from({length:max/10 + 1}, (_, j) => [j*10/max, j%2 ? '' : j*10]);
   // 平轉的軔機把手：緩解時朝左前方，往司機這邊拉是煞車。銀色底板、銅軸頭、銀臂黑球
-  function ball(b, {at, block}) {
-    b.block({on:'top', at, size:[.2, .17, block], r:.012, color:C.black, gloss:.25, name:'stand'});
+  function ball(b, {at, block, on = 'top'}) {
+    b.block({on, at, size:[.2, .17, block], r:.012, color:C.black, gloss:.25, name:'stand'});
     b.block({on:'stand', size:[.17, .15, .005], r:.07, color:SILVER, gloss:.5, name:'seat'});
     b.lever({type:'brake', kind:'turn', grip:'ball', color:C.black, on:'seat', at:[0, 0], deg:[-112, -50, -22], len:.15, marks:[]});
     [['緩解', -112], ['常用', -64], ['緊急', -22]].forEach(([text, a], j) => {
@@ -218,6 +232,11 @@
       b.notch([0, 1, 1.2][j], {on:'seat', at});
     });
     b.round({on:'seat', at:[0, 0], lift:.066, seg:14, color:C.brass, gloss:.9, prof:[[.017, 0], [.017, .016], [.011, .024], [.011, .034], [.006, .038], [0, .038]]});
+  }
+  // 斜著伸出來的座：at 是正面的中心
+  function pod(b, {at, face:[yaw, up], size, ...o}) {
+    const n = [Math.sin(yaw*RAD)*Math.cos(up*RAD), Math.sin(up*RAD), Math.cos(yaw*RAD)*Math.cos(up*RAD)];
+    b.block({...o, face:[yaw, up], size, at:at.map((x, k) => x - n[k]*size[2])});
   }
   // 黑色蛇腹小搖桿
   const joy = (b, on, at) => b.round({on, at, seg:12, color:C.rubber, gloss:.3, prof:[[.021, 0], [.021, .004], [.013, .009], [.017, .014], [.011, .02], [.014, .025], [.007, .032], [.006, .05], [.013, .056], [.014, .066], [.009, .074], [0, .076]]});
@@ -371,39 +390,145 @@
     },
   };
 
-  // 查不到駕駛台近照：左翼、座椅、內裝與左前柱照首航照片，中段兩片螢幕的內容與兩支把手的樣子是示意
+  // ── 黑色面板上的共用件（EMU900、E500）──
+  // 黑底圓錶兩只：上面總風白針、軔管紅針，下面軔缸
+  function black(b, on, [u, v], {r, gap, name = true}) {
+    const o = {on, r, unit:'bar', major:2, minor:5, dark:true, rim:C.black};
+    b.gauge({...o, at:[u, v + gap], max:12, hands:[['pipe', '#e8402f'], ['main', '#f4f4ee']]}); b.gauge({...o, at:[u, v - gap], max:10, hands:[['cylinder', '#e8402f']]});
+    if (name) for (const [k, text] of [[1, '總風缸／軔管'], [-1, '軔缸壓力']]) b.label({on, at:[u, v + k*gap + r + .013], text, h:.0075});
+  }
+  // 白框圓鈕
+  const ringed = (b, on, at, color, {r = .012, rim = C.white, ...o} = {}) => { b.round({on, at, seg:22, color:rim, gloss:.3, prof:[[r + .006, 0], [r + .006, .002], [0, .002]]}); b.key({on, at, lift:.002, r, color, ...o}); };
+  // 白字刻度圈的轉鈕
+  function dialed(b, on, at, {r = .014, bind, text} = {}) {
+    b.print({on, at, size:[r*3.4, r*3.4], r:r*1.7, glow:.5, draw(c, w) { c.translate(w/2, w/2); for (let j = -4; j <= 4; j++) { const a = (j*30 - 90)*RAD, q = w*.4, p = w*.47; line(c, q*Math.cos(a), q*Math.sin(a), p*Math.cos(a), p*Math.sin(a), 1, '#e8e8e2'); } }});
+    b.key({on, at, kind:'rotary', r, color:C.black, bind});
+    if (text) b.label({on, at:[at[0], at[1] - r*1.7 - .008], text, h:.008});
+  }
+  // 白底方錶：充電機、電車線這類電壓電流
+  function volts(b, on, at, {max, value, size = .06, unit = 'V'}) {
+    b.block({on, at, size:[size, size, .004], r:.003, step:9, color:C.white, gloss:.3});
+    b.gauge({on, at, lift:.003, r:size*.39, max, major:max/4, minor:5, unit, rim:C.steel, hands:[[value, '#15181a']]});
+  }
+  // 米白的防護無線電：藍字小液晶、紅底白圈的發報鈕、喇叭孔、兩顆旋鈕
+  function alarm(b, o, k = 1) {
+    b.block({...o, size:[.128*k, .07*k, .01], r:.004, color:0xd8d0a6, gloss:.25, name:'alarm'});
+    b.print({on:'alarm', size:[.124*k, .066*k], glow:.6, draw(c, w, h) {
+      c.scale(w/124, h/66);
+      box(c, 12, 4, 52, 17, '#10161f', 1.5); mark(c, '待機中', 38, 13, 11, {color:'#4a7ce0'}); box(c, 32, 24, 38, 38, '#c4261d', 1.5); mark(c, '發　報', 51, 27.6, 5.4);
+      dot(c, 51, 45, 14.5, '#e6dcb4'); dot(c, 51, 45, 6.6, '#2a2c2e'); dot(c, 51, 45, 4.4, '#d8283c');
+      for (let j = 0; j < 20; j++) dot(c, 80 + j%5*4.6, 29 + (j/5 | 0)*4.6, 1.3, '#3a372a'); for (const x of [80, 105]) { dot(c, x, 55, 6, '#17181a'); dot(c, x, 55, 3, '#3b3f42'); }
+      dot(c, 84, 11, 2.4, '#e7f04c'); dot(c, 98, 11, 2.4, '#7a2222'); mark(c, '電源', 84, 4.8, 5, {color:'#2a3a7a'}); mark(c, '故障', 98, 4.8, 5, {color:'#2a3a7a'}); c.lineWidth = .8; c.strokeStyle = '#a59d74'; c.strokeRect(106, 14, 13, 28);
+    }});
+  }
+  // 紅字：上面日期時間、中間三位數車速、下面里程
+  const redspeed = (b, o) => b.screen({size:[.082, .066], edge:.004, d:.005, hz:8, back:'#14171a', ...o, draw(c, s, w, h) {
+    c.scale(w/82, h/66); mark(c, hms(s), 41, 8, 9, {color:'#ff4632'}); c.lineWidth = 1; c.strokeStyle = '#aeb4b6'; c.strokeRect(9, 15, 50, 27);
+    led(c, String(Math.round(kmh(s))).padStart(3), 14, 18.5, 20, '#ff4632', '#2a1917'); mark(c, 'km/h', 70, 24, 6); dot(c, 70, 34, 2.6, '#d9f03c');
+    led(c, String((s.m || 0)/1000 | 0).padStart(6, '0'), 14, 50, 9, '#ff4632', '#2a1917');
+  }});
+
+  // 依臺鐵 114 年新駕駛模擬器出國報告的 1:1 面板照片：四塊面板、定速型主控制器在右、司軔閥在右翼、台面左半的鈕。
+  // 內裝、座椅與左前柱照首航照片；尺寸與刻度的細節是示意
   const emu900 = {
-    sketch:true, vmax:130, floor:1.15, eye:[-.45, 1.4, 1.3], wiper:'emu900',
-    colors:{wall:0xe2e3de, ceil:0xebebe7, floor:0x7f8485, desk:0x2b2e31, panel:0x212427, brow:0x1b1d1f, frame:0x0f1011, kick:0x17181a, rear:0xdcddd8},
+    vmax:130, floor:1.15, eye:[-.45, 1.4, 1.3], look:{down:10}, wiper:'emu900',
+    colors:{wall:0xe2e3de, ceil:0xebebe7, floor:0x7f8485, desk:0x1d1f21, panel:0x24272a, brow:0x1b1d1f, shelf:0x2a2d30, frame:0x0f1011, kick:0x2a2c2f, rear:0xdcddd8},
     shell:{w:2.8, h:2.25, depth:2.2, lean:5, corner:.3},
     front:{sill:1.02, tilt:24, bow:.1, panes:[[-1.18, 1.18, 1.06, 1.78, .18]]},
     side:{panes:[[.95, 1.5, 1.04, 1.78, .17]], rim:{w:.045, h:.01, color:0x121314}},
-    desk:{x:-.33, w:.96, wings:{L:[26, .46]}, bend:.12, panel:[.225, 68]},
-    seats:[{at:[-.45, 1.65], color:0x2242ac}, {at:[.62, 1.4], color:0x2242ac}],
+    desk:{x:-.33, w:1, wings:{L:[30, .44], R:[42, .3]}, bend:.1, panel:[.235, 68], gloss:.2},
+    seats:[{at:[-.45, 1.65], color:0x2242ac}, {at:[.72, 1.4], color:0x2242ac}],
     build(b) {
-      const at = (dx, v = 0) => [dx - .12, v];
-      sign(b, {on:'panelL', at:[-.045, .05]});
-      b.lamp({on:'panelL', at:[-.078, .015], step:[.022, 0], r:.0055, items:[[null, C.green, 'on'], [null, C.yellow, 'late'], [null, C.red, 'open'], [null, C.green, 'closed']]});
-      b.screen({on:'panelL', at:[.095, .005], size:[.142, .1065], draw:talk, hz:2, d:.006});
-      knob(b, 'panel', at(-.275, .055), '通訊'); b.key({on:'panel', at:at(-.275, -.02), kind:'push', r:.012, color:C.white});
-      b.screen({on:'panel', at:at(-.105, .022), size:[.208, .156], draw:dmi, hz:10, edge:.012}); b.screen({on:'panel', at:at(.135, .022), size:[.208, .156], draw:tcms, cars:10, stripe:'#6fbf3f', back:'#0a1526', hz:4, edge:.012});
-      b.lamp({on:'panel', at:at(-.17, -.083), step:[.046, 0], r:.0095, h:.008, below:.0175, items:[...STATE, ['緊急', C.red, 'emergency'], ['切電', C.amber, 'cut'], ['砂', C.white, 'sand'], ['確認', C.yellow, 'ack']]});
-      panel(b, 'num', at(.31, .05), [.118, .1]); speedo(b, {on:'num', at:[0, .002], size:[.092, .069]});
-      radio(b, {on:'panel', at:at(.432, .055)}, .9);
-      b.key({on:'panel', at:at(.52, .06), kind:'mushroom', r:.014});
-      b.lever({type:'power', on:'top', at:at(-.275, .0), grip:'block', wide:.11, deg:[-26, 16], marks:[[1, 'P5'], [.5, ''], [0, 'OFF']]});
-      b.lever({type:'brake', on:'top', at:at(.31, .0), grip:'block', wide:.11, deg:[16, -20, -34], marks:[[0, '緩解'], [1, 'B7'], [1.2, '緊急']]});
-      b.block({name:'plate', on:'top', at:at(.18, -.01), size:[.1, .1, .004], r:.004, color:SILVER, gloss:.5}); wing(b, 'plate', [.015, -.012]); b.key({on:'plate', at:[-.026, .032], kind:'key', r:.008});
-      panel(b, 'deck', at(-.05), [.27, .14], {on:'top'}); b.key({on:'deck', at:[-.1, .03], step:[.042, 0], kind:'toggle', items:[['前燈', 0, 'lights'], ['遠光', 0, 'high'], ['雨刷', 0, 'wiper'], ['室燈', 0, 'cabin']]});
-      b.key({on:'deck', at:[-.1, -.036], step:[.04, 0], r:.011, items:[['', C.green], ['', C.white], ['', C.blue]]}); b.key({on:'deck', at:[.09, -.02], kind:'mushroom', r:.018});
-      // 左前柱三顆圓形件、上緣白色橫樑、鵝頸話筒、助手台
+      const at = (dx, v = 0) => [dx - .12, v], glass = 0x343b40;
+      // 左翼：三只白底方錶、站名顯示器、停留軔機兩顆大鈕、行車調度無線電
+      panel(b, 'left', [.0, .0], [.42, .214], {on:'panelL', color:glass});
+      [[160, () => 108], [30, s => s.safety.lamps.neutral ? 0 : 25], [60, () => 14]].forEach(([max, value], j) => volts(b, 'left', [-.176, .068 - j*.068], {max, value, unit:['V', 'kV', 'A'][j]}));
+      b.print({on:'left', at:[-.085, .088], size:[.07, .018], glow:.6, draw(c, w, h) { box(c, 0, 0, w, h, '#ef8b1e', 1); mark(c, '注意電源', w/2, h*.54, h*.6, {color:'#3a1d05', max:w*.9}); }});
+      b.screen({on:'left', at:[-.085, .058], size:[.094, .024], edge:.003, d:.004, hz:1, back:'#1a0c0c', draw(c, s, w, h) { mark(c, s.leg.to || '回送', w/2, h*.54, h*.84, {color:'#ff4a4a', weight:700, max:w*.92}); }});
+      [[-.122, .026, C.white], [-.085, .026, C.yellow], [-.05, .02, C.green], [-.122, .002, C.white], [-.085, .002, C.red]].forEach(([u, v, color]) => b.key({on:'left', at:[u, v], r:.0055, color}));
+      ringed(b, 'left', [-.11, -.062], C.red); ringed(b, 'left', [-.06, -.062], C.green); b.label({on:'left', at:[-.085, -.09], text:'停留軔機　緊軔　鬆軔', h:.008});
+      b.screen({on:'left', at:[.092, .024], size:[.19, .1425], draw:talk, hz:2, edge:.005, d:.005}); b.key({on:'left', at:[.05, -.078], step:[.036, 0], r:.0075, items:[['', C.blue], ['', C.blue], ['', C.blue]]});
+      // 正面三塊：列車資訊、ATP 與兩只圓錶、燈與紅字車速
+      panel(b, 'info', at(-.215), [.305, .2], {color:0x5d6467}); b.screen({on:'info', at:[.006, .002], size:[.21, .1575], draw:tcms, cars:10, stripe:'#6fbf3f', hz:4, edge:.004, d:.004});
+      b.key({on:'info', at:[.134, -.03], r:.006, color:C.white}); for (const v of [.02, 0, -.02]) b.key({on:'info', at:[-.128, v], r:.004, color:C.light});
+      panel(b, 'atp', at(.105), [.305, .2], {color:glass}); b.screen({on:'atp', at:[-.04, 0], size:[.2, .15], draw:dmi, hz:10, edge:.005, d:.005}); black(b, 'atp', [.111, -.008], {r:.028, gap:.047});
+      panel(b, 'aux', at(.425), [.305, .2], {color:glass});
+      [[C.green, 'closed'], [C.red, 'emergency'], [C.white, 'cut'], [C.green, 'on'], [C.red, 'open'], [C.white, 'warn'], [C.amber, 'electric'], [C.red, 'brake'], [C.white, 'sand']].forEach(([color, bind], j) => b.lamp({on:'aux', at:[-.13 + j%3*.026, .078 - (j/3 | 0)*.031], r:.0055, h:.0062, below:.0125, color, bind, text:['車門', '緊急', '切電', '供電', '門開', '警示', '電軔', '軔機', '撒砂'][j]}));
+      redspeed(b, {on:'aux', at:[-.012, .048]}); alarm(b, {on:'aux', at:[.092, .052]}, .84);
+      dialed(b, 'aux', [-.122, -.048], {r:.0125, text:'閱讀燈'}); dialed(b, 'aux', [-.074, -.048], {r:.0125});
+      [[C.green, '升弓'], [C.yellow, '切斷'], [C.red, '降弓'], [C.yellow, '復位']].forEach(([color, text], j) => { ringed(b, 'aux', [-.03 + j*.035, -.05], color, {r:.0095}); b.label({on:'aux', at:[-.03 + j*.035, -.074], text, h:.0085}); });
+      dialed(b, 'aux', [.125, -.012], {r:.0105}); dialed(b, 'aux', [.125, -.062], {r:.0105, bind:'cabin', text:'室燈'});
+      b.key({on:'panelR', at:[.02, .04], kind:'mushroom', r:.017});
+      // 台面左半：頭燈兩顆、電氣喇叭、ATP 確認；下排空調、通話、汽笛、除霧、雨刷
+      const label = (u, v, text) => b.label({on:'top', at:at(u, v), text, h:.0085});
+      knob(b, 'top', at(-.225, .05), '前燈'); knob(b, 'top', at(-.168, .05), '遠光');
+      b.key({on:'top', at:at(-.106, .05), r:.018, color:C.yellow, bind:'horn'}); label(-.106, .02, '電氣喇叭'); b.key({on:'top', at:at(-.052, .05), r:.018, color:C.red, bind:'ack'}); label(-.052, .02, 'ATP確認');
+      dialed(b, 'top', at(-.28, -.035)); b.key({on:'top', at:at(-.225, -.035), r:.013, color:C.blue, bind:'call'}); label(-.225, -.06, '通話');
+      b.lever({on:'top', at:at(-.168, -.035), grip:'ball', bind:'horn', deg:[0, 18], len:.04, plate:[.044, .044], marks:[]}); label(-.168, -.066, '汽笛');
+      ringed(b, 'top', at(-.112, -.035), C.yellow, {r:.013}); label(-.112, -.064, '除霧'); knob(b, 'top', at(-.056, -.035), '雨刷');
+      drum(b, {type:'speedset', at:at(.275, -.015), size:[.19, .15], color:0xc4c6c1, len:.112, wide:.12, scale:speeds(130)});
+      ball(b, {on:'topR', at:[.0, .0], block:.006});
+      // 左前柱三顆圓形件、上緣白色橫樑、鵝頸話筒、右手邊的白色扶手台與助手台
       for (const v of [0, .075, .15]) b.round({on:'front', at:[-1.29, 1.32 + v], seg:18, color:0x24272a, gloss:.5, prof:[[.031, 0], [.031, .012], [.026, .016], [.022, .008], [0, .008]]});
       b.print({on:'front', at:[-1.29, 1.58], size:[.06, .09], glow:.2, draw(c, w, h) { box(c, 0, 0, w, h, '#f4f4ee', 1); for (let y = 10; y < h - 6; y += 9) line(c, 6, y, w - 6, y, 2, '#8d9296'); }});
       b.block({at:[0, 1.96, .46], size:[2.4, .16, .1], r:.03, color:0xe6e7e2}); b.block({at:[0, 1.85, .48], size:[1.9, .03, .02], r:.008, step:9, color:0xcfd1cc});
-      mic(b, 'shelf', [-.457, -.143], .18);
-      b.block({name:'aside', at:[.8, 0, .55], face:[0, 90], size:[1.15, .95, .9], r:.03, color:0x24272a});
-      b.block({name:'aux', on:'aside', at:[-.2, .3], size:[.5, .22, .08], r:.01, color:0x1d2022}); b.key({on:'aux', at:[-.16, .02], step:[.08, 0], kind:'square', r:.014, items:[['', C.green], ['', C.white], ['', C.amber], ['', C.white]]});
+      mic(b, 'shelf', [-.4, -.16], .16);
+      b.block({name:'aside', at:[.88, 0, .55], face:[0, 90], size:[.86, .95, 1.0], r:.03, color:0x24272a});
+      b.block({name:'arm', at:[.36, .2, 1.36], face:[0, 90], size:[.2, .62, .72], r:.05, color:0xd9d6cb, gloss:.2});
       tread(b, 0, 1.4, 2.4, 1.2, '#a4a9a9', '#d6dad9');
+    },
+  };
+
+  // 依臺鐵 114 年電力機車監造出國報告的駕駛室照片：黑色儀表板三片螢幕、右轉角兩只圓錶、右邊一整塊直立面板、銀灰台面。
+  // 窗邊深灰鑄件上斜出一支紅色圓柱握把的軔機照外觀照片，刻度是示意
+  const e500 = {
+    vmax:130, floor:1.6, eye:[-.62, 1.42, 1.46], look:{down:14, turn:9}, wiper:'emu800',
+    colors:{wall:0xd2d6d7, front:0xb9c0c2, ceil:0xc3c9cb, floor:0x3f6076, desk:0x9a9fa1, panel:0x1c1e20, brow:0x202325, shelf:0xb4b8b8, kick:0x4a4f52},
+    shell:{w:2.8, h:2.2, depth:2.3, corner:.24},
+    front:{sill:1, tilt:12, bow:.3, panes:[{pts:[[-1.02, 1.02, .16], [1.02, 1.02, .16], [1.22, 1.24], [1.25, 1.62], [1.04, 1.88], [-1.04, 1.88], [-1.25, 1.62], [-1.22, 1.24]], r:.07}], rim:{w:.05, h:.016, color:C.black}},
+    side:{panes:[[.62, 1.52, 1.02, 1.74, .03]], rim:{w:.05, h:.016}},
+    desk:{x:-.62, w:.98, wings:{L:[24, .2], R:[42, .24]}, bend:.05, panel:[.235, 70], top:[.24, 3], brow:[.03, .02], gloss:.45},
+    seats:[{at:[-.62, 2.0], color:0x3b3a4c}, {at:[.86, 1.75], color:0x3b3a4c}],
+    rounds:[{at:[-.02, 1.79, .42], face:[0, -90], prof:[[.045, 0], [.045, .02], [.036, .045], [.018, .06], [0, .064]], color:C.white, gloss:.6}],
+    blocks:[{at:[-.02, 1.86, .37], size:[.13, .12, .12], r:.012, color:0x8d9496}],   // 吊在窗上緣的攝影機
+    prints:[{on:'front', at:[.86, 1.74], lift:-.014, size:[.3, .1], draw(c, w, h) { c.translate(w, 0); c.scale(-1, 1); mark(c, 'E500', w/2, h/2, h*.9, {color:'#eef1f1'}); }}],   // 印在玻璃外側，從裡面看是反的
+    build(b) {
+      for (const k of ['left', 'right']) b.block({on:k, at:[1.06, 1.38], size:[.045, .74, .014], lift:-.012, r:.002, color:C.rubber, gloss:.2});
+      const black2 = 0x1f2224;
+      // 三片螢幕：無線電、ATP、機車狀態
+      b.screen({on:'panelL', at:[.02, .01], size:[.15, .176], draw:talk, hz:2, edge:.01, d:.012});
+      b.screen({on:'panel', at:[-.27, .008], size:[.222, .1665], draw:dmi, hz:10, edge:.02, d:.016, frame:0x26303a});
+      panel(b, 'ddu', [.11, .002], [.36, .222], {color:black2}); b.screen({on:'ddu', at:[-.03, .006], size:[.226, .1695], draw:ddu, hz:4, edge:.006, d:.004});
+      b.block({on:'ddu', at:[.13, .0], size:[.016, .07, .003], r:.002, step:9, color:0x9aa0a2});
+      // 右轉角：兩只圓錶與最上面的紅色緊急鈕
+      panel(b, 'air', [.0, -.004], [.17, .222], {on:'panelR', color:black2}); black(b, 'air', [0, -.004], {r:.036, gap:.05, name:false}); b.key({on:'shelfR', at:[-.02, -.03], kind:'mushroom', r:.015});
+      // 銀灰台面：左邊蘑菇與三顆小鈕，中間主控制器，右邊燈與開關
+      b.key({on:'top', at:[-.40, .085], r:.013, color:C.yellow}); b.key({on:'top', at:[-.33, .085], r:.02, color:C.red, bind:'eb'}); b.key({on:'top', at:[-.265, .085], step:[.05, 0], r:.011, items:[['', C.red], ['', C.green]]});
+      drum(b, {type:'power', deg:[-38, 26], at:[-.045, -.012], size:[.2, .17], color:0xb7babb, len:.112, wide:.15, scale:Array.from({length:11}, (_, j) => [j/10, j%2 ? '' : j*10])});
+      b.block({name:'keys', on:'top', at:[.27, .0], size:[.36, .2, .003], r:.004, step:9, color:0xa9adae, gloss:.5});
+      [[C.red, 'emergency', '緊急'], [C.red, 'open', '車門'], [C.red, 'cut', '切電'], [C.amber, 'warn', '警示']].forEach(([color, bind, text], j) => b.lamp({on:'keys', at:[-.075 + j*.048, .068], r:.0115, h:.0085, below:.021, color, bind, text}));
+      b.key({on:'keys', at:[-.135, .03], r:.018, color:C.yellow, bind:'horn'}); b.lever({on:'keys', at:[-.13, -.045], grip:'ball', bind:'sand', deg:[0, 18], len:.035, plate:[.034, .034], marks:[]});
+      const box2 = (u, v, bind, text) => { b.block({on:'keys', at:[u, v], size:[.032, .032, .004], r:.002, step:9, color:C.black}); b.key({on:'keys', at:[u, v], lift:.004, kind:'rotary', r:.0095, color:C.black, bind}); if (text) b.label({on:'keys', at:[u, v - .0235], text, h:.0085, color:'#15181a'}); };
+      box2(-.075, .018, 'lights', '前燈'); for (const [j, bind] of ['electric', 'hold', 'ack'].entries()) b.lamp({on:'keys', at:[-.027 + j*.048, .018], r:.0115, color:C.amber, bind}); box2(.117, .018, 'wiper', '雨刷'); box2(.16, .046);
+      b.key({on:'keys', at:[-.075, -.046], r:.0135, color:C.blue, bind:'ack'}); [['high', '遠光'], [undefined, '暖氣'], [undefined, '除霧'], ['cabin', '室燈']].forEach(([bind, text], j) => box2(-.027 + j*.05, -.046, bind, text));
+      // 左手邊的軔機座：自閥在上、單閥在台面
+      pod(b, {name:'cast', at:[-1.13, 1.0, .84], face:[14, 66], size:[.13, .25, .16], r:.03, color:0x3b4144, gloss:.3});
+      b.lever({type:'brake', on:'cast', at:[0, .02], wide:.085, len:.12, plate:[.07, .17], marks:[[0, '緩解'], [1, '常用'], [1.2, '緊急']]});
+      b.lever({type:'independent', kind:'tilt', grip:'ball', on:'top', at:[-.36, -.01], deg:[-22, 24], len:.075, plate:[.05, .12], color:C.black, marks:[]});
+      // 右邊直立的黑色面板，朝司機斜過來；下面是藍色小桌
+      b.block({name:'rack', at:[.43, 1.035, 1.0], face:[-64, 14], size:[.62, .35, .09], r:.02, color:0x8f9496, gloss:.4}); b.block({at:[.56, .86, 1.0], face:[-64, 0], size:[.62, .9, .1], r:.01, color:0x7d8385, gloss:.3});
+      panel(b, 'r1', [-.2, .078], [.19, .15], {on:'rack', color:black2}); panel(b, 'r2', [-.2, -.08], [.19, .15], {on:'rack', color:0x1d2b3a});
+      panel(b, 'r3', [.005, .078], [.2, .15], {on:'rack', color:black2}); panel(b, 'r4', [.005, -.08], [.2, .15], {on:'rack', color:black2}); panel(b, 'r5', [.2, 0], [.15, .31], {on:'rack', color:C.black});
+      [C.red, C.black, C.green].forEach((color, j) => ringed(b, 'r1', [-.07 + j*.034, .046], color, {r:.009})); b.key({on:'r1', at:[.034, .046], r:.012, color:C.yellow}); b.key({on:'r1', at:[.074, .046], kind:'square', r:.012, color:C.black});
+      for (let j = 0; j < 3; j++) b.key({on:'r1', at:[-.07 + j*.026, .004], kind:'rotary', r:.0095, color:C.black}); for (const u of [.026, .068]) b.key({on:'r1', at:[u, -.028], kind:'square', r:.0125, color:C.black});
+      redspeed(b, {on:'r2', at:[.012, .006], size:[.104, .084]}); b.lamp({on:'r2', at:[-.068, -.046], r:.006, color:C.green, bind:'on'});
+      sign(b, {on:'r3', at:[.006, .028], size:[.13, .042]}); b.key({on:'r3', at:[-.05, -.044], kind:'rotary', r:.009, color:C.light}); b.key({on:'r3', at:[-.022, -.044], step:[.019, 0], kind:'square', r:.006, items:[['', C.yellow], ['', C.green], ['', C.red], ['', C.white], ['', C.blue]]});
+      alarm(b, {on:'r4', at:[0, 0]}, 1.3);
+      for (const v of [.1, .02]) dialed(b, 'r5', [0, v], {r:.017}); b.round({on:'r5', at:[0, -.066], seg:20, color:0x2b2e30, gloss:.4, prof:[[.026, 0], [.026, .006], [.019, .007], [.019, .002], [0, .002]]}); b.label({on:'r5', at:[0, -.112], text:'插座', h:.0095});
+      b.block({name:'shelf2', at:[.27, .74, 1.24], face:[26, 90], size:[.26, .56, .05], r:.02, color:0x1c57a8, gloss:.5});
+      b.block({name:'side', at:[.92, .1, .62], face:[0, 90], size:[.8, .72, .86], step:.3, r:.012, color:0x98a2a6, gloss:.5});
+      b.phone({on:'right', at:[.5, 1.5], color:C.black});
+      tread(b, 0, 1.6, 2.4, 1.3, '#3c5f7a', '#7f9fb2');
     },
   };
 
@@ -490,5 +615,6 @@
     },
   };
 
-  window.DriveCab.add({emu600, emu700, emu800, emu900, emu3000, temu2000});
+  window.DriveCabParts.modern = {dmi, talk, panel, ringed, dialed, alarm, mic, black};   // 新柴電機車的台面也用這幾件
+  window.DriveCab.add({emu600, emu700, emu800, emu900, emu3000, temu2000, e500});
 })();

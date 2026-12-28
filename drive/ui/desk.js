@@ -3,6 +3,7 @@ import { t, lang, pickText, stationName, lineName } from '../i18n/index.js';
 import { h, picture, ends, nameBits } from './menu.js';
 import { store } from './controls.js';
 import { loadLines } from '../core/lines.js';
+import { carsOf } from '../core/consist.js';
 import { underground } from '../core/track.js';
 
 const WIDE = '(min-width: 1100px) and (min-height: 640px) and (hover: hover) and (pointer: fine)';   // index.html 掛 desk.css 的條件要一樣
@@ -158,10 +159,12 @@ function build(host, dirs, trip) {
   const A = { name: make('b'), far: make('span') }, B = { name: make('b'), far: make('span') }, run1 = make('i', 'dk-run'), strip = make('div', 'dk-strip', make('i', 'dk-rail'), run1), map = make('div', 'dk-map');
   const rows = Array.from({ length: ROWS }, () => { const row = { name: make('b'), time: make('span') }; row.el = make('li', '', row.name, row.time); return row; });
   const list = make('div', 'dk-list', make('span', '', t('desk.next')), make('ol', '', rows.map((r) => r.el)));
+  // 自己漆過的列車：原廠色的照片換成前兩節的側面小圖
+  const mine = config.mine?.design, coat = mine && (mine.pattern || Object.keys(mine.paint ?? {}).length) ? h('canvas', { class: 'dk-coat' }) : null;
   const head = h('button', { type: 'button', class: 'dk-train dh-card' },
     make('span', 'dk-kick', lineName(first.system) + (more ? `・${more}` : '')),
     make('span', 'dk-name', tag && make('em', '', tag), make('b', '', title)), ends(route.from, route.to),
-    make('span', 'dk-car', picture(vehicle), make('span', '', about)));
+    make('span', 'dk-car', coat ?? picture(vehicle), make('span', '', about)));
   head.style.setProperty('--line-color', first.color);
   run1.innerHTML = ARROW;
   const swatch = make('i', 'dm-tag');
@@ -177,7 +180,10 @@ function build(host, dirs, trip) {
 
   let move = null, drawn = '', ran = '', townOf = null, looked = -1e9, seen = '', dead = false, geo = null;
   // 視窗大小變了才重畫；只剩一條縫就整張收掉
+  let paint = null;
+  if (coat) import('../../rail-3d/livery-paint.js').then((x) => { paint = x.drawTrain; redraw(); }).catch(console.warn);
   const redraw = () => {
+    if (paint && coat.clientWidth) { paint(coat, { ...mine, model: config.mine.modelId }, carsOf(config.mine).slice(0, 2)); paint = null; }   // 收著的時候量不到寬度，展開才畫
     map.classList.remove('none');
     const flat = map.clientHeight < 40, key = flat ? '' : `${map.clientWidth}×${map.clientHeight}`;
     map.classList.toggle('none', flat);

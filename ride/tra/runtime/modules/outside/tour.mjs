@@ -64,7 +64,7 @@ export const tour = id => p => { const P = PAINT[id], F = p.floor + .13; return 
   belts: [...Array.from({ length: 7 }, (_, i) => [F + .045 + i * .09, .09, mix(P.fade, P.skin, (i + .5) / 7)]), ...[1.83, 1.70, 3.02].map(y => [y, .012, P.line])] }; };
 
 // ── 從車外看進去的客室 ──
-export const kitOf = id => { const S = CARS[id]; return { model: 'emu500', n: 4, room: 0, own: true, tour: id, tint: tour(id), seat: 'tub', cloth: css(S.cloth), floor: css(S.floor), wall: css(S.wall), low: css(S.wall), end: css(S.end), ceil: css(S.duct), roof: css(S.roof), warm: true }; };
+export const kitOf = id => { const S = CARS[id]; return { model: 'emu500', form: id, n: 4, room: 0, own: true, tour: id, tint: tour(id), seat: 'tub', cloth: css(S.cloth), floor: css(S.floor), wall: css(S.wall), low: css(S.wall), end: css(S.end), ceil: css(S.duct), roof: css(S.roof), warm: true }; };
 export function furnish(b, L, kit) {
   const S = CARS[kit.tour], F = L.F, X = x => -x * L.f * L.W / 1.319, cloth = kit.cloth, post = css(S.post), clear = (d, l) => { const z = L.to(d); return z - l / 2 > L.A + .1 && z + l / 2 < L.B - .1; };
   const box = (x, d, w, l, y0, y1, col, kind = 0) => { const z = L.to(d); b.box(X(x) - w / 2, X(x) + w / 2, F + y0, F + y1, z - l / 2, z + l / 2, col, kind); };

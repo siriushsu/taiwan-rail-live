@@ -72,6 +72,7 @@
   // 先編譯好、把貼圖送上顯示卡再露面，列車才不會頓一下
   function prepare(m, scene) {
     const {renderer, camera} = w.lean90, {material} = m.P.mesh;
+    if (w.ready90) { m.ready = w.ready90(m.P.mesh); return; }
     if (!m.sent) { m.sent = true; renderer.compile(m.P.mesh, camera, scene); return; }
     if (!renderer.properties.get(material).currentProgram?.isReady()) return;
     if (material.map) renderer.initTexture(material.map);

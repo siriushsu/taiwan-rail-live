@@ -5,7 +5,7 @@ import { takeover } from '../core/takeover.js';
 import { inTainan, underground } from '../core/track.js';
 import { status as unlocked, suggest } from '../core/unlock.js';
 import { GROUPS } from '../data/unlocks.js';
-import { VEHICLES, byId } from '../data/vehicles.js';
+import { VEHICLES, SCENE_ONLY, byId } from '../data/vehicles.js';
 import { goalText } from './coach.js';
 import { commit, look, rival } from '../core/rank.js';
 import { isWeek, later, monday, weekly } from '../core/weekly.js';
@@ -407,9 +407,10 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
     // ── 自由模式：挑情境 → 看規則、換路線換車 → 出發 ──
     const book = createBook();
     const allowed = (v, dir) => v && !v.free && data.status(v, dir.id);   // 雪橇沒有速限、不看號誌，不進情境
+    const pool = () => s.scene ? [...data.vehicles, ...SCENE_ONLY] : data.vehicles;   // 還沒載客的新車只有自由模式挑得到
     const carOn = (line, dir) => {
       const all = unlocked(progress), fits = v => allowed(v, dir) && all.open(v.id), last = data.byId(s.vehicles[line.key] ?? null);
-      return fits(last) ? last : data.vehicles.filter(fits).sort((a, b) => (data.status(b, dir.id) === 'real') - (data.status(a, dir.id) === 'real') || (b.active !== false) - (a.active !== false))[0] ?? null;
+      return fits(last) ? last : pool().filter(fits).sort((a, b) => (data.status(b, dir.id) === 'real') - (data.status(a, dir.id) === 'real') || (b.active !== false) - (a.active !== false))[0] ?? null;
     };
     const lineOf = dirId => data.lines.find(l => l.dirs.some(d => d.id === dirId));
     // 環島：現在這一棒從哪站到哪站。沒開過、或開完一圈了，就照選的方向與起站重新開始
@@ -617,11 +618,11 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
     function viewVehicles() {
       const all = unlocked(progress), card = v => vehicleCard(v, all), { page } = s, real = v => data.status(v, s.dir.id) === 'real';
       // 手上能開的在前：上次開的、這條線跑過的、還在跑的。替代的只補到兩款，其他的收在下面
-      const rank = v => 4 * (v.id === s.vehicles[s.line.key]) + 2 * real(v) + (v.active !== false);
-      const ready = data.vehicles.filter(v => all.open(v.id) && (s.scene ? allowed(v, s.dir) : data.status(v, s.dir.id))).sort((a, b) => rank(b) - rank(a)).filter((v, i) => real(v) || i < 2);
+      const rank = v => 4 * (v.id === s.vehicles[s.line.key]) + 2 * (real(v) || !!v.sceneOnly) + (v.active !== false);
+      const ready = pool().filter(v => all.open(v.id) && (s.scene ? allowed(v, s.dir) : data.status(v, s.dir.id))).sort((a, b) => rank(b) - rank(a)).filter((v, i) => real(v) || i < 2);
       const soon = v => all.order.indexOf(v.id) + 1 || VEHICLES.length;      // 最快拿得到的在前
       const later = data.vehicles.filter(v => real(v) && !all.open(v.id)).sort((a, b) => soon(a) - soon(b));
-      const rest = data.vehicles.filter(v => !ready.includes(v) && !later.includes(v) && (!s.scene || allowed(v, s.dir)))
+      const rest = pool().filter(v => !ready.includes(v) && !later.includes(v) && (!s.scene || allowed(v, s.dir)))
         .sort((a, b) => all.open(b.id) - all.open(a.id) || !!data.status(b, s.dir.id) - !!data.status(a, s.dir.id));
       const cards = h('div', { class: 'dm-cards' });
       const box = searchBox(q => { const found = search(rest, q).map(card); cards.replaceChildren(...(found.length ? found : [nothing()])); });
@@ -915,7 +916,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
       if (at) return openTask('mission', { task, at });
       const line = data.lines.find(l => l.dirs.some(d => d.id === q.get('line'))), dir = line?.dirs.find(d => d.id === q.get('line')), car = data.byId(q.get('car'));
       const a = +q.get('from'), b = +q.get('to');
-      if (!dir || !car || !data.status(car, dir.id) || !(a >= 0 && b > a && b < dir.stations.length)) return;
+      if (!dir || !car || car.sceneOnly || !data.status(car, dir.id) || !(a >= 0 && b > a && b < dir.stations.length)) return;
       Object.assign(s, { mode: 'free', line, dir, fromStop: a, toStop: b });
       useVehicle(car);
     }

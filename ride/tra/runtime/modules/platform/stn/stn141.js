@@ -85,20 +85,12 @@
           live.delete(x);
         }
       }, 1e3);
-      function artOf(T, key, low) {
-        return new Promise((ok, no) => {
-          const img = new Image();
-          img.decoding = "async";
-          img.onload = () => {
-            const t = new T.Texture(img);
-            t.colorSpace = T.SRGBColorSpace;
-            t.anisotropy = low ? 4 : 8;
-            t.needsUpdate = true;
-            ok(t);
-          };
-          img.onerror = () => no(Error("字圖載入失敗 " + key));
-          img.src = (low && ST2 ? ARTLOW : ART) + key + ".webp";
-        });
+      async function artOf(T, key, low) {
+        const { picture } = await import(new URL("../../../../runtime/modules/motion/pic.js", HERE).href), t = await picture(T, (low && ST2 ? ARTLOW : ART) + key + ".webp", true);
+        t.colorSpace = T.SRGBColorSpace;
+        t.anisotropy = low ? 4 : 8;
+        t.needsUpdate = true;
+        return t;
       }
       async function elevated(T, trip, data, key, kind, quick) {
         const [mod, budget, tex] = await Promise.all([kind === "side" ? import(SIDE) : import(ISLAND), import(BUDGET), artOf(T, key, !!trip.style?.low)]);
@@ -283,20 +275,12 @@
           live.delete(x);
         }
       }, 1e3);
-      function artOf(T, key, low) {
-        return new Promise((ok, no) => {
-          const img = new Image();
-          img.decoding = "async";
-          img.onload = () => {
-            const t = new T.Texture(img);
-            t.colorSpace = T.SRGBColorSpace;
-            t.anisotropy = low ? 4 : 8;
-            t.needsUpdate = true;
-            ok(t);
-          };
-          img.onerror = () => no(Error("字圖載入失敗 " + key));
-          img.src = ART + key + ".webp";
-        });
+      async function artOf(T, key, low) {
+        const { picture } = await import(new URL("../../../../runtime/modules/motion/pic.js", HERE).href), t = await picture(T, ART + key + ".webp", true);
+        t.colorSpace = T.SRGBColorSpace;
+        t.anisotropy = low ? 4 : 8;
+        t.needsUpdate = true;
+        return t;
       }
       async function elevated(T, trip, data, key, kind, quick) {
         const [mod, budget, tex] = await Promise.all([kind === "side" ? import(SIDE) : import(ISLAND), import(BUDGET), artOf(T, key, !!trip.style?.low)]);

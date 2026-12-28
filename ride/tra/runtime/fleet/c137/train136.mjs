@@ -5,6 +5,19 @@ import { build136 } from "./parts.mjs";
 import { shellMaterial } from "./material.mjs";
 import { wash136 } from "./wash.mjs";
 export { dimensions };
+// 車身由 Blender 模型另外畫的時候，這裡只負責姿態與遠近排序，不產幾何也不畫貼圖
+function hollow(parts) {
+  const geo = new T.BufferGeometry();
+  for (const [k, n] of [["position", 3], ["normal", 3], ["color136", 3], ["uv", 2], ["tag136", 4]]) geo.setAttribute(k, new T.BufferAttribute(new Float32Array(3 * n), n));
+  geo.setIndex(new T.BufferAttribute(new Uint16Array(3), 1));
+  return { geo, rows: parts.flatMap(() => [[], []]) };
+}
+const dot = () => {
+  const t = new T.DataTexture(new Uint8Array([128, 255]), 1, 1, T.RGFormat);
+  t.needsUpdate = true;
+  return t;
+};
+const blank = () => ({ light: dot(), chroma: dot() });
 export function make(spec) {
   const line = spec.line || globalThis.meet90?.G?.group || new URLSearchParams(location.search).get("line");
   const count = spec.cars?.length ?? spec.count;
@@ -28,10 +41,10 @@ export function make(spec) {
     part.bare = !!spec.bare; // 轉向架由呼叫端自己畫
     if (spec.carNumbers) part.number = spec.carNumbers[i] || "";
   }
-  const { geo, rows } = build136(parts, low);
+  const { geo, rows } = spec.form ? hollow(parts) : build136(parts, low);
   const pose = Array.from({ length: 16 }, () => new T.Matrix4());
   const meta = { model: id, representative: !!parts[0].ext && spec.model === "metro", trainNo: spec.trainNo, destination, count, low, draws: 0, tris: 0, near: [], visible: [] };
-  const atlas = paint(parts, destination, low), material = shellMaterial(parts[0], atlas, pose);
+  const atlas = spec.form ? blank() : paint(parts, destination, low), material = shellMaterial(parts[0], atlas, pose);
   const mesh = new T.Mesh(geo, material), lod = new T.LOD(), wall = wash136(low);
   const eyeMatrix = new T.Matrix4(), viewPose = material.uniforms.viewPose137.value;
   mesh.onBeforeRender = (renderer, scene, camera) => {

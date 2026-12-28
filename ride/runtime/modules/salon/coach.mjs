@@ -19,7 +19,19 @@ export const CARS = {
   // 莒光號：深藍底海浪紋、黃頭枕布、米色側板；紅褐地板、褐色牆、淺色印花窗簾
   'e200-chukuang': { rows: 13, seat: [0x1e3450, 28], cover: [0xe5a913, .17], shell: 0x2d3238, arm: 0xcdbd97, grip: 'loop', back: 'plain', floor: [0x6a3a33, 0x4a3230], wall: 0xb48a5e, end: 0xa87c50, ring: 0xaab0b0, roof: 'dome', lamp: 'panel', warm: 1, drape: 0xcfd3cd, wide: 1 },
   // 藍皮普快：深綠塑膠皮高背椅、黑扶手；米色拱頂、吊扇、藍色窗間牆
-  blue: { name: '普快車（藍皮客車）', rows: 13, seat: [0x23392d, 29], cover: null, shell: 0x23392d, arm: 0x23292a, grip: null, back: 'bare', floor: [0x77736a, 0x5f5c55], wall: 0x4d86b5, sky: 0xc9bb9c, end: 0x4a80ad, ring: 0x9c8f78, roof: 'arch', lamp: 'tube', fans: 1 }
+  blue: { name: '普快車（藍皮客車）', rows: 13, seat: [0x23392d, 29], cover: null, shell: 0x23392d, arm: 0x23292a, grip: null, back: 'bare', floor: [0x77736a, 0x5f5c55], wall: 0x4d86b5, sky: 0xc9bb9c, end: 0x4a80ad, ring: 0x9c8f78, roof: 'arch', lamp: 'tube', fans: 1 },
+  // EMU100：亮藍底小點椅布連扶手一起包、奶油色側板、白頭枕布；藍地毯、椅下深灰綠，淺綠印花窗簾
+  emu100: { rows: 14, seat: [0x1c5cb4, 31], cover: [0xeeeadb, .19], shell: 0x24406e, arm: 0xdfd3a4, pad: 1, grip: null, back: 'net', floor: [0x1d4f7c, 0x3a4240], wall: 0xd6d6cc, end: 0xd3d5c8, ring: 0x9ba0a0, roof: 'dome', lamp: 'panel', drape: 0xa9b8a6, wide: 1 },
+  // 鳴日號：木紋車頂與行李架底、中間奶油色頂板；寶藍與灰色椅交錯、深藍頭枕布，褐紅地毯
+  mingri: { name: '鳴日號（莒光號客車改造）', rows: 13, seat: [0x1f3f9a, 32], mix: [0xa9a7a4, 32], cover: [0x2c3a5c, .19], shell: 0x4b4d55, arm: 0x5b4a40, grip: null, back: 'net', floor: [0x8a5a4a, 0x7d5245], wall: 0x8d604a, pier: 0xcbbfb0, sky: 0x8f6249, deck: 0xe6dccb, end: 0x655850, ring: 0xc9c2b8, roof: 'dome', lamp: 'panel', warm: 1, rack: 0x8d604a, drape: 0xb7b0aa, wide: 1 },
+  // EMU1200：深藍底藍綠碎花、白頭枕布、米灰扶手與提把；藍地板、奶油色車頂與整片斜面行李架、駝色窗簾
+  emu1200: { rows: 14, seat: [0x1d3350, 26], cover: [0xe9e6da, .20], shell: 0x8f918c, arm: 0xa79a80, grip: 'loop', back: 'net', floor: [0x2c5c97, 0x4a5a68], wall: 0xdad6c8, end: 0xe0dccd, ring: 0x2b2d2f, roof: 'dome', lamp: 'panel', rack: 0xd9d3bf, drape: 0xc79f76, wide: 1 },
+  // EMU200（動力車）：草綠燈芯絨、白頭枕布、奶油色扶手側板；深藍地毯、米黃車頂，行李架前緣草綠、底面深褐，紅褐拼色窗簾
+  emu200: { rows: 14, seat: [0x476b22, 25], cover: [0xe4ebe4, .20], shell: 0x34501a, arm: 0xd8cfae, grip: null, back: 'net', floor: [0x1d3557, 0x3b3f3c], wall: 0xc9bfa0, end: 0xd3c8a4, ring: 0xa8acaa, sky: 0xcfc6a2, deck: 0x8d9088, roof: 'dome', lamp: 'panel', rack: 0x5c5046, rim: 0x5d7f35, drape: 0xa06a52, wide: 1 },
+  // EMU300：寶藍絨布、米色頭枕布、灰色椅背與網袋；深紅走道、米色側板與車頂，行李架前緣一道深綠，小碎花窗簾
+  emu300: { rows: 14, seat: [0x1f3fa6, 31], cover: [0xe6dfc4, .20], shell: 0x84878a, arm: 0xcfc7ae, grip: 'loop', back: 'net', floor: [0x6e1f2a, 0x4a4243], wall: 0xe0d9c4, end: 0xd9d1ba, ring: 0x9aa09f, sky: 0xe6dfcf, roof: 'dome', lamp: 'panel', rack: 0xd2cdb9, rim: 0x1c5a4a, drape: 0xa9a88c, wide: 1 },
+  // DR2700：橄欖綠塑膠皮椅與淺一階的椅頂套、銀灰車頂、淺綠窗間牆、紅褐走道、吊扇；車廂正中有一道圓拱門
+  dr2700: { rows: 13, seat: [0x4b4a3a, 29], cover: [0x606c36, .20], shell: 0x46463a, arm: 0x8d9290, grip: null, back: 'bare', floor: [0x7d4038, 0x5d554c], wall: 0x6fa377, pier: 0x8f928e, sky: 0xb4b5ae, end: 0x9a9c97, ring: 0x9da3a2, roof: 'arch', lamp: 'tube', fans: 1, moon: [0x8d908c, 0x74a881], band: 0x2b4a96 }
 };
 
 // 椅布與塑膠皮的花樣，接在內裝材質的編號後面。遠看都收斂成平均色
@@ -49,6 +61,16 @@ export const CLOTH = `
    float y=noise6(flat6*vec2(5.,23.))*.6+noise6(flat6*vec2(13.,41.))*.4;vec3 r=reflect(d6,normalize(n6+vec3(0.,(y-.5)*.25,0.)));
    float run=(in6A.z-P6.y)/max(r.y,.05),x=abs(P6.x+r.x*run),w=.12+.12*run,l=smoothstep(in6A.x-w,in6A.x+w*.5,x)*(1.-smoothstep(in6A.y-w*.5,in6A.y+w,x))*smoothstep(.02,.25,r.y);
    outgoingLight=base6*(.86+.26*y)+vec3(1.,.97,.9)*l*(.05+.22*pow(1.-clamp(-dot(d6,n6),0.,1.),3.));
+  }else if(t6==31.){
+   // 亮藍底的細格，隔幾格一顆深色或白色小點
+   vec2 q=flat6*96.;float aa=length(fwidth(q));vec2 r=vec2(q.x+q.y,q.x-q.y)*.7071,g=abs(fract(r)-.5);float m=smoothstep(.40-aa,.40+aa,max(g.x,g.y));
+   vec2 s=flat6*30.;s.x+=.5*mod(floor(s.y),2.);float d=length(fract(s)-.5),h=hash6(floor(s)),bb=length(fwidth(s));vec3 k=mix(vec3(.86,.90,.94),vec3(1.35,1.30,1.16),m);
+   k=mix(k,h<.72?vec3(.14,.16,.26):vec3(5.5,3.2,1.7),smoothstep(.17+bb,.17-bb,d)*clamp(1.5-bb*2.,0.,1.));outgoingLight=mix(base6*k,base6,clamp(aa*.7-.3,0.,1.));
+  }else if(t6==32.){
+   // 底布上幾道細長的亮線，方向不一
+   vec2 q=flat6*7.5;float aa=length(fwidth(q)),d1=9.,d2=9.;vec2 c=floor(q);
+   for(int i=-1;i<2;i++)for(int j=-1;j<2;j++){vec2 g=c+vec2(i,j),o=g+vec2(hash6(g),hash6(g+7.1))-q;float d=dot(o,o);if(d<d1){d2=d1;d1=d;}else d2=min(d2,d);}
+   float l=smoothstep(.025+aa,.008,sqrt(d2)-sqrt(d1));outgoingLight=base6*(.94+.12*noise6(flat6*70.))*mix(vec3(1.),vec3(1.9,1.8,1.6),l*clamp(1.2-aa*2.,0.,1.));
   }else if(t6==30.){
    // 間接光頂板：靠兩邊的燈槽最亮
    outgoingLight=diffuseColor.rgb*mix(.80,1.16,exp(-max(0.,in6D.x-side6)*9.));
@@ -108,7 +130,7 @@ export function build({ T, b, k, room, group, main, book, spec: S, tier, undo, s
   const metal = flat.find(o => o.material.isMeshPhongMaterial && !o.material.map && o.geometry.index);
 
   // ── 牆、地板、兩端 ──
-  b.tint(solid, S.wall); b.tint(solid.filter(p => p.y > .3), S.sky ?? S.wall); b.tint(back, S.end); b.tint(solid.filter(p => near(p.w, .84, .02)), S.end); b.tint(slab, S.floor[0], 6);
+  b.tint(solid, S.wall); b.tint(solid.filter(p => p.y > .3), S.pier ?? S.sky ?? S.wall); b.tint(back, S.end); b.tint(solid.filter(p => near(p.w, .84, .02)), S.end); b.tint(slab, S.floor[0], 6);
   home(); for (const s of [-1, 1]) face(k, [[s * .44, .004, za], [s * .44, .004, zb], [s * 1.42, .004, zb], [s * 1.42, .004, za]], [0, 1, 0], S.floor[1], 6);
   sweep(k, [[1.405, .14, STEEL], [1.38, .12, STEEL], [1.37, .006, STEEL]], za, zb, 0);
   // 隔間的裝飾：踢腳與門框
@@ -154,7 +176,7 @@ export function build({ T, b, k, room, group, main, book, spec: S, tier, undo, s
     lamp = [.40, .56, 2.19, 1];
   } else {
     const arch = S.roof === 'arch', prof = arch ? [[1.41, 1.80, pale], [1.40, 1.92, pale], [1.33, 2.03, pale], [1.18, 2.125, pale], [.92, 2.20, pale], [.55, 2.255, pale], [0, 2.285, pale]] : [[1.41, 1.80, pale], [1.41, 1.95, pale], [1.37, 2.03, pale], [1.27, 2.105, pale], [1.08, 2.165, pale], [.74, 2.205, pale], [.525, 2.215, pale]];
-    sweep(k, prof, z0, z1, 0); if (!arch) sweep(k, [[.285, 2.215, pale], [0, 2.217, pale]], z0, z1, 0);
+    sweep(k, prof, z0, z1, 0); if (!arch) sweep(k, [[.285, 2.215, S.deck ?? pale], [0, 2.217, S.deck ?? pale]], z0, z1, 0);
     if (arch) { // 一對一對的日光燈管與風扇
       for (let z = za - .9; z > zb + .5; z -= 2.42) for (const s of [-1, 1]) { k.box(s * .50, 2.243, z, .13, .03, 1.02, 0xb9b3a4, 0); for (const e of [-.03, .03]) { k.at(mul(at(s * .50 + e, 2.212, z), rx(PI / 2))); k.lathe(0, 0, 0, [[.0145, -.48], [.0145, .48]], seg, lampHex, 20); home(); } }
       for (let z = zs[0]; z > zb; z -= pitch * 2) seams(prof, z + pitch / 2); lamp = [.43, .57, 2.21, .7];
@@ -168,7 +190,10 @@ export function build({ T, b, k, room, group, main, book, spec: S, tier, undo, s
     }
     // 金屬條行李架、支架與前緣的管子；下面一條鋁料當窗簾軌
     const rail = S.sky ? 0x9b9d98 : 0xb4babc;
-    for (const s of [-1, 1]) {
+    if (S.rack) { // 底面是一整片斜板，前緣收成圓邊
+      sweep(k, [[1.41, 1.735, S.rack], [1.27, 1.752, S.rack], [1.08, 1.80, S.rack], [.955, 1.848, S.rack]], za, zb, 0); sweep(k, [[.955, 1.848, S.rim ?? S.rack], [.925, 1.868, S.rim ?? S.rack], [.918, 1.888, S.rim ?? S.rack], [.93, 1.902, S.rim ?? S.rack]], za, zb, 0);
+      for (const s of [-1, 1]) { face(k, [[s * .93, 1.902, za], [s * .93, 1.902, zb], [s * 1.40, 1.86, zb], [s * 1.40, 1.86, za]], [0, 1, 0], dim, 0); for (let i = 0; i < n; i += 2) k.box(s * 1.13, 1.786, zs[i] + pitch / 2, .30, .004, .010, 0xb7b09b, 0); sweep(k, [[1.412, 1.74, STEEL], [1.372, 1.735, STEEL], [1.366, 1.70, STEEL], [1.412, 1.695, STEEL]], za, zb, 0, [s]); }
+    } else for (const s of [-1, 1]) {
       for (let j = 0; j < 9; j++) k.box(s * (1.385 - j * .046), 1.835 + j * .003, (za + zb) / 2, .011, .010, za - zb - .06, j ? rail : STEEL, 0);
       k.at(mul(at(s * .945, 1.866, (za + zb) / 2), rx(PI / 2))); k.lathe(0, 0, 0, [[.017, -(za - zb) / 2 + .03], [.017, (za - zb) / 2 - .03]], seg, 0xc6cbcc, 0); home();
       for (let i = 0; i <= n; i++) { const z = Math.min(za - .05, Math.max(zb + .05, zs[0] + pitch / 2 - i * pitch)); face(k, [[s * 1.40, 1.70, z], [s * .95, 1.85, z], [s * .95, 1.868, z], [s * 1.40, 1.83, z]], [0, 0, 1], rail, 0); face(k, [[s * 1.40, 1.70, z - .012], [s * .95, 1.85, z - .012], [s * .95, 1.868, z - .012], [s * 1.40, 1.83, z - .012]], [0, 0, -1], rail, 0); face(k, [[s * 1.40, 1.70, z], [s * .95, 1.85, z], [s * .95, 1.85, z - .012], [s * 1.40, 1.70, z - .012]], [0, -1, 0], rail, 0); }
@@ -178,7 +203,7 @@ export function build({ T, b, k, room, group, main, book, spec: S, tier, undo, s
   room.lamp = lamp;
 
   // ── 行李 ──
-  const hues = [0x2c3644, 0x7a3b34, 0x3d4a3c, 0x4b4f55, 0x8a7a58, 0x27303a, 0x5a6d84], up = S.roof === 'shell' ? 1.838 : 1.848;
+  const hues = [0x2c3644, 0x7a3b34, 0x3d4a3c, 0x4b4f55, 0x8a7a58, 0x27303a, 0x5a6d84], up = S.roof === 'shell' ? 1.838 : S.rack ? 1.885 : 1.848;
   for (let z = zs[0]; z > zb + .5; z -= .55 + R() * 1.9) { const s = R() < .5 ? -1 : 1, w = .30 + R() * .22, h = .15 + R() * .10, d = .2 + R() * .06; k.at(mul(at(s * 1.2, up, z), ry(s * PI / 2 + (R() - .5) * .3), at(0, 0, d / 2))); k.pad(w, h, d, .045, hues[R() * hues.length | 0], 0); }
 
   // ── 窗簾 ──
@@ -197,8 +222,9 @@ export function build({ T, b, k, room, group, main, book, spec: S, tier, undo, s
   });
 
   // ── 椅子 ──
-  const rows = rowsOf(S, { w0: zs[0], pitch, n }), [cloth, kind] = S.seat, vinyl = S.back === 'bare';
-  for (const z of rows) for (const x of X) {
+  const rows = rowsOf(S, { w0: zs[0], pitch, n }), vinyl = S.back === 'bare';
+  for (const [r, z] of rows.entries()) for (const [c, x] of X.entries()) {
+    const [cloth, kind] = S.mix && (r + c) % 3 === 1 ? S.mix : S.seat; // 兩種椅布交錯
     const side = Math.sign(x), out = Math.abs(x) > .8, isle = out ? side : -side, base = mul(at(x, 0, z), ry(PI)), rest = base.clone().multiply(at(0, .42, -.165)).multiply(rx(-.13)), rear = rest.clone().multiply(at(0, 0, -.1)).multiply(ry(PI));
     // 椅面、椅背
     k.at(base.clone().multiply(at(0, .45, -.17)).multiply(rx(PI / 2)).multiply(ry(PI))); k.pad(.455, .48, .12, .07, cloth, kind); k.at(base); k.box(0, .305, .05, .41, .05, .38, BLACK, 4);
@@ -221,13 +247,24 @@ export function build({ T, b, k, room, group, main, book, spec: S, tier, undo, s
     k.at(base);
     for (const e of out ? [-.25, .25] : [isle * -.25]) {
       const edge = !out; if (S.back === 'table') { k.box(e, .655, .03, .05, .022, .38, BLACK, 4); k.box(e, .636, .03, .044, .018, .36, 0x8f9496, 0); k.box(e, .49, -.14, .032, .3, .07, S.arm, 4); continue; }
-      k.at(base.clone().multiply(at(e, .625, -.16)).multiply(rx(PI / 2)).multiply(ry(PI))); k.pad(.052, .36, .035, .018, BLACK, 24); k.at(base); if (vinyl) { k.at(base.clone().multiply(at(e, .47, -.05)).multiply(rx(.35))); k.box(0, 0, 0, .022, .30, .035, 0x8f938f, 0); k.at(base); continue; }
+      k.at(base.clone().multiply(at(e, .625, -.16)).multiply(rx(PI / 2)).multiply(ry(PI))); S.pad ? k.pad(.075, .37, .075, .034, cloth, kind) : k.pad(.052, .36, .035, .018, BLACK, 24); k.at(base); if (vinyl) { k.at(base.clone().multiply(at(e, .47, -.05)).multiply(rx(.35))); k.box(0, 0, 0, .022, .30, .035, 0x8f938f, 0); k.at(base); continue; }
       k.box(e, .575, .0, .042, .038, .33, S.arm, 0); k.box(e, .43, -.12, .034, .28, .08, S.arm, 0);
       if (edge) { k.at(base.clone().multiply(at(e, .20, .245)).multiply(ry(PI / 2))); k.pad(.42, .20, .035, .05, S.arm, 0); k.at(base.clone().multiply(at(e, .40, .16)).multiply(rx(-.5))); k.box(0, 0, 0, .030, .30, .05, S.arm, 0); k.at(base); }
     }
     if (out) { k.at(mul(at(side * .895, 0, z))); k.box(0, .27, .02, .74, .05, .30, BLACK, 4); for (const e of [-.30, .24]) { k.box(side * e, .13, .02, .045, .26, .20, 0x3a3d3f, 0); k.box(side * e, .012, .02, .07, .02, .42, 0x4d5153, 0); } if (S.back !== 'table') { k.at(mul(at(side * .895, .13, z + .30), rx(-.6))); k.box(0, 0, 0, .70, .10, .016, 0x4a4d4c, 0); } }
   }
   home();
+
+  // ── 圓拱門：車廂正中的隔牆，開一個到地板的圓洞 ──
+  if (S.band) sweep(k, [[1.408, 1.70, S.band], [1.40, 1.62, S.band]], za, zb, 0);
+  if (S.moon) {
+    const z = rows[rows.length >> 1] + .47, Y = 1.075, R0 = 1.035, half = .05, N = fine ? 48 : 28, top = [[1.41, 1.80], [1.40, 1.92], [1.33, 2.03], [1.18, 2.125], [.92, 2.20], [.55, 2.255], [0, 2.285]];
+    const wide = y => { if (y <= 1.8) return 1.41; for (let i = 1; i < top.length; i++) if (y <= top[i][1]) return lerp(top[i - 1][0], top[i][0], (y - top[i - 1][1]) / (top[i][1] - top[i - 1][1])); return 0; };
+    const rim = a => { const c = Math.cos(a), s = Math.sin(a); let r = R0; while (r < 2.4 && Y + s * r > .001 && Math.abs(c * r) < wide(Y + s * r)) r += .01; return [c * r, Math.max(0, Y + s * r)]; }, hole = (a, r = R0) => [Math.cos(a) * r, Y + Math.sin(a) * r];
+    for (let i = 0; i < N; i++) { const a = i / N * 2 * PI, c = (i + 1) / N * 2 * PI, A = hole(a), B = hole(c), P = rim(a), Q = rim(c), E = hole(a, R0 + .055), G = hole(c, R0 + .055);
+      for (const e of [-1, 1]) { const q = z + e * half; face(k, [[...A, q], [...B, q], [...Q, q], [...P, q]], [0, 0, e], S.moon[0], 0); if (E[1] > 0 && G[1] > 0) face(k, [[...A, q + e * .006], [...B, q + e * .006], [...G, q + e * .006], [...E, q + e * .006]], [0, 0, e], S.moon[1], 0); }
+      face(k, [[...A, z - half - .006], [...B, z - half - .006], [...B, z + half + .006], [...A, z + half + .006]], [[-Math.cos(a), -Math.sin(a), 0], [-Math.cos(c), -Math.sin(c), 0], [-Math.cos(c), -Math.sin(c), 0], [-Math.cos(a), -Math.sin(a), 0]], S.moon[1], 0); }
+  }
 
   // ── 吊扇 ──
   if (S.fans) for (let z = zs[1]; z > zb + 1; z -= pitch * 3) {

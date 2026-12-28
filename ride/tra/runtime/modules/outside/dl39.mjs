@@ -15,7 +15,7 @@ const vee = (wide, k, drop) => ({ hi: x => BAND[1] - drop[0] * max(0, 1 - abs(x)
 const FRONT = vee(.74, 1.75, [.44, .5]), REAR = vee(.63, 1.2, [.42, .56]);
 
 // ── 畫零件的工具 ──
-function tools(g, low = false) {
+export function tools(g, low = false) {
   const thin = []; let light = false;
   const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], unit = v => { const l = hypot(...v) || 1; return v.map(a => a / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   // 三角形或四邊形；n 給一個方向，或每個角各給一個
@@ -48,10 +48,10 @@ function tools(g, low = false) {
   // 圓角長方形的一圈點
   const rr = (w, h, r, n) => { const out = []; for (const [sx, sy, a0] of [[1, 1, 0], [-1, 1, .25], [-1, -1, .5], [1, -1, .75]]) for (let i = 0; i <= n; i++) { const a = TAU * (a0 + .25 * i / n); out.push([sx * (w / 2 - r) + r * cos(a), sy * (h / 2 - r) + r * sin(a)]); } return out; };
   // 一扇窗：牆上的洞是方的，四角補回圓角，外面一圈膠條，裡面是玻璃。o 是窗中心，u 是牆面上的橫向，n 朝外
-  function pane(o, u, n, w, h, r, wall, { gum = GUM, wide = .024, round = 4 } = {}) {
-    const at = (p, t) => add(add(add(o, u, p[0]), [0, 1, 0], p[1]), n, t), A = rr(w, h, r, round), M = rr(w - wide * .7, h - wide * .7, r - wide * .35, round), B = rr(w - wide * 2, h - wide * 2, max(.012, r - wide), round), K = A.length;
+  function pane(o, u, n, w, h, r, wall, { gum = GUM, wide = .024, round = 4, up = [0, 1, 0] } = {}) {
+    const at = (p, t) => add(add(add(o, u, p[0]), up, p[1]), n, t), A = rr(w, h, r, round), M = rr(w - wide * .7, h - wide * .7, r - wide * .35, round), B = rr(w - wide * 2, h - wide * 2, max(.012, r - wide), round), K = A.length;
     for (let i = 0; i < K; i++) { const j = (i + 1) % K, c = (i / (round + 1) | 0), corner = [[1, 1], [-1, 1], [-1, -1], [1, -1]][c]; if (i % (round + 1) < round) put([at([corner[0] * w / 2, corner[1] * h / 2], 0), at(A[i], 0), at(A[j], 0)], n, wall);
-      const rad = p => { const a = add(u.map(e => e * p[0] / w), [0, 1, 0], p[1] / h); return unit(a); }, ni = rad(A[i]), nj = rad(A[j]);
+      const rad = p => { const a = add(u.map(e => e * p[0] / w), up, p[1] / h); return unit(a); }, ni = rad(A[i]), nj = rad(A[j]);
       put([at(A[i], 0), at(A[j], 0), at(M[j], .012), at(M[i], .012)], [unit(add(ni, n, .5)), unit(add(nj, n, .5)), n, n], gum, IRON); put([at(M[i], .012), at(M[j], .012), at(B[j], -.022), at(B[i], -.022)], [n, n, unit(add(n, nj, -.8)), unit(add(n, ni, -.8))], gum, IRON); }
     const a = w / 2 - wide * .8, b = h / 2 - wide * .8; put([at([-a, b], -.018), at([a, b], -.018), at([a, -b], -.018), at([-a, -b], -.018)], n, '#ffffff', 5, 'cab', [.16, .2, .5, .8]);
   }
@@ -262,9 +262,9 @@ function door(k, s, W, low) {
 }
 
 // ── 角落的暗：鋼板交界、簷下、百葉縫、燈座旁邊。把零件填進小方格，從每個頂點往外看有多少被擋住 ──
-const CELL = .07, NX = 40, NY = 50, NZ = 160, grids = new WeakMap(), DIRS = Array.from({ length: 14 }, (_, i) => { const z = Math.sqrt(1 - (i + .5) / 14 * .96), r = Math.sqrt(1 - z * z), a = i * 2.39996; return [r * cos(a), r * sin(a), z]; });
-function finish(g, c, from, thin, fine) {
-  const grid = fine && grids.get(c) || new Uint8Array(NX * NY * NZ), P = g.p, at = (x, y, z) => { const i = (x + 1.4) / CELL | 0, j = y / CELL | 0, l = (z + 5.6) / CELL | 0; return i < 0 || j < 0 || l < 0 || i >= NX || j >= NY || l >= NZ ? -1 : (l * NY + j) * NX + i; };
+const CELL = .07, grids = new WeakMap(), DIRS = Array.from({ length: 14 }, (_, i) => { const z = Math.sqrt(1 - (i + .5) / 14 * .96), r = Math.sqrt(1 - z * z), a = i * 2.39996; return [r * cos(a), r * sin(a), z]; });
+export function finish(g, c, from, thin, fine, [wide, high, long] = [1.4, 3.5, 5.6]) { // 半寬、高、半長
+  const NX = Math.round(wide * 2 / CELL), NY = Math.round(high / CELL), NZ = Math.round(long * 2 / CELL), grid = fine && grids.get(c) || new Uint8Array(NX * NY * NZ), P = g.p, at = (x, y, z) => { const i = (x + wide) / CELL | 0, j = y / CELL | 0, l = (z + long) / CELL | 0; return i < 0 || j < 0 || l < 0 || i >= NX || j >= NY || l >= NZ ? -1 : (l * NY + j) * NX + i; };
   const f = g.faces; for (let t = 0; t < f.length; t += 3) { const a = f[t], b = f[t + 1], d = f[t + 2]; if (a < from || thin[a - from]) continue; const A = [P[a * 3], P[a * 3 + 1], P[a * 3 + 2]], U = [0, 1, 2].map(e => P[b * 3 + e] - A[e]), V = [0, 1, 2].map(e => P[d * 3 + e] - A[e]), m = Math.ceil(max(hypot(...U), hypot(...V)) / .055) || 1; for (let i = 0; i <= m; i++) for (let j = 0; j <= m - i; j++) { const o = at(A[0] + (U[0] * i + V[0] * j) / m, A[1] + (U[1] * i + V[1] * j) / m, A[2] + (U[2] * i + V[2] * j) / m); if (o >= 0) grid[o] = 1; } }
   grids.set(c, grid);
   for (let v = from; v < P.length / 3; v++) { if (g.tags[v * 4 + 2]) continue; // 有貼圖的不算
@@ -274,14 +274,14 @@ function finish(g, c, from, thin, fine) {
 }
 
 // ── 質感：只有阿里山這款車的著色器才加上這幾段，別款車不受影響 ──
-export const look = swaps => [...swaps,
+const lookIn = gap => swaps => [...swaps, // gap：遠看時縫隙混成的顏色
   ['bool hull90=mode==2||mode==9||mode==10,', 'bool coat39=mode==11||mode==14,hull90=mode==2||mode==9||mode==10||coat39,'],
   ['if(flag136.z>.5) pigment=pow(src.rgb,vec3(2.2));', `if(flag136.z>.5) pigment=pow(src.rgb,vec3(2.2));
  float shut39=flag136.x<.5&&flag136.z<.5?clamp(flag136.z/.49,0.,1.):1.,in39=1.-smoothstep(1.01,1.08,length(face136)),edge39=(1.-clamp(abs(dot(eye,n)),0.,1.))*in39, // 圓管的邊緣像素，法線會算到面外，長度超過 1：不給反光
   fres39=edge39*edge39*edge39*edge39*edge39,far39=mode==14?smoothstep(9.,26.,range):0.,
   calm39=(1.-smoothstep(.1,.45,length(fwidth(n))))*in39; // 細圓管只剩一兩個像素寬時收掉亮點，不然鏡頭一動就一閃一閃
  bool red39=coat39&&pigment.r>pigment.b*4.;
- if(mode==14){if(pigment.r<.03)pigment=mix(pigment,vec3(.16,.012,.012),.8*smoothstep(4.,13.,range));pigment*=.95;shut39=mix(shut39,1.,far39);}`],
+ if(mode==14){if(pigment.r<.03)pigment=mix(pigment,vec3(${gap}),.8*smoothstep(4.,13.,range));pigment*=.95;shut39=mix(shut39,1.,far39);}`],
   ['if(hull90)pigment=mix(pigment,vec3(.3,.265,.21),dust*(1.-.5*wet90));', 'if(hull90)pigment=mix(pigment,vec3(.3,.265,.21),dust*(1.-.5*wet90)*(coat39?.45:1.));'],
   ['vec3 result=pigment*light;', 'vec3 result=pigment*light*shut39;'],
   // 漆面的反光只在很斜的角度才強；天空的藍不留在紅漆上，朝天的面才不會變成粉紅色
@@ -291,6 +291,7 @@ export const look = swaps => [...swaps,
  if(red39)result.b=min(result.b,result.g*1.08);
  if(mode==13){float up=clamp(ref.y*.5+.5,0.,1.);result=pigment*(light*.42+incident*.3*up)+incident*(.09+.7*fres39)+sunCol90*.5*glint;}`]
 ];
+export const look = lookIn('.16,.012,.012'), look2 = lookIn('.02,.02,.023'); // 紅色的林鐵機車、其他顏色的機車
 
 // ── 機車的轉向架：黑色鋼板側框、外置軸箱、螺旋彈簧、煞車拉桿。輪對沿用共用的那份，顏色改成鐵鏽黑 ──
 export const GEAR = { z: [3.2, -3.2], R: .3395, axle: 1.33, rail: .762, make: frame39, tone(set) { const c = set.attributes.color; for (let i = 0; i < c.count; i++) { const v = (c.getX(i) + c.getY(i) + c.getZ(i)) / 3, k = v > .4 ? .17 : v > .1 ? .32 : .5; c.setXYZ(i, c.getX(i) * k * 1.06, c.getY(i) * k, c.getZ(i) * k * .92); } } };

@@ -128,6 +128,7 @@ const indexCode = stripComments(src.index);
 const indexKinds = [...quotedValues(indexKindsMatch[1]),
   ...quotedValues((indexCode.match(/const\s+CHECKIN_SYNC_KINDS\s*=\s*\[([^\]]+)\]/) || [])[1] || ''),
   ...((indexCode.match(/const\s+OWN_SYNC_KIND\s*=\s*'([^']+)'/) || []).slice(1)),
+  ...((indexCode.match(/const\s+OWN_YARD_KIND\s*=\s*'([^']+)'/) || []).slice(1)),
   ...[...stripComments(src.drive).matchAll(/\bkind:\s*'([^']+)'/g)].map((m) => m[1])];
 const readDeleteRule = extractAllow(src.rules, 'read, delete');
 const createUpdateRule = extractAllow(src.rules, 'create, update');

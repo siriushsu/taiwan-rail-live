@@ -197,8 +197,8 @@ for (const p of pools.filter((x) => x.tracks.length)) must(MUSIC[`music.list.${p
 for (const f of families) must(MUSIC[`music.family.${f.id}`]?.[0] === f.zh, `歌單分類 ${f.id} 沒有名字`);
 // 六、規則、刪帳號都認得這份文件
 const rules = file(new URL('../firestore.rules', import.meta.url)), worker = file(new URL('../worker.js', import.meta.url));
-must(rules.match(/'mytrains', 'drive'\]/g)?.length === 4 && rules.match(/kind != 'drive' \|\| request\.resource\.data\.items\.size\(\) <= 60\b/g)?.length === 2, 'firestore.rules 沒有放行開車紀錄');
-must(/for \(const kind of \['mytrains', 'drive'\]\)/.test(worker), 'worker.js 刪帳號沒有刪開車紀錄');
+must(rules.match(/'mytrains', 'drive', 'depot'\]/g)?.length === 4 && rules.match(/kind != 'drive' \|\| request\.resource\.data\.items\.size\(\) <= 60\b/g)?.length === 2, 'firestore.rules 沒有放行開車紀錄');
+must(/for \(const kind of \['mytrains', 'drive', 'depot'\]\)/.test(worker), 'worker.js 刪帳號沒有刪開車紀錄');
 
 if (errors.length) { console.log(`FAIL 開列車的登入與通行證：${errors.length} 項不對\n- ${errors.join('\n- ')}`); process.exit(1); }
 console.log('開列車的登入與通行證檢查通過：兩台相加、換帳號、到期、登入登出、存不進去、同時存、四語與規則都對');

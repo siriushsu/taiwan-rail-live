@@ -460,7 +460,7 @@
       const t0 = performance.now(), { parent } = this;
       if (!T) return;
       kit ||= new Kit();
-      kit.group.visible = parent.visible;
+      kit.group.visible = parent.visible && globalThis.ready90?.(kit.group) !== false;
       if (!parent.visible) return;
       const same = cur && cur !== this && cur.E === this.E && cur.N === this.N;
       if (!this.ready) { this.work(same ? 3 : 8); if (!this.ready && same) return cur.draw(t, eye, parent); if (!this.ready) return; }

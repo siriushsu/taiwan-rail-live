@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 自製列車的帳號同步。守使用者會做的事:手機排車、電腦登入同一帳號看得到、兩邊各發一次車都留著、
-// 換外觀取新的、刪掉傳得過去、車超過六股放待命、換人登入不會把上一個人的車帶進去。
+// 換外觀取新的、刪掉傳得過去、車隊存檔那份超過六股記待命(App 只有六股)、網頁十二股都排得下、換人登入不會把上一個人的車帶進去。
 //
 // 前半是合併規則的純函式(幾秒),含隨機兩台裝置收斂;案例寫成 output/golden/mytrain/sync.json(gitignored),
 // App 移植合併時逐筆比對。後半走真介面:Playwright 一個 context 一台裝置,Firestore 用 Node 端一份共用的
@@ -417,10 +417,10 @@ try {
   await sync(phone.page);
   const eightA = await fleetOf(phone.page), eightB = await fleetOf(pc.page);
   const tracksOf = x => x.trains.map(t => t.track);
-  ok('手機四列加電腦四列:八列都留著,六列有股道、兩列待命', eightA.trains.length === 8 && tracksOf(eightA).filter(t => t === null).length === 2 && new Set(tracksOf(eightA).filter(t => t !== null)).size === 6, js(tracksOf(eightA)));
+  ok('手機四列加電腦四列:八列都留著,車隊存檔裡六列有股道、兩列待命', eightA.trains.length === 8 && tracksOf(eightA).filter(t => t === null).length === 2 && new Set(tracksOf(eightA).filter(t => t !== null)).size === 6, js(tracksOf(eightA)));
   ok('兩台的股道一樣', js(eightA.trains.map(t => [t.id, t.track]).sort()) === js(eightB.trains.map(t => [t.id, t.track]).sort()));
-  ok('地圖上只跑六列', (await onMap(phone.page)).length === 6, String((await onMap(phone.page)).length));
-  ok('機務段車隊數字看得到待命', await phone.page.evaluate(() => ownTrainDepotHost().fleet().standby) === 2);
+  ok('網頁有十二股:八列都在地圖上跑', (await onMap(phone.page)).length === 8, String((await onMap(phone.page)).length));
+  ok('網頁的機務段八列都有股道,沒有待命', await phone.page.evaluate(() => [ownTrainDepotHost().fleet().standby, ownTrainDepotRows().filter(r => r.id).length].join()) === '0,8');
   const standby = eightA.trains.find(t => t.track === null).id, onTrack = eightA.trains.find(t => t.track !== null);
   n = await txns(phone.page);
   await phone.page.evaluate(id => ownTrainDelete(ownTrainRecord(id)), onTrack.id);
@@ -429,13 +429,13 @@ try {
   await sync(phone.page);
   const seven = await fleetOf(pc.page);
   ok('刪一列:待命的車補進空股,兩台一樣', seven.trains.length === 7 && tracksOf(seven).filter(t => t === null).length === 1 && js((await fleetOf(phone.page)).trains.map(t => [t.id, t.track]).sort()) === js(seven.trains.map(t => [t.id, t.track]).sort()), js(tracksOf(seven)));
-  ok('被遞補的車上了地圖', Number.isInteger(trainOf(seven, standby)?.track) && (await onMap(pc.page)).length === 6, js(trainOf(seven, standby)?.track));
+  ok('被遞補的車有股號,剩下七列都在地圖上', Number.isInteger(trainOf(seven, standby)?.track) && (await onMap(pc.page)).length === 7, js(trainOf(seven, standby)?.track));
 
   console.log('\n── 重開頁 ──');
   await pc.page.reload({ waitUntil: 'domcontentloaded' });
   await ready(pc.page);
   await login(pc.page, V);
-  ok('重開頁:車都在,地圖上六列,內容沒變就不寫', (await fleetOf(pc.page)).trains.length === 7 && (await onMap(pc.page)).length === 6
+  ok('重開頁:車都在,地圖上七列,內容沒變就不寫', (await fleetOf(pc.page)).trains.length === 7 && (await onMap(pc.page)).length === 7
     && await pc.page.evaluate(() => window.__io.log.length > 0 && !window.__io.log.some(x => x.wrote.includes('mytrains'))));
 
   console.log('\n── 換人登入 ──');
@@ -449,7 +449,8 @@ try {
   ok('換回來之前先登出:車收掉', await pc.page.evaluate(async () => { await window.__authCb(null); return state.myTrains.length === 0 && MyTrainUI.load().trains.length === 0; }));
   await login(pc.page, V);
   f = await fleetOf(pc.page);
-  ok('換回來,自己的車都在', f.trains.length === 7 && (await onMap(pc.page)).length === 6, `trains=${f.trains.length}`);
+  const back = (await onMap(pc.page)).length;
+  ok('換回來,自己的車都在', f.trains.length === 7 && back === 7, `trains=${f.trains.length} 地圖=${back}`);
 
   const guest = { v: 1, appearance: { haloOn: true, haloSize: 'std' }, device: null, earned: {},
     trains: [{ ...train('my:guest000'), from: 'tra_sched|臺北', to: 'tra_sched|七堵', look: { mark: null, plate: null } }] };

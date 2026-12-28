@@ -243,6 +243,12 @@
     if (id==='xinwuri-complex-v1') return lift(30.2,35,3.5);
     return z;
   }
+  // 菁桐木造站房：山牆與簷板是米白木料、柱與門框深褐，只有牆腳一圈是紅的。
+  function tint(id,part,h) {
+    if (id!=='jingtong-coal') return part.color;
+    if (part.name==='brick') return [.171,.034,.028];
+    return part.name!=='maroon' ? part.color : h>2.9 ? [.52,.48,.40] : [.105,.055,.038];
+  }
   async function load([,tile,rev,id,version,size,components],system) {
     const controller = new AbortController();
     const request = async (file, v) => {
@@ -277,7 +283,7 @@
             const z = components && system === 'tra' ? lifted(id,pos[3*v+2]) : pos[3*v+2];
             ground = Math.min(ground,z);
             xyz.push(pos[3*v],pos[3*v+1],z);
-            colors.push(part.color[0],part.color[1],part.color[2]);
+            colors.push(...tint(id,part,z-(st.components[part.component]?.ground ?? 0)));
             map[v]=xyz.length/3;
           }
           ix[at++]=map[v]-1;

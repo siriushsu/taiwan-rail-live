@@ -232,16 +232,16 @@
   function rail(p, ahead) {
     cur.hits.clear();
     const out = [], now = cur.sim() + ahead, plain = n => String(n || '').replace(/臺/g, '台'), here = plain(p.name), beyond = p.after.map(plain); // 班表寫「臺北」，路線表寫「台北」
-    let part = null; try { part = cur.el.querySelector('iframe').contentWindow.RideSeat.trains.here; } catch {}
+    let T9 = null; try { T9 = cur.el.querySelector('iframe').contentWindow.RideSeat.trains; } catch {}
     for (const tr of state.trains || []) {
       if (tr.sys !== p.sys || tr._cancelled || tr.cancelled || tr.loop || isPlayTrain(tr)) continue;
       const i = tr.stops.findIndex(s => plain(s.name) === here); if (i < 0) continue;
       const s = tr.stops[i], late = liveDelaySec(tr) + blockHoldSec(tr), t = near(day(s.arrSec + late) - day(now)), d = t + s.depSec - s.arrSec;
       if (d < -45 || t > 10800) continue;
-      if (part) { const xy = window.RideFeed.place(tr, i); if (xy && !part(xy, s.stop !== false)) continue; } // 在這座月台看不到的不列，也不會快轉到
-      const ends = i === tr.stops.length - 1, own = tr.stops[i + 1] ? beyond.includes(plain(tr.stops[i + 1].name)) : !beyond.includes(plain(tr.stops[i - 1]?.name));
+      const ends = i === tr.stops.length - 1, xy = T9 && window.RideFeed.place(tr, i); if (xy && !T9.here(xy, s.stop !== false)) continue; // 在這座月台看不到的不列，也不會快轉到
+      const away = s.stop !== false && (ends || !!xy && !T9.ours(xy)), own = tr.stops[i + 1] ? beyond.includes(plain(tr.stops[i + 1].name)) : !beyond.includes(plain(tr.stops[i - 1]?.name));
       const key = String(tr.train) + (tr.stops._prevNight ? '*' : ''); cur.hits.set(key, { train: tr });
-      out.push({ key, own, stop: s.stop !== false, in: t, dep: d, sec: s.arrSec, to: tr.stops.at(-1).name, ends, kind: trainDisplayKind(tr), no: trainDisplayNo(tr) });
+      out.push({ key, own, away, first: !i && s.stop !== false, stop: s.stop !== false, in: t, dep: d, sec: s.arrSec, to: tr.stops.at(-1).name, ends, kind: trainDisplayKind(tr), no: trainDisplayNo(tr) });
     }
     return { next: out.sort((a, b) => a.in - b.in) };
   }
@@ -514,8 +514,8 @@
     rec.sim = () => rec.sim0 + (performance.now() - rec.real0) / 1000;
     const advance = () => {
       let sec = day(rec.sim());
-      if (state.mode === 'sched' && state.trains && typeof _blockSim !== 'undefined' && _blockSim != null) {
-        let dt = near(sec - _blockSim);
+      if (state.mode === 'sched' && state.trains && typeof _blockSim !== 'undefined') {
+        let dt = _blockSim == null ? 0 : near(sec - _blockSim); // 地圖收到乘客回報時會把它清掉，下一次要重新接上，不然前後車從此不再重排
         if (dt > 8) { if (state.clockAtNow) { alignLiveClock(sec); return; } rec.sim0 -= dt; sec = _blockSim; dt = 0; }
         while (dt > 1) { state.simSec = day(_blockSim + 1); updateBlockHolds(); dt -= 1; }
         state.simSec = sec; updateBlockHolds();
@@ -557,16 +557,18 @@
     }
     // 車還沒進站、人也沒在走動的時候，先在背後把那班車的車廂備好（要一兩秒，會頓一下）。連兩班都沒上車就不再先備，等按了上車才備
     // 手機的記憶體放不下兩個場景，不先備
-    let kept = null, idle = 0, keptAt = 0; // 剛走出車門時 keptAt、fitAt 會設在幾秒後：先讓人站穩，再備下一班
+    let kept = null, idle = 0, busy9 = null, keptAt = 0; // busy9：還在備的那班車與開始備的時間。keptAt：剛走出車門時 keptAt、fitAt 會設在幾秒後：先讓人站穩，再備下一班
     const hitOf = b => b.train ? { train: b.train } : b.tr ? { ln: b.ln, tr: b.tr } : { ln: b.ln, core: true, systemId: b.systemId, vehicleId: b.vehicleId };
     function prepare(now) {
       const R = window.RideTransport, S = seat(), on = S?.boarding; if (rec.gone || rec.jump || !S || !R?.stage || small() || !on && now - keptAt < 1000) return; keptAt = now;
-      const n = on ? rec.next.find(n => n.key === on) : R.roomy() && rec.next.find(n => n.stop && !n.ends && n.dep > 6 && n.in < 90 && takes(rec.hits.get(n.key)));
+      const n = on ? rec.next.find(n => n.key === on) : R.roomy() && rec.next.find(n => n.stop && !n.ends && !n.away && n.dep > 6 && n.in < 90 && takes(rec.hits.get(n.key)));
       if (!n) { if (kept) { R.stage(null); kept = null; idle++; } return; }
       if (kept !== n.key && !on && (idle > 1 || n.in > 12 && (S.walking || down))) return;
-      const b = berth(n.key); if (!b || !R.stage(hitOf(b), b.sec, { at: p.name, now: !!on })) return;
+      const b = berth(n.key), got = b && R.stage(hitOf(b), b.sec, { at: p.name, now: !!on }); busy9 = got !== 'loading' ? null : busy9?.key === n.key ? busy9 : { key: n.key, t: now }; if (!got) return;
       if (kept && kept !== n.key) idle++; kept = n.key;
     }
+    // 車已經開著門在等，車廂卻還在備：備車廂的那一兩秒會頓，等備好了才給「上車」，走過去才順。快開了或等太久就不等
+    const soon = n => busy9?.key === n.key && n.dep > 20 && performance.now() - busy9.t < 8000;
     // 月台這一頁的車廂也先換成下一班的車款（要重蓋一次，會頓一下，挑人站著不動的時候做）
     let fitAt = 0; const fit = key => { const tr = rec.hits.get(key)?.train, R = tr && window.S21Rail; return seat()?.cabin?.fit(key, R?.line(tr), R?.legs?.(tr)); };
     function suit(now) {
@@ -582,7 +584,7 @@
       rec.gone = true; rec.key = key; rec.straight = straight; R.unlock(); keys.clear(); hold(); el.classList.add('thru'); el.style.zIndex = 2147480001; // 蓋住地圖上「正在進入列車視角」的提示
       const wait = Object.assign(document.createElement('div'), { className: 'slow', textContent: T('boarding') }); wait.setAttribute('role', 'status'); el.append(wait); const slow = setTimeout(() => wait.classList.add('on'), straight ? 1600 : 9000);
       if (!straight) await fit(key); if (cur !== rec) return;
-      const there = () => rec.straight || !!seat()?.me.aboard || rec.back, eye = { fov: S.me.fov, ms: straight ? 1100 : 1700 }, nap = ms => new Promise(r => setTimeout(r, ms)); let pic = null, veil = null;
+      let landed = false; const there = () => landed || rec.straight || !!seat()?.me.aboard || rec.back, eye = { fov: S.me.fov, ms: straight ? 1100 : 1700 }, nap = ms => new Promise(r => setTimeout(r, ms)); let pic = null, veil = null;
       const door = { eye, carry: !straight && !small() && !!S.cabin?.enter(key, S.me.path?.at(-1)?.[0] ?? S.me.s), gate: async f => {
         const wait = () => { door.carry = false; try { const W = f.contentWindow.RideWindow, b = W.berth(); W.walk({ side: b?.side || f.contentWindow.core90.trip.style.to.side || 1, way: 1, ...eye, hold: true }); } catch {} }; // 接不上：照舊先站在門口，等一下直接疊過去
         if (door.carry) { veil = rec.veil = curtain(f); if (!rec.straight && !rec.back && S.cabin.attach(f.contentWindow)) veil.hide(); else { veil = null; S.cabin.unlink(); wait(); } }
@@ -595,7 +597,7 @@
         const inside = !straight && !!S.cabin?.enter(key, S.me.path?.at(-1)?.[0] ?? S.me.s); if (inside) door.eye = null;
         while (!there() && cur === rec) await nap(50);
         for (let i = 0; inside && i < 300 && S.cabin.phase !== 'ride' && !rec.back && cur === rec; i++) await nap(16);
-        pic = rec.back ? null : await still(world()); if (cur !== rec) return; if (inside) pic?.classList.add('calm'); if (pic) { frame.after(pic); await nap(60); } freeze(); frame.src = 'about:blank';
+        landed = true; pic = rec.back ? null : await still(world()); if (cur !== rec) return; if (inside) pic?.classList.add('calm'); if (pic) { frame.after(pic); await nap(60); } freeze(); frame.src = 'about:blank';
         Object.assign(el.style, { transition: 'none', opacity: .985 }); // 完全蓋住的話，底下的車廂要到淡開那一刻才第一次畫，會停一下、整段淡化就沒了；留一點點透明，讓它先畫好
       }
       if (b.sec != null) {
@@ -684,7 +686,7 @@
     function send(now, rate) {
       const w = world(); if (!w?.RideSeat || !rec.live || rec.still) return;
       const got = list(), base = at(); rec.next = got.next;
-      w.RideSeat.rides = new Set(got.next.filter(n => n.stop && !n.ends && n.in < 3 && takes(rec.hits.get(n.key))).map(n => n.key));
+      w.RideSeat.rides = new Set(got.next.filter(n => n.stop && !n.ends && n.in < (n.first ? 180 : 3) && takes(rec.hits.get(n.key))).map(n => n.key));
       const next = got.next.map(n => ({ ...n, arr: base + (n.seen ?? n.in), dep: base + n.dep }));
       if (feed) { feed.ahead = rec.ahead; const packet = feed.packet(rate, 3), d = packet.at - base; for (const n of next) { n.arr += d; n.dep += d; } w.RideSeat.push({ ...packet, next }); }
       else w.RideSeat.push({ v: 1, at: base, rate, cars: [], runs: {}, next });
@@ -699,7 +701,7 @@
 
     // ── 畫面上的字 ──
     const say = n => {
-      if (!n) return '';
+      if (!n) return ''; if (n.first && n.in > 6 && n.in < 180) return T('here');
       const x = n.stop ? T(n.in > 25 ? 'arr' : 'soon') : T('pass');
       if (n.in <= 0) return n.stop ? T(n.dep > 6 ? 'here' : 'left') : T('passing');
       return n.in < 45 ? T(n.stop ? 'soon' : 'passing') : T('min', { n: Math.max(1, Math.round(n.in / 60)), x: n.stop ? T(feed || p.row ? 'stop' : 'arr') : x });
@@ -707,9 +709,10 @@
     let shown = '', pose = null, quiet = 0;
     // 看得到的那一側優先：面海坐著時，先等海側的車。沿月台方向看時兩側都算
     let floor9; const back = n => { const R = world()?.RideSeat, y = R?.me?.yaw; if (y == null || R.me.lv) return false; const c = Math.cos((y + (R.me.turn || 0)) * Math.PI / 180); return Math.abs(c) > .5 && c > 0 !== !!(R.trains?.over?.(n) ?? n.own); };
-    const ahead = from => rec.next.find(x => x.in > from && !back(x) && x.in < 5400) || rec.next.find(x => x.in > from);
+    // away：停在別座月台、或開到這站為止的車，搭不了。有別班可搭就不快轉到它
+    const ahead = from => rec.next.find(x => x.in > from + (x.first ? 50 : 0) && !x.away && !back(x) && x.in < 5400) || rec.next.find(x => x.in > from && !x.away && x.in < 5400) || rec.next.find(x => x.in > from);
     function paint() {
-      const s = day(at()), clock = fmtHM(Math.floor(s / 60) * 60), n = rec.next.find(x => x.in > -4 && x.in < 40) || rec.next.find(x => x.in <= 0 && x.dep > 0 && !back(x)) || ahead(0), sim = Math.abs(rec.ahead) > 1;
+      const s = day(at()), clock = fmtHM(Math.floor(s / 60) * 60), n = rec.next.find(x => x.in > -4 && x.in < 40 && !x.away) || rec.next.find(x => x.in > -4 && x.in < 40) || rec.next.find(x => x.in <= 0 && x.dep > 0 && !back(x)) || ahead(0), sim = Math.abs(rec.ahead) > 1;
       el.classList.toggle('sim', sim && !rec.jump);
       const text = clock + (sim ? '　' + T('sim') : ''); if ($('.clock').textContent !== text) $('.clock').textContent = text;
       const e = x => String(x).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
@@ -718,7 +721,7 @@
       const w = world(), up = !w?.RideSeat?.seated; if (up !== pose) { pose = up; $('[data-do=pose]').innerHTML = svg(up ? 'sit' : 'up') + `<span>${T(up ? 'sit' : 'up')}</span>`; }
       const low = w?.RideSeat?.hall ? w.RideSeat.crossing ? 'jump' : w.RideSeat.me.lv ? 'deck' : 'hall' : null; if (low !== floor9) { floor9 = low; const b = $('[data-do=hall]'); b.hidden = low === null; el.classList.toggle('hall', low !== null); b.innerHTML = low === null ? '' : svg(low === 'jump' ? 'skip' : low) + `<span>${T(low)}</span>`; } // 上下樓的路上，同一顆變成「直接到」
       $('[data-do=skip]').disabled = !!rec.jump || !ahead(45);
-      const S = w?.RideSeat, on = S?.boarding, open = !S || rec.jump || S.me?.lv || rec.gone ? [] : S.berths || [], can = rec.next.filter(n => open.includes(n.key)), one = rec.next.find(n => n.key === on) || can.find(n => !back(n)) || can[0], b = $('[data-do=board]'), words = one ? T(on ? 'aboard' : 'board') + (on ? '' : '　' + (one.loop ? t(one.to) : T('to', { s: station(one.to, p.sys) }))) : '';
+      const S = w?.RideSeat, on = S?.boarding, open = !S || rec.jump || S.me?.lv || rec.gone ? [] : S.berths || [], can = rec.next.filter(n => open.includes(n.key) && !soon(n)), one = rec.next.find(n => n.key === on) || can.find(n => !back(n)) || can[0], b = $('[data-do=board]'), words = one ? T(on ? 'aboard' : 'board') + (on ? '' : '　' + (one.loop ? t(one.to) : T('to', { s: station(one.to, p.sys) }))) : '';
       if (b.textContent !== words) { b.textContent = words; if (b.hidden === !!one) b.hidden = !one; } b.dataset.key = one?.key ?? ''; if (one && !on && !cam.on && !rec.told && !$('.foot .tip').classList.contains('on')) { rec.told = true; hint($('.foot'), 'hopon'); }
     }
     const voice = () => { $('[data-do=sound]').innerHTML = svg(muted ? 'off' : 'on') + `<span>${T(muted ? 'off' : 'on')}</span>`; $('[data-do=sound]').setAttribute('aria-pressed', String(!muted)); };
@@ -727,7 +730,8 @@
     // ── 快轉：時間在幾秒內流過去，停在下一班快到的時候 ──
     function skip() {
       const n = ahead(45); if (!n || rec.jump) return;
-      const go = n.in - (n.stop ? 24 : 20); rec.jump = { t: performance.now(), from: rec.ahead, go, ms: clamp(2600 + go * 5, 3000, 7000) };
+      const go = n.in - (n.first ? 75 : n.stop ? 24 : 20); // 從這站發車的車已經開著門在等，留多一點時間走過去
+       rec.jump = { t: performance.now(), from: rec.ahead, go, ms: clamp(2600 + go * 5, 3000, 7000) };
       feed?.look(); show(rec.jump.ms + 3000);
     }
     function real() { if (!rec.ahead) return; rec.ahead = 0; rec.jump = null; feed?.look(); env(performance.now(), true); send(performance.now(), 1); show(); }
@@ -793,7 +797,7 @@
       if (rec.jump) {
         const j = rec.jump, k = clamp((now - j.t) / j.ms), f = x => x * x * x * (x * (x * 6 - 15) + 10);
         rec.ahead = j.from + j.go * f(k); rate = 1 + j.go * 30 * k * k * (1 - k) ** 2 / (j.ms / 1000);
-        if (k >= 1) rec.jump = null;
+        if (k >= 1) { rec.jump = null; keptAt = 0; prepare(now); }
         env(now, false, rate); send(now, rate);
       }
       if (rec.under) { // 人還在車上：時刻跟著車上走，月台先不畫
@@ -994,12 +998,12 @@
       const l = LINES[m?.[1]]?.split(' ').map(plain), i = l?.indexOf(plain(t.a.name)), j = l?.indexOf(plain(t.b.name)), end = plain(t.b.name) === plain(a.name) ? t.style.to : t.style.from; return !!((!p.line || end.spec?.stacked || /側式|side/.test(end.spec?.layout || '')) && i >= 0 && j >= 0 && j > i === !!p.back);
     };
     b.onclick = () => { const a = ahead(); if (!a?.id || busy) return; want = want === a.id ? null : a.id; if (!want) drop(); tick(); };
-    const leave = async () => { clearInterval(timer); await R.exit(); clearFollow(); R.stage(null); b.remove(); };
+    const leave = async covered => { clearInterval(timer); await R.exit(covered); clearFollow(); R.stage(null); b.remove(); };
     async function out(a) {
       busy = true; const off = { train: a.s.train, hit: a.s.hit, s: a.at.s, turn: turn(a), since: a.at.since }, nap = ms => new Promise(r => setTimeout(r, ms));
       if (small()) { // 手機：走到車門口，留住那張畫面，車廂收掉才載月台
         // 會換頁的手機把那張畫面先蓋在最上面，換頁時才不會閃
-        const W = a.s.frame.contentWindow; off.look = W.RideWindow.eye?.q.toArray(); if (!off.look) { R.door(-1, { ms: 1100 }); await nap(1050); } off.pic = await still(W); off.pic?.classList.add('calm'); off.clear = leave; clearInterval(timer); if (off.pic && R.platform?.(a.id, a.sys, '', { s: off.s, look: off.look, turn: off.turn, since: off.since, ...pack(off.pic) })) { off.pic.style.cssText = 'position:fixed;inset:0;z-index:2147480001;width:100%;height:100%;object-fit:cover'; document.body.append(off.pic); return; }
+        const W = a.s.frame.contentWindow; off.look = W.RideWindow.eye?.q.toArray(); if (!off.look) { R.door(-1, { ms: 1100 }); await nap(1050); } off.pic = await still(W); off.pic?.classList.add('calm'); off.clear = () => leave(!!off.pic); clearInterval(timer); if (off.pic && R.platform?.(a.id, a.sys, '', { s: off.s, look: off.look, turn: off.turn, since: off.since, ...pack(off.pic) })) { off.pic.style.cssText = 'position:fixed;inset:0;z-index:2147480001;width:100%;height:100%;object-fit:cover'; document.body.append(off.pic); return; }
         if (!open(a.id, off)) { off.pic?.remove(); await leave(); } return;
       }
       off.leave = leave; Object.assign(made.offer, off); if (made.pulled) { if (await made.walkOut(leave)) return; made.veil?.show(); made.el.querySelector('iframe').contentWindow.RideSeat.cabin?.stop(); await smooth(); } else made.meet(off.since);
@@ -1064,7 +1068,7 @@
   }
   // 這一站的車與股道都載好了沒
   const prepared = id => { const p = PLACES[id]; return state.ready && (p.line ? lineOf(p) : state.trains?.some(tr => tr.sys === p.sys) && (p.row || window.railIslandPhysical?.record)); };
-  const until = async ok => { for (let i = 0; i < 300 && !ok(); i++) await new Promise(r => setTimeout(r, 100)); };
+  const until = async ok => { for (let i = 0; i < 1000 && !ok(); i++) await new Promise(r => setTimeout(r, 30)); };
   const pick = ids => new Promise(done => {
     const el = document.createElement('div'), p = PLACES[ids[0]]; el.id = 'seatPick'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
     el.append(Object.assign(document.createElement('b'), { textContent: station(p.name, p.sys) }), Object.assign(document.createElement('span'), { textContent: T('go') }));

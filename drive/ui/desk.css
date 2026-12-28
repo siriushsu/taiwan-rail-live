@@ -33,6 +33,7 @@
 .dk-train .dm-ends i::before, .dk-train .dm-ends i::after { width: 11px; height: 11px; }
 .dk-car { display: flex; align-items: center; gap: 10px; margin-top: 5px; padding-top: 6px; border-top: 1px solid var(--line-faint); color: var(--ink); font-size: calc(13px * var(--ui)); font-weight: 700; }
 .dk-car .dm-pic { flex: none; width: 100px; margin: -5px 0 -6px -4px; aspect-ratio: 1.6; object-fit: cover; }
+.dk-coat { flex: none; width: 100px; }
 .dk-car > span { word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; }
 .dk-train[aria-expanded=false] .dk-car, .dk:has(.dk-train[aria-expanded=false]) > :not(.dk-train) { display: none; }
 

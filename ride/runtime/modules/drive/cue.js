@@ -145,7 +145,9 @@ void main() {
     const {s} = state, way = back ? -1 : 1, here = (trip.through1227 ?? trip).at(s), eye = camera.position, h = clamp(eye.y - here.y, 1.6, 4);
     // 閃爍：還沒照做就一直閃；照做了變淡，外殼幾秒後收掉
     const beat = calm.matches ? 1 : .62 + .38*Math.cos(age*BLINK*Math.PI*2), rest = age < 1.5 ? .85 : .5, place = side(camera, h);
-    board.visible = !!text && !(zone && zone[1] < FAR*h + 5);   // 快到停車點了，留給停車線
+    // 剛做好的先編好再露面，車子才不會頓一下
+    marks.visible = w.ready90?.(marks) !== false;
+    board.visible = !!text && w.ready90?.(board) !== false && !(zone && zone[1] < FAR*h + 5);   // 快到停車點了，留給停車線
     board.material.opacity = urge ? beat : rest;
     u.alpha.value = urge ? .5 + .4*beat : rest;
     u.flow.value = calm.matches ? 0 : flow%5;

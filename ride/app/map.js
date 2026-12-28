@@ -11,6 +11,8 @@
 // 開場包 {v, simSec, rate, now, sys, train, title, date, wallDay, …}
 //   國鐵、高鐵、阿里山  stops:[{name, arr, dep, stop, plannedDwell}]、prevNight；高鐵另有 stations:[{name, d}]（公里）
 //   聖誕老人雪橇        sys 是 tra_sched，另有 sleigh:{day, n}（哪一天的第幾趟）；沿途每站都列，中間站 stop 是 false。沒有 feed
+//   山海號、平原號      sys 是 tra_sched、train 是 8888／8889，stops 是正在跑的那一程（臺北到枋寮或回程）。只開車，沒有 feed
+//   自製列車            另有 mine:{id, name, modelId}。只開車，沒有 feed
 //   捷運、輕軌          id、line:{id, loop, hasShape, stations:[{name, lat, lon, d}], runs:[站間行駛秒]}，
 //                       照時刻表的班次另有 trip:[站序, 秒, …]、tripDay、express
 // 行駛包 {v, simSec, rate, now, self, feed?}
@@ -181,8 +183,16 @@ window.RailRide = (() => {
   function hop() {
     if (!state.ready) { follow(); state.ready = true; since = performance.now(); }
     let q = null;
-    try { q = window.RideDrive.map(); } catch (e) { console.warn('[開車]', e); }
+    try { q = pack.mine ? handMine() : window.RideDrive.map(); } catch (e) { console.warn('[開車]', e); }
     if (performance.now() - since > 1000) depart('map', q);
+  }
+  // 自製列車不在班表裡：連停站表一起交給開車頁（drive/core/mine.js），跟網站的跟車面板給同一份
+  function handMine() {
+    const stops = state.followTrain.stops.map(({ name, arrSec, depSec, stop }) => ({ name, arrSec, depSec, stop }));
+    const { lat, lon, t: sec } = step.self, halt = stops.some(s => s.stop && sec >= s.arrSec && sec < s.depSec);
+    sessionStorage.setItem('railisland.drive.mine', JSON.stringify({ v: 1, ...pack.mine, design: null, sys: pack.sys, stops, map: true,
+      now: { sec, lat, lon, halt, kmh: halt ? 0 : RailRide.kmh ?? 0 } }));
+    return [['mine', 1]];
   }
   // 車窗的時鐘是自己走的（台鐵除外），手機休眠回來可能跟 App 差一截；差多了就原地重新對位
   async function realign() {

@@ -82,9 +82,23 @@ function ownFormation(id){
 // legFrames：頭車麋鹿的腳是另一組網格 xmas-sleigh-legs-0…N-1（奔跑）＋xmas-sleigh-legs-stand（停住），疊在頭車身體上換格（map3d.js）。
 export const XMAS_SLEIGH=spec('xmas-sleigh',[5.0367,8.0431,4.496],3.2,'聖誕老人雪橇',{sleigh:true,legFrames:8,
   template:{id:'xmas-sleigh',parts:['xmas-sleigh-team','xmas-sleigh-sleigh','xmas-sleigh-gift'].map(mesh=>({mesh,flip:false}))}});
+// 機務段設計過的自製列車：塗裝跟著 paint 走，機車頭換了客車與節數就照設計排。設計沒改時物件是同一個，一樣只建一次。
+const COACH_LENGTHS={juguang:20,fuxing:20,bluecoach:20,ppcoach:20,mingricoach:20,alicoach:12},ownDesigned=new WeakMap();
+function ownDesignedFormation(id,design){
+  let f=ownDesigned.get(design);
+  if(f&&f.id===id)return f;
+  const base=ownFormation(id),forest=OWN_FOREST_IDS.includes(id),coach=design.coach;f={...base,paint:{...design,model:id},paintKey:JSON.stringify(design)};
+  if(coach&&COACH_LENGTHS[coach]){
+    const twin=id==='e1000',loco={mesh:id,flip:false};
+    Object.assign(f,{lengths:[forest?10:17,...repeat(design.count,COACH_LENGTHS[coach]),...(twin?[17]:[])],countBasis:'standard',quality:'自己設計的編組',
+      template:{id,parts:[loco,{mesh:coach,flip:false},twin?{mesh:id,flip:true}:{mesh:coach,flip:false}]}});
+  }
+  ownDesigned.set(design,f);
+  return f;
+}
 function baseFormation(v){
   if(v.xmasSleigh)return XMAS_SLEIGH;
-  if(v.modelId)return ownFormation(v.modelId);
+  if(v.modelId)return v.design?ownDesignedFormation(v.modelId,v.design):ownFormation(v.modelId);
   if(v.systemId==='thsr_sched')return FORMATIONS['700t'];
   if(v.systemId==='tra_sched'){
     const cn=v.carName||'',stock=v.stockId;
@@ -127,7 +141,7 @@ export function formationFor(v,mode='actual'){
   const compact=(mode==='three'||base.countBasis==='unknown')&&base.lengths.length>3,
     lengths=compact?[base.lengths[0],base.lengths[Math.floor(base.lengths.length/2)],base.lengths.at(-1)]:base.lengths;
   const countBasis=base.countBasis,actualCarCount=countBasis==='unknown'?null:base.lengths.length;
-  return pair[mode]={...base,lengths,compact,mode,countBasis,actualCarCount,key:[base.id,base.lengths.length,mode,countBasis].join(':'),
+  return pair[mode]={...base,lengths,compact,mode,countBasis,actualCarCount,key:[base.id,base.lengths.length,mode,countBasis,...(base.paintKey?[base.paintKey]:[])].join(':'),
     caption:mode==='three'?'3 節示意':countBasis==='unknown'?'3 節示意 · 當班編組待確認'
       :`${base.lengths.length} ${base.articulated?'分節':'節'} · ${countBasis==='estimated'?'推估編組':'標準編組'}`};
 }
@@ -135,7 +149,7 @@ export function formationFor(v,mode='actual'){
 export function stationDirection(a,b,count,loop=false){let d=b-a;if(!Number.isFinite(d))return null;if(loop&&count>1){if(d>count/2)d-=count;if(d<-count/2)d+=count;}return Math.sign(d)||null;}
 export function tripDirection(tr,count,loop=false){if(!Array.isArray(tr))return null;const signs=new Set();for(let i=2;i<tr.length;i+=2){const d=stationDirection(tr[i-2],tr[i],count,loop);if(d)signs.add(d);}return signs.size===1?[...signs][0]:null;}
 export function assembleFormation(spec,catalog){
-  const template=catalog.models[spec.id]||spec.template;if(!template)throw Error('缺少列車外觀 '+spec.id);
+  const template=spec.template||catalog.models[spec.id];if(!template)throw Error('缺少列車外觀 '+spec.id);
   let lengths=spec.lengths;
   // 單節機車(目前只有蒸汽機車 ck124/ct273/dt668)比照 garage-model.js 的 createConsist 補兩節 bluecoach,
   // 不是寫死家族清單——哪一款是單節,看 manifest 的 parts 長度,跟 createConsist 判斷同一件事同一種方式。

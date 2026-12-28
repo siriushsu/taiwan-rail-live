@@ -252,14 +252,18 @@
   function hold() {
     const r = run; if (!r) return;
     cancelAnimationFrame(r.raf); r.raf = 0; r.still = true;
-    if (!Object.hasOwn(r.map, 'triggerRepaint')) { r.owed = false; r.map.triggerRepaint = () => { r.owed = true; }; r.held = true; }
+    r.go ||= still(r.map);
   }
   function wake(r) {
     r.still = false;
-    if (!r.held) return;
-    r.held = false;
-    delete r.map.triggerRepaint;
-    if (r.owed) r.map.triggerRepaint();
+    r.go?.(); r.go = null;
+  }
+  // 停住地圖，回傳的函式讓它接著畫。俯視、一般底圖與減少動態沒有飛進車頭這一段，車窗蓋住時也用這個停。
+  function still(m = M.raw) {
+    if (!m || Object.hasOwn(m, 'triggerRepaint')) return null; // App 的車窗頁沒有地圖
+    let owed = false;
+    m.triggerRepaint = () => { owed = true; };
+    return () => { delete m.triggerRepaint; if (owed) m.triggerRepaint(); };
   }
   // 回程先把地圖擺到車頭現在的位置，車窗才淡出。
   function seat() {
@@ -314,5 +318,5 @@
     r.onEnd?.();
   }
 
-  window.RideFlight = { usable, start, get active() { return !!run; }, get current() { return run?.api || null; } };
+  window.RideFlight = { usable, start, still, get active() { return !!run; }, get current() { return run?.api || null; } };
 })();

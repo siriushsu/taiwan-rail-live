@@ -136,6 +136,6 @@
   window.DriveCab.add({
     emu500, '700t':t700, ck124,
     haifeng:'emu500', shanlan:'emu500', emu800r:'emu800', 'emu900-rescue':'emu900', 'xmas-emu3000':'emu3000',
-    cr381a:'c381', blue:'r100', mingri:'e400', shanhai:'e400', pingyuan:'e400',
+    cr381a:'c381', blue:'r100', mingri:'e400', shanhai:'e400', pingyuan:'e400', n700st:'700t',
   });
 })();

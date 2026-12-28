@@ -57,6 +57,10 @@ for (const [file, names] of SHARED) {
   for (const name of names) if (!new RegExp(`\\b${name}\\b`).test(text)) missing.push(`${file}  ${name}`);
 }
 
+// 下一段少抓到一個檔案時，要丟掉那一份、隔一會再備；停住或留著它，車會永遠不動（真的斷線一次的實測見 12/28）。
+for (const tree of ['all/', 'tra/']) if (!/if\(seekTo\)\{stats\.error=[\s\S]{0,400}?again=performance\.now\(\)[\s\S]{0,120}?await discard\(P\)/.test(read(tree + 'runtime/trip/c15m-ride.mjs'))) missing.push(`${tree}runtime/trip/c15m-ride.mjs  下一段沒備好時沒有重備`);
+for (const tree of ['', 'all/', 'tra/']) if (!/again = performance\.now\(\)[^\n]*\n[^\n]*!window\.N90\.ready\) window\.N90 = null/.test(read(tree + 'runtime/modules/journey/line90.js'))) missing.push(`${tree}runtime/modules/journey/line90.js  下一段沒備好時沒有重備`);
+
 // 啟動程式：沒帶 drive 就不載。帶了要在行程開始準備之後（外殼收到 ridedrive 才給得了行程）、車包之前。
 const ORDER = [/trip\.install\(/, /if \(q\.has\('drive'\)\) (?:\{\s*)?await script\('[^']*modules\/drive\/drive\.js'\)/, /await boarding;/, /await \(window\.RideDrive\?\.pack \?\? script\)\('\.\.\/packs\/'/];
 for (const file of ['view.js', 'all/view.js', 'tra/view.js']) {

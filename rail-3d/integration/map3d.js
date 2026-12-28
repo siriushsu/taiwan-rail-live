@@ -22,6 +22,7 @@ import {createLandscapeTrees} from './landscape-trees.js';
 import {orderBuildingPasses} from './layer-order.js';
 import {trainDisplayOpacity,createFadingTrainMaterial} from './train-display.js';
 import {createMapOutfit,wornOutfits,vehicleOutfitSystem} from '../xmas-outfit.js';
+import {painted,repaint} from '../livery-map.js';
 
 const asset=p=>new URL('../'+p,import.meta.url).href;
 const json=async p=>{const r=await fetch(asset(p));if(!r.ok)throw Error(p+' 載入失敗');return r.json();};
@@ -425,6 +426,17 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
     }
     const data=new Float32Array(b.byteLength/4),view=new DataView(b);for(let i=0;i<data.length;i++)data[i]=view.getFloat32(i*4,true);const g=createWenhuGeometry(THREE,{data});prepareWindowLighting(g,THREE);if(disposed){g.dispose();return null;}cache.set(id,g);return g;
   })());try{return await pending.get(id);}finally{pending.delete(id);}}
+  // 自製列車的塗裝：同一個網格換好顏色另存一份，設計改了就用新的那份，舊的留最近 24 份。
+  const coated=new Map();
+  async function geometryOf(id,model){
+    if(!painted(model.paint))return geometry(id);
+    const key=model.paintKey+'|'+id;let g=coated.get(key);
+    if(!g){const base=await geometry(id);if(!base)return null;g=coated.get(key);
+      if(!g){g=createWenhuGeometry(THREE,{data:repaint(base.getAttribute('position').data.array,id,model.paint)});prepareWindowLighting(g,THREE);}}
+    coated.delete(key);coated.set(key,g);
+    for(const [k,old] of coated){if(coated.size<=24)break;coated.delete(k);old.dispose();}
+    return g;
+  }
   const qMode=()=>trainSizeMode==='q',fMode=()=>qMode()?'three':formationMode;
   // 聖誕老人雪橇（formations.js XMAS_SLEIGH）：頭車麋鹿的腳是另一組網格，legFrames 格奔跑＋最後一格站立。
   // 跑的時候照牆鐘換格（一圈 SLEIGH_GAIT_MS，跟地圖倍速無關，快轉時腳步不會糊成一片）；停站、地圖暫停時站著。
@@ -477,7 +489,7 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
     const above=h-(terrainHeights()?terrainAt(coord):0);m.baseLiftM=Number.isFinite(above)?depthLiftM(above,S):0;
   }
   async function ensureModel(v){const spec=formationFor(v,fMode());if(!spec)return;const key=spec.key+(qMode()?':q':''),old=models.get(v.id);if(old&&old.key!==key){if(old.group)scene.remove(old.group);models.delete(v.id);}if(models.has(v.id)||failed.has(v.id))return;
-    const ticket={loading:true,key};models.set(v.id,ticket);try{const model=modelFor(spec),geometries=await Promise.all(model.parts.map(p=>geometry(p.mesh))),legIds=sleighLegIds(model),legGeometries=await Promise.all(legIds.map(geometry));if(disposed||models.get(v.id)!==ticket)return;
+    const ticket={loading:true,key};models.set(v.id,ticket);try{const model=modelFor(spec),geometries=await Promise.all(model.parts.map(p=>geometryOf(p.mesh,model))),legIds=sleighLegIds(model),legGeometries=await Promise.all(legIds.map(geometry));if(disposed||models.get(v.id)!==ticket)return;
       const group=new THREE.Group(),cars=model.parts.map((part,i)=>{const car=new THREE.Group(),mesh=new THREE.Mesh(geometries[i],material),meta=catalog.meshes[part.mesh],sx=part.bodyLengthM/(meta.max[0]-meta.min[0]),sy=model.widthM/(meta.max[1]-meta.min[1]);mesh.scale.set(sx,sy,sy);mesh.position.set(-(meta.min[0]+meta.max[0])/2*sx+part.bodyShiftM*(part.flip?-1:1),0,-part.groundAnchorZ*sy);mesh.renderOrder=3;car.add(mesh);group.add(car);return car;});const lightPoints=[];
       // 雪橇頭車的腳：跟身體同一個外框（build.mjs 補了錨點），縮放與位移照抄身體那個網格；每幀換 geometry，見 sleighLegs。
       let legs=null;if(legIds.length){const body=cars[0].children[0],mesh=new THREE.Mesh(legGeometries[0],material);mesh.scale.copy(body.scale);mesh.position.copy(body.position);mesh.renderOrder=3;cars[0].add(mesh);legs={mesh,ids:legIds,frames:legGeometries.slice(0,-1),stand:legGeometries.at(-1)};}
@@ -740,7 +752,7 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
     if(map.getLayer('live-tunnel-apertures'))map.removeLayer('live-tunnel-apertures');
     if(vehicleLayer&&map.getLayer('live-vehicles-3d')===vehicleLayer)map.removeLayer('live-vehicles-3d');if(underlayLayer&&map.getLayer('live-vehicles-underlay')===underlayLayer)map.removeLayer('live-vehicles-underlay');
     if(undergroundLayer&&map.getLayer('live-underground-3d')===undergroundLayer)map.removeLayer('live-underground-3d');
-    clearLines();for(const m of models.values())if(m.group)scene.remove(m.group);models.clear();rails.destroy();undergroundRails.destroy();structures.destroy();apertures.destroy();headlightSpill.destroy();trainHalo.destroy();lamps.destroy();undergroundMaterial.dispose();behindMaterial.dispose();fadingMaterial.dispose();vehicleDepthMaterial.dispose();for(const g of cache.values())g.dispose();material.dispose();outfit.dispose();pointGeometry.dispose();pointMaterial.dispose();pointTexture.dispose();arrowGeometry.dispose();arrowMaterial.dispose();webgl?.dispose();}
+    clearLines();for(const m of models.values())if(m.group)scene.remove(m.group);models.clear();rails.destroy();undergroundRails.destroy();structures.destroy();apertures.destroy();headlightSpill.destroy();trainHalo.destroy();lamps.destroy();undergroundMaterial.dispose();behindMaterial.dispose();fadingMaterial.dispose();vehicleDepthMaterial.dispose();for(const g of [...cache.values(),...coated.values()])g.dispose();material.dispose();outfit.dispose();pointGeometry.dispose();pointMaterial.dispose();pointTexture.dispose();arrowGeometry.dispose();arrowMaterial.dispose();webgl?.dispose();}
   const mapListeners=[];const listenMap=(type,handler)=>{map.on(type,handler);mapListeners.push([type,handler]);};
   try{
     if(!map.getSource('terrain'))map.addSource('terrain',{type:'raster-dem',tiles:['island-dem://{z}/{x}/{y}'],minzoom:0,maxzoom:12,tileSize:512,encoding:'terrarium',attribution:'<a href="https://mapterhorn.com/attribution/" target="_blank" rel="noopener">© Mapterhorn · 內政部 20m DTM</a>'});

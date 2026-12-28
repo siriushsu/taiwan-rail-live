@@ -315,9 +315,9 @@
     c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.lineWidth = w; c.strokeStyle = color; c.stroke();
   }
   // 圓形儀表的表面，原點在圓心
-  function face(c, R, {min = 0, max, major, minor = 5, from = 225, to = -45, dark, zones = [], unit = '', name = '', digits, every = 1}) {
+  function face(c, R, {min = 0, max, major, minor = 5, from = 225, to = -45, dark, paper, zones = [], unit = '', name = '', digits, every = 1}) {
     const ink = dark ? '#eef0ea' : '#16181a', at = v => -mix(from, to, (v - min)/(max - min))*RAD;
-    c.fillStyle = dark ? '#121416' : '#ece6d3'; c.beginPath(); c.arc(0, 0, R, 0, TAU); c.fill();
+    c.fillStyle = paper ?? (dark ? '#121416' : '#ece6d3'); c.beginPath(); c.arc(0, 0, R, 0, TAU); c.fill();
     for (const [a, b, color] of zones) { c.beginPath(); c.arc(0, 0, R*.9, at(a), at(b)); c.lineWidth = R*.07; c.strokeStyle = color; c.stroke(); }
     const n = Math.round((max - min)/major*minor);
     for (let j = 0; j <= n; j++) {
@@ -556,6 +556,8 @@
       } else if (tilt && grip === 'block') {
         arm.add(slab(T, outline(rect(.04, wide), .008, 2), .046, .008), I.clone().makeRotationZ(Math.PI/2).setPosition(0, 0, top - .012), color, .28);
         for (const k of [-1, 1]) arm.add(slab(T, outline(rect(.052, .05), .008, 2), .006, .001), I.clone().makeRotationY(k*Math.PI/2).setPosition(k*(wide/2 - .003), 0, top + .011), C.steel, .7);
+      } else if (tilt && o.cone) {   // 上寬下窄的平頂圓頭
+        arm.add(turned([[.011, low], [.016, low + .02], [.021, low + len*.45], [.031, low + len*.6], [.034, low + len], [.03, low + len + .008], [0, low + len + .01]], 20), I, color, .35);
       } else if (tilt && grip === 'pistol') {
         arm.add(turned([[.012, low], [.026, low + .012], [.021, low + .035], [.024, low + len*.7], [.029, low + len], [.022, low + len + .014], [0, low + len + .018]], 16), I, color, .28);
         arm.add(turned([[.009, 0], [.009, .006], [0, .008]], 12), I.clone().makeTranslation(0, 0, low + len + .016), C.red, .4);

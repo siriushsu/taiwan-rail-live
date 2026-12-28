@@ -6389,7 +6389,7 @@ const takeEarlyMore = (() => {
 
   <footer class="site-foot">
     <details class="foot-box">
-      <summary><span>更新紀錄</span><span class="foot-sub">最後更新：2026/12/28</span></summary>
+      <summary><span>更新紀錄</span><span class="foot-sub">最後更新：2026/12/29</span></summary>
       <!-- 第一層是「最近更新」的檢視,不是正本:每一條都用 data-cl-of 指向第二層某條的 data-cl。
            要把一條擠出第一層之前,它的正本必須已經在第二層存在——2026-08-03 就踩過一次:8/1 的
            衛星計費那條只活在第一層(第二層只有一句夾在 7/25 條目裡、日期對不上的附帶說明),
@@ -6397,20 +6397,34 @@ const takeEarlyMore = (() => {
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
-        <li data-cl-of="wayside1228"><span class="d">12/28</span><span>列車視角和開列車的沿線設備重做：電車線與電桿、台鐵號誌機與站場門架、平交道警示燈。淡海、安坑和高雄輕軌的路口，也有了列車號誌和黃色鋪面。</span></li>
-        <li data-cl-of="trakeelung1228"><span class="d">12/28</span><span>台鐵：從基隆開出的車，比較不會停在半路空等、擋住後面的車。</span></li>
-        <li data-cl-of="platformboard1227"><span class="d">12/28</span><span>「到月台坐坐」可以搭車了：車停好按「上車」，就一路走進車廂；在車上按「下一站下車」，再走回那一站的月台。手機上下車時，畫面會停幾秒。</span></li>
-        <li data-cl-of="platformrail1227"><span class="d">12/28</span><span>「到月台坐坐」的高鐵 12 站和台鐵 48 站（台北、板橋、新竹、宜蘭等）照實際平面重蓋了，可以從月台走樓梯、天橋或地下道，一路走到剪票口和售票處。</span></li>
-        <li data-cl-of="platformfill1227"><span class="d">12/28</span><span>「到月台坐坐」的高雄捷運 38 站、機場捷運 22 站、臺中捷運 18 站，照實際平面重蓋了，臺北捷運也補齊最後 5 座月台。美麗島站的光之穹頂、中央公園站的下沉廣場都看得到。</span></li>
-        <li data-cl-of="crowdflow1227"><span class="d">12/28</span><span>「到月台坐坐」：月台上的人會提早看到對面來的人、各讓一步，不再差點撞在一起；等車的人站在車門兩側排隊，中間留給下車的人，也不再停在手扶梯口和閘門口。</span></li>
-        <li data-cl-of="riverbank1228"><span class="d">12/28</span><span>地景地圖的河口接順了：蘭陽溪、淡水河、高屏溪靠近出海口的一段，不再突然變成深藍色的海；近看時水面比岸邊低，看得到岸壁。高鐵過大漢溪時，岸邊也不再有一塊筆直的淺色亮面。</span></li>
-        <li data-cl-of="drivefree1228"><span class="d">12/28</span><span>開列車新增四種自由模式：只剩一格電看能開多遠、後面有自強號追來、不趕時間的兜風，還有分段開完全台灣的環島接力。情境都是虛構的。</span></li>
+        <li data-cl-of="drivebtn1228"><span class="d">12/29</span><span>「開車」鈕都補上了：聖誕老人雪橇、山海號、平原號、自製列車，在地圖上點開或正在坐，都能直接接著開。</span></li>
+        <li data-cl-of="sleighfreeze1228"><span class="d">12/29</span><span>開列車和列車視角：路上訊號斷一下，車就可能整趟停住不動，修好了，會自己把風景再抓一次。雪橇飛太快、風景還沒鋪好時會先慢下來等，聲音也不再一直斷。</span></li>
+        <li data-cl-of="trainlook1228"><span class="d">12/29</span><span>列車視角和開列車的「車外」：台鐵、高鐵、捷運和輕軌的車身都照實車重新做過，車窗、漆面和夜裡的車燈更像真車，車頭的終點站也看得清楚。</span></li>
+        <li data-cl-of="n700st1228"><span class="d">12/29</span><span>開列車的自由模式多了高鐵新車 N700ST。它還在測試、沒有載客，選高鐵路線就能開；駕駛室和聲音先借用 700T 的。</span></li>
+        <li data-cl-of="depot121227"><span class="d">12/29</span><span>自製列車的機務段擴成 12 股，沒排班的車也能停。可以套配色、選圖案、寫名字和車號，機車頭還能挑客車和節數；開出車庫時能坐進駕駛座自己開（需要通行證）</span></li>
+        <li data-cl-of="branchst1228"><span class="d">12/29</span><span>列車視角和開列車：平溪、深澳、內灣、六家、集集、沙崙線的小站照各站實景重畫。新馬改成島式月台，高捷紅線高架段和中捷綠線補上號誌機。</span></li>
+        <li data-cl-of="driveout1228"><span class="d">12/29</span><span>開列車：又有 28 款車能切到車外看，像 EMU100、R100、蒸汽機車和 0 系新幹線；幾款老自強號的車廂也換成自己的椅色。部分駕駛台找不到照片，是推估的。</span></li>
+        <li data-cl-of="rideperf1228"><span class="d">12/29</span><span>開列車和列車視角用的記憶體變少了。手機進站切到月台鏡頭時停頓較短，看成績時後面的車窗不再一直畫；慢一點的手機載入列車視角，也比較不會等到一半被退回地圖。畫質沒有降低。</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
       <details class="foot-more">
         <summary>完整更新歷史（依主題分類）</summary>
         <ul class="foot-list">
+        <li data-cl="drivebtn1228"><span class="d">12/29</span><span>「開車」鈕都補上了：聖誕老人雪橇、山海號、平原號、自製列車，在地圖上點開或正在坐，都能直接接著開。</span></li>
+        <li data-cl="sleighfreeze1228"><span class="d">12/29</span><span>開列車和列車視角：路上訊號斷一下，車就可能整趟停住不動，修好了，會自己把風景再抓一次。雪橇飛太快、風景還沒鋪好時會先慢下來等，聲音也不再一直斷。</span></li>
+        <li data-cl="driveresume1228"><span class="d">12/29</span><span>開列車按暫停再繼續之後，鳴笛和其他按鈕有時會慢半秒到一秒才有反應，修好了。</span></li>
+        <li data-cl="branchst1228"><span class="d">12/29</span><span>列車視角和開列車：平溪、深澳、內灣、六家、集集、沙崙線的小站照各站實景重畫。新馬改成島式月台，高捷紅線高架段和中捷綠線補上號誌機。</span></li>
+        <li data-cl="drivemusic1228"><span class="d">12/29</span><span>開列車：音樂音量移到暫停選單最上面，手機橫拿也一打開就調得到。鳴笛時，音樂不再自動變小。App 裡的音量滑桿要等下一版。</span></li>
+        <li data-cl="rideperf1228"><span class="d">12/29</span><span>開列車和列車視角用的記憶體變少了。手機進站切到月台鏡頭時停頓較短，看成績時後面的車窗不再一直畫；慢一點的手機載入列車視角，也比較不會等到一半被退回地圖。畫質沒有降低。</span></li>
+        <li data-cl="privacyreport1228"><span class="d">12/29</span><span>隱私權政策更新：寫明用 App 回報狀況會送出位置、搭車時會送出這班車接下來的路線，回報被判定為假的次數也會記下來。</span></li>
+        <li data-cl="incidenthelp1228"><span class="d">12/29</span><span>旅客回報：會照你搭的車或所在的車站，告訴你先找誰、怎麼聯絡。</span></li>
+        <li data-cl="traghost1228"><span class="d">12/29</span><span>台鐵：已經開到終點的車，不會再突然出現在路上，也不會擋住後面的車。</span></li>
+        <li data-cl="depot121227"><span class="d">12/29</span><span>自製列車的機務段擴成 12 股，沒排班的車也能停。可以套配色、選圖案、寫名字和車號，機車頭還能挑客車和節數；開出車庫時能坐進駕駛座自己開（需要通行證）</span></li>
+        <li data-cl="driveout1228"><span class="d">12/29</span><span>開列車：又有 28 款車能切到車外看，像 EMU100、R100、蒸汽機車和 0 系新幹線；幾款老自強號的車廂也換成自己的椅色。部分駕駛台找不到照片，是推估的。</span></li>
+        <li data-cl="n700st1228"><span class="d">12/29</span><span>開列車的自由模式多了高鐵新車 N700ST。它還在測試、沒有載客，選高鐵路線就能開；駕駛室和聲音先借用 700T 的。</span></li>
+        <li data-cl="trainlook1228"><span class="d">12/29</span><span>列車視角和開列車的「車外」：台鐵、高鐵、捷運和輕軌的車身都照實車重新做過，車窗、漆面和夜裡的車燈更像真車，車頭的終點站也看得清楚。</span></li>
+        <li data-cl="platformboard1228"><span class="d">12/29</span><span>「到月台坐坐」：按「上車」時畫面停頓變短；從新竹這類起站發車的車，開車前就會開門，可以先上車等。</span></li>
         <li data-cl="driveflicker1228"><span class="d">12/28</span><span>開列車：有些 Android 手機直拿選「橫著玩」後，畫面會一直閃、或只剩上半截，修好了。</span></li>
         <li data-cl="mrtjavoice1228"><span class="d">12/28</span><span>北捷 105 站、機捷 17 站、高捷 4 站、台鐵 3 站的日語報站重錄了：站名改用日文漢字的讀音，例如板橋念「ばんきょう」，北捷和機捷盡量跟車上廣播念得一樣。高鐵、輕軌、三鶯線另有 5 站改成跟北捷一致。「開列車」裡可以打開日語報站。</span></li>
         <li data-cl="platformoff1228"><span class="d">12/28</span><span>「到月台坐坐」：搭北捷的車時，「下一站下車」有時不會出現，修好了。台鐵新城、左營也能從車站看板走上月台了。</span></li>
@@ -7794,6 +7808,7 @@ const takeEarlyMore = (() => {
 <script src="./my-train-plan.js"></script>
 <script src="./xmas-sleigh-plan.js"></script>
 <script src="./my-train-ui.js"></script>
+<script src="./my-train-yard.js"></script>
 <script src="./my-train-marks.js"></script>
 <script src="./my-train-depot.js"></script>
 <script src="./rail-discovery.js"></script>
@@ -8477,7 +8492,7 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1224g：列車視角的車外視角擴到全部有車內的車款（台鐵、高鐵、捷運、輕軌、林鐵），塗裝、座椅、乘客、車燈與窗光跟車內一致。
 // v1224h：列車視角沿線的汽機車、道路與夜間街景、橋端接好、環島車進出臺北；車站標記整理；捷運停車點對到月台；高鐵當天加開班次依官網公告自動補班；軌道淡化也畫轉乘環。
 // v1225a：護照的巡軌島民稱號、路線完乘寫出還差哪一段；海風號改認冬季車次；列車視角車外視角補三款、林鐵與雪橇進場先對時；手機記憶體不夠時列車視角改用只載一個系統的頁面；列車視角的海風號與山嵐號、捷運與輕軌停車點；地景地圖臺中重蓋；列車視角沿線街景第四輪。
-const BUILD = 'v1228g';
+const BUILD = 'v1228h';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -15402,9 +15417,16 @@ function ownTrainRequire(onGranted) {
 function ownTrainBaseId(rec) { return rec ? rec._ownBase || rec.train : null; }
 function ownTrainRecord(id) { return state.myTrains.find(r => r.train === id) || null; }
 // 沒帶 id＝第一列,給還沒分列的入口用。
+// 機務段那支檔沒載到(網路斷一下)時,整個自製列車當作不在,登入、同步與開機照常;重新整理就回來。
+if (!window.MyTrainYard) window.MyTrainUI = null;
 function ownTrainSaved(id) {
   const trains = window.MyTrainUI ? MyTrainUI.load().trains : [];
   return (id ? trains.find(x => x.id === id) : trains[0]) || null;
+}
+// 只停在機務段、沒排班的車(存在 my-train-yard.js),補成車隊列車的樣子,路線是空的。
+function ownTrainParked(id) {
+  const it = MyTrainYard.find(MyTrainYard.load(), id);
+  return it && it.park && !ownTrainSaved(id) ? MyTrainYard.asTrain(it) : null;
 }
 // 重建之後 state.myTrains 全是新物件;正在跟的車不換過來,畫面上所有 state.followTrain === rec 的判斷都會落空。
 function ownTrainRelink(id) {
@@ -15437,6 +15459,7 @@ function ownTrainIdentitySync() {
   if (uid === state.ownTrainUid) return;
   state.ownTrainUid = uid;
   MyTrainUI.load(uid);
+  MyTrainYard.load(uid);
   ownTrainEntitlementSync();
 }
 // 同步結果寫回。交易期間可能又發了一趟車,拿此刻的本機再併一次。
@@ -15445,6 +15468,18 @@ function ownTrainCloudApply(col, uid) {
   const cur = MyTrainUI.load(uid), mine = MyTrainPlan.fleetToCloud(cur), merged = MyTrainPlan.fleetMerge(mine, col);
   if (MyTrainPlan.fleetSame(mine, merged) || !MyTrainUI.save(MyTrainPlan.fleetFromCloud(merged, cur), uid)) return;
   ownTrainEntitlementSync();
+}
+// 機務段那份的同步結果寫回,規則同上。
+// 回傳排了班的車在這台還當停著時留下的紀錄,給 ownYardAbsorb。
+function ownYardCloudApply(col, uid) {
+  const cur = MyTrainYard.load(uid), mine = MyTrainYard.toCloud(cur), merged = MyTrainYard.merge(mine, col);
+  if (!MyTrainPlan.fleetSame(mine, merged) && MyTrainYard.save(MyTrainYard.fromCloud(merged), uid)) window.MyTrainDepot?.refresh();
+  return [...col.late, ...merged.late];
+}
+// 這台排了班、那台還當它只停著又開了一趟:停車那份的里程與成就併進車隊,不然會掉。
+function ownYardAbsorb(uid, late) {
+  const cur = MyTrainUI.load(uid), out = MyTrainYard.absorb(cur.trains, MyTrainYard.load(uid), late);
+  if (out && MyTrainUI.save({ ...cur, trains: out.trains }, uid)) MyTrainYard.save(out.yard, uid);
 }
 function ownTrainHost() {
   return {
@@ -15459,6 +15494,7 @@ function ownTrainHost() {
     mountNode: () => document.getElementById('followPanel'),
     onEdit: () => { if (typeof ownTrainOpenForm === 'function') ownTrainOpenForm(state.followTrain); },
     onDelete: () => ownTrainDelete(state.followTrain),
+    onDrive: () => ownTrainDrive(ownTrainBaseId(state.followTrain), { rec: state.followTrain }),
     onEndFollow: () => clearFollow(),
     onAppearance: ownTrainSetAppearance,
   };
@@ -15466,14 +15502,17 @@ function ownTrainHost() {
 // 刪除:確認後刪掉這一列,其他列不動。正在跟這一列(含它的親手趟)就順便結束跟車。
 function ownTrainDelete(rec) {
   if (!ownTrainRequire(() => ownTrainDelete(rec))) return false;
-  const saved = ownTrainSaved(ownTrainBaseId(rec));
+  const id = ownTrainBaseId(rec), saved = ownTrainSaved(id) || ownTrainParked(id);
   if (!saved) return false;
-  if (!confirm(t('確定要刪除「{name}」？', { name: saved.name }))) return false;
+  if (!confirm(t('確定要刪除「{name}」？', { name: saved.name || t(window.RailGarageCatalog?.[saved.modelId]?.name || '') }))) return false;
+  const dropYard = () => MyTrainYard.save(MyTrainYard.drop(MyTrainYard.load(), saved.id));
+  if (saved.parked) { if (dropYard()) accountScheduleSync(); else showToast(escHtml(t('存檔失敗，請再試一次'))); return true; }
   const cur = MyTrainUI.load();
   if (!MyTrainUI.save({ ...cur, trains: cur.trains.filter(x => x.id !== saved.id), gone: [...cur.gone, { id: saved.id, deletedAt: Date.now() }] })) {
     showToast(escHtml(t('存檔失敗，請再試一次')));
     return false;
   }
+  dropYard();
   accountScheduleSync();
   const following = isMyTrain(state.followTrain) ? state.followTrain : null;
   ownTrainRebuild(); // 重建時會把不在車隊裡的事件列清掉
@@ -15500,13 +15539,30 @@ function ownTrainSetAppearance(next) {
   return true;
 }
 function ownTrainFirstDay(train) { return MyTrainPlan.firstRunDay(train.depSec, nowSecOfDay(), todayStr()); }
+// 排班存進車隊。已經在車隊的只換排班;新的要機務段有空股才收,slot 是要停哪一股(沒指定就第一條空股)。
+// 原本只停在車庫的車排了班就從機務段的存檔搬過來,里程、成就、外觀、股道都跟著走。
+function ownTrainPut(train, nameOnly, slot) {
+  const cur = MyTrainUI.load(), yard = MyTrainYard.load(), today = todayStr(), at = MyTrainYard.find(yard, train.id), park = at && at.park;
+  const isNew = !cur.trains.some(x => x.id === train.id), free = MyTrainPlan.freeTrack(cur.trains), empty = MyTrainYard.freeSlot(cur.trains, yard);
+  if (isNew && !park && empty < 0) return false;
+  let trains = MyTrainPlan.fleetPut(cur.trains, { ...train, u: Date.now() }, ownTrainFirstDay(train), nameOnly, free < 0 ? null : free);
+  if (!trains) return false;
+  if (isNew && park) {
+    const plan = ownTrainPlan(train);
+    if (!plan.ok) return false;
+    // 首航日可能早就過了,這段班次要從今天起算,不然會補算沒跑過的日子。
+    const legs = MyTrainPlan.syncLegs([], MyTrainPlan.legOf(plan, ownTrainSysCache(train.sys).graph), ownTrainFirstDay(train), today);
+    trains = trains.map(x => (x.id === train.id ? { ...x, legs, hand: park.hand, earned: park.earned, look: park.look, firstDay: park.firstDay || x.firstDay } : x));
+  }
+  if (!MyTrainUI.save({ ...cur, trains })) return false;
+  if (isNew) MyTrainYard.save(MyTrainYard.put(yard, train.id, { slot: at && at.slot !== null ? at.slot : slot != null ? slot : empty, park: null }));
+  return true;
+}
 // 發車:新排的車進第一條空股,重新排沿用原本那一列(股道與紀錄留著)。都清空事件列、關車庫、跟上去
 // (面板由 setFollow 內的 showFollowPanel 自動打開,見 ownTrainPanelShow)。
 function ownTrainDepart(train) {
   if (!ownTrainRequire(() => ownTrainDepart(train))) return false;
-  const cur = MyTrainUI.load();
-  const trains = MyTrainPlan.fleetPut(cur.trains, { ...train, u: Date.now() }, ownTrainFirstDay(train));
-  if (!trains || !MyTrainUI.save({ ...cur, trains })) return false;
+  if (!ownTrainPut(train)) return false;
   accountScheduleSync();
   ownTrainRebuild();
   ownTrainLogReset(train.id);
@@ -15522,9 +15578,7 @@ function ownTrainDepart(train) {
 function ownTrainEdit(train, opts) {
   if (!ownTrainRequire(() => ownTrainEdit(train, opts))) return false;
   const nameOnly = !!(opts && opts.nameOnly);
-  const cur = MyTrainUI.load();
-  const trains = MyTrainPlan.fleetPut(cur.trains, { ...train, u: Date.now() }, ownTrainFirstDay(train), nameOnly, opts && opts.track);
-  if (!trains || !MyTrainUI.save({ ...cur, trains })) return false;
+  if (!ownTrainPut(train, nameOnly, opts && opts.track)) return false;
   accountScheduleSync();
   const following = isMyTrain(state.followTrain) ? state.followTrain : null;
   ownTrainRebuild();
@@ -15737,6 +15791,8 @@ function ownTrainPlan(train) {
   assignSchedShapePathsFor([result.record], sd.lines);
   return result;
 }
+// 地圖上的車跟著機務段的設計換裝(沒設計過是 null)。
+function ownTrainDesignOf(id) { const it = MyTrainYard.find(MyTrainYard.load(), id); return it && it.design; }
 // 親手趟的那一台:同一筆排班,發車時間換成按下去那一刻。
 function ownTrainRunRecord(train, run, result = ownTrainPlan({ ...train, depSec: run.dep })) {
   if (!result.ok) return null;
@@ -15744,6 +15800,7 @@ function ownTrainRunRecord(train, run, result = ownTrainPlan({ ...train, depSec:
   result.record._ownBase = train.id;
   result.record._ownRun = run;
   result.record._ownLook = train.look;
+  result.record._ownDesign = ownTrainDesignOf(train.id);
   return result.record;
 }
 function ownTrainRebuild() {
@@ -15754,7 +15811,6 @@ function ownTrainRebuild() {
   const today = todayStr(), now = Date.now(), daily = [], runs = [];
   let changed = false;
   const trains = saved.trains.map(train => {
-    if (train.track === null) return train; // 待命的車不上地圖
     const result = ownTrainPlan(train);
     if (!result.ok) {
       // 不管什麼原因都記下來,不再只挑 station_gone/model_gone——資料更新後
@@ -15763,6 +15819,7 @@ function ownTrainRebuild() {
       return train;
     }
     result.record._ownLook = train.look;
+    result.record._ownDesign = ownTrainDesignOf(train.id);
     daily.push(result.record);
     const legs = MyTrainPlan.syncLegs(train.legs, MyTrainPlan.legOf(result, ownTrainSysCache(train.sys).graph), train.firstDay, today);
     // 跑完的親手趟留給 ownTrainJudge 收:它要看這一趟給了什麼成就。
@@ -15779,12 +15836,13 @@ function ownTrainRebuild() {
   if (changed) MyTrainUI.save({ ...saved, trains });
   for (const id of state.ownTrainLogs.keys()) if (!ownTrainRecord(id)) state.ownTrainLogs.delete(id);
   state.ownMeetJob = null; state.ownMeetPending = true;
+  ownTrainDriveCollect();
   ownTrainJudge();
 }
 // 親手發車:按下去就開一趟,每日班次照跑。不能發車的時候回原因:地圖時鐘不在現在、車已經在路上、排班失效。
 function ownTrainHandBlock(train) {
   if (PLUS_ENABLED && !plusIsActive()) return 'pass_required';
-  if (!train || train.track === null) return 'no_train';
+  if (!train) return 'no_train';
   if (state.ownTrainIssues[train.id]) return state.ownTrainIssues[train.id].reason;
   const rec = ownTrainRecord(train.id);
   if (!rec) return 'no_train';
@@ -16035,10 +16093,14 @@ function ownTrainJudge() {
     }
     return;
   }
-  const cur = MyTrainUI.load();
-  if (!cur.trains.length) return;
-  const out = MyTrainPlan.judgeFleet(cur, todayStr(), nowSecOfDay(), Date.now(), ownTrainSun);
-  if (out.changed && !MyTrainUI.save({ ...cur, trains: out.trains, earned: out.earned })) return;
+  const cur = MyTrainUI.load(), yard = MyTrainYard.load(), all = MyTrainYard.asFleet(cur.trains, yard);
+  if (!all.length) return;
+  const out = MyTrainPlan.judgeFleet({ ...cur, trains: all }, todayStr(), nowSecOfDay(), Date.now(), ownTrainSun), after = new Map(out.trains.map(x => [x.id, x]));
+  const moved = cur.trains.some(x => after.get(x.id).judged !== x.judged || after.get(x.id).outRun !== x.outRun);
+  if ((moved || out.fresh.length) && !MyTrainUI.save({ ...cur, trains: cur.trains.map(x => ({ ...after.get(x.id), track: x.track })), earned: out.earned })) return;
+  // 只停著的車:成就記回機務段的存檔。不算使用者改動,時間照舊。
+  const parked = yard.items.filter(x => out.fresh.some(f => f.train === x.id) && after.get(x.id)?.parked);
+  if (parked.length) MyTrainYard.save(parked.reduce((y, x) => MyTrainYard.put(y, x.id, { park: { ...x.park, earned: after.get(x.id).earned } }, x.u), yard));
   if (out.fresh.length) ownTrainHonorNews(out.fresh);
 }
 // 新成就:機務段開著就重畫畫框(toast 被 dialog 蓋住看不到),地圖上用 toast。
@@ -19756,6 +19818,8 @@ function userDataCleanValue(kind, value) {
     }
   } else if (kind === 'mytrains') {
     return window.MyTrainUI ? MyTrainUI.cloudValue(v) : null;
+  } else if (kind === 'depot') {
+    return window.MyTrainYard ? MyTrainYard.cloudValue(v) : null;
   }
   return v;
 }
@@ -19770,7 +19834,7 @@ function userDataItemId(kind, v) {
   // 造成同 kind 全部筆記塌陷成同一個 id(userDataNormalizeCollection 只認這裡算出來的 id,
   // 不採用呼叫端自己帶的 item.id)。
   if (kind === 'checkins' || kind === 'segments') return String(v.k);
-  if (kind === 'mytrains') return String(v.id);
+  if (kind === 'mytrains' || kind === 'depot') return String(v.id);
   return String(v.sys || 'tra_sched') + '|' + String(v.train) + '|' + String(v.date);
 }
 // 最愛列車 id 從「車次」升級為「系統|車次」。items 可由 value.sys 重算；舊 tombstone
@@ -20546,12 +20610,15 @@ async function accountSyncTxn(reason, myGen, myUid, retried) {
     // 自製列車:登入後第一次一定讀(別台排的車才下得來),之後只有手上有車的人才帶,其他人不多花讀寫。
     const localFleet = !a.legacyKinds && window.MyTrainUI ? MyTrainUI.load(myUid) : null;
     const fleetKinds = localFleet && (a.fleetUid !== myUid || localFleet.trains.length || localFleet.gone.length) ? [OWN_SYNC_KIND] : [];
-    const syncKinds = [...kinds, ...ckKinds, ...fleetKinds];
+    // 機務段(停哪一股、塗裝、編組、只停著的車):跟車隊一起,第一次一定讀,之後有東西才帶。
+    const localYard = localFleet && window.MyTrainYard ? MyTrainYard.load(myUid) : null;
+    const yardKinds = localYard && (a.fleetUid !== myUid || localYard.items.length || localYard.gone.length) ? [OWN_YARD_KIND] : [];
+    const syncKinds = [...kinds, ...ckKinds, ...fleetKinds, ...yardKinds];
     const syncCollection = plusSyncCollection();
     const refs = Object.fromEntries(syncKinds.map(kind => [kind, a.fb.doc(a.db, syncCollection, myUid, 'data', kind)]));
     const local = userDataRead(myUid);
     const localCkCols = checkinsToCollections(localCk);
-    let ckMerged = null, fleetMerged = null;
+    let ckMerged = null, fleetMerged = null, yardMerged = null;
     const merged = await a.fb.runTransaction(a.db, async tx => {
       const docs = {};
       for (const kind of syncKinds) { const snap = await tx.get(refs[kind]); docs[kind] = snap.exists() ? snap.data() : null; }
@@ -20580,6 +20647,15 @@ async function accountSyncTxn(reason, myGen, myUid, retried) {
           updatedAt: a.fb.serverTimestamp(),
         });
       }
+      if (yardKinds.length) {
+        const cloud = accountCloudCollection(OWN_YARD_KIND, docs[OWN_YARD_KIND]);
+        yardMerged = MyTrainYard.merge(MyTrainYard.toCloud(localYard), cloud);
+        if (!MyTrainPlan.fleetSame(yardMerged, cloud)) tx.set(refs[OWN_YARD_KIND], {
+          version: USER_DATA_VERSION, kind: OWN_YARD_KIND, revision: out.revision, clientUpdatedAt: out.updatedAt,
+          items: yardMerged.items, tombstones: yardMerged.tombstones,
+          updatedAt: a.fb.serverTimestamp(),
+        });
+      }
       return out;
     });
     // C-2 登入世代複查:交易解決後,身分是否還跟發起這次同步時一樣?變了(登出,或本機已被其他
@@ -20594,7 +20670,9 @@ async function accountSyncTxn(reason, myGen, myUid, retried) {
       for (const kind of ckKinds) cols[kind] = userDataMergeCollection(userDataNormalizeCollection(kind, nowCols[kind]), ckMerged[kind]);
       saveCheckins(collectionsToCheckins(cols), myUid);
     }
+    const late = yardMerged ? ownYardCloudApply(yardMerged, myUid) : [];
     if (fleetMerged) { a.fleetUid = myUid; ownTrainCloudApply(fleetMerged, myUid); }
+    if (yardMerged) ownYardAbsorb(myUid, late);
     userDataNotify('remote');
     a.lastSync = Date.now();
     try { localStorage.setItem('trainmap-last-sync-uid', myUid); } catch (e) {}
@@ -20787,6 +20865,7 @@ function accountClearLocal(uid) {
   userDataWrite(blank(), uid);  // 這個帳號自己的分區
   userDataWrite(blank(), null); // 共用匿名 key ＋ 四個 legacy 陣列(走 userDataWrite 的 if (!uid) 分支)
   try { localStorage.removeItem(checkinStorageKey(uid)); localStorage.removeItem(CHECKIN_KEY); } catch (e) {} // 打卡／路段兩個分區比照清空
+  if (window.MyTrainYard) MyTrainYard.forget(uid); // 要在車隊前面:共用那份是誰的,是車隊那邊記的
   if (window.MyTrainUI) MyTrainUI.forget(uid);
   driveForget(uid);
   // 2026-08-04 複審 Minor:LAST_UID 在登出時刻意留著(擋下一個登入的別人),但帳號已經刪掉時
@@ -20923,7 +21002,7 @@ async function accountDelete() {
     for (const collection of ['users', 'sandboxUsers']) {
       for (const kind of USER_DATA_COLLECTIONS) await a.fb.deleteDoc(a.fb.doc(a.db, collection, u.uid, 'data', kind));
       // rules 還沒放行這幾個 kind 時連文件都不可能存在,被擋就是「沒東西可刪」,不能讓它卡住刪帳號
-      for (const kind of [...CHECKIN_SYNC_KINDS, OWN_SYNC_KIND, 'drive']) {   // drive：開列車的紀錄，見 drive/core/account.js
+      for (const kind of [...CHECKIN_SYNC_KINDS, OWN_SYNC_KIND, OWN_YARD_KIND, 'drive']) {   // drive：開列車的紀錄，見 drive/core/account.js
         try { await a.fb.deleteDoc(a.fb.doc(a.db, collection, u.uid, 'data', kind)); }
         catch (e) { if (!(e && e.code === 'permission-denied')) throw e; }
       }
@@ -27814,12 +27893,12 @@ function ownTrainCard(modelId) {
     from: first ? stationName(first.name, rec.sys) : '', to: last ? stationName(last.name, rec.sys) : '',
   };
 }
-function ownTrainFull() { return !!window.MyTrainUI && MyTrainPlan.freeTrack(MyTrainUI.load().trains) < 0; }
-// 「自己排一班」:帶到機務段第一條空股,表單排好車就住進那一股。六股都滿了就不開,車庫卡片上寫著原因。
+function ownTrainFull() { return !!window.MyTrainUI && MyTrainYard.freeSlot(MyTrainUI.load().trains, MyTrainYard.load()) < 0; }
+// 「自己排一班」:帶到機務段第一條空股,表單排好車就住進那一股。十二股都滿了就不開,車庫卡片上寫著原因。
 function ownTrainSchedule(modelId) {
   if (!ownTrainRequire(() => ownTrainSchedule(modelId))) return false;
   if (ownTrainFull()) return false;
-  openMyTrainDepot({ track: MyTrainPlan.freeTrack(MyTrainUI.load().trains), model: modelId, back: true });
+  openMyTrainDepot({ track: MyTrainYard.freeSlot(MyTrainUI.load().trains, MyTrainYard.load()), model: modelId, back: true });
   return true;
 }
 // 「重新排」:帶入原本的設定,失效的站在表單裡留空。
@@ -27858,23 +27937,25 @@ function ownTrainBasePlate(train) {
   const color = MyTrainPlan.normalizeColor(train.modelId, train.color);
   return { bg: color, line: color, ink: textColorFor(color) };
 }
-function ownTrainDepotRow(train, today) {
-  const cat = window.RailGarageCatalog?.[train.modelId], block = ownTrainHandBlock(train), out = block === 'out';
-  const rec = state.myTrains.find(r => r._ownBase === train.id) || ownTrainRecord(train.id);
-  return {
-    n: train.track + 1, id: train.id, name: train.name, modelId: cat ? train.modelId : null, kind: cat ? t(cat.name) : '',
-    state: out ? 'out' : 'home', from: ownTrainStopName(train, train.from), to: ownTrainStopName(train, train.to),
-    line: ownTrainDepotLine(train, rec, out), time: fmtHM(train.depSec), first: (train.firstDay || today).replaceAll('-', '/'), firstToday: train.firstDay === today,
+// 現在真的在路上跑的那一台:親手趟優先,再來是每日班次。
+function ownTrainOnRoad(id) { return state.myTrains.find(r => r._ownBase === id) || ownTrainRecord(id); }
+// parked＝只停著、沒排班:沒有路線與時刻,其他欄位跟排了班的車一樣。design 是塗裝與編組(my-train-yard.js)。
+function ownTrainDepotRow(train, today, item, n) {
+  const cat = window.RailGarageCatalog?.[train.modelId], parked = !!train.parked, block = parked ? (PLUS_ENABLED && !plusIsActive() ? 'pass_required' : 'parked') : ownTrainHandBlock(train), out = block === 'out';
+  const row = {
+    n, id: train.id, name: train.name, modelId: cat ? train.modelId : null, kind: cat ? t(cat.name) : '', parked, design: item ? item.design : null,
+    state: out ? 'out' : 'home', first: train.firstDay ? train.firstDay.replaceAll('-', '/') : parked ? '' : today.replaceAll('-', '/'), firstToday: train.firstDay === today,
     stats: MyTrainPlan.fleetStats(train, today, nowSecOfDay()), meetsWait: train.legs[train.legs.length - 1]?.meets === null, earned: train.earned, look: train.look, base: ownTrainBasePlate(train),
     issue: state.ownTrainIssues[train.id]?.reason || null, block,
   };
+  return parked ? row : { ...row, from: ownTrainStopName(train, train.from), to: ownTrainStopName(train, train.to), line: ownTrainDepotLine(train, ownTrainOnRoad(train.id), out), time: fmtHM(train.depSec) };
 }
 function ownTrainDepotRows() {
   const passOff = PLUS_ENABLED && !plusIsActive(), trains = MyTrainUI.load().trains, today = todayStr();
-  const rows = Array.from({ length: MyTrainPlan.TRACKS }, (_, i) => ({ n: i + 1, state: 'empty', block: passOff ? 'pass_required' : null }));
-  for (const train of trains) if (train.track !== null) rows[train.track] = ownTrainDepotRow(train, today);
+  const rows = MyTrainYard.layout(trains, MyTrainYard.load()).rows.map((e, i) => (e ? ownTrainDepotRow(e.train || MyTrainYard.asTrain(e.item), today, e.item, i + 1)
+    : { n: i + 1, state: 'empty', block: passOff ? 'pass_required' : null }));
   // 沒買過的人放一列示範車,不存檔。
-  if (passOff && !trains.length) {
+  if (passOff && rows.every(r => r.state === 'empty')) {
     const sys = 'tra_sched', time = '14:20';
     rows[0] = { n: 1, state: 'home', demo: true, name: t('示範車'), modelId: 'emu3000', kind: t(window.RailGarageCatalog?.emu3000?.name || ''), block: 'pass_required',
       from: stationName('臺北', sys), to: stationName('花蓮', sys), time, line: t('每天 {time} 開', { time }) };
@@ -27891,11 +27972,89 @@ function ownTrainDepotForm(opts, track) {
 }
 // 換外觀:地圖上的車牌當下跟著換,不用重建。
 function ownTrainSetLook(id, look) {
-  const cur = MyTrainUI.load();
+  const cur = MyTrainUI.load(), yard = MyTrainYard.load(), it = MyTrainYard.find(yard, id);
+  if (it && it.park && !ownTrainSaved(id)) return ownYardSave(MyTrainYard.put(yard, id, { park: { ...it.park, look } }));
   if (!MyTrainUI.save({ ...cur, trains: cur.trains.map(x => (x.id === id ? { ...x, look, u: Date.now() } : x)) })) return false;
   accountScheduleSync();
   for (const r of state.myTrains) if (ownTrainBaseId(r) === id) r._ownLook = look;
   return true;
+}
+function ownYardSave(yard) {
+  if (!MyTrainYard.save(yard)) { showToast(escHtml(t('存檔失敗，請再試一次'))); return false; }
+  accountScheduleSync();
+  return true;
+}
+// 改塗裝與編組。這列車第一次有自己的一筆,順便記下現在停在哪一股,之後別的車進出它才不會換位子。
+function ownTrainSetDesign(id, design) {
+  const trains = MyTrainUI.load().trains, yard = MyTrainYard.load(), it = MyTrainYard.find(yard, id);
+  const at = MyTrainYard.layout(trains, yard).rows.findIndex(e => e && e.id === id);
+  if (at < 0) return false;
+  if (!ownYardSave(MyTrainYard.put(yard, id, { slot: it && it.slot !== null ? it.slot : at, design: MyTrainYard.design(design) }))) return false;
+  const saved = ownTrainDesignOf(id);
+  for (const r of state.myTrains) if (ownTrainBaseId(r) === id) r._ownDesign = saved;
+  return true;
+}
+// 停一列車進空股,不排班。
+function ownTrainPark(modelId, slot) {
+  if (!ownTrainRequire(() => ownTrainPark(modelId, slot))) return null;
+  const trains = MyTrainUI.load().trains, yard = MyTrainYard.load();
+  if (!MyTrainPlan.MODELS[modelId] || MyTrainYard.layout(trains, yard).rows[slot]) return null;
+  const id = 'my:' + MyTrainUI.newDevice();
+  return ownYardSave(MyTrainYard.put(yard, id, { slot, park: { name: '', modelId, firstDay: null, hand: {}, earned: {}, look: {} } })) ? id : null;
+}
+// 改名字或換車頭:排了班的車照「編輯班次」存,只停著的車存在機務段。
+function ownTrainAlter(id, patch) {
+  const train = ownTrainSaved(id);
+  if (train) return ownTrainEdit({ ...train, ...patch, ...(patch.modelId ? { color: MyTrainPlan.normalizeColor(patch.modelId, train.color) } : {}) }, { nameOnly: !patch.modelId });
+  const yard = MyTrainYard.load(), it = MyTrainYard.find(yard, id);
+  return !!(it && it.park) && ownYardSave(MyTrainYard.put(yard, id, { park: { ...it.park, ...patch } }));
+}
+// ── 自己開:把這列車和這一趟交給開列車頁(drive/core/mine.js 讀),開回來的里程由 ownTrainDriveCollect 收 ──
+const OWN_DRIVE_KEY = 'railisland.drive.mine', OWN_DRIVE_LOG = 'railisland.drive.mine.log';
+// 這一趟的停站表。正在路上就帶現在的位置與速度,從那裡接著開。
+function ownTrainTrip(id) {
+  const train = ownTrainSaved(id), out = train && ownTrainHandBlock(train) === 'out', rec = train && (out ? ownTrainOnRoad(id) : ownTrainRecord(id));
+  if (!rec) return null;
+  return ownTrainTripOf(rec, train.sys, out ? nowSecOfDay() : null);
+}
+function ownTrainTripOf(rec, sys, clock) {
+  const stops = rec.stops.map(s => ({ name: s.name, arrSec: s.arrSec, depSec: s.depSec, stop: s.stop !== false }));
+  if (clock == null) return { sys, stops };
+  const dep0 = stops[0].depSec, sec = dep0 + MyTrainPlan.tripRel(clock, dep0), p = trainPosAt(rec, sec), next = trainPosAt(rec, sec + 2);
+  const halt = !p || !next || stops.some(s => s.stop && sec >= s.arrSec && sec < s.depSec);
+  return { sys, stops, now: { sec, ...(p ? { lat: p.lat, lon: p.lon } : {}), halt, kmh: halt ? 0 : haversineKm(p, next) * 1800 } };
+}
+// trip:排了班的車是 { to 開到第幾站 };只停著的車是 { line, from, to },站序照開列車的路線目錄;從地圖跟車的面板來的是 { rec },從地圖此刻畫的地方接著開。
+function ownTrainDrive(id, trip) {
+  if (!ownTrainRequire(() => ownTrainDrive(id, trip))) return false;
+  const train = ownTrainSaved(id) || ownTrainParked(id), item = train && MyTrainYard.find(MyTrainYard.load(), id);
+  if (!train) return false;
+  const mine = { v: 1, id, name: train.name, modelId: train.modelId, design: item ? item.design : null, mark: train.look.mark, ...(train.parked ? { free: trip } : trip.rec ? { ...ownTrainTripOf(trip.rec, train.sys, state.simSec), map: true } : { ...ownTrainTrip(id), to: trip.to }) };
+  try { sessionStorage.setItem(OWN_DRIVE_KEY, JSON.stringify(mine)); } catch (e) { return false; }
+  location.href = './drive/?mine=1';
+  return true;
+}
+// 開列車頁把每一趟記在 OWN_DRIVE_LOG:{ 存檔 id: { n, km, stops, day } }。這個帳號有的車收進存檔,沒有的留著等它的主人登入。
+function ownTrainDriveCollect() {
+  let log = null;
+  try { log = JSON.parse(localStorage.getItem(OWN_DRIVE_LOG) || 'null'); } catch (e) {}
+  if (!log || typeof log !== 'object') return;
+  const cur = MyTrainUI.load(), device = cur.device || MyTrainUI.newDevice(), today = todayStr();
+  let yard = MyTrainYard.load(), trains = cur.trains, news = false;
+  const left = {};
+  for (const [id, run] of Object.entries(log)) {
+    const it = MyTrainYard.find(yard, id), has = trains.some(x => x.id === id);
+    if (!run || !(run.n >= 0) || !(run.km > 0) || !(run.stops >= 0)) continue;
+    if (has) trains = trains.map(x => (x.id === id ? MyTrainYard.addRun(x, device, run, today) : x));
+    else if (it && it.park) yard = MyTrainYard.put(yard, id, { park: MyTrainYard.addRun(it.park, device, run, today) }, it.u);
+    else { left[id] = run; continue; }
+    news = true;
+    (state.ownDriveNews || (state.ownDriveNews = {}))[id] = run.km + (state.ownDriveNews[id] || 0);
+  }
+  if (!news) return;
+  if (!MyTrainUI.save({ ...cur, device, trains }) || !MyTrainYard.save(yard)) return;
+  try { if (Object.keys(left).length) localStorage.setItem(OWN_DRIVE_LOG, JSON.stringify(left)); else localStorage.removeItem(OWN_DRIVE_LOG); } catch (e) {}
+  accountScheduleSync();
 }
 function ownTrainDepotHost(back) {
   const saved = (id, mode) => { const preset = ownTrainSaved(id); if (preset) ownTrainDepotForm({ modelId: preset.modelId, preset, mode }); };
@@ -27903,8 +28062,20 @@ function ownTrainDepotHost(back) {
     t, lang: () => I18N_LANG, dark: () => !!state.mapDark,
     period: () => { const h = nowSecOfDay() / 3600; return h >= 7 && h < 17 ? 'day' : h >= 5 && h < 19 ? 'dusk' : 'night'; },
     rows: ownTrainDepotRows,
-    fleet: () => { const cur = MyTrainUI.load(); return { earned: cur.earned, standby: cur.trains.filter(x => x.track === null).length, totals: MyTrainPlan.fleetTotals(cur.trains, todayStr(), nowSecOfDay(), Date.now()) }; },
-    setLook: ownTrainSetLook,
+    fleet: () => {
+      const cur = MyTrainUI.load(), yard = MyTrainYard.load();
+      return { earned: cur.earned, standby: MyTrainYard.layout(cur.trains, yard).standby.length, totals: MyTrainPlan.fleetTotals(MyTrainYard.asFleet(cur.trains, yard), todayStr(), nowSecOfDay(), Date.now()) };
+    },
+    setLook: ownTrainSetLook, setDesign: ownTrainSetDesign, park: ownTrainPark,
+    setName: (id, name) => { const v = MyTrainPlan.validateName(name); return (v.ok || !v.name && !!ownTrainParked(id)) && ownTrainAlter(id, { name: v.ok ? v.name : '' }); },
+    setModel: (id, modelId) => ownTrainAlter(id, { modelId }),
+    collect: ownTrainDriveCollect,
+    // 剛開回來的公里數,機務段講一次就好。
+    news: id => { const km = state.ownDriveNews && state.ownDriveNews[id]; if (km) delete state.ownDriveNews[id]; return km || 0; },
+    kind: id => { const r = garageCollection().find(x => x.id === id); return r ? t(r.model.name) : id; },
+    trip: ownTrainTrip, drive: (id, trip) => ownTrainDrive(id, trip), station: (name, sys) => stationName(name, sys),
+    // 只停著的車第一次排班:車款照停著的,名字先帶進表單。
+    plan: id => { const x = ownTrainParked(id); if (x) ownTrainDepotForm({ modelId: x.modelId, preset: { id, name: x.name, via: null }, mode: 'schedule' }); },
     models: () => garageCollection().filter(r => r.owned && MyTrainPlan.MODELS[r.id] && MyTrainPlan.familyStatus(r.model.family) === 'drivable').map(r => ({ id: r.id, name: t(r.model.name) })),
     schedule: (modelId, track) => ownTrainDepotForm({ modelId, preset: null, mode: 'schedule' }, track),
     edit: id => saved(id, 'edit'), replan: id => saved(id, 'replan'),
@@ -27925,6 +28096,7 @@ function ownTrainDepotHost(back) {
 function openMyTrainDepot(opts = {}) {
   if (!state.ready) { showToast(t('收藏資料載入中，請稍後再試。')); return; }
   window.TrainGarage?.close();
+  ownTrainDriveCollect();
   ownTrainJudge();
   window.MyTrainDepot.open(ownTrainDepotHost(opts.back), opts);
 }
@@ -27998,7 +28170,7 @@ let garageReturnFocus = null;
 function garageResumeMap() {
   state.t0 = performance.now(); clockDriftGuard();
   armTick();
-  const url = new URL(location.href); url.searchParams.delete('garage');
+  const url = new URL(location.href); url.searchParams.delete('garage'); url.searchParams.delete('own');
   history.replaceState(history.state, '', url);
 }
 function openTrainGarage(options = {}) {
@@ -28844,6 +29016,7 @@ function sealName(n, kind) {
 const CHECKIN_KEY = 'trainmap-checkins-v1';
 const CHECKIN_SYNC_KINDS = ['checkins', 'segments']; // 雲端文件名;與 firestore.rules 的白名單同步
 const OWN_SYNC_KIND = 'mytrains'; // 同上
+const OWN_YARD_KIND = 'depot'; // 機務段:停哪一股、塗裝、編組、只停著的車(my-train-yard.js)。App 不認得,所以跟車隊分開一份
 const STN_STATUS_RANK = { follow: 0, pass: 1, visit: 2 };
 const STN_STATUS_LABEL = { follow: '跟完', pass: '搭過', visit: '到訪' };
 // 打卡／路段比照 userData envelope 依帳號分區(userDataStorageKey 同一套規則):接上雲端同步之後,
@@ -35448,6 +35621,17 @@ function traNextReport(s, k) {
 // 12-26、12-27 兩天判了 60 次：44 次之後再也沒回報，其餘 16 次官方停了 20 分以上才恢復，都在判定後 4 分內又報到。只看實報，不看等了多久。
 const TRA_LOST_FOLLOWERS = 2;
 const _traLost = new Map(); // 車次 → { day, k, ms, lost }，換站或換日就重算
+// 官方把車移出名單後，偶爾又拿舊的一站報一次。重新出現那一刻照官方誤點推已過終點，就是畫面早就收掉的車，停著等會讓它又冒出來。
+// 12-14～12-27 九天這樣的有 12 次，沒有一次接著往前報；重新出現時還沒過終點的 5 次，都在兩分鐘內報了新的站，照樣停著等。
+function traBackAfterEnd(tr, k) {
+  const rows = _traInferHist.get(String(tr.train)) || [], s = tr.stops;
+  for (let i = rows.length - 1; i >= 0 && rows[i][1] === k && rows[i][3] === tr._rday; i--) {
+    const [ms, , late, day] = rows[i], prev = rows[i - 1]?.[0] ?? -Infinity;
+    if (schedWrapT(s, (ms - traInferMid(day)) / 1000 - late * 60, 3600) <= s.at(-1).arrSec) return false;
+    for (const x of _traInferFrames) if (x > prev && x < ms) return true; // 中間有收到名單、但沒有它
+  }
+  return false;
+}
 function traLostReport(tr, k, n) {
   const no = String(tr.train), day = tr._rday, ms = state.live.srcMs, old = _traLost.get(no);
   const same = old && old.day === day && old.k === k;
@@ -35469,7 +35653,7 @@ function traLostReport(tr, k, n) {
     const at = list.find(x => x[1] === i), past = at && at[0] > since && list.find(x => x[0] > at[0] && x[1] >= j && x[3] === at[3]);
     if (past && ++count >= TRA_LOST_FOLLOWERS) break;
   }
-  const lost = count >= TRA_LOST_FOLLOWERS;
+  const lost = count >= TRA_LOST_FOLLOWERS || traBackAfterEnd(tr, k);
   _traLost.set(no, { day, k, ms, lost });
   return lost;
 }
@@ -46134,7 +46318,7 @@ const HELP_GROUPS = [
     { key: 'myTrain', ic: '製', nm: '自製列車',
       one: '需要通行證。車庫裡已入庫的台鐵、高鐵、林鐵列車，都可以自己排一班路線、選停站方式、車牌顏色與名字，每天照那個時刻在地圖上跑——這班車是你自己排的，不在官方時刻表上。',
       steps: ['「我的車庫」→ 已入庫的車款卡片上按「自己排一班」', '選起訖站、停站方式（站站停／只停大站／直達）與出發時間，取個名字',
-        '按「發車」——車住進機務段的一股，每天照那個時刻開出去', '在「軌島機務段」按「去看它」，地圖就跟著它跑，面板上會記下停靠哪些站、和哪些真車交會', '最多 6 列。在機務段點列車看特寫，可以親手發車、看累計里程與成就，換頭牌和車牌框'],
+        '按「發車」——車住進機務段的一股，每天照那個時刻開出去', '在「軌島機務段」按「去看它」，地圖就跟著它跑，面板上會記下停靠哪些站、和哪些真車交會', '機務段有 12 股，沒排班的車也能停進來。點列車看特寫，按「設計」換塗裝、編組、名字和頭牌；按「開出車庫」可以坐進駕駛座自己開，或看它在地圖上跑'],
       tip: '通行證失效後，自製列車存檔會留在這台裝置，但不會上地圖，也不能新建或編輯；再次取得通行證後會恢復。台鐵、高鐵、林鐵目前開放，捷運與輕軌、純客車還不能排。跟著這班車時，面板下方可以切換光環開關與大小（標準／大／特大），方便截圖分享。號誌閉塞看不到這班車，可能會跟真車疊在一起或穿過去——這是虛構班次本來就有的限制。每列都有自己的成就，拿到的成就解鎖頭牌與車牌框，不給點數。登入同一個帳號，車隊的排班、外觀、成就與紀錄會跨裝置同步（目前只有網站版）。',
       try: 'garage' },
     { key: 'sat', ic: '圖', nm: '地圖風格：明、暗、衛星、地景',
@@ -46413,7 +46597,8 @@ function incidentTrains() {
   const head = (a, b) => a && b && haversineKm(a, b) > .005 ? (Math.atan2((b.lon - a.lon) * Math.cos(a.lat * Math.PI / 180), b.lat - a.lat) * 180 / Math.PI + 360) % 360 : null;
   for (const tr of state.trains) {
     const pos = INCIDENT_RAIL.has(tr.sys) && !tr.loop && !isPlayTrain(tr) && trainPos(tr, t);
-    if (pos) out.push({ cat: tr.sys, no: String(tr.train), to: tr.stops[tr.stops.length - 1].name, lat: pos.lat, lon: pos.lon, head: head(trainPos(tr, t - DIR_DT_SEC), pos), mine: tr === state.followTrain });
+    if (pos) out.push({ cat: tr.sys, no: String(tr.train), to: tr.stops[tr.stops.length - 1].name, lat: pos.lat, lon: pos.lon, head: head(trainPos(tr, t - DIR_DT_SEC), pos), mine: tr === state.followTrain,
+      stock: tr.sys !== 'tra_sched' ? null : /\(3000|110[KM]/.test(tr.carName || '') ? 'EMU3000' : commuterModels(tr) }); // 該找誰依車型不同（incident-near.mjs helpFor）
   }
   const f = state.freqFollow, mine = !f ? null : f.vehicleId != null ? String(f.vehicleId) : f.tr ? freqTripKey(f.ln, f.tr) : null;
   for (const ln of [...(state.lines || []), ...(state.decoLines || [])]) {
@@ -48769,7 +48954,8 @@ async function boot() {
     if (cross) document.documentElement.dataset.notifyMockCrossDay = JSON.stringify({ train: String(cross.train), sys: reminderSysOf(cross) });
   }
   if (GARAGE_QUERY === '1' || GARAGE_QUERY === 'demo') openTrainGarage({demo:GARAGE_QUERY === 'demo'});
-  if (GARAGE_QUERY === 'depot') openMyTrainDepot();
+  // garage=depot&own=存檔 id:從開列車回來,直接看剛才開的那列車。
+  if (GARAGE_QUERY === 'depot') openMyTrainDepot({ id: new URLSearchParams(location.search).get('own') });
   requestAnimationFrame(tick);
 }
 

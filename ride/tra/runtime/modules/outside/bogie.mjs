@@ -1,13 +1,13 @@
 // 近看用的轉向架：輪緣、踏面、軸箱、螺旋彈簧、空氣彈簧、牽引拉桿與避震器。輪對另成一份，會跟著車速轉。
 const TAU = Math.PI * 2;
 export function bogieParts(T, { wheel, axle, rail }, low) {
-  const N = low ? 20 : 40, r = wheel / 2, half = rail / 2 + .037, mats = [];
+  const N = low ? 20 : 40, r = wheel / 2, half = rail / 2 + .037, DUST = new T.Color('#43372d'); let seed = 7; // 煞車粉與塵土，每個零件沾的多寡不同
   const bag = () => ({ p: [], n: [], c: [] }), v = new T.Vector3();
   function put(b, g, m, color) {
-    const s = g.index ? g.toNonIndexed() : g, P = s.attributes.position, Q = s.attributes.normal, nm = new T.Matrix3().getNormalMatrix(m), c = new T.Color(color);
+    const s = g.index ? g.toNonIndexed() : g, P = s.attributes.position, Q = s.attributes.normal, nm = new T.Matrix3().getNormalMatrix(m), c = new T.Color(color).lerp(DUST, .34 + .24 * (seed = seed * 16807 % 2147483647) / 2147483647);
     for (let i = 0; i < P.count; i++) {
-      v.fromBufferAttribute(P, i).applyMatrix4(m); b.p.push(v.x, v.y, v.z);
-      v.fromBufferAttribute(Q, i).applyMatrix3(nm).normalize(); b.n.push(v.x, v.y, v.z); b.c.push(c.r, c.g, c.b);
+      v.fromBufferAttribute(P, i).applyMatrix4(m); b.p.push(v.x, v.y, v.z); const k = Math.abs(v.x) < half - .12 ? .55 : 1; // 兩輪之間照不太到光
+      v.fromBufferAttribute(Q, i).applyMatrix3(nm).normalize(); b.n.push(v.x, v.y, v.z); b.c.push(c.r * k, c.g * k, c.b * k);
     }
     g.dispose(); if (s !== g) s.dispose();
   }
@@ -28,9 +28,9 @@ export function bogieParts(T, { wheel, axle, rail }, low) {
     const g = new T.LatheGeometry(pts.map(([a, b]) => new T.Vector2(a, b)), N); // 繞 Y 旋轉，內側（輪緣）在 -y
     const m = at(s * half, 0, 0, 0, 0, s > 0 ? -Math.PI / 2 : Math.PI / 2), b0 = set.c.length;
     put(set, g, m, '#565b5e');
-    // 踏面與輪緣磨得發亮，輻板是鏽棕色；輻板上一道淺色記號，轉動才看得出來
+    // 踏面與輪緣磨得發亮，輪圈側面沾塵、輻板是鏽棕色；輻板上一道淺色記號，轉動才看得出來
     for (let i = b0 / 3; i < set.p.length / 3; i++) {
-      const y = set.p[i * 3 + 1], z = set.p[i * 3 + 2], R = Math.hypot(y, z), c = new T.Color(R > r - .012 ? bright : R > r - .09 ? '#5d6265' : '#54463b');
+      const y = set.p[i * 3 + 1], z = set.p[i * 3 + 2], R = Math.hypot(y, z), side = (set.p[i * 3] - s * half) * s > .05, c = new T.Color(R > r - .012 ? side ? '#6d675f' : bright : R > r - .09 ? '#4f4a45' : '#40352c');
       set.c.splice(i * 3, 3, c.r, c.g, c.b);
     }
     for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + .3; box(set, s * (half + .022), Math.sin(a) * r * .56, Math.cos(a) * r * .56, .012, .05, .05, k ? '#3a312a' : '#b5aea2', -a); }

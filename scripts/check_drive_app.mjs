@@ -85,6 +85,12 @@ must(music.now().on && music.now().name === 'Song', '曲名沒有照 App 的');
 said.length = 0;
 music.toggle(); music.next(); music.duck(400); music.duck(400); music.mute(true); music.mute(true); music.mute(false);
 must(said.map((m) => m.op + (m.on ?? '')).join() === 'toggle,next,duck,mutetrue,mutefalse', `音樂轉達不對：${said.map((m) => m.op + (m.on ?? ''))}`);
+must(music.now().vol === undefined, '舊版 App 沒給音量，卻以為調得動');
+globalThis.RailDrive('music', { playing: true, title: 'Song', vol: 0.5 });
+must(music.now().vol === 0.5, '音樂音量沒有照 App 的');
+said.length = 0; music.volume(0.8);
+globalThis.RailDrive('music', { playing: true, title: 'Next', vol: 0.6 });   // 還在拉滑桿時，App 回了稍早的位置
+must(said.length === 1 && said[0].op === 'volume' && said[0].value === 0.8 && music.now().vol === 0.8 && music.now().name === 'Next' && !box.getItem('trainmap-music'), `調音量沒有交給 App：${JSON.stringify(said)} ${music.now().vol}`);
 globalThis.RailDrive('music', { playing: false, title: '' });
 must(!music.now().on, '音樂停了沒有跟著改');
 // 開聖誕老人的雪橇：聖誕歌由網頁自己放，App 的音樂先停，下車接回去

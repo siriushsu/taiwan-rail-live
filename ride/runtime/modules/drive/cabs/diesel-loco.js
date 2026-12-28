@@ -4,6 +4,7 @@
 (() => {
   'use strict';
   const {C, mark, line, box, clamp, mix, turned, slab, outline, pill} = window.DriveCabParts;
+  const {dmi, talk, panel, ringed, dialed, alarm, mic, black} = window.DriveCabParts.modern;
   const RAD = Math.PI/180, PALE = '#f2f2ea', INK = '#15181a', RED = '#ff5a45', CRIMSON = '#b3261e';
   const ORANGE = 0x9a3310, RAIL = 0xa9aaa4, BROWN = 0x3c1c13;   // 前兩個是窗外的件，照得比較亮，顏色先壓暗
   const kmh = s => Math.abs(s.v)*3.6, rpm = s => 600 + 1300*(s.engine?.rpm ?? s.input.power);
@@ -57,8 +58,8 @@
     for (const [text, y] of [['照　明', .43], ['引擎・激磁・控制', .06], ['斷路器', -.2]]) b.label({on:'switches', at:[0, h*y], text, h:.009, color:PALE});
   }
   // 電門：半月形段位盤從台面伸出來，握把繞著它轉；上面小窗亮出現在的段位
-  function throttle(b, at, u, y, {up = 60, ink = '#ff6a50', plate = C.black, show, ...o}) {
-    const {T} = b, spot = {at:at(u, y, .012), face:[at.yaw, up]}, m = b.place(spot), R = .085, deg = [-64, 34];
+  function throttle(b, at, u, y, {up = 60, ink = '#ff6a50', plate = C.black, show, deg = [-64, 34], ...o}) {
+    const {T} = b, spot = {at:at(u, y, .012), face:[at.yaw, up]}, m = b.place(spot), R = .085;
     b.round({...spot, seg:28, color:plate, gloss:.3, prof:[[R, 0], [R, .007], [0, .007]]});
     handle(b, {bind:'power', ...spot, lift:.007, deg, arm:.075, grip:.09, ...o});
     for (let j = 0; j <= 8; j++) {
@@ -68,11 +69,11 @@
     if (show) b.screen({at:at(...show, .001), face:[at.yaw, 0], size:[.03, .034], edge:.006, d:.006, hz:6, draw(c, s, w, h) { mark(c, s.notch.power || '怠', w/2, h*.54, h*.74, {color:'#ffe9b0', weight:700}); }});
   }
   // 軔閥：直立圓筒，自閥的長把在上、單閥在下。y 是長把的高度
-  function valve(b, at, u, y, n, {body = C.iron, ...o}) {
+  function valve(b, at, u, y, n, {body = C.iron, lead, ...o}) {
     const [x,, z] = at(u, y, n), turn = (y, bind, more) => handle(b, {bind, at:[x, y, z], face:[at.yaw, 90], ...o, ...more});
     b.round({at:[x, y - .13, z], face:[0, 90], seg:18, color:body, gloss:.35, prof:[[.03, 0], [.043, .012], [.043, .1], [.05, .106], [.05, .122], [.03, .128], [.03, .14], [0, .14]]});
     b.round({at:[x, y - .25, z], face:[0, 90], seg:16, color:body, gloss:.35, prof:[[.034, 0], [.042, .01], [.042, .05], [.028, .058], [.028, .07], [0, .07]]});
-    turn(y, 'brake', {deg:[-64, -12, 20], arm:.09, grip:.115, r:.015, hub:.026}); turn(y - .18, 'independent', {deg:[-60, 0], arm:.06, grip:.07, r:.012, hub:.02});
+    turn(y, 'brake', {deg:[-64, -12, 20], arm:.09, grip:.115, r:.015, hub:.026, ...lead && {color:lead}}); turn(y - .18, 'independent', {deg:[-60, 0], arm:.06, grip:.07, r:.012, hub:.02});
   }
   // 軔機座：切角厚板鎖六角螺栓，軔閥伸在前面
   function valves(b, at, [u0, u1], [y0, y1], {bay, plate = bay, u, y, ...o}) {
@@ -116,6 +117,24 @@
     [['允許', Math.round(allow)], ['目標', goal == null ? '—' : Math.round(goal)], ['距離', dist == null ? '—' : Math.round(dist)]].forEach(([a, k], j) => { const q = wide ? h*(.3 + j*.17) : h*(.68 + j*.085); mark(c, a, X, q, u, {align:'left', color:'#9fb0ba'}); mark(c, k, X + W, q, u*1.15, {align:'right', color:ink, max:W - u*2.3}); });
     const [text, color] = penalty ? ['保安煞車', hot] : warn ? ['注意限速', '#ffc861'] : ['監督中', '#8fe0a8'];
     mark(c, text, wide ? w*.83 : w/2, wide ? h*.12 : h*.95, u*1.1, {color, max:w*.4});
+  }
+
+  // R200 的機車監控主畫面：左邊牽引力與把手兩根直條，中間一格格數值，下排功能名
+  function lcms(c, s, w, h) {
+    c.scale(w/100, h/72);
+    const pull = Math.abs(s.forces.traction), t = Math.max(0, s.t || 0), W = '#e6ecef', bar = (x, k, top, step, title, unit) => {
+      mark(c, title, x + 3, 12, 3.6); mark(c, unit, x + 9, 15.5, 3.2); c.lineWidth = .6; c.strokeStyle = W; c.strokeRect(x, 14, 4.4, 32); box(c, x + .5, 46 - 32*clamp(k/top), 3.4, 32*clamp(k/top), '#5fd0ff', 0);
+      for (let v = 0; v <= top; v += step) { const y = 46 - 32*v/top; line(c, x + 4.6, y, x + 5.8, y, .5, W); mark(c, v, x + 7, y, 3.2, {align:'left'}); }
+    };
+    c.lineWidth = .5; c.strokeStyle = '#9fb0b8'; c.strokeRect(2, 1.5, 96, 7.5); line(c, 22, 1.5, 22, 9, .5, '#9fb0b8'); line(c, 78, 1.5, 78, 9, .5, '#9fb0b8');
+    mark(c, `${Math.round((s.m || 0)/1000)} km`, 12, 5.4, 3.6); mark(c, '主畫面', 50, 5.4, 4.6, {weight:700}); mark(c, new Date(t*1e3).toISOString().slice(11, 19), 88, 5.4, 3.6);
+    bar(6, pull, 400, 80, '牽引力', 'kN'); bar(24, s.notch.power || 0, 8, 2, '把手', '');
+    c.strokeStyle = W; c.strokeRect(46, 13, 22, 5); box(c, 46, 13, 3, 5, '#ff5a45', 0);
+    [['主電池電壓', '27.0 V'], ['直流鏈電壓', `${900 + Math.round(clamp(pull/400)*60)} V`], ['引擎', `${Math.round(rpm(s))} rpm`], ['軔缸', `${(s.pressure.cylinder/100).toFixed(1)} bar`], ['總風', `${(s.pressure.main/100).toFixed(1)} bar`], ['軔管', `${(s.pressure.pipe/100).toFixed(1)} bar`]].forEach(([n, v], j) => { const x = 46 + j%2*19, y = 23 + (j >> 1)*9.4; mark(c, n, x, y, 3.2, {color:'#a9b8c0'}); mark(c, v, x, y + 4.2, 4.2, {color:W, weight:700}); });
+    mark(c, '速度', 87, 23, 3.4, {color:'#a9b8c0'}); mark(c, Math.round(kmh(s)), 87, 31, 9, {color:W, weight:700}); mark(c, 'km/h', 87, 38, 3.2, {color:'#a9b8c0'});
+    const say = s.safety.penalty || s.input.emergency ? ['緊急緊軔', '#ff5a45'] : s.safety.warn ? ['注意限速', '#ffd22e'] : ['引擎運轉中', W];
+    for (let j = 0; j < 9; j++) { c.strokeStyle = '#6f7f88'; c.strokeRect(2 + j*10.66, 49, 10.66, 6); c.strokeRect(2 + j*10.66, 63.5, 10.66, 7); mark(c, ['', '狀態', '空調', '引擎', '監視', '軔機', '重連', '設定', '主畫面'][j], 7.3 + j*10.66, 67.3, 3.2, {max:10}); }
+    mark(c, say[0], 50, 59.4, 4, {color:say[1], weight:700});
   }
 
   // ── 門與牆上的小件 ──
@@ -197,27 +216,34 @@
     },
   };
 
-  // ── R150：EMD G22CU。短鼻中間尖出來；淺綠內裝、灰綠操縱台，錶盤左上嵌紅字速度，中間一顆分色帶的大電流表 ──
+  // ── R150：EMD G22CU。短鼻中間尖出來。依臺鐵 113 年出國報告附的實拍：黑色電木操縱台、天藍色箱體、深青綠內裝，
+  // 上面一排四只錶（綠面負載、兩只氣壓、橘面車速），電門的弧槽從右邊停車位往左拉到 8 段，紅色長把是自閥 ──
   const r150 = {
-    ...road, sketch:true, vmax:110,
-    colors:{wall:0xa9c0ac, ceil:0xccd6c9, floor:0x3a3f39, rear:0x94ab98, frame:0x1b1f1c},
+    ...road, vmax:110,
+    colors:{wall:0x6d8f92, ceil:0xb9c4c2, floor:0x35393a, rear:0x55787c, frame:0x15181a},
     front:four([.05, .58, 1.1, 1.82, .1], [.72, 1.32, 1, 1.8, .16]),
-    side:{panes:[[.34, 1.3, 1, 1.7, .03]], rim:{w:.03, color:0x6d8372}},
+    side:{panes:[[.34, 1.3, 1, 1.7, .03]], rim:{w:.03, color:0x3f6064}},
     build(b) {
       hood(b, {half:.7, top:1.03, long:.98, prow:.26, bevel:.035}); railing(b, -1); railing(b, 1);
       door(b, 'front', [-1.36, -.66]); door(b, 'front', [.66, 1.36], {hand:.74, way:1});
-      const at = along([-.64, .15], -48), olive = 0x5d6e62;
-      stand(b, at, [0, .42], 1.03, {color:olive});
-      slabs(b, at, [-.04, .4], [1.03, 1.25], [-.26, -.06], {name:'dials', color:olive});
-      b.block({name:'face', on:'dials', size:[.425, .205, .004], r:.006, color:C.black, gloss:.25});
+      const at = along([-.64, .15], -48), sky = 0x6fabc4;
+      stand(b, at, [0, .42], 1.03, {color:0x1a2326, gloss:.35}, {color:sky, gloss:.3});
+      // 一排四只錶：綠面負載、兩只白心氣壓、橘面車速
+      slabs(b, at, [-.04, .42], [1.03, 1.19], [-.26, -.06], {name:'dials', color:0x20292c, gloss:.35});
       const look = dials(true, C.steel);
-      led(b, {on:'face', at:[-.117, .066], size:[.18, .062], d:.01});
-      meters(b, look, 'face', [['duplex', -.163, -.016, .036], ['cylinder', -.069, -.016, .036]]);
-      b.gauge({...look.amps, name:'負載', on:'face', at:[.053, .002], r:.06, zones:[[0, 5, '#2f8a55'], [5, 7, '#d4a21c'], [7, 10, '#c0392b']]});
-      [LIGHTS.slice(0, 4), [...LIGHTS.slice(4), ['保安', C.red, 'service'], ['確認', C.blue, 'ack']]].forEach((items, j) => b.lamp({on:'face', at:[.147 + j*.042, .076], step:[0, -.034], square:[.037, .024], items}));
-      throttle(b, at, .15, .97, {ink:'#ffd45a', color:C.black, metal:C.steel, plate:0x20261f, show:[.032, .998]});
-      handle(b, {bind:'reverser', at:at(.16, .875, 0), face:[at.yaw, 60], deg:[0, 34], arm:.05, grip:.05, color:C.red});
-      valves(b, at, [.32, .57], [.62, 1.07], {bay:olive, plate:0x6d7f72, u:.43, y:1.03, color:C.black, metal:C.steel});
+      for (const v of [-.035, .035]) b.key({on:'dials', at:[-.2, v], r:.008, color:C.light});
+      b.gauge({...look.amps, name:'負載', dark:false, paper:'#9cc3ae', on:'dials', at:[-.125, .004], r:.046});
+      meters(b, look, 'dials', [['duplex', -.018, .004, .046], ['cylinder', .084, .004, .046]].map(o => o), {gap:.0165, h:.0115});
+      b.gauge({dark:false, paper:'#e0885a', rim:C.steel, major:20, on:'dials', at:[.183, .004], r:.042});
+      // 上面的黑盒：兩顆紅鈕、喇叭、限速備援的小液晶；窗台上是紅字車速
+      slabs(b, at, [.06, .42], [1.19, 1.3], [-.27, -.1], {name:'box', color:C.black, gloss:.25});
+      b.key({on:'box', at:[-.15, -.02], r:.012, color:C.red, bind:'eb'}); b.key({on:'box', at:[-.09, -.01], r:.019, color:C.red, bind:'ack'}); b.screen({on:'box', at:[.075, .006], size:[.15, .084], edge:.006, d:.006, draw:lcd, hz:6});
+      // 電木面板：左邊兩排斷路器，右邊電門在上、逆轉機在下
+      switches(b, 'desk', [-.145, -.005], [.115, .168]); b.print({on:'desk', at:[-.05, .058], size:[.05, .05], glow:.1, draw(c, w, h) { box(c, 0, 0, w, h, '#0d1112', 2); box(c, 12, 12, w - 24, h - 24, '#000', 1); line(c, 0, 0, 12, 12, 1, '#3a4649'); line(c, w, 0, w - 12, 12, 1, '#3a4649'); line(c, 0, h, 12, h - 12, 1, '#3a4649'); line(c, w, h, w - 12, h - 12, 1, '#3a4649'); }});
+      throttle(b, at, .2, .965, {deg:[38, -60], ink:PALE, color:C.black, metal:C.steel, plate:0x1c2022, show:[.34, 1.0]});
+      handle(b, {bind:'reverser', at:at(.22, .872, 0), face:[at.yaw, 60], deg:[0, 34], arm:.045, grip:.05, color:0x4a4136});
+      b.lamp({on:'dials', at:[-.145, .069], step:[.055, 0], r:.0055, h:.0085, below:-.014, items:LIGHTS});
+      valves(b, at, [.43, .68], [.62, 1.07], {bay:sky, plate:0xa39a94, u:.56, y:1.03, color:C.black, lead:C.red, metal:C.black});
     },
   };
 
@@ -346,44 +372,69 @@
     },
   };
 
-  // ── R200：歐洲製新車。整片前窗、黑色窗框、米白內裝；深灰弧形台上直立雙螢幕，右翼三顆小錶，左手牽引桿配紅色緊急鈕，右手兩支軔桿 ──
-  // 直立螢幕右邊那片：引擎、牽引、氣壓的直條
-  function engine(c, s, w, h) {
-    const {forces:{traction, electric}, pressure:{main, pipe, cylinder}} = s, u = w*.085;
-    c.fillStyle = '#101a24'; c.fillRect(0, 0, w, h);
-    mark(c, '動力與軔機', w/2, u*1.1, u, {color:'#9fb6c6'});
-    [['引擎', rpm(s), 1900, 'rpm', '#8fd0ff'], ['牽引', Math.abs(traction), 420, 'kN', '#5fb6ff'], ['電軔', electric, 260, 'kN', '#62e39a'], ['軔缸', cylinder, 500, 'kPa', '#ffb547'], ['軔管', pipe, 600, 'kPa', '#e6edf0'], ['總風', main, 1000, 'kPa', '#e6edf0']].forEach(([a, v, top, unit, color], j) => {
-      const y = h*(.17 + j*.142);
-      mark(c, a, w*.06, y, u, {align:'left', color:'#9fb6c6'}); mark(c, `${Math.round(v)} ${unit}`, w*.94, y, u, {align:'right'});
-      box(c, w*.06, y + u*.72, w*.88, u*.5, '#223241', .6); box(c, w*.06, y + u*.72, w*.88*clamp(v/top), u*.5, color, .6);
-    });
-  }
+  // ── R200：歐洲製新車。依臺鐵 113 年兩份監造出國報告的駕駛室與操縱台照片：L 形黑色台面、三片螢幕，
+  // 左手一組軔機（紅色橫握把自閥、黑球長桿單閥），右手圓頭主控制器，右翼兩只圓錶、防護無線電與三欄圓鈕。小字與刻度的細節是示意 ──
   const r200 = {
-    sketch:true, vmax:110, floor:1.6, eye:[-.44, 1.5, 1.34], look:{down:9, turn:3, wide:1}, wiper:'emu800',
-    colors:{wall:0xdedcd3, ceil:0xe8e7e0, floor:0x3c4144, rear:0xcfcdc4, desk:0x43494d, panel:0x2b3033, brow:0x1f2326, shelf:0x25292c, kick:0xc9c7bd, frame:C.black},
+    vmax:110, floor:1.6, eye:[-.44, 1.5, 1.34], look:{down:11, turn:7, wide:1}, wiper:'emu800',
+    colors:{wall:0xe4e6e6, ceil:0xd9dcdd, floor:0x3c4144, rear:0xcfd2d2, desk:0x24272a, panel:0x1a1d20, brow:0x3a3f43, shelf:0x2b2f32, kick:0x1f2224, frame:C.black, front:0xc9cdcf},
     shell:{w:2.9, h:2.25, depth:2.3, lean:3, corner:.3},
-    front:{sill:1, tilt:15, bow:.12, panes:[{pts:[[-1.24, 1.04], [1.24, 1.04], [1.13, 1.92], [-1.13, 1.92]], r:.08}], rim:{w:.07, h:.014, color:C.black}},
-    side:{panes:[[.62, 1.3, 1.05, 1.75, .06]], rim:{w:.035, color:C.black}},
-    desk:{x:-.47, w:1.06, y:1, top:[.29, 3], panel:[.24, 60], brow:[.06, .03], wings:{L:[34, .42], R:[34, .5]}, bend:.12, gloss:.25},
-    seats:[{at:[.85, 1.8], color:0x85868c}, {at:[-.44, 2.05], color:0x85868c}],
-    screens:[
-      {on:'panel', at:[-.4, 0], size:[.2, .16], hz:4, cars:1},
-      {on:'panel', at:[-.06, 0], size:[.148, .196], draw:(c, s, w, h) => dial(c, s, w, h, {back:'#101a24'}), hz:10}, {on:'panel', at:[.116, 0], size:[.148, .196], draw:engine, hz:6},
-      {on:'panel', at:[.361, -.052], size:[.18, .096], draw:lcd, hz:6},
-    ],
-    lamps:[LIGHTS.slice(0, 5), [LIGHTS[5], ['前進', C.white, 'forward'], ['後退', C.white, 'reverse'], ['緩解', C.green, 'release'], ['確認', C.blue, 'ack']]].map((items, j) => ({on:'panel', at:[-.237 + j*.053, .07], step:[0, -.034], square:[.046, .025], items})),
+    front:{sill:1, tilt:15, bow:.12, panes:[{pts:[[-1.24, 1.04], [1.24, 1.04], [1.13, 1.86], [-1.13, 1.86]], r:.05}], rim:{w:.07, h:.014, color:C.black}},
+    side:{panes:[{pts:[[.5, 1.05], [.88, 1.05], [.88, 1.72], [.66, 1.72]], r:.03}, [.94, 1.36, 1.05, 1.72, .03]], rim:{w:.034, color:C.black}},
+    desk:{x:-.44, w:1.0, y:1, top:[.29, 3], panel:[.27, 62], brow:[.05, .02], wings:{R:[56, .6]}, bend:.15, gloss:.25},
+    seats:[{at:[-.44, 2.05], color:0x3d4148}, {at:[1.0, 1.95], color:0x3d4148}],
     build(b) {
-      const look = dials(true, C.dark);
-      ['duplex', 'cylinder', 'amps'].forEach((kind, j) => b.gauge({...look[kind], name:['', '軔缸', '負載'][j], on:'panel', at:[.258 + j*.103, .066], r:.04}));
-      for (let j = 0; j < 6; j++) b.block({on:'panel', at:[-.475 + j*.03, .1], size:[.013, .016, .004], r:.002, color:C.light});
-      b.lever({type:'throttle', on:'top', at:[-.33, .01], kind:'tilt', grip:'pistol', deg:[-26, 26], len:.1, color:C.black, marks:[]});
-      b.key({on:'top', at:[-.2, .08], kind:'mushroom', r:.016});
-      [[C.green, '開門'], [C.red, '關門'], [C.yellow, '警醒']].forEach(([color, text], j) => {   // 藍圈按鈕
-        const at = [-.06 + j*.08, .08];
-        b.round({on:'top', at, seg:22, color:0x2c5f9e, prof:[[.021, 0], [.021, .002], [0, .002]]}); b.key({on:'top', at, lift:.002, color, r:.0125, text});
-      });
-      b.lever({type:'independent', on:'top', at:[.29, 0], kind:'tilt', grip:'ball', deg:[-22, 22], len:.07, color:C.black});
-      b.lever({type:'auto', on:'top', at:[.49, .01], kind:'tilt', grip:'block', deg:[-24, 18, 32], len:.1, wide:.07, color:C.black});
+      const dark = 0x24282b, top = (u, v, text) => b.label({on:'top', at:[u, v], text, h:.0085});
+      // 三片螢幕：行車調度無線電、ATP（深藍框）、機車監控（四周一圈軟鍵）與下面兩排小燈
+      panel(b, 'talk', [-.345, 0], [.262, .246], {color:dark}); b.screen({on:'talk', at:[0, .022], size:[.216, .162], draw:talk, hz:2, edge:.004, d:.004});
+      for (const u of [-.03, 0, .03]) b.key({on:'talk', at:[u, -.096], r:.005, color:C.white}); b.label({on:'talk', at:[0, -.08], text:'背光　電源　自動', h:.0085});
+      panel(b, 'atp', [-.07, 0], [.262, .246], {color:dark}); b.screen({on:'atp', at:[0, .012], size:[.2, .15], draw:dmi, hz:10, edge:.02, d:.01, frame:0x26324a}); b.block({on:'atp', at:[-.01, -.088], size:[.04, .013, .011], r:.001, step:9, color:C.light});
+      panel(b, 'lcms', [.22, .022], [.29, .206], {color:0x1e2a35});
+      b.print({on:'lcms', size:[.276, .192], glow:.55, draw(c, w, h) {
+        c.strokeStyle = '#dfe6ea'; c.lineWidth = 1; const key = (x, y, t) => { c.beginPath(); c.roundRect(x - 6.5, y - 5.5, 13, 11, 2); c.stroke(); if (t) mark(c, t, x, y + .5, 6, {color:'#dfe6ea'}); };
+        for (let j = 0; j < 10; j++) { key(40 + j*22, 10, ['⏻', '', 'i', '', '', '', '', '☼', '◐', '↔'][j]); key(40 + j*22, h - 10, String((j + 1)%10)); }
+        for (let j = 0; j < 6; j++) { key(13, 32 + j*25.6, 'F' + (j + 1)); key(w - 13, 32 + j*25.6, ['C', '◂', '▸', '▴', '▾', 'E'][j]); }
+      }});
+      b.screen({on:'lcms', size:[.206, .148], draw:lcms, hz:6, edge:.003, d:.003});
+      panel(b, 'strip', [.22, -.109], [.29, .046], {color:C.black});
+      for (let j = 0; j < 24; j++) if (j !== 19 && j !== 20) b.print({on:'strip', at:[-.115 + j%12*.0185, j < 12 ? .009 : -.009], size:[.013, .013], glow:.5, draw(c, w, h) { c.lineWidth = .8; c.strokeStyle = '#7d868a'; c.strokeRect(1, 1, w - 2, h - 2); }});
+      [['brake', C.white], ['emergency', C.red]].forEach(([bind, color], j) => b.lamp({on:'strip', at:[.0145 + j*.0185, -.009], square:[.011, .011], color, bind})); b.key({on:'strip', at:[.125, .004], kind:'rotary', r:.008, color:C.black});
+      // 軔機：左邊紅色橫握把是自閥，右邊黑球長桿是單閥，中間一塊刻度板
+      b.block({name:'unit', on:'top', at:[-.35, -.012], size:[.15, .2, .026], r:.006, color:C.black, gloss:.3});
+      b.print({on:'unit', at:[0, .022], size:[.128, .128], glow:.5, draw(c, w, h) {
+        c.lineWidth = 1.4; c.strokeStyle = '#e8e8e2'; c.strokeRect(1, 1, w - 2, h - 2);
+        ['運轉', '最小', '常用', '全緊軔', '抑制', '緊急'].forEach((t, j) => { const y = 24 + j*18; line(c, 4, y, 12, y, 1, '#e8e8e2'); mark(c, t, 15, y, 8, {align:'left', color:j > 4 ? '#ff6a5a' : '#e8e8e2'}); });
+        ['緩解', '', '單軔', '', '', '全緊'].forEach((t, j) => { const y = 24 + j*18; line(c, w - 12, y, w - 4, y, 1, '#e8e8e2'); mark(c, t, w - 15, y, 8, {align:'right'}); }); mark(c, '自動', 24, 10, 8); mark(c, '單獨', w - 24, 10, 8);
+      }});
+      b.lever({type:'auto', on:'top', at:[-.446, -.012], low:0, kind:'tilt', grip:'bar', deg:[-30, 22, 38], len:.085, wide:.095, plate:[.03, .15], color:C.red, marks:[]});
+      b.lever({type:'independent', on:'top', at:[-.258, -.012], low:0, kind:'tilt', grip:'ball', deg:[-26, 30], len:.14, plate:[.026, .15], color:C.black, stem:0xb79a5a, marks:[]});
+      for (const u of [-.446, -.258]) b.put(turned([[0, 0], [.036, 0], [.036, .018], [0, .018]], 26), b.spot('top', [u, -.012]).multiply(new b.T.Matrix4().makeRotationY(Math.PI/2).setPosition(-.009, 0, 0)), 0xcfc8b2, {gloss:.4});
+      // 上緣一排白圈轉鈕，兩顆大鈕
+      [['後端', undefined], ['前燈', 'lights'], ['暗光', 'high'], ['雨刷', 'wiper'], ['室燈', 'cabin']].forEach(([text, bind], j) => { dialed(b, 'top', [-.205 + j*.066, .1], {r:.0125, bind}); top(-.205 + j*.066, .066, text); });
+      b.key({on:'top', at:[-.185, .02], r:.0165, color:C.red, bind:'ack'}); top(-.185, -.009, 'ATP確認'); b.key({on:'top', at:[-.185, -.048], r:.0125, color:C.blue, bind:'call'}); top(-.185, -.073, '通話');
+      // 主控制器：黑色弧面，左邊刻出力 0 到 8，右邊刻定速 0 到 110；往司機拉是加
+      const R = .056, hub = [.09, -.03], deg = [-40, 34], side = new b.T.Matrix4().makeRotationY(Math.PI/2);
+      b.block({on:'top', at:hub, size:[.145, .14, .004], r:.004, color:C.black, gloss:.3});
+      b.lever({type:'power', on:'top', at:hub, low:0, kind:'tilt', grip:'pistol', cone:true, deg, len:.165, plate:[.03, .11], color:C.black, marks:[]});
+      for (const x of [-.062, .016]) b.put(turned([[0, 0], [R, 0], [R, .046], [0, .046]], 36), b.spot('top', hub).multiply(side.clone().setPosition(x, 0, 0)), C.black, {gloss:.35});
+      for (let j = 0; j <= 8; j++) {
+        b.faces.scale = b.spot('top', hub).multiply(new b.T.Matrix4().makeRotationX(mix(...deg, j/8)*RAD));
+        for (const k of [-1, 1]) { b.notch(j/8, {on:'scale', at:[k*.039, 0], lift:R}); b.print({on:'scale', at:[k*.039, 0], lift:R + .0006, size:[.044, .0085], glow:.55, draw(c, w, h) { const l = 5 + j; box(c, k < 0 ? w - l - 2 : 2, h/2 - 1.6, l, 3.2, '#f0f0ea', 0); mark(c, k < 0 ? j || '怠' : [0, 5, 25, 35, 45, 60, 75, 100, 110][j], k < 0 ? 12 : w - 11, h*.54, 7.4); }}); }
+      }
+      top(.09, -.112, '主控制器　出力　km/h');
+      b.lever({type:'reverser', on:'top', at:[.27, -.02], len:.07}); b.lever({on:'top', at:[.35, .05], grip:'ball', bind:'horn', deg:[0, 18], len:.05, plate:[.044, .044], marks:[]}); top(.35, .018, '汽笛');
+      // 右翼：兩只黑面圓錶、防護無線電與紅蘑菇、三欄圓鈕
+      const wing = (name, u, w) => panel(b, name, [u, .0], [w, .246], {on:'panelR', color:0x2f3336});
+      wing('air', -.25, .1); black(b, 'air', [0, -.008], {r:.032, gap:.053});
+      wing('mid', -.07, .24); alarm(b, {on:'mid', at:[-.03, .055]}, 1.2); b.key({on:'mid', at:[.06, -.058], kind:'mushroom', r:.021}); b.lamp({on:'mid', at:[-.085, -.03], step:[.032, 0], r:.0075, h:.0085, below:.0165, items:[['車門', C.green, 'closed'], ['切電', C.white, 'cut'], ['警示', C.amber, 'warn']]}); b.key({on:'mid', at:[-.06, -.085], kind:'rotary', r:.012, color:C.black});
+      wing('keys', .17, .2);
+      [[C.black, C.red, C.yellow], [C.black, C.green, C.red], [C.black, C.light, C.light], [C.yellow, C.light, C.light]].forEach((row, j) => row.forEach((color, k) => ringed(b, 'keys', [-.055 + k*.055, .085 - j*.047], color, {r:.0115, rim:color === C.black ? C.steel : C.white}))); b.key({on:'keys', at:[-.03, -.1], step:[.05, 0], kind:'rotary', r:.01, items:[[], []]});
+      mic(b, 'shelf', [.4, .0], .2);
+      for (const u of [.1, .2]) b.round({on:'topR', at:[u, -.02], seg:24, color:C.rubber, prof:[[.04, 0], [.04, .002], [.034, .002], [.032, .0005], [0, .0005]]});
+      // 窗上緣：深灰沖孔板與圓形出風口、遮陽簾
+      b.block({name:'head', at:[0, 2.03, .6], face:[0, -58], size:[2.5, .36, .03], r:.01, color:0x59616a, gloss:.15});
+      for (const u of [-1.02, -.78, .78, 1.02]) b.round({on:'head', at:[u, .02], seg:20, color:0x0e1011, prof:[[.05, 0], [.05, .004], [.042, .006], [.038, .001], [0, .001]]});
+      b.block({at:[0, 1.87, .5], size:[2.2, .05, .05], r:.02, color:C.rubber});
+      b.block({name:'aside', at:[1.08, 0, .62], face:[0, 90], size:[.7, .86, .98], r:.02, color:0x2a2d30});
     },
   };
 

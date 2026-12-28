@@ -44,20 +44,26 @@
     ruler ??= (await load('berth-ruler.js')).createRuler(T);
     crew ??= await Promise.all([load('own-doors.js'), load('act.js')]).then(([a, b]) => ({...a, ...b}), e => (console.warn('[月台鏡頭] 沒有開門與上下車', e), {}));
     live();
+    if (O.own.cabin) await slice(O.own.cabin.ahead(), live);
     stand(j, n, end, O.own);
     // 專屬月台離車三百公尺以上（短的區間是一半路程）不顯示，太早量會漏掉月台門與柱子
     while (left() > Math.min(280, n.length/2 - 10)) { await wait(250); live(); }
     await arrived(n);
     live();
     await slice(survey(j), live);
+    await beat(live);
     if (!gauge(j) && j.long) return '先到的那一頭沒有月台';
+    await beat(live);
     const {far, ...rest} = watch(j);
+    await beat(live);
     Object.assign(j.shots, rest, {far, ruler:pick(j, 'ruler', -.1)});
     if (!j.shots.in) return '看車進站的位置都被擋住';
     if (!j.shots.ruler) return '停車尺被擋住';
+    await beat(live);
     j.doors = crew.createDoors?.({T, own:O.own, trip:n, end}) ?? null;
     if (j.doors && !j.doors.ok) { j.doors.dispose(); j.doors = null; }
     j.list = j.doors?.list.map(x => ({...x, at:j.long ? j.long - x.at : x.at})).sort((a, b) => a.at - b.at);
+    await beat(live);
     j.shots.doors = door(j);
     if (j.doors && j.shots.doors) {
       const [p, t] = j.shots.doors, cam = {position:j.at(...p, new T.Vector3())};   // 等車的人會讓開鏡頭這一側，所以最後挑的也要在同一側
@@ -91,14 +97,14 @@
     }
   }
   // 編譯著色器、分幾格把工作做完，開車那段才不會頓
+  const beat = live => new Promise(next => requestAnimationFrame(next)).then(live);
   async function slice(steps, live) {
     for (let done = false; !done;) {
-      await new Promise(next => requestAnimationFrame(next));
-      live();
+      await beat(live);
       for (const t0 = performance.now(); !done && performance.now() - t0 < 3;) done = steps.next().done;
     }
   }
-  const warm = (root, doors, live) => Promise.race([wait(4000), new Promise(done => {
+  const warm = (root, doors, live) => Promise.race([wait(4000), w.ready90 ? early(root, doors, live) : new Promise(done => {
     w.RideOutside.after = cam => {
       const {renderer, scene} = w.lean90, seen = ruler.root.visible;
       live();
@@ -109,6 +115,19 @@
       ruler.root.visible = seen;
     };
   })]);
+
+  // 十支著色器一起送，手機那一格要停很久：排隊一支一支編
+  function early(root, doors, live) {
+    const around = go => {
+      live();
+      const seen = ruler.root.visible;
+      ruler.root.visible = true;
+      doors?.align(true);
+      try { go(); } finally { doors?.align(false); ruler.root.visible = seen; }
+    };
+    // 車廂裡面還沒掛上去，另外排
+    return Promise.all([root, ruler.root, ...w.RideOutside.own?.cabin?.rooms.values() ?? []].map(o => w.ready90.wait(o, {around})));
+  }
 
   // 停車點的座標：a 列車最前面那一頭的停點往後幾公尺（負的在前方）、q 往月台側離軌道中心幾公尺、y 離月台地面。
   // 里程算的是車頭。車頭在後面推的時候，先到的是另一頭，比車頭再前面一整列（long）

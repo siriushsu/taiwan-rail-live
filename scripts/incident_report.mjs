@@ -2,10 +2,10 @@
 // schema：schema/0036_incident_reports.sql。查公告與新聞在 incident_check.mjs，推播在 incident_notify.mjs。
 //
 // 不等人核可，靠幾個人說來決定通知多大聲：
-//   1 個帳號回報        → 立刻上地圖與狀況頁，同一條線的人收到靜音通知
+//   1 個帳號回報        → 立刻上地圖與狀況頁，同一條線的人收到靜音通知（帳號建立不到一天的只上地圖，等第二個人或新聞）
 //   2 個帳號（10 分內）  → 有聲通知。查到新聞報導，也當成多一份佐證
 //   查到官方公告         → 標「官方已公告」；要不要推由既有的公告推播（rail_push.mjs）決定，這裡不另外推
-//   結束                → 最先回報的人、或另外兩位說已結束；沒有新回報滿 30 分；兩位以上說沒看到；管理者撤下
+//   結束                → 最先回報的人、或另外兩位說已結束；沒有新回報滿 30 分；兩位以上說沒看到；管理者撤下（結束之後也能判定沒有這回事）
 // 每一則都標明是旅客回報。不收文字與照片，不存座標，也不回傳是誰回報的。
 import places from '../data/incident_places.json' with { type: 'json' };
 import { ACC_MAX_M, stationsForReport, nearForVote } from '../incident-near.mjs';
@@ -47,7 +47,8 @@ export function decide(ev, votes) {
   let stage = 0;
   if (yes.length) {
     const last = Math.max(...yes.map(v => v.at_ms)), near = yes.filter(v => last - v.at_ms <= PAIR_MS);
-    if (near.some(v => !v.muted)) stage = 1;
+    const good = near.filter(v => !v.muted);
+    if (good.some(v => !v.fresh) || (good.length && good.length + (ev.news ? 1 : 0) >= 2)) stage = 1;
     if (stage && (ev.news || near.length >= 2) && near.some(v => !v.fresh && !v.muted)) stage = 2;
   }
   return { state: 'open', over, reports, stage };
@@ -71,10 +72,18 @@ export async function settle(db, id, now) {
 export async function close(db, ev, state, now, byAdmin = false) {
   const up = await db.prepare(`UPDATE incident_events SET state = ?, closed_ms = ?, check_due_ms = NULL WHERE id = ? AND state = 'open'`).bind(state, now, ev.id).run();
   if (up.meta.changes !== 1) return null;
-  if (state === 'removed') await db.prepare(`UPDATE incident_actors SET misses = CASE WHEN miss_ms > ? THEN misses + 1 ELSE 1 END, miss_ms = ?
-    WHERE actor IN (SELECT actor FROM incident_votes WHERE event_id = ? AND reporter = 1 AND vote = 'yes')`).bind(now - MISS_KEEP_MS, now, ev.id).run();
+  if (state === 'removed') await strike(db, ev.id, now, byAdmin);
   if (ev.notified) await queue(db, ev, 'ended', now, byAdmin ? 'admin' : state);
   return { ...ev, state };
+}
+// 記回報者一次。現場的人說沒看到時，只記還堅持在發生的；管理者判定時，報完自己按「已結束」的也算
+const strike = (db, id, now, byAdmin) => db.prepare(`UPDATE incident_actors SET misses = CASE WHEN miss_ms > ? THEN misses + 1 ELSE 1 END, miss_ms = ?
+    WHERE actor IN (SELECT actor FROM incident_votes WHERE event_id = ? AND reporter = 1${byAdmin ? '' : ` AND vote = 'yes'`})`).bind(now - MISS_KEEP_MS, now, id).run();
+// 管理者判定沒有這回事：進行中的撤下，已經結束或過期的補記；ban 直接停用回報的帳號（停多久跟記滿次數一樣）
+async function judge(db, ev, ban, now) {
+  if (ev.state === 'open') await close(db, ev, 'removed', now, true);
+  else if ((await db.prepare(`UPDATE incident_events SET state = 'removed' WHERE id = ? AND state IN ('ended','expired')`).bind(ev.id).run()).meta.changes === 1) await strike(db, ev.id, now, true);
+  if (ban) await db.prepare(`UPDATE incident_actors SET misses = MAX(misses, ?), miss_ms = ? WHERE admin = 0 AND actor IN (SELECT actor FROM incident_votes WHERE event_id = ? AND reporter = 1)`).bind(MISS_SUSPEND, now, ev.id).run();
 }
 async function queue(db, ev, stage, now, why) {
   const { title, body } = noticeText(ev, stage, why);
@@ -95,23 +104,39 @@ export async function incidentList(env, now = Date.now()) {
   const rows = (await env.DELAY_DB.prepare(`SELECT * FROM incident_events WHERE state = 'open' AND updated_ms > ? ORDER BY updated_ms DESC LIMIT 100`).bind(now - TTL_MS).all()).results;
   return { at: now, items: rows.map(view) };
 }
-const one = async (db, id) => { const e = await db.prepare('SELECT * FROM incident_events WHERE id = ?').bind(id).first(); return e && e.state === 'open' ? view(e) : null; };
+// notified：0 只在地圖上／1 送靜音通知／2 送有聲通知，給送出的人看
+const one = async (db, id) => { const e = await db.prepare('SELECT * FROM incident_events WHERE id = ?').bind(id).first(); return e && e.state === 'open' ? { ...view(e), notified: e.notified } : null; };
+// 管理者看的清單：進行中的加最近 7 天結束的。不給帳號代號，只給以前報得準不準
+async function adminList(db, now) {
+  const evs = (await db.prepare(`SELECT * FROM incident_events WHERE state = 'open' OR created_ms > ? ORDER BY state = 'open' DESC, id DESC LIMIT 50`).bind(now - 7 * 86400e3).all()).results;
+  const votes = (await db.prepare(`SELECT v.*, COALESCE(CASE WHEN a.miss_ms > ? THEN a.misses END, 0) AS misses, a.admin AS boss,
+      (SELECT COUNT(*) FROM incident_votes o WHERE o.actor = v.actor AND o.reporter = 1) AS sent
+    FROM incident_votes v LEFT JOIN incident_actors a ON a.actor = v.actor WHERE v.event_id IN (SELECT value FROM json_each(?))`).bind(now - MISS_KEEP_MS, JSON.stringify(evs.map(e => e.id))).all()).results;
+  return evs.map(e => {
+    const mine = votes.filter(v => v.event_id === e.id), said = x => mine.filter(v => !v.reporter && v.vote === x).length;
+    return { ...view(e), state: e.state, closedAt: e.closed_ms, notified: e.notified, flags: mine.filter(v => v.flag).length, yes: said('yes'), done: said('done'), no: said('no'),
+      reporters: mine.filter(v => v.reporter).map(v => ({ fresh: !!v.fresh, sent: v.sent, misses: v.misses, suspended: v.misses >= MISS_SUSPEND, done: v.vote === 'done', admin: !!v.boss })) };
+  });
+}
 
 // account＝{ uid, createdMs }（worker.js 驗過 Firebase token）；budget(名稱, 上限) 是全站每日總量
 export async function incidentPost(b, env, account, budget, now = Date.now()) {
   const db = env.DELAY_DB, actor = await actorOf(account.uid);
   const me = await db.prepare('SELECT * FROM incident_actors WHERE actor = ?').bind(actor).first();
-  if (b.act === 'me') return json({ ok: true, admin: !!(me && me.admin) });
+  if (b.act === 'me') return json({ ok: true, admin: !!(me && me.admin), until: suspended(me, now) ? me.miss_ms + MISS_KEEP_MS : null });
+  if (b.act === 'admin' || b.act === 'remove') {
+    if (!me || !me.admin) return json({ error: 'forbidden' }, 403);
+    if (b.act === 'admin') return json({ ok: true, items: await adminList(db, now) });
+    const ev = await db.prepare('SELECT * FROM incident_events WHERE id = ?').bind(Number(b.id) || 0).first();
+    if (!ev) return json({ error: 'gone' }, 404);
+    await judge(db, ev, b.ban === true, now);
+    return json({ ok: true, item: null });
+  }
   if (b.act === 'report') return report(b, db, account, actor, me, budget, now);
   const id = Number(b.id);
   const ev = Number.isInteger(id) ? await db.prepare(`SELECT * FROM incident_events WHERE id = ? AND state = 'open'`).bind(id).first() : null;
   if (!ev) return json({ error: 'gone' }, 404);
-  if (b.act === 'remove') {
-    if (!me || !me.admin) return json({ error: 'forbidden' }, 403);
-    await close(db, ev, 'removed', now, true);
-    return json({ ok: true, item: null });
-  }
-  if (suspended(me, now)) return json({ error: 'suspended' }, 403);
+  if (suspended(me, now)) return stopped(me);
   if (b.act === 'flag') {
     // 檢舉只送到管理者手機，不算「沒看到」：檢舉不看位置，算票的話不在場的人就能把真的事情弄掉
     await db.batch([
@@ -130,6 +155,7 @@ export async function incidentPost(b, env, account, budget, now = Date.now()) {
   return json({ ok: true, item: await one(db, id) });
 }
 const suspended = (me, now) => !!me && me.misses >= MISS_SUSPEND && me.miss_ms > now - MISS_KEEP_MS;
+const stopped = me => json({ error: 'suspended', until: me.miss_ms + MISS_KEEP_MS }, 403);
 const isFresh = (a, now) => !(a.createdMs > 0 && now - a.createdMs >= FRESH_MS);
 
 async function vote(db, id, actor, v, { reporter = 0, first = 0, fresh = false }, now) {
@@ -143,7 +169,7 @@ async function vote(db, id, actor, v, { reporter = 0, first = 0, fresh = false }
 async function report(b, db, account, actor, me, budget, now) {
   const line = lineOf(b.sys, b.line), station = line && line.stations.find(s => s[0] === b.station);
   if (!KINDS.has(b.kind) || !station) return json({ error: 'bad_report' }, 400);
-  if (suspended(me, now)) return json({ error: 'suspended' }, 403);
+  if (suspended(me, now)) return stopped(me);
   const pos = readPos(b);
   if (!pos) return json({ error: 'bad_position' }, 400);
   if (pos.acc > ACC_MAX_M) return json({ error: 'low_accuracy' }, 422);

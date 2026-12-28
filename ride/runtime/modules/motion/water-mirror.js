@@ -47,6 +47,11 @@ function water(scene, camera, gl) {
     stats.asked++;
   };
   plane.add(scout);
+  // 先在背景編好再開始問；還沒問之前當作看得到水面
+  if (globalThis.ready90) {
+    scout.visible = false;
+    ready90.wait(scout, { scene }).then(() => scout.visible = true);
+  }
   worlds.set(scene, w = { plane, scout });
   return w;
 }

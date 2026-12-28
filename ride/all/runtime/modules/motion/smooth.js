@@ -1,21 +1,26 @@
 import { warm, upload } from "./hitch.js";
 import { lean, ahead } from "./lean.js";
+import { same } from "../../../../runtime/modules/motion/same.js";
+import { soon, alsoSoon } from "../../../../runtime/modules/motion/soon.js";
 import { watch, spread } from "../../../../runtime/modules/motion/draws.js";
 const on = (k) => new URLSearchParams(location.search).get(k) === "1";
 let live = null;
 export function mount(v) {
   live = v;
   window.smooth90 ??= { mount, adopt, ahead: prepare, block };
+  same(v.renderer);
   if (v.scene.userData.early90) return;
   if (on("hitch90")) {
     watch(v.renderer);
     warm(v);
   }
   if (on("lean90")) lean(v);
+  if (on("hitch90")) soon(v);
 }
 function adopt(v) {
   live = v;
   if (v.scene.userData.early90 && on("lean90")) lean(v);
+  if (on("hitch90")) soon(v);
 }
 function pose(next) {
   const r = window.ride, live2 = globalThis.lean90?.camera;
@@ -37,8 +42,10 @@ function prepare(P, v) {
     if (on("step90")) yield* scene.userData.fill90?.(0) || [];
     if (on("lean90")) yield* ahead(v, () => pose(v));
     if (on("hitch90")) {
+      window.RideLockLamp?.early(scene, v.trip);
       yield* upload(v);
       yield* spread(v, () => window.N90 === P ? window.core90.trip.duration - window.core90.t : -1);
+      if (!P.dead) alsoSoon(scene);
     }
   })(), log = P.early = { frames: 0, ms: 0, worst: 0 };
   const tick = () => {

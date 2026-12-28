@@ -6,6 +6,7 @@
 // 時刻一律是當日 0 點起的秒，跨夜會超過 86400。
 // leg：dep 從 from 站開車、arr 到 to 站；stops=false 的站只通過。
 import { byId, withConsist } from '../data/vehicles.js';
+import { vehicleOf } from './consist.js';
 import { createTrain, curveDrag } from './physics.js';
 import { loadTrack } from './track.js';
 import { createBlocks } from './signals.js';
@@ -109,7 +110,7 @@ const ALIAS = { 左營: '左營(舊城)', 新城: '新城 (太魯閣)', '臺北-
 const known = (system, name) => (system === 'tra' && ALIAS[name]) || name;
 
 // 台鐵、林鐵：每一站都有時刻，用相鄰站名查是哪條線，換線就接下去。車窗沒有的站間整班不列
-function byNames({ edges }, system, stops) {
+export function byNames({ edges }, system, stops) {
   const legs = [];
   for (let i = 1; i < stops.length; i++) {
     const from = known(system, stops[i - 1].name), to = known(system, stops[i].name);
@@ -466,7 +467,7 @@ async function unblock(run, vehicle, fixed) {
 
 export async function buildRun(config) {
   const id = plainDir(config.dirId), { service } = config;
-  const vehicle = withConsist(byId(config.vehicleId) ?? byId(service?.vehicleId) ?? byId(id === config.dirId ? byLine(FLEET, id) : EXPRESS), config.consistId);
+  const vehicle = config.mine ? vehicleOf(config.mine) : withConsist(byId(config.vehicleId) ?? byId(service?.vehicleId) ?? byId(id === config.dirId ? byLine(FLEET, id) : EXPRESS), config.consistId);
   let legs;
   if (service) {
     const find = i => service.legs.findIndex(l => l.dirId === id && l.legIndex === i);
@@ -476,9 +477,10 @@ export async function buildRun(config) {
     if (from < 0 || end <= from) throw new Error('這班車不開這一段');
     legs = service.legs.slice(from, end);
     legs[legs.length - 1] = { ...legs.at(-1), stops: true };
+    if (service.loose) legs = legs.map(({ dep, arr, ...leg }) => leg);
   } else legs = await freeLegs(config, vehicle);
   if (systemOf(id) === 'afr') legs = zigzag(legs);
-  legs = await retime(legs, vehicle, service ? legs[0].dep : config.startSec);
+  legs = await retime(legs, vehicle, legs[0].dep ?? config.startSec);
   const run = {
     mode: config.mode, date: config.date || today(), vehicleId: vehicle.id,
     serviceId: service?.id ?? null, no: service?.no ?? '', type: service?.type ?? '',
@@ -486,5 +488,5 @@ export async function buildRun(config) {
   };
   // 挑戰：從那天真的開出去的時刻開始，前面不通就在現場等
   if (config.duty) return { ...run, duty: config.duty.date, begin: Math.max(run.dep, legs[0].real[0]) };
-  return /^(free|service)$/.test(config.mode) && !config.midway && !config.at ? unblock(run, vehicle, !!service) : run;
+  return /^(free|service)$/.test(config.mode) && !config.midway && !config.at ? unblock(run, vehicle, !!service && !config.mine && !service.special) : run;   // 自製列車的時刻是玩家自己排的，虛構的車也沒有人在等，等得久就晚一點開
 }

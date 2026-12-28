@@ -165,7 +165,7 @@ try {
   process.stdout.write(railPush.stdout || ''); process.stderr.write(railPush.stderr || '');
   if (railPush.status !== 0) fail('AI 營運整理推播守門未過（單獨重跑：npm run check-rail-push）');
   // 旅客事故回報（/api/incident）：距離、票數、通知分級、查證與帳號刪除。本機 D1＋假 Claude＋假推播，不送任何東西。
-  for (const args of [['verify_incident_report.mjs'], ['build_incident_places.mjs', '--check']]) {
+  for (const args of [['verify_incident_report.mjs'], ['build_incident_places.mjs', '--check'], ['build_incident_help.mjs', '--check']]) {
     const incident = spawnSync('node', [path.join(wt, 'scripts', args[0]), ...args.slice(1)], { cwd: wt, encoding: 'utf8' });
     process.stdout.write(incident.stdout || ''); process.stderr.write(incident.stderr || '');
     if (incident.status !== 0) fail(`旅客事故回報守門未過：${args[0]}（單獨重跑：npm run check-incident）`);
@@ -321,6 +321,10 @@ try {
   const driveHooks = spawnSync('node', [path.join(wt, 'scripts', 'check_drive_hooks.mjs')], { cwd:wt, encoding:'utf8' });
   process.stdout.write(driveHooks.stdout || driveHooks.stderr || '');
   if (driveHooks.status !== 0) fail('開列車接不上車窗頁的車包（單獨重跑：node scripts/check_drive_hooks.mjs）');
+  // 聲音程式算到一半當掉，瀏覽器裡只會安靜下來，再每幾秒整組重建一次，畫面跟著頓
+  const driveSound = spawnSync('node', ['--no-warnings', path.join(wt, 'scripts', 'check_drive_sound.mjs')], { cwd:wt, encoding:'utf8' });
+  process.stdout.write(driveSound.stdout || ''); process.stderr.write(driveSound.stderr || '');
+  if (driveSound.status !== 0) fail('開列車有車款的聲音算到一半會當掉，或整段沒有聲音（單獨重跑：node scripts/check_drive_sound.mjs）');
   // 速限、坡度、停車點照車窗頁的里程排，線形改了沒重產就停不準月台
   const driveTrack = spawnSync('node', [path.join(wt, 'scripts', 'build_drive_track.mjs'), '--check'], { cwd:wt, encoding:'utf8' });
   process.stderr.write(driveTrack.stderr || '');

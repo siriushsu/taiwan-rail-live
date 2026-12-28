@@ -157,7 +157,7 @@ function even(clip) {
 // 真的出聲的那一半
 function createPlayer(audio) {
   const clips = new Map()                                  // 網址 → 解好的聲音；undefined 還在載、null 抓不到
-  let bus = null, now = null, place = PLACE.cab, muted = false, ended = false, clock = 0, stuck = 0
+  let bus = null, now = null, held = null, place = PLACE.cab, muted = false, ended = false, clock = 0, stuck = 0
   const near = (param, to, sec) => param.setTargetAtTime(to, bus.ctx.currentTime, sec)
   function wire(ctx) {
     if (bus?.ctx === ctx) return
@@ -182,7 +182,7 @@ function createPlayer(audio) {
   const fetchAll = parts => Promise.all(parts.map(p => fetched(p.url)))
   return {
     get open() { return !!audio.context },
-    get left() { return now ? Math.max(0, now.end - now.ctx.currentTime) : 0 },
+    get left() { return held ? held.left : now ? Math.max(0, now.end - now.ctx.currentTime) : 0 },
     get lost() { return !!now && this.left > 0 && now.ctx !== audio.context },
     /** 每一項是一句的幾種錄法。前一種抓不到才抓後一種 */
     load(list) {
@@ -190,37 +190,46 @@ function createPlayer(audio) {
       for (const url of clips.keys()) if (!want.has(url)) clips.delete(url)
       for (const ways of list) (async () => { for (const parts of ways) { await fetchAll(parts); if (parts.every(p => clips.get(p.url) !== null)) return } })()
     },
-    say(ways, lang) {
+    say(ways, lang, skip = 0) {                            // skip：前面幾秒講過了
       const { context: ctx } = audio
       const parts = ways.find(list => list.every(p => clips.get(p.url) !== null))
       if (!parts) return false
       if (ctx?.state !== 'running' || parts.some(p => !clips.get(p.url))) return undefined
       wire(ctx)
       const level = new GainNode(ctx), nodes = []
-      let at = ctx.currentTime + 0.03
+      const now0 = ctx.currentTime + 0.03, zero = now0 - skip
+      let at = zero
       level.connect(bus.low)
       for (const { url, from = 0, to = Infinity } of parts) {
-        const buffer = clips.get(url), long = Math.min(to, buffer.duration) - from, source = new AudioBufferSourceNode(ctx, { buffer }), edge = new GainNode(ctx, { gain: 0 })
-        edge.gain.setValueAtTime(0, at); edge.gain.linearRampToValueAtTime(1, at + 0.006)          // 從中間切的，頭尾收一下才不會啵一聲
-        edge.gain.setValueAtTime(1, at + long - 0.02); edge.gain.linearRampToValueAtTime(0, at + long)
+        const buffer = clips.get(url), long = Math.min(to, buffer.duration) - from, past = Math.max(0, now0 - at), go = at + past, end = at + long
+        at = end + JOIN
+        if (long - past < 0.03) continue
+        const source = new AudioBufferSourceNode(ctx, { buffer }), edge = new GainNode(ctx, { gain: 0 })
+        edge.gain.setValueAtTime(0, go); edge.gain.linearRampToValueAtTime(1, go + 0.006)          // 從中間切的，頭尾收一下才不會啵一聲
+        edge.gain.setValueAtTime(1, end - 0.02); edge.gain.linearRampToValueAtTime(0, end)
         source.connect(edge).connect(level)
-        source.start(at, from, long)
+        source.start(go, from + past, long - past)
         nodes.push(source)
-        at += long + JOIN
       }
       nodes.at(-1).onended = () => level.disconnect()
-      now = { ctx, level, nodes, end: at - JOIN }
+      now = { ctx, level, nodes, parts, zero, end: at - JOIN }; held = null; stuck = 0
       return true
     },
     /** 換位置慢慢變，切視角才不會爆音。順便看時鐘有沒有在走：被系統停掉太久，那一句就算了 */
     place(want, dt) {
+      if (held && !muted && !this.say([held.parts], null, held.past) && (stuck += dt) > 2) this.stop()   // 暫停回來，從停住的地方接著講
       if (now) { const at = now.ctx.currentTime; stuck = at === clock && this.left ? stuck + dt : 0; clock = at; if (stuck > 2) this.stop() }
       if (want === place) return
       place = want
       if (bus) { near(bus.low.frequency, place[1], 0.06); if (!muted) near(bus.gain.gain, place[0], 0.06) }
     },
-    mute(on) { muted = on; if (bus) near(bus.gain.gain, on ? 0 : place[0], 0.02) },
+    // 喇叭在暫停時不會停，所以講到哪裡自己記
+    mute(on) {
+      if (on && now && this.left > 0.05) { const { parts, zero, ctx } = now, past = ctx.currentTime - zero, { left } = this; this.stop(); held = { parts, past, left } }
+      muted = on; if (bus) near(bus.gain.gain, on ? 0 : place[0], 0.02)
+    },
     stop() {
+      held = null
       if (!now) return
       const { ctx, level, nodes } = now, at = ctx.currentTime
       now = null; stuck = 0

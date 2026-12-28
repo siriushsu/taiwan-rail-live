@@ -64,7 +64,8 @@ function connect(n,join,hold){
 let film=null
 function cover(ms=420){
  const world=document.getElementById('world')
- if(!world||document.hidden||!window.ride?.state)return
+ // 剛從月台走上來、或正要走下去時，畫面由月台那一頁畫，這裡的畫布藏著，拍下來是黑的
+ if(!world||document.hidden||!window.ride?.state||window.RideWindow?.veil)return
  window.ride.paint23()
  const k=Math.min(1,1280/world.width),c=film?.isConnected?film:document.createElement('canvas')
  c.width=Math.round(world.width*k);c.height=Math.round(world.height*k)
@@ -182,9 +183,10 @@ function runtime(model,q,done,fail,feed,road,pathOf){
   if(settling&&!landing)return false
   return !!(p?.ready&&!p.dead&&next()&&p.key===next().key&&p.leg===next().leg&&p.line===next().line)
  }
+ let misses=0,again=0
  async function prepare(build){
   const d=next()
-  if(!d||retiring||stats.error)return
+  if(!d||retiring||stats.error||!seekTo&&performance.now()<again)return
   if(window.N90){
    if(window.N90.key!==d.key)throw Error('陳舊預備槽')
    return window.N90
@@ -194,8 +196,17 @@ function runtime(model,q,done,fail,feed,road,pathOf){
    await build(P)
    P.ms=performance.now()-P.t0
    stats.preps.push({key:d.key,ms:P.ms})
+   misses=0
    return P
-  }catch(e){stats.error=String(e);window.core90.play(false);fail(e);throw e}
+  }catch(e){
+   if(seekTo){stats.error=String(e);window.core90.play(false);fail(e);throw e}
+   // 下一段沒備好（多半是手機訊號斷了一下，少抓到一個檔案）：車照樣走，這一份丟掉，隔一會再備一次。
+   // 停住整趟車的話，錶還指著高速、畫面卻永遠不動，網路回來也救不回來。
+   again=performance.now()+Math.min(10,2**++misses)*1000
+   P.early=null
+   if(window.N90===P)await discard(P)
+   throw e
+  }
  }
  function commit(p,data){
   if(next()?.key!==p.key||p.key!==data.step.key)throw Error('行程順序不符')
@@ -217,7 +228,7 @@ function runtime(model,q,done,fail,feed,road,pathOf){
  // 預備好的場景不是要去的地方就丟掉
  async function discard(stale){
   while(stale.early&&stale.early.left==null)await raf()
-  stale.dead=true;stale.retire();window.N90=null;window.V90=null
+  stale.dead=true;stale.retire?.();window.N90=null;window.V90=null
   if(stale.line!==step.line){
    delete routeFor(stale.line).p
    if(window.curve90Data)delete window.curve90Data[stale.line]
@@ -401,7 +412,7 @@ export async function install(q,plan){
   // 停車點照這班車的長度算
   if(window.stop90)window.stop90.own=trip.feed?trip.feed.run().len:trip.len
   const model=compile(trip,window.catalog,q),paths=new Map()
-  const pathOf=id=>{if(!paths.has(id))paths.set(id,local('lines/'+id+'.js','window.railPath='));return paths.get(id)}
+  const pathOf=id=>{if(!paths.has(id))paths.set(id,local('lines/'+id+'.js','window.railPath=').catch(e=>{paths.delete(id);throw e}));return paths.get(id)}
   let road=null
   if(trip.feed){
    feed=trip.feed

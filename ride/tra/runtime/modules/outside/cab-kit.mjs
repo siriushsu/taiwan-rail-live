@@ -3,12 +3,14 @@
 export const CAB_OF = {
   emu3000: 'emu3000', temu2000: 'temu2000', temu1000: 'temu1000', 'pp-e1000': 'e1000', dr3100: 'dr3100', dr3000: 'dr3000', dr2800: 'dr2800', dr2700: 'dr2700', dr1000: 'dr1000',
   'e200-chukuang': 'e200', mingri: 'e400', shanhai: 'e400', pingyuan: 'e400', blue: 'r100', emu900: 'emu900', 'emu900-rescue': 'emu900', emu800: 'emu800', emu800r: 'emu800', emu700: 'emu700',
-  emu500: 'emu500', 'emu500-blue': 'emu500', haifeng: 'emu500', shanlan: 'emu500', 'thsr-700t': '700t', 'alishan-dl': 'dl39', c381: 'c381', cr381a: 'c381', c371: 'c371', c341: 'c341', c321: 'c321', c301: 'c301',
+  emu500: 'emu500', 'emu500-blue': 'emu500', haifeng: 'emu500', shanlan: 'emu500', 'thsr-700t': '700t', n700st: '700t', 'alishan-dl': 'dl39', c381: 'c381', cr381a: 'c381', c371: 'c371', c341: 'c341', c321: 'c321', c301: 'c301',
   bt370: 'wenhu', y100: 'y100', sanying: 'sanying', 'tmrt-green': 'taichung', 'tymc-commuter': 'airportlocal', 'tymc-express': 'airportexpress', 'krtc-siemens': 'kaohsiung',
   'klrt-urbos3': 'caf', 'klrt-citadis': 'citadis', 'danhai-lrt': 'danhai', 'ankeng-lrt': 'ankeng',
+  emu100: 'emu100', emu600: 'emu600', emu1200: 'emu1200', r20: 'r20', r100: 'r100', r150: 'r150', r180: 'r180', dhl100: 'dhl100', r200: 'r200', e500: 'e500', ck124: 'ck124', ct273: 'ct273', dt668: 'dt668',
+  'xmas-emu3000': 'emu3000', emu200: 'emu200', emu300: 'emu300', emu400: 'emu400', e100: 'e100', s200: 's200', s400: 's400', ck101: 'ck101', ct250: 'ct250', tengyun: 'tengyun', shinkansen0: 'shinkansen0', val256: 'val256', shay31: 'shay31', tsc346: 'tsc346',
 };
 const HERE = new URL('./', import.meta.url), clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-async function gunzip(b) {
+export async function gunzip(b) {
   if (typeof DecompressionStream === 'function') try { return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); } catch {}
   const { gunzipSync } = await import('../../../../../rail-3d/vendor/fflate-gunzip.js'); return gunzipSync(new Uint8Array(b));
 }
@@ -23,9 +25,11 @@ export async function loadCab(key) { const r = await fetch(new URL(`cabs/${CAB_O
 
 // 擺進車頭：前牆貼著前窗下緣，左右照車頭收窄。at(y) 前緣、half(y, z) 半寬、sill 前窗下緣、low 地板最低、back 駕駛室後牆、wall 側牆。
 // 回傳司機坐的位置與兩隻手放的地方；無人駕駛的車沒有司機
+// 超出車頭的部分往裡擠，但前後次序不變：全壓在同一個面上會互相閃
+const squeeze = (v, lim, d) => v > lim - d && d > 0 ? lim - d * Math.exp((lim - d - v) / d) : Math.min(v, lim);
 export function placeCab(b, k, { at, half, sill, low, high = low + .75, back, wall }) {
   const floor = clamp(sill - k.sill, low, high), front = at(Math.max(floor + k.sill, sill)) - .05, room = front - back - .04, need = k.sit ? k.sit[1] + .36 : k.deep, s = Math.min(1, room / need), n = k.n, X = new Float32Array(n * 3);
-  const spot = (x, y, z) => { const Y = floor + y, Z = clamp(front - z * s, back + .02, at(Y) - .04), w = Math.max(0, Math.min(wall, half(Y, Z) - .05)); return [clamp(-x, -w, w), Y, Z]; };
+  const spot = (x, y, z) => { const Y = floor + y, Z = Math.max(back + .02, squeeze(front - z * s, at(Y) - .04, .12)), w = Math.max(0, Math.min(wall, half(Y, Z) - .05, half(Y, Math.min(Z + .05, at(Y))) - .01)); return [Math.sign(-x) * squeeze(Math.abs(x), w, Math.min(.06, w / 2)), Y, Z]; };
   for (let i = 0; i < n; i++) X.set(spot(k.p[i * 3], k.p[i * 3 + 1], k.p[i * 3 + 2]), i * 3);
   for (const v of k.t) { b.p.push(X[v * 3], X[v * 3 + 1], X[v * 3 + 2]); b.n.push(-k.q[v * 3] / 127, k.q[v * 3 + 1] / 127, -k.q[v * 3 + 2] / 127); b.c.push(k.c[v * 4], k.c[v * 4 + 1], k.c[v * 4 + 2], k.c[v * 4 + 3]); }
   if (!k.sit) return { floor, front, s, driver: null };

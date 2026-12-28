@@ -9,7 +9,7 @@
   // 個別車款：對號座往前坐一點、看正側面，自己的椅背才不會擋住半扇窗；三鶯線的窗中間有柱子；C371 左側前方那扇有扶手桿；海風號、山嵐號坐到第二扇窗，前面是桌子不是櫃子
   const ROW = { back: -.25, yaw: 88 };
   // 高雄輕軌二期的落地窗要坐近一點、抬高視線，才不會只看到椅背。
-  const SEATS = { 'klrt-citadis': { away: .42, up: .2 }, temu2000: ROW, 'thsr-700t': ROW, 'alishan-dl': { back: -.3, yaw: 82 }, sanying: { back: .95 }, c371: { left: { ahead: -4.3 } }, temu1000: { right: { ahead: .4 } }, haifeng: { ahead: -3.72 }, shanlan: { ahead: -3.72 } };
+  const SEATS = { 'klrt-citadis': { away: .42, up: .2 }, temu2000: ROW, 'thsr-700t': ROW, shinkansen0: ROW, 'alishan-dl': { back: -.3, yaw: 82 }, sanying: { back: .95 }, c371: { left: { ahead: -4.3 } }, temu1000: { right: { ahead: .4 } }, haifeng: { ahead: -3.72 }, shanlan: { ahead: -3.72 } };
   const S = { side: 0, error: null, seat: null, tune: null };
   const rooms = new WeakMap(), cabs = new WeakMap(); // 車廂 → 兩側的窗；世界鏡頭 → 同一段的車內場景與鏡頭
 

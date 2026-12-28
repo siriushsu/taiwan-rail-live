@@ -192,5 +192,5 @@ export function railHang(trip, data, kind, ratio) {
     if (c.front133) v = front133(v, only);
     cases[k] = v;
   }
-  return cases;
+  return globalThis.RideBranch?.hang(trip, data, cases) ?? cases;
 }

@@ -123,7 +123,7 @@
       const {mesh} = me, away = camera.position.distanceTo(x.at), haze = scene.fog?.isFogExp2 ? Math.exp(-((scene.fog.density*away)**2)) : 1;
       if (mesh.parent !== scene) scene.add(mesh);
       me.eye = camera;
-      mesh.visible = true;
+      mesh.visible = w.ready90?.(mesh) !== false;
       mesh.position.copy(x.at).lerp(camera.position, Math.min(.5, FRONT/away));
       mesh.quaternion.copy(camera.quaternion);
       answer(me);
@@ -173,7 +173,7 @@ void main() {
     at.needsUpdate = power.needsUpdate = true;
     glow.geometry.setDrawRange(0, on.length*2);
     glow.material.uniforms.scale.value = scale;
-    glow.visible = true;
+    glow.visible = w.ready90?.(glow) !== false;
   }
 
   const {light} = tail;

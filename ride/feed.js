@@ -140,7 +140,8 @@
     function state1(car,sec) {
       const stuck=(m,least)=>!!m && now-m.now>=least && now-m.now<5 && sec-m.sec>-.1 && sec-m.sec<.2*(now-m.now), m=car.mark;
       if (!m || now-m.now>=.8 || now<m.now) { car.hold=stuck(m,.8); car.mark={now,sec}; }
-      const still=stuck(car.prev,.15), p=car===me ? traFollowPace(tr) : null;
+      // 始發前在月台上等開車，地圖上的車一動也不動，秒數卻照樣倒數，不能當成停住
+      const still=stuck(car.prev,.15), p=car===me && !(sec<engine().record(tr)?.schedule[0].arrSec) ? traFollowPace(tr) : null;
       car.prev={now,sec};
       // 本車直接問地圖：停著等是 0；起步加速比 1 慢、追回落後比 1 快，讓車窗照同樣的快慢接下去
       if (p!=null) return p<.003 ? {sec,hold:true} : Math.abs(p-1)>.02 ? {sec,pace:Math.round(p*1000)/1000} : {sec};
@@ -179,5 +180,5 @@
       }
     };
   }
-  window.RideFeed=Object.freeze({open,place});
+  window.RideFeed=Object.freeze({open,place,pending:()=>!engine()?.record}); // pending：股道資料還沒載好
 })();

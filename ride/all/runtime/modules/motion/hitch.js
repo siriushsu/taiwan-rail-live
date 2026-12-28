@@ -111,6 +111,15 @@ export function* upload({ renderer, scene, camera, inside, eye, Target, trip, up
         }
       }
       if (x || !box.overrideMaterial || o.isSprite) continue;
+      // 代替用的材質遇到不同的畫法也是另外一支著色器，一樣先編好再畫
+      const kind = "代" + !!o.isInstancedMesh + !!o.instanceColor + !!o.isSkinnedMesh + !!o.geometry.morphAttributes.position;
+      if (!seen.has(kind)) {
+        seen.add(kind);
+        const count = renderer.info.programs.length, twin = Object.create(o, { material: { value: box.overrideMaterial }, children: { value: [] }, visible: { value: true } });
+        as(small, () => renderer.compile(twin, cam, box));
+        const p = properties.get(box.overrideMaterial).currentProgram;
+        if (p) yield* linked(renderer, p, renderer.info.programs.length > count);
+      }
       const g = o.geometry, r = { ...g.drawRange }, { visible, frustumCulled } = o, own = Object.hasOwn(o, "onBeforeRender") && o.onBeforeRender;
       g.setDrawRange(0, 0);
       o.visible = true;

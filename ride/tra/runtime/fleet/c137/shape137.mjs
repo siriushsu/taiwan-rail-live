@@ -3,6 +3,7 @@ import { lights } from "./livery.mjs";
 const sides = [-1, 1], iron = "#525e65", steel = "#b8c4c8", dark = "#252e33", black = "#162027", white = "#ffffff", cream = "#efece4";
 const { min, max, abs, sin, cos, PI, hypot } = Math;
 export function outline(c) {
+  if (c.outline) return c.outline; // Blender 做的車身，斷面另外給
   const { roof: H, floor: F } = c, w = c.width * 0.5 - 0.023;
   if (c.id === "chu" && c.power) return [[F, 1.388], [0.962, 1.411], [1.061, w], [H - 0.65, w], [H - 0.29, w - 0.09], [H - 0.07, w - 0.37], [H, 0]];
   if (c.subway) return [[F, w - 0.085], [0.937, w], [2.09, w], [3.113, 1.467], [3.274, 1.354], [3.481, 0.752], [3.566, 0.18], [H, 0]];
@@ -34,11 +35,13 @@ function face(g, c, lo, hi, toward, nose, low) {
     } else if (c.rubber || c.drawn || c.subway || f === "gang") rake = 0.04 + 0.24 * level ** 1.48;
     else if (f === "smile") rake = 0.016 + 0.55 * abs(level - 0.29) ** 1.3;
     else if (f === "beak") rake = 0.035 + 0.44 * min(1, max(0, (level - 0.27) * 6)) + 0.17 * level;
+    if (c.bow) [rake, exponent] = c.bow(y2); // 車頭弧度另外給的車（0 系）
     const z = nose ? tip - toward * c.nose * (rake + (1 - rake) * abs(t) ** exponent) : tip;
     return [toward * p * t, y2, z];
   };
   const cuts = hi.map((a) => a[0]);
-  if (nose) for (let a = 1; a < (low ? 6 : 13); a++) cuts.push(F + (H - F) * a / (low ? 6 : 13));
+  const rows = low ? 6 : c.rows || 13;
+  if (nose) for (let a = 1; a < rows; a++) cuts.push(F + (H - F) * a / rows);
   const y = cuts.sort((a, b) => a - b).filter((a, i, v) => !i || a > v[i - 1] + 1e-4);
   const N = nose ? low ? 8 : c.hsr ? 26 : 18 : 2;
   for (let j = 1; j < y.length; j++) {
@@ -116,7 +119,7 @@ function core(g, c, low, pts) {
         const x = xx * u, z = L * s;
         g.face([x, top, z], [x, top, z + d * s], [x, bt, z + d * s], [x, bt, z], white, 0, "rib", [u, 0, 0]);
       }
-      g.box(0, (top + bt) / 2, (L + d / 2) * s, 2 * xx, top - bt, d, dark, 0, "x");
+      g.box(0, (top + bt) / 2, (L + d / 2 + 0.01) * s, 2 * xx, top - bt, d - 0.02, dark, 0, "x"); // 內側面離端板 2 公分，同一個平面會閃
       if (c.id === "c341" || c.id === "c371" || c.tram) for (let i = 0; i < 3; i++) {
         const x = c.tram ? c.width * 0.5 - 0.092 : 1.24;
         g.box(0, (top + bt) / 2, (L + d * (i + 0.5) / 3) * s, 2 * x, top - bt, d * 0.131, "#41484b", 0, "y");

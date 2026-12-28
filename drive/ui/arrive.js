@@ -76,7 +76,7 @@ export function createArrive({ berth = () => null, assist, pedals = false, camer
   // shut：這一站不再切；seen：這一站播過了。tape：最後幾十公尺每一格的 [第幾秒, 離停車點幾公尺, 車速]，停著的時間不算；reel：正在播
   let asked = false, cue = null, rest = 0, late = 0, scored = null, life = 0, on = false, shut = false, seen = false, since = 0, crew = '', state = '', shot = '';
   let tape = [], reel = null, nudge = false;             // nudge：按著前進，想再往前挪一點
-  let count = 0, sum = 0, run = 0, add = 0, streak = 0;             // add、streak：這一站的，開走才算進去
+  let count = 0, laid = '', sum = 0, run = 0, add = 0, streak = 0;  // add、streak：這一站的，開走才算進去
 
   const cam = () => (camera ? berth() : null);
   const ready = () => { try { cam()?.prepare?.({ tol: tolerance })?.catch?.(() => {}); } catch (e) { console.warn(e); } };
@@ -138,9 +138,11 @@ export function createArrive({ berth = () => null, assist, pedals = false, camer
     hurry();
     return true;
   }
-  // 提示貼著畫面下緣，開關車門的鈕出來時排在它上面。橫的畫面停車尺就在正中間下緣，提示靠到左下角、「重播」的旁邊；直拿放中間，擠不下就上下排。手機會轉方向，開著時每幾格重擺一次
+  // 提示貼著畫面下緣，開關車門的鈕出來時排在它上面。橫的畫面停車尺就在正中間下緣，提示靠到左下角、「重播」的旁邊；直拿放中間，擠不下就上下排。手機會轉方向，開著時隔一陣子重擺一次；量位置會逼瀏覽器當場重排整頁，所以不每格量
+  const layout = () => `${innerWidth} ${innerHeight} ${!!page.querySelector('.dc-bar [data-act=door]')}`;
   function hints() {
     if (!veil || state !== 'cam') return;
+    laid = layout();
     const door = page.querySelector('.dc-bar [data-act=door]')?.getBoundingClientRect(), wide = innerWidth > innerHeight, mid = innerWidth / 2, half = veil.firstElementChild.offsetWidth / 2, was = tag.hidden;
     tag.hidden = false;
     const { left, right } = tag.getBoundingClientRect(), end = wide ? right + 5 + 2 * half : mid + half;
@@ -212,7 +214,7 @@ export function createArrive({ berth = () => null, assist, pedals = false, camer
       // 前面不通、標準級等開車：看完上下車就回去，不等關門
       if (on && phase === 'dwell' && !leg.last && (since > HALF + LONG || (crew === 'done' && since > HALF + WATCH))) { shut = true; close(); }
       if (veil) hide(veil, !on && !reel);
-      if (on && count++ % 4 === 0) hints();
+      if (on && veil && (count++ % 30 === 0 || layout() !== laid)) hints();
       mark(on ? 'cam' : scored !== null && /stopped|opening|dwell|finished/.test(phase) ? 'stay' : '');
     },
     event(type, data) {

@@ -84,16 +84,17 @@ export function audience(job, ev, now) {
     [ev.sys, now, JSON.stringify(linesAt(ev.sys, ev.station)), ev.sys, sys, inc]];
 }
 
-// 管理者的手機：有新的一件、升級成有聲、或被檢舉時收一份
+// 管理者的手機：有新的一件、升級成有聲、或被檢舉時收一份。報完馬上自己按已結束的也要送，不然看不到這一件
 async function tellAdmin(env, db, jwt, fetchImpl) {
   const due = (await db.prepare(`SELECT e.*, (SELECT COUNT(*) FROM incident_votes v WHERE v.event_id = e.id AND v.flag = 1) AS flags FROM incident_events e WHERE e.admin_due = 1 ORDER BY e.id LIMIT 20`).all()).results;
   if (!due.length) return 0;
   const admins = (await db.prepare(`SELECT token, topic, apns_env FROM rail_push_devices WHERE admin = 1 AND platform = 'ios'`).all()).results;
   for (const ev of due) {
-    if (ev.state === 'open') {
+    if (ev.state !== 'removed') {
+      const live = ev.state === 'open';
       const { title, body } = noticeText(ev, 'quiet');
       const payload = {
-        aps: { alert: { title: `${ev.flags ? `［被檢舉 ${ev.flags} 次］` : ''}${title.zh}`, body: `${body.zh}\n${['沒有發通知', '同線的人已收到靜音通知', '同線的人已收到有聲通知'][ev.notified]}。要撤下，到網站地圖點這個標記。` }, sound: 'default', 'thread-id': 'incident-admin' },
+        aps: { alert: { title: `${live ? '' : '［已結束］'}${ev.flags ? `［被檢舉 ${ev.flags} 次］` : ''}${title.zh}`, body: `${body.zh}\n${['沒有發通知', '同線的人已收到靜音通知', '同線的人已收到有聲通知'][ev.notified]}。要處理，新版 App 點這裡${live ? '，或到網站地圖點這個標記' : ''}。` }, sound: 'default', 'thread-id': 'incident-admin' },
         rp: { kind: 'notice', id: ev.id, sys: ev.sys, incident: ev.id, stage: 'admin' }, url: URL_STATUS + ev.sys,
       };
       for (const d of admins) await apnsSend(env, jwt, d, payload, { collapseId: 'ri-admin-' + ev.id, ttlSec: 3600 }, fetchImpl);

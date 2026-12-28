@@ -1,13 +1,14 @@
 // 列車視角：把 OpenStreetMap 的捷運道岔投影到北捷各線的里程上，寫成 ride/runtime/modules/signals/switches.js。
 // 用法：node scripts/build_ride_switches.mjs <overpass.json>
+// 高捷紅線與中捷綠線：node scripts/build_ride_switches.mjs --all <高雄.json> <台中.json>，寫成 ride/all/switches.js。
 // 查詢：[out:json];way["railway"~"^(subway|monorail)$"](24.92,121.38,25.20,121.65)->.w;.w out body geom;node(w.w)["railway"];out body;
 import fs from 'node:fs';
 import vm from 'node:vm';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), ride = path.join(root, 'ride/runtime');
-const source = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), ALL = process.argv[2] === '--all', ride = path.join(root, ALL ? 'ride/all/runtime' : 'ride/runtime');
+const sources = process.argv.slice(ALL ? 3 : 2).map(f => JSON.parse(fs.readFileSync(f, 'utf8'))), source = { osm3s: sources[0].osm3s, elements: sources.flatMap(x => x.elements) };
 const load = file => { const w = {}; w.window = w; vm.runInContext(fs.readFileSync(path.join(ride, file), 'utf8'), vm.createContext(w)); return w; };
 
 // 經緯度轉 TWD97 二度分帶（車窗的軌道用這個座標）
@@ -36,7 +37,7 @@ function follow(from, first) {
 
 const out = {};
 for (const { id, stations } of load('catalog.js').catalog) {
-  if (!id.startsWith('mrt-') || id.startsWith('mrt-Y')) continue;   // 環狀線的道岔燈沒有查到實物，不收
+  if (ALL ? !/^(krtc-KR|tmrt-TG)-/.test(id) : !id.startsWith('mrt-') || id.startsWith('mrt-Y')) continue;   // 環狀線的道岔燈沒有查到實物，不收
   const line = load(`lines/${id}.js`).railPath, list = [];
   const onto = ([x, y]) => { let best = { d: Infinity }; for (let i = 1; i < line.length; i++) { const p = line[i - 1], q = line[i], dx = q[0] - p[0], dy = q[1] - p[1], L = dx * dx + dy * dy; if (!L) continue; const k = Math.max(0, Math.min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / L)), d = Math.hypot(x - p[0] - dx * k, y - p[1] - dy * k); if (d < best.d) best = { d, s: p[3] + (q[3] - p[3]) * k }; } return best; };
   const along = s => { let i = 1; while (i < line.length - 1 && line[i][3] < s) i++; const p = line[i - 1], q = line[i], k = (s - p[3]) / (q[3] - p[3]); return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k]; };
@@ -57,4 +58,4 @@ for (const { id, stations } of load('catalog.js').catalog) {
   console.log(id, out[id].map(x => near(x[0]) + (x[1] > 0 ? '分' : '併') + (x[2] > 0 ? '右' : '左') + (x[3] ? '反' : '')).join(' '));
 }
 const stamp = source.osm3s.timestamp_osm_base.slice(0, 10);
-fs.writeFileSync(path.join(ride, 'modules/signals/switches.js'), `// 北捷各線正線上的道岔：[里程（公尺）, 分岔在前方 1／併入 -1, 側線在右 1／左 -1, 本線走側線 1／走直股 0]\n// © OpenStreetMap contributors（ODbL 1.0），${stamp}。由 scripts/build_ride_switches.mjs 產生，不要手改。\nwindow.rideSwitches = {\n${Object.entries(out).map(([id, v]) => `  ${JSON.stringify(id)}: ${JSON.stringify(v)}`).join(',\n')}\n};\n`);
+fs.writeFileSync(ALL ? path.join(root, 'ride/all/switches.js') : path.join(ride, 'modules/signals/switches.js'), `// ${ALL ? '高捷紅線與中捷綠線' : '北捷各線'}正線上的道岔：[里程（公尺）, 分岔在前方 1／併入 -1, 側線在右 1／左 -1, 本線走側線 1／走直股 0]\n// © OpenStreetMap contributors（ODbL 1.0），${stamp}。由 scripts/build_ride_switches.mjs 產生，不要手改。\nwindow.rideSwitches = {\n${Object.entries(out).map(([id, v]) => `  ${JSON.stringify(id)}: ${JSON.stringify(v)}`).join(',\n')}\n};\n`);

@@ -35,13 +35,26 @@ html[data-theme=dark] #mtDepot{--md-hdr:var(--paper-tr);--md-hdr-ink:var(--ink);
 #mtDepot .md-sum{margin-left:auto;display:flex;align-items:baseline;gap:10px;font-size:12px;color:var(--muted);white-space:nowrap;min-width:0}
 #mtDepot .md-chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-bottom:3px}
 #mtDepot .md-chips::-webkit-scrollbar{display:none}
-#mtDepot .md-chip{flex:1 0 128px;min-width:0;display:grid;grid-template-columns:30px 1fr;gap:0 8px;align-items:center;text-align:left;background:var(--paper);border:1.5px solid var(--line);border-radius:8px;padding:7px 9px;box-shadow:0 2px 0 var(--line)}
-#mtDepot .md-chip i{grid-row:1/3;width:30px;height:30px;display:grid;place-items:center;font-style:normal;font-weight:900;font-size:15px;background:var(--navy);color:var(--on-navy);border-radius:5px}
+#mtDepot .md-chip{flex:1 0 108px;min-width:0;display:grid;grid-template-columns:26px 1fr;gap:0 7px;align-items:center;text-align:left;background:var(--paper);border:1.5px solid var(--line);border-radius:8px;padding:7px;box-shadow:0 2px 0 var(--line)}
+#mtDepot .md-chip i{grid-row:1/3;width:26px;height:26px;display:grid;place-items:center;font-style:normal;font-weight:900;font-size:13.5px;background:var(--navy);color:var(--on-navy);border-radius:5px}
 #mtDepot .md-chip b{font-size:13.5px;font-weight:800;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mtDepot .md-chip b.long{font-size:12px}
+#mtDepot .md-chip[aria-pressed=true]{border-color:var(--navy);box-shadow:0 2px 0 var(--navy)}
 #mtDepot .md-chip small{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #mtDepot .md-chip.out i{background:var(--md-sim-bg);color:var(--md-sim-ink);box-shadow:inset 0 0 0 1px var(--md-sim-bd)}
 #mtDepot .md-chip.empty{border-style:dashed}
 #mtDepot .md-chip.empty i{background:none;color:var(--md-faint);box-shadow:inset 0 0 0 1.5px var(--line)}
+/* 外文的提示字比較長，窄手機放不下成就數，點「車隊成就」進去看得到 */
+@media (max-width:389px){html:not(:lang(zh)) #mtDepot .md-sum span{display:none}}
+/* 外文字長，格子放寬 */
+html:not(:lang(zh)) #mtDepot .md-chip{flex-basis:134px}
+/* 寬螢幕十二格一次排完，不用橫滑 */
+@media (min-width:1240px){
+  #mtDepot .md-chips{gap:6px}
+  html:not(:lang(zh)) #mtDepot .md-chip{flex-basis:110px}
+  #mtDepot .md-chip{flex-basis:94px;grid-template-columns:24px 1fr;gap:0 5px;padding:7px 6px}
+  #mtDepot .md-chip i{width:24px;height:24px}
+}
 
 #mtDepot .md-frame{position:absolute;z-index:6;display:flex;flex-direction:column;background:var(--paper);border:2px solid var(--md-card-bd);box-shadow:var(--md-shadow);overflow:hidden;
   top:calc(56px + env(safe-area-inset-top,0px));bottom:16px;right:max(16px,env(safe-area-inset-right,0px));width:348px;border-radius:12px;
@@ -76,11 +89,15 @@ html[data-theme=dark] #mtDepot{--md-hdr:var(--paper-tr);--md-hdr-ink:var(--ink);
 #mtDepot .md-lead{margin:0;font-size:14px;line-height:1.65;color:var(--ink)}
 #mtDepot .md-models{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #mtDepot .md-models button{min-height:44px;padding:6px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--paper);font-size:13px;font-weight:700;text-align:left;box-shadow:0 2px 0 var(--line)}
-#mtDepot .md-ff{flex:none;display:flex;align-items:center;gap:14px;padding:11px 16px 12px;border-top:1.5px solid var(--line)}
+#mtDepot .md-ff{flex:none;display:flex;align-items:center;gap:10px;padding:11px 16px 12px;border-top:1.5px solid var(--line)}
 #mtDepot .md-btn{flex:1;min-width:0;min-height:46px;border-radius:6px;background:var(--red);color:#FFFDF6;font-size:16px;font-weight:800;letter-spacing:3px;box-shadow:0 2px 0 var(--red-deep)}
 #mtDepot:lang(en) .md-btn{letter-spacing:.5px}
 #mtDepot .md-btn:active{transform:translateY(2px);box-shadow:none}
 #mtDepot .md-btn.navy{background:var(--navy);color:var(--on-navy);box-shadow:0 2px 0 rgba(0,0,0,.25)}
+#mtDepot .md-btn.line{background:none;color:var(--navy);box-shadow:inset 0 0 0 1.5px var(--navy)}
+#mtDepot .md-btn.line:active{transform:none}
+#mtDepot .md-btn:disabled{opacity:.4;cursor:default}
+#mtDepot .md-links{display:flex;flex-wrap:wrap;gap:0 18px}
 #mtDepot .md-lnk{flex:none;min-height:44px;font-size:13px;font-weight:600;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
 #mtDepot .md-lnk.sm{min-height:28px;font-size:12px;letter-spacing:0}
 #mtDepot .md-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:-6px}
@@ -139,12 +156,76 @@ html[data-theme=dark] #mtDepot{--md-hdr:var(--paper-tr);--md-hdr-ink:var(--ink);
 #mtDepot .md-load.off{opacity:0;visibility:hidden;pointer-events:none}
 #mtDepot .md-load.flat{inset:auto 16px 50% 16px;background:none;pointer-events:none}
 
+/* 設計與開出車庫（my-train-workshop.js） */
+#mtDepot .dd-ring{display:none}
+/* 設計：分頁 */
+#mtDepot .dd-tabs{display:grid;grid-template-columns:repeat(3,1fr);flex:none;border-bottom:1.5px solid var(--line)}
+#mtDepot .dd-tabs button{min-height:44px;font-size:14px;font-weight:700;color:var(--muted)}
+#mtDepot .dd-tabs button[aria-selected=true]{color:var(--ink-strong);font-weight:900;box-shadow:inset 0 -3px 0 var(--navy)}
+#mtDepot .dd-sec{display:flex;flex-direction:column;gap:8px}
+#mtDepot .dd-groups{display:flex;flex-wrap:wrap;gap:6px}
+#mtDepot .dd-groups button{min-height:44px;padding:0 9px;border-radius:8px;border:1.5px solid var(--line);font-size:13px;font-weight:700}
+#mtDepot .dd-groups button[aria-pressed=true]{border-color:var(--navy);background:var(--navy);color:var(--on-navy)}
+#mtDepot .dd-areas{display:grid;grid-template-columns:repeat(auto-fit,minmax(74px,1fr));gap:6px}
+#mtDepot .dd-areas button{min-width:0;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:8px;font-size:12px;font-weight:700;color:var(--muted);box-shadow:inset 0 0 0 1px var(--line);white-space:nowrap}
+#mtDepot .dd-areas button[aria-pressed=true]{color:var(--ink-strong);font-weight:900;box-shadow:inset 0 0 0 2px var(--navy)}
+#mtDepot .dd-areas i{width:26px;height:14px;border-radius:3px;box-shadow:0 0 0 1px rgba(0,0,0,.18)}
+#mtDepot .dd-pal{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:4px}
+#mtDepot .dd-pal button,#mtDepot .dd-pal label{position:relative;height:44px;display:grid;place-items:center;border-radius:8px;cursor:pointer}
+#mtDepot .dd-pal i{width:34px;height:34px;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.16);display:grid;place-items:center;font-style:normal;font-size:11px;font-weight:800;color:var(--ink)}
+#mtDepot .dd-pal [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--navy)}
+#mtDepot .dd-pal .try{box-shadow:inset 0 0 0 2px var(--md-gold)}
+#mtDepot .dd-pal .lock i{opacity:.55}
+#mtDepot .dd-pal .lock svg{position:absolute;right:3px;bottom:3px;width:15px;height:15px;padding:2.5px;border-radius:50%;background:var(--paper);fill:none;stroke:var(--ink);stroke-width:2.6;stroke-linecap:round}
+#mtDepot .dd-pal .txt{height:auto;min-height:44px;align-content:center;gap:1px}
+#mtDepot .dd-pal .txt i{width:26px;height:26px}
+#mtDepot .dd-pal .txt small{font-size:10.5px;font-weight:700;color:var(--muted);white-space:nowrap}
+#mtDepot .dd-pal .own i{background:conic-gradient(#d23c2a,#f7c600,#8dc63f,#1e6ec4,#4b3f72,#d23c2a)}
+#mtDepot .dd-pal input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+#mtDepot .dd-pal label:focus-within{outline:2px solid var(--md-gold);outline-offset:2px}
+#mtDepot .dd-areas i.no,#mtDepot .dd-pal i.no{background:linear-gradient(to top right,transparent calc(50% - 1px),var(--muted) calc(50% - 1px),var(--muted) calc(50% + 1px),transparent calc(50% + 1px))}
+#mtDepot .dd-pats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#mtDepot .dd-pats button{display:flex;flex-direction:column;gap:4px;align-items:center;padding:5px;border-radius:8px;font-size:12px;font-weight:700;min-height:44px}
+#mtDepot .dd-pats canvas{width:100%;height:30px;display:block;border-radius:5px;box-shadow:0 0 0 1px var(--line)}
+#mtDepot .dd-pats [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--navy)}
+/* 編組 */
+#mtDepot .dd-strip{width:100%;display:block}
+#mtDepot .dd-pick{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#mtDepot .dd-pick button{min-height:44px;padding:4px 6px;border-radius:8px;border:1.5px solid var(--line);font-size:13px;font-weight:700;line-height:1.25}
+#mtDepot .dd-pick button[aria-pressed=true]{border-color:var(--navy);background:var(--navy);color:var(--on-navy)}
+#mtDepot .dd-count{display:flex;align-items:center;gap:10px}
+#mtDepot .dd-count button{flex:none;width:46px;height:44px;border-radius:8px;border:1.5px solid var(--line);font-size:22px;font-weight:700;line-height:1}
+#mtDepot .dd-count button:disabled{opacity:.35;cursor:default}
+#mtDepot .dd-count b{flex:1;text-align:center;font-size:20px;font-weight:900;color:var(--ink-strong)}
+#mtDepot .dd-warn{margin:0;font-size:13px;line-height:1.55;font-weight:700;color:var(--red)}
+/* 標誌 */
+#mtDepot .dd-field{display:grid;grid-template-columns:64px 1fr;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--muted)}
+#mtDepot .dd-field input[type=text]{font:inherit;font-size:16px;font-weight:700;color:var(--ink);min-height:44px;padding:0 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--paper);min-width:0;width:100%}
+#mtDepot .dd-check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:13.5px;font-weight:700;color:var(--ink);cursor:pointer}
+#mtDepot .dd-check input{width:20px;height:20px;margin:0;accent-color:var(--navy)}
+#mtDepot .dd-field input:focus-visible,#mtDepot select:focus-visible{outline:2px solid var(--md-gold);outline-offset:1px}
+/* 開出去 */
+#mtDepot .dd-go{flex:none;display:flex;flex-direction:column;gap:4px;align-items:flex-start;text-align:left;padding:13px 16px;border-radius:8px;border:1.5px solid var(--line);box-shadow:0 2px 0 var(--line);min-height:68px}
+#mtDepot .dd-go:disabled{opacity:.55;cursor:default}
+#mtDepot .dd-go b{font-size:18px;font-weight:900;color:var(--ink-strong)}
+#mtDepot .dd-go span{font-size:13px;line-height:1.5;color:var(--muted)}
+#mtDepot .dd-go.main{background:var(--red);border-color:var(--red);box-shadow:0 2px 0 var(--red-deep)}
+#mtDepot .dd-go.main b,#mtDepot .dd-go.main span{color:#FFFDF6}
+#mtDepot .dd-trip{display:grid;grid-template-columns:44px 1fr;gap:8px;align-items:center;font-size:13px;font-weight:700;color:var(--muted)}
+#mtDepot:lang(en) .dd-trip{grid-template-columns:82px 1fr}
+#mtDepot:lang(ja) .dd-trip,#mtDepot:lang(ko) .dd-trip{grid-template-columns:58px 1fr}
+#mtDepot .dd-trip select{font:inherit;font-size:16px;font-weight:700;color:var(--ink);min-height:44px;padding:0 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--paper);min-width:0;width:100%}
+#mtDepot .dd-news{margin:0;padding:10px 12px;border-radius:8px;background:var(--md-tint);font-size:13.5px;line-height:1.55;font-weight:700;color:var(--ink-strong)}
+
 @media (max-width:759px),(orientation:portrait){
-  #mtDepot .md-frame{top:auto;left:0;right:0;bottom:0;width:auto;height:min(62%,500px);border-width:2px 0 0;border-radius:16px 16px 0 0;transform:translateY(102%);padding-bottom:env(safe-area-inset-bottom,0px)}
-  #mtDepot .md-fb{padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px));gap:11px;padding-block:12px}
+  #mtDepot .dd-ring{display:inline-flex}
+  #mtDepot .md-frame{top:auto;left:0;right:0;bottom:0;width:auto;height:auto;max-height:min(62%,500px);border-width:2px 0 0;border-radius:16px 16px 0 0;transform:translateY(102%);padding-bottom:env(safe-area-inset-bottom,0px)}
+  #mtDepot .md-fb{flex:1 1 auto;padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px));gap:11px;padding-block:12px}
   #mtDepot .md-grid{grid-template-columns:1.3fr 1fr 1fr;gap:0 10px}
   #mtDepot .md-st b{font-size:16px}
   #mtDepot .md-hd{display:none}
+  #mtDepot .md-frame.design{height:min(56%,470px)}
+  #mtDepot .dd-pal{grid-template-columns:repeat(auto-fill,minmax(46px,1fr))}
   #mtDepot .md-panel{top:auto;left:0;right:0;bottom:0;width:auto;max-width:none;height:min(82%,680px);border-width:2px 0 0;border-radius:16px 16px 0 0;transform:translateY(102%);padding-bottom:env(safe-area-inset-bottom,0px)}
   #mtDepot .md-ff{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 }

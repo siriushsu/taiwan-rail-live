@@ -417,7 +417,7 @@
       const full=drivable&&!!host.ownTrainFull?.();
       plan.hidden=false;plan.textContent=tr('自己排一班');plan.disabled=!drivable||full;
       if(drivable&&!full)plan.onclick=()=>host.ownTrainSchedule(row.id);
-      else{note.hidden=false;note.textContent=full?tr('六條股道都排滿了，先刪掉一列再排'):fam==='metro'?tr('捷運路線下一版開放'):tr('客車要有車頭牽引，編組組裝還沒開放');}
+      else{note.hidden=false;note.textContent=full?tr('十二條股道都停滿了，先刪掉一列再排'):fam==='metro'?tr('捷運路線下一版開放'):tr('客車要有車頭牽引，編組組裝還沒開放');}
     }
     const card=host.ownTrainCard?.(row.id)||null;
     if(!card||card.modelId!==row.id||card.issue==='model_gone')return;
@@ -1075,7 +1075,7 @@
       <main class="g-main"><div class="g-heading"><h1 id="garageTitle">${esc(tr('我的車庫'))}</h1>
       <div class="g-progress"><strong class="g-count">0</strong><span class="g-total"></span><progress max="1" value="0"></progress><span>${esc(tr('可收集車款'))}</span></div></div>
       <p class="mt-g-hint" data-mt-g="hint" hidden data-i18n-skip></p>
-      <button class="mt-g-depot" type="button" data-mt-g="depot" hidden><span><b>${esc(tr('軌島機務段'))}</b><small>${esc(tr('六股車隊：排班、看車、親手發車'))}</small></span><i aria-hidden="true">›</i></button>
+      <button class="mt-g-depot" type="button" data-mt-g="depot" hidden><span><b>${esc(tr('軌島機務段'))}</b><small>${esc(tr('十二股車隊：自己設計、自己開'))}</small></span><i aria-hidden="true">›</i></button>
       <div class="g-demo" hidden><span>${esc(tr('展示模式・不計入收藏'))}</span><button class="g-demo-off"></button></div>
       <section class="g-scenes" hidden aria-labelledby="gScenesTitle"><div class="g-scenes-bar"><h2 id="gScenesTitle">${esc(tr('車庫場景'))}</h2><span class="g-scenes-head"></span></div><div class="g-scenes-acct"></div><div class="g-scenes-list"></div></section>
       <section class="g-outfits" hidden aria-labelledby="gOutfitsTitle" data-i18n-skip><div class="g-scenes-bar"><h2 id="gOutfitsTitle">${esc(tr('聖誕換裝'))}</h2><button class="g-of-switch" type="button" hidden aria-pressed="true"><span class="g-of-knob" aria-hidden="true"></span>${esc(tr('穿上聖誕裝'))}</button></div><p class="g-of-note">${esc(tr('每年 12/1～1/6，換到的系統在車庫和地圖上的列車、車站會穿上聖誕裝。'))}</p><div class="g-of-kinds"></div></section>

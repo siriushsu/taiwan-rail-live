@@ -87,10 +87,11 @@ export async function createConsist(id,primary,signal,opts={}){
  // Manifest 只含已發布的素材與示意編組；不推論使用者是否真的搭過這個編組。
  const catalog=await (manifestPromise??=json(new URL('manifest.json',mapBase)).catch(e=>{manifestPromise=null;throw e;}));
  const template=catalog.models[id];if(!template)throw Error('formation missing');
- let parts=template.articulated?[template.parts[0],template.parts[2],template.parts[4]]:template.parts;
+ // opts.parts：自己排的編組（機車＋客車三節），沒給就照型錄。
+ let parts=opts.parts?opts.parts:template.articulated?[template.parts[0],template.parts[2],template.parts[4]]:template.parts;
  if(parts.length===1)parts=[parts[0],{mesh:'bluecoach',flip:false},{mesh:'bluecoach',flip:false}];
  if(parts.length!==3)throw Error('formation count');
- const lead=COACH_LEAD[id];
+ const lead=opts.parts?null:COACH_LEAD[id];
  if(lead)parts=[{mesh:lead.mesh,flip:false},parts[1],lead.pushPull?{mesh:lead.mesh,flip:true}:parts[2]];
  // 阿里山林鐵的機關車固定連結在下山端、以推進方式上山（交通部觀光署與農業部都記載之字形是「時而前拖、時而後推」）。
  // 整列倒序把機關車換到編組另一端，機關車再整台轉 180°：車模的 +X 是車頭（駕駛室）端，換端後駕駛室要朝外、不朝客車。

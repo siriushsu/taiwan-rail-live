@@ -427,7 +427,7 @@
     // 新的山先在背景編好著色器再露面，畫面才不會頓一下。
     for (const m of F.wait.splice(0)) {
       const go = () => { m.userData.on = true; };
-      if (renderer.compileAsync && !m.material.userData.far) renderer.compileAsync(m, cam, sc).then(go, go); else go();
+      if (globalThis.ready90 && !m.material.userData.far) ready90.wait(m, { scene: sc }).then(go); else if (renderer.compileAsync && !m.material.userData.far) renderer.compileAsync(m, cam, sc).then(go, go); else go();
     }
     for (const m of [range, line]) if (m && !m.userData.far && tex.value && ready(m)) { m.userData.far = 1; coat(m, m === range ? "far" : "line"); }
     // 隧道深處外面全黑，不用畫。

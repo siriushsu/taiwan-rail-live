@@ -1,6 +1,7 @@
 export default {
   'main.loading': ['準備列車', 'Preparing the train', '列車を準備中', '열차 준비 중'],
   'main.scenery': ['鋪上沿線風景', 'Laying out the scenery', '沿線の景色を準備中', '연선 풍경 준비 중'],
+  'main.bare': ['前面的風景還在鋪，先慢一點', 'The scenery ahead is still loading, so we slow down', '前方の景色を準備中です。少し速度を落とします', '앞쪽 풍경을 준비하는 동안 속도를 줄여요'],
   'main.again': ['再返回一次就會離開', 'Go back again to leave', 'もう一度戻ると終了します', '한 번 더 뒤로 가면 나갑니다'],
   'main.failed': ['這趟車開不起來', 'This run could not start', 'この運転を始められません', '운전을 시작할 수 없습니다'],
   'main.failedText': ['沿線資料沒有載入完成。檢查網路後再試一次，或換一條路線。', 'The route did not finish loading. Check your connection and try again, or pick another line.', '沿線データを読み込めませんでした。通信を確認して再試行するか、別の路線を選んでください。', '노선 데이터를 불러오지 못했습니다. 연결을 확인하고 다시 시도하거나 다른 노선을 고르세요.'],

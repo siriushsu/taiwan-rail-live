@@ -1,3 +1,4 @@
+import { pace } from "../../../../runtime/modules/motion/pace.js";
 import { alignment, atStop } from "./align.js";
 const { elevatedCast, platformLevel78, elapsed78 } = globalThis.RailCrowd135;
 const cells = {
@@ -84,10 +85,11 @@ function geometry(T, trip, data, root, side, d, h, texture) {
     const end = (p) => [edge(p, -1, -1), edge(p, 1, -1), edge(p, 1, 1), edge(p, -1, 1)];
     prism(...end(a), ...end(b), col, kind);
   }
-  function finish() {
+  async function finish(pause) {
     let body78;
     const moving = [], materials = /* @__PURE__ */ new Map();
     for (const [name, b] of batches) {
+      if (pause.due()) await pause();
       const g = new T.BufferGeometry(), k = b.kind, glass = k === "glass", art = k === "art";
       const attr = new T.Float32BufferAttribute(b.p, 3);
       g.setAttribute("position", attr);
@@ -248,7 +250,7 @@ export async function makeStation(T, trip, data, base, quick) {
       shade
     );
   }
-  const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const pause = pace(quick);
   const wellW = min(1.65, max(0.72, w - 1.84)), back = w - 0.46, front = back - wellW;
   const wellL = min(6.4, cap * 0.28);
   const wells = signs.map((j) => ({ s: j * cap * 0.57, dir: j, length: wellL, auto: j === 1 }));
@@ -260,6 +262,7 @@ export async function makeStation(T, trip, data, base, quick) {
   cuts.sort((a, b) => a - b);
   const nx = max(2, round(w / (low ? 1.04 : 0.62))), tile = w / nx;
   for (let i = 1; i < cuts.length; i++) {
+    if (pause.due()) await pause();
     let pave = function(left2, right2) {
       box((left2 + right2) / 2, -0.17, s, right2 - left2, 0.34, l, 7962493);
       for (let j = 0; j < nx; j++) {
@@ -297,6 +300,7 @@ export async function makeStation(T, trip, data, base, quick) {
   const rib = p.tileBand ?? 9675429;
   const segments = ceil(cover / (low ? 5 : 2.55)), span = cover / segments;
   for (let k = -segments; k < segments; k++) {
+    if (pause.due()) await pause();
     const s = (k + 0.5) * span;
     for (const end of [left - 0.31, right + 0.31]) {
       const run = end - mid, slopeLength = hypot(run, top(end) - top(mid));
@@ -332,6 +336,7 @@ export async function makeStation(T, trip, data, base, quick) {
   const colX = w - 0.22;
   const bay = cap / ceil(cap / 3.1);
   for (let n = -ceil(cover / bay); n <= ceil(cover / bay); n += 1) {
+    if (pause.due()) await pause();
     const s = (n + 0.5) * bay;
     if (n % (low ? 4 : 3) === 0 && abs(s) < min(cap, cover) - 1.1) columns.push(s);
   }
@@ -352,6 +357,7 @@ export async function makeStation(T, trip, data, base, quick) {
     if (!low) box(mid, bottom - 0.076, s, right - left + 0.53, 0.048, 0.238, aluminium);
   }
   for (const s of columns) {
+    if (pause.due()) await pause();
     truss(s);
     box(colX, (H - 0.62) / 2, s, 0.322, H - 0.62, 0.41, post);
     box(colX, 0.255, s, 0.407, 0.51, 0.485, steel);
@@ -367,6 +373,7 @@ export async function makeStation(T, trip, data, base, quick) {
     }
   }
   for (const j of signs) {
+    if (pause.due()) await pause();
     const s = j * (cover - 0.11);
     truss(s);
     for (const end of [left - 0.34, right + 0.34]) {
@@ -377,6 +384,7 @@ export async function makeStation(T, trip, data, base, quick) {
   }
   const cellsPerSide = ceil(cap / (low ? 3.22 : 1.61)), length = cap / cellsPerSide;
   for (let k = -cellsPerSide; k < cellsPerSide; k++) {
+    if (pause.due()) await pause();
     const s = (k + 0.5) * length;
     box(w - 5e-3, 0.257, s, 0.157, 1.146, length, wall);
     box(w - 0.058, 0.103, s, 0.109, 0.196, length, steel);
@@ -395,6 +403,7 @@ export async function makeStation(T, trip, data, base, quick) {
     }
   }
   for (const j of signs) {
+    if (pause.due()) await pause();
     const s = j * (cap - 0.066);
     box(w / 2, -0.293, s, w, 0.584, 0.13, p.platformSide ?? steel);
     const r = ceil(w / 0.97);
@@ -408,6 +417,7 @@ export async function makeStation(T, trip, data, base, quick) {
   }
   if (!quick) await pause();
   for (const { s, dir: j, length: l, auto } of wells) {
+    if (pause.due()) await pause();
     const start = s - j * l / 2, end = s + j * l / 2, center = (front + back) / 2;
     const count2 = ceil(l / (auto ? 0.38 : 0.316)), tread = l / count2, rise = tread * (auto ? 0.54 : 0.51);
     const width = wellW - 0.18;
@@ -452,6 +462,7 @@ export async function makeStation(T, trip, data, base, quick) {
   box((face + back) / 2, 1.48, lift, depth, 2.96, 2.14, wall);
   box(face - 0.028, 1.179, lift, 0.073, 2.358, 1.63, ink);
   for (const j of signs) {
+    if (pause.due()) await pause();
     box(face - 0.076, 1.089, lift + j * 0.331, 0.031, 2.176, 0.648, aluminium);
     box(face - 0.115, 1.121, lift + j * 0.735, 0.162, 2.242, 0.124, steel);
     box(face - 0.088, 1.101, lift + j * 0.068, 0.017, 2.147, 0.031, silver);
@@ -484,6 +495,7 @@ export async function makeStation(T, trip, data, base, quick) {
   const spacing = max(8, min(13, cap / 4));
   const shift = br && side === 1 ? 0.35 : full ? 0.84 : 0.83;
   for (let k = -4; k <= 4; k++) {
+    if (pause.due()) await pause();
     const s = k * spacing + shift;
     if (abs(s) > min(cover, cap) - 2.55 || abs(abs(s) - (min(cap, cover) - 14)) < 4.6) continue;
     const id = k % 2 ? go : band, size = k % 2 ? 3.04 : 4.04;
@@ -498,6 +510,7 @@ export async function makeStation(T, trip, data, base, quick) {
   const bounds = [-cap, ...columns, cap];
   let count = 0;
   for (let i = 1; i < bounds.length; i++) {
+    if (pause.due()) await pause();
     const a = bounds[i - 1] + 0.43, b = bounds[i] - 0.43;
     if (b - a < 2.96) continue;
     const centers = [(a + b) / 2, a + 1.45, b - 1.45];
@@ -537,6 +550,7 @@ export async function makeStation(T, trip, data, base, quick) {
     const edge = 0.197, y = full ? 2.341 : 1.259, half = br ? 1.12 : 1.002, postWidth = 0.244;
     let last = -cap;
     for (let i = 0; i < doors.length; i++) {
+      if (pause.due()) await pause();
       const s = doors[i];
       fixed(last, s - half - postWidth);
       last = s + half + postWidth;
@@ -601,6 +615,7 @@ export async function makeStation(T, trip, data, base, quick) {
   }
   const boardW = min(4.45, cap * 0.13);
   for (const j of signs) {
+    if (pause.due()) await pause();
     const z = j * (min(cap, cover) - 11.4);
     const px = full ? 0.012 : 1.014, py = full ? 2.77 : 2.805;
     panel("name", px, py, z, boardW);
@@ -620,6 +635,7 @@ export async function makeStation(T, trip, data, base, quick) {
       const i = waiting.length, x = min(1.18 + i % 3 * 0.182, front - 0.43);
       if (x < 0.76) continue;
       const anchor = kit.point([x, 0.022, s]);
+      if (pause.due()) await pause();
       const actor = elevatedCast(T, i, low, spec.code ?? (trip.i + Number(!!data.s)));
       const yaw = trip.angle(data.s + s) - side * Math.PI / 2 + (i % 3 - 1) * 0.32;
       actor.geometry.rotateY(yaw).translate(...anchor);
@@ -629,7 +645,7 @@ export async function makeStation(T, trip, data, base, quick) {
       waiting.push([x, s]);
     }
   }
-  const { move, release } = kit.finish();
+  const { move, release } = await kit.finish(pause);
   const info = {
     waiting,
     code: spec.code,

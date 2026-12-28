@@ -317,7 +317,7 @@ function frond(b,dir,L,droop,w,hex,k=1){const n=6;let pv=null;for(let i=0;i<=n;i
 function palm(x,z,h){bark.cone(x,0,z,h*.05,h*.08,h*.038,'#8f8c84',10,false);bark.cone(x,h*.08,z,h*.038,h*.92,h*.03,'#9b988e',10,false);bark.cone(x,h*.88,z,h*.034,h*.97,h*.03,'#5e7a48',10,false);for(let i=0;i<15;i++){const a=i*2.4,e=rr(.05,.62),d=[cos(a)*cos(e),sin(e),sin(a)*cos(e)];frond([x,h*.96,z],d,h*.3,h*rr(.1,.2),h*.075,'#7aa257',rr(.85,1.1));}}
 function norfolk(x,z,h){bark.cone(x,0,z,h*.03,h,h*.004,'#4d4036',8,false);for(let y=h*.2;y<h*.98;y+=h*.06){const t=(y-h*.2)/(h*.8),L=lerp(h*.27,h*.05,t),n=6,o=rnd()*7;for(let i=0;i<n;i++){const a=o+i/n*2*PI,d=nrm([cos(a),.08,sin(a)]);frond([x,y,z],d,L,L*.14,h*.034,'#4a7d5a',rr(.82,1.1));}}}
 {for(let t=-2.72;t<=2.72;t+=.2){if(rnd()<.2)continue;const r=COMP+16.3+rr(-.3,.3),x=sin(t)*r,z=cos(t)*r;(rnd()<.55?parasol:broad)(x,z,rr(7.5,10.5));}
- for(const[x,z]of[[52,14],[-53,10],[-48,34],[48,36]])rnd()<.5?broad(x,z,rr(6.5,8.5),'#67944d'):parasol(x,z,rr(7,9));
+ for(const[x,z]of[[52,14],[-53,10],[-48,34],[48,36]].filter(([x,z])=>abs(atan2(x,z))>a0f||hypot(x,z)>RB+6))rnd()<.5?broad(x,z,rr(6.5,8.5),'#67944d'):parasol(x,z,rr(7,9));
  for(const[x,z,h]of[[60,-14,13],[61,-5,12],[-59,-10,13.5],[-60,-1,12.5],[-72,-46,12],[74,-44,13]])palm(x,z,h);
  for(const[x,z,h]of[[48,-8,15],[-56,-40,16],[77,-100,14]])norfolk(x,z,h);
  const lm=leaf.mesh(mLeaf),bm=bark.mesh(mConc);lm.receiveShadow=false;scene.add(lm,bm);}
@@ -336,7 +336,7 @@ const pitTex=canvas2(1024,1024,(g,N)=>{g.fillStyle='#4a4238';g.fillRect(0,0,N,N)
  for(const s of[-1,1]){S.box(s,RAIL-.12,0,.13,.2,Lb,0,'#5a4638');S.box(s,RAIL-.025,0,.085,.05,Lb,0,'#9a9690');}
  const shp=new T.Shape();[[-H,-.34],[-H,.3],[-H*.46,1.56],[H*.46,1.56],[H,.3],[H,-.34],[H*.58,-.98],[-H*.58,-.98]].forEach(([x,y],i)=>i?shp.lineTo(x,y):shp.moveTo(x,y));shp.closePath();
  const mPl=std({map:plateTex,roughness:.62,metalness:.35});
- for(const s of[-1,1]){const eg=new T.ExtrudeGeometry(shp,{depth:.12,bevelEnabled:false}),p=eg.attributes.position,u=eg.attributes.uv;for(let i=0;i<p.count;i++)u.setXY(i,(p.getX(i)/Lb+.5)*(s>0?1:-1),(p.getY(i)+1.04)/2.7);const m=new T.Mesh(eg,mPl);m.rotation.y=PI/2;m.position.x=s*GX-.06;m.castShadow=m.receiveShadow=true;bridge.add(m);
+ for(const s of[-1,1]){const eg=new T.ExtrudeGeometry(shp,{depth:.12,bevelEnabled:false}),p=eg.attributes.position,u=eg.attributes.uv,f=eg.attributes.normal;for(let i=0;i<p.count;i++)u.setXY(i,(p.getX(i)/Lb+.5)*(f.getZ(i)<-.5?-1:1),(p.getY(i)+1.04)/2.7);const m=new T.Mesh(eg,mPl);m.rotation.y=PI/2;m.position.x=s*GX-.06;m.castShadow=m.receiveShadow=true;bridge.add(m);
   for(let z=-H+.9;z<H-.3;z+=1.42){const t=abs(z)/H,top=t<.46?1.56:lerp(1.56,.3,(t-.46)/.54);Pn.box(s*(GX+.12),(top-.5)/2,z,.1,top+.5,.12,0,'#59636a');}
   Pn.bar([s*(GX+.09),.3,-H],[s*(GX+.09),1.56,-H*.46],.12,'#59636a');Pn.bar([s*(GX+.09),1.56,-H*.46],[s*(GX+.09),1.56,H*.46],.12,'#59636a');Pn.bar([s*(GX+.09),1.56,H*.46],[s*(GX+.09),.3,H],.12,'#59636a');}
  for(let z=-H+1.3;z<H;z+=2.6)Pn.box(0,-.5,z,3.9,.3,.16,0,'#3a3f44');
@@ -381,7 +381,7 @@ scene.add(wall.mesh(mConc),fac.mesh(mFac),roof.mesh(mRoof),paint.mesh(mPaint),st
 // 鐵捲門（免費版）與空股、出勤中的立牌
 const doorTex=canvas2(256,320,(g,w,h)=>{g.fillStyle='#6d7f75';g.fillRect(0,0,w,h);for(let y=0;y<h;y+=16){g.fillStyle='rgba(0,0,0,.2)';g.fillRect(0,y,w,2);g.fillStyle='rgba(255,255,255,.08)';g.fillRect(0,y+2,w,2);}for(let i=0;i<40;i++)blot(g,rnd()*w,rnd()*h,rr(8,40),'60,46,36',rr(.08,.2));});
 const mDoor=std({map:doorTex,roughness:.65,metalness:.2}),doors=[];
-const signTex=(txt,bg,fg)=>canvas2(320,144,(g,w,h)=>{g.fillStyle=bg;g.fillRect(0,0,w,h);g.strokeStyle=fg;g.lineWidth=8;g.strokeRect(6,6,w-12,h-12);g.fillStyle=fg;g.font=`900 68px ${FONT}`;g.textAlign='center';g.textBaseline='middle';g.fillText(txt,w/2,h/2+3);});
+const signTex=(txt,bg,fg)=>canvas2(320,144,(g,w,h)=>{g.fillStyle=bg;g.fillRect(0,0,w,h);g.strokeStyle=fg;g.lineWidth=8;g.strokeRect(6,6,w-12,h-12);g.fillStyle=fg;g.font=`900 68px ${FONT}`;g.font=`900 ${Math.floor(68*Math.min(1,(w-52)/g.measureText(txt).width))}px ${FONT}`;g.textAlign='center';g.textBaseline='middle';g.fillText(txt,w/2,h/2+3);});
 const mOut=std({map:signTex(label('出勤中'),'#e4e9f2','#3a5680'),roughness:.5}),mEmpty=std({map:signTex(label('空股'),'#fffdf6','#8a7c62'),roughness:.5}),signs=[];
 for(let i=0;i<NS;i++){const a=phiOf(i),w=2*(hw-.42),d=new T.Mesh(new T.PlaneGeometry(w,E0),mDoor),c=P(RD-.1,a,E0/2);d.position.set(...c);d.rotation.y=a+PI;d.visible=false;d.castShadow=true;scene.add(d);doors.push(d);
  const s=new T.Mesh(new T.PlaneGeometry(3,1.35),mEmpty),p=P(RD-2.2,a,2.1);s.position.set(...p);s.rotation.y=a+PI;s.visible=false;scene.add(s);signs.push(s);

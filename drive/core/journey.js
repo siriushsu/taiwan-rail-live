@@ -104,13 +104,14 @@ export async function clearStart(config, vehicle) {
 }
 
 /** 車窗頁的網址 */
-export function rideUrl(run, lines, vehicle, { weather, midway = 0 } = {}) {
+export function rideUrl(run, lines, vehicle, { weather, midway = 0, mine } = {}) {
   const { legs } = run, first = legs[0], line = first.dirId;
   const planned = /^(tra|afr)-/.test(line), page = line.startsWith('tra-') ? 'tra/view' : line.startsWith('mrt-') ? 'view' : 'all/view';
   const q = new URLSearchParams({ line, stop: first.legIndex, drive: 1, tw1at: `${run.date}T${hhmm(run.begin ?? run.dep)}` });
   if (midway) q.set('at', Math.round(midway * lines[0].track.legs[first.legIndex].duration));   // 自走的車包照自己的秒數跑，不是班表的
   if (vehicle.rideUnit) q.set('unit', vehicle.rideUnit);
   q.set('body', { emu500: 'emu500-blue', citadis: 'klrt-citadis' }[vehicle.id] || vehicle.id);   // 車外的車身。同系列換色的車、同一條線的兩款輕軌借同一個車窗頁，只有這裡分得出來
+  if (mine) q.set('wear', 1);   // 自製列車：車外照它的塗裝與編組畫（runtime/modules/outside/wear.mjs）
   const no = /^dl(\d\d)$/.exec(vehicle.id)?.[1]; if (no) q.set('loco', `DL-${no}`);   // 林鐵柴油機車共用一份車身，號牌跟著選的車
   if (underground(line)) weather = { cloud: 0 };
   if (weather?.cloud !== undefined) q.set('tw1wx', `rain:${weather.rain || 0},fog:${weather.fog || 0},cloud:${weather.cloud || 0}`);
@@ -134,7 +135,7 @@ export async function rideReplay({ duty, date, no, legs }) {
 }
 
 // 借同系列的車窗頁、但客室與外觀另外做的車
-const OWN_SALON = ['blue', 'haifeng', 'shanlan'];
+const OWN_SALON = ['blue', 'haifeng', 'shanlan', 'emu100', 'emu200', 'emu300', 'emu1200', 'dr2700', 'mingri'];
 
 /** 台鐵與林鐵的行程，交給車窗頁的 trip23.load() */
 export function ridePlan(run, lines, vehicle, { midway = 0 } = {}) {

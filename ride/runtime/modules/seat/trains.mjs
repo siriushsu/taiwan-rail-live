@@ -85,8 +85,9 @@ export async function createTrains({ T, kind, trip, end, scene, world, wide = en
     u.ends137 = { value: Float32Array.from({ length: n }, (_, i) => made.parts[i] ? Math.max((made.parts[i].lengthM || 20) / 2 - .5, ...doorsOf(made.parts[i]).map(z => Math.abs(z) + .62)) : 99) };
     const four = rows => ({ value: Array.from({ length: n }, (_, i) => new T.Vector4(...[0, 1, 2, 3].map(k => rows[i]?.[k] ?? 99))) }), own = made.parts.map(doorsOf);
     u.doors137 = four(made.slots || own); u.more137 = four(own.map(d => made.slots ? [] : d.slice(4)));
-    { // 門扇那幾片在車身上的範圍：下緣、上緣、半寬、離中線多遠
-      const { position: p, tag136: t } = mesh.geometry.attributes, e = [9, -9, 0, 9]; let big = 9; for (let i = 0; i < p.count; i++) if (Math.round(t.getY(i)) === 4) { const near = Math.min(...own[Math.round(t.getX(i))].map(z => Math.abs(p.getZ(i) - z))); e[0] = Math.min(e[0], p.getY(i)); e[1] = Math.max(e[1], p.getY(i)); if (near < .9) e[2] = Math.max(e[2], near); else big = Math.min(big, near); e[3] = Math.min(e[3], Math.abs(p.getX(i))); }
+    { // 門扇那幾片在車身上的範圍：下緣、上緣、半寬、離中線多遠。車窗也是同一種片，看貼圖位置分（跟 leaf137 同一格）；算進去的話，門會挖得比門板寬，兩側車身跟著不見
+      const { position: p, tag136: t, uv } = mesh.geometry.attributes, leaf = i => { const x = uv.getX(i) * 1024 - 466, y = uv.getY(i) * 1024 - 222; return x > -1 && x < 233 && y > -1 && y < 361; }, e = [9, -9, 0, 9]; let big = 9, some = false; for (let i = 0; i < p.count && !some; i++) some = Math.round(t.getY(i)) === 4 && leaf(i);
+      for (let i = 0; i < p.count; i++) if (Math.round(t.getY(i)) === 4 && (!some || leaf(i))) { const near = Math.min(...own[Math.round(t.getX(i))].map(z => Math.abs(p.getZ(i) - z))); e[0] = Math.min(e[0], p.getY(i)); e[1] = Math.max(e[1], p.getY(i)); if (near < .9) e[2] = Math.max(e[2], near); else big = Math.min(big, near); e[3] = Math.min(e[3], Math.abs(p.getX(i))); }
       if (!e[2] && big < 1.3) e[2] = big; made.half = Math.max(.9, e[2]); // 文湖線的門一扇兩米寬
       made.sill = e[0]; made.top = e[1]; made.skin = e[3]; made.door = e[2]; made.gates = made.slots || own;
       u.hole137 = { value: new T.Vector4(e[0] + .01, e[1] - .01, e[2] - .02, e[3] - .3) };
@@ -136,8 +137,7 @@ export async function createTrains({ T, kind, trip, end, scene, world, wide = en
     const nearer = l => { if (l > 2 * end.d + 2.5 && l < Math.min(inner, gap + 2.6)) inner = l; }; // 月台再窄也有兩米多，比這更近的不會是月台背後
     const berth = (here, last) => {
       const convoy = createConvoy(here, last), laneOf = run => { let l = seen.get(run); if (l === undefined) { l = convoy.lane(run)?.at(at0) ?? null; l = l == null ? 0 : l * end.side; seen.set(run, l); } return l; };
-      if (!far) return convoy;
-      ruler ||= createRuler(convoy.axis, end.s - 260, end.s + 260);
+      ruler ||= createRuler(convoy.axis, end.s - 260, end.s + 260); if (!far) return convoy;
       return Object.create(convoy, { step: { value(now, own, cars) {
         const out = convoy.step(now, own, cars);
         for (const c of cars) if (calls.get(c.run.no)?.stop) nearer(laneOf(c.run));
@@ -152,7 +152,7 @@ export async function createTrains({ T, kind, trip, end, scene, world, wide = en
     ride.createConvoy = berth;
     const update = mount(scene, trip, null, kit, ride), state = window.meet90;
     // 停站的起訖：行車資料裡里程不變的那一段
-    const pause = (r, sec) => { for (let i = 0; i < r.t.length - 1; i++) if (sec >= r.t[i] - .01 && sec <= r.t[i + 1] && Math.abs(r.c[i + 1] - r.c[i]) < .5) return [r.t[i], r.t[i + 1]]; return null; };
+    const pause = (r, sec) => { if (sec < r.t[0]) return [sec - 99, r.t[+(Math.abs(r.c[1] - r.c[0]) < .5)]]; /* 從這站發車的，開車前就停在這裡了 */ for (let i = 0; i < r.t.length - 1; i++) if (sec >= r.t[i] - .01 && sec <= r.t[i + 1] && Math.abs(r.c[i + 1] - r.c[i]) < .5) return [r.t[i], r.t[i + 1]]; return null; };
     let some = false;
     return {
       push(p, t) { calls = new Map((p.next || []).map(n => [n.key, n])); feed.take({ ...p, own: { sec: p.at, run } }, t); some = true; },
@@ -185,9 +185,14 @@ export async function createTrains({ T, kind, trip, end, scene, world, wide = en
       },
       // 停在或經過這個位置（經緯度）的車，在這座月台看不看得到。只有地下的島式月台要分：月台背後更外側的、對面隔著牆的都看不到
       here(xy, stop) {
-        const x = ruler?.locate(...tm2(...xy)); if (!x) return true;
+        const x = far && ruler?.locate(...tm2(...xy)); if (!x) return true;
         const l = x.d * end.side, [a, b] = hole(trip.style.boreOffset?.(end.s)); if (l < 0) return trip.kind?.(end.s) !== 2 || x.d > a - .5 && x.d < b + .5;
         if (stop) nearer(l); return l <= Math.min(inner + .8, gap + 2.6);
+      },
+      // 停在這個位置的車，靠的是不是這座月台。判斷跟 berth、beside 一致
+      ours(xy) {
+        const x = ruler?.locate(...tm2(...xy)); if (!x) return true;
+        const l = x.d * end.side; return far && l > 2 * end.d + 2.5 ? inner < 1e9 ? l < inner + .8 : Math.abs(l - gap) < 2.6 : beside(x.d);
       },
       // 停在哪一股：還沒靠近不知道（undefined），停的是別座月台回 null
       latOf: n => { const b = state.bodies?.find(b => b.key === n.key); if (!b) return undefined; const lat = b.lat(clamp(end.s, b.a, b.b)); return lat != null && beside(lat) ? lat : null; },

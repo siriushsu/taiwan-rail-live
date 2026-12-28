@@ -38,7 +38,7 @@ export class Synth {
   constructor(sr, profile) {
     const p = this.p = profile
     Object.assign(this, { sr, age: 9, fresh: true, at: 0, marks: [], gear: 0, jolt: 0, tap: 0, ring: 0, trot: 0, turn: 0, drift: 1, driftTo: 1, chirp: 0, chirpTo: 0, span: 0, alarm: 0, bite: 0, rolling: false, dcL: 0, dcR: 0, inL: 0, inR: 0, gain: 0, lag: 0, dip: 0, sag: 0, bored: 0, out: 0, alone: 1, solo: 1, sing: 0, shoe: null, met: 0, near: 0, edge: 0, nose: 0, real: 0, inside: false, packed: 0, toot: 0, wet: 0, hall: 1, tell: 1, bustle: [0, 0] })
-    this.goal = { ...Object.fromEntries(Object.keys(SLEW).map(k => [k, 0])), gain: 1, tunnel: 0, ear: 0, hurry: 0, jolt: 0, horn: 0, bell: 0, alarm: 0, contact: 0, pump: 0, gear: 0, rpm: 0, load: 0, chest: 0, cutoff: 0, boiler: 0.8, regulator: 0, cylinder: 0, pipe: 500, main: 850, independent: 0, emergency: 0, seat: +!!p.rider, salon: +!!p.rider, back: 0, tap: -1, meet: 999, meetV: 0, meetLen: 0, meetSide: 1, cross: 999 }
+    this.goal = { ...Object.fromEntries(Object.keys(SLEW).map(k => [k, 0])), gain: 1, hold: 0, tunnel: 0, ear: 0, hurry: 0, jolt: 0, horn: 0, bell: 0, alarm: 0, contact: 0, pump: 0, gear: 0, rpm: 0, load: 0, chest: 0, cutoff: 0, boiler: 0.8, regulator: 0, cylinder: 0, pipe: 500, main: 850, independent: 0, emergency: 0, seat: +!!p.rider, salon: +!!p.rider, back: 0, tap: -1, meet: 999, meetV: 0, meetLen: 0, meetSide: 1, cross: 999 }
     this.now = { ...this.goal }
     this.k = Object.entries(SLEW).map(([k, t]) => [k, 1 - Math.exp(-N / sr / t)])
     this.dice = new Noise(31); this.n1 = new Noise(1); this.n2 = new Noise(2); this.luck = new Noise(37)
@@ -190,7 +190,7 @@ export class Synth {
   puff(amp, sec) { this.blow = { amp: amp * dB(-38), left: sec, all: sec } }
 
   render(L, R) {
-    if (this.fresh) return   // 還沒收到第一包
+    if (this.fresh || this.goal.hold) return   // 還沒收到第一包；暫停中，停在原地
     const { p, goal, now, a, b, outL, outR, bedL, bedR, x, y, u, w, dice, place, body, lv, was } = this, dt = N / this.sr
     L.fill(0); R.fill(0); outL.fill(0); outR.fill(0); bedL.fill(0); bedR.fill(0); x.fill(0); y.fill(0); u.fill(0); w.fill(0); this.n1.fill(a, N); this.n2.fill(b, N)
     if ((this.age += dt) < 0.3) { goal.v = Math.max(0, goal.v + goal.a * dt); goal.w = Math.max(0, goal.w + goal.a * dt); goal.meet -= goal.meetV * dt; goal.cross -= (goal.back ? -1 : 1) * goal.v * dt }   // 兩格之間照加速度推
@@ -358,7 +358,7 @@ export class Synth {
     }
     if (this.sleigh) {
       if (goal.bell) { if ((this.ring -= dt) <= 0) { this.ring = 0.36; this.sleigh.hit(0.17, 0.5) } } else this.ring = 0
-      if (v > 0.3 && (this.trot += dt * (1.6 + 9 * (1 - Math.exp(-v / 26)))) >= 1) { this.trot -= 1; this.sleigh.hit(0.017 + 0.007 * x + 0.006 * dice.next(), 0.3); this.sleigh.hit(0.01, 0.25, 0.06) }
+      if (v > 0.3 && (this.trot += dt * (1.6 + 9 * (1 - Math.exp(-v / 26)))) >= 1) { this.trot -= 1; this.sleigh.hit(0.017 + 0.007 * v / p.ref + 0.006 * dice.next(), 0.3); this.sleigh.hit(0.01, 0.25, 0.06) }
     }
     this.scrape.add(L, R, a, N, (dB(-26) * now.slip + dB(-21) * now.slide * clamp(v / 4) + dB(-20) * now.skid * clamp(v / 3)) * (0.5 + this.chirp))
     this.grit.add(L, R, a, N, dB(-33) * now.sand)

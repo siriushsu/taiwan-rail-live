@@ -148,6 +148,7 @@
   function mtOnAction(action) {
     if (!panelHost) return;
     if (action === 'edit') { if (panelHost.onEdit) panelHost.onEdit(); return; }
+    if (action === 'drive') { if (panelHost.onDrive) panelHost.onDrive(); return; }
     if (action === 'delete') { if (panelHost.onDelete) panelHost.onDelete(); return; }
     if (action === 'halo' || action === 'size') {
       const cur = storeLoad().appearance;
@@ -259,6 +260,7 @@
         '<button type="button" class="mt-btn" data-mt-action="size"></button>' +
       '</div>' +
       '<div class="mt-actions">' +
+        '<button type="button" class="mt-btn mt-btn-drive" data-mt-action="drive">' + mtEsc(host.t('自己開')) + '</button>' +
         '<button type="button" class="mt-btn" data-mt-action="edit">' + mtEsc(host.t('編輯')) + '</button>' +
         '<button type="button" class="mt-btn mt-btn-danger" data-mt-action="delete">' + mtEsc(host.t('刪除')) + '</button>' +
       '</div>';
@@ -660,7 +662,7 @@
   function formSubmit() {
     if (!formEl || !formEl.open) return;
     if (!formPlanned || formEl.querySelector('[data-mt-f="depart"]').disabled) return;
-    const train = { ...formPlanned, id: (formMode !== 'schedule' && formPreset) ? formPreset.id : ('my:' + mtUuid()) };
+    const train = { ...formPlanned, id: formPreset ? formPreset.id : ('my:' + mtUuid()) };
     const meta = formMode === 'edit' ? { mode: 'edit', nameOnly: formPreset ? formSameExceptName(formPreset, train) : false } : { mode: formMode };
     const host = formCtx.host;
     const success = host.onDepart ? host.onDepart(train, meta) : false;
@@ -755,7 +757,7 @@
   }
 
   // host＝ownTrainHost();opts.modelId 必填,opts.preset 是儲存形狀(舊 saved.train)或 null,
-  // opts.mode 是 'schedule'|'replan'|'edit'。失效的站(preset 裡的 key 在圖上查不到)留空。
+  // opts.mode 是 'schedule'|'replan'|'edit'。停在車庫、還沒排班的車第一次排班也走 'schedule',preset 只有 id 與名字。失效的站(preset 裡的 key 在圖上查不到)留空。
   function openForm(host, opts = {}) {
     if (host.requireAccess && !host.requireAccess(() => openForm(host, opts))) return;
     formBuild();
@@ -790,7 +792,7 @@
       pattern: (preset && preset.pattern && !(sys === 'afr_sched' && preset.pattern === 'major')) ? preset.pattern : 'all',
       hh: 0, mm: 0, color: plan.normalizeColor(modelId, preset ? preset.color : undefined),
     };
-    const depSec = preset ? preset.depSec : Math.round(host.simSec());
+    const depSec = preset && Number.isInteger(preset.depSec) ? preset.depSec : Math.round(host.simSec());
     formSel.hh = Math.floor((depSec % 86400) / 3600); formSel.mm = Math.floor((depSec % 3600) / 60);
 
     formEl.querySelector('[data-mt-f="from"]').value = fromKey ? host.stationName(graph.nodes.get(fromKey).name, sys) : '';

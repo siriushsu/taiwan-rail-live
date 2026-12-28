@@ -383,10 +383,28 @@ const widths = [360, 375, 414, 768];
 // 12/28：北捷車上的下車鈕、新城與左營的看板 platformoff1228。
 // 12/28：基隆開出的台鐵車不在七堵空等 trakeelung1228。
 // 12/28：沿線設備照實景重做 wayside1228。
+// 12/28：開列車與列車視角的停頓與記憶體 rideperf1228。
 // 12/28 併 platformoff1228
 // v1228e 併入主線的北捷日語報站
 // 12/28：Android 直拿橫著玩的畫面閃爍 driveflicker1228。
-const expectedHistoryCount = 931;
+// 12/28：開列車暫停再繼續後鳴笛變慢 driveresume1228。
+// 12/28：開列車音樂音量 drivemusic1228。
+// 12/28：機務段十二股、塗裝與自己開 depot121227、28 款車的車外 driveout1228。
+// 12/28：列車外觀照實車重做、自由模式的 N700ST trainlook1228、n700st1228。
+// 12/28：月台上車停頓縮短、起站車先開門 platformboard1228。
+// 12/28 併 depot121227、driveout1228
+// 12/28：台鐵收掉的車不再冒出來 traghost1228。
+// 12/28：旅客回報求助指示 incidenthelp1228。
+// 12/28：隱私權頁三處對上 App 回報 privacyreport1228。
+// v1228f 併入主線的北捷日語報站
+// 列車外觀＋扇形車庫合併版併入候選
+// 第二輪效能併入候選
+// 12/28：開列車的音樂音量好調、鳴笛不再壓低音樂 drivemusic1228。
+// 12/28：支線小站照實景、捷運號誌 branchst1228。
+// 12/28：開列車暫停再繼續後鳴笛不再慢半拍 driveresume1228。
+// 12/28：開車鈕補齊 drivebtn1228、雪橇卡住 sleighfreeze1228。
+// v1228h 併入主線的 driveflicker1228（v1228g）
+const expectedHistoryCount = 945;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

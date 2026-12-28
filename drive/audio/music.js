@@ -7,7 +7,7 @@ import { inApp, boot, hear, post } from '../core/app.js'
 const SHARED = 'trainmap-music', ON = 'drive.music', LIST = 'drive.music.list', CAROL = 'drive.carols'
 const CAROLS = ['Jingle Bells', 'Deck the Halls', 'Joy to the World', 'Silent Night'].map(n => `Christmas/${n}.mp3`)   // 開聖誕老人的雪橇時放的
 const LOUD = 0.7                        // 音量拉到底的增益。實際用平方：預設一半時比開動中的車聲小 6 dB 左右，停站時聽得清楚
-const DUCK = 0.35, UNDER = 0.08         // 報站、鳴笛時剩幾成、最多多大聲。音量拉到底，報站也要聽得到
+const DUCK = 0.35, UNDER = 0.08         // 報站、警示時剩幾成、最多多大聲。音量拉到底，報站也要聽得到
 const CUES = { guard: 1600, check: 1600, greet: 1600, violation: 1600, fail: 2500 }   // 這些事件會出提示音，壓低幾毫秒
 const TRIES = 5                         // 連續幾首載不到就當作斷網
 const AGAIN = 10000                     // 載不到之後，幾毫秒探一次網路
@@ -152,11 +152,11 @@ for (const e of ['touchend', 'click', 'keydown']) addEventListener(e, ({ type, t
 }, true)
 
 // 放在 App 裡由 App 的播放器放，這裡只顯示曲名、轉達按鍵
-let far = { playing: false, title: '', ...boot.music }
-hear('music', m => { far = m; for (const f of ears) f() })
+let far = { playing: false, title: '', ...boot.music }, turned = -1e4   // vol：App 的音樂音量，舊版 App 不給；turned：上次在這裡調音量的時間
+hear('music', m => { far = performance.now() - turned < 800 ? { ...m, vol: far.vol } : m; for (const f of ears) f() })   // 正在拉滑桿，App 回的是稍早的位置
 const tell = (op, more) => post({ type: 'music', op, ...more })
 
-export const now = () => native() ? { state: far.playing ? 'playing' : 'off', on: far.playing, name: far.title, vol, list: '' } : ({ state, on: live(), name: name(), vol, list: carol ? '' : using()?.id ?? '', carols: !!carol })
+export const now = () => native() ? { state: far.playing ? 'playing' : 'off', on: far.playing, name: far.title, vol: far.vol, list: '' } : ({ state, on: live(), name: name(), vol, list: carol ? '' : using()?.id ?? '', carols: !!carol })
 /** 有歌的歌單，照首頁的順序：[{ id, family }]。清單還沒下載就先去拿 */
 export const lists = async () => { await songs(); return catalog.pools.filter(p => p.tracks.length).map(({ id, family }) => ({ id, family })) }
 /** 選歌單，空字串是隨機。正在放就馬上換，沒在放就開始放 */
@@ -171,7 +171,10 @@ export function toggle() {
   save(carol ? CAROL : ON, '0'); rest('off')
 }
 export const next = () => native() ? tell('next') : play(true)
-export function volume(v) { vol = v; level(0.05); save(SHARED, JSON.stringify({ ...shared(), vol })) }
+export function volume(v) {
+  if (native()) { far.vol = v; turned = performance.now(); return tell('volume', { value: v }) }
+  vol = v; level(0.05); save(SHARED, JSON.stringify({ ...shared(), vol }))
+}
 /** 開聖誕老人的雪橇換成聖誕歌，下車接回原本的那一首。預設會放；關掉的話下次也不放，跟平常的音樂分開記 */
 export function carols(on) {
   if (on === !!carol) return

@@ -1,5 +1,5 @@
 // 旅客事故回報「人在鐵道附近」的判斷：網頁（incident-report.js）拿來列出可以選的車站，Worker（scripts/incident_report.mjs）拿來驗。
-// 路線資料是 data/incident_places.json：{ id, sys, stations: [[站名, lat, lon, 英, 日]], path: [[lat, lon]] }。
+// 路線資料是 data/incident_places.json：{ id, sys, stations: [[站名, lat, lon, 英, 日, 縣市]], path: [[lat, lon]] }。
 export const ACC_MAX_M = 2000;                        // 定位誤差大過這個就不收
 const NEAR_LINE_M = 500, NEAR_STATION_M = 800;        // 離軌道或車站多近才算在附近
 const ACC_SLACK_M = 1000;                             // 地下站的定位誤差大，最多放寬這麼多
@@ -56,3 +56,10 @@ export function placeOptions(pos, near, trains) {
   const aboard = cars.length && (moving || (cars[0].train.mine && !atStation));
   return aboard ? [...cars, stops[0]] : [...stops.slice(0, 2), ...cars.slice(0, 2)];
 }
+
+// ── 該找誰（data/incident_help.json）─────────────────────────────────────────────────
+// w：{ sys, line, at: 'car' 或 'station', kind, stock 車型 }。卡片由上而下，條件全部符合的第一張就是；條件沒寫代表不限
+export const helpFor = (help, w) => help.cards.find(c => c.sys === w.sys && (!c.at || c.at === w.at) && (!c.lines || c.lines.includes(w.line))
+  && (!c.kinds || c.kinds.includes(w.kind)) && (!c.stock || c.stock.includes(w.stock))) || null;
+// 塗滿的是哪一支：受傷、火警打 119；衝突、可疑物品打 110（這兩種多一個簡訊報警）
+export const urgentCall = kind => ({ injury: '119', smoke: '119', conflict: '110', suspicious: '110' })[kind] || null;

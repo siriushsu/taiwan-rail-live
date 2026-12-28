@@ -71,6 +71,8 @@ html[data-theme=dark] [data-mt-panel] { --mt-stamp: #FF6B57; }
 
 [data-mt-panel] .mt-appearance,
 [data-mt-panel] .mt-actions { margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+/* 「自己開」跟編輯、刪除同一排:面板再高一排,電腦上這排會掉到面板底下,手機上公告展開時會蓋住「結束」 */
+[data-mt-panel] .mt-actions { grid-template-columns: 1.4fr 1fr 1fr; }
 
 [data-mt-panel] .mt-btn {
   min-height: max(44px, calc(38px * var(--uit))); font-family: inherit; font-size: calc(11.5px * var(--uis)); font-weight: 800;
@@ -78,7 +80,10 @@ html[data-theme=dark] [data-mt-panel] { --mt-stamp: #FF6B57; }
   cursor: pointer; padding: 4px 6px;
 }
 [data-mt-panel] .mt-btn:active { background: var(--paper); }
+[data-mt-panel] .mt-actions .mt-btn { min-width: 44px; padding-inline: 0; }
 [data-mt-panel] .mt-btn-danger { color: var(--red); border-color: var(--red); }
+[data-mt-panel] .mt-btn-drive { color: var(--red); background: none; border: 2px solid var(--red); border-radius: var(--r-pill); }
+html[lang=en] [data-mt-panel] .mt-btn-drive { font-size: calc(10px * var(--uis)); line-height: 1.1; } /* 手機上這格只有 52px 寬,英文最長 */
 
 /* 收合(.fp-min,由 #fpClose 加在 .follow-panel 上——不是我們自己 toggle):面板只留頭列
    (「自製」徽章＋名字),其餘全部藏起來;點膠囊本體展開沿用既有機制,這裡不再另做收合鈕。 */

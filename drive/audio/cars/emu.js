@@ -69,4 +69,4 @@ export const CAR = {
 }
 
 // 同型或共用機件的車
-export const SAME = { emu800r: 'emu800', 'emu900-rescue': 'emu900', 'xmas-emu3000': 'emu3000', haifeng: 'emu500', shanlan: 'emu500' }
+export const SAME = { emu800r: 'emu800', 'emu900-rescue': 'emu900', 'xmas-emu3000': 'emu3000', haifeng: 'emu500', shanlan: 'emu500', n700st: '700t' }

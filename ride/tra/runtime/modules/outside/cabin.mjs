@@ -77,7 +77,7 @@ function chair(b, x, z, f, wide, aisle) {
   b.box(x - .17, x + .17, FLOOR, SEAT - .12, z - .16, z + .14, DARK, 0, 'y');
 }
 
-function shell(T, L, p, desk, nose) {
+function* shell(T, L, p, desk, nose) {
   const b = new Bag(), { bay, f, doors, seats, wide } = L, half = p.bodyLengthM / 2, holes = [];
   for (let k = 0; k < bay.n; k++) holes.push([bay.z0 + k * bay.pitch, bay.half - .03, PANE[0] - PANE[1], PANE[0] + PANE[1], k]);
   for (const z of doors) holes.push([z, .37, 1.9, 2.87, -1]); holes.sort((a, c) => a[0] - c[0]);
@@ -106,7 +106,8 @@ function shell(T, L, p, desk, nose) {
   // 客室兩端的隔板（中間是自動門的玻璃，直接留空）、車端
   const lo = bay.z0 - bay.pitch * .5 - .28, hi = bay.z0 + (bay.n - .5) * bay.pitch + .1;
   for (const [z, open] of [[lo, 1], [hi, 1], [A, 0], [B, 0]]) for (const s of [-1, 1]) { const x0 = open ? .42 : 0; for (const n of [-1, 1]) { const q = z + n * .012; b.quad([s * x0, FLOOR, q], [s * WALL, FLOOR, q], [s * WALL, 3.3, q], [s * x0, 3.3, q], open ? '#d4d3ce' : '#b9bab8', 0, [0, 0, n]); if (open && s > 0) b.quad([-x0, 3.02, q], [x0, 3.02, q], [x0, 3.36, q], [-x0, 3.36, q], '#24272b', 0, [0, 0, n]); } }
-  for (const s of seats) chair(b, s.x, s.z, f, wide, -Math.sign(s.x));
+  yield;
+  for (const s of seats) { chair(b, s.x, s.z, f, wide, -Math.sign(s.x)); yield; }
   // 駕駛室：後牆、側牆，裡面照車款的駕駛室（cab-kit.mjs）。車頭在 +z
   if (p.cab) {
     const Z0 = 5.98; b.quad([-WALL, FLOOR, Z0], [WALL, FLOOR, Z0], [WALL, 3.4, Z0], [-WALL, 3.4, Z0], '#80858a', 0, [0, 0, 1]);
@@ -208,24 +209,35 @@ export async function createCabin({ T, parts, layout, front, uniforms: U, seed, 
   const shared = {}; for (const k of ['sunDir90', 'sunCol90', 'hemiSky90', 'hemiLand90', 'haze90', 'mist90', 'rain90', 'clock90', 'weather']) shared[k] = U[k];
   const rooms = new Map(); let look = 0;
   const names = list => list.map(w => w.look + w.kind).join();
-  function room(i) {
-    const L = plans[i], u = { ...shared, bay90: { value: new T.Vector4(L.bay.z0, L.bay.pitch, L.bay.n, L.bay.half) }, cab90: { value: L.cab ? 1 : 0 } }, mat = (s, o, side) => new T.ShaderMaterial({ vertexShader: s.v, fragmentShader: 'uniform float cab90;' + s.f, uniforms: { ...u, ...o }, side });
-    const r = new T.Group(), a = new T.Mesh(shell(T, L, parts[i], desk, front(i)), mat(SHELL, {}, T.DoubleSide)); let b = null; r.name = `車廂內 ${i + 1}`; r.matrixAutoUpdate = false; const own = m => { r.add(m); m.frustumCulled = false; m.matrixAutoUpdate = false; }; own(a);
+  function* make(i) {
+    const L = plans[i], g = yield* shell(T, L, parts[i], desk, front(i));
+    if (rooms.has(i)) { g.dispose(); return rooms.get(i); } // 途中已經先切到車外、蓋好了
+    const u = { ...shared, bay90: { value: new T.Vector4(L.bay.z0, L.bay.pitch, L.bay.n, L.bay.half) }, cab90: { value: L.cab ? 1 : 0 } }, mat = (s, o, side) => new T.ShaderMaterial({ vertexShader: s.v, fragmentShader: 'uniform float cab90;' + s.f, uniforms: { ...u, ...o }, side });
+    const r = new T.Group(), a = new T.Mesh(g, mat(SHELL, {}, T.DoubleSide)); let b = null; r.name = `車廂內 ${i + 1}`; r.matrixAutoUpdate = false; const own = m => { r.add(m); m.frustumCulled = false; m.matrixAutoUpdate = false; }; own(a);
     const drop = () => { if (!b) return; b.removeFromParent(); b.geometry.dispose(); b.material.dispose(); b.data.dispose(); b = null; };
     // 乘客分幾格做完，換心情或換人時在背後重做一份再換上去
     r.check = () => { const list = crowd(i), k = names(list); if (k !== r.who) { r.who = k; r.job = folks.job(list); } };
     r.step = ms => { const w = r.job?.step(ms); if (!w) return; r.job = null; drop(); b = new T.Mesh(w.g, mat(RIDER, { who9: { value: w.data }, cloth9: { value: folks.map } }, T.DoubleSide)); b.data = w.data; own(b); r.updateMatrixWorld(true); r.ready = true; r.count = w.n; };
     r.free = () => { r.removeFromParent(); drop(); a.geometry.dispose(); a.material.dispose(); }; r.check(); rooms.set(i, r); return r;
   }
+  function room(i) { const steps = make(i); let s; do s = steps.next(); while (!s.done); return s.value; }
   return { plans, table, bays, rooms, crowd,
     // near：由近到遠的車廂；回傳真的有立體車內的那幾節
     frame(root, near, objects) {
       const want = near.slice(0, lite ? 2 : 3), now = performance.now(); for (const i of want) if (!rooms.has(i)) { room(i); break; }
       if (now - look > 2000) { look = now; for (const i of want) rooms.get(i)?.check(); }
       const busy = want.map(i => rooms.get(i)).find(r => r?.job); busy?.step(lite ? 5 : 6);
-      const live = want.filter(i => rooms.get(i)?.ready);
+      // 第一次露面前先在背景編好，切到車外那一格才不會頓；編好之前照樣畫沒有立體車內的窗
+      const live = want.filter(i => { const r = rooms.get(i); return r?.ready && (r.sent ||= globalThis.ready90?.(r) !== false); });
       for (const [i, r] of rooms) { const on = live.includes(i); if (on) { if (r.parent !== root) root.add(r); r.matrix.copy(objects[i].matrix); r.matrixWorldNeedsUpdate = true; r.updateMatrixWorld(true); } r.visible = on; if (!want.includes(i) && rooms.size > 5) { r.free(); rooms.delete(i); } }
       return live;
+    },
+    // 整趟都是同一列車：切到車外以前先把車頭這幾節蓋好，一小步一小步做，切過去那一格才不會停住
+    *ahead() {
+      for (const i of [...plans.keys()].slice(0, lite ? 2 : 3)) {
+        const r = rooms.get(i) || (yield* make(i));
+        while (r.job) { r.step(4); yield; }
+      }
     },
     dispose() { for (const r of rooms.values()) r.free(); rooms.clear(); folks.dispose(); table.dispose(); } };
 }

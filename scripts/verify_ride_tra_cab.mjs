@@ -74,6 +74,8 @@ async function check(browser, width, dir, side, colorScheme, forest = false) {
     await page.evaluate(()=>{ride.swap23();});
     await page.waitForFunction(name=>trip23.step.a.name===name, station);
     await inView();
+    // 過站後鏡頭從車頭飛到車外要零點幾秒，飛完再量；一直沒飛出去就照最後的位置判紅
+    if (side === 'outside') for (let i = 0; i < 25 && (await pose()).offset <= 2; i++) await page.waitForTimeout(200);
     const after = await pose();
     await select('front');
     if (side === 'outside') await page.waitForFunction(()=>{ ride.paint23(); return !RideOutside.on; });

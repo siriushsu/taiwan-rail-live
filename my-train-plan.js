@@ -678,11 +678,12 @@
     return i === undefined ? -1 : i;
   }
   // 排班存進車隊：id 已經在就只換排班（股道與紀錄留著），不在就進指定的股（沒指定就第一條空股）；股道沒空回 null。
+  // track 給 null 是不佔這 6 股：網頁的機務段有 12 股，停哪一股記在 my-train-yard.js。
   // 改了路線或時間，進行中的親手趟跟著取消，不然地圖上那台還照舊路線跑；只改名字用 keepRun 留著。
   function fleetPut(trains, train, firstDay, keepRun, track = MyTrainPlan.freeTrack(trains)) {
     const old = trains.find(t => t.id === train.id);
     if (old) return trains.map(t => (t === old ? { ...old, ...train, outRun: keepRun ? old.outRun : null } : t));
-    if (track < 0 || trains.some(t => t.track === track)) return null;
+    if (track !== null && (track < 0 || trains.some(t => t.track === track))) return null;
     return [...trains, { ...train, ...MyTrainPlan.fleetFields({ track, firstDay, u: train.u }) }];
   }
   // 除了名字、顏色都一樣就是同一班車，進行中的親手趟留著。
@@ -753,7 +754,7 @@
       { id: 'earth', name: '環球', desc: '累計 40,075 公里，繞地球一圈', stat: 'km', goal: 40075, plate: 'gold' },
       { id: 'moon', name: '奔月', desc: '累計 384,400 公里，到月球', stat: 'km', goal: 384400, plate: 'moon' },
     ] },
-    { id: 'hand', name: '親手', note: '你親自按下發車的紀錄', list: [
+    { id: 'hand', name: '親手', note: '你親自開出車庫的紀錄', list: [
       { id: 'hand100', name: '百發', desc: '親手發車 100 次', stat: 'hand', goal: 100, plate: 'glove' },
       { id: 'dawn', name: '頭班', desc: '親手發一班清晨 6 點前的車', mark: true },
       { id: 'late', name: '末班', desc: '親手發一班晚上 11 點後的車', mark: true },
@@ -790,7 +791,7 @@
     ] },
   ];
   const FLEET_HONORS = [
-    { id: 'full', name: '滿庫', desc: '排滿 6 股', stat: 'tracks', goal: 6, deco: '招牌金字' },
+    { id: 'full', name: '滿庫', desc: '6 列車都排了班', stat: 'tracks', goal: 6, deco: '招牌金字' },
     { id: 'five', name: '齊發', desc: '5 列同時在線上', stat: 'peak', goal: 5, deco: '門架紅旗' },
     { id: 'three', name: '三鐵', desc: '臺鐵、高鐵、阿里山各有一列', stat: 'systems', goal: 3, deco: '站前大鐘' },
     { id: 'dex', name: '圖鑑', desc: '6 列全是不同車款', stat: 'models', goal: 6, deco: '車款牆' },
@@ -1062,12 +1063,15 @@
     }
     return [...byDay.values()].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
   }
-  // hand 每台只加自己那格，次數多的就是新的。
+  // hand 每台只加自己那格，次數多的就是新的；次數一樣的，公里多的是同一趟後來又開的。
+  function mergeHand(newer, older) {
+    const hand = { ...older };
+    for (const [dev, h] of Object.entries(newer)) { const o = hand[dev]; if (!o || h.n > o.n || (h.n === o.n && h.km >= o.km)) hand[dev] = h; }
+    return hand;
+  }
   function mergeTrain(newer, older) {
-    const hand = { ...older.hand };
-    for (const [dev, h] of Object.entries(newer.hand)) if (!hand[dev] || h.n >= hand[dev].n) hand[dev] = h;
     return {
-      ...newer, hand, legs: mergeLegs(newer.legs, older.legs), earned: earnedUnion(newer.earned, older.earned),
+      ...newer, hand: mergeHand(newer.hand, older.hand), legs: mergeLegs(newer.legs, older.legs), earned: earnedUnion(newer.earned, older.earned),
       firstDay: [newer.firstDay, older.firstDay].filter(Boolean).sort()[0] || null,
     };
   }
@@ -1105,7 +1109,8 @@
   }
   // Firestore 回來的物件鍵順序跟本機不同，比內容不能直接比字串。
   const canon = v => (Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canon(v[k])])) : v);
-  const fleetSame = (a, b) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
+  const body = c => JSON.stringify(canon([c.items, c.tombstones]));
+  const fleetSame = (a, b) => body(a) === body(b);
 
   globalThis.MyTrainPlan = {
     MODELS, familyStatus, normalizeName, nameLength, validateName, stationKey, NAME_MAX,
@@ -1116,7 +1121,7 @@
     buildRunStats, runSpeed, dwellSec, physMinSec,
     buildTimetable, planTrain,
     tripRel, scanSpan, tripDay, tripDayCheck, stopEventsBetween, addEvent,
-    TRACKS, FLEET_MAX, DEVICE_RE, taipeiDay, fleetFields, goneOf, sameSchedule, fleetToCloud, fleetCloudValue, fleetMerge, fleetFromCloud, fleetSame, assignTracks, freeTrack, fleetPut, firstRunDay, legOf, syncLegs, addHandRun, runEnded, fleetStats,
+    TRACKS, FLEET_MAX, DEVICE_RE, taipeiDay, fleetFields, goneOf, sameSchedule, fleetToCloud, fleetCloudValue, mergeHand, fleetMerge, fleetFromCloud, fleetSame, assignTracks, freeTrack, fleetPut, firstRunDay, legOf, syncLegs, addHandRun, runEnded, fleetStats,
     HONOR_GROUPS, FLEET_HONORS, HONOR_SHELF, MARK_IDS, PLATES, earnedOf, routeTraits, judgeTrain, judgeFleet, finishRun, fleetTotals, weatherHonors, weatherFrame, weatherAt, TWIN_MODELS,
   };
 })();

@@ -767,15 +767,15 @@ section(SECTIONS[10]);
   let response = await deleteAccountData(deleteAccountRequest(), ENV_DB());
   let respBody = await response.json();
   let deletes = firestoreDeletes();
-  check(response.status === 200 && respBody.ok === true && deletes.length === 6
+  check(response.status === 200 && respBody.ok === true && deletes.length === 8   // 資格 2 份＋正式與 Sandbox 各 3 份同步文件
       && deletes.some(call => call.url.endsWith(`/documents/entitlements/${UID}`))
       && deletes.some(call => call.url.endsWith(`/documents/sandboxEntitlements/${UID}`))
       && firestoreWrites().length === 0,
     '刪帳號同時刪除正式與 Sandbox 資格文件（不是 PATCH），且整體回應成功',
     JSON.stringify({ status: response.status, body: respBody, deletes: deletes.map(c => `${c.method} ${c.url}`) }));
-  // 舊版 App 不認得 mytrains、drive，用舊版刪帳號時客戶端不會刪這兩份，只能靠這裡。
-  check(['mytrains', 'drive'].every(kind => ['users', 'sandboxUsers'].every(c => deletes.some(call => call.url.endsWith(`/documents/${c}/${UID}/data/${kind}`)))),
-    '刪帳號用伺服器權限刪掉正式與 Sandbox 的自製列車、開列車紀錄同步文件',
+  // 舊版 App 不認得 mytrains、drive、depot，用舊版刪帳號時客戶端不會刪這三份，只能靠這裡。
+  check(['mytrains', 'drive', 'depot'].every(kind => ['users', 'sandboxUsers'].every(c => deletes.some(call => call.url.endsWith(`/documents/${c}/${UID}/data/${kind}`)))),
+    '刪帳號用伺服器權限刪掉正式與 Sandbox 的自製列車、開列車紀錄、機務段同步文件',
     deletes.map(c => c.url).join(' '));
 
   // 11-2：資格文件本來就不存在（Firestore 對 DELETE 回 404）⇒ 視同成功，不是失敗——冪等。
@@ -817,7 +817,7 @@ section(SECTIONS[10]);
   // 「有 RC 才刪資格文件」）。
   resetIo();
   response = await deleteAccountData(deleteAccountRequest(), ENV_DB({ REVENUECAT_PROJECT_ID: undefined, REVENUECAT_V2_SECRET_KEY: undefined }));
-  check(response.status === 200 && callsTo('api.revenuecat.com').length === 0 && firestoreDeletes().length === 6,
+  check(response.status === 200 && callsTo('api.revenuecat.com').length === 0 && firestoreDeletes().length === 8,
     '正向對照：未設定 RevenueCat 時仍會刪除正式與 Sandbox 資格文件（兩者互不綁架）',
     JSON.stringify({ status: response.status, rcCalls: callsTo('api.revenuecat.com').length, entitlementDeletes: firestoreDeletes().length }));
 

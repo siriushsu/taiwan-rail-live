@@ -61,6 +61,7 @@
     if (!near) return;
     if (group.parent !== scene) scene.add(group);
     if (door.text !== held.text) write(held.text);
+    if (w.ready90?.(group) === false) group.visible = false;   // 先編好再立起來，車子才不會頓一下
     const {x, y, z} = trip.at(held.at), b = trip.at(held.at + (back ? -2 : 2));
     group.position.set(x, y, z);
     group.rotation.y = Math.atan2(x - b.x, z - b.z);   // 牌子朝著看得到它的鏡頭：平常是開過來的車，倒推是開過去的車

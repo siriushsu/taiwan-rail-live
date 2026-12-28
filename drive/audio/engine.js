@@ -40,6 +40,7 @@ export function createReader({ massT = 200, accelKmhs = 2.5, brake = {} } = {}) 
 // 整頁共用一個 AudioContext：手機只要玩家點過一次就解鎖，換車、下一趟都不必再點
 const Context = globalThis.AudioContext || globalThis.webkitAudioContext
 let ctx, module, owner, clock = 0, misses = 0, watching
+const KEEP = 300000   // 暫停多久還沒回來，才把喇叭還給別的 App（毫秒）
 // 剛叫完 suspend() 的那一小段時間 state 還寫著 running，照它判斷會漏掉，所以每次都直接說要走還是要停
 const wake = () => {
   if (!ctx) return
@@ -176,10 +177,11 @@ export function createAudio(vehicle, host) {
       else if (PRESS[type]) post({ type: PRESS[type] })
       else if (type === 'emergency' ? data.on !== false : type === 'penalty' && data.level === 'emergency') post({ type: 'emergency' })
     },
-    mute(on) {
+    // keep：只是暫停。WebKit 重開喇叭有時會把整頁卡住約一秒，按下繼續後的鈕全都慢一拍，所以喇叭不關，聲音停在原地等
+    mute(on, keep) {
       muted = !!on; clearTimeout(timer)
-      node?.port.postMessage({ gain: muted ? 0 : 1 })
-      if (muted) timer = setTimeout(release, 150)
+      node?.port.postMessage(muted ? { gain: 0 } : { gain: 1, hold: 0 })
+      if (muted) timer = setTimeout(keep ? () => { node?.port.postMessage({ hold: 1 }); timer = setTimeout(release, KEEP) } : release, 150)
       else if (live && !host) start()?.catch(console.warn)   // 剛才沒載到的趁這時再試
     },
     stop() {

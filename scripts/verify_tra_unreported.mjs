@@ -18,7 +18,7 @@ Object.assign(ctx, { IS_NATIVE_APP: false, window: {}, TRA_INFER: '' }); // 站�
 runInContext(extract(loadIndexSource(page), [
   'photoRide', 'schedWrapT', '_clockSkewSamples', 'CLOCK_SKEW_WARN_MS', 'clockSkewMs', 'clockSkewBad', 'liveFresh', 'isPlayTrain', '_traLF',
   '_traPrime', 'traObservationNow', 'liveDataAgeMs', 'liveActive', 'reportedPlatform', '_traCrowd', 'traStnKey', 'nowSecOfDay', 'traInferMode',
-  'TRA_NO_REPORT', 'TRA_UNREPORTED_LATE_SEC', 'TRA_SKIP_AFTER', '_traNextReport', 'traNextReport', '_traInferHist', '_traInferFrames', '_traInferMids', 'traInferMid', 'traInferIndex', 'TRA_LOST_FOLLOWERS', '_traLost', 'traLostReport', 'traUnreportedSec', 'liveDelaySec',
+  'TRA_NO_REPORT', 'TRA_UNREPORTED_LATE_SEC', 'TRA_SKIP_AFTER', '_traNextReport', 'traNextReport', '_traInferHist', '_traInferFrames', '_traInferMids', 'traInferMid', 'traInferIndex', 'TRA_LOST_FOLLOWERS', '_traLost', 'traBackAfterEnd', 'traLostReport', 'traUnreportedSec', 'liveDelaySec',
 ]), ctx);
 const NO = new Set(runInContext('[...TRA_NO_REPORT]', ctx));
 ok('U1 網頁與伺服器的「從來不報的站」是同一份', NO.size > 50 && NO.size === _crowd.CROWD_NO_REPORT.size && [...NO].every(x => _crowd.CROWD_NO_REPORT.has(x)));
@@ -68,6 +68,17 @@ ok('U15 停在第 k 站讓兩班先過、官方還在加它的誤點：剛開走
 ok('U16 後面兩班都已報到下一站：這班不在路上，不再停著擋車', follow([['A1', -15, -5], ['A2', -10, -1]]) === v);
 hist.clear(); ok('U17 放行以後，歷史被清掉也不會又停回去', shift(at + 900) === v);
 ok('U18 官方又報到新的一站：照新的誤點走', shift(at + 40, { idx: n, delay: 45 }) === 2700);
+// 官方把車移出名單後又拿舊的一站重報：重新出現時照誤點推已過終點，就是畫面早就收掉的車。seen＝有這班的名單，gone＝有收到、但沒有這班的名單（終點後第幾分）
+const frames = runInContext('_traInferFrames', ctx), E0 = midnight + (s.at(-1).arrSec + 1800) * 1000;
+const back = (seen, gone, when) => { runInContext('_traLost.clear()', ctx); hist.clear(); frames.clear(); for (const x of [...seen, ...gone]) frames.add(E0 + x * 60e3);
+  hist.set(String(tr.train), seen.map(x => [E0 + x * 60e3, k, 30, schedule.date])); return shift(s.at(-1).arrSec + when * 60); };
+const wait = when => v + s.at(-1).arrSec + when * 60 - at - 120;
+ok('U22 移出名單、過了終點又重報舊的一站：不停著等，收掉的車不會又冒出來', back([-2, -1, 30], [0, 1, 15, 29], 30.5) === v);
+ok('U23 舊紀錄已超過保留時間、只看得到重報那一筆：一樣不冒出來', back([30], [0, 15, 29], 30.5) === v);
+ok('U24 一直都在名單上的車：過了終點時刻照樣停著等', back([-2, -1, 0, 1, 2], [], 2.5) === wait(2.5));
+ok('U25 重新出現時還沒到終點：真的還在跑，照樣停著等', back([-9, -4, -3], [-8, -5], -2.5) === wait(-2.5));
+ok('U26 我們自己斷線、中間沒收到名單：不算被移出', back([-2, 30], [], 30.5) === wait(30.5));
+hist.clear(); frames.clear();
 runInContext('_traLost.clear()', ctx);
 ctx.TRA_UNREPORTED = false;
 ok('U19 開關關掉回到原本的做法', shift(at + 600) === v);

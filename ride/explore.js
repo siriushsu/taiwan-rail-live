@@ -10,7 +10,6 @@
   driveStyle.textContent=`
     #rxTools #rxDrive{position:relative!important;color:#fffdf6;background:var(--red);border-color:var(--red-deep);box-shadow:var(--shadow-red);font-weight:900}
     #rxTools #rxDrive svg{width:20px;height:20px}
-    #rxTools #rxDrive[hidden]{display:none}
     #rxTip{position:absolute;right:0;top:calc(100% + 12px);padding:9px 14px;border-radius:var(--r-m);background:var(--navy);color:var(--on-navy);box-shadow:0 4px 14px #071e3340;animation:rx-tip .3s ease-out}
     #rxTip::before{content:"";position:absolute;right:24px;bottom:100%;border:8px solid transparent;border-top:0;border-bottom-color:var(--navy)}
     @keyframes rx-tip{from{opacity:0;transform:translateY(-6px)}}
@@ -162,8 +161,7 @@
   function offer(s){
     const b=$('rxDrive');
     if(!b)return;
-    b.hidden=!!(s.train?.xmasSleigh||s.train?.loop);   // 雪橇、山海號、平原號不在班表裡，接不了手
-    if(told||tour||!s.playing||sheet.open||b.hidden||++rode<40)return;
+    if(told||tour||!s.playing||sheet.open||++rode<40)return;
     hinted();
     const tip=el('span','',tx('這班車可以換你開！','You can drive this train!','この列車、運転できます！','이 열차, 직접 운전할 수 있어요!'));
     tip.id='rxTip';b.append(tip);
@@ -173,10 +171,11 @@
   async function resume(line,at,clock,live){
     while(!state.ready)await new Promise(r=>setTimeout(r,200));
     if(state.group!=='all')selectGroup(GROUPS.find(g=>g.id==='all'),true);
+    for(let i=0;i<30&&at.startsWith('xmas-sleigh')&&!state.xmasSleigh.recs.length;i++)await new Promise(r=>setTimeout(r,200));   // 雪橇的行程開機後才排出來
     const metro=metroAt(line,+at,+clock);
     const follow=()=>{
       if(metro)setFreqFollow(metro);
-      else for(const tr of state.trains.filter(x=>x.sys===line&&String(x.train)===at)){
+      else for(const tr of [...state.trains,...(state.xmasSleigh?.recs||[])].filter(x=>x.sys===line&&String(x.train)===at)){
         setFollow(tr,false,false,{keepNow:true});
         if(T.canEnter())break;
       }

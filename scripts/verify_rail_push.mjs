@@ -107,6 +107,9 @@ await reg(E, { watching: ['tymc'], watchingUntil: T0 + 90 * MIN });
 await reg(F, { lang: 'ja' });
 check('註冊：開著的卡片系統與到期時間存起來（到期上限 24 小時）', devRow(E).watching === '["tymc"]' && devRow(E).watching_until === T0 + 90 * MIN
   && (await reg(tok('9'), { watching: ['tymc'], watchingUntil: T0 + 99 * 3600e3 }), devRow(tok('9')).watching_until === T0 + 24 * 3600e3));
+check('註冊：沒開卡片、只有路線（按過「我上車了」）也留到期時間；兩樣都沒有就歸零',
+  (await reg(tok('9'), { watching: [], lines: ['tra|海線'], watchingUntil: T0 + 90 * MIN }), devRow(tok('9')).watching_until === T0 + 90 * MIN && devRow(tok('9')).lines === '["tra|海線"]')
+  && (await reg(tok('9'), { watching: [], lines: [], watchingUntil: T0 + 90 * MIN }), devRow(tok('9')).watching_until === 0));
 await post(railPushUnregister, { token: tok('9') }, T0);
 check('註銷：刪掉；不存在或格式錯也回 200', !devRow(tok('9')) && (await post(railPushUnregister, { token: 'zz' }, T0)).status === 200);
 

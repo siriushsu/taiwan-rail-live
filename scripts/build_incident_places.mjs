@@ -45,7 +45,7 @@ function simplify(pts) {
 }
 
 export function buildPlaces() {
-  const dict = read('i18n/stations.json').systems, lines = [], missing = [];
+  const dict = read('i18n/stations.json').systems, counties = read('data/station_counties.json'), lines = [], missing = [];
   const all = Object.values(dict);
   const names = (sysKey, name) => {
     const bare = name.replace(/\s*[(（].*$/, ''); // 「新城 (太魯閣)」這種帶別名的，譯名表用本名
@@ -53,11 +53,14 @@ export function buildPlaces() {
     if (!hit) missing.push(sysKey + '/' + name);
     return hit || {};
   };
+  // 車站在哪個縣市（簡訊報警用）。沒有地址的站（林鐵的分道）照前一站
+  const county = (sys, name) => { const c = counties[sys] || {}, n = name.replaceAll('台', '臺'); return c[n] || c[n.replace(/\s*[(（].*$/, '')]; };
   for (const f of FILES) for (const l of read(f.file).lines) {
     if (!l.stations || !l.stations.length) continue; // 阿里山的站內股道沒有車站
+    let last = '';
     lines.push({
       id: l.id, sys: f.sys(l), name: l.name, color: l.color,
-      stations: l.stations.map(s => { const n = names(f.i18n, s.name); return [s.name, +(+s.lat).toFixed(5), +(+s.lon).toFixed(5), n.en || s.name, n.ja || s.name]; }),
+      stations: l.stations.map(s => { const n = names(f.i18n, s.name); return [s.name, +(+s.lat).toFixed(5), +(+s.lon).toFixed(5), n.en || s.name, n.ja || s.name, last = county(f.sys(l), s.name) || last]; }),
       path: simplify(l.shape).map(p => [+(+p[0]).toFixed(4), +(+p[1]).toFixed(4)]),
     });
   }

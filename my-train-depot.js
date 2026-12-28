@@ -1,10 +1,10 @@
-// 機務段頁:六股車隊的總覽、點車特寫、資訊畫框、親手發車。3D 在 rail-3d/roundhouse-stage.js,這裡只管畫面上的字與按鈕。
+// 機務段頁:十二股車隊的總覽、點車特寫、資訊畫框、開出車庫。3D 在 rail-3d/roundhouse-stage.js,設計與開出車庫兩頁的內容在 my-train-workshop.js。
 // 資料與動作全走 host(index.html 的 ownTrainDepotHost),本檔不讀存檔、不碰地圖。
-// 一格 row:{n,state:'home'|'out'|'empty',id,name,modelId,kind,from,to,line,time,first,firstToday,stats,earned,look,base,demo,issue,block}。block 是不能親手發車的原因,base 是原色車牌的顏色。
+// 一格 row:{n,state:'home'|'out'|'empty',id,name,modelId,kind,from,to,line,time,first,firstToday,stats,earned,look,design,parked,base,demo,issue,block}。block 是不能親手發車的原因,parked 是只停著沒排班,design 是塗裝與編組,base 是原色車牌的顏色。
 (function () {
   'use strict';
-  const TRACKS = 6;
-  const { HONOR_GROUPS, FLEET_HONORS, HONOR_SHELF, MARK_IDS, PLATES, TWIN_MODELS } = MyTrainPlan;
+  const TRACKS = MyTrainYard.SLOTS;
+  const { HONOR_GROUPS, FLEET_HONORS, HONOR_SHELF, PLATES, TWIN_MODELS } = MyTrainPlan;
   const HONORS = Object.fromEntries(HONOR_GROUPS.flatMap(g => g.list).map(h => [h.id, h]));
   const PERIODS = [['day', '白天'], ['dusk', '黃昏'], ['night', '夜晚']];
   const ICON = {
@@ -12,9 +12,9 @@
     r: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>',
     x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   };
-  let host = null, dialog = null, stage = null, rows = [], cur = -1, picking = false, opening = 0, timer = 0, observer = null, departing = false, shown = false, leaving = false;
+  let host = null, dialog = null, stage = null, shop = null, shopping = null, rows = [], cur = -1, page = 'info', opening = 0, timer = 0, observer = null, departing = false, shown = false, leaving = false;
   let chipsNow = '', frameNow = '', frameTrack = -1, panelNow = ''; // 上次畫的內容:每 20 秒重算一次,沒變就別動 DOM,手指點到一半的格子和捲到一半的畫框才不會被換掉
-  let looking = false, trial = null, panelFor = null; // trial:試掛中的 {mark} 或 {plate},離開就回原樣。panelFor:成就頁看哪一股,-1 是車隊
+  let panelFor = null, news = null, hintAt = 0; // panelFor:成就頁看哪一股,-1 是車隊。news:剛開回來的那一趟 {id,km}
   const $ = s => dialog.querySelector(s);
   const tr = (key, values) => host.t(key, values);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -24,6 +24,8 @@
   const honorName = id => tr(HONORS[id].name);
   const markURL = id => MyTrainMarks.url(id, honorName(id));
   const gotCount = earned => Object.keys(HONORS).filter(id => earned[id]).length;
+  // 車款短名:只取第一段,拿掉「電力機車」這類字尾。
+  const short = id => host.kind(id).split(/\s*・|\s·\s/)[0].replace(/\s*(電力機車|蒸汽機車|柴電機車|柴油機車|電気機関車|蒸気機関車|ディーゼル機関車|(electric|steam|diesel) locomotive|전기기관차|증기기관차|디젤기관차)$/i, '');
   // 手機照車庫場景的規矩(不畫陰影、像素比 1)。
   const lite = () => matchMedia('(pointer:coarse) and (hover:none)').matches;
 
@@ -36,9 +38,9 @@
     };
   }
   function chipHTML(r, i) {
-    const sub = r.state === 'home' ? tr('{time} 開', { time: r.time }) : r.state === 'out' ? tr('出勤中') : tr('排一班');
+    const sub = r.state === 'out' ? tr('出勤中') : r.state === 'empty' ? tr('停一列車') : r.parked ? tr('停在車庫') : tr('{time} 開', { time: r.time }), name = r.name || (r.modelId ? short(r.modelId) : tr('空股'));
     const cls = r.state === 'home' ? '' : r.state;
-    return `<button class="md-chip ${cls}" type="button" data-i="${i}"><i>${r.n}</i><b data-i18n-skip>${esc(r.name || tr('空股'))}</b><small>${esc(sub)}</small></button>`;
+    return `<button class="md-chip ${cls}" type="button" data-i="${i}"><i>${r.n}</i><b class="${[...name].length > 4 ? 'long' : ''}" data-i18n-skip>${esc(name)}</b><small>${esc(sub)}</small></button>`;
   }
   function showChips() {
     const box = $('.md-chips'), html = rows.map(chipHTML).join('');
@@ -53,22 +55,17 @@
     $('.md-sum').hidden = !own.length;
     $('.md-sum span').textContent = tr('成就 {count} 枚', { count: honors });
   }
+  const pageHead = (title, a) => `<div class="md-fh"><b>${esc(title)}</b><div class="md-nav"><button type="button" data-a="${a}" aria-label="${esc(tr('回列車資料'))}">${ICON.x}</button></div></div>`;
   const frameHead = r => `<div class="md-fh"><b>${esc(tr('第 {n} 股', { n: r.n }))}</b><div class="md-nav">
     <button type="button" data-a="prev" aria-label="${esc(tr('上一股'))}">${ICON.l}</button><button type="button" data-a="next" aria-label="${esc(tr('下一股'))}">${ICON.r}</button>
     <button type="button" data-a="back" aria-label="${esc(tr('回全景'))}">${ICON.x}</button></div></div>`;
+  // 空股:停一列已收藏的車進來,不用先排班。
   function emptyHTML(r) {
-    if (!picking) {
-      const go = r.block === 'pass_required' ? `<button class="md-btn" type="button" data-a="pass">${esc(tr('開通行證才能發車'))}</button>`
-        : `<button class="md-btn navy" type="button" data-a="pick">${esc(tr('排一班'))}</button>`;
-      return frameHead(r) + `<div class="md-fb"><div class="md-nm"><h2>${esc(tr('這股還空著'))}</h2></div>
-        <p class="md-lead">${esc(tr('從已入庫的車挑一款，取個五字內的名字，排好路線和時間，它就住進這一股。'))}</p></div>
-        <div class="md-ff">${go}</div>`;
-    }
-    const models = host.models();
-    const list = models.length
-      ? `<div class="md-models">${models.map(m => `<button type="button" data-a="model" data-model="${esc(m.id)}">${esc(m.name)}</button>`).join('')}</div>`
-      : `<p class="md-lead">${esc(tr('車庫裡還沒有可以自己排班的車。先到車庫看看怎麼收集。'))}</p>`;
-    return frameHead(r) + `<div class="md-fb"><div class="md-nm"><h2>${esc(tr('挑一款車'))}</h2></div>${list}</div>`;
+    const models = r.block === 'pass_required' ? [] : host.models();
+    const body = r.block === 'pass_required' ? `<p class="md-lead">${esc(tr('挑一款車停進來。不用排班，之後想開再開。'))}</p>`
+      : models.length ? `<p class="md-lead">${esc(tr('挑一款車停進來。不用排班，之後想開再開。'))}</p><div class="md-models">${models.map(m => `<button type="button" data-a="park" data-k="${esc(m.id)}">${esc(m.name)}</button>`).join('')}</div>`
+      : `<p class="md-lead">${esc(tr('車庫裡還沒有可以停進來的車。先到車庫看看怎麼收集。'))}</p>`;
+    return frameHead(r) + `<div class="md-fb"><div class="md-nm"><h2>${esc(tr('這股還空著'))}</h2></div>${body}</div>${r.block === 'pass_required' ? `<div class="md-ff"><button class="md-btn" type="button" data-a="pass">${esc(tr('開通行證才能發車'))}</button></div>` : ''}`;
   }
   function statsHTML(r) {
     const x = r.stats, wait = r.meetsWait && !x.meets, stat = (label, value, unit = '', more = '') => `<div class="md-st"><span>${esc(label)}</span><b>${value}${unit ? `<small>${esc(unit)}${more}</small>` : ''}</b></div>`;
@@ -83,8 +80,8 @@
     let goal = '';
     if (next) {
       const v = r.stats[next.stat], first = next.id === 'maiden';
-      const hint = !first ? `${fmt(v)}／${fmt(next.goal)}` : r.block || r.issue ? ''
-        : tr(r.firstToday ? '按「發車」就拿到，或等今天 {time} 的班次跑完。' : '按「發車」就拿到，或等明天 {time} 的班次跑完。', { time: r.time });
+      const hint = !first ? `${fmt(v)}／${fmt(next.goal)}` : r.parked && !r.issue && r.block !== 'pass_required' ? tr('開出車庫一趟就拿到。') : r.block || r.issue ? ''
+        : tr(r.firstToday ? '開出車庫一趟就拿到，或等今天 {time} 的班次跑完。' : '開出車庫一趟就拿到，或等明天 {time} 的班次跑完。', { time: r.time });
       goal = `<div><p class="md-next">${esc(tr('下一個「{name}」：{desc}。', { name: tr(next.name), desc: tr(next.desc) }))}${esc(hint)}</p>${first ? '' : bar(v / next.goal * 100)}</div>`;
     }
     return `<h3 class="md-sec md-row">${esc(tr('成就 {got}／{total}', { got: gotCount(r.earned), total: Object.keys(HONORS).length }))}<button class="md-lnk sm" type="button" data-a="ach">${esc(tr('全部成就'))}</button></h3>
@@ -97,63 +94,34 @@
   }
   const lookHTMLBrief = r => `<h3 class="md-sec">${esc(tr('外觀'))}</h3><div class="md-lk">${r.look.mark
     ? `<img src="${markURL(r.look.mark)}" alt="${esc(tr('頭牌「{name}」', { name: honorName(r.look.mark) }))}">`
-    : `<i class="md-nomk" role="img" aria-label="${esc(tr('沒掛頭牌'))}"></i>`}${plateHTML(r, r.name, r.look.plate)}</div>`;
-  // 發車鈕:車在股道上才有。按鈕只留一顆主要動作,其他動作用底線文字。
+    : `<i class="md-nomk" role="img" aria-label="${esc(tr('沒掛頭牌'))}"></i>`}${plateHTML(r, r.name || short(r.modelId), r.look.plate)}</div>`;
+  // 主要動作一顆、設計一顆,其他動作用底線文字放在內文最後。
   function footHTML(r) {
-    const go = r.block === 'pass_required' ? `<button class="md-btn" type="button" data-a="pass">${esc(tr('開通行證才能發車'))}</button>`
-      : r.state === 'out' ? `<button class="md-btn navy" type="button" data-a="watch">${esc(tr('去看它'))}</button>`
-      : r.block === 'not_now' ? `<button class="md-btn navy" type="button" data-a="now">${esc(tr('回到現在'))}</button>`
-      : r.issue ? `<button class="md-btn navy" type="button" data-a="replan">${esc(tr('重新排'))}</button>`
-      : `<button class="md-btn" type="button" data-a="go">${esc(tr('發車'))}</button>`;
-    if (r.demo) return `<div class="md-ff">${go}</div>`;
-    const look = `<button class="md-lnk" type="button" data-a="look">${esc(tr('換外觀'))}</button>`;
-    if (r.block === 'pass_required') return `<div class="md-ff">${go}${look}</div>`;
-    const edit = r.issue ? '' : `<button class="md-lnk" type="button" data-a="edit">${esc(tr('編輯班次'))}</button>`;
-    return `<div class="md-ff">${go}${look}${edit}<button class="md-lnk" type="button" data-a="delete">${esc(tr('刪除'))}</button></div>`;
+    const main = (a, text, navy) => `<button class="md-btn ${navy ? 'navy' : ''}" type="button" data-a="${a}">${esc(tr(text))}</button>`;
+    const go = r.block === 'pass_required' ? main('pass', '開通行證才能發車') : r.issue ? main('replan', '重新排', true) : r.state === 'out' ? main('take', '接過來開') : main('go', '開出車庫');
+    return `<div class="md-ff">${go}${r.demo || !r.modelId ? '' : `<button class="md-btn line" type="button" data-a="look">${esc(tr('設計'))}</button>`}</div>`;
+  }
+  function linksHTML(r) {
+    if (r.demo || r.block === 'pass_required') return '';
+    const link = (a, text) => `<button class="md-lnk" type="button" data-a="${a}">${esc(tr(text))}</button>`;
+    return `<div class="md-links">${r.state === 'out' ? link('watch', '去看它') : ''}${r.issue ? '' : r.parked ? link('plan', '排一班') : link('edit', '編輯班次')}${link('delete', '刪除')}</div>`;
   }
   function noteOf(r) {
     if (r.issue) return tr('路線資料有變動，這列車要重新排才能上路。');
-    if (r.demo) return tr('這是示範車。開通行證後可以排滿 6 股，每一列都有自己的首航日與里程。');
+    if (r.demo) return tr('這是示範車。開通行證後可以停滿 12 股，每一列都有自己的首航日與里程。');
     if (r.block === 'pass_required') return tr('通行證到期了。車隊都還在，開通行證後回到地圖上跑。');
-    if (r.block === 'not_now') return tr('地圖時鐘不在現在，回到現在才能親手發車。');
+    if (r.parked) return tr('沒有排班，只停在車庫，隨時可以開出去。');
     return '';
   }
   function frameHTML(i) {
     const r = rows[i];
     if (r.state === 'empty') return emptyHTML(r);
-    if (looking) return lookHTML(r);
+    if (page !== 'info') return shop ? shop.html(page, r) : pageHead(tr(page === 'design' ? '設計' : '開出車庫'), page === 'design' ? 'lookDone' : 'leaveDone') + `<div class="md-fb"><p class="md-note">${esc(tr('準備中…'))}</p></div>`;
     const out = r.state === 'out', note = noteOf(r);
-    return frameHead(r) + `<div class="md-fb"><div><div class="md-nm"><h2 data-i18n-skip>${esc(r.name)}</h2><span class="md-tag">${esc(tr('自製'))}</span>
+    return frameHead(r) + `<div class="md-fb">${news && news.id === r.id ? `<p class="dd-news" role="status">${esc(tr('剛才開了 {km} 公里，記在它身上了。', { km: news.km.toFixed(1) }))}</p>` : ''}<div><div class="md-nm"><h2 data-i18n-skip>${esc(r.name || short(r.modelId))}</h2><span class="md-tag">${esc(tr('自製'))}</span>
       <span class="md-pill ${out ? 'out' : ''}">${esc(out ? tr('出勤中') : tr('在庫'))}</span></div><p class="md-kind">${esc(r.kind)}</p></div>
-      <div class="md-route"><b>${esc(r.from)}</b><span class="md-ln"></span><b>${esc(r.to)}</b><p>${esc(r.line)}</p></div>
-      ${r.demo ? '' : statsHTML(r) + honorsHTML(r) + lookHTMLBrief(r)}${note ? `<p class="md-note">${esc(note)}</p>` : ''}</div>${footHTML(r)}`;
-  }
-  // 換外觀:拿到的點了就掛上;沒拿到的可以試掛看樣子,離開就回原樣。
-  function lookHTML(r) {
-    const now = { ...r.look, ...trial }, plateNow = now.plate || 'base', plateSaved = r.look.plate || 'base';
-    const ownMark = id => !!r.earned[id], ownPlate = id => !PLATES[id].by || !!r.earned[PLATES[id].by];
-    const cls = (id, cur, saved, ok) => `${ok ? '' : 'lock'} ${id === cur ? (id === saved ? 'on' : 'try') : ''}`;
-    const by = trial && (trial.plate ? PLATES[trial.plate].by : trial.mark);
-    const hint = by ? tr('試掛中。拿到「{name}」才能留著：{desc}。', { name: honorName(by), desc: tr(HONORS[by].desc) })
-      : r.state === 'out' ? tr('這列車在外面，回庫才看得到車頭的頭牌。') : tr('點一個就掛上。沒拿到的可以試掛看看。');
-    const plateTag = id => { const p = PLATES[id]; return !p.by ? tr('預設') : ownPlate(id) ? tr('已拿到') : tr('要「{name}」', { name: honorName(p.by) }); };
-    const ids = Object.keys(PLATES);
-    return `<div class="md-fh"><b>${esc(tr('換外觀'))}</b><div class="md-nav"><button type="button" data-a="lookDone" aria-label="${esc(tr('完成'))}">${ICON.x}</button></div></div><div class="md-fb">
-      <div class="md-lkp">${plateHTML(r, r.name, plateNow)}<small>${esc(tr('地圖上的車牌'))}</small></div><p class="md-next">${esc(hint)}</p>
-      <section><h3 class="md-sec">${esc(tr('頭牌'))}<small>${esc(tr('掛在車頭 {got}／{total}', { got: MARK_IDS.filter(ownMark).length, total: MARK_IDS.length }))}</small></h3>
-      <div class="md-mkg"><button class="md-mki ${cls(null, now.mark, r.look.mark, true)}" type="button" data-a="mk" data-k=""><i></i>${esc(tr('不掛'))}</button>${MARK_IDS.map(id =>
-        `<button class="md-mki ${cls(id, now.mark, r.look.mark, ownMark(id))}" type="button" data-a="mk" data-k="${id}"><img src="${markURL(id)}" alt="">${esc(honorName(id))}</button>`).join('')}</div></section>
-      <section><h3 class="md-sec">${esc(tr('車牌框'))}<small>${esc(tr('地圖上看得到 {got}／{total}', { got: ids.filter(ownPlate).length, total: ids.length }))}</small></h3>
-      <div class="md-plg">${ids.map(id => `<button class="md-pli ${cls(id, plateNow, plateSaved, ownPlate(id))}" type="button" data-a="pl" data-k="${id}">${plateHTML(r, tr(PLATES[id].name), id)}<small>${esc(plateTag(id))}</small></button>`).join('')}</div></section>
-      </div><div class="md-ff"><button class="md-btn navy" type="button" data-a="lookDone">${esc(tr('完成'))}</button></div>`;
-  }
-  function openLook() { looking = true; trial = null; showFrame(cur); stage?.look(true); }
-  function closeLook() { looking = false; trial = null; showFrame(cur); stage?.look(false); stage?.setFleet(fleetOf()); }
-  function pickLook(kind, id) {
-    const r = rows[cur], ok = !id || (kind === 'mark' ? r.earned[id] : !PLATES[id].by || r.earned[PLATES[id].by]);
-    trial = ok ? null : { [kind]: id };
-    if (ok) host.setLook(r.id, { ...r.look, [kind]: id });
-    refresh();
+      ${r.parked ? '' : `<div class="md-route"><b>${esc(r.from)}</b><span class="md-ln"></span><b>${esc(r.to)}</b><p>${esc(r.line)}</p></div>`}
+      ${note ? `<p class="md-note">${esc(note)}</p>` : ''}${r.demo ? '' : statsHTML(r) + honorsHTML(r) + lookHTMLBrief(r)}${linksHTML(r)}</div>${footHTML(r)}`;
   }
   // 成就頁:這列車或車隊。獎勵那一行照成就給的東西寫。
   function rewardOf(h) {
@@ -167,7 +135,7 @@
   }
   function panelHTML() {
     const fleet = panelFor < 0, r = rows[panelFor], f = host.fleet();
-    const groups = fleet ? [{ name: '車隊', note: '六股一起算', list: FLEET_HONORS }] : HONOR_GROUPS, earned = fleet ? f.earned : r.earned;
+    const groups = fleet ? [{ name: '車隊', note: '整個車隊一起算', list: FLEET_HONORS }] : HONOR_GROUPS, earned = fleet ? f.earned : r.earned;
     const list = groups.flatMap(g => g.list), got = list.filter(h => earned[h.id]).length;
     const title = fleet ? tr('車隊成就') : tr('{name}的成就', { name: r.name });
     const sub = fleet ? tr('{count} 列車', { count: rows.filter(x => x.id).length }) : tr('首航 {date}', { date: r.first });
@@ -189,16 +157,20 @@
   }
   function openPanel(i) { panelFor = i; panelNow = ''; showPanel(); }
   function closePanel() { panelFor = null; $('.md-panel').classList.remove('on'); }
-  function showFrame(i) {
-    const f = $('.md-frame'), html = frameHTML(i), page = looking ? `look${i}` : i;
-    if (html !== frameNow) {
-      const on = document.activeElement, keep = f.contains(on) ? `[data-a="${on.dataset.a}"]${on.dataset.k === undefined ? '' : `[data-k="${on.dataset.k}"]`}` : null, top = frameTrack === page ? f.querySelector('.md-fb')?.scrollTop : 0;
+  function showFrame(i, { quiet = false, fresh = false } = {}) {
+    const f = $('.md-frame'), html = frameHTML(i), at = `${i}|${page}|${rows[i].id || ''}`;
+    // 正在打字或開著選色器:定時重算不重畫,打到一半的字才不會不見
+    if (html !== frameNow && !(quiet && f.contains(document.activeElement) && document.activeElement.matches('input,select'))) {
+      const on = document.activeElement, keep = f.contains(on) ? `[data-a="${on.dataset.a}"]${on.dataset.k === undefined ? '' : `[data-k="${on.dataset.k}"]`}` : null, same = !fresh && frameTrack === at, top = same ? f.querySelector('.md-fb')?.scrollTop : 0, side = same ? f.querySelector('.dd-sets')?.scrollLeft : 0;
       f.innerHTML = frameNow = html;
-      frameTrack = page;
+      frameTrack = at;
+      if (page !== 'info') shop?.paint(f);
       if (top) f.querySelector('.md-fb').scrollTop = top;
+      if (side) f.querySelector('.dd-sets').scrollLeft = side;
       // 重畫會把焦點掉回 body,Tab 就斷了。
       if (keep) (f.querySelector(keep) || $('.md-gl')).focus({ preventScroll: true });
     }
+    f.classList.toggle('design', page === 'design');
     f.classList.add('on');
     $('.md-dock').classList.add('off');
     $('.md-ctl').classList.toggle('dim', narrow());
@@ -211,64 +183,120 @@
   function select(i) {
     if (departing || stage?.busy) return;
     if (panelFor !== null) closePanel();
-    if (looking) { looking = false; trial = null; }
-    cur = i; picking = false;
-    showFrame(i); showChips();
+    leavePage();
+    cur = i;
+    const id = rows[i].id, km = id && host.news(id);
+    news = km ? { id, km } : null;
+    showFrame(i, { fresh: true }); showChips();
     stage?.select(i);
+  }
+  // 試色、試掛的先還原再離開。
+  function leavePage() {
+    if (page === 'info') return;
+    page = 'info';
+    if (shop?.leave()) stage?.setTrain(cur, trainOf(rows[cur], cur));
+  }
+  // 設計頁與開出車庫頁的內容點到才載。
+  function loadShop() {
+    shopping ||= import('./my-train-workshop.js').then(m => { shop = m.createWorkshop({
+      host, tr, esc, fmt, short, markURL, plateHTML, head: pageHead, $,
+      row: () => rows[cur], redraw: fresh => { if (cur >= 0 && page !== 'info') { frameNow = ''; showFrame(cur, { fresh }); } }, refresh: (o = {}) => refresh({ force: true, ...o }), restage: () => stage?.setTrain(cur, trainOf(rows[cur], cur)), look: kind => stage?.look(kind), hint,
+    }); }).catch(e => { shopping = null; throw e; });
+    return shopping;
+  }
+  async function openPage(next) {
+    if (departing || stage?.busy) return;
+    leavePage();
+    const i = cur; page = next; news = null;
+    showFrame(i, { fresh: true });
+    try { await loadShop(); } catch (e) { console.error('workshop', e); if (page === next) { page = 'info'; showFrame(i); hint(tr('載不到，請再試一次')); } return; }
+    if (page !== next || cur !== i) return;
+    const view = shop.enter(next);
+    frameNow = ''; showFrame(i, { fresh: true });
+    stage?.look(view);
+  }
+  function closePage() { leavePage(); showFrame(cur, { fresh: true }); stage?.look(null); }
+  function hint(text) {
+    const cap = $('.md-cap'); cap.hidden = false; cap.textContent = text;
+    clearTimeout(hintAt); hintAt = setTimeout(() => { if (shown && !departing) cap.hidden = true; }, 2600);
+  }
+  // 手機一次看半圈:前六股或後六股。chips 跟著捲到那一半。
+  function ringTo(side) {
+    for (const b of dialog.querySelectorAll('[data-ring]')) b.setAttribute('aria-pressed', String(+b.dataset.ring === side));
+    const box = $('.md-chips'), to = box.children[side < 0 ? 0 : TRACKS / 2];
+    if (to) box.scrollTo({ left: to.offsetLeft - box.firstElementChild.offsetLeft, behavior: reduced() ? 'auto' : 'smooth' });
   }
   function back() {
     if (departing || stage?.busy) return;
     if (panelFor !== null) closePanel();
-    const trying = trial; looking = false; trial = null;
-    cur = -1; picking = false;
-    if (trying) stage?.setFleet(fleetOf());
+    leavePage();
+    cur = -1; news = null;
     hideFrame(); showChips();
     stage?.back();
   }
   const step = d => select(((cur < 0 ? (d > 0 ? -1 : 0) : cur) + d + TRACKS) % TRACKS);
 
   // 親手發車:按下去就算一趟(車已經在地圖上跑),車開遠了就淡到地圖跟車。略過動畫或開不了 3D 就直接接過去。
-  async function depart(i) {
-    const r = rows[i], rec = r.id ? host.depart(r.id) : null;
-    if (!rec) { refresh(); return; }
+  // trip 有值是自己開:一樣從轉車台開出去,接到開列車頁。
+  async function depart(i, trip) {
+    const r = rows[i], rec = trip ? null : r.id ? host.depart(r.id) : null;
+    if (!trip && !rec) { closePage(); refresh(); return; }
+    page = 'info';
     departing = true;
     hideFrame();
     $('.md-dock').classList.add('off');
     $('.md-ctl').classList.add('dim');
     $('.md-skip').hidden = false;
-    const words = { signal: tr('出庫號誌轉綠'), onto: tr('開上轉車台'), align: tr('轉車台對準出庫線'), out: tr('{name}開出車庫', { name: r.name }) };
+    const words = { signal: tr('出庫號誌轉綠'), onto: tr('開上轉車台'), align: tr('轉車台對準出庫線'), out: tr('{name}開出車庫', { name: r.name || short(r.modelId) }) };
     const cap = $('.md-cap');
     let left = false;
     const leave = () => {
       if (left) return;
-      left = true; departing = false;
+      left = true; departing = !!trip;
       cap.hidden = true; $('.md-skip').hidden = true;
+      if (trip) { dialog.classList.add('leaving'); setTimeout(() => { if (!host.drive(r.id, trip)) comeBack(); }, reduced() ? 0 : 650); return; }
       host.follow(rec);
       close('fade');
     };
-    await stage?.depart(i, k => { cap.hidden = false; cap.textContent = words[k]; }, leave);
+    if (stage) await stage.depart(i, k => { cap.hidden = false; cap.textContent = words[k]; }, leave);
     leave();
   }
 
+  // 從駕駛座按上一頁回來(頁面還在記憶體裡),或沒開成:車開回股道。
+  function comeBack() {
+    if (!shown || leaving) return;
+    departing = false;
+    dialog.classList.remove('leaving');
+    host.collect();
+    const i = cur; cur = -1; page = 'info';
+    $('.md-dock').classList.remove('off'); $('.md-ctl').classList.remove('dim');
+    stage?.home();
+    refresh();
+    if (i >= 0) select(i);
+  }
+  const onShow = e => { if (e.persisted && departing) comeBack(); };
+
   function act(a, el) {
     const r = rows[cur];
+    if (page !== 'info' && shop?.act(a, el.dataset.k)) return;
     if (a === 'prev') step(-1);
     else if (a === 'next') step(1);
     else if (a === 'back') back();
     else if (a === 'exit') exit();
-    else if (a === 'pick') { picking = true; showFrame(cur); }
-    else if (a === 'model') host.schedule(el.dataset.model, cur);
-    else if (a === 'go') depart(cur);
+    else if (a === 'park') { if (host.park(el.dataset.k, cur)) { refresh(); stage?.refocus(); } }
+    else if (a === 'plan') host.plan(r.id);
+    else if (a === 'go') openPage('depart');
+    else if (a === 'run') depart(cur);
+    else if (a === 'drive') depart(cur, shop.trip);
+    else if (a === 'take') host.drive(r.id, {});
     else if (a === 'watch') { const id = r.id; close(); host.watch(id); }
     else if (a === 'pass') { close(); host.pass(); }
     else if (a === 'now') { host.toNow(); refresh(); }
     else if (a === 'edit') host.edit(r.id);
     else if (a === 'replan') host.replan(r.id);
     else if (a === 'delete') { if (host.remove(r.id)) refresh(); }
-    else if (a === 'look') openLook();
-    else if (a === 'lookDone') closeLook();
-    else if (a === 'mk') pickLook('mark', el.dataset.k || null);
-    else if (a === 'pl') pickLook('plate', el.dataset.k);
+    else if (a === 'look') openPage('design');
+    else if (a === 'lookDone' || a === 'leaveDone') closePage();
     else if (a === 'ach') openPanel(cur);
     else if (a === 'achFleet') openPanel(-1);
     else if (a === 'achClose') closePanel();
@@ -280,7 +308,8 @@
     dialog.setAttribute('aria-label', tr('機務段'));
     dialog.innerHTML = `<canvas class="md-gl" tabindex="0" role="img" aria-label="${esc(tr('扇形車庫 3D 場景，點股道上的列車看特寫'))}"></canvas>
       <header class="md-head"><b>${esc(tr('軌島機務段'))}</b><span class="md-fleet"></span><button class="md-exit" type="button" data-a="exit">${esc(tr('離開'))}</button></header>
-      <div class="md-ctl"><div class="md-seg" role="group" aria-label="${esc(tr('時間'))}">${PERIODS.map(([id, text]) => `<button type="button" data-period="${id}" aria-pressed="false">${esc(tr(text))}</button>`).join('')}</div></div>
+      <div class="md-ctl"><div class="md-seg" role="group" aria-label="${esc(tr('時間'))}">${PERIODS.map(([id, text]) => `<button type="button" data-period="${id}" aria-pressed="false">${esc(tr(text))}</button>`).join('')}</div>
+        <div class="md-seg dd-ring" role="group" aria-label="${esc(tr('看哪幾股'))}"><button type="button" data-ring="-1" aria-pressed="true">${esc(tr('{a}–{b} 股', { a: 1, b: TRACKS / 2 }))}</button><button type="button" data-ring="1" aria-pressed="false">${esc(tr('{a}–{b} 股', { a: TRACKS / 2 + 1, b: TRACKS }))}</button></div></div>
       <section class="md-dock" aria-label="${esc(tr('選一列車'))}"><div class="md-dock-top"><b>${esc(tr('點一列車看特寫'))}</b><div class="md-sum" hidden><button class="md-lnk sm" type="button" data-a="achFleet">${esc(tr('車隊成就'))}</button><span></span></div></div><div class="md-chips"></div></section>
       <aside class="md-frame" aria-label="${esc(tr('列車資訊'))}"></aside>
       <aside class="md-panel" aria-label="${esc(tr('成就'))}"></aside>
@@ -292,11 +321,20 @@
       if (chip) { select(+chip.dataset.i); return; }
       const period = e.target.closest('[data-period]');
       if (period) { setPeriod(period.dataset.period); return; }
+      const half = e.target.closest('[data-ring]');
+      if (half) { stage?.turnRing(+half.dataset.ring); ringTo(+half.dataset.ring); return; }
       if (e.target.closest('.md-skip')) { stage?.skip(); return; }
-      const b = e.target.closest('[data-a]');
-      if (b) act(b.dataset.a, b);
+      const b = e.target.closest('button[data-a]');
+      if (b && !b.disabled) act(b.dataset.a, b);
     };
+    // 注音還在組字時不動 3D,選好字才動。
+    dialog.oninput = e => { if (e.target.dataset.a && !e.isComposing) shop?.field('input', e.target); };
+    dialog.addEventListener('compositionend', onWord);
+    dialog.onchange = e => { if (e.target.dataset.a) shop?.field('change', e.target); };
+    dialog.addEventListener('focusin', onField);
   }
+  const onWord = e => { if (e.target.dataset.a) shop?.field('input', e.target); };
+  const onField = e => { if (e.target.matches('input[data-a]')) shop?.field('focus', e.target); };
   function setPeriod(id) {
     for (const b of dialog.querySelectorAll('[data-period]')) b.setAttribute('aria-pressed', String(b.dataset.period === id));
     stage?.setTheme(id);
@@ -309,7 +347,8 @@
       const next = await createRoundhouseStage({
         canvas: $('.md-gl'), lite: lite(), label: s => tr(s), layout, reduced: reduced(), onLost: () => close(),
         markImage: id => MyTrainMarks.canvas(id, 512, honorName(id)),
-        onPick: i => { if (i >= 0 && i !== cur) select(i); else if (i < 0 && cur >= 0) back(); },
+        onPick: i => { if (i >= 0 && i !== cur) select(i); else if (i < 0 && cur >= 0 && page === 'info') back(); },
+        onRing: ringTo, onLoad: (n, all) => { load.textContent = tr('列車進庫 {n}／{all}', { n, all }); },
       });
       if (ticket !== opening) { next.dispose(); return; }
       stage = next;
@@ -317,7 +356,7 @@
       await stage.setFleet(fleetOf());
       if (ticket !== opening) return;
       stage.resize();
-      if (cur >= 0) stage.select(cur);
+      if (cur >= 0) { stage.select(cur); if (page === 'design' && shop) stage.look(shop.view); }
       observer = new ResizeObserver(() => stage?.resize());
       observer.observe(dialog);
       load.classList.add('off');
@@ -328,15 +367,22 @@
       load.classList.add('flat');
     }
   }
-  const fleetOf = () => rows.map((r, i) => ({ model: r.modelId || null, state: r.state, mark: i === cur && trial?.mark ? trial.mark : r.look?.mark || null }));
+  // 車庫裡那一列該長的樣子。正在設計的那一列加上試色、試掛。
+  function trainOf(r, i) {
+    if (!r.modelId) return { state: r.state, design: null };
+    if (i === cur && page !== 'info' && shop) return { state: r.state, design: shop.now(r) };
+    const d = r.design || {}, own = !!d.coach;
+    return { state: r.state, design: { model: r.modelId, coach: d.coach || null, count: d.count || null, pushpull: own && r.modelId === 'e1000', paint: d.paint || {}, pattern: d.pattern || 0, name: r.name || '', no: d.no || '', bare: !!d.bare, mark: r.look?.mark || null } };
+  }
+  const fleetOf = () => rows.map(trainOf);
   // 存檔或時鐘變了:重算每一股,車庫的車跟著換,開著的畫框重畫。
-  function refresh() {
+  function refresh({ force = false, frame = true } = {}) {
     if (!shown || leaving || departing) return;
-    const was = rows[cur]?.modelId;
+    const was = rows[cur]?.modelId, before = rows[cur]?.id;
     rows = host.rows();
-    if (cur >= 0 && rows[cur].state !== 'empty') picking = false;
+    if (cur >= 0 && page !== 'info' && (rows[cur].id !== before || page === 'depart' && rows[cur].block === 'pass_required')) { page = 'info'; shop?.leave(); }
     showChips();
-    if (cur >= 0) showFrame(cur);
+    if (cur >= 0 && frame) showFrame(cur, { quiet: !force });
     if (panelFor !== null) showPanel();
     const swapped = cur >= 0 && was !== rows[cur].modelId;
     stage?.setFleet(fleetOf()).then(() => { if (swapped) stage?.refocus(); });
@@ -345,26 +391,28 @@
   function onKey(e) {
     if (e.target.closest?.('input,select,textarea')) return;
     e.stopPropagation();
-    if (departing || looking || panelFor !== null || document.querySelector('#mtForm[open]')) return;
+    if (departing || page !== 'info' || panelFor !== null || document.querySelector('#mtForm[open]')) return;
     if (e.key === 'ArrowLeft') step(-1);
     else if (e.key === 'ArrowRight') step(1);
   }
-  // opts.track:開頁就看這一股;opts.model:再把這款車的排班表單打開。
+  // opts.track:開頁就看這一股;opts.id:看這列車停的那一股;opts.model:再把這款車的排班表單打開。
   function open(nextHost, opts = {}) {
     if (shown) return;
     host = nextHost;
     dialog = document.getElementById('mtDepot');
     if (!dialog) { dialog = document.createElement('dialog'); dialog.id = 'mtDepot'; document.body.append(dialog); }
     build();
-    cur = -1; picking = false; departing = false; shown = true; chipsNow = frameNow = panelNow = ''; frameTrack = -1; looking = false; trial = null; panelFor = null;
+    cur = -1; page = 'info'; departing = false; shown = true; chipsNow = frameNow = panelNow = ''; frameTrack = -1; panelFor = null; news = null; shop = shopping = null;
     rows = host.rows();
     showChips();
     if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', '');
-    dialog.oncancel = e => { e.preventDefault(); if (departing) return; if (panelFor !== null) closePanel(); else if (looking) closeLook(); else if (cur >= 0) back(); else exit(); };
+    dialog.oncancel = e => { e.preventDefault(); if (departing) return; if (panelFor !== null) closePanel(); else if (page !== 'info') closePage(); else if (cur >= 0) back(); else exit(); };
     document.addEventListener('keydown', onKey, true);
     start(++opening);
     timer = setInterval(refresh, 20000);
-    if (opts.track != null) select(opts.track);
+    addEventListener('pageshow', onShow);
+    const at = opts.id ? rows.findIndex(r => r.id === opts.id) : opts.track ?? -1;
+    if (at >= 0) select(at);
     if (opts.model) host.schedule(opts.model, opts.track);
   }
   // how==='fade':地圖從淡出那一刻就接回來,3D 等淡完才放掉。
@@ -373,6 +421,8 @@
     opening++;
     clearInterval(timer);
     document.removeEventListener('keydown', onKey, true);
+    removeEventListener('pageshow', onShow);
+    dialog.removeEventListener('compositionend', onWord); dialog.removeEventListener('focusin', onField);
     observer?.disconnect(); observer = null;
     leaving = true;
     const finish = () => {

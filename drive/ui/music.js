@@ -43,7 +43,7 @@ function paint(el) {
     main.innerHTML = on ? PAUSE : PLAY;
     main.append(h('span', null, t(on ? 'music.pause' : 'music.play')));
   }
-  if (slide && +slide.value !== Math.round(vol * 100)) slide.value = Math.round(vol * 100);
+  if (slide && vol !== undefined && +slide.value !== Math.round(vol * 100)) slide.value = Math.round(vol * 100);
   paintList(el, list);
 }
 const repaint = () => document.querySelectorAll('.mu-btn, .mu-box').forEach(paint);
@@ -58,8 +58,9 @@ export function musicBox(ask) {
   const el = h('div', { class: 'mu-box', role: 'group', 'aria-label': t('music.title'), 'data-scroll': true },
     note, h('p', { role: 'status' }, h('b', null, t('music.title')), h('span', { class: 'mu-name' })),
     h('button', { type: 'button', class: 'mu-play', onclick: toggle }), skip,
-    // 拉完就放掉焦點，方向鍵才會回去開車。放在 App 裡時音量用手機的，歌單開 App 的音樂頁
-    inApp ? h('div', { class: 'mu-list' }, h('button', { type: 'button', onclick: () => post({ type: 'music', op: 'open' }) }, t('app.playlist'))) : h('label', null, t('music.volume'), h('input', { type: 'range', min: '0', max: '100', oninput: (e) => volume(e.target.value / 100), onpointerup: (e) => e.target.blur() })), !inApp && h('div', { class: 'mu-list', hidden: true }));
+    // 拉完就放掉焦點，方向鍵才會回去開車。放在 App 裡時調的是 App 的音樂音量，舊版 App 不給就不放；歌單開 App 的音樂頁
+    now().vol !== undefined && h('label', null, t('music.volume'), h('input', { type: 'range', min: '0', max: '100', oninput: (e) => volume(e.target.value / 100), onpointerup: (e) => e.target.blur() })),
+    inApp ? h('div', { class: 'mu-list' }, h('button', { type: 'button', onclick: () => post({ type: 'music', op: 'open' }) }, t('app.playlist'))) : h('div', { class: 'mu-list', hidden: true }));
   el.ask = ask;
   paint(el);
   return el;

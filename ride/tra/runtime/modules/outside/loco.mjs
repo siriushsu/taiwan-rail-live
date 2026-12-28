@@ -147,10 +147,10 @@ export const sunriseTrain = p => p.power ? { skin: COAL, band: COAL, accent: COA
 
 // ── 機車駕駛室裡面：地板、天花板、四面內牆，裡面是照車款的駕駛室。r 是 HOOD 那種尺寸表 ──
 export function cabHood(b, r, desk) {
-  const X = r.w / 2 - .035, A = r.z - r.d / 2 + .035, B = r.z + r.d / 2 - .035, floor = Math.max(r.lo + .04, r.y - 1.27), C = r.hi - .05, wall = '#7d8a86';
+  const X = r.w / 2 - .035, A = r.z - r.d / 2 + .035, B = r.z + r.d / 2 - .035, floor = r.floor ?? Math.max(r.lo + .04, r.y - 1.27), C = r.hi - .05, wall = r.wall || '#7d8a86';
   const q = (p0, p1, y0, y1, n, col = wall) => y1 - y0 > .002 && b.quad([p0[0], y0, p0[1]], [p1[0], y0, p1[1]], [p1[0], y1, p1[1]], [p0[0], y1, p0[1]], col, 0, n);
-  const run = (at, a, e, holes, y, h, n) => { let t = a; for (const [c, w] of holes) { const l = c - w / 2 + .03, k = c + w / 2 - .03; q(at(t), at(l), floor, C, n); q(at(l), at(k), floor, y - h / 2 + .03, n); q(at(l), at(k), y + h / 2 - .03, C, n); t = k; } q(at(t), at(e), floor, C, n); };
-  for (const s of sides) { run(v => [s * X, v], A, B, r.sides || [[r.side[0], r.side[1]]], r.side[2], r.side[3], [-s, 0, 0]); run(v => [v, s > 0 ? B : A], -X, X, s > 0 ? r.ends : r.rear || r.ends, r.y, r.h, [0, 0, -s]); }
-  b.quad([-X, floor, A], [-X, floor, B], [X, floor, B], [X, floor, A], '#33363a', 0, [0, 1, 0]); b.quad([-X, C, A], [-X, C, B], [X, C, B], [X, C, A], '#a9b0ad', 0, [0, -1, 0]);
-  return placeCab(b, desk, { at: () => B + .04, half: () => X, sill: r.y - r.h / 2, low: floor, high: floor, back: A, wall: X - .03 }).driver;
+  const run = (at, a, e, holes, y, h, n) => { let t = a; for (const [c, w, Y = y, H = h] of holes) { const l = c - w / 2 + .03, k = c + w / 2 - .03; q(at(t), at(l), floor, C, n); q(at(l), at(k), floor, Y - H / 2 + .03, n); q(at(l), at(k), Y + H / 2 - .03, C, n); t = k; } q(at(t), at(e), floor, C, n); };
+  for (const m of r.twin ? [1, -1] : [1]) for (const s of sides) { run(v => [s * X, m * v], A, B, r.sides || [[r.side[0], r.side[1]]], r.side[2], r.side[3], [-s, 0, 0]); run(v => [v, m * (s > 0 ? B : A)], -X, X, s > 0 ? r.ends : r.rear || r.ends, r.y, r.h, [0, 0, -s * m]); }
+  for (const m of r.twin ? [1, -1] : [1]) { b.quad([-X, floor, m * A], [-X, floor, m * B], [X, floor, m * B], [X, floor, m * A], '#33363a', 0, [0, 1, 0]); b.quad([-X, C, m * A], [-X, C, m * B], [X, C, m * B], [X, C, m * A], r.lid || '#a9b0ad', 0, [0, -1, 0]); }
+  return placeCab(b, desk, { at: () => B - .01, half: () => X, sill: r.y - r.h / 2, low: floor, high: floor, back: A, wall: X - .03 }).driver;
 }

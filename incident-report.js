@@ -1,5 +1,5 @@
 /* 旅客事故回報：回報表單、地圖標記、回報卡（現場回覆、檢舉、撤下），並把進行中的回報交給公告橫幅。
- * 伺服器規則在 scripts/incident_report.mjs，距離規則在 incident-near.mjs。
+ * 伺服器規則在 scripts/incident_report.mjs，距離規則在 incident-near.mjs；該找誰的內容在 data/incident_help.json（App 也用同一份）。
  * 文字一律標明是旅客回報；只在送出或回覆的那一刻取定位，座標不存。 */
 (function (global) {
   'use strict';
@@ -14,7 +14,7 @@
     ['smoke', '煙霧或火警', '有煙霧或火警'], ['suspicious', '可疑物品', '有可疑物品'],
     ['obstacle', '軌道有異物', '軌道有異物'], ['equipment', '車門或設備故障', '有車門或設備故障'],
   ];
-  let host, tr, esc, lib, places, items = [], markers = new Map(), pos = null, admin = false;
+  let host, tr, esc, lib, places, help, items = [], markers = new Map(), pos = null, admin = false;
   let view = null, form = null, busy = false, note = '', waiting = false, opener = null, modal, body, head;
 
   const catalogOf = e => e.sys === 'ntmetro' ? NTMETRO[e.line] : CATALOG[e.sys];
@@ -93,6 +93,7 @@
 
   async function load() {
     if (!lib) lib = await import('./incident-near.mjs');
+    if (!help) help = await fetch('./data/incident_help.json').then(r => r.ok ? r.json() : null).catch(() => null);
     if (!places) { const r = await fetch('./data/incident_places.json'); if (!r.ok) throw new Error('places'); places = (await r.json()).lines.map(l => ({ ...l, cat: catalogOf({ sys: l.sys, line: l.id }) })); }
   }
   // 取定位；失敗時 form.geo 或 note 寫原因
@@ -140,7 +141,7 @@
   };
   const ERROR_TEXT = {
     cooldown: j => tr('你剛剛回報過另一件，{n} 分鐘後才能再回報。', { n: Math.ceil((j.waitSec || 60) / 60) }),
-    suspended: () => tr('這個帳號有多次回報被現場的人說沒看到，暫時不能回報。'),
+    suspended: j => tr('這個帳號有回報被判定沒有這回事，{date} 以後才能再回報。', { date: new Date((j.until || Date.now()) + 8 * 3600e3).toISOString().slice(0, 10).replaceAll('-', '/') }),
     too_far: () => tr('你現在離這一站太遠，不能回報或回覆。'),
     low_accuracy: () => tr('定位誤差太大，請到訊號好一點的地方再試。'),
     gone: () => tr('這則回報已經撤下了。'),
@@ -159,11 +160,29 @@
     const v = placeKey(x); return `<option value="${esc(v)}"${v === form.pick ? ' selected' : ''}>${esc(stopName(x) + (zh() ? `（${lineLabel(x.line)}）` : ` (${lineLabel(x.line)})`))}</option>`;
   }).join('')}</select>` : ''}`;
   const radio = (name, value, on, label) => `<button type="button" role="radio" data-set="${name}" data-v="${value}" aria-checked="${on}">${esc(label)}</button>`;
+  const picked = () => [...form.options, ...form.others].find(o => placeKey(o) === form.pick);
+  const sayIn = text => text[Math.max(0, ['zh-TW', 'en', 'ja', 'ko'].indexOf(host.lang()))];
+  // 簡訊是寄給警察局的，一律寫中文；第幾車留給他自己填
+  function smsHref(x) {
+    const num = help && x && help.sms[x.s[5]], train = x && x.train;
+    if (!num) return '';
+    const at = `${SYS_LABEL[x.line.sys]}${train && train.no ? ` ${train.no} 次` : x.line.sys === 'thsr' || x.line.sys === 'klrt' ? '' : ` ${x.line.name}`}`, stop = x.s[0].replace(/站$/, '') + '站';
+    return `sms:${num}?&body=${encodeURIComponent(`${at}${train ? `${train.to ? `（往${train.to}）` : ''}，車上，${stop}附近，第＿車。` : `${stop}。`}${KINDS.find(k => k[0] === form.kind)[2]}。`)}`;
+  }
+  // 先教他找到人，再問要不要告訴別人：照選到的系統、車型、位置與狀況換內容
+  function helpHtml() {
+    const x = form.geo === 'ok' ? picked() : null, hot = lib ? lib.urgentCall(form.kind) : null;
+    const card = x && help && lib.helpFor(help, { sys: x.line.sys, line: x.line.id, at: x.train ? 'car' : 'station', kind: form.kind, stock: x.train && x.train.stock });
+    const phone = card && help.phones[card.phone || x.line.sys], sms = hot === '110' ? smsHref(x) : '';
+    return `<div class="inc-sos"><b>${esc(card ? sayIn(card.head) : tr('先找列車人員或站務人員'))}</b>${card ? `<ol>${card.steps.map(([a, b]) => `<li><div><b>${esc(sayIn(a))}</b>${b ? `<small>${esc(sayIn(b))}</small>` : ''}</div></li>`).join('')}</ol>` : ''}
+      <p>${esc(tr('有立即危險，先打 110 或 119。'))}${gap()}${esc(tr('這裡不會幫你報警。'))}</p>
+      <div class="inc-tel"><a href="tel:110"${hot === '110' ? ' class="on"' : ''}>${esc(tr('撥 110'))}</a><a href="tel:119"${hot === '119' ? ' class="on"' : ''}>${esc(tr('撥 119'))}</a>${phone ? `<a class="co" href="tel:${phone[0].replaceAll('-', '')}">${esc(sayIn(phone[1]))}</a>` : ''}</div>
+      ${sms ? `<p class="inc-sms">${esc(tr('不方便出聲：'))}<a href="${esc(sms)}">${esc(tr('改用簡訊報警'))}</a></p>` : ''}</div>`;
+  }
   function formHtml() {
     const retry = ['denied', 'failed', 'rough', 'far'].includes(form.geo);
-    return `<div class="inc-sos"><b>${esc(tr('有立即危險，先打 110 或 119。'))}</b>${gap()}${esc(tr('在車上請按車廂對講機。軌島不會幫你報警。'))}
-        <div><a href="tel:110">${esc(tr('撥 110'))}</a><a href="tel:119">${esc(tr('撥 119'))}</a></div></div>
-      <h3>${esc(tr('發生什麼事'))}</h3>
+    return `${helpHtml()}
+      <h3>${esc(tr('也告訴同一條線的人'))}<small>${esc(tr('可以不報'))}</small></h3>
       <div class="inc-kinds" role="radiogroup" aria-label="${esc(tr('發生什麼事'))}">${KINDS.map(k => radio('kind', k[0], form.kind === k[0], tr(k[1]))).join('')}</div>
       <h3>${esc(tr('在哪裡'))}<small>${esc(tr('時間 {time}', { time: hm(Date.now()) }))}</small></h3>
       ${form.geo === 'ok' ? placeRows() : ''}
@@ -181,7 +200,7 @@
       <h3>${esc(title(e))}</h3><p>${esc(said(e))}${gap() + esc(aboard(e))}</p>${checked}
       <p class="inc-ask">${esc(tr('你在現場嗎？'))}</p>
       <div class="inc-vote"><button type="button" data-act="vote" data-id="${e.id}" data-v="yes">${esc(tr('還在發生'))}</button>${e.over ? '' : `<button type="button" data-act="vote" data-id="${e.id}" data-v="done">${esc(tr('已結束'))}</button>`}<button type="button" data-act="vote" data-id="${e.id}" data-v="no">${esc(tr('沒看到'))}</button></div>
-      <div class="inc-more"><button type="button" data-act="flag" data-id="${e.id}">${esc(tr('檢舉這則回報'))}</button>${admin ? `<button type="button" data-act="remove" data-id="${e.id}">${esc(tr('撤下這則回報'))}</button>` : ''}</div></article>`;
+      <div class="inc-more"><button type="button" data-act="flag" data-id="${e.id}">${esc(tr('檢舉這則回報'))}</button>${admin ? `<button type="button" data-act="remove" data-id="${e.id}">${esc(tr('撤下這則回報'))}</button><button type="button" data-act="remove" data-ban="1" data-id="${e.id}">${esc(tr('撤下並停用帳號'))}</button>` : ''}</div></article>`;
   }
   const signedIn = () => !!(host.account() && host.account().user);
   function render() {
@@ -227,12 +246,12 @@
     } finally { busy = false; render(); }
   }
   function submit() {
-    const x = [...form.options, ...form.others].find(o => placeKey(o) === form.pick), { kind, over } = form;
+    const x = picked(), { kind, over } = form;
     if (!x) return;
     // 在車上的話車會跑：送出那一刻再看最近的是哪一站
     send(p => ({ act: 'report', kind, over, sys: x.line.sys, line: x.line.id, station: (x.train && (lib.stationsForReport(p, x.line)[0] || {}).s || x.s)[0],
       ...(x.train ? { trainNo: x.train.no, toward: x.train.no ? undefined : x.train.to } : {}) }), true, j => {
-      host.toast(over ? tr('已送出，標在地圖上了。') : tr('已送出。用 App 跟車或等同一條線的人會收到通知。'));
+      host.toast(over || (j.item && !j.item.notified) ? tr('已送出，標在地圖上了。') : tr('已送出。用 App 跟車或等同一條線的人會收到通知。'));
       if (j.item) { merge(j.item.id, j.item); view = { key: keyOf(j.item) }; } else close();
     });
   }
@@ -250,7 +269,7 @@
     if (act === 'locate') { pos = null; return locate(); }
     if (act === 'vote') return send({ act, id, vote: a.dataset.v }, true, j => { host.toast(tr('謝謝，已更新。')); merge(id, j.item); });
     if (act === 'flag') return send({ act, id }, false, () => host.toast(tr('已收到檢舉，我會看。')));
-    if (act === 'remove') return send({ act, id }, false, () => { host.toast(tr('已撤下。')); merge(id, null); });
+    if (act === 'remove') return send({ act, id, ban: !!a.dataset.ban }, false, () => { host.toast(tr('已撤下。')); merge(id, null); });
   }
 
   function setup(h) {

@@ -1,3 +1,5 @@
+import { pace } from "../../../../runtime/modules/motion/pace.js";
+import { picture } from "../../../../runtime/modules/motion/pic.js";
 function Qe() {
 }
 function Ue() {
@@ -1358,7 +1360,7 @@ var ut = new URL("./art/", import.meta.url).href, ht = (e, t) => Array.from({ le
   }
   let c = t === 24 && n === 5.875 ? Array.from({ length: 24 }, (s, l) => (l - 11.5) * 5.875) : Array.from({ length: t }, (s, l) => (l - (t - 1) / 2) * n);
   return c.perCar = e.doorsPerCar || 4, c;
-}, mt = () => new Promise((e) => setTimeout(e, 0));
+};
 function gt(e, t, n) {
   let c = n.s, s = t.angle(c), l = Math.cos(s), i = Math.sin(s), o = t.at(c), d = new e.Group();
   d.name = "BL12 島式月台", d.position.set(o.x - 9.27 * l, o.y + n.h, o.z + 9.27 * i), d.rotation.y = s;
@@ -1379,12 +1381,10 @@ async function P1(e, t, n, c, s) {
   }, rows: [] };
   f.board = g.texture;
   let b = Promise.all(["floor", "ceiling", "stone", "enamel", "bl12"].map(async (U) => {
-    let T = new Image();
-    T.src = (U === "bl12" ? ut + l.key : c + U + (l.id !== 12 && ["floor", "ceiling"].includes(U) ? "-line" : "")) + ".webp", await T.decode();
-    let K = new e.Texture(T);
+    let K = await picture(e, (U === "bl12" ? ut + l.key : c + U + (l.id !== 12 && ["floor", "ceiling"].includes(U) ? "-line" : "")) + ".webp", U === "bl12");
     K.needsUpdate = true, K.colorSpace = e.SRGBColorSpace, K.anisotropy = p ? 4 : 8, f[U === "bl12" ? "art" : U] = K;
-  })), { root: E, path: w, warp: v } = gt(e, t, n), R = async () => {
-    s || await mt();
+  })), { root: E, path: w, warp: v } = gt(e, t, n), rest = pace(s), R = async () => {
+    rest.due() && await rest();
   };
   for (let U of $e(p)) await R();
   await b, E.name = i + " 島式月台";
@@ -1621,12 +1621,10 @@ async function Ot(e, t, n, c, s) {
   let l = t.id.endsWith("-a") ? 1 : -1, i = q1(n.spec.code, l, n), o = i ? wt(i) : null;
   if (!i) return P1(e, t, n, c, s);
   let { code: d, cap: r, side: u, level: h, platform: p, other: O, green: x, heading: m } = i, L = t.style.low, { X: a } = le(i), f = new URLSearchParams(location.search), g = f.get("period"), b = f.get("pids133") === "1" && !i.full, E = vt(e, t, i, g, b && !!c), w = { board: E.texture }, v = Promise.all(["floor", "ceiling", "stone", "enamel", "art"].map(async (U) => {
-    let T = new Image();
-    T.src = U === "art" ? yt + i.art + ".webp" : c + U + (["floor", "ceiling"].includes(U) ? "-line" : "") + ".webp", await T.decode();
-    let K = new e.Texture(T);
+    let K = await picture(e, U === "art" ? yt + i.art + ".webp" : c + U + (["floor", "ceiling"].includes(U) ? "-line" : "") + ".webp", U === "art");
     K.needsUpdate = true, K.colorSpace = e.SRGBColorSpace, K.anisotropy = L ? 4 : 8, w[U] = K;
-  })), { root: R, path: y, warp: S } = Et(e, t, n, i), D = async () => {
-    s || await new Promise((U) => setTimeout(U, 0));
+  })), { root: R, path: y, warp: S } = Et(e, t, n, i), rest = pace(s), D = async () => {
+    rest.due() && await rest();
   };
   for (let U of $e(L)) await D();
   await v, R.name = d + " " + h + " " + p + "月台";

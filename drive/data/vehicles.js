@@ -191,13 +191,13 @@ const traLoco = (model, tail) => W + encodeURIComponent(`台鐵${model}型${tail
 // ═══ 台鐵電聯車 ═══
 V('emu100', 'tra', 'emu', 'traE', ['EMU100 英國婆', 'EMU100', 'EMU100形', 'EMU100'],
   ['起步溫吞、加到高速很慢，早點放電門。', 'Gentle start, slow to build speed. Plan early.', '出足は穏やかで高速域が遅い。早めの操作を。', '출발이 느긋하고 고속 가속이 더딥니다.'],
-  { p: { accelStages: [['0-50', 1.41], ['0-120', 0.67]], vmaxKmh: 120, accelKmhs: 1.41, powerKw: 1275, cars: 5, lengthM: 101.8 }, g: { massT: 195, rideUnit: 'emu500', safety: 'atp' }, real: WEST, urls: [traEmu('EMU100')] })
+  { p: { accelStages: [['0-50', 1.41], ['0-120', 0.67]], vmaxKmh: 120, accelKmhs: 1.41, powerKw: 1275, cars: 5, lengthM: 101.8 }, g: { massT: 195, rideUnit: 'pp-e1000', safety: 'atp' }, real: WEST, urls: [traEmu('EMU100')] })
 V('emu200', 'tra', 'emu', 'traE', ['EMU200 原廠塗裝自強號', 'EMU200', 'EMU200形', 'EMU200'],
   ['三輛小編組、功率小，上坡要耐心。', 'Small three-car set with modest power.', '小ぶりな3両で非力。上り坂は辛抱。', '3량 소형 편성, 오르막은 인내가 필요해요.'],
-  { p: { vmaxKmh: 120, accelKmhs: 1.44, powerKw: 1000, cars: 3 }, d: { lengthM: 60 }, g: { massT: 125, rideUnit: 'emu500', safety: 'none' }, real: WEST, urls: [traEmu('EMU200')] })
+  { p: { vmaxKmh: 120, accelKmhs: 1.44, powerKw: 1000, cars: 3 }, d: { lengthM: 60 }, g: { massT: 125, rideUnit: 'pp-e1000', safety: 'none' }, real: WEST, urls: [traEmu('EMU200')] })
 V('emu300', 'tra', 'emu', 'traE', ['EMU300 義大利製自強號', 'EMU300', 'EMU300形', 'EMU300'],
   ['速控電門，停車全靠氣軔的拿捏。', 'Set the target speed; stop on air brakes only.', '速度指定式。停車は空気ブレーキ頼み。', '목표 속도 지정, 정차는 공기 제동만으로.'],
-  { p: { accelKmhs: 2.16, powerKw: 928, cars: 3, control: 'speedset' }, d: { vmaxKmh: 130, lengthM: 60, dynamic: 'none' }, g: { massT: 125, rideUnit: 'emu500' }, real: WEST, urls: [traEmu('EMU300')] })
+  { p: { accelKmhs: 2.16, powerKw: 928, cars: 3, control: 'speedset' }, d: { vmaxKmh: 130, lengthM: 60, dynamic: 'none' }, g: { massT: 125, rideUnit: 'pp-e1000' }, real: WEST, urls: [traEmu('EMU300')] })
 V('emu400', 'tra', 'emu', 'traE', ['EMU400 通勤電聯車', 'EMU400', 'EMU400形', 'EMU400'],
   ['老通勤車，電門反應慢半拍。', 'An old commuter set with a lazy throttle.', '旧型通勤車。ノッチの応答が一拍遅い。', '구형 통근차라 반응이 한 박자 늦어요.'],
   { p: { vmaxKmh: 110, powerKw: 1920, cars: 4 }, d: { lengthM: 80 }, g: { accelKmhs: 1.7, massT: 160, rideUnit: 'emu500' }, real: WEST, urls: [traEmu('EMU400')] })
@@ -218,12 +218,12 @@ like('emu800', 'emu800r', ['EMU800 增備反色版', 'EMU800 reversed livery', '
   { real: WIRED })
 V('emu900', 'tra', 'emu', 'traE', ['EMU900 區間車', 'EMU900', 'EMU900形', 'EMU900'],
   ['十輛長編組，對停車標要看準。', 'Ten cars long: aim your stop carefully.', '10両の長編成。停止位置は慎重に。', '10량 장대 편성, 정차 위치를 잘 보세요.'],
-  { p: { accelStages: [['0-50', 2.52], ['50-110', 1.44], ['110-130', 0.72]], vmaxKmh: 130, accelKmhs: 2.52, powerKw: 4000, cars: 10, lengthM: 205.6 }, d: { massT: 378.6, control: 'two' }, g: { serviceKmhs: 3.6, emergencyKmhs: 4.32, rideUnit: 'emu900' }, real: [...WEST, ...t('yilan pingtung')], urls: [traEmu('EMU900')] })
+  { p: { accelStages: [['0-50', 2.52], ['50-110', 1.44], ['110-130', 0.72]], vmaxKmh: 130, accelKmhs: 2.52, powerKw: 4000, cars: 10, lengthM: 205.6, control: 'speedset' }, d: { massT: 378.6 }, g: { serviceKmhs: 3.6, emergencyKmhs: 4.32, rideUnit: 'emu900' }, real: [...WEST, ...t('yilan pingtung')], urls: [traEmu('EMU900')] })
 like('emu900', 'emu900-rescue', ['EMU900 救援綠', 'EMU900 rescue green', 'EMU900形 救援グリーン', 'EMU900 구조 녹색'],
   ['救援主題塗裝，性能同 EMU900。', 'Rescue livery with EMU900 performance.', '救援テーマ塗装。性能はEMU900と同じ。', '구조 테마 도색, 성능은 EMU900과 같아요.'])
 V('emu1200', 'tra', 'emu', 'traE', ['EMU1200 紅斑馬', 'EMU1200', 'EMU1200形', 'EMU1200'],
   ['長而重的老自強，加速要有耐性。', 'A long, heavy veteran express set.', '長く重い旧型自強号。気長に加速。', '길고 무거운 옛 특급, 느긋하게 가속.'],
-  { p: { vmaxKmh: 120, accelKmhs: 1.44, powerKw: 3000, cars: 9 }, d: { lengthM: 180 }, g: { massT: 370, rideUnit: 'emu500' }, real: WEST, urls: [traEmu('EMU1200')] })
+  { p: { vmaxKmh: 120, accelKmhs: 1.44, powerKw: 3000, cars: 9 }, d: { lengthM: 180 }, g: { massT: 370, rideUnit: 'pp-e1000' }, real: WEST, urls: [traEmu('EMU1200')] })
 V('emu3000', 'tra', 'emu', 'traE', ['EMU3000 新自強', 'EMU3000', 'EMU3000形', 'EMU3000'],
   ['十二輛長編組，高速端很有勁。', 'Twelve cars with plenty of pull at speed.', '12両編成。高速域の伸びが良い。', '12량 편성, 고속에서도 힘이 좋아요.'],
   { p: { accelStages: [['0-30', 2.52], ['0-130', 1.08]], vmaxKmh: 130, accelKmhs: 2.52, serviceKmhs: 3.6, emergencyKmhs: 4.32, massT: 545, powerKw: 4560, cars: 12, lengthM: 245.7 }, d: { control: 'speedset' }, g: { rideUnit: 'emu3000' }, real: TRUNK, urls: [traEmu('EMU3000')] })
@@ -248,13 +248,13 @@ V('dr1000', 'tra', 'dmu', 'traD', ['DR1000 支線小車', 'DR1000 railcar', 'DR1
   { p: { vmaxKmh: 110, serviceKmhs: 2.45, emergencyKmhs: 2.45, brakeType: 'smee' }, d: { cars: 3, massT: 135, powerKw: 861, lengthM: 59.3 }, g: { accelKmhs: 1.5, rideUnit: 'dr1000' }, real: UNWIRED, urls: [traDmu('DR1000', '柴油客車')] })
 V('dr2700', 'tra', 'dmu', 'traD', ['DR2700 白鐵仔', 'DR2700 stainless railcar', 'DR2700形気動車', 'DR2700 스테인리스 동차'],
   ['不鏽鋼老柴客，催油門要早。', 'Vintage stainless DMU: power up early.', '古豪ステンレス車。加速は早めに。', '스테인리스 구형 동차, 일찍 가속하세요.'],
-  { p: { vmaxKmh: 100 }, d: { cars: 3, massT: 120, powerKw: 694, lengthM: 60.8 }, g: { accelKmhs: 1.5, rideUnit: 'dr1000' }, real: [...EAST, ...SOUTH], urls: [traDmu('DR2700', '柴油車')] })
+  { p: { vmaxKmh: 100 }, d: { cars: 3, massT: 120, powerKw: 694, lengthM: 60.8 }, g: { accelKmhs: 1.5, rideUnit: 'e200-chukuang' }, real: [...EAST, ...SOUTH], urls: [traDmu('DR2700', '柴油車')] })
 for (const [id, massT, label, say] of [
   ['dr2800', 116.5, 'DR2800', ['液聯起步、直聯跑高速，換檔是關鍵。', 'Converter to direct drive: the shift matters.', '変速から直結へ。切替が肝心。', '변속에서 직결로, 전환이 핵심.']],
   ['dr3000', 114, 'DR3000', ['三輛柴聯，低速有力、高速漸疲。', 'Strong low down, tiring at speed.', '低速は力強く、高速で伸び悩む。', '저속은 힘차고 고속은 힘이 빠져요.']],
 ]) {
   V(id, 'tra', 'dmu', 'traD', [`${label} 柴聯自強`, `${label} diesel express`, `${label}形ディーゼル特急`, `${label} 디젤 특급`], say,
-    { p: { vmaxKmh: 110, cars: 3 }, d: { massT, powerKw: 522, lengthM: 60.8 }, g: { accelKmhs: 1.5, rideUnit: 'dr1000' }, real: [...EAST, ...SOUTH], urls: [traDmu(label)] })
+    { p: { vmaxKmh: 110, cars: 3 }, d: { massT, powerKw: 522, lengthM: 60.8 }, g: { accelKmhs: 1.5, rideUnit: 'dr3100' }, real: [...EAST, ...SOUTH], urls: [traDmu(label)] })
 }
 V('dr3100', 'tra', 'dmu', 'traD', ['DR3100 柴聯自強', 'DR3100 diesel express', 'DR3100形ディーゼル特急', 'DR3100 디젤 특급'],
   ['九輛重聯柴聯，起步沉、煞車要提早。', 'Nine diesel cars: heavy start, brake early.', '9両の重連。出足は重く制動は早めに。', '9량 중련, 묵직하게 출발하니 일찍 제동.'],
@@ -286,7 +286,7 @@ like('e400', 'mingri', ['鳴日號經典車頭', 'The Future (classic locomotive
   { sets: [['mingricoach', 5], ['mingricoach', 8]], locoVmax: 110, real: eReal, urls: ['https://zh.wikipedia.org/wiki/%E9%B3%B4%E6%97%A5%E8%99%9F%E5%88%97%E8%BB%8A'] })
 V('e500', 'tra', 'loco-electric', 'traE', ['E500 新電力機車', 'E500 electric locomotive', 'E500形電気機関車', 'E500 전기기관차'],
   ['大馬力新車頭，起步輕鬆、小心空轉。', 'Lots of power: easy starts, watch wheelslip.', '大出力の新鋭。空転に注意。', '고출력 신형, 공전에 주의하세요.'],
-  { p: { vmaxKmh: 130, massT: 96, powerKw: 3888, tractiveKN: 280, lengthM: 20.8, safety: 'atp' }, g: { brakeType: 'ep', buildS: 1.5, releaseS: 2, dynamic: 'regen', rideUnit: 'e200-chukuang' }, loco: { sets: [['ppcoach', 12], ['juguang', 8], ['juguang', 6], ['mingricoach', 5]] }, real: [...WEST, ...EAST, ...SOUTH], urls: [traLoco('E500', '電力機車')] })
+  { p: { vmaxKmh: 130, massT: 96, powerKw: 3888, tractiveKN: 280, lengthM: 20.8, safety: 'atp' }, g: { brakeType: 'ep', buildS: 1.5, releaseS: 2, dynamic: 'regen', rideUnit: 'pp-e1000' }, loco: { sets: [['ppcoach', 12], ['juguang', 8], ['juguang', 6], ['mingricoach', 5]] }, real: [...WEST, ...EAST, ...SOUTH], urls: [traLoco('E500', '電力機車')] })
 
 // ═══ 柴油機車 ═══
 const dieselReal = [...t('pingtung south-link taitung')]
@@ -339,7 +339,7 @@ V('dt668', 'tra', 'steam', 'traD', ['DT668 蒸汽機車', 'DT668 steam locomotiv
   { p: { powerKw: 1044, tractiveKN: 166.7, lengthM: 19.7 }, d: { vmaxKmh: 85 }, g: { massT: 115, rideUnit: 'e200-chukuang' }, loco: { sets: [['juguang', 5], ['juguang', 8]] }, real: [...WEST, ...t('taitung')], urls: [steamWiki('DT650')] })
 V('tengyun', 'tra', 'steam', 'traD', ['騰雲號（1887）', 'Teng Yun (1887)', '騰雲号（1887年）', '텅윈호(1887)'],
   ['清代小火車，後面只掛兩節車。', 'A Qing-era miniature with two small cars.', '清代の小さな機関車。客車2両を牽く。', '청대의 작은 기관차, 객차 두 량을 끌어요.'],
-  { p: { massT: 16, tractiveKN: 22.6 }, g: { vmaxKmh: 40, powerKw: 80, lengthM: 6, rideUnit: 'e200-chukuang' }, loco: { sets: [['hinoki', 2], ['wufen', 2]] }, real: t('west-north'), urls: [W + encodeURIComponent('騰雲號')] })
+  { p: { massT: 16, tractiveKN: 22.6, lengthM: 6.5 }, g: { vmaxKmh: 40, powerKw: 80, rideUnit: 'e200-chukuang' }, loco: { sets: [['hinoki', 2], ['wufen', 2]] }, real: t('west-north'), urls: [W + encodeURIComponent('騰雲號')] })
 
 // ═══ 虛構車 ═══
 for (const [id, zh, en, ja, ko, say] of [
@@ -358,6 +358,11 @@ V('700t', 'thsr', 'hsr', 'hsr', ['700T 高鐵列車', 'THSR 700T', '台湾高鉄
 V('shinkansen0', 'thsr', 'hsr', 'hsr', ['0 系新幹線 21-5035', '0 Series Shinkansen 21-5035', '0系新幹線 21-5035', '0계 신칸센 21-5035'],
   ['圓鼻子元祖高鐵，加速慢、車重。', 'The round-nosed original: heavy and slow to go.', '丸鼻の元祖。重くて加速は緩やか。', '둥근 코의 원조, 무겁고 가속이 느려요.'],
   { p: { brakeCurve: { service: [[70, 2.6], [72, 2.4], [110, 2.4], [112, 1.9], [160, 1.9], [162, 1.5]], emergency: [[70, 3.8], [72, 3.5], [110, 3.5], [112, 2.8], [160, 2.8], [162, 2.1]] }, vmaxKmh: 220, accelKmhs: 1.2, serviceKmhs: 2.6, emergencyKmhs: 3.8, massT: 970, powerKw: 11840, cars: 16 }, d: { lengthM: 400 }, g: { rideUnit: 'thsr-700t' }, urls: ['https://ja.wikipedia.org/wiki/' + encodeURIComponent('新幹線0系電車')] })
+
+// 2026 年 8 月抵台、還在測試的新車。車重與出力沒有公開，沿用 700T；長度照頭車 27.35、中間車 25 公尺算
+Object.assign(like('700t', 'n700st', ['N700ST 新世代列車（尚未載客）', 'THSR N700ST (not yet in service)', '台湾高鉄N700ST（営業運転前）', '대만 고속철 N700ST(영업 전)'],
+  ['還在測試的新車，只有自由模式開得到。', 'Still in testing. Free play only.', '試運転中の新型。フリーモード限定。', '시운전 중인 신차, 자유 모드 전용.'],
+  { urls: ['https://www.thsrc.com.tw/ArticleContent/e1e25e6a-4139-44d4-ac30-3f9724f08310'] }), { lengthM: 304.7, sceneOnly: true })
 
 // ═══ 捷運 ═══
 const dorts = 'https://ebook.dorts.gov.taipei/ebook/no21/files/basic-html/'
@@ -466,7 +471,7 @@ const AMP = {
   emu800: 0.9, emu900: 0.9, emu3000: 0.85, temu1000: 0.9, temu2000: 0.9, 'xmas-sleigh': 0.5,
 }
 const TILT = { temu1000: 5, temu2000: 2 } // 公開資料
-const DRIVER = { ck101: 1.25, ck124: 1.4, ct250: 1.75, ct273: 1.75, dt668: 1.4, tengyun: 0.9, tsc346: 0.78 } // 動輪直徑
+const DRIVER = { ck101: 1.25, ck124: 1.4, ct250: 1.75, ct273: 1.75, dt668: 1.4, tengyun: 0.889, tsc346: 0.78 } // 動輪直徑
 
 // ── 把手 ───────────────────────────────────────────────
 // hands：[{ bind 接哪個操作, name 叫法, side 在司機哪一邊, kind 'tilt' 前後扳或 'turn' 平轉, names 段名, src }]
@@ -512,20 +517,20 @@ const LEVERS = [
   ['emu200', 'derived', { power: RR, brake: RR, reverser: RR }],
   ['emu300', 'public', { speedset: RR, brake: RR, reverser: RR }],
   ['emu500 temu1000', 'public', { speedset: RT, brake: RT, reverser: RR }],
-  // EMU3000 是兩支：公開的駕駛台照片與模擬機示意圖，都看得到鼓形定速把手和右側小台上的黑球軔把
-  ['emu600 emu700 emu800 temu2000 emu3000', 'public', { speedset: RT, brake: RR, reverser: RR }],
-  // EMU900 沒有看得清楚把手的照片，只有「電門與司軔閥兩支」的轉述，左右手是遊戲設定
-  ['emu900', 'game', { power: LT, brake: RT, reverser: RR }],
+  // EMU900、EMU3000 是兩支：公開的駕駛台照片看得到鼓形定速把手，和右側小台上的黑球軔把
+  ['emu600 emu700 emu800 emu900 temu2000 emu3000', 'public', { speedset: RT, brake: RR, reverser: RR }],
   ['dr1000 dr2700 dr2800 dr3000 dr3100', 'public', { brake: LR, reverser: RR, power: RR, gear: RR }],
   ['e1000', 'game', { brake: LT, power: RT, reverser: LR }],
   ['e100', 'game', { brake: LR, independent: LR, power: RT, reverser: RR }], ['e200', 'game', { power: LT, reverser: LR, brake: RR, independent: RR }],
-  ['e300', 'game', { brake: LR, independent: LR, power: RR, reverser: RR }], ['e400 e500', 'game', { brake: LT, independent: LT, power: RT, reverser: RR }],
+  ['e300', 'game', { brake: LR, independent: LR, power: RR, reverser: RR }], ['e400', 'game', { brake: LT, independent: LT, power: RT, reverser: RR }],
+  // E500、R200 的手位看臺鐵監造出國報告裡的駕駛台照片：左手軔機、右手主控制器
+  ['e500', 'public', { brake: LT, independent: LT, power: RT, reverser: RR }], ['r200', 'public', { brake: LT, independent: LT, power: RT, reverser: RT }],
   ['r100 s400', 'public', BLOCK], ['r20 r150 r180 s200', 'derived', BLOCK],
-  ['r200', 'game', { power: LT, brake: RT, independent: RT }], ['dhl100', 'game', { brake: LR, independent: RR, power: RT, reverser: RT }],
+  ['dhl100', 'game', { brake: LR, independent: RR, power: RT, reverser: RT }],
   ['ct250 ct273 dt668', 'derived', { power: RT, brake: RR, independent: RR, cutoff: LR }], ['ck124', 'derived', { power: RR, brake: RR, independent: RR, cutoff: LR }],
   ['ck101', 'game', { power: RR, brake: RR, independent: RR, cutoff: LT }], ['tengyun', 'game', { power: RR, brake: RR, cutoff: LT }],
   ['shay31', 'public', { power: LT, brake: RR, independent: RR, cutoff: LT }], ['tsc346', 'derived', { power: RR, brake: RR, cutoff: LT }],
-  ['700t', 'derived', { brake: LT, power: RT, reverser: RR }], ['shinkansen0', 'public', { brake: LR, power: RT, reverser: LT }],
+  ['700t n700st', 'derived', { brake: LT, power: RT, reverser: RR }], ['shinkansen0', 'public', { brake: LR, power: RT, reverser: LT }],
   ['c301 c321 c341 c371 c381 airportlocal airportexpress kaohsiung', 'public', { master: RT }], ['y100', 'public', { master: RT, reverser: RT }], ['taichung', 'game', { master: RT }],
   ['wenhu sanying xmas-sleigh', 'game', { master: LT }], ['val256', 'game', { master: RR }],
   ['danhai caf', 'public', { master: LT }], ['ankeng citadis', 'derived', { master: LT }],
@@ -555,10 +560,11 @@ for (const v of ALL) {
 
 // 沒有在跑定期班次的車（退役、保存、預備、虛構），選單排在後面
 const RESTING = new Set(('emu100 emu200 emu300 emu400 emu1200 xmas-emu3000 dr2700 dr2800 dr3000 e100 r20 r100 r150 s200 s400 dhl100 '
-  + 'ck101 ck124 ct250 ct273 dt668 tengyun shanhai pingyuan shinkansen0 cr381a shay31 xmas-sleigh').split(' '))
+  + 'ck101 ck124 ct250 ct273 dt668 tengyun shanhai pingyuan shinkansen0 cr381a shay31 xmas-sleigh n700st').split(' '))
 for (const v of ALL) v.active = !RESTING.has(v.id)
 
-export const VEHICLES = ALL
+// sceneOnly：只有自由模式挑得到，車庫、班表、挑戰與解鎖都不算它
+export const VEHICLES = ALL.filter((v) => !v.sceneOnly), SCENE_ONLY = ALL.filter((v) => v.sceneOnly)
 
 // 班表或舊資料用到、但不另立車種的代號
 export const ALIASES = {
@@ -569,8 +575,10 @@ export const ALIASES = {
 const index = new Map(ALL.map((v) => [v.id, v]))
 /** 車窗頁有畫車外的車款。其他車借用別款的車窗頁，車外看到的不是自己開的那一輛，就不切過去（E300、E400 跟 E200 同車體同塗裝） */
 export const OUTSIDE = new Set(('emu3000 temu1000 temu2000 e1000 dr3100 dr3000 dr2800 dr2700 dr1000 emu900 emu900-rescue emu800 emu800r emu700 emu500 '
-  + 'e200 e300 e400 blue haifeng shanlan mingri shanhai pingyuan 700t c301 c321 c341 c371 c381 cr381a wenhu y100 sanying '
-  + 'airportlocal airportexpress taichung kaohsiung danhai ankeng citadis caf dl25 dl38 dl39 dl45').split(' '));
+  + 'e200 e300 e400 blue haifeng shanlan mingri shanhai pingyuan 700t n700st c301 c321 c341 c371 c381 cr381a wenhu y100 sanying '
+  + 'airportlocal airportexpress taichung kaohsiung danhai ankeng citadis caf dl25 dl38 dl39 dl45 '
+  + 'e500 r20 r100 r150 r180 r200 dhl100 ck124 ct273 dt668 emu100 emu600 emu1200 '
+  + 'emu200 emu300 emu400 xmas-emu3000 e100 s200 s400 ck101 ct250 tengyun shinkansen0 val256 shay31 tsc346').split(' '));
 
 export const byId = (id) => index.get(id) || index.get(ALIASES[id]) || null
 
@@ -580,10 +588,10 @@ export function lineStatus(v, lineId) {
   return v.lines.includes(id) ? 'real' : v.allowed.includes(id) ? 'allowed' : null
 }
 export const vehiclesForLine = (lineId, { realOnly = false } = {}) =>
-  ALL.filter((v) => (realOnly ? lineStatus(v, lineId) === 'real' : lineStatus(v, lineId)))
+  VEHICLES.filter((v) => (realOnly ? lineStatus(v, lineId) === 'real' : lineStatus(v, lineId)))
 
 // 台鐵各線最陡的坡（‰）。掛太長的機車列車在坡上停下來就起不了步，那種編組不給選
-const STEEP = { 'tra-neiwan': 34, 'tra-shenao': 34, 'tra-pingxi': 29, 'tra-jiji': 26, 'tra-yilan': 24, 'tra-mountain': 23, 'tra-taitung': 23 }
+export const STEEP = { 'tra-neiwan': 34, 'tra-shenao': 34, 'tra-pingxi': 29, 'tra-jiji': 26, 'tra-yilan': 24, 'tra-mountain': 23, 'tra-taitung': 23 }
 export function consistsFor(v, lineId) {
   if (!v.consist || v.system !== 'tra') return v.consist
   const pull = v.loco.tractiveKN * v.loco.count * (v.kind === 'steam' ? 0.67 : 0.75), rise = ((STEEP[lineId.replace(/-[ab]$/, '')] ?? 22) + 2) / 1000

@@ -337,27 +337,30 @@
   }
 
   const CARS = {
-    "thsr-700t"({ b, k, m, room }) {
+    "thsr-700t"({ b, k, m, room }, old) { // old：0 系，椅布棕灰、行李架與端門沒有藍帶
+      const [cloth9, weave9] = old ? [0x8a7f74, 7] : [0x1c666d, 19], line9 = old ? 0xb9bec0 : 0x1272ad;
       // 頭枕布：從椅背頂端垂在前面，後面只收一小段。
       b.hide(b.pick(0xf0eee6)); const L = seats(b, 0x706f67, size(.36, .271, .045, .01), .407, -.101, -.101),
         grips = b.pick(0x405455, p => near(p.h, .18, .01)), cloth = [[.7935, -.034], [.7965, -.030], [.7965, -.008], [.783, .040], [.738, .0605], [.684, .0785], [.600, .0765], [.505, .0755]];
       b.hide(grips); b.hide(b.pick([0x283333, 0x939992], p => p.y > .95 && p.y < 1.15 && p.w < .05)); b.hide(b.pick([0x898477, 0x5c5c53]));
-      b.tint(b.pick(0x3f7d7d), 0x1c666d, 19); b.tint(b.pick(0xb0a995, size(.384, .593, .078, .01)), 0x1c666d, 19); b.tint(b.pick(0xe1dbcf), 0xe6e5e1); b.tint(b.pick(0x706f67), 0x4a4744, 8); b.tint(b.pick(0xd6cfb9), 0x5b5854, 8); b.tint(b.pick(0x82847c), 0x4d4b48);
+      b.tint(b.pick(0x3f7d7d), cloth9, weave9); b.tint(b.pick(0xb0a995, size(.384, .593, .078, .01)), cloth9, weave9); b.tint(b.pick(0xe1dbcf), 0xe6e5e1); b.tint(b.pick(0x706f67), 0x4a4744, 8); b.tint(b.pick(0xd6cfb9), 0x5b5854, 8); b.tint(b.pick(0x82847c), 0x4d4b48);
       b.hide(b.pick(0xffffff, p => p.type === 11 && near(p.w, .238, .01) && p.y < .8));
       b.bend(b.pick(0xffffff, p => p.type === 11 && near(p.w, .245, .004) && near(p.h, .122, .006)), (x, y, z, p) => [p.x + (x - p.x) * 1.26, p.y + .004 + (y - p.y) * 1.26, p.z + (z - p.z) * 1.26 + .0012]);
       for (const s of L) {
         const v = wobble(s), side = grips.find(g => Math.abs(g.z - s.z) < .15 && Math.abs(g.x - s.x) < .25);
-        k.at(s.m); k.strip(cloth, -.15 + v * .012, .15 + v * .012, 0xced1d0, 7);
+        k.at(s.m); k.strip(cloth, -.15 + v * .012, .15 + v * .012, old ? 0xeeebe2 : 0xced1d0, 7);
         if (side) k.lathe((s.x - side.x) * .93, .790, -.028, [[.018, -.02], [.018, .024], [.031, .036], [.034, .054], [.026, .070], [0, .075]], seg, 0x85827d, 8);
         k.at(behind(s, -.087));
         k.lathe(0, .551, .021, [[.037, 0], [.037, .012], [.031, .016], [0, .016]], seg, 0x74706a, 8, 2); k.lathe(0, .551, .0375, [[.021, 0], [0, .0005]], seg, 0x2c2a28, 4, 2); k.box(0, .541, .041, .012, .05, .010, 0x8b877f, 8);
         for (const e of [-1, 1]) k.box(e * .192, .150, .010, .013, .30, .022, 0x4d4a47, 8);
-        const a = -.097 + v * .03, c = a + .194, z = .031;
+        if (old) continue; const a = -.097 + v * .03, c = a + .194, z = .031;
         k.quad([a, .034, z], [c, .034, z], [c, .098, z], [a, .098, z], 0x73843c, 8); k.quad([a, .098, z], [c, .098, z], [c, .162, z], [a, .162, z], 0x9fb4c2, 8); k.quad([a, .162, z], [c, .162, z], [c, .258, z], [a, .258, z], 0xe4e6e3, 8);
         if (tier !== "light") { k.quad([a, .247, z + .001], [c, .247, z + .001], [c, .258, z + .001], [a, .258, z + .001], 0xe0b62c, 8); k.quad([a + .012, .210, z + .001], [a + .085, .210, z + .001], [a + .085, .232, z + .001], [a + .012, .232, z + .001], 0x3f8fa3, 8); }
       }
       // 行李架前緣的藍帶。
-      b.tint(b.pick(0x8c9698, p => p.d > 5 && p.y > 1.7), 0x1272ad, 9);
+      b.tint(b.pick(0x8c9698, p => p.d > 5 && p.y > 1.7), line9, 9);
+      // 0 系的窗簾收在窗與窗之間，粉紫色
+      if (old) { k.at(null); for (const p of b.pick(0xe1dbcf, p => p.y > 1 && p.y < 1.5 && p.h > .35 && p.d < .8)) for (let i = 0; i < 7; i++) k.box(p.x - Math.sign(p.x) * (.035 + i % 2 * .012), 1.18, p.z + (i - 3) * .034, .02, .74, .036, i % 2 ? 0xc79db0 : 0xb98ea3, 7); }
       // 兩側是整條發光燈板，中間是橫肋頂板。
       b.hide(b.pick([0x727c79, 0x606663], p => p.y > 2.2)); k.at(null); const [z0, z1] = room.z, H = 2.222;
       k.quad([-.31, H, z0], [.31, H, z0], [.31, H, z1], [-.31, H, z1], 0xd3d6d3, 21);
@@ -369,11 +372,11 @@
       room.lamp = [.335, .755, H - .01, 1.5];
       // 端門：淺灰門片、正中一條藍。
       for (const p of b.pick(0xb6b8af, size(.829, 1.872, .064, .01))) {
-        b.tint([p], 0x9aa0a3); const s = p.z < 0 ? 1 : -1, z = p.z + s * .036; k.box(p.x, .42, z, .30, .68, .008, 0x1272ad, 9); k.box(p.x, 1.765, z, .30, .16, .008, 0x1272ad, 9);
+        b.tint([p], 0x9aa0a3); const s = p.z < 0 ? 1 : -1, z = p.z + s * .036; if (old) continue; k.box(p.x, .42, z, .30, .68, .008, 0x1272ad, 9); k.box(p.x, 1.765, z, .30, .16, .008, 0x1272ad, 9);
       }
       room.chips = [.46, .024, 0xa7a49c, 0x80584c]; b.tint(b.pick(0x686d75, p => p.type === 6), 0x504f4e);
       plate(m, 10, 487, 488, 224, (g, w, h) => {
-        g.fillStyle = "#5b5854"; g.fillRect(0, 0, w, h); g.fillStyle = "#323437"; g.beginPath(); g.roundRect(4, 4, w - 8, h - 8, 12); g.fill(); const c = "#eceae4";
+        g.fillStyle = "#5b5854"; g.fillRect(0, 0, w, h); if (old) return; g.fillStyle = "#323437"; g.beginPath(); g.roundRect(4, 4, w - 8, h - 8, 12); g.fill(); const c = "#eceae4";
         write(g, "← 高雄・左營 方向", 92, 27, 21, c, 160); write(g, "For Kaohsiung, Zuoying", 92, 46, 11, c, 150, "center", 500); write(g, "台北・南港 方向 →", 398, 27, 21, c, 160); write(g, "For Taipei, Nangang", 398, 46, 11, c, 150, "center", 500);
         g.strokeStyle = "#d6322e"; g.lineWidth = 3.5; g.fillStyle = "#fff"; g.beginPath(); g.arc(206, 34, 13, 0, 7); g.fill(); g.stroke(); g.fillStyle = "#222"; g.fillRect(198, 32, 16, 4); g.beginPath(); g.moveTo(197, 25); g.lineTo(215, 43); g.stroke();
         write(g, "全車禁菸", 258, 28, 19, c, 74); write(g, "No Smoking", 258, 45, 11, c, 74, "center", 500);
@@ -496,6 +499,17 @@
     b.tint(b.pick([0x287860, 0x28665e], p => p.type === 16), 0x263b3d, 9); b.tint(b.pick(0x6c9881, p => p.type === 6), 0x4d7056);
     for (const q of straps) triangle(q, 0xf4bd21, 0xd9c79c);
   };
+  // EMU600 跟 EMU500 同一種車廂：椅子是寶藍絨布，地板亮一點的綠，握把米白
+  CARS.emu600 = ({ b, straps }) => {
+    b.tint(b.pick([0x287860, 0x28665e], p => p.type === 16), 0x21418f, 9); b.tint(b.pick(0x6c9881, p => p.type === 6), 0x4f8a62);
+    for (const q of straps) triangle(q, 0xf4bd21, 0xe6e0c8);
+  };
+  // EMU400：奶油色側板與車頂，墨綠長椅、亮綠地板、米色三角握把
+  CARS.emu400 = ({ b, straps }) => {
+    b.tint(b.pick([0x287860, 0x28665e], p => p.type === 16), 0x24473c, 9); b.tint(b.pick(0x6c9881, p => p.type === 6), 0x587f4e);
+    for (const q of straps) triangle(q, 0xf4bd21, 0xe0d3ab);
+  };
+  CARS.shinkansen0 = o => CARS["thsr-700t"](o, true);
   // 圓環換成圓角三角形的握把，尖端朝上、底邊水平。
   function triangle(q, from, color, big = 1) {
     const L = q.b.pick(from, p => p.h > .09), k = new Kit(), n = { fine: 7, standard: 5, light: 3 }[tier], side = Math.sign(q.mesh.parent.position.x) || 1, P = [];
@@ -837,7 +851,8 @@
 
   // ───────────────────────── 掛上與拆下 ─────────────────────────
   // 台鐵的對號車由班次決定車款（trip23.stock），客室另外照 coach.mjs 做；藍皮普快跟莒光號共用底子，內裝各自不同。
-  const stock = () => window.trip23?.stock, id = () => stock()?.salon || window.ride?.state?.fleet39?.id;
+  const LEND = { emu600: "emu500", emu400: "emu500", shinkansen0: "thsr-700t" };
+  const stock = () => window.trip23?.stock, chosen = new URLSearchParams((window.frameElement?.src || '').split('?')[1]).get('body'), id = () => stock()?.salon || (m => m && m === LEND[chosen] ? chosen : m)(window.ride?.state?.fleet39?.id); // 借同一種車廂、自己上色的車；車款看外框的網址，頁面自己的網址開起來就被改寫過
   function measure(b, group) {
     const F = [...b.runs.keys()].flatMap(h => b.pick(h, p => p.type === 6 && p.w * p.d > .2)), room = { floor: 0, z: [99, -99], half: 0, lamp: null, chips: null, top: null };
     for (const p of F) { room.z[0] = Math.min(room.z[0], p.lo[2]); room.z[1] = Math.max(room.z[1], p.hi[2]); room.half = Math.max(room.half, Math.abs(p.lo[0]), Math.abs(p.hi[0])); }
