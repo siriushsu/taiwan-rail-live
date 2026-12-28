@@ -6411,6 +6411,8 @@ const takeEarlyMore = (() => {
       <details class="foot-more">
         <summary>完整更新歷史（依主題分類）</summary>
         <ul class="foot-list">
+        <li data-cl="driveflicker1228"><span class="d">12/28</span><span>開列車：有些 Android 手機直拿選「橫著玩」後，畫面會一直閃、或只剩上半截，修好了。</span></li>
+        <li data-cl="mrtjavoice1228"><span class="d">12/28</span><span>北捷 105 站、機捷 17 站、高捷 4 站、台鐵 3 站的日語報站重錄了：站名改用日文漢字的讀音，例如板橋念「ばんきょう」，北捷和機捷盡量跟車上廣播念得一樣。高鐵、輕軌、三鶯線另有 5 站改成跟北捷一致。「開列車」裡可以打開日語報站。</span></li>
         <li data-cl="platformoff1228"><span class="d">12/28</span><span>「到月台坐坐」：搭北捷的車時，「下一站下車」有時不會出現，修好了。台鐵新城、左營也能從車站看板走上月台了。</span></li>
         <li data-cl="wayside1228"><span class="d">12/28</span><span>列車視角和開列車的沿線設備重做：電車線與電桿、台鐵號誌機與站場門架、平交道警示燈。淡海、安坑和高雄輕軌的路口，也有了列車號誌和黃色鋪面。</span></li>
         <li data-cl="trakeelung1228"><span class="d">12/28</span><span>台鐵：從基隆開出的車，比較不會停在半路空等、擋住後面的車。</span></li>
@@ -8475,7 +8477,7 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1224g：列車視角的車外視角擴到全部有車內的車款（台鐵、高鐵、捷運、輕軌、林鐵），塗裝、座椅、乘客、車燈與窗光跟車內一致。
 // v1224h：列車視角沿線的汽機車、道路與夜間街景、橋端接好、環島車進出臺北；車站標記整理；捷運停車點對到月台；高鐵當天加開班次依官網公告自動補班；軌道淡化也畫轉乘環。
 // v1225a：護照的巡軌島民稱號、路線完乘寫出還差哪一段；海風號改認冬季車次；列車視角車外視角補三款、林鐵與雪橇進場先對時；手機記憶體不夠時列車視角改用只載一個系統的頁面；列車視角的海風號與山嵐號、捷運與輕軌停車點；地景地圖臺中重蓋；列車視角沿線街景第四輪。
-const BUILD = 'v1228e';
+const BUILD = 'v1228g';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好

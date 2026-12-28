@@ -379,11 +379,14 @@ const widths = [360, 375, 414, 768];
 // 12/28：高鐵臺鐵 platformrail1227、捷運補齊 platformfill1227、月台走路禮讓 crowdflow1227。
 // 12/28：地景地圖河口與高鐵大漢溪岸邊 riverbank1228。
 // 12/28：開列車路邊行人偶爾不出現 drivefolk1228。
+// 12/28：北捷、機捷、高捷、台鐵等日語報站重錄 mrtjavoice1228。
 // 12/28：北捷車上的下車鈕、新城與左營的看板 platformoff1228。
 // 12/28：基隆開出的台鐵車不在七堵空等 trakeelung1228。
 // 12/28：沿線設備照實景重做 wayside1228。
 // 12/28 併 platformoff1228
-const expectedHistoryCount = 929;
+// v1228e 併入主線的北捷日語報站
+// 12/28：Android 直拿橫著玩的畫面閃爍 driveflicker1228。
+const expectedHistoryCount = 931;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
