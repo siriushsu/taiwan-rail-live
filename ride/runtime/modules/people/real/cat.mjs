@@ -6,8 +6,8 @@ export const COATS = {
   grey: ['#a39b8c', '#3f3a35', .55, '#a9b04a', 0], orange: ['#dba066', '#a9602c', .6, '#c79a3a', 0], brown: ['#9a7f5f', '#3b2d22', .35, '#9aa543', 0],
   tuxedo: ['#24221f', '#1b1917', 1, '#b7a63c', 1], black: ['#25221f', '#1c1a18', 0, '#c9a03a', 1], calico: ['#efe9df', '#33291f', .8, '#a8a043', 2],
 };
-export async function createCats(T, { lite = false } = {}) {
-  const r = await fetch(new URL('cat.bin', HERE)); if (!r.ok) throw Error('cat.bin ' + r.status); const b = await r.arrayBuffer(), n = new DataView(b).getUint32(0, true), list = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), at = 4 + n, forms = new Map();
+export async function createCats(T, { lite = false, priority = 'auto' } = {}) {
+  const r = await fetch(new URL('cat.bin', HERE), { priority }); if (!r.ok) throw Error('cat.bin ' + r.status); const b = await r.arrayBuffer(), n = new DataView(b).getUint32(0, true), list = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), at = 4 + n, forms = new Map();
   for (const h of list) {
     const V = new DataView(b, at + h.v, h.n * 24), P = new Float32Array(h.n * 3), N = new Int8Array(h.n * 4), K = new Float32Array(h.n * 4), F = new Float32Array(h.n * 4);
     for (let i = 0; i < h.n; i++) { const o = i * 24; for (let c = 0; c < 3; c++) { P[i * 3 + c] = V.getInt16(o + c * 2, true) / 32767 * .5; N[i * 4 + c] = V.getInt8(o + 6 + c); F[i * 4 + c] = V.getInt16(o + 14 + c * 2, true) / 32767 * .1; } F[i * 4 + 3] = V.getUint8(o + 20); K[i * 4] = V.getUint8(o + 9); K[i * 4 + 1] = V.getUint8(o + 10) / 255; K[i * 4 + 2] = V.getUint8(o + 11) / 255; K[i * 4 + 3] = V.getInt16(o + 12, true) / 32767; }

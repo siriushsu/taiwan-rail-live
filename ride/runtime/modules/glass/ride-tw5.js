@@ -455,14 +455,15 @@
     draw(renderer, post) {
       let m = this.mats.get(post);
       if (!m || m.src !== post.fragmentShader) {
-        const fs = post.fragmentShader; m?.mat.dispose();
+        // 板南線、松山新店線的後製沒有另存原始畫面，直接再讀一次。
+        const fs = post.fragmentShader, raw = fs.includes("vec4 scene53=") ? "scene53.rgb" : "texture2D(picture,uv).rgb"; m?.mat.dispose();
         m = {
           src: fs,
           mat: new T.ShaderMaterial({
             uniforms: { ...post.uniforms, glass: { value: 0 }, wetSoft: this.last }, vertexShader: post.vertexShader,
             fragmentShader: fs.replace(
               MARK,
-              "if(!(color.r+color.g+color.b<1e4))color=vec3(0.);" + MARK + "color+=min(max(vec3(0.),scene53.rgb-mix(1.05,.62,night))*mix(.42,.95,night),vec3(4.));"
+              "if(!(color.r+color.g+color.b<1e4))color=vec3(0.);" + MARK + `color+=min(max(vec3(0.),${raw}-mix(1.05,.62,night))*mix(.42,.95,night),vec3(4.));`
             ),
             depthTest: false, depthWrite: false, toneMapped: false
           })

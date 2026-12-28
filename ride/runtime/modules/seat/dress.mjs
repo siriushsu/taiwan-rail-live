@@ -27,13 +27,35 @@ export function ruler(T, world, reach) {
   const v = new T.Vector3(), F = []; for (let s = -reach; s <= reach; s++) { const a = world(s, 0, 0, new T.Vector3()), b = world(s + .5, 0, 0, v).clone().sub(a).multiplyScalar(2), c = world(s, 1, 0, v).clone().sub(a); F.push([a.x, a.y, a.z, b.x, b.z, c.x, c.z]); }
   const mid = F[reach]; return (p, out) => { let i = clamp(Math.round((p.x - mid[0]) * mid[3] + (p.z - mid[2]) * mid[4]) + reach, 0, F.length - 1); for (let k = 0; k < 3; k++) { const f = F[i], d = (p.x - f[0]) * f[3] + (p.z - f[2]) * f[4]; const n = clamp(i + Math.round(d), 0, F.length - 1); if (n === i) break; i = n; } const f = F[i], x = p.x - f[0], z = p.z - f[2]; out[0] = i - reach + x * f[3] + z * f[4]; out[1] = x * f[5] + z * f[6]; out[2] = p.y - f[1]; return out; };
 }
+// 從月台地磚底下冒出頭的東西（高架橋面邊緣的擋水緣）：月台範圍內露出來的頂點壓到地磚下，其餘原封不動
+export function tuck(T, mesh, find, [s0, s1, j0, j1], high, to) {
+  const P = mesh.geometry.attributes.position, v = new T.Vector3(), q = [0, 0, 0]; let n = 0; mesh.updateWorldMatrix(true, false); const m = mesh.matrixWorld, e = m.elements, k = Math.hypot(e[4], e[5], e[6]) || 1;
+  for (let i = 0; i < P.count; i++) { find(v.fromBufferAttribute(P, i).applyMatrix4(m), q); if (q[0] < s0 || q[0] > s1 || q[1] < j0 || q[1] > j1 || q[2] <= to || q[2] > high) continue; P.setY(i, P.getY(i) - (q[2] - to) / k); n++; }
+  if (n) P.needsUpdate = true; return n;
+}
 // 拿掉外框符合條件的三角形，其餘原封不動
 export function strip(T, mesh, find, test) {
   const g = mesh.geometry, P = g.attributes.position, I = g.index, n = I ? I.count : P.count, v = new T.Vector3(), L = new Float32Array(P.count * 3), q = [0, 0, 0]; mesh.updateWorldMatrix(true, false);
   for (let i = 0; i < P.count; i++) { find(v.fromBufferAttribute(P, i).applyMatrix4(mesh.matrixWorld), q); L.set(q, i * 3); }
   const keep = []; let gone = 0;
   for (let i = 0; i < n; i += 3) { const k = [0, 1, 2].map(d => I ? I.getX(i + d) : i + d), a = [0, 1, 2].map(c => Math.min(L[k[0] * 3 + c], L[k[1] * 3 + c], L[k[2] * 3 + c])), b = [0, 1, 2].map(c => Math.max(L[k[0] * 3 + c], L[k[1] * 3 + c], L[k[2] * 3 + c])); if (test(a, b, k, L)) gone++; else keep.push(...k); }
-  if (gone) { mesh.geometry = g.clone(); mesh.geometry.setIndex(keep); } return gone;
+  // 月台門的門扇每次開關都會改原本那份頂點，留著同一份才跟著動；複製一份的話門就永遠關著
+  if (gone) { mesh.geometry = / leaf-/.test(mesh.name) ? Object.entries(g.attributes).reduce((G, [k, a]) => G.setAttribute(k, a), new T.BufferGeometry()) : g.clone(); mesh.geometry.setIndex(keep); } return gone;
+}
+// 在樓板上真的切出一個洞：高度在 low 到 high 之間的面，落在 [s0, s1, j0, j1] 裡的部分拿掉，外面的留著
+export function carve(T, mesh, find, [s0, s1, j0, j1], low, high) {
+  const g = mesh.geometry, P = g.attributes.position, I = g.index, n = I ? I.count : P.count, v = new T.Vector3(), L = new Float32Array(P.count * 3), q = [0, 0, 0]; mesh.updateWorldMatrix(true, false);
+  for (let i = 0; i < P.count; i++) { find(v.fromBufferAttribute(P, i).applyMatrix4(mesh.matrixWorld), q); L.set(q, i * 3); }
+  const side = [[0, s0, -1], [0, s1, 1], [1, j0, -1], [1, j1, 1]], keep = [], born = []; // born：新的頂點＝原本三個頂點各佔多少
+  const cut = (poly, [c, at, way], out) => { const r = [], d = p => (p[c] - at) * way * (out ? 1 : -1); for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length], x = d(a), y = d(b); if (x >= 0) r.push(a); if (x > 0 && y < 0 || x < 0 && y > 0) { const k = x / (x - y); r.push(a.map((e, m) => e + (b[m] - e) * k)); } } return r.length > 2 ? r : null; };
+  for (let i = 0; i < n; i += 3) {
+    const k = [0, 1, 2].map(d => I ? I.getX(i + d) : i + d), at = c => k.map(e => L[e * 3 + c]), S = at(0), J = at(1), H = at(2);
+    if (Math.min(...H) < low || Math.max(...H) > high || Math.max(...S) <= s0 || Math.min(...S) >= s1 || Math.max(...J) <= j0 || Math.min(...J) >= j1) { keep.push(...k); continue; }
+    let rest = k.map((e, m) => [S[m], J[m], +(m === 0), +(m === 1), +(m === 2)]); for (const e of side) { const o = rest && cut(rest, e, true); if (o) for (let m = 1; m < o.length - 1; m++) for (const w of [o[0], o[m], o[m + 1]]) { keep.push(P.count + born.length); born.push([k, w]); } rest = rest && cut(rest, e, false); }
+  }
+  if (keep.length === n && !born.length) return 0;
+  const G = new T.BufferGeometry(); for (const [name, A] of Object.entries(g.attributes)) { const z = A.itemSize, whole = !A.isInterleavedBufferAttribute && A.array, B = new (whole ? whole.constructor : Float32Array)((P.count + born.length) * z), N = new T.BufferAttribute(B, z, whole ? A.normalized : false); if (whole) B.set(whole.subarray(0, P.count * z)); else for (let i = 0; i < P.count; i++) for (let c = 0; c < z; c++) B[i * z + c] = A.getComponent(i, c); born.forEach(([k, w], i) => { for (let c = 0; c < z; c++) N.setComponent(P.count + i, c, A.getComponent(k[0], c) * w[2] + A.getComponent(k[1], c) * w[3] + A.getComponent(k[2], c) * w[4]); }); G.setAttribute(name, N); }
+  G.setIndex(keep); G.boundingSphere = g.boundingSphere; G.boundingBox = g.boundingBox; mesh.geometry = G; return born.length || 1;
 }
 // 沿線幾個位置，月台面從 from 往外鋪到哪裡：只掃一遍三角形，不用射線
 export function floorEdge(T, meshes, find, ss, from) {

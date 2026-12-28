@@ -16,6 +16,7 @@
   for (const key of ['stop','tw1at','tw1lat','tw1lon','tw1wx',...(input.has('drive') ? ['drive','unit','at'] : [])]) {
     if (input.has(key)) q.set(key, input.get(key));
   }
+  if (input.get('view') === 'salon') q.set('view', 'salon');
   for (const key of ['trees', 'twilight']) if (input.get(key) === '0') q.set(key, '0');
   // 地圖已在跟車朗讀。車包只播放報站與提示音，避免另起同一則故事。
   if (window.frameElement?.closest('#en1Ride')) q.set('story50', '0');

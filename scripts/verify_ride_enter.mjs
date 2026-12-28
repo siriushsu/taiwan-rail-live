@@ -155,7 +155,7 @@ async function filming(page) {
 const darkness = (page, list) => page.evaluate(async list => {
   const c = new OffscreenCanvas(64, 40), g = c.getContext('2d', { willReadFrequently: true }), out = [];
   for (const data of list) {
-    const image = await createImageBitmap(await (await fetch('data:image/jpeg;base64,' + data)).blob());
+    const image = await createImageBitmap(new Blob([Uint8Array.from(atob(data), c => c.charCodeAt(0))], { type: 'image/jpeg' }));
     g.drawImage(image, 0, 0, 64, 40);
     const px = g.getImageData(0, 0, 64, 40).data, bins = new Map(), dark = [];
     for (let i = 0; i < px.length; i += 4) {

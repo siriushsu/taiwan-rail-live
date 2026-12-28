@@ -3,7 +3,7 @@ import { maker } from './dress.mjs';
 
 const STEEL = 0xb9bfc3, DARK = 0x8d959a, GAP = .57;
 
-export function addBenches({ T, scene, world, grid, side, wells, at }) { // at：照實際平面，背靠背擺在這幾個位置
+export function addBenches({ T, scene, world, grid, side, wells, at, wave }) { // at：照實際平面，背靠背擺在這幾個位置；wave：橫擺的波浪形石椅，沒有椅背，兩頭各坐一個人
   const K = maker(T, world), list = [], { free, width, reach, mark } = grid;
   const mouth = s => (wells || []).some(w => (w.s - s) * w.dir > -.5 && (w.s - s) * w.dir < 3.2); // 樓梯口前面留空
   const roomy = (s, j, way) => { for (let a = -1.5; a <= 1.5; a += .25) for (const b of [-.5, -.25, 0, .25, .5]) if (!free(s + a, j + b)) return false; return [-.8, 0, .8].every(a => [.75, 1.1].every(b => free(s + a, j - way * b))); };
@@ -23,7 +23,10 @@ export function addBenches({ T, scene, world, grid, side, wells, at }) { // at�
   };
   // 由站中心往兩頭找，每組至少隔 11 公尺；寬的月台背靠背，窄的一律面向本線
   const put = [];
-  for (const s of at || []) { const j = width(s) / 2; chair(s, j - .33, 1); chair(s, j + .33, -1); }
+  const ripple = s => { const m = width(s) / 2, L = 1.06, n = 22, P = Array.from({ length: n + 1 }, (_, i) => { const t = i / n * 2 - 1, a = Math.PI * 1.15, d = Math.atan2(.27 * a * Math.cos(t * a), L), c = [s + .27 * Math.sin(t * a), m + t * L]; return [-1, 1].map(k => [c[0] + k * .22 * Math.cos(d), c[1] - k * .22 * Math.sin(d)]); });
+    for (let i = 0; i < n; i++) { const [a, b] = P[i], [c, d] = P[i + 1]; K.quad([...a, .45], [...b, .45], [...d, .45], [...c, .45], i % 8 === 7 ? 0x9a9c9d : 0xa9abac); for (const [p, q] of [[a, c], [d, b]]) K.quad([...p, 0], [...q, 0], [...q, .45], [...p, .45], 0x85888a); } for (const [p, q] of [P[0], P[n]]) K.quad([...p, 0], [...q, 0], [...q, .45], [...p, .45], 0x7c7f81);
+    for (const k of [-1, 1]) list.push({ s: s + .27 * Math.sin(k * Math.PI * .92), j: m + k * (L - .22), y: .45, w: .5, way: -k }); mark(s - .5, s + .5, m - L, m + L); };
+  for (const s of at || []) { const j = width(s) / 2; if (wave) { ripple(s); continue; } chair(s, j - .33, 1); chair(s, j + .33, -1); }
   if (!at) for (let d = 4; d < reach - 6 && put.length < 10; d += .5) for (const s of [d, -d]) {
     if (put.some(x => Math.abs(x - s) < 11) || mouth(s)) continue;
     const w = width(s);

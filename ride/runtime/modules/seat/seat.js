@@ -6,7 +6,7 @@
   // home 是一坐下的椅子：沿線離站中心多遠、面向本線（1）還是另一側（-1）；clear 是另一側要讓出視野的範圍；yaw 是一坐下先看偏左（負）還是偏右。
   // both 是兩側都有風景、場景裡的長椅卻只朝一邊的車站：隔一組轉過去
   // 沒寫在這裡的車站由 best() 挑：離站中心近、面向本線、眼前沒有東西擋著的椅子
-  const SITES = { sandiaoling: { kind: 'tra', scenic: true, wall: true, home: [-75, 1], yaw: [-36, -38], tilt: 2 }, shifen: { kind: 'tra', scenic: true, home: [-9, 1], yaw: [-46, -62], tilt: 2 }, fulong: { kind: 'tra', scenic: true, home: [-14, 1], yaw: [-32, -40], tilt: 2 }, pingtung: { kind: 'tra', scenic: true, home: [-26, 1], yaw: [46, 56], tilt: 2 }, dahu: { kind: 'metro', scenic: true, home: [0, 1], yaw: [58, 64], tilt: 3 }, hongshulin: { kind: 'metro', scenic: true, home: [-38, 1], yaw: [-40, -48], tilt: 3 }, daanpark: { kind: 'metro', scenic: true, home: [0, 1], yaw: [-32, -40], tilt: 2 }, dali: { kind: 'tra', home: [-11, -1], yaw: [-35, -34], tilt: 3, both: true, clear: { s: 80, j: [8, 48], top: -2.7 }, guest: { kind: 'lady', s: 9, way: -1 }, cats: [{ s: -5, coat: 'orange', pose: 'sit' }] }, yuanshan: { kind: 'metro', home: [4.5, 1], yaw: [-32, -42], guest: { kind: 'hero', s: 9.5, j: 2.2, way: 1 } } };
+  const SITES = { sandiaoling: { kind: 'tra', scenic: true, wall: true, home: [-75, 1], yaw: [-36, -38], tilt: 2 }, shifen: { kind: 'tra', scenic: true, home: [-9, 1], yaw: [-46, -62], tilt: 2 }, fulong: { kind: 'tra', home: [-14, 1], yaw: [-32, -40], tilt: 2 }, pingtung: { kind: 'tra', scenic: true, home: [-26, 1], yaw: [46, 56], tilt: 2 }, dahu: { kind: 'metro', scenic: true, home: [0, 1], yaw: [58, 64], tilt: 3 }, hongshulin: { kind: 'metro', scenic: true, home: [-38, 1], yaw: [-40, -48], tilt: 3 }, daanpark: { kind: 'metro', scenic: true, home: [0, 1], yaw: [-32, -40], tilt: 2 }, dali: { kind: 'tra', home: [-11, -1], yaw: [-35, -34], tilt: 3, both: true, clear: { s: 80, j: [8, 48], top: -2.7 }, guest: { kind: 'lady', s: 9, way: -1 }, cats: [{ s: -5, coat: 'orange', pose: 'sit' }] }, yuanshan: { kind: 'metro', home: [4.5, 1], yaw: [-32, -42], guest: { kind: 'hero', s: 9.5, j: 2.2, way: 1 } } };
   // best() 挑到的椅子正對著電梯間、扶手或柱子的車站：路線與站序 → 改坐哪一張，home 與 yaw 的寫法同上
   const START = { 'mrt-Y-a/1': { home: [-34.3, 1], yaw: [32, 40] }, 'mrt-Y-a/2': { home: [33.7, 1], yaw: [32, 40] }, 'mrt-Y-a/3': { home: [-22.8, 1], yaw: [-32, -40] }, 'mrt-Y-a/7': { home: [33.8, 1], yaw: [32, 40] }, 'mrt-Y-a/8': { home: [-5.7, 1], yaw: [-32, -40] }, 'mrt-Y-a/9': { home: [2.15, 1], yaw: [32, 40] }, 'mrt-BR-a/5': { home: [4.11, 1], yaw: [32, 40] }, 'mrt-BR-a/9': { home: [-6.2, 1], yaw: [-32, -40] }, 'mrt-BR-a/14': { home: [-13, 1], yaw: [32, 40] }, 'mrt-BR-a/20': { home: [-36.5, 1], yaw: [-32, -40] }, 'mrt-R-a/17': { home: [11.1, 1], yaw: [32, 40] }, 'mrt-R-a/20': { home: [52.12, 1], yaw: [32, 40] }, 'mrt-R-a/26': { home: [-16.78, 1], yaw: [32, 40] }, 'mrt-R_XBT-a/0': { home: [9.78, 1], yaw: [32, 40] }, 'mrt-BL-a/21': { home: [43.28, 1], yaw: [32, 40] }, 'sanying-LB-a/8': { home: [-.6, 1], yaw: [32, 40] } };
   const query = new URLSearchParams(location.search), name = query.get('seat'), site = SITES[name] || /^[a-z]+$/.test(name || '') && { kind: /\/tra\//.test(location.pathname) ? 'tra' : 'metro', ...START[query.get('line') + '/' + query.get('stop')] };
@@ -23,18 +23,28 @@
   let T = null, trip = null, end = null, trains = null, gate = null, grid = null, seats = [], live = false, failed = null, last = 0;
   // up 是站廳（見 hall.mjs），walk 是人現在所在那一層能走的地方
   let up = null, walk = null, stop = null; // stop：沒有站廳的小站，月台上的驗票機
-  let told, refuse, dressed = null, rain = null, lightsOut = null, strip = null, bounds = null, long9 = false; // bounds：月台比資料寫的短時，從哪裡到哪裡站得了人
+  let shown = false, told, refuse, dressed = null, rain = null, shade = null, plain = null, film = null, lightsOut = null, glass = null, strip = null, bounds = null, cabin = null, kit0 = null, long9 = false; // bounds：月台比資料寫的短時，從哪裡到哪裡站得了人
   const ready = new Promise((ok, no) => { told = ok; refuse = no; });
   const me = { s: 0, j: 0, y: 0, lv: 0, ride: false, h: SIT, yaw: 0, pitch: 0, seat: null, path: null, turn: 0, lean: 0, step: 0, act: null, fov: 0, out: 0, turned: .6, who: 'w2', pose: '', face: false };
   // 第三人稱與拍照。k 是鏡頭退出去的程度，d 是現在離人多遠，far 是想要的遠近，lens 是鏡頭倍率
   const view = { third: false, photo: false, k: 0, d: 1, o: 0, veer: 0, calm: 1, far: 1, lens: 1, zoom: 1 };
-  const hold = { fwd: 0, side: 0 };
+  const hold = { fwd: 0, side: 0, fast: false };
+  const quick = () => view.third ? 3 : 4.2; // 快走最快幾公尺／秒；看得到人的時候慢一點，腳步才跟得上
 
   // ── 只留站台場景：不預載下一站間，也不讓本車的頭燈照進月台 ──
   Object.defineProperty(window, 'prep90', { configurable: true, get: () => () => new Promise(() => {}), set() {} });
   const css = document.createElement('style');
   css.textContent = 'html.seat90 body>*:not(canvas):not(#boot){opacity:0!important;pointer-events:none!important}html.seat90 #boot{background:#0c1b27}';
   document.head.append(css);
+
+  // ── 先載 ──
+  // 車包載入要好幾秒。後面一定會用到、又跟場景無關的檔案這時就一起抓，不要等前一個做完才抓下一個。抓不到沒關係，用到時會再抓一次
+  const small = () => matchMedia('(pointer:coarse)').matches || innerWidth < 700, tool = u => import(new URL(u, document.baseURI)), part = u => import(new URL(u, base)), json = u => fetch(new URL('../../../../' + u, base)).then(r => r.json());
+  const early = { names: json('i18n/stations.json'), rank: site.kind === 'tra' ? json('data/tra_station_class.json') : null, days: json('data/tw_daytype.json').catch(() => null), flow: part('../people/real/flow.mjs'), trtc: site.kind === 'metro' ? fetch(new URL('../people/real/trtc-flow.json', base)).then(r => r.json()).catch(() => null) : null,
+    crowd: Promise.all([tool('three.js'), part('../people/real/crowd.mjs')]).then(([T, m]) => m.loadCrowd(T, small())) };
+  for (const u of ['dress.mjs', 'hall.mjs', 'ads.mjs', 'trains.mjs', 'gate.mjs', 'signs.mjs', 'shade.mjs', 'bench.mjs', ...(site.scenic ? ['scenic.mjs'] : [])]) part(u).catch(() => {});
+  for (const u of ['fleet/c137/sizes.mjs', 'fleet/c137/fleet.mjs', ...(site.kind === 'tra' ? ['trip/feed.mjs', 'fleet/meet-map.mjs', 'fleet/convoy.mjs', 'fleet/lanes.mjs'] : ['fleet/stock90.js'])]) tool(u).catch(() => {});
+  for (const k in early) early[k]?.catch(() => { early[k] = null; });
   document.documentElement.classList.add('seat90');
 
   // ── 時刻：地圖每秒數次送來，中間自己補 ──
@@ -240,7 +250,7 @@
   function route(a, b, G = walk) {
     if (clear(a, b, G)) return [b];
     const { ns, nj, reach, free, lo = 0 } = G, key = p => Math.floor((p[0] + reach) / CELL) * nj + Math.floor((p[1] - lo) / CELL), mid = k => [(Math.floor(k / nj) + .5) * CELL - reach, (k % nj + .5) * CELL + lo];
-    const start = key(b), goal = key(a), came = new Int32Array(ns * nj).fill(-1), line = [start]; came[start] = start;
+    const start = key(b), goal = key(a), came = new Int32Array(ns * nj).fill(-1), line = [start]; if (!(start in came && goal in came)) return null; came[start] = start; // 起點或終點在月台外面就不找，不然繞不出來
     for (let i = 0; i < line.length && came[goal] < 0; i++) {
       const k = line[i], x = Math.floor(k / nj), y = k % nj;
       for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
@@ -265,6 +275,7 @@
   // 第 lv 層：0 月台，1 站廳；中間還有一層的站，1 是中間、2 是大廳
   // 月台旁邊接側廳的站（up.nodes）：月台、側廳、另一座月台各是一個節點，樓梯與門洞是節點之間的通道
   const hall9 = lv => up.nodes?.[lv].hall || lv < 1 && up.under || up.tier?.[lv - 1] || up, deck9 = lv => lv && up.nodes ? up.nodes[lv].grid : lv < 0 ? up.deck : lv ? hall9(lv).grid : grid, y9 = lv => up?.nodes ? up.nodes[lv].y : lv < 0 ? up.under.base : lv ? (hall9(lv).base || 0) + hall9(lv).floor : 0, roof = () => up.tier?.length || 1;
+  const decks9 = () => { const had = new Set([grid]), out = []; if (up) for (const lv of up.nodes ? up.nodes.map((_, i) => i) : [...up.under ? [-1] : [], ...Array.from({ length: roof() }, (_, i) => i + 1)]) { const g = deck9(lv); if (g?.list && !had.has(g)) { had.add(g); out.push([lv, g]); } } return out; }; // 月台以外的每一層
   const flights = lv => !up ? [] : up.nodes ? up.edges.flatMap(k => k.lo === lv && k.has(true) ? [[k, true, k.hi]] : k.hi === lv && k.has(false) ? [[k, false, k.lo]] : []) : [...lv < roof() ? hall9(lv + 1).links.filter(k => !k.two && k.has(true)).map(k => [k, true, lv + 1]) : [], ...lv + 2 <= roof() ? hall9(lv + 2).links.filter(k => k.two && k.has(true)).map(k => [k, true, lv + 2]) : [], ...lv - 2 >= (up.under ? -1 : 0) ? hall9(lv).links.filter(k => k.two && k.has(false)).map(k => [k, false, lv - 2]) : [], ...lv > 0 || !lv && up.under ? hall9(lv).links.filter(k => !k.two && k.has(false)).map(k => [k, false, lv - 1]) : []];
   function go(s, j, seat = null, lv = me.lv) {
     if (!grid || me.ride) return false;
@@ -272,23 +283,44 @@
     me.still = false;
     const begin = me.seat ? [me.seat.s, me.seat.front] : [me.s, me.j], from = walk.free(...begin) ? begin : nearest(...begin) || begin;
     const path = lv === me.lv ? route(from, target) : change(from, target, me.lv, lv); if (!path) return false;
-    if (me.seat) { path.unshift(begin); rise(); } else if (me.act?.seat) me.act = { from: me.h, to: STAND, t: 0, span: view.third ? 1.7 : 1.1 }; // 坐到一半改去別的地方
+    if (me.seat) { path.unshift(begin); rise(); } else if (me.act?.seat) me.act = { from: me.h, to: STAND, t: 0, span: view.third ? 1.2 : .7 }; // 坐到一半改去別的地方
     me.path = path; me.goal = seat; me.free = 0; return true;
   }
   // 換一層：挑走起來最近的那座手扶梯
+  const way9 = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return { s: (b[0] - a[0]) / l, j: (b[1] - a[1]) / l }; }; // 樓梯、手扶梯往哪個方向
   const far9 = l => l.slice(1).reduce((n, p, i) => n + Math.hypot(p[0] - l[i][0], p[1] - l[i][1]), 0);
   function change(from, to, lv, end9) {
     if (lv === end9) return route(from, to, deck9(lv)); const all = [], G = deck9(lv), rise9 = end9 > lv;
-    for (const [k, rising, next] of flights(lv)) { if (up.nodes ? up.hops(next, end9) >= up.hops(lv, end9) : rising !== rise9 || (rising ? next > end9 : next < end9)) continue; const p = nearest(...(rising ? k.foot(true) : k.head(false)), G), q = nearest(...(rising ? k.head(true) : k.foot(false)), deck9(next)); if (!p || !q) continue; const l = Math.abs(from[0] - p[0]) + Math.abs(to[0] - q[0]) + Math.abs(from[1] - p[1]) * .3; all.push([l, k, p, q, rising, next]); }
-    all.sort((a, b) => a[0] - b[0]); const dead = []; for (const [, k, p, q, rising, next] of all) { if (dead.length > 7) break; if (dead.some(d => k.door && d.door && d.hi === k.hi && Math.abs(d.s - k.s) < 2.5)) continue; const a = route(from, p, G), b = a && change(q, to, next, end9); if (a && b) return [...a, ...k.path(rising), q, ...b]; dead.push(k); } return null; // 走不通就換下一座
+    for (const [k, rising, next] of flights(lv)) { if (up.nodes ? up.hops(next, end9) >= up.hops(lv, end9) : rising !== rise9 || (rising ? next > end9 : next < end9)) continue; const p = nearest(...(rising ? k.foot(true, true) : k.head(false, true)), G), q = nearest(...(rising ? k.head(true, true) : k.foot(false, true)), deck9(next)); if (!p || !q) continue; const l = Math.abs(from[0] - p[0]) + Math.abs(to[0] - q[0]) + Math.abs(from[1] - p[1]) * .3; all.push([l, k, p, q, rising, next]); }
+    all.sort((a, b) => a[0] - b[0]); const dead = []; for (const [, k, p, q, rising, next] of all) { if (dead.length > 7) break; if (dead.some(d => k.door && d.door && d.hi === k.hi && Math.abs(d.s - k.s) < 2.5)) continue; const a = route(from, p, G), b = a && change(q, to, next, end9); if (a && b) return [...a, ...k.path(rising, true), q, ...b]; dead.push(k); } return null; // 走不通就換下一座
   }
-  const level = (lv, at = me.s, exact = false) => { if (!up || !live) return false; if (lv === me.lv && !me.ride) return true; if (up.nodes) { const n = exact ? lv : lv ? up.main : 0, v = n === up.main && !exact ? hall9(n).view[0] : null, k = up.edges.filter(k => k.lo === n || k.hi === n).map(k => k.lo === n ? k.foot(true) : k.head(true)).sort((a, b) => Math.abs(a[0] - at) - Math.abs(b[0] - at)); return n === me.lv || (v ? go(v.s, v.j, null, n) : k.filter((p, i) => !k.slice(0, i).some(q => Math.abs(q[0] - p[0]) < 2.5)).slice(0, 8).some(p => go(...p, null, n))); } if (lv === 1 && up.tier && !exact) lv = true; if (lv < 0) return !!up.under && go(at, up.under.jc, null, -1); if (me.lv < 0 && !lv) { const l = up.under.links.filter(l => l.has(true)).map(l => l.head(true)), h = l.reduce((a, b) => Math.abs(b[0] - at) < Math.abs(a[0] - at) ? b : a); return go(h[0], h[1], null, 0); } const by = (l, f) => l.reduce((a, b) => Math.abs(f(b) - at) < Math.abs(f(a) - at) ? b : a); // 照實際平面蓋的站：走最近的那一座
-    if (up.tier && lv) { const n = lv === true ? roof() : lv, v = by(hall9(n).view, v => v.s); return n === me.lv || go(v.s, v.j, null, n); } if (up.real) { const k = lv ? by(up.view, v => v.s) : by(up.links.filter(l => l.has(false)), l => l.head(false)[0]), f = lv ? 0 : k.foot(false); return lv ? go(k.s, k.j, null, 1) : go(...(nearest(f[0] - k.dir * 1.6, f[1], grid) || f), null, 0); }
+  // 往第 n 層走，從現在的位置走得到那一層的哪些格子（閘門外、被牆隔開的區塊不算）
+  const reach9 = n => {
+    const seen = new Map(), cell = (G, p) => Math.floor((p[0] + G.reach) / CELL) * G.nj + Math.floor((p[1] - (G.lo || 0)) / CELL), L = [me.seat ? [me.lv, me.seat.s, me.seat.front] : [me.lv, me.s, me.j]], in9 = (G, S, p) => { const c = p && cell(G, p); return !!p && !!S && [0, 1, -1, G.nj, -G.nj].some(d => S[c + d]); };
+    for (const [lv, s, j] of L) {
+      const G = deck9(lv), { ns, nj, reach, lo = 0 } = G, p = nearest(s, j, G), S = seen.get(lv) || new Uint8Array(ns * nj); seen.set(lv, S); if (!p || S[cell(G, p)]) continue;
+      const q = [cell(G, p)]; S[q[0]] = 1;
+      for (const c of q) { const x = Math.floor(c / nj), y = c % nj; for (const [X, Y] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) { const k = X * nj + Y; if (X < 0 || X >= ns || Y < 0 || Y >= nj || S[k] || !G.free((X + .5) * CELL - reach, (Y + .5) * CELL + lo)) continue; S[k] = 1; q.push(k); } }
+      for (const [k, rising, next] of flights(lv)) if ((up.nodes ? up.hops(next, n) < up.hops(lv, n) : rising === n > lv && (rising ? next <= n : next >= n)) && in9(G, S, nearest(...(rising ? k.foot(true) : k.head(false)), G))) L.push([next, ...(rising ? k.head(true) : k.foot(false))]);
+    }
+    return (s, j) => in9(deck9(n), seen.get(n), nearest(s, j, deck9(n)));
+  };
+  // 去大廳：走到從這裡到得了的視點；視點都在閘門外就走到閘門口內側。最上面那層整層在閘門外的站，去有閘門的那一層
+  const lobby = at => {
+    const near = n => up.hops(me.lv, n) - (n === up.main ? .5 : 0), gated = up.nodes ? up.nodes.map((q, n) => q.hall?.ways?.length ? n : 0).filter(Boolean).sort((a, b) => near(a) - near(b)) : []; // 兩側各有一座大廳的站，去離自己近的那座
+    for (const n of up.nodes ? [...gated, up.main] : Array.from({ length: roof() }, (_, i) => roof() - i)) {
+      if (n === me.lv) return true; const H = hall9(n), ok = reach9(n), near9 = l => l.sort((a, b) => Math.abs(a[0] - at) - Math.abs(b[0] - at)), V = H.view.map(v => [v.s, v.j]);
+      const p = [...up.nodes ? V : near9(V), ...near9((H.ways || []).map(g => g.thru ? g.thru(-3) : g.v ? [g.g, g.j - g.d * 3] : [g.g - g.d * 3, g.j]))].find(p => ok(...p)); if (p && go(...p, null, n)) return true;
+    }
+    return false;
+  };
+  const level = (lv, at = me.s, exact = false, by9 = null) => { /* by9：點的是哪一座梯，它另一頭的位置 */ if (!up || !live) return false; if (lv === me.lv && !me.ride) return true; if (lv === 1 && !exact && up.real) return lobby(at); if (up.nodes) { const n = exact ? lv : lv ? up.main : 0, v = n === up.main && !exact ? hall9(n).view[0] : null, k = up.edges.filter(k => k.lo === n || k.hi === n).map(k => k.lo === n ? k.foot(true) : k.head(true)).sort((a, b) => Math.abs(a[0] - at) - Math.abs(b[0] - at)); return n === me.lv || (v ? go(v.s, v.j, null, n) : k.filter((p, i) => !k.slice(0, i).some(q => Math.abs(q[0] - p[0]) < 2.5)).slice(0, 8).some(p => go(...p, null, n))); } if (lv === 1 && up.tier && !exact) lv = true; if (lv < 0) return !!up.under && go(at, up.under.jc, null, -1); if (me.lv < 0 && !lv) { const l = up.under.links.filter(l => l.has(true)).map(l => l.head(true)), h = l.reduce((a, b) => Math.abs(b[0] - at) < Math.abs(a[0] - at) ? b : a); return go(h[0], h[1], null, 0); } const by = (l, f) => l.reduce((a, b) => Math.abs(f(b) - at) < Math.abs(f(a) - at) ? b : a); // 照實際平面蓋的站：走最近的那一座
+    if (up.tier && lv) { const n = lv === true ? roof() : lv, G = deck9(n), a9 = by9 && nearest(...by9, G), v = a9 && [...hall9(n).view].sort((a, b) => Math.abs(a.s - at) - Math.abs(b.s - at)).find(v => { const b = nearest(v.s, v.j, G); return b && route(a9, b, G); }) /* 同一層被閘門隔成好幾塊：挑這座梯走得到的那一塊 */ || by(hall9(n).view, v => v.s); return n === me.lv || go(v.s, v.j, null, n); } if (up.real) { const k = lv ? by(up.view, v => v.s) : by(up.links.filter(l => l.has(false)), l => l.head(false)[0]), f = lv ? 0 : k.foot(false); return lv ? go(k.s, k.j, null, 1) : go(...(nearest(f[0] - k.dir * 1.6, f[1], grid) || f), null, 0); }
     const k = up.view[0]; return lv ? go(k.s, k.j, null, 1) : go(...(nearest(up.links[0].s - up.links[0].dir * 6, 1.3, grid) || [0, 1.3]), null, 0); };
   const base9 = (s, j, h, out) => (me.lv ? up.world : world)(s, j, h + me.y, out);
   // 沒有指定位置的站：從離站中心近的椅子裡，挑眼前沒有柱子、牌子擋著的一張，順便決定先往左還是往右看
   function best(near) {
-    const turn = tall() ? 40 : 32; let top = null;
+    const turn = tall() ? 40 : 32; const all = [];
     near.slice(0, 48).forEach((seat, n) => { for (const yaw of [-turn, turn]) {
       let sum = 0;
       for (const d of tall() ? [-14, -7, 0, 7, 14] : [-32, -20, -10, 0, 10, 20, 32]) {
@@ -297,20 +329,77 @@
         sum += Math.min(x, 14) / 14;
       }
       const score = sum / (tall() ? 5 : 7) - Math.abs(seat.s) * .008 - (seat.way > 0 ? 0 : .3) - n * .0005 + (yaw < 0 ? .01 : 0);
-      if (!top || score > top[2]) top = [seat, yaw, score];
+      all.push([seat, yaw, score]);
     } });
-    return top;
+    // 上面的格子只認得場景本來的東西；本站自己蓋的電梯（玻璃也算）、梯側牆、柱子要真的量一次視線，畫面裡 4 公尺內有東西就換下一張
+    all.sort((a, b) => b[2] - a[2]); const l = [], add = m => { if (m.isMesh && !m.isSkinnedMesh) l.push(m); }, rc = new T.Raycaster(), o = new T.Vector3(), v = new T.Vector3(), scene = window.lean90.scene, FAR = 4; scene.updateMatrixWorld(); scene.traverseVisible(add); rc.far = FAR;
+    const see = (seat, yaw) => { const a = (facing(seat) + yaw) * RAD; world(seat.s, seat.j, high(seat), o); world(seat.s + Math.sin(a) * end.side, seat.j - Math.cos(a), high(seat), v).sub(o).normalize(); rc.set(o, v); return rc.intersectObjects(l, false)[0]?.distance ?? FAR; };
+    const t9 = performance.now(); let far = null; const tried = new Map();
+    for (const q of all) { const n9 = tried.get(q[0]) || 0; if (n9 > 1) continue; if (!n9 && (tried.size > 11 || far && performance.now() - t9 > 400)) break; tried.set(q[0], n9 + 1); let n = 0, lo = FAR; for (const d of tall() ? [0, -12, 12] : [0, -14, 14, -28, 28]) { const x = see(q[0], q[1] + d); n += x; lo = Math.min(lo, x); } if (lo > FAR - .1) return q; n += lo * 3; if (!far || n > far[1]) far = [q, n]; }
+    return far?.[0];
   }
-  function rise() { me.act = { from: me.h, to: STAND, t: 0, span: view.third ? 1.7 : 1.1 }; me.seat = null; }
+  function rise() { me.act = { from: me.h, to: STAND, t: 0, span: view.third ? 1.2 : .7 }; me.seat = null; }
   function sit(seat) {
-    seat ||= walk.list.filter(p => p !== me.seat).sort((a, b) => Math.hypot(a.s - me.s, a.j - me.j) - Math.hypot(b.s - me.s, b.j - me.j))[0];
+    const shut = p => { for (let x = .5; x < 2.6; x += .15) if (walk.high(p.s, p.j - p.way * x, high(p))) return 9; return 0; }; // 眼前就是柱子或牆的椅子，除非別張都很遠才坐
+    seat ||= walk.list.filter(p => p !== me.seat && !p.by).map(p => [Math.hypot(p.s - me.s, p.j - me.j), p]).sort((a, b) => a[0] - b[0]).slice(0, 8).map(([d, p]) => [d + shut(p), p]).sort((a, b) => a[0] - b[0])[0]?.[1];
     return seat ? go(0, 0, seat) : false;
   }
   function stand() { if (!me.seat) return; const p = me.seat; rise(); me.path = [[p.s, p.front]]; me.goal = null; me.free = 0; }
+  // ── 上車：停妥開著門、走得到的車。rides 是地圖端說可以搭的那幾班 ──
+  let rides = null;
+  const near9 = c => Math.abs(c.lat) < 1, beside = c => near9(c) || Math.abs(c.lat * end.side - 2 * end.d - grid.width(clamp(me.s, -grid.reach, grid.reach))) < 1.6; // 本線這一側，或同一座月台的另一側
+  const berths = () => live && !me.aboard ? (trains?.list || []).filter(c => c.open > .5 && c.v < .1 && rides?.has(c.key) && beside(c)) : [];
+  const doorsOf = c => ((trains.pass || trains.doorsAt).call(trains, c.key) || []).filter(s => Math.abs(s) < grid.reach - .3);
+  // at：想從哪裡上車，預設離人最近的車門
+  function board(key, at = me.seat?.s ?? me.s) {
+    const c = !me.lv && !me.ride && berths().find(c => c.key === key); if (!c) return false;
+    const far = !near9(c), out = far ? 1 : -1; if (view.third) third(false); // 上車時鏡頭回到眼睛的位置，才接得上車廂裡的畫面
+    const deep = clamp(end.d - (trains.half?.(key) ?? 1.42) - .16, -.12, .1); // 停在車門面前面一點。高鐵車身幾乎貼著月台邊，再往前就鑽進車體模型裡，只看得到暗的背面
+    for (const s of doorsOf(c).sort((a, b) => Math.abs(a - at) - Math.abs(b - at)).slice(0, 6)) {
+      const edge = far ? grid.width(s) : 0, j = edge - out * (grid.rim(s) + .02), p = nearest(s, j, grid);
+      if (!p || Math.abs(p[0] - s) > .7 || Math.abs(p[1] - j) > 1 || !go(...p)) continue;
+      me.path.push([s, edge - out * .15], Object.assign([s, edge + out * deep], { board: key })); me.door = { s, j: edge, out }; return { s, j: p[1], board: key };
+    }
+    return false;
+  }
+  // 列車比月台長的站，頭尾幾扇門開在月台外面：門外站得了人的才算
+  const lands = (g, s, far) => [1, 1.5, 2.1].some(d => g.free(s, far ? g.width(s) - d : d));
+  // 門外七公尺內是一整面牆（樓梯側面、隔間、側式月台的背牆）時，往哪邊走幾步才看得遠。椅子和人不算；柱子正好擋著就往旁邊挪一點
+  function aside9(s, on, a) {
+    const l = [], add = m => { if (m.isMesh && !m.isSkinnedMesh) l.push(m); }, rc = new T.Raycaster(), o = new T.Vector3(), d = new T.Vector3(); let best = null;
+    window.lean90.scene.traverseVisible(add); window.lean90.scene.getObjectByName('站廳')?.traverse(add); // 樓梯側面屬於站廳，沒看到的時候是藏著的
+    const see = (s0, j0, s1, j1, h, far) => { world(s0, j0, h, o); world(s1, j1, h, d).sub(o).normalize(); rc.far = far; rc.set(o, d); return rc.intersectObjects(l, false)[0]?.distance ?? far; };
+    if ([-1.6, 0, 1.6].filter(k => see(s, on(1.5), s + k, on(6), 2.1, 6) < 6).length < 2) return [];
+    for (const w of [-1, 1]) for (const x of [0, -.6, .6, 1.2]) {
+      const j = a[1] + x, p = [a[0] + w * 1.1, j], q = [a[0] + w * 2.8, j]; if (!clear(a, p, grid) || !clear(p, q, grid)) continue;
+      const n = see(q[0], j, q[0] + w, j, 1.7, 45) - Math.abs(x) * 3 - (w * s > 0 ? 2 : 0); if (!best || n > best.n) best = { n, p, q };
+    }
+    return best && best.n > 6 ? [best.p, best.q] : [];
+  }
+  // ── 下車：從那班車離 s 最近的車門走出來，再往前走幾步 ──
+  function alight(key, s0 = 0) {
+    const c = (trains?.list || []).find(c => c.key === key), far = c ? !near9(c) : false, out = far ? 1 : -1, all = c && beside(c) ? doorsOf(c) : [], fit = all.filter(s => lands(grid, s, far)), l = fit.length ? fit : all;
+    const s = l.length ? l.reduce((a, b) => Math.abs(b - s0) < Math.abs(a - s0) ? b : a) : clamp(s0, 2 - grid.reach, grid.reach - 2), edge = far ? grid.width(s) : 0, on = x => edge - out * x;
+    Object.assign(me, { s, j: on(.05), h: STAND, y: 0, lv: 0, ride: false, seat: null, act: null, goal: null, aboard: null, still: false, turn: 0, lean: 0, pitch: -3, free: 0, yaw: heading(0, -out), speed: 1.1, pace: 1.1 }); walk = grid;
+    const rim = grid.rim(s) + .02, p = nearest(s, on(Math.min(1.9, grid.width(s) / 2)), grid), q = nearest(s, on(rim), grid); me.path = [[s, on(rim)], ...(q && p && Math.abs(q[0] - s) < .7 ? route(q, p, grid) || [p] : p ? [p] : [])];
+    if (p) me.path.push(...aside9(s, on, me.path.at(-1))); // 走出來正對著牆，就順著月台轉過去
+    return !!l.length;
+  }
+  // 視線先碰到開著門的車身還是先碰到地板
+  function hull(o, d) {
+    const l = me.lv ? [] : berths(); if (!l.length) return null;
+    for (let x = .5; x < 45; x += .3) {
+      const q = locate(o.x + d.x * x, o.z + d.z * x), h = o.y + d.y * x - q.y - end.h; if (h < .02 || h > 2.9) return null;
+      for (const c of l) if (q.s > c.a && q.s < c.b && (near9(c) ? q.j < -.1 : q.j > grid.width(clamp(q.s, -grid.reach, grid.reach)) + .1)) return { key: c.key, s: q.s };
+    }
+    return null;
+  }
+
   // 走到椅子前面：轉身、坐下
-  function settle(seat) { me.turned = view.third ? .28 : .6; me.act = { from: STAND, to: high(seat), t: 0, span: view.third ? 3.6 : 1.7, seat, s: me.s, j: me.j, yaw: me.yaw + me.turn }; me.turn = 0; }
+  function settle(seat) { me.turned = view.third ? .28 : .6; me.act = { from: STAND, to: high(seat), t: 0, span: view.third ? 2.4 : 1.1, seat, s: me.s, j: me.j, yaw: me.yaw + me.turn }; me.turn = 0; }
 
   function move(dt) {
+    me.flow = 0; if (me.aboard || me.held) { me.pace = 0; return; } // held：人還在車廂裡，正要走出來（見 cabin.mjs）
     if (me.act) {
       const a = me.act, out = view.third; a.t = Math.min(1, a.t + dt / a.span);
       const k = ease(a.t);
@@ -324,37 +413,57 @@
       if (a.seat || a.t < (out ? .94 : .45)) return;
     }
     let ds = 0, dj = 0, v = 0;
-    if ((hold.fwd || hold.side) && !me.ride) {
+    const into = me.path?.at(-1)?.board && (me.j < 1.1 || me.j > grid.width(me.s) - 1.1); // 已經走到車門口就讓他走進去
+    if ((hold.fwd || hold.side) && !me.ride && !into) {
       if (me.seat) { stand(); return; }
       if (me.path && !me.act && !me.ride) me.path = null;
       const a = (me.yaw + me.turn) * RAD, L = Math.hypot(hold.fwd, hold.side), f = hold.fwd / L, r = hold.side / L;
-      ds = end.side * (Math.sin(a) * f + Math.cos(a) * r); dj = -(Math.cos(a) * f - Math.sin(a) * r); v = me.speed = Math.min(1.35, (me.speed || .15) + dt * 2.6);
-      const s = me.s + ds * v * dt, j = me.j + dj * v * dt;
+      ds = end.side * (Math.sin(a) * f + Math.cos(a) * r); dj = -(Math.cos(a) * f - Math.sin(a) * r); v = me.speed = Math.min(hold.fast ? quick() : 2.2, (me.speed || .6) + dt * 7);
+      const [s, j] = folk ? folk.pass(ds, dj, v * dt, dt, 9, false) : [me.s + ds * v * dt, me.j + dj * v * dt];
+      if (!me.lv && !me.act && Math.abs(dj) > .55 && (dj < 0 ? me.j - grid.rim(me.s) : grid.width(me.s) - grid.rim(me.s) - me.j) < .35) { // 朝著開著的車門走就是上車
+        const c = berths().find(c => near9(c) === dj < 0); if (c && doorsOf(c).some(s => Math.abs(s - me.s) < .8) && board(c.key)) return;
+      }
       const f9 = up && !me.act && flights(me.lv).find(([k, rising]) => { const p = rising ? k.foot(true) : k.head(false), [x, y] = k.into?.(rising) || [rising ? k.dir : -k.dir, 0], a = me.s - p[0], b = me.j - p[1]; return ds * x + dj * y > .55 && Math.abs(a * x + b * y) < .5 && Math.abs(a * y - b * x) < Math.max(.6, k.half * .4); });
-      if (f9) { const [k, rising, next] = f9; me.path = [...k.path(rising), nearest(...(rising ? k.head(true) : k.foot(false)), deck9(next))]; me.goal = null; } // 走到手扶梯口就搭上去
-      else if (walk.free(s, j)) { me.s = s; me.j = j; } else if (walk.free(s, me.j)) me.s = s; else if (walk.free(me.s, j)) me.j = j; else v = 0;
+      if (f9) { const [k, rising, next] = f9; me.path = [...k.path(rising, true), nearest(...(rising ? k.head(true, true) : k.foot(false, true)), deck9(next))]; me.goal = null; } // 走到手扶梯口就搭上去
+      else if (clear([me.s, me.j], [s, j])) { me.s = s; me.j = j; } else if (clear([me.s, me.j], [s, me.j])) me.s = s; else if (clear([me.s, me.j], [me.s, j])) me.j = j; else v = 0;
     } else if (me.path) {
-      let left = 0, p = [me.s, me.j]; for (const q of me.path) { left += Math.hypot(q[0] - p[0], q[1] - p[1]); p = q; }
-      v = Math.min(left > 24 ? 2.3 : 1.35, .35 + left * 1.1, me.speed = Math.min(2.3, (me.speed || .2) + dt * 1.6));
-      me.ride = !!me.path[0].ride && (me.path[0].hold || me.path[0].y !== me.y); if (me.ride) { v = me.speed = me.path[0].walk ? .85 : hold.fwd > 0 ? 1.5 : up.pace; } // 手扶梯上站著不動，按著前進才往上走
+      let left = me.path.at(-1).board ? 1.2 : 0, p = [me.s, me.j]; for (const q of me.path) { left += Math.hypot(q[0] - p[0], q[1] - p[1]); p = q; }
+      v = Math.min(clamp(1.8 + left * .2, 2, quick()), .6 + left * 2.2, me.speed = Math.min(quick(), (me.speed || .6) + dt * 7)); // 越遠走越快
+      me.ride = !!me.path[0].ride && (me.path[0].hold || me.path[0].y !== me.y); if (me.ride) { me.rode = performance.now(); v = me.speed = me.path[0].walk ? 1.4 : hold.fwd > 0 ? 3 : 1.9; } // 手扶梯上邊搭邊走
+      if (me.path[0].ride && folk) { me.flow = way9([me.s, me.j], me.path.findLast(q => q.ride)); v = Math.min(v, Math.max(0, (folk.ahead(me, me.flow) - .5) * 4)); } // 前面有人站著、又窄得過不去，就跟在後面；踏上去之前也先等他走遠
       let go = v * dt;
       while (me.path.length && go > 0) {
-        const q = me.path[0], d = Math.hypot(q[0] - me.s, q[1] - me.j);
-        if (d <= go) { me.s = q[0]; me.j = q[1]; go -= d; if (q.y != null) me.y = q.y; if (q.lv != null) step9(q.lv); me.path.shift(); continue; }
-        ds = (q[0] - me.s) / d; dj = (q[1] - me.j) / d; me.s += ds * go; me.j += dj * go; if (q.y != null) me.y += (q.y - me.y) * go / d; go = 0;
+        let q = me.path[0], d = Math.hypot(q[0] - me.s, q[1] - me.j);
+        if (folk && !me.ride && q.y == null && !q.ride && !q.board && walk.free(q[0], q[1])) { // 平地上照路線走，碰到人就繞開
+          const n = me.path[1], last = !n || n.ride || n.board; if (!n && !me.goal && d < 1.6) { const p = folk.aside(q); if (p !== q) { me.path[0] = q = p; d = Math.hypot(q[0] - me.s, q[1] - me.j); } }
+          if (d > go && (last ? d < .7 && (n || me.goal) && folk.taken(q) : d < .35 && clear([me.s, me.j], n))) { me.path.shift(); continue; }
+          if (d > go) { ds = (q[0] - me.s) / d; dj = (q[1] - me.j) / d; [me.s, me.j] = folk.pass(ds, dj, go, dt, d); go = 0; if ((me.look9 = (me.look9 || 0) - dt) < 0 && !clear([me.s, me.j], q)) { me.look9 = .5; const r = walk.free(me.s, me.j) && route([me.s, me.j], q); if (r) me.path.splice(0, 1, ...r); } break; }
+        }
+        if (d <= go) { me.s = q[0]; me.j = q[1]; go -= d; if (q.y != null) me.y = q.y; if (q.lv != null) step9(q.lv); if (q.board) me.aboard = q.board; me.path.shift(); continue; }
+        ds = (q[0] - me.s) / d; dj = (q[1] - me.j) / d; if (folk && q.ride && !me.ride) { [me.s, me.j] = folk.pass(ds, dj, go, dt, d, false, true); break; } me.s += ds * go; me.j += dj * go; if (q.y != null) me.y += (q.y - me.y) * go / d; go = 0;
       }
       // 往前走的時候看著要去的方向，自己轉頭看別處就不搶
       if ((ds || dj) && performance.now() - me.free > 2500) {
-        const d = wrap(heading(ds, dj) - me.yaw - me.turn); me.yaw += d * (1 - Math.exp(-dt / (view.third ? me.near ? .4 : 1.1 : .55))); me.pitch += (gaze(false) - me.pitch) * (1 - Math.exp(-dt / 1.2));
+        const d = wrap(heading(ds, dj) - me.yaw - me.turn); me.yaw += d * (1 - Math.exp(-dt / (view.third ? me.near ? .3 : .7 : .35))); // 下樓時低頭看階梯、上樓時抬頭看樓梯口，不然眼前都是樓梯口的牆
+        const q = me.ride && !view.third && me.path?.[0], up9 = q && q.y != null ? (q.y - me.y) / Math.max(.4, Math.hypot(q[0] - me.s, q[1] - me.j)) : 0, tilt = gaze(false) + (up9 < -.1 ? -19 : up9 > .1 ? 11 : 0);
+        me.pitch += (tilt - me.pitch) * (1 - Math.exp(-dt / (tilt === gaze(false) ? 1.2 : .8)));
       }
-      if (me.ride && !(hold.fwd > 0) && !me.path[0]?.walk) v = 0;
-      if (!me.path.length) { me.path = null; me.ride = false; const g = me.goal; me.goal = null; if (g) settle(g); }
+      if (!me.path.length) { me.path = null; me.ride = false; const g = me.goal; me.goal = null; if (g?.by) sit(); else if (g) settle(g); } // 走到時被別人先坐了，就換旁邊的空位
     }
     if (!v) me.speed = 0;
-    me.pace = (me.pace || 0) + (v - (me.pace || 0)) * (1 - Math.exp(-dt / .18)); me.step += v * dt;
+    me.pace = (me.pace || 0) + (v - (me.pace || 0)) * (1 - Math.exp(-dt / .18)); me.step += Math.min(v, 1.35 + (v - 1.35) * .35) * dt; // 走得快時步伐變大，不是腳步變密
   }
 
   function step9(lv) { me.lv = lv; me.y = y9(lv); walk = deck9(lv); me.world = lv ? up.world : null; }
+  // 直接到：剩下的路不走了。畫面由地圖端先暗下來
+  const crossing = () => !!me.path?.some(q => q.lv != null);
+  function arrive() {
+    const l = me.path; if (!l?.length) return false; if (l.at(-1).board) { me.aboard = l.at(-1).board; me.path = null; return true; } const seat = me.goal?.by ? null : me.goal, q = folk && !seat && !crossing() ? folk.aside(l.at(-1)) : l.at(-1), end9 = l.findLast(x => x.lv != null), p = end9 || [me.s, me.j]; // 換樓層時朝著從手扶梯走出來的方向，同一層就朝著走過去的方向
+    step9(end9 ? end9.lv : me.lv); Object.assign(me, { s: q[0], j: q[1], h: STAND, lean: 0, act: null, path: null, goal: null, ride: false, speed: 0, pace: 0, turn: 0 });
+    if (Math.hypot(q[0] - p[0], q[1] - p[1]) > .3) me.yaw = heading(q[0] - p[0], q[1] - p[1]);
+    if (seat) { place(seat); if (view.third) me.yaw += vantage(me.yaw); }
+    return true;
+  }
 
   // ── 鏡頭 ──
   function aim(cam, dt) {
@@ -460,29 +569,43 @@
       if (h < y9(me.lv) || h > (me.lv ? y9(me.lv) + 3.2 : 3.4)) return null;
     } return null;
   }
+  // 在手扶梯上點要去的那一層：搭完再接著走過去，人不會跳。點原來那一層、點手扶梯都不理
+  function onward(o, d, x, y) {
+    const l = me.path, i = l?.findLastIndex(q => q.lv != null) ?? -1; if (i < 0) return false;
+    const lv = l[i].lv, G = deck9(lv), W = lv ? up.world : world, h9 = y9(lv), from = l[i + 1] || l[i], p = new T.Vector3(), L = up.locate, base = W(from[0], from[1], h9, p).y, k = (base - o.y) / d.y; if (o.y < base + .2) return false;
+    for (let x9 = .4; x9 < 14; x9 += .2) { const q = L(o.x + d.x * x9, o.z + d.z * x9), h = o.y + d.y * x9 - q.y; if (flights(me.lv).some(([k, rising, next]) => { const r = k.raw || k, z = k.spin ? k.spin(q) : q; return Math.abs(r.v ? z.s - r.s : z.j - r.j) < k.half && k.hit((r.v ? z.j - r.j : z.s - r.s) * r.dir, h + 1.2 - (up.nodes ? k.base : hall9(Math.max(me.lv, next)).base || 0), rising ? 0 : 1); })) return false; } // 點到的是梯級
+    let seat = null, near = 1; for (const s of G.list) { if (s.by) continue; const far = W(s.s, s.j, h9 + .5, p).distanceTo(o), reach = clamp(.5 / far * innerHeight / (2 * Math.tan(me.fov * RAD / 2)), 11, 26); p.project(window.lean90.camera); if (p.z > 1) continue; const r = Math.hypot((p.x + 1) / 2 * innerWidth - x, (1 - p.y) / 2 * innerHeight - y) / reach; if (r < near) { near = r; seat = s; } }
+    const was = y9(me.lv), k0 = (base - h9 + was - o.y) / d.y, q0 = k0 > 0 && L(o.x + d.x * k0, o.z + d.z * k0); if (q0 && (k <= 0 || k0 < k) && up.slab?.(q0.s, q0.j, was)) return false; // 視線先碰到原來那一層的地板
+    if (!seat && !(k > 0 && k < 45)) return false; const q = seat || (lv ? up.locate : locate)(o.x + d.x * k, o.z + d.z * k), to = seat ? [seat.s, seat.front] : q.j > (G.lo || 0) - .2 && q.j < G.width(clamp(q.s, -G.reach, G.reach)) + .2 && Math.abs(q.s) < G.reach && nearest(q.s, q.j, G), b = to && route([from[0], from[1]], to, G); if (!b) return false;
+    me.path = [...l.slice(0, i + 2), ...b]; me.goal = seat; return { s: to[0], j: to[1], later: true };
+  }
   // 點月台走過去，點椅子坐下。點到別的地方回 false
   function tap(x, y) {
     if (!live || !grid) return false;
     const cam = window.lean90.camera, d = new T.Vector3(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2, .5).unproject(cam).sub(cam.position).normalize();
     // 椅子從看得到的椅面判斷，坐著的那張不算
-    let best = null, near = 26;
-    const p = new T.Vector3(); if (me.ride) return false;
+    let best = null, near = 1;
+    const p = new T.Vector3(), hop = { hop: true }; if (me.ride) return onward(cam.position, d, x, y);
+    // 走過去的路上，再點一次同一個地方就直接到
+    const to = (s, j) => { const q = me.path && !me.goal && !crossing() && me.path.at(-1); return q && !(performance.now() - me.rode < 4000) && Math.hypot(q[0] - me.s, q[1] - me.j) > 3 && Math.hypot(q[0] - s, q[1] - j) < clamp(Math.hypot(q[0] - me.s, q[1] - me.j) * .25, 1, 4) ? hop : go(s, j) && { s, j }; };
     for (const s of walk.list) {
-      if (s === me.seat) continue;
-      base9(s.s, s.j, .5, p).project(cam);
+      if (s === me.seat || s.by) continue; // 有人坐的不算
+      const far = base9(s.s, s.j, .5, p).distanceTo(cam.position), reach = clamp(.5 / far * innerHeight / (2 * Math.tan(me.fov * RAD / 2)), 11, 26); p.project(cam); // 遠的椅子看起來小，可點的範圍跟著縮，才點得到旁邊的地面
       if (p.z > 1) continue;
-      const r = Math.hypot((p.x + 1) / 2 * innerWidth - x, (1 - p.y) / 2 * innerHeight - y);
+      const r = Math.hypot((p.x + 1) / 2 * innerWidth - x, (1 - p.y) / 2 * innerHeight - y) / reach;
       if (r < near) { near = r; best = s; }
     }
-    if (best) return go(0, 0, best) && { s: best.s, j: best.j, seat: true };
-    const well = up && dip(cam.position, d); if (well) return level(well.next, well.k.s, true) && { s: well.k.s, j: well.k.j, up: well.rising !== !!up.below };
+    if (best) return me.path && best === me.goal ? hop : go(0, 0, best) && { s: best.s, j: best.j, seat: true };
+    if (crossing() && dip(cam.position, d)) return hop;
+    const car = hull(cam.position, d); if (car) return me.path?.at(-1)?.board === car.key ? hop : board(car.key, car.s);
+    const well = up && dip(cam.position, d); if (well) return level(well.next, well.k.s, true, well.rising ? well.k.head(true) : well.k.foot(false)) && { s: well.k.s, j: well.k.j, up: well.rising !== !!up.below };
     if (d.y > -.02) return false;
     if (up?.nodes) { const y = y9(me.lv), k = (up.world(me.s, me.j, y, p).y - cam.position.y) / d.y, q = up.locate(cam.position.x + d.x * k, cam.position.z + d.z * k); for (const [, , n] of flights(me.lv)) if (Math.abs(y9(n) - y) < .1 && !walk.free(q.s, q.j) && deck9(n).free(q.s, q.j)) return go(q.s, q.j, null, n) && { s: q.s, j: q.j }; } // 隔著門洞點隔壁的地板
-    if (me.lv) { const k = (up.world(me.s, me.j, y9(me.lv), p).y - cam.position.y) / d.y, q = up.locate(cam.position.x + d.x * k, cam.position.z + d.z * k); return Math.abs(q.s) < walk.reach && q.j > walk.lo - .2 && q.j < walk.width() + .2 && go(q.s, q.j) && { s: q.s, j: q.j }; }
+    if (me.lv) { const k = (up.world(me.s, me.j, y9(me.lv), p).y - cam.position.y) / d.y, q = up.locate(cam.position.x + d.x * k, cam.position.z + d.z * k); return Math.abs(q.s) < walk.reach && q.j > walk.lo - .2 && q.j < walk.width() + .2 && to(q.s, q.j); }
     let y0 = spot(me.s).y + end.h, hit;
     for (let i = 0; i < 4; i++) { const k = (y0 - cam.position.y) / d.y; hit = locate(cam.position.x + d.x * k, cam.position.z + d.z * k); y0 = hit.y + end.h; }
-    if (hit.j < -.2 || hit.j > grid.width(clamp(hit.s, -grid.reach, grid.reach)) + .2 || Math.abs(hit.s) > Math.max(end.cap, grid.reach)) return false;
-    return go(hit.s, hit.j) && { s: hit.s, j: hit.j };
+    if (hit.j < -1.5 || hit.j > grid.width(clamp(hit.s, -grid.reach, grid.reach)) + 1.5 || Math.abs(hit.s) > Math.max(end.cap, grid.reach)) return false;
+    return to(hit.s, hit.j);
   }
 
   // ── 月台上的人：平時候車，列車停妥後上下車 ──
@@ -496,6 +619,7 @@
     for (const [k, A, n, z] of blank) g.setAttribute(k, new T.BufferAttribute(new A(n * 3), n, z)); g.setIndex([0, 1, 2]); return { geometry: g, pose() {} };
   }
   function people(kit, args) {
+    kit0 = [kit, args];
     const own = args[1], e = own.style.to;
     let put = false, reads = 0, stop = null, draw = null, show = 0, train = null, far = null;
     // 走進車門才消失：每格第一次讀月台邊是排位置用的，之後是判斷人還在不在月台上。車停在另一側時，整組人換到那一側的月台邊
@@ -514,6 +638,7 @@
     };
     let was = performance.now();
     return st => {
+      cabin?.turn(false);
       if (!draw) return;
       if (folk) { if (!put) { put = true; reads = 1; draw({ ...st, t: own.duration, s: own.clock(own.duration).s + 400, view: 'front', rear90: false }); } return; }
       const t = performance.now(), dt = Math.min(.1, (t - was) / 1000), clock = now(t), run = own.duration; was = t;
@@ -555,19 +680,42 @@
     });
   }
 
+  let asleep = false; // 還在車上、先在背後備著的時候不畫
+  const under = () => { if (end.spec?.kind === 2 || (window.RideEnv?.state.deep || 0) > .6) return 1; const k = Math.min(1, Math.max(0, (Math.abs(me.y) - .3) / 2.3)); return k * k * (3 - 2 * k); }; // 在站廳裡或地下月台是 1，月台上是 0；上下樓的途中慢慢換，走到最後一階才不會忽然變亮變暗
+
   // ── 接上車窗頁 ──
   function hook() {
-    const tail = window.tail90, r = window.lean90.renderer, cab = tail.cab, meet = tail.meet, draw = r.render;
+    const tail = window.tail90, r = window.lean90.renderer, cab = tail.cab, meet = tail.meet, draw = plain = r.render;
     tail.light = lamp => { lamp.intensity = 0; return true; };
     const none = { p: [0, -1e6, 0], d: [0, -1, 0] }, dark = new WeakSet(); // 夜裡列車視角會從鏡頭照出一道頭燈，月台上沒有
     lightsOut = () => { const w = window.lean90.scene.__tw3; if (w && !dark.has(w)) { dark.add(w); Object.defineProperty(w, 'hw', { configurable: true, get: () => none, set() {} }); } };
+    // 車包到了晚上會把整個場景調成又暗又藍，沒有分地上地下。地下月台與站廳的燈從早亮到晚，固定用車包白天的天光
+    const lamps = new WeakSet(), lit = scene => {
+      if (lamps.has(scene)) return; const l = scene.children.find(o => o.isHemisphereLight); if (!l) return; lamps.add(scene);
+      let v = l.intensity; const { color, groundColor } = l, day = color.clone(), floor = color.clone();
+      Object.defineProperties(l, { intensity: { configurable: true, get: () => v + Math.max(0, 1.96 - v) * under(), set: x => { v = x; } }, color: { configurable: true, get: () => { const k = under(); return k ? day.setHex(0xe2eeff).lerp(color, 1 - k) : color; } }, groundColor: { configurable: true, get: () => { const k = under(); return k ? floor.setHex(0xb6ab9d).lerp(groundColor, 1 - k) : groundColor; } } });
+    };
     tail.meet = st => meet.call(tail, { ...st, s: 1e9 });      // 車包自帶的示意會車不畫
-    tail.cab = st => { const out = cab.call(tail, st); if (live) try { frame(st); } catch (e) { fail(e); } return out; };
-    r.render = function (scene, cam) { if (cam.near < .03 && scene !== window.lean90.scene) return; if (live && scene === window.lean90.scene && cam === window.lean90.camera) rain?.before(r, cam, draw); const out = draw.apply(this, arguments); if (snap && !r.getRenderTarget()) { const f = snap; snap = null; f(r.domElement); } return out; };
+    tail.cab = st => { cabin?.turn(false); const out = cab.call(tail, cabin?.state(st) || st); cabin?.after(); if (live) try { frame(st); } catch (e) { fail(e); } cabin?.turn(true); return out; };
+    let done = null; // film：車包剛畫好場景的貼圖。done：加好光影的那張，調色時換上去
+    r.render = function (scene, cam) {
+      if (asleep) return;
+      if (cam.near < .03 && scene !== window.lean90.scene) { // 車包自己的車廂：人在裡面才畫
+        if (!cabin?.mine(scene, cam)) return; const out = draw.apply(this, arguments); cabin.drawn(); return out;
+      }
+      const main = scene === window.lean90.scene && cam === window.lean90.camera, onto = r.getRenderTarget(), tint = !onto && scene.children[0]?.material?.uniforms?.picture, was = tint?.value;
+      if (main && live) { lit(scene); rain?.before(r, cam, draw); }
+      if (tint && done) tint.value = done;
+      const out = draw.apply(this, arguments);
+      if (main && onto) { film = onto; done = live ? shade?.draw(draw, onto, cam) : null; }
+      if (tint) { tint.value = was; done = null; if (live) try { cabin?.draw(r); } catch (e) { fail(e); } }
+      if (snap && !onto) { const f = snap; snap = null; f(r.domElement); }
+      return out;
+    };
   }
   function frame(st) {
     const t = performance.now(), dt = Math.min(.1, (t - last) / 1000); last = t;
-    move(dt); drift(dt); aim(window.lean90.camera, dt); whole(window.lean90.camera); trains?.frame(st, now(t), dt); folk?.frame(dt, now(t), rate, next); dressed?.(); rain?.frame(t / 1000); lightsOut?.(); up?.frame(now(t), me, window.lean90.camera, folk?.list, st.night);
+    move(dt); drift(dt); aim(window.lean90.camera, dt); trains?.frame(st, now(t), dt); cabin?.frame(window.lean90.camera, st, dt); whole(window.lean90.camera); folk?.frame(dt, now(t), rate, next); dressed?.(); rain?.frame(t / 1000); glass?.frame(clamp(window.RideEnv2?.look?.F?.N || 0)); lightsOut?.(); up?.frame(now(t), me, window.lean90.camera, folk?.list, st.night);
   }
   // 地下月台照車窗的鏡頭只留看得到的那一段。人在月台上要整座都在，反光也從這裡算
   function whole(cam) {
@@ -582,6 +730,7 @@
     const run = core.trip.duration, wait = window.dw90?.() ?? 20, c = trains?.berth?.(1);
     let t = run;
     if (c) t = c.left > 5 ? run + Math.min(wait * .5, now() - c.since) : run + Math.max(wait * .5, wait - Math.max(0, c.left));
+    if (cabin?.inside && cabin.car) t = run + .5 + 3 * cabin.car.door; // 人在車上：月台門跟著坐的那班車開關
     gate?.set(trains?.berth?.(-1)?.open || 0);
     if (core.sync21 && site.kind === 'metro') core.sync21(Math.min(t, run + wait - .05)); else core.t = run;
     if (forest) core.t = core.t; // 林鐵的時刻沒變就不重畫，車與人會停住
@@ -601,7 +750,7 @@
   }
   // 這一站的名字、代號、顏色與站廳大小：一二等站、高鐵、捷運是完整的站廳，三等站與簡易站小一號，招呼站與輕軌只在月台上放驗票機
   async function facts(nest) {
-    const get = u => fetch(new URL('../../../../' + u, base)).then(r => r.json()).catch(() => null), tra = site.kind === 'tra', rail = tra || /^thsr/.test(trip.id), [d, rank] = await Promise.all([get('i18n/stations.json'), tra && get('data/tra_station_class.json')]);
+    const get = (had, u) => (had || json(u)).catch(() => null), tra = site.kind === 'tra', rail = tra || /^thsr/.test(trip.id), [d, rank] = await Promise.all([get(early.names, 'i18n/stations.json'), tra && get(early.rank, 'data/tra_station_class.json')]);
     const line = window.catalog?.find?.(r => r.id === trip.id), i = line ? line.stations.findIndex(q => q.code === trip.b.code) : -1, stops = line?.stations || [], names = d && Object.values(d.systems).map(m => [stops.filter(q => m[q.name]).length, m]).sort((a, b) => b[0] - a[0])[0]?.[1], en = q => q && { name: q.name, en: names?.[q.name]?.en };
     const info = { id: trip.id, name: trip.b.name, en: names?.[trip.b.name]?.en, code: trip.b.code, rail, color: tra ? '#1f6fb5' : line?.color || end.spec?.palette?.accent || '#0070bd', system: line?.system, line: line?.line, stations: stops, a: en(stops[0]), b: en(stops.at(-1)), at: i };
     info.side = nest ? /^側式/.test(nest.name) : !twinned(); const from = stops.findIndex(q => q.code === trip.a?.code || q.name === trip.a?.name); if (info.side && from >= 0 && i >= 0) info.to = en(from < i ? (i === stops.length - 1 ? stops[0] : stops.at(-1)) : (i ? stops[0] : stops.at(-1))); // 側式月台只往一個方向
@@ -613,7 +762,7 @@
   function sink(scene) {
     const l = []; scene.traverse(o => { if (o.isMesh && o.name === 'stationHall') l.push(o); }); if (!l.length) return;
     const rc = new T.Raycaster(), down = new T.Vector3(0, -1, 0), v = new T.Vector3(); let top = 0; rc.far = 2.2;
-    for (let s = 2 - end.cap; s < end.cap - 1; s += 1.5) for (const k of [.3, .5, .7]) { rc.set(world(s, end.w * k, 2.3, v), down); const h = rc.intersectObjects(l, false)[0]; if (h) top = Math.max(top, 2.3 - h.distance); }
+    for (let s = 2 - end.cap; s < end.cap - 1; s += 1.5) for (const k of [.3, .5, .7, .92]) { rc.set(world(s, end.w * k, 2.3, v), down); const h = rc.intersectObjects(l, false)[0]; if (h && (k < .9 || h.distance > 1.8)) top = Math.max(top, 2.3 - h.distance); }
     if (top) for (const o of l) { o.position.y -= top + .3; o.updateMatrixWorld(true); }
   }
   // 獨立山的月台在會車側線的外側：車改走那一股進站，月台往軌道靠攏到踏得上車
@@ -655,7 +804,7 @@
       if (name === 'yuanshan' && hall) suit = dress.yuanshan({ T, scene, world, end, reach, root: hall });
     } catch (e) { console.warn('[月台] 本站外觀', e); }
     if (hall && !real && (!suit || name === 'daanpark') && end.spec?.kind === 2) try { wells = (await import(new URL('hall.mjs', base))).findWells({ T, world, reach: end.cap, root: nest = hall }); } catch (e) { console.warn('[月台] 手扶梯', e); }
-    if (!hall && !suit && end.spec?.kind !== 2) try { const M = await import(new URL('plans.mjs', base)); if (M.known(trip)) real = await M.planFor(trip, end); if (real?.sky) (await import(new URL('sky.mjs', base))).clear({ T, scene, world, plan: real })(); if (real?.yard) (await import(new URL('yard.mjs', base))).clear({ T, scene, world })(); } catch (e) { console.warn('[月台] 本站平面', e); real = null; }
+    if (!hall && !suit && (end.spec?.kind !== 2 || site.kind !== 'metro')) try { const M = await import(new URL('plans.mjs', base)); if (M.known(trip)) real = await M.planFor(trip, end); if (real?.sky) (await import(new URL('sky.mjs', base))).clear({ T, scene, world, plan: real })(); if (real?.yard) (await import(new URL('yard.mjs', base))).clear({ T, scene, world })(); } catch (e) { console.warn('[月台] 本站平面', e); real = null; }
     if (!suit && !real && end.spec?.kind === 1) try { // 高架站：站廳在月台底下
       nest = scene.children.filter(o => /高架[島側]式月台$/.test(o.name) && o.children.length).sort((a, b) => a.position.distanceTo(world(0, 0, 0, p)) - b.position.distanceTo(p))[0]; if (nest) wells = (await import(new URL('hall.mjs', base))).wellsBelow({ trip, at: end.s, width: end.w, side: /^側式/.test(nest.name) });
     } catch (e) { console.warn('[月台] 樓梯口', e); }
@@ -665,38 +814,50 @@
       const far = floorEdge(T, l, ruler(T, world, Math.ceil(end.cap) + 10), [-14, -11, -8, -5, -2, 1, 4, 7, 10, 13], wells[0].j - 1).sort((a, b) => a - b); if (far[5]) broad = far[5]; // 柱子、長椅佔到的那幾處會偏短，取中間值
     }
     long9 = !!real?.neck; if (real) broad = real.lone ? real.w - .4 : real.w;
-    if (!hall) { sink(scene); if (/^afr/.test(trip.id)) siding(scene); }
-    let cave = null; if (!hall && !suit) try { cave = (await import(new URL('hall.mjs', base))).vault({ T, scene, world }) || (end.spec?.kind === 2 && (await import(new URL('hall.mjs', base))).soffit({ T, scene, world, reach: end.cap, w: end.w })); } catch (e) { console.warn('[月台] 地下站天花板', e); }
+    if (!hall) { sink(scene); if (!raised) try { const { tuck, ruler } = await import(new URL('dress.mjs', base)), find = ruler(T, world, Math.ceil(end.cap) + 10), hub8 = world(0, 0, 0, new T.Vector3()); scene.traverse(o => { if (!o.isMesh || o.name !== 'deck90') return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld).distanceToPoint(hub8) < end.cap) tuck(T, o, find, [-end.cap - 6, end.cap + 6, .3, end.w + 1.6], .6, -.07); }); } catch (e) { console.warn('[月台] 橋面邊緣', e); } if (/^afr/.test(trip.id)) siding(scene); }
+    let cave = null; if (!hall && !suit && !(real && end.spec?.kind === 2)) try { cave = (await import(new URL('hall.mjs', base))).vault({ T, scene, world }) || (end.spec?.kind === 2 && (await import(new URL('hall.mjs', base))).soffit({ T, scene, world, reach: end.cap, w: end.w })); } catch (e) { console.warn('[月台] 地下站天花板', e); }
     const whole = cave && /島式|island/.test(end.spec?.layout || '') && cave.w > end.w + 1 ? cave.w - .3 : 0;
-    grid = survey(scene, suit || (whole ? { wide: whole, width: slabWidth(scene, end.cap - 1.2, whole), rooms: true } : broad > end.w + 1 || broad && (real?.lone || real?.sky || broad < end.w - .7) ? { wide: broad, width: () => broad, ...real?.sky ? (({ seats, block, reach }) => ({ seats, block, ...reach ? { reach } : {} }))((await import(new URL('sky.mjs', base))).benches(real)) : {} } : {})); suit?.late?.(); if (suit?.stair) { const { free } = grid, far = suit.stair.foot[0] + .3; grid.stair = suit.stair; grid.free = (s, j) => s <= far && free(s, j); grid.list = grid.list.filter(p => p.s < far - .5); }
+    grid = survey(scene, suit || (whole ? { wide: whole, width: slabWidth(scene, end.cap - 1.2, whole), rooms: true } : broad > end.w + 1 || broad && (real?.lone || real?.sky || broad < end.w - .7) ? { wide: real?.lobe?.w || broad, width: real?.lobe?.at || (() => broad), ...real?.sky ? (({ seats, block, reach }) => ({ seats, block, ...reach ? { reach } : {} }))((await import(new URL('sky.mjs', base))).benches(real)) : {} } : {})); suit?.late?.(); if (suit?.stair) { const { free } = grid, far = suit.stair.foot[0] + .3; grid.stair = suit.stair; grid.free = (s, j) => s <= far && free(s, j); grid.list = grid.list.filter(p => p.s < far - .5); }
     // 窄的手扶梯井，兩側扶手留的邊會把中間也佔掉：入口清出一條走得進去的路
     for (const w of wells || []) if ((w.half ?? 2.3 * w.r) < 1.3) for (let q = 0; q < 2.75; q += .2) for (let e = -.3; e <= .31; e += .15) { const k = Math.floor((w.s - w.dir * q + grid.reach) / CELL) * grid.nj + Math.floor((w.j + e) / CELL); grid.block[k] = grid.hard[k] = 0; }
     // 月台沒有樓梯口的站，自己開一座往下的
     const info = await facts(nest).catch(e => { console.warn('[月台] 車站資料', e); });
     if (info && !wells?.length && (info.size !== 'post' || cave) && !suit?.stair && (end.spec?.kind !== 2 || cave)) try { nest = null; wells = (await import(new URL('hall.mjs', base))).dig({ T, scene, world, grid, end, twin: twinned(), most: info.size === 'lobby' && !cave ? 1 : 2, lid: cave?.h }); if (wells.length < 2) info.size = 'lobby'; } catch (e) { console.warn('[月台] 開樓梯口', e); }
-    if (!grid.list.length) try { grid.list = (await import(new URL('bench.mjs', base))).addBenches({ T, scene, world, grid, side: end.side, wells: real?.lone ? [...wells || [], ...(real.gap || []).flatMap(([a, b]) => Array.from({ length: Math.ceil(Math.abs(b - a) / 3) + 1 }, (_, i) => ({ s: Math.min(a, b) + i * 3 + .4, dir: 1 })))] : wells, at: real?.bench }); } catch (e) { console.warn('[月台] 長椅', e); }
+    if (!grid.list.length) try { grid.list = (await import(new URL('bench.mjs', base))).addBenches({ T, scene, world, grid, side: end.side, wells: real?.lone ? [...wells || [], ...(real.gap || []).flatMap(([a, b]) => Array.from({ length: Math.ceil(Math.abs(b - a) / 3) + 1 }, (_, i) => ({ s: Math.min(a, b) + i * 3 + .4, dir: 1 })))] : wells, at: real?.bench, wave: real?.wave }); } catch (e) { console.warn('[月台] 長椅', e); }
     seats = grid.list; walk = grid;
     if (info) try { await concourse(scene, wells, nest, info, cave); if (up?.lid) me.lid = up.lid; } catch (e) { console.warn('[月台] 站廳', e); up = null; }
     if (name === 'yuanshan' && raised && real && !suit) try { const { ruler, stickers } = await import(new URL('dress.mjs', base)), m = end.w / 2; suit = { ...stickers({ T, scene, root: raised, find: ruler(T, world, Math.ceil(reach) + 30), end }), rain: { wide: end.w, eave: [m - 8.7, m + 8.7], lamps: [1.05, end.w - 1.05], roof: 3.55 } }; } catch (e) { console.warn('[月台] 圓山貼紙與雨', e); } // 警語貼紙與雨夜，屋頂的樣子在 roofs.mjs 的 palace
     dressed = () => suit?.frame?.(now());
+    // 被電梯井、樓梯圍住的角落也擺了椅子（大安、十四張）：坐下去就走不出來，只留走得到梯口的
+    if (up && seats.length) try { const was = { seat: me.seat, lv: me.lv, s: me.s, j: me.j }, open = new Set(); for (const [k, rising] of flights(0)) { const [s, j] = rising ? k.foot(true) : k.head(false); Object.assign(me, { seat: null, lv: 0, s, j }); const ok = reach9(0); for (const q of seats) if (ok(q.s, q.front)) open.add(q); } Object.assign(me, was); if (open.size) seats = grid.list = seats.filter(q => open.has(q)); } catch (e) { console.warn('[月台] 椅子', e); }
     const [s0, way] = site.home || [0, 1], near = [...seats].sort((a, b) => (b.way === way) - (a.way === way) || Math.abs(a.s - s0) - Math.abs(b.s - s0)), pick = site.home ? [near[0], site.yaw?.[+tall()] || 0] : best(near);
     if (pick?.[0]) { place(pick[0]); me.yaw += pick[1]; } else { const [s, j] = nearest(0, 1.3) || nearest(12, 1.3) || [0, grid.width(0) / 2]; Object.assign(me, { s, j, h: STAND, yaw: 28 * end.side, still: true }); } // 月台窄到放不下椅子就站著看
     const { createTrains } = await import(new URL('trains.mjs', base));
     const isle = !!(hall || raised) && !/^側式/.test((hall || raised).name), twin = isle && !real?.face && !real?.docks, deep = isle && !raised && !/^島式/.test(hall.name); // 島式：兩側都靠車；地下站只有燈光
     if (twin) import(new URL('gate.mjs', base)).then(m => { gate = m.farGate({ T, root: hall || raised, end, trip, locate }); }).catch(e => console.warn('[月台] 另一側月台門', e));
+    if (/^(tra|thsr|afr)/.test(trip.id)) import(new URL('panes.mjs', base)).then(m => { let n = 0; const look = () => { if (failed) return; glass = m.panes({ T, scene: window.lean90.scene }); if (!glass.count && n++ < 20) setTimeout(look, 1000); }; look(); }).catch(e => console.warn('[月台] 站房玻璃', e)); // 站房是另外下載的，可能晚一點才到
     if (suit?.rain) import(new URL('rain.mjs', base)).then(m => { rain = m.createRain({ T, scene: window.lean90.scene, world, end, me, ...suit.rain }); }).catch(e => console.warn('[月台] 雨夜', e));
-    trains = await createTrains({ T, kind: site.kind, trip, end, scene: window.lean90.scene, world, wide: grid.width(0), twin, stack: real?.pair?.one || 0, across: real?.pair?.one ? 0 : real?.meet ? real.meet.across : real?.face ? 2 * real.face.t - 2 * end.d : 0 });
-    import(new URL('../people/real/crowd.mjs', base)).then(m => m.createCrowd({ T, kind: site.kind, scene: window.lean90.scene, world, spot, end, grid, up, route: (a, b, G = grid) => route(a, b, G), me, trains, camera: () => window.lean90.camera, lite: matchMedia('(pointer:coarse)').matches || innerWidth < 700, guest: site.guest, cats: site.cats, glow: deep ? .8 : 0 }))
+    trains = await createTrains({ T, kind: site.kind, trip, end, scene: window.lean90.scene, world, wide: grid.width(0), twin, hall: hall || raised, stack: real?.pair?.one || 0, across: real?.pair?.one ? 0 : real?.meet ? real.meet.across : real?.face ? 2 * real.face.t - 2 * end.d : 0 });
+    if (kit0) try { cabin = (await import(new URL('cabin.mjs', base))).createCabin({ T, kit: kit0[0], args: kit0[1], end, trip, me, trains, plain, lite: small(), film: () => film, folk: () => folk, locate, side: (key, s) => { const c = trains.list.find(c => c.key === key); return !c || Math.abs(s) < grid.reach - .3 && (trains.meets?.(key, s) ?? true) && lands(grid, s, !near9(c)); } }); await window.ride.sample(1, 'salon'); await window.ride.sample(1, 'front'); } catch (e) { console.warn('[月台] 車廂', e); }
+    const flow = await Promise.all([early.flow, early.rank, early.days, early.trtc]).then(([m, ranks, days, trtc]) => m.createFlow({ id: trip.id, name: trip.b.name, when: new URLSearchParams(location.search).get('tw1at') || '', ranks, days, trtc })).catch(() => null); // 幾點、平日假日、哪一種車站，決定月台上有多少人
+    import(new URL('../people/real/crowd.mjs', base)).then(m => m.createCrowd({ T, flow, data: early.crowd, kind: site.kind, scene: window.lean90.scene, world, spot, end, grid, up, route: (a, b, G = grid) => route(a, b, G), clear, me, trains, camera: () => window.lean90.camera, lite: small(), guest: site.guest, cats: site.cats, glow: deep ? .8 : 0, unseen: () => !shown }))
       .then(c => { c.fillNow(next, now()); folk = c; }).catch(e => console.warn('[月台] 人物', e));
     import(new URL('signs.mjs', base)).then(async m => { for (let i = 0; i < 40 && !failed; i++) { await new Promise(r => setTimeout(r, 1500)); if (await m.backSigns({ T, scene: window.lean90.scene, hall: hall || raised, alive: () => !failed })) break; } }).catch(e => console.warn('[月台] 牌子背面', e));
     unveil(); { const t = setInterval(unveil, 1000); setTimeout(() => clearInterval(t), 60000); }
     live = true; last = performance.now(); requestAnimationFrame(turn);
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-    document.getElementById('boot').hidden = true;
+    try { // 光影：接地的影子、牆角的暗、地磚倒影、燈的光暈
+      const { renderer: r, scene, camera } = window.lean90, deck = () => spot(clamp(me.s, -grid.reach, grid.reach)).y + end.h;
+      const S = (await import(new URL('shade.mjs', base))).createShade({ T, renderer: r, floors: () => [deck(), deck() + (up ? y9(me.lv || (up.nodes ? up.main : 1)) : 0)], polished: () => end.spec?.kind === 2 ? 1 : under(), scene, world, seats: [...grid.list, ...decks9().flatMap(([lv, g]) => g.list.map(q => ({ s: q.s, j: q.j, floor: y9(lv), world: up.world })))] }); for (let i = 0; i < 40 && !film; i++) await new Promise(r => setTimeout(r, 50)); S.gauge(plain, film, camera); shade = S;
+    } catch (e) { console.warn('[月台] 光影', e); }
+    for (let i = 0; i < 30 && !folk?.settled && !failed; i++) await new Promise(r => setTimeout(r, 50)); // 人先站好再打開，最多多等一秒半
+    document.getElementById('boot').hidden = true; shown = true;
     told();
   }
-  window.RideSeat = { get next() { return next; }, ready, push, look, fling, tap, sit, stand, hold, now,
-    get seated() { return !!me.seat; }, get walking() { return !!(me.path || me.act || hold.fwd || hold.side); }, get me() { return me; }, get seats() { return seats; }, get grid() { return grid; },
-    get trains() { return trains; }, get folk() { return folk; }, get gate() { return gate; }, get error() { return failed; }, go, place, world, view, level, step: step9, get stop() { return stop; }, get hall() { return up; }, third, face, zoom, photo, shoot, get end() { return end; }, get rain() { return rain; } };
+  window.RideSeat = { get next() { return next; }, ready, push, look, fling, tap, sit, stand, hold, arrive, now,
+    get seated() { return !!me.seat; }, get crossing() { return crossing(); }, board, alight, set asleep(v) { asleep = !!v; last = performance.now(); }, 
+    // 正要上車的人再幾秒走到車門口
+    get eta() { const l = me.path; if (me.aboard || !l?.at(-1)?.board) return me.aboard ? 0 : 99; let d = 0, p = [me.s, me.j]; for (const q of l) { d += Math.hypot(q[0] - p[0], q[1] - p[1]); p = q; } return d / 2.4; }, set rides(v) { rides = v; }, get berths() { return berths().map(c => c.key); }, get boarding() { return me.aboard || me.path?.at(-1)?.board || null; }, get walking() { return !!(me.path || me.act || hold.fwd || hold.side); }, get me() { return me; }, get seats() { return seats; }, get grid() { return grid; },
+    get trains() { return trains; }, get cabin() { return cabin; }, get folk() { return folk; }, get gate() { return gate; }, get error() { return failed; }, go, place, world, view, level, step: step9, get stop() { return stop; }, get hall() { return up; }, third, face, zoom, photo, shoot, get end() { return end; }, get rain() { return rain; }, get shade() { return shade; } };
   begin().catch(fail);
 })();

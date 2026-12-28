@@ -149,11 +149,11 @@ export function createRain({ T, scene, world, end, me, eave, lamps, roof, wide }
     if (S.error) return;
     const F = window.RideEnv2?.look?.F; if (!F) return;
     if (!film) patch();
-    const wet = sm(.02, .4, F.rain), night = clamp(F.N), k = S.on && !me.lv ? Math.max(night, wet) : 0; S.night = night; S.rainy = wet * night; U.rnLit.value = S.on && !me.lv ? night : 0;
+    const wet = sm(.02, .4, F.rain), night = clamp(F.N), up = 1 - sm(.3, 2.6, Math.abs(me.y)), k = S.on ? Math.max(night, wet) * up : 0; S.night = night; S.rainy = wet * night; U.rnLit.value = S.on && up ? night : 0; // up：下樓時月台的燈光效果慢慢退掉
     world(me.s, 0, 0, O); world(me.s + 8, 0, 0, A); world(me.s - 8, 0, 0, q); A.sub(q).normalize(); world(me.s, 1, 0, B).sub(O).normalize(); N.crossVectors(A, B); if (N.y < 0) N.negate(); N.normalize();
     U.rnK.value.set(k, t % 1000, wet, U.rnK.value.w); light(S.on ? night : 0);
     if (S.on && S.rainy > .01 && !rain) curtain();
-    if (rain) { rain.visible = S.on && S.rainy > .01 && !me.lv; look.uniforms.t.value = t % 1000; look.uniforms.k.value = .9 * S.rainy; look.uniforms.eye.value.setFromMatrixPosition(window.lean90.camera.matrixWorld); }
+    if (rain) { rain.visible = S.on && S.rainy * up > .01; look.uniforms.t.value = t % 1000; look.uniforms.k.value = .9 * S.rainy * up; look.uniforms.eye.value.setFromMatrixPosition(window.lean90.camera.matrixWorld); }
   }
   // 主畫面畫之前先畫倒影，天氣與光線模組最後讀到的才是真正的鏡頭。
   function before(renderer, cam, draw) {

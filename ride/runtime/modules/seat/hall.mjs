@@ -1,6 +1,6 @@
 // 月台到閘門口的站廳。地下站的手扶梯井都是同一種樣子（往上 3.9 公尺），站廳照井的位置生出來，人搭手扶梯直接走上去。
 // 座標跟月台同一套：s 沿線、j 離本線月台邊、h 離月台面。看板版位見 ads.mjs。
-import { picture, FONT, ruler, strip, shown } from './dress.mjs';
+import { picture, FONT, ruler, strip, carve, shown } from './dress.mjs';
 import { look, CEIL, wingGeometry } from './hall-look.mjs';
 
 export const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), STEEL = 0xb4babd, DARK = 0x2a3036, CELL = .25;
@@ -116,8 +116,8 @@ export function buildHall({ T, scene, world, spot, root, wells, side, info, pale
   // 高架站的站廳在月台下面：樓板厚 deck，側式月台的站廳靠外側牆、往軌道底下伸過去
   const below = !!wells[0].below, lid = wells[0].lid || 0, tiny = !!lid || info.size === 'lobby', HW = lid ? (info.side ? 5.2 : clamp(wide / 2 - .2, 3.8, 6.3)) : tiny ? 5.2 : 8.6, jc = lid ? (info.side ? .3 + HW : wide / 2) : edge ? edge + .2 - HW : wells.reduce((a, w) => a + w.j, 0) / wells.length, J0 = jc - HW, J1 = jc + HW, C = below ? -deck - .06 : RISE + LOFTY, F = C - LOFTY;
   if (below) for (const w of wells) { w.slope = Math.max(.6, 3.7 / w.len); w.run = .6 + -F / w.slope; } const yAt = (w, x) => clamp(-(x - .6) * w.slope, F, 0);
-  // 直線往外延：月台頭尾以外沿著最後的方向走
-  const E = 34, p0 = new T.Vector3(), p1 = new T.Vector3(), W = (s, j, h, out) => { const e = clamp(s, -E, E); world(e, j, h, out); if (e !== s) { world(e - Math.sign(s), j, h, p0); p1.copy(out).sub(p0); out.addScaledVector(p1, Math.abs(s - e)); } return out; };
+  // 直線往外延：月台頭尾以外沿著最後的方向走。樓梯那一段要跟月台同一套座標，不然換樓層的那一步人會跳一下
+  const E = Math.max(34, ...wells.map(w => Math.max(Math.abs(w.s), Math.abs(w.s + w.dir * (below ? w.run + 1.9 : 11.3))) + 1)), p0 = new T.Vector3(), p1 = new T.Vector3(), W = (s, j, h, out) => { const e = clamp(s, -E, E); world(e, j, h, out); if (e !== s) { world(e - Math.sign(s), j, h, p0); p1.copy(out).sub(p0); out.addScaledVector(p1, Math.abs(s - e)); } return out; };
   const spotAt = s => spot(clamp(s, -E, E));
   const K = kit(T, W), first = wells[0], last = wells.at(-1), left = first.dir < 0 ? first : null, right = last.dir > 0 ? last : null;
   const off = w => below ? w.run + (tiny ? 6.5 : 10.5) : 20.5, foyer = tiny ? 8.5 : 12.5, gate = [left ? left.s - off(left) : first.s - 6, right ? right.s + off(right) : last.s + 6], S0 = left ? gate[0] - foyer : gate[0], S1 = right ? gate[1] + foyer : gate[1]; // 只有一座手扶梯的站，另一頭是牆
@@ -130,6 +130,8 @@ export function buildHall({ T, scene, world, spot, root, wells, side, info, pale
   const find = ruler(T, world, Math.ceil(Math.max(...wells.map(w => Math.abs(w.s)))) + 40);
   if (below) root?.traverse(o => { if (o.isMesh && !o.isInstancedMesh && o.geometry?.attributes.position && shown(o)) strip(T, o, find, (a, b) => a[2] < -.12 && b[2] < 1.2 && shafts.some(q => a[0] > q[0] - .08 && b[0] < q[1] + .08 && a[1] > q[2] - .012 && b[1] < q[3] + .012 && !(b[2] > -.004 && (b[1] - a[1] < .001 || b[0] - a[0] < .001) && a[2] > -deck - .02))); });
   else root?.traverse(o => { if (o.isMesh && !o.isInstancedMesh && o.geometry?.attributes.position && shown(o)) strip(T, o, find, (a, b) => (a[2] > 3.1 && b[2] > 5.9 && b[2] < 6.8 || a[2] > 3.88 && b[2] < 3.935) && wells.some(w => { const x = [w.s, w.s + w.dir * 12.3].sort((p, q) => p - q); return a[0] > x[0] - .4 && b[0] < x[1] + .4 && a[1] > w.j - 2.75 * w.r && b[1] < w.j + 2.75 * w.r; })); });
+  // 有專用月台模型、樓梯口卻是自己開的站（圓山）：樓板照樓梯口切開，鏡頭降到樓板那個高度時才不會鑽進樓板裡
+  if (below && !root) for (const o of scene.children) if (/^(島式|側式)月台/.test(o.name)) o.traverse(m => { if (m.isMesh && !m.isInstancedMesh && !m.isSkinnedMesh && m.geometry?.attributes.position && shown(m)) for (const q of shafts) carve(T, m, find, q, C - .3, .07); });
   // 月台上方吊牌子的桿子會穿過樓板：站廳蓋好後才載入的也要收
   const trimmed = new WeakSet(), trim = o => { if (!o.isMesh || o.isInstancedMesh || !o.geometry?.attributes.position || trimmed.has(o.geometry)) return; const inWell = (a, b) => wells.some(w => { const x = [w.s - w.dir, w.s + w.dir * 12.3].sort((p, q) => p - q); return a[0] > x[0] && b[0] < x[1] && a[1] > w.j - 2.75 * w.r && b[1] < w.j + 2.75 * w.r; }); strip(T, o, find, (a, b) => a[2] > 2.2 && b[2] > F + .005 && b[2] < C + 2 && a[0] > S0 && b[0] < S1 && a[1] > J0 && b[1] < J1 && !inWell(a, b)); trimmed.add(o.geometry); };
   if (!below) root?.traverse(trim);
@@ -159,8 +161,8 @@ export function buildHall({ T, scene, world, spot, root, wells, side, info, pale
   };
   // 自己開的樓梯口：三面玻璃欄杆，入口留著，上面掛出口牌
   const parapet = w => { const a = w.s, b = w.s + w.dir * w.len, [s0, s1] = [a, b].sort((p, q) => p - q), post = (s, j) => K.box(s - .03, s + .03, j - .03, j + .03, 0, 1.12, '#5f6c74');
-    for (const j of [w.j - w.half - .03, w.j + w.half + .03]) { K.box(s0, s1, j - .04, j + .04, 1.1, 1.17, '#d5dadc'); K.box(s0, s1, j - .045, j + .045, 0, .16, '#8e989d'); K.along(s0, s1, j, .16, 1.1, '#cfe6ea', { set: 'glass' }); for (let i = 0; i <= 4; i++) post(s0 + (s1 - s0) * i / 4, j); }
-    K.box(...[b - .04, b + .04], w.j - w.half - .06, w.j + w.half + .06, 0, 1.12, '#dfe2e2', 'solid', .7); K.box(b - .05, b + .05, w.j - w.half - .06, w.j + w.half + .06, 1.12, 1.18, '#d5dadc');
+    for (const j of [w.j - w.half - .03, w.j + w.half + .03]) { K.box(s0, s1, j - .04, j + .04, 1.1, 1.17, '#d5dadc'); K.box(s0, s1, j - .045, j + .045, -.03, .16, '#8e989d'); K.along(s0, s1, j, .16, 1.1, '#cfe6ea', { set: 'glass' }); for (let i = 0; i <= 4; i++) post(s0 + (s1 - s0) * i / 4, j); }
+    K.box(...[b - .04, b + .04], w.j - w.half - .06, w.j + w.half + .06, -.03, 1.12, '#dfe2e2', 'solid', .7); K.box(b - .05, b + .05, w.j - w.half - .06, w.j + w.half + .06, 1.12, 1.18, '#d5dadc');
     for (let i = 0; i < 3; i++) K.flat(...[a - w.dir * (.05 + i * .083), a - w.dir * (.111 + i * .083)].sort((p, q) => p - q), w.j - w.half, w.j + w.half, .012, '#e0b52a', { step: 4 }); };
   for (const w of wells) if (w.own && !lid) parapet(w); else if (lid) for (let i = 0; i < 3; i++) K.flat(...[w.s - w.dir * (.05 + i * .083), w.s - w.dir * (.111 + i * .083)].sort((p, q) => p - q), w.j - 2.3 * w.r, w.j + 2.3 * w.r, .012, '#e0b52a', { step: 4 });
   if (below) wells.forEach(flight); else wells.forEach((w, i) => {
@@ -175,7 +177,7 @@ export function buildHall({ T, scene, world, spot, root, wells, side, info, pale
     for (const k of [-1, 1]) crest(w, w.j + k * 2.32 * w.r, .1 * w.r + .02); const two = B * 2 > 1.95, wide = two ? 1 : Math.min(B * 2 - .04, 1.1), j = two ? w.j - B + .1 + wide / 2 : w.j; lanes.push({ w, j, wide, up, ...step9(up) });
     if (two) { slope(j + wide / 2 + .02, j + wide / 2 + .18, 0, body); rail(j + wide / 2 + .1); crest(w, j + wide / 2 + .1, .08); slope(w.j - B, j - wide / 2 - .01, -.36, body); }
     else if (B * 2 - wide > .1) { slope(w.j - B, j - wide / 2 - .01, -.36, body); slope(j + wide / 2 + .01, w.j + B, -.36, body); }
-    if (two) { const j0 = j + wide / 2 + .18, j1 = w.j + B; stairs.push({ w, j: (j0 + j1) / 2 }); for (let n = 0; n < 22; n++) { const x = 1 + n * .345, h = n * RISE / 22, y = h + RISE / 22; K.across(j0, j1, at(x), h, y, '#a3a09a', { shade: () => .68 }); K.flat(Math.min(at(x), at(x + .345)), Math.max(at(x), at(x + .345)), j0, j1, y, '#b9b6af', { step: 4, shade: () => .92 }); K.flat(Math.min(at(x), at(x + .04)), Math.max(at(x), at(x + .04)), j0, j1, y + .004, '#d6b23a', { step: 4 }); } }
+    if (two) { const j0 = j + wide / 2 + .18, j1 = w.j + B; stairs.push({ w, j: (j0 + j1) / 2, wide: j1 - j0 }); for (let n = 0; n < 22; n++) { const x = 1 + n * .345, h = n * RISE / 22, y = h + RISE / 22; K.across(j0, j1, at(x), h, y, '#a3a09a', { shade: () => .68 }); K.flat(Math.min(at(x), at(x + .345)), Math.max(at(x), at(x + .345)), j0, j1, y, '#b9b6af', { step: 4, shade: () => .92 }); K.flat(Math.min(at(x), at(x + .04)), Math.max(at(x), at(x + .04)), j0, j1, y + .004, '#d6b23a', { step: 4 }); } }
   });
 
   // ── 地板、天花板、牆 ──
@@ -192,7 +194,9 @@ export function buildHall({ T, scene, world, spot, root, wells, side, info, pale
   }
   // 燈帶：沿月台方向兩道長的，柱子外側各一道，地上帶一點反光
   const lamps = tiny ? [jc - 2.7, edge ? jc + .6 : jc + 2.7] : [jc - 5.9, jc - 3.05, jc + 3.05, jc + 5.9];
-  for (const j of lamps) for (let s = S0 + 1.5; s < S1 - 2; s += 5.2) { const e = Math.min(s + 4.6, S1 - 1); K.box(s, e, j - .19, j + .19, C - .05, C + .02, '#7b8285'); K.flat(s + .05, e - .05, j - .15, j + .15, C - .055, '#ffffff', { set: 'lamp', step: 5 }); if (!holes.some(o => e > o[0] && s < o[1] && j > o[2] - .4 && j < o[3] + .4)) K.quad([[s - .3, j - .75, F + .006], [e + .3, j - .75, F + .006], [e + .3, j + .75, F + .006], [s - .3, j + .75, F + .006]], '#ffffff', 1, 'sheen'); }
+  // 樓梯井上方沒有天花板，燈碰到井口就截斷，不然走樓梯會從燈箱裡穿過去
+  const lit9 = (s, e, j) => shafts.reduce((L, o) => j + .19 < o[2] || j - .19 > o[3] ? L : L.flatMap(([a, b]) => [[a, Math.min(b, o[0] - .06)], [Math.max(a, o[1] + .06), b]].filter(q => q[1] - q[0] > .5)), [[s, e]]);
+  for (const j of lamps) for (let s9 = S0 + 1.5; s9 < S1 - 2; s9 += 5.2) for (const [s, e] of lit9(s9, Math.min(s9 + 4.6, S1 - 1), j)) { K.box(s, e, j - .19, j + .19, C - .05, C + .02, '#7b8285'); K.flat(s + .05, e - .05, j - .15, j + .15, C - .055, '#ffffff', { set: 'lamp', step: 5 }); if (!holes.some(o => e > o[0] && s < o[1] && j > o[2] - .4 && j < o[3] + .4)) K.quad([[s - .3, j - .75, F + .006], [e + .3, j - .75, F + .006], [e + .3, j + .75, F + .006], [s - .3, j + .75, F + .006]], '#ffffff', 1, 'sheen'); }
 
   if (L9.dots) for (const j of [jc - 7.3, jc - 1.5, jc + 1.5, jc + 7.3]) if (j > J0 + .3 && j < J1 - .3) for (let s = S0 + 1.2; s < S1 - 1; s += 2.4) if (!shafts.some(o => s > o[0] - .3 && s < o[1] + .3 && j > o[2] - .3 && j < o[3] + .3)) K.flat(s - .11, s + .11, j - .11, j + .11, C - .012, '#ffffff', { set: 'lamp', step: 5 });
 
@@ -321,7 +325,9 @@ export function buildHall({ T, scene, world, spot, root, wells, side, info, pale
   const group = K.build(M, '站廳'); group.add(extra, steps, lips, flaps); roll(0); swing(); scene.add(group);
   // 高架橋面會擋在樓梯口底下：站廳最先畫，再用看不見的一片把開口封住，後面才畫的橋面就蓋不上去
   if (below || lid) { // 地下站往上走的也一樣，只是封在天花板那個高度
-    const G = new T.BufferGeometry(), open = lid ? holes : shafts, P = open.flatMap(o => [[o[0], o[2]], [o[1], o[2]], [o[1], o[3]], [o[0], o[3]]].flatMap(p => W(p[0], p[1], lid ? lid - .012 : root ? -.014 : .008, a).sub(K.zero).toArray())); G.setAttribute('position', new T.Float32BufferAttribute(P, 3)); G.setIndex(open.flatMap((_, i) => [0, 1, 2, 0, 2, 3].map(k => k + i * 4)));
+    const G = new T.BufferGeometry(), P = [], I = []; // 月台中間會微微拱起，半公尺一段照著月台高度走，不然地磚會從中段透出來
+    for (const o of lid ? holes : shafts) for (let i = 0, n = Math.ceil((o[1] - o[0]) / .5), k = P.length / 3; i <= n; i++) { for (const j of [o[2], o[3]]) P.push(...W(o[0] + (o[1] - o[0]) * i / n, j, lid ? lid - .012 : root ? -.014 : .015, a).sub(K.zero).toArray()); if (i) I.push(...[-2, -1, 1, -2, 1, 0].map(q => k + i * 2 + q)); }
+    G.setAttribute('position', new T.Float32BufferAttribute(P, 3)); G.setIndex(I);
     const hole = new T.Mesh(G, new T.MeshBasicMaterial({ side: T.DoubleSide, colorWrite: false })); hole.name = 'concourse shaft'; hole.renderOrder = -2; mats.push(hole.material); group.add(hole);
     group.traverse(o => { if (o.isMesh && o !== hole && !o.material.transparent) o.renderOrder = -3; }); group.shaft = hole;
   }
@@ -334,21 +340,24 @@ export function buildHall({ T, scene, world, spot, root, wells, side, info, pale
   const grid = { reach, lo: J0, width: () => J1, rim: () => .35, ns, nj, block: no, list: seats, free: (s, j) => { const i = cell(s, j); return i >= 0 && !no[i] && s > gate[0] + 1.3 && s < gate[1] - 1.3 && j > lo && j < J1 - .35; }, high: (s, j, h) => { const i = cell(s, j); return i >= 0 && h * 50 > peak[0][i] - 8 && h * 50 < peak[1][i] + 8; } };
   // 手扶梯：上行、下行各一條，路徑點帶著高度
   // 每座井往上、往下各走哪一道；沒有那個方向的手扶梯就走樓梯，兩樣都沒有就到另一座井去
+  // 靠哪一邊：樓梯上下都靠右，手扶梯上別人靠右站、自己從左邊走，才不會從別人身上穿過去。窄的偏不了那麼多
+  const keep = (w, out, mine, wide, walk) => { const right = Math.sign((out ? 1 : -1) * w.dir * side), most = Math.max(0, wide / 2 - .24); return right * (walk ? Math.min(.34, most) : mine ? -Math.min(.25, most) : Math.min(.22, most)); };
   const links = below ? wells.map(w => { // 樓梯上下都能走，手扶梯只往月台
-    const at = (x, y, more) => Object.assign([w.s + w.dir * x, w.j], { y, ride: true }, w.auto ? {} : { walk: true }, more), has = out => !out || !w.auto || wells.length < 2 || wells.every(q => q.auto);
-    const path = out => out ? [at(.1, 0), at(.6, 0), at(w.run, F), at(w.run + .7, F, { lv: 1 })] : [at(w.run + .7, F), at(w.run, F), at(.6, 0), at(.1, 0, { lv: 0 })];
-    return { s: w.s, j: w.j, dir: w.dir, half: w.half, has, foot: () => [w.s - w.dir * .9, w.j], head: () => [w.s + w.dir * (w.run + 1.9), w.j], path, hit: (a, h, lv) => a > (lv ? .2 : -.4) && a < w.run + .4 && h < Math.max(yAt(w, a), F) + 1.2 };
+    let off = 0; const at = (x, y, more) => Object.assign([w.s + w.dir * x, w.j + off], { y, ride: true }, w.auto ? {} : { walk: true }, more), has = out => !out || !w.auto || wells.length < 2 || wells.every(q => q.auto);
+    const path = (out, mine) => { off = keep(w, out, mine, w.auto ? Math.min(1, w.half * 2 - .44) : w.half * 2 - .2, !w.auto); return out ? [at(.1, 0), at(.6, 0), at(w.run, F), at(w.run + .7, F, { lv: 1 })] : [at(w.run + .7, F), at(w.run, F), at(.6, 0), at(.1, 0, { lv: 0 })]; };
+    return { s: w.s, j: w.j, dir: w.dir, half: w.half, has, foot: (out, mine) => [w.s - w.dir * .9, path(out, mine)[0][1]], head: (out, mine) => [w.s + w.dir * (w.run + 1.9), path(out, mine)[0][1]], path, hit: (a, h, lv) => a > (lv ? .2 : -.4) && a < w.run + .4 && h < Math.max(yAt(w, a), F) + 1.2 };
   }) : wells.map(w => {
     const lane = up => lanes.find(l => l.w === w && l.up === up)?.j ?? stairs.find(l => l.w === w)?.j, walks = up => !lanes.some(l => l.w === w && l.up === up);
     const has = up => lane(up) != null || wells.length < 2, line = up => lane(up) ?? lanes.find(l => l.w === w).j, at = (x, j, y, more) => Object.assign([w.s + w.dir * x, j], { y, ride: true }, more), out = w.r < .62 ? .9 : 1.1;
-    const path = up => { const j = line(up), k = walks(up) && has(up) ? { walk: true } : {}; return up ? [at(.35, j, 0, k), at(1.1, j, .18, k), at(8.65, j, RISE + .08, k), at(9.5, j, RISE, { ...k, lv: 1 })] : [at(9.5, j, RISE, k), at(8.65, j, RISE + .08, k), at(1.1, j, .18, k), at(.35, j, 0, { ...k, lv: 0 })]; };
-    return { s: w.s, j: w.j, dir: w.dir, half: 2.3 * w.r, has, foot: up => [w.s - w.dir * out, line(up)], head: up => [w.s + w.dir * 11.3, line(up)], path, hit: (a, h, lv) => a > (lv ? .2 : -.4) && a < 9.2 && h > 0 && (lv ? h < F + 1 : h < clamp(a, .6, 8) * .51 + 1.2) };
+    const path = (up, mine) => { const k = walks(up) && has(up) ? { walk: true } : {}, j = line(up) + keep(w, up, mine, k.walk ? stairs.find(l => l.w === w).wide - .08 : lanes.find(l => l.w === w && l.up === up)?.wide ?? .9, k.walk); return up ? [at(.35, j, 0, k), at(1.1, j, .18, k), at(8.65, j, RISE + .08, k), at(9.5, j, RISE, { ...k, lv: 1 })] : [at(9.5, j, RISE, k), at(8.65, j, RISE + .08, k), at(1.1, j, .18, k), at(.35, j, 0, { ...k, lv: 0 })]; };
+    return { s: w.s, j: w.j, dir: w.dir, half: 2.3 * w.r, has, foot: (up, mine) => [w.s - w.dir * out, path(up, mine)[0][1]], head: (up, mine) => [w.s + w.dir * 11.3, path(up, mine)[0][1]], path, hit: (a, h, lv) => a > (lv ? .2 : -.4) && a < 9.2 && h > 0 && (lv ? h < F + 1 : h < clamp(a, .6, 8) * .51 + 1.2) };
   });
   const view = [left, right].flatMap((w, i) => w ? [{ s: gate[i] - w.dir * 5.4, j: jc - side * w.dir * 1.2, dir: w.dir }] : []);
   // 離本線近的月台頭尾是彎的，站廳兩端拉直，換算要一致
   const o9 = new T.Vector3(), a9 = new T.Vector3(), b9 = new T.Vector3(), locate = (x, z) => { let s = 0, j = 0, y = 0; for (let i = 0; i < 6; i++) { W(s, 0, 0, o9); W(s + .5, 0, 0, a9).sub(o9).multiplyScalar(2); W(s, 1, 0, b9).sub(o9); const dx = x - o9.x, dz = z - o9.z, ds = dx * a9.x + dz * a9.z; j = dx * b9.x + dz * b9.z; y = o9.y; s += ds; if (Math.abs(ds) < .01) break; } return { s, j, y }; };
   // 往下走到地板以後，橋身、地面、街景都在牆外，畫的當下收起來，畫完放回去；剛低過月台面時只收會橫在樓梯口裡的那幾層
   const kept = [scene.onBeforeRender, scene.onAfterRender], veil = [];
+  const q8 = [0, 0, 0], above = c => find(c, q8)[2], RIM = .12; // 鏡頭離腳下那一段月台面多高。月台有坡度，拿正中央的高度比會差十幾公分；離月台面 12 公分以內就算進了樓梯口，再近的話封住開口的那一片會被鏡頭裁掉
   if (lid) { // 上樓以後，月台的天花板與隧道頂板都在樓板附近，收起來才不會橫在站廳裡
     const over = []; scene.traverse(o => { if (o.isMesh && shown(o) && /st6-ceil/.test(o.name)) over.push(o); else if (o.isMesh && !o.isInstancedMesh && shown(o) && /st6-parts|hall-edge/.test(o.name)) over.push(o); });
     for (let i = 0; i < over.length; i++) { const o = over[i]; if (/st6-ceil/.test(o.name)) continue; const roof = new T.Mesh(o.geometry, o.material); roof.name = 'platform roof'; roof.position.copy(o.position); roof.quaternion.copy(o.quaternion); roof.scale.copy(o.scale); roof.renderOrder = o.renderOrder; o.parent.add(roof); over[i] = roof; const high = (a, b) => b[2] > lid + .4 && (a[2] > lid - .5 || a[1] > J0 - .1 && b[1] < J1 + .1); if (strip(T, o, find, high)) strip(T, roof, find, (a, b) => !high(a, b)); else { roof.removeFromParent(); over.splice(i--, 1); } }
@@ -370,11 +379,34 @@ export function buildHall({ T, scene, world, spot, root, wells, side, info, pale
     if (rest.length) { scene.onBeforeRender = function (...a) { kept[0].apply(this, a); W(0, 0, 0, o9); const y = a[2].position.y > o9.y + F - .14; for (const o of rest) o.visible = !y; }; scene.onAfterRender = function (...a) { for (const o of rest) o.visible = true; kept[1].apply(this, a); }; }
   }
   if (below) {
-    scene.onBeforeRender = function (...a) { kept[0].apply(this, a); const c = a[2].position; W(0, 0, 0, o9); const y = c.y - o9.y, hide = o => { if (o.visible) { o.visible = false; veil.push(o); } }; if (y > 0 || veil.length) return; for (const o of scene.children) if (o === group || o === root || o.isLight || o.renderOrder < 0 || o.name === '月台人物') continue; else if (y < C + .25 || LAYER.test(o.name)) hide(o); else for (const q of o.children) if (LAYER.test(q.name)) hide(q); };
-    scene.onAfterRender = function (...a) { for (const o of veil) o.visible = true; veil.length = 0; kept[1].apply(this, a); };
+    // 從樓梯底下往上看，樓梯口外面是屋頂和柱子，不是空的天：月台面與它上面的零件（樓梯口那幾塊除外）另外留一份，鏡頭低過月台面時改畫這一份
+    const over = new Map(), M9 = new T.Matrix4(), v9 = new T.Vector3(), q9 = [0, 0, 0], hit = (a, b, o) => b[0] > o[0] && a[0] < o[1] && b[1] > o[2] && a[1] < o[3];
+    const air = (a, b) => b[2] > -.2 && !(a[2] < C + .02 && hit(a, b, [S0, S1, J0, J1])) && !(a[2] < .05 && shafts.some(o => hit(a, b, o)));
+    const loft = m => {
+      const g = m.geometry; let up;
+      if (m.isInstancedMesh) {
+        if (!g.boundingBox) g.computeBoundingBox(); const { min, max } = g.boundingBox, keep = [];
+        for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M9); M9.premultiply(m.matrixWorld); const a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; for (let k = 0; k < 8; k++) { find(v9.set(k & 1 ? max.x : min.x, k & 2 ? max.y : min.y, k & 4 ? max.z : min.z).applyMatrix4(M9), q9); for (let c = 0; c < 3; c++) { a[c] = Math.min(a[c], q9[c]); b[c] = Math.max(b[c], q9[c]); } } if (air(a, b)) keep.push(i); }
+        if (!keep.length) return; up = new T.InstancedMesh(g, m.material, keep.length); keep.forEach((k, i) => { m.getMatrixAt(k, M9); up.setMatrixAt(i, M9); if (m.instanceColor) { up.instanceColor ||= new T.InstancedBufferAttribute(new Float32Array(keep.length * 3), 3); for (let c = 0; c < 3; c++) up.instanceColor.setComponent(i, c, m.instanceColor.getComponent(k, c)); } }); up.computeBoundingSphere();
+      } else {
+        const P = g.attributes.position, I = g.index, n = I ? I.count : P.count, L = new Float32Array(P.count * 3), keep = []; for (let i = 0; i < P.count; i++) { find(v9.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld), q9); L.set(q9, i * 3); }
+        for (let i = 0; i < n; i += 3) { const k = [0, 1, 2].map(d => (I ? I.getX(i + d) : i + d) * 3), of = f => [0, 1, 2].map(c => f(L[k[0] + c], L[k[1] + c], L[k[2] + c])); if (air(of(Math.min), of(Math.max))) keep.push(k[0] / 3, k[1] / 3, k[2] / 3); }
+        if (!keep.length) return; const G = new T.BufferGeometry(); for (const k in g.attributes) G.setAttribute(k, g.attributes[k]); G.setIndex(keep); if (!g.boundingSphere) g.computeBoundingSphere(); G.boundingSphere = g.boundingSphere; up = new T.Mesh(G, m.material);
+      }
+      up.name = 'platform loft'; up.position.copy(m.position); up.quaternion.copy(m.quaternion); up.scale.copy(m.scale); up.renderOrder = m.renderOrder; up.frustumCulled = m.frustumCulled; up.visible = false; return up;
+    };
+    for (const o of scene.children) if (o !== group && o !== root && shown(o) && (o.name === 'platform' || /^(島式|側式)月台/.test(o.name) || o.children.some(c => /^platform-dress /.test(c.name)))) { const l = []; o.traverse(m => { if (m.isMesh && !m.isSkinnedMesh && !Array.isArray(m.material) && m.geometry?.attributes.position && shown(m)) l.push(m); }); const got = []; for (const m of l) { m.updateWorldMatrix(true, false); const up = loft(m); if (up) { m.parent.add(up); up.updateWorldMatrix(false, false); got.push([m, up]); } } over.set(o, [l, got]); }
+    const lit = [], hide = o => { if (o.visible) { o.visible = false; veil.push(o); } }, sink = (o, deep) => { if (LAYER.test(o.name)) hide(o); else if (deep) for (const q of o.children) sink(q, deep - 1); }; // 地面在圖磚那一層底下
+    scene.onBeforeRender = function (...a) {
+      kept[0].apply(this, a); const y = above(a[2].position); if (y > RIM || veil.length) return;
+      for (const o of scene.children) if (o === group || o === root || o.isLight || o.renderOrder < 0 || /^(月台|鄰車|pids133$|platform-bench$)/.test(o.name)) continue; // 車、人、看板都在站廳天花板上面，不會橫進來
+        else if (over.has(o)) { const [all, up] = over.get(o); for (const [m, u] of up) if (m.visible) { u.visible = true; lit.push(u); } for (const m of all) hide(m); }
+        else if (y < C + .7) hide(o); else sink(o, 3);
+    };
+    scene.onAfterRender = function (...a) { for (const o of veil) o.visible = true; veil.length = 0; for (const o of lit) o.visible = false; lit.length = 0; kept[1].apply(this, a); };
   }
   let last9 = 0; const day9 = M.sky.color.clone(), dusk9 = new T.Color(0x141d29), frame = (t, me, cam, folk, night = 0) => { let moved = false; M.sky.color.lerpColors(day9, dusk9, clamp(+night || 0, 0, 1)); // 出口外面跟著天色
-    if (group.visible && folk) for (const w of ways) { const want = folk.some(p => p.lv && Math.abs(p.j - w.j) < .5 && Math.abs(p.s - w.g) < 1.7) ? 1 : 0; if (w.open !== want) { w.open = clamp(w.open + Math.sign(want - w.open) * .09, 0, 1); moved = true; } } if (moved) swing(); const now = performance.now(); if (now - last9 > 1500) { last9 = now; for (const o of scene.children) if (o.name === 'pids133') o.traverse(trim); } if (group.shaft) { W(0, 0, 0, o9); group.shaft.visible = lid ? cam.position.y < o9.y + lid - .14 : cam.position.y > o9.y; } group.visible = Math.abs(me.y) > .01 || links.some(k => { W(k.s, k.j, 0, o9); return o9.distanceTo(cam.position) < 26; }); if (group.visible) roll(t); };
+    if (group.visible && folk) for (const w of ways) { const want = folk.some(p => p.lv && Math.abs(p.j - w.j) < .5 && Math.abs(p.s - w.g) < 1.7) ? 1 : 0; if (w.open !== want) { w.open = clamp(w.open + Math.sign(want - w.open) * .09, 0, 1); moved = true; } } if (moved) swing(); const now = performance.now(); if (now - last9 > 1500) { last9 = now; for (const o of scene.children) if (o.name === 'pids133') o.traverse(trim); } if (group.shaft) { W(0, 0, 0, o9); group.shaft.visible = lid ? cam.position.y < o9.y + lid - .14 : above(cam.position) > RIM; } group.visible = Math.abs(me.y) > .01 || links.some(k => { W(k.s, k.j, 0, o9); return o9.distanceTo(cam.position) < 26; }); if (group.visible) roll(t); };
   // 搭手扶梯時鏡頭在人後面，不能卡進樓板裡
   const open9 = below ? shafts : holes, slab = (s, j, h) => h > (below ? C - .14 : 3.1) && h < (below ? .3 : F + .3) && !open9.some(o => s > o[0] + .12 && s < o[1] - .12 && j > o[2] + .1 && j < o[3] - .1);
   return { group, grid, links, slab, ways, mid: (gate[0] + gate[1]) / 2, slots, gate, view, jc, floor: F, below, lid, top: C, pace: PACE, span: [S0, S1], world: W, locate, spot: s => spotAt(s), frame, ads, dispose() { [scene.onBeforeRender, scene.onAfterRender] = kept; for (const x of mats) { x.map?.dispose(); x.dispose(); } group.traverse(o => o.geometry?.dispose()); group.removeFromParent(); } };

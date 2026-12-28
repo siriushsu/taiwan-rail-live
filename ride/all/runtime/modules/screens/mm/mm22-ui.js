@@ -1665,7 +1665,7 @@ export async function mount(variant) {
     return floor;
   }
   function phonePlace22(vw, vh) {
-    const frameRect = shell && frame.getBoundingClientRect(), back = shell?.querySelector("#en1Back")?.getBoundingClientRect();
+    const frameRect = shell && frame.getBoundingClientRect(), back = shell && [...shell.querySelectorAll("#en1Back,#rxDrive")].map((e) => e.getBoundingClientRect()).filter((r) => r.height).sort((p, q) => q.bottom - p.bottom)[0]; // 直拿時「自己開」在回地圖下面，地圖卡排在兩顆下面
     const header = document.getElementById("rideTop50")?.getBoundingClientRect();
     const right = Math.max(8, header?.width ? Math.ceil(vw - header.right) : 0);
     const top0 = Math.max(12, signFloor22(vw, vh), back?.height ? Math.ceil(back.bottom - frameRect.top + 6) : 0);

@@ -933,5 +933,7 @@
     known.add(sc); frame.seen = ""; wrap(sc, "onBeforeRender", (r, s, c, target) => frame(s, target)); wrap(sc, "onAfterRender", dim, true);
   }
   const ready = import(new URL("three.js", document.baseURI).href).then(m => { T = m; }).catch(e => { S.on = false; S.error = String(e); });
-  window.RideSalon = { v: 6, state: S, ready, meet, get rig() { return rig; }, stop() { S.on = false; depth = 1; dim(); leave(); spare?.dispose(); spare = null; } };
+  // 月台那一頁在車進站前就先掛好，不要等到走進車門的那一格；換車款之前也由它先卸下來
+  const early9 = sc => { if (!S.on || S.error || !T) return; try { frame(sc, null); dim(); } catch (e) { quit(e); } };
+  window.RideSalon = { v: 6, state: S, ready, meet, early: early9, leave() { leave(); frame.seen = ""; }, get rig() { return rig; }, stop() { S.on = false; depth = 1; dim(); leave(); spare?.dispose(); spare = null; } };
 })();

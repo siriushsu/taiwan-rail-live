@@ -1,0 +1,595 @@
+{
+ "source": "2026-12-28 07:00 的 3128 次：臺鐵開放資料逐日班表、官網車次頁、TDX 車站看板 RunningStatus=2 的站、即時到站觀測。06:04 開到新左營後停住，之後才標停駛。",
+ "ods": {
+  "Type": "1",
+  "Train": "3128",
+  "BreastFeed": "N",
+  "Route": "",
+  "Package": "N",
+  "OverNightStn": "",
+  "LineDir": "1",
+  "Line": "1",
+  "Dinning": "N",
+  "FoodSrv": "N",
+  "Cripple": "N",
+  "CarClass": "1131",
+  "Bike": "Y",
+  "ExtraTrain": "N",
+  "Everyday": "Y",
+  "Note": "每日行駛。",
+  "NoteEng": "",
+  "TimeInfos": [
+   {
+    "Route": "",
+    "Station": "5050",
+    "Order": "1",
+    "DEPTime": "05:02:00",
+    "ARRTime": "04:56:00"
+   },
+   {
+    "Route": "",
+    "Station": "5040",
+    "Order": "2",
+    "DEPTime": "05:06:30",
+    "ARRTime": "05:06:00"
+   },
+   {
+    "Route": "",
+    "Station": "5030",
+    "Order": "3",
+    "DEPTime": "05:11:00",
+    "ARRTime": "05:10:00"
+   },
+   {
+    "Route": "",
+    "Station": "5020",
+    "Order": "4",
+    "DEPTime": "05:14:00",
+    "ARRTime": "05:13:30"
+   },
+   {
+    "Route": "",
+    "Station": "5010",
+    "Order": "5",
+    "DEPTime": "05:17:00",
+    "ARRTime": "05:16:30"
+   },
+   {
+    "Route": "",
+    "Station": "5000",
+    "Order": "6",
+    "DEPTime": "05:21:00",
+    "ARRTime": "05:20:00"
+   },
+   {
+    "Route": "",
+    "Station": "4470",
+    "Order": "7",
+    "DEPTime": "05:24:00",
+    "ARRTime": "05:23:30"
+   },
+   {
+    "Route": "",
+    "Station": "4460",
+    "Order": "8",
+    "DEPTime": "05:28:30",
+    "ARRTime": "05:28:00"
+   },
+   {
+    "Route": "",
+    "Station": "4450",
+    "Order": "9",
+    "DEPTime": "05:32:30",
+    "ARRTime": "05:32:00"
+   },
+   {
+    "Route": "",
+    "Station": "4440",
+    "Order": "10",
+    "DEPTime": "05:37:30",
+    "ARRTime": "05:36:30"
+   },
+   {
+    "Route": "",
+    "Station": "4430",
+    "Order": "11",
+    "DEPTime": "05:40:00",
+    "ARRTime": "05:39:30"
+   },
+   {
+    "Route": "",
+    "Station": "4420",
+    "Order": "12",
+    "DEPTime": "05:43:00",
+    "ARRTime": "05:42:30"
+   },
+   {
+    "Route": "",
+    "Station": "4410",
+    "Order": "13",
+    "DEPTime": "05:45:00",
+    "ARRTime": "05:44:30"
+   },
+   {
+    "Route": "",
+    "Station": "4400",
+    "Order": "14",
+    "DEPTime": "05:48:00",
+    "ARRTime": "05:47:00"
+   },
+   {
+    "Route": "",
+    "Station": "4390",
+    "Order": "15",
+    "DEPTime": "05:50:00",
+    "ARRTime": "05:49:30"
+   },
+   {
+    "Route": "",
+    "Station": "4380",
+    "Order": "16",
+    "DEPTime": "05:53:00",
+    "ARRTime": "05:52:30"
+   },
+   {
+    "Route": "",
+    "Station": "4370",
+    "Order": "17",
+    "DEPTime": "05:56:00",
+    "ARRTime": "05:55:00"
+   },
+   {
+    "Route": "",
+    "Station": "4360",
+    "Order": "18",
+    "DEPTime": "05:58:30",
+    "ARRTime": "05:58:00"
+   },
+   {
+    "Route": "",
+    "Station": "4350",
+    "Order": "19",
+    "DEPTime": "06:00:30",
+    "ARRTime": "06:00:00"
+   },
+   {
+    "Route": "",
+    "Station": "4340",
+    "Order": "20",
+    "DEPTime": "06:11:00",
+    "ARRTime": "06:04:00"
+   },
+   {
+    "Route": "",
+    "Station": "4330",
+    "Order": "21",
+    "DEPTime": "06:17:30",
+    "ARRTime": "06:16:30"
+   },
+   {
+    "Route": "",
+    "Station": "4320",
+    "Order": "22",
+    "DEPTime": "06:21:30",
+    "ARRTime": "06:21:00"
+   },
+   {
+    "Route": "",
+    "Station": "4310",
+    "Order": "23",
+    "DEPTime": "06:26:00",
+    "ARRTime": "06:25:00"
+   },
+   {
+    "Route": "",
+    "Station": "4300",
+    "Order": "24",
+    "DEPTime": "06:32:30",
+    "ARRTime": "06:32:00"
+   },
+   {
+    "Route": "",
+    "Station": "4290",
+    "Order": "25",
+    "DEPTime": "06:36:30",
+    "ARRTime": "06:36:00"
+   },
+   {
+    "Route": "",
+    "Station": "4270",
+    "Order": "26",
+    "DEPTime": "06:45:00",
+    "ARRTime": "06:40:30"
+   },
+   {
+    "Route": "",
+    "Station": "4260",
+    "Order": "27",
+    "DEPTime": "06:49:30",
+    "ARRTime": "06:49:00"
+   },
+   {
+    "Route": "",
+    "Station": "4250",
+    "Order": "28",
+    "DEPTime": "06:52:00",
+    "ARRTime": "06:51:30"
+   },
+   {
+    "Route": "",
+    "Station": "4220",
+    "Order": "29",
+    "DEPTime": "06:59:00",
+    "ARRTime": "06:58:00"
+   },
+   {
+    "Route": "",
+    "Station": "4210",
+    "Order": "30",
+    "DEPTime": "07:02:30",
+    "ARRTime": "07:02:00"
+   },
+   {
+    "Route": "",
+    "Station": "4200",
+    "Order": "31",
+    "DEPTime": "07:07:00",
+    "ARRTime": "07:06:00"
+   },
+   {
+    "Route": "",
+    "Station": "4190",
+    "Order": "32",
+    "DEPTime": "07:13:00",
+    "ARRTime": "07:12:00"
+   },
+   {
+    "Route": "",
+    "Station": "4180",
+    "Order": "33",
+    "DEPTime": "07:18:00",
+    "ARRTime": "07:17:30"
+   },
+   {
+    "Route": "",
+    "Station": "4170",
+    "Order": "34",
+    "DEPTime": "07:22:00",
+    "ARRTime": "07:21:00"
+   },
+   {
+    "Route": "",
+    "Station": "4160",
+    "Order": "35",
+    "DEPTime": "07:26:30",
+    "ARRTime": "07:26:00"
+   },
+   {
+    "Route": "",
+    "Station": "4150",
+    "Order": "36",
+    "DEPTime": "07:30:00",
+    "ARRTime": "07:29:00"
+   },
+   {
+    "Route": "",
+    "Station": "4140",
+    "Order": "37",
+    "DEPTime": "07:40:00",
+    "ARRTime": "07:35:30"
+   },
+   {
+    "Route": "",
+    "Station": "4130",
+    "Order": "38",
+    "DEPTime": "07:45:00",
+    "ARRTime": "07:44:30"
+   },
+   {
+    "Route": "",
+    "Station": "4120",
+    "Order": "39",
+    "DEPTime": "07:49:00",
+    "ARRTime": "07:48:00"
+   },
+   {
+    "Route": "",
+    "Station": "4110",
+    "Order": "40",
+    "DEPTime": "07:55:30",
+    "ARRTime": "07:55:00"
+   },
+   {
+    "Route": "",
+    "Station": "4100",
+    "Order": "41",
+    "DEPTime": "08:07:00",
+    "ARRTime": "08:02:00"
+   },
+   {
+    "Route": "",
+    "Station": "4090",
+    "Order": "42",
+    "DEPTime": "08:11:00",
+    "ARRTime": "08:10:30"
+   },
+   {
+    "Route": "",
+    "Station": "4080",
+    "Order": "43",
+    "DEPTime": "08:20:00",
+    "ARRTime": "08:18:00"
+   },
+   {
+    "Route": "",
+    "Station": "4070",
+    "Order": "44",
+    "DEPTime": "08:24:30",
+    "ARRTime": "08:24:00"
+   },
+   {
+    "Route": "",
+    "Station": "4060",
+    "Order": "45",
+    "DEPTime": "08:30:30",
+    "ARRTime": "08:29:30"
+   },
+   {
+    "Route": "",
+    "Station": "4050",
+    "Order": "46",
+    "DEPTime": "08:36:00",
+    "ARRTime": "08:35:00"
+   },
+   {
+    "Route": "",
+    "Station": "3490",
+    "Order": "47",
+    "DEPTime": "08:40:30",
+    "ARRTime": "08:40:00"
+   },
+   {
+    "Route": "",
+    "Station": "3480",
+    "Order": "48",
+    "DEPTime": "08:45:00",
+    "ARRTime": "08:44:00"
+   },
+   {
+    "Route": "",
+    "Station": "3470",
+    "Order": "49",
+    "DEPTime": "08:52:00",
+    "ARRTime": "08:51:00"
+   },
+   {
+    "Route": "",
+    "Station": "3460",
+    "Order": "50",
+    "DEPTime": "08:56:30",
+    "ARRTime": "08:56:00"
+   },
+   {
+    "Route": "",
+    "Station": "3450",
+    "Order": "51",
+    "DEPTime": "09:01:00",
+    "ARRTime": "09:00:30"
+   },
+   {
+    "Route": "",
+    "Station": "3430",
+    "Order": "52",
+    "DEPTime": "09:08:00",
+    "ARRTime": "09:07:00"
+   },
+   {
+    "Route": "",
+    "Station": "3420",
+    "Order": "53",
+    "DEPTime": "09:14:00",
+    "ARRTime": "09:13:00"
+   },
+   {
+    "Route": "",
+    "Station": "3410",
+    "Order": "54",
+    "DEPTime": "09:18:30",
+    "ARRTime": "09:18:00"
+   },
+   {
+    "Route": "",
+    "Station": "3400",
+    "Order": "55",
+    "DEPTime": "09:22:30",
+    "ARRTime": "09:22:00"
+   },
+   {
+    "Route": "",
+    "Station": "3390",
+    "Order": "56",
+    "DEPTime": "09:28:00",
+    "ARRTime": "09:26:00"
+   },
+   {
+    "Route": "",
+    "Station": "3380",
+    "Order": "57",
+    "DEPTime": "09:32:00",
+    "ARRTime": "09:31:30"
+   },
+   {
+    "Route": "",
+    "Station": "3370",
+    "Order": "58",
+    "DEPTime": "09:37:00",
+    "ARRTime": "09:36:00"
+   },
+   {
+    "Route": "",
+    "Station": "3360",
+    "Order": "59",
+    "DEPTime": "09:48:00",
+    "ARRTime": "09:45:00"
+   },
+   {
+    "Route": "",
+    "Station": "3350",
+    "Order": "60",
+    "DEPTime": "09:54:30",
+    "ARRTime": "09:54:00"
+   },
+   {
+    "Route": "",
+    "Station": "3340",
+    "Order": "61",
+    "DEPTime": "10:05:00",
+    "ARRTime": "09:58:00"
+   },
+   {
+    "Route": "",
+    "Station": "3330",
+    "Order": "62",
+    "DEPTime": "10:07:30",
+    "ARRTime": "10:07:00"
+   },
+   {
+    "Route": "",
+    "Station": "3320",
+    "Order": "63",
+    "DEPTime": "10:11:30",
+    "ARRTime": "10:10:30"
+   },
+   {
+    "Route": "",
+    "Station": "3310",
+    "Order": "64",
+    "DEPTime": "10:14:30",
+    "ARRTime": "10:14:00"
+   },
+   {
+    "Route": "",
+    "Station": "3300",
+    "Order": "65",
+    "DEPTime": "10:19:00",
+    "ARRTime": "10:17:00"
+   },
+   {
+    "Route": "",
+    "Station": "3290",
+    "Order": "66",
+    "DEPTime": "10:22:00",
+    "ARRTime": "10:21:30"
+   },
+   {
+    "Route": "",
+    "Station": "3280",
+    "Order": "67",
+    "DEPTime": "10:25:30",
+    "ARRTime": "10:24:30"
+   },
+   {
+    "Route": "",
+    "Station": "3270",
+    "Order": "68",
+    "DEPTime": "10:28:00",
+    "ARRTime": "10:27:30"
+   },
+   {
+    "Route": "",
+    "Station": "3260",
+    "Order": "69",
+    "DEPTime": "10:30:30",
+    "ARRTime": "10:30:00"
+   },
+   {
+    "Route": "",
+    "Station": "3250",
+    "Order": "70",
+    "DEPTime": "10:34:00",
+    "ARRTime": "10:33:00"
+   },
+   {
+    "Route": "",
+    "Station": "3240",
+    "Order": "71",
+    "DEPTime": "10:37:00",
+    "ARRTime": "10:36:30"
+   },
+   {
+    "Route": "",
+    "Station": "3230",
+    "Order": "72",
+    "DEPTime": "10:41:00",
+    "ARRTime": "10:40:00"
+   },
+   {
+    "Route": "",
+    "Station": "3220",
+    "Order": "73",
+    "DEPTime": "10:47:00",
+    "ARRTime": "10:47:00"
+   }
+  ]
+ },
+ "page": "<tr> <td>潮州</td> <td>04:56</td> <td>05:02</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>竹田</td> <td>05:06</td> <td>05:06</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>西勢</td> <td>05:10</td> <td>05:11</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>麟洛</td> <td>05:13</td> <td>05:14</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>歸來</td> <td>05:16</td> <td>05:17</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>屏東</td> <td>05:20</td> <td>05:21</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>六塊厝</td> <td>05:23</td> <td>05:24</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>九曲堂</td> <td>05:28</td> <td>05:28</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>後庄</td> <td>05:32</td> <td>05:32</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>鳳山</td> <td>05:36</td> <td>05:37</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>正義</td> <td>05:39</td> <td>05:40</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>科工館</td> <td>05:42</td> <td>05:43</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>民族</td> <td>05:44</td> <td>05:45</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>高雄</td> <td>05:47</td> <td>05:48</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>三塊厝</td> <td>05:49</td> <td>05:50</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>鼓山</td> <td>05:52</td> <td>05:53</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>美術館</td> <td>05:55</td> <td>05:56</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>內惟</td> <td>05:58</td> <td>05:58</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>左營</td> <td>06:00</td> <td>06:00</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>新左營</td> <td>06:04</td> <td>06:11</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>楠梓</td> <td>06:16</td> <td>06:17</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>橋頭</td> <td>06:21</td> <td>06:21</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>岡山</td> <td>06:25</td> <td>06:26</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>路竹</td> <td>06:32</td> <td>06:32</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>大湖</td> <td>06:36</td> <td>06:36</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>中洲</td> <td>06:40</td> <td>06:45</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>仁德</td> <td>06:49</td> <td>06:49</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>保安</td> <td>06:51</td> <td>06:52</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>臺南</td> <td>06:58</td> <td>06:59</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>大橋</td> <td>07:02</td> <td>07:02</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>永康</td> <td>07:06</td> <td>07:07</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>新市</td> <td>07:12</td> <td>07:13</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>南科</td> <td>07:17</td> <td>07:18</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>善化</td> <td>07:21</td> <td>07:22</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>拔林</td> <td>07:26</td> <td>07:26</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>隆田</td> <td>07:29</td> <td>07:30</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>林鳳營</td> <td>07:35</td> <td>07:40</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>柳營</td> <td>07:44</td> <td>07:45</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>新營</td> <td>07:48</td> <td>07:49</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>後壁</td> <td>07:55</td> <td>07:55</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>南靖</td> <td>08:02</td> <td>08:07</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>水上</td> <td>08:10</td> <td>08:11</td> <td class=\"red\">停駛</td> </tr>\n<tr> <td>嘉義</td> <td>08:18</td> <td>08:20</td> <td></td> </tr>\n<tr> <td>嘉北</td> <td>08:24</td> <td>08:24</td> <td></td> </tr>\n<tr> <td>民雄</td> <td>08:29</td> <td>08:30</td> <td></td> </tr>\n<tr> <td>大林</td> <td>08:35</td> <td>08:36</td> <td></td> </tr>\n<tr> <td>石龜</td> <td>08:40</td> <td>08:40</td> <td></td> </tr>\n<tr> <td>斗南</td> <td>08:44</td> <td>08:45</td> <td></td> </tr>\n<tr> <td>斗六</td> <td>08:51</td> <td>08:52</td> <td></td> </tr>\n<tr> <td>石榴</td> <td>08:56</td> <td>08:56</td> <td></td> </tr>\n<tr> <td>林內</td> <td>09:00</td> <td>09:01</td> <td></td> </tr>\n<tr> <td>二水</td> <td>09:07</td> <td>09:08</td> <td></td> </tr>\n<tr> <td>田中</td> <td>09:13</td> <td>09:14</td> <td></td> </tr>\n<tr> <td>社頭</td> <td>09:18</td> <td>09:18</td> <td></td> </tr>\n<tr> <td>永靖</td> <td>09:22</td> <td>09:22</td> <td></td> </tr>\n<tr> <td>員林</td> <td>09:26</td> <td>09:28</td> <td></td> </tr>\n<tr> <td>大村</td> <td>09:31</td> <td>09:32</td> <td></td> </tr>\n<tr> <td>花壇</td> <td>09:36</td> <td>09:37</td> <td></td> </tr>\n<tr> <td>彰化</td> <td>09:45</td> <td>09:48</td> <td></td> </tr>\n<tr> <td>成功</td> <td>09:54</td> <td>09:54</td> <td></td> </tr>\n<tr> <td>新烏日</td> <td>09:58</td> <td>10:05</td> <td></td> </tr>\n<tr> <td>烏日</td> <td>10:07</td> <td>10:07</td> <td></td> </tr>\n<tr> <td>大慶</td> <td>10:10</td> <td>10:11</td> <td></td> </tr>\n<tr> <td>五權</td> <td>10:14</td> <td>10:14</td> <td></td> </tr>\n<tr> <td>臺中</td> <td>10:17</td> <td>10:19</td> <td></td> </tr>\n<tr> <td>精武</td> <td>10:21</td> <td>10:22</td> <td></td> </tr>\n<tr> <td>太原</td> <td>10:24</td> <td>10:25</td> <td></td> </tr>\n<tr> <td>松竹</td> <td>10:27</td> <td>10:28</td> <td></td> </tr>\n<tr> <td>頭家厝</td> <td>10:30</td> <td>10:30</td> <td></td> </tr>\n<tr> <td>潭子</td> <td>10:33</td> <td>10:34</td> <td></td> </tr>\n<tr> <td>栗林</td> <td>10:36</td> <td>10:37</td> <td></td> </tr>\n<tr> <td>豐原</td> <td>10:40</td> <td>10:41</td> <td></td> </tr>\n<tr> <td>后里</td> <td>10:47</td> <td>10:47</td> <td></td> </tr>",
+ "board": [
+  "4330",
+  "4220",
+  "4210",
+  "4200",
+  "4190",
+  "4180",
+  "4170",
+  "4160",
+  "4150",
+  "4140",
+  "4130",
+  "4120",
+  "4110",
+  "4100",
+  "4090"
+ ],
+ "events": [
+  {
+   "sta": "5050",
+   "obs_at": "2026-12-28T04:46:24+08:00",
+   "obs_last": "2026-12-28T05:02:24+08:00"
+  },
+  {
+   "sta": "5030",
+   "obs_at": "2026-12-28T05:11:24+08:00",
+   "obs_last": "2026-12-28T05:19:24+08:00"
+  },
+  {
+   "sta": "5000",
+   "obs_at": "2026-12-28T05:21:24+08:00",
+   "obs_last": "2026-12-28T05:28:24+08:00"
+  },
+  {
+   "sta": "4460",
+   "obs_at": "2026-12-28T05:29:24+08:00",
+   "obs_last": "2026-12-28T05:33:24+08:00"
+  },
+  {
+   "sta": "4440",
+   "obs_at": "2026-12-28T05:37:24+08:00",
+   "obs_last": "2026-12-28T05:45:24+08:00"
+  },
+  {
+   "sta": "4400",
+   "obs_at": "2026-12-28T05:47:24+08:00",
+   "obs_last": "2026-12-28T05:54:24+08:00"
+  },
+  {
+   "sta": "4370",
+   "obs_at": "2026-12-28T05:56:24+08:00",
+   "obs_last": "2026-12-28T06:03:24+08:00"
+  },
+  {
+   "sta": "4340",
+   "obs_at": "2026-12-28T06:04:24+08:00",
+   "obs_last": "2026-12-28T07:01:24+08:00"
+  }
+ ]
+}

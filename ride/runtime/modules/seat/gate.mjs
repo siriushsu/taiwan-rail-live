@@ -5,8 +5,9 @@ export function farGate({ T, root, end, trip, locate }) {
   if (!doors.length) return null; const high = /^島式/.test(root.name) ? 1.6 : 2.42; // 地下站的月台門到頂
   const parts = [], a = trip.angle(end.s), dir = [-Math.sin(a), -Math.cos(a)], q = trip.at(end.s), floor = q.y + end.h;
   root.updateWorldMatrix(true, false); const along = new T.Vector3(dir[0], 0, dir[1]).transformDirection(root.matrixWorld.clone().invert());
-  const p = new T.Vector3();
-  for (const mesh of [...root.children]) {
+  // 有些站的月台模型比登記的寬度寬一點（台北車站 15 公尺，登記 14.89），照登記的邊找不到門扇時改用模型自己的邊
+  const p = new T.Vector3(), mid = p.setFromMatrixPosition(root.matrixWorld) && locate(p.x, p.z, 0);
+  for (const wide of [end.w, 2 * mid.j]) for (const mesh of parts.length && wide !== end.w || Math.abs(wide - end.w) > .5 ? [] : [...root.children]) {
     const g = mesh.geometry, at = g?.attributes.position, ix = g?.index; if (!at || !ix || mesh.isInstancedMesh || / leaf-|旅客/.test(mesh.name)) continue;
     mesh.updateWorldMatrix(true, false);
     // 每個頂點是不是門扇、離門中心多遠：離門中心一扇門寬以內、貼著另一側月台邊、離地
@@ -14,7 +15,7 @@ export function farGate({ T, root, end, trip, locate }) {
     for (let i = 0; i < at.count; i++) {
       p.fromBufferAttribute(at, i).applyMatrix4(mesh.matrixWorld); if (p.y < floor - .4 || p.y > floor + high) continue;
       const near = (p.x - q.x) * dir[0] + (p.z - q.z) * dir[1]; if (!doors.some(d => Math.abs(d - near) < 1.6)) continue;
-      const w = locate(p.x, p.z, near), gap = end.w - w.j; if (gap < .01 || gap > .112) continue;
+      const w = locate(p.x, p.z, near), gap = wide - w.j; if (gap < .01 || gap > .112) continue;
       const k = doors.findIndex(d => Math.abs(d - w.s) < HALF + .012); if (k < 0) continue;
       own[i] = 1; off[i] = w.s - doors[k]; top[i] = p.y - floor > .04 ? 1 : 0;
     }

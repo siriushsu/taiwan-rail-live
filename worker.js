@@ -13740,7 +13740,7 @@ async function traCancelCheck(event, env) {
     } catch (e) { console.warn('[tra 停駛] 官網公告沒抓到,沿用上一份:', (e && e.message) || String(e)); }
     for (const [id, n] of Object.entries(st.notices)) if (isoFromDate(new Date(n.pub + 8 * 3600e3)) < yesterday) delete st.notices[id];
   }
-  if (st.date !== date) Object.assign(st, { date, checks: {}, off: [], late: [], cut: [], marks: {}, flags: {}, trips: {}, extra: [], extraAt: 0, feedAt: 0 });
+  if (st.date !== date) Object.assign(st, { date, checks: {}, off: [], late: [], cut: [], marks: {}, flags: {}, since: {}, turns: {}, trips: {}, extra: [], extraAt: 0, feedAt: 0 });
   // 官方當日班表與站名,這一發要用到才抓、只抓一次
   let day = null;
   const odsDay = () => day ||= (async () => {
@@ -13813,6 +13813,8 @@ const TRA_MARK_URL = 'https://tdx.transportdata.tw/api/basic/v3/Rail/TRA/Station
 const traFlagUrl = date => `https://tdx.transportdata.tw/api/basic/v3/Rail/TRA/DailyTrainTimetable/TrainDate/${date}?%24filter=TrainInfo%2FSuspendedFlag%20ne%200&%24format=JSON`;
 const TRA_MARK_STALE_MS = 10 * 60e3;    // 看板比這還舊就當作沒抓到
 const TRA_MARK_PAGES = 12;              // 一發最多查幾頁官網車次查詢
+const TRA_TURN_MIN = 60;                // 終點停駛的車,到站後這麼多分內從同一站開出的班次算它可能的折返車
+const TRA_TURN_ASKS = 3;                // 折返車開車時刻過後,最多查幾發官網
 const TRA_MARK_MISSES = 2;              // 還沒到時刻的停駛站連續幾發從看板消失,才當作恢復行駛
 const TRA_EXTRA_MAX = 60;
 async function traTdx(env, url) {
@@ -13849,8 +13851,9 @@ async function traMarkCheck(env, st, date, now, odsDay, off, late) {
     if (!st.trips[no]) st.trips[no] = traStops((await odsDay()).infos.get(no), nameOf).map(s => [s.sta, s.dep]);
     return st.trips[no].map(([sta, dep]) => ({ sta, dep, name: nameOf.get(sta) || '' }));
   };
+  let pages = 0;
   if (board) {
-    let pages = 0, denied = false;
+    let denied = false;
     for (const [no, seen] of board) {
       const m = st.marks[no];
       if (m && !m.ask && [...seen].every(s => m.off.includes(s))) continue;
@@ -13883,7 +13886,33 @@ async function traMarkCheck(env, st, date, now, odsDay, off, late) {
       }
     }
   }
+  // 終點停駛的車沒開到折返站,接著那班就從下一站才開。它只停起站,標記出來時起站常已過表定時刻,看板從頭到尾不會列它
+  // (12/28 的 3052 停新左營,折返的 3051 也停新左營)⇒ 開車時刻一過就去官網查那幾班
+  st.turns ||= {};
+  try {
+    const ends = [];
+    for (const [no, m] of Object.entries(st.marks)) {
+      const end = !m.turned && (await stopsOf(no)).at(-1);
+      if (end && m.off.includes(end.sta)) ends.push([m, end]);
+    }
+    if (ends.length) {
+      for (const [no, info] of (await odsDay()).infos) {
+        const o = traStops(info, nameOf)[0];
+        if (o && ends.some(([, end]) => o.sta === end.sta && o.dep >= end.dep && o.dep <= end.dep + TRA_TURN_MIN)) st.turns[no] ||= { dep: o.dep, ask: TRA_TURN_ASKS };
+      }
+      for (const [m] of ends) m.turned = 1;
+    }
+    for (const [no, t] of Object.entries(st.turns)) {
+      if (!t.ask || t.dep > nowMin || st.marks[no] || pages >= TRA_MARK_PAGES) continue;
+      pages++; t.ask--;
+      const names = trcParseTrain(await fetchTrcTrain(no, date).catch(() => ''));
+      if (!names) { console.warn(`[tra 停駛] 官網查折返車 ${no} 次失敗`); continue; }
+      const gone = (await stopsOf(no)).filter(s => names.includes(s.name.replace(/台/g, '臺'))).map(s => s.sta);
+      if (gone.length) st.marks[no] = { off: gone, ask: 0, miss: 0 };
+    }
+  } catch (e) { console.warn('[tra 停駛] 折返車沒查完,下一發再查:', (e && e.message) || String(e)); }
   const nos = [...new Set([...Object.keys(st.marks), ...Object.keys(st.flags)])];
+  st.since = Object.fromEntries(nos.map(no => [no, (st.since || {})[no] || now]));   // 每班從什麼時候開始被標停駛
   if (!nos.length) return [];
   const ev = (await env.DELAY_DB.prepare('SELECT train_no, sta, obs_at, obs_last FROM tra_station_events WHERE service_date=? AND train_no IN (SELECT value FROM json_each(?))')
     .bind(date, JSON.stringify(nos)).all()).results || [];
@@ -13893,8 +13922,18 @@ async function traMarkCheck(env, st, date, now, odsDay, off, late) {
     const stops = await stopsOf(no);
     const gone = new Set([...((st.marks[no] || {}).off || []), ...(st.flags[no] || [])]);
     if (stops.length < 2 || !stops.some(s => gone.has(s.sta))) continue;
-    // 即時資料看到它開到停駛的站(起站不算,停駛的車會一直掛在那裡)⇒ 以即時為準,不藏
-    if (ev.some(e => e.train_no === no && gone.has(String(e.sta)) && String(e.sta) !== stops[0].sta && Date.parse(e.obs_last || e.obs_at) >= day0 + (stops[0].dep - 5) * 60e3)) continue;
+    // 即時資料看到它到過停駛的站(起站不算,停駛的車會一直掛在那裡),分兩種:
+    // 標停駛之前就到了 ⇒ 開到一半才停駛,官方連開過的站也一起標,開過的照畫、後面照停(看板有延遲,多開兩站內都算)；
+    // 標停駛之後才到 ⇒ 其實有開,以即時為準,不藏
+    let ran = 0, later = 0;
+    for (const e of ev) {
+      if (e.train_no !== no || !gone.has(String(e.sta)) || !(Date.parse(e.obs_last || e.obs_at) >= day0 + (stops[0].dep - 5) * 60e3)) continue;
+      const i = stops.findIndex(s => s.sta === String(e.sta));
+      if (Date.parse(e.obs_at) <= st.since[no]) ran = Math.max(ran, i); else later = Math.max(later, i);
+    }
+    if (later && !(ran && later <= ran + 2)) continue;
+    if (ran) for (const s of stops.slice(0, Math.max(ran, later) + 1)) gone.delete(s.sta);
+    if (!stops.some(s => gone.has(s.sta))) continue;
     const k = late.findIndex(t => t.no === no);
     if (k >= 0) {
       const { from } = late.splice(k, 1)[0];

@@ -64,6 +64,16 @@
       len:tr.xmasSleigh ? 0 : engine().formationLengthM(tr),over:tr.xmasSleigh || undefined,named:sp?.named?.id,stock:sp?.stock?.id,branch:sp?.branch?.id,track:{xy,m:line.path.d},t,c}};
   }
 
+  // 某一站停在哪裡（經緯度），k 為班表第幾站。算過就記著，改派股道才重算
+  const places=new WeakMap();
+  function place(tr,k) {
+    const r=engine()?.record?.(tr); if (!r) return null;
+    const b=basis(r), had=places.get(tr); if (had?.k===k && alike(had.b,b)) return had.xy;
+    const keep=[r.activeRoute,r.routeFrom,r.routeTo], s=tr.stops[k]; let xy=null;
+    try { const p=engine().sample(tr,(s.arrSec+s.depSec)/2,{wrap:plain}); if (p) xy=[p.lon,p.lat]; } catch {}
+    [r.activeRoute,r.routeFrom,r.routeTo]=keep; places.set(tr,{k,b,xy}); return xy;
+  }
+
   // 一個車窗頁一份。只記住送過什麼，畫面與計時都在車窗那邊。
   // spot＝月台視角：沒有本車，以車站 {lon,lat} 為中心，送附近每一班車
   function open(tr,spot) {
@@ -169,5 +179,5 @@
       }
     };
   }
-  window.RideFeed=Object.freeze({open});
+  window.RideFeed=Object.freeze({open,place});
 })();

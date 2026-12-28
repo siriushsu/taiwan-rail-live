@@ -373,8 +373,13 @@ const widths = [360, 375, 414, 768];
 // 12/28：列車視角與開列車的河流 ridewater1227。
 // 12/28：開列車聖誕老人雪橇改版 drivesleigh1228。
 // 12/28：台鐵官方半途停止更新的車不再擋路 tralost1228。
+// 12/28：月台直接上下車 platformboard1227、月台人潮照時段 platformflow1227。
 // 12/28：開列車自由模式 drivefree1228、排行榜 driverank1228。
-const expectedHistoryCount = 919;
+// 12/27：tracancelauto1227、tunnelsun1227。
+// 12/28：高鐵臺鐵 platformrail1227、捷運補齊 platformfill1227、月台走路禮讓 crowdflow1227。
+// 12/28：地景地圖河口與高鐵大漢溪岸邊 riverbank1228。
+// 12/28：開列車路邊行人偶爾不出現 drivefolk1228。
+const expectedHistoryCount = 926;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

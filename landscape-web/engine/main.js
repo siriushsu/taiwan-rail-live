@@ -12,6 +12,7 @@ import { shadeHorizon } from "../atmosphere.mjs";
 import { localSun, applyTwilight, shadeTwilightSky } from "../twilight.mjs";
 import { shadeRainGround, shadeRainRail, shadeRainSky, weatherBudget } from "../follow-rain.mjs";
 import { nearGround, nearRail } from "../near.mjs";
+import { riverGround } from "../river-water.mjs";
 import { mayPatchNightMask, patchNightTexture } from "../night-tunnels.mjs";
 import { tunnelDetail } from "../places.mjs";
 import { surfaceRoads, withTunnelTrees } from "../tunnel-roads.mjs";
@@ -731,6 +732,7 @@ vec2 gRot(vec2 p, float a){ float c = cos(a), s = sin(a); return vec2(c * p.x - 
     tgGroundPatch(sh, TG, { land: !!FX3.land, farm: !!FX.farm });
     fgGroundPatch(sh, FG, { farmD: TG.d >= 2 && !!FX3.land });
     sh.fragmentShader = fxRep(sh.fragmentShader, "wc = mix(wc, sat * 2.2,", "wc = mix(wc, seaSat * 2.2,");
+    riverGround(sh);
   };
   m.customProgramCacheKey = () => "land-ground-2" + SH.key + (RFX.near ? "-rn" : "") + (RFX.night ? "-hl2" : "") + AERO_KEY + FXKEY + P24KEY + (NC.glow ? "-n64" + (NC.far ? "f" : "") : "") + (FX2.ground || FX2.ao || HS2 ? FX2.key : "") + (FX3.ground || FX3.land ? FX3.key : "") + TG.gKey + (TG.d >= 2 && FX3.land ? FG.key : "");
   return m;

@@ -41,6 +41,7 @@ export function createRiders() {
     const want = 1 - q, up = h[0] < h[60]; for (let i = 0; i < 60; i++) { const a = h[i], b = h[i + 1]; if (up ? b >= want && b > a : b <= want && b < a) return (i + clamp((want - a) / (b - a))) / 60 * c.dur; } return up ? c.dur : 0;
   }
   function place(r, d, x, y, along, turn, alpha, outside) {
+    if (r.away) { r.seen = last; return; }
     const { P, O } = r, m = P.mesh, scene = outside ? o.out : o.car, a = turn + Math.atan2(d.s, d.c); if (m.parent !== scene) { scene.add(m); m.layers.set(outside ? 27 : 0); r.fone.traverse(c => c.layers.set(outside ? 27 : 0)); }
     m.position.set(d.x + x * d.c - along * d.s, d.y + y, d.z - x * d.s - along * d.c); m.rotation.y = a; m.visible = true; r.seen = last; if (O) r.kind = O.q > .999 ? moodAt(r.look9, o.sec, o.cabin?.kind) : habit(r.look9); if (r.alpha !== alpha) P.fade9(r.alpha = alpha); r.t += dt;
     const q = O?.q ?? 0, still = jump || !r.at, moved = still || !O ? 0 : Math.hypot(O.x - r.at[0], O.d - r.at[1]), hold = O?.grip ? O.hold || 0 : 0, phone = r.kind.startsWith('phone') && !O?.cargo && !(O?.school && r.kid); if (O) r.at = [O.x, O.d];
@@ -83,8 +84,12 @@ export function createRiders() {
     if (r.eat > 0) { const k = ease(r.eat); for (const a of r.dish.arms) arms.push({ ...a, k }); (P.grab ||= []).push({ side: 'r', k, sticks: true }); if (!r.meal) m.add(r.meal = props.bento()); r.meal.traverse(c => c.layers.set(outside ? 27 : 0)); } if (r.meal) { r.meal.visible = r.eat > .7; P.mesh.material.wear.mask9.value.w = r.gear.mask && r.eat < .3 ? 1 : 0; } // 吃東西時口罩拿下來
     P.arms = arms.length ? arms : null; P.pose(); r.posed = true; if (r.fone.visible) props.hold(P, r.fone); if (r.meal?.visible) r.meal.put(r.dish, P);
   }
-  function end() { for (const r of all.values()) if (r.seen !== last) { r.P.mesh.visible = false; r.at = null; if (last - r.seen > 2500) { r.P.dispose(); all.delete(r.key); } } }
+  function end() { for (const r of all.values()) if (r.seen !== last) { if (!r.away) { r.P.mesh.visible = false; r.at = null; } if (last - r.seen > 2500) { if (!r.away) r.P.dispose(); all.delete(r.key); } } }
+  // 走出車門的人交出去，之後由月台的人潮接著走（見 ../../seat/cabin.mjs）
+  function part(mesh) {
+    for (const r of all.values()) if (r.P.mesh === mesh && !r.away) { const P = r.P; r.away = true; P.arms = P.grab = P.pin = P.feet = P.torso = null; P.drop = P.nod = P.roll = 0; for (const o of [mesh, r.fone]) o.traverse(c => c.layers.set(0)); return { P, fone: r.fone }; } return null;
+  }
   // 現在在車上的人，車外要畫同一批
   const aboard = () => o?.list ? [...o.list].filter(O => Math.abs(O.x) < 1.5).map(O => ({ cast: (o.people[O.pid].cast ?? O.pid) % 20, look: O.look >>> 0, x: O.x, d: O.d, q: O.q })) : [];
-  return { begin, actor, waiting, end, aboard, all, get ready() { return !!K; }, get now() { return o; } };
+  return { begin, actor, waiting, end, aboard, part, all, get ready() { return !!K; }, get now() { return o; } };
 }

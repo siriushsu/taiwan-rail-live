@@ -207,7 +207,8 @@ await see('3117', '4160', '08:41'); await tick('08:47');
   // 停後段：區間起站還有到，停的是它之後；停前段：區間終站照開，停的是它之前
   const cutOf = no => { const [a, b] = SAID[no].split('-'), s = trip(no), i = s.indexOf(a), j = s.indexOf(b); return i ? s.slice(i + 1, j + 1) : s.slice(0, j === s.length - 1 ? j + 1 : j); };
   ok('官網車次頁：3187 停水上～潮州 42 站', trcParseTrain(M.page3187).join() === cutOf('3187').map(n => n.replace(/台/g, '臺')).join() && trcParseTrain('<html></html>') === null);
-  const page = no => no === '3187' ? M.page3187 : trip(no).map(n => `<tr><td>${n.replace(/台/g, '臺')}</td><td>01:00</td><td>01:01</td><td>${cutOf(no).includes(n) ? '停駛' : ''}</td></tr>`).join('');
+  const pages = { 3187: M.page3187 };
+  const page = no => pages[no] || trip(no).map(n => `<tr><td>${n.replace(/台/g, '臺')}</td><td>01:00</td><td>01:01</td><td>${cutOf(no).includes(n) ? '停駛' : ''}</td></tr>`).join('');
   const t = { board: M.board.StationLiveBoards, boardOk: true, site: 'ok', asked: [], none: new Set(), extraOds: [] };
   const { DELAY_DB: db } = openTestDb();
   const env = { DELAY_DB: db, TDX_CLIENT_ID: 'x', TDX_CLIENT_SECRET: 'x', ASSETS };
@@ -266,6 +267,40 @@ await see('3117', '4160', '08:41'); await tick('08:47');
   ok('看板與官網矛盾：不套', !(r.cut || []).some(c => c.no === '1194') && r.trains.includes('1194'));
   t.site = 'down'; await tick('18:52'); r = await get('18:52');
   ok('官網查不到：先停看板標的那一站', r.cut.find(c => c.no === '1194').off.length === 1);
+  // 開到一半才停駛（12/28 的 3128：06:04 開到新左營停住，之後潮州～水上整段一起標停駛）：開過的照畫，後面照停
+  {
+    const E = JSON.parse(readFileSync(path.join(ROOT, 'scripts/fixtures/tra_marks_enroute_20261228.json'), 'utf8').replaceAll('2026-12-28', D));
+    const names = traStops(E.ods, nameOf).map(s => s.name), between = (a, b) => names.slice(names.indexOf(a), names.indexOf(b) + 1).join();
+    const { DELAY_DB: db2 } = openTestDb();
+    env.DELAY_DB = db2; t.site = 'ok'; t.extraOds = [E.ods]; pages['3128'] = E.page;
+    t.board = E.board.map(StationID => ({ StationID, TrainNo: '3128', ScheduleDepartureTime: '08:00:00' }));
+    const at = (sta, obs, last = obs) => db2.prepare('INSERT OR REPLACE INTO tra_station_events (service_date,train_no,sta,status,delay,delay_max,obs_at,delay_last,obs_last) VALUES (?,?,?,?,0,0,?,0,?)').bind(D, '3128', sta, '2', obs, last).run();
+    for (const e of E.events.filter(e => e.obs_at < `${D}T06:47`)) await at(e.sta, e.obs_at, e.obs_last);
+    const cutNow = async hhmm => { await tick(hhmm); const r = await get(hhmm); return { on: r.trains.includes('3128') || (r.extra || []).some(x => x.no === '3128'), off: ((r.cut || []).find(c => c.no === '3128') || { off: [] }).off.join() }; };
+    let c = await cutNow('06:47');
+    ok('開到一半才停駛：只停還沒開的那段', c.on && c.off === between('楠梓', '水上'), c.off);
+    await at('4330', `${D}T06:55:00+08:00`); c = await cutNow('06:57');
+    ok('標停駛後多開一站才停：跟著往後移', c.off === between('橋頭', '水上'), c.off);
+    await at('4290', `${D}T07:15:00+08:00`); c = await cutNow('07:17');
+    ok('標停駛後還一路開下去：以即時為準不藏', c.on && c.off === '', c.off);
+  }
+  // 折返車只停起站（12/28 的 3052 停新左營，折返的 3051 也停新左營）：看板上從頭到尾沒有 3051，要靠 3052 帶出來
+  {
+    const R = JSON.parse(readFileSync(path.join(ROOT, 'scripts/fixtures/tra_marks_turn_20261228.json'), 'utf8').replaceAll('2026-12-28', D));
+    const start = () => { env.DELAY_DB = openTestDb().DELAY_DB; t.site = 'ok'; t.extraOds = R.ods; t.asked = []; Object.assign(pages, R.pages); t.board = []; };
+    const cuts = async hhmm => { await tick(hhmm); return ((await get(hhmm)).cut || []).filter(c => R.pages[c.no]).map(c => c.no + c.off.join('')).sort().join(); };
+    start(); await cuts('06:47'); t.board = R.board;
+    let c = await cuts('06:52');
+    ok('折返車只停起站：跟著停，同站先開的車不受影響', c === '3051新左營,3052新左營', c);
+    ok('折返車只查同一站接著開的那兩班', t.asked.slice().sort().join() === '3003,3051,3052', t.asked.join());
+    await cuts('06:57'); await cuts('07:02'); c = await cuts('07:07');
+    ok('看板一直沒有折返車也不算恢復，查滿三次就不再查', c === '3051新左營,3052新左營' && t.asked.filter(n => n === '3003').length === 3 && t.asked.filter(n => n === '3051').length === 1, t.asked.join());
+    start(); pages['3051'] = R.pages['3051'].replaceAll('停駛', ''); t.board = R.board;
+    const early = await cuts('06:52'); pages['3051'] = R.pages['3051'];
+    ok('官網晚一點才標折返車：下一發補上', early === '3052新左營' && await cuts('06:57') === '3051新左營,3052新左營', early);
+    start(); t.board = R.board; t.site = 'down'; await cuts('06:52'); t.site = 'ok'; c = await cuts('06:57');
+    ok('官網一時連不上：下一發再查', c === '3051新左營,3052新左營', c);
+  }
   // 清晨的看板：昨晚跨午夜那班的站不算今天的車
   const night = [['1000', '23:50:00'], ['0990', '23:56:00'], ['0980', '00:05:00']].map(([Station, v], i) => ({ Station, Order: String(i + 1), ARRTime: v, DEPTime: v }));
   ok('跨午夜的時刻往後加', traStops({ TimeInfos: night }, nameOf).map(s => s.dep).join() === '1430,1436,1445');

@@ -16,6 +16,7 @@
   for (const key of ['stop','tw1at','tw1lat','tw1lon','tw1wx','externalPlan','train90','date90','time90','run','s21clock',...(input.has('drive') ? ['drive','unit'] : [])]) {
     if (input.has(key)) q.set(key, input.get(key));
   }
+  if (input.get('view') === 'salon') q.set('view', 'salon');
   for (const key of ['trees', 'twilight']) if (input.get(key) === '0') q.set(key, '0');
   const ground = input.get('tainan') === 'ground'; // 臺南段：預設是現在的地下線，ground＝2026-10-17 切換前的地面線
   if (ground) q.set('tainan', 'ground');

@@ -24,8 +24,8 @@ export const LID = `vec3 lid(vec3 c, vec3 skin, vec2 q, float k) {
   c = mix(c, skin * .97, max(on, under)); return mix(c, skin * .28, smoothstep(.075, .035, abs(q.y - edge)) * smoothstep(.46, .38, abs(q.x)) * k); }`;
 // 手機螢幕小、記憶體少：貼圖用一半大小
 const PHONE = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 540;
-export async function createPeople(T, { lite = false, from = HERE } = {}) {
-  const get = async p => { const r = await fetch(new URL(p, p === 'clips.bin' ? HERE : from)); if (!r.ok) throw Error(`${p} ${r.status}`); const b = await r.arrayBuffer(); return p.endsWith('.bin') ? unpack(b) : b; };
+export async function createPeople(T, { lite = false, from = HERE, priority = 'auto' } = {}) {
+  const get = async p => { const r = await fetch(new URL(p, p === 'clips.bin' ? HERE : from), { priority }); if (!r.ok) throw Error(`${p} ${r.status}`); const b = await r.arrayBuffer(); return p.endsWith('.bin') ? unpack(b) : b; };
   const open = b => { const n = new DataView(b).getUint32(0, true); return { head: JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), at: 4 + n, b }; };
   const pack = open(await get('clips.bin')), PARENT = pack.head.parent, clips = new Map();
   for (const c of pack.head.list) {
@@ -101,7 +101,7 @@ if (vKit > .5) {
     // 換動作：從現在的姿勢接過去
     play(name, { fade = .45, at = 0, rate = 1, loop = true } = {}) {
       const c = clips.get(this.sex + '_' + name) || clips.get((this.sex === 'f' ? 'm' : 'f') + '_' + name); if (!c) throw Error('沒有動作 ' + name);
-      if (this.clip) { this.q0.set(this.q); this.r0.set(this.root); this.fade = 0; this.span = fade; } else this.fade = 1;
+      if (this.clip && this.set) { this.q0.set(this.q); this.r0.set(this.root); this.fade = 0; this.span = fade; } else this.fade = 1; // 還沒擺過姿勢就沒有東西可以接，硬接會從地面底下升上來
       this.clip = c; this.name = name; this.t = at < 0 ? Math.random() * c.dur : at; this.rate = rate; this.loop = loop; this.over = false; return c;
     }
     // moved：這一格走了幾公尺。走路的腳步照距離推進，腳才不會滑
@@ -113,7 +113,7 @@ if (vKit > .5) {
     }
     get turned() { const c = this.clip, f = this.t / c.dur * (c.n - 1), i = Math.min(c.n - 2, Math.floor(f)); return c.Y ? (c.Y[i] + (c.Y[i + 1] - c.Y[i]) * (f - i)) / 1e4 : 0; }
     pose() {
-      const c = this.clip, l = this.look, q = this.q, row = 3 + HAND * 4, f = Math.min(c.n - 1.0001, this.t / c.dur * (c.n - 1)), i = Math.floor(f), u = f - i, k = l.leg / c.leg;
+      this.set = true; const c = this.clip, l = this.look, q = this.q, row = 3 + HAND * 4, f = Math.min(c.n - 1.0001, this.t / c.dur * (c.n - 1)), i = Math.floor(f), u = f - i, k = l.leg / c.leg;
       lerp(c.B, row, 3, HAND, f, q, 0); lerp(c.H, (KEEP - HAND) * 4, 0, KEEP - HAND, Math.min(c.m - 1.0001, this.t / c.dur * (c.m - 1)), q, HAND * 4);
       for (let a = 0; a < 3; a++) this.root[a] = (c.B[i * row + a] + (c.B[(i + 1) * row + a] - c.B[i * row + a]) * u) / 1e4 * k;
       if (this.fade < 1) {

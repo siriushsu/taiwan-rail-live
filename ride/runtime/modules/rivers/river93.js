@@ -91,10 +91,21 @@ void main(){
  gl_FragColor=vec4(mix(horizon,col,exp(-f)),smoothstep(-.02,.35,vD)*.97);
  #include <colorspace_fragment>
 }`;
-  const mats = new WeakMap();
+  const mats = new WeakMap(), seaOf = scene => scene.children.find(o => o.isMesh && o.material.uniforms?.water47 && o.material.uniforms.reflection);
+  // 岸坡露出水面的地方，車包用水色接上旁邊的海。頁面會先後建兩個場景，車包讓岸坡一律跟最後建的那片海，
+  // 不是同一個場景的話水色與倒影就停在開場的樣子；改跟自己場景的那片
+  function follow(mat, sea) {
+    if (!sea || mat.userData.sea93) return;
+    mat.userData.sea93 = true;
+    const compile = mat.onBeforeCompile;
+    mat.onBeforeCompile = function(sh) {
+      compile.apply(this, arguments);
+      if (sh.uniforms.reproject53) for (const k of ['night', 'rain', 'twilight', 'clock', 'solar', 'horizon', 'reproject']) sh.uniforms[k + '53'] = sea.material.uniforms[k];
+    };
+  }
   function paint(scene) {
     if (mats.has(scene)) return mats.get(scene);
-    const sea = scene.children.find(o => o.isMesh && o.material.uniforms?.water47 && o.material.uniforms.reflection);
+    const sea = seaOf(scene);
     if (!sea) return null;
     const u = sea.material.uniforms, uniforms = { thick: { value: 0 } };
     for (const k of ['night', 'rain', 'twilight', 'clock', 'cover47', 'solar', 'horizon']) uniforms[k] = u[k];
@@ -116,7 +127,9 @@ void main(){
   }
   // 一塊場景要掛上去之前：替裡面每一塊圖磚鋪水面。只鋪有水的格子，岸線由水面跟地面相交自然形成
   S.block = (block, scene) => {
+    const sea = seaOf(scene);
     for (const t of block.children) {
+      for (const o of t.children) if (o.name === 'ground' && o.isMesh) follow(o.material, sea);
       const W = levels.get(t.name), ground = W && t.children.find(o => o.name === 'ground' && !o.isInstancedMesh), pos = ground?.geometry.attributes.position;
       if (!pos || pos.count < 4225 || t.children.some(o => o.name === 'river93')) continue;
       const mat = paint(scene), Y = k => pos.getY(k), at = new Int32Array(4225).fill(-1), P = [], D = [], I = [];

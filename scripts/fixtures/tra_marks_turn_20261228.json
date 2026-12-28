@@ -1,0 +1,416 @@
+{
+ "source": "2026-12-28 的 3052／3051／3003 次：臺鐵開放資料逐日班表、官網車次頁（只留停靠站表）、TDX 車站看板 RunningStatus=2 的列。3052 開到高雄為止、新左營停駛；同一組車折返的 3051 也停新左營，看板上從頭到尾沒有它。3003 同站先開，照常行駛。看板 06:48～06:50 之間才出現標記。",
+ "ods": [
+  {
+   "Type": "1",
+   "Train": "3052",
+   "BreastFeed": "N",
+   "Route": "",
+   "Package": "N",
+   "OverNightStn": "",
+   "LineDir": "1",
+   "Line": "0",
+   "Dinning": "N",
+   "FoodSrv": "N",
+   "Cripple": "N",
+   "CarClass": "1132",
+   "Bike": "Y",
+   "ExtraTrain": "N",
+   "Everyday": "Y",
+   "Note": "每日行駛。",
+   "NoteEng": "",
+   "TimeInfos": [
+    {
+     "Route": "",
+     "Station": "5120",
+     "Order": "1",
+     "DEPTime": "05:13:00",
+     "ARRTime": "05:13:00"
+    },
+    {
+     "Route": "",
+     "Station": "5110",
+     "Order": "2",
+     "DEPTime": "05:18:00",
+     "ARRTime": "05:17:30"
+    },
+    {
+     "Route": "",
+     "Station": "5100",
+     "Order": "3",
+     "DEPTime": "05:21:30",
+     "ARRTime": "05:21:00"
+    },
+    {
+     "Route": "",
+     "Station": "5090",
+     "Order": "4",
+     "DEPTime": "05:27:00",
+     "ARRTime": "05:26:00"
+    },
+    {
+     "Route": "",
+     "Station": "5080",
+     "Order": "5",
+     "DEPTime": "05:31:00",
+     "ARRTime": "05:30:30"
+    },
+    {
+     "Route": "",
+     "Station": "5070",
+     "Order": "6",
+     "DEPTime": "05:36:00",
+     "ARRTime": "05:35:00"
+    },
+    {
+     "Route": "",
+     "Station": "5060",
+     "Order": "7",
+     "DEPTime": "05:39:30",
+     "ARRTime": "05:39:00"
+    },
+    {
+     "Route": "",
+     "Station": "5050",
+     "Order": "8",
+     "DEPTime": "05:45:00",
+     "ARRTime": "05:44:00"
+    },
+    {
+     "Route": "",
+     "Station": "5030",
+     "Order": "9",
+     "DEPTime": "05:52:00",
+     "ARRTime": "05:51:00"
+    },
+    {
+     "Route": "",
+     "Station": "5000",
+     "Order": "10",
+     "DEPTime": "05:59:00",
+     "ARRTime": "05:58:00"
+    },
+    {
+     "Route": "",
+     "Station": "4460",
+     "Order": "11",
+     "DEPTime": "06:05:00",
+     "ARRTime": "06:04:30"
+    },
+    {
+     "Route": "",
+     "Station": "4440",
+     "Order": "12",
+     "DEPTime": "06:12:00",
+     "ARRTime": "06:11:00"
+    },
+    {
+     "Route": "",
+     "Station": "4400",
+     "Order": "13",
+     "DEPTime": "06:18:00",
+     "ARRTime": "06:17:00"
+    },
+    {
+     "Route": "",
+     "Station": "4340",
+     "Order": "14",
+     "DEPTime": "06:26:00",
+     "ARRTime": "06:26:00"
+    }
+   ]
+  },
+  {
+   "Type": "1",
+   "Train": "3051",
+   "BreastFeed": "N",
+   "Route": "",
+   "Package": "N",
+   "OverNightStn": "",
+   "LineDir": "2",
+   "Line": "0",
+   "Dinning": "N",
+   "FoodSrv": "N",
+   "Cripple": "N",
+   "CarClass": "1132",
+   "Bike": "Y",
+   "ExtraTrain": "N",
+   "Everyday": "Y",
+   "Note": "每日行駛。",
+   "NoteEng": "",
+   "TimeInfos": [
+    {
+     "Route": "",
+     "Station": "4340",
+     "Order": "1",
+     "DEPTime": "06:48:00",
+     "ARRTime": "06:48:00"
+    },
+    {
+     "Route": "",
+     "Station": "4400",
+     "Order": "2",
+     "DEPTime": "06:59:00",
+     "ARRTime": "06:57:00"
+    },
+    {
+     "Route": "",
+     "Station": "4420",
+     "Order": "3",
+     "DEPTime": "07:03:00",
+     "ARRTime": "07:02:00"
+    },
+    {
+     "Route": "",
+     "Station": "4440",
+     "Order": "4",
+     "DEPTime": "07:07:30",
+     "ARRTime": "07:06:30"
+    },
+    {
+     "Route": "",
+     "Station": "4460",
+     "Order": "5",
+     "DEPTime": "07:15:00",
+     "ARRTime": "07:14:00"
+    },
+    {
+     "Route": "",
+     "Station": "5000",
+     "Order": "6",
+     "DEPTime": "07:22:00",
+     "ARRTime": "07:21:00"
+    },
+    {
+     "Route": "",
+     "Station": "5030",
+     "Order": "7",
+     "DEPTime": "07:36:00",
+     "ARRTime": "07:29:00"
+    },
+    {
+     "Route": "",
+     "Station": "5050",
+     "Order": "8",
+     "DEPTime": "07:47:00",
+     "ARRTime": "07:45:00"
+    },
+    {
+     "Route": "",
+     "Station": "5060",
+     "Order": "9",
+     "DEPTime": "07:52:00",
+     "ARRTime": "07:51:30"
+    },
+    {
+     "Route": "",
+     "Station": "5070",
+     "Order": "10",
+     "DEPTime": "08:00:30",
+     "ARRTime": "07:56:00"
+    },
+    {
+     "Route": "",
+     "Station": "5080",
+     "Order": "11",
+     "DEPTime": "08:05:30",
+     "ARRTime": "08:05:00"
+    },
+    {
+     "Route": "",
+     "Station": "5090",
+     "Order": "12",
+     "DEPTime": "08:10:30",
+     "ARRTime": "08:09:00"
+    },
+    {
+     "Route": "",
+     "Station": "5100",
+     "Order": "13",
+     "DEPTime": "08:15:30",
+     "ARRTime": "08:15:00"
+    },
+    {
+     "Route": "",
+     "Station": "5110",
+     "Order": "14",
+     "DEPTime": "08:19:30",
+     "ARRTime": "08:19:00"
+    },
+    {
+     "Route": "",
+     "Station": "5120",
+     "Order": "15",
+     "DEPTime": "08:24:00",
+     "ARRTime": "08:24:00"
+    }
+   ]
+  },
+  {
+   "Type": "1",
+   "Train": "3003",
+   "BreastFeed": "N",
+   "Route": "",
+   "Package": "N",
+   "OverNightStn": "",
+   "LineDir": "2",
+   "Line": "0",
+   "Dinning": "N",
+   "FoodSrv": "N",
+   "Cripple": "N",
+   "CarClass": "1132",
+   "Bike": "Y",
+   "ExtraTrain": "N",
+   "Everyday": "Y",
+   "Note": "每日行駛。",
+   "NoteEng": "",
+   "TimeInfos": [
+    {
+     "Route": "",
+     "Station": "4340",
+     "Order": "1",
+     "DEPTime": "06:27:00",
+     "ARRTime": "06:27:00"
+    },
+    {
+     "Route": "",
+     "Station": "4400",
+     "Order": "2",
+     "DEPTime": "06:41:00",
+     "ARRTime": "06:36:00"
+    },
+    {
+     "Route": "",
+     "Station": "4440",
+     "Order": "3",
+     "DEPTime": "06:48:00",
+     "ARRTime": "06:46:00"
+    },
+    {
+     "Route": "",
+     "Station": "4460",
+     "Order": "4",
+     "DEPTime": "06:56:00",
+     "ARRTime": "06:54:00"
+    },
+    {
+     "Route": "",
+     "Station": "5000",
+     "Order": "5",
+     "DEPTime": "07:05:00",
+     "ARRTime": "07:02:00"
+    },
+    {
+     "Route": "",
+     "Station": "5030",
+     "Order": "6",
+     "DEPTime": "07:13:00",
+     "ARRTime": "07:11:00"
+    },
+    {
+     "Route": "",
+     "Station": "5050",
+     "Order": "7",
+     "DEPTime": "07:23:00",
+     "ARRTime": "07:20:00"
+    },
+    {
+     "Route": "",
+     "Station": "5070",
+     "Order": "8",
+     "DEPTime": "07:34:00",
+     "ARRTime": "07:31:00"
+    },
+    {
+     "Route": "",
+     "Station": "5090",
+     "Order": "9",
+     "DEPTime": "07:42:00",
+     "ARRTime": "07:41:00"
+    },
+    {
+     "Route": "",
+     "Station": "5120",
+     "Order": "10",
+     "DEPTime": "07:56:00",
+     "ARRTime": "07:51:00"
+    },
+    {
+     "Route": "",
+     "Station": "5130",
+     "Order": "11",
+     "DEPTime": "08:09:00",
+     "ARRTime": "08:03:00"
+    },
+    {
+     "Route": "",
+     "Station": "5160",
+     "Order": "12",
+     "DEPTime": "08:18:00",
+     "ARRTime": "08:17:00"
+    },
+    {
+     "Route": "",
+     "Station": "5190",
+     "Order": "13",
+     "DEPTime": "08:48:00",
+     "ARRTime": "08:46:00"
+    },
+    {
+     "Route": "",
+     "Station": "5200",
+     "Order": "14",
+     "DEPTime": "08:58:00",
+     "ARRTime": "08:57:00"
+    },
+    {
+     "Route": "",
+     "Station": "5210",
+     "Order": "15",
+     "DEPTime": "09:12:00",
+     "ARRTime": "09:06:00"
+    },
+    {
+     "Route": "",
+     "Station": "5220",
+     "Order": "16",
+     "DEPTime": "09:22:00",
+     "ARRTime": "09:21:00"
+    },
+    {
+     "Route": "",
+     "Station": "5230",
+     "Order": "17",
+     "DEPTime": "09:33:00",
+     "ARRTime": "09:31:00"
+    },
+    {
+     "Route": "",
+     "Station": "5240",
+     "Order": "18",
+     "DEPTime": "09:39:00",
+     "ARRTime": "09:38:00"
+    },
+    {
+     "Route": "",
+     "Station": "6000",
+     "Order": "19",
+     "DEPTime": "09:45:00",
+     "ARRTime": "09:45:00"
+    }
+   ]
+  }
+ ],
+ "pages": {
+  "3003": "<tr><td>新左營</td><td>06:27</td><td>06:27</td><td></td></tr>\n<tr><td>高雄</td><td>06:36</td><td>06:41</td><td></td></tr>\n<tr><td>鳳山</td><td>06:46</td><td>06:48</td><td></td></tr>\n<tr><td>九曲堂</td><td>06:54</td><td>06:56</td><td></td></tr>\n<tr><td>屏東</td><td>07:02</td><td>07:05</td><td>誤點 46 分</td></tr>\n<tr><td>西勢</td><td>07:11</td><td>07:13</td><td>誤點 46 分</td></tr>\n<tr><td>潮州</td><td>07:20</td><td>07:23</td><td></td></tr>\n<tr><td>南州</td><td>07:31</td><td>07:34</td><td></td></tr>\n<tr><td>林邊</td><td>07:41</td><td>07:42</td><td></td></tr>\n<tr><td>枋寮</td><td>07:51</td><td>07:56</td><td></td></tr>\n<tr><td>加祿</td><td>08:03</td><td>08:09</td><td></td></tr>\n<tr><td>枋山</td><td>08:17</td><td>08:18</td><td></td></tr>\n<tr><td>大武</td><td>08:46</td><td>08:48</td><td></td></tr>\n<tr><td>瀧溪</td><td>08:57</td><td>08:58</td><td></td></tr>\n<tr><td>金崙</td><td>09:06</td><td>09:12</td><td></td></tr>\n<tr><td>太麻里</td><td>09:21</td><td>09:22</td><td></td></tr>\n<tr><td>知本</td><td>09:31</td><td>09:33</td><td></td></tr>\n<tr><td>康樂</td><td>09:38</td><td>09:39</td><td></td></tr>\n<tr><td>臺東</td><td>09:45</td><td>09:45</td><td></td></tr>",
+  "3051": "<tr><td>新左營</td><td>06:48</td><td>06:48</td><td>停駛</td></tr>\n<tr><td>高雄</td><td>06:57</td><td>06:59</td><td></td></tr>\n<tr><td>科工館</td><td>07:02</td><td>07:03</td><td></td></tr>\n<tr><td>鳳山</td><td>07:06</td><td>07:07</td><td></td></tr>\n<tr><td>九曲堂</td><td>07:14</td><td>07:15</td><td></td></tr>\n<tr><td>屏東</td><td>07:21</td><td>07:22</td><td></td></tr>\n<tr><td>西勢</td><td>07:29</td><td>07:36</td><td></td></tr>\n<tr><td>潮州</td><td>07:45</td><td>07:47</td><td></td></tr>\n<tr><td>崁頂</td><td>07:51</td><td>07:52</td><td></td></tr>\n<tr><td>南州</td><td>07:56</td><td>08:00</td><td>誤點 1 分</td></tr>\n<tr><td>鎮安</td><td>08:05</td><td>08:05</td><td></td></tr>\n<tr><td>林邊</td><td>08:09</td><td>08:10</td><td></td></tr>\n<tr><td>佳冬</td><td>08:15</td><td>08:15</td><td></td></tr>\n<tr><td>東海</td><td>08:19</td><td>08:19</td><td></td></tr>\n<tr><td>枋寮</td><td>08:24</td><td>08:24</td><td></td></tr>",
+  "3052": "<tr><td>枋寮</td><td>05:13</td><td>05:13</td><td></td></tr>\n<tr><td>東海</td><td>05:17</td><td>05:18</td><td></td></tr>\n<tr><td>佳冬</td><td>05:21</td><td>05:21</td><td></td></tr>\n<tr><td>林邊</td><td>05:26</td><td>05:27</td><td></td></tr>\n<tr><td>鎮安</td><td>05:30</td><td>05:31</td><td></td></tr>\n<tr><td>南州</td><td>05:35</td><td>05:36</td><td></td></tr>\n<tr><td>崁頂</td><td>05:39</td><td>05:39</td><td></td></tr>\n<tr><td>潮州</td><td>05:44</td><td>05:45</td><td></td></tr>\n<tr><td>西勢</td><td>05:51</td><td>05:52</td><td></td></tr>\n<tr><td>屏東</td><td>05:58</td><td>05:59</td><td></td></tr>\n<tr><td>九曲堂</td><td>06:04</td><td>06:05</td><td></td></tr>\n<tr><td>鳳山</td><td>06:11</td><td>06:12</td><td></td></tr>\n<tr><td>高雄</td><td>06:17</td><td>06:18</td><td></td></tr>\n<tr><td>新左營</td><td>06:26</td><td>06:26</td><td>停駛</td></tr>"
+ },
+ "board": [
+  {
+   "StationID": "4340",
+   "TrainNo": "3052",
+   "ScheduleDepartureTime": "06:26:00"
+  }
+ ]
+}

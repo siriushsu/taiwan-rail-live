@@ -903,7 +903,7 @@
       rail=drag=selected=null;showIntro(null);toast.hidden=true;
       if(sheet.open&&!sheet.querySelector('.rx-tabs').hidden)sheet.close();
       if(tour&&!busy)setAmbient(false);
-      if(!busy)zenDrop();
+      if(!busy)zenDrop();waitingFrame=null; // 記著上一個車窗，它就放不掉
       return;
     }
     tools();

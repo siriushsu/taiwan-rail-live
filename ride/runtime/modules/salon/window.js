@@ -70,12 +70,61 @@
     cam.fov = eye.fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     st.byWindow = true;
   }
+  // ── 從月台走進車門，或走出車門到月台（地圖端見 ride/seat.js） ──
+  // 眼睛在車門口與平常站的位置之間移動。w.side：月台在行進方向的左（-1）或右（1）；w.way：1 進來、-1 出去；w.t0 還沒有就停在起點等
+  const soft = k => k * k * (3 - 2 * k), last = k => 1 - (1 - k) ** 3;
+  let step = null;
+  // 離平常站的位置最近的車門。車門的玻璃比車窗的靠外。開著的那一側玻璃滑到兩旁了，所以門口看對側關著的門，兩側是對稱的
+  function doors(sc, N, side) {
+    const home = sc.children.filter(o => o.isGroup)[2], all = home ? panes(home).map(w => ({ x: Math.abs(w.x0 + w.x1) / 2, side: Math.sign(w.x0 + w.x1), z: (w.z0 + w.z1) / 2, y: w.y1 - w.y0 })).filter(w => w.x > .6 && w.y > .4) : [];
+    const wall = s => Math.min(...all.filter(w => w.side === s).map(w => w.x)), out = all.filter(w => w.side === -side).map(w => w.x), edge = wall(-side) + (out.some(x => x > wall(-side) + .045) ? .045 : .02), pairs = []; // 柴聯車的車門玻璃只比車窗外凸 3 公分
+    for (const w of all.filter(w => w.side === -side && w.x > edge && Math.abs(w.z - N.position.z) < 9).sort((a, b) => a.z - b.z)) { const q = pairs.at(-1); if (q && w.z - q.at(-1) < 1.1) q.push(w.z); else pairs.push([w.z]); } // 兩扇門各一片玻璃，門口在中間
+    const l = pairs.map(q => (q[0] + q.at(-1)) / 2).sort((a, b) => Math.abs(a - N.position.z) - Math.abs(b - N.position.z));
+    return { edge, l, x: side * (Math.min(wall(side), wall(-side)) - .12) };
+  }
+  function doorway(sc, N, side, fit) {
+    const { edge, l, x } = doors(sc, N, side), z = fit ? l.find(z => fit(edge, z)) : l[0]; if (z == null && l.length) return null;
+    return z == null ? { x: N.position.x + side * .3, z: N.position.z } : { x, z };
+  }
+  // 門外有沒有月台可以站：列車比月台長的站，頭尾幾扇門外面是牆或軌道
+  function deck(cam, side, x, z) {
+    const { T, N } = cabs.get(cam), l = [], rc = new T.Raycaster(), p = new T.Vector3(side * (x + 1.3), N.position.y, z).sub(N.position).applyQuaternion(cam.quaternion.clone().multiply(N.quaternion.clone().invert())).add(cam.position);
+    window.lean90.scene.traverseVisible(m => { if (m.isMesh && !m.isSkinnedMesh) l.push(m); }); rc.far = 2.1; rc.set(p, new T.Vector3(0, -1, 0)); return rc.intersectObjects(l, false).length > 0;
+  }
+  function pass(cam, st) {
+    const { sc, N } = cabs.get(cam) || {}; if (!N) return;
+    const w = step; if (w.door === undefined) w.door = doorway(sc, N, w.side, w.way < 0 && ((x, z) => deck(cam, w.side, x, z))); if (!w.door) return false; // 附近的門外都沒有月台：留在原地，直接接到月台的畫面
+    const k = w.t0 ? clamp((performance.now() - w.t0) / w.ms, 0, 1) : 0, d = w.door, H = N.position;
+    eye ??= { p: H.clone(), q: N.quaternion.clone(), r: N.rotation.clone(), d: H.clone(), t: N.quaternion.clone(), d4: N.quaternion.clone(), fov: 0 };
+    // 進來：先跨進門、再順著走道轉向；出去：先轉向車門、再走出去
+    const inn = w.way > 0, cross = inn ? last(clamp(k / .8, 0, 1)) : 1 - soft(clamp((k - .15) / .85, 0, 1)), along = inn ? soft(clamp((k - .08) / .92, 0, 1)) : 1 - soft(clamp(k / .7, 0, 1)), turn = inn ? soft(clamp((k - .12) / .88, 0, 1)) : 1 - soft(clamp(k / .75, 0, 1));
+    const h = w.h ? H.y + (w.h - H.y) * (1 - along) : H.y;
+    eye.p.set(d.x + (H.x - d.x) * cross, h, d.z + (H.z - d.z) * along);
+    eye.r.set(-3 * RAD, (inn ? 1 : -1) * w.side * 90 * RAD, 0, 'YXZ'); eye.q.setFromEuler(eye.r).slerp(N.quaternion, turn);
+    eye.fov = (w.fov || N.fov) + (N.fov - (w.fov || N.fov)) * turn;
+    S.seat = { N, near: .3 };
+    eye.t.copy(cam.quaternion).multiply(eye.d4.copy(N.quaternion).invert());
+    cam.position.add(eye.d.copy(eye.p).sub(H).applyQuaternion(eye.t));
+    cam.quaternion.copy(eye.t).multiply(eye.q);
+    cam.fov = eye.fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    st.byWindow = true; w.k = k;
+    if (k >= 1 && inn) step = null; // 走到了，交還給車包；走出去的停在門口等月台接手
+  }
+  // 月台在哪一側、眼睛離站中心多遠（順著行進方向）：月台那邊照這個位置接上
+  function berth() {
+    const c = window.core90, t = c?.trip, cam = window.lean90?.camera; if (!t || !cam) return null;
+    const there = c.t >= t.duration, e = there ? t.style.to : t.style.from; if (!there && c.t > 0 || !e?.side) return null;
+    let q, s = e.s; for (let i = 0; i < 6; i++) { q = t.at(s); const a = t.angle(s), ds = -(cam.position.x - q.x) * Math.sin(a) - (cam.position.z - q.z) * Math.cos(a); s += ds; if (Math.abs(ds) < .01) break; }
+    return { side: e.side, s: s - e.s, there, since: there ? c.t - t.duration : c.t, dwell: window.dw90?.() ?? 0 };
+  }
+
   // 畫車內那一趟才換車內鏡頭，畫完還原：部分車款不會每格重設位置
   function enter(sc, N) {
     base = { p: N.position.clone(), q: N.quaternion.clone(), fov: N.fov };
     N.position.copy(eye.p); N.quaternion.copy(eye.q); N.fov = eye.fov; N.updateProjectionMatrix(); N.updateMatrixWorld();
     // 坐在這個位子、或擋在眼睛與窗之間的人先不畫
-    const { w, s } = S.seat;
+    const { w, s, near } = S.seat;
+    if (near) { for (const o of sc.children) if (o.visible && o.name === '人物' && Math.hypot(o.position.x - eye.p.x, o.position.z - eye.p.z) < .5) { o.visible = false; hidden.push(o); } return; } // 剛好站在車門口的人
     mask[0] = eye.p.x; mask[1] = eye.p.z; mask[2] = w.z; mask[3] = s;
     for (const o of sc.children) {
       if (!o.visible || o.name !== '人物') continue;
@@ -97,12 +146,13 @@
   // ── 掛鉤 ──
   const each = (cam, st) => {
     if (st.byWindow) return; // 這一格換過了
-    S.seat = null; if (S.side && st.view === 'salon' && !st.rear90 && !S.error) try { sit(cam, st); } catch (e) { fail(e); }
+    S.seat = null; if (step && st.view === 'salon' && !st.rear90 && !S.error) try { if (pass(cam, st) !== false) return; } catch (e) { step = null; return fail(e); }
+    if (S.side && st.view === 'salon' && !st.rear90 && !S.error) try { sit(cam, st); } catch (e) { fail(e); }
   };
   // 每一段車都會向乘客模組登記兩台鏡頭，從這裡認得哪台配哪台。乘客那一步會把世界鏡頭對準月台，排在它後面才不會被蓋掉
   let crowd; Object.defineProperty(window, 'RailCrowd135', { configurable: true, enumerable: true, get: () => crowd, set(lib) {
     crowd = Object.create(lib, { install: { value(T, trip, world, sc, cam, N) {
-      const step = lib.install.apply(lib, arguments); cabs.set(cam, { sc, N });
+      const step = lib.install.apply(lib, arguments); cabs.set(cam, { T, sc, N });
       return st => { step?.(st); if (!window.trip23?.orient) each(cam, st); };
     } } });
   } });
@@ -117,6 +167,7 @@
     if (r && !r.render.seat) {
       const draw = r.render;
       r.render = function (sc, cam) {
+        if (S.veil && cam && (cam === window.lean90.camera || cam === cabs.get(window.lean90.camera)?.N || cam.isOrthographicCamera)) return; // 畫面由月台那一頁代畫，這裡只算不畫
         if (base || !cam || S.seat?.N !== cam) return draw.apply(this, arguments);
         enter(sc, cam); try { return draw.apply(this, arguments); } finally { leave(cam); }
       };
@@ -125,5 +176,9 @@
     setTimeout(hook, 400);
   })();
 
-  window.RideWindow = { mask, get side() { return S.side; }, get error() { return S.error; }, get state() { return S; }, show, hide, walls };
+  window.RideWindow = { mask, get side() { return S.side; }, get error() { return S.error; }, get state() { return S; }, show, hide, walls,
+    // walk({ side, way, ms, h, fov, hold })：hold 是先停在起點，等 go() 才走
+    walk(o) { step = { ms: 1200, ...o, t0: o.hold ? 0 : performance.now() }; }, go() { if (step) step.t0 = performance.now(); }, halt() { step = null; }, berth, get step() { return step; },
+    // 從月台上下車時，月台那一頁照這裡的眼睛畫車廂（見 seat/cabin.mjs）。veil：這一頁先只算不畫
+    doors, get eye() { const N = cabs.get(window.lean90?.camera)?.N; return !N ? null : S.seat?.N === N && eye ? { p: eye.p, q: eye.q, fov: eye.fov } : { p: N.position, q: N.quaternion, fov: N.fov }; }, set veil(v) { S.veil = !!v; }, get veil() { return !!S.veil; } };
 })();

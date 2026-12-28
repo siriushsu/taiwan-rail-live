@@ -1,6 +1,6 @@
 // 高架站一站一套的材質：月台吃天光與日影，大廳吃自己的燈；兩邊都映得出周圍。表面的板縫、孔洞、磁磚用 solid.mjs 同一套畫法
 import { picture } from './dress.mjs';
-import { FRAG } from './solid.mjs';
+import { FRAG, rank, BACK } from './solid.mjs';
 
 const part = (a, b) => { const i = FRAG.indexOf(a), j = FRAG.indexOf(b, i); if (i < 0 || j < 0) throw Error('fine: ' + a); return FRAG.slice(i, j).replace(/\bmap\b/g, 'pic9'); };
 const TOOLS = part('vec3 look(', 'void main(){'), LIGHT = part('float L,hall=', '#if STYLE==1'), META = part('#if STYLE==9||STYLE==10', '#if STYLE==6||STYLE==7');
@@ -118,9 +118,9 @@ gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(own9+reflectedLight.directDiffuse*.55*
   const kinds = deck => deck ? { ...LOOKS, panel: { ...LOOKS.panel, style: 16 } } : LOOKS;
   const frameOf = W => { const o = W(0, 0, 0, new T.Vector3()).clone(), x = W(1, 0, 0, new T.Vector3()).clone().sub(o), y = W(0, 1, 0, new T.Vector3()).clone().sub(o); x.y = y.y = 0; x.normalize(); y.normalize(); return new T.Matrix3().set(x.x, y.x, 0, 0, 0, 1, x.z, y.z, 0); };
   const make = ({ deck = false, U, maps = {} }) => { const M = {}; for (const [n, k] of Object.entries(kinds(deck))) { if (n === 'brick' && !brick) continue; const o = { vertexColors: true, ...k.glass ? { transparent: true, depthWrite: false } : {} }, m = lite ? new T.MeshLambertMaterial(o) : new T.MeshStandardMaterial({ ...o, roughness: k.rough ?? .7, metalness: 0 }), pic = { value: maps[n] || own[n] || own.white };
-    m.defines = { ...m.defines, K0: f4(k.k0 || 0), KF: f4(k.kf || 0), LOD: f4(k.lod || 0), METAL: f4(k.metal || 0), STYLE: k.style || 0, ...deck ? { DECK: 1 } : {}, ...k.glass ? { GLASS: 1 } : {} }; m.name = 'fine ' + n;
+    m.defines = { ...m.defines, ...rank(n), K0: f4(k.k0 || 0), KF: f4(k.kf || 0), LOD: f4(k.lod || 0), METAL: f4(k.metal || 0), STYLE: k.style || 0, ...deck ? { DECK: 1 } : {}, ...k.glass ? { GLASS: 1 } : {} }; m.name = 'fine ' + n;
     m.onBeforeCompile = s => { Object.assign(s.uniforms, U, { pic9: pic, glow9: glow, zone9: { value: Z }, post9: { value: Q } });
-      s.vertexShader = s.vertexShader.replace('void main() {', 'attribute vec3 sjh,nrm;varying vec3 at9,nl9,to9;varying vec2 uv9;\nvoid main() {at9=sjh;nl9=nrm;uv9=uv;to9=cameraPosition-(modelMatrix*vec4(position,1.)).xyz;');
+      s.vertexShader = s.vertexShader.replace('void main() {', 'attribute vec3 sjh,nrm;varying vec3 at9,nl9,to9;varying vec2 uv9;\nvoid main() {at9=sjh;nl9=nrm;uv9=uv;to9=cameraPosition-(modelMatrix*vec4(position,1.)).xyz;').replace('#include <project_vertex>', '#include <project_vertex>' + BACK);
       s.fragmentShader = s.fragmentShader.replace('void main() {', HEAD + 'void main() {' + START).replace('#include <color_fragment>', 'diffuseColor.rgb=base;').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(normal+(viewMatrix*vec4(turn*(n-n0),0.)).xyz);').replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse*=sky9;').replace('#include <opaque_fragment>', COLOR).replace('#include <tonemapping_fragment>', INDOOR); };
     m.customProgramCacheKey = () => 'fine' + Z.length + '.' + nq; M[n] = m; } M.lamp = M.sky = lamp; if (brick) M.wall = M.brick; else M.brick = M.wall; return M; };
   const uniforms = (W, o) => ({ lights: { value: own.white }, bulbs: { value: own.none }, lampz: { value: 4 }, field: { value: new T.Vector4(0, 0, 1, 1) }, roomA: { value: blank.texture }, roomB: { value: blank.texture }, atA: { value: new T.Vector3() }, atB: { value: new T.Vector3() }, lo: { value: new T.Vector3(...o.box[0]) }, hi: { value: new T.Vector3(...o.box[1]) }, turn: { value: frameOf(W) }, level: { value: new T.Vector2(...o.level) }, ready: { value: 0 }, night: glow, cell: { value: .3 }, base9: { value: o.base || 0 }, brick9: { value: new T.Vector2(...wall) }, tile9: { value: new T.Vector4(0, 0, 0, 0) }, eye: { value: new T.Vector3() } });

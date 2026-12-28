@@ -33,10 +33,10 @@ export async function createSelf({ T, K, root, world, angle, facing, perch, me }
     }
     if (own.mode === 'down') {
       const k = clamp(P.t / P.clip.dur), lift = perch(own, own.seat)[0]; own.y = .03 * k; P.drop = lift * k;
-      if (P.over) settle(own.seat); else if (!to && !me.seat) { own.mode = 'up'; P.play(UP, { loop: false, fade: .3 }); P.t = P.clip.dur * (1 - k); P.rate = P.clip.dur / 1.6; } // 坐到一半改變主意
+      if (P.over) settle(own.seat); else if (!to && !me.seat) { own.mode = 'up'; P.play(UP, { loop: false, fade: .3 }); P.t = P.clip.dur * (1 - k); P.rate = P.clip.dur / 1.15; } // 坐到一半改變主意
       return 0;
     }
-    if (own.mode === 'sit' && !me.seat) { own.mode = 'up'; P.play(UP, { loop: false, fade: .35 }); P.rate = P.clip.dur / 1.6; }
+    if (own.mode === 'sit' && !me.seat) { own.mode = 'up'; P.play(UP, { loop: false, fade: .3 }); P.rate = P.clip.dur / 1.15; }
     if (own.mode === 'up') {
       const k = 1 - clamp(P.t / P.clip.dur); own.y = .03 * k; P.drop = perch(own, own.seat)[0] * k; if (!P.over) return 0;
       const r = P.root[2]; own.j -= own.seat.way * r; own.y = P.drop = 0; own.mode = 'stand'; P.play(IDLE, { at: 0, fade: .35 }); P.rebase(0, -r); return 0; // 這一格先接好，下一格才開始走
@@ -52,7 +52,7 @@ export async function createSelf({ T, K, root, world, angle, facing, perch, me }
       if (P.name !== still()) P.play(still(), { at: 0, fade: .35 });
       if (me.face) { const a = wrap(facing() + Math.PI - own.rot); if (Math.abs(a) > .5) own.rot += a * (1 - Math.exp(-dt / .3)); } // 看鏡頭時身體也轉過來
     }
-    return moved;
+    return own.v > 2.4 ? moved * 2.4 / own.v : moved; // 快走時腳步不跟著加密
   }
   // 揮手、歡呼：手的位置照這個人的手臂長度算
   function gesture(dt) {

@@ -156,7 +156,8 @@
     const now = performance.now(), dt = w.core90.playing ? Math.min(.2, (now - stamp)/1000) : 0;
     stamp = now;
     loading ??= load().catch(e => console.warn('[路人]', e));
-    if (crew && T) { try { run(lamp.parent, camera, dt); } catch (e) { console.warn('[路人]', e); T = null; if (w.street90) w.street90.state.folk = false; for (const m of men) m.P.mesh.visible = false; } }
+    // 網路慢時人物會比 lean90 先載好，等它好了再放人
+    if (crew && T && w.lean90) { try { run(lamp.parent, camera, dt); } catch (e) { console.warn('[路人]', e); T = null; if (w.street90) w.street90.state.folk = false; for (const m of men) m.P.mesh.visible = false; } }
     return light.apply(this, arguments);
   };
   api.folk = men;                         // 檢查用

@@ -4,8 +4,8 @@ import { picture } from './dress.mjs';
 
 const V = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], unit = a => { const l = Math.hypot(...a) || 1; return a.map(x => x / l); };
 export const area = P => P.reduce((a, p, i) => { const q = P[(i + 1) % P.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0) / 2;
-export const within = (P, x, y) => { let c = false; for (let i = 0, k = P.length - 1; i < P.length; k = i++) { const [a, b] = P[i], [d, e] = P[k]; if (b > y !== e > y && x < (d - a) * (y - b) / (e - b) + a) c = !c; } return c; };
-export const away = (P, x, y) => { let d = 1e9; for (let i = 0; i < P.length; i++) { const [a, b] = P[i], [c, e] = P[(i + 1) % P.length], u = c - a, v = e - b, t = Math.min(1, Math.max(0, ((x - a) * u + (y - b) * v) / (u * u + v * v || 1))); d = Math.min(d, Math.hypot(a + u * t - x, b + v * t - y)); } return d; };
+export const within = (P, x, y) => { let c = false; for (let i = 0, k = P.length - 1; i < P.length; k = i++) { const p = P[i], q = P[k], b = p[1], e = q[1]; if (b > y !== e > y && x < (q[0] - p[0]) * (y - b) / (e - b) + p[0]) c = !c; } return c; }; // 鋪地板時一秒叫幾百萬次，這兩個都不拆陣列、不留零碎物件，手機才不會在載入時衝高
+export const away = (P, x, y) => { let d = 1e18; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length], a = p[0], b = p[1], u = q[0] - a, v = q[1] - b, t = Math.min(1, Math.max(0, ((x - a) * u + (y - b) * v) / (u * u + v * v || 1))), m = a + u * t - x, n = b + v * t - y; d = Math.min(d, m * m + n * n); } return Math.sqrt(d); };
 
 export function solids(T, W) {
   const sets = new Map(), v = new T.Vector3(), w = new T.Vector3(), c = new T.Color(), e1 = new T.Vector3(), e2 = new T.Vector3(), zero = W(0, 0, 0, new T.Vector3()).clone(), into = n => sets.get(n) || sets.set(n, { P: [], N: [], C: [], U: [], L: [], I: [] }).get(n);
@@ -53,7 +53,11 @@ const KINDS = {
   print: { k0: .055, kf: .55, lod: 2 }, // 印在板子或玻璃上的畫面
   mural: { k0: .06, kf: .55, lod: 1.8, style: 11 }, // 小磁磚拼的大牆：一塊磁磚是貼圖上的一格
 };
-const VERT = 'attribute vec3 sjh,nrm;varying vec3 P,N,C;varying vec2 U;void main(){P=sjh;N=nrm;C=color;U=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
+// 同一平面上疊了兩種花色會閃：依材質與深淺給固定的前後，深色、金屬、有字的在前，差不到兩公釐。只動深度，畫面位置不變
+const SINK = { floor: 6, stone: 5, wall: 5, brick: 5, foil: 5, mural: 4, rib: 4, egg: 4, coffer: 4, fins: 4, panel: 3, strip: 3, paint: 2, enamel: 1, bronze: 1, alloy: 1, steel: 1, rubber: 1 };
+export const sink = (n, c) => (SINK[n] || 0) * 2e-5 + (SINK[n] ? 1.5e-4 * (c[0] * .3 + c[1] * .5 + c[2] * .2) : 0);
+export const rank = n => SINK[n] ? { SINK: (SINK[n] * 2e-5).toFixed(6) } : {}, BACK = '\n#ifdef SINK\ngl_Position.z-=projectionMatrix[3][2]*(SINK+1.5e-4*dot(color.rgb,vec3(.3,.5,.2)));\n#endif\n';
+const VERT = 'attribute vec3 sjh,nrm;varying vec3 P,N,C;varying vec2 U;void main(){P=sjh;N=nrm;C=color;U=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);' + BACK + '}';
 export const FRAG = `varying vec3 P,N,C;varying vec2 U;uniform sampler2D map,lights;uniform samplerCube roomA,roomB;uniform vec3 eye,atA,atB,lo,hi;uniform vec4 field;uniform mat3 turn;uniform vec2 level;uniform float ready,night,cell;uniform vec4 tile9;
 vec3 look(samplerCube m,vec3 at,vec3 r,float lod){vec3 a=vec3(lo.xy,P.z<level.x-.3?0.:lo.z),t3=((step(0.,r)*(hi-a)+a)-P)/(r+vec3(1e-5));float t=max(.4,min(t3.x,min(t3.y,t3.z)));vec3 c=textureLod(m,turn*(P+r*t-at),lod).rgb;return any(isnan(c))||any(isinf(c))?vec3(0.):c;}
 float hash(vec2 p){p=mod(p,vec2(289.));return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
@@ -136,7 +140,7 @@ const num = x => Number(x).toFixed(4);
 export function materials(T, { maps, tile, cell, lights, field, box, level, color }) {
   const white = picture(T, 4, 4, (x, a, b) => { x.fillStyle = '#fff'; x.fillRect(0, 0, a, b); }), dark = () => { const t = new T.WebGLCubeRenderTarget(4); return t.texture; }, blank = dark();
   const accent = new T.Color(tile?.[0] || '#000'), U = { tile9: { value: new T.Vector4(accent.r, accent.g, accent.b, tile?.[1] || 0) }, lights: { value: lights }, field: { value: new T.Vector4(...field) }, roomA: { value: blank }, roomB: { value: blank }, eye: { value: new T.Vector3() }, atA: { value: new T.Vector3() }, atB: { value: new T.Vector3() }, lo: { value: new T.Vector3(...box[0]) }, hi: { value: new T.Vector3(...box[1]) }, turn: { value: new T.Matrix3() }, level: { value: new T.Vector2(...level) }, ready: { value: 0 }, night: { value: 0 }, cell: { value: cell } };
-  const M = {}; for (const [n, k] of Object.entries(KINDS)) { const D = { K0: num(k.k0 || 0), KF: num(k.kf || 0), LOD: num(k.lod || 0), METAL: num(k.metal || 0), STYLE: k.style || 0 }; for (const [a, b] of [['glass', 'GLASS'], ['lamp', 'LAMP'], ['sky', 'SKY']]) if (k[a]) D[b] = 1; M[n] = new T.ShaderMaterial({ name: 'concourse ' + n, uniforms: { ...U, map: { value: maps[n] || white } }, defines: D, vertexShader: VERT, fragmentShader: FRAG, vertexColors: true, side: T.FrontSide, transparent: !!k.glass, depthWrite: !k.glass }); }
+  const M = {}; for (const [n, k] of Object.entries(KINDS)) { const D = { K0: num(k.k0 || 0), KF: num(k.kf || 0), LOD: num(k.lod || 0), METAL: num(k.metal || 0), STYLE: k.style || 0 }; for (const [a, b] of [['glass', 'GLASS'], ['lamp', 'LAMP'], ['sky', 'SKY']]) if (k[a]) D[b] = 1; Object.assign(D, rank(n)); M[n] = new T.ShaderMaterial({ name: 'concourse ' + n, uniforms: { ...U, map: { value: maps[n] || white } }, defines: D, vertexShader: VERT, fragmentShader: FRAG, vertexColors: true, side: T.FrontSide, transparent: !!k.glass, depthWrite: !k.glass }); }
   return { M, U, dispose() { for (const m of Object.values(M)) { m.uniforms.map.value.dispose(); m.dispose(); } lights.dispose(); blank.dispose(); } };
 }
 // 站內環景：蓋好以後拍一次，招牌的圖讀完再拍一次
