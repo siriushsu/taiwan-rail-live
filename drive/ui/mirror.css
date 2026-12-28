@@ -9,7 +9,7 @@
 .mr-pic canvas { display: block; width: 100%; aspect-ratio: 16 / 9; }
 .mr-title, .mr-left { position: absolute; left: 5px; padding: 1px 8px; border-radius: 999px; background: rgba(12, 20, 36, .82); font-size: calc(13px * var(--ui)); font-weight: 800; line-height: 1.45; white-space: nowrap; }
 .mr-title { bottom: 5px; }
-.mr-left { top: 5px; background: #c9301f; }
+.mr-left { top: 5px; background: #d23c2a; }
 :root:has(.sc:not([hidden])) .mr-left { display: none; }   /* 停站指示已經寫著幾公尺 */
 /* 字小，按得到的範圍大 */
 .mr-fold { position: absolute; right: 4px; top: 4px; display: grid; justify-items: end; align-content: start; min-width: 56px; min-height: 44px; padding: 5px; border: 0; background: none; color: #fff; font: inherit; cursor: pointer; touch-action: manipulation; }

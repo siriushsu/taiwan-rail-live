@@ -19,6 +19,13 @@ const loop = new Set('west-north mountain coast west-south pingtung south-link t
 for (const id of loop) assert(lines.includes(id), '缺少 ' + id);
 const net = JSON.parse(fs.readFileSync(new URL('../../rail-3d/physical/network.json', root), 'utf8'));
 const traces = new Map(net.ways.filter(w => w.system === 'tra_sched').map(w => [String(w.id), w.tags]));
+// 改停有月台的那一股之後（reroute_ride_stops.mjs），列車不再走、但仍然架著電車線的股道。
+const beside = {
+  'tra-west-south': ['1168322976', '213099737', '1061049286', '1061049289', '1061049290', '1228832683', '1228836683', '1228836688', '161507827', '161507828', '161507832', '628285541', '628285542', '628285543'],
+  'tra-south-link': ['574743824'],
+  'tra-coast': ['106915429', '1214414569', '1214414570', '211870602', '211870609', '841983987'],
+  'tra-yilan': ['694420234', '694420235', '694420238']
+};
 let spans = 0, meters = 0;
 const all = new Set();
 for (const line of lines) {
@@ -37,6 +44,7 @@ for (const line of lines) {
     spans++;
     meters += end - start;
   }
+  for (const way of beside[line] || []) ways.add(way);
   if (process.argv.includes('--list')) {
     if (ways.size) console.log('  "' + line + '": "' + [...ways].sort().join(' ') + '",');
     continue;

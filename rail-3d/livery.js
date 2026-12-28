@@ -1,6 +1,6 @@
 // 塗裝穿到車庫的車模上：每一區換色、車身疊圖案，車身兩側貼名字與車號。部位與公式在 livery-paint.js。
 import * as T from './vendor/three.module.js';
-import {AREAS,GLSL,partsOf,colorAt,inkFor} from './livery-paint.js';
+import {AREAS,GLSL,partsOf,colorAt,inkFor,writeName} from './livery-paint.js';
 
 function patterned(m, box, nose) {
   const u = { livB: { value: new T.Color() }, livC: { value: new T.Color() }, livMode: { value: 0 }, livLine: { value: 0 }, livNose: { value: +nose }, livBox: { value: new T.Vector3(box.half, box.lo, box.hi) } }, before = m.onBeforeCompile, key = m.customProgramCacheKey();
@@ -71,9 +71,7 @@ export function dress(consist) {
     const { ink: color, rim } = inkFor(d, head.id, box, at.x, at.z, at.wide, !steam), text = d.bare ? '' : d.name || '', no = d.bare ? '' : d.no || '', key = [text, no, color, rim].join('|');
     for (const m of signs) m.visible = !!(text || no);
     if (key === written) return; written = key;
-    const g = canvas.getContext('2d'), FONT = '-apple-system,"PingFang TC","Noto Sans TC",sans-serif'; g.clearRect(0, 0, 640, 128); g.fillStyle = color; g.strokeStyle = rim || color; g.lineWidth = 12; g.lineJoin = 'round'; g.textBaseline = 'middle'; const put = (t, x, y) => { if (rim) g.strokeText(t, x, y); g.fillText(t, x, y); };
-    g.font = `900 78px ${FONT}`; const a = g.measureText(text).width; g.font = `700 50px ${FONT}`; const b = no ? g.measureText(no).width : 0, gap = text && no ? 26 : 0, k = Math.min(1, 620 / (a + b + gap)), x = (640 - (a + b + gap) * k) / 2;
-    g.save(); g.translate(x, 64); g.scale(k, k); g.font = `900 78px ${FONT}`; put(text, 0, 2); g.font = `700 50px ${FONT}`; if (no) put(no, a + gap, 12); g.restore();
+    writeName(canvas, text, no, { ink: color, rim });
     texture.needsUpdate = true;
   }
   return {

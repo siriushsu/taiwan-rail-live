@@ -42,6 +42,7 @@
 | `0036_incident_reports.sql` | 權威 | 旅客事故回報：事件、各帳號的回覆、帳號信用、推播工作四張表，另在 `rail_push_devices` 加 `lines`（App 正在看的路線，舊版 App 是 NULL）。整檔只能套一次（有 ALTER）；先套正式庫再出 Worker。 |
 | `0037_drive_rank.sql` | 已停用 | 開列車今日任務排名的第一版，開關沒有打開過。`0038` 取代它，程式不再讀寫這張表。檔案留著：`verify_remote_schema.mjs` 會拿每一支比對正式庫。 |
 | `0038_drive_board.sql` | 權威 | 開列車的兩個排行榜（`scripts/drive_rank.mjs`、`/api/drive-rank`）：一張 `drive_board`，每個榜（今日任務一天一個、本週挑戰一週一個）每個隨機字串一列，存代號與最好的成績。每日榜 8 天後、每週榜 5 週後由每日 cron 刪。重跑無害。來源網路只存加了密鑰的雜湊。沒套時 API 一律當成關著（`{ on:false }`）、cron 照過；套好才能把 `wrangler.jsonc` 的 `DRIVE_RANK` 打開。 |
+| `0039_drive_keep.sql` | 權威 | 開列車本週挑戰前十名先登入：哪一筆成績屬於哪個帳號，一張 `drive_keep`。跟著 `drive_board` 一起清，刪帳號時照 `uid` 刪（`bountyPurgeUid`）。重跑無害。🔴 先套正式庫再出 Worker：沒套的話刪帳號那一批會整批失敗。 |
 
 0014–0016 各有兩支同號的檔（路段懸賞 v2 與軌道邊卡片／AI 營運整理在兩條分支上同時開號）。兩組碰的表互不重疊，
 這裡沒有 migration 追蹤表，套用一律照檔名逐支執行，所以同號不影響套用；路段懸賞那幾支彼此要照 0014 → 0015 → 0016 → 0017 的順序（0017 只有一個號）。

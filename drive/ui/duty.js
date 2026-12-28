@@ -88,6 +88,8 @@ export function dutyReport({ run, waits, result, end }) {
     week.hidden = false;
   }).catch(() => {});
   return {
+    /** 分享圖上那一句。真車只記到分，差不到一分鐘的不寫秒 */
+    versus: last === result.stops.at(-1) && last && (gap >= 60 ? { word, n: minutes(gap) } : { word: 'equal' }),
     columns: { mine: (s) => { const x = mine(s); return x === null ? '－' : howLate(x); }, real: (s) => roughly(legOf(s).seen, legOf(s).guess) },
     head: last && h('p', { class: 'dm-near dm-praise' }, t(`duty.${word}`, { name: stationName(last.to), n: gap < 60 ? gap : minutes(gap) })),
     sections: [

@@ -69,7 +69,7 @@ const ids = process.argv.length > 2 ? process.argv.slice(2) : cab.ids;
 for (const id of ids) assert(cab.ids.includes(id), '沒有台鐵路線 ' + id);
 const jobs = ids.flatMap(line => cab.lines.get(line).stations.slice(1).map((_, i) => ({line, i})));
 const other = variants(cab, readJoints(root)).filter(v => ids.includes(v.line));
-let stops = 0, sections = 0, islands = 0, across = 0, rods = 0, feet = 0, posts = 0, buffers = 0, bad = 0, halts = 0, faced = 0, parts = 0;
+let stops = 0, sections = 0, islands = 0, across = 0, rods = 0, feet = 0, posts = 0, buffers = 0, bad = 0, halts = 0, faced = 0, parts = 0; const missing = [];
 // 每隔 3 或 6 公尺生成的帶狀鋪面，在中間位置要逐公尺內插。
 function span([rows,a,b],s) {
   let l=0, u=rows.length-1;
@@ -82,7 +82,7 @@ for (const {line,i,ends} of [...jobs,...other]) {
   const offset = table.leg(line,i);
   for (const e of [t.style.from,t.style.to]) {
     const c=w.aw(t,e), to=e===t.style.to, under=t.kind(e.s)===2;
-    const fail=(s,kind)=>{ if (++bad<=10) console.error(line,i,e.spec.name,s.toFixed(2),kind); };
+    const fail=(s,kind)=>{ if (++bad<=(+process.env.MAX||10)) console.error(line,i,e.spec.name,s.toFixed(2),kind); };
     assert(c.length>=6, t.scene23+' 月台消失');
     stops++;
     if (to && ['1194','4272','7120'].includes(t.b.code)) {
@@ -117,6 +117,7 @@ for (const {line,i,ends} of [...jobs,...other]) {
       }
       if (m.own?.kits) {
         halts++; const S=w.window.RideBranch.site(e.spec); if (m.own.opp) faced++; else if (S.L||S.both) fail(e.s,'對面月台沒畫出來');
+        for (const r of m.own.miss) if (!low) missing.push(`${line} ${e.spec.name} ${r}`);
         // 照實景畫的東西都不准伸進任何一股軌道的車輛範圍
         const near=(s,J0,J1,K0,K1,what)=>{ parts++; if (K1<.15||K0>4.25) return; const r=t.style.crossSection(s), rails=[0,...[...t.style.neighbors(s,r).filter(v=>Math.abs(v.y-r.y)<3).map(v=>v.delta),...(t.yardSpans1221?.(s,r)??[])].map(x=>x*e.side)]; if (rails.some(v=>Math.max(v-J1,J0-v)<1.58)) fail(s,what+' 伸進軌道 '+J0.toFixed(2)); };
         const at=(f,r)=>typeof f==='function'?f(r):f;
@@ -143,6 +144,7 @@ for (const {line,i,ends} of [...jobs,...other]) {
     }
   }
 }
+if (missing.length) console.log('清單上有、這一股旁邊放不下的月台：\n  '+missing.join('\n  '));
 console.log(`台鐵 ${ids.length} 方向，${jobs.length} 站間、${other.length} 種接續，${stops} 座起訖月台、${sections} 個斷面、${islands} 組島式外緣、${across} 組對面雨棚、${posts} 根柱、${rods} 根吊桿、${feet} 個椅腳、${buffers} 個車擋、${halts} 座照實景畫的支線小站（${faced} 座有對面月台、${parts} 個零件），異常 ${bad} 處`);
 assert(stops && sections && (ids.length<cab.ids.length || (buffers && rods && feet && posts && islands && across)),'檢查未執行');
 if (bad) process.exitCode=1;

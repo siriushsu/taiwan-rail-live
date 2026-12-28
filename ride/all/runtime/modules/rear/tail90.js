@@ -134,7 +134,7 @@
       if (T.tagShown === T.rear) return;
       if (!T.tagCss) {
         T.tagCss = document.createElement("style");
-        T.tagCss.textContent = 'html.rear90 #l90next::after,html.rear90 #nextStop::after{content:"車尾";display:inline-block;vertical-align:3px;margin-left:8px;font-size:11px;line-height:15px;letter-spacing:0;padding:0 6px;border-radius:8px;color:#ffda90;font-weight:650;border:1px solid #ffda9080;background:#0c192ae8;white-space:nowrap}';
+        T.tagCss.textContent = 'html.rear90 #l90next::after,html.rear90 #nextStop::after{content:"車尾";display:inline-block;vertical-align:3px;margin-left:8px;font-size:11px;line-height:15px;letter-spacing:0;padding:0 6px;border-radius:6px;color:var(--ink-strong);font-weight:700;border:1px solid var(--gold);background:var(--paper);white-space:nowrap}';
         document.head.appendChild(T.tagCss);
       }
       document.documentElement.classList.toggle("rear90", T.rear);

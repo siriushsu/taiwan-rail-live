@@ -126,12 +126,12 @@ const check = (name, pass, detail = '') => {
 };
 const hms = s => new Date(Math.round(s * 1000) % 86400000).toISOString().slice(11, 21);
 const speedOf = text => { const m = /^(\d+)\s*km\/h/.exec(text || ''); return m ? +m[1] : NaN; };
-// 「⏸ 停靠 福隆 · 1 分 30 秒後開車（待避／調度長停）」→ { station, sec }
+// 「停靠 福隆 · 1 分 30 秒後開車（待避／調度長停）」→ { station, sec }
 const dwellOf = text => {
-  const m = /^⏸ 停靠 (.+?) · (?:(\d+) 分 )?(\d+) 秒後開車/.exec(text || '');
+  const m = /^停靠 (.+?) · (?:(\d+) 分 )?(\d+) 秒後開車/.exec(text || '');
   return m ? { station: m[1], sec: (+(m[2] || 0)) * 60 + (+m[3]) } : null;
 };
-const RUNNING = '▶ 行進中';
+const RUNNING = '行進中';
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 

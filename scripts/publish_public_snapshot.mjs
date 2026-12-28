@@ -21,7 +21,8 @@ const SCANNER = path.join(HERE, 'verify_public_repo_hygiene.mjs');
 const PUBLIC_REMOTE = 'public';
 
 // 不進公開快照的路徑。只改這裡；scripts/verify_public_snapshot.mjs 會驗留下與拿掉的樣本。
-const EXCLUDE_DIRS = ['docs/', '.claude/', 'suno musics/'];
+// teach/：教材怎麼授權還沒決定，先不進公開 repo（網站上照常打得開）。
+const EXCLUDE_DIRS = ['docs/', '.claude/', 'suno musics/', 'teach/'];
 const EXCLUDE_ROOT_FILES = /^(CODEX-[^/]*|研究_[^/]*|圖示規格單_[^/]*|DESIGN_BRIEF)\.md$/;
 const isExcluded = p => EXCLUDE_DIRS.some(d => p.startsWith(d)) || (!p.includes('/') && EXCLUDE_ROOT_FILES.test(p));
 

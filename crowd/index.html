@@ -23,19 +23,18 @@
   <script>(function(){try{var a=localStorage.getItem('trainmap-appearance')||localStorage.getItem('trainmap-theme')||'auto';if(a!=='light'&&a!=='dark')a='auto';var d=a==='auto'?matchMedia('(prefers-color-scheme: dark)').matches:a==='dark';document.documentElement.setAttribute('data-theme',d?'dark':'light');var m=document.querySelector('meta[name=theme-color]');if(m)m.content=d?'#10141c':'#F2EDE2';}catch(e){}})();</script>
   <link rel="stylesheet" href="/assets/aeo.css">
   <style>
-    .cw-top { padding: clamp(20px, 4vw, 40px); }
-    .cw-top h1 { font-size: clamp(28px, 6vw, 46px); word-break: keep-all; }
-    .cw-now { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px 28px; margin: 20px 0 0; padding: 14px 20px; border-radius: 12px; background: var(--navy); color: var(--white); }
+    .cw-top h1 { word-break: keep-all; }
+    .cw-now { display: flex; flex-wrap: wrap; gap: 6px 28px; margin: 20px 0 0; padding: 14px 20px; border-radius: 10px; background: var(--hd); color: var(--hd-ink); }
     .cw-now b { margin-right: 4px; font-size: clamp(34px, 9vw, 52px); line-height: 1.2; font-variant-numeric: tabular-nums; }
     .cw-now span { font-weight: 700; }
-    .cw-upd { position: relative; z-index: 1; margin: 10px 0 0; color: var(--muted); font-size: 14px; }
+    .cw-upd { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
     .cw-sec { padding-top: clamp(28px, 5vw, 44px); }
-    .cw-list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--paper); box-shadow: 0 2px 0 rgba(42, 74, 115, .10); }
-    .cw-list li + li { border-top: 1px solid var(--line-faint); }
+    .cw-list { margin: 0; padding: 0; list-style: none; border: 1.5px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--paper); box-shadow: var(--shadow); }
+    .cw-list li + li { border-top: 1px dashed var(--line-dash); }
     .cw-row { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; min-height: 64px; padding: 12px 16px; color: var(--ink); text-decoration: none; }
     .cw-row:hover { background: var(--stage); color: var(--ink); }
     .cw-row:focus-visible { outline: 3px solid var(--navy); outline-offset: -3px; }
-    .cw-dot { grid-row: 1 / span 2; width: 12px; height: 12px; border-radius: 50%; background: #1B8F4D; }
+    .cw-dot { grid-row: 1 / span 2; width: 12px; height: 12px; border-radius: 50%; background: var(--ok); }
     .cw-late .cw-dot { background: none; border: 2.5px solid var(--red); }
     .cw-no { color: var(--strong); font-size: 18px; font-weight: 900; }
     .cw-no small { display: inline-block; margin-left: 8px; color: var(--muted); font-size: 14px; font-weight: 700; }
@@ -46,6 +45,7 @@
     .cw-d { grid-column: 3; grid-row: 1 / span 2; color: var(--red); font-weight: 900; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .cw-d.ok { color: var(--muted); font-weight: 700; }
     .cw-msg { margin: 0; padding: 18px 16px; color: var(--muted); }
+    .cw-more[hidden] { display: none; } /* .button 的 display 會蓋掉 hidden */
     .cw-more { margin-top: 12px; cursor: pointer; font-family: inherit; font-size: 16px; }
     .cw-how { margin: 0 0 20px; padding-left: 1.4em; font-size: 17px; }
     .cw-how li + li { margin-top: 6px; }

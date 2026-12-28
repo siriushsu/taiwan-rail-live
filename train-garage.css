@@ -43,6 +43,9 @@ html[data-theme=dark] #trainGarage{--g-hdr:var(--paper-tr);--g-hdr-ink:var(--ink
 #trainGarage .g-stage-foot{padding:0 20px 16px;display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:11px;font-weight:600;color:var(--g-muted)}
 #trainGarage .g-controls{display:flex;gap:6px;flex:none}
 /* 控制鈕＝44 方卡片鈕（不再是圓形）。 */
+#trainGarage .g-ic{display:block;width:20px;height:20px;margin:auto;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#trainGarage :is(.g-ic-play,.g-ic-pause){fill:currentColor;stroke:none}
+#trainGarage [aria-pressed=true]>.g-ic-play,#trainGarage :not([aria-pressed=true])>.g-ic-pause{display:none}
 #trainGarage .g-controls button{width:44px;min-width:44px;padding:0;border:1.5px solid var(--g-btn-bd);border-radius:8px;background:var(--g-card);color:var(--ink-strong);box-shadow:var(--shadow-1);font-size:16px}
 /* 天色選單跟 44 方鈕同一套外觀。線框用內陰影畫（不佔高度），裡面的選單才撐得滿 44px 觸控高度。 */
 #trainGarage .g-period{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 6px 0 12px;border-radius:8px;box-shadow:inset 0 0 0 1.5px var(--g-btn-bd),var(--shadow-1);background:var(--g-card);font-size:12px;font-weight:700;color:var(--g-muted)}
@@ -91,6 +94,7 @@ html[data-theme=dark] #trainGarage{--g-hdr:var(--paper-tr);--g-hdr-ink:var(--ink
 #trainGarage .g-car small{font-size:11px;font-weight:600;color:var(--g-muted);margin-top:4px;line-height:1.5}
 /* 右上記號：沒收集是淡色「○」，已入庫是小紅章「入」。 */
 #trainGarage .g-car .g-check{position:absolute;top:10px;right:12px;font-size:12px;font-weight:800;line-height:1;color:var(--faint)}
+#trainGarage .g-car.g-locked .g-check{z-index:1;top:8px;right:8px;width:24px;height:24px;border:1.5px dashed var(--faint);border-radius:50%;background:var(--paper)}
 #trainGarage .g-car:not(.g-locked) .g-check{top:8px;right:8px;width:24px;height:24px;display:flex;align-items:center;justify-content:center;border:2px solid var(--red);border-radius:50%;background:var(--paper);color:var(--red);font-size:11px;font-weight:900}
 #trainGarage .g-empty{padding:32px 20px;text-align:center;border:1.5px dashed var(--line-dash);border-radius:12px;color:var(--g-muted);font-size:14px}
 #trainGarage .g-empty button{margin:10px 8px;padding:0 6px;border:0;background:none;color:var(--navy);font-weight:700;text-decoration:underline;text-underline-offset:4px}
@@ -342,7 +346,7 @@ html[data-theme=dark] #trainGarage{--g-hdr:var(--paper-tr);--g-hdr-ink:var(--ink
 #trainGarage .g-sf-car-list button{display:flex;align-items:center;gap:10px;width:100%;padding:6px 14px;border:0;border-top:1px solid var(--sf-faint);border-radius:0;background:none;color:var(--sf-ink);text-align:left}
 #trainGarage .g-sf-car-list b{flex:1;min-width:0;font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:normal;text-wrap:balance}
 #trainGarage .g-sf-car-list small{flex:none;font-size:12px;font-weight:600;color:var(--sf-muted)}
-#trainGarage .g-sf-car-list button[aria-pressed=true]{background:var(--sf-min-bg);box-shadow:inset 3px 0 0 var(--sf-navy)}
+#trainGarage .g-sf-car-list button[aria-pressed=true]{background:var(--sf-min-bg);box-shadow:inset 0 0 0 2px var(--sf-navy)}
 #trainGarage .g-sf-car-list button[aria-pressed=true] b{color:var(--sf-navy);font-weight:800}
 #trainGarage .g-sf-stage{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;padding:0 12px 12px}
 #trainGarage .g-sf-wrap{position:relative;flex:1;min-height:0;border:1.5px solid var(--sf-line);border-radius:12px;overflow:hidden;background:var(--sf-canvas)}

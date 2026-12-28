@@ -103,8 +103,8 @@
 #views19 .side{display:contents}
 /* 直式手機一排放不下，左窗、右窗移到控制列上方靠右 */
 @media(max-width:700px) and (orientation:portrait){
-  #views19 .side{position:absolute;right:-4px;bottom:calc(100% + 8px);display:flex;gap:2px;padding:3px;border-radius:14px;
-    background:var(--rx-paper,#0b1826e8);border:1px solid var(--rx-line,#e5f9ff35);box-shadow:var(--rx-shadow-1,0 9px 42px #08122435)}
+  #views19 .side{position:absolute;right:-4px;bottom:calc(100% + 8px);display:flex;gap:2px;padding:3px;border-radius:10px;
+    background:var(--rx-paper,var(--paper,#FFFDF6));border:1px solid var(--rx-line,var(--line,#C9B98F));box-shadow:var(--rx-shadow-1,0 2px 0 var(--line,#C9B98F))}
   body #views19 .side button{padding-inline:8px}
   #views19 .side:not(:has(button:not([hidden]))),body.a21open #views19 .side{display:none}
 }

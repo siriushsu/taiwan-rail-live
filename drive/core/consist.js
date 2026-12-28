@@ -1,12 +1,13 @@
 // 自製列車的編組：車頭＋客車＋節數，加減速直接跑這裡的行駛物理，機務段看到的數字就是開起來的感覺。
 // 機務段的設計頁與開列車共用。設計的形狀見 my-train-yard.js：coach、count 是 null 就照原本的編組。
-import { byId, COACHES } from '../data/vehicles.js';
+import { byId, COACHES, BRAKE_VAN } from '../data/vehicles.js';
 import { createTrain } from './physics.js';
+import { isOwn, lineup, realSize, unpack } from '../../rail-3d/train-spec.js';
 
-const TRA = ['juguang', 'fuxing', 'bluecoach', 'ppcoach', 'mingricoach'], AFR = ['alicoach'];
+const TRA = ['juguang', 'fuxing', 'bluecoach', 'ppcoach', 'mingricoach', 'bh35', 'ch35', 'n35', 'c35', 'f35', 'ck3'], AFR = ['alicoach'];
 const forest = id => byId(id)?.system === 'afr';
-/** 這款車頭能掛的客車。只列機務段有車模的 */
-export const coachesFor = id => (forest(id) ? AFR : TRA);
+/** 這款車頭能掛的車廂。只列機務段有車模的。前後兩輛機車的推拉列車不拉貨 */
+export const coachesFor = id => (forest(id) ? AFR : byId(id)?.loco?.count === 2 ? TRA.filter(c => !COACHES.find(x => x.id === c).freight) : TRA);
 export const isHauled = id => !!byId(id)?.loco;
 export const maxCoaches = id => (forest(id) ? 6 : 12);
 export const stockConsist = id => {
@@ -14,14 +15,25 @@ export const stockConsist = id => {
   return { coach: list.includes(c?.coach) ? c.coach : list[0], count: Math.min(maxCoaches(id), c?.count ?? 4) };
 };
 
+// 貨車編組尾端多掛一節篷守車（同 drive/data/vehicles.js 的 consistOf）
+const vanOf = coach => (coach !== BRAKE_VAN && COACHES.find(x => x.id === coach)?.freight ? COACHES.find(x => x.id === BRAKE_VAN) : null);
 const round = (x, d = 1) => Math.round(x * 10 ** d) / 10 ** d;
+const UNNAMED = ['自己設計的列車', 'Your own design', '自分でデザインした列車', '직접 설계한 열차'];   // 還沒取名字的
+/** 車體也是自己設計的（design.body）：動車組照底款的每節重量、馬力算，機車頭列車照機車加每節客車算。雙層車廂重一點 */
+function bodyOf(base, design, title) {
+  const v = { ...base, name: title ? Array(4).fill(title) : UNNAMED, own: true }, d = unpack(design), cars = lineup(d), n = cars.length, lengthM = round(cars.reduce((s, c) => s + realSize(d, c.role).length + .34, 0)), consistId = `own-${d.kind}-${d.deck}-${d.cars.join('.')}`, tall = cars.filter(c => (c.role === 'mid' ? c.type === 'dbl' : d.kind !== 'loco' && +d.deck === 2)).length;
+  if (!v.loco) { const k = n / v.cars; return { ...v, consistId, cars: n, lengthM, massT: round(v.massT * k + tall * 7), powerKw: round(v.powerKw * k) }; }
+  const l = v.loco, massT = round(l.massT + (n - 1) * 36 + tall * 7), force = Math.min(l.tractiveKN, .3 * l.massT * 9.81);
+  return { ...v, consistId, cars: n, lengthM, massT, vmaxKmh: Math.max(...v.consist.map(x => x.vmaxKmh)), accelKmhs: Math.max(.3, Math.min(2, (force - massT * .02) / (massT * 1.08) * 3.6)) };
+}
 /** 換好編組的車輛資料，算法同 drive/data/vehicles.js 的 consistOf。沒自己掛客車的照原本那款 */
-export function vehicleOf({ modelId, design }) {
+export function vehicleOf({ modelId, design, name }) {
   const v = byId(modelId), { coach, count } = design ?? {};
+  if (v && isOwn(design)) return bodyOf(v, design, name);
   if (!v?.loco || !coach) return v;
-  const l = v.loco, n = l.count || 1, c = COACHES.find(x => x.id === coach), massT = l.massT * n + c.massT * count, force = Math.min(l.tractiveKN * n, .3 * l.massT * n * 9.81);
+  const l = v.loco, n = l.count || 1, c = COACHES.find(x => x.id === coach), van = vanOf(coach), massT = l.massT * n + c.massT * count + (van?.massT ?? 0), force = Math.min(l.tractiveKN * n, .3 * l.massT * n * 9.81);
   return {
-    ...v, consistId: `own-${coach}-${count}`, cars: n + count, massT, lengthM: round(l.lengthM * n + c.lengthM * count),
+    ...v, consistId: `own-${coach}-${count}`, cars: n + count + (van ? 1 : 0), massT, lengthM: round(l.lengthM * n + c.lengthM * count + (van?.lengthM ?? 0)), freight: !!c.freight,
     vmaxKmh: Math.min(Math.max(...v.consist.map(x => x.vmaxKmh)), c.vmaxKmh), accelKmhs: Math.max(.3, Math.min(2, (force - massT * .02) / (massT * 1.08) * 3.6)),
   };
 }
@@ -45,5 +57,5 @@ export function carsOf({ modelId, design }) {
   const v = vehicleOf({ modelId, design });
   if (!v.loco) return Array.from({ length: v.cars }, (_, i) => ({ id: modelId, kind: i === 0 ? 'head' : i === v.cars - 1 ? 'tail' : 'coach' }));
   const { coach, count } = design?.coach ? design : stockConsist(modelId), loco = { id: modelId, kind: 'loco' };
-  return [loco, ...Array.from({ length: count }, () => ({ id: coach, kind: 'coach' })), ...(v.loco.count > 1 ? [loco] : [])];
+  return [loco, ...Array.from({ length: count }, () => ({ id: coach, kind: 'coach' })), ...(vanOf(coach) ? [{ id: BRAKE_VAN, kind: 'coach' }] : []), ...(v.loco.count > 1 ? [loco] : [])];
 }

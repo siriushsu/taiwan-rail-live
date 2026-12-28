@@ -1,6 +1,8 @@
 // 開場頁。{key} 填踏板上的字
 export default {
   'intro.title': ['換你開！', 'Your turn to drive!', '運転して\u200bみよう！', '이제 직접 운전해요!'],
+  'intro.aim': ['目標：{list}', 'Goals: {list}', '目標：{list}', '목표: {list}'],
+  'intro.and': ['、\u200b', ', ', '、\u200b', ', '],
   'intro.about': ['約 {n} 分鐘', 'About {n} min', '約{n}分', '약 {n}분'],
   'intro.stop': ['停 1 站', '1 stop', '停車1駅', '1개 역 정차'],
   'intro.stops': ['停 {n} 站', '{n} stops', '停車{n}駅', '{n}개 역 정차'],
@@ -31,8 +33,8 @@ export default {
   'intro.slow.up': ['「{key}」往上推，煞車', 'Push “{key}” up to brake', '「{key}」を上へ押すとブレーキ', '‘{key}’ 위로 밀면 제동'],
   'intro.slow.down': ['「{key}」往下拉，煞車', 'Pull “{key}” down to brake', '「{key}」を下へ引くとブレーキ', '‘{key}’ 아래로 당기면 제동'],
   'intro.slow.d': ['數字越大煞越重，快停好時放輕一點', 'Bigger numbers brake harder. Ease off as you stop', '数字が大きいほど強くブレーキ。止まる直前にゆるめます', '숫자가 클수록 세게 제동. 멈추기 직전에 조금 풀어요'],
-  'intro.keysOne': ['鍵盤：{w} 變快、{s} 變慢，空白鍵鳴笛', 'Keyboard: {w} faster, {s} slower, Space for the horn', 'キーボード：{w}で速く、{s}で遅く、スペースで警笛', '키보드: {w} 빠르게, {s} 느리게, 스페이스 기적'],
-  'intro.keysTwo': ['鍵盤：{w} {s} 加減「{power}」，{up} {down} 放鬆、加重「{brake}」，空白鍵鳴笛', 'Keyboard: {w} {s} for “{power}”, {up} {down} to ease or press “{brake}”, Space for the horn', 'キーボード：{w} {s}で「{power}」、{up} {down}で「{brake}」をゆるめる・強める、スペースで警笛', '키보드: {w} {s} ‘{power}’ 올리고 내리기, {up} {down} ‘{brake}’ 풀고 걸기, 스페이스 기적'],
+  'intro.keysOne': ['鍵盤：{w} 變快、{s} 變慢，空白鍵鳴笛，← → 調時間快慢', 'Keyboard: {w} faster, {s} slower, Space for the horn, ← → for time speed', 'キーボード：{w}で速く、{s}で遅く、スペースで警笛、← →で時間の速さ', '키보드: {w} 빠르게, {s} 느리게, 스페이스 기적, ← → 시간 속도'],
+  'intro.keysTwo': ['鍵盤：{w} {s} 加減「{power}」，{up} {down} 放鬆、加重「{brake}」，空白鍵鳴笛，← → 調時間快慢', 'Keyboard: {w} {s} for “{power}”, {up} {down} to ease or press “{brake}”, Space for the horn, ← → for time speed', 'キーボード：{w} {s}で「{power}」、{up} {down}で「{brake}」をゆるめる・強める、スペースで警笛、← →で時間の速さ', '키보드: {w} {s} ‘{power}’ 올리고 내리기, {up} {down} ‘{brake}’ 풀고 걸기, 스페이스 기적, ← → 시간 속도'],
   'intro.answer': ['門關好，按「{key}」再出發', 'Doors shut? Tap “{key}”', '扉が閉まったら「{key}」して発車', '문이 닫히면 ‘{key}’ 누르고 출발'],
   'intro.doors': ['停好按「{open}」，開車前按「{close}」', 'Stopped? “{open}”. Before leaving, “{close}”', '止まったら「{open}」、発車前に「{close}」', '멈추면 ‘{open}’, 출발 전에 ‘{close}’'],
   'intro.answer.d': ['輪到你按的時候，鈕會自己出現', 'The button shows up when it is your turn', '押すときになるとボタンが出ます', '누를 때가 되면 버튼이 나타나요'],
@@ -63,6 +65,7 @@ export default {
   'intro.note.stop': ['停在停車標前後 {d}以內才算停準。停好以後，煞車要一直拉著。', 'Stop within {d} of the mark. Once stopped, keep the brake on.', '停止位置の前後{d}以内に止めます。止まったあともブレーキはかけたまま。', '정지 위치 앞뒤 {d} 안에 멈추세요. 멈춘 뒤에도 제동은 걸어 두세요.'],
   'intro.note.dial': ['車速和速限都看駕駛台。', 'Read your speed and the limit from the desk.', '速度と制限速度は運転台で確かめます。', '속도와 제한 속도는 운전대에서 확인하세요.'],
   'intro.note.dial.bare': ['車速看駕駛台上的速度錶，速限看右上角的圓牌。', 'Read your speed from the dial on the desk, and the limit from the round sign at the top right.', '速度は運転台の速度計、制限速度は右上の丸い標識で確かめます。', '속도는 운전대의 속도계, 제한 속도는 오른쪽 위 둥근 표지로 확인하세요.'],
+  'intro.note.rate': ['鍵盤：→ 讓時間走快一點，← 放慢，? 看全部按鍵。', 'Keyboard: → runs time faster, ← slower, ? lists every key.', 'キーボード：→で時間を速く、←で遅く、?でキー一覧。', '키보드: → 시간 빠르게, ← 느리게, ? 모든 키 보기.'],
   'intro.note.space': ['鍵盤的空白鍵在這裡是「確認」，鳴笛改按 H。', 'On the keyboard, Space now means Confirm. Press H for the horn.', 'キーボードのスペースは「確認」になります。警笛はHキーです。', '키보드의 스페이스는 이제 ‘확인’이에요. 기적은 H 키를 누르세요.'],
   'intro.note.green': ['號誌的牌子沒出現，就是前面綠燈，照開。', 'No signal sign on screen means it is green ahead. Carry on.', '信号の表示が出ていなければ、この先は青。そのまま進みます。', '신호 표시가 없으면 앞은 초록불이에요. 그대로 가세요.'],
   'intro.note.code': ['這條線沒有路邊的紅綠燈。前面有車時速限會變低，照速限開就好。', 'This line has no signals beside the track. With a train ahead the limit drops, so just keep to it.', 'この路線には線路わきの信号がありません。前に列車がいると制限速度が下がるので、それを守ります。', '이 노선에는 선로 옆 신호등이 없어요. 앞에 열차가 있으면 제한 속도가 내려가니 그대로 지키세요.'],

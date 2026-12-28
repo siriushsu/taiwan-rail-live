@@ -5,6 +5,8 @@ export const EASY = { items: ['stop', 'time', 'smooth', 'greet'], weights: { sto
 const HELPED = 60;           // 三顆鈕：這一站是車子幫忙停的，停車最多幾分
 const WORST = 300, FREEZE = 10;   // 一站最多算差 3 秒（單位 0.01 秒）；該煞車前幾秒內按暫停也算差這麼多
 export const GRADES = [['you', 92], ['jia', 82], ['yi', 70], ['bing', 55], ['ding', 0]];
+// 給人看的細等第。優、甲下、乙下、丙下的門檻跟上面一樣，解鎖與紀錄照舊看五等；要減一等就拿掉一行，再把門檻分過
+export const MARKS = [['you', 92], ['jiaTop', 90], ['jiaUp', 87], ['jia', 84], ['jiaLow', 82], ['yiTop', 78], ['yi', 74], ['yiLow', 70], ['bingTop', 65], ['bing', 60], ['bingLow', 55], ['ding', 0]];
 const AGAIN = 30;            // 上手：停下來又往前挪或倒回去，停車扣幾分
 const SAVED = 0.6;           // 上手：車子替他煞了這麼多秒，才算幫忙停的；手慢一拍不算
 export const MULTIPLIERS = { easy: 1, own: 1.08, standard: 1.15, real: 1.3, duty: 1.5 };
@@ -37,6 +39,7 @@ const SPAN = 240;            // 站間開得比這久，晃動照時間攤：路
 const CALLS = 10;            // 確認呼喚、回應號訊一次積分加 1%，最多加這麼多
 
 export const gradeOf = (score) => GRADES.find(([, min]) => score >= min)[0];
+export const markOf = (score) => MARKS.find(([, min]) => score >= min)[0];
 
 const num = (x) => typeof x === 'number' && Number.isFinite(x);
 const clamp = (x) => Math.max(0, Math.min(100, x));
@@ -72,7 +75,7 @@ export function createScore({ run = {}, assist = 'standard', loco = false, free 
   const near = (rest) => !!rest && !rest.red && Math.abs(rest.toStop) < NEAR;   // 在停車點附近停下來，不是等紅燈
   const newLeg = (snap) => ({
     index: snap.leg.index, leg: snap.leg, moved: 0, done: false, rest: null, late: null,
-    rules: new Map(), sec: 0, accel: 0, jerk: 0, jolt: 0, emergency: 0, first: null, moves: 0, saved: 0, cue: null, froze: false, greet: 0, missed: 0,
+    rules: new Map(), sec: 0, accel: 0, jerk: 0, jolt: 0, emergency: 0, first: null, moves: 0, saved: 0, cue: null, froze: false, greet: 0, missed: 0, t0: null, t1: 0, due: null,
   });
 
   function violate(code) {
@@ -152,8 +155,9 @@ export function createScore({ run = {}, assist = 'standard', loco = false, free 
       error: error === null ? null : Math.round(error * 100) / 100,
       late: num(late) ? Math.round(late) : null,
       moves: error === null ? 0 : cur.moves, first: error === null || !cur.moves ? null : Math.round(cur.first * 100) / 100,   // 挪過才有：第一次停差多少
+      secs: cur.t0 === null ? 0 : round(cur.t1 - cur.t0), off: cur.due === null ? null : round(cur.due), faults: [...cur.rules.values()].reduce((a, b) => a + b, 0),   // 開了幾秒、離表定差幾秒、犯規幾次：本週挑戰用
       scores, total: round(total), points: Math.round(total * multiplier),
-      grade: gradeOf(total), deductions, cue, helped,
+      grade: gradeOf(total), mark: markOf(total), deductions, cue, helped,
       gap: !easy || !stopsHere ? null : error === null || cue === null || cur.froze ? WORST : Math.min(WORST, Math.round(Math.abs(cue) * 100)),
     };
     stops.push(out);
@@ -196,6 +200,8 @@ export function createScore({ run = {}, assist = 'standard', loco = false, free 
       && (!snap.signal || snap.signal.dist < 0 || snap.signal.dist > g.dist + 20)) violate('spad');
 
     if (!cur.done) {
+      if (v > 0.3) cur.t0 ??= t - dt;
+      if (v > REST) { cur.t1 = t; cur.due = num(snap.late) ? snap.late : null; }
       if (own && snap.safety?.helper === 'stop') cur.saved += dt;
       if (v > 0.3) {
         cur.sec += dt;
@@ -277,12 +283,15 @@ export function createScore({ run = {}, assist = 'standard', loco = false, free 
     }
     const bonus = Math.min(CALLS, calls);
     return {
-      total, grade: gradeOf(total), points: Math.round(total * multiplier * (1 + bonus / 100)), multiplier, assist: level, calls, bonus,
+      total, grade: gradeOf(total), mark: markOf(total), points: Math.round(total * multiplier * (1 + bonus / 100)), multiplier, assist: level, calls, bonus,
       items, greet: met, failed, complete: stops.length > 0 && !failed, distance: Math.round(distance),
       gap: easy && ended && !failed && stops.every((s) => !s.stops || s.error !== null) ? stops.reduce((sum, s) => sum + (s.gap ?? 0), 0) : null,
       stops: stops.slice(), deductions: [...sums.values()].sort((p, q) => q.points - p.points),
     };
   }
 
-  return { feed, event, stopResult: () => stops.at(-1) ?? null, froze: () => !!cur?.froze, result };
+  /** 本週挑戰邊開邊看的：停好的站，和這一段開了幾秒 */
+  const live = () => ({ stops, secs: cur && !cur.done && cur.t0 !== null ? cur.t1 - cur.t0 : 0 });
+
+  return { feed, event, live, stopResult: () => stops.at(-1) ?? null, froze: () => !!cur?.froze, result };
 }

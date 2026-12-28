@@ -497,6 +497,18 @@ world.lists['tra-list'] = savedTra;
   await railAiSummarize(f.env, { now: T3, fetch: fakeFetch });
   const p = world.claudeCalls.at(-1).body.messages[0].content;
   check('提示寫明過期的舊事項不沿用、日期還沒到的保留', p.includes('最後核讀到現在超過 3 天') && p.includes('日期還沒到的照樣保留'));
+  check('提示寫明用月日、單日事項要填結束時間', world.claudeCalls.at(-1).body.system.includes('日期一律寫月日') && world.claudeCalls.at(-1).body.system.includes('untilAt 填隔天 03:00'));
+
+  // 26. 結束時間已經過了的事項（高鐵 12/24 加開掛到 12/28）：即時狀態正常就拿掉；untilAt 可能只是預計恢復，狀態沒恢復不能拿掉
+  const until = new Date(at + 6 * 3600e3).toISOString(), extra = { ...no, scope: '12/24 加開 8815 次', state: '減班或改點', untilAt: until }, D1 = at + DAY + 3600e3;
+  put([ok, extra], 'thsr'); live('tdx-thsr', { a: '[1] 正常營運' }, D1);
+  check('結束時間已過、即時狀態正常 → 過一天就不再列出', await get(D1, 'thsr') === undefined, states(await get(D1, 'thsr')));
+  live('tdx-thsr', { a: '[1] 正常營運' }, at + 3600e3);
+  check('對照：還沒到結束時間照列', states(await get(at + 3600e3, 'thsr')) === '正常,減班或改點');
+  put([ok, extra, { ...extra, scope: '1/3 加開', untilAt: new Date(at + 9 * DAY).toISOString() }], 'thsr'); live('tdx-thsr', { a: '[1] 正常營運' }, D1);
+  check('對照：只拿掉過了的那一項，日期還沒到的留著', states(await get(D1, 'thsr')) === '正常,減班或改點' && (await get(D1, 'thsr')).impacts[1].scope === '1/3 加開');
+  put([ok, extra], 'thsr'); live('tdx-thsr', { a: '[2] 部分區間停駛' }, D1);
+  check('對照：過了預計恢復時間、即時狀態還沒正常就照列', states(await get(D1, 'thsr')) === '正常,減班或改點');
 }
 
 console.log(fails ? `\n${fails} 項失敗` : '\n全部通過');

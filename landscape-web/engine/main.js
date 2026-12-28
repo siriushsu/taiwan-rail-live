@@ -2,7 +2,7 @@ import { compactHeightAt } from "../height-grid.mjs";
 import { tileWorkerPool } from "../opening-tile-workers.mjs";
 import { createOpeningFarLoads } from "../opening-far-loads.mjs";
 import { presidentialFacade } from "../presidential-facade.mjs";
-import { liftPodiumGlass } from "../landmark-fix.mjs";
+import { fixStationTint, liftPodiumGlass, paintBands } from "../landmark-fix.mjs";
 import { movePlatforms, patchRails } from "../rail-patch.mjs";
 import { webTiles } from "../web-tiles.mjs";
 import { cullSpans } from "../chunk-cull.mjs";
@@ -1133,17 +1133,16 @@ const stationWeeklyMat = (part, lm) => {
 const isWeekly = (part) => Array.isArray(part.nightEmissiveWeekly) && part.nightEmissiveWeekly.length === 7;
 function stationGroup(buf, lod, lm, site, parts, gm) {
   const siteId = site.id;
-  const { pos, nor, index: index2 } = decodeStation(buf, lod), n = lod.vertexCount, col = new Float32Array(n * 3), vg = gm ? new Float32Array(n).fill(-1) : null, solid = [], glass = [], lit = /* @__PURE__ */ new Map(), wk = /* @__PURE__ */ new Map();
+  const raw0 = decodeStation(buf, lod), band = paintBands(siteId, lod.file.endsWith(".near.bin"), parts, raw0, lod.origin[2]), { pos, nor, index: index2 } = band || raw0, n = band ? band.n : lod.vertexCount, col = new Float32Array(n * 3), vg = gm ? new Float32Array(n).fill(-1) : null, solid = [], glass = [], lit = /* @__PURE__ */ new Map(), wk = /* @__PURE__ */ new Map();
   liftPodiumGlass(siteId, parts, pos, nor, index2);
   movePlatforms(site, parts, pos, index2);
   for (const raw of parts) {
     const part = siteId === "taipei101-landmark-v1" && isWeekly(raw) ? { ...raw, nightWeeklyHours: [12, 23] } : raw;
     const e = Array.isArray(part.nightEmissive) && part.nightEmissive.length === 3 ? part.nightEmissive : null, list = isWeekly(part) ? wk.get(part) || wk.set(part, []).get(part) : e ? lit.get(e.join(",")) || lit.set(e.join(","), []).get(e.join(",")) : part.metalness > 0.15 ? glass : solid;
-    for (let i = part.start; i < part.start + part.count; i++) {
-      const v = index2[i];
-      col[v * 3] = part.color[0];
-      col[v * 3 + 1] = part.color[1];
-      col[v * 3 + 2] = part.color[2];
+    const [i0, count] = band?.span.get(raw) || [part.start, part.count];
+    for (let i = i0; i < i0 + count; i++) {
+      const v = index2[i], tint = band && v >= band.from;
+      for (let k = 0; k < 3; k++) col[v * 3 + k] = tint ? band.tint[(v - band.from) * 3 + k] : part.color[k];
       list.push(v);
       if (gm) {
         const gi = gm.get(raw);
@@ -1219,7 +1218,7 @@ function stationGroup(buf, lod, lm, site, parts, gm) {
     addMesh(g, geometry, stationSolid).name = "presidential-facade";
     detailBytes = geomBytes(geometry);
   }
-  g.userData.bytes = detailBytes + pos.byteLength + nor.byteLength + col.byteLength + lod.indexCount * (n > 65535 ? 4 : 2);
+  g.userData.bytes = detailBytes + pos.byteLength + nor.byteLength + col.byteLength + index2.length * (n > 65535 ? 4 : 2);
   return g;
 }
 facade = createFacade(renderer, { coarse, glass: { a: 1, b: 2 }[params.get("glass")] || 0, pane: FX.glassR === 2 ? "color" : !!FX.glassR, nwin: NC.win, nroom: NC.room, fx: P79 ? P79W ? "full" : "lite" : false });
@@ -1408,7 +1407,7 @@ async function loadTile(id, ti, tj, n = 0, retainForNear = true) {
   const url = WEBT.url(id), e0 = ti * TILE_M, n0 = tj * TILE_M, t = { id, ti, tj, e0, n0, lod: 1, state: "loading", near: null, group: new THREE.Group(), bytes: 0, geomBytes: 0, texBytes: 0, calls: 0 };
   tiles.set(id, t);
   const jv = SV.tile(id), lampRoads = lampMat && !LAMPW ? json(url + "roads.json", null, jv).catch(() => null) : null;
-  const t0 = performance.now(), [meta, rails, stations] = await Promise.all([json(url + "tile.json", null, jv), patchRails(id, json(url + "rails.json", null, jv)), json(url + "stations.json", null, jv)]), V = (name) => vspec(meta.files, name);
+  const t0 = performance.now(), [meta, rails, stations] = await Promise.all([json(url + "tile.json", null, jv), patchRails(id, json(url + "rails.json", null, jv)), json(url + "stations.json", null, jv).then(fixStationTint)]), V = (name) => vspec(meta.files, name);
   t.vf = { "terrain.bin": V("terrain.bin"), "rtin.bin": V("rtin.bin"), j: jv, ri: ROOTV };
   const PAR = params.get("par") !== "0", soft = (p) => (p?.catch?.(() => {
   }), p);

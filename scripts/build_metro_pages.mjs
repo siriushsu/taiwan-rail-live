@@ -1236,7 +1236,7 @@ function stopsSection(lang, page) {
     }
   } else {
     groups += stopGroup(lang, page, page.trunk, { color, endFirst: !loop, endLast: !loop });
-    if (loop) groups += `<p class="loop-close">${esc(pick(lang, `↻ 回到${A}，環狀營運`, `↻ Back to ${A} — the line runs as a loop`, `↻ ${A}に戻る環状運転`, `↻ 다시 ${A}까지, 순환 운행`))}</p>`;
+    if (loop) groups += `<p class="loop-close">${esc(pick(lang, `回到${A}，環狀營運`, `Back to ${A} — the line runs as a loop`, `${A}に戻る環状運転`, `다시 ${A}까지, 순환 운행`))}</p>`;
   }
   return section('stops', pick(lang, `${page.name.zh}路線圖與車站`, `${page.name.en} route map and stations`, `${page.name.ja}の路線図と駅`, `${page.name.ko} 노선도와 역`), `<p class="section-intro">${esc(intro)}</p>${groups}`);
 }

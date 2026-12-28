@@ -30,6 +30,7 @@ import { roofPlan, shedPlan, shedHex, makeFits } from "./shared/tw2-roof.mjs";
 import { inClear } from "./shared/tw2-bridge.mjs";
 import { normalizeBuildings } from "./shared/buildings-slim.mjs";
 import { separateCoplanarWalls } from "../coplanar-walls.mjs";
+import { dressTowers, towerBays, TOWER_CODE, TOWER_PLAIN } from "./shared/tw-towers.mjs";
 const cache = /* @__PURE__ */ new Map(), KEEP = 24;
 let shopIndex;
 const shopIndexOf = (url, v) => shopIndex ??= jget(url.replace(/(?:web-[^/]+\/)?[^/]+\/$/, "") + "shopfronts-index.json", v).then((r) => r.ok ? r.json() : null).then((j) => j?.tiles ? new Set(j.tiles) : null).catch(() => null);
@@ -76,6 +77,7 @@ async function tileData(url, ph = null, vf = {}, rn = 0, retainForNear = true) {
   applyPlaceBuildings(bj, detail);
   fixLandmarks(bj);
   await aeroDropBuildings(url, bj, vf);
+  dressTowers(bj, url.match(/([^/]+)\/$/)?.[1]);
   if (!retainForNear) return t;
   cache.set(key, t);
   if (cache.size > KEEP) cache.delete(cache.keys().next().value);
@@ -252,7 +254,7 @@ const farCode = (b) => {
 };
 const lq = (m) => Math.max(0, Math.min(62, Math.round(Math.log2(Math.max(1, m)) * 9)));
 function tw2ShedRoof(b, roof, obb, sheetOf = sheetRoofOf) {
-  if (!TW2.shed || b.roof !== "flat" || b.type === "shed" || b.type === "factory" || !obb || !(Math.max(3, b.h || 6) > 4) || b.rings.length !== 1) return roof;
+  if (!TW2.shed || b.tower || b.roof !== "flat" || b.type === "shed" || b.type === "factory" || !obb || !(Math.max(3, b.h || 6) > 4) || b.rings.length !== 1) return roof;
   const sh = shedPlan({ key: b.id, type: b.type || "townhouse", floors: Math.max(1, b.floors || 1), mark: b.mark, obb, rings: b.rings });
   if (!sh.length) return roof;
   const tot = sh.reduce((t, x) => t + x.l, 0), f = Math.min(1, tot / obb.length), avg = [0, 0, 0];
@@ -292,7 +294,7 @@ function simpleBuildings(list, groundAt, tol = 0, far = 0) {
       farBuilding(b, ring, g, putX, idx, () => n, far);
       continue;
     }
-    const RP = rsatOf(b), top = g + Math.max(3, b.h || 6), wall = rgb(wallFar(b)), roof = b.roof === "flat" ? (b.type === "townhouse" || b.type === "apartment" && b.floors <= 5) && vhash(b.id, "v60", "mid-addon") < (b.addon || 0) ? rgb(RP.deck(b.id)).map((v, k) => (v + rgb(RP.sheet(b.id))[k]) / 2) : rgb(RP.deck(b.id)) : b.roof === "metal" ? rgb(RP.sheet(b.id)) : b.tw2Roof ? rgb(b.tw2Roof) : b.tw2T ? rgb(templeRoofHex(b.id)) : [0.42, 0.2, 0.14];
+    const RP = rsatOf(b), top = g + Math.max(3, b.h || 6), wall = rgb(b.tower ? b.tower.wall : wallFar(b)), roof = b.roof === "flat" ? (b.type === "townhouse" || b.type === "apartment" && b.floors <= 5) && vhash(b.id, "v60", "mid-addon") < (b.addon || 0) ? rgb(RP.deck(b.id)).map((v, k) => (v + rgb(RP.sheet(b.id))[k]) / 2) : rgb(RP.deck(b.id)) : b.roof === "metal" ? rgb(RP.sheet(b.id)) : b.tw2Roof ? rgb(b.tw2Roof) : b.tw2T ? rgb(templeRoofHex(b.id)) : [0.42, 0.2, 0.14];
     const roofS = TW2.shed ? tw2ShedRoof(b, roof, orientedBox(b.rings[0]), RP.sheet) : roof;
     const foot = b.type === "canopy" ? top - 0.6 : g - 0.6;
     for (let i = 0; i < ring.length; i++) {
@@ -305,15 +307,27 @@ function simpleBuildings(list, groundAt, tol = 0, far = 0) {
     const first = n;
     for (const p of ring) put(p[0], p[1], top, 0, 0, 1, roofS, 1);
     for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(ring.map((p) => new THREE.Vector2(p[0], p[1])), [])) idx.push(first + i, first + j, first + k);
+    if (b.tower?.prims && !(tol > 0)) for (const [rg, tg, z0, z1, hex] of b.tower.prims) towerPrim(rg, tg, top + z0, top + z1, rgb(hex), idx, (p, z, nx, ny, nz, c, k) => put(p[0], p[1], z, nx, ny, nz, c, k));
   }
   const made = buffers.finish(n);
   return { ...made, runs: runsOf(made.pos, made.idx, marks) };
 }
+// 屋頂上的構造物（機房、框架、斜頂）：四面牆加頂面
+function towerPrim(rg, tg, z0, z1, col, idx, put) {
+  const n = rg.length;
+  for (let i = 0; i < n; i++) {
+    const p = rg[i], q = rg[(i + 1) % n], a = tg[i], b = tg[(i + 1) % n], dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1;
+    const v0 = put(p, z0, dy / l, -dx / l, 0, col, 0.78), v1 = put(q, z0, dy / l, -dx / l, 0, col, 0.78), v2 = put(b, z1, dy / l, -dx / l, 0, col, 0.78), v3 = put(a, z1, dy / l, -dx / l, 0, col, 0.78);
+    idx.push(v0, v1, v2, v0, v2, v3);
+  }
+  const f = tg.map((p) => put(p, z1, 0, 0, 1, col, 0.9));
+  for (let i = 2; i < n; i++) idx.push(f[0], f[i - 1], f[i]);
+}
 function farBuilding(b, ring, g, putX, idx, cur, far) {
-  const RP = rsatOf(b), top = g + Math.max(3, b.h || 6), wall = rgb(wallFar(b));
+  const RP = rsatOf(b), top = g + Math.max(3, b.h || 6), T = b.tower, wall = rgb(T ? T.wall : wallFar(b));
   let roof = b.roof === "flat" ? (b.type === "townhouse" || b.type === "apartment" && b.floors <= 5) && vhash(b.id, "v60", "mid-addon") < (b.addon || 0) ? rgb(RP.deck(b.id)).map((v, k) => (v + rgb(RP.sheet(b.id))[k]) / 2) : rgb(RP.deck(b.id)) : b.roof === "metal" ? rgb(RP.sheet(b.id)) : b.tw2Roof ? rgb(b.tw2Roof) : b.tw2T ? rgb(templeRoofHex(b.id)) : [0.42, 0.2, 0.14];
   const foot = b.type === "canopy" ? top - 0.6 : g - 0.6, obb = orientedBox(b.rings[0]);
-  const code = farCode(b), sd8 = Math.floor(vhash(b.id, "v117") * 256), fl = b.type === "canopy" ? 0 : Math.min(120, Math.max(1, b.floors || 1));
+  const code = T ? TOWER_CODE : farCode(b), sd8 = T ? T.sd : Math.floor(vhash(b.id, "v117") * 256), fl = b.type === "canopy" ? 0 : Math.min(120, Math.max(1, b.floors || 1));
   const metal = b.type === "shed" || b.type === "factory" || b.roof === "metal", rt = code <= 1 ? 0 : code <= 4 ? 1 : code <= 6 ? 2 : 3;
   if (far & 2 && b.roof === "flat" && !(b.type === "shed" || b.type === "factory") && obb) {
     const sd = fr32(Math.max(0, Math.min(65535, Math.round(rnd(seed(b.id), 7116) * 65535))) / 65535), m = 0.8 + 0.38 * r3H(fr32(sd * 61), 1), h2 = r3H(fr32(sd * 19), 8) - 0.5;
@@ -321,13 +335,20 @@ function farBuilding(b, ring, g, putX, idx, cur, far) {
   }
   if (TW2.shed) roof = tw2ShedRoof(b, roof, obb, RP.sheet);
   let fy = 127;
-  if ((TW2.stair || TW2.heli) && rt === 1 && b.roof === "flat" && !metal && obb && Math.max(3, b.h || 6) > 4 && b.rings.length === 1) {
+  if (T) fy = 0; else if ((TW2.stair || TW2.heli) && rt === 1 && b.roof === "flat" && !metal && obb && Math.max(3, b.h || 6) > 4 && b.rings.length === 1) {
     const P = roofPlan({ key: b.id, tall: b.type === "apartment" && (b.floors || 1) > 11, L: obb.length / 2, W: obb.width / 2, fits: makeFits(b.rings, obb) });
     fy = P.k + (P.tu ? 16 : 0);
   }
   for (let i = 0; i < ring.length; i++) {
     const p = ring[i], q = ring[(i + 1) % ring.length], dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy);
     if (l < 0.3) continue;
+    if (T) {
+      // 大樓的牆：法線改存方位角，空出來的一格放開間座標（從牆面中央算起，左右對稱）
+      const an = i8(Math.atan2(dx, dy) / Math.PI), nb = towerBays(l) / 2, w4 = code * 16 + T.st;
+      const v0 = putX(p[0], p[1], foot, wall, 0.78, [an, 0, -nb, w4, sd8]), v1 = putX(q[0], q[1], foot, wall, 0.78, [an, 0, nb, w4, sd8]), v2 = putX(q[0], q[1], top, wall, 0.78, [an, fl, nb, w4, sd8]), v3 = putX(p[0], p[1], top, wall, 0.78, [an, fl, -nb, w4, sd8]);
+      idx.push(v0, v1, v2, v0, v2, v3);
+      continue;
+    }
     const nx = i8(dy / l), nz = i8(dx / l);
     const e0 = [nx, 0, nz, code * 16, sd8], e1 = [nx, fl, nz, code * 16, sd8];
     const v0 = putX(p[0], p[1], foot, wall, 0.78, e0), v1 = putX(q[0], q[1], foot, wall, 0.78, e0), v2 = putX(q[0], q[1], top, wall, 0.78, e1), v3 = putX(p[0], p[1], top, wall, 0.78, e1);
@@ -344,6 +365,7 @@ function farBuilding(b, ring, g, putX, idx, cur, far) {
     putX(p[0], p[1], top, roof, 1, [Math.round(Math.max(-1, Math.min(1, s)) * 127), fy, Math.round(Math.max(-1, Math.min(1, t)) * 127), -(1 + Lc + (metal ? 64 : 0)), Wc + 64 * rt]);
   }
   for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(ring.map((p) => new THREE.Vector2(p[0], p[1])), [])) idx.push(first + i, first + j, first + k);
+  if (T?.prims) for (const [rg, tg, z0, z1, hex] of T.prims) towerPrim(rg, tg, top + z0, top + z1, rgb(hex), idx, (p, z, nx, ny, nz, c, k) => nz > 0.5 ? putX(p[0], p[1], z, c, k, [0, 0, 0, -63, 62 + 64 * 3]) : putX(p[0], p[1], z, c, k, [i8(Math.atan2(-ny, nx) / Math.PI), 0, 0, TOWER_CODE * 16 + TOWER_PLAIN, sd8]));
 }
 async function streetObjects(url, vf, all, flat, buildings, groundAt) {
   const bi = buildingIndex(buildings), out = {}, J = TW2.sig || TW2.moto ? findJunctions(flat) : null;

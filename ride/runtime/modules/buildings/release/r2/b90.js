@@ -341,7 +341,9 @@
   }
   function inner(x1, t1, c) {
     const { trip } = here, p = c.p;
-    if (x1 < 0 || x1 > trip.length) return false;
+    // 前後站畫到場景邊緣為止，兩股中間一樣不該有牆；只看站間的話，停車時會看到牆從月台中間冒出來
+    const from = -256, till = trip.style.trackEnd;
+    if (x1 < from || x1 > till) return false;
     let L0 = 0, y0 = 0;
     if (p.delta != null) {
       const f = frame(trip, x1);
@@ -355,14 +357,14 @@
       return true;
     }
     let a = x1, b = x1;
-    while (a > x1 - MINRUN && a - 2 >= 0 && !near(a - 2)) a -= 2;
-    while (b < x1 + MINRUN && b + 2 <= trip.length && !near(b + 2)) b += 2;
+    while (a > x1 - MINRUN && a - 2 >= from && !near(a - 2)) a -= 2;
+    while (b < x1 + MINRUN && b + 2 <= till && !near(b + 2)) b += 2;
     if (b - a + 2 < MINRUN) {
       B.stats.innerShort = (B.stats.innerShort || 0) + 1;
       return true;
     }
     const ph = c.rub ? 0.83 : c.hsr ? 1.33 : 1.02;
-    if (x1 - 2 >= 0 && near(x1 - 2) || x1 + 2 <= trip.length && near(x1 + 2)) {
+    if (x1 - 2 >= from && near(x1 - 2) || x1 + 2 <= till && near(x1 + 2)) {
       c.box.add(c.p, c.ang, c.a + 0.085 * t1, (ph - 0.37) / 2, near(x1 - 2) ? -0.9 : 0.9, 0.17, ph + 0.37, 0.12, "#c4c5c0");
       B.stats.innerCap = (B.stats.innerCap || 0) + 1;
     }

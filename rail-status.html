@@ -1,43 +1,55 @@
 <!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="robots" content="noindex"><meta name="theme-color" content="#f4edda">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#EFE6D2">
+<script>(function(){try{var a=localStorage.getItem('trainmap-appearance')||localStorage.getItem('trainmap-theme')||'auto';if(a!=='light'&&a!=='dark')a='auto';var d=a==='auto'?matchMedia('(prefers-color-scheme: dark)').matches:a==='dark';document.documentElement.setAttribute('data-theme',d?'dark':'light');var m=document.querySelector('meta[name=theme-color]');if(m)m.content=d?'#080E19':'#EFE6D2';}catch(e){}})();</script>
+<link rel="stylesheet" href="assets/rail-ui.css">
 <title>即時營運整理｜軌島</title>
 <meta name="description" content="軌島依各鐵道營運單位官方原文自動整理的即時營運狀況，附官方原文連結與整理時間。">
-<!-- AI 營運整理頁：資料來自 /api/rail-status（scripts/rail_ai_status.mjs）。樣式沿用 weather-status.html。
+<!-- AI 營運整理頁：資料來自 /api/rail-status（scripts/rail_ai_status.mjs）。樣式用 assets/rail-ui.css。
      ?rev=<id> 看指定的一版（核對用）。#sys-<系統> 讀完後捲到那一段並框起來（App 從推播點進來用）。 -->
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f4edda;color:#302f29;font:16px/1.8 system-ui,-apple-system,sans-serif}main{max-width:900px;margin:auto;padding:24px max(20px,env(safe-area-inset-right)) 48px max(20px,env(safe-area-inset-left))}a{color:#245c59;text-underline-offset:4px;overflow-wrap:anywhere}a:focus-visible,button:focus-visible{outline:3px solid #be5f26;outline-offset:3px}nav{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;border-bottom:2px solid #302f29;padding-bottom:10px}nav a{display:inline-flex;align-items:center;min-height:44px}.langs{display:flex;gap:6px}.langs button{font:inherit;font-size:14px;min-height:36px;padding:0 10px;border:1px solid #aaa38e;border-radius:6px;background:#fffaf0;color:#302f29;cursor:pointer}.langs button[aria-pressed=true]{background:#302f29;color:#fffaf0;border-color:#302f29}.eyebrow{letter-spacing:.12em;font-size:13px;margin:25px 0 8px}h1{font-size:clamp(26px,5vw,40px);line-height:1.35;margin:0 0 16px}h2{font-size:20px;line-height:1.5;margin:0}.warning{border:2px solid #a24424;border-left-width:7px;background:#fff1dc;padding:16px 20px;color:#6f2917}.warning strong{display:block;font-size:20px}.warning p{margin:8px 0 0}.meta{color:#615d51;font-size:14px}.row-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.badges{display:flex;gap:8px;flex-wrap:wrap;align-items:center}section{margin-top:16px;padding:20px;border:1px solid #aaa38e;background:#fffaf0;border-radius:8px}section.alert{border-color:#a24424;border-left-width:5px}section.target{box-shadow:0 0 0 3px #245c59}section p{margin:12px 0 4px}.status{font-size:13px;border:1px solid #a27e3a;border-radius:4px;padding:2px 8px;background:#f5e8c9}.tag{font-size:12px;border-radius:99px;padding:1px 9px;border:1px solid #5b3cc4;color:#5b3cc4;white-space:nowrap}.tag.manual{border-color:#615d51;color:#615d51}.sources{margin:10px 0 0;padding-left:20px;font-size:14px}.sources li{margin:2px 0}.notice{margin:12px 0 0;padding:10px 14px;border-left:4px solid #be5f26;background:#fff1dc;font-size:14px}.notice ul{margin:4px 0 0;padding-left:20px}.empty{margin-top:16px;padding:20px;border:1px dashed #aaa38e;border-radius:8px;background:#fffaf0}footer{margin-top:28px;border-top:1px solid #aaa38e;padding-top:16px;font-size:14px}@media(max-width:480px){main{padding-top:16px}section{padding:16px}.warning{padding:14px}.row-head{display:block}.badges{margin-top:8px}nav{font-size:14px}}
-</style></head><body><main>
-<nav aria-label="網站導覽"><a href="./" id="back">← 軌島即時地圖</a><div class="langs" role="group" aria-label="語言"><button data-lang="zh" aria-pressed="true">中文</button><button data-lang="en" aria-pressed="false">EN</button><button data-lang="ja" aria-pressed="false">日本語</button></div></nav>
-<p class="eyebrow">RAIL ISLAND · <span id="eyebrow">即時營運整理</span></p><h1 id="h1">全台鐵道即時營運整理</h1>
-<div class="warning" role="note"><strong id="warnTitle">⚠ 這一頁由 AI 依官方原文自動整理</strong><p id="warnBody">每 1～3 分鐘檢查一次各營運單位的官方公告，有變化才重新整理，仍可能漏看或寫錯。地圖上有列車也不代表實際開行。出發前請點各段的官方原文確認。</p></div>
-<p class="meta" id="meta">讀取中…</p>
+.ru-wrap{width:min(960px,calc(100% - 32px))}a{overflow-wrap:anywhere}
+.langs{display:flex;gap:8px;margin:0 0 18px}.langs button{min-width:64px;min-height:44px;padding:0 14px;border:1.5px solid var(--line);border-radius:8px;background:var(--paper);color:var(--navy);font:inherit;font-size:14px;font-weight:800;cursor:pointer}.langs button[aria-pressed=true]{background:var(--hd);border-color:var(--hd);color:var(--hd-ink)}
+.ru-panel h2,.ru-panel h3{margin:0;font-size:18px;line-height:1.6}.badges{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.badges .ru-chip:not(.est){border-color:transparent}
+.ru-panel.alert{border-width:2px;border-color:var(--red)}.ru-panel.warn{border-color:var(--gold)}.ru-panel.warn>.hd{background:var(--gold);color:#1E2C40}
+.ru-panel.target{box-shadow:0 0 0 3px var(--navy)}
+.ru-panel .bd p{margin:0 0 8px}.ru-panel .bd .lead{color:var(--ink-strong);font-size:19px;font-weight:900}.ru-panel .bd .ru-remark{margin:12px 0;padding:10px 2px}
+.ru-panel .bd>:last-child{margin-bottom:0}
+.item+.item{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line-dash)}.item-head{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin-bottom:6px;color:var(--ink-strong)}
+.sources{margin:0;padding-left:1.3em;font-size:15px}.sources a,.ru-notice li a,#meta a,.sec-link{display:inline-block;padding:9px 0}.ru-notice ul{margin:0;padding-left:1.3em}
+a .ru-ic{margin-left:4px}
+</style></head><body class="ru"><main class="ru-wrap">
+<header class="ru-plate"><h1 id="eyebrow">即時營運整理</h1><p class="ru-plate-sub" id="h1">全台鐵道即時營運整理</p>
+<nav class="ru-plate-foot" aria-label="網站導覽"><a href="./"><i class="ru-tri l"></i><span id="back">即時地圖</span></a><svg class="ru-arrow" viewBox="0 0 108 14" aria-hidden="true"><path d="M12 7H96" stroke="currentColor" stroke-width="2.6"/><path d="M1 7 14 1.6V12.4zM107 7 94 1.6V12.4z" fill="currentColor"/><path d="M54 2.2V11.8" stroke="currentColor" stroke-width="2.6"/></svg><a href="./status.html"><span id="navStatus">資料狀態</span><i class="ru-tri r"></i></a></nav></header>
+<div class="langs" role="group" aria-label="語言"><button data-lang="zh" aria-pressed="true">中文</button><button data-lang="en" aria-pressed="false">EN</button><button data-lang="ja" aria-pressed="false">日本語</button></div>
+<div class="ru-notice" role="note"><p class="hd"><svg class="ru-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></svg><span id="warnTitle">這一頁由 AI 依官方原文自動整理</span></p><div class="bd"><p id="warnBody">每 1～3 分鐘檢查一次各營運單位的官方公告，有變化才重新整理，仍可能漏看或寫錯。地圖上有列車也不代表實際開行。出發前請點各段的官方原文確認。</p></div></div>
+<p class="ru-meta" id="meta">讀取中…</p>
 <div id="incidents" aria-live="polite"></div>
 <div id="list" aria-live="polite"></div>
-<footer id="footer">目前監看台鐵、高鐵、台北捷運、新北捷運、阿里山林鐵的官方公告列表，以及災害示警期間的 TDX 通阻公告。高雄捷運、高雄輕軌、台中捷運、桃園機場捷運的官網公告要用瀏覽器執行程式才看得到，這裡還讀不到；沒有列出的系統不代表一定正常。</footer>
+<footer class="ru-remark" id="footer">目前監看台鐵、高鐵、台北捷運、新北捷運、阿里山林鐵的官方公告列表，以及災害示警期間的 TDX 通阻公告。高雄捷運、高雄輕軌、台中捷運、桃園機場捷運的官網公告要用瀏覽器執行程式才看得到，這裡還讀不到；沒有列出的系統不代表一定正常。</footer>
 </main><script>
 (() => {
 const T = {
-  zh: { eyebrow: '即時營運整理', h1: '全台鐵道即時營運整理', warnTitle: '⚠ 這一頁由 AI 依官方原文自動整理',
+  zh: { eyebrow: '即時營運整理', h1: '全台鐵道即時營運整理', warnTitle: '這一頁由 AI 依官方原文自動整理',
     warnBody: '每 1～3 分鐘檢查一次各營運單位的官方公告，有變化才重新整理，仍可能漏看或寫錯。地圖上有列車也不代表實際開行。出發前請點各段的官方原文確認。',
     footer: '目前監看台鐵、高鐵、台北捷運、新北捷運、阿里山林鐵的官方公告列表，以及災害示警期間的 TDX 通阻公告。高雄捷運、高雄輕軌、台中捷運、桃園機場捷運的官網公告要用瀏覽器執行程式才看得到，這裡還讀不到；沒有列出的系統不代表一定正常。',
-    back: '← 軌島即時地圖', checked: '最近一次檢查官方來源', rev: '這一版整理於', loading: '讀取中…', fail: '暫時讀不到整理結果，請直接查看各營運單位官方公告。',
+    back: '即時地圖', navStatus: '資料狀態', checked: '最近一次檢查官方來源', rev: '這一版整理於', loading: '讀取中…', fail: '暫時讀不到整理結果，請直接查看各營運單位官方公告。',
     empty: '目前沒有需要注意的營運異常。', ai: 'AI 整理', manual: '人工核對', frozen: 'AI 整理（已暫停更新）', updated: '整理時間', src: '官方原文', history: '你正在看第 {id} 版（{t}）。', latest: '回到最新版', colon: '：',
     lag: '以下系統的官方網站有新消息，還沒整理進來，請先看官方：', stale: '超過 12 小時沒有新的官方消息，現況可能已經改變，請看官方原文確認。',
     incTitle: '旅客回報', incNote: '由在場旅客回報，不是官方消息。', incMap: '在地圖上看或回報', incNo: '尚未證實', incNews: '已有新聞報導', incOff: '官方已公告', incAt: '{station}{what}', incOpen: '{n} 位旅客回報，最早 {t}，還在發生。', incOver: '{n} 位旅客回報，最早 {t}，當時已經結束。', incChecked: '{t} 查過官方公告與新聞，還沒有相關消息。',
     kinds: { accident: '有列車或平交道事故', person: '軌道上有人', injury: '有人受傷或身體不適', conflict: '有旅客衝突', smoke: '有煙霧或火警', suspicious: '有可疑物品', obstacle: '軌道有異物', equipment: '有車門或設備故障' } },
-  en: { eyebrow: 'Live service summary', h1: 'Taiwan rail service status', warnTitle: '⚠ This page is summarized by AI from official notices',
+  en: { eyebrow: 'Live service summary', h1: 'Taiwan rail service status', warnTitle: 'This page is summarized by AI from official notices',
     warnBody: 'Official notices are checked every 1 to 3 minutes and re-summarized when they change. It may still miss or misstate something, and trains on the map do not mean they are running. Check the official notice linked in each section before you travel.',
     footer: 'Currently monitored: official notice lists of TRA, THSR, Taipei Metro, New Taipei Metro and the Alishan Forest Railway, plus TDX service alerts during hazard warnings. Kaohsiung Metro, Kaohsiung LRT, Taichung Metro and Taoyuan Airport MRT publish notices that need a browser to load and cannot be read yet. A system not listed here is not necessarily running normally.',
-    back: '← Rail Island live map', checked: 'Official sources last checked', rev: 'This summary was made', loading: 'Loading…', fail: 'The summary is unavailable right now. Please check each operator\'s official notices.',
+    back: 'Live map', navStatus: 'Data status', checked: 'Official sources last checked', rev: 'This summary was made', loading: 'Loading…', fail: 'The summary is unavailable right now. Please check each operator\'s official notices.',
     empty: 'No service disruptions to report right now.', ai: 'AI summary', manual: 'Checked by hand', frozen: 'AI summary (updates paused)', updated: 'Summarized', src: 'Official notices', history: 'You are viewing revision {id} ({t}).', latest: 'Back to latest', colon: ': ',
     lag: 'These operators have posted new notices that are not summarized here yet. Please check the official sites:', stale: 'No new official notice for over 12 hours. The situation may have changed; check the official notice.',
     incTitle: 'Passenger reports', incNote: 'Reported by passengers on site, not official information.', incMap: 'See or report on the map', incNo: 'Not confirmed', incNews: 'Covered in the news', incOff: 'Officially announced', incAt: '{what} at {station}', incOpen: 'Passengers reporting: {n}, first at {t}. Still happening.', incOver: 'Passengers reporting: {n}, first at {t}. It was already over.', incChecked: 'Checked official notices and news at {t}. Nothing yet.',
     kinds: { accident: 'Train or level crossing accident', person: 'Person on the tracks', injury: 'Someone injured or unwell', conflict: 'Conflict between passengers', smoke: 'Smoke or fire', suspicious: 'Suspicious item', obstacle: 'Object on the tracks', equipment: 'Door or equipment failure' } },
-  ja: { eyebrow: '運行状況まとめ', h1: '台湾の鉄道 運行状況まとめ', warnTitle: '⚠ このページは公式発表をもとに AI が自動でまとめています',
+  ja: { eyebrow: '運行状況まとめ', h1: '台湾の鉄道 運行状況まとめ', warnTitle: 'このページは公式発表をもとに AI が自動でまとめています',
     warnBody: '各事業者の公式発表を 1～3 分ごとに確認し、変化があればまとめ直します。見落としや誤りの可能性があり、地図に列車が表示されていても運行しているとは限りません。お出かけ前に各項目の公式発表をご確認ください。',
     footer: '現在確認しているのは、台湾鉄路・台湾高速鉄道・台北メトロ・新北メトロ・阿里山林業鉄路の公式発表一覧と、災害警報中の TDX 運行情報です。高雄メトロ・高雄ライトレール・台中メトロ・桃園空港 MRT の公式発表はブラウザでの実行が必要なため、まだ読み取れません。掲載のない路線が平常運行とは限りません。',
-    back: '← 軌島ライブマップ', checked: '公式発表の最終確認', rev: 'このまとめの作成', loading: '読み込み中…', fail: 'まとめを取得できませんでした。各事業者の公式発表をご確認ください。',
+    back: 'ライブマップ', navStatus: 'データ状況', checked: '公式発表の最終確認', rev: 'このまとめの作成', loading: '読み込み中…', fail: 'まとめを取得できませんでした。各事業者の公式発表をご確認ください。',
     empty: '現在お知らせする運行の乱れはありません。', ai: 'AI まとめ', manual: '手動確認', frozen: 'AI まとめ（更新停止中）', updated: 'まとめ', src: '公式発表', history: '第 {id} 版（{t}）を表示しています。', latest: '最新版へ', colon: '：',
     lag: '次の事業者の公式サイトに新しいお知らせがあり、まだまとめに反映されていません。公式サイトをご確認ください：', stale: '12 時間以上、新しい公式発表がありません。状況が変わっている可能性があるため、公式発表をご確認ください。',
     incTitle: '乗客からの報告', incNote: '現地の乗客による報告で、公式情報ではありません。', incMap: '地図で見る・報告する', incNo: '未確認', incNews: '報道あり', incOff: '公式発表あり', incAt: '{station}：{what}', incOpen: '{n}人の乗客が報告（最初は{t}）。まだ続いています。', incOver: '{n}人の乗客が報告（最初は{t}）。その時点で終わっていました。', incChecked: '{t}に公式発表とニュースを確認しましたが、まだ関連情報はありません。',
@@ -55,11 +67,18 @@ let scrolled = false;
 const fmt = ms => new Date(ms).toLocaleString(lang === 'zh' ? 'zh-TW' : lang, { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
 const hostOf = u => { try { return new URL(u).hostname; } catch (e) { return u; } };
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const ICON = { out: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', warn: 'M12 3.5 22 20.5H2zM12 10v5M12 17.8v.1' };
+const icon = name => {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  svg.setAttribute('class', 'ru-ic'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
+  path.setAttribute('d', ICON[name]); svg.append(path); return svg;
+};
+const outLink = (text, url) => { const a = el('a', null, text); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.append(icon('out')); return a; };
+const panel = (cls, ...head) => { const sec = el('section', ('ru-panel ' + cls).trim()), hd = el('div', 'row-head hd'), bd = el('div', 'bd'); hd.append(...head); sec.append(hd, bd); return { sec, bd }; };
 function render() {
   const t = T[lang];
   document.documentElement.lang = lang === 'zh' ? 'zh-Hant' : lang;
-  for (const id of ['eyebrow', 'h1', 'warnTitle', 'warnBody', 'footer']) document.getElementById(id).textContent = t[id];
-  document.getElementById('back').textContent = t.back;
+  for (const id of ['eyebrow', 'h1', 'warnTitle', 'warnBody', 'footer', 'back', 'navStatus']) document.getElementById(id).textContent = t[id];
   for (const b of document.querySelectorAll('.langs button')) b.setAttribute('aria-pressed', String(b.dataset.lang === lang));
   const meta = document.getElementById('meta'), list = document.getElementById('list');
   list.replaceChildren();
@@ -73,34 +92,31 @@ function render() {
   if (data.checkedAt) meta.append(`${t.checked}${t.colon}${fmt(data.checkedAt)}`, el('br'));
   if (data.revision) meta.append(`${t.rev}${t.colon}${fmt(data.revision.at)}`);
   if (data.lagging && data.lagging.length) {
-    const box = el('div', 'notice', t.lag), ul = el('ul');
-    for (const g of data.lagging) { const li = el('li'); if (g.url) { const a = el('a', null, g.label + ' ↗'); a.href = g.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; li.append(a); } else li.textContent = g.label; ul.append(li); }
-    box.append(ul); list.append(box);
+    const box = el('div', 'ru-notice warn'), hd = el('p', 'hd'), bd = el('div', 'bd'), ul = el('ul');
+    hd.append(icon('warn'), el('span', null, t.lag));
+    for (const g of data.lagging) { const li = el('li'); if (g.url) li.append(outLink(g.label, g.url)); else li.textContent = g.label; ul.append(li); }
+    bd.append(ul); box.append(hd, bd); list.append(box);
   }
-  if (!data.systems.length) { if (!(data.lagging && data.lagging.length)) list.append(el('div', 'empty', t.empty)); return; }
+  if (!data.systems.length) { if (!(data.lagging && data.lagging.length)) list.append(el('div', 'ru-remark', t.empty)); return; }
   for (const s of data.systems) {
     const affected = (s.impacts || []).some(i => i.state !== '正常');
-    const sec = el('section', [affected ? 'alert' : '', s.id === target ? 'target' : ''].join(' ').trim() || null);
-    sec.setAttribute('aria-labelledby', 'sys-' + s.id);
-    const head = el('div', 'row-head');
     const h2 = el('h2', null, s.label); h2.id = 'sys-' + s.id;
     const badges = el('div', 'badges');
-    badges.append(el('span', 'status', s['status' + sfx[lang]] || s.status),
-      el('span', 'tag' + (s.basis === 'manual' ? ' manual' : ''), s.basis === 'manual' ? t.manual : s.basis === 'ai-frozen' ? t.frozen : t.ai));
-    head.append(h2, badges);
-    sec.append(head);
-    for (const para of String(s['detail' + sfx[lang]] || s.detail || '').split(/\n+/).filter(Boolean)) sec.append(el('p', null, para));
-    sec.append(el('p', 'meta', `${t.updated}${t.colon}${fmt(s.updatedAt)}`));
-    if (s.stale) sec.append(el('p', 'notice', t.stale));
+    badges.append(el('span', 'ru-chip' + (s.basis === 'ai-frozen' ? ' est' : ''), s.basis === 'manual' ? t.manual : s.basis === 'ai-frozen' ? t.frozen : t.ai));
+    const { sec, bd } = panel([affected ? 'alert' : '', s.id === target ? 'target' : ''].join(' ').trim(), h2, badges);
+    sec.setAttribute('aria-labelledby', 'sys-' + s.id);
+    bd.append(el('p', 'lead', s['status' + sfx[lang]] || s.status));
+    for (const para of String(s['detail' + sfx[lang]] || s.detail || '').split(/\n+/).filter(Boolean)) bd.append(el('p', null, para));
+    bd.append(el('p', 'ru-meta', `${t.updated}${t.colon}${fmt(s.updatedAt)}`));
+    if (s.stale) bd.append(el('p', 'ru-remark', t.stale));
     if (s.sources && s.sources.length) {
       const ul = el('ul', 'sources');
       ul.setAttribute('aria-label', t.src);
       for (const src of s.sources) {
-        const li = el('li'), a = el('a', null, (src.title || hostOf(src.url)) + ' ↗');
-        a.href = src.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
-        li.append(a); ul.append(li);
+        const li = el('li');
+        li.append(outLink(src.title || hostOf(src.url), src.url)); ul.append(li);
       }
-      sec.append(el('p', 'meta', t.src), ul);
+      bd.append(el('p', 'ru-meta', t.src), ul);
     }
     list.append(sec);
   }
@@ -111,19 +127,22 @@ function renderIncidents() {
   const t = T[lang], box = document.getElementById('incidents');
   box.replaceChildren();
   if (!incidents.length) return;
-  const sec = el('section', 'alert'), h2 = el('h2', null, t.incTitle);
-  h2.id = 'incidentTitle'; sec.setAttribute('aria-labelledby', h2.id);
-  const map = el('a', null, t.incMap); map.href = './';
-  const note = el('p', null, t.incNote + (lang === 'en' ? ' ' : '')); note.append(map); sec.append(h2, note);
+  const h2 = el('h2', null, t.incTitle);
+  h2.id = 'incidentTitle';
+  const { sec, bd } = panel('warn', h2);
+  sec.setAttribute('aria-labelledby', h2.id);
+  const map = el('a', 'sec-link', t.incMap); map.href = './';
+  const note = el('p', null, t.incNote + (lang === 'en' ? ' ' : '')); note.append(map); bd.append(note);
   for (const e of incidents) {
     const known = names && names.get(e.sys + '|' + e.line + '|' + e.station), local = lang === 'zh' ? (/站$/.test(e.station) ? e.station : e.station + '站') : known && known[lang] || e.station;
-    const head = el('div', 'row-head'), badges = el('div', 'badges');
-    badges.append(el('span', 'tag', e.official ? t.incOff : e.news ? t.incNews : t.incNo));
+    const item = el('div', 'item'), head = el('div', 'item-head'), badges = el('div', 'badges');
+    badges.append(el('span', 'ru-chip', e.official ? t.incOff : e.news ? t.incNews : t.incNo));
     head.append(el('strong', null, t.incAt.replace('{station}', local).replace('{what}', t.kinds[e.kind] || '')), badges);
-    sec.append(head, el('p', 'meta', (e.over ? t.incOver : t.incOpen).replace('{n}', e.reports).replace('{t}', fmt(e.at))));
+    item.append(head, el('p', 'ru-meta', (e.over ? t.incOver : t.incOpen).replace('{n}', e.reports).replace('{t}', fmt(e.at))));
     const src = e.official || e.news;
-    if (src) { const p = el('p', 'meta'), a = el('a', null, src.title + ' ↗'); a.href = src.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; p.append(a); sec.append(p); }
-    else if (e.checkedAt) sec.append(el('p', 'meta', t.incChecked.replace('{t}', fmt(e.checkedAt))));
+    if (src) { const p = el('p', 'ru-meta'); p.append(outLink(src.title, src.url)); p.firstChild.className = 'sec-link'; item.append(p); }
+    else if (e.checkedAt) item.append(el('p', 'ru-meta', t.incChecked.replace('{t}', fmt(e.checkedAt))));
+    bd.append(item);
   }
   box.append(sec);
 }

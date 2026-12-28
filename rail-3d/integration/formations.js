@@ -1,4 +1,5 @@
 // 原有程序式外觀另存 v2；編組依可辨識的車型／路線規格，不猜當班派車。來源：FORMATIONS.md。
+import {isOwn,lineup,realSize,unpack} from '../train-spec.js';
 const repeat=(n,x)=>Array(n).fill(x);
 const spec=(id,lengths,widthM,quality='車型標準編組',extra={})=>({id,lengths,widthM,quality,countBasis:'standard',lengthKnown:true,...extra});
 const approximate={lengthKnown:false};
@@ -83,15 +84,22 @@ function ownFormation(id){
 export const XMAS_SLEIGH=spec('xmas-sleigh',[5.0367,8.0431,4.496],3.2,'聖誕老人雪橇',{sleigh:true,legFrames:8,
   template:{id:'xmas-sleigh',parts:['xmas-sleigh-team','xmas-sleigh-sleigh','xmas-sleigh-gift'].map(mesh=>({mesh,flip:false}))}});
 // 機務段設計過的自製列車：塗裝跟著 paint 走，機車頭換了客車與節數就照設計排。設計沒改時物件是同一個，一樣只建一次。
-const COACH_LENGTHS={juguang:20,fuxing:20,bluecoach:20,ppcoach:20,mingricoach:20,alicoach:12},ownDesigned=new WeakMap();
+const COACH_LENGTHS={juguang:20,fuxing:20,bluecoach:20,ppcoach:20,mingricoach:20,alicoach:12,bh35:13.4,ch35:13.4,n35:13.4,c35:13.4,f35:13.4,ck3:7.85},VAN='ck3',GOODS=new Set(['bh35','ch35','n35','c35','f35']),ownDesigned=new WeakMap();
+// 車體也是自己設計的：每一節是什麼車廂照設計排（own），網格由 rail-3d/own-map.js 當場長出來。
+function ownBodyFormation(id,design){
+  const d=unpack(design),own=lineup(d);
+  return {id,lengths:own.map(c=>realSize(d,c.role).length),widthM:realSize(d).width,quality:'自己設計的編組',countBasis:'standard',lengthKnown:true,own,paint:design,paintKey:JSON.stringify(design)};
+}
 function ownDesignedFormation(id,design){
   let f=ownDesigned.get(design);
   if(f&&f.id===id)return f;
+  if(isOwn(design)){f=ownBodyFormation(id,design);ownDesigned.set(design,f);return f;}
   const base=ownFormation(id),forest=OWN_FOREST_IDS.includes(id),coach=design.coach;f={...base,paint:{...design,model:id},paintKey:JSON.stringify(design)};
   if(coach&&COACH_LENGTHS[coach]){
-    const twin=id==='e1000',loco={mesh:id,flip:false};
-    Object.assign(f,{lengths:[forest?10:17,...repeat(design.count,COACH_LENGTHS[coach]),...(twin?[17]:[])],countBasis:'standard',quality:'自己設計的編組',
-      template:{id,parts:[loco,{mesh:coach,flip:false},twin?{mesh:id,flip:true}:{mesh:coach,flip:false}]}});
+    // 貨車尾端多掛一節篷守車（同 drive/core/consist.js 的 vanOf）
+    const twin=id==='e1000',goods=GOODS.has(coach),loco={mesh:id,flip:false};
+    Object.assign(f,{lengths:[forest?10:17,...repeat(design.count,COACH_LENGTHS[coach]),...(twin?[17]:goods?[COACH_LENGTHS[VAN]]:[])],countBasis:'standard',quality:'自己設計的編組',
+      template:{id,parts:[loco,{mesh:coach,flip:false},twin?{mesh:id,flip:true}:{mesh:goods?VAN:coach,flip:goods}]}});
   }
   ownDesigned.set(design,f);
   return f;
@@ -140,8 +148,9 @@ export function formationFor(v,mode='actual'){
   // 示意模式是把長列車縮短，不該反而多長一節出來。
   const compact=(mode==='three'||base.countBasis==='unknown')&&base.lengths.length>3,
     lengths=compact?[base.lengths[0],base.lengths[Math.floor(base.lengths.length/2)],base.lengths.at(-1)]:base.lengths;
+  const own=base.own&&(compact?[base.own[0],base.own[Math.floor(base.own.length/2)],base.own.at(-1)]:base.own);
   const countBasis=base.countBasis,actualCarCount=countBasis==='unknown'?null:base.lengths.length;
-  return pair[mode]={...base,lengths,compact,mode,countBasis,actualCarCount,key:[base.id,base.lengths.length,mode,countBasis,...(base.paintKey?[base.paintKey]:[])].join(':'),
+  return pair[mode]={...base,...(own&&{own}),lengths,compact,mode,countBasis,actualCarCount,key:[base.id,base.lengths.length,mode,countBasis,...(base.paintKey?[base.paintKey]:[])].join(':'),
     caption:mode==='three'?'3 節示意':countBasis==='unknown'?'3 節示意 · 當班編組待確認'
       :`${base.lengths.length} ${base.articulated?'分節':'節'} · ${countBasis==='estimated'?'推估編組':'標準編組'}`};
 }
@@ -154,9 +163,9 @@ export function assembleFormation(spec,catalog){
   // 單節機車(目前只有蒸汽機車 ck124/ct273/dt668)比照 garage-model.js 的 createConsist 補兩節 bluecoach,
   // 不是寫死家族清單——哪一款是單節,看 manifest 的 parts 長度,跟 createConsist 判斷同一件事同一種方式。
   // 🔴 變數故意不叫 parts:下面另有一個同名的 const parts(組出最終車廂資料),撞名會靜默覆蓋。
-  const srcParts=template.parts.length===1?[template.parts[0],{mesh:'bluecoach',flip:false},{mesh:'bluecoach',flip:false}]:template.parts;
+  const srcParts=template.parts.length===1&&!spec.own?[template.parts[0],{mesh:'bluecoach',flip:false},{mesh:'bluecoach',flip:false}]:template.parts;
   // 鉸接外觀原本有長短節，照原節比例分配已知總長；短編組拿首、中、尾，不塞入三整列輕軌。
-  const sources=spec.articulated?(spec.compact?[srcParts[0],srcParts[2],srcParts[4]]:srcParts):lengths.map((_,i)=>i===0?srcParts[0]:i===lengths.length-1?srcParts.at(-1):srcParts[1]);
+  const sources=spec.articulated?(spec.compact?[srcParts[0],srcParts[2],srcParts[4]]:srcParts):spec.own?srcParts:lengths.map((_,i)=>i===0?srcParts[0]:i===lengths.length-1?srcParts.at(-1):srcParts[1]);
   if(spec.articulated){const full=template.parts.map(p=>{const m=catalog.meshes[p.mesh];return m.max[0]-m.min[0];}),scale=(spec.compact?FORMATIONS[spec.id].lengths:spec.lengths).reduce((a,b)=>a+b,0)/full.reduce((a,b)=>a+b,0);lengths=sources.map(p=>{const m=catalog.meshes[p.mesh];return (m.max[0]-m.min[0])*scale;});}
   // 鉸接輕軌的無轉向架車節，網格底部原本就比整列軌面高。這些 section 是從同一個
   // 完整模型切出來的，Z 仍共用同一座標系；不能在載入時把每節的 minZ 各自歸零。

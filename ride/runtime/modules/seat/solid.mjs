@@ -82,8 +82,8 @@ float pick9=step(1.-tile9.a,noise(id*.21)*.62+hash(id+11.)*.38+.12*step(.3,tile9
 float edge9=1.-smoothstep(.006,.03,max(f.x,f.y));vec2 b=smoothstep(.018,.0,abs(d))*sign(d)*edge9;n=normalize(vec3(b*.10+(vec2(hash(id+1.),hash(id+2.))-.5)*.011*far+(vec2(noise(q*9.),noise(q*9.+7.))-.5)*.006*far,1.));gloss=(.55+.6*noise(q*.8+3.))*(.8+.4*a);base=mix(base,C*.36,cut);}
 #endif
 #if STYLE==2||STYLE==3
-{vec3 g=normalize(vec3(-n.y,n.x,0.));float x=dot(P,g),z=up,W=1.2;vec2 f=max(vec2(fwidth(x),fwidth(z)),vec2(1e-4));float dz=z>0.?min(min(abs(z-.14),abs(z-1.08)),min(abs(z-2.02),abs(z-2.4))):abs(near0(z,.95)),row=z>0.?step(1.08,z)+step(2.02,z)+step(2.4,z):floor(z/.95),dx=near0(x+mod(row,2.)*.6*step(z,0.),W);vec2 id=vec2(floor((x+mod(row,2.)*.6*step(z,0.))/W),row);
-float far=1.-smoothstep(.1,.5,f.x);cut=max(seam(dx,.012,f.x),seam(dz,.010,f.y));base*=1.+(hash(id)-.5)*.09+(noise(vec2(x,z)*vec2(1.6,.8))-.5)*.05;
+{float side9=step(abs(n.z),.5);/* 朝上朝下的面沒有左右，硬算方向會除以零、整片變黑 */vec3 g=side9>.5?normalize(vec3(-n.y,n.x,0.)):vec3(1.,0.,0.);float x=dot(P,g),z=up,W=1.2;vec2 f=max(vec2(fwidth(x),fwidth(z)),vec2(1e-4));float dz=z>0.?min(min(abs(z-.14),abs(z-1.08)),min(abs(z-2.02),abs(z-2.4))):abs(near0(z,.95)),row=z>0.?step(1.08,z)+step(2.02,z)+step(2.4,z):floor(z/.95),dx=near0(x+mod(row,2.)*.6*step(z,0.),W);vec2 id=vec2(floor((x+mod(row,2.)*.6*step(z,0.))/W),row);
+float far=1.-smoothstep(.1,.5,f.x);cut=max(seam(dx,.012,f.x),seam(dz,.010,f.y)*side9);base*=1.+(hash(id)-.5)*.09+(noise(vec2(x,z)*vec2(1.6,.8))-.5)*.05;
 vec2 b=(vec2(hash(id+3.),hash(id+9.))-.5)*.016+(vec2(noise(vec2(x,z)*.9+id*3.),noise(vec2(x,z)*.9+id*3.+9.))-.5)*.018;b.x+=smoothstep(.03,.006,abs(dx))*sign(dx)*.16*(1.-smoothstep(.008,.035,f.x));
 #if STYLE==3
 float r=x/.11*6.2832,rf=1.-smoothstep(.12,.34,f.x/.11);b.x+=cos(r)*.26*rf;base*=1.-.34*(.5-.5*sin(r))*rf-.17*(1.-rf);

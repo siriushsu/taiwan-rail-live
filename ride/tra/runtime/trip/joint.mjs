@@ -53,8 +53,15 @@ export function lay(n, {head, tail}) {
 // 現場改線後月台換了位置的站：[在行進方向的右（1）左（-1）哪一側, 軌道中心到月台邊, 月台寬]。
 // 內壢 2026-04-26 起兩個方向都停原第三月台的兩側（realigned-tracks.js），島式月台都在右手邊
 // 新馬只有一座夾在兩股中間的島式月台（國土測繪正射影像），站模投影貼到了外側
-const MOVED = {'tra-west-north-a/內壢': [1, 1.77, 5.2], 'tra-west-north-b/內壢': [1, 1.77, 5.2], 'tra-yilan-a/新馬': [1, 1.78, 3.6], 'tra-yilan-b/新馬': [1, 1.78, 3.6]};
+const MOVED = {'tra-west-north-a/內壢': [1, 1.77, 5.2], 'tra-west-north-b/內壢': [1, 1.77, 5.2], 'tra-yilan-a/新馬': [1, 1.78, 3.6], 'tra-yilan-b/新馬': [1, 1.78, 3.6],
+  // 頭城、吉安、志學、知本、瑞穗：正射影像上兩股之間才是月台，站模投影貼到了沒有月台的另一側；南平是島式月台只算到靠近的一截
+  // 東竹往北：列車走靠月台的那一股，月台在右手邊，站模投影貼到了左側
+  'tra-yilan-a/頭城': [1, 1.78, 4.8], 'tra-taitung-a/吉安': [1, 1.65, 4.6], 'tra-taitung-a/志學': [1, 1.78, 5.8], 'tra-south-link-a/知本': [1, 1.78, 5.8], 'tra-taitung-b/瑞穗': [1, 1.78, 5.2], 'tra-taitung-a/南平': [1, 1.78, 5.8],
+  'tra-coast-b/通霄': [1, 1.78, 5], 'tra-taitung-b/東竹': [1, 1.78, 4.5],
+  // 大甲往南停第一月台（岸式），追分往南停 2A、成追線到追分停 1B，集集線從二水 2B 發車，月台都在右手邊
+  'tra-coast-a/大甲': [1, 1.78, 5], 'tra-coast-a/追分': [1, 1.78, 6.5], 'tra-chengzhui-b/追分': [1, 1.78, 7], 'tra-jiji-a/二水': [1, 1.78, 6]};
 const EDGE = 1.78;   // 月台邊最多離軌道中心這麼遠：站模投影有幾公分到十幾公分的誤差，太遠的車門口會空半公尺
+const NEAR = {'嶺腳': 1.76};   // 彎道上車門口離月台會多幾公分，月台邊跟著靠近，縫才跟鄰站一樣
 // 停靠的月台，前後兩個場景用同一份；往站間裡面最多伸到一半不到。回傳起站的那一份。
 // move＝起訖兩站的月台中心要沿線挪多少公尺（地圖停車的地方離車窗的站點很遠時）。
 // stops＝停點表：月台多長照它（scripts/build_ride_platforms.mjs），站模貼錯邊的站也照它換側，跟停車點才是同一份。
@@ -75,7 +82,7 @@ export function dress(n, {head, tail}, move, stops = globalThis.stop90) {
   for (const [k, at] of [n.style.from, n.style.to].entries()) {
     const p = stops?.platform?.(...rows[k]); if (!p) continue;
     const back = Math.min(-p[0], k ? n.length * .45 : Infinity), front = Math.min(p[1], k ? Infinity : n.length * .45), side = (k ? tail : head) ? at.side : stops.side?.(n.id, n.i + k) || at.side;
-    const d = Math.min(at.d, EDGE); Object.assign(at, {side, d, back, front, cap: Math.max(back, front)}, at.spec && {spec: {...at.spec, side, d, back, front}});
+    const d = Math.min(at.d, NEAR[(k ? n.b : n.a).name] || EDGE); Object.assign(at, {side, d, back, front, cap: Math.max(back, front)}, at.spec && {spec: {...at.spec, side, d, back, front}});
   }
   return head ? n.style.from : null;
 }

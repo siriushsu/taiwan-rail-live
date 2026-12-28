@@ -3,7 +3,7 @@
 // 房子的位置、輪廓、樓層與店面都照原本的資料，只換外觀；出錯就停用，後面的房子照原樣畫。
 (() => {
   "use strict";
-  const S = window.rideHouses = Object.assign({ v: 1, on: true, error: null, n: 0, units: 0, sheds: 0, stairs: 0, tanks: 0, signs: 0, bays: 0, awnings: 0, tris: 0, ms: 0, atlas: 0 }, window.rideHouses);
+  const S = window.rideHouses = Object.assign({ v: 1, on: true, error: null, n: 0, units: 0, sheds: 0, stairs: 0, tanks: 0, signs: 0, bays: 0, awnings: 0, tris: 0, ms: 0, atlas: 0, towers: 0, relief: 0 }, window.rideHouses);
   if (!S.on) return;
   const loaded = window.rideQuality?.loaded, LOW = loaded === "light", FINE = loaded === "fine" && !matchMedia("(pointer: coarse)").matches;
   const NEAR = LOW ? 40 : FINE ? 80 : 60, MID = LOW ? 85 : FINE ? 170 : 130, FAR = LOW ? 0 : FINE ? 300 : 220;
@@ -134,8 +134,8 @@
 
   // ───────────── 外牆 ─────────────
   // 直式招牌：四個字一格一格往下排，字取自同一張招牌貼圖
-  function sign(F, P0, out, along, y, slot, seed) {
-    const t = slot - 12, narrow = (Math.floor(t / 6) + t % 3) % 4 === 2, step = narrow ? 20.5 : 22, h = .78, d0 = .22, d1 = 1.02, th = .1;
+  function sign(F, P0, out, along, y, slot, seed, big = 1) {
+    const t = slot - 12, narrow = (Math.floor(t / 6) + t % 3) % 4 === 2, step = narrow ? 20.5 : 22, h = .78 * big, d0 = .22, d1 = .22 + .8 * big, th = .1;
     const q = (d, k, z) => [P0[0] + out[0] * d + along[0] * k, z, P0[2] + out[1] * d + along[1] * k];
     for (let i = 0; i < 4; i++) {
       const m = (64 + (i - 1.5) * step) / 128, e = 10.4 / 128, top = y - i * h, bot = top - h;
@@ -144,7 +144,7 @@
     }
     tex(F, q(d1, -th, y - 4 * h), q(d1, th, y - 4 * h), q(d1, th, y), q(d1, -th, y), WHITE, .9, slot, .2, .21, .72, .73); S.signs++;
   }
-  function walls(o, P, h0, tail, seed, type, floors) {
+  function walls(o, P, h0, tail, seed, type, floors, id) {
     const F = o.faces, B = o.base, rg = o.range, near = rg < NEAR, mid = rg < MID, town = type === "townhouse", tall = floors > 7;
     const deep = town && P.short <= 7.5 && P.long >= 1.35 * P.short, row = P.long > 1.5 * P.short && P.short <= 24, unit = town ? 4.9 : tall ? 10.4 : 8.6;
     const nU = Math.max(1, Math.round(P.long / unit)), W = P.long / nU, main = col(pick(tall ? TOWER : WALL, roll(seed, 41))), jit = .93 + .13 * roll(seed, 42);
@@ -153,7 +153,8 @@
     const tintOf = i => town && nU > 1 && !deep && !(estate && roll(seed + i * 131, 39) < .72) ? mul(col(pick(WALL, roll(seed + i * 131, 46))), .93 + .13 * roll(seed + i * 131, 47)) : mul(main, jit);
     const grey = mul(col(pick(CEMENT, roll(seed, 48))), .95 + .1 * roll(seed, 49));
     const FRONT = town ? [0, 4, 5, 5, 6, 7, 7] : tall ? [2, 6, 2, 0] : [4, 5, 7, 6, 4, 5, 0], stone = tall ? col(pick(STONE, roll(seed, 50))) : null;
-    let shop = 0, wall = 0;
+    let shop = 0, wall = 0, seenWall = new Set();
+    const front6 = RT && !LOW && rg < 520 && RT.frontAds({ ring: o.ring.map(p => [p.x, -p.y]), F: floors, org: RT.tileOrigin(id) });
     for (let k = 0; k < tail.uv.length / 8; k++) {
       const p = tail.p.slice(k * 12, k * 12 + 12), uv = tail.uv.slice(k * 8, k * 8 + 8), slot = Math.floor(uv[0] / 128);
       if (slot > 7) {
@@ -162,6 +163,7 @@
       }
       wall++;
       const A = [p[0], p[1], p[2]], C = [p[3], p[4], p[5]], y0 = p[1], y1 = p[7], len = Math.hypot(C[0] - A[0], C[2] - A[2]), v = Math.max(1, Math.round(Math.abs(uv[5] - uv[1]) * 3)), dx = (C[0] - A[0]) / len, dz = (C[2] - A[2]) / len, along = Math.abs(dx * P.ux + dz * P.uy) > .75, out = [-dz, dx], sid = shop; shop = 0;
+      if (sid && front6) seenWall.add([A, C, y1]);
       const front = sid || (deep ? !along : row ? along : roll(seed + wall * 17, 51) < .72), a0 = P.U(A[0], A[2]), a1 = P.U(C[0], C[2]);
       // 分段：沿長邊的牆照街廓的間距切，前後兩面才會是同一戶
       const cuts = [0]; const tag = [];
@@ -195,13 +197,115 @@
         if (shops && rg < (LOW ? 0 : 100) && rg > 5 && !d && v >= 2 && w > 3 && roll(s, 61) < .5) sign(F, at(t0 + .3 / len, y0), out, [dx, dz], Math.min(y1 - .3, y0 + 3.5 + fh * (roll(s, 62) * Math.max(0, v - 1.6) | 0)), roll(s, 63) < .5 ? sid : 12 + (roll(s, 64) * 24 | 0), s);
       }
     }
+    if (front6) for (const [A, C, y1] of seenWall) boards(o, front6, A, C, o.low, y1, floors);
     return { tintOf, unit };
   }
 
+  // ───────────── 大樓 ─────────────
+  // 款式、量體、牆色都跟地景地圖同一套（towers.js 由 scripts/build_ride_towers.mjs 產生），同一棟在兩邊長得一樣。
+  // 牆面用第 64 格以後的編號交給著色器畫：x＝128×(64＋款式)＋64＋從牆中央數的開間，y＝樓層＋128×種子。
+  const RT = window.rideTowers, floorsOf = (o) => Math.max(1, Math.min(95, o.src?.[1] || Math.round((o.row[0] * .1 - .8) / 3.25)));
+  const isTower = (o, kind) => RT && !o.meta?.[4] && (!kind || kind === "apartment" ? floorsOf(o) >= 7 : kind === "hall" && floorsOf(o) >= 6);
+  const estates = new Map();
+  function boards(o, t, A, C, z0, zt, n) {
+    if (LOW || o.range > 520 || n < 2) return;
+    const F = o.faces, B = o.base, len = Math.hypot(C[0] - A[0], C[2] - A[2]), ux = (C[0] - A[0]) / len, uz = (C[2] - A[2]) / len, out = [-uz, ux], fh = (zt - z0) / n, P = (s, d, y) => [A[0] + ux * s + out[0] * d, y, A[2] + uz * s + out[1] * d];
+    RT.towerAds(t, len, { F: n, level: k => z0 + k * fh, top: zt, uh: fh }, (kind, s0, s1, za, zb, d, r) => {
+      const slot = 12 + Math.floor(r * 24);
+      if (kind === "v") return sign(F, P(s0, 0, z0), out, [ux, uz], zb, slot, 0, Math.min(2.2, (zb - za) / 3.12));
+      const y = kind === "r" ? -.8 : d; S.signs++;
+      tex(F, P(s0, y, za), P(s1, y, za), P(s1, y, zb), P(s0, y, zb), WHITE, 1, slot, .02, .98, .728, .962);
+      if (kind === "r") { flat(B, P(s1, y - .25, za), P(s0, y - .25, za), P(s0, y - .25, zb), P(s1, y - .25, zb), TRIM, .7); if (!d) for (let k = s0 + .6; k < s1; k += 2.6) flat(B, P(k, y - .1, zt - .2), P(k + .16, y - .1, zt - .2), P(k + .16, y - .1, za), P(k, y - .1, za), TRIM, .5); }
+      else { flat(B, P(s0, 0, zb), P(s1, 0, zb), P(s1, y, zb), P(s0, y, zb), TRIM, .8); flat(B, P(s0, 0, za), P(s0, y, za), P(s0, y, zb), P(s0, 0, zb), TRIM, .6); flat(B, P(s1, y, za), P(s1, 0, za), P(s1, 0, zb), P(s1, y, zb), TRIM, .6); }
+    });
+  }
+  // 簡單多邊形切三角形，給退縮後的屋頂用
+  function cap(B, ring, h, color) {
+    const p = ring.slice(), cr = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    for (let g = 0; p.length > 2 && g < 400; g++) {
+      const n = p.length, i = g % n, a = p[(i + n - 1) % n], b = p[i], c = p[(i + 1) % n];
+      if (n > 3 && (cr(a, b, c) <= 0 || p.some(q => q !== a && q !== b && q !== c && cr(a, b, q) >= 0 && cr(b, c, q) >= 0 && cr(c, a, q) >= 0))) continue;
+      flat(B, [a[0], h, -a[1]], [b[0], h, -b[1]], [c[0], h, -c[1]], [c[0], h, -c[1]], color); p.splice(i, 1);
+    }
+  }
+  function towers(GA, o, kind, id, dist) {
+    const F = floorsOf(o), F0 = o.faces, B = o.base, rg = o.range;
+    let ring = o.ring.map(p => [p.x, -p.y]); if (ring.reduce((s, p, i) => { const q = ring[(i + 1) % ring.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) < 0) ring.reverse();
+    let E = estates.get(id); if (!E) estates.set(id, E = { org: RT.tileOrigin(id), seen: [] });
+    const t = RT.towerSpec({ ring, F, type: kind || "apartment", org: E.org, seen: E.seen }), m = RT.towerMass(t, t.round || ring, F), H = o.row[0] * .1, uh = H / F, base = o.low;
+    if (t.round) { const V = o.ring[0].constructor; ring = t.round; o.ring = ring.map(p => new V(p[0], -p[1])); } // 場景會用到向量的方法，要用同一個類別
+    // 原本的函式只畫最下面一塊（店面、騎樓、牆腳、屋面都由它處理），外牆改成大樓的編號
+    const h1 = m.pod ? m.pod.floors * uh * 1.06 : m.cap ? H - m.capF * uh : H, F1 = m.pod ? m.pod.floors : m.cap ? F - m.capF : F;
+    o.row = o.row.slice(); o.row[0] = h1 * 10; o.src = o.src ? o.src.slice() : []; o.src[1] = F1;
+    if (o.meta) { o.meta = o.meta.slice(); o.meta[2] = "plain"; } // 屋頂小屋改由款式決定
+    const deck = col(pick(DECK, roll(t.sd, 72))), hex = parseInt(pick(DECK, roll(t.sd, 72)).slice(1), 16); o.meta ? o.meta[3] = hex : o.src[0] = hex;
+    const f0 = F0.p.length, q0 = F0.i.length, w0 = F0.uv.length, H1 = GA(o), y1 = base + H1;
+    const tail = { p: F0.p.splice(f0), c: F0.c.splice(f0), uv: F0.uv.splice(w0) }; F0.i.length = q0;
+    const wall = col(t.wall), stone = col(pick(STONE, roll(t.sd, 50))), podWall = mix(wall, stone, .35);
+    const face = (A, C, z0, z1, v0, v1, st, color, low = .8) => {
+      const len = Math.hypot(C[0] - A[0], C[2] - A[2]), hb = RT.towerBays(len) / 2, k = F0.uv.length, x = 128 * (64 + (hb ? st : 15)) + 64, y = 128 * t.sd;
+      F0.face([A[0], z0, A[2]], [C[0], z0, C[2]], [C[0], z1, C[2]], [A[0], z1, A[2]], color, low);
+      const q = F0.uv; q[k] = q[k + 6] = x - hb; q[k + 2] = q[k + 4] = x + hb; q[k + 1] = q[k + 3] = y + v0; q[k + 5] = q[k + 7] = y + v1; S.tris += 2;
+    };
+    // 近處朝著軌道的牆才加立體的陽台、柱子
+    const relief = (A, C, z0, zt, n, st) => {
+      if (LOW || rg > NEAR * 1.25 || n < 2) return;
+      const len = Math.hypot(C[0] - A[0], C[2] - A[2]); if (!RT.towerBays(len)) return;
+      const ux = (C[0] - A[0]) / len, uz = (C[2] - A[2]) / len, ox = -uz, oz = ux, mx = (A[0] + C[0]) / 2, mz = (A[2] + C[2]) / 2;
+      if (dist && dist(mx + ox * 2, -(mz + oz * 2)) > dist(mx, -mz) - .4) return;
+      const fh = (zt - z0) / n, P = (s, d, y) => [A[0] + ux * s + ox * d, y, A[2] + uz * s + oz * d];
+      RT.towerRelief({ ...t, st }, [wall.r, wall.g, wall.b], len, { F: n, level: k => z0 + k * fh, top: zt, uh: fh, foot: z0 }, (s0, s1, za, zb, d, c) => {
+        const cc = { r: c[0], g: c[1], b: c[2] };
+        flat(B, P(s0, d, za), P(s1, d, za), P(s1, d, zb), P(s0, d, zb), cc);
+        flat(B, P(s0, 0, za), P(s0, d, za), P(s0, d, zb), P(s0, 0, zb), cc, .86); flat(B, P(s1, d, za), P(s1, 0, za), P(s1, 0, zb), P(s1, d, zb), cc, .86);
+        const y = za > base + 11 ? za : zb; flat(B, P(s0, 0, y), P(s1, 0, y), P(s1, d, y), P(s0, d, y), cc, y === za ? .6 : 1); S.relief++;
+      });
+    };
+    // 老站前的招牌：只掛在有店面的那幾面牆
+    const streets = [];
+    const ads = (A, C, z0, zt, n) => {
+      if (!t.ad) return;
+      const len = Math.hypot(C[0] - A[0], C[2] - A[2]), ux = (C[0] - A[0]) / len, uz = (C[2] - A[2]) / len;
+      if (streets.some(q => Math.abs((q[0] - A[0]) * -uz + (q[2] - A[2]) * ux) < .8 && Math.abs(q[3] * uz - q[4] * ux) < .1)) boards(o, t, A, C, z0, zt, n);
+    };
+    const lip = (r, h, st, color) => { if (rg < MID) for (let i = 0; i < r.length; i++) { const a = r[i], c = r[(i + 1) % r.length]; face([a[0], 0, -a[1]], [c[0], 0, -c[1]], h, h + 1.05, 0, .3, 15, color, 1); } };
+    if (t.ad) for (let k = 0; k < tail.uv.length / 8; k++) if (tail.uv[k * 8] >= 128 * 12) { const p = tail.p.slice(k * 12, k * 12 + 6), l = Math.hypot(p[3] - p[0], p[5] - p[2]); if (l > 1) streets.push([p[0], 0, p[2], (p[3] - p[0]) / l, (p[5] - p[2]) / l]); }
+    for (let k = 0; k < tail.uv.length / 8; k++) {
+      const p = tail.p.slice(k * 12, k * 12 + 12), uv = tail.uv.slice(k * 8, k * 8 + 8), slot = Math.floor(uv[0] / 128);
+      if (slot > 7) { const n = F0.p.length / 3; F0.p.push(...p); F0.c.push(...tail.c.slice(k * 12, k * 12 + 12)); F0.uv.push(...uv); F0.i.push(n, n + 1, n + 2, n + 2, n + 3, n); continue; }
+      const A = [p[0], p[1], p[2]], C = [p[3], p[4], p[5]], z0 = p[1], z1 = p[7], fh = H1 / F1, v0 = Math.max(0, (z0 - base) / fh), low = v0 < .6;
+      // 沒有店面的一、二樓：石柱配玻璃的門廳
+      const foot = low && !m.pod && F1 > 4 ? Math.min(z1, base + fh * (F > 14 ? 2 : 1)) : z0;
+      if (foot > z0) face(A, C, z0, foot, v0, (foot - base) / fh, 12, podWall, .72);
+      face(A, C, foot, z1, (foot - base) / fh, F1, m.pod ? 12 : t.st, m.pod ? podWall : wall, foot > z0 ? .9 : .72);
+      if (z1 - foot > fh * 1.5) relief(A, C, foot - (foot > z0 ? 0 : 0), z1, Math.max(1, Math.round((z1 - foot) / fh)), m.pod ? 12 : t.st);
+      if (v0 < 3) ads(A, C, base, z1, F1);
+    }
+    lip(ring, y1, 15, m.pod ? podWall : wall);
+    let top = y1;
+    const block = (r, z0, z1, n0, n1) => {
+      for (let i = 0; i < r.length; i++) { const a = r[i], c = r[(i + 1) % r.length], A = [a[0], 0, -a[1]], C = [c[0], 0, -c[1]]; face(A, C, z0, z1, n0, n1, t.st, wall, .92); relief(A, C, z0, z1, n1 - n0, t.st); }
+      cap(B, r, z1, deck); lip(r, z1, 15, wall); top = z1;
+    };
+    if (m.pod) block(m.body, y1, base + (m.cap ? H - m.capF * uh : H), F1, m.cap ? F - m.capF : F);
+    if (m.cap) block(m.cap, top, base + H, F - m.capF, F);
+    // 屋頂的機房、構架、斜頂；很遠只留最大的一塊
+    const last = m.cap || m.body;
+    if (rg < 900 || F >= 12) for (const [lo, hi, z0, z1, hx] of RT.crownOf(t, F, last).slice(0, rg < 240 ? 9 : rg < 620 ? 3 : 1)) {
+      if (rg > (LOW ? 60 : 240) && Math.hypot(lo[1][0] - lo[0][0], lo[1][1] - lo[0][1]) < 2.8) continue; // 水塔這種小東西，遠了看不到
+      const c = col(hx), n = lo.length;
+      for (let i = 0; i < n; i++) { const a = lo[i], b = lo[(i + 1) % n], a2 = hi[i], b2 = hi[(i + 1) % n]; flat(B, [a[0], top + z0, -a[1]], [b[0], top + z0, -b[1]], [b2[0], top + z1, -b2[1]], [a2[0], top + z1, -a2[1]], c, .86); }
+      cap(B, hi, top + z1, c);
+    }
+    S.towers++; return H;
+  }
+
   // ───────────── 接在房子函式後面 ─────────────
-  function build(GA, o) {
+  function build(GA, o, id, dist) {
     const kind = o.meta?.[1], use = o.meta?.[7], roof = o.meta?.[2], big = kind && !/townhouse|apartment|shed/.test(kind);
-    if (big || SKIP.has(use)) return GA(o);
+    if (SKIP.has(use)) return GA(o);
+    if (isTower(o, kind)) { S.n++; return towers(GA, o, kind, id, dist); }
+    if (big) return GA(o);
     const r0 = o.row, seed = Math.imul((o.east + r0[2] * .25) * 4 | 0, 73856093) ^ Math.imul((o.north + r0[3] * .25) * 4 | 0, 19349663) ^ r0.length;
     const isShed = kind === "shed", high = r0[0] * .1, capped = !isShed && roof !== "tile" && roof !== "temple" && !o.meta?.[4];
     // 屋面顏色；遠處看不到加蓋的零件，直接讓一部分屋頂是鐵皮的顏色
@@ -216,7 +320,7 @@
     const mid = o.range < MID; o.flat6 = capped;
     if (capped && mid) for (let k = b0 / 3; k + 3 < B.p.length / 3; k++) if (Math.abs(B.p[k * 3 + 1] - h0 - .39) < 2e-3) B.p[k * 3 + 1] = h0;
     const floors = Math.max(1, Math.round((H - .8) / 3.25)), P = plan(o.ring), type = kind || (floors <= 5 && P.area < 900 ? "townhouse" : "apartment");
-    const { tintOf, unit } = walls(o, P, h0, tail, seed, type, floors);
+    const { tintOf, unit } = walls(o, P, h0, tail, seed, type, floors, id);
     if (capped && H > 5.5 && P.area > 24) {
       if (mid) roofs(o, P, h0, floors, seed, tintOf, floors > 7 ? 10 : unit);
       else if (o.range < FAR && floors <= 7 && roll(seed, 74) < .5) { const n = P.long > 26 ? 2 : 1, W = P.long / n; for (let i = 0; i < n; i++) { const a = P.u0 + W * (i + .08), b = P.u0 + W * (i + .5 + .4 * roll(seed + i, 75)), c = P.w0 + P.short * .1, d = P.w1 - P.short * .12; if (fits(P, a, b, c, d)) box(B, P, a, b, c, d, h0, h0 + 2.5, col(pick(SIDING, roll(seed + i, 76))), col(pick(SHEET, roll(seed + i, 77)))); } }
@@ -230,10 +334,10 @@
       inner = v; const house = v?.house; if (!house || v.hs6) return; v.hs6 = true;
       v.house = (o, GA, tile, idx, dist) => house(o, q => {
         if (!S.on || S.error) return GA(q);
-        const t = performance.now(), F = q.faces, B = q.base, mark = [F.p.length, F.c.length, F.uv.length, F.i.length, B.p.length, B.c.length, B.uv.length, B.i.length], keep = [q.meta, q.src];
-        try { return build(GA, q); } catch (e) {
+        const t = performance.now(), F = q.faces, B = q.base, mark = [F.p.length, F.c.length, F.uv.length, F.i.length, B.p.length, B.c.length, B.uv.length, B.i.length], keep = [q.meta, q.src, q.row, q.ring];
+        try { return build(GA, q, tile, dist); } catch (e) {
           S.error = String(e?.stack || e); console.error("[房子] 停用：" + S.error);
-          [F.p, F.c, F.uv, F.i, B.p, B.c, B.uv, B.i].forEach((a, i) => a.length = mark[i]); [q.meta, q.src] = keep; return GA(q);
+          [F.p, F.c, F.uv, F.i, B.p, B.c, B.uv, B.i].forEach((a, i) => a.length = mark[i]); [q.meta, q.src, q.row, q.ring] = keep; return GA(q);
         } finally { S.ms += performance.now() - t; }
       }, tile, idx, dist);
     }
@@ -290,13 +394,43 @@
     SHED.forEach((f, x) => cell(512 + x * C, 512 + 2 * C, f));
     g.restore();
   }
+  // 大樓的牆面由著色器畫，遠近都清楚，不靠貼圖。掛在外牆材質上，整頁一次。
+  function glaze(m) {
+    const before = m.onBeforeCompile, key = m.customProgramCacheKey();
+    m.onBeforeCompile = function (sh, r) {
+      before.call(this, sh, r);
+      const at = "vec4 sampledDiffuseColor=textureGrad(map, painted44, dFdx(vMapUv)*size44, dFdy(vMapUv)*size44);", id = "vec2 paneId=floor(vMapUv*vec2(12.,4.));";
+      let f = sh.fragmentShader; if (f.split(at).length !== 2 || f.split(id).length !== 2) { S.error ||= "外牆著色器對不上"; return; }
+      f = f.replace(at, () => at + `
+ float rtG=0.;
+ if(slot44>=64.){
+  float rtS=slot44-64.,rtD=floor(vMapUv.y/128.);vec2 rtU=vec2(vMapUv.x-slot44*128.-64.,vMapUv.y-rtD*128.);vec3 rtC,rtT;
+  vec2 rtW=fwidth(rtU);twTower(rtS,rtD/255.,vColor.rgb,rtU.x,rtU.y,999.,rtW,rtC,rtG,rtT);
+  // 這裡的陽光比地景地圖強，牆面收一點、玻璃壓暗，白天的窗才會比牆深
+  float rtL=dot(rtC,vec3(.3,.59,.11));rtC=mix(vec3(rtL),rtC,.64)*.76;rtT*=(rtS>5.5&&rtS<6.5)?.42:.46;
+  sampledDiffuseColor=vec4(mix(rtC,rtT,rtG)/max(vColor.rgb,vec3(.02)),1.);
+ }`).replace(id, () => `vec2 paneId=slot44>=64.?floor(vMapUv):floor(vMapUv*vec2(12.,4.));`)
+        .replace("float glassRatio=smoothstep(.026,.084,sampledDiffuseColor.b-sampledDiffuseColor.r);", () => `float glassRatio=slot44>=64.?rtG*(slot44>69.5&&slot44<70.5||slot44>75.5?.8:.2):smoothstep(.026,.084,sampledDiffuseColor.b-sampledDiffuseColor.r);
+#ifdef USE_FOG
+ // 玻璃映出來的東西：往上看是天空，往下是對面的樓影和街道，每扇窗略歪一點
+ if(slot44>=64.&&rtG>.01){
+  vec3 rtV=normalize(vViewPosition),rtO=normalize((vec4(-vViewPosition,0.)*viewMatrix).xyz);float rtS=slot44-64.,rtK=tTh(paneId+7.),rtE=rtO.y+(rtK-.5)*.05,rtZ=atan(rtO.x,rtO.z)*9.;
+  float rtH=mix(.02,.30,tTh(vec2(floor(rtZ),5.)))*step(.25,tTh(vec2(floor(rtZ),9.))),rtQ=smoothstep(rtH-.012,rtH+.012,rtE),rtR=1.-clamp(abs(dot(normal,rtV)),0.,1.);
+  vec3 rtM=mix(fogColor*mix(vec3(.30,.30,.29),vec3(.44,.42,.38),tTh(vec2(floor(rtZ),2.))),fogColor*1.06,rtQ);
+  bool rtB=rtS>5.5&&rtS<6.5||rtS>11.5;outgoingLight=mix(outgoingLight,rtM,rtG*((rtB?.20:.03)*(.6+.8*rtK)+(rtB?.55:.28)*rtR*rtR*rtR));
+ }
+#endif`);
+      sh.fragmentShader = f.replace("void main() {", () => RT.TOWER_GLSL + "\nvoid main() {");
+    };
+    m.customProgramCacheKey = () => key + "|rt"; m.needsUpdate = true;
+  }
   // 整頁共用同一張外牆貼圖，找到並重畫一次就收工。
   let beat = 0;
   (function find() {
     if (!S.on || S.error || S.atlas) return;
     requestAnimationFrame(find);
     if (!S.n || ++beat % 6) return;
-    let map = null; for (const sc of window.RideEnv2?.scenes || []) { if (map) break; sc.traverse(o => { const m = o.material?.map; if (!map && m && /外牆$/.test(m.name) && m.image?.getContext) map = m; }); }
-    if (map) try { paint(map.image); map.needsUpdate = true; S.atlas++; } catch (e) { S.error = String(e?.stack || e); console.error("[房子] 貼圖停用：" + S.error); }
+    let map = null, mat = null; for (const sc of window.RideEnv2?.scenes || []) { if (map) break; sc.traverse(o => { const m = o.material?.map; if (!map && m && /外牆$/.test(m.name) && m.image?.getContext) map = m, mat = o.material; }); }
+    if (map) try { if (RT) glaze(mat); paint(map.image); map.needsUpdate = true; S.atlas++; } catch (e) { S.error = String(e?.stack || e); console.error("[房子] 貼圖停用：" + S.error); }
   })();
 })();

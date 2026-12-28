@@ -2,6 +2,7 @@ import * as THREE from "./vendor/three.module.js";
 import { TQ, drawFinishes, drawWindows, drawSigns, SHUTTERS, CAGES } from "./kit-city-atlas.js";
 import { CVS_PAL, CVS_PAL_NAMES, cvsBandGLSL, cvsBrandOn } from "./shared/cvs-look.mjs";
 import { TW2 } from "./shared/tw2.mjs";
+import { TOWER_GLSL } from "./shared/tw-towers.mjs";
 const WIN_COL = [[1, 0.623, 0.31], [1, 0.882, 0.745], [0.484, 0.666, 1]];
 const WIN_MIX = { res: [0.68, 0.2, 0.12], office: [0.3, 0.45, 0.25], shop: [0.3, 0.35, 0.35], school: [0.1, 0.4, 0.5], hall: [0.15, 0.35, 0.5], temple: [0.75, 0.1, 0.15], wood: [0.8, 0.1, 0.1] };
 const y709 = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], g3 = (c) => `vec3(${c.map((v) => v.toFixed(4)).join(", ")})`;
@@ -96,7 +97,7 @@ varying vec4 vSV; varying vec4 vLv; varying vec4 vHs; varying vec4 vRn; varying 
 float twH3(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 float twN2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); float a = twH3(vec3(i, 1.)), b = twH3(vec3(i + vec2(1., 0.), 1.)), c = twH3(vec3(i + vec2(0., 1.), 1.)), d = twH3(vec3(i + 1., 1.)); return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }
 bool twBit(float flags, float b){ return mod(floor(flags / b), 2.) > .5; }
-${cvsBandGLSL()}
+${cvsBandGLSL()}${TOWER_GLSL}
 // 鐵窗尺寸（寬、高、窗台高）：照 city-details.js 的 CAGE 表
 vec3 twCage(float t){ if (t < .5) return vec3(2.2, 1.4, .9); if (abs(t - 2.) < .5) return vec3(3.4, 1.4, .9); if (abs(t - 5.) < .5) return vec3(2.4, 1.2, 1.); if (abs(t - 7.) < .5) return vec3(2.4, 1.3, .9); if (abs(t - 8.) < .5) return vec3(3., 1.4, .9); if (abs(t - 12.) < .5) return vec3(1.6, 1.2, 1.); if (abs(t - 14.) < .5) return vec3(2.4, 1.4, 1.); return vec3(0.); }
 void twFacade(out vec3 col, out float rough, out float metal, out vec3 emis) {
@@ -118,8 +119,10 @@ void twFacade(out vec3 col, out float rough, out float metal, out vec3 emis) {
   rough = finish < .5 ? .5 : finish < 1.5 ? .58 : .9;
   // 牆腳的髒污、女兒牆下的雨水痕：貼圖以外的大尺度深淺
   col *= mix(.78, 1., smoothstep(-.3, 1.8, v)) * mix(.93, 1., smoothstep(0., .9, abs(top - v)));
+  // 大樓款式（vRn.y：63＋款式＋16×種子；鐵窗顏色 -1～6 與騎樓內牆 15 用掉前面的號碼）
+  float twQ = floor(vRn.y + .5) - 63., twSt = twQ > .5 ? mod(twQ, 16.) : 0., twSd = twQ > .5 ? floor(twQ / 16.) / 255. : 0.;
   // 七層以上：小口磚分成直條兩色、底下一兩層貼石材。用牆色當亂數種子，同一棟四面一致。
-  if (twBit(flags, 256.) && !twBit(flags, 8.) && !twBit(flags, 16.) && !twBit(flags, 128.) && abs(win - 10.) > .5) {
+  if (twSt < .5 && twBit(flags, 256.) && !twBit(flags, 8.) && !twBit(flags, 16.) && !twBit(flags, 128.) && abs(win - 10.) > .5) {
     vec3 q = floor(sqrt(base) * 255. + .5); float h1 = twH3(q), h2 = twH3(q + 17.), h3 = twH3(q + 41.), bT = len / max(bays, 1.);
     float on = h2 < .62 ? step(mod(floor(s / bT) + floor(h1 * 7.), 2. + floor(h1 * 3.)), .5) : 0.;
     col *= mix(vec3(1.), h3 < .4 ? vec3(.56, .43, .35) : h3 < .72 ? vec3(.62, .62, .62) : vec3(.80, .70, .60), on);
@@ -131,12 +134,16 @@ void twFacade(out vec3 col, out float rough, out float metal, out vec3 emis) {
   if (F > 1.5 && v >= gh) { k = min(1. + floor((v - gh) / uh), F - 1.); z0 = gh + (k - 1.) * uh; fh = uh; }
   float cv = clamp((v - z0) / fh, 0., 1.), seed = vRn.x * 911.;
   vec2 g = vec2(sj, v / fh), gx = dFdx(g), gy = dFdy(g);
+  float nbT = len < 3. ? 0. : 2. * max(1., floor(len / 6.6 + .5)); bool twOn = twSt > .5 && v >= gh && F > 1.5;
+  float twU = (s / len - .5) * nbT, twFl = k + cv; vec2 twW = max(vec2(fwidth(s) / len * nbT, fwidth(v) / fh), 1e-4);
+  // 款式的開間比店面的開間窄：樓上的亮燈、窗片深淺都改照款式的開間算
+  if (twOn && nbT > 0.) { bw = len / nbT; sj = s / bw; j = min(floor(sj), nbT - 1.); cu = sj - j; }
   float r = twH3(vec3(j, k, seed)), rb = twH3(vec3(j, 91., seed)), rb2 = twH3(vec3(j, 47., seed)), r3 = twH3(vec3(j + 13., k, seed));
   bool side = abs(part - 2.) < .5, back = abs(part - 3.) < .5, commercial = part < .5;
   bool fCage = twBit(flags, 1.), fBands = twBit(flags, 2.), fAc = twBit(flags, 4.), fSchool = twBit(flags, 8.), fCivic = twBit(flags, 16.), fTemple = twBit(flags, 32.), fWood = twBit(flags, 64.), fHall = twBit(flags, 128.), fTall = twBit(flags, 256.), fSchoolFront = twBit(flags, 1024.), fSignEdge = twBit(flags, 2048.), fQuiet = twBit(flags, 4096.), fLobby = twBit(flags, 8192.);
   float layer = -1., type = -1.; vec3 tint = vec3(1.);
   // 每格畫哪一款：照 city-details.js 的規則（側牆少窗、背面小窗與管線、一樓店面／鐵捲門／住家門、樓上本戶窗型、少數改陽台外推）
-  if (fTemple) { layer = (!side && !back && k < .5 && fSignEdge && abs(j - floor(bays * .5)) < .5) ? 34. : 35.; }
+  if (twOn) layer = -1.; else if (fTemple) { layer = (!side && !back && k < .5 && fSignEdge && abs(j - floor(bays * .5)) < .5) ? 34. : 35.; }
   else if (side) { if (k > .5 && finish < 6.5 && r < (fSchool ? .5 : .46) && !fCivic) layer = r < .2 ? 26. : r < .36 ? 27. : 31.; }
   else if (back) { if (fSchool) { if (k > .5) { layer = 11.; tint = vTnt; } } else if (k > .5 && r > .55 && r < .88) { type = win; layer = type; tint = vTnt; } else if (r < .55) { float q = floor(r / .11); layer = q < .5 ? 26. : q < 1.5 ? 28. : q < 2.5 ? 29. : q < 3.5 ? 30. : 31.; } }
   else if (k < .5) {
@@ -165,6 +172,8 @@ void twFacade(out vec3 col, out float rough, out float metal, out vec3 emis) {
     float lum = dot(w.rgb, vec3(.3, .59, .11)) / max(w.a, .05);
     glass = textureGrad(tWinM, tc, dx, dy).r * w.a * (1. - smoothstep(.45, .75, lum));
   }
+  if (twOn) { vec3 tc, tg; float g0; vec3 fin = col / max(base, vec3(.02)); twTower(twSt, twSd, base, twU, twFl, F, twW, tc, g0, tg);
+    col = mix(tc * mix(vec3(1.), clamp(fin, .6, 1.4), twSt > 5.5 && twSt < 6.5 ? 0. : .75), tg, g0); glass = g0; layer = twSt > 5.5 && twSt < 6.5 ? 10. : (twSt < 1.5 || (twSt > 9.5 && twSt < 10.5)) && abs(twU) > 1. ? 1. : -1.; win = (twSt > 5.5 && twSt < 9.5) || twSt > 10.5 ? 10. : 1.; }
   // 鐵窗：圖集第 24 格的鐵窗網，罩在窗外（原本只畫最近 24～40 棟）
   if (fCage && k > .5 && type > -.5 && !side) { vec3 cg = twCage(type);
     if (cg.x > 0.) { float w = min(bw - .3, (cg.x + .3) * bw / 4.4) / bw, za = (cg.z - .15) / 3.2, zb = za + (cg.y + .3) / 3.2; vec2 q = vec2((cu - .5) / w + .5, (cv - za) / (zb - za));
@@ -356,7 +365,7 @@ function tw2Facade(fs) {
     fs = fs.replace(a, b);
   };
   const geo = TW2.cage && TW2.num("cageGeo", 0) > 0, f = (x) => (+x).toFixed(3);
-  if (TW2.arcade) need("  // 玻璃：反射天空；夜裡每格亂數亮燈（一樓店面亮得多）\n", `  if (vRn.y > 14.5) col *= mix(.86, .58, smoothstep(0., gh, v));
+  if (TW2.arcade) need("  // 玻璃：反射天空；夜裡每格亂數亮燈（一樓店面亮得多）\n", `  if (vRn.y > 14.5 && vRn.y < 15.5) col *= mix(.86, .58, smoothstep(0., gh, v));
   // 玻璃：反射天空；夜裡每格亂數亮燈（一樓店面亮得多）
 `);
   if (geo) need("    else { vec3 t = texture(tVSign,", `    else if (part > 10.5) { vec4 c = texture(tWin, vec3(vSV.x, 1. - vSV.y, 24.)); col = base * .2 * (1. - c.a) + c.rgb * base; rough = .6; }

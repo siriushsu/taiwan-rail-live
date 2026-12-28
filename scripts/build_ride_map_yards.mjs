@@ -14,10 +14,10 @@ import path from 'node:path';
 import os from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
-import {STEP, BACK, ahead, smooth, valueAt, loadCab, readYards, readJoints, joined, variants, section, axis, onAxis, sceneFactory, loadNetwork, usedSet, projectWays, buildChains, wayTable, sceneTracks, place, chainAt, loadPlatforms, overrun, seats, tm2, loadGround, groundBeside} from './lib/ride-map-yards.mjs';
+import {STEP, BACK, ahead, smooth, valueAt, loadCab, readYards, readJoints, joined, variants, section, axis, onAxis, sceneFactory, loadNetwork, usedSet, projectWays, buildChains, wayTable, sceneTracks, place, chainAt, loadPlatforms, overrun, seats, tm2, beforeMove, loadGround, groundBeside} from './lib/ride-map-yards.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const USED = ROOT + '/scripts/fixtures/ride-map-used-tracks-1214-1220.json';
+const USED = ROOT + '/scripts/fixtures/ride-map-used-tracks-1214-1220.json', PARKED = ROOT + '/scripts/fixtures/ride-parked-ways.json';   // 一週內走過的股道、停著車的側線
 const TOL = .5;       // 橫距差在這以內視為已經有股道
 const MATCH = 3;      // 既有側線與走過的股道差在這以內（且持續 50 m 以上），視為同一股
 const DRIFT = .35;    // 同一股但位置差超過這個值，改用地圖的位置重畫
@@ -34,6 +34,8 @@ const MARGIN = 120;   // 計算範圍比輸出的兩端各多這麼長，範圍�
 
 const args = process.argv.slice(2), option = name => { const i = args.indexOf(name); return i < 0 ? null : args[i + 1]; };
 const GROUND = loadGround(option('--ground'));
+// 端點互相對齊預設兩輪。三條側線互接、兩輪還差十幾公分的站間在這裡多給幾輪。
+const SETTLE = {'tra-west-south-a/7': 20};
 
 // 走過的股道若停在半路，沿最直的方向接到下一股走過的股道或軌道盡頭。
 export function connected(net, used) {
@@ -69,8 +71,8 @@ function level(v, w, step) {
 }
 
 // 一個站間場景：回傳要拿掉的既有側線序號與要加上的折線。platforms 是起訖站的月台尺寸，idle 是沒走過的股道，
-// fresh 表示既有側線已換過座標，全部重出。
-export function buildScene(t, net, chains, table, old, platforms, idle = [], fresh = false) {
+// fresh 表示既有側線已換過座標，全部重出；shifted(起, 迄) 問這一段的本線有沒有往旁邊搬到地圖的股道上；搬過的，旁邊沒走過的側線也一起對到地圖，間距才對得起來。
+export function buildScene(t, net, chains, table, old, platforms, idle = [], fresh = false, shifted = () => false) {
   const range = {from: -BACK - MARGIN, to: t.length + ahead(t) + MARGIN, old, reach: overrun(t, platforms)}, S = sceneTracks(t, net, chains, table, range), R = S.rows, n = R.length, first = R[0].r, base = t.a.s, notes = [];
   const cellOf = r => Math.max(0, Math.min(n - 1, Math.round((r - first) / STEP)));
   // 不能動的股道：本線、主程式會畫的鄰股、view.js 寫死的站場。
@@ -246,14 +248,14 @@ export function buildScene(t, net, chains, table, old, platforms, idle = [], fre
   };
   // 既有側線原本就跟旁邊的鄰股疊在一起（不到 2.2 m、合計 60 m 以上），地圖上卻隔得開的，先搬到地圖的位置。
   const squeezed = l => { let c = 0; for (let i = l.a; i <= l.b; i++) { const v = pairs[l.k][i]; if (v && !v.used && [...fixed].some(([id, x]) => id !== 'own' && Math.abs(l.x[i] - x[i]) < 2.2 && Math.abs(l.x[i] + v.e - x[i]) >= 2.6)) c++; } return c >= 30; };
-  const tight = lines.filter(l => l.src === 'old' && squeezed(l)); tight.forEach(seat); if (tight.length) for (let k = 0; k < 2; k++) for (const l of lines) attach(l);
+  const tight = lines.filter(l => l.src === 'old' && (shifted(R[l.a].r, R[l.b].r) || squeezed(l))); tight.forEach(seat); if (tight.length) for (let k = 0; k < 2; k++) for (const l of lines) attach(l);
   for (let pass = 0; pass < 4; pass++) {
     relax(); const moved = lines.filter(l => l.src === 'old' && !l.seated && l.x.some((x, i) => Math.abs(x - l.x1[i]) > .1)); if (!moved.length || pass === 3) break;
     for (const l of lines) { l.x = l.x1; l.tips = l.tips1; } for (const l of moved) seat(l); for (let k = 0; k < 2; k++) for (const l of lines) attach(l);
   }
   // 位置沒變的既有側線不重出，端點原有的小誤差照舊；要重出的就接準。
   const moved = l => fresh || l.src !== 'old' || l.grown || l.x.some((x, i) => Math.abs(x - l.x0[i]) >= .03);
-  for (let k = 0; k < 2; k++) for (const l of lines) { if (moved(l)) for (const e of l.ends) if (e) e.off = 0; attach(l); }
+  for (let k = 0; k < (SETTLE[t.key] || 2); k++) for (const l of lines) { if (moved(l)) for (const e of l.ends) if (e) e.off = 0; attach(l); }
 
   // 高度：主程式的鄰股各有自己的高度，和本線可差到幾公尺。補畫的股道取左右兩股之間的內插，最外側的跟著隔壁那股
   // （隔得遠就回到本線高度），沿線平滑後，再推進「不蓋住隔壁鋼軌、也不被隔壁道床蓋住」的範圍；兩者衝突時以不蓋住隔壁為準。
@@ -323,20 +325,26 @@ export const moveYards = (L, V, i, old) => old.flatMap(line => {
   return parts.map(([u, v]) => out.slice(u, v + 1)).filter(p => p.length > 1 && p.at(-1)[0] - p[0][0] > 8 && Math.max(...p.map(q => Math.abs(q[1]))) > 2.9);
 });
 
+// 這個站間的既有側線，照現在的中心線量。fresh＝換過座標（共用路徑，或本線後來往旁邊搬過），車包裡的那幾條全部換掉重出。
+export const packYards = (L, V, i, old, ends) => {
+  const s = L.stations[i].s, at = old.flat().map(p => p[0]), was = at.length ? beforeMove(ROOT, L, s + Math.min(...at), s + Math.max(...at)) : null, fresh = !!ends || !!was;
+  return {fresh, shifted: (a, b) => !ends && !!was?.moved.some(([p, q]) => s + b > p && s + a < q), base: fresh ? moveYards(was || L, V, i, old) : old};
+};
+
 async function work(ids, file) {
-  const cab = loadCab(ROOT), net = await loadNetwork(ROOT), {edges} = connected(net, usedSet(USED)), yards = readYards(ROOT), scene = sceneFactory(ROOT, cab, {yards: {}}), plan = loadPlatforms(ROOT), out = {}, spots = variants(cab, readJoints(ROOT)), stops = JSON.parse(fs.readFileSync(USED, 'utf8')).stops.map(p => tm2(...p));
+  const cab = loadCab(ROOT), net = await loadNetwork(ROOT), {edges} = connected(net, usedSet(USED, PARKED)), yards = readYards(ROOT), scene = sceneFactory(ROOT, cab, {yards: {}}), plan = loadPlatforms(ROOT), out = {}, spots = variants(cab, readJoints(ROOT)), stops = JSON.parse(fs.readFileSync(USED, 'utf8')).stops.map(p => tm2(...p));
   const rail = L => { const P = projectWays(L, net); return {chains: buildChains(net, P, edges), idle: buildChains(net, P, new Map([...P].map(([k, e]) => [k, new Set([...e.keys()].filter(i => !edges.get(k)?.has(i)))]))), table: wayTable(P)}; };
-  const one = (t, {chains, idle, table}, old, ends) => {
+  const one = (t, {chains, idle, table}, {base: old, fresh, shifted}, ends) => {
     // 停車點離站點很遠的車站，月台會搬過去：那裡也要讓出來
-    const at = move => plan(t.id, t.i, ends ? {yardsMap: {[t.key]: [old]}} : {yards1221: yards}, ends, move).map(p => ({...p, width: p.widths().center})), far = k => [...new Set(seats(cab.line(t.id), t.i + k, stops).map(d => Math.round(d / 5) * 5))].filter(Boolean);
-    const platforms = [...at(), ...far(0).map(d => at([d, 0])[0]), ...far(1).map(d => at([0, d])[1])], q = buildScene(t, net, chains, table, old, platforms, idle, !!ends);
-    if (ends) q.drop = [...(yards[t.id + '/' + t.i] || []).keys()]; if (!q.lines.length && !q.drop.length && !ends) return;
+    const at = move => plan(t.id, t.i, fresh ? {yardsMap: {[t.key]: [old]}} : {yards1221: yards}, ends, move).map(p => ({...p, width: p.widths().center})), far = k => [...new Set(seats(cab.line(t.id), t.i + k, stops).map(d => Math.round(d / 5) * 5))].filter(Boolean);
+    const platforms = [...at(), ...far(0).map(d => at([d, 0])[0]), ...far(1).map(d => at([0, d])[1])], q = buildScene(t, net, chains, table, old, platforms, idle, fresh, shifted);
+    if (fresh) q.drop = [...(yards[t.id + '/' + t.i] || []).keys()]; if (!q.lines.length && !q.drop.length && !ends) return;
     out[t.key] = {drop: q.drop, add: q.lines.map(l => simplify(l.pts, .04).map(([r, x, y]) => [round(r, 10), round(x, 100), ...(round(y, 20) ? [round(y, 20)] : [])])), info: q.lines.map(l => ({src: l.src, ways: l.ways, ends: l.kinds, worst: l.worst && round(l.worst, 100), shift: round(l.shift, 100)})), notes: q.notes};
   };
   for (const id of ids) {
     const L = cab.line(id), own = rail(L);
-    for (let i = 0; i < L.stations.length - 1; i++) one(scene(id, i), own, yards[id + '/' + i] || []);
-    for (const {i, ends} of spots.filter(v => v.line === id)) { const t = scene(id, i, ends); one(t, rail(t.L), moveYards(L, t.L, i, yards[id + '/' + i] || []), ends); }
+    for (let i = 0; i < L.stations.length - 1; i++) one(scene(id, i), own, packYards(L, L, i, yards[id + '/' + i] || []));
+    for (const {i, ends} of spots.filter(v => v.line === id)) { const t = scene(id, i, ends); one(t, rail(t.L), packYards(L, t.L, i, yards[id + '/' + i] || [], ends), ends); }
   }
   fs.writeFileSync(file, JSON.stringify(out));
 }

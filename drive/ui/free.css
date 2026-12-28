@@ -13,7 +13,7 @@
 .fm-cells i { border-radius: 2px; background: linear-gradient(90deg, var(--cell, var(--gold)) calc(100% * var(--n, 0)), var(--line-faint) 0); }
 .fm-level strong { color: var(--ink-strong); font-size: 34px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
 .fm-level small { margin-left: 2px; color: var(--muted); font-size: 15px; }
-.fm-level em { margin-left: auto; padding: 1px 8px; border-radius: var(--r-pill); background: var(--ok); color: #fff; font-size: 16px; font-style: normal; font-weight: 900; animation: fm-in .35s cubic-bezier(.2, .9, .3, 1.4); }
+.fm-level em { margin-left: auto; padding: 1px 8px; border-radius: var(--r-pill); background: #1b8448; color: #fff; font-size: 16px; font-style: normal; font-weight: 900; animation: fm-in .35s cubic-bezier(.2, .9, .3, 1.4); }
 .fm-level em[data-good=poor] { background: var(--gold); color: #2b2005; }
 .fm[data-state=reach] { --cell: var(--ok); }
 .fm:is([data-state=thin], [data-state=dry]) { --cell: var(--red); }

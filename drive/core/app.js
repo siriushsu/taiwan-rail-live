@@ -1,12 +1,12 @@
 // 放在軌島 App 裡時跟 App 傳話。不在 App 裡時 inApp 是 false，其他都沒有作用。
-// App 開頁時給：{ account: { uid, pass }, progress 上次存的紀錄, music: { playing, title, vol }, safe: [上, 右, 下, 左] }（iPhone 放在最外層的 RAIL_DRIVE，Android 向 RailRideHost.drive() 要）
+// App 開頁時給：{ account: { uid, pass }, progress 上次存的紀錄, music: { playing, title, vol }, safe: [上, 右, 下, 左], photo 開車時收不收圖片，舊版 App 沒有 }（iPhone 放在最外層的 RAIL_DRIVE，Android 向 RailRideHost.drive() 要）
 // App → 這裡：RailDrive(名稱, 內容)。back 按了返回；pause App 自己的頁面蓋上來了；account、music、safe 同上；reply 回答 call()
 // 這裡 → App：post({ type, ... })。loaded 程式跑起來了；ready 第一個畫面好了；back 離開；pass 看通行證；login 登入；
-//   music { op: 'toggle' | 'next' | 'open' | 'duck' | 'mute' | 'volume' }；keep { value } 紀錄；share { text, url }；cloud { op: 'get' | 'put' } 帳號裡的紀錄
+//   music { op: 'toggle' | 'next' | 'open' | 'duck' | 'mute' | 'volume' }；keep { value } 紀錄；share { text, url }；photo { name, data } 成績圖，base64；cloud { op: 'get' | 'put' } 帳號裡的紀錄
 const ios = globalThis.webkit?.messageHandlers?.railRide, android = globalThis.RailRideHost;
 const q = new URLSearchParams(globalThis.location?.search);
 
-export const inApp = !!(ios || android);
+export const inApp = !!(ios || android), onIOS = !!ios;
 /** 從哪裡進來、離開要回哪裡：map 地圖、ride 列車視角、more 選單 */
 export const home = inApp ? q.get('home') || 'more' : null;
 export const boot = inApp && (globalThis.top?.RAIL_DRIVE ?? parse(android?.drive?.())) || {};

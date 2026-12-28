@@ -106,6 +106,10 @@
   X-Frame-Options: SAMEORIGIN
   Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com https://www.gstatic.com https://apis.google.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https://tiles.railisland.tw; font-src 'self' data:; frame-src 'self' https://railisland.firebaseapp.com; worker-src 'self' blob:; manifest-src 'self'; connect-src 'self' https://cloudflareinsights.com https://*.googleapis.com https://api.revenuecat.com https://tiles.openfreemap.org https://ibasemaps-api.arcgis.com https://railisland-metro-core.sirius1984.workers.dev https://tiles.railisland.tw
 
+# 教學模式試用版：給拿到網址的老師用，先不讓搜尋引擎收錄。
+/teach/*
+  X-Robots-Tag: noindex
+
 # 地圖頁換上、換下列車視角時經過的轉接頁。這條跟地圖頁不同，瀏覽器進出都會換程序，舊頁的記憶體才會馬上放掉。
 /ride/relay/
   Cross-Origin-Opener-Policy: same-origin

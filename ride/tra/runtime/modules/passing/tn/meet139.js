@@ -6,8 +6,8 @@ const BASE = new URL("../../../fleet/", import.meta.url);
 const q = new URLSearchParams(location.search);
 if (q.get("train136") !== "0" && !globalThis.train136) {
   try {
-    const m = await import("../../../fleet/c137/train136.mjs");
-    globalThis.train136 = { make: m.make, dimensions: m.dimensions };
+    const [m, { dressed }] = await Promise.all([import("../../../fleet/c137/train136.mjs"), import("../../outside/dressed.mjs")]);
+    globalThis.train136 = dressed(m);
   } catch (e) {
     console.warn("A9 載入正式車身失敗，改用內建車模", e);
   }
@@ -213,7 +213,7 @@ function hudLine() {
   hud.id = "meet90";
   hud.setAttribute("role", "status");
   const top = document.getElementById("rideTop50");
-  hud.style.cssText = "font-size:12px;line-height:1.4;padding:4px 8px 4px 7px;border-radius:8px;border-left:3px solid #f6c445;background:#0c192ae8;color:#fafbfd;box-shadow:0 1px 8px #08172525;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:fit-content;max-width:100%;min-width:0;pointer-events:none;opacity:0;transition:opacity .35s";
+  hud.style.cssText = "font-size:12px;line-height:1.4;padding:4px 8px;border-radius:6px;border:1.5px solid var(--gold);background:var(--paper);color:var(--ink-strong);font-weight:700;box-shadow:0 1px 0 var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:fit-content;max-width:100%;min-width:0;pointer-events:none;opacity:0;transition:opacity .35s";
   if (top) {
     hud.style.gridColumn = "1 / -1";
     hud.style.gridRow = "3";
@@ -363,6 +363,7 @@ export async function mount90(scene, trip, old) {
         const r = await maker(spec);
         if (r && r.cars?.length === tr.cars.length) {
           tr.custom = r;
+          r.size?.(tr.model, tr.cars.map((c) => c.p));
           r.cars.forEach((c) => {
             c.object.matrixAutoUpdate = false;
             g.add(c.object);
@@ -621,6 +622,7 @@ export async function mount90(scene, trip, old) {
       tr.group.visible = true;
       const side = (tr.dir < 0 ? 1 : -1) * (G.sys === "metro" ? -1 : 1);
       if (tr.custom) {
+        const half = tr.model.lengthM / 2 + 7;
         let off = 0;
         for (const [ci, c] of tr.cars.entries()) {
           const len = c.p.lengthM, mid = L.sNose + L.back * (off + len / 2);
@@ -644,8 +646,9 @@ export async function mount90(scene, trip, old) {
           o.matrix.makeBasis(x, y, z).setPosition(new T.Vector3().lerpVectors(a, b, 0.5));
           o.matrixWorldNeedsUpdate = true;
           o.visible = true;
+          o.userData.rail = [mid, (L.back > 0 ? -1 : 1) * (c.p.flip ? -1 : 1)];
         }
-        tr.custom.update?.({ night: night.value, rain: wet.value, tunnel: lit.value, shade: shade.value, eye });
+        tr.custom.update?.({ night: night.value, rain: wet.value, tunnel: lit.value, shade: shade.value, eye, halt: [-half, half, trip.length - half, trip.length + half] });
         if (tr.dir < 0 && !L.p.dwell) {
           const d = Math.abs(L.sNose - eye);
           if (d < best && d < 400) {

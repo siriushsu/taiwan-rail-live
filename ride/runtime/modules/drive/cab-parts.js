@@ -595,7 +595,7 @@
       this.name('screen', this.place(o), draw, '', Math.min(w, h)/2);
       if (edge) this.block({...o, size:[w + 2*edge, h + 2*edge, d], r:.008, color:frame, gloss:.35});
       this.screens.push({w, h, px, hz, m:this.place({...o, lift:(o.lift || 0) + (edge ? d : 0) + .0009}), draw(c, s) {
-        c.fillStyle = back; c.fillRect(0, 0, w*1000, h*1000); paint(c, s, w*1000, h*1000, o);
+        c.fillStyle = back; c.fillRect(0, 0, w*1000, h*1000); paint(c, s, w*1000, h*1000, s.cars && o.cars ? {...o, cars:s.cars} : o);   // 自己設計的車照它的節數
       }});
     }
 

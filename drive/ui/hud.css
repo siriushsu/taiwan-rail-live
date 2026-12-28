@@ -63,7 +63,7 @@
 
 .dh-alert { position: absolute; z-index: 1; left: var(--cx, 50%); top: calc(var(--y) + var(--m1, 0px)); transform: translateX(-50%); width: max-content; max-width: min(420px, var(--mid)); text-align: center; padding: 5px 14px; border-radius: 10px; background: #ffe7a3; color: #2b2100; border: 2px solid #7a5a00; }
 .dh-alert b { display: block; font-size: 16px; }
-.dh-alert:is([data-kind=service], [data-kind=emergency]) { background: #b3261a; color: #fff; border-color: #fff; }
+.dh-alert:is([data-kind=service], [data-kind=emergency]) { background: #a92c1d; color: #fff; border-color: #fff; }
 
 /* 接下來會遇到的事：收著只有最近的一件，點開由近到遠列出來 */
 .dh-strip { position: relative; flex: none; display: grid; align-content: center; gap: 4px; min-height: 48px; max-width: 100%; padding: 3px 30px 3px 6px; color: inherit; font: inherit; text-align: left; pointer-events: auto; cursor: pointer; }

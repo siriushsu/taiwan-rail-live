@@ -937,7 +937,7 @@
  },
  {
   "id": "mingri",
-  "name": "鳴日號・經典車頭",
+  "name": "E405・黑橘電力機車",
   "family": "electric",
   "detail": "黑色車身橘色塗裝 · 兩端塗裝不同 · 金色圓徽",
   "features": [
@@ -1214,7 +1214,7 @@
  },
  {
   "id": "mingricoach",
-  "name": "鳴日號・客車",
+  "name": "黑橘客車",
   "family": "coach",
   "detail": "深色上半 · 橘色下半與橘細線 · 寬窗夾白框小窗",
   "features": [
@@ -2216,5 +2216,141 @@
   ],
   "note": "參考照片僅供外觀比對，未封裝成貼圖。所有模型為 Q 版估製；車底與局部設備仍有簡化。",
   "thumbnail": "models/ck101/renders/thumb.webp"
+ },
+ {
+  "id": "bh35",
+  "name": "P35BH 石斗車",
+  "family": "coach",
+  "detail": "黑色鋼斗 · 側面一整排卸料門 · 斗裡裝滿石料",
+  "features": [
+   "代號 BH 是石斗車；P 代表貨主自備車。車上裝的是水泥原料用的石料，卸貨時打開兩側下方的卸料門。",
+   "照片裡的車身標記是空車 18 噸、重車 53 噸。"
+  ],
+  "metadata": "models/bh35/bh35.model.json",
+  "blend": "models/bh35/bh35.blend",
+  "glb": "models/bh35/bh35.glb",
+  "hero": "models/bh35/renders/hero.png",
+  "sources": [
+   {
+    "label": "Wikimedia Commons／Winertai（CC BY-SA 3.0）",
+    "url": "https://commons.wikimedia.org/wiki/File:TRA_P35BH1032_of_Taiwan_Cement_20120906.jpg"
+   },
+   {
+    "label": "Wikimedia Commons／玄史生（CC BY-SA 3.0）",
+    "url": "https://commons.wikimedia.org/wiki/File:TPC_P35H22073_Coal_Wagon_in_Taoyuan_Station_20101002a.jpg"
+   }
+  ],
+  "note": "參考照片僅供外觀比對，未封裝成貼圖。所有模型為 Q 版估製；車底與局部設備仍有簡化。",
+  "thumbnail": "models/bh35/renders/thumb.webp"
+ },
+ {
+  "id": "ch35",
+  "name": "P35CH 水泥斗車",
+  "family": "coach",
+  "detail": "淺灰密閉車體 · 車頂四個圓形裝料口 · 底部漏斗卸料",
+  "features": [
+   "代號 CH 是水泥斗車；P 代表貨主自備車。水泥從車頂的圓形裝料口灌入，由底部漏斗卸出。",
+   "照片裡的 P35CH2509 車身標記皮重 16.70 噸、載重 35 噸。"
+  ],
+  "metadata": "models/ch35/ch35.model.json",
+  "blend": "models/ch35/ch35.blend",
+  "glb": "models/ch35/ch35.glb",
+  "hero": "models/ch35/renders/hero.png",
+  "sources": [
+   {
+    "label": "Wikimedia Commons／Solomon203（CC BY-SA 3.0）",
+    "url": "https://commons.wikimedia.org/wiki/File:TRA_P35CH2509_passing_Baifu_Station_20130926.jpg"
+   }
+  ],
+  "note": "參考照片僅供外觀比對，未封裝成貼圖。所有模型為 Q 版估製；車底與局部設備仍有簡化。",
+  "thumbnail": "models/ch35/renders/thumb.webp"
+ },
+ {
+  "id": "n35",
+  "name": "35N 穀斗車",
+  "family": "coach",
+  "detail": "米白車身 · 兩端斜底 · 弧形車頂上有長形裝料口",
+  "features": [
+   "35N23000 型穀斗車在 1974 到 1979 年由台灣機械公司製造，共 250 輛；載重 35 噸，車長 13.4 公尺，最高時速 75 公里。",
+   "常把穀物從臺中港送到富岡。"
+  ],
+  "metadata": "models/n35/n35.model.json",
+  "blend": "models/n35/n35.blend",
+  "glb": "models/n35/n35.glb",
+  "hero": "models/n35/renders/hero.png",
+  "sources": [
+   {
+    "label": "Wikimedia Commons／SSR2000（CC BY-SA 3.0）",
+    "url": "https://commons.wikimedia.org/wiki/File:TRA_35N23236.JPG"
+   }
+  ],
+  "note": "參考照片僅供外觀比對，未封裝成貼圖。所有模型為 Q 版估製；車底與局部設備仍有簡化。",
+  "thumbnail": "models/n35/renders/thumb.webp"
+ },
+ {
+  "id": "c35",
+  "name": "35C 篷車",
+  "family": "coach",
+  "detail": "黑色車體配弧形車頂 · 兩側各兩扇大拉門",
+  "features": [
+   "代號 C 是篷車，怕雨淋的貨物裝在裡面，從兩側拉門進出。",
+   "35C23000 型在 1981 年由臺灣機械公司製造 60 輛；照片車身標記皮重 18.40 噸、載重 35 噸。"
+  ],
+  "metadata": "models/c35/c35.model.json",
+  "blend": "models/c35/c35.blend",
+  "glb": "models/c35/c35.glb",
+  "hero": "models/c35/renders/hero.png",
+  "sources": [
+   {
+    "label": "Wikimedia Commons／Solomon203（CC BY-SA 3.0）",
+    "url": "https://commons.wikimedia.org/wiki/File:TRA_35C23055_20131026.JPG"
+   }
+  ],
+  "note": "參考照片僅供外觀比對，未封裝成貼圖。所有模型為 Q 版估製；車底與局部設備仍有簡化。",
+  "thumbnail": "models/c35/renders/thumb.webp"
+ },
+ {
+  "id": "f35",
+  "name": "35F 平車",
+  "family": "coach",
+  "detail": "木板車面配側立柱 · 這一趟載鋼軌和水泥枕",
+  "features": [
+   "代號 F 是平車，沒有車壁，適合載長的、大的東西。",
+   "35F20000 型在 1974 到 1975 年由唐榮臺北機械廠製造 180 輛，載重 35 噸。車庫讓它載一趟鋼軌和水泥枕。"
+  ],
+  "metadata": "models/f35/f35.model.json",
+  "blend": "models/f35/f35.blend",
+  "glb": "models/f35/f35.glb",
+  "hero": "models/f35/renders/hero.png",
+  "sources": [
+   {
+    "label": "Wikimedia Commons／Chi-Hung Lin（CC BY-SA 2.0）",
+    "url": "https://commons.wikimedia.org/wiki/File:TRA_35F20106_20160122.jpg"
+   }
+  ],
+  "note": "參考照片僅供外觀比對，未封裝成貼圖。所有模型為 Q 版估製；車底與局部設備仍有簡化。",
+  "thumbnail": "models/f35/renders/thumb.webp"
+ },
+ {
+  "id": "ck3",
+  "name": "3CK 篷守車",
+  "family": "coach",
+  "detail": "兩軸小黑車 · 一端開放平台與黃黑斜紋端板 · 掛在貨物列車最後",
+  "features": [
+   "3CK1500 型篷守車在 1966 到 1967 年由臺北機廠製造 100 輛；皮重 10.5 噸、載重 3 噸，車長 7.85 公尺，最高時速 75 公里。",
+   "掛在貨物列車最後一節，當車長的辦公室；現在部分貨列改在最後一節掛尾燈號誌、不掛守車。"
+  ],
+  "metadata": "models/ck3/ck3.model.json",
+  "blend": "models/ck3/ck3.blend",
+  "glb": "models/ck3/ck3.glb",
+  "hero": "models/ck3/renders/hero.png",
+  "sources": [
+   {
+    "label": "Wikimedia Commons／SSR2000（CC BY-SA 3.0）",
+    "url": "https://commons.wikimedia.org/wiki/File:TRA_3CK1573_at_Checheng_Station_20100604.jpg"
+   }
+  ],
+  "note": "參考照片僅供外觀比對，未封裝成貼圖。所有模型為 Q 版估製；車底與局部設備仍有簡化。",
+  "thumbnail": "models/ck3/renders/thumb.webp"
  }
 ]

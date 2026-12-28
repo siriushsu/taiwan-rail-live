@@ -333,8 +333,22 @@
       const engine = trip.id.startsWith("tra-") ? import("./runtime/three.js") : import("../all/runtime/three.js");
       Promise.all([request, engine]).then(([model, T]) => {
         if (!model) return;
-        const {position:p, color, index, ground} = model;
-        const ox = model.east-east, oz = north-model.north;
+        const {position:src, color, ground} = model;
+        let p = src, index = model.index;
+        // 月台照實際寬度畫之後，牆會壓進月台的站房整棟挪開（branch.js 的 hall），只挪這個場景。
+        const site = trip.id.startsWith("tra-") ? window.RideBranch?.SITES[station.code] : null;
+        const [out = 0, on = 0, back] = [site?.hall || 0].flat(), way = (site?.at[2] || 0)*Math.PI/180, sn = Math.sin(way), cs = Math.cos(way);
+        // 整塊封死、跟實景不合的部分不畫（branch.js 的 drop）
+        if (site?.drop) {
+          const bad = i => { const e = model.east+src[3*i]-site.at[0], n = model.north+src[3*i+1]-site.at[1], m = e*sn+n*cs, r = e*cs-n*sn, y = src[3*i+2]-ground; return site.drop.findIndex(([a,b,c,d,lo,hi]) => m>a && m<b && r>c && r<d && y>lo && y<hi); };
+          index = Array.from(index).filter((v,k,all) => { const j = k-k%3, q = bad(all[j]); return q<0 || bad(all[j+1])!==q || bad(all[j+2])!==q; });
+        }
+        const ox = model.east-east+out*cs+on*sn, oz = north-model.north+out*sn-on*cs;
+        if (back) {   // 轉半圈：站房在軌道另一側
+          const mid = k => { let a=Infinity, b=-Infinity; for (let i=k; i<src.length; i+=3) { a=Math.min(a,src[i]); b=Math.max(b,src[i]); } return a+b; };
+          const X = mid(0), Y = mid(1);
+          p = src.map((v,i) => i%3===0 ? X-v : i%3===1 ? Y-v : v);
+        }
         const center = frame(trip,s);
         // 冬山、汐止的站房位於高架軌道下方，僅收低垂直比例讓簷口止於梁底。
         const topLimit = ({"7150":6.52,"0960":6.14})[station.code];

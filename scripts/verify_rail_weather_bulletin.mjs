@@ -2501,8 +2501,10 @@ try {
           await page.evaluate(() => scrollTo(0, 0));
           await page.screenshot({ path: path.join(outDir, `${name}-${width}-status.png`), fullPage: true });
           await page.clock.setSystemTime(new Date('2026-10-25T00:01:00+08:00'));
+          await page.clock.runFor(61000);
+          assert.match(await page.locator('#ageNote').innerText(), /已過適用日期/, '開著沒關的頁面跨過適用日期要提醒');
           await page.reload();
-          assert.match(await page.locator('#ageNote').innerText(), /已過適用日期/);
+          await page.waitForURL('**/rail-status.html'); // 過期後重新打開，直接到現行的營運整理
           if (width === 375) {
             const languageTitles = {
               en: "Typhoon Champi | Oct 24: Danhai headway and suspension information conflict on the official homepage",

@@ -22,7 +22,8 @@ export function createTimetable(run) {
   const list = h('div', { class: 'ds-rows' }, h('table', null,
     h('thead', null, h('tr', null, [t('table.station'), t('table.arr'), t('table.dep'), t('table.diff')].map((x) => h('th', { scope: 'col' }, x)))), h('tbody', null, rows)));
   const el = h('section', { class: 'ds-table', 'aria-label': t('main.table'), hidden: true },
-    h('header', null, h('b', null, title), h('button', { type: 'button', 'aria-label': t('table.close'), onclick: () => { el.hidden = true; } }, '×')), list);
+    h('header', null, h('b', null, title), h('button', { type: 'button', 'aria-label': t('table.close'), onclick: () => { el.hidden = true; } })), list);
+  el.querySelector('header button').innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   document.body.append(el);
   let now = 0, plate = null;
   const show = () => rows.forEach((r, i) => { r.classList.toggle('done', i <= now); r.classList.toggle('next', i === now + 1); });

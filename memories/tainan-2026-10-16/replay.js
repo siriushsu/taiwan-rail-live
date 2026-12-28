@@ -111,7 +111,7 @@ try{
  const byArrival=[...data.trains].filter(tr=>tr.stops.length).sort((a,b)=>anchorStop(a).arrSec-anchorStop(b).arrSec);
  // 下拉選單最上方固定兩班重點車（地面最後一班、最後南下），其餘照到臺南的時間排。
  const pinned=['last-ground','last-south'].map(k=>byArrival.find(t=>t.mark===k)).filter(Boolean),markMap=Object.fromEntries(pinned.map(t=>[t.mark,{id:t.id,train:t.train}]));
- for(const tr of [...pinned,...byArrival.filter(t=>!pinned.includes(t))]){const o=document.createElement('option');o.value=tr.id;o.textContent=(MARK_NAME[tr.mark]?'★ '+MARK_NAME[tr.mark]+' · ':'')+clock(cleanSec(anchorStop(tr).arrSec)).slice(0,5)+' · '+tr.train+' '+tr.typeName+' '+tr.direction+(tr.timing==='scheduled'?' · 表定':'');$('train').append(o);}
+ for(const tr of [...pinned,...byArrival.filter(t=>!pinned.includes(t))]){const o=document.createElement('option');o.value=tr.id;o.textContent=(MARK_NAME[tr.mark]?MARK_NAME[tr.mark]+' · ':'')+clock(cleanSec(anchorStop(tr).arrSec)).slice(0,5)+' · '+tr.train+' '+tr.typeName+' '+tr.direction+(tr.timing==='scheduled'?' · 表定':'');$('train').append(o);}
  function sample(tr,sec){const segment=tr.spans.find(s=>sec>=s.start&&sec<=s.start+s.s.length-1);if(!segment)return null;const f=sec-segment.start,i=Math.min(segment.s.length-1,Math.floor(f)),s=segment.s[i]+((segment.s[i+1]??segment.s[i])-segment.s[i])*(f-i),path=paths[segment.route],p=path.at(s);if(!p)return null;return {path,s,coordinate:p.coordinate,route:segment.route};}
  function updateTime(){const s=Math.floor(state.sec);$('clock').textContent=clock(s);$('timeline').value=s;if(document.activeElement!==$('time'))$('time').value=clock(s);refreshNight(s);}
  function jump(sec){state.sec=cleanSec(sec);updateTime();}
@@ -143,7 +143,7 @@ try{
  function openEvent(id){let li=null;for(const x of nightRows){const d=x.querySelector('.evd'),b=x.firstElementChild;if(!d||b.tagName!=='BUTTON')continue;const on=x.dataset.id===id;d.hidden=!on;b.setAttribute('aria-expanded',String(on));if(on)li=x;}
   const body=$('nightBody');if(!li||!body.clientHeight)return;const r=li.getBoundingClientRect(),n=li.querySelector('.evd').getBoundingClientRect(),h=body.clientHeight,vt=body.getBoundingClientRect().top+body.clientTop,vb=vt+h,top=r.height<=h||r.bottom-n.top>h?r.top:n.top;
   if(r.bottom>vb)body.scrollTop+=Math.min(r.bottom-vb,top-vt);else if(top<vt)body.scrollTop-=vt-top;syncNightMore();}
- function refreshNight(sec){let cur=-1;events.forEach((ev,i)=>{if(ev.t<=sec)cur=i;});nightRows.forEach((li,i)=>{const st=i<cur?'past':i===cur?'current':'future';if(li.dataset.state===st)return;li.dataset.state=st;const b=li.firstElementChild;if(b.tagName==='BUTTON'){if(st==='current')b.setAttribute('aria-current','true');else b.removeAttribute('aria-current');}li.querySelector('.mk').textContent=st==='past'?'✓':st==='current'?'●':'○';});}
+ function refreshNight(sec){let cur=-1;events.forEach((ev,i)=>{if(ev.t<=sec)cur=i;});nightRows.forEach((li,i)=>{const st=i<cur?'past':i===cur?'current':'future';if(li.dataset.state===st)return;li.dataset.state=st;const b=li.firstElementChild;if(b.tagName==='BUTTON'){if(st==='current')b.setAttribute('aria-current','true');else b.removeAttribute('aria-current');}});}
  // 點時間軸的列：畫面留在臺南站、不跟車，方位、仰角、縮放照按之前的（同「下一班到臺南」），那一列展開說明。臺南站的事件跳到事件前 LEAD 秒，看得到車進站或開出；
  // 其他站的事件（永康在畫面範圍外，保安在畫面南端）跳到事件那一刻，靠說明交代。窄版點了臺南站的事件就收起面板，讓人看到場景；其他站的事件不收，說明留在畫面上。
  // 寬版面板在側邊，不收。這個收合記成 nightAuto（不是使用者按的），換版面就失效。跟車卡當下就收（不等下一幀），展開的那一列才捲得到對的位置。

@@ -1074,7 +1074,7 @@ async function runMobileBoard(page, engine, width) {
       systemId: state.freqFollow.systemId, lineId: state.freqFollow.lineId, vehicleId: state.freqFollow.vehicleId }));
     assert.deepEqual(follow, { core: true, systemId: 'klrt', lineId: 'C', vehicleId }, `${tag} page.tap 必須跟同一 ID`);
     const expectedCard = vehicleId === CW_ID
-      ? { dir: '順行', next: '凱旋瑞田', status: '● 已依官方到站看板逐站倒數推算' }
+      ? { dir: '順行', next: '凱旋瑞田', status: '已依官方到站看板逐站倒數推算' }
       : { dir: '逆行', next: '輕軌機廠站', status: '官方資料暫時中斷，沿用最後一次官方位置' };
     await page.waitForFunction(expected => {
       const value = id => document.getElementById(id)?.textContent?.trim() || '';

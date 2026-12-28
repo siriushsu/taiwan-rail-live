@@ -1,6 +1,8 @@
 // 地圖餵資料時的鄰車。有哪幾班、在哪裡、走哪一股都由 convoy.mjs 照地圖算，這裡只負責車身與資訊列。
 import * as T from '../three.js'
 import {formationFor,assembleFormation} from './models/formations.js'
+// 資訊列上的專車車種
+const SPECIAL={blue:'藍皮解憂號',haifeng:'海風號',shanlan:'山嵐號',mingri:'E405＋黑橘客車',e500:'環島之星'}
 const GRID=5,FRONT=900,BEHIND=420,GONE=8000
 // 車身跨站間沿用，換景時搬到新場景
 const pool=new Map()
@@ -14,15 +16,16 @@ async function build(run,root,{manifest,names}){
  pool.set(run.no,tr)
  const man=await manifest(),line=globalThis.trip23.line
  const spec=formationFor({systemId:'tra_sched',carName:run.car,typeName:run.type,trainNo:run.train,stockId:run.stock,branchId:run.branch,namedId:run.named},'actual')
- // 車窗還沒有這款車身（藍皮、鳴日號這類專車）：用同樣節數的機車牽引客車代替，車次照標、車型不標
- const known=!!man.models[spec.id],plain=assembleFormation(known?spec:{...spec,id:'e200'},man),model=globalThis.train136?.dimensions?.(plain,line)??plain
- const made=await globalThis.train136?.make({model:model.id,line,name:names[model.id]||model.id,trainNo:run.train,type:run.type,destination:String(run.to).replace(/^臺/,'台'),reverse:!!model.reverse,express:/自強|莒光/.test(run.type),
+ // 專車（藍皮、鳴日、海風、山嵐、環島之星）沒有自己的編成表：節數照編組排，車身另外指定
+ const known=!!man.models[spec.id],look=known?undefined:spec.id,plain=assembleFormation(known?spec:{...spec,id:'e200'},man),model=globalThis.train136?.dimensions?.(plain,line)??plain
+ const made=await globalThis.train136?.make({model:model.id,look,line,name:names[model.id]||model.id,trainNo:run.train,type:run.type,destination:String(run.to).replace(/^臺/,'台'),reverse:!!model.reverse,express:/自強|莒光/.test(run.type),
   widthM:model.widthM,lengthM:model.lengthM,countBasis:model.countBasis,cars:model.parts.map(p=>({mesh:p.mesh,lengthM:p.lengthM,bodyLengthM:p.bodyLengthM,flip:!!p.flip}))})
  if(!made)throw Error('沒有車身 '+model.id)
  if(pool.get(run.no)!==tr){made.dispose();return}
+ made.size?.(model,model.parts)
  const g=new T.Group();g.name='鄰車 '+run.train;g.visible=false
  made.cars.forEach(c=>{c.object.matrixAutoUpdate=false;c.object.visible=false;g.add(c.object)})
- Object.assign(tr,{model,made,group:g,built:true,label:known?names[model.id]||model.id:null});(last?.root||root).add(g)
+ Object.assign(tr,{model,made,group:g,built:true,label:names[look||model.id]||SPECIAL[look]||(known?model.id:null)});(last?.root||root).add(g)
 }
 const drop=(no,tr)=>{pool.delete(no);tr.made?.dispose();tr.group?.removeFromParent()}
 
@@ -76,7 +79,7 @@ export function mount(scene,trip,old,kit,ride=globalThis.trip23){
    const tr=pool.get(c.key)
    if(!tr?.built)continue
    drawn.add(c.key);tr.group.visible=true
-   const {model,made}=tr,mirror=c.way
+   const {model,made}=tr,mirror=c.way,half=model.lengthM/2+7,halt=ride.still==null?[-half,half,trip.length-half,trip.length+half]:[ride.still-half,ride.still+half,ride.still-half,ride.still+half]
    let at=(c.front+c.rear)/2+mirror*model.lengthM/2
    model.parts.forEach((p,i)=>{
     const L=p.lengthM,m=at-mirror*L/2,v=.35*L,o=made.cars[i].object;at-=mirror*L
@@ -85,9 +88,9 @@ export function mount(scene,trip,old,kit,ride=globalThis.trip23){
     if(!c.inside(m+v)||!c.inside(m-v)||c.rock(m)){o.visible=false;return}
     place(m+v,la,c.dy(m+v),a);place(m-v,lb,c.dy(m-v),b)
     z.subVectors(a,b).normalize().multiplyScalar(p.flip?-mirror:mirror);x.crossVectors(up,z).normalize();y.crossVectors(z,x)
-    o.matrix.makeBasis(x,y,z).setPosition(mid.lerpVectors(a,b,.5));o.matrixWorldNeedsUpdate=true;o.visible=true
+    o.matrix.makeBasis(x,y,z).setPosition(mid.lerpVectors(a,b,.5));o.matrixWorldNeedsUpdate=true;o.visible=true;o.userData.rail=[m,p.flip?-mirror:mirror]
    })
-   made.update({night:s.night?1:0,rain:Math.min(1,s.rain||0),tunnel:trip.light47??+(trip.kind(eye)===2),shade:.38+.62*Math.max(0,Math.min(1,s.cover47??1)),eye})
+   made.update({night:s.night?1:0,rain:Math.min(1,s.rain||0),tunnel:trip.light47??+(trip.kind(eye)===2),shade:.38+.62*Math.max(0,Math.min(1,s.cover47??1)),eye,halt})
    // 對向行駛中的車頭位置，給風切聲用
    if(c.way<0&&c.v>1&&Math.abs(c.front-eye)<best){best=Math.abs(c.front-eye);nose=c.front}
   }

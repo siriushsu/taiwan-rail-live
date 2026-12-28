@@ -5,9 +5,16 @@ export default {
   'score.item.rules': ['守規則', 'Rules', 'ルール', '규칙'],
 
   'score.grade.you': ['優', 'Excellent', '優', '수'],
+  'score.grade.jiaTop': ['甲上上', 'Great++', '良++', '우++'],
+  'score.grade.jiaUp': ['甲上', 'Great+', '良+', '우+'],
   'score.grade.jia': ['甲', 'Great', '良', '우'],
+  'score.grade.jiaLow': ['甲下', 'Great−', '良−', '우−'],
+  'score.grade.yiTop': ['乙上', 'Good+', '可+', '미+'],
   'score.grade.yi': ['乙', 'Good', '可', '미'],
+  'score.grade.yiLow': ['乙下', 'Good−', '可−', '미−'],
+  'score.grade.bingTop': ['丙上', 'Fair+', '要努力+', '양+'],
   'score.grade.bing': ['丙', 'Fair', '要努力', '양'],
+  'score.grade.bingLow': ['丙下', 'Fair−', '要努力−', '양−'],
   'score.grade.ding': ['丁', 'Poor', '不可', '가'],
 
   'score.over': ['停過頭 {n} 公尺', 'Overshot by {n} m', '{n} m 行き過ぎ', '{n} m 지나침'],

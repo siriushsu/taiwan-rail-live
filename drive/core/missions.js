@@ -268,7 +268,9 @@ export function createTracker(mission) {
   }
 
   function status() {
-    const list = goals.map((g, i) => ({ ...mission.goals[i], state: judge(g), count: g.count, ...(g.k === 'cup' && water) }));
+    const seen = [...stops.values()], most = (list) => (list.length ? Math.max(...list) : null);   // 到目前為止最差的一站
+    const worst = { stop: () => most(seen.map((s) => s.err)), onTime: () => most(seen.map((s) => s.late).filter((x) => x !== null)) };
+    const list = goals.map((g, i) => ({ ...mission.goals[i], state: judge(g), count: g.count, worst: worst[g.k]?.() ?? null, ...(g.k === 'cup' && water) }));
     let state = 'running';
     if (ending === 'failed') state = 'failed';
     else if (ending === 'finished') state = list.every((g) => g.state === 'ok') ? 'won' : 'failed';

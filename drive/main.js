@@ -4,7 +4,7 @@ import { showResult } from './ui/result.js';
 import { createControls, store } from './ui/controls.js';
 import { aim, dress, isSleigh, simplest } from './ui/sleigh.js';
 import { BARE, createHud, fmtSpan, fmtTol } from './ui/hud.js';
-import { createCoach } from './ui/coach.js';
+import { createCoach, goalText } from './ui/coach.js';
 import { createPrompt, flip } from './ui/prompt.js';
 import { createGuide, coaching, guideSwitch } from './ui/guide.js';
 import { createArrive } from './ui/arrive.js';
@@ -29,9 +29,9 @@ import { sidewaysSwitch } from './ui/sideways.js';
 import { createScore } from './core/score.js';
 import { createProgress, KEY } from './core/progress.js';
 import { start as openAccount, keep as keepInAccount } from './core/account.js';
-import { inApp, home as origin, storage, post, hear, onBack, ready } from './core/app.js';
+import { inApp, boot, home as origin, storage, post, hear, onBack, ready } from './core/app.js';
 import { status } from './core/unlock.js';
-import { createTrip, toleranceOf, LEAD } from './core/trip.js';
+import { createTrip, toleranceOf, LEAD, RATES } from './core/trip.js';
 import { tainan, underground } from './core/track.js';
 import { clearStart, openLines, rideReplay, rideUrl, ridePlan } from './core/journey.js';
 import { buildRun } from './core/services.js';
@@ -50,13 +50,15 @@ import { LESSONS, lessonById } from './core/lessons.js';
 import { missionById } from './core/missions.js';
 import { byId, withConsist, OUTSIDE } from './data/vehicles.js';
 import * as rank from './core/rank.js';
-import { duel } from './ui/rank.js';
-import { cost, seeded } from './core/weekly.js';
+import { amount, duel } from './ui/rank.js';
+import { HARD, cost, measure, seeded, sofar } from './core/weekly.js';
 import { createRadio, dutyReport } from './ui/duty.js';
+import { drawCard } from './ui/card.js';
 import { openScene, showScene } from './ui/free.js';
 import { createChase } from './core/chase.js';
 import { onward, reached as lastDone } from './core/onward.js';
-import { t, lang, pickText, stationName } from './i18n/index.js';
+import { t, lang, pickText, stationName, cargo } from './i18n/index.js';
+import { says } from './i18n/say.js';
 
 const $ = (id) => document.getElementById(id);
 const VIEWS = ['pano', 'front', 'outside', 'salon'];
@@ -208,6 +210,7 @@ async function drive(config, off) {
   document.addEventListener('visibilitychange', stay);
   off.push(() => { document.removeEventListener('visibilitychange', stay); awake?.release(); });
 
+  cargo(vehicle.freight);                              // 拉貨車：用語換成貨運的
   const lesson = lessonById(config.lessonId), mission = config.daily ?? missionById(config.missionId);
   const run = await plan(config, vehicle), wait = mission?.goals.find((g) => g.k === 'hold');
   const pedals = (own || config.assist === 'easy') && config.simple, controls = createControls({ vehicle, simple: config.simple, pedals, real, everyday: !real, sandy: !!mission?.goals.some((g) => g.k === 'slips'), skip: () => arrive.skip() });
@@ -216,7 +219,7 @@ async function drive(config, off) {
   controls.setEnabled(false);
   if (opening) {
     const [first] = run.legs, left = config.duty?.sec ?? run.arr - first.dep - (config.midway ?? 0) * (first.arr - first.dep);
-    const about = { from: first.from, ...(config.challenge && { spot: config.spot, jump: config.jump }), to: run.legs.at(-1).to, minutes: Math.max(1, Math.round(left / 60)), stops: run.legs.filter((l) => l.stops).length, goal: config.free && [t(`${config.free}.t`), t(`${config.free}.d`)], back: !!config.back, onGo: sound };
+    const about = { from: first.from, ...(config.challenge && { spot: config.spot, jump: config.jump }), to: run.legs.at(-1).to, minutes: Math.max(1, Math.round(left / 60)), stops: run.legs.filter((l) => l.stops).length, goal: config.free && [t(`${config.free}.t`), t(`${config.free}.d`)], aim: mission && (config.daily && HARD.test(config.daily.kind) ? t(`board.${config.daily.kind}`) : t('intro.aim', { list: mission.goals.map((g) => goalText(g)).join(t('intro.and')) })), back: !!config.back, onGo: sound };
     loading = held ? openHandoff(root, { ...about, ...opening, to: run.legs.find((l) => l.stops).to }) : openIntro({ ...about, ...opening, own, lever: pages.includes(grip) && { names: controls.names(), vehicle, keys: real ? null : controls.letters() }, strict: real, bare: BARE.has(vehicle.id), judge: (pages.includes(REAL) || pages.includes(DUTY)) && { id: config.duty ? 'duty' : 'real', names: controls.names(), control: vehicle.control, tips: coaching(), tol: fmtTol(toleranceOf(vehicle, 'real')), system: lineSystem(first.dirId) }, train: opening.train ?? name, people: friendly(config.dirId) });
     leave = loading.choice.then((to) => { if (to !== 'go') throw new Left(to); if (!held) for (const k of pages) store(k, '1'); });
     leave.catch(() => {});
@@ -270,10 +273,8 @@ async function drive(config, off) {
   top.addEventListener('pagehide', away);
   off.push(() => top.removeEventListener('pagehide', away));
   const card = Object.assign(document.createElement('div'), { className: 'ds-coach' });
-  const coach = lesson || mission ? createCoach(card, { lesson, mission, emit, point: controls.point }) : null;
+  const coach = lesson || mission ? createCoach(card, { lesson, mission, emit, point: controls.point, tell: say, tally: config.daily && HARD.test(config.daily.kind) ? (water) => amount(config.daily.kind, sofar(config.daily.kind, score.live(), water), true) : null }) : null;
   off.push(() => coach?.destroy());
-  // 手機的任務卡先收著，別蓋住前方；點標題展開
-  if (mission && matchMedia('(max-width: 599px), (max-height: 540px)').matches) card.querySelector('.coach:not([data-fold]) > button')?.click();
   const why = createWhy({ track: () => trip.track, vmaxKmh: vehicle.vmaxKmh });
   const prompt = pedals ? createGuide(root, { controls, why, plain: vehicle.free, quiet: !!config.free, ...(config.daily && { paused: score.froze }) }) : createPrompt(root, { why, point: controls.point, names: controls.names, simple: config.simple, push: controls.push, opens: trip.opens, task: !!(lesson || mission) });
   const steps = pedals && createSteps(), cues = createCues(), gates = lesson || config.free || vehicle.free || config.assist === 'real' ? null : createGates({ emit }), greet = createGreet({ run, lines, vehicle, date: run.date, sure: !!mission || !progress.totals().runs, night: () => sky.night, emit }), hail = createHail({ run, guided: pedals && !lesson, emit }), met = new Set();
@@ -281,10 +282,10 @@ async function drive(config, off) {
   const openHud = () => { hud?.destroy(); hud = createHud($('hud'), { vehicle, track: Object.assign(Object.create(trip.track), { limit: (m) => Math.min(trip.track.limit(m), vehicle.vmaxKmh) }), boards: trip.boards, assist: config.assist, tolerance: trip.tolerance, met, notices: notices.filter((n) => n.line.track === trip.track) }); $('hud').querySelector('.dh-left').append(card); };
   openHud();
   off.push(() => hud.destroy());
-  const arrive = createArrive({ berth: () => win.RideBerth, assist: config.assist, pedals, camera: !lesson && OUTSIDE.has(vehicle.id), tolerance: trip.tolerance, timed: !config.free, daily: !!config.daily, froze: score.froze, hurry: () => trip.hurry(), sound: (tone) => audio.event('parked', { tone }) });
+  const arrive = createArrive({ berth: () => win.RideBerth, assist: config.assist, pedals, camera: !lesson && !vehicle.freight && OUTSIDE.has(vehicle.id), tolerance: trip.tolerance, timed: !config.free, daily: !!config.daily && !HARD.test(config.daily.kind), sharp: config.daily?.kind === 'time', brisk: () => trip.rate > 1, froze: score.froze, hurry: () => trip.hurry(), sound: (tone) => audio.event('parked', { tone }) });
   off.push(() => arrive.destroy());
   // 從列車視角接手同一段路，那邊才剛報過下一站，不再報一次。地圖上沒有廣播，照報
-  const announce = createAnnounce({ legs: run.legs, lines, vehicle, audio, langs: announceLangs, heard: !!config.at && !config.map });
+  const announce = createAnnounce({ legs: run.legs, lines, vehicle, audio, langs: vehicle.freight ? () => [] : announceLangs, heard: !!config.at && !config.map });
   off.push(() => announce.stop());
   const table = createTimetable(run);
   off.push(() => table.destroy());
@@ -316,13 +317,13 @@ async function drive(config, off) {
     let paused = false, cut = false, kept = null, muted = false, synced = 0, ended = false, reason = null;
     const gear = { wiper: 0, lights: 1, view: 'pano' };
     const quiet = (on, keep) => { audio.mute(on, keep); scene?.mute(on); announce.mute(on); };     // 遊戲的聲音、車窗頁的到站鈴、車內廣播
-    const end = (how) => { if (!ended) { ended = true; resolve({ how, reason, story: free && /^(finish|quit|free)$/.test(how) ? free.result(how === 'finish' && score.result().failed ? 'quit' : how) : null, kept: free?.kept?.() }); } };
+    const end = (how) => { if (!ended) { ended = true; arrive.drop(); resolve({ how, reason, story: free && /^(finish|quit|free)$/.test(how) ? free.result(how === 'finish' && score.result().failed ? 'quit' : how) : null, kept: free?.kept?.() }); } };
     if (config.free) { document.documentElement.dataset.free = config.free; free = openScene({ config, vehicle, run, lines, card, trip, score, emit, arrive, ride, win, scene, say, end, rules }); off.push(() => { free.destroy(); delete document.documentElement.dataset.free; }); }
     const broke = (why) => { if (!ended) { ended = true; bank({ config, run, vehicle, score, miles }); reject(new Error(why)); } };
     active.lost = () => broke('lost');
     ride.on('error', (e) => broke(e.message));
 
-    ears.push((type, data) => { score.event(type, data); audio.event(type, data); prompt.event?.(type, data); arrive.event(type, data); if (type !== 'lesson') coach?.event(type, data); });
+    ears.push((type, data) => { score.event(type, data); if (!(vehicle.freight && type === 'doors')) audio.event(type, data); prompt.event?.(type, data); arrive.event(type, data); if (type !== 'lesson') coach?.event(type, data); });
     ears.push(music.event);
     if (free) ears.push(free.event);
     let bare = -Infinity;
@@ -339,7 +340,7 @@ async function drive(config, off) {
       else if (type === 'hail') { scene?.flash?.(data.id); say(t('main.hail', data), 'good'); }
       else if (type === 'depart' && data.early) say(t('main.early', { n: Math.round(data.early) }), 'bad');
       else if (type === 'leg') {
-        scene?.announce(data.stops);
+        scene?.announce(!vehicle.freight && data.stops);
         shine(run.legs[data.index], 0, false);
         const past = run.legs[data.index - 1];
         if (past && !past.stops) table.mark(data.index - 1, trip.time - past.arr);
@@ -376,7 +377,7 @@ async function drive(config, off) {
     };
     // 「這是什麼」：看得到駕駛台的視角才說駕駛台
     const explain = async () => { await openTour({ controls, cab: looking() === 'pano' ? cab : null, frame, real, pedals, opens: trip.opens, rare: controls.rare() }); if (!ended) resume(); };
-    async function pause() {
+    async function pause(keys = false) {
       if (!halt()) return;
       const extra = document.createElement('div'), quality = document.createElement('div'), tools = document.createElement('div');
       window.RideQuality?.mount(quality);
@@ -385,6 +386,7 @@ async function drive(config, off) {
       tool(() => t(muted ? 'main.soundOff' : 'main.soundOn'), () => music.mute(muted = !muted));
       if (!inApp && top.document.fullscreenEnabled && (top.document.fullscreenElement || !matchMedia('(display-mode: fullscreen)').matches)) top.document.onfullscreenchange = tool(() => t(top.document.fullscreenElement ? 'main.window' : 'main.full'), () => (top.document.fullscreenElement ? top.document.exitFullscreen() : top.document.documentElement.requestFullscreen()).catch(() => {}));   // 橫著開時要放大外框，只放大這一頁會轉回直的
       extra.append(tools, musicBox(), ...[sidewaysSwitch('ds-hand')].filter(Boolean), ...(vehicle.free ? [] : [guideSwitch('tips', true, real ? 'tips.switch.real' : undefined), guideSwitch('why', true)]), announcePanel(), quality, ...controls.settings());
+      if (keys === true) { const list = extra.querySelector('.ds-keys'); if (list) { list.open = true; requestAnimationFrame(() => list.scrollIntoView({ block: 'start' })); } }
       // 會離開這一趟的先問一次；按 Esc 回到暫停選單
       let choice, sure;
       do {
@@ -400,7 +402,7 @@ async function drive(config, off) {
       end(sure);
     }
     // 沒有真車身的車看不到車外；雪橇沒有車廂
-    const views = sleigh ? ['pano', 'front', 'outside'] : VIEWS.filter((v) => v !== 'outside' || OUTSIDE.has(vehicle.id));
+    const views = sleigh ? ['pano', 'front', 'outside'] : VIEWS.filter((v) => (v !== 'outside' || OUTSIDE.has(vehicle.id)) && (v !== 'salon' || !vehicle.freight));
     // 選了車外、鏡頭因為隧道先回車頭的時候，算車頭
     const looking = () => { const now = ride.view() ?? gear.view, out = frame.contentWindow.RideOutside; return now === 'outside' && out?.ready && !out.on ? 'front' : now; };
     const turn = () => {
@@ -424,11 +426,28 @@ async function drive(config, off) {
       clearTimeout(wane);
       wane = setTimeout(() => side.classList.remove('fresh'), 3000);
     };
-    const { fast, view: side } = createButtons(root, [['pause', ICONS.pause, pause], ['view', ICONS.view, turn], ['fast', ICONS.fast, () => trip.fast(!trip.snap.fast), auto], ['tour', ICONS.tour, () => halt() && explain()]]);
+    const { fast, view: side } = createButtons(root, [['pause', ICONS.pause, () => pause(), 'P'], ['view', ICONS.view, turn, 'V'], ['fast', ICONS.fast, () => gearUp(RATES[(RATES.indexOf(rate) + 1) % RATES.length]), '← →', true], ['tour', ICONS.tour, () => halt() && explain()]]);
+    // 時間倍速：→ 快一檔、← 慢一檔，點鈕輪流換；選好就一直有效，下一趟也照舊
+    const times = fast.insertBefore(document.createElement('b'), fast.querySelector('kbd'));
+    let rate = 1, nudged = 0;
+    const gearUp = (x, quiet) => {
+      rate = RATES.includes(x) ? x : 1;
+      trip.speed(rate);
+      times.textContent = rate > 1 ? `×${rate}` : '';
+      fast.ariaPressed = String(rate > 1);
+      if (quiet) return;
+      say(t(rate > 1 ? (store('drive.rate') === null ? 'main.rate.first' : 'main.rate') : 'main.rate.off', { n: rate }));
+      store('drive.rate', String(rate));
+    };
+    const shift = (d) => { const x = RATES[RATES.indexOf(rate) + d]; if (x) gearUp(x); };
+    gearUp(Number(store('drive.rate')), true);
     side.insertAdjacentHTML('beforeend', `<span><em>${t('main.viewWord')}</em><b>${t('main.view.pano')}</b></span>`);
     root.append(musicButton());                          // 電腦才看得到，手機的在暫停選單裡
 
-    controls.on('pause', pause);
+    controls.on('pause', () => pause());
+    controls.on('help', () => pause(true));
+    controls.on('faster', () => shift(1));
+    controls.on('slower', () => shift(-1));
     controls.on('view', turn);
     controls.on('tour', () => halt() && explain());
     controls.on('idle', () => say(t('main.cab.auto')));
@@ -473,7 +492,7 @@ async function drive(config, off) {
     const stopcue = createStopCue(root, { assist: config.assist, tolerance: trip.tolerance, opens: trip.opens, scene, flip: (need) => flip(controls.names, need), word: (key) => controls.names().word(key), chime: () => audio.event('check', { state: 'brakeNow' }) });
     off.push(() => stopcue.destroy());
     const radio = run.duty && createRadio({ run, say, busy: () => arrive.showing, ring: () => audio.event('check', { state: 'radio' }) });
-    let arrived = false, quick, told, rang, thrown = false, ahead = 0;               // ahead：看重播時旁邊的車照走，比行程快了幾秒；看完慢慢收回來
+    let arrived = false, slack = false, told, rang, thrown = false, ahead = 0;               // ahead：看重播時旁邊的車照走，比行程快了幾秒；看完慢慢收回來
     const clear = run.wait > 20 ? run.dep + run.wait : 0;
     ride.driver = {
       frame(dt) {
@@ -511,16 +530,19 @@ async function drive(config, off) {
         stopcue.update(snap);
         coach?.update(snap);
         snap.voice = announce.update(snap, dt, arrive.on);   // 有人在講，車聲讓一點
-        audio.update(arrive.film ? { ...snap, ...arrive.film } : snap);
+        audio.update(arrive.film ? { ...snap, ...arrive.film } : vehicle.freight ? { ...snap, doors: 'closed' } : snap);
         const ring = sleigh && snap.input.horn;
         if (ring || snap.safety?.warn || snap.safety?.penalty || snap.voice) music.duck(ring ? 1900 : 400);   // 警示、報站時音樂小聲；雪橇的鈴比音樂輕，點一下就會響完一整段。火車鳴笛不壓：本來就比音樂大，再壓下去音量怎麼調都聽不到
         cab?.set(snap);
         scene?.signal(snap.signals, snap.t + ahead, trip.trains);
-        if (snap.fast !== quick) { quick = snap.fast; fast.hidden = quick === null; fast.ariaPressed = String(!!quick); }
+        const held = rate > 1 && snap.scale < 1.3;           // 選了快轉，現在有事要做先照原速
+        if (held !== slack) fast.toggleAttribute('data-held', slack = held);
+        // 從沒用過的人：前面還有一大段要等的時候提一次
+        if (nudged >= 0 && (nudged = snap.could && rate === 1 && snap.phase === 'running' ? nudged + dt : 0) > 4) { nudged = -1; if (store('drive.rate') === null && !lesson) say(t(matchMedia('(hover: hover) and (pointer: fine)').matches ? 'main.rate.hintKey' : 'main.rate.hint', { fast: t('main.fast') })); }
         // 倍速時天色的時鐘會落後，隔一陣子對一次
         if (Math.abs((synced += dt * (snap.scale - 1))) > 60) { synced = 0; ride.clock(trip.time, { date: run.date }); free?.paint?.(); }
         if (snap.phase === 'opening' !== arrived && (arrived = !arrived)) table.mark(snap.leg.index, score.stopResult()?.late);
-        return out;
+        return vehicle.freight ? { ...out, doors: 'closed' } : out;   // 車窗頁看到門沒開，月台上的人就不上下車
       },
     };
     if (location.hostname !== 'railisland.tw') window.Drive = { trip, controls, ride, score, run, vehicle, announce, end };
@@ -530,15 +552,19 @@ async function drive(config, off) {
     if (radio) { log = radio.list; radio.start(); }
     warn(0);
     win.focus();
-  }).then(({ how, reason, story, kept }) => { controls.destroy(); return settle(how, { reason, story, kept, log, config, run, vehicle, score, coach, lines, race, miles }); });   // 成績頁不再收駕駛按鍵
+  }).then(({ how, reason, story, kept }) => { controls.destroy(); return settle(how, { reason, story, kept, log, config, run, vehicle, score, coach, lines, race, miles, berth: win.RideBerth }); });   // 成績頁不再收駕駛按鍵
 }
 
+const settled = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done)));   // 等成績頁蓋上來
 // 分享成績：連結打開就是同一段、同一款車
+let said;   // 上一趟給的評語，連著兩趟不會一樣
 function share(result, config, run, vehicle, last) {
   if (result.failed) return null;
-  const q = new URLSearchParams(config.missionId ? { task: config.missionId } : { line: run.legs[0].dirId, from: config.fromStop, to: last.dirId === run.legs[0].dirId ? last.legIndex + 1 : config.toStop, car: vehicle.id, ...(config.ground && { tainan: 'ground' }) });
+  const pool = says(result.mark, vehicle.freight).filter((k) => k !== said), say = t(said = pool[Math.floor(Math.random() * pool.length)]);
+  const q = new URLSearchParams(config.missionId ? { task: config.missionId, ...(config.daily?.id === 'weekly' && { board: config.daily.board }) } : { line: run.legs[0].dirId, from: config.fromStop, to: last.dirId === run.legs[0].dirId ? last.legIndex + 1 : config.toStop, car: vehicle.id, ...(config.ground && { tainan: 'ground' }) });
   return {
-    text: t('share.text', { train: pickText(vehicle.name), from: stationName(run.legs[0].from), to: stationName(last.to), grade: t(`score.grade.${result.grade}`), score: result.total }),
+    text: t('share.text', { train: pickText(vehicle.name), from: stationName(run.legs[0].from), to: stationName(last.to), grade: t(`score.grade.${result.mark}`), score: result.total, say }),
+    say,
     url: `https://railisland.tw/drive/?${q}`,
   };
 }
@@ -563,7 +589,7 @@ function bank({ config, run, vehicle, score, miles }) {
 const covered = (page) => { window.RideQuality?.rest(Infinity); return page.finally(() => window.RideQuality?.rest(0)); };
 
 // 這趟結束之後去哪：回傳下一趟的設定，null 是回選單，{ wanted } 是回選單替這款車挑路線
-async function settle(how, { reason, story, kept, log, config, run, vehicle, score, coach, lines, race, miles }) {
+async function settle(how, { reason, story, kept, log, config, run, vehicle, score, coach, lines, race, miles, berth }) {
   hush();
   if (kept) score = { ...score, result: () => kept };
   if (/^(menu|back|restart)$/.test(how)) {
@@ -582,7 +608,7 @@ async function settle(how, { reason, story, kept, log, config, run, vehicle, sco
     keepInAccount();
     const { week } = config, mine = week && cost(week.kind, story.mark), far = story.mark?.far > 0;
     if (week && far) rank.note(week.board, mine);
-    const choice = await covered(showScene(config.free, week ? { ...story, title: t('mission.weekly.t'), fresh: false, best: null, week, race: race && far && rank.finish(week.board, story.mark, mine), ...(story.share && { share: { ...story.share, url: 'https://railisland.tw/drive/?task=weekly' } }) } : story, { vehicle, from: run.legs[0].from, to: run.legs.at(-1).to }));
+    const choice = await covered(showScene(config.free, week ? { ...story, title: t('mission.weekly.t'), fresh: false, best: null, week, race: race && far && rank.finish(week.board, story.mark, mine), ...(story.share && { share: { ...story.share, url: `https://railisland.tw/drive/?task=weekly&board=${week.board}` } }) } : story, { vehicle, from: run.legs[0].from, to: run.legs.at(-1).to }));
     if (week && choice !== 'again') return { rank: choice === 'board' ? week.board : true };
     return choice === 'again' ? { ...config, intro: null } : choice === 'other' ? { scene: config } : null;
   }
@@ -590,15 +616,19 @@ async function settle(how, { reason, story, kept, log, config, run, vehicle, sco
   const result = score.result(), done = lastDone(run, result, how === 'finish' && !result.failed), last = run.legs[done] ?? run.legs.at(-1), halts = (legs) => legs.filter((l) => l.stops).length;
   const next = config.mine && config.service ? mineOnward(config, run, done) : config.challenge ? await further(config, run, done) : onward(config, run, lines, done);
   miles?.(result);
-  if (coach && config.missionId) result.mission = coach.status();
+  const { daily: task } = config, hard = !!task && HARD.test(task.kind), sums = hard && how === 'finish' ? measure(task.kind, result, coach.status().goals[0]?.level) : null, tallied = sums?.marks.length === task?.n && sums ? { ...sums, score: cost(task.kind, sums) } : null;
+  if (coach && config.missionId && !hard) result.mission = coach.status();
   const { newCars, reached } = progress.record(result, { vehicleId: vehicle.id, dirId: run.legs[0].dirId, taskId: config.friend?.old ? null : config.daily?.key ?? config.missionId });   // 隔天才開的朋友題目不算那天的今日任務
   draft(null);
   keepInAccount();
   const lever = config.simple && config.mode !== 'mission' && !config.trial && !isSleigh(vehicle.id) && { easy: 'own', own: 'lever' }[config.assist];   // 先自己停車，再換真的把手
   const best = (config.friend?.old ? null : progress.task(config.daily?.key)?.gap) ?? null, mine = best ?? result.gap, weekly = config.daily?.id === 'weekly', gaps = result.stops.map((s) => s.gap).filter((g) => g !== null);
-  if (weekly && result.gap !== null) rank.note(config.daily.board, result.gap);
-  const choice = await covered(showResult(result, { next: !!next, share: rank.visible(config.daily) && !weekly && mine !== null ? duel(mine, { date: config.date, n: config.daily.n, train: vehicle.name, from: run.legs[0].from, to: run.legs.at(-1).to }) : share(result, config, run, vehicle, last), back: !!config.back, lever, reason, duty: log && dutyReport({ run, waits: log, result, end: last }), cars: [...claim(), ...newCars], reached, near: nextUp(status(progress)),
-    daily: config.daily && { date: config.date, best, friend: config.friend, task: config.daily, race: race && result.gap !== null && rank.finish(config.daily.board, { gaps }, result.gap) },
+  if (weekly && (hard ? tallied : result.gap !== null)) rank.note(task.board, hard ? tallied.score : result.gap);
+  const duty = log && dutyReport({ run, waits: log, result, end: last }), sharing = share(result, config, run, vehicle, last);
+  // 挑戰開到終點才有成績圖，車還停在月台邊。舊版 App 只收文字
+  if (duty && sharing && how === 'finish' && (!inApp || boot.photo)) sharing.card = settled().then(() => drawCard({ berth, station: last.to, from: run.legs[0].from, vehicle, date: run.duty, no: run.no, versus: duty.versus, result, say: sharing.say })).catch((e) => { console.warn(e); return null; });
+  const choice = await covered(showResult(result, { next: !!next, share: rank.visible(config.daily) && !weekly && mine !== null ? duel(mine, { date: config.date, n: config.daily.n, train: vehicle.name, from: run.legs[0].from, to: run.legs.at(-1).to }) : sharing, back: !!config.back, lever, reason, duty, cars: [...claim(), ...newCars], reached, near: nextUp(status(progress)),
+    daily: config.daily && { date: config.date, best, friend: config.friend, task, hard, tallied, race: race && (hard ? tallied && rank.finish(task.board, { marks: tallied.marks, faults: tallied.faults, spill: tallied.spill }, tallied.score) : result.gap !== null && rank.finish(task.board, { gaps }, result.gap)) },
     trip: { vehicle, from: run.legs[0].from, to: last.to, part: (how !== 'finish' || result.failed) && { n: halts(run.legs.slice(0, done + 1)), total: halts(run.legs) } } }));
   if (choice.drive) return { wanted: choice.drive };
   if (choice === 'board') return { rank: config.daily.board };

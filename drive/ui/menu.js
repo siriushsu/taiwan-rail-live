@@ -4,12 +4,13 @@ import { daily, loadBook } from '../core/daily.js';
 import { takeover } from '../core/takeover.js';
 import { inTainan, underground } from '../core/track.js';
 import { status as unlocked, suggest } from '../core/unlock.js';
+import { markOf } from '../core/score.js';
 import { GROUPS } from '../data/unlocks.js';
 import { VEHICLES, SCENE_ONLY, byId } from '../data/vehicles.js';
 import { goalText } from './coach.js';
-import { commit, look, rival } from '../core/rank.js';
-import { isWeek, later, monday, weekly } from '../core/weekly.js';
-import { before, boardList, crewCard, dayPlace, explain, raceChoice, sends, todayLine, weekBest, whenOpen, yesterdayLine } from './rank.js';
+import { adopt, commit, look, rival, settled } from '../core/rank.js';
+import { HARD, dateOf, isWeek, later, monday, prize as points, weeklies, weekly } from '../core/weekly.js';
+import { before, boardList, comeBack, crewCard, dayPlace, dues, explain, holdBox, homeNote, prizes, raceChoice, sends, shift, todayLine, weekBest, whenOpen, yesterdayLine } from './rank.js';
 import { recommendation } from './recommend.js';
 import { musicButton } from './music.js';
 import { sidewaysSwitch, sidewaysTip } from './sideways.js';
@@ -47,10 +48,16 @@ export function h(tag, props, ...kids) {
     else if (key in el && typeof value !== 'string') el[key] = value;
     else el.setAttribute(key, value === true ? '' : value);
   }
-  el.append(...kids.flat().filter(k => k !== null && k !== undefined && k !== false));
+  el.append(...kids.flat(Infinity).filter(k => k !== null && k !== undefined && k !== false));
   return el;
 }
 
+// 打勾、叉叉這類記號畫成線條圖
+const lineIcon = d => {
+  const el = h('span', { class: 'dm-ic', 'aria-hidden': 'true' });
+  el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+  return el;
+};
 // 車的小圖，scripts/build_drive_thumbs.mjs 用車庫的車模拍的
 export const picture = v => v && h('img', { class: 'dm-pic', src: `img/train/${v.id}.webp`, alt: '', loading: 'lazy', width: 520, height: 220 });
 // 起訖站中間畫一段路線色，跟站牌一樣
@@ -142,7 +149,7 @@ function sourceTag(vehicle, field) {
 
 // 從別的 App 裡面打開（判斷式跟主站 index.html 的「App 內建瀏覽器逃生提示」一樣）：回 App 的名字，認不出是哪個回空字串，不是就回 null
 const INSIDE = [[/\bLine\//i, 'LINE'], [/\bBarcelona\b/i, 'Threads'], [/Instagram/i, 'Instagram'], [/FBAN|FBAV|FB_IAB/i, 'Facebook'], [/MicroMessenger/i, 'WeChat'], [/musical_ly|Bytedance/i, 'TikTok']];
-function inside() {
+export function inside() {
   const ua = navigator.userAgent, known = INSIDE.find(([app]) => app.test(ua));
   if (inApp || navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches) return null;
   const ios = /iPhone|iPad|iPod/.test(ua) && /AppleWebKit/i.test(ua) && !/\bSafari\/|CriOS|FxiOS|EdgiOS/i.test(ua), android = /Android/i.test(ua) && /;\s?wv\)/.test(ua);
@@ -190,7 +197,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
   }
 
   return new Promise(resolve => {
-    let now = taipeiNow(), today = daily(now.date, data), week = weekly(monday(now.date));
+    let now = taipeiNow(), today = daily(now.date, data), weeks = weeklies(monday(now.date));
     const s = {
       ...loadPrefs(), view: 'lines', page: {}, trail: wanted ? [['lines', {}], ['garage', {}]] : [], mode: 'free', query: '', line: null, dir: null, got,
       fromStop: 0, toStop: 1, vehicleId: null, wanted: byId(wanted), locked: null, consistId: null, service: null, date: now.date,
@@ -222,8 +229,8 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
       look(now.date);
       if (s.date === old && !s.service) s.date = now.date;
       today = daily(now.date, data);
-      week = weekly(monday(now.date));
-      if (s.task?.key) setTask('mission', found(s.task.id === 'weekly' ? week : today));
+      weeks = weeklies(monday(now.date));
+      if (s.task?.key) setTask('mission', found(s.task.id === 'weekly' ? weeks.find(x => x.board === s.task.board) ?? weeks[0] ?? today : today));
       return true;
     }
     const wake = () => { if (!document.hidden && renew()) render(); };
@@ -385,7 +392,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
         s.mode === 'free' && !s.wanted && h('button', { type: 'button', class: 'dm-garage', onclick: () => go('garage') },
           h('span', null, h('b', null, t('menu.garage')), h('small', null, bits(t(near ? 'menu.garage.near' : 'menu.garage.d', { n: all.owned, near })))), COVER.map(id => picture(data.byId(id)))),
         s.mode === 'free' && !s.wanted && h('button', { type: 'button', class: 'dm-garage dm-play', onclick: () => go('free') }, h('span', null, h('b', null, t('free.title')), h('small', null, t('free.home')))),
-        s.mode === 'free' && !s.wanted && whenOpen(h('button', { type: 'button', class: 'dm-garage dm-play', 'data-rank': '', onclick: () => go('rank') }, h('span', null, h('b', null, t('board.title')), h('small', null, t('board.home'))))),
+        s.mode === 'free' && !s.wanted && whenOpen(h('button', { type: 'button', class: 'dm-garage dm-play', 'data-rank': '', onclick: () => go('rank') }, h('span', null, h('b', null, t('board.title')), homeNote()))),
         s.mode === 'service' ? h('p', { class: 'dm-note' }, t('menu.serviceHint')) : !s.wanted && h('nav', { class: 'dm-entries' },
           entry('menu.lesson', () => go('lesson')),
           entry('menu.mission', () => go('mission')),
@@ -393,7 +400,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
           entry('menu.records', () => go('records'))),
         s.mode === 'free' && !s.wanted && h('div', { class: 'dm-list dm-today' }, taskRow('mission', found(today), true)),
         s.wanted && h('button', { type: 'button', class: 'dm-only', onclick: () => { s.wanted = null; render(); } },
-          t('menu.only', { name: vehicleName(s.wanted) }), h('span', { 'aria-hidden': 'true' }, ' ✕')),
+          t('menu.only', { name: vehicleName(s.wanted) }), lineIcon('M6 6l12 12M18 6L6 18')),
         h('input', {
           type: 'search', class: 'dm-search', value: s.query, placeholder: t('menu.search'), 'aria-label': t('menu.search'),
           oninput: e => { s.query = e.target.value; list.replaceChildren(...lineRows()); },
@@ -454,7 +461,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
     ];
     function viewSceneLines() {
       const list = h('div', { class: 'dm-list' }, lineRows());
-      return [header(t('free.pickLine'), null, t(`${s.scene.id}.t`)), s.wanted && h('button', { type: 'button', class: 'dm-only', onclick: () => { s.wanted = null; render(); } }, t('menu.only', { name: vehicleName(s.wanted) }), h('span', { 'aria-hidden': 'true' }, ' ✕')),
+      return [header(t('free.pickLine'), null, t(`${s.scene.id}.t`)), s.wanted && h('button', { type: 'button', class: 'dm-only', onclick: () => { s.wanted = null; render(); } }, t('menu.only', { name: vehicleName(s.wanted) }), lineIcon('M6 6l12 12M18 6L6 18')),
         h('input', { type: 'search', class: 'dm-search', value: s.query, placeholder: t('menu.search'), 'aria-label': t('menu.search'), oninput: e => { s.query = e.target.value; list.replaceChildren(...lineRows()); } }), list];
     }
     function viewRing() {
@@ -676,7 +683,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
       const levels = !s.task && !santa && h('fieldset', { class: 'dm-levels' }, h('legend', null, t('menu.assist')), ['easy', 'own', 'standard', 'real', hasDuty(dir.id) && 'duty'].filter(Boolean).map(k =>
         h('button', { type: 'button', 'data-level': k, 'aria-pressed': String(s.duty ? k === 'duty' : s.assist === k), onclick: () => { if (k === 'duty') return go('duty'); drop(); s.assist = k; render(); } }, h('b', null, t(`assist.${k}`)), h('span', null, t(`assist.${k}.note`)))));
       return [
-        header(s.task ? t(`${s.mode}.${s.task.id}.t`) : t('menu.confirm'), !s.task && 3, s.task?.key && (s.task.id === 'weekly' ? daysLeft() : dateText(s.task.config.date))),
+        header(s.task ? t(s.task.id === 'weekly' ? `week.t.${s.task.kind}` : `${s.mode}.${s.task.id}.t`) : t('menu.confirm'), !s.task && 3, s.task?.key && (s.task.id === 'weekly' ? daysLeft() : dateText(s.task.config.date))),
         levels,
         heading(line, dir, vehicle && vehicleName(vehicle)),
         h('div', { class: 'dm-ticket', color: line.color }, picture(vehicle),
@@ -685,10 +692,11 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
         s.duty && dutyBrief(s.duty, () => go('duty')),
         s.task?.key && sends(s.task),
         s.task && (s.task.key ? explain(s.task) : h('p', { class: 'dm-brief' }, brief(`${s.mode}.${s.task.id}.d`))),
+        s.task?.key && points(s.task.board, 1) > 0 && prizes(),
         s.task?.key && (s.task.id === 'weekly' ? weekBest(s.task) : best(s.task)),
         s.task?.key && todayLine(s.task, progress.task(s.task.key)?.gap),
         s.task?.key && yesterdayLine(s.task),
-        s.task?.goals.length > 0 && s.task.key && h('section', null, h('h2', null, t('today.goals')), h('ul', { class: 'dm-rules' }, s.task.goals.map(g => h('li', null, goalText(g))))),
+        s.task?.goals.length > 0 && s.task.key && !HARD.test(s.task.kind) && h('section', null, h('h2', null, t('today.goals')), h('ul', { class: 'dm-rules' }, s.task.goals.map(g => h('li', null, goalText(g))))),
         !fixed && lengths.length > 1 && h('div', { class: 'dm-seg dm-lengths' }, lengths.map(([end, text]) => h('button', {
           type: 'button', 'aria-pressed': String(+end === s.toStop), onclick: () => { s.toStop = +end; render(); },
         }, text))),
@@ -792,7 +800,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
         onclick: () => openTask(mode, { task, at }),
       },
         picture(data.byId(task.config.vehicleId)),
-        h('strong', null, t(`${mode}.${task.id}.t`), past && h('em', { class: past.won ? 'dm-won' : '' }, `${past.won ? '✓ ' : ''}${t(`score.grade.${past.grade}`)} ${Math.round(past.score)}`)),
+        h('strong', null, t(`${mode}.${task.id}.t`), past && h('em', { class: past.won ? 'dm-won' : '' }, past.won && lineIcon('M4 13l5 5L20 6'), `${t(`score.grade.${markOf(past.score)}`)} ${Math.round(past.score)}`)),
         h('span', { class: 'dm-meta' }, bits([where(at), task.key && vehicleName(data.byId(task.config.vehicleId)), run > 1 && t('menu.streak', { n: run })].filter(Boolean).join('・\u200b'))),
         task.key && best(task),
         task.key && todayLine(task, past?.gap),
@@ -814,27 +822,34 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
     // ── 排行榜 ──
     const daysLeft = () => { const n = Math.round((Date.parse(later(monday(now.date))) - Date.parse(now.date)) / 864e5); return n > 1 ? t('week.left', { n }) : t('week.last'); };
     const showBoard = board => { s.board = board; go('board'); };
-    const quiz = ({ task, at }) => h('div', { class: 'rk-quiz' }, picture(data.byId(task.config.vehicleId)), h('div', null, ends(at.dir.stations[at.from].name, at.dir.stations[at.to].name),
+    const quiz = ({ task, at }) => h('div', { class: 'rk-quiz', color: at.line.color }, picture(data.byId(task.config.vehicleId)), h('div', null, ends(at.dir.stations[at.from].name, at.dir.stations[at.to].name),
       h('p', null, bits(`${lineName(at.line.name).replace(/\s*[（(].*[)）]$/, '')}・\u200b${vehicleName(data.byId(task.config.vehicleId))}`)), h('p', null, h('b', null, t(`board.${task.kind}`)))));
     function viewRank() {
       const card = (task, when) => {
         const it = found(task), own = task.id === 'weekly' ? weekBest(task) : best(task);
-        return h('article', { class: 'dm-line rk-card', color: it.at.line.color, 'data-board': task.board }, h('h2', null, t(`mission.${task.id}.t`), h('small', null, when)), quiz(it),
+        return h('article', { class: 'dm-line rk-card', color: it.at.line.color, 'data-board': task.board }, h('h2', null, t(`week.t.${task.kind ?? 'gap'}`), h('small', null, when)), quiz(it),
           own || h('p', { class: 'dm-note' }, t('board.none')), todayLine(task, progress.task(task.key)?.gap),
           h('div', { class: 'dm-acts' }, h('button', { type: 'button', class: 'dm-go', onclick: () => openTask('mission', it) }, t(own ? 'free.again' : 'board.go')), h('button', { type: 'button', class: 'dm-back', onclick: () => showBoard(task.board) }, t('board.see'))));
       };
-      const next = found(weekly(later(monday(now.date))));
+      const level = task => t(`assist.${task.config.assist}`), next = weeklies(later(monday(now.date))).map(found), past = weeklies(later(monday(now.date), -1));
       return [header(t('board.title'), null, t('board.home')),
-        h('div', { class: 'rk-cards' }, card(week, daysLeft()), card(today, t('board.midnight'))),
+        dues(inside()), comeBack(inside(), now.date),
+        h('h2', { class: 'rk-head' }, t('mission.weekly.t'), h('small', null, daysLeft())),
+        weeks.some(x => points(x.board, 1)) && prizes(),
+        h('div', { class: 'rk-cards' }, weeks.map(x => card(x, level(x)))),
+        past.length > 0 && h('div', { class: 'dm-acts' }, h('button', { type: 'button', class: 'dm-back', onclick: () => showBoard(past[0].board) }, t('board.prev.week'))),
+        h('h2', { class: 'rk-head' }, t('mission.daily.t'), h('small', null, t('board.midnight'))),
+        h('div', { class: 'rk-cards' }, card(today, level(today))),
         crewCard(),
-        h('section', { class: 'dm-line rk-soon', color: next.at.line.color }, h('h2', null, t('week.next')), quiz(next))];
+        h('section', { class: 'dm-line rk-soon' }, h('h2', null, t('week.next')), next.map(quiz), points(next[0].task.board, 1) > 0 && !weeks.some(x => points(x.board, 1)) && prizes())];
     }
     function viewBoard() {
-      const board = s.board, weeks = isWeek(board), it = found(weeks ? weekly(board.slice(1)) : daily(board, data)), live = [today.board, week.board].includes(board), other = live ? before(board) : weeks ? week.board : today.board, tail = weeks ? '.week' : '';
-      const swap = () => { s.board = other; render(); window.scrollTo(0, 0); };
-      return [header(t(`mission.${it.task.id}.t`), null, live && weeks ? daysLeft() : weeks ? `${dateText(board.slice(1))} － ${dateText(new Date(Date.parse(board.slice(1)) + 6 * 864e5))}` : dateText(board)),
-        h('div', { class: 'dm-line rk-soon', color: it.at.line.color }, quiz(it)), boardList(it.task),
-        h('div', { class: 'dm-acts' }, h('button', { type: 'button', class: 'dm-back', onclick: swap }, t(`board.${live ? 'prev' : 'now'}${tail}`))),
+      const board = s.board, week = isWeek(board), it = found(week ? weekly(board) : daily(board, data)), live = board === today.board || weeks.some(x => x.board === board), other = week ? shift(board, live ? -1 : Math.round((Date.parse(monday(now.date)) - Date.parse(dateOf(board))) / 6048e5)) : live ? before(board) : today.board, tail = week ? '.week' : '';
+      const mates = week ? weeklies(dateOf(board)) : [], flip = to => { s.board = to; render(); window.scrollTo(0, 0); };
+      return [header(t(week ? 'mission.weekly.t' : 'mission.daily.t'), null, live && week ? daysLeft() : week ? `${dateText(dateOf(board))} － ${dateText(new Date(Date.parse(dateOf(board)) + 6 * 864e5))}` : dateText(board)),
+        mates.length > 1 && h('div', { class: 'dm-seg rk-tabs' }, mates.map(x => h('button', { type: 'button', 'aria-pressed': String(x.board === board), onclick: () => flip(x.board) }, t(`week.t.${x.kind}`)))),
+        h('div', { class: 'dm-line rk-soon', color: it.at.line.color }, quiz(it)), points(board, 1) > 0 && prizes(), holdBox(board), boardList(it.task),
+        other && h('div', { class: 'dm-acts' }, h('button', { type: 'button', class: 'dm-back', onclick: () => flip(other) }, t(`board.${live ? 'prev' : 'now'}${tail}`))),
         live && h('div', { class: 'dm-bar' }, h('button', { type: 'button', class: 'dm-go', onclick: () => openTask('mission', it) }, t('board.go')))];
     }
 
@@ -867,7 +882,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
         rows.length > 0 && h('h2', null, t('records.best')),
         h('div', { class: 'dm-list' }, rows.map(({ line, dir, r }) => h('div', { class: 'dm-current', color: line.color },
           h('strong', null, h('i', { class: 'dm-tag', 'aria-hidden': 'true' }), `${lineName(line.name)} ${directionLabel(dir, line)}`),
-          h('span', null, `${t('records.done', { n: r.done, total: r.total })}・${t(`score.grade.${r.grade}`)} ${r.score}`)))),
+          h('span', null, `${t('records.done', { n: r.done, total: r.total })}・${t(`score.grade.${markOf(r.score)}`)} ${r.score}`)))),
       ];
     }
 
@@ -912,7 +927,9 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
         const friend = { ...foe, n: same.n };
         return close({ ...same.config, fromStop: spot.from, toStop: spot.to, missionId: same.id, daily: same, friend, intro: { friend, task: same } });
       }
-      const task = [today, week, ...data.missions].find(x => x.id === q.get('task')), at = task && findTask(task);
+      const event = weeks.find(x => x.board === q.get('board'));
+      if (q.get('task') === 'weekly' && !event && weeks.length > 1) { s.trail.push(['lines', {}]); s.view = 'rank'; return render(); }
+      const task = event ?? [today, ...weeks, ...data.missions].find(x => x.id === q.get('task')), at = task && findTask(task);
       if (at) return openTask('mission', { task, at });
       const line = data.lines.find(l => l.dirs.some(d => d.id === q.get('line'))), dir = line?.dirs.find(d => d.id === q.get('line')), car = data.byId(q.get('car'));
       const a = +q.get('from'), b = +q.get('to');
@@ -926,6 +943,8 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
     const q = from ?? new URLSearchParams(location.search);
     s.ground = q.get('tainan') === 'ground';
     if (location.search.length > 1) tidy();
+    // 在別的 App 裡得名，改用瀏覽器打開來登入
+    if (q.has('keep')) return adopt(q.get('keep')).then(board => { if (!board || s.trail.length) return; s.trail.push(['lines', {}]); s.view = 'rank'; if (settled(board)) render(); else showBoard(board); });
     if (q.has('stop')) takeOver(q); else challenge(q);
   });
 }

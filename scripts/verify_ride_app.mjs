@@ -136,7 +136,8 @@ try {
         } };
       }
     };
-    window.fakeApp = { start(kind, ...a) { this.made = makers[kind](...a); return this.made?.open; }, next() { return this.made.next(); } };
+    // 每一項都從開場的 10:00 開始：雪橇那項會撥時鐘，不設回來後面的車就可能還沒發車
+    window.fakeApp = { start(kind, ...a) { state.clockAtNow = false; state.simSec = 36000; this.made = makers[kind](...a); return this.made?.open; }, next() { return this.made.next(); } };
   });
 
   // 車窗此刻在哪一站間、走了幾成；跟主頁的答案比

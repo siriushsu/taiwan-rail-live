@@ -6,6 +6,11 @@ export function simpleBuildingBuffers(list, i8) {
     if (length < 3) continue;
     maxVertices += length * 5;
     maxIndices += length * 6 + (length - 2) * 3;
+    // 大樓屋頂上的構造物
+    for (const [ring] of b.tower?.prims || []) {
+      maxVertices += ring.length * 5;
+      maxIndices += ring.length * 6 + (ring.length - 2) * 3;
+    }
   }
   const pos = new Float32Array(maxVertices * 3);
   const nor = new Int8Array(maxVertices * 4);

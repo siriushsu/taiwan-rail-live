@@ -121,8 +121,15 @@ export const inkOn = hex => { const [r, g, b] = rgb(hex).map(v => (v / 255) ** 2
 /** 車身的字用什麼顏色。x、z 是字的中心，wide 是字寬。字壓到兩種顏色時多一圈反色的邊 */
 export function inkFor(d, id, box, x, z, wide, nose = true) {
   const body = colorAt(d, id, 'body') || '#888888', two = colorAt(d, id, 'second'), at = []; if (!d.pattern) return { ink: inkOn(body), rim: null };
-  for (let i = -6; i <= 6; i++) for (const j of [-.06, 0, .06]) at.push(mask(d.pattern, x + i / 12 * wide, z + j * wide, box, .012, nose));
+  for (let i = -6; i <= 6; i++) for (let j = -.08; j < .09; j += .02) at.push(mask(d.pattern, x + i / 12 * wide, z + j * wide, box, .012, nose));
   const k = at.reduce((a, b) => a + b, 0) / at.length, ink = inkOn(k > .5 ? two : body); return { ink, rim: k > .04 && k < .96 && inkOn(body) !== inkOn(two) ? (ink === '#1A1E21' ? '#F7F4EA' : '#1A1E21') : null };
+}
+
+/** 名字與車號寫在 640×128 的貼圖上，太長就整串縮小 */
+export function writeName(canvas, text, no, { ink, rim }) {
+  const g = canvas.getContext('2d'), FONT = '-apple-system,"PingFang TC","Noto Sans TC",sans-serif'; g.clearRect(0, 0, 640, 128); g.fillStyle = ink; g.strokeStyle = rim || ink; g.lineWidth = 12; g.lineJoin = 'round'; g.textBaseline = 'middle'; const put = (t, x, y) => { if (rim) g.strokeText(t, x, y); g.fillText(t, x, y); };
+  g.font = `900 78px ${FONT}`; const a = g.measureText(text).width; g.font = `700 50px ${FONT}`; const b = no ? g.measureText(no).width : 0, gap = text && no ? 26 : 0, k = Math.min(1, 620 / (a + b + gap)), x = (640 - (a + b + gap) * k) / 2;
+  g.save(); g.translate(x, 64); g.scale(k, k); g.font = `900 78px ${FONT}`; put(text, 0, 2); g.font = `700 50px ${FONT}`; if (no) put(no, a + gap, 12); g.restore();
 }
 
 // ── 側面小圖 ──

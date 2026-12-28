@@ -6,6 +6,7 @@ import { HILL_STYLES } from "./shared/hill-styles.mjs";
 import { deckOf, sheetRoofOf, addonWallOf } from "./shared/tw-variety.mjs";
 import { frontWall, sideWall, sideSheet, wallHex, wallKey, isLow } from "./shared/tw-walls.mjs";
 import { cvsCode } from "./shared/cvs-look.mjs";
+import { towerAds, towerBays, towerRelief } from "./shared/tw-towers.mjs";
 import { LANDMARK_TYPES, buildLandmark } from "../landmark-fix.mjs";
 import { roofPaint, rcOf } from "./shared/tw-houses.mjs";
 import { TW2 } from "./shared/tw2.mjs";
@@ -135,7 +136,7 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
     if (slot > 0 && finish === 6) color = pick(WOOD_WALLS, r("color"));
     const tint = OLD_FINISH.has(finish) ? pick(["#ffffff", "#f4efe9", "#ebe5de", "#f9f4ee"], r("tint")) : null;
     if (finish === 6) return { color, tint, win: 37, finish, frame: "#ffffff", cage: null, bands: false, ac: r("ac") < 0.25, parapet: 0, deck: pick(DECKS, r("deck")), wood: true };
-    const tall = b.type === "apartment" && b.floors >= 7, win = hall ? wpick([[6, 2], [10, 1], [11, 2]], r("win")) : tall ? wpick([[2, 2], [3, 2], [6, 3], [14, 2], [10, 1]], r("win")) : wpick(S.windows, r("win"));
+    const tall = !!b.tower || b.type === "apartment" && b.floors >= 7, win = hall ? wpick([[6, 2], [10, 1], [11, 2]], r("win")) : tall ? wpick([[2, 2], [3, 2], [6, 3], [14, 2], [10, 1]], r("win")) : wpick(S.windows, r("win"));
     return {
       color,
       tint,
@@ -145,7 +146,7 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
       frame: pick(FRAMES, r("frame")),
       tall,
       cage: !hall && !tall && win in CAGE && r("grill") < (TW2.cage && b.floors <= 5 ? Math.min(0.9, S.grill * TW2.num("cageK", 1.6)) : S.grill) ? CAGES.indexOf(pick(CAGES, r("cage-color"))) : null,
-      bands: r("bands") < 0.35,
+      bands: !b.tower && r("bands") < 0.35,
       ac: !hall && r("ac") < 0.6,
       parapet: b.type === "townhouse" && r("parapet") < 0.3 ? 0.5 + r("parapet-h") * 0.9 : 0,
       deck: rsatOf(b).deck(b.key)
@@ -235,6 +236,7 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
     const pts = ring.map((p) => new THREE.Vector2(p[0], p[1]));
     for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(pts, [])) for (const q of [ring[i], ring[j], ring[k]]) vert([q[0], q[1], z], [0, 0, 1], [q[0] * 0.25 + s, q[1] * 0.25, 0, 0], Z4, [P_DECK, 7, 0, 0], Z4, rgb("#a9aca8"), WHITE);
   }
+  // 近看時大樓牆面上的立體部件：陽台、柱子、樓板、直條。位置照著色器畫的開間
   function buildOne(b) {
     if (LANDMARK_TYPES.has(b.type)) return buildLandmark(b, { quad, tri, box, vert, rgb, shade, THREE, Z4, WHITE, P_DECK, P_TILE, P_PLAIN });
     if (b.tw2Tank) {
@@ -390,7 +392,7 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
       if (!(t1 - t02 > 1.5 && inRing(e2.at(t02 + 0.3, -D)) && inRing(e2.at(t1 - 0.3, -D)) && inRing(e2.at(e2.len / 2, -D - 1.5)))) return null;
       return { D, t0: t02, t1, zc: floor0 + gh, zg: floor0 + gh, pa: e2.at(t02, -D), pb: e2.at(t1, -D) };
     }) : null;
-    const low = isLow(b.type, F) && b.type !== "hall" && b.type !== "school" && b.type !== "temple" && !b.mark && b.styleKey !== "villa";
+    const low = !b.tower && isLow(b.type, F) && b.type !== "hall" && b.type !== "school" && b.type !== "temple" && !b.mark && b.styleKey !== "villa";
     edges.forEach((e2, ei) => {
       const shopE = b.sf ? b.sf.get(ei) : void 0;
       const across = Math.abs(e2.n[0] * fn[0] + e2.n[1] * fn[1]) < 0.5, gable = low && b.type === "apartment" && across && e2.len < 16;
@@ -426,13 +428,13 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
         const rear = low && role !== "front" && !h.wood && !OLD_FINISH.has(h.finish), sheet = rear && role === "side" ? sideSheet(b.wallKey, slot) : null;
         const finish = sheet ? 7 : rear ? (rnd(b.id, 811 + slot) < 0.3 ? 5 : 2) : role === "side" && b.type === "townhouse" && !OLD_FINISH.has(h.finish) ? 2 : h.finish, base = rgb(h.tint || h.color), color = sheet ? rgb(sheet) : rear ? rgb(sideWall({ key: b.wallKey, slot, front: h.color })) : role === "side" ? shade(base, 0.93) : base;
         const zt = z + (role === "front" && h.parapet && !pitched ? h.parapet : 0);
-        let flags = (h.cage !== null ? FL.cage : 0) | (h.bands ? FL.bands : 0) | (h.ac ? FL.ac : 0) | (h.school ? FL.school : 0) | (h.civic ? FL.civic : 0) | (h.temple ? FL.temple : 0) | (h.wood ? FL.wood : 0) | (b.type === "hall" ? FL.hall : 0) | (h.tall || b.floors >= 7 ? FL.tall : 0) | (shops ? FL.shops : 0) | (h.school && facing > 0.5 ? FL.schoolFront : 0) | (e2 === signEdge ? FL.signEdge : 0) | (b.quiet ? FL.quiet : 0) | (b.sf !== void 0 && pt === 1 && b.type === "apartment" && b.floors >= 7 ? FL.lobby : 0) | (fx3 & 2 ? b.type === "townhouse" ? 16384 : b.type === "apartment" && b.floors <= 5 ? 32768 : 0 : 0);
+        let flags = (h.cage !== null ? FL.cage : 0) | (h.bands ? FL.bands : 0) | (h.ac ? FL.ac : 0) | (h.school ? FL.school : 0) | (h.civic ? FL.civic : 0) | (h.temple ? FL.temple : 0) | (h.wood ? FL.wood : 0) | (b.type === "hall" ? FL.hall : 0) | (h.tall || b.floors >= 7 ? FL.tall : 0) | (shops ? FL.shops : 0) | (h.school && facing > 0.5 ? FL.schoolFront : 0) | (e2 === signEdge ? FL.signEdge : 0) | (b.quiet ? FL.quiet : 0) | (b.tower && pt === 1 || b.sf !== void 0 && pt === 1 && b.type === "apartment" && b.floors >= 7 ? FL.lobby : 0) | (fx3 & 2 ? b.type === "townhouse" ? 16384 : b.type === "apartment" && b.floors <= 5 ? 32768 : 0 : 0);
         let groundCode = 0;
         if (h.civic) {
           const g = h.civic.ground, total = g.reduce((s, x) => s + x[1], 0);
           groundCode = g[0][0] + 64 * (g[1] ? g[1][0] : g[0][0]) + 4096 * Math.round(g[0][1] / total * 10);
         }
-        const lv = [F, gh, uh, top - floor0], hs = [pt, finish, h.win, flags], rn = [cellSeed, h.cage !== null ? h.cage : -1, h.win2 ?? h.win, groundCode || cw], tnt = rgb(h.frame);
+        const lv = [F, gh, uh, top - floor0], hs = [pt, finish, h.win, flags], rn = [cellSeed, b.tower ? 63 + b.tower.st + 16 * b.tower.sd : h.cage !== null ? h.cage : -1, h.win2 ?? h.win, groundCode || cw], tnt = rgb(h.frame);
         const wq = (s02, s12, zb) => {
           const A = [[s02, zb], [s12, zb], [s12, zt], [s02, zt]];
           for (const i of [0, 1, 2, 0, 2, 3]) vert(P(A[i][0], 0, A[i][1]), n3, [A[i][0], A[i][1] - floor0, bays, e2.len], lv, hs, rn, color, tnt);
@@ -519,6 +521,26 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
           box([m[0], m[1], (bottom + zc) / 2], [0.5, 0.5, zc - bottom], P_PLAIN, cc, e2.angle, full ? [2, 3] : [2]);
         }
       }
+      if (b.tower && mode !== 1 && F > 1 && towerBays(e2.len) && closeTo(280)) towerRelief(b.tower, rgb(b.tower.wall), e2.len, { F, level, top, uh, foot: b.ground - 0.4 }, (s0, s1, za, zb, d, col, ends) => {
+        const c = e2.at((s0 + s1) / 2, d / 2);
+        box([c[0], c[1], (za + zb) / 2], [s1 - s0, d, zb - za], P_PLAIN, col, e2.angle, ends ? [0, 1, 2, 3, 5] : [1, 2, 3, 5]);
+      });
+      const adT = b.tower ? b.tower.ad ? b.tower : null : b.frontAds;
+      if (adT && mode !== 1 && F > 1 && (commercial || e2.d < 24 && fronts.includes(e2)) && closeTo(420)) towerAds(adT, e2.len, { F, level, top, uh }, (kind, s0, s1, za, zb, d, r) => {
+        const ly = Math.floor(r * (kind === "v" ? 16 : 32));
+        if (kind === "v") {
+          const p0 = e2.at(s0, d), p1 = e2.at(s0, d + s1), ex = (p, o, hh) => [p[0] + e2.u[0] * o, p[1] + e2.u[1] * o, hh];
+          for (const o of [-0.09, 0.09]) quad([ex(p1, o, za), ex(p0, o, za), ex(p0, o, zb), ex(p1, o, zb)], P_VSIGN, WHITE, o < 0 ? [[1, 0], [0, 0], [0, 1], [1, 1]] : [[0, 0], [1, 0], [1, 1], [0, 1]], ly);
+          quad([ex(p1, -0.09, za), ex(p1, 0.09, za), ex(p1, 0.09, zb), ex(p1, -0.09, zb)], P_PLAIN, rgb("#e8e4da"));
+          return;
+        }
+        const y = kind === "r" ? -0.8 : d;
+        quad([P(s0, y, za), P(s1, y, za), P(s1, y, zb), P(s0, y, zb)], P_SIGN, WHITE, UV1, ly);
+        if (kind === "r") {
+          quad([P(s1, y - 0.25, za), P(s0, y - 0.25, za), P(s0, y - 0.25, zb), P(s1, y - 0.25, zb)], P_PLAIN, rgb("#8b8f8e"));
+          if (!d) for (let s = s0 + 0.6; s < s1; s += 2.6) { const c = e2.at(s, y - 0.4); box([c[0], c[1], za - 0.7], [0.14, 0.14, 1.5], P_PLAIN, rgb("#6f7473"), e2.angle, [0, 1, 2, 3]); }
+        } else quad([P(s0, 0, zb), P(s1, 0, zb), P(s1, y, zb), P(s0, y, zb)], P_PLAIN, rgb("#8f9290"));
+      });
       const z1 = F > 1 ? level(1) : top;
       if (commercial && shops && !H(0).wood) for (let j = 0; j < bays; j++) {
         if (shopE && !shopE.bays.has(j)) continue;
@@ -554,13 +576,13 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
     if ((TW2.stair || TW2.heli || TW2.tank || TW2.shed) && !pitched && obb && b.h > 4 && b.rings.length === 1 && !metal) {
       const atT = (du, dv) => [obb.center[0] + obb.u[0] * du + obb.v[0] * dv, obb.center[1] + obb.u[1] * du + obb.v[1] * dv];
       const fitsT = (cu, cv, l, w) => [-1, 1].every((x) => [-1, 1].every((y) => inside(atT(cu + x * l / 2, cv + y * w / 2))));
-      const plain = b.type === "hall" || b.type === "school" || !!b.mark, sheds = shedPlan({ key: b.key, type: b.type, floors: b.floors, mark: b.mark, obb, rings: b.rings });
+      const plain = b.type === "hall" || b.type === "school" || !!b.mark, sheds = b.tower ? [] : shedPlan({ key: b.key, type: b.type, floors: b.floors, mark: b.mark, obb, rings: b.rings });
       let aptAddon = null;
       if (!sheds.length && b.type === "apartment" && b.floors <= 5 && !plain && rnd(b.id, 2) < b.addon && obb.width >= 6) {
         const r = (k) => rnd(b.id, k), l = obb.length * (0.4 + r(3) * 0.4), w = obb.width * (0.45 + r(4) * 0.35), cu2 = (r(9) < 0.5 ? -1 : 1) * (obb.length - l) / 2 * 0.85;
         if (fitsT(cu2, (fn[0] * obb.v[0] + fn[1] * obb.v[1] > 0 ? -1 : 1) * (obb.width - w) / 2 * 0.85, l, w)) aptAddon = true;
       }
-      const rp = b.type !== "townhouse" && (TW2.stair || TW2.heli || TW2.tank) ? roofPlan({ key: b.key, tall: b.type === "apartment" && b.floors > 11, L: obb.length / 2, W: obb.width / 2, fits: fitsT, stairOK: !aptAddon && !sheds.length }) : null;
+      const rp = !b.tower && b.type !== "townhouse" && (TW2.stair || TW2.heli || TW2.tank) ? roofPlan({ key: b.key, tall: b.type === "apartment" && b.floors > 11, L: obb.length / 2, W: obb.width / 2, fits: fitsT, stairOK: !aptAddon && !sheds.length }) : null;
       tp = { sheds, rp, w: rp ? rp.w : 0 };
     }
     const deckZ = pitched || metal ? z : top, deckColor = rgb(metal ? (TW2.rsat && rcOf(b)) || (b.style.roofMetal ? pick(b.style.roofMetal, hash(b.key, "roof")) : sheetRoofOf(b.key)) : b.sceneRoof || H(0).deck);
@@ -695,6 +717,17 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
       const gable = metal ? rgb(b.color) : wallColorOf;
       tri([e(-L, -W, z), e(-L, 0, z + rise), e(-L, W, z)], P_PLAIN, gable);
       tri([e(L, W, z), e(L, 0, z + rise), e(L, -W, z)], P_PLAIN, gable);
+    } else if (b.tower) {
+      const T = b.tower;
+      for (const [rg, tg, z0, z1, hex] of T.prims || []) {
+        const n = rg.length, c = rgb(hex), A = top + z0, B = top + z1;
+        for (let i = 0; i < n; i++) {
+          const p = rg[i], q = rg[(i + 1) % n], a = tg[i], d = tg[(i + 1) % n], l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+          quad([[p[0], p[1], A], [q[0], q[1], A], [d[0], d[1], B], [a[0], a[1], B]], P_DECK, shade(c, 0.94), [[0, 0], [l / 6, 0], [l / 6, (B - A) / 6], [0, (B - A) / 6]]);
+          if (z0 > 0.5 && z1 - z0 < 1.2) quad([[q[0], q[1], A], [p[0], p[1], A], [rg[(i + n - 1) % n][0], rg[(i + n - 1) % n][1], A], [rg[(i + 2) % n][0], rg[(i + 2) % n][1], A]], P_DECK, shade(c, 0.6));
+        }
+        for (let i = 2; i < n; i++) tri([[tg[0][0], tg[0][1], B], [tg[i - 1][0], tg[i - 1][1], B], [tg[i][0], tg[i][1], B]], P_DECK, c);
+      }
     } else if (b.h > 4 && b.rings.length === 1 && !metal) {
       const n = b.type === "townhouse" ? Math.max(1, Math.round(obb.length / BAY)) : 1, sw = obb.length / n, deck = top, back = fn[0] * obb.v[0] + fn[1] * obb.v[1] > 0 ? -1 : 1, plain = b.type === "hall" || b.type === "school" || !!b.mark;
       const outQ = (P, dir, part, color, uv, layer) => {
@@ -854,7 +887,7 @@ export function buildDetailed({ buildings, roads, groundAt, chunkSize, mode = 0,
     }
     for (const p of ring) gmin = Math.min(gmin, groundAt(p[0], p[1]));
     const sfe = shopfronts ? shopfronts.b[src.id] : void 0, sf = !shopfronts ? void 0 : sfe && sfe.r === ring.length ? new Map(sfe.e.map(([ei, bays, vk, cv]) => [ei, { bays: new Set(bays), vk, cg: cv?.length ? new Map(cv.flatMap(([brand, j0, n], gi) => Array.from({ length: n }, (_, d) => [j0 + d, { gi, code: cvsCode(brand, j0, n) }]))) : null }])) : null;
-    const b = { sf, quiet: !!(shopfronts && shopfronts.x[src.id]), key: src.id, wallKey: wallKey(src), id: seed(src.id), type: src.type || "townhouse", floors: Math.max(1, src.floors || 1), h: Math.max(3, src.h || 6), color: wallHex(src), roof: src.roof || "flat", finish: src.finish, addon: Number(src.addon) || 0.3, style: STYLES[src.style] || HILL_STYLES[src.style] || STYLES.town, styleKey: src.style, mark: src.mark, markName: src.markName, sceneRoof: src.sceneRoof, rings: src.rings, ground: gmin, cols: src.canopy?.cols, facility: src.facility };
+    const b = { sf, quiet: !!(shopfronts && shopfronts.x[src.id]), key: src.id, wallKey: wallKey(src), id: seed(src.id), type: src.type || "townhouse", floors: Math.max(1, src.floors || 1), h: Math.max(3, src.h || 6), color: src.tower ? src.tower.wall : wallHex(src), tower: src.tower, towerRoof: src.towerRoof, roof: src.roof || "flat", finish: src.finish, addon: Number(src.addon) || 0.3, style: STYLES[src.style] || HILL_STYLES[src.style] || STYLES.town, styleKey: src.style, mark: src.mark, markName: src.markName, sceneRoof: src.sceneRoof, rings: src.rings, ground: gmin, cols: src.canopy?.cols, facility: src.facility };
     if (src.rc) b.rc = src.rc;
     if (src.tw2Roof) b.tw2Roof = src.tw2Roof;
     if (src.tw2T) b.tw2T = src.tw2T;

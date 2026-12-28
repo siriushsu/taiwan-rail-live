@@ -10,8 +10,8 @@
   background: var(--dc-paper); border: 2px solid var(--tint); border-radius: 14px; box-shadow: var(--shadow-1), 0 6px 18px rgba(0, 0, 0, .3);
 }
 .dg-sign[data-point=go] { --tint: #1b8448; --mark: #fff; }
-.dg-sign[data-point=brake] { --tint: #c9301f; --mark: #fff; }
-.dg-sign[data-point=horn] { --tint: #f0b92f; --mark: #2a1f00; }
+.dg-sign[data-point=brake] { --tint: #d23c2a; --mark: #fff; }
+.dg-sign[data-point=horn] { --tint: #f5c242; --mark: #2a1f00; }
 .dg-sign[data-point=""][data-tone=good] { --tint: var(--ok); }
 .dg-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; background: var(--tint); color: var(--mark); }
 .dg-icon svg { width: 32px; height: 32px; }
@@ -69,10 +69,10 @@
   font-size: calc(16px * var(--ui)); font-weight: 700; text-align: center; animation: dg-pop .28s ease-out;
 }
 .dg-note b { font-size: 1.4em; font-weight: 900; }
-.dg-note[data-tone=good] { background: #14623a; border-color: #fff; color: #fff; }
+.dg-note[data-tone=good] { background: #14663a; border-color: #fff; color: #fff; }
 
 /* 縮進來的圈：--ring 1 → 0，貼齊鈕邊就按。煞車在螢幕左下角，圈從右上方縮過來，才不會有兩邊跑到螢幕外面 */
-.dg-ring { --off: calc(var(--ring, 0) * var(--far, 84px)); position: absolute; inset: calc(-6px - var(--off) * var(--up, 1)) calc(-6px - var(--off) * var(--side, 1)) -6px -6px; border: 6px solid #ffd23f; border-radius: calc(22px + var(--ring, 0) * 20px); box-shadow: 0 0 0 2px rgba(30, 20, 0, .7), inset 0 0 0 2px rgba(30, 20, 0, .7); pointer-events: none; z-index: 1; }
+.dg-ring { --off: calc(var(--ring, 0) * var(--far, 84px)); position: absolute; inset: calc(-6px - var(--off) * var(--up, 1)) calc(-6px - var(--off) * var(--side, 1)) -6px -6px; border: 6px solid #f5c242; border-radius: calc(22px + var(--ring, 0) * 20px); box-shadow: 0 0 0 2px rgba(30, 20, 0, .7), inset 0 0 0 2px rgba(30, 20, 0, .7); pointer-events: none; z-index: 1; }
 
 /* 第一次開：亮著的鈕上示範手勢 */
 .dg-hand {
@@ -208,7 +208,7 @@
   .dg-note, .dg-hand { animation: none; }
   /* 圈改成倒數的數字 */
   .dg-ring { inset: 6px 8px auto auto; border: 0; box-shadow: none; }
-  .dg-ring::before { content: attr(data-count); display: grid; place-items: center; min-width: 30px; height: 30px; border-radius: 50%; background: #ffd23f; color: #2a1f00; font-size: 20px; font-weight: 900; }
+  .dg-ring::before { content: attr(data-count); display: grid; place-items: center; min-width: 30px; height: 30px; border-radius: 50%; background: #f5c242; color: #2a1f00; font-size: 20px; font-weight: 900; }
 }
 /* 最矮的橫拿沒有兩張的位置：保安警示先，提醒等它收掉 */
 @media (orientation: landscape) and (max-height: 339px) and (max-width: 660px) { :root:has(.dh-alert:not([hidden])) .dg-sign { display: none; } }

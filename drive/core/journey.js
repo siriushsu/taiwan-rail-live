@@ -111,6 +111,7 @@ export function rideUrl(run, lines, vehicle, { weather, midway = 0, mine } = {})
   if (midway) q.set('at', Math.round(midway * lines[0].track.legs[first.legIndex].duration));   // 自走的車包照自己的秒數跑，不是班表的
   if (vehicle.rideUnit) q.set('unit', vehicle.rideUnit);
   q.set('body', { emu500: 'emu500-blue', citadis: 'klrt-citadis' }[vehicle.id] || vehicle.id);   // 車外的車身。同系列換色的車、同一條線的兩款輕軌借同一個車窗頁，只有這裡分得出來
+  if (vehicle.freight) q.set('freight', vehicle.consistId.replace(/^own-/, ''));   // 車外的貨車：種類-節數（runtime/modules/outside/freight.mjs）
   if (mine) q.set('wear', 1);   // 自製列車：車外照它的塗裝與編組畫（runtime/modules/outside/wear.mjs）
   const no = /^dl(\d\d)$/.exec(vehicle.id)?.[1]; if (no) q.set('loco', `DL-${no}`);   // 林鐵柴油機車共用一份車身，號牌跟著選的車
   if (underground(line)) weather = { cloud: 0 };

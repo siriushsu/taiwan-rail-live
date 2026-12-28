@@ -13,9 +13,18 @@ attribute vec4 spot,face,tint;attribute float car;
 varying vec2 coat9;
 #endif
 varying vec3 face136,where136,at136,pigment136,flag136,look90;varying float shade9;
+#ifdef DOOR9
+attribute vec2 leaf;uniform vec4 door9[16];varying float move9;
+READ9
+#endif
 void main(){
- int i=int(car+.5);mat4 p=modelMatrix*pose[i];vec3 at=spot.xyz*step9;float m=spot.w;
- where136=(p*vec4(at,1.)).xyz;face136=normalize(mat3(p)*face.xyz);at136=at;look90=transpose(mat3(p))*(cameraPosition-where136);
+ int i=int(car+.5);mat4 p=modelMatrix*pose[i];vec3 at=spot.xyz*step9;float m=spot.w;at136=at;
+#ifdef DOOR9
+ // 門扇推到門框邊就停在那裡，等於收進車身裡；接著整塊沿車長挪去對月台門
+ if(leaf.y!=0.&&open137>0.&&at.x*side137[i]>0.&&slide9(leaf.x*step9,i).z<0.){float c=leaf.x*step9,w=door9[i].x*.5;at.z=clamp(at.z+leaf.y*open137*w*.95,c-w,c+w);at136.z=at.z;}
+ move9=move137*slide9(at.z,i).x;at.z+=move9;
+#endif
+ where136=(p*vec4(at,1.)).xyz;face136=normalize(mat3(p)*face.xyz);look90=transpose(mat3(p))*(cameraPosition-where136);
 #ifdef COAT9
  coat9=vec2(mod(floor(m/128.),2.),step(255.5,m));m=mod(m,128.);
 #endif
@@ -33,6 +42,9 @@ const fragment = coat => `
 uniform mat4 pose[16];uniform vec4 weather,halt9,lamp9;uniform sampler2D sign9;uniform vec3 body9,berth9[16];
 varying vec3 face136,where136,at136,pigment136,flag136;varying float shade9;
 ${HEAD}
+#ifdef REAL9
+uniform vec4 door9[16];uniform float half137,side137[16],real137[16];uniform vec3 eye137[16];uniform vec2 span137[16];varying float move9;
+#endif
 ${coat?.head || ''}
 // 車身看到的四周。k 是表面多糊：0 是烤漆與玻璃，1 是拉絲不鏽鋼（上下糊開、左右留得住）
 vec3 env9(vec3 r,vec3 at,float k){
@@ -49,6 +61,10 @@ vec3 env9(vec3 r,vec3 at,float k){
 }
 void main(){
  int car=int(flag136.x+.5),mode=int(flag136.y+.5);bool pane=mode==4||mode==5||mode==6;
+#ifdef REAL9
+ // 門洞裡露出真的車廂（見 seat/cabin.mjs）：從門洞看進去才看得到的車身內側都不畫
+ if(real137[car]>0.){vec3 e=eye137[car],d=vec3(at136.xy,at136.z+move9)-e;float t=(side137[car]*half137-e.x)/d.x;vec3 c=e+d*t;if(t>0.&&t<.985&&c.z>span137[car].x&&c.z<span137[car].y&&c.y>door9[car].y-.05&&c.y<door9[car].z+.05)discard;}
+#endif
  float dark=max(weather.z,weather.x),y=at136.y,px=max(fwidth(at136.y),fwidth(at136.z)*.7);
  vec3 eye=normalize(cameraPosition-where136),n=normalize(face136),lat=normalize(vec3(face136.x,1e-5,face136.z));
  bool hull=mode==0||mode==1||mode==10||mode==11||mode==12||mode==13;
@@ -78,6 +94,9 @@ float mask=(1.-.72*down)*mix(.4,1.,k9),facing=smoothstep(-.02,.12,dot(n,sunDir90
  if(lamp9.z>.01){
   vec3 b=berth9[car],left=(pose[car]*vec4(b.z,0.,0.,0.)).xyz,front=(pose[car]*vec4(0.,0.,b.z,0.)).xyz,warm=vec3(1.,.95,.87);float s=b.x+b.y*at136.z;
   vec2 e=smoothstep(-8.,5.,vec2(min(s-halt9.x,halt9.y-s),min(s-halt9.z,halt9.w-s)));float stop=max(e.x,e.y),side=e.x>e.y?lamp9.x:lamp9.y,sum=dot(light,vec3(.3,.5,.2)),room=lamp9.z*(1.-smoothstep(.06,.42,sum));
+#ifdef BOTH9
+  side=dot(n,left)<0.?-1.:1.; // 旁邊的車：不管月台在哪一側，朝著光的那一面都亮
+#endif
   light=mix(light,vec3(sum),.6*lamp9.z);
   light+=warm*room*mix(.36,1.,ao)*mix(.35,1.,k9)*(.016+stop*(.05+.34*max(0.,dot(n,left)*side*.8+n.y*.25+.08)*(.93+.16*cos(s*.698))));
   incident*=1.-.88*lamp9.w;
@@ -131,6 +150,13 @@ float mask=(1.-.72*down)*mix(.4,1.,k9),facing=smoothstep(-.02,.12,dot(n,sunDir90
  #include <colorspace_fragment>
 }`;
 
+// 同一款車常常同時開來好幾班：頂點與三角形在顯示卡上只放一份，最後一班收掉才釋放
+function bank(T, g) {
+  return g.bank ||= (() => { const at = new T.BufferAttribute(g.P, 4), pane = [], ix = a => new T.BufferAttribute(g.P.length / 4 < 65536 ? new Uint16Array(a) : new Uint32Array(a), 1); for (let i = 0; i < g.F.length; i += 3) if (GLASSY.includes(g.P[g.F[i] * 4 + 3] & 63)) pane.push(g.F[i], g.F[i + 1], g.F[i + 2]);
+    return { use: 0, solid: ix(g.F), pane: pane.length ? ix(pane) : null, list: { position: at, spot: at, face: new T.BufferAttribute(g.N, 4, true), tint: new T.BufferAttribute(g.C, 4, true), leaf: new T.BufferAttribute(g.D || new Int16Array(g.P.length / 2), 2) } }; })();
+}
+function release(g, meshes) { const last = !--g.bank.use; for (const m of meshes) { if (!last) { for (const k in g.bank.list) m.geometry.deleteAttribute(k); m.geometry.index = null; } m.geometry.dispose(); } if (last) g.bank = null; }
+
 // ── 會變的字：終點、車種。四列，一列一種看板 ──
 function signs(T, look = {}, to, more) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#050607'; x.fillRect(0, 0, 512, 256);
@@ -138,27 +164,26 @@ function signs(T, look = {}, to, more) {
   const t = new T.CanvasTexture(c); t.flipY = false; t.colorSpace = T.NoColorSpace; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = 4; return t;
 }
 
-// 整列車。parts 是每節的資料，U 是車身材質共用的數值（日光、雨水、座位表），body 是原本的車身（只借它更新姿態）
-export function createForm(T, { data, parts, uniforms: U, body, low, lite, to, run, coat = null }) {
+// 整列車。parts 是每節的資料，U 是車身材質共用的數值（日光、雨水、座位表），body 是原本的車身（只借它更新姿態），near 是旁邊的車：沒有備好的客室，玻璃不必透明
+export function createForm(T, { data, parts, uniforms: U, body, low, lite, to, run, coat = null, near = false }) {
   const n = parts.length, root = new T.Group(); root.name = '車身（Blender）'; const sign = signs(T, data.signs, to, { no: run?.train });
   const uniforms = { ...U, ...coat?.uniforms, step9: { value: data.step }, sign9: { value: sign }, halt9: { value: new T.Vector4() }, lamp9: { value: new T.Vector4() }, berth9: { value: Array.from({ length: 16 }, () => new T.Vector3(0, 1, 1)) }, body9: { value: new T.Vector3(Math.min(2.2, Math.max(1, .8 / Math.max(.2, parts[0].floor))), n - 1, 0) } };
-  const make = glass => new T.ShaderMaterial({ defines: { ...glass && { GLASS90: 1 }, ...coat && { COAT9: 1 }, ...low && { PLAIN9: 1 }, ...(low || lite) && { SPARE9: 1 }, TREE9: low || lite ? '.85' : 'mix(.55+.6*n90(g*.9),.85,k)' }, vertexShader: vertex, fragmentShader: fragment(coat), uniforms, side: T.DoubleSide, ...glass && { transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor } });
-  const solid = make(false), glass = low ? null : make(true), items = [], before = body.onBeforeRender;
+  const make = (glass, door) => new T.ShaderMaterial({ defines: { ...glass && { GLASS90: 1 }, ...door && { DOOR9: 1 }, ...door?.real && { REAL9: 1 }, ...coat && { COAT9: 1 }, ...near && { BOTH9: 1 }, ...low && { PLAIN9: 1 }, ...(low || lite) && { SPARE9: 1 }, TREE9: low || lite ? '.85' : 'mix(.55+.6*n90(g*.9),.85,k)' }, vertexShader: vertex.replace('READ9', () => door?.read || ''), fragmentShader: fragment(coat), uniforms, side: T.DoubleSide, ...glass && { transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor } });
+  const solid = make(false), glass = low || near ? null : make(true), items = [], before = body.onBeforeRender, ready = function (r, s, c) { before(r, s, c); this.material.uniformsNeedUpdate = true; };
   const used = new Map(); for (const p of parts) { const k = kindOf(data, p, n); (used.get(k) || used.set(k, []).get(k)).push(p.i); }
   for (const [name, cars] of used) for (const [lod, g] of data.kinds[name].lods.entries()) {
-    if (low && !lod) continue; const at = new T.InstancedBufferAttribute(new Float32Array(cars.length), 1); at.setUsage(T.DynamicDrawUsage);
-    const geo = ix => { const o = new T.InstancedBufferGeometry(); o.setAttribute('position', new T.BufferAttribute(g.P, 4)); o.setAttribute('spot', o.attributes.position); o.setAttribute('face', new T.BufferAttribute(g.N, 4, true)); o.setAttribute('tint', new T.BufferAttribute(g.C, 4, true)); o.setAttribute('car', at); o.setIndex(new T.BufferAttribute(ix, 1)); o.instanceCount = 0; return o; };
-    const pane = []; for (let i = 0; i < g.F.length; i += 3) if (GLASSY.includes(g.P[g.F[i] * 4 + 3] & 63)) pane.push(g.F[i], g.F[i + 1], g.F[i + 2]);
-    const small = g.P.length / 4 < 65536, a = new T.Mesh(geo(small ? new Uint16Array(g.F) : g.F), solid), it = { cars, lod, at, meshes: [a] };
-    if (glass && !lod && pane.length) { const b = new T.Mesh(geo(small ? new Uint16Array(pane) : new Uint32Array(pane)), glass); b.renderOrder = 1; b.name = '車窗玻璃'; it.meshes.push(b); it.pane = b; }
-    for (const m of it.meshes) { m.frustumCulled = false; m.onBeforeRender = (r, s, c) => { before(r, s, c); m.material.uniformsNeedUpdate = true; }; root.add(m); } a.name = `車身 ${name} ${lod}`; items.push(it);
+    if (low && !lod) continue; const B = bank(T, g), at = new T.InstancedBufferAttribute(new Float32Array(cars.length), 1); at.setUsage(T.DynamicDrawUsage);
+    const geo = ix => { const o = new T.InstancedBufferGeometry(); for (const k in B.list) o.setAttribute(k, B.list[k]); o.setAttribute('car', at); o.setIndex(ix); o.instanceCount = 0; return o; };
+    const a = new T.Mesh(geo(B.solid), solid), it = { g, cars, lod, at, meshes: [a] }; B.use++;
+    if (glass && !lod && B.pane) { const b = new T.Mesh(geo(B.pane), glass); b.renderOrder = 1; b.name = '車窗玻璃'; it.meshes.push(b); it.pane = b; }
+    for (const m of it.meshes) { m.frustumCulled = false; m.onBeforeRender = ready; root.add(m); } a.name = `車身 ${name} ${lod}`; items.push(it);
   }
   let key = '';
-  return { root, uniforms, solid,
+  return { root, uniforms, solid, items, make, ready, data, used, stale() { key = null; },
     // 近的幾節用細的模型；live 是客室已經備好、玻璃要透明的車
     select(near, visible, live) {
       const k = near.join() + '|' + visible.join() + '|' + live.join(); if (k === key) return; key = k;
-      for (const it of items) { let c = 0; for (const i of it.cars) if (visible.includes(i) && (low || near.includes(i) === !it.lod)) it.at.array[c++] = i; it.at.needsUpdate = true; for (const m of it.meshes) { m.geometry.instanceCount = c; m.visible = c > 0 && (m !== it.pane || live.length > 0); } }
+      for (const it of items) { let c = 0; for (const i of it.cars) if (visible.includes(i) && (it.hole ? !live.includes(i) : low || near.includes(i) === !it.lod)) it.at.array[c++] = i; it.at.needsUpdate = true; for (const m of it.meshes) { m.geometry.instanceCount = c; m.visible = c > 0 && (m !== it.pane || live.length > 0); } }
     },
     // 車停在哪、月台在哪一側（gate.side：-1 是行進方向左邊），夜裡與地下的燈照這個算
     berth({ mids, s0, w, lit, cave, gate, length }) {
@@ -168,5 +193,5 @@ export function createForm(T, { data, parts, uniforms: U, body, low, lite, to, r
     },
     lamps: () => [[0, 7], [n - 1, 8]].flatMap(([i, mode]) => (parts[i].form.lamps || []).filter(l => l[0] === mode && l[3] * (mode === 8 && n === 1 ? -1 : 1) > 0).map(([, x, y, z]) => ({ i, at: new T.Vector3(x, y, z) }))),
     tris: () => items.reduce((s, it) => s + (it.meshes[0].visible ? it.meshes[0].geometry.instanceCount * it.meshes[0].geometry.index.count / 3 : 0), 0),
-    dispose() { root.removeFromParent(); for (const it of items) for (const m of it.meshes) m.geometry.dispose(); solid.dispose(); glass?.dispose(); sign.dispose(); } };
+    dispose() { root.removeFromParent(); for (const it of items) if (it.g) release(it.g, it.meshes); else for (const m of it.meshes) m.geometry.dispose(); solid.dispose(); glass?.dispose(); sign.dispose(); } };
 }

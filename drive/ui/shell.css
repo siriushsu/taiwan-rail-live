@@ -102,7 +102,7 @@ body:has(> :is(.di, .ds-loading):not(.out)) .ds-note { z-index: 63; }   /* 開�
 }
 .ds-table[hidden] { display: none; }
 .ds-table header { display: flex; align-items: center; justify-content: space-between; padding-left: 14px; color: var(--ink-strong); border-bottom: 1px solid var(--line); }
-.ds-table header button { width: 44px; height: 44px; border: 0; background: none; color: inherit; font-size: 22px; }
+.ds-table header button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: inherit; }
 .ds-rows { position: relative; overflow: auto; overscroll-behavior: contain; }
 .ds-table table { width: 100%; border-collapse: collapse; font-size: 15px; }
 .ds-table th, .ds-table td { padding: 5px 6px; text-align: right; font-weight: 600; white-space: nowrap; }
@@ -115,7 +115,7 @@ body:has(> :is(.di, .ds-loading):not(.out)) .ds-note { z-index: 63; }   /* 開�
 .ds-table .done { opacity: .75; }
 .ds-table .next { background: var(--navy); color: var(--on-navy); }
 .ds-table .next :is(th, td, small, i) { color: inherit; }
-.ds-table td[data-tone=ok] { color: var(--dc-ok, #14623a); }
+.ds-table td[data-tone=ok] { color: var(--dc-ok, #14663a); }
 .ds-table td[data-tone=late] { color: var(--red, #a92c1d); }
 @media (orientation: portrait) and (max-width: 599px) {
   .ds-table { max-height: 240px; width: min(340px, 100vw - 72px); }   /* 右邊讓給暫停那排 */
@@ -157,9 +157,25 @@ body:has(> :is(.di, .ds-loading):not(.out)) .ds-note { z-index: 63; }   /* 開�
   .ds-buttons [data-act=view].fresh { background: var(--dc-navy); color: var(--dc-on); }
 }
 :root:has(.dh-strip[aria-expanded=true]:not([hidden])) .ds-buttons button > span { display: none; }   /* 清單打開時讓位置 */
-@media (max-width: 1099px) and (min-width: 600px), (max-width: 1099px) and (orientation: landscape) { .ds-buttons [data-act=fast] > span { display: none; } }
+@media (max-width: 1099px) and (min-width: 600px), (max-width: 1099px) and (orientation: landscape) { .ds-buttons [data-act=fast] > span { display: none; } .ds-buttons [data-act=fast] { width: 44px; padding: 0; } }
 @media (max-width: 979px) and (min-width: 600px), (max-width: 979px) and (orientation: landscape), (orientation: landscape) and (max-height: 540px) { .ds-buttons [data-act=view]:has(span) { font-size: 11px; } }
 .ds-buttons button[aria-pressed=true] { background: var(--dc-navy); color: var(--dc-on); }
+/* 快轉：右邊寫現在幾倍；選了快轉但有事要做、先照原速的時候字變淡 */
+.ds-buttons [data-act=fast] b { font-weight: 800; font-variant-numeric: tabular-nums; }
+@media (max-width: 1099px), (max-height: 540px) {
+  .ds-buttons [data-act=fast]:has(span) { flex-direction: column; gap: 0; font-size: 12px; line-height: 1; }
+  .ds-buttons [data-act=fast]:has(b:not(:empty)) svg { height: 18px; }
+}
+.ds-buttons [data-act=fast] b:empty { display: none; }
+.ds-buttons [data-act=fast][data-held] :is(svg, b) { opacity: .5; }
+/* 有鍵盤的，鈕上寫是哪個鍵 */
+.ds-buttons kbd { display: none; }
+@media (hover: hover) and (pointer: fine) and (min-width: 1100px) and (min-height: 541px) {
+  .ds-buttons button kbd { display: block; font: 700 11px/1 var(--font); opacity: .75; }
+  .ds-buttons button { position: relative; }
+  .ds-buttons button:not(:has(span)) kbd { position: absolute; right: 5px; bottom: 4px; font-size: 10px; }
+  .ds-buttons button:has(span) kbd { margin-left: 4px; }
+}
 
 /* 教學與任務卡：桌機接在左欄下面 */
 .ds-coach { align-self: stretch; display: flex; flex-direction: column; min-height: 66px; overflow: hidden; pointer-events: auto; }   /* 再擠也留得下標題 */

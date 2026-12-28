@@ -248,7 +248,7 @@
   function paintBtn() {
     if (!followBtn) return;
     followBtn.setAttribute("aria-pressed", String(!S.manual));
-    followBtn.textContent = S.manual ? "跟著地圖" : "跟著地圖 ✓";
+    followBtn.textContent = "跟著地圖";
   }
   const desc = Object.getOwnPropertyDescriptor(Object.prototype, "fog");
   if (!desc) {
@@ -457,6 +457,6 @@
     }
   };
   const st = document.createElement("style");
-  st.textContent = "#tw1Follow{font-size:12px;padding:0 10px;opacity:.92}#tw1Follow[aria-pressed=true]{color:#b2fce5}";
+  st.textContent = "#tw1Follow{font-size:12px;padding:0 10px;opacity:.92}";
   (document.head || document.documentElement).appendChild(st);
 })();

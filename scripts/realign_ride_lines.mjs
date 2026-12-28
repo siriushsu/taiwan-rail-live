@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {tm2, find, loadCab, section} from './lib/ride-map-yards.mjs';
+import {tm2, find, loadCab, section, keepCentre} from './lib/ride-map-yards.mjs';
 import {withDirectionalTracks} from '../rail-3d/physical/directional-tracks.js';
 import {withVerifiedSidings} from '../rail-3d/physical/verified-sidings.js';
 
@@ -86,6 +86,7 @@ for (const id of cab.ids) {
     const type = s => u[Math.min(u.length - 1, find(u, s, 3))][4];
     D.parallel[k] = [...u.filter(p => !mine.some(v => p[3] >= v.a - .02 && p[3] <= v.b + .02)), ...mine.flatMap(v => v.P.map(p => [round(p[0], 1000), round(p[1], 1000), round(p[2], 1000), round(p[3], 100), type(p[3])]))].sort((p, q) => p[3] - q[3]);
   });
+  for (const v of moved) keepCentre(ROOT, id, v.a, v.b, L.at);
   if (moved.length) (D.notes ??= []).push({kind: 'realign', groups: moved.map(v => [round(v.a, 10), round(v.b, 10)])});
   save(line); save(body); save(bend);
 }

@@ -8,6 +8,7 @@ import {createTrainLamps} from './garage-coast.js';
 import {attachMapGestures} from './map-gestures.js';
 import {HEAD_MARKS} from './head-marks.js';
 import {dress} from './livery.js';
+import {createOwnTrain,shapeOf} from './own-consist.js';
 
 const {PI,sin,cos,atan2,tan,min,max,abs,pow}=Math;
 const clamp=(v,a,b)=>min(b,max(a,v)),lerp=(a,b,t)=>a+(b-a)*t,io=t=>t<.5?4*t*t*t:1-pow(-2*t+2,3)/2;
@@ -68,26 +69,27 @@ export async function createRoundhouseStage({canvas,lite,label,layout,markImage,
 
  // ── 列車：車庫同一套車模與三節編組，縮回車模原尺寸（1 單位約 1 公尺）──
  const eye=new T.Vector3();
- function lightUp(t){if(!t.lamps)return;camera.getWorldPosition(eye);t.lamps.lights(t.lamp>0,LAMP_PERIOD[theme],1,eye);dirty=true;}
+ const ROOM={day:.16,dusk:.5,night:.85}; // 自己設計的車看得到車內：頭燈亮著時車廂燈也開
+ function lightUp(t){if(!t.lamps)return;t.room?.(t.lamp>0?ROOM[theme]:min(.16,ROOM[theme]));camera.getWorldPosition(eye);t.lamps.lights(t.lamp>0,LAMP_PERIOD[theme],1,eye);dirty=true;}
  function placeTrain(t){t.g.position.set(sin(t.phi)*t.r,RAIL,cos(t.phi)*t.r);t.g.rotation.y=atan2(cos(t.phi),-sin(t.phi));t.g.updateMatrixWorld(true);shadowDirty=true;dirty=true;}
  const signal0=new AbortController();
- async function makeTrain(i,{model,coach,pushpull}){
-  const primary=await loadGarageModel(model,signal0.signal);
-  let consist;
-  try{consist=await createConsist(model,primary,signal0.signal,coach?{parts:[{mesh:model,flip:false},{mesh:coach,flip:false},pushpull?{mesh:model,flip:true}:{mesh:coach,flip:false}]}:{});}catch(e){primary.dispose();throw e;}
+ async function makeTrain(i,{model,coach,pushpull,body,...design}){
+  const own=body?createOwnTrain({...design,body}):null,primary=own?own.primary:await loadGarageModel(model,signal0.signal);
+  let consist=own?.consist;
+  if(!own)try{consist=await createConsist(model,primary,signal0.signal,coach?{parts:[{mesh:model,flip:false},{mesh:coach,flip:false},pushpull?{mesh:model,flip:true}:{mesh:coach,flip:false}]}:{});}catch(e){primary.dispose();throw e;}
   const s=primary.size.y/1.25,g=new T.Group(),holder=new T.Group();
   consist.straight(-1);consist.root.updateMatrixWorld(true);
   const lamps=createTrainLamps(consist,scene.environment);lamps.apply();
   holder.add(consist.root);holder.rotation.x=-PI/2;holder.scale.setScalar(s);holder.position.set(-consist.length*s/2,-.18*s,0);g.add(holder);
   scene.add(g,lamps.halos); // lamps.beam 不掛：車庫場景只有一列所以掛得起，這裡六列就是六盞點光，整個畫面每個像素都多算六盞（量過 A54 特寫 60 掉到 27 fps）
   holder.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
-  const mark=makeMark(model);consist.cars[0].body.add(mark.group);const livery=dress(consist);
-  return{i,model,primary,consist,lamps,g,holder,mark,half:consist.length*s/2,phi:phiOf(i),r:R_PARK,lamp:0,tk:0,rear:consist.cars.slice(1).map(c=>c.car),livery};
+  const mark=makeMark(own?own.mark:HEAD_MARKS[model]??{x:4,z:1.5,t:0,r:.42});consist.cars[0].body.add(mark.group);const livery=own?own.livery:dress(consist);
+  return{i,model,primary,consist,lamps,g,holder,mark,half:consist.length*s/2,phi:phiOf(i),r:R_PARK,lamp:0,tk:0,rear:consist.cars.slice(1).map(c=>c.car),livery,room:own?.light};
  }
  function dropTrain(t){scene.remove(t.g,t.lamps.halos);t.livery.dispose();t.mark.dispose();t.lamps.dispose();t.consist.dispose();t.primary.dispose();}
  // 頭牌：掛在頭車車身上，座標跟車模同一套（+X 車頭、Z 往上）。不加點光，理由同上面的 lamps.beam。
  const mRim=std({color:'#b8923e',roughness:.4,metalness:.7}),rimGeo=new Map(),discGeo=new Map(),markTex=new Map();
- function makeMark(model){const h=HEAD_MARKS[model]??{x:4,z:1.5,t:0,r:.42},group=new T.Group(),material=new T.MeshStandardMaterial({color:'#fff',roughness:.62,metalness:0,emissive:'#fff',emissiveIntensity:THEMES[theme].glow*.55});
+ function makeMark(h){const group=new T.Group(),material=new T.MeshStandardMaterial({color:'#fff',roughness:.62,metalness:0,emissive:'#fff',emissiveIntensity:THEMES[theme].glow*.55});
   if(!discGeo.has(h.r)){discGeo.set(h.r,new T.CircleGeometry(h.r,40));rimGeo.set(h.r,new T.CylinderGeometry(h.r+.035,h.r+.035,.09,40));}
   const disc=new T.Mesh(discGeo.get(h.r),material),rim=new T.Mesh(rimGeo.get(h.r),mRim);
   rim.rotation.x=PI/2;disc.position.z=.05;group.add(rim,disc);
@@ -101,8 +103,8 @@ export async function createRoundhouseStage({canvas,lite,label,layout,markImage,
  const show=(t,n)=>t.rear.forEach((c,k)=>{c.visible=k<n;});
  const seat=t=>{t.r=R_PARK;t.phi=phiOf(t.i);show(t,t.i===cur&&view==='focus'?1:0);t.lamp=0;placeTrain(t);lightUp(t);};
  function applySlot(i){const s=slots[i],t=trains[i],on=s.state==='out'||s.state==='empty';if(t)t.g.visible=s.state==='home';doors[i].visible=false;signs[i].visible=on;signs[i].userData.post.visible=on;if(on)signs[i].material=s.state==='out'?mOut:mEmpty;shadowDirty=true;dirty=true;wake();}
- // rows[i]：{state:'home'|'out'|'empty', design:{model,coach,pushpull,…塗裝與標誌} 或 null}。車款與客車沒變的不重建；一次最多三列在載，先到的先停進去。
- const keyOf=d=>d&&[d.model,d.coach??'',d.pushpull?1:0].join('|');
+ // rows[i]：{state:'home'|'out'|'empty', design:{model,coach,pushpull,body 自己設計的車體,…塗裝與標誌} 或 null}。車款與客車沒變的不重建；一次最多三列在載，先到的先停進去。
+ const keyOf=d=>d&&(d.body?shapeOf(d):[d.model,d.coach??'',d.pushpull?1:0].join('|'));
  function wear(t,d){t.livery.wear(d);trainEnv(t);showMark(t,d.mark??null);shadowDirty=true;dirty=true;wake();}
  let queue=[],loading=0,total=0;
  function pump(){while(loading<3&&queue.length){const job=queue.shift();loading++;job().finally(()=>{loading--;onLoad(total-queue.length-loading,total);pump();});}}

@@ -1,6 +1,6 @@
 // 開場「換你開！」：沿線還在載入時看的說明頁，載好了才能出發。
 import { t, lang, stationName } from '../i18n/index.js';
-import { h } from './menu.js';
+import { h, bits } from './menu.js';
 import { SIGNS } from './controls.js';
 import { commit, looked } from '../core/rank.js';
 import { friendLines, raceChoice, sends } from './rank.js';
@@ -45,7 +45,7 @@ const judged = ({ id, tips, control, names: { power, brake, single } }, taught) 
  * own：上手，教自己停車。lever：第一次用這種把手，{ names 把手的名字（controls.names()）, vehicle, keys 鍵盤（controls.letters()），實車給 null }。judge：第一次開實車或挑戰，{ id: 'real' 或 'duty', names, control 哪種把手, tips 提示開著嗎, tol 停準的範圍, system 號誌哪一種 }；兩個都有就分兩頁，先看把手。strict：實車的操作；bare：駕駛台上看不到速限的車。people：沿線會不會有人，沒有就不教鳴笛。train 是寫好的車次；from、to 是站名，這裡會照語言換；minutes、stops 是數字；frame 是剛才的畫面（圖片網址），沒有就用底色；back 有值才放「回列車視角」。朋友傳來的題目多 friend（朋友的成績）與 task（那一題）。
  * choice：'go'（按下的當下先呼叫 onGo）、'menu'、'back'，載入失敗之後按「再試一次」是 'retry'。
  */
-export function openIntro({ own = false, lever = null, judge = null, strict = false, bare = false, train, from, spot, jump, to, minutes, stops, people = true, frame, back, friend, task, goal, onGo }) {
+export function openIntro({ own = false, lever = null, judge = null, strict = false, bare = false, train, from, spot, jump, to, minutes, stops, people = true, frame, back, friend, task, goal, aim, onGo }) {
   document.documentElement.lang = lang;
   let pick, failed = false;
   const choice = new Promise((resolve) => { pick = resolve; });
@@ -62,7 +62,7 @@ export function openIntro({ own = false, lever = null, judge = null, strict = fa
   const pages = [
     lever && { title: 'intro.lever', list: real(lever.names, lever.vehicle), notes: [strict ? !lever.names.single && ['intro.note.free', { zero: lever.names.brake.zero }] : ['intro.note.screen'], strict && !judge && dial, lever.names.way && ['intro.note.steam', { key: lever.names.way.name }], !lever.names.way && lever.names.indep && ['intro.note.loco', { key: lever.names.indep }], keys && typed(lever)] },
     judge && { title: `intro.${judge.id}`, list: judged(judge, lever), notes: judge.id === 'duty' ? [['intro.note.duty'], dial, space, ['intro.note.late']] : [['intro.note.stop', { d: judge.tol }], dial, space, judge.system !== 'none' && [/^(atp|sight)$/.test(judge.system) ? 'intro.note.green' : 'intro.note.code']] },
-    !lever && !judge && { title: own ? 'intro.own' : 'intro.title', list: (own ? owned(arts()) : Object.entries(arts()).filter(([id]) => people || id !== 'horn').map(([id, art]) => [id, art, id])).map(pedal), notes: [['intro.note.sign'], own && ['intro.note.own']] },
+    !lever && !judge && { title: own ? 'intro.own' : 'intro.title', list: (own ? owned(arts()) : Object.entries(arts()).filter(([id]) => people || id !== 'horn').map(([id, art]) => [id, art, id])).map(pedal), notes: [['intro.note.sign'], own && ['intro.note.own'], keys && ['intro.note.rate']] },
   ].filter(Boolean);
   let page = 0;
   const more = () => page < pages.length - 1, title = t(pages[0].title);
@@ -96,7 +96,7 @@ export function openIntro({ own = false, lever = null, judge = null, strict = fa
       h('header', null, h1,
         h('p', { class: 'di-train-no' }, train),
         h('p', { class: 'di-route' }, h('b', null, spot ? t('intro.between', { a: stationName(spot.a), b: stationName(spot.b) }) : stationName(from)), h('span', null, h('i', { 'aria-hidden': 'true' }, '▶'), h('b', null, stationName(to)))),
-        goal ? h('p', { class: 'di-about' }, h('b', null, goal[0]), h('br'), goal[1]) : h('p', { class: 'di-about' }, `${t('intro.about', { n: minutes })}・${t(stops === 1 ? 'intro.stop' : 'intro.stops', { n: stops })}`.replaceAll(' ', '\u00a0')), where.map((words) => h('p', { class: 'di-where' }, words)), friend && friendLines(friend), race && sends(task)),
+        goal ? h('p', { class: 'di-about' }, h('b', null, goal[0]), h('br'), goal[1]) : h('p', { class: 'di-about' }, `${t('intro.about', { n: minutes })}・${t(stops === 1 ? 'intro.stop' : 'intro.stops', { n: stops })}`.replaceAll(' ', '\u00a0')), aim && h('p', { class: 'di-where' }, bits(aim)), where.map((words) => h('p', { class: 'di-where' }, words)), friend && friendLines(friend), race && sends(task)),
       sidewaysTip(), steps, notes,
       h('footer', null, race, line, main, h('div', { class: 'di-links' }, link('menu'), back && link('back'))))));
   el.querySelector('section').focus({ preventScroll: true });

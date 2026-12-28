@@ -136,7 +136,7 @@ python3 -m http.server 5178      # 或用 .claude/launch.json 的 "static" 設�
 ```
 index.html                   主程式（HTML+CSS+JS，無 build）；其餘功能在同層的 *.js 與 rail-3d/、landscape-web/
 design-mock.html             設計打磨用自包含模型（見 DESIGN_BRIEF.md）
-DESIGN_BRIEF.md              Claude Design 交接指示
+DESIGN_BRIEF.md              設計規範（改任何介面前先讀）
 data/tra*.json               台鐵：軌道幾何／時刻表／車站分級／站資訊／特別列車
 data/thsr_*.json             高鐵：軌道幾何／時刻表
 data/afr*.json               阿里山林鐵：軌道幾何／OSM 缺口補線／時刻表

@@ -648,6 +648,69 @@
     return playSplit(sentence);
   }
 
+  // ── 中文字幕只在詞語之間換行 ──
+  // 瀏覽器內建斷詞（Intl.Segmenter）會把「月台」「內灣」這類詞拆成單字，所以再加兩層：單字照它的用法黏前面或後面，仍會拆錯的補在 CAP_WORDS。
+  const CAP_WORDS = ('一圈圈 一帶 一波波 一百年 上坪溪 上書 上車 下埤頭 下淡水溪 下車 不用 中央山脈 中線 中軸線 二十四孝山 二宮英雄 二萬平 來吉 來襲 內灣 八卦山 八點半 ' +
+    '其中之一 冬瓜山 分駐所 列為 前站 劉明燈 南迴線 台灣人 地標 外澳 外牆 外移 多林站 大地震 大坡池 大安溪 大武山 大王椰子 太魯閣族 宇敷赳夫 宜蘭線 ' +
+    '客委會 就此 川端滿二 平溪線 底下 彰化站 後人 後壠驛 後站 得名 手扶梯 拍瀑拉族 捷運站 松崎萬長 桃園站 水內貴英 浮出來 滿山遍野 當地人 發電所 看不到 ' +
+    '看得到 立有 紀念館 縣政府 自行車道 臺東站 臺灣史 花蓮站 苗栗站 草花紋 草間彌生 西班牙人 觀景台 設為 讓位給 賀田金三郎 起於 起站 起霧 進藤熊之助 ' +
+    '過不了 過生日 選為 部將 釋迦牟尼 頭前溪 飯田豐二 鹿場大山 鹿野忠雄 ' +
+    '取水口 姚仁喜 新左營站 獨立山 綠山線 花樑鋼橋 蘇格蘭人 新北市 玄天上帝').split(' ');
+  const CAP_WORD_RE = new RegExp([...CAP_WORDS].sort((a, b) => b.length - a.length).join('|'), 'g');
+  const CAP_SUFFIX = '的了著嗎呢吧啊們';                       // 一定黏前面
+  const CAP_PLACE = '裡上下中內外後前時起間來去到得過';         // 前面有名詞、動詞時黏前面
+  const CAP_PREFIX = '在從把被就才也都和與及跟是有向往由為以而但或還又再更最很不沒這那每各讓給叫用將並且因所於比只另已曾正剛卻則若如即該其此某約近逾共僅像靠當隨經自能會可要想第';
+  const CAP_CLOSE = /^[\s，。、；：！？）」』》〉】〕…％%,.;:!?)\]”’・·—–～-]/, CAP_STOP = /[\s，。、；：！？）」』》〉】〕…]$/, CAP_OPEN = /[（「『《〈【〔(\[“‘]$/;
+  // \u25cb＝「一九三〇」寫成圓圈的零
+  const CAP_NUM = '一二三四五六七八九十百千萬億兩零〇\u25cb幾多點', CAP_UNIT = /^(公尺|公里|公頃|公噸|公分|分鐘|小時|個月|年|人)/;
+  let capSegmenter;
+  /** 一頁中文字幕 → 可以換行的片段（接回去就是原字）。沒有 Intl.Segmenter 的瀏覽器回整頁一段。 */
+  function phrases(text) {
+    if (capSegmenter === undefined) capSegmenter = typeof Intl === 'object' && Intl.Segmenter ? new Intl.Segmenter('zh-Hant', { granularity: 'word' }) : null;
+    if (!capSegmenter || !text) return [text];
+    const cuts = new Set([text.length]);
+    for (const s of capSegmenter.segment(text)) if (s.index) cuts.add(s.index);
+    for (const m of text.matchAll(CAP_WORD_RE)) {
+      const end = m.index + m[0].length;
+      for (let i = m.index + 1; i < end; i++) cuts.delete(i);
+      if (m.index) cuts.add(m.index);
+      cuts.add(end);
+    }
+    const words = [];
+    let from = 0;
+    for (const at of [...cuts].sort((a, b) => a - b)) { words.push(text.slice(from, at)); from = at; }
+    const single = (w, set) => !!w && w.length === 1 && (set ? set.includes(w) : /[\u3400-\u9fff]/.test(w));
+    const canBreak = (a, b, before) => {
+      if (CAP_CLOSE.test(b) || CAP_OPEN.test(a)) return false;
+      if (CAP_STOP.test(a) || CAP_OPEN.test(b[0])) return true;
+      if (/\d$/.test(before || '') && single(a, '年月日號')) return !single(b, CAP_SUFFIX + CAP_PLACE + '底初夏冬春秋代') && !(a === '月' && /^\d/.test(b));
+      if (/[\dA-Za-z]$/.test(a)) return false;
+      if (CAP_NUM.includes(a.at(-1)) && (CAP_NUM.includes(b[0]) || CAP_UNIT.test(b))) return false;
+      if (single(b, CAP_SUFFIX + CAP_PLACE) || single(a, CAP_PREFIX)) return false;
+      if (single(a, CAP_SUFFIX)) return true;
+      if (single(a, CAP_PLACE) && before && !single(before, CAP_PREFIX) && !CAP_STOP.test(before) && !CAP_OPEN.test(before)) return true;
+      return single(b, CAP_PREFIX) || (!single(a) && !single(b));
+    };
+    const groups = [];
+    words.forEach((w, i) => { if (i && !canBreak(words[i - 1], w, words[i - 2])) groups.at(-1).push(w); else groups.push([w]); });
+    // 太長的片段從最靠近中間的詞語之間再切開
+    const halve = group => {
+      const whole = group.join('');
+      if (whole.length <= 8) return [whole];
+      let best = 0, bestOff = whole.length, n = 0;
+      for (let i = 1; i < group.length; i++) {
+        const a = group[i - 1], b = group[i];
+        n += a.length;
+        if (CAP_CLOSE.test(b) || CAP_OPEN.test(a) || single(a, CAP_PREFIX) || /[\dA-Za-z]$/.test(a) ||
+            (CAP_NUM.includes(a.at(-1)) && (CAP_NUM.includes(b[0]) || CAP_UNIT.test(b))) || single(b)) continue;
+        const off = Math.abs(n * 2 - whole.length);
+        if (off < bestOff && n > 1 && whole.length - n > 1) { best = i; bestOff = off; }
+      }
+      return best ? [...halve(group.slice(0, best)), ...halve(group.slice(best))] : [whole];
+    };
+    return groups.flatMap(halve);
+  }
+
   /** 只有字時的字幕頁：名稱、介紹，接著故事一句一頁；太長的句子在「，；：」分開（英日韓照那個語言的切法；沒有介紹）。只切不改。 */
   function playPages(pass) {
     const lang = pass.story.lang || 'zh';
@@ -734,7 +797,7 @@
   }
 
   const api = { PLAY_PAGE_MAX, VOICE_BASE, VOICE_DEFAULT, LANGS, parseBook, parsePodcasts, schedRoute, metroRoute, metroStep, follow,
-    withPassStations, playPages, voicePages, voiceUrl, previewUrl, voiceCuts, voicePage, voicePageStart, playPageMs, readSec, fitsLeft,
+    withPassStations, playPages, phrases, voicePages, voiceUrl, previewUrl, voiceCuts, voicePage, voicePageStart, playPageMs, readSec, fitsLeft,
     storyLang, defaultVoice, VOICES, speakerKey, speaker, voiceLabel, catalogNames, voiceLang: pickLang, captionLang: pickLang, voiceLangStored: storedLang, captionLangStored: storedLang, captionPass,
     volume, volumeStored };
   root.RailStories = api;

@@ -554,6 +554,26 @@ check('4172 次英文：龜山島用南下版英文、地點與哪一側是英�
   eq(R.voiceUrl(z, null, 'ja'), 'https://tiles.railisland.tw/rail-stories/voice/ja_sadachbia/n-024_down.m4a');
 });
 
+check('中文字幕只在詞語之間換行：切完接回去是原文、標點不落行首、常見詞不拆', () => {
+  const pages = new Set(BOOK.stories.flatMap(s => [s.story, ...s.directions.map(d => d.story)].filter(Boolean).flatMap(text => R.playPages({ story: s, text }))));
+  ok(pages.size > 2000, '頁數 ' + pages.size);
+  const whole = ['月台', '車站', '內灣', '台鐵', '觀景台', '地標', '一起', '鐵路', '隧道', '站房', '阿里山', '車庫', '新北市', '自行車道', '草間彌生'];
+  const at = {};
+  for (const page of pages) {
+    const parts = R.phrases(page);
+    eq(parts.join(''), page);
+    ok(!parts.slice(1).some(p => /^[，。、；：！？）」』》]/.test(p)), JSON.stringify(parts));
+    const cuts = new Set(); let n = 0;
+    for (const p of parts) cuts.add(n += p.length);
+    for (const w of whole) for (let i = page.indexOf(w); i >= 0; i = page.indexOf(w, i + 1)) {
+      at[w] = (at[w] || 0) + 1;
+      for (let k = i + 1; k < i + w.length; k++) ok(!cuts.has(k), w + '：' + parts.join('|'));
+    }
+  }
+  for (const w of whole) ok(at[w], '資料裡沒有 ' + w);
+  eq(R.phrases('把文化路和建國路兩邊接在一起，每天約有一萬八千人進出。').join('|'), '把文化路|和建國路|兩邊接在一起，|每天|約有一萬八千人|進出。');
+});
+
 // ── 三、網站有接上 ──
 const html = readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 check('index.html 載入 rail-stories.js', () => ok(html.includes('<script src="./rail-stories.js"></script>')));

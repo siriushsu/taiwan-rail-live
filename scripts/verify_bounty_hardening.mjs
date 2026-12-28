@@ -2200,6 +2200,11 @@ async function plCapture() {
     const launched = await call(_bounty.chipsMe, get('/api/chips-me', bearer(U)), { ...jan, ASSETS: doneAssets, BOUNTY_NOW: String(Date.parse('2027-01-25T02:00:00Z')) });
     st.wishGrant = `${launched.status} ${!!(launched.json && (launched.json.items || []).some(x => x.item === 'scene:neiwan'))}`;
   } finally { globalThis.fetch = fetch0; }
+  // 開列車本週挑戰的領點數：入帳那一句
+  const board = 'w2027-01-04', code = 'pl'.padEnd(20, '0');
+  await w.env.DELAY_DB.prepare("INSERT INTO drive_board (board,id,tag,net,wide,start_ms,score,runs) VALUES (?,?,1001,'0000000000000001','0000000000000001',1,5,1)").bind(board, code).run();
+  const now0 = Date.now; Date.now = () => Date.parse('2027-01-11T05:00:00Z');
+  try { st.drivePay = (await worker.fetch(post('/api/drive-rank', { act: 'claim', board, id: code }, { ...bearer(U), 'cf-connecting-ip': '203.0.113.9' }), { ...w.env, DRIVE_RANK: 'on', TDX_CLIENT_SECRET: 'k' }, { waitUntil() {} })).status; } finally { Date.now = now0; }
   // 本人刪錄程：先選一趟、再全部刪（那時都過了 7 天，沒有還在等判定的，認領那一句才會跑到）；再跑一次每日清理（清掉過期的記號與日期）
   st.erase = [(await call(_bounty.bountyErase, post('/api/bounty-erase', { trips: [[D28, 'PL2', 'tra_sched']] }, bearer(U)), w.env)).json,
     (await call(_bounty.bountyErase, post('/api/bounty-erase', { trips: 'all' }, bearer(U)), { ...w.env, BOUNTY_NOW: String(Date.parse('2027-01-05T02:00:00Z')) })).json].map(j => (j && j.erased) || 0);
@@ -2314,6 +2319,7 @@ const PL_PINS = [
   ['刪錄程：過期的日期拿掉', /^UPDATE chip_ledger INDEXED BY sqlite_autoindex_chip_ledger_2 SET day=NULL WHERE kind='adjust' AND ref >= 'erased\|'/],
   ['刪帳號：body 帶的裝置（樣本）', /^DELETE FROM bounty_samples INDEXED BY idx_samples_trip WHERE actor=\? AND NOT EXISTS/],
   ['刪帳號：body 帶的裝置（認領）', /^DELETE FROM bounty_claims INDEXED BY idx_claims_actor WHERE actor=\? AND NOT EXISTS/],
+  ['開列車領點數：這個帳號在這個榜領過沒', /^INSERT OR IGNORE INTO chip_ledger \(id,actor,kind,delta,ref,day,created_at,unit\) SELECT 'adjust\|' \|\| \?1.*NOT EXISTS \(SELECT 1 FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day/, 1],
 ];
 // PLd 的對照：拿掉 INDEXED BY 之後，node 這裡的計畫確實會被統計帶走的幾句（其餘幾句——上傳批數、bounty-me 最近 60 趟、寫解鎖、首位校正者、
 // 估值——node 拿掉 INDEXED BY 也不太動，那幾句靠 PLc 的指名守；workerd 的成本模型不同，CL4d 的前例）。
@@ -2364,7 +2370,7 @@ await attempt('PL', async () => {
       JSON.parse(st.valuation).inserted === 1 && st.chipsMe === 200 && st.bountyMe === 200 && Array.isArray(st.firsts) && st.firsts.length > 0 && st.lateBonus === 1 &&
       st.redeem === 200 && st.collect === 200 && st.stamp === 200 && st.cloud === 200 && st.cloudResend === 200 &&
       st.passMonthly === '200 granted true' && st.pointsSummary === 200 && st.merge === 200 &&
-      st.passRedeem === '200 true' && st.wishVote === 200 && st.wishGrant === '200 true' && st.erase[0] === 1 && st.erase[1] > 0 && st.del === 200, J(st));
+      st.passRedeem === '200 true' && st.wishVote === 200 && st.wishGrant === '200 true' && st.drivePay === 200 && st.erase[0] === 1 && st.erase[1] > 0 && st.del === 200, J(st));
   // PLa：worker.js（整行註解以外）每一處 INDEXED BY 所在的字串片段；片段數必須等於 INDEXED BY 出現的次數（抽取本身沒有漏）。
   const code = readFileSync(join(ROOT, 'worker.js'), 'utf8').split('\n').filter(l => !/^\s*\/\//.test(l));
   const frags = [];

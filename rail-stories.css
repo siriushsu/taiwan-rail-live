@@ -1,17 +1,17 @@
 /* 沿線小故事（網站版）。畫面程式在 rail-stories-ui.js，規則在 rail-stories.js。
-   字幕卡＝放空那種藏青半透明；位置由 rail-stories-ui.js 的 place() 照當下版面量出來（四種：電腦跟車、電腦放空、手機跟車、手機放空）。 */
+   字幕卡＝藏青實色；位置由 rail-stories-ui.js 的 place() 照當下版面量出來（四種：電腦跟車、電腦放空、手機跟車、手機放空）。 */
 
 /* ── 字幕卡 ── */
 .story-cap {
   position: absolute; z-index: 640; box-sizing: border-box;
-  background: var(--navy-glass, rgba(42, 74, 115, .80));
-  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  background: #2A4A73;
   color: #fff; border-radius: 14px; padding: 8px 34px 11px; text-align: center;
   box-shadow: 0 4px 16px rgba(20, 30, 50, .22);
   font-family: var(--font, inherit);
   --sc-fs: calc(19px * var(--ui, 1));
   transition: opacity .35s ease;
 }
+html[data-theme=dark] .story-cap { background: #26497E; }
 .story-cap[hidden] { display: none; }
 .story-cap.sc-mobile { --sc-fs: calc(16px * var(--ui, 1)); padding: 7px 30px 9px; border-radius: 12px; }
 /* 放空時不吃點擊（掛著看就好，也不擋地圖）；跟車時點字開全文卡 */

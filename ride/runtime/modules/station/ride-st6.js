@@ -362,9 +362,10 @@
   const SEAT = new URLSearchParams(location.search).has("seat");
   function branch(job, o) {
     const B = window.RideBranch, S = !SEAT && B?.site(job.e.spec); if (!S) return null; if (S.keep) return "keep";
-    const { t, e, g, line } = job, F = B.floors[S.floor], floorMap = sheet("halt-" + S.floor, 384, 512, B.pave(F, dice), true);
+    const { t, e, g, line } = job, F = B.floors[S.floor || "cement"], floorMap = sheet("halt-" + S.floor, 384, 512, B.pave(F, dice), true);
     const made = B.build(job, S, { ...o, T, Kit, rgb, LOW, FINE, dice, nearest, lambert, plain, basic, floorMap, deckMap: () => sheet("deck-halt", 256, 256, DECK(["#ffffff", "#e6e8e6", "#c4c8c7"]), true), uproot: (rows, J) => uproot(job, rows, J, [e.h - 1.6, e.h + 5]) });
     if (!made) return null;
+    if (made.none) { for (const m of g.children) if (!/st6/.test(m.name)) veil(job, m); return made; }   // 號誌站沒有月台：整座收起來
     const was = o.pave.material; o.pave.material = Object.assign(was.clone(), { map: floorMap }); const mat = o.pave.material; job.undo.push(() => { o.pave.material = was; mat.dispose(); });
     for (const m of g.children) if (m !== o.pave && m !== o.slab && (m.isInstancedMesh || /^rail-(frames|names|lights)$/.test(m.name)) && !/st6/.test(m.name)) veil(job, m);
     // 月台底座留著，高過月台面的屋頂與欄杆收掉
@@ -531,6 +532,7 @@
     const mid = (k, q = rows) => { const v = q.map(r => r[k] ?? null).filter(x => x != null).sort((a, b) => a - b); return v.length > q.length * .6 ? v[v.length >> 1] : null; }, X = stretch(rows), isl = mid("isl"), island = isl != null && isl - d - wide < 3.6, across = X.length > rows.length / 2 && mid("a", X) - mid("b", X) > 7; smooth(rows, "isl", 99, Math.min);
     // 支線與小站：雨棚、欄杆、站名牌、對面月台照各站的實景另外畫（branch.js），原本共用的那一套收起來
     const edge = island && islandEdge(line, e, W, rows), wide9 = s => island ? nearest(edge, s).back - d : W9(s), own = branch(job, { rows, island, width: wide9, pave, slab, frames, names }), still = own === "keep", mine = own && !still;
+    if (own?.none) { job.info = { halt: own, rows: rows.length }; return true; }
     if (!mine && across) { smooth(X, "a", 0, Math.min); smooth(X, "b", 0, Math.max); }
     const posted = mine ? null : solid(job, frames, h), clear = (s, J, m = .34) => posted ? posted(s, J, m) : !line.solids.some(q => Math.abs(q[0] - s) < q[2] + m && Math.abs(q[1] - J) < q[3] + m);
     const kit = new Kit(line), floor = new Kit(line, true), deck = new Kit(line), light = new Kit(line), board = new Kit(line), K1 = h + .014, BK = r => d + r.w;

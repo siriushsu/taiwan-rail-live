@@ -47,7 +47,7 @@ function evaluateConstBlock(source, startMarker, endMarker, names) {
   const errors = [];
   for (const { label, seed } of CONST_BLOCK_SEEDS) {
     try {
-      const local = { ...seed };
+      const local = { ...seed, railIcon: () => '<svg></svg>' };
       vm.createContext(local);
       vm.runInContext(code, local);
       merged.push(local.__out || {});

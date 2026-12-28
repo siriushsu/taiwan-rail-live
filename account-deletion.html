@@ -3,26 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#efe6d2">
   <title>刪除軌島帳號｜Rail Island</title>
-  <style>
-    *{box-sizing:border-box}body{margin:0;background:#efe6d2;color:#243247;font-family:-apple-system,BlinkMacSystemFont,"Noto Sans TC","PingFang TC",sans-serif;line-height:1.75}
-    main{width:min(680px,calc(100% - 32px));margin:48px auto;padding:34px;background:#fffdf7;border:1px solid #cfbf9b;box-shadow:0 12px 36px #43391f1c}
-    h1{margin:0 0 8px;font-size:clamp(26px,6vw,38px);letter-spacing:.06em}h2{margin:28px 0 6px;font-size:19px}p,li{font-size:15px}ul{padding-left:1.4em}
-    .brand{color:#9c2f27;font-weight:800;letter-spacing:.12em}.action{display:block;margin:26px 0 12px;padding:14px 18px;background:#b43b31;color:#fff;text-align:center;text-decoration:none;font-weight:800;border-radius:4px;min-height:52px}
-    .action:focus-visible{outline:3px solid #243247;outline-offset:3px}.note{padding:13px 15px;background:#f5eddc;color:#554a38}.back{color:#324f75}
-    .app{margin:0 0 4px;font-size:14px;color:#554a38}
-    @media(max-width:520px){main{width:100%;margin:0;min-height:100vh;padding:26px 20px;border:0;box-shadow:none}}
-  </style>
+  <meta name="theme-color" content="#EFE6D2">
+  <script>(function(){try{var a=localStorage.getItem('trainmap-appearance')||localStorage.getItem('trainmap-theme')||'auto';if(a!=='light'&&a!=='dark')a='auto';var d=a==='auto'?matchMedia('(prefers-color-scheme: dark)').matches:a==='dark';document.documentElement.setAttribute('data-theme',d?'dark':'light');var m=document.querySelector('meta[name=theme-color]');if(m)m.content=d?'#080E19':'#EFE6D2';}catch(e){}})();</script>
+  <link rel="stylesheet" href="assets/rail-ui.css">
 </head>
-<body>
-<main>
-  <div class="brand">軌島 · RAIL ISLAND</div>
-  <h1>刪除軌島帳號</h1>
+<body class="ru">
+<main class="ru-wrap ru-doc">
+  <header class="ru-plate">
+    <h1>刪除軌島帳號</h1>
+    <p class="ru-plate-sub" lang="en">DELETE ACCOUNT</p>
+    <nav class="ru-plate-foot"><a href="./"><i class="ru-tri l"></i>返回軌島</a><svg class="ru-arrow" viewBox="0 0 108 14" aria-hidden="true"><path d="M12 7H96" stroke="currentColor" stroke-width="2.6"/><path d="M1 7 14 1.6V12.4zM107 7 94 1.6V12.4z" fill="currentColor"/><path d="M54 2.2V11.8" stroke="currentColor" stroke-width="2.6"/></svg><a href="./privacy.html">隱私權政策<i class="ru-tri r"></i></a></nav>
+  </header>
   <p class="app">本頁適用於 Google Play 上的「軌島 台灣鐵道動態地圖」（開發人員：Hsu Hsiang），以及 App Store 上的同一個 App（開發人員：Hsiang Hsu）。</p>
   <p>即使已移除軌島 App，仍可在網站登入同一個 Google 或 Apple 帳號，直接刪除軌島帳號與關聯資料。</p>
-  <a class="action" href="./?account=delete">登入並前往刪除帳號</a>
-  <p class="note">登入後，在「軌島帳號」面板選擇「刪除帳號與同步資料」，並依畫面要求重新驗證身分。刪除完成後無法復原。</p>
+  <a class="ru-btn main" href="./?account=delete">登入並前往刪除帳號</a>
+  <p class="ru-remark">登入後，在「軌島帳號」面板選擇「刪除帳號與同步資料」，並依畫面要求重新驗證身分。刪除完成後無法復原。</p>
   <h2>在 App 裡刪除</h2>
   <p>開啟軌島 App，點「更多」→「帳號與資料刪除」，登入後選「刪除帳號與同步資料」。</p>
   <h2>無法登入時改用 Email 申請</h2>

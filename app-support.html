@@ -3,31 +3,26 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#efe6d2">
   <meta name="description" content="軌島 Rail Island App 使用說明、常見問題、購買恢復、帳號刪除與問題回報。">
   <title>軌島 App 支援｜Rail Island</title>
-  <style>
-    *{box-sizing:border-box}body{margin:0;background:#efe6d2;color:#243247;font-family:-apple-system,BlinkMacSystemFont,"Noto Sans TC","PingFang TC",sans-serif;line-height:1.75}
-    main{width:min(720px,calc(100% - 32px));margin:48px auto;padding:34px;background:#fffdf7;border:1px solid #cfbf9b;box-shadow:0 12px 36px #43391f1c}
-    h1{margin:0 0 8px;font-size:clamp(26px,6vw,38px);letter-spacing:.06em}h2{margin:30px 0 8px;font-size:20px}h3{margin:22px 0 5px;font-size:16px}p,li{font-size:15px}ul,ol{padding-left:1.4em}
-    a{color:#324f75}.brand{color:#9c2f27;font-weight:800;letter-spacing:.12em}.lead{font-size:16px;color:#554a38}.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:26px 0}
-    .action{display:flex;align-items:center;justify-content:center;padding:13px 16px;background:#b43b31;color:#fff;text-align:center;text-decoration:none;font-weight:800;border-radius:4px;min-height:52px}
-    .action.secondary{background:#324f75}.action:focus-visible,a:focus-visible{outline:3px solid #243247;outline-offset:3px}.note{padding:13px 15px;background:#f5eddc;border-left:4px solid #b49a67;color:#554a38}
-    details{border-top:1px solid #dfd2b7;padding:12px 0}details:last-of-type{border-bottom:1px solid #dfd2b7}summary{cursor:pointer;font-weight:800;min-height:44px;display:flex;align-items:center}details a,footer a{display:inline-flex;align-items:center;min-height:44px}footer{margin-top:30px;color:#6b604e;font-size:14px}
-    @media(max-width:520px){main{width:100%;margin:0;min-height:100vh;padding:26px 20px;border:0;box-shadow:none}.actions{grid-template-columns:1fr}}
-  </style>
+  <meta name="theme-color" content="#EFE6D2">
+  <script>(function(){try{var a=localStorage.getItem('trainmap-appearance')||localStorage.getItem('trainmap-theme')||'auto';if(a!=='light'&&a!=='dark')a='auto';var d=a==='auto'?matchMedia('(prefers-color-scheme: dark)').matches:a==='dark';document.documentElement.setAttribute('data-theme',d?'dark':'light');var m=document.querySelector('meta[name=theme-color]');if(m)m.content=d?'#080E19':'#EFE6D2';}catch(e){}})();</script>
+  <link rel="stylesheet" href="assets/rail-ui.css">
 </head>
-<body>
-<main>
-  <div class="brand">軌島 · RAIL ISLAND</div>
-  <h1>App 支援與使用說明</h1>
+<body class="ru">
+<main class="ru-wrap ru-doc">
+  <header class="ru-plate">
+    <h1 class="long">App 支援與使用說明</h1>
+    <p class="ru-plate-sub" lang="en">APP SUPPORT</p>
+    <nav class="ru-plate-foot"><a href="./"><i class="ru-tri l"></i>返回軌島</a><svg class="ru-arrow" viewBox="0 0 108 14" aria-hidden="true"><path d="M12 7H96" stroke="currentColor" stroke-width="2.6"/><path d="M1 7 14 1.6V12.4zM107 7 94 1.6V12.4z" fill="currentColor"/><path d="M54 2.2V11.8" stroke="currentColor" stroke-width="2.6"/></svg><a href="./privacy.html">隱私權政策<i class="ru-tri r"></i></a></nav>
+  </header>
   <p class="lead">軌島把台鐵、高鐵、捷運與輕軌依時刻表畫在同一張台灣地圖上。核心地圖不需登入；帳號用於在通行證有效期間跨裝置同步，以及恢復通行證購買資格。</p>
 
   <div class="actions">
-    <a class="action" href="https://github.com/siriushsu/taiwan-rail-live/issues/new">回報問題或建議</a>
-    <a class="action secondary" href="./">開啟軌島網站</a>
+    <a class="ru-btn" href="https://github.com/siriushsu/taiwan-rail-live/issues/new">回報問題或建議</a>
+    <a class="ru-btn" href="./">開啟軌島網站</a>
   </div>
-  <p class="note">GitHub Issue 是公開頁面，請勿張貼姓名、電子郵件、精確住址、購買收據、登入憑證或其他私人資料。</p>
+  <p class="ru-remark">GitHub Issue 是公開頁面，請勿張貼姓名、電子郵件、精確住址、購買收據、登入憑證或其他私人資料。</p>
 
   <h2>常見問題</h2>
   <details>

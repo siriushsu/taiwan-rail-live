@@ -1770,12 +1770,12 @@
   const css = document.createElement('style');
   css.textContent = `
   .en1-board{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;margin-top:8px;border-radius:var(--r-pill,999px);
-    border:2px solid var(--red,#c8372d);background:var(--red,#c8372d);color:var(--paper,#fffdf6);font:inherit;font-weight:800;font-size:calc(14px * var(--uis,1));cursor:pointer;letter-spacing:.04em}
+    border:2px solid var(--red,#D23C2A);background:var(--red,#D23C2A);color:var(--paper,#FFFDF6);font:inherit;font-weight:800;font-size:calc(14px * var(--uis,1));cursor:pointer;letter-spacing:.04em}
   .en1-board:hover{filter:brightness(1.06)}.en1-board[hidden]{display:none!important}
   .en1-board svg{width:16px;height:16px;flex:none}
   .en1-row{display:flex;gap:6px;margin-top:8px}.en1-row .en1-board{flex:1;margin-top:0;min-width:0}
   .en1-drive{display:flex;align-items:center;justify-content:center;flex:none;min-height:44px;box-sizing:border-box;padding:0 12px;border-radius:var(--r-pill,999px);
-    border:2px solid var(--red,#c8372d);color:var(--red,#c8372d);background:none;font-weight:800;font-size:calc(14px * var(--uis,1));text-decoration:none;letter-spacing:.04em}
+    border:2px solid var(--red,#D23C2A);color:var(--red,#D23C2A);background:none;font-weight:800;font-size:calc(14px * var(--uis,1));text-decoration:none;letter-spacing:.04em}
   .en1-board[hidden]+.en1-drive,.follow-panel.fp-min .en1-row{display:none}
   @media (max-width:768px){.en1-row .en1-board svg{display:none}.en1-row>*{letter-spacing:0;white-space:nowrap}.en1-drive{padding:0 10px}}
   .follow-panel.fp-min .en1-board{display:none!important}
@@ -1790,36 +1790,36 @@
   #en1Ride.off iframe{transition-duration:.28s}
   #en1Ride.at-once iframe{transition:none}
   #en1Ride.carry iframe{background:transparent}#en1Ride.carry .shade{opacity:0!important}#en1Ride.carry #en1Pill,#en1Ride.hush #en1Pill{display:none}
-  #en1Ride .veil{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);min-width:min(320px,86vw);padding:16px 22px;border-radius:16px;
-    background:var(--paper,#fffdf6);color:var(--ink,#14293b);box-shadow:0 10px 30px rgba(0,0,0,.25);text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}
+  #en1Ride .veil{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);min-width:min(320px,86vw);padding:16px 22px;border-radius:10px;border:1.5px solid var(--line,#C9B98F);
+    background:var(--paper,#FFFDF6);color:var(--ink,#3A3226);box-shadow:0 2px 0 var(--line,#C9B98F),0 4px 12px rgba(20,29,49,.28);text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}
   #en1Ride.relocating .veil{opacity:1;pointer-events:auto}
   #en1Ride.relocating .veil{z-index:4;transition-duration:.15s}
   #en1Ride.relocating iframe{opacity:0;pointer-events:none;transition-duration:.18s}
   #en1Ride.relocating .shade{opacity:1;transition:none}
   @media(prefers-reduced-motion:reduce){#en1Ride iframe{transition:opacity .2s linear}#en1Ride .veil{transition:none}}
-  #en1Ride .veil .lbl{font-size:12px;letter-spacing:.2em;color:var(--muted,#6b7b88);font-weight:700}
+  #en1Ride .veil .lbl{font-size:12px;letter-spacing:.2em;color:var(--muted,#6B5F4A);font-weight:700}
   #en1Ride .veil b{display:block;font-size:19px;margin:4px 0 8px}
-  #en1Ride .veil .bar{height:4px;border-radius:4px;background:var(--line,#d6e0e7);overflow:hidden}
-  #en1Ride .veil .bar i{display:block;height:100%;width:30%;background:var(--red,#c8372d);animation:en1bar 1.1s ease-in-out infinite}
+  #en1Ride .veil .bar{height:4px;border-radius:4px;background:var(--line,#C9B98F);overflow:hidden}
+  #en1Ride .veil .bar i{display:block;height:100%;width:30%;background:var(--red,#D23C2A);animation:en1bar 1.1s ease-in-out infinite}
   @keyframes en1bar{0%{transform:translateX(-100%)}100%{transform:translateX(340%)}}
   #en1Pill{position:absolute;left:var(--en1-x,50%);top:max(var(--en1-y,14px),calc(env(safe-area-inset-top,0px) + 8px));transform:translateX(-50%);display:flex;align-items:center;gap:10px;width:max-content;max-width:min(440px,calc(100vw - 24px));
-    box-sizing:border-box;padding:4px 5px 4px 16px;border-radius:26px;border:1px solid var(--line,#d6e0e7);background:var(--paper,#fffdf6);color:var(--ink,#14293b);
-    box-shadow:0 4px 14px rgba(0,0,0,.18);font:700 14px/1.3 system-ui,"PingFang TC",sans-serif;opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s}
+    box-sizing:border-box;padding:4px 5px 4px 16px;border-radius:10px;border:1px solid var(--line,#C9B98F);background:var(--paper,#FFFDF6);color:var(--ink,#3A3226);
+    box-shadow:0 2px 0 var(--line,#C9B98F),0 4px 12px rgba(20,29,49,.2);font:700 14px/1.3 var(--font,"PingFang TC",sans-serif);opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s}
   #en1Ride.on:not(.show):not(.relocating) #en1Pill{opacity:1;visibility:visible;pointer-events:auto}
-  #en1Pill i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--red,#c8372d);animation:en1dot 1s ease-in-out infinite alternate}
+  #en1Pill i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--red,#D23C2A);animation:en1dot 1s ease-in-out infinite alternate}
   @keyframes en1dot{to{opacity:.25}}
-  #en1Pill small{display:block;margin-top:1px;color:var(--muted,#6b7b88);font-weight:500;font-size:11px;letter-spacing:0}
-  #en1Pill button{flex:none;min-height:44px;padding:0 16px;border:0;border-left:1px solid var(--line,#d6e0e7);background:transparent;color:var(--red,#c8372d);font:inherit;cursor:pointer}
+  #en1Pill small{display:block;margin-top:1px;color:var(--muted,#6B5F4A);font-weight:500;font-size:11px;letter-spacing:0}
+  #en1Pill button{flex:none;min-height:44px;padding:0 16px;border:0;border-left:1px solid var(--line,#C9B98F);background:transparent;color:var(--red,#D23C2A);font:inherit;cursor:pointer}
   body.en1-covered .eq i,body.en1-covered .badge :is(.live,.mlive)::before{animation-play-state:paused}
   body.en1-fly #overlay,body.en1-fly .maplibregl-control-container,body:is(.en1-fly,.en1-wait) :is(#viewDock,#tabbar,#mapActions>*),
   body:is(.en1-fly,.en1-wait) .stage>:not(#map):not(#overlay):not(#skyTint):not(#veil):not(#toasts):not(#mapActions){opacity:0!important;pointer-events:none!important;transition:opacity .25s!important}
   #en1Ride #rxTools{transition:opacity .3s,visibility .3s}#en1Ride:not(.show) #rxTools{opacity:0}
   @media(prefers-reduced-motion:reduce){#en1Pill i{animation:none}}
   #en1Back{position:absolute;left:50%;top:10px;min-height:44px;padding:0 16px 0 12px;border-radius:999px;
-    border:2px solid var(--paper,#fffdf6);background:rgba(13,27,40,.82);color:#fff;font:700 15px/1 system-ui,"PingFang TC",sans-serif;display:flex;align-items:center;gap:6px;cursor:pointer;opacity:0;transition:opacity .3s}
+    border:2px solid var(--paper,#FFFDF6);background:rgba(13,27,40,.82);color:#fff;font:700 15px/1 system-ui,"PingFang TC",sans-serif;display:flex;align-items:center;gap:6px;cursor:pointer;opacity:0;transition:opacity .3s}
   #en1Ride.show #en1Back{opacity:1}#en1Ride:not(.show) #en1Back{pointer-events:none}
   #rideNote{display:block;margin-top:10px}
-  #en1Ride .veil button{margin-top:10px;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line,#d6e0e7);background:transparent;color:inherit;font:inherit;font-size:13px;cursor:pointer}
+  #en1Ride .veil button{margin-top:10px;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line,#C9B98F);background:transparent;color:inherit;font:inherit;font-size:13px;cursor:pointer}
   `;
   document.head.appendChild(css);
 
@@ -2747,6 +2747,7 @@
     if (leaving || !relay(more)) return false;
     leaving = true;
     rideCover(more.say, more.door);
+    const held = typeof holdTraTraffic === 'function' && holdTraTraffic(); // 算好的台鐵車流帶過去，下一頁不用重算
     while (!await fetch('./ride/relay/', { cache:'no-store', signal:AbortSignal.timeout(8000) }).then(r => r.ok, () => false)) {
       if (!lite) {
         leaving = false;
@@ -2757,6 +2758,7 @@
       }
       await sleep(2000);
     }
+    await Promise.race([held, sleep(3000)]);
     relay(more); // 等了一會兒，時刻與位置重記一次
     sessionStorage.removeItem('trainmap-ride-quality-live'); // 換了程序，舊頁的 pagehide 可能比新頁開好還晚；先清掉，才不會被當成當掉
     location.replace('./ride/relay/');

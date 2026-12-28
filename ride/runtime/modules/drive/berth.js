@@ -434,6 +434,60 @@
   }
   const board = async rate => { if (on && job.act) await job.act.go(rate); };
 
+  // ── 成績分享圖 ──────────────────────────────────────
+  // 站在車頭斜前方的月台上，挑車子被柱子、吊牌擋最少的位置，差不多就用前面的；最後一個站在軌道這邊。[鏡頭, 看的點]
+  const CARD = [...[[-8, 4], [-8, 3.3], [-9, 4.6], [-7, 4.4], [-8, 2.6], [-6.5, 3.2], [-9.5, 3.4], [-8, 5.2]].map(([a, q]) => [[a, q, 1.05], [6, .5, 1.25]]), [[-7.5, .95, 1.55], [6, -.55, .9]]];
+  // 車頭正面與靠月台那一側，柱子再細也會碰到其中一點
+  const BODY = [...[-1.1, -.4, .3, 1].map(q => [.2, q]), ...[.6, 1.6, 3, 5, 8, 13].map(a => [a, 1.4])].flatMap(([a, q]) => [.7, 2.2].map(y => [a, q, y]));
+  const CARD_FOV = 54;
+  function card(j) {
+    const free = {...j, front:99, back:99};
+    let best = null, least = .4;
+    for (const [i, s] of CARD.entries()) {
+      if (!fine(free, s, .5)) continue;
+      const lost = BODY.filter(g => shut(j, s[0], g, Infinity, 2)).length/BODY.length + i*.006;
+      if (lost < least) { least = lost; best = s; }
+    }
+    return best;
+  }
+  const LIFT = .1;                       // 成績牌蓋住下半張，畫面整個往上移這麼多
+  /** 替停好的車拍一張 width×height 的照片，回傳 { pic 畫布, side 月台在哪一側 }；拍不了是 null。拍的時候畫布會換尺寸，要有東西蓋著 */
+  async function photo(width, height) {
+    await prepare();
+    const j = job, n = w.ride.trip;
+    if (!j?.ok || j.trip !== n || !w.ride.paint23 || document.hidden) return null;
+    const spot = card(j);
+    if (!spot) return null;
+    const {renderer, camera} = w.lean90, size = renderer.getSize(new T.Vector2()), ratio = renderer.getPixelRatio(), {aspect} = camera, was = w.RideOutside.lent;
+    const from = new T.Vector3(), to = new T.Vector3(), pic = document.createElement('canvas');
+    pic.width = width; pic.height = height;
+    const still = {
+      aim(cam) {
+        j.at(...spot[0], from); j.at(...spot[1], to);
+        cam.position.copy(from); cam.up.set(0, 1, 0); cam.lookAt(to);
+        cam.near = .12; cam.fov = CARD_FOV;
+        cam.setViewOffset(width, height, 0, LIFT*height, width, height); cam.updateMatrixWorld();
+      },
+      frame(...now) { frame(...now); ruler.root.visible = false; }
+    };
+    if (!w.RideOutside.lend(still)) return null;
+    if (!was) { lit(true); j.doors?.align(true); }
+    try {
+      // 車窗裡的座位是另外載的，等它一下
+      for (let i = 0; i < 30 && [...w.RideOutside.own?.cabin?.rooms?.values() ?? []].some(r => !r.ready); i++) await wait(100);
+      if (job !== j || document.hidden) return null;
+      renderer.setPixelRatio(1); renderer.setSize(width, height, false);
+      w.ride.paint23();
+      pic.getContext('2d').drawImage(renderer.domElement, 0, 0, width, height);
+      return {pic, side:j.side};
+    } finally {
+      camera.clearViewOffset(); camera.aspect = aspect; camera.updateProjectionMatrix();
+      renderer.setPixelRatio(ratio); renderer.setSize(size.x, size.y, false);
+      if (was) w.RideOutside.lend(lender);
+      else if (w.RideOutside.lent) { w.RideOutside.lend(null); lit(false); j.doors?.align(false); }
+    }
+  }
+
   // 換了一段，場景也換掉了。鏡頭還沒還的，畫布上是上一段的最後一格，照樣淡過去
   w.RideDrive.on('leg', () => {
     if (w.RideOutside?.lent) { w.RideOutside.film(FADE*1000); back(); }
@@ -442,7 +496,7 @@
   });
 
   w.RideBerth = {
-    can, prepare, open, close, board,
+    can, prepare, open, close, board, photo,
     /** 停車尺指到差幾公分（正＝超過），不給就照車子現在的位置 */
     error(cm) { off = cm == null ? null : cm/100; },
     /** 重播：這一格把車畫在離停車點幾公尺的地方、當時多快（公尺／秒）；不給就回到真的位置 */

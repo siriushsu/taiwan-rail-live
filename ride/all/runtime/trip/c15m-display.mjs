@@ -19,6 +19,8 @@ const T={
   land:'#F3F1EB',sea:'#CFDDE4',coast:'#B9C9CF',casing:'#F2EDE2',stn:'#FFFDF6',halo:'rgba(255,253,246,.96)',g1:'#FFFFFF',g2:'#F7F5EE',g3:'#EDEBE0',frame:'#767061',plateInk:'#26497E',otherA:.55,shadow:'0 2px 0 #C9B98F, 0 8px 22px rgba(58,50,38,.22)'},
  night:{paper:'#141D31',line:'#2A3B5C',ink:'#ECF0F8',muted:'#93A3C0',faint:'#7286A8',navy:'#7FA6E0',onNavy:'#0A0F1C',red:'#F0564A',
   land:'#182033',sea:'#0A0F1A',coast:'#2B3752',casing:'#10141c',stn:'#0C1322',halo:'rgba(8,13,24,.95)',g1:'#1B2740',g2:'#141D31',g3:'#10182A',frame:'#3A4E76',plateInk:'#CFE0F8',otherA:.6,shadow:'0 2px 0 rgba(0,0,0,.5), 0 8px 22px rgba(0,0,0,.45)'}}
+// 小地圖的色票：跟網站亮暗走；車上螢幕仍用 T，跟窗外天色走。
+const MM={day:T.day,night:{...T.night,paper:'#0C1221',line:'#2B3A5A',ink:'#F4F7FD',muted:'#A9B8D4',faint:'#8394B2',navy:'#AFCBF5',onNavy:'#0C1322',red:'#FF6B57',g1:'#1B2740',g2:'#162036',g3:'#111A2D',frame:'#5F6E8C',plateInk:'#F4F7FD'}}
 const A=6378137,FL=1/298.257222101,E2=FL*(2-FL),EP2=E2/(1-E2),K0=.9999,LON0=121*Math.PI/180
 function lonlat(x,y){const mu=y/K0/(A*(1-E2/4-3*E2**2/64-5*E2**3/256)),r=Math.sqrt(1-E2),e1=(1-r)/(1+r)
  const p1=mu+(3*e1/2-27*e1**3/32)*Math.sin(2*mu)+(21*e1**2/16-55*e1**4/32)*Math.sin(4*mu)+(151*e1**3/96)*Math.sin(6*mu)+(1097*e1**4/512)*Math.sin(8*mu)
@@ -95,10 +97,10 @@ function drawBase(ctx,g,s,P,W,H,th,bg,opt={}){
   const own=g.id.replace(/-[ab]$/,'')
   for(const pass of [0,1])for(const l of bg.lines){if(!inV(l.bb)||l.id===own)continue
    ctx.beginPath();for(let i=0;i<l.p.length;i+=2){const [x,y]=P(l.p[i],l.p[i+1]);i?ctx.lineTo(x,y):ctx.moveTo(x,y)}
-   if(pass===0){ctx.strokeStyle=th.casing;ctx.lineWidth=opt.thin?2.4:3.6;ctx.globalAlpha=.9}else{ctx.strokeStyle=th===T.night?lighten(l.c,.15):l.c;ctx.lineWidth=opt.thin?1.1:1.8;ctx.globalAlpha=th.otherA}
+   if(pass===0){ctx.strokeStyle=th.casing;ctx.lineWidth=opt.thin?2.4:3.6;ctx.globalAlpha=.9}else{ctx.strokeStyle=(th===T.night||th===MM.night)?lighten(l.c,.15):l.c;ctx.lineWidth=opt.thin?1.1:1.8;ctx.globalAlpha=th.otherA}
    ctx.stroke();ctx.globalAlpha=1}}
  // 本線：描邊＋線色；走過的一段淡一點
- const col=th===T.night?lighten(g.color,.18):g.color
+ const col=(th===T.night||th===MM.night)?lighten(g.color,.18):g.color
  const path=(a,b)=>{ctx.beginPath();a=Math.max(a,g.st[0].s);b=Math.min(b,g.st.at(-1).s);if(b<a)return;ctx.moveTo(...P(...g.at(a)));let f=false;for(let i=0;i<g.n;i++){if(g.S[i]<=a)continue;if(g.S[i]>b)break;const [x,y]=P(g.X[i],g.Y[i]);f?ctx.moveTo(x,y):ctx.lineTo(x,y);f=false}const p=g.at(Math.min(b,g.S[g.n-1]));const [x,y]=P(p[0],p[1]);ctx.lineTo(x,y)}
  ctx.lineCap='round';ctx.lineJoin='round'
  const w=opt.thin?2.2:4.2
@@ -136,7 +138,7 @@ function rr(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w
 // 本車：印章紅圓＋白邊＋前方箭頭（尖端＝行進方向），外圈淡光暈
 function drawTrain(ctx,x,y,ang,th,big){const r=big?7.5:6.5
  ctx.save();ctx.translate(x,y)
- ctx.beginPath();ctx.arc(0,0,r+6,0,7);ctx.fillStyle=th===T.night?'rgba(240,86,74,.22)':'rgba(210,60,42,.18)';ctx.fill()
+ ctx.beginPath();ctx.arc(0,0,r+6,0,7);ctx.fillStyle=(th===T.night||th===MM.night)?'rgba(240,86,74,.22)':'rgba(210,60,42,.18)';ctx.fill()
  ctx.rotate(ang);ctx.beginPath();ctx.moveTo(r+9,0);ctx.lineTo(r-1,-6.2);ctx.lineTo(r-1,6.2);ctx.closePath();ctx.fillStyle=th.red;ctx.fill();ctx.lineWidth=1.6;ctx.strokeStyle=th.halo;ctx.stroke()
  ctx.beginPath();ctx.arc(0,0,r,0,7);ctx.fillStyle=th.red;ctx.fill();ctx.lineWidth=2.2;ctx.strokeStyle='#FFFDF6';ctx.stroke()
  ctx.beginPath();ctx.arc(0,0,2.3,0,7);ctx.fillStyle='#FFFDF6';ctx.fill();ctx.restore()
@@ -672,7 +674,7 @@ export async function mount(variant){
  #mm1.shut{opacity:0;transform:scale(.55);pointer-events:none;visibility:hidden;transition:opacity .18s ease,transform .22s ease,visibility 0s .22s}
  #mm1 canvas{position:static;display:block;width:100%;border-radius:8px;cursor:default;touch-action:manipulation}
  #mm1 .row{display:grid;grid-template-columns:1fr auto auto;gap:5px}
- #mm1 .row>*{min-height:44px;min-width:44px;padding:0 10px;font:600 13px/1 ${FONT};border-radius:999px;border:1px solid var(--mm-line);background:var(--mm-paper);color:var(--mm-ink);display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+ #mm1 .row>*{min-height:44px;min-width:44px;padding:0 10px;font:600 13px/1 ${FONT};border-radius:8px;border:1px solid var(--mm-line);background:var(--mm-paper);color:var(--mm-ink);display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
  #mm1 .row>*:hover{background:var(--mm-hover)}
  #mm1 .row>a{background:var(--mm-navy);border-color:var(--mm-navy);color:var(--mm-onnavy);font-weight:800;letter-spacing:.04em;box-shadow:0 2px 0 var(--mm-navy-deep)}
  #mm1 .row>a:hover{filter:brightness(1.08);background:var(--mm-navy)}
@@ -686,40 +688,39 @@ export async function mount(variant){
  #mm1 .plate .n{font:900 19px/1.25 ${FONT};letter-spacing:.12em;color:var(--mm-plateink);padding:1px 6px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  #mm1 .plate .f{display:flex;justify-content:space-between;align-items:center;gap:6px;background:var(--mm-navyband);color:#FFFDF6;font:700 10.5px/1 ${FONT};padding:4px 7px;white-space:nowrap}
  #mm1 .plate .f span{overflow:hidden;text-overflow:ellipsis}
- #mm1 .plate .f i{font-style:normal;opacity:.85}
+ #mm1 .plate .f i{flex:none;width:0;height:0;border:4px solid transparent;border-left:6px solid currentColor;border-right:0;opacity:.85}
  #mm1 .hud{display:flex;align-items:center;gap:7px;padding:2px 4px 0;font:700 12.5px/1.2 ${FONT};color:var(--mm-ink);white-space:nowrap;overflow:hidden}
- #mm1 .hud b{display:inline-block;width:5px;height:18px;border-radius:3px;background:var(--mm-col);flex:none}
+ #mm1 .hud b{display:inline-block;width:11px;height:11px;box-sizing:border-box;border-radius:50%;border:2.5px solid var(--mm-col);flex:none}
  #mm1 .hud span{overflow:hidden;text-overflow:ellipsis}
  #mm1 .hud em{font-style:normal;color:var(--mm-muted);font-weight:600;margin-left:auto;font-size:11.5px}
- #mm1open{position:fixed;z-index:1;min-height:44px;min-width:44px;padding:0 14px 0 10px;border-radius:999px;border:1px solid var(--mm-line);background:var(--mm-paper);color:var(--mm-ink);box-shadow:var(--mm-shadow);
+ #mm1open{position:fixed;z-index:1;min-height:44px;min-width:44px;padding:0 14px 0 10px;border-radius:10px;border:1px solid var(--mm-line);background:var(--mm-paper);color:var(--mm-ink);box-shadow:var(--mm-shadow);
   font:700 13px/1 ${FONT};display:flex;align-items:center;gap:8px;transform-origin:100% 50%;transition:opacity .2s ease .08s,transform .24s cubic-bezier(.2,.8,.2,1) .08s,top .28s;cursor:pointer}
  #mm1open.shut{opacity:0;transform:scale(.6);pointer-events:none;visibility:hidden;transition:opacity .12s,transform .12s,visibility 0s .12s}
  #mm1open svg{width:26px;height:26px;flex:none}
  #mm1open span{max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  #mm1.shut,#mm1open.shut,#mm1 #mm1map{display:none!important}
  #mm1,#mm1open{box-sizing:border-box;transition:none;backdrop-filter:none;-webkit-backdrop-filter:none}
- #mm1 .hud,#mm1open{height:25px;box-sizing:border-box;font-size:14px;font-weight:800;color:#fff;text-shadow:0 1px 2px #06172e,0 0 4px #06172e,0 0 2px #06172e}
+ #mm1 .hud,#mm1open{height:25px;box-sizing:border-box;font-size:14px;font-weight:800;color:var(--mm-ink);text-shadow:none}
  #mm1 .hud em{color:inherit;flex:none}
  #mm1 .row{display:flex!important;gap:4px}
- #mm1 .row>button{min-width:44px;flex:1;height:44px;min-height:44px;padding:0 2px;background:rgba(12,35,61,.79);color:white;font-size:13px;border:1px solid #c2d5e260;touch-action:manipulation}
- #mm1 .row>button[aria-pressed=true]{color:#ffdf91;border-color:#f6cd7a}
- #mm1 .row>button:disabled{color:#b8c8d6}
- #mm1 .row>button:active{background:#101e32}
+ #mm1 .row>button{min-width:44px;flex:1;height:44px;min-height:44px;padding:0 2px;background:var(--mm-paper);color:var(--mm-navy);font-size:13px;font-weight:800;border:1px solid var(--mm-line);touch-action:manipulation}
+ #mm1 .row>button[aria-pressed=true]{color:var(--mm-onnavy);background:var(--mm-navy);border-color:var(--mm-navy)}
+ #mm1 .row>[data-k=mute]::before,#mm1 .row>[data-k=gaze]::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;border:1.5px solid currentColor}
+ #mm1 .row>[data-k][aria-pressed=true]:is([data-k=mute],[data-k=gaze])::before{background:currentColor}
+ #mm1 .row>button:disabled{opacity:.5}
  #mm1.s22small .row+.row,#mm1.s22small .row>button:not(#mm1expand):not(#mm1x),#mm1.s22small .hud em{display:none!important}
  #mm1.s22small .hud{height:32px;box-sizing:border-box;padding:0 1px;gap:5px;line-height:16px}
  #mm1.s22end:not(.s22small) .hud span{display:flex;align-items:center;flex:1;min-width:0;height:32px;white-space:normal;overflow-wrap:anywhere;font-size:13px;line-height:15px;text-wrap:balance}
  #mm1.s22end:not(.s22small) .hud{height:32px;padding-top:0}
- #mm1.s22small .hud b{flex:none;height:22px;width:4px}
  #mm1.s22small .hud span{display:flex;align-items:center;flex:1;height:32px;line-height:15px;font-size:13px;white-space:normal;text-wrap:balance;overflow-wrap:anywhere;min-width:0}
- #mm1 .row>button:hover{background:rgba(15,44,74,.94)}
- #mm1 .row>button:active{background:#101e32}
+ #mm1 .row>button:not([aria-pressed=true]):is(:hover,:active){background:var(--mm-hover)}
  #mm1.s22small .row>button,#mm1.s22wide .row>button{box-sizing:border-box;white-space:nowrap;min-height:44px;min-width:44px;height:44px}
  #mm1.s22small #mm1x{flex:0 0 44px}
  #mm1.s22wide .row>[data-k=gaze]{flex:1.5}
  #mm1.s22wide #mm1expand{flex:0 0 48px}`
  document.head.appendChild(css)
  const box=document.createElement('div');box.id='mm1';box.setAttribute('role','region');box.setAttribute('aria-label','縮小地圖');box.dataset.v=V
- const plate=document.createElement('div');plate.className='plate';plate.innerHTML='<div class="k">下一站</div><div class="n"></div><div class="f"><span class="pv"></span><i>▸</i><span class="to"></span></div>'
+ const plate=document.createElement('div');plate.className='plate';plate.innerHTML='<div class="k">下一站</div><div class="n"></div><div class="f"><span class="pv"></span><i></i><span class="to"></span></div>'
  const hud=document.createElement('div');hud.className='hud';hud.innerHTML='<b></b><span></span><em></em>'
  const cv=document.createElement('canvas');cv.setAttribute('aria-hidden','true')
  const row=document.createElement('div');row.className='row'
@@ -727,7 +728,7 @@ export async function mount(variant){
  const bZ=document.createElement('button');bZ.id='mm1z';bZ.type='button'
  const bX=document.createElement('button');bX.id='mm1x';bX.type='button';bX.textContent='收';bX.setAttribute('aria-label','收起縮小地圖')
  row.append(aMap,bZ,bX)
- const alphaParam=Number(q.get('scr22a')),alpha=alphaParam>=.4&&alphaParam<=.9?alphaParam:.6
+ const alphaParam=Number(q.get('scr22a')),alpha=alphaParam>=.4&&alphaParam<=.9?alphaParam:0.6
  box.dataset.alpha=String(alpha)
  const soundRow=document.createElement('div');soundRow.className='row'
  function cornerButton(id,title,text){
@@ -772,7 +773,7 @@ export async function mount(variant){
   for(const b of [sound,gaze]){
    const t=c.toggles.find(t=>t.id===b.dataset.k)
    b.disabled=!t||!!t.dis;b.setAttribute('aria-pressed',String(!!t?.on))
-   b.textContent=(t?.on?'● ':'○ ')+b.getAttribute('aria-label')
+   b.textContent=b.getAttribute('aria-label')
   }
   music.disabled=nextSong.disabled=!c.music.ok;music.innerHTML=svg21('note',c.music.playing?'pause':'play')
   music.setAttribute('aria-pressed',String(!!c.music.playing));music.title=c.music.title||'音樂'
@@ -873,11 +874,12 @@ export async function mount(variant){
   return {top,w:W,h,mode:open&&h>=(V===2?150:68)?'open':'closed',fitsBtn:avail>=44,right}
  }
  // ---- 主題（跟著試乘的時刻：夜與黃昏走夜行色）
- function pickTheme(){const s=window.ride.state;return (s.night||0)>=.5||(s.twilight||0)>=.6?'night':'day'}
- function applyTheme(t){const th=T[t];const set=(k,v)=>{box.style.setProperty(k,v);bO.style.setProperty(k,v)}
-  set('--mm-paper','rgba('+(t==='night'?'14,25,44,':'255,253,246,')+alpha+')');set('--mm-line',th.line);set('--mm-ink',th.ink);set('--mm-muted',th.muted);set('--mm-navy',th.navy);set('--mm-onnavy',th.onNavy)
-  set('--mm-navy-deep',t==='night'?'rgba(0,0,0,.5)':'#1B3352');set('--mm-hover',t==='night'?'#1B2740':'#F7F0DD');set('--mm-shadow',th.shadow);set('--mm-red',th.red)
-  set('--mm-g1',th.g1);set('--mm-g2',th.g2);set('--mm-g3',th.g3);set('--mm-frame',th.frame);set('--mm-plateink',th.plateInk);set('--mm-navyband',t==='night'?'#24395C':'#2A4A73');set('--mm-sea',th.sea);set('--mm-casing',th.casing)}
+ function skyTheme(){const s=window.ride.state;return (s.night||0)>=.5||(s.twilight||0)>=.6?'night':'day'}
+  function pickTheme(){return document.documentElement.dataset.theme==='dark'?'night':'day'}
+ function applyTheme(t){const th=MM[t];const set=(k,v)=>{box.style.setProperty(k,v);bO.style.setProperty(k,v)}
+  set('--mm-paper',th.paper);set('--mm-line',th.line);set('--mm-ink',th.ink);set('--mm-muted',th.muted);set('--mm-navy',th.navy);set('--mm-onnavy',th.onNavy)
+  set('--mm-navy-deep',t==='night'?'rgba(0,0,0,.5)':'rgba(42,74,115,.35)');set('--mm-hover',t==='night'?'#1B2740':'#F7F0DD');set('--mm-shadow',th.shadow);set('--mm-red',th.red)
+  set('--mm-g1',th.g1);set('--mm-g2',th.g2);set('--mm-g3',th.g3);set('--mm-frame',th.frame);set('--mm-plateink',th.plateInk);set('--mm-navyband',t==='night'?'#26497E':'#2A4A73');set('--mm-sea',th.sea);set('--mm-casing',th.casing)}
  // ---- 甲／丙：地圖
  function drawMap(g,h,W,H,th){
   const small=layout22==='small'
@@ -919,7 +921,7 @@ export async function mount(variant){
  }
  // ---- 乙：站牌＋直式路線圖＋位置小圖
  function drawStrip(g,h,W,H,th){
-  const s=h.s,i=nextIdx(g,s),n=g.st.length,col=th===T.night?lighten(g.color,.18):g.color
+  const s=h.s,i=nextIdx(g,s),n=g.st.length,col=(th===T.night||th===MM.night)?lighten(g.color,.18):g.color
   ctx.fillStyle=th.paper;ctx.fillRect(0,0,W,H)
   const inset=Math.round(Math.min(78,H*.32)),SH=H-inset-6
   const a=Math.max(0,Math.min(i-3,n-7)),b=Math.min(n-1,a+6),rows=b-a+1,rowH=Math.min(26,(SH-12)/Math.max(rows,1)),y0=8+rowH/2,lx=26
@@ -975,7 +977,8 @@ export async function mount(variant){
  #a21zoom{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(4,7,14,.42);font-family:${FONT};-webkit-tap-highlight-color:transparent}
  #a21zoom[hidden]{display:none}
  #a21zoom .p{width:min(calc(100vw - 24px),440px);max-height:calc(100vh - 24px);overflow:auto;background:${D.glass};color:${D.ink};border-radius:20px;border:3px solid ${D.rim};box-shadow:0 0 0 1px #2A3142,0 18px 50px rgba(0,0,0,.55);padding:12px;display:flex;flex-direction:column;gap:10px}
- #a21zoom .hd{background:${D.band};border-radius:12px;padding:10px 14px 12px;border-left:8px solid var(--a21col,#888)}
+ #a21zoom .hd{background:${D.band};border-radius:12px;padding:10px 14px 12px}
+ #a21zoom .hd .tag{display:inline-block;margin-bottom:5px;padding:1px 7px;border-radius:3px;font:800 13px/1.6 ${FONT}}
  #a21zoom .hd small{display:block;color:${D.muted};font:700 13px/1.2 ${FONT}}
  #a21zoom .hd b{display:block;font:900 28px/1.25 ${FONT};white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  #a21zoom .mu{display:grid;grid-template-columns:1fr 64px 64px;gap:8px;align-items:center}
@@ -1058,7 +1061,8 @@ export async function mount(variant){
    #a21zoom.half22 .hd{position:relative;padding:6px 62px 6px 10px;cursor:pointer}
    #a21zoom.half22 .hd small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
    #a21zoom.half22 .hd b{font-size:23px}
-   #a21zoom.half22 .hd::after{content:'收起 ⌄';position:absolute;right:10px;top:50%;transform:translateY(-50%);font:700 14px/1 ${FONT};color:${D.navy}}
+   #a21zoom.half22 .hd::after{content:'收起';position:absolute;right:24px;top:50%;transform:translateY(-50%);font:700 14px/1 ${FONT};color:${D.navy}}
+   #a21zoom.half22 .hd::before{content:'';position:absolute;right:12px;top:calc(50% - 5px);width:6px;height:6px;border:solid ${D.navy};border-width:0 2px 2px 0;transform:rotate(45deg)}
    #a21zoom.half22 .tg,#a21zoom.half22 .mu{gap:6px}
    #a21zoom.half22 .mu{grid-template-columns:minmax(0,1fr) 52px 52px}
    #a21zoom.half22 button{min-width:44px;min-height:46px}
@@ -1090,7 +1094,7 @@ export async function mount(variant){
   S.last=0;setTimeout(()=>{S.last=0;safe(()=>tick(true));zoomSync()},60)}
  // 放大面板（手機上鍵太小、或點到螢幕上不是鍵的地方）：同一套內容，鍵至少 56 px；點外面收起
  const zb=document.createElement('div');zb.id='a21zoom';zb.hidden=true;zb.setAttribute('role','dialog');zb.setAttribute('aria-label','車上螢幕')
- zb.innerHTML='<div class="p"><div class="hd"><small></small><b></b></div><div class="mu"><span></span><button type="button" data-k="music" aria-label="播放或暫停音樂"></button><button type="button" data-k="next" aria-label="換一首">'+svg21('next')+'</button></div><div class="tg"></div><div class="ft">點外面收起</div></div>'
+ zb.innerHTML='<div class="p"><div class="hd"><span class="tag"></span><small></small><b></b></div><div class="mu"><span></span><button type="button" data-k="music" aria-label="播放或暫停音樂"></button><button type="button" data-k="next" aria-label="換一首">'+svg21('next')+'</button></div><div class="tg"></div><div class="ft">點外面收起</div></div>'
  document.body.appendChild(zb)
  // 開卡那次手指放開後的補發 click 不算。第二次按到標題或卡片空白處即可收合。
  let pressed22=false
@@ -1107,7 +1111,8 @@ export async function mount(variant){
     zb.querySelector('.ft').textContent=half?'再點站名或空白處收起':'點外面收起'
    }
   }
-  zb.style.setProperty('--a21col',G.color)
+  const tag=zb.querySelector('.hd .tag'),rgb=parseInt(String(G.color).slice(1),16);
+    tag.textContent=G.name||'';tag.hidden=!G.name;tag.style.background=G.color;tag.style.color=(rgb>>16)*.299+(rgb>>8&255)*.587+(rgb&255)*.114>150?'#1E2C40':'#FFFDF6';
   zb.querySelector('.hd small').textContent=h.title+(h.current?(h.rows.length?' · 下一站 '+h.rows[0].name:''):' · '+fmtKm(h.left))+' · 往 '+h.destination
   zb.querySelector('.hd b').textContent=h.main
   const sp=zb.querySelector('.mu span');sp.textContent=c.music.ok?(c.music.playing?(c.music.title||'背景音樂'):'音樂暫停'+(c.music.title?' · '+c.music.title:'')):'音樂在地圖頁';sp.className=c.music.ok&&c.music.playing?'':'off'
@@ -1160,7 +1165,7 @@ export async function mount(variant){
   if(!force&&!changed&&now-S.last<=PAINT_MS)return
   const spot=S.spots[S.key]
   const r=spot?.phonePanel?paintPhonePanel(sf.cv,spot,cv=>paintPhone(cv,G,h,c)):
-    spot?.panel&&(!narrow||innerWidth>560)?paintBoard(sf.cv,G,h,c,spot):paintScreen(sf.cv,G,h,T[theme],c,narrow)
+    spot?.panel&&(!narrow||innerWidth>560)?paintBoard(sf.cv,G,h,c,spot):paintScreen(sf.cv,G,h,T[skyTheme()],c,narrow)
   S.labels=r.labels;S.keys=r.keys;S.next=h.next;S.current23=h.current;S.title23=h.title;S.main23=h.main
   S.narrow=narrow;sf.tex.needsUpdate=true;S.paints++;S.last=now;S.s23=h.s
   if(!force&&!core.playing&&!core.changing&&changed)window.ride.paint23?.()
@@ -1209,7 +1214,7 @@ export async function mount(variant){
    if(onCar)paint23(h,ctl(),now,false)
    if(force&&!zb.hidden)zoomSync()
    if(showBox){const key=[Math.round(h.s*2),si,L.w,L.h,window.rideScreenRatio??devicePixelRatio,theme].join('|')
-    if(dirty||key!==lastKey||animating){draw(G,h,L,T[theme]);lastKey=key;dirty=false;stats.n++}
+    if(dirty||key!==lastKey||animating){draw(G,h,L,MM[theme]);lastKey=key;dirty=false;stats.n++}
     aMap.href=mapHref()}}
   lay=L;const ms=performance.now()-t0;stats.ms.push(+ms.toFixed(3));if(stats.ms.length>400)stats.ms.shift();stats.max=Math.max(stats.max,ms)}
  const safe=f=>{try{f()}catch(e){if(!stats.err){stats.err=String(e&&e.message||e);console.warn('mm1',stats.err)}}}

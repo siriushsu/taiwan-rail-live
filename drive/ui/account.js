@@ -39,13 +39,16 @@ function desk() {
   if (!pass) return [ask('pass', 'dm-go')];
   return [h('h2', null, t('account.on')), ...(user ? [say(stuck ? 'stuck' : kept ? 'kept' : 'saving')] : [h('p', null, bits(t('app.local'))), ask('login')])];
 }
+const doors = (then) => h('div', { class: 'dm-doors' }, ['google', window.RAIL_APPLE_LOGIN && 'apple'].filter(Boolean).map((name) => button(name, () => signIn(name).then(then ?? (() => {})))));
+/** 別的頁要人登入時放的：lead 一句為什麼，then 登入視窗關了之後 */
+export const signHere = (app, lead, then) => (inApp ? [h('p', null, lead), ask('login')] : app !== null ? [say('inside')] : account.loaded ? [h('p', null, lead), doors(then), wrong()] : [say('down')]).filter(Boolean);
 function door(app) {
   if (inApp) return desk();
   if (account.user) return who();
   if (app !== null) return [say('inside')];
   if (account.down) return [say('down'), button('retry', ready)];
   if (!account.loaded) return [say('loading')];
-  return [say('have'), h('div', { class: 'dm-doors' }, ['google', window.RAIL_APPLE_LOGIN && 'apple'].filter(Boolean).map((name) => button(name, () => signIn(name)))), wrong()];
+  return [say('have'), doors(), wrong()];
 }
 
 /** app：在別的 App 裡打開的時候是那個 App 的名字，不是就 null */

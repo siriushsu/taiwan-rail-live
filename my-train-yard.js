@@ -7,15 +7,25 @@
   const SLOTS = 12, ITEM_MAX = 24, GONE_MAX = 100;
   const KEY = 'trainmap-my-yard-v1', OWNER_KEY = 'trainmap-my-fleet-owner', LAST_UID_KEY = 'trainmap-account-last-uid'; // 分區規則同 my-train-ui.js 的 storeLoad
   const ID_RE = /^my:[0-9A-Za-z-]{8,}$/, HEX_RE = /^#[0-9A-F]{6}$/, MODEL_RE = /^[0-9a-z-]{2,20}$/;
-  const AREAS = ['body', 'second', 'line', 'band', 'roof', 'face'], PATTERN_MAX = 16, NO_MAX = 6, CARS_MAX = 12;
+  const AREAS = ['body', 'second', 'line', 'band', 'roof', 'face', 'door', 'skirt', 'seat'], SAME = ['band', 'face', 'door'], PATTERN_MAX = 16, NO_MAX = 6, CARS_MAX = 12, BODY_MAX = 40;
   const P = () => MyTrainPlan;
 
   // ── 形狀 ──
-  // paint：{ 部位: 色碼 }，band 可以是 'body'（跟車身同色）。coach、count 是機車頭後面掛哪種客車、幾節；bare 是車身不寫名字。
+  // 自己設計的車體。有哪些樣子、範圍多大由 rail-3d/train-spec.js 認，這裡只看格式：舊分頁不認得新樣子，丟掉的話同步會把別台設計好的車清掉。
+  function body(b) {
+    if (!b || typeof b !== 'object' || typeof b.nose !== 'string') return null;
+    const out = {}, word = v => typeof v === 'string' && /^[a-zA-Z0-9]{1,12}$/.test(v);
+    for (const [k, v] of Object.entries(b).slice(0, BODY_MAX)) {
+      if (!/^[a-zA-Z]{1,12}$/.test(k)) continue;
+      if (k === 'cars') { if (Array.isArray(v)) out.cars = v.filter(word).slice(0, CARS_MAX - 1); } else if (typeof v === 'boolean' || Number.isFinite(v) || word(v)) out[k] = v;
+    }
+    return out.nose ? out : null;
+  }
+  // paint：{ 部位: 色碼 }，band、face、door 可以是 'body'（跟車身同色）。coach、count 是機車頭後面掛哪種客車、幾節；bare 是車身不寫名字。
   function design(d) {
     if (!d || typeof d !== 'object') return null;
     const paint = {}, src = d.paint && typeof d.paint === 'object' ? d.paint : {};
-    for (const a of AREAS) { const c = String(src[a] || '').toUpperCase(); if (HEX_RE.test(c)) paint[a] = c; else if (a === 'band' && src[a] === 'body') paint[a] = 'body'; }
+    for (const a of AREAS) { const c = String(src[a] || '').toUpperCase(); if (HEX_RE.test(c)) paint[a] = c; else if (SAME.includes(a) && src[a] === 'body') paint[a] = 'body'; }
     const out = {
       paint, pattern: Number.isInteger(d.pattern) && d.pattern > 0 && d.pattern <= PATTERN_MAX ? d.pattern : 0,
       coach: typeof d.coach === 'string' && MODEL_RE.test(d.coach) ? d.coach : null,
@@ -23,7 +33,8 @@
       no: [...String(d.no == null ? '' : d.no).trim()].slice(0, NO_MAX).join(''), bare: d.bare === true,
     };
     if (!out.coach || !out.count) out.coach = out.count = null;
-    return Object.keys(paint).length || out.pattern || out.coach || out.no || out.bare ? out : null;
+    const own = body(d.body); if (own) out.body = own;
+    return own || Object.keys(paint).length || out.pattern || out.coach || out.no || out.bare ? out : null;
   }
   // 車款只看格式：還開著舊分頁的裝置不認得新車款，在這裡丟掉的話，同步會把別台停好的車清掉。不認得的留在存檔裡，不排股、不畫。
   function park(p) {

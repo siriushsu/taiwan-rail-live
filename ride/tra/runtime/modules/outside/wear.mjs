@@ -5,7 +5,7 @@ import { profile } from '../../fleet/c137/parts.mjs';
 import { loadForm } from './form-data.mjs';
 
 export function wearing() {
-  try { const m = JSON.parse(sessionStorage.getItem('railisland.drive.mine')); return m?.modelId ? { ...m.design, model: m.modelId, name: m.name } : null; } catch { return null; }
+  try { const m = JSON.parse(sessionStorage.getItem('railisland.drive.mine')); return m?.modelId ? { ...m.design, model: m.modelId, name: m.name, mark: m.mark, badge: m.badge } : null; } catch { return null; }
 }
 
 const hexOf = v => typeof v === 'string' && /^#[\da-f]{6}$/i.test(v) ? v.toLowerCase() : null, rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), lum = h => { const [r, g, b] = rgb(h); return .3 * r + .59 * g + .11 * b; };
@@ -113,7 +113,7 @@ export function createWear(d, base, all = {}) {
         if (q.to) { C.set(q.to, i); if (mode === 1) P[i + 3]--; else if (mode > 11) P[i + 3] += 256; }
         if (q.coated) P[i + 3] += 128;
       }
-      return { ...g, P, C };
+      return { ...g, P, C, bank: null };
     }) };
   };
   const haul = base?.form && HAUL[d.coach], count = d.coach ? (d.model === 'e1000' || base?.tender ? 2 : 1) + d.count : base?.n || 12;

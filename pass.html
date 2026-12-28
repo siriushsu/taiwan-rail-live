@@ -3,86 +3,94 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#efe6d2">
   <meta name="robots" content="noindex,nofollow">
   <title>領取軌島通行證｜Rail Island</title>
+  <meta name="theme-color" content="#EFE6D2">
+  <script>(function(){try{var a=localStorage.getItem('trainmap-appearance')||localStorage.getItem('trainmap-theme')||'auto';if(a!=='light'&&a!=='dark')a='auto';var d=a==='auto'?matchMedia('(prefers-color-scheme: dark)').matches:a==='dark';document.documentElement.setAttribute('data-theme',d?'dark':'light');var m=document.querySelector('meta[name=theme-color]');if(m)m.content=d?'#080E19':'#EFE6D2';}catch(e){}})();</script>
+  <link rel="stylesheet" href="assets/rail-ui.css">
   <style>
-    *{box-sizing:border-box}body{margin:0;background:#efe6d2;color:#243247;font-family:-apple-system,BlinkMacSystemFont,"Noto Sans TC","PingFang TC",sans-serif;line-height:1.75}
-    main{width:min(680px,calc(100% - 32px));margin:48px auto;padding:34px;background:#fffdf7;border:1px solid #cfbf9b;box-shadow:0 12px 36px #43391f1c}
-    h1{margin:0 0 8px;font-size:clamp(26px,6vw,38px);letter-spacing:.06em}h2{margin:28px 0 6px;font-size:19px}p,li{font-size:15px}ul,ol{padding-left:1.4em}
-    .brand{color:#9c2f27;font-weight:800;letter-spacing:.12em}
-    .action{display:block;width:100%;margin:22px 0 12px;padding:14px 18px;background:#b43b31;color:#fff;text-align:center;text-decoration:none;font-weight:800;border:0;border-radius:4px;min-height:52px;font-size:16px;cursor:pointer;font-family:inherit}
-    .action:disabled{background:#c9a6a2;cursor:default}
-    /* 拿到碼之後真正要做的事是「去兌換」，複製只是備援 ⇒ 複製鍵降成外框樣式，不跟主要動作搶 */
-    .action.ghost{background:#fffdf7;color:#9c2f27;border:2px solid #c9a6a2}
-    .action:focus-visible,input:focus-visible{outline:3px solid #243247;outline-offset:3px}
-    .note{padding:13px 15px;background:#f5eddc;border-left:4px solid #b49a67;color:#554a38}
-    .back{color:#324f75}
-    label{display:block;margin:16px 0 4px;font-weight:700;font-size:14px}
-    input,textarea{width:100%;padding:12px 14px;font-size:16px;font-family:inherit;border:1px solid #cfbf9b;border-radius:4px;background:#fff;color:#243247}
-    textarea{min-height:150px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;line-height:1.5}
-    .err{margin:16px 0 0;padding:13px 15px;background:#fbe9e7;border-left:4px solid #b43b31;color:#7d2620;font-weight:600}
-    .card{margin:22px 0 0;padding:20px;background:#f0f6ef;border:1px solid #a8c3a3}
-    .code{margin:8px 0 14px;padding:14px;background:#fff;border:1px dashed #7f9c79;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:clamp(17px,4.6vw,22px);font-weight:700;letter-spacing:.06em;word-break:break-all;text-align:center}
-    .row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 180px;margin-top:0}
-    .stat{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0;padding:14px;background:#f5eddc;font-weight:700}
-    .stat b{font-size:22px;display:block;color:#9c2f27}
-    table{width:100%;border-collapse:collapse;margin-top:14px;font-size:14px}
-    th,td{text-align:left;padding:7px 9px;border-bottom:1px solid #e0d4b6;vertical-align:top}
-    th{background:#f5eddc;font-size:13px}
-    td.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;word-break:break-all}
-    .hint{font-size:13px;color:#6b5f4b;margin:4px 0 0}
-    .hide{display:none}
-    @media(max-width:520px){main{width:100%;margin:0;min-height:100vh;padding:26px 20px;border:0;box-shadow:none}}
+    .hide{display:none!important}
+    .pass{width:min(680px,calc(100% - 32px))}
+    label{display:block;margin:12px 0 5px;color:var(--ink-strong);font-weight:800;font-size:15px}
+    .bd>label:first-child{margin-top:0}
+    ol{padding-left:1.4em}
+    .hint{margin:6px 0 0;color:var(--muted);font-size:14px}
+    textarea.ru-field{min-height:150px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;line-height:1.5}
+    .bd>.ru-btn,#adminView>.ru-btn,#adminBody>.ru-btn{width:100%;margin-top:18px}
+    #claimView:has(#got:not(.hide)) #go{border-color:var(--navy);background:var(--paper);box-shadow:var(--sh-navy);color:var(--navy)}
+    .err{margin:16px 0;padding:12px 15px;border:1.5px solid var(--red);border-radius:8px;background:var(--paper);color:var(--red-text);font-weight:800}
+    #got{margin-top:18px}
+    .code{margin:0 0 14px;padding:14px;border:1.5px dashed var(--line);border-radius:6px;background:var(--bg-stage);color:var(--ink-strong);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:clamp(17px,4.6vw,22px);font-weight:700;letter-spacing:.06em;word-break:break-all;text-align:center}
+    .row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 180px}
+    .stat{display:flex;gap:24px;flex-wrap:wrap;margin:16px 0;padding:10px 2px;border-block:1.5px dashed var(--line);font-weight:800}
+    .stat b{display:block;color:var(--ink-strong);font-size:22px;font-variant-numeric:tabular-nums}
+    #claimsWrap{margin-top:14px;overflow-x:auto}
+    .ru-tt{background:var(--paper)}
+    .ru-tt td.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;word-break:break-all}
+    .back{display:inline-flex;align-items:center;min-height:44px}
   </style>
 </head>
-<body>
-<main>
-  <div class="brand">軌島 · RAIL ISLAND</div>
+<body class="ru">
+<main class="ru-wrap pass">
 
   <!-- ── 領取（預設）───────────────────────────────────────────── -->
   <section id="claimView">
-    <h1>領取軌島通行證</h1>
+    <header class="ru-plate">
+      <h1>軌島通行證</h1>
+      <p class="ru-plate-sub" lang="en">RAIL ISLAND PASS</p>
+      <nav class="ru-plate-foot"><a href="./"><i class="ru-tri l"></i>即時地圖</a><svg class="ru-arrow" viewBox="0 0 108 14" aria-hidden="true"><path d="M12 7H96" stroke="currentColor" stroke-width="2.6"/><path d="M1 7 14 1.6V12.4zM107 7 94 1.6V12.4z" fill="currentColor"/><path d="M54 2.2V11.8" stroke="currentColor" stroke-width="2.6"/></svg><a href="./app-support.html">App 說明<i class="ru-tri r"></i></a></nav>
+    </header>
     <p>輸入通關密語和你的名字，就會拿到一組專屬兌換碼。<b>每人一組、不會重複</b>；領過的人再打開這頁，看到的還是同一組。</p>
 
+    <div class="ru-panel">
+    <p class="hd">領取兌換碼</p>
+    <div class="bd">
     <label for="gate">通關密語</label>
-    <input id="gate" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="我另外告訴你的那串字">
+    <input class="ru-field" id="gate" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="我另外告訴你的那串字">
 
     <label for="who">你的名字</label>
-    <input id="who" type="text" autocomplete="name" placeholder="讓我對帳用，打你平常被叫的名字就好">
+    <input class="ru-field" id="who" type="text" autocomplete="name" placeholder="讓我對帳用，打你平常被叫的名字就好">
     <p class="hint">同一個名字只會拿到同一組碼。名字打錯會被當成另一個人，所以第二次進來請打一樣的。</p>
 
-    <button class="action" id="go" type="button">領我的兌換碼</button>
+    <button class="ru-btn main" id="go" type="button">領我的兌換碼</button>
+    </div>
+    </div>
     <div id="claimErr" class="err hide"></div>
 
-    <div id="got" class="card hide">
-      <b id="gotTitle">這是你的兌換碼</b>
+    <div id="got" class="ru-panel hide">
+      <p class="hd" id="gotTitle">這是你的兌換碼</p>
+      <div class="bd">
       <div class="code" id="gotCode"></div>
       <div class="row">
-        <a class="action hide" id="openBtn" href="#" rel="noopener">前往兌換</a>
-        <button class="action ghost" id="copyBtn" type="button">複製代碼</button>
+        <a class="ru-btn main hide" id="openBtn" href="#" rel="noopener">前往兌換</a>
+        <button class="ru-btn" id="copyBtn" type="button">複製代碼</button>
       </div>
       <p class="hint" id="gotAt"></p>
+      </div>
     </div>
 
-    <h2>怎麼用這組碼</h2>
+    <h2 class="ru-h2">怎麼用這組碼</h2>
     <ol>
       <li><b>先在軌島 App 登入</b>（Google 或 Apple 皆可）。通行證資格綁的是軌島帳號，不是 Apple ID；沒登入就兌換，App 裡會查不到。</li>
       <li>點上面的「前往兌換」，在 App Store 完成兌換。</li>
       <li>回到軌島 App，開啟通行證面板按一次<b>恢復購買</b>，年票就會生效。</li>
     </ol>
-    <p class="note">通行證是軌島 App 的數位功能使用資格，不是搭車票券。這組碼兌換的是年票訂閱：兌換後不會自動扣款；到期前若不想續訂，可在 App Store 的訂閱設定取消。</p>
+    <p class="ru-remark">通行證是軌島 App 的數位功能使用資格，不是搭車票券。這組碼兌換的是年票訂閱：兌換後不會自動扣款；到期前若不想續訂，可在 App Store 的訂閱設定取消。</p>
   </section>
 
   <!-- ── 管理（?admin=1）─────────────────────────────────────────── -->
   <section id="adminView" class="hide">
-    <h1>兌換碼管理</h1>
+    <header class="ru-plate">
+      <h1>兌換碼管理</h1>
+      <p class="ru-plate-sub" lang="en">ADMIN</p>
+      <nav class="ru-plate-foot"><a href="./"><i class="ru-tri l"></i>即時地圖</a><svg class="ru-arrow" viewBox="0 0 108 14" aria-hidden="true"><path d="M12 7H96" stroke="currentColor" stroke-width="2.6"/><path d="M1 7 14 1.6V12.4zM107 7 94 1.6V12.4z" fill="currentColor"/><path d="M54 2.2V11.8" stroke="currentColor" stroke-width="2.6"/></svg><a href="./pass.html">領取頁<i class="ru-tri r"></i></a></nav>
+    </header>
     <label for="akey">管理密鑰</label>
-    <input id="akey" type="password" autocomplete="off" spellcheck="false" placeholder="PASS_ADMIN_KEY">
+    <input class="ru-field" id="akey" type="password" autocomplete="off" spellcheck="false" placeholder="PASS_ADMIN_KEY">
     <label for="abatch">批次名稱</label>
-    <input id="abatch" type="text" value="default" spellcheck="false">
+    <input class="ru-field" id="abatch" type="text" value="default" spellcheck="false">
     <p class="hint">不同群體可以分批（例如 <code>company</code>、<code>friends</code>），領取連結加上 <code>?b=批次名</code> 即可。</p>
-    <button class="action" id="loadBtn" type="button">查看這批狀況</button>
+    <button class="ru-btn" id="loadBtn" type="button">查看這批狀況</button>
     <div id="adminErr" class="err hide"></div>
 
     <div id="adminBody" class="hide">
@@ -91,11 +99,11 @@
         <span>已領<b id="sTaken">–</b></span>
         <span>剩餘<b id="sLeft">–</b></span>
       </div>
-      <h2>匯入兌換碼</h2>
+      <h2 class="ru-h2">匯入兌換碼</h2>
       <p class="hint">一行一組。三種格式都吃：純代碼、純兌換網址，或 Apple 匯出的 <code>代碼,兌換網址</code>。重覆貼同一份不會產生重複，已領走的也不會被重設。</p>
-      <textarea id="codes" placeholder="XXXXXXXXXXXX,https://apps.apple.com/redeem?ctx=offercodes&id=…&code=…"></textarea>
-      <button class="action" id="importBtn" type="button">匯入</button>
-      <h2>已領清單</h2>
+      <textarea class="ru-field" id="codes" placeholder="XXXXXXXXXXXX,https://apps.apple.com/redeem?ctx=offercodes&id=…&code=…"></textarea>
+      <button class="ru-btn" id="importBtn" type="button">匯入</button>
+      <h2 class="ru-h2">已領清單</h2>
       <div id="claimsWrap"><p class="hint">還沒有人領。</p></div>
     </div>
   </section>
@@ -189,6 +197,7 @@
       wrap.appendChild(p); return;
     }
     var t = document.createElement('table');
+    t.className = 'ru-tt';
     var head = document.createElement('tr');
     ['誰', '拿到哪一組', '時間'].forEach(function (h) {
       var th = document.createElement('th'); th.textContent = h; head.appendChild(th);

@@ -270,6 +270,7 @@ const SYSTEM_PROMPT = `你負責軌島 App 的「即時營運整理」：把鐵�
 
 寫法（讀者是正要出門的乘客，在手機上看）：
 - detail 先講現在能不能搭、哪些路線區段或車次受影響、預計什麼時候恢復。250 字內；台鐵這類一次調整很多車次的公告最多 400 字。最多三段。
+- 日期一律寫月日（例如「12/24 加開 4 班」）。status、detail、impacts 的 scope 都不寫「今天」「今日」「今(27)日」「明天」，原文這樣寫也換成月日；英文、日文同樣不寫 today、本日。這份整理會在頁面上放好幾天，隔天就不對了。
 - 時刻只寫關鍵的：起訖、首末班、預計恢復，以及特開、替代、恢復的那幾班的車次與起站開車時刻。逐站時刻表不要抄，寫「各站時刻見官方公告」。
 - 不要寫你的查核過程或判斷理由，例如讀取時間、哪個欄位無法核實、為什麼不採用某個時刻。原文沒寫的事直接不寫。整理時間與原文連結頁面會另外顯示。
 - 舊方案與歷史只在不寫會讓人誤會時才提，一句帶過。
@@ -281,7 +282,7 @@ const SYSTEM_PROMPT = `你負責軌島 App 的「即時營運整理」：把鐵�
   - fromStation、toStation：只能用清單裡的站名原字。區間要兩端都有才填；原文是整條線、全系統、區間只寫到一端、或站名對不上清單，就兩個都空字串（範圍留給 scope 說明）。只涉及一站的事項（某站暫停停靠、封站），fromStation、toStation 都填那一站。
   - 同一句原文涵蓋多個不相連的區間或路線（例如「縱貫線基隆=彰化、宜蘭線、北迴線停駛」），拆成多筆 impacts，每筆一個連續區間。跨線的區間照路線拆開，例如東部幹線「樹林=花蓮」拆成縱貫線 樹林=八堵（WL）與宜蘭線起點八堵=花蓮（EL）。
   - trainClass：原文限定對號列車（自強、莒光、普悠瑪、太魯閣等）填「對號」，限定區間車、區間快車、普快車等填「非對號」，沒分或全部車種填「全部」。
-  - fromAt、untilAt：ISO 8601 帶 +08:00，例如 2026-10-24T12:00:00+08:00；原文只寫時刻沒寫日期時，用「現在時間」與原文發布日判斷日期；原文沒寫明、或寫「俟…後」「視情況」這類無法換算成時刻的，一律空字串（from、until 照舊填原文字樣）。
+  - fromAt、untilAt：ISO 8601 帶 +08:00，例如 2026-10-24T12:00:00+08:00；原文只寫時刻沒寫日期時，用「現在時間」與原文發布日判斷日期；原文沒寫明、或寫「俟…後」「視情況」這類無法換算成時刻的，一律空字串（from、until 照舊填原文字樣）。只限某一天的事項（例如「今(27)日 3117 次停駛」「12/24 延後抵達」）一定要填：fromAt 填當天 03:00，untilAt 填隔天 03:00（末班車會跨過午夜）；留空的話，隔天搭同一車次的人也會收到停駛提醒。
 - sourceUrls 只放這次實際依據、而且在下方原文裡出現過的網址。`;
 
 const IMPACT = {
@@ -571,6 +572,10 @@ export async function railAiStatus(request, env, now = Date.now()) {
       // 放超過三天、即時狀態又正常，就不再吐出
       if (!revId && e.basis !== 'manual' && now - e.updatedAt > ARTICLE_WINDOW_MS && (e.impacts || []).some(i => i.state === '未確認') && liveNormal(id))
         e = { ...e, impacts: e.impacts.filter(i => i.state !== '未確認' || i.until || i.untilAt) };
+      // 結束時間已經過了的事項同樣不會有公告來收尾（高鐵 12/24 的加開掛到 12/28）。
+      // untilAt 也可能只是「預計恢復」，所以一樣要即時狀態正常才拿掉
+      const ended = i => i.state !== '正常' && Date.parse(i.untilAt) <= now;
+      if (!revId && e.basis !== 'manual' && (e.impacts || []).some(ended) && liveNormal(id)) e = { ...e, impacts: e.impacts.filter(i => !ended(i)) };
       if (!revId && e.basis !== 'manual' && isNormal(e) && now - e.updatedAt > SHOW_NORMAL_MS) continue;
       const stale = e.basis !== 'manual' && !isNormal(e) && now - e.updatedAt > STALE_MS;
       systems.push({ ...e, locked: locks.has(id), stale, sources: (e.sourceUrls || []).map(u => ({ url: u, title: titles.get(u) || null })) });

@@ -175,7 +175,7 @@ async function lastDayChecks(page,{engine,width,height,click,out}){
    assert.equal(g.open,String(side||!here),side?'面板在場景右側時，點了事件不該收合面板':here?'面板接在場景下方時，點了臺南站的事件要收合面板，讓人看到場景':'面板接在場景下方時，點了臺南站以外的事件不收合，說明留在畫面上');
    const cur=evs.reduce((c,x,j)=>x.t<=at?j:c,-1);
    g.rows.forEach((x,j)=>{const want=j<cur?'past':j===cur?'current':'future',o=evs[j],has=hasNote(o),day=o.t<86400;
-    assert.deepEqual(x,{st:want,mk:{past:'✓',current:'●',future:'○'}[want],cur:j===cur?'true':null,exp:day&&has?String(j===i):null,open:has&&(!day||j===i)},`點第 ${i} 列後，第 ${j} 列的標記與說明展開狀態`);});
+    assert.deepEqual(x,{st:want,mk:'',cur:j===cur?'true':null,exp:day&&has?String(j===i):null,open:has&&(!day||j===i)},`點第 ${i} 列後，第 ${j} 列的標記與說明展開狀態`);});
    if(note){if(!side&&here){await setPanel(true);await frames();}const n=await noteOf(e.id);
     assert.deepEqual({desc:n.desc,links:n.links,ctl:n.ctl},{...wantNote(e),ctl:true},`第 ${i} 列（${e.id}）的說明與報導連結`);notesSeen++;
     if(side||!here){assert.ok(n.inBody,`第 ${i} 列（${e.id}）展開後沒有捲進面板的可見範圍（${n.fit}）：`+JSON.stringify(n.geo));fits[n.fit]++;}
@@ -220,11 +220,11 @@ async function lastDayChecks(page,{engine,width,height,click,out}){
  await step('車次下拉選單：最上方固定兩班重點車、其餘照到臺南時間排且不重複、選了就跟',async()=>{
   const opts=await page.evaluate(()=>[...document.getElementById('train').options].map(o=>({v:o.value,t:o.textContent})));
   assert.deepEqual(opts[0],{v:'',t:'自由觀看'});
-  assert.equal(opts[1].v,gm.id);assert.ok(opts[1].t.startsWith('★ 地面最後一班 · ')&&opts[1].t.includes(' · 3782 '),opts[1].t);
-  assert.equal(opts[2].v,sm.id);assert.ok(opts[2].t.startsWith('★ 最後南下・告別列車 · ')&&opts[2].t.includes(' · 145 '),opts[2].t);
+  assert.equal(opts[1].v,gm.id);assert.ok(opts[1].t.startsWith('地面最後一班 · ')&&opts[1].t.includes(' · 3782 '),opts[1].t);
+  assert.equal(opts[2].v,sm.id);assert.ok(opts[2].t.startsWith('最後南下・告別列車 · ')&&opts[2].t.includes(' · 145 '),opts[2].t);
   const rest=[...D.trains].filter(t=>t.stops.length&&t.id!==gm.id&&t.id!==sm.id).sort((a,b)=>anchorOf(a)-anchorOf(b));
   assert.deepEqual(opts.slice(3).map(o=>o.v),rest.map(t=>t.id),'其餘選項沒有照到臺南時間排，或有重複／遺漏');
-  rest.forEach((t,i)=>{const o=opts[3+i];assert.ok(!o.t.startsWith('★')&&o.t.endsWith(' · 表定')===(t.timing==='scheduled')&&o.t.includes(' · '+t.train+' '),'選項文字 '+o.t);});
+  rest.forEach((t,i)=>{const o=opts[3+i];assert.ok(!o.t.includes('最後')&&o.t.endsWith(' · 表定')===(t.timing==='scheduled')&&o.t.includes(' · '+t.train+' '),'選項文字 '+o.t);});
   for(const t of [gm,sm]){await page.locator('#train').selectOption(t.id);await frames();assert.equal(await page.evaluate(()=>tainanMemory.state.follow),t.id);}
   await page.locator('#train').selectOption('');await frames();assert.equal(await page.evaluate(()=>tainanMemory.state.follow),'');
  });

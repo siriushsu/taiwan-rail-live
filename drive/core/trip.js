@@ -19,8 +19,11 @@ const JAM = 4;               // 車門夾到東西，重新打開幾秒
 const SHOW = 2.2;            // 三顆鈕：門開好以後，等開車的時間不管多長都濃縮成幾秒，看完上下車就關門
 const PARK = 0.6;            // 停著時幫忙踩住的軔
 const EDGE = 200, CREEPING = 1.5;   // 沿線鋪到停車點外幾公尺（車窗頁是 230）、等的時候最慢每秒幾公尺
-const FAST = 4;              // 站間快轉幾倍
-const QUIET = 12;            // 幾秒後就有事要做的，不快轉
+export const RATES = [1, 2, 4, 8];   // 玩家選得到的時間倍速
+const FAST = RATES.at(-1), HANDLED = 1;   // 站間最多幾倍；真把手的車剛動過把手，幾秒內最多 2 倍，看得到反應
+const QUIET = 12;            // 標誌與對向車幾秒後就到的，不快轉
+const NOTICE = 4, CALM = 6;  // 要動手之前，照原速至少留幾秒（真實時間）；CALM 是比煞車準不準的三顆鈕。離得越遠快得越多，靠近時一路慢下來
+const GRIP = 9;              // 已經在煞車：離停下來還有這幾秒以上，可以快一點，最多 2 倍
 const HOLD = 16;             // 按著煞車時，離停下來還有幾秒以上才能快轉
 const CREEP = 150;           // 上手停短了，差這麼多以內按住前進是慢慢挪過去
 const TAKE = 15, SOON = 7;   // 半路接手，手還沒放上踏板前車子自己照原速跑幾秒；離該煞車剩 SOON 秒就不等了
@@ -138,6 +141,7 @@ function spent({ plan }, f) {
  * controls：操作模組，每格讀它的 input 與 notch。weather()：{ rain, night }。
  */
 export function createTrip({ vehicle: car, run, lines, config = {}, controls, emit = () => {}, weather = () => ({}), incidents = { slow: [], jam: new Set() } }) {
+  if (car.freight) incidents.jam.clear();               // 貨車沒有旅客，車門不會夾到東西
   const { legs } = run, { input } = controls, assist = config.assist in LEVEL ? config.assist : 'standard';
   const easy = assist === 'easy', own = assist === 'own', auto = easy || own;   // 輕鬆與上手：三顆鈕，車門、號訊、換向自動。上手的停車與速限自己顧
   // 只有兩顆踏板，機車拉的列車改成每一節同時煞、同時放，不必估氣走完整列車的時間，也煞得比較有力，不然進站要按住一兩分鐘；軔管的錶照樣會動
@@ -160,13 +164,14 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
   const most = Math.max(LEAD, work.lead + 2), lead = clamp(config.lead ?? most, work.lead + 2, most);   // 接手停在月台的車：它剩幾秒開車就等幾秒
   let taking = 0, cruise = 0;                            // 還沒換手：剩幾秒、照多快跑
   const thrift = config.free === 'spark';                // 一格電：本來就要慢慢滑，滑著的時候都能快轉
+  const swift = config.mode === 'mission', final = () => swift && last();   // 任務：最後一站停妥就結算，不等開門
   let calm = false;                                      // 旁邊有車正在過，不快轉
   let dead = false, easing = false;                      // dead：沒有電了，出不了力，煞車照常。easing：放手也照這裡該有的速度自己開
   const begin = run.begin ?? legs[0].dep, behindhand = begin - legs[0].dep;   // 挑戰：那天起站就晚開的，照晚的開，不算司機的
   let t = begin - lead, phase = 'loading', doors = 'open', timer = 0, open = BOARD, rest = 0, asked = false, excused = behindhand, was = 0;
   let started = false, arrived = false, late = null, owed = behindhand, ending = 0;
   let guard = null, leaving = false, replied = false, whistle = 0;   // guard：close 等車長號訊、ready 可以開了。leaving：關了門還沒動
-  let hasty = false, frozen = false, shown = 0, scale = 1, rush = false, hand = 0, posted = 0, safe = null, snap = null, slipping = false, sliding = false, held = false, backing = false, creeping = false, contact = false, waiting = false;
+  let hasty = false, frozen = false, shown = 0, scale = 1, rate = 1, touched = 0, hand = 0, safe = null, snap = null, slipping = false, sliding = false, held = false, backing = false, creeping = false, contact = false, waiting = false;
   let told = null, toldFor = 0;                          // 「會停在哪」現在的說法、說了幾秒
   const hour = t / 3600 % 24, busy = (hour > 7 && hour < 9) || (hour > 17 && hour < 19);
   let train = make(0);
@@ -257,12 +262,12 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
       else if (timer < 0) { if (doors === 'opening' && timer >= -DOOR - JAM) swing('open'); else if (doors === 'open' && timer > -DOOR) swing('closing'); }
       if (timer >= DOOR && page === cur) { doors = 'closed'; phase = 'running'; timer = 0; emit('doors', { state: 'closed' }); }
     } else if (phase === 'opening') {
-      if (timer < DOOR) return;
+      if (timer < DOOR && !final()) return;
       doors = 'open'; open = show && work.open !== 'guard' ? LOOK : 0;   // 開門前多等的，算在停站時間裡
       emit('doors', { state: 'open' });
       phase = last() ? 'finished' : 'dwell';
     } else if (phase === 'finished' || phase === 'failed') {
-      if ((ending += dt) > (hasty ? 0.3 : 2.5) && ending < Infinity) { ending = Infinity; emit('finish', { failed: phase === 'failed' }); }
+      if ((ending += dt) > (hasty || (final() && phase === 'finished') ? 0.3 : 2.5) && ending < Infinity) { ending = Infinity; emit('finish', { failed: phase === 'failed' }); }
     } else {
       if (vehicle.free && leg.stops && !leg.turn && !last() && off < -reach && train.state.v > 0.3) leg.stops = false;   // 沒停就是路過，不算過站
       if (!leg.stops && off <= 0) return enter(cur + 1);
@@ -287,7 +292,7 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
         if (work.sign) guard = 'close';
       } else if (parked()) {
         if (show && !hasty && rest < SETTLE + LOOK) return;   // 留一點時間看停得準不準
-        if (work.open === 'guard' ? rest >= SETTLE + (Math.abs(off) > tolerance ? NUDGE : show && hasty ? 0 : LOOK) : auto || asked && (work.open === 'open' || timer >= LOOK)) openDoors();
+        if (final() ? rest >= SETTLE + (Math.abs(off) > tolerance ? NUDGE : LOOK) : work.open === 'guard' ? rest >= SETTLE + (Math.abs(off) > tolerance ? NUDGE : show && hasty ? 0 : LOOK) : auto || asked && (work.open === 'open' || timer >= LOOK)) openDoors();
       }
     }
   }
@@ -302,29 +307,31 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
   // 現在最多能快轉幾倍；有事要做，或快到速限變化、號誌、車站，就是 1
   const wait = () => clamp((snap?.red?.left ?? 0) / 12, 10, 40);         // 等紅燈：預告要等很久的再快一點
   function spare() {
-    if (calm) return 1;
-    if (phase === 'dwell') return Math.max(blocked() ? wait() : 1, Math.min((closing() - t - 1) / 2, open < BOARD ? FAST : 40));
+    if (calm || taking > 0) return 1;
+    if (phase === 'dwell') return Math.max(blocked() ? wait() : 1, Math.min((closing() - t - 1) / 2, open < BOARD ? 4 : 40));
     if (phase === 'stopped') return snap?.red && rest > 1 ? wait() : 1;
     if (phase !== 'running' || !snap) return 1;
     const v = Math.abs(snap.v), kmh = v * 3.6, soon = (x) => x.state === 'now' || (x.state === 'ahead' && x.dist < 40 + v * QUIET);
-    if (safe.warn || safe.penalty || kmh < (thrift ? 8 : Math.min(20, 0.6 * snap.limit.now)) || (safe.duty && !(auto && safe.duty.kind === 'horn') && soon(safe.duty)) || snap.friends?.some(soon)) return 1;
+    const pulling = input.power > 0 && !input.brake && snap.a > 0.05 && snap.toStop > 120;                    // 起步加速也快轉；進站前慢慢靠的照原速
+    if (safe.warn || safe.penalty || (!pulling && kmh < (thrift ? 8 : Math.min(20, 0.6 * snap.limit.now))) || (safe.duty && !(auto && safe.duty.kind === 'horn') && soon(safe.duty)) || snap.friends?.some(soon)) return 1;
     if (easy && input.park) return 2 * snap.toStop / v > HOLD ? FAST : 1;                                    // 按著煞車等它停的時候也能快轉
     if (auto && !thrift && !input.power && kmh < 0.75 * pacing(snap).top) return 1;                                   // 滑到太慢，該加速了
     const next = legs[cur].stops && safe.park ? safe.park.brakeIn : Infinity;
-    if (easy) return next > QUIET + 2 ? FAST : 1;                                                             // 速限變低車子會自己慢下來
-    if (own) return !input.brake && Math.min(next, safe.brakeIn ?? Infinity) > QUIET + 2 && kmh + Math.max(0, snap.a) * 36 < safe.legalKmh + 1 ? FAST : 1;
-    return safe.brakeIn === null && kmh + Math.max(0, snap.a) * 36 < Math.min(snap.limit.now, safe.allowKmh ?? Infinity) + 1 ? FAST : 1;
+    if (easy) return input.brake ? 1 : clamp(next / CALM, 1, FAST);                                          // 速限變低車子會自己慢下來
+    if (input.brake > 0 && legs[cur].stops && snap.toStop > 0 && snap.a < -0.2) return clamp(2 * snap.toStop / v / GRIP, 1, 2);
+    const top = own ? safe.legalKmh : Math.min(snap.limit.now, safe.allowKmh ?? Infinity), full = (top + 1 - kmh) / Math.max(0.01, snap.a * 3.6);   // 照現在的加速，幾秒後到速限
+    return clamp(Math.min(own ? next : Infinity, safe.brakeIn ?? Infinity, snap.a > 0.03 ? full : Infinity) / NOTICE, 1, FAST);
   }
-  // 玩家按了才快轉，動了把手或有事要做就自己關掉。輕鬆只有煞車才關：打招呼的時候先慢下來，過了再接著快
+  // 倍速照玩家選的一直有效：要動手之前自己回到原速，做完再接著快。三顆鈕的車，等開車的時間不管選幾倍都會快轉
   function pace(dt, lid) {
     const now = input.power + 3 * input.brake + 7 * (input.reverser ?? 1) + 17 * (input.holdKmh || 0), room = spare();
-    if (auto && phase === 'dwell' && open > 3) rush = true;   // 三顆鈕：等開車的時間自己快轉
-    if (auto && phase === 'running' ? input.brake > 0 && !input.park : room <= 1 || (phase === 'running' && (now !== hand || snap.limit.now !== posted))) rush = false;
-    hand = now; posted = snap?.limit.now;
+    touched = !auto && phase === 'running' && now !== hand ? HANDLED : Math.max(0, touched - dt);
+    hand = now;
     shown = phase === 'dwell' ? shown + dt : 0;
-    if (brief()) { rush = false; return scale = clamp(Math.max(closing() - t, BOARD - open) / Math.max(dt, (hasty ? 0 : SHOW) - shown), 1, 60); }
-    const want = rush ? Math.min(room, Math.max(1, lid / Math.max(1, train.state.v))) : 1;
-    scale = want < scale ? Math.max(want, scale - 12 * dt) : Math.min(want, scale + (want > FAST ? 20 : 1.5) * dt);
+    if (brief()) return scale = clamp(Math.max(closing() - t, BOARD - open) / Math.max(dt, (hasty ? 0 : SHOW) - shown), 1, 60);
+    const eager = rate > 1 || (auto && phase === 'dwell' && open > 3), top = phase === 'running' ? rate : Infinity;
+    const want = eager ? Math.min(room, top, touched ? 2 : Infinity, Math.max(1, lid / Math.max(1, train.state.v))) : 1;
+    scale = want < scale ? Math.max(want, scale - Math.max(12, 3 * scale) * dt) : Math.min(want, scale + (want > FAST ? 20 : 0.75 * want) * dt);
     if (doors === 'opening' || doors === 'closing') scale = 1;
     return scale;
   }
@@ -435,10 +442,10 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
     const leg = legs[cur], g = geo[cur], { track, blocks, safety } = line, st = train.state, m = track.at(leg.legIndex, s);
     const signals = blocks.update(t, m), halt = signals.find((x) => x.m > m && x.kmh === 0), bend = track.curvature(m - 20, m + 20), tunnel = track.tunnel(m), rain = sky.rain || 0;
     const now = {
-      t, dt: h, phase, scale, assist, tolerance, s, m, free: !!vehicle.free,
+      t, dt: h, phase, scale, assist, tolerance, s, m, free: !!vehicle.free, cars: vehicle.own && vehicle.cars,
       v: st.v, a: st.a, jerk: st.jerk, sway: st.sway, wheel: st.wheel, slip: st.slip, slide: st.slide, amps: st.amps, tap: st.tap, compressor: st.compressor,
       forces: st.forces, pressure: st.pressure, engine: st.engine, steam: st.steam, coupler: st.coupler, contact: st.contact,
-      leg: { index: cur, from: leg.from, to: leg.to, length: g.length, span: g.stopB - g.stopA, stops: leg.stops, turn: !!leg.turn, reverse: !!leg.reverse, last: last() },
+      leg: { index: cur, from: leg.from, to: leg.to, length: g.length, span: g.stopB - g.stopA, stops: leg.stops, turn: !!leg.turn, reverse: !!leg.reverse, last: last(), final: final() },
       toStop: g.stopB - s, due: { arr: leg.arr, dep: arrived ? legs[cur + 1]?.dep ?? null : started ? null : departure() },
       late: lateness(), excused,
       limit: limits(safety.limit(m)), signals, signal: blocks.next(m),
@@ -449,7 +456,7 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
       act: todo(), guard, reply: work.reply ?? null,
       // 快轉：null 現在不行、false 可以按、true 開著
       brief: brief(),   // 等開車的時間正濃縮成幾秒
-      fast: brief() ? null : rush || ((phase === 'dwell' ? closing() - t > BOARD || blocked() : spare() > 1) ? false : null),
+      rate, could: spare() > 1,   // 玩家選幾倍、現在能不能快一點
       // 方向該放哪邊：1 前進、-1 後退；自動換向時是 0
       need: auto ? 0 : (leg.reverse ? -1 : 1) * (leg.stops && !leg.turn && g.stopB - s < -reach ? -1 : 1),
       doors, doorSide: side(), held, taking: taking > 0,
@@ -513,15 +520,16 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
       Object.assign(geo[page], { length: leg.length, stopA: leg.stopA, stopB: leg.stopB });
     },
     act,
-    /** 開關快轉，回傳現在有沒有開著 */
-    fast(on = true) { return rush = on && spare() > 1; },
+    /** 玩家選的時間倍速 */
+    speed(x) { rate = RATES.includes(x) ? x : 1; },
+    get rate() { return rate; },
     /** 不看上下車了：這一站馬上開門、馬上關門 */
     hurry() { hasty = true; },
     /** 停妥之後把行程停住，等重播看完 */
     freeze(on) { frozen = on; },
     /** 沒有電了（或又有了） */
     drain(on) { dead = on; },
-    /** 先不要快轉 */
+    /** 先照原速 */
     calm(on) { calm = on; },
     /** 放手自動開 */
     hold(on) { easing = on; },

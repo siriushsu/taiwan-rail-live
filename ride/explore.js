@@ -571,6 +571,7 @@
   // 車上控制跟著網站外觀，縮圖畫布仍由行車光照決定。僅在切換車包或主題時同步。
   function themeControls(d) {
     const theme=document.documentElement.dataset.theme || 'light';
+    d.documentElement.dataset.theme=theme; // 車上頁面自己的紙牌與小地圖照這個換色
     d.documentElement.style.setProperty('--rx-tools',($('rxTools')?.offsetWidth??140)+8+'px');
     let css=d.getElementById('rxMapStyle');
     if (css?.dataset.theme===theme) return;
@@ -583,18 +584,17 @@
       .map(k=>'--rx-'+k+':'+root.getPropertyValue('--'+k)).join(';');
     css.textContent=`
       #mm1,#mm1open,#rideTop50,#controls,#views19{${palette}}
-      body #mm1,body #mm1open,#rideTop50 header>div:first-child,#rideTop50 #hint,#rideTop50 #l90left,#rideTop50 #storyCaption,
+      body #mm1,body #mm1open,#rideTop50 #hint,#rideTop50 #l90left,#rideTop50 #storyCaption,
       body #controls,body #views19{
         background:var(--rx-paper);color:var(--rx-ink-strong);border-color:var(--rx-line);box-shadow:var(--rx-shadow-1);font-family:var(--rx-font)}
-      #rideTop50 header>div:first-child{border-left-color:var(--accent);border-radius:12px}
-      #rideTop50 #l90title,#rideTop50 #scope,#rideTop50 #storyPage{color:var(--rx-muted)}
+      #rideTop50 #scope,#rideTop50 #storyPage{color:var(--rx-muted)}
       #rideTop50 #hint b{color:var(--rx-warn-ink);border-color:var(--rx-line)}
       #rideTop50 #storyCaption>div,#rideTop50 #l90left{color:var(--rx-navy)}
       html.rear90 #rideTop50 #l90next::after{color:var(--rx-navy);border-color:currentColor;background:var(--rx-paper)}
-      body #controls #speed{color:var(--rx-red)}
+      body #controls #speed{color:var(--rx-ink-strong)}
       #controls button,#views19 button{color:var(--rx-navy);border-radius:8px}
       #controls button:hover,#views19 button:hover{background:var(--rx-bg-stage)}
-      #controls button[aria-pressed=true],#views19 button[aria-pressed=true]{color:var(--rx-on-navy);background:var(--rx-navy);box-shadow:none}
+      #controls button[aria-pressed=true],#views19 button[aria-pressed=true]{color:var(--hd-ink);background:var(--hd);box-shadow:none}
       #controls button:focus-visible,#views19 button:focus-visible{outline:2px solid currentColor;outline-offset:-4px}
       @media(max-width:560px) and (orientation:portrait){
         body.s22ride #views19{background:none;box-shadow:none}}
@@ -629,11 +629,11 @@
         #l90bar.rx-railed>:not(.rx-rail){visibility:hidden!important;pointer-events:none}
         #l90bar .rx-rail{position:absolute;inset:0;pointer-events:none;min-width:0}
         #l90bar #rxSeek{appearance:none;display:block!important;background:none;margin:0;padding:0;position:absolute;left:0;top:-8px;width:100%;height:44px;pointer-events:auto;cursor:pointer;touch-action:none;border:0;z-index:1}
-        #rxSeek::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(90deg,var(--accent,#1cb598) var(--done),var(--rx-line) var(--done))}
-        #rxSeek::-webkit-slider-thumb{appearance:none;background:#f9fcff;width:18px;height:18px;border-radius:50%;margin-top:-7px;box-shadow:0 0 0 2px var(--rx-navy),0 1px 5px #04132199}
+        #rxSeek::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(90deg,var(--rx-red) var(--done),var(--rx-line) var(--done))}
+        #rxSeek::-webkit-slider-thumb{appearance:none;box-sizing:border-box;background:var(--rx-red);border:2.5px solid var(--rx-paper);width:18px;height:18px;border-radius:50%;margin-top:-7px;box-shadow:0 0 0 1px var(--rx-red)}
         #rxSeek:focus-visible{outline:2px solid var(--rx-navy);outline-offset:-4px;border-radius:10px}
         #l90bar .rx-marks{position:absolute;inset:0 9px;pointer-events:none}
-        #l90bar .rx-marks i{position:absolute;top:10px;width:8px;height:8px;margin-left:-4px;background:var(--rx-paper);box-shadow:0 0 0 1px var(--rx-muted);border-radius:50%}
+        #l90bar .rx-marks i{position:absolute;top:9px;box-sizing:border-box;width:10px;height:10px;margin-left:-5px;background:var(--rx-paper);border:2px solid var(--rx-navy);border-radius:50%}
         #l90bar .rx-marks b{position:absolute;top:23px;color:var(--rx-ink-strong);white-space:nowrap;line-height:17px;text-overflow:ellipsis;overflow:hidden;font-size:11px;font-weight:600;text-align:center}`;
         d.head.append(css);
       }

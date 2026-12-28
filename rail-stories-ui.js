@@ -519,6 +519,20 @@
     if (mobile() && (bodyHas('sheet-open') || alertOpen())) return false;
     return !bodyHas('ride-picking');
   }
+  /** 字幕的字。中文只在詞語之間換行：每個片段（R.phrases）自己不換行，片段之間放 <wbr>；textContent 還是原文。
+   *  不用 word-break:keep-all，WebKit 會在引號旁邊斷開。 */
+  function fillCap(el, page, lang) {
+    if (el.textContent === page) return;
+    const parts = lang === 'zh' ? R.phrases(page) : [page];
+    if (parts.length < 2) { el.textContent = page; return; }
+    const doc = el.ownerDocument;
+    el.replaceChildren(...parts.flatMap(part => {
+      const span = doc.createElement('span');
+      span.textContent = part;
+      if (part.length <= 10) span.style.whiteSpace = 'nowrap'; // 更長的窄畫面可能放不下，讓它照一般規則換行
+      return [span, doc.createElement('wbr')];
+    }).slice(0, -1));
+  }
   function paintCap() {
     const p = S.play;
     root.RideStories?.paint(p);
@@ -536,7 +550,7 @@
     const label = p.index === 0 ? p.cap.tag : p.cap.story.name;
     if (name.textContent !== label) name.textContent = label;
     const page = p.pages[p.index] || '';
-    if (text.textContent !== page) text.textContent = page;
+    fillCap(text, page, p.cap.story.lang);
     el.lang = p.cap.story.lang === 'zh' ? 'zh-TW' : p.cap.story.lang; // 字型與斷行照字幕的語言
     ask.hidden = !p.trial || amb;
     const shown = el.hidden;
@@ -1087,7 +1101,7 @@
   }
   // 乘車頁沿用跟車中的播放器、已讀紀錄、朗讀語言與通行證規則。
   const ride = {
-    setVolume, tick, pickVoice, hasPass,
+    setVolume, tick, pickVoice, hasPass, fillCap,
     settings: () => ({ auto:S.auto, volume:S.vol, voice:voiceLangNow(), caption:captionLangNow(), speaker:speakerNow(), follow:S.follow }),
     language: (caption, l) => pickLang(LANG_ROWS[caption ? 1 : 0], l),
     toggle() { setAuto(!S.auto); tick(); },

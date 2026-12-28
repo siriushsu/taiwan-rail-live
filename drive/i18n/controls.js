@@ -106,6 +106,8 @@ export default {
   'ctl.indepDown': ['單閥減', 'Less loco brake', '単弁弱め', '단독제동 완화'],
   'ctl.cutUp': ['逆轉機往前', 'Reverser forward', '逆転機を前へ', '역전기 앞으로'],
   'ctl.cutDown': ['逆轉機往後', 'Reverser back', '逆転機を後へ', '역전기 뒤로'],
+  'ctl.rateUp': ['時間快一點', 'Time runs faster', '時間を速く', '시간 빠르게'],
+  'ctl.rateDown': ['時間慢一點', 'Time runs slower', '時間を遅く', '시간 느리게'],
   'ctl.view': ['切換視角', 'Change view', '視点切替', '시점 전환'],
   'ctl.table': ['時刻表', 'Timetable', '時刻表', '시각표'],
   'ctl.pause': ['暫停', 'Pause', 'ポーズ', '일시정지'],

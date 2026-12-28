@@ -5,7 +5,7 @@ import { createSlip } from '../core/why.js';
 
 // 把手的方向照實車：捷運和輕軌往上推＝出力、往下拉＝煞車（vehicle.push），其他車相反。
 // stops 一律由煞車排到出力，方向只在畫面和按鍵這一層翻。
-const BLOCKED = ['Space', 'KeyG', 'KeyV', 'Digit1', 'Digit2', 'Digit3', 'ArrowLeft', 'ArrowRight'];
+const BLOCKED = ['Space', 'KeyG', 'KeyV', 'Digit1', 'Digit2', 'Digit3'];
 const HOLDS = ['horn', 'sand', 'trackBrake', 'bell'];
 const EASE = 75;                                         // 換一段的動作要幾毫秒
 const RAD = Math.PI / 180, RED = 0xa8231f, BLACK = 0x1b1d1f, STEEL = 0xa9b1b7;
@@ -463,7 +463,7 @@ export function createControls({ vehicle = {}, simple = false, pedals = false, r
       else if (speed() > 1.4 && !input.brake) { if (single) move(mainPower.id, mainPower.neutral); cruise = Math.round(speed() * 3.6); }
       compute(); buzz(12); emit('hold', { kmh: cruise });
     }
-    else if (name === 'view' || name === 'pause' || name === 'table') emit(name);
+    else if (/^(view|pause|table|faster|slower|help)$/.test(name)) emit(name);
     renderBar(true);
   }
 
@@ -891,6 +891,7 @@ export function createControls({ vehicle = {}, simple = false, pedals = false, r
   function keymap() {
     const m = {};
     const k = (codes, label, fn, holdName) => codes.forEach(c => { m[c] = { label, fn, holdName }; });
+    k(['ArrowRight'], 'rateUp', () => act('faster')); k(['ArrowLeft'], 'rateDown', () => act('slower')); k(['Slash'], 'help', () => act('help'));   // 每一種開法都一樣
     if (pedals) {
       k(['ArrowUp', 'KeyW'], 'accel', null, 'go'); k(['ArrowDown', 'KeyS'], 'slow', null, 'brake'); k(['Space', 'KeyH'], 'horn', null, 'horn');
       k(['Backspace'], 'eb', () => emergency());
@@ -924,14 +925,14 @@ export function createControls({ vehicle = {}, simple = false, pedals = false, r
     return m;
   }
   const keys = keymap();
-  const keyName = c => ({ ArrowUp: '↑', ArrowDown: '↓', Space: t('space'), Backspace: t('backspace'), Escape: 'Esc' }[c] || c.replace('Key', ''));
+  const keyName = c => ({ ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Slash: '?', Space: t('space'), Backspace: t('backspace'), Escape: 'Esc' }[c] || c.replace('Key', ''));
 
   function help() {
     const rows = new Map(), main = { key: mainPower.title, zero: plateText(mainPower.stops[mainPower.neutral]) };
     for (const [code, { label }] of Object.entries(keys)) rows.set(label, [...(rows.get(label) || []), keyName(code)]);
     const keyboard = [...rows].map(([label, codes]) => [codes.join(' / '), t(label, main)]);
     if (!pedals) keyboard.push([t('wheel'), mainPower.title]);
-    if (pedals) return { keyboard, gamepad: [['RT', t('accel')], ['LT', t('slow')], ['A', t('horn')], ['B', t('eb')], ['Back', t('view')], ['Start', t('pause')]] };
+    if (pedals) return { keyboard, gamepad: [['RT', t('accel')], ['LT', t('slow')], ['A', t('horn')], ['B', t('eb')], [t('padRight'), t('rateUp')], [t('padLeft'), t('rateDown')], ['Back', t('view')], ['Start', t('pause')]] };
     const gamepad = real ? [] : [['RT', t('faster')], ['LT', t('slower')]];
     gamepad.push([t('padStick'), mainBrake.title]);
     if (!single) gamepad.push([t('padStickR'), mainPower.title]);
@@ -1007,6 +1008,8 @@ export function createControls({ vehicle = {}, simple = false, pedals = false, r
     if (enabled && pedals) {
       for (const [name, i] of [['go', 7], ['brake', 6], ['horn', 0]]) tread(name, !!pressed[i], 'pad');
       if (hit(1)) emergency();
+      if (hit(15)) act('faster');
+      if (hit(14)) act('slower');
       if (hit(8)) act('view');
       if (hit(9)) act('pause');
     } else if (enabled) {

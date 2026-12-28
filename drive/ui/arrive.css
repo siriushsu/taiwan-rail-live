@@ -12,7 +12,7 @@
 .da:not(:lang(zh)) strong { font-size: 1.75em; line-height: 1.5; }
 
 /* 小量尺：綠是 30 公分內，黃是停得進去的範圍，左邊早了、右邊過頭；車往左開的月台反過來，跟月台上那把尺同一個方向 */
-.da-ruler { position: relative; height: 12px; margin: 9px 2px 5px; border: 2px solid var(--ink-strong); border-radius: 3px; background: linear-gradient(90deg, #c9301f 14%, #f0b92f 14% 34%, #1b8448 34% 66%, #f0b92f 66% 86%, #c9301f 86%); }
+.da-ruler { position: relative; height: 12px; margin: 9px 2px 5px; border: 2px solid var(--ink-strong); border-radius: 3px; background: linear-gradient(90deg, #d23c2a 14%, #f5c242 14% 34%, #1b8448 34% 66%, #f5c242 66% 86%, #d23c2a 86%); }
 .da-ruler i { position: absolute; left: var(--at); top: -8px; width: 0; height: 0; margin-left: -8px; border: 8px solid transparent; border-bottom-width: 0; border-top: 11px solid var(--ink-strong); animation: da-point .5s .1s cubic-bezier(.2, .8, .3, 1.2) both; }
 .da-ruler i::after { content: ""; position: absolute; left: -1px; top: -4px; width: 2px; height: 16px; background: var(--ink-strong); }
 .da-off { color: var(--ink-strong); font-size: 1.25em; font-weight: 900 !important; font-variant-numeric: tabular-nums; }

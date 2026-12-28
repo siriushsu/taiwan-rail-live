@@ -117,5 +117,19 @@ globalThis.RailDrive('late', 5);
 let late = 0; bridge.hear('late', (v) => { late = v; });
 must(late === 5, '模組載好之前說的漏掉了');
 
-console.log(errors.length ? errors.map((x) => `✗ ${x}`).join('\n') : '開列車放在 App 裡的檢查通過：留白、紀錄備份、通行證、存進帳號、同時存、音樂、返回鍵都對');
+// 領點數要的登入憑證：答得出來就用，慢一點也等；答不出來、斷網是一時領不到；完全不回答的舊版 App（開頁時沒給 photo）才請人更新
+const { token } = await load('core/account.js'), later = globalThis.setTimeout, line = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+globalThis.setTimeout = (f, ms, ...rest) => later(f, ms >= 1000 ? ms / 400 : ms, ...rest);
+for (const [what, answer, onLine, want, photo, wait] of [['App 有給', { token: 'abc' }, true, 'abc'], ['App 說拿不到', { error: 'account' }, true, 'net'], ['舊版 App 不回答', null, true, 'app'], ['斷網又不回答', null, false, 'net'],
+  ['新版 App 過 12 秒才給', { token: 'abc' }, true, 'abc', true, 12000], ['新版 App 一直沒回答', null, true, 'net', true]]) {
+  Object.defineProperty(globalThis, 'navigator', { value: { onLine }, configurable: true });
+  said.length = 0; bridge.boot.photo = photo;
+  const asked = token().catch((e) => (e.message === 'app' ? 'app' : 'net'));
+  if (answer) { const say = () => globalThis.RailDrive('reply', { call: said.at(-1).call, ...answer }); if (wait) setTimeout(say, wait); else say(); }
+  const got = await asked;
+  must(said[0]?.type === 'token' && got === want, `${what}：應該是 ${want}，變成 ${got}`);
+}
+globalThis.setTimeout = later; if (line) Object.defineProperty(globalThis, 'navigator', line);
+
+console.log(errors.length ? errors.map((x) => `✗ ${x}`).join('\n') : '開列車放在 App 裡的檢查通過：留白、紀錄備份、通行證、存進帳號、同時存、音樂、返回鍵、領點數的憑證都對');
 process.exit(errors.length ? 1 : 0);

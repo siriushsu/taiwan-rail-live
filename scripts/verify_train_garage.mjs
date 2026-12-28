@@ -63,7 +63,7 @@ for(const [engine,type] of Object.entries({chromium,webkit})){
   const {ctx,page,errors,meshes}=await boot(browser);
   check(engine+' 首頁不載入車庫網格',meshes.length===0);
   await page.evaluate(()=>openTrainGarage());await ready(page);
-  check(engine+' 空白護照與全部 62 款規則',await page.evaluate(()=>document.querySelector('.g-count').textContent==='0'&&document.querySelector('.g-total').textContent===' / 62'&&garageCollection().every(r=>r.goal)&&document.querySelectorAll('.g-car').length===62));
+  check(engine+' 空白護照與全部 68 款規則',await page.evaluate(()=>document.querySelector('.g-count').textContent==='0'&&document.querySelector('.g-total').textContent===' / 68'&&garageCollection().every(r=>r.goal)&&document.querySelectorAll('.g-car').length===68));
   check(engine+' 只載入目前單款精修模型',meshes.length===1,meshes);
   const original=await storage(page);
   await page.click('[data-filter="owned"]');await page.click('.g-demo-start');await ready(page);
@@ -95,6 +95,8 @@ for(const [engine,type] of Object.entries({chromium,webkit})){
   // 不顯示真實塗裝)。款式不寫死,從當下的護照推導出一款已入庫、一款未收集,
   // 種子改了也不會假綠;並配正向對照——已入庫那款必須量到真實塗裝彩度,否則「彩度低」恆真。
   await page.click('[data-filter="all"]');
+  // 前面逐款各轉一格，角度會跟著款數累加；先回預設視角，彩度才不會因為多了車款就變。
+  await page.click('.g-reset-view');
   const pair=await page.evaluate(()=>{const rows=garageCollection();
     return {owned:rows.find(r=>r.owned)?.id||'',locked:rows.find(r=>!r.owned)?.id||''};});
   await select(page,pair.owned);const ownedLook={id:pair.owned,lock:await lockOf(page),chroma:await chroma(page)};
@@ -113,7 +115,7 @@ for(const [engine,type] of Object.entries({chromium,webkit})){
   check(engine+' 換成空白護照不殘留前一份收藏',await page.locator('.g-count').textContent()==='0');
   await page.click('[data-filter="owned"]');check(engine+' 空收藏停用選單並提供返回所有車款',await page.locator('.g-empty').isVisible()&&await page.locator('.g-model-select').isDisabled()&&!await page.locator('.g-showcase').isVisible());await page.click('.g-reset');
   // 搜尋框不能回來；兌換視窗的票數框（.g-redeem-n，島民許願 12-08 加）不是搜尋框、不算。
-  check(engine+' 移除搜尋框，62 款依系統分組選車',await page.locator('#trainGarage input:not(.g-redeem-n)').count()===0&&await page.locator('#trainGarage .g-redeem-n').count()===1&&await page.locator('.g-model-select option').count()===62&&await page.locator('.g-model-select optgroup[label="台北捷運"] option').count()===7);
+  check(engine+' 移除搜尋框，68 款依系統分組選車',await page.locator('#trainGarage input:not(.g-redeem-n)').count()===0&&await page.locator('#trainGarage .g-redeem-n').count()===1&&await page.locator('.g-model-select option').count()===68&&await page.locator('.g-model-select optgroup[label="台北捷運"] option').count()===7);
   await select(page,'700t');check(engine+' 下拉選車同步展示台與收藏架',await page.locator('.g-car[data-model="700t"]').getAttribute('aria-pressed')==='true'&&await page.locator('.g-name').textContent()===await page.evaluate(()=>RailGarageCatalog['700t'].name));
   await page.locator('.g-car[data-model="c301"]').click();await ready(page);check(engine+' 收藏架選車回到下拉選單',await page.locator('.g-model-select').inputValue()==='c301'&&await page.locator('.g-model-select').evaluate(el=>el===document.activeElement));
   await page.route('**/garage-blender-v1/ct273.bin.gz',r=>r.fulfill({status:503,body:'retry'}));

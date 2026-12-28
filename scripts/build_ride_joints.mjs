@@ -37,6 +37,9 @@ const end = (text, k) => { if (!text) return null; const [id, leg] = text.split(
 
 // 地圖股道一路都沒有併進另一條線的地方，指定在哪裡換過去（離站公尺，挑另一站的道岔區）。
 const CROSS = {'tra-west-north-b/4>tra-neiwan-a/0': 1060};   // 內灣線從新竹站起就是自己的一股
+// 地圖上那班車停在沒有月台的股道：站內改走這一股（兩端都接在原本的路上）
+const VIA = {'tra-west-south-a/6>tra-jiji-a/0': '1466923984', '>tra-jiji-a/0': '1466923984'};   // 二水 2B，集集線的月台
+for (const [key, way] of Object.entries(VIA)) { const line = net.ways.get(way).xy; tracks[key].track = tracks[key].track.map(p => { if (!p) return p; let best = {d: 6}; for (let i = 1; i < line.length; i++) { const a = line[i - 1], b = line[i], x = b[0] - a[0], y = b[1] - a[1], u = ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / (x * x + y * y || 1); if (u < 0 || u > 1) continue; const q = [a[0] + x * u, a[1] + y * u], d = dist(p, q); if (d < best.d) best = {d, q}; } return best.q || p; }); }
 // far 那個站間的另一端是不是也要接別條線
 const busy = (e, dir) => Object.keys(tracks).some(k => { const [a, b] = k.split('>'); return a && b && (dir > 0 ? a : b) === e.L.id + '/' + e.leg; });
 

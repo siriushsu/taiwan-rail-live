@@ -174,9 +174,8 @@ const swap = (s, list) => { for (const [a, b] of list) { if (!s.includes(a)) thr
 // 位置要用車廂自己的座標乘 modelViewMatrix：離線路起點幾十公里時，先算出世界座標再乘，顯示卡的小數只剩公釐，面與面的交界會抖
 const SHELL2 = { v: swap(SHELL.v, [['projectionMatrix*viewMatrix*w', 'projectionMatrix*(modelViewMatrix*vec4(position,1.))']]), f: swap(SHELL.f, [[LIGHT, light], ['step(5.97,at9.z)*step(3.,bay90.z)*cab90', 'step(cabz9,at9.z)']]) }, RIDER2 = { v: swap(RIDER.v, [['projectionMatrix*viewMatrix*w4', 'projectionMatrix*(modelViewMatrix*vec4(p,1.))']]), f: swap(RIDER.f, [[LIGHT, light], ['step(5.97,at9.z)*cab90', 'step(cabz9,at9.z)']]) };
 
-export async function createCabin({ T, key, kit, shapes, mids, uniforms: U, holes, seed, lite, front }) {
-  const rnd = rng(seed), plans = fit(key, kit, shapes, mids), [folks, desk] = await Promise.all([createFolks(T, lite), loadCab(key)]), sec = () => window.trip23?.feed?.at?.() ?? window.RideEnv?.state?.offset ?? 36000, kind = SEATS[kit.seats || key]?.kind || 'end';
-  for (const L of plans) { L.desk = desk; if (!L.empty) fill(L, kit, rnd); }
+// 車身材質畫遠處車廂用的座位表。wear(who) 是這個人的上衣顏色
+function chart(T, plans, kit, wear) {
   // 車身材質畫遠處車廂用的座位表：一格一個座位，rgb 上衣、a 有沒有人與髮色
   const N = 256, seats = new Uint8Array(N * 16 * 4), bays = Array.from({ length: 16 }, () => new T.Vector4(0, 1, 0, 1)), table = new T.DataTexture(seats, N, 16), live0 = plans.find(L => !L.empty);
   const cols = kit.rows ? [...new Set(live0.seats.map(s => +s.x.toFixed(2)))].sort((a, b) => a - b).slice(0, 5) : (() => { const x = Math.max(...plans.flatMap(L => L.seats || []).map(s => Math.abs(s.x))); return [-x, x, -.3, .3]; })();
@@ -184,10 +183,22 @@ export async function createCabin({ T, key, kit, shapes, mids, uniforms: U, hole
   function mark(i) {
     const L = plans[i], n = cols.length, o0 = i * N * 4; seats.fill(0, o0, o0 + N * 4); if (L.empty) { bays[i].set(0, 1, 0, 1); table.needsUpdate = true; return; }
     const zs = L.seats.map(s => s.z * L.s.m), step = kit.rows ? L.rows.pitch : .5, z0 = Math.min(...zs), count = Math.min(Math.floor(N / n), Math.round((Math.max(...zs) - z0) / step) + 1); bays[i].set(z0, step, count, L.s.f);
-    const dot = (x, z, w) => { let c = 0, d = 9; for (const [k, v] of cols.entries()) { const e = Math.abs(v - x * L.s.m); if (e < d) d = e, c = k; } const o = o0 + (clamp(Math.round((z * L.s.m - z0) / step), 0, count - 1) * n + c) * 4; hex(folks.wearOf(w.cast, w.look).top || BASE[w.cast], o, seats); seats[o + 3] = 100 + w.look % 155; };
+    const dot = (x, z, w) => { let c = 0, d = 9; for (const [k, v] of cols.entries()) { const e = Math.abs(v - x * L.s.m); if (e < d) d = e, c = k; } const o = o0 + (clamp(Math.round((z * L.s.m - z0) / step), 0, count - 1) * n + c) * 4; hex(wear?.(w) || BASE[w.cast], o, seats); seats[o + 3] = 100 + w.look % 155; };
     for (const s of L.seats) if (s.who) dot(s.x, s.z, s.who); for (const u of L.up) dot(clamp(u.x, -.3, .3), u.z, u.who); table.needsUpdate = true;
   }
-  for (const i of plans.keys()) mark(i);
+  return { table, bays, cols, mirror, mark };
+}
+/** 旁邊的車只畫得到窗裡的椅子與人影：不載人物模型，只要這張表 */
+export function createCrowd(T, key, kit, shapes, mids, seed) {
+  const rnd = rng(seed), plans = fit(key, kit, shapes, mids); for (const L of plans) if (!L.empty) fill(L, kit, rnd);
+  const c = chart(T, plans, kit); for (const i of plans.keys()) c.mark(i); return c;
+}
+
+export async function createCabin({ T, key, kit, shapes, mids, uniforms: U, holes, seed, lite, front }) {
+  const rnd = rng(seed), plans = fit(key, kit, shapes, mids), [folks, desk] = await Promise.all([createFolks(T, lite), loadCab(key)]), sec = () => window.trip23?.feed?.at?.() ?? window.RideEnv?.state?.offset ?? 36000, kind = SEATS[kit.seats || key]?.kind || 'end';
+  for (const L of plans) { L.desk = desk; if (!L.empty) fill(L, kit, rnd); }
+  const { table, bays, cols, mirror, mark } = chart(T, plans, kit, w => folks.wearOf(w.cast, w.look).top);
+  const live0 = plans.find(L => !L.empty); for (const i of plans.keys()) mark(i);
   const crewIn = i => plans[0].tram || i === (plans.length > 1 ? kit.room ?? ROOM : 0);
   function crowd(i) {
     const L = plans[i], driver = L.cab?.driver && i === 0 ? { cast: 4, look: 37, wear: { top: '#34425f', bottom: '#23262c' }, kind: 'plain', driver: true, side: 0, turn: 0, ...L.cab.driver, f: 1, seat: .45 } : null; if (L.empty) return driver ? [driver] : [];

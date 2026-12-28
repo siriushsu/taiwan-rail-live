@@ -82,7 +82,12 @@ let manifestPromise;
 const LOCO=new Set(['electric','hood','forestloco','steam']);
 // 純客車款跑動時由哪款機車牽引（同 native railcore GarageLead）：車庫編組換成機車＋客車，車模本身與地圖 3D 不變。推拉客車前後各一台。
 // 福森號、栩悅號的車模本身是端車（見下），不配機車。family 給電車線規則用（garage-diorama.js catenaryFor）。
-export const COACH_LEAD={fuxing:{mesh:'e400',family:'electric'},juguang:{mesh:'e200',family:'electric'},ppcoach:{mesh:'e500',family:'electric',pushPull:true},bluecoach:{mesh:'blue',family:'hood'},mingricoach:{mesh:'mingri',family:'electric'},alicoach:{mesh:'dl39',family:'forestloco'},hinoki:{mesh:'dl45',family:'forestloco'},wufen:{mesh:'tsc346',family:'steam'},pc32701:{mesh:'e200',family:'electric'},sa32820:{mesh:'e200',family:'electric'}};
+export const COACH_LEAD={fuxing:{mesh:'e400',family:'electric'},juguang:{mesh:'e200',family:'electric'},ppcoach:{mesh:'e500',family:'electric',pushPull:true},bluecoach:{mesh:'blue',family:'hood'},mingricoach:{mesh:'mingri',family:'electric'},alicoach:{mesh:'dl39',family:'forestloco'},hinoki:{mesh:'dl45',family:'forestloco'},wufen:{mesh:'tsc346',family:'steam'},pc32701:{mesh:'e200',family:'electric'},sa32820:{mesh:'e200',family:'electric'},
+ // 貨車：機車頭＋本車＋篷守車（tail 掉頭，開放平台朝外）。篷守車自己那款中間掛一節篷車（manifest 的 parts[1]）。
+ bh35:{mesh:'e400',family:'electric',tail:'ck3'},ch35:{mesh:'e400',family:'electric',tail:'ck3'},n35:{mesh:'e200',family:'electric',tail:'ck3'},
+ c35:{mesh:'r100',family:'hood',tail:'ck3'},f35:{mesh:'r100',family:'hood',tail:'ck3'},ck3:{mesh:'r100',family:'hood',tail:'ck3'}};
+// 貨車的整列比例不照本車自己的車寬算，固定用莒光號客車的車寬（車模公尺），機車頭才不會跟著貨車忽大忽小。
+const FREIGHT_REF_WIDTH=2.98;
 export async function createConsist(id,primary,signal,opts={}){
  // Manifest 只含已發布的素材與示意編組；不推論使用者是否真的搭過這個編組。
  const catalog=await (manifestPromise??=json(new URL('manifest.json',mapBase)).catch(e=>{manifestPromise=null;throw e;}));
@@ -92,7 +97,8 @@ export async function createConsist(id,primary,signal,opts={}){
  if(parts.length===1)parts=[parts[0],{mesh:'bluecoach',flip:false},{mesh:'bluecoach',flip:false}];
  if(parts.length!==3)throw Error('formation count');
  const lead=opts.parts?null:COACH_LEAD[id];
- if(lead)parts=[{mesh:lead.mesh,flip:false},parts[1],lead.pushPull?{mesh:lead.mesh,flip:true}:parts[2]];
+ const freight=!!COACH_LEAD[id]?.tail;
+ if(lead)parts=[{mesh:lead.mesh,flip:false},parts[1],lead.pushPull?{mesh:lead.mesh,flip:true}:lead.tail?{mesh:lead.tail,flip:true}:parts[2]];
  // 阿里山林鐵的機關車固定連結在下山端、以推進方式上山（交通部觀光署與農業部都記載之字形是「時而前拖、時而後推」）。
  // 整列倒序把機關車換到編組另一端，機關車再整台轉 180°：車模的 +X 是車頭（駕駛室）端，換端後駕駛室要朝外、不朝客車。
  // 換到尾端的那節跟相鄰那節同款（福森號、栩悅號、客車三節同款）就不是機關車，不轉；福森號、栩悅號的端車由下一段處理。
@@ -106,10 +112,10 @@ export async function createConsist(id,primary,signal,opts={}){
    const derived=!GARAGE_OWN.has(part.mesh)&&(part.mesh.includes('-mid')||part.mesh.includes('-section-'));
    const a=await loadGarageModel(part.mesh,signal,derived?catalog.meshes[part.mesh]:null,derived?primary:null);assets.set(part.mesh,a);owned.push(a);
   }
-  const scale=1.25/primary.size.y,items=parts.map(part=>({...part,asset:assets.get(part.mesh)}));
+  const scale=1.25/(freight?FREIGHT_REF_WIDTH:primary.size.y),items=parts.map(part=>({...part,asset:assets.get(part.mesh)}));
   const gap=template.articulated?.08:.14,total=items.reduce((n,p)=>n+p.asset.size.x*scale,0)+gap*2;let front=total/2;
   for(const part of items){const a=part.asset,length=a.size.x*scale,car=new THREE.Group(),body=new THREE.Mesh(a.geometry,a.materials);
-   body.position.set(-a.center.x,-a.center.y,-a.geometry.boundingBox.min.z);car.add(body);car.scale.setScalar(scale);car.rotation.z=part.flip?Math.PI:0;car.position.set(front-length/2,0,.18);front-=length+gap;root.add(car);cars.push({car,body,asset:a,id:part.mesh,length,offset:car.position.x,flip:part.flip,heading:0,cabin:part.mesh!==lead?.mesh&&!(LOCO.has(template.family)&&part.mesh===id)});
+   body.position.set(-a.center.x,-a.center.y,-a.geometry.boundingBox.min.z);car.add(body);car.scale.setScalar(scale);car.rotation.z=part.flip?Math.PI:0;car.position.set(front-length/2,0,.18);front-=length+gap;root.add(car);cars.push({car,body,asset:a,id:part.mesh,length,offset:car.position.x,flip:part.flip,heading:0,cabin:!freight&&part.mesh!==lead?.mesh&&!(LOCO.has(template.family)&&part.mesh===id)});
   }
   const couplers=[],cg=new THREE.BoxGeometry(1,.11,.11),cm=new THREE.MeshStandardMaterial({color:'#343b3c',roughness:.8});
   for(let i=0;i<2;i++){const c=new THREE.Mesh(cg,cm);root.add(c);couplers.push(c);}
@@ -126,7 +132,7 @@ export async function createConsist(id,primary,signal,opts={}){
   straight(1);
   // 車門只在要停站開門的地方用（opts.doors，車庫場景）：它把材質換成每節一份的複本，車燈（garage-coast.js）改的是原本那份。
   for(const c of cars)c.litMaterials=c.asset.materials;
-  const doors=opts.doors?createDoorControl(cars):null;
+  const doors=opts.doors&&!freight?createDoorControl(cars):null;
   // 集電弓：車模中繼資料的 mount 是底座鉸鏈的車模座標；弓頭依場景接觸線高度解兩節連桿（無線＝降弓）。
   const rigs=[],hinge=new THREE.Vector3(),tip=new THREE.Vector3();let wireZ=null;
   for(const c of cars){const pg=c.asset.pantograph;if(!pg)continue;const kit=await loadGarageParts(new URL(pg.parts+'.json',base),signal),rig=createPantograph(kit);rig.root.position.set(...pg.mount);c.body.add(rig.root);rigs.push({c,kit,rig});}

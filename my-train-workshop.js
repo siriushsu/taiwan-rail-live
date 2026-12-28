@@ -1,53 +1,14 @@
 // 機務段的兩頁：設計（塗裝、編組、標誌）與開出車庫（自己開、看它跑）。點到車才載入。
 // 畫面上的字、存檔與動作全走 ctx（my-train-depot.js 給的），本檔只管這兩頁的內容。塗裝公式在 rail-3d/livery-paint.js，編組的數字用開列車的行駛物理算。
 import { AREAS, PATTERNS, areasOf, colorAt, drawTrain, stockOf, swatch } from './rail-3d/livery-paint.js';
+import { COLORS, NAVY, SETS, STYLES, thirdOf } from './rail-3d/livery-styles.js';
 import { carsOf, coachesFor, figures, isHauled, maxCoaches, stockConsist } from './drive/core/consist.js';
-import { byId, lineStatus, COACHES, STEEP } from './drive/data/vehicles.js';
+import { byId, lineStatus, BRAKE_VAN, COACHES, STEEP } from './drive/data/vehicles.js';
 import { NAMES } from './drive/i18n/menu.js';
 import { loadLines } from './drive/core/lines.js';
 import { legsOf, reachOf } from './drive/core/mine.js';
+import { isOwn } from './rail-3d/train-spec.js';
 
-// ── 顏色：前十六色隨便用，後四色要拿到成就 ──
-const COLORS = [['#F1F2EF', '白'], ['#F2EEDC', '奶油'], ['#B4BCBF', '銀灰'], ['#4A5054', '鐵灰'], ['#1A1E21', '黑'], ['#EC7838', '莒光橘'], ['#D42A35', '普悠瑪紅'], ['#8E2F2A', '磚紅'], ['#F7C600', '微笑黃'], ['#D2AC48', '金'],
-  ['#8DC63F', '新葉綠'], ['#2F5D50', '森林綠'], ['#7FB4DC', '天藍'], ['#1E6EC4', '復興藍'], ['#232E48', '夜藍'], ['#6E5A4C', '茶'],
-  ['#3E9AA8', '海線碧', 'coast'], ['#E2725B', '夕燒', 'sunset'], ['#4B3F72', '跨夜紫', 'midnight'], ['#E8A9B8', '山櫻', 'alishan']];
-const NAVY = '#2A4A73';   // 圖案色沒選、又跟車身分不出來時用這個
-const thirdOf = second => (second === '#EC7838' ? NAVY : '#EC7838');   // 三色帶的第二條帶子還沒選色時
-// 整套配色：[名字, 各部位的顏色, 圖案]，分組列出來
-const wear = (name, pattern, body, second, roof, face, line) => [name, { body, ...(second && { second }), ...(line && { line }), band: 'body', roof, face }, pattern];
-const STYLES = [
-  ['基本', [['原廠', {}, 0], ['普通車藍', { body: '#1E6EC4', band: '#F1F2EF', roof: '#B4BCBF' }, 0], wear('晨霧', 3, '#F1F2EF', '#7FB4DC', '#B4BCBF', '#232E48'),
-    ['夜行', { body: '#232E48', band: '#D2AC48', roof: '#1A1E21', face: '#1A1E21' }, 0], wear('山林', 1, '#F2EEDC', '#2F5D50', '#4A5054', '#2F5D50'),
-    wear('飄帶', 5, '#F1F2EF', '#D42A35', '#4A5054', '#1A1E21'), wear('大浪', 4, '#7FB4DC', '#1E6EC4', '#F1F2EF', '#232E48')]],
-  ['台灣', [
-    wear('莒光橘', 6, '#E9702E', '#F2EEDC', '#A9AFB1', '#E9702E'), wear('復興藍', 6, '#1E6EC4', '#F1F2EF', '#A9AFB1', '#1E6EC4'),
-    wear('藍皮夜車', 6, '#232E48', '#E9DFC3', '#6A7075', '#232E48'), wear('黃皮自強', 1, '#EFE3AE', '#C4842A', '#8E8C86', '#E45C35'),
-    wear('紅白斑馬', 1, '#F1F2EF', '#A92B3A', '#A9AFB1', '#EE6A3C', '#EE6A3C'), wear('白橘快車', 7, '#F1F2EF', '#70777C', '#C9CDCB', '#15191C', '#EF7D22'),
-    wear('山林紅', 6, '#B9232B', '#F1F2EF', '#5B6165', '#B9232B'), wear('墨黑橘弧', 14, '#15181D', '#E2531F', '#15181D', '#E2531F', '#D2AC48'),
-  ]],
-  ['日本', [
-    wear('特急紅奶油', 8, '#EBD5A9', '#A3262F', '#A9AFB1', '#EBD5A9'), wear('湘南橘綠', 7, '#1F6B4A', '#E88430', '#8E9396', '#E88430'),
-    wear('海岸藍奶油', 7, '#27457A', '#EBD9AE', '#8E9396', '#27457A'), wear('急行紅窗', 7, '#EBD5A9', '#B5322E', '#7D8286', '#B5322E'),
-    wear('寢台藍', 9, '#1D4791', '#EFE4C4', '#8E9396', '#1D4791'), wear('初代彈丸', 8, '#F4F1E6', '#1B4C92', '#F4F1E6', '#F4F1E6'),
-    wear('隼綠粉線', 1, '#0F8468', '#F3F5F2', '#0F8468', '#0F8468', '#E8568C'), wear('茜紅白', 6, '#F3F3EF', '#B4BCBF', '#C3122F', '#C3122F'),
-    wear('橘紺特急', 7, '#F0962E', '#1F3C78', '#8E9396', '#1F3C78'), wear('浪漫朱', 7, '#D9482E', '#A6ADB0', '#A6ADB0', '#D9482E', '#F4F3EE'),
-    wear('紅底白窗', 7, '#C4122E', '#F3EEDF', '#9DA3A5', '#C4122E'), wear('森林金線', 9, '#17513F', '#D2AC48', '#17513F', '#17513F'),
-  ]],
-  ['歐洲', [
-    wear('紅酒奶油', 1, '#EFE0BC', '#7F1D2C', '#8E9396', '#EFE0BC', '#D2AC48'), wear('萊茵藍', 7, '#EADFC2', '#22457F', '#A9AFB1', '#EADFC2'),
-    wear('巴黎橘', 7, '#E4621F', '#454B51', '#454B51', '#E4621F', '#F4F1E8'), wear('大西洋銀', 13, '#C9CFD3', '#234A8C', '#234A8C', '#234A8C', '#F4F3EE'),
-    wear('大舒適紅', 14, '#DEDDD5', '#B02A2C', '#8E9396', '#B02A2C', '#ED7A26'), wear('城際燕子', 1, '#34383D', '#ECE7DA', '#34383D', '#34383D', '#C8102E'),
-    wear('英鐵藍', 0, '#1F5674', null, '#3E4448', '#F5C518'), wear('東方快車', 9, '#18274B', '#D8B24E', '#C9CDCB', '#18274B'),
-    wear('荷蘭黃藍', 15, '#F7C600', '#1D3F8C', '#8E9396', '#F7C600'), wear('多瑙紅', 12, '#6A1526', '#C8142B', '#4B1320', '#2A2D31'),
-  ]],
-  ['美洲與其他', [
-    wear('戰帽', 11, '#C6CBCD', '#C9211F', '#A9AFB1', '#C9211F', '#F5C400'), wear('日光號', 7, '#C4281F', '#EE7A1E', '#1A1E21', '#1A1E21', '#1A1E21'),
-    wear('金細線', 9, '#4B1D22', '#D8B24E', '#2B2322', '#4B1D22'), wear('三色帶', 10, '#D3D6D6', '#C8202E', '#A9AFB1', '#1A1E21', '#1F56A0'),
-    wear('紐哈芬', 2, '#1A1E21', '#E5431F', '#1A1E21', '#F4F3EE', '#F4F3EE'), wear('加州黃', 9, '#F0B52B', '#C8281E', '#7E8589', '#F0B52B'),
-    wear('糖果條', 10, '#F4EFE4', '#D8321F', '#C9CDCB', '#D8321F', '#F08A24'), wear('漢江藍', 13, '#F1F2EF', '#1F5AA5', '#1F5AA5', '#1F5AA5', '#7FB4DC'),
-  ]],
-];
-const SETS = STYLES.flatMap(([, list]) => list);
 const same = (paint, pattern, d) => pattern === (d?.pattern || 0) && AREAS.every(([a]) => (paint[a] ?? null) === (d?.paint?.[a] ?? null));
 const TABS = [['color', '塗裝'], ['consist', '編組'], ['sign', '標誌']];
 const LOOK = { color: 'side', consist: null, sign: 'mark' };   // 每一頁鏡頭看哪裡
@@ -58,13 +19,14 @@ const HONORS = Object.fromEntries(HONOR_GROUPS.flatMap(g => g.list).map(h => [h.
 /** 車模與側面小圖要的整套設計。沒掛自己選的客車就照型錄的編組 */
 export function modelOf(r) {
   const d = r.design || {}, own = isHauled(r.modelId) && d.coach ? { coach: d.coach, count: d.count } : null;
-  return { model: r.modelId, coach: own?.coach ?? null, count: own?.count ?? null, pushpull: !!own && r.modelId === 'e1000', paint: d.paint || {}, pattern: d.pattern || 0, name: r.name || '', no: d.no || '', bare: !!d.bare, mark: r.look?.mark || null };
+  return { model: r.modelId, coach: own?.coach ?? null, count: own?.count ?? null, pushpull: !!own && r.modelId === 'e1000', paint: d.paint || {}, pattern: d.pattern || 0, name: r.name || '', no: d.no || '', bare: !!d.bare, mark: r.look?.mark || null, body: d.body || null };
 }
 
 export function createWorkshop(ctx) {
-  const { host, tr, esc, fmt, short } = ctx, at = Math.max(0, ['zh', 'en', 'ja', 'ko'].findIndex(l => host.lang().startsWith(l)));
+  const { host, tr, esc, fmt, short, nameOf } = ctx, at = Math.max(0, ['zh', 'en', 'ja', 'ko'].findIndex(l => host.lang().startsWith(l)));
   let tab = 'color', group = 0, area = 'body', trial = null, draft = null, past = [], trip = null, lines = null;
   const row = () => ctx.row(), honor = id => tr(HONORS[id].name), locked = by => !!by && !row().earned[by];
+  const lockNote = ([, color, by]) => tr('「{color}」試色中。拿到「{name}」才能留著：{desc}。', { color: tr(color), name: honor(by), desc: tr(HONORS[by].desc) });
   const lineName = n => (at && NAMES[n]?.[at - 1]) || n, coachName = id => COACHES.find(c => c.id === id).name[at].replace(/ ?(客車|coaches|객차)$/, '');
   const inked = (d = row().design) => ({ ...d, ...draft?.design, ...(trial?.paint && { paint: { ...d?.paint, [trial.paint.area]: trial.paint.hex } }) });
   /** 現在 3D 上該長的樣子：存檔加上試色、試掛與打到一半的字 */
@@ -86,32 +48,34 @@ export function createWorkshop(ctx) {
         ${area === 'band' ? btn('paint', 'body', `<i style="background:${colorAt(d, d.model, 'body')}"></i><small>${esc(tr('同車身'))}</small>`, `class="txt" aria-pressed="${cur === 'body'}"`) : ''}
         ${COLORS.map(([c, n, by]) => btn('paint', c, `<i style="background:${c}"></i>${locked(by) ? LOCK : ''}`, `class="${locked(by) ? 'lock' : ''} ${hex === c ? 'try' : ''}" aria-pressed="${cur === c && !hex}" aria-label="${esc(tr(n))}" title="${esc(tr(n))}"`)).join('')}
         <label class="own" aria-pressed="${!!own}" title="${esc(tr('自己調'))}"><i ${own ? `style="background:${cur}"` : ''}></i><input type="color" data-a="own" value="${/^#/.test(cur) ? cur.toLowerCase() : '#7fb4dc'}" aria-label="${esc(tr('自己調一個顏色'))}"></label></div>
-      ${why ? `<p class="md-note">${esc(tr('「{color}」試色中。拿到「{name}」才能留著：{desc}。', { color: tr(why[1]), name: honor(why[2]), desc: tr(HONORS[why[2]].desc) }))}</p>` : ''}`)
+      ${why ? `<p class="md-note">${esc(lockNote(why))}</p>` : ''}`)
       + sec(tr('車身圖案'), `<div class="dd-pats">${PATTERNS.map((n, i) => btn('pattern', i, `<canvas data-pat="${i}"></canvas>${esc(tr(n))}`, `aria-pressed="${d.pattern === i}"`)).join('')}</div>`)
       + (r.state === 'out' ? `<canvas class="dd-strip"></canvas><p class="md-note">${esc(tr('這列車在外面，回庫才看得到整列的樣子。'))}</p>` : '');
   }
 
   // ── 編組 ──
-  const setOf = (id, design) => (isHauled(id) ? (design?.coach ? { coach: design.coach, count: design.count } : stockConsist(id)) : null);
+  const setOf = (id, design) => (isOwn(design) ? design : isHauled(id) ? (design?.coach ? { coach: design.coach, count: design.count } : stockConsist(id)) : null);
   /** 掛太重，在哪幾條線最陡的坡上停下來會起不了步 */
   const stuckOn = f => (f.grade === null ? [] : Object.entries(STEEP).filter(([, g]) => g > f.grade).map(([id]) => id));
   const lineLabel = id => lineName(lines?.find(l => l.dirs.some(d => d.id.startsWith(id + '-')))?.name ?? '');
+  const figuresHTML = (f, more, stuck) => sec(tr('開起來會怎樣'), `<div class="md-grid">${stat(tr('加速到 {kmh} 公里', { kmh: f.to }), Math.round(f.sec), tr('秒'))}${stat(tr('從 {kmh} 公里煞停', { kmh: f.to }), fmt(f.stopM), tr('公尺'))}${stat(tr('全重'), fmt(f.massT), tr('噸'))}${stat(tr('最高速度'), f.vmax, 'km/h')}</div>
+      ${more ? `<p class="md-note">${esc(tr(more > 0 ? '比原本的編組慢 {sec} 秒。' : '比原本的編組快 {sec} 秒。', { sec: Math.abs(more) }))}</p>` : ''}${stuck.length ? `<p class="dd-warn">${esc(tr('太重了，停在{lines}最陡的坡上會起不了步。', { lines: stuck.join(at ? ', ' : '、') }))}</p>` : ''}`);
   function consistHTML(r) {
     const set = setOf(r.modelId, r.design), stock = set && stockConsist(r.modelId), own = { modelId: r.modelId, design: r.design }, f = figures(set ? { modelId: r.modelId, design: set } : own), before = set && figures({ modelId: r.modelId, design: stock }), forest = byId(r.modelId).system === 'afr';
     const heads = host.models().map(m => m.id).filter(id => isHauled(id) && byId(id).system === byId(r.modelId).system); if (set && !heads.includes(r.modelId)) heads.unshift(r.modelId);
+    const list = coachesFor(r.modelId), isCargo = id => !!COACHES.find(c => c.id === id)?.freight, coachPick = ids => `<div class="dd-pick">${ids.map(c => btn('coach', c, esc(coachName(c)), `aria-pressed="${c === set.coach}"`)).join('')}</div>`;
     const more = before ? Math.round(f.sec - before.sec) : 0, stuck = forest ? [] : stuckOn(f).map(lineLabel).filter(Boolean);
     return sec(tr('整列 {count} 節，{m} 公尺', { count: f.cars, m: fmt(f.lengthM) }), `<canvas class="dd-strip"></canvas>${f.cars > 3 && r.state !== 'out' ? `<p class="md-note">${esc(tr('車庫裡停得下前三節，其餘的在站場掛上。'))}</p>` : ''}`)
       + (set ? (r.block === 'pass_required' || heads.length < 2 ? '' : sec(tr('車頭'), `<div class="dd-pick">${heads.map(h => btn('head', h, esc(short(h)), `aria-pressed="${h === r.modelId}"`)).join('')}</div>`))
-        + sec(tr('客車'), `<div class="dd-pick">${coachesFor(r.modelId).map(c => btn('coach', c, esc(coachName(c)), `aria-pressed="${c === set.coach}"`)).join('')}</div>
+        + sec(tr('客車'), coachPick(list.filter(c => !isCargo(c)))) + (list.some(isCargo) ? sec(tr('貨車'), coachPick(list.filter(isCargo)) + (isCargo(set.coach) && set.coach !== BRAKE_VAN ? `<p class="md-note">${esc(tr('最後面會自動多掛一節篷守車。'))}</p>` : '')) : '') + sec(tr('掛幾節'), `
         <div class="dd-count">${btn('count', -1, '−', `aria-label="${esc(tr('少一節'))}" ${set.count <= 1 ? 'disabled' : ''}`)}<b>${esc(tr('{count} 節', { count: set.count }))}</b>${btn('count', 1, '＋', `aria-label="${esc(tr('多一節'))}" ${set.count >= maxCoaches(r.modelId) ? 'disabled' : ''}`)}</div>`)
         : `<p class="md-lead">${esc(tr('這款是固定編組，車頭和車廂不拆開。想自己掛車廂，停一列機車頭進來。'))}</p>`)
-      + sec(tr('開起來會怎樣'), `<div class="md-grid">${stat(tr('加速到 {kmh} 公里', { kmh: f.to }), Math.round(f.sec), tr('秒'))}${stat(tr('從 {kmh} 公里煞停', { kmh: f.to }), fmt(f.stopM), tr('公尺'))}${stat(tr('全重'), fmt(f.massT), tr('噸'))}${stat(tr('最高速度'), f.vmax, 'km/h')}</div>
-      ${more ? `<p class="md-note">${esc(tr(more > 0 ? '比原本的編組慢 {sec} 秒。' : '比原本的編組快 {sec} 秒。', { sec: Math.abs(more) }))}</p>` : ''}${stuck.length ? `<p class="dd-warn">${esc(tr('太重了，停在{lines}最陡的坡上會起不了步。', { lines: stuck.join(at ? ', ' : '、') }))}</p>` : ''}`);
+      + figuresHTML(f, more, stuck);
   }
 
   // ── 標誌：車身名字、車號、頭牌、地圖車牌 ──
   function signHTML(r) {
-    const d = r.design || {}, look = { ...r.look, ...(trial?.mark && { mark: trial.mark }), ...(trial?.plate && { plate: trial.plate }) }, plateNow = look.plate || 'base', plateSaved = r.look.plate || 'base', name = r.name || short(r.modelId);
+    const d = r.design || {}, look = { ...r.look, ...(trial?.mark && { mark: trial.mark }), ...(trial?.plate && { plate: trial.plate }) }, plateNow = look.plate || 'base', plateSaved = r.look.plate || 'base', name = nameOf(r);
     const cls = (id, cur, saved, ok) => `${ok ? '' : 'lock'} ${id === cur ? (id === saved ? 'on' : 'try') : ''}`, gotMark = id => !!r.earned[id], gotPlate = id => !PLATES[id].by || !!r.earned[PLATES[id].by], ids = Object.keys(PLATES);
     const by = trial?.plate ? PLATES[trial.plate].by : trial?.mark;
     const hint = by ? tr('試掛中。拿到「{name}」才能留著：{desc}。', { name: honor(by), desc: tr(HONORS[by].desc) }) : r.state === 'out' ? tr('這列車在外面，回庫才看得到車頭的頭牌。') : tr('點一個就掛上。沒拿到的可以試掛看看。');
@@ -178,7 +142,7 @@ export function createWorkshop(ctx) {
     if (!fn()) { past.pop(); ctx.refresh(); ctx.redraw(); return; }
     ctx.refresh({ frame: false });
     ctx.$('.md-ff [data-a="undo"]').disabled = false;
-    const r = row(), plate = ctx.$('.md-lkp .md-plt'); if (plate) plate.textContent = r.name || short(r.modelId);
+    const r = row(), plate = ctx.$('.md-lkp .md-plt'); if (plate) plate.textContent = nameOf(r);
   }
   function undo() {
     const r = row(), was = past.pop(); if (!was) return; trial = draft = null;
@@ -232,12 +196,16 @@ export function createWorkshop(ctx) {
     get view() { return LOOK[tab]; },
     get trip() { return trip.state === 'pick' ? { line: trip.line, from: trip.from, to: trip.to } : { to: trip.to }; },
     html: (page, r) => (page === 'design' ? designHTML(r) : departHTML(r)),
+    // 自己設計的車（my-train-designer.js）另有一套頁面，標誌跟性能這兩塊借這裡的
+    sign: signHTML, lockIcon: LOCK, lockNote,
+    figures(design, modelId) { const f = figures({ modelId, design }); return figuresHTML(f, 0, stuckOn(f).map(lineLabel).filter(Boolean)); },
     /** 這一頁的小圖：配色、圖案、整列側面 */
     paint(frame) {
       const r = row(), d = now(r);
       for (const c of frame.querySelectorAll('canvas[data-set]')) { const [, paint, pattern] = SETS[c.dataset.set], s = { ...d, paint, pattern }; const of = a => (areasOf(s).some(([x]) => x === a) ? colorAt(s, s.model, a) : null); put(c, pattern, colorAt(s, s.model, 'body'), colorAt(s, s.model, 'second'), { band: paint.band === 'body' ? null : of('band'), line: of('line'), roof: of('roof'), face: of('face') }); }
       for (const c of frame.querySelectorAll('canvas[data-pat]')) { const body = colorAt(d, d.model, 'body'), band = colorAt(d, d.model, 'band'); const second = d.paint.second || (band === body ? NAVY : band); put(c, +c.dataset.pat, body, second, { line: d.paint.line || (c.dataset.pat === '10' ? thirdOf(second) : null) }); }
-      const strip = frame.querySelector('.dd-strip'); if (strip) drawTrain(strip, d, carsOf({ modelId: r.modelId, design: setOf(r.modelId, r.design) }));
+      const strip = frame.querySelector('.dd-strip'); if (strip && isOwn(r.design)) Promise.all([import('./rail-3d/own-side.js'), import('./rail-3d/vendor/three.module.js')]).then(([x, T]) => { if (strip.isConnected) x.drawSide(T, strip, r.design); }).catch(console.warn);
+      else if (strip) drawTrain(strip, d, carsOf({ modelId: r.modelId, design: setOf(r.modelId, r.design) }));
     },
     act(a, k) { if (!ACT[a]) return false; ACT[a](k); return true; },
     field(kind, el) { const f = FIELD[el.dataset.a]; if (!f) return; if (kind === 'input') { if (f.live) { f.live(el.value, el); ctx.restage(); } } else if (kind === 'change') f.set(el.value, el); else if (kind === 'focus' && (el.dataset.a === 'name' || el.dataset.a === 'no')) ctx.look('side'); },

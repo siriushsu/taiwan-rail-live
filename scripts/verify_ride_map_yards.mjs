@@ -17,11 +17,11 @@ import os from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
 import {STEP, BACK, ahead, valueAt, loadCab, readYards, readMapYards, readJoints, variants, sceneFactory, loadNetwork, usedSet, projectWays, buildChains, wayTable, sceneTracks, drawnRows, loadPlatforms, overrun, loadGround, groundBeside} from './lib/ride-map-yards.mjs';
-import {connected, moveYards} from './build_ride_map_yards.mjs';
+import {connected, packYards} from './build_ride_map_yards.mjs';
 import {around} from '../ride/tra/runtime/trip/joint.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), args = process.argv.slice(2), option = name => { const i = args.indexOf(name); return i < 0 ? null : args[i + 1]; };
-const GROUND = loadGround(option('--ground')), FILE = option('--file') || ROOT + '/ride/tra/yards-map.js', USED = ROOT + '/scripts/fixtures/ride-map-used-tracks-1214-1220.json';
+const GROUND = loadGround(option('--ground')), FILE = option('--file') || ROOT + '/ride/tra/yards-map.js', USED = ROOT + '/scripts/fixtures/ride-map-used-tracks-1214-1220.json', PARKED = ROOT + '/scripts/fixtures/ride-parked-ways.json';
 const TOL = .5, JOIN = .1, GAP = 2.9, MERGE = .6, TURNOUT = 72, PARALLEL = 10, KINK = .12, FROM = -450, TO = 240;
 const round = (v, k = 100) => Math.round(v * k) / k;
 
@@ -66,14 +66,14 @@ function tightPairs(rows, bodies, lo, hi) {
   return out;
 }
 async function work(ids, out) {
-  const cab = loadCab(ROOT), net = await loadNetwork(ROOT), used = usedSet(USED), {edges} = connected(net, used), yards = readYards(ROOT), map = readMapYards(FILE), plan = loadPlatforms(ROOT);
+  const cab = loadCab(ROOT), net = await loadNetwork(ROOT), used = usedSet(USED, PARKED), {edges} = connected(net, used), yards = readYards(ROOT), map = readMapYards(FILE), plan = loadPlatforms(ROOT);
   const make = (yards, extra) => sceneFactory(ROOT, cab, {yards, extra}), before = make(yards, {}), after = make(yards, map), bare = make({}, {}), report = {cover: {}, left: [], ends: {}, open: [], tight: [], tightOld: 0, short: 0, kinks: [], stations: [], hidden: [], steps: [], steep: 0, buried: [], onGround: 0, soaked: 0, lines: 0, km: 0, length: 0};
   const add = (k, v) => { const c = report.cover[k] ??= [0, 0, 0, 0]; v.forEach((n, i) => c[i] += n); };
   for (const id of ids) {
     const L = cab.line(id), rail = L => { const P = projectWays(L, net); return {table: wayTable(P), chains: buildChains(net, P, used), linked: buildChains(net, P, edges), idle: buildChains(net, P, new Map([...P].map(([k, e]) => [k, new Set([...e.keys()].filter(i => !edges.get(k)?.has(i)))])))}; }, own = rail(L);
     // 換線車站與線路端點的場景另外算一輪：中心線不同，既有側線換過座標再當作「原有」
     for (const {i, ends} of [...L.stations.slice(1).map((_, i) => ({i})), ...variants(cab, readJoints(ROOT)).filter(v => v.line === id)]) {
-      const A = before(id, i, ends), B = after(id, i, ends), key = A.key, {table, chains, linked, idle} = ends ? rail(A.L) : own, base = ends ? moveYards(L, A.L, i, yards[id + '/' + i] || []) : yards[key] || [], plain = ends ? {yardsMap: {[key]: [base]}} : {yards1221: yards}, [lines = [], cut = []] = map[key] || [], dropped = ends ? [...base.keys()] : cut, name = key + ' ' + A.a.name + '→' + A.b.name;
+      const A = before(id, i, ends), B = after(id, i, ends), key = A.key, {table, chains, linked, idle} = ends ? rail(A.L) : own, {base, fresh} = packYards(L, A.L, i, yards[id + '/' + i] || [], ends), plain = fresh ? {yardsMap: {[key]: [base]}} : {yards1221: yards}, [lines = [], cut = []] = map[key] || [], dropped = fresh ? [...base.keys()] : cut, name = key + ' ' + A.a.name + '→' + A.b.name;
       const pf = plan(id, i, plain, ends), reach = overrun(A, pf), range = {from: FROM, to: A.length + TO, reach}, one = sceneTracks(A, net, chains, table, range), two = sceneTracks(B, net, chains, table, range);
       // 1. 覆蓋率
       two.tracks.forEach((T, k) => {

@@ -524,6 +524,7 @@ async function deleteOwnTrain(page, touch = false) {
   const info = await page.evaluate(() => {
     const el = document.querySelector('[data-mt-action="delete"]');
     if (!el) return null;
+    el.scrollIntoView({ block: 'nearest' }); // 面板內容多的時候刪除鈕在摺線下,先捲到
     const r = el.getBoundingClientRect();
     return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height };
   });

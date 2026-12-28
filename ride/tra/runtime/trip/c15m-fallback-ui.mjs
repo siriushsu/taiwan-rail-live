@@ -5,25 +5,25 @@ export function mount(){
  const css=document.createElement('style')
  css.textContent=`
  #note,#nextStop,#left,#seek{display:none!important}
- #l90title{font-size:12px;color:#d3dee9;display:block}
+ #l90title{font-size:12px;display:block}
  #l90next{font-size:18px;line-height:1.45;display:block;letter-spacing:.02em}
- #l90left{position:static;font-size:12px;border-radius:8px;padding:4px 8px;background:#0c192ae8;line-height:1.4;white-space:nowrap;box-shadow:0 1px 8px #08172525}
+ #l90left{position:static;font-size:12px;border-radius:8px;padding:4px 8px;background:var(--paper);border:1px solid var(--line);color:var(--ink-strong);font-weight:600;line-height:1.4;white-space:nowrap;box-shadow:0 1px 0 var(--line)}
  #l90bar{position:relative;flex:1 1 auto;min-width:150px;height:44px;margin:0 6px;touch-action:none;cursor:pointer;pointer-events:auto}
- #l90bar .rail{position:absolute;left:9px;right:9px;top:12px;height:4px;border-radius:2px;background:#ffffff40}
- #l90bar .fill{position:absolute;left:9px;top:12px;height:4px;border-radius:2px;background:var(--accent)}
- #l90bar .tick{position:absolute;top:8px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#0c192a;border:2px solid #f8fbfc}
- #l90bar .tick.past{background:var(--accent);border-color:var(--accent)}
- #l90bar .name{position:absolute;top:23px;transform:translateX(-50%);font-size:11px;line-height:1.2;white-space:nowrap;color:#e8f0f6;text-shadow:0 1px 3px #000c;pointer-events:none}
+ #l90bar .rail{position:absolute;left:9px;right:9px;top:12px;height:4px;border-radius:2px;background:var(--line)}
+ #l90bar .fill{position:absolute;left:9px;top:12px;height:4px;border-radius:2px;background:var(--red)}
+ #l90bar .tick{position:absolute;top:8px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--paper);border:2px solid var(--navy)}
+ #l90bar .tick.past{background:var(--red);border-color:var(--red)}
+ #l90bar .name{position:absolute;top:23px;transform:translateX(-50%);font-size:11px;line-height:1.2;white-space:nowrap;color:var(--ink-strong);pointer-events:none}
  #l90bar .name.edge0{transform:none}#l90bar .name.edge1{transform:translateX(-100%)}
  #l90bar .name.off,#l90bar .tick.off{visibility:hidden}
- #l90bar .name.now{color:#ffda90;font-weight:650}
- #l90bar .knob{position:absolute;top:5px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:#f8fbfc;box-shadow:0 1px 6px #000a}
- #l90end{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:#0c1b27d9;padding:20px}
+ #l90bar .name.now{color:var(--red);font-weight:800}
+ #l90bar .knob{position:absolute;top:5px;width:18px;height:18px;margin-left:-9px;border-radius:50%;box-sizing:border-box;background:var(--red);border:2.5px solid var(--paper);box-shadow:0 0 0 1px var(--red-deep)}
+ #l90end{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:rgba(20,29,49,.6);padding:20px}
  #l90end[hidden]{display:none}
- #l90end>div{max-width:420px;width:100%;background:#13283a;border-left:6px solid var(--accent);border-radius:12px;padding:18px 20px}
- #l90end h2{font-size:22px;margin:0 0 4px}#l90end p{font-size:13px;color:#c9d6da;margin:0 0 14px;line-height:1.55}
- #l90end .row{display:flex;flex-wrap:wrap;gap:8px}#l90end button,#l90end a{min-height:46px;background:#233749}
- #l90end button.go{background:#f8fbfc;color:#14202d}
+ #l90end>div{max-width:420px;width:100%;background:var(--paper);color:var(--ink);border:1.5px solid var(--hd);border-radius:10px;box-shadow:0 2px 0 var(--line),0 4px 12px rgba(20,29,49,.3);padding:0 20px 18px;overflow:hidden}
+ #l90end h2{font-size:18px;letter-spacing:.08em;margin:0 -20px 12px;padding:9px 20px;background:var(--hd);color:var(--hd-ink)}#l90end p{font-size:13px;color:var(--muted);margin:0 0 14px;line-height:1.55}
+ #l90end .row{display:flex;flex-wrap:wrap;gap:8px}#l90end button,#l90end a{min-height:46px;background:var(--paper);color:var(--navy);border:2px solid var(--navy);border-radius:8px;box-shadow:var(--sh-navy)}
+ #l90end button.go{background:var(--red);color:var(--on-red);border-color:var(--red);box-shadow:var(--sh-red)}
  @media(max-width:660px){#l90next{font-size:15px}#l90title{font-size:11px}#l90bar .name{font-size:10px}}
  /* 直向窄螢幕：進度條自成一排，按鈕排在下一排，不擠掉「清單」「更多」 */
  @media(max-width:560px){#controls{flex-wrap:wrap;row-gap:0}#l90bar{order:-1;flex:1 0 100%;min-width:0;margin:0 0 2px}}

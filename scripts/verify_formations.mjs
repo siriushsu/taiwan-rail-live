@@ -5,6 +5,8 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {formationFor, assembleFormation} from '../rail-3d/integration/formations.js';
+import {coachesFor, isHauled, vehicleOf} from '../drive/core/consist.js';
+import {VEHICLES} from '../drive/data/vehicles.js';
 
 const catalog = JSON.parse(fs.readFileSync('rail-3d/assets/blender-map-v1/manifest.json'));
 // 每列：說明、辨識用的車輛欄位、實際模式應有節數、首／中／尾應該用的部件 mesh。
@@ -183,6 +185,18 @@ assert.ok(wiring?.includes('tymcKindOf('), '3D 的機捷車種不是讀官方 ty
 assert.ok(!rail3d.includes('airportServiceForTrip'), 'rail-3d.js 又改回用停靠樣態回推機捷車種');
 assert.ok(!fs.readFileSync('rail-3d/integration/formations.js', 'utf8').includes('airportServiceForTrip'), 'formations.js 的停靠樣態回推又被加回來');
 
+// ── 機務段換的車廂，地圖要照著畫 ──────────────────────────────────
+// 編組頁選得到的車廂，地圖這邊沒登記長度就會默默畫回原本的客車。每種車廂掛五節，節數與最後一節都要跟開列車算的一樣。
+let hung = 0;
+for (const v of VEHICLES.filter(v => isHauled(v.id) && catalog.models[v.id])) for (const coach of coachesFor(v.id)) {
+  const design = {paint: {}, pattern: 0, coach, count: 5}, cars = vehicleOf({modelId: v.id, design}).cars;
+  const model = assembleFormation(formationFor({modelId: v.id, design}, 'actual'), catalog), meshes = model.parts.map(p => p.mesh), n = meshes.filter(m => m === coach).length;
+  hung++;
+  if (n !== 5) failures.push(`機務段：${v.id} 掛五節 ${coach}，地圖畫了 ${n} 節`);
+  if (coach !== 'alicoach' && meshes.length !== cars) failures.push(`機務段：${v.id} 掛五節 ${coach}，開列車是 ${cars} 節，地圖是 ${meshes.length} 節`);
+}
+assert.ok(hung > 50, `機務段的車廂組合只比對了 ${hung} 種`);
+
 if (failures.length) {
   console.error(`列車編組驗收失敗（${failures.length} 項）`);
   for (const f of failures) console.error('- ' + f);
@@ -190,4 +204,4 @@ if (failures.length) {
 }
 console.log(`列車編組驗收通過：${cases.length} 種標準編組節數與首中尾部件相符，${estimated.length} 種推估編組標明推估；`
   + `${withNos.length} 輛有固定車次的具名觀光列車各自對到專屬外觀（${withNos.join('、')}）；`
-  + `機捷 ${coverage.map(c => `${c.key} ${c.tagged}/${c.trips}`).join('、')} 班帶官方車種，3D 讀的是官方值`);
+  + `機捷 ${coverage.map(c => `${c.key} ${c.tagged}/${c.trips}`).join('、')} 班帶官方車種，3D 讀的是官方值；機務段的車頭與車廂 ${hung} 種組合，地圖都照著畫`);

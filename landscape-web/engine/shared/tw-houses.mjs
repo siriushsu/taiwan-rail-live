@@ -91,7 +91,12 @@ export const looksSheet = (hex) => {
   const [, cr, cb] = lcc(rgb255(hex));
   return Math.hypot(cr, cb) > 16;
 };
-export const rcOf = (b) => b.tw2Roof || b.tw2T || b.tw2Tank || b.tw2Gh || b.tw2Gym || b.tw2Stand || b.tw2Plain ? null : b.rc || null;
+// 衛星量到的屋頂色提亮過頭時，紅、橘會亮得像螢光；有顏色的屋頂壓回曬過的亮度，白灰屋頂不動
+const sunned = (hex) => {
+  const c = rgb255(hex), hi = Math.max(...c);
+  return hi > 205 && hi - Math.min(...c) > 48 ? toHex(c.map((v) => v * 205 / hi)) : hex;
+};
+export const rcOf = (b) => b.tw2Roof || b.tw2T || b.tw2Tank || b.tw2Gh || b.tw2Gym || b.tw2Stand || b.tw2Plain ? null : b.rc ? sunned(b.rc) : null;
 export function roofPaint(rc, sheetAll, deckOf, sheetRoofOf) {
   if (!rc) return { deck: deckOf, sheet: sheetRoofOf };
   return { deck: () => rc, sheet: sheetAll || looksSheet(rc) ? (key, k = 0) => k ? toHex(rgb255(rc).map((v) => v * (0.96 + k * 37 % 7 * 0.0133))) : rc : sheetRoofOf };

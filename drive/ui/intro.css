@@ -24,7 +24,7 @@ body:has(> .di:not(.out)) :is(#hud, #controls) { visibility: hidden; }   /* å„€è
 .di-train-no { color: var(--muted); font-size: .92em; }
 .di-route { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0 12px; color: var(--ink-strong); font-size: 1.4em; line-height: 1.3; }
 .di-route span { display: flex; align-items: baseline; gap: 12px; }
-.di-route i { color: var(--red); font-size: .7em; font-style: normal; }
+.di-route i { align-self: center; width: 0; height: 0; border: .3em solid transparent; border-left: .48em solid var(--red); border-right: 0; }
 .di-about { font-weight: 700; }
 .di-where { color: var(--navy); font-size: .92em; font-weight: 700; text-wrap: balance; }
 
@@ -50,20 +50,20 @@ body:has(> .di:not(.out)) :is(#hud, #controls) { visibility: hidden; }   /* å„€è
 .di-icon { width: 4.6em; height: 4.6em; color: var(--ink-strong); }
 .di-icon > svg { display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .di-icon[data-color=go] { --key: #1b8448; }
-.di-icon:is([data-color=horn], [data-color=call]) { --key: #f0b92f; --sign: #2a1f00; }
-.di-icon[data-color=brake] { --key: #c9301f; }
+.di-icon:is([data-color=horn], [data-color=call]) { --key: #f5c242; --sign: #2a1f00; }
+.di-icon[data-color=brake] { --key: #d23c2a; }
 .di-key { color: var(--sign, #fff); transform-box: fill-box; transform-origin: center; animation: di-hold 3s infinite; }
 .di-key rect { fill: var(--key); stroke: none; }
 .di-train { animation: di-run 3s infinite; }
 .di-wave { stroke: #d99a10; animation: di-sound 3s infinite; }
 .di-arm { transform-origin: 54px 29px; animation: di-greet 3s infinite; }
-.di-ring { stroke: #f0b92f; stroke-width: 5; transform-origin: 32px 31.5px; animation: di-close 3s infinite; }
+.di-ring { stroke: #f5c242; stroke-width: 5; transform-origin: 32px 31.5px; animation: di-close 3s infinite; }
 .di-icon:is([data-step=horn], [data-step=tap]) .di-key { animation-name: di-tap; }
 .di-icon[data-step=move] .di-key { animation-name: di-move; }
 .di-icon[data-step=tilt] .di-key { transform-origin: 50% 100%; animation-name: di-tilt; }
 .di-icon[data-step=tilt] .di-key path { stroke: var(--ink-strong); stroke-width: 4; }
 .di-icon[data-step=brake] .di-key { animation-name: di-stop; }
-.di-mark { stroke: #c9301f; }
+.di-mark { stroke: #d23c2a; }
 .di-short { animation: di-reach 4s ease-out infinite; }
 .di-icon[data-step=ease] .di-key { animation: di-lift 4s infinite; }
 @keyframes di-hold { 0%, 12% { transform: none; } 18%, 78% { transform: translateY(2px) scale(.92); } 86%, 100% { transform: none; } }

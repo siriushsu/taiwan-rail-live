@@ -60,12 +60,14 @@ const DEF = {
 const C = (id, name, massT, lengthM, vmaxKmh, src) => ({ id, name, massT, lengthM, vmaxKmh, src })
 const pub = { massT: 'public', lengthM: 'public', vmaxKmh: 'public' }
 const gm = { massT: 'game', lengthM: 'game', vmaxKmh: 'game' }
+const F = (id, name, massT, lengthM, src) => ({ ...C(id, name, massT, lengthM, 75, src), freight: true })
+export const BRAKE_VAN = 'ck3'
 export const COACHES = [
   C('juguang', ['莒光號客車', 'Chu-Kuang coaches', '莒光号客車', '쥐광호 객차'], 35, 20, 110, pub),
   C('fuxing', ['復興號客車', 'Fu-Hsing coaches', '復興号客車', '푸싱호 객차'], 34, 20, 100, gm),
   C('ppcoach', ['推拉自強客車', 'Push-pull Tze-Chiang coaches', 'プッシュプル自強号客車', '푸시풀 쯔창호 객차'], 31.5, 20.3, 130, { massT: 'derived', lengthM: 'public', vmaxKmh: 'public' }),
   C('bluecoach', ['藍皮客車', 'Blue ordinary coaches', '藍皮客車', '블루 일반객차'], 30, 20, 100, { massT: 'public', lengthM: 'game', vmaxKmh: 'public' }),
-  C('mingricoach', ['鳴日號客車', 'The Future coaches', '鳴日号客車', '밍르호 객차'], 38, 20, 110, gm),
+  C('mingricoach', ['黑橘客車', 'Black-and-orange coaches', '黒オレンジ客車', '검정 주황 객차'], 38, 20, 110, gm),
   C('pc32701', ['35PC32701 客廳車', 'Parlour car 35PC32701', '35PC32701 サロン車', '35PC32701 살롱카'], 31.8, 20, 100, pub),
   C('sa32820', ['35SA32820 花車', 'State car 35SA32820', '35SA32820 貴賓車', '35SA32820 귀빈차'], 32.6, 20, 100, { massT: 'public', lengthM: 'game', vmaxKmh: 'public' }),
   C('alicoach', ['阿里山號紅白客車', 'Alishan red-and-white coaches', '阿里山号紅白客車', '아리산호 홍백 객차'], 15, 12, 35, gm),
@@ -73,6 +75,13 @@ export const COACHES = [
   C('fushen', ['福森號檜木客車', 'Fushen cypress coaches', '福森号ヒノキ客車', '푸썬호 편백 객차'], 13, 11, 35, gm),
   C('xuyue', ['栩悅號觀景客車', 'Xuyue panorama coaches', '栩悦号展望客車', '쉬웨호 전망 객차'], 15, 12, 35, gm),
   C('wufen', ['五分車觀光客車', 'Sugar railway excursion coaches', '五分車の観光客車', '사탕수수 관광 객차'], 8, 9, 30, gm),
+  // 貨車一律是重車的重量。freight：沒有旅客，不開門上下客、不廣播，編組尾端自動加一節篷守車。
+  F('bh35', ['石斗車', 'Stone hoppers', '石材ホッパ車', '석재 호퍼차'], 53, 13.4, { massT: 'public', lengthM: 'game', vmaxKmh: 'game' }),
+  F('ch35', ['水泥斗車', 'Cement hoppers', 'セメントホッパ車', '시멘트 호퍼차'], 51.7, 13.4, { massT: 'derived', lengthM: 'game', vmaxKmh: 'game' }),
+  F('n35', ['穀斗車', 'Grain hoppers', '穀物ホッパ車', '곡물 호퍼차'], 54.4, 13.4, { massT: 'derived', lengthM: 'public', vmaxKmh: 'public' }),
+  F('c35', ['篷車', 'Boxcars', '有蓋車', '유개화차'], 53.4, 13.4, { massT: 'derived', lengthM: 'game', vmaxKmh: 'game' }),
+  F('f35', ['平車', 'Flat cars', '長物車', '평판화차'], 50, 13.4, gm),
+  F('ck3', ['篷守車', 'Brake vans', '緩急車', '차장차'], 12, 7.85, { massT: 'derived', lengthM: 'public', vmaxKmh: 'public' }),
 ]
 const coachById = new Map(COACHES.map((c) => [c.id, c]))
 
@@ -80,14 +89,16 @@ const coachById = new Map(COACHES.map((c) => [c.id, c]))
 const round = (x, d = 2) => Math.round(x * 10 ** d) / 10 ** d
 function consistOf(row, coachId, count, isDefault) {
   const c = coachById.get(coachId), l = row.loco, n = l.count || 1
-  const massT = l.massT * n + c.massT * count
+  const van = c.freight && c.id !== BRAKE_VAN ? coachById.get(BRAKE_VAN) : null
+  const massT = l.massT * n + c.massT * count + (van?.massT ?? 0)
   // 起步牽引力受黏著限制；扣起步阻力，含旋轉質量係數
   const forceKn = Math.min(l.tractiveKN * n, 0.3 * l.massT * n * 9.81)
   const accel = ((forceKn - massT * 0.02) / (massT * 1.08)) * 3.6
   return {
     id: `${coachId}-${count}`, coach: coachId, count, default: !!isDefault,
     name: c.name.map((s) => `${s} ×${count}`),
-    cars: n + count, massT: round(massT, 1), lengthM: round(l.lengthM * n + c.lengthM * count, 1),
+    cars: n + count + (van ? 1 : 0), massT: round(massT, 1), lengthM: round(l.lengthM * n + c.lengthM * count + (van?.lengthM ?? 0), 1),
+    freight: !!c.freight,
     vmaxKmh: Math.min(row.locoVmax, c.vmaxKmh),
     accelKmhs: round(Math.max(0.3, Math.min(row.accelCap, accel))),
   }
@@ -276,20 +287,22 @@ for (const [id, label, say] of [
   ['e300', 'E300', ['與 E200 同門，推牽力道厚實。', 'Sibling of the E200 with solid pull.', 'E200の兄弟機。粘り強い牽引。', 'E200과 형제, 끄는 힘이 묵직해요.']],
 ]) {
   V(id, 'tra', 'loco-electric', 'traE', [`${label} 電力機車`, `${label} electric locomotive`, `${label}形電気機関車`, `${label} 전기기관차`], say,
-    { p: { massT: 96, powerKw: 2800, tractiveKN: 197.1, lengthM: 17, brakeType: 'auto', safety: 'atp' }, d: { vmaxKmh: 110 }, g: { rideUnit: 'e200-chukuang' }, loco: { sets: [['juguang', 8], ['juguang', 5], ['juguang', 12], ['fuxing', 8]] }, real: eReal, urls: [eWiki] })
+    { p: { massT: 96, powerKw: 2800, tractiveKN: 197.1, lengthM: 17, brakeType: 'auto', safety: 'atp' }, d: { vmaxKmh: 110 }, g: { rideUnit: 'e200-chukuang' }, loco: { sets: [['juguang', 8], ['juguang', 5], ['juguang', 12], ['fuxing', 8], ...(id === 'e200' ? [['bh35', 9], ['ch35', 9]] : [['n35', 9], ['c35', 9]])] }, real: eReal, urls: [eWiki] })
 }
 V('e400', 'tra', 'loco-electric', 'traE', ['E400 電力機車', 'E400 electric locomotive', 'E400形電気機関車', 'E400 전기기관차'],
   ['牽引力較小但跑得快，長列車起步慢。', 'Less grunt, more speed; slow to start heavy.', '引張力は控えめ、足は速い。', '견인력은 작지만 빠른 편이에요.'],
-  { p: { massT: 92, powerKw: 2800, tractiveKN: 164.8, lengthM: 17, brakeType: 'auto', safety: 'atp' }, d: { vmaxKmh: 110 }, g: { rideUnit: 'e200-chukuang' }, loco: { sets: [['juguang', 8], ['juguang', 5], ['pc32701', 4], ['sa32820', 3]] }, real: eReal, urls: [eWiki] })
-like('e400', 'mingri', ['鳴日號經典車頭', 'The Future (classic locomotive)', '鳴日号（クラシック機関車）', '밍르호 클래식 기관차'],
+  { p: { massT: 92, powerKw: 2800, tractiveKN: 164.8, lengthM: 17, brakeType: 'auto', safety: 'atp' }, d: { vmaxKmh: 110 }, g: { rideUnit: 'e200-chukuang' }, loco: { sets: [['juguang', 8], ['juguang', 5], ['pc32701', 4], ['sa32820', 3], ['bh35', 7], ['ch35', 7]] }, real: eReal, urls: [eWiki] })
+like('e400', 'mingri', ['E405 黑橘電力機車', 'E405 electric (black and orange)', 'E405電気機関車（黒オレンジ）', 'E405 전기기관차(검정 주황)'],
   ['黑橘觀光列車，停車要像端盤子一樣穩。', 'Luxury cruise: stop as if carrying soup.', '高級観光列車。停車は静かに。', '고급 관광열차, 정차는 조심스럽게.'],
   { sets: [['mingricoach', 5], ['mingricoach', 8]], locoVmax: 110, real: eReal, urls: ['https://zh.wikipedia.org/wiki/%E9%B3%B4%E6%97%A5%E8%99%9F%E5%88%97%E8%BB%8A'] })
 V('e500', 'tra', 'loco-electric', 'traE', ['E500 新電力機車', 'E500 electric locomotive', 'E500形電気機関車', 'E500 전기기관차'],
   ['大馬力新車頭，起步輕鬆、小心空轉。', 'Lots of power: easy starts, watch wheelslip.', '大出力の新鋭。空転に注意。', '고출력 신형, 공전에 주의하세요.'],
-  { p: { vmaxKmh: 130, massT: 96, powerKw: 3888, tractiveKN: 280, lengthM: 20.8, safety: 'atp' }, g: { brakeType: 'ep', buildS: 1.5, releaseS: 2, dynamic: 'regen', rideUnit: 'pp-e1000' }, loco: { sets: [['ppcoach', 12], ['juguang', 8], ['juguang', 6], ['mingricoach', 5]] }, real: [...WEST, ...EAST, ...SOUTH], urls: [traLoco('E500', '電力機車')] })
+  { p: { vmaxKmh: 130, massT: 96, powerKw: 3888, tractiveKN: 280, lengthM: 20.8, safety: 'atp' }, g: { brakeType: 'ep', buildS: 1.5, releaseS: 2, dynamic: 'regen', rideUnit: 'pp-e1000' }, loco: { sets: [['ppcoach', 12], ['juguang', 8], ['juguang', 6], ['mingricoach', 5], ['bh35', 14], ['n35', 13]] }, real: [...WEST, ...EAST, ...SOUTH], urls: [traLoco('E500', '電力機車')] })
 
 // ═══ 柴油機車 ═══
 const dieselReal = [...t('pingtung south-link taitung')]
+// 貨物編組的節數抓在山線也起得了步（consistsFor 的坡道判斷）
+const FREIGHT = { r20: [['c35', 6], ['f35', 7]], r100: [['c35', 6], ['f35', 7]], r150: [['f35', 9], ['c35', 9]], r180: [['ch35', 9], ['n35', 8]], r200: [['bh35', 16], ['c35', 14]] }
 for (const [id, label, p, d, real, say] of [
   ['r20', 'R20', { massT: 78, powerKw: 1063, tractiveKN: 148.9, lengthM: 14.2, powerNotches: 8 }, { vmaxKmh: 100 }, dieselReal,
     ['八段油門，引擎升轉要一段時間。', 'Eight notches; the engine takes a moment.', '8ノッチ。回転が上がるまで一呼吸。', '8단 노치, 엔진 회전이 천천히 올라요.']],
@@ -303,7 +316,7 @@ for (const [id, label, p, d, real, say] of [
     ['新柴電力大無窮，給油要溫柔。', 'Huge pull from the new diesel: be gentle.', '新型は力持ち。扱いは優しく。', '신형 디젤은 힘이 커요. 살살 다루세요.']],
 ]) {
   V(id, 'tra', 'loco-diesel', 'traD', [`${label} 柴電機車`, `${label} diesel locomotive`, `${label}形ディーゼル機関車`, `${label} 디젤기관차`], say,
-    { p: { ...p, ...(id === 'r200' ? {} : { brakeType: 'auto', safety: 'atp' }) }, d, g: { rideUnit: 'e200-chukuang' }, loco: { sets: [['juguang', 6], ['juguang', 4], ['fuxing', 6], ['pc32701', 3]] }, real, urls: [traLoco(id === 'r180' ? 'R180、R190' : label, '柴電機車')] })
+    { p: { ...p, ...(id === 'r200' ? {} : { brakeType: 'auto', safety: 'atp' }) }, d, g: { rideUnit: 'e200-chukuang' }, loco: { sets: [['juguang', 6], ['juguang', 4], ['fuxing', 6], ['pc32701', 3], ...FREIGHT[id]] }, real, urls: [traLoco(id === 'r180' ? 'R180、R190' : label, '柴電機車')] })
 }
 like('r100', 'blue', ['藍皮普快・R135', 'Blue ordinary train (R135)', '藍皮普通列車（R135）', '블루 일반열차(R135)'],
   ['開窗吹海風，南迴彎多坡多慢慢走。', 'Windows open along the hilly south link.', '窓を開けて南回り線をゆっくりと。', '창문 열고 남회선을 천천히.'],
@@ -336,7 +349,7 @@ V('ct273', 'tra', 'steam', 'traD', ['CT273 蒸汽女王', 'CT273 steam locomotiv
   { p: { tractiveKN: 122.8, lengthM: 20.3 }, d: { vmaxKmh: 100 }, g: { massT: 110, powerKw: 1000, rideUnit: 'e200-chukuang' }, loco: { sets: [['juguang', 4], ['juguang', 7], ['fuxing', 3]] }, real: [...WEST, ...t('taitung')], urls: [W + encodeURIComponent('台鐵CT270型蒸汽機車')] })
 V('dt668', 'tra', 'steam', 'traD', ['DT668 蒸汽機車', 'DT668 steam locomotive', 'DT668形蒸気機関車', 'DT668 증기기관차'],
   ['貨運大力士，力氣足、速度慢。', 'A freight brute: strong but not fast.', '貨物用の力持ち。速さは控えめ。', '화물용 장사, 힘은 세고 속도는 느려요.'],
-  { p: { powerKw: 1044, tractiveKN: 166.7, lengthM: 19.7 }, d: { vmaxKmh: 85 }, g: { massT: 115, rideUnit: 'e200-chukuang' }, loco: { sets: [['juguang', 5], ['juguang', 8]] }, real: [...WEST, ...t('taitung')], urls: [steamWiki('DT650')] })
+  { p: { powerKw: 1044, tractiveKN: 166.7, lengthM: 19.7 }, d: { vmaxKmh: 85 }, g: { massT: 115, rideUnit: 'e200-chukuang' }, loco: { sets: [['juguang', 5], ['juguang', 8], ['c35', 6], ['bh35', 6]] }, real: [...WEST, ...t('taitung')], urls: [steamWiki('DT650')] })
 V('tengyun', 'tra', 'steam', 'traD', ['騰雲號（1887）', 'Teng Yun (1887)', '騰雲号（1887年）', '텅윈호(1887)'],
   ['清代小火車，後面只掛兩節車。', 'A Qing-era miniature with two small cars.', '清代の小さな機関車。客車2両を牽く。', '청대의 작은 기관차, 객차 두 량을 끌어요.'],
   { p: { massT: 16, tractiveKN: 22.6, lengthM: 6.5 }, g: { vmaxKmh: 40, powerKw: 80, rideUnit: 'e200-chukuang' }, loco: { sets: [['hinoki', 2], ['wufen', 2]] }, real: t('west-north'), urls: [W + encodeURIComponent('騰雲號')] })
@@ -603,6 +616,6 @@ export function consistsFor(v, lineId) {
 export function withConsist(v, consistId) {
   const c = v.consist?.find((x) => x.id === consistId)
   if (!c) return v
-  const { cars, massT, lengthM, vmaxKmh, accelKmhs } = c
-  return { ...v, cars, massT, lengthM, vmaxKmh, accelKmhs, consistId }
+  const { cars, massT, lengthM, vmaxKmh, accelKmhs, freight } = c
+  return { ...v, cars, massT, lengthM, vmaxKmh, accelKmhs, consistId, freight }
 }

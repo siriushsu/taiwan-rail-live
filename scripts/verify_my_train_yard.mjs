@@ -33,6 +33,11 @@ same('色碼轉大寫、認不得的丟掉、腰帶可以跟車身', Y.design({ 
 same('客車跟節數要成對', [Y.design({ coach: 'fuxing', pattern: 1 }).coach, Y.design({ coach: 'fuxing', count: 5 }).count], [null, 5]);
 const { AREAS, PATTERNS } = await import('../rail-3d/livery-paint.js'), kept = Y.design({ paint: Object.fromEntries(AREAS.map(([k]) => [k, '#123456'])), pattern: 1 });
 same('塗裝公式裡的每一種圖案、每一個部位都存得進去', [PATTERNS.map((_, i) => Y.design({ paint: { body: '#123456' }, pattern: i }).pattern), Object.keys(kept.paint)], [PATTERNS.map((_, i) => i), AREAS.map(([k]) => k)]);
+// 自己設計的車體：train-spec.js 認得的每一種樣子都要存得進去，壞值丟掉，兩台裝置來回不變
+const S = await import('../rail-3d/train-spec.js'), { STARTS } = await import('../my-train-designer.js'), keep = d => Y.design(JSON.parse(JSON.stringify(S.pack(d))));
+for (const st of STARTS) { const d = S.tidy({ ...S.BASE, ...st.d }), back = S.unpack(keep(d)); same(`設計頁的「${st.name}」存了讀得回來`, back, S.unpack(S.pack(d))); }
+same('車體的壞值丟掉、節數有上限', (b => [Object.keys(b).sort(), b.cars.length])(Y.design({ body: { nose: 'round', '<b>': 1, win: '<script>', L: 'x y', H: 3.5, topLamp: true, cars: Array(40).fill('seat').concat('<i>') } }).body), [['H', 'cars', 'nose', 'topLamp'], 11]);
+same('沒有車頭的不算車體', Y.design({ body: { L: 9 } }), null);
 same('什麼都沒改就是沒有設計', Y.design({ paint: {}, pattern: 0, no: ' ' }), null);
 
 // 開一趟
@@ -47,6 +52,7 @@ same('存檔壞掉就當成空的', Y.load().items.length, 0);
 
 // 兩台裝置合併
 const cloudOf = y => { const c = Y.toCloud(y); return { ...c, items: c.items.map(i => ({ ...i, value: Y.cloudValue(i.value) })) }; };
+for (const st of STARTS) { const y = Y.put(empty, id(41), { slot: 1, park: park('設計'), design: S.pack(S.tidy({ ...S.BASE, ...st.d })) }, 100), c = cloudOf(y); same(`「${st.name}」雲端來回一趟內容不變`, Y.fromCloud(Y.merge(c, c)).items[0].design, Y.design(y.items[0].design)); }
 const phone = Y.put(empty, id(50), { slot: 2, design: { no: 'A' }, park: park('手機改的', { hand: { 'device-p': { n: 3, km: 30, stops: 6, meets: 0 } }, firstDay: '2026-12-20' }) }, 200);
 const desk = Y.put(empty, id(50), { slot: 5, design: { no: 'B' }, park: park('桌機改的', { hand: { 'device-d': { n: 1, km: 8, stops: 2, meets: 0 } }, firstDay: '2026-12-25', earned: { maiden: '2026-12-25' } }) }, 300);
 const one = Y.merge(cloudOf(phone), cloudOf(desk)), two = Y.merge(cloudOf(desk), cloudOf(phone));

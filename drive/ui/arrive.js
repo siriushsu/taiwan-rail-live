@@ -39,7 +39,7 @@ function createTicket() {
   const early = (s, digits) => (+s.toFixed(digits) === 0 ? t('result.cue.good') : t(s > 0 ? 'result.cue.late' : 'result.cue.early', { s: Math.abs(s).toFixed(digits) }));
   return {
     /** cue：undefined 不列，null 是車子幫忙停的。sum、run 沒有就不列；今日任務只列合計差，牌子再高會蓋到停車尺。flip：月台上那把尺往前是左邊，小量尺跟著反過來 */
-    show({ station, tone, error, tolerance, cue, late, froze, sum, run, flip }) {
+    show({ station, tone, error, tolerance, cue, late, froze, sum, run, flip, sharp }) {
       const row = (key, value) => h('div', null, h('dt', null, t(`arrive.${key}`)), h('dd', null, value)), daily = sum !== undefined, size = Math.round(Math.abs(late));
       const brake = froze || (daily && cue === null) ? t('arrive.three') : cue === null ? t('result.cue.helped') : early(cue ?? 0, daily ? 2 : 1);
       el.dataset.tone = tone;
@@ -47,7 +47,7 @@ function createTicket() {
         h('div', { class: 'da-ruler', style: `--at:${place(flip ? -error : error, tolerance).toFixed(1)}%`, 'aria-hidden': 'true' }, h('i')),
         h('p', { class: 'da-off' }, t('guide.off', { d: fmtOff(Math.abs(error)) })),
         h('dl', null, cue !== undefined && row('brake', brake),
-          Number.isFinite(late) && row('time', size <= 10 ? t('hud.onTime') : t(late > 0 ? 'hud.late' : 'hud.early', { d: fmtSpan(size) })),
+          Number.isFinite(late) && row('time', size <= (sharp ? 0 : 10) ? t('hud.onTime') : t(late > 0 ? 'hud.late' : 'hud.early', { d: fmtSpan(size) })),
           daily && row('sum', t('arrive.sec', { s: seconds(sum) })),
           run > 1 && !daily && row('run', t('arrive.runs', { n: run }))));
       fading?.cancel(); fading = null;
@@ -59,15 +59,16 @@ function createTicket() {
       fading = el.animate({ opacity: [1, 0] }, { duration: 450, easing: 'ease-in' });
       fading.onfinish = () => { fading = null; el.hidden = true; };
     },
+    drop() { fading?.cancel(); fading = null; el.hidden = true; },
     destroy() { el.remove(); },
   };
 }
 
 /**
  * berth()：車窗頁的 RideBerth，沒有就 undefined。pedals：三顆鈕。camera：這一趟要不要切月台鏡頭。
- * timed：牌子上寫不寫早晚。daily：今日任務，牌子上多列合計；froze()：這一站快煞車時按過暫停。hurry()：跳過了，後面不必等。sound(tone)：出聲。
+ * timed：牌子上寫不寫早晚。daily：今日任務，牌子上多列合計；sharp：比準點的題目，差 1 秒也寫出來；brisk()：開了倍速，不播重播；froze()：這一站快煞車時按過暫停。hurry()：跳過了，後面不必等。sound(tone)：出聲。
  */
-export function createArrive({ berth = () => null, assist, pedals = false, camera = true, tolerance, timed = true, daily = false, froze = () => false, hurry = () => {}, sound = () => {}, ticket = createTicket(), page = globalThis.document }) {
+export function createArrive({ berth = () => null, assist, pedals = false, camera = true, tolerance, timed = true, daily = false, sharp = false, brisk = () => false, froze = () => false, hurry = () => {}, sound = () => {}, ticket = createTicket(), page = globalThis.document }) {
   const own = pedals && assist === 'easy';               // 煞車的時機算成績的只有簡單級
   const veil = page?.getElementById('en1Ride')?.insertAdjacentElement('afterend', h('button', { type: 'button', class: 'da-skip', tabindex: '-1', onpointerdown: (e) => { e.preventDefault(); skip(); } }, h('span', null, t('arrive.skip'))));
   if (veil) veil.hidden = true;
@@ -96,7 +97,7 @@ export function createArrive({ berth = () => null, assist, pedals = false, camer
   }
   /** 停妥了：先讓他看牌子，再重播。太短的（從月台裡才接手）不播 */
   function start(spot) {
-    if (seen || shut || !cam()?.can?.() || !cam().replay || !(tape[0]?.[1] - tape.at(-1)?.[1] > 8)) return open(spot ? 'ruler' : 'in');
+    if (brisk() || seen || shut || !cam()?.can?.() || !cam().replay || !(tape[0]?.[1] - tape.at(-1)?.[1] > 8)) return open(spot ? 'ruler' : 'in');
     reel = { t: -READ, k: 0, long: 0, spot, v: 0, a: 0 };
   }
   // 重播走到第幾秒就把車擺在那裡，快慢照原本的，只是整段一起加快
@@ -164,7 +165,7 @@ export function createArrive({ berth = () => null, assist, pedals = false, camer
     scored = error; life = STAY;
     add = missed ? WORST : Math.min(WORST, Math.round(Math.abs(cue ?? 0) * 100));
     streak = tone === 'spot' && !(own && cue === null) ? run + 1 : 0;
-    ticket.show({ station, tone, error, tolerance, late: timed ? minutes : null, run: streak, flip: cam()?.can?.() && cam().side < 0, ...(own && { cue, froze: daily && froze() }), ...(daily && { sum: sum + add }) });
+    ticket.show({ station, tone, error, tolerance, late: timed ? minutes : null, run: streak, flip: cam()?.can?.() && cam().side < 0, ...(own && { cue, froze: daily && froze() }), ...(daily && { sum: sum + add }), sharp });
     sound(tone);
     if (tone === 'spot') globalThis.navigator?.vibrate?.([18, 40, 30]);
     return tone;
@@ -180,6 +181,8 @@ export function createArrive({ berth = () => null, assist, pedals = false, camer
     /** 重播裡的車速，聲音照它走；沒在播是 null */
     get film() { return on && reel && reel.t < STILL + reel.long ? { v: Math.abs(reel.v), a: reel.a, m: undefined } : null; },
     skip,
+    /** 這趟結束了，成績頁要出來：牌子馬上收掉 */
+    drop() { life = 0; ticket.drop?.(); },
     /** 牌子還在的話，明細多一行 */
     add: (label, value) => ticket.add(label, value),
     /** 玩家按了開門：重播演到一半就直接看開門，還沒開始播的照播 */
@@ -200,7 +203,7 @@ export function createArrive({ berth = () => null, assist, pedals = false, camer
       if (still && stops && !fits) close();                // 要補位，鏡頭馬上還給玩家
       if (still && stops && fits && scored === null && rest >= SETTLE) {
         const spot = score(leg.to, -off, late) === 'spot';
-        if (!input.emergency) start(spot);
+        if (!input.emergency && !leg.final) start(spot);   // 任務的最後一站直接結算，不播月台
         if (on) land();
       } else if (reel && still) play(dt);
       if (tag) hide(tag, !(on && reel && reel.t < STILL + reel.long));

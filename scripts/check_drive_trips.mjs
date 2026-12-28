@@ -13,7 +13,7 @@
 //       加 --takeover 從列車視角接手：每個方向挑三班車、在半路接過來，照指示開到收尾。再從地圖接手五種：站間、剛離站、停在站上、快到站、下一站最遠的那段，核對接手的位置與速度
 //       node scripts/check_drive_trips.mjs --tasks     全部任務與課程
 //       node scripts/check_drive_trips.mjs --daily     題目檔裡往後 60 天的今日任務（--days N 換成 N 天），照指示按要有 82 分、每站早晚 1 秒內；沒有題目檔就當場抽
-//       加 --fast 能快轉就快轉，看它會不會在該操作之前自己停（輕鬆模式邊快轉邊照指示按，其他模式快轉時手不動）
+//       加 --fast 時間開到最快（--fast 4 就是 4 倍），看它會不會在該操作之前自己慢下來；手照真的時間反應，所以越快越考驗
 // 有一趟開不完、停不準、冒進紅燈、沒等號訊、早開或被緊急煞停，離開碼就是 1。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,13 +27,14 @@ globalThis.fetch = async (url) => {
   return { ok, status: ok ? 200 : 404, text: async () => body.toString(), json: async () => JSON.parse(body), arrayBuffer: async () => body, body: ok && new Blob([body]).stream() };
 };
 const load = (f) => import(new URL(`../drive/${f}`, import.meta.url));
-const [{ VEHICLES, byId, vehiclesForLine, lineStatus }, { buildRun, listServices, network, pathOf }, { openLines }, { createTrip }, { disrupt, requested }, { loadTrack },
+const [{ VEHICLES, byId, vehiclesForLine, lineStatus }, { buildRun, listServices, network, pathOf }, { openLines }, { createTrip, RATES }, { disrupt, requested }, { loadTrack },
   { MISSIONS, createTracker, inZone, zoneAhead }, { LESSONS, createLesson }, { createPedals }, { createSteps }, { createScore }, { takeover }, { createGreet }, { daily, loadBook }, { loadLines }, { locate, enforce }] =
   await Promise.all(['data/vehicles.js', 'core/services.js', 'core/journey.js', 'core/trip.js', 'core/incidents.js', 'core/track.js', 'core/missions.js', 'core/lessons.js', 'core/pedals.js', 'core/steps.js', 'core/score.js', 'core/takeover.js', 'core/greet.js', 'core/daily.js', 'core/lines.js', 'core/notices.js'].map(load));
 
+const [{ HARD, cost, later, measure, weeklies }, { default: WEEKS }] = await Promise.all(['core/weekly.js', 'data/weekly.js'].map(load));
 const [{ placeAt }, { tm2 }] = await Promise.all([load('core/weather.js'), import('../ride/tra/runtime/trip/track.mjs')]);
 
-const args = process.argv.slice(2), has = (x) => args.includes(x), [only, car] = args.filter((x, i) => !/^--|\//.test(x) && !/^--(days|seed)$/.test(args[i - 1]));
+const args = process.argv.slice(2), has = (x) => args.includes(x), [only, car] = args.filter((x, i) => !/^--|\//.test(x) && !/^--(days|seed)$/.test(args[i - 1]) && !(args[i - 1] === '--fast' && x > 0));
 const MAIN = path.resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url);   // 排題目的腳本借 ride 去試開，不跑下面的清單
 const DT = 1 / 20, DATE = '2026-12-24', NOVICE = has('--casual') || has('--guided') || has('--takeover'), OWN = has('--own'), TOLD = has('--told');
 const WET = has('--rain') ? 1 : 0;                      // --rain：沒指定天氣的都當大雨開
@@ -202,7 +203,7 @@ export async function ride(dirId, vehicle, { from = 0, to, service = null, assis
   const task = mission ? createTracker(mission) : lesson ? createLesson(lesson) : null, mem = { ease: 1 - 0.55 * Math.sqrt(config.weather?.rain ?? WET), wet: (config.weather?.rain ?? WET) > 0 };   // 下雨一開始就輕一點
   const times = has('--times') && timeline(() => trip.time);
   let trip = null, late = 0, finished = null, score = null;
-  const press = OWN ? person(vehicle, seed * 31 + 1009 * (Number(args[args.indexOf('--seed') + 1]) || 1)) : (NOVICE || simple) ? novice(vehicle) : TOLD && !task0 && await listener(vehicle);       // 踏板的任務，也用照指示按的玩家開
+  const press = OWN ? person(vehicle, seed * 31 + 1009 * (Number(args[args.indexOf('--seed') + 1]) || 1)) : (NOVICE || simple) ? novice(vehicle) : (TOLD && !task0 || mission?.ranked) && await listener(vehicle);       // 踏板的任務，也用照指示按的玩家開
   sense = 0;
   trip = createTrip({ vehicle, run, lines, config, controls: { input, notch: {} }, weather: () => ({ rain: config.weather?.rain ?? WET, night: false }), incidents, emit(type, data = {}) {
     task?.event(type, data);
@@ -223,6 +224,7 @@ export async function ride(dirId, vehicle, { from = 0, to, service = null, assis
   score = createScore({ assist, loco: !!vehicle.loco, run: { tolerance: trip.tolerance, legs: run.legs.map((l, i) => ({ ...l, legIndex: i })) } });
   const p0 = page(0);
   trip.paged(config.midway ? { ...p0, start: p0.stopA + config.midway * (p0.stopB - p0.stopA) } : p0);
+  if (has('--fast')) trip.speed(Number(args[args.indexOf('--fast') + 1]) || RATES.at(-1));
   let at = 0, top = 0, stuck = 0, frames = 0;
   const cap = (run.arr - run.dep + 600) * 3 / DT;
   for (; frames < cap && !finished; frames++) {
@@ -235,9 +237,7 @@ export async function ride(dirId, vehicle, { from = 0, to, service = null, assis
     task?.feed(snap);
     score.feed(snap);
     if (lesson && task.state().done) break;
-    const quick = has('--fast') && (snap.fast || (snap.fast === false && trip.fast()));
-    if (quick && !press) { /* 快轉中，手不動 */ }
-    else if (mission && !press) { mem.wait = task.status().wait; obey(mission, snap, input, vehicle, lines[0].track, mem); }
+    if (mission && !press) { mem.wait = task.status().wait; obey(mission, snap, input, vehicle, lines[0].track, mem); }
     else if (lesson) learn(task.state(), snap, input, vehicle);
     else if (press) press(snap, input, score.event);
     else hand(snap, input, vehicle);
@@ -261,9 +261,10 @@ export async function ride(dirId, vehicle, { from = 0, to, service = null, assis
   const mark = score.result();
   if (has('--why')) for (const x of mark.stops) if (Math.abs(x.error ?? 9) > trip.tolerance / 2 || x.scores.smooth < 60) console.log(`  ${x.to}：偏 ${x.error?.toFixed(2)} 按早晚 ${x.cue ?? '沒按'} 平穩 ${Math.round(x.scores.smooth)} ${x.deductions.map((d) => `${d.code} ${d.points}`).join(' ')}`);
   if (has('--why')) console.log(`  扣分：${mark.deductions.slice(0, 6).map((d) => `${d.code} ${d.points}×${d.stations}站`).join('、')}`);
-  const pass = OWN && !has('--hang') && !has('--mash') ? 70 : has('--guided') || taken || mission?.ranked ? 82 : 0;
+  const pass = OWN && !has('--hang') && !has('--mash') ? 70 : has('--guided') || taken || mission?.kind === 'gap' ? 82 : 0;
   if (pass) { if (!(mark.total >= pass)) bad.push(`照指示開只有 ${mark.total} 分 ${JSON.stringify(mark.items)}`); }
-  if (mission?.ranked) for (const x of mark.stops) if (!(Math.abs(x.cue ?? 9) <= 1)) bad.push(`${x.to} 按早晚 ${x.cue ?? '沒按'}`);
+  if (mission?.kind === 'gap') for (const x of mark.stops) if (!(Math.abs(x.cue ?? 9) <= 1)) bad.push(`${x.to} 按早晚 ${x.cue ?? '沒按'}`);
+  if (mission?.ranked && mission.kind !== 'gap') { const run = measure(mission.kind, mark, task.status().goals[0]?.level); console.log(`  ${mission.kind} 成績 ${run && cost(mission.kind, run)} ${JSON.stringify(run)}`); if (!run || run.faults) bad.push('比賽的成績算不出來或犯規'); }
   return { mark, met: greet.tally(), legs: run.legs.length, stops: errors.length, miss, late, top, bad, minutes: (run.arr - run.dep) / 60, real: frames * DT / 60 };
 }
 
@@ -308,6 +309,9 @@ if (!MAIN) { /* 只借 ride */ } else if (only && !has('--takeover')) {
 } else if (has('--daily')) {
   const lines = await loadLines(), book = await loadBook(), days = Number(args[args.indexOf('--days') + 1]) || 60;
   for (let i = 1; i <= days; i++) { const mission = daily(new Date(Date.parse(DATE) + i * 864e5).toISOString().slice(0, 10), { lines, vehicles: VEHICLES, status: lineStatus, book }); jobs.push([mission.config.dirId, byId(mission.config.vehicleId), { mission, assist: 'easy' }]); }
+} else if (has('--weekly')) {
+  // 本週挑戰要拉把手的每一題，照畫面指示開一趟
+  for (let i = 0; i < WEEKS.length; i++) for (const mission of weeklies(later('2027-01-04', i))) if (HARD.test(mission.kind)) jobs.push([mission.config.dirId, byId(mission.config.vehicleId), { mission, assist: 'standard' }]);
 } else if (has('--tasks')) {
   for (const mission of MISSIONS) jobs.push([mission.config.dirId, byId(mission.config.vehicleId), { mission }]);
   for (const lesson of LESSONS) jobs.push([lesson.config.dirId, byId(lesson.config.vehicleId), { lesson }]);

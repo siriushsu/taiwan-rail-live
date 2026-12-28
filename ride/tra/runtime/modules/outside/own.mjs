@@ -14,17 +14,20 @@ import { createCabin as createRoom, boxOf } from './cabin-all.mjs';
 import { loadForm, tintOf, frontOf } from './form-data.mjs';
 import { createForm } from './form.mjs';
 import { createTrim } from './shed-xmas.mjs';
+import { createFreight } from './freight.mjs';
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 // kit 是 cars.mjs 裡這款車的資料，wear 是自製列車的塗裝與編組，dress 是聖誕燈光列車
-export async function createOwn({ T, model, run, low, touch, kit = null, wear = null, dress = null }) {
+// freight：{ coach, count } 拉貨車。機車照原樣蓋一輛（有煤水車的兩節），後面的貨車另外畫（freight.mjs）
+export async function createOwn({ T, model, run, low, touch, kit = null, wear = null, dress = null, freight = null }) {
   if (wear && kit) kit = wear.kit;
+  if (freight && kit) kit = { ...kit, n: kit.tender ? 2 : 1 };
   const stock = kit?.form ? await loadForm(kit.form) : null, data = stock && wear ? await wear.form(stock) : stock, to = run.to.replace(/^臺/, '台'); // Blender 做的車身
   const tint = wear?.tint || kit?.tint, spec = { model: kit?.model || model, count: kit?.n || 12, destination: to, trainNo: run.train, quality: low ? 'low' : 'high', line: 'tra', bare: true, form: !!data, tint: data ? tintOf(data, tint) : tint };
   const train = make(spec), parts = train.parts, root = new T.Group(), n12 = parts.length; root.name = '本車外觀';
   for (const c of train.cars) { c.object.matrixAutoUpdate = false; root.add(c.object); }
   let at = 0; const mids = parts.map(p => { const m = at + p.lengthM / 2; at += p.lengthM; return m; });
   train.update({}); // 先掛上車身，才拿得到材質
-  const lod = root.children.find(o => o.isLOD), body = lod.children[0], atlas = { light: body.material.uniforms.atlas.value }, shapes = kit && parts.map(p => shapeOf(p, atlas)), more = kit && plain.extras(T, shapes, { ...kit, rows: kit.seat === 'recline', box: boxOf(model, shapes, kit) });
+  const lod = root.children.find(o => o.isLOD), body = lod.children[0], atlas = { light: body.material.uniforms.atlas.value }, shapes = kit && parts.map(p => shapeOf(p, atlas)), more = kit && plain.extras(T, shapes, { ...kit, rows: kit.seat === 'recline', box: shapes.some(s => !s.empty) ? boxOf(model, shapes, kit) : [1.9, 2.5, 1.2] });
   const U = reskin(T, body.material, kit && { ...plain, swaps: kit.look?.(plain.swaps) || plain.swaps, uniforms: more }); if (low) U.fine90.value = 0; if (!data) kit ? smooth(parts, body) : roundNose(parts, body); if (!data) wear?.paint(T, parts, body);
   // 日光在場景開始畫的時候才定案，提早讀會讀到別的值，整片車身就一格亮一格暗
   const before = body.onBeforeRender; body.onBeforeRender = (r, scene, cam) => { light(scene); before(r, scene, cam); };
@@ -32,12 +35,15 @@ export async function createOwn({ T, model, run, low, touch, kit = null, wear = 
   const form = data && createForm(T, { data, parts, uniforms: body.material.uniforms, body, low, lite: touch, to, run, coat: wear?.coat(T, parts) }); if (form) { root.add(form.root); body.material.visible = false; }
 
   // 車廂裡面與乘客：省電畫質不載，沿用畫在玻璃上的簡化版
-  const front = i => form ? frontOf(parts[i]) : noseOf(parts, body, atlas, i), cabin = low ? null : kit ? await createRoom({ T, key: model, kit, shapes, mids, uniforms: body.material.uniforms, holes: more.holes90.value, seed: seedOf(run.train), lite: touch, front }) : await createCabin({ T, parts, layout, front, uniforms: body.material.uniforms, seed: seedOf(run.train), lite: touch }), glass = cabin && !form ? glazing(T, body) : null;
+  const front = i => form ? frontOf(parts[i]) : noseOf(parts, body, atlas, i), cabin = low || freight ? null : kit ? await createRoom({ T, key: model, kit, shapes, mids, uniforms: body.material.uniforms, holes: more.holes90.value, seed: seedOf(run.train), lite: touch, front }) : await createCabin({ T, parts, layout, front, uniforms: body.material.uniforms, seed: seedOf(run.train), lite: touch }), glass = cabin && !form ? glazing(T, body) : null;
   if (cabin) { if (glass) root.add(glass.mesh); U.seats90.value = cabin.table; U.bays90.value = cabin.bays; if (kit) { more.cols90.value.set(cabin.cols); more.ncol90.value = cabin.cols.length; } else for (const [i, l] of cabin.plans.entries()) U.doors90.value[i].set(l.doors[0], l.doors[1]); }
 
   const own1 = parts[1]?.tender ? 1 : 0, sign = wear?.letter(T, train.cars[own1].object, parts[own1], shapes?.[own1]); // 有煤水車的寫在煤水車上
 
   const trim = dress ? createTrim(T, train.cars, parts, low) : null; // 聖誕燈光列車的彩繪與燈串
+
+  // 貨車：接在機車（與煤水車）後面
+  const goods = freight ? createFreight(T, freight) : null, head9 = at; if (goods) for (const w of goods.wagons) root.add(w.object);
 
   // 轉向架與輪對
   const gear = kit ? trucksOf(T, parts, low || touch) : (() => { const g = bogieParts(T, parts[0], low || touch), h = parts[0].truck / 2; g.R = g.radius; g.n = n12 * 2; g.rods = []; return { sets: [g], cars: parts.map((_, i) => ({ units: [{ set: g, at: [{ z: h, k: i * 2 }, { z: -h, k: i * 2 + 1 }], axle: parts[0].axle }], chord: h })) }; })();
@@ -54,7 +60,7 @@ export async function createOwn({ T, model, run, low, touch, kit = null, wear = 
   const under = inst(flat, dark, n12); under.name = '車底暗部'; under.renderOrder = 2;
 
   // 車窗的光與車底的暗：由窗外的材質照真正的表面算，省電畫質只留車底那一層薄薄的暗
-  const coach = shapes?.find(s => s.glass.length && !s.empty), glow9 = low ? null : createGlow(T, { parts, mids, shapes, layout, half: coach ? coach.skin - .05 : 1.35, height: coach ? coach.cy : 2.35 }); under.visible = !glow9;
+  const coach = shapes?.find(s => s.glass.length && !s.empty), glow9 = low || freight ? null : createGlow(T, { parts, mids, shapes, layout, half: coach ? coach.skin - .05 : 1.35, height: coach ? coach.cy : 2.35 }); under.visible = !glow9;
   // 光暈直接算成像素，不經過 canvas：Safari 讀 canvas 會加防追蹤的雜訊，淡的地方會變成一顆顆彩點
   const H = 128, dots = new Uint8Array(H * H * 4).fill(255); for (let i = 0; i < H * H; i++) { const u = (i % H + .5) / H * 2 - 1, v = ((i / H | 0) + .5) / H * 2 - 1, r = Math.min(1, u * u + v * v); dots[i * 4 + 3] = 255 * Math.min(1, .75 * Math.exp(-r * 95) + .4 * Math.exp(-r * 11) * (1 - r) ** 2); }
   const halos = new T.DataTexture(dots, H, H); halos.magFilter = halos.minFilter = T.LinearFilter; halos.needsUpdate = true; const white = new T.SpriteMaterial({ map: halos, color: '#fff3d8', blending: T.AdditiveBlending, depthWrite: false, transparent: true, fog: false }), red = white.clone(); red.color.set('#ff2a18');
@@ -89,6 +95,7 @@ export async function createOwn({ T, model, run, low, touch, kit = null, wear = 
       }
     }
     for (const o of [...gear.sets.flatMap(g => g.rods.map(r => r.mesh)), cast, under]) o.instanceMatrix.needsUpdate = true;
+    for (const g of goods?.wagons || []) { basis(n, s0 - w * (head9 + g.mid), w, g.half, g.object.matrix); g.object.matrixWorldNeedsUpdate = true; }
     weather(st, dt);
     const cave = clamp(st.cover47 || 0); // 地下是 1、露天是 0
     train.update({ night: st.night, rain: 0, tunnel: cave, shade: 1 });
@@ -135,7 +142,7 @@ export async function createOwn({ T, model, run, low, touch, kit = null, wear = 
   const beam = { p: [0, 0, 0], d: [0, 0, 1] };
   function lamp() { const e = train.cars[0].object.matrix.elements, z = parts[0].bodyLengthM / 2, h = kit && lamps[0] ? lamps[0].userData.at.y : 1.9; for (let k = 0; k < 3; k++) { beam.p[k] = e[12 + k] + e[4 + k] * h + e[8 + k] * z; beam.d[k] = e[8 + k] - e[4 + k] * .05; } return beam; }
   // 拉近時看哪裡：第一節有客室的車廂
-  const i0 = kit ? shapes.findIndex(s => !s.empty) : 0, close = kit && { along: mids[i0] + (i0 ? 0 : 1), h: shapes[i0].cy - .27 };
+  const i0 = kit ? shapes.findIndex(s => !s.empty) : 0, close = kit && (i0 < 0 ? { along: head9 + 7, h: 2.2 } : { along: mids[i0] + (i0 ? 0 : 1), h: shapes[i0].cy - .27 });
   return { key: dress || model, close, train, form, root, place, draw, cabin, lamp, uniforms: U, parts, mids, floor: () => -1e9, leave() { root.removeFromParent(); glow9?.leave(); was = null; },
-    dispose() { root.removeFromParent(); train.dispose(); trim?.dispose(); sign?.dispose(); spray.dispose(); cabin?.dispose(); glass?.dispose(); form?.dispose(); glow9?.dispose(); for (const g of [...gear.sets.flatMap(g => [g.body, g.set, ...g.rods.map(r => r.geo)]), hull, flat]) g.dispose(); more?.holes90.value.dispose(); for (const q of [metal, ghost, dark, white, red, halos]) q.dispose(); } };
+    dispose() { root.removeFromParent(); goods?.dispose(); train.dispose(); trim?.dispose(); sign?.dispose(); spray.dispose(); cabin?.dispose(); glass?.dispose(); form?.dispose(); glow9?.dispose(); for (const g of [...gear.sets.flatMap(g => [g.body, g.set, ...g.rods.map(r => r.geo)]), hull, flat]) g.dispose(); more?.holes90.value.dispose(); for (const q of [metal, ghost, dark, white, red, halos]) q.dispose(); } };
 }

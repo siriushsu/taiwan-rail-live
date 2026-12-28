@@ -238,7 +238,11 @@
     const [h, p, top, g] = SYS[sys], fresh = sys === 'tra' && (kind === 1 || FRESH.test(t.id)), look = LOOK[fresh ? 'fresh' : sys], b90 = globalThis.b90;
     const s = f.s, on = Math.abs((s + phase)/p - Math.round((s + phase)/p)) < 1e-6, ten = Math.abs((s + phase)/10 - Math.round((s + phase)/10)) < 1e-6;
     const a0 = sway(t, s, phase, p, look.reach), a1 = sway(t, l.s, phase, p, look.reach);
-    const line = (y0, y1, x0, x1, r, hex) => { const q = [{...f, y: f.y + y0}, {...l, y: l.y + y1}]; wire.span(q, [x0 - r, 0], [x0 + r, 0], hex, [x1 - r, x1 + r]); wire.span(q, [x0, -r], [x0, r], hex, [x1, x1]); };
+    // 線的材質沒有貼圖，貼圖座標拿來記每個頂點離線心多遠：u 是線的方向，v 是 4 ± 半寬（平放）或 8 ± 半寬（直立）。車外視角靠它把鏡頭旁邊的線收細（outside.js）
+    const line = (y0, y1, x0, x1, r, hex) => {
+      const q = [[f, y0], [l, y1]].map(([p, y]) => ({...p, y: p.y + y, s: Math.atan2(p.sn, p.cs)*7.68})), v = k => (1 - k)*1536;
+      wire.span(q, [x0 - r, 0, v(4 - r)], [x0 + r, 0, v(4 + r)], hex, [x1 - r, x1 + r]); wire.span(q, [x0, -r, v(8 - r)], [x0, r, v(8 + r)], hex, [x1, x1]);
+    };
     const r = far ? .024 : .016;
     if (kind === 2) {
       line(h, h, a0, a1, r, '#c2b6a0'); if (!ten) return;

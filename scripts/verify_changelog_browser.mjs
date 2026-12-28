@@ -385,12 +385,13 @@ const widths = [360, 375, 414, 768];
 // 12/28：沿線設備照實景重做 wayside1228。
 // 12/28：開列車與列車視角的停頓與記憶體 rideperf1228。
 // 12/28 併 platformoff1228
+// 12/28：台鐵再補 192 站 platformtra1228。
 // v1228e 併入主線的北捷日語報站
-// 12/28：Android 直拿橫著玩的畫面閃爍 driveflicker1228。
 // 12/28：開列車暫停再繼續後鳴笛變慢 driveresume1228。
 // 12/28：開列車音樂音量 drivemusic1228。
 // 12/28：機務段十二股、塗裝與自己開 depot121227、28 款車的車外 driveout1228。
 // 12/28：列車外觀照實車重做、自由模式的 N700ST trainlook1228、n700st1228。
+// 12/28：挑戰的成績分享圖 driveshare1228。
 // 12/28：月台上車停頓縮短、起站車先開門 platformboard1228。
 // 12/28 併 depot121227、driveout1228
 // 12/28：台鐵收掉的車不再冒出來 traghost1228。
@@ -402,9 +403,28 @@ const widths = [360, 375, 414, 768];
 // 12/28：開列車的音樂音量好調、鳴笛不再壓低音樂 drivemusic1228。
 // 12/28：支線小站照實景、捷運號誌 branchst1228。
 // 12/28：開列車暫停再繼續後鳴笛不再慢半拍 driveresume1228。
+// 12/28：車外視角的電車線 outsidewire1228。
 // 12/28：開車鈕補齊 drivebtn1228、雪橇卡住 sleighfreeze1228。
-// v1228h 併入主線的 driveflicker1228（v1228g）
-const expectedHistoryCount = 945;
+// 12/28：排行榜的名字自己挑 rankname1228。
+// 12/28：台鐵主線小站照實景 mainstations1228。
+// 12/28：手機上下台鐵的等待變短 trawait1228。
+// 12-28 台鐵其餘 192 站月台
+// 12/28：黑橘機車與客車改用車種名稱 blackorange1228。
+// 12-28 車外視角的電車線
+// 12/28：旁邊的車與進站的車換新車身 nearlook1228。
+// 12/29：開列車本週挑戰一週三題 driveweek1229、到站就結算 drivefinish1229。
+// 12/28：開列車的評等十二等與評語 drivesay1228。
+// 12/29：停錯股道的九站 ninetracks1229。
+// 12/29：全台大樓照各地照片重畫 towers1229。
+// v1229a 併入 v1228h（主線 driveflicker1228）
+// 12/29：自己設計列車 traindesign1229、台灣貨車 freight1229。
+// v1229a 併入 traindesign1229、freight1229
+// 12/29：側線停放的車與貨列 parked1229。
+// 12/28：最愛的搜尋車站、台南重播手機按鈕、營運整理過期事項 smallfix1228。
+// 12/28：各頁面照設計規範改版 design1228。
+// 12/29：高雄輕軌凱旋武昌站換成照實際樣子做的車站 c35station1229。
+// 12/29：高捷七站月台平面轉正、長椅離開樓梯口 krtcplat1229。
+const expectedHistoryCount = 966;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

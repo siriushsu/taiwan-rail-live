@@ -2,7 +2,7 @@
 import { home } from '../core/app.js';
 
 const LANGS = ['zh-TW', 'en', 'ja', 'ko'];
-const FILES = ['menu', 'main', 'controls', 'hud', 'safety', 'lessons', 'score', 'steps', 'greet', 'intro', 'unlock', 'rank', 'why', 'mirror', 'stopcue', 'arrive', 'desk', 'music', 'announce', 'duty', 'tour', 'account', 'sideways', 'free', ...(home ? ['app'] : [])];
+const FILES = ['menu', 'main', 'controls', 'hud', 'safety', 'lessons', 'score', 'say', 'steps', 'greet', 'intro', 'unlock', 'rank', 'why', 'mirror', 'stopcue', 'arrive', 'desk', 'music', 'announce', 'duty', 'freight', 'tour', 'account', 'sideways', 'free', ...(home ? ['app'] : [])];
 
 function detect() {
   const pick = value => {
@@ -20,6 +20,9 @@ export const lang = detect();
 const at = LANGS.indexOf(lang);
 const words = {};
 export const register = dict => Object.assign(words, dict);
+// 拉貨車的那一趟：有「鍵.freight」的字改用它（不講乘客與開門）
+let freight = false;
+export const cargo = on => { freight = !!on; };
 
 // 放在 App 裡時，離開那顆鈕照從哪裡進來寫
 const OUT = { map: 'app.map', ride: 'app.ride' }[home], AWAY = OUT ? { 'main.back': OUT, 'main.sure.back': `${OUT}.sure`, 'result.back': OUT, 'intro.back': OUT, 'menu.home': OUT } : home ? { 'menu.home': 'app.more' } : {};
@@ -33,7 +36,7 @@ const josa = (text) => text.replace(/([가-힣A-Z0-9]’|\d)(으로|로|은|는|
 const stick = (text) => (lang === 'ko' ? text.replace(/’(?=[가-힣])/g, '’\u2060') : text);   // 助詞跟著引號裡的字，不另起一行
 
 export function t(key, vars) {
-  const row = words[AWAY[key] ?? key];
+  const id = AWAY[key] ?? key, row = (freight && words[`${id}.freight`]) || words[id];
   const text = row ? row[at] ?? row[0] : key;
   // {n} 填數字；{n|run|runs} 是英文單複數，n 是 1 用前面那個
   if (!vars) return stick(text);
@@ -58,14 +61,20 @@ if (at) {
 }
 const names = await import('./menu.js').then(m => m.NAMES, () => ({}));
 
-export function stationName(name) {
-  if (!at) return name;
+function named(name, table, to) {
   const bare = name.replace(/\s*[（(][^（()）]*[)）]$/, '');
   for (const key of [name, bare, bare.replace(/站$/, ''), bare.replace(/臺/g, '台'), bare.replace(/台/g, '臺')]) {
-    const found = stations[key]?.[lang] ?? names[key]?.[at - 1];
+    const found = table[key]?.[LANGS[to]] ?? names[key]?.[to - 1];
     if (found) return found;
   }
   return name;
+}
+export const stationName = name => at ? named(name, stations, at) : name;
+/** 站名牌的第二行：中文、日文配英文，英文、韓文配中文 */
+export async function stationAlias(name) {
+  if (lang === 'en' || lang === 'ko') return name;
+  const { systems } = await (await fetch(new URL('../../i18n/stations.json', import.meta.url))).json();
+  return named(name, Object.assign({}, ...Object.values(systems)), 1);
 }
 
 /** 路線名與系統名。 */

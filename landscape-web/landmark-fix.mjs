@@ -132,3 +132,74 @@ function paifang(b, k) {
     roof(u0, u1, z1, PD, i === 2 ? 4 : 3.2, 1.8);
   }
 }
+
+// 車站模型的外牆顏色照現場照片更正：站 id → 分塊 → 原色名 → 新顏色。glass:false 表示那一片其實是鋁板、不是玻璃。
+const STATION_TINT = {
+  'kaohsiung-main-v1': {
+    // 商場是整棟灰白鋁板，每層一道深色凹槽；旅館是深灰鋼環一層一層繞，中間夾木色直板
+    mall: { '#79a6ab-glass': { hex: '#adb1b3', glass: false }, '#5b6366': { hex: '#a3a8aa' }, '#eef0ef': { hex: '#5f666a' } },
+    hotel: { '#c4864a': { hex: '#80603f' }, '#e2e0da': { hex: '#8b9397' }, '#c9c6bf': { hex: '#6f777b' } }
+  }
+};
+const lin = v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+export function fixStationTint(stations) {
+  for (const s of stations || []) {
+    const table = STATION_TINT[s.id];
+    if (table) for (const lod of Object.values(s.lods)) for (const g of lod?.drawGroups || []) {
+      const to = table[g.component]?.[g.name];
+      if (!to) continue;
+      g.color = [1, 3, 5].map(i => lin(parseInt(to.hex.slice(i, i + 2), 16) / 255));
+      if (to.glass === false) { g.metalness = 0.05; g.roughness = 0.62; delete g.nightEmissive; }
+    }
+  }
+  return stations;
+}
+
+// 新光人壽大樓：圖磚裡的模型外牆是同一個粉紅色。照片上，下半部是米色和棕色石材一層一層橫向相間（棕色對齊窗戶那一列），
+// 上半部淺灰紫，最上面深紫棕。這裡在載入時把石材牆按高度切開上色；遠看的那一份只分三段，不切細帶，免得閃爍。
+const BEIGE = '#a8957f', BROWN = '#7d6457', MID = '#907a69', MAUVE = '#94878a', TOP = '#73595e';
+const BANDS = {
+  'shinkong-landmark-v1': {
+    part: 'stone', podium: 79, crown: 187,
+    // 樓層高 4.9 公尺，窗列從 13.5 公尺起、高 1.7 公尺
+    colorAt(z, fine) { if (z >= 187) return TOP; if (z >= 79) return MAUVE; return !fine ? MID : (((z - 13.1) % 4.9) + 4.9) % 4.9 < 2.45 ? BROWN : BEIGE; },
+    cuts(z0, z1, fine) { const c = [79, 187]; if (fine) for (let z = 13.1 - 4.9 * 3; z < 79; z += 2.45) c.push(z); return c.filter(z => z > z0 + 0.02 && z < z1 - 0.02).sort((a, b) => a - b); }
+  }
+};
+// 回傳換過頂點的網格；span 是那一組面在新索引裡的範圍，tint 是新頂點（編號從 from 起）的顏色。不是這幾棟就回傳 null。
+export function paintBands(id, near, groups, { pos, nor, index }, base) {
+  const T = BANDS[id], g = T && groups.find(x => x.name === T.part);
+  if (!g) return null;
+  const P = [], N = [], C = [], I = [], from = pos.length / 3;
+  const emit = (poly, n, hex) => {
+    const c = [1, 3, 5].map(i => lin(parseInt(hex.slice(i, i + 2), 16) / 255)), k = from + P.length / 3;
+    for (const q of poly) { P.push(...q); N.push(...n); C.push(...c); }
+    for (let i = 2; i < poly.length; i++) I.push(k, k + i - 1, k + i);
+  };
+  // 只留 z 在 lo～hi 之間的部分
+  const clip = (poly, z, keepAbove) => {
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i], b = poly[(i + 1) % poly.length], ia = keepAbove ? a[2] >= z : a[2] <= z, ib = keepAbove ? b[2] >= z : b[2] <= z;
+      if (ia) out.push(a);
+      if (ia !== ib) { const t = (z - a[2]) / (b[2] - a[2]); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, z]); }
+    }
+    return out;
+  };
+  for (let i = g.start; i < g.start + g.count; i += 3) {
+    const v = [0, 1, 2].map(j => index[i + j]), tri = v.map(k => [pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]]), n = [0, 1, 2].map(k => nor[v[0] * 3 + k]);
+    const z0 = Math.min(...tri.map(q => q[2])) - base, z1 = Math.max(...tri.map(q => q[2])) - base;
+    // 塔樓的牆從地面拉到頂，埋在裙樓裡的那一段不必切細
+    const fine = near && z1 < T.podium + 9, cuts = [z0, ...T.cuts(z0, z1, fine), z1];
+    if (z1 - z0 < 0.05) { emit(tri, n, T.colorAt(z0 - 0.1, fine)); continue; }
+    for (let k = 0; k + 1 < cuts.length; k++) {
+      let poly = tri;
+      if (k) poly = clip(poly, cuts[k] + base, true);
+      if (k + 2 < cuts.length) poly = clip(poly, cuts[k + 1] + base, false);
+      if (poly.length > 2) emit(poly, n, T.colorAt((cuts[k] + cuts[k + 1]) / 2, fine));
+    }
+  }
+  const total = from + P.length / 3, p2 = new Float32Array(total * 3), n2 = new Int8Array(total * 3), i2 = new (total > 65535 ? Uint32Array : Uint16Array)(index.length + I.length);
+  p2.set(pos); p2.set(P, pos.length); n2.set(nor); n2.set(N, nor.length); i2.set(index); i2.set(I, index.length);
+  return { pos: p2, nor: n2, index: i2, n: total, from, tint: C, span: new Map([[g, [index.length, I.length]]]) };
+}

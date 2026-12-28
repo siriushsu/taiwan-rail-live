@@ -8,24 +8,16 @@ const STRIDE = 10, FINE = .28, COACH = /coach$|^juguang$|^fuxing$/;
 // 地圖上太細的畫不出來：四條細線併成一條直帶，圓點改成漸層
 const COARSE = { 9: 6, 16: 3 };
 const GRID = []; for (let i = 0; i <= 5; i++) for (let j = 0; j <= 5 - i; j++) GRID.push([i / 5, j / 5, (5 - i - j) / 5]);
-const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), keyOf = (r, g, b) => Math.round(r * 255) << 16 | Math.round(g * 255) << 8 | Math.round(b * 255), numOf = hex => parseInt(hex.slice(1), 16);
+export const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), keyOf = (r, g, b) => Math.round(r * 255) << 16 | Math.round(g * 255) << 8 | Math.round(b * 255), numOf = hex => parseInt(hex.slice(1), 16);
 
 /** 這份設計在地圖上看得出來嗎 */
 export const painted = d => !!d && (d.pattern > 0 || Object.keys(d.paint || {}).length > 0);
-/** 換好色的頂點資料。mesh 是網格名（中間車有 -mid），d 是設計加上 model */
-export function repaint(data, mesh, d) {
-  const id = mesh.replace(/-mid$/, ''), areaOf = new Map(), hue = {}, own = a => d.paint?.[a];
-  for (const [area, [, first, ...rest]] of Object.entries(PARTS[id] || {})) for (const hex of [first, ...rest.flatMap(n => MORE[n] || [])]) if (!areaOf.has(numOf(hex))) areaOf.set(numOf(hex), area);
-  for (const a of ['body', 'band', 'roof', 'face']) hue[a] = own(a) ? rgb(colorAt(d, id, a)) : null;
-  const n = data.length / STRIDE, area = i => areaOf.get(keyOf(data[i * STRIDE + 6], data[i * STRIDE + 7], data[i * STRIDE + 8])) || null, out = new Float32Array(data);
-  const wears = a => d.pattern > 0 && (a === 'body' || a === 'band' && own('band') === 'body');
-  let lo = 9, hi = 0, half = 0;
-  for (let i = 0; i < n; i++) { half = Math.max(half, Math.abs(data[i * STRIDE])); if (area(i) === 'body') { const z = data[i * STRIDE + 2]; if (z < lo) lo = z; if (z > hi) hi = z; } }
-  const box = { half, lo, hi }, two = rgb(colorAt(d, id, 'second')), extra = [], mode = COARSE[d.pattern] ?? d.pattern, nose = mesh === id && !COACH.test(id);
-  const line = mode === 10 && colorAt(d, id, 'line'), three = line && rgb(line);   // 分界的細線在地圖上看不到，只畫三色帶的第二條
+// 又暗又亮的面會被當成車窗，晚上會發光（train-lighting.js 的 prepareWindowLighting），上了漆的面光澤壓低一點
+const matte = (v, o) => { if (v[o + 9] > .7) v[o + 9] = .7; };
+/** 上圖案用的切三角形：box、nose 見 livery-paint.js 的 mask，two 是第二色，three 是三色帶的第二條（沒有就 false） */
+export function coater(pattern, box, nose, two, three) {
+  const mode = COARSE[pattern] ?? pattern;
   const at = v => mask(mode, v[0], v[2], box, .02, nose), at3 = v => (three ? edge(mode, v[0], v[2], box, .02, nose) : 0), mid = (a, b) => a.map((x, k) => (x + b[k]) / 2), far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-  // 又暗又亮的面會被當成車窗，晚上會發光（train-lighting.js 的 prepareWindowLighting），上了漆的面光澤壓低一點
-  const matte = (v, o) => { if (v[o + 9] > .7) v[o + 9] = .7; };
   // 圖案的邊緣切得比原本的三角形細：三個角、三條邊中點和中心蓋得不一樣多，就從最長的一邊對半切。大的三角形多看幾點，不然細的帶子會整條漏掉
   function split(a, b, c, base, put) {
     const ab = far(a, b), bc = far(b, c), ca = far(c, a), long = Math.max(ab, bc, ca);
@@ -38,6 +30,19 @@ export function repaint(data, mesh, d) {
     }
     for (const v of [a, b, c]) { const w = v.slice(), k = at(v), l = at3(v); for (let j = 0; j < 3; j++) { const under = three ? base[j] + (three[j] - base[j]) * l : base[j]; w[6 + j] = under + (two[j] - under) * k; } matte(w, 0); put(w); }
   }
+  return split;
+}
+/** 換好色的頂點資料。mesh 是網格名（中間車有 -mid），d 是設計加上 model */
+export function repaint(data, mesh, d) {
+  const id = mesh.replace(/-mid$/, ''), areaOf = new Map(), hue = {}, own = a => d.paint?.[a];
+  for (const [area, [, first, ...rest]] of Object.entries(PARTS[id] || {})) for (const hex of [first, ...rest.flatMap(n => MORE[n] || [])]) if (!areaOf.has(numOf(hex))) areaOf.set(numOf(hex), area);
+  for (const a of ['body', 'band', 'roof', 'face']) hue[a] = own(a) ? rgb(colorAt(d, id, a)) : null;
+  const n = data.length / STRIDE, area = i => areaOf.get(keyOf(data[i * STRIDE + 6], data[i * STRIDE + 7], data[i * STRIDE + 8])) || null, out = new Float32Array(data);
+  const wears = a => d.pattern > 0 && (a === 'body' || a === 'band' && own('band') === 'body');
+  let lo = 9, hi = 0, half = 0;
+  for (let i = 0; i < n; i++) { half = Math.max(half, Math.abs(data[i * STRIDE])); if (area(i) === 'body') { const z = data[i * STRIDE + 2]; if (z < lo) lo = z; if (z > hi) hi = z; } }
+  const box = { half, lo, hi }, two = rgb(colorAt(d, id, 'second')), extra = [], mode = COARSE[d.pattern] ?? d.pattern, nose = mesh === id && !COACH.test(id);
+  const line = mode === 10 && colorAt(d, id, 'line'), split = coater(mode, box, nose, two, line && rgb(line));   // 分界的細線在地圖上看不到，只畫三色帶的第二條
   for (let t = 0; t < n; t += 3) {
     const a = area(t); if (!a) continue;
     if (!wears(a)) { if (hue[a]) for (let i = t; i < t + 3; i++) { out.set(hue[a], i * STRIDE + 6); matte(out, i * STRIDE); } continue; }

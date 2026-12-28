@@ -4,11 +4,11 @@
 export function mountViewControls({translate:t}) {
   if(window.railViewControls)return;
   const categories=[
-    ['angle','視角','◩',['[data-rail3d="perspective"]','[data-rail3d="camera"]','#followHeadingRow','[data-proxy="immBtn"]','[data-proxy="ambientBtn"]','#viewScenes']],
-    ['map','地圖','▧',['.ri-basemap-row','#landscapeVerRow','[data-rail3d="ground"]','[data-rail3d="inspection"]','#map3dRow','#sunlightRow']],
-    ['train','列車','▰',['[data-rail3d="enabled"]','[data-rail3d="formation"]','[data-rail3d="size"]','[data-rail3d="models"]','#trainTag3dRow','#trainHaloRow','[data-proxy="dirBtn"]','#fictionalRow','#xmasSleighRow','.ri-3d-help']],
-    ['labels','標示','⌖',['[data-act="track"]','#msTracks','[data-proxy="xingBtn"]','[data-proxy="introBtn"]']],
-    ['display','畫面','◐',['[data-act="theme"]','[data-act="fontscale"]','[data-act="panelOpacity"]','[data-proxy="powerBtn"]','[data-proxy="musicBtn"]']]
+    ['angle','視角','eye',['[data-rail3d="perspective"]','[data-rail3d="camera"]','#followHeadingRow','[data-proxy="immBtn"]','[data-proxy="ambientBtn"]','#viewScenes']],
+    ['map','地圖','map',['.ri-basemap-row','#landscapeVerRow','[data-rail3d="ground"]','[data-rail3d="inspection"]','#map3dRow','#sunlightRow']],
+    ['train','列車','train',['[data-rail3d="enabled"]','[data-rail3d="formation"]','[data-rail3d="size"]','[data-rail3d="models"]','#trainTag3dRow','#trainHaloRow','[data-proxy="dirBtn"]','#fictionalRow','#xmasSleighRow','.ri-3d-help']],
+    ['labels','標示','tag',['[data-act="track"]','#msTracks','[data-proxy="xingBtn"]','[data-proxy="introBtn"]']],
+    ['display','畫面','theme',['[data-act="theme"]','[data-act="fontscale"]','[data-act="panelOpacity"]','[data-proxy="powerBtn"]','[data-proxy="musicBtn"]']]
   ];
   const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e;};
   const dock=el('aside','view-dock');dock.id='viewDock';dock.setAttribute('aria-label',t('觀看設定'));
@@ -25,7 +25,7 @@ export function mountViewControls({translate:t}) {
     for(const selector of selectors){const node=more.querySelector(selector);if(node)page.append(node);}
     body.append(page);pages.set(key,page);
     const pair=[];
-    for(const container of[rail,nav]){const b=el('button','view-tab');b.type='button';b.dataset.view=key;b.setAttribute('aria-controls',page.id);b.setAttribute('aria-expanded','false');const symbol=el('span','view-symbol',icon);symbol.setAttribute('aria-hidden','true');b.append(symbol,el('span','',t(name)));b.onclick=()=>{if(opened&&active===key&&container===rail)close();else open(key,b);};container.append(b);pair.push(b);}
+    for(const container of[rail,nav]){const b=el('button','view-tab');b.type='button';b.dataset.view=key;b.setAttribute('aria-controls',page.id);b.setAttribute('aria-expanded','false');const symbol=el('span','view-symbol');symbol.innerHTML='<svg class="ri-icon" focusable="false"><use href="#ri-ui-'+icon+'"></use></svg>';symbol.setAttribute('aria-hidden','true');b.append(symbol,el('span','',t(name)));b.onclick=()=>{if(opened&&active===key&&container===rail)close();else open(key,b);};container.append(b);pair.push(b);}
     buttons.set(key,pair);
   }
   more.querySelector('.ri-3d-settings')?.remove();

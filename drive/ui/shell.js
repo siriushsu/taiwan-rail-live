@@ -42,13 +42,14 @@ export function ask(title, choices, { text, extra, esc } = {}) {
   });
 }
 
-/** 把手上方的小鈕：[名稱, 圖, 動作, 鈕上要不要寫字]。回傳各顆鈕 */
+/** 把手上方的小鈕：[名稱, 圖, 動作, 鍵盤是哪個鍵, 鈕上要不要寫字]。回傳各顆鈕 */
 export function createButtons(host, list) {
   const el = host.appendChild(h('div', { class: 'ds-buttons' }));
-  return Object.fromEntries(list.map(([name, icon, act, worded]) => {
+  return Object.fromEntries(list.map(([name, icon, act, key, worded]) => {
     const b = h('button', { type: 'button', 'aria-label': t(`main.${name}`), title: t(`main.${name}`), 'data-act': name });
     b.innerHTML = icon;
     if (worded) b.append(h('span', null, t(`main.${name}`)));
+    if (key) b.append(h('kbd', null, key));
     b.addEventListener('click', act);
     el.append(b);
     return [name, b];

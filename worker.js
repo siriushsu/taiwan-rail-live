@@ -4493,7 +4493,26 @@ async function driveBook(env) {
 const driveRankRoute = (request, env) => driveRank(request, {
   mode: env.DRIVE_RANK, db: env.DELAY_DB, book: () => driveBook(env),
   net: rateLimitKey(request.headers.get('cf-connecting-ip')), secret: env.TDX_CLIENT_SECRET, limited: () => rateLimited(env.DRIVE_LIMITER, request, true),
+  account: async () => { const m = (request.headers.get('Authorization') || '').match(/^Bearer\s+(.+)$/i); return m && await firebaseUid(env, m[1]); },
+  pay: (uid, points, board, id) => drivePay(env, uid, points, board, id),
 });
+// 本週挑戰前十名的點數。同一筆成績、同一個帳號在同一個榜都只入一次；重送、連按照樣回成功。
+// 領過就把榜上那一列的 start_ms 設成 -1（截止後這一欄沒有別的用途）。只看帳本不夠：刪帳號會把帳本清掉，成績還在榜上，會變成可以再領。
+// 三句同一個交易：帳號列、帳本、記號，中間插不進刪帳號。
+async function drivePay(env, uid, points, board, id) {
+  if (bountyWritesOff(env)) throw new Error('bounty_paused');
+  const db = env.DELAY_DB, now = Date.now(), once = `drive|${board}|`, ref = once + id;
+  await db.batch([
+    bountyAccountStatement(env, uid),
+    db.prepare(
+      "INSERT OR IGNORE INTO chip_ledger (id,actor,kind,delta,ref,day,created_at,unit) SELECT 'adjust|' || ?1, ?2, 'adjust', ?3, ?1, ?4, ?5, 'point'" +
+      ' WHERE EXISTS (SELECT 1 FROM drive_board WHERE board=?7 AND id=?8 AND start_ms>=0)' +
+      " AND NOT EXISTS (SELECT 1 FROM chip_ledger INDEXED BY idx_chip_ledger_actor_day WHERE actor=?2 AND kind='adjust' AND substr(ref,1,length(?6))=?6)"
+    ).bind(ref, uid, points, taipeiDay(now), now, once, board, id),
+    db.prepare("UPDATE drive_board SET start_ms=-1 WHERE board=?1 AND id=?2 AND EXISTS (SELECT 1 FROM chip_ledger WHERE kind='adjust' AND ref=?3)").bind(board, id, ref),
+  ]);
+  return !!await db.prepare("SELECT 1 AS yes FROM chip_ledger WHERE kind='adjust' AND ref=? AND actor=?").bind(ref, uid).first();
+}
 
 // AI 一句話排行程（scripts/trip_ask.mjs）。身分：有通行證＝plus；登入但沒有通行證＝free（checkPlusEntitlement 的 403 也帶 uid）；
 // 沒帶 token 但帶了 X-RI-Device（第 2 版 App 產生的 UUID）＝不登入；兩個都沒有 401 login_required；Firebase／RevenueCat 查不到 503。
@@ -7933,12 +7952,13 @@ const BOUNTY_WHO_SQL = 'COALESCE((SELECT merged_into FROM bounty_points WHERE ac
 // （合併劫持：攻擊者拿還沒出現過的 uid 當來源合併，等於預先佔位；本人第一次帶 Bearer 出現時在這裡收回）。
 // ON CONFLICT 帶 WHERE：列已經是「uid 對、沒有 merged_into」的常態就整句空操作，不為每個請求多寫一列 D1。
 // 冪等；updated_at 沒有任何讀者，所以只在真的改了列時才動它。
-async function bountyEnsureAccount(env, uid) {
-  await env.DELAY_DB.prepare(
+const bountyEnsureAccount = (env, uid) => bountyAccountStatement(env, uid).run();
+function bountyAccountStatement(env, uid) {
+  return env.DELAY_DB.prepare(
     'INSERT INTO bounty_points (actor,uid,points,merged_into,updated_at) VALUES (?,?,0,NULL,?)' +
     ' ON CONFLICT(actor) DO UPDATE SET uid = excluded.uid, merged_into = NULL, updated_at = excluded.updated_at' +
     ' WHERE bounty_points.uid IS NOT excluded.uid OR bounty_points.merged_into IS NOT NULL'
-  ).bind(uid, uid, Number(env.BOUNTY_NOW) || Date.now()).run();
+  ).bind(uid, uid, Number(env.BOUNTY_NOW) || Date.now());
 }
 
 // 解析這一次請求「以誰的身分」寫入。回 { who }（用這個 key 讀寫）或 { res }（直接把這個錯誤回應丟給客戶端）。
@@ -9454,6 +9474,8 @@ async function bountyPurgeUid(env, uid, deviceActor) {
   // 島民證兌換紀錄與許願票（schema/0030）：只有帳號（Bearer）才寫得進去，照 uid 刪。只刪、不回報（回傳的欄位不變）；票數跟著少（契約 9.4）。
   add('passRedeems', db.prepare('DELETE FROM pass_redeems INDEXED BY idx_pass_redeems_actor WHERE actor=?').bind(uid));
   add('wishVotes', db.prepare('DELETE FROM wish_votes INDEXED BY idx_wish_votes_actor WHERE actor=?').bind(uid));
+  // 開列車本週挑戰先登入保留的成績（schema/0039）：只刪「這筆是誰的」，榜上那一列照舊匿名留著。只刪、不回報。
+  add('driveKeep', db.prepare('DELETE FROM drive_keep WHERE uid=?').bind(uid));
   if (await notifySchema(db)) {
     add('notify', db.prepare(`DELETE FROM bounty_notify_devices WHERE actor IN (SELECT ? UNION ALL ${sub})`).bind(uid, uid));
     if (dev) add('notify', db.prepare('DELETE FROM bounty_notify_devices WHERE actor=? AND account=0' + notElsewhere).bind(dev, dev, uid));

@@ -3,9 +3,9 @@ import { maker } from './dress.mjs';
 
 const STEEL = 0xb9bfc3, DARK = 0x8d959a, GAP = .57;
 
-export function addBenches({ T, scene, world, grid, side, wells, at, wave }) { // at：照實際平面，背靠背擺在這幾個位置；wave：橫擺的波浪形石椅，沒有椅背，兩頭各坐一個人
+export function addBenches({ T, scene, world, grid, side, wells, pits, at, wave, mid = 0 }) { // pits：照平面蓋的站，往樓下的梯井從哪到哪（這時還沒登記成不能走）； at：照實際平面，背靠背擺在這幾個位置；mid：貼著外側放的那幾張，從這裡往兩頭擺；wave：橫擺的波浪形石椅，沒有椅背，兩頭各坐一個人
   const K = maker(T, world), list = [], { free, width, reach, mark } = grid;
-  const mouth = s => (wells || []).some(w => (w.s - s) * w.dir > -.5 && (w.s - s) * w.dir < 3.2); // 樓梯口前面留空
+  const mouth = s => (wells || []).some(w => (w.s - s) * w.dir > -.5 && (w.s - s) * w.dir < 3.2) || (pits || []).some(([a, b]) => s > a - 2.4 && s < b + 2.4); // 樓梯口前面留空、梯井上不擺
   const roomy = (s, j, way) => { for (let a = -1.5; a <= 1.5; a += .25) for (const b of [-.5, -.25, 0, .25, .5]) if (!free(s + a, j + b)) return false; return [-.8, 0, .8].every(a => [.75, 1.1].every(b => free(s + a, j - way * b))); };
   const chair = (s, j, way, slim = false) => { // slim：窄月台，椅子前面少佔一點，人才過得去
     const f = -way; // 椅背在人的背後
@@ -35,8 +35,8 @@ export function addBenches({ T, scene, world, grid, side, wells, at, wave }) { /
   }
   // 太窄或太短的月台：椅子貼著外側放，人從前面過
   const cell = reach * 2 / grid.ns, open = (s, j) => j < width(s) - .02 && !grid.block[Math.floor((s + reach) / cell) * grid.nj + Math.floor(j / cell)], snug = (s, j) => { for (let a = -1.2; a <= 1.2; a += .2) for (const b of [-.24, 0, .2]) if (!open(s + a, j + b)) return false; return [-.8, 0, .8].every(a => free(s + a, j - .6)); };
-  if (!list.length) for (let d = 3; d < reach - 1.8 && put.length < 6; d += .5) for (const s of [d, -d]) {
-    if (put.some(x => Math.abs(x - s) < 9) || mouth(s)) continue;
+  if (!list.length) for (let d = 3; d < reach - 1.8 + Math.abs(mid) && put.length < 6; d += .5) for (const s of [mid + d, mid - d]) {
+    if (Math.abs(s) >= reach - 1.8 || put.some(x => Math.abs(x - s) < 9) || mouth(s)) continue;
     for (const k of [.28, .36, .42, .5, .6, .8]) if (snug(s, width(s) - k)) { chair(s, width(s) - k, 1, true); put.push(s); break; }
   }
   if (!list.length) return list;

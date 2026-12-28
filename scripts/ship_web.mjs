@@ -317,6 +317,10 @@ try {
   const tunnelRows = spawnSync('node', [path.join(wt, 'scripts', 'verify_ride_tunnel_rows.mjs')], { cwd:wt, encoding:'utf8' });
   process.stdout.write(tunnelRows.stdout || ''); process.stderr.write(tunnelRows.stderr || '');
   if (tunnelRows.status !== 0) fail('列車視角的隧道高度跟線形對不上，車開到那裡車窗會停住（單獨重跑：node scripts/verify_ride_tunnel_rows.mjs）');
+  // 到月台坐坐：車門開哪一側由車窗那邊決定，月台擺哪一側在站的平面檔，兩邊分開改，各自的檢查都過，合在一起車門會開在沒有月台的那一側
+  const seatSides = spawnSync('node', [path.join(wt, 'scripts', 'verify_ride_seat_sides.mjs')], { cwd:wt, encoding:'utf8' });
+  process.stdout.write(seatSides.stdout || ''); process.stderr.write(seatSides.stderr || '');
+  if (seatSides.status !== 0) fail('到月台坐坐（台鐵）有方向的車門開在沒有月台的那一側，或車配到別座月台（單獨重跑：node scripts/verify_ride_seat_sides.mjs）');
   // 開列車靠車包裡的幾個接點接手駕駛；車包重做後少一個，車就開不動
   const driveHooks = spawnSync('node', [path.join(wt, 'scripts', 'check_drive_hooks.mjs')], { cwd:wt, encoding:'utf8' });
   process.stdout.write(driveHooks.stdout || driveHooks.stderr || '');

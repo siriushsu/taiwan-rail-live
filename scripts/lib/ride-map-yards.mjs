@@ -68,6 +68,20 @@ export function section(L, s) {
   const p = L.at(s), f = L.at(s + 5), b = L.at(s - 5), dx = f[0] - b[0], dy = f[1] - b[1], r = Math.hypot(dx, dy) || 1;
   return {s, E: p[0], N: p[1], h: p[2], cs: dy / r, sn: -dx / r, tx: dx / r, ty: dy / r};
 }
+// 本線往旁邊搬過的地方（realign_ride_lines.mjs、reroute_ride_stops.mjs），搬之前的中心線：{線路: [[起點里程, [[東, 北]…]]…]}，每 CENTRE 公尺一點。
+// 車包裡的側線、月台記的是「離本線幾公尺」，本線搬了要用搬之前的中心線才換算得回來。
+const CENTRE = 10, centresFile = root => root + '/scripts/fixtures/ride-moved-centres.json';
+const readCentres = root => fs.existsSync(centresFile(root)) ? JSON.parse(fs.readFileSync(centresFile(root), 'utf8')) : {};
+export function keepCentre(root, id, a, b, at) {
+  const all = readCentres(root), n = Math.ceil((b - a) / CENTRE), pts = Array.from({length: n + 1}, (_, i) => at(a + i * CENTRE).slice(0, 2).map(v => Math.round(v * 100) / 100));
+  all[id] = [...(all[id] || []).filter(([s, p]) => s + (p.length - 1) * CENTRE < a || s > b), [Math.round(a * 100) / 100, pts]].sort((p, q) => p[0] - q[0]);
+  fs.writeFileSync(centresFile(root), '{\n' + Object.keys(all).sort().map(k => JSON.stringify(k) + ':' + JSON.stringify(all[k])).join(',\n') + '\n}\n');
+}
+// 回傳搬之前的那條線（moved 是搬過的各段里程）；沿線 from～to 沒有搬過就是 null
+export function beforeMove(root, L, from, to) {
+  const list = (L.centres ??= readCentres(root)[L.id] || []).filter(([s, p]) => s < to && s + (p.length - 1) * CENTRE > from); if (!list.length) return null;
+  return {...L, axis: null, moved: list.map(([s, p]) => [s, s + (p.length - 1) * CENTRE]), at: s => { const v = list.find(([a, p]) => s >= a && s <= a + (p.length - 1) * CENTRE); if (!v) return L.at(s); const x = (s - v[0]) / CENTRE, i = Math.min(v[1].length - 2, Math.floor(x)), [p, q] = [v[1][i], v[1][i + 1]]; return [p[0] + (q[0] - p[0]) * (x - i), p[1] + (q[1] - p[1]) * (x - i), ...L.at(s).slice(2)]; }};
+}
 export const typeAt = (L, s) => L.types[L.runs[find(L.runs, s, 0)][2]];
 // 主程式的 neighbors()。這是候選清單，真正會不會畫另由 drawable() 判斷。
 // 高度照主程式畫出來的樣子：同一種結構、同一層的鄰股，離本線 7.2 m 內跟本線同高，到 12.2 m 平滑回到自己的高度。
@@ -185,6 +199,7 @@ export function groundBeside(ground, t, rows) {
 export async function loadNetwork(root) {
   const {withDirectionalTracks} = await import(root + '/rail-3d/physical/directional-tracks.js'), {withVerifiedSidings} = await import(root + '/rail-3d/physical/verified-sidings.js'), {classifyRailStructure} = await import(root + '/rail-3d/physical/structure-kind.js');
   const read = f => JSON.parse(fs.readFileSync(root + '/rail-3d/physical/' + f, 'utf8')), pack = withVerifiedSidings(withDirectionalTracks(read('network.json')));
+  const more = root + '/scripts/fixtures/ride-parked-network.json'; if (fs.existsSync(more)) pack.ways = [...pack.ways, ...JSON.parse(fs.readFileSync(more, 'utf8')).ways];   // 只有停著車的基地用得到的股道
   const profiles = read('level-profiles.json').entries, ways = new Map(), nodes = new Map();
   for (const w of pack.ways) {
     if (w.system !== 'tra_sched' || w.tags?.gauge && w.tags.gauge !== '1067') continue;
@@ -203,8 +218,8 @@ export function heightAt(way, d) {
   return v[i] + (v[i + 1] - v[i]) * Math.max(0, Math.min(1, (d - D[i]) / (D[i + 1] - D[i] || 1)));
 }
 // 七天使用清單：{wayId: [[起段, 迄段], …]}（含頭含尾），段號是 way 節點間的序號。
-export function usedSet(file) {
-  const out = new Map(); for (const [id, ranges] of Object.entries(JSON.parse(fs.readFileSync(file, 'utf8')).ways)) { const s = new Set(); for (const [a, b = a] of ranges) for (let i = a; i <= b; i++) s.add(i); out.set(id, s); }
+export function usedSet(...files) {
+  const out = new Map(); for (const [id, ranges] of files.flatMap(file => Object.entries(JSON.parse(fs.readFileSync(file, 'utf8')).ways))) { const s = new Set(); for (const [a, b = a] of ranges) for (let i = a; i <= b; i++) s.add(i); out.set(id, s); }
   return out;
 }
 
@@ -386,11 +401,11 @@ export function sceneTracks(t, net, chains, table, {from = -BACK, to = t.length 
 }
 
 // 地圖停車的地方離車窗站點超過 60 m，月台就搬過去（trip/feed.mjs 的 FAR）。points＝停車點（TM2），回傳第 k 站的月台要搬多遠；不是停這一站的略過
-export function seats(L, k, points) {
+export function seats(L, k, points, snap = 60) {
   const {s} = L.stations[k], c = L.at(s), out = [];
   for (const [E, N] of points) {
     if (Math.hypot(E - c[0], N - c[1]) > 500) continue; const q = project(L, E, N, s, 800), d = q.s - s;
-    if (q.d <= 60 && Math.abs(d) <= 500 && !L.stations.some(o => Math.abs(q.s - o.s) < Math.abs(d) - 1)) out.push(Math.abs(d) > 60 ? d : 0);
+    if (q.d <= 60 && Math.abs(d) <= 500 && !L.stations.some(o => Math.abs(q.s - o.s) < Math.abs(d) - 1)) out.push(Math.abs(d) > snap ? d : 0);
   }
   return out;
 }

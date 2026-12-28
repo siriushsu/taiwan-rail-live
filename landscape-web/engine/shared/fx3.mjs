@@ -1,5 +1,6 @@
 import { TW2 } from "./tw2.mjs";
 import { ST, STM, ST_CAND } from "./tw2-roof.mjs";
+import { TOWER_GLSL } from "./tw-towers.mjs";
 export const FX3_ALL = ["roof", "facade", "ground", "glass", "far", "land"];
 export const FX3_CHEAP = ["roof", "facade", "glass", "far"];
 export function parseFx3(params, coarse) {
@@ -168,7 +169,7 @@ export function fx3FacadePatch(sh, F) {
   }
   if (F.facade) {
     need("  // 樓層飾帶\n", `  // 第 116 包（fx3 facade）：樓板線、凹陽台、雨遮、窗下水痕、騎樓；依透天／公寓／華廈／大樓不同配方
-  if (!fHall && !fTemple && !fSchool && !fWood && F > 1.5 && finish < 6.5) {
+  if (twSt < .5 && !fHall && !fTemple && !fSchool && !fWood && F > 1.5 && finish < 6.5) {
     bool fTH = twBit(flags, 16384.), fLow = twBit(flags, 32768.), hiR = F > 11.5; float dz = v - z0;
     float fdA = 1. - smoothstep(.05, .2, px), fdB = 1. - smoothstep(.2, .8, px), nit = 1. - .6 * uNight;
     if (k > .5 && !side) {
@@ -204,12 +205,12 @@ export function fx3FacadePatch(sh, F) {
   }
   // 樓層飾帶
 `);
-    if (TW2.arcade) need("if (k < .5 && commercial && !fQuiet && (fTH || fLow || F < 12.)) {", "if (k < .5 && commercial && !fQuiet && (fTH || fLow || F < 12.) && vRn.y < 14.5) {");
+    if (TW2.arcade) need("if (k < .5 && commercial && !fQuiet && (fTH || fLow || F < 12.)) {", "if (k < .5 && commercial && !fQuiet && (fTH || fLow || F < 12.) && (vRn.y < 14.5 || vRn.y > 15.5)) {");
   }
   if (F.glass && s.includes("col = mix(col, gIn, glass);")) {
     need("col = mix(col, gIn, glass);", `{ float pu = fract(cu * (1. + cw)), pxC = px / max(bw / (1. + cw), .3), fdG = 1. - smoothstep(.04, .25, pxC);
     float hP = twH3(vec3(j * 2. + floor(cu * 2.) * cw, k, seed + 19.)); gIn *= mix(vec3(1.), mix(vec3(.82, .9, .95), vec3(1.12, 1.08, 1.02), hP), .6 + .4 * cw);
-    if (cw > .5) { float span = smoothstep(.83, .86, cv) * mix(1., .6, 1. - fdG); gIn = mix(gIn, vec3(.035, .045, .055), span);
+    if (cw > .5 && twSt < .5) { float span = smoothstep(.83, .86, cv) * mix(1., .6, 1. - fdG); gIn = mix(gIn, vec3(.035, .045, .055), span);
       float mull = max(1. - smoothstep(.0, .025 + pxC * .5, min(pu, 1. - pu)), 1. - smoothstep(.0, .02 + pxC * .5, min(cv, abs(cv - .85)))) * fdG; gIn = mix(gIn, vec3(.42, .44, .45), mull * .85); } }
   col = mix(col, gIn, glass);`);
     need("rough = mix(rough, mix(.16, .07, cw), glass); metal = mix(0., mix(.25, .55, cw), glass);", "rough = mix(rough, mix(.12, .035, cw), glass); metal = mix(0., mix(.3, .72, cw), glass);");
@@ -467,20 +468,22 @@ export function fx3SimplePatch(m, F) {
       if (!src.includes(a)) throw Error("第 117 包簡化建物對不上：" + a.slice(0, 50));
       return src.replace(a, b);
     };
-    v = need(v, "#include <common>", "#include <common>\nattribute vec4 aFar; varying vec4 vX3; varying float vX3F; varying vec3 vX3W; varying vec3 vX3N;");
+    v = need(v, "#include <common>", "#include <common>\nattribute vec4 aFar; varying vec4 vX3; varying float vX3F; varying vec3 vX3W; varying vec3 vX3N; varying float vX3U;");
     v = need(v, "#include <beginnormal_vertex>", `#include <beginnormal_vertex>
-  { vec4 xa = aFar * 127.; float xw = floor(xa.w + .5), xc = floor(color.a * 255. + .5); vX3F = 0.;
+  { vec4 xa = aFar * 127.; float xw = floor(xa.w + .5), xc = floor(color.a * 255. + .5); vX3F = 0.; vX3U = 0.;
     if (xw < -.5) { vX3 = vec4(xa.x / 127., xa.z / 127., -xw - 1., xc); objectNormal = vec3(0., 1., 0.);${TW2.stair || TW2.heli ? " vX3F = xa.y;" : ""} }
-    else { vX3F = xa.y; vX3 = vec4(0., 0., -1. - xw, xc); objectNormal = normalize(vec3(objectNormal.x, 0., objectNormal.z) + vec3(1e-6, 0., 0.)); }
+    else { vX3F = xa.y; vX3 = vec4(0., 0., -1. - xw, xc); objectNormal = normalize(vec3(objectNormal.x, 0., objectNormal.z) + vec3(1e-6, 0., 0.));
+      // 大樓（低四位有款式）：x 存的是牆的方位角，z 是開間座標
+      if (mod(xw, 16.) > .5) { float an = xa.x / 127. * 3.14159265; objectNormal = vec3(cos(an), 0., sin(an)); vX3U = floor(xa.z + .5); } }
     vX3N = objectNormal; }`);
     v = need(v, "#include <begin_vertex>", "#include <begin_vertex>\nvX3W = (modelMatrix * vec4(transformed, 1.)).xyz;");
     s = need(s, "#include <common>", `#include <common>
-varying vec4 vX3; varying float vX3F; varying vec3 vX3W; varying vec3 vX3N; uniform vec3 uSun3;
+varying vec4 vX3; varying float vX3F; varying vec3 vX3W; varying vec3 vX3N; varying float vX3U; uniform vec3 uSun3;
 float x3H(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float x3N(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(x3H(i), x3H(i + vec2(1., 0.)), f.x), mix(x3H(i + vec2(0., 1.)), x3H(i + 1.), f.x), f.y); }
 // 抗鋸齒的 [a,b] 方框（w＝這個座標一個像素的寬）
 float x3Box(float x, float a, float b, float w){ w = max(w, 1e-4); return clamp((min(x + w * .5, b) - max(x - w * .5, a)) / w, 0., 1.); }
-float x3Rough = -1., x3Metal = 0.;${TW2.stair || TW2.heli ? TW2_GLSL : ""}`);
+float x3Rough = -1., x3Metal = 0.;${TOWER_GLSL}${TW2.stair || TW2.heli ? TW2_GLSL : ""}`);
     s = need(s, "#include <roughnessmap_fragment>", `{ float dayK = smoothstep(-.02, .15, uSun3.y);
   if (vX3.z > -.5) {
     // ---- 屋頂：底色（worker 已乘每棟色調）×fr；女兒牆暗邊；中央樓梯間；浪板的分片；低頻風化 ----
@@ -503,6 +506,17 @@ float x3Rough = -1., x3Metal = 0.;${TW2.stair || TW2.heli ? TW2_GLSL : ""}`);
       else ` : ""}if (rt > .5 && rt < 1.5 && L > 4. && W > 3.) { float st = x3Box(p.x, -1.7, 1.7, px) * x3Box(p.y, -1.4, 1.4, px); c = mix(c, diffuseColor.rgb * 1.08 + .02, st * .8 * (1. - smoothstep(1.2, 3.5, px))); }
     }
     diffuseColor.rgb = c;
+  } else if (mod(-vX3.z - 1., 16.) > .5) {
+    // ---- 大樓：款式跟近景同一套（shared/tw-towers.mjs）----
+    float st = floor(mod(-vX3.z - 1., 16.) + .5), sd = vX3.w / 255., Fl = vX3F; vec3 N = normalize(vX3N), c, gM; float g, u = dot(vX3W.xz, vec2(-N.z, N.x));
+    twTower(st, sd, diffuseColor.rgb * ${f(T.fw / 0.78)}, vX3U, Fl, 999., max(vec2(fwidth(vX3U), fwidth(Fl)), 1e-4), c, g, gM);
+    if (st < 14.5 && Fl < 1.) { c = mix(c, vec3(.16, .155, .15), .7); g = .35; }
+    float pxT = max(length(fwidth(vX3W.xz)), .02), fdN = 1. - smoothstep(2., 7., pxT); bool cur = st > 5.5 && st < 6.5;
+    c *= 1. - (.16 * (x3N(vec2(u * .13, Fl * .55) + sd * 17.) - .5) + .2 * (x3N(vec2(u * .9 + sd * 9., Fl * .06)) * x3N(vec2(u * .21, sd * 5.)) - .25)) * fdN;
+    c *= mix(.8, 1., smoothstep(0., 2.6, Fl + step(14.5, st) * 9.));
+    vec3 V = normalize(cameraPosition - vX3W); float fr = pow(1. - max(dot(V, N), 0.), 3.); vec3 sky = mix(vec3(.30, .40, .50), vec3(.55, .62, .70), x3H(vec2(sd * 13., floor(Fl)))) * dayK;
+    diffuseColor.rgb = mix(c, mix(gM, sky, (cur ? .14 : .12) + .45 * fr), g);
+    if (cur) { x3Rough = .3; x3Metal = .2; } else x3Rough = mix(.9, .45, g);
   } else {
     // ---- 牆：每層的窗帶、開間；透天雨遮線、一樓店面或車庫；大樓板緣；帷幕牆偏天空色 ----
     float code = floor((-vX3.z - 1.) / 16. + .01), sd = vX3.w / 255., Fl = vX3F;

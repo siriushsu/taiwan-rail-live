@@ -356,8 +356,8 @@ for (const eng of ENGINES) {
       `地圖停靠=${s.mapDwellName || '行進中'} 時速=${s.kmh.toFixed(0)} 狀態列「${s.dom.status}」下一站「${s.dom.next}」`);
     ck(s.mapDwell === true && s.mapDwellName === B.targetName,
       `B0 前置成立：地圖上的車確實停在 ${B.targetName}`);
-    ck(/^⏸ 停靠 /.test(s.dom.status || '') && (s.dom.status || '').includes(B.targetName),
-      `B1 狀態列為「⏸ 停靠 ${B.targetName}」而非「▶ 行進中」`);
+    ck(/^停靠 /.test(s.dom.status || '') && (s.dom.status || '').includes(B.targetName),
+      `B1 狀態列為「停靠 ${B.targetName}」而非「行進中」`);
     ck(s.dom.next === B.nextStopName,
       `B2 下一站為 ${B.nextStopName}（該站的下一站），實得「${s.dom.next}」`);
     ck(Math.round(s.kmh) === 0, `B3 面板時速讀數 0（與停靠一致），實得「${s.dom.spd}」`);

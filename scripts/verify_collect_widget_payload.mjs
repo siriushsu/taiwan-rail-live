@@ -775,12 +775,12 @@ async function nearbyCity(page, city) {
   }) : null;
   return { n, rows, info };
 }
-async function stampCity(page, city) { // 真的點那一列的「蓋章」鈕；鈕停用（兩座的鍵相撞時，第二座會顯示「今天已蓋 ✓」）就不點，讓呼叫端的 rowOk 判準記成 FAIL，不要卡 8 秒逾時、整支腳本崩潰
+async function stampCity(page, city) { // 真的點那一列的「蓋章」鈕；鈕停用（兩座的鍵相撞時，第二座會顯示「今天已蓋」）就不點，讓呼叫端的 rowOk 判準記成 FAIL，不要卡 8 秒逾時、整支腳本崩潰
   const r = await nearbyCity(page, city);
   if (r.n === 1 && r.info && !r.info.disabled) await r.rows.first().locator('.nx-ck').click({ timeout: 8000 });
   return r;
 }
-const rowOk = (r, label, btn) => r.n === 1 && !!r.info && r.info.label === label && (btn instanceof RegExp ? btn.test(r.info.btn || '') : r.info.btn === btn) && r.info.disabled === (btn === '今天已蓋 ✓');
+const rowOk = (r, label, btn) => r.n === 1 && !!r.info && r.info.label === label && (btn instanceof RegExp ? btn.test(r.info.btn || '') : r.info.btn === btn) && r.info.disabled === (btn === '今天已蓋');
 async function cityChecks(id, page, group, p, want) {
   const entries = await page.evaluate(() => { try { return JSON.parse(localStorage.getItem('trainmap-checkins-v1')).st; } catch (e) { return null; } });
   const keys = Object.keys(entries || {}).sort();
@@ -816,7 +816,7 @@ async function cityChain(group) {
   ok(`${tag} S3 兩座都蓋：蓋章後 6 秒內送出新的一包`, !!got);
   if (got) { await cityChecks(`S3 兩座都蓋[${group}]`, page, group, got.payload, CITY_WANT.both); before = await count(page); }
   const rc = await nearbyCity(page, CITY.taichung), rp = await nearbyCity(page, CITY.taipei);
-  ok(`${tag} 兩座都蓋之後，兩列的蓋章鈕都是「今天已蓋 ✓」且停用`, rowOk(rc, '台中捷運', '今天已蓋 ✓') && rowOk(rp, '台北捷運', '今天已蓋 ✓'), `台中 ${JSON.stringify(rc.info)}／台北 ${JSON.stringify(rp.info)}`);
+  ok(`${tag} 兩座都蓋之後，兩列的蓋章鈕都是「今天已蓋」且停用`, rowOk(rc, '台中捷運', '今天已蓋') && rowOk(rp, '台北捷運', '今天已蓋'), `台中 ${JSON.stringify(rc.info)}／台北 ${JSON.stringify(rp.info)}`);
   if (group === 'all') {
     // R 帳號同步的真實合併路徑（accountSyncTxn 用的同一串函式：checkinsToCollections → userDataNormalizeCollection →
     // userDataMergeCollection → collectionsToCheckins）：本機有台北＋台中兩枚，雲端是舊版 App 來的、只有 metro|市政府（n 較大、時間較新）。

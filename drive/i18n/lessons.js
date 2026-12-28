@@ -27,6 +27,12 @@ export default {
   'coach.goal.greet': ['鳴笛打招呼 {n} 次', 'Say hello with the horn {n} {n|time|times}', '警笛であいさつを{n}回', '경적으로 {n}번 인사'],
   'coach.goal.slow': ['指定地點慢慢過：{n} km/h 以下', 'Pass the marked spot at {n} km/h or less', '指定の場所は{n}km/h以下で通過', '지정 장소는 {n}km/h 이하로 통과'],
   'coach.goal.cup': ['杯子裡至少剩 {n} 成', 'Keep at least {n}0% in the cup', 'コップの中身を{n}割以上残す', '컵에 {n}0% 이상 남기기'],
+  'coach.spill': ['水灑出來了，剩 {n}%。加速和煞車慢慢來', 'Water spilled, {n}% left. Go easy on power and brake', '水がこぼれました。残り{n}%。加減速はゆっくりと', '물이 쏟아졌어요. {n}% 남음. 가속과 제동은 천천히'],
+  'coach.broke': ['沒守住：{goal}', 'Missed: {goal}', '未達成：{goal}', '놓쳤어요: {goal}'],
+  'coach.now.cup': ['現在 {n}%', '{n}% now', 'いま{n}%', '지금 {n}%'],
+  'coach.now.stop': ['最多差 {d}', '{d} off at most', '最大{d}のずれ', '최대 {d} 차이'],
+  'coach.now.ontime': ['都準點', 'all on time', 'すべて定刻', '모두 정시'],
+  'coach.now.late': ['最多晚 {n} 秒', '{n} s late at most', '最大{n}秒遅れ', '최대 {n}초 늦음'],
   'coach.goal.zone.from': ['{at} 開出後：{rule}', 'After {at}: {rule}', '{at}発車後：{rule}', '{at} 출발 후: {rule}'],
   'coach.goal.zone.to': ['進 {at} 前：{rule}', 'Approaching {at}: {rule}', '{at}進入前：{rule}', '{at} 진입 전: {rule}'],
 

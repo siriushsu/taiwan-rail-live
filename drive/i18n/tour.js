@@ -73,7 +73,7 @@ export default {
   'tour.act.levers.hide': ['把下面的大把手收小，改用滑鼠拉駕駛台上的那幾支', 'Shrinks the big levers at the bottom. Drag the ones in the cab instead', '下の大きなレバーを小さくします。運転台のレバーをマウスで動かせます', '아래의 큰 레버를 작게 접어요. 운전대의 레버를 마우스로 끌면 돼요'],
   'tour.act.pause': ['車停住。可以改設定、重開一趟，或回選單', 'Stops everything. Change settings, restart or go to the menu', '止めて、設定変更・やり直し・メニューへ', '멈추고 설정 변경, 다시 시작, 메뉴로'],
   'tour.act.view': ['換一個位置看：駕駛室、車頭、車外、車廂', 'Look from somewhere else: cab, front, outside or saloon', '見る場所を変えます。運転室、前面、車外、客室', '보는 자리를 바꿔요. 운전실, 전면, 차량 밖, 객실'],
-  'tour.act.fast': ['還有得等的時候讓時間走快一點，該動手前會自己變回來', 'Speeds up time while you wait. It returns to normal before you need to act', '待つ間、時間を早送りします。操作の前に元へ戻ります', '기다리는 동안 시간을 빨리 돌려요. 조작할 때가 되면 돌아와요'],
+  'tour.act.fast': ['讓時間走快一點，按一下換 2、4、8 倍。該動手前會自己放慢，做完再接著快', 'Makes time run faster. Each press goes to ×2, ×4, ×8. It slows down before you need to act, then speeds up again', '時間を速めます。押すたびに2・4・8倍。操作の前に自動で戻り、終わるとまた速くなります', '시간을 빠르게 해요. 누를 때마다 2·4·8배. 조작할 때가 되면 느려졌다가 다시 빨라져요'],
 
   // 駕駛台上的錶、燈、鈕、螢幕
   'tour.cab.speed': ['車速錶', 'Speedometer', '速度計', '속도계'],

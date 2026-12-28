@@ -678,6 +678,42 @@ cars: {
     "ja": "これは日本の新幹線0系の21-5035号車で、台湾高速鉄道の台南駅前にある「花魁車地景公園」に展示されています。0系は世界で最初の高速鉄道車両で、日本国外にあるのは世界でも2両だけです。うち1両は2001年にイギリスの鉄道博物館へ寄贈され、もう1両がこの車両で、台湾高速鉄道が建設中の2004年に台湾へ導入し、建築限界を測る工事用の車両として使いました。「花魁車」の通称で知られています。いまは駅のそばで静かに休み、高速鉄道の最初の姿を伝えています。",
     "ko": "이 차는 일본 신칸센 0계의 21-5035호 차량으로, 대만 고속철도 타이난역 앞 ‘화쿠이 차 지경 공원’에 전시되어 있어요. 0계는 세계 최초의 고속철도 차량이고, 일본 밖에 있는 것은 전 세계에서 두 량뿐이에요. 한 량은 2001년 영국의 철도박물관에 기증되었고, 다른 한 량이 바로 이 차로, 대만 고속철도회사가 건설 중이던 2004년에 들여와 건축한계를 재는 공사용 차량으로 썼어요. 흔히 ‘화쿠이 차(花魁車)’라고 불려요. 지금은 역 옆에서 조용히 쉬면서 고속철도의 가장 이른 모습을 전하고 있어요.",
   },
+  "bh35": {
+    "zh-TW": "P35BH 是載石料的石斗車。代號 BH 代表石斗車，前面的 P 表示這是貨主自備的車。黑色鋼斗兩側下方是一整排卸料門，卸貨時打開，石料就自己滑出來。車庫裡它跟在 E400 電力機車後面，最後掛一節篷守車。",
+    "en": "The P35BH is a stone hopper car. BH is the code for a stone hopper, and the leading P means the car belongs to the shipper. A row of discharge doors runs along the bottom of each side of the black steel hopper; open them and the stone slides out. In the depot it follows an E400 electric locomotive, with a brake van at the end.",
+    "ja": "P35BHは石材を運ぶホッパー車です。BHは石材ホッパー車の記号で、先頭のPは荷主が所有する車両であることを表します。黒い鋼製の車体の両側下部には排出扉が並び、開くと石が滑り落ちます。ガレージではE400電気機関車の後ろにつながり、最後尾に緩急車がつきます。",
+    "ko": "P35BH는 돌을 실어 나르는 석재 호퍼차예요. BH는 석재 호퍼차를 뜻하는 기호이고, 앞의 P는 화주가 가진 차량이라는 표시예요. 검은 강철 적재함 양옆 아래에는 배출문이 줄지어 있어, 열면 돌이 저절로 미끄러져 내려와요. 차고에서는 E400 전기기관차 뒤에 붙고, 맨 끝에 차장차가 달려요.",
+  },
+  "ch35": {
+    "zh-TW": "P35CH 是載水泥的水泥斗車，代號 CH 代表水泥斗車，前面的 P 表示貨主自備。它是密閉的車體，水泥從車頂四個圓形裝料口灌進去，再由底部漏斗卸出，一路不怕雨淋。照片裡的這一型皮重 16.7 噸、可載 35 噸。",
+    "en": "The P35CH is a cement hopper car: CH is the code for a cement hopper and the P marks it as shipper-owned. The body is fully closed. Cement is poured in through four round hatches on the roof and discharged from hoppers underneath, safe from rain all the way. The car in the reference photo is marked 16.7 t empty and 35 t payload.",
+    "ja": "P35CHはセメントを運ぶホッパー車です。CHはセメントホッパー車の記号で、Pは荷主所有を表します。車体は密閉されていて、屋根の4つの丸い積込口からセメントを入れ、下部のホッパーから排出するので、雨にぬれません。参考写真の車両には自重16.7トン、荷重35トンと表記されています。",
+    "ko": "P35CH는 시멘트를 나르는 시멘트 호퍼차예요. CH는 시멘트 호퍼차를 뜻하는 기호이고 P는 화주 소유라는 표시예요. 차체가 밀폐되어 있어 지붕의 둥근 투입구 네 곳으로 시멘트를 넣고 아래쪽 호퍼로 내려요. 비를 맞을 걱정이 없지요. 참고 사진 속 차량에는 자중 16.7톤, 적재 35톤이라고 적혀 있어요.",
+  },
+  "n35": {
+    "zh-TW": "35N23000 型穀斗車是台鐵載散裝穀物的貨車，1974 到 1979 年由台灣機械公司造了 250 輛，一輛可載 35 噸，車長 13.4 公尺。它常把穀物從臺中港送到富岡。米白色的車身兩端斜斜收向底部，是為了讓穀物順著斜面滑進漏斗。",
+    "en": "The 35N23000 covered hopper carries bulk grain on Taiwan Railway. Taiwan Machinery Corporation built 250 of them between 1974 and 1979; each carries 35 t and is 13.4 m long. They often haul grain from the Port of Taichung to Fugang. The ends of the cream body slope down toward the bottom so the grain slides into the hoppers.",
+    "ja": "35N23000形は台鉄でばら積みの穀物を運ぶホッパー車です。1974年から1979年にかけて台湾機械公司が250両を製造しました。荷重は35トン、車体の長さは13.4メートルで、台中港から富岡へ穀物を運ぶことが多い車両です。クリーム色の車体の両端が下へ向かって斜めになっているのは、穀物がホッパーへ滑り落ちるようにするためです。",
+    "ko": "35N23000형은 대만철도에서 벌크 곡물을 나르는 호퍼차예요. 1974년부터 1979년까지 대만기계공사가 250량을 만들었어요. 한 량에 35톤을 싣고 길이는 13.4m이며, 타이중항에서 푸강으로 곡물을 자주 실어 날라요. 크림색 차체 양 끝이 아래로 비스듬한 것은 곡물이 호퍼로 잘 미끄러져 내려가게 하려는 거예요.",
+  },
+  "c35": {
+    "zh-TW": "35C23000 型是有車頂和車壁的篷車，1981 年由臺灣機械公司造了 60 輛，可載 35 噸。怕雨淋的貨物裝在裡面，從兩側的大拉門進出。代號 C 就是篷車。車庫裡它由 R100 柴電機車牽引，最後掛一節篷守車。",
+    "en": "The 35C23000 is a boxcar with a roof and walls. Taiwan Machinery Corporation built 60 of them in 1981, each able to carry 35 t. Goods that must stay dry travel inside and are loaded through the large sliding doors on each side. C is the code for a boxcar. In the depot an R100 diesel-electric locomotive hauls it, with a brake van at the end.",
+    "ja": "35C23000形は屋根と壁のある有蓋車です。1981年に台湾機械公司が60両を製造し、荷重は35トンです。雨にぬらせない荷物を積み、両側の大きな引き戸から出し入れします。記号のCは有蓋車を表します。ガレージではR100ディーゼル電気機関車がけん引し、最後尾に緩急車がつきます。",
+    "ko": "35C23000형은 지붕과 벽이 있는 유개화차예요. 1981년에 대만기계공사가 60량을 만들었고 35톤을 실어요. 비를 맞으면 안 되는 화물을 싣고, 양옆의 큰 미닫이문으로 드나들어요. 기호 C는 유개화차를 뜻해요. 차고에서는 R100 디젤전기 기관차가 끌고, 맨 끝에 차장차가 달려요.",
+  },
+  "f35": {
+    "zh-TW": "35F20000 型是沒有車壁的平車，代號 F。1974 到 1975 年由唐榮臺北機械廠造了 180 輛，可載 35 噸。長的、大的、裝不進篷車的東西就靠它。車庫裡讓它載一趟鋼軌和水泥枕，兩側插著立柱，貨物用黃色綁帶固定。",
+    "en": "The 35F20000 is a flat car with no sides, code F. Tang Eng’s Taipei machinery works built 180 of them in 1974 and 1975, each rated for 35 t. It takes the long and bulky loads that will not fit in a boxcar. In the depot it carries a load of rails and concrete sleepers, with stakes along the sides and yellow straps holding the load.",
+    "ja": "35F20000形は側壁のない長物車（平車）で、記号はFです。1974年から1975年にかけて唐栄の台北機械廠が180両を製造しました。荷重は35トンで、有蓋車に入らない長い物や大きな物を運びます。ガレージではレールとコンクリート枕木を載せ、両側の柱と黄色いベルトで固定しています。",
+    "ko": "35F20000형은 벽이 없는 평판화차로 기호는 F예요. 1974년부터 1975년까지 탕룽 타이베이 기계공장에서 180량을 만들었고 35톤을 실어요. 유개화차에 들어가지 않는 길고 큰 짐을 맡아요. 차고에서는 레일과 콘크리트 침목을 싣고, 양옆의 기둥과 노란 띠로 고정했어요.",
+  },
+  "ck3": {
+    "zh-TW": "3CK1500 型篷守車是掛在貨物列車最後一節的小車，裡面是車長的辦公室。1966 到 1967 年由臺北機廠造了 100 輛，只有兩軸，長 7.85 公尺。一端是開放平台，端板漆著黃黑斜紋。現在部分貨列改掛尾燈號誌，不再掛守車。",
+    "en": "The 3CK1500 brake van is the little car at the tail of a freight train, serving as the conductor’s office. Taipei Workshop built 100 of them in 1966 and 1967. It has just two axles and is 7.85 m long, with an open platform at one end and yellow-and-black stripes on the end panel. Some freight trains now carry only a tail lamp signal instead.",
+    "ja": "3CK1500形緩急車は貨物列車の最後尾につく小さな車両で、車内は車掌の執務室です。1966年から1967年に台北機廠が100両を製造しました。2軸で長さは7.85メートル、片端は開放式のデッキで、端の板には黄と黒の斜め縞があります。現在、一部の貨物列車は緩急車の代わりに後部標識灯を掲げています。",
+    "ko": "3CK1500형 차장차는 화물열차 맨 끝에 다는 작은 차로, 안은 차장의 사무실이에요. 1966년부터 1967년까지 타이베이 차량공장에서 100량을 만들었어요. 바퀴 축이 두 개뿐이고 길이는 7.85m예요. 한쪽 끝은 트인 승강대이고 끝판에는 노란색과 검은색 빗금이 칠해져 있어요. 지금은 일부 화물열차가 차장차 대신 미등 표지만 달아요.",
+  },
 },
 profileLabels: {
   "zh-TW": {

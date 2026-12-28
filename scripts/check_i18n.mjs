@@ -205,11 +205,12 @@ literalKeys.push(
 // 機務段:my-train-depot.js 的 tr(…)。時段鈕、股道看板與 index.html 三元運算式裡的字串經變數才翻,regex 抓不到,手動列出。
 const depotSource = fs.readFileSync(path.join(root, 'my-train-depot.js'), 'utf8');
 literalKeys.push(...[...depotSource.matchAll(/\btr\(\s*(['"])((?:\\.|(?!\1).)*)\1/g)].map(m => m[2]));
+literalKeys.push('自己設計的機車頭列車', '自己設計的柴聯車', '自己設計的高速列車', '自己設計的電聯車');
 literalKeys.push('白天', '黃昏', '夜晚', '出勤中', '空股', '下一班今天 {time}', '下一班明天 {time}', '排進這一股', '存好班次');
 literalKeys.push(
   '獎勵都是外觀，不給點數。', '獎勵都是外觀，不給點數。車庫佈置之後才開放，現在拿到的會留著。');
-// 機務段的字串大多經變數或三元運算式才進 tr()：這三支檔案裡的中文字面值全部要有外語（顏色、圖案、部位、分頁）。
-for (const file of ['my-train-depot.js', 'my-train-workshop.js', 'rail-3d/livery-paint.js']) {
+// 機務段的字串大多經變數或三元運算式才進 tr()：這幾支檔案裡的中文字面值全部要有外語（顏色、圖案、部位、分頁）。
+for (const file of ['my-train-depot.js', 'my-train-workshop.js', 'my-train-designer.js', 'rail-3d/livery-paint.js', 'rail-3d/livery-styles.js', 'rail-3d/train-spec.js']) {
   const code = fs.readFileSync(path.join(root, file), 'utf8').replace(/^\s*\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/[;{},]\s*\/\/.*$/gm, '');
   literalKeys.push(...[...code.matchAll(/'((?:[^'\\\n]|\\.)*[\u4e00-\u9fff](?:[^'\\\n]|\\.)*)'/g)].map(m => m[1]));
 }
@@ -345,7 +346,7 @@ function evaluateConstBlock(startMarker, endMarker, names) {
   if (start < 0 || end < 0) { fail(`找不到內容區塊：${startMarker}`); return {}; }
   // HELP_GROUPS 含 App 平台分支；稽核只需展開字串，不執行功能。用網站端作穩定基準，
   // Android 分支的額外字串仍會由下方原始碼硬編碼掃描與原生目錄 gate 覆蓋。
-  const local = { IS_NATIVE_APP: false, window: {} };
+  const local = { IS_NATIVE_APP: false, window: {}, railIcon: () => '<svg></svg>' };
   vm.createContext(local);
   vm.runInContext(`${indexSource.slice(start, end)}\nglobalThis.__out = { ${names.join(', ')} };`, local);
   return local.__out || {};

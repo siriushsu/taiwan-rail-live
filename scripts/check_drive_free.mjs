@@ -50,6 +50,7 @@ export async function spark(dirId, vehicle, player, { from = 0, log = false } = 
   game = createSpark({ vehicle, run, lines, emit });
   const page = (k) => { const l = run.legs[k], t = lines.find((x) => k >= x.first && k <= x.last).track.legs[l.legIndex]; return { ...t, start: t.stopA }; };
   trip.paged(page(0));
+  trip.speed(4);
   let at = 0, real = 0, state = {};
   for (; !done && real < 5400; real += DT) {
     const out = trip.frame(DT), snap = Object.assign(trip.snap, { reach: trip.reach });
@@ -61,7 +62,6 @@ export async function spark(dirId, vehicle, player, { from = 0, log = false } = 
     const step = steps.next(snap), { cue, ...pressed } = pedals.step(DT, player(snap, step, state, mem), snap);
     Object.assign(input, pressed, { reverser: 1 });
     if (cue !== null) emit('cue', { late: cue });
-    if (snap.fast === false && !input.power && !input.brake) trip.fast();
   }
   return { halts, km: game.metres / 1000, minutes: real / 60, done, level: state.level, spent: game.spent, heard, use: use.map(([a, b, c]) => `${(a / b).toFixed(2)}/${c}`), needs: game.needs.map((x) => Math.round(100 * x / game.full)) };
 }
@@ -91,6 +91,7 @@ export async function chase(dirId, vehicle, [assist, player], { from = 0, random
   const game = createChase({ vehicle, run, lines, emit, random });
   const page = (k) => { const l = run.legs[k], t = lines[0].track.legs[l.legIndex]; return { ...t, start: t.stopA }; };
   trip.paged(page(0));
+  trip.speed(4);
   for (; !done && real < 5400; real += DT) {
     const out = trip.frame(DT), snap = Object.assign(trip.snap, { reach: trip.reach });
     if (out.go) trip.paged(page(++at));
@@ -100,7 +101,6 @@ export async function chase(dirId, vehicle, [assist, player], { from = 0, random
     if (stuck > 600) { done = 'failed'; heard.push(`卡住：${JSON.stringify({ phase: snap.phase, leg: snap.leg.from + '→' + snap.leg.to, toStop: snap.toStop, red: snap.red, late: snap.late, guest: lines[0].guest, m: snap.m, state })}`); }
     const step = steps.next(snap), { cue, ...pressed } = pedals.step(DT, player(snap, step), snap);
     Object.assign(input, pressed, { reverser: 1 });
-    if (snap.fast === false) trip.fast();
   }
   if (log) console.log('  ' + heard.join('、') + (done === 'caught' ? `｜在 ${trip.snap.leg.from}→${trip.snap.leg.to} 被追到` : ''));
   return { halts, passed: game.passed, km: game.metres / 1000, minutes: real / 60, done, yards: game.yards.length, tight: game.tight };

@@ -142,7 +142,7 @@ async function loadTowns() {
 // 這班車叫什麼：[小標籤, 主要的字, 系統名後面補的]。沒有照班表開的沒有車次，自由駕駛就寫車款
 function naming({ config, run, vehicle }, { system, line }) {
   if (config.mode === 'lesson') return ['', t(`lesson.${config.lessonId}.t`)];
-  if (config.daily) return ['', t('mission.daily.t')];
+  if (config.daily) return config.daily.id === 'weekly' ? [t('mission.weekly.t'), t(`week.t.${config.daily.kind}`)] : ['', t('mission.daily.t')];
   if (config.missionId) return [t('menu.mission'), t(`mission.${config.missionId}.t`)];
   if (!run.serviceId) return ['', nameBits(vehicle), t('desk.free')];
   return [run.type?.[0] === system ? '' : pickText(run.type), run.no ? t('desk.no', { n: run.no }) : t('menu.to', { name: stationName(config.service.to) }), run.no ? '' : lineName(line)];
@@ -160,7 +160,7 @@ function build(host, dirs, trip) {
   const rows = Array.from({ length: ROWS }, () => { const row = { name: make('b'), time: make('span') }; row.el = make('li', '', row.name, row.time); return row; });
   const list = make('div', 'dk-list', make('span', '', t('desk.next')), make('ol', '', rows.map((r) => r.el)));
   // 自己漆過的列車：原廠色的照片換成前兩節的側面小圖
-  const mine = config.mine?.design, coat = mine && (mine.pattern || Object.keys(mine.paint ?? {}).length) ? h('canvas', { class: 'dk-coat' }) : null;
+  const mine = config.mine?.design, coat = mine && (mine.body || mine.pattern || Object.keys(mine.paint ?? {}).length) ? h('canvas', { class: 'dk-coat' }) : null;
   const head = h('button', { type: 'button', class: 'dk-train dh-card' },
     make('span', 'dk-kick', lineName(first.system) + (more ? `・${more}` : '')),
     make('span', 'dk-name', tag && make('em', '', tag), make('b', '', title)), ends(route.from, route.to),
@@ -181,7 +181,8 @@ function build(host, dirs, trip) {
   let move = null, drawn = '', ran = '', townOf = null, looked = -1e9, seen = '', dead = false, geo = null;
   // 視窗大小變了才重畫；只剩一條縫就整張收掉
   let paint = null;
-  if (coat) import('../../rail-3d/livery-paint.js').then((x) => { paint = x.drawTrain; redraw(); }).catch(console.warn);
+  if (mine?.body) Promise.all([import('../../rail-3d/own-side.js'), import('../../ride/tra/runtime/three.js')]).then(([x, T]) => { paint = (to) => x.drawSide(T, to, mine, 2); redraw(); }).catch(console.warn);
+  else if (coat) import('../../rail-3d/livery-paint.js').then((x) => { paint = x.drawTrain; redraw(); }).catch(console.warn);
   const redraw = () => {
     if (paint && coat.clientWidth) { paint(coat, { ...mine, model: config.mine.modelId }, carsOf(config.mine).slice(0, 2)); paint = null; }   // 收著的時候量不到寬度，展開才畫
     map.classList.remove('none');

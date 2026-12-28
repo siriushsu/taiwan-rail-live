@@ -111,14 +111,14 @@ async function main() {
       await ctx.close();
     }
 
-    // 5) 複製網址:按下後按鈕變「已複製 ✓」(clipboard 失敗會走 execCommand 後備,仍應變字)
+    // 5) 複製網址:按下後按鈕變「已複製」(clipboard 失敗會走 execCommand 後備,仍應變字)
     {
       const { ctx, page } = await openPage(browser, { ua: UA.threadsIOS });
       if (engineName === 'chromium') { try { await ctx.grantPermissions(['clipboard-write', 'clipboard-read']); } catch (e) {} }
       await page.click('#iabBtns button');
       await page.waitForTimeout(400);
       const st = await hintState(page);
-      chk('複製後按鈕變「已複製 ✓」', st.btns[0] === '已複製 ✓', JSON.stringify(st.btns));
+      chk('複製後按鈕變「已複製」', st.btns[0] === '已複製', JSON.stringify(st.btns));
       await ctx.close();
     }
 

@@ -62,6 +62,14 @@ button,input{font:inherit}
 :root:is([data-co=trtc],[data-co=ntmc],[data-co=tymc],[data-co=tmrt],[data-co=krtc]) .top h1::before{content:'';display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--brand);margin-right:9px;vertical-align:0}
 :root[data-co=afr] .top h1{font-family:"Songti TC","Noto Serif TC","Source Han Serif TC","PMingLiU",serif;font-weight:700;letter-spacing:.1em}
 :root[data-co=afr] .top::after{height:4px;background:repeating-linear-gradient(90deg,var(--brand) 0 5px,transparent 5px 12px)}
+/* 全部＝軌島自己的顏色與站名牌；各家鐵道的配色不變 */
+:root[data-co=all]{--bg:#EFE6D2;--panel:#FFFDF6;--surf:#FFFDF6;--ink:#1E2C40;--body:#3A3226;--muted:#6B5F4A;--line:#C9B98F;--brand:#2A4A73;--brand-ink:#2A4A73;--brand-tint:#F7F0DD;--pill:#F7F0DD;--hov:#ECE2C8;--on-line:#C9B98F;--tl-past:#D2A12A;--on-brand:#FFFDF6}
+:root[data-co=all][data-theme=dark]{--bg:#080E19;--panel:#0C1221;--surf:#0C1322;--ink:#F4F7FD;--body:#F4F7FD;--muted:#A9B8D4;--line:rgba(146,180,235,.22);--brand:#AFCBF5;--brand-ink:#AFCBF5;--brand-tint:#141B2C;--pill:#141B2C;--hov:#1B2740;--on-line:rgba(146,180,235,.22);--tl-past:#F5C242;--on-brand:#0C1322}
+:root[data-co=all] .top{border-bottom:3px double var(--line)}
+:root[data-co=all] .top::after{height:0}
+:root[data-co=all] .top h1{color:#26497E;background:linear-gradient(178deg,#fff,#F7F5EE 72%,#EDEBE0);border:2px solid #767061;box-shadow:0 0 0 1px #767061;border-radius:7px;padding:1px 14px;font-weight:900;letter-spacing:.14em}
+:root[data-co=all][data-theme=dark] .top h1{color:#F4F7FD;background:linear-gradient(178deg,#1B2740,#162036 72%,#111A2D);border-color:#5F6E8C;box-shadow:0 0 0 1px #5F6E8C}
+:root[data-co=all] .top :is(.tag,.home){border-radius:4px}
 /* 換鐵道公司 */
 .cos{flex:none;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:6px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
 .cos::-webkit-scrollbar{display:none}
@@ -189,6 +197,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
   /* 手機的標題列放不下日期（「桃園機場捷運的一天」會把它擠出去）：日期改寫在時鐘旁的「表定」裡 */
   .now{display:none}.ck .md{display:inline}.home{margin-left:auto;font-size:11px;padding:1px 9px}.home .hx{display:none}
   :root[data-co=tra] .top h1{padding:0 9px;letter-spacing:.08em}
+  :root[data-co=all] .top h1{padding:0 8px;letter-spacing:.06em}
   .tag{font-size:11px;padding:0 7px}
   .cos{padding:5px 10px;gap:2px}.cos button{font-size:12px;padding:2px 9px}
   .pan{left:12px;right:12px;top:8px;width:auto}.ck b{font-size:34px;line-height:38px}
@@ -206,6 +215,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
   .fnd{left:8px;right:8px;top:8px;width:auto;max-width:none;padding:10px 12px}
 }
 /* 手機直放：圖例在右上排成三列（5～6 項，像台鐵、台北捷運）時，第三列跟統計的小字同一高度，窄手機會黏在一起：統計往下讓一列 */
+/* 手機：按鈕看起來一樣大，可點範圍補到 44px */
+@media (max-width:760px) and (min-height:481px){.cos{padding-block:9px}.cos button:not(.fb),.seg button,.bar .r>button,.home{position:relative}:is(.cos button,.seg button,.bar .r>button,.home)::after{content:"";position:absolute;inset:-10px 0}:is(.seg button,.bar .r>button)::after{inset:-7px 0}.home::after{inset:-12px 0}}
 @media (max-width:760px) and (min-height:481px){.stage:not(.low):has(.key:not(.lg)>span:nth-child(5)) .kv{margin-top:19px}}
 @media (max-height:480px){
   .top{min-height:36px}.top h1{font-size:13px;line-height:20px}

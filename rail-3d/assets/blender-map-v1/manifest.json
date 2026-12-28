@@ -2886,6 +2886,208 @@
           "url": "https://blair-train.blogspot.com/2019/12/emu900-tra-emu900-type-electric.html"
         }
       ]
+    },
+    "bh35": {
+      "id": "bh35",
+      "name": "P35BH 石斗車",
+      "family": "coach",
+      "articulated": false,
+      "parts": [
+        {
+          "mesh": "bh35",
+          "flip": false
+        },
+        {
+          "mesh": "bh35",
+          "flip": false
+        },
+        {
+          "mesh": "ck3",
+          "flip": true
+        }
+      ],
+      "illustrative": true,
+      "appearance": "blender-map-lod",
+      "source": {
+        "metadata": "rail-3d/assets/garage-blender-v1/bh35.json",
+        "rawSha256": "5965db8f059ca3636d3f04056ec1bc04c7c38baf0379ad9a9151fc43d3a6c934",
+        "engineeringDimensionsM": null
+      },
+      "sources": [
+        {
+          "label": "Wikimedia Commons／Winertai（CC BY-SA 3.0）",
+          "url": "https://commons.wikimedia.org/wiki/File:TRA_P35BH1032_of_Taiwan_Cement_20120906.jpg"
+        },
+        {
+          "label": "Wikimedia Commons／玄史生（CC BY-SA 3.0）",
+          "url": "https://commons.wikimedia.org/wiki/File:TPC_P35H22073_Coal_Wagon_in_Taoyuan_Station_20101002a.jpg"
+        }
+      ]
+    },
+    "ch35": {
+      "id": "ch35",
+      "name": "P35CH 水泥斗車",
+      "family": "coach",
+      "articulated": false,
+      "parts": [
+        {
+          "mesh": "ch35",
+          "flip": false
+        },
+        {
+          "mesh": "ch35",
+          "flip": false
+        },
+        {
+          "mesh": "ck3",
+          "flip": true
+        }
+      ],
+      "illustrative": true,
+      "appearance": "blender-map-lod",
+      "source": {
+        "metadata": "rail-3d/assets/garage-blender-v1/ch35.json",
+        "rawSha256": "a8f186068a7b70048c8598015ca91265cfd5b0c9bdd3a7b065c264e7c99ea20a",
+        "engineeringDimensionsM": null
+      },
+      "sources": [
+        {
+          "label": "Wikimedia Commons／Solomon203（CC BY-SA 3.0）",
+          "url": "https://commons.wikimedia.org/wiki/File:TRA_P35CH2509_passing_Baifu_Station_20130926.jpg"
+        }
+      ]
+    },
+    "n35": {
+      "id": "n35",
+      "name": "35N 穀斗車",
+      "family": "coach",
+      "articulated": false,
+      "parts": [
+        {
+          "mesh": "n35",
+          "flip": false
+        },
+        {
+          "mesh": "n35",
+          "flip": false
+        },
+        {
+          "mesh": "ck3",
+          "flip": true
+        }
+      ],
+      "illustrative": true,
+      "appearance": "blender-map-lod",
+      "source": {
+        "metadata": "rail-3d/assets/garage-blender-v1/n35.json",
+        "rawSha256": "a5aa36ad53e8a2b0ee19a80225fc3fdbcc9528996978c9985fc522d4ab999d14",
+        "engineeringDimensionsM": null
+      },
+      "sources": [
+        {
+          "label": "Wikimedia Commons／SSR2000（CC BY-SA 3.0）",
+          "url": "https://commons.wikimedia.org/wiki/File:TRA_35N23236.JPG"
+        }
+      ]
+    },
+    "c35": {
+      "id": "c35",
+      "name": "35C 篷車",
+      "family": "coach",
+      "articulated": false,
+      "parts": [
+        {
+          "mesh": "c35",
+          "flip": false
+        },
+        {
+          "mesh": "c35",
+          "flip": false
+        },
+        {
+          "mesh": "ck3",
+          "flip": true
+        }
+      ],
+      "illustrative": true,
+      "appearance": "blender-map-lod",
+      "source": {
+        "metadata": "rail-3d/assets/garage-blender-v1/c35.json",
+        "rawSha256": "c9a56596f3686ebd2082bc7379840d50cbfc708aea3ba6e0c37ce224d6eef29d",
+        "engineeringDimensionsM": null
+      },
+      "sources": [
+        {
+          "label": "Wikimedia Commons／Solomon203（CC BY-SA 3.0）",
+          "url": "https://commons.wikimedia.org/wiki/File:TRA_35C23055_20131026.JPG"
+        }
+      ]
+    },
+    "f35": {
+      "id": "f35",
+      "name": "35F 平車",
+      "family": "coach",
+      "articulated": false,
+      "parts": [
+        {
+          "mesh": "f35",
+          "flip": false
+        },
+        {
+          "mesh": "f35",
+          "flip": false
+        },
+        {
+          "mesh": "ck3",
+          "flip": true
+        }
+      ],
+      "illustrative": true,
+      "appearance": "blender-map-lod",
+      "source": {
+        "metadata": "rail-3d/assets/garage-blender-v1/f35.json",
+        "rawSha256": "8d9e4737eed5c95b248c15c2439c4dd7031564da5e2c009cb2ebabf3cca58fcd",
+        "engineeringDimensionsM": null
+      },
+      "sources": [
+        {
+          "label": "Wikimedia Commons／Chi-Hung Lin（CC BY-SA 2.0）",
+          "url": "https://commons.wikimedia.org/wiki/File:TRA_35F20106_20160122.jpg"
+        }
+      ]
+    },
+    "ck3": {
+      "id": "ck3",
+      "name": "3CK 篷守車",
+      "family": "coach",
+      "articulated": false,
+      "parts": [
+        {
+          "mesh": "ck3",
+          "flip": false
+        },
+        {
+          "mesh": "c35",
+          "flip": false
+        },
+        {
+          "mesh": "ck3",
+          "flip": true
+        }
+      ],
+      "illustrative": true,
+      "appearance": "blender-map-lod",
+      "source": {
+        "metadata": "rail-3d/assets/garage-blender-v1/ck3.json",
+        "rawSha256": "9675cc98c287ddf89a24b7204ba26506f1d2b94684aa4a09451639936dbb1937",
+        "engineeringDimensionsM": null
+      },
+      "sources": [
+        {
+          "label": "Wikimedia Commons／SSR2000（CC BY-SA 3.0）",
+          "url": "https://commons.wikimedia.org/wiki/File:TRA_3CK1573_at_Checheng_Station_20100604.jpg"
+        }
+      ]
     }
   },
   "meshes": {
@@ -6203,6 +6405,138 @@
       "source": {
         "metadata": "rail-3d/assets/garage-blender-v1/emu900-rescue.json",
         "rawSha256": "a136e7877a50f75a9ad7b138f93a19dc30df0d32fccd7786ad5945e3e7434237",
+        "engineeringDimensionsM": null
+      },
+      "appearance": "blender-map-lod"
+    },
+    "bh35": {
+      "file": "bh35.bin",
+      "sha256": "7f609ee1b5f08d7e3ef52ebb7682acb40d836260e0c6cf5b6b129534f6d5fd55",
+      "byteLength": 953280,
+      "vertexCount": 23832,
+      "min": [
+        -3.449000120162964,
+        -1.4069749116897583,
+        0.0
+      ],
+      "max": [
+        3.449000120162964,
+        1.4069749116897583,
+        2.9012868404388428
+      ],
+      "source": {
+        "metadata": "rail-3d/assets/garage-blender-v1/bh35.json",
+        "rawSha256": "5965db8f059ca3636d3f04056ec1bc04c7c38baf0379ad9a9151fc43d3a6c934",
+        "engineeringDimensionsM": null
+      },
+      "appearance": "blender-map-lod"
+    },
+    "ch35": {
+      "file": "ch35.bin",
+      "sha256": "e8ddf113eb58a8998d156d614ccf145c8dda19222048460ca74b6b09b968b859",
+      "byteLength": 956400,
+      "vertexCount": 23910,
+      "min": [
+        -3.499000072479248,
+        -1.4090484380722046,
+        0.0
+      ],
+      "max": [
+        3.499000072479248,
+        1.409027099609375,
+        3.2529382705688477
+      ],
+      "source": {
+        "metadata": "rail-3d/assets/garage-blender-v1/ch35.json",
+        "rawSha256": "a8f186068a7b70048c8598015ca91265cfd5b0c9bdd3a7b065c264e7c99ea20a",
+        "engineeringDimensionsM": null
+      },
+      "appearance": "blender-map-lod"
+    },
+    "n35": {
+      "file": "n35.bin",
+      "sha256": "e2d06ed9831aada4ede98e44e79ffdb297531da1bfe5c0874c1775ffefa825d4",
+      "byteLength": 958680,
+      "vertexCount": 23967,
+      "min": [
+        -3.5490002632141113,
+        -1.3814103603363037,
+        0.0
+      ],
+      "max": [
+        3.5490002632141113,
+        1.3814103603363037,
+        3.1843762397766113
+      ],
+      "source": {
+        "metadata": "rail-3d/assets/garage-blender-v1/n35.json",
+        "rawSha256": "a5aa36ad53e8a2b0ee19a80225fc3fdbcc9528996978c9985fc522d4ab999d14",
+        "engineeringDimensionsM": null
+      },
+      "appearance": "blender-map-lod"
+    },
+    "c35": {
+      "file": "c35.bin",
+      "sha256": "d4e38e617f67836e25cfc19593393d640f21646861559ce1226c23942ddab7d1",
+      "byteLength": 958800,
+      "vertexCount": 23970,
+      "min": [
+        -3.5989999771118164,
+        -1.414470911026001,
+        0.0
+      ],
+      "max": [
+        3.5989999771118164,
+        1.414470911026001,
+        3.1344032287597656
+      ],
+      "source": {
+        "metadata": "rail-3d/assets/garage-blender-v1/c35.json",
+        "rawSha256": "c9a56596f3686ebd2082bc7379840d50cbfc708aea3ba6e0c37ce224d6eef29d",
+        "engineeringDimensionsM": null
+      },
+      "appearance": "blender-map-lod"
+    },
+    "f35": {
+      "file": "f35.bin",
+      "sha256": "d6359d26b0613ad4e4ba3417b917e304210a5e0f5ac147a958dacf372fac2204",
+      "byteLength": 956640,
+      "vertexCount": 23916,
+      "min": [
+        -3.6489999294281006,
+        -1.4039605855941772,
+        0.0
+      ],
+      "max": [
+        3.6489999294281006,
+        1.4039605855941772,
+        1.838605523109436
+      ],
+      "source": {
+        "metadata": "rail-3d/assets/garage-blender-v1/f35.json",
+        "rawSha256": "8d9e4737eed5c95b248c15c2439c4dd7031564da5e2c009cb2ebabf3cca58fcd",
+        "engineeringDimensionsM": null
+      },
+      "appearance": "blender-map-lod"
+    },
+    "ck3": {
+      "file": "ck3.bin",
+      "sha256": "c0e8195b649597015298bedc6011535bebf130aff40b6b3359592ffcaad6d242",
+      "byteLength": 953880,
+      "vertexCount": 23847,
+      "min": [
+        -2.3989999294281006,
+        -1.440000057220459,
+        0.0
+      ],
+      "max": [
+        2.3989999294281006,
+        1.440000057220459,
+        3.634666681289673
+      ],
+      "source": {
+        "metadata": "rail-3d/assets/garage-blender-v1/ck3.json",
+        "rawSha256": "9675cc98c287ddf89a24b7204ba26506f1d2b94684aa4a09451639936dbb1937",
         "engineeringDimensionsM": null
       },
       "appearance": "blender-map-lod"

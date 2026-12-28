@@ -429,9 +429,10 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
   // 自製列車的塗裝：同一個網格換好顏色另存一份，設計改了就用新的那份，舊的留最近 24 份。
   const coated=new Map();
   async function geometryOf(id,model){
-    if(!painted(model.paint))return geometry(id);
+    if(!model.own&&!painted(model.paint))return geometry(id);
     const key=model.paintKey+'|'+id;let g=coated.get(key);
-    if(!g){const base=await geometry(id);if(!base)return null;g=coated.get(key);
+    if(!g&&model.own){g=createWenhuGeometry(THREE,{data:ownMap.dataOf(id)});prepareWindowLighting(g,THREE);}
+    else if(!g){const base=await geometry(id);if(!base)return null;g=coated.get(key);
       if(!g){g=createWenhuGeometry(THREE,{data:repaint(base.getAttribute('position').data.array,id,model.paint)});prepareWindowLighting(g,THREE);}}
     coated.delete(key);coated.set(key,g);
     for(const [k,old] of coated){if(coated.size<=24)break;coated.delete(k);old.dispose();}
@@ -477,7 +478,11 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
     m.flyM=lift(front);
     return x=>{const h=railHeight(path,x);return h===null?null:h+lift(x);};
   }
-  function modelFor(spec){if(!spec)return null;if(!formations.has(spec))formations.set(spec,assembleFormation(spec,catalog));const base=formations.get(spec);if(!qMode()&&!base.sleigh)return base;if(!qModels.has(base))qModels.set(base,qFormation(base,catalog));return qModels.get(base);}
+  // 自己設計的車（rail-3d/own-map.js）：網格當場長，Q 版用短車身、其他照真實長度，所以兩種各存一份。
+  let ownMap=null;const ownForms=new WeakMap();
+  function ownModel(spec){if(!ownMap)return null;let pair=ownForms.get(spec);if(!pair)ownForms.set(spec,pair={});const q=qMode();
+    if(!pair[q]){const base=assembleFormation(ownMap.dress(spec,catalog,!q),catalog);pair[q]=q?qFormation(base,catalog):base;}return pair[q];}
+  function modelFor(spec){if(!spec)return null;if(spec.own)return ownModel(spec);if(!formations.has(spec))formations.set(spec,assembleFormation(spec,catalog));const base=formations.get(spec);if(!qMode()&&!base.sleigh)return base;if(!qModels.has(base))qModels.set(base,qFormation(base,catalog));return qModels.get(base);}
   // 跟車取景照這一幀放大後的尺寸；不是 Q 版就是原本的編組。
   function framingModel(v){const m=models.get(v.id);return m?.model?.q&&m.parts?{...m.model,parts:m.parts,displayWidthM:m.model.widthM*m.qS}:modelFor(formationFor(v,fMode()));}
   function scaledParts(m,S){if(m.qS!==S){m.qS=S;m.parts=qParts(m.model.parts,S);}return m.parts;}
@@ -489,7 +494,7 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
     const above=h-(terrainHeights()?terrainAt(coord):0);m.baseLiftM=Number.isFinite(above)?depthLiftM(above,S):0;
   }
   async function ensureModel(v){const spec=formationFor(v,fMode());if(!spec)return;const key=spec.key+(qMode()?':q':''),old=models.get(v.id);if(old&&old.key!==key){if(old.group)scene.remove(old.group);models.delete(v.id);}if(models.has(v.id)||failed.has(v.id))return;
-    const ticket={loading:true,key};models.set(v.id,ticket);try{const model=modelFor(spec),geometries=await Promise.all(model.parts.map(p=>geometryOf(p.mesh,model))),legIds=sleighLegIds(model),legGeometries=await Promise.all(legIds.map(geometry));if(disposed||models.get(v.id)!==ticket)return;
+    const ticket={loading:true,key};models.set(v.id,ticket);try{if(spec.own)ownMap||=await import('../own-map.js');const model=modelFor(spec),geometries=await Promise.all(model.parts.map(p=>geometryOf(p.mesh,model))),legIds=sleighLegIds(model),legGeometries=await Promise.all(legIds.map(geometry));if(disposed||models.get(v.id)!==ticket)return;
       const group=new THREE.Group(),cars=model.parts.map((part,i)=>{const car=new THREE.Group(),mesh=new THREE.Mesh(geometries[i],material),meta=catalog.meshes[part.mesh],sx=part.bodyLengthM/(meta.max[0]-meta.min[0]),sy=model.widthM/(meta.max[1]-meta.min[1]);mesh.scale.set(sx,sy,sy);mesh.position.set(-(meta.min[0]+meta.max[0])/2*sx+part.bodyShiftM*(part.flip?-1:1),0,-part.groundAnchorZ*sy);mesh.renderOrder=3;car.add(mesh);group.add(car);return car;});const lightPoints=[];
       // 雪橇頭車的腳：跟身體同一個外框（build.mjs 補了錨點），縮放與位移照抄身體那個網格；每幀換 geometry，見 sleighLegs。
       let legs=null;if(legIds.length){const body=cars[0].children[0],mesh=new THREE.Mesh(legGeometries[0],material);mesh.scale.copy(body.scale);mesh.position.copy(body.position);mesh.renderOrder=3;cars[0].add(mesh);legs={mesh,ids:legIds,frames:legGeometries.slice(0,-1),stand:legGeometries.at(-1)};}

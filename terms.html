@@ -3,31 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#efe6d2">
   <meta name="description" content="軌島 Rail Island 服務條款：適用於軌島網站及 iOS／Android App 的使用規範。">
   <title>軌島服務條款｜Rail Island</title>
-  <style>
-    *{box-sizing:border-box}body{margin:0;background:#efe6d2;color:#243247;font-family:-apple-system,BlinkMacSystemFont,"Noto Sans TC","PingFang TC",sans-serif;line-height:1.75}
-    main{width:min(720px,calc(100% - 32px));margin:48px auto;padding:34px;background:#fffdf7;border:1px solid #cfbf9b;box-shadow:0 12px 36px #43391f1c}
-    h1{margin:0 0 8px;font-size:clamp(26px,6vw,38px);letter-spacing:.06em}h2{margin:30px 0 8px;font-size:20px}h3{margin:22px 0 5px;font-size:16px}p,li{font-size:15px}ul,ol{padding-left:1.4em}
-    a{color:#324f75}.brand{color:#9c2f27;font-weight:800;letter-spacing:.12em}.lead{font-size:16px;color:#554a38}.effective{color:#6b604e;font-size:14px;margin:0 0 20px}.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:26px 0}
-    .action{display:flex;align-items:center;justify-content:center;padding:13px 16px;background:#b43b31;color:#fff;text-align:center;text-decoration:none;font-weight:800;border-radius:4px;min-height:52px}
-    .action.secondary{background:#324f75}.action:focus-visible,a:focus-visible{outline:3px solid #243247;outline-offset:3px}.note{padding:13px 15px;background:#f5eddc;border-left:4px solid #b49a67;color:#554a38}
-    .note a,.linkline a{display:inline-flex;align-items:center;min-height:44px}
-    footer{margin-top:30px;color:#6b604e;font-size:14px}footer a{display:inline-flex;align-items:center;min-height:44px}
-    @media(max-width:520px){main{width:100%;margin:0;min-height:100vh;padding:26px 20px;border:0;box-shadow:none}.actions{grid-template-columns:1fr}}
-  </style>
+  <meta name="theme-color" content="#EFE6D2">
+  <script>(function(){try{var a=localStorage.getItem('trainmap-appearance')||localStorage.getItem('trainmap-theme')||'auto';if(a!=='light'&&a!=='dark')a='auto';var d=a==='auto'?matchMedia('(prefers-color-scheme: dark)').matches:a==='dark';document.documentElement.setAttribute('data-theme',d?'dark':'light');var m=document.querySelector('meta[name=theme-color]');if(m)m.content=d?'#080E19':'#EFE6D2';}catch(e){}})();</script>
+  <link rel="stylesheet" href="assets/rail-ui.css">
 </head>
-<body>
-<main>
-  <div class="brand">軌島 · RAIL ISLAND</div>
-  <h1>服務條款</h1>
+<body class="ru">
+<main class="ru-wrap ru-doc">
+  <header class="ru-plate">
+    <h1>服務條款</h1>
+    <p class="ru-plate-sub" lang="en">TERMS OF SERVICE</p>
+    <nav class="ru-plate-foot"><a href="./app-support.html"><i class="ru-tri l"></i>App 支援</a><svg class="ru-arrow" viewBox="0 0 108 14" aria-hidden="true"><path d="M12 7H96" stroke="currentColor" stroke-width="2.6"/><path d="M1 7 14 1.6V12.4zM107 7 94 1.6V12.4z" fill="currentColor"/><path d="M54 2.2V11.8" stroke="currentColor" stroke-width="2.6"/></svg><a href="./privacy.html">隱私權政策<i class="ru-tri r"></i></a></nav>
+  </header>
   <p class="effective">生效日期：2026 年 12 月 27 日（前版：2026 年 11 月 29 日）</p>
   <p class="lead">本條款適用於「軌島 Rail Island」網站及 iOS／Android App。使用軌島即表示你同意本條款；若不同意，請停止使用。</p>
 
   <div class="actions">
-    <a class="action" href="./privacy.html">查看隱私權政策</a>
-    <a class="action secondary" href="./">返回軌島</a>
+    <a class="ru-btn" href="./privacy.html">查看隱私權政策</a>
+    <a class="ru-btn" href="./">返回軌島</a>
   </div>
 
   <h2>1. 服務性質</h2>
@@ -47,7 +41,7 @@
 
   <h2>4. 終身通行證</h2>
   <h3>4.1 定義與授權範圍</h3>
-  <p class="note">終身通行證一次付款，不會自動續訂。「終身」指軌島持續營運的期間，不是購買人的一生。軌島若停止服務，會至少提前 90 天公告；停止服務時距購買未滿 3 年，按剩下的月數比例退費，滿 3 年則不另退費。</p>
+  <p class="ru-remark">終身通行證一次付款，不會自動續訂。「終身」指軌島持續營運的期間，不是購買人的一生。軌島若停止服務，會至少提前 90 天公告；停止服務時距購買未滿 3 年，按剩下的月數比例退費，滿 3 年則不另退費。</p>
   <p>終身通行證是一次付款買斷的軌島通行證資格。購買後，你可以在軌島持續營運的期間，於你的軌島帳號下，使用軌島通行證在你使用當時所包含的功能（功能可能依第 4.4 節調整）；這是非專屬、不可轉讓的使用授權。「軌島持續營運的期間」以第 4.6 節所定的停止服務為終點。</p>
   <p>軌島由個人開發者維運，不是公司或團隊。</p>
   <h3>4.2 與月票、年票的關係</h3>

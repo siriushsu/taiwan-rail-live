@@ -23,6 +23,8 @@
   const CARS = new Set('emu3000 temu2000 temu1000 pp-e1000 dr3100 dr3000 dr2800 dr2700 e200-chukuang mingri shanhai pingyuan blue emu900 emu900-rescue emu800 emu800r emu700 emu500 emu500-blue haifeng shanlan dr1000 thsr-700t n700st alishan-dl c381 cr381a c371 c341 c321 c301 bt370 y100 sanying tymc-commuter tymc-express krtc-siemens klrt-urbos3 klrt-citadis danhai-lrt ankeng-lrt tmrt-green r20 r100 r150 r180 dhl100 r200 e500 ck124 ct273 dt668 emu100 emu600 emu1200 emu200 emu300 emu400 xmas-emu3000 e100 s200 s400 ck101 ct250 tengyun shinkansen0 val256 shay31 tsc346'.split(' ')), DEEP = /^mrt-(BL|G|O_XINZHUANG|O_LUZHOU)(-|$)/;
   const body = () => { if (sled) return paint === 'xmas-sleigh' || window.sleighRideView?.own ? 'sleigh' : null; const s = CARS.has(paint) ? paint : window.trip23?.stock?.salon, k = CARS.has(s) ? s : window.ride?.trip?.fleet39?.id; return CARS.has(k) ? k : null; };
   const model = () => DEEP.test(window.ride?.trip?.id || '') ? null : body();
+  // 拉貨車：開列車用 freight=種類-節數 帶過來（drive/core/journey.js）
+  const goods = () => { const m = /^([a-z0-9]+)-(\d+)$/.exec(asked.get('freight') || ''); return m && { coach: m[1], count: +m[2] }; };
   // 車頭顯示的終點與車次：台鐵與林鐵有班表資料，其他路線取這個方向的最後一站
   const run = () => { const r = window.trip23?.feed?.run?.(); if (r?.to) return r; const n = window.ride?.trip, line = window.catalog?.find(l => l.id === n?.id); return { to: (line?.stations.at(-1).name || n?.b?.name || '').replace(/([^車])站$/, '$1'), train: new URLSearchParams(location.search).get('train90') || n?.id || '' }; };
   const usable = () => !!(model() && !S.error);
@@ -33,8 +35,9 @@
       T = await import(new URL('../../three.js', base));
       for (const k of ['eye', 'at', 'fwd', 'right', 'up', 'a', 'b', 'c']) v[k] = new T.Vector3();
       v.m = new T.Matrix4(); v.q = new T.Quaternion();
-      own = sled ? window.sleighRideView?.own || (await import(new URL('shed-sleigh.mjs', base))).createSled({ T, touch: matchMedia('(pointer: coarse)').matches }) : await (async key => { const dress = key === 'xmas-emu3000' ? key : null, { CARS: all } = await import(new URL('cars.mjs', base)), kit = all[dress ? 'emu3000' : key], coat = asked.has('wear') && await import(new URL('wear.mjs', base)), mine = coat && coat.wearing(); // wear：開的是自製列車，照它的塗裝與編組
-        return (await import(new URL('own.mjs', base))).createOwn({ T, model: dress ? 'emu3000' : key, dress, kit, wear: mine ? coat.createWear(mine, kit, all) : null, run: run(), low: new URLSearchParams(location.search).get('quality') === 'low', touch: matchMedia('(pointer: coarse)').matches }); })(body());
+      own = sled ? window.sleighRideView?.own || (await import(new URL('shed-sleigh.mjs', base))).createSled({ T, touch: matchMedia('(pointer: coarse)').matches }) : await (async key => { const dress = key === 'xmas-emu3000' ? key : null, { CARS: all } = await import(new URL('cars.mjs', base)), kit = all[dress ? 'emu3000' : key], coat = asked.has('wear') && await import(new URL('wear.mjs', base)), mine = coat && coat.wearing() && (goods() ? { ...coat.wearing(), coach: null, count: null } : coat.wearing()); // wear：開的是自製列車，照它的塗裝與編組
+        if (mine?.body) { const { createOwnBody } = await import(new URL('own-body.mjs', base)); return createOwnBody({ T, model: key, design: mine, low: new URLSearchParams(location.search).get('quality') === 'low', touch: matchMedia('(pointer: coarse)').matches }); }
+        return (await import(new URL('own.mjs', base))).createOwn({ T, model: dress ? 'emu3000' : key, dress, kit, wear: mine ? coat.createWear(mine, kit, all) : null, run: run(), freight: goods(), low: new URLSearchParams(location.search).get('quality') === 'low', touch: matchMedia('(pointer: coarse)').matches }); })(body());
       S.ready = true;
     })().catch(fail);
   }
@@ -66,7 +69,7 @@
   function shut() { if (pose) { pose.az = turn(pose.az + S.turned); pose.el = clamp(pose.el + S.tilt, 2, 78); pose.dist = goal; } off(); }
   // 接手鏡頭前先記下原本的樣子。還的時候方向也要還：台鐵與林鐵換段那一刻會照鏡頭當下的方向接下去
   const keep = cam => { lens ||= { cam, near: cam.near, q: new T.Quaternion() }; lens.q.copy(cam.quaternion); };
-  function off() { if (lens) { lens.cam.near = lens.near; lens.cam.quaternion.copy(lens.q); lens.cam.updateProjectionMatrix(); lens = null; } S.on = false; cab = null; own?.leave(); }
+  function off() { if (lens) { lens.cam.near = lens.near; lens.cam.quaternion.copy(lens.q); lens.cam.updateProjectionMatrix(); lens = null; } S.on = false; cab = null; slim.value = 0; own?.leave(); }
   // 鏡頭借給月台鏡頭擺（aim），過隧道不收。給 null 就還：本來在車外的留在車外，其他的回到原本的視角
   function lend(to) {
     if (!S.ready || S.error) return false;
@@ -78,6 +81,24 @@
   function enter() { if (S.on) cab = { from: cab?.k ?? 0, to: 1, t0: performance.now(), k: cab?.k ?? 0 }; }
   function push(factor) { if (S.on && !cab) goal = clamp(goal / factor, NEAR, FAR); }
   function look(dx, dy) { if (!S.on || cab) return; S.turned += dx; S.tilt = clamp(S.tilt + dy, 2 - pose.el, 78 - pose.el); }
+
+  // 電車線常從鏡頭旁邊經過：照近平面切會斷在半空中，照原本的粗細又是一條黑槓。所以線不切，離鏡頭近的收細，看起來跟遠處一樣粗。
+  // 頂點離線心多遠記在貼圖座標裡（runtime/modules/wayside/wayside.js 的 line）；同材質的鐵軌沒有這個記號，照原樣畫
+  const slim = { value: 0 }, thinned = new WeakSet();
+  function thin(scene) {
+    for (const g of scene.children) for (const o of g.name === 'section' ? g.children : [g]) if (o.name === 'wire' && !thinned.has(o.material)) {
+      const m = o.material, was = m.onBeforeCompile, key = m.customProgramCacheKey(); thinned.add(m);
+      m.customProgramCacheKey = () => key + '-slim'; m.needsUpdate = true;
+      m.onBeforeCompile = function (sh, r) {
+        was.call(this, sh, r); sh.uniforms.slim = slim;
+        sh.vertexShader = 'uniform float slim;\n' + sh.vertexShader.replace('#include <begin_vertex>', `$&
+          if (uv.y > 2. && slim > 0.) { float r = uv.y - (uv.y > 6. ? 8. : 4.); vec3 off = uv.y > 6. ? vec3(0., r, 0.) : vec3(cos(uv.x), 0., -sin(uv.x)) * r;
+            transformed -= off * slim * (1. - min(1., length((modelViewMatrix * vec4(transformed - off, 1.)).xyz) * .002 / abs(r))); }`)
+          .replace('#include <project_vertex>', `$&
+          if (uv.y > 2. && slim > 0.) gl_Position.z = gl_Position.w > 0. ? max(gl_Position.z, -.9999 * gl_Position.w) : -.9999 * gl_Position.w;`);
+      };
+    }
+  }
 
   function camera(cam, n, st, dt) {
     S.d = Math.exp(mix(Math.log(S.d), Math.log(goal), 1 - Math.exp(-dt / .11)));
@@ -113,6 +134,7 @@
     // 站在外面用不到貼臉的距離：近平面推遠，遠處貼近的薄面才分得出前後（座椅、手機不會閃），擦過鏡頭的樹和桿子也不畫
     const low = (v.eye.y - v.at.y + h) / Math.sin(Math.min(1.5, el + (innerWidth < innerHeight ? 29 : 21) * RAD)), room = (1 - (cab ? cab.k : 0)) ** 3;
     cam.near = mix(lens.near, Math.max(.4, Math.min(D * .25, low * .55, side)), room);
+    slim.value = room; thin(window.lean90.scene);
     cam.position.copy(v.eye); cam.quaternion.copy(v.q);
     cam.fov = 2 * Math.atan(innerHeight / 2 / f) / RAD; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
@@ -121,7 +143,7 @@
     const at = lent?.at?.(st) || st; // 月台鏡頭重播進站：只有本車擺在當時的位置，其他東西照常
     own.place(window.lean90.scene, n, at, dt);
     if (!aimed) keep(cam); aimed = false;
-    if (lent) { S.along = 0; lent.aim(cam, n); } else camera(cam, n, st, dt);
+    if (lent) { S.along = 0; slim.value = 0; lent.aim(cam, n); } else camera(cam, n, st, dt);
     st.view = 'front'; // 後製照一般鏡頭處理，不套駕駛室玻璃
     lent?.frame(cam, n, st, dt);
     own.draw(cam, n, at, dt, S.along);

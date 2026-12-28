@@ -1,0 +1,155 @@
+/* 軌島共用樣式（提案，2026-12-28）
+   顏色全部是網站和 App 現在就在用的，沒有新增。規則見 DESIGN.md。
+   用法：頁面掛 <html data-theme="light|dark">，元件一律用 .ru- 開頭，不會跟既有 class 撞名。 */
+:root{
+  color-scheme:light;
+  --paper:#FFFDF6; --bg-page:#EFE6D2; --bg-stage:#F7F0DD;
+  --line:#C9B98F; --line-dash:#D8CBA9; --line-faint:#ECE2C8;
+  --ink:#3A3226; --ink-strong:#1E2C40; --muted:#6B5F4A; --faint:#8A7C62;
+  --navy:#2A4A73; --on-navy:#FFFDF6; --red:#D23C2A; --red-deep:#A92C1D; --on-red:#FFFDF6;
+  --gold:#D2A12A; --ok:#1B8F4D;
+  --ok-text:#14663A; --gold-text:#785106; --red-text:#A62E23;   /* 14px 以下的小字用加深的這三個 */
+  --ok-fill:#1B8448; --on-ok:#FFFDF6;                          /* 綠底白字 */
+  --amber:#F5C242; --on-amber:#2A1F00;                         /* 實體按鈕、風景上的提示圈，亮暗同色 */
+  --warn-bg:#FBE9DF; --warn-line:#E0A37E; --warn-ink:#A3641A;
+  --plate-ink:#26497E; --plate-frame:#767061; --plate-g1:#FFFFFF; --plate-g2:#F7F5EE; --plate-g3:#EDEBE0;
+  --band:linear-gradient(178deg,#2C4F86 0%,#26497E 55%,#1F3D6B 100%); --band-ink:#FFF8EC;
+  --hd:#2A4A73; --hd-ink:#FFFDF6;
+  --sh:0 2px 0 var(--line); --sh-red:0 2px 0 var(--red-deep); --sh-navy:0 2px 0 rgba(42,74,115,.35);
+  --font:"PingFang TC","Noto Sans TC","Microsoft JhengHei",-apple-system,BlinkMacSystemFont,sans-serif;
+}
+html[data-theme=dark]{
+  color-scheme:dark;
+  --paper:#0C1221; --bg-page:#080E19; --bg-stage:#0C1322;
+  --line:rgba(146,180,235,.22); --line-dash:rgba(146,180,235,.19); --line-faint:rgba(146,180,235,.12);
+  --ink:#F4F7FD; --ink-strong:#F4F7FD; --muted:#A9B8D4; --faint:#8394B2;
+  --navy:#AFCBF5; --on-navy:#0C1322; --red:#FF6B57; --red-deep:#8E2F24; --on-red:#0C1322;
+  --gold:#F5C242; --ok:#3DDC97;
+  --ok-text:#65DEA6; --gold-text:#F5B041; --red-text:#FF897B;
+  --warn-bg:#141B2C; --warn-line:rgba(245,194,66,.45); --warn-ink:#F5C242;
+  --plate-ink:#F4F7FD; --plate-frame:#5F6E8C; --plate-g1:#1B2740; --plate-g2:#162036; --plate-g3:#111A2D;
+  --hd:#26497E; --hd-ink:#FFF8EC;
+  --sh:0 2px 0 rgba(0,0,0,.45); --sh-navy:0 2px 0 rgba(0,0,0,.45);
+}
+.ru,.ru *{box-sizing:border-box}
+.ru{margin:0;background:var(--bg-page);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.75;-webkit-text-size-adjust:100%}
+:where(.ru) a{color:var(--navy);text-underline-offset:.2em}
+:where(.ru) a:hover{color:var(--red)}
+.ru :focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.ru-wrap{width:min(960px,calc(100% - 32px));margin-inline:auto;padding:28px env(safe-area-inset-right) calc(64px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
+
+/* 站名牌：頁首。下緣藏青帶放前後兩頁的連結，跟月台上看左右鄰站一樣 */
+.ru-plate{display:block;width:fit-content;min-width:min(420px,100%);max-width:100%;margin:0 0 22px;
+  background:linear-gradient(178deg,var(--plate-g1) 0%,var(--plate-g2) 72%,var(--plate-g3) 100%);
+  border:3px solid var(--plate-frame);border-radius:10px;box-shadow:0 0 0 1.5px var(--plate-frame),0 5px 14px rgba(58,50,38,.22);text-align:center;overflow:hidden}
+html[data-theme=dark] .ru-plate{box-shadow:0 0 0 1.5px var(--plate-frame),0 5px 14px rgba(0,0,0,.5)}
+.ru-plate h1{margin:0;padding:12px 22px 0;color:var(--plate-ink);font-size:clamp(27px,5.4vw,38px);font-weight:900;line-height:1.25;letter-spacing:.2em;text-indent:.2em}
+.ru-plate h1.long{letter-spacing:.08em;text-indent:.08em}
+.ru-plate-sub{margin:2px 0 10px;padding:0 16px;color:var(--plate-ink);font-size:12px;font-weight:800;letter-spacing:.22em;text-indent:.22em;opacity:.85}
+.ru-plate-foot{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:44px;padding:0 14px;background:var(--band);color:var(--band-ink)}
+.ru-plate-foot a,.ru-plate-foot span{display:inline-flex;align-items:center;gap:7px;min-height:44px;color:var(--band-ink);font-size:14px;font-weight:800;letter-spacing:.12em;text-decoration:none;white-space:nowrap}
+.ru-plate-foot a:hover{color:var(--band-ink);text-decoration:underline}
+.ru-tri{width:0;height:0;border:5px solid transparent;flex:none}
+.ru-tri.l{border-right:7px solid currentColor;border-left:0}.ru-tri.r{border-left:7px solid currentColor;border-right:0}
+.ru-arrow{flex:none;width:clamp(48px,14vw,84px);height:11px}
+
+/* 告示牌：整圈框＋上面一條標題帶，用來取代左邊那條色條 */
+.ru-notice{margin:0 0 18px;border:1.5px solid var(--hd);border-radius:8px;background:var(--paper);overflow:hidden}
+.ru-notice>.hd{display:flex;align-items:center;gap:9px;margin:0;padding:8px 16px;background:var(--hd);color:var(--hd-ink);font-size:16px;font-weight:900;line-height:1.5;letter-spacing:.04em}
+.ru-notice>.bd{padding:12px 16px 14px;font-size:15px}
+.ru-notice>.bd p{margin:0}.ru-notice>.bd p+p{margin-top:8px}
+.ru-notice.warn{border-color:var(--gold)}.ru-notice.warn>.hd{background:var(--gold);color:#1E2C40}
+.ru-notice.stop{border-color:var(--red)}.ru-notice.stop>.hd{background:var(--red);color:var(--on-red)}
+/* 一行就說完的提醒：上下兩條虛線，不加底色 */
+.ru-remark{margin:14px 0;padding:10px 2px;border:0;border-block:1.5px dashed var(--line);color:var(--muted);font-size:14.5px;line-height:1.7}
+.ru-remark b{color:var(--ink-strong)}
+
+.ru-h2{margin:40px 0 14px;padding-bottom:7px;border-bottom:3px double var(--line);color:var(--ink-strong);font-size:22px;font-weight:900;line-height:1.4;letter-spacing:.04em}
+.ru-meta{color:var(--muted);font-size:14px}
+.ru-num{font-variant-numeric:tabular-nums}
+
+/* 面板：藏青標題帶（跟主站的車站看板同一種） */
+.ru-panel{margin:0 0 16px;border:1.5px solid var(--hd);border-radius:10px;background:var(--paper);box-shadow:var(--sh);overflow:hidden}
+.ru-panel>.hd{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0;padding:8px 16px;background:var(--hd);color:var(--hd-ink);font-size:18px;font-weight:900;letter-spacing:.08em}
+.ru-panel>.bd{padding:14px 16px 16px}
+
+/* 狀態字框：方角，字本身就說明狀態 */
+.ru-chip{display:inline-flex;align-items:center;min-height:24px;padding:0 8px;border:1.5px solid currentColor;border-radius:3px;color:var(--muted);background:var(--paper);font-size:13px;font-weight:800;line-height:1.5;letter-spacing:.06em;white-space:nowrap}
+.ru-chip.ok{color:var(--ok-text)}.ru-chip.late,.ru-chip.stop{color:var(--red-text)}.ru-chip.navy{color:var(--navy)}
+.ru-chip.stop{background:var(--red);border-color:var(--red);color:var(--on-red)}
+.ru-chip.solid{background:var(--navy);border-color:var(--navy);color:var(--on-navy)}
+.ru-chip.est{border-style:dashed}
+.ru-chip.in{background:var(--ok-fill);border-color:var(--ok-fill);color:var(--on-ok)}
+/* 線牌：路線官方色當底，淺色路線（環狀線、輕軌）改用深字 */
+.ru-tag{display:inline-block;padding:1px 7px;border-radius:3px;background:var(--c,var(--navy));color:#FFFDF6;font-size:13px;font-weight:800;line-height:1.6;white-space:nowrap}.ru-tag.dk{color:#1E2C40}
+
+/* 路線：一小段軌道＋車站圓點，顏色用各路線官方色 */
+.ru-line{--c:var(--navy);position:relative;display:inline-block;flex:none;width:34px;height:12px;vertical-align:-1px}
+.ru-line::before{content:"";position:absolute;inset:3.5px 0;border-radius:3px;background:var(--c)}
+.ru-line::after{content:"";position:absolute;left:50%;top:50%;width:12px;height:12px;border:2.5px solid var(--ink-strong);border-radius:50%;background:var(--paper);transform:translate(-50%,-50%)}
+
+.ru-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:9px 20px;border:2px solid var(--navy);border-radius:8px;background:var(--paper);box-shadow:var(--sh-navy);color:var(--navy);font:inherit;font-size:16px;font-weight:800;letter-spacing:.04em;text-decoration:none;cursor:pointer}
+.ru-btn.main{border-color:var(--red);background:var(--red);box-shadow:var(--sh-red);color:var(--on-red)}
+.ru-btn:hover{color:var(--navy)}.ru-btn.main:hover{color:var(--on-red)}
+.ru-btn:active{transform:translateY(2px);box-shadow:none}
+.ru-btn:disabled{opacity:.5;cursor:default}
+.ru-field{display:block;width:100%;min-height:48px;padding:10px 14px;border:1.5px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink);font:inherit;font-size:16px}
+.ru-field:focus{border-color:var(--navy)}
+
+/* 時刻表 */
+.ru-tt{width:100%;border-collapse:collapse;font-size:15px}
+.ru-tt th,.ru-tt td{padding:9px 12px;border-top:1px dashed var(--line-dash);text-align:left;vertical-align:top}
+.ru-tt thead th{border-top:0;background:var(--hd);color:var(--hd-ink);font-size:13.5px;font-weight:800;letter-spacing:.12em}
+.ru-tt tbody th,.ru-tt .t{color:var(--ink-strong);font-size:17px;font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ru-tt tbody tr:nth-child(even){background:var(--bg-stage)}
+
+/* 項目表：取代三格一排的卡片 */
+.ru-rows{margin:0;border:1.5px solid var(--line);border-radius:10px;background:var(--paper);box-shadow:var(--sh);overflow:hidden}
+.ru-rows>div{display:grid;grid-template-columns:minmax(150px,1fr) 3fr;gap:4px 20px;padding:14px 18px}
+.ru-rows>div+div{border-top:1px dashed var(--line-dash)}
+.ru-rows dt{color:var(--ink-strong);font-size:17px;font-weight:900;line-height:1.55}
+.ru-rows dd{margin:0}
+@media(max-width:600px){.ru-rows>div{grid-template-columns:1fr}}
+
+/* 硬票：通行證、活動、分享。右邊票根用撕線隔開 */
+.ru-ticket{display:grid;grid-template-columns:1fr auto;margin:0 0 16px;border:1.5px solid var(--line);border-radius:6px;background:var(--paper);box-shadow:var(--sh)}
+.ru-ticket>.main{padding:14px 18px;min-width:0;border-right:2px dashed var(--line)}
+.ru-ticket>.stub{position:relative;display:flex;align-items:center;justify-content:center;min-width:112px;padding:12px 16px}
+.ru-ticket>.stub::before,.ru-ticket>.stub::after{content:"";position:absolute;left:-10px;width:18px;height:9px;background:var(--bg-page);border:1.5px solid var(--line)}
+.ru-ticket>.stub::before{top:-1.5px;border-top-color:var(--bg-page);border-radius:0 0 9px 9px}
+.ru-ticket>.stub::after{bottom:-1.5px;border-bottom-color:var(--bg-page);border-radius:9px 9px 0 0}
+.ru-ticket h3{margin:0 0 4px;color:var(--ink-strong);font-size:18px;font-weight:900;line-height:1.45}
+.ru-ticket p{margin:0;font-size:14.5px}
+
+/* 日期戳：只蓋日期，紅＝一般、金＝成就 */
+.ru-stamp{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;width:76px;height:76px;border:2.5px solid var(--red);border-radius:50%;box-shadow:inset 0 0 0 3px var(--paper),inset 0 0 0 4px var(--red);color:var(--red);font-weight:900;line-height:1.25;text-align:center;transform:rotate(-8deg)}
+.ru-stamp small{font-size:10.5px;letter-spacing:.08em}.ru-stamp b{width:100%;border:solid currentColor;border-width:1px 0;font-size:15px;font-variant-numeric:tabular-nums}
+.ru-stamp.gold{border-color:var(--gold);box-shadow:inset 0 0 0 3px var(--paper),inset 0 0 0 4px var(--gold);color:var(--warn-ink)}
+
+.ru-ic{width:1.15em;height:1.15em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.2em}
+/* 單字圖示：主站既有的「探、旅、票、今」 */
+.ru-kan{display:inline-grid;place-items:center;flex:none;width:30px;height:30px;border:1.5px solid var(--navy);border-radius:6px;background:var(--paper);color:var(--navy);font-size:16px;font-weight:900;line-height:1}
+/* 窄螢幕的長標籤（英日韓）讓它折行，不撐破站名牌 */
+.ru-plate h1{overflow-wrap:anywhere;text-wrap:balance}
+.ru-plate h1:lang(ja),.ru-plate h1:lang(ko){word-break:keep-all}
+@media(max-width:420px){.ru-plate-foot{gap:8px;padding:0 10px}.ru-plate-foot a{white-space:normal;letter-spacing:.04em;line-height:1.35}.ru-plate-foot .ru-arrow{width:40px}}
+html[lang=en] .ru-plate-sub[lang=en]{display:none}
+html[lang=en] .ru-plate h1{padding-bottom:10px}
+
+/* 長文件頁（條款、隱私、支援、刪除帳號）：內文標籤直接吃樣式，條文本身不必掛 class */
+.ru-doc{width:min(760px,calc(100% - 32px));overflow-wrap:anywhere}
+.ru-doc h2{margin:40px 0 14px;padding-bottom:7px;border-bottom:3px double var(--line);color:var(--ink-strong);font-size:22px;font-weight:900;line-height:1.4;letter-spacing:.04em}
+.ru-doc h3{margin:22px 0 5px;color:var(--ink-strong);font-size:17px;font-weight:900}
+.ru-doc ul,.ru-doc ol{padding-left:1.4em}
+.ru-doc .actions{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0}
+.ru-doc .effective{color:var(--muted);font-size:14px}
+.ru-doc .note a,.ru-doc .ru-remark a,.ru-doc .linkline a,.ru-doc footer a,.ru-doc details a,.ru-doc .back{display:inline-flex;align-items:center;min-height:44px}
+.ru-doc footer a{justify-content:center;min-width:44px}
+.ru-doc details{margin:0 0 10px;padding:4px 16px;border:1.5px solid var(--line);border-radius:8px;background:var(--paper)}
+.ru-doc summary{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--ink-strong);font-weight:900;cursor:pointer}
+.ru-doc summary::after{content:"";flex:none;width:7px;height:7px;margin-left:auto;border:solid var(--navy);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.ru-doc details[open]>summary::after{transform:rotate(-135deg)}
+.ru-doc summary::-webkit-details-marker{display:none}
+.ru-doc footer{margin-top:40px;padding-top:10px;border-top:1.5px dashed var(--line);color:var(--muted);font-size:14px}
+
+@media(prefers-reduced-motion:reduce){.ru *{transition:none!important;animation:none!important}}

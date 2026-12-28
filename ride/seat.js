@@ -657,7 +657,7 @@
       await smooth(); if (cur !== rec) return false; rec.veil = curtain(f); await rec.veil.close(); return true;
     };
     // 坐的這班車在月台上是哪一輛
-    const mine = () => { const same = h => off.train ? h.train === off.train : h.tr ? h.tr === off.hit?.tr : h.vehicleId === off.hit?.vehicleId; const key = [...rec.hits].find(([, h]) => same(h))?.[0]; if (key && seat()?.trains?.madeOf(key)) { rec.own = key; if (seat().cabin.on) seat().cabin.key = key; } };
+    const mine = () => { const same = h => off.train ? h.train === off.train : h.tr ? h.tr === off.hit?.tr : h.vehicleId === off.hit?.vehicleId; const key = [...rec.hits].find(([, h]) => same(h))?.[0]; if (key && seat()?.trains) seat().trains.aboard = key; if (key && seat()?.trains?.madeOf(key)) { rec.own = key; if (seat().cabin.on) seat().cabin.key = key; } };
     // 車門開了：從座位旁走出去。回傳 false 就照原本的方式換
     rec.walkOut = async leave => {
       const S = seat(), nap = ms => new Promise(r => setTimeout(r, ms)); for (let i = 0; i < 60 && cur === rec; i++) { send(performance.now(), 1); mine(); if (S.cabin.docked && S.trains.list.find(c => c.key === S.cabin.key)?.open > .6) break; await nap(50); }
@@ -674,6 +674,7 @@
     // 剛上車、車還停著：不坐了，直接走回月台
     rec.stay = () => {
       const S = seat(), c = S?.cabin?.phase === 'ride' && !S.cabin.moved && S.trains.list.find(c => c.key === S.cabin.key); if (!c || !(c.open > .6) || !(S.cabin.car?.door > .6) || leftOf(c.key) < 4.5) return false;
+      const at = window.RideTransport.door(); if (at && !at.there && at.since < -5) return true; // 從這站發車、還沒到時間：班表的鐘停在發車那一秒，看車廂那邊倒數幾秒
       const s = window.RideTransport.snapshot(), plain = n => String(n || '').replace(/臺/g, '台'); return !s?.stops.some(x => x.stop && plain(x.name) === plain(p.name) && Math.abs(near(day(x.dep) - day(s.sec)) - 2) < 2.5); // 車廂那邊快開了
     };
     rec.stepOff = async leave => {
@@ -919,7 +920,7 @@
     async function step(land) {
       const S = seat(), nap = ms => new Promise(r => setTimeout(r, ms)), same = h => off.train ? h.train === off.train : h.tr ? h.tr === off.hit?.tr : h.vehicleId === off.hit?.vehicleId;
       rec.awake = true; S.asleep = false; feed?.look(); env(performance.now(), true); let key = null, own = true;
-      for (let i = 0; i < 50 && cur === rec; i++) { send(performance.now(), 1); key = [...rec.hits].find(([, h]) => same(h))?.[0]; if (key && (S.trains?.doorsAt?.(key) || []).length && S.trains.list.find(c => c.key === key)?.open > .5) break; await nap(50); }
+      for (let i = 0; i < 50 && cur === rec; i++) { send(performance.now(), 1); key = [...rec.hits].find(([, h]) => same(h))?.[0]; if (key && S.trains) S.trains.aboard = key; if (key && (S.trains?.doorsAt?.(key) || []).length && S.trains.list.find(c => c.key === key)?.open > .5) break; await nap(50); }
       own = rec.next.find(n => n.key === key)?.own ?? true; if (land) await land(); if (cur !== rec) return;
       if (off.pic && off.look) await fit(key); if (cur !== rec) return;
       const sat = off.pic && off.look && S.cabin?.sit(key, (own ? 1 : -1) * (off.s || 0), off.look, off.since); // 手機：先坐回剛才在車廂裡的位置，換上活的畫面再走出去
@@ -1056,7 +1057,7 @@
     const ids = placesOf(state.boardStation);
     if (ids.length && el && !el.hidden && !el.querySelector('.sr-go') && !el.querySelector('.fare-page')) {
       const after = el.querySelector('.stnMeta') || el.querySelector('h3'), many = ids.length > 1;
-      const make = (id, short) => { const b = document.createElement('button'), ln = many && lineOf(PLACES[id]), full = T('go') + (ln ? '　' + metroLineFullLabel(ln) : ''); b.type = 'button'; b.className = 'sr-go'; b.innerHTML = short ? '' : svg('sit'); b.append(Object.assign(document.createElement('span'), { textContent: short ? routeName(ln.name || ln.abbr, ln._sys) : full })); if (short) b.setAttribute('aria-label', full); b.onclick = () => open(id); return b; };
+      const make = (id, short) => { const b = document.createElement('button'), ln = many && lineOf(PLACES[id]), full = T('go') + (ln ? '　' + metroLineFullLabel(ln) : ''); b.type = 'button'; b.className = 'sr-go'; b.innerHTML = short ? '' : svg('sit'); b.append(Object.assign(document.createElement('span'), { textContent: short ? routeName(ln.name || ln.abbr, ln._sys) : full })); if (short) b.setAttribute('aria-label', full); b.onclick = () => enter(id, b); return b; };
       const link = document.body.classList.contains('mobile-shell') && after?.querySelector('.mapLink');
       if (link) {
         // 手機的看板只有半個畫面高：按鈕放在地圖連結同一行，接下來的班次才不會被擠到下面。轉乘站只寫一次「到月台坐坐」，後面每條線一顆
@@ -1069,6 +1070,13 @@
   // 這一站的車與股道都載好了沒
   const prepared = id => { const p = PLACES[id]; return state.ready && (p.line ? lineOf(p) : state.trains?.some(tr => tr.sys === p.sys) && (p.row || window.railIslandPhysical?.record)); };
   const until = async ok => { for (let i = 0; i < 1000 && !ok(); i++) await new Promise(r => setTimeout(r, 30)); };
+  // 看板上的「到月台坐坐」：台鐵的股道還沒載好就開，班次會一直是空的，先等一下
+  const enter = async (id, b) => {
+    if (prepared(id)) return open(id);
+    const st = state.boardStation; b.disabled = true; (b.querySelector('span') || b).textContent = T('load');
+    await until(() => prepared(id) || state.boardStation !== st);
+    if (state.boardStation === st) open(id);
+  };
   const pick = ids => new Promise(done => {
     const el = document.createElement('div'), p = PLACES[ids[0]]; el.id = 'seatPick'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
     el.append(Object.assign(document.createElement('b'), { textContent: station(p.name, p.sys) }), Object.assign(document.createElement('span'), { textContent: T('go') }));

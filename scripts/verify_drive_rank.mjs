@@ -3,16 +3,16 @@
 import { readFileSync } from 'node:fs';
 import { openTestDb } from './d1_local.mjs';
 import { driveRank, driveRankPurge } from './drive_rank.mjs';
-import { cost, later, monday, topic, weekly, worth } from '../drive/core/weekly.js';
+import { FAULT, boardsOf, cost, dateOf, later, measure, monday, topic, weekly, worth } from '../drive/core/weekly.js';
 import CREWS from '../drive/data/crews.js';
-import POOL from '../drive/data/weekly.js';
-import worker from '../worker.js';
+import WEEKS from '../drive/data/weekly.js';
+import worker, { _bounty } from '../worker.js';
 
 let red = 0, all = 0;
 const ok = (msg, pass, detail) => { all++; if (!pass) red++; console.log((pass ? '  ok ' : 'FAIL ') + msg + (pass || detail === undefined ? '' : ' ' + JSON.stringify(detail))); };
 const TODAY = '2026-12-26', T0 = Date.parse('2026-12-26T20:00:00+08:00'), MIN = 60e3;
 const BOOK = { days: { '2026-12-25': { n: 2, sec: 300 }, [TODAY]: { n: 2, sec: 300 } } };
-const TAG = 7027, WEEK = 'w2026-12-21';                    // 7027：內灣車長 27；TODAY 那一週
+const TAG = 7027;                                          // 內灣車長 27
 // 照題目編一份合理的行車記錄：每站之間勻速走，到站停兩筆
 const drove = (n = 2, m = 2400, each = 100) => { const log = [0, 0]; for (let k = 1; k <= n; k++) { const to = Math.round(m * k / n); while (log.at(-1) < to) log.push(Math.min(to, log.at(-1) + each)); log.push(to, to); } return log; };
 const code = (n) => String(n).padStart(22, 'x');
@@ -59,8 +59,7 @@ console.log('名次');
   ok('A10 第一名沒有下一個目標', first.rank === 1 && first.next === null, first);
   ok('A11 前面最近的人也差很多時，先追最近的那個', last.rank === 42 && last.next.n === 1 && last.next.gap === 600 - 90 + 1, last);
   const small = world();
-  for (let i = 1; i <= 19; i++) await small.play(i, [i, 10]);
-  ok('A12 不到 20 人不提目標，滿 20 人才有', (await small.done(19, [19, 10])).next === null && (await small.play(20, [20, 10])).next !== null);
+  ok('A12 只有自己不提目標，兩個人就有', (await small.play(1, [1, 10])).next === null && (await small.play(2, [9, 10])).next.n === 1);
 }
 {
   const w = world(), zero = await w.play(1, [0, 0]), me = await w.play(2, [3, 0]);
@@ -88,7 +87,7 @@ console.log('收件時間');
   const w = world();
   ok('D1 沒出發不收', (await w.done(1, [1, 5])).error === 'unknown' && w.rows() === 0);
   await w.start(1);
-  ok('D2 比表定四成還快不收，剛好四成就收', (await w.done(1, [1, 5], T0 + 119e3)).error === 'short' && (await w.done(1, [1, 5], T0 + 120e3)).best === 6);
+  ok('D2 比表定的 15% 還快不收，剛好就收', (await w.done(1, [1, 5], T0 + 44e3)).error === 'short' && (await w.done(1, [1, 5], T0 + 45e3)).best === 6);
   await w.start(1, T0 + 3 * MIN);
   ok('D3 再出發一次，斷線重送的上一趟照收', (await w.done(1, [1, 4], T0 + 3 * MIN + 1e3)).best === 5);
 }
@@ -170,43 +169,116 @@ console.log('行車記錄');
   const jump = drove(); jump[5] += 800;
   ok('K1 沒附、格式不對、只有幾筆', (await Promise.all([null, [], 'x', [0, 0], [0, 1.5, 3], [0, null, 9]].map(sent))).every((x) => x === 'odd'));
   ok('K2 沒停過站、距離太短、一下子跳很遠', await sent([0, ...new Set(drove())]) === 'odd' && await sent([0, 0, 90, 90, 90, 120, 120, 120]) === 'odd' && await sent(jump) === 'odd');
-  ok('K3 記錄比真正花的時間還長', await sent(drove(2, 18000)) === 'odd');
+  ok('K3 記錄比真正花的時間還長', await sent(drove(2, 60000)) === 'odd');
   ok('K4 對得上的收；沒收的不會留成績', await sent(drove()) === 'ok' && w.row(1).runs === 1);
 }
 
 console.log('本週挑戰');
+const at = (t) => Date.parse(`${t}+08:00`), FIRSTWEEK = 'w2026-12-28', WK = '2027-01-04', all3 = boardsOf(WK), noon = at(`${WK}T12:00:00`);
 {
-  const now = T0, end = T0 + 40 * MIN, w = world(), at = (t) => Date.parse(`${t}+08:00`), { m } = topic('2026-12-21');
-  const week = (o, n = 1, board = WEEK, t = end) => w.post({ act: 'done', board, id: code(n), tag: TAG, ...o }, t);
-  ok('L1 一週七天同一題，星期一換題', monday('2026-12-27') === '2026-12-21' && monday('2026-12-28') === '2026-12-28' && topic('2026-12-28') === POOL[0] && topic(later('2026-12-28', POOL.length)) === POOL[0] && topic('2026-12-21') === POOL.at(-1) && topic('2027-01-04') === POOL[1]);
-  const { n } = topic('2026-12-21'); await w.start(1, now, {}, WEEK);
-  const a = await week({ gaps: Array(n).fill(10), log: drove(n, m) });
-  ok('L2 停得準的題目：收、算名次，跟每日榜分開', a.rank === 1 && a.best === 10 * n && w.row(1) === undefined, a);
-  ok('L3 全長不對的不收', (await week({ gaps: Array(n).fill(10), log: drove(n, m - 300) })).error === 'odd');
-  ok('L4 不是星期一的日期、下週的不收', (await w.start(2, now, {}, 'w2026-12-22')).error === 'bad' && (await w.start(2, now, {}, 'w2026-12-28')).error === 'late' && (await w.get('?board=w2026-12-22')).error === 'bad');
-  ok('L5 星期一凌晨 2 點前還收上週的', (await week({ gaps: Array(n).fill(9), log: drove(n, m) }, 1, WEEK, at('2026-12-28T01:59:00'))).best === 9 * n && (await week({ gaps: Array(n).fill(1), log: drove(n, m) }, 1, WEEK, at('2026-12-28T02:00:00'))).error === 'late');
-  ok('L6 結束後看得到 4 週，再早就看不到', (await w.get(`?board=${WEEK}&id=${code(1)}`, at('2027-01-20T12:00:00'))).best === 9 * n && (await w.get(`?board=${WEEK}`, at('2027-01-26T12:00:00'))).error === 'late');
+  const w = world(), now = at('2026-12-29T12:00:00'), end = now + 40 * MIN, { n, m } = topic(FIRSTWEEK), week = (g, t = end, len = m) => w.post({ act: 'done', board: FIRSTWEEK, id: code(1), tag: TAG, gaps: Array(n).fill(g), log: drove(n, len) }, t);
+  await w.start(1, now, {}, FIRSTWEEK);
+  const a = await week(10);
+  ok('L1 第一週只有一題：收、算名次，跟每日榜分開', boardsOf('2026-12-28').join() === FIRSTWEEK && a.rank === 1 && a.best === 10 * n && w.row(1) === undefined, a);
+  ok('L2 全長不對的不收', (await week(10, end, m - 300)).error === 'odd');
+  ok('L3 沒有這個榜、下週的不收', (await w.start(2, now, {}, 'w2026-12-29')).error === 'unranked' && (await w.start(2, now, {}, all3[0])).error === 'late' && (await w.get('?board=w2026-12-21', now)).error === 'unranked');
+  ok('L4 星期一凌晨 2 點前還收上週的', (await week(9, at('2027-01-04T01:59:00'))).best === 9 * n && (await week(1, at('2027-01-04T02:00:00'))).error === 'late');
+  ok('L5 結束後看得到 4 週，再早就看不到', (await w.get(`?board=${FIRSTWEEK}&id=${code(1)}`, at('2027-01-27T12:00:00'))).best === 9 * n && (await w.get(`?board=${FIRSTWEEK}`, at('2027-02-02T12:00:00'))).error === 'late');
 }
 {
-  const w = world(), day = '2027-01-04', board = `w${day}`, now = Date.parse(`${day}T12:00:00+08:00`), end = now + 40 * MIN, run = (n, far, more) => w.post({ act: 'done', board, id: code(n), tag: TAG, far, log: drove(4, far, 80), ...more }, end);
+  const kinds = WEEKS.map((_, i) => boardsOf(later(WK, i)).map((b) => topic(b).kind));
+  ok('L6 之後一週三題、比的東西都不一樣，輪完從頭來', all3.join() === 'w2027-01-04,w2027-01-05,w2027-01-06' && kinds.every((k) => new Set(k).size === 3) && topic(boardsOf(later(WK, WEEKS.length))[1]) === topic(all3[1]) && topic('w2027-01-07') === null && monday('2027-01-10') === WK, kinds);
+  const w = world(), last = at('2027-01-10T23:50:00');
+  ok('L7 三題都是整週開放', (await Promise.all(all3.map((b, i) => w.start(i + 1, noon, {}, b)))).every((r) => r.ok) && (await Promise.all(all3.map((b, i) => w.start(i + 10, last, {}, b)))).every((r) => r.ok));
+}
+// 拉把手的四種：每一種挑一個榜，照題目編一份對得上的
+const boards = WEEKS.flatMap((_, i) => boardsOf(later(WK, i))), pick = (kind) => boards.find((b) => topic(b).kind === kind);
+const drill = (kind) => { const board = pick(kind), task = topic(board), { n, m } = task, log = drove(n, m, Math.round(task.vmax / 3.6 * 5 * 0.6)), moving = log.filter((x, i) => Math.abs(x - (log[i - 1] ?? 0)) > 1).length * 5; return { board, task, n, log, now: Date.parse(`${dateOf(board)}T12:00:00+08:00`), secs: Math.round(moving / n * 10) }; };
+for (const kind of ['stop', 'time', 'fast', 'water']) {
+  const { board, n, log, now, secs } = drill(kind), quick = /fast|water/.test(kind), w = world(), ds = quick ? secs : kind === 'time' ? 25 : 0;
+  await w.start(1, now, {}, board); await w.start(2, now, { net: 'n2' }, board);
+  const send = (o, id = 1, t = now + 60 * MIN) => w.post({ act: 'done', board, id: code(id), tag: TAG, marks: Array(n).fill([20, ds]), faults: 0, spill: 0, log, ...o }, t);
+  const a = await send({}), b = await send({ faults: 1 }, 2);
+  ok(`M1 ${kind} 收、換算對、犯規排後面`, a.best === n * (20 + ds) && a.rank === 1 && b.rank === 2 && b.best - a.best === FAULT[kind] && b.next.n === 1, [a, b]);
+  const wrong = [{ marks: [] }, { marks: Array(n + 1).fill([1, 1]) }, { marks: Array(n).fill([501, 0]) }, { marks: Array(n).fill([-1, 0]) }, { marks: Array(n).fill([1]) }, { marks: Array(n).fill([1, 1.5]) }, { marks: Array(n).fill([1, 99999]) }, { marks: 'x' }, { faults: -1 }, { faults: undefined }, { spill: 1001 }, ...(kind === 'water' ? [] : [{ spill: 1 }]), { marks: undefined, gaps: Array(n).fill(1) }];
+  ok(`M2 ${kind} 格式不對的不收`, (await Promise.all(wrong.map((o) => send(o)))).every((r) => r.error === 'bad') && w.row(1, board).runs === 1);
+  if (quick) ok(`M3 ${kind} 報的時間跟行車記錄對不上，不收`, (await send({ marks: Array(n).fill([20, Math.round(ds * 0.6)]) })).error === 'odd' && (await send({ marks: Array(n).fill([20, 1]) })).error === 'odd');
+  ok(`M4 ${kind} 太快送出、行車記錄對不上，不收`, (await send({}, 1, now + 20e3)).error === 'short' && (await send({ log: drove(n, 500) })).error === 'odd');
+}
+ok('M5 灑水 1% 加 1 秒', cost('water', { marks: [[0, 100]], spill: 50 }) === 150 && cost('fast', { marks: [[10, 100]], faults: 1 }) === 410);
+{
+  const s = (o) => ({ stops: true, complete: true, error: 0.2, first: null, secs: 90.4, off: -3.2, faults: 0, ...o });
+  ok('M6 從成績頁的每一站整理：停準看第一次停住的位置，準點早晚都算', measure('stop', { stops: [s({ error: -0.02, first: -0.4 })] }).marks[0][0] === 40 && measure('time', { stops: [s()] }).marks[0].join() === '20,32' && measure('fast', { stops: [s()] }).marks[0].join() === '20,904' && measure('water', { stops: [s()] }, 0.95).spill === 50);
+  ok('M7 有站沒停就沒有成績', measure('stop', { stops: [s(), s({ error: null })] }) === null && measure('stop', { stops: [s()], failed: true }) === null);
+}
+{
+  const board = pick('far'), { m } = topic(board), now = Date.parse(`${dateOf(board)}T12:00:00+08:00`), w = world(), run = (n, far, more) => w.post({ act: 'done', board, id: code(n), tag: TAG, far, log: drove(4, far, 80), ...more }, now + 40 * MIN);
   for (const n of [1, 2, 3]) await w.start(n, now, { net: `n${n}` }, board);
   const a = await run(1, 6000), b = await run(2, 9000), c = await run(3, 7500), again = await run(1, 9500);
-  ok('L7 開多遠：越遠越前面，只留最遠的', a.rank === 1 && b.rank === 1 && c.rank === 2 && again.rank === 1 && worth('far', again.best).far === 9500 && worth('far', (await run(1, 5000)).best).far === 9500, [a, b, c, again]);
-  ok('L8 說的跟行車記錄不一樣、超過全長、讓過幾班寫在這一題，都不收', (await run(2, 12000, { log: drove(4, 9000, 80) })).error === 'odd' && (await run(2, 19000)).error === 'bad' && (await run(2, 9100, { pass: 1 })).error === 'bad' && (await run(2, 0)).error === 'bad' && (await w.post({ act: 'done', board, id: code(2), tag: TAG, gaps: [1], log: drove() }, end)).error === 'bad');
+  ok('L8 開多遠：越遠越前面，只留最遠的', a.rank === 1 && b.rank === 1 && c.rank === 2 && again.rank === 1 && worth('far', again.best).far === 9500 && worth('far', (await run(1, 5000)).best).far === 9500, [a, b, c, again]);
+  ok('L9 說的跟行車記錄不一樣、超過全長、讓過幾班寫在這一題，都不收', (await run(2, 12000, { log: drove(4, 9000, 80) })).error === 'odd' && (await run(2, m + 300)).error === 'bad' && (await run(2, 9100, { pass: 1 })).error === 'bad' && (await run(2, 0)).error === 'bad' && (await w.post({ act: 'done', board, id: code(2), tag: TAG, gaps: [1], log: drove() }, now + 40 * MIN)).error === 'bad');
 }
 {
-  const w = world(), day = '2027-01-18', board = `w${day}`, now = Date.parse(`${day}T12:00:00+08:00`), run = (n, far, pass) => w.post({ act: 'done', board, id: code(n), tag: TAG, far, pass, log: drove(5, far) }, now + 40 * MIN);
+  const board = pick('pass'), now = Date.parse(`${dateOf(board)}T12:00:00+08:00`), w = world(), run = (n, far, pass) => w.post({ act: 'done', board, id: code(n), tag: TAG, far, pass, log: drove(5, far) }, now + 40 * MIN);
   for (const n of [1, 2, 3]) await w.start(n, now, { net: `n${n}` }, board);
   const a = await run(1, 20000, 2), b = await run(2, 16000, 3), c = await run(3, 18000, 3);
-  ok('L9 讓過幾班：班數先比，一樣多再比開多遠', topic(day).kind === 'pass' && a.rank === 1 && b.rank === 1 && c.rank === 1 && w.db.prepare('SELECT id FROM drive_board ORDER BY score').all().map((r) => +r.id.slice(-1)).join() === '3,2,1' && worth('pass', c.best).pass === 3, [a, b, c]);
-  ok('L10 讓過的班數比停過的次數還多，不收', (await run(1, 20000, 9)).error === 'odd');
+  ok('L10 讓過幾班：班數先比，一樣多再比開多遠', a.rank === 1 && b.rank === 1 && c.rank === 1 && w.db.prepare('SELECT id FROM drive_board ORDER BY score').all().map((r) => +r.id.slice(-1)).join() === '3,2,1' && worth('pass', c.best).pass === 3, [a, b, c]);
+  ok('L11 讓過的班數比停過的次數還多，不收', (await run(1, 20000, 9)).error === 'odd');
 }
 {
   const { readFile } = await import('node:fs/promises'), { fileURLToPath } = await import('node:url'), real = globalThis.fetch;
   globalThis.fetch = async (u) => { const body = await readFile(fileURLToPath(String(u).split('?')[0])); return { ok: true, status: 200, text: async () => body.toString(), json: async () => JSON.parse(body), arrayBuffer: async () => body, body: new Blob([body]).stream() }; };
-  const { network } = await import('../drive/core/services.js'), { byId, lineStatus } = await import('../drive/data/vehicles.js'), { dirs } = await network(); globalThis.fetch = real;
-  const off = POOL.filter(({ dir, from, to, car, vmax, n, m, kind, id }, i) => { const s = dirs.get(dir)?.stations; return !s || s[from[0]].name !== from[1] || s[to[0]].name !== to[1] || n !== to[0] - from[0] || Math.abs(Math.abs(s[to[0]].s - s[from[0]].s) - m) > 5 || byId(car)?.vmaxKmh !== vmax || lineStatus(byId(car), dir) !== 'real' || !Number.isInteger(cost(kind, { gap: 1, far: m, pass: 1 })) || weekly(later('2026-12-28', i)).config.dirId !== dir || !id; });
-  ok('L11 題庫的站、車、全長跟線路資料一致', off.length === 0, off);
+  const { network, buildRun } = await import('../drive/core/services.js'), { byId, lineStatus } = await import('../drive/data/vehicles.js'), { dirs } = await network(), off = [];
+  for (const board of [FIRSTWEEK, ...boards]) {
+    const { dir, from, to, car, vmax, n, m, sec } = topic(board), s = dirs.get(dir)?.stations, run = await buildRun(weekly(board).config);
+    if (!s || s[from[0]].name !== from[1] || s[to[0]].name !== to[1] || n !== to[0] - from[0] || Math.abs(Math.abs(s[to[0]].s - s[from[0]].s) - m) > 5 || Math.abs(run.arr - run.dep - sec) > 1 || byId(car)?.vmaxKmh !== vmax || lineStatus(byId(car), dir) !== 'real') off.push([board, dir, run.arr - run.dep, sec]);
+  }
+  globalThis.fetch = real;
+  ok('L12 題庫的站、車、全長、表定秒數跟線路資料一致', off.length === 0, off);
+}
+
+console.log('領點數');
+{
+  const board = all3[0], w = world(), put = w.db.prepare("INSERT INTO drive_board (board, id, tag, net, wide, start_ms, score) VALUES (?, ?, 27, '0000000000000000', '0000000000000000', 0, ?)"), open = at('2027-01-11T12:00:00'), paid = [];
+  for (let i = 1; i <= 12; i++) put.run(board, code(i), i === 3 ? 20 : i * 10);   // 2、3 同分並列第 2
+  put.run(board, code(50), 0); put.run(board, code(51), null); put.run(FIRSTWEEK, code(1), 5); put.run('2027-01-10', code(1), 5);
+  const claim = (id, uid, now = open, b = board) => w.post({ act: 'claim', board: b, id: code(id) }, now, { account: async () => uid, pay: async (who, n, board, id) => { const once = `${board}|`, ref = once + id, had = paid.find((p) => p.ref === ref); if (!had && !paid.some((p) => p.who === who && p.ref.startsWith(once))) paid.push({ who, n, ref }); return paid.find((p) => p.ref === ref)?.who === who; } });
+  ok('P1 星期一中午才開始領', (await claim(1, 'a', open - 1)).error === 'early' && paid.length === 0);
+  ok('P2 沒登入不能領', (await claim(1, null)).error === 'login' && (await claim(1, null)).status === 401 && paid.length === 0);
+  const got = await claim(1, 'a'), tie = [await claim(2, 'b'), await claim(3, 'c')], tenth = await claim(10, 'd'), out = await claim(11, 'e');
+  ok('P3 第一名 300、並列第二各 200、第十名 100、第十一名沒有', got.points === 300 && got.rank === 1 && tie.every((r) => r.points === 200 && r.rank === 2) && tenth.points === 100 && tenth.rank === 10 && out.error === 'none', [got, tie, tenth, out]);
+  ok('P4 重送照樣回成功但只記一次；別人拿同一筆、同一個帳號拿別筆都不行', (await claim(1, 'a')).ok && (await claim(1, 'z')).error === 'taken' && (await claim(4, 'a')).error === 'taken' && paid.length === 4, paid);
+  ok('P5 沒開完、每站都剛好 0、不存在的都沒有', (await Promise.all([claim(50, 'f'), claim(51, 'f'), claim(99, 'f')])).every((r) => r.error === 'none'));
+  ok('P6 今日任務與只有一題的那週不送', (await claim(1, 'g', open, '2027-01-10')).error === 'none' && (await claim(1, 'g', open, FIRSTWEEK)).error === 'none' && paid.length === 4);
+  ok('P7 沒接上帳本時不送', (await w.post({ act: 'claim', board, id: code(5) }, open)).error === 'none');
+}
+
+console.log('前十名先登入');
+{
+  const [first, second, third] = all3, w = world(), put = w.db.prepare("INSERT INTO drive_board (board, id, tag, net, wide, start_ms, score) VALUES (?, ?, 27, '0000000000000000', '0000000000000000', 1, ?)"), open = at('2027-01-11T12:00:00'), live = at('2027-01-08T20:00:00');
+  for (let i = 1; i <= 12; i++) for (const b of all3) put.run(b, code(i), i * 10);
+  put.run(first, code(50), null); put.run(first, code(51), 0);
+  const keep = (uid, held, now = live) => w.post({ act: 'keep', held: held.map(([b, i]) => [b, code(i)]) }, now, { account: async () => uid }), rows = () => w.db.prepare('SELECT COUNT(*) AS n FROM drive_keep').get().n;
+  const bare = await keep(null, [[first, 1]]);
+  ok('Q1 沒登入不記', bare.status === 401 && bare.error === 'login' && rows() === 0, bare);
+  const a = await keep('amy', [[first, 1]]), again = await keep('amy', [[first, 1]]), bob = await keep('bob', [[first, 1]]);
+  ok('Q2 記得住、重送不變；別的帳號蓋不掉，也看不到是誰的', a.kept.join() === first && a.due.length === 0 && again.kept.join() === first && bob.kept.length === 0 && bob.due.length === 0 && rows() === 1 && w.db.prepare('SELECT uid FROM drive_keep').get().uid === 'amy', [a, again, bob]);
+  const none3 = await keep('amy', [[first, 50], [first, 51], [first, 99]]);
+  ok('Q3 還沒開完的、每站都剛好 0 的、不存在的都不記', none3.kept.length === 0 && rows() === 1, none3);
+  await keep('amy', [[second, 12], [third, 9], [third, 4]]);
+  const early = await keep('amy', [], open - 1), phone = await keep('amy', [], open);
+  ok('Q4 換了手機，什麼都沒帶也查得到：星期一中午起，第 1 名與兩筆裡比較好的第 4 名；第 12 名沒有', early.due.length === 0 && phone.due.map((d) => [d.board, d.rank, d.id, d.best]).join('|') === [[first, 1, code(1), 10], [third, 4, code(4), 40]].join('|'), [early, phone]);
+  w.db.prepare('UPDATE drive_board SET start_ms = -1 WHERE board = ? AND id = ?').run(third, code(4));
+  const after = await keep('amy', [[third, 9]], open);
+  ok('Q5 領過的榜不再說可以領，也告訴別台裝置領過了', after.due.map((d) => d.board).join() === first && after.paid.join() === third, after);
+  const bad = [undefined, 'x', [['x', code(1)]], [[TODAY, code(1)]], [[first, 'short']], Array(16).fill([first, code(1)])];
+  ok('Q6 格式不對、今日任務、一次太多筆都不收', (await Promise.all(bad.map((held) => w.post({ act: 'keep', held }, live, { account: async () => 'amy' })))).every((r) => r.status === 400) && (await w.post({ act: 'keep', held: [] }, live)).status === 400);
+  await driveRankPurge(w.DELAY_DB, at('2027-02-07T12:00:00')); const held5 = rows();
+  await driveRankPurge(w.DELAY_DB, at('2027-02-15T12:00:00'));
+  ok('Q7 跟榜一起清掉', held5 === 4 && rows() === 0, [held5, rows()]);
+  const err = console.error, gone = world(); gone.db.exec('DROP TABLE drive_keep'); console.error = () => {};
+  const lost = await gone.post({ act: 'keep', held: [] }, live, { account: async () => 'amy' }); console.error = err;
+  ok('Q8 沒有這張表：這個動作回 503，排名與清理照常', lost.status === 503 && (await gone.play(1, [1, 9])).rank === 1 && await driveRankPurge(gone.DELAY_DB, T0) === 0, lost);
 }
 
 console.log('開關與沒有表');
@@ -257,6 +329,32 @@ console.log('走 worker');
   ok('I6 自己的節流器說滿了就擋，懸賞那一桶滿了不相干', (await go({ DRIVE_LIMITER: full })).status === 429 && (await go({ BOUNTY_LIMITER: full })).ok);
   const limiter = readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8').match(/"name": "DRIVE_LIMITER", "type": "ratelimit", "namespace_id": "\d+", "simple": \{ "limit": (\d+), "period": 60 \}/);
   ok('I7 wrangler.jsonc 有這個節流器，夠一整班同學同一分鐘出發', Number(limiter?.[1]) === 120, limiter);
+  // 領點數：真的帳本、真的驗登入流程（驗登入的外部服務用假的）
+  {
+    const board = all3[0], when = Date.now, real = globalThis.fetch, points = (uid) => db.prepare("SELECT COALESCE(SUM(delta), 0) AS n FROM chip_ledger WHERE actor = ? AND unit = 'point'").get(uid).n;
+    for (let i = 1; i <= 5; i++) db.prepare("INSERT INTO drive_board (board, id, tag, net, wide, start_ms, score) VALUES (?, ?, 27, '0000000000000000', '0000000000000000', 0, ?)").run(board, code(i), i * 10);
+    Date.now = () => at('2027-01-11T12:30:00');
+    globalThis.fetch = async (u, o) => { if (!String(u).includes('accounts:lookup')) throw new Error('本機驗證不連網'); const t = JSON.parse(o.body).idToken; return t.startsWith('good-') ? Response.json({ users: [{ localId: t.slice(5), createdAt: '1' }] }) : new Response('{}', { status: 400 }); };
+    const claim = async (n, token, e = env) => { const r = await worker.fetch(new Request('https://railisland.tw/api/drive-rank', { method: 'POST', headers: { 'cf-connecting-ip': '203.0.113.9', ...(token && { Authorization: `Bearer ${token}` }) }, body: JSON.stringify({ act: 'claim', board, id: code(n) }) }), { ...e, FIREBASE_WEB_API_KEY: 'k' }, ctx); return { status: r.status, ...await r.json() }; };
+    const bare = [await claim(1), await claim(1, 'bad')], closed = await claim(1, 'good-amy', { ...env, BOUNTY_WRITES: 'off' }), clean = points('amy');
+    const same = await Promise.all([1, 2, 3].map(() => claim(1, 'good-amy'))), second = await claim(2, 'good-amy'), thief = await claim(1, 'good-bob'), bob = await claim(4, 'good-bob');
+    const purge = (uid) => { db.prepare('DELETE FROM chip_ledger WHERE actor = ?').run(uid); db.prepare('DELETE FROM bounty_points WHERE actor = ?').run(uid); };
+    const left = db.prepare("SELECT id FROM drive_board WHERE board = ? AND start_ms = -1").all(board).length;
+    const rows = db.prepare("SELECT actor, kind, delta, ref, unit FROM chip_ledger ORDER BY actor").all();
+    purge('amy');
+    const back = [await claim(1, 'good-amy'), await claim(1, 'good-cat')], gone = points('amy') + points('cat');
+    const keep = async (token, held) => { const r = await worker.fetch(new Request('https://railisland.tw/api/drive-rank', { method: 'POST', headers: { 'cf-connecting-ip': '203.0.113.9', ...(token && { Authorization: `Bearer ${token}` }) }, body: JSON.stringify({ act: 'keep', held }) }), { ...env, FIREBASE_WEB_API_KEY: 'k' }, ctx); return { status: r.status, ...await r.json() }; };
+    const nobody = await keep(null, [[board, code(3)]]), dan = await keep('good-dan', [[board, code(3)]]), other = await keep('good-dan', []), took = await claim(3, 'good-dan'), told = await keep('good-dan', []);
+    await keep('good-eve', [[board, code(5)]]); const had = db.prepare("SELECT COUNT(*) AS n FROM drive_keep WHERE uid = 'eve'").get().n;
+    await _bounty.bountyPurgeUid(env, 'eve'); const wiped = db.prepare("SELECT COUNT(*) AS n FROM drive_keep WHERE uid = 'eve'").get().n, stays = db.prepare('SELECT score FROM drive_board WHERE board = ? AND id = ?').get(board, code(5))?.score;
+    Date.now = when; globalThis.fetch = real;
+    ok('I12 先登入保留、換一台裝置查得到、領得到，領過就不再提', nobody.status === 401 && dan.kept.join() === board && other.due[0]?.id === code(3) && other.due[0]?.rank === 3 && took.points === 200 && told.due.length === 0 && told.paid.join() === board, [nobody, dan, other, took, told]);
+    ok('I13 刪帳號：這筆是誰的清掉，榜上那一列匿名留著', had === 1 && wiped === 0 && stays === 50, [had, wiped, stays]);
+    ok('I9 領點數：沒登入、假憑證、點數暫停時都不入帳', bare.every((r) => r.status === 401 && r.error === 'login') && closed.status >= 500 && clean === 0, [bare, closed]);
+    ok('I10 同時按三次只入一筆 300；同一人的第二筆、別人拿同一筆都不給', same.every((r) => r.ok && r.points === 300) && second.error === 'taken' && thief.error === 'taken' && bob.points === 100 && points('bob') === 100 && left === 2 && rows[0].delta === 300 && rows.length === 2 && rows.every((r) => r.kind === 'adjust' && r.unit === 'point' && r.ref.startsWith(`drive|${board}|`)), [same, second, thief, bob, rows]);
+    ok('I11 刪掉帳號以後，同一筆成績同一人、別人都不能再領', back.every((r) => r.error === 'taken') && gone === 0, [back, gone]);
+    db.prepare('DELETE FROM drive_board WHERE board = ?').run(board);
+  }
   // 每日 cron：前面的誤點統計沒有金鑰會失敗（照舊往外丟），清理還是要跑
   db.exec("INSERT INTO drive_board (board, id, tag, net, wide, start_ms) VALUES ('2026-01-01', 'xxxxxxxxxxxxxxxxxxxxxx', 27, '0000000000000000', '0000000000000000', 0)");
   const keep = [console.error, console.log, console.warn, globalThis.fetch]; console.error = console.log = console.warn = () => {}; globalThis.fetch = async () => { throw new Error('本機驗證不連網'); };

@@ -2,8 +2,8 @@ html.dc-lock, html.dc-lock body { overscroll-behavior: none; }
 :root { --wl: var(--lw); --wr: var(--lw); --in: var(--mid); }   /* 左右兩邊的把手各佔多寬、兩邊把手中間剩多寬 */
 
 .dc-root {
-  --dc-paper: var(--paper, #141d31); --dc-line: var(--line, #2a3b5c); --dc-ink: var(--ink-strong, #ecf0f8);
-  --dc-muted: var(--muted, #93a3c0); --dc-navy: var(--navy, #7fa6e0); --dc-on: var(--on-navy, #0a0f1c); --dc-red: var(--red-deep, #a92c1d);
+  --dc-paper: var(--paper, #0c1221); --dc-line: var(--line, #2b3a5a); --dc-ink: var(--ink-strong, #f4f7fd);
+  --dc-muted: var(--muted, #a9b8d4); --dc-navy: var(--navy, #afcbf5); --dc-on: var(--on-navy, #0c1322); --dc-red: var(--red-deep, #a92c1d);
   /* 刻在深色金屬板上的顏色，兩種主題一樣 */
   --power: #8ab8ff; --brake: #ffb65c; --eb: #ff6a5c; --n: #eef2f5;
   --sl: max(var(--edge), calc(var(--sa-l, 0px) + 8px)); --sr: max(var(--edge), calc(var(--sa-r, 0px) + 8px));
@@ -80,14 +80,14 @@ html.dc-lock, html.dc-lock body { overscroll-behavior: none; }
 .dc-btn:active { transform: translateY(1px); }
 .dc-btn.on { background: var(--dc-navy); color: var(--dc-on); }
 .dc-btn.on small { color: inherit; }
-.dc-btn[data-act=eb] { background: var(--dc-red); border-color: var(--dc-red); color: #fff; }
-.dc-btn[data-act=horn] { background: #f0b92f; border-color: #96690a; color: #2a1f00; }   /* 跟踏板的鳴笛同一個顏色 */
+.dc-btn[data-act=eb] { background: #a92c1d; border-color: #a92c1d; color: #fff; }
+.dc-btn[data-act=horn] { background: #f5c242; border-color: #96690a; color: #2a1f00; }   /* 跟踏板的鳴笛同一個顏色 */
 .dc-btn[data-act=horn].on { background: #96690a; color: #fff; }
 .dc-btn:is([data-act=door], [data-act=ack], [data-act=flip]) { background: var(--dc-navy); border-color: var(--dc-navy); color: var(--dc-on); }
 .dc-btn[data-act=ack] { background: #ffe7a3; border-color: #7a5a00; color: #2b2100; }
 .dc-btn[data-act=door] { font-size: min(calc(17px * var(--ui)), 21px); }
 /* 車輪正在打滑：撒砂跳出來 */
-.dc-btn[data-act=sand].now { outline: 4px solid #ffd23f; outline-offset: 1px; background: #ffe7a3; border-color: #7a5a00; color: #2b2100; }
+.dc-btn[data-act=sand].now { outline: 4px solid #f5c242; outline-offset: 1px; background: #ffe7a3; border-color: #7a5a00; color: #2b2100; }
 .dc-btn[data-act=sand].now small { color: inherit; }
 .dc-btn[data-act=sand].now.on { background: #7a5a00; color: #fff; }
 .dc-btn[data-act=levers] { font-size: 13px; }
@@ -252,9 +252,9 @@ html.dc-lock, html.dc-lock body { overscroll-behavior: none; }
   box-shadow: 0 0 0 2px var(--dc-paper), 0 var(--lip) 0 var(--deep), 0 var(--lip) 0 2px var(--dc-paper), 0 calc(var(--lip) + 5px) 14px rgba(0, 0, 0, .45);
   font: 800 calc(21px * var(--ui))/1.1 var(--font); white-space: nowrap; pointer-events: auto; touch-action: none; cursor: pointer; transition: transform .07s, box-shadow .07s;
 }
-.dc-pedal[data-pedal=brake] { --face: #c9301f; --deep: #7d160c; left: var(--sl); }
+.dc-pedal[data-pedal=brake] { --face: #d23c2a; --deep: #8e2f24; left: var(--sl); }
 .dc-pedal[data-pedal=go] { right: var(--sr); }
-.dc-pedal[data-pedal=horn] { --face: #f0b92f; --deep: #96690a; --on: #2a1f00; left: var(--sl); bottom: calc(var(--sb) + var(--ph) + var(--gap) + var(--lip)); height: calc(var(--hh) - var(--lip)); flex-direction: row; gap: 8px; padding: 4px; }
+.dc-pedal[data-pedal=horn] { --face: #f5c242; --deep: #96690a; --on: #2a1f00; left: var(--sl); bottom: calc(var(--sb) + var(--ph) + var(--gap) + var(--lip)); height: calc(var(--hh) - var(--lip)); flex-direction: row; gap: 8px; padding: 4px; }
 .dc-pedal.on { transform: translateY(var(--lip)); box-shadow: 0 0 0 2px var(--dc-paper), inset 0 5px 12px rgba(0, 0, 0, .4); }
 .dc-pedal svg { flex: none; width: 34px; height: 34px; }
 .dc-pedal b { font-weight: inherit; }
@@ -271,7 +271,7 @@ html.dc-lock, html.dc-lock body { overscroll-behavior: none; }
 }
 
 /* 現在要動的那一個：踏板、把手、按鈕都用 */
-.dc-lit { --far: 3px; outline: 4px solid #ffd23f; outline-offset: 1px; animation: dc-lit .9s ease-in-out infinite alternate; }
+.dc-lit { --far: 3px; outline: 4px solid #f5c242; outline-offset: 1px; animation: dc-lit .9s ease-in-out infinite alternate; }
 .dc-pedal.dc-lit { --far: 7px; z-index: 1; outline-width: 5px; outline-offset: 3px; }
 .dc-lever.dc-lit { border-radius: 14px; }
 .dc-lit.on { animation: none; }

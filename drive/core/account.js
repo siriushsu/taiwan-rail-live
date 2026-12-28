@@ -147,6 +147,13 @@ async function send(user) {
   if (JSON.stringify(progress.data()) !== before) tell('data');
 }
 
+/** 登入的憑證，領點數時給伺服器認人。拿不到都算一時領不到；只有舊版 App（開頁時沒給 photo）不會回答，連著網還等不到就丟 'app'（請人更新） */
+export const token = async () => {
+  if (!inApp) return fb.getIdToken(account.user);
+  const asked = call('token');
+  return (await (boot.photo ? asked : Promise.race([asked, new Promise((_, no) => setTimeout(() => no(new Error(navigator.onLine === false ? 'net' : 'app')), 8000))]))).token;
+};
+
 /** 'google' 或 'apple'。要在按鈕的 click 裡直接叫，前面不能等別的，瀏覽器才准開視窗 */
 export async function signIn(name) {
   const provider = name === 'apple' ? new fb.OAuthProvider('apple.com') : new fb.GoogleAuthProvider();

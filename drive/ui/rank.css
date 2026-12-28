@@ -16,6 +16,12 @@
 .rk-name p small { display: block; color: var(--muted); }
 .rk-name strong { color: var(--ink-strong); font-size: 1.25em; font-weight: 900; }
 .rk-name .dm-note { flex: 1 1 100%; }
+.rk-name form { flex: 1 1 100%; display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 10px; margin: 6px 0 4px; padding-top: 10px; border-top: 1px solid var(--line-faint); }
+.rk-name form > div { display: flex; grid-column: 1 / -1; gap: 10px; }
+.rk-name input { width: 100%; padding: 0 10px; background: var(--paper); border: 1.5px solid var(--line); border-radius: var(--r-m); font-size: max(16px, 1em) !important; }
+.rk-name form .dm-back { flex: 1 1 0; }
+.rk-name form .dm-go { flex: 2 1 0; min-height: 46px !important; font-size: 1.1em !important; letter-spacing: 1px; }
+.rk-name form .dm-go:disabled { background: var(--muted); box-shadow: none; opacity: .75; cursor: default; }
 .rk-list { max-width: 620px; margin: 0 auto; }
 .rk-list h2 { display: flex; align-items: baseline; justify-content: space-between; }
 .rk-list h2 small { color: var(--muted); font-size: .85em; letter-spacing: 0; }
@@ -31,7 +37,7 @@
 .rk-list li.me b { color: inherit; }
 .rk-next { margin: 12px 0 0; color: var(--red-ink); font-size: 1.1em; font-weight: 800; text-align: center; text-wrap: balance; }
 .dm-rank .dm-back { margin: 12px auto 0; }
-.dm-garage[hidden], .rk-name .dm-note[hidden] { display: none; }
+.dm-garage[hidden], .rk-name :is(.dm-note, form)[hidden] { display: none; }
 .dm-wrap:has(> .rk-list) > :is(.rk-soon, .dm-acts) { max-width: 620px; margin-inline: auto; }
 .dm-wrap:has(.dm-race) .dm-ticket .dm-ends b:lang(en) { min-width: 4.6em; }   /* 短站名不從中間切開 */
 .fm-sum + .dm-rank { margin-top: 12px; }
@@ -41,3 +47,61 @@
   .dm-wrap:has(> .dm-rank) > .fm-sum > .dm-pic { position: static; width: min(150px, 60%); margin: 0 auto; transform: none; }
   .dm-wrap:has(> .fm-sum) > .dm-hard.dm-rank { margin: 0 0 12px; }
 }
+
+/* 公布名次：進前十名的有獎牌、一句恭喜、撒紙花 */
+.rk-medal { display: block; width: 64px; margin: 0 auto 4px; animation: rk-stamp .5s cubic-bezier(.2, 1.5, .4, 1) both; }
+.rk-medal svg { display: block; width: 100%; }
+.rk-medal path { fill: var(--red-fill); }
+.rk-medal circle { fill: var(--metal); stroke: var(--rim); stroke-width: 2.5; }
+.rk-medal circle + circle { fill: none; stroke-width: 1.5; }
+.rk-medal text { fill: #2B2418; font: 900 25px/1 var(--font); text-anchor: middle; dominant-baseline: central; }
+.rk-medal { --metal: #F3E7C8; --rim: #8C7A52; }
+.rk-medal[data-metal=gold] { --metal: #F5C242; --rim: #785106; }
+.rk-medal[data-metal=silver] { --metal: #D3D8DE; --rim: #6E7780; }
+.rk-medal[data-metal=bronze] { --metal: #DDA06A; --rim: #8A4F1E; }
+.dm-rank .rk-cheer { color: var(--red-ink); font-size: 1.35em; font-weight: 900; }
+.dm-rank[data-cheer] { border-color: var(--red-fill); }
+.rk-paper { position: fixed; inset: 0; z-index: 60; overflow: hidden; pointer-events: none; }
+.rk-paper i { position: absolute; left: var(--x); top: -20px; width: 9px; height: 14px; background: var(--red); opacity: 0; animation: rk-fall var(--t) var(--d) cubic-bezier(.3, .2, .6, 1) both; }
+.rk-paper [data-c="1"] { background: #F5C242; }
+.rk-paper [data-c="2"] { background: var(--navy); }
+.rk-paper [data-c="3"] { background: #3FA46A; width: 12px; height: 9px; }
+@keyframes rk-fall { 0% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--s), 102vh) rotate(var(--r)); } }
+@keyframes rk-stamp { from { opacity: 0; transform: scale(1.8); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .rk-medal { animation: none; } }
+/* 過關了沒 */
+.dm .dm-done h2 { font-size: 1.35em; font-weight: 900; }
+.dm-done[data-state=won] h2 { color: var(--ok-ink); }
+.dm-done:not([data-state=won]) h2 { color: var(--red-ink); }
+.dm-goals small { margin-left: .5em; font-size: 1em; font-weight: 800; font-variant-numeric: tabular-nums; }
+.dm .dm-gap .dm-say { margin: 4px auto 0; max-width: 30em; color: var(--ink-strong); text-wrap: balance; }
+/* 本週三題、領點數 */
+.rk-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; }
+.rk-head small { color: var(--red-ink); font-size: .8em; letter-spacing: 0; }
+.rk-prize { margin: 0 0 10px; text-wrap: pretty; }
+.rk-host { display: block; margin-top: 4px; }   /* iPhone 版：App Store 審查規則 5.3.2 要寫明 Apple 與比賽無關 */
+.rk-soon .rk-quiz + .rk-quiz { padding-top: 6px; border-top: 1px solid var(--line-faint); }
+.rk-dues[hidden] { display: none; }
+.rk-dues { display: grid; gap: 10px; margin: 12px 0; }
+.rk-dues > * { margin: 0; padding: 12px 14px; }
+.rk-due { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; }
+.rk-due .dm-go { padding: 0 14px; font-size: 1.05em; letter-spacing: 1px; white-space: nowrap; }
+.rk-due p { margin: 0; color: var(--ink-strong); font-weight: 800; }
+.rk-due .dm-note { grid-column: 1 / -1; font-weight: 400; }
+.rk-due .dm-note:empty { display: none; }
+.rk-got { color: var(--ok-ink); font-weight: 800; }
+.rk-tabs { max-width: 620px; margin: 0 auto 10px; }
+.dm-wrap:has(> .rk-list) > .rk-prize { max-width: 620px; margin: 10px auto; }
+.dm .dm-gap .dm-parts { font-size: .95em; }
+/* 前十名先登入 */
+.rk-hold[hidden], .rk-back[hidden] { display: none; }
+.rk-hold, .rk-back { display: grid; gap: 8px; margin: 12px 0 0; }
+.rk-hold p, .rk-back p { margin: 0; text-wrap: pretty; }
+.rk-hold .dm-note:empty { display: none; }
+.rk-hold > :is(.dm-go, .dm-back) { justify-self: center; width: 100%; max-width: 420px; }
+.rk-hold .dm-note { overflow-wrap: anywhere; }
+.rk-back { margin-bottom: 12px; }
+.rk-back[data-small="true"] { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; }
+.dm-rank .rk-hold { padding-top: 12px; border-top: 1px solid var(--line-faint); }
+.dm-rank .rk-hold > div { margin: 0; padding: 0; border: 0; }
+.dm-wrap:has(> .rk-list) > .rk-hold { max-width: 620px; margin: 10px auto; }

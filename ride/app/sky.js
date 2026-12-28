@@ -39,14 +39,14 @@
       #sky>button{padding-inline:11px}
       #sky>span{display:block}
       #sky>span button{padding-inline:11px}
-      #sky button>b{color:#b2fce5;font-weight:600}
+      #sky button>b{color:var(--navy,#2A4A73);font-weight:600}
       #sky.open>button,#sky.open>span,#sky:not(.open)>div{display:none}
       #sky .rw-source{display:flex;gap:14px;align-items:baseline;justify-content:space-between;padding:6px 8px 4px;font-size:13px}
-      #sky [role=status]{color:#d3dee9;font-size:12px}
+      #sky [role=status]{color:var(--muted,#6B5F4A);font-size:12px}
       #sky .rw-controls{display:flex;gap:2px}
       #sky .rw-controls button{flex:1 0 auto}
       #sky [role=switch]::before{content:'';width:27px;height:17px;border-radius:12px;background:radial-gradient(circle at 8.5px 50%,#fff 6px,transparent 6.5px) #687783}
-      #sky [aria-checked=true]::before{transform:scaleX(-1);background-color:#22806f}
+      #sky [aria-checked=true]::before{transform:scaleX(-1);background-color:#1b8448}
       body.a21open #sky{display:none}`;
     doc.head.append(css);
     const box = doc.createElement('div'), pill = doc.createElement('button'), card = doc.createElement('div');

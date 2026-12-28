@@ -71,7 +71,7 @@
       frame.cap.dataset.page = index;
       text(frame.label, index ? cap.story.name : cap.tag);
       text(frame.page, (index+1)+' / '+pages.length);
-      text(frame.body, pages[index] || '');
+      api.fillCap(frame.body, pages[index] || '', cap.story.lang);
     } else {
       delete frame.cap.dataset.id;
       delete frame.cap.dataset.page;

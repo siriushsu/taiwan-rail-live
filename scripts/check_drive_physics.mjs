@@ -483,6 +483,7 @@ test('全部車種與編組：亂操作也不會算壞', () => {
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   const all = VEHICLES.flatMap((v) => [v, ...(v.consist ?? []).filter((c) => !c.default).map((c) => withConsist(v, c.id))]);
   for (const v of all) {
+    const hard = Math.max(6, v.brake.emergencyKmhs / 3.6 * 1.2);   // 雪橇的緊急煞車本來就比列車猛
     const train = createTrain(v, { load: random() * 1.5, pushing: random() < 0.2 });
     const env = { grade: (a, b) => 30 * Math.sin(b / 300), curvature: (a, b) => Math.sin(b / 90) / 200, tunnel: (m) => m % 900 < 200, adhesion: 0.3 + 0.7 * random(), power: true };
     let input = {};
@@ -491,7 +492,7 @@ test('全部車種與編組：亂操作也不會算壞', () => {
       const s = train.step(0.05, input, env);
       const values = [s.s, s.v, s.a, s.jerk, s.sway, s.wheel, s.slip, s.slide, s.amps, ...Object.values(s.forces), ...Object.values(s.pressure), s.coupler.force, s.coupler.jolt];
       assert.ok(values.every(Number.isFinite), `${v.id} ${v.consistId ?? ''} 第 ${i} 格`);
-      assert.ok(Math.abs(s.a) < 6 && s.slip >= 0 && s.slip < 1 && s.slide >= 0 && s.slide <= 1 && Math.abs(s.v) < 110, `${v.id} a=${s.a} v=${s.v}`);
+      assert.ok(Math.abs(s.a) < hard && s.slip >= 0 && s.slip < 1 && s.slide >= 0 && s.slide <= 1 && Math.abs(s.v) < 110, `${v.id} a=${s.a} v=${s.v}`);
     }
   }
 });

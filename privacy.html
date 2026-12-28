@@ -3,31 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#efe6d2">
   <meta name="description" content="軌島 Rail Island 隱私權政策：說明軌島網站及 iOS／Android App 如何處理帳號、定位、購買與其他使用者資料。">
   <title>軌島隱私權政策｜Rail Island</title>
-  <style>
-    *{box-sizing:border-box}body{margin:0;background:#efe6d2;color:#243247;font-family:-apple-system,BlinkMacSystemFont,"Noto Sans TC","PingFang TC",sans-serif;line-height:1.75}
-    main{width:min(720px,calc(100% - 32px));margin:48px auto;padding:34px;background:#fffdf7;border:1px solid #cfbf9b;box-shadow:0 12px 36px #43391f1c}
-    h1{margin:0 0 8px;font-size:clamp(26px,6vw,38px);letter-spacing:.06em}h2{margin:30px 0 8px;font-size:20px}h3{margin:22px 0 5px;font-size:16px}p,li{font-size:15px}ul,ol{padding-left:1.4em}
-    a{color:#324f75}.brand{color:#9c2f27;font-weight:800;letter-spacing:.12em}.lead{font-size:16px;color:#554a38}.effective{color:#6b604e;font-size:14px;margin:0 0 20px}.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:26px 0}
-    .action{display:flex;align-items:center;justify-content:center;padding:13px 16px;background:#b43b31;color:#fff;text-align:center;text-decoration:none;font-weight:800;border-radius:4px;min-height:52px}
-    .action.secondary{background:#324f75}.action:focus-visible,a:focus-visible{outline:3px solid #243247;outline-offset:3px}.note{padding:13px 15px;background:#f5eddc;color:#554a38}
-    .note a,.linkline a{display:inline-flex;align-items:center;min-height:44px}
-    footer{margin-top:30px;color:#6b604e;font-size:14px}footer a{display:inline-flex;align-items:center;min-height:44px}
-    @media(max-width:520px){main{width:100%;margin:0;min-height:100vh;padding:26px 20px;border:0;box-shadow:none}.actions{grid-template-columns:1fr}}
-  </style>
+  <meta name="theme-color" content="#EFE6D2">
+  <script>(function(){try{var a=localStorage.getItem('trainmap-appearance')||localStorage.getItem('trainmap-theme')||'auto';if(a!=='light'&&a!=='dark')a='auto';var d=a==='auto'?matchMedia('(prefers-color-scheme: dark)').matches:a==='dark';document.documentElement.setAttribute('data-theme',d?'dark':'light');var m=document.querySelector('meta[name=theme-color]');if(m)m.content=d?'#080E19':'#EFE6D2';}catch(e){}})();</script>
+  <link rel="stylesheet" href="assets/rail-ui.css">
 </head>
-<body>
-<main>
-  <div class="brand">軌島 · RAIL ISLAND</div>
-  <h1>隱私權政策</h1>
+<body class="ru">
+<main class="ru-wrap ru-doc">
+  <header class="ru-plate">
+    <h1>隱私權政策</h1>
+    <p class="ru-plate-sub" lang="en">PRIVACY POLICY</p>
+    <nav class="ru-plate-foot"><a href="./app-support.html"><i class="ru-tri l"></i>App 支援</a><svg class="ru-arrow" viewBox="0 0 108 14" aria-hidden="true"><path d="M12 7H96" stroke="currentColor" stroke-width="2.6"/><path d="M1 7 14 1.6V12.4zM107 7 94 1.6V12.4z" fill="currentColor"/><path d="M54 2.2V11.8" stroke="currentColor" stroke-width="2.6"/></svg><a href="./terms.html">服務條款<i class="ru-tri r"></i></a></nav>
+  </header>
   <p class="effective">生效日期：2026 年 12 月 29 日（前版：2026 年 12 月 28 日）</p>
   <p class="lead">「軌島 Rail Island」（以下稱「軌島」）由獨立開發者許翔（Hsu Hsiang）提供。本政策說明軌島網站及 iOS／Android App 如何處理使用者資料。</p>
 
   <div class="actions">
-    <a class="action" href="./terms.html">查看服務條款</a>
-    <a class="action secondary" href="./">返回軌島</a>
+    <a class="ru-btn" href="./terms.html">查看服務條款</a>
+    <a class="ru-btn" href="./">返回軌島</a>
   </div>
 
   <h2>一、軌島處理哪些資料</h2>
@@ -116,9 +110,10 @@
   </ul>
 
   <h3>10. 開列車的排行榜</h3>
-  <p>你在網站的「開列車」玩「今日任務」或「本週挑戰」，沒有改成「只自己看」時，網站會把這幾樣東西送到軌島伺服器：是哪一天或哪一週的題目、你的成績（每一站煞車差了幾秒，或開了多遠、讓過幾班車）、這一趟的行車紀錄（遊戲裡每 5 秒開到離起點幾公尺）、你在榜上的代號，以及一組隨機字串。隨機字串每個榜都不一樣，不是帳號，只用來認出哪一筆是你的，不會顯示給別人看。伺服器會記下你出發的時間、最好的成績和開過幾次。沒有登入也能排名，過程不會用到你的帳號與位置。</p>
-  <p>榜上看得到的只有名次、代號和成績，任何人都能看。代號是系統抽的，像「海線車長 27」，你不能自己打字，但隨時可以換一個；沒有換的話，不同天、不同週的榜會用同一個代號。行車紀錄只在收到成績時用來核對有沒有真的開過，核對完就丟掉，不會存下來。</p>
+  <p>你在網站的「開列車」玩「今日任務」或「本週挑戰」，沒有改成「只自己看」時，網站會把這幾樣東西送到軌島伺服器：是哪一天或哪一週的題目、你的成績（每一站煞車差了幾秒、停的位置差多少、開了多久、犯規幾次、水灑了多少，或開了多遠、讓過幾班車）、這一趟的行車紀錄（遊戲裡每 5 秒開到離起點幾公尺）、你在榜上的代號，以及一組隨機字串。隨機字串每個榜都不一樣，不是帳號，只用來認出哪一筆是你的，不會顯示給別人看。伺服器會記下你出發的時間、最好的成績和開過幾次。沒有登入也能排名，排名的過程不會用到你的帳號與位置。</p>
+  <p>榜上看得到的只有名次、代號和成績，任何人都能看。代號像「海線車長 27」，第一次由系統抽，之後你可以自己挑前面的詞、填 1 到 999 的號碼，或重新抽一個，但不能打別的字。隨時可以換；沒有換的話，不同天、不同週的榜會用同一個代號。行車紀錄只在收到成績時用來核對有沒有真的開過，核對完就丟掉，不會存下來。</p>
   <p>為了擋下灌進來的假成績，伺服器會用你連線的網路位址（IP）、那個榜的日期，加上一把只有軌島伺服器知道的密鑰算出雜湊，只用來數同一個網路在那個榜出現了幾組隨機字串。排名的資料裡不會存網路位址本身，每個榜算出來的雜湊也不一樣；沒有那把密鑰，就沒辦法從雜湊推回網路位址。</p>
+  <p>「本週挑戰」每題前十名可以領島民點數，領之前要先登入。你可以在得名時就先登入，讓軌島記下那一筆成績屬於你的帳號，換手機或清掉瀏覽器資料也領得到；已經登入的話，得名時會自動記下。記下的只有你的帳號、是哪一個榜，以及你在那個榜的隨機字串，跟排行榜分開存放，不會出現在榜上。領點數時，伺服器會確認你的帳號，在島民點數明細（見一之 9）記下領了幾點、是哪一個榜和那個隨機字串，用來確認同一筆成績只領一次。從記下或領取那時起，那一筆成績就跟你的帳號連得起來；沒有登入就不會。</p>
 
   <h2>二、資料用途</h2>
   <p>軌島只在下列目的範圍處理資料：</p>
@@ -178,7 +173,7 @@
     <li>乘客回報的即時資料（見一之 3）與「有多少人在看」的計數（見一之 6）保存在 Cloudflare D1，在乘車日隔天台北時間清晨 4 點過後刪除。這份即時資料不含帳號或裝置識別碼本身（只有由它算出的雜湊值），刪除帳號不會另外刪它，但最晚隔天清晨就會自動刪除。「回報這班車的位置」與回報提醒的每日總數不含識別資訊，沒有預設的到期時間。</li>
     <li>事故回報（見一之 3）保存在 Cloudflare D1：每一件的內容、查到的官方公告與新聞連結，以及誰回報、回覆或檢舉過（只存由帳號識別碼算出的雜湊值），30 天後刪除。為了擋下反覆的假回報，另存這個雜湊值的回報被現場的人說「沒看到」、或被管理者判定為假回報的次數，90 天內沒有新的回報就刪除。刪除帳號會一併刪除該帳號的回報、回覆與次數紀錄；已經公開的事件不含你的資料，會留到上述期限。</li>
     <li>AI 排行程：你打的那句話與整理出的欄位保存在 Cloudflare D1，7 天後自動刪除；方案說明不保存。每天的使用次數以帳號或裝置識別碼的雜湊記錄，35 天後自動刪除。刪除帳號會一併刪除該帳號的這些紀錄；沒有登入時留下的紀錄無法對應到你，會在上述期限到期後自動刪除。</li>
-    <li>開列車的排行榜紀錄（見一之 10）保存在 Cloudflare D1，今日任務 8 天後、本週挑戰 5 週後自動刪除。紀錄裡沒有帳號，沒辦法從你的帳號找出哪一筆是你的，所以刪除帳號時不會另外處理。</li>
+    <li>開列車的排行榜紀錄（見一之 10）保存在 Cloudflare D1，今日任務 8 天後、本週挑戰 5 週後自動刪除。排行榜的紀錄裡沒有帳號；哪一筆成績屬於哪個帳號分開存放，跟那個榜一起刪除，你刪除帳號時也會立即刪除。沒有登入記下、也沒有領過點數的，沒辦法從你的帳號找出哪一筆是你的，所以刪除帳號時不會另外處理。領過點數的，記在島民點數明細裡的隨機字串會跟著帳號一起刪除，之後就連不起來了，排行榜上只留下「這筆領過了」的記號，不會寫是誰領的。</li>
     <li>刪除帳號會刪除 Firebase 帳號、六類同步資料、你的通行證資格紀錄、同一使用者識別碼的 RevenueCat customer profile，該帳號與目前這台裝置在軌島伺服器上的校正旅程資料，以及該帳號（含登入時併入帳號的裝置）的島民點數明細、兌換的車庫場景、車款與換裝、搭乘章與雲端搭乘紀錄，並清除目前裝置內的私人收藏。用點數兌換的場景、車款與換裝會一起刪除，無法復原。</li>
     <li>若你從未登入、只用匿名身分上傳過校正旅程，或累積過島民點數、兌換與搭乘章：那些資料是以裝置上隨機產生的識別碼記錄的，軌島無從得知它屬於誰。要刪除的話，請在同一台裝置上登入後再刪除帳號——登入時這台裝置的紀錄會併入帳號，刪除流程會一併清掉這台裝置上傳的校正旅程資料與併入的點數、兌換與搭乘章紀錄。</li>
     <li>刪除軌島帳號不會自動取消進行中的訂閱，也不會自動產生退款；如需停止扣款，請先在 App Store 或 Google Play 的訂閱設定取消訂閱。</li>
@@ -187,7 +182,7 @@
     <li>退款申請的購買證明與收款資料，保存到退款完成、且依法令須保存的期間屆滿為止，之後刪除。</li>
   </ul>
   <p>你可在 App 或網站的「軌島帳號」面板刪除帳號。即使已移除 App，也可前往：</p>
-  <p class="note"><a href="./account-deletion.html">https://railisland.tw/account-deletion.html</a></p>
+  <p class="ru-remark"><a href="./account-deletion.html">https://railisland.tw/account-deletion.html</a></p>
 
   <h2>五、資料安全</h2>
   <p>軌島透過 HTTPS 傳輸資料；同步資料的存取控制只允許本人讀取或刪除自己的資料，新增或更新雲端資料還需要有效的通行證資格。這是用來防止其他使用者讀取；軌島的開發者為了維運與處理你的來信，仍然看得到保存在伺服器上的資料。RevenueCat secret API key 僅存在伺服器環境，刪除購買資料前會驗證 Firebase ID token。任何網路服務都無法保證絕對安全，但軌島會採取與個人專案規模及資料性質相稱的合理保護措施。</p>
