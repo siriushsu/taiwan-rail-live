@@ -64,6 +64,12 @@ for (const [name, file, tool] of [['軌道旁的山坡', 'runtime/modules/ground
   if (!tiles || tiles !== made) missing.push(`${name}是照 ${made} 算的，現在的圖磚是 ${tiles}：重跑 scripts/${tool}.mjs（先 slopes 再 hills）`);
 }
 
+// 水邊的路換過之後，同一塊後面的列號會往後移。林鐵那份用列號點名要拿掉的短橋，兩邊都改同一塊就會拿錯路。
+const gone = Object.keys(JSON.parse(read('all/runtime/modules/ground/hill-data.js').match(/window\.hillGone = (\{.*?\});/)[1])), wet = new Set();
+for (let n = 120; n < 137; n++) for (const [id, plan] of Object.entries(JSON.parse(read(`runtime/modules/rivers/river93/${n}.json`)).路 ?? {})) if (plan[1].length) wet.add(id);
+if (!wet.size) missing.push('水邊的路沒有修正資料：重跑 scripts/ride-roads/wet.mjs --write');
+for (const id of gone) if (wet.has(id)) missing.push(`${id}  水邊的路與林鐵的短橋都改了這一塊，列號會對不上`);
+
 // 下一段少抓到一個檔案時，要丟掉那一份、隔一會再備；停住或留著它，車會永遠不動（真的斷線一次的實測見 12/28）。
 for (const tree of ['all/', 'tra/']) if (!/if\(seekTo\)\{stats\.error=[\s\S]{0,400}?again=performance\.now\(\)[\s\S]{0,120}?await discard\(P\)/.test(read(tree + 'runtime/trip/c15m-ride.mjs'))) missing.push(`${tree}runtime/trip/c15m-ride.mjs  下一段沒備好時沒有重備`);
 for (const tree of ['', 'all/', 'tra/']) if (!/again = performance\.now\(\)[^\n]*\n[^\n]*!window\.N90\.ready\) window\.N90 = null/.test(read(tree + 'runtime/modules/journey/line90.js'))) missing.push(`${tree}runtime/modules/journey/line90.js  下一段沒備好時沒有重備`);

@@ -4,9 +4,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { applyRailPatch, movePlatforms, platformShift, railsKey } from '../landscape-web/rail-patch.mjs';
 import { networkDigest } from './landscape_rail_network.mjs';
+import { metroDigest } from './landscape_metro_rail_patch.mjs';
 
 const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8'), patch = JSON.parse(read('landscape-web/rail-patch.json'));
 assert.equal(patch.network, networkDigest(), '台鐵路網改過，鐵軌修正檔還是舊的。重產：node scripts/build_landscape_rail_patch.mjs <圖磚快取資料夾>');
+assert.equal(patch.metro, metroDigest(), '捷運站內股道改過，鐵軌修正檔還是舊的。重產：node scripts/landscape_metro_rail_patch.mjs <圖磚快取資料夾>');
 assert.match(read('landscape-web/engine/main.js'), /patchRails\(id, json\(url \+ "rails\.json"/, '地景引擎沒有接上鐵軌修正檔');
 
 // 圖磚的鐵軌跟當初比對的那一份相同才套；對不上就原封不動
@@ -21,6 +23,13 @@ assert.deepEqual(out.tracks.map(t => [t.system, String(t.way), t.p[0]]), [['tra_
 assert.deepEqual(out.tracks[2].p.map(v => +v.toFixed(2)), [[3, 0, 5, 40], [3, 8.33, 5.1, 48.33], [3, 16.67, 5.2, 56.67], [3, 25, 5.3, 65], [3, 30, 5, 70]].flat()); // 直線上省掉的點每 10 公尺補一點
 assert.deepEqual(out.piers.map(q => q.p[0]), [9, 3]);
 assert.deepEqual(out.levelCrossings, [row]);
+// 捷運新補的股道帶自己的 system；圖磚已經有同一條就不重複加
+const metro = { key: railsKey(tile()), drop: [], add: [{ system: 'mrt', gauge: 1435, way: '7', kind: 1, s: 0, p: [50, 0, 5, 50, 9, 5] }, { system: 'mrt', gauge: 1435, way: '1', kind: 1, s: 0, p: [50, 0, 5, 50, 9, 5] }] };
+assert.deepEqual(applyRailPatch(metro, tile()).tracks.map(t => [t.system, String(t.way), t.gauge]).slice(3), [['mrt', '7', 1435]]);
+// 捷運站的月台照橫斷面換位置：原本 0～2 的一座換到 4～10，中間照比例、外面平移；別的部件不動
+const wide = applyRailPatch({ ...metro, plat: { 'x-1': [['platform-0', [[0, 0, 2, 0, 4, 0, 10, 0], [0, 50, 2, 50, 4, 50, 10, 50]]]] } }, tile()), spots = new Float32Array([0, 10, 0, 1, 25, 0, 2.5, 40, 0, 1, 25, 0]);
+movePlatforms({ id: 'x-1', platformShift: wide.platformShift }, [{ component: 'platform-0', start: 0, count: 3 }, { component: 'roof', start: 3, count: 1 }], spots, [0, 1, 2, 3]);
+assert.deepEqual([...spots], [4, 10, 0, 7, 25, 0, 10.5, 40, 0, 1, 25, 0]);
 const moved = tile(); moved.tracks[1].p[0] = 12;
 assert.deepEqual(applyRailPatch(p, structuredClone(moved)), moved);
 assert.deepEqual(applyRailPatch(undefined, tile()), tile());

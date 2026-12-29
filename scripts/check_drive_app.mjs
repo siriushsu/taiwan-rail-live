@@ -79,6 +79,12 @@ globalThis.RailDrive('account', { uid: null, pass: true });
 must(account.pass && !account.user && keep() === null, '沒登入的通行證：車要全開、紀錄留在這支手機');
 globalThis.RailDrive('account', { uid: null, pass: false });
 must(!account.pass && status(progress).open('ct273') !== true, '通行證沒了，車沒有收回');
+// 車庫也是 App 自己的：開頁時給已入庫的車，沒有通行證也開得了；舊版 App 沒給就照舊
+const before = status(progress).owned;
+bridge.boot.garage = ['ct273', 'c321'];   // c321 開列車沒有
+must(status(progress).open('ct273') === true && status(progress).open('emu3000') !== true && status(progress).owned === before + 1, 'App 車庫已入庫的車開不了，或多開了別的車');
+delete bridge.boot.garage;
+must(status(progress).open('ct273') !== true, '舊版 App 沒給車庫清單，卻多開了車');
 
 // 音樂只轉達
 must(music.now().on && music.now().name === 'Song', '曲名沒有照 App 的');
@@ -113,6 +119,12 @@ const a = bridge.onBack(() => { log += 'a'; }), b = bridge.onBack(() => { log +=
 globalThis.RailDrive('back'); globalThis.RailDrive('back'); a(); globalThis.RailDrive('back');
 must(log === 'ba' && said.length === 1 && said[0].type === 'back', `返回鍵順序不對：${log}`);
 must(t('main.back') === 'Back to map' && t('menu.home') === 'Back to map', '離開那顆鈕沒有照從哪裡進來寫');
+// 機務段是 App 自己的：開頁時給的每一張票，選單都要列得出來；舊版 App 沒給就沒有這一組
+const { ownTrains } = await load('core/depot.js'), mine = { v: 1, id: 'my:aaaaaaaa', name: '綠葉號', modelId: 'emu3000', design: null, mark: 'maiden', badge: '首航' };
+must((await ownTrains()).length === 0, '舊版 App 沒給自製列車，選單卻列了');
+bridge.boot.trains = [mine, { ...mine, id: 'my:bbbbbbbb', modelId: 'zz999' }];
+must(JSON.stringify((await ownTrains()).map((v) => [v.id, v.name[0], v.mine])) === JSON.stringify([[mine.id, mine.name, mine]]), 'App 給的自製列車沒有照樣列出來');
+
 globalThis.RailDrive('late', 5);
 let late = 0; bridge.hear('late', (v) => { late = v; });
 must(late === 5, '模組載好之前說的漏掉了');

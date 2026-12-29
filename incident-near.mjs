@@ -24,6 +24,9 @@ export function stationsForReport(pos, line) {
   const onLine = metresToPath(pos.lat, pos.lon, line.path) <= NEAR_LINE_M + slackOf(pos);
   return near.filter((x, i) => x.d <= NEAR_STATION_M + slackOf(pos) || (onLine && i < 3));
 }
+// 附近的線，近的在前；這班車此刻算在哪條線（台鐵的車不分線，取離人最近的那條）
+export const nearLines = (pos, lines) => lines.map(line => ({ line, near: stationsForReport(pos, line) })).filter(x => x.near.length).sort((a, b) => a.near[0].d - b.near[0].d);
+export const lineOf = (near, t) => near.find(x => x.line.cat === t.cat && (!t.line || x.line.id === t.line));
 // 回覆現況：還在同一個系統的軌道附近、離那一站不太遠
 export function nearForVote(pos, ev, lines) {
   const d = metres(pos.lat, pos.lon, ev.lat, ev.lon);
@@ -39,12 +42,12 @@ const AT_STATION_M = 250, MOVING_MPS = 4, TURN_DEG = 75, TURN_MINE_DEG = 120; //
 export const bearing = (a, b) => (Math.atan2((b.lon - a.lon) * Math.cos(a.lat * Math.PI / 180), b.lat - a.lat) * 180 / Math.PI + 360) % 360;
 const turn = (a, b) => Math.abs((a - b + 540) % 360 - 180);
 // pos：{ lat, lon, acc, speed 公尺／秒, head 度 }，速度與方向不知道就給 null。
-// near：[{ line, near: stationsForReport 的結果 }]，近的線在前。trains：地圖上此刻的車 [{ cat, line, no, to, lat, lon, head, mine }]。
+// near：nearLines 的結果。trains：地圖上此刻的車 [{ cat, line, no, to, lat, lon, head, mine }]。
 // 回傳最可能的排第一：{ train, line, s } 是在那班車上（s＝離人最近的站），{ line, s } 是在那一站。
 export function placeOptions(pos, near, trains) {
   const moving = pos.speed != null && pos.speed >= MOVING_MPS;
   const all = trains.flatMap(t => {
-    const c = near.find(x => x.line.cat === t.cat && (!t.line || x.line.id === t.line)); if (!c) return [];
+    const c = lineOf(near, t); if (!c) return [];
     const d = metres(pos.lat, pos.lon, t.lat, t.lon), back = moving && pos.head != null && t.head != null && turn(pos.head, t.head) > (t.mine ? TURN_MINE_DEG : TURN_DEG);
     return [{ train: t, line: c.line, s: c.near[0].s, d, back, fit: !back && d <= (TRAIN_M[c.line.sys] || METRO_TRAIN_M) }];
   });

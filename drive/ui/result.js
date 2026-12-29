@@ -13,11 +13,11 @@ import { cardBox, shareButtons } from './card.js';
 import { onBack } from '../core/app.js';
 
 const MOST = 11;                                           // 對向列車最多列幾班，其他的只說還有幾班
-const ADVICE = { helped: 'helped', missed: 'helped', short: 'early', over: 'late', late: 'slow', accel: 'smooth', jerk: 'smooth', jolt: 'smooth', greet: 'greet' };
+const ADVICE = { helped: 'helped', missed: 'helped', short: 'early', over: 'late', late: 'slow', accel: 'smooth', jerk: 'smooth', jolt: 'smooth', greet: 'greet', stagger: 'bend', tumble: 'bend' };
 const OWN = { ...ADVICE, short: 'loose', over: 'press', again: 'loose', overspeed: 'limit', jerk: 'gentle', jolt: 'gentle' };   // 上手看停在哪，不看按下去的早晚
 // 標準：拉把手的
 const LEVERS = { short: 'short', again: 'short', over: 'over', missed: 'over', late: 'late', accel: 'smooth', jerk: 'smooth', jolt: 'smooth', overspeed: 'limit', penaltyService: 'limit', penaltyEmergency: 'limit',
-  rollback: 'back', early: 'wait', guard: 'wait', doors: 'wait', spad: 'red', emergency: 'soon', hardstop: 'soon', horn: 'horn', neutral: 'dead', ahead: 'ahead' };
+  rollback: 'back', early: 'wait', guard: 'wait', doors: 'wait', spad: 'red', emergency: 'soon', hardstop: 'soon', horn: 'horn', neutral: 'dead', ahead: 'ahead', stagger: 'bend', tumble: 'bend' };
 const PEDALS = { go: t('pedal.go'), brake: t('pedal.brake'), horn: t('pedal.horn') };
 const whole = x => x === null || x === undefined ? '－' : String(Math.round(x));
 const exact = x => String(Math.round(x * 10) / 10);       // 總分留一位小數，91.9 和 92.1 等第不同，不能都寫 92
@@ -92,13 +92,14 @@ function advice(result) {
   return t(`score.${worst.code}`, result.stops.flatMap(s => s.deductions).find(d => d.code === worst.code)?.vars);
 }
 
-/** lever：'own' 或 'lever'，請他試下一個難度；cars：剛拿到的車；reached：這趟達成、但本來就能開的車；near：「再開 2 趟就能開 EMU300」；daily：今日任務才有，{ date, best 當天差最少的一次（0.01 秒）, race 正在算的名次, friend 跟朋友比 }；reason：中止的原因（trip 的 fail 事件：overrun、back） */
-export function showResult(result, { root = document.getElementById('resultRoot'), next = true, share = null, duel = null, back = false, lever = false, trip = null, cars = [], reached = [], near = '', daily = null, duty = null, reason = null } = {}) {
+/** lever：'own' 或 'lever'，請他試下一個難度；cars：剛拿到的車；reached：這趟達成、但本來就能開的車；near：「再開 2 趟就能開 EMU300」；daily：今日任務才有，{ date, best 當天差最少的一次（0.01 秒）, race 正在算的名次, friend 跟朋友比 }；reason：中止的原因（trip 的 fail 事件：overrun、back）；lines：路線目錄，有新車才用到；aside：從別的結算頁進來看評分，只有返回 */
+export function showResult(result, { root = document.getElementById('resultRoot'), next = true, share = null, duel = null, back = false, lever = false, trip = null, cars = [], reached = [], near = '', daily = null, duty = null, reason = null, lines = null, aside = false } = {}) {
   if (!root) root = document.body.appendChild(h('div', { id: 'resultRoot' }));
   root.hidden = false;
   root.classList.add('dm', 'dm-result');
   const easy = result.assist === 'easy', pedals = easy || result.assist === 'own', stops = (result.stops ?? []).filter(s => !pedals || (s.stops && s.complete));
   const blank = !result.failed && !result.stops?.length;   // 一站都沒停過就結束，還沒有成績
+  const free = result.loose && t('result.loose');
   const items = blank && pedals ? [] : ['stop', 'time', 'smooth', 'greet', 'rules'].filter(k => (pedals ? Number.isFinite(result.items?.[k]) : k !== 'greet'));
   lever = result.complete && lever;
   const columns = daily?.hard ? { error: stopError, late: daily.task.kind === 'time' ? exactly : timing, grade: gradeText } : daily ? { cue: gapText, error: stopError, grade: gradeText } : easy ? { grade: gradeText, cue: braking, error: stopError } : pedals ? { grade: gradeText, error: stopError, late: timing } : duty ? { error: stopError, ...duty.columns } : { error: stopError, late: timing };
@@ -117,7 +118,7 @@ export function showResult(result, { root = document.getElementById('resultRoot'
       root.replaceChildren();
       resolve(value);
     };
-    const off = onBack(done(back ? 'back' : 'menu'));
+    const off = onBack(done(aside ? 'aside' : back ? 'back' : 'menu'));
     const button = (value, main) => h('button', { type: 'button', class: main ? 'dm-go' : 'dm-back', 'data-result': value, onclick: done(value) }, t(`result.${value}`));
     const canNext = next && !result.failed, title = t(daily ? daily.task.id === 'weekly' ? `week.t.${daily.task.kind}` : `mission.${daily.task.id}.t` : result.failed ? 'result.failed' : 'result.title');
     const sharing = share && !blank && !daily && h('div', { class: 'dm-pair' }, shareButtons(share));
@@ -138,14 +139,14 @@ export function showResult(result, { root = document.getElementById('resultRoot'
     const halts = stops.length > 0 && h('section', null, h('h2', null, t(daily ? 'today.stops' : 'result.stops')),
       table(['station', ...Object.keys(columns)], stops.filter(s => !duty || s.stops).map(s => [s.to, ...Object.values(columns).map(f => f(s))])));
     root.replaceChildren(h('main', { class: 'dm-wrap', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
-      h('header', { class: 'dm-head' }, button(back ? 'back' : 'menu'), h('div', { class: 'dm-plate' }, h('h1', null, title), daily && h('p', null, daily.task.id === 'daily' ? dateText(daily.date) : t('mission.weekly.t'))), musicButton()),
+      h('header', { class: 'dm-head' }, aside ? h('button', { type: 'button', class: 'dm-back', 'data-result': 'aside', onclick: done('aside') }, t('menu.back')) : button(back ? 'back' : 'menu'), h('div', { class: 'dm-plate' }, h('h1', null, title), daily && h('p', null, daily.task.id === 'daily' ? dateText(daily.date) : t('mission.weekly.t'))), musicButton()),
       result.failed && reason && h('p', { class: 'dm-over' }, t(`result.fail.${reason}`).match(/.+?(?:。|$)/g).map((s) => h('span', null, s))),
-      !daily && prize(cars, id => done({ drive: id })()),
+      !daily && prize(cars, id => done({ drive: id })(), lines),
       !daily && [mission, soon, did],
       today,
       daily && share && !blank && cardBox(share, duel),
       daily?.race && ticket(daily.race, daily.best, daily.task, done('board')),
-      daily && [prize(cars, id => done({ drive: id })()), mission, soon, did, halts],
+      daily && [prize(cars, id => done({ drive: id })(), lines), mission, soon, did, halts],
       h('section', { class: 'dm-sum' },
         h('div', { class: 'dm-grade' },
           h('span', null, t('result.grade')),
@@ -153,6 +154,7 @@ export function showResult(result, { root = document.getElementById('resultRoot'
           share?.say && !blank && h('p', { class: 'dm-said' }, share.say),
           h('p', null, t('result.total', { n: blank ? '－' : exact(result.total) }),
             !easy && extra.length ? `・${extra.join('・')} = ${result.points}` : ''),
+          free && h('p', null, free),
           sharing),
         h('div', { class: 'dm-marks' },
           h('p', { class: 'dm-tip' }, h('b', null, t('result.tip')), advice(result)),
@@ -174,7 +176,7 @@ export function showResult(result, { root = document.getElementById('resultRoot'
           h('span', null, h('b', null, stationName(d.station)), ' ', t(`score.${d.code}`, d.vars)),
           h('em', null, `−${Math.round(d.points)}`))))
           : h('p', { class: 'dm-note' }, t('result.clean'))),
-      h('div', { class: 'dm-bar' }, canNext && button('next', true), !spare && button('again', !canNext), lever && button(lever))));
+      !aside && h('div', { class: 'dm-bar' }, canNext && button('next', true), !spare && button('again', !canNext), lever && button(lever))));
     root.scrollTop = 0;
     window.scrollTo(0, 0);
     root.querySelector('.dm-go')?.focus({ preventScroll: true });

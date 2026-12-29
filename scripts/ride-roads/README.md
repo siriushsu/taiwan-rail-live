@@ -40,6 +40,24 @@ node --max-old-space-size=24000 scripts/ride-roads/build.mjs <輸出資料夾>
 圖磚換版後，河水 `scripts/build_ride_rivers.mjs` 要跟著重跑，檢查碼不合的那幾塊會沒有河。
 接著依序重跑 `scripts/build_ride_slopes.mjs`（軌道旁的山坡）與 `scripts/build_ride_hills.mjs`（林鐵沿線的地面，算的時候要用到前一支的結果），
 檢查碼不合的那幾塊會維持壓平的樣子，跟隔壁那塊接不起來，地面會破洞。
+最後重跑 `wet.mjs --write`（見下一節），讓水邊的路離開水面。
+
+## 水邊的路與房子
+
+`build_ride_rivers.mjs` 算完才往下挖河道、鋪水面，道路在那之前就定好高度，貼地的路會沉進水裡。
+`wet.mjs` 照頁面實際的地面與水位把全線的路走一遍，產生修正，寫進 `ride/runtime/modules/rivers/river93/*.json`，由 `river93.js` 套用：
+
+```bash
+node --max-old-space-size=12000 scripts/ride-roads/wet.mjs <現用圖磚的 tile 資料夾> [--write]
+```
+
+不帶 `--write` 只檢查，還有泡水的路、撞在一起的房子，或懸在半空的水面（水邊外側的地比水低，水面像一片板子浮著）就非零結束。要重算時先跑 `build_ride_rivers.mjs`，把上一輪的修正洗掉再寫。
+
+- 跨過水道的一段改成橋；整條路泡在大片水面裡就把格點墊成堤；原本就低於水面的橋抬高。
+- 每塊的 `路` 是 `[道路資料長度, [[第幾條路, 換成的列…]…], [[第幾棟房子, 新高度或 0]…]]`。長度對不上（圖磚換版）整塊略過。
+  房子的列數不能變，門面資料照列號對；0 是搬到畫不到的地方，不是刪列。
+- 換路會讓後面的列號往後移。`hill-data.js` 的 `hillGone` 用列號點名要拿掉的短橋，同一塊不能兩邊都改，`check_drive_hooks.mjs` 會擋。
+- 河岸邊的房子不墊高：墊格點會把旁邊的河道截斷。種在水裡的樹由 `river93.js` 在種樹時照水位略過。
 
 平面段算完會在輸入資料夾留 `cache-*`，只改高架橋那一段時可以重用。
 同樣的輸入會得到逐位元組相同的輸出。線上目錄名 `roads-<16 碼>` 是全部檔案雜湊再雜湊的前 16 碼。

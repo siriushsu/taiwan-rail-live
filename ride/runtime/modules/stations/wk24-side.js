@@ -120,6 +120,7 @@ function geometry(T, trip, data, root, side, d, h, texture) {
     }
     frames.clear();
     batches.clear();
+    root.userData.leaves = moving; // 對面那座月台照抄時，門要用關著的樣子
     let last = 0, posed;
     return {
       move(amount, time, now) {

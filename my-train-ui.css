@@ -148,7 +148,7 @@ body.mobile-shell.fs.sheet-open .stage > .follow-panel.fp-own { display: none; }
   min-height: 44px; padding: 4px 12px; border: 1.5px solid var(--line); border-radius: 999px;
   background: var(--bg-stage); color: var(--ink); font: inherit; font-size: 14px;
 }
-#mtForm .mt-f-chip[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: #fff; }
+#mtForm .mt-f-chip[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: var(--on-navy); }
 #mtForm .mt-f-line { border-top: 1px solid var(--line-faint); }
 #mtForm .mt-f-line > summary {
   display: flex; justify-content: space-between; align-items: center; min-height: 44px;
@@ -171,7 +171,7 @@ body.mobile-shell.fs.sheet-open .stage > .follow-panel.fp-own { display: none; }
   background: var(--bg-stage); color: var(--ink); font: inherit; font-size: 13px; font-weight: 700; padding: 6px 10px;
 }
 #mtForm .mt-f-via button[hidden] { display: none; }
-#mtForm .mt-f-via button[aria-pressed="true"], #mtForm .mt-f-dir button[aria-pressed="true"], #mtForm .mt-f-pattern button[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: #fff; }
+#mtForm .mt-f-via button[aria-pressed="true"], #mtForm .mt-f-dir button[aria-pressed="true"], #mtForm .mt-f-pattern button[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: var(--on-navy); }
 #mtForm .mt-f-preview { font-size: 13px; font-weight: 700; color: var(--navy); min-height: 1em; }
 #mtForm .mt-f-reason { font-size: 12px; color: var(--red); min-height: 1em; }
 /* 車牌顏色:5 個圓形色鈕橫排,選中用外框+內圈雙重描邊標示(不能整顆填紅,
@@ -193,15 +193,16 @@ body.mobile-shell.fs.sheet-open .stage > .follow-panel.fp-own { display: none; }
   font-size: 10px; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden;
   text-overflow: ellipsis; max-width: 100%;
 }
-#mtForm .mt-f-color[aria-pressed="true"] { border-color: var(--red); }
-#mtForm .mt-f-color[aria-pressed="true"] i { border: 2px solid var(--red); }
+#mtForm .mt-f-color[aria-pressed="true"] { border-color: var(--navy); }
+#mtForm .mt-f-color[aria-pressed="true"] i { border: 2px solid var(--navy); }
 /* 名字字數計數(5 字上限):疊在名字欄位標籤那一行右側,#mtForm .mt-f-lbl 本來就是
    position:relative,不必再多包一層。 */
 #mtForm .mt-f-namecount { position: absolute; top: 0; right: 0; font-size: 11px; font-weight: 700; color: var(--muted); }
 #mtForm .mt-f-namecount.mt-f-namecount-over { color: var(--red); }
 #mtForm .mt-f-foot { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); flex: none; }
-#mtForm .mt-f-foot .mt-btn { flex: 1; min-height: 44px; font-size: 14px; }
-#mtForm .mt-btn-accent { background: var(--red); border-color: var(--red); color: #fff; }
+#mtForm .mt-f-foot .mt-btn { flex: 1; min-height: 44px; font: inherit; font-size: 14px; font-weight: 700; border: 1.5px solid var(--navy); border-radius: var(--r-m); background: var(--paper); color: var(--navy); }
+#mtForm .mt-f-foot .mt-btn-accent { background: var(--red); border-color: var(--red); color: #FFFDF6; }
+html[data-theme=dark] #mtForm .mt-f-foot .mt-btn-accent { color: #0C1322; }
 #mtForm .mt-btn-accent:disabled { opacity: .45; }
 
 @media (max-width: 900px), (max-height: 500px), (any-pointer: coarse) and (max-width: 1400px) {

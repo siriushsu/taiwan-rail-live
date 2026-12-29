@@ -66,6 +66,19 @@
     window.ride?.paint23?.();
     return true;
   }
+  // ── 蒸汽機車的煙：不管鏡頭在駕駛室、車外還是車廂裡，每一格主場景要畫之前擺好一次 ──
+  const STEAM = /^(ck101|ck124|ct250|ct273|dt668|tengyun|shay31|tsc346)$/;
+  let smoke = null, lighting = null, puffed = 0, tick = null;
+  function fume(scene, cam) {
+    const id = body(), frame = document.timeline.currentTime; if (frame === tick) return; tick = frame;
+    if (smoke && smoke.id !== id) { smoke.dispose(); smoke = null; }
+    if (!STEAM.test(id || '')) return;
+    if (!smoke) { lighting ||= Promise.all([import(new URL('../../three.js', base)), import(new URL('smoke.mjs', base))]).then(([T, { createSmoke }]) => { smoke = createSmoke(T, { id: body(), low: new URLSearchParams(location.search).get('quality') === 'low' }); }).catch(e => console.error('[煙] 停用：', e)).finally(() => { if (smoke) lighting = null; }); return; }
+    const n = window.ride?.trip, st = window.ride?.state, now = performance.now(), dt = window.core90?.playing === false ? 0 : Math.min(.1, (now - puffed) / 1000); puffed = now; if (!n || !st) return;
+    const room = !S.on && st.view === 'pano' && !st.rear90 && window.DriveCab?.now?.spec, top = room?.chimney; // 開列車的駕駛室：煙從窗外那根煙囪冒
+    smoke.frame(scene, n, S.on && lent?.at?.(st) || st, cam, dt, { cab: top && [top[0], room.floor + top[1], room.eye[2] - top[2]], fed: window.DriveCab?.fed });
+  }
+
   function shut() { if (pose) { pose.az = turn(pose.az + S.turned); pose.el = clamp(pose.el + S.tilt, 2, 78); pose.dist = goal; } off(); }
   // 接手鏡頭前先記下原本的樣子。還的時候方向也要還：台鐵與林鐵換段那一刻會照鏡頭當下的方向接下去
   const keep = cam => { lens ||= { cam, near: cam.near, q: new T.Quaternion() }; lens.q.copy(cam.quaternion); };
@@ -204,6 +217,7 @@
       r.render = function (sc, cam) {
         if (shot && sc === window.lean90.scene && cam === shot.cam) { const { st } = shot, n = window.ride.trip; shot = null; try { if (S.on) frame(cam, n, st); else if (S.wish && !cab && !dark(n, st)) queueMicrotask(() => { if (S.wish && !S.on) open(pose, { fly: true }); }); } catch (e) { fail(e); } }
         if (S.on && S.ready && cam.near < .03 && sc !== window.lean90.scene) return;
+        if (sc === window.lean90.scene) fume(sc, cam);
         const v = draw.apply(this, arguments); if (after && sc === window.lean90.scene) { const fn = after; after = null; fn(cam); } return v;
       };
       r.render.outside = true;

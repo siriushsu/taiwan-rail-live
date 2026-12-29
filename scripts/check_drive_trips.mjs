@@ -29,8 +29,8 @@ globalThis.fetch = async (url) => {
 };
 const load = (f) => import(new URL(`../drive/${f}`, import.meta.url));
 const [{ VEHICLES, byId, vehiclesForLine, lineStatus }, { buildRun, listServices, network, pathOf }, { openLines }, { createTrip, restamp, RATES }, { disrupt, requested, save: keepOdd, restore }, { loadTrack },
-  { MISSIONS, createTracker, inZone, zoneAhead }, { LESSONS, createLesson }, { createPedals }, { createSteps }, { createScore }, { takeover }, { createGreet }, { daily, loadBook }, { loadLines }, { locate, enforce }] =
-  await Promise.all(['data/vehicles.js', 'core/services.js', 'core/journey.js', 'core/trip.js', 'core/incidents.js', 'core/track.js', 'core/missions.js', 'core/lessons.js', 'core/pedals.js', 'core/steps.js', 'core/score.js', 'core/takeover.js', 'core/greet.js', 'core/daily.js', 'core/lines.js', 'core/notices.js'].map(load));
+  { MISSIONS, createTracker, inZone, zoneAhead }, { LESSONS, createLesson }, { createPedals }, { createSteps }, { createScore }, { takeover }, { createGreet }, { daily, loadBook }, { loadLines }, { locate, enforce }, { planned: worksOf, locateWorks }] =
+  await Promise.all(['data/vehicles.js', 'core/services.js', 'core/journey.js', 'core/trip.js', 'core/incidents.js', 'core/track.js', 'core/missions.js', 'core/lessons.js', 'core/pedals.js', 'core/steps.js', 'core/score.js', 'core/takeover.js', 'core/greet.js', 'core/daily.js', 'core/lines.js', 'core/notices.js', 'core/works.js'].map(load));
 
 const [{ HARD, cost, later, measure, weeklies }, { default: WEEKS }] = await Promise.all(['core/weekly.js', 'data/weekly.js'].map(load));
 const [{ placeAt }, { tm2 }] = await Promise.all([load('core/weather.js'), import('../ride/tra/runtime/trip/track.mjs')]);
@@ -197,7 +197,7 @@ export async function ride(dirId, vehicle, { from = 0, to, service = null, assis
   // 課程開門之後還要再開出去，跟頁面一樣多給一站
   const config = taken ?? made ?? (task0 ? { ...task0, date: task0.date ?? DATE, fromStop: at0(task0.fromStop), toStop: Math.min(names.length - 1, at0(task0.toStop) + (lesson ? 1 : 0)) } : { mode: service ? 'service' : 'free', dirId, fromStop: from, toStop: to, service, vehicleId: vehicle.id, date: DATE, startSec: service?.dep ?? 36000, assist, pace: 1 });
   let run = await buildRun(config), lines = await openLines(run, vehicle, { news });
-  const notices = locate(news, { run, lines });   // news：官方公告，只有 check_drive_notices.mjs 會給
+  const notices = [...locateWorks(await worksOf({ config, run }), { run, lines, vehicle }), ...locate(news, { run, lines })];   // news：官方公告，只有 check_drive_notices.mjs 會給
   let n = 0, seed = dirId.length * 7919 + from;
   const roll = () => { const spot = n++ % 4; return spot < 2 ? 0.03 : (seed = seed * 16807 % 2147483647) / 2147483647; };
   let incidents = null;

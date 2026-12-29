@@ -13,8 +13,9 @@
   /* 回地圖與載入提示由 App 畫。回地圖鈕留著看不見的一塊，位置同 App 那顆，車窗的小地圖卡片靠它讓位 */
   #en1Pill{display:none!important}
   html[lang] body #en1Ride #en1Back{visibility:hidden!important;pointer-events:none!important;left:auto!important;top:max(10px,var(--safe-top,0px))!important;right:max(8px,var(--safe-right,0px))!important;width:98px!important;height:44px!important}
-  /* 直拿時「開車」疊在回地圖下面 */
-  @media (max-width:599px){html[data-buttons="2"] body #en1Ride #en1Back{height:96px!important}}
+  /* 直拿時幾顆鈕上下疊；有放空與行程的 App 多兩顆，橫拿排在第二列 */
+  html[data-zen] body #en1Ride #en1Back{height:96px!important}
+  @media (max-width:599px){html[data-buttons="2"] body #en1Ride #en1Back{height:96px!important} html[data-zen] body #en1Ride #en1Back{height:200px!important}}
 </style>
 </head>
 <body>
@@ -28,6 +29,7 @@
 <script src="ride/quality.js"></script>
 <script src="ride/weather.js"></script>
 <script src="ride/app/sky.js"></script>
+<script src="ride/app/zen.js"></script>
 <script>RailRide.boot();</script>
 </body>
 </html>

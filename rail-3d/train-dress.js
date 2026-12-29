@@ -17,6 +17,8 @@ export function tailor(T, finish = m => m) {
   }
   // 車窗玻璃透明、室內自己有一點亮（車頂擋住陽光，全靠燈）
   const inside = (m, glow) => { m.onBeforeCompile = s => { s.uniforms.roomGlow = glow; s.fragmentShader = 'uniform float roomGlow;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*roomGlow;'); }; m.customProgramCacheKey = () => 'room'; m.clearcoat = 0; };
+  // 不鏽鋼的髮絲紋只照高度走：車頭那一面也是水平的紋路
+  const level = m => { const before = m.onBeforeCompile, key = m.customProgramCacheKey(); m.onBeforeCompile = function (s, r) { before.call(this, s, r); s.fragmentShader = s.fragmentShader.replace('(steelAt.z+steelAt.y)', 'steelAt.z'); }; m.customProgramCacheKey = () => key + '|level'; };
   const ROOM = {
     pane: m => Object.assign(m, { transparent: true, opacity: .22, depthWrite: false, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: 1.5 }),
     room: (m, glow) => { m.vertexColors = true; inside(m, glow); }, cseat: inside,
@@ -30,7 +32,7 @@ export function tailor(T, finish = m => m) {
           const key = AREA[name] === 'body' || AREA[name] === 'band' ? [name, box.half, box.lo, box.hi, nose].join() : name; if (made.has(key)) return made.get(key);
           const area = AREA[name], steel = (area === 'body' || area === 'door') && d.skin !== 'paint', [hex, metalness, rough, coat] = area && area !== 'seat' ? [d.paint[area] === 'body' ? d.paint.body : d.paint[area] || '#999999', steel ? .5 : .06, steel ? .3 : .32, steel ? .15 : .3] : LOOK[name], m = new T.MeshPhysicalMaterial({ name, color: hex, metalness, roughness: rough, clearcoat: coat, side: T.DoubleSide });
           if (ROOM[name]) { ROOM[name](m, glow); made.set(key, m); live.push({ m, area, u: null }); return m; }
-          finish(m, steel ? 'dstain' : area === 'roof' || area === 'skirt' ? 'droof' : name);
+          finish(m, steel ? 'dstain' : area === 'roof' || area === 'skirt' ? 'droof' : name); if (steel) level(m);
           if (name === 'lamp') { m.emissive.set('#FFF2C9'); m.emissiveIntensity = .55; } if (name === 'led') { m.emissive.set('#F2A02C'); m.emissiveIntensity = .9; }
           let u = null; if (area === 'body') u = coat3(m, box, nose);
           made.set(key, m); live.push({ m, area, u }); return m;
@@ -74,10 +76,10 @@ export function tailor(T, finish = m => m) {
       dispose() { map?.dispose(); face.dispose(); brass.dispose(); round.dispose(); edge.dispose(); },
     };
   }
-  /** 整列：頭車、每一節中間車、掉頭的尾車。most 是只做前幾節。回傳場景群組，車身中心在原點，車頭朝 +X。real 是照真實長度，不是 Q 版的短車身 */
-  function buildTrain(d, { lod = 0, real = false, gap = .34, most = 99 } = {}) {
+  /** 整列：頭車、每一節中間車、掉頭的尾車。most 是只做前幾節。回傳場景群組，車身中心在原點，車頭朝 +X。real 是照真實長度，不是 Q 版的短車身；bogie、folk 是 false 就不做轉向架、不放人偶 */
+  function buildTrain(d, { lod = 0, real = false, gap = .34, most = 99, bogie = true, folk = true } = {}) {
     const root = new T.Group(), mats = materialsFor(d), stock = new Map(), list = lineup(d).slice(0, most);
-    const car = q => { const key = [q.role, q.type, q.panto].join(); if (!stock.has(key)) { const b = buildCar({ ...d, type: q.type || null, panto: q.panto }, q.role, { lod, long: real ? trueLong(d, q.role) : 1 }); stock.set(key, { ...b, ...assetOf(b.kit, mats.of(b.box, q.role === 'head')) }); } return stock.get(key); };
+    const car = q => { const key = [q.role, q.type, q.panto].join(); if (!stock.has(key)) { const b = buildCar({ ...d, type: q.type || null, panto: q.panto }, q.role, { lod, long: real ? trueLong(d, q.role) : 1, bogie, folk }); stock.set(key, { ...b, ...assetOf(b.kit, mats.of(b.box, q.role === 'head')) }); } return stock.get(key); };
     const items = list.map(q => ({ ...q, c: car(q) })), total = items.reduce((s, i) => s + i.c.L, 0) + gap * (items.length - 1); let x = total / 2, triangles = 0;
     for (const it of items) { const m = it.mesh = new T.Mesh(it.c.geometry, it.c.materials); m.position.x = it.x = x - it.c.L / 2; if (it.turn) m.rotation.z = PI; m.castShadow = m.receiveShadow = true; root.add(m); x -= it.c.L + gap; triangles += it.c.triangles; }
     mats.wear(d); return { root, items, total, triangles, wear: mats.wear, light: mats.light, dispose() { mats.dispose(); for (const o of stock.values()) o.geometry.dispose(); } };

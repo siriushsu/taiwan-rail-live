@@ -6,7 +6,9 @@ import { finishMaterial } from './rail-3d/garage-finish.js';
 import { PATTERNS, swatch } from './rail-3d/livery-paint.js';
 import { COLORS, SETS, STYLES } from './rail-3d/livery-styles.js';
 import { tailor } from './rail-3d/train-dress.js';
-import { AREAS, BASE, CARS, CHINS, DECKS, FORMS, LAMPS, LONGEST, NOSES, RANGE, SKINS, WINDOWS, belts, fast, hooded, loft, masks, modelFor, noses, only, pack, panes, tidy, unpack } from './rail-3d/train-spec.js';
+import { AREAS, BASE, CAB, CARS, CHINS, DECKS, FORMS, LAMPS, LONGEST, NOSES, RANGE, SKINS, TONES, TOYS, WINDOWS, belts, cabOf, fast, hooded, loft, masks, modelFor, noses, only, pack, panes, tidy, unpack } from './rail-3d/train-spec.js';
+import { vehicleOf } from './drive/core/consist.js';
+import { createCabin } from './my-train-cabin.js';
 
 const { buildTrain, lettering, badge } = tailor(T, finishMaterial);
 const { min, max, abs, sin, cos, PI } = Math, clamp = (v, a, b) => min(b, max(a, v)), copy = v => JSON.parse(JSON.stringify(v));
@@ -14,23 +16,34 @@ const { min, max, abs, sin, cos, PI } = Math, clamp = (v, a, b) => min(b, max(a,
 const P = (body, band, roof, face, more = {}) => ({ body, band, roof, face, second: '#F2EEDC', line: null, skirt: '#5F6569', door: 'body', seat: '#35618E', ...more });
 export const STARTS = [
   ['近郊通勤', { skin: 'steel', beltH: .30, paint: P('#C3C9CC', '#8DC63F', '#B4BCBF', '#1A1E21') }],
-  ['海岸特急', { nose: 'arc', lamp: 'eye', mask: 'glass', win: 'ribbon', doors: 2, leaves: 1, L: 9.6, H: 3.4, belt: 'smile', chin: 'cover', skirt: true, cars: ['seat', 'diner', 'view'], paint: P('#F1F2EF', '#3E9AA8', '#B4BCBF', '#232E48', { seat: '#2E7F8C' }) }],
-  ['山線特急', { nose: 'rake', lamp: 'bar', win: 'big', doors: 2, leaves: 1, L: 9.6, H: 3.4, belt: 'none', chin: 'cover', skirt: true, pattern: 1, cars: ['view', 'view'], paint: P('#F2EEDC', 'body', '#4A5054', '#2F5D50', { second: '#2F5D50', line: '#D2AC48', seat: '#A8553A' }) }],
+  ['海岸特急', { cab: { tone: 'teal', grip: 'pistol' }, nose: 'arc', lamp: 'eye', mask: 'glass', win: 'ribbon', doors: 2, leaves: 1, L: 9.6, H: 3.4, belt: 'smile', chin: 'cover', skirt: true, cars: ['seat', 'diner', 'view'], paint: P('#F1F2EF', '#3E9AA8', '#B4BCBF', '#232E48', { seat: '#2E7F8C' }) }],
+  ['山線特急', { cab: { desk: 'wide', dash: 'mix', tone: 'red', chair: 'high' }, nose: 'rake', lamp: 'bar', win: 'big', doors: 2, leaves: 1, L: 9.6, H: 3.4, belt: 'none', chin: 'cover', skirt: true, pattern: 1, cars: ['view', 'view'], paint: P('#F2EEDC', 'body', '#4A5054', '#2F5D50', { second: '#2F5D50', line: '#D2AC48', seat: '#A8553A' }) }],
   ['高速列車', { rail: 'hsr', nose: 'long', lamp: 'pod', mask: 'glass', win: 'small', doors: 2, leaves: 1, L: 9.6, H: 3.3, beltH: .18, beltZ: 1.5, chin: 'cover', skirt: true, cars: ['seat', 'seat', 'seat'], paint: P('#F1F2EF', '#1E6EC4', '#F1F2EF', '#1A1E21', { seat: '#4E5F78' }) }],
   ['普通車', { nose: 'flat', lamp: 'round', pane: 'two', mask: 'none', doors: 2, leaves: 1, section: 'round', belt: 'none', topLamp: true, chin: 'open', pattern: 6, cars: ['seat', 'seat'], paint: P('#1E6EC4', 'body', '#A9AFB1', '#1E6EC4', { second: '#F1F2EF', seat: '#2F6B4F' }) }],
   ['支線柴油車', { nose: 'knee', lamp: 'round', pane: 'two', mask: 'none', doors: 2, leaves: 1, L: 8, ac: 1, power: 'diesel', belt: 'vee', beltH: .22, chin: 'guard', cars: [], paint: P('#F2EEDC', '#D42A35', '#8E9396', '#D42A35', { seat: '#2F6B4F' }) }],
   ['機車頭列車', { kind: 'loco', nose: 'knee', lamp: 'round', pane: 'two', mask: 'none', doors: 2, leaves: 1, topLamp: true, belt: 'vee', chin: 'guard', cars: ['bag', 'seat', 'seat'], paint: P('#EC7838', '#F2EEDC', '#B4BCBF', '#1A1E21') }],
-  ['夜行寢台', { kind: 'loco', nose: 'round', lamp: 'round', pane: 'two', mask: 'none', doors: 1, leaves: 1, section: 'round', topLamp: true, belt: 'none', pattern: 9, chin: 'guard', cars: ['sleep', 'sleep', 'view'], paint: P('#232E48', 'body', '#4A5054', '#1A1E21', { second: '#D2AC48', seat: '#7A2B38' }) }],
-  ['雙層區間車', { deck: 2, nose: 'brow', doors: 2, chin: 'cover', beltH: .2, L: 9.4, cars: ['dbl', 'dbl'], paint: P('#3E9AA8', '#F2EEDC', '#4A5054', '#1A1E21') }, 1],
+  ['夜行寢台', { cab: { dash: 'dome', face: 'cream', tone: 'wood', grip: 'wood', glow: 'amber', toys: ['watch'] }, kind: 'loco', nose: 'round', lamp: 'round', pane: 'two', mask: 'none', doors: 1, leaves: 1, section: 'round', topLamp: true, belt: 'none', pattern: 9, chin: 'guard', cars: ['sleep', 'sleep', 'view'], paint: P('#232E48', 'body', '#4A5054', '#1A1E21', { second: '#D2AC48', seat: '#7A2B38' }) }],
+  ['雙層區間車', { cab: { desk: 'wide', dash: 'screens', tone: 'teal', chair: 'high' }, deck: 2, nose: 'brow', doors: 2, chin: 'cover', beltH: .2, L: 9.4, cars: ['dbl', 'dbl'], paint: P('#3E9AA8', '#F2EEDC', '#4A5054', '#1A1E21') }, 1],
   ['雙層高速列車', { rail: 'hsr', deck: 2, nose: 'short', lamp: 'eye', mask: 'glass', win: 'small', doors: 1, leaves: 1, L: 9.6, chin: 'cover', skirt: true, beltH: .3, beltZ: 1.5, cars: ['dbl', 'dbl', 'dbl'], paint: P('#C3C9CC', '#232E48', '#8E9396', '#1A1E21') }, 1],
-  ['機車頭拉雙層車', { kind: 'loco', nose: 'knee', lamp: 'bar', mask: 'glass', doors: 2, chin: 'buffer', beltH: .26, cars: ['dbl', 'dbl', 'dbl'], paint: P('#D42A35', '#F1F2EF', '#5F6569', '#1A1E21') }, 1],
+  ['機車頭拉雙層車', { cab: { desk: 'wide', dash: 'mix', tone: 'grey', chair: 'high' }, kind: 'loco', nose: 'knee', lamp: 'bar', mask: 'glass', doors: 2, chin: 'buffer', beltH: .26, cars: ['dbl', 'dbl', 'dbl'], paint: P('#D42A35', '#F1F2EF', '#5F6569', '#1A1E21') }, 1],
   ['大圓窗柴聯車', { nose: 'bubble', lamp: 'bar', win: 'big', doors: 2, power: 'diesel', L: 8.6, chin: 'cover', cars: ['seat'], paint: P('#F1F2EF', '#8DC63F', '#4A5054', '#1A1E21') }, 1],
   ['粗框車頭', { nose: 'flat', mask: 'ring', pane: 'door', lamp: 'bar', win: 'ribbon', doors: 2, leaves: 1, power: 'diesel', belt: 'none', cars: ['seat'], paint: P('#F1F2EF', '#232E48', '#8E9396', '#1A1E21') }, 1],
-  ['展望室特急', { nose: 'lounge', lamp: 'round', mask: 'glass', win: 'big', doors: 2, leaves: 1, L: 9.6, belt: 'none', chin: 'cover', pattern: 1, cars: ['diner', 'seat'], paint: P('#F2EEDC', 'body', '#8E9396', '#7A2B30', { second: '#7A2B30', seat: '#A8553A' }) }, 1],
+  ['展望室特急', { cab: { desk: 'flat', dash: 'dome', face: 'white', tone: 'wood', grip: 'wood' }, nose: 'lounge', lamp: 'round', mask: 'glass', win: 'big', doors: 2, leaves: 1, L: 9.6, belt: 'none', chin: 'cover', pattern: 1, cars: ['diner', 'seat'], paint: P('#F2EEDC', 'body', '#8E9396', '#7A2B30', { second: '#7A2B30', seat: '#A8553A' }) }, 1],
   ['高山電力機車', { kind: 'loco', form: 'croc', topLamp: true, belt: 'wrap', chin: 'buffer', doors: 2, leaves: 1, win: 'big', cars: ['seat', 'dome', 'tail'], paint: P('#2F5D50', '#D2AC48', '#8E9396', '#1A1E21', { seat: '#8C3B32' }) }, 1],
-  ['觀光柴油機車', { kind: 'loco', form: 'center', power: 'diesel', topLamp: true, belt: 'wrap', chin: 'buffer', doors: 1, leaves: 1, win: 'tall', cars: ['open', 'view', 'open', 'tail'], paint: P('#D42A35', '#F2EEDC', '#8E9396', '#1A1E21') }, 1],
+  ['觀光柴油機車', { cab: { tone: 'wood', face: 'cream', grip: 'wood', glow: 'amber' }, kind: 'loco', form: 'center', power: 'diesel', topLamp: true, belt: 'wrap', chin: 'buffer', doors: 1, leaves: 1, win: 'tall', cars: ['open', 'view', 'open', 'tail'], paint: P('#D42A35', '#F2EEDC', '#8E9396', '#1A1E21') }, 1],
 ].map(([name, d, land = 0]) => ({ name, land, d: tidy({ ...BASE, ...d }) }));
-const LANDS = ['台灣、日本', '歐洲'], TABS = [['start', '範本'], ['head', '車頭'], ['body', '車身'], ['paint', '塗裝'], ['cars', '編組'], ['sign', '標誌']];
+// ── 整套駕駛室：先挑一套，再一樣一樣換。機車頭的把手固定是電門加兩支軔閥，套上去不變 ──
+const KITS = [
+  ['圓錶老車', { desk: 'flat', dash: 'dials', face: 'cream', stick: 'two', grip: 'pistol', chair: 'plain', tone: 'sand', glow: 'amber', toys: ['watch', 'card'] }],
+  ['通勤電車', { desk: 'flat', dash: 'mix', face: 'black', stick: 'two', grip: 'bar', chair: 'plain', tone: 'grey', glow: 'white', toys: ['cup'] }],
+  ['高速列車', { desk: 'wrap', dash: 'glass', face: 'black', stick: 'set', grip: 'bar', chair: 'high', tone: 'dark', glow: 'white', toys: [] }],
+  ['特急列車', { desk: 'wrap', dash: 'screens', face: 'black', stick: 'set', grip: 'pistol', chair: 'high', tone: 'teal', glow: 'blue', toys: ['charm'] }],
+  ['歐洲寬台', { desk: 'wide', dash: 'dome', face: 'white', stick: 'two', grip: 'ball', chair: 'high', tone: 'mint', glow: 'white', toys: ['plant'] }],
+  ['單把手', { desk: 'wide', dash: 'screens', face: 'black', stick: 'one', grip: 'bar', chair: 'high', tone: 'red', glow: 'amber', toys: ['cup', 'cat'] }],
+  ['站著開的機車', { desk: 'stand', dash: 'dials', face: 'white', stick: 'two', grip: 'ball', chair: 'round', tone: 'mint', glow: 'green', toys: ['watch'] }],
+  ['木紋觀光車', { desk: 'flat', dash: 'dome', face: 'cream', stick: 'two', grip: 'wood', chair: 'round', tone: 'wood', glow: 'amber', toys: ['watch', 'plant'] }],
+];
+const LANDS = ['台灣、日本', '歐洲'], TABS = [['start', '範本'], ['head', '車頭'], ['body', '車身'], ['paint', '塗裝'], ['cars', '編組'], ['cab', '駕駛室'], ['sign', '標誌']];
 const TURNS = [['front', '正面'], ['side', '側面'], ['back', '後面'], ['top', '車頂']];
 const HEAD = ['nose', 'rake', 'bow', 'pane', 'mask', 'lamp', 'topLamp', 'chin'], SIDE = ['win', 'doors', 'leaves', 'deck', 'section', 'skin', 'skirt', 'ac', 'power', 'form', 'L', 'H', 'seat'], SPOT = { seat: 'seat', face: 'mask', skirt: 'skirt' };   // SPOT：上色的那一區在哪裡
 const SOFT = Object.keys(CARS).filter(t => !['sleep', 'bag', 'open'].includes(t));   // 有座椅可以換色的車廂
@@ -58,7 +71,7 @@ function track() {
 export function openDesigner(ctx) {
   const { host, tr, esc, lite } = ctx, id = ctx.row().id, root = document.createElement('div');
   root.className = 'td'; root.innerHTML = `<canvas class="td-gl" aria-label="${esc(tr('你設計的列車，可以轉、移動、拉近，點車體選要改的地方'))}"></canvas><div class="td-view" role="group" aria-label="${esc(tr('看哪裡'))}"></div>
-    <p class="td-hint">${esc(tr(matchMedia('(pointer:coarse)').matches ? '一指轉動，兩指移動與拉近，點車體選要改的地方' : '左鍵拖曳轉動，右鍵拖曳移動，滾輪拉近，點車體選要改的地方'))}</p><section class="md-frame design on" aria-label="${esc(tr('設計'))}"></section>`;
+    <p class="td-hint"></p><section class="md-frame design on" aria-label="${esc(tr('設計'))}"></section>`;
   ctx.dialog.append(root);
   const $ = s => root.querySelector(s), frame = $('.md-frame'), canvas = $('.td-gl');
   let d = unpack(ctx.row().design), tab = 'start', land = 0, group = 0, area = 'body', at = 0, trial = null, steelWas = null, past = [], closed = false;
@@ -87,6 +100,16 @@ export function openDesigner(ctx) {
     if (key === 'seat') return find(t => SOFT.includes(t));
     return ['leaves', 'ac', 'skin', 'skirt', 'section'].includes(key) ? find(t => CARS[t] && t !== 'open') : 0;
   }
+  // ── 駕駛室：點到那一頁才載入，跟列車輪流用同一張畫布 ──
+  let cabin = null, cabinState = ''; const seated = () => tab === 'cab' && !!cabin?.ready;
+  const cabFor = x => vehicleOf({ modelId: modelFor(x), design: pack(x), name: ctx.row().name }).cab;   // 跟開出去坐的是同一間
+  async function enter() {
+    if (cabinState === 'wait') return; if (cabin) { if (await cabin.show(cabFor(d))) wake(); return; } cabinState = 'wait';
+    try { cabin = await createCabin(main.r, tiny.r); cabinState = ''; if (closed) { cabin.dispose(); return; } await cabin.show(cabFor(d)); if (tab === 'cab') draw(); }
+    catch (e) { console.warn('[designer] cab', e); cabinState = 'fail'; if (!closed && tab === 'cab') draw(); }
+  }
+  /** 怎麼看的提示：動過一次就收起來，列車跟駕駛室各提示一次 */
+  const told = {}, finger = matchMedia('(pointer:coarse)').matches; function hint() { const inCab = tab === 'cab', el = $('.td-hint'); el.hidden = !!told[inCab] || inCab && !cabin?.ready; el.textContent = tr(inCab ? (finger ? '一指轉頭，兩指拉近' : '拖曳轉頭，滾輪拉近') : finger ? '一指轉動，兩指移動與拉近，點車體選要改的地方' : '左鍵拖曳轉動，右鍵拖曳移動，滾輪拉近，點車體選要改的地方'); }
   const focus = () => (tab === 'cars' ? at : tab === 'body' ? whichCar('win') : 0), front = () => tab === 'head' || tab === 'sign';
   /** 名字、車號、頭牌，加上試色與打到一半的字 */
   function wear() {
@@ -115,10 +138,11 @@ export function openDesigner(ctx) {
   }
   let frames = 0; function wake() { if (!frames && !closed) requestAnimationFrame(tick); frames = 40; }
   function tick() {
-    if (closed) return; let far = 0; for (const k of Object.keys(want)) { const g = want[k] - look[k]; look[k] += g * .16; far = max(far, abs(g)); }
+    if (closed) return; if (seated()) { render(); requestAnimationFrame(tick); return; } let far = 0; for (const k of Object.keys(want)) { const g = want[k] - look[k]; look[k] += g * .16; far = max(far, abs(g)); }
     render(); frames = far > .002 ? 20 : frames - 1; if (frames > 0) requestAnimationFrame(tick); else frames = 0;
   }
   function render() {
+    if (seated() !== wide) size(); if (wide && cabin.draw(...room)) return;
     const r = place(look), half = clamp(r * .5, 8, 30); main.s.fog.near = r * 1.7; main.s.fog.far = r * 4.5; main.key.target.position.set(look.x, 0, 0); main.key.position.set(look.x + 9, -12, 18);
     if (!lite) { Object.assign(main.key.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 1, far: 60 }); main.key.shadow.camera.updateProjectionMatrix(); } main.r.render(main.s, cam);
   }
@@ -128,9 +152,10 @@ export function openDesigner(ctx) {
     for (let k = 0; k < 60; k++) { p = spot(r); if (!train?.items.some(it => abs(p[0] - it.x) < it.c.L / 2 + .55 && abs(p[1]) < 2.0 && p[2] < it.c.H + .8)) break; r += .3; }
     cam.position.set(...p); cam.lookAt(v.x, v.y, v.z); cam.updateMatrixWorld(); return r;
   }
+  let wide = false, room = [1, 1, 1, 1];   // 看駕駛室時畫面鋪到面板底下，中心還是留在露出來的那一塊
   function size() {
     const box = root.getBoundingClientRect(), f = frame.getBoundingClientRect(), under = f.width > box.width * .8, w = under ? box.width : f.left - box.left, h = under ? f.top - box.top + 14 : box.height; if (w < 1 || h < 1) return;
-    canvas.style.width = w + 'px'; canvas.style.height = h + 'px'; main.r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); $('.td-hint').style.bottom = (under ? f.height + 8 : 16) + 'px'; aim(false);
+    wide = seated(); room = [w, h, wide ? box.width : w, wide && under ? h + 24 : h]; canvas.style.width = room[2] + 'px'; canvas.style.height = room[3] + 'px'; main.r.setSize(room[2], room[3], false); cam.aspect = w / h; cam.updateProjectionMatrix(); $('.td-hint').style.bottom = (under ? f.height + 8 : 16) + 'px'; aim(false);
   }
   const watcher = new ResizeObserver(size);
   // 一指或左鍵拖曳＝轉；兩指或右鍵拖曳＝移動；兩指開合或滾輪＝拉近，往手指的位置靠；點一下車＝選那裡
@@ -138,20 +163,22 @@ export function openDesigner(ctx) {
   const span = () => train.total / 2 + 8, zoomTo = z => clamp(z, 3.4 / want.dist, max(2.2, fit(train.total) * 1.5 / want.dist));
   function shift(dx, dy) { const k = 2 * want.dist * eye.zoom * Math.tan(cam.fov * PI / 360) / canvas.clientHeight, s = sin(want.a), c = cos(want.a), e = sin(want.e); want.x = clamp(want.x + (dx * s - dy * c * e) * k, -span(), span()); want.y = clamp(want.y + (-dx * c - dy * s * e) * k, -9, 9); want.z = clamp(want.z + dy * cos(want.e) * k, .2, 7); }
   function zoomAt(z, x, y) { const n = zoomTo(z), b = canvas.getBoundingClientRect(), dx = x - b.left - b.width / 2, dy = y - b.top - b.height / 2, k = 1 - n / eye.zoom; shift(-dx * k, -dy * k); eye.zoom = n; }
-  function touched() { moved = true; $('.td-hint').hidden = true; wake(); }
+  function touched() { if (tab !== 'cab') moved = true; told[tab === 'cab'] = true; hint(); wake(); }
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('pointerdown', e => { e.preventDefault(); if (root.contains(document.activeElement)) document.activeElement.blur(); canvas.setPointerCapture(e.pointerId); touch.set(e.pointerId, { x: e.clientX, y: e.clientY }); grip = null; tap = touch.size === 1 && e.button === 0 ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; });
   canvas.addEventListener('pointermove', e => {
     const p = touch.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 7) tap = null; touch.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (tap) return;
+    if (seated()) { if (touch.size === 1) cabin.turn(dx, dy); else { const [a, b] = [...touch.values()], q = Math.hypot(a.x - b.x, a.y - b.y); if (grip) cabin.zoom(grip.q / max(20, q)); grip = { q }; } touched(); return; }
     if (touch.size === 1) { if (e.buttons & 6 || e.shiftKey) shift(dx, dy); else { want.a -= dx * .0085; want.e = clamp(want.e + dy * .006, -.22, 1.5); } }
     else { const [a, b] = [...touch.values()], now = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, q: Math.hypot(a.x - b.x, a.y - b.y) }; if (grip) { shift(now.x - grip.x, now.y - grip.y); zoomAt(eye.zoom * grip.q / max(20, now.q), now.x, now.y); } grip = now; }
     touched();
   });
   for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, e => { touch.delete(e.pointerId); grip = null; if (n === 'pointerup' && tap && performance.now() - tap.t < 500) press(e.clientX, e.clientY); tap = null; });
-  canvas.addEventListener('wheel', e => { e.preventDefault(); const u = e.deltaMode ? 24 : 1; if (!e.ctrlKey && abs(e.deltaX) > abs(e.deltaY)) shift(-e.deltaX * u, 0); else zoomAt(eye.zoom * Math.exp(clamp(e.deltaY * u, -240, 240) * (e.ctrlKey ? .01 : .0016)), e.clientX, e.clientY); touched(); }, { passive: false });
+  canvas.addEventListener('wheel', e => { e.preventDefault(); const u = e.deltaMode ? 24 : 1; if (seated()) cabin.zoom(Math.exp(clamp(e.deltaY * u, -240, 240) * (e.ctrlKey ? .01 : .0016))); else if (!e.ctrlKey && abs(e.deltaX) > abs(e.deltaY)) shift(-e.deltaX * u, 0); else zoomAt(eye.zoom * Math.exp(clamp(e.deltaY * u, -240, 240) * (e.ctrlKey ? .01 : .0016)), e.clientX, e.clientY); touched(); }, { passive: false });
   /** 點車體：塗裝頁＝選那一塊上色；編組頁＝選那一節；其他頁＝翻到改那個地方的那一頁 */
   const ray = new T.Raycaster();
   function press(x, y) {
+    if (tab === 'cab') return;
     const b = canvas.getBoundingClientRect(); ray.setFromCamera(new T.Vector2((x - b.left) / b.width * 2 - 1, 1 - (y - b.top) / b.height * 2), cam); const hit = ray.intersectObjects(train.root.children, false)[0]; if (!hit) return;
     const i = train.items.findIndex(it => it.mesh === hit.object), it = train.items[i], lx = (hit.point.x - it.x) * (it.turn ? -1 : 1), m = hit.object.material[hit.face.materialIndex]?.name;
     if (tab === 'paint') { area = areas().some(([a]) => a === PARTS[m]) ? PARTS[m] : 'body'; trial = null; wear(); draw(); $('.dd-areas')?.scrollIntoView({ block: 'nearest' }); ring(i); return; }
@@ -169,10 +196,22 @@ export function openDesigner(ctx) {
     else { const [a, dist, x, z] = SHOT[q.shot]; tiny.r.setSize(TW, TH, false); t.root.position.x = -it.x; tcam.position.set(x + cos(a) * dist, sin(a) * dist, z + dist * .15); tcam.lookAt(x, 0, z); tiny.key.castShadow = !lite; }
     tiny.r.render(tiny.s, c); const g = q.to.getContext('2d'); q.to.width = tiny.r.domElement.width; q.to.height = tiny.r.domElement.height; g.drawImage(tiny.r.domElement, 0, 0); tiny.s.remove(t.root); t.dispose();
   }
-  function pump() { clearTimeout(timer); timer = setTimeout(function go() { if (closed) return; const end = performance.now() + 14; do { const q = queue.shift(); if (!q) { root.dataset.thumbs = 'done'; return; } if (q.to.isConnected) shoot(q); } while (performance.now() < end); timer = setTimeout(go, 0); }, 120); }
+  let round = 0;
+  function pump() { const mine = ++round; clearTimeout(timer); timer = setTimeout(function go() { if (closed || mine !== round) return; const end = performance.now() + 14; do { const q = queue.shift(); if (!q) { root.dataset.thumbs = 'done'; return; } if (q.cab) { (q.to.isConnected ? cabShot(q) : Promise.resolve()).then(() => { timer = setTimeout(go, 0); }); return; } if (q.to.isConnected) shoot(q); } while (performance.now() < end); timer = setTimeout(go, 0); }, 120); }
   const SHOTS = { form: 'car', deck: 'car', nose: 'nose', mask: 'face', lamp: 'face', chin: 'low', win: 'side', belt: 'car', skin: 'side' };
+  /** 駕駛室的小圖：每一張都是現在這間換上那一樣。畫過的留著，換回來不用重畫 */
+  const cabPics = new Map(), put = (from, to) => { to.width = from.width; to.height = from.height; to.getContext('2d').drawImage(from, 0, 0); return to; };
+  async function cabShot({ cab, to, whole, id }) { try { await cabin.shot(cab, to, whole); to.dataset.id = id; cabPics.set(id, put(to, document.createElement('canvas'))); if (cabPics.size > 90) cabPics.delete(cabPics.keys().next().value); } catch (e) { console.warn('[designer] cab picture', e); } }
+  function cabThumbs() {
+    if (!cabin?.ready) return;
+    for (const c of frame.querySelectorAll('.td-pics canvas')) {
+      const [key, v] = c.dataset.pic.split(':'), whole = key === 'chair', cab = cabFor({ ...d, cab: { ...(key === 'kit' ? KITS[v][1] : { ...d.cab, [key]: v }), toys: [] } }), id = cab + whole; if (c.dataset.id === id) continue;
+      const was = cabPics.get(id); if (was) { put(was, c); c.dataset.id = id; } else queue.push({ cab, to: c, whole, id });
+    }
+    pump();
+  }
   function thumbs() {
-    root.dataset.thumbs = ''; queue = []; const small = { ...d, cars: [] }, some = d.cars.some(c => CARS[c]);
+    root.dataset.thumbs = ''; queue = []; if (tab === 'cab') { cabThumbs(); return; } const small = { ...d, cars: [] }, some = d.cars.some(c => CARS[c]);
     for (const c of frame.querySelectorAll('.td-pics canvas,.td-strip canvas,.dd-pats canvas')) {
       const { pic, pat, dye, strip } = c.dataset;
       if (pat !== undefined || dye !== undefined) { const s = dye !== undefined ? SETS[dye] : null, p = s ? { ...d.paint, ...s[1] } : d.paint, k = swatch(+(s ? s[2] : pat), p.body, p.second || '#F2EEDC', 192, 60, p.line || null); c.width = 192; c.height = 60; c.getContext('2d').drawImage(k, 0, 0, 192, 60); continue; }
@@ -223,17 +262,28 @@ export function openDesigner(ctx) {
         + (mid ? sec(tr('第 {n} 節是哪一種', { n: at + 1 }), `<div class="td-pics">${Object.entries(types).map(([k, name]) => btn('type', k, `<canvas data-pic="type:${k}"></canvas>${esc(tr(name))}`, d.cars[at - 1] === k)).join('')}</div>`) : say(it.turn ? '最後一節是同款車頭。點畫面上任何一節車廂，或點上面的小圖，就能換那一節。' : '第一節是車頭。點畫面上任何一節車廂，或點上面的小圖，就能換那一節。'))
         + (fast(d) && ctx.row().parked ? sec(tr('跑在哪裡'), words('rail', [['tra', '台鐵的路線'], ['hsr', '高鐵的路線']])) : '') + sign.figures(pack(d), modelFor(d));
     },
+    cab: () => {
+      if (cabinState === 'fail') return say('駕駛室的畫面載不出來。連上網路再打開這一頁試試。'); if (!cabin?.ready) return say('正在打開駕駛室。');
+      const c = cabOf(d), loco = d.kind === 'loco', row = (key, set, words = false) => (words ? `<div class="td-pick">${Object.entries(set).map(([k, n]) => btn('fit', `${key}:${k}`, esc(tr(n)), c[key] === k)).join('')}</div>` : `<div class="td-pics">${Object.entries(set).map(([k, n]) => btn('fit', `${key}:${k}`, `<canvas data-pic="${key}:${k}"></canvas>${esc(tr(n))}`, c[key] === k)).join('')}</div>`);
+      const same = k => Object.entries(KITS[k][1]).every(([a, v]) => (a === 'toys' ? true : a === 'stick' && loco ? true : c[a] === v));
+      return sec(tr('整套樣式'), `<div class="td-pics two">${KITS.map(([n], i) => btn('kit', i, `<canvas data-pic="kit:${i}"></canvas>${esc(tr(n))}`, same(i))).join('')}</div>`)
+        + sec(tr('操縱台'), row('desk', CAB.desk)) + sec(tr('儀表台'), row('dash', CAB.dash)) + sec(tr('錶面'), row('face', CAB.face, true))
+        + sec(tr('配色'), `<div class="dd-areas">${Object.entries(CAB.tone).map(([k, n]) => btn('fit', `tone:${k}`, `<i style="background:linear-gradient(90deg,${TONES[k].wall} 50%,${TONES[k].desk} 50%)"></i>${esc(tr(n))}`, c.tone === k)).join('')}</div>`)
+        + (loco ? '' : sec(tr('怎麼操作'), row('stick', CAB.stick, true))) + sec(tr('握把'), row('grip', CAB.grip, true)) + sec(tr('椅子'), row('chair', CAB.chair)) + sec(tr('晚上的燈光'), row('glow', CAB.glow, true))
+        + sec(tr('台上擺的東西'), `<div class="dd-groups">${Object.entries(TOYS).map(([k, n]) => btn('toy', k, esc(tr(n)), c.toys.includes(k))).join('')}</div>`, tr('最多三樣'));
+    },
     sign: () => sign.sign({ ...ctx.row(), state: 'home' }),
   };
   let shown = '';
   function draw() {
     if (closed) return; const y = shown === tab ? frame.querySelector('.md-fb')?.scrollTop : 0, sx = frame.querySelector('.td-strip')?.scrollLeft, on = document.activeElement, keep = frame.contains(on) ? Object.entries(on.dataset).map(([k, v]) => `[data-${k}="${CSS.escape(v)}"]`).join('') : '';
-    const kept = new Map([...frame.querySelectorAll('canvas')].map(c => [JSON.stringify(c.dataset), c]));
+    const kept = new Map([...frame.querySelectorAll('canvas')].map(c => { const { id, ...k } = c.dataset; return [JSON.stringify(k), c]; }));
     frame.innerHTML = `<div class="md-fh"><b>${esc(tr('設計'))}</b><div class="md-nav"><button type="button" data-a="close" aria-label="${esc(tr('回列車資料'))}">${ctx.closeIcon}</button></div></div><div class="dd-tabs td-tabs" role="tablist">${TABS.map(([k, n]) => btn('tab', k, esc(tr(n)), undefined, `role="tab" aria-selected="${k === tab}"`)).join('')}</div>
       <div class="md-fb">${VIEWS[tab]()}</div><div class="md-ff"><button class="md-btn navy" type="button" data-a="close">${esc(tr('完成'))}</button><button class="md-btn line" type="button" data-a="dice">${esc(tr('隨機'))}</button><button class="md-btn line" type="button" data-a="undo" ${past.length ? '' : 'disabled'}>${esc(tr('復原'))}</button></div>`;
     for (const c of frame.querySelectorAll('canvas')) { const k = kept.get(JSON.stringify(c.dataset)); if (k) c.replaceWith(k); }
     frame.querySelector('.md-fb').scrollTop = y || 0; if (keep) frame.querySelector(keep)?.focus({ preventScroll: true });
     const strip = frame.querySelector('.td-strip'); if (strip) { strip.scrollLeft = sx ?? 9999; const b = strip.querySelectorAll('button')[at]; if (b && (b.offsetLeft < strip.scrollLeft || b.offsetLeft + b.offsetWidth > strip.scrollLeft + strip.clientWidth)) strip.scrollLeft = b.offsetLeft + b.offsetWidth / 2 - strip.clientWidth / 2; } shown = tab;
+    hint(); if (tab === 'cab') { $('.td-view').innerHTML = cabin?.ready ? `<div class="md-seg">${btn('sit', '', esc(tr('駕駛座')), !cabin.view.whole)}${btn('sit', 1, esc(tr('整間')), cabin.view.whole)}</div><div class="md-seg">${btn('light', '', esc(tr('白天')), !cabin.view.night)}${btn('light', 1, esc(tr('晚上')), cabin.view.night)}</div>` : ''; mark.visible = false; enter(); thumbs(); wake(); return; }
     $('.td-view').innerHTML = `<div class="md-seg">${btn('view', '', esc(tr('近看')), !eye.whole)}${btn('view', 1, esc(tr('整列')), eye.whole)}</div><div class="md-seg">${TURNS.map(([k, n]) => btn('turn', k, esc(tr(n)))).join('')}</div>`; mark.visible = false; if (tab === 'cars') ring(at, true); thumbs();
   }
 
@@ -249,7 +299,7 @@ export function openDesigner(ctx) {
   function dice() {
     const any = a => a[Math.floor(Math.random() * a.length)], hsr = bound(), loco = !hsr && Math.random() < .3, quick = Math.random() < .5, dye = any(SETS.slice(1)), nose = any(Object.keys(NOSES).filter(n => (loco ? !['long', 'short', 'lounge'].includes(n) : quick ? !['flat', 'knee'].includes(n) : !['long', 'short', 'lounge'].includes(n)))), sleek = quick && !loco, two = Math.random() < .28, form = loco && Math.random() < .35 ? any(['center', 'croc']) : 'box';
     return tidy({ ...copy(BASE), kind: loco ? 'loco' : 'emu', form, rail: hsr ? 'hsr' : 'tra', deck: two && !loco ? 2 : 1, nose, rake: .8 + Math.random() * .4, bow: .8 + Math.random() * .4, win: any(['square', 'big', 'ribbon', 'small', 'tall', 'port']), doors: sleek || loco ? 2 : any([2, 3, 4]), leaves: sleek || loco ? 1 : 2, L: sleek ? 9.6 : 8.4 + Math.random() * .8, H: sleek ? 3.35 : 3.45 + Math.random() * .15, mask: any(['none', 'glass', 'full', 'ring']), pane: ['flat', 'knee'].includes(nose) || loco ? any(['one', 'two', 'door']) : 'one', lamp: any(Object.keys(LAMPS)), topLamp: loco || (!sleek && Math.random() < .3), chin: sleek ? 'cover' : loco ? any(['guard', 'buffer']) : any(['open', 'guard', 'buffer']), skirt: sleek, section: any(['flat', 'round', 'tilt']), skin: loco || dye[2] ? 'paint' : any(['paint', 'steel', 'flute']), belt: dye[2] ? 'none' : any(['wrap', 'vee', 'smile']), beltH: .1 + Math.random() * .18, power: hsr || Math.random() < .8 ? 'wire' : 'diesel', pattern: dye[2], ac: loco || sleek ? 2 : any([1, 2]),
-      paint: { ...P('#F1F2EF', '#D42A35', '#B4BCBF', '#1A1E21'), ...dye[1], ...(dye[1].band === 'body' && !dye[2] ? { band: '#F2EEDC' } : {}), ...(Math.random() < .5 ? {} : { face: '#1A1E21' }) }, cars: Array.from({ length: any([2, 3, 4]) }, () => (two && Math.random() < .8 ? 'dbl' : any(Object.keys(only(CARS, loco ? [] : ['open', 'tail']))))) });
+      paint: { ...P('#F1F2EF', '#D42A35', '#B4BCBF', '#1A1E21'), ...dye[1], ...(dye[1].band === 'body' && !dye[2] ? { band: '#F2EEDC' } : {}), ...(Math.random() < .5 ? {} : { face: '#1A1E21' }) }, cab: { ...any(KITS)[1], toys: Object.keys(TOYS).filter(() => Math.random() < .2).slice(0, 3) }, cars: Array.from({ length: any([2, 3, 4]) }, () => (two && Math.random() < .8 ? 'dbl' : any(Object.keys(only(CARS, loco ? [] : ['open', 'tail']))))) });
   }
   const jump = (to, more = {}) => { at = 0; change(() => { d = to; }); if (!eye.whole) aim(!moved); };
   const ACT = {
@@ -263,6 +313,11 @@ export function openDesigner(ctx) {
     },
     group(k) { group = +k; draw(); }, land(k) { land = +k; draw(); }, area(k) { area = k; if (trial) { trial = null; wear(); } draw(); show(SPOT[k]); },
     at(k) { at = +k; eye.whole = false; follow(); draw(); },
+    // 駕駛室：換椅子就退到後面看，換燈色就關燈看
+    kit: k => { cabin.from(false); cabin.view.night = false; change(x => { x.cab = copy(KITS[k][1]); }, { light: true }); },
+    fit(k) { const [key, v] = k.split(':'); cabin.from(key === 'chair'); if (['glow', 'tone'].includes(key)) cabin.view.night = key === 'glow'; change(x => { x.cab = { ...x.cab, [key]: v }; }, { light: true }); },
+    toy(k) { cabin.from(false); change(x => { const on = cabOf(x).toys; x.cab = { ...x.cab, toys: on.includes(k) ? on.filter(t => t !== k) : [...on, k].slice(-3) }; }, { light: true }); },
+    sit(k) { cabin.from(!!k); draw(); }, light(k) { cabin.view.night = !!k; draw(); },
     start: k => jump(copy(STARTS[k].d)), dice: () => jump(dice()), undo,
     set(k) {
       const [key, v] = k.split(':'); change(x => {
@@ -304,7 +359,7 @@ export function openDesigner(ctx) {
 
   /** 離開：借用的車款跟著設計走（換了動力或編組，排班與駕駛台要換成對得上的那一款） */
   function close() {
-    if (closed) return; closed = true; canvas.removeEventListener('webglcontextlost', onLost); cancelAnimationFrame(sliding); clearTimeout(timer); clearTimeout(blink); watcher.disconnect(); drop(); main.dispose(); tiny.dispose(); root.remove();
+    if (closed) return; closed = true; canvas.removeEventListener('webglcontextlost', onLost); cancelAnimationFrame(sliding); clearTimeout(timer); clearTimeout(blink); watcher.disconnect(); cabin?.dispose(); drop(); main.dispose(); tiny.dispose(); root.remove();
     const r = ctx.fresh(), m = modelFor(unpack(r?.design)); if (r?.id === id && r.modelId !== m) host.setModel(id, m); ctx.onClose();
   }
   rebuild(); draw(); size(); aim(); Object.assign(look, want); watcher.observe(root); render();

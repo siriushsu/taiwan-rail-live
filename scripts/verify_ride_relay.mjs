@@ -19,6 +19,7 @@ const server = createServer((q, r) => {
   if (p.startsWith('/api/')) return r.writeHead(503).end('{}');
   if (!f.startsWith(root + path.sep) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.writeHead(404).end();
   r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', ...(p === '/ride/relay/index.html' && { 'cross-origin-opener-policy': 'same-origin' }) });
+  if (p === '/ride/explore.js') return r.end(fs.readFileSync(f, 'utf8').replace('const SIT=300;', 'const SIT=12;')); // 放空坐滿五分鐘才換車，測試不等那麼久
   fs.createReadStream(f).pipe(r);
 });
 await new Promise(ok => server.listen(0, '127.0.0.1', ok));
@@ -149,17 +150,81 @@ for (const [name, act] of [['指定路線', () => { RideExplore.arrive({ key: 't
   await check(`車窗裡換到別的系統（${name}）`, async want => {
     const x = await phone(), { page } = x;
     await start(x); await follow(page, 'KR');
+    const before = await look(page);
     await paged(page, () => press(page)); await riding(page);
     await paged(page, () => page.evaluate(act));
     await riding(page);
     const on = await look(page);
     want(on.lite && on.systems === 'thsr_sched' && on.train.startsWith('thsr_sched/') && !on.crashed, JSON.stringify(on));
     want(on.ambient === (name === '放空'), '放空狀態不對');
+    if (name === '放空') { await page.evaluate(() => setAmbient(false, true)); want((await look(page)).train === on.train, '停止放空後應該還坐在同一班車上'); }
     await back(page);
-    const [home, same] = await settled(page, on.train);
-    want(same && home.group === 'all', JSON.stringify(home));
+    // 放空換來的車不是他選的，回地圖要回到放空前跟的那一班
+    const [home, same] = await settled(page, name === '放空' ? before.train : on.train);
+    want(same && home.group === (name === '放空' ? before.group : 'all'), JSON.stringify(home));
     return x;
   });
+
+const awake = page => page.evaluate(() => window.__awake);
+await check('電腦放空：下一班備好才換、座位不變、不露出黑畫面，離開回到原來的樣子', async want => {
+  const x = await phone({ desk: true }), { page } = x;
+  await page.addInitScript(() => { window.__awake = 0; Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => { window.__awake++; let on = true; return { addEventListener() {}, release: async () => { if (on) { on = false; window.__awake--; } } }; } } }); });
+  await start(x); await follow(page, 'tra_sched');
+  const more = () => page.evaluate(() => ({ ...(({ lng, lat }) => ({ lng: +lng.toFixed(3), lat: +lat.toFixed(3) }))(M.raw.getCenter()), speed: state.speedMult, live: !!state.clockAtNow, style: state.ambientStyle, playing: state.playing }));
+  await page.evaluate(() => setAmbientStyle('follow'));
+  const before = await look(page), plain = await more();
+  want(await awake(page) === 0, '在地圖上不該擋鎖螢幕');
+  await press(page); await riding(page);
+  await page.evaluate(() => document.querySelector('#en1Ride.show iframe').contentWindow.views19.select('salon')); await sleep(2500);
+  want(await awake(page) === 1, '坐在車上要擋住鎖螢幕');
+  await page.click('#rxZen');
+  want((await look(page)).ambient, '放空沒開');
+  await page.evaluate(() => { window.__seen = []; let was = RideTransport.snapshot().frame;
+    setInterval(() => { const s = RideTransport.snapshot(), c = document.querySelector('.rx-last'); if (s?.ready) was = s.frame; __seen.push([Math.round(performance.now()), !!s?.ready, c ? +getComputedStyle(c).opacity : 0, c?.innerText || '', was?.isConnected ? +getComputedStyle(was).opacity : 0]); }, 50); });
+  // 坐滿時間、備好下一班之後，走到下一站停好才換
+  await sleep(14000);
+  await page.waitForFunction(() => [...document.querySelectorAll('#en1Ride iframe.next')].length, null, { timeout: 60000 }).catch(() => want(false, '沒有在背後備下一班'));
+  want((await look(page)).train === before.train, '還沒到站就換車了');
+  for (let i = 0; i < 6 && (await look(page)).train === before.train; i++) {
+    await page.evaluate(() => { const s = RideTransport.snapshot(), n = s.stops.find(q => q.stop && q.arr > s.sec + 2); if (n) return RideTransport.seek(n.arr - 3); });
+    await page.waitForFunction(t => (state.followTrain ? state.followTrain.sys + '/' + state.followTrain.train : 'metro') !== t, before.train, { timeout: 25000 }).catch(() => {});
+  }
+  await riding(page); await sleep(4000);
+  const on = await look(page), seen = await page.evaluate(() => __seen), view = await page.evaluate(() => { const v = document.querySelector('#en1Ride.show iframe').contentWindow.views19; return v.choice || v.current; });
+  want(on.train !== before.train && on.ambient, `沒換車：${JSON.stringify(on)}`);
+  want(view === 'salon', `座位變成 ${view}`);
+  const bare = seen.filter(s => !s[1] && s[2] < .9), cover = seen.filter(s => s[2] > .5);
+  want(bare.length * 50 < 700, `換車時有 ${bare.length * 50} 毫秒既沒車窗也沒定格`);
+  want(cover.length && /→/.test(cover.at(-1)[3]), '定格上沒寫下一班去哪');
+  console.log(`   換車：定格 ${((cover.at(-1)?.[0] - cover[0]?.[0]) / 1000).toFixed(1)} 秒，${cover.at(-1)?.[3].replace(/\n+/g, '｜')}`);
+  want(await awake(page) === 1, '換車後鎖螢幕沒擋住');
+  await page.evaluate(() => { const w = document.querySelector('#en1Ride.show iframe').contentWindow; w.document.body.dispatchEvent(new w.PointerEvent('pointerdown', { bubbles: true })); }); await sleep(600);
+  want(await page.textContent('#rxZen') === '離開放空', '鈕上的字');
+  await page.click('#rxZen'); await sleep(1500);
+  const off = await look(page); want(!off.ambient && off.riding && off.train === on.train, `停止放空後：${JSON.stringify(off)}`);
+  await page.evaluate(() => { document.getElementById('en1Back').click(); });
+  await page.waitForFunction(() => !RideTransport.snapshot() && !document.querySelector('#en1Ride.on'), null, { timeout: 20000 }); await sleep(2500);
+  const home = await look(page), last = await more();
+  want(home.train === before.train, `回地圖跟的是 ${home.train}，原本是 ${before.train}`);
+  want(home.camera === before.camera, `鏡頭 ${before.camera} → ${home.camera}`);
+  for (const k of ['speed', 'live', 'style', 'playing']) want(last[k] === plain[k], `${k}：${plain[k]} → ${last[k]}`);
+  want(await awake(page) === 0, '回地圖後還擋著鎖螢幕');
+  return x;
+});
+await check('地圖放空（群車）：離開後時鐘、跟的車、鏡頭都回到原來的樣子', async want => {
+  const x = await phone({ desk: true }), { page } = x;
+  await start(x, '?g=all&opening=0'); await follow(page, 'tra_sched');
+  const more = () => page.evaluate(() => ({ speed: state.speedMult, live: !!state.clockAtNow, playing: state.playing, off: Math.round(state.simSec - nowSecOfDay()) }));
+  await page.evaluate(() => { jumpToNow(); setAmbientStyle('hotspot'); }); await sleep(1500);
+  const before = await look(page), plain = await more();
+  await page.evaluate(() => setAmbient(true)); await sleep(9000);
+  want((await more()).off !== plain.off || !(await look(page)).train, '放空應該會走快、不跟車');
+  await page.evaluate(() => document.getElementById('ambientBtn').click()); await sleep(2500);
+  const home = await look(page), last = await more();
+  want(home.train === before.train, `跟的車 ${before.train} → ${home.train}`); want(home.camera === before.camera, `鏡頭 ${before.camera} → ${home.camera}`);
+  want(last.live === plain.live && last.speed === plain.speed && Math.abs(last.off - plain.off) < 3, `${JSON.stringify(plain)} → ${JSON.stringify(last)}`);
+  return x;
+});
 
 await check('車窗載不進來：回完整地圖並說明，仍跟著同一班', async want => {
   const x = await phone(), { page } = x;

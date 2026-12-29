@@ -15,7 +15,7 @@ const SLEW = {
   v: 0.05, w: 0.05, a: 0.25, pull: 0.06, effort: 0.06, curve: 0.4, bridge: 0.3, left: 0.5, right: 0.5, open: 0.5,
   rain: 0.8, wet: 0.8, slip: 0.08, slide: 0.08, sand: 0.1, skid: 0.06, duck: 0.12, gain: 0.025, salon: 0.05, outside: 0.05,
 }
-const ALARM = [null, 'warn', 'vigil', 'atp'], CHIME = { limit: 'limit', signal: 'limit', overspeed: 'warn', violation: 'violation' }
+const ALARM = [null, 'warn', 'vigil', 'atp'], CHIME = { limit: 'limit', signal: 'limit', overspeed: 'warn', stagger: 'warn', tumble: 'violation', violation: 'violation' }
 
 // 合成的滾動聲：[Hz, Q, 比總音量低幾 dB, 隨車速變大的次方, 每公尺幾週]。有最後一欄的，音高跟著車速走。
 // tunnel 由三段捷運錄音擬合，open 由台鐵明線、rubber 由文湖線高架的錄音擬合；總音量 roll 是極速時的

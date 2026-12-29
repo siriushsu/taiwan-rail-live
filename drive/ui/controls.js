@@ -571,7 +571,7 @@ export function createControls({ vehicle = {}, simple = false, pedals = false, r
     box.append(cap, track);
     // 定速一段是 5 公里、一排二十幾段，手指拖不準：拖起來慢一半，再給兩顆一次走一段
     const slow = l.id === 'speedset';
-    if (slow) { const pair = el('div', 'dc-pair'), by = l.stops[2].kmh - l.stops[1].kmh; pair.append(stepper(l, -1, `−${by}`, t('powerDown')), stepper(l, 1, `＋${by}`, t('powerUp'))); box.append(pair); }
+    if (slow) { const pair = el('div', 'dc-pair'), by = l.stops[2].kmh - l.stops[1].kmh; pair.append(stepper(l, -1, `−${by}`, t('powerDown', { key: l.name })), stepper(l, 1, `＋${by}`, t('powerUp', { key: l.name }))); box.append(pair); }
     l.el = box; l.track = track;
     legible.observe(track);
 
@@ -872,10 +872,10 @@ export function createControls({ vehicle = {}, simple = false, pedals = false, r
   function tag() {
     const names = { [mainPower.id]: single ? ['lever1b', 'lever1'] : ['powerDown', 'powerUp'], [mainBrake.id]: single ? ['lever1b', 'lever1'] : ['brakeUp', 'brakeDown'], indep: ['indepUp', 'indepDown'], cutoff: ['cutUp', 'cutDown'] };
     for (const l of Object.values(levers)) l.mini?.ends.forEach((b, k) => {
-      const [up, down] = LETTERS[l === mainPower ? 'power' : l === mainBrake ? 'brake' : l.id], word = t(names[l.id][k]);
+      const [up, down] = LETTERS[l === mainPower ? 'power' : l === mainBrake ? 'brake' : l.id], word = t(names[l.id][k], { key: l.name });
       b.replaceChildren(el('kbd', '', fall(l) > 0 === !!k ? down : up), el('span', '', k ? '›' : '‹'));
       b.title = word;
-      b.setAttribute('aria-label', `${l.name} ${word}`);
+      b.setAttribute('aria-label', word.includes(l.name) ? word : `${l.name} ${word}`);
     });
   }
 

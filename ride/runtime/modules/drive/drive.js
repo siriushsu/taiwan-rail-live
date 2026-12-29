@@ -5,12 +5,13 @@
   const w = window, query = new URLSearchParams(location.search), unit = query.get('unit');
   const BACK = 140, BEYOND = 230;      // 公尺：起站後方與停車點前方有地景的範圍
   const STEP = .25;                    // 段內秒一格最多走這麼多，廣播才不會當成跳播
+  const CATCH = 3;                     // 門在動的時候畫面卡住，一次最多補幾秒
   const HOLD = 3600, LEAVE = -1e9;     // 車包到站後等幾秒換段：不換、立刻換
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
   const runs = new WeakMap();          // 車包的一段站間 → 原本的行程與給外殼的資料；不留住換掉的場景
   const ears = new Map();
-  const me = {run:null, s:0, v:0, a:0, t:0, gate:0, go:false, next:false};
+  const me = {run:null, s:0, v:0, a:0, t:0, gate:0, go:false, next:false, swing:false};
   let driver = null, ahead = null, stay, count = 0, stamp = 0, ready = false, broken = false;
 
   // 沿線故事不念，免得蓋過行車廣播；報站由遊戲自己播（drive/audio/announce.js），車包只留到站鈴。車包晚一點才讀網址。
@@ -106,6 +107,7 @@
     me.s = s; me.v = v;
 
     const open = out?.doors === 'open' || out?.doors === 'opening';
+    me.swing = out?.doors === 'opening' || out?.doors === 'closing';
     const arrived = me.t >= D || open && me.t > 0 && s > (leg.stopA + leg.stopB)/2;
     if (!open) me.gate = Math.max(0, me.gate - dt/(run.shut - run.open));
     else if (!arrived || me.t >= run.start) me.gate = Math.min(1, me.gate + dt/(run.full - run.start));
@@ -113,9 +115,9 @@
     if (arrived) {
       // 先補到停妥那一刻，再照真實時間走完原本的停站，乘客上下車才會走完。
       const end = D + Math.max(stay(), run.full - D + .2);
-      me.t = me.t < D ? Math.min(D, me.t + STEP) : Math.max(me.t, Math.min(me.t + dt, end));
+      me.t = me.t < D ? Math.min(D, me.t + STEP) : Math.max(me.t, Math.min(me.t + Math.min(dt, STEP), end));
     } else if (me.t < 0 && (me.gate > 0 || !v)) {
-      me.t = Math.max(me.t, Math.min(me.t + dt, me.gate > 0 ? closing(run) : 0));
+      me.t = Math.max(me.t, Math.min(me.t + Math.min(dt, STEP), me.gate > 0 ? closing(run) : 0));
     } else {
       me.t = timeAt(run, Math.max(s, leg.stopA), me.t, Math.min(me.t + STEP, D - .02));
     }
@@ -126,14 +128,21 @@
     me.next = next;
   }
 
+  // 這一格算幾秒。畫面卡住時，行駛中最多算 0.23 秒，車才不會一次衝過去；門在動就照真的過了多久，
+  // 因為開關門的聲音早就放出去了。暫停過（stamp 是 0）的那一段不算。
+  function lapse(now) {
+    const gap = stamp ? (now - stamp)/1000 : 0;
+    stamp = now;
+    return me.swing ? Math.min(gap, CATCH) : gap > 1 ? 0 : Math.min(gap, .23);
+  }
+
   // 自走的車包每格先問停站幾秒：同一格的第一次拿來推進，第二次才回答要不要換段。
   function dwell() {
     if (!driver || !w.core90?.playing) return stay();
     if (!w.trip23) {
-      const now = document.timeline.currentTime, gap = now - stamp;
-      if (gap) {
-        stamp = now;
-        step(gap > 1000 ? 0 : Math.min(gap/1000, .23)); // 暫停或切到別的分頁回來，不補那一段
+      const now = document.timeline.currentTime;
+      if (now !== stamp) {
+        step(lapse(now));
         return HOLD;
       }
     }
@@ -155,7 +164,8 @@
     const {advance, commit} = trip23;
     trip23.advance = (time, dt) => {
       if (!driver || !me.run) return advance(time, dt);
-      step(dt);
+      const real = lapse(document.timeline.currentTime);
+      step(me.swing ? Math.max(dt, real) : dt);
       return me.t;
     };
     trip23.commit = (slot, data) => {
@@ -194,7 +204,7 @@
       if (type === 'ready' && ready) fn(api.leg);
     },
     off(type, fn) { ears.get(type)?.delete(fn); },
-    play(on = true) { w.core90?.play(on); },
+    play(on = true) { stamp = 0; w.core90?.play(on); },
     view(name) { if (name) w.views19?.select(name); return w.views19?.choice; },
     weather({snap = true, pos, ...weather} = {}) { w.RideEnv?.set({weather, pos, snap}); },
     clock(sec, {date, rate} = {}) { w.RideEnv?.set({clock:{sec, date, jump:true}, rate}); },
@@ -209,7 +219,7 @@
   }
   // 同資料夾的場景與駕駛室要趕在車包之前。
   const here = document.currentScript.src;
-  const parts = ['scene.js', 'crossing.js', 'cue.js', 'hail.js', 'gate.js', 'stopmark.js', 'signalmark.js', 'folk.js', 'motion.js', 'mirror.js', 'cab-parts.js', 'cab-kit.js', 'berth.js', 'snow.js', 'gift.js'].map(name => load(new URL(name, here).href).catch(e => console.warn(e)));
+  const parts = ['scene.js', 'crossing.js', 'cue.js', 'hail.js', 'gate.js', 'stopmark.js', 'signalmark.js', 'folk.js', 'motion.js', 'mirror.js', 'cabin.js', 'cab-parts.js', 'cab-kit.js', 'berth.js', 'snow.js', 'gift.js'].map(name => load(new URL(name, here).href).catch(e => console.warn(e)));
 
   // 啟動程式用這個載車包。其他系統的車款登記寫死在車包裡，不是這條線的車款就換掉那一格再執行，檔案不動。
   api.pack = async src => {

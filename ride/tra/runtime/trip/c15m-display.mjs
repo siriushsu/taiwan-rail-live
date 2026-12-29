@@ -1609,7 +1609,10 @@ function onRailPanel(cab,line,unit=globalThis.ride?.state?.fleet39?.id){
       const spot=fit(cab.cam,face,portrait?74:80)
       if(!spot)return
       answer={...spot,hitObj:o,atlas,speedUV,arrivalUV,uv,mode:'儀表板螢幕',railPanel:unit||line,panel}
-      if(shared){answer.phonePanel=unit||line;answer.ch=388}
+      if(shared){
+        answer.phonePanel=unit||line;answer.ch=388
+        if(ratio(1024,400))answer.arrivalRows=[0,1] // 這幾款的到站面板站名在正中間，整塊搬過去才不會切到字
+      }
       best=priority
     }
     if(ratio(1080,244)){
@@ -1822,7 +1825,7 @@ function paintPhonePanel(cv,spot,render){
       ctx.fillRect(0,0,left,H)
       const sep=Math.round(H*.63)
       part(speedUV,0,1,4,5,left-6,sep-8)
-      part(arrivalUV,232/384,359/384,4,sep+1,left-6,H-sep-6)
+      part(arrivalUV,...(spot.arrivalRows||[232/384,359/384]),4,sep+1,left-6,H-sep-6)
     }
   }finally{
     ctx.restore()

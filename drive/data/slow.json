@@ -1,0 +1,9 @@
+[
+ {"why":"newtrack","by":"rb","url":"https://www.cna.com.tw/news/ahel/202604290343.aspx","id":"neili-east","way":1,"k":[62.6,65.26],"a":["桃園","內壢",0.8475],"b":["內壢","中壢",0.44],"steps":[["2026-04-26","2026-04-28",40],["2026-04-29","2026-05-03",60],["2026-05-04","2026-05-07",80]]},
+ {"why":"newtrack","by":"rb","url":"https://www.cna.com.tw/news/ahel/202604290343.aspx","id":"neili-west-south","way":-1,"k":[63.5,65.26],"a":["桃園","內壢",1],"b":["內壢","中壢",0.44],"steps":[["2026-04-26","2026-04-28",40],["2026-04-29","2026-05-03",60],["2026-05-04","2026-05-27",80]]},
+ {"why":"newtrack","by":"rb","url":"https://www.cna.com.tw/news/ahel/202604290343.aspx","id":"neili-west-north","way":-1,"k":[62.6,63.5],"a":["桃園","內壢",0.8475],"b":["桃園","內壢",1],"steps":[["2026-04-26","2026-05-21",40],["2026-05-22","2026-05-27",80]]},
+ {"id":"shulin-rail","way":1,"why":"rail","by":"tra","url":"https://www.cna.com.tw/news/ahel/202611300041.aspx","k":[39.4,39.5],"a":["浮洲","樹林",0.4333],"b":["浮洲","樹林",0.4667],"steps":[["2026-11-30T11:21","2026-11-30",60]]},
+ {"by":"thsr","id":"thsr-tainan","way":1,"why":"upkeep","url":"https://www.thsrc.com.tw/ArticleContent/15db148c-c3a3-40c5-9265-ba5ffabe1aef","at":"台南","a":["嘉義","台南",1],"b":["台南","左營",0],"steps":[["2026-06-12","2026-06-12",70]]},
+ {"by":"thsr","id":"thsr-yunlin","way":-1,"why":"wire","url":"https://www.thsrc.com.tw/ArticleContent/3e3f9ddf-5feb-4ec9-ba55-09b29ed8c4c3","at":"雲林","a":["彰化","雲林",1],"b":["雲林","嘉義",0],"steps":[["2026-07-14","2026-07-15",70]]},
+ {"by":"thsr","id":"thsr-taichung","way":1,"stops":true,"except":["565","567"],"why":"upkeep","url":"https://www.thsrc.com.tw/ArticleContent/e4420270-a374-425f-886d-34167061283d","at":"台中","a":["苗栗","台中",1],"b":["台中","彰化",0],"steps":[["2026-09-07","2026-09-10",70]]}
+]

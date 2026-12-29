@@ -2,15 +2,17 @@
 // 每站有哪些錄音、各句多長寫在 data/announce.json。國英日韓的站名句放在圖磚站，台語、客語與各種提示語在 ./announce/。
 // 車包自己的報站由 drive.js 關掉，這裡播的都接在遊戲的 AudioContext 上。
 import { decode } from './engine.js'
+import { lasting } from '../core/trip.js'
 
 export const LANGS = ['zh', 'nan', 'hak', 'en', 'ja', 'ko']   // 照這個順序講，時間不夠就從後面省
 const TILES = 'https://tiles.railisland.tw/rail-follow/', HERE = new URL('./announce/', import.meta.url).href
 const VOICE = { zh: 'zh_pulcherrima', en: 'en_sulafat', ja: 'ja_sadachbia', ko: 'ko_sulafat' }
 const START = 2.3                   // 車子動了幾秒才開口
 const END = 4, LEAST = 1            // 到站那串排在停妥前幾秒講完；玩家開得比算的快，剩不到 LEAST 秒就不再開新的一句
+const HASTE = 1                     // 快轉時剩幾秒估得比較不準，多留一點
 const BREATH = 0.45, JOIN = 0.16    // 兩種語言之間、同一句的提示語跟站名之間停幾秒
 const PATIENCE = 2                  // 錄音還沒到，最多等幾秒就換下一種語言
-const SOON = 60                     // 全速也還要這麼多秒才到的，不必細算
+const SOON = 60                     // 全速也還要這麼多秒（真實時間）才到的，不必細算
 // 在車廂、駕駛室、車外聽到的大小與悶的程度。車外只剩車窗透出來的一點點；到站自動切的月台鏡頭不算，照車裡的放
 const PLACE = { salon: [0.85, 20000], cab: [0.75, 20000], outside: [0.14, 800] }
 const LEVEL = 0.174                 // 每個檔出聲部分的平均大小，都調到這麼大
@@ -75,19 +77,20 @@ export function createAnnounce({ legs, lines, vehicle, audio, langs, heard = fal
     for (let k = leg.index; k < to; k++) { if (legs[k].turn || !!legs[k].reverse !== !!legs[k + 1].reverse) return Infinity; d += span(k + 1) }
     return d
   }
-  // 快轉的時候一秒抵好幾秒，但該煞車之前十幾秒會自己停下快轉
+  // 還有幾秒到，照真實時間：快轉的時候一秒抵好幾秒，該動手之前會自己慢下來
   function left(snap) {
     const d = distance(snap), v = Math.abs(snap.v), near = d <= (snap.reach ?? snap.tolerance)
     if (near && v <= 0.3) return 0                         // 停在能開門的範圍裡了。還在動就照算，最後幾公尺也要好幾秒
-    const track = trackOf(snap.leg.index), quick = d * 3.6 / vehicle.vmaxKmh, sec = quick > SOON ? quick : remain(snap, d, x => Math.min(vehicle.vmaxKmh, track.limit(snap.m + x)), vehicle), hold = 14 + v * 3.6 / (0.62 * vehicle.brake.serviceKmhs)
-    return snap.scale > 1.05 && sec > hold ? hold + (sec - hold) / snap.scale : sec
+    if (snap.through && v > 0.3) return d / v / Math.max(1, snap.scale)
+    const track = trackOf(snap.leg.index), quick = d * 3.6 / vehicle.vmaxKmh, sec = quick > SOON * (snap.rate || 1) ? quick : remain(snap, d, x => Math.min(vehicle.vmaxKmh, track.limit(snap.m + x)), vehicle)
+    return snap.rate > 1 && sec < Infinity ? lasting(sec, v * 3.6 / (0.62 * vehicle.brake.serviceKmhs), snap) : sec
   }
   function speak(snap, dt) {
     const { k, kind, list } = round, lang = list[0]
     if (!lang) return round = null
     const ways = wording(book, code(k), lang, kind), sec = ways.length ? lasts(ways[0]) : 0
     // 第一句一定講；後面的要留得下時間。離站那串還要留給到站時同樣幾種語言
-    const spare = round.n ? left(snap) - sec - (kind === 'soon' ? LEAST : BREATH + long(k, 'soon', has(k, 'soon').slice(0, round.n + 1)) + END) : 0
+    const spare = round.n ? left(snap) - sec - (kind === 'soon' ? LEAST + (snap.rate > 1 ? HASTE : 0) : BREATH + long(k, 'soon', has(k, 'soon').slice(0, round.n + 1)) + END) : 0
     if (spare < 0) return round = null
     const said = player.say(ways, lang)                    // true 開始講、false 抓不到、undefined 還沒好
     if (said === undefined && (round.wait += dt) < PATIENCE) return
@@ -118,7 +121,7 @@ export function createAnnounce({ legs, lines, vehicle, audio, langs, heard = fal
         if (!told && moved >= START) { told = true; begin('next') }
         if (told && !came && moved > 0) {
           const talking = player.left, need = (talking && talking + BREATH) + full + END
-          if (left(snap) <= need) { came = true; begin('soon') }
+          if (left(snap) <= need && (round?.kind !== 'next' || round.n)) { came = true; begin('soon') }   // 站間很短又快轉：下一站至少先講一句
         }
       }
       if (!player.open) { round = null; player.stop() }    // 關著聲音：該講的時候過了就過了，不會等到開聲音才補講

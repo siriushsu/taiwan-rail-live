@@ -260,7 +260,7 @@ gl_FragDepth=d;gl_FragColor=vec4(0.);`;
   async function wear(s) {
     while (changing) await changing; if (!s?.unit || !fleet || phase !== 'off' || s.unit === wears.unit && s.stock?.salon === wears.stock?.salon) return;
     await (changing = (async () => {
-      const h = hull(); window.RideSalon?.leave?.(); rooms.set(wears.unit, { kids: [...h.children], info: line.salonInfo39 }); h.clear(); if (lite) for (const o of rooms.get(wears.unit).kids) o.traverse(o => o.geometry?.dispose());
+      const h = hull(); window.RideSalon?.leave?.(); window.RideBoards?.leave?.(); rooms.set(wears.unit, { kids: [...h.children], info: line.salonInfo39 }); h.clear(); if (lite) for (const o of rooms.get(wears.unit).kids) o.traverse(o => o.geometry?.dispose());
       const was = rooms.get(s.unit); fleet.id = line.salon39 = s.unit; line.salonInfo39 = was?.info || null; if (was) h.add(...was.kids); if (window.trip23) window.trip23.stock = s.stock;
       globalThis.passengerCar78 = s.stock?.salon ? () => { window.RailCrowd135.seats135([]); return s.stock.coach.table(s.stock.salon, s.group); } : seats; wears = s;
       home = lit9 = primed = crowd = crowdOf = null; await window.ride.sample(1, 'salon'); await window.ride.sample(1, 'front');
@@ -298,7 +298,7 @@ gl_FragDepth=d;gl_FragColor=vec4(0.);`;
   function slide(dt) { for (const s of slabs) { const near9 = path?.way?.far && (s.z - path.way.at(0).z) * (s.z - path.way.at(path.way.L).z) < 0 && Math.abs(eye.position.z - s.z) < 1.7; s.set(clamp(s.k + (near9 ? dt / .55 : -dt / .7))); } }
   const prime = () => primed ??= (async () => {
     if (home && phase === 'off') { eye.position.copy(home.p); eye.quaternion.copy(home.q); eye.updateMatrixWorld(); riders({ t: line, st: { ...window.ride.state, t: line.duration, s: line.length } }, window.lean90.camera); for (const o of inside.children) if (o.name === '人物') { lit9?.push([o, true]); o.visible = false; } }
-    const h = hull(), was = h.visible; h.visible = true; try { window.RideSalon?.early?.(inside); } finally { h.visible = was; } // 內裝細修先掛好：不然會擠在走進車門的那一格，門上的飾條也趕不上找門板
+    const h = hull(), was = h.visible; h.visible = true; try { window.RideSalon?.early?.(inside); window.RideBoards?.early?.(inside); } finally { h.visible = was; } // 內裝細修先掛好：不然會擠在走進車門的那一格，門上的飾條也趕不上找門板
     await leaves().catch(e => console.warn('[車廂] 隔間門', e)); return warm(inside, N, null, dress);
   })();
   return {

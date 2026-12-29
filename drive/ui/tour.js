@@ -5,11 +5,11 @@ import { onBack } from '../core/app.js';
 
 const has = (key) => t(key) !== key;
 // [畫面上的元素, 說明的代號]
-const HUD = [['.dh-plate', 'plate'], ['.dh-signal', 'signal'], ['.dh-strip', 'strip'], ['.dh-speed', 'speed'], ['.dh-alert', 'alert'], ['.sc', 'ruler'], ['.dg-sign', 'sign'], ['.ds-coach .coach', 'coach'], ['.mr', 'mirror'], ['.mu-btn', 'music']];
+const HUD = [['.dh-plate', 'plate'], ['.dh-signal', 'signal'], ['.dh-strip', 'strip'], ['.dh-speed', 'speed'], ['.dh-alert', 'alert'], ['.sc', 'ruler'], ['.dg-sign', 'sign'], ['.ds-coach .coach', 'coach'], ['.mr', 'mirror'], ['.cb', 'cabin'], ['.mu-btn', 'music']];
 // 駕駛台上綁著算式的件，照刻的字認
 const ENGRAVED = { 緊急: 'emergency', 牽引: 'power', 出力: 'power', 油門: 'power', 超速: 'overspeed', 直結: 'gear', 變速: 'gear', 液變: 'gear', 中立: 'gear', 喇叭: 'horn', 鍋爐: 'boiler', 汽室: 'chest', 轉速: 'rpm', 水溫: 'temp', 油壓: 'oil', 負載: 'amps', 電流: 'amps', 逆轉機: 'cutoff', 電壓: 'volts', 主斷: 'mains', 電源: 'mains' };
 const SAME = { overspeed: 'warn', clear: 'signal', caution: 'signal', stop: 'signal', forward: 'way', reverse: 'way', neutral: 'cut', digits: 'speed', high: 'lights' };
-const OVER = /^(sign|ruler|coach|mirror)$/;   // 會擋在駕駛台前面的
+const OVER = /^(sign|ruler|coach|mirror|cabin)$/;   // 會擋在駕駛台前面的
 
 const area = ({ w, h: high }) => Math.max(0, w) * Math.max(0, high);
 // 框 b 被 f 擋到：只留沒擋到的最大一塊

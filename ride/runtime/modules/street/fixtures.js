@@ -41,24 +41,43 @@
   const cut = (P, f, s) => { const o = []; P.forEach((a, i) => { const b = P[(i + 1) % P.length], u = f(a) * s, v = f(b) * s; if (u >= 0) o.push(a); if (u >= 0 !== v >= 0) { const t = u / (u - v); o.push(a.map((q, k) => q + (b[k] - q) * t)); } }); return o; };
   const fan = (g, P, col) => { for (let i = 1; i < P.length - 1; i++) g.tri(P[0], P[i], P[i + 1], col); };
   // 平交道：路面抬到軌頂、兩側緩坡，柱上有閃光燈，警示格線
-  function crossing(g, r, gate, id, lane, light, busy, dist) {
+  function crossing(g, r, gate, id, lane, light, busy, dist, height) {
     const o = {}, i0 = r.arc.findIndex(a => a >= gate.r0), w = r.w + .35; let last = null, lo = Infinity, hi = -1;
     // 輕軌路口的黃色鋪面從第一股鋪到最後一股，中間不留柏油
     if (light) for (let i = max(0, i0); i < r.n && r.arc[i] <= gate.r1 + .01; i++) if (r.pier[i] < 1.75) { lo = min(lo, i); hi = i; }
+    // 林鐵路堤旁的地面左右不一樣高：鋪面橫向分四格，離開鐵軌的部分跟著地面抬，草皮才不會穿出來。高出太多的是山坡，讓它蓋住路邊
+    const lift = gate.held && (([x, y, z]) => { const h = height(x, z) + .04; return [x, h > y && h < y + .5 && dist.pier(x, z, true) > 1.9 ? h : y, z]; });
     const edge = hi >= 0 ? band(r, lo, hi, dist) : null;
     for (let i = max(0, i0); i < r.n && r.arc[i] <= gate.r1 + .01; i++) {
       const a = max(0, i - 1), b = min(r.n - 1, i + 1), dx = r.x[b] - r.x[a], dz = r.z[b] - r.z[a], l = hypot(dx, dz) || 1, y = r.y[i];
       const row = [-1, 1].flatMap(k => [[r.x[i] - dz / l * w * k, y + (r.grade?.[i] || 0) * w * k, r.z[i] + dx / l * w * k], [r.x[i] - dz / l * (w + .5) * k, y - 1.3, r.z[i] + dx / l * (w + .5) * k]]); row.on = edge ? edge.every(f => f([r.x[i], y, r.z[i]]) > 0) : r.pier[i] < 1.75 || i > lo && i < hi;
-      if (last) { const col = row.on || last.on ? light ? C.tram : C.slab : C.road; if (edge) for (const T of [[last[0], last[2], row[2]], [last[0], row[2], row[0]]]) { fan(g, cut(cut(T, edge[0], 1), edge[1], 1), C.tram); fan(g, cut(T, edge[0], -1), C.road); fan(g, cut(T, edge[1], -1), C.road); } else g.quad(last[0], last[2], row[2], row[0], col); g.quad(last[0], row[0], row[1], last[1], C.side);
-        if (!row.on && !last.on && !r.dir && r.w >= 2.9 && r.arc[i] % 10 < 5) { const c = (e, k) => [(e[0][0] + e[2][0]) / 2 + (e[2][0] - e[0][0]) / w * .035 * k, e[0][1] + .025, (e[0][2] + e[2][2]) / 2 + (e[2][2] - e[0][2]) / w * .035 * k]; g.quad(c(last, -1), c(last, 1), c(row, 1), c(row, -1), C.yellow); } g.quad(last[2], last[3], row[3], row[2], C.side); }
+      if (lift) { row.top = [0, .25, .5, .75, 1].map(k => lift(row[0].map((q, j) => q + (row[2][j] - q) * k))); row[0] = row.top[0]; row[2] = row.top[4]; }
+      if (last) { const col = row.on || last.on ? light ? C.tram : C.slab : C.road; if (edge) for (const T of [[last[0], last[2], row[2]], [last[0], row[2], row[0]]]) { fan(g, cut(cut(T, edge[0], 1), edge[1], 1), C.tram); fan(g, cut(T, edge[0], -1), C.road); fan(g, cut(T, edge[1], -1), C.road); } else if (lift) for (let k = 1; k < 5; k++) g.quad(last.top[k - 1], last.top[k], row.top[k], row.top[k - 1], col); else g.quad(last[0], last[2], row[2], row[0], col); g.quad(last[0], row[0], row[1], last[1], C.side);
+        if (!row.on && !last.on && !r.dir && r.w >= 2.9 && r.arc[i] % 10 < 5) { const c = (e, k) => [(e[0][0] + e[2][0]) / 2 + (e[2][0] - e[0][0]) / w * .035 * k, (e.top?.[2] || e[0])[1] + .025, (e[0][2] + e[2][2]) / 2 + (e[2][2] - e[0][2]) / w * .035 * k]; g.quad(c(last, -1), c(last, 1), c(row, 1), c(row, -1), C.yellow); } g.quad(last[2], last[3], row[3], row[2], C.side); }
       last = row;
     }
     for (const d of [0, 1]) {
-      const s = d ? gate.s1 - .4 : gate.s0 + .4, h = d ? -1 : 1; lane(r, s, o); const at = q => g.at(o.x, o.y, o.z, o.hx * h, o.hz * h);
+      const s = d ? gate.s1 - .4 : gate.s0 + .4, h = d ? -1 : 1; lane(r, s, o); if (gate.held && dist.pier(o.x, o.z, true) < 4.5) continue; const at = q => g.at(o.x, o.y, o.z, o.hx * h, o.hz * h);
       at(); g.quad(g.v(-r.w * (r.dir ? 1 : .02), .05, -1.3), g.v(r.w - .15, .05, -1.3), g.v(r.w - .15, .05, -.95), g.v(-r.w * (r.dir ? 1 : .02), .05, -.95), C.white); // 停止線
       if (light) { if (!busy(o.x, o.z)) signal(g, r.w + .8, id, 0, min(4.2, r.w + .4), 3); continue; } // 輕軌路口靠一般紅綠燈管制
       const p = r.w + .75;
+      if (gate.bare) { // 場景包沒有立標誌的平交道：交叉板與警示燈自己立。路貼著軌道走的那一頭會擋到車，不立
+        const free = k => dist.pier(o.x - o.hz * h * p * k, o.z + o.hx * h * p * k, true) > 5.3;
+        if (free(1) && free((p + 1.1) / p)) post(g, p + .6, id);
+        if (!free(1) || r.w > 3.2 && !free(-1)) continue;
+      }
       for (const k of r.w > 3.2 ? [1, -1] : [1]) { g.box(p * k - .2, p * k + .2, -.3, 1.15, -.18, .18, C.can); gate.arms.push({ x: o.x - o.hz * h * p * k, y: o.y + 1, z: o.z + o.hx * h * p * k, a: Math.atan2(o.hz * h * k, -o.hx * h * k), l: r.w > 3.2 ? r.w + .5 : min(2 * r.w + .9, 7), k }); }
+    }
+  }
+  // 跟場景包的一樣高：黑黃柱、兩盞紅燈、紅白交叉板。r 是離路中央多遠，面向來車
+  function post(g, r, id) {
+    g.box(r - .25, r + .25, -.34, .15, -.25, .25, C.conc); g.pole(r, 0, .15, 3.25, .08, .08, C.black);
+    for (let i = 0; i < 4; i++) g.pole(r, 0, .4 + i * .47, .63 + i * .47, .086, .086, C.yellow);
+    g.box(r - .48, r + .48, 2.09, 2.32, -.03, .03, C.can);
+    for (const k of [-1, 1]) {
+      g.box(r + k * .283 - .19, r + k * .283 + .19, 2.05, 2.43, -.06, -.03, C.box); g.disc(r + k * .283, 2.24, -.075, .14, C.dim, [2, id, (k + 1) / 2]);
+      const arm = (a, b, col) => { const q = (t, w) => g.v(r + t - k * .63 * w, 2.96 + k * .63 * t + w, -.07 - k * .01), l = [q(a, -.081), q(b, -.081), q(b, .081), q(a, .081)]; g.quad(l[0], l[3], l[2], l[1], col); g.quad(...l, col); };
+      arm(-.59, -.39, C.red); arm(-.39, .39, C.white); arm(.39, .59, C.red);
     }
   }
   // 場景包已經立好交叉板與警示燈的柱子，這裡只讓燈會閃；立柱條件照場景包的寫法
@@ -83,7 +102,7 @@
   window.street90Fixtures = (T, L, { spot, clear, rng, reach }) => {
     const g = new Bag, o = {}, st = { signals: 0, poles: 0, gates: 0 };
     L.crossings = []; const line = (r, s, o) => spot(r, s, o);
-    for (const r of L.roads) for (const gate of r.gates) { gate.arms = []; const id = L.crossings.length; if (id >= 16) break; L.crossings.push(gate); crossing(g, r, gate, id, line, L.light, (x, z) => L.near(x, z).some(p => [p.n0, p.n1].some(n => n.sig && hypot(n.x - x, n.z - z) < 16)), L.dist); st.gates++; }
+    for (const r of L.roads) for (const gate of r.gates) { gate.arms = []; const id = L.crossings.length; if (id >= 16) break; L.crossings.push(gate); crossing(g, r, gate, id, line, L.light, (x, z) => L.near(x, z).some(p => [p.n0, p.n1].some(n => n.sig && hypot(n.x - x, n.z - z) < 16)), L.dist, (x, z) => L.height(L.E + x, L.N - z)); st.gates++; }
     st.flash = L.light ? 0 : flashers(g, L);
     // 號誌：立在過了路口的右前方，沒有對向的路就立在路口前
     for (const n of L.nodes) {

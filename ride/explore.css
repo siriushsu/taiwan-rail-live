@@ -14,8 +14,17 @@
 #rxZen[aria-pressed=true] {color:var(--red);border-color:currentColor}
 #rxZen:focus-visible {outline:2px solid currentColor;outline-offset:-4px}
 @media (hover:hover) {#rxZen:hover {background:var(--bg-stage)}}
-#en1Ride:not(.show) #rxZen,body:is(.rx-clear,.rx-arrive) #rxZen,body.rx-tour:is(.rx-clear,.rx-arrive) #en1Ride #rxTools {opacity:0;visibility:hidden;pointer-events:none}
-/* 放空換車：整段蓋著底色淡出淡入，不露出地圖。等的時候寫著下一班去哪，載太久才亮出可以取消的那顆膠囊。 */
+#en1Ride:not(.show) #rxZen,body:is(.rx-clear,.rx-arrive) #rxZen,body.rx-tour:is(.rx-clear,.rx-arrive) #en1Ride :is(#rxTools,#srOff),body.rx-swap #en1Ride :is(#rxTools,#rxZen,#srOff) {opacity:0;visibility:hidden;pointer-events:none}
+/* 放空換車：上一班車的最後一格留著、壓暗，寫上下一班去哪，新車備好才淡掉（.rx-last；整頁重開時由 index.html 的 rideCover 接手）。
+   抄不到畫面就蓋著底色淡出淡入，不露出地圖。載太久才亮出可以取消的那顆膠囊。 */
+.rx-last {position:absolute;inset:0;z-index:2;background:#0d1b28}
+.rx-last canvas {position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.rx-last::after {content:'';position:absolute;inset:0;background:rgba(9,16,26,.52);animation:rxDim .7s both}
+.rx-last p {position:absolute;z-index:1;left:50%;top:50%;transform:translate(-50%,-50%);margin:0;width:max-content;max-width:86vw;text-align:center;color:#fffdf6;font:800 calc(20px * var(--ui))/1.5 var(--font);animation:rxDim .7s .15s both}
+.rx-last small {display:block;font-size:calc(13px * var(--ui));font-weight:700;letter-spacing:.12em;opacity:.8}
+@keyframes rxDim {from {opacity:0}}
+body.rx-tour #en1Ride #en1Pill {z-index:3}
+html:has(#ridePic) body.rx-tour #en1Ride .shade {opacity:0}
 body.rx-tour #en1Ride {visibility:visible!important;transform:none!important}
 body.rx-tour #en1Ride .shade {opacity:1}
 body.rx-tour #en1Ride.on:not(.show) #en1Pill {transition-delay:8s}

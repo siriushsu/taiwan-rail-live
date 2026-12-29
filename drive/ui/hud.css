@@ -222,7 +222,7 @@
   .dh-limit b { font-size: 15px; }
   .dh-limit b[data-n="3"] { font-size: 12.6px; }
   .dh-over:has(+ span:not([data-none])) { display: none; }   /* 前方要降速時先寫多遠：超速有紅框與紅字 */
-  .dh-strip { position: fixed; z-index: 1; left: var(--cx, 50%); top: var(--y); transform: translateX(-50%); min-height: 44px; }
+  .dh-strip { position: fixed; z-index: 1; left: var(--cx, 50%); top: calc(var(--y) + var(--cb, 0px)); transform: translateX(-50%); min-height: 44px; }
   .dh-strip { max-width: var(--mid); }
   .dh-strip:not([aria-expanded=true]) .dh-n-name[data-long] { white-space: normal; font-size: 12.5px; line-height: 1.1; }
   .dh-strip[aria-expanded=true] { width: min(380px, var(--mid), var(--in)); }

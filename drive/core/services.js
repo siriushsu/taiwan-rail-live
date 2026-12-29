@@ -499,5 +499,7 @@ export async function buildRun(config) {
   };
   // 挑戰：從那天真的開出去的時刻開始，前面不通就在現場等
   if (config.duty) return { ...run, duty: config.duty.date, begin: Math.max(run.dep, legs[0].real[0]) };
+  // 追回誤點：比時刻表晚這麼多開；前面有車就坐在車上等，才看得到在等誰
+  if (config.catchup) return { ...run, duty: config.catchup, catchup: config.catchup, begin: run.dep + config.catchup.late };
   return /^(free|service)$/.test(config.mode) && !config.midway && !config.at ? unblock(run, vehicle, !!service && !config.mine && !service.special) : run;   // 自製列車的時刻是玩家自己排的，虛構的車也沒有人在等，等得久就晚一點開
 }

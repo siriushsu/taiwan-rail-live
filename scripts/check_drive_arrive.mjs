@@ -9,7 +9,7 @@ globalThis.fetch = async (url) => {
 };
 // 選單那一頁會連帶載入音樂，給它空的播放器
 const mute = class { addEventListener() {} };
-globalThis.Audio ??= mute; globalThis.document ??= new mute(); globalThis.addEventListener ??= () => {};
+globalThis.Audio ??= mute; globalThis.document ??= new mute(); globalThis.addEventListener ??= () => {}; globalThis.matchMedia ??= () => ({ matches: false });
 const load = (f) => import(new URL(`../drive/${f}`, import.meta.url));
 const [{ byId }, { buildRun, listServices }, { openLines }, { createTrip }, { createPedals }, { createSteps }, { createScore }, { createArrive, verdict, place }] =
   await Promise.all(['data/vehicles.js', 'core/services.js', 'core/journey.js', 'core/trip.js', 'core/pedals.js', 'core/steps.js', 'core/score.js', 'ui/arrive.js'].map(load));

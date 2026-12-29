@@ -1754,7 +1754,8 @@
     }
     // 試乘頁的標題寫地圖那班車的終點（區間車不寫成整條線的終點）
     const retitle = () => {
-      try { const d = w.document, el = d.getElementById('l90title'); if (!el) return;
+      try { if (w.RideBoards) w.RideBoards.dest = m.term; // 車廂裡的到站顯示器也寫同一個終點
+        const d = w.document, el = d.getElementById('l90title'); if (!el) return;
         const want = `${line.line} 往 ${m.term || st.at(-1).name}`; if (el.textContent !== want) el.textContent = want; } catch (e) {}
     };
     w.requestAnimationFrame(frame);
@@ -1788,6 +1789,7 @@
     clip-path:inset(var(--en1-box,0px 0px 0px 0px round 0px));transition:opacity .36s ease,clip-path .36s cubic-bezier(.3,0,.2,1)}
   #en1Ride.show iframe{opacity:1;pointer-events:auto;clip-path:inset(0px 0px 0px 0px round 0px)}
   #en1Ride.off iframe{transition-duration:.28s}
+  #en1Ride iframe.next{opacity:0!important;pointer-events:none!important}
   #en1Ride.at-once iframe{transition:none}
   #en1Ride.carry iframe{background:transparent}#en1Ride.carry .shade{opacity:0!important}#en1Ride.carry #en1Pill,#en1Ride.hush #en1Pill{display:none}
   #en1Ride .veil{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);min-width:min(320px,86vw);padding:16px 22px;border-radius:10px;border:1.5px solid var(--line,#C9B98F);
@@ -1861,7 +1863,7 @@
   function relabel(b) { const sp = b.querySelector('span'), w = T('列車視角'), a = T('列車視角：換成這班車的車窗視角'); if (sp.textContent !== w) sp.textContent = w; if (b.getAttribute('aria-label') !== a) b.setAttribute('aria-label', a); driveText(b); }
   function driveText(b) {
     const d = b.nextElementSibling; if (!d?.matches('.en1-drive')) return;
-    const go = ({ en:'Drive', ja:'運転', ko:'운전' })[document.documentElement.lang] || '開車', say = T('開車：自己駕駛這班車'); if (d.textContent !== go) d.textContent = go; if (d.getAttribute('aria-label') !== say) d.setAttribute('aria-label', say); }
+    const go = ({ en:'Drive', ja:'運転する', ko:'직접 운전' })[document.documentElement.lang] || '開車', say = T('開車：自己駕駛這班車'); if (d.textContent !== go) d.textContent = go; if (d.getAttribute('aria-label') !== say) d.setAttribute('aria-label', say); }
 
   // 地圖此刻把這班車畫在哪、多快、是不是停在站上。捷運與輕軌沒有現成的車速，留最近幾秒的位置（placeButtons 每 0.25 秒記一次），用差值算
   const trail = { key:null, at:[] };
@@ -1906,6 +1908,8 @@
       q.set('from', 'map'); q.set('at', p.lon.toFixed(6) + ',' + p.lat.toFixed(6));
       if (Number.isFinite(f)) q.set('f', Math.max(0, Math.min(1, f)).toFixed(4));
       if (p.halt) q.set('halt', 1); else if (p.kmh != null) q.set('kmh', Math.round(p.kmh));
+      const late = state.followTrain?.sys === 'tra_sched' && typeof liveDelaySec === 'function' ? liveDelaySec(state.followTrain) : 0;   // 台鐵誤點中的車：晚幾秒一起帶過去
+      if (late >= 60) q.set('late', Math.round(late));
     }
     return q;
   }
@@ -1917,6 +1921,7 @@
       e.stopPropagation();
       const q = driveQuery();
       if (q) a.href = './drive/?' + q;
+      try { sessionStorage.setItem('railisland.drive.map', location.href); } catch (e) {}   // 開完「回地圖」回到這班車
     });
     return a;
   }
@@ -2189,7 +2194,7 @@
   async function preload(t, f) {
     try { makeAudio(); } catch (e) {}
     const job = pre = { key:t.key, t, f:f || makeFrame(t), at:performance.now() };
-    job.f.inert = true; rest();
+    job.f.inert = true; job.f.classList.toggle('next', !!cur); rest();
     const w = () => job.f.contentWindow;
     for (;;) {
       if (pre !== job) return; // 按下去由 enterRide 接手，或換了車
@@ -2229,7 +2234,7 @@
     const leg = t.leg ?? null;
     if (box.primed || box.priming) return; box.priming = true;
     const w = box.f.contentWindow, frames = async n => { while (n-- && warm === box) await new Promise(ok => { const s = setTimeout(ok, 200); requestAnimationFrame(() => { clearTimeout(s); ok(); }); }); };
-    for (let i = 0; warm === box && i < 40; i++) { try { if (w.views19.select('salon')) break; } catch (e) {} await sleep(50); }
+    for (let i = 0; warm === box && i < 40; i++) { try { if (w.views19.select(t.view || 'salon')) break; } catch (e) {} await sleep(50); }
     await frames(4);
     const core = w.core90, ready = () => { try { return !core.changing && core.leg === (leg ?? core.leg) && !!w.ride.state; } catch (e) { return false; } };
     try {
@@ -2238,6 +2243,7 @@
       if (warm === box) { core.play(true); await frames(5); if (warm === box) core.play(false); }
     } catch (e) {}
     box.priming = false; box.primed = true;
+    if (cur && warm === box) box.f.__rest = Infinity; // 還坐在別班車上：備好就先不畫
   }
   function tend() {
     if (staged || window.RidePlatform?.current) return; // 人在月台上，備哪班車由月台決定
@@ -2613,7 +2619,9 @@
       });
     });
   }
-  window.RideDrive=Object.freeze({map:driveQuery,seat:driveSeat});
+  window.RideDrive=Object.freeze({map:driveQuery,seat:driveSeat,shot:shoot,
+    // App 從月台上車的車廂換去開車：記下這班車，回來由 ride/app/platform/?resume=1 接著坐
+    keep(){ const eyes=cur?.frame.contentWindow.views19; relay({lite:true,say:'',view:eyes?.choice||eyes?.current,off:!!document.getElementById('srOff')}); sessionStorage.setItem('railisland.app.seat',sessionStorage.getItem('trainmap-ride-relay')); sessionStorage.removeItem('trainmap-ride-relay'); }});
   window.RideTransport=Object.freeze({snapshot,seek,play,rate,
     canEnter:()=>!!target(),
     takes:x=>!!x && (x.stops ? !!systems?.handles(x) : !!systems?.accepts(x) || Object.hasOwn(metro,x.id) && freqSysIdOf(x)==='mrt'),
@@ -2628,22 +2636,24 @@
     },
     // 月台上的車快進站了，先在背後把那班車的車廂備好。hit 同地圖跟車的寫法，sec 是月台上的時刻；不帶 hit 就收掉
     // at 是人在哪一站：只蓋從這一站開出去的那一段。now 是已經要上車了：不必再慢慢來
-    stage(hit,sec,{at,now}={}){
-      if (!hit) { staged=null; if (!cur && !closing) { dropPre(); dropWarm(); } return ''; }
-      if (cur || closing || seating) return '';
+    // next 是人還坐在別班車上，先備好放空的下一班；view 是等一下要坐的位置
+    stage(hit,sec,{at,now,next,view='salon'}={}){
+      if (!hit) { staged=null; dropPre(); dropWarm(); return ''; }
+      if (cur && !next || closing || seating) return '';
       const was=[state.followTrain,state.freqFollow,state.simSec,state.clockAtNow]; let t=null;
       state.followTrain=hit.train || null; state.freqFollow=hit.train ? null : hit;
       if (sec!=null) { state.simSec=daySec(sec); state.clockAtNow=false; }
       try { t=target(); } catch (e) {} finally { [state.followTrain,state.freqFollow,state.simSec,state.clockAtNow]=was; }
       if (!t) return '';
       staged=t.key;
-      if (t.m.N) {
+      if (next) { t.view=view; window.RideQuality?.calm(5000); }
+      else if (t.m.N) {
         const m=t.m,S=hit.ln?.stations,n=S?.length,back=m.dir==='b'; let k=m.k;
         while (S && k<m.N && S[(back?n-1-k+Number(!!hit.ln.loop):k)%n]?.name!==at) k++;
         if (!S || k===m.N) k=m.atStation ? m.k+Number(m.frac>.5) : m.k+1;
         t.leg=Math.min(k,m.N-2); t.url=t.url.replace(/([?&]stop=)\d+/,'$1'+t.leg);
       }
-      t.url+='&view=salon'; // 走進車門看到的是車廂內，不先畫駕駛室
+      if (view!=='front') t.url+='&view=salon'; // 走進車門看到的是車廂內，不先畫駕駛室
       if (pre && pre.key!==t.key) dropPre();
       if (warm && warm.key!==t.key) dropWarm();
       if (warm) { prime(warm, t); return warm.primed===true ? 'ready' : 'loading'; }
@@ -2652,12 +2662,15 @@
     },
     roomy,
     // door：從月台走進車門。車廂在月台畫面底下備好、對好位置，等 door.gate() 說人走到門口了才露出來，中間不飛鏡頭也不淡入
-    async enter(view,door){
+    // covered：畫面上還蓋著上一班車的最後一格，不用先飛到車頭
+    async enter(view,door,covered){
       if (closing) await closing;
       const t=!cur && target();
       staged=null;
-      return !!(t && await board(t,'transport',view,door));
+      if (t && !door && /salon|left|right/.test(view)) t.url+='&view=salon'; // 坐車廂的先畫車廂
+      return !!(t && await board(t,'transport',view,door,covered));
     },
+    mark,
     // way 1 從車門口走進來、-1 走到車門口。回傳眼睛在月台的哪個位置，月台那邊照著接
     door(way,o){ const w=riding && ifr?.contentWindow; try { if (way===1) w.RideWindow.go(); const b=w.RideWindow.berth(); if (o && b) w.RideWindow.walk({ way, side:b.side, ...o }); return b; } catch (e) { return null; } },
     exit:covered=>exitRide('transport', covered),
@@ -2722,13 +2735,20 @@
     if (p.plan && found?.tr) state.rideReplayStops = found.tr; // 上車時已改照表定走，換頁後不要又套回即時誤點
     return !!found && !!state.freqFollow;
   }
-  function relay(more) {
+  // 現在跟哪班車、時鐘、地圖看哪裡
+  function mark() {
     const m = M.raw, c = M.getCenter(), who = passenger();
     const home = lite ? { ...RIDE_RELAY.home, at:who?.at || [c.lat, c.lng] } : { group:state.group, at:[c.lat, c.lng], zoom:M.getZoom(), pitch:m.getPitch(), bearing:m.getBearing(),
       sel:[...(state.mode === 'sched' ? state.schedSel : state.freqSel) || []] };
+    return { who, home, clock:{ live:!!state.clockAtNow, sec:state.simSec, speed:state.speedMult, playing:!!state.playing } };
+  }
+  function relay(more) {
+    const now = mark(), o = state._preAmbient;
+    // 放空換過車：回完整地圖要回到放空前的樣子；還在車上換頁就把那一份帶著走
+    const zen = o?.mark && { mark:o.mark, stay:o.stay, style:o.style, on:!!state.ambient && state.ambientStyle === 'train' };
     try {
-      sessionStorage.setItem('trainmap-ride-relay', JSON.stringify({ at:Date.now(), url:location.href, sys:who?.sys, who, home,
-        clock:{ live:!!state.clockAtNow, sec:state.simSec, speed:state.speedMult, playing:!!state.playing }, ...more }));
+      sessionStorage.setItem('trainmap-ride-relay', JSON.stringify({ at:Date.now(), url:location.href, sys:now.who?.sys, ...now, ...more,
+        ...(zen && (more.lite ? { zen } : zen.stay ? {} : zen.mark)) }));
       return true;
     } catch (e) { return false; }
   }
@@ -2771,10 +2791,10 @@
     reopen({ lite:false, failed, say:T('回地圖') });
   }
   // 車窗裡換到別的系統
-  function transfer(sys, key, tour) {
+  function transfer(sys, key, tour, view, door) {
     // 在完整地圖上換路線會切到「全台」，下車後也照這樣
     const home = { ...RIDE_RELAY.home, group:'all', sel:[] };
-    reopen({ lite:true, sys, who:null, home, swap:{ key, tour }, say:boarding() });
+    return reopen({ lite:true, sys, who:null, home, swap:{ key, tour, view }, say:door ? '' : boarding(), door });
   }
   // 記憶體較小的手機：走上月台、從車上走回月台也各換一頁，前一個場景當場還給手機。換不了就回傳 false，由月台照原本的方式開
   function toPlatform(id, sys, say, off, to) {
@@ -2803,6 +2823,7 @@
       setSpeed(c.speed);
     }
     setPlaying(c.playing);
+    if (r.zen) state._preAmbient = { mark:r.zen.mark, stay:r.zen.stay, style:r.zen.style };
     if (r.swap) {
       await until(() => window.RideExplore, 10000);
       await window.RideExplore.arrive(r.swap);
@@ -2810,7 +2831,7 @@
       const found = r.who && await until(t => recognise(r.who, t > 12000), 20000);
       if (!lite) {
         if (found) M.raw.jumpTo({ pitch:r.home.pitch, bearing:r.home.bearing });
-        if (r.failed) showToast(T(failure), { wrap:true });
+        if (r.failed) { howtoYieldToWidget(); showToast(T(failure), { wrap:true }); }
         return;
       }
       if (r.platform) {
@@ -2820,8 +2841,11 @@
       const t = found && await until(target, 10000);
       if (early && t && sameRide(r.src, t.url)) pre = { key:t.key, t, f:early, at:performance.now() };
       else if (early) removeFrame(early);
+      if (t && !r.door && /salon|left|right/.test(r.view)) t.url += '&view=salon'; // 坐車廂的先畫車廂
       if (t) await board(t, 'relay', r.view, r.door && { eye:r.door.eye, gate:async () => {} });
       if (cur && r.door) await until(() => !document.documentElement.classList.contains('ride-cover'), 3000);
+      if (cur && r.zen?.on) window.RideExplore?.arrive({ tour:true });
+      if (cur && r.off) window.RidePlatform?.onboard(); // 開完車坐回來，「下車」還在
       if (cur && r.door) window.RidePlatform?.aboard(); // 從月台上的車：接著從車門口走進去，並留著「下車」
     }
     await sleep(1000); // 按取消或載入失敗時，exitRide 自己會帶著對的理由回地圖，讓它先走
@@ -2830,7 +2854,7 @@
   if (relays && RIDE_RELAY) resume(RIDE_RELAY);
 
   // 進場途中出了沒料到的錯，也要把地圖還給乘客。
-  const board = (t, how, view, door) => enterRide(t, how, view, door).catch(e => {
+  const board = (t, how, view, door, covered) => enterRide(t, how, view, door, covered).catch(e => {
     console.warn('[列車視角]', e);
     if (cur) { exitRide('load-failed'); showToast(T(failure), { wrap:true }); }
   });
@@ -2846,7 +2870,7 @@
     ov.style.setProperty('--en1-box', r ? [px(r.top), px(innerWidth - r.right), px(innerHeight - r.bottom), px(r.left), 'round 12px'].join(' ') : '0px 0px 0px 0px round 0px');
   }
   addEventListener('keydown', e => { if (e.key === 'Escape' && cur && !riding) { e.preventDefault(); e.stopImmediatePropagation(); exitRide('esc'); } }, true);
-  async function enterRide(t, how, view, door) {
+  async function enterRide(t, how, view, door, covered) {
     if (riding || cur || closing || leaving || ov?.classList.contains('on')) return;
     if (relays && (!lite || door) && how !== 'relay' && !matchMedia('(pointer:fine)').matches && passenger()) {
       const next = { lite:true, say:door?.pic ? '' : boarding(t.label), view, door:door && { eye:door.eye, pic:door.pic, soft:door.soft, wide:door.wide, zoom:door.zoom }, src:door && [t.url, window.RideBridge?.params?.()].filter(Boolean).join('&') };
@@ -2872,7 +2896,7 @@
     const joined = !reuse && pre?.key === t.key ? pre : null; // 預載到一半就按，接著等同一個
     if (pre && !joined) dropPre();
     pre = null;
-    const fly = () => { if (!lite && !door && !document.documentElement.classList.contains('ride-cover')) rec.flight ||= window.RideFlight?.start(rec, { view:() => rec.frame?.contentWindow, ms:FLY_MS }) || null; };
+    const fly = () => { if (!lite && !door && !covered && !document.documentElement.classList.contains('ride-cover')) rec.flight ||= window.RideFlight?.start(rec, { view:() => rec.frame?.contentWindow, ms:FLY_MS }) || null; };
     fly();
     placePill();
     ov.className = door ? 'on hush' : 'on';
@@ -2889,7 +2913,7 @@
     if (reuse) {
       // 留著的試乘框：不載入。先對好位置（跨站時載入下一段），再淡入蓋過地圖
       ifr = rec.frame = warm.f; clearTimeout(warm.timer); warm = null;
-      ifr.inert = false;
+      ifr.inert = false; ifr.classList.remove('next'); ifr.__rest = 0;
       shareAudio(ifr);
       changed();
       if (seating) await Promise.race([seating, sleep(3000)]);
@@ -2898,7 +2922,7 @@
       try { engineRate(w(),rec.rate); w().core90.play(!rec.paused); } catch (e) {}
     } else {
       ifr = rec.frame = joined ? joined.f : makeFrame(t);
-      ifr.inert = false;
+      ifr.inert = false; ifr.classList.remove('next');
       shareAudio(ifr);
       changed();
       const loader = joined ? joined.t : t; // 行程只能送進車包一次，接手時沿用原本那一份的進度
@@ -2925,7 +2949,7 @@
     if (t.onReady) { try { t.onReady(w(), rec); } catch (e) { rec.onReadyErr = String(e && e.stack || e); } }
     if (rec.snapDone && !rec.onReadyErr) {
       try {
-        const settled = await Promise.race([rec.snapDone.then(() => true), sleep(6000)]);
+        const settled = await Promise.race([rec.snapDone.then(() => true), sleep(25000)]); // 上車途中誤點才到，車會退回前面的站間，重備那一段要十秒上下
         if (!settled) rec.onReadyErr = '行程對位逾時';
       } catch (e) { rec.onReadyErr = String(e); }
     }
@@ -2935,7 +2959,7 @@
       return;
     }
     // 從月台走進車門的人，一開始就在車廂裡
-    for (let i = 0; view && cur === rec && i < 40; i++) { try { if (w().views19.select(view)) break; } catch (e) {} await sleep(50); }
+    for (let i = 0; view && cur === rec && i < (/rear|outside/.test(view) ? 10 : covered ? 160 : 40); i++) { try { if (w().views19.select(view)) break; } catch (e) {} await sleep(50); }
     rec.tSeat = performance.now() - rec.t0;
     if (door?.eye && !door.carry && cur === rec) try { const b = w().RideWindow.berth(), side = b?.side || w().core90.trip.style.to.side || 1; w().RideWindow.walk({ side, way:1, hold:true, ...door.eye }); } catch (e) {}
     for (let i=0; i<(reuse?3:6) && cur===rec; i++) await new Promise(requestAnimationFrame);
@@ -3018,6 +3042,7 @@
     if (rec.carols) musicSceneClosed();
     document.body.classList.remove('en1-wait', 'en1-covered');
     if (!lite) document.documentElement.classList.remove('ride-cover'); // 點分享的網址進來，載到一半就取消
+    if (relays && /failed/.test(how)) howtoYieldToWidget(); // 第一次來的人會跳說明卡，別壓住失敗的提示
     if (riding) {
       riding = false;
       rec.traffic(sim,true);
@@ -3045,7 +3070,7 @@
       if (!flight) rec.zoomBack = M.getZoom();
       await sleep(wasRiding && !covered ? 290 : 0);
       thaw?.();
-      const able = roomy(), good = f && !rec.onReadyErr && !/failed/.test(how);
+      const able = roomy(), good = f && !pre && !warm && !rec.onReadyErr && !/failed/.test(how); // 下一班已經備好，這一班就不留
       let busy = true; try { busy = !!(f.contentWindow.core90?.changing || f.contentWindow.trip23?.seeking); } catch (e) {}
       if (good && !rec.seeking && !busy && (wasRiding || (able && (rec.tReady || rec.warm)))) {
         try { f.contentWindow.core90.play(false); } catch (e) {}

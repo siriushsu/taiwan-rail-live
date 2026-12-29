@@ -609,7 +609,7 @@
   // rise／set 經過太麻里、海線的本趟秒數, meets 每趟交會數（null＝還沒算）, twin 有同款真車, kin 會交會的自製車 }，
   // 里程＝各段「每趟公里 × 該段天數」加總，所以改路線只開新段，不回頭動舊段。
   // hand：各裝置分開記 { n 次數, km, stops, meets }，帳號合併時每台取最大。outRun：進行中的親手趟 { at 按下去的毫秒, dep 發車秒, dur 全程秒 }。
-  // firstDay：第一班每日班次的日子，當天發車時刻已過就是隔天（親手發車會把它提前到按下去那天）。
+  // firstDay：第一班每日班次的日子，排好的那天就算；當天那一趟已經跑完才是隔天（親手發車會把它提前到按下去那天）。
   // earned：{ 成就鍵: 拿到那天 }。judged：判斷到哪一天（那天的班次已經算過）。look：{ mark 頭牌, plate 車牌框 }。
   // u：使用者最後改排班或外觀的毫秒，帳號合併時新的贏。存檔另有 gone：刪掉的車 [{ id, deletedAt }]，別台才知道要刪。
   const TRACKS = 6, FLEET_MAX = 12, FLEET_GONE_MAX = 100;
@@ -689,8 +689,8 @@
   // 除了名字、顏色都一樣就是同一班車，進行中的親手趟留著。
   const sameSchedule = (a, b) => a.modelId === b.modelId && a.sys === b.sys && a.from === b.from && a.to === b.to
     && a.via === b.via && (a.dir || null) === (b.dir || null) && a.pattern === b.pattern && a.depSec === b.depSec;
-  // 第一班每日班次：今天的發車時刻還沒到就是今天，過了就是明天。
-  function firstRunDay(depSec, nowSec, today) { return nowSec < depSec ? today : dayOf(dayNo(today) + 1); }
+  // 第一班每日班次：排好當下就算首航，所以今天這一趟還沒開、或正在路上都是今天，跑完了才是明天。dur 是全程秒數。
+  function firstRunDay(depSec, nowSec, today, dur = 0) { return nowSec < depSec + dur ? today : dayOf(dayNo(today) + 1); }
   // graph 給了才看路線標籤。
   function legOf(result, graph) {
     const stops = result.timetable.stops;

@@ -87,9 +87,10 @@ export function locate(list, { run, lines }) {
   return found.sort((x, y) => x.leg - y.leg);
 }
 
-/** 官方寫了限速幾公里的，疊到速限上；慢掉的時間不算玩家的。沒有就回 undefined */
+/** 官方寫了限速幾公里的，疊到速限上；慢掉的時間不算玩家的。沒有就回 undefined。施工慢行（works.js）自己帶著每一段 */
 export function enforce(found, { run, lines, vehicle }) {
   const slow = found.filter((n) => n.kind === 'slow').flatMap((n) => {
+    if (n.slow) return n.slow;
     const out = [];
     for (let k = n.leg; k <= n.last; k++) {
       const { legIndex } = run.legs[k], leg = n.line.track.legs[legIndex], [a, b] = [leg.stopA, leg.stopB].map((s) => n.line.track.at(legIndex, s)), usual = Math.min(n.line.track.limit((a + b) / 2), vehicle.vmaxKmh);

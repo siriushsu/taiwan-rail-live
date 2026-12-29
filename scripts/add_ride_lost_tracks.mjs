@@ -1,9 +1,6 @@
 #!/usr/bin/env node
 // 列車視角（車窗 3D）少畫的對向正線：地圖的路網沒收到那條軌，兩個方向都看不到旁邊還有一條。這裡照實際間距補一條鄰股。
 // 列車自己走哪一條跟地圖一致，這裡不動。
-//   中捷綠線 四維國小→北屯總站：回程（b）在四維國小過橫渡線後，一路走在去程那條軌上；實際上旁邊還有回程自己的正線。
-//   間距量自 OpenStreetMap（2026-12-26，ODbL）的 647135863、506314055、1594772897、1594772899、1594772900、506832156 對 647135864 等去程各段。
-//   舊社過後約 300 公尺兩條真的分開走，最遠 28 公尺。
 //   台鐵 南港→松山：對向正線在換路段編號的地方斷掉，隧道裡看得到軌頭。照反方向自己的中心線接下去，接到離本線夠遠、藏在隧道牆後面為止。
 // 補了軌以後，往高鐵臺中站方向的北屯總站、舊社，左邊那座月台會壓在對向軌上。兩站都是側式月台（兩條軌在中間），改放右邊；其他站本來就在右邊。
 // 寫進 physical/<線路>.js（來源）與 curves/data/js/<線路>.js，月台側別寫在場景包裡；已經補過就不動。補完要跑 smooth_ride_lines.mjs。
@@ -18,7 +15,8 @@ import {repack} from './patch_ride_third_rail.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), check = process.argv.includes('--check');
 // on＝量間距的方向；gap＝[那個方向的里程, 往右幾公尺]；way＝補的軌在型別表裡的編號（橋），ground 那一段照本線
-const LOST = [{line: 'tmrt-TG', dir: 'ride/all/runtime/', on: 'b', way: '647135863', gap: [[13446, 0], [13488, 5.24], [15560, 5.24], [15900, 5.4], [15940, 5.6], [15980, 6.04], [16020, 6.84], [16060, 7.8], [16100, 9.9], [16140, 12.6], [16160, 14.8], [16180, 19], [16200, 23.2], [16220, 26.4], [16240, 28.1], [16260, 28.1], [16280, 26.2], [16300, 22.4], [16320, 17.9], [16340, 13], [16360, 8.6], [16380, 6.2], [16400, 5.5], [16460, 5.45], [16520, 5.15], [16580, 4.8], [16660, 4.7], [16760, 4.23], [16964, 4.16]]}];
+// 中捷綠線原本也在這裡補，兩個方向改走自己那一股後由 reroute_ride_beitun.mjs 一起放
+const LOST = [];
 const round = (v, k) => Math.round(v * k) / k;
 const parse = text => { const a = text.indexOf('={', text.indexOf(']') + 1) + 1, b = text.lastIndexOf('}') + 1; return {head: text.slice(0, a), v: JSON.parse(text.slice(a, b)), tail: text.slice(b)}; };
 const whole = text => { const a = text.indexOf('{'), b = text.lastIndexOf('}') + 1; return {head: text.slice(0, a), v: JSON.parse(text.slice(a, b)), tail: text.slice(b)}; };

@@ -108,7 +108,7 @@
   function guess(f, p) {
     f.geo = 'rough'; f.options = []; f.others = [];
     if (p.acc > lib.ACC_MAX_M) return;
-    const near = places.map(line => ({ line, near: lib.stationsForReport(p, line) })).filter(x => x.near.length).sort((a, b) => a.near[0].d - b.near[0].d);
+    const near = lib.nearLines(p, places);
     f.geo = near.length ? 'ok' : 'far';
     if (!near.length) return;
     f.options = lib.placeOptions(p, near, host.trains());
@@ -206,7 +206,8 @@
   function render() {
     if (!view) return;
     const list = view.form ? [] : items.filter(e => keyOf(e) === view.key), foot = modal.querySelector('.takeout-actions');
-    head.textContent = view.form ? tr('回報事故') : tr('旅客回報');
+    const at = view.form && picked(); // 標題同 App：還沒有地點用長名字，選了車或站再換
+    head.textContent = !view.form ? tr('旅客回報') : !at ? tr('車上或車站有狀況') : at.train ? tr('車上有狀況') : tr('車站有狀況');
     const keep = body.scrollTop, focus = modal.contains(document.activeElement) && document.activeElement.dataset ? { ...document.activeElement.dataset } : null;
     body.innerHTML = (view.form ? formHtml() : list.map(cardHtml).join('') || `<p>${esc(tr('這一站的旅客回報已經撤下了。'))}</p>`)
       + (note ? `<p class="inc-note" role="alert">${esc(note)}</p>` : '');
@@ -248,9 +249,10 @@
   function submit() {
     const x = picked(), { kind, over } = form;
     if (!x) return;
-    // 在車上的話車會跑：送出那一刻再看最近的是哪一站
-    send(p => ({ act: 'report', kind, over, sys: x.line.sys, line: x.line.id, station: (x.train && (lib.stationsForReport(p, x.line)[0] || {}).s || x.s)[0],
-      ...(x.train ? { trainNo: x.train.no, toward: x.train.no ? undefined : x.train.to } : {}) }), true, j => {
+    // 在車上的話車會跑：送出那一刻再看最近的是哪條線的哪一站。開過竹南、彰化這種站，線就換了
+    const at = p => (x.train && lib.lineOf(lib.nearLines(p, places), x.train)) || { line: x.line, near: [x] };
+    send(p => { const { line, near } = at(p); return { act: 'report', kind, over, sys: line.sys, line: line.id, station: near[0].s[0],
+      ...(x.train ? { trainNo: x.train.no, toward: x.train.no ? undefined : x.train.to } : {}) }; }, true, j => {
       host.toast(over || (j.item && !j.item.notified) ? tr('已送出，標在地圖上了。') : tr('已送出。用 App 跟車或等同一條線的人會收到通知。'));
       if (j.item) { merge(j.item.id, j.item); view = { key: keyOf(j.item) }; } else close();
     });

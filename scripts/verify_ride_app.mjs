@@ -1,7 +1,7 @@
 // App 車窗頁（ride/app/）：同一個無視窗瀏覽器開兩頁。一頁是主頁地圖，扮演 App，把一班車的位置照 ride/app/map.js 檔首的格式送出；
 // 另一頁是 App 內嵌的車窗頁。確認進得去、車窗跟地圖在同一站間、同一時刻，天氣鈕點得到，回地圖有通知。
 // 最後是跟車卡的「開車」（網址帶 drive=1）：不進車窗，直接換到開車頁，接手同一款車、同一個地方。
-// node scripts/verify_ride_app.mjs [--only=tra,sleigh,車外,開車,hsr,afr,metro,live,R,KR,C,A,BL,KO] [--shots=資料夾] [--webkit] [--log] [--wide] [--turn] [--lang=en|ja|ko]
+// node scripts/verify_ride_app.mjs [--only=tra,sleigh,放空,車外,開車,hsr,afr,metro,live,R,KR,C,A,BL,KO] [--shots=資料夾] [--webkit] [--log] [--wide] [--turn] [--lang=en|ja|ko]
 // --wide 橫拿進場；--turn 進場之後才轉向（直轉橫，加 --wide 是橫轉直），後面的檢查都用轉過去的那一邊。
 // 帶 --lang 只驗上方那排字：每個視角都是譯文、不壓到「回地圖」，車內螢幕讀到的仍是中文原字。
 import assert from 'node:assert/strict';
@@ -207,7 +207,7 @@ try {
     }
     return out;
   };
-  const cases = [['tra'], ['sleigh'], ['sleigh', '車外'], ['hsr'], ['afr'], ['metro', 'mrt', 'R'], ['metro', 'krtc', 'KR'], ['metro', 'krtc', 'C'], ['metro', 'tymc', 'A'],
+  const cases = [['tra'], ['tra', '放空'], ['sleigh'], ['sleigh', '車外'], ['hsr'], ['afr'], ['metro', 'mrt', 'R'], ['metro', 'krtc', 'KR'], ['metro', 'krtc', 'C'], ['metro', 'tymc', 'A'],
     ['tra', '車外'], ['hsr', '車外'], ['afr', '車外'], ['metro', 'mrt', 'BR', '車外'], ['metro', 'krtc', 'C', '車外'], ['metro', 'tymc', 'A', '車外'], ['live', 'mrt', 'BL'], ['live', 'krtc', 'KO']];
   const only = args.only?.split(',');
   for (const [kind, ...a] of cases) {
@@ -260,6 +260,37 @@ try {
         assert.deepEqual(errors, []);
         on = false; await pump;
         console.log('✓', name, args.lang);
+        continue;
+      }
+      if (a.at(-1) === '放空') {   // 放空：字和按鈕收起、點一下叫回；App 再送一次 open 就換到下一班；行程清單
+        const has = (type, on) => page.waitForFunction(([t, on]) => window.posts.findLast(p => p.type === t)?.on === on, [type, on], { timeout: 9000 }), snap = async n => { if (args.shots) { fs.mkdirSync(args.shots, { recursive: true }); await page.screenshot({ path: path.join(args.shots, `${name}-${n}.png`) }); } };
+        await page.evaluate(() => RailRide.trip()); await has('panel', true); await sleep(400); await snap('trip');
+        const list = await page.evaluate(() => { const li = [...document.querySelectorAll('#rzTrip li')], now = document.querySelector('#rzTrip [aria-current]'), r = document.querySelector('#rzTrip').getBoundingClientRect(); return { n: li.length, at: li.indexOf(now), past: li.filter(e => e.className === 'past').length, box: [r.left, r.top, r.right, r.bottom] }; });
+        assert(list.n === open.stops.filter(s => s.stop).length && list.at === list.past && list.at > 0, '行程清單：' + JSON.stringify(list));
+        assert(list.box[0] >= 0 && list.box[2] <= view.width + .5 && list.box[3] <= view.height + .5, '行程清單超出畫面：' + list.box);
+        await page.evaluate(() => RailRide.trip(false)); await has('panel', false);
+        await page.evaluate(() => RailRide.zen(true)); await has('quiet', true); await sleep(700); await snap('quiet');
+        const shown = await page.evaluate(() => { const d = document.querySelector('#en1Ride.show iframe').contentDocument; return ['#mm1', '#mm1open', '#info50', '#controls', '#views19', '#rideTop50 header', '#sky'].filter(q => d.querySelector(q)?.checkVisibility({ opacityProperty: true, visibilityProperty: true })); });
+        assert.deepEqual(shown, [], '放空時還看得到');
+        await page.touchscreen.tap(view.width * .43, view.height * .3); await has('quiet', false);
+        on = false; await pump;
+        // 換到另一班：先送 open，再照平常送位置
+        const other = await map.evaluate(no => { const t = state.trains.filter(t => t.sys === 'tra_sched' && !t.loop && !t._cancelled && !isPlayTrain(t) && t.stops[0].depSec < state.simSec - 900 && t.stops.at(-1).arrSec > state.simSec + 1800 && String(t.train) !== no && S21Trips.make(t)).at(-1);
+          const feed = RideFeed.open(t); for (let i = 0; i < 400 && !feed.prepare(20); i++); const base = () => ({ v: 2, simSec: state.simSec, rate: state.playing ? state.speedMult : 0, now: false });
+          fakeApp.made = { next() { feed.work(10); const f = feed.packet(1, 4), p = trainPos(t, state.simSec); return { step: { ...base(), self: { lat: p.lat, lon: p.lon, t: f.own.sec }, feed: f } }; } };
+          return { ...base(), sys: t.sys, train: String(t.train), title: trainDisplayNo(t), date: t._rday || String(state.wallDay), wallDay: String(state.wallDay), stops: t.stops.map(s => ({ name: s.name, arr: s.arrSec, dep: s.depSec, stop: s.stop !== false, plannedDwell: !!s._plannedDwell })) }; }, open.train);
+        await page.evaluate(() => { window.__bare = 0; const f = document.querySelector('#en1Ride.show iframe'); window.__was = f; setInterval(() => { const c = document.querySelector('.rz-last'), s = RideTransport.snapshot(); if (!s?.ready && !(c && +getComputedStyle(c).opacity > .9)) __bare += 50; }, 50); });
+        const t1 = Date.now();
+        await page.evaluate(j => RailRide.open(j), JSON.stringify(other));
+        on = true; const again = (async () => { while (on) { const x = await map.evaluate(() => fakeApp.next()); await page.evaluate(s => RailRide.step(s), JSON.stringify(x.step)); await sleep(170); } })(); again.catch(() => {});
+        await page.waitForSelector('.rz-last', { timeout: 8000 }); await sleep(600); await snap('next');
+        const words = await page.evaluate(() => document.querySelector('.rz-last').innerText);
+        await page.waitForFunction(() => { const s = RideTransport.snapshot(); return s?.ready && s.frame !== window.__was && !document.querySelector('.rz-last'); }, null, { timeout: 60000 });
+        await sleep(1500); await snap('swapped');
+        const after = await page.evaluate(() => ({ label: RideTransport.snapshot().label, tour: document.querySelector('#en1Ride.show iframe').contentDocument.body.classList.contains('rx-tour'), bare: __bare, n: document.querySelectorAll('#en1Ride iframe').length, failed: posts.filter(p => p.type === 'failed') }));
+        assert(/→/.test(words) && after.label.includes(other.train) && after.tour && after.bare < 700 && !after.failed.length, '換車：' + JSON.stringify({ words, want: other.train, ...after }));
+        assert.deepEqual(errors, []); on = false; await again;
+        console.log('✓', name, `換車 ${((Date.now() - t1) / 1000).toFixed(1)} 秒`, words.replace(/\n+/g, '｜'));
         continue;
       }
       const rows = [];

@@ -29,6 +29,28 @@ export const SKINS = { paint: '烤漆', steel: '不鏽鋼', flute: '波紋不鏽
 export const LAMPS = { round: '圓燈', pod: '橢圓燈座', bar: '細燈條', eye: '斜眼' };
 export const MASKS = { none: '不加', glass: '窗周', full: '整面', ring: '粗框' };
 export const CARS = { seat: '座車', dbl: '雙層車', view: '觀景車', dome: '圓頂車', diner: '餐車', sleep: '臥鋪車', bag: '行李車', open: '露天車', tail: '圓尾車' };
+// ── 駕駛室：台子的形狀、儀表的配置、錶面、把手、椅子、配色、夜裡的燈色，還有台上擺什麼。看得到的樣子在 ride/runtime/modules/drive/cabs/own.js ──
+export const CAB = {
+  desk: { flat: '平直台', wrap: '環抱台', wide: '大弧台', stand: '立式操縱台' },
+  dash: { dials: '一排圓錶', dome: '大圓速度表', mix: '圓錶加螢幕', screens: '三片螢幕', glass: '一整片玻璃' },
+  face: { black: '黑底', white: '白底', cream: '米底' },
+  stick: { two: '左右兩支', one: '單把手', set: '定速把手' },
+  grip: { bar: '橫把', pistol: '握把', ball: '圓球', wood: '木把' },
+  chair: { plain: '一般椅', high: '高背椅', round: '圓凳' },
+  tone: { sand: '米色', grey: '淺灰', dark: '深灰', mint: '薄荷綠', teal: '藍綠', wood: '木紋黃銅', red: '酒紅' },
+  glow: { white: '白', amber: '琥珀', green: '綠', blue: '藍' },
+};
+export const TOYS = { watch: '懷錶', card: '時刻表', cup: '保溫杯', fan: '小電扇', charm: '平安符', plant: '小盆栽', cat: '招財貓' };
+/** 配色：牆、天花板、台面、儀表板、台子側面、窗框、椅子。wood 有木紋，brass 是黃銅錶圈 */
+export const TONES = {
+  sand: { wall: '#C9BFA6', ceil: '#DDD6C4', desk: '#3E444A', panel: '#2C3136', kick: '#8D8674', frame: '#4B5B52', chair: '#2F4C46' },
+  grey: { wall: '#B9BEC0', ceil: '#D6D9D9', desk: '#8E979C', panel: '#33393F', kick: '#6F777C', frame: '#2A2F33', chair: '#2E3F5C' },
+  dark: { wall: '#3A4045', ceil: '#6C7378', desk: '#2B3035', panel: '#1B1F23', kick: '#24282C', frame: '#15181B', chair: '#23272B' },
+  mint: { wall: '#9DB8A6', ceil: '#D5DDD1', desk: '#7E9C8B', panel: '#54705F', kick: '#6A8676', frame: '#3C5145', chair: '#3A3F3C' },
+  teal: { wall: '#C6CDCB', ceil: '#E1E4E1', desk: '#2F6470', panel: '#21343C', kick: '#26505A', frame: '#1D2A30', chair: '#7A2F33' },
+  wood: { wall: '#8A5A36', ceil: '#E4D8BE', desk: '#6B4227', panel: '#4A2D1B', kick: '#5A3720', frame: '#B08D4A', chair: '#5B2B22', wood: true, brass: true },
+  red: { wall: '#D8CFBE', ceil: '#E8E1D2', desk: '#6E2429', panel: '#2A2022', kick: '#571D21', frame: '#3A2A2A', chair: '#6E2429' },
+};
 /** 每個尺寸能調的範圍，取自車庫現有台鐵、高鐵、捷運車模的最小到最大值 */
 export const RANGE = { L: [7.6, 9.8], H: [3.25, 3.7], rake: [.55, 1.35], bow: [.6, 1.35], beltZ: [1.3, 1.85], beltH: [.06, .34] };
 /** 塗裝分區。band、face、door 可以是 'body'（跟車身同色），line 可以不畫 */
@@ -66,6 +88,26 @@ export function lineup(d) {
 // ── 存檔：設計裡的 paint、pattern 跟漆現成車款共用，其餘都在 body。有 body 就是自己設計的車 ──
 const PICK = { kind: { emu: 1, loco: 1 }, form: FORMS, rail: { tra: 1, hsr: 1 }, deck: DECKS, nose: NOSES, win: WINDOWS, mask: MASKS, lamp: LAMPS, chin: CHINS, belt: BELTS, skin: SKINS, pane: { one: 1, two: 1, door: 1 }, power: { wire: 1, diesel: 1 }, section: { flat: 1, round: 1, tilt: 1 }, doors: { 1: 1, 2: 1, 3: 1, 4: 1 }, leaves: { 1: 1, 2: 1 }, ac: { 0: 1, 1: 1, 2: 1, 3: 1 } };
 export const isOwn = design => !!design?.body?.nose;
+/** 沒挑過駕駛室的車，照外表給一套合理的。挑過的只蓋掉挑過的那幾樣 */
+export function cabOf(d) {
+  const loco = d.kind === 'loco', old = d.nose === 'flat' || d.nose === 'round' || d.nose === 'knee', hsr = d.rail === 'hsr', base = hooded(d)
+    ? { desk: 'stand', dash: 'dials', face: 'white', grip: 'ball', chair: 'round', tone: 'mint' } : loco
+      ? { desk: old ? 'flat' : 'wide', dash: old ? 'dials' : 'mix', face: 'black', grip: 'ball', chair: 'plain', tone: old ? 'sand' : 'grey' } : hsr
+        ? { desk: 'wrap', dash: 'glass', face: 'black', grip: 'bar', chair: 'high', tone: 'dark' } : STEEP.includes(d.nose)
+          ? { desk: 'wrap', dash: 'screens', face: 'black', grip: 'bar', chair: 'high', tone: 'dark' } : d.power === 'diesel' || d.mask === 'none'
+            ? { desk: 'flat', dash: 'dials', face: 'cream', grip: 'pistol', chair: 'plain', tone: 'sand' } : { desk: 'flat', dash: 'mix', face: 'black', grip: 'bar', chair: 'plain', tone: 'grey' };
+  const c = { stick: hsr || STEEP.includes(d.nose) ? 'set' : old ? 'two' : 'one', glow: 'white', toys: [], ...base, ...d.cab };
+  return c;
+}
+/** 駕駛室的把手要跟開車的操作對得起來：機車頭是電門加自閥、單閥，其他照挑的 */
+export const controlOf = d => d.kind === 'loco' ? 'loco' : { two: 'two', one: 'one', set: 'speedset' }[cabOf(d).stick];
+/** 一列車 → 駕駛室的 id，內容是 cabs/own.js 要的全部。base 是借來的底款：極速與段位 */
+export function cabId(d, { vmax = 120, notches = { power: 5, brake: 7 }, title = '' } = {}) {
+  const c = cabOf(d), body = a => (/^#/.test(d.paint[a] || '') ? d.paint[a] : d.paint.body), band = body('band');
+  return 'own:' + JSON.stringify({ ...c, tone: TONES[c.tone], nose: d.nose, pane: d.pane, rake: d.rake, bow: d.bow, kind: d.kind, rail: d.rail, section: d.section, diesel: d.power === 'diesel', hood: hooded(d) ? d.form : '', hoodColor: body('body'), accent: band, cars: Math.min(12, lineup(d).length), title, vmax, notches, control: controlOf(d) });
+}
+// 駕駛室在存檔裡每樣一格、只用英數字：還開著的舊分頁不認得也會原樣留著，同步不會清掉。小物記的是 TOYS 裡的第幾個，新的只能往後加
+const cabKey = k => 'cab' + k[0].toUpperCase() + k.slice(1);
 const HEX = /^#[0-9A-F]{6}$/, SAME = ['band', 'face', 'door'];
 /** 存檔 → 一列車。不認得的值換回預設，新版存的東西舊版打開也畫得出來 */
 export function unpack(design) {
@@ -74,6 +116,9 @@ export function unpack(design) {
   for (const [k, [lo, hi]] of Object.entries(RANGE)) if (Number.isFinite(b[k])) d[k] = Math.min(hi, Math.max(lo, b[k]));
   for (const k of ['topLamp', 'skirt']) if (typeof b[k] === 'boolean') d[k] = b[k];
   if (Array.isArray(b.cars)) d.cars = [...b.cars];
+  const cab = {}; for (const [k, set] of Object.entries(CAB)) if (Object.hasOwn(set, b[cabKey(k)])) cab[k] = b[cabKey(k)];
+  if (typeof b.cabToys === 'string') cab.toys = Object.keys(TOYS).filter((_, i) => b.cabToys.includes(i)).slice(0, 3);
+  if (Object.keys(cab).length) d.cab = cab;
   for (const [a] of AREAS) { const c = design?.paint?.[a]; if (HEX.test(c) || c === 'body' && SAME.includes(a)) d.paint[a] = c; }
   return tidy(d);
 }
@@ -83,6 +128,8 @@ export function pack(d) {
   for (const k of Object.keys(PICK)) body[k] = d[k];
   for (const k of Object.keys(RANGE)) body[k] = Math.round(d[k] * 1000) / 1000;
   for (const k of ['topLamp', 'skirt']) body[k] = !!d[k];
+  for (const k of Object.keys(CAB)) if (d.cab?.[k]) body[cabKey(k)] = d.cab[k];
+  if (d.cab?.toys) body.cabToys = 'n' + d.cab.toys.map(k => Object.keys(TOYS).indexOf(k)).join('');
   for (const [a] of AREAS) if (d.paint[a]) paint[a] = d.paint[a];
   return { paint, pattern: d.pattern, body };
 }

@@ -76,9 +76,9 @@
       // 台鐵：順著這個方向的下一站。線的盡頭接著別條線時，那幾條線的第一站都算
       else p.after = turn ? [n[i - 1]] : back ? [] : n[i + 1] ? [n[i + 1]] : rows.filter(x => x !== r && x.sys === r.sys && (x.names[0] === n[i] || x.names.at(-1) === n[i])).map(x => x.names[0] === n[i] ? x.names[1] : x.names.at(-2)).filter(x => x !== n[i - 1]);
     };
-    // 台鐵、高鐵、林鐵一站一座：先用車站在中間的那條線，再用終點，最後才是起點。折返用的分道沒有月台
+    // 台鐵、高鐵、林鐵一站一座：先用車站在中間的那條線，再用終點，最後才是起點。折返用的分道、枋野號誌站沒有月台
     for (const sys of Object.values(SYS)) for (const name of new Set(rows.filter(r => r.sys === sys).flatMap(r => r.names))) {
-      if (has(sys, null, name) || /分道$/.test(name)) continue;
+      if (has(sys, null, name) || /分道$|^枋野$/.test(name)) continue;
       const at = rows.filter(r => r.sys === sys && r.names.includes(name)).map(r => [r, r.names.indexOf(name)]);
       add(...(at.find(([r, i]) => i && i < r.names.length - 1) || at.find(([, i]) => i) || at[0]));
     }
@@ -225,7 +225,7 @@
     }
     const now = performance.now(), dt = Math.min(1, (now - (cur.metroAt || now)) / 1000); cur.metroAt = now;
     follow(rows, dt);
-    cur.hits.clear();
+    cur.hits.clear(); cur.calls = new Map();
     for (const [key, c, t0, ln, hit] of rows) {
       // 車站場景朝哪個方向，那個方向就是本線（a）；序號一律照車的行進方向數
       const k = cur.tracks.get(key), t = k.t, j = c.calls.findIndex(x => x.dep > t), here = ln.stations.findIndex(s => s.name === p.name), own = c.step > 0 === !p.back;
@@ -236,7 +236,7 @@
         cars.push(x.arr <= t ? { key: k.id, dir: way, at: idx(x.i), secondsLeft: x.dep - t, term, express: c.express } : { key: k.id, dir: way, k: idx(g.prev), to: idx(x.i) || n * !!ln.loop, left: x.arr - t, run: g.run, term, express: c.express });
       }
       const h = visit(ln, c, here, t), off = h ? null : skipAt(ln, c, here);
-      if (h && h.dep > t - 45) { next.push({ key: k.id, own, stop: true, in: h.arr - t0, seen: h.arr - t, dep: h.dep - t, to: term, loop: !!ln.loop, ends: !ln.loop && c.dest === here }); cur.hits.set(k.id, { ...hit, step: c.step, dest: c.dest, here, since: t - h.arr, left: h.dep - t }); }
+      if (h && h.dep > t - 45) { next.push({ key: k.id, own, stop: true, in: h.arr - t0, seen: h.arr - t, dep: h.dep - t, to: term, loop: !!ln.loop, ends: !ln.loop && c.dest === here }); cur.calls.set(k.id, { ln, c, h, term }); cur.hits.set(k.id, { ...hit, step: c.step, dest: c.dest, here, since: t - h.arr, left: h.dep - t }); }
       else if (off != null && off > t - 20) next.push({ key: k.id, own, stop: false, in: off - t0, seen: off - t, dep: off - t, to: term });
     }
     return { cars, next: next.sort((a, b) => a.in - b.in) };
@@ -599,7 +599,7 @@
     async function ride(key, straight = false) {
       if (rec.gone) { rec.straight ||= straight; return; } if (cur !== rec) return;
       const b = berth(key), R = window.RideTransport, S = seat(); if (!b) return close();
-      rec.gone = true; rec.key = key; rec.straight = straight; R.unlock(); keys.clear(); hold(); el.classList.add('thru'); el.style.zIndex = 2147480001; // 蓋住地圖上「正在進入列車視角」的提示
+      rec.gone = true; rec.key = key; rec.straight = straight; send(performance.now(), 1); R.unlock(); keys.clear(); hold(); el.classList.add('thru'); el.style.zIndex = 2147480001; // 蓋住地圖上「正在進入列車視角」的提示
       const wait = Object.assign(document.createElement('div'), { className: 'slow', textContent: T('boarding') }); wait.setAttribute('role', 'status'); el.append(wait); const slow = setTimeout(() => wait.classList.add('on'), straight ? 1600 : 9000);
       if (!straight) await fit(key); if (cur !== rec) return;
       let landed = false; const there = () => landed || rec.straight || !!seat()?.me.aboard || rec.back, eye = { fov: S.me.fov, ms: straight ? 1100 : 1700 }, nap = ms => new Promise(r => setTimeout(r, ms)); let pic = null, veil = null;
@@ -701,10 +701,23 @@
 
     // ── 送進車窗 ──
     let sentAt = 0, envAt = 0, wasRate = 1;
+    // 車廂裡的到站顯示器要寫的：這班車的車次、終點、停靠站，還有離到站、開車幾秒
+    function ticket(base, rate) {
+      const S = seat(), key = rec.key ?? S.cabin?.key ?? S.boarding, n = key && rec.next.find(n => n.key === key), clock = { sec: base, rate, at: Date.now() }, was = rec.ticket;
+      if (!n) { if (!key || was?.key !== key) return rec.ticket = null; const gone = (clock.at - was.at) / 1000 * was.rate; return rec.ticket = { ...was, ...clock, in: was.in - gone, left: was.left - gone }; } // 開走一陣子就不在清單上了，照原來的接著算
+      const tr = rec.hits.get(key)?.train, m = rec.calls?.get(key), plain = s => String(s).replace(/臺/g, '台'); let stops, here, run;
+      if (tr) { stops = tr.stops.map(s => ({ name: s.name, stop: s.stop !== false, arr: s.arrSec, dep: s.depSec })); here = tr.stops.findIndex(s => plain(s.name) === plain(p.name)); const b = tr.stops.slice(here + 1).find(s => s.stop !== false); run = b && b.arrSec - tr.stops[here].depSec; }
+      else if (m) {
+        const { ln, c, h } = m, N = ln.stations.length, name = i => ({ name: ln.stations[wrap(ln, i)].name, stop: true }), j = c.calls.indexOf(h), past = []; // 停在起點站等發車的車，前面沒有站：c.from 是 -1 或 N
+        if (ln.stations[wrap(ln, c.from)]) { if (!ln.loop && !c.express) for (let i = c.step > 0 ? 0 : N - 1; i !== c.from; i += c.step) past.push(name(i)); past.push(name(c.from)); }
+        stops = [...past, ...c.calls.map(x => name(x.i))]; here = past.length + j; run = c.calls[j + 1] && c.calls[j + 1].arr - h.dep;
+      }
+      return rec.ticket = here >= 0 && stops ? { key, no: tr && n.no, kind: tr && n.kind, to: m ? m.term : n.to, stops, here, run, in: n.seen ?? n.in, left: n.dep, ...clock } : null;
+    }
     const at = () => rec.sim() + rec.ahead - rec.lag;
     function send(now, rate) {
       const w = world(); if (!w?.RideSeat || !rec.live || rec.still) return;
-      const got = list(), base = at(); rec.next = got.next;
+      const got = list(), base = at(); rec.next = got.next; w.RideSeat.ticket = ticket(day(base + rec.lag), rate);
       w.RideSeat.rides = new Set(got.next.filter(n => n.stop && !n.ends && n.in < (n.first ? 180 : 3) && takes(rec.hits.get(n.key))).map(n => n.key));
       const next = got.next.map(n => ({ ...n, arr: base + (n.seen ?? n.in), dep: base + n.dep }));
       if (feed) { feed.ahead = rec.ahead; const packet = feed.packet(rate, 3), d = packet.at - base; for (const n of next) { n.arr += d; n.dep += d; } w.RideSeat.push({ ...packet, next }); }
@@ -1108,7 +1121,7 @@
     const off = document.createElement('button'); off.type = 'button'; off.className = 'off'; off.textContent = T('back'); off.onclick = () => RIDE_APP.leave(); el.append(off);
     document.body.append(el); document.documentElement.classList.remove('ride-cover');
   });
-  window.RidePlatform = { open, close, back: () => !cur?.gone && !!cur?.undo?.(), decorate, melt, smooth, aboard: async () => { await smooth(); window.RideTransport.door(1); onboard(); }, places: PLACES,
+  window.RidePlatform = { open, close, back: () => !cur?.gone && !!cur?.undo?.(), decorate, melt, smooth, still, pack, aboard: async () => { await smooth(); window.RideTransport.door(1); onboard(); }, onboard, places: PLACES,
     // 換頁後接著走上月台。pic 是剛才車門口那張畫面
     arrive: async ({ id, sys, name, s = 0, look, turn, since, to }, pic) => {
       if (!id) { // App 只說哪個系統的哪一站；轉乘站先問哪一條線
@@ -1131,6 +1144,6 @@
     for (let i = 0; p && !ok && i < 200; i++) { ok = prepared(id) && open(id, null, turn && { turn }); if (!ok) await new Promise(r => setTimeout(r, 300)); }
     if (ok && !cur) return; // 記憶體較小的手機正在換頁，封面留著
     setTimeout(() => cover.remove('ride-cover'), ok ? 400 : 0);
-    if (!ok) { await until(() => state.ready); showToast(T('fail')); }
+    if (!ok) { await until(() => state.ready); howtoYieldToWidget(); showToast(T('fail')); }
   })();
 })();

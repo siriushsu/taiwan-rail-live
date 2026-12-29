@@ -30,6 +30,8 @@ export default {
   'tour.tips.d': ['開著時，該動手的時候這裡會說要做什麼。關掉就只說非做不可的事', 'When it is on, this spot tells you what to do when it is time to act. When it is off, you only see what you must not skip', 'オンにすると、操作するときにここへ案内が出ます。オフにすると、必ずすることだけ出ます', '켜 두면 조작할 때 여기에 안내가 나와요. 끄면 꼭 해야 할 것만 나와요'],
   'tour.coach': ['這次的課程或任務', 'Lesson or mission', '今回のレッスン・ミッション', '이번 강습·미션'],
   'tour.coach.d': ['這一趟要做到的事。點標題可以收起來', 'What to achieve this run. Tap the title to fold it', '今回の目標です。題を押すとたためます', '이번에 해낼 일이에요. 제목을 누르면 접혀요'],
+  'tour.cabin': ['車廂裡的乘客', 'Your passengers', '客室のお客さん', '객실 승객'],
+  'tour.cabin.d': ['開太快或過彎太猛時會跳出來。畫面左邊就是車子的左邊，慢下來就會收起來', 'Appears when you go too fast or take a curve too hard. Left on screen is the train’s left. Slow down and it goes away', '速すぎるときやカーブがきついときに出ます。画面の左が列車の左です。減速すると消えます', '너무 빠르거나 곡선을 거칠게 돌 때 나와요. 화면 왼쪽이 열차 왼쪽이에요. 속도를 줄이면 사라져요'],
   'tour.mirror': ['前進方向的畫面', 'View ahead', '進む方向の映像', '가는 방향 화면'],
   'tour.mirror.d': ['車頭在後面推的時候，用它看車子要去的那一頭', 'When the engine pushes from behind, this shows where you are going', '機関車が後ろから押すとき、進む側をここで見ます', '기관차가 뒤에서 밀 때 가는 쪽을 여기서 봐요'],
   'tour.music': ['音樂', 'Music', '音楽', '음악'],

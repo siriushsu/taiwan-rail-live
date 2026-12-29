@@ -64,7 +64,7 @@ export function createProgress({ storage, now = Date.now } = {}) {
   }
   sync();
 
-  // result 來自 score.result()；meta: { vehicleId, dirId }
+  // result 來自 score.result()；meta: { vehicleId, dirId }。關掉速限開的（result.loose）：停過的站、公里、趟數照算，評等不列入紀錄，也不算拿過優
   function record(result, meta = {}) {
     sync();
     const fresh = [];
@@ -72,13 +72,13 @@ export function createProgress({ storage, now = Date.now } = {}) {
       const dirId = s.dirId ?? meta.dirId;
       if (!dirId || !s.complete || result.failed || (s.stops && s.error === null)) continue;
       const k = legKey(dirId, s.from, s.to);
-      const old = data.legs[k], best = !old || s.points > (old.points ?? 0);
+      const old = data.legs[k], best = !old || !result.loose && (!!old.loose || s.points > (old.points ?? 0));
       // 停過、拿過優就一直算，換成分數更高的那次也不收回
       data.legs[k] = {
         ...(best ? {
-          dirId, score: s.total, points: s.points, grade: s.grade, error: s.error, late: s.late,
-          length: s.length, assist: result.assist, vehicleId: meta.vehicleId ?? null, at: now(),
-        } : old), halt: halted(s) || !!old && halted(old), you: topped(s) || !!old && topped(old),
+          dirId, score: s.total, points: result.loose ? 0 : s.points, grade: s.grade, error: s.error, late: s.late,
+          length: s.length, assist: result.assist, vehicleId: meta.vehicleId ?? null, at: now(), ...(result.loose && { loose: true }),
+        } : old), halt: halted(s) || !!old && halted(old), you: !result.loose && topped(s) || !!old && topped(old),
       };
       if (best) fresh.push(k);
     }
@@ -130,8 +130,8 @@ export function createProgress({ storage, now = Date.now } = {}) {
 
   // totalLegs 給這條線的站間數（track.legs.length）
   function line(dirId, totalLegs) {
-    const xs = Object.values(data.legs).filter((e) => e.dirId === dirId);
-    const score = xs.length ? Math.round(xs.reduce((p, e) => p + e.score, 0) / xs.length * 10) / 10 : null;
+    const xs = Object.values(data.legs).filter((e) => e.dirId === dirId), kept = xs.filter((e) => !e.loose);
+    const score = kept.length ? Math.round(kept.reduce((p, e) => p + e.score, 0) / kept.length * 10) / 10 : null;
     return {
       done: xs.length, total: totalLegs ?? null,
       ratio: totalLegs > 0 ? Math.min(1, xs.length / totalLegs) : null,

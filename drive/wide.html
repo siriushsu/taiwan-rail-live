@@ -37,7 +37,7 @@ const fit = () => {
   const turn = held && side === '1', at = getComputedStyle(root);
   root.classList.toggle('turn', turn);
   const [t, r, b, l] = ['--t', '--r', '--b', '--l'].map((k) => at.getPropertyValue(k));
-  Object.entries(turn ? { t: r, r: b, b: l, l: t } : { t, r, b, l }).forEach(([k, v]) => page?.style.setProperty(`--sa-${k}`, v));
+  Object.entries(turn ? { t: r, r: b, b: l, l: t } : { t, r, b, l }).forEach(([k, v]) => { page?.style.setProperty(`--sa-${k}`, v); page?.style.setProperty(`--rim-${k}`, v); });   // --rim：不管誰改了 --sa，機身原本要讓的
 };
 window.wide = (inner) => { page = inner; fit(); };
 // 遊戲裡的提示與設定從這裡問、從這裡改

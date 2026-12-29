@@ -294,6 +294,19 @@ for (const id of Object.keys(moved).sort()) {
   out[id] = Buffer.from(bytes).toString('base64');
 }
 sizes.sort((a, b) => a - b);
-const text = `// 由 scripts/build_ride_hills.mjs 產生，不要手改。用法見 hill.js。\nwindow.hillTiles = "${TILES.match(/roads-\w+/)[0]}";\nwindow.hillData = ${JSON.stringify(out).replace(/","/g, '",\n"')};\nwindow.hillRoads = ${JSON.stringify(ways).replace(/","/g, '",\n"')};\nwindow.hillGone = ${JSON.stringify(gone)};\n`, file = `${ROOT}/ride/all/runtime/modules/ground/hill-data.js`;
+// 官方平交道在哪裡過軌道。車包的標誌表漏了一些，街道模組靠這份補認；只收真的有路跨過去的
+const official = [];
+for (const file of fs.readdirSync(`${ROOT}/drive/data/track`)) {
+  const line = file.replace('.json', '');
+  if (!rise[line]) continue;
+  const P = read(`${ROOT}/ride/all/runtime/lines/${line}.js`, 'railPath');
+  for (const {m} of JSON.parse(fs.readFileSync(`${ROOT}/drive/data/track/${file}`, 'utf8')).crossings ?? []) {
+    let i = 0;
+    while (i < P.length - 2 && P[i + 1][3] < m) i++;
+    const f = (m - P[i][3]) / (P[i + 1][3] - P[i][3]), far = g => Math.hypot(P[i][0] + f * (P[i + 1][0] - P[i][0]) - g.x, P[i][1] + f * (P[i + 1][1] - P[i][1]) - g.y), g = gates.reduce((a, b) => far(b) < far(a) ? b : a);
+    if (far(g) < 12 && !official.some(([x, y]) => Math.hypot(x - g.x, y - g.y) < 6)) official.push([+g.x.toFixed(1), +g.y.toFixed(1)]);
+  }
+}
+const text = `// 由 scripts/build_ride_hills.mjs 產生，不要手改。用法見 hill.js。\nwindow.hillTiles = "${TILES.match(/roads-\w+/)[0]}";\nwindow.hillData = ${JSON.stringify(out).replace(/","/g, '",\n"')};\nwindow.hillRoads = ${JSON.stringify(ways).replace(/","/g, '",\n"')};\nwindow.hillGone = ${JSON.stringify(gone)};\nwindow.hillGates = ${JSON.stringify(official)};\n`, file = `${ROOT}/ride/all/runtime/modules/ground/hill-data.js`;
 fs.writeFileSync(file, text);
-console.log('改到的格', sizes.length, '圖磚', Object.keys(out).length, '改幾公尺 1/25/50/75/99%', [.01, .25, .5, .75, .99].map(q => (sizes[Math.floor(q * (sizes.length - 1))] / 10).toFixed(1)).join(' '), '跨軌的路', gates.length, '拿掉短橋', JSON.stringify(gone), '小段', Object.values(paths).reduce((a, q) => a + q.length, 0), '檔案', text.length);
+console.log('改到的格', sizes.length, '圖磚', Object.keys(out).length, '改幾公尺 1/25/50/75/99%', [.01, .25, .5, .75, .99].map(q => (sizes[Math.floor(q * (sizes.length - 1))] / 10).toFixed(1)).join(' '), '跨軌的路', gates.length, '官方平交道', official.length, '拿掉短橋', JSON.stringify(gone), '小段', Object.values(paths).reduce((a, q) => a + q.length, 0), '檔案', text.length);

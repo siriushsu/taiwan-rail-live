@@ -25,10 +25,39 @@
     });
   }
 
+  // 貼地的馬路會跟著挖過的河床沉到水裡。產生器替這些路段算好橋面（scripts/ride-roads/wet.mjs），照列號換上；擋到馬路的房子也一起調；圖磚內容不同就不換
+  function lanes(rest, plan, size = rest.length) {
+    if (!plan) return rest;
+    if (plan[0] !== size) return S.lanesSkipped = (S.lanesSkipped || 0) + 1, rest;
+    const d = JSON.parse('[0,0' + rest), rows = d[3], now = new Map(plan[1].map(([n, ...r]) => [n, r]));
+    d[3] = rows.flatMap((r, n) => now.get(n) || [r]); S.lanes = (S.lanes || 0) + now.size;
+    for (const [n, h] of plan[2]) if (h) d[2][n][0] = h; else d[2][n] = d[2][n].map((v, i) => i > 1 ? v + 40000 : v); // 擋到馬路的房子：降到橋下，或搬到畫不到的遠處（列數不能變）
+    return JSON.stringify(d).slice(4);
+  }
+
+  // 車包種樹只看地類，河水補進來以後岸邊會有樹整棵站在水裡。落地前比一次水位，在水面下的不種
+  function shore() {
+    const h = globalThis.house90; if (!h?.trees || h.shore93) return;
+    h.shore93 = true; const trees = h.trees;
+    h.trees = function(u, rows, tile) {
+      trees.apply(this, arguments);
+      const W = levels.get(tile?.id); if (!W || u.shore93) return;
+      u.shore93 = true;
+      const wet = (x, y, z) => {
+        const a = Math.min(63.99999, Math.max(0, x / 20)), b = Math.min(63.99999, Math.max(0, -z / 20)), k = (a | 0) + (b | 0) * 65, r = a % 1, s = b % 1;
+        return y < (r + s <= 1 ? W[k] * (1 - r - s) + W[k + 1] * r + W[k + 65] * s : W[k + 66] * (r + s - 1) + W[k + 65] * (1 - r) + W[k + 1] * (1 - s)) - .05; // 沒有水是 NaN，比較恆為否
+      };
+      for (const k of ['plant', 'herb']) if (u[k]) { const f = u[k]; u[k] = function(x, y, z) { if (wet(x, y, z)) return void (S.trees = (S.trees || 0) + 1); return f.apply(this, arguments); }; }
+    };
+  }
+
   async function fix(id) {
-    const packed = (await band(+id.split('_N')[1] >> 4))[id], table = window.__railTerrain;
-    if (!packed || !table?.[id]) return;
-    const [text, buf] = await Promise.all([pipe(bytes(table[id]), new DecompressionStream('gzip')).text(), pipe(bytes(packed), new DecompressionStream('deflate-raw')).arrayBuffer()]);
+    shore();
+    const file = await band(+id.split('_N')[1] >> 4), packed = file[id], plan = file.路?.[id], table = window.__railTerrain;
+    if (!packed && !plan || !table?.[id]) return;
+    const save = async t => { const zip = new Uint8Array(await pipe(t, new CompressionStream('gzip')).arrayBuffer()); let s = ''; for (let i = 0; i < zip.length; i += 16384) s += String.fromCharCode(...zip.subarray(i, i + 16384)); table[id] = btoa(s); };
+    const [text, buf] = await Promise.all([pipe(bytes(table[id]), new DecompressionStream('gzip')).text(), packed && pipe(bytes(packed), new DecompressionStream('deflate-raw')).arrayBuffer()]);
+    if (!packed) { const cut = text.indexOf(']', text.indexOf(']') + 1); return void await save(text.slice(0, cut + 1) + lanes(text.slice(cut + 1), plan)); }
     const b = new Uint8Array(buf), cut = text.indexOf(']', text.indexOf(']') + 1), [H, L] = JSON.parse(text.slice(0, cut + 1) + ']');
     let sum = 2166136261, p = 4;
     for (let k = 0; k < 4225; k++) sum = Math.imul(sum ^ L[k], 16777619);
@@ -44,15 +73,12 @@
       if (c === 7) continue;
       if (c > 2) W[k] = (w += next()) / 10;
       if (c === 6) { edge.push(k); continue; } // 河水在這裡淡出，接到海面
-      if (c === 5) { H[k] += next(); continue; } // 岸坡
+      if (c === 5) { H[k] += next(); if (!L[k]) L[k] = 35; continue; } // 岸坡。圖磚標成水面的要改地類，不然低於 9.5 公尺的會被車包沉到海平面
       if (c > 2) H[k] = w - next(); else H[k] += next();
       L[k] = c & 1 ? 34 : 35;
       if (H[k] < 7 && c > 2 && H[k] < w) H[k] = L[k] = 0; // 太低的河底交給車包沉到海面下
     }
-    const zip = new Uint8Array(await pipe('[' + JSON.stringify(H) + ',' + JSON.stringify(L) + spans(text.slice(cut + 1), was, ground()), new CompressionStream('gzip')).arrayBuffer());
-    let s = '';
-    for (let i = 0; i < zip.length; i += 16384) s += String.fromCharCode(...zip.subarray(i, i + 16384));
-    table[id] = btoa(s);
+    await save('[' + JSON.stringify(H) + ',' + JSON.stringify(L) + lanes(spans(text.slice(cut + 1), was, ground()), plan, text.length - cut - 1));
     W.kind = L;
     W.edge = new Set(edge);
     levels.set(id, W);

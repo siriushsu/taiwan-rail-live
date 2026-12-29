@@ -2,8 +2,9 @@
 import { VEHICLES, byId, lineStatus } from '../data/vehicles.js';
 import { GROUPS } from '../data/unlocks.js';
 import SPOTS from '../data/spot_legs.js';
+import { boot, inApp } from './app.js';
 
-const GARAGE = 'railisland.drive.garage';                  // 車庫已入庫的車，train-garage.js 寫
+const GARAGE = 'railisland.drive.garage';                  // 車庫已入庫的車：網站由 train-garage.js 寫，App 開頁時給
 const SHORT = 3;                                           // 選單挑好路線先開幾站
 const LONG = 15;                                           // 建議的一趟超過幾公里就嫌太長
 const LOCKED = new Set(GROUPS.flatMap((g) => g.cars.map(([, id]) => id)));
@@ -38,6 +39,7 @@ const have = (data, g, on = g.on) => COUNT[g.count](data, on);
 export const earned = (data) => GROUPS.flatMap((g) => g.cars.filter(([need, , on]) => have(data, g, on) >= need).map(([, id]) => id));
 
 function garage() {
+  if (inApp) return boot.garage ?? [];
   try { const ids = JSON.parse(localStorage.getItem(GARAGE)); return Array.isArray(ids) ? ids : []; } catch { return []; }
 }
 // 今日任務一天只能過一次，今天過了就要等明天

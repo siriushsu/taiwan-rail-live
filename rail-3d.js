@@ -67,9 +67,10 @@
         box=[Infinity,Infinity,-Infinity,-Infinity];for(const [lat,lon]of points){box[0]=Math.min(box[0],lon);box[1]=Math.min(box[1],lat);box[2]=Math.max(box[2],lon);box[3]=Math.max(box[3],lat);}lineBounds.set(key,box);}
       return box[0]<=east&&box[2]>=west&&box[1]<=north&&box[3]>=south;
     };
+    if(!skipVehicles)window.railIslandPhysical?.metro?.beginFrame();
     targets.clear();stationTargets.clear();motionItems.clear();trainIds=new WeakMap();lineIds=new WeakMap();
     function add(id,pos,meta,target){if(!pos||!Number.isFinite(pos.lat)||!Number.isFinite(pos.lon)||!nearby(pos,meta.followed))return;
-      if(target.ln&&window.railIslandPhysical?.metro){const dir=meta.railDirection||Math.sign(meta.direction||0);pos=railIslandPhysical.metro.sample(target.ln,pos,dir);if(pos?.physical)meta={...meta,route:pos.route,chainageM:pos.chainageM,railDirection:pos.railDirection};}if(!pos||!Number.isFinite(pos.lat)||!Number.isFinite(pos.lon))return;
+      if(target.ln&&window.railIslandPhysical?.metro){const dir=meta.railDirection||Math.sign(meta.direction||0);pos=railIslandPhysical.metro.sample(target.ln,pos,dir,{service:meta.airportService,id:target.vehicleId??id,to:target.tr?target.tr.at(-2):target.to});if(pos?.physical)meta={...meta,route:pos.route,chainageM:pos.chainageM,railDirection:pos.railDirection};}if(!pos||!Number.isFinite(pos.lat)||!Number.isFinite(pos.lon))return;
       targets.set(id,target);
       // canvas 的每一輛車都會問 hasModel；用來源身分索引，避免每次走訪整份全台列車名單。
       if(target.ln){let ids=lineIds.get(target.ln);if(!ids)lineIds.set(target.ln,ids=new Map());const key=target.tr|| (target.vehicleId!=null?!!target.core+':'+String(target.vehicleId):target.k);if(!ids.has(key))ids.set(key,id);}
@@ -131,7 +132,7 @@
           const followed=!!f&&!!f.core===(kind==='core')&&String(f.lineId)===String(ln.id)&&String(f.vehicleId)===String(item.vehicleId)&&(!f.core||String(f.systemId)===String(item.systemId));
           const id=[sys,ln.id,kind,item.vehicleId].join(':');motionItems.set(id,item);
           add(id,item.pos,{...common,sourceKind:kind,publicLabel:item.publicLabel||item.officialNo||ln.abbr,direction:item.train?.direction??item.vehicle?.direction??null,railDirection:kind==='official'?trtcOfficialMotionStep(item.vehicle,item.pos):coreRouteDirection(item.train,ln),terminalDisplay:!!item.terminalDisplay,displayOpacity:item.displayOpacity??1,followed},
-            {ln,vehicleId:item.vehicleId,core:kind==='core',systemId:item.systemId});
+            {ln,vehicleId:item.vehicleId,core:kind==='core',systemId:item.systemId,to:item.train?.destinationStationIndex});
         }continue;
       }
       if(ln._tt){for(const tr of ln._tt){const f=state.freqFollow;
@@ -153,7 +154,7 @@
       // 37→38 正是在這段上走，保留後也讓超出實體資料範圍的車與看得見的路線同層對齊。
       else if(ln.loop&&end===ln.stations.length-1)ranges.push([ln.stations[end].d*1000,Infinity]);
       if(ranges.length)routes[i]={...routes[i],drawingRanges:ranges};else routes.splice(i,1);
-    }for(const p of pair)routes.push(p.route);}}}
+    }for(const p of pair)routes.push(p.route);routes.push(...physical.metro.sidings(ln));}}}
     for(const id of headings.keys())if(!targets.has(id))headings.delete(id);
     return {clock:{serviceDay:day,simSec:state.simSec,wallEpochSec:epoch,playing:state.playing,speed:state.speedMult},geometryVersion:'original-'+BUILD,
       clearanceRoutes:[...routes.filter(r=>r.physical),...[...new Set([...(state.trackLines||[]),...(state.lines||[]),...(state.decoLines||[])])].map(ln=>lineRecord(ln,ln.sys||ln._sys||'rail'))],

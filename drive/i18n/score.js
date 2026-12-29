@@ -28,6 +28,8 @@ export default {
   'score.jerk': ['動作太急，乘客晃了一下', 'Moved too suddenly and shook passengers', '操作が急で乗客が揺れた', '조작이 급해 승객이 흔들림'],
   'score.jolt': ['停住那一下晃到乘客', 'Jolted passengers when stopping', '止まる瞬間に揺れた', '멈추는 순간 승객이 흔들림'],
   'score.hardstop': ['緊急煞車 {n} 次，乘客站不穩', 'Emergency stops ({n}) threw passengers off balance', '非常ブレーキ {n} 回で乗客がよろけた', '비상 제동 {n}회로 승객이 휘청임'],
+  'score.stagger': ['開太快，乘客站不穩 {n} 次', 'Too fast, passengers lost their balance ({n})', '速すぎて乗客がよろけた {n} 回', '너무 빨라 승객이 휘청임 {n}회'],
+  'score.tumble': ['過彎太快，有人摔倒 {n} 次', 'Too fast in curves, someone fell ({n})', 'カーブが速すぎて転倒 {n} 回', '곡선에서 너무 빨라 넘어짐 {n}회'],
 
   'score.spad': ['闖紅燈 {n} 次', 'Passed a red signal ({n})', '赤信号を越えた {n} 回', '빨간불 통과 {n}회'],
   'score.doors': ['車門沒關好就開車 {n} 次', 'Moved with doors open ({n})', 'ドアが開いたまま発車 {n} 回', '문이 열린 채 출발 {n}회'],

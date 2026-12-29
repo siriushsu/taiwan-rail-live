@@ -425,19 +425,41 @@ const widths = [360, 375, 414, 768];
 // 12/29：高雄輕軌凱旋武昌站換成照實際樣子做的車站 c35station1229。
 // 12/29：機捷、淡海、中捷即時列車修正 metrofix1229；文湖線車距 brgap1229（跟 Core 一起上線）。
 // 12/29：高捷七站月台平面轉正、長椅離開樓梯口 krtcplat1229。
+// 12/29：蒸汽機車冒煙 steamsmoke1229。
 // 12/29：回報事故選得到離得遠的跟車列車 incidentfollow1229。
+// 12/29：車上有狀況開過分岔站還送得出去 incidentline1229。
 // 12/29：任務到終點就出成績、直式成績圖 drivecard1229。
 // 12/29：成績頁站名的括號不斷開 parenname1229、開列車中斷後接著開 driveresume1229。
 // 12/29：開列車號誌放大燈牌 drivesignal1229、按住踏板時另一隻手可以操作 drivetwohands1229。
 // 12/29：最愛星號只標收藏的那一站 favstar1229。
 // 12/29：開列車停在無電區 deadzone1229。
 // 12/29：林鐵沿線的地面接回山坡 afrhills1229。
+// 12/29：林鐵漏掉標誌的平交道補上路面 afrgates1229。
 // 12/29：月台寫明車停在另一座、可以走過去 platcross1229。
 // 12/29：月台、列車視角的分享網址 sharehere1229。
 // 12/29：捷運即時列車修正 metrofix1229、文湖線車距 brgap1229。
 // 12/29：回報狀況選得到離得遠的跟車列車 incidentfollow1229。
 // 12/29：自己設計車體的列車，跟車卡寫自己的車種 ownkind1229。
-const expectedHistoryCount = 984;
+// 12/29：開列車關門跟聲音一起關好 doorsync1229。
+// 12/29：開列車的施工慢行 driveworks1229。
+// 12/29：上車對位多等一下 boardwait1229。
+// 12/29：開列車的選單直接挑自製列車、自己挑駕駛室 ownmenu1229、owncab1229。
+// 12/29：開列車選車頁列出手上全部的車 newcar1229。
+// 12/29：按鈕樣式統一、開完回地圖 samelook1229。
+// 12/29：回報入口改名「車上或車站有狀況」incidentname1229。
+// 12/29：水邊的馬路、樹與房子不再泡在水裡 roadwater1229。
+// 12/29：通行證到期後留下什麼 passend1229。
+// 12/29：分享連結的提示不被說明卡蓋住 sharetip1229。
+// 12/29：開列車多了「追回誤點」 catchup1229。
+// 12/29：開列車的速限可以關掉 nolimit1229。
+// 12/29：車廂裡的到站顯示器照實車重畫 traindisplay1229。
+// 12/29：列車視角的中捷北段兩向各走一軌 ridebeitun1229。
+// 12/29：開列車快轉的範圍放寬 fastmore1229。
+// 12/29：枋野是號誌站，看板寫明不開放上下車 fangye1229。
+// 12/29：懸在半空的水面與海邊魚塭的深坑 waterlevel1229。
+// 12/29：側式捷運站補上對面那座月台 facingplatform1229。
+// 12/29：放空換車留住風景、離開回到原樣 zencalm1229；駕駛台小螢幕過站繼續更新 cabscreen1229。
+const expectedHistoryCount = 1012;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

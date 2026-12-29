@@ -133,5 +133,7 @@
     stats.cells += cells.size;
     stats.ms += performance.now() - t0;
   }
-  window.hill90 = {land, fit, graded, stats};
+  // 街道問：這條路過軌道的地方是不是官方平交道
+  const crossing = (E, N) => !!window.hillGates?.some(([x, y]) => Math.abs(x - E) < 6 && Math.abs(y - N) < 6);
+  window.hill90 = {land, fit, graded, crossing, stats};
 })();

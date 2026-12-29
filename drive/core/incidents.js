@@ -5,6 +5,9 @@ const CHANCE = { slow: 0.12, jam: 0.04 };
 const APART = 6;             // 兩段慢行至少隔幾個站間
 const LOSS = 2.26;           // 減速再加速回來多花的時間：速差平方 × (1/0.6＋1/0.35)/2 ÷ 原來的速度
 
+/** 慢行一次大約多花幾秒：m 是慢行長度加車長。寬一點算，到站時追回來的會收掉 */
+export const toll = ({ m, usual, kmh }) => { const drop = (usual - kmh) / 3.6; return 10 + 1.5 * (m * 3.6 * (1 / kmh - 1 / usual) + LOSS * drop * drop * 3.6 / usual); };
+
 /** 直接把慢行疊到 lines 的速限上。回傳 { slow: [{ leg, a, b, kmh, why, cost }], jam: Set(從哪一段的起站關門時夾到) } */
 export function disrupt({ run, lines, vehicle, rain = 0, roll = Math.random }) {
   const [kmh, size, clear] = SLOW[vehicle.kind] ?? RAIL, slow = [], jam = new Set();
@@ -16,8 +19,8 @@ export function disrupt({ run, lines, vehicle, rain = 0, roll = Math.random }) {
     const a = line.track.at(leg.legIndex, stopA + clear + roll() * room), b = a + size;
     const usual = Math.min(line.track.limit(a), line.track.limit(b), vehicle.vmaxKmh);
     if (usual < kmh + 15) return;
-    const drop = (usual - kmh) / 3.6, indoors = line.track.tunnel(a), why = !indoors && rain > 0.5 && roll() < 0.7 ? 'rain' : ['track', 'check', 'wind'][Math.floor(roll() * (indoors ? 2 : 3))];
-    slow.push({ leg: k, a, b, kmh, why, cost: 10 + 1.5 * ((size + vehicle.lengthM) * 3.6 * (1 / kmh - 1 / usual) + LOSS * drop * drop * 3.6 / usual) });   // 寬一點算，到站時追回來的會收掉
+    const indoors = line.track.tunnel(a), why = !indoors && rain > 0.5 && roll() < 0.7 ? 'rain' : ['track', 'check', 'wind'][Math.floor(roll() * (indoors ? 2 : 3))];
+    slow.push({ leg: k, a, b, kmh, why, cost: toll({ m: size + vehicle.lengthM, usual, kmh }) });
   });
   lay(slow, lines);
   return { slow, jam };

@@ -2,7 +2,7 @@
 // 機務段的設計頁與開列車共用。設計的形狀見 my-train-yard.js：coach、count 是 null 就照原本的編組。
 import { byId, COACHES, BRAKE_VAN } from '../data/vehicles.js';
 import { createTrain } from './physics.js';
-import { isOwn, lineup, realSize, unpack } from '../../rail-3d/train-spec.js';
+import { cabId, controlOf, isOwn, lineup, realSize, unpack } from '../../rail-3d/train-spec.js';
 
 const TRA = ['juguang', 'fuxing', 'bluecoach', 'ppcoach', 'mingricoach', 'bh35', 'ch35', 'n35', 'c35', 'f35', 'ck3'], AFR = ['alicoach'];
 const forest = id => byId(id)?.system === 'afr';
@@ -19,17 +19,23 @@ export const stockConsist = id => {
 const vanOf = coach => (coach !== BRAKE_VAN && COACHES.find(x => x.id === coach)?.freight ? COACHES.find(x => x.id === BRAKE_VAN) : null);
 const round = (x, d = 1) => Math.round(x * 10 ** d) / 10 ** d;
 const UNNAMED = ['自己設計的列車', 'Your own design', '自分でデザインした列車', '직접 설계한 열차'];   // 還沒取名字的
+/** 駕駛台與操作：把手照設計裡挑的那一種，段數沿用底款。單把手往上推是出力；定速把手能設到極速 */
+function deskOf(v, d, title) {
+  const control = controlOf(d), hold = control === 'speedset' ? { minKmh: 10, maxKmh: v.vmaxKmh, stepKmh: 5 } : v.control === 'speedset' ? null : v.holdSpeed;
+  return { ...v, control, push: control === 'one', holdSpeed: hold, cab: cabId(d, { vmax: v.vmaxKmh, notches: v.notches, title }) };
+}
 /** 車體也是自己設計的（design.body）：動車組照底款的每節重量、馬力算，機車頭列車照機車加每節客車算。雙層車廂重一點 */
 function bodyOf(base, design, title) {
-  const v = { ...base, name: title ? Array(4).fill(title) : UNNAMED, own: true }, d = unpack(design), cars = lineup(d), n = cars.length, lengthM = round(cars.reduce((s, c) => s + realSize(d, c.role).length + .34, 0)), consistId = `own-${d.kind}-${d.deck}-${d.cars.join('.')}`, tall = cars.filter(c => (c.role === 'mid' ? c.type === 'dbl' : d.kind !== 'loco' && +d.deck === 2)).length;
-  if (!v.loco) { const k = n / v.cars; return { ...v, consistId, cars: n, lengthM, massT: round(v.massT * k + tall * 7), powerKw: round(v.powerKw * k) }; }
+  const d = unpack(design), v = { ...base, name: title ? Array(4).fill(title) : UNNAMED, own: true }, cars = lineup(d), n = cars.length, lengthM = round(cars.reduce((s, c) => s + realSize(d, c.role).length + .34, 0)), consistId = `own-${d.kind}-${d.deck}-${d.cars.join('.')}`, tall = cars.filter(c => (c.role === 'mid' ? c.type === 'dbl' : d.kind !== 'loco' && +d.deck === 2)).length;
+  if (!v.loco) { const k = n / v.cars; return deskOf({ ...v, consistId, cars: n, lengthM, massT: round(v.massT * k + tall * 7), powerKw: round(v.powerKw * k) }, d, title); }
   const l = v.loco, massT = round(l.massT + (n - 1) * 36 + tall * 7), force = Math.min(l.tractiveKN, .3 * l.massT * 9.81);
-  return { ...v, consistId, cars: n, lengthM, massT, vmaxKmh: Math.max(...v.consist.map(x => x.vmaxKmh)), accelKmhs: Math.max(.3, Math.min(2, (force - massT * .02) / (massT * 1.08) * 3.6)) };
+  return deskOf({ ...v, consistId, cars: n, lengthM, massT, vmaxKmh: Math.max(...v.consist.map(x => x.vmaxKmh)), accelKmhs: Math.max(.3, Math.min(2, (force - massT * .02) / (massT * 1.08) * 3.6)) }, d, title);
 }
 /** 換好編組的車輛資料，算法同 drive/data/vehicles.js 的 consistOf。沒自己掛客車的照原本那款 */
 export function vehicleOf({ modelId, design, name }) {
-  const v = byId(modelId), { coach, count } = design ?? {};
-  if (v && isOwn(design)) return bodyOf(v, design, name);
+  const stock = byId(modelId), { coach, count } = design ?? {};
+  if (stock && isOwn(design)) return bodyOf(stock, design, name);
+  const v = stock && name ? { ...stock, name: Array(4).fill(name) } : stock;   // 取了名字就寫它的名字，行車卡片與分享圖都一樣
   if (!v?.loco || !coach) return v;
   const l = v.loco, n = l.count || 1, c = COACHES.find(x => x.id === coach), van = vanOf(coach), massT = l.massT * n + c.massT * count + (van?.massT ?? 0), force = Math.min(l.tractiveKN * n, .3 * l.massT * n * 9.81);
   return {

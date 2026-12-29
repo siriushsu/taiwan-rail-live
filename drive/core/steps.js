@@ -64,13 +64,14 @@ export function createSteps() {
     const cue = leg.stops && park ? park.brakeIn : Infinity, friend = snap.friends?.find((f) => f.state === 'now');
     if (cue >= READY) climb = snap.grade > STEEP;
     if (input.park) return hold('brake', holding('keep', toStop), left, 'brake');
-    // 上手的速限自己顧：真的超過，或前面比較慢、再不煞就來不及。煞了就煞到夠慢，不要一放又得按
-    const slow = own && safety.targetKind === 'curve' && safety.brakeIn !== null ? safety.brakeIn : Infinity, foot = input.brake > 0;
-    if (own && Math.abs(snap.v) * 3.6 > safety.legalKmh + (foot && easing ? 0.5 : 2)) { easing = rolling = true; return hold('run', 'fast', { k: Math.round(safety.legalKmh) }, 'brake', { tone: 'warn' }); }
+    // 上手、還有把速限關掉的，速限自己顧：真的超過，或前面比較慢、再不煞就來不及。煞了就煞到夠慢，不要一放又得按
+    const mind = own || safety.loose, slow = mind && safety.targetKind === 'curve' && safety.brakeIn !== null ? safety.brakeIn : Infinity, foot = input.brake > 0;
+    if (snap.ride?.level && snap.ride.kind === 'curve') { easing = rolling = true; return hold('run', 'bend', {}, 'brake', { tone: 'warn' }); }
+    if (mind && Math.abs(snap.v) * 3.6 > safety.legalKmh + (foot && easing ? 0.5 : 2)) { easing = rolling = true; return hold('run', 'fast', { k: Math.round(safety.legalKmh) }, 'brake', { tone: 'warn' }); }
     if (slow < (foot && easing ? READY * (snap.grade < -STEEP ? 2 : 1) : 1)) { easing = rolling = true; return hold('run', 'limit', { k: Math.round(safety.targetKmh) }, 'brake', { tone: 'warn' }); }
     // 陡下坡放著會一直變快：快到速限就先煞，煞到低一截再放
     const now = Math.abs(snap.v) * 3.6;
-    if (own && snap.grade < -STEEP && (foot && easing ? now > safety.legalKmh - GAP : now + Math.max(0, snap.a) * 3.6 * 1.5 > safety.legalKmh + 1)) { easing = rolling = true; return hold('run', 'hill', { k: Math.round(safety.legalKmh) }, 'brake'); }
+    if (mind && snap.grade < -STEEP && (foot && easing ? now > safety.legalKmh - GAP : now + Math.max(0, snap.a) * 3.6 * 1.5 > safety.legalKmh + 1)) { easing = rolling = true; return hold('run', 'hill', { k: Math.round(safety.legalKmh) }, 'brake'); }
     easing = false;
     if (safety.crawl != null) { rolling = false; return hold('go', 'aid', {}, 'go'); }   // 停在無電區裡過
     if (friend && (snap.free || cue > 2)) return say('run', friend.kind === 'train' ? 'hail' : 'horn', { name: friend.name }, 'horn', 'tap');
@@ -103,7 +104,7 @@ export function createSteps() {
     const step = next(snap);
     if (!step) return shown = null;
     since += (snap.dt || 0) / Math.max(1, snap.scale || 1);
-    if (snap.assist === 'own' && shown && step.id !== shown.id && since < STAY && snap.phase === 'running' && shown.phase === 'running' && !/^(parked|nudge|over|fast|limit|helped|brake)$/.test(step.id)) return shown.step;
+    if (snap.assist === 'own' && shown && step.id !== shown.id && since < STAY && snap.phase === 'running' && shown.phase === 'running' && !/^(parked|nudge|over|bend|fast|limit|helped|brake)$/.test(step.id)) return shown.step;
     if (step.id !== shown?.id) since = 0;
     shown = { id: step.id, phase: snap.phase, step };
     return step;

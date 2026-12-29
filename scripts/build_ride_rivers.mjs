@@ -45,7 +45,7 @@ function rails(R = 45) {
           const e = Math.hypot(p * 20 - x, q * 20 - y);
           if (e > R) continue;
           const k = p + q * B, o = near.get(k);
-          if (!o || e < o.d) near.set(k, { d: e, z, f });
+          if (!o || e < o.d) near.set(k, { d: e, z, f, deck: H.types[H.runs[run][2]].kind === 1 });
         }
       }
     }
@@ -113,7 +113,7 @@ const gauss = (a, s) => {
 function solve() {
   const page = /* @__PURE__ */ new Map();
   const rail = rails();
-  const H = /* @__PURE__ */ new Map(), L = /* @__PURE__ */ new Map(), all = /* @__PURE__ */ new Set();
+  const H = /* @__PURE__ */ new Map(), L = /* @__PURE__ */ new Map(), all = /* @__PURE__ */ new Set(), sunk = /* @__PURE__ */ new Map();
   for (const id of ids()) {
     const [e, n] = id.slice(1).split("_N").map(Number);
     all.add(e + n * B);
@@ -122,6 +122,7 @@ function solve() {
       const c = l[k] % 64;
       if (l[k] === 0 || c === 1 || c === 34 || c === 35) {
         const q = e * 64 + k % 65 + (n * 64 + (k / 65 | 0)) * B, t = rail.get(q);
+        if (l[k] === 0 && h[k] < 95 && h[k] > 15) sunk.set(q, h[k]);
         if (t && h[k] > t.z * 10 - 25 && h[k] > 15) continue;
         H.set(q, h[k]);
         L.set(q, l[k]);
@@ -150,12 +151,58 @@ function solve() {
     }
     body(cs);
   }
+  pits();
   shore();
   bank();
   return { out, stat: stat2, H, L };
+  // 9.5 公尺以下、圖磚標成水面卻沒算到水位的格子（小池塘、軌道旁的水邊），頁面會沉到海平面，在高處的地面上挖出一個底下是海的深坑。
+  // 給它水位：旁邊有河就跟河，沒有就是比自己最低的格子低 0.3 公尺的池塘。貼著平面軌道的是路堤，留著地面
+  function pits() {
+    const left = /* @__PURE__ */ new Set();
+    for (const [q, h] of sunk) {
+      if (out.has(q)) continue;
+      const t = rail.get(q);
+      if (t && !t.deck && t.d < 16 && h > t.z * 10 - 25) {
+        out.set(q, { h: Math.min(h, t.z * 10 - 7), l: 35 });
+        stat2.路堤 = (stat2.路堤 || 0) + 1;
+      } else left.add(q);
+    }
+    for (const q0 of [...left]) {
+      if (!left.has(q0)) continue;
+      const cs = [q0];
+      let lo = 1e9, s = 0, m = 0, top = 1e9;
+      left.delete(q0);
+      for (let i = 0; i < cs.length; i++) {
+        const a = cs[i], t = rail.get(a);
+        lo = Math.min(lo, sunk.get(a));
+        if (t) top = Math.min(top, t.z * 10 - 13);
+        for (const [x, y] of N8) {
+          const b = a + x + y * B, o = out.get(b);
+          if (left.has(b)) {
+            left.delete(b);
+            cs.push(b);
+          } else if (o?.w !== void 0 && o.h < o.w) {
+            s += o.w;
+            m++;
+          } else if (!o && !sunk.has(b)) top = Math.min(top, rim(b));
+        }
+      }
+      const w = Math.min(m ? s / m : lo - 3, top);
+      // 要挖 1 公尺以上才裝得住水的是坡上的零星格子，當成乾的
+      if (lo - w > 13 && lo > 15) {
+        for (const a of cs) out.set(a, { h: sunk.get(a), l: 35 });
+        stat2.乾坡格 = (stat2.乾坡格 || 0) + cs.length;
+        continue;
+      }
+      if (!(w > 9)) continue;
+      for (const a of cs) out.set(a, { h: Math.min(sunk.get(a), w) - 10, w, l: 34 });
+      stat2.小池 = (stat2.小池 || 0) + 1;
+      stat2.小池格 = (stat2.小池格 || 0) + cs.length;
+    }
+  }
   // 有水的格子往外多一圈：水面伸進岸坡，跟地面相交才是岸線。旁邊是海就淡出
   function shore() {
-    const add = /* @__PURE__ */ new Map();
+    const add = /* @__PURE__ */ new Map(), dike = /* @__PURE__ */ new Set();
     for (const [a, o] of out) if (o.w !== void 0 && o.h < o.w) for (const [i, j] of N8) {
       const b = a + i + j * B;
       if (out.get(b)?.w !== void 0 || !cover(b % B, b / B | 0)) continue;
@@ -171,24 +218,31 @@ function solve() {
         o.w = w;
         continue;
       }
-      if (o) {
+      const l = L.get(b), h = land(b), sink = rail.get(b) && rim(b) < w - 10;
+      if (o && !sink) {
         o.w = w;
         if (o.h < w + 2) o.h = w + 2;
         continue;
       }
-      const l = L.get(b), h = land(b);
-      if (l === 0 && h < 95 && !link.has(b)) {
+      if (!o && l === 0 && h < 95 && !link.has(b)) {
         out.set(b, { fade: 1, w });
         continue;
       }
       if (h === void 0) continue;
-      if (w + 3 - h > 18) {
+      // 外面太低、墊不起來：改把水的最外圈抬成堤
+      if (w + 3 - h > 25 || sink) {
         stat2.岸太低++;
+        for (const [i, j] of N8) {
+          const a = out.get(b + i + j * B);
+          if (a?.w !== void 0 && a.h < a.w && !a.sea && !a.fade) dike.add(a);
+        }
         continue;
       }
       stat2.岸++;
       out.set(b, { h: Math.max(h, w + 3), w, keep: 1 });
     }
+    for (const o of dike) o.h = o.w + 3;
+    stat2.堤 = dike.size;
   }
   // 整條河道都是水的寬河，岸線原本沿著 20 公尺的方格走成鋸齒。靠岸那一圈照平滑過的水面範圍抬成淺灘，水邊才會順
   function bank() {
@@ -221,6 +275,11 @@ function solve() {
       o.h = h;
       stat2.淺灘 = (stat2.淺灘 || 0) + 1;
     }
+  }
+  // 岸邊這一格容得下多高的水：岸最多墊高 1.5 公尺；平面軌道旁會被車包挖到軌面下 1.6 公尺，墊不起來
+  function rim(q) {
+    const g = land(q), t = rail.get(q);
+    return g === void 0 ? 1e9 : !t || t.deck ? g + 15 : g < t.z * 10 + 10 ? Math.min(g, t.z * 10 - 16) : g;
   }
   function land(q) {
     const x = q % B, y = q / B | 0, e = x >> 6, n = y >> 6;
@@ -320,10 +379,24 @@ function solve() {
     };
     // 池塘、湖：整片同一個水位
     if (hi - lo < 6 || x1 - x0 <= 25 && y1 - y0 <= 25 && zero > cs.length * 0.8 && hi - lo < 40) {
-      const v = Float32Array.from(C, (c) => h[c]).sort(), w = v[v.length * 0.35 | 0];
+      const v = Float32Array.from(C, (c) => h[c]).sort();
+      let w = v[v.length * 0.35 | 0];
       if (w <= 15) {
         low(cs);
         return void stat2.略過++;
+      }
+      let top = 1e9;
+      for (const c of C) for (const d of D) if (h[c + d] !== h[c + d]) {
+        top = Math.min(top, rim(qq(c + d)));
+      }
+      if (w > top && top > 15) {
+        if (top < lo - 13 && cs.length < 40) {
+          for (const c of C) put(c, { h: h[c], l: 35 });
+          stat2.乾坡格 = (stat2.乾坡格 || 0) + cs.length;
+          return;
+        }
+        w = Math.max(top, lo - 10);
+        stat2.池壓低 = (stat2.池壓低 || 0) + 1;
       }
       stat2.池++;
       for (const c of C) put(c, { h: Math.min(h[c], w) - 4 - Math.min(10, dt[c] * 6), w, l: 34 });
@@ -354,8 +427,10 @@ function solve() {
     }
     clus.sort((a, b) => a.h - b.h);
     const sea = C.filter((c) => h[c] <= 5 && lc[c] < 2), fill = new Float32Array(n).fill(NaN), up = new Int32Array(n).fill(-1), order = [];
+    // 只有一段邊界、而且比河段裡最低的地方高 5 公尺以上：那是上游進來的水，不是出口
+    const pit = C.reduce((a, c) => h[c] < h[a] ? c : a, C[0]), out1 = clus.length && clus[0].h < h[pit] + 50;
     const pass = (cost, f, u, ord) => {
-      const q = new Heap(), src = sea.length > 8 ? sea : clus.length ? clus[0].m : [C.reduce((a, c) => h[c] < h[a] ? c : a, C[0])];
+      const q = new Heap(), src = sea.length > 8 ? sea : out1 ? clus[0].m : [pit];
       f.fill(NaN);
       for (const c of src) {
         f[c] = cost(c);
@@ -388,7 +463,7 @@ function solve() {
       }
       return m;
     };
-    const seaTouch = sea.length > 8, inlets = (seaTouch ? clus.filter((k) => k.h > 9) : clus.slice(1)).filter((k) => k.m.length > 1).map((k) => k.b);
+    const seaTouch = sea.length > 8, inlets = (seaTouch ? clus.filter((k) => k.h > 9) : clus.slice(out1 ? 1 : 0)).filter((k) => k.m.length > 1).map((k) => k.b);
     if (!inlets.length && order.length) {
       let t = order[0];
       for (const c of order) if (fill[c] > fill[t]) t = c;
@@ -493,14 +568,38 @@ function solve() {
         }
       }
     }
+    // 水位只准往下游降，碰到地形資料裡的隆起會把上游整段墊高，水面就懸在旁邊的低地上。
+    // 外側地面太低、岸墊不起來的地方把水位壓下來，往四周每格少壓 0.2 公尺接回去（傳的是壓低的量，溪原本的坡度不變）；
+    // 壓到低於原本河床的部分每格再少壓 0.6 公尺，免得把好好的河挖成深溝
+    const was = lvl.slice(), drop = new Float32Array(n), heap = new Heap();
+    for (const c of C) {
+      if (!(lvl[c] > 15)) continue;
+      let t = lvl[c] - h[c] > 100 ? h[c] + 100 : 1e9;
+      for (const d of D) if (h[c + d] !== h[c + d]) t = Math.min(t, rim(qq(c + d)));
+      const v = lvl[c] - Math.max(16, t);
+      if (v > 0) heap.push(-(drop[c] = v), c);
+    }
+    while (heap.size) {
+      const c = heap.pop(), v = drop[c];
+      for (const d of D) {
+        const e = c + d;
+        let z = v - (Math.abs(d) === 1 || Math.abs(d) === X ? 2 : 2.8);
+        const under = z - Math.max(0, lvl[e] - h[e]);
+        if (under > 0) z -= Math.min(under, 6);
+        if (h[e] === h[e] && lvl[e] > 15 && z > drop[e]) heap.push(-(drop[e] = z), e);
+      }
+    }
+    for (const c of C) if (drop[c]) lvl[c] = Math.max(16, lvl[c] - drop[c]);
+    const real = (w) => w <= 15 ? 8 : w < 40 ? 8 + (w - 15) * 32 / 25 : w;
     for (const c of C) {
       const W0 = lvl[c];
       if (!(W0 === W0)) continue;
-      const W = W0 <= 15 ? 8 : W0 < 40 ? 8 + (W0 - 15) * 32 / 25 : W0;
+      const W = real(W0), old = real(was[c]);
+      if (W < old - 1) stat2.壓低 = (stat2.壓低 || 0) + 1;
       const full = lc[c] < 2 && (h[c] < 95 || dt[c] <= 1 && wide(c) <= 3 || wide(c) <= 3);
-      if (W - h[c] > 30 || h[c] - W > 45 && (gap[c] < 0 || full || lc[c] === 1)) {
+      if (W - h[c] > 30 || h[c] - old > 45 && (gap[c] < 0 || full || lc[c] === 1)) {
         bad++;
-        if (h[c] > W) {
+        if (h[c] > old) {
           stat2.陡岸 = (stat2.陡岸 || 0) + 1;
           put(c, { h: h[c], l: 35 });
         } else if (W - h[c] <= 100) put(c, { h: h[c], w: W, l: 34 });
@@ -508,7 +607,9 @@ function solve() {
         continue;
       }
       if (W0 <= 15 && full) {
-        if (L.get(qq(c)) !== 0) put(c, { sea: 1 });
+        // 離水道遠、比水面高 3 公尺以上的是岸上的池塘，留在原本的高度
+        if (h[c] > 30 && gap[c] > 0) stat2.高處池塘 = (stat2.高處池塘 || 0) + 1;
+        else if (L.get(qq(c)) !== 0) put(c, { sea: 1 });
         continue;
       }
       if (full || lc[c] === 1) {

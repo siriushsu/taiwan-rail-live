@@ -144,7 +144,9 @@
   function fail(e) { hide(); S.error = String(e?.stack || e); console.error('[靠窗] 停用：' + S.error); }
 
   // ── 掛鉤 ──
+  const UPPER = new URLSearchParams((window.frameElement?.src || '').split('?')[1]).has('upper') ? 1.2 : 0; // 雙層車坐在上層：車廂不動，車外的世界低 1.2 公尺
   const each = (cam, st) => {
+    if (UPPER && st.view === 'salon' && !st.rear90 && !st.upper) { st.upper = true; cam.position.y += UPPER; cam.updateMatrixWorld(); }
     if (st.byWindow) return; // 這一格換過了
     S.seat = null; if (step && st.view === 'salon' && !st.rear90 && !S.error) try { if (pass(cam, st) !== false) return; } catch (e) { step = null; return fail(e); }
     if (S.side && st.view === 'salon' && !st.rear90 && !S.error) try { sit(cam, st); } catch (e) { fail(e); }

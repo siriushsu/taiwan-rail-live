@@ -246,6 +246,7 @@ const args = process.argv.slice(2), has = (x) => args.includes(x), value = (x) =
 const wanted = args.filter((x, i) => !x.startsWith('--') && !/^--(part|csv|json)$/.test(args[i - 1])), [part, parts] = (value('--part') ?? '1/1').split('/').map(Number);
 const data = (id) => JSON.parse(read(`drive/data/track/${id}.json`));
 const dirIds = fs.readdirSync(path.join(ROOT, 'drive/data/track')).filter((f) => f !== 'index.json').map((f) => f.slice(0, -5)).filter((id) => !wanted.length || wanted.some((x) => id.startsWith(x))).filter((_, i) => i % parts === part - 1);
+globalThis.requestAnimationFrame ??= (f) => setTimeout(f, 0);   // 站體分段蓋，每做幾毫秒就等下一格（ride/runtime/modules/motion/pace.js）
 globalThis.fetch = async (url) => {   // 遊戲自己讀路線資料；沿途景物的名字用不到，班次給空的
   if (!String(url).startsWith('file:') || !fs.existsSync(new URL(url))) return { ok: false, status: 404, json: async () => null, text: async () => '' };
   const { spots, ...json } = JSON.parse(fs.readFileSync(new URL(url), 'utf8')); return { ok: true, status: 200, json: async () => json };

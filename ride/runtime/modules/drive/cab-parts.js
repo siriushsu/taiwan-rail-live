@@ -243,7 +243,7 @@
           vGlow = vec3(kit.x, uLit[int(kit.z + .5)], warm); vLamp = (viewMatrix*vec4(uLamp, 1.)).xyz - mvPosition.xyz; vGrain = position;`);
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>
-          varying vec3 vGlow, vLamp, vGrain; uniform vec3 uLampColor; uniform float uPanel, uRoom;
+          varying vec3 vGlow, vLamp, vGrain; uniform vec3 uLampColor, uTint; uniform float uPanel, uRoom;
           vec3 room(vec3 r) {
             float front = smoothstep(.1, .5, -r.z)*smoothstep(-.1, .06, r.y)*smoothstep(.8, .5, r.y);
             float side = smoothstep(.6, .8, abs(r.x))*smoothstep(-.05, .1, r.y)*smoothstep(.7, .5, r.y);
@@ -255,7 +255,7 @@
         .replace('#include <specularmap_fragment>', 'float specularStrength = vColor.a;')
         .replace('#include <emissivemap_fragment>', `
           float lampK = max(dot(normal, normalize(vLamp)), 0.)/(1. + 9.*dot(vLamp, vLamp));
-          totalEmissiveRadiance = diffuseColor.rgb*(vGlow.x*uPanel + vGlow.y*4.2 + lampK*uLampColor);`)
+          totalEmissiveRadiance = diffuseColor.rgb*(vGlow.x*uPanel*uTint + vGlow.y*4.2 + lampK*uLampColor);`)
         .replace('#include <envmap_fragment>', `
           vec3 toEye = normalize(vViewPosition);
           float rim = .35 + .65*pow(1. - saturate(dot(normal, toEye)), 3.);
@@ -398,8 +398,8 @@
   };
 
   class Maker {
-    constructor(T, {vmax = 120} = {}) {
-      Object.assign(this, {T, C, vmax, faces:{}, body:new Batch(), prints:[], moves:[null], lamps:[null], screens:[], panes:[], grips:[], buttons:[], names:[], solids:[], group:new T.Group()});
+    constructor(T, {vmax = 120, tint = [1, 1, 1]} = {}) {
+      Object.assign(this, {T, C, vmax, tint, faces:{}, body:new Batch(), prints:[], moves:[null], lamps:[null], screens:[], panes:[], grips:[], buttons:[], names:[], solids:[], group:new T.Group()});
     }
 
     // ── 位置與最基本的件 ──
@@ -716,7 +716,7 @@
     // ── 收合與每格更新 ──
     finish() {
       const {T} = this;
-      const u = this.uniforms = {uLamp:{value:new T.Vector3()}, uLampColor:{value:new T.Color(0)}, uPanel:{value:0}, uRoom:{value:1},
+      const u = this.uniforms = {uLamp:{value:new T.Vector3()}, uLampColor:{value:new T.Color(0)}, uPanel:{value:0}, uTint:{value:new T.Vector3(...this.tint)}, uRoom:{value:1},
         uHub:{value:new Float32Array(4*PARTS)}, uAxis:{value:new Float32Array(4*PARTS)}, uPush:{value:new Float32Array(8)}, uLit:{value:new Float32Array(LAMPS)}};
       this.moves.forEach((o, j) => { if (o) { u.uHub.value.set(o.hub, j*4); u.uAxis.value.set(o.axis, j*4); } });
       const ink = Object.assign(new Batch(), {runs:[]}), uv = this.atlas(ink);

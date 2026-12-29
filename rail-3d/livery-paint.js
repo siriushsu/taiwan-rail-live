@@ -142,9 +142,9 @@ export function swatch(mode, a, b, w, h, line = null, nose = true) {
   }
   g.putImageData(im, 0, 0); return c;
 }
-/** 整列的側面圖：cars 是 [{id, kind:'loco'|'head'|'tail'|'coach'}…]，一列排不下就換行 */
-export function drawTrain(canvas, d, cars) {
-  const dpr = Math.min(3, devicePixelRatio || 1), W = canvas.clientWidth || 316, gap = 3, per = Math.min(cars.length, cars.length > 9 ? 7 : cars.length), cw = Math.min(56, (W - gap * (per - 1)) / per), ch = Math.max(15, cw * .36), rowsN = Math.ceil(cars.length / per), RH = ch + 12;
+/** 整列的側面圖：cars 是 [{id, kind:'loco'|'head'|'tail'|'coach'}…]，一列排不下就換行；wide 整張的寬、most 一輛最寬幾點 */
+export function drawTrain(canvas, d, cars, wide = canvas.clientWidth || 316, most = 56) {
+  const dpr = Math.min(3, devicePixelRatio || 1), W = wide, gap = 3, per = Math.min(cars.length, cars.length > 9 ? 7 : cars.length), cw = Math.min(most, (W - gap * (per - 1)) / per), ch = Math.max(15, cw * .36), rowsN = Math.ceil(cars.length / per), RH = ch + 12;
   canvas.width = W * dpr; canvas.height = rowsN * RH * dpr; canvas.style.height = rowsN * RH + 'px';
   const g = canvas.getContext('2d'); g.scale(dpr, dpr);
   cars.forEach((car, i) => {

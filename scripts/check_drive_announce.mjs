@@ -9,7 +9,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), D
 const args = process.argv.slice(2), LOG = args.includes('--log'), only = args.find((x) => !x.startsWith('--'));
 // 自動駕駛借 check_drive_trips.mjs 的。它從參數看要用哪一種手，所以每種手各載一份
 const hands = {};
-for (const [name, flags] of Object.entries({ standard: [], guided: ['--guided'], own: ['--own'], casual: ['--casual'], fast: ['--fast', '--guided'] })) {
+for (const [name, flags] of Object.entries({ standard: [], guided: ['--guided'], own: ['--own'], casual: ['--casual'], fast: ['--fast', '--guided'], half: ['--fast', '4', '--guided'] })) {
   process.argv = [process.argv[0], 'announce', ...flags];
   hands[name] = (await import(`./check_drive_trips.mjs?${name}`)).ride;
 }
@@ -106,12 +106,13 @@ const show = (title, calls, most) => {
 const all = async (title, options, stations = Infinity) => {
   const calls = [];
   for (const id of dirIds) calls.push(...await trip(`${title} ${id}`, id, usual(id), { to: Math.min(stations, (await loadTrack(id)).legs.length) }, options));
-  return show(title, calls, true);
+  return show(title, calls, !/fast|half/.test(options.hand));   // 快轉時一站只剩二十幾秒，後面的語言會省掉；每站至少一句由 trip() 看
 };
 await all('全部路線', {});
 await all('照指示開', { hand: 'guided' }, 3);
 await all('自己停車', { hand: 'own' }, 3);
 await all('邊開邊快轉', { hand: 'fast' }, 3);
+await all('邊開邊快轉 4 倍', { hand: 'half' }, 3);
 
 // 最短的站間：四種語言、六種語言都要有國語，其他的從後面省
 const spans = [];

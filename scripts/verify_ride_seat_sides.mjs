@@ -4,11 +4,12 @@
 //   node scripts/verify_ride_seat_sides.mjs            全部，約 10 秒
 //   node scripts/verify_ride_seat_sides.mjs --list     每個方向印一行
 //
-// 查三件事：
+// 查四件事：
 //   一、車門開的那一側，平面上有月台。
 //   二、同一站兩個方向的車，在平面上隔幾公尺，跟列車視角的兩股差不多。島式月台兩面都有邊，換側換反了第一項看不出來，
 //       但兩股會離得太近或太遠；車配到別座月台也是。
 //   三、開頁坐下的地方，離車停的地方不遠，車來了眼前看得到。
+//   四、捷運車廂顯示器要的站名與「現在第幾站」對得上，包括停在起點站等發車、前面沒有站的車。這裡出錯，月台上就上不了車。
 // 車門側由列車視角決定（車包的站模、joint.mjs、停點表 stops90-data.js、joints.js），月台由 seat/plans/ 決定，兩邊分開改，
 // 各自的檢查都會過，合在一起才會開錯側，而且不會有錯誤訊息。
 // 兩邊都直接執行產品自己的程式：側別走 loadPlatforms()，月台走 plans.mjs 的 turned() 與 planFor()。
@@ -55,6 +56,21 @@ for (const [code, L] of rows) L.forEach((A, n) => { for (const B of L.slice(n + 
   const own = cab.line(A.line), q = project(own, ...cab.line(B.line).at(B.s).slice(0, 2), A.s, 400).x, drawn = A.way * (B.y - A.y), off = Math.abs(drawn - q);
   if (off > (KNOWN[code]?.[0] ?? LANE)) bad.push(`${A.tag}：跟從${B.from}來的那一股，平面上隔 ${drawn.toFixed(1)} 公尺，列車視角隔 ${q.toFixed(1)} 公尺（正的在右邊）`);
 } });
+// 四、直接執行 ride/seat.js 的 course() 與 ticket()
+{
+  const src = fs.readFileSync(path.join(ROOT, 'ride/seat.js'), 'utf8'), cut = (head, tail) => { const a = src.indexOf(head), b = src.indexOf(tail, a); if (a < 0 || b < 0) throw Error('ride/seat.js 找不到 ' + head); return src.slice(a, b + tail.length); };
+  const run = new Function('ln', 'train', 'at', `const wrap = (ln, i) => ln.loop ? (i % ln.stations.length + ln.stations.length) % ln.stations.length : i, runOf = () => 90, dwellOf = () => 25, p = {name: ln.stations[at].name};
+    ${cut('function course(ln, train) {', '\n  }\n')}
+    const c = course(ln, train), h = c.calls.find(x => wrap(ln, x.i) === at), rec = {key: 'k', next: [{key: 'k', in: 0, dep: 9}], hits: new Map(), calls: new Map([['k', {ln, c, h, term: ''}]])}, seat = () => null;
+    ${cut('function ticket(base, rate) {', '\n    }\n')}
+    return ticket(0, 1);`);
+  const N = 5, line = loop => ({loop, stations: [...'甲乙丙丁戊'].map(name => ({name}))});
+  for (const [loop, way, at] of [[0, 2, 0], [0, 2, 2], [0, 1, N - 1], [0, 1, 2], [1, 2, 0], [1, 1, N - 1]]) {
+    const step = way === 2 ? 1 : -1, tag = `捷運車廂顯示器（${loop ? '環狀' : '直線'}、${step > 0 ? '往後' : '往前'}、停在第 ${at + 1} 站）`;
+    let t = null, why = ''; try { t = run(line(!!loop), {direction: way, destinationStationIndex: loop ? at + step * 3 : step > 0 ? N - 1 : 0, trajectory: [{progress: at, epoch: 0, stateAfter: 'dwell'}, {progress: at, epoch: 9, stateAfter: 'running'}]}, at); } catch (e) { why = '：' + e.message; }
+    if (t?.stops[t.here]?.name !== line().stations[at].name || t.stops.some(s => !s.name)) bad.push(`${tag}寫不出這一站${why}，月台上會上不了車（改 ride/seat.js 的 ticket()）`);
+  }
+}
 for (const m of bad) console.error('✗ ' + m);
 console.log(`到月台坐坐（台鐵）車門側與座位：查了 ${legs.length} 個方向、${pairs} 對股道，不合 ${bad.length}；沒有自己平面 ${none}、平面照車門側擺 ${other}`);
 if (good < 300) { console.error('✗ 查到的方向太少，讀資料的地方可能變了'); process.exitCode = 1; }

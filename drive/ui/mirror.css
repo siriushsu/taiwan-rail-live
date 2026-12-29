@@ -83,3 +83,6 @@
   :root:is([data-mr=small], [data-mr=big]):has(.sc:not([hidden])) { --mw: clamp(130px, calc((100dvh - max(8px, var(--sa-t)) - 60px - var(--m3, 56px) - var(--dock) - 18px) * 1.77), calc(100vw - 2 * var(--edge) - 52px)); }
   :root:is([data-mr=small], [data-mr=big]):has(.sc:not([hidden])) .dg-sign, :root:has(.sc:not([hidden])):has(.ds-note:not([hidden])) .mr { visibility: hidden; }   /* 短訊息出來的兩三秒先給它 */
 }
+/* 車廂小畫面（ui/cabin.js）：位置同後照鏡。左上角寫乘客的狀況，穩下來就換成平常的底色，停站指示開著也照寫 */
+:root .cb .mr-left { display: block; }
+.cb[data-level="0"] .mr-left { background: rgba(12, 20, 36, .82); }

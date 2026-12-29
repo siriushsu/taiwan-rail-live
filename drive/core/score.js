@@ -34,6 +34,7 @@ const COOLDOWN = 8;          // 同一件事在這幾秒內只記一次
 const OVER_KMH = 3, OVER_S = 2;
 const COMFORT_A = 1.2, COMFORT_J = 0.9, COMFORT_STOP = 0.45;
 const REST = 0.02;
+const UNREST = { stagger: [8, 24], tumble: [25, 60] };   // 速限關掉的不算超速，改看乘客：站不穩、摔倒一次各扣平穩幾分，最多幾分
 const NEAR = 150;            // 離停車點這麼近停下來又動，才算挪
 const SPAN = 240;            // 站間開得比這久，晃動照時間攤：路長加減速的次數本來就多
 const CALLS = 10;            // 確認呼喚、回應號訊一次積分加 1%，最多加這麼多
@@ -71,12 +72,12 @@ export function createScore({ run = {}, assist = 'standard', loco = false, free 
   let cur = from?.cur ? { ...from.cur, rules: new Map(from.cur.rules) } : null, prev = null, last = null, failed = false, ended = false;
   let { cap = 100, distance = 0, t = 0, calls = 0 } = from ?? {};
   const lastHit = new Map(from?.hits);
-  let overFor = 0;
+  let overFor = 0, loose = !!from?.loose;                  // loose：這趟有一段是關掉速限開的
 
   const near = (rest) => !!rest && !rest.red && Math.abs(rest.toStop) < NEAR;   // 在停車點附近停下來，不是等紅燈
   const newLeg = (snap) => ({
     index: snap.leg.index, leg: snap.leg, moved: 0, done: false, rest: null, late: null,
-    rules: new Map(), sec: 0, accel: 0, jerk: 0, jolt: 0, emergency: 0, first: null, moves: 0, saved: 0, cue: null, froze: false, greet: 0, missed: 0, t0: null, t1: 0, due: null,
+    rules: new Map(), sec: 0, accel: 0, jerk: 0, jolt: 0, emergency: 0, stagger: 0, tumble: 0, first: null, moves: 0, saved: 0, cue: null, froze: false, greet: 0, missed: 0, t0: null, t1: 0, due: null,
   });
 
   function violate(code) {
@@ -111,7 +112,7 @@ export function createScore({ run = {}, assist = 'standard', loco = false, free 
       if (points >= 0.5) deductions.push({ item, code, points: round(points), vars: { n } });
     };
     const scores = { stop: null, time: null, smooth: null, rules: null, ...(pedals && { greet: null }) };
-    if (free) Object.assign(cur, { accel: 0, jerk: 0, jolt: 0, emergency: 0 });
+    if (free) Object.assign(cur, { accel: 0, jerk: 0, jolt: 0, emergency: 0, stagger: 0, tumble: 0 });
 
     if (kind !== 'partial' && stopsHere) {
       scores.stop = error === null ? 0 : stopScore(error, tol);
@@ -126,11 +127,14 @@ export function createScore({ run = {}, assist = 'standard', loco = false, free 
 
     const share = Math.min(1, SPAN / cur.sec) || 1, accel = Math.min(50, cur.accel * share * 12), jerk = Math.min(30, cur.jerk * share * 8);
     const jolt = Math.min(40, cur.jolt), eb = Math.min(60, cur.emergency * 25);
-    scores.smooth = clamp(100 - accel - jerk - jolt - eb);
+    const [stagger, tumble] = ['stagger', 'tumble'].map((k) => Math.min(UNREST[k][1], (cur[k] || 0) * UNREST[k][0]));
+    scores.smooth = clamp(100 - accel - jerk - jolt - eb - stagger - tumble);
     add('smooth', 'accel', accel, cur.accel.toFixed(1));
     add('smooth', 'jerk', jerk, cur.jerk.toFixed(1));
     add('smooth', 'jolt', jolt, 1);
     add('smooth', 'hardstop', eb, cur.emergency);
+    add('smooth', 'stagger', stagger, cur.stagger);
+    add('smooth', 'tumble', tumble, cur.tumble);
 
     let lost = 0;
     for (const [code, n] of cur.rules) {
@@ -193,7 +197,8 @@ export function createScore({ run = {}, assist = 'standard', loco = false, free 
     const pen = snap.safety?.penalty;
     if (pen && pen !== prev?.safety?.penalty && !OWNED.test(snap.safety.reason)) violate(pen === 'emergency' ? 'penaltyEmergency' : 'penaltyService');
 
-    overFor = snap.limit?.now > 0 && v * 3.6 > snap.limit.now + OVER_KMH ? overFor + dt : 0;
+    loose ||= !!snap.safety?.loose;
+    overFor = !snap.safety?.loose && snap.limit?.now > 0 && v * 3.6 > snap.limit.now + OVER_KMH ? overFor + dt : 0;
     if (overFor >= OVER_S) { violate('overspeed'); overFor = 0; lastHit.set('overspeed', t); }
 
     const g = prev?.signal;
@@ -229,7 +234,8 @@ export function createScore({ run = {}, assist = 'standard', loco = false, free 
   function event(type, data = {}) {
     if (type === 'violation') violate(data.kind);
     else if (type === 'penalty') OWNED.test(data.reason) || violate(data.level === 'emergency' || data.penalty === 'emergency' ? 'penaltyEmergency' : 'penaltyService');
-    else if (type === 'overspeed') violate('overspeed');
+    else if (type === 'overspeed') data.loose || violate('overspeed');
+    else if (UNREST[type]) { if (cur && !cur.done && data.loose) cur[type] = (cur[type] || 0) + 1; }
     else if (type === 'depart' && data.early > 5) violate('early');
     else if (type === 'call' || type === 'answer') calls++;
     else if (type === 'cue') { if (cur && !cur.done) cur.cue ??= data.late; }   // 後面補按的不算
@@ -285,16 +291,16 @@ export function createScore({ run = {}, assist = 'standard', loco = false, free 
     const bonus = Math.min(CALLS, calls);
     return {
       total, grade: gradeOf(total), mark: markOf(total), points: Math.round(total * multiplier * (1 + bonus / 100)), multiplier, assist: level, calls, bonus,
-      items, greet: met, failed, complete: stops.length > 0 && !failed, distance: Math.round(distance),
+      items, greet: met, failed, loose, complete: stops.length > 0 && !failed, distance: Math.round(distance),
       gap: easy && ended && !failed && stops.every((s) => !s.stops || s.error !== null) ? stops.reduce((sum, s) => sum + (s.gap ?? 0), 0) : null,
       stops: stops.slice(), deductions: [...sums.values()].sort((p, q) => q.points - p.points),
     };
   }
 
-  /** 本週挑戰邊開邊看的：停好的站，和這一段開了幾秒 */
-  const live = () => ({ stops, secs: cur && !cur.done && cur.t0 !== null ? cur.t1 - cur.t0 : 0 });
+  /** 邊開邊看的：停好的站、這一段開了幾秒、犯了哪些規 */
+  const live = () => ({ stops, bad: cur && !cur.done ? [...cur.rules.keys()] : [], secs: cur && !cur.done && cur.t0 !== null ? cur.t1 - cur.t0 : 0 });
 
-  const save = () => ({ stops, met, cap, distance, t, calls, hits: [...lastHit], cur: cur && { ...cur, rules: [...cur.rules] } });
+  const save = () => ({ stops, met, cap, distance, t, calls, loose, hits: [...lastHit], cur: cur && { ...cur, rules: [...cur.rules] } });
 
   return { feed, event, live, save, stopResult: () => stops.at(-1) ?? null, froze: () => !!cur?.froze, result };
 }

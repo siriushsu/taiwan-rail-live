@@ -16,8 +16,8 @@ export function railsKey(rails) {
 
 export function applyRailPatch(p, rails) {
   if (!p || p.key !== railsKey(rails)) return rails;
-  const drop = new Set(p.drop), moved = new Set((p.piers || []).map(q => String(q.way))), before = rails.tracks;
-  rails.tracks = rails.tracks.filter(t => t.system !== 'tra_sched' || !drop.has(String(t.way))).concat(p.add.map(({ s, p: at, ...t }) => {
+  const drop = new Set(p.drop), moved = new Set((p.piers || []).map(q => String(q.way))), before = rails.tracks, has = new Set(before.map(t => t.system + '|' + t.way));
+  rails.tracks = rails.tracks.filter(t => t.system !== 'tra_sched' || !drop.has(String(t.way))).concat(p.add.filter(t => !t.system || !has.has(t.system + '|' + t.way)).map(({ s, p: at, ...t }) => { // 帶 system 的是捷運新補的股道，圖磚重烘後自己有了就不加
     const full = []; // [x, y, 軌頂, 里程]
     for (let i = 0; i < at.length; i += 3) { // 直線上省掉的點補回來，每 10 公尺一點，跟圖磚一樣
       const from = at.slice(i - 3, i), L = i ? Math.hypot(at[i] - from[0], at[i + 1] - from[1]) : 0, n = Math.max(1, Math.ceil(L / 10 - .01));
@@ -27,6 +27,7 @@ export function applyRailPatch(p, rails) {
     return { system: 'tra_sched', gauge: 1067, elevated: false, ...t, p: full };
   }));
   rails.platformShift = platformShift(before, rails.tracks, p.near);
+  if (p.plat) rails.platformShift = Object.assign(rails.platformShift || (() => null), { plat: p.plat });
   if (moved.size) rails.piers = rails.piers.filter(q => !moved.has(String(q.way))).concat(p.piers);
   for (const [x, y, row] of p.lx || []) {
     const i = rails.levelCrossings.findIndex(c => Math.abs(c[0] - x) < .1 && Math.abs(c[1] - y) < .1);
@@ -92,7 +93,24 @@ const WHOLE = { 'tra-xinying': /^rear/, 'tra-nanping': /^main/, 'tra-wanrong': /
 const STAY = { 'tra-xinying': [284.8, 472.3, 8], 'tra-sicheng': [735.3, 638, 5], 'tra-xinpu': [280.2, 5.9, 3], 'tra-tongxiao': [1071.7, 1009.8, 4],
   'tra-yuanli': [876.3, 784.6, 5], 'tra-neili': [850, 512, 60], 'tra-guishan': [1082.6, 969.6, 1.7] };
 // 月台與跨在月台上的天橋（platform-*、bridge-*）照股道搬，WHOLE 的站房整棟搬；別的部件也用到的頂點不動
+// 捷運站的月台、雨棚照修正檔給的橫斷面換位置。part＝部件，或「部件/名稱」；一列＝原本幾個點接著新的幾個點，中間照比例，最外側以外平移
+function setCross(part, rows, parts, pos, index) {
+  const seen = new Set(), m = rows[0].length / 4;
+  for (const g of parts) if (g.component === part || g.component + '/' + g.name === part) for (let i = g.start; i < g.start + g.count; i++) seen.add(index[i]);
+  for (const v of seen) {
+    const x = pos[v * 3], y = pos[v * 3 + 1], mid = r => [(r[0] + r[m * 2 - 2]) / 2, (r[1] + r[m * 2 - 1]) / 2]; let best = Infinity, r = null;
+    for (let i = 1; i < rows.length; i++) {
+      const p = rows[i - 1], q = rows[i], [ax, ay] = mid(p), [bx, by] = mid(q), dx = bx - ax, dy = by - ay, f = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(ax + f * dx - x, ay + f * dy - y);
+      if (d < best) { best = d; r = p.map((n, j) => n + (q[j] - n) * f); }
+    }
+    let k = 0, t = 0;
+    for (; k < m - 1; k++) { const dx = r[k * 2 + 2] - r[k * 2], dy = r[k * 2 + 3] - r[k * 2 + 1]; t = ((x - r[k * 2]) * dx + (y - r[k * 2 + 1]) * dy) / (dx * dx + dy * dy || 1); if (t <= 1 || k === m - 2) break; }
+    t = Math.max(0, Math.min(1, t));
+    for (const i of [0, 1]) pos[v * 3 + i] += [0, m].map(o => r[(k + o) * 2 + i] + (r[(k + o) * 2 + 2 + i] - r[(k + o) * 2 + i]) * t).reduce((a, b) => b - a);
+  }
+}
 export function movePlatforms(site, parts, pos, index) {
+  for (const [part, rows] of site.platformShift?.plat?.[site.id] || []) setCross(part, rows, parts, pos, index);
   if (!site.platformShift || !/^tra-/.test(site.id)) return;
   const mine = new Set(), whole = new Set(), others = new Set(), box = [Infinity, Infinity, -Infinity, -Infinity], [sx, sy, sr] = STAY[site.id] || [0, 0, 0];
   for (const g of parts) for (let i = g.start; i < g.start + g.count; i++) {

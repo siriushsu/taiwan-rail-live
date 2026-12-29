@@ -1,11 +1,13 @@
 // 自製列車「自己開」：機務段（index.html 的 ownTrainDrive）把那列車與這一趟放在 sessionStorage，這裡換成開列車的設定，開完把里程記回那列車。
-// 一份 mine：{ id, name, modelId, design, sys, stops 停站表, to 開到第幾站, now 正在路上時的位置, map 從地圖的跟車面板來的 }；沒排班的車沒有停站表，改帶 free: { line, from, to }。
+// 一份 mine：{ id, name, modelId, design, sys, stops 停站表, to 開到第幾站, now 正在路上時的位置, map 從地圖的跟車面板來的, garage 從車庫進的機務段 }；沒排班的車沒有停站表，改帶 free: { line, from, to }。
 import { byNames, network, today } from './services.js';
 import { takeover } from './takeover.js';
 import { register } from '../i18n/index.js';
+import { inApp } from './app.js';
 
 const TICKET = 'railisland.drive.mine', LOG = 'railisland.drive.mine.log';
 const HOME = ['回機務段', 'Back to depot', '機務段に戻る', '기관구로'];
+const MAP = { say: ['回地圖', 'Back to map', '地図に戻る', '지도로 돌아가기'], sure: ['回地圖？', 'Go back to the map?', '地図に戻りますか？', '지도로 돌아갈까요?'] };
 const SPELL = 600;                                       // 往下開：一次大約開幾秒，停靠站收尾
 
 /** 停站表對到車窗的路線；有一段對不上就回 null，不能照班表開 */
@@ -26,7 +28,16 @@ const span = (service, first, last) => {
 
 /** 從機務段開出來的，離開的鈕寫「回機務段」 */
 export const signHome = (mine) => { if (!mine.map) register({ 'intro.back': HOME, 'main.back': HOME, 'result.back': HOME }); };
+/** 在網頁上從地圖開出來的，離開的鈕寫「回地圖」，回到出發時那一頁。App 自己收，不走這裡 */
+export const signMap = () => register({ 'intro.back': MAP.say, 'main.back': MAP.say, 'main.sure.back': MAP.sure, 'result.back': MAP.say });
+export function mapHome() {
+  signMap();
+  let url; try { url = new URL(sessionStorage.getItem('railisland.drive.map')); } catch { /* 沒記到就開地圖首頁 */ }
+  return { toMap: true, back: url?.origin === location.origin ? url.href : new URL('../', location.href.split('?')[0]).href };
+}
 
+/** 從選單挑的：車外那一頁照票上的塗裝畫，出發時寫好 */
+export const carry = (mine) => { try { sessionStorage.setItem(TICKET, JSON.stringify(mine)); } catch { /* 存不了就畫原廠的樣子 */ } };
 const ticket = () => { try { return JSON.parse(sessionStorage.getItem(TICKET)); } catch { return null; } };
 /** 自己的列車網址都一樣，看票才知道是不是同一趟 */
 export const sameTrip = (mine) => JSON.stringify(ticket()) === JSON.stringify(mine);
@@ -36,7 +47,7 @@ export async function mineConfig() {
   const mine = ticket();
   if (!mine?.id || !mine.modelId) return null;
   signHome(mine);
-  const base = { ...PLAIN, mine, vehicleId: mine.modelId, date: today(), back: mine.map ? null : new URL(`../?garage=depot&own=${encodeURIComponent(mine.id)}`, location.href.split('?')[0]).href };
+  const base = { ...PLAIN, mine, vehicleId: mine.modelId, date: today(), ...(!mine.map ? { back: new URL(`../?garage=depot&own=${encodeURIComponent(mine.id)}${mine.garage ? '&via=garage' : ''}`, location.href.split('?')[0]).href } : inApp ? { back: null } : mapHome()) };
   if (mine.free) {
     const { line, from, to } = mine.free, d = new Date(Date.now() + 288e5);   // 臺灣時間現在幾點，就幾點開
     return { ...base, mode: 'free', dirId: line, fromStop: from, toStop: to, startSec: d.getUTCHours() * 3600 + d.getUTCMinutes() * 60 };

@@ -57,6 +57,7 @@ export function createMirror(host, { vehicle, scene, radio }) {
       const far = on && stops && toStop * way > 0 && toStop * way < 1000 ? `${Math.round(toStop * way)} m` : '';
       if (far !== words) left.textContent = words = far;
       hide(left, !far);
+      return on && !folded;                              // 位置讓給它（ui/cabin.js）
     },
     destroy() {
       scene?.mirror?.(null);

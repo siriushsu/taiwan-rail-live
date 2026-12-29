@@ -10,16 +10,19 @@
   const FILES = ['base', 'emu-classic', 'emu-modern', 'railcar', 'diesel-loco', 'electric-loco', 'steam', 'metro', 'driverless', 'lrt'];   // 後面的蓋過前面的
   const RAD = Math.PI/180;
   const smooth = (x, a, b) => { x = clamp((x - a)/(b - a)); return x*x*(3 - 2*x); };
-  let T;
-  const three = import(new URL('three.js', document.baseURI).href).then(m => T = m);
+  // 設計頁只拿駕駛室來看：給自己那一份 three，現成車款的駕駛室不載，把手也不接
+  let T = window.DriveCabSolo;
+  const solo = !!T, three = solo ? null : import(new URL('three.js', document.baseURI).href).then(m => T = m);
   const specs = {};
-  const files = Promise.all(FILES.map(name => new Promise(done => {
+  const here = document.currentScript.src;
+  const load = name => new Promise(done => {
     const tag = document.createElement('script');
-    tag.src = new URL(`cabs/${name}.js`, document.currentScript.src).href;
+    tag.src = new URL(`cabs/${name}.js`, here).href;
     tag.async = false;
     tag.onload = tag.onerror = done;
     document.head.append(tag);
-  })));
+  });
+  const files = solo ? null : Promise.all(FILES.map(load));
 
   // ── 牆面 ──
   // edge 是逆時針外框、holes 是開口輪廓，at(u, v) 給出位置。法線朝 u×v，flip 反過來。
@@ -187,11 +190,14 @@
   const LISTS = {blocks:'block', plates:'plate', pipes:'pipe', rails:'rail', rounds:'round', seats:'seat', phones:'phone', prints:'print', labels:'label',
     screws:'screws', gauges:'gauge', screens:'screen', lamps:'lamp', keys:'key', levers:'lever'};
   const find = id => { let spec = specs[id]; while (typeof spec === 'string') spec = specs[spec]; return spec; };
+  // 自製列車的 id 是 own: 加上設計內容，規格由 cabs/own.js 當場組出來，用到才載入
+  let homemade;
+  const own = async id => { await (homemade ??= load('own')); return window.DriveCab.own(JSON.parse(id.slice(4))); };
   async function make(id) {
     await Promise.all([three, files]);
-    const spec = find(id);
+    const spec = id.startsWith('own:') ? await own(id) : find(id);
     if (!spec) return null;
-    const b = new Maker(T, {vmax:spec.vmax});
+    const b = new Maker(T, {vmax:spec.vmax, tint:spec.tint});
     Object.assign(b, {id, spec});
     room(b, spec);
     if (spec.desk) desk(b, spec.desk, spec);
@@ -539,7 +545,7 @@
     // 放開之後還有一個失去指標的事件要攔
     if (e.type === 'lostpointercapture') hands.delete(e.pointerId); else setTimeout(() => { if (hands.get(e.pointerId) === h) hands.delete(e.pointerId); });
   }
-  for (const [type, fn] of Object.entries(ears)) addEventListener(type, e => { try { fn(e); } catch (err) { console.error('[drive-cab]', err); hands.delete(e.pointerId); } }, {capture:true, passive:false});
+  if (!solo) for (const [type, fn] of Object.entries(ears)) addEventListener(type, e => { try { fn(e); } catch (err) { console.error('[drive-cab]', err); hands.delete(e.pointerId); } }, {capture:true, passive:false});
   addEventListener('pointerout', e => { if (hover && !e.relatedTarget && !hands.size) glow(null); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); });
 
@@ -653,6 +659,7 @@
     reach(cab, eye, height) { view = {cab, eye, height}; },   // 預覽頁自己畫駕駛室時，告訴這裡是哪一間、哪一台相機
     async list() { await files; return Object.keys(specs); },
     get now() { return now; },
+    get fed() { return fed; },
     get holding() { return holding; },
   };
 })();

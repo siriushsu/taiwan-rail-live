@@ -72,7 +72,7 @@ export function createRiders() {
       if (phone && side === 'l' && hold > .9 && !P.clip.stride) screen = 1;
     }
     r.scr = still ? +(screen === 1) : clamp((r.scr || 0) + (screen === 1 ? dt : -dt) * 1.4); r.nod = still ? nod : (r.nod || 0) + (nod - (r.nod || 0)) * Math.min(1, dt * 2); r.look = still ? look : (r.look || 0) + (look - (r.look || 0)) * Math.min(1, dt * 1.6);
-    for (const [k, v] of [['roll', roll], ['bend', bend], ['tip', tip]]) r[k] = still ? v : (r[k] || 0) + (v - (r[k] || 0)) * Math.min(1, dt * 2); P.roll = r.roll; P.torso = r.bend || r.tip ? [r.bend, r.tip] : null; const meal = r.dish && r.kind === 'eat' && q > .999; r.eat = still ? +!!meal : clamp(r.eat + (meal ? dt : -dt) * 1.2);
+    for (const [k, v] of [['roll', roll], ['bend', bend], ['tip', tip]]) r[k] = still ? v : (r[k] || 0) + (v - (r[k] || 0)) * Math.min(1, dt * 2); P.roll = r.roll; const g = !outside && O && window.DriveScene?.jolt || 0; P.torso = r.bend || r.tip || g ? [r.bend + Math.sin(a) * g * .2, r.tip + Math.cos(a) * g * .18] : null; /* 自己開的車過彎太猛：人往外側歪 */ const meal = r.dish && r.kind === 'eat' && q > .999; r.eat = still ? +!!meal : clamp(r.eat + (meal ? dt : -dt) * 1.2);
     const glance = r.scr * (1 - ease(clamp(Math.sin(r.t * .23 + r.n) * 6 - 5))); P.nod = r.nod + .4 * glance; P.gaze = r.look;
     r.fone.visible = r.scr > .7 || screen === 2 && P.fade > .8;
     // 遠的人少算幾次；背後看不到的不算

@@ -243,7 +243,7 @@
     state._transition = true; state._traAt = performance.now();
     document.body.classList.add('en1-fly');
     r.api = { get k() { return r.k; }, get active() { return run === r; }, get nose() { return r.last; }, home: r.home,
-      hold, seat, leave: x => leave(r, x), box: () => m.getContainer().getBoundingClientRect() };
+      hold, seat, leave: x => leave(r, x), cut: () => end(r), box: () => m.getContainer().getBoundingClientRect() };
     r.raf = requestAnimationFrame(frame);
     return r.api;
   }

@@ -255,7 +255,7 @@ function roam({ vehicle, run, card: host, trip, ride, win, score, say, config })
   let was = null, own = 0, idle = 0, age = 1, at = run.legs[0];
   const look = skies({ run, trip, ride, win }), number = h('strong');
   const root = host.appendChild(card('roam', h('p', { class: 'fm-far' }, h('small', null, run.lap ? t('roam.lap', { n: sum.laps + 1 }) : t('free.km')), number), h('div', { class: 'fm-row' }, toggle('keep', store('drive.keep') !== '0', (on) => { trip.keep(on); store('drive.keep', on ? '1' : '0'); }), look.keys)));
-  const save = () => book.set('roam', 'now', { dirId: at.dirId, stop: at.legIndex, car: vehicle.id });
+  const save = () => book.set('roam', 'now', { dirId: at.dirId, stop: at.legIndex, car: vehicle.id, ...(config.mine && { own: config.mine.id }) });
   save();
   if (config.tally) say(run.lap && sum.laps ? t('roam.lapped', { n: sum.laps }) : t('roam.turned', { s: stationName(run.legs.at(-1).to) }), 'good');
   return {

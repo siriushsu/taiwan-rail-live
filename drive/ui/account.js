@@ -4,9 +4,10 @@ import { GROUPS } from '../data/unlocks.js';
 import { VEHICLES, byId } from '../data/vehicles.js';
 import { t } from '../i18n/index.js';
 import { h, bits, picture } from './menu.js';
-import { inApp, post } from '../core/app.js';
+import { boot, inApp, post } from '../core/app.js';
 
 const STORES = [['App Store', 'https://apps.apple.com/tw/app/id6792673516'], ['Google Play', 'https://play.google.com/store/apps/details?id=tw.railisland.app']];
+const EARN = GROUPS.reduce((n, g) => n + g.cars.length, 0);   // 要靠玩解鎖的有幾款
 const COVER = ['tengyun', 'ck101', 'shay31'];   // 這頁在介紹通行證，只放老蒸汽機車，不拿現役車和觀光列車當招牌
 
 // 登入狀態變了就重畫這一塊，鍵盤焦點留在裡面
@@ -58,9 +59,11 @@ export function accountPage(app) {
   return [
     h('section', { class: 'dm-hard dm-pass' }, h('div', { class: 'dm-cover' }, COVER.map((id) => picture(byId(id)))), h('dl', null, gift('cars', VEHICLES.length), gift('log'), gift('music'))),
     live(h('section', { class: 'dm-sign', role: 'status', tabindex: '-1' }), () => door(app)),
-    live(h('div', null), () => account.pass ? [] : [
-      h('p', { class: 'dm-note dm-mid' }, bits(t('account.free', { n: GROUPS.reduce((n, g) => n + g.cars.length, 0) }))),
-      !inApp && h('p', { class: 'dm-links dm-buy' }, h('span', null, t('account.buy')), h('span', null, STORES.map(([name, href]) => h('a', { href, target: '_blank', rel: 'noopener' }, name)))),
+    live(h('div', null), () => [
+      !account.pass && h('p', { class: 'dm-note dm-mid' }, bits(t('account.free', { n: EARN }))),
+      // 舊版 App 開頁時沒給車庫的車，在那裡開不了，就不提
+      h('p', { class: 'dm-note dm-mid' }, bits(t(inApp && !boot.garage ? 'account.after.app' : 'account.after', { n: VEHICLES.length - EARN }))),
+      !account.pass && !inApp && h('p', { class: 'dm-links dm-buy' }, h('span', null, t('account.buy')), h('span', null, STORES.map(([name, href]) => h('a', { href, target: '_blank', rel: 'noopener' }, name)))),
     ]),
   ];
 }

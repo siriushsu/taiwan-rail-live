@@ -43,6 +43,12 @@ for (const model of Object.keys(PARTS)) for (const coach of LOCO.includes(model)
   }
 }
 globalThis.fetch = read9;
+// 蒸汽機車都要冒煙：outside.js 的 STEAM 要跟有煙囪資料的車款一致，每一款都要寫煙囪口在哪裡
+const steam = outside.match(/STEAM = \/\^\(([\w|]+)\)\$\//)?.[1].split('|'), { isSteam } = await import(RUN + 'modules/outside/smoke.mjs');
+if (!steam) stop('outside.js 的蒸汽機車名單找不到，寫法可能改了');
+for (const c of new Set([...steam, ...CARS].filter(c => steam.includes(c) !== isSteam(c)))) bad.push(`${c} 的煙對不上（outside.js 的 STEAM、shed-steam.mjs、shed-small.mjs）`);
+const { steams } = await import(RUN + 'modules/outside/shed-steam.mjs'), { smalls } = await import(RUN + 'modules/outside/shed-small.mjs');
+for (const [c, make] of Object.entries({ ...steams, ...smalls })) if (make({ i: 0 }).chimney?.length !== 4) bad.push(`${c} 沒寫煙囪口的位置（chimney）`);
 // 車外看得到駕駛室：每一款都要有自己的駕駛室檔，內容跟開列車的駕駛室同步
 const { CAB_OF } = await import(RUN + 'modules/outside/cab-kit.mjs');
 for (const c of CARS) if (!CAB_OF[c] || !fs.existsSync(`${RUN}modules/outside/cabs/${CAB_OF[c]}.bin`)) bad.push(`${c} 沒有駕駛室（cab-kit.mjs 的 CAB_OF，補完跑 scripts/build_outside_cabs.mjs）`);

@@ -39,7 +39,7 @@
     };
   }
   function chipHTML(r, i) {
-    const sub = r.state === 'out' ? tr('出勤中') : r.state === 'empty' ? tr('停一列車') : r.parked ? tr('停在車庫') : tr('{time} 開', { time: r.time }), name = r.modelId ? nameOf(r) : tr('空股');
+    const sub = r.state === 'out' ? tr('出勤中') : r.state === 'empty' ? tr('停一列車') : r.parked ? tr('停在機務段') : tr('{time} 開', { time: r.time }), name = r.modelId ? nameOf(r) : tr('空股');
     const cls = r.state === 'home' ? '' : r.state;
     return `<button class="md-chip ${cls}" type="button" data-i="${i}"><i>${r.n}</i><b class="${[...name].length > 4 ? 'long' : ''}" data-i18n-skip>${esc(name)}</b><small>${esc(sub)}</small></button>`;
   }
@@ -66,7 +66,7 @@
     const models = r.block === 'pass_required' ? [] : host.models();
     const body = r.block === 'pass_required' ? `<p class="md-lead">${esc(tr('挑一款車停進來。不用排班，之後想開再開。'))}</p>`
       : models.length ? `<p class="md-lead">${esc(tr('挑一款車停進來。不用排班，之後想開再開。'))}</p><div class="md-models">${models.map(m => `<button type="button" data-a="park" data-k="${esc(m.id)}">${esc(m.name)}</button>`).join('')}</div>`
-      : `<p class="md-lead">${esc(tr('車庫裡還沒有可以停進來的車。先到車庫看看怎麼收集。'))}</p>`;
+      : `<p class="md-lead">${esc(tr('這裡還沒有可以停進來的車。先到我的車庫看看怎麼收集。'))}</p>`;
     return frameHead(r) + `<div class="md-fb"><div class="md-nm"><h2>${esc(tr('這股還空著'))}</h2></div>${own}${body}</div>${r.block === 'pass_required' ? `<div class="md-ff"><button class="md-btn" type="button" data-a="pass">${esc(tr('開通行證才能發車'))}</button></div>` : ''}`;
   }
   function statsHTML(r) {
@@ -112,7 +112,7 @@
     if (r.issue) return tr('路線資料有變動，這列車要重新排才能上路。');
     if (r.demo) return tr('這是示範車。開通行證後可以停滿 12 股，每一列都有自己的首航日與里程。');
     if (r.block === 'pass_required') return tr('通行證到期了。車隊都還在，開通行證後回到地圖上跑。');
-    if (r.parked) return tr('沒有排班，只停在車庫，隨時可以開出去。');
+    if (r.parked) return tr('沒有排班，只停在機務段，隨時可以開出去。');
     return '';
   }
   function frameHTML(i) {
@@ -327,7 +327,7 @@
     dialog.classList.toggle('dark', host.dark());
     dialog.setAttribute('aria-label', tr('機務段'));
     dialog.innerHTML = `<canvas class="md-gl" tabindex="0" role="img" aria-label="${esc(tr('扇形車庫 3D 場景，點股道上的列車看特寫'))}"></canvas>
-      <header class="md-head"><b>${esc(tr('軌島機務段'))}</b><span class="md-fleet"></span><button class="md-exit" type="button" data-a="exit">${esc(tr('離開'))}</button></header>
+      <header class="md-head"><b>${esc(tr('軌島機務段'))}</b><span class="md-fleet"></span><button class="md-exit" type="button" data-a="exit">${esc(tr(host.exit ? '回車庫' : '回地圖'))}</button></header>
       <div class="md-ctl"><div class="md-seg" role="group" aria-label="${esc(tr('時間'))}">${PERIODS.map(([id, text]) => `<button type="button" data-period="${id}" aria-pressed="false">${esc(tr(text))}</button>`).join('')}</div>
         <div class="md-seg dd-ring" role="group" aria-label="${esc(tr('看哪幾股'))}"><button type="button" data-ring="-1" aria-pressed="true">${esc(tr('{a}–{b} 股', { a: 1, b: TRACKS / 2 }))}</button><button type="button" data-ring="1" aria-pressed="false">${esc(tr('{a}–{b} 股', { a: TRACKS / 2 + 1, b: TRACKS }))}</button></div></div>
       <section class="md-dock" aria-label="${esc(tr('選一列車'))}"><div class="md-dock-top"><b>${esc(tr('點一列車看特寫'))}</b><div class="md-sum" hidden><button class="md-lnk sm" type="button" data-a="achFleet">${esc(tr('車隊成就'))}</button><span></span></div></div><div class="md-chips"></div></section>

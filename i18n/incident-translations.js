@@ -4,7 +4,9 @@
   const messages = global.RAIL_I18N_MESSAGES || (global.RAIL_I18N_MESSAGES = {});
   messages.en = Object.assign(messages.en || {}, {
     '旅客回報：{title}': 'Passenger report: {title}',
-    '回報事故': 'Report an incident',
+    '車上或車站有狀況': 'Problem on board or at a station',
+    '車上有狀況': 'Problem on board',
+    '車站有狀況': 'Problem at the station',
     '旅客回報': 'Passenger report',
     '看詳情與回覆現況': 'Details and update',
     '列車或平交道事故': 'Train or level crossing accident',
@@ -88,7 +90,9 @@
   });
   messages.ja = Object.assign(messages.ja || {}, {
     '旅客回報：{title}': '乗客からの報告：{title}',
-    '回報事故': '事故を知らせる',
+    '車上或車站有狀況': '車内・駅のトラブル',
+    '車上有狀況': '車内のトラブル',
+    '車站有狀況': '駅のトラブル',
     '旅客回報': '乗客からの報告',
     '看詳情與回覆現況': '詳しく見る・状況を伝える',
     '列車或平交道事故': '列車・踏切の事故',
@@ -172,7 +176,9 @@
   });
   messages.ko = Object.assign(messages.ko || {}, {
     '旅客回報：{title}': '승객 제보: {title}',
-    '回報事故': '사고 제보',
+    '車上或車站有狀況': '차내 또는 역 문제',
+    '車上有狀況': '차내 문제',
+    '車站有狀況': '역 문제',
     '旅客回報': '승객 제보',
     '看詳情與回覆現況': '자세히 보기 및 상황 알리기',
     '列車或平交道事故': '열차 또는 건널목 사고',

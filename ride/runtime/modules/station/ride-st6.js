@@ -771,26 +771,150 @@
     }
     if (!I.length) return null; const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(P, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(U, 2)); g.setIndex(I); const o = new T.Mesh(g, art.material); o.name = "月台 背面"; return o;
   }
+  // ───────────────────────── 對面那座側式月台 ─────────────────────────
+  // 兩座側式月台夾著兩股軌道的站，圖包與專屬模型都只蓋自己停的這一座。對面那座拿自己這座繞兩股中間轉半圈擺過去，
+  // 前後左右跟著對面那股軌道走，彎的站才貼得準。上下疊的站（中和、橋和、中原）旁邊沒有同高的股道，不會蓋。
+  // 月台視角照各站平面圖自己蓋兩座，那邊不套。
+  const PAIRED = /^(mrt-(BR|R|Y)|tymc-A|tmrt-TG|krtc-KR)-/;
+  function facing(job) {
+    const { t, e, line } = job; if (SEAT || !PAIRED.test(t.id) || e.spec?.layout !== "side") return null;
+    const half = Math.max(e.cap || 0, 20) + 40, rows = [];
+    for (let s = e.s - half; s <= e.s + half; s += 2) {
+      const r = line.at(s), o = { s, x: r.x, y: r.y, z: r.z, c: r.c, n: r.n, gap: null, up: null };
+      for (const b of t.style.neighbors(s, t.style.crossSection(s))) { const J = -b.delta * e.side; if (J > 2.6 && J < 9.6 && Math.abs(b.y - r.y) < 1.6 && (o.gap == null || J < o.gap)) { o.gap = J; o.up = b.y - r.y; } }
+      rows.push(o);
+    }
+    // 月台這一段大半都找得到對面那股才算
+    if (rows.filter(r => r.gap && Math.abs(r.s - e.s) < half - 40).length * 2 < half - 40) return null;
+    smooth(rows, "gap", 4); smooth(rows, "up", 0); rows.forEach((r, i) => { const p = rows[Math.max(0, i - 1)], q = rows[Math.min(rows.length - 1, i + 1)]; r.bend = Math.abs(p.c * q.n - p.n * q.c) / (q.s - p.s);
+      // 對面那股軌道自己的方向：股道間距沿路在變的站，兩股並不平行
+      const k = e.side * (q.gap - p.gap) / (q.s - p.s), w = Math.hypot(1, k); r.c2 = (r.c - k * r.n) / w; r.n2 = (r.n + k * r.c) / w; });
+    const n = rows.length - 1, a = rows[0], b = rows[n], dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz, u = e.side;
+    // 世界座標換成 [里程, J]，寫進 q
+    const find = (x, z, q) => { let k = Math.round(clamp(((x - a.x) * dx + (z - a.z) * dz) / L2) * n), r, l; for (let i = 0; i < 5; i++) { r = rows[k]; l = -(x - r.x) * r.n - (z - r.z) * r.c; const m = clamp(k + Math.round(l / 2), 0, n); if (m === k) break; k = m; } q[0] = r.s + l; q[1] = u * ((x - r.x) * r.c - (z - r.z) * r.n); };
+    const at = (s, o) => { const v = (s - a.s) / 2, k = clamp(Math.floor(v), 0, n - 1), f = v - k, p = rows[k], q = rows[k + 1]; for (const w in p) o[w] = p[w] + (q[w] - p[w]) * f; return o; };
+    return { rows, find, at, flip: s => 2 * e.s - s };
+  }
+  // 換到下一段的時候，剛停的這一站會整座重蓋。兩段的座標只差一個平移、零件相同，到站時做好的對面月台直接搬過來，
+  // 不然換段那一格要重算幾十萬個頂點，手機會頓一下。只留最近一站：通用的與專屬模型各一份
+  const spare = new Map(), AXES = ["x", "y", "z"], first = m => { m.updateWorldMatrix(true, false); return new T.Vector3().fromBufferAttribute(m.geometry.attributes.position, 0).applyMatrix4(m.matrixWorld).toArray(); };
+  function* across2(job, meshes, add, now, kind) {
+    const { e, t } = job, o = job.face.at(e.s, {}), id = [t.id, e.spec?.code, e.spec?.name, e.side, e.d, e.w, e.cap, o.gap.toFixed(2), meshes.length].join("|"), old = kind && e === t.style.from && spare.get(kind);
+    if (old?.id === id && old.parts.every(q => { const m = meshes[q.k], g = m.geometry.attributes.position; return g.count === q.count && (m.isInstancedMesh ? m.count === q.many : Math.hypot(...first(m).map((v, k) => v - o[AXES[k]] - q.at[k])) < 1.5); })) {
+      spare.delete(kind);
+      for (const q of old.parts) {
+        const m = meshes[q.k];
+        if (m.isInstancedMesh) { put(m, q.out.map(([i, Z]) => { Z = Z.slice(); Z[12] += o.x - old.x; Z[13] += o.y - old.y; Z[14] += o.z - old.z; return [i, Z]; }), add); continue; }
+        skin(m, q, [q.O[0] + o.x - old.x, q.O[1] + o.y - old.y, q.O[2] + o.z - old.z], add);
+      }
+      job.info = { ...job.info, reuse: kind }; return;
+    }
+    const parts = []; yield* turn(job, meshes, add, now, parts);
+    if (kind && e === t.style.to) { for (const q of parts) if (q.O) q.at = first(meshes[q.k]).map((v, k) => v - o[AXES[k]]); spare.set(kind, { id, x: o.x, y: o.y, z: o.z, parts }); }
+  }
+  // 合併網格與一塊一塊的零件，各自做成對面那一份
+  function skin(m, q, O, add) {
+    const g = m.geometry, o = new T.BufferGeometry(), same = Object.keys(g.attributes).filter(k => k !== "position" && k !== "normal" && !(k === "uv" && q.uv)); for (const k of same) o.setAttribute(k, g.attributes[k]);
+    o.setAttribute("position", new T.BufferAttribute(q.P, 3)); if (q.R) o.setAttribute("normal", new T.BufferAttribute(q.R, 3)); if (q.uv) o.setAttribute("uv", new T.BufferAttribute(q.uv, 2)); o.setIndex(new T.BufferAttribute(q.keep, 1)); o.boundingSphere = new T.Sphere(new T.Vector3(...q.mid), q.r);
+    const x = new T.Mesh(o, m.material); x.name = "月台 對面"; x.userData.same = same; x.renderOrder = m.renderOrder; x.castShadow = m.castShadow; x.receiveShadow = m.receiveShadow; add(x, O);
+  }
+  function put(m, out, add) {
+    const x = new T.InstancedMesh(m.geometry, m.material, out.length), tone = new T.Color(), M = new T.Matrix4();
+    out.forEach(([i, Z], k) => { x.setMatrixAt(k, M.fromArray(Z)); if (m.instanceColor) { m.getColorAt(i, tone); x.setColorAt(k, tone); } });
+    x.name = "月台 對面"; x.renderOrder = m.renderOrder; x.castShadow = m.castShadow; x.receiveShadow = m.receiveShadow; add(x, null);
+  }
+  // meshes 是自己這座的零件；做好的交給 add。now 為真就一口氣做完，不然分幾格做
+  function* turn(job, meshes, add, now, parts) {
+    const { e } = job, F = job.face, { find, at, flip } = F, d = e.d, u = e.side, q = [0, 0], A = {}, B = {}, v = new T.Vector3(), M = new T.Matrix4(), E = M.elements, slab = job.t.kind(e.s) === 0, wall = [], lots = [];
+    // 先量自己的屋頂往軌道上方伸到哪裡：對面的屋頂接到那裡為止，兩片才不會交叉
+    let reach = 0;
+    for (const m of meshes) {
+      m.updateWorldMatrix(true, false); const w = m.matrixWorld.elements;
+      if (m.isInstancedMesh) {
+        const g = m.geometry; if (!g.boundingBox) g.computeBoundingBox(); const size = g.boundingBox.getSize(new T.Vector3()).toArray(), list = [];
+        for (let i = 0; i < m.count; i++) {
+          m.getMatrixAt(i, M); M.premultiply(m.matrixWorld); if (Math.abs(M.determinant()) < 1e-9) continue;
+          find(E[12], E[14], q); at(q[0], A); let h = 0; for (let k = 0; k < 3; k++) h += Math.abs(E[k * 4] * A.c - E[k * 4 + 2] * A.n) * size[k] / 2;
+          list.push({ i, s: q[0], J: q[1], h, E: E.slice() }); reach = Math.min(reach, q[1] - h);
+        }
+        lots.push([m, list, size]);
+      } else {
+        const shut = job.leaves?.find(l => l.attr === m.geometry.attributes.position)?.closed ?? m.geometry.attributes.position.array, N = shut.length / 3, S = new Float32Array(N * 3);
+        for (let i = 0; i < N; i++) { const x = shut[i * 3], y = shut[i * 3 + 1], z = shut[i * 3 + 2]; find(w[0] * x + w[4] * y + w[8] * z + w[12], w[2] * x + w[6] * y + w[10] * z + w[14], q); S[i * 3] = q[0] - e.s; S[i * 3 + 1] = q[1]; S[i * 3 + 2] = w[1] * x + w[5] * y + w[9] * z + w[13]; if (q[1] < reach) reach = q[1]; if (!now && i % 12000 === 11999) yield; }
+        wall.push([m, S]);
+      }
+    }
+    const G = at(e.s, {}).gap, least = Math.min(Math.max(-G / 2, -G - reach), d - .15);
+    job.info = { ...job.info, face: +G.toFixed(2), reach: +reach.toFixed(2) };
+    for (const [m, S] of wall) {
+      const g = m.geometry, N = S.length / 3, P = new Float32Array(N * 3), src = g.attributes.normal, R = src && new Float32Array(N * 3), w = m.matrixWorld.elements, O = [w[12], w[13], w[14]], I = g.index?.array, C = I ? I.length : N, keep = [];
+      for (let i = 0; i < N; i++) {
+        const s = S[i * 3] + e.s, J = Math.max(S[i * 3 + 1], least); at(s, A); at(flip(s), B); const j = -B.gap - J;
+        P[i * 3] = B.x + u * B.c * j - O[0]; P[i * 3 + 1] = B.y + B.up + S[i * 3 + 2] - A.y - O[1]; P[i * 3 + 2] = B.z - u * B.n * j - O[2];
+        if (R) { const x = src.getX(i), z = src.getZ(i), c = -(A.c * B.c2 + A.n * B.n2), k = A.n * B.c2 - A.c * B.n2; R[i * 3] = x * c + z * k; R[i * 3 + 1] = src.getY(i); R[i * 3 + 2] = z * c - x * k; }
+        if (!now && i % 12000 === 11999) yield;
+      }
+      // 整片都在軌道上方的不要；隔著兩股軌道看不到的小顆粒（導盲磚的點）也不要
+      for (let i = 0; i < C; i += 3) { const a = I ? I[i] : i, b = I ? I[i + 1] : i + 1, c = I ? I[i + 2] : i + 2; if (S[a * 3 + 1] <= least && S[b * 3 + 1] <= least && S[c * 3 + 1] <= least) continue; let big = 0; for (let k = 0; k < 3; k++) big = Math.max(big, Math.abs(S[a * 3 + k] - S[b * 3 + k]), Math.abs(S[b * 3 + k] - S[c * 3 + k])); if (big > .09) keep.push(a, b, c); }
+      if (!keep.length) continue; let uv = null;
+      // 寫著往哪裡的牌子換成對向那一面：字圖裡兩個方向上下相鄰，差 186 格
+      if (/ art$/.test(m.name) && g.attributes.uv) { const x = g.attributes.uv; uv = new Float32Array(x.count * 2); for (let i = 0; i < x.count; i++) { uv[i * 2] = x.getX(i); uv[i * 2 + 1] = x.getY(i); } for (let i = 0; i + 3 < x.count; i += 4) { let top = 0; for (let k = 0; k < 4; k++) top = Math.max(top, x.getY(i + k)); const row = (1 - top) * 2048, to = row < 20 ? 186 : row > 170 && row < 210 ? -186 : 0; if (to) for (let k = 0; k < 4; k++) uv[(i + k) * 2 + 1] -= to / 2048; } }
+      at(e.s, B); const part = { k: meshes.indexOf(m), count: N, P, R, uv, keep: new Uint32Array(keep), O, mid: [B.x - O[0], B.y - O[1], B.z - O[2]], r: (e.cap || 60) + 45 }; parts.push(part); skin(m, part, O, add); if (!now) yield;
+    }
+    const k9 = e === job.t.style.to ? 1 : 0, ajar = job.t.stations25?.[k9]?.open || 0, doors = ajar ? (e.gap78 || window.rideDoors?.centers?.((k9 ? job.t.s90b : job.t.s90a) - e.s) || []) : [];
+    for (const [m, list, size] of lots) {
+      const out = [];
+      for (const { i, s: s0, J, h, E: whole } of list) {
+        if (J + h <= least + .02) continue; at(s0, A);
+        // 一根十幾公尺以上的直欄杆，切成六公尺左右一段順著軌道排，彎的站才不會跨出月台邊
+        let rod = -1, len = 0; for (let n = 0; n < 3; n++) { const l = Math.abs(whole[n * 4] * A.n + whole[n * 4 + 2] * A.c) * size[n]; if (l > len) { len = l; rod = n; } } const cuts = len > 12 ? Math.ceil(len / 6) : 1;
+        for (let cut = 0; cut < cuts; cut++) {
+          const s = s0 + ((cut + .5) / cuts - .5) * len, Z = whole.slice(); if (cuts > 1) for (let n = 0; n < 3; n++) Z[rod * 4 + n] /= cuts; let x = J;
+          // 開著的月台門先關回去：門扇貼在門的正面，照門的中心往中間推
+          let s1 = s; if (doors.length && J - d > .018 && J - d < .041 && Z[13] - A.y < e.h + 2.6) { const c = doors.reduce((b, p) => Math.abs(p - (s - e.s)) < Math.abs(b - (s - e.s)) ? p : b, 1e9); if (Math.abs(s - e.s - c) < 1.8) s1 -= Math.sign(s - e.s - c) * .85 * ajar; }
+          // 跨到軌道上方太遠的（橫梁、屋頂板）裁短
+          if (J - h < least) { let k = 0; const across = n => Z[n * 4] * A.c - Z[n * 4 + 2] * A.n; for (let n = 1; n < 3; n++) if (Math.abs(across(n)) * size[n] > Math.abs(across(k)) * size[k]) k = n; const f = (J + h - least) / (2 * h), step = (h - f * h) / (u * across(k)); x = J + h - f * h; Z[13] += Z[k * 4 + 1] * step; for (let n = 0; n < 3; n++) Z[k * 4 + n] *= f; }
+          at(flip(s1), B); const j = -B.gap - x, c = -(A.c * B.c2 + A.n * B.n2), k = A.n * B.c2 - A.c * B.n2, y = Z[13] - A.y;
+          for (let n = 0; n < 12; n += 4) { const X = Z[n], W = Z[n + 2]; Z[n] = X * c + W * k; Z[n + 2] = W * c - X * k; }
+          Z[12] = B.x + u * B.c * j; Z[13] = B.y + B.up + y; Z[14] = B.z - u * B.n * j;
+          // 彎道外側一塊一塊之間會拉開，長的零件順著軌道補長一點
+          for (let n = 0; n < 12; n += 4) if (Math.abs(Z[n] * B.n + Z[n + 2] * B.c) * size[n / 4] > 1) { const f = 1 + B.bend * (B.gap + 2 * Math.abs(x)); Z[n] *= f; Z[n + 1] *= f; Z[n + 2] *= f; }
+          // 平面車站的月台座往下多埋兩公尺，對面地勢低一點也不會懸空
+          const H = Math.hypot(Z[4], Z[5], Z[6]) * size[1]; if (slab && H > 1.2 && Math.abs(y + H / 2 - e.h) < .06) { const f = (H + 2) / H; Z[4] *= f; Z[5] *= f; Z[6] *= f; Z[13] -= 1; }
+          out.push([i, Z]);
+        }
+      }
+      if (!out.length) continue; parts.push({ k: meshes.indexOf(m), count: m.geometry.attributes.position.count, many: m.count, out }); put(m, out, add); if (!now) yield;
+    }
+  }
+  // 對面那座跟自己這座共用材質、顏色與零件形狀，拆的時候只放掉自己的
+  function drop(m) { m.removeFromParent(); if (m.name !== "月台 對面") { m.geometry.dispose(); if (m.name !== "月台 背面") m.material.dispose(); } else if (m.isInstancedMesh) m.dispose(); else { for (const k of m.userData.same) m.geometry.deleteAttribute(k); m.geometry.dispose(); } }
+
   // 月台本體晚一步載入：等它到了再補牌子的另一面，並讓候車的人分散到整座月台（原本只站在正中央前後三十公尺）。
   function overMetro(job) {
     const { t, e, g, sc, line } = job, d = e.d, h = e.h, half = Math.max(e.cap || 0, 20), rows = []; for (let s = e.s - half - 50; s <= e.s + half + 50; s += 2) rows.push(line.at(s));
     const find = finder(rows, e.side), done = new Map(), island = /island|島/.test(e.spec.layout || "") || e.w > 7.5, level = window.RailCrowd135?.platformLevel78?.(t, e === t.style.to) ?? 0, n = [.32, .17, .25, .32, .46][level] * (FINE ? 1 : LOW ? .28 : .55); let tick = 0;
+    job.face = facing(job);
     const fill = function* (root, meshes, add, boxes) {
       const { span, deck, foot, free } = yield* taken(rows, e.side, d, h, meshes, boxes), ok = (s, J) => free(s, J) && foot(s, J), r = dice(e.spec.code + "metro"), [a, b] = span ? [span[0] + 2, span[1] - 2] : [e.s - half + 4, e.s + half - 4], w = e.w, L = b - a, all = [], stop = (e === t.style.to ? t.s90b : t.s90a) ?? e.s, doors = (window.rideDoors?.centers?.(stop - e.s) || e.gap78 || []).map(x => e.s + x).filter(x => x > a && x < b), clear = (s, J) => J > d + .95 && (J > d + 2.5 || !doors.some(x => Math.abs(x - s) < 1.05));
       // 車門兩旁排隊：一門一側，一到三人，車門正前方留空
       if (doors.length) { const p = n * L * (island ? .36 : .5) / doors.length / 1.7; for (const x of doors) for (const q of [-1, 1]) if (r() < p / 2 + (x > stop - 12 ? .3 : 0)) for (let i = 0, m = r() < .5 ? 1 : r() < .7 ? 2 : 3; i < m; i++) { const u = [x + q * (1.3 + r() * .2), d + 1.28 + i * (.85 + r() * .12), h, (r() - .5) * .7]; if (u[1] < d + w - .5 && ok(u[0], u[1])) all.push(u); } }
       all.push(...groups(r, a, b, Math.round(n * L * (doors.length ? (island ? .24 : .36) : island ? .55 : .8)), () => d + 1.15, () => d + Math.min(w - .95, island ? 2.5 : 2.7), h, 0, (s, J) => J > d + .95 && clear(s, J) && ok(s, J) && !all.some(q => Math.abs(q[0] - s) < .5 && Math.abs(q[1] - J) < .5)));
       if (island) all.push(...groups(r, a, b, Math.round(n * L * .6), () => d + w - 2.4, () => d + w - 1.2, h, Math.PI, (s, J) => J < d + w - .95 && ok(s, J)));
-      yield; crowd(job, all, e.spec.code, add, (s, J) => clear(s, J) && ok(s, J) && (!island || foot(s, J + .5))); job.info = { ...job.info, deck, span: span?.map(x => Math.round(x - e.s)) };
+      // 對面月台也站幾個人：先照自己這座排，再轉過去
+      const far = job.face, B = {}, home = (s, J) => ok(far.flip(s), -far.at(s, B).gap - J);
+      if (far) for (const [s, J, , q] of groups(dice(e.spec.code + "對面"), a, b, Math.round(n * L * (root === g ? .3 : .16)), () => d + 1.15, () => d + Math.min(w - .95, 2.7), h, 0, (s, J) => J > d + .95 && ok(s, J))) { far.at(far.flip(s), B); all.push([B.s, -B.gap - J, h + B.up, Math.PI + q]); }
+      yield; crowd(job, all, e.spec.code, add, (s, J) => J < 0 ? !!far && home(s, J) : clear(s, J) && ok(s, J) && (!island || foot(s, J + .5))); job.info = { ...job.info, deck, span: span?.map(x => Math.round(x - e.s)) };
     };
     // 一格只做一小段，列車開進站時才不會頓一下
     const settle = function* (root) {
       const list = [], own = root !== g; done.set(root, list); job.wait = root.userData.wait135;
+      if (own && job.face) { job.leaves = root.userData.leaves; yield* across2(job, root.children.filter(m => m.isMesh), (m, O) => { m.position.set(O[0] - root.position.x, O[1] - root.position.y, O[2] - root.position.z); root.add(m); m.updateMatrixWorld(true); list.push(m); }, e === t.style.from, "model"); if (e === t.style.from) yield; }
       if (own) {
         const inv = root.matrixWorld.clone().invert(), add = m => { m.geometry.applyMatrix4(inv); root.add(m); m.updateMatrixWorld(true); list.push(m); }, back = backs(root, find, d);
         if (back) { root.add(back); back.updateMatrixWorld(true); list.push(back); } yield;
         yield* fill(root, root.children.filter(m => / body$/.test(m.name) && !/leaf/.test(m.name)), add); job.info = { ...job.info, body: true, back: back ? back.geometry.index.count / 6 : 0 };
-      } else { yield* fill(g, g.children.filter(m => m.isMesh && !m.isInstancedMesh && (m.geometry.attributes.position.count > 5000 || /posters/.test(m.name)) && !/^platform-/.test(m.name)), m => job.add(m), g.children.filter(m => m.isInstancedMesh && m.visible)); job.info = { ...job.info, body: false }; }
+      } else { yield* fill(g, g.children.filter(m => m.isMesh && !m.isInstancedMesh && (m.geometry.attributes.position.count > 5000 || /posters/.test(m.name)) && !/^platform-|對面/.test(m.name)), m => job.add(m), g.children.filter(m => m.isInstancedMesh && m.visible && m.name !== "月台 對面")); job.info = { ...job.info, body: false }; }
     };
     // 對向列車靠左走。左邊就是月台、旁邊又沒有股道資料的站，對向列車會畫在預設的四公尺外，正好壓在月台上，這一段先不畫。
     const blind = e.side === -1 && !t.style.neighbors(e.s, t.style.crossSection(e.s)).some(q => q.delta < -2.6 && q.delta > -40);
@@ -800,14 +924,20 @@
         const t0 = performance.now(), end = run.next().done, ms = performance.now() - t0; spent += ms; peak = Math.max(peak, ms); if (!end) return;
         run = null; job.info = { ...job.info, late: Math.round(spent), peak: Math.round(peak) }; Object.assign(job.log || {}, job.info); return;
       }
-      if (tick++ % 12) return;
+      // 出發那一站的模型一到就接著補，不然換到這一段的時候對面會空一下
+      if (tick++ % 12 && !(e === t.style.from && job.face && !done.size && tick < 900)) return;
       if (blind) for (const m of sc.children) if (m.visible && m.name === "A9 班表會車") veil(job, m);
-      for (const [root, list] of done) if (root.parent !== sc) { for (const m of list) { m.removeFromParent(); m.geometry.dispose(); if (m.name !== "月台 背面") m.material.dispose(); } done.delete(root); }
+      for (const [root, list] of done) if (root.parent !== sc) { for (const m of list) drop(m); done.delete(root); }
       const root = sc.children.find(c => /^(側式|島式)月台/.test(c.name) && !done.has(c) && c.children[0] && (() => { c.updateMatrixWorld(true); const m = c.children[0], v = m.geometry.attributes.position, q = m.matrixWorld.elements, x = v.getX(0) * q[0] + v.getZ(0) * q[8] + q[12] - rows[rows.length >> 1].x, z = v.getX(0) * q[2] + v.getZ(0) * q[10] + q[14] - rows[rows.length >> 1].z; return Math.hypot(x, z) < half + 40; })())
         || (tick > 60 && !done.size && g.visible && Math.abs((window.ride?.state?.s ?? 1e9) - e.s) < 260 ? g : null);
-      if (root) { spent = peak = 0; run = settle(root); }
+      if (root) { spent = peak = 0; run = settle(root); if (job.face && e === t.style.from) run.next(); }
     };
-    job.undo.push(() => { run = null; for (const list of done.values()) for (const m of list) { m.removeFromParent(); m.geometry.dispose(); if (m.name !== "月台 背面") m.material.dispose(); } done.clear(); });
+    if (job.face) { const now = e === t.style.from; let it = across2(job, g.children.filter(m => m.isMesh && !/^platform-st6/.test(m.name)), (m, O) => { if (O) m.position.fromArray(O); g.add(m); m.updateMatrixWorld(true); job.undo.push(() => drop(m)); }, now, "plain"); while (now && !it.next().done);
+      // 下一站還遠，分幾格做，不擠在換段那一格
+      if (!now) { const wait = job.late; job.late = () => { if (it) { if (it.next().done) it = null; } else wait(); }; job.undo.push(() => { it = null; }); }
+      // 地景晚一步載入的樹與圍籬，長在對面月台裡的收掉
+      const R = job.face.rows.filter(r => Math.abs(r.s - e.s) < half), G = R.map(r => r.gap), late = job.late; uproot(job, R, [-Math.max(...G) - d - e.w - .3, -Math.min(...G) - d], [.1, 3.8]); const weed = job.late; job.late = () => { weed(); late(); }; }
+    job.undo.push(() => { run = null; for (const list of done.values()) for (const m of list) drop(m); done.clear(); });
     return true;
   }
   // 林鐵站：木造月台上三三兩兩的遊客，大站多、小站一兩個
@@ -835,7 +965,7 @@
     }
   }
   function tear(job) { for (const f of job.undo.reverse()) try { f(); } catch {} job.undo.length = 0; }
-  function leave() { for (const j of jobs.values()) tear(j); jobs.clear(); }
+  function leave() { for (const j of jobs.values()) tear(j); jobs.clear(); spare.clear(); }
   function frame(sc) {
     // 換場景的第一格，ride.trip 還是上一段的，要看 core90 的，不然會把上一站蓋到這一站上，或是閃一格沒有月台
     const t = window.core90?.trip || window.ride?.trip; if (!t?.style || window.lean90?.scene !== sc) return;

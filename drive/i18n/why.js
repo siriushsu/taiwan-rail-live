@@ -5,6 +5,7 @@ export default {
   'tips.switch.real': ['行車提示（包括「接下來」）', 'Driving hints, with “Coming up”', '運転の案内（「この先」も）', '운전 안내(‘앞으로’ 포함)'],
   'why.switch': ['說明為什麼要這樣開', 'Explain why', '運転の理由を表示', '운전 이유 표시'],
   'lamps.switch': ['號誌上方的放大燈牌', 'Large lamps above signals', '信号の上に大きなランプ表示', '신호 위 큰 표시등'],
+  'limits.switch': ['速限（關掉就只警告）', 'Speed limits (off: warnings only)', '速度制限（オフは警告だけ）', '속도 제한(끄면 경고만)'],
   'why.m': ['{n} 公尺', '{n} m', '{n}m', '{n}m'],
   'why.km': ['{n} 公里', '{n} km', '{n}km', '{n}km'],
   'why.sec': ['{n} 秒', '{n} s', '{n}秒', '{n}초'],

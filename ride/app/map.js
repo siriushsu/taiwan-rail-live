@@ -3,7 +3,10 @@
 //
 // App → 頁面（window.RailRide，參數是 JSON 字串）
 //   open(開場包)、curve(曲線)、step(行駛包)、pause(true|false)、sound(true|false)、music({playing, title})、drive()
+//   zen(true|false) 放空，字和按鈕收掉；trip(true|false) 行程清單。車窗開著時再送一次 open＝放空換到這一班
 // 頁面 → App：{type:'loaded'}、{type:'ready'}、{type:'back'}、{type:'failed', why}、{type:'music', op:'toggle'|'next'}
+//   ready 帶 zen:true＝這一頁有放空與行程；放空換好車會再送一次 ready
+//   {type:'quiet', on} 放空時字和按鈕收掉了沒、{type:'panel', on} 行程清單開著沒
 // 開車：drive() 把車窗換成開車頁（drive/，跟 App 說話的方式寫在 drive/core/app.js）。網址帶 drive=1 是從地圖直接去開，不進車窗：收 open 與約一秒的 step，量出車速就換頁
 // 配樂由 App 的播放器放，車上螢幕的音樂鍵只轉達。App 沒送過 music 就當作沒有音樂，按鍵停用
 //
@@ -29,10 +32,12 @@ var I18N_LANG = ['en', 'ja', 'ko'].includes(rideArg.get('lang')) ? rideArg.get('
 document.documentElement.lang = I18N_LANG;
 document.documentElement.dataset.theme = rideArg.get('theme') === 'dark' ? 'dark' : 'light';
 document.documentElement.dataset.buttons = rideArg.get('buttons') || 1; // App 在右上角畫幾顆鈕
+if (rideArg.get('can') === 'zen') document.documentElement.dataset.zen = '';  // 再加「行程」「放空模式」兩顆
 
 window.RailRide = (() => {
   'use strict';
   let pack = null, step = null, stepAt = 0, prior = null, curve = null;
+  let held = null; // 換車的空檔 App 照樣在送，先排著，換好再依序補上
   let phase = 'loading', moving = false, trouble = '', drift = 0, trail = [], since = 0;
   const contexts = [];
   for (const name of ['AudioContext', 'webkitAudioContext']) {
@@ -157,10 +162,10 @@ window.RailRide = (() => {
     state.freqFollow = p.trip ? { ln: line, tr: p.trip } : { ln: line, core: true, vehicleId: p.id };
   }
 
-  async function enter() {
+  async function enter(view) {
     trouble = '';
     if (!window.RideTransport?.canEnter()) return fail('unsupported');
-    const ok = await window.RideTransport.enter();
+    const ok = await window.RideTransport.enter(view, null, !!view);
     if (!ok || !window.RideTransport.snapshot()) return fail(trouble || 'enter');
     window.RideSky.mount(window.RideTransport.snapshot().frame.contentDocument);
     drift = 0;
@@ -170,7 +175,23 @@ window.RailRide = (() => {
     phase = 'entering';
     follow();
     state.ready = true;
-    if (await enter()) { phase = 'shown'; post({ type: 'ready' }); }
+    if (await enter()) { phase = 'shown'; window.RideZen.apply(); post({ type: 'ready', zen: true }); }
+  }
+  // 放空換車：留住上一班車的最後一格，寫下一班去哪，原地重新上車
+  async function change(json) {
+    const eyes = window.RideTransport.snapshot()?.frame.contentWindow.views19, view = eyes?.choice || eyes?.current;
+    phase = 'changing'; held = []; moving = true;
+    const lift = await window.RideZen.last(JSON.parse(json));
+    await window.RideTransport.exit(true);
+    step = prior = curve = null; trail = []; state.followTrain = state.freqFollow = state.xmasSleigh = null;
+    phase = 'open'; RailRide.open(json);
+    const late = held; held = null;
+    for (const [name, text] of late) RailRide[name](text);
+    for (const t0 = performance.now(); !step;) { if (performance.now() - t0 > 8000) return fail('timeout'); await new Promise(ok => setTimeout(ok, 50)); }
+    follow();
+    if (!await enter(view)) return;
+    moving = false; phase = 'shown'; window.RideZen.apply(); post({ type: 'ready', zen: true });
+    lift();
   }
   // 換成開車頁。home 是開完要回哪裡，q 是接手哪班車，沒有就到選單
   function depart(home, q) {
@@ -198,7 +219,7 @@ window.RailRide = (() => {
   async function realign() {
     if (moving || phase !== 'shown') return;
     moving = true;
-    try { await window.RideTransport.exit(); await enter(); } finally { moving = false; }
+    try { await window.RideTransport.exit(); if (await enter()) window.RideZen.apply(); } finally { moving = false; }
   }
   addEventListener('ridetransportchange', () => setTimeout(() => {
     if (moving || phase !== 'shown' || window.RideTransport.snapshot()) return;
@@ -225,12 +246,14 @@ window.RailRide = (() => {
       phase = 'idle'; post({ type: 'loaded' });
     },
     open(json) {
+      if (phase === 'shown' && !moving) return void change(json).catch(e => { console.warn('[列車視角]', e); fail('error'); });
       const p = JSON.parse(json);
       if (p.v !== 2) return fail('version');
       pack = p; this.feed = p.sys === 'tra_sched' && !p.sleigh ? feedOf() : null;
     },
-    curve(json) { curve = JSON.parse(json); },
+    curve(json) { if (held) return held.push(['curve', json]); curve = JSON.parse(json); },
     step(json) {
+      if (held) return held.push(['step', json]);
       const now = performance.now();
       if (step) prior = { self: step.self, at: stepAt };
       step = JSON.parse(json); stepAt = now;
@@ -252,6 +275,9 @@ window.RailRide = (() => {
       const { q } = await window.RideDrive.seat('ride');
       depart('ride', q);
     },
+    zen(on) { window.RideZen.set(on); },
+    trip(on = true) { window.RideZen.trip(on); },
+    post,
     pause(on) { for (const c of contexts) (on ? c.suspend() : c.resume()).catch(() => {}); },
     sound(on) { for (const c of contexts) (on ? c.resume() : c.suspend()).catch(() => {}); },
     music(json) {

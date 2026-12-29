@@ -32,8 +32,8 @@
   const driveIcon = icon('M4 21h16v-3a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2zM11 16l3-7M18 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0z');
   let title, driveLabel, shareLabel, tripLabel, guideLabel, randomLabel, progress, forbid, unavailable, approx;
   function labels(){
-    title=tx('列車視角','Train view','列車ビュー','열차 시점');
-    driveLabel=tx('自己開','Drive','運転する','직접 운전');
+    title=tx('列車視角','Train view','列車視点','열차 시점');
+    driveLabel=tx('開車','Drive','運転する','직접 운전');
     shareLabel=tx('分享','Share','共有','공유');
     tripLabel=tx('行程','Trip','行程','여정');
     guideLabel=tx('推薦路段','Scenic rides','おすすめ','추천 구간');
@@ -81,11 +81,11 @@
   row.dataset.act='rideGuide'; row.dataset.close='1';
   row.append(el('span','',`${title} · ${guideLabel}`),el('span','chev','›'));
   document.querySelector('#moreBody [data-act=help]')?.after(row);
-  const modes=()=>tx('群車、跟車、列車視角','Hotspots, follow, train view','群列車・追跡・列車ビュー','열차 군집, 따라가기, 열차 시점');
+  const modes=()=>tx('群車、跟車、列車視角','Hotspots, follow, train view','群列車・追跡・列車視点','열차 군집, 따라가기, 열차 시점');
   if ($('ambientStyleBtn')) $('ambientStyleBtn').title=modes();
   let tab, busy=false, toastTimer, tripRows=[], drag=null, rail=null, playing=null;
   let tour=null, selected=null;
-  const ambientLabel=()=>tour?tx('停止放空','Stop auto ride','自動乗車を終了','자동 탑승 중지'):tx('列車放空','Auto ride','自動乗車','자동 탑승');
+  const ambientLabel=()=>tour?tx('離開放空','Exit ambient mode','鑑賞モードを終了','멍하니 보기 종료'):tx('放空模式','Ambient mode','鑑賞モード','멍하니 보기');
   const waitingText=()=>tx('等候前車通過','Waiting for the train ahead','先行列車の通過待ち','앞 열차가 지나가기를 기다리는 중');
   let waitingFrame=null;
   function note(text,ms=2600) {
@@ -137,9 +137,9 @@
     $('en1Ride').append(bound,zen);
     $('rxDrive').onclick=drive;
     $('rxShare').onclick=share;
-    if(window.RIDE_APP)$('rxDrive').style.display='none'; // App 的「開車」在它自己的列車視角裡
+    if(window.RIDE_APP&&!RIDE_RELAY.home.app.drive)$('rxDrive').style.display='none'; // 舊版 App 接不了從月台上車後的「開車」
     $('rxOpen').onclick=()=>open('trip');
-    $('rxShuffle').onclick=()=>change();
+    $('rxShuffle').onclick=()=>tour?nextRide():change();
   }
   // 這一刻坐在哪：系統.車次（捷運寫路線和第幾段）.時刻，跟著現在的後面加 now。
   function seatOf(s){
@@ -155,11 +155,12 @@
       tx(`我正在搭${s.label}，點連結一起坐`,'Ride this train with me','この列車に一緒に乗りませんか','이 열차에 같이 타요'),
       ()=>note(tx('已複製分享連結','Link copied','リンクをコピーしました','링크를 복사했습니다')));
   }
-  // 自己開：換玩家開正在坐的這班車。帶走現在的畫面與天氣，和回到這裡用的網址。
+  // 開車：換玩家開正在坐的這班車。帶走現在的畫面與天氣，和回到這裡用的網址。
   async function drive(){
     const s=T.snapshot();
     if(busy||!s?.ready||s.seeking)return;
     if(loadRiding())return note(forbid);
+    if(window.RIDE_APP)return RIDE_APP.post({type:'drive'}); // App 備好帳號與紀錄，再叫 RailRide.drive()
     busy=true;
     const here=location.href,back=new URL('./?aboard='+encodeURIComponent(seatOf(s)),here).href,shell=document.getElementById('en1Ride').classList;
     shell.add('rx-away');                                  // 先收掉按鈕和名牌再抄畫面，下一頁才接得上
@@ -171,7 +172,7 @@
     history.replaceState(history.state,'',back);
     location.href='./drive/?'+q;
   }
-  // 第一次坐了十幾秒，指一下「自己開」。
+  // 第一次坐了十幾秒，指一下「開車」。
   const HINT='railisland.drive.hint';
   let rode=0,told=true;
   try{told=!!localStorage.getItem(HINT);}catch{}
@@ -187,7 +188,7 @@
   }
   // 從開車頁回來，或點了別人分享的網址（guest）：網址記著是哪班，地圖備好就接著坐。原本跟著現在的，車已經收班才回到那一刻。
   async function resume(guest,line,at,clock,live,...id){
-    if(guest)rideCover(tx('正在進入列車視角','Boarding the train','列車ビューに入っています','열차 시점으로 들어가는 중'));
+    if(guest)rideCover(tx('正在進入列車視角','Boarding the train','列車視点に入っています','열차 시점으로 들어가는 중'));
     while(!state.ready)await new Promise(r=>setTimeout(r,200));
     if(state.group!=='all')selectGroup(GROUPS.find(g=>g.id==='all'),true);
     for(let i=0;i<30&&at.startsWith('xmas-sleigh')&&!state.xmasSleigh.recs.length;i++)await new Promise(r=>setTimeout(r,200));   // 雪橇的行程開機後才排出來
@@ -211,6 +212,7 @@
     if(!live||!(car&&follow(car))&&!follow(metro)){setSimSec(+clock);follow(metro);}
     if(guest&&!T.canEnter()){
       jumpToNow();document.documentElement.classList.remove('ride-cover');
+      howtoYieldToWidget();
       showToast(tx('這班車今天沒有開','This train is not running today','この列車は本日運転していません','이 열차는 오늘 운행하지 않습니다'),{wrap:true});
       return;
     }
@@ -234,7 +236,7 @@
     return best;
   }
   function guideList(){
-    list.append(el('p','rx-desc',tx('搭乘當天班表的列車，從推薦路段出發。列車放空會在抵達後自動換車。','Start at the selected stop on today’s timetable. Auto ride switches trains on arrival.','当日の時刻表で区間を再生します。自動乗車中は到着すると別の列車に乗り換えます。','오늘 시간표에 맞춰 탑승합니다. 자동 탑승 중에는 도착 시 환승합니다.')));
+    list.append(el('p','rx-desc',tx('搭乘當天班表的列車，從推薦路段出發。放空模式會自動換車。','Start at the selected stop on today’s timetable. Ambient mode switches trains for you.','当日の時刻表で区間を再生します。鑑賞モードでは自動で別の列車に乗り換えます。','오늘 시간표에 맞춰 탑승합니다. 멍하니 보기에서는 자동으로 환승합니다.')));
     guide.list.forEach((item,i)=>{
       const b=el('button','rx-recommend'), copy=el('span','rx-copy');
       b.dataset.route=item.key;
@@ -318,7 +320,7 @@
   }
   function seek(sec) {
     if (loadRiding()) return note(forbid);
-    if(tour) {tour.until=null; tour.elapsed=0;}
+    if(tour) {tour.until=null; tour.elapsed=tour.over=0;}
     selected=null;
     return T.seek(sec);
   }
@@ -341,7 +343,7 @@
     if (T.snapshot()?.frame===s.frame) T.play(!s.playing);
   };
   $('rxClose').onclick=()=>sheet.close();
-  $('rxRandom').onclick=()=>change();
+  $('rxRandom').onclick=()=>tour?nextRide():change();
   for(const b of sheet.querySelectorAll('[data-tab]')) b.onclick=()=>open(b.dataset.tab);
   sheet.onclick=e=>{
     if(e.target!==sheet) return;
@@ -632,7 +634,7 @@
       @media(max-width:560px) and (orientation:portrait){
         body.s22ride #views19{background:none;box-shadow:none}}
 
-      /* 上面那一排讓出工具列的寬度；直拿時「自己開」在第二排，字幕從它下面開始 */
+      /* 上面那一排讓出工具列的寬度；直拿時「開車」在第二排，字幕從它下面開始 */
       @media(min-width:961px) and (min-height:641px){body.s22ride.a21keys #rideTop50{padding-right:var(--rx-tools)}}
       @media(min-width:561px) and (max-width:960px),(min-width:561px) and (max-height:640px){
         body.s22ride.a21keys #rideTop50{grid-template-columns:clamp(168px,24vw,210px) minmax(0,1fr) var(--rx-tools)}}
@@ -715,10 +717,11 @@
       if (tour) setAmbient(false);
       await T.exit();
       if (action==='now'||action==='end') {
+        state._preAmbient=null;
         if(state.followTrain) clearFollow();
         if(state.freqFollow) clearFreqFollow();
         if(action==='now'){jumpToNow();setPlaying(true);}
-      } else $(action)?.click();
+      } else {restoreAmbient();$(action)?.click();}
     } finally {busy=false;}
   }
   // 推薦路線上車後念一句介紹，接在站名廣播的聲道上，音量和「有聲」開關都跟它。
@@ -766,30 +769,60 @@
   }
   function announcing(){const v=cabVoice();return !!(v?.active||v?.departing);}
   setInterval(()=>window.RailStoriesUI?.ride?.hold(!!cabVoice()?.active),80);
+  // 放空換車：留住上一班車的最後一格，寫上下一班去哪，新車備好才淡掉。抄不到畫面就回傳 null。
+  async function lastFrame(item){
+    const P=window.RidePlatform,pic=await P?.still(T.snapshot().frame.contentWindow);
+    if(!pic)return null;
+    const next=bound(item),box=el('div','rx-last'),text=el('p');
+    text.append(el('small','',next[0]),el('b','',next[1]));
+    box.append(pic,text);box.style.opacity=0;
+    $('en1Ride').append(box);document.body.classList.add('rx-swap');
+    await P.melt(box,1,300);
+    const since=performance.now();
+    return {door:()=>({...P.pack(pic),next}),async lift(now){
+      if(!now)await new Promise(ok=>setTimeout(ok,Math.max(450,2000-performance.now()+since))); // 下一班去哪要來得及看完
+      await P.melt(box,0,now?200:700);
+      box.remove();document.body.classList.remove('rx-swap');
+    }};
+  }
+  const bound=item=>[item.lineName,`${stationName(item.from,item.sys)} → ${stationName(item.to,item.sys)}`];
   async function change(key,auto=false) {
     if(busy)return;
+    const old=T.snapshot(),eyes=old?.frame.contentWindow.views19,camera=eyes?.choice || eyes?.current || tour?.view || 'front';
+    const zen=!!(tour&&auto&&old?.ready);
     // 只載一個系統的頁面（entry.js 的 relay）換到別的系統，要整頁重開
-    if(T.transfer&&T.snapshot()&&!loadRiding()){
+    if(T.transfer&&old&&!loadRiding()){
       const line=lineNow(),item=key?guide.list.find(x=>x.key===key):anyOf(guide.list.filter(x=>x.line!==line));
-      if(away(item)){sheet.close();return T.transfer(item.sys,key,!!tour);}
+      if(away(item)){
+        busy=true;sheet.close();
+        const last=zen?await lastFrame(item):null;
+        if(state._preAmbient)if(tour)state._preAmbient.stay=false;else state._preAmbient=null;
+        if(await T.transfer(item.sys,key,!!tour,camera,last?.door())===false){last?.lift(true);busy=false;}
+        return;
+      }
     }
     if(loadRiding()||!state.ready || (key&&!guide.resolve(key))){
-      if(tour&&auto)setAmbient(false);
+      if(tour&&auto)setAmbient(false,true);
       return note(loadRiding()?forbid:unavailable);
     }
     busy=true;
     stopOpening();
-    const old=T.snapshot(),eyes=old?.frame.contentWindow.views19,camera=eyes?.choice || eyes?.current || 'front';
     sheet.close();
     const before=tour;
+    let last=null;
     try {
       if (state.ambient&&!tour) setAmbient(false);
+      if (!tour) state._preAmbient=null; // 自己另外選了車，下車就跟這一班
+      const item=zen&&guide.list.find(x=>x.key===key);
+      last=item?await lastFrame(item):null;
       // 換車要先停住舊車，車窗頁會順手把控制列叫回來。淡出時整組先收，不讓它閃一下。
-      const leaving=old?.ready&&tour&&auto?old.frame.contentDocument.body.classList:null;
-      leaving?.add('rx-leave');
-      const item=leaving&&guide.list.find(x=>x.key===key);
-      if(item)$('rxBound').replaceChildren(el('small','',item.lineName),el('b','',`${stationName(item.from,item.sys)} → ${stationName(item.to,item.sys)}`));
-      if(old) await T.exit();
+      const leaving=item&&!last?old.frame.contentDocument.body.classList:null;
+      if(leaving){
+        const next=bound(item);
+        leaving.add('rx-leave');$('rxBound').replaceChildren(el('small','',next[0]),el('b','',next[1]));
+      }
+      if(before && tour!==before)return;
+      if(old) await T.exit(!!last);
       leaving?.remove('rx-leave');
       if(before && tour!==before)return;
       setSpeed(1);
@@ -797,23 +830,27 @@
       if (!ticket||!T.canEnter()) { note(unavailable);return; }
       if(key)loadOpening(key);
       setPlaying(true);
-      const ok=await T.enter();
+      const ok=await T.enter(camera,null,!!last);
       const s=T.snapshot();
       if(!ok||!s?.ready)return;
+      // 換車不換座位。這班車沒有同一個位子，車廂裡的還是坐車廂，其他的看前方
       const views=s.frame.contentWindow.views19;
-      if (views && !views.select(camera)) views.select('front');
+      if (views && views.choice!==camera && !views.select(camera) && !(/left|right/.test(camera)&&views.select('salon'))) views.select('front');
       selected=key?{frame:s.frame,until:ticket.arrSec}:null;
       if(opening)playOpening(s.frame);
       if(tour) {
+        if(state._preAmbient)state._preAmbient.stay=false;
         resetTour(s);
         s.frame.contentDocument.body.classList.toggle('rx-arrive',auto);
         zenApply(s);
       }
     } finally {
       busy=false;
+      const here=T.snapshot();
       if(!opening?.frame)stopOpening();
-      if(tour && !T.snapshot()?.ready)setAmbient(false);
-      if(!T.snapshot())zenDrop();
+      if(tour && !here?.ready)setAmbient(false,true);
+      if(!here){zenDrop();if(!state.ambient)restoreAmbient();}
+      last?.lift(!here);
     }
   }
   // 車窗頁 3.8 秒沒動作會在 body 加 clear，只收控制列。放空時連路線圖、示意列和右上按鈕一起收，沿線故事的字幕留著。
@@ -863,40 +900,71 @@
     share.style.display=isMyTrain(s.train)||window.RIDE_APP&&!navigator.share?'none':''; // 自製列車別人那裡沒有
   }
   function stopTour(){
+    if(tour?.next)T.stage(null);
     tour=null;
     document.body.classList.remove('rx-tour');
     zenDoc?.body?.classList.remove('rx-tour','rx-arrive');
   }
   function resetTour(s){
     document.body.classList.add('rx-tour');
-    tour.elapsed=0;tour.last=performance.now();
+    tour.elapsed=tour.over=0;tour.last=performance.now();
     tour.until=selected?.frame===s.frame && selected.until>s.sec ? selected.until:null;
   }
   const lineNow=()=>T.snapshot()?.frame.contentWindow.core90?.line?.id?.slice(0,-2);
   const anyOf=x=>x[Math.floor(Math.random()*x.length)];
   const away=x=>T.transfer&&!state.systems.some(y=>y.id===x.sys);
   // 整頁重開後接著上車
-  let first=null;
-  async function arrive({key,tour:auto}){
+  let first={};
+  async function arrive({key,tour:auto,view}){
     if(!auto)return change(key);
-    first=guide.list.find(x=>x.key===key);
+    first={item:guide.list.find(x=>x.key===key),view};
     setAmbientStyle('train');setAmbient(true);
     while(busy)await new Promise(ok=>setTimeout(ok,100));
   }
-  function nextRide(){
+  function pickRide(){
     const current=lineNow();
     if(!tour.queue.length){
       const bag=guide.list.slice();
       while(bag.length)tour.queue.push(bag.splice(Math.floor(Math.random()*bag.length),1)[0]);
     }
     const i=tour.queue.findIndex(x=>x.line!==current&&(current&&away(x)||guide.resolve(x.key)));
-    const next=tour.queue.splice(i<0?0:i,1)[0];
+    return tour.queue.splice(i<0?0:i,1)[0];
+  }
+  function nextRide(){
+    const next=tour.next||pickRide();
+    tour.next=null;
     return change(next.key,true);
+  }
+  // 電腦在背後先載好下一班；手機記憶體不夠，不先載。
+  function prepare(s){
+    const now=performance.now();
+    if(tour.asked>now)return tour.state;
+    tour.asked=now+1000;
+    tour.next||=pickRide();
+    const ride=guide.resolve(tour.next.key),eyes=s.frame.contentWindow.views19;
+    tour.state=ride?T.stage(ride.train?{train:ride.train}:ride.hit,ride.depSec+.1,{next:true,view:eyes?.choice||eyes?.current}):'';
+    if(!tour.state)tour.next=null; // 這班載不到，下次換一班試
+    return tour.state;
+  }
+  // 坐滿五分鐘（推薦路線要坐完那一段），到站停好、下一班也備好了才換；沒備好就繼續坐。手機坐到終點。
+  const SIT=300;
+  function settle(s){
+    const left=s.end-s.sec,roomy=T.roomy();
+    if(left<=0){
+      tour.over||=performance.now();
+      if(!roomy||prepare(s)!=='loading'||performance.now()-tour.over>30000)nextRide();
+      return;
+    }
+    if(!roomy||left>90&&(tour.elapsed<SIT-60||tour.until>s.sec+60))return;
+    const ready=prepare(s)==='ready';
+    if(!ready||tour.elapsed<SIT||tour.until>s.sec)return;
+    const stop=T.door();
+    if(stop&&(stop.there?stop.since>1:stop.since<-3))nextRide();
   }
   function startAmbient(){
     if(tour)return;
     if(loadRiding()) {queueMicrotask(()=>{setAmbient(false);note(forbid);});return;}
-    tour={queue:first?[first]:[]};first=null;
+    tour={queue:first.item?[first.item]:[],view:first.view};first={};
     const s=T.snapshot();
     if(s?.ready){
       resetTour(s);
@@ -907,7 +975,7 @@
   function toggleAmbient(){
     if(loadRiding())return note(forbid);
     sheet.close();
-    if(tour){setAmbient(false);return;}
+    if(tour){setAmbient(false,true);return;}
     setAmbientStyle('train');
     if(!state.ambient)setAmbient(true);
   }
@@ -939,8 +1007,11 @@
     if (!s){
       rail=drag=selected=null;showIntro(null);toast.hidden=true;
       if(sheet.open&&!sheet.querySelector('.rx-tabs').hidden)sheet.close();
-      if(tour&&!busy)setAmbient(false);
-      if(!busy)zenDrop();waitingFrame=null; // 記著上一個車窗，它就放不掉
+      if(!busy){
+        if(tour)setAmbient(false,true);else if(!state.ambient)restoreAmbient();
+        zenDrop();
+      }
+      waitingFrame=null; // 記著上一個車窗，它就放不掉
       return;
     }
     tools();
@@ -971,7 +1042,7 @@
     tour.last=now;
     if (busy||drag||sheet.open||s.seeking||!s.playing||s.frame.contentDocument.querySelector('dialog[open]'))return;
     tour.elapsed+=dt;
-    if (s.sec>=s.end || (tour.until!=null?s.sec>=tour.until:tour.elapsed>90)) nextRide();
+    settle(s);
   }
   window.RideExplore={open,langChanged,arrive,speaking:()=>!!opening||announcing(),startAmbient,stopAmbient:stopTour,trainLabel:()=>tx('視角：列車','View: Train','視点：列車','시점: 열차')};
   window.addEventListener('ridetransportchange',()=>{

@@ -104,7 +104,7 @@
     let quiet = 0, sum = 0, frames = 0, slow = 0, quick = 0, again = 0, cost = null;
     return (ts, step, begin) => {
       const core = w.core90;
-      if (chosen || rest || step > 2000 || document.hidden || !core?.playing || core.changing || w.trip23?.seeking ||
+      if (chosen || rest || ts < calm || step > 2000 || document.hidden || !core?.playing || core.changing || w.trip23?.seeking ||
           !w.frameElement?.parentElement.classList.contains('show')) quiet = ts + 3000;
       if (ts < quiet) { sum = frames = slow = 0; cost = null; return; }
       const budget = 1000 / LEVELS[now].fps;
@@ -135,8 +135,8 @@
     };
   }
 
-  // 車窗整個被別的頁面蓋住時，隔幾毫秒才畫一格；Infinity 是不畫，0 是照常。
-  let rest = 0;
+  // 車窗整個被別的頁面蓋住時，隔幾毫秒才畫一格；Infinity 是不畫，0 是照常。單獨一扇車窗用 frame.__rest。
+  let rest = 0, calm = 0; // calm：背後在備下一班車，到這個時間以前跑得慢都不算數
   // 車窗頁最先呼叫。車包原本就看這幾個值決定畫質，不必改車包。
   function attach(w) {
     now = pick();
@@ -153,7 +153,7 @@
     w.requestAnimationFrame = fn => {
       const n = ++id;
       const run = ts => {
-        if (fn === main && ts - drawn < Math.max(1000 / LEVELS[now].fps - 7, rest)) { live.set(n, request(run)); return; }
+        if (fn === main && ts - drawn < Math.max(1000 / LEVELS[now].fps - 7, rest, w.frameElement?.__rest || 0)) { live.set(n, request(run)); return; }
         live.delete(n);
         if (fn === main && mine.resized) { mine.resized = false; w.dispatchEvent(new w.Event('resize')); }
         const before = w.ride?.state, begin = performance.now();
@@ -246,5 +246,5 @@
   }
   window.RideQuality = {attach, stale, mount, level:() => now, get lite() { return load(LITE) > Date.now(); },
     // 開列車自己記著上次開到一半整頁不見了：這裡的記號有時跟著分頁一起沒了，由它來說
-    fell() { if (desk()) return false; if (!last) crashed(last = chosen || now); return true; }, rest(ms) { rest = ms; }};
+    fell() { if (desk()) return false; if (!last) crashed(last = chosen || now); return true; }, rest(ms) { rest = ms; }, calm(ms) { calm = performance.now() + ms; }};
 })();

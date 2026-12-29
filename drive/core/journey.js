@@ -4,8 +4,9 @@ import { buildRun, listServices } from './services.js';
 import { createBlocks } from './signals.js';
 import { LEAD } from './trip.js';
 import { span } from './notices.js';
-import { actual, loadDay, timesOf } from './duty.js';
+import { actual, dayOf, timesOf } from './duty.js';
 import { lineStatus } from '../data/vehicles.js';
+import { lineup, unpack } from '../../rail-3d/train-spec.js';
 
 const other = (dirId) => dirId.replace(/-(a|b)$/, (_, d) => (d === 'a' ? '-b' : '-a'));
 const two = (n) => String(Math.floor(n)).padStart(2, '0');
@@ -49,7 +50,7 @@ export async function openLines(run, vehicle, { hold = null, news = [], chased =
     if (part?.dirId === leg.dirId && run.legs[i - 1].legIndex + 1 === leg.legIndex) part.last = i;
     else parts.push({ dirId: leg.dirId, first: i, last: i });
   });
-  const day = run.duty && await loadDay(run.duty);
+  const day = run.duty && await dayOf(run.duty);
   const list = (dirId) => listServices({ dirId, date: run.date }).then((x) => (day ? actual(day, x, dirId) : x)).catch(() => []);
   await Promise.all(parts.map(async (p) => {
     [p.track, p.services, p.opposite] = await Promise.all([loadTrack(p.dirId, { vehicle }), list(p.dirId), list(other(p.dirId))]);
@@ -77,6 +78,7 @@ export async function openLines(run, vehicle, { hold = null, news = [], chased =
     const [before, after] = [parts[i - 1], parts[i + 1]];
     const track = join(p.track, p.from, p.to, linked(before, p) ? before : null, linked(p, after) ? after : null);
     track.signals = p.track.signalsFrom(p.from - gone);   // 跟畫面上立的位置一樣
+    track.posted = track.limit;                             // 線路自己的速限：臨時慢行、一直開都不改它
     if (vehicle.free) Object.assign(track, { limit: () => vehicle.vmaxKmh, limits: [] });
     gone += p.to - p.from;
     const single = new Set(news.filter((n) => n.kind === 'single').flatMap((n) => { const [a, b] = span(n, p.dirId, track.stations.map((s) => s.name)) ?? [0, 0]; return Array.from({ length: b - a }, (_, j) => a + j); }));
@@ -111,13 +113,31 @@ export const native = (vehicle, dirId) => !!lineStatus(vehicle, dirId) || /^(tra
 // 從第幾段開始：平常是 0，中斷後接著開的（config.resume）從中斷的那一段
 const startOf = (resume) => resume?.trip.k ?? 0;
 
+// 借同系列的車窗頁、但客室與外觀另外做的車
+const OWN_SALON = ['blue', 'haifeng', 'shanlan', 'emu100', 'emu200', 'emu300', 'emu1200', 'dr2700', 'mingri'];
+const ROOMY = ['seat', 'dbl', 'view', 'tail', 'diner', 'dome'];   // 坐得到人的車廂，貨物行李、臥鋪、敞車不算
+/** 車廂內視角用哪一間客室。自製列車挑排法最接近的一間：動車組坐頭車，機車頭列車坐第一節客車；cloth 是座椅布的顏色，upper 是坐在雙層車的上層 */
+export function roomOf(vehicle, mine) {
+  const unit = vehicle.rideUnit;
+  if (!vehicle.own || !mine) return { unit, salon: OWN_SALON.includes(vehicle.id) ? vehicle.id : unit };
+  const d = unpack(mine.design), type = d.kind === 'loco' ? lineup(d).find((c) => ROOMY.includes(c.type))?.type : +d.deck === 2 ? 'dbl' : 'seat', own = { cloth: d.paint.seat.slice(1), upper: type === 'dbl' };
+  if (d.rail === 'hsr') return { ...own, unit, salon: unit };
+  const [u, salon = u] = type === 'view' || type === 'tail' ? ['emu500', 'haifeng']   // 沙發與面窗的座位
+    : d.doors >= 3 && d.leaves === 2 && type !== 'diner' && type !== 'dome' ? ['emu900']   // 長椅，跟 rail-3d/train-room.js 的 bench 同一個條件
+      : ['flat', 'round', 'knee'].includes(d.nose) && (d.mask === 'none' || d.section === 'round') ? ['e200-chukuang'] : ['emu3000'];
+  return { ...own, unit: u, salon };
+}
+
 /** 車窗頁的網址 */
 export function rideUrl(run, lines, vehicle, { weather, midway = 0, mine, resume } = {}) {
   const { legs } = run, k = startOf(resume), first = legs[k], line = first.dirId;
   const planned = /^(tra|afr)-/.test(line), page = line.startsWith('tra-') ? 'tra/view' : line.startsWith('mrt-') ? 'view' : 'all/view';
   const q = new URLSearchParams({ line, stop: first.legIndex, drive: 1, tw1at: `${run.date}T${hhmm(k ? first.dep : run.begin ?? run.dep)}` });
   if (midway) q.set('at', Math.round(midway * lines.find((x) => k <= x.last).track.legs[first.legIndex].duration));   // 自走的車包照自己的秒數跑，不是班表的
-  if (vehicle.rideUnit && (!vehicle.roam || native(vehicle, line))) q.set('unit', vehicle.rideUnit);
+  const room = roomOf(vehicle, mine);
+  if (room.unit && (!vehicle.roam || native(vehicle, line))) q.set('unit', room.unit);
+  if (room.cloth) q.set('cloth', room.cloth);   // 椅布的顏色（runtime/modules/salon/ride-in6.js）
+  if (room.upper) q.set('upper', 1);   // 坐在上層（runtime/modules/salon/window.js）
   q.set('body', { emu500: 'emu500-blue', citadis: 'klrt-citadis' }[vehicle.id] || vehicle.id);   // 車外的車身。同系列換色的車、同一條線的兩款輕軌借同一個車窗頁，只有這裡分得出來
   if (vehicle.freight) q.set('freight', vehicle.consistId.replace(/^own-/, ''));   // 車外的貨車：種類-節數（runtime/modules/outside/freight.mjs）
   if (mine) q.set('wear', 1);   // 自製列車：車外照它的塗裝與編組畫（runtime/modules/outside/wear.mjs）
@@ -138,19 +158,16 @@ export function rideUrl(run, lines, vehicle, { weather, midway = 0, mine, resume
 
 /** 挑戰：車窗頁排其他列車用的那天時刻。no 是本車，times 問別班車，legs 是本車每段兩頭的 [到, 開] */
 export async function rideReplay({ duty, date, no, legs }) {
-  const day = await loadDay(duty), { dirId } = legs[0];
-  const lists = await Promise.all([dirId, other(dirId)].map((id) => listServices({ dirId: id, date }).then((x) => actual(day, x, id), () => [])));
+  const day = await dayOf(duty), ids = [...new Set(legs.map((l) => l.dirId))];
+  const lists = await Promise.all(ids.flatMap((id) => [id, other(id)]).map((id) => listServices({ dirId: id, date }).then((x) => actual(day, x, id), () => [])));
   return { no, times: timesOf(day, lists.flat()), legs: legs.map((l, i) => [[legs[i - 1]?.real[1] ?? l.real[0] - 30, l.real[0]], [l.real[1], legs[i + 1]?.real[0] ?? l.real[1] + 30]]) };
 }
 
-// 借同系列的車窗頁、但客室與外觀另外做的車
-const OWN_SALON = ['blue', 'haifeng', 'shanlan', 'emu100', 'emu200', 'emu300', 'emu1200', 'dr2700', 'mingri'];
-
 /** 台鐵與林鐵的行程，交給車窗頁的 trip23.load() */
-export function ridePlan(run, lines, vehicle, { midway = 0, resume } = {}) {
+export function ridePlan(run, lines, vehicle, { midway = 0, mine, resume } = {}) {
   const { legs } = run, k = startOf(resume), leg = legs[k], before = legs[k - 1];
   return {
-    train: 'drive', len: vehicle.lengthM, salon: vehicle.roam && !native(vehicle, legs[0].dirId) ? null : OWN_SALON.includes(vehicle.id) ? vehicle.id : vehicle.rideUnit, start: { part: lines.findIndex((x) => k <= x.last), leg: leg.legIndex, t: midway ? Math.round(midway * (leg.arr - leg.dep)) : before ? before.turn ? 0 : -Math.min(4, (leg.dep - before.arr) / 2) : -4 },
+    train: 'drive', len: vehicle.lengthM, salon: vehicle.roam && !native(vehicle, legs[0].dirId) ? null : roomOf(vehicle, mine).salon, start: { part: lines.findIndex((x) => k <= x.last), leg: leg.legIndex, t: midway ? Math.round(midway * (leg.arr - leg.dep)) : before ? before.turn ? 0 : -Math.min(4, (leg.dep - before.arr) / 2) : -4 },
     stops: [{ name: legs[0].from, arrSec: legs[0].dep - 30, depSec: legs[0].dep, stop: true },
       ...legs.map((l, i) => ({ name: l.to, arrSec: l.arr, depSec: legs[i + 1]?.dep ?? l.arr + 30, stop: l.stops }))],
     parts: lines.map(({ dirId, first, last }) => ({

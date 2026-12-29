@@ -338,7 +338,7 @@
 
   const CARS = {
     "thsr-700t"({ b, k, m, room }, old) { // old：0 系，椅布棕灰、行李架與端門沒有藍帶
-      const [cloth9, weave9] = old ? [0x8a7f74, 7] : [0x1c666d, 19], line9 = old ? 0xb9bec0 : 0x1272ad;
+      const [cloth9, weave9] = old ? [0x8a7f74, 7] : [dye(0x1c666d), dyed == null ? 19 : 7], line9 = old ? 0xb9bec0 : 0x1272ad;
       // 頭枕布：從椅背頂端垂在前面，後面只收一小段。
       b.hide(b.pick(0xf0eee6)); const L = seats(b, 0x706f67, size(.36, .271, .045, .01), .407, -.101, -.101),
         grips = b.pick(0x405455, p => near(p.h, .18, .01)), cloth = [[.7935, -.034], [.7965, -.030], [.7965, -.008], [.783, .040], [.738, .0605], [.684, .0785], [.600, .0765], [.505, .0755]];
@@ -492,7 +492,7 @@
   };
   CARS.emu900 = ({ b, k, room }) => {
     screen(b, k); plates(b);
-    b.tint(b.pick(0x6c9cbd, p => p.type === 7), 0x6b80cb, 23); b.tint(b.pick(0xd78496, p => p.type === 7), 0xcf6fa2); room.top = [.715, 0x8dc3e6];
+    b.tint(b.pick(0x6c9cbd, p => p.type === 7), dye(0x6b80cb), 23); b.tint(b.pick(0xd78496, p => p.type === 7), 0xcf6fa2); room.top = [.715, dyed == null ? 0x8dc3e6 : new T.Color(dyed).lerp(new T.Color(0xffffff), .22).getHex()];
     b.tint(b.pick(0x969994, p => p.type === 6), 0x848d93);
   };
   CARS.emu500 = ({ b, straps }) => {
@@ -852,7 +852,9 @@
   // ───────────────────────── 掛上與拆下 ─────────────────────────
   // 台鐵的對號車由班次決定車款（trip23.stock），客室另外照 coach.mjs 做；藍皮普快跟莒光號共用底子，內裝各自不同。
   const LEND = { emu600: "emu500", emu400: "emu500", shinkansen0: "thsr-700t" };
-  const stock = () => window.trip23?.stock, chosen = new URLSearchParams((window.frameElement?.src || '').split('?')[1]).get('body'), id = () => stock()?.salon || (m => m && m === LEND[chosen] ? chosen : m)(window.ride?.state?.fleet39?.id); // 借同一種車廂、自己上色的車；車款看外框的網址，頁面自己的網址開起來就被改寫過
+  const stock = () => window.trip23?.stock, asked = new URLSearchParams((window.frameElement?.src || '').split('?')[1]), chosen = asked.get('body'), id = () => stock()?.salon || (m => m && m === LEND[chosen] ? chosen : m)(window.ride?.state?.fleet39?.id); // 借同一種車廂、自己上色的車；車款看外框的網址，頁面自己的網址開起來就被改寫過
+  // 自製列車自己挑的椅布顏色，沒有就照車款
+  const dyed = /^[\da-f]{6}$/i.test(asked.get('cloth')) ? parseInt(asked.get('cloth'), 16) : null, dye = hex => dyed ?? hex;
   function measure(b, group) {
     const F = [...b.runs.keys()].flatMap(h => b.pick(h, p => p.type === 6 && p.w * p.d > .2)), room = { floor: 0, z: [99, -99], half: 0, lamp: null, chips: null, top: null };
     for (const p of F) { room.z[0] = Math.min(room.z[0], p.lo[2]); room.z[1] = Math.max(room.z[1], p.hi[2]); room.half = Math.max(room.half, Math.abs(p.lo[0]), Math.abs(p.hi[0])); }
@@ -870,7 +872,7 @@
   const hangs = o => { const b = new T.Box3().setFromBufferAttribute(o.geometry.attributes.position); return b.max.y < .1 && b.min.y > -.7 && b.max.x - b.min.x < .3 && b.max.z - b.min.z > 2; };
   function mount(cab, home) {
     // 三鶯線的內裝是另一種較簡單的材質，沒有共用的標示貼圖。
-    const { coach } = stock() || {}, spec = coach?.CARS[id()], plain = spec || id() === "sanying" || id() === "tymc-express", mine = o => plain ? o.material?.isMeshPhongMaterial && !o.geometry.attributes.blWeight : o.material?.signage135;
+    const { coach } = stock() || {}, base = coach?.CARS[id()], spec = base && dyed != null ? { ...base, seat: [dyed, 25], cover: base.cover && [0xe9e8e2, base.cover[1]], cloth: dyed } : base, plain = spec || id() === "sanying" || id() === "tymc-express", mine = o => plain ? o.material?.isMeshPhongMaterial && !o.geometry.attributes.blWeight : o.material?.signage135;
     let main = null; home.traverse(o => { if (o.isMesh && mine(o) && o.geometry.attributes.uv && o.geometry.attributes.color && o.geometry.index && (!main || o.geometry.attributes.position.count > main.geometry.attributes.position.count)) main = o; });
     if (!main) return null;
     const t0 = performance.now(), m = main.material, group = main.parent; rig = { cab, main, m, undo: [], id: id() };

@@ -494,7 +494,7 @@ async function desktop(browser, tag, opts) {
   await press(page, '#mtDepot .md-models [data-a="park"][data-k="emu800"]');
   await settle(page);
   const parked = await frame(page);
-  ok(P('[停車] 停進第 6 股,不用排班,可以直接開出去'), /第 6 股/.test(parked.text) && /沒有排班/.test(parked.text) && ['go', 'look', 'plan', 'delete'].every(a => parked.acts.includes(a)) && (await chips(page))[5].sub === '停在車庫', parked.text.slice(0, 80));
+  ok(P('[停車] 停進第 6 股,不用排班,可以直接開出去'), /第 6 股/.test(parked.text) && /沒有排班/.test(parked.text) && ['go', 'look', 'plan', 'delete'].every(a => parked.acts.includes(a)) && (await chips(page))[5].sub === '停在機務段', parked.text.slice(0, 80));
   await press(page, A('plan'));
   await formOpen(page);
   const label2 = await page.evaluate(() => document.querySelector('[data-mt-f="depart"]').textContent);

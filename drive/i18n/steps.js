@@ -42,6 +42,7 @@ export default {
   'step.limit': ['前面限速 {k}，按住「煞車」', 'Limit {k} ahead. Hold Brake', 'この先は制限{k}。「ブレーキ」を長押し', '앞은 제한 {k}입니다. ‘제동’을 길게 누르세요'],
   'step.hill': ['下坡會越來越快，按住「煞車」，別超過 {k}', 'Downhill, picking up speed. Hold Brake to stay under {k}', '下りで速くなります。「ブレーキ」長押しで{k}以下に', '내리막이라 빨라져요. ‘제동’을 길게 눌러 {k} 이하로'],
   'step.fast': ['超過速限 {k} 了，按住「煞車」', 'Over the limit of {k}. Hold Brake', '制限{k}を超えています。「ブレーキ」を長押し', '제한 {k}을 넘었어요. ‘제동’을 길게 누르세요'],
+  'step.bend': ['過彎太快，按住「煞車」', 'Too fast for this curve. Hold Brake', 'カーブで速すぎます。「ブレーキ」を長押し', '곡선에서 너무 빨라요. ‘제동’을 길게 누르세요'],
   'step.short': ['還差 {n} 公尺，按一下「前進」', '{n} m short. Press Go to creep forward', 'あと{n}m。「前進」を少し押します', '{n}m 모자랍니다. ‘전진’을 살짝 누르세요'],
   'step.over': ['過頭 {n} 公尺，按住「前進」慢慢倒回去', '{n} m too far. Hold Go to back up slowly', '{n}m行き過ぎました。「前進」長押しで戻ります', '{n}m 지나쳤습니다. ‘전진’을 누르면 천천히 되돌아갑니다'],
   'step.back': ['慢慢倒回去，還有 {n} 公尺', 'Backing up. {n} m to go', '後退中。あと{n}m', '후진 중입니다. {n}m 남았습니다'],

@@ -150,7 +150,8 @@
       const light = this.light = /^(krtc-C|ntdlrt|ntalrt)/.test(globalThis.summary45?.id || ''), posts = [];
       for (const q of this.plan.plots) for (const m of q.markers129 || []) if (m[0] === 1) posts.push([q.X - E + m[1], N - q.Y + m[2]]);
       const real = (x, z) => light || posts.some(p => hypot(p[0] - x, p[1] - z) < 32);
-      for (const r of roads) { const q = trace(r, E, N, height, dist, real, light); if (q) this.roads.push(q); if (++n % 12 === 0) yield; }
+      const known = (x, z) => !light && globalThis.hill90?.crossing?.(E + x, N - z); // 林鐵的官方平交道，標誌表漏了的也在裡面
+      for (const r of roads) { const q = trace(r, E, N, height, dist, real, light, known); if (q) this.roads.push(q); if (++n % 12 === 0) yield; }
       yield* this.rails(spans);
       yield* this.link();
       yield;
@@ -208,10 +209,10 @@
     }
     // 平交道兩側的緩坡：路面接到軌頂，遇到路口就在路口前收平
     ramp(r, g) {
-      const rail = this.crossingGrade(r, g), held = globalThis.hill90?.graded(this.E + g.x, this.N - g.z); // 林鐵的路基已經修到軌頂，只要蓋過鐵軌
+      const rail = this.crossingGrade(r, g), held = globalThis.hill90?.graded(this.E + g.x, this.N - g.z), { r0, r1 } = g; g.held = !!held; // 林鐵的路基已經修到軌頂，只要蓋過鐵軌
       let lo = 0, hi = r.len; for (const { n, s } of r.ends) if (n.out.length > 2) { if (s < g.mid) lo = max(lo, s + n.r); else hi = min(hi, s - n.r); }
       for (let j = 0; j < r.n; j++) {
-        const a = r.arc[j], q = r.pier[j]; if (q > 40 || abs(a - g.mid) > 40) continue;
+        const a = r.arc[j], q = r.pier[j]; if (q > 40 || abs(a - g.mid) > 40 || g.cut && (a < r0 || a > r1)) continue;
         const room = a < g.mid ? a - lo : hi - a;
         let y = g.top[j], rise = held ? 1 : clamp(room / 4.5), margin = held ? 3.4 : 2.1;
         if (rail && q < 8 && abs(a - g.mid) < 14) {
@@ -810,7 +811,7 @@
     } return false; }; near.spans = spans; return near;
   }
   // 重新取樣、貼地，並標出跟軌道的關係：gates 是平交道，block 是不能走的範圍
-  function trace({ a, f, w, b }, E, N, height, dist, real, light) {
+  function trace({ a, f, w, b }, E, N, height, dist, real, light, known) {
     const X = [], Y = [], Z = [], A = [], P = [], D = [], M = [], H = [], Q = []; let s = 0;
     const put = (x, y, z, plot) => {
       if (X.length) { const l = hypot(x - X.at(-1), z - Z.at(-1)); if (l < .05) return; s += l; }
@@ -834,12 +835,20 @@
       if (M[i] === 2) { let j = i; while (j + 1 < n && M[j + 1] === 2) j++; if (A[j] - A[i] > 9) block.push([A[max(0, i - 1)], A[min(n - 1, j + 1)]]); M.fill(0, i, j + 1); i = j; continue; }
       const k = 1, from = i; let low = i; while (i + 1 < n && M[i + 1] === k) { i++; if (D[i] < D[low]) low = i; }
       const s0 = A[max(0, from - 1)], s1 = A[min(n - 1, i + 1)];
-      const up = low > from ? (D[from] - D[low]) / (A[low] - A[from]) : 0, down = i > low ? (D[i] - D[low]) / (A[i] - A[low]) : 0;
-      if (D[low] < 3.4 && max(up, down) > .4 && min(low > from ? up : 1, i > low ? down : 1) > .3 && real(X[low], Z[low])) {
-        gates.push({ s0: max(0, s0 - 1), s1: min(s, s1 + 1), x: X[low], z: Z[low], shut: false, d: null, arm: 0, r0: s0, r1: s1, mid: A[low], top: H });
+      const mark = real(X[low], Z[low]), up = low > from ? (D[from] - D[low]) / (A[low] - A[from]) : 0, down = i > low ? (D[i] - D[low]) / (A[i] - A[low]) : 0;
+      if (D[low] < 3.4 && max(up, down) > .4 && min(low > from ? up : 1, i > low ? down : 1) > .3 && (mark || known(X[low], Z[low]))) {
+        // 沒有標誌的，停止線退到路邊立得下交叉板的地方
+        const back = (j, d) => { const t = A[j]; while (!mark && Q[j] < w + 6.2 && j + d >= 0 && j + d < n && abs(A[j + d] - t) < 14) j += d; return A[j]; };
+        gates.push({ bare: !mark, s0: max(0, back(max(0, from - 1), -1) - 1), s1: min(s, back(min(n - 1, i + 1), 1) + 1), x: X[low], z: Z[low], shut: false, d: null, arm: 0, r0: s0, r1: s1, mid: A[low], top: H });
       }
-      else block.push([s0, s1]);
-      if (gates.at(-1)?.s1 === min(s, s1 + 1)) for (let j = from; j <= i; j++) M[j] = 0;
+      else if (D[low] < 3.4 && known(X[low], Z[low])) { // 過了軌道就轉成沿著軌道走：只開跨軌的這一段，其餘照舊不讓車走
+        let u = low, v = low; while (u > from && A[low] - A[u - 1] < w + 6) u--; while (v < i && A[v + 1] - A[low] < w + 6) v++;
+        if (u > from) block.push([s0, A[u]]); if (v < i) block.push([A[v], s1]);
+        gates.push({ bare: !mark, cut: true, s0: max(0, A[u] - 1), s1: min(s, A[v] + 1), x: X[low], z: Z[low], shut: false, d: null, arm: 0, r0: A[u], r1: A[v], mid: A[low], top: H });
+        M.fill(0, u, v + 1); continue;
+      }
+      else { block.push([s0, s1]); continue; }
+      for (let j = from; j <= i; j++) M[j] = 0;
     }
     return { x: Float32Array.from(X), y: Float32Array.from(Y), z: Float32Array.from(Z), arc: Float32Array.from(A), plot: Uint8Array.from(P), shut: Uint8Array.from(M), pier: Float32Array.from(Q), dark, n, len: s, w, b, gates, block, dir: 0 };
   }

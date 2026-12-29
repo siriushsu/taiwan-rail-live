@@ -7,7 +7,7 @@ const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 export const clipsOf = ({ coach = [], bank: { roll = [], tunnel = [], motor = [], engine = [], aux = [], room, open, pass, shots: { doorOpen, doorClose, ...shots } = {} } = {} }) => [...new Set([roll, room, engine, aux, motor, doorOpen, doorClose, open, tunnel, coach, ...Object.values(shots), pass].flat().map(x => x?.clip || x).filter(Boolean))]
 
 // 事件 → 要送進去的欄位；沒列的不出聲
-const PASS = { notch: ['power', 'brake', 'lever', 'stop'], guard: ['kind'], contact: ['on'], reverser: [], limit: [], overspeed: [], signal: [], violation: [], turnout: [], check: ['state'], parked: ['tone'] }
+const PASS = { notch: ['power', 'brake', 'lever', 'stop'], guard: ['kind'], contact: ['on'], reverser: [], limit: [], overspeed: [], stagger: [], tumble: [], signal: [], violation: [], turnout: [], check: ['state'], parked: ['tone'] }
 const PRESS = { hold: 'button', call: 'button', ack: 'button', lights: 'toggle', wiper: 'toggle', act: 'button' }
 
 // 把每格快照換成聲音要的數字
@@ -32,7 +32,7 @@ export function createReader({ massT = 200, accelKmhs = 2.5, brake = {} } = {}) 
       seat: /^(salon|left|right)$/.test(s.view) ? 1 : s.view === 'outside' ? 2 : 0, tap: s.tap ?? -1, back: +(v < 0), ...(m !== undefined && { m }),   // 沒有里程就讓合成那邊自己累加
       meet: meet ? meet.gap : 999, meetV: meet ? meet.v : 0, meetLen: meet ? meet.len : 0, meetSide: meet?.side === 'left' ? -1 : 1, meetFar: meet?.far || 4,
       cross: s.crossing == null ? 999 : s.crossing + (s.behind || 0),   // 最近的平交道；behind：耳朵在車頭後面幾公尺，坐在後面的車廂晚一點才到
-      alarm: safety?.penalty ? 3 : safety?.warn === 'vigilance' ? 2 : safety?.warn && !(safety.warn === 'doors' && /^(easy|own)$/.test(s.assist)) ? 1 : 0,   // 踏板的按早了，用說的就好
+      alarm: safety?.penalty ? 3 : safety?.warn === 'vigilance' ? 2 : safety?.warn && !safety.hush && !(safety.warn === 'doors' && /^(easy|own)$/.test(s.assist)) ? 1 : 0,   // 踏板的按早了，用說的就好
     }
   }
 }

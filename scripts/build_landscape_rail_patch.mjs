@@ -10,6 +10,7 @@ import { toTM2 } from '../landscape-web/engine/proj/tm2.mjs';
 import { decodeTerrain, buildGrid, gridAt } from '../landscape-web/engine/shared/terrain.mjs';
 import { applyRailPatch, railsKey } from '../landscape-web/rail-patch.mjs';
 import { networkDigest, traWays } from './landscape_rail_network.mjs';
+import { addMetroTracks, metroDigest } from './landscape_metro_rail_patch.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), [CACHE, OUT = path.join(ROOT, 'landscape-web', 'rail-patch.json')] = process.argv.slice(2);
 if (!CACHE) { console.error('用法：node scripts/build_landscape_rail_patch.mjs <圖磚快取資料夾> [輸出檔]'); process.exit(2); }
@@ -257,11 +258,12 @@ for (const t of tiles.values()) {
   if (!near.now.length && !patch[t.id]) continue;
   (patch[t.id] ??= { key: railsKey(t.rails), drop: [], add: [] }).near = near; reaching++;
 }
-writeFileSync(OUT, JSON.stringify({ network: networkDigest(), tiles: patch }) + '\n');
+for (const line of await addMetroTracks(patch, get)) console.log('捷運 ' + line);
+writeFileSync(OUT, JSON.stringify({ network: networkDigest(), metro: metroDigest(), tiles: patch }) + '\n');
 
 // ---- 檢查：格邊接不接得起來、還有沒有被土蓋住的、壓到的房子有沒有都寫進 landmark-fix.mjs 的 ON_TRACK
 let step = 0, buried = 0; const hits = [], hidden = readFileSync(path.join(ROOT, 'landscape-web', 'landmark-fix.mjs'), 'utf8');
-for (const [id, p] of Object.entries(patch)) for (const k of p.add) for (const e of [0, k.p.length - 3]) {
+for (const [id, p] of Object.entries(patch)) for (const k of p.add) for (const e of k.system ? [] : [0, k.p.length - 3]) {
   const t = tiles.get(id), x = k.p[e], y = k.p[e + 1], di = x < .02 ? -1 : x > T - .02 ? 1 : 0, dj = y < .02 ? -1 : y > T - .02 ? 1 : 0; if (!di && !dj) continue;
   const o = tiles.get(cellOf(x + t.e0 + di, y + t.n0 + dj)); if (!o || o.put.includes(k.way)) continue;
   const h = (o.old.get(k.way) || []).map(q => hit([x + t.e0, y + t.n0], q.p)).sort((a, b) => a.d - b.d)[0]; if (h) step = Math.max(step, h.d, Math.abs(h.z - k.p[e + 2]));
@@ -269,7 +271,7 @@ for (const [id, p] of Object.entries(patch)) for (const k of p.add) for (const e
 for (const [x, y, z] of rows) if (await groundAt(x, y) > z - .17) buried++;
 for (const [id, p] of Object.entries(patch)) {
   const lines = p.add.filter(k => !k.kind).map(k => { const q = []; for (let i = 0; i < k.p.length; i += 3) q.push([k.p[i], k.p[i + 1], 0]); return q; }); if (!lines.length) continue;
-  for (const b of JSON.parse(await get(id + '/buildings.json', tiles.get(id).v))) {
+  for (const b of JSON.parse(await get(id + '/buildings.json', store.tiles[id][0]))) {
     const ring = b.rings?.[0]; if (!ring) continue;
     const inside = ([x, y]) => ring.reduce((c, [xa, ya], i) => { const [xb, yb] = ring.at(i - 1); return (ya > y) !== (yb > y) && x < (xb - xa) * (y - ya) / (yb - ya) + xa ? !c : c; }, false);
     if (lines.some(q => q.some(inside) || ring.some(c => hit(c, q).d < 1.8))) hits.push([b.id, `${id} ${b.type}`]);

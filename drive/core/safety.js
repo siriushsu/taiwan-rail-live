@@ -188,7 +188,7 @@ export function createSafety({ vehicle, track, assist = 'standard', emit = () =>
   let penalty = null, reason = null, acked = false, still = 0, slow = 0, over2 = 0, helping = false;
   let route = null, lastM = null, seen = [], lastLimit = null, back = 0, roll = 0, idle = 0, hand = 0, asleep = false, high = false, squeeze = 0, docking = false, played = false, aimed = 0;   // played、aimed：這一站玩家按過煞車了、停車點要挪幾公尺
   let grip = { wait: 0, order: 0, force: 0 }, trim = 0, lead = 0, stopping = false, taming = false, keep = 0;   // 上手：煞車跟到哪、力道的修正、會提早停多少、正在停這一站、正在壓速度、下坡守住速度用幾成
-  let turn = 0, trip = 0, drawn = null, drawnAt = -1, built = 0;
+  let turn = 0, trip = 0, drawn = null, drawnAt = -1, built = 0, loose = false, quick = false;   // loose：玩家把速限關掉了，超速只提醒、不出手；紅燈、前車、路線盡頭照樣擋
 
   function apply(level, why) {
     if (penalty === level || penalty === 'emergency') return;
@@ -241,19 +241,23 @@ export function createSafety({ vehicle, track, assist = 'standard', emit = () =>
     seen = snap.signals ?? (snap.signal ? [{ ...snap.signal, m: m + snap.signal.dist }] : []);
 
     // ── 允許速度 ──────────────────────────────────────────
-    const posted = limit(m).now, manual = mode === 'restricted', off = mode === 'isolated';
+    const posted = limit(m).now, manual = mode === 'restricted', off = mode === 'isolated', lax = loose && !manual && !off && !free;
     let cap = Math.min(posted, route ?? Infinity, manual ? limited[1] : off ? ISOLATED : Infinity);
     let goals = targetsAt(snap, m, cap);
-    if (system === 'code' && !manual) {
+    // cap、goals 拿來提醒；lid、bound 是車子真的會出手的
+    let lid, bound;
+    if (lax) { lid = vehicle.vmaxKmh; bound = targetsAt(snap, m, lid).filter((g) => g.kmh === 0 && g.kind !== 'curve'); }
+    else if (system === 'code' && !manual) {
       if (!own) cap = CODES.findLast((c) => c <= cap);
       goals = goals.flatMap((g) => (own && g.kind === 'curve' ? [g] : stairs(g))).filter((g) => g.kmh < cap);
     }
-    const rules = roam ? {} : manual ? limited[2] : off ? {} : TRIP[system];
-    let allow = cap, by = null, creep = null;
+    lid ??= cap; bound ??= goals;
+    const rules = roam ? {} : manual ? limited[2] : off ? {} : TRIP[lax && system === 'code' ? 'cbtc' : system];
+    let allow = lid, by = null, creep = null;
     if (!manual && !off && system !== 'none') {
-      for (const g of goals) {
+      for (const g of bound) {
         if (system === 'sight' && g.kind === 'signal' || own && g.kind === 'curve') continue;   // 路口號誌靠司機看，車上只管速限；上手的速限也自己顧
-        const a = g.code ? (g.d <= 0 ? g.kmh : cap) : 3.6 * fastest(g.v, g.d, ALLOW, react, g.slope);
+        const a = g.code ? (g.d <= 0 ? g.kmh : lid) : 3.6 * fastest(g.v, g.d, ALLOW, react, g.slope);
         if (a < allow) { allow = a; by = g; }
       }
       if (system === 'atp' && by?.kmh === 0 && by.kind === 'signal' && allow < RELEASE) { creep = allow; allow = RELEASE; }
@@ -282,11 +286,11 @@ export function createSafety({ vehicle, track, assist = 'standard', emit = () =>
     // 各級動作的車速；接近紅燈時由煞車曲線順接到釋放速度
     const at = (k) => (creep === null ? allow + rules[k] : Math.max(creep + rules[k], RELEASE + CREEP[k]));
     const beyond = (k) => kmh > (high && over > 0 ? allow : at(k));
-    let warn = beyond('warn') || own && over > 1 ? why : null, cut = rules.cut !== undefined && beyond('cut') && !(own && !by);
+    let warn = !(lax && !by) && (beyond('warn') || own && over > 1) ? why : null, cut = rules.cut !== undefined && beyond('cut') && !(own && !by) || lax && system !== 'none' && kmh > lid;
     high = !!warn || cut;
-    if (own && brakeIn <= 0 && aim.kind === 'curve' && !(input.brake > 0)) warn ??= 'curve';
+    if ((own || lax) && brakeIn <= 0 && aim.kind === 'curve' && !(input.brake > 0)) warn ??= 'curve';
     // 沿煞車曲線超過時，全力常用還來得及就先不下緊急
-    if (own && !by) { /* 只是開太快，下面壓回來就好 */ }
+    if ((own || lax) && !by) { /* 只是開太快：上手下面壓回來就好，速限關掉的只提醒 */ }
     else if (kmh > at('emergency') && !(by && !by.code && v < fastest(by.v, by.d, 1, 0, by.slope))) apply('emergency', why);
     else if (kmh > at('service')) apply('service', why);
     slow = rules.grace && !easy && !own && cut && !(input.brake >= 0.5 || snap.a < -0.5 * rate(v)) ? slow + dt : 0;
@@ -294,8 +298,10 @@ export function createSafety({ vehicle, track, assist = 'standard', emit = () =>
 
     // 真的超過速限才算違規；接近目標時太快只警告
     const legal = off ? cap : Math.min(posted, route ?? Infinity);
-    over2 = kmh > legal + 3 && !own && !roam ? over2 + dt : 0;
-    if (over2 >= 2) { emit('overspeed', { kmh, limit: legal }); over2 = -Infinity; }
+    quick = lax && kmh > legal + (quick ? 1 : 3);              // 收得比跳出來晚，才不會一直閃
+    if (quick) warn ??= 'overspeed';
+    over2 = kmh > legal + 3 && (!own || lax) && !roam ? over2 + dt : 0;
+    if (over2 >= 2) { emit('overspeed', { kmh, limit: legal, loose: lax }); over2 = -Infinity; }
     if (posted !== lastLimit) { if (lastLimit !== null) emit('limit', { kmh: posted }); lastLimit = posted; }
 
     // 倒退：逆轉機在前進位卻往後走，或倒太快、太遠。停過頭倒回停車點的那一段不算太遠；剛倒完切回前進，之前倒的也不算後溜
@@ -364,9 +370,9 @@ export function createSafety({ vehicle, track, assist = 'standard', emit = () =>
     };
     if (own) {
       const legs = snap.phase === undefined || /running|stopped/.test(snap.phase), park = moving && legs && snap.toStop > -100 && !(input.reverser < 0) && !snap.creeping, foot = Math.min(1, (input.brake || 0) / FIRM);
-      const drag = Math.abs(snap.forces?.resist ?? 0) / vehicle.massT / windy(v), air = drag * windy(v), slope = tilt(m) + air, top = most(v, slope - air), d = snap.toStop + OWN.edge * (snap.tolerance ?? 2);
+      const drag = Math.abs(snap.forces?.resist ?? 0) / vehicle.massT / windy(v), bar = lax ? lid : legal, air = drag * windy(v), slope = tilt(m) + air, top = most(v, slope - air), d = snap.toStop + OWN.edge * (snap.tolerance ?? 2);
       // 真的超過速限才壓回來
-      if (taming ? kmh < legal - OWN.back : kmh > legal + OWN.over) { taming = !taming; if (taming) emit('overspeed', { kmh, limit: legal }); }
+      if (taming ? kmh < bar - OWN.back : kmh > bar + OWN.over) { taming = !taming; if (taming && !lax) emit('overspeed', { kmh, limit: legal }); }
       if (stopped) stopping = docking = false;
       let want = pull(v, slope), on = foot;
       if (park && !stopped && snap.toStop < v * v / 0.4 + 300) {
@@ -388,24 +394,24 @@ export function createSafety({ vehicle, track, assist = 'standard', emit = () =>
       // 載客多少、閘瓦緊不緊都不一樣，按住的時候慢慢修到剛好
       if (on === 1 && grip.force > 0.97 && v > 1.5) trim = Math.max(-0.35, Math.min(0.35, trim + (want + (snap.a || 0)) / rate(v) * dt * (vehicle.loco ? 0.6 : 1.5)));
       press = on * Math.min(1, Math.max(0, (want - slope) / Math.max(0.3 * rate(v), rate(v) - air) * (1 + trim)));   // 規格的減速度已經含行車阻力
-      const fast = (kmh - legal + OWN.keep) / 3.6, hold = !foot && !stopped && slope < -0.02 && fast > 0 ? Math.max(0, Math.min(0.3, 0.6 * fast) - slope * Math.min(1, fast * 3)) / rate(v) : 0;
+      const fast = (kmh - bar + OWN.keep) / 3.6, hold = !foot && !stopped && slope < -0.02 && fast > 0 ? Math.max(0, Math.min(0.3, 0.6 * fast) - slope * Math.min(1, fast * 3)) / rate(v) : 0;
       keep = hold > keep ? Math.min(hold, keep + dt / 2) : Math.max(hold, keep - dt);
       press = Math.max(press, Math.min(1, keep));
       // 紅燈與前車照樣幫忙
-      const need = watch(goals.filter((g) => g.kind !== 'curve'), 0);
+      const need = watch(bound.filter((g) => g.kind !== 'curve'), 0);
       helping = need > 0;
       press = Math.max(press, Math.min(1, need));
-      if (docking || taming || helping || slope > 0.08 && kmh > legal - 0.3) cut = true;   // 上坡一直按著前進，開到速限就停在那個速度
+      if (docking || taming || helping || slope > 0.08 && kmh > bar - 0.3) cut = true;   // 上坡一直按著前進，開到速限就停在那個速度
     }
     if (easy) {
-      let need = kmh > cap && !roam ? (kmh - cap) / 3 : 0;
+      let need = kmh > lid && !roam ? (kmh - lid) / 3 : 0;
       if (roam && kmh > cap) cut = true;                    // 極速到了就不再出力，下坡照樣越跑越快
       const pressed = !!input.park;
       if (!docking || !played || roam) { played = pressed || !!input.braked && !roam; aimed = played ? input.aim || 0 : 0; }   // 開始停了就照第一下算
       if (roam && !pressed && !snap.leg?.turn) docking = false;
       const near = snap.toStop + (played ? aimed : -PARK_AT), park = moving && near > -5 && (snap.phase === undefined || /running|stopped/.test(snap.phase)) && !(input.reverser < 0);
       if (need > 0) helper = 'overspeed';
-      need = watch(goals, need);
+      need = watch(bound, need);
       if (park) {
         // 停進車站：最後一公尺放軟，停下來才不會頓。坡度從車頭到車尾取五點，各算開到停妥那一路的平均；hang：下坡光是不加速就要用掉幾成煞車，上坡是負的
         // 風阻慢下來就沒了，車速快的時候不能算進去
@@ -447,7 +453,7 @@ export function createSafety({ vehicle, track, assist = 'standard', emit = () =>
     if (!by) drawn = null;
     else if (!drawn || snap.t - drawnAt > 0.25 || snap.t < drawnAt) {
       drawnAt = snap.t;
-      drawn = [0, 0.2, 0.4, 0.6, 0.8, 1].map((k) => [Math.max(0, by.d) * k, Math.min(cap, 3.6 * fastest(by.v, by.d * (1 - k), ALLOW, react, by.slope))]);
+      drawn = [0, 0.2, 0.4, 0.6, 0.8, 1].map((k) => [Math.max(0, by.d) * k, Math.min(lid, 3.6 * fastest(by.v, by.d * (1 - k), ALLOW, react, by.slope))]);
     }
     return {
       system, mode: roam ? 'isolated' : mode,              // 一直開：駕駛台寫保安隔離
@@ -455,8 +461,9 @@ export function createSafety({ vehicle, track, assist = 'standard', emit = () =>
       heldKmh: /signal|train/.test(by?.kind) ? allow : route < posted ? route : null,   // 被號誌或前車壓低到多少
       targetKmh: roam ? null : target?.kmh ?? null, targetDist: target && !roam ? Math.max(0, target.d) : null, targetKind: target?.kind ?? null, heldBy: by?.kind ?? null,   // heldBy：現在是為了什麼壓低
       brakeIn: brakeIn < 30 ? Math.max(0, brakeIn) : null, stopIn, curve: drawn,   // stopIn：為了停這一站，幾秒後該煞車
+      loose: lax, hush: lax && /^(overspeed|curve)$/.test(warn),   // hush：自己關掉速限的，警示音不一直響
       warn, penalty, reason, cut, brake, press, push, helper, powered, crawl, duty, park: parking, landing,
-      lamps: { overspeed: over > 0 && system !== 'none', service: penalty === 'service', emergency: penalty === 'emergency', cut, ack: !!penalty && real && !acked && (penalty === 'emergency' || system === 'atp' || asleep),   // 其他系統的常用煞車會自己放，不用按
+      lamps: { overspeed: (over > 0 || lax && kmh > legal + 1) && system !== 'none', service: penalty === 'service', emergency: penalty === 'emergency', cut, ack: !!penalty && real && !acked && (penalty === 'emergency' || system === 'atp' || asleep),   // 其他系統的常用煞車會自己放，不用按
         release: creep !== null, vigilance: idle > patience, neutral: duty?.kind === 'neutral', restricted: manual || off },
     };
   }
@@ -477,6 +484,8 @@ export function createSafety({ vehicle, track, assist = 'standard', emit = () =>
     /** 確認鍵 */
     ack() { acked = true; awake(); },
     mode(name) { mode = name; },
+    /** 速限關掉（true）或照常 */
+    loose(on) { loose = !!on; },
     /** 軌旁標誌：鳴笛標、預、切、復 */
     boards: duties.flatMap((q) => (q.kind === 'horn' ? [{ m: q.from, kind: 'whistle', name: q.name }]
       : [{ m: q.from - DEAD.ready, kind: 'neutral-ready' }, { m: q.from, kind: 'neutral-off' }, { m: q.to, kind: 'neutral-on' }])),

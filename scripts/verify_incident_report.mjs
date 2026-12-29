@@ -3,7 +3,7 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { openTestDb } from './d1_local.mjs';
 import { incidentScheduled, incidentPost, incidentList, incidentPurge, decide } from './incident_report.mjs';
-import { stationsForReport, placeOptions, bearing, helpFor, urgentCall } from '../incident-near.mjs';
+import { stationsForReport, nearLines, lineOf, placeOptions, metres, bearing, helpFor, urgentCall } from '../incident-near.mjs';
 import { mediaOf } from './incident_check.mjs';
 import { railPushRegister } from './rail_push.mjs';
 import { fcmReset } from './fcm_core.mjs';
@@ -284,7 +284,7 @@ ok('H1 規則：沒有人說還在發生就不通知', decide({ over: 0, news: n
 console.log('認出人在哪班車、哪一站');
 {
   const lines = places.lines.map(l => ({ ...l, cat: l.sys }));
-  const look = (pos, trains = []) => placeOptions(pos, lines.map(line => ({ line, near: stationsForReport(pos, line) })).filter(x => x.near.length).sort((a, b) => a.near[0].d - b.near[0].d), trains);
+  const look = (pos, trains = []) => placeOptions(pos, nearLines(pos, lines), trains);
   const S = lines.find(l => l.id === '縱貫線南段').stations, i = S.findIndex(s => s[0] === '臺南'), A = S[i], B = S[i + 1];
   const spot = f => ({ lat: A[1] + (B[1] - A[1]) * f, lon: A[2] + (B[2] - A[2]) * f }), south = bearing(spot(0), spot(1)), north = (south + 180) % 360;
   const car = (no, f, head, o = {}) => ({ cat: 'tra', no, to: '屏東', ...spot(f), head, ...o }), me = (f, speed, head, acc = 30) => ({ ...spot(f), acc, speed, head });
@@ -300,6 +300,10 @@ console.log('認出人在哪班車、哪一站');
   ok('I11 正在跟的車離得很遠：停著、在站裡、方向相反、旁邊有兩班車，都列得出來但不先選', [[me(.5, 0, null), [far]], [me(0, 0, null), [far]], [me(.5, 20, north), [far]], [me(.5, 0, null), [...both, far]], [me(.5, 20, south), [both[0], far]]]
     .every(([pos, trains]) => listed(pos, trains) && top(look(pos, trains)) !== '跟車'));
   ok('I12 沒在跟的車，離得遠還是不列', !look(me(.5, 0, null), [car('遠', 40, south)]).some(x => x.train));
+  const yama = lines.find(l => l.id === '山線'), Z = yama.stations.find(s => s[0] === '竹南'), at = ([lat, lon]) => ({ lat, lon, acc: 20 });
+  const past = yama.path.map(at).find(p => { const d = metres(p.lat, p.lon, Z[1], Z[2]); return d > 1300 && d < 3000; }), seen = lineOf(nearLines(past, lines), { cat: 'tra' });
+  const J = world(), send = line => J.report('u1', { sys: 'tra', line, station: seen.near[0].s[0], trainNo: '121', ...past });
+  ok('I13 開過竹南之後，這班車改算山線；照舊的線送會被當成離太遠', seen.line.id === '山線' && (await send('縱貫線北段')).error === 'too_far' && !(await send(seen.line.id)).error);
   ok('I7 捷運只認同一條線的車', (r => r[0].train?.id === 'x' && r[0].line.id === 'BL')(look({ ...TAIPEI, speed: 15, head: null }, [{ cat: 'trtc', line: 'BL', id: 'x', to: '頂埔', lat: TAIPEI.lat, lon: TAIPEI.lon, head: null }, { cat: 'trtc', line: 'Y', id: 'y', to: '大坪林', lat: TAIPEI.lat, lon: TAIPEI.lon, head: null }])));
   const w = world(), id = (await w.report('u1', { toward: '頂埔' })).item.id;
   ok('I8 捷運記往哪一站的車，推播寫得出來', w.event(id).toward === '頂埔' && (w.phone('t1', { watching: ['trtc'], lines: ['trtc|BL'] }), await w.cron(), /在往頂埔的車上/.test(push[0]?.aps.alert.body)), push[0]?.aps);

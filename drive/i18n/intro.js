@@ -88,5 +88,5 @@ export default {
   'intro.wait': ['準備中', 'Getting ready', '準備中', '준비 중'],
   'intro.more': ['下一頁', 'Next', '次へ', '다음'],
   'intro.menu': ['換別的車、改設定', 'Change train', '列車や設定を変える', '다른 열차·설정'],
-  'intro.back': ['回列車視角', 'Back to train view', '列車ビューに戻る', '열차 시점으로'],
+  'intro.back': ['回列車視角', 'Back to train view', '列車視点に戻る', '열차 시점으로'],
 };

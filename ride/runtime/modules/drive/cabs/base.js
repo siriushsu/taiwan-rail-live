@@ -101,6 +101,7 @@
       // 窗外看得到的車身：鍋爐、煙囪、側水櫃、導煙板
       b.round({at:[0, 1.0, 0], face:[180, 0], seg:28, color:0x17191a, gloss:.35, prof:[[.6, 0], [.6, 3.9], [.66, 3.92], [.66, 5.3], [.6, 5.36], [0, 5.4]]});
       b.round({at:[0, 1.5, -4.7], face:[0, 90], seg:18, color:0x17191a, gloss:.3, prof:[[.2, 0], [.16, .12], [.16, .5], [.21, .56], [.21, .64], [.17, .64]]});
+      b.spec.chimney = [0, 2.14, -4.7];   // 煙從這裡冒（tra/runtime/modules/outside/smoke.mjs）
       for (const z of [-1.5, -3]) b.round({at:[0, 1.5, z], face:[0, 90], seg:18, color:0x17191a, gloss:.35, prof:[[.27, 0], [.26, .2], [.2, .32], [.1, .37], [0, .38]]});
       for (const k of [-1, 1]) {
         b.block({at:[k*.98, .1, -1.06], face:[0, 90], size:[.58, 2.1, .86], step:9, r:.02, color:0x1b1d1e, gloss:.3});

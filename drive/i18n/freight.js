@@ -29,6 +29,8 @@ export default {
   'score.jerk.freight': ["動作太急，貨物晃了一下", "Moved too suddenly and shook the load", "操作が急で荷物が揺れた", "급하게 움직여 화물이 흔들렸어요"],
   'score.jolt.freight': ["停住那一下晃到貨物", "Jolted the load when stopping", "停車の衝撃で荷物が揺れた", "설 때 화물이 덜컹했어요"],
   'score.hardstop.freight': ["緊急煞車 {n} 次，貨物受到衝擊", "Emergency stops ({n}) jolted the load", "非常ブレーキ{n}回、荷物に衝撃", "비상 제동 {n}회, 화물에 충격"],
+  'score.stagger.freight': ["開太快，貨物晃得厲害 {n} 次", "Too fast, the load swayed hard ({n})", "速すぎて荷物が大きく揺れた {n}回", "너무 빨라 화물이 크게 흔들림 {n}회"],
+  'score.tumble.freight': ["過彎太快，貨物移位 {n} 次", "Too fast in curves, the load shifted ({n})", "カーブが速すぎて荷物がずれた {n}回", "곡선에서 너무 빨라 화물이 밀림 {n}회"],
   'score.doors.freight': ["停站作業沒結束就開車 {n} 次", "Moved before the work was done ({n})", "作業終了前の発車 {n}回", "작업이 끝나기 전에 출발 {n}회"],
   'score.doorside.freight': ["停站作業選錯邊 {n} 次", "Station work on the wrong side ({n})", "作業側の誤り {n}回", "작업 방향 오류 {n}회"],
   'main.door.moving.freight': ["停穩才能作業", "Stop first", "停車してから作業します", "완전히 선 뒤 작업해요"],

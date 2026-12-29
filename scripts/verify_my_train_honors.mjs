@@ -239,7 +239,12 @@ section('累計的規則', () => {
   const owl = train({ legs: [leg({ dep: 23.5 * 3600, dur: 3600 })] });
   check(s(owl, D0, 86399).days === 0 && s(owl, '2026-01-02', 0).days === 1, '過午夜的班隔天才算');
   check(s(train({ hand: { x: { n: 2, km: 30, stops: 4, meets: 1 } } }), D0).trips === 2 && s(train({ hand: { x: { n: 2, km: 30, stops: 4, meets: 1 } } }), '2026-01-03').trips === 4, '趟數＝天數＋親手次數');
-  check(P.firstRunDay(8 * 3600, 7 * 3600, D0) === D0 && P.firstRunDay(8 * 3600, 8 * 3600, D0) === '2026-01-02', '首航日：今天的時刻還沒到是今天，過了是明天');
+  const born = now => P.firstRunDay(LEG.dep, now, D0, LEG.dur);
+  check(born(LEG.dep - 1) === D0 && born(LEG.dep) === D0 && born(LEG.dep + LEG.dur - 1) === D0, '首航日：還沒開、正在路上，都是排好的當天');
+  check(born(LEG.dep + LEG.dur) === '2026-01-02', '首航日：今天這一趟已經跑完，才是明天');
+  check(P.firstRunDay(23.5 * 3600, 23.6 * 3600, D0, 3600) === D0, '首航日：過午夜的班正在路上，也是當天');
+  const fresh = train({ firstDay: born(LEG.dep + 20) });
+  check(s(fresh, D0, LEG.dep + 20).days === 0 && s(fresh, D0, LEG.dep + LEG.dur).trips === 1 && earnedAt(fresh, D0, LEG.dep + LEG.dur).maiden === D0, '排好就上路的車：當天跑完就記一趟、拿到首航');
   const early = hand(train({ firstDay: '2026-01-02', legs: [] }), { at: 1, dep: 1, dur: 1 }, LEG, D0);
   check(early.firstDay === D0, '親手發車把首航日提前到當天');
   check(hand(train({ legs: [] }), { at: 1, dep: 1, dur: 1 }, LEG, '2026-05-01').firstDay === D0, '跑過的車親手發車不動首航日');

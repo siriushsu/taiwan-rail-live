@@ -1,5 +1,6 @@
 // 挑戰：重播台鐵真的某一天。同線、對向每一班車都照那天的實際誤點跑，會車、待避、前車壓著就照那天的順序發生；
 // 這班車自己那天多停、多跑的，前面的號誌也晚一樣久才開通。
+// 追回誤點（catchup.js）也用這一套，只是誤點換成「現在」的。
 // 逐站誤點與 30 天統計由 /api/delay-replay、/api/delay-stats 提供，源頭是 TDX 的列車動態，只到分鐘。沒有註明的數字都是遊戲設定。
 import { listServices, today } from './services.js';
 import { loadTrack } from './track.js';
@@ -26,7 +27,7 @@ export const dayBefore = (date, n = 1) => new Date(Date.parse(date) - n * 864e5)
 /** 只有台鐵有逐班逐站的誤點紀錄。內灣、六家、深澳線的站沒有或太少，成追線太短 */
 export const hasDuty = (dirId) => /^tra-(?!neiwan|liujia|shenao|chengzhui)/.test(dirId);
 
-async function api(path) {
+export async function api(path) {
   const res = await fetch(new URL(`api/${path}`, ROOT));
   if (!res.ok) throw new Error(`${path} ${res.status}`);
   return res.json();
@@ -51,6 +52,8 @@ export function loadDay(date) {
   }
   return kept.day;
 }
+/** run.duty 是哪一天：寫日期的是那天的紀錄；追回誤點的那一份帶著 delays { 車次: 晚幾秒 }，是按下去那一刻的 */
+export const dayOf = (duty) => (duty.delays ? duty : loadDay(duty));
 /** 最近有紀錄的一天：今天的要到明天早上才齊 */
 export async function latest(now = today()) {
   for (let n = 1; ; n++) try { return await loadDay(dayBefore(now, n)); } catch (e) { if (n > 3) throw e; }
@@ -85,7 +88,7 @@ function lateness(calls, rows = []) {
 
 const callsOf = ({ legs }) => [{ name: legs[0].from, arr: legs[0].dep, dep: legs[0].dep }, ...legs.map((l, i) => ({ name: l.to, arr: l.arr, dep: legs[i + 1]?.dep ?? l.arr }))];
 /** 把那一天的誤點套到班次上：每段多一個 real [開, 到]。沒有紀錄的照班表跑；班表是借來的，沒有紀錄的加班車（extra）就是那天沒開 */
-export const actual = (day, services, dirId) => sided(services.filter((s) => !s.extra || day.trains.has(s.no)).map((s) => {
+export const actual = (day, services, dirId) => (day.delays ? nowadays(day, services, dirId) : sided(services.filter((s) => !s.extra || day.trains.has(s.no)).map((s) => {
   const late = lateness(callsOf(s), day.trains.get(s.no));
   if (!late) return s;
   let free = -Infinity;                                     // 最早什麼時候能開
@@ -94,7 +97,24 @@ export const actual = (day, services, dirId) => sided(services.filter((s) => !s.
     free = arr + (l.stops ? Math.min(DWELL, (s.legs[i + 1]?.dep ?? l.arr) - l.arr) : 0);
     return { ...l, real: [dep, arr], seen: late[i + 1][0], guess: !!late[i + 1][2] };   // seen：那天到這一站晚幾秒；guess：這一站沒有紀錄，是推算的
   }) };
-}), dirId);
+}), dirId));
+
+// 現在的誤點只知道晚多久，不知道之後追不追得回來：每一站都晚一樣多，停得久的站才扣掉。準點的也寫上時刻，快車慢車的先後才排得出來
+const EASE = 60;                      // 停站至少留幾秒，比這更久的拿去補誤點
+const lists = new WeakMap();          // 同一份誤點、同一條線算一次就好
+function nowadays({ delays }, services, dirId) {
+  if (!lists.has(delays)) lists.set(delays, new Map());
+  const done = lists.get(delays);
+  if (!done.has(dirId)) done.set(dirId, sided(services.map((s) => {
+    let late = delays[s.no] ?? 0;
+    return { ...s, legs: s.legs.map((l, i) => {
+      const before = s.legs[i - 1];
+      if (before?.stops) late = Math.min(late, Math.max(0, late + EASE - (l.dep - before.arr)));
+      return { ...l, real: [l.dep + late, l.arr + late] };
+    }) };
+  }), dirId));
+  return done.get(dirId);
+}
 
 // 內插出來的時刻，快車會在兩站中間超過慢車。改成慢車早一點，在停得下又讓得開的站等它過去
 const AFTER = 60;                     // 快車過了幾秒，慢車才開
@@ -135,7 +155,7 @@ function sided(services, dirId) {
 /** 車窗外的列車也照那天跑，services 是 actual() 給的：(車次, 每一站 [站名, 到, 開]) → 那天的 [到, 開]。照班表跑的回 null，那天沒開的回 false */
 export const timesOf = (day, services) => (no, stops) => {
   const legs = services.find((s) => s.no === String(no))?.legs;
-  if (!legs && !day.trains.has(String(no))) return false;
+  if (!legs && !day.delays && !day.trains.has(String(no))) return false;
   if (!legs?.some((l) => l.real)) return null;
   const late = new Map(callsOf({ legs }).map(({ name, arr, dep }, i) => {
     const came = legs[i - 1] ? time(legs[i - 1])[1] : -Infinity, gone = legs[i] ? time(legs[i])[0] : came;
@@ -201,25 +221,30 @@ function busiest(legs, weights, prev) {
 /** 還是同一件事：待避完跟在同一班後面，或那天多停的尾巴接在被別班擋住後面 */
 const same = (red) => (was) => was.who === red.who && was.who !== null || was.why === red.why && was.who === red.who || red.why === 'hold' && red.left < 90;
 
-// 照班表的速度走一遍，記下在哪一站、被誰、擋了多久。跟真的開是同一套號誌
-export function rehearse(track, blocks, legs, begin) {
-  const waits = [], at = (l, end) => track.at(l.legIndex, end ? track.legs[l.legIndex].stopB : track.legs[l.legIndex].stopA), STEP = 5;
-  let t = begin - 15, m = at(legs[0]), k = 0, free = begin, stand = [];
+// 照班表的速度走一遍，記下在哪一站、被誰、擋了多久。跟真的開是同一套號誌。
+// quick(l)：這一段改用幾秒開完；part：從半路開始 { f 走了幾成, sec 已經開了幾秒 }。times 是每一段幾點到
+export function rehearse(track, blocks, legs, begin, { quick = null, part = null } = {}) {
+  const times = [], waits = [], stays = [], at = (l, end) => track.at(l.legIndex, end ? track.legs[l.legIndex].stopB : track.legs[l.legIndex].stopA), STEP = 5;
+  let t = begin - 15, m = at(legs[0]), k = 0, free = begin, stand = [], stood = [];
+  if (part) { t = free = begin + part.sec; m += part.f * (at(legs[0], true) - m); }
   for (let n = 0; k < legs.length && n < 1500; n++) {
     const l = legs[k], a = at(l), b = at(l, true), red = blocks.update(t, m).find((x) => x.kmh === 0 && x.m > m && x.why !== 'end');
-    const speed = (b - a) / Math.max(30, (l.arr - l.dep) * (t > l.dep + 60 ? 0.92 : 1)), next = m + speed * STEP;
+    const speed = (b - a) / (quick ? quick(l) : Math.max(30, (l.arr - l.dep) * (t > l.dep + 60 ? 0.92 : 1))), next = m + speed * STEP;
     const shut = red?.m < b && red.m - m < (m === a ? 400 : speed * STEP + 40);   // 下一站停車點後面的那架，到站再說
+    // 停在月台上，前面擋著的是誰、擋多久：照班表本來就要停久一點讓車的，也在這裡
+    if (m === a && shut) { const last = stood.at(-1); if (last && last.who === red.who) last.sec += STEP; else stood.push({ why: red.why, who: red.who, leg: k, sec: STEP }); }
     if (t >= free && shut) {
       let held = stand.findLast(same(red));
       if (!held) { held = { why: red.why, who: red.who, sec: 0, leg: k, near: m === a }; stand.push(held); waits.push(held); }
       held.sec += STEP;
-    } else if (t >= free) { m = next; stand = []; }
+    } else if (t >= free) { m = next; stand = []; stays.push(...stood); stood = []; }
     t += STEP;
     if (m < b) continue;
     m = b;
+    times.push(t);
     if (++k < legs.length) { m = at(legs[k]); free = l.stops ? Math.max(legs[k].dep, t + 30) : t; }
   }
-  return k < legs.length ? null : { waits: waits.filter((w) => w.sec >= 10), end: t };
+  return k < legs.length ? null : { waits: waits.filter((w) => w.sec >= 10), end: t, times, stays };
 }
 
 const pause = () => new Promise((done) => setTimeout(done));

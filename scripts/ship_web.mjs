@@ -341,6 +341,9 @@ try {
   const driveAccount = spawnSync('node', ['--no-warnings', path.join(wt, 'scripts', 'check_drive_account.mjs')], { cwd:wt, encoding:'utf8' });
   process.stdout.write(driveAccount.stdout || ''); process.stderr.write(driveAccount.stderr || '');
   if (driveAccount.status !== 0) fail('開列車的登入、通行證或帳號紀錄不對（單獨重跑：node scripts/check_drive_account.mjs）');
+  const driveOwn = spawnSync('node', ['--no-warnings', path.join(wt, 'scripts', 'check_drive_own.mjs')], { cwd:wt, encoding:'utf8' });
+  process.stdout.write((driveOwn.stdout || '') + (driveOwn.stderr || ''));
+  if (driveOwn.status !== 0) fail('開列車選單的自製列車不對（單獨重跑：node scripts/check_drive_own.mjs）');
   // 路線、車種或班表改了，排好的題目可能對不上站名、停幾站或表定秒數
   const driveDaily = spawnSync('node', [path.join(wt, 'scripts', 'build_drive_daily.mjs'), '--check'], { cwd:wt, encoding:'utf8' });
   process.stdout.write(driveDaily.stdout || ''); process.stderr.write(driveDaily.stderr || '');
@@ -900,6 +903,11 @@ try {
   const traUnreported = spawnSync('node', [path.join(wt, 'scripts', 'verify_tra_unreported.mjs')], { cwd: wt, encoding: 'utf8' });
   process.stdout.write(traUnreported.stdout || ''); process.stderr.write(traUnreported.stderr || '');
   if (traUnreported.status !== 0) fail('台鐵未報到停等守門人未過——誤點車會開過官方還沒報到的站，或該走的車被停住（單獨重跑：npm run check-tra-unreported）');
+
+  // 官方誤點加一分、下一包又收回：列車不可以整列退一公里多再跳回來，看板的誤點分鐘照官方。不開瀏覽器，一秒。
+  const traTentative = spawnSync('node', [path.join(wt, 'scripts', 'verify_tra_tentative_delay.mjs')], { cwd: wt, encoding: 'utf8' });
+  process.stdout.write(traTentative.stdout || ''); process.stderr.write(traTentative.stderr || '');
+  if (traTentative.status !== 0) fail('台鐵誤點收回守門人未過——官方收回的那一分會讓列車退了又進，或真的誤點沒有當下生效（單獨重跑：npm run check-tra-tentative-delay）');
 
   const traMotion = spawnSync('node', [path.join(wt, 'scripts', 'verify_tra_motion.mjs')],
     { cwd: wt, encoding: 'utf8', env: { ...process.env, PORT: '', ROOT: '', ENGINES: 'chromium,webkit' } });

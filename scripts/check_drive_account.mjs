@@ -47,6 +47,18 @@ const [{ createProgress, KEY }, { status: garage, openAll }, { blend }, { defaul
 const stop = (from, to, more) => ({ dirId: 'tra-pingxi-a', from, to, stops: true, complete: true, error: 0.1, late: 0, length: 1000, total: 85, points: 85, grade: 'jia', ...more });
 const run = (stops, m, { car = 'dr1000', gap = null, task, greet } = {}) => [{ stops, distance: m, assist: 'easy', failed: false, total: 80, grade: 'yi', points: 80, gap, greet: { list: greet ? [{ id: greet, kind: 'crossing', name: greet }] : [] }, ...(task && { mission: { state: 'won' } }) }, { vehicleId: car, dirId: 'tra-pingxi-a', taskId: task }];
 
+// 零、關掉速限開的：停過的站、公里、趟數照算；評等不蓋掉原本的，也不算拿過優。之後照速限開一次就換成那次的，再低也換
+{
+  const p = createProgress({ storage: memory() }), free = (...x) => { const [r, m] = run(...x); return [{ ...r, loose: true }, m]; }, ab = () => p.best('tra-pingxi-a', 'A', 'B');
+  p.record(...free([stop('A', 'B', { points: 99, total: 99, grade: 'you' })], 1000));
+  must(p.totals().runs === 1 && p.totals().km === 1 && ab().halt, '關掉速限開的，趟數、公里或停過的站沒算到');
+  must(!ab().you && p.line('tra-pingxi-a', 5).score === null && p.line('tra-pingxi-a', 5).done === 1, '關掉速限開的，評等進了紀錄');
+  p.record(...run([stop('A', 'B', { points: 0, total: 0 })], 10));
+  must(!ab().loose && ab().points === 0, '照速限開的沒有換掉關掉速限那次');
+  p.record(...run([stop('A', 'B', { points: 60, total: 60 })], 10)); p.record(...free([stop('A', 'B', { points: 99, total: 99, grade: 'you' })], 10));
+  must(ab().points === 60 && !ab().you, '關掉速限開的蓋掉了原本的最佳');
+}
+
 // 一、兩台各開各的，輪流同步幾次，里程與次數剛好相加，兩邊收斂到同一份
 {
   const [p, q] = [createProgress({ storage: memory() }), createProgress({ storage: memory() })];

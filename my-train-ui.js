@@ -260,7 +260,8 @@
         '<button type="button" class="mt-btn" data-mt-action="size"></button>' +
       '</div>' +
       '<div class="mt-actions">' +
-        '<button type="button" class="mt-btn mt-btn-drive" data-mt-action="drive">' + mtEsc(host.t('自己開')) + '</button>' +
+        '<button type="button" class="mt-btn mt-btn-drive" data-mt-action="drive">' + mtEsc(host.t('自己開').replace('自己開', '開車')) + // 「開車」的翻譯是時刻表的發車，另外用一個鍵
+        '</button>' +
         '<button type="button" class="mt-btn" data-mt-action="edit">' + mtEsc(host.t('編輯')) + '</button>' +
         '<button type="button" class="mt-btn mt-btn-danger" data-mt-action="delete">' + mtEsc(host.t('刪除')) + '</button>' +
       '</div>';
@@ -330,7 +331,7 @@
     panelRefs.name.classList.toggle('dbl', !!(plate && plate.dbl));
     panelRefs.name.style.cssText = plate && plate.bg ? '--pb:' + plate.bg + ';--pl:' + plate.line + ';--pi:' + plate.ink : '';
     const first = nameOf('maiden');
-    panelRefs.maiden.innerHTML = rec._ownMaiden ? marks.stamp(first, true, 'mt-big-stamp') + '<p class="mt-maiden">' + mtEsc(host.t('拿到成就「{name}」，解鎖頭牌「{name}」，回車庫就能掛上。', { name: first })) + '</p>' : '';
+    panelRefs.maiden.innerHTML = rec._ownMaiden ? marks.stamp(first, true, 'mt-big-stamp') + '<p class="mt-maiden">' + mtEsc(host.t('拿到成就「{name}」，解鎖頭牌「{name}」，回機務段就能掛上。', { name: first })) + '</p>' : '';
   }
 
   // 每秒呼叫：只改會變的文字節點，逐站時刻那一塊用 innerHTML 做 diff-guard 但那個區塊裡

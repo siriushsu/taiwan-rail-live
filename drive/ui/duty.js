@@ -67,6 +67,13 @@ export function createRadio({ run, say, ring, busy, waits }) {
   };
 }
 
+/** 成績頁：等過哪些，在哪、等誰、多久 */
+export function heldList(waits) {
+  const met = waits.filter((w) => w.sec >= 10), total = met.reduce((sum, w) => sum + w.sec, 0);
+  return met.length > 0 && h('section', null, h('h2', null, t('duty.waits', { n: met.length, d: fmtSpan(Math.round(total)) })), h('ul', { class: 'dm-lost dm-held' }, met.map((w) => h('li', null,
+    h('span', null, h('b', null, w.short ? t('duty.short', { name: stationName(w.at) }) : stationName(w.at)), ' ', t(`duty.kind.${w.why}`), w.who && w.why !== 'hold' ? ` ${t('greet.trainNo', { n: w.who })}` : ''), h('em', null, fmtSpan(Math.round(w.sec)))))));
+}
+
 /** 成績頁：end 是開到的那一段，real(站) 是表格裡真車那一格，sections 是等過哪些、平常準不準 */
 export function dutyReport({ run, waits, result, end }) {
   const legOf = ({ index }) => run.legs[index], { no } = run;
@@ -75,7 +82,6 @@ export function dutyReport({ run, waits, result, end }) {
   const last = result.stops.findLast((s) => s.stops && s.complete && s.late !== null), ahead = last && legOf(last).seen - mine(last);
   // 差不到一分鐘的寫秒；那一站的時刻是推算的就只說差不多
   const gap = Math.round(Math.abs(ahead)), side = ahead > 0 ? 'better' : 'worse', word = last && (gap >= 60 ? `${side}${legOf(last).guess ? '.about' : ''}` : gap && !legOf(last).guess ? `${side}.sec` : 'equal');
-  const met = waits.filter((w) => w.sec >= 10), total = met.reduce((sum, w) => sum + w.sec, 0);
   const tiles = h('dl', { class: 'dm-totals' }), note = h('p', { class: 'dm-note' }, t('menu.loading')), week = h('section', { hidden: true });
   usual(no).then((x) => {
     if (!x) { tiles.remove(); note.textContent = t('duty.blank'); return; }
@@ -94,8 +100,7 @@ export function dutyReport({ run, waits, result, end }) {
     head: last && h('p', { class: 'dm-near dm-praise' }, t(`duty.${word}`, { name: stationName(last.to), n: gap < 60 ? gap : minutes(gap) })),
     sections: [
       result.stops.some((s) => s.stops && legOf(s).guess) && h('p', { class: 'dm-note' }, t('duty.guess')),
-      met.length > 0 && h('section', null, h('h2', null, t('duty.waits', { n: met.length, d: fmtSpan(Math.round(total)) })), h('ul', { class: 'dm-lost dm-held' }, met.map((w) => h('li', null,
-        h('span', null, h('b', null, w.short ? t('duty.short', { name: stationName(w.at) }) : stationName(w.at)), ' ', t(`duty.kind.${w.why}`), w.who && w.why !== 'hold' ? ` ${t('greet.trainNo', { n: w.who })}` : ''), h('em', null, fmtSpan(Math.round(w.sec))))))),
+      heldList(waits),
       h('section', null, h('h2', null, t('duty.usual', { no })), tiles, note), week,
     ],
   };
