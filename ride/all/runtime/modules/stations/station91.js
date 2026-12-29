@@ -35,7 +35,8 @@
   const stationIndex = (trip, data) => !Number.isInteger(trip.i) ? -1 : !data.s ? trip.i : Math.abs(data.s - trip.length) < 1 ? trip.i + 1 : -1;
   setInterval(() => {
     const now = performance.now();
-    for (const x of live) if (x.stepped ? now - x.last > 3e3 : now - x.born > 6e4) {
+    // 月台視角會照本站平面改這座月台，放掉再重蓋就變回沒改過的樣子：開頁慢、切到別的 App 再回來都不放
+    for (const x of live) if (!(window.RideSeat && x.trip === current) && (x.stepped ? now - x.last > 3e3 : now - x.born > 6e4)) {
       x.release();
       live.delete(x);
     }

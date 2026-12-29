@@ -424,7 +424,7 @@ const widths = [360, 375, 414, 768];
 // 12/28：各頁面照設計規範改版 design1228。
 // 12/29：高雄輕軌凱旋武昌站換成照實際樣子做的車站 c35station1229。
 // 12/29：高捷七站月台平面轉正、長椅離開樓梯口 krtcplat1229。
-const expectedHistoryCount = 966;
+const expectedHistoryCount = 967;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
