@@ -35,7 +35,7 @@ export function nearForVote(pos, ev, lines) {
 // ── 人在哪班車上、哪一站 ─────────────────────────────────────────────────────────────
 // 車要多近才可能是你搭的那班：地圖上的位置是推算的，慢報一分鐘，高鐵就差好幾公里。
 const TRAIN_M = { thsr: 6000, tra: 3000, afr: 2000 }, METRO_TRAIN_M = 1500;
-const AT_STATION_M = 250, MOVING_MPS = 4, TURN_DEG = 75;
+const AT_STATION_M = 250, MOVING_MPS = 4, TURN_DEG = 75, TURN_MINE_DEG = 120; // 正在跟的車放寬：同一班車前後差五到十分鐘，光是彎道就有一成會差超過 75 度
 export const bearing = (a, b) => (Math.atan2((b.lon - a.lon) * Math.cos(a.lat * Math.PI / 180), b.lat - a.lat) * 180 / Math.PI + 360) % 360;
 const turn = (a, b) => Math.abs((a - b + 540) % 360 - 180);
 // pos：{ lat, lon, acc, speed 公尺／秒, head 度 }，速度與方向不知道就給 null。
@@ -43,18 +43,20 @@ const turn = (a, b) => Math.abs((a - b + 540) % 360 - 180);
 // 回傳最可能的排第一：{ train, line, s } 是在那班車上（s＝離人最近的站），{ line, s } 是在那一站。
 export function placeOptions(pos, near, trains) {
   const moving = pos.speed != null && pos.speed >= MOVING_MPS;
-  const cars = trains.flatMap(t => {
-    const c = near.find(x => x.line.cat === t.cat && (!t.line || x.line.id === t.line));
-    return c ? [{ train: t, line: c.line, s: c.near[0].s, d: metres(pos.lat, pos.lon, t.lat, t.lon) }] : [];
-  }).filter(x => x.d <= (TRAIN_M[x.line.sys] || METRO_TRAIN_M) && !(moving && pos.head != null && x.train.head != null && turn(pos.head, x.train.head) > TURN_DEG))
-    .sort((a, b) => !!b.train.mine - !!a.train.mine || a.d - b.d).slice(0, 3);
+  const all = trains.flatMap(t => {
+    const c = near.find(x => x.line.cat === t.cat && (!t.line || x.line.id === t.line)); if (!c) return [];
+    const d = metres(pos.lat, pos.lon, t.lat, t.lon), back = moving && pos.head != null && t.head != null && turn(pos.head, t.head) > (t.mine ? TURN_MINE_DEG : TURN_DEG);
+    return [{ train: t, line: c.line, s: c.near[0].s, d, back, fit: !back && d <= (TRAIN_M[c.line.sys] || METRO_TRAIN_M) }];
+  });
+  // 正在跟的那班車離得再遠也要列出來：出事或誤點時，地圖推算的位置正好會差好幾公里。只是排在附近的車後面。
+  const cars = [...all.filter(x => x.fit).sort((a, b) => !!b.train.mine - !!a.train.mine || a.d - b.d).slice(0, 3), ...all.filter(x => x.train.mine && !x.fit)];
   const seen = new Set();
   const stops = near.flatMap(x => x.near.map(n => ({ line: x.line, s: n.s, d: n.d }))).sort((a, b) => a.d - b.d)
     .filter(x => { const k = x.line.sys + '|' + x.s[0]; return !seen.has(k) && seen.add(k); });
   const atStation = stops[0].d <= AT_STATION_M + Math.min(pos.acc, AT_STATION_M);
   // 有在移動，或正在跟的那班車就在附近、人又不在車站，才先選列車；其他情況先選車站，列車列在下面讓他點
-  const aboard = cars.length && (moving || (cars[0].train.mine && !atStation));
-  return aboard ? [...cars, stops[0]] : [...stops.slice(0, 2), ...cars.slice(0, 2)];
+  const c = cars[0], aboard = c && (moving ? !c.back : c.fit && c.train.mine && !atStation);
+  return aboard ? [...cars, stops[0]] : [...stops.slice(0, 2), ...cars.filter((x, i) => i < 2 || x.train.mine)];
 }
 
 // ── 該找誰（data/incident_help.json）─────────────────────────────────────────────────

@@ -449,7 +449,7 @@
     } else if (me.path) {
       let left = me.path.at(-1).board ? 1.2 : 0, p = [me.s, me.j]; for (const q of me.path) { left += Math.hypot(q[0] - p[0], q[1] - p[1]); p = q; }
       v = Math.min(clamp(1.8 + left * .2, 2, quick()), .6 + left * 2.2, me.speed = Math.min(quick(), (me.speed || .6) + dt * 7)); // 越遠走越快
-      me.ride = !!me.path[0].ride && (me.path[0].hold || me.path[0].y !== me.y); if (me.ride) { me.rode = performance.now(); v = me.speed = me.path[0].walk ? 1.4 : hold.fwd > 0 ? 3 : 1.9; } // 手扶梯上邊搭邊走
+      me.ride = !!me.path[0].ride && (me.path[0].hold || me.path[0].y !== me.y); if (me.ride) { v = me.speed = me.path[0].walk ? 1.4 : hold.fwd > 0 ? 3 : 1.9; } // 手扶梯上邊搭邊走
       if (me.path[0].ride && folk) { me.flow = way9([me.s, me.j], me.path.findLast(q => q.ride)); v = Math.min(v, Math.max(0, (folk.ahead(me, me.flow) - .5) * 4)); } // 前面有人站著、又窄得過不去，就跟在後面；踏上去之前也先等他走遠
       let go = v * dt;
       while (me.path.length && go > 0) {
@@ -605,9 +605,9 @@
     const cam = window.lean90.camera, d = new T.Vector3(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2, .5).unproject(cam).sub(cam.position).normalize();
     // 椅子從看得到的椅面判斷，坐著的那張不算
     let best = null, near = 1;
-    const p = new T.Vector3(), hop = { hop: true }; if (me.ride) return onward(cam.position, d, x, y);
-    // 走過去的路上，再點一次同一個地方就直接到
-    const to = (s, j) => { const q = me.path && !me.goal && !crossing() && me.path.at(-1); return q && !(performance.now() - me.rode < 4000) && Math.hypot(q[0] - me.s, q[1] - me.j) > 3 && Math.hypot(q[0] - s, q[1] - j) < clamp(Math.hypot(q[0] - me.s, q[1] - me.j) * .25, 1, 4) ? hop : go(s, j) && { s, j }; };
+    const p = new T.Vector3(), same = { later: true }; if (me.ride) return onward(cam.position, d, x, y);
+    // 走過去的路上再點，就改往新的地方走，不跳過去；點到正要去的椅子、車或樓梯就照走
+    const to = (s, j) => go(s, j) && { s, j };
     for (const s of walk.list) {
       if (s === me.seat || s.by) continue; // 有人坐的不算
       const far = base9(s.s, s.j, .5, p).distanceTo(cam.position), reach = clamp(.5 / far * innerHeight / (2 * Math.tan(me.fov * RAD / 2)), 11, 26); p.project(cam); // 遠的椅子看起來小，可點的範圍跟著縮，才點得到旁邊的地面
@@ -615,9 +615,9 @@
       const r = Math.hypot((p.x + 1) / 2 * innerWidth - x, (1 - p.y) / 2 * innerHeight - y) / reach;
       if (r < near) { near = r; best = s; }
     }
-    if (best) return me.path && best === me.goal ? hop : go(0, 0, best) && { s: best.s, j: best.j, seat: true };
-    if (crossing() && dip(cam.position, d)) return hop;
-    const car = hull(cam.position, d); if (car) return me.path?.at(-1)?.board === car.key ? hop : board(car.key, car.s);
+    if (best) return me.path && best === me.goal ? same : go(0, 0, best) && { s: best.s, j: best.j, seat: true };
+    if (crossing() && dip(cam.position, d)) return same;
+    const car = hull(cam.position, d); if (car) return me.path?.at(-1)?.board === car.key ? same : board(car.key, car.s);
     const well = up && dip(cam.position, d); if (well) return level(well.next, well.k.s, true, well.rising ? well.k.head(true) : well.k.foot(false)) && { s: well.k.s, j: well.k.j, up: well.rising !== !!up.below };
     if (d.y > -.02) return false;
     if (up?.nodes) { const y = y9(me.lv), k = (up.world(me.s, me.j, y, p).y - cam.position.y) / d.y, q = up.locate(cam.position.x + d.x * k, cam.position.z + d.z * k); for (const [, , n] of flights(me.lv)) if (Math.abs(y9(n) - y) < .1 && !walk.free(q.s, q.j) && deck9(n).free(q.s, q.j)) return go(q.s, q.j, null, n) && { s: q.s, j: q.j }; } // 隔著門洞點隔壁的地板
@@ -860,7 +860,7 @@
     if (twin) import(new URL('gate.mjs', base)).then(m => { gate = m.farGate({ T, root: hall || raised, end, trip, locate }); }).catch(e => console.warn('[月台] 另一側月台門', e));
     if (/^(tra|thsr|afr)/.test(trip.id)) import(new URL('panes.mjs', base)).then(m => { let n = 0; const look = () => { if (failed) return; glass = m.panes({ T, scene: window.lean90.scene }); if (!glass.count && n++ < 20) setTimeout(look, 1000); }; look(); }).catch(e => console.warn('[月台] 站房玻璃', e)); // 站房是另外下載的，可能晚一點才到
     if (suit?.rain) import(new URL('rain.mjs', base)).then(m => { rain = m.createRain({ T, scene: window.lean90.scene, world, end, me, ...suit.rain }); }).catch(e => console.warn('[月台] 雨夜', e));
-    trains = await createTrains({ T, kind: site.kind, trip, end, scene: window.lean90.scene, world, wide: grid.width(0), twin, decks: real?.docks?.map(q => ({ j: [Math.min(...q.floor.map(v => v[1])), Math.max(...q.floor.map(v => v[1]))], s: [Math.min(...q.floor.map(v => v[0])), Math.max(...q.floor.map(v => v[0]))], track: q.track })), hall: hall || raised, stack: real?.pair?.one || 0, across: real?.pair?.one ? 0 : real?.meet ? real.meet.across : real?.face ? 2 * real.face.t - 2 * end.d : 0 });
+    trains = await createTrains({ T, kind: site.kind, trip, end, scene: window.lean90.scene, world, wide: grid.width(0), twin, decks: real?.docks?.map(q => ({ j: [Math.min(...q.floor.map(v => v[1])), Math.max(...q.floor.map(v => v[1]))], s: [Math.min(...q.floor.map(v => v[0])), Math.max(...q.floor.map(v => v[0]))], track: q.track, from: q.from })), hall: hall || raised, stack: real?.pair?.one || 0, across: real?.pair?.one ? 0 : real?.meet ? real.meet.across : real?.face ? 2 * real.face.t - 2 * end.d : 0 });
     if (kit0) try { cabin = (await import(new URL('cabin.mjs', base))).createCabin({ T, kit: kit0[0], args: kit0[1], end, trip, me, trains, plain, lite: small(), film: () => film, folk: () => folk, locate, side: (key, s) => { const c = trains.list.find(c => c.key === key); return !c || Math.abs(s) < grid.reach - .3 && (trains.meets?.(key, s) ?? true) && lands(grid, s, !near9(c)); } }); await window.ride.sample(1, 'salon'); await window.ride.sample(1, 'front'); } catch (e) { console.warn('[月台] 車廂', e); }
     const flow = await Promise.all([early.flow, early.rank, early.days, early.trtc]).then(([m, ranks, days, trtc]) => m.createFlow({ id: trip.id, name: trip.b.name, when: new URLSearchParams(location.search).get('tw1at') || '', ranks, days, trtc })).catch(() => null); // 幾點、平日假日、哪一種車站，決定月台上有多少人
     import(new URL('../people/real/crowd.mjs', base)).then(m => m.createCrowd({ T, flow, data: early.crowd, kind: site.kind, scene: window.lean90.scene, world, spot, end, grid, up, route: (a, b, G = grid) => route(a, b, G), clear, me, trains, camera: () => window.lean90.camera, lite: small(), guest: site.guest, cats: site.cats, glow: deep ? .8 : 0, unseen: () => !shown }))

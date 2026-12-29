@@ -107,9 +107,8 @@ export async function createOwn({ T, model, run, low, touch, kit = null, wear = 
     root.updateMatrixWorld(true);
   }
   // 跟場景同一組日光、天光與霧
-  let hemi = null, sun = null, seen = null;
   function light(scene) {
-    if (seen !== scene) { seen = scene; hemi = scene.children.find(o => o.isHemisphereLight); sun = scene.children.find(o => o.isDirectionalLight); }
+    const hemi = scene.children.find(o => o.isHemisphereLight), sun = scene.children.find(o => o.isDirectionalLight); // 不記著：換站之後舊的場景才放得掉
     const v = (u, c, k) => u.value.set(c.r * k, c.g * k, c.b * k);
     if (hemi) { v(U.hemiSky90, hemi.color, hemi.intensity); v(U.hemiLand90, hemi.groundColor, hemi.intensity); }
     if (sun) { v(U.sunCol90, sun.color, sun.intensity); U.sunDir90.value.subVectors(sun.position, sun.target.position).normalize(); }

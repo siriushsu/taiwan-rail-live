@@ -2,7 +2,7 @@
 (() => {
   const root = 'https://tiles.railisland.tw/street/1/707a40122561-ba7b688f/';
   // 地形、道路與高架橋的圖磚三個系統共用一份，由 scripts/ride-roads 重建。
-  const land = 'https://tiles.railisland.tw/street/1/roads-9587e1c4317b4a3b/';
+  const land = 'https://tiles.railisland.tw/street/1/roads-95f7c2f604b65586/';
   const asset = key => new URL(key, key.startsWith('tile/') ? land : root).href;
   const storyFronts = { E236_N2167:'82fce41e0b/', E236_N2166:'8cef9f19f9/' };
   function file(path) {
@@ -105,9 +105,11 @@
     streets: ['lane', 'street26'],
     ridges: ['ridge', '__railRidges']
   };
+  // 素材庫沒收的遠山格，缺一格就換不到下一段。清單與檔案由 scripts/build_ride_ridges.mjs 產生
+  const spare = new Set('F60_544'.split(' ')), ridge = new URL('../ridge/', document.baseURI);
   async function read(kind, id) {
     const [dir, table] = tables[kind];
-    const response = await get(asset(dir + '/' + id + '.bin'));
+    const response = await get(kind === 'ridges' && spare.has(id) ? new URL(id + '.bin', ridge) : asset(dir + '/' + id + '.bin'));
     if (!response.ok) throw Error(dir + '/' + id + ' ' + response.status);
     const bytes = new Uint8Array(await response.arrayBuffer());
     if (bytes[0] !== 31 || bytes[1] !== 139) throw Error('地景格式錯誤');

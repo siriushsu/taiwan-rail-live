@@ -2777,10 +2777,10 @@
     reopen({ lite:true, sys, who:null, home, swap:{ key, tour }, say:boarding() });
   }
   // 記憶體較小的手機：走上月台、從車上走回月台也各換一頁，前一個場景當場還給手機。換不了就回傳 false，由月台照原本的方式開
-  function toPlatform(id, sys, say, off) {
+  function toPlatform(id, sys, say, off, to) {
     if (matchMedia('(pointer:fine)').matches || !lite && !window.RideQuality?.lite) return false;
     if (cur) cur.traffic(cur.mapSec(), true);
-    reopen({ lite:true, sys, say, door:off && { pic:off.pic, soft:off.soft, wide:off.wide }, platform:{ id, s:off?.s, look:off?.look, turn:off?.turn, since:off?.since }, ...(off ? {} : { who:null }) });
+    reopen({ lite:true, sys, say, door:off && { pic:off.pic, soft:off.soft, wide:off.wide }, platform:{ id, s:off?.s, look:off?.look, turn:off?.turn, since:off?.since, to:to && { turn:to.turn, ahead:to.ahead, want:to.want, at:to.at, left:to.left } }, ...(off ? {} : { who:null }) });
     return true;
   }
   // 兩個車廂網址是不是同一班車。時刻與天氣進場後還會再對一次，不用比
@@ -2853,7 +2853,7 @@
       if (!window.RideQuality?.lite) relay({ ...next, crash:true });
       else if (await reopen(next)) { if (door && leaving) await new Promise(() => {}); return; } // 正在換頁：月台留著車門口那張畫面等它換過去
     }
-    if (lite) document.documentElement.dataset.ride = '';
+    document.documentElement.dataset.ride = ''; // 蓋著地圖等的時候，改由膠囊說話
     unlockAudio();
     const rec = { key: t.key, how, t0: performance.now(), wall0: Date.now(), url: t.url, label: t.label };
     prepareTransport(rec,t);
@@ -2872,7 +2872,7 @@
     const joined = !reuse && pre?.key === t.key ? pre : null; // 預載到一半就按，接著等同一個
     if (pre && !joined) dropPre();
     pre = null;
-    const fly = () => { if (!lite && !door) rec.flight ||= window.RideFlight?.start(rec, { view:() => rec.frame?.contentWindow, ms:FLY_MS }) || null; };
+    const fly = () => { if (!lite && !door && !document.documentElement.classList.contains('ride-cover')) rec.flight ||= window.RideFlight?.start(rec, { view:() => rec.frame?.contentWindow, ms:FLY_MS }) || null; };
     fly();
     placePill();
     ov.className = door ? 'on hush' : 'on';
@@ -3017,6 +3017,7 @@
     cur = null; rec.live = false; blending = false;
     if (rec.carols) musicSceneClosed();
     document.body.classList.remove('en1-wait', 'en1-covered');
+    if (!lite) document.documentElement.classList.remove('ride-cover'); // 點分享的網址進來，載到一半就取消
     if (riding) {
       riding = false;
       rec.traffic(sim,true);

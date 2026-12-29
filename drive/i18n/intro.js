@@ -80,6 +80,11 @@ export default {
   'intro.runs': ['按「{go}」就照時速 {v} 公里接著跑', 'Press {go} to carry on at {v} km/h', '「{go}」で時速{v}キロのまま走ります', '‘{go}’을 누르면 시속 {v}km로 이어 달려요'],
   'intro.starts': ['按「{go}」就接著開', 'Press {go} to carry on', '「{go}」でそのまま動きだします', '‘{go}’을 누르면 이어서 움직여요'],
   'intro.far': ['下一站還很遠，路上可以按「{fast}」', 'The next stop is far. Use “{fast}” on the way', '次の駅まで遠いので、途中で「{fast}」が使えます', '다음 역까지 멀어요. 가는 길에 ‘{fast}’를 쓸 수 있어요'],
+  // 開到一半畫面不見了，從原地接著開
+  'intro.on': ['接著開！', 'Pick up where\u200b you left off', '続きから\u200b運転', '이어서 운전해요!'],
+  'intro.on.left': ['車停在{station}等你', 'Waiting for you at {station}', '{station}で待っています', '{station}에서 기다리고 있어요'],
+  'intro.on.note': ['剛才畫面中斷了。車留在原地，成績也都還在', 'The view was interrupted. Your train and your results are still here', '途中で表示が止まりました。列車も成績もそのまま残っています', '화면이 끊겼어요. 열차도 기록도 그대로 남아 있어요'],
+  'intro.on.lite': ['畫質先調低一點，比較不會再中斷。暫停選單裡可以改回來', 'Graphics are lower for now, to keep things stable. You can change this from the pause menu', '止まりにくいように画質を下げました。一時停止メニューで戻せます', '다시 끊기지 않도록 화질을 낮췄어요. 일시정지 메뉴에서 되돌릴 수 있어요'],
   'intro.wait': ['準備中', 'Getting ready', '準備中', '준비 중'],
   'intro.more': ['下一頁', 'Next', '次へ', '다음'],
   'intro.menu': ['換別的車、改設定', 'Change train', '列車や設定を変える', '다른 열차·설정'],

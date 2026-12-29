@@ -56,7 +56,7 @@ function reach(v, rate) {
 }
 
 // 停站就有加減速（每秒 0.8 公尺），走到 x 公尺時用掉這段時間的幾成。車窗頁先開到這附近，按出發才不會跳一下
-function share(x, M, T, starts, stops) {
+export function share(x, M, T, starts, stops) {
   const k = 0.8, n = starts + stops, left = T * T - 2 * n * M / k, v = !n ? M / T : left > 0 ? k * (T - Math.sqrt(left)) / n : 2 * M / T;
   const up = v / 2 * v / k, t = starts && x < up ? Math.sqrt(2 * x / k) : stops && M - x < up ? T - Math.sqrt(2 * (M - x) / k) : (starts ? v / k : 0) + (x - (starts ? up : 0)) / v;
   return Math.min(1, Math.max(0, t / T));

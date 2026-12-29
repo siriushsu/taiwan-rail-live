@@ -398,7 +398,7 @@
     shot = next;
   }
   function open(next = 'in', {fade = FADE, sec = MOVE} = {}) {
-    if (!can()) return false;
+    if (posing || !can()) return false;
     const j = job, was = on && w.RideOutside.lent ? shot : '';
     if (next === 'in' && was !== 'in' && j.shots.far && left() > NEAR) next = 'far';
     if (next === was) return true;
@@ -417,6 +417,7 @@
   function close({fade = FADE} = {}) {
     if (!on) return;
     on = false; off = null;
+    if (posing) return;                            // 正在拍成績圖，拍完它會收
     if (!w.RideOutside.lent) return back();        // 還沒切過去就不看了
     // 關門的同一格常常就換段了，先補畫這一格留下來（只有台鐵與林鐵能隨時補畫，其他的等這一格畫完）
     if (fade && w.ride.paint23 && w.core90.playing && !document.hidden) { w.ride.paint23(); w.RideOutside.film(fade*1000); back(); }
@@ -450,15 +451,22 @@
     }
     return best;
   }
+  // 捷運不能隨時補畫：等引擎畫完下一格，趁畫布還沒清掉做 act。等不到（停著沒在畫）是 false
+  const drawn = act => new Promise(done => {
+    const timer = setTimeout(() => { w.RideOutside.after = null; done(false); }, 3000);
+    w.RideOutside.after = () => queueMicrotask(() => { clearTimeout(timer); act(); done(true); });
+  });
+  let posing = false;                    // 正在拍，鏡頭不給別人換
   const LIFT = .1;                       // 成績牌蓋住下半張，畫面整個往上移這麼多
   /** 替停好的車拍一張 width×height 的照片，回傳 { pic 畫布, side 月台在哪一側 }；拍不了是 null。拍的時候畫布會換尺寸，要有東西蓋著 */
   async function photo(width, height) {
+    if (!(Math.abs(w.RideDrive?.leg?.stopB - w.ride?.state?.s) < 60)) return null;   // 停在兩站中間，月台上沒有車
     await prepare();
     const j = job, n = w.ride.trip;
-    if (!j?.ok || j.trip !== n || !w.ride.paint23 || document.hidden) return null;
+    if (!j?.ok || j.trip !== n || document.hidden) return null;
     const spot = card(j);
     if (!spot) return null;
-    const {renderer, camera} = w.lean90, size = renderer.getSize(new T.Vector2()), ratio = renderer.getPixelRatio(), {aspect} = camera, was = w.RideOutside.lent;
+    const {renderer, camera} = w.lean90, size = renderer.getSize(new T.Vector2()), ratio = renderer.getPixelRatio(), {aspect} = camera;
     const from = new T.Vector3(), to = new T.Vector3(), pic = document.createElement('canvas');
     pic.width = width; pic.height = height;
     const still = {
@@ -470,21 +478,25 @@
       },
       frame(...now) { frame(...now); ruler.root.visible = false; }
     };
-    if (!w.RideOutside.lend(still)) return null;
+    const was = w.RideOutside.lent;
+    if (posing || !w.RideOutside.lend(still)) return null;
+    posing = true; ++turn;               // 進站鏡頭收到一半、換到一半的都算了
     if (!was) { lit(true); j.doors?.align(true); }
     try {
       // 車窗裡的座位是另外載的，等它一下
       for (let i = 0; i < 30 && [...w.RideOutside.own?.cabin?.rooms?.values() ?? []].some(r => !r.ready); i++) await wait(100);
       if (job !== j || document.hidden) return null;
       renderer.setPixelRatio(1); renderer.setSize(width, height, false);
-      w.ride.paint23();
-      pic.getContext('2d').drawImage(renderer.domElement, 0, 0, width, height);
-      return {pic, side:j.side};
+      const copy = () => pic.getContext('2d').drawImage(renderer.domElement, 0, 0, width, height);
+      if (w.ride.paint23) { w.ride.paint23(); copy(); }
+      else for (let i = 0; i < 3; i++) if (!await drawn(copy)) return null;   // 剛換尺寸的頭一兩格，後製還是舊的大小
+      return job === j && w.RideOutside.lent ? {pic, side:j.side} : null;
     } finally {
+      posing = false;
       camera.clearViewOffset(); camera.aspect = aspect; camera.updateProjectionMatrix();
       renderer.setPixelRatio(ratio); renderer.setSize(size.x, size.y, false);
-      if (was) w.RideOutside.lend(lender);
-      else if (w.RideOutside.lent) { w.RideOutside.lend(null); lit(false); j.doors?.align(false); }
+      if (on && was) w.RideOutside.lend(lender);
+      else { on = false; back(); }
     }
   }
 

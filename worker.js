@@ -11,6 +11,7 @@ import { fetchThsrNews, thsrParseExtras, thsrMergeExtras } from './scripts/thsr_
 import { TRA_CANCEL_MAX, fetchTrcPage, fetchTrcTrain, trcParseList, trcParseDetail, trcParseNotice, trcParseTrain, traCancelClaims, traCancelKey, traCancelMatch, traCancelDecide, traStops, traStillRuns, traExtraTrains } from './scripts/tra_cancel.mjs';
 import traScheduleSupplements from './scripts/tra_schedule_supplements.json' with { type: 'json' };
 import { schedulePeriodOn } from './scripts/lib/schedule_period.mjs';
+import { danhaiCompat } from './scripts/ntm_cars_compat.mjs';
 import {createPlatformProxy} from './scripts/tra_platform_proxy.mjs';
 import {
   TRTC_LEDGER_SCHEMA, buildTrtcModel, buildLedgerFromRaw,
@@ -23,7 +24,7 @@ import { reduceOfficialRosterSelfHealing } from './scripts/trtc_official_roster.
 import { laNextIdx, laObsIdx, laSchedIdx, laSchedStopping, laArrivalEpoch, laStaleDate, laJwt, laJwtReset, laTripVerdict, laTripPick } from './scripts/la_push_core.mjs';
 import { tripImpact, parseIsoSec } from './scripts/trip_impact.mjs';
 import {
-  mwTrtcRows, mwLiveRows, mwCrowdByNo, mwContentState, mwStaleDate, mwShouldPush, mwApproachTickDue, mwTrtcDataAt,
+  mwTrtcRows, mwLiveRows, mwMinutesAtFetch, mwCrowdByNo, mwContentState, mwStaleDate, mwShouldPush, mwApproachTickDue, mwTrtcDataAt,
   MW_LIVE_MAX_AGE_SEC,
 } from './scripts/metro_wait_core.mjs';
 import {
@@ -1016,12 +1017,12 @@ async function metroLive(request, env, sys) {
       const token = await getToken(env);
       const parts = await Promise.all(METRO_LIVE_OPS[sys].map(async op => {
         // $select 欄位須與下方 map() 取用的一致(LineID/StationName/DestinationStationName/
-        // EstimateTime/ServiceStatus，以及 KLRT 專用的 TripHeadSign/SrcUpdateTime);
+        // EstimateTime/ServiceStatus，以及 KLRT 的 TripHeadSign/SrcUpdateTime、TYMC 的 SrcUpdateTime);
         // 巢狀的 .Zh_tw 子欄位選父層即可,實測完整保留。
         // ⚠️ TDX 對本端點的 EstimateTime 直接無視 $select(列不列都照回)⇒ 針對它做的突變測試
         // 不會變紅,那不代表判準沒牙,是上游根本不理你。
         const select = 'LineID,StationName,DestinationStationName,EstimateTime,ServiceStatus' +
-          (op === 'KLRT' ? ',TripHeadSign,SrcUpdateTime' : '');
+          (op === 'KLRT' ? ',TripHeadSign,SrcUpdateTime' : op === 'TYMC' ? ',SrcUpdateTime' : '');
         const r = await fetch(`https://tdx.transportdata.tw/api/basic/v2/Rail/Metro/LiveBoard/${op}?%24top=5000&%24select=${encodeURIComponent(select)}&%24format=JSON`,
           { headers: { authorization: 'Bearer ' + token }, redirect: 'manual' });
         if (r.status === 401) { tok = null; throw new Error('tdx 401'); }
@@ -1038,6 +1039,7 @@ async function metroLive(request, env, sys) {
               ? (x.TripHeadSign.Zh_tw || '') : (x.TripHeadSign || ''),
             su: x.SrcUpdateTime,
           } : {}),
+          ...(op === 'TYMC' ? { su: x.SrcUpdateTime } : {}), // 前端照它起算倒數(見 index.html 的 tymcSourceEpoch)
           op,
         }));
       }));
@@ -1217,6 +1219,7 @@ async function ntmLiveFetch(sys, prev, env, via) {
       if (!r.ok) throw new Error('ntmetro ' + r.status);
       const d = await r.json();
       src = d && d.data != null ? d.data : null;
+      if (sys === 'danhai') src = danhaiCompat(src, Date.now() / 1000);
     }
     outcome = src == null ? 'empty' : 'ok';
     return { at: new Date().toISOString(), src };
@@ -5588,7 +5591,8 @@ async function metroWaitSources(env, baseUrl, systems, now) {
       if (!fresh) {
         console.error(`[cron mw-push] ${sys} LiveBoard 資料過舊(${dataAt == null ? '無法解析時刻' : now - dataAt + ' 秒'},門檻 ${MW_LIVE_MAX_AGE_SEC} 秒),本輪該系統列全部 hold`);
       }
-      out[sys] = { ok: !!(fresh && j && Array.isArray(j.rows)), rows: (j && j.rows) || [], dataAt };
+      const rows = (j && j.rows) || [];
+      out[sys] = { ok: !!(fresh && j && Array.isArray(j.rows)), rows: sys === 'tymc' ? mwMinutesAtFetch(rows, j.at) : rows, dataAt };
     } catch (e) {
       out[sys] = { ok: false, rows: [], dataAt: null };
       console.error(`[cron mw-push] ${sys} LiveBoard 取得失敗,本輪該系統列全部 hold:`, String((e && e.message) || e));
@@ -13694,8 +13698,8 @@ async function thsrExtraCheck(event, env) {
 //
 // 上游:臺鐵 ODS 開放資料(免金鑰、不吃 TDX 點數,與 scripts/fetch_tra_schedule.py 同源)。
 // 清單頁列今日起 60 天、每天一個 resourceId;實測逐日檔的 UpdateTime 整批同一個值(官方整批重刷)。
-const TRA_ODS_LIST_URL = 'https://ods.railway.gov.tw/tra-ods-web/ods/download/dataResource/railway_schedule/JSON/list';
-const TRA_ODS_DAY_URL_BASE = 'https://ods.railway.gov.tw/tra-ods-web/ods/download/dataResource/exceptionDataResource/';
+const TRA_ODS_LIST_URL = 'https://ods.trc.com.tw/tra-ods-web/ods/download/dataResource/railway_schedule/JSON/list';
+const TRA_ODS_DAY_URL_BASE = 'https://ods.trc.com.tw/tra-ods-web/ods/download/dataResource/exceptionDataResource/';
 const TRA_DAILY_TTL_MS = 30 * 60e3;
 // *_OVERRIDE 只在本機驗收時經 .dev.vars/--var 注入指向 fixture server;正式環境永不設定 ⇒ 行為即硬編網址
 // (沿用 thsrFreeSeatUrl 的覆寫慣例)。
@@ -14630,6 +14634,11 @@ export default {
       const sys = url.searchParams.get('sys');
       // hasOwnProperty.call 而非 METRO_LIVE_OPS[sys]:後者吃原型鏈,sys='constructor' 等會誤過閘門
       res = Object.prototype.hasOwnProperty.call(METRO_LIVE_OPS, sys) ? await metroLive(request, env, sys) : jsonRes({ error: 'bad sys' }, 400, 'no-store');
+      // 兩平台的捷運小工具(也是等車卡開卡的來源)直接顯示整分鐘,機捷先扣掉資料在路上的時間。
+      if (sys === 'tymc' && res.ok && /^RailIsland-(Android-)?Widget$/.test(request.headers.get('user-agent') || '')) {
+        const d = await res.json();
+        res = jsonRes({ ...d, rows: mwMinutesAtFetch(d.rows, d.at) }, 200, 'no-store');
+      }
     }
     else if (url.pathname === '/api/ntmetro-live') {
       const sys = url.searchParams.get('sys');

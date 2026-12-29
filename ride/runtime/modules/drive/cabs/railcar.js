@@ -60,7 +60,7 @@
     if (dist != null) { const k = clamp(Math.log10(1 + dist/50)/1.62), H = h - u*4.4; box(c, u*.7, u*1.5, u*.9, H, '#20292f', .4); box(c, u*.7, u*1.5 + H*(1 - k), u*.9, H*k, '#6fc3ff', .4); mark(c, Math.round(dist), u*.5, u*.8, u, {align:'left', color:'#cfe9ff'}); }
     const ask = lamps.ack || lamps.vigilance, W = w - x - R - u*1.4;
     [[goal != null ? '目標 ' + goal : '目標 —', '#3d4a86'], [s.notch.label || '—', '#3d4a86'], ['確認', ask ? '#ffcf3a' : '#5a4a78'], ['復歸', lamps.release ? '#62e39a' : '#5a4a78']].forEach(([text, back], j) => { box(c, w - W - u*.5, u*(.7 + j*2.3), W, u*1.9, back, 1); mark(c, text, w - W/2 - u*.5, u*(1.7 + j*2.3), u*1.05, {color:/^#(ff|62)/.test(back) ? '#111' : '#fff', max:W - 2}); });
-    const text = penalty === 'emergency' ? '緊急煞車' : penalty ? '常用煞車' : warn ? '注意速度' : s.input.emergency ? '緊急緊軔' : 'ATP 監督中';
+    const text = penalty === 'emergency' ? '緊急煞車' : penalty ? '常用煞車' : warn ? '注意速度' : s.input.emergency ? '緊急緊軔' : s.safety.mode === 'isolated' ? '保安隔離' : 'ATP 監督中';
     box(c, 0, h - u*1.7, w, u*1.7, penalty || s.input.emergency ? '#a3261c' : warn ? '#b87a10' : '#1d4f86', 0); mark(c, text, u*.7, h - u*.8, u*1.15, {align:'left', color:'#fff'}); mark(c, s.leg.to ? '往 ' + s.leg.to : '', w - u*.7, h - u*.8, u*1.05, {align:'right', color:'#dcecff', max:w*.5});
   }
   // ATP 螢幕箱，兩側可以有提把

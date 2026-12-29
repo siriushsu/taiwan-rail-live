@@ -9,9 +9,11 @@ const SWING = 5, DAMP = 0.2;       // 水面畫面用的晃動角頻率與阻尼
 const HELD = 3;                    // 車子介入後幾秒內的變化不算
 const STEP = 0.05;
 
-export function createCup() {
-  let level = 1, soft = 0, stir = 0, x = 0, vx = 0, held = 0;
+/** from：中斷前 save() 存下來的 */
+export function createCup(from) {
+  let { level = 1, soft = 0, stir = 0, x = 0, vx = 0, held = 0 } = from ?? {};
   return {
+    save: () => ({ level, soft, stir, x, vx, held }),
     /** 回傳 { level 剩幾成 0 到 1, tilt 水面前後傾斜，往後為正 } */
     update(snap, dt = snap.dt ?? 0) {
       const v = Math.abs(snap.v || 0), a = snap.a || 0, across = Math.abs(CANT * v * v * (snap.bend || 0) / G);

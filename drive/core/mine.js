@@ -24,12 +24,18 @@ const span = (service, first, last) => {
   return { dirId, fromStop: legIndex, toStop: service.legs[edge].legIndex + 1, span: last - first + 1, startSec: dep };
 };
 
+/** 從機務段開出來的，離開的鈕寫「回機務段」 */
+export const signHome = (mine) => { if (!mine.map) register({ 'intro.back': HOME, 'main.back': HOME, 'result.back': HOME }); };
+
+const ticket = () => { try { return JSON.parse(sessionStorage.getItem(TICKET)); } catch { return null; } };
+/** 自己的列車網址都一樣，看票才知道是不是同一趟 */
+export const sameTrip = (mine) => JSON.stringify(ticket()) === JSON.stringify(mine);
+
 /** 網址有 mine 時的這一趟。票拿不到或路線對不上就回 null，讓選單接手 */
 export async function mineConfig() {
-  let mine = null;
-  try { mine = JSON.parse(sessionStorage.getItem(TICKET)); } catch {}
+  const mine = ticket();
   if (!mine?.id || !mine.modelId) return null;
-  if (!mine.map) register({ 'intro.back': HOME, 'main.back': HOME, 'result.back': HOME });
+  signHome(mine);
   const base = { ...PLAIN, mine, vehicleId: mine.modelId, date: today(), back: mine.map ? null : new URL(`../?garage=depot&own=${encodeURIComponent(mine.id)}`, location.href.split('?')[0]).href };
   if (mine.free) {
     const { line, from, to } = mine.free, d = new Date(Date.now() + 288e5);   // 臺灣時間現在幾點，就幾點開
@@ -59,9 +65,8 @@ export function onward(config, run, done) {
 }
 
 /** 這一趟的里程表：每次叫都把多出來的公里與停站記進收件匣，主站下次打開時收進那列車 */
-export function meter(mine) {
-  let m = 0, stops = 0, counted = 0;
-  return result => {
+export function meter(mine, [m, stops, counted] = [0, 0, 0]) {
+  return Object.assign(result => {
     const halts = result.stops.filter(s => s.stops && s.complete).length;
     if (result.distance < 100 || (result.distance === m && halts === stops)) return;
     try {
@@ -70,5 +75,5 @@ export function meter(mine) {
       localStorage.setItem(LOG, JSON.stringify(log));
       m = result.distance; stops = halts; counted = 1;
     } catch {}
-  };
+  }, { save: () => [m, stops, counted] });
 }

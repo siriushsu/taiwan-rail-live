@@ -10,6 +10,7 @@
 //       加 --guided 只照畫面指示按的玩家（輕鬆模式，反應慢 0.35 秒）：看照著做拿不拿得到「甲」
 //       加 --own 上手模式，像人一樣開：反應 0.2～0.35 秒、只會按住與放開，照圈圈與「會停在哪」操作；再加 --hang 是煞車按住就不鬆手的人，加 --mash 是亂按的人，加 --seed N 換一批手感
 //       加 --told 標準模式，加速、滑行、減速照一句話提示做，停站交給自動駕駛：看照著建議開準不準點
+//       加 --cut 開到一半畫面被收掉：每 1～4 分鐘丟掉整趟，照最後存的那一份重建再接著開，要照樣開得完、站數與成績對得上
 //       加 --takeover 從列車視角接手：每個方向挑三班車、在半路接過來，照指示開到收尾。再從地圖接手五種：站間、剛離站、停在站上、快到站、下一站最遠的那段，核對接手的位置與速度
 //       node scripts/check_drive_trips.mjs --tasks     全部任務與課程
 //       node scripts/check_drive_trips.mjs --daily     題目檔裡往後 60 天的今日任務（--days N 換成 N 天），照指示按要有 82 分、每站早晚 1 秒內；沒有題目檔就當場抽
@@ -27,7 +28,7 @@ globalThis.fetch = async (url) => {
   return { ok, status: ok ? 200 : 404, text: async () => body.toString(), json: async () => JSON.parse(body), arrayBuffer: async () => body, body: ok && new Blob([body]).stream() };
 };
 const load = (f) => import(new URL(`../drive/${f}`, import.meta.url));
-const [{ VEHICLES, byId, vehiclesForLine, lineStatus }, { buildRun, listServices, network, pathOf }, { openLines }, { createTrip, RATES }, { disrupt, requested }, { loadTrack },
+const [{ VEHICLES, byId, vehiclesForLine, lineStatus }, { buildRun, listServices, network, pathOf }, { openLines }, { createTrip, restamp, RATES }, { disrupt, requested, save: keepOdd, restore }, { loadTrack },
   { MISSIONS, createTracker, inZone, zoneAhead }, { LESSONS, createLesson }, { createPedals }, { createSteps }, { createScore }, { takeover }, { createGreet }, { daily, loadBook }, { loadLines }, { locate, enforce }] =
   await Promise.all(['data/vehicles.js', 'core/services.js', 'core/journey.js', 'core/trip.js', 'core/incidents.js', 'core/track.js', 'core/missions.js', 'core/lessons.js', 'core/pedals.js', 'core/steps.js', 'core/score.js', 'core/takeover.js', 'core/greet.js', 'core/daily.js', 'core/lines.js', 'core/notices.js'].map(load));
 
@@ -63,7 +64,7 @@ function hand(snap, input, vehicle, lid = Infinity) {
   else if (safety.penalty || (leg.stops && toStop > -3 && (toStop < 0.25 || (toStop < Math.max(0.7, 0.4 * tolerance) && Math.abs(snap.v) < 0.35) || (toStop < tolerance && Math.abs(snap.v) < 0.02)))) input.brake = 1;
   else if (red < 0.3) input.brake = 0.6;
   else if (need < -0.03) input.brake = Math.min(1, -need / service);
-  else if (safety.duty?.kind !== 'neutral' || safety.duty.dist > 80) input.power = Math.min(1, Math.max(0, need / pull + (goal > v ? 0.08 : 0)));
+  else if (safety.duty?.kind !== 'neutral' || safety.duty.dist > 80 || phase === 'stopped') input.power = Math.min(1, Math.max(0, need / pull + (goal > v ? 0.08 : 0)));
   if (vehicle.kind === 'steam') input.power = snap.slip > 0.2 ? 0.2 : Math.min(input.power, 0.7);   // 蒸汽全開會空轉，轉起來就收小
 }
 
@@ -195,17 +196,22 @@ export async function ride(dirId, vehicle, { from = 0, to, service = null, assis
   const task0 = (mission ?? lesson)?.config;
   // 課程開門之後還要再開出去，跟頁面一樣多給一站
   const config = taken ?? made ?? (task0 ? { ...task0, date: task0.date ?? DATE, fromStop: at0(task0.fromStop), toStop: Math.min(names.length - 1, at0(task0.toStop) + (lesson ? 1 : 0)) } : { mode: service ? 'service' : 'free', dirId, fromStop: from, toStop: to, service, vehicleId: vehicle.id, date: DATE, startSec: service?.dep ?? 36000, assist, pace: 1 });
-  const run = await buildRun(config), lines = await openLines(run, vehicle, { news }), notices = locate(news, { run, lines });   // news：官方公告，只有 check_drive_notices.mjs 會給
+  let run = await buildRun(config), lines = await openLines(run, vehicle, { news });
+  const notices = locate(news, { run, lines });   // news：官方公告，只有 check_drive_notices.mjs 會給
   let n = 0, seed = dirId.length * 7919 + from;
   const roll = () => { const spot = n++ % 4; return spot < 2 ? 0.03 : (seed = seed * 16807 % 2147483647) / 2147483647; };
-  const simple = !!mission?.config.simple, incidents = has('--surprises') ? disrupt({ run, lines, vehicle, roll }) : simple ? requested({ mission, run, lines }) : enforce(notices, { run, lines, vehicle }), planned = has('--surprises') && [incidents.slow.length, incidents.jam.size];
+  let incidents = null;
+  const simple = !!mission?.config.simple;
+  incidents = has('--surprises') ? disrupt({ run, lines, vehicle, roll }) : simple ? requested({ mission, run, lines })  : enforce(notices, { run, lines, vehicle });
+  const planned = has('--surprises') && [incidents.slow.length, incidents.jam.size];
   const input = { power: 0, brake: 1, reverser: 1, emergency: false, holdKmh: null }, bad = [], errors = [];
-  const task = mission ? createTracker(mission) : lesson ? createLesson(lesson) : null, mem = { ease: 1 - 0.55 * Math.sqrt(config.weather?.rain ?? WET), wet: (config.weather?.rain ?? WET) > 0 };   // 下雨一開始就輕一點
+  let task = mission ? createTracker(mission) : lesson ? createLesson(lesson) : null;
+  const mem = { ease: 1 - 0.55 * Math.sqrt(config.weather?.rain ?? WET), wet: (config.weather?.rain ?? WET) > 0 };   // 下雨一開始就輕一點
   const times = has('--times') && timeline(() => trip.time);
   let trip = null, late = 0, finished = null, score = null;
   const press = OWN ? person(vehicle, seed * 31 + 1009 * (Number(args[args.indexOf('--seed') + 1]) || 1)) : (NOVICE || simple) ? novice(vehicle) : (TOLD && !task0 || mission?.ranked) && await listener(vehicle);       // 踏板的任務，也用照指示按的玩家開
   sense = 0;
-  trip = createTrip({ vehicle, run, lines, config, controls: { input, notch: {} }, weather: () => ({ rain: config.weather?.rain ?? WET, night: false }), incidents, emit(type, data = {}) {
+  const start = (config) => createTrip({ vehicle, run, lines, config, controls: { input, notch: {} }, weather: () => ({ rain: config.weather?.rain ?? WET, night: false }), incidents, emit(type, data = {}) {
     task?.event(type, data);
     score?.event(type, data);
     if (times) times(type, data, trip.snap);
@@ -219,15 +225,40 @@ export async function ride(dirId, vehicle, { from = 0, to, service = null, assis
     if (type === 'violation' && /spad|missed|overspeed|guard/.test(data.kind)) bad.push(`${data.kind}（${trip.snap?.leg.from}→${trip.snap?.leg.to}）`);
     if (type === 'depart' && data.early) bad.push(`早開 ${Math.round(data.early)} 秒（${data.station}）`);
   } });
-  const greet = createGreet({ run, lines, vehicle, date: run.date, sure: !!mission || !!taken, emit(type, data) { task?.event(type, data); score.event(type, data); } });
+  trip = start(config);
+  const people = () => createGreet({ run, lines, vehicle, date: run.date, sure: !!mission || !!taken, emit(type, data) { task?.event(type, data); score.event(type, data); } });
+  let greet = people();
   const page = (k) => { const l = run.legs[k], t = lines.find((x) => k >= x.first && k <= x.last).track.legs[l.legIndex]; return { ...t, start: t.stopA }; };
-  score = createScore({ assist, loco: !!vehicle.loco, run: { tolerance: trip.tolerance, legs: run.legs.map((l, i) => ({ ...l, legIndex: i })) } });
+  const judge = (from) => createScore({ assist, loco: !!vehicle.loco, from, run: { tolerance: trip.tolerance, legs: run.legs.map((l, i) => ({ ...l, legIndex: i })) } });
+  score = judge();
   const p0 = page(0);
   trip.paged(config.midway ? { ...p0, start: p0.stopA + config.midway * (p0.stopB - p0.stopA) } : p0);
   if (has('--fast')) trip.speed(Number(args[args.indexOf('--fast') + 1]) || RATES.at(-1));
-  let at = 0, top = 0, stuck = 0, frames = 0;
+  let at = 0, top = 0, stuck = 0, frames = 0, kept = null, cut = 60 / DT, cuts = 0;
+  // 跟 core/draft.js 一樣每 2 秒存一次
+  async function revive() {
+    const { trip: was, score: marks, coach, incidents: odd } = JSON.parse(kept);
+    run = await buildRun(config); lines = await openLines(run, vehicle, { news });
+    restamp(run, was);
+    incidents = restore(odd, lines);
+    const first = trip, lost = trip.snap.t - was.t;
+    trip = start({ ...config, at: null, midway: was.midway ?? 0, resume: { trip: was } });
+    score = judge(marks); if (coach) task = createTracker(mission, coach); greet = people();
+    if (has('--fast')) trip.speed(first.rate);
+    const p = page(at = was.k);
+    trip.paged({ ...p, start: was.midway ? p.stopA + was.midway * (p.stopB - p.stopA) : p.stopA });
+    trip.frame(0); sense = 0;
+    const snap = trip.snap, gap = was.s === undefined ? [/dwell|closing/.test(snap.phase) || !!run.legs[was.k - 1]?.turn, snap.v === 0] : [Math.abs(snap.s - was.s) < 0.5, snap.v < was.v + 0.1];
+    if (gap.includes(false) || snap.leg.index !== was.k || Math.abs(snap.t - was.t) > 1) bad.push(`接回來的地方不對：第 ${was.k} 段 ${was.s ?? '站上'} ${was.v ?? 0} → ${snap.leg.index} ${snap.s} ${snap.v} ${snap.phase}，差 ${Math.round(snap.t - was.t)} 秒`);
+    cuts++;
+    if (has('--log')) console.log(`  ⟲ 退回 ${Math.round(lost)} 秒、慢 ${Math.round((was.v ?? 0) * 3.6 - snap.v * 3.6)} km/h：${snap.leg.from}→${snap.leg.to} ${Math.round(snap.s)}m ${Math.round(snap.v * 3.6)}km/h ${snap.phase} 該煞 ${snap.safety.brakeIn?.toFixed(1)}/${snap.safety.park?.brakeIn?.toFixed(1)} ${snap.safety.targetKind} ${Math.round(snap.safety.targetDist)} 容許${Math.round(snap.safety.allowKmh)}`);
+  }
   const cap = (run.arr - run.dep + 600) * 3 / DT;
   for (; frames < cap && !finished; frames++) {
+    if (has('--cut') && !lesson) {
+      if (frames % (2 / DT) === 0 && trip.snap) { const was = trip.save(); if (was) kept = JSON.stringify({ trip: was, score: score.save(), coach: task?.save(), incidents: keepOdd(incidents) }); }
+      if (kept && frames >= cut) { await revive(); cut = frames + (60 + (seed = seed * 16807 % 2147483647) % 180) / DT; }
+    }
     const out = trip.frame(DT), snap = trip.snap;
     if (out.go) trip.paged(page(++at));
     if (![snap.s, snap.v, snap.m, snap.limit.now, snap.safety.guideKmh, snap.late].every(Number.isFinite)) { bad.push(`數值壞掉 ${JSON.stringify([snap.s, snap.v, snap.m, snap.limit.now, snap.safety.guideKmh, snap.late])}`); break; }
@@ -259,6 +290,7 @@ export async function ride(dirId, vehicle, { from = 0, to, service = null, assis
   const miss = Math.max(0, ...errors);
   if (miss > trip.tolerance) bad.push(`停偏 ${miss.toFixed(2)} 公尺`);
   const mark = score.result();
+  if (has('--cut')) { console.log(`  中斷 ${cuts} 次`); const halts = run.legs.filter((l) => l.stops && !l.turn).length, got = mark.stops.filter((x) => x.stops && x.complete).length; if (finished && !finished.failed && got < halts) bad.push(`成績少了 ${halts - got} 站`); }
   if (has('--why')) for (const x of mark.stops) if (Math.abs(x.error ?? 9) > trip.tolerance / 2 || x.scores.smooth < 60) console.log(`  ${x.to}：偏 ${x.error?.toFixed(2)} 按早晚 ${x.cue ?? '沒按'} 平穩 ${Math.round(x.scores.smooth)} ${x.deductions.map((d) => `${d.code} ${d.points}`).join(' ')}`);
   if (has('--why')) console.log(`  扣分：${mark.deductions.slice(0, 6).map((d) => `${d.code} ${d.points}×${d.stations}站`).join('、')}`);
   const pass = OWN && !has('--hang') && !has('--mash') ? 70 : has('--guided') || taken || mission?.kind === 'gap' ? 82 : 0;

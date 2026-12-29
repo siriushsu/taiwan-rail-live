@@ -51,7 +51,7 @@ export function createSteps() {
       if (input.emergency) return hold('stop', 'unlock', {}, 'go');
       if (leg.stops && toStop < 0) return hold('stop', 'over', left, 'go', { tone: 'warn' });
       if (leg.stops && toStop < CLOSE) return hold('stop', own ? 'nudge' : 'short', left, 'go');
-      return hold('go', 'go', { station }, 'go');
+      return safety.crawl != null ? hold('go', 'aid', {}, 'go') : hold('go', 'go', { station }, 'go');
     }
     if (phase !== 'running') return say('board', 'boarding', {});
     if (input.emergency) return say('brake', 'emergency', {}, null, null, { tone: 'warn' });
@@ -72,6 +72,7 @@ export function createSteps() {
     const now = Math.abs(snap.v) * 3.6;
     if (own && snap.grade < -STEEP && (foot && easing ? now > safety.legalKmh - GAP : now + Math.max(0, snap.a) * 3.6 * 1.5 > safety.legalKmh + 1)) { easing = rolling = true; return hold('run', 'hill', { k: Math.round(safety.legalKmh) }, 'brake'); }
     easing = false;
+    if (safety.crawl != null) { rolling = false; return hold('go', 'aid', {}, 'go'); }   // 停在無電區裡過
     if (friend && (snap.free || cue > 2)) return say('run', friend.kind === 'train' ? 'hail' : 'horn', { name: friend.name }, 'horn', 'tap');
     // 雪橇：愛開多快就多快，要不要停也隨他，只在沒動的時候說怎麼走；最後一站自己停
     if (snap.free && !input.braked) return safety.helper === 'stop' ? say('brake', 'helped', left) : Math.abs(snap.v) < 4 && !(input.power > 0) ? hold('go', 'go', { station }, 'go') : null;

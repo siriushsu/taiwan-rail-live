@@ -423,8 +423,21 @@ const widths = [360, 375, 414, 768];
 // 12/28：最愛的搜尋車站、台南重播手機按鈕、營運整理過期事項 smallfix1228。
 // 12/28：各頁面照設計規範改版 design1228。
 // 12/29：高雄輕軌凱旋武昌站換成照實際樣子做的車站 c35station1229。
+// 12/29：機捷、淡海、中捷即時列車修正 metrofix1229；文湖線車距 brgap1229（跟 Core 一起上線）。
 // 12/29：高捷七站月台平面轉正、長椅離開樓梯口 krtcplat1229。
-const expectedHistoryCount = 967;
+// 12/29：回報事故選得到離得遠的跟車列車 incidentfollow1229。
+// 12/29：任務到終點就出成績、直式成績圖 drivecard1229。
+// 12/29：成績頁站名的括號不斷開 parenname1229、開列車中斷後接著開 driveresume1229。
+// 12/29：開列車號誌放大燈牌 drivesignal1229、按住踏板時另一隻手可以操作 drivetwohands1229。
+// 12/29：最愛星號只標收藏的那一站 favstar1229。
+// 12/29：開列車停在無電區 deadzone1229。
+// 12/29：林鐵沿線的地面接回山坡 afrhills1229。
+// 12/29：月台寫明車停在另一座、可以走過去 platcross1229。
+// 12/29：月台、列車視角的分享網址 sharehere1229。
+// 12/29：捷運即時列車修正 metrofix1229、文湖線車距 brgap1229。
+// 12/29：回報狀況選得到離得遠的跟車列車 incidentfollow1229。
+// 12/29：自己設計車體的列車，跟車卡寫自己的車種 ownkind1229。
+const expectedHistoryCount = 984;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

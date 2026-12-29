@@ -183,6 +183,33 @@ test('車號跨來源不相撞、跨午夜不中斷',()=>{
   const n={};api.update(n,'ankeng',packet('K',4,1,60,'110'),at+86400,at+86400);
   assert.equal(get(m).vehicleId,get(n,'ankeng',at+86400).vehicleId);
 });
+// 淡海官網 2026-12 起改給逐車 cars；Worker 用 ntm_cars_compat.mjs 轉回 gpsData，網頁與 App 共用同一份。
+const {danhaiCompat}=await import('./ntm_cars_compat.mjs');
+const recorded=JSON.parse(fs.readFileSync(new URL('./fixtures/danhai-cars-1229.json',import.meta.url),'utf8')).packets;
+test('淡海新格式（逐車）：實錄兩輪轉換後，官方每台車都在、同線同向、位置在官方那兩站之間',()=>{
+  const m={},raw={};
+  for(const p of recorded){const t=Date.parse(p.at)/1000;api.update(raw,'danhai',p.src,t,t);api.update(m,'danhai',danhaiCompat(p.src,t),t,t);}
+  assert.equal((api.system(raw,'danhai',Date.parse(recorded[1].at)/1000)?.trains||[]).length,0,'對照：不轉換就一台都認不出來');
+  const p=recorded[1],now=Date.parse(p.at)/1000,by=new Map(api.system(m,'danhai',now).trains.map(t=>[t.publicLabel,t]));
+  let seen=0;
+  for(const c of p.src.cars){
+    const line=c.color==='green'?'V':'VB',codes=api.ROUTES[line].codes,si=codes.indexOf(c.station),dir=c.direction==='up'?1:-1;
+    if(c.stale||si===(dir>0?0:codes.length-1)) continue; // 端點還沒開的車由班表決定何時出現
+    const t=by.get(c.carNum); assert(t,`少了 ${c.carNum}`); seen++;
+    assert.equal(t.lineId,line); assert.equal(t.direction,dir>0?2:1);
+    assert(Math.abs(api.sample(t,now)-(si-dir*.5))<=.75,`${c.carNum} 不在 ${c.prev_station}～${c.station} 之間`);
+  }
+  assert(seen>=8);
+});
+test('淡海轉換：沿用上一輪的車要扣掉經過的秒數；共線站同時給兩線倒數；官網改回舊格式就原樣放行',()=>{
+  const car=(x)=>({carNum:'201',color:'blue',direction:'up',station:'V05',prev_station:'V04',time:80,drivingTime:'08:00',last_seen_ts:at,stale:false,...x});
+  const g=danhaiCompat({cars:[car(),car({carNum:'202',color:'green',station:'V03',time:20})]},at).gpsData;
+  assert.equal(g[0].V05.time,80); assert.equal(g[0].V05.carNum,'201'); assert.equal(g[0].V05.time4,80);
+  assert(g[0].V05.time3>20,'另一線下一班也要有倒數');
+  assert.equal(danhaiCompat({cars:[car({stale:true})]},at+30).gpsData[0].V05.time,50);
+  const old=packet('V',4,1,60); assert.equal(danhaiCompat(old,at),old);
+  assert.equal(danhaiCompat(null,at),null);
+});
 const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
 test('網站、原生 App 都載入逐車模型',()=>{
   assert(html.includes('<script src="./ntm-live-model.js"></script>'));

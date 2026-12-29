@@ -335,12 +335,25 @@ test('手機當掉過就記一個月，坐車時地圖只載那個系統；電�
   assert.equal(again(phone, d => d.leave())(0), false);
 });
 
+test('開列車說上次整頁當掉：分頁的記號沒了也調低一次，記號還在不重複調；電腦不動', () => {
+  const told = (options, keep) => {
+    const d = device(options).board(), next = device({ ...options, local: d.local, ...(keep && { session: d.session }) });
+    const said = next.top.RideQuality.fell();
+    return [said, next.board().level(), next.top.RideQuality.lite];
+  };
+  assert.deepEqual(told(phone, false), [true, 'light', true]);
+  assert.deepEqual(told(phone, true), [true, 'light', true]);
+  assert.deepEqual(told({ ...phone, local: box({ 'trainmap-ride-quality': 'fine' }) }, false), [true, 'standard', true]);
+  assert.deepEqual(told(desk, false), [false, device(desk).board().level(), false]);
+});
+
 // index.html 檔頭：重開的這一頁要不要接回剛才那班車
 test('只有車窗還開著就斷掉，或一分鐘內自己交接的，才接回剛才那班車', () => {
   const head = read('index.html').match(/const RIDE_RELAY = [\s\S]*?(?=<\/script>)/)[0];
-  const at = 1.8e12, open = (relay, live) => {
+  const at = 1.8e12, open = (relay, live, search = '') => {
     const session = box({ ...(relay && { 'trainmap-ride-relay': JSON.stringify(relay) }), ...(live && { 'trainmap-ride-quality-live': live }) });
-    const page = { sessionStorage: session, Date: { now: () => at }, JSON, document: { documentElement: { dataset: {}, classList: { add: c => { page.covered = c; } } }, getElementById: id => id === 'rideCover' ? {} : null } };
+    const window = {}; window.top = window;
+    const page = { window, location: { search }, setTimeout() {}, sessionStorage: session, Date: { now: () => at }, JSON, document: { documentElement: { dataset: {}, classList: { add: c => { page.covered = c; } } }, getElementById: id => id === 'rideCover' ? {} : null } };
     vm.runInNewContext(head + '\nresult = [RIDE_RELAY?.sys, RIDE_LITE];', page);
     assert.equal(session.getItem('trainmap-ride-relay'), null); // 只用一次，不會一直重開
     return [...page.result, page.covered === 'ride-cover'];
@@ -352,6 +365,9 @@ test('只有車窗還開著就斷掉，或一分鐘內自己交接的，才接�
   assert.deepEqual(open({ ...ride, crash: false, at: at - 5e3 }), ['krtc', true, true]);
   assert.deepEqual(open({ ...ride, crash: false, lite: false, at: at - 5e3 }), ['krtc', false, false]); // 下車回完整地圖
   assert.deepEqual(open(null, 'standard'), [undefined, false, false]);
+  // 點了別人分享的月台、列車：先蓋住地圖。換頁接手的那一頁不重來一次
+  for (const link of ['?platform=R.%E5%9C%93%E5%B1%B1', '?t=10:00&join=tra_sched.1006.39536.now']) assert.deepEqual(open(null, null, link), [undefined, false, true]);
+  assert.deepEqual(open({ ...ride, crash: false, lite: false, at: at - 5e3 }, null, '?platform=dali'), ['krtc', false, false]);
 });
 
 test('回地圖、切到背景、離開網頁都不算當掉', () => {

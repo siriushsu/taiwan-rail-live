@@ -2,6 +2,7 @@ import { t, pickText, stationName } from '../i18n/index.js';
 import dict from '../i18n/hud.js';
 import { SIGNS, store } from './controls.js';
 import { write } from './dom.js';
+import { isSleigh } from './sleigh.js';
 import { createAhead } from '../core/ahead.js';
 import { pacing } from '../core/pace.js';
 
@@ -250,7 +251,7 @@ export function createHud(el, { vehicle = {}, track = null, boards = [], assist 
   root.dataset.assist = level;
   root.toggleAttribute('data-bare', BARE.has(vehicle.id));
   root.innerHTML = TEMPLATE;
-  if (vehicle.free) root.querySelector('.dh-greet svg').outerHTML = SIGNS.horn;   // 雪橇數的是送出去的禮物
+  if (isSleigh(vehicle.id)) root.querySelector('.dh-greet svg').outerHTML = SIGNS.horn;   // 雪橇數的是送出去的禮物
   el.appendChild(root);
   const q = {};
   for (const n of root.querySelectorAll('[data-k]')) q[n.dataset.k] = n;

@@ -5,7 +5,7 @@
   function asset(key) {
     if (!/^[a-zA-Z0-9_/-]+[.](webp|json|bin|m4a|mp3)$/.test(key)) throw Error('素材路徑錯誤 ' + key);
     // 地形、道路與高架橋的圖磚三個系統共用一份，由 scripts/ride-roads 重建。
-    if (key.startsWith('tile/')) return 'https://tiles.railisland.tw/street/1/roads-9587e1c4317b4a3b/' + key;
+    if (key.startsWith('tile/')) return 'https://tiles.railisland.tw/street/1/roads-95f7c2f604b65586/' + key;
     return 'https://tiles.railisland.tw/' + (reuse.has(key) ? 'street/1/707a40122561-ba7b688f/' : 'street/1/tra-e3326c8534094550/') + key;
   }
   function file(path) {
@@ -108,6 +108,8 @@
     streets: ['lane', 'street26'],
     ridges: ['ridge', '__railRidges']
   };
+  // 素材庫沒收的遠山格，缺一格就換不到下一段。清單與檔案由 scripts/build_ride_ridges.mjs 產生
+  const spare = new Set('F38_482 F38_504 F38_525 F40_490 F41_532 F43_519 F44_521 F44_534 F45_485 F45_524 F46_528 F46_537 F47_480 F47_490 F47_539 F48_481 F48_492 F50_499 F50_532 F51_488 F51_501 F53_495 F56_502 F56_515 F57_517 F58_519 F59_512 F59_522 F61_515 F61_525 F62_518 F62_527 F62_532 F65_523 F66_535 F67_536 F68_537'.split(' ')), ridge = new URL('../../ridge/', document.baseURI);
   async function read(kind, id) {
     const [dir, table] = tables[kind];
     // 崎頂往香山的遠景西北角。這格未收進素材包，20 m 地形資料整格都是海面。
@@ -116,7 +118,7 @@
       (window[table] ??= {})[id] = 'H4sIAAAAAAACE+3BAQ0AAADCoPdPbQ43oAAAAAAAAAAA3g0G/bR2AiEAAA==';
       return;
     }
-    const response = await get(asset(dir + '/' + id + '.bin'));
+    const response = await get(kind === 'ridges' && spare.has(id) ? new URL(id + '.bin', ridge) : asset(dir + '/' + id + '.bin'));
     if (!response.ok) throw Error(dir + '/' + id + ' ' + response.status);
     const bytes = new Uint8Array(await response.arrayBuffer());
     if (bytes[0] !== 31 || bytes[1] !== 139) throw Error('地景格式錯誤');

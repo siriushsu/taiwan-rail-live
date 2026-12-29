@@ -167,5 +167,5 @@ console.log('要掛的路線', lines.map(q => q.join(' ')).join('、'));
 
 const file = `${ROOT}/ride/runtime/modules/ground/slopes.js`, code = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
 const text = JSON.stringify(out).replace(/","/g, '",\n"');
-fs.writeFileSync(file, code.replace(/const DATA = \{[^}]*\};/, `const DATA = ${text};`));
+fs.writeFileSync(file, code.replace(/const DATA = \{[^}]*\};/, `const DATA = ${text};`).replace(/roads-\w+/, TILES.match(/roads-\w+/)[0]));
 console.log('寫入', path.relative(ROOT, file), text.length);

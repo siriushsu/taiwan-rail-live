@@ -83,7 +83,7 @@
     chosen = ''; save(KEY, null);
     remember(level === 'fine' ? 'standard' : 'light', 30, {hold:true});
   }
-  const last = known(load(LIVE, 'sessionStorage'));
+  let last = known(load(LIVE, 'sessionStorage'));
   if (last) {
     crashed(last); save(LIVE, null, 'sessionStorage');
     // 重開的頁面會自動接回同一班車。接不回來的，至少說一聲發生什麼事。
@@ -244,5 +244,7 @@
     if (panel.parentNode !== el) el.replaceChildren(panel);
     paint();
   }
-  window.RideQuality = {attach, stale, mount, level:() => now, get lite() { return load(LITE) > Date.now(); }, rest(ms) { rest = ms; }};
+  window.RideQuality = {attach, stale, mount, level:() => now, get lite() { return load(LITE) > Date.now(); },
+    // 開列車自己記著上次開到一半整頁不見了：這裡的記號有時跟著分頁一起沒了，由它來說
+    fell() { if (desk()) return false; if (!last) crashed(last = chosen || now); return true; }, rest(ms) { rest = ms; }};
 })();

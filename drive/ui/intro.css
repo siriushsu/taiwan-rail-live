@@ -168,4 +168,9 @@ body:has(> .di:not(.out)) :is(#hud, #controls) { visibility: hidden; }   /* 儀�
 .di-notes { display: grid; gap: 3px; margin: 0 2px 12px; color: var(--ink); font-size: .88em; line-height: 1.45; text-align: center; text-wrap: pretty; }
 .di-notes:empty { display: none; }
 @media (max-width: 599px) { .di-notes { text-align: left; } }
+.di header + .di-notes { margin: 12px 2px 14px; text-align: center; }         /* 接著開：沒有步驟，直接接在車停在哪的下面 */
 @media (orientation: landscape) and (max-height: 540px) { .di-notes { grid-column: 1 / -1; margin-bottom: 6px; text-align: left; } }
+@media (orientation: landscape) and (max-height: 540px) {   /* 接著開沒有步驟那一欄：標題橫跨整張、置中 */
+  .di section:not(:has(ol)) header { grid-column: 1 / -1; min-height: 0; padding-bottom: 6px; border-bottom: 2px dashed var(--line); }
+  .di section:not(:has(ol)) .di-notes { margin: 8px 2px; text-align: center; }
+}

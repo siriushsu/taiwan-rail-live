@@ -26,7 +26,7 @@ function newcomer(vehicle, opens) {
     else if (/tip\.(ready|readyTo|cut|neutral|cap)$/.test(key)) { less(); brake = 0; if (key === 'tip.cap') lid = tip[1].k - 8; }
     else if (key === 'tip.set') { brake = 0; hold = tip[1].k; told = snap.limit.now; power = 1; }
     else if (key === 'tip.stopping') less();
-    else if (FULL && v < 0.1 && !power && !/^tip\.(go|power|more|fuller)/.test(key)) return;
+    else if (FULL && v < 0.1 && !power && !/^tip\.(go|aid|power|more|fuller)/.test(key)) return;
     else { brake = 0; if (snap.limit.now > told) hold = HIGH; if (v * 3.6 < lid || !lid) { lid = 0; power = Math.min(1, power + DT); } }
   };
   return { said, stops, sum: () => ({ clock, talk, trips }), watch(snap, input, { lines }) {

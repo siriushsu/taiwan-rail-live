@@ -9,7 +9,7 @@ const SIGHT = 200;                                         // 煞車途中，離
 const CREEP = 12;                                          // 離停車點幾公尺以內慢慢靠過去，不再叫他加減速
 const STEADY = 0.4;                                        // 要說的話換了，穩定幾秒才換字牌，不然會閃來閃去
 const URGE = {
-  'tip.go': 'go', 'tip.goNotch': 'go', 'tip.goOne': 'go', 'tip.goPush': 'go', 'tip.short': 'go', 'tip.on': 'go', 'tip.onOne': 'go', 'tip.back': 'go', 'tip.backOne': 'go',
+  'tip.go': 'go', 'tip.goNotch': 'go', 'tip.goOne': 'go', 'tip.goPush': 'go', 'tip.aid': 'go', 'tip.aidOn': 'go', 'tip.short': 'go', 'tip.on': 'go', 'tip.onOne': 'go', 'tip.back': 'go', 'tip.backOne': 'go',
   'tip.coast': 'coast', 'tip.early': 'coast', 'tip.cut': 'coast', 'tip.neutral': 'coast', 'tip.backCut': 'coast', 'tip.slow': 'slow', 'tip.trim': 'slow', 'tip.brake': 'slow', 'tip.rolling': 'slow', 'tip.horn': 'horn',
 };
 

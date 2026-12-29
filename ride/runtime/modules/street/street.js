@@ -79,8 +79,12 @@
       let len = 0;
       for (let i = 1; i < K.length; i++) len += K[i].len;
       const reach = LEVEL.R + 60, d = near(p + K[0].x, m - K[0].y);
-      if (d - len > reach) return;
       let bag = bags.get(parent);
+      if (bridge && d - len < 460) { // 橋面高度與範圍，給 rails 收掉重疊處的護牆
+        if (!bag) bags.set(parent, bag = { roads: [], tiles: new Map() });
+        (bag.spans ||= []).push({ id: tile.id, w: half, s: Float32Array.from(K.flatMap(q => [p + q.x, q.top, m - q.y])) });
+      }
+      if (d - len > reach) return;
       if (!bag) bags.set(parent, bag = { roads: [], tiles: new Map() });
       if (!bag.tiles.has(tile.id)) bag.tiles.set(tile.id, { id: tile.id, p, m, i: Math.round(tile.east / TILE), j: Math.round(tile.north / TILE), rows: tile.data[2] });
       const n = K.length, a = new Float32Array(n * 3), f = new Uint8Array(n), street = !bridge && tile.plot44?.street;
@@ -136,7 +140,7 @@
       while (!this.ready && performance.now() - t < ms) if (this.job.next().done) { this.ready = true; this.job = null; S.builds++; }
       return this.ready;
     }
-    *build({ roads, tiles }) {
+    *build({ roads, tiles, spans }) {
       const { E, N, height, dist } = this, t0 = performance.now();
       this.mends ||= [...tiles.values()].map(t => mend(this.parent, t)).filter(Boolean);
       for (const t of tiles.values()) { this.pave(t); this.masks.set(t.i + '_' + t.j, footprint(t, dist)); yield; }
@@ -146,7 +150,8 @@
       const light = this.light = /^(krtc-C|ntdlrt|ntalrt)/.test(globalThis.summary45?.id || ''), posts = [];
       for (const q of this.plan.plots) for (const m of q.markers129 || []) if (m[0] === 1) posts.push([q.X - E + m[1], N - q.Y + m[2]]);
       const real = (x, z) => light || posts.some(p => hypot(p[0] - x, p[1] - z) < 32);
-      for (const r of roads) { const q = trace(r, E, N, height, dist, real); if (q) this.roads.push(q); if (++n % 12 === 0) yield; }
+      for (const r of roads) { const q = trace(r, E, N, height, dist, real, light); if (q) this.roads.push(q); if (++n % 12 === 0) yield; }
+      yield* this.rails(spans);
       yield* this.link();
       yield;
       for (const r of this.roads) for (const g of r.gates) this.ramp(r, g);
@@ -203,12 +208,12 @@
     }
     // 平交道兩側的緩坡：路面接到軌頂，遇到路口就在路口前收平
     ramp(r, g) {
-      const rail = this.crossingGrade(r, g);
+      const rail = this.crossingGrade(r, g), held = globalThis.hill90?.graded(this.E + g.x, this.N - g.z); // 林鐵的路基已經修到軌頂，只要蓋過鐵軌
       let lo = 0, hi = r.len; for (const { n, s } of r.ends) if (n.out.length > 2) { if (s < g.mid) lo = max(lo, s + n.r); else hi = min(hi, s - n.r); }
       for (let j = 0; j < r.n; j++) {
         const a = r.arc[j], q = r.pier[j]; if (q > 40 || abs(a - g.mid) > 40) continue;
         const room = a < g.mid ? a - lo : hi - a;
-        let y = g.top[j], rise = clamp(room / 4.5), margin = 2.1;
+        let y = g.top[j], rise = held ? 1 : clamp(room / 4.5), margin = held ? 3.4 : 2.1;
         if (rail && q < 8 && abs(a - g.mid) < 14) {
           const h = rail(r.x[j], r.z[j]), weight = clamp((8 - q) / 4);
           if (abs(h-y) < .5) {
@@ -219,7 +224,7 @@
             (r.grade ??= [])[j] = weight * (rail(r.x[j]-z, r.z[j]+x)-h) / (hypot(x,z)||1);
           }
         }
-        const top = r.y[j] + (y - .02 - .075 * max(0, q - margin) - r.y[j]) * rise; if (!(top > r.y[j])) continue;
+        const top = r.y[j] + (y - .02 - (held ? .6 : .075) * max(0, q - margin) - r.y[j]) * rise; if (!(top > r.y[j])) continue;
         r.y[j] = top; g.r0 = min(g.r0, r.arc[max(0, j - 1)]); g.r1 = max(g.r1, r.arc[min(r.n - 1, j + 1)]);
       }
       g.top = null;
@@ -283,6 +288,25 @@
         }
         let n = 0; for (let k = 0; k < I.length; k += 3) { const h = hit[I[k]]; if (h && h === hit[I[k + 1]] && h === hit[I[k + 2]]) { I[k + 1] = I[k + 2] = I[k]; n++; } }
         if (n) { index.needsUpdate = true; this.stats.fell = (this.stats.fell || 0) + n; } yield;
+      }
+    }
+    // 匝道併進主線、兩座橋並排同高時，場景包照樣各畫兩道護牆，牆會立在對方的橋面中間。整段落在別座同高橋面裡的牆收掉，剩下的就是合起來的外緣
+    *rails(spans) {
+      if (!spans || spans.length < 2) return; const near = this.over = decks(spans), ids = new Set(spans.map(r => r.id));
+      const inside = (x, y, z) => near(x, z, (top, d, w) => abs(top - y) < .6 && d < w - .2);
+      // 重疊的橋面高低差一點點時，看得到的是上面那片：車與路燈照上面那片站
+      for (const r of this.roads) if (r.b) for (let i = 0; i < r.n; i++) { const y = r.y[i]; near(r.x[i], r.z[i], (top, d, w) => { if (top > r.y[i] && top < y + 1.2 && d < w) r.y[i] = top; }); }
+      yield; this.parent.updateWorldMatrix(true, false); const o = this.parent.matrixWorld.elements;
+      for (const id of ids) for (const mesh of this.parent.getObjectByName(id)?.children || []) {
+        const { index, attributes: { position: pos } = {} } = mesh.geometry || {}; if (mesh.name || !mesh.isMesh || mesh.isInstancedMesh || !index?.array || !pos?.array) continue;
+        mesh.updateWorldMatrix(true, false); const e = mesh.matrixWorld.elements, X = e[12] - o[12], Y = e[13] - o[13], Z = e[14] - o[14], v = pos.array, I = index.array; let n = 0;
+        for (let k = 0; k + 5 < I.length; k += 6) {
+          if (k % 60000 === 59994) yield; const a = I[k]; if (I[k + 1] !== a + 1 || I[k + 2] !== a + 2 || I[k + 4] !== a + 3) continue; // 一片四邊形；護牆是橋面下 1.3 到上 0.58 的直立面
+          const p = a * 3, h = v[p + 10] - v[p + 1]; if (abs(h - 1.88) > .012 || abs(v[p + 7] - v[p + 4] - 1.88) > .012 || v[p] !== v[p + 9] || v[p + 2] !== v[p + 11] || v[p + 3] !== v[p + 6] || v[p + 5] !== v[p + 8]) continue;
+          if (!inside((v[p] + v[p + 3]) / 2 + X, (v[p + 1] + v[p + 4]) / 2 + 1.3 + Y, (v[p + 2] + v[p + 5]) / 2 + Z)) continue;
+          I.fill(a, k, k + 6); n++;
+        }
+        if (n) { index.needsUpdate = true; this.stats.rails = (this.stats.rails || 0) + n; } yield;
       }
     }
     // 房子、高架橋與橋墩也投影：把軌道附近的三角形排到索引最前面，畫陰影圖時只畫那一段；貼地的路面不必投
@@ -776,15 +800,25 @@
       if (d < bd) { bd = d; c.off = ((x - r.x[i - 1]) * -dz + (z - r.z[i - 1]) * dx) / l; const s = r.arc[i - 1] + l * k; c.end = s <= p.a0 + .01 && t < 0 || s >= p.a1 - .01 && t > 1; }
     }
   }
+  // 查一點附近有哪些橋面：fn(橋面高, 離中線多遠, 半寬) 回傳真就停
+  function decks(spans) {
+    const G = new Map();
+    spans.forEach((r, n) => { for (let i = 3; i < r.s.length; i += 3) { const [ax, , az, bx, , bz] = r.s.subarray(i - 3, i + 3); for (let u = floor((min(ax, bx) - r.w) / 16); u <= floor((max(ax, bx) + r.w) / 16); u++) for (let v = floor((min(az, bz) - r.w) / 16); v <= floor((max(az, bz) + r.w) / 16); v++) { const k = u + v * 65536; (G.get(k) || G.set(k, []).get(k)).push(n, i); } } });
+    const near = (x, z, fn) => { const L = G.get(floor(x / 16) + floor(z / 16) * 65536); if (L) for (let q = 0; q < L.length; q += 2) {
+      const r = spans[L[q]], s = r.s, i = L[q + 1], ax = s[i - 3], az = s[i - 1], dx = s[i] - ax, dz = s[i + 2] - az, k = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1));
+      if (fn(s[i - 2] + (s[i + 1] - s[i - 2]) * k, hypot(x - ax - dx * k, z - az - dz * k), r.w)) return true;
+    } return false; }; near.spans = spans; return near;
+  }
   // 重新取樣、貼地，並標出跟軌道的關係：gates 是平交道，block 是不能走的範圍
-  function trace({ a, f, w, b }, E, N, height, dist, real) {
+  function trace({ a, f, w, b }, E, N, height, dist, real, light) {
     const X = [], Y = [], Z = [], A = [], P = [], D = [], M = [], H = [], Q = []; let s = 0;
     const put = (x, y, z, plot) => {
       if (X.length) { const l = hypot(x - X.at(-1), z - Z.at(-1)); if (l < .05) return; s += l; }
-      const d = dist(x, z), ty = dist.track(), under = ty == null || dist.kind134?.() === 2; if (plot) y = height(E + x, N - z) + .02;
+      const d = dist(x, z), ty = dist.track(), under = ty == null || dist.kind134?.() === 2, air = light && dist.kind134?.() === 1; if (plot) y = height(E + x, N - z) + .02;
       let m = 0, near = 99; const dy = under ? -99 : ty - y, hole = under && d < w + NEAR && bore(dist, x, z, w + 2.2);
       if (abs(dy) <= 4.3 && d < 60) near = dist.pier(x, z, true);
-      if (near < 7.4) m = 1; else if (dy > 4.3 && d < 3.1) m = 2; if (hole && y > hole[0] && y < hole[1]) m = 3;
+      const low = air && dy > 1.5; // 輕軌走在高架上、路從底下過：不是平交道
+      if (near < 7.4 && !low) m = 1; else if ((dy > 4.3 || low) && d < 3.1) m = 2; if (hole && y > hole[0] && y < hole[1]) m = 3;
       X.push(x); Y.push(y); Z.push(z); A.push(s); P.push(plot); D.push(d); M.push(m); H.push(ty); Q.push(near);
     };
     put(a[0], a[1], a[2], f[1]);

@@ -34,6 +34,7 @@ html[data-theme=dark] { --red-ink:var(--red); --red-fill:var(--red); --on-red:#0
 .dm-line p { margin:0; }
 /* 起訖站中間一段路線色 */
 .dm-ends { display:flex; align-items:center; gap:8px; }
+.dm-word { white-space:nowrap; }
 .dm .dm-ends b { font-weight:700; }
 .dm-ends i { position:relative; flex:0 1 64px; min-width:26px; height:6px; margin-inline:5px; border-radius:3px; background:var(--line-color,var(--navy)); }
 .dm-ends i::before, .dm-ends i::after { content:""; position:absolute; top:50%; width:13px; height:13px; box-sizing:border-box; border:3px solid var(--line-color,var(--navy)); border-radius:50%; background:var(--paper); transform:translate(-50%,-50%); }
@@ -276,6 +277,14 @@ html:not(:lang(zh)) .dm-grade strong { font-size:min(2.5em,14vw); line-height:1.
 .dm-tip b { display:block; color:var(--muted); font-size:max(12px,.78em); letter-spacing:1px; }
 .dm-acts { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
 .dm-acts .dm-back { flex:1 1 160px; }
+/* 成績圖：左邊直式的圖，右邊兩三顆鈕 */
+.dm-card { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); align-items:center; gap:14px; max-width:500px; margin:12px auto; }
+.dm-card img { display:block; width:100%; height:auto; aspect-ratio:4/5; border-radius:var(--r-m); background:var(--bg-stage); box-shadow:var(--shadow-1); color:transparent; }
+.dm-card div { display:grid; gap:8px; }
+.dm-card:not(:has(img)) { grid-template-columns:minmax(0,420px); justify-content:center; }
+.dm-card .dm-back { min-height:48px; line-height:1.25; }
+.dm-main { background:var(--navy); border-color:var(--navy); color:var(--paper) !important; }
+.dm-pair { display:flex; flex-wrap:wrap; justify-content:center; gap:0 8px; }
 .dm-met { display:flex; flex-wrap:wrap; gap:6px; margin:0; padding:0; list-style:none; }
 .dm-met li { padding:5px 14px; background:var(--paper); border:1.5px solid var(--line); border-radius:var(--r-pill); font-weight:700; }
 .dm table { width:100%; border-collapse:collapse; background:var(--paper); font-variant-numeric:tabular-nums; }
@@ -401,18 +410,18 @@ html:not(:lang(zh)) .dm-grade strong { font-size:min(2.5em,14vw); line-height:1.
 @media (orientation:landscape) and (max-height:540px) and (max-width:799px) { html[data-fs=xlarge] .dm-wrap:has(.dm-rules) { --pic:112px; display:block; } }   /* 特大字分兩欄放不下 */
 /* 橫拿、螢幕矮：等第先看，還差幾趟、達成了什麼排到成績下面 */
 @media (orientation:landscape) and (max-height:540px) {
-  .dm-result .dm-wrap:not(:has(> :is(.dm-new-car, .dm-gap))) { display:flex; flex-direction:column; }
-  .dm-result .dm-wrap:not(:has(> :is(.dm-new-car, .dm-gap))) > * { order:2; }
-  .dm-result .dm-wrap:not(:has(> :is(.dm-new-car, .dm-gap))) > :is(.dm-head, .dm-over, .dm-did, .dm-sum) { order:0; }
-  .dm-result .dm-wrap:not(:has(> :is(.dm-new-car, .dm-gap))) > .dm-near { order:1; margin-bottom:0; }
+  .dm-result .dm-wrap:not(:has(> :is(.dm-new-car, .dm-gap, .dm-card))) { display:flex; flex-direction:column; }
+  .dm-result .dm-wrap:not(:has(> :is(.dm-new-car, .dm-gap, .dm-card))) > * { order:2; }
+  .dm-result .dm-wrap:not(:has(> :is(.dm-new-car, .dm-gap, .dm-card))) > :is(.dm-head, .dm-over, .dm-did, .dm-sum) { order:0; }
+  .dm-result .dm-wrap:not(:has(> :is(.dm-new-car, .dm-gap, .dm-card))) > .dm-near { order:1; margin-bottom:0; }
   /* 中途結束的：左邊等第，右邊為什麼結束 */
-  .dm-result .dm-wrap:has(> .dm-over):not(:has(> :is(.dm-new-car, .dm-gap))) { display:grid; grid-template:auto auto 1fr/minmax(150px,.55fr) minmax(0,1fr); column-gap:12px; }
-  .dm-result .dm-wrap:has(> .dm-over):not(:has(> :is(.dm-new-car, .dm-gap))) > * { grid-column:1/-1; }
-  .dm-result .dm-wrap:not(:has(> :is(.dm-new-car, .dm-gap))) > .dm-over { grid-area:2/2; }
-  .dm-wrap:has(> .dm-over):not(:has(> :is(.dm-new-car, .dm-gap))) > .dm-sum { display:contents; }
-  .dm-wrap:has(> .dm-over):not(:has(> :is(.dm-new-car, .dm-gap))) > .dm-sum > div { padding:10px 14px; background:var(--paper); border:1.5px solid var(--line); border-radius:var(--r-l); box-shadow:var(--shadow-1); }
-  .dm-wrap:has(> .dm-over):not(:has(> :is(.dm-new-car, .dm-gap))) .dm-grade { grid-area:2/1/span 2; align-self:stretch !important; }
-  .dm-wrap:has(> .dm-over):not(:has(> :is(.dm-new-car, .dm-gap))) .dm-marks { grid-area:3/2; }
+  .dm-result .dm-wrap:has(> .dm-over):not(:has(> :is(.dm-new-car, .dm-gap, .dm-card))) { display:grid; grid-template:auto auto 1fr/minmax(150px,.55fr) minmax(0,1fr); column-gap:12px; }
+  .dm-result .dm-wrap:has(> .dm-over):not(:has(> :is(.dm-new-car, .dm-gap, .dm-card))) > * { grid-column:1/-1; }
+  .dm-result .dm-wrap:not(:has(> :is(.dm-new-car, .dm-gap, .dm-card))) > .dm-over { grid-area:2/2; }
+  .dm-wrap:has(> .dm-over):not(:has(> :is(.dm-new-car, .dm-gap, .dm-card))) > .dm-sum { display:contents; }
+  .dm-wrap:has(> .dm-over):not(:has(> :is(.dm-new-car, .dm-gap, .dm-card))) > .dm-sum > div { padding:10px 14px; background:var(--paper); border:1.5px solid var(--line); border-radius:var(--r-l); box-shadow:var(--shadow-1); }
+  .dm-wrap:has(> .dm-over):not(:has(> :is(.dm-new-car, .dm-gap, .dm-card))) .dm-grade { grid-area:2/1/span 2; align-self:stretch !important; }
+  .dm-wrap:has(> .dm-over):not(:has(> :is(.dm-new-car, .dm-gap, .dm-card))) .dm-marks { grid-area:3/2; }
   .dm-wrap:has(> .dm-over) .dm-marks:not(:has(dt, p)) { display:none; }
   /* 選班次：日期跟路線名排一列 */
   .dm-wrap:has(> .dm-date) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 12px; }
@@ -453,7 +462,7 @@ html:not(:lang(zh)) .dm-grade strong { font-size:min(2.5em,14vw); line-height:1.
   /* 成績頁拿到新車：等第在左、新車在右，各項分數往下排。今日任務的先看差幾秒，新車排在後面 */
   .dm-wrap:has(> .dm-new-car):has(> .dm-sum) { display:grid; column-gap:12px; }
   .dm-wrap:has(> .dm-new-car):has(> .dm-sum) > :is(.dm-head, .dm-over) { order:-2; }
-  .dm-wrap:has(> .dm-new-car):has(> .dm-sum) > :is(.dm-gap, .dm-rank) { order:-1; }
+  .dm-wrap:has(> .dm-new-car):has(> .dm-sum) > :is(.dm-gap, .dm-card, .dm-rank) { order:-1; }
   .dm-result .dm-wrap:has(> .dm-new-car):not(:has(> .dm-gap)) { grid-template-columns:minmax(0,1fr) minmax(0,1.25fr); }
   .dm-result .dm-wrap:has(> .dm-new-car):not(:has(> .dm-gap)) > * { grid-column:1/-1; }
   .dm-result .dm-wrap:has(> .dm-new-car):not(:has(> .dm-gap)) > .dm-new-car { grid-area:2/2; display:grid; align-content:center; width:100%; }
@@ -583,4 +592,13 @@ html:not(:lang(zh)) .dm-grade strong { font-size:min(2.5em,14vw); line-height:1.
   .dm-rec-trip:lang(en), html[data-fs] .dm-rec-trip { display:contents; }
   .dm-rec-trip:lang(en) .dm-ends, html[data-fs] .dm-rec-trip .dm-ends { grid-column:1/-1; font-size:1.08em; }
   .dm-rec-car:lang(en), html[data-fs] .dm-rec-car { grid-row:2; }
+}
+
+/* 矮的畫面：成績在左、成績圖在右，第一眼就看得到整張 */
+@media (orientation:landscape) and (min-width:560px) and (max-height:760px) {
+  .dm-wrap:has(> .dm-card) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:14px; }
+  .dm-wrap:has(> .dm-card) > * { grid-column:1/-1; }
+  .dm-wrap:has(> .dm-card) > :is(.dm-gap, .fm-sum) { grid-column:1; align-self:center; }
+  .dm-wrap:has(> .dm-card) > .dm-card { grid-column:2; grid-template-columns:auto minmax(0,1fr); align-self:center; margin:8px 0; }
+  .dm-card img { width:auto; height:max(170px, min(100dvh - 154px - var(--sa-t) - var(--sa-b), (min(50vw, 480px) - 172px)*1.25)); }
 }

@@ -8,6 +8,7 @@ export default {
   'step.closing': ['關門了，準備出發', 'Doors closing. Get ready', 'ドアが閉まります。出発の準備', '문이 닫힙니다. 출발 준비'],
   'step.soon': ['還在上下車，先放開「前進」', 'Still boarding. Let go of Go for now', 'まだ乗り降り中です。「前進」を離してください', '아직 승하차 중이에요. ‘전진’에서 손을 떼세요'],
   'step.go': ['按住「前進」出發', 'Hold Go to set off', '「前進」を長押しして出発', '‘전진’을 길게 눌러 출발하세요'],
+  'step.aid': ['停在無電區了。按住「前進」，慢慢開出去', 'No power here. Hold Go to creep out', '無電区間で停車。「前進」長押しでゆっくり抜けます', '무전 구간에 멈췄어요. ‘전진’을 길게 눌러 천천히 나가세요'],
   'step.take': ['換你開了，按住「前進」', 'You have control. Hold Go', '運転交代です。「前進」を長押し', '이제 직접 운전하세요. ‘전진’을 길게 누르세요'],
   'step.cruise': ['按住「前進」，離{station}還有 {d}', 'Keep holding Go. {d} to {station}', '「前進」を長押し。{station}まで{d}', '‘전진’을 계속 누르세요. {station}까지 {d}'],
   'step.takeRoll': ['換你開了，速度夠了，先不用按', 'You have control. Fast enough, no need to press', '運転交代です。十分速いので、まだ押しません', '이제 직접 운전하세요. 속도가 충분하니 누르지 마세요'],

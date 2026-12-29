@@ -268,7 +268,8 @@
               }
             };
             const p = sp1q.then(run);
-            sp1q = p.catch(() => {
+            sp1q = p.then(() => {
+            }, () => {
             });
             return p;
           }

@@ -13,7 +13,7 @@
   function asset(key) {
     if (!/^[a-zA-Z0-9_/-]+[.](webp|json|bin|m4a|mp3)$/.test(key)) throw Error('素材路徑錯誤 ' + key);
     // 地形、道路與高架橋的圖磚三個系統共用一份，由 scripts/ride-roads 重建。
-    if (key.startsWith('tile/')) return root + 'street/1/roads-9587e1c4317b4a3b/' + key;
+    if (key.startsWith('tile/')) return root + 'street/1/roads-95f7c2f604b65586/' + key;
     if (key.startsWith('front/')) {
       const target = facades[families[line]]?.[key.slice(6,-4)];
       if (!target) throw Error('外牆未列入 ' + line + ' ' + key);
@@ -120,9 +120,11 @@
     streets: ['lane', 'street26'],
     ridges: ['ridge', '__railRidges']
   };
+  // 素材庫沒收的遠山格，缺一格就換不到下一段。清單與檔案由 scripts/build_ride_ridges.mjs 產生
+  const spare = new Set('F33_486 F33_503 F35_514 F36_495 F36_516 F44_521 F49_540 F51_542 F58_537'.split(' ')), ridge = new URL('../../ridge/', document.baseURI);
   async function read(kind, id) {
     const [dir, table] = tables[kind];
-    const response = await get(asset(dir + '/' + id + '.bin'));
+    const response = await get(kind === 'ridges' && spare.has(id) ? new URL(id + '.bin', ridge) : asset(dir + '/' + id + '.bin'));
     if (!response.ok) throw Error(dir + '/' + id + ' ' + response.status);
     const bytes = new Uint8Array(await response.arrayBuffer());
     if (bytes[0] !== 31 || bytes[1] !== 139) throw Error('地景格式錯誤');

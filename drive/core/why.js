@@ -12,18 +12,18 @@ const GRIP = 6;                                            // 車輪打滑停了
 
 // 現在要做的事：指示牌（steps.js）與一句話提示（prompt.js）的代號，各算哪一種
 const ACT = {
-  board: 'board', boarding: 'board', red: 'wait', go: 'go', take: 'go', takeRoll: 'coast', cruise: 'go', pass: 'go', heldGo: 'under', held: 'coast', coast: 'coast', coastPass: 'coast', early: 'coast', earlyPass: 'coast', pace: 'go', pacePass: 'go', slowing: 'coast',
+  board: 'board', boarding: 'board', red: 'wait', aid: 'aid', go: 'go', take: 'go', takeRoll: 'coast', cruise: 'go', pass: 'go', heldGo: 'under', held: 'coast', coast: 'coast', coastPass: 'coast', early: 'coast', earlyPass: 'coast', pace: 'go', pacePass: 'go', slowing: 'coast',
   horn: 'greet', hail: 'greet', ready: 'stop', brake: 'stop', keep: 'keep', almost: 'keep', passed: 'keep', coming: 'coming', helped: 'helped', press: 'land', ease: 'land', again: 'land', limit: 'slow', fast: 'slow', hill: 'slow', short: 'off', nudge: 'off', over: 'off', back: 'off', turn: 'turn',
   'tip.wait': 'board', 'tip.board': 'board', 'step.red': 'wait', 'tip.close': 'close', 'tip.lamp': 'lamp', 'tip.guard': 'guard', 'tip.answer': 'answer', 'tip.answerHorn': 'answer', 'tip.answerTime': 'answer',
   'tip.open': 'open', 'tip.release': 'open', 'tip.short': 'off', 'tip.on': 'off', 'tip.onOne': 'off', 'tip.over': 'off', 'tip.overAuto': 'off', 'tip.backing': 'off', 'tip.turn': 'turn', 'tip.reverse': 'reverse', 'tip.rolling': 'rolling',
-  'tip.back': 'off', 'tip.backOne': 'off', 'tip.backCut': 'off', 'tip.horn': 'whistle', 'tip.cut': 'neutral', 'tip.neutral': 'neutral', 'tip.penalty': 'penalty', 'tip.service': 'penalty', 'tip.ack': 'penalty', 'tip.awake': 'awake', 'tip.ebOff': 'penalty', 'tip.powerOff': 'penalty', 'tip.sand': 'slip', 'tip.spin': 'slip', 'tip.go': 'go', 'tip.goPush': 'go', 'tip.goNotch': 'go', 'tip.goOne': 'go', 'tip.rise': 'go', 'tip.more': 'go', 'tip.moreTo': 'go', 'tip.fuller': 'go', 'tip.power': 'go', 'tip.powerTo': 'go',
+  'tip.back': 'off', 'tip.backOne': 'off', 'tip.backCut': 'off', 'tip.horn': 'whistle', 'tip.cut': 'neutral', 'tip.neutral': 'neutral', 'tip.aid': 'aid', 'tip.aidOn': 'aid', 'tip.penalty': 'penalty', 'tip.service': 'penalty', 'tip.ack': 'penalty', 'tip.awake': 'awake', 'tip.ebOff': 'penalty', 'tip.powerOff': 'penalty', 'tip.sand': 'slip', 'tip.spin': 'slip', 'tip.go': 'go', 'tip.goPush': 'go', 'tip.goNotch': 'go', 'tip.goOne': 'go', 'tip.rise': 'go', 'tip.more': 'go', 'tip.moreTo': 'go', 'tip.fuller': 'go', 'tip.power': 'go', 'tip.powerTo': 'go',
   'tip.raise': 'go', 'tip.coast': 'coast', 'tip.early': 'coast', 'tip.trim': 'trim', 'tip.roll': 'coast', 'tip.less': 'less', 'tip.set': 'set', 'tip.hold': 'hold', 'tip.pass': 'coast', 'tip.slow': 'slow', 'tip.slowTo': 'slow', 'tip.brakeTo': 'slow', 'tip.readyTo': 'slow', 'tip.slowing': 'slow', 'tip.stopping': 'stop', 'tip.cap': 'limit', 'tip.brake': 'slow', 'tip.ready': 'slow', 'tip.braking': 'slow', 'tip.harder': 'slow', 'tip.enough': 'enough', 'tip.free': 'enough', 'tip.creep': 'creep',
   'tip.ease': 'land', 'tip.easeOff': 'land', 'tip.press': 'land', 'tip.landing': 'land', 'tip.fine': 'land', 'tip.soft': 'soft',
 };
 // 每一種依序找哪些理由，前面的優先
 const ORDER = {
   board: ['clock', 'overdue'], wait: ['blocked'], close: ['clock', 'overdue'], lamp: ['lamp'], guard: ['guard'], answer: ['answer'], open: ['platform'], off: ['off'], turn: ['zigzag'], reverse: ['zigzag'],
-  rolling: ['rolling'], whistle: ['crossing'], greet: ['greet'], neutral: ['dead'], penalty: ['penalty'], awake: ['awake'], slip: ['slip'], land: ['land', 'stopping'], soft: ['soft'], creep: ['close'], keep: ['land', 'keep'], coming: ['coming'], helped: ['helped'],
+  rolling: ['rolling'], whistle: ['crossing'], greet: ['greet'], neutral: ['dead'], aid: ['aid'], penalty: ['penalty'], awake: ['awake'], slip: ['slip'], land: ['land', 'stopping'], soft: ['soft'], creep: ['close'], keep: ['land', 'keep'], coming: ['coming'], helped: ['helped'],
   stop: ['climb', 'stopping'], slow: ['over', 'land', 'ahead', 'stopping', 'route', 'hill'], enough: ['gentle', 'spare'], trim: ['route', 'ahead', 'trim'],
   under: ['ahead', 'route', 'room'],
   go: ['depart', 'route', 'up', 'capped', 'behind', 'gentle', 'near', 'room', 'pass'],
@@ -113,6 +113,7 @@ export function createWhy({ track, vmaxKmh = Infinity }) {
       if (duty?.kind !== 'neutral') return null;
       return duty.state === 'now' ? !powered && ['why.dead'] : duty.dist < 400 ? [/^(standard|real)$/.test(assist) ? 'why.neutral' : 'why.neutralAuto', { d: far(duty.dist) }] : null;
     },
+    aid: () => ['why.aid'],
     penalty: ({ safety }) => (safety.penalty && safety.reason ? ['why.penalty', { why: t(safety.reason) }] : null),
     awake: () => ['why.awake'],
     slip: ({ slide, wet }) => [slide > 0.3 ? 'why.slide' : wet ? 'why.wet' : 'why.spin'],

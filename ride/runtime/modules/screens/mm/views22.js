@@ -240,10 +240,10 @@ body.clear #views19{opacity:0;pointer-events:none;visibility:hidden}
       }
     }
   }
-  // 直式的左窗、右窗浮在控制列上方。先靠右，被展開的路線圖、App 的天氣列或外層的放空鈕佔住就往上一排，再不行靠左
+  // 直式的左窗、右窗浮在控制列上方。先靠右，被展開的路線圖、App 的天氣列或外層的放空鈕、分享鈕佔住就往上一排，再不行靠左
   function float(me, r) {
     const w = side.offsetWidth, h = side.offsetHeight, seen = e => { const b = e?.getBoundingClientRect(); return b?.width ? b : null; };
-    const sky = seen(document.getElementById("sky")), zen = seen(window.frameElement?.ownerDocument.getElementById("rxZen")), all = [sky, zen, seen(document.getElementById("mm1"))].filter(Boolean);
+    const sky = seen(document.getElementById("sky")), outer = id => seen(window.frameElement?.ownerDocument.getElementById(id)), zen = outer("rxZen"), all = [sky, zen, outer("rxShare"), seen(document.getElementById("mm1"))].filter(Boolean);
     const floor = r.right > innerWidth - me.width - 20 ? Math.min(me.top, r.top) : me.top, rows = [floor, ...[sky, zen].filter(Boolean).map(b => b.top)];
     const free = (x, y) => all.every(b => b.right <= x + 2 || b.left + 2 >= x + w || b.bottom + 4 <= y || b.top - 4 >= y + h);
     const spots = [me.right + 4 - w, r.left].flatMap(x => rows.map(y => [x, y - 8 - h])), [x, y] = spots.find(p => free(...p)) || spots[0];

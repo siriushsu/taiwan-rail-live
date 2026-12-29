@@ -161,12 +161,13 @@ export function zoneAhead(z, snap) {
 const AT = 40;                                             // slow 目標看離那一點前後幾公尺
 const JERK = 1.5, OVER_KMH = 3, OVER_S = 2, REST = 0.05, NEAR = 60;
 
-export function createTracker(mission) {
-  const goals = mission.goals.map((g) => ({ ...g, broken: false, met: false, seen: false, count: 0 }));
-  const stops = new Map(), jolt = goals.find((g) => g.k === 'smooth')?.jerk ?? JERK;
-  let clock = 0, start = null, departed = null, over = 0, harsh = false, horn = -1e9, tunnel = null,
-    reverser = null, eb = false, pen = false, ending = null;
-  const waiting = [], glass = goals.some((g) => g.k === 'cup') ? createCup() : null;
+/** from：中斷前 save() 存下來的 */
+export function createTracker(mission, from) {
+  const goals = mission.goals.map((g, i) => ({ ...g, broken: false, met: false, seen: false, count: 0, ...from?.goals[i] }));
+  const stops = new Map(from?.stops), jolt = goals.find((g) => g.k === 'smooth')?.jerk ?? JERK;
+  let { clock = 0, start = null, departed = null, horn = -1e9, reverser = null } = from ?? {}, over = 0, harsh = false, tunnel = null,
+    eb = false, pen = false, ending = null;
+  const waiting = from?.waiting ?? [], glass = goals.some((g) => g.k === 'cup') ? createCup(from?.cup) : null;
   let water = null;
 
   const each = (k, fn) => { for (const g of goals) if (g.k === k) fn(g); };
@@ -279,5 +280,7 @@ export function createTracker(mission) {
     return { id: mission.id, state, goals: list, wait, stops: list.length ? stops.size : 0 };
   }
 
-  return { feed, event, status };
+  const save = () => ({ goals: goals.map(({ broken, met, seen, count }) => ({ broken, met, seen, count })), stops: [...stops], clock, start, departed, horn, reverser, waiting, cup: glass?.save() });
+
+  return { feed, event, status, save };
 }

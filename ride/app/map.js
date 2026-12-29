@@ -190,7 +190,7 @@ window.RailRide = (() => {
   function handMine() {
     const stops = state.followTrain.stops.map(({ name, arrSec, depSec, stop }) => ({ name, arrSec, depSec, stop }));
     const { lat, lon, t: sec } = step.self, halt = stops.some(s => s.stop && sec >= s.arrSec && sec < s.depSec);
-    sessionStorage.setItem('railisland.drive.mine', JSON.stringify({ v: 1, ...pack.mine, design: null, sys: pack.sys, stops, map: true,
+    sessionStorage.setItem('railisland.drive.mine', JSON.stringify({ v: 1, ...pack.mine, design: pack.mine.design ?? null, sys: pack.sys, stops, map: true,
       now: { sec, lat, lon, halt, kmh: halt ? 0 : RailRide.kmh ?? 0 } }));
     return [['mine', 1]];
   }

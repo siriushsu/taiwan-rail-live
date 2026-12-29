@@ -91,10 +91,10 @@ export const commit = (board) => { if (on && agreed.has(board)) write((x) => { x
 export const joins = (board) => on && agreed.get(board) === false && !alone();
 
 const missed = ({ error }) => error === 'net' || error === 'busy';
-/** 真的開始走：伺服器記下出發時間。連不上就隔一會兒再送，直到收到或 stop() */
-export function start(board) {
+/** 真的開始走：伺服器記下出發時間。連不上就隔一會兒再送，直到收到或 stop()。from：中斷後接著開，log() 存下來的行車記錄；伺服器認得這一趟，不會重記出發時間 */
+export function start(board, from) {
   write((x) => { (x.days[board] ??= {}).id ??= code(); });
-  const { id } = read().days[board], trip = begun = { log: [], m: 0 };
+  const { id } = read().days[board], trip = begun = { log: [], m: 0, ...from };
   trip.send = (ms) => trip.got = alone() ? Promise.resolve({ error: 'alone' }) : call('', ms, { act: 'start', board, id, tag: tag() });
   const next = async () => { if (missed(await trip.send(20000)) && !trip.over) trip.timer = setTimeout(next, AGAIN); };
   next();
@@ -104,6 +104,8 @@ export function stop() {
   begun.over = true;
   clearTimeout(begun.timer);
 }
+/** 到目前為止的行車記錄 */
+export const log = () => { const { log, m, m0, due } = begun; return { log, m, m0, due }; };
 /** 每格一次：記下行車記錄 */
 export function trace({ t, m }) {
   const trip = begun;

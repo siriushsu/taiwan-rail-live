@@ -209,7 +209,7 @@
   }
   // 同資料夾的場景與駕駛室要趕在車包之前。
   const here = document.currentScript.src;
-  const parts = ['scene.js', 'crossing.js', 'cue.js', 'hail.js', 'gate.js', 'stopmark.js', 'folk.js', 'motion.js', 'mirror.js', 'cab-parts.js', 'cab-kit.js', 'berth.js', 'snow.js', 'gift.js'].map(name => load(new URL(name, here).href).catch(e => console.warn(e)));
+  const parts = ['scene.js', 'crossing.js', 'cue.js', 'hail.js', 'gate.js', 'stopmark.js', 'signalmark.js', 'folk.js', 'motion.js', 'mirror.js', 'cab-parts.js', 'cab-kit.js', 'berth.js', 'snow.js', 'gift.js'].map(name => load(new URL(name, here).href).catch(e => console.warn(e)));
 
   // 啟動程式用這個載車包。其他系統的車款登記寫死在車包裡，不是這條線的車款就換掉那一格再執行，檔案不動。
   api.pack = async src => {

@@ -41,6 +41,7 @@ body:not(.menu-open) { overflow:hidden; overscroll-behavior:none; }
 #en1Ride { position:fixed; inset:0; background:#0d1b28; }
 #en1Ride:not(.show) { display:none; }
 #en1Ride iframe { width:100%; height:100%; border:0; display:block; }
+.ds-glass { position:absolute; inset:0; touch-action:none; }   /* ui/touch.js */
 body.menu-open > :is(#en1Ride, #hud, #controls) { visibility:hidden; }
 /* 直拿手機：推薦橫著玩的那一塊（選單、出發頁），還有選單最下面的設定。樣子在 ui/sideways.js */
 .dr-tip { display: none; }

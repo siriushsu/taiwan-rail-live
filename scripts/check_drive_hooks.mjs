@@ -57,6 +57,13 @@ for (const [file, names] of SHARED) {
   for (const name of names) if (!new RegExp(`\\b${name}\\b`).test(text)) missing.push(`${file}  ${name}`);
 }
 
+// 軌道旁的山坡（全島）與林鐵沿線的地面都照某一版圖磚算的。圖磚換版沒有重算，對不上的那幾塊會悄悄維持壓平的樣子，跟隔壁接不起來就破洞。
+const tiles = read('all/assets.js').match(/roads-\w+/)?.[0];
+for (const [name, file, tool] of [['軌道旁的山坡', 'runtime/modules/ground/slopes.js', 'build_ride_slopes'], ['林鐵沿線的地面', 'all/runtime/modules/ground/hill-data.js', 'build_ride_hills']]) {
+  const made = read(file).match(/roads-\w+/)?.[0];
+  if (!tiles || tiles !== made) missing.push(`${name}是照 ${made} 算的，現在的圖磚是 ${tiles}：重跑 scripts/${tool}.mjs（先 slopes 再 hills）`);
+}
+
 // 下一段少抓到一個檔案時，要丟掉那一份、隔一會再備；停住或留著它，車會永遠不動（真的斷線一次的實測見 12/28）。
 for (const tree of ['all/', 'tra/']) if (!/if\(seekTo\)\{stats\.error=[\s\S]{0,400}?again=performance\.now\(\)[\s\S]{0,120}?await discard\(P\)/.test(read(tree + 'runtime/trip/c15m-ride.mjs'))) missing.push(`${tree}runtime/trip/c15m-ride.mjs  下一段沒備好時沒有重備`);
 for (const tree of ['', 'all/', 'tra/']) if (!/again = performance\.now\(\)[^\n]*\n[^\n]*!window\.N90\.ready\) window\.N90 = null/.test(read(tree + 'runtime/modules/journey/line90.js'))) missing.push(`${tree}runtime/modules/journey/line90.js  下一段沒備好時沒有重備`);

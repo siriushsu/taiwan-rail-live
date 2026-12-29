@@ -38,7 +38,7 @@
     }
     mark(c, Math.round(v), x, y - R*.02, R*.56, {color:over ? '#ff5a45' : '#fff', weight:700}); mark(c, 'km/h', x, y + R*.38, R*.15, {color:'#93a4ac'});
     const left = 2*R + w*.07, W = (w*.98 - left)/2, H = h*.22, size = Math.min(H*.44, W*.4), far = goal != null && dist != null;
-    mark(c, goal != null ? `目標 ${Math.round(goal)}` : 'ATP', left + W, h*.11, h*.11, {color:'#ffd86b', max:2*W}); mark(c, far ? Math.round(dist) + ' m' : '監督中', left + W, h*.235, h*.1, {color:'#cfe9ff', max:2*W});
+    mark(c, goal != null ? `目標 ${Math.round(goal)}` : 'ATP', left + W, h*.11, h*.11, {color:'#ffd86b', max:2*W}); mark(c, far ? Math.round(dist) + ' m' : mode === 'isolated' ? '保安隔離' : '監督中', left + W, h*.235, h*.1, {color:'#cfe9ff', max:2*W});
     [['確認', lamps.ack || lamps.vigilance, '#ffcf3a'], ['緩解', lamps.release, '#62e39a'], ['限制', mode === 'restricted', '#ffcf3a'], ['隔離', mode === 'isolated', '#ff6a5a'], ['警示', warn, '#ffcf3a'], ['緊急', penalty === 'emergency' || lamps.emergency, '#ff6a5a']].forEach(([text, lit, color], j) => {
       const X = left + j%2*W, Y = h*.31 + (j >> 1)*H;
       box(c, X + 1, Y + 1, W - 2, H - 2, lit ? color : '#1d262b', 2); mark(c, text, X + W/2, Y + H/2, size, {color:lit ? '#101315' : j > 3 ? '#ff9a8c' : '#dfe6e8'});

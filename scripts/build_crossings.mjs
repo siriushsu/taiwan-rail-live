@@ -2,7 +2,7 @@
 // 台鐵平交道公開資料 → 投影到 data/tra.json 既有線形 → 產出 data/crossings.json
 // 重建本檔輸出後,要再跑 enrich_crossings_osm.mjs 補 tracks/elec 欄位(OSM 推算)
 // 資料源:交通部台鐵局「平交道公開資料」XML
-//   https://ods.railway.gov.tw/tra-ods-web/ods/download/dataResource/e3ad2d341b2143b0a5d3db8da7be4467
+//   https://ods.trc.com.tw/tra-ods-web/ods/download/dataResource/e3ad2d341b2143b0a5d3db8da7be4467
 // 欄位:NAME(名稱) LINE(線別,中文) TYPE(種類) LOC(縣市,舊行政區名) POS("緯度, 經度" WGS84;約半數為 NULL)
 // 用法:node scripts/build_crossings.mjs
 
@@ -16,7 +16,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE_DIR = path.join(ROOT, 'scripts/.crossings_cache');
 const CACHE_FILE = path.join(CACHE_DIR, 'raw_crossings.xml');
 const OSM_CACHE_FILE = path.join(CACHE_DIR, 'osm_level_crossings.json');
-const SOURCE_URL = 'https://ods.railway.gov.tw/tra-ods-web/ods/download/dataResource/e3ad2d341b2143b0a5d3db8da7be4467';
+const SOURCE_URL = 'https://ods.trc.com.tw/tra-ods-web/ods/download/dataResource/e3ad2d341b2143b0a5d3db8da7be4467';
 
 // OSM Overpass:台灣本島 bbox 的 railway=level_crossing 節點,補官方無座標缺漏
 const OVERPASS_EPS = [

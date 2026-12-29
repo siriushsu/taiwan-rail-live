@@ -295,6 +295,11 @@ console.log('認出人在哪班車、哪一站');
   ok('I4 站在平交道旁沒有移動：不會先選經過的車', !look(me(.5, 0, null), both)[0].train && !look(me(.5, null, null), both)[0].train);
   ok('I5 列車停在站間、正在跟這班車：先選這班', top(look(me(.5, 0, null), [both[1], car('跟車', .53, south, { mine: true })])) === '跟車');
   ok('I6 在移動但附近沒有車：退回車站', !look(me(.5, 20, south), [car('遠', 40, south)])[0].train);
+  const far = car('跟車', 40, south, { mine: true }), listed = (pos, trains) => look(pos, trains).some(x => x.train?.no === '跟車');
+  ok('I10 正在跟的車在地圖上離得很遠、人在移動：先選這班（彎道上差 100 度也算同方向）', [0, 100].every(bend => top(look(me(.5, 20, (south + bend) % 360), [far])) === '跟車'));
+  ok('I11 正在跟的車離得很遠：停著、在站裡、方向相反、旁邊有兩班車，都列得出來但不先選', [[me(.5, 0, null), [far]], [me(0, 0, null), [far]], [me(.5, 20, north), [far]], [me(.5, 0, null), [...both, far]], [me(.5, 20, south), [both[0], far]]]
+    .every(([pos, trains]) => listed(pos, trains) && top(look(pos, trains)) !== '跟車'));
+  ok('I12 沒在跟的車，離得遠還是不列', !look(me(.5, 0, null), [car('遠', 40, south)]).some(x => x.train));
   ok('I7 捷運只認同一條線的車', (r => r[0].train?.id === 'x' && r[0].line.id === 'BL')(look({ ...TAIPEI, speed: 15, head: null }, [{ cat: 'trtc', line: 'BL', id: 'x', to: '頂埔', lat: TAIPEI.lat, lon: TAIPEI.lon, head: null }, { cat: 'trtc', line: 'Y', id: 'y', to: '大坪林', lat: TAIPEI.lat, lon: TAIPEI.lon, head: null }])));
   const w = world(), id = (await w.report('u1', { toward: '頂埔' })).item.id;
   ok('I8 捷運記往哪一站的車，推播寫得出來', w.event(id).toward === '頂埔' && (w.phone('t1', { watching: ['trtc'], lines: ['trtc|BL'] }), await w.cron(), /在往頂埔的車上/.test(push[0]?.aps.alert.body)), push[0]?.aps);

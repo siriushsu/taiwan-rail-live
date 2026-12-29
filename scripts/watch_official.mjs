@@ -335,7 +335,7 @@ async function probeTraStations() {
   report.tra.stations = out;
   try {
     // 上游 URL 從班表抓取腳本讀出來,不另抄一份:巡檢盯的必須就是管線實際吃的那個資料集
-    // (台鐵班表走 ods.railway.gov.tw 的官方開放資料,**不走 TDX**)。那邊改了這裡自動跟著,
+    // (台鐵班表走 ods.trc.com.tw 的官方開放資料,**不走 TDX**)。那邊改了這裡自動跟著,
     // 讀不到就是探針故障,不會靜默盯著一個過期網址。
     const py = readFileSync(path.join(ROOT, 'scripts/fetch_tra_schedule.py'), 'utf8');
     const m = py.match(/^STATIONS_URL\s*=\s*"([^"]+)"/m);

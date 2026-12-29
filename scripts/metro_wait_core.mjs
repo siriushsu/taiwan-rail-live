@@ -86,6 +86,19 @@ export function mwTrtcRows(board, station, dest, nowSec) {
   return out;
 }
 
+// 機捷:TDX 算好倒數(列上的 su)到我們收到(at),中間隔兩分鐘左右(2026-12-29 現場量到 138 秒)。
+// 小工具與等車卡把整分鐘照 at 顯示,先扣掉這段時間;扣完已經到站的列拿掉。沒有 su 或沒有倒數的列原樣回。
+// 🔴 不可以改在 /api/metro-live 的共用回應上:App 與網頁的車廂擁擠度配對、畫車都要原本的分鐘數。
+export function mwMinutesAtFetch(rows, at) {
+  const t = Date.parse(at);
+  return (Array.isArray(rows) ? rows : []).flatMap(r => {
+    const lag = (t - Date.parse(r && r.su)) / 60e3;
+    if (!r || r.e == null || !(lag > 0)) return [r];
+    const e = Math.floor(r.e - lag);
+    return e < 0 ? [] : [{ ...r, e }];
+  });
+}
+
 // 高捷/機捷:從 /api/metro-live 的 rows 挑出這一站的班次,依整數分鐘升冪。
 // 回傳 { rows:[{dest, minutes}], serviceOver }。
 // 🔴 serviceOver 看的是【這一站的全部列】而不是方向過濾後的列:「末班已過」是整站的事實,

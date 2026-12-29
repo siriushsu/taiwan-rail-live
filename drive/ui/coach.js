@@ -94,7 +94,7 @@ function createGlass(el, least, t, tell) {
   };
 }
 
-export function createCoach(el, { lesson, mission, t = baseT, emit, point = () => null, tell = () => {}, tally = null } = {}) {
+export function createCoach(el, { lesson, mission, t = baseT, emit, point = () => null, tell = () => {}, tally = null, from = null } = {}) {
   const doc = el.ownerDocument;
   const make = (tag, cls, parent) => {
     const n = doc.createElement(tag);
@@ -116,7 +116,7 @@ export function createCoach(el, { lesson, mission, t = baseT, emit, point = () =
   hint.setAttribute('role', 'status');
   el.append(root);
 
-  const run = lesson ? createLesson(lesson) : createTracker(mission);
+  const run = lesson ? createLesson(lesson) : createTracker(mission, from);
   const items = mission && !tally ? mission.goals.map((g) => {
     const li = make('li', '', list);
     li.textContent = goalText(g, t);
@@ -208,6 +208,7 @@ export function createCoach(el, { lesson, mission, t = baseT, emit, point = () =
     },
     event(type, data) { run.event(type, data); },
     status: () => (lesson ? run.state() : run.status()),
+    save: () => run.save?.(),
     destroy() { frame(null); root.remove(); },
   };
 }

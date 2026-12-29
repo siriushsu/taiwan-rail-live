@@ -443,6 +443,9 @@ try {
   const metroStops = spawnSync('node', [path.join(wt, 'scripts', 'verify_metro_stop_positions.mjs')], { cwd:wt, encoding:'utf8' });
   process.stdout.write(metroStops.stdout || ''); process.stderr.write(metroStops.stderr || '');
   if (metroStops.status !== 0) fail('捷運停車點未通過——有車站停在道岔上或離月台中點超過 1 m（單獨重跑：npm run check-metro-stop-positions）');
+  const ridges = spawnSync('node', [path.join(wt, 'scripts', 'build_ride_ridges.mjs'), '--check'], { cwd:wt, encoding:'utf8' });
+  process.stdout.write(ridges.stdout || ''); process.stderr.write(ridges.stderr || '');
+  if (ridges.status !== 0) fail('列車視角缺遠山格——開到那裡會換不到下一段，車永遠停在站外（修法：node scripts/build_ride_ridges.mjs 後一起 commit；單獨重跑：npm run check-ride-ridges）');
   const sun = spawnSync('node', [path.join(wt, 'scripts', 'verify_sun.mjs')], { cwd:wt, encoding:'utf8' });
   process.stdout.write(sun.stdout || ''); process.stderr.write(sun.stderr || '');
   if (sun.status !== 0) fail('日夜光影的太陽位置與時間連續性驗證未過');

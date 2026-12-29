@@ -1,6 +1,6 @@
 // 電腦版右欄的資訊卡：現在開哪一班車、在哪兩站之間、沿途地圖與接下來幾站。小螢幕與觸控裝置不出現，也不抓資料。
 import { t, lang, pickText, stationName, lineName } from '../i18n/index.js';
-import { h, picture, ends, nameBits } from './menu.js';
+import { h, picture, ends, nameBits, unsplit } from './menu.js';
 import { store } from './controls.js';
 import { loadLines } from '../core/lines.js';
 import { carsOf } from '../core/consist.js';
@@ -107,9 +107,9 @@ function drawMap(host, { parts, coast, near }) {
   const past = [...host.querySelectorAll('.past')], me = host.querySelector('.dk-me'), dot = host.querySelector('.dk-isle circle');
   let was = '';
   const crowd = host.querySelector('.dk-mates');
-  // list：[{ part 第幾條線, s 里程, way 1 同向、-1 對向 }]。只畫圖框裡的
+  // list：[{ part 第幾條線, s 里程, way 1 同向、-1 對向 }]。只畫圖框裡的；整圈台灣縮在一小張裡會疊成一團，就不畫
   const mates = (list) => {
-    const seen = list.map(({ part, s, way }) => ({ ...ways[part].spot(s), way })).filter(({ x, y }) => x > 0 && x < w && y > 0 && y < H);
+    const seen = H / k > 25e4 ? [] : list.map(({ part, s, way }) => ({ ...ways[part].spot(s), way })).filter(({ x, y }) => x > 0 && x < w && y > 0 && y < H);
     while (crowd.childElementCount < seen.length) crowd.append(document.createElementNS('http://www.w3.org/2000/svg', 'path'));
     [...crowd.children].forEach((e, i) => {
       e.style.display = seen[i] ? '' : 'none';
@@ -147,8 +147,7 @@ function naming({ config, run, vehicle }, { system, line }) {
   if (!run.serviceId) return ['', nameBits(vehicle), t('desk.free')];
   return [run.type?.[0] === system ? '' : pickText(run.type), run.no ? t('desk.no', { n: run.no }) : t('menu.to', { name: stationName(config.service.to) }), run.no ? '' : lineName(line)];
 }
-// 括號前可以換行
-const folded = (name) => stationName(name).replace('(', '\u200b(');
+const place = (el, name) => { if (el.textContent !== stationName(name)) el.replaceChildren(...unsplit(name)); };
 const skyOf = ({ rain = 0, fog = 0, cloud = 0 }) => t(rain > 0.03 ? 'weather.rain' : fog > 0.35 ? 'weather.fog' : cloud > 0.8 ? 'weather.overcast' : cloud > 0.35 ? 'desk.cloudy' : 'weather.clear');
 
 function build(host, dirs, trip) {
@@ -238,7 +237,7 @@ function build(host, dirs, trip) {
         swatch.style.setProperty('--line-color', part.color);
         el.style.setProperty('--line-color', part.color);
         text(line, lineName(part.line)); text(town, townText(leg, at));
-        text(A.name, folded(leg.from)); text(B.name, folded(leg.to));
+        place(A.name, leg.from); place(B.name, leg.to);
         A.name.parentNode.dataset.on = at === 'from'; B.name.parentNode.dataset.on = at === 'to'; strip.dataset.at = at;
       }
       const next = legs.slice(index + (at === 'to')).filter((l) => l.stops);   // 自由駕駛的時刻會順延，每次照最新的寫

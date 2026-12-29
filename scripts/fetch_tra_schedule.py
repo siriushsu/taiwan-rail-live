@@ -7,9 +7,9 @@
 永遠缺席、且對節日連假天生失準。改為抓今天起連續 14 天的官方逐日檔，做跨日去重聯集
 （相同班次定義只存一份），前端 boot 時依台北營運日挑當日清單。
 
-資料來源（皆為官方 ods.railway.gov.tw 開放資料，免註冊、免金鑰）：
+資料來源（皆為官方 ods.trc.com.tw 開放資料，免註冊、免金鑰）：
 1. 鐵路時刻表資料集：
-   - 列表頁 https://ods.railway.gov.tw/tra-ods-web/ods/download/dataResource/railway_schedule/JSON/list
+   - 列表頁 https://ods.trc.com.tw/tra-ods-web/ods/download/dataResource/railway_schedule/JSON/list
      內含近 60 天（含未來）每一天一個 JSON 檔連結，檔名 YYYYMMDD.json，
      連結網址為 exceptionDataResource/<id>。本腳本抓「今天起連續 14 天」中清單裡發佈得到的每一天
      （清單通常只發佈到某天為止，抓得到幾天算幾天，至少 7 天才算成功）。
@@ -17,13 +17,13 @@
      TimeInfos:[{Station, Order, ARRTime, DEPTime}]} ... ], "UpdateTime" }。
      Station 為台鐵站碼（4 碼字串），時間格式 HH:MM:SS。
 2. 車站基本資料集（官方，含站碼→站名→GPS 經緯度）：
-   - 固定下載網址 https://ods.railway.gov.tw/tra-ods-web/ods/download/dataResource/0518b833e8964d53bfea3f7691aea0ee
+   - 固定下載網址 https://ods.trc.com.tw/tra-ods-web/ods/download/dataResource/0518b833e8964d53bfea3f7691aea0ee
    - 內容為 list[{stationCode, stationName, gps: "lat lon", ...}]。
    - 實測：當日時刻表用到的 239 個站碼，100% 都能在這份站點清單裡查到座標
      （0 個 stop 因查無座標被丟棄），故本腳本不需要退而使用專案內
      data/tra.json 的站名比對。
 3. CarClass 列車種類代碼表：官方 PDF 開發文件
-   https://ods.railway.gov.tw/tra-ods-web/ods/download/devDoc/8ae4cac27f4c0348017f4dbdd21d0181
+   https://ods.trc.com.tw/tra-ods-web/ods/download/devDoc/8ae4cac27f4c0348017f4dbdd21d0181
    第 8–9 頁「CarClass列車種類代碼表」。本腳本內 CARCLASS_TABLE 為該表全文
    手key（非臆測），並依中文名稱關鍵字（自強／莒光／復興／區間快／區間車）
    分成 5 大類上色。少數新代碼（110K、110M）在該 PDF（最新版 V1.6, 113.01.01）
@@ -51,9 +51,9 @@ from fetch_tra import PENDING_STATIONS, _norm  # 待通車站名與站名正規�
 
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
 
-LIST_URL = "https://ods.railway.gov.tw/tra-ods-web/ods/download/dataResource/railway_schedule/JSON/list"
-SCHEDULE_URL_TMPL = "https://ods.railway.gov.tw/tra-ods-web/ods/download/dataResource/exceptionDataResource/{id}"
-STATIONS_URL = "https://ods.railway.gov.tw/tra-ods-web/ods/download/dataResource/0518b833e8964d53bfea3f7691aea0ee"
+LIST_URL = "https://ods.trc.com.tw/tra-ods-web/ods/download/dataResource/railway_schedule/JSON/list"
+SCHEDULE_URL_TMPL = "https://ods.trc.com.tw/tra-ods-web/ods/download/dataResource/exceptionDataResource/{id}"
+STATIONS_URL = "https://ods.trc.com.tw/tra-ods-web/ods/download/dataResource/0518b833e8964d53bfea3f7691aea0ee"
 
 LAT_MIN, LAT_MAX = 21.9, 25.3
 LON_MIN, LON_MAX = 120.0, 122.0
@@ -497,7 +497,7 @@ def main():
                       if c not in listed_names and status_cache.get(c, (None, 'x'))[1] is None) + "。"
            if any(c not in listed_names and status_cache.get(c, (None, 'x'))[1] is None for c in provisional) else "") +
         f" 車種分類依官方 CarClass 列車種類代碼表"
-        "（devDoc: https://ods.railway.gov.tw/tra-ods-web/ods/download/devDoc/"
+        "（devDoc: https://ods.trc.com.tw/tra-ods-web/ods/download/devDoc/"
         "8ae4cac27f4c0348017f4dbdd21d0181 第8-9頁）依中文名稱關鍵字分 5 組："
         "自強→#C0392B、莒光/復興→#E8792B、區間快→#16A085、區間車→#2E6FB0、其他→#8E44AD。"
         f" 代碼表未收錄、依「110」開頭自強號系列命名慣例歸類為自強的未知代碼與出現次數："

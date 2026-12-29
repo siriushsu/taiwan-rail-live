@@ -35,6 +35,7 @@ function* make({ root, scene, around, alone }) {
     const fresh = info.programs.filter((p) => !had.has(p));
     for (const p of fresh) {
       if (!hurry) yield* linked(renderer, p, true);
+      if (!p.program) continue; // 等的時候被收掉了
       p.getUniforms();
       p.getAttributes();
       yield "wait";

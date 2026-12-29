@@ -36,7 +36,7 @@
 .dh-signal b { font-size: 14px; }
 .dh-signal small { font-size: 12px; color: var(--muted); }
 .dh-lamp { flex: none; display: flex; flex-direction: column; gap: 2px; padding: 3px; border-radius: 9px; background: #1a1f26; }
-.dh-lamp i { width: 12px; height: 12px; border-radius: 50%; background: #454b55; }
+.dh-lamp i { width: 16px; height: 16px; border-radius: 50%; background: #454b55; }
 .dh-signal[data-aspect=red] .dh-lamp i:last-child { background: #ff4b3e; }
 .dh-signal[data-aspect=green] .dh-lamp i:first-child { background: #35d07f; }
 .dh-signal[data-aspect=yellow] .dh-lamp i:first-child, .dh-signal[data-aspect=double] .dh-lamp i { background: #ffc233; }
@@ -83,7 +83,7 @@
 .dh-next:is([data-kind=slower], [data-kind=faster]) .dh-n-icon { border-radius: 50%; border: 4px solid var(--red); background: #fff; color: #111; font-size: 15px; font-weight: 800; }
 .dh-next .dh-n-icon[data-n="3"] { font-size: 12px; }
 .dh-next:is([data-kind=red], [data-kind=yellow]) .dh-n-icon { width: 24px; margin: 0 6px; padding: 3px; gap: 2px; align-content: center; background: #1a1f26; }
-.dh-n-icon i { width: 13px; height: 13px; border-radius: 50%; background: #454b55; }
+.dh-n-icon i { width: 15px; height: 15px; border-radius: 50%; background: #454b55; }
 .dh-next[data-kind=red] i:last-child { background: #ff4b3e; }
 .dh-next[data-kind=yellow] i:first-child { background: #ffc233; }
 

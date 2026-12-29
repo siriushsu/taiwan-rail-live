@@ -9,7 +9,8 @@ import { FAULT } from '../core/weekly.js';
 import { amount, ticket, versus } from './rank.js';
 import { ownOn } from '../core/rank.js';
 import { musicButton } from './music.js';
-import { inApp, onBack, post } from '../core/app.js';
+import { cardBox, shareButtons } from './card.js';
+import { onBack } from '../core/app.js';
 
 const MOST = 11;                                           // 對向列車最多列幾班，其他的只說還有幾班
 const ADVICE = { helped: 'helped', missed: 'helped', short: 'early', over: 'late', late: 'slow', accel: 'smooth', jerk: 'smooth', jolt: 'smooth', greet: 'greet' };
@@ -91,30 +92,8 @@ function advice(result) {
   return t(`score.${worst.code}`, result.stops.flatMap(s => s.deductions).find(d => d.code === worst.code)?.vars);
 }
 
-async function send(share, button) {
-  const file = await share.card;                           // 挑戰才有的成績圖；畫不出來就照舊給文字
-  if (file && inApp) {
-    const read = new FileReader();
-    read.onload = () => post({ type: 'photo', name: file.name, data: read.result.split(',')[1] });
-    return read.readAsDataURL(file);
-  }
-  if (file && matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file] }).catch(() => {});
-  if (file) {
-    const a = h('a', { href: URL.createObjectURL(file), download: file.name });
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 20000);
-    await navigator.clipboard.writeText(`${share.text} ${share.url}`);
-    button.textContent = t('result.saved');
-    return;
-  }
-  if (inApp) return post({ type: 'share', text: share.text, url: share.url });
-  if (navigator.share) return navigator.share(share).catch(() => {});
-  await navigator.clipboard.writeText(`${share.text} ${share.url}`);
-  button.textContent = t('result.copied');
-}
-
 /** lever：'own' 或 'lever'，請他試下一個難度；cars：剛拿到的車；reached：這趟達成、但本來就能開的車；near：「再開 2 趟就能開 EMU300」；daily：今日任務才有，{ date, best 當天差最少的一次（0.01 秒）, race 正在算的名次, friend 跟朋友比 }；reason：中止的原因（trip 的 fail 事件：overrun、back） */
-export function showResult(result, { root = document.getElementById('resultRoot'), next = true, share = null, back = false, lever = false, trip = null, cars = [], reached = [], near = '', daily = null, duty = null, reason = null } = {}) {
+export function showResult(result, { root = document.getElementById('resultRoot'), next = true, share = null, duel = null, back = false, lever = false, trip = null, cars = [], reached = [], near = '', daily = null, duty = null, reason = null } = {}) {
   if (!root) root = document.body.appendChild(h('div', { id: 'resultRoot' }));
   root.hidden = false;
   root.classList.add('dm', 'dm-result');
@@ -141,7 +120,7 @@ export function showResult(result, { root = document.getElementById('resultRoot'
     const off = onBack(done(back ? 'back' : 'menu'));
     const button = (value, main) => h('button', { type: 'button', class: main ? 'dm-go' : 'dm-back', 'data-result': value, onclick: done(value) }, t(`result.${value}`));
     const canNext = next && !result.failed, title = t(daily ? daily.task.id === 'weekly' ? `week.t.${daily.task.kind}` : `mission.${daily.task.id}.t` : result.failed ? 'result.failed' : 'result.title');
-    const sharing = share && !blank && h('button', { type: 'button', class: 'dm-back', onclick: e => send(share, e.currentTarget) }, t(share.label ?? 'result.share'));
+    const sharing = share && !blank && !daily && h('div', { class: 'dm-pair' }, shareButtons(share));
     const table = (head, rows) => h('table', null, h('thead', null, h('tr', null, head.map(k => h('th', { scope: 'col' }, t(`result.${k}`))))),
       h('tbody', null, rows.map(([name, ...cells]) => h('tr', null, h('th', { scope: 'row' }, stationName(name)), cells.map(x => h('td', null, x))))));
     const soon = [praise(reached), !cars.length && near && h('p', { class: 'dm-near' }, bits(near))].flat();
@@ -164,8 +143,9 @@ export function showResult(result, { root = document.getElementById('resultRoot'
       !daily && prize(cars, id => done({ drive: id })()),
       !daily && [mission, soon, did],
       today,
+      daily && share && !blank && cardBox(share, duel),
       daily?.race && ticket(daily.race, daily.best, daily.task, done('board')),
-      daily && [prize(cars, id => done({ drive: id })()), mission, sharing && h('div', { class: 'dm-acts' }, sharing), soon, did, halts],
+      daily && [prize(cars, id => done({ drive: id })()), mission, soon, did, halts],
       h('section', { class: 'dm-sum' },
         h('div', { class: 'dm-grade' },
           h('span', null, t('result.grade')),
@@ -173,7 +153,7 @@ export function showResult(result, { root = document.getElementById('resultRoot'
           share?.say && !blank && h('p', { class: 'dm-said' }, share.say),
           h('p', null, t('result.total', { n: blank ? '－' : exact(result.total) }),
             !easy && extra.length ? `・${extra.join('・')} = ${result.points}` : ''),
-          !daily && sharing),
+          sharing),
         h('div', { class: 'dm-marks' },
           h('p', { class: 'dm-tip' }, h('b', null, t('result.tip')), advice(result)),
           h('dl', { class: 'dm-scores' }, items.map(k => {

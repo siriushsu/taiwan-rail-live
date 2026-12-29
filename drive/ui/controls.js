@@ -1136,14 +1136,14 @@ export function createControls({ vehicle = {}, simple = false, pedals = false, r
       renderBar();
     },
     setEnabled(on) { enabled = !!on; if (!enabled) { releaseAll(); if (drawer) openDrawer(false); } root?.classList.toggle('off', !enabled); },
-    // 開局或重來：把手回起始位置（煞車帶著）
-    reset({ reverser = 1 } = {}) {
+    // 開局或重來：把手回起始位置（煞車帶著）。rolling：接著開、車還在跑，煞車不帶
+    reset({ reverser = 1, rolling = false } = {}) {
       cruise = null; releaseAll();
       if (type === 'simple') markSimpleEb(false);
       if (pedals) { force.reset(); input.park = input.braked = false; }
       for (const l of Object.values(levers)) {
         halt(l);
-        l.i = l.id === 'simple' ? (pedals ? l.neutral : 8) : l === mainBrake ? l.neutral - Math.ceil(nb * 0.6) : l.id === 'cutoff' ? (reverser > 0 ? 0 : reverser < 0 ? 10 : 5) : l.id === 'reverser' ? reverser + 1 : l.neutral;
+        l.i = l.id === 'simple' ? (pedals || rolling ? l.neutral : 8) : l === mainBrake ? l.neutral - (rolling ? 0 : Math.ceil(nb * 0.6)) : l.id === 'cutoff' ? (reverser > 0 ? 0 : reverser < 0 ? 10 : 5) : l.id === 'reverser' ? reverser + 1 : l.neutral;
         l.lean = 0;
         paint(l);
       }

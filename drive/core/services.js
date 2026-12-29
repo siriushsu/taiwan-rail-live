@@ -10,6 +10,7 @@ import { vehicleOf } from './consist.js';
 import { createTrain, curveDrag } from './physics.js';
 import { loadTrack } from './track.js';
 import { createBlocks } from './signals.js';
+import { pace as loosely, route as roam } from './roam.js';
 
 const ROOT = new URL('../../', import.meta.url);
 
@@ -465,9 +466,19 @@ async function unblock(run, vehicle, fixed) {
   return { ...best.next, wait: best.wait };
 }
 
+// 一直開：路線接到繞完一圈或開到底，時刻只是排個順序
+async function wander(config, vehicle) {
+  const [{ dirs }, joins] = await Promise.all([network(), json('drive/data/services/joins.json')]), { legs, next, lap } = roam(plainDir(config.dirId), config.fromStop ?? 0, { dirs, joins });
+  return { legs: loosely(systemOf(config.dirId) === 'afr' ? zigzag(legs.map(l => ({ ...l, stops: true }))) : legs, vehicle, config.startSec), next, lap };
+}
+
 export async function buildRun(config) {
   const id = plainDir(config.dirId), { service } = config;
   const vehicle = config.mine ? vehicleOf(config.mine) : withConsist(byId(config.vehicleId) ?? byId(service?.vehicleId) ?? byId(id === config.dirId ? byLine(FLEET, id) : EXPRESS), config.consistId);
+  if (config.free === 'roam') {
+    const { legs, next, lap } = await wander(config, vehicle);
+    return { mode: config.mode, date: config.date || today(), vehicleId: vehicle.id, serviceId: null, no: '', type: '', legs, dep: legs[0].dep, arr: legs.at(-1).arr, retimed: 0, wait: 0, next, lap };
+  }
   let legs;
   if (service) {
     const find = i => service.legs.findIndex(l => l.dirId === id && l.legIndex === i);

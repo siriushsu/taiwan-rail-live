@@ -1,8 +1,13 @@
 // 自由模式的畫面：開車時左上（手機在上面中間）那張小卡，與開完的結算。規則在 core/spark.js 這些檔。
-import { t, pickText, stationName } from '../i18n/index.js';
+import { register, t, pickText, stationName } from '../i18n/index.js';
+import dict from '../i18n/free.js';
+import intro from '../i18n/intro.js';
+import tour from '../i18n/tour.js';
 import { h, picture, ends } from './menu.js';
-import { inApp, post, onBack } from '../core/app.js';
+import { cardBox } from './card.js';
+import { onBack } from '../core/app.js';
 import { hide, write } from './dom.js';
+import { store } from './controls.js';
 import { createSpark } from '../core/spark.js';
 import { createBook } from '../core/free.js';
 import { ticket } from './rank.js';
@@ -174,15 +179,15 @@ const HOURS = { dawn: 5.6 * 3600, day: 11 * 3600, dusk: 17.6 * 3600, night: 20.5
 const SKY = { clear: { cloud: 0.15, rain: 0, fog: 0 }, overcast: { cloud: 1, rain: 0, fog: 0 }, rain: { cloud: 1, rain: 0.6, fog: 0 }, fog: { cloud: 0.7, rain: 0, fog: 0.9 } };
 const TURN = 3;                                          // 換時間時，天色幾秒轉過去
 
-function cruise({ vehicle, run, card: host, trip, ride, win, score }) {
-  let auto = true, hour = null, sky = null, timer = 0, from = trip.time, seen = 0, real = 0, m = 0, own = 0, was = null;
+const key = (id, act) => h('button', { type: 'button', 'data-key': id, onclick: act }, h('small', null, t(`cruise.${id}`)), h('b'));
+/** 換時間、換天氣的兩顆鈕 */
+function skies({ run, trip, ride, win }) {
+  let hour = null, sky = null, timer = 0;
   const names = Object.keys(HOURS), kinds = Object.keys(SKY);
-  const button = (key, act) => h('button', { type: 'button', 'data-key': key, onclick: act }, h('small', null, t(`cruise.${key}`)), h('b'));
   const near = () => { const now = (hour ?? trip.time) % 86400; return now < 4.5 * 3600 || now >= 18.5 * 3600 ? 'night' : now < 7 * 3600 ? 'dawn' : now < 16.5 * 3600 ? 'day' : 'dusk'; };
-  const drive = button('auto', () => { auto = !auto; trip.hold(auto); write(drive.lastChild, t(auto ? 'cruise.on' : 'cruise.off')); drive.setAttribute('aria-pressed', String(auto)); });
   // 天色一路轉過去，不是一下子跳成晚上
   const paint = (sec, rate) => win.RideEnv?.set({ clock: { sec: sec % 86400, date: run.date, jump: true }, rate });
-  const time = button('time', () => {
+  const time = key('time', () => {
     const next = names[(names.indexOf(near()) + 1) % names.length], now = (hour ?? trip.time) % 86400, gone = (HOURS[next] - now + 86400) % 86400;
     clearTimeout(timer);
     paint(now, gone / TURN);
@@ -190,17 +195,32 @@ function cruise({ vehicle, run, card: host, trip, ride, win, score }) {
     timer = setTimeout(() => paint(hour, 1), TURN * 1000);
     write(time.lastChild, t(`menu.${next}`));
   });
-  const weather = button('sky', () => { sky = kinds[(kinds.indexOf(sky) + 1) % kinds.length]; ride.weather({ ...SKY[sky], snap: false }); write(weather.lastChild, t(`weather.${sky}`)); });
-  const root = host.appendChild(card('cruise', h('div', { class: 'fm-row' }, drive, time, weather)));
-  write(drive.lastChild, t('cruise.on')); drive.setAttribute('aria-pressed', 'true');
+  const weather = key('sky', () => { sky = kinds[(kinds.indexOf(sky) + 1) % kinds.length]; ride.weather({ ...SKY[sky], snap: false }); write(weather.lastChild, t(`weather.${sky}`)); });
   write(time.lastChild, t(`menu.${near()}`)); write(weather.lastChild, t('weather.auto'));
-  trip.hold(true);
   return {
-    quiet: true,
-    get mute() { return auto; },                         // 自動開的時候不用指示牌
+    keys: [time, weather],
     get sky() { return sky; },
     /** 外殼剛把時鐘對回行程的時刻：換過時間的再擺回去 */
     paint() { if (hour !== null) paint(hour, 1); },
+    destroy() { clearTimeout(timer); },
+  };
+}
+// 開關鈕：按一下換一邊，set 收到新的狀態
+function toggle(id, on, set) {
+  const show = () => { write(el.lastChild, t(on ? 'cruise.on' : 'cruise.off')); el.setAttribute('aria-pressed', String(on)); }, el = key(id, () => { on = !on; set(on); show(); });
+  set(on);
+  show();
+  return el;
+}
+
+function cruise({ vehicle, run, card: host, trip, ride, win, score }) {
+  let auto = true, seen = 0, real = 0, m = 0, own = 0, was = null;
+  const look = skies({ run, trip, ride, win }), root = host.appendChild(card('cruise', h('div', { class: 'fm-row' }, toggle('auto', auto, (on) => trip.hold(auto = on)), look.keys)));
+  return {
+    quiet: true,
+    get mute() { return auto; },                         // 自動開的時候不用指示牌
+    get sky() { return look.sky; },
+    paint: look.paint,
     update(snap, dt) {
       real += dt;
       if (was !== null && snap.m > was && snap.m - was < 100) { m += snap.m - was; if (!auto) own += snap.m - was; }
@@ -216,19 +236,72 @@ function cruise({ vehicle, run, card: host, trip, ride, win, score }) {
         rows: [null, [[t('cruise.seen'), t('free.stops', { n: seen })]]],
       };
     },
-    destroy() { clearTimeout(timer); root.remove(); },
+    destroy() { look.destroy(); root.remove(); },
   };
 }
 
-const MAKE = { spark, chase, cruise, ring };
-export const openScene = (it) => MAKE[it.config.free](it);
-
-async function send(share, button) {
-  if (inApp) return post({ type: 'share', text: share.text, url: share.url });
-  if (navigator.share) return navigator.share(share).catch(() => {});
-  await navigator.clipboard.writeText(`${share.text} ${share.url}`);
-  button.textContent = t('result.copied');
+// ── 一直開 ──
+// 放開「前進」不是滑行，車站也不必停：說明頁與「這是什麼」換成這裡的說法。回傳的那一支把字換回來
+const SAID = { 'intro.go.d': 'roam.go', 'tour.pedal.go': 'roam.pedal', 'intro.brake': 'roam.brake', 'intro.brake.d': 'roam.brake.d' };
+export function reword() {
+  register(Object.fromEntries(Object.entries(SAID).map(([k, own]) => [k, dict[own]])));
+  return () => register(Object.fromEntries(Object.keys(SAID).map((k) => [k, { ...intro, ...tour }[k]])));
 }
+const AWAY = 120;                                        // 放著不碰超過幾秒，後面的里程就不算進解鎖
+
+function roam({ vehicle, run, card: host, trip, ride, win, score, say, config }) {
+  // tally：換頭、繞完一圈都會重新載入，開了多遠要接著算
+  const sum = config.tally ?? { m: 0, sec: 0, seen: 0, halts: 0, top: 0, laps: 0, from: run.legs[0].from };
+  let was = null, own = 0, idle = 0, age = 1, at = run.legs[0];
+  const look = skies({ run, trip, ride, win }), number = h('strong');
+  const root = host.appendChild(card('roam', h('p', { class: 'fm-far' }, h('small', null, run.lap ? t('roam.lap', { n: sum.laps + 1 }) : t('free.km')), number), h('div', { class: 'fm-row' }, toggle('keep', store('drive.keep') !== '0', (on) => { trip.keep(on); store('drive.keep', on ? '1' : '0'); }), look.keys)));
+  const save = () => book.set('roam', 'now', { dirId: at.dirId, stop: at.legIndex, car: vehicle.id });
+  save();
+  if (config.tally) say(run.lap && sum.laps ? t('roam.lapped', { n: sum.laps }) : t('roam.turned', { s: stationName(run.legs.at(-1).to) }), 'good');
+  return {
+    quiet: true,
+    get sky() { return look.sky; },
+    paint: look.paint,
+    update(snap, dt) {
+      const { input, v } = snap;
+      sum.sec += dt;
+      idle = input.power || input.brake || input.horn ? 0 : idle + dt;
+      if (was !== null && snap.m > was && snap.m - was < 100) { sum.m += snap.m - was; if (idle < AWAY) own += snap.m - was; }
+      was = snap.m;
+      sum.top = Math.max(sum.top, Math.abs(v) * 3.6);
+      if ((age += dt) < 0.25) return;
+      age = 0;
+      write(number, `${kmText(sum.m)} km`);
+    },
+    event(type, data) {
+      if (type === 'leg') { sum.seen++; at = run.legs[data.index]; save(); }
+      else if (type === 'arrive') sum.halts++;
+    },
+    kept: () => ({ ...score.result(), distance: Math.round(own) }),
+    /** 現在開到哪一站：停下來或畫面不見了，下次從這裡出發 */
+    place: () => ({ dirId: at.dirId, fromStop: at.legIndex, startSec: Math.round(trip.time) % 86400 }),
+    /** 到底或繞完一圈：下一趟從哪個時刻、多快接著開 */
+    onward(v) {
+      sum.seen++;
+      if (run.lap) sum.laps++;
+      return { v, startSec: Math.round(trip.time) % 86400, tally: sum };
+    },
+    result() {
+      const { index, from, to } = trip.snap.leg, here = trip.snap.phase === 'dwell' ? to : index || !config.tally ? from : at.from;
+      return {
+        big: `${kmText(sum.m)} km`, sub: t('free.minutes', { n: Math.max(1, Math.round(sum.sec / 60)) }), title: t('roam.done'),
+        from: sum.from, to: here, again: t('roam.again'),
+        rows: [null, [...(sum.laps ? [[t('roam.laps'), t('roam.count', { n: sum.laps })]] : []), [t('cruise.seen'), t('free.stops', { n: sum.seen })], [t('chase.halts'), t('free.stops', { n: sum.halts })], [t('roam.top'), `${Math.round(sum.top)} km/h`]]],
+        at: this.place(),
+        share: sum.m > 1000 && { text: t('roam.share', { train: pickText(vehicle.name), from: stationName(sum.from), km: kmText(sum.m) }), url: `https://railisland.tw/drive/?${new URLSearchParams({ free: 'roam', line: at.dirId, from: at.legIndex, car: vehicle.id })}` },
+      };
+    },
+    destroy() { look.destroy(); root.remove(); },
+  };
+}
+
+const MAKE = { roam, spark, chase, cruise, ring };
+export const openScene = (it) => MAKE[it.config.free](it);
 
 /** 開完的結算。回傳 again、other、menu */
 export function showScene(id, it, { vehicle, from, to }, root = document.getElementById('resultRoot') ?? document.body.appendChild(h('div', { id: 'resultRoot' }))) {
@@ -239,14 +312,14 @@ export function showScene(id, it, { vehicle, from, to }, root = document.getElem
     const title = it.title ?? t(`${id}.t`), [head, rows] = it.rows ?? [];
     root.replaceChildren(h('main', { class: 'dm-wrap', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
       h('header', { class: 'dm-head' }, h('button', { type: 'button', class: 'dm-back', 'data-result': 'menu', onclick: done('menu') }, t('result.menu')), h('div', { class: 'dm-plate' }, h('h1', null, title), h('p', null, t('free.tag')))),
-      h('section', { class: 'fm-sum' }, it.map ?? picture(vehicle), it.map ? it.to && ends(it.from, it.to) : ends(from, to),
+      h('section', { class: 'fm-sum' }, it.map ?? picture(vehicle), it.map ? it.to && ends(it.from, it.to) : ends(it.from ?? from, it.to ?? to),
         h('p', { class: 'fm-big' }, h('strong', null, it.big), h('span', null, it.sub)),
         it.fresh && h('p', { class: 'fm-fresh' }, t('free.fresh')),
-        h('p', { class: 'fm-why' }, it.why), it.best && h('p', { class: 'dm-note' }, it.best)),
+        it.why && h('p', { class: 'fm-why' }, it.why), it.best && h('p', { class: 'dm-note' }, it.best)),
+      it.share && cardBox(it.share),
       it.race && ticket(it.race, undefined, it.week, done('board')),
       it.tip && h('p', { class: 'dm-tip' }, h('b', null, t('free.tip')), it.tip),
       rows && h('section', null, head && h('h2', null, head), h('dl', { class: 'fm-rows' }, rows.map(([a, b]) => h('div', null, h('dt', null, a), h('dd', null, b))))),
-      it.share && h('div', { class: 'dm-acts' }, h('button', { type: 'button', class: 'dm-back', onclick: (e) => send(it.share, e.currentTarget) }, t('result.share'))),
       h('div', { class: 'dm-bar' }, h('button', { type: 'button', class: 'dm-go', 'data-result': 'again', onclick: done(it.alone ? 'other' : 'again') }, it.again ?? t('free.again')), !it.alone && !it.week && h('button', { type: 'button', class: 'dm-back', 'data-result': 'other', onclick: done('other') }, t('free.other')))));
     root.scrollTop = 0;
     window.scrollTo(0, 0);

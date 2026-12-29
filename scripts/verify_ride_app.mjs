@@ -31,6 +31,8 @@ const server = createServer((q, r) => {
 await new Promise(ok => server.listen(0, '127.0.0.1', ok));
 const site = `http://127.0.0.1:${server.address().port}/`;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// 自己設計的車：塗裝和車體都要原樣交到開車頁
+const OWN = { paint: { body: '#F1F2EF', band: '#3E9AA8' }, pattern: 0, no: '801', bare: false, body: { nose: 'arc', lamp: 'eye', win: 'ribbon', L: 9.6, cars: ['seat', 'dome'] } };
 
 const browser = args.webkit ? await webkit.launch({ headless: true })
   : await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
@@ -53,7 +55,7 @@ try {
     state.trains?.some(t => t.sys === 'tra_sched'), null, { timeout: 90000 });
 
   // 在主頁裡扮演 App。start 回傳開場包，next 回傳這一刻的曲線與行駛包
-  await map.evaluate(() => {
+  await map.evaluate(OWN => {
     const day = () => String(state.wallDay || '');
     const base = () => ({ v: 2, simSec: state.simSec, rate: state.playing ? state.speedMult : 0, now: false });
     const trains = sys => state.trains.filter(t => t.sys === sys && !t.loop && !t._cancelled && !t.stops._prevNight && !isPlayTrain(t) &&
@@ -99,7 +101,7 @@ try {
       // 自製列車：拿一班真車的停站表充當
       mine() {
         const tr = trains('tra_sched').find(t => S21Trips.make(t));
-        return tr && { open: common(tr, { train: 'my:check', mine: { id: 'my:check', name: '晨跑', modelId: 'emu800' } }), next() { const p = trainPos(tr, state.simSec); return { step: { ...base(), self: { lat: p.lat, lon: p.lon, t: state.simSec } } }; } };
+        return tr && { open: common(tr, { train: 'my:check', mine: { id: 'my:check', name: '晨跑', modelId: 'emu800', design: OWN } }), next() { const p = trainPos(tr, state.simSec); return { step: { ...base(), self: { lat: p.lat, lon: p.lon, t: state.simSec } } }; } };
       },
       hsr(out) {
         // 板橋以北整段在地下，沒有車外可看；驗車外要挑前後兩站都在地面上的班次
@@ -138,7 +140,7 @@ try {
     };
     // 每一項都從開場的 10:00 開始：雪橇那項會撥時鐘，不設回來後面的車就可能還沒發車
     window.fakeApp = { start(kind, ...a) { state.clockAtNow = false; state.simSec = 36000; this.made = makers[kind](...a); return this.made?.open; }, next() { return this.made.next(); } };
-  });
+  }, OWN);
 
   // 車窗此刻在哪一站間、走了幾成；跟主頁的答案比
   const where = () => {
@@ -352,8 +354,9 @@ try {
       }
       const i = open.stops.findLastIndex(s => s.arr <= self.t), near = [open.stops[i], open.stops[i + 1]].filter(Boolean).map(s => s.name);
       assert(near.some(n => card.replace(/台/g, '臺').includes(n.replace(/台/g, '臺').replace(/ .*/, ''))), `說明卡不是這附近（${near}）：${card.slice(0, 80)}`);
-      const car = kind === 'mine' ? await page.evaluate(() => JSON.parse(sessionStorage.getItem('railisland.drive.mine')).modelId) : q.get('car');
-      assert.equal(car, want); assert.deepEqual(errors, []);
+      const own = kind === 'mine' && await page.evaluate(() => JSON.parse(sessionStorage.getItem('railisland.drive.mine')));
+      if (own) assert.deepEqual(own.design, OWN);
+      assert.equal(own ? own.modelId : q.get('car'), want); assert.deepEqual(errors, []);
       console.log(`✓ ${name}　${card.replace(/\s+/g, ' ').slice(0, 70)}`);
     } catch (e) { failed++; console.log(`✗ ${name}　${e.message}　錯誤 ${JSON.stringify(errors)}`); }
     await page.close();

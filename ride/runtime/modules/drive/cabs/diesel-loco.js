@@ -98,7 +98,7 @@
   function lcd(c, s, w, h) {
     const {allowKmh:allow = s.limit.now, targetKmh:goal, targetDist:dist, penalty, warn} = s.safety, red = '#a3140c', ink = '#1a2622';
     c.fillStyle = '#c4cfc6'; c.fillRect(0, 0, w, h);
-    mark(c, 'ATP', w*.04, h*.13, h*.16, {align:'left', color:ink}); mark(c, penalty ? '煞車' : warn ? '注意' : '監督中', w*.96, h*.13, h*.16, {align:'right', color:penalty || warn ? red : ink});
+    mark(c, 'ATP', w*.04, h*.13, h*.16, {align:'left', color:ink}); mark(c, penalty ? '煞車' : warn ? '注意' : s.safety.mode === 'isolated' ? '隔離' : '監督中', w*.96, h*.13, h*.16, {align:'right', color:penalty || warn ? red : ink});
     mark(c, Math.round(kmh(s)), w*.25, h*.52, h*.42, {color:kmh(s) > allow + 1 ? red : ink, weight:700, max:w*.46}); mark(c, 'km/h', w*.25, h*.85, h*.14, {color:ink});
     [['允許', allow], ['目標', goal], ['距離', dist]].forEach(([a, v], j) => { const y = h*(.4 + j*.22); mark(c, a, w*.51, y, h*.14, {align:'left', color:ink}); mark(c, v == null ? '—' : Math.round(v), w*.97, y, h*.17, {align:'right', color:ink, weight:700, max:w*.24}); });
   }
@@ -115,7 +115,7 @@
     mark(c, Math.round(v), x, y, R*.46, {color:tone, weight:700}); mark(c, 'km/h', x, y + R*.36, R*.15, {color:'#b8c6ce'});
     const u = wide ? h*.085 : w*.1, X = wide ? w*.68 : w*.1, W = wide ? w*.28 : w*.8;
     [['允許', Math.round(allow)], ['目標', goal == null ? '—' : Math.round(goal)], ['距離', dist == null ? '—' : Math.round(dist)]].forEach(([a, k], j) => { const q = wide ? h*(.3 + j*.17) : h*(.68 + j*.085); mark(c, a, X, q, u, {align:'left', color:'#9fb0ba'}); mark(c, k, X + W, q, u*1.15, {align:'right', color:ink, max:W - u*2.3}); });
-    const [text, color] = penalty ? ['保安煞車', hot] : warn ? ['注意限速', '#ffc861'] : ['監督中', '#8fe0a8'];
+    const [text, color] = penalty ? ['保安煞車', hot] : warn ? ['注意限速', '#ffc861'] : [s.safety.mode === 'isolated' ? '保安隔離' : '監督中', '#8fe0a8'];
     mark(c, text, wide ? w*.83 : w/2, wide ? h*.12 : h*.95, u*1.1, {color, max:w*.4});
   }
 

@@ -40,7 +40,13 @@ export default {
   'duty.better.sec': ['到{name}，比那天的真車快 {n} 秒（那天只記到分）', '{n} s earlier into {name} than the real train (its record is in whole minutes)', '{name}に実車より{n}秒早く到着（当日の記録は分単位）', '{name}에 그날 열차보다 {n}초 일찍 도착(그날 기록은 분 단위)'],
   'duty.worse.sec': ['到{name}，比那天的真車慢 {n} 秒（那天只記到分）', '{n} s later into {name} than the real train (its record is in whole minutes)', '{name}に実車より{n}秒遅く到着（当日の記録は分単位）', '{name}에 그날 열차보다 {n}초 늦게 도착(그날 기록은 분 단위)'],
   'duty.equal': ['到{name}的時間，跟那天的真車差不多', 'Into {name} at about the same time as the real train', '{name}への到着は実車とほぼ同じ', '{name} 도착 시각은 그날 열차와 거의 같음'],
-  // 分享圖上的字
+  // 分享圖
+  'card.share': ['分享圖片', 'Share picture', '画像をシェア', '이미지 공유'],
+  'card.save': ['下載圖片', 'Save picture', '画像を保存', '이미지 저장'],
+  'card.saved': ['存到相簿了', 'Saved to Photos', '写真に保存しました', '사진에 저장했습니다'],
+  'card.unsaved': ['存不了，再按一次', 'Not saved. Try again', '保存できません。もう一度', '저장 실패. 다시 누르세요'],
+  'card.denied': ['沒有相簿權限', 'No access to Photos', '写真への許可がありません', '사진 접근 권한 없음'],
+  'card.alt': ['成績圖', 'Result picture', '成績の画像', '성적 이미지'],
   'card.brand': ['軌島', 'RailIsland', '軌島', '궤도섬'],
   'card.points': ['分', 'pts', '点', '점'],
   'card.replay': ['重演 {d}的 {no} 次', 'Replay of {d}, train {no}', '{d}の{no}列車を再現', '{d} {no} 열차 재현'],

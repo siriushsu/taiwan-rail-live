@@ -40,7 +40,7 @@ export function vehicleOf({ modelId, design, name }) {
 const memo = new Map();
 /** 全長、總重、極速、加速到 to 要幾秒、從 to 停下要幾公尺、最陡能在多少千分比起步 */
 export function figures(train) {
-  const v = vehicleOf(train), key = `${v.id}|${v.consistId ?? ''}`;
+  const v = vehicleOf(train), key = `${v.id}|${v.consistId ?? ''}|${v.lengthM}`;
   if (memo.has(key)) return memo.get(key);
   const to = Math.min(80, Math.floor(v.vmaxKmh * .8 / 10) * 10 || 20), dt = 1 / 30, run = createTrain(v);
   let sec = 0, t = 0;

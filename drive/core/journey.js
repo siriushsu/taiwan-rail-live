@@ -5,6 +5,7 @@ import { createBlocks } from './signals.js';
 import { LEAD } from './trip.js';
 import { span } from './notices.js';
 import { actual, loadDay, timesOf } from './duty.js';
+import { lineStatus } from '../data/vehicles.js';
 
 const other = (dirId) => dirId.replace(/-(a|b)$/, (_, d) => (d === 'a' ? '-b' : '-a'));
 const two = (n) => String(Math.floor(n)).padStart(2, '0');
@@ -91,7 +92,7 @@ export async function openLines(run, vehicle, { hold = null, news = [], chased =
 /** 自由行駛沒有表定時刻：起站前面有車擋著，就改成它走遠了再坐上車，不在月台上乾等 */
 export async function clearStart(config, vehicle) {
   let run = await buildRun(config), sec = config.startSec;
-  if (config.mode !== 'free' || config.service) return run;
+  if (config.mode !== 'free' || config.service || vehicle.roam) return run;
   for (let n = 0; n < 5; n++) {
     const [{ track, blocks }] = await openLines(run, vehicle, { chased: config.free === 'chase' }), k = run.legs[0].legIndex, m = track.at(k, track.legs[k].stopA);
     const shut = (t) => blocks.update(t, m).some((p) => p.kmh === 0 && p.m > m && p.m - m < 400 && !/end|junction/.test(p.why));
@@ -103,13 +104,20 @@ export async function clearStart(config, vehicle) {
   return run;
 }
 
+// 車窗頁認不認得這款車：它的客室與登記的路線跟著車走，跨系統的（捷運車上台鐵）用這條線自己的
+const group = (dirId) => /^[a-z]+/.exec(dirId)[0];
+export const native = (vehicle, dirId) => !!lineStatus(vehicle, dirId) || /^(tra|afr)$/.test(vehicle.system) && group(dirId) === vehicle.system;
+
+// 從第幾段開始：平常是 0，中斷後接著開的（config.resume）從中斷的那一段
+const startOf = (resume) => resume?.trip.k ?? 0;
+
 /** 車窗頁的網址 */
-export function rideUrl(run, lines, vehicle, { weather, midway = 0, mine } = {}) {
-  const { legs } = run, first = legs[0], line = first.dirId;
+export function rideUrl(run, lines, vehicle, { weather, midway = 0, mine, resume } = {}) {
+  const { legs } = run, k = startOf(resume), first = legs[k], line = first.dirId;
   const planned = /^(tra|afr)-/.test(line), page = line.startsWith('tra-') ? 'tra/view' : line.startsWith('mrt-') ? 'view' : 'all/view';
-  const q = new URLSearchParams({ line, stop: first.legIndex, drive: 1, tw1at: `${run.date}T${hhmm(run.begin ?? run.dep)}` });
-  if (midway) q.set('at', Math.round(midway * lines[0].track.legs[first.legIndex].duration));   // 自走的車包照自己的秒數跑，不是班表的
-  if (vehicle.rideUnit) q.set('unit', vehicle.rideUnit);
+  const q = new URLSearchParams({ line, stop: first.legIndex, drive: 1, tw1at: `${run.date}T${hhmm(k ? first.dep : run.begin ?? run.dep)}` });
+  if (midway) q.set('at', Math.round(midway * lines.find((x) => k <= x.last).track.legs[first.legIndex].duration));   // 自走的車包照自己的秒數跑，不是班表的
+  if (vehicle.rideUnit && (!vehicle.roam || native(vehicle, line))) q.set('unit', vehicle.rideUnit);
   q.set('body', { emu500: 'emu500-blue', citadis: 'klrt-citadis' }[vehicle.id] || vehicle.id);   // 車外的車身。同系列換色的車、同一條線的兩款輕軌借同一個車窗頁，只有這裡分得出來
   if (vehicle.freight) q.set('freight', vehicle.consistId.replace(/^own-/, ''));   // 車外的貨車：種類-節數（runtime/modules/outside/freight.mjs）
   if (mine) q.set('wear', 1);   // 自製列車：車外照它的塗裝與編組畫（runtime/modules/outside/wear.mjs）
@@ -119,7 +127,7 @@ export function rideUrl(run, lines, vehicle, { weather, midway = 0, mine } = {})
   if (tainan.ground) q.set('tainan', 'ground');
   if (planned) q.set('externalPlan', 1);
   else if (page === 'all/view') {
-    const skip = legs.filter((l) => !l.stops).map((l) => l.legIndex);
+    const skip = legs.slice(k).filter((l) => !l.stops).map((l) => l.legIndex);
     q.set('s21from', first.legIndex);
     q.set('s21term', legs.at(-1).legIndex + 1);
     if (skip.length) q.set('s21skip', skip.join(','));
@@ -139,10 +147,10 @@ export async function rideReplay({ duty, date, no, legs }) {
 const OWN_SALON = ['blue', 'haifeng', 'shanlan', 'emu100', 'emu200', 'emu300', 'emu1200', 'dr2700', 'mingri'];
 
 /** 台鐵與林鐵的行程，交給車窗頁的 trip23.load() */
-export function ridePlan(run, lines, vehicle, { midway = 0 } = {}) {
-  const { legs } = run;
+export function ridePlan(run, lines, vehicle, { midway = 0, resume } = {}) {
+  const { legs } = run, k = startOf(resume), leg = legs[k], before = legs[k - 1];
   return {
-    train: 'drive', len: vehicle.lengthM, salon: OWN_SALON.includes(vehicle.id) ? vehicle.id : vehicle.rideUnit, start: { part: 0, leg: legs[0].legIndex, t: midway ? Math.round(midway * (legs[0].arr - legs[0].dep)) : -4 },
+    train: 'drive', len: vehicle.lengthM, salon: vehicle.roam && !native(vehicle, legs[0].dirId) ? null : OWN_SALON.includes(vehicle.id) ? vehicle.id : vehicle.rideUnit, start: { part: lines.findIndex((x) => k <= x.last), leg: leg.legIndex, t: midway ? Math.round(midway * (leg.arr - leg.dep)) : before ? before.turn ? 0 : -Math.min(4, (leg.dep - before.arr) / 2) : -4 },
     stops: [{ name: legs[0].from, arrSec: legs[0].dep - 30, depSec: legs[0].dep, stop: true },
       ...legs.map((l, i) => ({ name: l.to, arrSec: l.arr, depSec: legs[i + 1]?.dep ?? l.arr + 30, stop: l.stops }))],
     parts: lines.map(({ dirId, first, last }) => ({

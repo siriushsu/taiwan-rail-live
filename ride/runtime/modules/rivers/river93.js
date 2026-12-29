@@ -13,6 +13,18 @@
     return files.get(n);
   };
 
+  // 橋面在圖磚裡記的是離地高，照原本的河床算好的。河床一改，過河的橋會跟著拱起或陷下去：改多少就從離地高扣回多少，橋面留在原來的高度
+  function spans(rest, was, now) {
+    const diff = now.map((h, k) => h - was[k]); if (!diff.some(d => Math.abs(d) > .05)) return rest;
+    const at = (x, y) => { const u = Math.max(0, Math.min(63.999999, x / 80)), v = Math.max(0, Math.min(63.999999, y / 80)), i = u | 0, j = v | 0, k = i + j * 65, a = u - i, b = v - j; return (diff[k] * (1 - a) + diff[k + 1] * a) * (1 - b) + (diff[k + 65] * (1 - a) + diff[k + 66] * a) * b; };
+    return rest.replace(/\[-[\d.]+(?:,-?[\d.]+){6,}\]/g, row => {
+      const q = JSON.parse(row); let deck = false, moved = false;
+      if ((q.length - 1) % 3) return row; for (let i = 3; i < q.length; i += 3) if (q[i] >= 12) deck = true; if (!deck) return row; // 12（1.2 公尺）以上才是橋
+      for (let i = 1; i < q.length; i += 3) { if (q[i] < 0 || q[i] > 5120 || q[i + 1] < 0 || q[i + 1] > 5120) return row; const d = at(q[i], q[i + 1]) * 10; if (Math.abs(d) > .4) { q[i + 2] = Math.max(Math.min(q[i + 2], 12), Math.round((q[i + 2] - d) * 100) / 100); moved = true; } }
+      return moved ? JSON.stringify(q) : row;
+    });
+  }
+
   async function fix(id) {
     const packed = (await band(+id.split('_N')[1] >> 4))[id], table = window.__railTerrain;
     if (!packed || !table?.[id]) return;
@@ -23,6 +35,7 @@
     if (sum >>> 0 !== ((b[0] << 24 | b[1] << 16 | b[2] << 8 | b[3]) >>> 0)) return void S.skipped++;
     const next = () => { let x = 0, s = 0, c; do { c = b[p++]; x |= (c & 127) << s; s += 7; } while (c & 128); return x & 1 ? -(x + 1) / 2 : x / 2; };
     const code = new Uint8Array(4225), W = new Float32Array(4225).fill(NaN), edge = [];
+    const ground = () => H.map((h, k) => !L[k] && h < 95 ? -1.2 : Math.max(.67, h * .1)), was = ground(); // 車包拿圖磚算地面高的規則
     for (let k = 0; k < 4225;) { const n = next(), c = b[p++]; code.fill(c, k, k + n); k += n; }
     for (let k = 0, w = 0; k < 4225; k++) {
       const c = code[k];
@@ -36,7 +49,7 @@
       L[k] = c & 1 ? 34 : 35;
       if (H[k] < 7 && c > 2 && H[k] < w) H[k] = L[k] = 0; // 太低的河底交給車包沉到海面下
     }
-    const zip = new Uint8Array(await pipe('[' + JSON.stringify(H) + ',' + JSON.stringify(L) + text.slice(cut + 1), new CompressionStream('gzip')).arrayBuffer());
+    const zip = new Uint8Array(await pipe('[' + JSON.stringify(H) + ',' + JSON.stringify(L) + spans(text.slice(cut + 1), was, ground()), new CompressionStream('gzip')).arrayBuffer());
     let s = '';
     for (let i = 0; i < zip.length; i += 16384) s += String.fromCharCode(...zip.subarray(i, i + 16384));
     table[id] = btoa(s);

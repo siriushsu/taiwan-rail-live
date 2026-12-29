@@ -38,6 +38,14 @@ export function requested({ mission, run, lines }) {
   return slow.length ? { slow, jam: new Set() } : undefined;
 }
 
+/** 中斷後接著開：save() 存下來的照原樣鋪回去 */
+export const save = (it) => it && { slow: it.slow, jam: [...it.jam] };
+export function restore(it, lines) {
+  if (!it) return undefined;
+  lay(it.slow, lines);
+  return { slow: it.slow, jam: new Set(it.jam) };
+}
+
 export function lay(slow, lines) {
   for (const line of new Set(lines)) {
     const zones = slow.filter((z) => z.leg >= line.first && z.leg <= line.last), { track } = line;

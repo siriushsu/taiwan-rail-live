@@ -4,7 +4,8 @@
 const TRIES = 24;
 export function* linked(renderer, program, fresh) {
   if (!fresh || renderer.extensions.has("KHR_parallel_shader_compile")) {
-    while (!program.isReady()) yield "wait";
+    // 等到一半用它的東西先被收掉，程式就刪了，再問永遠是還沒好
+    while (program.program && !program.isReady()) yield "wait";
     return;
   }
   const gl = renderer.getContext();

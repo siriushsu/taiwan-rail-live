@@ -93,6 +93,14 @@
 
   // 每個站間的對向車與鄰軌。下一個站間會提早蓋好，所以照站間分開記；鄰軌在另一條隧道裡，旁邊有車也看不到、聽不到
   const beside = {};
+  // 開過的站間要放手，不然整個場景會一直留在記憶體。載入線路檔的標籤還在頁面上，它的回呼也牽著當時那個場景
+  let left = null;
+  ride.on('leg', () => {
+    const {id, i} = w.core90.trip, now = id + i;
+    if (left !== now) delete beside[left];
+    left = now;
+    for (const tag of document.scripts) if (tag.src.endsWith(`/${id}.js`)) tag.onload = tag.onerror = null;
+  });
   Object.defineProperty(others, 'railAt', {configurable:true, enumerable:true, set(at) { beside[others.routeId + others.i] = {at, root:others.root, G:others.G, dir:others.pick?.seg.dir}; }});
 
   let list = null;

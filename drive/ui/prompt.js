@@ -21,7 +21,8 @@ const BACK = 4;                                          // 倒車開到時速�
 const ACT = { open: 'tip.open', release: 'tip.release', close: 'tip.close', call: 'tip.answer', horn: 'tip.answerHorn', time: 'tip.answerTime' };
 const near = (snap, m) => snap.leg.stops && snap.toStop < m;
 const five = (kmh) => Math.floor((kmh + 0.5) / 5) * 5;
-const dead = ({ duty }) => duty?.kind === 'neutral' && (duty.state === 'now' || duty.dist < 400);
+const COAST = [30, 50];                                  // 開到時速幾公里才叫他滑過無電區，太慢會停在裡面；剩幾公尺以內一律先收
+const dead = ({ duty, crawl }, kmh) => duty?.kind === 'neutral' && crawl == null && (duty.state === 'now' || duty.dist < (kmh < COAST[0] ? COAST[1] : 400));
 
 // 把手的叫法照螢幕上那一支。沒給就用通用的字
 function handsOf(names) {
@@ -70,9 +71,10 @@ function advise(snap, { simple, push, names, b, opens }, timing, slipping) {
   if (snap.v < -0.3 && !braking) return ['tip.rolling'];
   if (snap.v < -0.05 && braking) return timing ? ['tip.braking'] : null;   // 往後溜的時候，停住之前不叫他放
   if (safety.duty?.kind === 'horn' && safety.duty.state === 'now' && !input.horn && kmh >= HORN) return ['tip.horn'];
-  if (dead(safety) && input.power > 0) return ['tip.cut', hands.vars];
+  if (dead(safety, kmh) && input.power > 0) return ['tip.cut', hands.vars];
   if (kmh < 1 && !set && !here) return [need < 0 ? 'tip.reverse' : 'tip.forward', { flip: flip(names, need) }];
   if (safety.penalty) return [safety.penalty === 'service' ? 'tip.service' : 'tip.penalty'];
+  if (safety.crawl != null) return [input.power > 0 && !braking ? 'tip.aidOn' : 'tip.aid'];
   const sand = slipping ? [input.power > 0 ? 'tip.spin' : 'tip.sand', { ...hands.vars, sand: t('ctl.sand') }] : null;
   if (kmh < 1) return sand ?? (input.power > 0 && !braking && !here && timing ? ['tip.power'] : here && timing && phase === 'running' ? braking ? ['tip.braking'] : toStop > snap.tolerance ? ['tip.short', { ...hands.vars, n }] : input.power > 0 ? ['tip.coast', hands.vars] : ['tip.brake', b(0)] : here || input.power > 0 || snap.held === false && braking && (!timing || Math.abs(snap.v) >= 0.1) ? null : [simple ? push ? 'tip.goPush' : 'tip.go' : hands.single ? 'tip.goOne' : 'tip.goNotch', hands.vars]);
   if (!easy && !timing) return sand;
@@ -119,7 +121,7 @@ export function createAdvice({ simple, push, names, opens, task = false }) {
     if (foot) { rolling = true; return brakes(snap, kmh); }
     // 最後幾公尺。上坡滑不到的，叫他再推一點
     if (near(snap, 12)) return snap.a < 0 && snap.v ** 2 / -2 / snap.a < toStop - snap.tolerance ? ['tip.short', { ...handsOf(names).vars, n: toStop.toFixed(1) }] : ['tip.creep', { n: Math.max(0, Math.round(toStop)) }];
-    if (dead(safety)) { rolling = true; return ['tip.neutral']; }
+    if (dead(safety, kmh)) { rolling = true; return ['tip.neutral']; }
     const hold = input.holdKmh, { vars } = handsOf(names), steep = snap.grade >= STEEP && wait >= ROLL / 2, go = paced ? ['tip.powerTo', { k }] : ['tip.power'], more = paced ? ['tip.moreTo', { k }] : ['tip.more'];
     if (hold) {
       if (hold > cap + 0.5) return ['tip.set', { k: five(cap) }];
@@ -184,11 +186,11 @@ export function createAdvice({ simple, push, names, opens, task = false }) {
 const MUTE = /^tip\.(power|powerTo|coast|early|roll|less|trim|more|moreTo|fuller|set|raise|rise|hold|braking|landing|fine|soft|ease|easeOff|enough|creep)$/, SLOW = 0.6, SOON = 20, FAR = [15, 0.2];   // SOON：離該煞車幾秒以內才算準備停車。FAR：會提早停多少公尺、剩下的幾成以上才說
 const DOWN = { 'tip.ready': 'tip.readyTo', 'tip.brake': 'tip.brakeTo', 'tip.slow': 'tip.slowTo', 'tip.braking': 'tip.slowing' };
 const LIGHT = { ack: 'ack', awake: 'ack', ebOff: 'eb', powerOff: 'power', go: 'power', goPush: 'power', goNotch: 'power', goOne: 'power', set: 'power', open: 'door', release: 'door', close: 'door', answer: 'door', answerTime: 'door', answerHorn: 'horn', horn: 'horn', over: 'reverser', reverse: 'reverser', forward: 'reverser', slow: 'brake', slowTo: 'brake', brake: 'brake', brakeTo: 'brake', harder: 'brake', press: 'brake', rolling: 'brake', cap: 'power', cut: 'power', sand: 'sand', spin: 'sand',
-  power: 'power', powerTo: 'power', more: 'power', moreTo: 'power', fuller: 'power', short: 'power', on: 'power', onOne: 'power', back: 'power', backOne: 'power', coast: 'power', early: 'power', less: 'power', backCut: 'power', raise: 'power', ease: 'brake', easeOff: 'brake', enough: 'brake', free: 'brake', soft: 'brake', trim: 'brake' };
+  power: 'power', powerTo: 'power', more: 'power', moreTo: 'power', fuller: 'power', short: 'power', on: 'power', onOne: 'power', back: 'power', backOne: 'power', coast: 'power', early: 'power', less: 'power', backCut: 'power', raise: 'power', ease: 'brake', easeOff: 'brake', enough: 'brake', free: 'brake', soft: 'brake', trim: 'brake', aid: 'power', aidOn: 'power' };
 const NOW = /^tip\.(slow|slowTo|brake|brakeTo|press|harder|rolling|penalty|service|ack|awake|cut|soft|backCut)$|^step\./;
 const HELD = /^tip\.(landing|fine|press|harder|ease|enough|soft|braking)$/;   // 煞著才成立的
 const LAND = /^tip\.(landing|fine|press|ease|easeOff|soft|braking)$/;
-const POINT = { go: 'go', goPush: 'go', goNotch: 'go', goOne: 'go', back: 'go', backOne: 'go', more: 'go', moreTo: 'go', fuller: 'go', power: 'go', powerTo: 'go', rise: 'go', raise: 'go', short: 'go', on: 'go', onOne: 'go', slow: 'brake', trim: 'brake', brake: 'brake', braking: 'brake', stopping: 'brake', press: 'brake', rolling: 'brake', harder: 'brake', slowTo: 'brake', brakeTo: 'brake', slowing: 'brake', horn: 'horn', answerHorn: 'horn' };
+const POINT = { go: 'go', goPush: 'go', goNotch: 'go', goOne: 'go', back: 'go', backOne: 'go', more: 'go', moreTo: 'go', fuller: 'go', power: 'go', powerTo: 'go', rise: 'go', raise: 'go', short: 'go', aid: 'go', aidOn: 'go', on: 'go', onOne: 'go', slow: 'brake', trim: 'brake', brake: 'brake', braking: 'brake', stopping: 'brake', press: 'brake', rolling: 'brake', harder: 'brake', slowTo: 'brake', brakeTo: 'brake', slowing: 'brake', horn: 'horn', answerHorn: 'horn' };
 const TONE = /^tip\.(slow$|slowTo|brake$|brakeTo|press|harder|rolling|penalty|service|ack|awake|ebOff|powerOff|sand|spin|over|cut|backCut)|^step\.red/;
 const QUIET = /^tip\.(more|moreTo|fuller|power|powerTo|roll|raise|rise|set|hold|less|enough|free|harder|braking|press|ease|easeOff|landing|fine|soft|creep|sand|spin)$/;   // 前方軌道上的字牌自己看車況，不照這幾句
 
@@ -208,7 +210,7 @@ export function createPrompt(host, { why, point, ...options }) {
       const tip = advice(snap, coaching()), key = tip?.[0], name = key?.replace('tip.', '');
       sign.say(snap, tip && { id: key, words: t(...tip).trim(), point: POINT[name] ?? null, tone: TONE.test(key) ? 'warn' : '', why: why(snap, key) });
       root.hidden = snap.assist === 'real' && innerHeight <= 345;   // 最矮的手機放不下：實車收掉牌子，看亮起來的那一顆
-      light(point(/^(go|on|back)/.test(name) && LIGHT[name] && snap.input.brake > 0 ? 'brake' : LIGHT[name]) ?? null);   // 要出發了：先放煞車，再加速
+      light(point(/^(go|on|back|aid)/.test(name) && LIGHT[name] && snap.input.brake > 0 ? 'brake' : LIGHT[name]) ?? null);   // 要出發了：先放煞車，再加速
       return QUIET.test(key) ? undefined : key;
     },
     destroy() { watch.disconnect(); place.stop(); page.removeProperty('--bar'); root.remove(); },

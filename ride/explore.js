@@ -28,11 +28,13 @@
   const icon = d => `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
   const shuffle = icon('M16 3h5v5M4 20 21 3M16 21h5v-5M15 15l6 6M4 4l5 5');
   const tripIcon = icon('M5 3v18M3 5h4M3 12h4M3 19h4M11 5h10M11 12h10M11 19h7');
+  const shareIcon = icon('M7 17 17 7M9 7h8v8');
   const driveIcon = icon('M4 21h16v-3a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2zM11 16l3-7M18 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0z');
-  let title, driveLabel, tripLabel, guideLabel, randomLabel, progress, forbid, unavailable, approx;
+  let title, driveLabel, shareLabel, tripLabel, guideLabel, randomLabel, progress, forbid, unavailable, approx;
   function labels(){
     title=tx('列車視角','Train view','列車ビュー','열차 시점');
     driveLabel=tx('自己開','Drive','運転する','직접 운전');
+    shareLabel=tx('分享','Share','共有','공유');
     tripLabel=tx('行程','Trip','行程','여정');
     guideLabel=tx('推薦路段','Scenic rides','おすすめ','추천 구간');
     randomLabel=tx('隨機換車','Random train','別の列車へ','무작위 환승');
@@ -108,6 +110,8 @@
     sheet.querySelector('.rx-rate span').textContent=tx('播放速度','Speed','再生速度','재생 속도');
     if ($('rxOpen')) {
       $('rxDrive').querySelector('span').textContent=driveLabel;
+      $('rxShare').querySelector('span').textContent=$('rxShare').title=shareLabel;
+      $('rxShare').setAttribute('aria-label',shareLabel);
       $('rxOpen').querySelector('span').textContent=tripLabel;
       $('rxOpen').title=tripLabel;
       $('rxOpen').setAttribute('aria-label',tripLabel);
@@ -125,15 +129,31 @@
     const box=el('div');box.id='rxTools';
     box.innerHTML=`<button id="rxDrive">${driveIcon}<span>${driveLabel}</span></button>
       <button id="rxShuffle" title="${randomLabel}" aria-label="${randomLabel}">${shuffle}</button>
+      <button id="rxShare" title="${shareLabel}" aria-label="${shareLabel}">${shareIcon}<span>${shareLabel}</span></button>
       <button id="rxOpen" aria-label="${tripLabel}" title="${tripLabel}" aria-haspopup="dialog" aria-controls="rxSheet">${tripIcon}<span>${tripLabel}</span></button>`;
     box.append($('en1Back'));$('en1Ride').append(box);
     const zen=el('button');zen.id='rxZen';zen.onclick=toggleAmbient;
     const bound=el('div');bound.id='rxBound';
     $('en1Ride').append(bound,zen);
     $('rxDrive').onclick=drive;
+    $('rxShare').onclick=share;
     if(window.RIDE_APP)$('rxDrive').style.display='none'; // App 的「開車」在它自己的列車視角裡
     $('rxOpen').onclick=()=>open('trip');
     $('rxShuffle').onclick=()=>change();
+  }
+  // 這一刻坐在哪：系統.車次（捷運寫路線和第幾段）.時刻，跟著現在的後面加 now。
+  function seatOf(s){
+    const {line,leg}=s.frame.contentWindow.core90;
+    return [...(s.train?[s.train.sys,s.train.train]:[line.id,leg]),Math.round(state.simSec),...(s.live?['now']:[])].join('.');
+  }
+  // 分享：別人點開就坐在這班車上。官方即時的捷運車再帶識別碼，才會是同一台。
+  function share(){
+    const s=T.snapshot();
+    if(!s?.ready)return;
+    const seat=seatOf(s)+(s.live&&s.hit?.core?'.'+s.hit.vehicleId:'');
+    shareLink(PUBLIC_SHARE_BASE+'?join='+encodeURIComponent(seat).replace(/%3A/g,':'),
+      tx(`我正在搭${s.label}，點連結一起坐`,'Ride this train with me','この列車に一緒に乗りませんか','이 열차에 같이 타요'),
+      ()=>note(tx('已複製分享連結','Link copied','リンクをコピーしました','링크를 복사했습니다')));
   }
   // 自己開：換玩家開正在坐的這班車。帶走現在的畫面與天氣，和回到這裡用的網址。
   async function drive(){
@@ -141,9 +161,7 @@
     if(busy||!s?.ready||s.seeking)return;
     if(loadRiding())return note(forbid);
     busy=true;
-    const {line,leg}=s.frame.contentWindow.core90;
-    const seat=[...(s.train?[s.train.sys,s.train.train]:[line.id,leg]),Math.round(state.simSec),...(s.live?['now']:[])].join('.');
-    const here=location.href,back=new URL('./?aboard='+encodeURIComponent(seat),here).href,shell=document.getElementById('en1Ride').classList;
+    const here=location.href,back=new URL('./?aboard='+encodeURIComponent(seatOf(s)),here).href,shell=document.getElementById('en1Ride').classList;
     shell.add('rx-away');                                  // 先收掉按鈕和名牌再抄畫面，下一頁才接得上
     const {q,undo}=await window.RideDrive.seat(back);
     if(state.music?.enabled&&!state.music.audio.paused)try{localStorage.setItem('drive.music','1');}catch{}   // 正在放音樂就帶過去
@@ -167,29 +185,44 @@
     tip.id='rxTip';b.append(tip);
     setTimeout(()=>tip.remove(),7000);
   }
-  // 從開車頁回來：網址記著剛才那班，地圖備好就接著坐。原本跟著現在的，車已經收班才回到離開的那一刻。
-  async function resume(line,at,clock,live){
+  // 從開車頁回來，或點了別人分享的網址（guest）：網址記著是哪班，地圖備好就接著坐。原本跟著現在的，車已經收班才回到那一刻。
+  async function resume(guest,line,at,clock,live,...id){
+    if(guest)rideCover(tx('正在進入列車視角','Boarding the train','列車ビューに入っています','열차 시점으로 들어가는 중'));
     while(!state.ready)await new Promise(r=>setTimeout(r,200));
     if(state.group!=='all')selectGroup(GROUPS.find(g=>g.id==='all'),true);
     for(let i=0;i<30&&at.startsWith('xmas-sleigh')&&!state.xmasSleigh.recs.length;i++)await new Promise(r=>setTimeout(r,200));   // 雪橇的行程開機後才排出來
     const metro=metroAt(line,+at,+clock);
-    const follow=()=>{
-      if(metro)setFreqFollow(metro);
+    let car=null;
+    // 剛開頁：台鐵等第一份誤點，捷運等官方名冊，才知道車真正在哪、是哪一台
+    for(let i=0;guest&&live&&i<30;i++){
+      const cars=id.length&&metroCoreItemsForLine(lineOf(line))||[],v=cars.find(v=>String(v.vehicleId)===id.join('.'));
+      if(v)car={ln:lineOf(line),core:true,systemId:v.systemId,vehicleId:v.vehicleId};
+      if(id.length?cars.length:line!=='tra_sched'||state.livePolled)break;
+      await new Promise(r=>setTimeout(r,200));
+    }
+    const follow=hit=>{
+      if(hit)setFreqFollow(hit);
       else for(const tr of [...state.trains,...(state.xmasSleigh?.recs||[])].filter(x=>x.sys===line&&String(x.train)===at)){
         setFollow(tr,false,false,{keepNow:true});
         if(T.canEnter())break;
       }
       return T.canEnter();
     };
-    if(!live||!follow()){setSimSec(+clock);follow();}
+    if(!live||!(car&&follow(car))&&!follow(metro)){setSimSec(+clock);follow(metro);}
+    if(guest&&!T.canEnter()){
+      jumpToNow();document.documentElement.classList.remove('ride-cover');
+      showToast(tx('這班車今天沒有開','This train is not running today','この列車は本日運転していません','이 열차는 오늘 운행하지 않습니다'),{wrap:true});
+      return;
+    }
     if(!await T.enter())return;
     // 換頁之後還沒碰過畫面，有的瀏覽器先不出聲
     const {frame}=T.snapshot(),wake=()=>frame.__voice?.context.resume();
     for(const d of [document,frame.contentDocument])for(const type of ['touchend','click'])d.addEventListener(type,wake,{capture:true,once:true});
   }
   // 捷運沒有車次：同方向、那個時刻最靠近那一段的一班。
+  const lineOf=id=>[...state.decoLines||[],...state.lines].find(l=>l._sys+'-'+l.id===id.slice(0,-2));
   function metroAt(id,leg,clock){
-    const up=id.endsWith('a'),ln=[...state.decoLines||[],...state.lines].find(l=>l._sys+'-'+l.id===id.slice(0,-2)),n=ln?.stations.length;
+    const up=id.endsWith('a'),ln=lineOf(id),n=ln?.stations.length;
     const place=i=>up?i:ln.loop?(n-i)%n:n-1-i;
     let best=null,apart=Infinity;
     for(const tr of ln?._tt||[])for(let j=0;j+2<tr.length;j+=2){
@@ -824,6 +857,10 @@
     const w=zen.offsetWidth, side=bar.left>=w+20;
     zen.style.left=side?Math.round(bar.left-w-8)+'px':'';
     zen.style.bottom=Math.round(s.frame.clientHeight-(side?(bar.top+bar.bottom+zen.offsetHeight)/2:bar.top-8))+'px';
+    // 手機直拿時右上角放不下，分享排在放空鈕旁邊（見 explore.css）
+    const share=$('rxShare');
+    share.style.setProperty('--x',zen.offsetLeft+w+8+'px');share.style.setProperty('--y',zen.style.bottom);
+    share.style.display=isMyTrain(s.train)||window.RIDE_APP&&!navigator.share?'none':''; // 自製列車別人那裡沒有
   }
   function stopTour(){
     tour=null;
@@ -943,6 +980,7 @@
   });
   setInterval(()=>update(T.snapshot()),300);
   const aboard=RAIL_3D_BOOT_PARAMS.get('aboard');
-  if(aboard)resume(...aboard.split('.'));
+  if(aboard)resume(false,...aboard.split('.'));
+  else if(RIDE_LINK&&RAIL_3D_BOOT_PARAMS.get('join'))resume(true,...RAIL_3D_BOOT_PARAMS.get('join').split('.'));
   if(aboard&&RAIL_3D_BOOT_PARAMS.has('music'))setMusicEnabled(true);   // 開列車的時候在放，回來接著放
 })();

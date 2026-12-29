@@ -8,7 +8,7 @@ import { JUST } from '../core/pedals.js';
 const STAGES = ['board', 'go', 'run', 'brake', 'stop'];
 const STAY = 500;                                        // 要按的鈕沒變，一句至少留幾毫秒
 const LEARNED = 'drive.pedals';                          // 停過一站就不再示範手勢
-const TIPS = 'drive.tips', WHY = 'drive.why', KEY = { tips: TIPS, why: WHY };   // 關掉記在這支手機
+const KEY = { tips: 'drive.tips', why: 'drive.why', lamps: 'drive.lamps' };   // 關掉記在這支手機
 const PACE = /^(cruise|pace|pass|coast|early|held|slowing|limit|hill)(Pass|Go)?$/;   // 路上叫人加速、放開、減速的；出發、停站、鳴笛、紅燈、已經超速不算
 const FINGER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 13V4.5a2 2 0 0 1 4 0V10l5.5 1.3a2.5 2.5 0 0 1 1.9 2.8l-.8 5A3.5 3.5 0 0 1 16.1 22H12a4 4 0 0 1-3-1.3l-4.7-5.2a1.8 1.8 0 0 1 2.5-2.5z" fill="currentColor"/></svg>';
 
@@ -16,15 +16,15 @@ const el = (tag, cls, parent) => { const e = document.createElement(tag); e.clas
 const span = (...kids) => { const e = document.createElement('span'); e.append(...kids); return e; };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-// ---- 兩個開關：加減速提示（指示牌上與暫停選單裡是同一個）、為什麼要這樣開（在暫停選單）----
-const on = { tips: store(TIPS) !== '0', why: store(WHY) !== '0' };
-export const coaching = () => on.tips;
+// ---- 三個開關：加減速提示（指示牌上與暫停選單裡是同一個）、為什麼要這樣開、號誌的放大燈牌（在暫停選單）----
+const on = Object.fromEntries(Object.entries(KEY).map(([kind, key]) => [kind, store(key) !== '0']));
+export const coaching = () => on.tips, lampSigns = () => on.lamps;
 function turn(kind, value) {
   on[kind] = value;
   document.documentElement.dataset.why = on.why ? 'on' : 'off';
   for (const b of document.querySelectorAll(`.dg-switch[data-kind=${kind}]`)) b.setAttribute('aria-checked', String(value));
 }
-/** kind：tips 或 why。full：寫完整的一句，給暫停選單 */
+/** kind：tips、why 或 lamps。full：寫完整的一句，給暫停選單 */
 export function guideSwitch(kind, full, name = `${kind}.switch`) {
   const b = el('button', 'dg-switch');
   b.type = 'button';

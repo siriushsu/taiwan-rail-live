@@ -313,6 +313,9 @@ export function createBlocks(track, services = [], { opposite = [], run = null, 
     },
     /** 線上其他列車：head、tail 是全線里程，way 1 同向、-1 對向 */
     trains: () => live.map((x) => ({ id: x.id, no: x.no, way: x.way, head: x.head, tail: rear(x), standing: x.stand !== null, late: x.late, lag: x.legs[x.i].lag })),
+    /** 其他列車各晚了幾秒，中斷後接著開時用 load 放回去；其他的照班表就排得回來 */
+    save: () => trains.flatMap((x, i) => (x.late ? [[i, x.id, x.late]] : [])),
+    load(list) { for (const [i, id, late] of list) if (trains[i]?.id === id) trains[i].late = late; },
     /** 本車還沒開到、或已經離開的那條線：不動號誌，只照班表看其他列車在哪 */
     elsewhere: (t) => trains.flatMap((x) => { const spot = due(x, t); return spot ? [{ id: x.id, no: x.no, way: x.way, head: spot.head, standing: spot.standing }] : []; }),
   };

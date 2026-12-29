@@ -13,6 +13,8 @@ const mutations = {
   direction: ['if (row.direction != null && Number(train.direction) !== Number(row.direction)) return null;', '/* wrong direction accepted */'],
   stale: ['nowEpoch - at <= 150', 'nowEpoch - at <= 1800'],
   tymcOrigin: ["if (sys === 'tymc' && ((direction === 2 && si === 0)", "if (false && ((direction === 2 && si === 0)"],
+  tymcSource: ["if (sys === 'tymc') base = tymcSourceEpoch(raw.rows);", ''],
+  tymcShift: ["const tymcAt = sysId === 'tymc' ? tymcSourceEpoch(rows) : null;", 'const tymcAt = null;'],
   tymcDepart: ['const shown = departEpoch != null && departEpoch > eta ? departEpoch : eta;', 'const shown = eta;'],
 };
 if (process.env.METRO_COUNTDOWN_MUTATION) {
@@ -59,8 +61,8 @@ const sandbox = {
 vm.createContext(sandbox);
 vm.runInContext(model, sandbox);
 for (const name of ['metroSourceEpoch', 'metroSourceFresh', 'ntmCountdownRows', 'applyNtmLive',
-  'metroCoreEpochSecOfDay', 'tymcSourceDepartEpochs', 'metroSourceRowsForEntry', 'metroSourceRecordFresh', 'metroCoreBoardView', 'metroCoreCountdownText', 'metroCoreApplyGates',
-  'metroCoreRowVehicleId', 'metroCoreSampleTrajectory', 'metroCoreSampleTrain']) {
+  'metroCoreEpochSecOfDay', 'tymcSourceEpoch', 'tymcSourceDepartEpochs', 'metroSourceRowsForEntry', 'metroSourceRecordFresh', 'metroCoreBoardView', 'metroCoreCountdownText', 'metroCoreApplyGates',
+  'applyMetroLive', 'metroCoreRowVehicleId', 'metroCoreSampleTrajectory', 'metroCoreSampleTrain']) {
   vm.runInContext(fn(name), sandbox);
 }
 let checks = 0;
@@ -213,6 +215,34 @@ test('機捷中途站的 TDX 到站倒數對到表定發車，長庚醫院普通
   state._metroLiveRaw.tymc.rows = [row('老街溪站', 5)];
   const late = sandbox.metroSourceRowsForEntry({ ln: a, si: 7, li: 0, systemId: null }, at + 10);
   assert.deepEqual(Array.from(late, r => r.arrivalEpoch), [hm('08:40:01')]);
+  delete state._metroLiveRaw.tymc;
+});
+test('機捷小工具與等車卡的分鐘數扣掉資料在路上的時間，網頁與 App 拿到的原值不變', async () => {
+  const at = Date.now(), su = new Date(at - 138e3).toISOString(), saved = { fetch: globalThis.fetch, caches: globalThis.caches };
+  const row = e => ({ LineID: 'A', StationName: { Zh_tw: '三重站' }, DestinationStationName: { Zh_tw: '台北車站' }, EstimateTime: e, ServiceStatus: 0, SrcUpdateTime: su });
+  globalThis.caches = { default: { match: async () => undefined, put: async () => {} } };
+  globalThis.fetch = async u => Response.json(String(u).includes('LiveBoard') ? [row(2), row(3), row(8), row(null)] : { access_token: 't', expires_in: 86400 });
+  try {
+    const worker = (await import(new URL('../worker.js', import.meta.url).href)).default;
+    const ask = async ua => (await (await worker.fetch(new Request('https://railisland.test/api/metro-live?sys=tymc', { headers: ua ? { 'user-agent': ua } : {} }), { TDX_CLIENT_ID: 'x', TDX_CLIENT_SECRET: 'x' }, { waitUntil() {} })).json()).rows.map(r => r.e);
+    assert.deepEqual(await ask('Mozilla/5.0'), [2, 3, 8, null]);
+    for (const ua of ['RailIsland-Widget', 'RailIsland-Android-Widget']) assert.deepEqual(await ask(ua), [0, 5, null], ua);
+  } finally { Object.assign(globalThis, saved); }
+});
+
+test('機捷倒數從 TDX 來源時刻起算、不補半分鐘：看板與列車校正同一個算法；沒有來源時刻就照舊', () => {
+  // 來源時刻比收到早 70 秒（TDX 約 45 秒更新一次＋邊緣快取）。舊算法把這 70 秒和半分鐘都加上去，列車慢約兩分鐘。
+  const a = { id: 'A', _sys: 'tymc', stations: ['台北車站', '三重站', '老街溪站'].map(name => ({ name })), _tt: [], _evIdx: null };
+  const su = new Date((epoch - 70) * 1000).toISOString(), day = sandbox.metroCoreEpochSecOfDay(epoch);
+  const row = (e, x = {}) => ({ op: 'TYMC', l: 'A', s: '三重站', d: '老街溪站', e, st: 0, su, ...x });
+  const board = rows => { state._metroLiveRaw.tymc = { at: new Date(epoch * 1000).toISOString(), rows };
+    return Array.from(sandbox.metroSourceRowsForEntry({ ln: a, si: 1, li: 0, systemId: null }, epoch), r => r.arrivalEpoch - epoch); };
+  assert.deepEqual(board([row(4)]), [170]);
+  assert.deepEqual(board([row(4, { su: undefined })]), [270]);
+  const asked = []; sandbox.nearestArrDiff = (_idx, _si, _dir, time) => { asked.push(time - day); return 0; };
+  Object.assign(sandbox, { nowSecOfDay: () => day, metroLivePool: () => [{ ...a, _tt: [[0, 0, 2, 600]] }], klrtGpsLive: () => false });
+  for (const rows of [[row(4)], [row(4, { su: undefined })]]) sandbox.applyMetroLive('tymc', rows, day, epoch * 1000);
+  assert.deepEqual(asked, [170, 270]);
   delete state._metroLiveRaw.tymc;
 });
 console.log(`${checks}/${checks} 正式函式回歸測試通過`);

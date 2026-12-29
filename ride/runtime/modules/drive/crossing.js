@@ -9,6 +9,7 @@
   const FAR = 900, NEAR = 420;         // 幾公尺內開始搭、幾公尺內有人
   const MOST = 3;                      // 同時最多幾處
   const CLEAR = 4.6;                   // 人至少離鋼軌幾公尺
+  const STEP = .45;                    // 路邊的人站的地方跟路面最多差幾公尺，免得站到墊高的路底下
   const BAR = 3.2;                     // 遮斷機離鋪面邊緣幾公尺
   const FLASH = 60/45;                 // 紅燈交替一輪幾秒
   const WIDE = 6;                      // 路寬
@@ -892,14 +893,14 @@ void main() {
         for (const [flat, plain, low] of loose ? [[.1, true, -6], [.05, false, -2.4], [.1, false, -6]] : [[.05, true, -2.4], [.1, true, -2.4]]) for (const side of sides) for (const q of spots) {
           if (q.side !== side || !clear(q)) continue;
           if (q.y === undefined) { look(q); yield; }
-          if (q.tilt > flat || q.y < low) continue;
+          if (q.tilt > flat || q.y < low || q.way && Math.abs(q.y - q.top + .5) > STEP) continue; // 路邊的人要跟路面一樣高
           if (plain && q.seen === undefined) { q.seen = seen(q.x, q.y + 1.3, q.z); yield; }
           if (plain && !q.seen) continue;
           if (!duo) return [[q.x, q.y, q.z], q.way];
           for (const turn of [.6, .8, 1, .45, 1.2, .3, .15]) for (const hand of [side, -side]) {
             const yaw = face(trip, side, turn), kid = look({...q, y:undefined, x:q.x + hand*.46*Math.cos(yaw), z:q.z - hand*.46*Math.sin(yaw)});
             yield;
-            if (clear(kid) && kid.tilt <= flat && Math.abs(kid.y - q.y) < flat*1.6 && (!plain || seen(kid.x, kid.y + .9, kid.z))) return [[q.x, q.y, q.z], [kid.x, kid.y, kid.z], yaw];
+            if (clear(kid) && kid.tilt <= flat && !(q.way && Math.abs(kid.y - kid.top + .5) > STEP) && Math.abs(kid.y - q.y) < flat*1.6 && (!plain || seen(kid.x, kid.y + .9, kid.z))) return [[q.x, q.y, q.z], [kid.x, kid.y, kid.z], yaw];
           }
         }
         return [];
@@ -912,7 +913,7 @@ void main() {
         put(kid, yaw, {cast:this.cast('kid'), role:'hand', eager:true, hold:0});
       }
       for (const side of full ? [main, -main, main] : [main]) { const [at, way] = yield* find(false, !folk.length, side); if (!at) continue;
-        const who = {cast:this.cast(), eager:!folk.length}, yaw = face(trip, side, .45 + rnd()*.6), path = way && [1.5, 3, 4.5, 6, 7.5].map(d => { const q = way(d), y = q && free(q[0], q[2], q[1] + .5); return y == null ? null : [q[0], y, q[2]]; });
+        const who = {cast:this.cast(), eager:!folk.length}, yaw = face(trip, side, .45 + rnd()*.6), path = way && [1.5, 3, 4.5, 6, 7.5].map(d => { const q = way(d), y = q && free(q[0], q[2], q[1] + .5); return y == null || Math.abs(y - q[1]) > STEP ? null : [q[0], y, q[2]]; });
         yield;
         if (path?.every(Boolean)) folk.push({at, yaw, from:path.at(-1), ...who}); else put(at, yaw, who);
       }

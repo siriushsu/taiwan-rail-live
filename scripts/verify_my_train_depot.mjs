@@ -435,6 +435,14 @@ async function desktop(browser, tag, opts) {
   if (has3d) await press(page, '#mtDepot .md-skip');
   await page.waitForFunction(() => !document.getElementById('mtDepot').open && isMyTrain(state.followTrain), null, { timeout: 6000 });
   ok(P('[發車] 略過動畫馬上接到地圖'), await page.evaluate(() => state.followTrain._ownBase === MyTrainUI.load().trains[1].id && state.clockAtNow));
+  const ownKind = await page.evaluate(async () => {
+    const id = state.followTrain._ownBase, was = ownTrainDesignOf(id), wait = () => new Promise(r => setTimeout(r, 400));
+    const kind = () => { const el = document.querySelector('[data-mt-model]'); return el.offsetHeight ? el.textContent : null; }, before = kind();
+    const saved = ownTrainSetDesign(id, { body: { kind: 'emu', power: 'electric', rail: 'tra', nose: 'arc' } }); await wait();
+    const now = kind(); ownTrainSetDesign(id, was || {}); await wait();
+    return { saved, before, now, want: t('自己設計的電聯車'), after: kind() };
+  });
+  ok(P('[發車] 車體自己設計的，跟車卡寫自己的車種'), ownKind.saved && ownKind.now === ownKind.want && ownKind.before && ownKind.before !== ownKind.want && ownKind.after === ownKind.before, js(ownKind));
 
   // ── 重開後出勤中:股道空著,「去看它」接回親手趟 ──
   await page.evaluate(() => clearFollow());

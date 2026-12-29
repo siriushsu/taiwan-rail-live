@@ -341,7 +341,8 @@
     panelHost = host;
     mtSetText(panelRefs.name, rec.label);
     renderLook(rec, host);
-    mtSetText(panelRefs.model, rec.typeName ? host.t(rec.typeName) : '');
+    const body = rec._ownDesign && rec._ownDesign.body;
+    mtSetText(panelRefs.model, body ? host.bodyKind(body) : rec.typeName ? host.t(rec.typeName) : '');
 
     const stops = rec.stops || [];
     const first = stops[0], last = stops[stops.length - 1];

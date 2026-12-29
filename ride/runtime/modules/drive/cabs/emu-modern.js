@@ -46,7 +46,7 @@
     line(c, X, Y, X + 20*Math.cos(at(v)), Y + 20*Math.sin(at(v)), 1.6, '#fff');
     dot(c, X, Y, 9, '#f0f3f4'); mark(c, Math.round(v), X, Y + .2, 9.4, {color:'#101214', weight:700});
     box(c, X - 11, Y + 19.5, 22, 6, '#b99be6', .8); mark(c, s.leg.to || '—', X, Y + 22.7, 4.6, {color:'#1c1326', max:21});
-    mark(c, 'ATP 模式', 26, 5, 4.4, {align:'left'}); mark(c, hms(s), 4, 5, 3.6, {align:'left', color:'#aeb7bb'}); mark(c, o.mode === 'restricted' ? '限速運轉' : '完全監控', 26, 11, 4.2, {align:'left'});
+    mark(c, 'ATP 模式', 26, 5, 4.4, {align:'left'}); mark(c, hms(s), 4, 5, 3.6, {align:'left', color:'#aeb7bb'}); mark(c, o.mode === 'restricted' ? '限速運轉' : o.mode === 'isolated' ? '保安隔離' : '完全監控', 26, 11, 4.2, {align:'left'});
     if (dist != null) {
       const k = 36*clamp(Math.log10(1 + dist/50)/1.62);
       line(c, 70, 20, 70, 56, .8, '#7c8488'); line(c, 70, 56 - k, 70, 56, 2.8, '#f4d23c');

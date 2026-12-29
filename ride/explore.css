@@ -14,7 +14,7 @@
 #rxZen[aria-pressed=true] {color:var(--red);border-color:currentColor}
 #rxZen:focus-visible {outline:2px solid currentColor;outline-offset:-4px}
 @media (hover:hover) {#rxZen:hover {background:var(--bg-stage)}}
-#en1Ride:not(.show) #rxZen,body.rx-clear #rxZen,body.rx-arrive #rxZen,body.rx-tour:is(.rx-clear,.rx-arrive) #en1Ride #rxTools {opacity:0;visibility:hidden;pointer-events:none}
+#en1Ride:not(.show) #rxZen,body:is(.rx-clear,.rx-arrive) #rxZen,body.rx-tour:is(.rx-clear,.rx-arrive) #en1Ride #rxTools {opacity:0;visibility:hidden;pointer-events:none}
 /* 放空換車：整段蓋著底色淡出淡入，不露出地圖。等的時候寫著下一班去哪，載太久才亮出可以取消的那顆膠囊。 */
 body.rx-tour #en1Ride {visibility:visible!important;transform:none!important}
 body.rx-tour #en1Ride .shade {opacity:1}
@@ -25,6 +25,7 @@ body.rx-tour #en1Ride.on:not(.show) #en1Pill {transition-delay:8s}
 body.rx-tour #en1Ride:not(.show) #rxBound {opacity:1;visibility:visible}
 #rxTools #rxOpen {background:var(--navy);color:var(--on-navy);border-color:var(--navy);box-shadow:var(--shadow-navy)}
 #rxTools #rxShuffle {padding:0;width:44px}
+#rxTools #rxShare {background:var(--paper)}
 #rxTools svg, #rxSheet svg {display:block;flex:none;width:17px;height:17px}
 #rxTools #rxShuffle svg, #rxSheet #rxRandom svg {stroke-width:2.6}
 @media (hover:hover) {
@@ -47,8 +48,8 @@ body.rx-tour #en1Ride:not(.show) #rxBound {opacity:1;visibility:visible}
  #rxTools #en1Back span {display:none}
 }
 @media (max-width:1199px), (max-height:640px) {
- #rxTools #rxOpen {padding:0;width:44px}
- #rxTools #rxOpen span {display:none}
+ #rxTools :is(#rxOpen,#rxShare) {padding:0;width:44px}
+ #rxTools :is(#rxOpen,#rxShare) span {display:none}
 }
 @media (max-width:900px), (max-height:520px) {
  #rxTools {top:max(10px,var(--sa-t));right:max(8px,var(--sa-r))}
@@ -59,6 +60,10 @@ body.rx-tour #en1Ride:not(.show) #rxBound {opacity:1;visibility:visible}
  #rxTools #rxOpen {width:52px;font-size:calc(13px * var(--uis))}
  #rxTools #rxOpen svg {display:none}
  #rxTools #rxOpen span {display:block}
+ /* 右上角放不下，分享排在放空鈕旁邊、跟它一起收；--x、--y 由 explore.js 給 */
+ #en1Ride #rxTools #rxShare {position:fixed!important;left:var(--x);bottom:var(--y);width:auto;padding:0 12px;transition:opacity .3s,visibility .3s}
+ #rxTools #rxShare span {display:block}
+ body:is(.rx-clear,.rx-arrive) #en1Ride #rxShare {opacity:0;visibility:hidden;pointer-events:none}
 }
 #rxSheet {
  color:var(--ink);background:var(--paper);font:500 calc(15px * var(--ui))/1.45 var(--font);

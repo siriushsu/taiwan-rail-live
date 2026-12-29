@@ -65,6 +65,8 @@ float shift137(float z,int i){
 void main(){
  vec3 at137=position;at137.z+=shift137(position.z,int(tag136.x+.5));`;
 
+// 圖資上，月台背側那股離本線幾公尺（本站<上一站）。只記光看停車點會認錯的站：台北的第二月台離得近，會畫到第一月台背側；其他幾站的股道斜著靠過來，車進站前會先被當成在另一座
+const BACK = { '1000<0990': 10.4, '3450<3430': 13.1, '4440<4430': 16.8, '5100<5090': 12.6, '6240<6230': 12.6, '7100<7090': 15.3 };
 export async function createTrains({ T, kind, trip, end, scene, world, wide = end.w, twin = false, decks = null /* 臺鐵：每座月台的範圍與兩邊的股道 */, across = 0, stack = 0, hall = null /* 對向軌道疊在上面或下面那一層 */ }) {
   const load = p => import(new URL(p, document.baseURI));
   const { layout, resolve, cars136 } = await load('fleet/c137/sizes.mjs'), { openings } = await load('fleet/c137/fleet.mjs');
@@ -139,31 +141,36 @@ export async function createTrains({ T, kind, trip, end, scene, world, wide = en
     const feed = createFeed(), run = { no: '#月台', train: '', type: '', to: '', len: 0, track: { xy: [121, 24, 121.001, 24], m: [0, 100] }, t: [-1e9, 1e9], c: [0, 0] };
     let man = null, calls = new Map();
     // 地下的島式月台：背後那一股也看得到，列車視角原本把隧道裡的別股都收掉
-    const far = end.spec?.stationType === 'underground' && wide > 5 ? end.side * (2 * end.d + wide) : 0, hole = off => { const r = bore(off); return far ? [Math.min(r[0], far - 1.4), Math.max(r[1], far + 1.4)] : r; };
+    const back9 = decks?.some(q => q.track.some(t => Math.abs(t.j - t.g * end.d - end.d - wide) < .3)); // 月台再窄，平面圖上背側有股道就要畫（美術館寬 4.9 公尺）
+    const far = end.spec?.stationType === 'underground' && (wide > 5 || back9) ? end.side * (2 * end.d + wide) : 0,
+      room9 = far && back9 ? Math.min(5, ...decks.flatMap(q => q.track.map(t => (t.j - t.g * end.d + end.d) - Math.abs(far))).filter(v => v > 1).map(v => v - 1)) : 1.4, // 圖資把背側那股畫得比平面圖遠（板橋一公尺半、鳳山四公尺），車也要看得到；再過去是別座月台的股道
+      hole = off => { const r = bore(off); return far ? [Math.min(r[0], far - (far < 0 ? room9 : 1.4)), Math.max(r[1], far + (far > 0 ? room9 : 1.4))] : r; };
     const ride = { feed, step: trip.leg23, group: window.trip23.group, train: null, createConvoy, bore: hole, still: end.s };
     const kit = { names: {}, hudLine: () => null, fitHud() {}, manifest: () => man ??= fetch(new URL('fleet/models/manifest.json', document.baseURI)).then(r => r.json()) };
     // 緊鄰月台背後的是哪一股：圖資的間距跟畫出來的月台寬常常對不上，光看距離會把車壓在月台上，或把別座月台的車當成這一座的。
     // 改從會停這站的車裡找最靠近的那一股，在站內貼著月台邊擺平，出站 40 公尺內接回原來的位置；更外側的是別座月台，不畫也不能搭
-    const hold = r => 1 - clamp((Math.abs(r - end.s) - end.cap) / 40), gap = far * end.side, at0 = Math.round(end.s / 10), seen = new WeakMap(); let inner = Infinity, ruler = null;
+    const hold = r => 1 - clamp((Math.abs(r - end.s) - end.cap) / 40), gap = far * end.side, at0 = Math.round(end.s / 10), seen = new WeakMap(), back = BACK[`${trip.b?.code}<${trip.a?.code}`]; let inner = back ?? Infinity, ruler = null;
     const nearer = l => { if (l > 2 * end.d + 2.5 && l < Math.min(inner, gap + 2.6)) inner = l; }; // 月台再窄也有兩米多，比這更近的不會是月台背後
     // 圖資的股道跟站房平面對不齊時，別班車會開進月台裡：在站內改走離它最近的那一股；只有一座單邊月台的（海端），靠月台的是待避線：排在那一股的停到月台邊，同時通過的那班走外側的正線。股道會慢慢斜過去，所以沿著月台逐點看
     const lanes9 = (decks || []).flatMap(q => q.track.map(t => t.j - t.g * end.d + end.d)).filter(c => Math.abs(c) > 1), turn9 = new WeakMap();
-    const hit9 = (r, l) => decks.some(q => r > q.s[0] && r < q.s[1] && l - end.d > q.j[0] - 1.4 && l - end.d < q.j[1] + 1.4), to9 = l => Math.abs(l) < 1.4 || !lanes9.length ? 0 : lanes9.reduce((a, c) => Math.abs(c - l) < Math.abs(a - l) ? c : a) * end.side;
+    const hit9 = (r, l) => decks.some(q => r > q.s[0] && r < q.s[1] && l - end.d > q.j[0] - 1.4 && l - end.d < q.j[1] + 1.4), rim9 = 2 * end.d + wide, out9 = lanes9.filter(c => c > rim9 + .3), next9 = l => l > back + 3 && out9.length > 0 /* 比月台背側那股還外面：隔壁月台的 */, to9 = l => Math.abs(l - rim9) < 1.3 && !lanes9.some(c => Math.abs(c - l) < 2) ? rim9 * end.side /* 平面圖沒記到的股道，但本來就貼著這座月台的背側，不用挪 */ : Math.abs(l) < 1.4 || !lanes9.length ? 0 : (next9(l) ? out9 : lanes9).reduce((a, c) => Math.abs(c - l) < Math.abs(a - l) ? c : a) * end.side;
+    const slack9 = l => Math.abs(l - rim9) >= 1.3 && Math.abs(l - rim9) < 1.6 && lanes9.some(c => Math.abs(c - rim9) < .3); // 平面圖上貼著月台背側的那股，圖資畫得遠一點點（南港差一公尺半）：照平面圖
+    const edge9 = (r, l) => hit9(r, l) || slack9(l) || Math.abs(l - back) < 1 || next9(l); // 只知道停在哪一點、還沒進站的車
     const clear9 = (run, convoy) => {
       if (!decks || turn9.has(run)) return turn9.get(run); const lane = convoy.lane(run), L = []; let hit = false; if (!lane) return;
       for (let r = -Math.min(end.cap, 200); r <= Math.min(end.cap, 200); r += 10) { const v = lane.at(Math.round((end.s + r) / 10)); if (v == null) continue; const l = v * end.side; L.push(l); hit ||= hit9(r, l); }
-      if (!L.length) return; const l = L.sort((a, b) => a - b)[L.length >> 1], to = hit ? to9(l) : undefined; turn9.set(run, to); return to;
+      if (!L.length) return; const l = L.sort((a, b) => a - b)[L.length >> 1], to = hit || slack9(l) ? to9(l) : undefined; turn9.set(run, to); return to;
     };
     // 圖資上沒有壓到、車窗把那一股畫得比較靠外（瑞穗），車還是會擦到月台：改看畫出來的位置再查一次
     const push9 = new WeakMap(), shove9 = (run, lat) => {
       if (!decks || push9.has(run)) return push9.get(run); const L = []; let hit = false;
       for (let r = -Math.min(end.cap, 200); r <= Math.min(end.cap, 200); r += 20) { const v = lat(end.s + r); if (v == null) continue; L.push(v * end.side); hit ||= hit9(r, L.at(-1)); }
-      if (!L.length) return; const to = hit ? to9(L.sort((a, b) => a - b)[L.length >> 1]) : undefined; push9.set(run, to); return to;
+      if (!L.length) return; const l = L.sort((a, b) => a - b)[L.length >> 1], to = hit || slack9(l) ? to9(l) : undefined; push9.set(run, to); return to;
     };
     let aboard = null; const put9 = new WeakMap(); // aboard：正坐著、要在這一站下車的那班。put9：移過股道的車現在在哪一股，車廂照這個決定開哪一側的門
     const berth = (here, last) => {
       const convoy = createConvoy(here, last), laneOf = run => { let l = seen.get(run); if (l === undefined) { l = convoy.lane(run)?.at(at0) ?? null; l = l == null ? 0 : l * end.side; seen.set(run, l); } return l; };
-      ruler ||= createRuler(convoy.axis, end.s - 260, end.s + 260); if (!far && !decks) return convoy;
+      ruler ||= createRuler(convoy.axis, end.s - Math.max(260, end.cap + 60), end.s + Math.max(260, end.cap + 60)); if (!far && !decks) return convoy;
       return Object.create(convoy, { step: { value(now, own, cars) {
         const out = convoy.step(now, own, cars);
         if (far) for (const c of cars) if (calls.get(c.run.no)?.stop) nearer(laneOf(c.run));
@@ -179,8 +186,9 @@ export async function createTrains({ T, kind, trip, end, scene, world, wide = en
     };
     ride.createConvoy = berth;
     const update = mount(scene, trip, null, kit, ride), state = window.meet90;
-    // 停站的起訖：行車資料裡里程不變的那一段
-    const pause = (r, sec) => { if (sec < r.t[0]) return [sec - 99, r.t[+(Math.abs(r.c[1] - r.c[0]) < .5)]]; /* 從這站發車的，開車前就停在這裡了 */ for (let i = 0; i < r.t.length - 1; i++) if (sec >= r.t[i] - .01 && sec <= r.t[i + 1] && Math.abs(r.c[i + 1] - r.c[i]) < .5) return [r.t[i], r.t[i + 1]]; return null; };
+    // 停站的起訖：行車資料裡里程不變的那一段。有的站（平鎮）切成好幾小段，前後要接起來，不然門來不及開
+    const rest = (r, i) => i >= 0 && i < r.t.length - 1 && Math.abs(r.c[i + 1] - r.c[i]) < .5, till = (r, i) => { while (rest(r, i)) i++; return r.t[i]; };
+    const pause = (r, sec) => { if (sec < r.t[0]) return [sec - 99, till(r, 0)]; /* 從這站發車的，開車前就停在這裡了 */ for (let i = 0; i < r.t.length - 1; i++) if (sec >= r.t[i] - .01 && sec <= r.t[i + 1] && rest(r, i)) { let a = i; while (rest(r, a - 1)) a--; return [r.t[a], till(r, i)]; } return null; };
     let some = false;
     return {
       push(p, t) { calls = new Map((p.next || []).map(n => [n.key, n])); feed.take({ ...p, own: { sec: p.at, run } }, t); some = true; },
@@ -211,16 +219,24 @@ export async function createTrains({ T, kind, trip, end, scene, world, wide = en
         const tr = state.map?.get(key); if (!tr?.built) return []; const out = [], q = trip.at(end.s), a = trip.angle(end.s), dir = [-Math.sin(a), -Math.cos(a)];
         tr.made.cars.forEach((c, i) => { c.object.updateWorldMatrix(true, false); for (const z of doorsOf(tr.made.parts[i])) { eye.set(0, 0, z).applyMatrix4(c.object.matrixWorld); out.push((eye.x - q.x) * dir[0] + (eye.z - q.z) * dir[1]); } }); return out;
       },
-      // 停在或經過這個位置（經緯度）的車，在這座月台看不看得到。只有地下的島式月台要分：月台背後更外側的、對面隔著牆的都看不到
+      // 停在或經過這個位置（經緯度）的車，要不要列出來。只有地下的島式月台要分：月台背後更外側的、對面隔著牆的都看不到；有平面圖的站，停在別座月台的照列（會寫明是另一座）
       here(xy, stop) {
         const x = far && ruler?.locate(...tm2(...xy)); if (!x) return true;
-        const l = x.d * end.side, [a, b] = hole(trip.style.boreOffset?.(end.s)); if (l < 0) return trip.kind?.(end.s) !== 2 || x.d > a - .5 && x.d < b + .5;
+        const l = x.d * end.side, [a, b] = hole(trip.style.boreOffset?.(end.s)); if (decks && stop) { nearer(l); return true; } if (l < 0) return trip.kind?.(end.s) !== 2 || x.d > a - .5 && x.d < b + .5;
         if (stop) nearer(l); return l <= Math.min(inner + .8, gap + 2.6);
       },
-      // 停在這個位置的車，靠的是不是這座月台。判斷跟 berth、beside 一致
-      ours(xy) {
+      // 停在這個位置的車，靠的是不是這座月台。判斷跟 berth、beside 一致；車已經在場景裡（key）就照畫的那一股
+      ours(xy, key) {
+        const at = decks && this.berthOf(key); if (at != null) return beside(at);
         const x = ruler?.locate(...tm2(...xy)); if (!x) return true;
-        const l = x.d * end.side; if (decks && hit9(x.r - end.s, l)) { return beside(to9(l)); } return far && l > 2 * end.d + 2.5 ? inner < 1e9 ? l < inner + .8 : Math.abs(l - gap) < 2.6 : beside(x.d);
+        const l = x.d * end.side; if (decks && edge9(x.r - end.s, l)) { return beside(to9(l)); } return far && l > 2 * end.d + 2.5 ? inner < 1e9 ? l < inner + .8 : Math.abs(l - gap) < 2.6 : beside(x.d);
+      },
+      // 停在這個位置的車，靠的那座月台平常停哪幾個鄰站開過來的車（站名）。沒有的是空的，沒有平面圖的站不知道，回 null
+      from(xy, key) {
+        const x = ruler?.locate(...tm2(...xy)), at = this.berthOf(key); if (!decks || !x) return null;
+        let l = (at ?? x.d) * end.side; if (at == null && edge9(x.r - end.s, l)) l = to9(l) * end.side;
+        const gap = q => Math.min(...q.track.map(t => Math.abs(t.j - t.g * end.d + end.d - l))), most = Math.min(2.4, Math.max(1.3, Math.min(...decks.map(gap)) + .3)); // 隔得越遠，圖資跟平面圖差越多（南港差兩公尺）；夾在兩座月台中間的股道兩座都算
+        return decks.filter(q => gap(q) < most).flatMap(q => (q.from || []).filter(c => decks.find(o => o.from?.includes(c)) === q)).map(c => { for (const r of window.catalog) { const s = r.stations.find(s => s.code === c); if (s) return s.name; } }).filter(Boolean);
       },
       // 停在哪一股：還沒靠近不知道（undefined），停的是別座月台回 null
       latOf: n => { const b = state.bodies?.find(b => b.key === n.key); if (!b) return undefined; const lat = b.lat(clamp(end.s, b.a, b.b)); return lat != null && beside(lat) ? lat : null; },

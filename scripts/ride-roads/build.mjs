@@ -6,6 +6,8 @@ const T0=Date.now(),say=(...a)=>console.log(((Date.now()-T0)/1e3).toFixed(1)+'s'
 const M=load(),R=rails(),TRA=lines().filter(l=>l.id.startsWith('tra-'));say('載入',M.size,'張',R.S.length,'段軌')
 // 逐處核對過的橋梁修正（bridges.json）：在其他步驟之前先把缺的橋面、錯的列型補正
 const FIX=JSON.parse(fs.readFileSync(new URL('./bridges.json',import.meta.url)))
+// 只重建一小塊試做（PART=1，輸入資料夾的 tiles.json 只留那幾張）：清單裡不在範圍內的略過
+if(process.env.PART){const inn=q=>Array.isArray(q)?Array.isArray(q.find(Array.isArray))?q.filter(Array.isArray).every(inn):M.has('E'+Math.floor(q[0]/B)+'_N'+Math.floor(q[1]/B)):M.has(q.split('#')[0]);for(const k in FIX)if(Array.isArray(FIX[k]))FIX[k]=FIX[k].filter(inn)}
 {const row=q=>{const [id,n]=q.split('#'),t=M.get(id);if(!t?.d[3][n])throw Error('bridges.json 找不到 '+q);return [t.d[3],+n]},g=(x,y)=>{const t=M.get('E'+Math.floor(x/B)+'_N'+Math.floor(y/B));return t?bil(t.uncut,x-t.E,y-t.N):0}
  // 橋面兩端沿用原本那一列的高度
  const tip=new Map;for(const t of M.values())for(const k of t.d[3])if(k[0]<0){const m=(k.length-1)/3;for(const i of [0,m-1]){const q=(t.i*5120+k[1+i*3])+','+(t.j*5120+k[2+i*3]);tip.set(q,Math.max(tip.get(q)??0,k[3+i*3]*.1))}}
@@ -81,30 +83,38 @@ const P=[];for(const t of M.values())t.d[3].forEach((k,n)=>{const E=k[0]<0?3:2,d
 say('折線',P.length)
 const K=(x,y)=>x*16777216+y,endsAt=new Map
 P.forEach((r,i)=>{for(const e of [0,1]){const a=r.p[e?r.p.length-1:0],b=r.p[e?r.p.length-2:1],l=Math.hypot(b[0]-a[0],b[1]-a[1]),k=K(a[0],a[1])+(r.deck?.5:0);endsAt.has(k)||endsAt.set(k,[]);endsAt.get(k).push({i,e,x:(b[0]-a[0])/l,y:(b[1]-a[1])/l})}})
-const link=new Map // poly*2+end -> poly*2+end
-for(const L of endsAt.values()){if(L.length<2)continue;const Q=[];for(let a=0;a<L.length;a++)for(let b=a+1;b<L.length;b++){if(L[a].i===L[b].i)continue;const c=-(L[a].x*L[b].x+L[a].y*L[b].y);if(c>.75)Q.push([c-.25*Math.abs(P[L[a].i].v-P[L[b].i].v)/(P[L[a].i].v+P[L[b].i].v),a,b])}
+const link=new Map // poly*2+end -> poly*2+end。只有兩段橋相接時，轉再大也是同一座橋
+for(const L of endsAt.values()){if(L.length<2)continue;const Q=[],bent=L.length===2&&P[L[0].i].deck?.37:.75;for(let a=0;a<L.length;a++)for(let b=a+1;b<L.length;b++){if(L[a].i===L[b].i)continue;const c=-(L[a].x*L[b].x+L[a].y*L[b].y);if(c>bent)Q.push([c-.25*Math.abs(P[L[a].i].v-P[L[b].i].v)/(P[L[a].i].v+P[L[b].i].v),a,b])}
  const u=new Set;for(const [,a,b] of Q.sort((x,y)=>y[0]-x[0]))if(!u.has(a)&&!u.has(b)){u.add(a);u.add(b);link.set(L[a].i*2+L[a].e,L[b].i*2+L[b].e);link.set(L[b].i*2+L[b].e,L[a].i*2+L[a].e)}}
 const C=[],nx=[],ny=[],ns=[],nk=[],nl=[] // 節點：座標 m、里程、原頂點鍵、原離地高
 const STEP=10
 function walk(i,e){ // 從折線 i 的端 e 出發走到底
  const L=[],seen=new Set;while(true){if(seen.has(i))break;seen.add(i);L.push([i,e]);const o=link.get(i*2+(1-e));if(o===undefined)break;i=o>>1;e=o&1}return L}
-// 高架橋平面折角修圓（共用頂點不動）
-const uses=new Map;for(const r of P)r.p.forEach(a=>{const k=K(a[0],a[1]);uses.set(k,(uses.get(k)||0)+1)})
-function round(p){const o=[p[0]];for(let i=1;i<p.length-1;i++){const a=p[i-1],b=p[i],c=p[i+1],l=Math.hypot(b[0]-a[0],b[1]-a[1]),m=Math.hypot(c[0]-b[0],c[1]-b[1]),ang=Math.acos(Math.max(-1,Math.min(1,((b[0]-a[0])*(c[0]-b[0])+(b[1]-a[1])*(c[1]-b[1]))/(l*m))))
-  if(uses.get(K(b[0],b[1]))>1||ang<.05||ang>1.2){o.push(b);continue}
-  const w=Math.min(.45*l,.45*m,64,3.2/Math.tan(ang/4)/Math.max(.2,Math.sin(ang/2))*2),A=[b[0]-(b[0]-a[0])*w/l,b[1]-(b[1]-a[1])*w/l,b[2]+(a[2]-b[2])*w/l],D=[b[0]+(c[0]-b[0])*w/m,b[1]+(c[1]-b[1])*w/m,b[2]+(c[2]-b[2])*w/m],n=Math.max(2,Math.min(6,Math.ceil(ang/.09)))
-  for(let s=0;s<=n;s++){const u=s/n;o.push([0,1,2].map(q=>(1-u)*(1-u)*A[q]+2*u*(1-u)*b[q]+u*u*D[q]))}}
- o.push(p.at(-1));return o}
-{const done=new Uint8Array(P.length);for(let i=0;i<P.length;i++){if(done[i])continue
+// 高架橋平面折角修圓：整條橋一起修，跨過兩列的接頭也修。匯進來的匝道端點跟著移到新的曲線上
+const users=new Map;P.forEach((r,q)=>r.p.forEach((a,j)=>{const k=K(a[0],a[1]);(users.get(k)||users.set(k,[]).get(k)).push([q,!j||j===r.p.length-1])}))
+const moved=new Map
+function bend(L){const V=[],out=L.map(()=>[]);L.forEach(([q,f],n)=>{const r=P[q];(f?[...r.p].reverse():r.p).forEach((a,j)=>{const v=V.at(-1);if(n&&!j){v.cut=1;v.p=[a[0],a[1],Math.max(v.p[2],a[2])];return}V.push({p:a,n,k:K(a[0],a[1])})})})
+ V.forEach((v,i)=>{const b=v.p,put=(p,n=v.n,k)=>out[n].push(k?[...p,k]:p),both=p=>{put(p,v.n,v.k);if(v.cut)put(p,v.n+1,v.k)};if(!i||i===V.length-1)return both(b)
+  const a=V[i-1].p,c=V[i+1].p,l=Math.hypot(b[0]-a[0],b[1]-a[1]),m=Math.hypot(c[0]-b[0],c[1]-b[1]),g=Math.acos(Math.max(-1,Math.min(1,((b[0]-a[0])*(c[0]-b[0])+(b[1]-a[1])*(c[1]-b[1]))/(l*m))));if(!(g>.03&&g<1.2))return both(b)
+  const mine=new Set([L[v.n][0],v.cut?L[v.n+1][0]:-1]),rest=users.get(v.k).filter(u=>!mine.has(u[0]));if(moved.has(v.k))return both(b);const fix=rest.some(u=>!P[u[0]].deck||!u[1])?3:16 // 平路接在這個轉角上：只削掉 1.5 m 以內，平路的端點還在橋面裡
+  const ex=b[0]%5120===0,ey=b[1]%5120===0;if(ex&&ey||(ex||ey)&&!v.cut)return both(b)
+  const w=Math.min(.48*l,.48*m,160,fix/Math.sin(g/2)),A=[0,1,2].map(q=>b[q]+(a[q]-b[q])*w/l),D=[0,1,2].map(q=>b[q]+(c[q]-b[q])*w/m),at=u=>[0,1,2].map(q=>(1-u)*(1-u)*A[q]+2*u*(1-u)*b[q]+u*u*D[q])
+  // 圖磚邊上的接頭：分界點取曲線跟圖磚邊的交點，兩列都不出自己的圖磚
+  let us=.5;if(ex||ey){const q=ex?0:1;if((A[q]-b[q])*(D[q]-b[q])>=0)return both(b);let x=0,y=1;for(let k=0;k<40;k++){us=(x+y)/2;(at(us)[q]-b[q])*(A[q]-b[q])>0?x=us:y=us}}
+  const mid=at(us);if(ex)mid[0]=b[0];if(ey)mid[1]=b[1];const n=Math.max(2,Math.min(8,Math.ceil(g/.07))),e=2.4/(2*w); // 接頭前後 0.6 m 沿切線，兩列的切口才會同一個方向
+  for(let k=0;k<=n;k++){const u=k/n;if(u<us-1.6*e)put(at(u))}if(us>e)put(at(us-e));both(mid);if(us<1-e)put(at(us+e),v.n+(v.cut?1:0));for(let k=0;k<=n;k++){const u=k/n;if(u>us+1.6*e)put(at(u),v.n+(v.cut?1:0))}
+  moved.set(v.k,mid)});L.forEach(([q],n)=>P[q].q=out[n])}
+{const done=new Uint8Array(P.length),LS=[];for(let i=0;i<P.length;i++){if(done[i])continue
  let s=i,e=0;{const back=walk(i,1);const [a,b]=back.at(-1);s=a;e=1-b}
- let L=walk(s,e);if(L.some(q=>done[q[0]]))L=[[i,0]]
- const c={n0:nx.length,deck:P[i].deck,polys:[],v:0,w:0};let S=0
- for(const [q,f] of L){done[q]=1;const r=P[q],p0=r.deck?round(r.p):r.p,p=f?[...p0].reverse():p0;r.c=C.length;r.rev=f;r.n0=nx.length===c.n0?nx.length:nx.length-1
-  p.forEach((a,j)=>{const key=Number.isInteger(a[0])&&Number.isInteger(a[1])?K(a[0],a[1]):0;if(!j){if(nx.length===c.n0){nx.push(a[0]/4);ny.push(a[1]/4);ns.push(S);nk.push(key);nl.push(a[2])}else nl[nl.length-1]=Math.max(nl.at(-1),a[2]);return}
+ let L=walk(s,e);if(L.some(q=>done[q[0]]))L=[[i,0]];for(const [q] of L)done[q]=1;LS.push([i,L]);if(P[i].deck)bend(L)}
+ let fol=0;for(const [,L] of LS)if(P[L[0][0]].deck)for(const [j,p] of [[L[0][0],0],[L.at(-1)[0],-1]]){const o=P[j].q,a=o.at(p),m=moved.get(a[3]);if(m&&(m[0]!==a[0]||m[1]!==a[1])){o[p?o.length-1:0]=[m[0],m[1],a[2],a[3]];fol++}}
+ for(const [i,L] of LS){const c={n0:nx.length,deck:P[i].deck,polys:[],v:0,w:0};let S=0
+ for(const [q,f] of L){const r=P[q],p=r.q||(f?[...r.p].reverse():r.p);r.c=C.length;r.rev=f;r.n0=nx.length===c.n0?nx.length:nx.length-1
+  p.forEach((a,j)=>{const key=a[3]??(Number.isInteger(a[0])&&Number.isInteger(a[1])?K(a[0],a[1]):0);if(!j){if(nx.length===c.n0){nx.push(a[0]/4);ny.push(a[1]/4);ns.push(S);nk.push(key);nl.push(a[2])}else nl[nl.length-1]=Math.max(nl.at(-1),a[2]);return}
    const b=p[j-1],l=Math.hypot(a[0]-b[0],a[1]-b[1])/4,m=Math.max(1,Math.ceil(l/STEP));if(l<.02)return
    for(let w=1;w<=m;w++){S+=l/m;nx.push((b[0]+(a[0]-b[0])*w/m)/4);ny.push((b[1]+(a[1]-b[1])*w/m)/4);ns.push(S);nk.push(w===m?key:0);nl.push(b[2]+(a[2]-b[2])*w/m)}})
   r.n1=nx.length-1;c.polys.push(q);const l=ns[r.n1]-ns[r.n0];c.v+=r.v*l;c.w+=l}
- c.n1=nx.length;c.v/=c.w||1;C.push(c)}}
+ c.n1=nx.length;c.v/=c.w||1;C.push(c)}say('折角修圓',moved.size,'跟著移的匝道端',fol)}
 say('鏈',C.length,'橋鏈',C.filter(c=>c.deck).length,'節點',nx.length)
 const N=nx.length,nz=new Float64Array(N),nt=new Float64Array(N),chain=new Int32Array(N);C.forEach((c,i)=>chain.fill(i,c.n0,c.n1))
 const dir=(c,i)=>{const a=Math.max(c.n0,i-1),b=Math.min(c.n1-1,i+1),x=nx[b]-nx[a],y=ny[b]-ny[a],l=Math.hypot(x,y)||1;return [x/l,y/l]}
@@ -117,6 +127,17 @@ function smooth(n0,n1,t,f,lam,z){const n=n1-n0,{a,b,c,r}=bufs;for(let i=0;i<n;i+
  for(let i=n-1;i>=0;i--)z[n0+i]=r[i]/bufs.d[i]-(i+1<n?b[i]*z[n0+i+1]:0)-(i+2<n?c[i]*z[n0+i+2]:0)}
 // 坡度上下包絡
 function lip(n0,n1,t,g,o,hi){for(let i=n0;i<n1;i++)o[i]=t[i];const s=hi?1:-1;for(let i=n0+1;i<n1;i++){const q=o[i-1]-s*g*(ns[i]-ns[i-1]);if(s*q>s*o[i])o[i]=q}for(let i=n1-2;i>=n0;i--){const q=o[i+1]-s*g*(ns[i+1]-ns[i]);if(s*q>s*o[i])o[i]=q}return o}
+// 兩座橋都在中段共用一個點、原高差 4 m 以上：是上下交叉，不是接點
+{const m=new Map;let n=0;for(let i=0;i<N;i++)if(nk[i])(m.get(nk[i])||m.set(nk[i],[]).get(nk[i])).push(i);for(const [k,I] of m){if(I.length<2||!I.every(i=>C[chain[i]].deck&&i>C[chain[i]].n0&&i<C[chain[i]].n1-1))continue;const top=Math.max(...I.map(i=>nl[i])),lo=I.filter(i=>top-nl[i]>=4);if(!lo.length)continue;n++;for(const i of lo)nk[i]=k+'↓'}say('共用點其實是上下交叉',n)}
+// 高架橋平面線形：開放街圖的點疏密不一，整條橋再平滑一次（最多挪 1.2 m），看起來才是連續的彎道。接平路的點、圖磚邊的那個座標、橋頭都不動
+{const by=new Map;for(let i=0;i<N;i++)if(nk[i])(by.get(nk[i])||by.set(nk[i],[]).get(nk[i])).push(i);const ox=nx.slice(),oy=ny.slice(),edge=v=>Math.abs(v/B-Math.round(v/B))*B<.003;let far=0
+ for(const c of C){if(!c.deck||c.n1-c.n0<4)continue;const n=c.n1-c.n0,s=ns.slice(c.n0,c.n1),W=Array.from(s,(v,i)=>Math.min(10,((s[i+1]??v)-(s[i-1]??v))/2)/10),q=[nx,ny].map(A=>({t:A.slice(c.n0,c.n1),z:new Float64Array(n),pin:s.map((_,i)=>{const k=c.n0+i;return !i||i===n-1||nk[k]&&(edge(A[k])||by.get(nk[k]).some(j=>!C[chain[j]].deck))})}))
+  for(let r=0;r<6;r++){for(const o of q)solve(s,o.t,W.map((v,i)=>o.pin[i]?1e6:v),16**4/10,o.z);let bad=0;for(let i=0;i<n;i++){const d=Math.hypot(q[0].z[i]-q[0].t[i],q[1].z[i]-q[1].t[i]);if(r===5)far=Math.max(far,d);if(d>1.2){W[i]*=(d/1.1)**2;bad=1}}if(!bad)break}
+  for(let i=0;i<n;i++){nx[c.n0+i]=q[0].z[i];ny[c.n0+i]=q[1].z[i]}}
+ // 匯進來的匝道跟著主線挪，30 m 內漸變回原位
+ let fol=0;for(const c of C){if(!c.deck)continue;for(const e of [0,1]){const i=e?c.n1-1:c.n0,j=(by.get(nk[i])||[]).find(j=>j!==i&&C[chain[j]].deck&&j>C[chain[j]].n0&&j<C[chain[j]].n1-1);if(j===undefined)continue;const dx=nx[j]-nx[i],dy=ny[j]-ny[i];if(Math.hypot(dx,dy)<.003)continue;fol++;const L=Math.min(30,(ns[c.n1-1]-ns[c.n0])*.9);for(let k=c.n0;k<c.n1;k++){const w=1-Math.abs(ns[k]-ns[i])/L;if(w<=0)continue;const h=w*w*(3-2*w);if(k!==i&&nk[k]&&(edge(nx[k])||edge(ny[k])))continue;nx[k]+=dx*h;ny[k]+=dy*h}}
+  let S=0;for(let k=c.n0+1;k<c.n1;k++){S+=Math.hypot(nx[k]-nx[k-1],ny[k]-ny[k-1]);ns[k]=S}ns[c.n0]=0}
+ say('平面線形平滑，最多挪',far.toFixed(2)+'m','匝道端',fol)}
 // ---------- 1 平面路縱斷面 ----------
 const jid=new Int32Array(N).fill(-1),J=[];{const m=new Map;for(let i=0;i<N;i++)if(nk[i]&&!C[chain[i]].deck){const q=m.get(nk[i]);if(q===undefined)m.set(nk[i],i);else{if(jid[q]<0){jid[q]=J.length;J.push([q])}jid[i]=jid[q];J[jid[q]].push(i)}}}
 say('路口',J.length)
@@ -140,8 +161,11 @@ const cv=[];{const last=new Int32Array(NV).fill(-1)
     const t=Math.max(0,Math.min(1,((vx*20-ax)*dx+(vy*20-ay)*dy)/(l*l))),d=Math.hypot(vx*20-ax-dx*t,vy*20-ay-dy*t),z=nz[i-1]+(nz[i]-nz[i-1])*t
     if(ci[k]<0){ci[k]=cs.length;cs.push([]);cv.push(k)}const L=cs[ci[k]],h=L.find(e=>e[0]===ck);if(!h)L.push([ck,d,z]);else if(d<h[1]){h[1]=d;h[2]=z}}}}}}
 say('路帶格點',cv.length)
+// 臨大河的路：路面邊緣那一格的外側格點在水裡，路會斜進河裡。露天軌道旁、河夠寬的地方把那排格點也墊成岸
+const pos0=new Map;for(const [k,b] of blk)pos0.set(b,[k%1024,(k-k%1024)/1024])
+const bank=(k,L)=>{if(!L.some(([c,d])=>C[c].v>=2.4&&d-C[c].v<24))return 0;const b=pos0.get(k>>12),x=b[0]*64+(k&63),y=b[1]*64+(k>>6&63);if(!R.near(x*20,y*20,260,true))return 0;let w=0;for(let a=-3;a<4;a++)for(let e=-3;e<4;e++){const q=vid(x+a,y+e);if(q>=0&&Z0[q]<0&&(ci[q]<0||cs[ci[q]].every(([c,d])=>d-C[c].v>24)))w++}return w>=14}
 let sea=0;for(let n=0;n<cv.length;n++){const k=cv[n];if(FRZ[k]||!(Z0[k]===Z0[k]))continue;let s=0,w=0,md=1e9;for(const [c,d,z] of cs[n]){const v=C[c].v,q=Math.sqrt(v)/(Math.max(0,d-v)+2)**3;s+=z*q;w+=q;md=Math.min(md,d-v)}
- if(Z0[k]<0){sea++;if(md>12)continue}Z[k]=Math.min(s/w,CAP[k])}
+ if(Z0[k]<0){sea++;if(md>12&&!(md<24&&bank(k,cs[n])))continue}Z[k]=Math.min(s/w,CAP[k])}
 // 露天軌道 14 m 內、原本接近軌面的地面最多降 2.5 m，路基邊坡不會寬到蓋住旁邊的路
 const FLR=new Float32Array(NV).fill(-1e9);for(const s of R.S){if(s[2]==null||s[8]===2)continue;const m=Math.max(1,Math.ceil(Math.hypot(s[4]-s[0],s[5]-s[1])/8));for(let w=0;w<=m;w++){const X=s[0]+(s[4]-s[0])*w/m,Y=s[1]+(s[5]-s[1])*w/m,y=s[2]+((s[6]??s[2])-s[2])*w/m;for(let a=Math.ceil((X-14)/20);a*20<=X+14;a++)for(let b=Math.ceil((Y-14)/20);b*20<=Y+14;b++){if((a*20-X)**2+(b*20-Y)**2>196)continue;const k=vid(a,b);if(k<0)continue;const z=Math.min(Z0[k],CAP[k]);if(z>y-3)FLR[k]=Math.max(FLR[k],z-2.5)}}}
 for(const k of cv)if(Z[k]<FLR[k])Z[k]=FLR[k]
@@ -159,6 +183,24 @@ for(let it=0;it<6;it++){let e1=0,e2=0,cn=0;for(const c of C){if(c.deck)continue;
  for(let it=0;it<20;it++)for(const c of C){if(c.deck)continue;if(it%4===3){for(let i=c.n0;i<c.n1;i++){const z=bz(Z,nx[i],ny[i]);nt[i]=z===z?z:nz[i]}smooth(c.n0,c.n1,nt,()=>5,(c.v<2.5?14:20)**4*5,nz)}
   for(let i=c.n0;i<c.n1;i++){const [dx,dy]=dir(c,i),x=nx[i],y=ny[i];let K=[],V=[];if(!row(x,y,1,K,V))continue;put(K,V,h=>nz[i]-h,it<3?.06:.35,.25)
   for(const o of [-c.v,c.v]){K=[];V=[];if(row(x-dy*o,y+dx*o,1,K,V)&&row(x,y,-1,K,V))put(K,V,h=>h>.06?.06-h:h<-.35?-.35-h:0,.8,.04)}}}}
+// 收折：畫面上的地面是 20 m 一格的三角面，格點高低交錯時路面會一折一折。露天軌道 260 m 內的路，中線與兩側的縱向折、左右歪都收到看不出來；軌道旁與寬的路優先
+// 只動有折的地方周圍 60 m 的格點
+{const K=new Int32Array(12),V=new Float64Array(12);let m=0
+ const row=(x,y,g)=>{x/=20;y/=20;const a=Math.floor(x),b=Math.floor(y),u=x-a,v=y-b,lower=u+v<=1;for(let n=lower?0:1;n<(lower?3:4);n++){const w=lower?(n?n>1?v:u:1-u-v):n>2?u+v-1:n>1?1-u:1-v,k=vid(a+(n&1),b+(n>>1));if(k<0||!(Z[k]>=0))return false;let h=0;while(h<m&&K[h]!==k)h++;if(h===m){K[m]=k;V[m++]=w*g}else V[h]+=w*g}return true} // 碰到水面格點的不算，不然路會被往水面拉
+ const gap=new Float32Array(N).fill(-1);for(const c of C)if(!c.deck&&c.v>=1.4)for(let i=c.n0;i<c.n1;i++)gap[i]=R.near(nx[i],ny[i],260,true)?.d??-1
+ const each=f=>{for(const c of C){if(c.deck||c.v<1.4)continue;for(let i=c.n0;i<c.n1;i++){if(gap[i]<0)continue;const imp=Math.min(.9,.22+.12*Math.min(4,c.v-1.4)+(gap[i]<45?.3:gap[i]<110?.15:0)),[dx,dy]=dir(c,i);let j=i,k=i;while(j>c.n0&&ns[i]-ns[j]<10)j--;while(k<c.n1-1&&ns[k]-ns[i]<10)k++;const p=dir(c,j),q=dir(c,k),st=p[0]*dx+p[1]*dy>.95&&q[0]*dx+q[1]*dy>.95
+   for(let h=0;h<(i+1<c.n1&&ns[i+1]-ns[i]>5?1:.5);h+=.5){const x=nx[i]+(h?(nx[i+1]-nx[i])*h:0),y=ny[i]+(h?(ny[i+1]-ny[i])*h:0)
+    if(st)for(let o=-c.v;o<=c.v*1.01;o+=c.v){const X=x-dy*o,Y=y+dx*o;m=0;if(row(X-dx*12,Y-dy*12,1)&&row(X,Y,-2)&&row(X+dx*12,Y+dy*12,1))f(.04*12,imp)}
+    m=0;if(row(x-dy*c.v,y+dx*c.v,1)&&row(x+dy*c.v,y-dx*c.v,-1))f(.045*2*c.v,imp)}}}}
+ const val=()=>{let h=0;for(let n=0;n<m;n++)h+=Z[K[n]]*V[n];return Math.abs(h)}
+ const hot=new Uint8Array(NV),pos=new Map;for(const [k,b] of blk)pos.set(b,[k%1024,(k-k%1024)/1024]);each(th=>{if(val()>th*1.3)for(let n=0;n<m;n++)hot[K[n]]=1})
+ let F=[];for(let k=0;k<NV;k++)if(hot[k])F.push(k);for(let r=0;r<3;r++){const G=[];for(const k of F){const b=pos.get(k>>12),x=b[0]*64+(k&63),y=b[1]*64+(k>>6&63);for(let a=-1;a<2;a++)for(let e=-1;e<2;e++){const q=vid(x+a,y+e);if(q>=0&&!hot[q]){hot[q]=1;G.push(q)}}}F=G}
+ const lo=new Float32Array(NV),up=new Float32Array(NV),mov=k=>hot[k]&&free(k);for(const k of cv){let wet=0;for(const d of [1,-1,64,-64])if(Z0[k+d]<0)wet=1;lo[k]=Math.max(LOW[k],Z[k]-(Z0[k]<0||wet?.6:5));up[k]=Math.min(TOP[k],Z[k]+5)}
+ let cap=1<<22,KK=new Int32Array(cap),VV=new Float32Array(cap),u=0;const OF=[0],TH=[],RL=[]
+ each((th,r)=>{let ww=0;for(let n=0;n<m;n++)if(mov(K[n]))ww+=V[n]*V[n];if(ww<.05)return;if(u+m>cap){cap*=2;const a=new Int32Array(cap),b=new Float32Array(cap);a.set(KK);b.set(VV);KK=a;VV=b}for(let n=0;n<m;n++){KK[u]=K[n];VV[u++]=V[n]}OF.push(u);TH.push(th);RL.push(r/Math.max(ww,.3))})
+ const of=Int32Array.from(OF),tq=Float32Array.from(TH),rl=Float32Array.from(RL),Q=tq.length,sum=r=>{let h=0;for(let n=of[r];n<of[r+1];n++)h+=Z[KK[n]]*VV[n];return h},stat=()=>{let a=0,b=0;for(let r=0;r<Q;r++){const h=Math.abs(sum(r));if(h>tq[r]*2)a++;if(h>tq[r]*5)b++}return a+' / '+b},s0=stat()
+ for(let it=0;it<60;it++)for(let q=0;q<Q;q++){const r=it&1?Q-1-q:q,h=sum(r),e=h>tq[r]?tq[r]-h:h<-tq[r]?-tq[r]-h:0;if(!e)continue;const f=rl[r]*e;for(let n=of[r];n<of[r+1];n++){const k=KK[n];if(mov(k))Z[k]=Math.max(lo[k],Math.min(up[k],Z[k]+f*VV[n]))}}
+ say('收折',Q,'條件，超過兩倍／五倍',s0,'→',stat())}
 // 路帶外往外兩圈漸變
 {let F=cv.filter(k=>!FRZ[k]&&Z0[k]===Z0[k]&&(Z0[k]>=0||Z[k]>0)),pos=new Map;for(const [k,b] of blk)pos.set(b,[k%1024,(k-k%1024)/1024]);const xy=k=>{const b=pos.get(k>>12);return [b[0]*64+(k&63),b[1]*64+(k>>6&63)]}
  const dz=new Map;for(const k of F){const d=Z[k]-Math.min(Z0[k],CAP[k]);if(Math.abs(d)>.15)dz.set(k,d)}
@@ -209,6 +251,7 @@ const level=(x,y,ux,uy)=>{const h=hit(x,y,ux,uy,8);let b=null;for(let a=-1;a<2;a
 const decks=C.filter(c=>c.deck),g0=new Float64Array(N),lb=new Float64Array(N).fill(-1e9),ub=new Float64Array(N).fill(1e9),lift0=new Float64Array(N),done=new Uint8Array(C.length)
 for(const c of decks){let m=0;for(let i=c.n0;i<c.n1;i++){const z=bz(ZN,nx[i],ny[i]);g0[i]=z===z?Math.max(0,z):0;lift0[i]=nl[i];m=Math.max(m,nl[i])}c.top=m;c.len=ns[c.n1-1]-ns[c.n0]}
 decks.sort((a,b)=>Math.round(a.top/3)-Math.round(b.top/3)||b.v-a.v||b.len-a.len)
+const LOW=new Float64Array(N).fill(-1e9) // 調順時每個點不能低於的高度（跨過軌道、上下交叉）
 const ext=[],st={ends:{},lv:{},ext:0,extLen:0,steep:0,g:{}},tmp=new Float64Array(N),tg=new Float64Array(N),orig=new Map;const count=(o,k)=>o[k]=(o[k]||0)+1
 const wait=c=>[c.n0,c.n1-1].some(i=>(at.get(nk[i])||[]).some(j=>{const q=C[chain[j]];return q!==c&&q.deck&&!done[chain[j]]&&j>q.n0&&j<q.n1-1})),order=[];{const O=decks.slice();const isDone=done.slice();while(O.length){let k=O.findIndex(c=>!wait(c));if(k<0)k=0;const [c]=O.splice(k,1);order.push(c);done[chain[c.n0]]=1}done.set(isDone)}
 // 整批解完檢查一次：橋面還卡在軌道淨空裡的地方，換一個上下層判定重解，留最好的一次
@@ -228,19 +271,19 @@ const fillDip=(s,z,g,hi)=>{const n=z.length,A=new Float64Array(n),D=new Float64A
 // 離原始高度太遠、跟圖資的上下層相反都要扣分，免得為了接好一個橋頭把整座橋抬上去
 const shape=(id,runs)=>{const c=C[id];let up=0,dn=0;for(let i=c.n0;i<c.n1;i++){const d=nz[i]-g0[i]-nl[i];up=Math.max(up,d);dn=Math.max(dn,-d)}let w=0;for(const r of runs)if(r[0]===id&&r[5]&&r[3]&&r[5]!==r[3])w+=8;return w+.8*Math.max(0,up-7)+.8*Math.max(0,dn-7)}
 let bestN=1e9,best=null;const G0=[g0,lb,ub,nz].map(A=>A.slice())
-const clash=(mg=0)=>{const o=[];for(const c of decks)for(let i=c.n0+1;i<c.n1;i++){if(!OVR[i])continue;const x=(nx[i]+nx[i-1])/2,y=(ny[i]+ny[i-1])/2,top=Math.max(nz[i],nz[i-1])+.22;const l=ns[i]-ns[i-1];for(const [hi,lo,ug] of tracks(x,y,7+c.v+mg+l/2).filter(q=>lies(q,c.v+(q[4]?mg:mg*.3),l,i,i-1)))if(top>=lo-1.4-mg*.05&&Math.min(nz[i],nz[i-1])+.22<hi+(ug?8.2:7.3)){o.push([x,y,i,hi+(ug?8.4:7.55)-Math.min(nz[i],nz[i-1])-.22]);break}}
- for(const L of ext)for(let k=1;k<L.length;k++){const [i,a]=L[k-1],[j,b]=L[k],l=Math.hypot(nx[i]-nx[j],ny[i]-ny[j]);if(l<.1)continue;const v=C[chain[j]].v,x=(nx[i]+nx[j])/2,y=(ny[i]+ny[j])/2;for(const [hi,lo,ug] of tracks(x,y,7+v+mg+l/2).filter(q=>lies(q,v+(q[4]?mg:mg*.3),l,i,j)))if(Math.max(a,b)+.22>=lo-1.4-mg*.05&&Math.min(a,b)+.22<hi+(ug?8.2:7.3)){o.push([x,y,j,hi+(ug?8.4:7.55)-Math.min(a,b)-.22,L,k]);break}}
+const clash=(mg=0,DK=decks,EX=ext)=>{const o=[];for(const c of DK)for(let i=c.n0+1;i<c.n1;i++){if(!OVR[i])continue;const x=(nx[i]+nx[i-1])/2,y=(ny[i]+ny[i-1])/2,top=Math.max(nz[i],nz[i-1])+.22;const l=ns[i]-ns[i-1];for(const [hi,lo,ug] of tracks(x,y,7+c.v+mg+l/2).filter(q=>lies(q,c.v+(q[4]?mg:mg*.3),l,i,i-1)))if(top>=lo-1.4-mg*.05&&Math.min(nz[i],nz[i-1])+.22<hi+(ug?8.2:7.3)){o.push([x,y,i,hi+(ug?8.4:7.55)-Math.min(nz[i],nz[i-1])-.22,0,0,hi+(ug?8.4:7.55)-.22]);break}}
+ for(const L of EX)for(let k=1;k<L.length;k++){const [i,a]=L[k-1],[j,b]=L[k],l=Math.hypot(nx[i]-nx[j],ny[i]-ny[j]);if(l<.1)continue;const v=C[chain[j]].v,x=(nx[i]+nx[j])/2,y=(ny[i]+ny[j])/2;for(const [hi,lo,ug] of tracks(x,y,7+v+mg+l/2).filter(q=>lies(q,v+(q[4]?mg:mg*.3),l,i,j)))if(Math.max(a,b)+.22>=lo-1.4-mg*.05&&Math.min(a,b)+.22<hi+(ug?8.2:7.3)){o.push([x,y,j,hi+(ug?8.4:7.55)-Math.min(a,b)-.22,L,k,hi+(ug?8.4:7.55)-.22]);break}}
  return o}
 const runs=[]
 // 懸在半空的橋端：離軌 40 m 內、離地 3 m 以上，附近又沒有同高的橋接著
 const cliffs=()=>{const hasExt=new Set(ext.map(L=>L.id+':'+L.end));const Gd=new Map,add=(i,z,id)=>{const k=cell(nx[i],ny[i]);(Gd.get(k)||Gd.set(k,[]).get(k)).push([nx[i],ny[i],z,id])},E=[];for(const c of decks){const id=chain[c.n0];for(let i=c.n0;i<c.n1;i++)add(i,nz[i],id);for(const [k,i] of [[0,c.n0],[1,c.n1-1]])if(!hasExt.has(id+':'+k))E.push([i,nz[i],id,id])}ext.forEach((L,q)=>{for(const [i,z] of L)add(i,z,L.id);E.push([L.at(-1)[0],L.at(-1)[1],L.id,L.id])})
  return E.filter(([i,z,id])=>{if(z-(C[chain[i]].deck?g0[i]:nz[i])<3||!R.near(nx[i],ny[i],250))return 0;for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)for(const o of Gd.get(cell(nx[i]+a*40,ny[i]+b*40))||[])if(o[3]!==id&&Math.hypot(o[0]-nx[i],o[1]-ny[i])<11&&Math.abs(o[2]-z)<1.2)return 0;return 1})}
-const tried=new Map
+const tried=new Map,BLK=new Map // BLK：引道走到這裡會碰到軌道淨空，重新落地時要嘛在前面落地、要嘛抬到這個高度
 // 從橋頭沿平路往外走：到第一個路口為止；far＝穿過路口、接到同方向的下一條路，最遠 320 m
 // 引道走到這一點時，場景包會不會抬它：會的話回傳要到多高才不受影響（隧道離地面很淺時也會抬）
 const need0=(i,v,z)=>{let h=-1e9;for(const [hi,lo,ug,d,tra] of tracks(nx[i],ny[i],v+8.3))if((!tra||d<=v+2.4)&&z>lo-1.6)h=Math.max(h,hi+(ug?8.4:7.55)-.12);return h}
 const walkOut=(e,s0,k,LB,lbp,near,far,under,all)=>{const path=[];let [j,d]=e.go,l=0,zone=1,q=C[chain[j]];while(true){let a=j+d;if(a<q.n0||a>=q.n1){if(!far)break;const ux=nx[j]-nx[j-d],uy=ny[j]-ny[j-d],ul=Math.hypot(ux,uy)||1;let b=null,bc=.7;for(const m of at.get(nk[j])||[]){const r=C[chain[m]];if(r.deck||chain[m]===chain[j]||r.v<1.4)continue;for(const f of [1,-1]){const o=m+f;if(o<r.n0||o>=r.n1)continue;const w=Math.hypot(nx[o]-nx[m],ny[o]-ny[m])||1,cs=((nx[o]-nx[m])*ux+(ny[o]-ny[m])*uy)/w/ul;if(cs>bc){bc=cs;b=[m,f]}}}if(!b||path.some(q=>q[0]===b[0]))break;[j,d]=b;q=C[chain[j]];path.push([j,l]);continue}
- l+=Math.abs(ns[a]-ns[j]);path.push([a,l]);if(all){const h=need0(a,q.v,nz[a]);if(h>nz[a]+.3&&!under(h-7.4,a))lbp.set(a,h)}if(zone){let h=-1e9;for(const [hi,lo,ug,dd,tra] of tracks(nx[a],ny[a],q.v+12.5))if(!ug&&dd<q.v+(tra?2.4:8.8)&&!under?.(lo,a))h=Math.max(h,hi+7.65-.22);if(h>-1e8){lbp.set(a,h);LB.push([h,s0+(k?l:-l)])}else if(l>12)zone=0}
+ l+=Math.abs(ns[a]-ns[j]);path.push([a,l]);if(all){const h=Math.max(need0(a,q.v,nz[a]),BLK.get(a)??-1e9);if(h>nz[a]+.3&&!under(h-7.4,a))lbp.set(a,h)}if(zone){let h=-1e9;for(const [hi,lo,ug,dd,tra] of tracks(nx[a],ny[a],q.v+12.5))if(!ug&&dd<q.v+(tra?2.4:8.8)&&!under?.(lo,a))h=Math.max(h,hi+7.65-.22);if(h>-1e8){lbp.set(a,h);LB.push([h,s0+(k?l:-l)])}else if(l>12)zone=0}
   if(l>(zone||far?320:190)||jid[a]>=0&&!zone&&!far&&!(l<70&&near))break;j=a}return path}
 // 場景包把橋面坡度限在 14%：照樣算一次，接平路的端點因此離地時沿平路往外接引道
 const ENDS=new Map,gap=(L,i)=>Math.hypot(nx[L[i][0]]-nx[L[i-1][0]],ny[L[i][0]]-ny[L[i-1][0]])
@@ -248,19 +291,23 @@ const ENDS=new Map,gap=(L,i)=>Math.hypot(nx[L[i][0]]-nx[L[i-1][0]],ny[L[i][0]]-n
 const calm=(x0,y0,z0,x1,y1,z1,v)=>{for(const q of tracks((x0+x1)/2,(y0+y1)/2,7.5+v+Math.hypot(x1-x0,y1-y0)/2))if(q[4]&&Math.max(z0,z1)+.22>=q[1]-1.5&&Math.min(z0,z1)<q[0]+(q[2]?8.4:7.55)-.5)return 0;return 1}
 // 沒壓到軌道、但在洞口挖低範圍內的台鐵橋段：場景包先限坡再下沉，所以限坡要用加上下沉量的高度算
 const SKR=new Map;for(const c of C)for(const pi of c.polys){const r=P[pi];let a=-1;for(let i=r.n0;i<=r.n1+1;i++){const s=i<=r.n1&&bz(SK,nx[i],ny[i])>.2&&R.near(nx[i],ny[i],64)?.id.startsWith('tra-')&&!R.near(nx[i],ny[i],c.v+2.1);if(s&&a<0)a=i;if(!s&&a>=0){const lo=Math.max(r.n0,a-3),hi=Math.min(r.n1,i+2);(SKR.get(chain[r.n0])||SKR.set(chain[r.n0],[]).get(chain[r.n0])).push([lo,hi]);a=-1}}}
+const SKN=new Set;for(const [,R] of SKR)for(const [a,b] of R)for(let i=a;i<=b;i++)SKN.add(i)
+// 引道走在洞口挖低的範圍：下沉量變小的方向，橋面會跟著翹起來，要多走一段才落得了地
+const rise=(i,j,d)=>SKN.has(i)&&SKN.has(j)?(bz(SK,nx[i],ny[i])||0)-(bz(SK,nx[j],ny[j])||0)-.138*d:-1e9
+const SKP=new Set,pk=(a,b)=>a<b?a*N+b:b*N+a // 已經用下沉量限過坡的相鄰兩點：不能再照一般的坡限一次，兩種限法互相推，會愈抬愈高
 const sunk=(J,get,set,v)=>{const F=J.map(i=>R.near(nx[i],ny[i],v+2.1)?.id.startsWith('tra-')?1:0);for(const d of [1,-1])for(let k=d>0?1:J.length-2;k>=0&&k<J.length;k+=d)if(!F[k]&&F[k-d]&&calm(nx[J[k-d]],ny[J[k-d]],get(J[k-d]),nx[J[k]],ny[J[k]],get(J[k]),v))F[k]=1
  for(let p=0;p<J.length;p++){if(F[p])continue;let q=p;while(q+1<J.length&&!F[q+1])q++;const I=J.slice(Math.max(0,p-1),q+2);p=q
-  const z=I.map(i=>get(i)+(bz(SK,nx[i],ny[i])||0)),D=(a,b)=>Math.hypot(nx[I[a]]-nx[I[b]],ny[I[a]]-ny[I[b]]);for(let k=1;k<I.length;k++)z[k]=Math.max(z[k],z[k-1]-.138*D(k,k-1));for(let k=I.length-2;k>=0;k--)z[k]=Math.max(z[k],z[k+1]-.138*D(k,k+1));I.forEach((i,k)=>set(i,Math.max(get(i),z[k]-(bz(SK,nx[i],ny[i])||0))))}}
-const limit=(c,X)=>{const {n0,n1}=c;for(const [a,b] of SKR.get(chain[n0])||[])sunk(Array.from({length:b-a+1},(_,k)=>a+k),i=>nz[i],(i,z)=>{nz[i]=z},c.v);for(const L of X)for(const ch of new Set(L.map(q=>chain[q[0]])))for(const [a,b] of SKR.get(ch)||[]){const m=new Map(L.map((q,k)=>[q[0],k])),I=[];for(let i=a;i<=b;i++)if(m.has(i))I.push(i);if(I.length>1)sunk(I,i=>L[m.get(i)][1],(i,z)=>{L[m.get(i)][1]=z},C[ch].v)}
- for(const L of X){const e=L.end?n1-1:n0;for(let i=L.length-2;i>=0;i--)L[i][1]=Math.max(L[i][1],L[i+1][1]-.138*gap(L,i+1));nz[e]=Math.max(nz[e],L[0][1])}
- for(let i=n0+1;i<n1;i++)nz[i]=Math.max(nz[i],nz[i-1]-.138*(ns[i]-ns[i-1]));for(let i=n1-2;i>=n0;i--)nz[i]=Math.max(nz[i],nz[i+1]-.138*(ns[i+1]-ns[i]))
- for(const L of X){L[0][1]=Math.max(L[0][1],nz[L.end?n1-1:n0]);for(let i=1;i<L.length;i++)L[i][1]=Math.max(L[i][1],L[i-1][1]-.138*gap(L,i))}}
-const land=c=>{ENDS.get(chain[c.n0]).forEach((e,k)=>{if(e.inside&&nz[k?c.n1-1:c.n0]-e.z>.6)NOIN.add(chain[c.n0])});for(let r=0;r<3&&land1(c);r++);},land1=c=>{const {n0,n1}=c,id=chain[n0],X=ext.filter(L=>L.id===id);let got=0;limit(c,X);ENDS.get(id).forEach((e,k)=>{const i0=k?n1-1:n0,old=X.filter(L=>L.end===k),h=old.length?Math.max(...old.map(L=>L.at(-1)[1]-nz[L.at(-1)[0]]),...old.map(L=>L.slice(1).some(([i,z])=>z<need0(i,C[chain[i]].v,z)-.4)?1:0)):nz[i0]-e.z;if(e.z===undefined||e.deck||h<.4)return
+  const z=I.map(i=>get(i)+(bz(SK,nx[i],ny[i])||0)),D=(a,b)=>Math.hypot(nx[I[a]]-nx[I[b]],ny[I[a]]-ny[I[b]]);for(let k=1;k<I.length;k++)z[k]=Math.max(z[k],z[k-1]-.138*D(k,k-1));for(let k=I.length-2;k>=0;k--)z[k]=Math.max(z[k],z[k+1]-.138*D(k,k+1));I.forEach((i,k)=>{if(k)SKP.add(pk(I[k-1],i));set(i,Math.max(get(i),z[k]-(bz(SK,nx[i],ny[i])||0)))})}}
+const limit=(c,X)=>{const {n0,n1}=c;SKP.clear();for(const [a,b] of SKR.get(chain[n0])||[])sunk(Array.from({length:b-a+1},(_,k)=>a+k),i=>nz[i],(i,z)=>{nz[i]=z},c.v);for(const L of X)for(const ch of new Set(L.map(q=>chain[q[0]])))for(const [a,b] of SKR.get(ch)||[]){const m=new Map(L.map((q,k)=>[q[0],k])),I=[];for(let i=a;i<=b;i++)if(m.has(i))I.push(i);if(I.length>1)sunk(I,i=>L[m.get(i)][1],(i,z)=>{L[m.get(i)][1]=z},C[ch].v)}
+ for(const L of X){const e=L.end?n1-1:n0;for(let i=L.length-2;i>=0;i--)if(!SKP.has(pk(L[i][0],L[i+1][0])))L[i][1]=Math.max(L[i][1],L[i+1][1]-.138*gap(L,i+1));nz[e]=Math.max(nz[e],L[0][1])}
+ for(let i=n0+1;i<n1;i++)if(!SKP.has(pk(i-1,i)))nz[i]=Math.max(nz[i],nz[i-1]-.138*(ns[i]-ns[i-1]));for(let i=n1-2;i>=n0;i--)if(!SKP.has(pk(i,i+1)))nz[i]=Math.max(nz[i],nz[i+1]-.138*(ns[i+1]-ns[i]))
+ for(const L of X){L[0][1]=Math.max(L[0][1],nz[L.end?n1-1:n0]);for(let i=1;i<L.length;i++)if(!SKP.has(pk(L[i-1][0],L[i][0])))L[i][1]=Math.max(L[i][1],L[i-1][1]-.138*gap(L,i))}}
+const land=c=>{ENDS.get(chain[c.n0]).forEach((e,k)=>{if(e.inside&&nz[k?c.n1-1:c.n0]-e.z>.6)NOIN.add(chain[c.n0])});for(let r=0;r<3&&land1(c);r++);},land1=c=>{const {n0,n1}=c,id=chain[n0],X=ext.filter(L=>L.id===id);let got=0;limit(c,X);ENDS.get(id).forEach((e,k)=>{const i0=k?n1-1:n0,old=X.filter(L=>L.end===k),h=old.length?Math.max(...old.map(L=>L.at(-1)[1]-nz[L.at(-1)[0]]),...old.map(L=>L.slice(1).some(([i,z])=>z<Math.max(need0(i,C[chain[i]].v,z)-.4,(BLK.get(i)??-1e9)-.05))?1:0)):nz[i0]-e.z;if(e.z===undefined||e.deck||h<.4)return
  // 橋頭正對丁字路口：橫向那條路兩側都做引道
  const side=(i,skip)=>{const o=[];for(const j of at.get(nk[i])||[]){const q=C[chain[j]];if(q.deck||q.v<1.4||chain[j]===skip)continue;for(const d of [1,-1])if(j+d>=q.n0&&j+d<q.n1)o.push([j,d])}return o}
  const go=e.go?[e.go]:h<1.5?[]:side(i0,-1),z0=nz[i0],mine=[],under=lo=>z0<lo-1.4
- const GS=[[.06,1],[.08,1],[.1,1],[.136,1],[.06],[.08],[.1],[.136]],lay=(g0,path,lbp,gs=GS)=>{for(const [g,clear] of gs){const z=[];let ok=0;for(let q=0;q<path.length;q++){const [a,l]=path[q],top=Math.max(z0-g*l,lbp.get(a)??-1e9,z.length?z.at(-1)-g*(l-path[q-1][1]):-1e9);if(top<=nz[a]+.12){z.push(nz[a]);ok=1;break}if(clear&&lbp.has(a))break;z.push(top)}
-  if(!ok)continue;for(let q=z.length-2;q>=0;q--)z[q]=Math.max(z[q],z[q+1]-g*(path[q+1][1]-path[q][1]));if(z[0]-g*path[0][1]>z0+.3)continue;const L=[[g0[0],z0],...z.map((v,q)=>[path[q][0],v])];L.id=id;L.end=k;mine.push(L);return 1}return 0}
+ const GS=[[.06,1],[.08,1],[.1,1],[.136,1],[.06],[.08],[.1],[.136]],lay=(g0,path,lbp,gs=GS)=>{for(const [g,clear] of gs){const z=[];let ok=0;for(let q=0;q<path.length;q++){const [a,l]=path[q],p0=q?path[q-1][0]:i0,dl=q?l-path[q-1][1]:l,zp=q?z.at(-1):z0,top=Math.max(z0-g*l,lbp.get(a)??-1e9,q?zp-g*dl:-1e9,zp+rise(p0,a,dl));if(top<=nz[a]+.12){z.push(nz[a]);ok=1;break}if(clear&&lbp.has(a))break;z.push(top)}
+  if(!ok)continue;for(let q=z.length-2;q>=0;q--){const d=path[q+1][1]-path[q][1],r=rise(path[q+1][0],path[q][0],d);z[q]=Math.max(z[q],r>-1e8?z[q+1]+r:z[q+1]-g*d)}if(z[0]-g*path[0][1]>z0+.3)continue;const L=[[g0[0],z0],...z.map((v,q)=>[path[q][0],v])];L.id=id;L.end=k;mine.push(L);return 1}return 0}
  for(const g0 of go){let ok=0,path,lbp;for(const far of [0,1]){lbp=new Map;path=walkOut({go:g0},ns[i0],k,[],lbp,1,far,under,1);if(ok=lay(g0,path,lbp))break}
   // 直走到底還沒落地、盡頭是丁字路口：轉進橫向的路，兩邊各試一次
   if(!ok&&path.length&&h>1.5&&h<10&&path.at(-1)[1]<90){const [a,l0]=path.at(-1);const W=side(a,chain[a]).map(g1=>{const l2=new Map(lbp);return [[...path,[g1[0],l0],...walkOut({go:g1},ns[i0],k,[],l2,1,1,under,1).map(([q,l])=>[q,l+l0]).filter(q=>q[1]<160)],l2]}),m0=mine.length;for(const G of [...GS,0]){mine.length=m0;if(W.reduce((n,[p,l])=>n+lay(g0,p,l,G?[G]:GS.slice(-1)),0)===W.length)break}}}
@@ -333,7 +380,7 @@ for(const c of order){const {n0,n1}=c,ci0=chain[n0]
  for(let i=1;i<n-1;i++)if(!Q[i][2]&&nk[Q[i][0]]){const j=at.get(nk[Q[i][0]]).find(j=>chain[j]!==ci0&&C[chain[j]].deck&&done[chain[j]]);if(j!==undefined){tt[i]=nz[j];ff[i]=900}}
  const T0=tt.slice(),F0=ff.slice(),peak=new Float64Array(n);for(let i=0;i<n;i++){let m=T0[i];for(let a=i;a>=0&&s[i]-s[a]<45;a--)m=Math.max(m,T0[a]);for(let a=i;a<n&&s[a]-s[i]<45;a++)m=Math.max(m,T0[a]);peak[i]=m}
  for(let lam=(c.len>260?42:28)**4*5,go=0;go<5;go++,lam/=10){tt.set(T0);ff.set(F0);for(let it=0;it<10;it++){solve(s,tt,ff,lam,z);let bad=0;for(let i=1;i<n-1;i++){const d=Math.max(lo[i],zg[i]+.1)-z[i],h=z[i]-hi[i];if(d>.01){tt[i]=Math.max(tt[i],z[i])+d*1.4;ff[i]=Math.max(ff[i],40);bad++}else if(h>.01){tt[i]=Math.min(tt[i],z[i])-h;ff[i]=40;bad++}}if(!bad)break}let over=0;for(let i=0;i<n;i++)over=Math.max(over,z[i]-peak[i]);if(over<1)break;st.soft=(st.soft||0)+1}
- let zz=Array.from(z);const fix=env(zz.map((v,i)=>v<lo[i]?lo[i]:-1e9),Math.max(.06,...end.map(e=>e.inside?e.g:0)));zz=zz.map((v,i)=>Math.max(v,fix[i],zg[i]+(i&&i<n-1?.02:0)))
+ let zz=Array.from(z);const fix=env(zz.map((v,i)=>v<lo[i]?lo[i]:-1e9),Math.max(.06,...end.map(e=>e.path?0:e.g||0)));zz=zz.map((v,i)=>Math.max(v,fix[i],zg[i]+(i&&i<n-1?.02:0)))
  fillDip(s,zz,zg,hi);for(let i=0;i<n;i++)if(!Q[i][2])nz[Q[i][0]]=zz[i]
  if(process.env.DIAG){let m=0,at=0;for(let i=0;i<n;i++)if(!Q[i][2]){const d=zz[i]-zg[i]-c.top;if(d>m){m=d;at=i}}if(m>7)(globalThis.HI??=[]).push([+m.toFixed(1),'長'+Math.round(c.len),'原高'+c.top.toFixed(1),'地'+zg[at].toFixed(1),'W0 '+W0[at].toFixed(1),'We '+We[at].toFixed(1),'t '+t[at].toFixed(1),'E '+E[at].toFixed(1),'fix '+fix[at].toFixed(1),'端',e0?.toFixed(1),e1?.toFixed(1),'地範圍',Math.min(...zg).toFixed(0),Math.max(...zg).toFixed(0),'lo',Math.max(...lo).toFixed(1),'s',Math.round(s[at]-s[0]),nx[Q[at][0]]|0,ny[Q[at][0]]|0])}
  done[ci0]=1;end.forEach((e,k)=>{if(!e.path)return;st.ext++;st.extLen+=e.path.at(-1)[1];const L=(k?Q.map((q,i)=>i).filter(i=>i>=n-e.path.length-1):Q.map((q,i)=>i).filter(i=>i<=e.path.length).reverse()).map(i=>[Q[i][0],zz[i]]);L[0]=[e.go[0],L[0][1]];L.id=ci0;L.end=k;ext.push(L)});land(c)}
@@ -354,9 +401,69 @@ function solve(s,t,f,lam,z){const n=s.length,{a,b,c,r,d}=bufs;for(let i=0;i<n;i+
 {let fixd=0;for(let pass=0;pass<2;pass++)for(const c of order)for(const e of [0,1]){const i=e?c.n1-1:c.n0;let tz=null,bv=-1;for(const j of at.get(nk[i])||[]){const q=C[chain[j]];if(q===c||!q.deck)continue;const mid=j>q.n0&&j<q.n1-1?100:0;if(mid+q.v>bv&&(mid||q.v>c.v||q.v===c.v&&chain[j]<chain[i])){bv=mid+q.v;tz=nz[j]}}
   if(tz===null)continue;const d=tz-nz[i];if(Math.abs(d)<.12||Math.abs(d)>8)continue;const L=Math.min(ns[c.n1-1]-ns[c.n0],Math.max(40,Math.abs(d)*28));let ok=1;const o=[];for(let k=c.n0;k<c.n1;k++){const s=Math.abs(ns[k]-ns[i]);if(s>=L)continue;const w=1-s/L,z=nz[k]+d*w*w*(3-2*w);if(d<0&&z<lb[k]-.4&&nz[k]>=lb[k]-.4&&s>3){ok=0;break}o.push([k,z])}
   if(ok){fixd++;for(const [k,z] of o)nz[k]=Math.max(z,g0[k]+.02)}}say('接點對齊',fixd)}
-{let nb=0,up=0;for(let it=0;it<5;it++){const bad=clash(1),ids=new Set;for(const [,,i,h,L,k] of bad){if(L){const top=Math.min(L[k][1],L[k-1][1])+h+.03;L[k][1]=Math.max(L[k][1],top);L[k-1][1]=Math.max(L[k-1][1],top);ids.add(L.id);continue}const top=Math.min(nz[i],nz[i-1])+h+.03;nz[i]=Math.max(nz[i],top);nz[i-1]=Math.max(nz[i-1],top);ids.add(chain[i])}
-  for(const c of order)for(const i of [c.n0,c.n1-1])for(const j of at.get(nk[i])||[]){const q=C[chain[j]];if(q===c||!q.deck)continue;const d=nz[i]-nz[j];if(Math.abs(d)<.3||Math.abs(d)>8||Math.max(nz[i]-g0[i],nz[j]-g0[j])<2)continue;const [lo,hi]=d<0?[i,j]:[j,i];nz[lo]=nz[hi];const p=C[chain[lo]];for(let k=lo-1;k>=p.n0&&nz[k]<nz[k+1]-.1*(ns[k+1]-ns[k]);k--)nz[k]=nz[k+1]-.1*(ns[k+1]-ns[k]);for(let k=lo+1;k<p.n1&&nz[k]<nz[k-1]-.1*(ns[k]-ns[k-1]);k++)nz[k]=nz[k-1]-.1*(ns[k]-ns[k-1]);ids.add(chain[lo]);up++}
-  if(!ids.size)break;for(const id of ids){nb++;land(C[id])}}
+// 調順：並排或匯合的橋（橋面會疊在一起、開放街圖同一層）解成同高，短距離的起伏拉平。跟軌道、跟下方道路的上下關係照現在的，不翻面
+{const LY=new Map,layer=i=>{ // 上下疊著的兩座橋，寬的先比對幹道、窄的先比對其他道路
+  if(LY.has(i))return LY.get(i);const c=C[chain[i]],[dx,dy]=dir(c,i),big=q=>/^(motorway|trunk|primary|secondary)/.test(q[1]),h=ok=>hit(nx[i],ny[i],dx,dy,6,ok),w=((c.v>4.4?h(big):c.v<3.3?h(q=>!big(q)):null)||h())?.w,r=w?w[0]==='B'?parseInt(w[3])||1:w[0]==='T'?-1:0:null;LY.set(i,r);return r}
+ const LO=new Float64Array(N).fill(-1e9),HI=new Float64Array(N).fill(1e9),TIGHT=new Uint8Array(N),ld=(e,i)=>{const c=C[chain[i]];return e*Math.min(10,(ns[Math.min(c.n1-1,i+1)]-ns[Math.max(c.n0,i-1)])/2)/10} // 點密的地方每點分到的權重小
+ for(const c of decks)for(let i=c.n0+1;i<c.n1;i++){const l=ns[i]-ns[i-1],top=Math.max(nz[i],nz[i-1])+.22;for(const q of tracks((nx[i]+nx[i-1])/2,(ny[i]+ny[i-1])/2,7.5+c.v+l/2)){if(!lies(q,c.v+(q[4]?0:.4),l,i,i-1))continue;const [hi,lo,ug]=q;for(const k of [i,i-1])if(top>=lo-1.4)LO[k]=Math.max(LO[k],hi+(ug?8.4:7.55)-.18);else HI[k]=Math.min(HI[k],Math.min(lo-2,Math.max(lo-5,g0[k]+.4)))}}
+ // 同一處過軌只能在上或在下：高度剛好在分界時，有的點判上、有的判下，照多數改成一致
+ for(const c of decks)for(let i=c.n0;i<c.n1;i++){if(!(LO[i]>-1e8))continue;let up=0,dn=0,hz=1e9;const K=[];for(const d of [1,-1])for(let k=d>0?i:i-1;k>=c.n0&&k<c.n1&&Math.abs(ns[k]-ns[i])<20;k+=d){if(LO[k]>-1e8)up++;if(HI[k]<LO[i]){dn++;hz=Math.min(hz,HI[k]);K.push(k)}}if(!dn)continue;if(dn>up){LO[i]=-1e9;HI[i]=Math.min(HI[i],hz)}else for(const k of K)HI[k]=1e9}
+ for(const c of decks)for(let i=c.n0;i<c.n1;i++)if(HI[i]<1e8)for(const d of [1,-1])for(let k=i;k>=c.n0&&k<c.n1&&Math.abs(ns[k]-ns[i])<70;k+=d)TIGHT[k]=1
+ // 牽連：A 側加權高 − B 側加權高 = r。並排與接點要 r=0，上下交叉要 r ≥ need（mu 是乘數）。兩側用同一條，來回解才會收斂
+ const SP=[],of=new Map,add=(A,Bs,k,need)=>{const q={A,B:Bs,k,need,mu:0};SP.push(q);for(const id of new Set([...A,...Bs].map(([m])=>chain[m])))if(C[id].deck)(of.get(id)||of.set(id,[]).get(id)).push(q)},res=q=>{let r=0;for(const [m,w] of q.A)r+=w*nz[m];for(const [m,w] of q.B)r-=w*nz[m];return r}
+ // 高度分不出誰上誰下時照圖資的層級；離兩條橋共用的點 50 m 內是匯合，不算
+ const near2=(i,j)=>{const a=chain[i],b=chain[j];for(const w of [-1,1])for(let k=i;chain[k]===a&&Math.abs(ns[k]-ns[i])<50;k+=w)if(nk[k]&&(at.get(nk[k])||[]).some(m=>chain[m]===b))return 1;return 0}
+ const XP=new Map;let nx0=0;for(const [i,L] of cross)for(const [j,u] of L){const b=C[chain[j]];let g=(nz[i]+nz[i-1])/2-nz[j-1]-(nz[j]-nz[j-1])*u;if(b.deck&&Math.abs(g)<2.5&&!near2(i,j)){const p=layer(i),q=layer(j);if(p!==null&&q!==null&&p!==q)g=(p>q?1:-1)*1.6}
+  if(!b.deck&&b.v<1.9||Math.abs(g)<(b.deck?1.5:2.5))continue;if(b.deck){const w=chain[i]*1e6+chain[j];(XP.get(w)||XP.set(w,[]).get(w)).push([nx[i],ny[i]]);if(g<0)continue}
+  const me=[[i-1,.5],[i,.5]],it=[[j-1,1-u],[j,u]],need=Math.max(b.deck&&layer(i)!==layer(j)?4.6:0,Math.min(Math.abs(g),TIGHT[i]||b.deck&&TIGHT[j]?4.4:b.deck?5.4:4.9));const k=b.deck?400:20,put=(k,m)=>g>0?add(me,it,k,m):add(it,me,k,m);put(k,need);if(!b.deck&&!TIGHT[i]&&g>0)put(400,Math.min(need,3.8));nx0++}
+ // 並排：兩邊邊緣疊到 0.3 m 以上、方向差 15 度內
+ let pairs=0;for(const c of decks){const id=chain[c.n0];for(let i=c.n0;i<c.n1;i++){const best=new Map,[dx,dy]=dir(c,i);for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)for(const j of DG.get(cell(nx[i]+a*40,ny[i]+b*40))||[]){const o=chain[j];if(o===id||C[o].v<c.v||C[o].v===c.v&&o<id)continue;const ex=nx[j]-nx[j-1],ey=ny[j]-ny[j-1],l2=ex*ex+ey*ey;if(l2<.01||Math.abs(ex*dx+ey*dy)<.96*Math.sqrt(l2))continue;const u=((nx[i]-nx[j-1])*ex+(ny[i]-ny[j-1])*ey)/l2;if(u<-.02||u>1.02)continue;const d=Math.hypot(nx[i]-nx[j-1]-ex*u,ny[i]-ny[j-1]-ey*u),w=c.v+C[o].v-d;if(w<.3||best.has(o)&&best.get(o)[2]>=w)continue;best.set(o,[j,Math.max(0,Math.min(1,u)),w])}
+   for(const [o,[j,u,w]] of best){const zj=nz[j-1]+(nz[j]-nz[j-1])*u,gz=Math.abs(nz[i]-zj);if(gz>4.6||(nz[i]-g0[i]<.8||zj-g0[j]<.8)&&gz>1.5)continue;const a=layer(i),b=layer(j);if(a!==null&&b!==null&&a!==b&&gz>1.5)continue
+    if((XP.get(id*1e6+o)||[]).some(q=>Math.hypot(q[0]-nx[i],q[1]-ny[i])<60))continue;if(LO[i]>-1e8&&HI[j]<1e8||HI[i]<1e8&&LO[j]>-1e8)continue;add([[i,1]],[[j-1,1-u],[j,u]],400*Math.min(1,w/1.2)*ld(1,i)+.01);pairs++}}
+  for(let i=c.n0;i<c.n1;i++)if(nk[i])for(const j of at.get(nk[i])||[])if(C[chain[j]].deck&&chain[j]>id&&Math.abs(nz[j]-nz[i])<3)add([[i,1]],[[j,1]],3e3)}
+ // 每條橋連同兩端外面幾個點（引道或平路，高度固定）一起解，接頭才不會折一下
+ const SQ=decks.map(c=>{const id=chain[c.n0],side=[0,1].map(k=>{const i=k?c.n1-1:c.n0,L=ext.find(L=>L.id===id&&L.end===k),e=ENDS.get(id)?.[k],o=[];let pin=0;if(L){pin=1;let l=0;for(let q=1;q<L.length&&o.length<4;q++){l+=gap(L,q);o.push([l,L[q][1]])}}else if(e&&e.z!==undefined&&!e.deck){pin=1;if(e.go&&Math.abs(nz[i]-nz[e.go[0]])<.4){const [j,d]=e.go,q=C[chain[j]];for(let a=j+d;a>=q.n0&&a<q.n1&&o.length<4;a+=d)o.push([Math.abs(ns[a]-ns[j]),nz[a]])}}return {pin,o}})
+  const a=side[0].o.reverse(),b=side[1].o,m=c.n1-c.n0;return {c,id,s:[...a.map(q=>ns[c.n0]-q[0]),...ns.slice(c.n0,c.n1),...b.map(q=>ns[c.n1-1]+q[0])],k0:a.length,fix:a.map(q=>q[1]),fix2:b.map(q=>q[1]),pin:side.map(q=>q.pin),mu:new Float64Array(m),mv:new Float64Array(m)}})
+ const was=nz.slice(),EV=90**4/2;let mv=0,rounds=0;const big=(a,b)=>Math.max(0,Math.min(6,a+b)),near1=a=>a>0?(1-a/3)**2:1
+ for(let it=0;it<90;it++){mv=0;rounds++;for(const Q of SQ){const {c,s,k0,id}=Q,n=s.length,t=new Float64Array(n),f=new Float64Array(n),z=new Float64Array(n),put=(q,F,v)=>{f[q]+=F;t[q]+=F*v};Q.fix.forEach((v,q)=>put(q,4e3,v));Q.fix2.forEach((v,q)=>put(n-Q.fix2.length+q,4e3,v))
+   for(let i=c.n0;i<c.n1;i++){const p=i-c.n0,q=p+k0,e=!p||i===c.n1-1;put(q,ld(1,i)+.01,was[i]);if(!p&&Q.pin[0]||i===c.n1-1&&Q.pin[1])put(q,4e3,was[i])
+    const l1=Math.max(LO[i],g0[i]+(e?0:.1)),h1=HI[i];const a=nz[i]-l1-Q.mu[p],b=h1-Q.mv[p]-nz[i];if(a<3)put(q,40*near1(a),nz[i]-Math.min(0,a));if(b<3)put(q,60*near1(b),nz[i]+Math.min(0,b))} // 快碰到上下限時先拉住，才不會一輪跳過頭、下一輪又跳回來
+   for(const q of of.get(id)||[]){const r=res(q);let d,k=q.k;if(q.need===undefined)d=-r;else{d=q.need+q.mu-r;if(d<=-3)continue;k*=near1(-d);d=Math.max(0,d)}for(const [m,w] of q.A)if(chain[m]===id)put(m-c.n0+k0,k*w,nz[m]+d);for(const [m,w] of q.B)if(chain[m]===id)put(m-c.n0+k0,k*w,nz[m]-d)}
+   for(let q=0;q<n;q++)t[q]/=f[q];solve(s,t,f,EV,z);for(let i=c.n0;i<c.n1;i++){const v=z[i-c.n0+k0];mv=Math.max(mv,Math.abs(v-nz[i]));nz[i]=v}}
+  for(const {c,mu,mv:mw} of SQ)for(let i=c.n0;i<c.n1;i++){const p=i-c.n0;mu[p]=big(mu[p],Math.max(LO[i],g0[i]+(!p||i===c.n1-1?0:.1))-nz[i]);if(HI[i]<1e8)mw[p]=big(mw[p],nz[i]-HI[i])}for(const q of SP)if(q.need!==undefined)q.mu=big(q.mu,q.need-res(q))
+  if(mv<.01)break}
+ // 接點收尾：同一個接點的幾座橋還差幾公分到幾十公分，取平均，差額沿橋順順帶掉（到下一個接點或 60 m 為止）
+ {const off=new Map,pinned=new Set;for(const Q of SQ){if(Q.pin[0])pinned.add(Q.c.n0);if(Q.pin[1])pinned.add(Q.c.n1-1)}
+  for(const [k,all] of at){if(!k)continue;const I=all.filter(i=>C[chain[i]].deck);if(I.length<2)continue;const top=Math.max(...I.map(i=>nz[i])),J=I.filter(i=>top-nz[i]<3);if(J.length<2)continue;let a=0,w=0;for(const i of J){const c=C[chain[i]],e=pinned.has(i)?1e6:i>c.n0&&i<c.n1-1?3:1;a+=nz[i]*e;w+=e}for(const i of J)off.set(i,a/w-nz[i])}
+  for(const i of pinned)if(!off.has(i))off.set(i,0)
+  for(const c of decks){const J=[];for(let i=c.n0;i<c.n1;i++)if(off.has(i))J.push([ns[i],off.get(i)]);if(!J.some(q=>Math.abs(q[1])>.002))continue;J.unshift([J[0][0]-60,0]);J.push([J.at(-1)[0]+60,0]);let q=1;for(let i=c.n0;i<c.n1;i++){while(q<J.length-1&&J[q][0]<ns[i])q++;const [s0,a]=J[q-1],[s1,b]=J[q],u=Math.max(0,Math.min(1,(ns[i]-s0)/(s1-s0||1)));nz[i]+=a+(b-a)*u*u*(3-2*u)}}}
+ LOW.set(LO);const addz=new Float32Array(N);for(const c of decks)for(let i=c.n0;i<c.n1;i++){const e=LO[i]-nz[i];if(!(e>.05))continue;const len=Math.max(30,e/.03);for(const w of [-1,1])for(let k=i;k>=c.n0&&k<c.n1;k+=w){const u=1-Math.abs(ns[k]-ns[i])/len;if(u<=0)break;addz[k]=Math.max(addz[k],e*u*u*(3-2*u))}} // 抬到下限的地方連前後一起順上去
+ let d1=0,d2=0;for(const c of decks)for(let i=c.n0;i<c.n1;i++){nz[i]=Math.max(nz[i],g0[i]+(i===c.n0||i===c.n1-1?0:.02),LO[i],nz[i]+addz[i]);const d=Math.abs(nz[i]-was[i]);if(d>.5)d1+=ld(10,i);d2=Math.max(d2,d)}
+ say('調順 並排點',pairs,'上下交叉',nx0,'改動超過 0.5 m 的長度',(d1/1e3).toFixed(1)+'km','最多',d2.toFixed(1)+'m','輪數',rounds,'末輪',mv.toFixed(3))}
+{let nb=0,up=0,sy=0;const S=u=>u*u*(3-2*u),UP=new Set,TR=new Set,XC=new Map; // XC：橋跨橋的地方，收尾抬高或壓低都要留住間距
+ for(const [i,L] of cross)for(const [j,u] of L)if(C[chain[i]].deck&&C[chain[j]].deck){const g=(nz[i]+nz[i-1])/2-nz[j-1]-(nz[j]-nz[j-1])*u;if(Math.abs(g)>2)for(const k of [i-1,i])(XC.get(k)||XC.set(k,[]).get(k)).push([j,u,Math.sign(g),Math.min(4.8,Math.abs(g))])}
+ const cap=k=>{let z=1e9;for(const [j,u,s,m] of XC.get(k)||[])if(s<0)z=Math.min(z,nz[j-1]+(nz[j]-nz[j-1])*u-m);return z},floor=k=>{let z=-1e9;for(const [j,u,s,m] of XC.get(k)||[])if(s>0)z=Math.max(z,nz[j-1]+(nz[j]-nz[j-1])*u+m);return z},
+ // 往兩端順順帶掉；那一端接平路的話在橋頭之前就帶完，不把橋頭一起抬離地面（太陡的由 steep 補）
+ lift=(i,z,sl=.03)=>{const c=C[chain[i]],e=z-nz[i];nz[i]=z;for(const w of [-1,1]){const E=ENDS.get(chain[i])[w>0?1:0],len=Math.max(sl>.03?12:30,Math.min(Math.abs(e)/sl,e>1&&E.z!==undefined&&!E.deck?Math.abs(ns[w>0?c.n1-1:c.n0]-ns[i]):1e9));for(let k=i+w;k>=c.n0&&k<c.n1;k+=w){const u=1-Math.abs(ns[k]-ns[i])/len;if(u<=0)break;const v=nz[k]+e*S(u);nz[k]=Math.max(g0[k],e>0?Math.max(nz[k],Math.min(v,cap(k))):Math.min(nz[k],Math.max(v,floor(k))))}}},
+ // 抬到這個高度，前後會不會頂到從上面跨過去的橋
+ room=(i,z,sl)=>{const c=C[chain[i]],e=z-nz[i],len=Math.max(sl>.03?12:30,Math.abs(e)/sl);for(const w of [-1,1])for(let k=i;k>=c.n0&&k<c.n1;k+=w){const u=1-Math.abs(ns[k]-ns[i])/len;if(u<=0)break;if(XC.has(k)&&nz[k]+Math.max(e*S(u),e-.138*Math.abs(ns[k]-ns[i]))>cap(k)+.4)return 0}return 1},
+ // 橋端被過軌高度頂起來、比相接的橋高：先把這一端降到過軌還夠高的最低處，相接的橋就不必整座跟著抬
+ drop=i=>{const c=C[chain[i]],w=i===c.n0?1:-1,J=k=>k!==i&&(at.get(nk[k])||[]).some(j=>C[chain[j]].deck&&chain[j]!==chain[i])?nz[k]:-1e9;let m=g0[i];for(let k=i;k>=c.n0&&k<c.n1&&Math.abs(ns[k]-ns[i])<90;k+=w)m=Math.max(m,Math.max(LOW[k],floor(k),J(k))-.13*Math.abs(ns[k]-ns[i]));if(m<nz[i])for(let k=i;k>=c.n0&&k<c.n1;k+=w)nz[k]=Math.max(g0[k],Math.min(nz[k],Math.max(m+.13*Math.abs(ns[k]-ns[i]),LOW[k],floor(k),J(k))));return nz[i]},
+ // 引道的起點跟著橋端走，差額在引道上順順帶掉；引道是為了避開軌道才抬的，改由橋端跟上
+ sync=()=>{let n=0;for(const L of ext){const c=C[L.id],i=L.end?c.n1-1:c.n0,e=nz[i]-L[0][1];if(Math.abs(e)<.02||Math.hypot(nx[L[0][0]]-nx[i],ny[L[0][0]]-ny[i])>1)continue;n++;if(e<0&&UP.has(L)){lift(i,L[0][1]);continue}const len=Math.max(30,Math.abs(e)/.03);let l=0;for(let k=0;k<L.length;k++){if(k)l+=gap(L,k);const u=1-l/len;if(u<=0)break;L[k][1]=Math.max(nz[L[k][0]],L[k][1]+e*S(u))}L[0][1]=nz[i]}return n}
+ // 車包會把超過 14% 的坡從低的那端抬起來，一列一列各自算；這裡先整條橋連引道一起抬好，列與列之間才不會錯開
+ const steep=()=>{let n=0;const by=new Map;for(const L of ext)(by.get(L.id)||by.set(L.id,[]).get(L.id)).push(L);for(const c of decks){const a=nz.slice(c.n0,c.n1);limit(c,by.get(chain[c.n0])||[]);if(a.some((z,q)=>nz[c.n0+q]-z>.02))n++}return n}
+ const settle=max=>{for(let it=0;it<max;it++){const bad=clash(1),ids=new Set;let tiny=0;const again=new Set;for(const [,,i,,L,k,T] of bad){const top=T+.03;if(L){if(!UP.has(L)&&!L.slice(1).some(q=>BLK.has(q[0])&&BLK.get(q[0])<=q[1]+.05)||again.has(L)){again.add(L);for(const a of [k-1,k])if(a)BLK.set(L[a][0],Math.max(top,BLK.get(L[a][0])??-1e9));ids.add(L.id);continue}
+    UP.add(L);for(const a of [k-1,k]){const e=top-L[a][1];if(e<=0)continue;let rest=.01,head=.01;for(let q=1;q<L.length;q++)if(q>a)rest+=gap(L,q);else head+=gap(L,q);L[a][1]=top;for(const w of [-1,1]){const len=Math.min(w>0?rest:head,Math.max(30,e/.03));let l=0;for(let q=a+w;q>=0&&q<L.length;q+=w){l+=gap(L,Math.max(q,q-w));if(l>=len)break;L[q][1]+=e*S(1-l/len)}}}tiny++;continue}for(const a of [i-1,i])if(top>nz[a])lift(a,top);ids.add(chain[i])}
+  for(const c of order)for(const i of [c.n0,c.n1-1])for(const j of at.get(nk[i])||[]){const q=C[chain[j]];if(q===c||!q.deck)continue;const d=nz[i]-nz[j];if(Math.abs(d)<.04||Math.abs(d)>8||Math.abs(d)>.3&&Math.max(nz[i]-g0[i],nz[j]-g0[j])<2)continue;if(d>1.5)drop(i);const lo=nz[i]<nz[j]?i:j,hz=Math.max(nz[i],nz[j]);const sl=[.03,.06,.1].find(q=>room(lo,hz,q));if(!sl)continue;lift(lo,hz,sl);if(Math.abs(d)>.3)ids.add(chain[lo]);tiny++;up++}
+  for(const L of ext){const [q,z]=L.at(-1),w=L.id+':'+L.end+':'+L[0][1].toFixed(1);if(z-nz[q]>.3&&!TR.has(w)){TR.add(w);ids.add(L.id)}} // 橋端被抬高後引道不夠長：重新落地
+  for(const id of ids){nb++;land(C[id])}const n=sync()+steep();sy+=n;if(!ids.size&&!tiny&&!n)break}};settle(12)
+ // 橋端或引道尾端離平路還差一截、前面又沒有路可以再延伸：往回把橋面順順壓下來
+ let low=0;for(const c of decks)for(const e of [0,1]){const i=e?c.n1-1:c.n0,X=ext.filter(L=>L.id===chain[i]&&L.end===e),J=at.get(nk[i])||[];if(J.some(j=>chain[j]!==chain[i]&&C[chain[j]].deck)||X.length>1)continue;const L=X[0],f=L?null:J.find(j=>!C[chain[j]].deck);if(!L&&f===undefined)continue;
+  const T=L?L.at(-1):0,d=L?T[1]-nz[T[0]]:nz[i]-nz[f];if(!(d>.08&&d<2))continue;const pts=[];let l=0;if(L)for(let k=L.length-1;k>=0;k--){if(k<L.length-1)l+=gap(L,k+1);pts.push([l,k,1,nz[L[k][0]]])}const l0=l;for(let k=i;k>=c.n0&&k<c.n1;k+=e?-1:1)pts.push([l0+Math.abs(ns[k]-ns[i]),k,0,Math.max(g0[k],LOW[k],floor(k))]);
+  const len=Math.max(30,d/.03),D=[];let ok=l0+c.len>len;for(const [q,k,r,lim] of pts){const u=1-q/len;if(u<=0)break;const z=r?L[k][1]:nz[k],w=d*S(u);if(z-w<lim-.05){if(q<.1){D.push([k,r,Math.min(w,z-lim)]);continue}ok=ok&&z-w>lim-.4;D.push([k,r,Math.max(0,Math.min(w,z-lim))])}else D.push([k,r,w])}
+  if(!ok)continue;const base=clash(1,[c],X).length;for(const [k,r,w] of D)if(r)L[k][1]-=w;else nz[k]-=w;if(clash(1,[c],X).length>base){for(const [k,r,w] of D)if(r)L[k][1]+=w;else nz[k]+=w;continue}low++}
+ settle(4);say('引道跟著橋端',sy,'尾端壓到路面',low)
  say('接點往上補齊',up)
  say('併入過軌抬高',nb,'剩',clash().length)}
 say('橋鏈',decks.length,JSON.stringify(st));if(globalThis.HI){HI.sort((a,b)=>b[0]-a[0]);console.log('過高鏈',HI.length);for(let i=0;i<HI.length;i+=Math.ceil(HI.length/24))console.log(HI[i].join(' '))}
@@ -414,6 +521,11 @@ const cover=[];for(const I of Ls){const lo=Math.min(...I.map(q=>q[0])),hi=Math.m
    if(!S.length){flush();continue}for(const [p,q] of S){if(!L.length||p>s0+.01){if(p>s0+.01)flush();L.length||L.push(at2(p))}L.push(at2(q));if(q<s1-.01)flush()}}
   flush()}
  say('補畫貼圖漏掉的路',(km/1e3).toFixed(1)+'km',cnt,'列，平交缺口',[...gaps.values()].reduce((a,b)=>a+b.length,0))}
+// 並排同高的橋：橋面重疊的地方護牆由程式執行時收掉（ride/runtime/modules/street/street.js 的 rails），一段牆只能整段收，所以這些地方改成 3.4 m 一點
+{const FG=new Map;let nf=0,add=0;for(const c of decks)for(let i=c.n0;i<c.n1;i++){if(!R.near(nx[i],ny[i],400))continue;let f=0;for(let a=-1;a<2&&!f;a++)for(let b=-1;b<2&&!f;b++)for(const j of DG.get(cell(nx[i]+a*40,ny[i]+b*40))||[]){if(chain[j]===chain[i])continue;const ex=nx[j]-nx[j-1],ey=ny[j]-ny[j-1],l2=ex*ex+ey*ey;if(l2<.01)continue;const u=((nx[i]-nx[j-1])*ex+(ny[i]-ny[j-1])*ey)/l2;if(u<-.05||u>1.05)continue;if(Math.hypot(nx[i]-nx[j-1]-ex*u,ny[i]-ny[j-1]-ey*u)<c.v+C[chain[j]].v+.3&&Math.abs(nz[i]-nz[j-1]-(nz[j]-nz[j-1])*u)<.8){f=1;break}}if(f){nf++;const k=cell(nx[i],ny[i]);(FG.get(k)||FG.set(k,[]).get(k)).push(i)}}
+ const flag=(x,y,r)=>{for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)for(const i of FG.get(cell(x+a*40,y+b*40))||[])if(Math.hypot(nx[i]-x,ny[i]-y)<r)return 1;return 0}
+ for(const t of M.values())roads.set(t,roads.get(t).map(k=>{if(!k||!(k[0]<0)||k.length<7)return k;const o=k.slice(0,4),z=(x,y)=>bz(ZN,t.E+x/4,t.N+y/4);for(let q=4;q<k.length;q+=3){const x0=k[q-3],y0=k[q-2],x1=k[q],y1=k[q+1],l=Math.hypot(x1-x0,y1-y0)/4,m=Math.ceil(l/3.4);if(m>1&&l<30&&flag(t.E+(x0+x1)/8,t.N+(y0+y1)/8,l/2+4)){const a=k[q-1]/10+z(x0,y0),b=k[q+2]/10+z(x1,y1);if(a===a&&b===b)for(let e=1;e<m;e++){const x=q2(x0+(x1-x0)*e/m),y=q2(y0+(y1-y0)*e/m);o.push(x,y,Math.max(0,q2((a+(b-a)*e/m-z(x,y))*10)));add++}}o.push(k[q],k[q+1],k[q+2])}return o}))
+ say('並排處加密',nf,'節點，多',add,'點')}
 // 鄰格貼邊的道路（只供種樹避讓）
 const side=new Map;for(const t of M.values())side.set(t,[]);for(const t of M.values())for(const k of roads.get(t)){if(!k)continue;const E=k[0]<0?3:2,m=(Math.abs(k[0])*.05+9)*4;for(let q=1;q+E<k.length;q+=E){const x0=Math.min(k[q],k[q+E]),x1=Math.max(k[q],k[q+E]),y0=Math.min(k[q+1],k[q+E+1]),y1=Math.max(k[q+1],k[q+E+1])
  for(let a=-1;a<2;a++)for(let b=-1;b<2;b++){if(!a&&!b)continue;if(a<0&&x0>m||a>0&&x1<5120-m||b<0&&y0>m||b>0&&y1<5120-m)continue;const o=M.get('E'+(t.i+a)+'_N'+(t.j+b));if(!o)continue;const f=z=>Math.round(z);side.get(o).push(E===3?[k[0],f(k[q]-a*5120),f(k[q+1]-b*5120),f(k[q+2]),f(k[q+E]-a*5120),f(k[q+E+1]-b*5120),f(k[q+E+2])]:[k[0],f(k[q]-a*5120),f(k[q+1]-b*5120),f(k[q+E]-a*5120),f(k[q+E+1]-b*5120)])}}}

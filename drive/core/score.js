@@ -60,17 +60,18 @@ export function timeScore(late) {
 
 const isStopSignal = (g) => !!g && (g.kmh === 0 || /^(r|red|stop)$/i.test(g.aspect));
 
-/** free：雪橇，只看停得準不準、有沒有打到招呼 */
-export function createScore({ run = {}, assist = 'standard', loco = false, free = false } = {}) {
+/** free：雪橇，只看停得準不準、有沒有打到招呼。from：中斷前 save() 存下來的 */
+export function createScore({ run = {}, assist = 'standard', loco = false, free = false, from = null } = {}) {
   const level = assist in MULTIPLIERS ? assist : 'standard';
   const multiplier = MULTIPLIERS[level];
   const tol = run.tolerance ?? TOLERANCE[run.system] ?? 2;
   const easy = level === 'easy', own = level === 'own', pedals = easy || own;   // 輕鬆看按煞車的早晚，上手看停在哪；配分一樣
   const order = pedals ? [...EASY.items, 'rules'] : ITEMS, weights = pedals ? EASY.weights : WEIGHTS;
-  const stops = [], met = { done: 0, total: 0, list: [], trains: [] };
-  let cur = null, prev = null, last = null, cap = 100, failed = false, distance = 0, t = 0, ended = false;
-  const lastHit = new Map();
-  let overFor = 0, calls = 0;
+  const stops = from?.stops ?? [], met = from?.met ?? { done: 0, total: 0, list: [], trains: [] };
+  let cur = from?.cur ? { ...from.cur, rules: new Map(from.cur.rules) } : null, prev = null, last = null, failed = false, ended = false;
+  let { cap = 100, distance = 0, t = 0, calls = 0 } = from ?? {};
+  const lastHit = new Map(from?.hits);
+  let overFor = 0;
 
   const near = (rest) => !!rest && !rest.red && Math.abs(rest.toStop) < NEAR;   // 在停車點附近停下來，不是等紅燈
   const newLeg = (snap) => ({
@@ -293,5 +294,7 @@ export function createScore({ run = {}, assist = 'standard', loco = false, free 
   /** 本週挑戰邊開邊看的：停好的站，和這一段開了幾秒 */
   const live = () => ({ stops, secs: cur && !cur.done && cur.t0 !== null ? cur.t1 - cur.t0 : 0 });
 
-  return { feed, event, live, stopResult: () => stops.at(-1) ?? null, froze: () => !!cur?.froze, result };
+  const save = () => ({ stops, met, cap, distance, t, calls, hits: [...lastHit], cur: cur && { ...cur, rules: [...cur.rules] } });
+
+  return { feed, event, live, save, stopResult: () => stops.at(-1) ?? null, froze: () => !!cur?.froze, result };
 }

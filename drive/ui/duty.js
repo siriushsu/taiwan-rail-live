@@ -46,8 +46,8 @@ export function dutyPicker({ dirId, date, byId, open, need, pick, lock, onDate }
 }
 
 /** 行控：停在紅燈前說等誰、要多久，開通了再說一聲。say(字, 樣子) 顯示、ring() 是無線電的聲音。list 是這趟等過的每一次 */
-export function createRadio({ run, say, ring, busy }) {
-  const log = createLog(), tell = (text, tone) => { ring(); say(text, tone, 110); };   // 句子長，又常在忙，留久一點
+export function createRadio({ run, say, ring, busy, waits }) {
+  const log = createLog(waits), tell = (text, tone) => { ring(); say(text, tone, 110); };   // 句子長，又常在忙，留久一點
   let owed = false;                                         // 停車的成績牌還在，先記著，收了再說
   return {
     list: log.list,

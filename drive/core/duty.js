@@ -259,8 +259,7 @@ export function onwards(service, dirId, from) {
 
 // ── 開車時的紀錄 ────────────────────────────────────────
 /** 這趟在紅燈前等過幾次。update 每格叫一次，剛停下來等回 'wait'、開通了回 'clear' */
-export function createLog() {
-  const list = [];
+export function createLog(list = []) {
   let stand = [], was = null;                               // stand：這一次停下來等過的
   return { list, update(snap) {
     const { red, t, leg } = snap, dt = was === null ? 0 : t - was;

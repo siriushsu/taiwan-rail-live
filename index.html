@@ -5622,6 +5622,9 @@ function rideCover(say, door) {
   h.classList.add('ride-cover');
 }
 if (RIDE_LITE) rideCover(RIDE_RELAY.say, RIDE_RELAY.door);
+// 分享出來的月台、列車（?platform=、?join=）：先蓋住地圖，開好就直接在那裡。開不起來也只蓋 20 秒
+const RIDE_LINK = !RIDE_RELAY && window.top === window && /[?&](platform|join)=/.test(location.search);
+if (RIDE_LINK) { rideCover('軌島'); setTimeout(function () { document.documentElement.classList.remove('ride-cover'); }, 20000); }
 // App 的車站面板直接開月台：沒有地圖可回，離開就通知 App
 if (RIDE_LITE && RIDE_RELAY.home.app) document.write('<script src="./ride/app/platform/app.js"><\/script>');
 </script>
@@ -6425,28 +6428,43 @@ const takeEarlyMore = (() => {
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
+        <li data-cl-of="sharehere1229"><span class="d">12/29</span><span>「到月台坐坐」和列車視角多了「分享」：把網址傳給別人，點開就直接站在那座月台，或坐上同一班車。</span></li>
+        <li data-cl-of="deadzone1229"><span class="d">12/29</span><span>開列車：停在無電區裡也開得出去了。放開煞車再加速，救援車會從後面慢慢推您出去。</span></li>
+        <li data-cl-of="favstar1229"><span class="d">12/29</span><span>地圖上的最愛星號，現在只標您收藏的那一站。收藏台鐵新莊，北捷的新莊就不會跟著有星。</span></li>
+        <li data-cl-of="metrofix1229"><span class="d">12/29</span><span>捷運即時列車修正：機場捷運的車原本比實際慢約兩分鐘，現在對準了；淡海輕軌恢復照即時位置走；台中捷運北屯總站到四維國小，兩個方向各走各的軌道，不再疊在一起。</span></li>
         <li data-cl-of="parked1229"><span class="d">12/29</span><span>列車視角和開列車：台鐵約七十個車站的側線，看得到停著的機車、客車和貨車了。有七處照實際停放的舊車擺，其他每天隨機換。</span></li>
         <li data-cl-of="traindesign1229"><span class="d">12/29</span><span>機務段可以自己設計一列車了：車頭、車身、車窗、車門、塗裝、編組和座椅都能選。取好名字，就能開上地圖，或坐進駕駛座自己開（需要通行證）。</span></li>
         <li data-cl-of="freight1229"><span class="d">12/29</span><span>開列車能拉台灣的貨車了：石斗車、水泥斗車、穀斗車、篷車、平車和篷守車，選機車頭就能掛。貨物列車到站不開門、不廣播。機務段的機車頭也能改掛貨車。</span></li>
         <li data-cl-of="towers1229"><span class="d">12/29</span><span>地景地圖和列車視角：全台大樓照各地照片重畫，住宅、辦公、玻璃大樓看得出差別。車站前補上招牌、屋頂看板和水塔。</span></li>
-        <li data-cl-of="drivesay1228"><span class="d">12/29</span><span>開列車的評等分得更細了：優下面有甲上上、甲上、甲、甲下，一路排到丁。每趟開完還會給一句評語，開得好會誇，開不好會虧你，分享成績時也會帶上。</span></li>
-        <li data-cl-of="ninetracks1229"><span class="d">12/29</span><span>列車視角和開列車：有二十個台鐵車站，列車原本停在沒有月台的股道，現在改停實際靠月台的那一股。</span></li>
-        <li data-cl-of="driveweek1229"><span class="d">12/29</span><span>開列車的「本週挑戰」從 1/4 起一週三題，大多要自己拉把手：比停得準、到站準時、開得快、端水不灑。每題前十名可以領點數，得名時先登入，換手機也領得到。</span></li>
-        <li data-cl-of="drivefinish1229"><span class="d">12/29</span><span>開列車的任務開到終點就結算，公布名次、恭喜和評語；任務條件和杯子裡的水，開車時都看得到。時間最多能加快到 8 倍，電腦按 → 加快、← 放慢。</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
       <details class="foot-more">
         <summary>完整更新歷史（依主題分類）</summary>
         <ul class="foot-list">
+        <li data-cl="incidentfollow1229"><span class="d">12/29</span><span>「回報事故」：你跟著的那班車，就算誤點讓地圖上的位置差了好幾公里，現在也選得到。人在車上移動時，會直接先填好那班車。</span></li>
+        <li data-cl="sharehere1229"><span class="d">12/29</span><span>「到月台坐坐」和列車視角多了「分享」：把網址傳給別人，點開就直接站在那座月台，或坐上同一班車。</span></li>
+        <li data-cl="platcross1229"><span class="d">12/29</span><span>到月台坐坐（台鐵）：車停在另一座月台時，下方會寫明，按「去另一座月台」就能過去搭車。平鎮、中洲、板橋、鳳山、美術館、南港有些班次看不到車或上不了車，也修好了。</span></li>
+        <li data-cl="drivecard1229"><span class="d">12/29</span><span>開列車的今日任務和本週挑戰，開到終點就會出成績，沒停準也不用再往前挪。每一趟開完都有一張直式成績圖，在手機和電腦都能分享或下載。Android App 要等下一版才能下載。</span></li>
+        <li data-cl="drivesignal1229"><span class="d">12/29</span><span>開列車：台鐵沿線和輕軌路口的號誌，上方多了放大的燈牌，遠遠就看得到是什麼燈。不想看的話，按「暫停」就能關掉。</span></li>
+        <li data-cl="drivetwohands1229"><span class="d">12/29</span><span>開列車：用手機按住「前進」或「煞車」時，另一隻手也能轉視角、換視角、按「快轉」了。</span></li>
+        <li data-cl="deadzone1229"><span class="d">12/29</span><span>開列車：停在無電區裡也開得出去了。放開煞車再加速，救援車會從後面慢慢推您出去。</span></li>
+        <li data-cl="favstar1229"><span class="d">12/29</span><span>地圖上的最愛星號，現在只標您收藏的那一站。收藏台鐵新莊，北捷的新莊就不會跟著有星。</span></li>
+        <li data-cl="roam1229"><span class="d">12/29</span><span>「開列車」多了「一直開」：環島可以一圈接一圈，放開「前進」會維持車速，想停才按煞車。什麼車都能開上任何一條路線，文湖線的車也能開去臺東。</span></li>
+        <li data-cl="driveresume1229"><span class="d">12/29</span><span>開列車開到一半畫面不見、或跳回地圖，再打開會從原地接著開，時間和成績都留著。開久了越來越吃力的問題也修了，手機比較不會中途跳掉。</span></li>
+        <li data-cl="walkon1229"><span class="d">12/29</span><span>「到月台坐坐」：走到一半再點別的地方，畫面原本會暗一下、人直接跳過去，現在會接著走過去。想馬上到，按「直接到」。</span></li>
+        <li data-cl="afrhills1229"><span class="d">12/29</span><span>列車視角和開列車：阿里山林鐵沿線的地面改回原本的山坡，列車不再像開在一道長長的土堤上。平交道的路順著山坡接到軌道，等車的人也站回路面上。</span></li>
+        <li data-cl="metrofix1229"><span class="d">12/29</span><span>捷運即時列車修正：機場捷運的車原本比實際慢約兩分鐘，現在對準了；淡海輕軌恢復照即時位置走；台中捷運北屯總站到四維國小，兩個方向各走各的軌道，不再疊在一起。</span></li>
+        <li data-cl="brgap1229"><span class="d">12/29</span><span>文湖線尖峰時間，兩台車黏在一起走的情形少很多了。</span></li>
         <li data-cl="platkeep1229"><span class="d">12/29</span><span>「到月台坐坐」：手機跑得比較慢，或切到別的 App 再回來時，有些捷運站的月台地板會整片不見，或冒出多餘的屋頂和欄杆，修好了。</span></li>
         <li data-cl="c35station1229"><span class="d">12/29</span><span>地景地圖：高雄輕軌凱旋武昌站換成照實際樣子做的車站，月台、坡道、欄杆和雨棚都有了。模型由一位網友製作提供，謝謝！</span></li>
         <li data-cl="parked1229"><span class="d">12/29</span><span>列車視角和開列車：台鐵約七十個車站的側線，看得到停著的機車、客車和貨車了。有七處照實際停放的舊車擺，其他每天隨機換。</span></li>
+        <li data-cl="ownkind1229"><span class="d">12/29</span><span>機務段：自己設計車體的列車開上地圖後，跟車卡會寫「自己設計的電聯車」這類車種，不再寫參考車款的名字。改了車身長短，「開起來會怎樣」的數字也會跟著更新。</span></li>
         <li data-cl="traindesign1229"><span class="d">12/29</span><span>機務段可以自己設計一列車了：車頭、車身、車窗、車門、塗裝、編組和座椅都能選。取好名字，就能開上地圖，或坐進駕駛座自己開（需要通行證）。</span></li>
         <li data-cl="freight1229"><span class="d">12/29</span><span>開列車能拉台灣的貨車了：石斗車、水泥斗車、穀斗車、篷車、平車和篷守車，選機車頭就能掛。貨物列車到站不開門、不廣播。機務段的機車頭也能改掛貨車。</span></li>
         <li data-cl="towers1229"><span class="d">12/29</span><span>地景地圖和列車視角：全台大樓照各地照片重畫，住宅、辦公、玻璃大樓看得出差別。車站前補上招牌、屋頂看板和水塔。</span></li>
         <li data-cl="drivesay1228"><span class="d">12/29</span><span>開列車的評等分得更細了：優下面有甲上上、甲上、甲、甲下，一路排到丁。每趟開完還會給一句評語，開得好會誇，開不好會虧你，分享成績時也會帶上。</span></li>
-        <li data-cl="driveshare1228"><span class="d">12/29</span><span>開列車的「挑戰」開到終點後按「分享成績」，會做成一張直式圖片：你開的車停在月台邊，下面寫著到站、總分和評等。App 裡目前還是分享文字。</span></li>
+        <li data-cl="driveshare1228"><span class="d">12/29</span><span>開列車的「挑戰」開到終點後按「分享成績」，會做成一張直式圖片：你開的車停在月台邊，下面寫著到站、總分和評等。</span></li>
         <li data-cl="ninetracks1229"><span class="d">12/29</span><span>列車視角和開列車：有二十個台鐵車站，列車原本停在沒有月台的股道，現在改停實際靠月台的那一股。</span></li>
         <li data-cl="driveweek1229"><span class="d">12/29</span><span>開列車的「本週挑戰」從 1/4 起一週三題，大多要自己拉把手：比停得準、到站準時、開得快、端水不灑。每題前十名可以領點數，得名時先登入，換手機也領得到。</span></li>
         <li data-cl="drivefinish1229"><span class="d">12/29</span><span>開列車的任務開到終點就結算，公布名次、恭喜和評語；任務條件和杯子裡的水，開車時都看得到。時間最多能加快到 8 倍，電腦按 → 加快、← 放慢。</span></li>
@@ -6455,8 +6473,10 @@ const takeEarlyMore = (() => {
         <li data-cl="blackorange1228"><span class="d">12/29</span><span>車庫和開列車：黑橘塗裝的 E405 電力機車和它拉的客車，改用車種名稱。車款和收集進度都沒變。</span></li>
         <li data-cl="platformtra1228"><span class="d">12/29</span><span>「到月台坐坐」的台鐵再補 192 站（瑞芳、羅東、集集線等），有停車的站都照實際月台和站房位置蓋了，站房隔間和地下道深度多半是推估。反方向來的車有幾站停錯月台，也修好了。</span></li>
         <li data-cl="krtcplat1229"><span class="d">12/29</span><span>「到月台坐坐」：高捷哈瑪星、前金、岡山車站等 7 站，出口的位置原本整個相反，改正了。捷運和台鐵有些車站的長椅擺在樓梯口上，也移開了。</span></li>
+        <li data-cl="roads1229"><span class="d">12/29</span><span>列車視角和開列車沿路的馬路、高架橋全台重整：安坑輕軌快到陽光運動公園時，馬路不再冒到鐵軌上；並排的高架橋一樣高，路也不再彎彎扭扭。</span></li>
         <li data-cl="soffit1229"><span class="d">12/29</span><span>「到月台坐坐」：板橋、永春、公館等四十多個地下捷運站，天花板邊原本有一塊全黑，亮面地板上也照出黑影，修好了。</span></li>
         <li data-cl="trawait1228"><span class="d">12/29</span><span>「到月台坐坐」：用手機搭台鐵時，上車、下車的等待變短了。</span></li>
+        <li data-cl="parenname1229"><span class="d">12/29</span><span>開列車的成績頁：用 iPhone 看時，「新城 (太魯閣)」這類站名會從括號中間斷成兩行，修好了。</span></li>
         <li data-cl="rankname1228"><span class="d">12/29</span><span>開列車排行榜的名字可以自己選了：挑一個詞，再填 1 到 999 的號碼，例如「阿里山車長 307」。也可以隨機抽，一樣不用登入。</span></li>
         <li data-cl="mainstations1228"><span class="d">12/29</span><span>列車視角和開列車：台鐵主線 146 個小站的月台、雨棚和天橋照實景重畫，好幾站的停靠月台也改到正確的一側。</span></li>
         <li data-cl="drivebtn1228"><span class="d">12/29</span><span>「開車」鈕都補上了：聖誕老人雪橇、山海號、平原號、自製列車，在地圖上點開或正在坐，都能直接接著開。</span></li>
@@ -7423,7 +7443,7 @@ const takeEarlyMore = (() => {
     <details class="foot-box">
       <summary><span>資料來源與授權</span></summary>
       <ul class="foot-list">
-        <li><span class="d">台鐵</span><span>台鐵官方 OpenData（ods.railway.gov.tw）——每日時刻表、車站基本資料、車種代碼表，依「政府資料開放授權條款」使用</span></li>
+        <li><span class="d">台鐵</span><span>台鐵官方 OpenData（ods.trc.com.tw）——每日時刻表、車站基本資料、車種代碼表，依「政府資料開放授權條款」使用</span></li>
         <li><span class="d">高鐵・捷運</span><span>交通部運輸資料流通服務平臺（TDX）——高鐵、北捷／機捷／新北捷（淡海・安坑・三鶯）／中捷／高捷（含輕軌）的路線幾何、站序、逐班時刻表與班距資料，依 TDX《資料授權利用條款》使用<br><a href="https://tdx.transportdata.tw/term" target="_blank" rel="noopener noreferrer"><img src="assets/tdx-logo.svg" alt="TDX 運輸資料流通服務標章 / Transport Data eXchange" width="184" height="34" style="display:block;max-width:100%;height:auto;margin-top:6px"></a></span></li>
         <li><span class="d">即時</span><span>台鐵即時誤點與車站地址介接交通部 TDX 平臺（TrainLiveBoard／Station，每分鐘更新）</span></li>
         <li><span class="d">北捷</span><span>臺北捷運各線與環狀線的秒級到站倒數取自臺北大眾捷運股份有限公司「臺北捷運 API」（會員申請制），依「政府資料開放授權條款」使用</span></li>
@@ -8542,7 +8562,7 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1224g：列車視角的車外視角擴到全部有車內的車款（台鐵、高鐵、捷運、輕軌、林鐵），塗裝、座椅、乘客、車燈與窗光跟車內一致。
 // v1224h：列車視角沿線的汽機車、道路與夜間街景、橋端接好、環島車進出臺北；車站標記整理；捷運停車點對到月台；高鐵當天加開班次依官網公告自動補班；軌道淡化也畫轉乘環。
 // v1225a：護照的巡軌島民稱號、路線完乘寫出還差哪一段；海風號改認冬季車次；列車視角車外視角補三款、林鐵與雪橇進場先對時；手機記憶體不夠時列車視角改用只載一個系統的頁面；列車視角的海風號與山嵐號、捷運與輕軌停車點；地景地圖臺中重蓋；列車視角沿線街景第四輪。
-const BUILD = 'v1229b';
+const BUILD = 'v1229c';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -9932,7 +9952,7 @@ const Cartography = (() => {
     }
     const alpha=c.cp.detailOpacity??1;
     if(alpha<=0)return true;
-    const fav=c.isFav||isFavStationName(sib.name);
+    const fav=c.isFav||isFavStationName(sib.name,sib.sys);
     const title=(fav?'★ ':'')+stationName(name,'tra_sched');
     // 板橋的入站方向呈斜角。固定沿法線多留一段距離，旋轉時跟著軌道轉，放大後收回。
     const far=Math.max(0,Math.min(1,(12.45-zoom)/1.25));
@@ -10118,7 +10138,7 @@ const RailStationLayout=(()=>{
     const opacity=cp.detailOpacity??1;
     if(!opacity)return true;
     const step=matchMedia(MOBILE_MQ).matches?19:17;
-    const width=rows.some(([st])=>isFavStationName(st.name))?72:56;
+    const width=rows.some(([st])=>isFavStationName(st.name,st.metroSysId||st.sys))?72:56;
     const height=step*rows.length;
     const w=cv.width/state.dpr,h=cv.height/state.dpr;
     // 三個系統同欄排列，原地的站點與軌道繼續顯示。
@@ -10135,7 +10155,7 @@ const RailStationLayout=(()=>{
       ctx.beginPath();ctx.moveTo(a.x+dir*12,a.y-4);ctx.lineTo(a.x+dir*36,y+height/2);ctx.stroke();
       ctx.globalAlpha=opacity;
       for(const [i,[st,mark,fill]] of rows.entries()){
-        const cy=y+step*(i+.5),name=stationName(st.name,st.metroSysId||st.sys),fav=isFavStationName(st.name);
+        const cy=y+step*(i+.5),name=stationName(st.name,st.metroSysId||st.sys),fav=isFavStationName(st.name,st.metroSysId||st.sys);
         labelBoxes.push({l:x-1,r:x+width,t:cy-step/2,b:cy+step/2,name,st,opacity,isFav:fav,systemTag:mark});
         ctx.beginPath();ctx.roundRect(x,cy-6.75,13.5,13.5,3);
         ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle='#fffdf6';ctx.lineWidth=1.25;ctx.stroke();
@@ -15591,7 +15611,7 @@ function ownTrainHost() {
     systemData, stnClassMap: () => state.stnClassMap, classOf: ownTrainClassOf, buildProfile,
     catalog: () => window.RailGarageCatalog,
     owned: modelId => MyTrainPlan.familyStatus((window.RailGarageCatalog?.[modelId] || {}).family) === 'drivable',
-    simSec: () => state.simSec, fmtHM, stationName, trainTypeName,
+    simSec: () => state.simSec, fmtHM, stationName, trainTypeName, bodyKind: ownBodyKind,
     onDepart: ownTrainFormDone,
     // 面板掛在既有 #followPanel 裡:收合(.fp-min)、手機定位、結束跟車(#fpEnd)全部沿用真車那一套
     mountNode: () => document.getElementById('followPanel'),
@@ -15896,6 +15916,8 @@ function ownTrainPlan(train) {
 }
 // 地圖上的車跟著機務段的設計換裝(沒設計過是 null)。
 function ownTrainDesignOf(id) { const it = MyTrainYard.find(MyTrainYard.load(), id); return it && it.design; }
+// 車體也是自己設計的,車種寫這個,不寫底款的名字。
+function ownBodyKind(own) { return t(own.kind === 'loco' ? '自己設計的機車頭列車' : own.power === 'diesel' ? '自己設計的柴聯車' : own.rail === 'hsr' ? '自己設計的高速列車' : '自己設計的電聯車'); }
 // 親手趟的那一台:同一筆排班,發車時間換成按下去那一刻。
 function ownTrainRunRecord(train, run, result = ownTrainPlan({ ...train, depSec: run.dep })) {
   if (!result.ok) return null;
@@ -16826,7 +16848,7 @@ function drawFreq(w, h) {
     if (!state.visible.has(ln.id) || !ln.pts) return;
     ln.pts.forEach((p, idx) => {
       if (!inView(p)) return;
-      const isFav = isFavStationName(ln.stations[idx].name);
+      const isFav = isFavStationName(ln.stations[idx].name, freqSysIdOf(ln));
       const phase=RailStationLayout.phase(ln,idx,isFav,z-ML_Z);
       if (phase ? phase.alpha>0 : ((showStation || (isFav && z >= 11.5)) && inView(p))) freqLabels.push({phase,
         p: metroLabelPoint(ln, idx, p), name: stationName(ln.stations[idx].name, ln._sys), isFav,
@@ -17257,7 +17279,7 @@ function drawDecoBase(w, h) {
     if (offLine(ln)) continue; // 整條離屏:連站點都不必逐點測
     ln.pts.forEach((p, idx) => {
       if (!inView(p)) return;
-      const isFav = isFavStationName(ln.stations[idx].name);
+      const isFav = isFavStationName(ln.stations[idx].name, freqSysIdOf(ln));
       const phase=RailStationLayout.phase(ln,idx,isFav,z-ML_Z);
       if (phase ? phase.alpha>0 : (showStation || (isFav && z >= 11.5))) decoLabels.push({phase,
         p: metroLabelPoint(ln, idx, p), name: stationName(ln.stations[idx].name, ln._sys), isFav,
@@ -17354,8 +17376,9 @@ function drawDecoLabels() {
 function drawMetroLabels(items) {
   if(RailStationLayout.enabled())return RailStationLayout.metro(items);
   const drawn = new Map(), near = M.raw.getZoom() >= 14;
-  for (const { p, name, pa, pb, isFav, st } of items) {
-    const id = p._hub || name, twin = drawn.get(id);
+  // 收藏的先寫:十四張在環狀線和安坑線各有一站,星號不能被沒收藏的那站擋掉
+  for (const { p, name, pa, pb, isFav, st } of [...items].sort((a, b) => b.isFav - a.isFav)) {
+    const id = p._hub || isFav + '|' + name, twin = drawn.get(id);
     if (twin && (!near || Math.hypot(twin.x - p.x, twin.y - p.y) < 60)) continue; // 同 RailStationLayout.metro
     drawn.set(id, p);
     let a = RailStationLayout.airportAnchor(p, st, null, isFav) || sideLabelAnchor(p, pa, pb, 18) || { x: p.x, y: p.y };
@@ -17636,7 +17659,7 @@ function glPlaceDedupInputs() {
   const sched = state.mode === 'sched';
   return [sched, sched ? state.schedStations : state.lines, sched && state.deco ? state.decoLines : null,
     sched ? '' : (state.lines || []).filter(ln => state.visible.has(ln.id)).map(ln => ln.id).join(','),
-    [..._favStNames].join(',')];
+    [..._favStKeys].join(',')];
 }
 function glPlaceDedupClause() {
   const groups = new Map();
@@ -17648,11 +17671,11 @@ function glPlaceDedupClause() {
   if (state.mode === 'sched') {
     for (const st of state.schedStations || []) {
       const lz = TIER_STYLE[st.tier == null ? 4 : st.tier].lz;
-      add(st.name, st.lat, st.lon, isFavStationName(st.name) ? Math.max(0, lz - 1.5) : lz);
+      add(st.name, st.lat, st.lon, isFavStationName(st.name, st.sys) ? Math.max(0, lz - 1.5) : lz);
     }
   }
   const lines = state.mode === 'sched' ? (state.deco && state.decoLines) || [] : (state.lines || []).filter(ln => state.visible.has(ln.id));
-  for (const ln of lines) for (const st of ln.stations || []) add(st.name, st.lat, st.lon, isFavStationName(st.name) ? 11.5 : 13);
+  for (const ln of lines) for (const st of ln.stations || []) add(st.name, st.lat, st.lon, isFavStationName(st.name, freqSysIdOf(ln)) ? 11.5 : 13);
   const used = new Set([PLACE_DEDUP_TAG]), branches = [[PLACE_DEDUP_TAG], false], tails = [];
   const nameExpr = ['coalesce', ['get', 'name:nonlatin'], ['get', 'name:zh'], ['get', 'name'], ['get', 'name:latin']];
   for (const [k, g] of groups) {
@@ -17808,7 +17831,7 @@ function drawSched(w, h, paintDecoTrains) {
     const cp = mapDetailPoint(schedStationPoint(st));
     if (!inView(cp)) continue;
     const tier = st.tier == null ? 4 : st.tier;
-    const isFav = isFavStationName(st.name);
+    const isFav = isFavStationName(st.name, st.sys);
     if (z >= 10 || tier <= 2 || isFav) drawStationIcon(cp, tier);
     labelCands.push({ cp, st, tier, isFav });
   }
@@ -17866,7 +17889,7 @@ function drawSched(w, h, paintDecoTrains) {
   // 列車沿軌道跑就壓不到字,標籤與車號牌位置都固定不動(對列車做避讓會讓牌亂跳,已撤)
   ctx.textAlign = 'center';
   labelCands.sort((a, b) => (b.isFav ? 1 : 0) - (a.isFav ? 1 : 0) || a.tier - b.tier);
-  const drawnNames = new Set();
+  const drawnNames = new Set(), favNames = new Set(); // favNames:同名站裡目前只有收藏站寫過的
   const sysLabelOf = st => t((state.systems.find(x => x.id === st.sys) || {}).label || '');
   // 去重鍵=實際要畫的字串:共構展開時「新竹・高鐵」(六家旁)與台鐵縱貫線「新竹」是兩個不同實體站,
   // 純站名去重會讓後者把前者吃掉(桌機寬視野同框時);z<11 不展開,回到「一個名字只標一次」
@@ -17879,8 +17902,11 @@ function drawSched(w, h, paintDecoTrains) {
     const t = TIER_STYLE[c.tier];
     const key = labelTextOf(c.st);
     const effLz = c.isFav ? Math.max(0, t.lz - 1.5) : t.lz;
-    if (z < effLz || drawnNames.has(key)) continue;
+    if (z < effLz) continue;
+    // 同名只標一次。寫過的那站若是收藏,別處的同名站照樣寫,桃園高鐵站有星不會讓台鐵桃園站沒名字
+    if (drawnNames.has(key) && (!favNames.has(key) || (c.st._co || []).some(s => isFavStationName(s.name, s.sys)))) continue;
     drawnNames.add(key);
+    if (c.isFav) favNames.add(key); else favNames.delete(key);
     const near = z - ML_Z >= 14, home = RailStationLayout.anchor(c,stationLabelAnchor(c.cp,c.st,t),z-ML_Z);
     let a = near ? clearStationAnchor(c.cp, home, [key], t.f) : home;
     if (c.st._co && z >= 11) {
@@ -17898,7 +17924,7 @@ function drawSched(w, h, paintDecoTrains) {
         if (drawnNames.has(sk)) continue;
         drawnNames.add(sk);
         dy += 14;
-        const sibFav = isFavStationName(sib.name);
+        const sibFav = isFavStationName(sib.name, sib.sys);
         tryLabel(a.x, a.y + dy, sk, TIER_STYLE[sib.tier == null ? 4 : sib.tier].f, 3, c.cp.detailOpacity, sibFav, sib);
       }
     } else {
@@ -18276,20 +18302,28 @@ function drawFollowMarker(p, tr) {
 }
 
 let labelBoxes = [], stationMarks = []; // 這一幀畫了哪些站名、哪些車站標記（中心與半徑）
-let _favStNames = new Set(), _favStLoaded = false;
+// 收藏車站的比對鍵「系統|站名」:星號只給收藏的那個系統,同名的別家車站(台鐵新莊／北捷新莊)不標
+let _favStKeys = new Set(), _favStLoaded = false;
 function refreshFavStationNames() {
-  _favStNames.clear(); _favStLoaded = true;
+  _favStKeys.clear(); _favStLoaded = true;
   if (typeof loadFavStations === 'function') {
     for (const f of loadFavStations()) {
-      if (f && f.name) _favStNames.add(f.name.replace(/臺/g, '台'));
+      if (!f || !f.name) continue;
+      // 捷運收藏一律存 'metro',真正的系統在 metroSysId;舊資料與 App 同步來的沒有那欄(App 的林鐵也存成 'metro'),
+      // 就算台鐵高鐵以外的每一家。連 sys 都沒有的只比站名
+      const sys = f.sys === 'metro' ? f.metroSysId || 'metro' : f.sys || '';
+      _favStKeys.add(sys + '|' + f.name.replace(/臺/g, '台'));
     }
   }
-  return _favStNames;
+  return _favStKeys;
 }
-function isFavStationName(name) {
+// sys 是真正的系統代碼(tra_sched、mrt…),不是 freq／deco 這種畫法代碼
+function isFavStationName(name, sys) {
   // 用「載過沒」而不是「有沒有東西」判斷:沒有最愛的人 size 恆 0,否則每站每幀都重讀 localStorage 再 JSON.parse
   if (!_favStLoaded && typeof loadFavStations === 'function') refreshFavStationNames();
-  return !!name && _favStNames.has(name.replace(/臺/g, '台'));
+  if (!name || !_favStKeys.size) return false;
+  const k = '|' + name.replace(/臺/g, '台');
+  return _favStKeys.has(sys + k) || _favStKeys.has(k) || (sys !== 'tra_sched' && sys !== 'thsr_sched' && _favStKeys.has('metro' + k));
 }
 function tryLabel(x, y, name, font, halo, opacity = 1, isFav = false, st = null) {
   if (opacity <= 0) return;
@@ -19893,6 +19927,7 @@ function userDataCleanValue(kind, value) {
     const out = { name, lat, lon, sys: String(v.sys || 'metro').slice(0, 40) };
     if (v.group != null) out.group = String(v.group).slice(0, 40);
     if (v.label != null) out.label = String(v.label).slice(0, 120);
+    if (v.metroSysId != null) out.metroSysId = String(v.metroSysId).slice(0, 40); // 少了它,台北與台中的市政府分不出來
     v = out;
   } else if (kind === 'rides') {
     v.train = String(v.train == null ? '' : v.train).trim();
@@ -23356,7 +23391,7 @@ function loadSystem(sys) {
         '祝山線觀日列車（車次 97/98）沒有固定時刻表，開車時間每天隨日出調整、於乘車前一日 16:30 才由林鐵公告；畫面依官方「祝山觀日平台日出時間概況表」推算（去程約日出前 72 分發車，以 2026/7/19 官方公告 04:20 校準），班次列標「推算」，實際發車以林鐵當日公告為準。' +
         '本線常因天候、維修而調整或停駛，實際開行與購票請以林業及自然保育署阿里山林業鐵路及文化資產管理處公告為準。點地圖上的車站可看即將停靠的班次。')
       : sys.live
-      ? ('資料來源：台鐵官方 OpenData（ods.railway.gov.tw）每日時刻表' + (sys.data.date ? '（' + sys.data.date + '）' : '') +
+      ? ('資料來源：台鐵官方 OpenData（ods.trc.com.tw）每日時刻表' + (sys.data.date ? '（' + sys.data.date + '）' : '') +
         '，共 ' + state.trains.length + ' 車次；即時誤點資料介接「交通部TDX平臺」（每分鐘更新，回到現在時刻自動套用）。' +
         '列車依真實時刻表運行，沿實際路線經過中途各站（少數支線區段為直線近似）。點地圖上的車站可看即將停靠的班次。' +
         // 打包的班表是預抓快照,官方之後停駛的車我們原本會照畫;現在開機時對一次官方今日名冊把它們拿掉。
@@ -28052,7 +28087,7 @@ function ownTrainOnRoad(id) { return state.myTrains.find(r => r._ownBase === id)
 function ownTrainDepotRow(train, today, item, n) {
   const cat = window.RailGarageCatalog?.[train.modelId], parked = !!train.parked, own = item && item.design && item.design.body, block = parked ? (PLUS_ENABLED && !plusIsActive() ? 'pass_required' : 'parked') : ownTrainHandBlock(train), out = block === 'out';
   const row = {
-    n, id: train.id, name: train.name, modelId: cat ? train.modelId : null, kind: own ? t(own.kind === 'loco' ? '自己設計的機車頭列車' : own.power === 'diesel' ? '自己設計的柴聯車' : own.rail === 'hsr' ? '自己設計的高速列車' : '自己設計的電聯車') : cat ? t(cat.name) : '', parked, design: item ? item.design : null, own: !!own,
+    n, id: train.id, name: train.name, modelId: cat ? train.modelId : null, kind: own ? ownBodyKind(own) : cat ? t(cat.name) : '', parked, design: item ? item.design : null, own: !!own,
     state: out ? 'out' : 'home', first: train.firstDay ? train.firstDay.replaceAll('-', '/') : parked ? '' : today.replaceAll('-', '/'), firstToday: train.firstDay === today,
     stats: MyTrainPlan.fleetStats(train, today, nowSecOfDay()), meetsWait: train.legs[train.legs.length - 1]?.meets === null, earned: train.earned, look: train.look, base: ownTrainBasePlate(train),
     issue: state.ownTrainIssues[train.id]?.reason || null, block,
@@ -39030,8 +39065,18 @@ async function pollTrtcLive() {
   updateMetroBadge();
 }
 
+// 機捷的倒數要從來源時刻（列上的 su＝TDX SrcUpdateTime）起算，不補半分鐘：2026-12-29 早上 16,208 筆對桃捷官網
+// 逐車實際離站，su＋整分倒數的中位差 5 秒、八成在 ±50 秒內。從收到的當下起算還要多算資料在路上的時間
+// （來源約 45 秒＋快取最長約 100 秒），列車會被校正到慢兩分鐘。沒有 su（舊快取）回 null，呼叫端照舊算。
+function tymcSourceEpoch(rows) {
+  let at = null;
+  for (const row of rows || []) { const v = metroSourceEpoch(row && row.su); if (v != null && (at == null || v > at)) at = v; }
+  return at;
+}
 function applyMetroLive(sysId, rows, atSec, atAbs, sourceToken) {
-  const nowSec = atSec == null ? nowSecOfDay() : atSec;
+  const tymcAt = sysId === 'tymc' ? tymcSourceEpoch(rows) : null;
+  const nowSec = tymcAt != null ? metroCoreEpochSecOfDay(tymcAt) : atSec == null ? nowSecOfDay() : atSec;
+  const half = tymcAt != null ? 0 : 30; // 倒數取分鐘中值；機捷見 tymcSourceEpoch
   const nowAbs = atAbs == null ? Date.now() : atAbs;
   // C 線(高雄環狀輕軌)在真 GPS 生效期間排除:兩條來源同時寫 _liveShift 會互相蓋掉
   // (比照 pollNtmLive 對 Y 線的 isTrtcBoardLine 排除)。GPS 一失效就放行,LiveBoard 是退路。
@@ -39066,7 +39111,7 @@ function applyMetroLive(sysId, rows, atSec, atAbs, sourceToken) {
     const { ln, si, dir } = cands[0];
     if (row.st === 2) { stat(ln).st2++; continue; }             // 交管不停:異常訊號,不當樣本
     if (row.st !== 0 || row.e == null) continue;                 // 非正常營運或無倒數:不當樣本(既有行為)
-    const diff = nearestArrDiff(ln._evIdx, si, dir, nowSec + row.e * 60 + 30); // 倒數取分鐘中值
+    const diff = nearestArrDiff(ln._evIdx, si, dir, nowSec + row.e * 60 + half);
     if (diff == null) continue;                                 // 無對應事件:非樣本
     if (Math.abs(diff) > 600) { stat(ln).rej++; continue; }     // ±10 分外=配錯班或重大脫節,不當樣本但計異常
     let rec = perLine.get(ln); if (!rec) perLine.set(ln, rec = { f: [], b: [], all: [] });
@@ -42891,18 +42936,21 @@ function tymcSourceDepartEpochs(ln, si, picked, at, nowEpoch) {
 // 官方倒數與模型身分分開：有有效的來源列就保留 ETA，連不到車只是不提供跟隨。
 function metroSourceRowsForEntry(entry, nowEpoch = Date.now() / 1000) {
   const { ln, si } = entry, sys = freqSysIdOf(ln), out = [], seen = new Set();
+  let base = null; // 機捷：倒數的起算時刻（來源時刻，見 tymcSourceEpoch）
   const add = (at, seconds, direction, destIndex, precision, source, observation = null, departEpoch = null) => {
-    const eta = at + seconds + (precision === 'minute' ? 30 : 0);
-    if (!metroSourceFresh(at, nowEpoch) || eta - nowEpoch < -30 || eta - nowEpoch > 7200) return;
+    const observed = at + seconds + (precision === 'minute' ? 30 : 0);
+    const eta = base != null ? base + seconds : observed;
+    if (!metroSourceFresh(at, nowEpoch) || Math.max(eta, departEpoch || 0) - nowEpoch < -30 || eta - nowEpoch > 7200) return;
     const dest = ln.stations[destIndex];
     if (!dest || si === destIndex) return;
     const key = `${direction}|${destIndex}|${eta}`;
     if (seen.has(key)) return;
     seen.add(key);
-    // shown＝看板上的時間（機捷對到表定發車時取較晚者，見 tymcSourceDepartEpochs）；observedEpoch＝TDX 原本的到站時間，擁擠度照它對列車。
+    // shown＝看板上的時間（機捷對到表定發車時取較晚者，見 tymcSourceDepartEpochs）；observedEpoch＝收到時刻＋倒數，
+    // 擁擠度與表定發車的配對窗都是照這個算法量的，只給配對用。
     const shown = departEpoch != null && departEpoch > eta ? departEpoch : eta;
     const rec = { kind: 'source', ...entry, stationIndex: si, destinationStationIndex: destIndex,
-      direction, destName: dest.name, arrivalEpoch: shown, observedEpoch: eta, dtm: shown - nowEpoch, sourceAt: at,
+      direction, destName: dest.name, arrivalEpoch: shown, observedEpoch: observed, dtm: shown - nowEpoch, sourceAt: at,
       precision, source, vehicleId: null, match: 'unmatched', state: 'countdown' };
     // 只沿用核心已驗證的同線、同向、同終點連結；不另拿最近班表冒充車輛身分。
     const systemId = metroCoreSystemIdForLine(ln);
@@ -42934,6 +42982,7 @@ function metroSourceRowsForEntry(entry, nowEpoch = Date.now() / 1000) {
     const raw = state._metroLiveRaw && state._metroLiveRaw[sys];
     const at = metroSourceEpoch(raw && raw.at);
     if (!raw || !metroSourceFresh(at, nowEpoch)) return out;
+    if (sys === 'tymc') base = tymcSourceEpoch(raw.rows);
     const stationKey = trtcOfficialStationName(ln.stations[si].name), picked = [];
     for (const row of raw.rows || []) {
       if (row.op !== (sys === 'krtc' ? 'KRTC' : 'TYMC') || row.st !== 0 || row.e == null || String(row.e).trim() === '') continue;
@@ -48977,7 +49026,7 @@ async function boot() {
   // 真定位晚幾秒到再校正(applyBootGeo)。首開沒有快取時不空等,照舊落上次視野/全台同框,定位到了再飛過去。
   const geoBoot = !!state._bootGeo;
   const geoCache = geoBoot ? loadGeoCache() : null;
-  const lastView = (deepG || deepAt || deepTrain || deepTrip || deepJourney || defPlace) ? null : loadLastView();
+  const lastView = (RIDE_LINK || deepG || deepAt || deepTrain || deepTrip || deepJourney || defPlace) ? null : loadLastView();
   // 開場群組:分享連結帶 g 就開該群組;預設地點沿用全台同框(all,已是預設值);其次上次待的群組
   let bootGroup = GROUPS.find(g => g.id === 'all');
   if (RIDE_RELAY) bootGroup = GROUPS.find(g => g.id === (!RIDE_LITE ? RIDE_RELAY.home.group : /_sched$/.test(RIDE_RELAY.sys) ? 'all' : 'metro')) || bootGroup;
@@ -49169,17 +49218,18 @@ function buildShareUrl() {
     '&at=' + c.lat.toFixed(5) + ',' + c.lng.toFixed(5) +
     '&z=' + Math.round(M.getZoom()) + '&t=' + t);
 }
-async function shareView() {
-  const url = buildShareUrl();
+const shareView = () => shareLink(buildShareUrl(), t('看看這個地點的即時列車動態'));
+// 月台與列車視角也用這一支（ride/seat.js、ride/explore.js）；它們蓋住地圖的提示，複製好了用自己的字說
+async function shareLink(url, text, copied = () => showToast(t('已複製分享連結'))) {
   if (window.RAIL_NATIVE_SHARE) {
-    try { await window.RAIL_NATIVE_SHARE.share({ title: t('軌島 railisland.tw'), text: t('看看這個地點的即時列車動態'), url, dialogTitle: t('分享軌島畫面') }); return; }
+    try { await window.RAIL_NATIVE_SHARE.share({ title: t('軌島 railisland.tw'), text, url, dialogTitle: t('分享軌島畫面') }); return; }
     catch (e) { if (e && /cancel/i.test(e.message || '')) return; }
   }
   if (navigator.share) {
-    try { await navigator.share({ title: t('軌島 railisland.tw'), text: t('看看這個地點的即時列車動態'), url }); return; }
+    try { await navigator.share({ title: t('軌島 railisland.tw'), text, url }); return; }
     catch (e) { if (e && e.name === 'AbortError') return; } // 取消原生面板就結束,不再退而複製
   }
-  try { await navigator.clipboard.writeText(url); showToast(t('已複製分享連結')); }
+  try { await navigator.clipboard.writeText(url); copied(); }
   catch (e) { prompt(t('複製這個分享連結：'), url); }
 }
 document.getElementById('shareBtn').onclick = shareView;
