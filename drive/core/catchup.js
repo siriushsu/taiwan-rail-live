@@ -14,8 +14,10 @@ const LITTLE = 75;                    // 一刻鐘裡追不到這麼多秒，就
 const SURE = 15, SPARE = 0.1;         // 預估剩不到這麼多秒才說追得平，另外照晚多久留一成餘裕：人開的沒有那麼準
 const HAND = 1.02, STOP = 5;          // 人開的比排時刻用的最快開法慢一點：站間慢幾成、每停一站多幾秒
 const TRY = 20, SHOW = 5, HELD = 2;   // 最多試走幾班、最後列幾班、其中有幾班路上要等別的車
+const TAIL = 90;                      // 跟在前車後面，除了停等的秒數，一路慢慢跟、再起步還會多花幾秒（12 個時間點試走，最多差一分半）
 const STUCK = 420, STAY = 60;         // 等別的車耽誤超過這麼多秒就不出題；停在月台讓車，這麼多秒以上才先說
 const EVENING = 18 * 3600;            // 半夜沒有車，改看前一天傍晚
+const SETTLE = 180;                   // 真車到站幾秒後，紀錄才查得到
 const HUSH = '新馬';                  // 2018 年普悠瑪在這裡超速出軌：經過這一站的不拿來趕時間
 
 /** 臺灣時間現在是當天第幾秒 */
@@ -71,7 +73,14 @@ export async function forecast(run, lines, vehicle, config = {}) {
 }
 
 /** 目標：照規矩開追得平的第一站；都追不平就開一刻鐘左右，看追得回幾分。{ end 第幾段, even, sec 要追回幾秒 }，沒得追回 null */
-function aim(run, { late: L }, late) {
+function aim(run, { late: guess, waits }, late) {
+  let tail = 0;
+  const L = guess.map((x, k) => {
+    const was = run.legs[k - 1];
+    if (was?.stops) tail = Math.max(0, tail - Math.max(0, run.legs[k].dep - was.arr - 30 - guess[k - 1]));   // 停得久的站補得回來
+    if (waits.some((w) => w.leg === k && w.why === 'train')) tail = TAIL;
+    return x + tail;
+  });
   const took = (k) => run.legs[k].arr - run.dep, stops = L.flatMap((x, k) => (run.legs[k].stops && took(k) >= NEAR ? [k] : []));
   const even = stops.find((k) => L[k] <= SURE - SPARE * late);
   if (even !== undefined) return { end: even, even: true, sec: late - EVEN };
@@ -87,7 +96,7 @@ async function pose(service, i, snap, more = {}) {
   const { legs } = service, end = furthest(legs, i);
   if (end < i) return null;
   const late = more.late ?? snap.delays[service.no], delays = more.late ? { ...snap.delays, [service.no]: late } : snap.delays, { dirId, legIndex } = legs[i], vehicleId = more.vehicleId ?? service.vehicleId, vehicle = byId(vehicleId);
-  const mine = actual({ delays }, await listServices({ dirId, date: snap.date }), dirId).find((s) => s.no === service.no);
+  const mine = actual({ delays, sec: snap.sec }, await listServices({ dirId, date: snap.date }), dirId).find((s) => s.no === service.no);
   const catchup = { date: snap.date, sec: Math.round(snap.sec), old: !!snap.old, no: service.no, late, delays };
   const config = { ...more.config, mode: 'service', dirId, fromStop: legIndex, toStop: legIndex + 1, span: end - i + 1, through: false, service: mine, vehicleId, date: snap.date, events: false, catchup };
   const run = await buildRun(config);
@@ -177,16 +186,25 @@ export function createTally({ run, from = null }) {
 
 // ── 對答案：真的那班後來怎樣 ──────────────────────────────
 const plain = (name) => name.replace(/\s*[（(].*$/, '').replace(/台/g, '臺');
-/** 真的那班車到 names 這幾站各晚幾秒，還沒到的是 null。查一次就好，短時間多問幾次會被擋 */
-export async function outcome({ date, no, old }, names) {
+/** 真的那班車到 names 這幾站各晚幾秒，還沒到或沒有紀錄的是 null。查一次就好，短時間多問幾次會被擋 */
+export async function outcome({ date, no }, names) {
   const late = new Map();
-  if (old) for (const r of (await loadDay(date)).trains.get(no) ?? []) late.set(r.name, r.late);
+  if (date !== today()) for (const r of (await loadDay(date)).trains.get(no) ?? []) late.set(r.name, r.late);
   else {
     const [{ events }, stations] = await Promise.all([api(`station-events?train=${no}`), fetch(new URL('../../data/tra_station_info.json', import.meta.url)).then((r) => r.json())]);
     const names = new Map(Object.values(stations).map((s) => [s.id, plain(s.name)]));
     for (const e of events) late.set(names.get(e.sta), e.delay * 60);
   }
   return names.map((n) => late.get(plain(n)) ?? null);
+}
+/**
+ * 真的那班現在怎麼說：done 到終點那站了、on 還在路上、soon 這一段還沒有紀錄；過了該到的時間，終點還是沒有的是 near，整段都沒有的是 none。
+ * k 是最後一個有紀錄的站，c 是幾點以後看得到結果。即時資料會漏站，開到終點站的車更是一到就不再報，所以不能一直等下去。
+ */
+export function verdict({ date, due, late }, real) {
+  const k = real.findLastIndex((x) => x !== null), c = due + Math.max(0, real[k] ?? late) + SETTLE;
+  const over = Date.now() / 1000 - Date.parse(`${date}T00:00:00+08:00`) / 1000 >= c;
+  return { k, c, say: k === real.length - 1 ? 'done' : over ? (k < 0 ? 'none' : 'near') : k < 0 ? 'soon' : 'on' };
 }
 
 // ── 累計與上一趟，存在這台裝置 ────────────────────────────

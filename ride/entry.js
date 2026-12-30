@@ -1828,9 +1828,9 @@
   const warning = '模擬畫面，載入沿線風景會使用行動數據。';
   const failure = '暫時無法載入列車視角，請稍後再試。';
   const locating = '正在更新列車位置';
-  const L10N = { en: { [locating]:'Updating train position', [warning]:'Simulated view. Loading scenery uses data.', [failure]:'Train view could not load. Please try again later.', '列車視角': 'Train view', '列車視角：換成這班車的車窗視角': 'Train view: switch to the window view of this train', '開車：自己駕駛這班車': 'Drive: take the controls of this train', '回地圖': 'Back to map', '正在進入列車視角': 'Opening train view', '取消': 'Cancel' },
-    ja: { [locating]:'列車の位置を更新中', [warning]:'風景はイメージです。読み込みには通信量がかかります。', [failure]:'列車視点を読み込めません。しばらくしてからもう一度お試しください。', '列車視角': '列車視点', '列車視角：換成這班車的車窗視角': '列車視点：この列車の車窓に切り替え', '開車：自己駕駛這班車': '運転：この列車を自分で運転', '回地圖': '地図に戻る', '正在進入列車視角': '列車視点を準備中', '取消': 'キャンセル' },
-    ko: { [locating]:'열차 위치 업데이트 중', [warning]:'시뮬레이션 화면입니다. 풍경을 불러올 때 데이터가 사용됩니다.', [failure]:'열차 시점을 불러올 수 없습니다. 잠시 후 다시 시도하세요.', '列車視角': '열차 시점', '列車視角：換成這班車的車窗視角': '열차 시점: 이 열차의 창밖 풍경으로 전환', '開車：自己駕駛這班車': '운전: 이 열차를 직접 운전', '回地圖': '지도로 돌아가기', '正在進入列車視角': '열차 시점 여는 중', '取消': '취소' } };
+  const L10N = { en: { [locating]:'Updating train position', '請先結束地圖上的乘車紀錄。':'Finish recording your ride first.', [warning]:'Simulated view. Loading scenery uses data.', [failure]:'Train view could not load. Please try again later.', '列車視角': 'Train view', '列車視角：換成這班車的車窗視角': 'Train view: switch to the window view of this train', '開車：自己駕駛這班車': 'Drive: take the controls of this train', '回地圖': 'Back to map', '正在進入列車視角': 'Opening train view', '取消': 'Cancel' },
+    ja: { [locating]:'列車の位置を更新中', '請先結束地圖上的乘車紀錄。':'乗車記録を先に終了してください。', [warning]:'風景はイメージです。読み込みには通信量がかかります。', [failure]:'列車視点を読み込めません。しばらくしてからもう一度お試しください。', '列車視角': '列車視点', '列車視角：換成這班車的車窗視角': '列車視点：この列車の車窓に切り替え', '開車：自己駕駛這班車': '運転：この列車を自分で運転', '回地圖': '地図に戻る', '正在進入列車視角': '列車視点を準備中', '取消': 'キャンセル' },
+    ko: { [locating]:'열차 위치 업데이트 중', '請先結束地圖上的乘車紀錄。':'탑승 기록을 먼저 종료하세요.', [warning]:'시뮬레이션 화면입니다. 풍경을 불러올 때 데이터가 사용됩니다.', [failure]:'열차 시점을 불러올 수 없습니다. 잠시 후 다시 시도하세요.', '列車視角': '열차 시점', '列車視角：換成這班車的車窗視角': '열차 시점: 이 열차의 창밖 풍경으로 전환', '開車：自己駕駛這班車': '운전: 이 열차를 직접 운전', '回地圖': '지도로 돌아가기', '正在進入列車視角': '열차 시점 여는 중', '取消': '취소' } };
   const T = s => { try { const lg = typeof I18N_LANG !== 'undefined' ? I18N_LANG : 'zh-TW'; if (lg === 'zh-TW') return s; const m = typeof I18N_MESSAGES !== 'undefined' && I18N_MESSAGES[lg] && I18N_MESSAGES[lg][s]; return typeof m === 'string' ? m : (L10N[lg] && L10N[lg][s]) || (lg === 'ko' && L10N.en[s]) || s; } catch (e) { return s; } };
   // 搭乘時會隱藏選線視窗，錄音與圖資出處另列在地圖既有的資料來源清單。
   const landscape = document.getElementById('landscapeDataCredit');
@@ -1919,6 +1919,7 @@
     a.addEventListener('pointerdown', stop); a.addEventListener('touchstart', stop, { passive: true });
     a.addEventListener('click', e => {
       e.stopPropagation();
+      if (loadRiding()) { e.preventDefault(); showToast(T('請先結束地圖上的乘車紀錄。')); return; }   // 開車會離開這一頁，跟列車視角裡的「開車」同一個規則
       const q = driveQuery();
       if (q) a.href = './drive/?' + q;
       try { sessionStorage.setItem('railisland.drive.map', location.href); } catch (e) {}   // 開完「回地圖」回到這班車
@@ -1968,7 +1969,7 @@
         return;
       }
       if (!btnF?.isConnected) {
-        btnF = boardRow('en1BoardF', fp, fp.querySelector('.fp-next'));
+        btnF = boardRow('en1BoardF', fp, document.getElementById('fpInc') || fp.querySelector('.fp-next'));
       }
       const hide = riding || !(state.followTrain.sys === 'thsr_sched' ? window.S21HSR : window.S21Rail).map(state.followTrain);
       if (btnF.hidden !== hide) btnF.hidden = hide;
@@ -1978,7 +1979,7 @@
     if (!fc || fc.hidden || !state.ready) return;
     if (state.followTrain || !state.freqFollow) { if (btnC) btnC.hidden = true; return; }
     if (!btnC?.isConnected) {
-      btnC = boardRow('en1BoardC', fc, fc.querySelector('.fc-next'));
+      btnC = boardRow('en1BoardC', fc, document.getElementById('fcInc') || fc.querySelector('.fc-next'));
     }
     const t = !riding && target();
     btnC.hidden = !t;
@@ -2622,7 +2623,7 @@
   window.RideDrive=Object.freeze({map:driveQuery,seat:driveSeat,shot:shoot,
     // App 從月台上車的車廂換去開車：記下這班車，回來由 ride/app/platform/?resume=1 接著坐
     keep(){ const eyes=cur?.frame.contentWindow.views19; relay({lite:true,say:'',view:eyes?.choice||eyes?.current,off:!!document.getElementById('srOff')}); sessionStorage.setItem('railisland.app.seat',sessionStorage.getItem('trainmap-ride-relay')); sessionStorage.removeItem('trainmap-ride-relay'); }});
-  window.RideTransport=Object.freeze({snapshot,seek,play,rate,
+  window.RideTransport=Object.freeze({snapshot,shell:ensureOverlay,seek,play,rate,
     canEnter:()=>!!target(),
     takes:x=>!!x && (x.stops ? !!systems?.handles(x) : !!systems?.accepts(x) || Object.hasOwn(metro,x.id) && freqSysIdOf(x)==='mrt'),
     unlock:()=>unlockAudio(), // 從月台上車：聲音要在按下去那一刻解鎖
@@ -2683,6 +2684,8 @@
     },
     transfer:lite ? transfer : null,
     home:lite ? () => goHome() : null,
+    // 放空從車上、月台換到「看群車」「跟一班車」：先換回完整地圖，再從那裡開始。跟一班車就跟剛才坐的那一班
+    map:lite ? kind => reopen({ lite:false, start:{ kind, who:kind === 'follow' ? mark().who : null }, say:T('回地圖') }) : null,
     platform:relays ? toPlatform : null
   });
   // 車窗、行程與天色共用同一個可暫停的時鐘。地圖停畫期間仍更新環境橋接。
@@ -2745,7 +2748,7 @@
   function relay(more) {
     const now = mark(), o = state._preAmbient;
     // 放空換過車：回完整地圖要回到放空前的樣子；還在車上換頁就把那一份帶著走
-    const zen = o?.mark && { mark:o.mark, stay:o.stay, style:o.style, on:!!state.ambient && state.ambientStyle === 'train' };
+    const zen = o?.mark && { mark:o.mark, stay:o.stay, seat:o.seat, style:o.style, on:!!state.ambient && /^(train|platform)$/.test(state.ambientStyle) };
     try {
       sessionStorage.setItem('trainmap-ride-relay', JSON.stringify({ at:Date.now(), url:location.href, sys:now.who?.sys, ...now, ...more,
         ...(zen && (more.lite ? { zen } : zen.stay ? {} : zen.mark)) }));
@@ -2823,7 +2826,7 @@
       setSpeed(c.speed);
     }
     setPlaying(c.playing);
-    if (r.zen) state._preAmbient = { mark:r.zen.mark, stay:r.zen.stay, style:r.zen.style };
+    if (r.zen) state._preAmbient = { mark:r.zen.mark, stay:r.zen.stay, seat:r.zen.seat, style:r.zen.style };
     if (r.swap) {
       await until(() => window.RideExplore, 10000);
       await window.RideExplore.arrive(r.swap);
@@ -2832,11 +2835,12 @@
       if (!lite) {
         if (found) M.raw.jumpTo({ pitch:r.home.pitch, bearing:r.home.bearing });
         if (r.failed) { howtoYieldToWidget(); showToast(T(failure), { wrap:true }); }
+        if (r.start && await until(() => window.ZenMenu, 10000)) ZenMenu.start(r.start.kind, r.start.who && (() => recognise(r.start.who, true)));
         return;
       }
       if (r.platform) {
         await until(() => window.RidePlatform, 10000);
-        if (await window.RidePlatform?.arrive(r.platform, r.door?.pic)) return;
+        if (await window.RidePlatform?.arrive(r.platform, r.door?.pic)) { if (r.zen?.on && await until(() => window.ZenMenu, 10000)) ZenMenu.start('platform'); return; }
       }
       const t = found && await until(target, 10000);
       if (early && t && sameRide(r.src, t.url)) pre = { key:t.key, t, f:early, at:performance.now() };
@@ -3188,6 +3192,7 @@
     if (m.pos) { q.set('tw1lat', m.pos.lat.toFixed(4)); q.set('tw1lon', m.pos.lon.toFixed(4)) }
     return q.toString()
   }
+  if (typeof RIDE_RELAY !== 'undefined' && RIDE_RELAY?.platform) fetchWx(); // 直接開到月台：先抓天氣，揭開時就是現在的天色
   window.RideBridge = { params, sync:()=>send(true), date, weather:p=>{ fetchWx(); const w=weather(p); return window.RideWeather ? RideWeather.pick(w) : w } }
 })()
 

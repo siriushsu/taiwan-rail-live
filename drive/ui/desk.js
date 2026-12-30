@@ -5,6 +5,7 @@ import { store } from './controls.js';
 import { loadLines } from '../core/lines.js';
 import { carsOf } from '../core/consist.js';
 import { underground } from '../core/track.js';
+import { createTraffic } from '../core/live.js';
 
 const WIDE = '(min-width: 1100px) and (min-height: 640px) and (hover: hover) and (pointer: fine)';   // index.html 掛 desk.css 的條件要一樣
 const OPEN = 'drive.desk';                                 // 玩家收起來過就記住
@@ -16,7 +17,10 @@ const two = (n) => String(Math.floor(n)).padStart(2, '0');
 const clock = (sec) => { const s = ((Math.round(sec) % 86400) + 86400) % 86400; return [`${two(s / 3600)}:${two((s / 60) % 60)}`, `:${two(s % 60)}`]; };
 const text = (el, v) => { if (el.textContent !== v) el.textContent = v; };
 const ARROW = '<svg class="dk-me" viewBox="-10 -10 20 20" width="20" height="20" aria-hidden="true"><path d="M0-8L6 6L0 3L-6 6Z"/></svg>';   // 自己的位置，尖的那頭是車頭
-const MATE = 'M0-7L5.2 5.2L0 2.6L-5.2 5.2Z';               // 其他列車：小一號、空心，尖的那頭也是車頭
+const MATE = 'M0-7L5.2 5.2L0 2.6L-5.2 5.2Z';               // 其他列車：小一號、空心，尖的那頭也是車頭。別條線的再小一點，塗那條線的顏色
+const DOT = 'M-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0';            // 圖框裡是整個台灣時，箭頭會疊成一團，改點一個點
+const SHORT = 130;                                         // 別條線在圖上不到這麼多像素長，也改點一個點：大圖框裡的台北捷運
+const WHOLE = 25e4;                                        // 圖框高過這麼多公尺算整個台灣
 const esc = (s) => s.replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // 由小到大的數列裡，v 落在第幾格、那一格的幾成
@@ -46,7 +50,13 @@ async function loadRoute(run, lines, dirs) {
     })),
   ]);
   // 自己這條線在這趟之外的部分也淡淡畫出來，上面的車才有路可走
-  return { parts, coast: base.land.map(pairs), near: [...base.lines.filter((x) => !own.includes(x.id)).map((x) => ({ color: x.c, points: pairs(x.p) })), ...parts.map((p) => ({ color: p.color, points: p.whole }))] };
+  return { parts, coast: base.land.map(pairs), near: [...base.lines.filter((x) => !own.includes(x.id)).map((x) => ({ id: x.id, color: x.c, points: pairs(x.p) })), ...parts.map((p) => ({ color: p.color, points: p.whole }))] };
+}
+
+// 線上里程 s 的位置與方向。whole 是 [東, 北, 里程]，near 是往前後各看幾公尺
+function along(whole, px, py, near) {
+  const [X, Y, S] = [px, py, (v) => v].map((f, n) => whole.map((p) => f(p[n])));
+  return (s) => { const a = find(S, s), p = find(S, s - near), q = find(S, s + near); return { x: mix(X, a), y: mix(Y, a), turn: Math.atan2(mix(X, q) - mix(X, p), mix(Y, p) - mix(Y, q)) }; };
 }
 
 /** 畫一次；之後只移動自己與其他列車的位置，走過的那段換成灰色細線 */
@@ -57,7 +67,8 @@ function drawMap(host, { parts, coast, near }) {
   // 不到半個像素的點省掉
   const thin = (list) => { let last = null; return list.filter((p, i) => { const keep = !last || i === list.length - 1 || Math.hypot(p[0] - last[0], p[1] - last[1]) > 0.7; if (keep) last = p; return keep; }); };
   const seen = (list) => { const p = list.map(([x, y]) => [px(x), py(y)]), [a, b, c, e] = box(p); return a < w && b > 0 && c < H && e > 0 && d(thin(p)); };
-  const shore = coast.map(seen).filter(Boolean).map((r) => `${r}Z`).join(''), others = near.map((x) => ({ color: x.color, d: seen(x.points) })).filter((x) => x.d);
+  const shore = coast.map(seen).filter(Boolean).map((r) => `${r}Z`).join(''), others = near.map((x) => ({ ...x, d: seen(x.points) })).filter((x) => x.d);
+  const framed = ({ points }) => points.some((p, i) => { if (!i) return false; const [a, b, c, e] = box([points[i - 1], p].map(([x, y]) => [px(x), py(y)])); return a < w && b > 0 && c < H && e > 0; });
 
   const ways = parts.map(({ points, whole, color, stops }) => {
     const way = thin(points.map(([x, y, s]) => [px(x), py(y), s])), L = [0];
@@ -65,9 +76,7 @@ function drawMap(host, { parts, coast, near }) {
     const [X, Y, S] = [0, 1, 2].map((n) => way.map((p) => p[n]));
     // 第 l 像素的位置與方向
     const at = (l) => { const a = find(L, l), p = find(L, l - 4), q = find(L, l + 4); return { x: mix(X, a), y: mix(Y, a), turn: Math.atan2(mix(X, q) - mix(X, p), mix(Y, p) - mix(Y, q)) }; };
-    // 整條線上里程 s 的位置與方向，其他列車用
-    const [ax, ay, all] = [px, py, (v) => v].map((f, n) => whole.map((p) => f(p[n]))), spot = (s) => { const a = find(all, s), p = find(all, s - 4 / k), q = find(all, s + 4 / k); return { x: mix(ax, a), y: mix(ay, a), turn: Math.atan2(mix(ax, q) - mix(ax, p), mix(ay, p) - mix(ay, q)) }; };
-    return { color, spot, d: d(way), L, S, at, size: L.at(-1), upto: (l) => { const p = at(l); return d([...way.slice(0, find(L, l)[0] + 1), [p.x, p.y]]); }, stops: stops.map((s) => ({ ...s, ...at(mix(L, find(S, s.s))) })) };
+    return { color, spot: along(whole, px, py, 4 / k), d: d(way), L, S, at, size: L.at(-1), upto: (l) => { const p = at(l); return d([...way.slice(0, find(L, l)[0] + 1), [p.x, p.y]]); }, stops: stops.map((s) => ({ ...s, ...at(mix(L, find(S, s.s))) })) };
   });
   const stops = ways.flatMap((p) => p.stops), apart = ways.reduce((n, p) => n + p.size, 0) / stops.length;
   const notch = apart < 5 ? '' : stops.filter((s) => !s.end).map(({ x, y, turn }) => { const [a, b] = [Math.cos(turn) * 3.2, Math.sin(turn) * 3.2]; return `M${(x - a).toFixed(1)} ${(y - b).toFixed(1)}L${(x + a).toFixed(1)} ${(y + b).toFixed(1)}`; }).join('');
@@ -101,23 +110,36 @@ function drawMap(host, { parts, coast, near }) {
   }
 
   const svg = (cls, body) => `<svg class="${cls}" viewBox="0 0 ${w} ${H}" width="${w}" height="${H}" aria-hidden="true">${body}</svg>`;
-  host.innerHTML = svg('dk-land', `<path class="shore" d="${shore}"/>${others.map((x) => `<path class="rim" d="${x.d}"/>`).join('')}${others.map((x) => `<path class="near" d="${x.d}" stroke="${x.color}"/>`).join('')}`)
-    + svg('dk-way', `${ways.map((p) => `<path class="rim" d="${p.d}"/>`).join('')}${ways.map((p) => `<path d="${p.d}" stroke="${p.color}"/>`).join('')}${ways.map(() => '<g class="past"><path/><path/></g>').join('')}<path class="notch" d="${notch}"/>${stops.filter((s) => s.end).map((s) => `<circle cx="${s.x.toFixed(1)}" cy="${s.y.toFixed(1)}" r="4"/>`).join('')}${labels.join('')}`) + svg('dk-mates', '')
+  host.innerHTML = svg('dk-land', `<path class="shore" d="${shore}"/>${others.map((x) => `<path class="rim" data-id="${x.id}" d="${x.d}"/>`).join('')}${others.map((x) => `<path class="near" data-id="${x.id}" d="${x.d}" stroke="${x.color}"/>`).join('')}`) + svg('dk-near', '')
+    + svg('dk-way', `${ways.map((p) => `<path class="rim" d="${p.d}"/>`).join('')}${ways.map((p) => `<path d="${p.d}" stroke="${p.color}"/>`).join('')}${ways.map(() => '<g class="past"><path/><path/></g>').join('')}<path class="notch" d="${notch}"/>${stops.filter((s) => s.end).map((s) => `<circle cx="${s.x.toFixed(1)}" cy="${s.y.toFixed(1)}" r="4"/>`).join('')}`) + svg('dk-mates', '') + svg('dk-way', labels.join(''))
     + (corner ? svg('dk-isle', `<rect x="${corner.a}" y="${corner.b}" width="${broad}" height="${tall}" rx="4"/><path d="${d(thin(isle.map(([x, y]) => small(x, y))))}Z"/><circle r="3"/>`) : '') + ARROW;
   const past = [...host.querySelectorAll('.past')], me = host.querySelector('.dk-me'), dot = host.querySelector('.dk-isle circle');
   let was = '';
-  const crowd = host.querySelector('.dk-mates');
-  // list：[{ part 第幾條線, s 里程, way 1 同向、-1 對向 }]。只畫圖框裡的；整圈台灣縮在一小張裡會疊成一團，就不畫
-  const mates = (list) => {
-    const seen = H / k > 25e4 ? [] : list.map(({ part, s, way }) => ({ ...ways[part].spot(s), way })).filter(({ x, y }) => x > 0 && x < w && y > 0 && y < H);
-    while (crowd.childElementCount < seen.length) crowd.append(document.createElementNS('http://www.w3.org/2000/svg', 'path'));
-    [...crowd.children].forEach((e, i) => {
+  const whole = H / k > WHOLE, spots = new Map();
+  // list：[{ x, y, turn 方向, way 1 順著里程、-1 反過來, color }]，只畫圖框裡的
+  const flock = (layer, size) => (list) => {
+    const seen = list.filter(({ x, y }) => x > 0 && x < w && y > 0 && y < H);
+    while (layer.childElementCount < seen.length) layer.append(document.createElementNS('http://www.w3.org/2000/svg', 'path'));
+    [...layer.children].forEach((e, i) => {
       e.style.display = seen[i] ? '' : 'none';
       if (!seen[i]) return;
-      const { x, y, turn, way } = seen[i];
-      e.setAttribute('d', MATE);
-      e.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(turn * 180 / Math.PI + (way < 0 ? 180 : 0)).toFixed(0)})`);
+      const { x, y, turn, way, color, short } = seen[i], dot = whole || short;
+      e.setAttribute('d', dot ? DOT : MATE);
+      if (color) e.setAttribute('fill', color);
+      e.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${size})${dot ? '' : ` rotate(${(turn * 180 / Math.PI + (way < 0 ? 180 : 0)).toFixed(0)})`}`);
     });
+  };
+  const mine = flock(host.querySelector('.dk-mates'), 1), rest = flock(host.querySelector('.dk-near'), 0.7);
+  /** 這條線上的其他列車：[{ part 第幾條線, s 里程, way }] */
+  const mates = (list) => mine(list.map(({ part, s, way }) => ({ ...ways[part].spot(s), way })));
+  /** 別條線的：[{ line, s, way }]。paths 是載好的線形，底圖那條也換成同一份，車才會走在線上 */
+  const passers = (list, paths) => {
+    for (const { id, color } of others) if (paths.has(id) && !spots.has(id)) {
+      const it = paths.get(id), way = seen(it);
+      spots.set(id, { color, short: it.at(-1)[2] - it[0][2] < SHORT / k, at: along(it, px, py, 4 / k) });
+      for (const e of host.querySelectorAll(`[data-id="${id}"]`)) e.setAttribute('d', way || '');
+    }
+    rest(list.flatMap(({ line, s, way }) => { const it = spots.get(line); return it ? [{ ...it.at(s), way, color: it.color, short: it.short }] : []; }));
   };
   return Object.assign((part, s) => {
     const p = ways[part], l = mix(p.L, find(p.S, s)), key = `${part}/${l.toFixed(1)}`;
@@ -127,7 +149,7 @@ function drawMap(host, { parts, coast, near }) {
     me.style.transform = `translate(${(x - 10).toFixed(1)}px, ${(y - 10).toFixed(1)}px) rotate(${turn.toFixed(2)}rad)`;
     if (dot) { const [a, b] = small((x - w / 2) / k + (x0 + x1) / 2, (H / 2 - y) / k + (y0 + y1) / 2); dot.style.transform = `translate(${a.toFixed(1)}px, ${b.toFixed(1)}px)`; }
     past.forEach((e, i) => { const v = i < part ? ways[i].d : i > part ? '' : p.upto(l); if (e.dataset.d !== v) { e.dataset.d = v; for (const c of e.children) c.setAttribute('d', v); } });
-  }, { mates });
+  }, { mates, passers, ids: near.filter((x) => x.id && framed(x)).map((x) => x.id) });
 }
 
 // 台鐵的站有地址，取縣市與鄉鎮市區；別的系統沒有就不寫
@@ -151,7 +173,7 @@ const place = (el, name) => { if (el.textContent !== stationName(name)) el.repla
 const skyOf = ({ rain = 0, fog = 0, cloud = 0 }) => t(rain > 0.03 ? 'weather.rain' : fog > 0.35 ? 'weather.fog' : cloud > 0.8 ? 'weather.overcast' : cloud > 0.35 ? 'desk.cloudy' : 'weather.clear');
 
 function build(host, dirs, trip) {
-  const { run, lines, vehicle, config, weather } = trip, { legs } = run, real = config.assist === 'real';
+  const { run, lines, vehicle, config, weather } = trip, traffic = createTraffic({ run, live: trip.others }), { legs } = run, real = config.assist === 'real';
   const first = dirs.get(lines[0].dirId), [tag, title, more] = naming(trip, first), about = Array.isArray(title) ? [t(`kind.${vehicle.kind}`), vehicle.cars > 0 && t('menu.cars', { n: vehicle.cars }), vehicle.fictional && t('menu.fictional')].filter(Boolean).join('・') : nameBits(vehicle), route = run.serviceId ? config.service : { from: legs[0].from, to: legs.at(-1).to };
   const make = (tagName, cls, ...kids) => h(tagName, { class: cls }, ...kids);
   const hour = make('b'), second = make('small'), sky = make('span'), line = make('b'), town = make('span', 'dk-town');
@@ -177,7 +199,7 @@ function build(host, dirs, trip) {
   head.addEventListener('click', () => { const open = head.getAttribute('aria-expanded') !== 'true'; store(OPEN, open ? '1' : '0'); fold(open); redraw(); head.blur(); });
   host.append(el);
 
-  let move = null, drawn = '', ran = '', townOf = null, looked = -1e9, seen = '', dead = false, geo = null;
+  let move = null, drawn = '', ran = '', townOf = null, looked = -1e9, passed = -1e9, seen = '', dead = false, geo = null;
   // 視窗大小變了才重畫；只剩一條縫就整張收掉
   let paint = null;
   if (mine?.body) Promise.all([import('../../rail-3d/own-side.js'), import('../../ride/tra/runtime/three.js')]).then(([x, T]) => { paint = (to) => x.drawSide(T, to, mine, 2); redraw(); }).catch(console.warn);
@@ -190,6 +212,7 @@ function build(host, dirs, trip) {
     if (!geo || key === drawn) return;
     drawn = key;
     move = flat ? null : drawMap(map, geo);
+    if (move) { traffic.add(move.ids); passed = -1e9; }
   };
   const watch = new ResizeObserver(redraw);
   watch.observe(el); watch.observe(map);
@@ -203,12 +226,18 @@ function build(host, dirs, trip) {
     return at || (a[0] === b[0] && a[1] === b[1]) ? full(here) : a[0] === b[0] ? name(a[0]) : t('desk.span', { a: name(a[0]), b: name(b[0]) });
   }
 
-  // 其他列車：正在開的這條線跟號誌、窗外看到的同一份，別條線照班表。換線的車在交界兩邊都會出現，留還在動的那一邊
+  // 其他列車：這趟開的線跟號誌、窗外看到的同一份。換線的車在交界兩邊都會出現，留還在動的那一邊
   function others(k, t) {
     const all = new Map();
     lines.forEach(({ dirId, blocks }, part) => {
       for (const x of part === k ? blocks.trains() : blocks.elsewhere(t)) if (all.get(x.id)?.standing ?? true) all.set(x.id, { part, s: dirs.get(dirId).stations[0].s + x.head, way: x.way, standing: x.standing });
     });
+    return all;
+  }
+  // 別條線的：即時位置沒有班次可對；自己這班車與上面畫過的不再畫一次
+  function around(t, drawn) {
+    const all = new Map();
+    for (const x of traffic.at(t)) if (x.id === undefined) all.set(x, x); else if (x.id !== run.serviceId && !drawn.has(x.id) && (all.get(x.id)?.standing ?? true)) all.set(x.id, x);
     return [...all.values()];
   }
 
@@ -226,7 +255,9 @@ function build(host, dirs, trip) {
       const now = performance.now();
       if (now - looked < 200) return;
       looked = now;
-      move?.mates(others(k, snap.t));
+      const mates = others(k, snap.t);
+      move?.mates([...mates.values()]);
+      if (move && now - passed > 1000) { passed = now; move.passers(around(snap.t, mates), traffic.paths); }
       const [hm, s] = clock(snap.t);
       text(hour, hm); text(second, s); text(sky, skyOf(weather() ?? {}));
       text(A.far, at === 'from' ? t('desk.at') : far(span - rest)); text(B.far, at === 'to' ? t('desk.at') : far(rest));
@@ -248,7 +279,7 @@ function build(host, dirs, trip) {
   };
 }
 
-/** run、lines、vehicle、config 是這趟的設定；weather() 回傳車窗現在畫的天氣 { rain, fog, cloud } */
+/** run、lines、vehicle、config 是這趟的設定；others 是現在在線上跑的其他列車（core/live.js）；weather() 回傳車窗現在畫的天氣 { rain, fog, cloud } */
 export function createDesk(host, trip) {
   const wide = matchMedia(WIDE);
   let view = null, turn = 0;

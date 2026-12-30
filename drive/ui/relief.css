@@ -1,0 +1,19 @@
+/* 下車交班：把手與儀表收掉，只剩月台、接班的駕駛和下面這一句話 */
+[data-relief] :is(#hud, #controls, .ds-buttons, .ds-coach, .dk, .da, .da-skip, .da-replay) { visibility: hidden !important; }
+.dr { position: fixed; inset: 0; z-index: 60; font-family: var(--font); cursor: pointer; }
+[data-relief=cab] .dr { background: rgba(8, 14, 25, .34); }
+.dr-card {
+  position: absolute; left: 50%; bottom: calc(max(var(--sa-b, 0px), 0px) + 22px); width: min(560px, calc(100vw - 24px)); transform: translateX(-50%); padding: 20px 20px 16px; text-align: center;
+  background: var(--paper); color: var(--ink-strong); border: 2px solid var(--ink-strong); border-radius: var(--r-l); box-shadow: var(--shadow-1);
+}
+.dr-card[hidden] { display: none; }
+.dr-card b { position: absolute; left: 50%; top: 0; transform: translate(-50%, -50%); padding: 2px 14px; border-radius: var(--r-m); background: var(--navy); color: var(--on-navy); font-size: calc(14px * var(--ui)); line-height: 1.5; white-space: nowrap; }
+.dr-card p { margin: 0; font-size: calc(19px * var(--ui)); font-weight: 700; line-height: 1.5; text-wrap: balance; }
+.dr-card .dm-go { margin: 12px auto 0; min-width: 160px; min-height: 48px; }
+.dr-card .dm-go[hidden] { display: none; }
+.dr-card.in { animation: dr-in .22s ease-out; }
+.dr-skip { position: absolute; right: max(12px, var(--sa-r, 0px)); top: max(12px, var(--sa-t, 0px)); min-width: 64px; min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--paper); color: var(--ink-strong); font: 700 calc(15px * var(--ui))/1.2 var(--font); cursor: pointer; }
+.dr.out .dr-skip { visibility: hidden; }
+@media (max-height: 480px) { .dr-card { bottom: calc(max(var(--sa-b, 0px), 0px) + 10px); padding: 16px 16px 10px; } .dr-card p { font-size: calc(16px * var(--ui)); } .dr-card .dm-go { margin-top: 6px; min-height: 44px; } }
+@keyframes dr-in { from { opacity: 0; transform: translateX(-50%) translateY(10px); } }
+@media (prefers-reduced-motion: reduce) { .dr-card.in { animation: none; } }

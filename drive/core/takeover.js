@@ -2,6 +2,7 @@
 import { listServices, network, pathOf, today } from './services.js';
 import { brakeRate } from './physics.js';
 import { loadTrack } from './track.js';
+import { clock } from './notices.js';
 import { createLine, tm2 } from '../../ride/tra/runtime/trip/track.mjs';
 import { VEHICLES, byId } from '../data/vehicles.js';
 
@@ -10,6 +11,7 @@ const LEAD = 300;                                          // 離下一站超過
 const LEAST = 240, MOST = 540;                             // 一趟開滿 LEAST 秒就在下一站收尾；再多一站會超過 MOST 秒就不加
 const REACT = 3, FIRM = 0.65;                              // 從地圖過來：看到該煞車到踩下去幾秒、用幾成的煞車。這樣還停不到下一站，才改從下一站開始
 const NEAR = 400, WIDE = 6000, OFF = 200;                  // 地圖的位置先在站間比例附近幾公尺找，再往外找多遠；離軌道這麼遠就不採用
+const LATE = 7200;                                         // 晚超過這麼多秒的不當誤點：地圖調過時間
 const CREEP = 5;                                           // 半路停著等的車，用時速幾公里慢慢接起來
 
 // 班表的車種和列車視角畫的不一定同一款：照正坐著的那一款，兩邊的駕駛台才一樣
@@ -66,6 +68,7 @@ export function share(x, M, T, starts, stops) {
  * q：{ line 方向, stop 第幾段站間, sec 當天第幾秒, no 車次, car 列車視角畫的是哪一款（它的代號） }。service：不在官方班表裡的車（自製列車、core/special.js 的），直接給它的站間。seen：列車視角裡它真的在哪 { s 這一段第幾公尺, v 時速 }，沒有就照時刻表算。找不到班次回 null。
  * 從地圖來的（from=map）多了 { at 經緯度, f 站間走了幾成, kmh 時速, halt 停在站上 }：就從那個地方、那個速度開始，下一站再遠也不跳。
  * 回傳的 at 是同一個地方、同樣的速度：s 是車頭在這一段第幾公尺，f 是整列車的中間走了幾成；lead 是停在月台時還有幾秒開車；jump 是接不起來的理由：'skip' 往前快轉到離下一站 LEAD 秒、'next' 改從下一站、'last' 到終點了退回一點。
+ * behind 是這班車真的晚了幾秒（現在幾點減掉遊戲開始的時刻），其他列車要跟著算（core/live.js）；快轉過的是 0。
  * spot 是從地圖半路接手時，說明頁要講的位置 { a, b 在哪兩站之間, to 下一個停靠站, left 還有幾公尺, kmh, far 很遠 }。
  */
 export async function takeover(q, { date = today(), seen = null, service: own = null } = {}) {
@@ -118,9 +121,10 @@ export async function takeover(q, { date = today(), seen = null, service: own = 
   let edge = first;                                        // 分享的連結只認得一條線
   while (edge < end && legs[edge + 1].dirId === legs[edge].dirId) edge++;
   const at = !midway || jump ? null : spot ? { f: map.mid / map.size(legs[first]), v: spot.kmh === null ? undefined : spot.kmh / 3.6 } : moving && real ? { s: real.s, v: real.v / 3.6 } : null;
+  const lead = midway ? null : Math.max(0, dep - now), gap = ((clock() - (midway ? start : dep - lead)) % 86400 + 129600) % 86400 - 43200;
   return {
     mode: 'service', challenge: true, dirId: legs[first].dirId, fromStop: legs[first].legIndex, toStop: legs[edge].legIndex + 1, span: map ? end - first + 1 : null, through: false, midway, jump,
-    at, spot, map: !!map, lead: midway ? null : Math.max(0, dep - now),
+    at, spot, map: !!map, lead, behind: !jump && gap > 0 && gap < LATE ? gap : 0,
     service, vehicleId, date, startSec: dep, weather: 'auto', assist: 'easy', simple: true, events: false,
   };
 }

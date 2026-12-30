@@ -104,7 +104,55 @@ function ownDesignedFormation(id,design){
   ownDesigned.set(design,f);
   return f;
 }
-function baseFormation(v){
+// 地圖上「換成我的車」：位置、時刻、股道都還是原本那班車，只有外觀換掉（v.cast 由 my-train-recast.js 給）。
+// 節數照原本那班車的總長排，再把每節微調到剛好一樣長：車尾伸出去會壓到後面的車，縮進來停車時會離開月台中間。
+const CAST_CARS_MAX=16,CAST_UNITS_MAX=5;
+// 沒有代表編組的車款借同型車的節長；CAST_SHAPE 是 [車頭, 中間每節, 車尾, 車寬]，沒列到的當 20 m 的台鐵車。
+const CAST_LIKE={c301:'c381',c341:'c381',c371:'c381',val256:'wenhu',citadis:'caf',dl38:'dl25',dl39:'dl25',dl45:'dl25','xmas-emu3000':'emu3000'};
+const LOCO=[17,20,20,2.9],FOREST_COACH=[12,12,12,2],CANE=[7,8,8,2],WAGON=[13.4,13.4,7.85,2.9];
+const CAST_SHAPE={...Object.fromEntries([...OWN_LOCO_HAULED,'e100','s200','s400','ct250','ck101'].map(id=>[id,LOCO])),tengyun:[9,20,20,2.9],shinkansen0:[25,25,25,3.38],
+  shay31:[10,12,12,2],alicoach:FOREST_COACH,hinoki:FOREST_COACH,fushen:FOREST_COACH,xuyue:FOREST_COACH,tsc346:CANE,wufen:CANE,bh35:WAGON,ch35:WAGON,n35:WAGON,c35:WAGON,f35:WAGON,ck3:[7.85,13.4,7.85,2.9]};
+const total=lengths=>lengths.reduce((a,b)=>a+b,0),formationById=id=>Object.values(FORMATIONS).find(f=>f.id===id);
+function castShape(id){
+  const f=formationById(CAST_LIKE[id]||id);
+  if(f)return {head:f.lengths[0],mid:f.lengths[f.lengths.length>>1],tail:f.lengths.at(-1),widthM:f.widthM,unit:f.articulated?f.lengths:null};
+  const [head,mid,tail,widthM]=CAST_SHAPE[id]||[20,20,20,2.9];return {head,mid,tail,widthM,unit:null};
+}
+// 幾節最接近原本的長度（比例誤差最小）；排到上限還不夠長就停在上限，不把車廂拉長。
+function castLengths(targetM,{head,mid,tail}){
+  let best=null;
+  for(let n=2;n<=CAST_CARS_MAX;n++){const lengths=[head,...repeat(n-2,mid),tail],off=Math.abs(Math.log(total(lengths)/targetM));if(!best||off<best.off)best={lengths,off};}
+  const scale=targetM/total(best.lengths),k=best.lengths.length===CAST_CARS_MAX?Math.min(1,scale):scale;
+  return best.lengths.map(m=>m*k);
+}
+// 自己設計的車體：中間照設計的順序輪著排，尾車留在最後，集電弓只留一支。
+function castLineup(d,n){
+  const own=lineup(d),loco=d.kind==='loco',last=own.length>1?own.at(-1):{role:'mid',type:'seat',panto:false},mids=own.slice(1,loco?undefined:-1),loop=mids.filter(c=>c.type!=='tail'),fill=loop.length?loop:[{role:'mid',type:'seat',panto:false}];
+  const cars=[own[0],...Array.from({length:n-2},(_,i)=>({...fill[i%fill.length],panto:i<fill.length&&fill[i%fill.length].panto})),last];
+  if(!cars.some(c=>c.panto)&&own.some(c=>c.panto))cars[0]={...cars[0],panto:true};
+  return cars;
+}
+const casts=new WeakMap();
+function castFormation(cast,real){
+  let byReal=casts.get(cast);if(!byReal)casts.set(cast,byReal=new Map());
+  let f=byReal.get(real);if(f)return f;
+  const {modelId:id,design}=cast,targetM=total(real.lengths),painted=design?{paint:{...design,model:id},paintKey:JSON.stringify(design)}:{},common={quality:'換上的車；總長照原本那班車',countBasis:'standard',lengthKnown:false,cast:true,castKey:'cast'+Math.round(targetM*10)};
+  if(isOwn(design)){
+    const d=unpack(design),mid=realSize(d,'mid').length,head=realSize(d,'head').length,lengths=castLengths(targetM,{head,mid,tail:d.kind==='loco'?mid:head});
+    f={...ownBodyFormation(id,design),...common,lengths,own:castLineup(d,lengths.length)};
+  }else if(design?.coach&&COACH_LENGTHS[design.coach]){
+    const base=ownDesignedFormation(id,design);
+    f={...base,...common,lengths:castLengths(targetM,{head:base.lengths[0],mid:COACH_LENGTHS[design.coach],tail:base.lengths.at(-1)})};
+  }else{
+    const shape=castShape(id);
+    if(shape.unit){const one=total(shape.unit),units=Math.max(1,Math.min(CAST_UNITS_MAX,Math.round(targetM/one))),k=units===CAST_UNITS_MAX?Math.min(1,targetM/one/units):targetM/one/units;
+      f={id,widthM:shape.widthM,articulated:true,units,unitLengths:shape.unit,lengths:Array(units).fill(shape.unit).flat().map(m=>m*k),...painted,...common};}
+    else f={id,widthM:shape.widthM,lengths:castLengths(targetM,shape),...painted,...common};
+  }
+  byReal.set(real,f);return f;
+}
+function baseFormation(v){const real=realFormation(v);return v.cast&&real&&!real.sleigh?castFormation(v.cast,real):real;}
+function realFormation(v){
   if(v.xmasSleigh)return XMAS_SLEIGH;
   if(v.modelId)return v.design?ownDesignedFormation(v.modelId,v.design):ownFormation(v.modelId);
   if(v.systemId==='thsr_sched')return FORMATIONS['700t'];
@@ -150,7 +198,7 @@ export function formationFor(v,mode='actual'){
     lengths=compact?[base.lengths[0],base.lengths[Math.floor(base.lengths.length/2)],base.lengths.at(-1)]:base.lengths;
   const own=base.own&&(compact?[base.own[0],base.own[Math.floor(base.own.length/2)],base.own.at(-1)]:base.own);
   const countBasis=base.countBasis,actualCarCount=countBasis==='unknown'?null:base.lengths.length;
-  return pair[mode]={...base,...(own&&{own}),lengths,compact,mode,countBasis,actualCarCount,key:[base.id,base.lengths.length,mode,countBasis,...(base.paintKey?[base.paintKey]:[])].join(':'),
+  return pair[mode]={...base,...(own&&{own}),lengths,compact,mode,countBasis,actualCarCount,key:[base.id,base.lengths.length,mode,countBasis,...(base.paintKey?[base.paintKey]:[]),...(base.castKey?[base.castKey]:[])].join(':'),
     caption:mode==='three'?'3 節示意':countBasis==='unknown'?'3 節示意 · 當班編組待確認'
       :`${base.lengths.length} ${base.articulated?'分節':'節'} · ${countBasis==='estimated'?'推估編組':'標準編組'}`};
 }
@@ -158,7 +206,8 @@ export function formationFor(v,mode='actual'){
 export function stationDirection(a,b,count,loop=false){let d=b-a;if(!Number.isFinite(d))return null;if(loop&&count>1){if(d>count/2)d-=count;if(d<-count/2)d+=count;}return Math.sign(d)||null;}
 export function tripDirection(tr,count,loop=false){if(!Array.isArray(tr))return null;const signs=new Set();for(let i=2;i<tr.length;i+=2){const d=stationDirection(tr[i-2],tr[i],count,loop);if(d)signs.add(d);}return signs.size===1?[...signs][0]:null;}
 export function assembleFormation(spec,catalog){
-  const template=spec.template||catalog.models[spec.id];if(!template)throw Error('缺少列車外觀 '+spec.id);
+  let template=spec.template||catalog.models[spec.id];if(!template)throw Error('缺少列車外觀 '+spec.id);
+  if(spec.units>1&&!spec.compact)template={...template,parts:Array(spec.units).fill(template.parts).flat()}; // 換上去的輕軌頂替長列車：整組重聯
   let lengths=spec.lengths;
   // 單節機車(目前只有蒸汽機車 ck124/ct273/dt668)比照 garage-model.js 的 createConsist 補兩節 bluecoach,
   // 不是寫死家族清單——哪一款是單節,看 manifest 的 parts 長度,跟 createConsist 判斷同一件事同一種方式。
@@ -166,7 +215,7 @@ export function assembleFormation(spec,catalog){
   const srcParts=template.parts.length===1&&!spec.own?[template.parts[0],{mesh:'bluecoach',flip:false},{mesh:'bluecoach',flip:false}]:template.parts;
   // 鉸接外觀原本有長短節，照原節比例分配已知總長；短編組拿首、中、尾，不塞入三整列輕軌。
   const sources=spec.articulated?(spec.compact?[srcParts[0],srcParts[2],srcParts[4]]:srcParts):spec.own?srcParts:lengths.map((_,i)=>i===0?srcParts[0]:i===lengths.length-1?srcParts.at(-1):srcParts[1]);
-  if(spec.articulated){const full=template.parts.map(p=>{const m=catalog.meshes[p.mesh];return m.max[0]-m.min[0];}),scale=(spec.compact?FORMATIONS[spec.id].lengths:spec.lengths).reduce((a,b)=>a+b,0)/full.reduce((a,b)=>a+b,0);lengths=sources.map(p=>{const m=catalog.meshes[p.mesh];return (m.max[0]-m.min[0])*scale;});}
+  if(spec.articulated){const full=template.parts.map(p=>{const m=catalog.meshes[p.mesh];return m.max[0]-m.min[0];}),scale=(spec.compact?spec.unitLengths||FORMATIONS[spec.id].lengths:spec.lengths).reduce((a,b)=>a+b,0)/full.reduce((a,b)=>a+b,0);lengths=sources.map(p=>{const m=catalog.meshes[p.mesh];return (m.max[0]-m.min[0])*scale;});}
   // 鉸接輕軌的無轉向架車節，網格底部原本就比整列軌面高。這些 section 是從同一個
   // 完整模型切出來的，Z 仍共用同一座標系；不能在載入時把每節的 minZ 各自歸零。
   const sharedGroundZ=spec.articulated?Math.min(...sources.map(p=>catalog.meshes[p.mesh].min[2])):null;

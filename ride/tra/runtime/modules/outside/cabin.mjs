@@ -198,10 +198,11 @@ export async function createCabin({ T, parts, layout, front, uniforms: U, seed, 
   function fill(i) { const L = plans[i]; bays[i].set(L.bay.z0, L.bay.pitch, L.bay.n, L.f); seats.fill(0, i * 256, i * 256 + 256); for (const s of L.seats) if (s.who) { const c = L.wide ? [0, 2, 3][s.c] : s.c, o = (i * 64 + s.r * 4 + c) * 4; hex(folks.wearOf(s.who.cast, s.who.look).top || BASE[s.who.cast], o, seats); seats[o + 3] = 100 + s.who.look % 155; } table.needsUpdate = true; }
 
   // 這節車廂現在有誰、各自在做什麼
+  let manned = true;
   function crowd(i) {
     const L = plans[i]; if (i === ROOM) { const c = window.riders9, now = c?.now?.cabin, list = c?.aboard?.(); if (list?.length && now?.seats?.length && now.id === 'emu3000') { const next = board(L, { list, table: now.seats }), key = a => a.map(s => s.who?.look ?? '').join(); if (key(next) !== key(L.seats)) { L.seats = next; fill(i); } } }
     const list = L.seats.filter(s => s.who).map(({ x, z, who }) => { const side = Math.sign(x) * L.f; return { ...who, wear: folks.wearOf(who.cast, who.look), kind: moodAt(who.look, sec(), 'end'), side, turn: (who.look % 97 / 97 - .5) * .1, x, y: FLOOR, z, f: L.f, seat: .45 }; });
-    if (L.driver && L.sit) list.push({ cast: 4, look: 37, wear: { top: '#34425f', bottom: '#23262c' }, kind: 'plain', driver: true, side: 0, turn: 0, ...L.sit, f: 1, seat: .45 });
+    if (manned && L.driver && L.sit) list.push({ cast: 4, look: 37, wear: { top: '#34425f', bottom: '#23262c' }, kind: 'plain', driver: true, side: 0, turn: 0, ...L.sit, f: 1, seat: .45 });
     return list;
   }
   for (const i of plans.keys()) fill(i);
@@ -239,5 +240,7 @@ export async function createCabin({ T, parts, layout, front, uniforms: U, seed, 
         while (r.job) { r.step(4); yield; }
       }
     },
+    // 駕駛室裡有沒有人：交班的時候，下車的走了、接班的還沒上去
+    driving(on) { manned = on; rooms.get(0)?.check(); },
     dispose() { for (const r of rooms.values()) r.free(); rooms.clear(); folks.dispose(); table.dispose(); } };
 }

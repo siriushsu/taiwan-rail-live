@@ -120,7 +120,8 @@ async function search(page, q) {
       meta: e.querySelector('.tr-meta').textContent.trim(),
     }));
     const count = (drop.querySelector('.stn-count') || {}).textContent || '';
-    return { hidden: drop.hidden, secs, stockRows, trRows, count, empty: !!drop.querySelector('.empty'), html: drop.innerHTML.length };
+    const note = [...drop.querySelectorAll('.sd-note')].map(e => e.textContent.trim()).join('');
+    return { hidden: drop.hidden, note, secs, stockRows, trRows, count, empty: !!drop.querySelector('.empty'), html: drop.innerHTML.length };
   }, q);
 }
 
@@ -235,6 +236,40 @@ for (const engine of ENGINES) {
       ok(E(`G6 「${q}」查得到（期望 ${exp.trains.length} 班）`), exp.trains.length === 0 || r.trRows.length > 0,
         `列出 ${r.trRows.length} 列`);
     }
+  }
+
+  // G8 區間車世代（issue #152）：車型推估表 commuterStock 的車次要查得到，寫法不拘（EMU800／emu 800／800）。
+  // 期望值直接讀資料檔：表上該型的車次 ∩ 今日名冊，扣掉具名列車（車次卡對它們不標推估）。
+  {
+    const named = new Set(SPECIAL.namedTrains.flatMap(n => n.trainNosByDate ? (n.trainNosByDate[DAY_KEY] || []) : n.trainNos));
+    const expectModel = m => {
+      const nos = new Set(SPECIAL.commuterStock.groups.filter(g => g.models.includes(m)).flatMap(g => g.trains));
+      return new Set((SCHED.trains || []).filter(t => /區間/.test(t.carName) && nos.has(String(t.train)) && !named.has(String(t.train))).map(t => String(t.train)));
+    };
+    for (const [q, m] of [['EMU500', 'EMU500'], ['emu 600', 'EMU600'], ['EMU700', 'EMU700'], ['emu800', 'EMU800'], ['800', 'EMU800'], ['900', 'EMU900']]) {
+      const want = expectModel(m);
+      const r = await search(page, q);
+      // 純數字時車次號結果排前面，不屬於這一型也合法
+      const extra = r.trRows.filter(x => !want.has(x.no) && !(/^\d+$/.test(q) && x.no.startsWith(q)));
+      const got = r.trRows.filter(x => want.has(x.no)).length;
+      ok(E(`G8a 「${q}」列出 ${m} 的班次（今日 ${want.size} 班）`), want.size > 0 && got > 0 && extra.length === 0,
+        `推估車 ${got} 列，不該出現 ${extra.map(x => x.no).join(',') || '無'}`);
+      ok(E(`G8b 「${q}」總數與推估說明`), r.count.includes(String(want.size)) && r.note.includes('推估') && r.note.includes(SPECIAL.commuterStock.asOf),
+        `總數「${r.count.trim()}」說明「${r.note}」`);
+    }
+    // 800 撞車次號：車次號那幾列照舊排在最前面
+    const byNo = await page.evaluate(() => searchTrainMatch('100').map(o => String(o.tr.train)));
+    const num = await search(page, '100');
+    ok(E('G8c 純車次查詢不冒出推估說明、列序照舊'), byNo.length > 0 && num.note === '' && num.trRows.slice(0, byNo.length).map(x => x.no).join() === byNo.join(),
+      `${num.trRows.map(x => x.no).join()}／${byNo.join()}`);
+    for (const q of ['EMU300', 'EMU80', '1800']) {
+      const r = await search(page, q);
+      ok(E(`G8d 「${q}」不觸發區間車推估`), r.note === '', r.note);
+    }
+    // 台鐵不在目前分頁時（車上還沒標 sys）也要查得到
+    await page.evaluate(() => { for (const tr of state.systems.find(s => s.id === 'tra_sched').data.trains) { delete tr.sys; delete tr._sp; delete tr._spDay; } });
+    const cold = await search(page, 'EMU800');
+    ok(E('G8e 台鐵分頁沒載入過也查得到'), cold.trRows.length > 0, `列出 ${cold.trRows.length} 列`);
   }
 
   ok(E('G7 全程零 pageerror'), errs.length === 0, errs.slice(0, 2).join(' | '));

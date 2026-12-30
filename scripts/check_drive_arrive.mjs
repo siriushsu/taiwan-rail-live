@@ -153,7 +153,7 @@ await check('播完了又自己往前挪', { assist: 'standard', lever: { long: 
 await check('晚點 45 秒', { idle: 45 }, (r, ok) => { once(r, ok); ok('照樣演完', r.say(0) === FULL && r.when(0, '關') <= 12); ok('寫晚幾秒', r.cards[0].late > 10); });
 await check('停站時前面紅燈', { each({ since }, s) { if (s.leg.index === 0 && since !== null && since < 30) s.red = { dist: 60, why: 'train' }; } }, (r, ok) => { once(r, ok); ok('不一直停在月台', r.when(0, '關') < 13 && r.say(0) === FULL); });
 await check('進站前紅燈擋著', { see: (s) => s.leg.index === 0 && s.phase === 'running' && s.toStop > 8 && { red: { dist: s.toStop - 5, why: 'train' } } }, (r, ok) => { once(r, ok); ok('擋著的時候不切，停好才切', r.say(0) === FULL && r.off < 1); });
-const pass = (await listServices({ dirId: 'tra-west-south-a', date: '2026-12-25' })).find((s) => s.legs?.some((l, i) => i > 0 && i < 6 && !l.stops));
+const pass = (await listServices({ dirId: 'tra-west-south-a', date: '2026-12-25' })).find((s) => s.fromStop + 6 < s.toStop && s.legs.some((l, i) => i > 0 && i < 6 && !l.stops));   // 第六站不能是這條線的最後一站，不然會接著開進下一條線
 await check('有通過站的班次', { dirId: 'tra-west-south-a', car: 'emu900', from: pass.fromStop, n: 6, service: pass }, (r, ok) => { const stops = new Set(r.cards.map((c) => c.leg)); ok('通過的站不出牌', r.cards.length === stops.size && r.cards.length === r.result.stops.filter((s) => s.stops).length && r.cards.length < 6); });
 await check('最後一站', { n: 1 }, (r, ok) => { ok('停在月台到成績頁', r.say(0) === LAST); film(r, ok); ok(`播完接成績頁，實際 ${r.when(0, '成績頁')}`, r.when(0, '成績頁') < 13); });
 let frozen = 0;

@@ -1,0 +1,75 @@
+/* 放空模式：選單（#zenMenu）與放空中下方同一排按鈕（#zenBar）。色票、字級沿用主頁，亮暗主題跟著變。 */
+#zenMenu{position:fixed;margin:0;inset:auto;padding:0;box-sizing:border-box;width:min(640px,calc(100vw - 24px));overflow:auto;overscroll-behavior:contain;color:var(--ink);background:var(--paper);border:1.5px solid var(--navy);border-radius:10px;box-shadow:0 8px 26px rgba(30,44,64,.22);font:500 calc(15px * var(--ui))/1.45 var(--font);text-align:left}
+#zenMenu *,#zenBar *{box-sizing:border-box}
+#zenMenu::backdrop{background:transparent}
+#zenMenu button,#zenBar button{appearance:none;font:inherit;color:inherit;cursor:pointer;margin:0}
+#zenMenu .zm-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;padding:0 4px 0 16px;background:var(--navy);color:var(--on-navy)}
+#zenMenu h2{margin:0;font-size:calc(16.5px * var(--ui));font-weight:900;letter-spacing:.06em}
+#zenMenu .zm-x{width:44px;height:44px;border:0;background:none;display:grid;place-items:center}
+#zenMenu .zm-x svg{width:20px;height:20px}
+#zenMenu .zm-body{padding:12px 16px 4px}
+#zenMenu .zm-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:10px}
+#zenMenu .zm-card{display:flex;flex-direction:column;align-items:stretch;text-align:left;padding:0 0 9px;overflow:hidden;background:var(--paper);border:1.5px solid var(--line);border-radius:10px;box-shadow:0 2px 0 var(--line)}
+#zenMenu .zm-card.last{border-color:var(--navy);box-shadow:0 2px 0 var(--navy)}
+#zenMenu .zm-pic{position:relative;display:block;height:88px;background:var(--bg-stage) center/cover no-repeat}
+#zenMenu [data-zen=hotspot] .zm-pic{background-image:url(zen/hotspot.jpg)}
+#zenMenu [data-zen=follow] .zm-pic{background-image:url(zen/follow.jpg)}
+#zenMenu [data-zen=train] .zm-pic{background-image:url(zen/train.jpg)}
+#zenMenu [data-zen=platform] .zm-pic{background-image:url(zen/platform.jpg)}
+#zenMenu .zm-pic em{position:absolute;right:7px;top:7px;padding:4px 7px;border-radius:4px;background:var(--navy);color:var(--on-navy);font-style:normal;font-size:11.5px;font-weight:800;line-height:1}
+#zenMenu .zm-pic em:empty{display:none}
+#zenMenu .zm-card b{padding:8px 11px 0;font-size:calc(16px * var(--uis));font-weight:900;color:var(--ink-strong);line-height:1.35}
+#zenMenu .zm-card small{padding:1px 11px 0;font-size:calc(12.5px * var(--uis));line-height:1.5;color:var(--muted)}
+#zenMenu .zm-row{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;min-height:48px;padding:4px 0;border:0;border-top:1px dashed var(--line-dash);background:none}
+#zenMenu .zm-row[hidden]{display:none}
+#zenMenu .zm-row b{flex:none;color:var(--ink-strong)}
+#zenMenu .zm-row span{display:flex;align-items:center;gap:8px;min-width:0;color:var(--muted);font-size:calc(14px * var(--uis))}
+#zenMenu .zm-row span u{text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#zenMenu .zm-row i{font-style:normal;font-size:21px;line-height:1;color:var(--navy)}
+#zenMenu button:focus-visible,#zenBar button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+#zenMenu .zm-x:focus-visible{outline-color:currentColor;outline-offset:-6px}
+@media(hover:hover){#zenMenu .zm-card:hover{border-color:var(--navy)}#zenMenu .zm-row:hover b{color:var(--navy)}}
+#zenMenu.sheet{left:0!important;right:0;top:auto!important;bottom:0!important;width:100%;max-width:none;max-height:calc(100dvh - max(14px,var(--sa-t)))!important;border:0;border-top:3px solid var(--gold);border-radius:14px 14px 0 0;box-shadow:0 -6px 24px rgba(30,44,64,.18);padding-bottom:var(--sa-b)}
+#zenMenu.sheet::backdrop{background:#06172563}
+#zenMenu.sheet .zm-head{background:var(--paper);color:var(--navy);padding-left:18px}
+#zenMenu.sheet h2{font-size:calc(19px * var(--uis))}
+#zenMenu.sheet .zm-body{padding:4px 18px 8px}
+#zenMenu.sheet .zm-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+#zenMenu.sheet .zm-pic{height:98px}
+@media(max-height:520px){
+ #zenMenu.sheet{padding-inline:var(--sa-l) var(--sa-r)}
+ #zenMenu.sheet .zm-cards{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #zenMenu.sheet .zm-pic{height:84px}
+}
+
+/* 四種看法放空時都是這一排；閒置就整排收掉，動一下或點一下才回來 */
+#zenBar{position:fixed;z-index:2147480200;box-sizing:border-box;left:50%;transform:translateX(-50%);bottom:calc(20px + var(--sa-b));display:none;align-items:center;gap:18px;max-width:calc(100vw - 24px);padding:8px 14px;color:var(--navy);background:var(--paper);border:1.5px solid var(--line);border-radius:14px;box-shadow:0 2px 0 var(--line);font:800 calc(15px * var(--uis))/1.25 var(--font);transition:opacity .45s,visibility .45s}
+body.zen-ui.ambient #zenBar{display:flex}
+#zenBar .zb-btns{display:flex;gap:8px}
+#zenBar .zb-btns button{min-height:46px;padding:0 20px;border:1.5px solid var(--line);border-radius:23px;background:var(--paper);font-weight:900;white-space:nowrap}
+#zenBar .zb-btns .zb-off{background:var(--red);border-color:var(--red);color:#fff}
+@media(hover:hover){#zenBar .zb-btns button:hover{background:var(--bg-stage)}#zenBar .zb-btns .zb-off:hover{background:var(--red);filter:brightness(1.08)}}
+#zenBar #mplAmbient{display:flex;align-items:center;border:0;padding:0;min-width:0}
+#zenBar #mplAmbient[hidden]{display:none}
+#zenBar #mplAmbient .mpl-name{flex:0 1 auto;width:auto;max-width:260px;min-height:44px;font-size:calc(15px * var(--uis))}
+body.mobile-shell #zenBar{left:calc(12px + var(--sa-l));right:calc(12px + var(--sa-r));transform:none;bottom:calc(14px + var(--sa-b));flex-direction:column;align-items:stretch;gap:0;max-width:none;padding:6px 12px 12px}
+body.mobile-shell #zenBar .zb-btns button{flex:1 1 auto;min-width:0;padding:0 8px}
+body.mobile-shell #zenBar #mplAmbient .mpl-name{flex:1;max-width:none}
+@media(max-height:520px){
+ body.mobile-shell #zenBar{left:50%;right:auto;transform:translateX(-50%);flex-direction:row;align-items:center;gap:12px;padding:5px 10px;bottom:calc(8px + var(--sa-b));max-width:calc(100vw - 24px - var(--sa-l) - var(--sa-r))}
+ body.mobile-shell #zenBar .zb-btns button{padding:0 14px;min-height:44px}
+ body.mobile-shell #zenBar #mplAmbient .mpl-name{flex:0 1 auto;max-width:200px}
+}
+body.idle:not(:has(#en1Ride.on,#seatRide)) #zenBar,body:is(.rx-clear,.rx-arrive,.rx-swap,.zen-going) #zenBar,body:has(#en1Ride.on:not(.show)) #zenBar,body:has(#seatRide:is(.quiet,.thru,:not(.live))) #zenBar{opacity:0;visibility:hidden;pointer-events:none}
+@media(hover:hover){body.zen-ui.ambient:not(.rx-swap,.zen-going) #zenBar:is(:hover,:has(:focus-visible)){opacity:1;visibility:visible;pointer-events:auto}}
+
+/* 地圖：原本的控制列整排讓給上面那一排；閒置時跟車小卡也收，只留地圖 */
+body.zen-ui.ambient .controls,body.zen-ui.ambient :is(#randBtn,#nearBtn,#santaBtn){display:none!important}
+.follow-panel,.freq-card,.traincard{transition:opacity .45s}
+body.zen-ui.ambient.idle :is(.follow-panel,.freq-card,.traincard){opacity:0;pointer-events:none}
+/* 列車視角：右上角、左下角那幾顆在放空時都不用 */
+body.zen-ui.ambient #en1Ride :is(#rxTools,#rxZen,#srOff){display:none!important}
+
+#zenVeil{position:fixed;inset:0;z-index:2147480400;background:#0d1b28;opacity:0;pointer-events:none;transition:opacity .35s}
+#zenVeil.on{opacity:1;pointer-events:auto}
+@media(prefers-reduced-motion:reduce){#zenBar,#zenVeil{transition-duration:.01s}}

@@ -2019,19 +2019,18 @@ async function landV2Suite(browser, eng) {
         after.topbar > 0.9 && after.topbarDisplay !== 'none' && after.topbarHit === true, JSON.stringify(after));
       ok(`V2 ${eng} 觀察模式·工具堆與合併卡淡到 0 但 DOM 還在`,
         after.tools <= 0.05 && after.card <= 0.05 && after.toolsInDom && after.cardInDom, JSON.stringify(after));
-      // 🔴 速度膠囊**不淡出**——離開放空模式的鈕就在裡面，
-      //    設計靠「點畫面任一處復原」把它叫回來，本專案沒有那套狀態機，全淡＝把人關在裡面。
-      ok(`V3 ${eng} 觀察模式·膠囊留著當出口(離開鈕點得到)`,
-        after.capsule > 0.5 && after.exitHit === true, JSON.stringify(after));
+      // 出口在放空那一排（ride/zen.js 的 #zenBar）；它跟著閒置收掉，動一下就回來，速度膠囊整個讓給它。
+      ok(`V3 ${eng} 觀察模式·離開鈕點得到、膠囊讓位`,
+        after.capsule <= 0.05 && after.exitHit === true, JSON.stringify(after));
       // 🔴 出口的「明顯」要拆成兩件各自驗:看得懂(字寫著「離開」)＋按下去真的出得來。
       //    命中測試只答「這個點打到誰」,答不了「按了會發生什麼」(心得 37a),而一顆還寫著
       //    入口字樣的鈕就算點得到,使用者也不會知道那是出口。
       const label = await page.evaluate(() =>
-        (document.getElementById('ambientBtn').textContent || '').trim());
+        (document.getElementById('zenOff').textContent || '').trim());
       ok(`V3b ${eng} 觀察模式·出口的字改成「離開放空」(不是還留著入口的字)`,
         /離開/.test(label) && !/^放空模式$/.test(label), label);
       const exitBox = await page.evaluate(() => {
-        const r = document.getElementById('ambientBtn').getBoundingClientRect();
+        const r = document.getElementById('zenOff').getBoundingClientRect();
         return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
       });
       await page.mouse.click(exitBox.x, exitBox.y);
@@ -2148,7 +2147,7 @@ const AMBIENT_PROBE = () => {
     } return o; };
   const tb = document.getElementById('topbar'), tools = document.getElementById('mapActions');
   const bd = document.getElementById('board'), cap = document.querySelector('.controls');
-  const exit = document.getElementById('ambientBtn');
+  const exit = document.getElementById('zenOff');
   const hitSelf = el => {
     if (!el || !el.getClientRects().length) return false;
     const r = el.getBoundingClientRect();

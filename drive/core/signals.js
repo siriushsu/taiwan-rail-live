@@ -22,6 +22,7 @@ const PATIENCE = 600;        // 對方晚到多久以內還照班表順序等
 const MEET = 120;            // 通過時刻是推算的，班表上兩車重疊超過這麼多秒才當成會得了車或有股道的證據
 const RAMP = 40;             // 其他列車起停各用幾秒
 const LINGER = 60;           // 到終點後多久離開正線
+const SLOWER = 0.8, FASTER = 0.5;   // 即時誤點變了，每秒追幾秒：變晚就開慢一點，變早就開快一點，畫面上的車才不會跳
 const SAME = 90;             // 自由行駛時，同站前後這麼多秒內開的班次由本車頂替
 const NEARBY = 5400;         // 只留本車這一趟前後這麼多秒內的班次
 const SIGHT = 350;           // 看得見路口號誌的距離
@@ -50,9 +51,11 @@ function progress(leg, u) {
  * single：官方公告正在單線雙向行車的是第幾段站間。
  * hold：{until, who} 讓起點的出發號誌等到那一刻才開通（會車任務用）。t 一律是當日 0 點起的秒。
  * guest：遊戲自己開的快車（chase.js）{ head, lock, left }，lock 是在第幾站等它過。有它就不放班表上同方向的車。
+ * run 不給：只看這條線的列車在哪（elsewhere），不排號誌。
+ * late：即時誤點 { by: 車次 → 晚幾秒, base 全部再加幾秒 }。spare：不套即時誤點、照班表開的車次。
  * run.duty：重播真的某一天（duty.js）。列車照 leg.real 的實際時刻開，誰先走也照那天的；有沒有股道、是不是單線仍看班表。
  */
-export function createBlocks(track, services = [], { opposite = [], run = null, lengthM, hold = null, single = new Set(), guest = null } = {}) {
+export function createBlocks(track, services = [], { opposite = [], run = null, lengthM, hold = null, single = new Set(), guest = null, late = null, spare = new Set() } = {}) {
   const system = lineSystem(track.id), dirId = plain(track.id), last = track.legs.length;
   // 各站停車時車頭的里程
   const at = track.stations.map((s, k) => (k < last ? track.at(k, track.legs[k].stopA ?? 0) : track.at(k - 1, track.legs[k - 1].stopB ?? track.legs[k - 1].length)));
@@ -75,7 +78,7 @@ export function createBlocks(track, services = [], { opposite = [], run = null, 
         const k = way > 0 ? l.legIndex : last - 1 - l.legIndex, from = way > 0 ? k : k + 1;
         if (legs.at(-1)?.to !== from) {                      // 環島的車離開這條線、好幾個小時後才又回來：分成兩班，不然中間一直佔著
           legs = [];
-          out.push({ id: s.id, no: s.no || null, way, legs, i: 0, late: 0, head: null, stand: null, left: at[from] });
+          out.push({ id: s.id, no: s.no || null, way, legs, i: 0, late: 0, told: 0, held: false, head: null, stand: null, left: at[from] });
         }
         const [t0, t1] = when(l);
         legs.push({ from, to: way > 0 ? k + 1 : k, t0, t1, lag: t0 - l.dep, stops: l.stops, starts: legs.at(-1)?.stops ?? true });
@@ -83,6 +86,31 @@ export function createBlocks(track, services = [], { opposite = [], run = null, 
     }
     return out;
   }
+
+  // ── 即時誤點（live.js）──────────────────────────────────
+  // told 是 late 裡面照即時資料算的那一份，其餘是遊戲裡等出來的。第一次直接照它擺，之後慢慢跟上
+  let synced = null, kept = false;
+  const goal = (x) => (spare.has(x.no) ? 0 : late.by.get(x.no) ?? 0) + late.base;
+  function ease(t) {
+    const dt = synced === null ? (kept ? 0 : Infinity) : Math.max(0, t - synced);
+    synced = t;
+    if (late && dt) for (const x of trains) if (!x.held) {   // 正在等的已經停著了，開動之後再追
+      const by = Math.min(SLOWER * dt, Math.max(-FASTER * dt, goal(x) - x.told));
+      x.late += by; x.told += by;
+    }
+  }
+  const sync = (next) => { late = next ?? late; };
+
+  // 照班表（加上它已經晚的）現在開到哪；不在這條線上回 null
+  function due(x, t) {
+    const c = t - x.late;
+    while (x.i < x.legs.length - 1 && c >= x.legs[x.i + 1].t0) x.i++;
+    const l = x.legs[x.i];
+    return c < l.t0 || c > x.legs.at(-1).t1 + LINGER ? null : { l, head: at[l.from] + (at[l.to] - at[l.from]) * progress(l, c - l.t0), standing: c >= l.t1 && (l.stops || x.i === x.legs.length - 1) };
+  }
+  /** 本車還沒開到、或已經離開的那條線：不動號誌，只看其他列車在哪 */
+  const elsewhere = (t) => { ease(t); return trains.flatMap((x) => { const spot = due(x, t); return spot ? [{ id: x.id, no: x.no, way: x.way, head: spot.head, standing: spot.standing }] : []; }); };
+  if (!run) return { elsewhere, sync };
 
   // ── 班表看得出來的事 ────────────────────────────────────
   const arrives = (x, k) => x.legs.find((l) => l.to === k)?.t1;
@@ -191,21 +219,15 @@ export function createBlocks(track, services = [], { opposite = [], run = null, 
     return head > tail - GAP && !(p?.kind === 'start' && p.m - me < 600 && first(x, p.k));
   }
 
-  // 照班表（加上它已經晚的）現在開到哪；不在這條線上回 null
-  function due(x, t) {
-    const c = t - x.late;
-    while (x.i < x.legs.length - 1 && c >= x.legs[x.i + 1].t0) x.i++;
-    const l = x.legs[x.i];
-    return c < l.t0 || c > x.legs.at(-1).t1 + LINGER ? null : { l, head: at[l.from] + (at[l.to] - at[l.from]) * progress(l, c - l.t0), standing: c >= l.t1 && (l.stops || x.i === x.legs.length - 1) };
-  }
-
   function move(t) {
     const placed = clock !== null, dt = placed ? Math.max(0, t - clock) : 0;   // 第一次照班表擺好，之後才互相讓
     clock = t;
+    ease(t);
     for (const x of trains) {
       const spot = due(x, t);
-      if (!spot) { x.head = null; continue; }
-      if (placed && spot.head !== x.head && barred(x, spot.head)) { x.late += dt; continue; }
+      if (!spot) { x.head = null; x.held = false; continue; }
+      if (placed && spot.head !== x.head && barred(x, spot.head)) { x.late += dt; x.held = true; continue; }
+      x.held = false;
       x.head = spot.head;
       x.stand = spot.standing ? spot.l.to : null;
       if (x.stand !== null) x.left = at[x.stand];
@@ -315,8 +337,10 @@ export function createBlocks(track, services = [], { opposite = [], run = null, 
     trains: () => live.map((x) => ({ id: x.id, no: x.no, way: x.way, head: x.head, tail: rear(x), standing: x.stand !== null, late: x.late, lag: x.legs[x.i].lag })),
     /** 其他列車各晚了幾秒，中斷後接著開時用 load 放回去；其他的照班表就排得回來 */
     save: () => trains.flatMap((x, i) => (x.late ? [[i, x.id, x.late]] : [])),
-    load(list) { for (const [i, id, late] of list) if (trains[i]?.id === id) trains[i].late = late; },
-    /** 本車還沒開到、或已經離開的那條線：不動號誌，只照班表看其他列車在哪 */
-    elsewhere: (t) => trains.flatMap((x) => { const spot = due(x, t); return spot ? [{ id: x.id, no: x.no, way: x.way, head: spot.head, standing: spot.standing }] : []; }),
+    load(list) { kept = true; for (const [i, id, by] of list) if (trains[i]?.id === id) trains[i].late = trains[i].told = by; },
+    sync,
+    /** 這班車現在晚幾秒，還沒開始就是照即時資料該晚幾秒；本車不在裡面，回 0。窗外的列車一載入就照這個擺 */
+    lag(no) { const x = trains.find((q) => q.no === no); return x ? (synced === null && !kept && late ? goal(x) : x.late) : 0; },
+    elsewhere,
   };
 }

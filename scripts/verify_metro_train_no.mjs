@@ -307,8 +307,8 @@ const splitTrips = await pb.evaluate(() => state.lines.filter(l => l._sys === 'm
     .map(tr => ({ dest: ln.stations[freqTermIndex(ln, tr)]?.name,
       expected: ln.stations[tr[0] > tr.at(-2) ? 0 : ln.stations.length - 1].name }));
 }));
-ok(splitTrips.length === 39 && splitTrips.every(r => r.dest === r.expected),
-  '跨年夜凌晨 4 點拆開的 39 班北捷列車都顯示續班終點');
+ok(splitTrips.length === 43 && splitTrips.every(r => r.dest === r.expected),
+  '跨年夜凌晨 4 點拆開的 43 班北捷列車（含環狀線 4 班）都顯示續班終點');
 await ctxB.close();
 
 await browser.close();

@@ -199,8 +199,8 @@ await check('電腦放空：下一班備好才換、座位不變、不露出黑�
   console.log(`   換車：定格 ${((cover.at(-1)?.[0] - cover[0]?.[0]) / 1000).toFixed(1)} 秒，${cover.at(-1)?.[3].replace(/\n+/g, '｜')}`);
   want(await awake(page) === 1, '換車後鎖螢幕沒擋住');
   await page.evaluate(() => { const w = document.querySelector('#en1Ride.show iframe').contentWindow; w.document.body.dispatchEvent(new w.PointerEvent('pointerdown', { bubbles: true })); }); await sleep(600);
-  want(await page.textContent('#rxZen') === '離開放空', '鈕上的字');
-  await page.click('#rxZen'); await sleep(1500);
+  want(await page.textContent('#zenOff') === '離開放空', '鈕上的字');
+  await page.mouse.move(300, 200); await sleep(700); await page.click('#zenOff'); await sleep(1500);
   const off = await look(page); want(!off.ambient && off.riding && off.train === on.train, `停止放空後：${JSON.stringify(off)}`);
   await page.evaluate(() => { document.getElementById('en1Back').click(); });
   await page.waitForFunction(() => !RideTransport.snapshot() && !document.querySelector('#en1Ride.on'), null, { timeout: 20000 }); await sleep(2500);
@@ -219,7 +219,7 @@ await check('地圖放空（群車）：離開後時鐘、跟的車、鏡頭都�
   const before = await look(page), plain = await more();
   await page.evaluate(() => setAmbient(true)); await sleep(9000);
   want((await more()).off !== plain.off || !(await look(page)).train, '放空應該會走快、不跟車');
-  await page.evaluate(() => document.getElementById('ambientBtn').click()); await sleep(2500);
+  await page.evaluate(() => ZenMenu.leave()); await sleep(2500);
   const home = await look(page), last = await more();
   want(home.train === before.train, `跟的車 ${before.train} → ${home.train}`); want(home.camera === before.camera, `鏡頭 ${before.camera} → ${home.camera}`);
   want(last.live === plain.live && last.speed === plain.speed && Math.abs(last.off - plain.off) < 3, `${JSON.stringify(plain)} → ${JSON.stringify(last)}`);

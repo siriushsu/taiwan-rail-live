@@ -1,0 +1,59 @@
+/* 空想地圖：選車與管理的對話框、地圖上的「空想」鈕。顏色只用站上的色票，亮暗自己會換。 */
+#mrDialog { border: 0; border-radius: var(--r-l); padding: 0; margin: auto; width: min(460px, calc(100vw - 32px)); max-height: min(680px, 86vh); color: var(--ink); background: var(--paper); overflow: hidden; outline: 0; }
+#mrDialog[open] { display: flex; flex-direction: column; }
+#mrDialog::backdrop { background: rgba(0, 0, 0, .45); }
+#mrDialog button { font: inherit; color: inherit; cursor: pointer; }
+#mrDialog :focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+.mr-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--line); flex: none; }
+.mr-head b { font-size: 16px; font-weight: 900; color: var(--ink-strong); }
+#mrDialog .mr-x { border: 0; background: none; font-size: 20px; line-height: 1; color: var(--muted); min-width: 44px; min-height: 44px; }
+.mr-body { overflow-y: auto; overscroll-behavior: contain; padding: 12px 16px; min-height: 0; flex: 1 1 auto; }
+.mr-now { margin: 0 0 10px; display: grid; gap: 2px; font-size: 13px; color: var(--muted); }
+.mr-now b { font-size: 15px; font-weight: 900; color: var(--ink-strong); }
+.mr-scope { display: flex; flex-wrap: wrap; gap: 6px; }
+#mrDialog .mr-sc { flex: 1 1 auto; min-height: 44px; padding: 6px 10px; border: 1.5px solid var(--line); border-radius: var(--r-m); background: var(--bg-stage); font-size: 13px; font-weight: 700; }
+#mrDialog .mr-sc[aria-checked="true"] { background: var(--navy); border-color: var(--navy); color: var(--on-navy); }
+.mr-sec { margin: 14px 0 6px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.mr-cars { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+#mrDialog .mr-car { display: grid; gap: 4px; justify-items: center; align-content: start; padding: 6px 4px 8px; border: 1.5px solid var(--line); border-radius: var(--r-m); background: var(--paper); font-size: 12px; font-weight: 700; line-height: 1.35; text-align: center; overflow-wrap: anywhere; }
+#mrDialog .mr-car[aria-checked="true"] { border-color: var(--navy); box-shadow: 0 0 0 1.5px var(--navy); background: var(--bg-stage); }
+.mr-car img { width: 96px; max-width: 100%; height: 60px; object-fit: contain; }
+/* 自己設計的車沒有現成小圖：照車身、色帶、裙板三個顏色畫一節 */
+.mr-own { position: relative; display: block; width: 84px; max-width: 100%; height: 30px; margin: 15px 0; border-radius: 9px 9px 4px 4px; box-shadow: 0 0 0 1px var(--line); background: linear-gradient(var(--a) 0 58%, var(--b) 58% 78%, var(--c) 78%); }
+.mr-own::before { content: ''; position: absolute; inset: 6px 8px auto; height: 9px; border-radius: 2px; background: repeating-linear-gradient(90deg, #26313d 0 10px, transparent 10px 14px); }
+.mr-own.none { background: var(--bg-stage); }
+.mr-own.none::before { display: none; }
+.mr-empty { margin: 14px 0; font-size: 14px; line-height: 1.6; color: var(--muted); }
+.mr-foot { flex: none; padding: 10px 16px 12px; border-top: 1px solid var(--line); }
+.mr-foot p { margin: 0 0 10px; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.mr-btns { display: flex; gap: 8px; }
+#mrDialog .mr-btn { flex: 1; min-height: 44px; padding: 6px 12px; border: 1.5px solid var(--navy); border-radius: var(--r-m); background: var(--paper); color: var(--navy); font-size: 14px; font-weight: 700; }
+#mrDialog .mr-btn.main { background: var(--red); border-color: var(--red); color: #FFFDF6; }
+html[data-theme=dark] #mrDialog .mr-btn.main { color: #0C1322; }
+#mrDialog .mr-btn:disabled { opacity: .45; cursor: default; }
+#mrDialog .mr-switch { width: 100%; min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border: 0; background: none; text-align: left; }
+.mr-switch span { display: grid; gap: 2px; }
+.mr-switch b, .mr-list b { font-size: 14px; font-weight: 800; color: var(--ink-strong); }
+.mr-switch small, .mr-list small { font-size: 12px; color: var(--muted); }
+.mr-switch .toggle { flex: none; }
+.mr-list { list-style: none; margin: 6px 0 0; padding: 0; }
+.mr-list li { display: grid; grid-template-columns: 84px 1fr auto; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px dashed var(--line-dash); }
+.mr-list li > img { width: 84px; height: 52px; object-fit: contain; }
+.mr-list li > span:not(.mr-own) { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+#mrDialog .mr-list .mr-btn { flex: none; font-size: 13px; }
+
+/* 地圖上的「空想」鈕：開著的時候一直在，截圖才不會被當成真的。電腦排在時鐘旁邊，手機由 placeBadge 移進右邊那排。 */
+#recastBtn { pointer-events: auto; flex: none; min-height: 34px; padding: 4px 12px; border: 1.5px solid var(--navy); border-radius: var(--r-pill); background: var(--navy); color: var(--on-navy); font: inherit; font-size: calc(13px * var(--ui)); font-weight: 800; white-space: nowrap; cursor: pointer; box-shadow: var(--shadow-1); position: relative; }
+#recastBtn[hidden], body:is(.collect-map, .delay-climate, .rec-panel) #recastBtn { display: none; }
+#recastBtn::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: max(100%, 44px); transform: translateY(-50%); }
+.map-actions #recastBtn { min-width: 44px; height: 44px; padding: 0 8px; border-radius: 12px; }
+
+/* 跟車卡上的「換成我的車」 */
+.follow-panel .fp-recast, .freq-card .fp-recast { margin-top: 8px; width: 100%; min-height: calc(44px * var(--uit)); text-align: center; background: var(--paper); color: var(--navy); border: 1.5px solid var(--line); border-radius: var(--r-pill); font: inherit; font-size: calc(12px * var(--uis)); font-weight: 800; letter-spacing: 1px; cursor: pointer; }
+.fp-recast:hover { background: var(--bg-stage); }
+.follow-panel.fp-min .fp-recast, .freq-card.fc-min .fp-recast, body.ambient .fp-recast { display: none; }
+
+@media (max-width: 900px), (max-height: 500px), (any-pointer: coarse) and (max-width: 1400px) {
+  #mrDialog { position: fixed; inset: auto 0 0 0; margin: 0; width: 100%; max-width: none; max-height: 88dvh; border-radius: var(--r-l) var(--r-l) 0 0; }
+  .mr-foot { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+}

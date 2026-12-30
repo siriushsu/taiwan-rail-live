@@ -34,7 +34,7 @@ async function survey(T, scene, F, end, from, to, floor) {
 }
 
 // 折線修圓，再依走了幾公尺查位置
-function path(points) {
+export function path(points) {
   let p = points; for (let k = 0; k < 2; k++) p = [p[0], ...p.slice(1).flatMap((b, i) => { const a = p[i]; return [[a[0] * .75 + b[0] * .25, a[1] * .75 + b[1] * .25], [a[0] * .25 + b[0] * .75, a[1] * .25 + b[1] * .75]]; }), p.at(-1)];
   const L = [0]; for (let i = 1; i < p.length; i++) L.push(L[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
   return { length: L.at(-1), at(d) { const x = clamp(d, 0, L.at(-1)); let i = 1; while (i < L.length - 1 && L[i] < x) i++; const k = (x - L[i - 1]) / Math.max(1e-6, L[i] - L[i - 1]); return [p[i - 1][0] + (p[i][0] - p[i - 1][0]) * k, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * k, p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]]; } };

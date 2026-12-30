@@ -13,7 +13,9 @@ window.RideZen = (() => {
       body.s22ride #info50{flex-wrap:wrap}}
     @media(min-width:561px){:is(#mm1,#mm1open){margin-top:54px!important}} /* 寬畫面 App 的鈕是兩列，小地圖讓到第二列下面 */
     @media(min-width:561px) and (max-width:960px),(min-width:561px) and (max-height:640px){
-      body.s22ride.a21keys #rideTop50{grid-template-columns:clamp(168px,24vw,210px) minmax(0,1fr) ${I18N_LANG === 'zh-TW' ? 200 : 300}px}}`; // 右邊那一欄都讓給 App 的按鈕，左邊的字在自己那一欄換行。網站版在 ride/explore.js 的 themeControls
+      body.s22ride.a21keys #rideTop50{grid-template-columns:clamp(168px,24vw,210px) minmax(0,1fr) ${I18N_LANG === 'zh-TW' ? 200 : 300}px}}` + ('bar' in document.documentElement.dataset ? `
+    body.rx-tour :is(footer,#views19,#tools){opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+    body.s22ride.rx-tour #rideTop50{grid-template-columns:minmax(0,1fr) 0px!important}` : ''); // 右邊那一欄都讓給 App 的按鈕，左邊的字在自己那一欄換行。網站版在 ride/explore.js 的 themeControls
   document.head.append(el('style', '', `
     :root{--rz-paper:#fffdf6;--rz-ink:#3a3226;--rz-muted:#6b5f4a;--rz-navy:#2a4a73;--rz-on:#fffdf6;--rz-line:#c9b98f;--rz-soft:#f7f0dd}
     :root[data-theme=dark]{--rz-paper:#0c1221;--rz-ink:#f4f7fd;--rz-muted:#a9b8d4;--rz-navy:#afcbf5;--rz-on:#0c1322;--rz-line:#33415f;--rz-soft:#18233a}

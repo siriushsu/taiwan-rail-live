@@ -63,7 +63,14 @@ const localMd5 = md5(readFileSync(path.join(ROOT, 'index.html')));
 const servedMd5 = md5(Buffer.from(await (await fetch(URL)).arrayBuffer()));
 ck(localMd5 === servedMd5, `量的是這棵樹(ROOT ${localMd5.slice(0, 8)} / server 吐回 ${servedMd5.slice(0, 8)})`);
 const LB = JSON.parse(readFileSync(path.join(ROOT, 'data/sanying_times.json'), 'utf8')).lines.LB;
-for (const [tag, trains] of Object.entries(LB.sets)) {
+// 只驗平常的日型。跨年這種指定日期的例外班表本來就跑在公告營運窗外,由 verify_special_ops.mjs 照那則公告驗。
+const REGULAR = [...new Set([...LB.days, LB.holiday])];
+ck(REGULAR.length === 2 && REGULAR.every(t => LB.sets[t]?.length), `平常日型 ${REGULAR.join('、')} 都在`);
+// 例外日當天跑這支時,把頁面日期移到下一個平常日,不然下面的營運窗會拿例外班表去比。
+let DAY = new Date(Date.now() + 8 * 3600e3 - 4 * 3600e3).toISOString().slice(0, 10);
+const today = DAY;
+while (LB.dates?.[DAY]) DAY = new Date(Date.parse(DAY + 'T00:00:00Z') + 86400e3).toISOString().slice(0, 10);
+for (const [tag, trains] of REGULAR.map(t => [t, LB.sets[t]])) {
   for (const head of [...new Set(trains.map(t => t[0]))].sort((a, b) => a - b)) {
     const deps = trains.filter(t => t[0] === head).map(t => t[1]);
     const first = Math.min(...deps), last = Math.max(...deps);
@@ -82,6 +89,7 @@ for (const [name, launcher] of [['chromium', chromium], ['webkit', webkit]]) {
   const pg = await ctx.newPage();
   const errs = [];
   pg.on('pageerror', e => errs.push(String(e)));
+  if (DAY !== today) await pg.clock.install({ time: new Date(DAY + 'T12:00:00+08:00') });
   await pg.goto(URL, { waitUntil: 'load' });
   // 必須等 boot「整段」跑完再切系統:boot 逐項 await 載資料,最後才 loadSystem(預設台鐵)。
   // 只等 state.systems 或 _times 會踩兩個雷——(1) _tt 還沒填,每個時段都量到 0 班(假陰性);

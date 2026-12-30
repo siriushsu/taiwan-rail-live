@@ -586,7 +586,7 @@
     const rail = !mob ? vis('#viewDock .view-rail') : null;
     if (rail && rail.left > B.left + B.width / 2) Rr = Math.min(Rr, rail.left - 10);
     const fp = vis('#followPanel') || vis('#freqCard');
-    const ctl = vis('.controls');
+    const ctl = bodyHas('zen-ui') && vis('#zenBar') || vis('.controls'); // 放空時下方換成 ride/zen.js 那一排
     if (!mob && !amb) {
       const rb = vis('#randBtn'), sb = vis('#santaBtn'); // 12/1～1/6「找聖誕老人」疊在「隨機跟隨」正上方，字幕要排在它上面
       bottom = rb ? Math.min(rb.top, sb ? sb.top : rb.top) - 10 : ctl ? ctl.top - 12 : B.bottom - 16;

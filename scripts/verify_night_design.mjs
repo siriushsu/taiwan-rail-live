@@ -84,6 +84,9 @@ try{
    ok(en+' '+direction+' 大字卡與同方向首班一致',match.active===direction&&match.hero?.includes(match.no)&&match.visibleGroups===1,match);
   }
   await page.evaluate(()=>renderBoard());ok(en+' 重繪保留方向',await page.locator('.night-directions [aria-pressed=true]').innerText()==='北上');
+  const notes=await page.evaluate(()=>{const el=document.getElementById('board'),note=document.createElement('button'),out={};note.className='inc-ahead';[...el.querySelectorAll('.bgrp')].find(n=>n.textContent.includes('南下')).after(note);
+   RailNightBoard.decorate(el,()=>state.simSec,t('下一班'));for(const d of ['南下','北上']){[...el.querySelectorAll('.night-directions button')].find(b=>b.textContent===d).click();out[d]=getComputedStyle(note).display!=='none';}note.remove();return out;});
+  ok(en+' 旅客回報的提示跟著方向收開',notes['南下']&&!notes['北上'],notes);
   await page.screenshot({path:path.join(out,en+'-board.png')});
   for(const mode of ['deco','freq']) {
    await page.evaluate(async mode=>{if(mode==='freq')selectGroup(GROUPS.find(g=>g.id==='metro'));setSimSec(9*3600+60);state.playing=false;const lines=mode==='deco'?state.decoLines:state.lines;const ln=lines.find(l=>l._sys==='mrt'&&l.stations.some(s=>s.name==='中山'));const st={...ln.stations.find(s=>s.name==='中山'),sys:mode,metroSysId:'mrt'};openBoard(st);},mode);

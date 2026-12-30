@@ -1007,6 +1007,11 @@ try {
   process.stdout.write(mtHonors.stdout || ''); process.stderr.write(mtHonors.stderr || '');
   if (mtHonors.status !== 0) fail('自製列車成就守門未過'
     + '（單獨重跑：npm run check-my-train-honors）');
+  // 空想地圖：換車的先後、存檔分帳號、每種原本的車換每款車都組得出來且不比原本長。純 Node，幾秒。
+  const mtRecast = spawnSync('node', [path.join(wt, 'scripts', 'verify_my_train_recast.mjs')], { cwd: wt, encoding: 'utf8' });
+  process.stdout.write(mtRecast.stdout || ''); process.stderr.write(mtRecast.stderr || '');
+  if (mtRecast.status !== 0) fail('空想地圖守門未過'
+    + '（單獨重跑：npm run check-my-train-recast）');
   const mtIso = spawnSync('node', [path.join(wt, 'scripts', 'verify_my_train_isolation.mjs')],
     { cwd: wt, encoding: 'utf8', env: { ...process.env, PORT: '' } });   // 埠號由系統挑（同 2.25／2.26）
   process.stdout.write(mtIso.stdout || ''); process.stderr.write(mtIso.stderr || '');

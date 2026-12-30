@@ -88,16 +88,17 @@ async function createCrowd({ T, items, parts, k, U, seed, lite }) {
     });
     if (crew) { // 手放在把手上，搆不到就停在手臂伸直的地方
       const hands = crew.hold && [1, -1].map((e, j) => { const [t, u, h] = crew.hold[j], o = [e * .19, 1, .04], v = [u - o[0], h + .45 - o[1], t - o[2]], q = Math.min(1, .5 / Math.hypot(...v)); return o.map((c, n) => c + v[n] * q); });
-      list.push({ cast: 4, look: 37, wear: { top: '#34425f', bottom: '#23262c' }, kind: 'plain', driver: !!hands, hands, side: 0, yaw: 0, turn: 0, x: crew.y * k, y: crew.z * k - .45, z: crew.x * k, f: 1, seat: .45 });
+      list.push({ cast: 4, look: 37, wear: { top: '#34425f', bottom: '#23262c' }, kind: 'plain', crew: true, driver: !!hands, hands, side: 0, yaw: 0, turn: 0, x: crew.y * k, y: crew.z * k - .45, z: crew.x * k, f: 1, seat: .45 });
     }
     return { list, half: parts[i].bodyLengthM / 2, box: new T.Vector4(floor, parts[i].roof - .2, wide, crew ? crew.x * k - .7 : 99), win: new T.Vector4(...band(rows[0]), ...band(rows[1])) };
   });
   const shared = {}; for (const n of ['sunDir90', 'sunCol90', 'hemiSky90', 'hemiLand90', 'haze90', 'mist90', 'rain90', 'clock90', 'weather']) shared[n] = U[n];
   const v = new T.Vector3(), away = (i, m, eye) => { v.copy(eye).sub(v.clone().setFromMatrixPosition(m)); const e = m.elements, along = Math.abs(v.x * e[0] + v.y * e[1] + v.z * e[2]) / k; return Math.hypot(Math.sqrt(Math.max(0, v.lengthSq() - along * along)), Math.max(0, along - plans[i].half)); };
+  let manned = true;
   function room(i) {
     const L = plans[i], g = new T.Group(); let b = null, was = '', job = null; g.name = `乘客 ${i + 1}`; g.matrixAutoUpdate = false; rooms.set(i, g);
     const drop = () => { if (!b) return; b.removeFromParent(); b.geometry.dispose(); b.material.dispose(); b.data.dispose(); b = null; };
-    g.check = () => { const list = L.list.map(w => ({ kind: moodAt(w.look, sec(), 'end'), ...w })), id = list.map(w => w.kind).join(); if (id !== was) { was = id; job = folks.job(list); } };
+    g.check = () => { const list = L.list.filter(w => manned || !w.crew).map(w => ({ kind: moodAt(w.look, sec(), 'end'), ...w })), id = list.map(w => w.kind).join(); if (id !== was) { was = id; job = folks.job(list); } };
     g.step = ms => { const w = job?.step(ms); if (!w) return; job = null; drop(); b = new T.Mesh(w.g, new T.ShaderMaterial({ vertexShader: FOLK.v, fragmentShader: FOLK.f, side: T.DoubleSide, uniforms: { ...shared, box9: { value: L.box }, win9: { value: L.win }, who9: { value: w.data }, cloth9: { value: folks.map } } })); b.data = w.data; b.frustumCulled = false; b.matrixAutoUpdate = false; g.add(b); g.detail = w.detail; g.ready = true; };
     g.busy = () => !!job; g.free = () => { g.removeFromParent(); drop(); }; g.check(); return g;
   }
@@ -115,6 +116,7 @@ async function createCrowd({ T, items, parts, k, U, seed, lite }) {
         g.visible = on; if (!want.includes(i) && rooms.size > 5) { g.free(); rooms.delete(i); }
       }
     },
+    driving(on) { manned = on; for (const g of rooms.values()) g.check(); },
     dispose() { for (const g of rooms.values()) g.free(); rooms.clear(); folks.dispose(); } };
 }
 
@@ -224,6 +226,6 @@ export async function createOwnBody({ T, model, design, low, touch }) {
   const beam = { p: [0, 0, 0], d: [0, 0, 1] }, high = lamps[0]?.userData.at.z ?? 1.9;
   function lamp() { const e = cars[0].object.matrix.elements, L = parts[0].bodyLengthM / 2 / k; for (let j = 0; j < 3; j++) { beam.p[j] = e[12 + j] + e[8 + j] * high + e[j] * L; beam.d[j] = (e[j] - e[8 + j] * .05) / k; } return beam; }
   const room = d.kind === 'loco' && parts[1] ? 1 : 0;    // 拉近時看哪裡：第一節有客室的車廂
-  return { key: model, close: { along: mids[room], h: (d.deck === 2 ? 2.9 : 2.3) * k }, root, place, draw, lamp, uniforms: U, parts, mids, train: { cars }, floor: () => -1e9, leave() { root.removeFromParent(); glow9?.leave(); was = null; },
+  return { key: model, close: { along: mids[room], h: (d.deck === 2 ? 2.9 : 2.3) * k }, root, place, draw, lamp, driving: crowd?.driving, uniforms: U, parts, mids, train: { cars }, floor: () => -1e9, leave() { root.removeFromParent(); glow9?.leave(); was = null; },
     dispose() { root.removeFromParent(); crowd?.dispose(); for (const t of trains) t.dispose(); for (const { geometry, skin } of merged.values()) { geometry.dispose(); skin.dispose(); } for (const s of sets.values()) { s.body.dispose(); s.set.dispose(); } sign.dispose(); mark.dispose(); spray.dispose(); glow9?.dispose(); for (const q of [iron, ghost, hull, dark, flat, white, red, halo]) q.dispose(); } };
 }

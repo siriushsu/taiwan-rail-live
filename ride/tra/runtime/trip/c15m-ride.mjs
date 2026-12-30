@@ -430,6 +430,10 @@ export async function install(q,plan){
   }
   const api=runtime(model,q,done,fail,feed,road,pathOf)
   Object.assign(api,{line,stock})
+  if(stock?.body){ // 標示寫車包的車款名，換成這班車真正的
+   const label=document.getElementById('fleetLabel'),fix=()=>{const t=label.textContent,u=t.replace(stock.unit.toUpperCase(),stock.body.toUpperCase());if(u!==t)label.textContent=u}
+   if(label){fix();new MutationObserver(fix).observe(label,{childList:true,characterData:true,subtree:true})}
+  }
   Object.defineProperties(portal,Object.getOwnPropertyDescriptors(api))
   return portal
  }catch(e){fail(e);throw e}

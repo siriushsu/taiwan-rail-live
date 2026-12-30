@@ -459,7 +459,14 @@ const widths = [360, 375, 414, 768];
 // 12/29：懸在半空的水面與海邊魚塭的深坑 waterlevel1229。
 // 12/29：側式捷運站補上對面那座月台 facingplatform1229。
 // 12/29：放空換車留住風景、離開回到原樣 zencalm1229；駕駛台小螢幕過站繼續更新 cabscreen1229。
-const expectedHistoryCount = 1012;
+// 12/30：追回誤點對答案、跟在前車後面的目標 catchupreal1229。
+// 12/29：開列車的小地圖畫出附近每條線的列車 drivelivemap1229。
+// 12/29：停站後駕駛室不再朝後看 cabforward1229。
+// 12/29：看板與跟車卡標出前方的旅客回報 incidentahead1229。
+// 12/29：路程條、交班下車、月台旅客 tripstrip1229 driverelief1229 crowdflow1229。
+// 12/30：新北捷運跨年通宵 ntmcnewyear1230；放空一頁四種看法 zenmenu1230；搜尋推估車型 emusearch1230。
+// 12/29：地圖上換成自己的車 recast1229。
+const expectedHistoryCount = 1023;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

@@ -88,3 +88,19 @@ body.fs.immersive .incident-pin, body.ambient .incident-pin, body.photo-active .
   min-height: 44px; margin-top: 4px; padding: 0 14px; border: 1.5px solid var(--warn-line); border-radius: var(--r-pill); background: none; color: var(--warn-ink);
   font: inherit; font-size: calc(13px * var(--uis)); font-weight: 800; cursor: pointer;
 }
+
+/* 看板、跟車卡上的提示列 */
+.inc-ahead {
+  display: flex; align-items: flex-start; gap: 9px; width: 100%; min-height: 44px; box-sizing: border-box; margin: 8px 0 4px; padding: 8px 10px;
+  border: 1.5px solid var(--warn-line); border-radius: 10px; background: var(--warn-bg); color: var(--warn-ink); font: inherit; text-align: left; cursor: pointer;
+}
+.inc-ahead svg { flex: none; width: 19px; height: 19px; margin-top: 1px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.inc-ahead > span { flex: 1; min-width: 0; }
+.inc-ahead b { display: block; font-size: calc(14px * var(--ui)); font-weight: 900; line-height: 1.35; }
+.inc-ahead small { display: block; margin-top: 2px; font-size: calc(12px * var(--uis)); font-weight: 500; line-height: 1.45; color: var(--ink); }
+.inc-ahead small.live { font-weight: 800; color: var(--ink-strong); }
+.inc-ahead i { align-self: center; font: 800 calc(18px * var(--ui))/1 sans-serif; }
+.inc-ahead:focus-visible { outline: 3px solid var(--navy); outline-offset: 1px; }
+/* 手機看板併著跟車卡時，「往上拉看完整資料」平常釘在卡緣；有提示就放回原位，不然會整條蓋住它 */
+body.fs .board.sheet-small .uni-slot .follow-panel:has(.fp-inc:not([hidden])) .uni-more { position: static; box-shadow: none; }
+.follow-panel.fp-min .fp-inc, .freq-card.fc-min .fp-inc, body.ambient .fp-inc { display: none; }

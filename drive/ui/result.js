@@ -93,7 +93,7 @@ function advice(result) {
 }
 
 /** lever：'own' 或 'lever'，請他試下一個難度；cars：剛拿到的車；reached：這趟達成、但本來就能開的車；near：「再開 2 趟就能開 EMU300」；daily：今日任務才有，{ date, best 當天差最少的一次（0.01 秒）, race 正在算的名次, friend 跟朋友比 }；reason：中止的原因（trip 的 fail 事件：overrun、back）；lines：路線目錄，有新車才用到；aside：從別的結算頁進來看評分，只有返回 */
-export function showResult(result, { root = document.getElementById('resultRoot'), next = true, share = null, duel = null, back = false, lever = false, trip = null, cars = [], reached = [], near = '', daily = null, duty = null, reason = null, lines = null, aside = false } = {}) {
+export function showResult(result, { root = document.getElementById('resultRoot'), next = true, share = null, duel = null, back = false, off: leave = false, lever = false, trip = null, cars = [], reached = [], near = '', daily = null, duty = null, reason = null, lines = null, aside = false } = {}) {
   if (!root) root = document.body.appendChild(h('div', { id: 'resultRoot' }));
   root.hidden = false;
   root.classList.add('dm', 'dm-result');
@@ -127,7 +127,7 @@ export function showResult(result, { root = document.getElementById('resultRoot'
     const soon = [praise(reached), !cars.length && near && h('p', { class: 'dm-near' }, bits(near))].flat();
     const did = trip && h('section', { class: 'dm-did' }, !cars.includes(trip.vehicle.id) && picture(trip.vehicle), h('div', null, h('p', null, nameBits(trip.vehicle)), ends(trip.from, trip.to), trip.part && h('p', { class: 'dm-part' }, t('result.part', trip.part))));
     // 底下固定那一列：往下開、試下一個難度；沒有下一個難度就放再開一次
-    const spare = canNext && lever, acts = (spare || back) && h('div', { class: 'dm-acts' }, spare && button('again'), back && button('menu'));
+    const spare = canNext && lever, acts = (spare || back || leave) && h('div', { class: 'dm-acts' }, spare && button('again'), back && button('menu'), leave && button('relief'));
     // 今日任務：先看差幾秒，任務過了沒與評等放下面
     const today = daily && h('section', { class: 'dm-gap' }, daily.hard ? tallySum(daily, stops) : result.gap === null ? h('p', null, t(result.failed ? 'result.failed' : 'today.none')) : [
       h('p', null, t('today.sum', { n: stops.length })), h('strong', null, seconds(result.gap), h('small', null, t('today.unit')))],

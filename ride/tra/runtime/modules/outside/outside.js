@@ -21,7 +21,7 @@
 
   // 這班車是哪一款：跟車內視角同一個代號，資料在 cars.mjs。整條線都在地下的沒有車外可看
   const CARS = new Set('emu3000 temu2000 temu1000 pp-e1000 dr3100 dr3000 dr2800 dr2700 e200-chukuang mingri shanhai pingyuan blue emu900 emu900-rescue emu800 emu800r emu700 emu500 emu500-blue haifeng shanlan dr1000 thsr-700t n700st alishan-dl c381 cr381a c371 c341 c321 c301 bt370 y100 sanying tymc-commuter tymc-express krtc-siemens klrt-urbos3 klrt-citadis danhai-lrt ankeng-lrt tmrt-green r20 r100 r150 r180 dhl100 r200 e500 ck124 ct273 dt668 emu100 emu600 emu1200 emu200 emu300 emu400 xmas-emu3000 e100 s200 s400 ck101 ct250 tengyun shinkansen0 val256 shay31 tsc346'.split(' ')), DEEP = /^mrt-(BL|G|O_XINZHUANG|O_LUZHOU)(-|$)/;
-  const body = () => { if (sled) return paint === 'xmas-sleigh' || window.sleighRideView?.own ? 'sleigh' : null; const s = CARS.has(paint) ? paint : window.trip23?.stock?.salon, k = CARS.has(s) ? s : window.ride?.trip?.fleet39?.id; return CARS.has(k) ? k : null; };
+  const body = () => { if (sled) return paint === 'xmas-sleigh' || window.sleighRideView?.own ? 'sleigh' : null; const s = CARS.has(paint) ? paint : window.trip23?.stock?.body || window.trip23?.stock?.salon, k = CARS.has(s) ? s : window.ride?.trip?.fleet39?.id; return CARS.has(k) ? k : null; };
   const model = () => DEEP.test(window.ride?.trip?.id || '') ? null : body();
   // 拉貨車：開列車用 freight=種類-節數 帶過來（drive/core/journey.js）
   const goods = () => { const m = /^([a-z0-9]+)-(\d+)$/.exec(asked.get('freight') || ''); return m && { coach: m[1], count: +m[2] }; };
@@ -195,6 +195,7 @@
     if (t?.orient && !t.orient.outside) {
       const was = t.orient;
       t.orient = (cam, n, st) => {
+        if (aimed && lens) cam.quaternion.copy(lens.q); // 月台鏡頭已經擺好了，先轉回車頭方向再記：下一段會照這裡記的方向接下去，記成月台上往回看的，開走後駕駛室就朝後
         was(cam, n, st); if (!S.ready || S.error) return;
         try { if (S.on) frame(cam, n, st); else if (S.wish && !cab && !dark(n, st)) queueMicrotask(() => { if (S.wish && !S.on) open(pose, { fly: true }); }); } catch (e) { fail(e); }
       };
@@ -206,7 +207,7 @@
       const was = l.light;
       l.light = function (lamp, cam, a, b, st) {
         const v = was.apply(this, arguments);
-        if (lent && cam && st) try { st.view = 'front'; keep(cam); aimed = true; lent.aim(cam, window.ride.trip); } catch (e) { fail(e); } // 月台鏡頭要趕在擺人之前就位，不然原本鏡頭背後的人會被省掉
+        if (lent && cam && st) try { st.view = 'front'; if (!aimed) keep(cam); aimed = true; lent.aim(cam, window.ride.trip); } catch (e) { fail(e); } // 月台鏡頭要趕在擺人之前就位，不然原本鏡頭背後的人會被省掉。light 被別的模組包過就會再掛一次，同一格會來好幾趟，只有第一趟還是車頭方向
         shot = !window.trip23?.orient && S.ready && !S.error && cam ? { cam, st: st || window.ride.state } : null; return v;
       };
       l.light.outside = true;

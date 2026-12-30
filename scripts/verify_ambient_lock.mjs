@@ -90,6 +90,9 @@ try {
   console.log('boot 失敗,pageerror:', errors.slice(0, 3));
   throw e;
 }
+// 上面的音訊替身讓頁面以為自己在 App 裡，不會載 ride/。放空下方那一排由 ride/zen.js 建，這裡自己載。
+await page.addScriptTag({ url: './ride/zen.js' });
+await page.waitForFunction(() => document.body.classList.contains('zen-ui'), null, { timeout: 10000 });
 await page.waitForTimeout(600);
 
 const cdp = await ctx.newCDPSession(page);
@@ -178,13 +181,14 @@ await page.evaluate(() => { clearTimeout(state._idleT); clearTimeout(state._thea
 // 固定 900 ms 在機器有負載時會量到轉場中途(實測 0.027),B3 就假紅——量的是轉場終點,不是某個時刻。
 const readIdle = () => page.evaluate(() => {
   const g = s => { const el = document.querySelector(s); if (!el) return null; const c = getComputedStyle(el); return { op: +c.opacity, pe: c.pointerEvents }; };
-  return { controls: g('.controls'), rand: g('#randBtn'), near: g('#nearBtn'), tabbar: g('.tabbar'), lc: g('.leaflet-control-container, .maplibregl-control-container') };
+  return { bar: g('#zenBar'), rand: g('#randBtn'), near: g('#nearBtn'), tabbar: g('.tabbar'), lc: g('.leaflet-control-container, .maplibregl-control-container') };
 });
 let idleCss = await readIdle();
 for (const t0 = Date.now(); Date.now() - t0 < 3000 && !['rand', 'near', 'tabbar', 'lc'].every(k => !idleCss[k] || idleCss[k].op === 0);) { await page.waitForTimeout(100); idleCss = await readIdle(); }
-ok('B1 idle 時「離開放空」仍看得見且可按',
-  idleCss.controls && idleCss.controls.op > 0.2 && idleCss.controls.pe !== 'none',
-  `opacity=${idleCss.controls?.op} pointer-events=${idleCss.controls?.pe}`);
+// 閒置時下方那一排也整排收掉，點一下畫面就回來（出口不會不見，見 B2）
+ok('B1 idle 時下方那一排收掉且不擋點擊',
+  idleCss.bar && idleCss.bar.op === 0 && idleCss.bar.pe === 'none',
+  `opacity=${idleCss.bar?.op} pointer-events=${idleCss.bar?.pe}`);
 // ★ 反向棘輪:其他家具的 idle 淡出必須原樣,證明沒把整條規則廢掉。
 // #nearBtn 在網站版會被 remove()(LOCATE_ENABLED 為假,見 index.html 的「網站/PWA 沒有定位能力」),
 // 所以判「在場的都必須仍淡出」而不是「四個都要在」;另配一條覆蓋率閘門,免得選擇器全壞掉時
@@ -195,16 +199,18 @@ ok('B3 反向棘輪 其他家具 idle 仍淡出且不可點',
   present.every(k => idleCss[k].op === 0 && idleCss[k].pe === 'none'),
   `在場 ${present.join('/')} → ${JSON.stringify(present.map(k => idleCss[k]))}`);
 ok('B3b 覆蓋率閘門 反向棘輪至少驗到 3 個家具', present.length >= 3, `在場 ${present.length}/4: ${present.join('/')}`);
-// B2 真的按得到:命中測試 + 真按下去看有沒有離開放空
+// B2 點一下畫面叫回來，真的按得到:命中測試 + 真按下去看有沒有離開放空
+await page.touchscreen.tap(200, 300);
+await page.waitForFunction(() => +getComputedStyle(document.getElementById('zenBar')).opacity === 1, null, { timeout: 3000 }).catch(() => {});
 const hit = await page.evaluate(() => {
-  const b = document.getElementById('ambientBtn'); const r = b.getBoundingClientRect();
+  const b = document.getElementById('zenOff'); const r = b.getBoundingClientRect();
   const at = (x, y) => { const el = document.elementFromPoint(x, y); return !!(el && (el === b || b.contains(el))); };
   return { h: r.height, mid: at(r.left + r.width / 2, r.top + r.height / 2),
            up: at(r.left + r.width / 2, r.top + r.height / 2 - 21), dn: at(r.left + r.width / 2, r.top + r.height / 2 + 21) };
 });
-ok('B2 idle 態下「離開放空」中心命中得到', hit.mid, JSON.stringify(hit));
+ok('B2 點一下畫面後「離開放空」中心命中得到', hit.mid, JSON.stringify(hit));
 ok('B5 觸控熱區上下 ±21px(≥44) 都命中同一顆鈕', hit.up && hit.dn, `鈕高=${hit.h} ${JSON.stringify(hit)}`);
-await page.evaluate(() => document.getElementById('ambientBtn').click());
+await page.evaluate(() => document.getElementById('zenOff').click());
 await page.waitForTimeout(400);
 ok('B2b 按下去真的離開了放空', (await page.evaluate(() => !!state.ambient)) === false);
 

@@ -119,7 +119,7 @@
       const at = [from, to].filter(k => guest.yards.includes(G.stations[k].name));
       if (at.length) found.guest = {train:guest.train.n, s:(G.stations[from].s + G.stations[to].s)/2, passes:{at, first:[]}};
     }
-    const own = hsr ? [pick.t.n] : w.driveReplay ? [w.driveReplay.no] : near.filter(({t, at}) => t.dir === dir && where(at, (arr, dep, a, d) => Math.abs(dep - d) < 100).length).map(({t}) => t.n);
+    const own = hsr ? [pick.t.n] : w.driveReplay ? [w.driveReplay.no] : near.filter(({t, at}) => t.dir === dir && where(at, (arr, dep, a, d) => Math.abs(dep - (due.get(t)?.by ?? 0) - d) < 100).length).map(({t}) => t.n);
     const met = near.filter(({t, at}) => t.dir === dir ? !own.includes(t.n) && (hsr ? twin(t) : where(at, both).length)
       : at[0][1] < hour + 3600 && at.at(-1)[2] > hour - 60);
     met.sort((p, q) => p.at[0][1] - q.at[0][1]);
@@ -159,6 +159,7 @@
       if (real === false) trains.splice(trains.indexOf(t), 1);   // 那天沒開
       if (real) t.st = t.st.map(([k, , , how], n) => [k, ...real[n], how]);
     }
+    if (w.driveLate) for (const t of trains) shift(t, w.driveLate(others.routeId, plain(t.n)));   // 台鐵的即時誤點
     if (w.driveGuest) chase(G);
     if (plan) {
       // 沒有車停的站挑不到本車，整段就沒有鄰車：墊一班每站都停的給它挑，時間在很久以前，不會被畫出來
@@ -170,16 +171,17 @@
   }});
   history.replaceState(null, '', location.pathname + '?' + query);
 
-  // 遊戲裡會等本車的列車，畫面上晚一樣久
+  // 遊戲裡會等本車的、照即時資料誤點的列車，畫面上晚一樣久
   const due = new WeakMap();
   const plain = no => String(no).replace(/^0+(?=\d)/, ''); // 高鐵的班表寫 0809，遊戲寫 809
+  function shift(t, late) {
+    const {st, by} = due.get(t) ?? {st:t.st, by:0};
+    if (late === by) return;
+    due.set(t, {st, by:late});
+    t.st = st.map(([k, arr, dep, ...how]) => [k, arr + late, dep + late, ...how]);
+  }
   function delay({no, late}) {
-    for (const t of others.G?.trains ?? []) {
-      const {st, by} = due.get(t) ?? {st:t.st, by:0};
-      if (plain(t.n) !== plain(no) || late === by) continue;
-      due.set(t, {st, by:late});
-      t.st = st.map(([k, arr, dep, ...how]) => [k, arr + late, dep + late, ...how]);
-    }
+    for (const t of others.G?.trains ?? []) if (plain(t.n) === plain(no)) shift(t, late);
   }
 
   // ── 沿線號誌機 ──────────────────────────────────────

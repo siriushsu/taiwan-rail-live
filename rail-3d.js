@@ -75,7 +75,9 @@
       // canvas 的每一輛車都會問 hasModel；用來源身分索引，避免每次走訪整份全台列車名單。
       if(target.ln){let ids=lineIds.get(target.ln);if(!ids)lineIds.set(target.ln,ids=new Map());const key=target.tr|| (target.vehicleId!=null?!!target.core+':'+String(target.vehicleId):target.k);if(!ids.has(key))ids.set(key,id);}
       else if(!trainIds.has(target.tr))trainIds.set(target.tr,id);
-      vehicles.push({id,longitude:pos.lon,latitude:pos.lat,railElevationM:null,...meta});}
+      // 空想地圖（my-train-recast.js）：只換外觀，位置、車次、長度都照原本那班車。列車視角借這支收車時不換。
+      const cast=lite?null:window.MyTrainRecast?.castFor(id,meta,target.tr);
+      vehicles.push({id,longitude:pos.lon,latitude:pos.lat,railElevationM:null,...meta,...(cast&&{cast})});}
     function station(st,sys,ln){const board=ln?{name:st.name,lat:st.lat,lon:st.lon,sys:state.mode==='sched'?'deco':'freq',metroSysId:sys}:st;
       let sid=stationIds.get(st);if(!sid||sid.sys!==sys)stationIds.set(st,sid={sys,id:[sys,st.id||st.name,st.lat,st.lon].join(':')});const id=sid.id;if(stationTargets.has(id))return;stationTargets.set(id,board);stations.push({id,name:st.name,systemId:sys,longitude:st.lon,latitude:st.lat});}
     const pools=state.mode==='sched'?(state.deco?state.decoLines||[]:[]):state.lines||[];
@@ -177,7 +179,7 @@
   function select(id){const hit=targets.get(id);if(!hit)return false;manualTarget=null;if(hit.ln)setFreqFollow(hit);else setFollow(hit.tr,false,true);return true;}
   // 編組說明寫在跟車小卡上;換語言後的第一幀不等 300ms 節流,否則小卡這一行會停在上一個語言(09-25)。
   function updateNote(){const lang=document.documentElement.lang;if(performance.now()-noteAt<300&&lang===noteLang)return;noteAt=performance.now();noteLang=lang;const v=lastFrame?.vehicles.find(v=>v.followed),spec=v&&formationFor(v,formationMode);
-    for(const panel of [document.getElementById('followPanel'),document.getElementById('freqCard')]){if(!panel)continue;panel.style.setProperty('--follow-color',v?.color||'var(--red)');let el=panel.querySelector('.ri-formation-caption');if(!el){el=document.createElement('div');el.className='ri-formation-caption';panel.append(el);}let text=spec?(spec.mode==='three'?t('3 節示意'):spec.countBasis==='unknown'?t('3 節示意 · 當班編組待確認'):spec.countBasis==='estimated'?t('{n} 節 · 推估編組',{n:spec.actualCarCount}):t(spec.articulated?'{n} 分節 · 標準編組':'{n} 節 · 標準編組',{n:spec.actualCarCount})):'';if(v?.route?.physical)text+=' · '+t('推估股道');el.hidden=!enabled||!spec;el.textContent=text?text+(effectiveGround()==='terrain'?' · '+t('地表起伏示意'):''):'';}
+    for(const panel of [document.getElementById('followPanel'),document.getElementById('freqCard')]){if(!panel)continue;panel.style.setProperty('--follow-color',v?.color||'var(--red)');let el=panel.querySelector('.ri-formation-caption');if(!el){el=document.createElement('div');el.className='ri-formation-caption';panel.append(el);}let text=spec?v.cast?t('地圖上換成「{car}」的樣子',{car:v.cast.name}):(spec.mode==='three'?t('3 節示意'):spec.countBasis==='unknown'?t('3 節示意 · 當班編組待確認'):spec.countBasis==='estimated'?t('{n} 節 · 推估編組',{n:spec.actualCarCount}):t(spec.articulated?'{n} 分節 · 標準編組':'{n} 節 · 標準編組',{n:spec.actualCarCount})):'';if(v?.route?.physical)text+=' · '+t('推估股道');el.hidden=!enabled||!spec;el.textContent=text?text+(effectiveGround()==='terrain'?' · '+t('地表起伏示意'):''):'';}
   }
   // 衛星原貌與街圖透視各自記住選擇，避免沿用舊街圖的預設透明。
   let landscapeTransparent=read('ri-landscape-transparent','0')==='1';
@@ -273,6 +275,7 @@
     if(params.get('scene')==='3d'){setMap3d(true);M.setPitch(55);const zoom=Number(params.get('z'));if(Number.isFinite(zoom)&&zoom>=14&&zoom<=21){M.stop();M.raw.setZoom(zoom-ML_Z);}}if(M.isStyleReady()&&rendererWanted())attach();syncUI();
   }
   window.railIslandIntegration={version:26,get guide(){return guide;},setPerspective,beforeStyleChange(){epoch++;renderer?.destroy();renderer=null;appearanceKey='';},get active(){return !!renderer&&enabled&&!!M.raw.getLayer('live-vehicles-3d');},get renderer(){return renderer;},get loading(){return loading||attachDue();},get deferred(){return !renderer&&!loading&&!attachPending&&!rendererWanted();},errors,capture,render,recenter,select,
+    get enabled(){return enabled;},
     syncCameraLock(){return cameraLock?.sync()||false;},
     get frame(){return lastFrame;},
     get formationMode(){return formationMode;},get groundMode(){return effectiveGround();},get interacting(){return renderer?.interacting||false;},

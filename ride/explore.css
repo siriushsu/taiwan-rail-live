@@ -130,17 +130,26 @@ body.rx-tour #en1Ride:not(.show) #rxBound {opacity:1;visibility:visible}
 #rxSheet .rx-actions button {font-size:calc(13px * var(--uis));padding:5px;line-height:1.25;flex:1;color:var(--navy);border:1px solid var(--line);overflow-wrap:anywhere}
 #rxSheet #rxPlay {flex:0 0 44px;background:var(--navy);color:var(--on-navy);border-color:var(--navy)}
 #rxSheet #rxHint {margin-top:6px;font-size:calc(12px * var(--uis));line-height:1.4;color:var(--rx-hint)}
-#rxSheet .rx-stop {position:relative;display:flex;flex-flow:row;justify-content:space-between;text-align:left;width:100%;line-height:1.4;gap:10px;padding:7px 10px 7px 8px}
-#rxSheet .rx-stop::before {content:"";position:absolute;left:14px;top:0;bottom:0;width:3px;background:var(--rx-edge)}
-#rxSheet .rx-stop:first-child::before {top:50%}
-#rxSheet .rx-stop:last-child::before {bottom:50%}
-#rxSheet .rx-stop i {display:block;position:relative;z-index:1;flex:none;background:var(--paper,#fff);border:3px solid var(--rx-hint);width:15px;height:15px;border-radius:50%}
-#rxSheet .rx-stop b {flex:1;font-size:calc(15px * var(--ui));overflow-wrap:anywhere}
-#rxSheet .rx-stop time {font-weight:600;font-size:calc(14px * var(--uis));color:var(--rx-hint);font-variant-numeric:tabular-nums}
-#rxSheet .rx-stop[aria-current=true]{color:var(--rx-accent);background:var(--rx-soft)}
-#rxSheet .rx-stop[aria-current=true] i {border-color:currentColor;border-width:5px}
-#rxSheet .rx-stop.rx-past i,#rxSheet .rx-stop.rx-past::before {background:var(--rx-hint)}
+#rxSheet .rx-stop {position:relative;display:flex;flex-flow:row;align-items:center;text-align:left;width:100%;line-height:1.35;gap:10px;padding:8px 10px 8px 7px;min-height:50px}
+#rxSheet .rx-stop::before {content:"";position:absolute;left:13px;top:0;bottom:0;width:7px;background:var(--rx-route)}
+#rxSheet .rx-stop.rx-first::before {top:50%}
+#rxSheet .rx-stop.rx-end::before {bottom:50%}
+#rxSheet .rx-stop i {display:block;position:relative;z-index:1;flex:none;box-sizing:border-box;background:var(--paper,#fff);border:3px solid var(--rx-route);width:19px;height:19px;border-radius:50%}
+#rxSheet .rx-stop.rx-end i {box-shadow:0 0 0 2px var(--paper,#fff),0 0 0 4px var(--rx-route)}
+#rxSheet .rx-stop .rx-name {flex:1;min-width:0}
+#rxSheet .rx-stop b {display:block;font-size:calc(15px * var(--ui));overflow-wrap:anywhere}
+#rxSheet .rx-stop small {display:block;color:var(--rx-hint);font-size:calc(12px * var(--uis));font-weight:500;overflow-wrap:anywhere}
+#rxSheet .rx-stop em {flex:none;font-style:normal;font-weight:700;font-size:calc(13px * var(--uis));font-variant-numeric:tabular-nums}
+#rxSheet .rx-stop time {flex:none;min-width:3em;text-align:right;font-weight:600;font-size:calc(14px * var(--uis));color:var(--rx-hint);font-variant-numeric:tabular-nums}
+#rxSheet .rx-stop.rx-past i {border-color:var(--rx-hint)}
+#rxSheet .rx-stop.rx-past::before {background:var(--rx-edge)}
+#rxSheet .rx-stop.rx-from::before {background:linear-gradient(var(--rx-edge) 50%,var(--rx-route) 50%)}
 #rxSheet .rx-stop.rx-past {color:var(--rx-hint)}
+#rxSheet .rx-stop[aria-current=true]{color:var(--rx-accent);background:var(--rx-soft)}
+#rxSheet .rx-stop[aria-current=true] :is(time,em){color:inherit}
+#rxSheet .rx-stop[aria-current=true] i {border-color:currentColor;border-width:5px}
+#rxSheet .rx-car {position:absolute;z-index:2;left:23.5px;top:-11px;width:20px;height:22px;pointer-events:none;filter:drop-shadow(0 0 1px var(--paper,#fff)) drop-shadow(0 0 1px var(--paper,#fff))}
+#rxSheet .rx-car::before {content:"";position:absolute;inset:0 2px;background:var(--rx-accent);clip-path:polygon(0 0,100% 0,100% 60%,50% 100%,0 60%)}
 #rxSheet #rxNow {width:100%;color:var(--navy);text-decoration:underline;text-underline-offset:3px;font-size:13px}
 #rxSheet #rxMessage {margin:0;color:var(--rx-accent);font-size:13px;padding:6px 16px}
 #rxSheet #rxMessage:empty {display:none}
@@ -180,7 +189,7 @@ body.rx-tour #en1Ride:not(.show) #rxBound {opacity:1;visibility:visible}
  #rxSheet .rx-volume input:active::-webkit-slider-thumb {background:var(--rx-accent)}
 }
 #rxSheet .rx-set .rx-end {color:var(--rx-accent);background:none;width:100%;margin-top:6px}
-body:has(#en1Ride.show) #musicPlModal.rx-over {z-index:2147481000}
+body:has(:is(#en1Ride.show,#seatRide)) #musicPlModal.rx-over {z-index:2147481000}
 @media(max-height:550px) {
  #rxSheet {overflow:hidden}
  #rxSheet .rx-tabs {margin-block:4px}

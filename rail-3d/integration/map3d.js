@@ -60,7 +60,7 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
   const rails=profileLines(scene),undergroundRails=profileLines(scene,{underground:true}),structures=createRailStructures(scene),apertures=createTunnelApertures((x,y)=>{const q=new ml.MercatorCoordinate(anchor.x+x*unit,anchor.y-y*unit).toLngLat(),h=terrainSample([q.lng,q.lat]);return Number.isFinite(h)?world([q.lng,q.lat],h)[2]:null;});
   let followingCamera=false,zoomFollows=null,followReturn=null,framingView=null,framingPanelAt=0,framingPanelTop=null,framingControlsBottom=0;const pointers=new Set();
   const motionCamera=cameraMotion(map,{apply:pose=>{const previous=state._autoPan;state._autoPan=true;followingCamera=true;try{map.jumpTo(pose);}finally{followingCamera=false;state._autoPan=previous;}},onEnd:()=>map.fire('pitchend')});
-  let profileVertices=[],gesture=false,gesturePanned=false,gestureOrbited=false,gestureTimer=0,ambientWas=false,ambientView=null,cameraAt=0,orbitBearing=0;
+  let profileVertices=[],gesture=false,gesturePanned=false,gestureOrbited=false,gestureTimer=0,ambientWas=false,realNear=false,ambientView=null,cameraAt=0,orbitBearing=0;
   const material=createWenhuMaterial(THREE);installTrainLighting(material,THREE);const lamps=createTrainLamps(THREE);material.transparent=false;material.opacity=1;
   // 在 CPU 的雙精度矩陣先合成每節車的投影，避免 GPU 以全台公尺座標做大數相減。
   // 只替換列車材質；路線、底圖、建物與車體的實際位置完全沿用原本資料。
@@ -573,8 +573,10 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
     // 高低差最多算到地下透視的深度。
     const reachM=UNDERGROUND_FLOOR_M*viewSlope(),inReach=v=>{const m=(v.xmasSleigh?Q_REACH_M:qMode()?Q_REACH_M*qScale(map.getZoom()):formationFor(v,fMode()).lengths.reduce((a,b)=>a+b,0)/2)+reachM,dx=m/(111320*Math.cos(v.latitude*Math.PI/180)),dy=m/110574;
       return v.longitude>=bounds.getWest()-dx&&v.longitude<=bounds.getEast()+dx&&v.latitude>=bounds.getSouth()-dy&&v.latitude<=bounds.getNorth()+dy;};
+    // 放空時的車只有兩種樣子：拉近到看得清車型才換成實車（跟亮帶淡完的那一級對齊），之前是車號牌加光點。
+    realNear=next.display?.ambient&&!qMode()?map.getZoom()>=(realNear?16.5:16.7):near;
     // 同一縮放門檻及比例函式用於每一輛模型；一般模式只有選取車，全部模式涵蓋畫面內可用車型。
-    const candidates=next.vehicles.map(v=>({v})).filter(({v})=>near&&(all||v.followed||v.xmasSleigh)&&next.display?.enabled!==false&&formationFor(v,fMode())&&(v.followed||inReach(v)));
+    const candidates=next.vehicles.map(v=>({v})).filter(({v})=>near&&((all||v.followed)&&realNear||v.xmasSleigh)&&next.display?.enabled!==false&&formationFor(v,fMode())&&(v.followed||inReach(v)));
     stats.modelMode=all?'all':'selected';stats.modelCandidates=candidates.length;
     const wanted=new Set(candidates.map(x=>x.v.id));for(const [id,m]of models)if(!wanted.has(id)){if(m.group)scene.remove(m.group);models.delete(id);}
     for(const {v}of candidates)void ensureModel(v);
@@ -750,7 +752,7 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
     const mode=frame.display.ambientCamera||'side',heading=90-(getHeading?.(v)??tangent(v))*180/Math.PI,target=heading+65;
     if(mode==='orbit')orbitBearing+=dt*4;
     else{const delta=((target-orbitBearing+540)%360)-180;orbitBearing+=delta*(1-Math.exp(-dt*1.4));}
-    stats.ambientCamera=mode;return {bearing:orbitBearing,pitch:mode==='orbit'?52:62,zoom:Math.max(15.6,map.getZoom())};
+    stats.ambientCamera=mode;return {bearing:orbitBearing,pitch:mode==='orbit'?52:62,zoom:Math.max(16.8,map.getZoom())};
   }
   function destroy(){if(disposed)return;disposed=true;lineJob=null;lineChannel.port1.close();if(map.railIslandBuildingShade)map.railIslandBuildingShade.n=0;motionCamera.cancel();trees?.destroy();clearTimeout(gestureTimer);for(const [target,type,handler]of inputListeners)target.removeEventListener(type,handler,true);
     for(const [type,handler]of mapListeners)map.off(type,handler);if(stationLayer){if(map.getLayer(stationLayer.id)?.implementation===stationLayer)map.removeLayer(stationLayer.id);else stationLayer.onRemove();}

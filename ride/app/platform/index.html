@@ -1,6 +1,7 @@
 <!doctype html>
 <!-- App 車站面板的「到月台坐坐」開這一頁：記下去哪一站，換成只載一個系統的主頁（index.html 的 RIDE_LITE），直接走上月台。
      網址：sys、name 是哪一個系統的哪一站；App 的時鐘不在現在時另帶 sec（當天第幾秒）；lang、theme、safe、tier、crashed 同 ride/app/。
+     zen=0|1：這一版 App 會畫放空的那一排按鈕；1 是一到就放空；bar 是那一排按鈕的高度。pick=1：不指定車站，從 ride/zen-stations.js 挑一站。
      can=drive：這一版 App 接得了車廂裡的「開車」。resume=1：開完車回來，接著坐剛才那班（ride/entry.js 的 RideDrive.keep 記下的）。
      跟 App 說話的部分在同資料夾的 app.js。 -->
 <html lang="zh-Hant">
@@ -13,16 +14,20 @@
 </head>
 <body>
 <script src="../tier.js"></script>
+<script src="../../zen-stations.js"></script>
 <script>
 window.RailRide = {}; // App 靠它知道這一頁有載到
-const q = new URLSearchParams(location.search), sys = q.get('sys'), name = q.get('name'), lang = q.get('lang');
+const q = new URLSearchParams(location.search), lang = q.get('lang');
+const code = q.get('pick') === '1' ? ZEN_STATIONS.filter(x => x !== q.get('not'))[Math.floor(Math.random() * (ZEN_STATIONS.length - 1))] : null, line = code?.split('.')[0];
+const sys = code ? { tra: 'tra_sched', thsr: 'thsr_sched' }[line] || 'mrt' : q.get('sys'), name = q.get('name');
 try {
   localStorage.setItem('trainmap-language', ['en', 'ja', 'ko'].includes(lang) ? lang : 'zh-TW');
   const seat = q.has('resume') && JSON.parse(sessionStorage.getItem('railisland.app.seat'));
   sessionStorage.setItem('trainmap-ride-relay', JSON.stringify(seat ? { ...seat, at: Date.now() } : {
     at: Date.now(), url: new URL('../../../', location.href).href, lite: true, sys, who: null, say: '',
-    home: { group: 'all', sel: [], at: [23.7, 121], zoom: 8, app: { safe: (q.get('safe') || '').split(',').map(Number), theme: q.get('theme') === 'dark' ? 'dark' : 'light', drive: q.get('can') === 'drive' } },
-    clock: { live: !q.has('sec'), sec: +q.get('sec'), speed: 1, playing: true }, platform: { sys, name }
+    home: { group: 'all', sel: [], at: [23.7, 121], zoom: 8, app: { safe: (q.get('safe') || '').split(',').map(Number), theme: q.get('theme') === 'dark' ? 'dark' : 'light', drive: q.get('can') === 'drive', zen: q.has('zen'), bar: +q.get('bar') || 0 } },
+    clock: { live: !q.has('sec'), sec: +q.get('sec'), speed: 1, playing: true }, platform: code ? { code, sys } : { sys, name },
+    ...(q.get('zen') === '1' ? { zen: { mark: {}, stay: true, seat: true, style: 'hotspot', on: true } } : {})
   }));
   location.replace('../../../');
 } catch (e) { (window.webkit?.messageHandlers?.railRide ? m => webkit.messageHandlers.railRide.postMessage(m) : m => window.RailRideHost?.post(JSON.stringify(m)))({ type: 'failed', why: 'storage' }); }

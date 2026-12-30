@@ -33,6 +33,7 @@ document.documentElement.lang = I18N_LANG;
 document.documentElement.dataset.theme = rideArg.get('theme') === 'dark' ? 'dark' : 'light';
 document.documentElement.dataset.buttons = rideArg.get('buttons') || 1; // App 在右上角畫幾顆鈕
 if (rideArg.get('can') === 'zen') document.documentElement.dataset.zen = '';  // 再加「行程」「放空模式」兩顆
+if (rideArg.get('bar') === '1') document.documentElement.dataset.bar = ''; // 放空時 App 在下方放一排按鈕，右上角不放（舊版 App 沒有這一項）
 
 window.RailRide = (() => {
   'use strict';
@@ -134,7 +135,8 @@ window.RailRide = (() => {
     if (wide == null && innerWidth) wide = now;
     if (now === wide || Math.min(screen.width, screen.height) >= 700) return [st, sr, sb, sl];   // 平板轉向不換邊
     if (!now) return [cut, 0, Math.max(sb, 34), 0];
-    return sb ? [0, cut, Math.min(sb, 21), cut] : [0, 0, 0, 0];   // 有主畫面鍵的 iPhone 橫拿沒有留白
+    const bar = window.RailRideHost ? Math.min(st, 28) : 0;   // Android 橫拿時狀態列還在，iPhone 會收起來
+    return sb ? [bar, cut, Math.min(sb, 21), cut] : [bar, 0, 0, 0];   // 有主畫面鍵的 iPhone 橫拿沒有留白
   }
   window.RideEdges = seen => {
     const px = turned().map((x, i) => Math.max(x, seen[i])), css = document.documentElement.style;

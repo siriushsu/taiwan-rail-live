@@ -4,7 +4,7 @@ import { buildRun, listServices } from './services.js';
 import { createBlocks } from './signals.js';
 import { LEAD } from './trip.js';
 import { span } from './notices.js';
-import { actual, dayOf, timesOf } from './duty.js';
+import { actual, dayOf, rehearse, timesOf } from './duty.js';
 import { lineStatus } from '../data/vehicles.js';
 import { lineup, unpack } from '../../rail-3d/train-spec.js';
 
@@ -40,18 +40,37 @@ function cleared(services, dirId, legs) {
 // 沒有號誌管的雪橇：單線上不排對向來車，才不會迎面穿過去
 const aside = (services, dirId, legs) => services.map((s) => ({ ...s, legs: s.legs.filter((l) => l.dirId !== other(dirId) || legs[legs.length - 1 - l.legIndex]?.tracks !== 1) })).filter((s) => s.legs.length);
 
+/** 這趟的日期每個方向開哪些班次；重播某一天就照那天實際的時刻 */
+export async function roster(run) {
+  const day = run.duty && await dayOf(run.duty);
+  return (dirId) => listServices({ dirId, date: run.date }).then((x) => (day ? actual(day, x, dirId) : x)).catch(() => []);
+}
+
+// 即時誤點套進號誌之後，先照班表試開一次：哪班車會讓本車在紅燈前多等很久，那班就照班表開。
+// 真的鐵路有調度員改順序，這裡沒有，照套會停在路上好幾分鐘。只試前面一段，更後面的誤點到時候又不一樣了
+const MOST = 60, TRIES = 6, AHEAD_OF = 5400;   // 一次最多等幾秒、試幾次、試開車後多久以內
+function punctual(track, legs, make) {
+  const near = legs.filter((l) => l.dep < legs[0].dep + AHEAD_OF), spare = new Set();
+  for (let n = 0; n < TRIES; n++) {
+    const walk = rehearse(track, make(spare), near, legs[0].dep), bad = walk?.waits.filter((w) => w.sec > MOST && w.who && !spare.has(w.who));
+    if (!walk) return null;
+    if (!bad.length) break;
+    for (const w of bad) spare.add(w.who);
+  }
+  return spare;
+}
+
 const FOREST = 70;   // 車窗頁裡林鐵的編組長，跟 afr-berth.js 一樣
 
-/** 依序排好的 [{ dirId, first, last, track, blocks }]；first、last 是這趟的第幾段站間。news：官方公告（notices.js）。chased：後面有遊戲自己開的快車（chase.js） */
-export async function openLines(run, vehicle, { hold = null, news = [], chased = false } = {}) {
+/** 依序排好的 [{ dirId, first, last, track, blocks }]；first、last 是這趟的第幾段站間。news：官方公告（notices.js）。chased：後面有遊戲自己開的快車（chase.js）。late：台鐵的即時誤點（live.js），套了的那條線回傳的 live 是 true */
+export async function openLines(run, vehicle, { hold = null, news = [], chased = false, late = null } = {}) {
   const parts = [];
   run.legs.forEach((leg, i) => {
     const part = parts.at(-1);
     if (part?.dirId === leg.dirId && run.legs[i - 1].legIndex + 1 === leg.legIndex) part.last = i;
     else parts.push({ dirId: leg.dirId, first: i, last: i });
   });
-  const day = run.duty && await dayOf(run.duty);
-  const list = (dirId) => listServices({ dirId, date: run.date }).then((x) => (day ? actual(day, x, dirId) : x)).catch(() => []);
+  const list = await roster(run);
   await Promise.all(parts.map(async (p) => {
     [p.track, p.services, p.opposite] = await Promise.all([loadTrack(p.dirId, { vehicle }), list(p.dirId), list(other(p.dirId))]);
     if (!run.serviceId && !/^(tra|thsr|afr|tymc)-/.test(p.dirId)) p.services = cleared(p.services, p.dirId, run.legs);
@@ -83,8 +102,9 @@ export async function openLines(run, vehicle, { hold = null, news = [], chased =
     gone += p.to - p.from;
     const single = new Set(news.filter((n) => n.kind === 'single').flatMap((n) => { const [a, b] = span(n, p.dirId, track.stations.map((s) => s.name)) ?? [0, 0]; return Array.from({ length: b - a }, (_, j) => a + j); }));
     const guest = chased && !i ? { head: null, lock: null, left: 0 } : null;
-    return { dirId: p.dirId, first: p.first, last: p.last, track, guest,
-      blocks: createBlocks(track, vehicle.free ? [] : p.services, { opposite: vehicle.free ? aside(p.opposite, p.dirId, p.track.legs) : p.opposite, run, lengthM: vehicle.lengthM, hold: i ? null : hold, single, guest }) };
+    const make = (more) => createBlocks(track, vehicle.free ? [] : p.services, { opposite: vehicle.free ? aside(p.opposite, p.dirId, p.track.legs) : p.opposite, run, lengthM: vehicle.lengthM, hold: i ? null : hold, single, guest, ...more });
+    const told = late && !vehicle.free && p.dirId.startsWith('tra-'), spare = told && punctual(track, run.legs.slice(p.first, p.last + 1), (x) => make({ late, spare: x }));
+    return { dirId: p.dirId, first: p.first, last: p.last, track, guest, live: !!spare, blocks: make(spare ? { late, spare } : {}) };
   });
   // 直通別條線：換線之前就看得到那條線的號誌
   parts.forEach((p, i) => { if (linked(p, parts[i + 1])) lines[i].blocks.follow(lines[i + 1].blocks, p.to, parts[i + 1].from); });

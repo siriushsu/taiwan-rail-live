@@ -1,4 +1,5 @@
 // 到站的月台鏡頭：人站在月台上，看剛才怎麼開進來的重播、停在停車尺旁邊、開門上下車。何時切、停多久由 drive/ui/arrive.js 決定。
+// 下車交班也站在這裡（relief.js）。
 // 鏡頭與車身都借車外視角的（RideOutside.lend），車的位置、時間、天氣、旁邊的車跟駕駛室是同一份。
 (() => {
   'use strict';
@@ -83,6 +84,7 @@
   function drop() {
     if (!job) return;
     job.act?.dispose();
+    job.relief?.dispose();
     job.doors?.dispose();
     ruler?.root.removeFromParent();
     job = null;
@@ -343,12 +345,13 @@
     if (!job) return;
     const j = job, e = film ? -film.off : off ?? st.s - j.stop, live = w.core90.playing ? dt : 0;
     if (shot === 'far' && left() < NEAR) open('in', {sec:0});
-    ruler.root.visible = true;
+    ruler.root.visible = shot !== 'relief';
     ruler.point(e, cam);
     lamp.value = .6*(st.night || 0);   // 地下站也要：場景的光只看幾點，不看在不在地下
     under = st.cover47 || 0;
     j.doors?.set(st.door);
     j.act?.frame(live, cam);
+    if (shot === 'relief') j.relief?.frame(live);
     people(cam, j);
   }
   // 夜裡月台的燈照不到車身與要上下車的人（場景的光沒有這一盞），鏡頭在月台上時另外補
@@ -434,6 +437,26 @@
     job?.act?.close();
   }
   const board = async rate => { if (on && job.act) await job.act.go(rate); };
+  // 交班要站的位置與接班的駕駛。這一站擺不下、機車在後面推的，回 null。alone：沒有人來接（行控中心接手）
+  async function relieve({alone} = {}) {
+    if (!await prepare()) return null;
+    const j = job;
+    if (j.long) return null;
+    const way = j.doors?.list?.[0]?.at;
+    j.entry = way < 10 ? way : null;         // 從最前面那扇開著的門上車：有月台門的站，駕駛室旁邊是圍欄
+    const {createRelief} = await load('relief.js');
+    const r = await createRelief({T, scene:w.lean90.scene, j, lite:LITE, lamp, alone, seat:on => { const o = w.RideOutside.own; (o?.cabin ?? o)?.driving?.(on); }, fine:s => fine(j, s, .5), sees:(s, list) => sees(j, s, list), roll:(m, v) => { film = {off:-m, v}; }});
+    if (job !== j || !r) { r?.dispose(); return null; }
+    j.relief?.dispose();
+    j.relief = r; j.shots.relief = r.shot;
+    return r;
+  }
+  /** 現在這一格的畫面，換頁時墊著 */
+  async function still() {
+    const c = document.createElement('canvas'), from = w.lean90.renderer.domElement, k = Math.min(1, 1280/Math.max(from.width, from.height));
+    c.width = from.width*k; c.height = from.height*k;
+    return await drawn(() => c.getContext('2d').drawImage(from, 0, 0, c.width, c.height)) ? c : null;
+  }
 
   // ── 成績分享圖 ──────────────────────────────────────
   // 站在車頭斜前方的月台上，挑車子被柱子、吊牌擋最少的位置，差不多就用前面的；最後一個站在軌道這邊。[鏡頭, 看的點]
@@ -508,7 +531,7 @@
   });
 
   w.RideBerth = {
-    can, prepare, open, close, board, photo,
+    can, prepare, open, close, board, photo, relieve, still,
     /** 停車尺指到差幾公分（正＝超過），不給就照車子現在的位置 */
     error(cm) { off = cm == null ? null : cm/100; },
     /** 重播：這一格把車畫在離停車點幾公尺的地方、當時多快（公尺／秒）；不給就回到真的位置 */

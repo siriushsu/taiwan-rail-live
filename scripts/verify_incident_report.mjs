@@ -1,6 +1,7 @@
 // 旅客事故回報：端點、分級、查證、推播、過期。記憶體 SQLite、臨時金鑰、假的上游；不連網、不花錢、不推任何東西。
 // 跑法 node --no-warnings scripts/verify_incident_report.mjs
 import { generateKeyPairSync } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { openTestDb } from './d1_local.mjs';
 import { incidentScheduled, incidentPost, incidentList, incidentPurge, decide } from './incident_report.mjs';
 import { stationsForReport, nearLines, lineOf, placeOptions, metres, bearing, helpFor, urgentCall } from '../incident-near.mjs';
@@ -320,6 +321,41 @@ console.log('該找誰');
   ok('K4 台鐵軌道有異物改打 1933，其他系統不會', card('tra', '山線', 'car', { kind: 'obstacle' }) === 'tra-1933' && card('thsr', 'THSR', 'car', { kind: 'obstacle' }) === 'thsr-car');
   ok('K5 受傷、火警先打 119，衝突、可疑物品先打 110', urgentCall('injury') === '119' && urgentCall('smoke') === '119' && urgentCall('conflict') === '110' && urgentCall('suspicious') === '110' && urgentCall('equipment') === null);
   ok('K6 每一站都找得到所在縣市的簡訊報警號碼，四語都有字', places.lines.every(l => l.stations.every(s => /^09\d{8}$/.test(help.sms[s[5]] || ''))) && help.cards.every(c => [c.head, ...c.steps.flat()].every(t => t.length === 4 && t.every(Boolean))));
+}
+console.log('看板與跟車卡上的提示');
+{
+  // 前端檔照原樣跑：畫面元件全用空殼，只看 aheadNote／hereNote 回的字
+  const shell = new Proxy(function () {}, { get: (o, k) => k === Symbol.toPrimitive ? () => '' : k === 'hidden' ? false : shell, set: () => true, apply: () => shell });
+  const report = async items => {
+    const window = {}, fetch = async () => Response.json({ items });
+    new Function('window', 'document', 'fetch', 'setInterval', 'MutationObserver', readFileSync(new URL('../incident-report.js', import.meta.url), 'utf8'))(window, shell, fetch, () => 0, class { observe() {} });
+    window.RailIncident.setup({ t: (s, v = {}) => s.replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m), esc: String, lang: () => 'zh-TW', url: x => x, stationName: n => n, changed() {}, map: () => shell });
+    await new Promise(r => setTimeout(r)); return window.RailIncident;
+  };
+  const item = (id, o = {}) => ({ id, sys: 'tra', line: '縱貫線北段', station: '竹南', kind: 'obstacle', trainNo: null, toward: null, over: false, reports: 1, at: Date.parse('2026-12-29T15:41:00+08:00'), updatedAt: id, official: false, news: null, ...o });
+  const run = (o = {}) => ({ cat: 'tra_sched', no: '133', stops: [['北新竹', 300], ['竹南', 1200], ['苗栗', 2400]], ...o }), text = h => h.replace(/<[^>]*>/g, '|').replace(/\|+/g, '|');
+  let R = await report([item(1)]);
+  const one = R.aheadNote([run()], { late: () => [{ no: '2213', min: 14 }, { no: '133', min: 0 }] });
+  ok('L1 會開到那一站的車標出來，寫幾點回報、尚未證實與附近兩班的誤點', /data-incident="1"/.test(one) && text(one) === '|前方竹南站軌道有異物|1 位旅客在 15:41 回報，尚未證實。|台鐵即時：2213 次晚 14 分、133 次準點|›|', text(one));
+  ok('L2 不會開到的、一小時以後才到的都不標', !R.aheadNote([run({ stops: [['新豐', 300], ['湖口', 600]] }), run({ stops: [['竹南', 3700]] })]) && !R.aheadNote([]));
+  ok('L3 別的系統同名站不標', !R.aheadNote([run({ cat: 'thsr_sched' })]));
+  ok('L4 附近都準點只寫一句；沒有即時資料就不寫', /附近的車目前都準點/.test(R.aheadNote([run()], { late: () => [{ no: '1', min: 0 }, { no: '2', min: 0 }] })) && !/台鐵即時/.test(R.aheadNote([run()], { late: () => [] }) + R.aheadNote([run()])));
+  R = await report([item(2, { station: '臺中', line: '山線' }), item(3, { station: '苗栗', line: '山線', over: true }), item(4)]);
+  const two = R.aheadNote([run({ stops: [['竹南', 600], ['苗栗', 1500], ['台中', 3000]] })]);
+  ok('L5 兩件只寫最近的，已經結束的不算；臺中與台中是同一站', /data-incident="4"/.test(two) && /另有 1 件/.test(two), text(two));
+  const shown = new Set(), south = R.aheadNote([run()], { shown }), again = R.aheadNote([run()], { shown });
+  ok('L6 同一張看板標過的不再標第二次', !!south && !again);
+  ok('L7 看板自己這一站另外標在上面，不寫前方', !R.aheadNote([run()], { at: '竹南' }) && /^\|竹南站軌道有異物/.test(text(R.hereNote([{ cat: 'tra_sched' }], '竹南'))) && !R.hereNote([{ cat: 'tra_sched' }], '苗栗'));
+  R = await report([item(5, { trainNo: '133', station: '新竹', reports: 3, official: true })]);
+  const own = R.aheadNote([run()]);
+  ok('L8 回報就在這班車上：開過那一站也標；多人與官方公告換字', text(own) === '|新竹站軌道有異物|3 位旅客回報，最早 15:41。官方已公告。在 133 次車上。|›|', text(own));
+  R = await report([item(6, { sys: 'trtc', line: 'O_XINZHUANG', station: '古亭' }), item(7, { sys: 'ntmetro', line: 'V', station: '淡金鄧公' })]);
+  const metro = (cat, line, station) => /data-incident/.test(R.aheadNote([{ cat, line, stops: [[station, 300]] }]));
+  ok('L9 捷運只認同一條線；共用軌道的兩支算同一條', metro('mrt', 'O_LUZHOU', '古亭') && metro('ntdlrt', 'VB', '淡金鄧公') && !metro('mrt', 'G', '古亭') && !metro('ntalrt', 'K', '淡金鄧公'));
+  R = await report([item(8, { sys: 'trtc', line: 'BL', station: '西門' })]);
+  const to = (name, ...stops) => ({ name, run: { cat: 'mrt', line: 'BL', stops: stops.map(s => [s, 300]) } }), east = to('南港展覽館', '忠孝敦化'), near = to('亞東醫院', '台北車站', '西門'), far = to('頂埔', '台北車站', '西門');
+  const board = (...toward) => text(R.aheadNote([near.run], { toward }));
+  ok('L10 捷運同一個標題下兩個方向都有：寫明往哪裡的車會經過；都會經過就不寫', board(east, near, far) === '|前方西門站軌道有異物|1 位旅客在 15:41 回報，尚未證實。往亞東醫院、頂埔的車會經過。|›|' && !/會經過/.test(board(near, far)), board(east, near, far));
 }
 console.log(`${counts.filter(Boolean).length}/${counts.length} 通過`);
 process.exit(counts.every(Boolean) ? 0 : 1);

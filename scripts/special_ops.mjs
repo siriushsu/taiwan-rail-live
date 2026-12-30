@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-const toSec = hm => { const [h, m] = hm.split(':').map(Number); return h * 3600 + m * 60; };
+const toSec = hm => { const [h, m, s = 0] = hm.split(':').map(Number); return h * 3600 + m * 60 + s; };
 const depOf = tr => tr[1];                       // 首站發車秒
 const endOf = tr => tr[tr.length - 1];           // 末站到達秒
 const ascOf = tr => tr[tr.length - 2] > tr[0];   // 站索引遞增 = asc
@@ -127,6 +127,7 @@ function addEarly(trains, early, base, linesOut, baseName, id, lid) {
 // 04:00 還在路上的車在最近的站切成兩段(整班平移到剛好 04:00 在那站,差不到半個站間):前段在該站結束、後段從該站同一秒接著開,畫面不斷車也不重疊。
 // rule.overnight 的二元陣列都是 [站索引遞增, 遞減]:
 //   ref／headwaySec:共線參考站／官方班距;from:固定班距第一班的起站發車時刻,此前(看 ref 的通過時刻,留半個班距)沿用基準班次;like:隔天基準裡當型態的全程車(省略＝op.overnight.until 那班,即首班車)
+//   沒有 headwaySec(官方只公告末班後的班距)＝原班次全部保留、沒有加密段,只從 night 起補班;ref、from 也不用寫
 //   night:官方「3時至6時」那段的第一班,之後每 op.overnight.nightMin 分一班;extend:過了這站的車一律延駛到站 0
 //   shortTurn:[遞增, 遞減] 半途折返站;op.overnight.from 之後開到這站為止的站站停車延駛到終點,站間時分照模板
 //   kind:線有 kinds(機捷)時,補的與延駛的班次標這個車種
@@ -143,8 +144,8 @@ function overnight(trains, dawnTrains, rule, op, id, lid, linesOut) {
       if (!hit) throw new Error(`special_ops ${id}: ${lid} 找不到 ${hm} 發車的模板班次`);
       return shifted(hit, -depOf(hit));
     };
-    const tpl = full(dawnTrains, R.like?.[k] || O.until), first = toSec(R.from[k]);
-    const night0 = DAY + toSec(R.night[k]), refFrom = first + timeAt(tpl, R.ref) - R.headwaySec / 2;
+    const tpl = full(dawnTrains, R.like?.[k] || O.until), night0 = DAY + toSec(R.night[k]);
+    const first = R.headwaySec ? toSec(R.from[k]) : night0, refFrom = R.headwaySec ? first + timeAt(tpl, R.ref) - R.headwaySec / 2 : Infinity;
     for (const tr of same) {
       if ((timeAt(tr, R.ref) ?? depOf(tr)) >= refFrom) continue;
       const last = tr[tr.length - 2];
@@ -158,7 +159,7 @@ function overnight(trains, dawnTrains, rule, op, id, lid, linesOut) {
       const seg = idxOf(tpl).filter(s => s < R.extend).flatMap(s => [s, base + timeAt(tpl, s)]);
       eve.push(asc ? [...seg, ...tr] : [...tr, ...seg]);
     }
-    for (let dep = first; dep <= end && dep <= night0 - Math.min(R.headwaySec, O.nightMin * 60); dep += R.headwaySec) eve.push(shifted(tpl, dep));
+    if (R.headwaySec) for (let dep = first; dep <= end && dep <= night0 - Math.min(R.headwaySec, O.nightMin * 60); dep += R.headwaySec) eve.push(shifted(tpl, dep));
     for (let dep = night0; dep < DAY + toSec(O.until); dep += O.nightMin * 60) {
       let tr = shifted(tpl, dep - DAY);
       if (depOf(tr) < SPLIT && endOf(tr) > SPLIT) {

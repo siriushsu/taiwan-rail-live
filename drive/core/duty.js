@@ -52,7 +52,7 @@ export function loadDay(date) {
   }
   return kept.day;
 }
-/** run.duty 是哪一天：寫日期的是那天的紀錄；追回誤點的那一份帶著 delays { 車次: 晚幾秒 }，是按下去那一刻的 */
+/** run.duty 是哪一天：寫日期的是那天的紀錄；追回誤點的那一份帶著 delays { 車次: 晚幾秒 }，是 sec（當天第幾秒）那一刻的 */
 export const dayOf = (duty) => (duty.delays ? duty : loadDay(duty));
 /** 最近有紀錄的一天：今天的要到明天早上才齊 */
 export async function latest(now = today()) {
@@ -99,17 +99,17 @@ export const actual = (day, services, dirId) => (day.delays ? nowadays(day, serv
   }) };
 }), dirId));
 
-// 現在的誤點只知道晚多久，不知道之後追不追得回來：每一站都晚一樣多，停得久的站才扣掉。準點的也寫上時刻，快車慢車的先後才排得出來
+// 現在的誤點只知道晚多久，不知道之後追不追得回來：每一站都晚一樣多，之後停得久的站才扣掉；已經開過的站不扣，現在晚的就是扣完剩下的。準點的也寫上時刻，快車慢車的先後才排得出來
 const EASE = 60;                      // 停站至少留幾秒，比這更久的拿去補誤點
 const lists = new WeakMap();          // 同一份誤點、同一條線算一次就好
-function nowadays({ delays }, services, dirId) {
+function nowadays({ delays, sec }, services, dirId) {
   if (!lists.has(delays)) lists.set(delays, new Map());
   const done = lists.get(delays);
   if (!done.has(dirId)) done.set(dirId, sided(services.map((s) => {
     let late = delays[s.no] ?? 0;
     return { ...s, legs: s.legs.map((l, i) => {
       const before = s.legs[i - 1];
-      if (before?.stops) late = Math.min(late, Math.max(0, late + EASE - (l.dep - before.arr)));
+      if (before?.stops && l.dep + late > sec) late = Math.min(late, Math.max(0, late + EASE - (l.dep - before.arr)));
       return { ...l, real: [l.dep + late, l.arr + late] };
     }) };
   }), dirId));

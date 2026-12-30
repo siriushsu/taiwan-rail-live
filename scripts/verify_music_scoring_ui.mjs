@@ -390,7 +390,7 @@ for (const [eng, launcher] of [['chromium', chromium], ['webkit', webkit]].filte
       await press('#mplAmbient [data-music="next"]');
       await waitPlaying('Moonlake/Untitled-11.mp3');
       const clearance = await page.evaluate(() => {
-        const bar = document.querySelector('.controls').getBoundingClientRect();
+        const bar = document.getElementById('zenBar').getBoundingClientRect();
         const credit = document.querySelector('.maplibregl-ctrl-attrib').getBoundingClientRect();
         return credit.height > 0 && credit.bottom <= bar.top;
       });

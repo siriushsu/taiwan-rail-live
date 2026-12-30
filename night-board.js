@@ -19,9 +19,11 @@
     const groups = [], metroGroups = new Map();
     const metro = !el.querySelector(':scope > .row[data-no]') && !!el.querySelector(':scope > .row[data-li],:scope > .row[data-core-record],:scope > .row[data-trtc-eta]');
     let group, heading = null;
+    const notes = []; // 旅客回報的提示跟著它上面那個標題一起收、一起開；沒有標題的（這一站自己的）一直都在
     for (const child of el.children) {
       child.classList.remove('night-group-hidden', 'night-group-active');
       if (child.matches('.bgrp,.grp')) { heading = child; group = { label:child.textContent.trim(), head:child, rows:[] }; if (!metro) groups.push(group); }
+      else if (child.matches('.inc-ahead')) notes.push([child, heading]);
       else if (child.matches('.row') && child.querySelector('.min')) {
         if (metro) {
           const label = [heading?.textContent.trim(), text(child, 'b')].filter(Boolean).join(' · ');
@@ -46,6 +48,7 @@
         head.classList.toggle('night-group-hidden', head !== g.head);
         head.classList.toggle('night-group-active', head === g.head);
       }
+      for (const [note, head] of notes) note.classList.toggle('night-group-hidden', !!head && head !== g.head);
       for (const other of available) {
         other.rows.forEach(r => r.classList.toggle('night-group-hidden', other !== g));
       }

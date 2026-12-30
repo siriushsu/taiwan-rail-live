@@ -194,7 +194,7 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
   let t = begin - lead, phase = 'loading', doors = 'open', timer = 0, open = BOARD, rest = 0, asked = false, excused = behindhand, was = 0;
   let started = false, arrived = false, late = null, owed = behindhand, ending = 0;
   let guard = null, leaving = false, replied = false, whistle = 0;   // guard：close 等車長號訊、ready 可以開了。leaving：關了門還沒動
-  let hasty = false, frozen = false, shown = 0, scale = 1, rate = 1, touched = 0, hand = 0, safe = null, snap = null, slipping = false, sliding = false, held = false, backing = false, creeping = false, contact = false, waiting = false;
+  let hasty = false, frozen = false, agape = false, shown = 0, scale = 1, rate = 1, touched = 0, hand = 0, safe = null, snap = null, slipping = false, sliding = false, held = false, backing = false, creeping = false, contact = false, waiting = false;
   let told = null, toldFor = 0;                          // 「會停在哪」現在的說法、說了幾秒
   const hour = t / 3600 % 24, busy = (hour > 7 && hour < 9) || (hour > 17 && hour < 19);
   let train = make(from);
@@ -423,7 +423,7 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
   /** 每格一次，dt 是真實秒；bare：下一段沿線還沒備好。回傳給車窗頁的位置、車速與車門 */
   function frame(dt, bare = false) {
     if (phase === 'loading') { if (kept) back(); else if (config.midway) join(); else phase = 'dwell'; }
-    if (frozen && phase === 'stopped') {                   // 在看重播：時刻與成績都停在這一刻，只有停穩多久照算，看完馬上開門
+    if (frozen && (phase === 'stopped' || agape && phase === 'dwell')) {   // 在看重播，或開著門在交班：時刻與成績都停在這一刻，只有停穩多久照算，看完馬上開門
       rest += dt; timer += dt;
       snap = { ...snap, dt: 0, scale: 0, input: { ...input }, act: todo() };
       return { s: onPage(), v: 0, doors, go: false };
@@ -605,7 +605,8 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
     /** 不看上下車了：這一站馬上開門、馬上關門 */
     hurry() { hasty = true; },
     /** 停妥之後把行程停住，等重播看完 */
-    freeze(on) { frozen = on; },
+    /** open：門開著的時候也停住 */
+    freeze(on, open = false) { frozen = on; agape = open; },
     /** 沒有電了（或又有了） */
     drain(on) { dead = on; },
     /** 先照原速 */

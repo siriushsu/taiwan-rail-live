@@ -93,6 +93,7 @@ export default {
   'catchup.real.on': ['真的 {no} 次還在路上，最近在{at}{late}。{c} 以後回來看它到{to}怎樣', 'The real train {no} is still on its way: {late} at {at}. Come back after {c} to see how it did at {to}', '実際の{no}列車はまだ走行中。直近の{at}では{late}。{c}以降に{to}の結果が見られます', '실제 {no} 열차는 아직 운행 중이에요. 최근 {at}에서 {late}. {c} 이후 {to} 결과를 볼 수 있어요'],
   'catchup.real.soon': ['真的 {no} 次還在路上。{c} 以後回來看它到{to}怎樣', 'The real train {no} is still on its way. Come back after {c} to see how it did at {to}', '実際の{no}列車はまだ走行中。{c}以降に{to}の結果が見られます', '실제 {no} 열차는 아직 운행 중이에요. {c} 이후 {to} 결과를 볼 수 있어요'],
   'catchup.real.fail': ['真的 {no} 次的紀錄現在讀不到，等一下從「追回誤點」再看', 'The record of the real train {no} cannot be loaded now. Check again later from Make Up Time', '実際の{no}列車の記録を読み込めません。あとで「遅れを取り戻す」からどうぞ', '실제 {no} 열차 기록을 지금 불러올 수 없어요. 나중에 ‘지연 만회’에서 확인하세요'],
+  'catchup.real.near': ['真的 {no} 次在{at}{late}，{to}沒有紀錄', 'The real train {no} was {late} at {at}. No record at {to}', '実際の{no}列車は{at}で{late}でした。{to}の記録はありません', '실제 {no} 열차: {at}에서 {late}, {to} 기록 없음'],
   'catchup.real.none': ['真的 {no} 次在{to}沒有紀錄', 'No record of the real train {no} at {to}', '実際の{no}列車は{to}での記録がありません', '실제 {no} 열차는 {to} 기록이 없어요'],
   'catchup.late.d': ['晚 {d}', '{d} late', '{d}遅れ', '{d} 지연'],
   'catchup.late.on': ['準點', 'on time', '定刻', '정시'],

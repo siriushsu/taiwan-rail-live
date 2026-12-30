@@ -52,6 +52,46 @@
     incident: e.id, sig: `incident-${e.id}-${e.reports}-${e.official ? 1 : 0}`, sysLabel: SYS_LABEL[e.sys], title: tr('旅客回報：{title}', { title: title(e) }), desc: [tag(e) + (zh() || host.lang() === 'ja' ? '。' : '.'), said(e), aboard(e)].filter(Boolean).join(gap()),
   }));
 
+  // ── 看板、跟車卡上的提示：接下來一小時會開到那一站的車才標 ─────────────────────────────────
+  // run：{ cat, line 捷運才有, no 國鐵車次, stops: [[站名, 幾秒後到]] }，只含還沒開過的站
+  const AHEAD_SEC = 3600, plain = n => String(n).replace(/臺/g, '台');
+  const trunk = id => id.startsWith('O_') ? 'O' : id === 'VB' ? 'V' : id; // 兩條線共用同一段軌道：中和新蘆線的兩支、淡海輕軌的兩線
+  const sameLine = (e, cat, line) => !e.over && catalogOf(e) === cat && (!line || trunk(e.line) === trunk(line));
+  const lateText = list => !list.length ? '' : tr('台鐵即時：{list}', { list: list.every(x => !(x.min > 0)) ? tr('附近的車目前都準點')
+    : list.map(x => x.min > 0 ? tr('{train} 次晚 {n} 分', { train: x.no, n: x.min }) : tr('{train} 次準點', { train: x.no })).join(zh() || host.lang() === 'ja' ? '、' : ', ') });
+  const who = e => {
+    const v = { n: e.reports, time: hm(e.at) }, one = !(e.reports > 1);
+    if (!e.official && !e.news) return one ? tr('1 位旅客在 {time} 回報，尚未證實。', v) : tr('{n} 位旅客回報，最早 {time}，尚未證實。', v);
+    return (one ? tr('1 位旅客在 {time} 回報。', v) : tr('{n} 位旅客回報，最早 {time}。', v)) + gap() + (e.official ? tr('官方已公告。') : tr('已有新聞報導。'));
+  };
+  function noteHtml(list, ahead, late, toward = '') {
+    const e = list[0]; if (!e) return '';
+    const more = list.length > 1 ? tr('另有 {n} 件', { n: list.length - 1 }) : '', live = late && e.sys === 'tra' ? lateText(late(e.station, e.trainNo)) : '';
+    return `<button type="button" class="inc-ahead" data-incident="${e.id}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 21 19.500H3z"/><path d="M12 10v4M12 17v.1"/></svg>`
+      + `<span><b>${esc(ahead ? tr('前方{title}', { title: title(e) }) : title(e))}</b><small>${esc([who(e), toward, aboard(e), more].filter(Boolean).join(gap()))}</small>${live ? `<small class="live">${esc(live)}</small>` : ''}</span><i aria-hidden="true">›</i></button>`;
+  }
+  // 這幾班車前方最近的一件。shown：同一張看板已經標過的，不重複標；at：這張看板的站，另外標在最上面（hereNote）
+  // toward：[{ name, run }] 同一條線標題下的每一組。有的車不會經過時，寫明往哪裡的會
+  function aheadNote(runs, { shown, at, late, toward = [] } = {}) {
+    if (!items.length) return '';
+    const best = new Map();
+    for (const r of runs) for (const e of items) {
+      if (shown && shown.has(e.id) || plain(e.station) === plain(at) || !sameLine(e, r.cat, r.line)) continue;
+      const own = !!r.no && e.trainNo === String(r.no), s = r.stops.find(x => plain(x[0]) === plain(e.station) && x[1] <= AHEAD_SEC);
+      if (!own && !s) continue;
+      const sec = own ? -1 : s[1], old = best.get(e);
+      if (!old || sec < old.sec) best.set(e, { sec, ahead: !!s });
+    }
+    const list = [...best].sort((a, b) => a[1].sec - b[1].sec || b[0].updatedAt - a[0].updatedAt);
+    if (shown) list.forEach(x => shown.add(x[0].id));
+    if (!list.length) return '';
+    const e = list[0][0], same = toward.filter(x => sameLine(e, x.run.cat, x.run.line)), pass = same.filter(x => x.run.stops.some(s => plain(s[0]) === plain(e.station) && s[1] <= AHEAD_SEC));
+    const which = pass.length < same.length ? tr('往{list}的車會經過。', { list: [...new Set(pass.map(x => x.name))].join(zh() || host.lang() === 'ja' ? '、' : ', ') }) : '';
+    return noteHtml(list.map(x => x[0]), list[0][1].ahead, late, which);
+  }
+  // 看板這一站自己的回報。lines：[{ cat, line }]
+  const hereNote = (lines, name, late) => noteHtml(items.filter(e => plain(e.station) === plain(name) && lines.some(l => sameLine(e, l.cat, l.line))), false, late);
+
   // ── 地圖標記：一站一個，永遠在車站的位置 ─────────────────────────────────────────────────
   function drawMarkers() {
     const map = host.map(), want = new Map();
@@ -294,5 +334,5 @@
     document.addEventListener('visibilitychange', refresh);
     setInterval(refresh, POLL_MS); refresh();
   }
-  global.RailIncident = { setup, openForm, openItem, alerts, resume, get waiting() { return waiting; } };
+  global.RailIncident = { setup, openForm, openItem, alerts, aheadNote, hereNote, resume, get any() { return items.length > 0; }, get waiting() { return waiting; } };
 })(window);

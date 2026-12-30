@@ -210,7 +210,7 @@ literalKeys.push('白天', '黃昏', '夜晚', '出勤中', '空股', '下一班
 literalKeys.push(
   '獎勵都是外觀，不給點數。', '獎勵都是外觀，不給點數。車庫佈置之後才開放，現在拿到的會留著。');
 // 機務段的字串大多經變數或三元運算式才進 tr()：這幾支檔案裡的中文字面值全部要有外語（顏色、圖案、部位、分頁）。
-for (const file of ['my-train-depot.js', 'my-train-workshop.js', 'my-train-designer.js', 'rail-3d/livery-paint.js', 'rail-3d/livery-styles.js', 'rail-3d/train-spec.js']) {
+for (const file of ['my-train-depot.js', 'my-train-recast.js', 'my-train-workshop.js', 'my-train-designer.js', 'rail-3d/livery-paint.js', 'rail-3d/livery-styles.js', 'rail-3d/train-spec.js']) {
   const code = fs.readFileSync(path.join(root, file), 'utf8').replace(/^\s*\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/[;{},]\s*\/\/.*$/gm, '');
   literalKeys.push(...[...code.matchAll(/'((?:[^'\\\n]|\\.)*[\u4e00-\u9fff](?:[^'\\\n]|\\.)*)'/g)].map(m => m[1]));
 }

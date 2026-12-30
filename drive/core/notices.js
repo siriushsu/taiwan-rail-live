@@ -52,8 +52,10 @@ function about(n, dirId) {
   return !mine || mine.test(text) || ALL.test(text) || !NAMES.some(([re, name]) => systemOf(re.source.slice(1)) === systemOf(dirId) && name.test(text));
 }
 
-const clock = () => { const [h, m, s] = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(new Date()).split(':').map(Number); return h * 3600 + m * 60 + s; };
-const live = ({ config, run }) => !config.daily && !config.missionId && !config.lessonId && !config.trial && run.date === today() && [0, 86400].some((d) => clock() + d > run.dep - AROUND && clock() + d < run.arr + AROUND);
+/** 台灣現在是當天第幾秒 */
+export const clock = () => { const [h, m, s] = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(new Date()).split(':').map(Number); return h * 3600 + m * 60 + s; };
+/** 開的是不是「現在」這班車 */
+export const current = ({ config, run }) => !config.daily && !config.missionId && !config.lessonId && !config.trial && run.date === today() && [0, 86400].some((d) => clock() + d > run.dep - AROUND && clock() + d < run.arr + AROUND);
 async function get(name) {
   const res = await fetch(new URL(`api/${name}`, ROOT), { signal: AbortSignal.timeout(WAIT) });
   if (!res.ok) throw new Error(`${name} ${res.status}`);
@@ -62,7 +64,7 @@ async function get(name) {
 
 /** 開車前讀一次。回傳 { list: 公告, off: 今天的車次名冊沒有這班車 }；不是現在的車、抓不到，都當沒有公告 */
 export async function readNotices({ config, run }) {
-  if (!live({ config, run })) return { list: [], off: false };
+  if (!current({ config, run })) return { list: [], off: false };
   const feeds = new Set(run.legs.map((l) => FEEDS.find(([re]) => re.test(l.dirId))?.[1]).filter(Boolean)), no = run.legs[0].dirId.startsWith('tra-') && config.service?.no;
   const [alerts, roster] = await Promise.all([
     Promise.all([...feeds].map((f) => get(f).then((x) => x.alerts ?? []).catch(() => []))),

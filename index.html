@@ -5494,8 +5494,8 @@
   #followLockBtn.head-lock .ri-icon { width:20px; height:20px; }
   #followLockBtn.head-lock .lock-state { font-size:10px; line-height:14px; }
   body.fs.ambient .map-actions { opacity:1; pointer-events:none; }
-  body.fs.ambient .map-actions > :not(#followLockBtn) { display:none; }
-  body.fs.ambient .map-actions #followLockBtn { pointer-events:auto; }
+  body.fs.ambient .map-actions > :not(#followLockBtn, #recastBtn) { display:none; } /* 空想地圖開著，放空時也要看得到 */
+  body.fs.ambient .map-actions :is(#followLockBtn, #recastBtn) { pointer-events:auto; }
 
   #msBasemapSeg .ri-beta { font-size: .65em; opacity: .8; }
   /* 收合鈕擺在卡片右上角:視覺只有一個 14px 小箭頭,觸控區仍是 44px。用絕對定位是因為它以前
@@ -5632,7 +5632,9 @@ function rideCover(say, door) {
 if (RIDE_LITE) rideCover(RIDE_RELAY.say, RIDE_RELAY.door);
 // 分享出來的月台、列車（?platform=、?join=）：先蓋住地圖，開好就直接在那裡。開不起來也只蓋 20 秒
 const RIDE_LINK = !RIDE_RELAY && window.top === window && /[?&](platform|join)=/.test(location.search);
-if (RIDE_LINK) { rideCover('軌島'); setTimeout(function () { document.documentElement.classList.remove('ride-cover'); }, 20000); }
+// 剛開完車交班下來的：帶著月台上那張畫面
+const RIDE_PIC = RIDE_LINK && (function () { try { var r = JSON.parse(sessionStorage.getItem('railisland.relief')); sessionStorage.removeItem('railisland.relief'); return r && Date.now() - r.at < 60000 ? r : null; } catch (e) { return null; } })();
+if (RIDE_LINK) { rideCover('軌島', RIDE_PIC); setTimeout(function () { document.documentElement.classList.remove('ride-cover'); }, 20000); }
 // App 的車站面板直接開月台：沒有地圖可回，離開就通知 App
 if (RIDE_LITE && RIDE_RELAY.home.app) document.write('<script src="./ride/app/platform/app.js"><\/script>');
 </script>
@@ -5643,6 +5645,7 @@ if (RIDE_LITE && RIDE_RELAY.home.app) document.write('<script src="./ride/app/pl
 <link rel="stylesheet" href="./train-garage.css">
 <link rel="stylesheet" href="./my-train-ui.css">
 <link rel="stylesheet" href="./my-train-depot.css">
+<link rel="stylesheet" href="./my-train-recast.css">
 </head>
 <body>
 <!-- 自製圖示母片:只存路徑、不存顏色；各處以 <use> 繼承 currentColor。 -->
@@ -5778,6 +5781,7 @@ const takeEarlyMore = (() => {
     if (nativeApp) return;
     R.eligible = true; // 設定頁的開關只給這些人看
     if (localStorage.getItem('ri-home-opening') === '0') return;
+    if (RIDE_RELAY) return; // 從列車視角、月台接手的那次重開，不是打開首頁
     // 帶任何其他參數（分享的列車、車站、行程、車庫、說明、帳號、場景…）都直接進地圖
     var keep = /^(opening|lang|map|landscape|ls\.\w+|utm_\w+|fbclid|gclid)$/, deep = false;
     qs.forEach(function (v, k) { if (!keep.test(k)) deep = true; });
@@ -6121,6 +6125,7 @@ const takeEarlyMore = (() => {
         <span class="xfer-tag" id="fpXfer" hidden></span>
         <span class="eta" id="fpEta"></span>
       </div>
+      <div class="fp-inc" id="fpInc" hidden></div>
       <div class="rail-platform-info" id="fpPlatform" hidden></div>
       <div class="xfer-conn" id="fpConn" hidden></div>
       <button class="fp-bus" id="fpBus" hidden type="button">接公車</button>
@@ -6148,6 +6153,8 @@ const takeEarlyMore = (() => {
         <div class="fp-ridebox-r"><span>到</span><select id="fpRideTo" aria-label="下車站"></select></div>
         <div class="fp-ridebox-r"><button id="fpRideGo" type="button">開始收集</button><button id="fpRideCancel" type="button">取消</button></div>
       </div>
+      <!-- 空想地圖(my-train-recast.js):這班車在地圖上換成自己的車。捷運卡那顆是 #fcRecast -->
+      <button class="fp-recast" id="fpRecast" type="button">換成我的車</button>
       <button class="fp-tripshare" id="fpTripShare" hidden><svg class="ri-icon" aria-hidden="true" focusable="false"><use href="#ri-ui-share"></use></svg> <span>行程分享</span></button>
     </div>
     <section class="bus-journey-panel" id="busJourneyPanel" aria-label="公車接續旅程" hidden>
@@ -6167,11 +6174,13 @@ const takeEarlyMore = (() => {
         <span class="stn" id="fcNext"></span>
         <span class="xfer-tag" id="fcXfer" hidden></span>
       </div>
+      <div class="fp-inc" id="fcInc" hidden></div>
       <div class="fc-crowd" id="fcCrowd" hidden></div>
       <div class="xfer-conn" id="fcConn" hidden></div>
       <div class="fc-status" id="fcStatus"></div>
       <!-- 沿線小故事:捷運跟車卡的「沿途故事」那一列(rail-stories-ui.js 填;同 App 車次卡,捷運沒有逐站時刻所以不寫幾點) -->
       <button type="button" class="tc-stories fc-stories" id="fcStories" hidden></button>
+      <button class="fp-recast" id="fcRecast" type="button">換成我的車</button>
     </div>
     <!-- 全畫面切換獨立鈕(常駐地圖右上,手機也點得到):進入=四角外展,fs 中=四角內收 -->
     <button id="fsFab" type="button" title="全畫面地圖（Esc 退出）" aria-label="全畫面">
@@ -6190,6 +6199,7 @@ const takeEarlyMore = (() => {
       <span class="peak" id="peak"></span>
       <span class="count" id="count"></span>
     </div>
+    <button type="button" id="recastBtn" title="空想地圖開著，有些車換成你的車。點一下可以關掉或換回來" hidden>空想</button>
     </div>
     <div class="dwell-plate" id="dwellPlate">
       <b id="dpName"></b>
@@ -6350,7 +6360,7 @@ const takeEarlyMore = (() => {
         <button id="shareBtn" title="分享目前畫面（地點＋時間，或正在跟的車）"><span class="ti"><svg class="ri-icon" aria-hidden="true" focusable="false"><use href="#ri-ui-share"></use></svg></span><span class="tl">分享</span></button>
       </div>
       <div class="band-div"></div>
-      <button class="pp sub" id="ambientBtn" title="全畫面自動導演（跟車或群車視角），掛著放空用">放空模式</button>
+      <button class="pp sub" id="ambientBtn" title="看群車、跟一班車、坐在車上、坐在月台，掛著放空用">放空模式</button>
       <button class="pp sub" id="ambientStyleBtn" title="切換放空視角：「跟車」跟著一班列車跑；「群車」不跟車，鏡頭停在當下列車最密的繁忙路段看群車交錯，並緩慢漂移縮放、定時換一段">視角：群車</button>
       <div class="ctl" id="musicCtl" title="背景音樂（進放空模式會自動開始）">
         <button class="tmini" id="musicBtn" title="播放/停止背景音樂"><span class="ti"><svg class="ri-icon" aria-hidden="true" focusable="false"><use href="#ri-ui-note"></use></svg><span class="eq"><i></i><i></i><i></i></span></span><span class="tl">音樂</span></button>
@@ -6428,7 +6438,7 @@ const takeEarlyMore = (() => {
 
   <footer class="site-foot">
     <details class="foot-box">
-      <summary><span>更新紀錄</span><span class="foot-sub">最後更新：2026/12/29</span></summary>
+      <summary><span>更新紀錄</span><span class="foot-sub">最後更新：2026/12/30</span></summary>
       <!-- 第一層是「最近更新」的檢視,不是正本:每一條都用 data-cl-of 指向第二層某條的 data-cl。
            要把一條擠出第一層之前,它的正本必須已經在第二層存在——2026-08-03 就踩過一次:8/1 的
            衛星計費那條只活在第一層(第二層只有一句夾在 7/25 條目裡、日期對不上的附帶說明),
@@ -6436,20 +6446,31 @@ const takeEarlyMore = (() => {
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
+        <li data-cl-of="ntmcnewyear1230"><span class="d">12/30</span><span>新北捷運跨年夜整晚有車了：環狀線、三鶯線、淡海和安坑輕軌，12/31 早上 6 點起連續 42 小時不打烊。深夜班次照官方公告的班距補進地圖，時刻是推算的。</span></li>
+        <li data-cl-of="zenmenu1230"><span class="d">12/30</span><span>放空模式變成一頁選四種看法：看群車、跟一班車、坐在車上、坐在月台，點圖就開始。放空時點一下畫面，就能換一班車、換一站，或直接換看法。</span></li>
+        <li data-cl-of="driverelief1229"><span class="d">12/29</span><span>開列車：中途可以下車了。暫停選單按「下一站交班下車」，接班的駕駛會在月台跟您交接，再把車開走。</span></li>
         <li data-cl-of="sharehere1229"><span class="d">12/29</span><span>「到月台坐坐」和列車視角多了「分享」：把網址傳給別人，點開就直接站在那座月台，或坐上同一班車。</span></li>
         <li data-cl-of="deadzone1229"><span class="d">12/29</span><span>開列車：停在無電區裡也開得出去了。放開煞車再加速，救援車會從後面慢慢推您出去。</span></li>
         <li data-cl-of="favstar1229"><span class="d">12/29</span><span>地圖上的最愛星號，現在只標您收藏的那一站。收藏台鐵新莊，北捷的新莊就不會跟著有星。</span></li>
         <li data-cl-of="metrofix1229"><span class="d">12/29</span><span>捷運即時列車修正：機場捷運的車原本比實際慢約兩分鐘，現在對準了；淡海輕軌恢復照即時位置走；台中捷運北屯總站到四維國小，兩個方向各走各的軌道，不再疊在一起。</span></li>
         <li data-cl-of="parked1229"><span class="d">12/29</span><span>列車視角和開列車：台鐵約七十個車站的側線，看得到停著的機車、客車和貨車了。有七處照實際停放的舊車擺，其他每天隨機換。</span></li>
-        <li data-cl-of="traindesign1229"><span class="d">12/29</span><span>機務段可以自己設計一列車了：車頭、車身、車窗、車門、塗裝、編組和座椅都能選。取好名字，就能開上地圖，或坐進駕駛座自己開（需要通行證）。</span></li>
-        <li data-cl-of="freight1229"><span class="d">12/29</span><span>開列車能拉台灣的貨車了：石斗車、水泥斗車、穀斗車、篷車、平車和篷守車，選機車頭就能掛。貨物列車到站不開門、不廣播。機務段的機車頭也能改掛貨車。</span></li>
-        <li data-cl-of="towers1229"><span class="d">12/29</span><span>地景地圖和列車視角：全台大樓照各地照片重畫，住宅、辦公、玻璃大樓看得出差別。車站前補上招牌、屋頂看板和水塔。</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
       <details class="foot-more">
         <summary>完整更新歷史（依主題分類）</summary>
         <ul class="foot-list">
+        <li data-cl="ntmcnewyear1230"><span class="d">12/30</span><span>新北捷運跨年夜整晚有車了：環狀線、三鶯線、淡海和安坑輕軌，12/31 早上 6 點起連續 42 小時不打烊。深夜班次照官方公告的班距補進地圖，時刻是推算的。</span></li>
+        <li data-cl="zenmenu1230"><span class="d">12/30</span><span>放空模式變成一頁選四種看法：看群車、跟一班車、坐在車上、坐在月台，點圖就開始。放空時點一下畫面，就能換一班車、換一站，或直接換看法。</span></li>
+        <li data-cl="emusearch1230"><span class="d">12/30</span><span>搜尋打「EMU800」或「800」，找得到推估用這款車的區間車了，EMU500 到 EMU900 都可以。車型是推估的，實際以當日調度為準。</span></li>
+        <li data-cl="catchupreal1229"><span class="d">12/30</span><span>開列車「追回誤點」：回來看真的那班時，終點沒有紀錄的，會寫最近一站晚幾分，不再一直寫「還在路上」。隔天再看，也會對到您開的那一天。一路跟在前車後面的班次，目標改成開得到的。</span></li>
+        <li data-cl="drivelivemap1229"><span class="d">12/29</span><span>開列車：電腦版的小地圖，附近每條線的列車都看得到了。開現在的班次時，台鐵照即時誤點，北捷、高捷、高雄輕軌的其他路線照即時位置，沒有即時資料的照班表。</span></li>
+        <li data-cl="cabforward1229"><span class="d">12/29</span><span>開列車：台鐵和林鐵停靠一站再開走時，駕駛室有時會變成朝後看，怎麼拖都轉不回來，要開一小段才慢慢轉正。現在關門後就是看前面。</span></li>
+        <li data-cl="incidentahead1229"><span class="d">12/29</span><span>旅客回報車站有狀況時，看板和跟車卡會標出前方是哪一站、什麼事、幾點回報，台鐵也寫附近列車晚幾分。點一下看詳情、回覆現況。</span></li>
+        <li data-cl="tripstrip1229"><span class="d">12/29</span><span>列車視角：畫面下方的行程換成車門上方那種路線圖，每一站寫著幾點到、還有幾分鐘，列車開到哪裡也看得到，點站名就能跳過去。行程清單多了可以轉乘的路線。</span></li>
+        <li data-cl="driverelief1229"><span class="d">12/29</span><span>開列車：中途可以下車了。暫停選單按「下一站交班下車」，接班的駕駛會在月台等您，敬禮、交接，再把車開走，您就留在那座月台。文湖線這類沒有駕駛的列車，交回行控中心。</span></li>
+        <li data-cl="crowdflow1229"><span class="d">12/29</span><span>月台視角：旅客走路會提早繞開站著的人，不再頂著彼此走不動，上下車和手扶梯口也順多了。</span></li>
+        <li data-cl="recast1229"><span class="d">12/29</span><span>地圖上的車可以換成自己的車了：點一班車，按「換成我的車」，選車庫裡或自己設計的車，換一班、一條線或整個系統都行（需要通行證）。位置、時刻和收集照真的車算，隨時能關掉。</span></li>
         <li data-cl="nolimit1229"><span class="d">12/29</span><span>開列車：速限可以關掉了，出發前的「進階選項」和開車時的暫停選單都能切換。開太快或過彎太猛會跳警告，還看得到車廂裡的乘客站不穩，甚至摔倒。</span></li>
         <li data-cl="ridebeitun1229"><span class="d">12/29</span><span>列車視角和開列車：台中捷運北屯總站到四維國小，兩個方向各走各的軌道，對面的車會從隔壁軌開過來。往北屯總站時，這幾站的月台也改到右邊了。</span></li>
         <li data-cl="fastmore1229"><span class="d">12/29</span><span>開列車：選了「快轉」，起步、慢慢爬坡、車子自己煞車進站時也會一樣快了，輪到您動手之前才放慢。</span></li>
@@ -7812,6 +7833,7 @@ const takeEarlyMore = (() => {
     <div class="ms-row ri-basemap-row" id="landscapeVerRow" style="display:none"><span>地景版本</span><div class="seg" id="msLandscapeVerSeg" role="group" aria-label="地景版本"><button type="button" data-lv="new">新版</button><button type="button" data-lv="old">舊版</button></div></div>
     <button class="ms-row" id="sunlightRow" type="button" role="switch" aria-checked="true" disabled title="光線跟隨地圖時間；傾斜地圖可看天空"><span>日夜光影</span><span class="toggle on"></span></button>
     <button class="ms-row" id="trainTag3dRow" type="button" role="switch" aria-checked="false"><span>立體列車編號</span><span class="toggle"></span></button>
+    <button class="ms-row" id="recastRow" type="button"><span>空想地圖</span><span class="ms-tail"><b id="msRecastVal">沒開</b><span class="chev">›</span></span></button>
     <button class="ms-row" id="trainHaloRow" type="button" role="switch" aria-checked="true"><span>列車光環</span><span class="toggle on"></span></button>
     <button class="ms-row" id="delayFrameRow" type="button" role="switch" aria-checked="false"><span>誤點外框</span><span class="toggle"></span></button>
     <button class="ms-row" id="map3dRow" data-proxy="map3dBtn" style="display:none"><span>3D 建築</span><span class="toggle" data-tg="map3dBtn"></span></button>
@@ -7917,6 +7939,7 @@ const takeEarlyMore = (() => {
 <script src="./my-train-yard.js"></script>
 <script src="./my-train-marks.js"></script>
 <script src="./my-train-depot.js"></script>
+<script src="./my-train-recast.js"></script>
 <script src="./rail-discovery.js"></script>
 <script src="./night-map.js"></script>
 <script src="./night-board.js"></script>
@@ -8598,7 +8621,7 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1224g：列車視角的車外視角擴到全部有車內的車款（台鐵、高鐵、捷運、輕軌、林鐵），塗裝、座椅、乘客、車燈與窗光跟車內一致。
 // v1224h：列車視角沿線的汽機車、道路與夜間街景、橋端接好、環島車進出臺北；車站標記整理；捷運停車點對到月台；高鐵當天加開班次依官網公告自動補班；軌道淡化也畫轉乘環。
 // v1225a：護照的巡軌島民稱號、路線完乘寫出還差哪一段；海風號改認冬季車次；列車視角車外視角補三款、林鐵與雪橇進場先對時；手機記憶體不夠時列車視角改用只載一個系統的頁面；列車視角的海風號與山嵐號、捷運與輕軌停車點；地景地圖臺中重蓋；列車視角沿線街景第四輪。
-const BUILD = 'v1229d';
+const BUILD = 'v1230a';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -9084,6 +9107,7 @@ function setLanguage(lang) {
   I18N_SWITCH_SNAPSHOT = i18nSwitchSnapshot();
   try { i18nRefreshDynamic(); } finally { I18N_SWITCH_SNAPSHOT = null; }
   window.RideExplore?.langChanged();
+  window.MyTrainRecast?.sync();
   i18nSyncNativeLanguage(lang);
   try { nativeCollectionNotify(true); } catch (e) {} // 桌面小工具的站名／線名要換成新語言(立刻送,不等 2 秒去抖:原生字串已經換了)
   glAttributionSync();
@@ -10305,6 +10329,7 @@ function setupMapOrientation(stationOpening) {
     if (window.railIslandIntegration?.renderer?.transitioning) return;
     state.mapPitch = M.getPitch();
     if (window.RI_HOME_OPENING && RI_HOME_OPENING.run && !RI_HOME_OPENING.done) return; // 開場幕後擺的鏡頭（OPENING_VIEW）不是他挑的傾斜角
+    if (state.ambient) return; // 放空的鏡頭也不是，放空中關掉網頁不留到下次
     try { localStorage.setItem('trainmap-map-pitch', String(state.mapPitch)); } catch (e) {}
   });
   btn.onclick = () => setMap3d(!state.map3d);
@@ -10419,15 +10444,17 @@ function stepMapNorth(now) {
   } finally { state._autoPan = false; }
   if (t >= 1) state._northReset = null;
 }
+// 畫面下方的那一排：平常是控制列，放空時是 ride/zen.js 的按鈕列
+const bottomBar = () => state.ambient && document.body.classList.contains('zen-ui') && document.getElementById('zenBar') || document.querySelector('.controls');
 function placeMapNavigation() {
   if (!M) return;
   const corner = M.getContainer().querySelector('.maplibregl-ctrl-bottom-right');
   if (!corner) return;
   let bottom = '', right = '';
   const mobile = window.matchMedia(MOBILE_MQ).matches;
-  if (mobile && state.ambient) {
+  if (state.ambient) {
     // 放空的播放列會隨字級、語言與安全區換行，地圖出處要在整列上緣。
-    const bar = document.querySelector('.controls').getBoundingClientRect();
+    const bar = bottomBar().getBoundingClientRect();
     if (bar.height) bottom = Math.ceil(M.getContainer().getBoundingClientRect().bottom - bar.top + 6) + 'px';
   } else if (mobile) {
     const side = sheetIsSideRail(), mr = M.getContainer().getBoundingClientRect();
@@ -15634,7 +15661,7 @@ function ownTrainCloudApply(col, uid) {
 // 回傳排了班的車在這台還當停著時留下的紀錄,給 ownYardAbsorb。
 function ownYardCloudApply(col, uid) {
   const cur = MyTrainYard.load(uid), mine = MyTrainYard.toCloud(cur), merged = MyTrainYard.merge(mine, col);
-  if (!MyTrainPlan.fleetSame(mine, merged) && MyTrainYard.save(MyTrainYard.fromCloud(merged), uid)) window.MyTrainDepot?.refresh();
+  if (!MyTrainPlan.fleetSame(mine, merged) && MyTrainYard.save(MyTrainYard.fromCloud(merged), uid)) { window.MyTrainDepot?.refresh(); window.MyTrainRecast?.sync(); }
   return [...col.late, ...merged.late];
 }
 // 這台排了班、那台還當它只停著又開了一趟:停車那份的里程與成就併進車隊,不然會掉。
@@ -15967,6 +15994,7 @@ function ownTrainRunRecord(train, run, result = ownTrainPlan({ ...train, depSec:
   return result.record;
 }
 function ownTrainRebuild() {
+  window.MyTrainRecast?.sync(); // 通行證、帳號、車隊變了,換上去的車也要重查
   const saved = MyTrainUI.load();
   state.ownTrainAppearance = saved.appearance;
   state.ownTrainIssues = {};
@@ -17142,6 +17170,10 @@ function updateFreqCard(info) {
   // 實際時刻班次附下一站發車時刻(HH:MM);班距幽靈車只有站名
   document.getElementById('fcNext').textContent = (stationName(info.nextName, ln._sys) || '—') +
     (info.nextSec != null ? '(' + fmtHM(info.nextSec % 86400) + ')' : '');
+  incidentFollow('fcInc', ln.id + '|' + info.termName + '|' + info.nextName, info.terminalArrived ? null : () => {
+    const si = incidentStationIdx(ln, info.nextName), run = incidentMetroRun(ln, si, incidentStationIdx(ln, info.termName), info.routeDirection || undefined);
+    return si < 0 ? { cat: '', stops: [] } : { ...run, stops: [[ln.stations[si].name, 0], ...run.stops] };
+  });
   // 車廂擁擠度:北捷官方板路線(TRTC_BOARD_LINES)與機捷有官方逐節資料。其他營運商官方沒有這一份,
   // 整塊不畫——常駐一行「未提供」對高捷/中捷是永久噪音;而北捷內部才有「同一張卡忽有忽無」
   // 的對齊問題,那正是欄位固定保留要解的那件事。
@@ -18099,9 +18131,10 @@ function drawMetroStations(lines, w, h) {
 
 // ── 中段縮放的列車亮帶 ────────────────────────────────────────────────────
 // 剛換成立體列車的那幾級，車身在畫面上只有三、四個像素寬。沿著整列車疊一條路線色的粗帶，拉近到看得清車型就淡掉。
+// 放空時不疊：那幾級改畫車號牌加光點（rail-3d/integration/map3d.js 的 realNear）。
 function drawTrainBars(w, h) {
   const z = M.raw.getZoom(), fade = zoomRamp(z, [[15.6, 1], [16.7, 0]]);
-  if (z < 13.8 || fade <= 0 || greyNet() || (photoRide && photoRide.phase !== 'still')) return;
+  if (z < 13.8 || fade <= 0 || state.ambient || greyNet() || (photoRide && photoRide.phase !== 'still')) return;
   const dark = state.mapDark && state.basemap !== 'landscape' && state.basemap !== 'sat', wide = zoomRamp(z, [[14, 6], [16, 7.5]]);
   const top = Math.max(0, skyTop), models = window.railIslandIntegration?.modelled?.() || [];
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -21047,6 +21080,7 @@ function accountClearLocal(uid) {
   userDataWrite(blank(), uid);  // 這個帳號自己的分區
   userDataWrite(blank(), null); // 共用匿名 key ＋ 四個 legacy 陣列(走 userDataWrite 的 if (!uid) 分支)
   try { localStorage.removeItem(checkinStorageKey(uid)); localStorage.removeItem(CHECKIN_KEY); } catch (e) {} // 打卡／路段兩個分區比照清空
+  if (window.MyTrainRecast) MyTrainRecast.forget(uid);
   if (window.MyTrainYard) MyTrainYard.forget(uid); // 要在車隊前面:共用那份是誰的,是車隊那邊記的
   if (window.MyTrainUI) MyTrainUI.forget(uid);
   driveForget(uid);
@@ -22900,6 +22934,11 @@ function tickCore(now) {
       nextTourTrain(now);
     if (rotate) ambientFollowSync(); // 立體列車備妥/被切換之後,鏡頭高度與節奏自己收斂到位
   }
+  if (state.ambient && state.ambientStyle === 'follow' && !state.autoTour && state.playing) { // 放空跟著自己挑的那一班：到終點才開始隨機換車
+    const ftr = state.followTrain;
+    if (!state.freqFollow && (!ftr || effTLive(ftr) > ftr.stops[ftr.stops.length - 1].arrSec)) { state._ambientFresh = !ftr; setAutoTour(true); }
+    else ambientFollowSync();
+  }
   if (state.ambient && state.ambientStyle === 'hotspot' && !state.followTrain && !state.freqFollow &&
       state.mode === 'sched' && state.playing) { hotspotTick(now); hotCruise(dt, now); }
   else if (M && state._breathStage) breathStageRestore(); // 離開群車放空時,呼吸幕殘留的 CSS scale/舞台旗標兜底還原(安全網:漏掉任一離場點也不會把縮放或旗標交到使用者手上)
@@ -24010,6 +24049,10 @@ function commuterModels(tr) {
   const models = sd._commuterByNo.get(String(tr.train));
   return models ? models.map((m, i) => i ? m.replace('EMU', '') : m).join('／') : null; // EMU500／800
 }
+// 「這班車標不標推估車型」的單一判準,車次卡與搜尋(issue #152)共用:支線柴油客車與具名列車不標。
+function estimatedCommuterModel(tr) {
+  return isDr1000(tr) || specialOf(tr)?.named ? null : commuterModels(tr);
+}
 function commuterKindText(tr, it) {
   return t('{kind} {model} 推估', { kind: trainTypeName(tr.typeName), model: it.model });
 }
@@ -24110,7 +24153,7 @@ function trainIntro(tr) {
     kind = DR1000_KIND; desc = DR1000_DESC; fact = null;
   }
   // 車型家族的小知識(「EMU900 一列 10 輛」)接在推估為 EMU500 的車後面讀起來像在說這班,換成推估依據那句
-  const model = dr1000 || spd?.named ? null : commuterModels(tr);
+  const model = estimatedCommuterModel(tr);
   if (model) fact = null;
   const amens = [];
   const par = (cn.match(/\(([^)]*)\)/) || [])[1] || '';
@@ -24209,8 +24252,9 @@ function ambientFollowZoom() {
 // 放空的節奏跟著鏡頭高度走。平面俯瞰時 5× 才有東西在動(z14 下 100 km/h 只有 ~24 px/s);
 // 貼到車身之後同樣的 5× 是每秒 1,680 px——整個畫面不到一秒掃過去,只剩糊掉的地面
 // (2026-09-07 桌機實測:5×=1680、3×=759、2×=454、1×=201 px/s)。近景就用列車的真實速度。
+const ambientSeat = (style = state.ambientStyle) => style === 'train' || style === 'platform'; // 坐在車上、坐在月台：地圖被蓋住
 function ambientSpeed() {
-  return state.ambientStyle === 'train' || (state.ambientStyle === 'follow' && window.railIslandIntegration?.active) ? 1 : 5;
+  return ambientSeat() || (state.ambientStyle === 'follow' && window.railIslandIntegration?.active) ? 1 : 5;
 }
 // 立體列車是非同步備妥的(style.load → import map3d.js → 載網格),一進頁面就按放空的人,
 // 進場當下 active 還是 false ⇒ 鏡頭與節奏都會停在平面的那一組,直到 60–120 秒後換車才更新。
@@ -24503,16 +24547,16 @@ function hotCruise(dt, now) {
     }
     sc.anchor = n ? { lat: lat / n, lon: lon / n } : near;
   }
-  const size = M.getSize();
+  const size = M.getSize(), span = Math.min(size.x, size.y); // 直拿的手機照高度算的話，車群會飄出左右兩邊
   let turn = (Math.random() - 0.5) * 0.6 * dt; // 隨機遊走轉向(rad/s)
   if (sc.anchor) {
     const ap = M.worldPx([sc.anchor.lat, sc.anchor.lon], zNow);
     const dx = ap.x - sc.px.x, dy = ap.y - sc.px.y, dist = Math.hypot(dx, dy);
-    if (dist > size.y * 0.3) {
+    if (dist > span * 0.3) {
       // 比例轉向:超出舒適圈越遠,往列車重心彎越快(永不急轉、永不停)
       let diff = Math.atan2(dy, dx) - sc.dir;
       diff = ((diff + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-      const urgency = Math.min(1, (dist / size.y - 0.3) / 0.35);
+      const urgency = Math.min(1, (dist / span - 0.3) / 0.35);
       turn += diff * Math.min(1, 1.5 * dt) * urgency;
     }
   }
@@ -24528,23 +24572,34 @@ function hotspotStop() {
 const savedAmbientStyle = () => { try { return localStorage.getItem('trainmap-ambient-style') === 'follow' ? 'follow' : 'hotspot'; } catch (e) { return 'hotspot'; } }; // 預設群車(v0717v);使用者切過跟車才存 'follow'
 function setAmbientStyle(style) {
   state.ambientStyle = style;
-  if (style !== 'train') try { localStorage.setItem('trainmap-ambient-style', style); } catch (e) {}
+  if (!ambientSeat(style)) try { localStorage.setItem('trainmap-ambient-style', style); } catch (e) {}
   const b = document.getElementById('ambientStyleBtn');
-  if (b) b.textContent = style === 'train' ? window.RideExplore.trainLabel() : t(style === 'hotspot' ? '視角：群車' : '視角：跟車');
+  if (b) b.textContent = ambientSeat(style) ? window.RideExplore.trainLabel() : t(style === 'hotspot' ? '視角：群車' : '視角：跟車');
   if (!state.ambient) return;
   setMapGestures(false);
   if (style === 'train') {
     setAutoTour(false); hotspotStop();
     window.RideExplore.startAmbient();
+  } else if (style === 'platform') {
+    setAutoTour(false); hotspotStop();
   } else if (style === 'hotspot') {
     setAutoTour(false); clearFollow();
     state._hotFresh = true; state._hotScene = null; state._hotNext = 0;
   } else {
     hotspotStop();
-    state._ambientFresh = true; // 回跟車視角:第一班直接跳過去,不走淡出淡入
-    setAutoTour(true);
+    ambientFollowStart();
   }
   if (state.speedMult === (state._ambSpd || 5)) { setSpeed(ambientSpeed()); state._ambSpd = state.speedMult; } // 群車 5× / 跟車近景 1×
+  window.ZenMenu?.sync();
+}
+// 放空「跟一班車」開始：正在跟的那一班繼續跟到終點，沒有才隨機挑。第一班直接跳過去，不走淡出淡入
+function ambientFollowStart() {
+  const tr = state.followTrain;
+  if (!state.freqFollow && !(tr && trainPos(tr, state.simSec))) { state._ambientFresh = true; return setAutoTour(true); }
+  if (state.autoTour) setAutoTour(false);
+  setFollowLock(true);
+  state._amb3dReady = !!window.railIslandIntegration?.active;
+  M.setView(M.getCenter(), ambientFollowZoom(), { animate: false });
 }
 
 // 放空模式日夜天色:模擬時刻在天色停靠點間內插(深夜藍→黎明橘→白晝透明→黃昏金→暮色紫→夜)
@@ -24650,7 +24705,7 @@ function camBlocked() { return !!state._theater || document.hidden; }
 // (數十張),且 Stadia 回 max-age=21600(6 小時),第二次進場之後幾乎全走瀏覽器快取。
 function enterTheater() {
   if (!state.ambient || state._theater || !M) return; // 非放空一律不進
-  if (state.ambientStyle === 'train') return; // 列車視角蓋著地圖，沒有圖磚要省；鎖住鏡頭會讓下一班車載不進來
+  if (ambientSeat()) return; // 列車視角與月台蓋著地圖，沒有圖磚要省；鎖住鏡頭會讓下一班車載不進來
   state._theater = true;
   breathStageRestore();    // 呼吸舞台交棒給劇場:清 CSS scale + 旗標(_theater 已真→內部跳過 setBasemap)
   document.body.classList.add('theater');
@@ -24700,7 +24755,11 @@ function ambientIdleReset() {
   }
 }
 ['mousemove', 'pointerdown', 'keydown', 'touchstart'].forEach(ev =>
-  document.addEventListener(ev, () => { if (state.ambient) ambientIdleReset(); }, { passive: true }));
+  document.addEventListener(ev, () => {
+    if (!state.ambient) return;
+    if (ev === 'pointerdown' && document.body.classList.contains('idle')) state._wokeAt = performance.now(); // 這一下只叫回按鈕，見 handleMapClick
+    ambientIdleReset();
+  }, { passive: true }));
 
 // 放空跟車保留縮放與旋轉，以右側開關約束車頭中心；群車巡航維持導演控制。
 function setMapGestures(on) {
@@ -24714,7 +24773,8 @@ function markAmbient() {
   if (state._preAmbient) return; // 停了放空還坐在車上、又開一次，仍是最早那一份
   try {
     const riding = !!window.RideTransport?.snapshot?.()?.ready;
-    state._preAmbient = { ...photoOrigin(), style: state.ambientStyle, stay: riding && state.ambientStyle === 'train', mark: window.RideTransport?.mark?.() };
+    const seat = state.ambientStyle === 'train' && riding || state.ambientStyle === 'platform' && !!window.RidePlatform?.current; // 坐著的時候開的放空，離開時留在座位上
+    state._preAmbient = { ...photoOrigin(), style: state.ambientStyle, stay: seat, seat, mark: window.RideTransport?.mark?.() };
   } catch (e) {}
 }
 function restoreAmbient() {
@@ -24744,7 +24804,8 @@ function setAmbient(on, back) {
   (state._fsCapsuleSync || (() => {}))(true);
   const b = document.getElementById('ambientBtn');
   if (on) {
-    if (state.mode !== 'sched' && state.ambientStyle !== 'train') {
+    const kept = state.ambientStyle === 'follow' && !!(state.followTrain || state.freqFollow), here = !!window.RidePlatform?.current; // kept：接著跟手上這一班；here：人已經在月台
+    if (state.mode !== 'sched' && state.ambientStyle !== 'train' && !kept && !here) {
       const s = state.systems.find(x => x.mode === 'sched');
       if (!s) { state.ambient = false; state._preAmbient = null; return; }
       loadSystem(s);
@@ -24752,34 +24813,34 @@ function setAmbient(on, back) {
     b.textContent = t('離開放空');
     setMapGestures(false); // 跟車保留手勢、群車交給導演；放在 sched 早退之後
     // 深夜(00–05)車太少 → 直接重播傍晚尖峰
-    if (state.ambientStyle !== 'train' && state.simSec < 5 * 3600) { state.nightReplay = true; setSimSec(18 * 3600); restartRideBlocks(); refreshBadge(); }
+    if (state.ambientStyle !== 'train' && !kept && !here && state.simSec < 5 * 3600) { state.nightReplay = true; setSimSec(18 * 3600); restartRideBlocks(); refreshBadge(); }
     if (!document.body.classList.contains('fs')) (state._setFs || (() => {}))(true);
     if (!state.playing) togglePlay();
     state._preAmbSpd = state.speedMult;
     setSpeed(ambientSpeed()); state._ambSpd = state.speedMult; // 節奏跟著鏡頭高度走,見 ambientSpeed
     if (state.ambientStyle === 'train' && window.RideExplore) {
       setAutoTour(false); window.RideExplore.startAmbient();
+    } else if (state.ambientStyle === 'platform') {
+      setAutoTour(false);
     } else if (state.ambientStyle === 'hotspot') {
       clearFollow(); // 群車視角不跟車,清掉進場前的殘留跟隨
       state._hotFresh = true; state._hotScene = null; state._hotNext = 0;
-    } else {
-      state._ambientFresh = true; // 第一班直接跳到車,不走淡出淡入
-      setAutoTour(true);
-    }
+    } else ambientFollowStart();
     setSparkOpen(false); setStopsOpen(false); // 放空預設收乾淨,中間留給地圖
     closeExplorePanel(); // 亮點面板也收,資訊只留左下合併卡
     (state._setStnIntro || (() => {}))(true); // 放空自動開特殊站介紹
     keepAwake();
     ambientIdleReset();
+    window.ZenMenu?.sync();
     musicSyncAmbient(); // 網站放空:曲庫混進情境池的新曲目(不影響正在播的那一首)
-    if (state.music && state.music.enabled && state.music.audio.paused) musicPlay(); // 已在放就別重來
+    if (!window.RIDE_APP && state.music && state.music.enabled && state.music.audio.paused) musicPlay(); // 已在放就別重來；App 的月台頁由 App 放
   } else {
     setMapGestures(true); // 交還地圖:排在離場的最前面,後面任何一行拋例外都不會把使用者留在「地圖動不了」
     b.textContent = t('放空模式');
-    if (state.ambientStyle === 'train') {
+    if (ambientSeat()) {
       window.RideExplore?.stopAmbient();
       const was = state._preAmbient?.style;
-      setAmbientStyle(was && was !== 'train' ? was : savedAmbientStyle());
+      setAmbientStyle(was && !ambientSeat(was) ? was : savedAmbientStyle());
     }
     keepAwake();
     // 音樂跟著開關走,離開放空不強制停(要停就按音樂鈕)
@@ -24798,8 +24859,9 @@ function setAmbient(on, back) {
     (state._setStnIntro || (() => {}))(state.stnIntroPref === true); // 離開放空回到使用者自己的選擇(沒開過就是關)
     setSparkOpen(true); // 回一般模式:曲線預設展開(時刻表維持收起)
     if (document.body.classList.contains('fs')) (state._setFs || (() => {}))(false);
-    // 還坐在車上就先留著，回到地圖那一刻才還原（ride/explore.js 的 refresh）
-    if (window.RideTransport?.snapshot?.()) return;
+    window.ZenMenu?.sync();
+    // 還坐在車上、月台就先留著，回到地圖那一刻才還原（ride/explore.js 的 refresh、ride/zen.js 的 risen）
+    if (window.RideTransport?.snapshot?.() || window.RidePlatform?.current) return;
     if (back) return restoreAmbient();
     if (RIDE_LITE) return;
     const live = state._preAmbient?.live; state._preAmbient = null;
@@ -26064,7 +26126,7 @@ function placeMusicLyrics() {
 // #trainCard 直式展開時 fixed 在 .stage 外面。以卡片本身為界，併進跟車卡或看板後改由容器負責。
 // 控制角要量裡面的控件：手機開面板時出處已淡出，外層仍有高度。
 const MUSIC_LYRIC_NEIGHBORS = '.stage > :not(#map, #overlay, #skyTint, #veil, #mapLyrics),'
-  + ' .map-actions > *, .map-actions .mt-tip, .maplibregl-ctrl-bottom-right > *, .maplibregl-ctrl-bottom-left > *, .tabbar, #moreSheet, #trainCard.tc-sheet';
+  + ' #zenBar, .map-actions > *, .map-actions .mt-tip, .maplibregl-ctrl-bottom-right > *, .maplibregl-ctrl-bottom-left > *, .tabbar, #moreSheet, #trainCard.tc-sheet';
 function initMusicLyrics(m) {
   if (m.audio.setTrack) return;
   try { m.lyricsOff = localStorage.getItem('trainmap-music-lyrics') === '0'; } catch (e) {}
@@ -28212,6 +28274,7 @@ function ownTrainSetDesign(id, design) {
   if (!ownYardSave(MyTrainYard.put(yard, id, { slot: it && it.slot !== null ? it.slot : at, design: MyTrainYard.design(design) }))) return false;
   const saved = ownTrainDesignOf(id);
   for (const r of state.myTrains) if (ownTrainBaseId(r) === id) r._ownDesign = saved;
+  window.MyTrainRecast?.sync();
   return true;
 }
 // 停一列車進空股,不排班。
@@ -28321,6 +28384,53 @@ function openMyTrainDepot(opts = {}) {
   ownTrainDriveCollect();
   ownTrainJudge();
   window.MyTrainDepot.open(ownTrainDepotHost(opts.back), opts);
+}
+// ── 空想地圖(my-train-recast.js):地圖上的車換成自己的車,這裡提供收藏、設計和「現在跟著哪班車」──
+function recastLines(sys) {
+  const s = state.systems.find(x => x.id === sys), all = [...(state.trackLines || []), ...(state.lines || []), ...(state.decoLines || [])].filter(l => (l._sys || l.sys || sys) === sys);
+  return [...all, ...((s && s._track && s._track.lines) || []), ...((s && s.data && s.data.lines) || [])];
+}
+function recastLineName(sys, key) {
+  const ln = recastLines(sys).find(l => MyTrainRecast.lineKey(l.id) === key), name = routeName(String((ln && ln.name) || key).replace(/（.*$/, ''), sys);
+  return sys.endsWith('_sched') ? t('有走{line}的車', { line: name }) : name;
+}
+// 自己設計的車:小圖用車身、色帶、裙板三個顏色畫。
+function recastOwnCar(id) {
+  const it = MyTrainYard.find(MyTrainYard.load(), id), saved = ownTrainSaved(id), modelId = saved ? saved.modelId : it && it.park && it.park.modelId, base = (window.RailGarageCatalog || {})[modelId];
+  if (!base) return null;
+  const design = (it && it.design) || null, p = (design && design.paint) || {}, body = p.body || '#C3C9CC', hex = c => (/^#/.test(c || '') ? c : null);
+  return { modelId, own: id, design, name: (saved ? saved.name : it.park.name) || t(base.name), colors: [body, hex(p.band) || hex(p.second) || body, hex(p.skirt) || '#5F6569'] };
+}
+function recastCatalogCar(id) { const m = (window.RailGarageCatalog || {})[id]; return m ? { modelId: id, own: null, design: null, name: t(m.name), thumb: m.thumbnail } : null; }
+function recastTarget() {
+  const tr = state.followTrain, sysName = id => t((SYS_DEFS.find(s => s.id === id) || {}).label || id);
+  if (tr) {
+    if (isPlayTrain(tr)) return null;
+    const lines = tr.sys === 'thsr_sched' ? [] : [...MyTrainRecast.linesOf(tr)].filter(id => !/_YARD_/.test(id)), seg = trainSeg(tr, state.simSec), now = seg && seg.ln ? String(seg.ln.id) : '', line = lines.includes(now) ? now : lines[0] || '';
+    return { sys: tr.sys, key: String(tr.train), line, lines, lineName: line && recastLineName(tr.sys, line), title: `${sysName(tr.sys)} ${trainDisplayNo(tr)}` };
+  }
+  const v = state.freqFollow && window.railIslandIntegration?.capture().vehicles.find(x => x.followed);
+  if (!v) return null;
+  const all = recastLines(v.systemId), ln = all.find(l => String(l.id) === v.routeId), line = MyTrainRecast.lineKey(v.routeId), many = new Set(all.map(l => MyTrainRecast.lineKey(l.id))).size > 1;
+  return { sys: v.systemId, key: v.id, line, lines: [line], lineName: many ? recastLineName(v.systemId, line) : '', title: [ln ? metroLineFullLabel(ln) : sysName(v.systemId), v.publicLabel && ln && v.publicLabel !== ln.abbr && v.publicLabel !== ln.name ? v.publicLabel : ''].filter(Boolean).join(' ') };
+}
+function recastHost() {
+  return {
+    t, day: () => taipeiServiceDayStr(), toast: msg => showToast(escHtml(msg)),
+    allowed: () => !!window.MyTrainUI && (!PLUS_ENABLED || plusIsActive()), require: go => { plusRequire('my-train', go); },
+    carOf: r => (r.own ? recastOwnCar(r.own) : recastCatalogCar(r.modelId)),
+    cars: () => [...MyTrainYard.load().items.filter(x => x.design).map(x => recastOwnCar(x.id)), ...garageCollection().filter(r => r.owned).map(r => recastCatalogCar(r.id))].filter(Boolean),
+    target: recastTarget, lineName: recastLineName, sysName: id => t((SYS_DEFS.find(s => s.id === id) || {}).label || id),
+    garage: () => openTrainGarage(),
+    off3d: () => window.railIslandIntegration?.enabled === false,
+    show3d: () => { if (window.railIslandIntegration?.enabled === false) railIslandIntegration.setMode(true); },
+    redraw: () => window.railIslandIntegration?.render(),
+    // 開著的時候畫面上一直寫著「空想」。
+    mark: live => {
+      document.getElementById('recastBtn').hidden = !live;
+      document.getElementById('msRecastVal').textContent = t(live ? '開啟中' : '沒開');
+    },
+  };
 }
 // 車庫兌換視窗與場景鎖（train-garage.js，照 App 的 GarageRedeemCopy／WalletController）用的錢包。已登入才有，不看懸賞旗標
 // （點數是帳號共用的錢包，旗標管的是懸賞板與網頁錄程；網頁登出時讀不到點數，不出兌換入口，場景頁只有田園小站）。actor 一律送帳號 uid（契約 v3：網頁一律登入後才兌換）——
@@ -28600,7 +28710,7 @@ function placeCornerNotice(el) {
   if (!el) return;
   if (window.matchMedia(MOBILE_MQ).matches) return;
   const par = el.offsetParent; if (!par) return;
-  const bar = document.querySelector('.controls');
+  const bar = bottomBar();
   const pr = par.getBoundingClientRect();
   const br = bar && bar.offsetParent ? bar.getBoundingClientRect() : null;
   const clear = br && br.height > 0 ? Math.max(0, pr.bottom - br.top) : 0;
@@ -33749,6 +33859,7 @@ function updateFollowPanel(tr) {
     nx.textContent = '—'; eta.textContent = t('已抵達終點');
     setTransferTag('fpXfer', null);
   }
+  incidentFollowTrain(tr);
   // 停靠倒數(通過不停的站不顯示)
   const stEl = document.getElementById('fpStatus');
   const dw = followDwellOf(tr, displaySec);
@@ -34214,6 +34325,7 @@ function updateFollowCamera() {
       restoreFollowSpeed(); // fromStart 重播強制的速度只在此還原一次
       setFollowStatus('done', qualified || isPlayTrain(tr) ? '已抵達' : '已抵達(中途跟隨・不計完乘)'); // 自製車從來不算完乘,不提「不計完乘」
     }
+    incidentFollow('fpInc'); // 到終點後卡片停在最後的樣子,前方的回報要自己收掉
     return;
   }
   const pos = trainPos(tr, state.simSec);
@@ -34221,6 +34333,7 @@ function updateFollowCamera() {
     const f = tr.stops[0], n = tr.stops[1];
     if (state.followLock) applyFollowHeading(followHeadingFor(tr, f, n));
     if (state.followLock) recenterTo(f.lat, f.lon);
+    incidentFollowTrain(tr);
     setFollowStatus('pre', '尚未發車'); return;
   }
   ambNotePos(pos.lat, pos.lon); followLocation.pos = pos; // 車聲圖層:1Hz 的 ambTick 由位移推「車在動嗎」
@@ -38881,25 +38994,30 @@ function trtcBackendRawArrivalSec(ln, tr, eta, terminal) {
   const run = runBetween(ln, eta.from, eta.to), moveT = run && run < span ? run : span;
   return moveT > 0 ? ta + moveT : null;
 }
-function trtcPreparePhysicalServiceDay(serviceDay) {
-  if (!serviceDay) return;
-  // App 可能長開跨過 04:00：Worker 已用新營運日選 trips.key，前端也必須在同一輪
-  // 重選平／假日 _tt，否則 backend key 會整天對不上，直到重載頁面才恢復。
-  // state.lines 與 decoLines 是兩套獨立 line 物件，兩邊都要更新；去重只防同物件重複重建。
-  const timetableLines = [], seenLines = new Set();
-  for (const pool of [state.lines, state.decoLines, metroLivePool()]) for (const ln of (pool || [])) {
-    if (seenLines.has(ln)) continue;
-    seenLines.add(ln);
-    if (isTrtcBoardLine(ln) && ln.times && ln._ttServiceDay !== serviceDay) timetableLines.push(ln);
-  }
+// 把還停在別的營運日的線換成 serviceDay 的班表；跟著的班次接得上隔日續班就接著跟，接不上才解除。
+function rollFreqServiceDay(lines, serviceDay) {
   const priorFollow = state.freqFollow;
   let followedOldTimetable = false;
-  for (const ln of timetableLines) {
+  for (const ln of lines) {
+    if (!ln.times || ln._ttServiceDay === serviceDay) continue;
     if (state.freqFollow && state.freqFollow.vehicleId == null && state.freqFollow.ln === ln) followedOldTimetable = true;
     prepFreqTimes(ln, serviceDay);
     delete ln._evIdx; delete ln._evIdxTT;
   }
   if (followedOldTimetable && state.freqFollow === priorFollow) clearFreqFollow();
+}
+// 全台同框的裝飾線不走 recomputeTrains()，頁面長開過 04:00 要自己換日。北捷跟即時資料的營運日一起換（下一支），這裡不碰。
+setInterval(() => rollFreqServiceDay((state.decoLines || []).filter(ln => !isTrtcBoardLine(ln)), taipeiServiceDayStr()), 2e3);
+function trtcPreparePhysicalServiceDay(serviceDay) {
+  if (!serviceDay) return;
+  // App 可能長開跨過 04:00：Worker 已用新營運日選 trips.key，前端也必須在同一輪
+  // 重選平／假日 _tt，否則 backend key 會整天對不上，直到重載頁面才恢復。
+  // state.lines 與 decoLines 是兩套獨立 line 物件，兩邊都要更新；去重只防同物件重複重建。
+  const seenLines = new Set();
+  for (const pool of [state.lines, state.decoLines, metroLivePool()]) for (const ln of (pool || [])) {
+    seenLines.add(ln);
+  }
+  rollFreqServiceDay([...seenLines].filter(isTrtcBoardLine), serviceDay);
   if (_trtcPhysicalServiceDay === serviceDay) return;
   const priorDay = _trtcPhysicalServiceDay;
   if (priorDay) for (const key of [..._easedShift.keys()]) {
@@ -40890,6 +41008,7 @@ const SEARCH_TYPE_ROWS = 8;
 //   車種 = 班表 trains[].typeName(自強／區間車／區間快／莒光、復興)——車種 chip 篩選一直在用它;
 //   車型 = trains[].carName 經 data/tra_special_trains.json 的 rollingStock[].carNames 對照
 //          (EMU3000／太魯閣／普悠瑪／PP／DR3100／莒光／區間車／區間快,共 8 種)。
+//   區間車世代(issue #152):「EMU800」「800」這類字比對車次卡的推估車型(estimatedCommuterModel)。
 // 只做台鐵:rollingStock 這份檔本身只涵蓋台鐵,且 specialOf() 已限定 tr.sys==='tra_sched'(跨系統會撞號)。
 // 覆蓋率實測 968/991 班對得到車型;其餘 23 班是「自強(商專)」「電車(專)」這種【專開／團體車】,
 // 官方本來就沒給固定車型——那些只靠 typeName 命中,不硬塞車型,也不列進車型區。
@@ -40900,7 +41019,7 @@ function searchTypeNorm(s) {
 // 回傳 { stocks:命中的車型(點了看介紹卡), trs:命中的班次(可跟隨), total:命中班次總數 }
 // 排序讓正在跑的車排前面:搜尋的下一步通常是點下去跟車,跟一班今天已經跑完的車沒有意義。
 function searchTypeMatch(q) {
-  const out = { stocks: [], trs: [], total: 0 };
+  const out = { stocks: [], trs: [], total: 0, estimatedSince: null };
   const nq = searchTypeNorm(q);
   if (nq.length < 2) return out;                       // 1 字太寬(「自」會掃到整片),比照 searchNamedMatch
   const sys = state.systems.find(s => s.id === 'tra_sched');
@@ -40908,20 +41027,25 @@ function searchTypeMatch(q) {
   const stocks = ((state.special && state.special.rollingStock) || []).filter(r =>
     [r.name, r.id].concat(r.carNames || []).some(v => searchTypeNorm(v).includes(nq)));
   const stockIds = new Set(stocks.map(r => r.id));
+  const model = (nq.match(/^(?:emu)?(\d{3})$/) || [])[1];
   const now = state.simSec;
   const hits = [];
   for (const tr of sys.data.trains) {
     if (!tr.stops || !tr.stops.length || fictionalOff(tr)) continue;
+    tr.sys ||= sys.id; // 台鐵分頁還沒載入過時車上沒有 sys,specialOf／推估車型會全部落空
     const sp = specialOf(tr);
     const stock = sp && sp.stock;
-    if (!(stock && stockIds.has(stock.id)) && !searchTypeNorm(tr.typeName).includes(nq)) continue;
+    // 'EMU500／800' → ['500', '800']
+    const est = !!model && !!estimatedCommuterModel(tr)?.replace('EMU', '').split('／').includes(model);
+    if (!est && !(stock && stockIds.has(stock.id)) && !searchTypeNorm(tr.typeName).includes(nq)) continue;
     const dep = tr.stops[0].depSec, arr = tr.stops[tr.stops.length - 1].arrSec;
     // 0=在途 1=待發 2=今天已抵達;同組內在途／待發依發車時刻由早到晚,已抵達的反過來(剛跑完的先)
     const rank = (dep <= now && now <= arr) ? 0 : (dep > now ? 1 : 2);
-    hits.push({ tr, sys, _r: rank, _d: dep });
+    hits.push({ tr, sys, _r: rank, _d: dep, est });
   }
   hits.sort((a, b) => (a._r - b._r) || (a._r === 2 ? b._d - a._d : a._d - b._d));
   out.stocks = stocks; out.total = hits.length; out.trs = hits.slice(0, SEARCH_TYPE_ROWS);
+  if (out.trs.some(o => o.est)) out.estimatedSince = state.special.commuterStock.asOf;
   return out;
 }
 // 車型介紹卡(issue #48):rollingStock 的 story 原本只有「點地圖上正在跑的那台車」才看得到,
@@ -41196,6 +41320,8 @@ function renderSearchDrop(opts) {
   }
   if (typed.total > typed.trs.length)
     html += `<div class="stn-count">${escHtml(t('共 {n} 班符合，正在跑的排前面', { n: i18nNumber(typed.total) }, typed.total))}</div>`;
+  if (typed.estimatedSince)
+    html += `<div class="stn-count sd-note">${escHtml(t('車型依臺灣鐵道維基館的編組運用表（{date} 起）推估，實際以當日調度為準。', { date: typed.estimatedSince }))}</div>`;
   if (stnShown.length) {
     if (trs.length) html += `<div class="sd-sec">${escHtml(t('車站'))}</div>`;
     html += stnShown.map((e, i) => {
@@ -42776,8 +42902,10 @@ function schedBoardListHtml(st, rows, perGroup, stats) {
     stats.fullCount = groups.reduce((n, g) => n + g.rows.length, 0);
     stats.previewCount = groups.reduce((n, g) => n + Math.min(g.rows.length, 3), 0);
   }
+  const shown = perGroup === 1 ? null : new Set(); // 答案區只有一列,不標旅客回報
   return groups.map(g =>
     `<div class="bgrp${g.kind === 'trunk' ? (g.nb ? ' dir-n' : ' dir-s') : ''}"><span>${escHtml(boardGroupLabel(g, groups, st.sys))}</span></div>` +
+    (shown ? incidentAhead(() => g.rows.filter(r => !r.off && !r.isLast).map(r => incidentTrainRun(r.tr, r.stop)), shown, st.name) : '') +
     g.rows.slice(0, perGroup).map(rowHtml).join('')).join('');
 }
 function renderBoardBody() {
@@ -42857,6 +42985,7 @@ function renderBoardBody() {
       // 有停駛才多這一段;零停駛時整條副標與改動前逐字相同
       st.sys === 'tra_sched' && state.traDaily && state.traDaily.cancelled
         ? ' · ' + escHtml(t('今日官方停駛 {n} 班', { n: i18nNumber(state.traDaily.cancelled) }, state.traDaily.cancelled)) : ''} · ${escHtml(t('點班次跟隨'))}${seatNote}</div>` +
+    incidentHere([{ cat: st.sys }], st.name) +
     (list || `<div class="empty">${escHtml(schedEmptyText(st))}</div>`) +
     (listStats.fullCount > listStats.previewCount
       ? `<button class="board-all-toggle" type="button" aria-expanded="${showAll ? 'true' : 'false'}">${escHtml(showAll
@@ -43305,7 +43434,8 @@ function renderMetroCoreFreqBoard(el, st, lines, isDeco, view, opts) {
   }
   const tymcAny = [...tymcCars.values()].some(Boolean);
   const tymcHtml = rec => tymcAny && tymcCars.has(rec) ? tymcCrowdHtml(tymcCars.get(rec)) : '';
-  const body = view.groups.map((group, gi) => metroBoardHeadHtml(heads, gi, group.ln) + (compact ? group.rows.slice(0, 1) : group.rows).map(rec => {
+  const incShown = compact ? null : new Set();
+  const body = view.groups.map((group, gi) => metroBoardHeadHtml(heads, gi, group.ln) + incidentMetroNote(group, st, incShown, view.groups) + (compact ? group.rows.slice(0, 1) : group.rows).map(rec => {
     const lineLabel = metroBoardRowLabel(heads, metroLineFullLabel(group.ln), group.ln, rec.destName);
     const destination = stationName(rec.destName, group.ln._sys);
     const route = group.klrtRoute;
@@ -43355,7 +43485,7 @@ function renderMetroCoreFreqBoard(el, st, lines, isDeco, view, opts) {
     metroBoardInfoHtml(st,
       coreHasFallback ? t('官方即時；缺列方向依時刻表推估') : t('官方即時資料'),
       `${escHtml(t(hasSource ? '到站倒數依官方資料；列車位置另依可用資料估算' : '站台預告與地圖列車共用同一份即時身分與時間軸'))} · ${escHtml(t(view.linked ? '可點選已連結的班次跟隨動畫' : '目前班次未連結動畫'))}`,
-      eventRowsHtml(st)) +
+      eventRowsHtml(st)) + incidentHereMetro(st, lines, isDeco) +
     (body || `<div class="empty">${escHtml(t('此時段無停靠班次'))}</div>`) + metroBoardMapFooterHtml(st);
   el._metroCoreRecords = records;
   el.hidden = false;
@@ -43563,8 +43693,9 @@ function renderTrtcOfficialFreqBoard(el, st, lines, isDeco, view, opts) {
   const hasEstimated = view.groups.some(g => g.kind === 'legacy' && g.ln.times && g.ln.times.estimated);
   const officialRecords = [];
   const heads = metroBoardGroupHeads(view.groups);
+  const incShown = compact ? null : new Set();
   const body = view.groups.map((group, gi) => {
-    const head = metroBoardHeadHtml(heads, gi, group.ln);
+    const head = metroBoardHeadHtml(heads, gi, group.ln) + incidentMetroNote(group, st, incShown, view.groups);
     // 標籤只寫線名不掛系統前綴(擁擠度格加進來後,系統前綴會佔掉標籤的寬度,
     // 單看線名就分得出來)——這裡是北捷官方板,線名(淡水信義線/安坑輕軌/機場捷運)不會歧義。
     const lineLabel = metroBoardRowLabel(heads, routeName(group.ln.name || group.ln.abbr || group.ln._sysLabel || '', group.ln._sys), group.ln, group.destName);
@@ -43617,7 +43748,7 @@ function renderTrtcOfficialFreqBoard(el, st, lines, isDeco, view, opts) {
     metroBoardInfoHtml(st,
       hasFallback ? t('官方即時；缺列方向依時刻表推估') : t('北捷官方即時倒數'),
       `${escHtml(t('北捷班次直接顯示官方即時倒數'))} · ${escHtml(t(canFollow ? '可點選的班次可跟隨動畫' : '目前班次未連結動畫'))}${hasEstimated ? escHtml(t('（其他系統部分路線為班距推算）')) : ''}`,
-      eventRowsHtml(st)) +
+      eventRowsHtml(st)) + incidentHereMetro(st, lines, isDeco) +
     (body || `<div class="empty">${escHtml(t('此時段無停靠班次'))}</div>`) + metroBoardMapFooterHtml(st);
   el.querySelectorAll('.row[data-trtc-eta]').forEach((node, i) => { node._trtcOfficialRecord = officialRecords[i] || null; });
   el.hidden = false;
@@ -43758,6 +43889,7 @@ function renderFreqBoard(el, st, lines, isDeco, opts) {
   const allFresh = hasLive && groups.filter(g => metroLiveOn(g.ln)).every(g => metroFresh(g.ln)); // 有任一線非 fresh(高倍速投射/資料稍舊)整體改推估措辭,同 updateMetroBadge
   const anyCrowd = groups.some(g => g.rows.some(r => r.crowd));
   const heads = metroBoardGroupHeads(groups);
+  const incShown = compact ? null : new Set();
   const body = groups.map((g, gi) => {
     const lineLabel = metroBoardRowLabel(heads, metroLineFullLabel(g.ln), g.ln, g.destName);
     const destination = stationName(g.destName, g.ln._sys);
@@ -43765,7 +43897,7 @@ function renderFreqBoard(el, st, lines, isDeco, opts) {
     const routeLabel = route && t(route.direction === 1 ? '順行' : '逆行');
     const routeVia = route && [...new Set([route.nextName, route.viaName])].map(name => stationName(name, g.ln._sys)).join(' · ');
     const followTitle = (route ? routeLabel + ' · ' + routeVia + ' · ' : '') + t('跟隨往 {station} 的班次', { station: destination });
-    return metroBoardHeadHtml(heads, gi, g.ln) + (compact ? g.rows.slice(0, 1) : g.rows).map(r => {
+    return metroBoardHeadHtml(heads, gi, g.ln) + incidentMetroNote(g, st, incShown, groups) + (compact ? g.rows.slice(0, 1) : g.rows).map(r => {
       const minutes = Math.round(r.dtm / 60);
       const min = r.dtm < 60 ? t('即將進站') : t('{n} 分', { n: i18nNumber(minutes) }, minutes);
       const direction = routeLabel || (r.tymcKind ? t(TYMC_KIND_NAME[r.tymcKind]) + '・' : '') + t('往 {station}', { station: destination });
@@ -43834,6 +43966,7 @@ function renderFreqBoard(el, st, lines, isDeco, opts) {
       `${escHtml(t('接下來的班車'))} · ${escHtml(t(hasLive ? (allFresh ? '已依官方即時資訊校正' : '依稍早官方資料推估') : '依官方當日時刻表'))} · ${escHtml(t('點班次跟隨'))}${hasEstimated ? escHtml(t('（部分路線為班距推算）')) : ''}`,
       eventRowsHtml(st) + staleNote) +
     (window.RailStoriesUI ? window.RailStoriesUI.boardRowHtml(st.name, [...new Set(lines.map(freqSysIdOf).filter(Boolean))]) : '') + // 沿線小故事「這站的故事」
+    incidentHereMetro(st, lines, isDeco) +
     (body || `<div class="empty">${escHtml(t('此時段無停靠班次'))}</div>`) + metroBoardMapFooterHtml(st);
   el.hidden = false;
   updateSheetOpenClass();
@@ -45711,14 +45844,16 @@ function placeBadge() {
   const bar = document.getElementById('topbar');
   if (!badge || !bar) return;
   if (!_badgeHomeAnchor) { _badgeHomeAnchor = document.createComment('badge-home'); badge.parentNode.insertBefore(_badgeHomeAnchor, badge); }
-  const chip = document.getElementById('musicChip');
+  const chip = document.getElementById('musicChip'), recast = document.getElementById('recastBtn'), acts = document.getElementById('mapActions');
   if (window.matchMedia(MOBILE_MQ).matches || sheetIsSideRail()) {
     if (badge.parentNode !== bar) bar.insertBefore(badge, document.getElementById('alertChip'));
     if (chip && chip.previousElementSibling !== badge) badge.after(chip);
+    if (recast && recast.parentNode !== acts) acts.insertBefore(recast, document.getElementById('randBtn').nextSibling);
   } else {
     // 桌機讓音符排在狀態文字前，避免首輪即時資料回來時按鈕從游標下移走。
     if (badge.previousSibling !== _badgeHomeAnchor) _badgeHomeAnchor.after(badge);
     if (chip && chip.nextElementSibling !== badge) _badgeHomeAnchor.before(chip);
+    if (recast && recast.previousElementSibling !== badge) badge.after(recast);
   }
   invalidateMapInsets(); // 徽章換家=上界量法換(獨立徽章 vs 併入頂列),露出地圖重算
 }
@@ -46583,7 +46718,7 @@ const HELP_GROUPS = [
       steps: ['手機按地圖右上的「觀看」；桌面點地圖右側直欄的任一顆圖示', '用分頁切換：「視角」「地圖」「列車」「標示」「畫面」（桌面就是右側直欄那五顆）', '設定一按就生效；要收起來，按面板右上的 ×、按 Esc，或點面板外的地圖'],
       tip: '打開「更多」、查詢、亮點、車站看板或列車這些面板，或進放空模式時，觀看設定會自動收起來讓位。「更多」裡留下的是資訊、分享、語言這類其他設定。', try: 'viewpanel' },
     { key: 'ambient', ic: railIcon('ui-ambient'), nm: '放空模式', one: '全畫面自動導演，不用操作，掛著看就好。',
-      steps: ['桌面按下方的「放空模式」；手機按地圖右上的「觀看」→「視角」→「放空模式」', '用「視角」切換：跟車＝跟著一班車跑；群車＝鏡頭停在當下最忙的路段看列車交錯', '放空模式選「跟車」、又開著立體列車時，鏡頭角度可以在觀看設定「視角」裡的「賞車視角」換成「側拍」或「環繞」', '動一下畫面就回到手動'],
+      steps: ['桌面按下方的「放空模式」；手機按地圖右上的「觀看」→「視角」→「放空模式」', '打開是四張圖，點一張就開始：看群車、跟一班車、坐在車上、坐在月台', '放空時畫面是空的；點一下畫面（電腦動一下滑鼠），下方會出現換歌、換一班、換看法和離開放空', '選「跟一班車」、又開著立體列車時，鏡頭角度可以在觀看設定「視角」裡的「賞車視角」換成「側拍」或「環繞」', '動一下畫面就回到手動'],
       tip: '久沒動會進「劇場模式」把介面淡掉，動一下就回來。', try: 'ambient' },
     { key: 'music', ic: railIcon('ui-note'), nm: '背景音樂', tg: 'musicBtn', needs: 'musicBtn', one: '掛著看車時的背景音樂，可以換首。',
       steps: ['點時鐘旁的音符開啟播放器，播放、暫停、換首或調整音量。', 'App 版收起或鎖定螢幕也繼續播；跟車時鎖定畫面讓位給列車動態，其餘時候可在鎖定畫面暫停／換首',
@@ -46709,7 +46844,7 @@ const HELP_TRY = {
   pin: { id: 'pinBtn', toast: '落釘模式已開——點地圖任一處，看有哪些火車經過那裡' },
   notify: { ok: () => NOTIFY_LOCAL_ENABLED, run: () => openLocalReminderOverview() },
   xing: { id: 'xingBtn', toast: '平交道記號已開——拉近地圖後點任一處，看接下來通過的車' },
-  ambient: { id: 'ambientBtn', toast: '已進放空模式——動一下畫面就回到手動' },
+  ambient: { id: 'ambientBtn', toast: '點一張圖就開始放空——點一下畫面，下方會出現離開的按鈕' },
   music: { id: 'musicBtn' },
   musicscore: { id: 'musicPlBtn' },
   sat: { id: 'satBtn', toast: '已切成衛星影像——觀看設定「地圖」分頁的「地圖風格」選明或暗就能切回' },
@@ -46909,10 +47044,64 @@ function incidentTrains() {
   }
   return out;
 }
+// 旅客回報標在看板與跟車卡:哪些車接下來會開到那一站由這裡給,比對與版面在 incident-report.js。
+// 回報講的是此刻,時鐘離開「現在」就不標。
+const incidentOn = () => state.clockAtNow && !!window.RailIncident?.any;
+const incidentLeft = d => d > 43200 ? d - 86400 : d < -43200 ? d + 86400 : d; // 跨午夜
+// 國鐵這班車還沒開過的站;after:看板那一站,只算它後面的
+function incidentTrainRun(tr, after) {
+  const off = liveDelaySec(tr) - state.simSec;
+  return { cat: tr.sys, no: tr.train, stops: tr.stops.slice(after ? tr.stops.indexOf(after) + 1 : 0).filter(s => incidentLeft(s.depSec + off) >= 0).map(s => [s.name, incidentLeft(s.arrSec + off)]) };
+}
+// 捷運從第 si 站往終點 di;step 只有環狀的輕軌要給(1 順行、-1 逆行)。每站停 25 秒,只拿來判斷一小時內到不到得了
+function incidentMetroRun(ln, si, di, step = ln.loop || di < 0 ? 0 : Math.sign(di - si)) {
+  const n = ln.stations.length, stops = [];
+  for (let i = si, sec = 0, k = 1; step && k < n && (ln.loop || i !== di); k++) {
+    const next = (i + step + n) % n;
+    sec += (runBetween(ln, i, next) || 120) + 25; stops.push([ln.stations[next].name, sec]); i = next;
+  }
+  return { cat: freqSysIdOf(ln), line: ln.id, stops };
+}
+const incidentAhead = (runs, shown, at, toward) => incidentOn() ? window.RailIncident.aheadNote(runs(), { shown, at, late: incidentLate, toward: toward && toward() }) : '';
+const incidentHere = (lines, name) => incidentOn() ? window.RailIncident.hereNote(lines, name, incidentLate) : '';
+const incidentStationIdx = (ln, name) => ln.stations.findIndex(s => trtcOfficialStationName(s.name) === trtcOfficialStationName(name)); // 官方看板的終點寫「頂埔站」
+function incidentMetroNote(g, st, shown, groups) {
+  if (!shown) return '';
+  const run = x => incidentMetroRun(x.ln, incidentStationIdx(x.ln, st.name), incidentStationIdx(x.ln, x.destName), x.klrtRoute ? (x.klrtRoute.direction === 1 ? 1 : -1) : undefined);
+  return incidentAhead(() => [run(g)], shown, st.name, () => groups.map(x => ({ name: stationName((x.ln.stations[incidentStationIdx(x.ln, x.destName)] || { name: x.destName }).name, x.ln._sys), run: run(x) })));
+}
+const incidentHereMetro = (st, lines, isDeco) => incidentOn() ? incidentHere(lines.filter(ln => ln.stations && (isDeco || state.visible.has(ln.id)) && incidentStationIdx(ln, st.name) >= 0)
+  .map(ln => ({ cat: freqSysIdOf(ln), line: ln.id })), st.name) : '';
+// 台鐵最接近這一站的兩班現在晚幾分;只算即時看板上有的車。回報就是在某班車上報的,那班排第一
+function incidentLate(station, trainNo) {
+  if (!liveFresh()) return [];
+  const name = station.replace(/臺/g, '台'), near = [];
+  for (const tr of state.trains) {
+    const no = String(tr.train), min = tr.sys === 'tra_sched' && !tr.loop && !isPlayTrain(tr) ? state.live.map.get(no) : undefined;
+    const s = min !== undefined && tr.stops.find(x => x.name.replace(/臺/g, '台') === name); if (!s) continue;
+    const left = no === trainNo ? 0 : incidentLeft(s.arrSec + min * 60 - state.simSec);
+    if (left > -300 && left < 1800) near.push({ no, min, left: Math.abs(left) });
+  }
+  return near.sort((a, b) => a.left - b.left).slice(0, 2);
+}
+// 跟車卡每格都會更新:一秒算一次,內容沒變就不碰 DOM(換掉會吃掉正在按的那一下)
+function incidentFollow(id, key, run) {
+  const el = document.getElementById(id), now = Date.now();
+  if (!run || !incidentOn()) { if (!el.hidden) { el.hidden = true; el.innerHTML = el._html = ''; } el._key = null; return; }
+  if (el._key === key && now - el._at < 1000 && now >= el._at) return;
+  el._key = key; el._at = now;
+  const html = window.RailIncident.aheadNote([run()]);
+  if (html !== el._html) { el._html = html; el.innerHTML = html; el.hidden = !html; }
+}
+const incidentFollowTrain = tr => incidentFollow('fpInc', tr.sys + '|' + tr.train, isPlayTrain(tr) ? null : () => incidentTrainRun(tr));
 function setupIncident() {
+  // 跟車卡併進看板那一頁時，外層會攔住點擊，所以這裡自己接
+  for (const id of ['fpInc', 'fcInc']) document.getElementById(id).addEventListener('click', e => {
+    const b = e.target.closest('[data-incident]'); if (b) { e.stopPropagation(); window.RailIncident.openItem(+b.dataset.incident); }
+  });
   window.RailIncident?.setup({
     t, esc: escHtml, lang: () => I18N_LANG, url: apiUrl, geo: requestGeo, toast: showToast, map: () => M.raw, stationName, routeName,
-    changed: renderAlertBanner, account: () => state.account,
+    changed: () => { renderAlertBanner(); if (state.boardStation) renderBoard(); }, account: () => state.account,
     token: () => { const a = state.account; return a.fb && a.fb.getIdToken ? a.fb.getIdToken(a.user) : a.user.getIdToken(); },
     login: async () => { await accountEnsureInit(); accountOpen(); },
     trains: incidentTrains,
@@ -47335,7 +47524,7 @@ function setupMapTools() {
   (function setupHowto() {
     const wrap = document.getElementById('howtoWrap');
     let seen = null; try { seen = localStorage.getItem('trainmap-howto-seen'); } catch (e) {}
-    if (!wrap || seen || /^\d{14}$/.test(new URLSearchParams(location.search).get('heritage'))) return;
+    if (!wrap || seen || RIDE_LITE || /^\d{14}$/.test(new URLSearchParams(location.search).get('heritage'))) return;
     const opener = document.activeElement; // v0718i:關閉時還原 focus 到開啟前的焦點(多半是 body,無害)
     const done = () => {
       wrap.hidden = true;
@@ -47372,7 +47561,7 @@ function setupMapTools() {
     const fc = document.getElementById('freqCard');
     const lc = document.querySelector('.follow-lock-ctl');
     const ih = ['iabHint', 'langHint'].map(id => document.getElementById(id)).find(el => el && !el.hidden) || document.getElementById('iabHint'); // 兩張提示同一個落點，互斥顯示
-    const ctl = document.querySelector('.controls');
+    const ctl = bottomBar();
     const stR = document.querySelector('.stage').getBoundingClientRect();
     const shellOk = isMobile && !document.body.classList.contains('ambient');
     const immersive = document.body.classList.contains('immersive');
@@ -48557,6 +48746,7 @@ async function boot() {
     return labelBoxes.find(b => (b.opacity ?? 1) > 0 && b.st && cp.x >= b.l && cp.x <= b.r && cp.y >= b.t && cp.y <= b.b);
   }
   function handleMapClick(e) {
+    if (state.ambient && performance.now() - state._wokeAt < 800) return;
     const cp = e.containerPoint || M.toScreen(e.latlng);
     if (!M.isOnSurface(cp)) return;
     const stationRadius = stationHitRadius();
@@ -50112,6 +50302,7 @@ document.getElementById('followPanel').addEventListener('click', (e) => {
   const fp = e.currentTarget;
   // 🔴 必須排在 .fp-dhlink 那條【前面】:跟車鎖屏 CTA 借用同一個 .fp-dhlink 樣式類(同一種
   //    視覺語彙),不先攔就會被下一行當成「誤點履歷 ›」導去誤點履歷卡。
+  if (e.target.closest('#fpRecast')) { e.stopPropagation(); MyTrainRecast.open(); return; }
   if (e.target.closest('#fpLaCta')) { e.stopPropagation(); plusGateOpen('live-activity', renderLaCta); return; }
   // 🔴 同樣必須排在 .fp-dhlink 那條【前面】:非即時標示的「回到現在」也借用 .fp-dhlink 的視覺語彙,
   //    不先攔就會被導去誤點履歷卡。也必須排在下面「手機點卡→開列車 sheet」之前。
@@ -50165,6 +50356,11 @@ document.getElementById('tcDelayHist').onclick = (e) => { e.stopPropagation(); o
 document.getElementById('tcDelayHist').onkeydown = e => boardRowKey(e, '#tcDelayHist');
 // 每按一次跳一班隨機列車(已在隨機模式再按=立刻換車,不是關閉);結束靠小卡 ×/點跟隨中的列車/手動選車
 document.getElementById('randBtn').onclick = () => state.autoTour ? nextTourTrain(undefined, true) : setAutoTour(true, true);
+// 空想地圖沒載到(網路斷一下)就把入口收掉,其他照常。
+if (window.MyTrainRecast) MyTrainRecast.init(recastHost());
+else for (const id of ['fpRecast', 'fcRecast', 'recastRow']) document.getElementById(id).hidden = true;
+document.getElementById('fcRecast').onclick = e => { e.stopPropagation(); MyTrainRecast.open(); };
+document.getElementById('recastBtn').onclick = document.getElementById('recastRow').onclick = () => MyTrainRecast.manage();
 document.getElementById('santaBtn').onclick = () => { findXmasSleigh().catch(e => console.warn('[xmas-sleigh] find', e)); };
 // 右下的署名列要停在這顆置中鈕的右邊：鈕寬隨語言與字級變，量「地圖內緣右邊到鈕右緣再留 16px」寫給 CSS 的 --attr-max。
 // 鈕或地圖尺寸一變就重量(換語言、換字級、全畫面、視窗縮放)；鈕藏起來時拿掉，署名列回到原本的寬度。
@@ -50354,7 +50550,7 @@ document.addEventListener('keyup', e => {
   const tg = e.target;
   if (e.code === 'Space' && !(tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.isContentEditable))) e.preventDefault();
 });
-document.getElementById('ambientBtn').onclick = () => setAmbient(!state.ambient, true);
+document.getElementById('ambientBtn').onclick = e => state.ambient || !window.ZenMenu ? setAmbient(!state.ambient, true) : ZenMenu.open(e.currentTarget);
 // 音樂初始化防炸:萬一某平台缺元素/API 拋錯,別讓同段後面的 boot 接線整片死掉（38/39 事故的保險）
 try { initMusic(); } catch (e) { console.error('initMusic 失敗', e); }
 try { window.RailStoriesUI?.init(); } catch (e) { console.error('沿線小故事 init 失敗', e); }
@@ -50786,7 +50982,7 @@ document.addEventListener('DOMContentLoaded', () => boot().finally(finishOpening
   if (!TRAIN_VIEW_ENABLED || window.top !== window || !/^https?:$/.test(location.protocol)) return;
   if (typeof IS_NATIVE_APP === 'undefined' || IS_NATIVE_APP || window.RAIL_APP_VERSION) return;
   if (Object.keys(window).some(k => k.startsWith('RAIL_NATIVE_') && window[k])) return;
-  for (const name of ['quality', 'entry', 'guide', 'weather', 'stories', 'explore', 'seat']) {
+  for (const name of ['quality', 'entry', 'guide', 'weather', 'stories', 'strip', 'explore', 'seat', 'zen-stations', 'zen']) {
     const script = document.createElement('script');
     script.async = false;
     script.src = './ride/' + name + '.js';

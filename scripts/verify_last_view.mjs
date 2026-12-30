@@ -71,7 +71,7 @@ const allErrors = [];
 function attach(page, tag) {
   const local = [];
   page.on('pageerror', e => { const m = `[${tag}] pageerror: ${e}`; local.push(m); allErrors.push(m); });
-  page.on('console', m => { if (m.type() === 'error') { const s = `[${tag}] console.error: ${m.text()}`; local.push(s); allErrors.push(s); } });
+  page.on('console', m => { if (m.type() === 'error') { const s = `[${tag}] console.error: ${m.text()} ${m.location()?.url || ''}`; local.push(s); allErrors.push(s); } });
   return local;
 }
 
@@ -326,7 +326,7 @@ if (FIX_TRIP) {
   const baseline = await rawLV(page);
   ok('E0 進入放空前已有一筆使用者操作的記憶', !!baseline, `實際=${baseline}`);
 
-  await page.click('#ambientBtn');
+  await page.click('#ambientBtn'); await page.click('#zenMenu [data-zen="hotspot"]');
   await page.waitForTimeout(500);
   const engaged = await page.evaluate(() => ({ ambient: state.ambient, autoTour: state.autoTour, hotScene: !!state._hotScene }));
   const cz1 = await centerOf(page);

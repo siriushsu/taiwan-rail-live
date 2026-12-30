@@ -2,7 +2,7 @@
 import { home } from '../core/app.js';
 
 const LANGS = ['zh-TW', 'en', 'ja', 'ko'];
-const FILES = ['menu', 'main', 'controls', 'hud', 'safety', 'lessons', 'score', 'say', 'steps', 'greet', 'intro', 'unlock', 'rank', 'why', 'mirror', 'stopcue', 'arrive', 'desk', 'music', 'announce', 'duty', 'catchup', 'freight', 'tour', 'account', 'sideways', 'free', ...(home ? ['app'] : [])];
+const FILES = ['menu', 'main', 'controls', 'hud', 'safety', 'lessons', 'score', 'say', 'steps', 'greet', 'intro', 'unlock', 'rank', 'why', 'mirror', 'stopcue', 'arrive', 'desk', 'music', 'announce', 'duty', 'catchup', 'freight', 'tour', 'account', 'sideways', 'free', 'relief', ...(home ? ['app'] : [])];
 
 function detect() {
   const pick = value => {

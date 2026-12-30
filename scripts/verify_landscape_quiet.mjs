@@ -130,7 +130,7 @@ async function run(browser, mobile) {
   console.log('PASS 中和站純觀景自然遮擋、退出恢復透視', restored, 'px');
   await page.evaluate(() => { if(!state.playing) togglePlay(); });
 
-  await setting('ambientBtn');
+  await setting('ambientBtn'); await press('#zenMenu [data-zen="hotspot"]');
   await page.waitForFunction(() => document.body.matches('.ambient.idle'), null, { timeout: 18000 });
   assert.deepEqual(await paint(), hidden);
   if (mobile) await page.touchscreen.tap(300, 300);
@@ -139,7 +139,9 @@ async function run(browser, mobile) {
   assert.deepEqual(await paint(), normal, '觸碰喚醒');
   await page.waitForFunction(() => document.body.matches('.ambient.idle'), null, { timeout: 18000 });
   assert.deepEqual(await paint(), hidden);
-  await press('#ambientBtn');
+  if (mobile) await page.touchscreen.tap(300, 300);
+  else await page.mouse.move(320, 300);
+  await press('#zenOff');
   await page.waitForFunction(() => !state.ambient && !document.body.classList.contains('idle'));
   assert.deepEqual(await paint(), normal, '退出放空還原');
   assert.deepEqual(errors, [], '執行期間的頁面錯誤');

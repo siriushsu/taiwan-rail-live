@@ -6,7 +6,7 @@ export function mountViewControls({translate:t}) {
   const categories=[
     ['angle','視角','eye',['[data-rail3d="perspective"]','[data-rail3d="camera"]','#followHeadingRow','[data-proxy="immBtn"]','[data-proxy="ambientBtn"]','#viewScenes']],
     ['map','地圖','map',['.ri-basemap-row','#landscapeVerRow','[data-rail3d="ground"]','[data-rail3d="inspection"]','#map3dRow','#sunlightRow']],
-    ['train','列車','train',['[data-rail3d="enabled"]','[data-rail3d="formation"]','[data-rail3d="size"]','[data-rail3d="models"]','#trainTag3dRow','#trainHaloRow','[data-proxy="dirBtn"]','#fictionalRow','#xmasSleighRow','.ri-3d-help']],
+    ['train','列車','train',['[data-rail3d="enabled"]','[data-rail3d="formation"]','[data-rail3d="size"]','[data-rail3d="models"]','#trainTag3dRow','#recastRow','#trainHaloRow','[data-proxy="dirBtn"]','#fictionalRow','#xmasSleighRow','.ri-3d-help']],
     ['labels','標示','tag',['[data-act="track"]','#msTracks','[data-proxy="xingBtn"]','[data-proxy="introBtn"]']],
     ['display','畫面','theme',['[data-act="theme"]','[data-act="fontscale"]','[data-act="panelOpacity"]','[data-proxy="powerBtn"]','[data-proxy="musicBtn"]']]
   ];

@@ -200,8 +200,9 @@ export async function createCabin({ T, key, kit, shapes, mids, uniforms: U, hole
   const { table, bays, cols, mirror, mark } = chart(T, plans, kit, w => folks.wearOf(w.cast, w.look).top);
   const live0 = plans.find(L => !L.empty); for (const i of plans.keys()) mark(i);
   const crewIn = i => plans[0].tram || i === (plans.length > 1 ? kit.room ?? ROOM : 0);
+  let manned = true;
   function crowd(i) {
-    const L = plans[i], driver = L.cab?.driver && i === 0 ? { cast: 4, look: 37, wear: { top: '#34425f', bottom: '#23262c' }, kind: 'plain', driver: true, side: 0, turn: 0, ...L.cab.driver, f: 1, seat: .45 } : null; if (L.empty) return driver ? [driver] : [];
+    const L = plans[i], driver = manned && L.cab?.driver && i === 0 ? { cast: 4, look: 37, wear: { top: '#34425f', bottom: '#23262c' }, kind: 'plain', driver: true, side: 0, turn: 0, ...L.cab.driver, f: 1, seat: .45 } : null; if (L.empty) return driver ? [driver] : [];
     if (crewIn(i)) { const c = window.riders9, now = c?.now?.cabin, list = c?.aboard?.().length ? [...c.now.list].filter(O => Math.abs(O.x) < 1.5).map(O => ({ cast: (c.now.people[O.pid].cast ?? O.pid) % 20, look: O.look >>> 0, x: O.x, d: O.d, q: O.q, a: O.a, grip: O.hold > .5 ? O.grip : null })) : null; if (list?.length && now?.id === key) { const next = board(L, list, now), sig = a => a.seats.map(s => s.who?.look ?? '').join() + a.up.map(u => u.who.look + ':' + u.z.toFixed(1)).join(); if (sig(next) !== sig(L)) { Object.assign(L, next); mark(i); } } }
     // 緊貼車端牆的位子不坐人，腿會伸到牆外
     const out = L.seats.filter(s => s.who && (kit.rows || L.tram || s.z > L.A + .36 && s.z < L.B - .36)).map(s => { const mood = moodAt(s.who.look, sec(), kind), near = L.W - Math.abs(s.x) < .5 && !s.wall; return { ...s.who, wear: folks.wearOf(s.who.cast, s.who.look), kind: mood, side: near ? Math.sign(s.x) * (Math.cos(s.yaw) > 0 ? 1 : -1) : 0, yaw: s.yaw, turn: (s.who.look % 97 / 97 - .5) * .1, x: s.x - (s.wall ? Math.sign(s.x) * clamp(.365 - L.W + Math.abs(s.x), 0, .07) : 0), y: L.F, z: s.z, f: 1, seat: s.y }; }); // 靠牆的椅子淺，人往前坐，背才不會從椅背後面穿出來
@@ -244,5 +245,7 @@ export async function createCabin({ T, key, kit, shapes, mids, uniforms: U, hole
         while (r.job) { r.step(4); yield; }
       }
     },
+    // 駕駛室裡有沒有人：交班的時候，下車的走了、接班的還沒上去
+    driving(on) { manned = on; rooms.get(0)?.check(); },
     dispose() { for (const r of rooms.values()) r.free(); rooms.clear(); folks.dispose(); table.dispose(); } };
 }

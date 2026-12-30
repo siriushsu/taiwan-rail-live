@@ -7,6 +7,7 @@ import { inApp } from './app.js';
 
 const TICKET = 'railisland.drive.mine', LOG = 'railisland.drive.mine.log';
 const HOME = ['回機務段', 'Back to depot', '機務段に戻る', '기관구로'];
+const HOME_SURE = ['回機務段？', 'Go back to the depot?', '機務段に戻りますか？', '기관구로 돌아갈까요?'];
 const MAP = { say: ['回地圖', 'Back to map', '地図に戻る', '지도로 돌아가기'], sure: ['回地圖？', 'Go back to the map?', '地図に戻りますか？', '지도로 돌아갈까요?'] };
 const SPELL = 600;                                       // 往下開：一次大約開幾秒，停靠站收尾
 
@@ -27,7 +28,7 @@ const span = (service, first, last) => {
 };
 
 /** 從機務段開出來的，離開的鈕寫「回機務段」 */
-export const signHome = (mine) => { if (!mine.map) register({ 'intro.back': HOME, 'main.back': HOME, 'result.back': HOME }); };
+export const signHome = (mine) => { if (!mine.map) register({ 'intro.back': HOME, 'main.back': HOME, 'main.sure.back': HOME_SURE, 'result.back': HOME }); };
 /** 在網頁上從地圖開出來的，離開的鈕寫「回地圖」，回到出發時那一頁。App 自己收，不走這裡 */
 export const signMap = () => register({ 'intro.back': MAP.say, 'main.back': MAP.say, 'main.sure.back': MAP.sure, 'result.back': MAP.say });
 export function mapHome() {

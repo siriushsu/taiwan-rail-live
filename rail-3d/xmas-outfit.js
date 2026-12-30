@@ -20,7 +20,8 @@ export const modelOutfitSystem = (id,system) => OWN_LIVERY.has(id) ? null : outf
 // 地圖上的列車（rail-3d.js 送的 vehicle）屬於哪一項：班表系統、各捷運與輕軌、自己的列車照車款目錄。
 const METRO_IDS = new Set(['mrt','trtc','sanying','tmrt','tymc','ntdlrt','ntalrt','krtc']);
 export function vehicleOutfitSystem(v) {
- if (v.modelId) return modelOutfitSystem(v.modelId,globalThis.RailGarageCatalog?.[v.modelId]?.system);
+ const id = v.cast?.modelId || v.modelId;
+ if (id) return modelOutfitSystem(id,globalThis.RailGarageCatalog?.[id]?.system);
  return {tra_sched:'tra',thsr_sched:'thsr',afr_sched:'forest'}[v.systemId] || (METRO_IDS.has(v.systemId) ? 'metro' : null);
 }
 // ── 什麼時候穿：每年 12/1～1/6（台北日期）、車庫的「聖誕換裝」開關開著（預設開，記在這台裝置）。 ──

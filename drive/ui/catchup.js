@@ -6,7 +6,7 @@ import { cardBox } from './card.js';
 import { createRadio, heldList } from './duty.js';
 import { musicButton } from './music.js';
 import { onBack } from '../core/app.js';
-import { EVEN, createTally, listCatchups, outcome } from '../core/catchup.js';
+import { EVEN, createTally, listCatchups, outcome, verdict } from '../core/catchup.js';
 
 const minutes = (sec) => Math.max(1, Math.round(sec / 60));
 const pad = (x) => String(Math.floor(x)).padStart(2, '0');
@@ -187,7 +187,7 @@ function lateChart({ names, mine, real }) {
 }
 /** 圖、圖例、真的那班後來怎樣，和每一站的表。last 是 { no, date, old, to, due, late, names, mine }；seen(真車每站晚幾秒) 查到了叫一次 */
 export function answer(last, seen) {
-  const { no, to, due, names, mine } = last, at = { no, to: stationName(to) }, chart = h('div'), words = h('p', { class: 'cu-real', role: 'status' }, t('catchup.real.wait', at)), table = h('div');
+  const { no, to, names, mine } = last, at = { no, to: stationName(to) }, chart = h('div'), words = h('p', { class: 'cu-real', role: 'status' }, t('catchup.real.wait', at)), table = h('div');
   const draw = (real) => {
     chart.replaceChildren(lateChart({ names, mine, real }));
     table.replaceChildren(h('table', null, h('thead', null, h('tr', null, [t('result.station'), t('catchup.you'), t('catchup.real')].map((x) => h('th', { scope: 'col' }, x)))), h('tbody', null, names.map((name, i) => h('tr', null, h('th', { scope: 'row' }, stationName(name)), [mine[i], real[i]].map((x) => h('td', null, x === null ? '－' : howLate(x))))))));
@@ -196,9 +196,9 @@ export function answer(last, seen) {
   draw(none);
   outcome(last, names).then((real) => {
     draw(real);
-    const k = real.findLastIndex((x) => x !== null), c = clock(due + Math.max(0, real[k] ?? last.late) + 60);
-    words.textContent = k === names.length - 1 ? t('catchup.real.done', { ...at, late: howLate(real[k]) }) : last.old ? t('catchup.real.none', at) : k >= 0 ? t('catchup.real.on', { ...at, at: stationName(names[k]), late: howLate(real[k]), c }) : t('catchup.real.soon', { ...at, c });
-    seen?.(k === names.length - 1 ? real[k] : null);
+    const { k, c, say } = verdict(last, real), end = say === 'done';
+    words.textContent = t(`catchup.real.${say}`, { ...at, at: k < 0 ? '' : stationName(names[k]), late: k < 0 ? '' : howLate(real[k]), c: clock(c) });
+    seen?.(end ? real[k] : null);
   }).catch((e) => { console.warn(e); words.textContent = t('catchup.real.fail', at); seen?.(null); });
   return h('section', { class: 'cu-answer' }, h('h2', null, t('catchup.chart')), h('p', { class: 'cu-key' }, h('span', { 'data-who': 'you' }, t('catchup.you')), h('span', { 'data-who': 'real' }, t('catchup.real'))), chart, words, h('details', null, h('summary', null, t('result.stops')), table), h('p', { class: 'dm-note' }, t('catchup.source')));
 }
