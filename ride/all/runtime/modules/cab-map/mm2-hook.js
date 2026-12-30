@@ -44,6 +44,7 @@
               }
             } catch (e) {
             }
+            if (globalThis.calm90?.dry) return globalThis.calm90.dry(this, sc, cam); // 只要把燈光、霧、玻璃設好，先不畫
             return o.call(this, sc, cam);
           };
         }

@@ -1,3 +1,4 @@
+import "../../../../runtime/modules/motion/pace.js";
 const $ = (id) => document.getElementById(id);
 const K5 = (x) => {
   x = Math.min(1, Math.max(0, x));
@@ -284,8 +285,9 @@ export function mount() {
     if (left.textContent !== text24) left.textContent = text24;
     step.hidden = done;
     if (!last && !window.N90 && w.t > 0.5 && core.playing !== void 0 && performance.now() > again) {
-      const L = w.leg + 1;
-      window.prep90(L).then((P) => {
+      const L = w.leg + 1, job = window.prep90(L);
+      if (window.N90?.leg === L) window.N90.ease = true; // 還在開，攤開來備
+      job.then((P) => {
         misses = 0;
         if (!P.dead) stats.preps.push({ leg: L, ms: Math.round(P.ms), chunks: P.k });
       }).catch((e) => {

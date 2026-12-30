@@ -35,7 +35,7 @@
   const unit = q.get("unit");
   if (unit && MODEL[unit]) model = unit;
   if (/^mrt-[RG]_XBT$/.test(line) && !unit) MODEL.c371 = [r(3, 23.5), "cab", "formations.js metro-short：支線 3×23.5 m"];
-  const [trainLen0, kind, why0] = MODEL[model] || [60, "cab", "未列車型，暫用 60 m"];
+  let [trainLen0, kind, why0] = MODEL[model] || [60, "cab", "未列車型，暫用 60 m"];
   const base = { trainLen: trainLen0, why: why0, src: "tail90 MODEL" };
   let got = null, warned = false;
   const pick = () => {
@@ -62,6 +62,14 @@
     kind,
     back: on ? q.has("tail90back") ? Math.max(0, +q.get("tail90back") || 0) : 1500 : 0,
     as: kind === "enddoor" ? "salon" : "pano",
+    // 從月台上車後同一頁接著開，車款換成坐上的那一班
+    wear(unit) {
+      if (!MODEL[unit]) return;
+      [trainLen0, kind, why0] = MODEL[model = unit];
+      Object.assign(base, { trainLen: trainLen0, why: why0 });
+      Object.assign(T, { model, kind, as: kind === "enddoor" ? "salon" : "pano" });
+      got = null;
+    },
     rear: false,
     get trainLen() {
       return pick().trainLen;

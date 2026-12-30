@@ -551,6 +551,12 @@ try {
   if (voice.status !== 0) fail('對外用語稽核未過——出貨文字用了更名前的舊名或未登記的 surface'
     + '（單獨重跑：npm run check-voice）');
 
+  // 中文只用台灣的說法（螢幕鎖定、儲存、轉乘…），不出中國用語。離線約 1 秒。
+  // 位置跟 2.7 一樣要在 strip 之前：這支自己分得出註解。
+  const twWording = spawnSync('node', [path.join(wt, 'scripts', 'verify_tw_wording.mjs')], { cwd: wt, encoding: 'utf8' });
+  process.stdout.write(twWording.stdout || ''); process.stderr.write(twWording.stderr || '');
+  if (twWording.status !== 0) fail('中文用語檢查未過——有不是台灣說法的字（單獨重跑：npm run check-tw-wording）');
+
   // ── 2.8 轉乘接續資料閘門（純 node、無瀏覽器，兩支合計數十毫秒，不划算不放進來的理由不成立）─
   // 只放這兩支（departures/connections),不放 pin/transitions/mobile——那三支要開瀏覽器
   // (Playwright),每次出貨多開一次瀏覽器的成本换不到對應的保護(它們驗的是互動/過渡態,

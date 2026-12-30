@@ -21,8 +21,8 @@
   // 地圖已在跟車朗讀。車包只播放報站與提示音，避免另起同一則故事。
   if (window.frameElement?.closest('#en1Ride')) q.set('story50', '0');
   for (const [key, value] of Object.entries(quality?.params || {})) q.set(key, value);
-  // 月台視角：停在站上看車，不開車也不播報
-  if (/^[a-z]+$/.test(input.get('seat') || '')) for (const [key, value] of Object.entries({seat:input.get('seat'), meet90:'0', story50:'0', voice50:'0'})) q.set(key, value);
+  // 月台視角：停在站上看車，不開車也不播報。手機的月台放在列車視角的外框裡，上車後同一頁接著開：會車與報站留著，由 seat.js 先壓住
+  if (/^[a-z]+$/.test(input.get('seat') || '')) for (const [key, value] of Object.entries({seat:input.get('seat'), story50:'0', ...window.frameElement?.closest('#en1Ride') ? {} : {meet90:'0', voice50:'0'}})) q.set(key, value);
   history.replaceState(null, '', location.pathname + '?' + q);
   const route = routes[group];
   const on = Object.fromEntries([...q].map(([k,v]) => [k,v === '1']));
@@ -48,6 +48,7 @@
     if (group === 'mrt-BL') window.line131 = Array.from({length:23}, (_,i) => 'BL' + String(i+1).padStart(2,'0'));
     await Promise.all([
       script('book/' + line + '.js'),
+      ...['near', 'calm'].map(name => import(`./runtime/modules/motion/${name}.js`).catch(e => console.warn(e))), // near：蓋第一塊場景就用得到，等車包自己載會太晚；calm：背後備車時切小塊做
       script('modules/ground/trees.js').catch(e => console.warn(e)),
       ...route.preload.map(src => script(src.replace('{line}', line)))
     ]);

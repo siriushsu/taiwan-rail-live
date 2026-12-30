@@ -2056,7 +2056,7 @@
   .follow-panel .fp-busbox-r { display: flex; align-items: center; gap: 6px; }
   .follow-panel .fp-busbox-r > span { flex: none; font-size: calc(11.5px * var(--uis)); font-weight: 800; color: var(--muted); }
   /* WebKit(iPhone 的 Safari 與 App)會把 <select> 選中那一項的整行字寬算進外層捲動區(#followPanel、提醒單的
-     .takeout-body)的捲動範圍:字在畫面上已裁在箭頭前,整張卡卻能左右拖動。英文長站名撐得出來——2026-09-25 選到
+     .takeout-body)的捲動範圍:字在畫面上已裁在箭頭前,整張卡卻能左右拖曳。英文長站名撐得出來——2026-09-25 選到
      「Chang Jung Christian University」時,跟車卡的公車轉乘可拖 127px、「我上車了」61px、到站提醒 360px 寬 19px;
      日文、中文與 Chromium 都是 0。overflow:hidden 把溢出留在選單裡(同 train-garage.css .g-model-select)。 */
   .follow-panel .fp-busbox select {
@@ -6044,7 +6044,7 @@ const takeEarlyMore = (() => {
       <div class="rb-row2">
         <span class="rb-stat" id="recordBarStat">0.0 公里</span>
         <button class="rb-detail" id="recordBarDetail" type="button" title="打開大字/進度條/完整品質說明">詳細</button>
-        <button class="rb-stop" id="recordBarStop" type="button" title="停止並保存這趟 GPS 校正旅程">停止</button>
+        <button class="rb-stop" id="recordBarStop" type="button" title="停止並儲存這趟 GPS 校正旅程">停止</button>
       </div>
     </div>
     <div class="music-lyrics" id="mapLyrics" hidden><div lang="ja"></div><div lang="zh-Hant"></div></div>
@@ -6226,7 +6226,7 @@ const takeEarlyMore = (() => {
       <button type="button" class="pn-exit" id="pinHintExit"><span class="pn-mode">結束</span><span class="pn-once">取消</span></button>
     </div>
     <div class="xing-card" id="nearCard" hidden></div>
-    <div class="xing-help" id="xingHelp" hidden>顯示全台 347 處台鐵平交道（官方公開資料）。圖示比照官方交叉標誌：雙線以上於紅叉下加人字、閃電＝電化（拉近顯示）。點擊任一平交道，可查看接下來通過的列車與倒數；貨運／專用線上的道口僅標示位置。預測依時刻表與即時誤點推算，遮斷機通常提前 30–60 秒動作，請以現場號誌為準。平交道位置以台鐵官方資料為準，可能與現場實際略有落差，歡迎透過頁尾「回報問題或建議」提供修正。</div>
+    <div class="xing-help" id="xingHelp" hidden>顯示全台 347 處台鐵平交道（官方公開資料）。圖示比照官方交叉標誌：雙線以上於紅叉下加人字、閃電＝電化（拉近顯示）。點任一平交道，可查看接下來通過的列車與倒數；貨運／專用線上的道口僅標示位置。預測依時刻表與即時誤點推算，遮斷機通常提前 30–60 秒動作，請以現場號誌為準。平交道位置以台鐵官方資料為準，可能與現場實際略有落差，歡迎透過頁尾「回報問題或建議」提供修正。</div>
     <div class="board" id="favPanel" hidden></div>
     <div class="board" id="ridePanel" hidden></div>
     <!-- 亮點面板固定骨架(Batch B):h3 常駐,renderExplorePanel 只重建 #expBody -->
@@ -6283,8 +6283,8 @@ const takeEarlyMore = (() => {
       <div class="seg-row"><span>字級</span><span class="seg" id="msFontSeg"><button data-v="std">標準</button><button data-v="large">大</button><button data-v="xlarge">特大</button></span></div>
       <p class="fsp-note">「大」只放大字級與列高，功能位置不變。「特大」會把誤點、方向這類次要欄位收進列的「更多」。</p>
       <div class="fsp-row">
-        <span class="fsp-lbl"><b>跟隨系統字級</b><small>系統字級調到輔助使用級別時自動切到特大，調回來就跟著回來</small></span>
-        <button class="toggle" id="fsFollowTg" type="button" role="switch" aria-label="跟隨系統字級"></button>
+        <span class="fsp-lbl"><b>沿用系統字級</b><small>系統字級調到輔助使用級別時自動切到特大，調回來就跟著回來</small></span>
+        <button class="toggle" id="fsFollowTg" type="button" role="switch" aria-label="沿用系統字級"></button>
       </div>
       <div class="fsp-sec">預覽</div>
       <div class="fsp-prev">
@@ -6325,7 +6325,7 @@ const takeEarlyMore = (() => {
         <span class="timerail" id="timeRail" tabindex="0"
               aria-label="模擬時刻：左右拖曳調整，方向鍵每次 1 分鐘"
               title="左右拖曳調整時刻（1 像素＝1 分鐘），方向鍵每次 1 分鐘；點時間數字可直接指定時刻">
-          <span class="tr-head"><span class="tod-wrap" title="點擊直接指定時刻"><output id="todOut">08:00</output><input type="time" id="todPick" aria-label="直接指定時刻"></span><span class="tr-delta" id="todDelta"></span></span>
+          <span class="tr-head"><span class="tod-wrap" title="點一下直接指定時刻"><output id="todOut">08:00</output><input type="time" id="todPick" aria-label="直接指定時刻"></span><span class="tr-delta" id="todDelta"></span></span>
           <span class="tr-tape" id="todTape"></span>
           <span class="tr-needle"></span>
         </span>
@@ -6428,7 +6428,7 @@ const takeEarlyMore = (() => {
 
   <div class="flow" id="flowWrap" hidden>
     <canvas id="flowChart"></canvas>
-    <div class="lbl" id="flowLbl">全日同時運行列車數（依時刻表）——點擊圖表跳到該時刻</div>
+    <div class="lbl" id="flowLbl">全日同時運行列車數（依時刻表）——點一下圖表跳到該時刻</div>
   </div>
 
   <p class="note" id="note"></p>
@@ -6449,11 +6449,11 @@ const takeEarlyMore = (() => {
         <li data-cl-of="ntmcnewyear1230"><span class="d">12/30</span><span>新北捷運跨年夜整晚有車了：環狀線、三鶯線、淡海和安坑輕軌，12/31 早上 6 點起連續 42 小時不打烊。深夜班次照官方公告的班距補進地圖，時刻是推算的。</span></li>
         <li data-cl-of="zenmenu1230"><span class="d">12/30</span><span>放空模式變成一頁選四種看法：看群車、跟一班車、坐在車上、坐在月台，點圖就開始。放空時點一下畫面，就能換一班車、換一站，或直接換看法。</span></li>
         <li data-cl-of="driverelief1229"><span class="d">12/29</span><span>開列車：中途可以下車了。暫停選單按「下一站交班下車」，接班的駕駛會在月台跟您交接，再把車開走。</span></li>
+        <li data-cl-of="samepage1229"><span class="d">12/29</span><span>列車視角和「到月台坐坐」接在一起了：手機上車、下車都不用再等畫面重新載入。人走進車廂，車就直接開走；快到站時按「下一站下車」，也是直接走上月台。</span></li>
+        <li data-cl-of="cabinwalk1229"><span class="d">12/29</span><span>列車視角：坐車時可以在車廂裡走動，點一個空位就會坐下。北捷和桃園機捷有公布每節車廂擁擠度的班次，車上的人數會照著增減。</span></li>
+        <li data-cl-of="ridewait1228"><span class="d">12/29</span><span>慢一點的手機第一次進列車視角，等的時間少了三成以上；等的時候，地圖每隔幾秒才動一下。電腦在地圖上剛跟著一班車時，畫面停住的時間也短很多。畫質沒有降低。</span></li>
         <li data-cl-of="sharehere1229"><span class="d">12/29</span><span>「到月台坐坐」和列車視角多了「分享」：把網址傳給別人，點開就直接站在那座月台，或坐上同一班車。</span></li>
         <li data-cl-of="deadzone1229"><span class="d">12/29</span><span>開列車：停在無電區裡也開得出去了。放開煞車再加速，救援車會從後面慢慢推您出去。</span></li>
-        <li data-cl-of="favstar1229"><span class="d">12/29</span><span>地圖上的最愛星號，現在只標您收藏的那一站。收藏台鐵新莊，北捷的新莊就不會跟著有星。</span></li>
-        <li data-cl-of="metrofix1229"><span class="d">12/29</span><span>捷運即時列車修正：機場捷運的車原本比實際慢約兩分鐘，現在對準了；淡海輕軌恢復照即時位置走；台中捷運北屯總站到四維國小，兩個方向各走各的軌道，不再疊在一起。</span></li>
-        <li data-cl-of="parked1229"><span class="d">12/29</span><span>列車視角和開列車：台鐵約七十個車站的側線，看得到停著的機車、客車和貨車了。有七處照實際停放的舊車擺，其他每天隨機換。</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
@@ -6463,6 +6463,7 @@ const takeEarlyMore = (() => {
         <li data-cl="ntmcnewyear1230"><span class="d">12/30</span><span>新北捷運跨年夜整晚有車了：環狀線、三鶯線、淡海和安坑輕軌，12/31 早上 6 點起連續 42 小時不打烊。深夜班次照官方公告的班距補進地圖，時刻是推算的。</span></li>
         <li data-cl="zenmenu1230"><span class="d">12/30</span><span>放空模式變成一頁選四種看法：看群車、跟一班車、坐在車上、坐在月台，點圖就開始。放空時點一下畫面，就能換一班車、換一站，或直接換看法。</span></li>
         <li data-cl="emusearch1230"><span class="d">12/30</span><span>搜尋打「EMU800」或「800」，找得到推估用這款車的區間車了，EMU500 到 EMU900 都可以。車型是推估的，實際以當日調度為準。</span></li>
+        <li data-cl="twwords1230"><span class="d">12/30</span><span>站上的中文用語改成台灣平常的說法，像是螢幕鎖定、儲存、轉乘、拖曳，以前的更新紀錄也一起改了。</span></li>
         <li data-cl="catchupreal1229"><span class="d">12/30</span><span>開列車「追回誤點」：回來看真的那班時，終點沒有紀錄的，會寫最近一站晚幾分，不再一直寫「還在路上」。隔天再看，也會對到您開的那一天。一路跟在前車後面的班次，目標改成開得到的。</span></li>
         <li data-cl="drivelivemap1229"><span class="d">12/29</span><span>開列車：電腦版的小地圖，附近每條線的列車都看得到了。開現在的班次時，台鐵照即時誤點，北捷、高捷、高雄輕軌的其他路線照即時位置，沒有即時資料的照班表。</span></li>
         <li data-cl="cabforward1229"><span class="d">12/29</span><span>開列車：台鐵和林鐵停靠一站再開走時，駕駛室有時會變成朝後看，怎麼拖都轉不回來，要開一小段才慢慢轉正。現在關門後就是看前面。</span></li>
@@ -6471,6 +6472,12 @@ const takeEarlyMore = (() => {
         <li data-cl="driverelief1229"><span class="d">12/29</span><span>開列車：中途可以下車了。暫停選單按「下一站交班下車」，接班的駕駛會在月台等您，敬禮、交接，再把車開走，您就留在那座月台。文湖線這類沒有駕駛的列車，交回行控中心。</span></li>
         <li data-cl="crowdflow1229"><span class="d">12/29</span><span>月台視角：旅客走路會提早繞開站著的人，不再頂著彼此走不動，上下車和手扶梯口也順多了。</span></li>
         <li data-cl="recast1229"><span class="d">12/29</span><span>地圖上的車可以換成自己的車了：點一班車，按「換成我的車」，選車庫裡或自己設計的車，換一班、一條線或整個系統都行（需要通行證）。位置、時刻和收集照真的車算，隨時能關掉。</span></li>
+        <li data-cl="samepage1229"><span class="d">12/29</span><span>列車視角和「到月台坐坐」接在一起了：手機上車、下車都不用再等畫面重新載入。人走進車廂，車就直接開走；快到站時按「下一站下車」，也是直接走上月台。</span></li>
+        <li data-cl="cabinwalk1229"><span class="d">12/29</span><span>列車視角：坐車時可以在車廂裡走動，點一個空位就會坐下。北捷和桃園機捷有公布每節車廂擁擠度的班次，車上的人數會照著增減。</span></li>
+        <li data-cl="phonepick1229"><span class="d">12/29</span><span>列車視角：手機第一次打開，就先照手機的能力選好畫質，不會跑到一半才重來。左窗、右窗的站名、地圖和按鈕也不會疊在一起了。</span></li>
+        <li data-cl="departsmooth1229"><span class="d">12/29</span><span>開列車和列車視角：捷運和輕軌離站後那幾秒，手機畫面比較不會停住。沿線的準備改成分散著做，不再全擠在剛離站的時候。</span></li>
+        <li data-cl="ridewait1228"><span class="d">12/29</span><span>慢一點的手機第一次進列車視角，等的時間少了三成以上；等的時候，地圖每隔幾秒才動一下。電腦在地圖上剛跟著一班車時，畫面停住的時間也短很多。畫質沒有降低。</span></li>
+        <li data-cl="crossfloat1230"><span class="d">12/30</span><span>開列車：修正開快一點時，平交道旁有人浮在半空中揮手。</span></li>
         <li data-cl="nolimit1229"><span class="d">12/29</span><span>開列車：速限可以關掉了，出發前的「進階選項」和開車時的暫停選單都能切換。開太快或過彎太猛會跳警告，還看得到車廂裡的乘客站不穩，甚至摔倒。</span></li>
         <li data-cl="ridebeitun1229"><span class="d">12/29</span><span>列車視角和開列車：台中捷運北屯總站到四維國小，兩個方向各走各的軌道，對面的車會從隔壁軌開過來。往北屯總站時，這幾站的月台也改到右邊了。</span></li>
         <li data-cl="fastmore1229"><span class="d">12/29</span><span>開列車：選了「快轉」，起步、慢慢爬坡、車子自己煞車進站時也會一樣快了，輪到您動手之前才放慢。</span></li>
@@ -6495,6 +6502,7 @@ const takeEarlyMore = (() => {
         <li data-cl="traindisplay1229"><span class="d">12/29</span><span>列車視角和「到月台坐坐」：車廂裡的到站顯示器照實車重畫了，新自強、普悠瑪、區間車、高鐵、各捷運和輕軌各有各的樣子。從月台上車，一開始就寫對這班車的終點。</span></li>
         <li data-cl="steamsmoke1229"><span class="d">12/29</span><span>開列車和列車視角：蒸汽火車的煙囪會冒煙了。加速時煙變濃、顏色變深，滑行時變淡，停著只剩一縷。</span></li>
         <li data-cl="incidentfollow1229"><span class="d">12/29</span><span>「回報事故」：你跟著的那班車，就算誤點讓地圖上的位置差了好幾公里，現在也選得到。人在車上移動時，會直接先填好那班車。</span></li>
+        <li data-cl="wardrobe1229"><span class="d">12/29</span><span>「到月台坐坐」：代表你的那個人可以自己挑了，有二十位。按「換造型」，上衣和褲子的顏色、眼鏡、口罩、背包都能換，下次打開還記得。</span></li>
         <li data-cl="fangye1229"><span class="d">12/29</span><span>枋野是號誌站，沒有月台，平常不開放上下車：車站看板現在會寫明，也不再出現「到月台坐坐」。新馬、林鐵屏遮那這類列車只通過的站，看板改寫「不停靠」。謝謝網友回報。</span></li>
         <li data-cl="sharehere1229"><span class="d">12/29</span><span>「到月台坐坐」和列車視角多了「分享」：把網址傳給別人，點開就直接站在那座月台，或坐上同一班車。</span></li>
         <li data-cl="platcross1229"><span class="d">12/29</span><span>到月台坐坐（台鐵）：車停在另一座月台時，下方會寫明，按「去另一座月台」就能過去搭車。平鎮、中洲、板橋、鳳山、美術館、南港有些班次看不到車或上不了車，也修好了。</span></li>
@@ -6561,7 +6569,7 @@ const takeEarlyMore = (() => {
         <li data-cl="platformrail1227"><span class="d">12/28</span><span>「到月台坐坐」的高鐵 12 站和台鐵 48 站（台北、板橋、新竹、宜蘭等）照實際平面重蓋了，可以從月台走樓梯、天橋或地下道，一路走到剪票口和售票處。</span></li>
         <li data-cl="platformfill1227"><span class="d">12/28</span><span>「到月台坐坐」的高雄捷運 38 站、機場捷運 22 站、臺中捷運 18 站，照實際平面重蓋了，臺北捷運也補齊最後 5 座月台。美麗島站的光之穹頂、中央公園站的下沉廣場都看得到。</span></li>
         <li data-cl="crowdflow1227"><span class="d">12/28</span><span>「到月台坐坐」：月台上的人會提早看到對面來的人、各讓一步，不再差點撞在一起；等車的人站在車門兩側排隊，中間留給下車的人，也不再停在手扶梯口和閘門口。</span></li>
-        <li data-cl="platformflow1227"><span class="d">12/28</span><span>「到月台坐坐」的人潮會照幾點、平日假日和車站大小增減，走路比較不會互相穿過；走動更快，月台和站廳也有了光影。北捷各站參考官方進出站人次，其他是推估。</span></li>
+        <li data-cl="platformflow1227"><span class="d">12/28</span><span>「到月台坐坐」的人潮會照幾點、平日假日和車站大小增減，走路比較不會互相穿過；走動更快，月台和大廳也有了光影。北捷各站參考官方進出站人次，其他是推估。</span></li>
         <li data-cl="riverbank1228"><span class="d">12/28</span><span>地景地圖的河口接順了：蘭陽溪、淡水河、高屏溪靠近出海口的一段，不再突然變成深藍色的海；近看時水面比岸邊低，看得到岸壁。高鐵過大漢溪時，岸邊也不再有一塊筆直的淺色亮面。</span></li>
         <li data-cl="drivefolk1228"><span class="d">12/28</span><span>開列車：網路比較慢時，沿線路邊走動的行人有時整趟都不會出現，已經修好了。</span></li>
         <li data-cl="drivefree1228"><span class="d">12/28</span><span>開列車新增四種自由模式：只剩一格電看能開多遠、後面有自強號追來、不趕時間的兜風，還有分段開完全台灣的環島接力。情境都是虛構的。</span></li>
@@ -6576,7 +6584,7 @@ const takeEarlyMore = (() => {
         <li data-cl="trahold3x1228"><span class="d">12/28</span><span>台鐵誤點車停在站上時，官方連續三次回報它還在同一站，地圖就讓它留在月台，比較不會開出去又被拉回來。</span></li>
         <li data-cl="driveedge1227"><span class="d">12/28</span><span>開列車：手指從手機邊緣滑進來，比較不會不小心退回地圖了。按「出發」後還在載入時按返回，也會先提醒一次。</span></li>
         <li data-cl="drivereplay1227"><span class="d">12/28</span><span>開列車：手機自動改用最省的畫質時，停妥後一樣會重播進站，也看得到旅客上下車。</span></li>
-        <li data-cl="rideperf1227"><span class="d">12/27</span><span>列車視角和開列車在手機上更順：畫質不變，下雨、晚上和進出站時比較不會卡頓。</span></li>
+        <li data-cl="rideperf1227"><span class="d">12/27</span><span>列車視角和開列車在手機上更順：畫質不變，下雨、晚上和進出站時比較不會卡卡的。</span></li>
         <li data-cl="stationtrack1227"><span class="d">12/27</span><span>新版地景：新營、龍井、清水、苑裡、通霄、新埔、富岡、宜蘭、龜山等站的天橋，以及壽豐、礁溪、四城的月台，不再壓在鐵軌上（謝謝網友回報）。</span></li>
         <li data-cl="ridepop1227"><span class="d">12/27</span><span>離開列車視角時，不會再突然「啪」一聲（板南線、淡水信義線和高雄捷運）；剛才那一趟佔的記憶體也會馬上放掉。</span></li>
         <li data-cl="drivemenu1227"><span class="d">12/27</span><span>開列車：手機橫著玩時，暫停選單的設定看得到更多了。</span></li>
@@ -6664,7 +6672,7 @@ const takeEarlyMore = (() => {
         <li data-cl="ringfaded1224"><span class="d">12/24</span><span>軌道顯示選「淡化」時，捷運轉乘站也會顯示雙色環。</span></li>
         <li data-cl="rideoutsidemore1224"><span class="d">12/25</span><span>列車視角的「車外」補上宜蘭線等路線的區間車、六家出發的區間車，以及新北投、小碧潭支線。阿里山林鐵和聖誕老人雪橇進列車視角時，不再比地圖慢幾秒。</span></li>
         <li data-cl="rideoutsideall1224"><span class="d">12/24</span><span>列車視角的「車外」擴大到台鐵、高鐵、捷運、輕軌和阿里山林鐵：在列車旁邊跟著跑，看得到窗內的座椅和乘客，晚上車燈和窗光也會亮。全線在地下的路線沒有這個視角。</span></li>
-        <li data-cl="rideplatform1224"><span class="d">12/24</span><span>地圖點車站，多了「到月台坐坐」：坐在月台看列車進出，也能起來散步、換人物、拍照。有站廳的站，還能搭手扶梯走到閘門口。站廳的樣子是示意。</span></li>
+        <li data-cl="rideplatform1224"><span class="d">12/24</span><span>地圖點車站，多了「到月台坐坐」：坐在月台看列車進出，也能起來散步、換人物、拍照。有大廳的站，還能搭手扶梯走到閘門口。大廳的樣子是示意。</span></li>
         <li data-cl="rideflash1224"><span class="d">12/24</span><span>修正列車視角：車子開到下一段路時，車內會閃一下、月台也會消失一瞬間，現在會順順地接過去。</span></li>
         <li data-cl="rideheritage1224"><span class="d">12/24</span><span>列車視角的沿線多了四座老站房：山佳、關山、北門驛和舊打狗驛，看得到屋瓦、木板牆和窗格，天黑後窗戶會亮燈。</span></li>
         <li data-cl="ridesun1224"><span class="d">12/24</span><span>列車視角的光線更像真的太陽：清晨和黃昏，向陽的牆面變暖、背陽的變冷，朝太陽看過去的空氣也會發亮。畫質選「精細」時，還有光束和光暈。</span></li>
@@ -6954,7 +6962,7 @@ const takeEarlyMore = (() => {
         <li data-cl="perf3d0907"><span class="d">9/24</span><span>改善立體列車跟隨與地形畫面的流暢度，保留完整編組、模型細節與沿軌行駛；9/23 修正跟車時約每 15 秒頓一下：建築遮擋改成分段計算、資料不再來回多搬；9/24 再把那一下的計算量減半</span></li>
         <li data-cl="glassnear0913"><span class="d">9/23</span><span>修正台北等密集市區近處建築缺少透視線條，優先保留畫面內的近景輪廓；9/23 再改進跟車：列車前進時沿途建築的透視線條約每秒更新一次，不必等靠站才一次補上</span></li>
         <li data-cl="tymcexpo0922"><span class="d">9/22</span><span>機捷跟上台灣設計展疏運班表（9/24–10/11）：假日與 10/2 第一航廈到環北區間車 15 分鐘一班，週一到四下午 4 到 8 點也有；南延直達車只到第二航廈，深夜山鼻以南改點。10/12 起區間車停開，直達車恢復停高鐵桃園、開到環北</span></li>
-        <li data-cl="yfallback0920"><span class="d">9/20</span><span>環狀線即時資料暫時中斷、在線列車無法定位時，地圖會自動改按當日班表運行，並標示「班表推估、時間可能有誤差」；訊號恢復後自動切回即時資料</span></li>
+        <li data-cl="yfallback0920"><span class="d">9/20</span><span>環狀線即時資料暫時中斷、行駛中的列車無法定位時，地圖會自動改按當日班表運行，並標示「班表推估、時間可能有誤差」；訊號恢復後自動切回即時資料</span></li>
         <li data-cl="nangangbrstop0920"><span class="d">9/20</span><span>修正文湖線南港展覽館站的停車位置，列車會停在站體內的直線月台，不再停在西側彎道</span></li>
         <li data-cl="landscapedem0918"><span class="d">9/18</span><span>Android App 的地景地圖修正：立體列車不再整批消失，改回照真實地形高度擺在山坡與高架橋上（原因是 Android 讀不出 App 內建的地形資料）</span></li>
         <li data-cl="overtakeplan0915"><span class="d">9/15</span><span>台鐵後車即將追上前車時，會預先回找有足夠煞車時間的車站安排待避，並依車種煞車性能決定停哪一站（例如 6563 次改在崇德等 207 次通過）；9/19 再修：待避與對向交會都保留安全間隔，同軌互穿再減少</span></li>
@@ -6982,7 +6990,7 @@ const takeEarlyMore = (() => {
         <li data-cl="bootfaster0912"><span class="d">9/12</span><span>減少開站時重複下載地形與股道資料，改善初次開啟的等待時間與畫面凍結。</span></li>
         <li data-cl="surfacetrack0912"><span class="d">9/12</span><span>修正中洲到大湖等平地路段被誤畫成隧道的情況；抬高路基的邊坡改得更窄、更接近地表顏色，避免遮住列車。</span></li>
         <li data-cl="tunnelportal0912"><span class="d">9/12</span><span>立體地圖的隧道洞口改為貼合山坡的洞門與擋土牆，改善懸空拱圈；移除山丘表面沿著地下隧道出現的軌道線。</span></li>
-        <li data-cl="cityperf0912"><span class="d">9/12</span><span>台北、板橋等都市的立體地圖拖動更順，減少地下路網與畫面外列車重複計算地形的時間。</span></li>
+        <li data-cl="cityperf0912"><span class="d">9/12</span><span>台北、板橋等都市的立體地圖拖曳更順，減少地下路網與畫面外列車重複計算地形的時間。</span></li>
         <li data-cl="thsrtracks0912"><span class="d">9/12</span><span>高鐵車站股道照真實配置：桃園、新竹、苗栗、台中、彰化、雲林、嘉義、台南、板橋等有通過線的車站，停靠列車一律停外側月台到發線，通過列車走內側正線；股道派車也從 7 月靜態班表改成依當日班表重派。</span></li>
         <li data-cl="landscapetrees0912"><span class="d">9/12</span><span>地景地圖的示意樹改成只長在公園、村落與河岸這類小片林地：山區、海岸與縱谷的林地底圖本來就是整片綠，鋪上千株樹只擋住地形起伏，還拖慢載入</span></li>
         <li data-cl="thsrhold0912"><span class="d">9/12</span><span>高鐵派車的佔用時刻改成與畫面上的行車曲線同源：求解以前用等速內插估通過時刻，平均晚 27 秒，停靠列車被多壓將近一分鐘；改用同一組跑段曲線後，待避從 55 班 2006 秒降到 26 班 608 秒，單次最久 148.5 秒降到 44 秒</span></li>
@@ -6996,7 +7004,7 @@ const takeEarlyMore = (() => {
         <li data-cl="nightroads0909"><span class="d">9/9</span><span>夜間地景的道路、機場鋪面與底圖鐵道跟著地面一起變暗，不再蓋過軌道與列車；白天配色維持不變</span></li>
         <li data-cl="metrotrackside0909"><span class="d">9/9</span><span>捷運與輕軌雙軌改為靠右行駛，來車與去車各走正確的一側；原本多數路線的兩個方向畫反了</span></li>
         <li data-cl="ppformation0909"><span class="d">9/9</span><span>推拉式自強號畫出完整 14 節（前後機車加 12 節客車），不再只顯示 3 節示意</span></li>
-        <li data-cl="landscapebeta0909"><span class="d">9/9</span><span>地景地圖標示 Beta，持續完善地形、建物與沿線景觀</span></li>
+        <li data-cl="landscapebeta0909"><span class="d">9/9</span><span>地景地圖標示 Beta，持續加強地形、建物與沿線景觀</span></li>
         <li data-cl="linkougrade0909"><span class="d">9/9</span><span>修正龜山至林口台地的高鐵橋隧縱坡與洞口銜接，隧道不再隨山坡起伏，保留已知跨河橋梁</span></li>
         <li data-cl="metrocompact0909"><span class="d">9/9</span><span>捷運跟車資訊卡可收成單行，保留路線、車號與結束按鈕，點卡片可再展開</span></li>
         <li data-cl="collecttaipei0909"><span class="d">9/9</span><span>車站收集移除重複的「臺北－環島」，舊紀錄併回臺北站，保留到訪次數與收集進度</span></li>
@@ -7030,12 +7038,12 @@ const takeEarlyMore = (() => {
         <li data-cl="garagecars0909"><span class="d">9/9</span><span>修正車庫試跑時中間車廂消失的問題，環形與海岸場景都會完整顯示三節編組，輕軌分節也能正常欣賞</span></li>
         <li data-cl="garageloop0908"><span class="d">9/8</span><span>車庫加入環形試跑，三節小車沿彎道逐節轉向，可暫停、反向與自由旋轉欣賞；所有場景都能按鈕、滾輪或雙指縮放，海岸行旅也保留在選單中</span></li>
         <li data-cl="garagecoast0908"><span class="d">9/8</span><span>車庫新增三節編組的頭城海岸行旅，沿著無盡鐵道欣賞立體海岸與龜山島；依台灣時間呈現日出、藍天、黃昏或星空，也能調整視角與反向欣賞車身</span></li>
-        <li data-cl="garageselect0908"><span class="d">9/8</span><span>車庫改用下拉選單直接選車，按鐵道系統分組；展示台移到更容易看見的位置，不用輸入車型名稱；9/25 修正 iPhone 英日文介面選到長車名時，整個車庫能被左右拖動</span></li>
+        <li data-cl="garageselect0908"><span class="d">9/8</span><span>車庫改用下拉選單直接選車，按鐵道系統分組；展示台移到更容易看見的位置，不用輸入車型名稱；9/25 修正 iPhone 英日文介面選到長車名時，整個車庫能被左右拖曳</span></li>
         <li data-cl="garage0907"><span class="d">9/7</span><span>新增收藏車庫，62 款精修小車可旋轉欣賞；還沒收集到的是灰色車體，累積旅程進度解鎖後才有塗裝，舊護照自動帶入</span></li>
         <li data-cl="busboardscroll0907"><span class="d">9/7</span><span>修正車站看板更新時，已捲到公車資訊的位置被往回拉的問題</span></li>
         <li data-cl="physicaltracks0907"><span class="d">9/7</span><span>近景列車依推估股道分流，少量交疊會暫時靠旁避讓；捷運到站時保留立體車身。阿里山林鐵暫不套股道，停站的車不再畫到軌道外；阿里山、祝山、神木一帶補畫站內與之字形折返股道</span></li>
         <li data-cl="satellitemodel0907"><span class="d">9/7</span><span>衛星地圖上的地標與車站改用模型原色，建築透視可依需要切換</span></li>
-        <li data-cl="compactfollow0907"><span class="d">9/7</span><span>跟車卡收起後保持單行，編組說明留在展開資訊中；暗色改用精簡玻璃卡，結束按鈕更容易點擊</span></li>
+        <li data-cl="compactfollow0907"><span class="d">9/7</span><span>跟車卡收起後保持單行，編組說明留在展開資訊中；暗色改用精簡玻璃卡，結束按鈕更好按</span></li>
         <li data-cl="blenderbuildings0907"><span class="d">9/7</span><span>加入 22 款精修立體車站與地標，放大可看細節、縮小自動簡化，並保留建築透視</span></li>
         <li data-cl="terrainclear0907"><span class="d">9/7</span><span>修正起伏地圖中軌道被丘陵切斷、列車鑽入地底的問題，山區行駛保持連續可見</span></li>
         <li data-cl="roadglass0907"><span class="d">9/7</span><span>修正列車透過建築物顯示時，被道路蓋住的問題，穿越路口時車身保持連續可見</span></li>
@@ -7043,7 +7051,7 @@ const takeEarlyMore = (() => {
         <li data-cl="platform0907"><span class="d">9/7</span><span>台鐵列車資訊與車站看板支援官方月台號碼；沒有資料、尚未確定、過期或回放時自動收起，不留空欄</span></li>
         <li data-cl="followdirection0907"><span class="d">9/7</span><span>跟車新增「車頭朝上」開關，預設關閉；想讓車頭方向朝向畫面上方時可自行開啟，指北仍隨時有效</span></li>
         <li data-cl="integrated3d0907"><span class="d">9/7</span><span>近景自動顯示沿軌行駛的立體列車，可切換完整編組、地形起伏與建築透視；保留亮色琺瑯、暗色霓虹，以及車站看板與指北操作</span></li>
-        <li data-cl="stationtarget0907"><span class="d">9/7</span><span>放大地圖時，車站標記與點擊範圍一起加大；點開車站或跟隨列車時，指北按鈕也能正常回正</span></li>
+        <li data-cl="stationtarget0907"><span class="d">9/7</span><span>放大地圖時，車站標記與可以點的範圍一起加大；點開車站或跟隨列車時，指北按鈕也能正常回正</span></li>
         <li data-cl="nightglow0907"><span class="d">9/7</span><span>暗色地圖的路線自動帶上霓虹微光，沿用各線原色，列車與站名仍保持清楚；亮色、衛星、軌道淡化或隱藏、收集地圖維持原本顯示</span></li>
         <li data-cl="discovery0907"><span class="d">9/7</span><span>新增路線導覽：沿線找站、反轉站序、點站看班次，也能一鍵查看全線或選台北、文湖線、淡海、阿里山視角；搜尋框空白時會提供可點的查詢範例；到站看板的時刻與倒數也更醒目</span></li>
         <li data-cl="branchdestgroup"><span class="d">9/6</span><span>車站看板的支線分組更貼近實際：只借道成追線直通的縱貫線列車，改回南下、北上那兩組，追分與成功站不再出現「往成功」「往追分」；支線那一組的標題也改成列車真正的終點站，新竹往六家的班次寫「往 六家」而不是「往 內灣」</span></li>
@@ -7091,9 +7099,9 @@ const takeEarlyMore = (() => {
         <li data-cl="notice0829"><span class="d">8/29</span><span>新增高鐵台中站南下月台限速與三鶯線正式收費公告，並更新安坑、淡海輕軌及高雄捷運班表。</span></li>
         <li data-cl="traoutagenote"><span class="d">8/25</span><span>台鐵即時資料中斷時不再靜悄悄：時鐘旁出現「中斷」並寫明資料停在幾點、列車暫改依時刻表位置顯示；今日台鐵動態的「跟這班車」不見時也會註明原因。來源備援也一併加強</span></li>
         <li data-cl="metrocoredefault"><span class="d">8/28</span><span>網站重新啟用北捷統一時間軸；軌跡發布前會攔下跨站跳位，連線、快照或車數異常時僅受影響路線退回原模式。</span></li>
-        <li data-cl="metrocorelive"><span class="d">8/21</span><span>北捷地圖、站台預告與跟隨改用同一份即時軌跡；資料若倒退、跳位或不完整，僅受影響路線退回原模式，其他路線照常。</span></li>
+        <li data-cl="metrocorelive"><span class="d">8/21</span><span>北捷地圖、車站預告與跟隨改用同一份即時軌跡；資料若倒退、跳位或不完整，僅受影響路線退回原模式，其他路線照常。</span></li>
         <li data-cl="metrocoreidentity"><span class="d">8/21</span><span>北捷共站資訊會依車號、方向、終點與到站順序辨識路線；證據不足不猜測，短暫漏資料則沿用已確認軌跡，超過三分鐘才標示斷訊。</span></li>
-        <li data-cl="trtcpeakstable"><span class="d">8/20</span><span>北捷官方刷新改以平滑追趕速度吸收，不直接搬動列車；文湖線與環狀線身分不再互換，車站看板也依實際距離區分「即將進站」與「列車進站」。</span></li>
+        <li data-cl="trtcpeakstable"><span class="d">8/20</span><span>北捷官方資料更新時，改以平滑追趕速度吸收，不直接搬動列車；文湖線與環狀線身分不再互換，車站看板也依實際距離區分「即將進站」與「列車進站」。</span></li>
         <li data-cl="krtctrip"><span class="d">8/20</span><span>高捷紅橘線改把多站官方倒數接回當日班表的各班列車，避免相鄰班次交換身分、互相超車或無端新增列車；證據不足時維持線級推估。</span></li>
         <li data-cl="trtcidentity2"><span class="d">8/20</span><span>文湖線與環狀線會記錄短暫靠近的重複身分，下一批資料只保留較早建立者；起點待發與終點退場也改依實際班次時間。</span></li>
         <li data-cl="xinyieast"><span class="d">8/28</span><span>淡水信義線延伸至廣慈／奉天宮站：先依官方公告與 OSM 補上站點、線形和估算行車時間；官方資料上架後再自動改用即時資訊。</span></li>
@@ -7158,7 +7166,7 @@ const takeEarlyMore = (() => {
         <li data-cl="followalign0926"><span class="d">9/30</span><span>iPhone 點列車後左下跟車卡的車次與時速對齊：9/26 展開的卡片改成同一條基線；9/30 收合成膠囊時，車次與時速不再貼在上緣、比圓點和「結束」高一截，四樣排在同一條中線上，三種字級與深色外觀都一樣（謝謝網友回報）</span></li>
         <li data-cl="ownmaketrain0923"><span class="d">10/20</span><span>新增通行證專屬「自製列車」：把車庫已入庫的台鐵、高鐵、林鐵列車排班、取名字，每天在地圖上跑；跟車時可開關光環、調整大小，方便截圖分享</span></li>
         <li data-cl="followcard0929"><span class="d">9/29</span><span>App 鎖定畫面的跟車卡：Android 的台鐵、高鐵進站軌道現在會畫出列車；iPhone 改成車頭、中間車、車尾三節；開卡當下就有列車；從車站看板點還沒發車的車，會停在現在並立刻開卡倒數</span></li>
-        <li data-cl="fpnextwrap0926"><span class="d">9/26</span><span>跟車卡的「下一站」遇到較長的站名（例如英文介面的長榮大學、科工館）會換行顯示全名，整張卡不再能左右拖動、左邊被切掉；放空模式的精簡小卡維持一行，放不下的以「…」收尾</span></li>
+        <li data-cl="fpnextwrap0926"><span class="d">9/26</span><span>跟車卡的「下一站」遇到較長的站名（例如英文介面的長榮大學、科工館）會換行顯示全名，整張卡不再能左右拖曳、左邊被切掉；放空模式的精簡小卡維持一行，放不下的以「…」收尾</span></li>
         <li data-cl="followcard0925"><span class="d">9/25</span><span>跟車小卡：跟車時切換語言，車種、起訖、準點率和立體列車的編組說明會立刻換過來；虛構 8888 的「虛構」跟寶可夢列車一樣疊在車次上方，手機上的關閉鈕不再擠到第二行；第一次跟車時「車頭鎖定：開啟」的提示，不再被旁邊的空白提示框蓋掉最後一個字</span></li>
         <li data-cl="bustransferall"><span class="d">9/24</span><span>公車轉乘由三站擴至 239 座台鐵客運站；按下查詢才讀取 600 公尺內公車動態，選定路線後才查車牌、位置、站數與擁擠度。缺值照實留白，並可開 Google 地圖步行導航。9/24 修正臺北擁擠度超過 3 分鐘仍被當成即時資料顯示</span></li>
         <li data-cl="busstop0911"><span class="d">9/24</span><span>搜尋框找得到全台公車站牌，點進去就是這個站牌每條路線的到站時間；臺北市的資料直接取自市府開放資料，其餘縣市取自 TDX，沒有即時資料的路線會照實說明而不是用班表假裝；9/24 修正臺北市站牌到站時間最多卡在兩小時前、整列顯示「資料已過期」</span></li>
@@ -7176,7 +7184,7 @@ const takeEarlyMore = (() => {
         <li data-cl="thsrseat0911"><span class="d">9/11</span><span>高鐵車站看板每一班都標出對號座還有沒有位子（有位／剩不多／售完），旁邊一顆「票價」按得開，列出標準座、商務座、自由座與各種優待票價</span></li>
         <li data-cl="xfermetro0910"><span class="d">9/10</span><span>轉乘接續加入捷運：高鐵桃園、台北車站、左營、高雄、橋頭、岡山這些轉乘站，接續班次除了台鐵與高鐵，也會列出桃園機場捷運與高雄捷運紅線、橘線；機捷每一班都標出直達車或普通車。捷運沒有對外公告的車次，車次欄留白。</span></li>
         <li data-cl="mrttrainno0908"><span class="d">9/8</span><span>跟隨捷運列車時，資訊卡上方會顯示車次：只在官方即時資料真的有給車次時顯示，文湖線、環狀線與其他沒有公開車次的系統維持留白，不會用內部編號充數</span></li>
-        <li data-cl="boardcardfix0908"><span class="d">9/8</span><span>修正車站看板與跟車卡三處顯示問題：只有一條線經過的捷運站不再多出一整條線名標題；看板列上沒有線名時，車號前不再多一個全形空格造成左緣參差；跟車時拖動地圖，下方的列車卡不再被壓扁到看不見下一站與到站時間</span></li>
+        <li data-cl="boardcardfix0908"><span class="d">9/8</span><span>修正車站看板與跟車卡三處顯示問題：只有一條線經過的捷運站不再多出一整條線名標題；看板列上沒有線名時，車號前不再多一個全形空格造成左緣參差；跟車時拖曳地圖，下方的列車卡不再被壓扁到看不見下一站與到站時間</span></li>
         <li data-cl="widgethelp0906"><span class="d">9/6</span><span>App 說明中心的小工具頁改成介紹頁：每種小工具都有實際畫面預覽與尺寸；Android 可以直接按「加到桌面」把小工具釘到主畫面</span></li>
         <li data-cl="querytab0906"><span class="d">9/6</span><span>手機底部「搜尋」改為「查詢」：半高面板先給離你最近的站各方向下一班，再列提醒、今日動態、附近車站與小工具入口；在車站附近開 App 會自動出現。10/2 修正：方向多的車站，答案區固定顯示四列，其餘往下捲，更新時不會跳回頂端</span></li>
         <li data-cl="xferlivehandoff"><span class="d">9/4</span><span>跟車時選好下一班台鐵或高鐵後，列車抵達轉乘站，鎖定畫面與動態島會接手顯示接續班次與發車倒數；開車後繼續顯示下一站，不再留在上一班車。</span></li>
@@ -7224,7 +7232,7 @@ const takeEarlyMore = (() => {
         <li><span class="d">7/17</span><span>共構車站標籤成組顯示，點下去跳選單選台鐵或高鐵的看板；列車停站時車站也點得到</span></li>
         <li><span class="d">7/14</span><span>捷運與輕軌車站新增「來車看板」（7/21 起每個方向精簡為兩班）</span></li>
         <li><span class="d">7/13</span><span>列車位置改用車種加減速模型：起步緩加速、進站緩減速，不再全程等速</span></li>
-        <li><span class="d">7/10</span><span>跟隨鎖：跟隨中可自由拖曳地圖，按「◉ 回到列車」恢復置中；7/9 鐵道迷功能包（路線高亮、月台站名牌、日夜天色、速度曲線）</span></li>
+        <li><span class="d">7/10</span><span>跟隨鎖：跟隨中可自由拖曳地圖，按「◉ 回到列車」恢復置中；7/9 鐵道迷功能包（路線標亮、月台站名牌、日夜天色、速度曲線）</span></li>
         <li class="grp">放空模式</li>
         <li data-cl="mplfont1221"><span class="d">12/21</span><span>調大網站字級時，音樂播放器的標題和歌名也會跟著放大。</span></li>
         <li data-cl="webplayer1221"><span class="d">12/21</span><span>點時鐘旁的音符就能開啟播放器，查看曲名、換歌和調音量。有通行證還能點歌、回上一首和設定睡眠定時。展開列車資訊時，日文歌詞和繁中翻譯會移到空白處</span></li>
@@ -7286,11 +7294,11 @@ const takeEarlyMore = (() => {
         <li class="grp">手機與操作</li>
         <li data-cl="qnoyield1114"><span class="d">11/14</span><span>Q 版列車停在站裡時不再往旁邊滑開，一直貼著軌道線；疊在一起的兩列改由前後層次分開</span></li>
         <li data-cl="deskoverlap1109"><span class="d">11/09</span><span>電腦版地圖的面板、卡片和右側觀看鈕不再互相疊住；存起來的地點星星改畫在面板下面，不會再蓋到對話框</span></li>
-        <li data-cl="garageshort1106"><span class="d">11/06</span><span>手機橫放時，車庫的機務段入口排到展示台下面，第一屏看得到完整車模</span></li>
+        <li data-cl="garageshort1106"><span class="d">11/06</span><span>手機橫放時，車庫的機務段入口排到展示台下面，一打開就看得到完整車模</span></li>
         <li data-cl="garagefit1106"><span class="d">11/06</span><span>車庫場景頁的時段鈕、標題和車款選單放不下時改成換行，Safari 點車款也換得到車</span></li>
         <li data-cl="qclip1106"><span class="d">11/06</span><span>Q 版列車從側面看時，並行的列車不再互相穿過</span></li>
         <li data-cl="hidefictional1105"><span class="d">11/05</span><span>「觀看」→「列車」新增「顯示虛構專列」開關，關掉後地圖、看板和查詢只留真實列車</span></li>
-        <li data-cl="sheetdragall1105"><span class="d">11/05</span><span>觀看設定、更多、字級、公車站牌和行程分享的面板也能上下拖拉調整高度，觀看設定可以拉過工具欄；面板之間不再互相重疊</span></li>
+        <li data-cl="sheetdragall1105"><span class="d">11/05</span><span>觀看設定、更多、字級、公車站牌和行程分享的面板也能上下拖拉調整高度，觀看設定可以拉過工具列；面板之間不再互相重疊</span></li>
         <li data-cl="sheetdrag1102"><span class="d">11/02</span><span>看板、列車資訊卡這類底部面板改成直接拖拉調整高度：按住卡頭上下拖，放開就停在那裡，下次打開會記得這個高度</span></li>
         <li data-cl="helpnew1030"><span class="d">10/30</span><span>使用說明補上觀看設定、立體列車、車站地標導覽、地圖風格、轉乘、跟車鎖定、營運公告、語言等新功能，首訪卡第一列也改成實際位置</span></li>
         <li data-cl="helpaudit1030"><span class="d">10/30</span><span>使用說明對上現在的畫面：字級、儲存地點、平交道、衛星等設定改指「觀看」裡的實際位置，手機與電腦版分開寫；分享、跟車小卡、查詢的說明照實際操作更正，步驟與提示字放大一號</span></li>
@@ -7302,7 +7310,7 @@ const takeEarlyMore = (() => {
         <li data-cl="spacekey0926"><span class="d">9/26</span><span>空白鍵一律只做播放／暫停：在清單列、按鈕、資料卡上按不會再同時打開東西，按鈕上按完鍵盤選取留在原處（原本會跳回頁首），按住不放只切一次；面板底緣、標題列、字級切換與公車轉乘卡的鍵盤選取框不再被切掉，「全部班次」鈕選到時看得到框</span></li>
         <li data-cl="kbfocusfoot0926"><span class="d">9/26</span><span>用鍵盤往下一項移動（Tab）時，跟車時車站看板「這班車」頁選到的按鈕不再停在底部的「詳細」提示列底下；App 附近車站卡往回移動時「蓋章」鈕不再停在標題底下；車庫捲到下面時回到頂列的按鈕，畫面不再往上跳一大段</span></li>
         <li data-cl="boardrowkb0926"><span class="d">9/26</span><span>今日台鐵動態、公車站牌與行程分享的每一列都能用鍵盤移過去，讀螢幕軟體也會唸出整列；今日動態按 Enter 展開逐站歷程、行程分享選目的站；清單自動更新時，鍵盤停在哪一列就留在那一列；公車站牌切換語言時到站時間立刻跟著換</span></li>
-        <li data-cl="kbfocusselect0925"><span class="d">9/25</span><span>用鍵盤往回移動時，我的最愛、台鐵與高鐵車站看板（含跟車時）、軌道與路線、查詢面板選到的項目不再停在標題列底下；英文介面選到長站名時，iPhone 的「接公車」「我上車了」、到站提醒與 Mac Safari 的車站／地標導覽不再能左右拖動</span></li>
+        <li data-cl="kbfocusselect0925"><span class="d">9/25</span><span>用鍵盤往回移動時，我的最愛、台鐵與高鐵車站看板（含跟車時）、軌道與路線、查詢面板選到的項目不再停在標題列底下；英文介面選到長站名時，iPhone 的「接公車」「我上車了」、到站提醒與 Mac Safari 的車站／地標導覽不再能左右拖曳</span></li>
         <li data-cl="widgetbg0923"><span class="d">9/23</span><span>桌面小工具新增「背景」設定：台鐵／高鐵發車看板可選車模、場景或素色，捷運看板可選車模或素色；iPhone 與 Android 都有，App 1.6.11 起生效</span></li>
         <li data-cl="railboardrows0923"><span class="d">9/23</span><span>Android 桌面的台鐵發車看板改成卡片放得下幾班就列幾班：Samsung 等把小工具格子給得比較高的手機，卡片下方不再空一大截；小、中、大三種尺寸與大字版一起調整</span></li>
         <li data-cl="collectwidget1001"><span class="d">10/1</span><span>新增車站收集小工具：主畫面直接看收集進度與台灣鐵道點陣圖，可選全台或單一系統，按「蓋章」就能在附近車站留下紀錄</span></li>
@@ -7334,7 +7342,7 @@ const takeEarlyMore = (() => {
         <li data-cl="translation-polish"><span class="d">8/28</span><span>修好 iPhone App 的語言按鈕：上一個測試版漏帶英、日文字典，按了仍全顯示繁中；現在 App 會完整帶入三語資源。英文與日文文案也完成第二輪複核，統一日文的「鑑賞模式」、車次與乘車按鈕用語，並修順英文災害監看句子</span></li>
         <li data-cl="island-safe"><span class="d">8/28</span><span>iPhone 的動態島展開畫面增加圓角安全留白：捷運等車、台鐵等站與列車跟隨的內容都往內收，文字與「結束」按鈕不再被邊緣切掉；繁中、English、日本語一起套用；文字大小設定的目前值與詳細選項也會完整切換語言</span></li>
         <li data-cl="mapsync"><span class="d">8/23</span><span>拖曳 OpenStreetMap 向量底圖時，軌道與列車改為同步重畫；手機兩指縮放放手後也會立即重新對準，不再跳動。</span></li>
-        <li data-cl="geofollow"><span class="d">8/21</span><span>App 定位改為前景持續更新藍點與所在地鏡頭；拖曳地圖或跟車會讓出鏡頭控制，進入背景或鎖屏即停止，原始座標仍只留在裝置內。</span></li>
+        <li data-cl="geofollow"><span class="d">8/21</span><span>App 定位改為前景持續更新藍點與所在地鏡頭；拖曳地圖或跟車會讓出鏡頭控制，進入背景或螢幕鎖定即停止，原始座標仍只留在裝置內。</span></li>
         <li data-cl="appwhatsnewlag"><span class="d">8/19</span><span>App 剛更新完跳出的「更新了什麼」不再拿上一版的說明冒充：商店資料還沒追上新版時先不顯示，等追上再補給你（後續狀態：8/22 起每一版自帶更新說明，不必等商店資料，更新完立刻就看得到）</span></li>
         <li data-cl="androidcoarse"><span class="d">8/16</span><span>Android App 的定位權限改成只詢問模糊位置，不再要求精確位置；附近車站、藍點與需要定位的操作仍可照常使用（後續狀態：8/21 起 Android 已恢復要求精確位置，在系統選擇概略位置仍可使用、只是準確度較低）</span></li>
         <li data-cl="androidtopgap"><span class="d">8/16</span><span>Android 手機把系統字級放大後，地圖左上的「軌島／基隆—高雄」牌會跟著變高，原本寫死位置的時間欄沒有讓位，兩欄因此黏住甚至重疊；現在時間欄會量牌子的實際底緣並固定留出間距，轉向與一般字級也一起適用（謝謝網友回報）</span></li>
@@ -7397,7 +7405,7 @@ const takeEarlyMore = (() => {
         <li data-cl="satunderlay"><span class="d">8/31</span><span>衛星模式加入兩層固定影像墊底，手機一次跨多級縮放時也不再露出純色背景；Chromium 與 WebKit 各種縮放路徑皆保持影像覆蓋。</span></li>
         <li data-cl="satfallback"><span class="d">8/30</span><span>衛星影像縮放時的墊底顏色改依台灣上空圖磚實測取樣，減少新圖磚載入前的色差閃爍。</span></li>
         <li data-cl="fontscale"><span class="d">8/22</span><span>字級多了三階（標準／大／特大）：在「更多」→「字級」選一個，整個介面的字級、列高與可點範圍一起放大，版面不會因此收掉任何欄位。手機把系統字級調到輔助使用級別（設定 →輔助使用→顯示與文字大小）時，軌島會自動跟著放大到特大，不必再自己設定一次</span></li>
-        <li data-cl="cdarrivestamp"><span class="d">8/19</span><span>北捷進站列車改以第一次偵測到進站的時間計算停站，不再因資料刷新整批跳到下一站，減少疊車。</span></li>
+        <li data-cl="cdarrivestamp"><span class="d">8/19</span><span>北捷進站列車改以第一次偵測到進站的時間計算停站，不再因資料更新整批跳到下一站，減少疊車。</span></li>
         <li data-cl="brsametrain"><span class="d">8/19</span><span>文湖線用相鄰站倒數辨識同一班車時，改以完整站間行駛時間為下限，避免把兩班車誤合併、造成停住或疊車。</span></li>
         <li data-cl="stationonline"><span class="d">8/19</span><span>修正 45 個偏離各自軌道的站點座標，包括文湖線大安站；停站列車、站點圖示與軌道現在會對在同一位置。</span></li>
         <li data-cl="trtcorigindir"><span class="d">8/19</span><span>北捷起點待發列車會留在起站，方向則優先依官方倒數與終點判斷；另修正到站時刻誤套到下一站造成的超前。</span></li>
@@ -8621,7 +8629,7 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1224g：列車視角的車外視角擴到全部有車內的車款（台鐵、高鐵、捷運、輕軌、林鐵），塗裝、座椅、乘客、車燈與窗光跟車內一致。
 // v1224h：列車視角沿線的汽機車、道路與夜間街景、橋端接好、環島車進出臺北；車站標記整理；捷運停車點對到月台；高鐵當天加開班次依官網公告自動補班；軌道淡化也畫轉乘環。
 // v1225a：護照的巡軌島民稱號、路線完乘寫出還差哪一段；海風號改認冬季車次；列車視角車外視角補三款、林鐵與雪橇進場先對時；手機記憶體不夠時列車視角改用只載一個系統的頁面；列車視角的海風號與山嵐號、捷運與輕軌停車點；地景地圖臺中重蓋；列車視角沿線街景第四輪。
-const BUILD = 'v1230a';
+const BUILD = 'v1230b';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -17245,7 +17253,7 @@ function updateFreqCard(info) {
     } else if (info.systemId === 'klrt' && info.source === 'schedule') {
       txt = t('依官方當日時刻表行駛');
     } else {
-      txt = t('車輛位置與站台預告共用同一份即時推演'); cls = 'on';
+      txt = t('車輛位置與車站預告共用同一份即時推演'); cls = 'on';
     }
   }
   else if (metroAlertFor(ln)) { txt = t(f.vehicleId != null
@@ -20527,11 +20535,11 @@ function takeoutRenderPreview() {
   const rowName = item => `<span class="name"><b>${escHtml(item.title)}</b><small>${escHtml(item.list || item.sourceFile || '')}</small></span>`;
   let html = `<div class="takeout-summary"><span class="ok">${escHtml(t('可匯入 {n}', { n: i18nNumber(r.resolved.length) }, r.resolved.length))}</span>` +
     `<span class="warn">${escHtml(t('需定位 {n}', { n: i18nNumber(r.incomplete.length) }, r.incomplete.length))}</span><span>${escHtml(t('海外略過 {n}', { n: i18nNumber(r.outside.length) }, r.outside.length))}</span></div>`;
-  html += `<div class="takeout-more">${escHtml(t('跨裝置同步最多保存 {n} 個地點；超過時會保留既有收藏並略過多出的新地點。', { n: i18nNumber(USER_DATA_PIN_LIMIT) }, USER_DATA_PIN_LIMIT))}</div>`;
+  html += `<div class="takeout-more">${escHtml(t('跨裝置同步最多儲存 {n} 個地點；超過時會保留既有收藏並略過多出的新地點。', { n: i18nNumber(USER_DATA_PIN_LIMIT) }, USER_DATA_PIN_LIMIT))}</div>`;
   if (shownResolved.length) {
     const unshownCount = r.resolved.length - shownResolved.length;
     html += `<section class="takeout-sec"><h3>${escHtml(t('可匯入台灣地點'))}</h3>` +
-      (unshownCount ? `<label class="takeout-bulk"><input class="takeout-include-unshown" type="checkbox" ${r.includeUnshown ? 'checked' : ''}><span><b>${escHtml(t('也匯入其餘 {n} 個未預覽地點', { n: i18nNumber(unshownCount) }, unshownCount))}</b><small>${escHtml(t('為避免手機卡頓，這些地點不逐筆顯示；勾選後會全部納入。'))}</small></span></label>` : '') + shownResolved.map((item, i) =>
+      (unshownCount ? `<label class="takeout-bulk"><input class="takeout-include-unshown" type="checkbox" ${r.includeUnshown ? 'checked' : ''}><span><b>${escHtml(t('也匯入其餘 {n} 個未預覽地點', { n: i18nNumber(unshownCount) }, unshownCount))}</b><small>${escHtml(t('為了不讓手機變慢，這些地點不逐筆顯示；勾選後會全部納入。'))}</small></span></label>` : '') + shownResolved.map((item, i) =>
       `<label class="takeout-row"><input class="takeout-check" type="checkbox" data-i="${i}" ${item.selected !== false ? 'checked' : ''}>${rowName(item)}` +
       `<a href="${escHtml(takeoutSafeHref(item.url, `https://www.google.com/maps/search/?api=1&query=${item.coord.lat},${item.coord.lon}`))}" target="_blank" rel="noopener">${escHtml(t('查看'))}</a></label>`).join('') +
       (unshownCount ? `<div class="takeout-more">${escHtml(t('其餘 {n} 筆預設不匯入；可用上方選項一次納入。', { n: i18nNumber(unshownCount) }, unshownCount))}</div>` : '') + `</section>`;
@@ -20606,7 +20614,7 @@ function setupTakeoutUi() {
       }, out.added));
     } catch (err) {
       const status = document.getElementById('takeoutStatus');
-      status.className = 'takeout-status err'; status.textContent = t(err.message || '無法保存這批清單');
+      status.className = 'takeout-status err'; status.textContent = t(err.message || '無法儲存這批清單');
     }
   };
 }
@@ -20877,7 +20885,7 @@ async function accountSyncTxn(reason, myGen, myUid, retried) {
     // 路徑搶先清空)就丟棄這次結果,不寫回本機——這是修復「前一帳號快照寫回、污染下一帳號」的
     // 關鍵一步,見本函式呼叫端 accountSyncNow 頂端的說明。
     if (a.gen !== myGen || !a.user || a.user.uid !== myUid) return false;
-    if (!userDataWrite(merged, myUid)) throw new Error(t('瀏覽器儲存空間不足，無法保存同步結果'));
+    if (!userDataWrite(merged, myUid)) throw new Error(t('瀏覽器儲存空間不足，無法儲存同步結果'));
     if (ckMerged && ckKinds.length) {
       // 交易期間可能又蓋了章／走過一段(搭乘模式邊搭邊寫):寫回前拿「此刻的本機」再合併一次,
       // 新寫的那幾筆 u 比較新,LWW 會留住它們,不會被交易開始前的快照蓋掉。
@@ -27706,7 +27714,7 @@ function renderFavs() {
   const favs = loadFavs();
   if (state.mode !== 'sched' || !favs.length) { box.hidden = true; box.innerHTML = ''; return; }
   box.hidden = false;
-  box.innerHTML = `<div class="lbl">${escHtml(t('我的最愛（點擊跟隨）'))}</div>`;
+  box.innerHTML = `<div class="lbl">${escHtml(t('我的最愛（點一下跟隨）'))}</div>`;
   favs.forEach(f => {
     const el = document.createElement('div');
     el.className = 'favchip';
@@ -30824,12 +30832,12 @@ function stopBountyRecording() {
   // 上按了常駐列，詳細面板此刻是 display:none，但狀態仍要同步，不然之後點「詳細」會看到
   // 過期的按鈕文字)。
   const panelBtn = document.getElementById('recStop'), barBtn = document.getElementById('recordBarStop');
-  panelBtn.disabled = true; panelBtn.textContent = t('正在保存…');
-  barBtn.disabled = true; barBtn.textContent = t('保存中');
+  panelBtn.disabled = true; panelBtn.textContent = t('正在儲存…');
+  barBtn.disabled = true; barBtn.textContent = t('儲存中');
   r._stopPromise = bountyFlush(true, r).then(ok => {
     if (ok) { bountyFinishStop(r); return true; }
-    bountyRecordNotice(t('上傳暫時失敗；里程已保存在這台裝置，之後會自動重傳。'), 'error');
-    panelBtn.textContent = t('已保存在裝置'); barBtn.textContent = t('已保存');
+    bountyRecordNotice(t('上傳暫時失敗；里程已儲存在這台裝置，之後會自動重傳。'), 'error');
+    panelBtn.textContent = t('已儲存在裝置'); barBtn.textContent = t('已儲存');
     return new Promise(resolve => setTimeout(() => { bountyFinishStop(r); resolve(false); }, 1400));
   });
   return r._stopPromise;
@@ -31003,7 +31011,7 @@ function bountyRestoreRecording() {
   bountyRules();
   bountyStartSampling();
   renderRecordScreen();
-  if (!r.demo) bountyRecordNotice(t('已接回重新整理前保存在裝置上的 {n} 個里程點。', { n: r._buf.length }), 'restore');
+  if (!r.demo) bountyRecordNotice(t('已接回重新整理前儲存在裝置上的 {n} 個里程點。', { n: r._buf.length }), 'restore');
   return true;
 }
 // #recHint 是 body 層獨立浮條(見 index.html #recordScreen 旁的完整註解),貼著 #recordBar 常駐列
@@ -31280,7 +31288,7 @@ async function bountyFlush(force, r = state.recording) {
     bountySaveUploadQueue(q);
     bountyPersistRecording(r);
     const ok = await bountyRetryPending();
-    if (!ok) bountyRecordNotice(t('上傳暫時失敗；里程已保存在這台裝置，稍後會自動重傳。'), 'error');
+    if (!ok) bountyRecordNotice(t('上傳暫時失敗；里程已儲存在這台裝置，稍後會自動重傳。'), 'error');
     return ok;
   })();
   try { return await r._flushPromise; } finally { r._flushPromise = null; }
@@ -31418,7 +31426,7 @@ async function bountyTickQuality() {
     renderRecordScreen();
     bountyPersistRecording(r);
   } catch (e) {
-    bountyRecordNotice(t('品質規則暫時讀不到；里程仍會保存在裝置端。'), 'error');
+    bountyRecordNotice(t('品質規則暫時讀不到；里程仍會儲存在裝置端。'), 'error');
   }
 }
 // 規格 §5 之五、§7「把檢查往前移」:七種品質失敗有五種在錄製當下就看得出來,那時候使用者
@@ -34426,8 +34434,8 @@ function updateFollowLockUI() {
   b.innerHTML = explicit ? railIcon('ui-follow-lock') + '<span class="lock-state">' + escHtml(t(state.followLock ? '鎖定' : '自由')) + '</span>' : state.followLock ? railIcon('ui-follow-lock') : escHtml(t('回到列車'));
   b.setAttribute('aria-label', t(explicit ? (state.followLock ? '車頭鎖定：開啟' : '車頭鎖定：關閉') : (state.followLock ? '解除跟隨鎖定' : '回到列車')));
   b.title = explicit ? t('鎖定時可縮放、旋轉；關閉後自由移動，再開啟回到車頭') : state.followLock
-    ? t('跟隨鎖定中：地圖固定列車置中——點擊或直接拖曳地圖解鎖，可自由瀏覽')
-    : t('自由瀏覽中：點擊回到列車，恢復置中跟隨');
+    ? t('跟隨鎖定中：地圖固定列車置中——點一下或直接拖曳地圖解鎖，可自由瀏覽')
+    : t('自由瀏覽中：點一下回到列車，恢復置中跟隨');
   syncFollowOnClass();
   // 工具欄成員增減/鎖鈕變膠囊都改變版面;露出地圖快取一併失效(右界以常態寬計,值多半不變,但成員增減會變)
   invalidateMapInsets();
@@ -40885,7 +40893,7 @@ function syncFontPanel() {
   const val = document.getElementById('msFontVal');
   if (val) {
     const eff = document.documentElement.getAttribute('data-fs') || 'std';
-    val.textContent = t(FS_TIER_LABEL[eff]) + (eff !== user ? t('（跟隨系統）') : '');
+    val.textContent = t(FS_TIER_LABEL[eff]) + (eff !== user ? t('（依系統設定）') : '');
   }
 }
 
@@ -43484,7 +43492,7 @@ function renderMetroCoreFreqBoard(el, st, lines, isDeco, view, opts) {
     `<button class="close" id="boardClose" aria-label="${escHtml(t('關閉'))}">×</button></h3>` +
     metroBoardInfoHtml(st,
       coreHasFallback ? t('官方即時；缺列方向依時刻表推估') : t('官方即時資料'),
-      `${escHtml(t(hasSource ? '到站倒數依官方資料；列車位置另依可用資料估算' : '站台預告與地圖列車共用同一份即時身分與時間軸'))} · ${escHtml(t(view.linked ? '可點選已連結的班次跟隨動畫' : '目前班次未連結動畫'))}`,
+      `${escHtml(t(hasSource ? '到站倒數依官方資料；列車位置另依可用資料估算' : '車站預告與地圖列車共用同一份即時身分與時間軸'))} · ${escHtml(t(view.linked ? '可點選已連結的班次跟隨動畫' : '目前班次未連結動畫'))}`,
       eventRowsHtml(st)) + incidentHereMetro(st, lines, isDeco) +
     (body || `<div class="empty">${escHtml(t('此時段無停靠班次'))}</div>`) + metroBoardMapFooterHtml(st);
   el._metroCoreRecords = records;
@@ -44950,7 +44958,7 @@ function drawFlow() {
   g.strokeStyle = cNow; g.globalAlpha = 0.9; g.lineWidth = 1.5;
   g.beginPath(); g.moveTo(x, 2); g.lineTo(x, cssH - 2); g.stroke(); g.globalAlpha = 1;
 }
-const FLOW_LBL_DEFAULT = '全日同時運行列車數（依時刻表）——點擊圖表跳到該時刻';
+const FLOW_LBL_DEFAULT = '全日同時運行列車數（依時刻表）——點一下圖表跳到該時刻';
 
 // App 殼專用:哪些打包的資料檔已經比網站舊(由 initDataFreshness 依 data_manifest.json 算出)。
 // null＝還沒判定或不適用(網站版恆為 null) ⇒ fetchJSON 走原本的相對路徑,行為與改動前一致。
@@ -46532,7 +46540,7 @@ const HELP_GROUPS = [
       tip: '跟到終點會蓋一枚完乘章（收在「護照」）。加速播放沒問題，但中途跳時間就不算。手機在跟車途中點車站，看板會和跟車小卡併成同一張卡的兩個分頁，不會互相蓋掉。', try: 'follow' },
     { key: 'followlock', ic: '鎖', nm: '跟車時拖地圖、回到列車',
       one: '跟車時地圖會固定在那班車上；想自己拖開看別處，再一鍵回到列車。',
-      steps: ['桌面：直接拖動地圖就會解鎖，可以自由瀏覽，右下角的鎖頭鈕變成紅色「回到列車」；按一下就回到置中跟隨', '手機：地圖右上工具列有一顆「鎖定」鈕。鎖定時可以縮放、旋轉，但地圖固定在列車上；點成「自由」才能隨手拖開，再點一次回到列車'],
+      steps: ['桌面：直接拖曳地圖就會解鎖，可以自由瀏覽，右下角的鎖頭鈕變成紅色「回到列車」；按一下就回到置中跟隨', '手機：地圖右上工具列有一顆「鎖定」鈕。鎖定時可以縮放、旋轉，但地圖固定在列車上；點成「自由」才能隨手拖開，再點一次回到列車'],
       tip: '放空模式跟車時，桌面也是用「鎖定／自由」這顆鈕。', try: 'follow' },
     { key: 'transfer', ic: '轉', nm: '轉乘：接續班次、接公車與旅程分享',
       one: '跟車時，下一站能轉乘什麼、你到站時別的系統還有哪幾班、要不要接公車，都在跟車小卡上。',
@@ -46775,9 +46783,9 @@ const HELP_GROUPS = [
       steps: ['手機按底部「更多」、桌面按下方工具列的「更多」', '「語言」那一列點「繁中」「EN」「日本語」「한국어」其中一個，介面文字就換過去', '要看台南地面鐵道的歷史重播，同一個「更多」裡往下找「台南地面鐵道・歷史重播」與「臺南地面鐵道最後一天・歷史重播」，點下去會開到另一個頁面'],
       tip: '語言切換只換介面文字，不用重新整理；選擇會記在這台裝置上。' },
     { key: 'theme', ic: railIcon('ui-theme'), nm: '外觀：亮／暗／自動', one: '自動＝跟著系統的深色模式走。', seg: true },
-    { key: 'fontscale', ic: '字', nm: '字級', one: '三階字級與跟隨系統字級。',
-      steps: ['手機按地圖右上的「觀看」、桌面用地圖右側的直欄，點「畫面」→「字級」，開啟「顯示與字級」', '選標準／大／特大，面板下方會即時預覽', '「跟隨系統字級」可以關掉——手機字調大、但這一頁想維持資訊密度時用'],
-      tip: '「大」只放大字級與列高，功能位置完全不變；跟隨系統只在字級進到輔助使用級別才介入。' },
+    { key: 'fontscale', ic: '字', nm: '字級', one: '三階字級與沿用系統字級。',
+      steps: ['手機按地圖右上的「觀看」、桌面用地圖右側的直欄，點「畫面」→「字級」，開啟「顯示與字級」', '選標準／大／特大，面板下方會即時預覽', '「沿用系統字級」可以關掉——手機字調大、但這一頁想維持資訊密度時用'],
+      tip: '「大」只放大字級與列高，功能位置完全不變；沿用系統字級只在字級進到輔助使用級別才介入。' },
     { key: 'panelopacity', ic: railIcon('ui-opacity'), nm: '面板半透明', tg: 'panelOpacity',
       one: '讓看板、列車卡與跟隨面板透出後方地圖，面板底下的路線、車站都看得到；面板最上方的標題列也一起透。',
       steps: ['手機按地圖右上的「觀看」、桌面用地圖右側的直欄，點「畫面」→ 打開「面板半透明」', '再按一次就關閉，面板回到原本的樣子'],
@@ -46834,7 +46842,7 @@ const HELP_TRY = {
       if (b && b.getClientRects().length) { b.click(); return; }
       showToast(t('桌面版的四顆分頁就在頂端資訊列上，直接點就能換'));
     } },
-  pause: { id: 'pp', toast: '已暫停——按站台帶最左邊那顆就繼續' },
+  pause: { id: 'pp', toast: '已暫停——按時間軸最左邊那顆就繼續' },
   explore: { id: 'exploreBtn' },
   today: { id: 'todayBtn' },
   fav: { id: 'favBtn' },
@@ -47865,7 +47873,7 @@ function setupMapTools() {
     state.powerSave = on;
     powerBtn.classList.toggle('active', on);
     powerBtn.querySelector('.tl').textContent = t(on ? '省電中' : '省電');
-    powerBtn.title = t(on ? '省電模式已開：更新降頻至約 30fps、關閉高速預抓（點擊關閉）'
+    powerBtn.title = t(on ? '省電模式已開：更新降頻至約 30fps、關閉高速預抓（點一下關閉）'
                         : '省電模式（更新降頻至約 30fps，手機掛著看更省電、更不易卡）');
     if (save !== false) {
       try { localStorage.setItem('trainmap-powersave', on ? '1' : '0'); } catch (e) {}
@@ -48023,7 +48031,7 @@ function setupMapTools() {
     state.xingOn = on;
     xingBtn.classList.toggle('active', on);
     xingBtn.querySelector('.tl').textContent = t(on ? '平交道：開' : '平交道');
-    xingBtn.title = t(on ? '平交道顯示中（點擊關閉）' : '顯示平交道位置');
+    xingBtn.title = t(on ? '平交道顯示中（點一下關閉）' : '顯示平交道位置');
     try { localStorage.setItem('trainmap-xing', on ? '1' : '0'); } catch (e) {}
     if (!on) closeCrossingCard(); // 關掉平交道圖層時收起通過預測卡(附近車站卡與此圖層無關,不連帶關)
     if (on && showHelp) showXingHelp();
@@ -48037,7 +48045,7 @@ function setupMapTools() {
   function setDir(on) {
     state.dirArrow = on;
     dirBtn.classList.toggle('active', on);
-    dirBtn.title = t(on ? '列車行進方向箭頭（顯示中，點擊關閉）' : '顯示列車行進方向箭頭');
+    dirBtn.title = t(on ? '列車行進方向箭頭（顯示中，點一下關閉）' : '顯示列車行進方向箭頭');
     try { localStorage.setItem('trainmap-diron', on ? '1' : '0'); } catch (e) {}
   }
   dirBtn.onclick = () => setDir(!state.dirArrow);
@@ -49661,7 +49669,7 @@ function journeyShareSummary(payload) {
   return first + second;
 }
 function journeyShareLocationHint() {
-  if (window.RAIL_APP) return t('只有開啟這個選項才會上傳最新一筆座標；App 留在前景時更新，收起或鎖屏後立即暫停。');
+  if (window.RAIL_APP) return t('只有開啟這個選項才會上傳最新一筆座標；App 留在前景時更新，收起或螢幕鎖定後立即暫停。');
   return t('只有開啟這個選項才會上傳最新一筆座標；頁面留在前景時更新，切到背景後暫停傳送。');
 }
 function renderJourneyShareModal() {
@@ -50564,7 +50572,7 @@ try { window.RailStoriesUI?.init(); } catch (e) { console.error('沿線小故事
   fc.addEventListener('mousemove', e => {
     if (!state.flowBins) return;
     const t = timeAt(e), n = state.flowBins[Math.min(FLOW_BINS - 1, Math.floor(t / 600))];
-    lbl.textContent = window.__i18n.t('{time} · 約 {n} 列同時運行——點擊跳到該時刻', { time: fmtHM(t), n: i18nNumber(n) }, n);
+    lbl.textContent = window.__i18n.t('{time} · 約 {n} 列同時運行——點一下跳到該時刻', { time: fmtHM(t), n: i18nNumber(n) }, n);
   });
   fc.addEventListener('mouseleave', () => { lbl.textContent = FLOW_LBL_DEFAULT; });
 })();

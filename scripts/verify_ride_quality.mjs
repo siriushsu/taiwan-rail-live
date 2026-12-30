@@ -24,7 +24,7 @@ const listeners = target => {
 class Event { constructor(type) { this.type = type; } }
 
 // desktop＝有滑鼠；hz＝螢幕更新率；cost＝畫完一格要幾毫秒，可以是函式；day＝過了幾天。
-function device({ desktop = false, memory, w = 384, h = 795, dpr = 2.8125, hz = 60, cost = 4, local, session, day = 0 } = {}) {
+function device({ desktop = false, memory, gpu, ios, w = 384, h = 795, dpr = 2.8125, hz = 60, cost = 4, local, session, day = 0 } = {}) {
   let clock = 1000, date = 1.8e12 + day * 864e5;
   const d = {
     hz, cost, riding: false, shown: true,
@@ -32,9 +32,9 @@ function device({ desktop = false, memory, w = 384, h = 795, dpr = 2.8125, hz = 
     get now() { return clock; }, wait(ms) { clock += ms; date += ms; }
   };
   const performance = { now: () => clock };
-  const document = listeners({ hidden: false, documentElement: {} });
+  const document = listeners({ hidden: false, documentElement: {}, createElement: () => ({ getContext: () => gpu && { getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 1, loseContext() {} }), getParameter: () => gpu } }) });
   const top = listeners({
-    document, performance, navigator: { deviceMemory: memory }, devicePixelRatio: dpr,
+    document, performance, navigator: { deviceMemory: memory, userAgent: ios ? `Mozilla/5.0 (iPhone; CPU iPhone OS ${ios}_0 like Mac OS X)` : '' }, screen: { width: w, height: h }, devicePixelRatio: dpr,
     localStorage: d.local, sessionStorage: d.session, Event, console,
     matchMedia: q => ({ matches: /pointer:\s*fine/.test(q) && desktop }),
     Date: { now: () => date }
@@ -105,6 +105,48 @@ test('預設：電腦精細，手機和平板標準，記憶體很小的裝置�
   assert.equal(device(tablet).board().level(), 'standard');
   assert.equal(device({ ...tablet, memory: 2 }).board().level(), 'light');
   assert.equal(device({ ...phone, memory: 8 }).board().level(), 'standard');
+});
+
+test('手機一開始就照晶片或機型選級別', () => {
+  const level = more => device({ ...phone, ...more }).board().level();
+  for (const [gpu, want] of [
+    ['ANGLE (ARM, Mali-G68, OpenGL ES 3.2)', 'light'], ['Mali-G57 MC2', 'light'], ['Mali-G615 MC2', 'light'], ['Mali-G610 MC6', 'smooth'], ['Mali-G615 MC6', 'standard'],
+    ['Mali-G710 MC7', 'smooth'], ['Mali-G710 MC10', 'standard'], ['Mali-G715 MC7', 'standard'], ['Mali-G78', 'smooth'], ['Mali-G76', 'light'], ['Immortalis-G720 MC12', 'standard'],
+    ['ANGLE (Qualcomm, Adreno (TM) 619, OpenGL ES 3.2)', 'light'], ['Adreno (TM) 660', 'smooth'], ['Adreno (TM) 710', 'light'], ['Adreno (TM) 720', 'smooth'],
+    ['Adreno (TM) 730', 'standard'], ['Adreno (TM) 810', 'smooth'], ['Adreno (TM) 830', 'standard'],
+    ['ANGLE (Samsung Xclipse 940) on Vulkan', 'standard'], ['Samsung Xclipse 530', 'smooth'], ['PowerVR B-Series BXM-8-256', 'light'], ['Apple GPU', 'standard'], ['沒看過的晶片', 'standard']
+  ]) assert.equal(level({ gpu }), want, gpu);
+  for (const [w, h, ios, want] of [[402, 874, 26, 'standard'], [390, 844, 18, 'standard'], [844, 390, 18, 'standard'], [375, 812, 18, 'smooth'], [414, 896, 18, 'smooth'], [375, 667, 18, 'smooth'], [375, 667, 16, 'light'], [375, 812, 16, 'light']])
+    assert.equal(level({ w, h, ios, gpu: 'Apple GPU' }), want, `${w}×${h} iOS ${ios}`);
+  assert.equal(device({ ...desk, gpu: 'Mali-G68' }).board().level(), 'fine');
+  // 一開始就用輕量的，載進來就是輕量那一份，不用再上車一次。
+  assert.equal(device({ ...phone, gpu: 'Mali-G68' }).board().quality.params.quality, 'low');
+});
+
+test('猜低了會在路上直接升回標準，猜高了會降；不用重新上車', () => {
+  const fast = device({ ...phone, gpu: 'Mali-G78', cost: 6 }).board();
+  assert.equal(fast.level(), 'smooth');
+  fast.run(15);
+  assert.equal(fast.level(), 'standard');
+  assert.equal(fast.top.RideQuality.stale(fast.frame), false);
+  const fair = device({ ...phone, gpu: 'Mali-G78', cost: 25 }).board(); fair.run(40);
+  assert.equal(fair.level(), 'smooth');
+  const slow = device({ ...phone, gpu: 'Mali-G78', cost: 50 }).board(); slow.run(20);
+  assert.equal(slow.level(), 'light');
+  const saver = device({ ...phone, cost: 4, local: box({ 'trainmap-powersave': '1' }) }).board(); saver.run(40);
+  assert.equal(saver.level(), 'smooth');
+});
+
+test('App 說標準就是沒有指定，照晶片決定；輕量、順暢與當掉過的照 App 說的', () => {
+  const key = 'trainmap-ride-quality-auto', tier = read('ride/app/tier.js'), day = 864e5;
+  const run = (search, old) => { const local = box(old ? { [key]: JSON.stringify(old) } : {}); vm.runInNewContext(tier, { URLSearchParams, location: { search }, localStorage: local, Date: { now: () => 1.8e12 }, JSON }); return JSON.parse(local.getItem(key))?.level; };
+  assert.equal(run('?tier=standard'), undefined);
+  assert.equal(run('?tier=light'), 'light');
+  assert.equal(run('?tier=smooth'), 'smooth');
+  assert.equal(run('?tier=standard&crashed=1'), 'light');
+  assert.equal(run('?tier=standard', { level: 'standard', until: 1.8e12 + 20 * day }), undefined);
+  assert.equal(run('?tier=standard', { level: 'standard', until: 1.8e12 + 6 * day }), 'standard');
+  assert.equal(run('?tier=standard', { level: 'light', until: 1.8e12 + 20 * day }), 'light');
 });
 
 test('省電只跟隨使用者自己打開的', () => {

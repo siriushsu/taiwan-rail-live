@@ -42,7 +42,7 @@ function build(core){
  const at=s=>{let lo=0,hi=n-1;if(s<=S[0])return [X[0],Y[0]];if(s>=S[hi])return [X[hi],Y[hi]];while(hi-lo>1){const m=(lo+hi)>>1;S[m]<=s?lo=m:hi=m}const f=(s-S[lo])/((S[hi]-S[lo])||1);return [X[lo]+f*(X[hi]-X[lo]),Y[lo]+f*(Y[hi]-Y[lo])]}
  const color=(window.catalog||[]).find(r=>r.id===line.id)?.color||line.color||'#db3047'
  const st=trip23.stations(line).map(s=>({name:s.name,s:s.s,xy:at(s.s)}))
- return {part:trip23.part,id:line.id,name:line.line||'',n,X,Y,S,at,color,st}
+ return {part:trip23.part,legs:trip23.legs,id:line.id,name:line.line||'',n,X,Y,S,at,color,st}
 }
 function heading(g,s,d=300){const [ax,ay]=g.at(Math.min(g.st.at(-1).s,s+d)),[bx,by]=g.at(Math.max(g.st[0].s,s-d));let hx=ax-bx,hy=ay-by;const l=Math.hypot(hx,hy)||1;return [hx/l,hy/l]}
 // 下一站索引（車在站內 ±1 m 算「到站」，下一站往後一站）
@@ -791,7 +791,7 @@ export async function mount(variant){
  const stationTitle=document.getElementById('l90next')
  function here(g){return location23(trip23,core.line,g)}
  function ensure23(){
-  if(!G||G.id!==core.line.id||G.part!==trip23.part){G=build(core);view=null;dirty=true}
+  if(!G||G.id!==core.line.id||G.part!==trip23.part||G.legs!==trip23.legs){G=build(core);view=null;dirty=true}
   return G
  }
  function mapHref(){const g=G||build(core),h=here(g),base=q.get('mini95map')||(/^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname)?MAP_LOCAL:MAP_PROD)

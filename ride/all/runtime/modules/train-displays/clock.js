@@ -1,9 +1,10 @@
 export const hm = (s) => [Math.floor(s / 3600), Math.floor(s / 60)].map((x, i) => String((x % (i ? 60 : 24) + (i ? 60 : 24)) % (i ? 60 : 24)).padStart(2, "0")).join(":");
 export const groupOf = (trip) => trip.id.slice(0, -2);
 export const direction = (trip) => trip.id.endsWith("-a") ? 1 : -1;
-// 月台視角：看板跟著畫面的時刻，不看裝置的時鐘
+// 月台視角：看板跟著畫面的時刻，不看裝置的時鐘。上車開走以後（ride9 事件，見 seat/seat.js）照列車視角原本的
 const query = new URLSearchParams(typeof location === "undefined" ? "" : location.search);
-export const seat8 = query.has("seat") ? Date.parse(query.get("tw1at") + "Z") || 0 : 0;
+export let seat8 = query.has("seat") ? Date.parse(query.get("tw1at") + "Z") || 0 : 0;
+globalThis.addEventListener?.("ride9", (e) => { seat8 = e.detail || 0; }); // 從列車視角下車（seat/seat.js）也走這裡，detail 是那時的時刻
 export const seatNow = (near) => {
   if (!seat8) return null;
   const s = window.RideSeat?.now?.() || 0;

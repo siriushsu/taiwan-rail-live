@@ -31,6 +31,7 @@
     fitted.add(trip);
     for (const e of [trip.style.from, trip.style.to]) {
       if (fork(e.spec.name) || e.spec.name === '獨立山') continue;
+      if (Object.getOwnPropertyDescriptor(e, 'd')?.get) continue; // 從車上走下月台時另排的那一層乘客，尺寸跟著月台走
       e.cap = Math.max(e.cap, REACH);
       e.d = EDGE;
     }
@@ -46,5 +47,5 @@
       fit(trip);
       return crowd.install(three, trip, ...rest);
     }}});
-  }
+  } else w.berth90 = fit; // 從月台上車以後備的下一站間照補（見 seat/seat.js）
 })();

@@ -1771,14 +1771,15 @@ export async function mount(variant) {
     const [mx, my] = P(tx, ty), ang = Math.atan2(-(hx * Math.sin(view.rot) + hy * Math.cos(view.rot)), hx * Math.cos(view.rot) - hy * Math.sin(view.rot));
     const tb = [mx - 14, my - 14, mx + 14, my + 14];
     const nb = [W - 28, 4, W - 4, 28];
-    const sb = [4, H - 20, 96, H - 4];
     const font = "600 11px " + FONT, fontNx = "800 11.5px " + FONT;
+    const km = [200, 500, 1e3, 2e3, 5e3, 1e4, 2e4].find((m) => m * view.k >= 34) || 2e4, px = km * view.k;
+    ctx.font = "600 9.5px " + FONT;
+    const sb = [4, H - 20, 16 + px + ctx.measureText(fmtKm(km)).width, H - 2]; // 比例尺連同後面的字
     const placed = placeLabels(ctx, g, s, P, W, H, small ? [tb] : [tb, nb, sb], font);
     drawLabels(ctx, placed, th, nextIdx(g, s), s, g, font, fontNx);
     drawTrain(ctx, mx, my, ang, th, true);
     if (small) return { placed, col, P };
     drawNorth(ctx, W - 16, 16, view.rot, th);
-    const km = [200, 500, 1e3, 2e3, 5e3, 1e4, 2e4].find((m) => m * view.k >= 34) || 2e4, px = km * view.k;
     ctx.strokeStyle = th.ink;
     ctx.lineWidth = 1.4;
     ctx.beginPath();

@@ -243,7 +243,7 @@ const grow = ([x, y, w, h], by, W, H) => {
 function prepare(renderer, draw, camera, target) {
   const cab = window.mm2gl?.cab, { u } = passes;
   if (box90.off || !cab || !cabin || cabin.at !== frame - 1 || cabin.sc !== cab.sc || cabin.cam !== cab.cam || !u || cool > frame) return null;
-  if (!state || state.view === "front" || state.rear90 && window.tail90?.kind === "cab" || window.RideWindow?.side) return null;
+  if (!state || state.view === "front" || state.rear90 && window.tail90?.kind === "cab" || window.RideWindow?.state.seat) return null; // 靠窗、走動、上下車時眼睛不在平常的位置
   let map = maps.get(cab.sc);
   if (!map || !map.holds(cab.cam)) {
     map?.wait?.shots.forEach((b) => renderer.getContext().deleteBuffer(b));

@@ -13,7 +13,7 @@ export default {
   'mission.daily.t': ['今日任務', 'Mission of the day', '今日のミッション', '오늘의 미션'],
   'mission.daily.d': ['每天換一條線、一款車，同一天大家開的都一樣。', 'A different line and train every day, the same for everyone.', '毎日、路線と車両が変わります。その日の内容は全員同じです。', '매일 노선과 차량이 바뀌며, 그날은 모두 같은 미션입니다.'],
   'coach.goal.stop': ['每站停在停車標 {n} 公尺內', 'Stop within {n} m of the mark', '停止位置の{n}m以内に停車', '정지 위치 {n}m 이내 정차'],
-  'coach.goal.onTime': ['到站晚點不超過 {n} 秒', 'Arrive no more than {n} s late', '遅れ{n}秒以内で到着', '지연 {n}초 이내 도착'],
+  'coach.goal.onTime': ['到站誤點不超過 {n} 秒', 'Arrive no more than {n} s late', '遅れ{n}秒以内で到着', '지연 {n}초 이내 도착'],
   'coach.goal.max': ['全程不超過 {n} km/h', 'Never exceed {n} km/h', '全区間{n}km/h以下', '전 구간 {n}km/h 이하'],
   'coach.goal.limit': ['全程遵守速限', 'Keep to every speed limit', '制限速度を守る', '제한속도 준수'],
   'coach.goal.reach': ['速度要達到 {n} km/h', 'Reach {n} km/h', '{n}km/hに到達', '{n}km/h 도달'],

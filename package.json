@@ -105,6 +105,7 @@
     "check-achv-help": "node scripts/verify_achv_help.mjs",
     "check-notify": "node scripts/verify_notify_p0.mjs",
     "check-voice": "node scripts/check_voice.mjs",
+    "check-tw-wording": "node scripts/verify_tw_wording.mjs --cut && node scripts/verify_tw_wording.mjs",
     "check-engine": "ENGINE_GATE_STRICT=1 node scripts/verify_engine_adapter.mjs",
     "check-engine-matrix": "node scripts/verify_engine_matrix.mjs",
     "check-bus-transfer-core": "node scripts/verify_bus_transfer_core.mjs",

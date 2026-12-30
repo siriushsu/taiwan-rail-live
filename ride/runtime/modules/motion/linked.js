@@ -16,6 +16,7 @@ export function* linked(renderer, program, fresh) {
     const ask = () => {
       if (!mark) return;
       if (gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED) return void setTimeout(ask, 1);
+      if (!program.program) return void (done = true); // 同上，先被收掉了
       program.getUniforms();
       program.getAttributes();
       done = true;

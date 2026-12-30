@@ -277,7 +277,7 @@ export async function prepare(routeId, i) {
   return pick;
 }
 export async function mount90(scene, trip, old) {
-  if (q.get("meet90") !== "1") return old;
+  if (q.get("meet90") !== "1" || globalThis.seatTrip?.(trip)) return old;
   const pick = state.pick && state.pick.seg && state.routeId === trip.id && state.i === trip.i ? state.pick : (state.routeId = trip.id, state.i = trip.i, await prepare(trip.id, trip.i));
   if (!pick) {
     console.info("A9：本站間在選定日期查無班次，不排會車");

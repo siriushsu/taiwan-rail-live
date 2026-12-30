@@ -14,13 +14,14 @@ export function createCabin({ T, kit, args, end, trip, me, trains, plain, film, 
   // ── 本車現在的樣子，換算到這一頁的座標。兩頁各有自己的原點，差一段平移 ──
   function read() {
     if (!car && key) return last = alone(); const w = car?.w, e = w?.RideWindow?.eye, c = w?.ride?.cam90, k = w?.core90; if (!e || !c || k.changing) return last;
-    const cam = w.lean90.camera, mine = window.ride.cam90, me9 = window.lean90.camera, st = w.ride.state, t = k.trip, off = V().set(c.x - cam.position.x - (mine.x - me9.position.x), 0, mine.z + me9.position.z - (c.z + cam.position.z));
+    const cam = w.lean90.camera, mine = solo || origin(), st = w.ride.state, t = k.trip, off = V().set(c.x - cam.position.x - mine.x, 0, mine.z - (c.z + cam.position.z));
     const p = V().copy(cam.position).add(off), q = Q().copy(cam.quaternion), np = V().copy(e.p), nq = Q().copy(e.q), there = k.t >= t.duration / 2, stop = there ? t.style.to : t.style.from, now = t.clock(k.t);
     const base = M().compose(p, q, ONE).multiply(M().compose(np, nq, ONE).invert());
     let s = last?.t === t ? last.s : there ? stop.s : now.s; for (let i = 0; i < 8; i++) { const a = t.at(s), n = t.angle(s), ds = -(p.x - off.x - a.x) * Math.sin(n) - (p.z - off.z - a.z) * Math.cos(n); s += ds; if (Math.abs(ds) < .002) break; }
     const go = there ? t.clock(t.duration).s - now.s : now.s - t.clock(0).s;
     return last = { w, t, st, off, np, nq, fov: e.fov, base, s, there, go, v: now.v, door: st?.door ?? now.door, side: sided() || stop.side || end.side, view: st?.view };
   }
+  const origin = () => { const c = window.ride.cam90, p = window.lean90.camera.position; return { x: c.x - p.x, z: c.z + p.z }; };
   // 本車那一頁還沒備好，或手機放不下第二頁：先照月台上停著的那班車自己畫
   const fovOf = () => { const f = a => 2 * Math.atan(.87 / Math.max(a, 1.18)) * 180 / Math.PI; return home.fov + f(innerWidth / innerHeight) - f(home.aspect); };
   function alone() {
@@ -37,7 +38,7 @@ export function createCabin({ T, kit, args, end, trip, me, trains, plain, film, 
   }
   const sideOf = c => (!c || Math.abs(trains.berthOf?.(c.key) ?? c.lat) < 1 ? end.side : -end.side) * (c?.way || 1); // 月台在這班車的左邊還是右邊
   // 本車那一頁只認得自己那條線的月台；停到同一座月台另一邊的車，門要照這裡看到的開
-  const sided = () => { const c = key && trains.list.find(c => c.key === key); return c ? sideOf(c) : 0; };
+  const sided = () => { const c = key && trains.list.find(c => c.key === key); return c ? sideOf(c) : solo ? solo.side : 0; };
   // 人還在跨過車門、本車卻要關門了：畫面停在門還開著的那一刻，等人進去以後放快一點追上，中間不跳
   let tape = [], head = 0, clock = 0, open9 = 0, zero = null; // zero：補過錯過的那幾秒以後，第一格照本車的時刻對準
   function replay(dt) {
@@ -97,8 +98,8 @@ export function createCabin({ T, kit, args, end, trip, me, trains, plain, film, 
 
   // ── 車上的人：跟本車同一趟、同一批、站在同樣的位置 ──
   const plan = window.line90 && Object.getOwnPropertyDescriptor(window.line90, 'plan');
-  function lend(on) { if (!plan) return; try { if (on) Object.defineProperty(window.line90, 'plan', { configurable: true, enumerable: true, get: () => last?.w?.line90?.plan ?? last?.plan ?? plan.get?.call(window.line90) ?? plan.value }); else Object.defineProperty(window.line90, 'plan', plan); } catch {} }
-  const passes = { get: k => k === 'train135' ? params.get(k) || last?.w?.line90?.plan?.train || (last && !last.w && !trains.pool ? key : null) : params.get(k), has: k => params.has(k) };
+  function lend(on) { if (!plan) return; try { if (on) Object.defineProperty(window.line90, 'plan', { configurable: true, enumerable: true, get: () => (last?.w === window ? null : last?.w?.line90?.plan) ?? last?.plan ?? plan.get?.call(window.line90) ?? plan.value }); else Object.defineProperty(window.line90, 'plan', plan); } catch {} }
+  const passes = { get: k => k === 'train135' ? params.get(k) || (last?.w === window ? null : last?.w?.line90?.plan?.train) || (last && (!last.w || solo) && !trains.pool ? key : null) : params.get(k), has: k => params.has(k) };
   // 乘客程式會把整份名單掛在班次上。本車的班次是車廂頁的東西：掛在自己的副本上，不然月台收掉以後還被它抓著
   function riders(b, cam, box) {
     const t = b.folk || b.t; if (crowdOf !== t || crowdBy !== b.plan) { crowdOf = t; crowdBy = b.plan; try { crowd = kit.install(T, b.folk || Object.create(t, { crowd135: { value: null, writable: true } }), out, inside, far, eye, passes); } catch (e) { crowd = null; console.warn('[車廂] 乘客', e); } }
@@ -153,6 +154,29 @@ export function createCabin({ T, kit, args, end, trip, me, trains, plain, film, 
     doorAt += clamp(door(b) - doorAt, -dt / 2, dt / 2); lend(true); riders(b, cam, box); lend(false);
     return true;
   }
+
+  // ── 手機只有這一頁：人走進車廂以後，同一頁換到下一站間接著開 ──
+  // 時刻、眼睛、車廂內與介面這時都是車包自己的了，只有窗外還畫月台這一站間：車包的鏡頭換算到這裡、對準剛才走進來的那扇門，
+  // 車開出去的途中把差的那一段還完。clear 以後兩邊畫面一樣，就換成車包自己的窗外（見 seat.js 的 go90）
+  let solo = null, far9 = null; // solo：月台這一站間的原點，以及車上那批人的名單。far9：眼睛現在在這條線的哪裡
+  function over() {
+    const { folk: f, plan: l } = last || {}; solo = { ...origin(), side: sided(), folk: f, plan: l, dwell: last?.st?.t }; drawn(); if (fade) unfade(); room(true);
+    car = { w: window }; last = fix = run = path = hold = blend = null; trains.dock = null; trains.hidden = key; rewind();
+  }
+  // to：要擺好的鏡頭。車還停著時就是車包自己的那一台，換過去以後是月台那一站間的
+  function carry(to) {
+    const b = read(), here = b?.t === line, cam = window.lean90.camera; if (!b) return false;
+    if (!fix) { const g = trains.gate(key, gate.s); if (g) gate = { ...g, d: gate.d }; fix = solve(b, gate); }
+    if (!run && !b.there && b.go > .02) run = { t: b.t, go: b.go };
+    trains.pin = here ? key : null; const g = trains.madeOf(key)?.group; if (g) g.visible = false;
+    weight = run ? 1 - ease((b.t === run.t ? b.go - run.go : 1e9) / spread()) : 1; const box = place(b, weight), rest = M().compose(V().copy(cam.position).add(b.off), cam.quaternion, ONE); // b.off：換到下一站間以後，兩段路的原點不同
+    box.multiply(b.base.clone().invert()).multiply(rest).decompose(to.position, to.quaternion, V()); // 車內視角的眼睛就是這台鏡頭；換到別的視角也照同一段差移過去
+    if (to !== cam) { to.fov = cam.fov; to.aspect = cam.aspect; to.near = cam.near; to.far = cam.far; to.updateProjectionMatrix(); } to.updateMatrixWorld();
+    far9 = along({ t: line, off: V() }, to.position, far9 ?? end.s);
+    if (here && b.st?.view === 'salon') { b.folk = solo.folk; b.plan = solo.plan; b.st = { ...b.st, t: solo.dwell ?? b.st.t }; eye.position.copy(b.np); eye.quaternion.copy(b.nq); eye.updateMatrixWorld(); lend(true); riders(b, to, null); lend(false); } // 還沒開車：同一批人站在原地
+    return true;
+  }
+
   function pose(back, cam) { return { p: V().copy(cam.position).applyMatrix4(back), q: Q().setFromRotationMatrix(back).multiply(cam.quaternion), fov: cam.fov }; }
   // 走得遠的車先轉向要走的方向，快到了才轉成最後看的方向
   const look = (w, end, k) => { eye.quaternion.copy(w.q); if (w.way.far) eye.quaternion.slerp(w.way.face(w.d), ease(w.d / 1.3)).slerp(end, ease((w.d - w.way.L + 1.9) / 1.8)); else eye.quaternion.slerp(end, k); };
@@ -309,7 +333,7 @@ gl_FragDepth=d;gl_FragColor=vec4(0.);`;
     get phase() { return phase; }, get inside() { return !!shut || phase === 'in' || phase === 'out' || phase === 'ride' || phase === 'near'; }, get on() { return phase !== 'off'; }, scene: inside, eye, N, draw, drawn, frame, stop, mine: (s, c) => phase !== 'off' && inView && s === inside && c === N,
     get shift() { return fix?.shift ?? 0; }, get weight() { return weight; }, get gate() { return gate; }, get moved() { return !!run; }, get car() { return last; }, 
     // 車已經開出這一站，兩邊的畫面一樣了：可以換成本車自己畫
-    get clear() { return phase === 'ride' && !!run && weight === 0 && head === clock && !!hold && (Math.abs(hold.at - end.s) > end.cap + 22 || last.t !== run.t); },
+    get clear() { return solo ? !!run && weight === 0 && (Math.abs(far9 - end.s) > end.cap + 22 || last.t !== run.t) : phase === 'ride' && !!run && weight === 0 && head === clock && !!hold && (Math.abs(hold.at - end.s) > end.cap + 22 || last.t !== run.t); },
     // 停妥、對準車門了，可以走出去
     get docked() { return phase === 'near' && at9; },
     // 交給車包的車內更新：門開多少、哪一側
@@ -323,6 +347,9 @@ gl_FragDepth=d;gl_FragColor=vec4(0.);`;
     // w 是已經備好、對到這一刻的本車：從這裡起照它的時刻走
     attach(w) { const was = car, old = last; car = { w }; last = null; const b = read(); if (!b) { car = was; return false; } if (old) blend = { t: 0, np: old.np, nq: old.nq, fov: old.fov }; rewind(); recall(b); fix = null; return true; },
     unlink() { want = 0; },
+    // 不用走完，直接站到車廂裡
+    land() { if (phase === 'in') path.d = path.way.L; },
+    over, carry,
     // 在車上：從本車接手畫面。k 是月台上看到的同一班車，還沒出現就先不給
     take(w, k) { car = { w }; last = null; key = k ?? null; const b = read(); if (!b) { car = key = null; return false; } gates = window.RideWindow.doors(inside, { position: b.np }, b.side); fix = run = path = null; rewind(); doorAt = b.door; phase = 'near'; show = want = 1; weight = 0; at9 = false; shut = null; young = 2; return true; },
     set key(k) { if (phase === 'near' && !key) key = k; }, get key() { return key; },

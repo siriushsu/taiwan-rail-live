@@ -137,7 +137,7 @@ async function relay(req, res, url, keep = false) {
   let hit = kept.get(url);
   if (!hit) {
     hit = await pull(url);
-    if (keep && hit.status === 200) {
+    if (keep && hit.status === 200 && !kept.has(url)) { // 同一個檔同時抓兩次時只算一次大小，不然久了會以為滿了、什麼都不留
       kept.set(url, hit); size += hit.body.length;
       for (const [key, old] of kept) { if (size < LIMIT) break; kept.delete(key); size -= old.body.length; }
     }

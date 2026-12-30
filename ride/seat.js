@@ -117,24 +117,33 @@
   const L = {
     'zh-TW': { cancel: '取消', link: '分享', with: '我在{s}月台，點連結就到', copied: '已複製分享連結', go: '到月台坐坐', behind: '身後', other: '另一座月台', cross: '去另一座月台', seat: '{s}月台', load: '正在走上月台', next: '下一班', to: '往 {s}', pass: '通過', stop: '停靠', soon: '即將進站', passing: '即將通過', here: '停靠中', left: '即將開車', min: '{n} 分後{x}', arr: '進站',
       up: '站起來', sit: '坐下', skip: '快轉下一班', on: '聲音開', off: '靜音', back: '回地圖', sim: '模擬時刻', now: '回到現在', none: '目前沒有接近的班次', tip: '拖曳轉頭。點地面或長椅就走過去。按住不放會一直往前走。', jump: '直接到', fail: '暫時走不上月台，請稍後再試。', view: '月台視角。左右鍵轉頭，上下鍵走路，加按 Shift 走快一點，空白鍵坐下或站起來，V 切換第三人稱，P 拍照，Esc 回地圖', no: '{n} 次',
-      zen: '放空模式', board: '上車', aboard: '直接上車', alight: '下車', alightNext: '下一站下車', alightAt: '在{s}下車', miss: '這班車暫時上不去，請再試一次。', boarding: '正在上車', hopon: '車門開著，走進去就能搭這班車。', hall: '去站廳', deck: '回月台', third: '第三人稱', first: '第一人稱', shot: '拍照', who: '換人', orbit: '拖曳可以繞著看，兩指或滾輪調整遠近。', aim: '按圓鈕拍照，兩指或滾輪可以拉近。', exit: '離開', snap: '按快門', face: '看鏡頭', nat: '自然', wave: '揮手', cheer: '歡呼', hair: '撥頭髮', plate: '放上站名牌', save: '下載照片', share: '存到相簿或分享', again: '再拍一張', bad: '這張沒拍成，請再按一次。', photo: '{s}的照片' },
+      zen: '放空模式', board: '上車', aboard: '直接上車', alight: '下車', alightNext: '下一站下車', alightAt: '在{s}下車', miss: '這班車暫時上不去，請再試一次。', boarding: '正在上車', hopon: '車門開著，走進去就能搭這班車。', hall: '去大廳', deck: '回月台', third: '第三人稱', first: '第一人稱', shot: '拍照', who: '換造型', done: '完成', person: '人物', top: '上衣', bottom: '褲子', glasses: '眼鏡', mask: '口罩', bag: '背包', nth: '第 {n} 位', own: '原來的', bare: '不戴', none9: '不背', worn: '這一位本來就戴著眼鏡。', orbit: '拖曳可以繞著看，兩指或滾輪調整遠近。', aim: '按圓鈕拍照，兩指或滾輪可以拉近。', exit: '離開', snap: '按快門', face: '看鏡頭', nat: '自然', wave: '揮手', cheer: '歡呼', hair: '撥頭髮', plate: '放上站名牌', save: '下載照片', share: '存到相簿或分享', again: '再拍一張', bad: '這張沒拍成，請再按一次。', photo: '{s}的照片' },
     en: { cancel: 'Cancel', link: 'Share', with: 'I am on the {s} platform. Open the link to join me.', copied: 'Link copied', go: 'Sit on the platform', behind: 'Behind you', other: 'Other platform', cross: 'Go to other platform', seat: '{s} platform', load: 'Walking up to the platform', next: 'Next', to: 'for {s}', pass: 'passing', stop: 'stopping', soon: 'Arriving', passing: 'About to pass', here: 'At the platform', left: 'Departing', min: '{x} in {n} min', arr: 'arriving',
       up: 'Stand', sit: 'Sit', skip: 'Next train', on: 'Sound on', off: 'Muted', back: 'Map', sim: 'Simulated time', now: 'Back to now', none: 'No trains nearby', tip: 'Drag to look. Tap the ground or a bench to walk there. Press and hold to keep walking.', jump: 'Skip walk', fail: 'The platform could not load. Please try again later.', view: 'Platform view. Left and right to turn, up and down to walk, Shift to go faster, space to sit or stand, V for third person, P for photos, Esc for the map', no: 'No. {n}',
-      zen: 'Ambient', board: 'Board', aboard: 'Board now', alight: 'Get off', alightNext: 'Get off at next stop', alightAt: 'Getting off at {s}', miss: 'Could not board this train. Please try again.', boarding: 'Boarding', hopon: 'The doors are open. Walk in to ride this train.', hall: 'Concourse', deck: 'Platform', third: 'Third person', first: 'First person', shot: 'Photo', who: 'Character', orbit: 'Drag to look around yourself. Pinch or scroll to move closer or farther.', aim: 'Press the round button to take a photo. Pinch or scroll to zoom.', exit: 'Exit', snap: 'Take photo', face: 'Face camera', nat: 'Natural', wave: 'Wave', cheer: 'Cheer', hair: 'Fix hair', plate: 'Add the station sign', save: 'Download photo', share: 'Save or share', again: 'Take another', bad: 'That photo did not work. Please try again.', photo: 'Photo at {s}' },
+      zen: 'Ambient', board: 'Board', aboard: 'Board now', alight: 'Get off', alightNext: 'Get off at next stop', alightAt: 'Getting off at {s}', miss: 'Could not board this train. Please try again.', boarding: 'Boarding', hopon: 'The doors are open. Walk in to ride this train.', hall: 'Concourse', deck: 'Platform', third: 'Third person', first: 'First person', shot: 'Photo', who: 'Outfit', done: 'Done', person: 'Person', top: 'Top', bottom: 'Trousers', glasses: 'Glasses', mask: 'Mask', bag: 'Bag', nth: 'Person {n}', own: 'Original', bare: 'None', none9: 'None', worn: 'This person already wears glasses.', orbit: 'Drag to look around yourself. Pinch or scroll to move closer or farther.', aim: 'Press the round button to take a photo. Pinch or scroll to zoom.', exit: 'Exit', snap: 'Take photo', face: 'Face camera', nat: 'Natural', wave: 'Wave', cheer: 'Cheer', hair: 'Fix hair', plate: 'Add the station sign', save: 'Download photo', share: 'Save or share', again: 'Take another', bad: 'That photo did not work. Please try again.', photo: 'Photo at {s}' },
     ja: { cancel: 'キャンセル', link: '共有', with: '{s}駅のホームにいます。リンクを開くと同じ場所に来られます。', copied: 'リンクをコピーしました', go: 'ホームで座って眺める', behind: '後ろ', other: '別のホーム', cross: '別のホームへ', seat: '{s}駅のホーム', load: 'ホームへ向かっています', next: '次の列車', to: '{s}行き', pass: '通過', stop: '停車', soon: 'まもなく到着', passing: 'まもなく通過', here: '停車中', left: 'まもなく発車', min: '{n}分後に{x}', arr: '到着',
       up: '立つ', sit: '座る', skip: '次の列車へ', on: '音あり', off: '消音', back: '地図へ', sim: 'シミュレーション時刻', now: '現在に戻る', none: '近づく列車はありません', tip: 'ドラッグで見回せます。床やベンチをタップすると、そこまで歩きます。長押しで歩き続けます。', jump: 'すぐ着く', fail: 'ホームを読み込めません。しばらくしてからもう一度お試しください。', view: 'ホーム視点。左右キーで見回す、上下キーで歩く、Shiftで速く歩く、スペースで座る・立つ、Vで三人称、Pで写真、Escで地図へ', no: '{n}号',
-      zen: '鑑賞', board: '乗車する', aboard: 'すぐ乗車', alight: '降りる', alightNext: '次の駅で降りる', alightAt: '{s}で降ります', miss: '乗車できませんでした。もう一度お試しください。', boarding: '乗車しています', hopon: 'ドアが開いています。中へ進むとこの列車に乗れます。', hall: '改札階へ', deck: 'ホームへ', third: '三人称', first: '一人称', shot: '写真', who: '人物変更', orbit: 'ドラッグで周りを見回せます。二本指かホイールで距離を変えられます。', aim: '丸いボタンで撮影します。二本指かホイールで拡大できます。', exit: '終了', snap: '撮影する', face: 'カメラ目線', nat: '自然', wave: '手を振る', cheer: 'バンザイ', hair: '髪を触る', plate: '駅名標を入れる', save: '写真を保存', share: '保存・共有', again: 'もう一枚', bad: '撮影できませんでした。もう一度お試しください。', photo: '{s}駅の写真' },
+      zen: '鑑賞', board: '乗車する', aboard: 'すぐ乗車', alight: '降りる', alightNext: '次の駅で降りる', alightAt: '{s}で降ります', miss: '乗車できませんでした。もう一度お試しください。', boarding: '乗車しています', hopon: 'ドアが開いています。中へ進むとこの列車に乗れます。', hall: '改札階へ', deck: 'ホームへ', third: '三人称', first: '一人称', shot: '写真', who: '着せ替え', done: '完了', person: '人物', top: '上着', bottom: 'ズボン', glasses: 'メガネ', mask: 'マスク', bag: 'リュック', nth: '{n}人目', own: '元の色', bare: 'なし', none9: 'なし', worn: 'この人はもともとメガネをかけています。', orbit: 'ドラッグで周りを見回せます。二本指かホイールで距離を変えられます。', aim: '丸いボタンで撮影します。二本指かホイールで拡大できます。', exit: '終了', snap: '撮影する', face: 'カメラ目線', nat: '自然', wave: '手を振る', cheer: 'バンザイ', hair: '髪を触る', plate: '駅名標を入れる', save: '写真を保存', share: '保存・共有', again: 'もう一枚', bad: '撮影できませんでした。もう一度お試しください。', photo: '{s}駅の写真' },
     ko: { cancel: '취소', link: '공유', with: '{s}역 승강장에 있어요. 링크를 열면 같은 자리로 와요.', copied: '링크를 복사했습니다', go: '승강장에 앉아 보기', behind: '뒤쪽', other: '다른 승강장', cross: '다른 승강장으로', seat: '{s}역 승강장', load: '승강장으로 가는 중', next: '다음 열차', to: '{s}행', pass: '통과', stop: '정차', soon: '곧 도착', passing: '곧 통과', here: '정차 중', left: '곧 출발', min: '{n}분 후 {x}', arr: '도착',
       up: '일어서기', sit: '앉기', skip: '다음 열차로', on: '소리 켬', off: '음소거', back: '지도', sim: '시뮬레이션 시각', now: '현재로', none: '다가오는 열차가 없습니다', tip: '드래그해서 둘러보세요. 바닥이나 벤치를 누르면 걸어갑니다. 길게 누르면 계속 걷습니다.', jump: '바로 가기', fail: '승강장을 불러올 수 없습니다. 잠시 후 다시 시도하세요.', view: '승강장 시점. 좌우 키로 둘러보고 상하 키로 걷고 Shift로 빨리 걷고 스페이스로 앉거나 일어서고 V로 3인칭, P로 사진, Esc로 지도로 돌아갑니다', no: '{n}호',
-      zen: '멍하니 보기', board: '승차', aboard: '바로 승차', alight: '내리기', alightNext: '다음 역에서 내리기', alightAt: '{s}에서 내립니다', miss: '승차하지 못했습니다. 다시 시도해 주세요.', boarding: '승차하는 중', hopon: '문이 열려 있습니다. 안으로 걸어가면 이 열차를 탈 수 있습니다.', hall: '대합실로', deck: '승강장으로', third: '3인칭', first: '1인칭', shot: '사진', who: '인물 변경', orbit: '드래그하면 주위를 돌며 볼 수 있습니다. 두 손가락이나 휠로 거리를 조절하세요.', aim: '둥근 버튼으로 촬영합니다. 두 손가락이나 휠로 확대할 수 있습니다.', exit: '나가기', snap: '촬영', face: '카메라 보기', nat: '자연스럽게', wave: '손 흔들기', cheer: '만세', hair: '머리 만지기', plate: '역명판 넣기', save: '사진 저장', share: '저장 또는 공유', again: '다시 찍기', bad: '촬영하지 못했습니다. 다시 시도하세요.', photo: '{s}역 사진' }
+      zen: '멍하니 보기', board: '승차', aboard: '바로 승차', alight: '내리기', alightNext: '다음 역에서 내리기', alightAt: '{s}에서 내립니다', miss: '승차하지 못했습니다. 다시 시도해 주세요.', boarding: '승차하는 중', hopon: '문이 열려 있습니다. 안으로 걸어가면 이 열차를 탈 수 있습니다.', hall: '대합실로', deck: '승강장으로', third: '3인칭', first: '1인칭', shot: '사진', who: '꾸미기', done: '완료', person: '인물', top: '상의', bottom: '바지', glasses: '안경', mask: '마스크', bag: '배낭', nth: '{n}번째 인물', own: '원래 색', bare: '없음', none9: '없음', worn: '이 인물은 원래 안경을 쓰고 있습니다.', orbit: '드래그하면 주위를 돌며 볼 수 있습니다. 두 손가락이나 휠로 거리를 조절하세요.', aim: '둥근 버튼으로 촬영합니다. 두 손가락이나 휠로 확대할 수 있습니다.', exit: '나가기', snap: '촬영', face: '카메라 보기', nat: '자연스럽게', wave: '손 흔들기', cheer: '만세', hair: '머리 만지기', plate: '역명판 넣기', save: '사진 저장', share: '저장 또는 공유', again: '다시 찍기', bad: '촬영하지 못했습니다. 다시 시도하세요.', photo: '{s}역 사진' }
   };
   const T = (k, v = {}) => ((L[typeof I18N_LANG === 'undefined' ? 'zh-TW' : I18N_LANG] || L['zh-TW'])[k] || k).replace(/\{(\w)\}/g, (_, x) => v[x] ?? '');
   const day = s => ((s % 86400) + 86400) % 86400, near = d => d > 43200 ? d - 86400 : d < -43200 ? d + 86400 : d;
   const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), station = (n, sys) => stationName(n, sys);
-  // 第三人稱與拍照時可以換的人物，編號見 ride/runtime/modules/people/real/people.mjs
-  const CAST = ['w2', 'h1', 'w1', 'h2', 'w3', 'h3', 'w4', 'h4', 'w5', 'h5', 'w6', 'h6', 'w7', 'h7', 'w8', 'h8', 'w9', 'h9'], POSES = ['', 'wave', 'cheer', 'hair'];
-  let cur = null, muted = false, who = CAST[0];
+  // 自己可以換的人物，編號見 ride/runtime/modules/people/real/people.mjs
+  // 頭像 faces.webp 一列 10 位，照這個順序排
+  const CAST = ['w2', 'h1', 'w1', 'h2', 'w3', 'h3', 'w4', 'h4', 'w5', 'h5', 'k1', 'h6', 'w6', 'h7', 'w7', 'h8', 'w8', 'h9', 'w9', 'k2'], POSES = ['', 'wave', 'cheer', 'hair'];
+  // 可以換的衣服顏色與配件：色碼與中英日韓的說法。人物自己戴著眼鏡的（SPECS）不能再戴一副
+  const SPECS = ['w3', 'w8', 'w9', 'h2', 'h6'], WEAR = {
+    top: [['#f0ebdf', '米白', 'Cream', '生成り', '크림색'], ['#9a9ea1', '灰', 'Grey', 'グレー', '회색'], ['#2c2f35', '黑', 'Black', '黒', '검정'], ['#2f4061', '深藍', 'Navy', '紺', '남색'], ['#4f76a8', '藍', 'Blue', '青', '파랑'], ['#3f7d6e', '綠', 'Green', '緑', '초록'], ['#76804f', '橄欖綠', 'Olive', 'オリーブ', '올리브색'], ['#d9a63c', '黃', 'Yellow', '黄', '노랑'], ['#b4513c', '磚紅', 'Brick red', 'れんが色', '벽돌색'], ['#d99a94', '粉紅', 'Pink', 'ピンク', '분홍'], ['#7d6a93', '紫', 'Purple', '紫', '보라']],
+    bottom: [['#24262c', '黑', 'Black', '黒', '검정'], ['#2f3c58', '深藍', 'Navy', '紺', '남색'], ['#5b7894', '牛仔藍', 'Denim', 'デニム', '데님색'], ['#85878a', '灰', 'Grey', 'グレー', '회색'], ['#b79f78', '卡其', 'Khaki', 'カーキ', '카키색'], ['#66503f', '咖啡', 'Brown', '茶', '갈색'], ['#5f6a4c', '軍綠', 'Army green', 'アーミーグリーン', '국방색'], ['#e3dac8', '米白', 'Cream', '生成り', '크림색']],
+    glasses: [['#2a2522', '黑框', 'Black', '黒', '검정'], ['#6b4426', '玳瑁', 'Tortoiseshell', 'べっ甲', '호피'], ['#8d8f92', '銀框', 'Silver', '銀', '은색'], ['#a83a32', '紅框', 'Red', '赤', '빨강']],
+    mask: [['#a9cfe0', '淺藍', 'Light blue', '水色', '하늘색'], ['#f1f1ee', '白', 'White', '白', '흰색'], ['#3a3c42', '黑', 'Black', '黒', '검정'], ['#e3c6cc', '粉紅', 'Pink', 'ピンク', '분홍']],
+    bag: [['#2f343d', '黑', 'Black', '黒', '검정'], ['#2b4a78', '藍', 'Blue', '青', '파랑'], ['#7a8b6f', '灰綠', 'Sage', 'セージ', '세이지색'], ['#6b5a48', '咖啡', 'Brown', '茶', '갈색'], ['#d8a531', '黃', 'Yellow', '黄', '노랑'], ['#c8604f', '紅', 'Red', '赤', '빨강']] };
+  let cur = null, muted = false, who = CAST[0], look = {};
   try { muted = localStorage.getItem('railisland:platform-muted') === '1'; const w = localStorage.getItem('railisland:platform-who'); if (CAST.includes(w)) who = w; } catch {}
+  try { const l = JSON.parse(localStorage.getItem('railisland:platform-look')) || {}; for (const k in WEAR) if (WEAR[k].some(c => c[0] === l[k])) look[k] = l[k]; } catch {}
 
   // ── 北捷：每班車接下來各站的到開時刻。位置由到站時間倒推，時間以官方為準 ──
   const bare = n => String(n || '').replace(/臺/g, '台').replace(/\s*[(（].*$/, ''); // 車站資料寫「左營(舊城)」「新城 (太魯閣)」，路線表寫左營、新城
@@ -250,7 +259,7 @@
   function rail(p, ahead) {
     cur.hits.clear();
     const out = [], now = cur.sim() + ahead, plain = n => String(n || '').replace(/臺/g, '台'), here = plain(p.name), beyond = p.after.map(plain); // 班表寫「臺北」，路線表寫「台北」
-    let T9 = null; try { T9 = cur.el.querySelector('iframe').contentWindow.RideSeat.trains; } catch {}
+    let T9 = null; try { T9 = cur.frame.contentWindow.RideSeat.trains; } catch {}
     for (const tr of state.trains || []) {
       if (tr.sys !== p.sys || tr._cancelled || tr.cancelled || tr.loop || isPlayTrain(tr)) continue;
       const i = tr.stops.findIndex(s => plain(s.name) === here); if (i < 0) continue;
@@ -450,7 +459,7 @@
   #seatPick b{font-size:26px;font-weight:900}#seatPick>span{margin-bottom:8px;font-size:15px}#seatPick button{display:flex;align-items:center;gap:12px;width:min(300px,100%);min-height:52px;padding:8px 16px;border:0;border-radius:12px;background:#fffdf6;color:#14293b;font:700 16px/1.3 inherit;font-family:inherit;text-align:left;cursor:pointer}
   #seatPick i{flex:none;min-width:34px;padding:5px 6px;border-radius:7px;background:var(--c);color:#fff;font:800 14px/1 system-ui,sans-serif;text-align:center}#seatPick .off{width:auto;margin-top:8px;min-height:44px;background:transparent;color:#fffdf6;border:1.5px solid rgba(255,253,246,.5)}#seatPick :focus-visible{outline:3px solid #f3b83f;outline-offset:2px}
   #seatRide iframe{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;transition:opacity 1.1s;pointer-events:none}
-  #seatRide.live iframe{opacity:1}#seatRide.live iframe.cut{opacity:0}
+  #seatRide.live iframe{opacity:1}#seatRide.live iframe.cut{opacity:0}#seatRide.hosted{z-index:2147480001;transition:opacity .35s,background-color 1.1s}#seatRide.hosted.live{background-color:transparent}
   /* 上下車：月台與車廂直接疊過去。thru 是正在跨過車門，介面先收起來；under 是還在車上，月台在底下備著 */
   #seatRide.thru :is(.plate,.foot,.side,.cam,.wait),#seatRide.under :is(.plate,.foot,.side,.cam,.wait){opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity .25s,visibility .25s}
   #seatRide.under{z-index:2147479999;opacity:1;transition:none;pointer-events:none}#seatRide.under iframe,#seatRide.swift iframe{transition:none}
@@ -493,7 +502,7 @@
   #seatRide .touch{outline:none}#seatRide button:focus-visible,#seatRide.kbd .touch:focus{outline:3px solid #f3b83f}
   #seatRide .side{position:absolute;right:calc(var(--sa-r) + 14px);top:calc(var(--sa-t) + 14px);display:flex;flex-direction:row-reverse;gap:2px;padding:4px;border-radius:16px;background:#fffdf6;box-shadow:0 4px 16px rgba(0,0,0,.24)}
   #seatRide .side button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:58px;min-height:52px;padding:3px 5px;border:0;border-radius:12px;background:transparent;color:#14293b;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
-  #seatRide .side button:hover{background:#eef1ec}#seatRide .side svg{width:21px;height:21px}#seatRide:not(.third) .side [data-do=who]{display:none}
+  #seatRide .side button:hover{background:#eef1ec}#seatRide .side svg{width:21px;height:21px}
   #seatRide .side{transition:opacity .7s,visibility .7s}#seatRide.quiet .side,#seatRide:not(.live) .side{opacity:0;visibility:hidden;pointer-events:none}
   /* 拍照 */
   #seatRide.photo :is(.plate,.foot,.side),#seatRide:not(.photo) .cam,#seatRide:not(.third) .cam .me{display:none}
@@ -508,10 +517,21 @@
   #seatRide .sheet canvas{display:block;max-width:min(100%,1100px);max-height:calc(100dvh - var(--sa-t) - var(--sa-b) - 160px);border-radius:5px}
   #seatRide .acts{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:100%}#seatRide .acts button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 18px;border:1px solid #c9d4db;border-radius:23px;background:transparent;color:#14293b;font:inherit;font-size:14.5px;font-weight:800;cursor:pointer}#seatRide .acts .main{border-color:#c8372d;background:#c8372d;color:#fff}
   #seatRide .acts [role=switch]{border-color:transparent;padding:0 8px}#seatRide .acts [role=switch] i{position:relative;width:38px;height:22px;border-radius:11px;background:#b9c5cc;transition:background .2s}#seatRide .acts [role=switch] i::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s}#seatRide .acts [aria-checked=true] i{background:#1b4a86}#seatRide .acts [aria-checked=true] i::after{transform:translateX(16px)}
-  @media(max-width:480px){#seatRide .side{flex-direction:column}#seatRide .opts button{padding:0 11px;font-size:13.5px}}
+  /* 換造型 */
+  #seatRide.fit :is(.plate,.foot,.side,.cam),#seatRide:not(.fit) .fitting{display:none}
+  #seatRide .fitting{position:absolute;left:50%;bottom:calc(var(--sa-b) + 12px);transform:translateX(-50%);width:min(660px,calc(100vw - var(--sa-l) - var(--sa-r) - 16px));box-sizing:border-box;padding:8px;border-radius:16px;background:#fffdf6;box-shadow:0 4px 20px rgba(0,0,0,.3)}
+  #seatRide .tabs{display:flex;align-items:center;gap:2px}#seatRide .tabs>div{display:flex;flex:1;gap:2px;min-width:0;overflow-x:auto;scrollbar-width:none}
+  #seatRide .tabs button{flex:none;min-width:46px;min-height:44.5px;padding:0 9px;border:0;border-radius:12px;background:transparent;color:#14293b;font:inherit;font-size:14.5px;font-weight:700;white-space:nowrap;cursor:pointer}#seatRide .tabs [aria-selected=true]{background:#14293b;color:#fffdf6}#seatRide .tabs [data-do=fitted]{color:#a92c23;font-weight:850}#seatRide .fitting button:focus-visible{outline-offset:-3px}
+  #seatRide .pick{display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:4px;height:136px;margin-top:6px;outline-offset:-3px}
+  #seatRide .pick.people{display:grid;grid-template-rows:repeat(2,66px);grid-auto-flow:column;grid-auto-columns:minmax(60px,1fr);justify-content:start;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
+  #seatRide .pick button{position:relative;box-sizing:border-box;border:0;background:transparent;color:#14293b;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;padding:0;border-radius:14px}
+  #seatRide .people button{overflow:hidden;background:#e4eae7}#seatRide .people i{position:absolute;left:50%;bottom:0;width:56px;height:60px;margin-left:-28px;background:url(./ride/runtime/modules/people/real/faces.webp) 0 0/560px 120px}
+  #seatRide .pick:not(.people) button{width:46px;height:46px}#seatRide .pick:not(.people) button i{position:absolute;inset:6px;border-radius:50%;background:var(--v);box-shadow:inset 0 0 0 1px rgba(20,41,59,.22)}#seatRide .pick:not(.people) .own{width:auto;min-width:58px;padding:0 12px}
+  #seatRide .pick [aria-checked=true]{box-shadow:inset 0 0 0 3px #14293b}#seatRide .pick:not(.people) [aria-checked=true]{border-radius:23px}#seatRide .pick p{align-self:center;margin:0;padding:0 16px;font-size:14.5px;text-align:center}
+  @media(max-width:480px){#seatRide .side{flex-direction:column}#seatRide .tabs button{min-width:44.5px;padding:0 7px;font-size:14px}#seatRide .opts button{padding:0 11px;font-size:13.5px}}
   @media(max-width:420px){#seatRide .tools button{min-width:0;width:calc((100vw - 38px)/var(--n,4))}#seatRide.hall .tools{--n:5}#seatRide.hall .tools button{padding:4px 2px;font-size:12px}#seatRide .line{padding:9px 14px}}
   @media(max-width:374px){#seatRide.hall .tools button{font-size:11px;letter-spacing:-.4px}}
-  @media(max-height:430px){#seatRide .foot,#seatRide .cam{bottom:calc(var(--sa-b) + 8px);gap:6px}#seatRide .tools button{flex-direction:row;min-height:44px}#seatRide .snap{width:62px;height:62px}#seatRide .sheet{flex-direction:row}#seatRide .sheet canvas{max-width:calc(100vw - var(--sa-l) - var(--sa-r) - 230px);max-height:calc(100dvh - var(--sa-t) - var(--sa-b) - 50px)}#seatRide .acts{flex-direction:column;width:auto}}
+  @media(max-height:430px){#seatRide .fitting{bottom:calc(var(--sa-b) + 6px);padding:6px}#seatRide .pick{height:58px;margin-top:2px;flex-wrap:nowrap;justify-content:safe center;overflow-x:auto}#seatRide .pick.people{grid-template-rows:56px}#seatRide .foot,#seatRide .cam{bottom:calc(var(--sa-b) + 8px);gap:6px}#seatRide .tools button{flex-direction:row;min-height:44px}#seatRide .snap{width:62px;height:62px}#seatRide .sheet{flex-direction:row}#seatRide .sheet canvas{max-width:calc(100vw - var(--sa-l) - var(--sa-r) - 230px);max-height:calc(100dvh - var(--sa-t) - var(--sa-b) - 50px)}#seatRide .acts{flex-direction:column;width:auto}}
   /* 放空（網站與 App 共用）：只留站名牌與下一班車，抬到放空那一排上面；閒置就全收 */
   body.ambient #seatRide :is(.tools,.side,.tip,.ride){display:none!important}
   body.ambient #seatRide .foot{bottom:calc(var(--zen-lift,96px) + 14px)}
@@ -526,25 +546,28 @@
   // off：從車上下來。under 是車還沒停，先在底下備著；pic 是手機用的，車門口那張畫面先留著，等 clear() 把車廂收掉才載月台
   // to：從同一站的另一座月台走過來，時刻接著走；want 是要去搭的那一班，停著的時候下方就寫它
   function open(id, off = null, to = null) {
-    const own = PLACES[id], turn = off?.turn || to?.turn, p = own && turn && !own.url.endsWith(turn) ? turned(own, turn) : own; if (cur || !p || !state.ready || !off && document.querySelector('#en1Ride.on')) return false;
+    const own = PLACES[id], turn = off?.turn || to?.turn, p = off?.stay ? off.stay.p : own && turn && !own.url.endsWith(turn) ? turned(own, turn) : own; if (cur || !p || !state.ready || !off && document.querySelector('#en1Ride.on')) return false;
     if (off === null && window.RideTransport?.platform?.(id, p.sys, station(p.name, p.sys) + '\n' + T('load'), null, to)) return true;
     const el = document.createElement('div'), title = station(p.name, p.sys);
     const card = !!window.RIDE_APP && !off; el.classList.toggle('app', card);
     el.id = 'seatRide'; el.lang = document.documentElement.lang; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', T('seat', { s: title }));
-    el.innerHTML = `<iframe title="${T('seat', { s: title })}" tabindex="-1" aria-hidden="true" allow="autoplay"></iframe><div class="touch" tabindex="0" role="application" aria-label="${T('view')}"></div>
+    const host = off?.stay?.frame || small() && !off?.under && window.RideTransport?.host?.(); // 手機：場景放在列車視角的外框裡，這一層只有字和按鈕。上車後同一頁接著開
+    el.innerHTML = `${host ? '' : `<iframe title="${T('seat', { s: title })}" tabindex="-1" aria-hidden="true" allow="autoplay"></iframe>`}<div class="touch" tabindex="0" role="application" aria-label="${T('view')}"></div>
       <div class="plate"><b></b><span class="clock"></span><button type="button" class="now">${T('now')}</button></div>
       <div class="foot"><div class="tip" role="status">${T('tip')}</div><div class="tools"><button type="button" data-do="pose"></button><button type="button" data-do="hall" hidden></button><button type="button" data-do="view"></button><button type="button" data-do="photo">${svg('shot')}<span>${T('shot')}</span></button><button type="button" data-do="skip">${svg('skip')}<span>${T('skip')}</span></button></div><button type="button" class="ride" data-do="board" hidden></button><button type="button" class="ride over" data-do="cross" hidden></button><button type="button" class="line"></button></div>
       <div class="side"><button type="button" data-do="back">${svg('back')}<span>${T('back')}</span></button><button type="button" data-do="sound"></button><button type="button" data-do="link">${svg('link')}<span>${T('link')}</span></button><button type="button" data-do="who">${svg('who')}<span>${T('who')}</span></button><button type="button" data-do="zen">${svg('zen')}<span>${T('zen')}</span></button></div>
       <div class="cam"><div class="tip" role="status">${T('aim')}</div><div class="opts"><button type="button" data-do="lens"></button><button type="button" data-do="gesture" class="me"></button><button type="button" data-do="face" class="me">${T('face')}</button><button type="button" data-do="who" class="me">${T('who')}</button></div>
         <div class="row"><button type="button" data-do="exit">${svg('exit')}<span>${T('exit')}</span></button><button type="button" data-do="snap" class="snap" aria-label="${T('snap')}"><i></i></button><button type="button" data-do="view"></button></div></div>
+      <div class="fitting" role="dialog" aria-label="${T('who')}"><div class="tabs"><div role="tablist">${['person', ...Object.keys(WEAR)].map(k => `<button type="button" role="tab" data-do="tab" data-tab="${k}">${T(k)}</button>`).join('')}</div><button type="button" data-do="fitted">${T('done')}</button></div><div class="pick" role="radiogroup"></div></div>
       <div class="flash"></div>
       <div class="print" role="dialog" aria-label="${T('photo', { s: title })}"><div class="sheet"><canvas role="img" aria-label="${T('photo', { s: title })}"></canvas><div class="acts"><button type="button" data-do="plate" role="switch"><i></i><span>${T('plate')}</span></button><button type="button" data-do="again">${T('again')}</button><button type="button" data-do="save" class="main"></button></div></div></div>
       <div class="wait"><b></b><span>${T('load')}</span><div class="bar"><i></i></div><button type="button" data-do="back">${T(card ? 'cancel' : 'back')}</button></div>`;
-    const $ = s => el.querySelector(s), frame = $('iframe'), touch = $('.touch'), ln = p.line && lineOf(p);
+    if (host) { host.title = T('seat', { s: title }); host.tabIndex = -1; host.setAttribute('aria-hidden', 'true'); el.classList.add('hosted'); }
+    const $ = s => el.querySelector(s), frame = host || $('iframe'), touch = $('.touch'), ln = p.line && lineOf(p);
     if (window.RIDE_APP && !RIDE_APP.zen) $('[data-do=zen]').remove(); // 舊版 App 沒有放空的那一排按鈕
     if (window.RIDE_APP && !navigator.share) $('[data-do=link]').remove(); // Android App 沒有系統的分享選單
     $('.plate b').textContent = $('.wait b').textContent = title; if (ln) el.style.setProperty('--c', ln.color); else el.style.setProperty('--c', '#1b4a86');
-    const rec = cur = { id, p, el, live: false, ahead: to?.ahead || 0, want: to?.want, lag: 0, shift: 0, jump: null, under: !!off?.under, courses: new Map(), tracks: new Map(), hits: new Map(), next: [], sim0: state.simSec, real0: performance.now(), focus: document.activeElement, seen: performance.now() };
+    const rec = cur = { id, p, el, frame, live: false, ahead: to?.ahead || 0, want: to?.want, lag: 0, shift: 0, jump: null, under: !!off?.under, courses: new Map(), tracks: new Map(), hits: new Map(), next: [], sim0: state.simSec, real0: performance.now(), focus: document.activeElement, seen: performance.now() };
     // 地圖的時刻照走。地圖停畫期間，待避與誤點也要逐秒推進，回去時才接得上
     rec.sim = () => rec.sim0 + (performance.now() - rec.real0) / 1000;
     const advance = () => {
@@ -562,7 +585,7 @@
     const BODY = { e200: 'e200-chukuang', e1000: 'pp-e1000' };
     const unitOf = key => { const w = world(), L = w.RideSeat.trains, c = (L.pool || L.state?.map)?.get(key), id = c?.model?.id; return !L.pool ? (c?.label || c?.run.named === 'blue-train') && (BODY[id] || id) : id === 'airportexpress' ? 'tymc-express' : w.core90.trip.fleet39?.id; };
     const leftOf = key => { const L = world().RideSeat.trains; if (L.pool) return L.pool.get(key)?.left; const b = L.state?.bodies?.find(b => b.key === key), o = b && L.feed.others().find(o => o.run.no === key); if (!o || o.hold) return; const sec = o.sec + b.shift, i = b.run.t.findIndex(t => t > sec); if (i > 0 && Math.abs(b.run.c[i] - b.run.c[i - 1]) < .5) return b.run.t[i] - sec; };
-    const spot = p.sys === 'tra_sched' ? stnInfo(p.name) : p.row ? state.trackLines.filter(l => l.sys === p.sys).flatMap(l => l.stations).find(s => s.name.replace(/臺/g, '台') === p.name) : ln?.stations.find(s => s.name === p.name), pos = { lon: spot.lon, lat: spot.lat };
+    const pos = spotOf(p);
     const feed = p.sys === 'tra_sched' ? window.RideFeed?.open(null, pos) : null;
     const list = () => { const was = cur; cur = rec; try { return (feed ? rail : p.row ? coach : metro)(p, rec.ahead - rec.lag); } finally { cur = was; } }; // 上車以後 cur 已經放掉，這裡還要再用一會兒
     rec.look = () => rec.next[0];
@@ -612,13 +635,21 @@
     }
     // 月台上的時間停在這一刻：跨進車門時才發現車廂還沒備好、車卻要關門了，或時鐘已經交給車上
     function freeze() { if (rec.still) return; send(performance.now(), 0); rec.still = true; rec.froze = performance.now(); }
+    // 手機直接上車：畫面暗一下，人就站在車廂裡了
+    async function board9(S) {
+      const nap = ms => new Promise(r => setTimeout(r, ms)); frame.style.transition = 'opacity .13s'; frame.classList.add('cut'); await nap(140);
+      if (!S.me.aboard) S.arrive(); for (let i = 0; i < 60 && S.cabin.phase === 'show'; i++) await nap(16);
+      S.cabin.land(); await nap(90); frame.classList.remove('cut'); await nap(140); frame.style.transition = '';
+    }
     // straight：不走過去，從現在的畫面直接疊到車廂裡
     async function ride(key, straight = false) {
       if (rec.gone) { rec.straight ||= straight; return; } if (cur !== rec) return;
       const b = berth(key), R = window.RideTransport, S = seat(); if (!b) return close();
       rec.gone = true; rec.key = key; rec.straight = straight; send(performance.now(), 1); R.unlock(); keys.clear(); hold(); el.classList.add('thru'); el.style.zIndex = 2147480001; // 蓋住地圖上「正在進入列車視角」的提示
       const wait = Object.assign(document.createElement('div'), { className: 'slow', textContent: T('boarding') }); wait.setAttribute('role', 'status'); el.append(wait); const slow = setTimeout(() => wait.classList.add('on'), straight ? 1600 : 9000);
-      if (!straight) await fit(key); if (cur !== rec) return;
+      if (straight && host) freeze(); // 手機直接上車也留在同一頁：車先停著等
+      if (!straight || host) await fit(key); if (cur !== rec) return;
+      const on = host && R.adopt(frame, hitOf(b), b.sec, p.name, b.sec == null ? 0 : rec.ahead).then(ok => ok && S.onward(key)); let same = null; // 手機：下一站間現在就開始備，人走進車廂時車子等著開
       let landed = false; const there = () => landed || rec.straight || !!seat()?.me.aboard || rec.back, eye = { fov: S.me.fov, ms: straight ? 1100 : 1700 }, nap = ms => new Promise(r => setTimeout(r, ms)); let pic = null, veil = null;
       const door = { eye, carry: !straight && !small() && !!S.cabin?.enter(key, S.me.path?.at(-1)?.[0] ?? S.me.s), gate: async f => {
         const wait = () => { door.carry = false; try { const W = f.contentWindow.RideWindow, b = W.berth(); W.walk({ side: b?.side || f.contentWindow.core90.trip.style.to.side || 1, way: 1, ...eye, hold: true }); } catch {} }; // 接不上：照舊先站在門口，等一下直接疊過去
@@ -629,11 +660,13 @@
       } };
       if (small()) { // 手機：走到門口的那張畫面留著，月台收掉以後才載車廂
         // 走進車廂站定以後才留住畫面：等一下車廂那一頁載好，接的是同一個位置、同一個方向
-        const inside = !straight && !!S.cabin?.enter(key, S.me.path?.at(-1)?.[0] ?? S.me.s); if (inside) door.eye = null;
+        const inside = (!straight || !!host) && !!S.cabin?.enter(key, S.me.path?.at(-1)?.[0] ?? S.me.s); if (inside) door.eye = null;
         while (!there() && cur === rec) await nap(50);
+        if (host && inside && rec.straight && !rec.back && cur === rec) await board9(S);
         for (let i = 0; inside && i < 300 && S.cabin.phase !== 'ride' && !rec.back && cur === rec; i++) await nap(16);
-        landed = true; pic = rec.back ? null : await still(world()); if (cur !== rec) return; if (inside) pic?.classList.add('calm'); if (pic) { frame.after(pic); await nap(60); } freeze(); frame.src = 'about:blank';
-        Object.assign(el.style, { transition: 'none', opacity: .985 }); // 完全蓋住的話，底下的車廂要到淡開那一刻才第一次畫，會停一下、整段淡化就沒了；留一點點透明，讓它先畫好
+        landed = true; if (on && inside && S.cabin.phase === 'ride' && !rec.back && cur === rec) { const late = setTimeout(freeze, 60); if (await Promise.race([on, nap(9000)]) && S.cabin.phase === 'ride' && !S.cabin.moved && !rec.back && cur === rec) same = frame; clearTimeout(late); } // 還沒交代完就先讓車停著等
+        if (!same) { pic = rec.back ? null : await still(world()); if (cur !== rec) return; if (inside) pic?.classList.add('calm'); if (pic) { touch.before(pic); await nap(60); } freeze(); if (host) { el.classList.remove('live'); R.unhost(frame); } else frame.src = 'about:blank';
+          Object.assign(el.style, { transition: 'none', opacity: .985 }); } // 完全蓋住的話，底下的車廂要到淡開那一刻才第一次畫，會停一下、整段淡化就沒了；留一點點透明，讓它先畫好
       }
       if (b.sec != null) {
         if (b.tr) rec.from = at(); freeze(); const from = state.simSec; setSimSec(day(b.sec)); if (b.tr) { plan(b); setSimSec(day(settle(b))); } if (b.train) { const late = liveDelaySec(b.train); if (late) setSimSec(day(b.sec + late)); }
@@ -647,6 +680,7 @@
       if (b.train) setFollow(b.train, false, false, { keepNow: true }); else setFreqFollow(hitOf(b)); if (b.sec != null) plan(b);
       for (let i = 0; i < 40 && !R.canEnter() && !rec.back; i++) await nap(100);
       const push = pic && new DOMMatrix(getComputedStyle(pic).transform).a;
+      if (same) { door.same = same; if (!S.ride()) { close(); return; } }
       const ok = !rec.back && await R.enter('salon', Object.assign(door, pic && pack(pic), { zoom: push || 1 }));
       clearTimeout(slow); wait.classList.remove('on');
       if (!ok && !rec.back && !small() && cur === rec) { // 沒上成：人還在月台上
@@ -654,9 +688,9 @@
         veil?.show(); seat().cabin?.stop(); const m = seat().me; m.aboard = null; m.path = null; seat().go(m.s, m.j < 1 ? 1.4 : m.j - 1.2); show(); hint($('.foot'), 'miss'); return;
       }
       if (!ok) { veil?.show(); leave(rec); gone(rec); return; }
-      if (veil) { el.style.zIndex = 2147479999; carrying = rec; } else { await smooth(); R.door(1); }
+      if (same) { carrying = rec; rec.stay = () => false; el.remove(); } else if (veil) { el.style.zIndex = 2147479999; carrying = rec; } else { await smooth(); R.door(1); }
       state.t0 = performance.now(); // 地圖停畫了好一陣子，不歸零的話它會把這段時間一次補上，再被車廂拉回來，前後車整個重排兩次
-      rec.off(); rec.sound?.stop(); cur = null; if (veil) { onboard(); await ferry(veil); return; } rec.live = false; gone(rec, rec.straight ? 420 : 260, small() ? 0 : 2600); onboard();
+      rec.off(); rec.sound?.stop(); cur = null; if (same) { onboard(); await along(); return; } if (veil) { onboard(); await ferry(veil); return; } rec.live = false; gone(rec, rec.straight ? 420 : 260, small() ? 0 : 2600); onboard();
     }
 
     // 月台接著走。只有發車時刻的線，月台與車廂各自補停靠時段，同一班車會差幾秒到一分多鐘：上車後月台照自己原本的時刻，不跟著車廂的時鐘跳過去
@@ -672,6 +706,15 @@
     };
     if (off?.clear) meet(off.since);
 
+    // 手機：同一頁接著開。窗外換成下一站間以前，月台上的人車照走
+    async function along() {
+      const R = window.RideTransport; let was = performance.now(), tick = 0; thaw();
+      while (R.snapshot()?.frame === frame && seat()?.leaving) {
+        await new Promise(r => requestAnimationFrame(r)); const now = performance.now(), dt = Math.min(.1, (now - was) / 1000); was = now;
+        rec.slack = Math.max(0, (rec.slack || 0) - dt * .3); rec.sim0 = state.simSec - rec.slack; rec.real0 = now; feed?.work(2); if (now - tick > 250) { tick = now; send(now, 1); }
+      }
+      rec.live = false; carrying = null;
+    }
     // 人已經在車廂裡：車廂和窗外繼續由月台這一頁畫，直到車開進兩邊畫面一樣的路段，再把車廂自己的畫面疊上來
     async function ferry(veil) {
       const R = window.RideTransport, S = seat(), on = () => R.snapshot()?.frame === veil.frame; let was = performance.now(), tick = 0;
@@ -837,6 +880,24 @@
       const a = document.createElement('a'), u = URL.createObjectURL(file); a.href = u; a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 2e4);
     }
     const next = (list, x) => list[(list.indexOf(x) + 1) % list.length];
+    // ── 換造型：人物、衣服顏色、配件。點了馬上換在身上，關掉回到原本的視角 ──
+    const garb = { on: false, tab: 'person' }, lang = Math.max(0, ['zh-TW', 'en', 'ja', 'ko'].indexOf(typeof I18N_LANG === 'undefined' ? 'zh-TW' : I18N_LANG));
+    function fitting(on = !garb.on) {
+      const s = seat(); if (on === garb.on || !s || on && (!rec.live || rec.jump || rec.gone || s.boarding)) return; garb.on = on; el.classList.toggle('fit', on);
+      if (on) { tab(garb.tab); s.fit($('.fitting').offsetHeight / innerHeight + .03); } else { s.fit(0); if (!cam.on) show(); }
+      modes(); (on ? $('.tabs [aria-selected=true]') : touch).focus({ preventScroll: true });
+    }
+    function tab(k) {
+      garb.tab = k; for (const b of el.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === k));
+      const box = $('.pick'), item = (v, name, on, inside, own) => `<button type="button" role="radio" data-do="put" data-v="${v}" aria-label="${name}" title="${name}" aria-checked="${on}"${own ? ' class="own"' : ''}>${inside}</button>`; box.className = 'pick' + (k === 'person' ? ' people' : ''); box.setAttribute('aria-label', T(k));
+      if (k === 'person') { box.innerHTML = CAST.map((id, i) => item(id, T('nth', { n: i + 1 }), id === who, `<i style="background-position:${-56 * (i % 10)}px ${-60 * Math.floor(i / 10)}px"></i>`)).join(''); box.querySelector('[aria-checked=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }
+      else if (k === 'glasses' && SPECS.includes(who)) box.innerHTML = `<p>${T('worn')}</p>`;
+      else { const none = T(k === 'bag' ? 'none9' : k === 'glasses' || k === 'mask' ? 'bare' : 'own'); box.innerHTML = item('', none, !look[k], none, true) + WEAR[k].map(c => item(c[0], c[1 + lang], look[k] === c[0], `<i style="--v:${c[0]}"></i>`)).join(''); }
+    }
+    function put(b) {
+      const v = b.dataset.v, s = seat(); if (garb.tab === 'person') keep('platform-who', who = v); else { look = { ...look, [garb.tab]: v || undefined }; keep('platform-look', JSON.stringify(look)); }
+      if (s) { s.me.who = who; s.me.wear = look; } for (const x of $('.pick').children) x.setAttribute('aria-checked', String(x === b));
+    }
 
     // ── 每格 ──
     let last = performance.now(), stepAt = 0;
@@ -871,7 +932,8 @@
         else if (w.RideSeat.eta < (small() ? 1.8 : 3.4)) ride(w.RideSeat.boarding); // 剩最後幾步：車廂先對好位置，走到門口剛好接上
       }
       prepare(now); suit(now);
-      if (cam.on) lens(); else if (!el.classList.contains('quiet') && now > quiet && !el.querySelector(':is(.tools,.plate,.side) :focus-visible')) { el.classList.add('quiet'); $('.tip').classList.remove('on'); if (state.ambient) window.RIDE_APP?.zen?.(); }
+      if (garb.on && state.ambient) fitting(false); // 進放空就收掉換造型，不跟下面那排疊在一起
+      if (cam.on) lens(); else if (!garb.on && !el.classList.contains('quiet') && now > quiet && !el.querySelector(':is(.tools,.plate,.side) :focus-visible')) { el.classList.add('quiet'); $('.tip').classList.remove('on'); if (state.ambient) window.RIDE_APP?.zen?.(); }
     }
 
     // ── 手與鍵盤 ──
@@ -888,14 +950,14 @@
         const t = state.clockAtNow && Math.abs(rec.ahead) <= 1 ? '' : '&t=' + fmtHM(Math.floor(day(at()) / 60) * 60);
         shareLink(PUBLIC_SHARE_BASE + '?platform=' + encodeURIComponent(codeOf(id, p)) + t, T('with', { s: title }), () => hint($('.foot'), 'copied'));
       }, sound() { muted = !muted; try { localStorage.setItem('railisland:platform-muted', muted ? '1' : '0'); } catch {} rec.sound?.set(!muted); voice(); },
-      zen: () => window.ZenMenu?.start('platform'), view, photo: () => photo(true), exit: () => photo(false), snap, again: () => { print(null); $('.snap').focus({ preventScroll: true }); }, save,
+      zen: () => { fitting(false); window.ZenMenu?.start('platform'); }, view, photo: () => photo(true), exit: () => photo(false), snap, again: () => { print(null); $('.snap').focus({ preventScroll: true }); }, save,
       plate() { cam.plate = !cam.plate; keep('platform-photo-plate', cam.plate ? '1' : '0'); compose(); },
-      who() { const s = seat(); if (s) { who = s.me.who = next(CAST, s.me.who); keep('platform-who', who); } },
+      who: () => fitting(true), fitted: () => fitting(false), tab: b => tab(b.dataset.tab), put,
       gesture() { const s = seat(); if (s) { s.me.pose = next(POSES, s.me.pose); modes(); } }, face() { const s = seat(); if (s) { s.face(); modes(); } },
       lens() { const s = seat(); if (s) { const z = s.view.lens; s.view.lens = z < 1.95 ? 2 : z < 2.95 ? 3 : 1; lens(); } } };
     touch.addEventListener('pointerdown', e => { if (e.button) return; hands.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (hands.size === 2) { pinch = spread(); if (down) { down.far = down.two = true; down.walk = false; hold(); try { touch.setPointerCapture(e.pointerId); } catch {} } } if (down) return; down = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), far: false }; try { touch.setPointerCapture(e.pointerId); } catch {} seat()?.fling(false); rec.sound?.wake();
-      const d = down; d.wait = setTimeout(() => { if (down !== d || d.far || cam.on || !rec.live || state.ambient) return; d.walk = true; hold(); $('.tip').classList.remove('on'); }, seat()?.seated ? 600 : 300); }); // 按住不動：一直往眼前的方向走，手指移動就轉向；坐著時按久一點才站起來
+      const d = down; d.wait = setTimeout(() => { if (down !== d || d.far || cam.on || garb.on || !rec.live || state.ambient) return; d.walk = true; hold(); $('.tip').classList.remove('on'); }, seat()?.seated ? 600 : 300); }); // 按住不動：一直往眼前的方向走，手指移動就轉向；坐著時按久一點才站起來
     touch.addEventListener('pointermove', e => {
       const f = hands.get(e.pointerId); if (f) { f.x = e.clientX; f.y = e.clientY; }
       if (hands.size === 2) { const d = spread(); if (pinch > 20 && d > 20) seat()?.zoom(d / pinch); pinch = d; if (e.pointerId === down?.id) { down.x = e.clientX; down.y = e.clientY; } return; } // 兩指：遠近
@@ -908,6 +970,7 @@
     const lift = e => {
       hands.delete(e.pointerId); if (!down || e.pointerId !== down.id) return; const d = down; down = null; clearTimeout(d.wait); touch.classList.remove('drag'); if (d.walk) { hold(); return; } if (d.far && !d.two) seat()?.fling(e.type === 'pointerup');
       if (d.far || e.type !== 'pointerup' || performance.now() - d.t > 700) return;
+      if (garb.on) return fitting(false); // 點面板外面就關掉
       if (state.ambient) { if (el.classList.contains('quiet')) show(); else quiet = 0; return; } // 放空：點一下只收放按鈕，人坐著不動
       if (!cam.on && seat()?.seated && el.classList.contains('quiet')) { show(); return; } // 坐著、按鈕淡掉的時候：第一下只叫回按鈕，不站起來
       const hit = seat()?.tap(d.x, d.y); if (hit?.board) window.RideTransport?.unlock();
@@ -918,20 +981,20 @@
     touch.addEventListener('pointerup', lift); touch.addEventListener('pointercancel', lift);
     touch.addEventListener('wheel', e => { e.preventDefault(); if (!e.ctrlKey || seat()?.view.third || cam.on) seat()?.zoom(Math.exp(-clamp(e.deltaY, -120, 120) * (e.ctrlKey ? .01 : .0018))); }, { passive: false });
     touch.addEventListener('contextmenu', e => e.preventDefault());
-    el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.do) { if (!cam.on) show(); act[b.dataset.do](); } else if (b.classList.contains('now')) real(); else if (b.classList.contains('line')) el.classList.contains('quiet') ? show(8000) : (quiet = 0); });
+    el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.do) { if (!cam.on) show(); act[b.dataset.do](b); } else if (b.classList.contains('now')) real(); else if (b.classList.contains('line')) el.classList.contains('quiet') ? show(8000) : (quiet = 0); });
     el.addEventListener('focusin', e => { if (e.target.closest('.tools,.plate,.side')) show(); });
     const key = e => {
       if (rec.under || window.ZenMenu?.busy) return; // 還在車上，或上面開著放空選單、播放器
       if (e.type === 'keyup') { keys.delete(e.code); hold(); return; }
       if (rec.gone && e.key !== 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); return; }
-      if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (cam.shot) act.again(); else if (cam.on) photo(false); else if (state.ambient && window.ZenMenu) ZenMenu.leave(); else act.back(); return; }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (cam.shot) act.again(); else if (garb.on) fitting(false); else if (cam.on) photo(false); else if (state.ambient && window.ZenMenu) ZenMenu.leave(); else act.back(); return; }
       if (e.key === 'Tab') { // 焦點留在這一層
-        const all = [...(cam.shot ? $('.print') : el).querySelectorAll('.touch,button')].filter(b => b.offsetParent && getComputedStyle(b).display !== 'none'); show(); const i = all.indexOf(document.activeElement), n = all[(i + (e.shiftKey ? -1 : 1) + all.length) % all.length]; e.preventDefault(); el.classList.add('kbd'); n?.focus(); return;
+        const all = [...(cam.shot ? $('.print') : garb.on ? $('.fitting') : el).querySelectorAll('.touch,button')].filter(b => b.offsetParent && getComputedStyle(b).display !== 'none'); show(); const i = all.indexOf(document.activeElement), n = all[(i + (e.shiftKey ? -1 : 1) + all.length) % all.length]; e.preventDefault(); el.classList.add('kbd'); n?.focus(); return;
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const b = (e.code === 'Space' || e.code === 'Enter') && e.target.closest?.('#seatRide button');
       if (b) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) b.click(); return; } // 地圖頁也有空白鍵的快捷鍵，所以自己觸發
-      if (cam.shot) return;
+      if (cam.shot) return; if (garb.on) { e.stopImmediatePropagation(); return; }
       if (e.code === 'KeyV' && !e.repeat) { e.preventDefault(); view(); return; }
       if (e.code === 'KeyP' && !e.repeat) { e.preventDefault(); photo(); return; }
       if (cam.on && (e.code === 'Space' || e.code === 'Enter') && !e.target.closest?.('button')) { e.preventDefault(); if (!e.repeat) snap(); return; }
@@ -940,29 +1003,31 @@
     };
     const blur = () => { keys.clear(); if (down) down.walk = false; hold(); };
     const vis = () => { if (document.hidden) rec.sound?.ac?.suspend().catch(() => {}); else { rec.sound?.wake(); last = performance.now(); } };
-    rec.undo = () => cam.shot ? (act.again(), true) : cam.on ? (photo(false), true) : false; // App 的返回鍵：先收照片與拍照模式
+    rec.undo = () => cam.shot ? (act.again(), true) : garb.on ? (fitting(false), true) : cam.on ? (photo(false), true) : false; // App 的返回鍵：先收照片、換造型與拍照模式
     rec.on = () => { addEventListener('keydown', key, true); addEventListener('keyup', key, true); addEventListener('blur', blur); document.addEventListener('visibilitychange', vis); }; rec.on();
     rec.off = () => { removeEventListener('keydown', key, true); removeEventListener('keyup', key, true); removeEventListener('blur', blur); document.removeEventListener('visibilitychange', vis); };
 
     // ── 進場 ──
     const begun = () => { rec.sound = sound(p); rec.sound.wake(); voice(); touch.focus({ preventScroll: true }); }; if (!off) begun(); else voice();
-    if (off?.under) el.classList.add('under'); if (off?.pic) { el.classList.add('in', 'thru', 'swift'); el.style.transition = 'none'; el.style.zIndex = 2147480001; frame.after(off.pic); }
+    if (off?.under) el.classList.add('under'); if (off?.pic) { el.classList.add('in', 'thru', 'swift'); el.style.transition = 'none'; el.style.zIndex = 2147480001; touch.before(off.pic); }
     document.body.append(el); if (!off) requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));
-    const wx = window.RideBridge?.weather?.(pos), s = day(at()), hms = [s / 3600, s / 60 % 60, s % 60].map(x => String(Math.floor(x)).padStart(2, '0')).join(':');
-    const q = new URLSearchParams({ seat: p.auto ? 'any' : id, tw1at: `${window.RideBridge?.date?.() || new Date().toISOString().slice(0, 10)}T${hms}`, tw1lat: pos.lat.toFixed(4), tw1lon: pos.lon.toFixed(4) });
-    if (wx) q.set('tw1wx', `rain:${wx.rain},fog:${wx.fog},cloud:${wx.cloud}`);
-    const clear = off?.clear ? off.clear() : to?.clear; if (clear) clear.then(() => { if (cur === rec) frame.src = p.url + '&' + q; }); else frame.src = p.url + '&' + q;
+    const load = () => { frame.src = p.url + '&' + asks(p, id, pos, day(at())); };
+    if (off?.stay) off.stay.go = off.stay.enter().then(() => true, e => { console.warn('[月台] 同一頁下車', e); return false; }); else { const clear = off?.clear ? off.clear() : to?.clear; if (clear) clear.then(() => { if (cur === rec) load(); }); else load(); }
     const lost = () => { if (cur !== rec) return; if (off) { rec.failed = true; off.pic?.remove(); el.classList.remove('thru'); if (rec.under) return; } $('.wait span').textContent = T('fail'); $('.wait .bar').hidden = true; rec.failed = true; };
     (async () => {
-      const t0 = performance.now(); let w;
+      let t0 = performance.now(), w;
       feed?.look();
+      if (off?.stay) { // 同一頁接著當月台；不成就照原本的重新載入
+        const ok = await Promise.race([off.stay.go, new Promise(r => setTimeout(r, 2e4))]);
+        if (cur !== rec) return; if (!ok) { console.warn('[月台] 改成重新載入'); off.stay = null; load(); await new Promise(r => setTimeout(r, 200)); t0 = performance.now(); }
+      }
       while (!(w = world())?.RideSeat) { if (cur !== rec) return; if (performance.now() - t0 > 6e4 || w?.rideFailed) return lost(); await new Promise(r => setTimeout(r, 80)); }
       // 等場景的時候先把附近的班次備好
       const busy = setInterval(() => feed?.work(8), 40);
-      try { if (w.RideSeat.me) w.RideSeat.me.who = who; await w.RideSeat.ready; } catch { clearInterval(busy); return lost(); }
+      try { if (w.RideSeat.me) Object.assign(w.RideSeat.me, { who, wear: look }); await w.RideSeat.ready; } catch { clearInterval(busy); return lost(); }
       clearInterval(busy); if (cur !== rec) return;
       if (!feed) w.RideSeat.trains.source = () => rec.still || cur !== rec && carrying !== rec ? rec.cars || [] : rec.cars = list().cars;
-      w.RideSeat.me.who = who; modes();
+      Object.assign(w.RideSeat.me, { who, wear: look }); modes();
       if (!off && state.mode === 'sched') updateBlockHolds(); // 全台的股道第一次算要半秒多，趁畫面還蓋著先算，不要卡在走進車門的時候
       // 換月台要重新載入，台鐵多半只停半分鐘：等載入好就會錯過要搭的那班時，從按下去那一刻接著走
       if (to?.want) { const late = near(day(at()) - to.at); if (late > 1 && late < 180 && to.left < late + 20) rec.ahead -= late; }
@@ -976,7 +1041,7 @@
     async function step(land) {
       const S = seat(), nap = ms => new Promise(r => setTimeout(r, ms)), same = h => off.train ? h.train === off.train : h.tr ? h.tr === off.hit?.tr : h.vehicleId === off.hit?.vehicleId;
       rec.awake = true; S.asleep = false; feed?.look(); env(performance.now(), true); let key = null, own = true;
-      for (let i = 0; i < 50 && cur === rec; i++) { send(performance.now(), 1); key = [...rec.hits].find(([, h]) => same(h))?.[0]; if (key && S.trains) S.trains.aboard = key; if (key && (S.trains?.doorsAt?.(key) || []).length && S.trains.list.find(c => c.key === key)?.open > .5) break; await nap(50); }
+      for (let i = 0; i < 50 && cur === rec; i++) { send(performance.now(), 1); key = [...rec.hits].find(([, h]) => same(h))?.[0]; if (key && S.trains) S.trains.aboard = key; if (key && (S.trains?.doorsAt?.(key) || []).length && S.trains.madeOf(key)?.cars.some(c => c.object.visible) && S.trains.list.find(c => c.key === key)?.open > .5) break; await nap(50); } // 車身剛載好、還沒擺上軌道時，量不到車門在哪
       own = rec.next.find(n => n.key === key)?.own ?? true; if (land) await land(); if (cur !== rec) return;
       if (off.pic && off.look) await fit(key); if (cur !== rec) return;
       const sat = off.pic && off.look && S.cabin?.sit(key, (own ? 1 : -1) * (off.s || 0), off.look, off.since); // 手機：先坐回剛才在車廂裡的位置，換上活的畫面再走出去
@@ -996,6 +1061,13 @@
   // 剛換好場景會頓一兩下，等畫面順了再淡，不然淡到一半的那幾格會被吃掉
   const smooth = async () => { let last = performance.now(), ok = 0; for (let i = 0; i < 24 && ok < 3; i++) { await new Promise(r => requestAnimationFrame(r)); const t = performance.now(); ok = t - last < 40 ? ok + 1 : 0; last = t; } };
   const small = () => matchMedia('(pointer:coarse)').matches || navigator.deviceMemory < 4;
+  const spotOf = p => { const { lon, lat } = p.sys === 'tra_sched' ? stnInfo(p.name) : p.row ? state.trackLines.filter(l => l.sys === p.sys).flatMap(l => l.stations).find(s => s.name.replace(/臺/g, '台') === p.name) : lineOf(p)?.stations.find(s => s.name === p.name); return { lon, lat }; };
+  // 月台那一頁要的網址參數：哪一站、幾點、天氣
+  function asks(p, id, pos, s) {
+    const wx = window.RideBridge?.weather?.(pos), hms = [s / 3600, s / 60 % 60, s % 60].map(x => String(Math.floor(x)).padStart(2, '0')).join(':');
+    const q = new URLSearchParams({ seat: p.auto ? 'any' : id, tw1at: `${window.RideBridge?.date?.() || new Date().toISOString().slice(0, 10)}T${hms}`, tw1lat: pos.lat.toFixed(4), tw1lon: pos.lon.toFixed(4) });
+    if (wx) q.set('tw1wx', `rain:${wx.rain},fog:${wx.fog},cloud:${wx.cloud}`); return q;
+  }
   let carrying = null; // 人已經上車、畫面還由月台那一頁代畫的那一次
   // 車廂頁的畫面收起來，只留上面的字和按鈕，底下露出月台那一頁。hide 立刻收，close 慢慢淡掉，open 慢慢疊回來，show 全部復原
   function curtain(frame) {
@@ -1029,10 +1101,24 @@
   function onboard() {
     const R = window.RideTransport, ov = document.getElementById('en1Ride'), b = document.createElement('button'), plain = bare; if (!ov) return;
     document.getElementById('srOff')?.remove(); b.type = 'button'; b.id = 'srOff'; b.hidden = true; ov.append(b);
-    let want = null, made = null, busy = false, paused = false;
+    let want = null, made = null, busy = false, paused = false, stay = null;
+    // 手機：放不下第二頁。行駛途中在同一頁的背後備一份月台用的，停妥以後換過去就走出去，不必重新載入（見 modules/seat/seat.js）
+    function stage(a) {
+      const f = a.s.frame, w = f.contentWindow, core = w.core90, t = core?.trip; if (!t || core.changing || w.trip23?.seeking || w.RideSeat?.leaving || window.RideQuality?.lite) return;
+      if (stay) { if (stay.w === w && !w.RideGuest?.lost && stay.trip === t) return; unstage(); }
+      const base = PLACES[want]; if (plain(t.b.name) !== plain(base.name) || core.t > t.duration + 6) return; // 只備最後這一個站間
+      const via = `line=${t.id}&stop=${core.leg}`, on = base.url.match(PACK)?.[0] === via, p = on ? base : turned(base, via); if (!on && p === base) return;
+      if (!on && base.sys !== 'tra_sched') { p.back = /-b&/.test(via); if (!base.after) delete p.after; }
+      stay = { w, frame: f, trip: t, p, since: performance.now(), ok: null }; const mine = stay, src = [...w.document.scripts].find(s => /\/seat\/seat\.js/.test(s.src))?.src, tag = w.document.createElement('script'); if (!src) { stay.ok = false; return; }
+      w.seat9 = p.url.split('?')[1] + '&' + asks(p, want, spotOf(p), day(state.simSec)); tag.src = src;
+      tag.onload = () => { if (!w.RideGuest) { mine.ok = false; return; } w.RideGuest.twin().then(ok => { mine.ok = ok; }, e => { console.warn('[月台] 背後備月台', e); mine.ok = false; }); };
+      tag.onerror = () => { mine.ok = false; }; w.document.head.append(tag);
+    }
+    function unstage() { const m = stay; stay = null; try { if (m) m.w.RideGuest?.drop(); } catch {} }
     // quick：人已經回地圖了
     const drop = quick => {
-      const m = made; made = null; if (!m || cur !== m) return; cur = null; m.off(); const bye = () => { m.el.querySelector('iframe').src = 'about:blank'; m.el.remove(); };
+      unstage();
+      const m = made; made = null; if (!m || cur !== m) return; cur = null; m.off(); const bye = () => { m.frame.src = 'about:blank'; m.el.remove(); };
       if (!m.veil) bye(); else if (quick) { m.veil.show(); melt(m.el, 0, 280).then(bye); } else m.veil.open().then(bye); // 畫面還由月台那一頁代畫：先疊回車廂自己的
     };
     // 車停著時是這一站，開著時是下一個停靠站
@@ -1060,12 +1146,19 @@
       busy = true; const off = { train: a.s.train, hit: a.s.hit, s: a.at.s, turn: turn(a), since: a.at.since }, nap = ms => new Promise(r => setTimeout(r, ms));
       if (small()) { // 手機：走到車門口，留住那張畫面，車廂收掉才載月台
         // 會換頁的手機把那張畫面先蓋在最上面，換頁時才不會閃
-        const W = a.s.frame.contentWindow; off.look = W.RideWindow.eye?.q.toArray(); if (!off.look) { R.door(-1, { ms: 1100 }); await nap(1050); } off.pic = await still(W); off.pic?.classList.add('calm'); off.clear = () => leave(!!off.pic); clearInterval(timer); if (off.pic && R.platform?.(a.id, a.sys, '', { s: off.s, look: off.look, turn: off.turn, since: off.since, ...pack(off.pic) })) { off.pic.style.cssText = 'position:fixed;inset:0;z-index:2147480001;width:100%;height:100%;object-fit:cover'; document.body.append(off.pic); return; }
+        const W = a.s.frame.contentWindow; off.look = W.RideWindow.eye?.q.toArray(); if (off.look && stay?.ok && W.RideGuest?.ready && await stayOn(a, off)) return; if (!off.look) { R.door(-1, { ms: 1100 }); await nap(1050); } off.pic = await still(W); off.pic?.classList.add('calm'); off.clear = () => leave(!!off.pic); clearInterval(timer); if (off.pic && R.platform?.(a.id, a.sys, '', { s: off.s, look: off.look, turn: off.turn, since: off.since, ...pack(off.pic) })) { off.pic.style.cssText = 'position:fixed;inset:0;z-index:2147480001;width:100%;height:100%;object-fit:cover'; document.body.append(off.pic); return; }
         if (!open(a.id, off)) { off.pic?.remove(); await leave(); } return;
       }
-      off.leave = leave; Object.assign(made.offer, off); if (made.pulled) { if (await made.walkOut(leave)) return; made.veil?.show(); made.el.querySelector('iframe').contentWindow.RideSeat.cabin?.stop(); await smooth(); } else made.meet(off.since);
-      const fov = made.el.querySelector('iframe').contentWindow.RideSeat.me.fov;
+      off.leave = leave; Object.assign(made.offer, off); if (made.pulled) { if (await made.walkOut(leave)) return; made.veil?.show(); made.frame.contentWindow.RideSeat.cabin?.stop(); await smooth(); } else made.meet(off.since);
+      const fov = made.frame.contentWindow.RideSeat.me.fov;
       await made.step(async () => { R.door(-1, { ms: 1150, fov }); await nap(1000); });
+    }
+    // 蓋著車廂裡這張畫面，同一頁換成月台
+    async function stayOn(a, off) {
+      const m = stay, pic = await still(m.w); if (!pic || !m.w.RideGuest.ready) return false; stay = null; clearInterval(timer);
+      pic.classList.add('calm'); pic.style.cssText = 'position:fixed;inset:0;z-index:2147480001;width:100%;height:100%;object-fit:cover'; document.body.append(pic);
+      await R.exit(true); const f = R.keep(m.frame); clearFollow(); R.stage(null); b.remove(); pic.style.cssText = '';
+      if (!open(a.id, { ...off, pic, ...f ? { stay: { frame: f, p: m.p, enter: () => m.w.RideGuest.enter({ who, wear: look }) } } : {} })) pic.remove(); return true;
     }
     function tick() {
       if (busy) return; const a = ahead(); if (!a) { if (!R.snapshot()) { clearInterval(timer); drop(true); b.remove(); } return; }
@@ -1073,15 +1166,16 @@
       b.hidden = !a.id || !!carrying && !!a.at && !carrying.stay(); const text = want ? T('alightAt', { s: station(a.name, a.sys) }) : T(a.at ? 'alight' : 'alightNext'); if (b.textContent !== text) b.textContent = text; b.setAttribute('aria-pressed', String(!!want));
       if (!want) return;
       if (carrying) { if (a.at && carrying.stay()) { busy = true; want = null; carrying.stepOff(leave).then(() => { busy = false; }); } return; } // 上車那一段還沒走完：車還停著就直接走回月台
+      if (small()) stage(a);
       if (!small() && !made) { const offer = { under: true, train: a.s.train, hit: a.s.hit, turn: turn(a) }; if (open(want, offer)) { made = cur; made.offer = offer; } else { want = null; return; } }
       if (made?.failed) { want = null; drop(); return; }
-      if (made?.ready && !made.warm) made.warm = (async C => { await C?.like(a.s.frame.contentWindow); await C?.ready(true); })(made.el.querySelector('iframe').contentWindow.RideSeat.cabin).catch(() => {}); // 趁還在路上先備好，換手那一格才不會停
+      if (made?.ready && !made.warm) made.warm = (async C => { await C?.like(a.s.frame.contentWindow); await C?.ready(true); })(made.frame.contentWindow.RideSeat.cabin).catch(() => {}); // 趁還在路上先備好，換手那一格才不會停
       if (made?.ready && !made.pulled && !made.pulling) { // 剩兩百多公尺、還看不到月台的時候換手
         const k = a.s.frame.contentWindow.core90, c = k.trip, left = c.clock(c.duration).s - c.clock(k.t).s; if (a.at || plain(c.b.name) === plain(a.name) && left < 260 && k.t > c.duration / 2) { made.pulling = true; made.pull(a.s.frame).catch(e => { console.warn('[月台] 換手', e); return false; }).finally(() => { if (made) made.pulling = false; }); return; }
       }
       if (made?.pulling) return;
       if (!a.open) return;
-      if (small() || made.ready) { if (paused) R.play(true); out(a); } else if (!paused && a.at.there && a.at.since > a.at.dwell - 7) { paused = true; R.play(false); } // 月台還沒備好，車先等一下
+      if (small() ? !stay || stay.ok !== null || performance.now() - stay.since > 15e3 : made.ready) { if (paused) R.play(true); out(a); } else if (!paused && a.at.there && a.at.since > a.at.dwell - 7) { paused = true; R.play(false); } // 月台還沒備好，車先等一下
     }
     const timer = setInterval(tick, 200); tick();
   }
@@ -1095,8 +1189,8 @@
   }
   // 收掉場景會頓一下。上下車時等鏡頭走完再收（hold），那之前先藏起來、不畫
   const gone = (rec, ms = 350, hold = 0) => {
-    const f = rec.el.querySelector('iframe'), bye = melt(rec.el, 0, ms); rec.el.classList.remove('in'); rec.el.style.pointerEvents = 'none';
-    return bye.then(() => new Promise(done => { rec.el.style.visibility = 'hidden'; if (hold) try { f.contentWindow.RideSeat.asleep = true; } catch {} setTimeout(() => { f.src = 'about:blank'; rec.el.remove(); done(); }, 60 + hold); }));
+    const f = rec.frame, bye = melt(rec.el, 0, ms); if (!rec.el.contains(f)) f.style.cssText = `transition:opacity ${ms}ms;opacity:0`; rec.el.classList.remove('in'); rec.el.style.pointerEvents = 'none';
+    return bye.then(() => new Promise(done => { rec.el.style.visibility = 'hidden'; if (hold) try { f.contentWindow.RideSeat.asleep = true; } catch {} setTimeout(() => { if (rec.el.contains(f)) f.src = 'about:blank'; else window.RideTransport.unhost(f); rec.el.remove(); done(); }, 60 + hold); }));
   };
   function close() {
     const rec = cur; if (!rec) return;

@@ -1208,7 +1208,7 @@ function stopsSection(lang, page) {
   const loop = page.cfg.lines.some(id => M.lineModels[id].data.loop);
   const A = pn(lang, page.trunk[0]);
   const intro = pick(lang,
-    `站序依資料由${A}排列；站名旁是車站代號，「轉乘」列出可換乘的路線、台鐵與高鐵。轉乘關係依站名相同且距離小於 ${M.transfers.criteria.maxDistanceM} 公尺判讀，不代表站內導引或所需時間。`,
+    `站序依資料由${A}排列；站名旁是車站代號，「轉乘」列出可轉乘的路線、台鐵與高鐵。轉乘關係依站名相同且距離小於 ${M.transfers.criteria.maxDistanceM} 公尺判讀，不代表站內導引或所需時間。`,
     `Stops are listed from ${A}; the code next to each name is the station code, and "Transfer" lists the lines, Taiwan Railway (TRA) and High Speed Rail you can change to. A transfer means the same station name within ${M.transfers.criteria.maxDistanceM} m; it says nothing about walking time inside the station.`,
     `停車駅は${A}側から順に並べています。駅名の横は駅コード、「乗り換え」は乗り換えられる路線・台鉄・台湾高速鉄道です。乗り換えは、同じ駅名で距離が${M.transfers.criteria.maxDistanceM}m未満のものを示し、駅構内の歩行時間は表しません。`,
     `역은 ${A}부터 순서대로 실었어요. 역 이름 옆은 역 코드이고, ‘환승’에는 갈아탈 수 있는 노선 · 대만철도 · 고속철도를 적었어요. 환승은 역 이름이 같고 거리가 ${M.transfers.criteria.maxDistanceM}m 미만인 경우를 뜻하며, 역 안 길 안내나 소요 시간을 나타내지는 않아요.`);
@@ -1541,7 +1541,7 @@ function systemTransferSection(lang, sys) {
   const head = pick(lang, ['車站', '可轉乘'], ['Station', 'Connects to'], ['駅', '乗り換え先'], [K('車站'), K('可轉乘')]).map(t => `<th scope="col">${esc(t)}</th>`).join('');
   return section('transfers', pick(lang, `${sys.name.zh}的轉乘站`, `${sys.name.en} transfer stations`, `${sys.name.ja}の乗り換え駅`, `${sys.name.ko} 환승역`),
     `<p class="section-intro">${esc(pick(lang,
-      `可換乘同系統的其他路線，或台鐵、高鐵與其他捷運系統的車站。轉乘依站名相同且距離小於 ${M.transfers.criteria.maxDistanceM} 公尺判讀。`,
+      `可轉乘同系統的其他路線，或台鐵、高鐵與其他捷運系統的車站。轉乘依站名相同且距離小於 ${M.transfers.criteria.maxDistanceM} 公尺判讀。`,
       `Stations where you can change to another line of the same system, Taiwan Railway (TRA), High Speed Rail or another metro system. A transfer means the same station name within ${M.transfers.criteria.maxDistanceM} m.`,
       `同じシステムの別路線、台鉄、台湾高速鉄道、ほかのメトロに乗り換えられる駅です。乗り換えは、同じ駅名で距離が${M.transfers.criteria.maxDistanceM}m未満のものを示します。`,
       `같은 시스템의 다른 노선이나 대만철도, 고속철도, 다른 MRT로 갈아탈 수 있는 역이에요. 환승은 역 이름이 같고 거리가 ${M.transfers.criteria.maxDistanceM}m 미만인 경우를 뜻해요.`))}</p><div class="table-wrap"><table class="xfer-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`);

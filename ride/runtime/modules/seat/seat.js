@@ -9,7 +9,10 @@
   const SITES = { sandiaoling: { kind: 'tra', scenic: true, wall: true, home: [-75, 1], yaw: [-36, -38], tilt: 2 }, shifen: { kind: 'tra', scenic: true, home: [-9, 1], yaw: [-46, -62], tilt: 2 }, fulong: { kind: 'tra', home: [-14, 1], yaw: [-32, -40], tilt: 2 }, pingtung: { kind: 'tra', scenic: true, home: [-26, 1], yaw: [46, 56], tilt: 2 }, dahu: { kind: 'metro', scenic: true, home: [0, 1], yaw: [58, 64], tilt: 3 }, hongshulin: { kind: 'metro', scenic: true, home: [-38, 1], yaw: [-40, -48], tilt: 3 }, daanpark: { kind: 'metro', scenic: true, home: [0, 1], yaw: [-32, -40], tilt: 2 }, dali: { kind: 'tra', home: [-11, -1], yaw: [-35, -34], tilt: 3, both: true, clear: { s: 80, j: [8, 48], top: -2.7 }, guest: { kind: 'lady', s: 9, way: -1 }, cats: [{ s: -5, coat: 'orange', pose: 'sit' }] }, yuanshan: { kind: 'metro', home: [4.5, 1], yaw: [-32, -42], guest: { kind: 'hero', s: 9.5, j: 2.2, way: 1 } } };
   // best() 挑到的椅子正對著電梯間、扶手或柱子的車站：路線與站序 → 改坐哪一張，home 與 yaw 的寫法同上
   const START = { 'mrt-Y-a/1': { home: [-34.3, 1], yaw: [32, 40] }, 'mrt-Y-a/2': { home: [33.7, 1], yaw: [32, 40] }, 'mrt-Y-a/3': { home: [-22.8, 1], yaw: [-32, -40] }, 'mrt-Y-a/7': { home: [33.8, 1], yaw: [32, 40] }, 'mrt-Y-a/8': { home: [-5.7, 1], yaw: [-32, -40] }, 'mrt-Y-a/9': { home: [2.15, 1], yaw: [32, 40] }, 'mrt-BR-a/5': { home: [4.11, 1], yaw: [32, 40] }, 'mrt-BR-a/9': { home: [-6.2, 1], yaw: [-32, -40] }, 'mrt-BR-a/14': { home: [-13, 1], yaw: [32, 40] }, 'mrt-BR-a/20': { home: [-36.5, 1], yaw: [-32, -40] }, 'mrt-R-a/17': { home: [11.1, 1], yaw: [32, 40] }, 'mrt-R-a/20': { home: [52.12, 1], yaw: [32, 40] }, 'mrt-R-a/26': { home: [-16.78, 1], yaw: [32, 40] }, 'mrt-R_XBT-a/0': { home: [9.78, 1], yaw: [32, 40] }, 'mrt-BL-a/21': { home: [43.28, 1], yaw: [32, 40] }, 'sanying-LB-a/8': { home: [-.6, 1], yaw: [32, 40] } };
-  const query = new URLSearchParams(location.search), name = query.get('seat'), site = SITES[name] || /^[a-z]+$/.test(name || '') && { kind: /\/tra\//.test(location.pathname) ? 'tra' : 'metro', ...START[query.get('line') + '/' + query.get('stop')] };
+  // host9：從列車視角在下一站下車（手機，見 ride/seat.js 的 stage）。行駛途中由地圖那一頁在同一頁再載一次這支程式，seat9 是月台那一頁的網址參數；
+  // 先在背後把同一個站間另備一份月台用的（twin），車停妥以後換過去，接下來就跟直接開月台頁一樣（enter）
+  const host9 = window.seat9 ? window.core90.trip : null;
+  const query = new URLSearchParams(window.seat9 || location.search), name = query.get('seat'), site = SITES[name] || /^[a-z]+$/.test(name || '') && { kind: /\/tra\//.test(location.pathname) ? 'tra' : 'metro', ...START[query.get('line') + '/' + query.get('stop')] };
   if (!site) return;
 
   const base = new URL('./', document.currentScript.src);
@@ -23,19 +26,28 @@
   let T = null, trip = null, end = null, trains = null, gate = null, grid = null, seats = [], live = false, failed = null, last = 0;
   // up 是站廳（見 hall.mjs），walk 是人現在所在那一層能走的地方
   let up = null, walk = null, stop = null; // stop：沒有站廳的小站，月台上的驗票機
-  let shown = false, told, refuse, dressed = null, rain = null, shade = null, plain = null, film = null, lightsOut = null, glass = null, strip = null, bounds = null, cabin = null, kit0 = null, long9 = false, park = 0; // park：車停在離站點幾公尺（plans.mjs 的 parked）。bounds：月台比資料寫的短時，從哪裡到哪裡站得了人
+  let shown = false, told, refuse, dressed = null, rain = null, shade = null, plain = null, film = null, lightsOut = null, lit = null, glass = null, strip = null, bounds = null, cabin = null, kit0 = null, long9 = false, park = 0; // park：車停在離站點幾公尺（plans.mjs 的 parked）。bounds：月台比資料寫的短時，從哪裡到哪裡站得了人
   const ready = new Promise((ok, no) => { told = ok; refuse = no; });
-  const me = { s: 0, j: 0, y: 0, lv: 0, ride: false, h: SIT, yaw: 0, pitch: 0, seat: null, path: null, turn: 0, lean: 0, step: 0, act: null, fov: 0, out: 0, turned: .6, who: 'w2', pose: '', face: false };
+  const me = { s: 0, j: 0, y: 0, lv: 0, ride: false, h: SIT, yaw: 0, pitch: 0, seat: null, path: null, turn: 0, lean: 0, step: 0, act: null, fov: 0, out: 0, turned: .6, who: 'w2', wear: null, tall: 1, pose: '', face: false };
   // 第三人稱與拍照。k 是鏡頭退出去的程度，d 是現在離人多遠，far 是想要的遠近，lens 是鏡頭倍率
-  const view = { third: false, photo: false, k: 0, d: 1, o: 0, veer: 0, calm: 1, far: 1, lens: 1, zoom: 1 };
+  // fit 是換造型：面板蓋住畫面下方幾成，up 是畫面往上移多少，人才會整個露在面板上面
+  const view = { third: false, photo: false, k: 0, d: 1, o: 0, veer: 0, calm: 1, far: 1, lens: 1, zoom: 1, fit: 0, up: 0 };
   const hold = { fwd: 0, side: 0, fast: false };
   const quick = () => view.third ? 3 : 4.2; // 快走最快幾公尺／秒；看得到人的時候慢一點，腳步才跟得上
 
   // ── 只留站台場景：不預載下一站間，也不讓本車的頭燈照進月台 ──
-  Object.defineProperty(window, 'prep90', { configurable: true, get: () => () => new Promise(() => {}), set() {} });
+  // free：人要上車了，這一頁接著開（見 onward），從這時起照車包原本的方式備下一站間
+  let prep = null, free = false, entered = !host9;
+  // 這個站間是不是月台用的：會車、站房與候車的人照這裡決定放不放（換到下一站間以後都不是）
+  const ours = t => host9 ? t !== host9 && t.id === host9.id && t.i === host9.i : !free || t === trip0;
+  const claim = () => {
+    if (host9) prep = window.prep90; window.seatTrip = ours;
+    Object.defineProperty(window, 'prep90', { configurable: true, get: () => free || !entered && window.trip23?.seeking ? prep : () => new Promise(() => {}), set(f) { prep = f; } });
+  };
   const css = document.createElement('style');
   css.textContent = 'html.seat90 body>*:not(canvas):not(#boot){opacity:0!important;pointer-events:none!important}html.seat90 #boot{background:#0c1b27}';
-  document.head.append(css);
+  const dress9 = () => { document.head.append(css); document.documentElement.classList.add('seat90'); };
+  if (!host9) { claim(); dress9(); }
 
   // ── 先載 ──
   // 車包載入要好幾秒。後面一定會用到、又跟場景無關的檔案這時就一起抓，不要等前一個做完才抓下一個。抓不到沒關係，用到時會再抓一次
@@ -45,7 +57,6 @@
   for (const u of ['dress.mjs', 'hall.mjs', 'ads.mjs', 'trains.mjs', 'gate.mjs', 'signs.mjs', 'shade.mjs', 'bench.mjs', ...(site.scenic ? ['scenic.mjs'] : [])]) part(u).catch(() => {});
   for (const u of ['fleet/c137/sizes.mjs', 'fleet/c137/fleet.mjs', ...(site.kind === 'tra' ? ['trip/feed.mjs', 'fleet/meet-map.mjs', 'fleet/convoy.mjs', 'fleet/lanes.mjs'] : ['fleet/stock90.js'])]) tool(u).catch(() => {});
   for (const k in early) early[k]?.catch(() => { early[k] = null; });
-  document.documentElement.classList.add('seat90');
 
   // ── 時刻：地圖每秒數次送來，中間自己補 ──
   let at = 0, from = 0, rate = 0, next = [];
@@ -478,7 +489,7 @@
   // 直接到：剩下的路不走了。畫面由地圖端先暗下來
   const crossing = () => !!me.path?.some(q => q.lv != null);
   function arrive() {
-    const l = me.path; if (!l?.length) return false; if (l.at(-1).board) { me.aboard = l.at(-1).board; me.path = null; return true; } const seat = me.goal?.by ? null : me.goal, q = folk && !seat && !crossing() ? folk.aside(l.at(-1)) : l.at(-1), end9 = l.findLast(x => x.lv != null), p = end9 || [me.s, me.j]; // 換樓層時朝著從手扶梯走出來的方向，同一層就朝著走過去的方向
+    const l = me.path; if (!l?.length) return false; if (l.at(-1).board) { const [s, j] = l.at(-1); Object.assign(me, { s, j, aboard: l.at(-1).board, path: null, goal: null }); return true; } const seat = me.goal?.by ? null : me.goal, q = folk && !seat && !crossing() ? folk.aside(l.at(-1)) : l.at(-1), end9 = l.findLast(x => x.lv != null), p = end9 || [me.s, me.j]; // 換樓層時朝著從手扶梯走出來的方向，同一層就朝著走過去的方向
     step9(end9 ? end9.lv : me.lv); Object.assign(me, { s: q[0], j: q[1], h: STAND, lean: 0, act: null, path: null, goal: null, ride: false, speed: 0, pace: 0, turn: 0 });
     if (Math.hypot(q[0] - p[0], q[1] - p[1]) > .3) me.yaw = heading(q[0] - p[0], q[1] - p[1]);
     if (seat) { place(seat); if (view.third) me.yaw += vantage(me.yaw); }
@@ -491,8 +502,9 @@
     const yaw = (me.yaw + me.turn + still * .35 * Math.sin(t * .31) + bob * .3 * Math.sin(me.step * 4.2)) * RAD;
     const pitch = (me.pitch + still * .18 * Math.sin(t * .47 + 1)) * RAD;
     const q = me.lv ? up.spot(me.s) : spot(me.s), side = end.side, tx = -side * q.c, tz = side * q.n, rx = -tz, rz = tx, c = Math.cos(yaw), n = Math.sin(yaw);
-    base9(me.s, me.j, me.h + (1 - me.out) * bob * .018 * Math.sin(me.step * 8.4) + still * .004 * Math.sin(t * 1.3), cam.position);
-    const f = [tx * c + rx * n, tz * c + rz * n]; cam.position.x += f[0] * NECK * me.lean; cam.position.z += f[1] * NECK * me.lean;
+    me.tall += ((me.who[0] === 'k' && !me.path?.at(-1)?.board ? .78 : 1) - me.tall) * (1 - Math.exp(-dt / .3)); // 選小孩時眼睛比較低；走進車門前回到大人的高度，才接得上車廂裡的畫面
+    base9(me.s, me.j, me.h * me.tall + (1 - me.out) * bob * .018 * Math.sin(me.step * 8.4) + still * .004 * Math.sin(t * 1.3), cam.position);
+    const f = [tx * c + rx * n, tz * c + rz * n], neck = (NECK + .36 * (1 - me.tall)) * me.lean; cam.position.x += f[0] * neck; cam.position.z += f[1] * neck; // 小孩坐得比較前面
     if (performance.now() - view.tilt < 1400 * view.calm && !(me.free > view.tilt)) { const k = 1 - Math.exp(-dt / (.28 * view.calm)); me.pitch += (gaze(!!me.seat) - me.pitch) * k; me.yaw += view.veer * k; view.veer *= 1 - k; } // 剛切換視角，低頭或抬頭的角度慢慢換過去
     view.k = clamp(view.k + (view.third ? dt : -dt) / .7); me.out = ease(view.k); if (me.out > 0) behind(cam.position, me.yaw + me.turn, me.pitch, dt); me.near = view.third && view.k >= 1 && view.d < (me.near ? .95 : .8); // 退不開時貼在頭後面，人就先不畫
     me.at ||= new T.Vector3();
@@ -500,7 +512,10 @@
     cam.up.set(0, 1, 0); cam.lookAt(me.at);
     const ratio = innerWidth / innerHeight, want = ratio < .8 ? 72 : ratio < 1.25 ? 64 : ratio < 1.6 ? 60 : 56;
     view.zoom += (view.lens - view.zoom) * (1 - Math.exp(-dt / .1));
-    cam.fov = me.fov = 2 * Math.atan(Math.tan(want * (1 - .1 * me.out) * RAD / 2) / view.zoom) / RAD; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    cam.fov = me.fov = 2 * Math.atan(Math.tan(want * (1 - .1 * me.out) * RAD / 2) / view.zoom) / RAD;
+    const m9 = 1 / (2 * Math.tan(cam.fov * RAD / 2) * Math.max(1, view.d)), want9 = view.fit ? .5 - Math.max(.34 * m9 + .03, (1 - view.fit) / 2 - .56 * m9) : 0; // m9：人那個距離的一公尺佔畫面幾成。讓全身在面板上方置中，放不下就先顧頭
+    view.up += (want9 * me.out - view.up) * (1 - Math.exp(-dt / .2)); if (view.fit || Math.abs(view.up) > .002) cam.setViewOffset(innerWidth, innerHeight, 0, view.up * innerHeight, innerWidth, innerHeight); else if (cam.view?.enabled) { view.up = 0; cam.clearViewOffset(); }
+    cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
   // 第三人稱：從人的肩膀高度往後退，遇到柱子、牌子、屋頂就停在前面，不穿過去；火車快來的那一側不退到軌道上
   const spin = {};
@@ -513,7 +528,7 @@
   }
   // 沿著 yaw 往後退、往右讓 o 公尺，最遠能退多少：鏡頭不能在柱子、牌子、列車裡，跟人之間也不能被擋住
   function room(yaw, pitch, o, most) {
-    const y = yaw * RAD, p = pitch * RAD, ds = Math.sin(y) * end.side, dj = -Math.cos(y), rs = Math.cos(y) * end.side, rj = Math.sin(y), c = Math.cos(p), n = Math.sin(p), h0 = me.h - .12;
+    const y = yaw * RAD, p = pitch * RAD, ds = Math.sin(y) * end.side, dj = -Math.cos(y), rs = Math.cos(y) * end.side, rj = Math.sin(y), c = Math.cos(p), n = Math.sin(p), h0 = me.h * me.tall - .12;
     const on = d => { const x = o * Math.min(1, d); return [me.s - ds * c * d + rs * x, me.j - dj * c * d + rj * x, h0 - n * d]; };
     const hidden = q => { const l = Math.hypot(q[0] - me.s, q[1] - me.j); let hit = 0; for (let x = .15; x < l; x += .12) if (!me.ride && walk.high(me.s + (q[0] - me.s) * x / l, me.j + (q[1] - me.j) * x / l, h0 + (q[2] - h0) * x / l) && ++hit > 1) return true; return false; };
     let d = .4; for (let x = .5; x <= most + .01; x += .1) if (!shut(...on(x + .12)) && !hidden(on(x))) d = x; else if (me.ride) break;
@@ -530,13 +545,14 @@
     view.d += (d - view.d) * (1 - Math.exp(-dt / (d < view.d ? .12 : .5)));
     at.lerp(base9(...room(yaw, pitch, view.o, 0).on(view.d), spin.v ||= new T.Vector3()), me.out);
   }
-  // 切到第三人稱時，正後方被牌子擋住就從旁邊看
-  function vantage(y0 = me.yaw + me.turn, tries = [0, 32, -32, 50, -50, 70, -70, 95, -95, 120, -120]) {
+  // 切到第三人稱時，正後方被牌子擋住就從旁邊看。legs：小腿也不能被長椅擋住
+  function vantage(y0 = me.yaw + me.turn, tries = [0, 32, -32, 50, -50, 70, -70, 95, -95, 120, -120], legs = false) {
     const far = most(); let best = null;
     for (const a of tries) {
       const r = room(y0 + a, -11, side(), far), [s, j] = r.on(far), l = Math.hypot(s - me.s, j - me.j) || 1;
       const by = (folk?.list || []).filter(p => { const k = ((p.s - me.s) * (s - me.s) + (p.j - me.j) * (j - me.j)) / l; return !p.inside && k > .2 && k < l + .5 && Math.abs((p.s - me.s) * (j - me.j) - (p.j - me.j) * (s - me.s)) / l < .55; }).length;
-      const cost = (far - r.d) * 3 + by * 2 + Math.abs(a) / 90; if (!best || cost < best[0]) best = [cost, a];
+      const low = legs && !me.ride && (walk.list || []).some(q => { const k = ((q.s - me.s) * (s - me.s) + (q.j - me.j) * (j - me.j)) / l; return k > .2 && k < l && .35 + (r.on(r.d)[2] - .35) * k / l < .95 && Math.abs((q.s - me.s) * (j - me.j) - (q.j - me.j) * (s - me.s)) / l < .5; });
+      const cost = (far - r.d) * 3 + by * 2 + (low ? 3 : 0) + Math.abs(a) / 90; if (!best || cost < best[0]) best = [cost, a];
     }
     return best[1];
   }
@@ -551,6 +567,14 @@
     me.face = on; if (!on || !me.seat || !view.third) return on;
     const y0 = facing(me.seat) + 180; if (Math.abs(wrap(me.yaw + me.turn - y0)) > 65) { view.veer = wrap(y0 + vantage(y0, [25, -25, 0, 45, -45, 60, -60]) - me.yaw - me.turn); view.tilt = performance.now(); view.calm = 1; }
     return on;
+  }
+  // 換造型：退到看得到全身、人轉過來面對鏡頭，cover 是面板蓋住畫面下方幾成；給 0 就回到原本的視角
+  function fit(cover) {
+    const open = cover && !view.fit; me.fitting = !!cover; if (open) { view.was = { third: view.third, face: me.face, far: view.far, lens: view.lens, yaw: me.yaw + me.turn, pitch: me.pitch, s: me.s, j: me.j }; view.lens = 1; third(true); face(true); }
+    if (cover) { const f = 2 * Math.tan((tall() ? 72 : innerWidth / innerHeight < 1.25 ? 64 : innerWidth / innerHeight < 1.6 ? 60 : 56) * .9 * RAD / 2); view.far = 1; view.far = clamp(2.2 / ((1 - cover) * f) / most(), .7, 1.5); view.fit = cover;
+      if (open && !me.seat) { view.veer = vantage(undefined, [0, 32, -32, 50, -50, 70, -70, 95, -95, 120, -120, 150, -150, 180], true); view.tilt = performance.now(); view.calm = 1; } return; }
+    if (!view.fit) return; const w = view.was; view.fit = 0; view.far = w.far; view.lens = w.lens; me.face = w.face; if (view.third !== w.third) third(w.third);
+    if (Math.hypot(me.s - w.s, me.j - w.j) < .5) { view.veer = wrap(w.yaw - me.yaw - me.turn); view.tilt = performance.now(); view.calm = 1; }
   }
   // 兩指或滾輪：拍照時是鏡頭倍率，第三人稱時是人與鏡頭的距離
   function zoom(f) { if (view.photo) view.lens = clamp(view.lens * f, 1, 5); else if (view.third) view.far = clamp(view.far / f, .5, 1.7); }
@@ -629,9 +653,15 @@
   }
 
   // ── 月台上的人：平時候車，列車停妥後上下車 ──
-  let crowd = null;
-  Object.defineProperty(window, 'RailCrowd135', { configurable: true, enumerable: true, get: () => crowd,
-    set(kit) { if (kit !== crowd) crowd = Object.create(kit, { install: { value: (...a) => people(kit, a) }, elevatedCast: { value: (...a) => nobody(kit, a) } }); } });
+  // 下一站間的乘客照列車視角原本的方式來（was 是車窗視角包過的那一份，左窗、右窗靠它）
+  let crowd = null; const was9 = Object.getOwnPropertyDescriptor(window, 'RailCrowd135');
+  if (host9) { // 車包早就載好了：只有月台用的那一份換成這裡的
+    const own = window.RailCrowd135, kit = Object.getPrototypeOf(own);
+    crowd = Object.create(own, { install: { value: (...a) => ours(a[1]) ? people(kit, a) : own.install(...a) } });
+    Object.defineProperty(window, 'RailCrowd135', { configurable: true, enumerable: true, writable: true, value: crowd });
+    window.seatCast = function cast(...a) { window.seatCast = null; try { return !free && a[3] !== 'st6' ? nobody(kit, a) : kit.elevatedCast(...a); } finally { window.seatCast = cast; } }; // 先拿掉自己：kit 也可能是車窗視角包過的那一層，會再問回來
+  } else Object.defineProperty(window, 'RailCrowd135', { configurable: true, enumerable: true, get: () => crowd,
+    set(kit) { if (kit === crowd) return; was9?.set?.(kit); const own = was9?.get?.() || kit; crowd = Object.create(kit, { install: { value: (...a) => { if (!free) return people(kit, a); window.berth90?.(a[1]); return own.install(...a); } }, elevatedCast: { value: (...a) => free || a[3] === 'st6' ? kit.elevatedCast(...a) : nobody(kit, a) } }); } });
   // 車站模型裡原本固定站著的候車人換成一個看不見的點：這裡的人由 people/real/crowd.mjs 負責
   let blank = null;
   function nobody(kit, a) {
@@ -649,7 +679,7 @@
       at: { value: s => { const p = own.at(s); if (!far) return p; const a = own.angle(s); return { ...p, x: p.x + far.lat * Math.cos(a), y: p.y, z: p.z - far.lat * Math.sin(a) }; } },
       clock: { value: t => { const c = own.clock(t); return t >= own.duration && stop != null ? { ...c, s: stop } : c; } } });
     const lay = () => { reads = 0; draw = kit.install(args[0], place, ...args.slice(2)); };
-    kit.seats135([]); // 乘客程式等車廂座椅擺好才動；這裡沒有車廂，直接告訴它可以開始
+    if (!host9) kit.seats135([]); // 乘客程式等車廂座椅擺好才動；這裡沒有車廂，直接告訴它可以開始
     lay();
     // 接下來哪一班車的乘客要出現：先看你面對的那一側；車已經快到或還停著就不換
     const pick = clock => {
@@ -659,6 +689,7 @@
     let was = performance.now();
     return st => {
       cabin?.turn(false);
+      if (ride9) return along9(st);
       if (!draw) return;
       if (folk) { if (!put) { put = true; reads = 1; draw({ ...st, t: own.duration, s: own.clock(own.duration).s + 400, view: 'front', rear90: false }); } return; }
       const t = performance.now(), dt = Math.min(.1, (t - was) / 1000), clock = now(t), run = own.duration; was = t;
@@ -706,20 +737,24 @@
   // ── 接上車窗頁 ──
   function hook() {
     const tail = window.tail90, r = window.lean90.renderer, cab = tail.cab, meet = tail.meet, draw = plain = r.render;
-    tail.light = lamp => { lamp.intensity = 0; return true; };
+    const light = tail.light, gone = () => window.core90.trip !== trip0; // 換到下一站間以後，車包的東西照原本的來
+    tail.light = (...a) => { if (gone()) return light.apply(tail, a); a[0].intensity = 0; return true; };
     const none = { p: [0, -1e6, 0], d: [0, -1, 0] }, dark = new WeakSet(); // 夜裡列車視角會從鏡頭照出一道頭燈，月台上沒有
     lightsOut = () => { const w = window.lean90.scene.__tw3; if (w && !dark.has(w)) { dark.add(w); Object.defineProperty(w, 'hw', { configurable: true, get: () => none, set() {} }); } };
     // 車包到了晚上會把整個場景調成又暗又藍，沒有分地上地下。地下月台與站廳的燈從早亮到晚，固定用車包白天的天光
-    const lamps = new WeakSet(), lit = scene => {
+    const lamps = new WeakSet(); lit = scene => {
       if (lamps.has(scene)) return; const l = scene.children.find(o => o.isHemisphereLight); if (!l) return; lamps.add(scene);
       let v = l.intensity; const { color, groundColor } = l, day = color.clone(), floor = color.clone();
       Object.defineProperties(l, { intensity: { configurable: true, get: () => v + Math.max(0, 1.96 - v) * under(), set: x => { v = x; } }, color: { configurable: true, get: () => { const k = under(); return k ? day.setHex(0xe2eeff).lerp(color, 1 - k) : color; } }, groundColor: { configurable: true, get: () => { const k = under(); return k ? floor.setHex(0xb6ab9d).lerp(groundColor, 1 - k) : groundColor; } } });
     };
-    tail.meet = st => meet.call(tail, { ...st, s: 1e9 });      // 車包自帶的示意會車不畫
-    tail.cab = st => { cabin?.turn(false); const out = cab.call(tail, cabin?.state(st) || st); cabin?.after(); if (live) try { frame(st); } catch (e) { fail(e); } cabin?.turn(true); return out; };
+    tail.meet = st => meet.call(tail, gone() ? st : { ...st, s: 1e9 });      // 車包自帶的示意會車不畫
+    tail.cab = st => {
+      if (over9 || ride9) { if (ride9) cabin.turn(false); const out = cab.call(tail, st); if (ride9) { try { trail(st); } catch (e) { fail(e); } cabin?.turn(true); } return out; }
+      cabin?.turn(false); const out = cab.call(tail, cabin?.state(st) || st); cabin?.after(); if (live) try { frame(st); } catch (e) { fail(e); } cabin?.turn(true); return out; };
     let done = null; // film：車包剛畫好場景的貼圖。done：加好光影的那張，調色時換上去
     r.render = function (scene, cam) {
-      if (asleep) return;
+      if (asleep) return; if (over9) return draw.apply(this, arguments);
+      if (ride9) return window9.call(this, draw, scene, cam, arguments);
       if (cam.near < .03 && scene !== window.lean90.scene) { // 車包自己的車廂：人在裡面才畫
         if (!cabin?.mine(scene, cam)) return; const out = draw.apply(this, arguments); cabin.drawn(); return out;
       }
@@ -733,6 +768,62 @@
       return out;
     };
   }
+
+  // ── 上車以後同一頁接著開 ──
+  // 手機放不下第二頁。人走進車廂以後，這一頁換到下一站間接著開，不必重讀：時刻、眼睛、車廂內與介面都交還給車包，
+  // 只有窗外還畫月台這一站間（換算見 cabin.mjs 的 carry），車開進兩邊畫面一樣的路段再換成車包自己的。
+  let trip0 = null, ride9 = null, over9 = false; // ride9：窗外還由月台代畫。over9：都交還了，這支程式不再作用
+  const ready9 = () => window.N90?.ready && window.N90.leg === window.core90.leg + 1;
+  // 這班車能不能同一頁接著開；能的話就開始在背後備下一站間。k 是哪一班車
+  function onward(k) {
+    const core = window.core90, c = trains?.list.find(c => c.key === k); if (!prep || !cabin || !(c?.way > 0) || core.leg + 2 >= core.line.stations.length) return false;
+    if (!free) { free = true; if (globalThis.calm90) calm90.pace = 9; Promise.resolve(prep(core.leg + 1)).catch(e => console.warn('[月台] 備下一站間', e)); }
+    return true;
+  }
+  // 坐上的是哪一班：車款、班次編號與日期。車包與會車開頁時就把網址讀走了，之後問起這幾項都照這裡
+  function serve(o) {
+    const P = URLSearchParams.prototype, get = P.get, at = new URL(location.href); o = Object.fromEntries(Object.entries(o).filter(([, v]) => v != null));
+    for (const k in o) at.searchParams.set(k, o[k]); history.replaceState(history.state, '', at); // 地圖那一頁從網址認這是哪一班
+    P.get = function (k) { return Object.hasOwn(o, k) ? o[k] : get.call(this, k); }; if (o.unit) window.tail90?.wear?.(o.unit);
+  }
+  // 人在車廂裡站定了：從這一刻起是列車視角
+  function ride() {
+    if (!free || cabin?.phase !== 'ride') return false;
+    const { scene, camera } = window.lean90, dwell = window.dw90, drop = window.retire90; cabin.over();
+    ride9 = { scene, cam: camera.clone(), away: false, st: null, t: 0, sit: window.RideWindow.pair(kit0[1]), drops: [] };
+    window.dw90 = () => window.core90.trip !== trip0 || ready9() ? dwell() : 1e6; // 下一站間還沒備好，車先等著
+    window.retire90 = f => { if (ride9) ride9.drops.push(f); else drop(f); };
+    window.core90.through = true; document.documentElement.classList.remove('seat90'); return true;
+  }
+  // 還停在月台：車包擺好鏡頭以後，再對到剛才走進來的那扇門
+  function along9(st) { ride9.sit(st); if (st.view === 'salon' && cabin.carry(window.lean90.camera)) whole(window.lean90.camera); }
+  // 月台上的人、別的車與月台門照走。st 是車包這一格的狀態
+  function trail(st) {
+    const o = ride9, core = window.core90, t = performance.now(), dt = Math.min(.1, (t - last) / 1000), away = core.trip !== trip0; last = t;
+    if (core.changing) return end9(); // 沒備好就被要求換站：車包會整段重載
+    if (away && !o.away) { o.away = true; failed ||= GONE; o.view = st.view; if (globalThis.calm90) calm90.pace = 0; }
+    if (!away) { o.st = { ...st }; o.t = core.t; } else o.st = { ...o.st, night: st.night, rain: st.rain, door: st.door, t: trip0.duration + .5 + 3 * (st.door || 0) };
+    trains.frame(o.st, now(t), dt); folk?.frame(dt, now(t), rate, next); gate?.set(trains.berth?.(-1)?.open || 0); dressed?.(); rain?.frame(t / 1000); lightsOut?.(); up?.frame(now(t), me, away ? o.cam : window.lean90.camera, folk?.list, o.st.night);
+    if (away) for (const f of trip0.stops25 || []) try { f(o.st, o.cam); } catch {} // 月台門跟著車門關上
+    if (away && (cabin.clear || st.view !== 'salon' || t - (o.since ??= t) > 9e4)) o.end = true;
+  }
+  function window9(draw, scene, cam, args) {
+    const o = ride9, L = window.lean90, r = this, onto = r.getRenderTarget(), tint = !onto && scene.children[0]?.material?.uniforms?.picture, main = scene === L.scene && cam === L.camera, was = tint?.value;
+    if (tint && o.done) tint.value = o.done;
+    let out; const away = main && window.core90.trip !== trip0;
+    if (away) { if (window.ride.trip === window.core90.trip) cabin.carry(o.cam); whole(o.cam); } // 換過去的第一格，車包還沒把新的原點交出來：照上一格的位置畫
+    if (main) { lit(o.scene); rain?.before(r, away ? o.cam : cam, draw); }
+    out = away ? draw.call(r, o.scene, o.cam) : draw.apply(r, args);
+    if (main && onto) { film = onto; o.done = shade?.draw(draw, onto, away ? o.cam : cam); }
+    if (tint) { tint.value = was; o.done = null; if (o.end) end9(); }
+    return out;
+  }
+  // 窗外也交還了：收掉月台這一站間
+  function end9() {
+    const o = ride9; if (!o) return; ride9 = null; over9 = true; failed ||= GONE; live = false; dispatchEvent(new Event('ride9')); for (const f of o.drops) window.retire90(f);
+    try { shade?.dispose?.(); } catch {} if (globalThis.calm90) calm90.pace = 0;
+    trains = gate = grid = folk = up = walk = stop = dressed = rain = shade = film = glass = cabin = kit0 = hall = real = raised = null; seats = [];
+  }
   function frame(st) {
     const t = performance.now(), dt = Math.min(.1, (t - last) / 1000); last = t;
     move(dt); drift(dt); aim(window.lean90.camera, dt); trains?.frame(st, now(t), dt); cabin?.frame(window.lean90.camera, st, dt); whole(window.lean90.camera); folk?.frame(dt, now(t), rate, next); dressed?.(); rain?.frame(t / 1000); glass?.frame(clamp(window.RideEnv2?.look?.F?.N || 0)); lightsOut?.(); up?.frame(now(t), me, window.lean90.camera, folk?.list, st.night);
@@ -742,11 +833,11 @@
     for (const o of hall?.children || []) { const v = o.material?.uniforms?.viewer; if (v) { if (o.geometry.index) { o.visible = true; o.geometry.setDrawRange(0, o.geometry.index.count); } hall.worldToLocal(v.value.copy(cam.position)); } }
   }
   // 本站間停在終點，隨本線列車的停靠時間開關月台門
-  const forest = /[?&]line=afr-/.test(location.search);
+  const forest = /^afr-/.test(query.get('line') || '');
   function turn() {
     if (failed) return;
     requestAnimationFrame(turn);
-    const core = window.core90; if (!live || core.changing) return;
+    const core = window.core90; if (!live || core.changing || ride9) return;
     const run = core.trip.duration, wait = window.dw90?.() ?? 20, c = trains?.berth?.(1);
     let t = run;
     if (c) t = c.left > 5 ? run + Math.min(wait * .5, now() - c.since) : run + Math.max(wait * .5, wait - Math.max(0, c.left));
@@ -755,6 +846,7 @@
     if (core.sync21 && site.kind === 'metro') core.sync21(Math.min(t, run + wait - .05)); else core.t = run;
     if (forest) core.t = core.t; // 林鐵的時刻沒變就不重畫，車與人會停住
   }
+  const GONE = Error('已經上車');
   function fail(e) { failed ||= e; console.error('[月台]', e); refuse(e); }
   const wait = ok => new Promise((done, no) => { const t0 = performance.now(), f = () => { if (window.rideFailed) no(Error('場景載入失敗')); else if (ok()) done(); else if (performance.now() - t0 > 9e4) no(Error('場景載入逾時')); else setTimeout(f, 60); }; f(); });
   // 北捷有些站有自己的月台，晚幾秒才到，到了以後通用的那座會被收起來。座位要等它來了才量，不然會坐在空氣上
@@ -810,7 +902,7 @@
   async function begin() {
     await wait(() => window.core90 && window.ride?.state && window.lean90?.scene && window.tail90 && !window.core90.changing);
     T = await import(new URL('three.js', document.baseURI));
-    window.core90.play(false); trip = window.core90.trip; end = trip.style.to;
+    window.core90.play(false); trip0 = trip = window.core90.trip; end = trip.style.to;
     if (/^tra-/.test(trip.id)) { const M = await import(new URL('plans.mjs', base)); if (!end.turn9 && M.turned(trip, end.side)) { end.side = -end.side; end.turn9 = 1; } park = M.parked(trip); }
     hook();
     await window.ride.sample(1, 'front');
@@ -862,11 +954,11 @@
     if (suit?.rain) import(new URL('rain.mjs', base)).then(m => { rain = m.createRain({ T, scene: window.lean90.scene, world, end, me, ...suit.rain }); }).catch(e => console.warn('[月台] 雨夜', e));
     trains = await createTrains({ T, kind: site.kind, trip, end, scene: window.lean90.scene, world, wide: grid.width(0), twin, decks: real?.docks?.map(q => ({ j: [Math.min(...q.floor.map(v => v[1])), Math.max(...q.floor.map(v => v[1]))], s: [Math.min(...q.floor.map(v => v[0])), Math.max(...q.floor.map(v => v[0]))], track: q.track, from: q.from })), hall: hall || raised, stack: real?.pair?.one || 0, across: real?.pair?.one ? 0 : real?.meet ? real.meet.across : real?.face ? 2 * real.face.t - 2 * end.d : 0 });
     if (kit0) try { cabin = (await import(new URL('cabin.mjs', base))).createCabin({ T, kit: kit0[0], args: kit0[1], end, trip, me, trains, plain, lite: small(), film: () => film, folk: () => folk, locate, side: (key, s) => { const c = trains.list.find(c => c.key === key); return !c || Math.abs(s) < grid.reach - .3 && (trains.meets?.(key, s) ?? true) && lands(grid, s, !near9(c)); } }); await window.ride.sample(1, 'salon'); await window.ride.sample(1, 'front'); } catch (e) { console.warn('[月台] 車廂', e); }
-    const flow = await Promise.all([early.flow, early.rank, early.days, early.trtc]).then(([m, ranks, days, trtc]) => m.createFlow({ id: trip.id, name: trip.b.name, when: new URLSearchParams(location.search).get('tw1at') || '', ranks, days, trtc })).catch(() => null); // 幾點、平日假日、哪一種車站，決定月台上有多少人
-    import(new URL('../people/real/crowd.mjs', base)).then(m => m.createCrowd({ T, flow, data: early.crowd, kind: site.kind, scene: window.lean90.scene, world, spot, end, grid, up, route: (a, b, G = grid) => route(a, b, G), clear, me, trains, camera: () => window.lean90.camera, lite: small(), guest: site.guest, cats: site.cats, glow: deep ? .8 : 0, unseen: () => !shown }))
+    const flow = await Promise.all([early.flow, early.rank, early.days, early.trtc]).then(([m, ranks, days, trtc]) => m.createFlow({ id: trip.id, name: trip.b.name, when: query.get('tw1at') || '', ranks, days, trtc })).catch(() => null); // 幾點、平日假日、哪一種車站，決定月台上有多少人
+    import(new URL('../people/real/crowd.mjs', base)).then(m => m.createCrowd({ T, flow, data: early.crowd, kind: site.kind, scene: window.lean90.scene, world, spot, end, grid, up, route: (a, b, G = grid) => route(a, b, G), clear, me, trains, camera: () => ride9?.away ? ride9.cam : window.lean90.camera, lite: small(), guest: site.guest, cats: site.cats, glow: deep ? .8 : 0, unseen: () => !shown }))
       .then(c => { c.fillNow(next, now()); folk = c; }).catch(e => console.warn('[月台] 人物', e));
     import(new URL('signs.mjs', base)).then(async m => { for (let i = 0; i < 40 && !failed; i++) { await new Promise(r => setTimeout(r, 1500)); if (await m.backSigns({ T, scene: window.lean90.scene, hall: hall || raised, alive: () => !failed })) break; } }).catch(e => console.warn('[月台] 牌子背面', e));
-    unveil(); { const t = setInterval(unveil, 1000); setTimeout(() => clearInterval(t), 60000); }
+    unveil(); { const t = setInterval(() => { if (failed) clearInterval(t); else unveil(); }, 1000); setTimeout(() => clearInterval(t), 60000); }
     live = true; last = performance.now(); requestAnimationFrame(turn);
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     try { // 光影：接地的影子、牆角的暗、地磚倒影、燈的光暈
@@ -877,10 +969,41 @@
     document.getElementById('boot').hidden = true; shown = true;
     told();
   }
-  window.RideSeat = { get next() { return next; }, ready, push, look, fling, tap, sit, stand, hold, arrive, now,
+  const api = { get next() { return next; }, ready, push, look, fling, tap, sit, stand, hold, arrive, now,
     get seated() { return !!me.seat; }, get crossing() { return crossing(); }, board, alight, set asleep(v) { asleep = !!v; last = performance.now(); }, 
     // 正要上車的人再幾秒走到車門口
     get eta() { const l = me.path; if (me.aboard || !l?.at(-1)?.board) return me.aboard ? 0 : 99; let d = 0, p = [me.s, me.j]; for (const q of l) { d += Math.hypot(q[0] - p[0], q[1] - p[1]); p = q; } return d / 2.4; }, set rides(v) { rides = v; }, get berths() { return berths().map(c => c.key); }, get boarding() { return me.aboard || me.path?.at(-1)?.board || null; }, get walking() { return !!(me.path || me.act || hold.fwd || hold.side); }, get me() { return me; }, get seats() { return seats; }, get grid() { return grid; },
-    get trains() { return trains; }, get cabin() { return cabin; }, get folk() { return folk; }, get gate() { return gate; }, get error() { return failed; }, go, place, world, view, level, step: step9, get stop() { return stop; }, get hall() { return up; }, third, face, zoom, photo, shoot, get end() { return end; }, get rain() { return rain; }, get shade() { return shade; } };
-  begin().catch(fail);
+    get trains() { return trains; }, get cabin() { return cabin; }, get folk() { return folk; }, get gate() { return gate; }, get error() { return failed === GONE ? null : failed; },
+    // 手機上車後同一頁接著開。still：這時蓋的還是月台這一站間；leaving：窗外還由月台代畫
+    onward, serve, ride, get still() { return !free; }, get riding() { return !!ride9 || over9; }, get leaving() { return !!ride9; }, get ready9() { return !!ready9(); }, go, place, world, view, level, step: step9, get stop() { return stop; }, get hall() { return up; }, third, face, fit, zoom, photo, shoot, get end() { return end; }, get rain() { return rain; }, get shade() { return shade; } };
+  if (!host9) { window.RideSeat = api; begin().catch(fail); return; }
+
+  // ── 從列車視角在這一站下車 ──
+  const T9 = window.trip23, core9 = window.core90, frame9 = () => new Promise(requestAnimationFrame), here9 = () => core9.trip === host9 && !core9.changing;
+  let dropped = false, made9 = null;
+  window.seat9 = null;
+  window.RideGuest = {
+    trip: host9, get ready() { return !dropped && here9() && window.N90 === made9 && !!made9?.ready; }, get lost() { return dropped || !here9(); },
+    async twin() {
+      claim(); const own = window.N90; if (T9) await T9.twin(prep); else { if (own) { own.dead = true; if (own.ready) own.retire?.(); window.N90 = null; } await prep(core9.leg); }
+      if (dropped || !here9()) return false; made9 = window.N90; return !!made9?.ready;
+    },
+    // 不下車了：背後那一份丟掉，照原本的備下一站間
+    drop() {
+      if (dropped || entered) return; dropped = true; const N = window.N90, mine = N && (made9 ? N === made9 : N.leg === host9.i);
+      Object.defineProperty(window, 'prep90', { configurable: true, enumerable: true, writable: true, value: prep }); window.seatTrip = window.seatCast = null;
+      if (T9) T9.untwin(); else if (mine) { N.dead = true; if (N.ready) N.retire?.(); window.N90 = null; }
+    },
+    // 車停妥了：換過去，這一頁從此是月台
+    async enter(own) { // own：自己挑的人物與造型，要在建人物之前就知道
+      if (!this.ready) throw Error('月台還沒備好'); const N = made9; entered = true; Object.assign(me, own); core9.play(false); dress9(); window.RideWindow?.hide(); window.RideWalk?.reset();
+      if (T9) { if (!T9.land()) throw Error('換不過去'); }
+      else { // 車包換站間只認下一站：讓它先看不到這一份，它才不會丟掉
+        let n = 0; Object.defineProperty(window, 'N90', { configurable: true, enumerable: true, get: () => n++ ? N : null, set(v) { Object.defineProperty(window, 'N90', { configurable: true, enumerable: true, writable: true, value: v }); } });
+        window.ride.jump90(host9.i, host9.duration);
+      }
+      for (let i = 0; i < 200 && (core9.trip === host9 || core9.changing); i++) await frame9(); if (core9.trip === host9) throw Error('換不過去');
+      dispatchEvent(new CustomEvent('ride9', { detail: Date.parse(query.get('tw1at') + 'Z') || 0 }));
+      window.RideSeat = api; begin().catch(fail); return ready;
+    } };
 })();

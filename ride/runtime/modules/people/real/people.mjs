@@ -60,23 +60,25 @@ export async function createPeople(T, { lite = false, from = HERE, priority = 'a
 
   // 穿著：貼圖透明度 1 是上身的布、.6 是下身的布，.8 是皮膚與鞋子不動，照原本的明暗換成指定顏色；kit 1 口罩、2 眼鏡、3 與 4 後背包
   const none = new T.DataTexture(new Uint8Array(4), 1, 1); none.needsUpdate = true;
+  // 換下身顏色只染這個高度之間的布（公尺）：這幾位的鞋子、運動外套下擺在貼圖上跟褲子算同一塊
+  const CUT = { w7: [.108, 9], h3: [.122, 9], h9: [.3, 9], k1: [.095, 9], w9: [-9, .87] }, color = c => { const v = new T.Color(c ?? '#fff'); return new T.Vector4(v.r, v.g, v.b, c ? 1 : 0); };
   function dress(l, { top, bottom, mask, glasses, bag, hero, sign } = {}) {
-    const color = c => { const v = new T.Color(c ?? '#fff'); return new T.Vector4(v.r, v.g, v.b, c ? 1 : 0); }, u = { top9: { value: color(top) }, bottom9: { value: color(bottom) }, mean9: { value: new T.Vector2(...l.mean) }, mask9: { value: color(mask) }, glass9: { value: color(glasses) }, bag9: { value: color(bag) }, hero9: { value: color(hero) }, sign9: { value: sign || none }, signAt9: { value: l.tall * .72 }, eye9: { value: new T.Vector3(...l.eye) }, fade9: { value: 1 }, lid9: { value: 0 }, cheek9: { value: new T.Vector2(...l.cheek) } };
+    const u = { top9: { value: color(top) }, bottom9: { value: color(bottom) }, mean9: { value: new T.Vector2(...l.mean) }, cut9: { value: new T.Vector2(...(CUT[l.id] || [-9, 9])) }, mask9: { value: color(mask) }, glass9: { value: color(glasses) }, bag9: { value: color(bag) }, hero9: { value: color(hero) }, sign9: { value: sign || none }, signAt9: { value: l.tall * .72 }, eye9: { value: new T.Vector3(...l.eye) }, fade9: { value: 1 }, lid9: { value: 0 }, cheek9: { value: new T.Vector2(...l.cheek) } };
     const m = new T.MeshLambertMaterial({ map: l.map, alphaTest: .42, side: T.DoubleSide }); m.name = '人物'; m.wear = u; u.lamp9 = lamp;
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, u);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float kit; varying float vKit; varying vec4 vRest; uniform vec4 mask9, glass9, bag9;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKit = kit; vRest = vec4(position, normal.z); if ((kit > .5 && kit < 1.5 && mask9.a < .5) || (kit > 1.5 && kit < 2.5 && glass9.a < .5) || (kit > 2.5 && bag9.a < .5)) transformed = vec3(0.);');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + LID + '\nvarying float vKit; varying vec4 vRest; uniform vec4 top9, bottom9, mask9, glass9, bag9, hero9; uniform vec2 mean9; uniform sampler2D sign9; uniform vec3 eye9; uniform float signAt9, fade9, lid9; uniform vec2 cheek9; uniform float lamp9;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKit = kit; vRest = vec4(position, normal.z); if ((kit > .5 && kit < 1.5 && mask9.a < .5) || (kit > 1.5 && kit < 2.5 && glass9.a < .5) || (kit > 2.5 && bag9.a < .02)) transformed = vec3(0.);');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + LID + '\nvarying float vKit; varying vec4 vRest; uniform vec4 top9, bottom9, mask9, glass9, bag9, hero9; uniform vec2 mean9, cut9; uniform sampler2D sign9; uniform vec3 eye9; uniform float signAt9, fade9, lid9; uniform vec2 cheek9; uniform float lamp9;\n// 布料換色的明暗：比平均亮的地方收斂，貼圖接縫旁的淺色才不會變成亮線\nfloat dye9(float k) { return k < 1. ? pow(max(k, .05), .8) : 1. + .3 * (1. - exp((1. - k) * 2.67)); }')
         .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * lamp9 * mix(.6, 1., dot(normalize(normal), (viewMatrix * vec4(0., 1., 0., 0.)).xyz) * .5 + .5);\n#include <opaque_fragment>')
-        .replace('#include <map_fragment>', `if (fade9 < .999 && fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584)))) >= fade9) discard;
+        .replace('#include <map_fragment>', `if ((fade9 < .999 || vKit > 2.5 && bag9.a < .999) && fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584)))) >= (vKit > 2.5 ? min(fade9, bag9.a) : fade9)) discard;
 if (vKit > .5) {
   if (vKit < 1.5) { float f = 0.; for (int i = 0; i < 3; i++) { float d = vMapUv.y - .36 - float(i) * .16; f += smoothstep(.03, 0., abs(d)) * .16; } float e = smoothstep(.07, .03, min(vMapUv.y, 1. - vMapUv.y)); diffuseColor = vec4(mask9.rgb * (1. - f - e * .1), 1.); }
   else if (vKit < 2.5) diffuseColor = vec4(glass9.rgb, 1.);
   else { float z = smoothstep(.02, .008, abs(vMapUv.y - .13)); diffuseColor = vec4(bag9.rgb * (vKit > 3.5 ? .86 : 1.) * (1. - z * .5), 1.); }
 } else {
   vec4 t9 = texture2D(map, vMapUv);
-  float g9 = dot(t9.rgb, vec3(.3, .59, .11)), up9 = smoothstep(.87, .95, t9.a), lo9 = 1. - smoothstep(.65, .74, t9.a); t9.rgb = mix(t9.rgb, top9.rgb * pow(clamp(g9 / mean9.x, .05, 2.4), .8), up9 * top9.a); t9.rgb = mix(t9.rgb, bottom9.rgb * pow(clamp(g9 / mean9.y, .05, 2.4), .8), lo9 * bottom9.a); t9.a = 1.;
+  float g9 = dot(t9.rgb, vec3(.3, .59, .11)), up9 = smoothstep(.87, .95, t9.a), lo9 = (1. - smoothstep(.65, .74, t9.a)) * step(cut9.x, vRest.y) * step(vRest.y, cut9.y); t9.rgb = mix(t9.rgb, top9.rgb * dye9(g9 / mean9.x), up9 * top9.a); t9.rgb = mix(t9.rgb, bottom9.rgb * dye9(g9 / mean9.y), lo9 * bottom9.a); t9.a = 1.;
   { vec2 g = vec2(vRest.x, vRest.y - signAt9) / .17 + .5; if (vRest.w > .2 && g.x > 0. && g.x < 1. && g.y > 0. && g.y < 1.) { vec4 e = texture2D(sign9, g); t9.rgb = mix(t9.rgb, e.rgb, e.a); } }
   if (hero9.a > .5 && vRest.z > eye9.z) { vec2 g = vec2(abs(vRest.x) / eye9.x, (vRest.y - eye9.y) / eye9.x); float w = .52 - .2 * smoothstep(.45, 0., g.x) - .16 * smoothstep(1.4, 2.1, g.x), hole = smoothstep(.4, .44, length((g - vec2(1., 0.)) * vec2(1.15, 1.))); g.y -= (g.x - 1.) * .12; t9.rgb = mix(t9.rgb, hero9.rgb, smoothstep(w + .04, w - .02, abs(g.y)) * hole); }
   if (lid9 > 0. && vRest.z > eye9.z - .012) t9.rgb = lid(t9.rgb, texture2D(map, cheek9).rgb, vec2(abs(vRest.x) - eye9.x, vRest.y - eye9.y) / eye9.x, lid9);
@@ -186,6 +188,8 @@ if (vKit > .5) {
       if (twist) { const d = times(q3, [-q3a[0], -q3a[1], -q3a[2], q3a[3]]), x = unit(sub(H, E)), a = Math.atan2(dot(d, x) * Math.sign(d[3] || 1), Math.abs(d[3])) * twist; q2 = times([...x.map(c => c * Math.sin(a)), Math.cos(a)], q2); }
       this.one(u, q1); this.one(u + 1, q2); this.one(u + 2, q3); for (let b = side === 'l' ? 23 : 38, e = b + 15; b < e; b++) this.one(b);
     }
+    // 換衣服顏色與配件，寫法跟 make 的 wear 一樣；沒寫的回到原樣
+    suit(wear) { const { top, bottom, mask, glasses, bag } = wear || {}, u = this.mesh.material.wear; for (const [k, c] of Object.entries({ top9: top, bottom9: bottom, mask9: mask, glass9: glasses, bag9: bag })) u[k].value.copy(color(c)); }
     // 淡入淡出（網點），0 看不到
     fade9(k) { this.mesh.material.wear.fade9.value = k; }
     // 閉眼，1 完全閉上

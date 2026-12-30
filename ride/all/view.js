@@ -22,8 +22,8 @@
   // 地圖已在跟車朗讀。車包只播放報站與提示音，避免另起同一則故事。
   if (window.frameElement?.closest('#en1Ride')) q.set('story50', '0');
   for (const [key, value] of Object.entries(quality?.params || {})) q.set(key, value);
-  // 月台視角：停在站上看車，不開車也不播報
-  if (/^[a-z]+$/.test(input.get('seat') || '')) for (const [key, value] of Object.entries({seat:input.get('seat'), meet90:'0', story50:'0', voice50:'0'})) q.set(key, value);
+  // 月台視角：停在站上看車，不開車也不播報。手機的月台放在列車視角的外框裡，上車後同一頁接著開：會車與報站留著，由 seat.js 先壓住
+  if (/^[a-z]+$/.test(input.get('seat') || '')) for (const [key, value] of Object.entries({seat:input.get('seat'), story50:'0', ...window.frameElement?.closest('#en1Ride') ? {} : {meet90:'0', voice50:'0'}})) q.set(key, value);
   // 高雄輕軌兩期的客室不同。保留既有上車區段的代表車，開列車則沿用玩家指定的車款。
   // 只選一次，否則同一班車經過哈瑪星就會整列換車。會車仍依原本的班表處理。
   if (/^krtc-C-[ab]$/.test(line)) {
@@ -75,18 +75,22 @@
     window.RideDrive.on('ready', tell);
     window.RideDrive.on('leg', () => setTimeout(tell, 1000)); // 換線時線路資料晚一步才換
   }
+  // 這班車從哪一站開到哪一站、中間不停哪幾站
+  function calls(selected, q) {
+    const first = Number(q.get('s21from') ?? 0);
+    const last = Number(q.get('s21term') ?? selected.stations.length-1);
+    const omit = q.get('s21skip') ? q.get('s21skip').split(',').map(Number) : [];
+    if (!Number.isInteger(first) || !Number.isInteger(last) || first < 0 || first >= last ||
+        last >= selected.stations.length || omit.some(i => !Number.isInteger(i) || i < 0 || i >= selected.stations.length-1))
+      throw Error('停站範圍錯誤');
+    return {first, last, omit};
+  }
   async function boot() {
     const selected = catalog.find(r => r.id === line);
     const stop = Number(q.get('stop'));
     if (!Number.isInteger(stop) || stop < 0 || stop >= selected.stations.length-1) throw Error('站序錯誤');
     if (line.startsWith('tymc-') || line.startsWith('thsr-')) {
-      const first = Number(q.get('s21from') ?? 0);
-      const last = Number(q.get('s21term') ?? selected.stations.length-1);
-      const omit = q.get('s21skip') ? q.get('s21skip').split(',').map(Number) : [];
-      if (!Number.isInteger(first) || !Number.isInteger(last) || first < 0 || first >= last ||
-          last >= selected.stations.length || omit.some(i => !Number.isInteger(i) || i < 0 || i >= selected.stations.length-1))
-        throw Error('停站範圍錯誤');
-      window.rideStops = {first, last, omit};
+      window.rideStops = calls(selected,q);
     }
     if (/^krtc-K[RO]-[ab]$/.test(line)) {
       const kRun=q.get('run65')==='1', kSound=q.get('sound65')==='1', kFlags=q.get('dwell66')==='1';
@@ -115,24 +119,27 @@
 
     // 全線沿用同一份動捕和人物模型，在車包建立乘客前載入。
     await Promise.all([script('../../runtime/modules/people/cast.js'), script('book/' + line + '.js'),
+      ...['near', 'calm'].map(name => import(`../runtime/modules/motion/${name}.js`).catch(e => console.warn(e))), // near：蓋第一塊場景就用得到，等車包自己載會太晚；calm：背後備車時切小塊做
       script('modules/ground/trees.js').catch(e => console.warn(e)),
       ...(line.startsWith('afr-') ? [script('../../runtime/modules/ground/forest-alishan.js').catch(e => console.warn(e))] : []), ...route.preload.map(src => script(src.replace('{line}', line)))]);
     await script('../../runtime/modules/rivers/river93.js').catch(e => console.warn(e)); // 要排在山坡（slopes.js）後面
     if (line.startsWith('afr-')) await script('modules/stopping/afr-berth.js');
     // 高鐵、機捷與淡海輕軌的通過站仍會切換站間，僅保留本班實際停靠站的到站預告。
-    if (q.get('s21skip') && (window.rideStops || line.startsWith('ntdlrt-'))) {
-      const {first, last, omit} = window.rideStops ?? {
-        first: Number(q.get('s21from') ?? 0),
-        last: Number(q.get('s21term') ?? selected.stations.length - 1),
-        omit: q.get('s21skip').split(',').map(Number),
-      };
+    const book = window.rideVoice50?.rides[line], all = book?.announce, depart = book?.depart;
+    function announce(q) {
+      if (!book) return;
+      Object.assign(book, {announce:all, depart});
+      if (!q.get('s21skip') || !window.rideStops && !line.startsWith('ntdlrt-')) return;
+      const {first, last, omit} = calls(selected,q);
       const pass = new Set(omit.filter(i => first <= i && i < last - 1));
-      const book = window.rideVoice50.rides[line];
       // 離站時念下一個停靠站，從通過站開出不念。
-      const next = i => book.announce.find(item => item.leg >= i && !pass.has(item.leg));
+      const next = i => all.find(item => item.leg >= i && !pass.has(item.leg));
       book.depart = Object.fromEntries(selected.stations.slice(0, -1).map((_, i) => [i, pass.has(i - 1) ? null : next(i)]));
-      book.announce = book.announce.filter(item => !pass.has(item.leg));
+      book.announce = all.filter(item => !pass.has(item.leg));
     }
+    announce(q);
+    // 從月台上車後同一頁接著開：停哪幾站換成坐上的那一班（見 modules/seat/seat.js 的 serve）
+    window.rideService = q => { if (window.rideStops) window.rideStops = calls(selected,q); announce(q); };
     const forest = line.startsWith('afr-');
     let boarding;
     if (forest) {

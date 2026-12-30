@@ -77,7 +77,7 @@
     }
     V.want = target;
     // 進出窗邊先讓車包轉一輪：轉過的頭歸零，暫停時也會重畫
-    if (target === "salon" && base() === "salon" && (fresh || window.RideWindow?.side)) b.click(), V.clicks++;
+    if (target === "salon" && base() === "salon" && (fresh || window.RideWindow?.side || window.RideWalk?.on)) b.click(), V.clicks++, window.RideWalk?.reset(); // 走到別處時再按一次車內，回到原來的位置
     window.RideWindow?.hide();
     if (target === "outside") {
       if (!window.RideOutside?.usable() || !outside() && base() !== "front" && !go("front") || !window.RideOutside.show()) return false;
@@ -101,11 +101,13 @@
 #views19 button{flex:none;min-width:44px;min-height:44px;padding-inline:12px;white-space:nowrap}
 #views19 button[hidden]{display:none}
 #views19 .side{display:contents}
+#views19 .up{position:absolute;left:0;bottom:calc(100% + 8px);background:var(--rx-paper,var(--paper,#FFFDF6));border:1px solid var(--rx-line,var(--line,#C9B98F));box-shadow:var(--rx-shadow-1,0 2px 0 var(--line,#C9B98F))}
 /* 直式手機一排放不下，左窗、右窗移到控制列上方靠右 */
 @media(max-width:700px) and (orientation:portrait){
   #views19 .side{position:absolute;right:-4px;bottom:calc(100% + 8px);display:flex;gap:2px;padding:3px;border-radius:10px;
     background:var(--rx-paper,var(--paper,#FFFDF6));border:1px solid var(--rx-line,var(--line,#C9B98F));box-shadow:var(--rx-shadow-1,0 2px 0 var(--line,#C9B98F))}
   body #views19 .side button{padding-inline:8px}
+  #views19 .up{position:static;border:none;box-shadow:none;background:none}
   #views19 .side:not(:has(button:not([hidden]))),body.a21open #views19 .side{display:none}
 }
 body.clear #views19{opacity:0;pointer-events:none;visibility:hidden}
@@ -132,10 +134,10 @@ body.clear #views19{opacity:0;pointer-events:none;visibility:hidden}
   box.className = "bar";
   box.setAttribute("role", "group");
   const labels = {
-    "zh-TW": { group: "視角", pano: "駕駛室", window: "前窗", front: "車頭", salon: "車內", left: "左窗", right: "右窗", leftFull: "左側車窗", rightFull: "右側車窗", rear: "車尾", outside: "車外", sleigh: "雪橇上" },
-    en: { group: "View", pano: "Cab", window: "Window", front: "Front", salon: "Inside", left: "Left", right: "Right", leftFull: "Left window", rightFull: "Right window", rear: "Rear", outside: "Outside", sleigh: "Sleigh" },
-    ja: { group: "視点", pano: "運転室", window: "前窓", front: "先頭", salon: "車内", left: "左窓", right: "右窓", leftFull: "左の窓", rightFull: "右の窓", rear: "最後尾", outside: "車外", sleigh: "そり" },
-    ko: { group: "시점", pano: "운전실", window: "앞창", front: "선두", salon: "객실", left: "왼쪽", right: "오른쪽", leftFull: "왼쪽 창", rightFull: "오른쪽 창", rear: "후미", outside: "차 밖", sleigh: "썰매" }
+    "zh-TW": { group: "視角", pano: "駕駛室", window: "前窗", front: "車頭", salon: "車內", left: "左窗", right: "右窗", leftFull: "左側車窗", rightFull: "右側車窗", rear: "車尾", outside: "車外", sleigh: "雪橇上", up: "站起來" },
+    en: { group: "View", pano: "Cab", window: "Window", front: "Front", salon: "Inside", left: "Left", right: "Right", leftFull: "Left window", rightFull: "Right window", rear: "Rear", outside: "Outside", sleigh: "Sleigh", up: "Stand" },
+    ja: { group: "視点", pano: "運転室", window: "前窓", front: "先頭", salon: "車内", left: "左窓", right: "右窓", leftFull: "左の窓", rightFull: "右の窓", rear: "最後尾", outside: "車外", sleigh: "そり", up: "立つ" },
+    ko: { group: "시점", pano: "운전실", window: "앞창", front: "선두", salon: "객실", left: "왼쪽", right: "오른쪽", leftFull: "왼쪽 창", rightFull: "오른쪽 창", rear: "후미", outside: "차 밖", sleigh: "썰매", up: "일어서기" }
   };
   const page = window.frameElement?.ownerDocument.documentElement || document.documentElement;
   const side = document.createElement("span");
@@ -150,6 +152,16 @@ body.clear #views19{opacity:0;pointer-events:none;visibility:hidden}
     if (k === "right") box.appendChild(side);
     return b;
   });
+  // 坐在位子上或窗邊時才有
+  const up = document.createElement("button");
+  up.type = "button";
+  up.className = "up";
+  up.hidden = true;
+  up.addEventListener("click", () => {
+    window.RideWalk?.stand();
+    sync();
+  });
+  side.prepend(up);
   box.addEventListener("keydown", e => {
     if (e.code === "Space") e.stopPropagation();
   });
@@ -172,9 +184,11 @@ body.clear #views19{opacity:0;pointer-events:none;visibility:hidden}
       box.lang = lang;
       box.setAttribute("aria-label", text.group);
     }
+    up.hidden = !(base() === "salon" && !window.RideWindow?.step && window.RideWalk?.room && (window.RideWindow?.side || window.RideWalk.seated));
+    if (up.textContent !== text.up) up.textContent = text.up;
     for (const b of buttons) {
       const k = b.dataset.v, on = k === c;
-      const label = k === "pano" && driverless() ? text.window : k === "front" && window.sleighRide ? text.sleigh : k in SEAT && /^(en|ko)$/.test(lang) && (innerWidth > 960 || innerWidth < innerHeight) ? text[k + "Full"] : text[k];
+      const label = k === "pano" && driverless() ? text.window : k === "front" && window.sleighRide ? text.sleigh : k in SEAT && /^(en|ko)$/.test(lang) && (innerWidth > 960 || innerWidth < innerHeight && up.hidden) ? text[k + "Full"] : text[k];
       if (k in SEAT && b.title !== text[k + "Full"]) b.title = text[k + "Full"], b.setAttribute("aria-label", b.title);
       if (b.textContent !== label) b.textContent = label;
       if (k === "rear") b.hidden = !hasRear();
@@ -250,10 +264,18 @@ body.clear #views19{opacity:0;pointer-events:none;visibility:hidden}
     side.style.right = Math.round(me.right - x - w) + "px";
     side.style.bottom = Math.round(me.bottom - y - h) + "px";
   }
+  // 路線圖只讓開直接放在頁面上的東西。左窗、右窗在控制列裡，「自己開」的提示在外層，各用一塊透明的佔位代表
+  const rooms = [0, 1].map(() => { const e = document.createElement("i"); e.style.cssText = "position:fixed;pointer-events:none;width:0;height:0"; return e; });
+  function room(e, o) {
+    const b = o ? o.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
+    for (const k of ["left", "top", "width", "height"]) { const v = Math.round(b[k]) + "px"; if (e.style[k] !== v) e.style[k] = v; }
+  }
   function place() {
     const ctl = document.getElementById("controls"), r = ctl && ctl.getBoundingClientRect(), W = innerWidth, me = box.getBoundingClientRect(), high = getComputedStyle(side).position === "absolute",
       five = buttons.filter(b => !b.hidden && !(high && b.parentNode === side)).length > 4;
     if (high && r) float(me, r);
+    room(rooms[0], high && side);
+    room(rooms[1], window.frameElement?.ownerDocument.getElementById("rxTip"));
     if (document.body.classList.contains("five19") !== five) document.body.classList.toggle("five19", five);
     if (five) document.body.style.setProperty("--five19", Math.ceil(me.width) + "px"); // 多一顆按鈕，故事列往左讓
     let up = 0;
@@ -264,8 +286,12 @@ body.clear #views19{opacity:0;pointer-events:none;visibility:hidden}
   function mount() {
     if (!document.body || document.getElementById("views19")) return;
     document.head.appendChild(css);
-    document.body.appendChild(box);
+    document.body.append(box, ...rooms);
     sync();
+    if (window.ResizeObserver) { // 字幕、提示一出現，路線圖馬上讓位，不等下一輪
+      const moved = new ResizeObserver(() => { place(); window.mm1?.tick(true); });
+      for (const e of [...document.querySelectorAll("#rideTop50,#storyCaption,footer"), side, ...rooms]) moved.observe(e);
+    }
     setInterval(sync, 250);
     addEventListener("resize", place);
     addEventListener("click", place); // 天氣列一打開就讓位

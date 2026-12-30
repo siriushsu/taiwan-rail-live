@@ -1,4 +1,4 @@
-// 列車視角的畫質分四級。電腦從精細開始，手機和平板從標準開始。
+// 列車視角的畫質分四級。電腦從精細開始；手機和平板先認出是哪一種裝置，一開始就用它跑得動的那一級。
 // 開車後量實際速度，跟不上就降級並記在這台裝置。電腦忙完會自己升回來。手動選過就照手動的。
 (() => {
   'use strict';
@@ -26,6 +26,39 @@
   const desk = () => matchMedia('(pointer:fine)').matches;
   // 跑不動時降到哪一級。順暢畫一格的時間跟標準差不多，手機要直接到輕量才會變快。
   const lower = level => level === 'standard' && !desk() ? 'light' : order[order.indexOf(level) + 1];
+  // 手機第一次搭車從哪一級開始：看顯示晶片，讀不到型號的 iPhone 看螢幕大小與系統版本。
+  // 界線以實機量過的 Mali-G68 為準：它適合輕量。明顯比它快的用順暢，再快的用標準。
+  // 認不出來的用標準，交給 meter 量。
+  function gpu() {
+    try {
+      const gl = document.createElement('canvas').getContext('webgl'), info = gl?.getExtension('WEBGL_debug_renderer_info');
+      const name = gl ? String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : '';
+      gl?.getExtension('WEBGL_lose_context')?.loseContext();
+      return name;
+    } catch { return ''; }
+  }
+  // 每一列是 [從哪個型號起, 級別]，由大到小找第一個符合的。同一代的中階型號比前一代旗艦慢，所以不是越大越快。
+  const ADRENO = [[820, 'standard'], [800, 'smooth'], [725, 'standard'], [720, 'smooth'], [700, 'light'], [640, 'smooth'], [0, 'light']];
+  const MALI = [[600, ''], [77, 'smooth'], [0, 'light']], XCLIPSE = [[930, 'standard'], [0, 'smooth']];
+  const find = (list, n) => list.find(x => n >= x[0])[1];
+  function chip(name) {
+    const at = re => { const m = re.exec(name); return m && [+m[1], +m[2] || 0]; };
+    let m = at(/Adreno\D*(\d{3})/i); if (m) return find(ADRENO, m[0]);
+    if (m = at(/Xclipse\D*(\d{3})/i)) return find(XCLIPSE, m[0]);
+    if (m = at(/Mali-G(\d+)(?:\D+(\d+))?/i)) { // 三位數的型號要看核心數，沒寫就當中間
+      const [n, cores] = m; return find(MALI, n) || (cores && cores < 4 ? 'light' : cores > (n % 100 < 15 ? 7 : 5) ? 'standard' : 'smooth');
+    }
+    return /Immortalis/i.test(name) ? 'standard' : /Mali-[4T]|PowerVR|Vivante/i.test(name) ? 'light' : '';
+  }
+  function iphone() {
+    const os = +/iPhone OS (\d+)/.exec(navigator.userAgent)?.[1]; if (!os) return '';
+    const wide = Math.min(screen.width, screen.height), tall = Math.max(screen.width, screen.height);
+    if (os < 17) return 'light'; // 停在舊系統的是 iPhone X 以前的機型
+    return tall < 800 || wide === 375 || wide === 414 ? 'smooth' : 'standard'; // 11 以前、SE 與 mini
+  }
+  let first = null;
+  const start = () => first ??= navigator.deviceMemory <= 2 ? 'light' : iphone() || chip(gpu()) || 'standard';
+
   // 量到的結果七天後重新量，避免一次過熱就一直停在低畫質。舊版在手機上記的順暢也換成輕量。
   function measured() {
     const level = result && Date.now() < result.until ? known(result.level) : '';
@@ -44,6 +77,7 @@
     const hold = at - up < 10 * MIN ? Math.min(wait * 4, 10080 * MIN) : next > at ? wait : MIN;
     remember(lower(now), 7, desk() && {wait:hold, next:at + hold});
   }
+  const climb = () => now === 'smooth' && !desk() && load('trainmap-powersave') !== '1'; // 順暢是照晶片猜的，不是使用者開的省電
   const dropped = () => desk() && !chosen && !result?.hold && now === measured() && now !== 'fine';
   function rise() {
     remember(now === 'standard' ? 'fine' : 'standard', 7, {wait:result.wait || MIN, up:Date.now()});
@@ -51,8 +85,7 @@
   }
   function pick() {
     if (chosen) return chosen;
-    const level = measured() || (desk() ? 'fine' :
-      navigator.deviceMemory <= 2 ? 'light' : 'standard');
+    const level = measured() || (desk() ? 'fine' : start());
     // 手機的省電預設開著。只跟隨使用者自己打開的。
     return load('trainmap-powersave') === '1' && order.indexOf(level) < 2 ? 'smooth' : level;
   }
@@ -120,7 +153,8 @@
           quick = ms > 8 ? 0 : quick + 1;
           again = ts + (quick ? 5000 : 60000);
           if (quick === 3) { quick = 0; rise(); quiet = ts + 3000; }
-        } else if (ms > 8) remember(now);
+        } else if (climb()) { if (ms < 12) { remember('standard'); update(); quiet = ts + 3000; } } // 比預估的快：馬上升，不用重新上車
+        else if (ms > 8) remember(now);
         else if (++quick === 3) remember('fine');
         return;
       }
@@ -131,7 +165,7 @@
       sum = frames = 0;
       slow = now !== 'light' && mean > budget * 1.25 ? slow + 1 : 0;
       if (slow > 1 || (slow && mean > budget * 2)) cost = [];
-      else if (!slow && ts > again && (dropped() ? Date.now() > (result.next || 0) : now === 'standard' && !measured())) { again = ts + 20000; cost = []; }
+      else if (!slow && ts > again && (dropped() ? Date.now() > (result.next || 0) : !measured() && (now === 'standard' || climb()))) { again = ts + 20000; cost = []; }
     };
   }
 

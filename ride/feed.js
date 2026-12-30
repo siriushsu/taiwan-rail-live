@@ -162,7 +162,7 @@
         if (step<-43200) step+=86400; else if (step>43200) step-=86400;
         now=now==null ? state.simSec : now+step; sim=state.simSec;
         scan();
-        const r=!spot && engine().record(tr), sec=r && clock(tr,r);
+        const r=!spot && engine().record(tr), sec=r && clock(tr,r,ahead);
         const own=spot ? null : state1(me,sec??me.run.t.at(-1)), list=[], runs={}, on=new Set();
         if (own && me.sent!==me.run) own.run=me.sent=me.run;
         // 停在往前的那個時刻時照那時另外排一次位，附近的車才不會疊在一起；快轉那幾秒車子一閃而過，用不著

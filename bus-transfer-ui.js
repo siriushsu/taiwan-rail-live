@@ -188,7 +188,7 @@
     scheduled:       { tone: 'sched', label: '依時刻表' },
     not_departed:    { tone: 'wait',  label: '尚未發車', note: '這班還沒從起點開出' },
     last_bus_passed: { tone: 'off',   label: '末班已過', note: '今日這個方向已無班次' },
-    no_estimate:     { tone: 'gap',   label: '暫無預估', note: '有營運，但來源這一刻沒給預估時間' },
+    no_estimate:     { tone: 'gap',   label: '尚無預估', note: '有營運，但來源這一刻沒給預估時間' },
     not_operating:   { tone: 'off',   label: '今日未營運', note: '今日這條路線不行駛' },
     skipped:         { tone: 'gap',   label: '交管不停靠', note: '來源標記此站暫時不停' },
     unknown:         { tone: 'gap',   label: '狀態不明', note: '來源沒給預估也沒給停靠狀態' },

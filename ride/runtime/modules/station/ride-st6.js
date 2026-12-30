@@ -298,8 +298,11 @@
   }
   // spots：[里程, J, K, 轉角]，轉角 0 是面向軌道，π 是背向
   function crowd(job, spots, seed, add = m => job.add(m), fits = null) {
+    if (SEAT(job)) return; // 月台視角的人另外放
     // 上下車的人怎麼走要等人物那支排好才知道；還沒排好就晚一點再放人，最多等三百格
     if (!paths(job) && job.hold !== 0) { job.hold ??= 300; job.crowd = () => crowd(job, spots, seed, add, fits); return; }
+    // 背後備車時，月台跟人分兩格放
+    if (globalThis.calm90?.on && !job.eased) { job.eased = true; job.hold ??= 300; job.crowd = () => crowd(job, spots, seed, add, fits); return; }
     spots = spread(job, spots, fits); if (!spots.length || !cast(NEED)) return;
     const { line } = job, u = line.side, P = [], N = [], C = [], I = [], sP = [], sC = [], sI = [], r0 = Math.floor(dice(seed)() * pool.length);
     spots.forEach(([s, J, K, a], k) => {
@@ -358,10 +361,10 @@
   }
 
   // ───────────────────────── 支線與小站 ─────────────────────────
-  // 照各站實景畫的支線與小站。月台視角另有自己的布置，那邊不套。
-  const SEAT = new URLSearchParams(location.search).has("seat");
+  // 照各站實景畫的支線與小站。月台視角另有自己的布置，那邊不套；上車以後備的下一站間照常套。
+  const SEAT = job => !!window.seatTrip?.(job.t);
   function branch(job, o) {
-    const B = window.RideBranch, S = !SEAT && B?.site(job.e.spec); if (!S) return null; if (S.keep) return "keep";
+    const B = window.RideBranch, S = !SEAT(job) && B?.site(job.e.spec); if (!S) return null; if (S.keep) return "keep";
     const { t, e, g, line } = job, F = B.floors[S.floor || "cement"], floorMap = sheet("halt-" + S.floor, 384, 512, B.pave(F, dice), true);
     const made = B.build(job, S, { ...o, T, Kit, rgb, LOW, FINE, dice, nearest, lambert, plain, basic, floorMap, deckMap: () => sheet("deck-halt", 256, 256, DECK(["#ffffff", "#e6e8e6", "#c4c8c7"]), true), uproot: (rows, J) => uproot(job, rows, J, [e.h - 1.6, e.h + 5]) });
     if (!made) return null;
@@ -438,7 +441,7 @@
     const tileUV = (n, w, H) => [[0, 0], [w / 1.2, 0], [w / 1.2, H / 1.2], [0, H / 1.2]];
 
     // 拱頂的半地下站另有自己的牆、頂與燈（branch.js），不用下面這一套
-    const gap = Math.min(...rows.map(r => -r.opp)), halt = !SEAT && window.RideBranch?.site(spec), hall = !!halt?.hall && hasOpp && !rows[0].edge && window.RideBranch.vault(job, halt, { rows, h, F, d, kit, light, floor, bed, beyond: () => beyond(b, rows) }, { T, Kit, rgb, LOW, basic, nearest });
+    const gap = Math.min(...rows.map(r => -r.opp)), halt = !SEAT(job) && window.RideBranch?.site(spec), hall = !!halt?.hall && hasOpp && !rows[0].edge && window.RideBranch.vault(job, halt, { rows, h, F, d, kit, light, floor, bed, beyond: () => beyond(b, rows) }, { T, Kit, rgb, LOW, basic, nearest });
     if (hall) post = []; else {
     // 本側月台：地面、天花板、日光燈、紅色警示燈
     const mid = r => r.edge ? (d + r.edge) / 2 : r.wall, uvF = (r, i, J) => [r.s / 3.2, 1 - (J - d) / 8], uvC = (r, i, J) => [r.s / 2.4, J / 2.4];
@@ -953,11 +956,14 @@
 
   // ───────────────────────── 掛上與拆下 ─────────────────────────
   const jobs = new Map();
-  function build(sc, t) {
+  // once：只蓋一座就先回來，還有沒蓋的回 true
+  function build(sc, t, once) {
     for (const g of sc.children) {
       if (g.name !== "platform" || !g.children.length || jobs.has(g)) continue;
       const first = g.children[0], box = new T.Box3().setFromObject(first), e = [t.style.from, t.style.to].find(q => { if (!q?.side) return false; const p = t.at(q.s); return box.distanceToPoint(new T.Vector3(p.x, p.y, p.z)) < 9; });
       if (!e) continue;
+      if (once === 0) return true;
+      if (once) once = 0;
       const t0 = performance.now(), job = { sc, t, e, g, line: lineOf(t, e), undo: [], add(m) { g.add(m); m.updateMatrixWorld(true); job.undo.push(() => { g.remove(m); m.geometry.dispose(); m.material.dispose(); }); } };
       jobs.set(g, job); const own = riders(job); if (own.length) (t.riders135 ??= [])[e === t.style.to ? 1 : 0] = own; const ug = t.kind(e.s) === 2, fam = t.style.family; let ok = false;
       try { if (fam === "tra") ok = ug ? underTra(job) : overTra(job); else if (fam === "hsr") ok = ug ? underHsr(job) : overHsr(job); else if (fam === "forest") ok = forest(job); else if (!ug && (fam === "metro" || fam === "rubber")) ok = overMetro(job); } catch (err) { tear(job); throw err; }
@@ -969,11 +975,13 @@
   function frame(sc) {
     // 換場景的第一格，ride.trip 還是上一段的，要看 core90 的，不然會把上一站蓋到這一站上，或是閃一格沒有月台
     const t = window.core90?.trip || window.ride?.trip; if (!t?.style || window.lean90?.scene !== sc) return;
-    if (pool.length < NEED && ++frame.k % 9 === 0) cast(pool.length + 1);
+    // 背後備車時一格做一點：先把人一個一個捏好，再一座一座蓋月台
+    const calm = !!globalThis.calm90?.on;
+    if (pool.length < NEED && (calm || ++frame.k % 9 === 0)) { cast(pool.length + 1); if (calm && window.RailCrowd135?.elevatedCast) return; }
     for (const [g, j] of jobs) if (g.parent !== j.sc) { tear(j); jobs.delete(g); } else if (j.sc === sc) { if (j.crowd && (paths(j) || --j.hold <= 0)) { const f = j.crowd; j.crowd = null; j.hold = 0; f(); } j.late?.(); }
     // 沒有月台要蓋的時候，順手收掉已經離開的場景，一格收一座；不收的話整個舊場景都會被留著
     if (sc.children.length === frame.n && frame.t === t && frame.sc === sc) { for (const [g, j] of jobs) if (j.sc !== sc) { tear(j); jobs.delete(g); break; } return; }
-    frame.n = sc.children.length; frame.t = t; frame.sc = sc; build(sc, t);
+    frame.n = sc.children.length; frame.t = t; frame.sc = sc; if (build(sc, t, calm)) frame.n = -1;
   }
 
   frame.k = 0;

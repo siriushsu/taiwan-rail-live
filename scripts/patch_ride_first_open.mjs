@@ -11,13 +11,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { repack } from './patch_ride_third_rail.mjs';
 
-const I = '[A-Za-z_$][\\w$]*', BACK = '(?:\\|\\|window\\.frameElement\\?\\.inert)?'; // BACK：背後先備車的補丁（patch_ride_calm）加的，有沒有都認得
-const HEAD = `=P\\$90${BACK}\\?!0:${I}&&!${I}`;
+const I = '[A-Za-z_$][\\w$]*', BACK = '(?:\\|\\|window\\.frameElement\\?\\.inert)?', CALM = '(?:globalThis\\.calm90\\?\\.on\\|\\|)?'; // BACK、CALM：背後先備車的補丁（patch_ride_calm）加的，有沒有都認得
+const HEAD = `=P\\$90${BACK}\\?!0:${CALM}${I}&&!${I}`;
 const LISTED = new RegExp(`(${HEAD})&&!!${I}\\[n\\.id\\+"/"\\+n\\.i\\]\\?\\.length(?=,)`, 'g'), DONE = new RegExp(`${HEAD}(?=,)`, 'g');
 // 這兩包用 of$90 記要不要分段；主函式第一個參數為真代表重新載入。-1 代表還沒有任何一塊地景。
 const SOLO = new RegExp(`(let of\\$90=!!(?:P\\$90|\\(P\\$90${BACK}\\)))(\\|\\|!${I})?(?=,)`, 'g');
 const MAIN = new RegExp(`async function ${I}\\((${I})=!1,${I}=null,P\\$90=null\\)`, 'g');
-const TILE = new RegExp(`(?<=,)(of\\$90&&${I}<0\\|\\|)?(${I}&&(${I})>=0&&Math\\.abs\\(\\3-${I}\\)===1)(?=,)`, 'g');
+const TILE = new RegExp(`(?<=,${CALM})(of\\$90&&${I}<0\\|\\|)?(${I}&&(${I})>=0&&Math\\.abs\\(\\3-${I}\\)===1)(?=,)`, 'g');
 function fixSolo(src) {
   const main = [...src.matchAll(MAIN)], tile = [...src.matchAll(TILE)], flag = [...src.matchAll(SOLO)];
   if (main.length !== 1 || tile.length !== 1 || flag.length !== 1) throw Error(`分段的寫法跟預期不同（主函式 ${main.length}、地景 ${tile.length}、旗標 ${flag.length} 處），先看過再改`);

@@ -1193,7 +1193,7 @@ async function measureRecCompact(page) {
       hit: hit === h || h.contains(hit), queued: q.length };
   });
   ok('T4-7 上傳失敗訊息在黑色錄製畫面上真的看得到，且里程批次留在裝置端等待重傳',
-    failVisible.shown && failVisible.hit && /保存在這台裝置|稍後重傳/.test(failVisible.text) &&
+    failVisible.shown && failVisible.hit && /儲存在這台裝置|稍後重傳/.test(failVisible.text) &&
       failVisible.queued >= 1, JSON.stringify(failVisible));
   await ctx.close();
 }
@@ -2101,7 +2101,7 @@ for (const w of [375, 390]) {
     // 判準兩面：不可以出現無條件的成功句，而且要明講「這台裝置沒存下來」——只做前者，
     // 一句話都不說也會過，那對使用者一樣是靜默失敗。
     ok('X3 localStorage 寫不進去時：不顯示一般成功訊息，且明講這台裝置沒保存住',
-      x3.onDisk === null && !/^接下了/.test(x3.toast) && /存不下來|無法保存|沒保存/.test(x3.toast), JSON.stringify(x3));
+      x3.onDisk === null && !/^接下了/.test(x3.toast) && /存不下來|無法儲存|沒存/.test(x3.toast), JSON.stringify(x3));
     await ctx.close();
   }
   // X4：示範資料不得跨出示範（F-04）。舊版把合成旅程與示範認領寫進正式 BOUNTY_KEY，

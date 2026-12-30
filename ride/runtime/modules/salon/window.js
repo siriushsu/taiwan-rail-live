@@ -8,8 +8,8 @@
   const WIDE = { away: .95, back: .2, ahead: -1.4, up: .05, yaw: 74, pitch: -2, fov: 60 }, TALL = { away: 1.05, back: .12, ahead: -1.4, up: .05, yaw: 80, pitch: -2, fov: 74 };
   // 個別車款：對號座往前坐一點、看正側面，自己的椅背才不會擋住半扇窗；三鶯線的窗中間有柱子；C371 左側前方那扇有扶手桿；海風號、山嵐號坐到第二扇窗，前面是桌子不是櫃子
   const ROW = { back: -.25, yaw: 88 };
-  // 高雄輕軌二期的落地窗要坐近一點、抬高視線，才不會只看到椅背。
-  const SEATS = { 'klrt-citadis': { away: .42, up: .2 }, temu2000: ROW, 'thsr-700t': ROW, shinkansen0: ROW, 'alishan-dl': { back: -.3, yaw: 82 }, sanying: { back: .95 }, c371: { left: { ahead: -4.3 } }, temu1000: { right: { ahead: .4 } }, haifeng: { ahead: -3.72 }, shanlan: { ahead: -3.72 } };
+  // 高雄輕軌二期的落地窗要坐近一點、抬高視線，才不會只看到椅背。tall：直拿時才套，車窗上緣的路線圖才不會從上面那排資訊的縫裡露出來。
+  const SEATS = { 'klrt-citadis': { away: .42, up: .2 }, temu2000: ROW, 'thsr-700t': ROW, shinkansen0: ROW, 'alishan-dl': { back: -.3, yaw: 82 }, sanying: { back: .95 }, c371: { left: { ahead: -4.3 } }, c381: { tall: { up: -.05, pitch: -4 } }, temu1000: { right: { ahead: .4 } }, haifeng: { ahead: -3.72 }, shanlan: { ahead: -3.72 } };
   const S = { side: 0, error: null, seat: null, tune: null };
   const rooms = new WeakMap(), cabs = new WeakMap(); // 車廂 → 兩側的窗；世界鏡頭 → 同一段的車內場景與鏡頭
 
@@ -51,24 +51,34 @@
 
   // ── 鏡頭 ──
   let base = null, eye = null, hidden = [];
+  const own9 = N => eye ??= { p: N.position.clone(), q: N.quaternion.clone(), r: N.rotation.clone(), d: N.position.clone(), t: N.quaternion.clone(), d4: N.quaternion.clone(), fov: 0 };
+  // 車內鏡頭與世界鏡頭差一個車廂方向；同一段位移與轉向套到世界鏡頭上
+  function aim(cam, st, N) {
+    eye.t.copy(cam.quaternion).multiply(eye.d4.copy(N.quaternion).invert());
+    cam.position.add(eye.d.copy(eye.p).sub(N.position).applyQuaternion(eye.t));
+    cam.quaternion.copy(eye.t).multiply(eye.q);
+    cam.fov = eye.fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    st.byWindow = true;
+  }
   // 動捕載入前的簡易人物合成一個網格，由 cast.js 的著色器按座位逐人排除。
   // 前兩格是眼睛的 x、z，第三格是窗心 z，最後一格是左右側（0 表示不排除）。
   const mask = new Float32Array(4);
   function sit(cam, st) {
     const { sc, N } = cabs.get(cam) || {}; if (!N) return;
     const L = walls(sc)?.[S.side]; if (!L) return;
-    const s = S.side, own = SEATS[window.RideSalon?.state?.id || window.ride?.trip?.fleet39?.id], P = { ...(innerWidth < innerHeight ? TALL : WIDE), ...own, ...own?.[s < 0 ? 'left' : 'right'], ...S.tune }, w = pick(L, N.position.z + P.ahead);
-    eye ??= { p: N.position.clone(), q: N.quaternion.clone(), r: N.rotation.clone(), d: N.position.clone(), t: N.quaternion.clone(), d4: N.quaternion.clone(), fov: 0 };
+    const s = S.side, tall = innerWidth < innerHeight, own = SEATS[window.RideSalon?.state?.id || window.ride?.trip?.fleet39?.id], P = { ...(tall ? TALL : WIDE), ...own, ...own?.[s < 0 ? 'left' : 'right'], ...tall && own?.tall, ...S.tune }, w = pick(L, N.position.z + P.ahead);
+    own9(N);
     eye.p.set(w.x - s * clamp(w.h * P.away, .6, .92), w.y + P.up, w.z + Math.min(P.back, w.w * .2));
     // 拖曳仍由車包處理（左右 ±89°、上下 ±12°），換算成以窗外為中心的環視
     eye.r.set(P.pitch * RAD + N.rotation.x * 1.8, -s * P.yaw * RAD + N.rotation.y * .75, 0, 'YXZ'); eye.q.setFromEuler(eye.r);
     eye.fov = P.fov; S.seat = { w, s, N };
-    // 車內鏡頭與世界鏡頭差一個車廂方向；同一段位移與轉向套到世界鏡頭上
-    eye.t.copy(cam.quaternion).multiply(eye.d4.copy(N.quaternion).invert());
-    cam.position.add(eye.d.copy(eye.p).sub(N.position).applyQuaternion(eye.t));
-    cam.quaternion.copy(eye.t).multiply(eye.q);
-    cam.fov = eye.fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-    st.byWindow = true;
+    aim(cam, st, N);
+  }
+  // 在車內走動或坐下（見 walk.js）：位置和方向由那邊決定
+  function roam(cam, st, me) {
+    const { N } = cabs.get(cam); own9(N);
+    eye.p.set(me.x, me.y + me.lift, me.z); eye.q.setFromEuler(eye.r.set(me.pitch, me.yaw, 0, 'YXZ')); eye.fov = me.fov;
+    S.seat = { N, roam: true }; aim(cam, st, N);
   }
   // ── 從月台走進車門，或走出車門到月台（地圖端見 ride/seat.js） ──
   // 眼睛在車門口與平常站的位置之間移動。w.side：月台在行進方向的左（-1）或右（1）；w.way：1 進來、-1 出去；w.t0 還沒有就停在起點等
@@ -93,21 +103,18 @@
   }
   function pass(cam, st) {
     const { sc, N } = cabs.get(cam) || {}; if (!N) return;
-    const w = step; if (w.door === undefined) w.door = doorway(sc, N, w.side, w.way < 0 && ((x, z) => deck(cam, w.side, x, z))); if (!w.door) return false; // 附近的門外都沒有月台：留在原地，直接接到月台的畫面
-    const k = w.t0 ? clamp((performance.now() - w.t0) / w.ms, 0, 1) : 0, d = w.door, H = N.position;
-    eye ??= { p: H.clone(), q: N.quaternion.clone(), r: N.rotation.clone(), d: H.clone(), t: N.quaternion.clone(), d4: N.quaternion.clone(), fov: 0 };
+    const w = step; if (w.from === undefined) w.from = w.way < 0 && window.RideWalk?.on && eye ? { p: eye.p.clone(), q: eye.q.clone() } : null; // 走到別處的人從那裡出去
+    if (w.door === undefined) w.door = doorway(sc, w.from ? { position: w.from.p } : N, w.side, w.way < 0 && ((x, z) => deck(cam, w.side, x, z))); if (!w.door) return false; // 附近的門外都沒有月台：留在原地，直接接到月台的畫面
+    const k = w.t0 ? clamp((performance.now() - w.t0) / w.ms, 0, 1) : 0, d = w.door, H = w.from?.p || N.position;
+    own9(N);
     // 進來：先跨進門、再順著走道轉向；出去：先轉向車門、再走出去
     const inn = w.way > 0, cross = inn ? last(clamp(k / .8, 0, 1)) : 1 - soft(clamp((k - .15) / .85, 0, 1)), along = inn ? soft(clamp((k - .08) / .92, 0, 1)) : 1 - soft(clamp(k / .7, 0, 1)), turn = inn ? soft(clamp((k - .12) / .88, 0, 1)) : 1 - soft(clamp(k / .75, 0, 1));
-    const h = w.h ? H.y + (w.h - H.y) * (1 - along) : H.y;
+    const h = H.y + ((w.h || N.position.y) - H.y) * (1 - along);
     eye.p.set(d.x + (H.x - d.x) * cross, h, d.z + (H.z - d.z) * along);
-    eye.r.set(-3 * RAD, (inn ? 1 : -1) * w.side * 90 * RAD, 0, 'YXZ'); eye.q.setFromEuler(eye.r).slerp(N.quaternion, turn);
+    eye.r.set(-3 * RAD, (inn ? 1 : -1) * w.side * 90 * RAD, 0, 'YXZ'); eye.q.setFromEuler(eye.r).slerp(w.from?.q || N.quaternion, turn);
     eye.fov = (w.fov || N.fov) + (N.fov - (w.fov || N.fov)) * turn;
     S.seat = { N, near: .3 };
-    eye.t.copy(cam.quaternion).multiply(eye.d4.copy(N.quaternion).invert());
-    cam.position.add(eye.d.copy(eye.p).sub(H).applyQuaternion(eye.t));
-    cam.quaternion.copy(eye.t).multiply(eye.q);
-    cam.fov = eye.fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-    st.byWindow = true; w.k = k;
+    aim(cam, st, N); w.k = k;
     if (k >= 1 && inn) step = null; // 走到了，交還給車包；走出去的停在門口等月台接手
   }
   // 月台在哪一側、眼睛離站中心多遠（順著行進方向）：月台那邊照這個位置接上
@@ -123,7 +130,7 @@
     base = { p: N.position.clone(), q: N.quaternion.clone(), fov: N.fov };
     N.position.copy(eye.p); N.quaternion.copy(eye.q); N.fov = eye.fov; N.updateProjectionMatrix(); N.updateMatrixWorld();
     // 坐在這個位子、或擋在眼睛與窗之間的人先不畫
-    const { w, s, near } = S.seat;
+    const { w, s, near, roam } = S.seat; if (roam) return; // 走動時由乘客模組逐人判斷
     if (near) { for (const o of sc.children) if (o.visible && o.name === '人物' && Math.hypot(o.position.x - eye.p.x, o.position.z - eye.p.z) < .5) { o.visible = false; hidden.push(o); } return; } // 剛好站在車門口的人
     mask[0] = eye.p.x; mask[1] = eye.p.z; mask[2] = w.z; mask[3] = s;
     for (const o of sc.children) {
@@ -139,7 +146,7 @@
   }
 
   // ── 進出。重畫與轉頭歸零由視角列請車包做 ──
-  function show(side) { if (S.error) return false; S.side = side; return true; }
+  function show(side) { if (S.error) return false; window.RideWalk?.reset(); S.side = side; return true; }
   function hide() { S.side = 0; S.seat = null; }
   function fail(e) { hide(); S.error = String(e?.stack || e); console.error('[靠窗] 停用：' + S.error); }
 
@@ -148,15 +155,18 @@
   const each = (cam, st) => {
     if (UPPER && st.view === 'salon' && !st.rear90 && !st.upper) { st.upper = true; cam.position.y += UPPER; cam.updateMatrixWorld(); }
     if (st.byWindow) return; // 這一格換過了
-    S.seat = null; if (step && st.view === 'salon' && !st.rear90 && !S.error) try { if (pass(cam, st) !== false) return; } catch (e) { step = null; return fail(e); }
-    if (S.side && st.view === 'salon' && !st.rear90 && !S.error) try { sit(cam, st); } catch (e) { fail(e); }
+    const in9 = st.view === 'salon' && !st.rear90 && !S.error, walk = window.RideWalk;
+    S.seat = null; if (step && in9) try { if (pass(cam, st) !== false) return walk?.away(); } catch (e) { step = null; return fail(e); }
+    if (!in9) return walk?.away();
+    const me = cabs.has(cam) && walk?.at(cabs.get(cam), st);
+    try { if (me) roam(cam, st, me); else if (S.side) sit(cam, st); } catch (e) { fail(e); }
   };
   // 每一段車都會向乘客模組登記兩台鏡頭，從這裡認得哪台配哪台。乘客那一步會把世界鏡頭對準月台，排在它後面才不會被蓋掉
   let crowd; Object.defineProperty(window, 'RailCrowd135', { configurable: true, enumerable: true, get: () => crowd, set(lib) {
     crowd = Object.create(lib, { install: { value(T, trip, world, sc, cam, N) {
-      const step = lib.install.apply(lib, arguments); cabs.set(cam, { T, sc, N });
+      const step = lib.install.apply(lib, arguments); cabs.set(cam, { T, sc, N, trip });
       return st => { step?.(st); if (!window.trip23?.orient) each(cam, st); };
-    } } });
+    } }, elevatedCast: { value: (...a) => (window.seatCast || lib.elevatedCast)(...a) } }); // 月台場景的程式只在載入時取一次，所以留這一層讓 seat/seat.js 換
   } });
   (function hook() {
     const t = window.trip23, r = window.lean90?.renderer;
@@ -180,7 +190,9 @@
 
   window.RideWindow = { mask, get side() { return S.side; }, get error() { return S.error; }, get state() { return S; }, show, hide, walls,
     // walk({ side, way, ms, h, fov, hold })：hold 是先停在起點，等 go() 才走
-    walk(o) { step = { ms: 1200, ...o, t0: o.hold ? 0 : performance.now() }; }, go() { if (step) step.t0 = performance.now(); }, halt() { step = null; }, berth, get step() { return step; },
+    // 月台頁的第一個站間不經過上面的登記，由 seat/seat.js 自己報
+    pair([T, trip, , sc, cam, N]) { cabs.set(cam, { T, sc, N, trip }); return st => each(cam, st); },
+    walk(o) { if (o.way > 0) window.RideWalk?.reset(); step = { ms: 1200, ...o, t0: o.hold ? 0 : performance.now() }; }, go() { if (step) step.t0 = performance.now(); }, halt() { step = null; }, berth, get step() { return step; },
     // 從月台上下車時，月台那一頁照這裡的眼睛畫車廂（見 seat/cabin.mjs）。veil：這一頁先只算不畫
     doors, get eye() { const N = cabs.get(window.lean90?.camera)?.N; return !N ? null : S.seat?.N === N && eye ? { p: eye.p, q: eye.q, fov: eye.fov } : { p: N.position, q: N.quaternion, fov: N.fov }; }, set veil(v) { S.veil = !!v; }, get veil() { return !!S.veil; } };
 })();

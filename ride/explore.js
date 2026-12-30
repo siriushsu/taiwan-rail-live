@@ -341,7 +341,7 @@
     $('rxHint').textContent=s.waiting?waitingText():!s.seekable?tx('這班車沒有完整時刻表。','No full timetable for this train.','時刻表がありません。','전체 시간표가 없습니다.'):
       s.approximate?approx:s.live?tx('暫停、跳段或快轉會切換到班表模擬。','Pause, seek or change speed to use the timetable.','一時停止・移動・早送りで時刻表再生になります。','정지, 이동 또는 배속 시 시간표로 재생합니다.'):s.rate>1?
       tx('快轉使用班表模擬，部分播報可能略過。','Fast playback follows the timetable and may skip announcements.','早送りは時刻表再生になり、一部の放送を省略します。','배속 재생 시 시간표로 전환되며 일부 안내가 생략될 수 있습니다.'):
-      tx('班表模擬 · 拖動時間軸或點站名跳到該站','Timetable · Drag or tap a stop to jump','時刻表再生 · バーか駅名で移動','시간표 재생 · 막대를 끌거나 역을 선택하세요');
+      tx('班表模擬 · 拖曳時間軸或點站名跳到該站','Timetable · Drag or tap a stop to jump','時刻表再生 · バーか駅名で移動','시간표 재생 · 막대를 끌거나 역을 선택하세요');
   }
   function seek(sec) {
     if (loadRiding()) return note(forbid);
@@ -1061,6 +1061,7 @@
     refresh();
   });
   setInterval(()=>update(T.snapshot()),300);
+  addEventListener('resize',()=>requestAnimationFrame(()=>update(T.snapshot()))); // 手機轉向時站名馬上重排
   const aboard=RAIL_3D_BOOT_PARAMS.get('aboard');
   if(aboard)resume(false,...aboard.split('.'));
   else if(RIDE_LINK&&RAIL_3D_BOOT_PARAMS.get('join'))resume(true,...RAIL_3D_BOOT_PARAMS.get('join').split('.'));

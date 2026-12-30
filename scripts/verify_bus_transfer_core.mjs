@@ -41,7 +41,7 @@ check('N1 有 EstimateTime 時會扣除資料年齡，不把快取前的秒數�
   assert.equal(state.etaSec, 274);
 });
 
-check('N1 空值依 StopStatus 拆成尚未發車／末班已過／暫無預估／今日未營運', () => {
+check('N1 空值依 StopStatus 拆成尚未發車／末班已過／尚無預估／今日未營運', () => {
   assert.equal(normalizeN1State(n1({ StopStatus: 1 }), NOW).state, 'not_departed');
   assert.equal(normalizeN1State(n1({ StopStatus: 3 }), NOW).state, 'last_bus_passed');
   assert.equal(normalizeN1State(n1({ StopStatus: 0 }), NOW).state, 'no_estimate');

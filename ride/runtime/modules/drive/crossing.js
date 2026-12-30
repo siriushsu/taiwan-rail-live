@@ -674,7 +674,7 @@ void main() {
         const {strips, boxes, blocks, cuts} = root.parent.userData.lean90 ?? {}, sets = strips ? [strips, boxes, ...blocks.values()].flatMap(m => [...m.values()]) : [], joined = new Set(sets.map(r => r.mesh)), balls = new Map(sets.flatMap(r => r.parts).map(q => [q.o, q.ball])), full = new Map(cuts?.map(r => [r.o, r.src]));
         const list = [], close = o => { const b = o.geometry.boundingSphere, q = balls.get(o); return q ? Math.hypot(q[0] - X, q[2] - Z) < q[3] + 45 : !b || (ball.copy(b).applyMatrix4(o.matrixWorld), ball.center.distanceTo(root.position) < ball.radius + 45); };
         const walk = o => {
-          if (joined.has(o) || !o.visible && !o.lean90 && !full.has(o)) return;
+          if (joined.has(o) || !o.visible && !o.lean90 && !full.has(o) || o.name === 'farRidges') return; // 遠山只是背景，近處高過地面也看不到，人不能站上去
           if (o.isMesh && !o.isSkinnedMesh && !o.geometry.isInstancedBufferGeometry && o.geometry.attributes.position?.count && [o.material].flat()[0].depthWrite && (o.isInstancedMesh || close(o))) list.push(o); // 半透明的貼片不算
           o.children.forEach(walk);
         };

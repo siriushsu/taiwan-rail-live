@@ -8,7 +8,7 @@ const BAN = 1e4, TIGHT = 5, JUMP = 2500, HOLD = 1e5, JOIN = 1.6, TIP = 2.4, CLEA
 export const LASTS = 30;
 export const SKY = 40;
 // 單線會車：差 NUDGE 秒以內的直接挪，本車還沒開、對方就要進站的提早 EARLY 秒以內（本車晚不到 KEEP 秒時，地圖會自己等）；其餘停下來等，停在離道岔 FOUL 公尺的地方，煞停與加速各花 BRAKE、GAIN 秒，最多等 WAIT 秒
-const WAIT = 900, NUDGE = 45, EARLY = 120, KEEP = 130, FOUL = 30, BRAKE = 30, GAIN = 40, OPEN = WIDTH + .15, EXTRA = 20, SOON = 5;
+const WAIT = 900, NUDGE = 45, EARLY = 120, KEEP = 130, FOUL = 30, BRAKE = 30, GAIN = 40, OPEN = WIDTH + .15, EXTRA = 20, SOON = 5, EDGE = 4, SPARE = 3;
 
 // 停下來等的走法 h：at 停在行駛曲線上的哪一刻、go 再開的時刻、brake 與 gain 煞停與加速的秒數（地圖上本來就停在那裡的是 0）、lag 煞車前已經晚了幾秒、early 停之前比地圖早幾秒。
 // halt 由畫面時刻求曲線時刻，reach 反過來
@@ -250,6 +250,15 @@ export function createTraffic(grid, from, to) {
     }
     return false;
   }
+  // 跟本車並排不下的地方，一前一後經過最少差幾秒
+  function spare(car, {z, seen, occ}) {
+    let min = Infinity; if (!z) return min; const own = me.occ;
+    for (let k = z.ka; k <= z.kb; k++) {
+      const j = k - ka, p = z.path[k - z.ka]; if (seen[j] !== 1 || p.away || p.rock || Math.abs(p.lat) >= OPEN || own.off[j] <= clock || own.on[j] === Infinity || above(k)) continue;
+      min = Math.min(min, Math.max(own.on[j] - occ.off[j], occ.on[j] - own.off[j]));
+    }
+    return min;
+  }
   // 這一格有沒有別股讓得開本車：畫面上畫出來的，或地圖上那班車本來就走在別股
   const open = (car, k) => grid(k).some(q => Math.abs(q.lat) >= OPEN) || Math.abs(car.wish(k)[0] ?? 0) >= OPEN;
   // 某一刻的 [車頭, 車尾]
@@ -319,6 +328,12 @@ export function createTraffic(grid, from, to) {
       if (me.hold && car.way < 0 && car.shift < 0 && !car.stop && !kept) { const x = attempt(car, 0, fixed); if (x.cost < top.cost + TIGHT) return x; }
       // 剛好隔一個車寬的，車角會擦到：還沒看到的車先前後挪幾公尺。對向車只往後挪：它可能在道岔外停下來等，往前挪車頭就伸進本車的路
       if (!car.shown && !kept && !car.stop && top.bans?.some(l => l?.own) && top.cost >= TIGHT) for (let m = 5; m <= SLIDE; m += 5) for (const v of car.way < 0 ? [-m] : [m, -m]) { const x = attempt(car, base, fixed, v); if (x.cost < top.cost - TIGHT / 2) return x; }
+      // 對向車剛讓出道岔、本車就開進來（或反過來）：畫面卡一下、本車稍微超前就會擦到。前後挪 EDGE 秒以內，讓兩車多隔一點時間；
+      // 地圖多半等對方快過完才放本車走，只剩幾秒，隔不到 SPARE 秒也盡量拉開。時段明顯疊在一起的，地圖會讓其中一班等，不插手
+      if (car.way < 0 && !car.stop && !kept && !car.wait && !me.still) {
+        let far = spare(car, top); const {cost} = top;
+        if (far < SPARE && far > -2) for (let d = 2; d <= EDGE && far < SPARE; d += 2) for (const s of [base + d, base - d]) { const x = attempt(car, s, fixed), v = spare(car, x); if (x.cost <= cost + 1 && v > far + .5) { top = x; far = v; } }
+      }
       return top;
     }
     const good = x => { if (x.cost < JUMP) return true; if (x.cost < top.cost - JUMP) top = x; return false; };

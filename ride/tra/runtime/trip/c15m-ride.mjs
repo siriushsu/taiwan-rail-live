@@ -76,10 +76,12 @@ function cover(ms=420){
  clearTimeout(c.timer23);c.timer23=setTimeout(()=>c.remove(),ms+400)
 }
 function runtime(model,q,done,fail,feed,road,pathOf){
- const {legs,parts,entry,t,group,train,destination}=model
+ let {legs,parts,entry,t,group,train,destination}=model
  // 地圖餵資料時，現在該在哪個站間、哪一秒都由地圖決定。
- const clip=sec=>Math.max(legs[0].a.depSec+legs[0].start,Math.min(legs.at(-1).b.arrSec+legs.at(-1).hold,sec))
- const legAt=sec=>legs.find(l=>sec<l.b.arrSec+l.hold)||legs.at(-1)
+ // lead：從月台上車時，這一頁原本的那個站間（見 board），開走以後就沒有了
+ let lead=null,slip=0
+ const clip=sec=>Math.max((lead||legs[0]).a.depSec+(lead||legs[0]).start,Math.min(legs.at(-1).b.arrSec+legs.at(-1).hold,sec))
+ const legAt=sec=>lead&&sec<lead.b.arrSec+lead.hold?lead:legs.find(l=>sec<l.b.arrSec+l.hold)||legs.at(-1)
  const within=(l,sec)=>Math.max(l.start,Math.min(l.run+l.hold,clip(sec)-l.a.depSec))
  // 街景從車頭所在的那一段備起。地圖停車點比站界早的車站，從車頭過站界的那一刻算。
  const onto=(l,time)=>{let u=time;while(u<l.run&&l.clock(u).s<0)u++;return u}
@@ -88,8 +90,9 @@ function runtime(model,q,done,fail,feed,road,pathOf){
  let seekTo=null,seeking=false,step=entry,active,correction=0,expires=0,retiring=false,carry=0,previous=null
  const stats={jumps:0,hard:0,waits:0,preps:[],swaps:[],retired:0,error:null}
  // 同車的時速錶刻度沿用整趟旅次的速度範圍。
- const scale23=Math.max(road?.top||0,...legs.map(l=>l.clock(l.fromPause+l.span/2).v))
- const next=()=>seekTo?.leg??legs[step.index+1]
+ const top=()=>Math.max(road?.top||0,...legs.map(l=>l.clock(l.fromPause+l.span/2).v)),scale23=top()
+ let mate=null // 要在這一站下車：同一個站間在背後另備一份月台用的（見 twin）
+ const next=()=>seekTo?.leg??mate??legs[step.index+1]
  const skip=new Set(q.get('s21skip')?.split(',').filter(Boolean).map(Number))
  let initialBook=window.rideVoice50.rides[entry.line]
  const routeFor=id=>window.catalog.find(x=>x.id===id)
@@ -168,7 +171,10 @@ function runtime(model,q,done,fail,feed,road,pathOf){
  function advance(time,dt){
   const end=step.run+step.hold
   // 時間一律照地圖。走到站間盡頭就等換景。
-  if(feed)return within(step,feed.me())
+  if(feed){
+   slip=Math.max(0,slip-Math.max(0,dt)*.2) // 開晚了的那幾秒慢慢追回來
+   return Math.max(step.start,within(step,feed.me())-slip)
+  }
   const allowed=following?following.sec-step.a.depSec:null
   if(allowed!==null&&allowed>=step.start&&allowed<=end){
    carry=0
@@ -219,12 +225,28 @@ function runtime(model,q,done,fail,feed,road,pathOf){
    if(old.houses)for(const key of Object.keys(old.houses))if(!Object.hasOwn(data.houses,key))delete window.house90Data[key]
   }
   const from=step
-  active=data;step=data.step;const arrival=feed?within(step,feed.me()):seekTo?.t??step.start+carry;seekTo=null
+  active=data;step=data.step
+  if(lead){slip=feed&&!seeking?Math.max(0,within(step,feed.me())-step.start):0;lead=previous=null}
+  const arrival=feed?within(step,feed.me())-slip:seekTo?.t??step.start+carry;seekTo=null
   const event={from:from.key,to:step.key,at:performance.now(),before:memory(),early:p.early?.left!=null,turn:from.turn,hard:seeking}
   stats.swaps.push(event)
   queueMicrotask(()=>{event.during=memory();window.trip23.refresh?.();window.mm1?.tick(true)})
   return arrival
  }
+ // 要在這一站下車（見 modules/seat/seat.js）：先備好，停妥以後 land 換過去。build 是車包原本的 prep90
+ async function twin(build){
+  while(retiring||seeking||(window.N90&&!window.N90.ready&&!stats.error))await raf()
+  if(window.N90)await discard(window.N90)
+  mate=step
+  return build()
+ }
+ function land(){
+  if(!mate||!canSwap())return false
+  window.ride.swap23();mate=null
+  window.core90.t=window.core90.trip.duration
+  return true
+ }
+ async function untwin(){const p=window.N90;mate=null;if(p&&p.key===step.key){while(!p.ready&&!p.dead&&!stats.error)await raf();if(window.N90===p)await discard(p)}}
  // 預備好的場景不是要去的地方就丟掉
  async function discard(stale){
   while(stale.early&&stale.early.left==null)await raf()
@@ -279,15 +301,16 @@ function runtime(model,q,done,fail,feed,road,pathOf){
    }finally{seekTo=null;seeking=landing=false}
   }
  }
- if(feed)feed.on(()=>cover(),({leap,run,fresh})=>{
+ const listen=()=>feed.on(()=>cover(),({leap,run,fresh})=>{
   if(run)road.follow(run)
   if(leap)settle().catch(e=>console.error(e))
   // 暫停時主程式不重畫。鄰車的資料與車身是陸續到的，到齊之前由這裡補畫
   else if(feed.paused&&(fresh||window.meet90?.pending)&&!seeking&&!settling&&window.ride?.state&&!window.core90.changing)window.ride.paint23()
  })
+ if(feed)listen()
  async function seek(sec){
   if(seeking)throw Error('正在對位')
-  const leg=sec<=legs.at(-1).b.depSec&&legs.find(l=>sec>=l.a.depSec+l.start&&(sec<l.b.arrSec+l.hold||l===legs.at(-1)))
+  const leg=sec<=legs.at(-1).b.depSec&&(lead&&legAt(sec)===lead?lead:legs.find(l=>sec>=l.a.depSec+l.start&&(sec<l.b.arrSec+l.hold||l===legs.at(-1))))
   if(!Number.isFinite(sec)||!leg)throw RangeError('超出營運時間')
   const core=window.core90,playing=core.playing
   following=null;seeking=true;correction=carry=0;stats.hard++
@@ -314,7 +337,7 @@ function runtime(model,q,done,fail,feed,road,pathOf){
   stats.retired++
   requestAnimationFrame(()=>requestAnimationFrame(()=>{event.after=memory();retiring=false}))
  }
- const orientCab=group.startsWith('tra-')&&!q.has('drive')&&!q.has('seat')&&!window.sleighRide?cabMotion():null
+ let orientCab=group.startsWith('tra-')&&!q.has('drive')&&!q.has('seat')&&!window.sleighRide?cabMotion():null
  // 折返保留乘客座向。轉轍兩側的切線誤差依離開距離逐步歸零。
  function orient(cam,n,state){
   orientCab?.(cam,n,state)
@@ -333,10 +356,28 @@ function runtime(model,q,done,fail,feed,road,pathOf){
   n.eye23.copy(cam.quaternion)
  }
  function scheduled(){
-  const k=legs.filter(l=>l.index>=step.index&&l.b.stop)
+  const k=legs.filter(l=>l.index>=step.index&&l!==legs[lead?.index]&&l.b.stop)
+  if(lead)k.unshift(lead)
   return (k.length?k:[legs.at(-1)]).map(l=>({name:l.b.name,s:l.distance+l.M}))
  }
- const api={scale23,scheduled,get seeking(){return seeking},seek,train,destination,get distance(){return model.distance},group,initial:onto(entry,t),legs,feed,road,createConvoy,bore,
+ // 從月台上車：畫面留在這一站，行程換成坐上的那班車。這個站間已經蓋好，里程與行駛秒數照原本的，
+ // 只把時刻接到那班車到站的時候；下一個站間起，時刻、股道、車款都是它的。回傳 false 就是接不上。
+ function board(m,f,r){
+  const n=window.core90.trip,k=m.legs.findIndex(l=>l.a.stop&&l.line===step.line&&l.leg===step.leg+1)
+  if(k<0||seeking||retiring||stats.error||window.N90)return false
+  const l=m.legs[k],stop=l.a,wait=stop.depSec-stop.arrSec,late=Math.min(4,wait/2)
+  l.start=-late
+  lead={...step,index:k-1,part:l.part,key:'platform',a:{...step.a,arrSec:stop.arrSec-step.run,depSec:stop.arrSec-step.run},b:stop,dwell:wait,hold:wait-late,distance:l.distance-step.M,turn:false,toPause:0,next:m.legs.slice(k).find(x=>x.b.stop)?.b.name||m.destination}
+  model=m;feed=f;road=r;({legs,parts,group,train,destination}=m)
+  step=lead;active={...active,step,calls:null};following=null;correction=carry=0
+  if(group.startsWith('tra-'))orientCab??=cabMotion()
+  if(feed)listen()
+  Object.assign(n,{leg23:lead,sceneLeg23:lead,next23:stop.name,following23:lead.next,last23:destination})
+  Object.defineProperty(n,'end23',{configurable:true,get:()=>lead?lead.B:n.length})
+  if(feed)window.core90.t=within(step,feed.me())
+  return true
+ }
+ const api={scale23,scheduled,board,twin,land,untwin,get top23(){return top()},get seeking(){return seeking},seek,train,destination,get distance(){return model.distance},group,initial:onto(entry,t),legs,feed,road,createConvoy,bore,
   settled:()=>settling||settle(),stats,bind,resources,voice,prepare,where,canSwap,commit,retired,advance,orient,sync,
   syncLocal(v){return sync(step.a.depSec+v)},
   wait(){stats.waits++},
@@ -409,23 +450,27 @@ export async function install(q,plan){
  try{
   if(plan)portal.load(plan)
   const trip=await given
-  // 停車點照這班車的長度算
-  if(window.stop90)window.stop90.own=trip.feed?trip.feed.run().len:trip.len
-  const model=compile(trip,window.catalog,q),paths=new Map()
+  const paths=new Map()
   const pathOf=id=>{if(!paths.has(id))paths.set(id,local('lines/'+id+'.js','window.railPath=').catch(e=>{paths.delete(id);throw e}));return paths.get(id)}
-  let road=null
-  if(trip.feed){
-   feed=trip.feed
-   road=steer(model,await Promise.all(model.parts.map(p=>pathOf(p.line))),window.rideRoutes.joints)
-   road.follow(feed.run())
+  async function survey(trip,at){
+   // 停車點照這班車的長度算
+   if(window.stop90)window.stop90.own=trip.feed?trip.feed.run().len:trip.len
+   const model=compile(trip,window.catalog,at);let road=null
+   if(trip.feed){
+    road=steer(model,await Promise.all(model.parts.map(p=>pathOf(p.line))),window.rideRoutes.joints)
+    road.follow(trip.feed.run())
+   }
+   // 車包照 group 挑車款，先換成這班車的；鄰車要的是原本的路線，另外留著。
+   const line=model.group,stock=trip.feed?stockOf(trip.feed.run(),line):salonOf(trip.salon)
+   if(stock?.home)model.group=stock.home
+   return {model,road,line,stock}
   }
-  // 車包照 group 挑車款，先換成這班車的；鄰車要的是原本的路線，另外留著。
-  const line=model.group,stock=feed?stockOf(feed.run(),line):salonOf(trip.salon)
+  const {model,road,line,stock}=await survey(trip,q);feed=trip.feed||null
   // 乘客座位表照畫面上這節車廂的車款，不是照路線的代表車。
   // 有另做客室的那幾款，底子坐的是固定假人，不會跟乘客模組說「這節車可以上人」；給座位表時一起說。
   globalThis.passengerCar78=stock?.salon?()=>{RailCrowd135.seats135([]);return stock.coach.table(stock.salon,line)}:trip=>trip.fleet39?.id?{id:trip.fleet39.id}:undefined
   if(stock?.home){
-   model.group=stock.home;q.set('unit',stock.unit)
+   q.set('unit',stock.unit)
    history.replaceState(null,'',location.pathname+'?'+q)
   }
   const api=runtime(model,q,done,fail,feed,road,pathOf)
@@ -435,6 +480,17 @@ export async function install(q,plan){
    if(label){fix();new MutationObserver(fix).observe(label,{childList:true,characterData:true,subtree:true})}
   }
   Object.defineProperties(portal,Object.getOwnPropertyDescriptors(api))
+  // 從月台上車（手機，見 modules/seat/seat.js）：收下那班車的開場包，同一頁接著開
+  window.rideFeed.board=async p=>{
+   const f=createFeed();f.take(p)
+   const own={...p.plan,start:undefined,feed:f},head=own.parts[0],s=await survey(own,{get:k=>k==='line'?head.line:k==='stop'?head.first:q.get(k)})
+   if(!api.board(s.model,f,s.road))return null
+   feed=f
+   const {train,destination,group,legs}=s.model
+   Object.assign(portal,{train,destination,group,legs,feed:f,road:s.road,scale23:api.top23,line:s.line,stock:s.stock})
+   portal.refresh?.()
+   return {unit:s.stock?.unit||null}
+  }
   return portal
  }catch(e){fail(e);throw e}
 }

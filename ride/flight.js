@@ -187,7 +187,7 @@
     const r = run;
     if (!r || r.still) { if (r) r.raf = 0; return; }
     r.raf = requestAnimationFrame(frame);
-    draw(r, performance.now());
+    if (!r.idle?.()) draw(r, performance.now()); // 等載入時地圖隔幾秒才畫一格，由那一格來叫（step）
   }
   function draw(r, now) {
     if (state._transition !== true && !r.done) state._transition = true;
@@ -210,20 +210,20 @@
     if (k >= 1 && r.to === 0) end(r);
   }
 
-  function start(rec, { view, ms = 1000 } = {}) {
+  function start(rec, { view, ms = 1000, idle } = {}) {
     if (!usable()) return null;
     const m = M.raw, old = run;
     const n = nose(rec, state.simSec, null);
     if (!n) return null;
     if (old) {
       wake(old);
-      Object.assign(old, { rec, view, ms, t0: performance.now(), from: old.k, to: 1 });
+      Object.assign(old, { rec, view, ms, idle, t0: performance.now(), from: old.k, to: 1 });
       if (!old.raf) old.raf = requestAnimationFrame(frame);
       document.body.classList.add('en1-fly');
       return old.api;
     }
     const v = read(m), d = between(n.center, v), a = n.bearing * RAD;
-    const r = run = { rec, view, map: m, ms, t0: performance.now(), from: 0, to: 1, k: 0, last: null, at: 0, down: DOWN_DEG, yaw: 0, gloom: 0, dusk: null,
+    const r = run = { rec, view, idle, map: m, ms, t0: performance.now(), from: 0, to: 1, k: 0, last: null, at: 0, down: DOWN_DEG, yaw: 0, gloom: 0, dusk: null,
       previous: m.transformCameraUpdate, wasTransition: !!state._transition,
       home: { view: v, padding: m.getPadding(), zoom: m.getZoom(), maxZoom: m.getMaxZoom(), maxPitch: m.getMaxPitch(), clamped: m.getCenterClampedToGround(),
         follow: !!state.followLock, turns: !!state.followHeadingUp, noseBearing: n.bearing, top: n.top,
@@ -243,16 +243,16 @@
     state._transition = true; state._traAt = performance.now();
     document.body.classList.add('en1-fly');
     r.api = { get k() { return r.k; }, get active() { return run === r; }, get nose() { return r.last; }, home: r.home,
-      hold, seat, leave: x => leave(r, x), cut: () => end(r), box: () => m.getContainer().getBoundingClientRect() };
+      hold, seat, step: () => { if (run === r) { r.jumped = true; draw(r, performance.now()); } }, leave: x => leave(r, x), cut: () => end(r), box: () => m.getContainer().getBoundingClientRect() };
     r.raf = requestAnimationFrame(frame);
     return r.api;
   }
   // 車窗蓋住地圖後停止算繪，原本的鏡頭留著等回程。圖磚與地景陸續載入也會自己叫地圖再畫一次，
   // 沒人看得到卻會讓車窗頓一下，所以連這個也先記著，回程第一格一起補。
-  function hold() {
+  function hold(go) {
     const r = run; if (!r) return;
     cancelAnimationFrame(r.raf); r.raf = 0; r.still = true;
-    r.go ||= still(r.map);
+    r.go ||= go || still(r.map); // 已經停著的，把恢復的方法接過來
   }
   function wake(r) {
     r.still = false;

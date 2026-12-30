@@ -4,11 +4,11 @@ const SIT = 'sit_chair_idle_neutral_01', DOWN = 'sit_down_chair_01', UP = 'sit_s
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ease = k => k * k * (3 - 2 * k), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 export async function createSelf({ T, K, root, world, angle, facing, perch, me }) {
-  const own = { P: null, id: '', s: me.s, j: me.j, y: 0, base: me.y || 0, rot: 0, k: 0, v: 0, mode: 'stand', seat: null, arm: 0, t: 0 }, v = new T.Vector3();
+  const own = { P: null, id: '', s: me.s, j: me.j, y: 0, base: me.y || 0, rot: 0, k: 0, v: 0, mode: 'stand', seat: null, arm: 0, t: 0, pack: 1 }, v = new T.Vector3();
   const still = () => own.mode === 'sit' ? SIT : me.pose === 'hair' ? HAIR : IDLE;
   async function wear(id) {
-    own.id = id; const P = await K.make(id, 1, {}); if (own.id !== id) { P.dispose(); return; }
-    const old = own.P; P.fade9(own.k); P.detail(0); P.play(still(), { at: 0 }); own.P = P; root.add(P.mesh); old?.dispose();
+    own.id = id; const P = await K.make(id, 1); if (own.id !== id) { P.dispose(); return; }
+    const old = own.P; P.suit(own.wear = me.wear); P.fade9(own.k); P.detail(0); P.play(still(), { at: 0 }); own.P = P; root.add(P.mesh); old?.dispose();
     if (own.mode === 'sit') settle(own.seat); else if (own.mode !== 'stand') own.mode = 'stand';
   }
   function settle(seat) {
@@ -68,7 +68,9 @@ export async function createSelf({ T, K, root, world, angle, facing, perch, me }
   }
   function frame(dt, eye) {
     if (me.who !== own.id) wear(me.who); const { P } = own; if (!P) return false;
+    if (me.wear !== own.wear) P.suit(own.wear = me.wear);
     const moved = body(dt), out = me.out > .12;
+    if (me.wear?.bag) { own.pack = clamp(own.pack + (own.mode === 'stand' || own.mode === 'turn' || me.fitting ? dt : -dt) / .4); P.mesh.material.wear.bag9.value.w = own.pack; } // 坐下時收起背包，才不會穿過椅背；挑造型時照樣看得到
     own.k = clamp(own.k + (!me.near && (out || own.mode === 'sit' && me.seat) ? dt : -dt) / .3); P.mesh.visible = own.k > 0; if (own.k !== own.shown) P.fade9(own.shown = own.k);
     if (!P.mesh.visible) { P.step(dt, moved); return false; }
     const sunk = own.base < -.05 || me.lid && own.base > .5; if (sunk !== P.sunk) { P.sunk = sunk; P.mesh.traverse(o => { o.renderOrder = sunk ? -3 : 0; }); } // 在高架站樓梯口底下，要跟著站廳先畫

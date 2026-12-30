@@ -68,7 +68,7 @@ async function assertLocale(browser, engine) {
     i18n: window.__i18n ? window.__i18n.lang : null,
     doc: document.documentElement.lang,
     nav: navigator.language,
-    followParen: window.__i18n ? window.__i18n.t('（跟隨系統）') : null,
+    followParen: window.__i18n ? window.__i18n.t('（依系統設定）') : null,
     station: window.__i18n ? window.__i18n.stationName('松山') : null,
   }));
   // 🔴 nav 這一條是【第二道釘子】自己的守門人,不是裝飾:兩道釘子(網址 ?lang、context locale)
@@ -79,7 +79,7 @@ async function assertLocale(browser, engine) {
   //    它靜靜漂成跑測試那台機器的語系時,前面三個樣本一個都不會倒。
   ok(`T0L ${engine} 語系釘死在 zh-TW(全檔中文文案判準的前提;兩道釘子各有一條判準)`,
     st.i18n === PAGE_LOCALE && st.doc === PAGE_LOCALE && st.nav === PAGE_LOCALE &&
-    st.followParen === '（跟隨系統）' && st.station === '松山', JSON.stringify(st));
+    st.followParen === '（依系統設定）' && st.station === '松山', JSON.stringify(st));
   await close();
 }
 
@@ -405,14 +405,14 @@ async function sectionD(browser, engine) {
   else { await page.tap('#viewSettingsBtn'); await page.tap('.view-tabs [data-view="display"]'); }
   await page.waitForTimeout(350);
   await page.tap('.ms-row[data-act="fontscale"]'); await page.waitForTimeout(450);
-  ok(`D0 ${engine} 跟隨系統字級預設是開的`, (await state1()).follow);
+  ok(`D0 ${engine} 沿用系統字級預設是開的`, (await state1()).follow);
   await setSysFont(30);
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await page.waitForTimeout(350);
   const onSt = await state1();
   ok(`D1 ${engine} 開關【開】+ 系統輔助使用級別 → 自動切到特大`, onSt.fs === 'xlarge', JSON.stringify(onSt));
   // 使用者選的仍是標準,抽屜列要說清楚「這是跟隨系統來的」,否則會以為自己的設定沒生效
-  ok(`D2 ${engine} 抽屜列標示「跟隨系統」`, /跟隨系統/.test(onSt.msVal || ''), 'msVal=' + onSt.msVal);
+  ok(`D2 ${engine} 抽屜列標示「依系統設定」`, /依系統設定/.test(onSt.msVal || ''), 'msVal=' + onSt.msVal);
   await page.tap('#fsFollowTg'); await page.waitForTimeout(400);
   const offSt = await state1();
   // 反向對照:關掉之後系統字級還是 30px,唯一變因是這顆開關

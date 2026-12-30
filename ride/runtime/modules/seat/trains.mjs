@@ -331,7 +331,7 @@ export async function createTrains({ T, kind, trip, end, scene, world, wide = en
     }
     const opposite = () => (four ? lane(laneOf(-1, false), mid0) : other(mid0))?.lat ?? null;
     const travel = (L, run, left) => { const r = Math.max(run, 2 * Math.sqrt(L) + 2), h = clamp(r - left, 0, r), k = Math.max(1, 4 * L / (r * r)), d = (r - Math.sqrt(Math.max(0, r * r - 4 * L / k))) / 2, o = L / (r - d), p = Math.min(h, r - h), x = p < d ? o * p * p / d / 2 : o * (p - d / 2); return h > r / 2 ? L - x : x; };
-    const drop = (k, c) => { pool.delete(k); if (!c.made) return; c.made.group.removeFromParent(); spare.push(c.made); while (spare.length > 2) spare.shift().dispose(); };
+    const drop = (k, c) => { pool.delete(k); if (!c.made) return; c.made.group.removeFromParent(); for (const q of c.made.cars) q.object.visible = false; spare.push(c.made); while (spare.length > 2) spare.shift().dispose(); };
     return {
       push() {}, set source(f) { source = f; },
       frame(st, now, dt) {
@@ -408,7 +408,7 @@ export async function createTrains({ T, kind, trip, end, scene, world, wide = en
   function gate(key, s, rest = false, ok = null) {
     const made = core.madeOf(key); if (!made || !made.sill && !fit(made) || made.sill == null) return null;
     const more = rest ? core.toGo?.(key) ?? 0 : 0; let best = null, r = end.s - more; // 沿著軌道量，車還在彎道上也算得準
-    made.cars.forEach((c, i) => { if (!made.gates[i]) return; c.object.updateWorldMatrix(true, false);
+    made.cars.forEach((c, i) => { if (!made.gates[i] || !c.object.visible) return; c.object.updateWorldMatrix(true, false); // 還沒擺上軌道的車廂不算
       for (const z of made.gates[i]) { const p = new T.Vector3(0, made.sill, z).applyMatrix4(c.object.matrixWorld); for (let n = 0; n < 8; n++) { const q = trip.at(r), a = trip.angle(r), d = -(p.x - q.x) * Math.sin(a) - (p.z - q.z) * Math.cos(a); r += d; if (Math.abs(d) < .005) break; } const at = r - end.s + more; if (ok && !ok(at)) continue; if (!best || Math.abs(at - s) < Math.abs(best.s - s)) best = { s: at, z, car: i, p, more }; } });
     return best;
   }

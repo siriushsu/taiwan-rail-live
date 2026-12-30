@@ -440,6 +440,8 @@ const widths = [360, 375, 414, 768];
 // 12/29：捷運即時列車修正 metrofix1229、文湖線車距 brgap1229。
 // 12/29：回報狀況選得到離得遠的跟車列車 incidentfollow1229。
 // 12/29：自己設計車體的列車，跟車卡寫自己的車種 ownkind1229。
+// 12/28：手機載入列車視角與電腦跟車停頓 ridewait1228。
+// 12/29：手機上下車同一頁 samepage1229、車內走動選位子 cabinwalk1229、手機第一次就選好畫質 phonepick1229。
 // 12/29：開列車關門跟聲音一起關好 doorsync1229。
 // 12/29：開列車的施工慢行 driveworks1229。
 // 12/29：上車對位多等一下 boardwait1229。
@@ -466,7 +468,12 @@ const widths = [360, 375, 414, 768];
 // 12/29：路程條、交班下車、月台旅客 tripstrip1229 driverelief1229 crowdflow1229。
 // 12/30：新北捷運跨年通宵 ntmcnewyear1230；放空一頁四種看法 zenmenu1230；搜尋推估車型 emusearch1230。
 // 12/29：地圖上換成自己的車 recast1229。
-const expectedHistoryCount = 1023;
+// 12/29：月台視角換造型 wardrobe1229。
+// 12/29：手機載入列車視角與電腦跟車停頓 ridewait1228。
+// 12/29：捷運、輕軌離站後畫面比較不會停住 departsmooth1229。
+// 12/30：中文用語改成台灣的說法 twwords1230。
+// 12/30：平交道旁的人不再站到遠山上 crossfloat1230。
+const expectedHistoryCount = 1031;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

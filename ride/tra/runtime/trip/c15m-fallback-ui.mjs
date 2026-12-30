@@ -45,21 +45,26 @@ export function mount(){
  for(const id of ['reverse','step','refineOption','choose','storyList'])if($(id))$(id).style.display='none'
  for(const id of ['system','line','segment'])if($(id))$(id).disabled=true
  $('play').onclick=()=>core.play(!core.playing)
- const {legs,distance,train,destination}=api
- const dist=[0,...legs.map(l=>(l.distance+l.M)/distance)]
- const stops=[legs[0].a,...legs.map(l=>l.b)]
  const pos=x=>'calc(9px + '+x+' * (100% - 18px))'
- track.innerHTML='<div class="rail"></div><div class="fill"></div><div class="knob"></div>'
- const fill=track.querySelector('.fill'),knob=track.querySelector('.knob')
- const names=stops.map((x,i)=>{
-  if(!x.stop)return
-  const tick=document.createElement('div'),name=document.createElement('div')
-  tick.className='tick';name.className='name'+(i===0?' edge0':i===legs.length?' edge1':'')
-  tick.style.left=name.style.left=pos(dist[i])
-  name.textContent=x.name
-  track.insertBefore(tick,knob);track.append(name)
-  return {name,tick}
- })
+ let legs,distance,train,destination,dist,stops,fill,knob,names
+ // 這班車的站名與進度條。從月台上車時，同一頁會換成坐上的那班車，要重畫
+ function plot(){
+  ({legs,distance,train,destination}=api)
+  dist=[0,...legs.map(l=>(l.distance+l.M)/distance)]
+  stops=[legs[0].a,...legs.map(l=>l.b)]
+  track.innerHTML='<div class="rail"></div><div class="fill"></div><div class="knob"></div>'
+  fill=track.querySelector('.fill');knob=track.querySelector('.knob')
+  names=stops.map((x,i)=>{
+   if(!x.stop)return
+   const tick=document.createElement('div'),name=document.createElement('div')
+   tick.className='tick';name.className='name'+(i===0?' edge0':i===legs.length?' edge1':'')
+   tick.style.left=name.style.left=pos(dist[i])
+   name.textContent=x.name
+   track.insertBefore(tick,knob);track.append(name)
+   return {name,tick}
+  })
+ }
+ plot()
  let shownX=null,last=-1,lastT=NaN,lastView
  function layout(){
   const i=api.step.index,W=track.clientWidth-18,used=[]
@@ -85,6 +90,7 @@ export function mount(){
  window.line90={where,stats,dwell:()=>api.step.dwell,get plan(){return {train,legs}}}
  function refresh(){
   if(!window.ride?.state||core.changing)return
+  if(legs!==api.legs){plot();shownX=null;last=-1;lastT=NaN}
   const w=where(),l=api.step
   if(!api.seeking&&!window.N90&&api.next)window.prep90().catch(e=>console.error(e))
   const sleigh=window.sleighRideView
