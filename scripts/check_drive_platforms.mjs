@@ -41,7 +41,7 @@ class Picture { width = 4; height = 4; naturalWidth = 4; naturalHeight = 4; set 
 // 畫布只要能呼叫就好，月台的形狀跟貼圖無關
 const flat = () => ({ addColorStop() {} }), pixels = (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(4) });   // 只給一個像素，灑雜點的迴圈才不會空轉
 const brush = () => ({ canvas: {}, ...Object.fromEntries('save restore scale rotate translate transform setTransform resetTransform clearRect fillRect strokeRect beginPath fill stroke clip fillText strokeText drawImage putImageData setLineDash closePath moveTo lineTo quadraticCurveTo bezierCurveTo arcTo rect roundRect arc ellipse drawFocusIfNeeded reset'.split(' ').map((k) => [k, () => {}])),
-  measureText: () => ({ width: 10 }), getLineDash: () => [], isPointInPath: () => false, createLinearGradient: flat, createRadialGradient: flat, createConicGradient: flat, createPattern: flat,
+  getTransform: () => ({ a: 1, d: 1, e: 0, f: 0, b: 0, c: 0, translate() { return this; } }), measureText: () => ({ width: 10 }), getLineDash: () => [], isPointInPath: () => false, createLinearGradient: flat, createRadialGradient: flat, createConicGradient: flat, createPattern: flat,
   createImageData: (w, h) => pixels(w, h ?? w), getImageData: (x, y, w, h) => pixels(w, h) });
 const element = () => { const c = { style: {}, width: 1, height: 1, append() {}, appendChild() {}, setAttribute() {}, classList: { add() {}, remove() {} }, addEventListener() {} }, g = brush(); c.getContext = () => g; return c; };
 function sandbox(search) {
@@ -64,7 +64,10 @@ Object.defineProperty(globalThis, 'window', { configurable: true, get: () => pag
 const packs = new Map();
 function pack(file) {
   if (packs.has(file)) return packs.get(file);
-  const lines = transformSync(read(file), { charset: 'utf8', legalComments: 'none' }).code.split('\n');
+  // 環狀線的車包在呼叫線形函式時另外套用了疊式高架剖面，測試須走完整呼叫。
+  const source = read(file);
+  const stacked = source.match(/(\(function stackedY\([\s\S]*?\}\)\()n,([\w$]+)\(n,f,h\),f,h,(\[\[.*?\]\],\[\[.*?\]\])\)/);
+  const lines = transformSync(source, { charset: 'utf8', legalComments: 'none' }).code.split('\n');
   const line = (re, from = 0) => { const i = lines.findIndex((l, k) => k >= from && re.test(l)); if (i < 0) throw Error(`車包 ${file} 的結構改變，找不到 ${re}`); return i; };
   const owner = (i) => { while (!/^\s*(?:async )?function [\w$]+\(/.test(lines[i])) i--; return lines[i].match(/function ([\w$]+)/)[1]; };
   const boot = line(/(?:let|,) n = .*L\$90\)/), phys = line(/\.railPhysical\)|part\$23\.physical\)/, boot);
@@ -73,6 +76,10 @@ function pack(file) {
     station: lines[line(/layerFix = /, phys)].match(/, ([\w$]+)\([\w$]+\);\s*$/)[1], place: owner(line(/\.nearLowPortal = /)), site: owner(line(/^\s*globalThis\.b90\?\.begin\?\.\(/)),
   };
   const start = line(/^\s*var [\w$]+ = \(\w+\) => document\.getElementById\(\w+\), [\w$]+ = window\.catalog, /);
+  if (stacked) {
+    if (names.place !== stacked[2]) throw Error('環狀線線形函式不符');
+    names.place = `(t,x,y) => ${stacked[1]}t,${names.place}(t,x,y),x,y,${stacked[3]})`;
+  }
   lines[start] = `globalThis.pack90 = { ${Object.entries(names).map((e) => e.join(': ')).join(', ')} }; return;\n${lines[start]}`;
   packs.set(file, lines.join('\n'));
   return packs.get(file);
@@ -92,11 +99,13 @@ function open(url, plan) {
   if (dir === 'tra/') for (const f of ['joints', 'yards-map', 'view']) run(read(`ride/tra/${f}.js`), f);
   for (const f of ['catalog', 'speed59', 'modules/running-time/run90', ...(dir === 'all/' ? ['modules/running-time/run92'] : []), 'modules/dwell/dwell93', 'modules/intervals/dwell94']) script(`${f}.js`);
   for (const f of routes[key].preload) if (!/modules\/(houses|ground|rivers)\//.test(f)) script(f.replace('{line}', id));   // 房屋、地面與河不影響月台，檔案又大
+  if (id.startsWith('afr-')) script('modules/stopping/afr-berth.js');
   const lines = new Map(), line = (x) => {   // 每條線的線形與股道；跨線的行程要載兩條
     if (!lines.has(x)) { for (const f of ['modules/curves/data/js/', 'lines/', 'physical/']) script(`${f}${x}.js`); const row = w.catalog.find((r) => r.id === x); row.p = w.railPath; lines.set(x, { row, rails: w.railPhysical }); }
     return lines.get(x);
   };
   const { row } = line(id);
+  run(read('ride/runtime/modules/signals/crossovers.js'), 'crossovers');
   run(pack(`ride/${dir}packs/${routes[key].pack}.js`), 'pack');
   if (w.stop90 && 'own' in w.stop90) w.stop90.own = plan?.len;   // 同 c15m-ride.mjs 的 install()
   const K = w.pack90, legs = plan ? compilers[dir](plan, w.catalog, new URLSearchParams(w.location.search)).legs : row.stations.slice(1).map((_, leg) => ({ line: id, leg }));
@@ -112,13 +121,23 @@ function open(url, plan) {
     if (tra) dress(t, ends, legs[i].seat);
     K.place(t, ...t.position(0));
     const l = plan && legs[i];
-    if (l) Object.assign(t, { reverse23: l.reverse, stopA: l.A, stopB: l.B }); else Object.assign(t, { stopA: t.clock(0).s, stopB: t.clock(t.duration).s });
+    if (l) Object.assign(t, { clock: l.clock, duration: l.run, s90a: l.A, s90b: l.B, reverse23: l.reverse, stopA: l.A, stopB: l.B }); else Object.assign(t, { stopA: t.clock(0).s, stopB: t.clock(t.duration).s });
     return t;
   }
   /** 把這一段兩頭的月台蓋出來，回傳 [起站, 到站] 看得見的物件 */
-  async function build(t) {
-    const list = [], scene = { children: list, userData: {}, add(...o) { list.push(...o); }, remove(...o) { for (const x of o) { const i = list.indexOf(x); if (i >= 0) list.splice(i, 1); } }, traverse(f) { for (const o of list) o.traverse(f); }, traverseVisible(f) { for (const o of list) o.traverseVisible(f); } };
-    K.site(scene, t);
+  async function build(t, { detail = false, rails = false } = {}) {
+    if (detail && !w.deckProbe) {
+      w.THREE6 = await load('ride/runtime/three.js');
+      run(read('ride/runtime/modules/station/branch.js'), 'branch');
+      const before = read('ride/runtime/modules/station/ride-st6.js').split('  const ready = import(');
+      if (before.length !== 2) throw Error('無法取得車站細節程式');
+      run(before[0] + '  T = window.THREE6; window.deckProbe = { build, jobs, leave }; })();', 'st6');
+    }
+    const T = w.THREE6 ?? await load('ride/runtime/three.js');
+    const scene = new T.Scene(), list = scene.children;
+    if (detail) { w.deckProbe.leave(); w.core90 = { trip: t }; w.lean90 = { scene }; }
+    const draw = K.site(scene, t);
+    if (rails) return { list, draw };
     const halves = [[], []], near = (o) => end(o, t), plain = list.slice();
     if (three) {   // 捷運有些站另外做了整座站體，走近才載，載好換掉原來的月台
       const cam = new three.PerspectiveCamera(); w.core90 = { trip: t };
@@ -126,9 +145,14 @@ function open(url, plan) {
       for (let n = 0; w.stnReady141 && !w.stnReady141(); n++) { if (n > 4000) throw Error(`${t.id} ${t.a.name}－${t.b.name}：站體一直沒蓋好`); await new Promise((ok) => setTimeout(ok, 5)); }
       if (w.station91?.failed?.length) throw Error(`${t.id}：站體蓋不起來 ${w.station91.failed}`);
     }
+    if (detail) {
+      w.deckProbe.build(scene, t);
+      for (const job of w.deckProbe.jobs.values()) for (let i = 0; i < 500; i++) job.late?.();
+    }
     for (const o of plain) { const k = near(o); if (k !== null) halves[k].push(o); }
-    const models = [[], []]; for (const o of list) if (!plain.includes(o)) { o.visible = true; const k = near(o); if (k !== null) models[k].push(o); }
-    return halves.map((v, k) => (models[k].length ? models[k] : v));
+    const models = [[], []]; for (const o of list) if (!plain.includes(o) && o.name !== 'platform-st6-next') { o.visible = true; const k = near(o); if (k !== null) models[k].push(o); }
+    const extra = list.filter(o => o.name === 'platform-st6-next');
+    return halves.map((v, k) => [...(models[k].length ? models[k] : v), ...extra.filter(o => near(o) === k)]);
   }
   return { id, w, legs, trip, build };
 }
@@ -159,13 +183,13 @@ function ruler(t, at) {
   return { to, find };
 }
 /** 朝上的面切成一刀一刀：每一刀是一串 [內緣, 外緣, 高]（離軌道中心幾公尺，右正左負） */
-function slice(objects, t, at) {
+function slice(objects, t, at, width = WIDE) {
   const R = ruler(t, at), n = 2 * REACH / CUT + 1, cuts = Array.from({ length: n }, () => []);
   const tri = (a, b, c) => {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
     if (!(Math.abs(ny) > 0.8 * Math.hypot(nx, ny, nz))) return;   // 左側的月台是鏡射來的，面的正反會顛倒，兩面都收
     const k = R.find(a[0], a[2]), P = [R.to(a, k), R.to(b, k), R.to(c, k)];
-    if (P.every((p) => Math.abs(p[1]) > WIDE) || P.some((p) => p[2] < 0.1 || p[2] > 1.7)) return;
+    if (P.every((p) => Math.abs(p[1]) > width) || P.some((p) => p[2] < 0.1 || p[2] > 1.7)) return;
     const lo = Math.min(P[0][0], P[1][0], P[2][0]), hi = Math.max(P[0][0], P[1][0], P[2][0]);
     for (let i = Math.max(0, Math.ceil((lo + REACH) / CUT)); i < n && i * CUT - REACH <= hi; i++) {
       const s = i * CUT - REACH, X = [];
@@ -177,7 +201,7 @@ function slice(objects, t, at) {
     const g = x.geometry, V = g.attributes.position, I = g.index, count = I ? I.count : V.count, each = x.isInstancedMesh ? x.count : 1, e = x.matrixWorld.elements;
     for (let k = 0; k < each; k++) {
       const m = x.isInstancedMesh ? mul(e, x.instanceMatrix.array.subarray(k * 16, k * 16 + 16)) : e;
-      if (each > 1) { const f = R.to([m[12], m[13], m[14]]); if (Math.abs(f[1]) > 40 || Math.abs(f[0]) > REACH + 40) continue; }
+      if (each > 1) { const f = R.to([m[12], m[13], m[14]]); if (Math.abs(f[1]) > Math.max(40, width) || Math.abs(f[0]) > REACH + 40) continue; }
       const W = new Array(V.count), v = (i) => (W[i] ??= put(m, V.getX(i), V.getY(i), V.getZ(i)));
       for (let i = 0; i + 2 < count; i += 3) { const [a, b, c] = I ? [I.getX(i), I.getX(i + 1), I.getX(i + 2)] : [i, i + 1, i + 2]; tri(v(a), v(b), v(c)); }
     }
@@ -213,6 +237,7 @@ const spread = (p) => { const { z } = bogiesOf(p); return Math.max(2, Math.abs(z
 const KIN = { 'klrt-urbos3': 'klrt-citadis', val256: 'bt370', emu700: 'emu500', c301: 'c321', c341: 'c321' };
 /** 車外畫出來的車身。沒有自己車身的車借同一頁的那一款量左右與高低，前後照自己的長度 */
 function body(v, id) {
+  if (v.id === 'c371' && /_XBT-/.test(id)) page.w.ride = { trip: { id } };
   const key = CARS[v.id] ? v.id : KIN[v.rideUnit] ?? v.rideUnit, kit = CARS[key] ?? { model: 'emu3000', n: 12 }, own = (OUTSIDE.has(v.id) && !v.consistId) || (v.id === 'c371' && /_XBT-/.test(id));   // 新北投、小碧潭支線是三節
   const parts = cars136(kit.model, v.system === 'trtc' && kit.model !== 'br' && !/_XBT-/.test(id) ? v.cars : kit.n); let from = 0;
   const cars = parts.map((p) => { const mid = from + p.lengthM / 2; from += p.lengthM; const doors = p.power ? [] : (p.ext ? openings(p) : layout(p)).doors; return { mid, half: p.bodyLengthM / 2, w: p.width / 2, base: p.base, chord: p.tram ? p.bodyLengthM * 0.4 : spread(p), doors: doors.map((z) => (p.flip ? -z : z)) }; });
@@ -243,7 +268,7 @@ function measure({ t, at, cut, R, head, way, car, door }) {
 
 // ---- 每個方向每一站 ----
 const args = process.argv.slice(2), has = (x) => args.includes(x), value = (x) => (has(x) ? args[args.indexOf(x) + 1] : null);
-const wanted = args.filter((x, i) => !x.startsWith('--') && !/^--(part|csv|json)$/.test(args[i - 1])), [part, parts] = (value('--part') ?? '1/1').split('/').map(Number);
+const wanted = args.filter((x, i) => !x.startsWith('--') && !/^--(part|csv|json|out)$/.test(args[i - 1])), [part, parts] = (value('--part') ?? '1/1').split('/').map(Number);
 const data = (id) => JSON.parse(read(`drive/data/track/${id}.json`));
 const dirIds = fs.readdirSync(path.join(ROOT, 'drive/data/track')).filter((f) => f !== 'index.json').map((f) => f.slice(0, -5)).filter((id) => !wanted.length || wanted.some((x) => id.startsWith(x))).filter((_, i) => i % parts === part - 1);
 globalThis.requestAnimationFrame ??= (f) => setTimeout(f, 0);   // 站體分段蓋，每做幾毫秒就等下一格（ride/runtime/modules/motion/pace.js）
@@ -252,7 +277,7 @@ globalThis.fetch = async (url) => {   // 遊戲自己讀路線資料；沿途景
   const { spots, ...json } = JSON.parse(fs.readFileSync(new URL(url), 'utf8')); return { ok: true, status: 200, json: async () => json };
 };
 const { openLines, rideUrl, ridePlan } = await load('drive/core/journey.js');
-const HALT = /^第[一二]分道$/;   // 阿里山線折返用的分道，不開門
+const { SHUT: HALT } = await load('drive/core/stopping.js');
 
 /** 站站都停的一趟，照遊戲的寫法載入路線、組網址與行程。pieces 是 [{ dirId, first, last }]，回傳車窗頁與遊戲自己的各段 */
 async function journey(pieces, v) {
@@ -300,6 +325,8 @@ function faults(r) {
 }
 
 const began = Date.now(), log = (x) => has('--log') && console.error(`${x} ${((Date.now() - began) / 1000).toFixed(0)} 秒`);
+if (path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
+async function main() {
 for (const id of dirIds) {
   const last = data(id).legs.length - 1;
   await survey(id, [{ dirId: id, first: 0, last }], Array.from({ length: last + 1 }, (_, i) => [[i, 0], [i, 1]]).flat());
@@ -342,3 +369,6 @@ if (red.length) {
 }
 console.log(red.length ? `\n沒過：${count(red)} 站` : '\n每一站都對到月台');
 process.exit(red.length ? 1 : 0);
+}
+
+export { open, journey, body, trio, data, dirIds, vehiclesForLine, measure, faults, slice, CUT, REACH, put, value };

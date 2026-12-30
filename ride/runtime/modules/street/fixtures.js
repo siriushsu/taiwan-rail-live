@@ -41,7 +41,7 @@
   const cut = (P, f, s) => { const o = []; P.forEach((a, i) => { const b = P[(i + 1) % P.length], u = f(a) * s, v = f(b) * s; if (u >= 0) o.push(a); if (u >= 0 !== v >= 0) { const t = u / (u - v); o.push(a.map((q, k) => q + (b[k] - q) * t)); } }); return o; };
   const fan = (g, P, col) => { for (let i = 1; i < P.length - 1; i++) g.tri(P[0], P[i], P[i + 1], col); };
   // 平交道：路面抬到軌頂、兩側緩坡，柱上有閃光燈，警示格線
-  function crossing(g, r, gate, id, lane, light, busy, dist, height) {
+  function crossing(g, r, gate, id, lane, light, busy, dist, height, stops) {
     const o = {}, i0 = r.arc.findIndex(a => a >= gate.r0), w = r.w + .35; let last = null, lo = Infinity, hi = -1;
     // 輕軌路口的黃色鋪面從第一股鋪到最後一股，中間不留柏油
     if (light) for (let i = max(0, i0); i < r.n && r.arc[i] <= gate.r1 + .01; i++) if (r.pier[i] < 1.75) { lo = min(lo, i); hi = i; }
@@ -50,18 +50,20 @@
     const edge = hi >= 0 ? band(r, lo, hi, dist) : null;
     for (let i = max(0, i0); i < r.n && r.arc[i] <= gate.r1 + .01; i++) {
       const a = max(0, i - 1), b = min(r.n - 1, i + 1), dx = r.x[b] - r.x[a], dz = r.z[b] - r.z[a], l = hypot(dx, dz) || 1, y = r.y[i];
-      const row = [-1, 1].flatMap(k => [[r.x[i] - dz / l * w * k, y + (r.grade?.[i] || 0) * w * k, r.z[i] + dx / l * w * k], [r.x[i] - dz / l * (w + .5) * k, y - 1.3, r.z[i] + dx / l * (w + .5) * k]]); row.on = edge ? edge.every(f => f([r.x[i], y, r.z[i]]) > 0) : r.pier[i] < 1.75 || i > lo && i < hi;
+      const row = [-1, 1].flatMap(k => [[r.x[i] - dz / l * w * k, y + (r.grade?.[i] || 0) * w * k, r.z[i] + dx / l * w * k], [r.x[i] - dz / l * (w + .5) * k, y - (gate.bare && !gate.held ? 4 : 1.3), r.z[i] + dx / l * (w + .5) * k]]); row.on = edge ? edge.every(f => f([r.x[i], y, r.z[i]]) > 0) : r.pier[i] < 1.75 || i > lo && i < hi;
       if (lift) { row.top = [0, .25, .5, .75, 1].map(k => lift(row[0].map((q, j) => q + (row[2][j] - q) * k))); row[0] = row.top[0]; row[2] = row.top[4]; }
       if (last) { const col = row.on || last.on ? light ? C.tram : C.slab : C.road; if (edge) for (const T of [[last[0], last[2], row[2]], [last[0], row[2], row[0]]]) { fan(g, cut(cut(T, edge[0], 1), edge[1], 1), C.tram); fan(g, cut(T, edge[0], -1), C.road); fan(g, cut(T, edge[1], -1), C.road); } else if (lift) for (let k = 1; k < 5; k++) g.quad(last.top[k - 1], last.top[k], row.top[k], row.top[k - 1], col); else g.quad(last[0], last[2], row[2], row[0], col); g.quad(last[0], row[0], row[1], last[1], C.side);
         if (!row.on && !last.on && !r.dir && r.w >= 2.9 && r.arc[i] % 10 < 5) { const c = (e, k) => [(e[0][0] + e[2][0]) / 2 + (e[2][0] - e[0][0]) / w * .035 * k, (e.top?.[2] || e[0])[1] + .025, (e[0][2] + e[2][2]) / 2 + (e[2][2] - e[0][2]) / w * .035 * k]; g.quad(c(last, -1), c(last, 1), c(row, 1), c(row, -1), C.yellow); } g.quad(last[2], last[3], row[3], row[2], C.side); }
       last = row;
     }
     for (const d of [0, 1]) {
-      const s = d ? gate.s1 - .4 : gate.s0 + .4, h = d ? -1 : 1; lane(r, s, o); if (gate.held && dist.pier(o.x, o.z, true) < 4.5) continue; const at = q => g.at(o.x, o.y, o.z, o.hx * h, o.hz * h);
+      const s = d ? gate.s1 - .4 : gate.s0 + .4, h = d ? -1 : 1; lane(r, s, o); if ((gate.held || gate.bare) && dist.pier(o.x, o.z, true) < 4.5) continue; const at = q => g.at(o.x, o.y, o.z, o.hx * h, o.hz * h);
       at(); g.quad(g.v(-r.w * (r.dir ? 1 : .02), .05, -1.3), g.v(r.w - .15, .05, -1.3), g.v(r.w - .15, .05, -.95), g.v(-r.w * (r.dir ? 1 : .02), .05, -.95), C.white); // 停止線
       if (light) { if (!busy(o.x, o.z)) signal(g, r.w + .8, id, 0, min(4.2, r.w + .4), 3); continue; } // 輕軌路口靠一般紅綠燈管制
       const p = r.w + .75;
-      if (gate.bare) { // 場景包沒有立標誌的平交道：交叉板與警示燈自己立。路貼著軌道走的那一頭會擋到車，不立
+      if (gate.bare) { // 場景包沒有立標誌的平交道：同一條路存了兩份的，柵欄與交叉板只立一組。
+        if (stops.some(q => hypot(q[0] - o.x, q[1] - o.z) < 3 && q[2] * o.hx * h + q[3] * o.hz * h > .9)) continue; stops.push([o.x, o.z, o.hx * h, o.hz * h]);
+        // 交叉板與警示燈自己立。路貼著軌道走的那一頭會擋到車，不立
         const free = k => dist.pier(o.x - o.hz * h * p * k, o.z + o.hx * h * p * k, true) > 5.3;
         if (free(1) && free((p + 1.1) / p)) post(g, p + .6, id);
         if (!free(1) || r.w > 3.2 && !free(-1)) continue;
@@ -101,8 +103,8 @@
   // L 是 street.js 算好的一塊街道；回傳合併好的幾何。util：lane 沿路取點、clear 這點能不能立東西、rng、near 離軌上限
   window.street90Fixtures = (T, L, { spot, clear, rng, reach }) => {
     const g = new Bag, o = {}, st = { signals: 0, poles: 0, gates: 0 };
-    L.crossings = []; const line = (r, s, o) => spot(r, s, o);
-    for (const r of L.roads) for (const gate of r.gates) { gate.arms = []; const id = L.crossings.length; if (id >= 16) break; L.crossings.push(gate); crossing(g, r, gate, id, line, L.light, (x, z) => L.near(x, z).some(p => [p.n0, p.n1].some(n => n.sig && hypot(n.x - x, n.z - z) < 16)), L.dist, (x, z) => L.height(L.E + x, L.N - z)); st.gates++; }
+    L.crossings = []; const stops = [], line = (r, s, o) => spot(r, s, o);
+    for (const r of L.roads) for (const gate of r.gates) { gate.arms = []; const id = L.crossings.length; if (id >= 16) break; L.crossings.push(gate); crossing(g, r, gate, id, line, L.light, (x, z) => L.near(x, z).some(p => [p.n0, p.n1].some(n => n.sig && hypot(n.x - x, n.z - z) < 16)), L.dist, (x, z) => L.height(L.E + x, L.N - z), stops); st.gates++; }
     st.flash = L.light ? 0 : flashers(g, L);
     // 號誌：立在過了路口的右前方，沒有對向的路就立在路口前
     for (const n of L.nodes) {

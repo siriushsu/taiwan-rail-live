@@ -73,6 +73,27 @@
         beside = now;
       }
     }
+    // 站內側線不在本車的鄰車路徑表裡。和車包共用實際畫出的斷面及軌面高，
+    // 讓切坡也包住最外股。短站場之外仍由原本的地形與列車路徑決定。
+    // 站外圖磚也可能在本車的路基載入前先建立，標出側線左右地形需要的格子。
+    const yards = rails.yards = new Set();
+    for (const [way, grid] of style?.forestRails || []) {
+      let prev;
+      for (let i = 1; i < grid.length; i++) {
+        const [start, left] = grid[i - 1], [end, right] = grid[i];
+        for (let s = start + (i === 1 ? 0 : 2); s <= end; s += 2) {
+          const q = style.crossSection(s), d = left + (right - left) * (s - start) / (end - start);
+          const point = [q.x + q.cs * d, q.z - q.sn * d, q.y];
+          // 樟腦寮 1216098260 是短側線。同里程的本線 1216098259 已在橋上。
+          if (prev && (q.kind === 0 || way === 1216098260)) {
+            add(...prev, ...point, false, true);
+            for (let a = Math.floor((point[0] - 30) / 20); a <= (point[0] + 30) / 20; a++)
+              for (let b = Math.floor((point[1] - 30) / 20); b <= (point[1] + 30) / 20; b++) yards.add(a + b * BLOCK);
+          }
+          prev = point;
+        }
+      }
+    }
     return rails;
   }
 
@@ -83,7 +104,10 @@
     const n = style?.low ? 5 : 10, step = 20 / n, cells = new Map(), parts = lay(rows, style);
     for (let b = 0; b < 64; b++) for (let a = 0; a < 64; a++) {
       const lane = lanes.get(a + b * 65);
-      if (!lane && !(low(a, b) || low(a + 1, b) || low(a, b + 1) || low(a + 1, b + 1)) || held(a, b)) continue;
+      const i = Math.floor((tile.east - east) / 20) + a, j = Math.floor((north - tile.north) / 20) - b;
+      const key = i + j * BLOCK, ys = parts.yards;
+      const yard = ys.size && (ys.has(key) || ys.has(key + 1) || ys.has(key - BLOCK) || ys.has(key + 1 - BLOCK));
+      if (!lane && !yard && !(low(a, b) || low(a + 1, b) || low(a, b + 1) || low(a + 1, b + 1)) || held(a, b)) continue;
       const near = [], x0 = tile.east + a * 20 - east, z0 = north - tile.north - b * 20, seen = new Set();
       for (const x of [x0 + .1, x0 + 19.9]) for (const z of [z0 - .1, z0 - 19.9]) for (const p of parts.get(Math.floor(x / 20) + Math.floor(z / 20) * BLOCK) || []) if (!seen.has(p)) { seen.add(p); near.push(p); }
       if (!near.length && !lane) continue;

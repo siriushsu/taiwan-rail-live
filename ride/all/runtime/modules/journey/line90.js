@@ -4,7 +4,7 @@ const K5 = (x) => {
   x = Math.min(1, Math.max(0, x));
   return x * x * (3 - 2 * x);
 };
-const off90 = (line, k) => window.stop90?.at?.(line.id, k) ?? 0;
+const off90 = (line, k) => window.stop90?.head?.(line.id, k) ?? window.stop90?.at?.(line.id, k) ?? 0;
 function legClock(line, i) {
   const a = line.stations[i], b = line.stations[i + 1], L0 = b.s - a.s;
   const k0 = line.id.startsWith("thsr-") ? 0.61 : line.system.includes("捷運") ? 1 : 0.73;

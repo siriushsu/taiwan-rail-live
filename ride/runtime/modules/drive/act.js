@@ -43,10 +43,11 @@ const EASE = .35; // 起步到走穩幾秒
 const gone = (m, t) => { const x = t - m.from; return x <= 0 ? 0 : m.v * (x < EASE ? x * x / 2 / EASE : x - EASE / 2); };
 
 export async function createAct({ T, scene, trip, end, doors, lite = false, back = 4.6, cam: view }) {
-  const F = frameOf(trip, end), floor = end.h, edge = end.d, plat = trip.crowd135?.plat?.[1], halt = window.stop90, ahead = (halt?.at?.(trip.id, trip.i + 1) ?? 0) + (trip.long ?? 0), table = halt?.platform?.(trip.id, trip.i + 1), long = plat && plat.hi - plat.lo;
+  const F = frameOf(trip, end), floor = end.h, edge = end.d, plat = trip.crowd135?.plat?.[1], halt = window.stop90, ahead = (halt?.head?.(trip.id, trip.i + 1) ?? halt?.at?.(trip.id, trip.i + 1) ?? 0) + (trip.long ?? 0), table = halt?.platform?.(trip.id, trip.i + 1), long = plat && plat.hi - plat.lo;
   // 月台頭尾離停妥的車頭幾公尺。有停點表就照表，沒有的以站點為中心；都查不到就當作跟車一樣長
   const ends = table ? [ahead - table[1], ahead - table[0]] : plat ? [ahead - long / 2, ahead + long / 2] : [-6, doors.list.at(-1).at + 4], width = Math.min(plat?.w ?? 9, end.w || 9);
-  const on = doors.list.filter(d => d.at > ends[0] + 1.2 && d.at < ends[1] - 1.2), near = [20, 23].map(top => on.filter(d => d.at > 2.5 && d.at < top)).find(l => l.length); if (!near) return null; // 車門鏡位只到二十公尺；客車一節一扇門的，倒推時第一扇在月台外，要再過去一點
+  const guestLead = halt?.guest ? Math.max(0, ends[0]) : 0;
+  const on = doors.list.filter(d => d.at > ends[0] + 1.2 && d.at < ends[1] - 1.2), near = [20, 23].map(top => on.filter(d => d.at > 2.5 && d.at < top + guestLead)).find(l => l.length); if (!near) return null; // 車門鏡位只到二十公尺；客車一節一扇門的，倒推時第一扇在月台外，要再過去一點
   const from = Math.max(ends[0], near[0].at - back - 1), to = Math.min(ends[1], near.at(-1).at + 13), [{ K, looks }, plan] = await Promise.all([load(T, lite), survey(T, scene, F, { d: edge, w: width }, from, to, floor)]);
   // 主要那扇門：鏡頭擺得下、看過去沒有柱子擋著的第一扇
   const sight = d => { const eye = [d.at - back, edge + 2.2]; return (eye[0] < ends[0] + .4 ? 4 : 0) + (plan.free(...eye, .5) ? 0 : 3) + [[0, .3], [.8, .5], [2.5, .6], [-1, .6]].reduce((n, [x, y]) => n + !plan.clear(eye, [d.at + x, edge + y]), 0); };

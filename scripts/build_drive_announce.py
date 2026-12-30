@@ -4,9 +4,9 @@
   uv run --with numpy python scripts/build_drive_announce.py --native <原生 App 專案> --hakka <客語錄音所在的原生 App 專案> --cache <暫存夾>
   uv run --with numpy python scripts/build_drive_announce.py --prompt ja-soon <錄音.wav>    提示語去頭尾靜音、統一音量、轉檔
   python3 scripts/build_drive_announce.py --check                                          對照表與本機檔一致嗎，不連網路
+  python3 scripts/build_drive_announce.py --check --hakka <客語錄音所在的原生 App 專案>       另核對 App 的客語站名與檔名
 
-國英日韓的站名句放在圖磚站，這裡只量長度與切點，檔案不進 repo。台語照抄 App 的合成站名；客語由新錄的「某某站」原檔轉檔，
-還沒錄的先空著，補錄後重跑就會補上。
+國英日韓的站名句放在圖磚站，這裡只量長度與切點，檔案不進 repo。台語照抄 App 的合成站名；客語由四縣腔「某某站」原檔轉檔。
 
 announce.json：lines 是每個方向依站序的錄音代號；stations 是每站的 zh [下一站長度, 「快到了」那檔的站名段結束]、nan 與 hak [檔名, 長度]、
 en [下一站長度, 到站長度]、ja 與 ko [下一站長度, 站名段開始]；prompts 是提示語長度。單位都是秒，缺哪種語言就沒有那個鍵。"""
@@ -28,8 +28,6 @@ ROOT = Path(__file__).resolve().parents[1]
 BOOK, SOUND = ROOT / 'drive/data/announce.json', ROOT / 'drive/audio/announce'
 TILES = 'https://tiles.railisland.tw/rail-follow/'
 SR = 24000
-# 車包的報站資料沒寫，圖磚站其實有錄音的站
-EXTRA = {('tra_sched', '平鎮'): 'tra_sched/pingzhen'}
 # 站名裡帶括號副名的，廣播只念主站名
 ALIAS = {'新城 (太魯閣)': '新城', '左營(舊城)': '左營'}
 # 提示語跟站名之間停頓太短，程式分不出來，看波形與頻譜定的切點（秒）
@@ -42,7 +40,6 @@ HAKKA = ['-metadata', 'artist=客家委員會「臺灣客語語音資料庫」�
 SUISIANN = ['-metadata', 'artist=軌島 AI 合成語音 · Guā-hâng TTS (Ryan Jelinek), Suí-siann (意傳科技／王秀容)',
             '-metadata', 'comment=https://huggingface.co/Ryanjelly/gua-hang-taigi-tts',
             '-metadata', 'copyright=CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/']
-WAIT = {'south-shulin', 'dapinglin'}   # 客語讀音還沒核對好，先不放；重錄好就拿掉
 TAGS = {'nan': SUISIANN, 'hak': HAKKA}
 
 
@@ -52,7 +49,7 @@ def load(path):
 
 # ── 每個方向依站序的錄音代號 ──
 def lines():
-    rides, codes, out, missing = {}, dict(EXTRA), {}, []
+    rides, codes, out, missing = {}, {}, {}, []
     for path in ROOT.glob('ride/**/runtime/book/*.js'):
         text = path.read_text()
         rides.update(json.loads(text[text.index('{'):text.rindex('}') + 1])['rides'])
@@ -207,7 +204,7 @@ def hakka(root):
     source = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(source)
     raw, rows = root / 'build/hakka/raw/F', [(code, source.line(text), places) for code, text, _, places in source.jobs()]
-    ready, said = {code for code, _, _ in rows if code not in WAIT and (raw / f'{code}.wav').exists()}, {}
+    ready, said = {code for code, _, _ in rows if (raw / f'{code}.wav').exists()}, {}
     for code, text, _ in rows:
         if code in ready:
             said.setdefault(text, code)
@@ -216,12 +213,16 @@ def hakka(root):
 
 def build(args):
     direction, names, missing = lines()
+    hak, raw = hakka(args.hakka), args.hakka / 'build/hakka/raw/F'
+    absent = [code for code, (system, name) in names.items() if (system, plain(name)) not in hak]
+    if absent:
+        raise SystemExit('缺少客語原檔：' + '、'.join(absent))
     with ThreadPoolExecutor(6) as pool:
         measured = dict(zip(names, pool.map(lambda code: measure(args.cache, code), names)))
     wrong = [w for _, bad in measured.values() for w in bad]
     if wrong:
         raise SystemExit('分界不明，看過波形後寫進 CUTS：\n' + '\n'.join(' '.join(w) for w in wrong))
-    nan, hak, raw = taigi(args.native), hakka(args.hakka), args.hakka / 'build/hakka/raw/F'
+    nan = taigi(args.native)
     stations, jobs, lack = {}, {}, {}
     for old in (SOUND / 'nan', SOUND / 'hak'):
         shutil.rmtree(old, ignore_errors=True)
@@ -262,15 +263,17 @@ def write(direction, stations):
     BOOK.write_text(f'{{"v":1,"lines":{block(direction)},\n"stations":{block(stations)},\n"prompts":{row(prompts)}}}\n')
 
 
-def check():
+def check(native_hakka=None):
     book, bad = load(BOOK), []
     direction, names, _ = lines()
     want = lambda ok, text: ok or bad.append(text)
     want(book['v'] == 1 and book['lines'] == direction, '路線方向或站序跟 drive/data/track、ride 的報站資料對不上')
     want(set(book['stations']) == {c for row in direction.values() for c in row if c}, '站名表跟路線用到的代號對不上')
+    want({'hak-next', 'hak-soon', 'nan-next', 'nan-soon', 'zh-soon'} <= book['prompts'].keys(), '車內廣播缺少提示語')
     numbers = load(ROOT / 'data/taigi_station_names.json')['systems']
+    recorded = load(native_hakka / 'shared/hakka-stations/hakka_stations.json')['systems'] if native_hakka else None
     for code, row in book['stations'].items():
-        want(set(row) <= {'zh', 'nan', 'hak', 'en', 'ja', 'ko'}, f'{code} 有不認得的語言')
+        want(set(row) == {'zh', 'nan', 'hak', 'en', 'ja', 'ko'}, f'{code} 報站應有六種語言，實際有 {list(row)}')
         for lang in ('zh', 'en', 'ja', 'ko'):
             if lang in row:
                 size, mark = row[lang]
@@ -278,6 +281,9 @@ def check():
         system, name = names[code]
         entry = numbers.get(system, {}).get(plain(name))
         want(not entry or row.get('nan', [''])[0] == f'suisiann-{entry[1]}', f'{code} 的台語不是 {name} 的錄音')
+        if recorded is not None:
+            entry = recorded.get(system, {}).get(plain(name))
+            want(entry and row.get('hak', [''])[0] == entry[0], f'{code} 的客語與 App 的 {name} 對不上')
     files = {f'prompt/{key}.m4a': sec for key, sec in book['prompts'].items()}
     files.update({f'{lang}/{row[lang][0]}.m4a': row[lang][1] for row in book['stations'].values() for lang in ('nan', 'hak') if lang in row})
     disk = {str(p.relative_to(SOUND)) for p in SOUND.rglob('*.m4a')}
@@ -297,7 +303,7 @@ if __name__ == '__main__':
         parser.add_argument(name, type=Path)
     args = parser.parse_args()
     if args.check:
-        raise SystemExit(check())
+        raise SystemExit(check(args.hakka))
     if args.prompt:
         encode(args.prompt[1], SOUND / f'prompt/{args.prompt[0]}.m4a', TAGS.get(args.prompt[0][:3], ['-metadata', 'artist=軌島 AI 合成語音']))
         if BOOK.exists():

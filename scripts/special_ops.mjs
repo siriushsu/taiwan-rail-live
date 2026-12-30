@@ -122,6 +122,28 @@ function addEarly(trains, early, base, linesOut, baseName, id, lid) {
   }
 }
 
+// 例外日從某時起改成固定班距或補到公告末班,可只開一段:rule.runs = [{ like, dir, cutFrom?, from?, to?, arr?, first, last?, headwayMin? }]。
+// dir:站索引遞增 1、遞減 -1(環線跨首末站接縫也算同一方向);like:拿基準同方向、這個時刻從端點發車的全程車當站間時分。
+// cutFrom:這個時刻起的原班次先拿掉。from／to:只開這一段的起訖站索引,first、last 是 from 站的發車時刻。
+// arr:官方有給第一班到 to 站的時刻時,站間時分按比例對齊;沒有 last＝只有 first 這一班。
+function addRuns(trains, runs, base, id, lid) {
+  const N = Math.max(...base.flatMap(idxOf));
+  const dirOf = tr => { const d = tr[2] - tr[0]; return Math.abs(d) === N && N > 1 ? -Math.sign(d) : Math.sign(d); };
+  for (const r of runs) {
+    if (r.cutFrom) trains = trains.filter(tr => dirOf(tr) !== r.dir || depOf(tr) < toSec(r.cutFrom));
+    const hit = base.filter(tr => dirOf(tr) === r.dir && depOf(tr) === toSec(r.like)).reduce((a, b) => (a && a.length >= b.length ? a : b), null);
+    if (!hit) throw new Error(`special_ops ${id}: ${lid} 找不到 ${r.like} 發車的模板班次`);
+    const st = idxOf(hit), a = r.from == null ? 0 : st.indexOf(r.from), b = r.to == null ? st.length - 1 : st.indexOf(r.to, a + 1);
+    if (a < 0 || b <= a) throw new Error(`special_ops ${id}: ${lid} ${r.like} 那班沒有 ${r.from}→${r.to} 這一段`);
+    const seg = shifted(hit.slice(a * 2, b * 2 + 2), -hit[a * 2 + 1]), first = toSec(r.first), k = r.arr ? (toSec(r.arr) - first) / endOf(seg) : 1;
+    for (let dep = first; dep <= toSec(r.last || r.first); dep += r.headwayMin * 60) {
+      trains.push(seg.map((v, i) => (i % 2 ? Math.round(dep + v * k) : v)));
+      if (!r.last) break;
+    }
+  }
+  return trains;
+}
+
 // 徹夜不收班(跨年):營運日在 04:00 切換(前端 taipeiServiceDayStr、Worker trtcServiceSecOfEpoch 同一切點),所以一夜要寫進兩個 set——
 //   前一天的例外 set 收到 28:00 為止、隔天的例外 set(op.dawn)從 04:00 起。多寫一秒都會在「前一天清晨／隔天深夜」憑空冒出車。
 // 04:00 還在路上的車在最近的站切成兩段(整班平移到剛好 04:00 在那站,差不到半個站間):前段在該站結束、後段從該站同一秒接著開,畫面不斷車也不重疊。
@@ -256,6 +278,7 @@ function applyLine(L, lid, rule, op, outPath, out, log) {
     log(`  ⚑ ${lid} 例外日 ${op.dawn.dates.join(' ')} 用「${op.dawn.setName}」: ${dawn.length} 班`);
   }
   if (rule.early) addEarly(trains, rule.early, base, out.lines, op.base, op.id, lid);
+  if (rule.runs) trains = addRuns(trains, rule.runs, base, op.id, lid);
   trains.sort((a, b) => depOf(a) - depOf(b) || endOf(a) - endOf(b));
   L.sets[op.setName] = trains;
   if (bk) L.kinds[op.setName] = trains.map(tr => kindOf.get(tr) ?? '0').join('');

@@ -389,8 +389,15 @@ for (const rel of FILES) {
       // 前端非即時模式照畫,使用者看到的是「晚上每一班到中和就消失」。
       // 判準是站與站互相比,不寫死任何時刻:同一方向裡,任一站的服務空檔不得超過該線
       // 「當時還在跑」的中位空檔太多倍——某站在別站正常發車的時段整段沒有停靠,就是缺記錄。
+      // 指定日期的例外班表可能照公告在平常首班車之前單獨開一兩班(元旦升旗的高雄輕軌 05:00 前後順逆行各一班),
+      // 跟 06:30 首班車之間本來就沒有車。整份不到 4 段、又在平常首班車前就開完的不列入;逐班由 verify_special_ops 驗。
+      const special = Object.values(L.dates || {}).includes(tag) && ![...L.days, L.holiday].includes(tag);
+      const opening = Math.min(...[...new Set([...L.days, L.holiday])].flatMap(d => (L.sets[d] || []).map(depOf)));
+      const ahead = special ? trains.filter(tr => tr[tr.length - 1] < opening) : [];
+      const stray = new Set(ahead.length < 4 ? ahead : []);
       const stopsAt = new Map(); // `${dir}|${idx}` → 停靠時刻
       for (const tr of trains) {
+        if (stray.has(tr)) continue;
         const dir = dirOf(tr);
         for (let i = 0; i < tr.length; i += 2) {
           const k = `${dir}|${tr[i]}`;

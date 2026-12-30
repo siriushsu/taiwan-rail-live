@@ -119,6 +119,8 @@
     return n;
   }
   function wall0(x1, t1, c, skip0) {
+    // 渡線中央不立護牆，最外兩側的橋緣照舊。
+    if (c.p?.crossing30 || c.p?.inside30 === t1) return true;
     if (!here) return skip0;
     // 外側岔軌的橋緣跟著岔軌收窄。這段若再畫本線護牆，會直接切到旁軌。
     if (c.p?.delta == null && here.turnouts.some(t => t.outer === t1 && t.lo <= x1 && x1 < t.hi)) return true;

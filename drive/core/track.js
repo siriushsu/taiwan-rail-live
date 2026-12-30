@@ -28,7 +28,34 @@ export function haltAt({ m, platform: [a, b] = [m, m] }, spare, length) {
   return gap < 0 ? front : Math.min(front - gap, Math.max(length - back + gap, length / 2));
 }
 
-export function createTrack(data, stock = 'regular', length = null) {
+// 借車只移車頭目標，站心、鋪面、月台門和本線班車的位置不動。車身長取遊戲實際外觀。
+// 三鶯原車兩節置中。較長的借車靠近前緣，月台後方的車門保持關閉。
+// 大坪林站體鋪面足夠六節車置中，只有中央的月台門可用。新北產業園區發車端
+// 正好是坡度轉折，避開以一節車中段跨在坡頂、門檻過高的位置。
+function guestStops(data, vehicle) {
+  if (!vehicle) return;
+  const long = /^c(?:301|321|341|371|381|r381a)$/.test(vehicle.id);
+  const medium = ['taichung', 'sanying'].includes(vehicle.id);
+  if (/^sanying-LB-[ab]$/.test(data.id)) {
+    // 以三鶯原有六個月台門為準，車體與門位不同，靠前的距離也不同。
+    const head = long ? 25.25 : { y100: 25.25, taichung: 22.5, kaohsiung: 24.5 }[vehicle.id];
+    if (head) return data.stations.map(() => head);
+    return;
+  }
+  if (/^mrt-Y-[ab]$/.test(data.id) && (long || medium || vehicle.id === 'kaohsiung')) {
+    return data.stations.map(s => {
+      const slope = s.code === 'Y20' && data.id.endsWith('-b');
+      if (medium) return 22;
+      if (!long) return slope ? 28 : 33;
+      if (s.code === 'Y07') return 70.5;
+      if (slope) return 42;
+      return s.code === 'Y12' ? 36 : 34.5;  // 中和鋪面較長
+    });
+  }
+}
+
+export function createTrack(data, stock = 'regular', length = null, vehicle) {
+  const guest = guestStops(data, vehicle);
   const { grade: profile, bends } = data, cells = bends.k.length;
   const stations = data.stations, limits = (data.limits[stock] ?? data.limits.regular).map(([m, kmh, src, radius]) => ({ m, kmh, src, radius }));
   const limitAt = limits.map((x) => x.m), profileAt = profile.map((x) => x[0]);
@@ -52,9 +79,13 @@ export function createTrack(data, stock = 'regular', length = null) {
 
   return {
     id: data.id, system: data.system, line: data.line, length: data.length, reverse: !!data.reverse, stations, limits,
+    ...(guest && { guestStops: guest }),
     legs: data.legs.map((leg, i) => ({ ...leg, from: stations[i].name, to: stations[i + 1].name,
+      ...(guest && { stopA: guest[i], stopB: leg.length + guest[i + 1] }),
       ...(data.spare && length && { stopA: haltAt(stations[i], data.spare, length), stopB: leg.length + haltAt(stations[i + 1], data.spare, length) }) })),
     signals: signalsFrom(0), signalsFrom, crossings: data.crossings, switchbacks: data.switchbacks ?? [],
+    ...(data.expressTurnouts && { expressTurnouts: data.expressTurnouts.map(([m, way]) => ({ m, way })) }),
+    ...(data.beitouTurnouts && { beitouTurnouts: data.beitouTurnouts.map(([m, way]) => ({ m, way })) }),
     turnouts: data.turnouts.map(([m, way]) => ({ m, way })), tunnels: data.tunnels, bridges: data.bridges, spots: data.spots ?? [],
 
     at: (legIndex, s) => stations[legIndex].m + s,
@@ -97,13 +128,19 @@ async function named(data) {
   return { ...data, spots: data.spots.map((x) => ({ ...x, name: name(x) })) };
 }
 
-export async function loadTrack(dirId, { vehicle } = {}) {
-  const key = tainan.ground && TAINAN[dirId] ? `../track_ground/${dirId}` : dirId;
+export function loadTrackData(dirId, ground) {
+  const key = ground && TAINAN[dirId] ? `../track_ground/${dirId}` : dirId;
   if (!files.has(key)) {
-    const file = fetch(new URL(`${key}.json`, DATA)).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`線路資料 ${dirId}：${r.status}`))))
-      .then((data) => (data.spots ? named(data) : data));
+    const file = fetch(new URL(`${key}.json`, DATA)).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`線路資料 ${dirId}：${r.status}`))));
     file.catch(() => files.delete(key));
     files.set(key, file);
   }
-  return createTrack(await files.get(key), STOCK[vehicle?.id], vehicle?.lengthM);
+  return files.get(key);
+}
+
+const localized = new WeakMap();
+export async function loadTrack(dirId, { vehicle } = {}) {
+  const data = await loadTrackData(dirId, tainan.ground);
+  if (data.spots && !localized.has(data)) localized.set(data, named(data).catch(e => { localized.delete(data); throw e; }));
+  return createTrack(data.spots ? await localized.get(data) : data, STOCK[vehicle?.id], vehicle?.lengthM, vehicle);
 }

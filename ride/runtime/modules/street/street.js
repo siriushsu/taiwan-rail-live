@@ -150,8 +150,14 @@
       const light = this.light = /^(krtc-C|ntdlrt|ntalrt)/.test(globalThis.summary45?.id || ''), posts = [];
       for (const q of this.plan.plots) for (const m of q.markers129 || []) if (m[0] === 1) posts.push([q.X - E + m[1], N - q.Y + m[2]]);
       const real = (x, z) => light || posts.some(p => hypot(p[0] - x, p[1] - z) < 32);
-      const known = (x, z) => !light && globalThis.hill90?.crossing?.(E + x, N - z); // 林鐵的官方平交道，標誌表漏了的也在裡面
+      // 標誌表漏了的官方平交道：林鐵的在 hill-data.js，台鐵的在 gates.js（雙線、多股的站場，路最靠近的不一定是本線，放寬到 14 公尺）
+      const known = (x, z) => !light && (globalThis.hill90?.crossing?.(E + x, N - z) || globalThis.streetGates?.some(([a, b]) => hypot(a - E - x, N - b - z) < 14));
       for (const r of roads) { const q = trace(r, E, N, height, dist, real, light, known); if (q) this.roads.push(q); if (++n % 12 === 0) yield; }
+      // 同一處已經有路好好地跨過去，沿著軌道走的那條就不另外開口
+      if (globalThis.streetGates) { const over = this.roads.flatMap(r => r.gates.filter(g => !g.cut)); for (const r of this.roads) r.gates = r.gates.filter(g => {
+        if (!g.cut || !over.some(o => hypot(o.x - g.x, o.z - g.z) < 12)) return true;
+        r.block.push([g.r0, g.r1]); r.block.sort((a, b) => a[0] - b[0]); for (let i = 0; i < r.n; i++) if (r.arc[i] >= g.r0 && r.arc[i] <= g.r1) r.shut[i] = 1;
+      }); }
       yield* this.rails(spans);
       yield* this.link();
       yield;
@@ -210,11 +216,13 @@
     // 平交道兩側的緩坡：路面接到軌頂，遇到路口就在路口前收平
     ramp(r, g) {
       const rail = this.crossingGrade(r, g), held = globalThis.hill90?.graded(this.E + g.x, this.N - g.z), { r0, r1 } = g; g.held = !!held; // 林鐵的路基已經修到軌頂，只要蓋過鐵軌
-      let lo = 0, hi = r.len; for (const { n, s } of r.ends) if (n.out.length > 2) { if (s < g.mid) lo = max(lo, s + n.r); else hi = min(hi, s - n.r); }
+      const over = g.bare && !held; // 岔路口落在軌道上或緊貼最外一股的，先把每一股都跨過去再往下接
+      let lo = 0, hi = r.len; for (const { n, s } of r.ends) if (n.out.length > 2 && !(over && this.dist.pier(n.x, n.z, true) < 5)) { if (s < g.mid) lo = max(lo, s + n.r); else hi = min(hi, s - n.r); }
       for (let j = 0; j < r.n; j++) {
-        const a = r.arc[j], q = r.pier[j]; if (q > 40 || abs(a - g.mid) > 40 || g.cut && (a < r0 || a > r1)) continue;
+        const a = r.arc[j], q = r.pier[j]; if (q > 40 || abs(a - g.mid) > 40 || g.cut && !over && (a < r0 || a > r1)) continue;
         const room = a < g.mid ? a - lo : hi - a;
-        let y = g.top[j], rise = held ? 1 : clamp(room / 4.5), margin = held ? 3.4 : 2.1;
+        let y = g.top[j], rise = held ? 1 : max(clamp(room / 4.5), over ? clamp((6 - q) / 3) : 0), margin = held ? 3.4 : 2.1;
+        if (over && g.cut) y -= .14 * max(0, r0 - a, a - r1); // 過了軌道就沿著軌道走的，順著路慢慢降，不要切成斷崖
         if (rail && q < 8 && abs(a - g.mid) < 14) {
           const h = rail(r.x[j], r.z[j]), weight = clamp((8 - q) / 4);
           if (abs(h-y) < .5) {
@@ -227,6 +235,11 @@
         }
         const top = r.y[j] + (y - .02 - (held ? .6 : .075) * max(0, q - margin) - r.y[j]) * rise; if (!(top > r.y[j])) continue;
         r.y[j] = top; g.r0 = min(g.r0, r.arc[max(0, j - 1)]); g.r1 = max(g.r1, r.arc[min(r.n - 1, j + 1)]);
+      }
+      // 再過去就是橋面的，鋪到橋頭，中間不留草皮
+      if (over) for (const { n, s } of r.ends) if (n.out.some(e => e.p.b) && (s > g.r1 ? s - g.r1 : g.r0 - s) < 9) {
+        for (let j = 0; j < r.n; j++) if (r.arc[j] > g.r1 && r.arc[j] <= s || r.arc[j] < g.r0 && r.arc[j] >= s) r.y[j] += .05;
+        g.r0 = min(g.r0, s); g.r1 = max(g.r1, s);
       }
       g.top = null;
     }
@@ -835,13 +848,13 @@
       if (M[i] === 2) { let j = i; while (j + 1 < n && M[j + 1] === 2) j++; if (A[j] - A[i] > 9) block.push([A[max(0, i - 1)], A[min(n - 1, j + 1)]]); M.fill(0, i, j + 1); i = j; continue; }
       const k = 1, from = i; let low = i; while (i + 1 < n && M[i + 1] === k) { i++; if (D[i] < D[low]) low = i; }
       const s0 = A[max(0, from - 1)], s1 = A[min(n - 1, i + 1)];
-      const mark = real(X[low], Z[low]), up = low > from ? (D[from] - D[low]) / (A[low] - A[from]) : 0, down = i > low ? (D[i] - D[low]) / (A[i] - A[low]) : 0;
-      if (D[low] < 3.4 && max(up, down) > .4 && min(low > from ? up : 1, i > low ? down : 1) > .3 && (mark || known(X[low], Z[low]))) {
+      const mark = real(X[low], Z[low]), miss = !mark && known(X[low], Z[low]), on = D[low] < 3.4 || miss && globalThis.streetGates && Q[low] < 2.4, up = low > from ? (D[from] - D[low]) / (A[low] - A[from]) : 0, down = i > low ? (D[i] - D[low]) / (A[i] - A[low]) : 0;
+      if (on && max(up, down) > .4 && min(low > from ? up : 1, i > low ? down : 1) > .3 && (mark || miss)) {
         // 沒有標誌的，停止線退到路邊立得下交叉板的地方
         const back = (j, d) => { const t = A[j]; while (!mark && Q[j] < w + 6.2 && j + d >= 0 && j + d < n && abs(A[j + d] - t) < 14) j += d; return A[j]; };
         gates.push({ bare: !mark, s0: max(0, back(max(0, from - 1), -1) - 1), s1: min(s, back(min(n - 1, i + 1), 1) + 1), x: X[low], z: Z[low], shut: false, d: null, arm: 0, r0: s0, r1: s1, mid: A[low], top: H });
       }
-      else if (D[low] < 3.4 && known(X[low], Z[low])) { // 過了軌道就轉成沿著軌道走：只開跨軌的這一段，其餘照舊不讓車走
+      else if (D[low] < 3.4 && (miss || known(X[low], Z[low]))) { // 過了軌道就轉成沿著軌道走：只開跨軌的這一段，其餘照舊不讓車走
         let u = low, v = low; while (u > from && A[low] - A[u - 1] < w + 6) u--; while (v < i && A[v + 1] - A[low] < w + 6) v++;
         if (u > from) block.push([s0, A[u]]); if (v < i) block.push([A[v], s1]);
         gates.push({ bare: !mark, cut: true, s0: max(0, A[u] - 1), s1: min(s, A[v] + 1), x: X[low], z: Z[low], shut: false, d: null, arm: 0, r0: A[u], r1: A[v], mid: A[low], top: H });

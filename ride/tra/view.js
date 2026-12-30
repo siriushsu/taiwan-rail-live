@@ -53,11 +53,44 @@ function yard1221(t){
   t.terminalStart1221=2*Math.floor((Math.min(e.s-e.back,tail)-8)/2)
  }
  // 換線車站與線路端點的中心線不同，補畫資料另有一份（scene23，見 runtime/trip/joint.mjs）
- const key=t.id+"/"+t.i,map=globalThis.rideRoutes?.yardsMap,more=map?.[t.scene23]??map?.[key]
+ const key=t.id+"/"+t.i,map=globalThis.rideRoutes?.yardsMap
+ let more=map?.[t.scene23]??map?.[key]
+ // 龍泉西側。OSM 1467263379 從集集線岔出，接 409912950 的中間節點，再沿 409912952 彎離。
+ // 濁水往集集為正向，里程以龍泉軌心為零。正線端貼合平滑後的軌心，側線畫到地圖補線的 60 m 橫距。
+ if(/^tra-jiji-[ab]$/.test(t.id)&&(t.a?.code==="3433"||t.b?.code==="3433")){
+  const home=t.b.code==="3433"?t.length:0,sign=t.id.endsWith("-a")?1:-1
+  const joint=[-151.78,-4.313],branch=[
+   [[-182.9,0],joint],
+   [[-164.01,-4.508],joint,[-133.73,-4.167],[-115.49,-4.333],[-104.15,-5.226],[-91.25,-7.287],
+    [-78.89,-10.48],[-66.14,-14.57],[-54.32,-19.318],[-41.97,-25.86],[-30.17,-33.87],[-16.57,-44.404],[-3.99,-56.151],[-.37,-60]]
+  ].map(p=>(sign>0?p:p.reverse()).map(([s,d])=>[home+sign*s,sign*d]))
+  more=[(more?.[0]??[]).concat(branch),more?.[1]]
+ }
  let data=globalThis.rideRoutes?.yards1221?.[key]??[]
  if(more)data=data.filter((_,i)=>!more[1]?.includes(i))
  const old=data.length
  if(more)data=data.concat(more[0])
+ // 相對原軌的橫距要換成新本線的橫距。已經成為本線的鄰股不重複畫。
+ if(t.stationOffset){
+  const near=t.style.neighbors
+  t.style.neighbors=(s,h)=> {
+   const d=t.stationOffset(s),list=near(s,h)
+   return Math.abs(d)>2?list.filter(p=>Math.abs(p.delta)>1.9):list
+  }
+ }
+ // 道岔兩端接到現有的兩股。圖資的投影位置與平滑過的軌道相差數十公分，
+ // 同一斷面附近有軌心時採用實際橫距，避免留下斷口。
+ if(t.crossings){
+  const edge=(s,d)=>{
+   const offset=t.stationOffset?.(s)??0,h=t.style.crossSection(s)
+   let best=d,gap=1.5
+   for(const q of [offset,...t.style.neighbors(s,h).map(p=>p.delta+offset)]){
+    if(Math.abs(q-d)<gap){best=q;gap=Math.abs(q-d)}
+   }
+   return [s,best]
+  }
+  data=data.concat(t.crossings.map(([,a,b,l,r])=>[edge(a,l),edge(b,r)]))
+ }
  if(data.length)bind(data,0,1,true,true,old)
  if(more?.[0].length){
   // 樹、草與房屋只查本線和鄰股的位置（傳入的斷面沒有 x），一併回報補畫股道，避免長在軌道上。
@@ -205,7 +238,13 @@ function yard1221(t){
   const other=!f&&(h.next??st.neighbors(s,h)).find(p=>p.delta>1.45&&p.type.gauge===1067)
   if(!f&&!other)return null
   const gap=f?sign:(other.x-h.x)*h.cs-(other.z-h.z)*h.sn
-  const ds=paths.map(p=>value(p,x)).map(d=>d==null?null:d*gap)
+  const shift=generic?(t.stationOffset?.(s)??0):0
+  const ds=paths.map(p=>value(p,x)).map((d,i)=>{
+   if(d==null)return null
+   const delta=d*gap-shift
+   // 既有長股已改作本線。保留真正的渡線和接入本線的岔尖。
+   return Math.abs(shift)>1.8&&Math.abs(delta)<1.8&&i<paths.length-(t.crossings?.length??0)?null:delta
+  })
   return {ds,gap,dy:f?0:other.y-h.y,hs:paths.map((p,j)=>j<old||ds[j]==null?0:value(p,x,2))}
  }
  const otherSpans=t.yardSpans1221,otherRails=t.yardRails1221

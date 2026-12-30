@@ -72,6 +72,7 @@ export function createScore({ run = {}, assist = 'standard', loco = false, free 
   let cur = from?.cur ? { ...from.cur, rules: new Map(from.cur.rules) } : null, prev = null, last = null, failed = false, ended = false;
   let { cap = 100, distance = 0, t = 0, calls = 0 } = from ?? {};
   const lastHit = new Map(from?.hits);
+  const excused = () => last?.excused ?? from?.excused ?? 0;   // 剛接回來還沒走到第一格，用存下來的
   let overFor = 0, loose = !!from?.loose;                  // loose：這趟有一段是關掉速限開的
 
   const near = (rest) => !!rest && !rest.red && Math.abs(rest.toStop) < NEAR;   // 在停車點附近停下來，不是等紅燈
@@ -121,7 +122,7 @@ export function createScore({ run = {}, assist = 'standard', loco = false, free 
       if (helped && scores.stop > HELPED) { add('stop', 'helped', scores.stop - HELPED, 1); scores.stop = HELPED; }
     }
     if (num(late)) {
-      scores.time = pedals && late < 0 ? 100 : timeScore(late > 0 ? Math.max(0, late - (last.excused ?? 0)) : late);   // 等紅燈誤的點不扣
+      scores.time = pedals && late < 0 ? 100 : timeScore(late > 0 ? Math.max(0, late - excused()) : late);   // 等紅燈誤的點不扣
       add('time', late > 0 ? 'late' : 'ahead', 100 - scores.time, Math.round(Math.abs(late)));
     }
 
@@ -300,7 +301,7 @@ export function createScore({ run = {}, assist = 'standard', loco = false, free 
   /** 邊開邊看的：停好的站、這一段開了幾秒、犯了哪些規 */
   const live = () => ({ stops, bad: cur && !cur.done ? [...cur.rules.keys()] : [], secs: cur && !cur.done && cur.t0 !== null ? cur.t1 - cur.t0 : 0 });
 
-  const save = () => ({ stops, met, cap, distance, t, calls, loose, hits: [...lastHit], cur: cur && { ...cur, rules: [...cur.rules] } });
+  const save = () => ({ stops, met, cap, distance, t, calls, loose, excused: excused(), hits: [...lastHit], cur: cur && { ...cur, rules: [...cur.rules] } });
 
   return { feed, event, live, save, stopResult: () => stops.at(-1) ?? null, froze: () => !!cur?.froze, result };
 }

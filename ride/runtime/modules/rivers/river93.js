@@ -1,16 +1,17 @@
 // 河水。圖磚裡的河只是一片跟著地形起伏的地面，這裡替它補上真正的水：河床順著水流挖出河道，再鋪一片水面。
 // 水位由 scripts/build_ride_rivers.mjs 整條河一起算，只會往下游降，跨圖磚也接得上。
-// 資料在 river93/，一檔是南北 20 公里，開到那裡才下載；對不上圖磚內容的就照原樣畫。
+// 資料在 river93/ 與 shore/，一檔是南北 20 公里，開到那裡才下載；對不上圖磚內容的就照原樣畫。
 (() => {
   const load = window.loadRideResource;
   if (window.river93 || !load || typeof CompressionStream !== 'function' || new URLSearchParams(location.search).get('river93') === '0') return;
-  const HOME = new URL('river93/', document.currentScript.src).href, files = new Map(), levels = new Map();
+  const HOME = document.currentScript.src, files = new Map(), levels = new Map(), brooks = new Map();
   const S = window.river93 = { tiles: 0, skipped: 0, sheets: 0, tris: 0, levels };
   const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   const pipe = (data, way) => new Response(new Blob([data]).stream().pipeThrough(way));
-  const band = n => {
-    if (!files.has(n)) files.set(n, fetch(HOME + n + '.json').then(r => r.ok ? r.json() : {}).catch(() => (files.delete(n), {})));
-    return files.get(n);
+  const band = (n, dir) => {
+    const url = new URL(dir + n + '.json', HOME).href;
+    if (!files.has(url)) files.set(url, fetch(url).then(r => r.ok ? r.json() : {}).catch(() => (files.delete(url), {})));
+    return files.get(url);
   };
 
   // 橋面在圖磚裡記的是離地高，照原本的河床算好的。河床一改，過河的橋會跟著拱起或陷下去：改多少就從離地高扣回多少，橋面留在原來的高度
@@ -35,15 +36,26 @@
     return JSON.stringify(d).slice(4);
   }
 
-  // 車包種樹只看地類，河水補進來以後岸邊會有樹整棵站在水裡。落地前比一次水位，在水面下的不種
+  // 車包種樹只看地類，河水補進來以後岸邊會有樹整棵站在水裡。落地前比一次水位，在水面下的不種。
+  // 沒有水位的小河只畫在沿線的細地面圖上，比 20 公尺一格的地類還窄，另外照 shore/ 查（scripts/build_ride_shores.mjs：乾、濕交替的長度，2 公尺一格）
+  const brook = runs => {
+    const ends = []; let k = 0; for (const n of runs) ends.push(k += n);
+    return (x, y) => { // 落在第幾段；奇數段是水
+      if (!(x >= 0 && x < 1280 && y >= 0 && y < 1280)) return false;
+      const q = (x >> 1) + (y >> 1) * 640; let a = 0, b = ends.length;
+      while (a < b) { const m = a + b >> 1; if (ends[m] > q) b = m; else a = m + 1; }
+      return a < ends.length && (a & 1) === 1;
+    };
+  };
   function shore() {
     const h = globalThis.house90; if (!h?.trees || h.shore93) return;
     h.shore93 = true; const trees = h.trees;
     h.trees = function(u, rows, tile) {
       trees.apply(this, arguments);
-      const W = levels.get(tile?.id); if (!W || u.shore93) return;
+      const W = levels.get(tile?.id), narrow = brooks.get(tile?.id); if (!W && !narrow || u.shore93) return;
       u.shore93 = true;
       const wet = (x, y, z) => {
+        if (narrow?.(x, -z)) return true; if (!W) return false;
         const a = Math.min(63.99999, Math.max(0, x / 20)), b = Math.min(63.99999, Math.max(0, -z / 20)), k = (a | 0) + (b | 0) * 65, r = a % 1, s = b % 1;
         return y < (r + s <= 1 ? W[k] * (1 - r - s) + W[k + 1] * r + W[k + 65] * s : W[k + 66] * (r + s - 1) + W[k + 65] * (1 - r) + W[k + 1] * (1 - s)) - .05; // 沒有水是 NaN，比較恆為否
       };
@@ -53,7 +65,8 @@
 
   async function fix(id) {
     shore();
-    const file = await band(+id.split('_N')[1] >> 4), packed = file[id], plan = file.路?.[id], table = window.__railTerrain;
+    const n = +id.split('_N')[1] >> 4, [file, small] = await Promise.all([band(n, 'river93/'), band(n, 'shore/')]), packed = file[id], plan = file.路?.[id], table = window.__railTerrain;
+    if (small[id] && !brooks.has(id)) brooks.set(id, brook(small[id]));
     if (!packed && !plan || !table?.[id]) return;
     const save = async t => { const zip = new Uint8Array(await pipe(t, new CompressionStream('gzip')).arrayBuffer()); let s = ''; for (let i = 0; i < zip.length; i += 16384) s += String.fromCharCode(...zip.subarray(i, i + 16384)); table[id] = btoa(s); };
     const [text, buf] = await Promise.all([pipe(bytes(table[id]), new DecompressionStream('gzip')).text(), packed && pipe(bytes(packed), new DecompressionStream('deflate-raw')).arrayBuffer()]);

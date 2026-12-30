@@ -32,9 +32,9 @@
   function resolve(url) {
     const u = new URL(url, document.baseURI);
     if (u.origin !== location.origin) return null;
-    // 到站前那句「○○站，快到了」不分版本，跟地圖的跟車廣播放在同一處。
-    const soon = /\/(rail-follow\/announce\/zh_pulcherrima\/soon\/[a-z0-9_/-]+\.m4a)$/.exec(u.pathname);
-    if (soon) return 'https://tiles.railisland.tw/' + soon[1];
+    // 到站前的「○○站，快到了」和車包未收的平鎮離站廣播，跟地圖、開列車共用。
+    const shared = /\/(rail-follow\/announce\/zh_pulcherrima\/(?:soon\/[a-z0-9_/-]+|tra_sched\/pingzhen)\.m4a)$/.exec(u.pathname);
+    if (shared) return 'https://tiles.railisland.tw/' + shared[1];
     const key = file(u.pathname);
     return key && asset(key);
   }

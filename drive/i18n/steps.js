@@ -22,6 +22,7 @@ export default {
   'step.held': ['前面有車，先慢慢開，最多 {k} km/h', 'Train ahead. Keep it under {k} km/h', '前方に列車がいます。{k} km/hまで', '앞에 열차가 있어요. {k} km/h까지만'],
   'step.heldGo': ['前面有車，按住「前進」最多開到 {k} km/h', 'Train ahead. Hold Go, up to {k} km/h', '前方に列車。「前進」で{k} km/hまで', '앞에 열차가 있어요. ‘전진’으로 {k} km/h까지'],
   'step.pass': ['{station}不停，繼續按住「前進」', 'No stop at {station}. Keep holding Go', '{station}は通過。「前進」を長押し', '{station}은(는) 통과합니다. ‘전진’을 계속 누르세요'],
+  'step.honk': ['按「鳴笛」，讓前面的人知道車來了', 'Tap Horn to warn the people ahead', '「汽笛」で前の人に知らせます', '‘기적’을 눌러 앞쪽에 알리세요'],
   'step.horn': ['{name}有人在等，按「鳴笛」打招呼', '{name} ahead. Tap Horn to greet the people', '{name}に人がいます。「汽笛」であいさつ', '{name}에 사람들이 있어요. ‘기적’으로 인사하세요'],
   'step.ready': ['快到{station}了，先滑行，等圈圈合上', 'Nearly at {station}. Coast until the ring closes', 'まもなく{station}。輪が閉じるまで惰行', '곧 {station}입니다. 원이 닫힐 때까지 타력 주행하세요'],
   'step.readyGo': ['快到{station}了，先按著「前進」，等圈圈合上', 'Nearly at {station}. Keep holding Go until the ring closes', 'まもなく{station}。輪が閉じるまで「前進」のまま', '곧 {station}입니다. 원이 닫힐 때까지 ‘전진’을 누르고 계세요'],

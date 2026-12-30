@@ -3,6 +3,7 @@
 // 第二批（12-25）＝官方站間距離不支持 OSM 月台、地圖留在官方座標的 13 個北捷站，加上機捷老街溪、淡水。
 // 第三批（12-25）＝地圖也停在官方座標、改到月台中點的各系統車站，加上台北車站板南線與南港展覽館文湖線。
 // 第四批（12-25）＝環狀線中和（沒有月台圖資，用空照圖量站體）、新埔民生。
+// 第五批（12-30）＝高雄輕軌 C24–C31 依方向分置的中央側式月台。
 // 車窗的站體、月台、看板都跟著站點里程畫，所以搬的是站點里程；到站時間由地圖餵入，這裡不動任何秒數。
 //   一、catalog.js：站點里程。
 //   二、線形不夠長的端點站，照地圖同一股往外接；環線把線尾接到起點前面。起點往外用負里程，其他里程都不變。
@@ -23,7 +24,7 @@ import {tm2} from './lib/ride-map-yards.mjs';
 import {loadLines} from './report_metro_stop_platforms.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const MARKS = ['//ride-metro-stops', '//ride-metro-stops-2', '//ride-metro-stops-3', '//ride-metro-stops-4']; // 場景包搬過哪幾批，寫在檔尾
+const MARKS = ['//ride-metro-stops', '//ride-metro-stops-2', '//ride-metro-stops-3', '//ride-metro-stops-4', '//ride-metro-stops-5']; // 場景包搬過哪幾批，寫在檔尾
 const NEAR = .5;      // 差在這以內就算已經同一處
 const KNOT = 7.5;     // 接出去的線形幾公尺一點，跟原本的疏密相同
 const EASE = 40;      // 接點原本差的那幾公分，在這段裡漸漸收掉
@@ -84,6 +85,9 @@ const BATCHES = [{
 }, {
   'mrt-Y-a': {'中和': 5968.67, '新埔民生': 11133.47},
   'mrt-Y-b': {'新埔民生': 4026.8, '中和': 9195.9},
+}, {
+  'krtc-C-a': {'愛河之心': 14231.3, '新上國小': 14808.72, '大順民族': 15497.85, '灣仔內(大順鼎山)': 15922.21, '高雄高工': 16617.47, '樹德家商': 17323.46},
+  'krtc-C-b': {'聖功醫院': 3340.79, '樹德家商': 4631.28, '高雄高工': 5340.64, '灣仔內(大順鼎山)': 6035.87, '大順民族': 6462.59, '新上國小': 7151.95},
 }];
 // 不在停車點清單、但列車視角跟地圖不同處的。鶯桃福德、老街溪：地圖停在線端往內半列車，列車視角原本停在線端。
 // 南港展覽館文湖線：地圖停在 OSM 的停車節點，兩方向月台只差 3 m。
@@ -214,11 +218,19 @@ for (const id of new Set(BATCHES.flatMap(b => Object.keys(b)))) {
     notes.push(`${id} ${m.name} 線形往外接 ${Math.abs(end - o[3]).toFixed(1)} m、鄰股 ${sides} 條`);
   }
   for (const m of Object.values(moved)) {
-    const hit = foot(L.v, ...m.E, m.was); if (hit.d > 1.2) throw Error(`${id} ${m.name} 停車點離本線 ${hit.d.toFixed(2)} m`);
+    // 領航和安康的載客股與地圖預設股不同。用原股的沿線里程同步到平行的載客股。
+    const mapWay = { 'tymc-A-a/領航站': '497402819', 'ntalrt-K-a/安康': '1527799399' }[id + '/' + m.name];
+    let track = L.v;
+    if (mapWay) {
+      const f = dir + '/physical/' + id + '.js', { v } = load(f, text(f).match(/window\.railPhysical ?= ?/)[0]);
+      const old = v.parallel.find(row => row.some(p => Math.abs(p[3] - m.now) < 5 && v.types[p[4]].way === mapWay));
+      if (old) track = old;
+    }
+    const hit = foot(track, ...m.E, m.was); if (hit.d > 1.2) throw Error(`${id} ${m.name} 停車點離本線 ${hit.d.toFixed(2)} m`);
     m.to = round(hit.s, 2); m.done = Math.abs(m.to - m.now) <= NEAR; if (m.done) m.to = m.now;
     if (!m.done) {
       if (Math.abs(m.now - m.was) > .01 && Math.abs(m.now - m.last) > .01) throw Error(`${id} ${m.name} 目前里程 ${m.now} 不是預期的 ${m.was}`);
-      const cp = `${dir}/catalog.js`, ct = writes.get(cp) ?? text(cp), from = ct.indexOf(`"${id}"`), nth = S.slice(0, m.k).filter(s => s.name === m.name).length, next = [...ct.slice(from).matchAll(new RegExp(`"name":\\s*"${m.name}"`, 'g'))][nth]?.index ?? -1, tail = ct.slice(from + next), re = /("s":\s*)-?[\d.]+/;
+      const cp = `${dir}/catalog.js`, ct = writes.get(cp) ?? text(cp), from = ct.indexOf(`"${id}"`), nth = S.slice(0, m.k).filter(s => s.name === m.name).length, next = [...ct.slice(from).matchAll(new RegExp(`"name":\\s*"${m.name.replace(/[()]/g, '\\$&')}"`, 'g'))][nth]?.index ?? -1, tail = ct.slice(from + next), re = /("s":\s*)-?[\d.]+/;
       if (next < 0) throw Error('catalog 找不到 ' + m.name);
       writes.set(cp, ct.slice(0, from + next) + tail.replace(re, (_, h) => h + m.to)); notes.push(`${id} ${m.name} 站點 ${m.was} → ${m.to}（${m.to > m.was ? '+' : ''}${(m.to - m.was).toFixed(1)} m）`);
     }

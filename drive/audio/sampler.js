@@ -13,10 +13,47 @@ export function look(table, x) {
 
 // 錄音 → 送進音訊執行緒的一包：16 位元樣本、每 0.1 秒一格的素材音量、車速對照拆成一小段一小段；素材表的其他欄位原樣帶著
 const HOP = 0.1
+export const SHUT = 3   // 與 trip.js 的關門時間相同
+
+// 較長的關門錄音含警示音，直接從中間放會少響幾聲。解碼時只縮短鎖門前的部分，
+// 每 32 ms 找一段波形相近的接上（WSOLA），兩耳用相同接點。保留鎖扣前 180 ms 與整段尾音。
+function fitDoor(pcm, sr, start, lock) {
+  const step = Math.round(.032 * sr), fade = Math.round(.024 * sr), search = Math.round(.004 * sr)
+  const from = Math.round(start * sr), end = from + Math.round((SHUT - .18) * sr), skip = Math.round((lock - SHUT) * sr)
+  const ref = pcm[0]
+  let last = 0
+  for (let at = from + step; at < end; at += step) {
+    const tail = at + step >= end, aim = Math.round(skip * (at - from) / (end - from))
+    let shift = skip, best = -Infinity
+    // 找正規化互相關最高的位置。前段的能量不隨候選接點改變，只需比較後段。
+    if (!tail) for (let d = Math.max(last, aim - search); d <= Math.min(skip, aim + search); d++) {
+      let dot = 0, power = 1
+      for (let i = at; i < at + fade; i += 4) {
+        const y = ref[i + d]
+        dot += ref[i + last] * y; power += y * y
+      }
+      const score = dot / Math.sqrt(power)
+      if (score > best) { best = score; shift = d }
+    }
+    for (const x of pcm) {
+      for (let i = 0; i < fade; i++) x[at + i] = mix(x[at + i + last], x[at + i + shift], i / fade)
+      x.copyWithin(at + fade, at + fade + shift, tail ? x.length : at + step + shift)
+    }
+    last = shift
+  }
+}
 export function prepare(name, info, channels, sr, skip = 0) {
-  const { layer, sec, map = [], level = [], pull = 0, hits = layer === 'pass' ? [[0, sec]] : [], lock = 0 } = info
+  const { layer, sec, map = [], level = [], pull = 0 } = info
+  let { hits = layer === 'pass' ? [[0, sec]] : [], lock = 0 } = info
   if (channels[1] && same(channels[0], channels[1])) channels = [channels[0]]
   const ring = layer === 'room', len = Math.min(channels[0].length - skip, ring ? Math.round(sec * sr) : Infinity), pcm = channels.map(x => lowCut(x, skip, len, ring, sr))
+  // 兩段式車門檔是開門、關門各一段；已經把蜂鳴與鎖扣分開的短錄音照原時序放。
+  if (lock > SHUT && hits.length === 2) {
+    const [start, duration] = hits[1]
+    fitDoor(pcm, sr, start, lock)
+    hits = [hits[0], [start, duration - (lock - SHUT)]]
+    lock = SHUT
+  }
   const n = Math.floor(len / sr / HOP), power = new Float64Array(n), env = new Float32Array(n), step = Math.floor(sr * HOP)
   for (let k = 0; k < n; k++) for (const x of pcm) for (let i = k * step; i < (k + 1) * step; i++) power[k] += x[i] * x[i] / step / pcm.length / 2 ** 30
   // 前後一秒的中位數：慢慢的大小聲攤平，碰撞與咯吱留著
@@ -289,7 +326,12 @@ export class Shots {
     const [, , top, at] = clip.hits[hit]
     this.play(clip, hit, 20 * Math.log10(amp / top), delay - at + 0.012, 0.05)
   }
-  cut() { for (const v of this.list) if (v.clip) v.end = Math.min(v.end, v.at + (v.fade = 0.12)) }   // 正在播的提早收尾（門被夾到又打開）
+  cut() {
+    for (const v of this.list) if (v.clip) {
+      if (v.wait > 0) v.clip = null   // 車門重開，還沒響的鎖扣就不要再響
+      else v.end = Math.min(v.end, v.at + (v.fade = 0.12))
+    }
+  }
   get busy() { return this.list.some(v => v.clip) }
   get heard() { return this.list.some(v => v.clip && v.wait <= 0) }   // 還在等時間到的不算
   add(L, R, n) {

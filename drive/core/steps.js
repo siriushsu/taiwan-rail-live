@@ -75,6 +75,7 @@ export function createSteps() {
     easing = false;
     if (safety.crawl != null) { rolling = false; return hold('go', 'aid', {}, 'go'); }   // 停在無電區裡過
     if (friend && (snap.free || cue > 2)) return say('run', friend.kind === 'train' ? 'hail' : 'horn', { name: friend.name }, 'horn', 'tap');
+    if (snap.honk && cue > 2) return say('run', 'honk', {}, 'horn', 'tap');
     // 雪橇：愛開多快就多快，要不要停也隨他，只在沒動的時候說怎麼走；最後一站自己停
     if (snap.free && !input.braked) return safety.helper === 'stop' ? say('brake', 'helped', left) : Math.abs(snap.v) < 4 && !(input.power > 0) ? hold('go', 'go', { station }, 'go') : null;
     if (leg.stops && input.braked && !(climb && cue > 0)) return say('brake', toStop <= -0.05 ? 'past' : 'coming', left);   // 按過就放開了，車子會自己停好

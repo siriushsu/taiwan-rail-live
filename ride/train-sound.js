@@ -1,11 +1,12 @@
 // 真車聲音：把一班車此刻的車速、車門、隧道……換成「開列車」聲音引擎（drive/audio）要的數字。列車視角、地圖、月台視角共用。
 // 引擎確實出聲，才叫外面收掉原本的聲音；素材沒載齊、沒出聲、中途壞掉，就一直是（或退回）原本的聲音。
 //
-//   const train = trainSound({ unit, ctx, out, cover, outside });
+//   const train = trainSound({ unit, ctx, out, cover, outside, ride });
 //     unit      車種代號，下面 CARS 左邊那一欄。沒列、還沒換的車回 null，照放原本的聲音；只想先問有沒有就用 hasSound(unit)
 //     ctx, out  AudioContext 與要接到哪個節點。音量、靜音、遠近都由 out 那一頭管；大小聲是照坐在客室對過的，站在車外自己再調
 //     cover     (on, sec) => …　on 是 true：在 sec 秒內把原本的聲音收掉；false：在 sec 秒內放回來。沒叫到就是原本的聲音還在響
 //     outside   true：站在車外聽（月台、路邊）；不給：坐在客室裡
+//     ride      列車視角可換鏡頭，也啟用原本只在開列車使用的車型。地圖與月台保留原有選車範圍。
 //   一建立就開始下載（一款車約 1 MB），所以真的聽得到時才建。App 的地圖頁沒有 drive/，那裡不要建。
 //
 //   train.feed({ v, a, … })  一秒餵 30 次左右。停手不餵，聲音會停在最後那個樣子一直響
@@ -19,7 +20,7 @@
 //   train.fail(e)            外面算不出數字時叫：印一次警告再收掉
 //   train.car                drive/data/vehicles.js 的那一筆（車長、車種類別……）；還在下載、已經收掉時是空的
 
-// dB：補到客室等速時跟原本的車聲一樣大；tunnel：進隧道再補多少（沒寫是 -3.5）；off：1 是先不換，改成 0 就換
+// dB：補到客室等速時跟原本的車聲一樣大；tunnel：進隧道再補多少（沒寫是 -3.5）
 const ALISHAN = { id: 'dl39', dB: 2.5, tunnel: -4 };
 export const CARS = {
   'thsr-700t': { id: '700t', dB: 3 },
@@ -30,10 +31,16 @@ export const CARS = {
   'alishan-dl': ALISHAN, 'alishan-fusen': ALISHAN, 'alishan-xuyue': ALISHAN,
   temu1000: { id: 'temu1000', dB: 5.5, tunnel: -2.5 }, temu2000: { id: 'temu2000', dB: 5, tunnel: -2.5 },
   dr1000: { id: 'dr1000', dB: 9, tunnel: -2.5 }, dr3100: { id: 'dr3100', dB: 3, tunnel: -3 }, 'e200-chukuang': { id: 'e200', dB: 3.5 },
-  emu500: { id: 'emu500', dB: 3.5, tunnel: -5, off: 1 }, emu700: { id: 'emu700', dB: 3.5, tunnel: -5, off: 1 }, emu800: { id: 'emu800', dB: 4, tunnel: -4, off: 1 },
-  emu900: { id: 'emu900', dB: 5, off: 1 }, emu3000: { id: 'emu3000', dB: 7, tunnel: -2, off: 1 }, 'pp-e1000': { id: 'e1000', dB: 3, tunnel: -3, off: 1 },
+  emu500: { id: 'emu500', dB: 3.5, tunnel: -5, rideOnly: true }, emu600: { id: 'emu600', dB: 3.5, tunnel: -5, rideOnly: true },
+  haifeng: { id: 'haifeng', dB: 3.5, tunnel: -5, rideOnly: true }, shanlan: { id: 'shanlan', dB: 3.5, tunnel: -5, rideOnly: true },
+  blue: { id: 'blue', dB: 3.5, rideOnly: true },
+  emu700: { id: 'emu700', dB: 3.5, tunnel: -5, rideOnly: true }, emu800: { id: 'emu800', dB: 4, tunnel: -4, rideOnly: true },
+  emu900: { id: 'emu900', dB: 5, rideOnly: true }, emu3000: { id: 'emu3000', dB: 7, tunnel: -2, rideOnly: true }, 'pp-e1000': { id: 'e1000', dB: 3, tunnel: -3, rideOnly: true },
+  c301: { id: 'c301', dB: 4, rideOnly: true }, c321: { id: 'c321', dB: 5, rideOnly: true }, c341: { id: 'c341', dB: 5, rideOnly: true },
+  c371: { id: 'c371', dB: 4, rideOnly: true }, c381: { id: 'c381', dB: 4, rideOnly: true }, cr381a: { id: 'cr381a', dB: 4, rideOnly: true },
+  'krtc-siemens': { id: 'kaohsiung', dB: 6, rideOnly: true },
 };
-export const hasSound = unit => !!CARS[unit] && !CARS[unit].off;
+export const hasSound = (unit, ride = false) => Object.hasOwn(CARS, unit) && (ride || !CARS[unit].rideOnly);
 
 const MAX_RATE = 1.5;   // 倍速再快，出力的變化就對不上畫面，只留滾動、風與會車
 
@@ -47,7 +54,7 @@ const KIND = {
   hsr: { drag: [.0118, .00078, .0012, .00047], fade: [32, 13] },
   agt: { drag: [.09, .0006, .003, .0008] },
   tram: { drag: [.03, .0006, .003, .0004], fade: [7, 2] },
-  'loco-electric': { rot: .15 },
+  'loco-electric': { rot: .15 }, 'loco-diesel': { rot: .15, up: 9, cut: 3 },
   dmu: { up: 3.2, cut: .7, shift: 18 },
   forest: { drag: [.025, .0006, .002, .0006], rot: .12, up: 3.5, cut: .8, shift: Infinity },
 };
@@ -68,7 +75,11 @@ export function driver(car) {
     on = power > 0;
     cylinder = lag(cylinder, parked ? 250 : 300 * (held - electric), h, brake.releaseS / 2.3);
     if (brake.type === 'auto') pipe = slew(pipe, parked ? 400 : held ? 460 - 100 * held : 500, 45 * h, 45 * h);
-    if (engine) {
+    if (engine && car.kind === 'loco-diesel') {
+      // 柴電機車先升速才加負載，不走柴聯車的液聯換檔。
+      engine.rpm = slew(engine.rpm, share(need(soon)), h / up, h / cut);
+      engine.load = lag(engine.load, Math.min(engine.rpm, power), h, power < engine.load ? .5 : 1);
+    } else if (engine) {
       const ask = share(need(soon)), gear = !ask ? 0 : v > shift + (engine.gear === 2 ? -1.5 : .5) ? 2 : 1;
       if (gear !== engine.gear) { gap = !gear ? 0 : engine.gear ? 1.5 : .8; engine.gear = gear; }
       gap = Math.max(0, gap - h);
@@ -80,8 +91,8 @@ export function driver(car) {
   };
 }
 
-export function trainSound({ unit, ctx, out, cover, outside }) {
-  if (!hasSound(unit)) return null;
+export function trainSound({ unit, ctx, out, cover, outside, ride }) {
+  if (!hasSound(unit, ride)) return null;
   const { id, dB, tunnel: hush = -3.5 } = CARS[unit];
   // 引擎 → 音量校正 → 有沒有出聲 → 淡入淡出 → 外面給的節點
   const level = ctx.createGain(), heard = ctx.createAnalyser(), mix = ctx.createGain(), wave = new Float32Array(heard.fftSize);
@@ -90,17 +101,22 @@ export function trainSound({ unit, ctx, out, cover, outside }) {
   let car, audio, drive, beeps, was, last = null, held = true, late = true, settle = 0, silent = 0, wired = false, shown = 0, under = 0, taken = false, over = false, node = null;
 
   const show = (value, tau) => { if (value !== shown) mix.gain.setTargetAtTime(shown = value, ctx.currentTime, tau); };
+  const warnings = new Set();
+  function cancelWarning() {
+    for (const tone of warnings) tone.stop();
+    warnings.clear();
+  }
   // 正在響的開關門聲與會車聲也收掉，接回來才不會冒出半截
   function hold() {
     if (held) return;
-    held = true; show(0, .005);
+    held = true; cancelWarning(); show(0, .005);
     if (last) audio.update({ ...last, doors: '', meet: null });
   }
   const hide = () => { if (document.hidden) hold(); };   // 分頁藏起來就沒有下一格了
   document.addEventListener('visibilitychange', hide);
   function stop() {
     if (over) return;
-    over = true; car = null; show(0, .005); audio?.stop(); document.removeEventListener('visibilitychange', hide);
+    over = true; car = null; cancelWarning(); show(0, .005); audio?.stop(); document.removeEventListener('visibilitychange', hide);
     if (node) node.onprocessorerror = null;   // 不解掉的話，音訊暫停期間會一直留著整個車窗頁
     if (taken) { taken = false; cover(false, .05); }
     setTimeout(() => mix.disconnect(), 150);
@@ -114,7 +130,7 @@ export function trainSound({ unit, ctx, out, cover, outside }) {
   (async () => {
     const [{ createAudio }, { byId }] = await Promise.all([import('../drive/audio/engine.js'), import('../drive/data/vehicles.js')]);
     if (over) return;
-    const vehicle = byId(id); audio = createAudio(vehicle, { ctx, out: level, sound: { rider: !outside } });
+    const vehicle = byId(id); audio = createAudio(vehicle, { ctx, out: level, sound: { rider: !outside, movable: !!ride } });
     const got = await audio.start();
     if (over) return;
     if (!got) throw Error('沒有 AudioWorklet');
@@ -131,7 +147,8 @@ export function trainSound({ unit, ctx, out, cover, outside }) {
       const at = ctx.currentTime + 1.18 + i * .294, tone = ctx.createOscillator(), gain = ctx.createGain();
       tone.frequency.value = 924; tone.connect(gain); gain.connect(mix);
       gain.gain.setValueAtTime(0, at); gain.gain.linearRampToValueAtTime(.1, at + .007); gain.gain.exponentialRampToValueAtTime(2e-5, at + .172);
-      tone.onended = () => gain.disconnect(); tone.start(at); tone.stop(at + .182);
+      warnings.add(tone);
+      tone.onended = () => { warnings.delete(tone); gain.disconnect(); }; tone.start(at); tone.stop(at + .182);
     }
   }
 
@@ -146,10 +163,14 @@ export function trainSound({ unit, ctx, out, cover, outside }) {
     let doors = s.doors || 'closed';
     if (doors === 'closed' || doors === 'open') late = false;
     else if (late || fast) doors = doors === 'closing' ? 'closed' : 'open';   // 從半路接上的不放整段開關門
-    if (beeps && doors === 'closing' && last?.doors !== 'closing') warn();
+    if (beeps && doors !== last?.doors) {
+      cancelWarning();
+      if (doors === 'closing') warn();
+    }
     const power = drive({ v, a, soon, grade, h, coast: fast }), on = power.input.power > 0 || power.forces.electric > 0;
     if (on !== wired) { wired = on; if (!fast && !power.engine) audio.event('contact', { on }); }
-    audio.update(last = { ...s, ...power, a: a * rate, wheel: fast ? 0 : v, doors, leg: { stops: s.platform }, toStop: 0, wet: s.rain > 0, view: outside ? 'outside' : 'salon' });
+    audio.update(last = { ...s, ...power, a: a * rate, wheel: fast ? 0 : v, doors, leg: { stops: s.platform }, toStop: 0, wet: s.rain > 0, view: outside ? 'outside' : s.view || 'salon' });
+    if (s.turnout && !fast) audio.event('turnout');
     if (tunnel !== under) level.gain.setTargetAtTime(10 ** ((dB + hush * (under = tunnel)) / 20), ctx.currentTime, .1);
     was = { now, v, fast };
 

@@ -64,7 +64,8 @@ function advise(snap, { simple, push, names, b, opens }, timing, slipping) {
   if (reversing && /running|stopped/.test(phase)) {
     if (!easy && (braking && off <= snap.reach || snap.v < -0.1 && off < 1.5 * -snap.v + snap.v ** 2)) return [braking ? 'tip.braking' : 'tip.brake', b(0)];
     if (kmh < 1 && (braking || !(input.power > 0)) && !easy) return [hands.single || simple ? 'tip.backOne' : 'tip.back', { ...hands.vars, n }];
-    return kmh > BACK && input.power > 0 && !easy ? ['tip.backCut', { ...hands.vars, n }] : ['tip.backing', { n }];
+    if (snap.assist === 'real' && kmh + Math.max(0, -snap.a) * 3.6 * LEAD > BACK && input.power > 0) return ['tip.backCut', { ...hands.vars, n }];   // 標準的車子自己壓著
+    return snap.assist === 'real' && safety.backKmh ? ['tip.backingMax', { n, k: safety.backKmh }] : ['tip.backing', { n }];
   }
   if (phase === 'stopped' && near(snap, 150)) return [!braking && input.power > 0 ? 'tip.short' : hands.single || simple ? 'tip.onOne' : 'tip.on', { ...hands.vars, n }];   // 煞車還煞著、沒出力：連把手怎麼動一起說
   if (phase !== 'running' && phase !== 'stopped') return null;
@@ -77,7 +78,8 @@ function advise(snap, { simple, push, names, b, opens }, timing, slipping) {
   if (safety.crawl != null) return [input.power > 0 && !braking ? 'tip.aidOn' : 'tip.aid'];
   const sand = slipping ? [input.power > 0 ? 'tip.spin' : 'tip.sand', { ...hands.vars, sand: t('ctl.sand') }] : null;
   if (kmh < 1) return sand ?? (input.power > 0 && !braking && !here && timing ? ['tip.power'] : here && timing && phase === 'running' ? braking ? ['tip.braking'] : toStop > snap.tolerance ? ['tip.short', { ...hands.vars, n }] : input.power > 0 ? ['tip.coast', hands.vars] : ['tip.brake', b(0)] : here || input.power > 0 || snap.held === false && braking && (!timing || Math.abs(snap.v) >= 0.1) ? null : [simple ? push ? 'tip.goPush' : 'tip.go' : hands.single ? 'tip.goOne' : 'tip.goNotch', hands.vars]);
-  if (!easy && !timing) return sand;
+  const honk = snap.honk && !input.horn ? ['tip.horn'] : null;   // 任務要的笛聲可以晚一點，先顧車速
+  if (!easy && !timing) return honk ?? sand;
   // 超過速限一公里就要說：速度碼、ATC 一超過就切電門，不能等到比建議快三公里
   const fast = Math.min(safety.guideKmh + Math.max(1, Math.min(3, safety.guideKmh * 0.08)), hint ? Math.min(limit.now, safety.legalKmh, safety.allowKmh ?? Infinity) + 1 : Infinity);
   if (kmh > fast && !braking) return ['tip.slow', b(hint?.to)];
@@ -85,6 +87,7 @@ function advise(snap, { simple, push, names, b, opens }, timing, slipping) {
   if (!braking && !(input.power > 0) && snap.grade < -STEEP && kmh + Math.max(0, snap.a) * 3.6 * LEAD > fast) return ['tip.brake', b(hint?.to)];
   const soon = braking || hint?.to === 0 ? Infinity : safety.brakeIn ?? Infinity;
   if (soon < 2) return ['tip.brake', b(hint?.to)];
+  if (honk) return honk;
   if (sand) return sand;
   // 陡上坡一放電門就慢下來，晚一點再說
   if (soon < (snap.grade >= STEEP && input.power > 0 ? 3 : 8)) return ['tip.ready', { n: Math.ceil(soon) }];

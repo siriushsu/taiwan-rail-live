@@ -1289,6 +1289,7 @@
   .xing-card .xc-ttl { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
   .xing-card .xc-ttl b { font-size: calc(15px * var(--ui)); font-weight: 900; letter-spacing: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .xing-card .xc-meta { font-size: calc(11px * var(--uis)); font-weight: 600; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #xingCard .xc-meta { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; overflow: visible; text-overflow: clip; }
   /* ✕／「存」的字色用 inherit 不用 var(--on-navy)(同看板票價頁返回鈕那條):亮色下兩者逐 byte 相同,
      但暗色 --on-navy 是 #0C1322、night-theme.css 又把 .xc-head 漆成深底 ⇒ 寫死會變「暗字暗底」(實測 1.01)。 */
   .xing-card .xc-close { flex: none; background: none; border: 0; color: inherit; font-size: calc(15px * var(--ui)); line-height: 1; cursor: pointer; opacity: .82; padding: 2px 4px; }
@@ -6446,20 +6447,30 @@ const takeEarlyMore = (() => {
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
+        <li data-cl-of="trainaudio1230"><span class="d">12/30</span><span>搭車和開列車都能聽到台鐵 EMU500 的實車錄音。換到車外、經過道岔或左右開門，聲音會跟著變。也補上平鎮站名和多站的客語報站。</span></li>
+        <li data-cl-of="driveplaytest1230"><span class="d">12/30</span><span>開列車：教學五課都打得開了。停過頭往後倒，不會再一直被緊急煞停。任務要慢行、鳴笛的地方，畫面會先提醒。開不起來的時候，「再試一次」按得到了；到終點站下車，也不再疊兩個畫面。</span></li>
+        <li data-cl-of="points1230"><span class="d">12/30</span><span>搭車或開車時，高鐵沿線補上 11 條渡線，捷運永寧和萬隆也看得到交叉的軌道了。林鐵嘉義、祝山兩站都改成上山左開門、下山右開門。</span></li>
+        <li data-cl-of="allrails1230"><span class="d">12/30</span><span>搭車或開車時，士林、石牌、屏東、淡水漁人碼頭等站附近多了原本漏掉的道岔和軌道。板南線往亞東醫院的列車也改走正線，林鐵多林、十字路的車門會朝階梯那側開。</span></li>
+        <li data-cl-of="krtctmrtnewyear1230"><span class="d">12/30</span><span>高雄捷運和台中捷運跨年夜延長營運：高捷紅線、橘線和中捷綠線開到凌晨 2 點，高雄輕軌開到 1 點半。元旦清晨高捷和輕軌提早發車。公告沒列出時刻的班次，是照班距推算的。</span></li>
+        <li data-cl-of="beitou1230"><span class="d">12/30</span><span>搭車或開車經過北投和復興崗之間，現在能看到兩條方向相反的渡線，經過道岔的聲音也跟著軌道位置調整了。</span></li>
+        <li data-cl-of="railjunction1230"><span class="d">12/30</span><span>列車視角和開列車補上北投、凱旋與岡山高醫附近的渡線。借長車跑三鶯線時，只有靠月台的車門會開。高鐵超車時，旁邊的列車也不會提早消失了。</span></li>
         <li data-cl-of="ntmcnewyear1230"><span class="d">12/30</span><span>新北捷運跨年夜整晚有車了：環狀線、三鶯線、淡海和安坑輕軌，12/31 早上 6 點起連續 42 小時不打烊。深夜班次照官方公告的班距補進地圖，時刻是推算的。</span></li>
-        <li data-cl-of="zenmenu1230"><span class="d">12/30</span><span>放空模式變成一頁選四種看法：看群車、跟一班車、坐在車上、坐在月台，點圖就開始。放空時點一下畫面，就能換一班車、換一站，或直接換看法。</span></li>
-        <li data-cl-of="driverelief1229"><span class="d">12/29</span><span>開列車：中途可以下車了。暫停選單按「下一站交班下車」，接班的駕駛會在月台跟您交接，再把車開走。</span></li>
-        <li data-cl-of="samepage1229"><span class="d">12/29</span><span>列車視角和「到月台坐坐」接在一起了：手機上車、下車都不用再等畫面重新載入。人走進車廂，車就直接開走；快到站時按「下一站下車」，也是直接走上月台。</span></li>
-        <li data-cl-of="cabinwalk1229"><span class="d">12/29</span><span>列車視角：坐車時可以在車廂裡走動，點一個空位就會坐下。北捷和桃園機捷有公布每節車廂擁擠度的班次，車上的人數會照著增減。</span></li>
-        <li data-cl-of="ridewait1228"><span class="d">12/29</span><span>慢一點的手機第一次進列車視角，等的時間少了三成以上；等的時候，地圖每隔幾秒才動一下。電腦在地圖上剛跟著一班車時，畫面停住的時間也短很多。畫質沒有降低。</span></li>
-        <li data-cl-of="sharehere1229"><span class="d">12/29</span><span>「到月台坐坐」和列車視角多了「分享」：把網址傳給別人，點開就直接站在那座月台，或坐上同一班車。</span></li>
-        <li data-cl-of="deadzone1229"><span class="d">12/29</span><span>開列車：停在無電區裡也開得出去了。放開煞車再加速，救援車會從後面慢慢推您出去。</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
       <details class="foot-more">
         <summary>完整更新歷史（依主題分類）</summary>
         <ul class="foot-list">
+        <li data-cl="trainaudio1230"><span class="d">12/30</span><span>搭車和開列車都能聽到台鐵 EMU500 的實車錄音。換到車外、經過道岔或左右開門，聲音會跟著變。也補上平鎮站名和多站的客語報站。</span></li>
+        <li data-cl="driveplaytest1230"><span class="d">12/30</span><span>開列車：教學五課都打得開了。停過頭往後倒，不會再一直被緊急煞停。任務要慢行、鳴笛的地方，畫面會先提醒。開不起來的時候，「再試一次」按得到了；到終點站下車，也不再疊兩個畫面。</span></li>
+        <li data-cl="points1230"><span class="d">12/30</span><span>搭車或開車時，高鐵沿線補上 11 條渡線，捷運永寧和萬隆也看得到交叉的軌道了。林鐵嘉義、祝山兩站都改成上山左開門、下山右開門。</span></li>
+        <li data-cl="allrails1230"><span class="d">12/30</span><span>搭車或開車時，士林、石牌、屏東、淡水漁人碼頭等站附近多了原本漏掉的道岔和軌道。板南線往亞東醫院的列車也改走正線，林鐵多林、十字路的車門會朝階梯那側開。</span></li>
+        <li data-cl="krtctmrtnewyear1230"><span class="d">12/30</span><span>高雄捷運和台中捷運跨年夜延長營運：高捷紅線、橘線和中捷綠線開到凌晨 2 點，高雄輕軌開到 1 點半。元旦清晨高捷和輕軌提早發車。公告沒列出時刻的班次，是照班距推算的。</span></li>
+        <li data-cl="beitou1230"><span class="d">12/30</span><span>搭車或開車經過北投和復興崗之間，現在能看到兩條方向相反的渡線，經過道岔的聲音也跟著軌道位置調整了。</span></li>
+        <li data-cl="railjunction1230"><span class="d">12/30</span><span>列車視角和開列車補上北投、凱旋與岡山高醫附近的渡線。借長車跑三鶯線時，只有靠月台的車門會開。高鐵超車時，旁邊的列車也不會提早消失了。</span></li>
+        <li data-cl="railplatform1230"><span class="d">12/30</span><span>列車視角和開列車修正多站的停靠股道、月台與開門方向。環狀線中和到景安看得到交叉的渡線了，高雄輕軌大順路段也會分別停在路口兩側。</span></li>
+        <li data-cl="tragates1230"><span class="d">12/30</span><span>列車視角：台鐵有三十五處平交道，馬路原本到軌道邊就斷了，現在路面接過軌道，路邊有空間的也立起柵欄、交叉板和警示燈，車來了會放下。</span></li>
+        <li data-cl="brooktrees1230"><span class="d">12/30</span><span>列車視角和開列車：屏東線旁邊那種小溪，樹和灌木不再站在水裡了，全台沿線的小溪、水圳都整理過。高架橋旁也不會再有被壓得扁扁的樹。</span></li>
         <li data-cl="danhaiofficial1230"><span class="d">12/30</span><span>淡海輕軌平日、假日班表改照新北捷運官網的各站時刻表，平日深夜從崁頂開往紅樹林的車也補回來了。</span></li>
         <li data-cl="ntmcnewyear1230"><span class="d">12/30</span><span>新北捷運跨年夜整晚有車了：環狀線、三鶯線、淡海和安坑輕軌，12/31 早上 6 點起連續 42 小時不打烊。深夜班次照官方公告的班距補進地圖，時刻是推算的。</span></li>
         <li data-cl="zenmenu1230"><span class="d">12/30</span><span>放空模式變成一頁選四種看法：看群車、跟一班車、坐在車上、坐在月台，點圖就開始。放空時點一下畫面，就能換一班車、換一站，或直接換看法。</span></li>
@@ -8630,7 +8641,7 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1224g：列車視角的車外視角擴到全部有車內的車款（台鐵、高鐵、捷運、輕軌、林鐵），塗裝、座椅、乘客、車燈與窗光跟車內一致。
 // v1224h：列車視角沿線的汽機車、道路與夜間街景、橋端接好、環島車進出臺北；車站標記整理；捷運停車點對到月台；高鐵當天加開班次依官網公告自動補班；軌道淡化也畫轉乘環。
 // v1225a：護照的巡軌島民稱號、路線完乘寫出還差哪一段；海風號改認冬季車次；列車視角車外視角補三款、林鐵與雪橇進場先對時；手機記憶體不夠時列車視角改用只載一個系統的頁面；列車視角的海風號與山嵐號、捷運與輕軌停車點；地景地圖臺中重蓋；列車視角沿線街景第四輪。
-const BUILD = 'v1231a';
+const BUILD = 'v1231h';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好

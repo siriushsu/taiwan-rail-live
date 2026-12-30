@@ -352,6 +352,70 @@ const EXPECT = {
     out: 'data/tymc_times.json', date: '2026-12-31', next: '2027-01-01',
     allnight: { line: 'A', stations: 22, gapMin: 15, range: [8, 19] },
   },
+  // 高捷 2026-12-30 新聞稿(news 79704327…)、12-24 活動頁(events 2302401a…)、12-23 輕軌活動頁(events 0c4bf016…)逐字:
+  //   「捷運紅線自下午4時30分起加密班距至4分鐘，並於翌日凌晨零時起啟動R6凱旋站至R19楠梓科技園區站3分鐘班距、R19楠梓科技園區站至RK1岡山車站6分鐘班距」
+  //   「末班車116.01.01 02:00由端點站發車」「跨年末班車將於01:30由C1籬仔內發車」
+  // windows = [站索引, 方向, 起, 迄, 班距上限(分)],看那一站的發車;R6＝站索引 4、R19＝17、RK1＝24。
+  //   16:30–18:30 沿用原平日班表(4～5 分);「凌晨零時起」以端點 24:00 發的車開到那一站起算。
+  // tail＝公告沒有班距、沿用原班表末段的上限。since＝此前要跟原班表逐筆相同。
+  'krtc-20261231-newyear': { out: 'data/krtc_times.json', date: '2026-12-31', late: {
+    KR: { since: '18:28', cut: true, last: '26:00', windows: [[0, 1, '16:30', '18:30', 5], [24, -1, '16:30', '18:28', 5], [0, 1, '18:30', '23:54', 4], [24, -1, '18:28', '24:00', 4],
+      [0, 1, '24:00', '26:00', 6], [24, -1, '24:00', '26:00', 6], [4, 1, '24:02', '26:05', 3], [16, 1, '24:28', '26:28', 3], [17, -1, '24:14', '26:11', 3], [5, -1, '24:40', '26:30', 3], [17, 1, '24:34', '26:34', 6]] },
+    KO: { since: '24:01', last: '26:00', windows: [[0, 1, '24:00', '26:00', 20], [13, -1, '24:00', '26:00', 20]] },
+    C: { since: '22:36', last: '25:30', windows: [[0, 1, '22:35', '25:30', 15], [0, -1, '22:35', '25:30', 15]] },
+  } },
+  // 中捷 2026-12-23 新聞稿逐字:「捷運綠線當日自晚間7時起加密列車班距至7.5分鐘，並延長營運時間至翌日凌晨2時」
+  'tmrt-20261231-newyear': { out: 'data/tmrt_times.json', date: '2026-12-31', late: {
+    TG: { since: '19:00', cut: true, last: '26:00', windows: [[0, 1, '19:00', '26:00', 7.5], [17, -1, '19:00', '26:00', 7.5]] },
+  } },
+  // 12-24 活動頁附件「116-01-01元旦提早發車時刻表」逐列照抄(一列一站、站索引由小到大;前 up 欄站索引遞增、其餘遞減,各自最後一欄是首班車)。
+  // 輕軌:「順行列車提前至05:00自馬卡道(C19)發車、逆行列車提前至04:45自馬卡道(C19)發車；順逆行分別約05:34及05:36抵達C32站」(C19＝站索引 18、C32＝32)。
+  'krtc-20270101-early': { out: 'data/krtc_times.json', date: '2027-01-01', dawnTable: {
+    lines: { KR: { up: 4, absorbed: ['6 05:55', '17 05:55'], rows: [
+        '05:06 05:32 05:42 05:55 05:29 06:00 06:30 06:45',
+        '05:08 05:34 05:44 05:57 05:27 05:58 06:28 06:43',
+        '05:11 05:37 05:47 06:00 05:24 05:55 06:25 06:40',
+        '05:13 05:39 05:49 06:02 05:22 05:53 06:23 06:38',
+        '05:15 05:41 05:51 06:04 05:20 05:51 06:21 06:36',
+        '05:17 05:43 05:53 06:06 05:18 05:49 06:19 06:34',
+        '05:19 05:45 05:55 06:08 05:16 05:47 06:17 06:32',
+        '05:21 05:47 05:57 06:10 05:14 05:45 06:15 06:30',
+        '05:23 05:49 05:59 06:12 05:12 05:43 06:13 06:28',
+        '05:24 05:50 06:00 06:13 05:10 05:41 06:11 06:26',
+        '05:27 05:53 06:03 06:16 05:08 05:39 06:09 06:24',
+        '05:29 05:55 06:05 06:18 05:06 05:37 06:07 06:22',
+        '05:30 05:56 06:06 06:19 05:04 05:35 06:05 06:20',
+        '05:32 05:58 06:08 06:21 05:02 05:33 06:03 06:18',
+        '05:35 06:01 06:11 06:24 05:00 05:31 06:01 06:16',
+        '05:37 06:03 06:13 06:26 04:57 05:28 05:58 06:13',
+        '05:39 06:05 06:15 06:28 04:56 05:27 05:57 06:12',
+        '05:41 06:07 06:17 06:30 04:54 05:25 05:55 06:10',
+        '05:43 06:09 06:19 06:32 04:52 05:23 05:53 06:08',
+        '05:45 06:11 06:21 06:34 04:50 05:21 05:51 06:06',
+        '05:47 06:13 06:23 06:36 04:47 05:18 05:48 06:03',
+        '05:49 06:15 06:25 06:38 04:46 05:17 05:47 06:02',
+        '05:50 06:16 06:26 06:39 04:44 05:15 05:45 06:00',
+        '05:54 06:20 06:30 06:43 04:41 05:12 05:42 05:57',
+        '05:56 06:22 06:32 06:45 04:39 05:10 05:40 05:55',
+      ] },
+      KO: { up: 4, absorbed: ['6 06:00', '8 06:00', '3 06:00'], rows: [
+        '05:23 05:34 05:49 06:00 05:31 05:43 05:53 06:05 06:14 06:23',
+        '05:24 05:35 05:51 06:01 05:29 05:41 05:51 06:03 06:12 06:21',
+        '05:26 05:37 05:53 06:03 05:27 05:39 05:49 06:01 06:10 06:19',
+        '05:28 05:39 05:55 06:05 05:24 05:36 05:46 06:00 06:07 06:16',
+        '05:30 05:41 05:56 06:07 05:23 05:35 05:45 05:57 06:06 06:15',
+        '05:31 05:42 05:58 06:08 05:21 05:33 05:43 05:56 06:04 06:13',
+        '05:33 05:44 06:00 06:10 05:20 05:32 05:42 05:54 06:03 06:12',
+        '05:35 05:46 06:02 06:12 05:18 05:30 05:40 05:52 06:01 06:10',
+        '05:36 05:47 06:03 06:13 05:17 05:29 05:39 05:51 06:00 06:09',
+        '05:38 05:49 06:05 06:15 05:15 05:27 05:37 05:49 05:57 06:07',
+        '05:39 05:50 06:06 06:16 05:14 05:26 05:36 05:48 05:56 06:06',
+        '05:41 05:52 06:08 06:18 05:12 05:24 05:34 05:46 05:54 06:04',
+        '05:43 05:54 06:10 06:20 05:10 05:22 05:32 05:44 05:52 06:02',
+        '05:46 05:57 06:13 06:23 05:08 05:20 05:30 05:42 05:50 06:00',
+      ] } },
+    loop: { line: 'C', from: 18, to: 32, trips: [[1, '05:00', '05:34'], [-1, '04:45', '05:36']] },
+  } },
   // 桃捷官網各站時刻表(timetable-A1…A22,每站先 POST station-timetable-date.php 指定查詢日期),2026-12-25 實查:
   //   12/30 還是舊版;12/31、1/4、1/13、1/22 同一份平日版(3752 筆),1/1、1/2、1/3、1/16、1/31 同一份假日版(3650 筆)。
   //   頁面附註「目前時刻表更新至116/1/31」,所以只驗到 through。
@@ -641,6 +705,66 @@ for (const [id, E] of Object.entries(EXPECT)) {
       const L = T[l], win = daysFrom(TODAY).filter(d => dayType(L, d) === t && siteSet(L, d) === t);
       ok(officialSha(L.sets[t], null, DANHAI[l]) === sha, `${l}「${t}」${L.sets[t].length} 班與官網逐站逐筆相同`);
       ok(win.length > 0, `${l} ${TODAY} 起 ${WINDOW} 天內有 ${win.length} 天走「${t}」`);
+    }
+    continue;
+  }
+
+  if (E.late || E.dawnTable) {
+    if (E.date < TODAY) { console.log(`  ⚑ ${E.date} 已過——本筆 EXPECT 與 special_ops.json 那筆都可刪`); continue; }
+    const minus = (a, b) => { const has = new Set(b.map(t => t.join())); return a.filter(t => !has.has(t.join())); };
+    const step = (a, b, n) => (Math.abs(b - a) === n ? -Math.sign(b - a) : Math.sign(b - a));   // 環線跨接縫也算同一方向
+    const pick = l => {
+      const L = T[l], base = L.sets[dayType(L, E.date)], sp = L.sets[siteSet(L, E.date)], n = Math.max(...base.flatMap(t => t.filter((_, i) => i % 2 === 0)));
+      ok(sp !== base && Object.keys(L.dates || {}).filter(d => L.dates[d] === L.dates[E.date]).join() === E.date, `${l} 只有 ${E.date} 走「${siteSet(L, E.date)}」`);
+      ok([-1, 1].every(k => { const d = addDay(E.date, k); return !(L.dates || {})[d] || ids.some(i => EXPECT[i] !== E && EXPECT[i].date === d); }), `${l} 前後一天沒有多出來的例外`);
+      ok(sp.every(t => t.length >= 4 && t.every((v, j) => j < 3 || j % 2 === 0 || v > t[j - 2])) && new Set(sp.map(t => t.join())).size === sp.length, `${l} 逐站時刻嚴格遞增、沒有重複的班次`);
+      const seg = new Map(); let pass2 = 0;
+      for (const t of sp) for (let i = 0; i + 3 < t.length; i += 2) { const k = `${t[i]}>${t[i + 2]}`; seg.set(k, [...(seg.get(k) || []), [t[i + 1], t[i + 3]]]); }
+      const old = new Set(base.map(t => t.join())), fresh = sp.filter(t => !old.has(t.join())), near = new Set(fresh.flatMap(t => t.slice(2).flatMap((v, i) => (i % 2 ? [] : [`${t[i]}>${v}@${t[i + 1]}`]))));
+      for (const [k, s] of seg) { s.sort((p, q) => p[0] - q[0]); for (let i = 1; i < s.length; i++) if ((near.has(`${k}@${s[i][0]}`) || near.has(`${k}@${s[i - 1][0]}`)) && (s[i][0] <= s[i - 1][0] || s[i][1] <= s[i - 1][1])) pass2++; }
+      ok(!pass2, `${l} 補的班次沒有跟別台車疊在同一段或互相追過 — ${pass2} 處`);
+      const at = (st, dir, from = sp) => from.flatMap(t => t.flatMap((v, i) => (i % 2 === 0 && v === st && i + 2 < t.length && step(v, t[i + 2], n) === dir ? [t[i + 1]] : []))).sort((a, b) => a - b);
+      return { base, sp, fresh, gone: minus(base, sp), n, at, dirOf: t => step(t[0], t[2], n) };
+    };
+    for (const [l, X] of Object.entries(E.late || {})) {
+      const { sp, fresh, gone, at, n } = pick(l), since = toSec(X.since), end = toSec(X.last);
+      ok(fresh.length > 0 && fresh.every(t => depOf(t) >= since) && gone.every(t => X.cut && depOf(t) >= since), `${l} ${X.since} 以前跟原班表逐筆相同,之後補 ${fresh.length} 班、換掉 ${gone.length} 班`);
+      for (const dir of [1, -1]) {
+        const o = at(dir > 0 || l === 'C' ? 0 : n, dir).filter(t => t > 12 * 3600);
+        ok(o.at(-1) === end, `${l} ${dir > 0 ? '遞增' : '遞減'} 端點末班 ${X.last} — 實際 ${hh(o.at(-1))}`);
+      }
+      for (const [st, dir, a, b, max] of X.windows) {
+        const w = at(st, dir).filter(t => t >= toSec(a) && t <= toSec(b)), g = [toSec(a), ...w, toSec(b)].slice(1).map((t, i) => (t - [toSec(a), ...w][i]) / 60);
+        ok(w.length > 2 && Math.max(...g) <= max, `${l} 站 ${st} ${dir > 0 ? '遞增' : '遞減'} ${a}–${b} 班距不大於 ${max} 分 — ${w.length} 班,最大 ${Math.max(...g).toFixed(1)}`);
+      }
+      ok(sp.every(t => endSec(t) < 28 * 3600), `${l} 全部在 28:00 換營運日以前到站`);
+    }
+    for (const [l, X] of Object.entries(E.dawnTable?.lines || {})) {
+      const { base, sp, fresh, gone, at, n, dirOf } = pick(l), bad = []; let cells = 0;
+      // 首班車那一班照原假日班表、不在這次改動內;拿掉它,剩下早於附件首班車的都必須是附件的加班車
+      const firstCol = dir => (dir > 0 ? X.rows[0].split(' ')[X.up - 1] : X.rows.at(-1).split(' ').at(-1));
+      const rest = sp.filter(t => !(t[0] === (dirOf(t) > 0 ? 0 : n) && depOf(t) === toSec(firstCol(dirOf(t)))));
+      ok(rest.length === sp.length - 2, `${l} 附件兩方向的首班車 ${firstCol(1)}、${firstCol(-1)} 就是原假日班表的首班`);
+      ok(gone.map(t => `${t[0]} ${hh(depOf(t))}`).sort().join() === [...X.absorbed].sort().join(), `${l} 原假日班表 ${base.length} 班只換掉附件已列的 ${gone.length} 班中途始發車`);
+      X.rows.forEach((r, st) => {
+        const c = r.split(' ');
+        for (const [dir, cols] of [[1, c.slice(0, X.up)], [-1, c.slice(X.up)]]) {
+          if (st === (dir > 0 ? n : 0)) { for (const h of cols.slice(0, -1)) { cells++; if (!fresh.some(t => t.at(-2) === st && endSec(t) === toSec(h))) bad.push(`${st} 到 ${h}`); } continue; }
+          const want = cols.slice(0, -1).map(toSec), first = toSec(cols.at(-1)), got = at(st, dir, rest).filter(t => t < first);
+          cells += want.length;
+          if (got.join() !== want.join()) bad.push(`${st}${dir > 0 ? '↑' : '↓'} ${got.map(hh)} ≠ ${want.map(hh)}`);
+        }
+      });
+      ok(X.rows.length === n + 1 && !bad.length, `${l} 首班車前逐站時刻與附件相同(${cells} 格)${bad.length ? ' — ' + bad.slice(0, 5).join(';') : ''}`);
+    }
+    if (E.dawnTable) {
+      const X = E.dawnTable.loop, { fresh, gone, dirOf } = pick(X.line);
+      ok(!gone.length && fresh.every(t => depOf(t) >= 4 * 3600 && endSec(t) <= toSec('05:36')), `${X.line} 原假日班表都在,補的只到 05:36`);
+      for (const [dir, a, b] of X.trips) {
+        const ts = fresh.filter(t => dirOf(t) === dir).sort((p, q) => depOf(p) - depOf(q));
+        ok(ts.length && ts[0][0] === X.from && depOf(ts[0]) === toSec(a) && ts.at(-1).at(-2) === X.to && endSec(ts.at(-1)) === toSec(b) && ts.every((t, i) => !i || (t[0] === ts[i - 1].at(-2) && depOf(t) === endSec(ts[i - 1]))),
+          `${X.line} ${dir > 0 ? '順行' : '逆行'} C19 ${a} 發、C32 ${b} 到,中間沒有斷`);
+      }
     }
     continue;
   }

@@ -5,6 +5,39 @@
   const dir = new URL("data/js/", here).href;
   const index = window.curve90Index || {};
   const data = window.curve90Data || (window.curve90Data = {});
+  // 同一里程的另一條進路。只換分岔區間，停車里程和時刻不變，原本的本線改成鄰股。
+  const alternate = q.get("unit") === "tymc-express", selected = new WeakMap();
+  function stationRoute(d) {
+    const r = alternate && d?.stationRoute, a = d?.terminalRoute;
+    const direct = a && a.express === alternate;
+    if (!r && !direct) return d;
+    if (!selected.has(d)) {
+      const join = (path, part) => a.express
+        ? [...part, ...path.filter(p => p[3] > a.s0 + .8)]
+        : [...path.filter(p => p[3] < a.s0 - .8), ...part];
+      function use(key) {
+        const path = r ? [...d[key].slice(0, r[key].first), ...r[key].points, ...d[key].slice(r[key].end)] : d[key];
+        return direct ? join(path, a.turn) : path;
+      }
+      const parallel = d.parallel.slice(0, direct ? a.keep : undefined);
+      if (r) parallel[r.index] = r.track;
+      if (direct) {
+        for (const [index, row] of Object.entries(a.tracks)) {
+          parallel[index] = +index === a.index ? join(parallel[index], row) : row;
+        }
+      }
+      const ends = d.ends.slice();
+      if (direct) {
+        // 月台前後車身超出路線端點時，沿實走股道的切線延伸。
+        const [u,v] = a.express ? a.turn.slice(0,2) : a.turn.slice(-2);
+        const dx = v[0]-u[0], dy = v[1]-u[1], len = Math.hypot(dx,dy);
+        ends[a.express ? 0 : 1] = [dx/len,dy/len];
+      }
+      selected.set(d, { ...d, p: use("p"), c: use("c"), ends, parallel,
+        stationRoute: null, terminalRoute: null, selectedRuns: direct ? a.runs : r.runs });
+    }
+    return selected.get(d);
+  }
   const sum = (p) => {
     let t = 0;
     for (const v of p) t += v[0] + v[1] + (v[2] || 0) + v[3];
@@ -21,7 +54,7 @@
   const laps = new WeakMap();
   const shift = (v, by) => [v[0], v[1], v[2], v[3] + by, v[4]];
   function lineData(id) {
-    const d = data[id];
+    const d = stationRoute(data[id]);
     if (!d || !/^krtc-C-[ab]$/.test(id)) return d;
     if (!laps.has(d)) {
       // 反向首站在負里程，原檔開頭已有一小段上一圈。以線尾那份為準，零點也只留一份。
@@ -97,6 +130,7 @@
     const own = d.c || d.p, rows = forestLinks(t, d.parallel, own);
     const o = { ...t, parallel: even(level(stitch(rows, t, own), t, own), t, own) };
     if (d.lap) o.parallel = loopTracks(o.parallel, d.lap);
+    if (d.selectedRuns) o.runs = d.selectedRuns;
     copies.set(t, o);
     return o;
   }
@@ -310,6 +344,7 @@
   }
   const curves = /* @__PURE__ */ new WeakMap();
   function curve(d) {
+    d = stationRoute(d);
     if (curves.has(d)) return curves.get(d);
     const p = d.p, n = p.length, ox = p[0][0], oy = p[0][1];
     const S = new Float64Array(n), X = new Float64Array(n), Y = new Float64Array(n);

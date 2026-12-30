@@ -39,6 +39,7 @@ import { inApp, boot, home as origin, storage, post, hear, onBack, ready } from 
 import { status } from './core/unlock.js';
 import { createTrip, restamp, toleranceOf, LEAD, RATES } from './core/trip.js';
 import * as draft from './core/draft.js';
+import { listenerAt } from './core/track-sound.js';
 import { loadTrack, tainan, underground } from './core/track.js';
 import { clearStart, native, openLines, roomOf, rideReplay, rideUrl, ridePlan } from './core/journey.js';
 import { onward as roamOn } from './core/roam.js';
@@ -75,7 +76,7 @@ const VIEWS = ['pano', 'front', 'outside', 'salon'];
 const OWN = 'drive.own', LEVER = 'drive.lever', REAL = 'drive.real', DUTY = 'drive.duty';   // 看過上手、真把手（每一種各記一次）、實車、挑戰的開場頁了
 const PATIENCE = 90000;                                  // 車窗頁最多等多久
 // 車窗頁自己的控制列、小地圖、字幕都收起來，換成遊戲的
-const HIDE = '#rideTop50,#tools,#info50,#controls,#l90bar,#l90left,#mm1,#mm1open,#views19,#storyCaption,#hint,#sky,#a21zoom,#boot,dialog{display:none!important}html{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}';
+const HIDE = '#rideTop50,#tools,#info50,#controls,#l90bar,#l90left,#mm1,#mm1open,#views19,#storyCaption,#hint,#sky,#a21zoom,#boot,#l90end,dialog{display:none!important}html{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}';
 
 let active = null;                                       // 正在開的這趟：{ frame, lost }
 // 畫質模組會問外殼現在載的是哪個車窗、顯示卡斷線時要怎麼辦
@@ -309,7 +310,8 @@ async function drive({ resume: prior, ...config }, off) {
   const ears = [];
   const emit = (type, data = {}) => { for (const ear of ears) ear(type, data); };
   const notices = vehicle.free ? [] : [...locateWorks(works, { run, lines, vehicle }), ...locate(news.list, { run, lines })].sort((a, b) => a.leg - b.leg || a.from - b.from);      // 真的有公告時，不再另外排遊戲的突發狀況
-  const incidents = vehicle.free ? undefined : prior ? sameOdd(prior.incidents, lines) : enforce(notices, { run, lines, vehicle }) ?? (config.events && !notices.length ? disrupt({ run, lines, vehicle, rain: config.weather?.rain }) : pedals && mission ? requested({ mission, run, lines }) : undefined);
+  const official = !vehicle.free && !prior ? enforce(notices, { run, lines, vehicle }) : undefined, wanted = !vehicle.free && !prior && mission ? requested({ mission, run, lines, vehicle }) : undefined;
+  const incidents = prior && !vehicle.free ? sameOdd(prior.incidents, lines) : official && wanted ? { slow: [...official.slow, ...wanted.slow], jam: new Set() } : official ?? wanted ?? (!vehicle.free && config.events && !notices.length ? disrupt({ run, lines, vehicle, rain: config.weather?.rain }) : undefined);
   const trip = createTrip({ vehicle, run, lines, config: start, controls, emit, weather, incidents });
   const score = createScore({ from: prior?.score, assist: config.duty ? 'duty' : config.assist, loco: !!vehicle.loco, free: vehicle.free, run: { tolerance: trip.tolerance, legs: run.legs.map((l, i) => ({ ...l, legIndex: i })) } });
   // 自製列車的里程：手機往回滑就離開的，也要記到
@@ -379,7 +381,7 @@ async function drive({ resume: prior, ...config }, off) {
     active.lost = () => broke('lost');
     ride.on('error', (e) => broke(e.message));
 
-    ears.push((type, data) => { score.event(type, data); if (!(vehicle.freight && type === 'doors')) audio.event(type, data); prompt.event?.(type, data); arrive.event(type, data); if (type !== 'lesson') coach?.event(type, data); });
+    ears.push((type, data) => { score.event(type, data); if (type !== 'turnout' && !(vehicle.freight && type === 'doors')) audio.event(type, data); prompt.event?.(type, data); arrive.event(type, data); if (type !== 'lesson') coach?.event(type, data); });
     ears.push(music.event);
     if (free) ears.push(free.event);
     let bare = -Infinity;
@@ -415,7 +417,8 @@ async function drive({ resume: prior, ...config }, off) {
       if (!k && !prior && news.off) say(t('notice.off', { no: config.service.no }), 'warn');
       else if (n?.slow) say(t(n.at ? 'notice.worksAt' : 'notice.works', { a: stationName(n.a), b: stationName(n.b), at: n.at && stationName(n.at), n: n.kmh, why: t(`slow.${n.why}`) }), 'warn');
       else if (n) say(t(`notice.${n.kind}`, { a: n.a && stationName(n.a), b: n.b && stationName(n.b), n: n.kmh, text: n.text }), 'warn');
-      else if (z) say(t('main.slow', { n: z.kmh, why: t(`slow.${z.why}`) }), 'warn');
+      else if (z?.why === 'all') { if (!k) say(t('main.slowAll', { n: z.kmh }), 'warn'); }
+      else if (z) say(z.why === 'task' ? t('main.slowTask', { n: z.kmh }) : t('main.slow', { n: z.kmh, why: t(`slow.${z.why}`) }), 'warn');
     };
 
     // 下車：到站開門以後，接班的駕駛（無人駕駛的線是行控中心）把車接過去。開到一半按的，下一站才交
@@ -424,19 +427,21 @@ async function drive({ resume: prior, ...config }, off) {
     off.push(() => relief.destroy());
     let booked = false, dwelt = 0;
     const docked = () => { const s = trip.snap; return s?.phase === 'dwell' && s.toStop < s.leg.span / 2; }, stop = () => run.legs.slice(trip.snap?.leg.index ?? at).find((l) => l.stops && l.to)?.to;
-    // 車還會往下開才演開走：那班車的終點站、路線的最後一站就停著
-    const continues = async (leg) => {
+    // 這班車的終點，與還會不會往下開：會才演開走，那班車的終點站、路線的最後一站就停著
+    const bound = async (leg) => {
       const all = config.service?.legs, i = all ? all.findIndex((l) => l.dirId === leg.dirId && l.legIndex === leg.legIndex) : -1;
-      return i >= 0 ? i < all.length - 1 : leg.legIndex + 2 < (await loadTrack(leg.dirId)).stations.length;
+      if (i >= 0) return { to: all.at(-1).to, more: i < all.length - 1 };
+      const { stations } = await loadTrack(leg.dirId);
+      return { to: stations.at(-1).name, more: leg.legIndex + 2 < stations.length };
     };
     async function hand() {
-      const { index } = trip.snap.leg, leg = run.legs[index], next = run.legs[index + 1], { no } = run, to = stationName((config.service?.legs ?? run.legs).at(-1).to);
-      const train = t(no ? 'relief.train.no' : 'relief.train', { no, to }), late = Math.round((score.stopResult()?.late ?? 0) / 60);
+      const { index } = trip.snap.leg, leg = run.legs[index], next = run.legs[index + 1], { no } = run, late = Math.round((score.stopResult()?.late ?? 0) / 60);
       booked = false;
       quiet(muted);
       controls.setEnabled(false);
       arrive.drop();
-      const pic = await relief.run({ leave: await continues(leg).catch(() => false), report: config.free || config.service?.loose ? t('relief.report', { train }) : t('relief.reportTime', { train, late: late >= 1 ? t('relief.late', { n: late }) : t('relief.ontime') }) });
+      const { to, more } = await bound(leg).catch(() => ({ to: leg.to, more: false })), train = t(`relief.${more ? 'train' : 'end'}${no ? '.no' : ''}`, { no, to: stationName(to) });
+      const pic = await relief.run({ leave: more, report: config.free || config.service?.loose ? t('relief.report', { train }) : t('relief.reportTime', { train, late: late >= 1 ? t('relief.late', { n: late }) : t('relief.ontime') }) });
       return { leg, pic, sec: Math.max(trip.time + ahead, (next?.dep ?? 0) + 25) };
     }
     const halt = () => {
@@ -591,6 +596,7 @@ async function drive({ resume: prior, ...config }, off) {
       if (now - sized > 500) { sized = now; roof = Math.min(innerHeight * .25, Math.max(0, ...[...document.querySelectorAll('.dh-plate, .dh-strip, .dh-alert, .sc')].map((x) => x.getBoundingClientRect()).filter((r) => r.left < middle && r.right > middle).map((r) => r.bottom))); }
       return roof;
     };
+    let hearing;
     let arrived = false, slack = false, told, rang, thrown = false, ahead = 0;               // ahead：看重播時旁邊的車照走，比行程快了幾秒；看完慢慢收回來
     const clear = run.wait > 20 ? run.dep + run.wait : 0;
     ride.driver = {
@@ -605,6 +611,7 @@ async function drive({ resume: prior, ...config }, off) {
         const out = trip.frame(dt, ride.next?.ready === false);
         if (race) rank.trace(trip.snap);
         const snap = Object.assign(trip.snap, gear, { behind: scene?.behind ?? 0, reach: trip.reach, meet: passing(dt), coached: coaching() && !free });
+        snap.honk = !!coach?.honk?.(snap, trip.track.tunnels);   // 任務要在這裡鳴笛
         snap.roof = trip.track.tunnel(Math.max(0, snap.m - snap.behind));   // 耳朵在不在隧道裡
         const folk = greet.update(snap);
         snap.friends = [...folk, ...hail.update(snap, scene?.facing, folk)];
@@ -635,7 +642,17 @@ async function drive({ resume: prior, ...config }, off) {
         stopcue.update(snap);
         coach?.update(snap);
         snap.voice = announce.update(snap, dt, arrive.on);   // 有人在講，車聲讓一點
-        audio.update(relief.heard ? { ...snap, ...relief.heard(snap) } : arrive.film ? { ...snap, ...arrive.film } : vehicle.freight ? { ...snap, doors: 'closed' } : snap);
+        // 運轉記錄仍以車頭為準，車廂與車外鏡頭在自己經過道岔的那一刻才響。
+        hearing = listenerAt(trip.track, lineSystem(trip.track.id), snap.m, snap.behind, pose ? null : hearing);
+        if (hearing.turnout) audio.event('turnout');
+        // 行車和評分用車頭處的彎度，不把後座的彎度寫回行車快照。
+        const bend = snap.behind ? trip.track.curvature(hearing.m - 20, hearing.m + 20) : snap.bend;
+        const sound = { ...snap, crossAtEar: hearing.crossing ?? 999, bridge: trip.track.bridge(hearing.m),
+          radius: Math.abs(bend) > 1e-5 ? 1 / Math.abs(bend) : null };
+        if (relief.heard) Object.assign(sound, relief.heard(snap));
+        else if (arrive.film) Object.assign(sound, arrive.film);
+        else if (vehicle.freight) sound.doors = 'closed';
+        audio.update(sound);
         const ring = sleigh && snap.input.horn;
         if (ring || snap.safety?.warn && !snap.safety.hush || snap.safety?.penalty || snap.voice) music.duck(ring ? 1900 : 400);   // 警示、報站時音樂小聲；雪橇的鈴比音樂輕，點一下就會響完一整段。火車鳴笛不壓：本來就比音樂大，再壓下去音量怎麼調都聽不到
         cab?.set(snap);

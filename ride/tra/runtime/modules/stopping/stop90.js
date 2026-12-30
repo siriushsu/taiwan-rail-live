@@ -12,7 +12,9 @@
  const halt=([back,front],m,len)=>{const g=Math.min(m,(back+front-len)/2);return g<0?front:Math.min(front-g,Math.max(len-back+g,len/2))}
  // 本車多長：地圖餵的這班車、遊戲選的車（own），都沒有就用表裡的
  const own=d=>window.trip23?.feed?.run()?.len??window.stop90.own??d.len
- const off=(id,k)=>{const d=data()[id];if(d?.centre)return d.pf[k]?halt(d.pf[k],d.m,own(d)):0;const v=d?.off?.[k];return Number.isFinite(v)?v:0}
+ // 枋野 5170 只有運轉停車，沒有客運月台。以站點作為車頭停點，與遊戲 haltAt 無月台時相同。
+ const signal=(id,k)=>id==='tra-south-link-a'&&k===4||id==='tra-south-link-b'&&k===7
+ const off=(id,k)=>{if(signal(id,k))return 0;const d=data()[id];if(d?.centre)return d.pf[k]?halt(d.pf[k],d.m,own(d)):0;const v=d?.off?.[k];return Number.isFinite(v)?v:0}
  window.stop90={
   own:null,
   version:'A17-1217',
@@ -27,9 +29,9 @@
   // 停點表用的列車長（與 tail90.js 車型表同源）
   len:id=>data()[id]?.len??null,
   // 其他長度的列車（meet90 的對向車、同向車）用同一套規則算車頭停點：月台夠長→前端往內 m；只多一點→置中；比車短→對齊前端
-  stopFor:(id,k,len)=>{const d=data()[id],p=d?.pf?.[k];if(!p||!(len>0))return off(id,k);if(d.centre)return halt(p,d.m,len);const m=d.m??0,P=p[0]+p[1];return P>=len+2*m?p[1]-m:P>=len?p[1]-(P-len)/2:p[1]},
+  stopFor:(id,k,len)=>{if(signal(id,k))return 0;const d=data()[id],p=d?.pf?.[k];if(!p||!(len>0))return off(id,k);if(d.centre)return halt(p,d.m,len);const m=d.m??0,P=p[0]+p[1];return P>=len+2*m?p[1]-m:P>=len?p[1]-(P-len)/2:p[1]},
   // 第 k 站月台範圍 [後端, 前端]（相對站點，沿行車方向；已含示意補長）
-  platform:(id,k)=>{const p=data()[id]?.pf?.[k];return p?[-p[0],p[1]]:null},
+  platform:(id,k)=>{if(signal(id,k))return null;const p=data()[id]?.pf?.[k];return p?[-p[0],p[1]]:null},
   // 月台換到另一側的站（1 右、-1 左），沒有換就是 undefined
   side:(id,k)=>data()[id]?.side?.[k],
   // 地圖停車的地方離站點很遠、月台要跟著搬時，沿線最多能搬到哪裡 [往後, 往前]

@@ -424,6 +424,104 @@
     kit.box(s + 3.4, J - 1.7, h + .43, [2.5, .07, .46], 0x4a3f3a, [.9, .6, 1, .4, .7]); for (const x of [-1, 0, 1]) kit.box(s + 3.4 + x, J - 1.7, h + .2, [.06, .4, .4], 0x35393b, LIT); kit.box(s + 3.4, J - 1.93, h + .72, [2.5, .42, .05], 0x4a3f3a, [.86, .6, .9, .4, .7]);
   }
   const e0 = b => b.col + 2;
+  // 台鐵大站不只一組對向月台。逐列用軌道法線切實際月台多邊形，
+  // 再以現場景的股道和已鋪好的月台留淨空。帶狀圖徵只有中心線，兩側寬度
+  // 受相鄰股道限制。資料只收台鐵自己的樓層，不把高鐵共構的月台投上來。
+  function otherTraDecks(job, rows, underground = false) {
+    const {t, e, line} = job, code = e.spec.code, platforms = t.stationDecks?.[code];
+    if (!platforms) return;
+    const h = e.h, tile = new Kit(line), wall = new Kit(line), roof = new Kit(line);
+    const sample = rows.map(r => {
+      const q = t.style.crossSection(r.s), [E, N] = t.position(r.s);
+      const rails = [0, ...t.style.neighbors(r.s, q).filter(v => Math.abs(v.y-q.y) < 2 && (v.type.gauge ?? 1067) === 1067).map(v => v.delta), ...(t.yardSpans1221?.(r.s, q) ?? [])];
+      const used = [[e.d, e.d + r.w]];
+      for (const [p,a,b] of line.floors) {
+        if (!p.length || r.s < p[0].s || r.s > p.at(-1).s) continue;
+        const o = nearest(p, r.s), A = typeof a === "function" ? a(o) : a, B = typeof b === "function" ? b(o) : b;
+        if (A && B && Math.abs(A[1] - h) < .15) used.push([Math.min(A[0],B[0]), Math.max(A[0],B[0])]);
+      }
+      return {r, E, N, used, rails:rails.map(d=>d*e.side)};
+    });
+    const cut = (p, {r,E,N}) => {
+      // 車埕改建後站點與舊線相差數十公尺。改用共用股 1559258111 為原點，
+      // 兩座月台在該股兩側，方向各自反轉。副月台是外側的 1559038154。
+      if (code === "3436") {
+        const s = (r.s - e.s) * (t.id.endsWith("-a") ? 1 : -1);
+        if (p[0] === 1559038154) return s >= -60 && s <= 85 ? [-5.43, -1.78] : null;
+        return [1.78, 5.45];
+      }
+      const hit = [];
+      let last, d;
+      for (let i=2; i<p.length+(p[1]?2:0); i+=2) {
+        const k = i < p.length ? i : 2, x=p[k]/100-E, y=p[k+1]/100-N;
+        const u=y*r.c-x*r.n, v=(x*r.c+y*r.n)*e.side;
+        if (last!==undefined && (last<0)!==(u<0)) hit.push(d+(v-d)*last/(last-u));
+        last=u; d=v;
+      }
+      if (!hit.length) return null;
+      if (!p[1]) return [hit[0]-2.4,hit[0]+2.4];
+      return hit.length>1 ? [Math.min(...hit),Math.max(...hit)] : null;
+    };
+    // 站心附近的橫距辨識本車月台，避免站模與底圖些微錯位時又補一座。
+    const rank = platforms.map(p => {
+      const distances = sample.flatMap(q => {
+        const a = cut(p,q);
+        return a && Math.abs(q.r.s-e.s)<60 ? [Math.abs((a[0]+a[1]-q.r.w)/2-e.d)] : [];
+      }).sort((a,b)=>a-b);
+      return [p,distances[distances.length>>1]??Infinity];
+    }).sort((a,b)=>a[1]-b[1]);
+    const draw = strip => {
+      if (strip.length < 3 || strip.at(-1).s-strip[0].s < 15) return;
+      const middle = r => (r.l+r.u)/2, A = r=>[r.l,h], B=r=>[r.u,h], M=r=>[middle(r), h], white=rgb(0xffffff);
+      for (const [a,b,k,sign] of [[A,M,"l",1],[M,B,"u",-1]]) {
+        tile.band(strip,a,b,white,white,(r,i,x)=>[r.s/3.2,1-(x-r[k])*sign/8]);
+        wall.band(strip,r=>[r[k],-.55],r=>[r[k],h-.24],rgb(0x625f5a),rgb(0x938f87));
+        wall.band(strip,r=>[r[k],h-.24],r=>[r[k],h],rgb(0xcac4b7));
+      }
+      for (const r of [strip[0], strip.at(-1)]) wall.face(line.P(r,r.l,-.55),line.P(r,r.u,-.55),line.P(r,r.u,h),line.P(r,r.l,h),rgb(0x837e76));
+      const R = strip.filter(r=>Math.abs(r.s-e.s)<88 && r.u-r.l>2.5);
+      if (R.length<4) return;
+      const top=h+3.4;
+      roof.band(R,r=>[r.l+.2,top],r=>[r.u-.2,top],white,white,(r,i,x)=>[r.s/3,x/3]);
+      for (const k of ["l","u"]) {
+        const x = r=>r[k]+(k==="l"?.2:-.2);
+        wall.band(R,r=>[x(r),top-.09],r=>[x(r),top+.14],rgb(underground?0xd1cec3:0x33597b));
+      }
+      grid(R[0].s+1,R.at(-1).s-1,10,e.s,s=>wall.box(s,middle(nearest(R,s)),h+1.7,[.24,3.4,.24],0xaeb7ba,LIT));
+    };
+    for (const [p] of rank.slice(1)) {
+      // 樹林第三月台是外側長條，圖資中段只有約 1.2 m，不能沿用一般島式的最小寬度。
+      const minWidth = p[0] === 235771914 ? .95 : 1.25;
+      let strip = [];
+      for (const q of sample) {
+        const range=cut(p,q);
+        if (!range) { draw(strip); strip=[]; continue; }
+        let [l,u]=range;
+        const m=(l+u)/2;
+        for (const d of q.rails) {
+          if (d<m) l=Math.max(l,d+1.78);
+          else u=Math.min(u,d-1.78);
+        }
+        for (const [a,b] of q.used) {
+          // 圖資涵蓋原有月台的背緣時直接銜接，不能留溝另畫一條。
+          if (a<m && b>m) {l=u;break;}
+          if (b<=m) l=Math.max(l,b);
+          else if (a>=m) u=Math.min(u,a);
+        }
+        if (u-l<minWidth || Math.abs(m)>60 || strip.length && Math.abs((strip.at(-1).l+strip.at(-1).u-l-u)/2)>2.2) {
+          draw(strip);strip=[];
+        }
+        if (u-l>=minWidth && Math.abs(m)<=60) strip.push({...q.r,l,u});
+      }
+      draw(strip);
+    }
+    const mat=underground?basic:lambert;
+    for(const [k,map,name] of [[tile,()=>sheet("floor-tra",512,1024,FLOOR.tra,true),"floor"],[wall,()=>null,"edge"],[roof,()=>sheet("deck-tra",256,256,STEEL,true),"roof"]]){
+      if(!k.I.length)continue;
+      const mesh=k.mesh(mat(map()),"platform-st6-yard-"+name);
+      mesh.receiveShadow=!underground; job.add(mesh);
+    }
+  }
   function underTra(job) {
     const { t, e, g, line } = job, spec = e.spec, d = e.d, h = e.h, F = 6.74, yC = h + 3.35, by = n => g.children.find(o => o.name === n), slab = by("rail-slab"), pave = by("rail-paving"), frames = by("rail-frames");
     if (!slab || !pave || !frames) return false;
@@ -440,6 +538,9 @@
     const b = { kit, tile, floor, ceil, light, bed, h, yC, F, spec, col, rows };
     const tileUV = (n, w, H) => [[0, 0], [w / 1.2, 0], [w / 1.2, H / 1.2], [0, H / 1.2]];
 
+    // 南港北上走最外側的 194118030，其他兩座島式月台都在右方。
+    // 這裡若套用「對向股在左方」的預設，會在牆外多生出一座。
+    const outside = spec.code === "0980" && t.id === "tra-west-north-b";
     // 拱頂的半地下站另有自己的牆、頂與燈（branch.js），不用下面這一套
     const gap = Math.min(...rows.map(r => -r.opp)), halt = !SEAT(job) && window.RideBranch?.site(spec), hall = !!halt?.hall && hasOpp && !rows[0].edge && window.RideBranch.vault(job, halt, { rows, h, F, d, kit, light, floor, bed, beyond: () => beyond(b, rows) }, { T, Kit, rgb, LOW, basic, nearest });
     if (hall) post = []; else {
@@ -475,7 +576,7 @@
       for (const [a, z, up, dn] of [[-.45, 1.6, .9, .56], [1.6, yC, .62, .9], [yC, F, .18, .62]]) { const c = [up, up * .94, null, null, up * .8]; kit.box(s, J, (a + z) / 2, [1.15, z - a, D], 0xb9b5aa, c, dn / up, C); }
       kit.card(s, J + D / 2 + .012, h + 1.3, .74, .38, cell("plate"), 1, .74); if (!LOW) kit.card(s, J - D / 2 - .012, h + 1.3, .74, .38, cell("plate"), -1, .6);
     });
-    across(b, rows, { open: far || (island && !hasOpp) });
+    if (!outside) across(b, rows, { open: far || (island && !hasOpp) });
     // 兩端：月台盡頭是牆，其餘是暗的
     for (const [r, x] of [[rows[0], -.02], [rows.at(-1), .02]]) {
       const Q = (J, K) => line.Q(r, x, J, K), wall = (J0, J1, K0, K1, c0, c1 = c0) => kit.face(Q(J0, K0), Q(J1, K0), Q(J1, K1), Q(J0, K1), null, null, [c0, c0, c1, c1]), end = r.edge ?? r.wall;
@@ -483,7 +584,7 @@
       { const q = [[d - .02, h], [end, h], [end, yC + .02], [d - .02, yC + .02]]; tile.face(...q.map(([J, K]) => Q(J, K)), rgb(0xfffdf4, .8), q.map(([J, K]) => [J / 1.2, K / 1.2])); }
       { const e = x > 0 ? "-" : "+", o = x > 0 ? -.05 : .05; kit.card(r.s + o, d + 2.4, h + 1.05, 1.15, 2.1, cell("door"), e, .9); kit.card(r.s + o, d + 1.2, h + 1.6, .42, .48, cell("stop"), e, 1); }
       for (const u of [-1, 1]) kit.face(...[[2.18, -.27], [2.77, -.27], [2.77, .3], [2.18, .3]].map(([J, K]) => line.Q(line.at(x > 0 ? Math.ceil(r.s / 2) * 2 - .01 : Math.floor(r.s / 2) * 2 + .01), 0, u * J, K)), rgb(0x6f706e, .5)); wall(r.wall, end + 5.1, yC, F, rgb(DARK, .5)); wall(end, end + 5.1, -.45, yC, rgb(DARK, .7)); wall(d, end, -.45, h, rgb(DARK, .7));
-      { const q = [[r.back, h], [r.opp - 1.78, h], [r.opp - 1.78, yC], [r.back, yC]]; tile.face(...q.map(v => line.Q(r, x * -2, ...v)), rgb(0xfffdf4, .74), q.map(([J, K]) => [J / 1.2, K / 1.2])); }
+      if (!outside) { const q = [[r.back, h], [r.opp - 1.78, h], [r.opp - 1.78, yC], [r.back, yC]]; tile.face(...q.map(v => line.Q(r, x * -2, ...v)), rgb(0xfffdf4, .74), q.map(([J, K]) => [J / 1.2, K / 1.2])); }
       kit.face(...[[d, h], [end, h], [end, yC], [d, yC]].map(q => line.Q(r, x * 2.5, ...q)), rgb(0x55534e, .6)); { const s9 = r.s + Math.sign(x) * 2.1, R = line.at(s9), c = rgb(DARK, .7); kit.face(line.P(R, -3.4, F - .05), line.P(R, 3.4, F - .05), line.P(R, 3.4, F + 1.6), line.P(R, -3.4, F + 1.6), c); kit.face(line.P(r, -3.4, F), line.P(R, -3.4, F), line.P(R, 3.4, F), line.P(r, 3.4, F), c); }
     }
 
@@ -493,11 +594,12 @@
     if (hall) veil(job, frames); else sift(job, frames, find, (s, J, K, k) => K > F - .5); veil(job, by("rail-lights")); veil(job, pave);
     const map = signs(spec, false, job), M = (kt, mat, name) => { const m = kt.mesh(mat, "platform-st6-" + name); if (m) job.add(m); };
     M(kit, basic(map), "parts"); M(tile, basic(sheet("tile", 256, 256, TILE, true)), "tile"); M(floor, basic(sheet("floor-tra", 512, 1024, FLOOR.tra, true)), "floor"); M(ceil, basic(sheet("ceil", 256, 256, CEIL, true)), "ceil"); M(bed, basic(sheet("ballast", 256, 256, BALLAST, true)), "bed"); M(light, basic(map, { fog: false }), "light");
+    otherTraDecks(job, rows, true);
     job.info = { rows: rows.length, opp: hasOpp, far, isl: hasIsl, gap: +gap.toFixed(1) };
     const stop = (e === t.style.to ? t.s90b : t.s90a) ?? e.s, rp = dice(spec.code + "people"), n = FINE ? 38 : LOW ? 9 : 20, J = f => s => f(nearest(rows, s)), solid = post.map(q => q[0]), free = (s, J) => !(J > d + 1.5 && J < d + 3.4 && solid.some(q => Math.abs(q - s) < .95));
     const all = groups(rp, s0 + 8, s1 - 8, n, () => d + 1.75, J(r => d + Math.min(r.w - .4, 3.2)), h, 0, (s, J) => free(s, J) && !(s > stop - 34 && s < stop + 8 && J < d + 1.9));
     if (rows[0].edge) all.push(...groups(rp, s0 + 10, s1 - 10, Math.round(n * .4), J(r => r.edge - 3), J(r => r.edge - 1.7), h, Math.PI, s => (nearest(rows, s).edge - d) > 6));
-    all.push(...groups(rp, s0 + 8, s1 - 8, Math.round(n * .85), J(r => r.opp - 1.78 - 3), J(r => r.opp - 1.78 - 1.5), h, Math.PI, s => { const r = nearest(rows, s); return r.opp - 1.78 - r.back > 3.4; }));
+    if (!outside) all.push(...groups(rp, s0 + 8, s1 - 8, Math.round(n * .85), J(r => r.opp - 1.78 - 3), J(r => r.opp - 1.78 - 1.5), h, Math.PI, s => { const r = nearest(rows, s); return r.opp - 1.78 - r.back > 3.4; }));
     crowd(job, all, spec.code); return true;
   }
   // ───────────────────────── 台鐵地面站與高架站 ─────────────────────────
@@ -532,7 +634,9 @@
       const far = J.filter(j => j < -2.6).sort((x, y) => y - x); for (let i = 0; i < far.length - 1 && far[i] > -9; i++) { const gap = far[i] - far[i + 1]; if (gap <= 6.2) continue; if (gap < 15) { r.a = far[i]; r.b = far[i + 1]; } break; } return r;
     });
     const s0 = rows[0].s, s1 = rows.at(-1).s, stop = (e === t.style.to ? t.s90b : t.s90a) ?? e.s, free = (...q) => clear(...q), W9 = s => nearest(rows, s).w, name = spec.name.replace(/臺/g, "台").replace(/ .*/, ""), rank = RANK.find(([q]) => q.has(name))?.[1] ?? 4, wide = rows.reduce((a, r) => a + r.w, 0) / rows.length;
-    const mid = (k, q = rows) => { const v = q.map(r => r[k] ?? null).filter(x => x != null).sort((a, b) => a - b); return v.length > q.length * .6 ? v[v.length >> 1] : null; }, X = stretch(rows), isl = mid("isl"), island = isl != null && isl - d - wide < 3.6, across = X.length > rows.length / 2 && mid("a", X) - mid("b", X) > 7; smooth(rows, "isl", 99, Math.min);
+    // 蘇澳新往蘇澳及新營往高雄的另一座月台位在同側，對面空隙是站場。
+    const sameBank = spec.code === "7130" && t.id === "tra-yilan-b" || spec.code === "4120" && t.id === "tra-west-south-a";
+    const mid = (k, q = rows) => { const v = q.map(r => r[k] ?? null).filter(x => x != null).sort((a, b) => a - b); return v.length > q.length * .6 ? v[v.length >> 1] : null; }, X = stretch(rows), isl = mid("isl"), island = isl != null && isl - d - wide < 3.6, across = !sameBank && X.length > rows.length / 2 && mid("a", X) - mid("b", X) > 7; smooth(rows, "isl", 99, Math.min);
     // 支線與小站：雨棚、欄杆、站名牌、對面月台照各站的實景另外畫（branch.js），原本共用的那一套收起來
     const edge = island && islandEdge(line, e, W, rows), wide9 = s => island ? nearest(edge, s).back - d : W9(s), own = branch(job, { rows, island, width: wide9, pave, slab, frames, names }), still = own === "keep", mine = own && !still;
     if (own?.none) { job.info = { halt: own, rows: rows.length }; return true; }
@@ -584,6 +688,7 @@
     if (rank > 8 && wide > 3 && !mine) for (const q of [-21, 27]) { const s = e.s + q; if (s < s0 + 4 || s > s1 - 4) continue; const J = island ? d + W9(s) / 2 : d + W9(s) - .62; if (!free(s, J, 1.1)) continue; kit.box(s, J, h + .92, [2.06, 1.84, .74], 0xd9dcdb, [.9, .7, 1, null, .8]); kit.card(s, J - .38, h + .92, 2, 1.8, cell("vend"), -1, 1); if (island) kit.card(s, J + .38, h + .92, 2, 1.8, cell("vend"), 1, 1); [0x4f7f5a, 0x3f6f9a, 0x8a8f90].forEach((c, i) => { if (free(s + 1.5 + i * .5, J, .3)) { kit.box(s + 1.5 + i * .5, J, h + .46, [.44, .92, .46], c, [.9, .7, 1, null, .8]); kit.box(s + 1.5 + i * .5, J, h + .95, [.46, .06, .48], 0xc9cdcc, [.9, .7, 1, null, .8]); } }); }
     const put = (k, mat, n, cast) => { const m = k.P.length && k.mesh(mat, "platform-st6-" + n); if (m) { m.castShadow = !!cast; m.receiveShadow = !mat.isMeshBasicMaterial; job.add(m); } };
     put(kit, lambert(signs(spec, false, job)), "parts", true); put(floor, lambert(pave.material.map), "floor"); put(deck, lambert(sheet("deck-tra", 256, 256, STEEL, true)), "deck"); put(light, basic(signs(spec, false, job)), "light"); if (board.P.length) put(board, plain(names.material.map), "names");
+    otherTraDecks(job, rows);
     job.info = { ...mine && { halt: own }, rows: rows.length, island, across: across && +(mid("a", X) - mid("b", X) - 3.5).toFixed(1), w: +wide.toFixed(1), rank };
     // 候車的人
     const rp = dice(spec.code + "people"), n = Math.max(1, Math.round(rank * (FINE ? 1 : LOW ? .3 : .6))), lo = Math.min(1.55, wide * .45), all = groups(rp, s0 + 5, s1 - 5, n, () => d + lo, s => d + clamp(W9(s) - (island ? 1.7 : .7), lo + .1, 3.4), h, 0, (s, J) => free(s, J) && J < d + W9(s) - .5 && !(s > stop - 34 && s < stop + 8 && J < d + 1.9));
@@ -627,7 +732,7 @@
     floor.band(rows, f(d, h), f(mid, h), rgb(0xffffff), rgb(0xffffff), uvF); if (w > 8) floor.band(rows, f(mid, h), f(d + w, h), rgb(0xffffff), rgb(0xffffff), (r, i, J) => [r.s / 3.2, 1 - (d + w - J) / 8]);
     kit.band(rows, f(d, h - .32), f(d, h), rgb(0xb9b6ad, .86), rgb(0xd5d2c9)); kit.band(rows, f(d + .06, -.7), f(d + .06, h - .32), rgb(0x77746c, .55), rgb(0x8f8b82, .8)); kit.band(rows, f(d + w, -.9), f(d + w, h), rgb(0xa9a69d, .7), rgb(0xb9b6ad));
     for (const r of [rows[0], rows.at(-1)]) kit.face(line.P(r, d, -.7), line.P(r, d + w, -.7), line.P(r, d + w, h), line.P(r, d, h), rgb(0xa9a69d, .8));
-    const PL = LOW ? 5 : 2.5, back = d + w - .12; kit.panels(s0, s1, PL, back, h + .1, h + 1.3, cell("fence"), 1, .9); for (const q of [-.05, .05]) kit.band(rows, f(back + q, h + 1.3), f(back + q, h + 1.38), rgb(0xa3aeb0)); kit.band(rows, f(back - .05, h + 1.38), f(back + .05, h + 1.38), rgb(0xbdc6c8));
+    const PL = LOW ? 5 : 2.5, back = d + w - .12; if (!hall) { kit.panels(s0, s1, PL, back, h + .1, h + 1.3, cell("fence"), 1, .9); for (const q of [-.05, .05]) kit.band(rows, f(back + q, h + 1.3), f(back + q, h + 1.38), rgb(0xa3aeb0)); kit.band(rows, f(back - .05, h + 1.38), f(back + .05, h + 1.38), rgb(0xbdc6c8)); }
     // 月台兩端的欄杆
     for (const [r, x] of [[rows[0], .16], [rows.at(-1), -.16]]) { const [u0, v0, u1, v1] = cell("fence"), n = Math.max(1, Math.round((w - 1) / 2.5)); for (let i = 0; i < n; i++) { const J0 = mix(d + .9, d + w - .1, i / n), J1 = mix(d + .9, d + w - .1, (i + 1) / n); kit.face(line.Q(r, -x, J0, h + .1), line.Q(r, -x, J1, h + .1), line.Q(r, -x, J1, h + 1.3), line.Q(r, -x, J0, h + 1.3), rgb(0xffffff, .92), [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]); } kit.beam(r.s + x, [d + .9, h + 1.38], [d + w - .1, h + 1.38], .1, .09, 0xa3aeb0); for (const J of [d + .9, d + 2.3]) kit.box(r.s + x, J, h + .69, [.09, 1.38, .09], 0xa3aeb0, LIT); }
     // 雨棚
@@ -650,12 +755,12 @@
       else for (let s = a0; s <= a1 + .1; s += PL) kit.box(s, Jw + .03, 1.46, [.13, 3.8, .15], 0xe6e8e5, [.96, .7, 1, null, .84], .8);
       grid(s0 + 2, s1 - 2, 10, e.s + 1.25, s => { const y = stone ? 4.18 : 2.42, j = Jw + (stone ? .1 : .13); kit.box(s, j, y, [1.72, .6, .05], 0xf4f4f1, [1, .8, 1, .7, .9]); kit.card(s, j + .03, y, 1.44, .56, cell("name"), 1, 1); });
     }
-    if (hall) {
+    if (hall && !t.stations25?.[idx]?.extraPlatforms) {
       const X = -5, uvB = (r, i, J) => [r.s / 1.6, J / 1.6], out = 170, long = []; for (let s = s0 - out; s <= s1 + out; s += 5) long.push(line.at(s)); bed.band(long, f(-1.7, -.2), f(X - 1.6, -.2), rgb(0xffffff), rgb(0xffffff), uvB); bed.band(long, f(X - 1.6, -.2), f(X - 3, -1.3), rgb(0xffffff), rgb(0xffffff, .7), uvB); for (const q of [-.7535, .7535]) { kit.band(long, f(X + q - .036, .02), f(X + q + .036, .02), rgb(0xc9ccce)); for (const y of [-.036, .036]) kit.band(long, f(X + q + y, -.17), f(X + q + y, .02), rgb(0x6b4a38, .8), rgb(0x7d5a45)); }
       if (!LOW) for (let s = s0 - 60; s < s1 + 60; s += .9) kit.box(s, X, -.15, [.24, .08, 2.5], 0xb7b3a8, [null, .8, 1, null, .74]);
       uproot(job, long, [-8.4, -2.3], [-1.2, 6]);
     }
-    if (far) {
+    if (far && !t.stations25?.[idx]?.extraPlatforms) {
       // 對面月台：同一型雨棚倒過來
       const m = rows.map(r => r.far), J2 = m.reduce((a, x) => a + x, 0) / m.length - 1.76, W2 = 7, C = [J2 + .55, roof[0]], D = [J2 - W2 - .7, roof[1]], c2 = J2 - W2 * .57;
       floor.band(rows, f(J2, h), f(J2 - W2, h), rgb(0xffffff), rgb(0xffffff), (r, i, J) => [r.s / 3.2, 1 - (J2 - J) / 8]); kit.band(rows, f(J2, h - .32), f(J2, h), rgb(0xb9b6ad, .86), rgb(0xd5d2c9)); kit.band(rows, f(J2 - .06, -.7), f(J2 - .06, h - .32), rgb(0x77746c, .55), rgb(0x8f8b82, .8)); if (!LOW || hall) kit.panels(s0, s1, PL, J2 - W2 + .12, h + .1, h + 1.3, cell("fence"), 1, .9); kit.band(rows, f(J2 - W2, -.9), f(J2 - W2, h), rgb(0xa9a69d));
@@ -663,7 +768,7 @@
       for (const s of posts) hall ? twin(s, c2, true) : tree(kit, s, c2, h, C, D, steel, -1); if (hall) { kit.band(rows, f(J2 - .12, h + 3.85), f(J2 - .12, h + 4.2), rgb(0xe9ebe8)); posts.forEach((s, i) => { if (i % 2) { kit.box(s + 3, c2 + 1.4, h + 1.45, [.46, 2.9, .16], 0x1b2436, [1, .8, 1, null, .9]); kit.card(s + 3, c2 + 1.49, h + 1.98, .44, 1.3, cell("pylon"), 1, 1); } }); }
       b.J2 = J2;
     }
-    for (const m of g.children) if (m.isInstancedMesh || m.name === "platform-back133") veil(job, m);
+    for (const m of g.children) if (m.isInstancedMesh && m.material?.name !== "hsrYard" || m.name === "platform-back133") veil(job, m);
     const add = (kt, mat, name, cast) => { const m = kt.mesh(mat, "platform-st6-" + name); if (!m) return; m.castShadow = !!cast; m.receiveShadow = !mat.isMeshBasicMaterial; job.add(m); };
     add(kit, lambert(map), "parts", true); const fl = /新竹|台中|左營/.test(spec.name) ? "hsr" : "hsr2"; add(floor, lambert(sheet("floor-" + fl, 512, 1024, FLOOR[fl], true)), "floor"); add(deck, lambert(sheet("deck" + hall, 256, 256, DECK(hall ? ["#eceeeb", "#e2e5e2", "#d2d6d4"] : ["#9aa19f", "#868e8c", "#6b7577"]), true)), "deck", true); add(light, basic(map), "light"); add(bed, lambert(sheet("ballast", 256, 256, BALLAST, true)), "bed");
     job.info = { rows: rows.length, near, far: b.J2 && +b.J2.toFixed(1), w: +w.toFixed(1) };
@@ -677,17 +782,17 @@
   // 台北、南港：不鏽鋼玻璃矮圍欄、米灰天花板、黑底車廂號吊牌、深色地坪；板橋：磁磚柱、出口牌、混凝土側牆；
   // 桃園：白牆板配薄荷綠橫帶、直立站名。南港查不到月台照片，沿用台北。
   function underHsr(job) {
-    const { t, e, g, line } = job, spec = e.spec, d = e.d, h = e.h, idx = e === t.style.to ? 1 : 0, nm = spec.name, bq = nm === "板橋", ty = nm === "桃園", F = 7, yC = h + 3.55, stop = (idx ? t.s90b : t.s90a) ?? e.s + e.cap - 3, Jw = -3.06;
+    const { t, e, g, line } = job, spec = e.spec, d = e.d, h = e.h, idx = e === t.style.to ? 1 : 0, nm = spec.name, bq = nm === "板橋", ty = nm === "桃園", F = 7, yC = h + 3.55, stop = (idx ? t.s90b : t.s90a) ?? e.s + e.cap - 3, yard = t.stations25?.[idx], room = yard?.yardRoom, Jw = room ? -room[1] : -3.06;
     const end = u => { let o = 2 * Math.round(e.s / 2); while (Math.abs(o + u - e.s) < e.cap) o += u * 2; return o; }, s0 = end(-1) + 1.1, s1 = end(1) - 1.1, step = LOW ? 10 : 5, rows = [];
-    for (let i = 0, n = Math.round((s1 - s0) / step); i <= n; i++) { const r = { ...line.at(mix(s0, s1, i / n)) }; Object.assign(r, around(t, e, r)); delete r.opp; rows.push(r); }
-    const isl = smooth(rows, "isl", null), w0 = t.stations25?.[idx]?.width || e.w, island = isl || /island/.test(spec.layout || ""), w = ty || bq ? Math.max(w0, 6.6) : w0; for (const r of rows) { r.edge = island ? isl ? Math.max(r.isl - 1.78, d + w + .4) : d + 9.6 : null; r.wall = d + w; }
+    for (let i = 0, n = Math.round((s1 - s0) / step); i <= n; i++) { const r = { ...line.at(mix(s0, s1, i / n)) }; Object.assign(r, around(t, e, r)); if (yard?.islandGap?.(r.s)) r.isl = yard.islandGap(r.s); delete r.opp; rows.push(r); }
+    const isl = smooth(rows, "isl", null), w0 = t.stations25?.[idx]?.width || e.w, island = isl || /island/.test(spec.layout || ""), w = ty || bq ? Math.max(w0, 6.6) : w0; for (const r of rows) { r.edge = island ? isl ? Math.max(r.isl - 1.82, d + 1.4) : d + 9.6 : null; r.wall = d + w; }
     const K = () => new Kit(line), kit = K(), tile = K(), floor = new Kit(line, true), ceil = K(), light = K(), conc = K(), glass = K(), f = (J, K) => () => [J, K], mid = r => r.edge ? (d + r.edge) / 2 : r.wall, uvC = (r, i, J) => [r.s / 2.4, J / 2.4], b = { kit, light, s0, s1 };
     const q = ty ? [1.6, 3.4] : bq ? [1.2, 1.2] : [1.2, 1.7], uvT = (r, i, J, K) => [r.s / q[0], (K - h) / q[1]], uvB = (n, w, H) => [[0, 0], [w / q[0], 0], [w / q[0], H / q[1]], [0, H / q[1]]], WALL = ty ? 0xffffff : 0xfffaf0;
     floor.band(rows, f(d, h), r => [mid(r), h], rgb(0xffffff, .96), rgb(0xffffff, .82), (r, i, J) => [r.s / 3.2, 1 - (J - d) / 8]); kit.band(rows, f(d, h - .3), f(d, h), rgb(0x8f8d86, .7), rgb(0xd9d7cf, .9)); kit.band(rows, f(d, -.9), f(d, h - .3), rgb(0x3a3937, .4), rgb(0x55534f, .7));
     ceil.band(rows, f(d - .3, yC), f(d + 1.5, yC), rgb(UP, .93), rgb(UP, .78), uvC); ceil.band(rows, f(d + 1.5, yC), r => [mid(r), yC], rgb(UP, .78), rgb(UP, .68), uvC); kit.band(rows, f(d - .3, yC - .03), f(d - .3, F), rgb(0x9b9a94, .66), rgb(DARK, .6)); lampRow(kit, light, rows, () => d, yC - .05, bq ? -.06 : .35, bq ? .3 : .75, null);
     if (rows[0].edge) {
       floor.band(rows, r => [mid(r), h], r => [r.edge, h], rgb(0xffffff, .82), rgb(0xffffff, .96), (r, i, J) => [r.s / 3.2, 1 - (r.edge - J) / 8]); ceil.band(rows, r => [mid(r), yC], r => [r.edge + .3, yC], rgb(UP, .68), rgb(UP, .9), uvC); lampRow(kit, light, rows, r => r.edge, yC - .05, -.75, -.35, null);
-      kit.band(rows, r => [r.edge, h], r => [r.edge, -.6], rgb(0x6d6a63, .6), rgb(0x3a3733, .4)); kit.band(rows, r => [r.edge, -.6], r => [r.edge + 4.9, -.6], rgb(0x57534c, .3)); conc.band(rows, r => [r.edge + 4.9, -.6], r => [r.edge + 4.9, F], rgb(0xffffff, .62), rgb(0xffffff, .3), (r, i, J, K) => [r.s / 4, K / 4]); kit.band(rows, r => [r.edge + .3, yC], r => [r.edge + .3, F], rgb(DARK, .8));
+      kit.band(rows, r => [r.edge, h], r => [r.edge, -.6], rgb(0x6d6a63, .6), rgb(0x3a3733, .4)); kit.band(rows, r => [r.edge, -.6], r => [room?.[0] ?? (r.edge + 4.9), -.6], rgb(0x57534c, .3)); conc.band(rows, r => [room?.[0] ?? (r.edge + 4.9), -.6], r => [room?.[0] ?? (r.edge + 4.9), F], rgb(0xffffff, .62), rgb(0xffffff, .3), (r, i, J, K) => [r.s / 4, K / 4]); kit.band(rows, r => [r.edge + .3, yC], r => [r.edge + .3, F], rgb(DARK, .8));
     } else { tile.band(rows, r => [r.wall, h], r => [r.wall, yC], rgb(WALL, .86), rgb(WALL, .96), uvT); let n = 0; grid(s0 + 5, s1 - 5, 7.5, e.s + 3, s => { const j = d + w - .04, k = n++ % 4; if (k === 0) { if (ty) { kit.box(s, j, h + 1.9, [.62, 1.7, .04], 0xeceee9, LIT); kit.card(s, j - .03, h + 1.95, 1.7, .66, cell("name"), -1, 1); } else { kit.box(s, j, h + 2.1, [2.1, .84, .06], 0xf4f4f1, LIT); kit.card(s, j - .04, h + 2.1, 1.95, .76, cell("name"), -1, 1); } } else if (k === 1) kit.card(s, j, h + 1.05, 1.15, 2.1, cell("door"), -1, .92); else if (k === 2) { kit.box(s, j - .25, h + .43, [2.4, .06, .44], 0x8f9595, [.9, .7, 1, .5, .8]); for (const q of [-.95, .95]) kit.box(s + q, j - .25, h + .2, [.06, .4, .4], 0x4d5355, LIT); } else { kit.box(s, d + 2.9, h + 1.45, [.16, 2.9, .46], 0x1b2436, [.9, .8, 1, null, 1]); for (const u of ["+", "-"]) kit.card(s + (u === "+" ? .086 : -.086), d + 2.9, h + 1.98, .44, 1.3, cell("pylon"), u, 1); } }); }
     // 柱子與樓梯間
     const posts = []; if (!ty) grid(s0 + 4, s1 - 4, 10, e.s + 5, s => { posts.push(s); const Js = rows[0].edge ? [d + 3.1, nearest(rows, s).edge - 3.1] : [d + 3.3]; if (Js.length > 1 && Js[1] - Js[0] < 2.4) Js.pop(); for (const J of Js) { tile.box(s, J, (h + yC) / 2, [1, yC - h, .9], WALL, [.8, .97, null, null, .9], .9, uvB); kit.box(s, J, h + .08, [1.04, .16, .94], 0x3f4446, [.6, .8, .7, null, .7]); } });
@@ -698,10 +803,10 @@
     // 不鏽鋼玻璃矮圍欄：車門的位置留口
     if (!ty && !bq) { const doors = []; for (let i = 0; i < 12; i++) for (const q of [-10.805, 10.805]) doors.push(stop - 12.6 - i * 25 + q); doors.sort((a, b) => a - b); let a = s0 + .6; const J = d + .3; for (const p of [...doors, s1 + 1]) { const z = Math.min(p - 1.05, s1 - .6); if (z - a > .5) { const n = Math.max(1, Math.round((z - a) / 1.9)), L = (z - a) / n; for (let i = 0; i <= n; i++) kit.box(a + i * L, J, h + .56, [i && i < n ? .05 : .16, 1.12, .1], 0xb4babb, [.95, .8, 1, null, .84], .8); for (let i = 0; i < n; i++) { const c = a + (i + .5) * L; kit.box(c, J, h + 1.11, [L, .07, .09], 0xd3d8d8, [1, .8, 1.05, .6, .9]); kit.box(c, J, h + .1, [L, .12, .06], 0x8c9394, LIT); const r = line.at(c); glass.face(line.Q(r, -L / 2, J, h + .16), line.Q(r, L / 2, J, h + .16), line.Q(r, L / 2, J, h + 1.06), line.Q(r, -L / 2, J, h + 1.06), rgb(0xa9c4c6)); } } a = p + 1.05; } }
     // 股道另一側：混凝土牆、電纜架與小燈
-    conc.band(rows, f(Jw, -.9), f(Jw, F), rgb(0xffffff, .82), rgb(0xffffff, .36), (r, i, J, K) => [r.s / 4, K / 4]); kit.band(rows, f(Jw, F), r => [(r.edge ?? r.wall) + 5, F], rgb(DARK, .7)); for (const [y, q] of [[.62, .07], [.8, .07], [3.86, .045], [3.98, .045]]) kit.band(rows, f(Jw + .09, y), f(Jw + .09, y + q), rgb(0x1f2224, .8)); if (!LOW) grid(s0 + 1, s1 - 1, 3.2, e.s, s => { kit.box(s, Jw + .06, .74, [.05, .44, .12], 0x4c5153, LIT); kit.box(s, Jw + .05, 3.94, [.04, .24, .08], 0x4c5153, LIT); }); grid(s0 + 4, s1 - 4, 16, e.s, s => { kit.box(s, Jw + .1, 3.3, [.9, .14, .12], 0x8b8f8f, LIT); light.card(s, Jw + .17, 3.3, .8, .08, [W0[0], W0[1], W0[0], W0[1]], 1, 1.1); });
+    conc.band(rows, f(Jw, -.9), f(Jw, F), rgb(0xffffff, .82), rgb(0xffffff, .36), (r, i, J, K) => [r.s / 4, K / 4]); kit.band(rows, f(Jw, F), r => [room?.[0] ?? ((r.edge ?? r.wall) + 5), F], rgb(DARK, .7)); for (const [y, q] of [[.62, .07], [.8, .07], [3.86, .045], [3.98, .045]]) kit.band(rows, f(Jw + .09, y), f(Jw + .09, y + q), rgb(0x1f2224, .8)); if (!LOW) grid(s0 + 1, s1 - 1, 3.2, e.s, s => { kit.box(s, Jw + .06, .74, [.05, .44, .12], 0x4c5153, LIT); kit.box(s, Jw + .05, 3.94, [.04, .24, .08], 0x4c5153, LIT); }); grid(s0 + 4, s1 - 4, 16, e.s, s => { kit.box(s, Jw + .1, 3.3, [.9, .14, .12], 0x8b8f8f, LIT); light.card(s, Jw + .17, 3.3, .8, .08, [W0[0], W0[1], W0[0], W0[1]], 1, 1.1); });
     for (const [r, x] of [[rows[0], .02], [rows.at(-1), -.02]]) { const Q = (J, K) => line.Q(r, -x, J, K), z = r.edge ?? r.wall, p = [[d - .3, h], [z, h], [z, yC], [d - .3, yC]]; tile.face(...p.map(v => Q(...v)), rgb(WALL, .84), p.map(([J, K]) => [J / q[0], (K - h) / q[1]])); kit.face(...[[d - .3, yC], [z, yC], [z, F], [d - .3, F]].map(v => Q(...v)), rgb(DARK, .7)); const u = x > 0 ? "+" : "-", o = x * 2.5; kit.card(r.s + o, d + 2.4, h + 1.05, 1.15, 2.1, cell("door"), u, .9); kit.card(r.s + o, d + 1.2, h + 1.6, .42, .48, cell("stop"), u, 1); }
     // 原本的站房收起來，隧道口的牆面壓暗
-    for (const m of g.children) if (m.isInstancedMesh || m.name === "platform-back133") veil(job, m); else if (m.name === "hall-edge") { const c = m.geometry.attributes.color, old = c.array.slice(); for (let i = 0; i < c.array.length; i++) c.array[i] = old[i] * .07; c.needsUpdate = true; job.undo.push(() => { c.array.set(old); c.needsUpdate = true; }); }
+    for (const m of g.children) if (m.isInstancedMesh && m.material?.name !== "hsrYard" || m.name === "platform-back133") veil(job, m); else if (m.name === "hall-edge") { const c = m.geometry.attributes.color, old = c.array.slice(); for (let i = 0; i < c.array.length; i++) c.array[i] = old[i] * .07; c.needsUpdate = true; job.undo.push(() => { c.array.set(old); c.needsUpdate = true; }); }
     const map = signs(spec, true, job), M = (kt, mat, name) => { const m = kt.mesh(mat, "platform-st6-" + name); if (m) job.add(m); return m; }, fl = ty ? "hsrty" : bq ? "hsrbq" : "hsrug";
     M(kit, basic(map), "parts"); M(tile, basic(ty ? sheet("mint", 256, 512, MINT, true) : bq ? sheet("tile", 256, 256, TILE, true) : sheet("panel", 256, 256, PANEL, true)), "tile"); M(floor, basic(sheet("floor-" + fl, 512, 1024, FLOOR[fl], true)), "floor"); M(ceil, basic(sheet("ceil", 256, 256, CEIL, true)), "ceil"); M(conc, basic(sheet("conc-wall", 512, 512, CONC, true)), "bed"); M(light, basic(map, { fog: false }), "light"); const gl = M(glass, basic(null, { transparent: true, opacity: .2, depthWrite: false }), "glass"); if (gl) gl.renderOrder = 2;
     job.info = { rows: rows.length, isl, w: +w.toFixed(1) };
@@ -778,17 +883,121 @@
   // 兩座側式月台夾著兩股軌道的站，圖包與專屬模型都只蓋自己停的這一座。對面那座拿自己這座繞兩股中間轉半圈擺過去，
   // 前後左右跟著對面那股軌道走，彎的站才貼得準。上下疊的站（中和、橋和、中原）旁邊沒有同高的股道，不會蓋。
   // 月台視角照各站平面圖自己蓋兩座，那邊不套。
-  const PAIRED = /^(mrt-(BR|R|Y)|tymc-A|tmrt-TG|krtc-KR)-/;
+  // 同側、錯位及多股站場不能把本站月台旋轉半圈。範圍取雙向路徑及月台輪廓的
+  // 局部投影（© OpenStreetMap contributors），沿實際股距收窄，門側不受副月台影響。
+  function companion(job) {
+    if (SEAT(job)) return;
+    const { t, e, sc, line } = job, id = t.id, code = e.spec?.code, a = id.endsWith("-a");
+    const kit = new Kit(line), tram = t.style.family === "tram", h = e.h, ug = t.kind(e.s) === 2;
+    function deck(lo, hi, offset = 0, cap = e.cap, island = false) {
+      const rows = [], center = e.s + offset;
+      for (let i = 0, n = Math.ceil(cap); i <= n; i++) {
+        const s = center + cap * (2 * i / n - 1), r = line.at(s), q = t.style.crossSection(s);
+        const ways = t.style.neighbors(s, q).filter(o => Math.abs(o.y - r.y) < 1.6);
+        const near = d => ways.reduce((x, o) => Math.abs(o.delta - d) < Math.abs(x - d) ? o.delta : x, d + 2);
+        const snap = d => { const v = near(d); return Math.abs(v - d) < 1.95 ? v : d; };
+        let L = typeof lo === "function" ? lo(snap) : lo, R = typeof hi === "function" ? hi(snap) : hi;
+        if (R - L < 1.05) throw Error("副月台侵入軌道 " + id + code);
+        if (e.side < 0) [L, R] = [-R, -L];
+        rows.push({ ...r, L, R });
+      }
+      const edge = (side, x, y) => r => [r[side] + x, y];
+      const left = (x, y) => edge("L", x, y), right = (x, y) => edge("R", x, y);
+      const base = t.kind(e.s) === 0 ? -1 : -.38, roof = h + (tram ? 3.05 : 4.2);
+      kit.band(rows, left(0, base), left(0, h), rgb(0x625d59), rgb(0xc0b9ac));
+      kit.band(rows, right(0, h), right(0, base), rgb(0xc0b9ac), rgb(0x625d59));
+      kit.band(rows, left(0, h), right(0, h), rgb(0xd5cfc5), rgb(0xbab9b7));
+      for (const pos of [left, right]) {
+        const sign = pos === left ? 1 : -1;
+        kit.band(rows, pos(.18 * sign, h + .009), pos(.29 * sign, h + .009), rgb(0xffc14a));
+        kit.band(rows, pos(.43 * sign, h + .008), pos(.65 * sign, h + .008), rgb(0xeac77b));
+      }
+      const canopy = rows.slice(2, -2);
+      if (!ug) {
+        kit.band(canopy, left(0, roof), right(0, roof), rgb(0xe4e5dd));
+        for (const pos of [left, right]) kit.band(canopy, pos(0, roof - .22), pos(0, roof), rgb(0x617b89));
+      }
+      for (let i = 4; i < rows.length - 3; i += tram ? 4 : 6) {
+        const { s, L, R } = rows[i], col = island ? (L + R) / 2 : (Math.abs(L) > Math.abs(R) ? L + .32 : R - .32);
+        kit.box(s, col, (roof + h) / 2, [.21, roof - h, .21], 0x82949c);
+        kit.box(s, (L + R) / 2, roof - .19, [.22, .32, R - L], 0x828c94);
+        kit.box(s + .4, (L + R) / 2, roof - .09, [2.5, .1, .18], 0xfff6da);
+      }
+    }
+    if (id.startsWith("krtc-C-") && /^(C21A|C21)$/.test(code)) {
+      if (a) deck(s => s(-6.2) - 4.4, s => s(-6.2) - 1.42);
+      else deck(s => s(-6.2) + 1.42, s => Math.min(-1.42, s(-6.2) + 4.4));
+    } else if (id.startsWith("krtc-C-") && /^C(2[4-9]|3[01])$/.test(code)) {
+      // 大順路兩方向均停在路口前方的左側，另一座在路口的另一端。
+      const [offset, cap] = { C24: [108, 21], C25: [107, 22], C26: [112, 22], C27: [88, 20],
+        C28: [87, 20], C29: [93, 20], C30: [99, 15], C31: [87, 17] }[code];
+      const d = code === "C24" ? -7.4 : -6.2;
+      deck(s => s(d) + 1.43, s => Math.min(-1.43, s(d) + 4.38), offset, cap);
+    } else if (id.startsWith("ntalrt-K-") && code === "K06") {
+      if (a) deck(s => s(-13.5) - 4.45, s => s(-13.5) - 1.45);
+      else deck(s => s(-13.5) + 1.45, s => s(-5.2) - 1.45, 0, 20, true);
+    } else if (id.startsWith("tymc-A-") && code === "A1") {
+      if ([170432840, 198163706].includes(Number(t.style.at(e.s).way))) {
+        deck(s => s(-24.4) + 1.78, s => s(-5.7) - 1.78, 0, e.cap, true);
+      } else deck(s => s(24.4) + 1.78, s => s(43.2) - 1.78, 0, e.cap, true);
+    } else if (id.startsWith("tymc-A-") && code === "A17") {
+      deck(s => s(-14) + 1.78, s => s(-4.5) - 1.78, -13.4, 43, true);
+    } else if (id.startsWith("tymc-A-") && code === "A8") {
+      // 普通車停外股、直達車停內股。
+      const shift = e.side > 0 ? (a ? 10.9 : 12) : 0;
+      deck(s => s(-30.3 + shift) + 1.78, s => s((a ? -18.3 : -19.4) + shift) - 1.78, 0, 48, true);
+    } else if (id.startsWith("mrt-R") && code === "R22") {
+      if (id.startsWith("mrt-R_XBT-")) {
+        if (a) deck(-26.5, -23.1);
+        else deck(18.2, 21.6);
+      } else if (a) {
+        deck(s => s(5) + 1.78, s => s(17.4) - 1.78, 0, 72, true);
+        deck(24.2, 27.8);
+      } else if (e.side < 0) {
+        deck(s => s(5) + 1.78, s => s(5) + 5);
+        deck(-22.8, -19.1);
+      } else {
+        deck(-10.7, -6.94);
+        deck(19.18, 22.5);
+      }
+    } else return;
+    const mesh = kit.mesh(ug ? plain(null) : cloth(), "platform-st6-next");
+    // 專站模型取代通用站時，仍共用這一座。和原站同時卸載，避免換段重複。
+    sc.add(mesh); mesh.updateMatrixWorld(true); job.undo.push(() => drop(mesh));
+    job.info = { ...job.info, extra: true };
+  }
+  const PAIRED = /^(mrt-(BR|R|Y)|tymc-A|tmrt-TG|krtc-KR|sanying-LB)-/;
+  // 採用有效路徑的站碼。中間夾一座島台、錯位或共用軌道的站另依站場處理。
+  function pair(job) {
+    const { t, e } = job, id = t.id, code = e.spec?.code;
+    if (SEAT(job) || !code) return false;
+    if (t.style.family === "tram") {
+      if (id.startsWith("krtc-C-")) return /^C([1-9]|1[0-9]|20|3[2-7])$/.test(code);
+      if (id.startsWith("ntalrt-")) return /^K0[134578]$/.test(code);
+      return /^V(0[2-7]|28)$/.test(code);
+    }
+    if (t.kind(e.s) === 2) return (/^mrt-G/.test(id) && /^G(02|03|13|15)$/.test(code))
+      || (id.startsWith("tymc-A-") && /^(A7|A13)$/.test(code)) || (id.startsWith("krtc-KO-") && code === "O5");
+    return (PAIRED.test(id) && e.spec.layout === "side") || (id.startsWith("tymc-A-") && code === "A18");
+  }
   function facing(job) {
-    const { t, e, line } = job; if (SEAT || !PAIRED.test(t.id) || e.spec?.layout !== "side") return null;
-    const half = Math.max(e.cap || 0, 20) + 40, rows = [];
-    for (let s = e.s - half; s <= e.s + half; s += 2) {
+    const { t, e, line } = job; if (!pair(job)) return null;
+    const code = e.spec.code, offset = code === "K04" ? -92.5 : 0;
+    const half = Math.max(e.cap || 0, 20) + 40, rows = [], limit = code === "A13" ? 18 : code === "G02" ? 12 : 9.6;
+    for (let s = e.s - half + offset; s <= e.s + half; s += 2) {
       const r = line.at(s), o = { s, x: r.x, y: r.y, z: r.z, c: r.c, n: r.n, gap: null, up: null };
-      for (const b of t.style.neighbors(s, t.style.crossSection(s))) { const J = -b.delta * e.side; if (J > 2.6 && J < 9.6 && Math.abs(b.y - r.y) < 1.6 && (o.gap == null || J < o.gap)) { o.gap = J; o.up = b.y - r.y; } }
+      for (const b of t.style.neighbors(s, t.style.crossSection(s))) {
+        const J = -b.delta * e.side;
+        if (J > 2.6 && J < limit && Math.abs(b.y - r.y) < 1.6 && (o.gap == null || J < o.gap)) { o.gap = J; o.up = b.y - r.y; }
+      }
+      // 北門、七張支線和環狀線終端有方向缺少鄰股。補值取同一站反向車窗的投影。
+      if (o.gap == null) o.gap = window.RideCrossovers?.opposite?.(t.id, code) ?? null;
       rows.push(o);
     }
-    // 月台這一段大半都找得到對面那股才算
-    if (rows.filter(r => r.gap && Math.abs(r.s - e.s) < half - 40).length * 2 < half - 40) return null;
+    // 端點的鄰軌資料到站心為止，分母按這一段實際能取樣的長度算。
+    const cover = rows.filter(r => Math.abs(r.s - e.s - offset) < half - 40);
+    const visible = cover.filter(r => r.s >= 0 && r.s <= t.length);
+    if (cover.filter(r => r.gap).length < Math.max(4, visible.length / 2)) return null;
     smooth(rows, "gap", 4); smooth(rows, "up", 0); rows.forEach((r, i) => { const p = rows[Math.max(0, i - 1)], q = rows[Math.min(rows.length - 1, i + 1)]; r.bend = Math.abs(p.c * q.n - p.n * q.c) / (q.s - p.s);
       // 對面那股軌道自己的方向：股道間距沿路在變的站，兩股並不平行
       const k = e.side * (q.gap - p.gap) / (q.s - p.s), w = Math.hypot(1, k); r.c2 = (r.c - k * r.n) / w; r.n2 = (r.n + k * r.c) / w; });
@@ -796,7 +1005,7 @@
     // 世界座標換成 [里程, J]，寫進 q
     const find = (x, z, q) => { let k = Math.round(clamp(((x - a.x) * dx + (z - a.z) * dz) / L2) * n), r, l; for (let i = 0; i < 5; i++) { r = rows[k]; l = -(x - r.x) * r.n - (z - r.z) * r.c; const m = clamp(k + Math.round(l / 2), 0, n); if (m === k) break; k = m; } q[0] = r.s + l; q[1] = u * ((x - r.x) * r.c - (z - r.z) * r.n); };
     const at = (s, o) => { const v = (s - a.s) / 2, k = clamp(Math.floor(v), 0, n - 1), f = v - k, p = rows[k], q = rows[k + 1]; for (const w in p) o[w] = p[w] + (q[w] - p[w]) * f; return o; };
-    return { rows, find, at, flip: s => 2 * e.s - s };
+    return { rows, find, at, offset, flip: s => 2 * e.s + offset - s };
   }
   // 換到下一段的時候，剛停的這一站會整座重蓋。兩段的座標只差一個平移、零件相同，到站時做好的對面月台直接搬過來，
   // 不然換段那一格要重算幾十萬個頂點，手機會頓一下。只留最近一站：通用的與專屬模型各一份
@@ -862,7 +1071,7 @@
       if (!keep.length) continue; let uv = null;
       // 寫著往哪裡的牌子換成對向那一面：字圖裡兩個方向上下相鄰，差 186 格
       if (/ art$/.test(m.name) && g.attributes.uv) { const x = g.attributes.uv; uv = new Float32Array(x.count * 2); for (let i = 0; i < x.count; i++) { uv[i * 2] = x.getX(i); uv[i * 2 + 1] = x.getY(i); } for (let i = 0; i + 3 < x.count; i += 4) { let top = 0; for (let k = 0; k < 4; k++) top = Math.max(top, x.getY(i + k)); const row = (1 - top) * 2048, to = row < 20 ? 186 : row > 170 && row < 210 ? -186 : 0; if (to) for (let k = 0; k < 4; k++) uv[(i + k) * 2 + 1] -= to / 2048; } }
-      at(e.s, B); const part = { k: meshes.indexOf(m), count: N, P, R, uv, keep: new Uint32Array(keep), O, mid: [B.x - O[0], B.y - O[1], B.z - O[2]], r: (e.cap || 60) + 45 }; parts.push(part); skin(m, part, O, add); if (!now) yield;
+      at(e.s, B); const part = { k: meshes.indexOf(m), count: N, P, R, uv, keep: new Uint32Array(keep), O, mid: [B.x - O[0], B.y - O[1], B.z - O[2]], r: (e.cap || 60) + 45 + Math.abs(F.offset) }; parts.push(part); skin(m, part, O, add); if (!now) yield;
     }
     const k9 = e === job.t.style.to ? 1 : 0, ajar = job.t.stations25?.[k9]?.open || 0, doors = ajar ? (e.gap78 || window.rideDoors?.centers?.((k9 ? job.t.s90b : job.t.s90a) - e.s) || []) : [];
     for (const [m, list, size] of lots) {
@@ -912,7 +1121,8 @@
     // 一格只做一小段，列車開進站時才不會頓一下
     const settle = function* (root) {
       const list = [], own = root !== g; done.set(root, list); job.wait = root.userData.wait135;
-      if (own && job.face) { job.leaves = root.userData.leaves; yield* across2(job, root.children.filter(m => m.isMesh), (m, O) => { m.position.set(O[0] - root.position.x, O[1] - root.position.y, O[2] - root.position.z); root.add(m); m.updateMatrixWorld(true); list.push(m); }, e === t.style.from, "model"); if (e === t.style.from) yield; }
+      if (own && job.face) { job.leaves = root.userData.leaves; yield* across2(job, root.children.filter(m => m.isMesh), (m, O) => { m.position.fromArray(O); root.attach(m); m.updateMatrixWorld(true); list.push(m); }, e === t.style.from, "model"); if (e === t.style.from) yield; }
+      if (own && t.kind(e.s) === 2) return;
       if (own) {
         const inv = root.matrixWorld.clone().invert(), add = m => { m.geometry.applyMatrix4(inv); root.add(m); m.updateMatrixWorld(true); list.push(m); }, back = backs(root, find, d);
         if (back) { root.add(back); back.updateMatrixWorld(true); list.push(back); } yield;
@@ -931,15 +1141,17 @@
       if (tick++ % 12 && !(e === t.style.from && job.face && !done.size && tick < 900)) return;
       if (blind) for (const m of sc.children) if (m.visible && m.name === "A9 班表會車") veil(job, m);
       for (const [root, list] of done) if (root.parent !== sc) { for (const m of list) drop(m); done.delete(root); }
-      const root = sc.children.find(c => /^(側式|島式)月台/.test(c.name) && !done.has(c) && c.children[0] && (() => { c.updateMatrixWorld(true); const m = c.children[0], v = m.geometry.attributes.position, q = m.matrixWorld.elements, x = v.getX(0) * q[0] + v.getZ(0) * q[8] + q[12] - rows[rows.length >> 1].x, z = v.getX(0) * q[2] + v.getZ(0) * q[10] + q[14] - rows[rows.length >> 1].z; return Math.hypot(x, z) < half + 40; })())
+      const underground = job.face && t.kind(e.s) === 2 && sc.children.find(c =>
+        c.name.startsWith(e.spec.code + " ") && c.name.endsWith("月台") && c.children[0]?.isMesh && !done.has(c));
+      const root = underground || sc.children.find(c => /^(側式|島式)月台/.test(c.name) && !done.has(c) && c.children[0] && (() => { c.updateMatrixWorld(true); const m = c.children[0], v = m.geometry.attributes.position, q = m.matrixWorld.elements, x = v.getX(0) * q[0] + v.getZ(0) * q[8] + q[12] - rows[rows.length >> 1].x, z = v.getX(0) * q[2] + v.getZ(0) * q[10] + q[14] - rows[rows.length >> 1].z; return Math.hypot(x, z) < half + 40; })())
         || (tick > 60 && !done.size && g.visible && Math.abs((window.ride?.state?.s ?? 1e9) - e.s) < 260 ? g : null);
-      if (root) { spent = peak = 0; run = settle(root); if (job.face && e === t.style.from) run.next(); }
+      if (root) { spent = peak = 0; root.updateMatrixWorld(true); run = settle(root); if (job.face && e === t.style.from) run.next(); }
     };
     if (job.face) { const now = e === t.style.from; let it = across2(job, g.children.filter(m => m.isMesh && !/^platform-st6/.test(m.name)), (m, O) => { if (O) m.position.fromArray(O); g.add(m); m.updateMatrixWorld(true); job.undo.push(() => drop(m)); }, now, "plain"); while (now && !it.next().done);
       // 下一站還遠，分幾格做，不擠在換段那一格
       if (!now) { const wait = job.late; job.late = () => { if (it) { if (it.next().done) it = null; } else wait(); }; job.undo.push(() => { it = null; }); }
       // 地景晚一步載入的樹與圍籬，長在對面月台裡的收掉
-      const R = job.face.rows.filter(r => Math.abs(r.s - e.s) < half), G = R.map(r => r.gap), late = job.late; uproot(job, R, [-Math.max(...G) - d - e.w - .3, -Math.min(...G) - d], [.1, 3.8]); const weed = job.late; job.late = () => { weed(); late(); }; }
+      const R = job.face.rows.filter(r => Math.abs(r.s - e.s - job.face.offset) < half), G = R.map(r => r.gap), late = job.late; uproot(job, R, [-Math.max(...G) - d - e.w - .3, -Math.min(...G) - d], [.1, 3.8]); const weed = job.late; job.late = () => { weed(); late(); }; }
     job.undo.push(() => { run = null; for (const list of done.values()) for (const m of list) drop(m); done.clear(); });
     return true;
   }
@@ -960,13 +1172,18 @@
   function build(sc, t, once) {
     for (const g of sc.children) {
       if (g.name !== "platform" || !g.children.length || jobs.has(g)) continue;
-      const first = g.children[0], box = new T.Box3().setFromObject(first), e = [t.style.from, t.style.to].find(q => { if (!q?.side) return false; const p = t.at(q.s); return box.distanceToPoint(new T.Vector3(p.x, p.y, p.z)) < 9; });
+      // 地下站的第一件是端牆，離站心可達八十公尺。只在指定的雙側式地下站使用完整邊界。
+      const first = g.children[0], box = new T.Box3().setFromObject(first), e = [t.style.from, t.style.to].find(q => { if (!q?.side) return false; const p = t.at(q.s); const point = new T.Vector3(p.x, p.y, p.z);
+        if (box.distanceToPoint(point) < 9) return true;
+        return t.style.family === "metro"
+          && (pair({ t, e: q }) || (t.id.startsWith("tymc-A-") && q.spec?.code === "A1"))
+          && new T.Box3().setFromObject(g).distanceToPoint(point) < 9; });
       if (!e) continue;
       if (once === 0) return true;
       if (once) once = 0;
       const t0 = performance.now(), job = { sc, t, e, g, line: lineOf(t, e), undo: [], add(m) { g.add(m); m.updateMatrixWorld(true); job.undo.push(() => { g.remove(m); m.geometry.dispose(); m.material.dispose(); }); } };
       jobs.set(g, job); const own = riders(job); if (own.length) (t.riders135 ??= [])[e === t.style.to ? 1 : 0] = own; const ug = t.kind(e.s) === 2, fam = t.style.family; let ok = false;
-      try { if (fam === "tra") ok = ug ? underTra(job) : overTra(job); else if (fam === "hsr") ok = ug ? underHsr(job) : overHsr(job); else if (fam === "forest") ok = forest(job); else if (!ug && (fam === "metro" || fam === "rubber")) ok = overMetro(job); } catch (err) { tear(job); throw err; }
+      try { if (fam === "tra") ok = ug ? underTra(job) : overTra(job); else if (fam === "hsr") ok = ug ? underHsr(job) : overHsr(job); else if (fam === "forest") ok = forest(job); else if ((!ug && (fam === "metro" || fam === "rubber")) || pair(job)) ok = overMetro(job); if (fam === "metro" || fam === "tram") companion(job); } catch (err) { tear(job); throw err; }
       S.list.push(job.log = { at: e.spec?.name, kind: fam + (ug ? "地下" : ""), ok, ms: Math.round(performance.now() - t0), ...job.info }); if (S.list.length > 8) S.list.shift();
     }
   }

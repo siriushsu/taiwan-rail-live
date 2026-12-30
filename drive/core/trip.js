@@ -5,6 +5,8 @@ import { createSafety, override } from './safety.js';
 import { createPace, pacing } from './pace.js';
 import { createComfort } from './comfort.js';
 import { share } from './takeover.js';
+import { nearestCrossing, overTurnout } from './track-sound.js';
+import { SHUT } from './stopping.js';
 
 export const LEAD = 10;      // 第一站：開車前幾秒坐上車。關門與等號訊本來就比較久的，再多幾秒
 const DOOR = 3;              // 開門、關門各幾秒
@@ -218,13 +220,19 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
   // 現在輪到司機做的那一件
   function todo() {
     if (auto) return null;
+    if (phase === 'stopped' && SHUT.test(legs[cur].to)) return null;
     if (phase === 'stopped') return work.open !== 'guard' && !asked && parked() ? work.open : null;
     if (phase === 'dwell') return work.close === 'close' && due() ? 'close' : null;
     return guard === 'ready' && !replied ? 'answer' : null;
   }
   // 現在（或下一次）開門的是哪一側
   // 月台在哪一邊是照行進方向記的；林鐵倒退開的那一段駕駛室朝後，左右要對調
-  const side = () => { const v = line.track.stations[legs[cur].legIndex + (started || arrived ? 1 : 0)]?.side ?? null; return legs[cur].reverse ? { left: 'right', right: 'left' }[v] ?? v : v; };
+  const side = () => {
+    const station = line.track.stations[legs[cur].legIndex + (started || arrived ? 1 : 0)];
+    if (!station || SHUT.test(station.name)) return null;
+    const v = station.side ?? null;
+    return legs[cur].reverse ? { left: 'right', right: 'left' }[v] ?? v : v;
+  };
   // 車窗頁還沒換段時，換算成它那一段的里程
   function onPage() {
     let x = s;
@@ -326,6 +334,12 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
       if (leg.turn && phase === 'stopped' && rest > 2 && off <= reach) {
         enter(cur + 1);
         turned();
+      } else if (SHUT.test(leg.to)) {
+        // 分道或號誌站沒有客運月台。停穩後結束單段任務，或關著門繼續下段。
+        if (parked() || settled()) {
+          if (last()) { phase = 'finished'; arrived = true; }
+          else { enter(cur + 1); phase = 'running'; }
+        }
       } else if (parked()) {
         if (show && !hasty && rest < SETTLE + LOOK) return;   // 留一點時間看停得準不準
         if (final() ? rest >= SETTLE + (Math.abs(off) > tolerance ? NUDGE : LOOK) : work.open === 'guard' ? rest >= SETTLE + (Math.abs(off) > tolerance ? NUDGE : show && hasty ? 0 : LOOK) : auto || asked && (work.open === 'open' || timer >= LOOK)) openDoors();
@@ -397,7 +411,7 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
   function back() {
     if (kept.s === undefined) {
       phase = 'dwell';
-      if (legs[cur - 1]?.turn) turned();
+      if (legs[cur - 1]?.turn || SHUT.test(legs[cur].from)) turned();
       return;
     }
     ({ s, late } = kept);
@@ -422,7 +436,7 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
 
   /** 每格一次，dt 是真實秒；bare：下一段沿線還沒備好。回傳給車窗頁的位置、車速與車門 */
   function frame(dt, bare = false) {
-    if (phase === 'loading') { if (kept) back(); else if (config.midway) join(); else phase = 'dwell'; }
+    if (phase === 'loading') { if (kept) back(); else if (config.midway) join(); else if (SHUT.test(legs[cur].from)) turned(); else phase = 'dwell'; }
     if (frozen && (phase === 'stopped' || agape && phase === 'dwell')) {   // 在看重播，或開著門在交班：時刻與成績都停在這一刻，只有停穩多久照算，看完馬上開門
       rest += dt; timer += dt;
       snap = { ...snap, dt: 0, scale: 0, input: { ...input }, act: todo() };
@@ -451,6 +465,9 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
     if (past) backing = true;
     else if (phase !== 'running' && phase !== 'stopped') backing = false;
     const home = backing && (toStop() > -0.6 - st.v * st.v || (st.v === 0 && toStop() >= -reach)), fast = backing && Math.abs(st.v) > 0.9;   // 倒車每小時 3 公里上下
+    // 標準：停過頭切後退倒回去，車子自己壓在倒車上限以下，越近越慢；停在哪還是自己煞。實車不幫
+    const rear = assist === 'standard' && safe?.backKmh && input.reverser < 0 && legs[cur].stops && !legs[cur].turn && !legs[cur].reverse && toStop() < 0 ? Math.min(safe.backKmh - 1, 4 - toStop() / 4) / 3.6 : null, quick = rear !== null && Math.abs(st.v) > rear + 0.1;
+    if (rear !== null) { cmd.power = Math.min(cmd.power || 0, 0.4) * clamp((rear - Math.abs(st.v)) / 0.4, 0, 1); cmd.holdKmh = null; }
     // 上手停短了：按住前進就用走路的速度挪過去，放開就停，到停車點自己停住
     if (!own || !legs[cur].stops || legs[cur].turn || !/running|stopped/.test(phase)) creeping = false;
     else if (phase === 'stopped' && !backing) creeping = toStop() > 0 && toStop() < CREEP;
@@ -471,7 +488,7 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
     env.power = safe?.powered !== false;
     train.step(shut ? h : dt, {
       ...cmd, reverser: heading, power: shut && !over && !home && !fast ? Math.min(cmd.power, backing ? 0.4 : 1) : 0, holdKmh: shut && !over ? cmd.holdKmh : null,
-      brake: held || over ? Math.max(cmd.brake || 0, PARK) : fast ? Math.max(cmd.brake || 0, 0.3) : cmd.brake,
+      brake: held || over ? Math.max(cmd.brake || 0, PARK) : fast || quick ? Math.max(cmd.brake || 0, 0.3) : cmd.brake,
     }, env);
     s += st.s - odo;
     odo = st.s;
@@ -483,7 +500,7 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
     else if (lost) for (const l of legs.slice(arrived ? cur + 1 : cur)) { l.dep += h * lost; l.arr += h * lost; }
     for (const z of incidents.slow) if (!z.done && z.leg === cur && snap.m > z.b - 5) { z.done = true; excused += z.cost; }   // 慢行到停車點為止的，停妥前就要算
     // 車頭壓過道岔；換線那一格里程會跳，不算
-    if (snap.m > was && snap.m - was < 40 && line.track.turnouts.some((x) => x.m > was && x.m <= snap.m)) emit('turnout');
+    if (overTurnout(line.track.turnouts, was, snap.m)) emit('turnout');
     was = snap.m;
     if (snap.slip > 0.3 !== slipping && (slipping = !slipping)) emit('slip');
     if (snap.slide > 0.3 !== sliding && (sliding = !sliding)) emit('slide');
@@ -495,13 +512,6 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
   function limits({ now, next }) {
     const top = Math.min(now, vehicle.vmaxKmh), then = next && Math.min(next.kmh, vehicle.vmaxKmh);
     return { now: top, next: next && then !== top ? { ...next, kmh: then } : null };
-  }
-
-  // 最近的平交道還有幾公尺，負的是過去了。輕軌的路口沒有警報機
-  function crossing(m) {
-    let near = null;
-    if (line.blocks.system !== 'sight') for (const c of line.track.crossings ?? []) if (Math.abs(c.m - m) < Math.abs(near ?? 300)) near = c.m - m;
-    return near;
   }
 
   function shoot(h, sky) {
@@ -527,7 +537,7 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
       // 方向該放哪邊：1 前進、-1 後退；自動換向時是 0
       need: auto ? 0 : (leg.reverse ? -1 : 1) * (leg.stops && !leg.turn && g.stopB - s < -reach ? -1 : 1),
       doors, doorSide: side(), held, taking: taking > 0,
-      grade: track.grade(m - 20, m + 20), bend, radius: Math.abs(bend) > 1e-5 ? 1 / Math.abs(bend) : null, tunnel, bridge: track.bridge(m), crossing: crossing(m),
+      grade: track.grade(m - 20, m + 20), bend, radius: Math.abs(bend) > 1e-5 ? 1 / Math.abs(bend) : null, tunnel, bridge: track.bridge(m), crossing: nearestCrossing(track.crossings, m, blocks.system),
       rain, wet: rain > 0 && !tunnel, night: !!sky.night,
     };
     now.safety = safe = safety.update(h, now);
@@ -571,7 +581,7 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
       closeDoors();
       return null;
     }
-    if (phase !== 'stopped' || !legs[cur].stops || legs[cur].turn) return 'moving';
+    if (phase !== 'stopped' || !legs[cur].stops || legs[cur].turn || SHUT.test(legs[cur].to)) return 'moving';
     if (Math.abs(toStop()) > reach) return toStop() > 0 ? 'short' : 'over';
     if (!asked) { asked = true; timer = 0; }             // 停穩了才開，坡道上車速碰到 0 那一瞬間不算
     return null;

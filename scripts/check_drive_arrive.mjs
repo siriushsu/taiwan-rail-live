@@ -48,12 +48,13 @@ async function ride({ dirId = GO, car = CAR, from = 10, n = 2, press = 0, assist
   log.film = (x, v) => { const { leg, t } = trip.snap; if (x != null) (films[leg.index] ??= []).push([real - stop, x, v, t]); };
   const emit = (type, data = {}) => { score?.event(type, data); arrive?.event(type, data); if (type === 'finish') { log('成績頁'); ended = true; } if (type === 'doors' && data.state === 'closing') log('關門'); if (type === 'closed') stop = null; };
   const trip = createTrip({ vehicle, run, lines, config, controls: { input, notch: {} }, weather: () => ({ rain: 0, night: false }), emit });
-  score = createScore({ assist, run: { tolerance: trip.tolerance, legs: run.legs.map((l, i) => ({ ...l, legIndex: i })) } });
+  const scored = { assist, run: { tolerance: trip.tolerance, legs: run.legs.map((l, i) => ({ ...l, legIndex: i })) } };
+  score = createScore(scored);
   arrive = createArrive({ berth: () => win.berth, assist, pedals: !lever, camera, tolerance: trip.tolerance, daily, froze: score.froze, hurry: () => trip.hurry(), sound: (tone) => sounds.push(tone), page: null,
     ticket: { show(x) { cards.push({ ...x, leg: trip.snap.leg.index, after: real - (stop ?? real) }); log('牌', x.tone); }, hide() {}, destroy() {} } });
   const page = (k) => { const l = run.legs[k], t = lines.find((x) => k >= x.first && k <= x.last).track.legs[l.legIndex]; return { ...t, start: t.stopA }; };
   trip.paged(page(0));
-  const me = { trip, arrive, win, input, marks, get real() { return real; }, get since() { return stop === null ? null : real - stop; }, wait: 0 };
+  const me = { trip, arrive, win, input, marks, again: () => createScore({ ...scored, from: JSON.parse(JSON.stringify(score.save())) }).result(), get real() { return real; }, get since() { return stop === null ? null : real - stop; }, wait: 0 };
   for (let f = 0; f < (service ? 2400 : 1500) / DT && !ended; f++) {   // 照時刻表開的，六站表定就要 26 分
     real += DT;
     trip.freeze(arrive.replaying);                         // 跟 drive/main.js 一樣
@@ -146,6 +147,11 @@ await check('快停好時按緊急，停短了再補位', { each({ input }, s) {
 });
 await check('按著緊急停進範圍裡', { assist: 'standard', lever: LEVER, each({ input }, s) { if (s.leg.index === 0 && /running|stopped/.test(s.phase) && s.toStop < 0.9) input.emergency = true; } }, (r, ok) => { once(r, ok); ok('只出牌', !r.say(0) && !r.films[0]); });
 await check('標準級停過頭 3 公尺，倒回來', { assist: 'standard', car: 'emu900', dirId: 'tra-west-south-a', from: 20, lever: { long: 3.4 } }, (r, ok) => { ok('停在範圍內才切，只播一次', /^in (ruler )?doors 上下車 關$/.test(r.say(0)) && r.marks.filter((x) => x[1] === 0 && x[2] === 'in').length === 1); ok('倒回來那一段也播', r.films[0].some((x) => x[1] < -3) && near(r.films[0].at(-1)[1], -r.cards[0].error, 0.03)); ok('一站一張', r.cards.length === 2); });
+let cuts = 0, off = null;
+await check('晚到，每半秒中斷一次再接回來算成績', { idle: 45, each: ({ again }, s) => {
+  if (Math.round(s.t / DT) % Math.round(0.5 / DT) || off) return;
+  try { const { stops } = again(); cuts++; if (s.phase === 'stopped' && s.leg.index === 0 && stops.length && !(stops[0].scores.time < 100)) off = '沒算到晚到'; } catch (e) { off = `${s.phase} 剩 ${s.toStop.toFixed(1)} m：${e.message}`; }
+} }, (r, ok) => ok(`接了 ${cuts} 次，${off}`, cuts > 100 && !off));
 let stood = 0;
 await check('停在月台外等紅燈，再開進去', { assist: 'standard', lever: LEVER, each({ input }, s) { if (s.leg.index === 1 && s.phase !== 'closing' && s.toStop < 160 && stood++ < 2400) Object.assign(input, { power: 0, brake: 0.8 }); else if (stood >= 2400 && s.leg.index === 1 && s.phase === 'stopped' && s.toStop > 20) Object.assign(input, { power: 0.6, brake: 0 }); } }, (r, ok) => { once(r, ok); ok('月台外停住的時候不切', r.marks.filter((x) => x[1] === 1 && x[2] === 'in').length === 1 && r.films[1].at(-1)[1] < 1); film(r, ok, 1); });
 let moved = false, going = false;

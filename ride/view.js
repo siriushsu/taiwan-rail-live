@@ -13,7 +13,8 @@
     return;
   }
   const q = new URLSearchParams({ ...shared, ...settings[group], line });
-  for (const key of ['stop','tw1at','tw1lat','tw1lon','tw1wx',...(input.has('drive') ? ['drive','unit','at'] : [])]) {
+  if (line === 'mrt-R-b' && input.get('beitouStart') === '1') q.set('beitouStart', '1');
+  for (const key of ['stop','tw1at','tw1lat','tw1lon','tw1wx',...(input.has('drive') ? ['drive','guestStops','unit','at'] : [])]) {
     if (input.has(key)) q.set(key, input.get(key));
   }
   if (input.get('view') === 'salon') q.set('view', 'salon');

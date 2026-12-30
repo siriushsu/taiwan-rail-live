@@ -15,16 +15,23 @@ export const KNOWN = {
 const chain = (level, first, ...rest) => [{ clip: first, level }, ...rest.map(clip => ({ clip, level: [] }))]
 const shift = (level, d) => level.map(([v, x]) => [v, x + d])   // 整張表加幾 dB
 const at = (clip, gain = 0, hit) => ({ clip, gain, hit })
+// 台鐵月台錄到的排氣聲只取氣流質地，時機和強弱由各車煞車缸壓力決定。
 const TRACK = { joint: at('tra-joint'), turnout: at('puyuma-turnout') }, PASS = at('tra-pass', -1)
 const DOORS = { doorOpen: at('emu700-doors', -8, 0), doorClose: at('emu700-doors', -8, 1) }, CABIN = { room: { clip: 'emu700-room', level: -35 }, open: { clip: 'emu700-open', level: -33 } }
 
 // 早期的電聯車與推拉式：滾動借莒光號客車（14～17 m/s）與通勤電聯車，兩支的車型都未確認
 const COACH = [[0, -38], [4, -37], [8, -34.4], [12, -32], [16, -30], [20, -28.3], [24, -26.8], [29, -25.4]], COACHT = [[0, -33.5], [4, -32.7], [8, -30.3], [12, -28.1], [16, -26.3], [20, -24.8], [24, -23.5], [29, -22.4]]
 const coach = { roll: chain(COACH, 'tra-coach-roll', 'tra-roll'), tunnel: chain(COACHT, 'tra-coach-tunnel', 'tra-roll'), ...CABIN, pass: PASS,
-  shots: { ...TRACK, turnout: at('tra-coach-turnout', -5), release: at('airbrake-release'), brakeSqueal: at('brake-squeal', -4) } }
+  shots: { ...TRACK, turnout: at('tra-coach-turnout', -5), release: at('tra-vent', -1), brakeSqueal: at('brake-squeal', -4) } }
 // 通勤電聯車：滾動的車型未確認；停站與車門是 EMU700
 const LOCAL = [[0, -38.2], [2, -37.9], [4, -37], [6, -35.8], [8, -34.6], [10, -33.3], [12, -32.2], [14, -31.1], [16, -30.1], [18, -29.2], [20, -28.4], [22, -27.6], [24, -26.9], [26, -26.2], [27.5, -25.8]]
-const local = { roll: chain(LOCAL, 'tra-roll'), ...CABIN, pass: PASS, shots: { ...DOORS, ...TRACK, release: at('airbrake-release') } }
+const local = { roll: chain(LOCAL, 'tra-roll'), ...CABIN, pass: PASS, shots: { ...DOORS, ...TRACK, release: at('tra-vent', -1) } }
+// EM527 機電更新車。出力、電軔錄音只覆蓋能辨識齒輪音高的車速，其餘交給原本的合成器。
+const em527 = {
+  roll: chain(LOCAL, 'emu500-roll-bysa'), motor: [at('emu500-up-bysa'), at('emu500-down-bysa')],
+  room: { clip: 'emu500-room-bysa', level: -35 }, open: { clip: 'emu500-open-bysa', level: -33 }, pass: PASS,
+  shots: { ...TRACK, release: at('tra-vent', -1), doorOpen: at('emu500-doors-bysa', -8, 0), doorClose: at('emu500-doors-bysa', -8, 1) },
+}
 // EMU800：滾動、馬達、開門停站、開門的滴聲是同一趟車的錄音（車型從聲音認的）；關門與空調借 EMU700。d 是給 EMU900 小幾 dB
 const NEW = [[0, -30.5], [4, -30.2], [8, -29], [12, -28.4], [16, -28.2], [20, -27.4], [24, -26.3], [28, -25.2]]
 const fresh = d => ({ roll: chain(shift(NEW, d), 'emu800-roll-1', 'emu800-roll-2', 'emu800-roll-fast'), room: { clip: 'emu700-room', level: -32 + d }, open: { clip: 'emu800-open', level: -31 + d }, pass: PASS, shots: { ...DOORS, ...TRACK, doorOpen: at('emu800-doors', -1, 0) } })
@@ -53,10 +60,10 @@ export const CAR = {
   emu100: { ...old, bank: coach, drive: phase, gear: 4.2, bull: 76, fan: -30, tread: true, horn: air(330, 392) },
   emu200: { ...old, bank: coach, drive: chopper(300, -3), bull: 82 }, emu300: { ...old, bank: coach, drive: phase },
   emu400: { ...old, bank: local, drive: chopper(240, -2), bull: 86 }, emu1200: { ...old, bank: coach, drive: chopper(420, -4), bull: 84 },
-  emu500: { bank: local, drive: inverter([[12, 800], [30, [800, 1250]], [50, 27], [70, 9], [999, 1]], { rub: 0.3 }), pump: 'piston' },
+  emu500: { bank: em527, drive: inverter([[12, 800], [30, [800, 1250]], [50, 27], [70, 9], [999, 1]], { trim: -9, rub: 0.3 }), pump: 'piston' },
   // EMU600 的齒數是推定：那段通勤電聯車錄音的音高合 101:17，其他有公開齒輪比的車型都對不上
   emu600: { bank: local, drive: inverter([[9, [510, 630]], [22, [540, 640]], [40, 21], [56, 15], [72, 9], [999, 1]], { trim: -2, rub: 0.3, regen: { modes: [[16, [540, 640], -14], [60, 19, -10], [140, 1, 5], [999, 1, -13]] } }), wheel: 0.857, gear: 101 / 17, bull: 101 },
-  emu700: { bank: local, drive: inverter([[14, [510, 690]], [30, [560, 720]], [48, 15], [66, 9], [999, 1]], { trim: 2, rub: 0.3 }) },
+  emu700: { bank: { ...local, shots: { ...local.shots, spring: at('emu700-spring', -7) } }, drive: inverter([[14, [510, 690]], [30, [560, 720]], [48, 15], [66, 9], [999, 1]], { trim: 2, rub: 0.3 }) },
   emu800: { bank: { ...fresh(0), motor: [at('emu800-up', 2), at('emu800-down-hi', 3), at('emu800-down-lo', 2.5)] }, drive: modern(48, [563, 547], -40, [...HUMS, [7, -36, 19, 24, 0.2], [7, -40, 25, 33, 0.2]]), whirr: [[32.6, -52, 0, 2]] },
   emu900: { bank: fresh(-1), drive: modern(46, 1250, -44), whirr: [[42.9, -57, 0, 3]], fan: -36 },
   emu3000: { bank: tilting(-1.5), drive: modern(60, 1800, -47, [], { spread: 0.1 }), whirr: [[35.5, -60, 0, 3]], fan: -36, horn: air(370, 440) },

@@ -141,7 +141,7 @@ function runtime(model,q,done,fail,feed,road,pathOf){
   return Object.assign(n,{next23:target.b.name,following23:names[1],last23:destination,leg23:l,clock:u=>motion(l,u),duration:l.run,reverse23:l.reverse})
  }
  function voice({route,book,calls,step:l}){
-  // 平鎮、枋野、新馬沒有錄音：不交給車包，當成不念
+  // 枋野、新馬沒有錄音：不交給車包，當成不念
   const announce=book.announce?.filter(x=>x.file&&x.leg===l.leg&&l.b.stop&&!(route.id===entry.line&&skip.has(l.leg)))
   // 離站時念下一個停靠站，中間通過的站不算；從通過站開出不念。
   const to=l.a.stop&&calling(l)

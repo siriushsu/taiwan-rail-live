@@ -33,8 +33,11 @@ const SOURCES = [
   { id: 'ntmetro', name: '新北捷運(三鶯/淡海/安坑/環狀)', url: 'https://www.ntmetro.com.tw/basic/?node=10003', render: 'fetch' },
   { id: 'trtc', name: '台北捷運', url: 'https://www.metro.taipei/', render: 'browser' },
   { id: 'krtc', name: '高雄捷運(含輕軌)', url: 'https://www.krtc.com.tw/', render: 'browser' },
+  // 高捷首頁只露出少數幾則,營運調整(跨年延駛、輕軌提早發車)發在「活動訊息」;中捷的發在「新聞稿」,不在「最新消息」。
+  { id: 'krtc-events', name: '高雄捷運活動訊息', url: 'https://www.krtc.com.tw/Information/events', render: 'browser' },
   { id: 'tymc', name: '桃園機捷', url: 'https://www.tymetro.com.tw/tymetro-new/tw/index.php', render: 'browser' },
   { id: 'tmrt', name: '台中捷運', url: 'https://www.tmrt.com.tw/announcement/latest-news', render: 'fetch' },
+  { id: 'tmrt-press', name: '台中捷運新聞稿', url: 'https://www.tmrt.com.tw/announcement/draft-news', render: 'fetch', dateFirst: true },
   // 企劃處觀光類活動(單日郵輪式列車行程/觀光列車/國際鐵道觀光交流)不算涵蓋在這份列表裡:
   // 這三個詞在頁面上只以固定導覽選單連結出現(其中「國際鐵道觀光交流」還有部分包在 HTML
   // 註解裡,根本不會渲染),不在 extractItems() 真正抽出的公告內容裡(2026-09-04 實測 10
@@ -246,12 +249,15 @@ function isDateLine(s) {
 // 故另立子字串判準:命中的行是頁尾樣板,它後面那個日期不屬於任何公告 → 整則丟掉。
 const CHROME_RE = /版權所有|all rights reserved|©|網站最後更版|最後更新|更新日期|本頁產生時間|資料更新時間|瀏覽人次|到訪人次|累計人次/i;
 
-function extractItems(text) {
+// dateFirst:日期寫在標題前面的列表(中捷新聞稿),標題往後找;照預設往前找會配到下一則的日期、漏掉最後一則。
+function extractItems(text, dateFirst) {
   const lines = text.split('\n').map(t => t.trim()).filter(t => t.length > 1);
   const out = [];
   for (let i = 0; i < lines.length; i++) {
     if (!isDateLine(lines[i])) continue;
-    for (let j = i - 1; j >= Math.max(0, i - 3); j--) {
+    for (let n = 1; n <= 3; n++) {
+      const j = dateFirst ? i + n : i - n;
+      if (j < 0 || j >= lines.length) break;
       if (DATE_RE.test(lines[j]) || NOISE_RE.test(lines[j]) || lines[j].length < 6) continue;
       // 最近的候選標題就是標題。它若是頁尾樣板,代表這個日期長在頁尾區塊裡,
       // 再往前找只會撈到地址、電話等另一種雜訊 → 直接放棄這個日期行。
@@ -283,7 +289,7 @@ async function probeNews() {
           const r = await fetch(src.url, { headers: { 'user-agent': UA, 'accept-language': 'zh-TW,zh;q=0.9' },
             redirect: 'follow', signal: AbortSignal.timeout(45000) });
           if (!r.ok) throw new Error(`HTTP ${r.status}`);
-          items = extractItems(stripHtml(await r.text()));
+          items = extractItems(stripHtml(await r.text()), src.dateFirst);
         }
       } catch (e) { report.news.errors.push({ id: src.id, name: src.name, error: String(e.message || e) }); continue; }
       // 抓到 0 則多半是網站改版或被擋,不是「今天沒消息」——當成探針故障回報,不要靜靜地漏掉

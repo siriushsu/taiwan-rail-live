@@ -51,7 +51,7 @@ export const KIND = {
     ...DIESEL, ...V12, engine: -22, tone: [[70, 0.015, 1, 0.9], [140, 0.011, 0.8, 1], [260, 0.006, 0.6, 0.5]], wheel: 0.71, bull: 46, base: 1.6, mesh: -46, roll: -27, wind: -60, tread: true, auto: true, heavy: true, pump: 'piston', joint: [10, 0.08], flange: -33, horn: air(311, 415), guard: 'whistle',
     seats: { ...V12.seats, salon: { squeal: -28 } },   // 車廂裡的錄音過彎幾乎沒有尖叫
     // 客車車廂裡錄的那支車速定不出來，照音量表變大小
-    bank: { roll: roll([[0, -48], [1, -42], [2.5, -37], [5.5, -32.5], [9.7, -29]], 'afr-coach'), engine: v12, shots: { ...AIR, squeal: { clip: 'afr-squeal', gain: 3 }, horn: 'afr-horn', spit: 'afr-spit' } },
+    bank: { roll: roll([[0, -48], [1, -42], [2.5, -37], [5.5, -32.5], [9.7, -29]], 'afr-coach'), engine: v12, shots: { ...AIR, joint: { clip: 'afr-rattle', gain: -7 }, squeal: { clip: 'afr-squeal', gain: 3 }, horn: 'afr-horn', spit: 'afr-spit' } },
   },
 }
 
@@ -59,7 +59,7 @@ export const CAR = {
   dr1000: { bank: { ...RAILCAR, aux: [{ clip: 'dr1000-gen', gain: -5 }] } }, dr2700: { idle: 580, mesh: -44, engine: -22.5 }, dr2800: { bank: DMU, joint: [25, 0.02] }, dr3000: {}, dr3100: { engine: -24.5 },
   e100: { drive: { ...phase, trim: 6 }, bull: 84 }, e200: {}, e300: { bull: 76 }, e400: { bull: 72 },
   // 汽笛 402 Hz 是從 E500 牽引的列車錄音量的；不設踏面煞車，閘瓦的尖叫也拿掉
-  e500: { drive: inverter([[22, 520], [38, 15], [54, 9], [72, 5], [999, 1]], { trim: -1 }), bull: 90, fan: -31, tread: false, auto: false, pump: 'screw', horn: air(402), bank: { ...COACH, shots: { ...COACH.shots, brakeSqueal: [] } } },
+  e500: { drive: inverter([[22, 520], [38, 15], [54, 9], [72, 5], [999, 1]], { trim: -1 }), bull: 90, fan: -31, tread: false, auto: false, pump: 'screw', horn: air(402), bank: { ...COACH, shots: { ...COACH.shots, horn: { clip: 'e500-horn', gain: 5.5 }, brakeSqueal: [] } } },
   // 怠速只有 275 轉，照 0.75 算會慢得像慢轉的錄音帶
   r20: { ...emd([0.85, -13], [0.75, -15], [1, -10]), idle: 275, engine: -22, horn: air(262, 330, 392) }, r100: { ...emd([0.75, -13], [0.75, -15], [1, -10]), engine: -22 },
   r200: { idle: 600, wall: 900, engine: -25, roots: 0, whine: 30, drive: inverter([[26, 500], [48, 11], [68, 5], [999, 1]], { trim: -4 }), motor: -44.5, horn: air(311, 370, 494) },

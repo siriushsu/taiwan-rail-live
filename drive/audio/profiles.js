@@ -19,5 +19,7 @@ export function profileFor(vehicle = {}) {
   const { id, kind, system, vmaxKmh = 100, lengthM = 20, cars = 1 } = vehicle, twin = SAME[id] || id
   const p = { ...COMMON, ...(KIND[kind] || KIND.emu), ...KNOWN[twin], ...CAR[twin], ...CAR[id] }
   const own = axles(clamp(lengthM / cars, 8, 25), p.base)
-  return { tunnel: +(kind === 'metro'), platformBell: system === 'tra' || system === 'hsr', ...p, ref: vmaxKmh / 3.6, axles: p.axles || own, coachAxles: p.coach && own }
+  // 車長開始關門時的遊戲提示，台鐵與高鐵共用合成鈴聲。
+  const platformBell = !vehicle.freight && (system === 'tra' || system === 'thsr')
+  return { tunnel: +(kind === 'metro'), platformBell, ...p, ref: vmaxKmh / 3.6, axles: p.axles || own, coachAxles: p.coach && own }
 }

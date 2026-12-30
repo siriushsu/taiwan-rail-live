@@ -97,7 +97,7 @@ function pour(renderer, r, to, boxes) {
   if (r.fine) {
     for (const k of on) gl.disable(gl[k]);
     renderer.state.buffers.color.setMask(true);
-    gl.useProgram(r.program);
+    renderer.state.useProgram(r.program);
     gl.bindVertexArray(null);
     r.shift ??= gl.getUniformLocation(r.program, "shift");
     for (const [x, y, w, h, dx = 0, dy = 0] of boxes) {
@@ -107,7 +107,9 @@ function pour(renderer, r, to, boxes) {
     }
     renderer.getCurrentViewport({ copy: (v) => gl.viewport(v.x, v.y, v.z, v.w) });
     gl.bindVertexArray(array);
-    gl.useProgram(program);
+    // 站間換景時 Three.js 可能已釋放上一個著色程式。解除綁定後 WebKit 會
+    // 立即銷毀它，不能再綁回去。兩次切換都透過同一個渲染狀態以免快取錯位。
+    renderer.state.useProgram(program && gl.isProgram(program) ? program : null);
     for (const k of on) gl.enable(gl[k]);
   }
   gl.framebufferTexture2D(gl.DRAW_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0);

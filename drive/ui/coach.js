@@ -207,6 +207,7 @@ export function createCoach(el, { lesson, mission, t = baseT, emit, point = () =
       } else { drawMission(snap); tuck(snap); }
     },
     event(type, data) { run.event(type, data); },
+    honk: (snap, tunnels) => !lesson && run.honk(snap, tunnels),
     status: () => (lesson ? run.state() : run.status()),
     save: () => run.save?.(),
     destroy() { frame(null); root.remove(); },

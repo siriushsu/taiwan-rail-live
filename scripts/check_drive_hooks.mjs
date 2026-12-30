@@ -70,6 +70,12 @@ for (let n = 120; n < 137; n++) for (const [id, plan] of Object.entries(JSON.par
 if (!wet.size) missing.push('水邊的路沒有修正資料：重跑 scripts/ride-roads/wet.mjs --write');
 for (const id of gone) if (wet.has(id)) missing.push(`${id}  水邊的路與林鐵的短橋都改了這一塊，列號會對不上`);
 
+// 小河只畫在細地面圖上，種樹時要另外照 shore/ 避開。少一檔不會報錯，只是那 20 公里的樹又站回水裡。
+for (let n = 120; n < 137; n++) {
+  const file = `runtime/modules/rivers/shore/${n}.json`, tiles = fs.existsSync(path.join(RIDE, file)) ? Object.entries(JSON.parse(read(file))) : [];
+  if (!tiles.length || tiles.some(([id, runs]) => +id.split('_N')[1] >> 4 !== n || runs.reduce((a, b) => a + b, 0) > 640 * 640)) missing.push(`${file}  沒有或不對：重跑 scripts/build_ride_shores.mjs`);
+}
+
 // 下一段少抓到一個檔案時，要丟掉那一份、隔一會再備；停住或留著它，車會永遠不動（真的斷線一次的實測見 12/28）。
 for (const tree of ['all/', 'tra/']) if (!/if\(seekTo\)\{stats\.error=[\s\S]{0,400}?again=performance\.now\(\)[\s\S]{0,120}?await discard\(P\)/.test(read(tree + 'runtime/trip/c15m-ride.mjs'))) missing.push(`${tree}runtime/trip/c15m-ride.mjs  下一段沒備好時沒有重備`);
 for (const tree of ['', 'all/', 'tra/']) if (!/again = performance\.now\(\)[^\n]*\n[^\n]*!window\.N90\.ready\) window\.N90 = null/.test(read(tree + 'runtime/modules/journey/line90.js'))) missing.push(`${tree}runtime/modules/journey/line90.js  下一段沒備好時沒有重備`);
@@ -78,8 +84,8 @@ for (const tree of ['', 'all/', 'tra/']) if (!/again = performance\.now\(\)[^\n]
 const ORDER = [/trip\.install\(/, /if \(q\.has\('drive'\)\) (?:\{\s*)?await script\('[^']*modules\/drive\/drive\.js'\)/, /await boarding;/, /await \(window\.RideDrive\?\.pack \?\? script\)\('\.\.\/packs\/'/];
 for (const file of ['view.js', 'all/view.js', 'tra/view.js']) {
   const text = read(file), at = (file === 'view.js' ? [ORDER[1], ORDER[3]] : ORDER).map(r => text.search(r));
-  // at：從半路接手。其餘兩支本來就收 at，或由行程給起點
-  if (!text.includes(`...(input.has('drive') ? ['drive','unit'${file === 'view.js' ? ",'at'" : ''}] : [])`)) missing.push(`${file}  網址白名單沒有 drive`);
+  // at：從半路接手。其餘兩支本來就收 at，或由行程給起點。guestStops：借別條線的車來開，停車點與開哪幾扇門由遊戲給，只有捷運用得到
+  if (!text.includes(`...(input.has('drive') ? ['drive',${file === 'tra/view.js' ? '' : "'guestStops',"}'unit'${file === 'view.js' ? ",'at'" : ''}] : [])`)) missing.push(`${file}  網址白名單沒有 drive`);
   if (at.some((x, i) => x < 0 || x < at[i - 1])) missing.push(`${file}  drive.js 沒載，或順序不對`);
 }
 

@@ -118,6 +118,9 @@
     return n;
   }
   function wall0(x1, t1, c, skip0) {
+    // 渡線中央不立護牆，最外兩側的橋緣照舊。
+    if (c.p?.spurOuter30) return t1 !== c.p.spurOuter30;
+    if (c.p?.crossing30 || c.p?.inside30 === t1 || c.p?.spurSide30 === t1) return true;
     if (!here) return skip0;
     if (skip0) {
       const onlyNb = c.E === t1 && c.E !== 2 && !(c.g && t1 === c.g.side);

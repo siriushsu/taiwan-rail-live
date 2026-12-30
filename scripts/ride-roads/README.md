@@ -58,6 +58,8 @@ node --max-old-space-size=12000 scripts/ride-roads/wet.mjs <現用圖磚的 tile
   房子的列數不能變，門面資料照列號對；0 是搬到畫不到的地方，不是刪列。
 - 換路會讓後面的列號往後移。`hill-data.js` 的 `hillGone` 用列號點名要拿掉的短橋，同一塊不能兩邊都改，`check_drive_hooks.mjs` 會擋。
 - 河岸邊的房子不墊高：墊格點會把旁邊的河道截斷。種在水裡的樹由 `river93.js` 在種樹時照水位略過。
+- 沒有水位的小河只畫在沿線的細地面圖（`img/*.webp`）上，寬度比 20 公尺一格的地類還窄。`scripts/build_ride_shores.mjs` 把圖上的水讀出來寫進
+  `rivers/shore/*.json`，`river93.js` 種樹時一併略過。細地面圖換版才要重跑，圖磚與河水換版不用。
 
 平面段算完會在輸入資料夾留 `cache-*`，只改高架橋那一段時可以重用。
 同樣的輸入會得到逐位元組相同的輸出。線上目錄名 `roads-<16 碼>` 是全部檔案雜湊再雜湊的前 16 碼。

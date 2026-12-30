@@ -9,13 +9,20 @@
     const v = d?.off?.[k];
     return Number.isFinite(v) ? v : 0;
   };
+  // 只換本車的停點。at() 仍是該站固定月台門及對向列車的基準。
+  const line = q.get("line"), list = q.get("guestStops")?.split(",").map(Number);
+  const guest = q.has("drive") && /^(?:mrt-Y|sanying-LB)-[ab]$/.test(line)
+    && list?.length === data()[line]?.off?.length && list?.every(x => x >= 0 && x <= 75);
+  const head = (id, k) => guest && id === line ? list[k] ?? off(id,k) : off(id,k);
   window.stop90 = {
+    guest,
+    head,
     version: "A17-1217",
     get data() {
       return data();
     },
     // 第 i 段（第 i 站→第 i+1 站）：出發停點 a、到站停點 b（相對各自站點）
-    leg: (id, i) => ({ a: off(id, i), b: off(id, i + 1) }),
+    leg: (id, i) => ({ a: head(id, i), b: head(id, i + 1) }),
     // 第 k 站的車頭停點位移；abs：該方向里程（站點里程＋位移）
     at: off,
     abs: (id, k) => {

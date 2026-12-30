@@ -6,7 +6,7 @@ import { Engine } from './diesel.js'
 import { Steam } from './steam.js'
 import { Bell, Gate, Horn } from './horn.js'
 import { Reply } from './reply.js'
-import { Bed, Shots, Track } from './sampler.js'
+import { Bed, Shots, Track, SHUT } from './sampler.js'
 import { Body, Place, Portal } from './body.js'
 
 const N = 128, HP = Math.PI / 2
@@ -33,6 +33,13 @@ const LAYERS = ['roll', 'motor', 'engine', 'aux', 'steam', 'air', 'gears', 'room
 const SALON = { motor: -2, gears: -12, horn: -8 }, TRAILER = { motor: -20, engine: -18, aux: -18, steam: -18, air: -8, gears: -24, horn: -12, squeal: -20 }
 const ONE = { doorOpen: 0, doorClose: 0, beep: 0, screen: 0, pass: 0 }   // 單發的設定沒寫 hit 時播第 0 聲；其他種類是每一聲都用，隨機挑
 const OUTSIDE = { roll: 1, motor: 3, engine: 1, aux: 1, steam: 1, air: 4, gears: -6, room: -99, horn: 1, joint: 4 }
+
+// 靠月台的那一側較響。立體聲錄音先把較響的聲道換到同側，單聲道也聽得出方向。
+function panDoor(voice, side, lean = 0) {
+  voice.flip = lean * side < 0
+  voice.left = side < 0 ? 1.12 : side > 0 ? .8 : 1
+  voice.right = side > 0 ? 1.12 : side < 0 ? .8 : 1
+}
 
 export class Synth {
   constructor(sr, profile) {
@@ -63,7 +70,7 @@ export class Synth {
       : struck([74, 0.045, 1, 0.9], [151, 0.034, 0.7, 0.8], [318, 0.02, 0.5, 0.4], [790, 0.009, 0.32, 0.36], [2050, 0.004, 0.22, 0.2])
     this.grind = band(720, 0.7); this.screech = [band(2350, 45, 1, 0.6), band(3480, 55, 0.5, 1)]
     this.flange = p.flange ? [band(1950, 38, 1, 0.5), band(3150, 46, 0.5, 1), band(1150, 0.9)] : null
-    this.scrape = band(1500, 1.6); this.grit = band(4200, 0.6)
+    this.scrape = band(1500, 1.6); this.grit = band(4200, 0.6); this.doorAir = band(4200, 0.6)
     this.rain = [new Wide(sr, 1800, 0.5), new Wide(sr, 5400, 0.5)]; this.glass = struck([1650, 0.004, 0.7, 1], [3200, 0.0025, 1, 0.7])
 
     const d = p.drive
@@ -83,7 +90,8 @@ export class Synth {
     this.have = {}; this.tracks = []; this.shots = new Shots(sr); this.knocks = new Shots(sr, 10); this.bedIn = this.deepIn = this.aftIn = this.roomIn = this.cog = 0; this.press = 40; this.aside = 1; this.beat = 0
     this.points = new Shots(sr, 2); this.curves = new Shots(sr, 3); this.shoes = new Shots(sr, 1); this.cues = new Shots(sr, 4); this.meets = new Shots(sr, 2)
     // 每一種單發現在有哪幾聲可以播：[{ clip, hit, gain }]
-    this.book = Object.fromEntries(['doorOpen', 'doorClose', 'joint', 'turnout', 'squeal', 'brakeSqueal', 'beep', 'screen', 'pass'].map(k => [k, []])); this.last = {}
+    this.book = Object.fromEntries(['doorOpen', 'doorClose', 'joint', 'turnout', 'spring', 'squeal', 'brakeSqueal', 'beep', 'screen', 'pass'].map(k => [k, []])); this.last = {}
+    this.bent = false; this.springWait = 0
   }
 
   // 一支素材（prepare 做好的）送到了
@@ -108,7 +116,6 @@ export class Synth {
   set(msg) {
     const { goal } = this, { seat, ear } = goal
     for (const k in msg) if (Number.isFinite(msg[k])) goal[k] = msg[k]   // 濾波器吃到一次 NaN 就再也不會響，壞的數字不收
-    if (this.p.rider) goal.seat = 1
     if (this.fresh || this.age > 0.5 || goal.seat !== seat || Math.abs(goal.ear - ear) > 5) this.settle()   // 停了一陣子才接上、換位子的那一刻，頭上有沒有隧道可能不一樣，不是車開進去的
     this.age = 0
     goal.salon = +(goal.seat === 1); goal.outside = +(goal.seat === 2)
@@ -138,20 +145,29 @@ export class Synth {
   }
   doors(to) {
     const { gears, book } = this
-    if (to !== 'open' && to !== 'closed') { this.shots.cut(); this.cues.cut() }   // 空字串：跳站時只收掉正在響的開關門聲
+    if (to !== 'open' && to !== 'closed') { this.shots.cut(); this.cues.cut(); this.blow = null }   // 空字串：跳站時只收掉正在響的開關門聲
     if (this.p.doors === 'hand') { if (to === 'closing') gears.hit('slam'); return }   // 沒有氣動門的老車：一扇一扇用手關上
     if (to === 'closing') this.play(this.cues, 'beep')
     if (to === 'opening' || to === 'closing') this.play(this.cues, 'screen', 0, 0.12, +(to === 'closing'))
     if (to === 'opening' && !this.play(this.shots, 'doorOpen')) { gears.hit('relay'); this.puff(1, 1.9) }
     else if (to === 'open' && !this.p.bank?.shots?.doorOpen) gears.hit('relay', 1.4)
-    else if (to === 'closing' && !this.play(this.shots, 'doorClose', 3)) { gears.hit('relay'); this.puff(0.8, 1.4) }
+    else if (to === 'closing' && !this.play(this.shots, 'doorClose', SHUT)) { gears.hit('relay'); this.puff(0.8, 1.4) }
     else if (to === 'closed') { if (!book.doorClose.length) gears.hit('contactOut', 0.6); if (!this.p.rider) this.chime.play('doorLamp') }
   }
   // 過道岔：有錄音就播錄音。錄音的節奏改不了，太慢、或上一組還沒播完，就一根軸一根軸敲
   turnout() {
     const { v } = this.now
+    this.spring()
     if (v > 5 && this.book.turnout.length && !this.points.busy) { const x = this.draw('turnout'); this.points.play(x.clip, x.hit, x.gain + 12 * Math.log10(Math.min(1.5, v / 16)), 0, 0.3) }
     else for (const [m, amp] of [[0, 0.6], [6.5, 0.45], [17, 1.5], [17.7, 1.2], [23, 0.6]]) this.marks.push({ at: this.at + m, amp })
+  }
+  // EMU700 空氣彈簧在車廂晃動後充排氣。同一串道岔與連續彎共用一次，間隔是模擬值。
+  spring() {
+    const { v, outside } = this.now
+    if (!this.book.spring.length || this.springWait > 0 || v < 2.5) return
+    const { clip, hit, gain } = this.draw('spring')
+    this.knocks.play(clip, hit, gain - 6 * outside, 0.2, 0.05)
+    this.springWait = 20 + 5 * this.luck.next()
   }
   // 輪子過接縫：有錄音就播錄音，沒有就敲合成的
   knock(amp, ms, delay) {
@@ -170,8 +186,9 @@ export class Synth {
   play(shots, name, shut = 0, tail = 0.12, i = 0) {
     const list = this.book[name]
     if (!list.length) return false
-    const { clip, hit, gain } = list[i % list.length]
-    shots.play(clip, hit, gain, shut && clip.lock ? shut - clip.lock : 0, tail)
+    const { clip, hit, gain, lean } = list[i % list.length]
+    const voice = shots.play(clip, hit, gain, shut && clip.lock ? shut - clip.lock : 0, tail)
+    panDoor(voice, this.goal.doorPan, lean)
     return true
   }
   // 進出隧道。過洞口五公尺左右聲音就換過來，越快換得越急；洞口那一下的大小跟著車速
@@ -187,7 +204,10 @@ export class Synth {
     this.packed += (inside - this.packed) * dt / 0.8
   }
   // 沒有錄音的車門：一股小小的氣流
-  puff(amp, sec) { this.blow = { amp: amp * dB(-38), left: sec, all: sec } }
+  puff(amp, sec) {
+    panDoor(this.doorAir, this.goal.doorPan)
+    this.blow = { amp: amp * dB(-38), left: sec, all: sec }
+  }
 
   render(L, R) {
     if (this.fresh || this.goal.hold) return   // 還沒收到第一包；暫停中，停在原地
@@ -342,6 +362,11 @@ export class Synth {
     this.jolt = goal.jolt
     this.bogie.add(L, R, N)
 
+    if (book.spring.length) {
+      this.springWait -= dt
+      if (now.curve < 1 / 550) this.bent = false
+      else if (!this.bent && now.curve > 1 / 360) { this.bent = true; this.spring() }
+    }
     const wet = 1 - 0.75 * now.wet, tight = clamp((now.curve * 300 - 1) / 1.5) * clamp(v / 2.5) * wet
     if (this.flange) {
       const [low, high, rub] = this.flange, own = book.squeal.length ? 0 : tight
@@ -381,7 +406,7 @@ export class Synth {
   // 對向列車從旁邊過去。meet：對向車頭離耳朵幾公尺，負的是正在通過。L、R：車裡聽到的；x、y：車外錄的，要再隔著車體
   pass(L, R, x, y, dt) {
     const { goal, now, p, a, b, meets, rush } = this, { meet: q, meetV: v, meetLen: len, meetSide: side } = goal, [one] = this.book.pass, k = 1 - Math.exp(-dt / 0.015), far = Math.min(1, 4.5 / goal.meetFar) * dB(-8 * Math.max(0, now.tunnel - this.place.base) - (p.lift || 0) * now.tunnel)   // 隔著月台的車小聲一點；隧道會把它再放大，先扣掉
-    const here = v > 1 && q < 90 && q > -len - 60, force = here ? far * dB(-22) * Math.min(1.6, (v / (1.6 * p.ref)) ** 1.4) * Math.min(1, (v / 25) ** 0.8) : 0
+    const here = v > 1 && q < 90 && q > -len - 60, force = here ? far * dB(p.passing ?? -22) * Math.min(1.6, (v / (1.6 * p.ref)) ** 1.4) * Math.min(1, (v / 25) ** 0.8) : 0
     this.near += ((here ? ramp((34 - q) / 36) * ramp((q + len + 16) / 32) : 0) - this.near) * k
     this.edge += ((here ? ramp((18 - q) / 24) * ramp((q + len + 8) / 24) : 0) - this.edge) * k
     this.nose += ((here ? Math.exp(-Math.abs(q) / Math.max(9, v / 10)) + 0.25 * Math.exp(-Math.abs(q + len) / Math.max(11, v / 10)) : 0) - this.nose) * k
@@ -425,9 +450,9 @@ export class Synth {
     this.via(gears, L, R, was.gears, lv.gears)
     if (blow) {
       const t = blow.left -= N / this.sr
-      this.grit.add(L, R, this.b, N, blow.amp * clamp(t / 0.3) * clamp((blow.all - t) / 0.05))
+      this.doorAir.add(L, R, this.b, N, blow.amp * clamp(t / 0.3) * clamp((blow.all - t) / 0.05))
       if (t < 0) this.blow = null
-    }
+    } else if (this.doorAir.amp) this.doorAir.add(L, R, this.b, N, 0)
   }
 
   weather(L, R, dt) {

@@ -16,7 +16,7 @@
 .ds-rim i:nth-child(4) { top: auto; height: 24px; }
 body:has(> :is(.di, .ds-loading):not(.out)) .ds-note { z-index: 63; }   /* 開場時按返回的提醒 */
 
-.ds-ask { --pt: max(16px, var(--sa-t)); --pb: max(16px, var(--sa-b)); padding: var(--pt) 24px var(--pb); background: rgba(8, 14, 26, .55); }   /* 讓開動態島與下面的橫條 */
+.ds-ask { z-index: 64; --pt: max(16px, var(--sa-t)); --pb: max(16px, var(--sa-b)); padding: var(--pt) 24px var(--pb); background: rgba(8, 14, 26, .55); }   /* 讓開動態島與下面的橫條；開場頁還在的時候也要按得到 */
 .ds-ask section {
   width: min(420px, calc(100vw - 32px)); max-height: calc(100dvh - var(--pt) - var(--pb)); overflow: auto; padding: 18px;
   background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-l); box-shadow: var(--shadow-1);

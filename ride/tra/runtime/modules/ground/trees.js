@@ -207,7 +207,9 @@
       }
     }
   }
+  // 一棵樹旁邊常有好幾段路，要不要收窄都跟原本的樹冠比；拿收過的寬度再比會越縮越扁，最後剩一片。
   function fit(E, N, y, r, h, shrub) {
+    const full = r;
     for (const [x, n, dx, dy, half, a, b] of roads.get(Math.floor(E / 16) + Math.floor(N / 16) * 65536) || []) {
       const t = Math.max(0, Math.min(1, ((E - x) * dx + (N - n) * dy) / (dx * dx + dy * dy || 1)));
       const edge = Math.hypot(E - x - dx * t, N - n - dy * t) - half;
@@ -215,7 +217,7 @@
       if (a !== null) {
         const room = a + (b - a) * t - 1.8 - y;
         if (h <= room) continue;
-        if (edge > r * 0.55) { r = Math.min(r, edge); continue; }
+        if (edge > full * 0.55) { r = Math.min(r, edge); continue; }
         if (room < (shrub ? 0.9 : 2.4)) return null;
         r *= Math.max(0.55, room / h);
         h = room;
@@ -224,7 +226,7 @@
       if (edge < 0.4) return null;
       const reach = edge + (shrub ? 0 : Math.min(0.9, 0.3 * r));
       if (r <= reach) continue;
-      if (reach < 0.45 * r) return null;
+      if (reach < 0.45 * full) return null;
       h *= 0.5 + 0.5 * reach / r;
       r = reach;
     }

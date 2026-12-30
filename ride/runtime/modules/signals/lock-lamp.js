@@ -1,6 +1,6 @@
 // 捷運道岔旁的燈。平常行車看車上的速限，軌道旁只有道岔才有燈，所以站間與進站前都不設號誌機。
 // 高運量是「鎖定燈」：上面黃燈亮＝轉轍器已鎖定、可安全通過，下面綠色 N＝道岔在正位（臺北市捷運工程局《捷運號誌系統實務》4.1.3）。
-// 本線走側線的道岔不在正位，官方圖上沒有這時的字樣，改用只有黃燈的舊式外形。燈下的道岔編號沒有完整資料，不編號。
+// 本線走側線的道岔不在正位，官方圖上沒有這時的字樣，改用只有黃燈的舊式外形。僅在影像能確認牌號處加上編號。
 // 文湖線是四燈號誌機：直行箭頭、右轉箭頭、綠、紅，照中山國中到松山機場之間的現場照片。環狀線沒有查到實物，不畫。
 // 高捷紅線與中捷綠線是兩燈號誌機，立在有道岔的車站月台端與道岔之前。高捷照世運站：兩股中間、下燈綠、白牌、桿中段一只灰箱，只畫高架段（地下段與橘線沒有照片）。
 // 中捷照市政府站：外側欄杆邊、上綠下紅、大遮沿；北屯總站的道岔旁另有橘紅點陣 N 的轉轍指示器。牌上的號碼只查到個別幾座，不寫。
@@ -14,12 +14,33 @@
   // ───────────────────────── 擺在哪裡 ─────────────────────────
   // 分岔在前方的，燈在尖軌旁；從後方併進來的，燈在兩股靠近之前
   const HOME = [[/^krtc-KR-/, "kr"], [/^tmrt-TG-/, "tg"]];
+  // 北投北端的 9A、11A 相隔約 8 m，兩向前窗都能看到兩座燈。
+  // 7B、5B 在南下外側，其餘四座在兩股之間。鄰股有燈，但車輪不觸發鄰股聲響。
+  function beitouLights(t, list, motors) {
+    const north = t.id === 'mrt-R-a' && t.style.from?.spec?.code === 'R22';
+    if (!north && !(t.id === 'mrt-R-b' && t.style.to?.spec?.code === 'R22' && t.style.to.side < 0)) return;
+    const points = window.RideCrossovers?.R22;
+    if (!points) return;
+    const own = new Set();
+    for (const [number, pair] of Object.entries(points)) {
+      const at = pair[north ? 0 : 1], s = at - t.a.s;
+      const other = t.style.neighbors(s, t.style.crossSection(s))
+        .find(q => q.type.way === (north ? '131588139' : '33072375'));
+      const gap = other.delta, outer = number === '7B' || number === '5B';
+      const J = outer ? (north ? gap + 2.3 : -2.3) : gap / 2;
+      list.push({ s, J, number, kind:'two', wall:false });
+      if (number.endsWith(north ? 'A' : 'B')) { own.add(at); motors.push([s, Math.sign(J)]); }
+    }
+    return own;
+  }
   function layout(t) {
     const home = HOME.find(([id]) => id.test(t.id)); if (home) return homes(t, home[1]);
     const rubber = t.style.family === "rubber", list = [], motors = [];
+    const measured = beitouLights(t, list, motors);
     for (const [at, way, , aside] of window.rideSwitches?.[t.id] || []) {
+      if (measured?.has(at)) continue;
       let s = at - t.a.s; if (s < -90 || s > t.style.trackEnd - 60) continue;
-      motors.push(s); if (way < 0) s -= 32;
+      motors.push([s]); if (way < 0) s -= 32;
       for (const e of [t.style.from, t.style.to]) if (Math.abs(s - e.s) < e.cap + 6) s = e.s + (s < e.s ? -1 : 1) * (e.cap + 6);
       const under = t.kind(s) === 2, box = under && !!globalThis.TN1?.box(t, s);
       if (box) s = Math.floor(s / 6) * 6 + 3;   // 明挖段每 6 公尺一根壁柱，燈在兩根中間
@@ -115,20 +136,28 @@
     if (x.kind === "kr" || x.kind === "tg" || x.kind === "dots") return mast(root, t, x);
     const g = x.g = place(root, t, x.s, x.J), [w, h] = SIZE[x.kind], four = x.kind === "four", y = four ? 2.5 : x.wall ? 1.72 : .55 + h / 2, deep = four ? .16 : .24;
     part(g, kit.box, kit.black, 0, y, -deep / 2 - .004, w, h, deep); part(g, kit.plane, kit[x.kind], 0, y, 0, w, h, 1);
+    if (x.number) {
+      const plate = kit[x.number] ??= paint(144, 64, c => {
+        c.fillStyle = '#18191b'; c.fillRect(0, 0, 144, 64);
+        c.fillStyle = '#efd795'; c.textAlign = 'center'; c.font = 'bold 52px Arial';
+        c.fillText(x.number, 72, 51);
+      });
+      part(g, kit.plane, plate, 0, y - h / 2 - .096, .002, .36, .16, 1).name = x.number;
+    }
     for (const v of LENS[x.kind]) part(g, kit.hood, kit.black, 0, y + v, .06, w * .4, w * .4, .12);
     if (x.wall) { part(g, kit.box, kit.black, 0, y - h / 2 - .05, -.12, w * .8, .1, .2); part(g, kit.box, kit.black, -.06, y - h / 2 - .45, -.14, .07, .8, .07); part(g, kit.box, kit.black, -.3, y, -.14, .5, .06, .06); }
     else { const foot = four ? -.35 : -.3, top = y - h / 2; part(g, kit.box, kit.grey, 0, (top + foot) / 2, -.12, .1, top - foot, .1); part(g, kit.box, kit.stone, 0, foot - .1, -.12, .42, .5, .42); }
     x.glow = LIGHT[x.kind].map(([v, c]) => { const m = part(g, kit.plane, kit[c], 0, y + v, .14, 1, 1, 1); m.renderOrder = 6; return m; });
   }
-  // 轉轍器：在沒有第三軌的那一側，兩根桿連到尖軌
-  function motor(root, t, s) {
-    const u = -t.style.thirdSide(s), g = place(root, t, s, 0), under = t.kind(s) === 2, y = under ? -.12 : -.1;
+  // 轉轍器與燈同側，未能辨認實景的地方取沒有第三軌的一側。
+  function motor(root, t, s, side) {
+    const u = side ?? -t.style.thirdSide(s), g = place(root, t, s, 0), under = t.kind(s) === 2, y = under ? -.12 : -.1;
     part(g, kit.box, kit.grey, u * 1.5, y, 0, .42, .2, .84); part(g, kit.box, kit.black, u * 1.5, y + .11, 0, .34, .03, .7); for (const z of [-.16, .16]) part(g, kit.box, kit.black, u * 1, y - .03, z, .66, .035, .05); part(g, kit.box, kit.stone, u * 1.62, y + .02, 1, .3, .24, .3);
   }
 
   function build(sc, t) {
     if (!kit) make(); const root = new T.Group(), plan = layout(t); root.name = "道岔燈";
-    for (const x of plan.list) lamp(root, t, x); for (const s of plan.motors) motor(root, t, s);
+    for (const x of plan.list) lamp(root, t, x); for (const [s, side] of plan.motors) motor(root, t, s, side);
     sc.add(root); root.updateMatrixWorld(true); return { t, root, list: plan.list };
   }
   // 遠處的光暈至少留幾個像素，看得出顏色。過了車頭還要留著，車尾視角看得到燈箱背面

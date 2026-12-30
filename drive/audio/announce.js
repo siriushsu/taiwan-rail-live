@@ -2,6 +2,7 @@
 // 每站有哪些錄音、各句多長寫在 data/announce.json。國英日韓的站名句放在圖磚站，台語、客語與各種提示語在 ./announce/。
 // 車包自己的報站由 drive.js 關掉，這裡播的都接在遊戲的 AudioContext 上。
 import { decode } from './engine.js'
+import { SHUT } from '../core/stopping.js'
 import { lasting } from '../core/trip.js'
 
 export const LANGS = ['zh', 'nan', 'hak', 'en', 'ja', 'ko']   // 照這個順序講，時間不夠就從後面省
@@ -52,7 +53,8 @@ export function remain({ v, a, input = {} }, d, limit, { brake, kind }) {
  * book、player 是給檢查程式換掉用的。
  */
 export function createAnnounce({ legs, lines, vehicle, audio, langs, heard = false, book, player = createPlayer(audio) }) {
-  const stops = k => legs[k].stops && !legs[k].turn
+  // 分道和號誌站不開門。單獨開到這裡結束也不報，直通時報下一個能上下車的站。
+  const stops = k => legs[k].stops && !legs[k].turn && !SHUT.test(legs[k].to)
   const goal = k => { while (k < legs.length && !stops(k)) k++; return k }
   const trackOf = k => lines.find(x => k <= x.last).track, span = k => { const l = trackOf(k).legs[legs[k].legIndex]; return l.stopB - l.stopA }
   const code = k => book?.lines[legs[k]?.dirId]?.[legs[k].legIndex + 1]

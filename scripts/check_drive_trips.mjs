@@ -106,11 +106,11 @@ function person(vehicle, seed) {
 }
 
 // 標準的手：站間照一句話提示（prompt.js）推把手、放掉、煞車，反應慢 0.35 秒；快到站與有事要做的時候交給自動駕駛
-async function listener(vehicle) {
+async function listener(vehicle, task) {
   const stub = () => new Proxy(function () {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => '' : k === 'matches' ? false : stub()), apply: () => stub(), set: () => true });
   globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} }); globalThis.localStorage ??= { getItem: () => null, setItem() {} };
   globalThis.document ??= { documentElement: { dataset: {} }, querySelectorAll: () => [], createElement: stub, addEventListener() {} };
-  const { t } = await load('i18n/index.js'), { createAdvice } = await load('ui/prompt.js'), advice = createAdvice({ simple: false, push: 'down' }), queue = [], nb = vehicle.notches?.brake || 7;
+  const { t } = await load('i18n/index.js'), { createAdvice } = await load('ui/prompt.js'), advice = createAdvice({ simple: false, push: 'down', task }), queue = [], nb = vehicle.notches?.brake || 7;
   let power = 0, brake = 0;
   return (snap, input) => {
     const said = advice(snap);
@@ -126,6 +126,7 @@ async function listener(vehicle) {
     else if (/^tip\.(slow|brake|trim)$/.test(tip)) { power = 0; brake = (to || 2) / nb; }
     if (snap.slip > 0.2) power *= 0.5;
     input.power = power; input.brake = brake;
+    if (tip === 'tip.horn') input.horn = true;
   };
 }
 
@@ -191,7 +192,7 @@ function timeline(now) {
   };
 }
 
-export async function ride(dirId, vehicle, { from = 0, to, service = null, assist = OWN ? 'own' : NOVICE || has('--easy') ? 'easy' : 'standard', mission = null, lesson = null, taken = null, made = null, watch = null, news = [] }) {
+export async function ride(dirId, vehicle, { from = 0, to, service = null, assist = OWN ? 'own' : NOVICE || has('--easy') ? 'easy' : 'standard', mission = null, lesson = null, taken = null, made = null, watch = null, onTurnout = null, news = [] }) {
   const names = (await loadTrack(dirId)).stations.map((x) => x.name), at0 = (x) => (typeof x === 'number' ? x : names.indexOf(x));
   const task0 = (mission ?? lesson)?.config;
   // 課程開門之後還要再開出去，跟頁面一樣多給一站
@@ -202,19 +203,20 @@ export async function ride(dirId, vehicle, { from = 0, to, service = null, assis
   const roll = () => { const spot = n++ % 4; return spot < 2 ? 0.03 : (seed = seed * 16807 % 2147483647) / 2147483647; };
   let incidents = null;
   const simple = !!mission?.config.simple;
-  incidents = has('--surprises') ? disrupt({ run, lines, vehicle, roll }) : simple ? requested({ mission, run, lines })  : enforce(notices, { run, lines, vehicle });
+  incidents = has('--surprises') ? disrupt({ run, lines, vehicle, roll }) : mission ? requested({ mission, run, lines, vehicle }) : enforce(notices, { run, lines, vehicle });
   const planned = has('--surprises') && [incidents.slow.length, incidents.jam.size];
   const input = { power: 0, brake: 1, reverser: 1, emergency: false, holdKmh: null }, bad = [], errors = [];
   let task = mission ? createTracker(mission) : lesson ? createLesson(lesson) : null;
   const mem = { ease: 1 - 0.55 * Math.sqrt(config.weather?.rain ?? WET), wet: (config.weather?.rain ?? WET) > 0 };   // 下雨一開始就輕一點
   const times = has('--times') && timeline(() => trip.time);
   let trip = null, late = 0, finished = null, score = null;
-  const press = OWN ? person(vehicle, seed * 31 + 1009 * (Number(args[args.indexOf('--seed') + 1]) || 1)) : (NOVICE || simple) ? novice(vehicle) : (TOLD && !task0 || mission?.ranked) && await listener(vehicle);       // 踏板的任務，也用照指示按的玩家開
+  const press = OWN ? person(vehicle, seed * 31 + 1009 * (Number(args[args.indexOf('--seed') + 1]) || 1)) : (NOVICE || simple) ? novice(vehicle) : (TOLD && !lesson || mission?.ranked) && await listener(vehicle, !!mission && !mission.ranked);       // 踏板的任務，也用照指示按的玩家開
   sense = 0;
   const start = (config) => createTrip({ vehicle, run, lines, config, controls: { input, notch: {} }, weather: () => ({ rain: config.weather?.rain ?? WET, night: false }), incidents, emit(type, data = {}) {
     task?.event(type, data);
     score?.event(type, data);
     if (times) times(type, data, trip.snap);
+    if (type === 'turnout') onTurnout?.(trip.snap);
     if (has('--log') && /^(slip|slide)$/.test(type)) console.log(`   ${type} ${JSON.stringify(data)} s${Math.round(trip.snap.s)} v${(trip.snap.v * 3.6).toFixed(1)} P${input.power.toFixed(2)} B${input.brake.toFixed(2)} 坡${trip.snap.grade?.toFixed(0)}`);
     if (type === 'slip') { mem.ease = Math.max(0.15, Math.min(mem.ease, input.power) * 0.75); mem.from = trip.snap.v * 3.6; }
     if (lesson) return;
@@ -265,12 +267,13 @@ export async function ride(dirId, vehicle, { from = 0, to, service = null, assis
     top = Math.max(top, snap.v * 3.6);
     snap.friends = greet.update(snap, DT);
     snap.reach = trip.reach;                             // 跟 main.js 一樣每格都給
+    snap.honk = !!mission && !!task.honk(snap, trip.track.tunnels);
     task?.feed(snap);
     score.feed(snap);
     if (lesson && task.state().done) break;
     if (mission && !press) { mem.wait = task.status().wait; obey(mission, snap, input, vehicle, lines[0].track, mem); }
     else if (lesson) learn(task.state(), snap, input, vehicle);
-    else if (press) press(snap, input, score.event);
+    else if (press) { press(snap, input, score.event); if (mission && task.status().wait > 0) { input.power = 0; input.brake = 0.6; } }
     else hand(snap, input, vehicle);
     watch?.(snap, input, { run, lines, vehicle });
     if (lesson && has('--log') && frames % (4 / DT) === 0) { const q = task.state(); console.log(`   ${q.key} s${Math.round(snap.s)} v${(snap.v * 3.6).toFixed(1)} P${input.power.toFixed(2)} B${input.brake.toFixed(2)} ${JSON.stringify(q.view)} ${q.hint ?? ''} ${snap.phase}`); }

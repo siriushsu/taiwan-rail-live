@@ -7,6 +7,33 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {repack} from './patch_ride_third_rail.mjs';
 
+// 原車包在相鄰股心距小於 1.45 m 時整股省略，通過車駛出的最後一段岔尖因而缺軌。
+// 只取站區實際的同向通過線，使用原斷面畫出兩條鋼軌，不疊加第二套橋面、電桿和護欄。
+function drawMerge(trip, sections, rail, bed) {
+  const station = sections[0].s < trip.length / 2 ? 0 : trip.length;
+  const at = s => trip.style.neighbors(s, trip.style.crossSection(s));
+  const pass = at(station).filter(x => x.delta > 2.6 && x.delta < 28);
+  if (pass.length < 3) return;
+  const path = pass[0].path;
+  if (sections.at(-1).s + trip.a.s < path[0][3] || sections[0].s + trip.a.s > path.at(-1)[3]) return;
+  const sides = sections.map(c => at(c.s).find(x => x.path === path));
+  for (let k = 1; k < sections.length; k++) {
+    const a = sides[k - 1], b = sides[k];
+    if (Math.min(Math.abs(a?.delta ?? Infinity), Math.abs(b?.delta ?? Infinity)) >= 1.45) continue;
+    // 車包將重合處（橫距不足 6 cm）併入正線，僅在股心已貼近時接回該點。
+    if ((!a || !b) && Math.abs((a || b).delta) > .2) continue;
+    const pair = [a || sections[k - 1], b || sections[k]];
+    bed.span(pair, [-1.31, -.19], [1.31, -.19], '#efede7');
+    for (const v of [-.7515, .7515]) {
+      rail.span(pair, [v - .034, .002], [v + .034, .002], '#e7e3d6');
+      for (const side of [-1, 1]) {
+        rail.span(pair, [v + side * .038, -.17], [v + side * .038, -.032], '#6d4937');
+        rail.span(pair, [v + side * .038, -.032], [v + side * .034, .002], '#a09482');
+      }
+    }
+  }
+}
+
 // [原本的, 改成的]；有些只在其中一個方向的車包
 const EDITS = [
   ['l=e.at(i),u=e.at(i+10).sub(e.at(i-10)).normalize()', 'road1227=e.through1227??e,l=road1227.at(i),u=road1227.at(i+10).sub(road1227.at(i-10)).normalize()'],
@@ -26,6 +53,10 @@ const EDITS = [
   ['function bindOpening134(trip,original){', 'const hall1227={"thsr-main-a/2":"706622447","thsr-main-a/3":"706622447","thsr-main-b/7":"706622448","thsr-main-b/8":"706622448"},mid1227=(key,q)=>hall1227[key]===String(q.type.way)&&q.delta>1.45;\nfunction bindOpening134(trip,original){'],
 ];
 function fix(src) {
+  const anchor = 't1.push(j)}';
+  const merge = /\n\(function drawMerge\(trip, sections, rail, bed\) \{[\s\S]*?\n\}\)\(t,t1,V,W\);/;
+  assert.equal(src.split(anchor).length, 2, '找不到高鐵軌道斷面');
+  src = src.replace(merge, '').replace(anchor, () => anchor + '\n(' + drawMerge + ')(t,t1,V,W);');
   const way = src.includes('key==="thsr-main-a/2"&&q.s>=28780') ? 'a' : 'b';
   for (const [from, to, only] of EDITS) {
     if (only && only !== way || src.includes(to)) continue;

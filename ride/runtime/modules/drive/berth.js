@@ -5,7 +5,10 @@
   'use strict';
   const w = window, here = document.currentScript.src, load = name => import(new URL(name, here));
   const LITE = matchMedia('(pointer: coarse)').matches, TALL = 390/664;
-  const CELL = .2, BOX = {a:[-14, 24], y:[-.3, 4.9], q:[-3.2, 9.2]};  // 停車點四周要查遮擋的範圍：往車尾、離月台地面、往月台側
+  // 六節車借走環狀線抵達大坪林，頭車越過月台門區，鏡頭要看得到中段上客的車門。
+  const input = new URLSearchParams(location.search);
+  const reach = input.get('line') === 'mrt-Y-b' && +input.get('guestStops')?.split(',').at(-1) > 55 ? 64 : 24;
+  const CELL = .2, BOX = {a:[-14, reach], y:[-.3, 4.9], q:[-3.2, 9.2]};  // 停車點四周要查遮擋的範圍：往車尾、離月台地面、往月台側
   const FADE = .3, MOVE = 1, NEAR = 5;  // NEAR：車離停車點幾公尺換成看得到停車尺的鏡位
   const LATE = Error('換站了');
   const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, k) => a + (b - a)*k, ease = k => k*k*(3 - 2*k);
@@ -58,6 +61,13 @@
     const {far, ...rest} = watch(j);
     await beat(live);
     Object.assign(j.shots, rest, {far, ruler:pick(j, 'ruler', -.1)});
+    // 大坪林的六節借車停在封閉牆邊，車頭旁無法拍到尺。上客區以原班車停點
+    // 作車側對位基準，尺和鏡頭一起往車尾移，仍顯示實際車頭的同一個停車誤差。
+    if (!j.shots.ruler && j.guestLead > 20) {
+      const mark = w.stop90.head(n.id, n.i + 1) - w.stop90.at(n.id, n.i + 1);
+      j.shots.ruler = pick(j, 'ruler', -.1, null, mark);
+      if (j.shots.ruler) ruler.root.matrix.setPosition(j.at(mark, j.edge, j.top, ray));
+    }
     if (!j.shots.in) return '看車進站的位置都被擋住';
     if (!j.shots.ruler) return '停車尺被擋住';
     await beat(live);
@@ -135,7 +145,8 @@
   // 里程算的是車頭。車頭在後面推的時候，先到的是另一頭，比車頭再前面一整列（long）
   function stand(j, n, end, own) {
     const {side, d, h} = end, stop = w.RideDrive.leg.stopB, i = n.i + 1, plat = w.stop90?.platform?.(n.id, i);
-    const long = n.reverse23 ? own.parts.reduce((sum, p) => sum + p.lengthM, 0) : 0, lead = stop + long, from = long + (w.stop90?.at?.(n.id, i) ?? 0);
+    const long = n.reverse23 ? own.parts.reduce((sum, p) => sum + p.lengthM, 0) : 0, lead = stop + long, from = long + (w.stop90?.head?.(n.id, i) ?? w.stop90?.at?.(n.id, i) ?? 0);
+    j.guestLead = w.stop90?.guest && plat ? Math.max(0, from - plat[1]) : 0;
     const at = (a, q, y, out) => {
       const p = n.at(lead - a), f = n.at(lead - a + 1), b = n.at(lead - a - 1), x = f.x - b.x, z = f.z - b.z, l = Math.hypot(x, z);
       return out.set(p.x - side*z/l*q, p.y + h + y, p.z + side*x/l*q);
@@ -287,9 +298,10 @@
     return near/sum < .16;
   }
   const sees = (j, s, list) => !list.some(g => shut(j, s[0], g));
-  function pick(j, name, rim, list) {
-    const y = j.top + .2, q = j.edge + .1, l = Math.min(.6, j.ahead*.7);
-    return shots(j, name).find(s => fine(j, s, rim) && sees(j, s, list ?? [[-l, q, y], [.6, q, y]]));
+  function pick(j, name, rim, list, mark = 0) {
+    const y = j.top + .2, q = j.edge + .1, l = Math.min(.6, j.ahead*.7), options = shots(j, name);
+    if (mark) for (const [eye, target] of options) { eye[0] += mark; target[0] += mark; }
+    return options.find(s => fine(j, s, rim) && sees(j, s, list ?? [[mark - l, q, y], [mark + .6, q, y]]));
   }
   // 看車進站：停下來的時候要同時看得到車頭和停車尺。從那裡看不到遠處的車（吊牌、斜看不透的玻璃），車還遠的時候先用別的鏡位
   function watch(j) {
@@ -305,7 +317,7 @@
   // 車門：門口看得最清楚的那個位置，差不多就用靠停車點的
   function door(j, list = j.list?.map(x => x.at) ?? [...w.rideDoors?.centers?.(0, 1) ?? []].map(x => -x), from = 0) {
     let best = null, least = .55;
-    const top = list.some(D => D > 2.5 && D < 20) ? 20 : 23;   // 跟 act.js 挑門的範圍一致
+    const top = j.guestLead + (list.some(D => D > 2.5 && D < 20 + j.guestLead) ? 20 : 23);   // 跟 act.js 挑門的範圍一致
     for (const D of list.filter(D => D > 2.5 && D < Math.min(top, j.back - 1)).sort((a, b) => a - b)) for (const [i, s] of shots(j, 'doors', D).entries()) {
       if (from && Math.sign(s[1][0] - s[0][0]) !== from || !fine(j, s, .5)) continue;
       let lost = 0;

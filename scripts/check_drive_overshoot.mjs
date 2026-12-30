@@ -40,6 +40,7 @@ function player({ past, way, at = 0 }) {
     if (way === 'regret' && !seen.regret && toStop > -past + 1.5) { if (!still) { input.power = 0; input.brake = 0.6; return; } seen.regret = true; seen.gear = 1; wait = t; seen.idle = t + 6; }
     if (seen.idle > t) { input.reverser = 1; input.power = 0; input.brake = 0; return; }
     if (safety.penalty || need && still && need !== (seen.gear ?? 1)) { input.power = 0; input.brake = 0.6; if (still && need) seen.gear = need; wait = t + 0.8; return; }
+    if (way === 'push') { const go = -toStop > (still ? 1 : 1.5 * -v + v * v); input.power = go ? 0.6 : 0; input.brake = go ? 0 : 0.6; return; }   // 電門推著不放，快到了才煞：標準的車子要自己壓在上限以下
     const v0 = Math.min(1.2, 0.3 + -toStop / 12), go = toStop < -0.3;
     input.power = go && -v < v0 ? 0.35 : 0; input.brake = !go || -v > v0 + 0.3 ? 0.5 : 0;
   } };
@@ -62,6 +63,7 @@ async function once(name, dirId, vehicle, opts, how) {
 for (const [dirId, car] of [['tra-yilan-a', 'emu500'], ['tra-yilan-b', 'emu900']]) for (const assist of ['standard', 'real'])
   for (const [past, way] of [[9, 'plain'], [9, 'toggle'], [15, 'regret'], [30, 'plain'], [70, 'plain']])
     await once(`${dirId} ${car} ${assist} ${way}`, dirId, byId(car), { from: 2, to: 5, assist }, { past, way });
+for (const [dirId, car] of [['mrt-R-a', 'c371'], ['krtc-KR-a', 'kaohsiung'], ['tra-yilan-a', 'emu500'], ['thsr-main-a', '700t'], ['krtc-C-a', 'caf']]) for (const past of [12, 70]) await once(`${dirId} ${car} standard push`, dirId, byId(car), { from: 2, to: 4, assist: 'standard' }, { past, way: 'push' });
 // 中捷只准倒 5 公尺，倒回停車點的那一段不算：照提示倒回去不能被擋
 for (const assist of ['standard', 'real']) for (const past of [3, 9]) await once(`tmrt-TG-a taichung ${assist}`, 'tmrt-TG-a', byId('taichung'), { from: 2, to: 5, assist }, { past, way: 'plain' });
 

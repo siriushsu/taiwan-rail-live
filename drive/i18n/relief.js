@@ -17,6 +17,8 @@ export default {
   'relief.hello.control': ['這裡是行控中心，請回報車況。', 'This is control. Please report.', 'こちら指令所です。状況をどうぞ。', '관제실입니다. 상태를 보고해 주세요.'],
   'relief.train.no': ['{no} 次，往{to}', 'Train {no} to {to}', '{no}列車、{to}行き', '{no}열차, {to}행'],
   'relief.train': ['往{to}的列車', 'Train to {to}', '{to}行き', '{to}행 열차'],
+  'relief.end.no': ['{no} 次，終點{to}到了', 'Train {no}, terminating at {to}', '{no}列車、終点{to}に到着', '{no}열차, 종점 {to} 도착'],
+  'relief.end': ['終點{to}到了', 'Train terminating at {to}', '終点{to}に到着', '종점 {to} 도착'],
   'relief.ontime': ['準點', 'on time', '定時', '정시'],
   'relief.late': ['晚 {n} 分', '{n} min late', '{n}分遅れ', '{n}분 지연'],
   'relief.report': ['{train}，車況正常。', '{train}, no faults.', '{train}、車両異常なしです。', '{train}, 차량 이상 없습니다.'],

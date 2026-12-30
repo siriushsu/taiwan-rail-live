@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SHUT } from '../drive/core/stopping.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), DATE = '2026-12-24', DT = 1 / 20;
 const args = process.argv.slice(2), LOG = args.includes('--log'), only = args.find((x) => !x.startsWith('--'));
@@ -42,6 +43,15 @@ function speaker(lost = () => false) {
 // 這一句是離站的還是到站的、講的是哪一站：只看它放了哪些檔
 const kindOf = ({ urls }) => (urls.some((u) => /prompt\/\w+-soon|\/arrival\/|#from$/.test(u)) ? 'soon' : 'next');
 const NEXT = (u) => /prompt\/\w+-next/.test(u) || (/\/announce\/(zh|en|ja|ko)_\w+\/(?!soon\/)/.test(u) && !u.endsWith('#from')) || (/\/soon\//.test(u) && !u.endsWith('#to'));
+
+// 單開客語也要有兩句。直接對站名和提示檔，不能用「有檔才能播」那一份清單核對自己。
+for (const [code, row] of Object.entries(book.stations)) {
+  const name = `hak/${row.hak?.[0]}.m4a`;
+  for (const [kind, want] of [['next', ['prompt/hak-next.m4a', name]], ['soon', [name, 'prompt/hak-soon.m4a']]]) {
+    const parts = wording(book, code, 'hak', kind)[0];
+    if (!parts || parts.length !== want.length || !parts.every((p, i) => p.url.endsWith('/' + want[i]))) fail(code, `客語 ${kind} 缺句或順序錯誤`);
+  }
+}
 
 /** 開一趟，回傳每一個停靠站：離站那串、到站那串、幾秒停妥 */
 async function trip(where, id, vehicle, options, { hand = 'standard', langs = DEFAULT, lost, heard, poke } = {}) {
@@ -90,7 +100,7 @@ async function trip(where, id, vehicle, options, { hand = 'standard', langs = DE
     if (call.soon.length) { call.room = call.halt - call.soon.at(-1).end; if (call.room < 1 || call.room > 20) fail(name, `到站那串在停妥前 ${call.room.toFixed(1)} 秒講完`); if (LOG) console.log(`${name.padEnd(28)} 離站 ${call.next.map((x) => x.lang).join(' ')}（${call.next[0]?.at.toFixed(0)}）｜到站 ${call.soon.map((x) => x.lang).join(' ')} 停妥前 ${call.room.toFixed(1)} 秒講完`); }
   }
   if (player.said.length > at) fail(where, `多報 ${player.said.slice(at).map((x) => x.lang)}`);
-  const due = legs.filter((l) => l.stops && !l.turn).length;
+  const due = legs.filter((l) => l.stops && !l.turn && !SHUT.test(l.to)).length;
   if (calls.length !== due && !r.bad.length) fail(where, `停了 ${calls.length} 站，應該 ${due}`);
   passed += legs.filter((l) => !l.stops).length;
   return calls;

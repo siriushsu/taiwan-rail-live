@@ -34,15 +34,12 @@ const BRANCH_LINES = new Set(['PINGXI', 'NEIWAN', 'JIJI', 'SHENAO']); // 支線 
 //    (electrified=no 34 條/contact_line 46 條),七個道口恰全落於舊標 no 段,演算法照讀成 false 與現實不符。
 // 2) 八股頭/光復路[山線] elec:false —— 兩筆為 projFallback,實體在非電化「舊山線」保存段(OSM 該處無
 //    electrified 標籤),線名 fallback 依 lnId=山線誤判成電化;tracks 維持演算法結果。
-// 3) 大石巷[JIJI] tracks:1 —— 並行的中興二號特種支線(OSM usage=military)已停用且本圖整條排除不畫,
-//    政策定案:集集線道口一律單線。
 const LINE_OVERRIDES = { // lnId → 補丁(整線適用)
   NEIWAN: { elec: true },
 };
 const ENTRY_OVERRIDES = { // `${name}|${lnId}` → 補丁(單筆適用)
   '八股頭|山線': { elec: false },
   '光復路|山線': { elec: false },
-  '大石巷|JIJI': { tracks: 1 },
 };
 // 硬 gate 的支線 elec 期望(2026-07-13 修正:原「內灣=非電化」是錯的領域知識,內灣線已電化)
 const BRANCH_ELEC_EXPECT = { PINGXI: false, JIJI: false, SHENAO: false, NEIWAN: true };
@@ -244,13 +241,15 @@ async function main() {
   const verify = JSON.parse(readFileSync(CROSSINGS, 'utf8'));
   if (verify.crossings.length !== before) throw new Error(`筆數變了!${before}->${verify.crossings.length}`);
 
-  // ─────────────── 硬 gate:四支線 tracks==1;elec 期望 平溪/集集/深澳=false、內灣=true ───────────────
+  // ─────────────── 硬 gate:四支線大石巷兩股、其餘單股;elec 期望 平溪/集集/深澳=false、內灣=true ───────────────
   const violations = [];
   for (const c of crossings) {
     const expect = BRANCH_ELEC_EXPECT[c.lnId];
     if (expect === undefined) continue;
-    if (!('tracks' in c)) { violations.push(`${c.name}[${c.lnId}] 缺口未補(無 tracks) — 支線本應 tracks=1`); continue; }
-    if (c.tracks !== 1 || c.elec !== expect) violations.push(`${c.name}[${c.lnId}] tracks=${c.tracks} elec=${c.elec}(應 tracks=1 elec=${expect})`);
+    // 大石巷跨過集集線與中興二號支線兩股。依實體軌道數檢查，旅客車仍走單線。
+    const tracks = c.lnId === 'JIJI' && c.name === '大石巷' ? 2 : 1;
+    if (!('tracks' in c)) { violations.push(`${c.name}[${c.lnId}] 缺口未補(無 tracks) — 應 tracks=${tracks}`); continue; }
+    if (c.tracks !== tracks || c.elec !== expect) violations.push(`${c.name}[${c.lnId}] tracks=${c.tracks} elec=${c.elec}(應 tracks=${tracks} elec=${expect})`);
   }
 
   // ─────────────── 分線統計表 ───────────────
@@ -270,7 +269,7 @@ async function main() {
   console.log(`補上 tracks/elec:${enriched}/${before};缺口(不寫欄):${gaps};電化 fallback(線名推):${fallbackUsed};手動覆寫 override:${overrideList.length}`);
   console.log(`\n=== 手動覆寫 OVERRIDES 生效(${overrideList.length}) ===`);
   overrideList.forEach(o => console.log('  * ' + o));
-  console.log(`\n=== 硬 GATE:四支線 tracks==1;elec 平溪/集集/深澳=false、內灣=true ===`);
+  console.log(`\n=== 硬 GATE:四支線大石巷兩股、其餘單股;elec 平溪/集集/深澳=false、內灣=true ===`);
   if (violations.length === 0) console.log('PASS — 無違反');
   else { console.log(`FAIL — ${violations.length} 筆違反(如實回報,未自動修改):`); violations.forEach(v => console.log('  ! ' + v)); }
 
@@ -297,7 +296,7 @@ async function main() {
   L.push(`## 手動覆寫 OVERRIDES 生效(${overrideList.length}) — 理由見腳本 OVERRIDES 常數註解`);
   overrideList.forEach(o => L.push(`- ${o}`));
   L.push('');
-  L.push('## 硬 GATE(四支線 tracks==1;elec 平溪/集集/深澳=false、內灣=true)');
+  L.push('## 硬 GATE(四支線大石巷兩股、其餘單股;elec 平溪/集集/深澳=false、內灣=true)');
   L.push(violations.length ? `FAIL — ${violations.length} 筆:` : 'PASS');
   violations.forEach(v => L.push(`- ${v}`));
   L.push('');

@@ -790,7 +790,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
         s.task?.key && (s.task.id === 'weekly' ? weekBest(s.task) : best(s.task)),
         s.task?.key && todayLine(s.task, progress.task(s.task.key)?.gap),
         s.task?.key && yesterdayLine(s.task),
-        s.task?.goals.length > 0 && s.task.key && !HARD.test(s.task.kind) && h('section', null, h('h2', null, t('today.goals')), h('ul', { class: 'dm-rules' }, s.task.goals.map(g => h('li', null, goalText(g))))),
+        s.task?.goals?.length > 0 && s.task.key && !HARD.test(s.task.kind) && h('section', null, h('h2', null, t('today.goals')), h('ul', { class: 'dm-rules' }, s.task.goals.map(g => h('li', null, goalText(g))))),
         !fixed && lengths.length > 1 && h('div', { class: 'dm-seg dm-lengths' }, lengths.map(([end, text]) => h('button', {
           type: 'button', 'aria-pressed': String(+end === s.toStop), onclick: () => { s.toStop = +end; render(); },
         }, text))),

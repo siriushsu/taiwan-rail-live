@@ -9,7 +9,7 @@ const STAY = 0.6;                                          // 該做什麼至少
 const MOVING = /^(good|off|run)$/;
 const HANDS = { press: 'harder', ease: 'lighter', later: 'stay' };   // 真把手的說法
 
-export const SHUT = /^第[一二]分道$/;                        // 林鐵的分道只換方向：不開門、不上客
+export const SHUT = /^(?:第[一二]分道|枋野)$/;               // 林鐵的分道和南迴線枋野只有運轉停車，不開門
 
 export function createStopping({ assist, tolerance }) {
   const real = assist === 'real', pedals = assist === 'easy' || assist === 'own';

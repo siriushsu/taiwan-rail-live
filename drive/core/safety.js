@@ -461,6 +461,7 @@ export function createSafety({ vehicle, track, assist = 'standard', emit = () =>
       heldKmh: /signal|train/.test(by?.kind) ? allow : route < posted ? route : null,   // 被號誌或前車壓低到多少
       targetKmh: roam ? null : target?.kmh ?? null, targetDist: target && !roam ? Math.max(0, target.d) : null, targetKind: target?.kind ?? null, heldBy: by?.kind ?? null,   // heldBy：現在是為了什麼壓低
       brakeIn: brakeIn < 30 ? Math.max(0, brakeIn) : null, stopIn, curve: drawn,   // stopIn：為了停這一站，幾秒後該煞車
+      backKmh: own || roam || system === 'none' ? null : backing[1],   // 倒車最快幾公里，再快就緊急煞車
       loose: lax, hush: lax && /^(overspeed|curve)$/.test(warn),   // hush：自己關掉速限的，警示音不一直響
       warn, penalty, reason, cut, brake, press, push, helper, powered, crawl, duty, park: parking, landing,
       lamps: { overspeed: (over > 0 || lax && kmh > legal + 1) && system !== 'none', service: penalty === 'service', emergency: penalty === 'emergency', cut, ack: !!penalty && real && !acked && (penalty === 'emergency' || system === 'atp' || asleep),   // 其他系統的常用煞車會自己放，不用按

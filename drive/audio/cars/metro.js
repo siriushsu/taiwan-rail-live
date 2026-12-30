@@ -83,7 +83,7 @@ export const CAR = {
   },
   c341: { bank: { ...C321, motor: motors(0, 'krtc-up', 'krtc-down', 'krtc-gear') }, ...SIEMENS },
   c371: {
-    bank: { ...C371, motor: motors(1.5, 'c371-up', 'c371-down') }, roll: -18.5, fan: -34, motor: -43, body: { eq: FLOOR(-9, 2200) },
+    bank: { ...C371, motor: motors(1.5, 'c371-up', 'c371-down') }, roll: -18.5, passing: -19, fan: -34, motor: -43, body: { eq: FLOOR(-9, 2200) },
     whirr: [[30.6, -50, 2], [81.2, -47, 0.8, 0, 1], [96.9, -45.5, 0.9, 10], [120.3, -50, 0.8, 0, 1]],
     drive: inverter([[44, 825], [999, 1, -20]], { rub: 0.7, spread: 0.1, pair: 0.7, regen: { modes: [[58, 802, 9], [999, 1, -20]], spread: 0.03 } }),
   },
@@ -100,7 +100,9 @@ export const CAR = {
   y100: { lift: 3.5, deep: 3.5, bank: KRTC, drive: inverter([[54, 1400], [76, 15], [999, 1]], { trim: -1 }), bull: 92 },
   sanying: { lift: 3.5, deep: 3.5, bank: KRTC, drive: inverter([[62, 1600], [999, 1]], { trim: -2 }), bull: 88, mesh: -44 },
   taichung: { lift: 3.5, deep: 3.5, bank: TYMC, whirr: [[36, -43, 1.5, 9], ...ROAR], drive: inverter([[90, 2100], [999, 1]], { trim: -5 }) },
-  danhai: { bank: TRAM, drive: inverter([[84, 2300], [999, 1]]) },
+  // 淡水行政中心錄到的停車聲只給淡海，安坑仍用原有的滾動與門聲。
+  ankeng: { bank: TRAM },
+  danhai: { bank: { ...TRAM, shots: { ...TRAM.shots, brakeSqueal: { clip: 'danhai-brake-bysa', gain: -11 } } }, drive: inverter([[84, 2300], [999, 1]]) },
   caf: { bank: KLRT, drive: inverter([[70, 1900], [999, 1]]), bull: 70 },
   citadis: { bank: KLRT, drive: inverter([[96, 1700], [999, 1]], { trim: -8.5 }), bull: 82, horn: electric(587, 740) },
 }

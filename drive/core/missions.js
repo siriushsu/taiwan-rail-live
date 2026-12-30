@@ -202,17 +202,19 @@ export function createTracker(mission, from) {
       reverser = input.reverser;
     }
 
+    // 要慢的目標：跟速限同一套寬限，提示叫人煞車的時候還來得及
+    const fast = (g) => { g.over = kmh > g.kmh + OVER_KMH ? (g.over ?? 0) + dt : 0; if (g.over >= OVER_S) g.broken = true; };
     if (glass) water = glass.update(snap, dt);
     for (const g of goals) {
       if (g.k === 'cup') { if (water.level < g.left / 10) g.broken = true; }
       else if (g.k === 'slow') {
         const f = snap.friends?.find((x) => x.id === g.spot);
-        if (f && Math.abs(f.dist) <= AT) { g.seen = true; if (kmh > g.kmh + 1) g.broken = true; }
-      } else if (g.k === 'max' && kmh > g.kmh + 1) g.broken = true;
+        if (f && Math.abs(f.dist) <= AT) { g.seen = true; fast(g); }
+      } else if (g.k === 'max') fast(g);
       else if (g.k === 'reach' && kmh >= g.kmh) g.met = true;
       else if (g.k === 'zone' && inZone(g.zone, snap)) {
         g.seen = true;
-        if (g.kmh !== undefined && kmh > g.kmh + 1) g.broken = true;
+        if (g.kmh !== undefined) fast(g);
         if (g.power0 && (input.power > 0 || snap.notch?.power > 0)) g.broken = true;
         if (g.horn && input.horn) g.met = true;
       } else if (g.k === 'hold' && departed !== null) {
@@ -280,7 +282,11 @@ export function createTracker(mission, from) {
     return { id: mission.id, state, goals: list, wait, stops: list.length ? stops.size : 0 };
   }
 
+  // 任務要鳴笛、還沒鳴的時候。tunnels：這條線的隧道，快到洞口就先說
+  const honk = (snap, tunnels = []) => !ending && !!snap.leg && goals.some((g) => (g.k === 'zone' ? g.horn && !g.met && !g.broken && inZone(g.zone, snap)
+    : g.k === 'tunnelHorn' && clock - horn > 10 && tunnels.some(([a]) => a > snap.m && a - snap.m < Math.max(20, 6 * Math.abs(snap.v || 0)))));
+
   const save = () => ({ goals: goals.map(({ broken, met, seen, count }) => ({ broken, met, seen, count })), stops: [...stops], clock, start, departed, horn, reverser, waiting, cup: glass?.save() });
 
-  return { feed, event, status, save };
+  return { feed, event, status, honk, save };
 }

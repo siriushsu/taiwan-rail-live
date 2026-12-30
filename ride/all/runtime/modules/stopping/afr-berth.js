@@ -24,13 +24,13 @@
   };
 
   // 車包的月台只從站點往兩頭各畫九到三十公尺，補到蓋得住整列車；邊緣離車身有的四公分、有的三十公分，統一。
-  // 獨立山鄰股太近、分道不辦客運，照車包原本的站棚。
+  // 獨立山、多林、十字路是股間踏台，分道不辦客運，不做連續月台。
   const fitted = new WeakSet();
   function fit(trip) {
     if (fitted.has(trip)) return;
     fitted.add(trip);
     for (const e of [trip.style.from, trip.style.to]) {
-      if (fork(e.spec.name) || e.spec.name === '獨立山') continue;
+      if (fork(e.spec.name) || ['獨立山','多林','十字路'].includes(e.spec.name)) continue;
       if (Object.getOwnPropertyDescriptor(e, 'd')?.get) continue; // 從車上走下月台時另排的那一層乘客，尺寸跟著月台走
       e.cap = Math.max(e.cap, REACH);
       e.d = EDGE;

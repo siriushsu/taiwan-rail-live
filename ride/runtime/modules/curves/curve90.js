@@ -5,6 +5,19 @@
   const dir = new URL("data/js/", here).href;
   const index = window.curve90Index || {};
   const data = window.curve90Data || (window.curve90Data = {});
+  // 同一里程的另一條進路。只換分岔區間，停車里程和時刻不變，原本的本線改成鄰股。
+  const alternate = q.get("beitouStart") === "1", selected = new WeakMap();
+  function stationRoute(d) {
+    const r = d?.stationRoute;
+    if (!alternate || !r) return d;
+    if (!selected.has(d)) {
+      const use = key => [...d[key].slice(0, r[key].first), ...r[key].points, ...d[key].slice(r[key].end)];
+      const parallel = d.parallel.slice();
+      parallel[r.index] = r.track;
+      selected.set(d, { ...d, p: use("p"), c: use("c"), parallel, stationRoute: null, selectedRuns: r.runs });
+    }
+    return selected.get(d);
+  }
   const sum = (p) => {
     let t = 0;
     for (const v of p) t += v[0] + v[1] + (v[2] || 0) + v[3];
@@ -17,7 +30,7 @@
     console.warn("curve90：" + id + " " + why + "，保留原線");
   }
   function path(p, route) {
-    const d = data[route.id];
+    const d = stationRoute(data[route.id]);
     if (!d) return p;
     let ok = checked.get(p);
     if (ok === void 0) {
@@ -31,7 +44,7 @@
     return d.c || d.p;
   }
   function physical(t, trip) {
-    const d = data[t.id];
+    const d = stationRoute(data[t.id]);
     if (!d || !d.parallel || !t.parallel) return t;
     if (copies.has(t)) return copies.get(t);
     if (d.parallelSource.length !== t.parallel.length || d.parallelSource.some((n, k) => n !== t.parallel[k].length)) {
@@ -40,6 +53,7 @@
       return t;
     }
     const own = d.c || d.p, o = { ...t, parallel: even(level(stitch(d.parallel, t, own), t, own), t, own) };
+    if (d.selectedRuns) o.runs = d.selectedRuns;
     copies.set(t, o);
     return o;
   }
@@ -253,6 +267,7 @@
   }
   const curves = /* @__PURE__ */ new WeakMap();
   function curve(d) {
+    d = stationRoute(d);
     if (curves.has(d)) return curves.get(d);
     const p = d.p, n = p.length, ox = p[0][0], oy = p[0][1];
     const S = new Float64Array(n), X = new Float64Array(n), Y = new Float64Array(n);
@@ -285,7 +300,7 @@
     return at;
   }
   function position(p, route, a, f) {
-    const d = data[route.id];
+    const d = stationRoute(data[route.id]);
     if (!d || p !== (d.c || d.p) || !d.ends) return f;
     const at = curve(d), base = a.s;
     return (s) => at(s + base, s);

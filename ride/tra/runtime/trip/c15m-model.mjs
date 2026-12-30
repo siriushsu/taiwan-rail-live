@@ -20,7 +20,7 @@ export function compile(plan,catalog,q){
    assert(a&&b&&norm(a.name)===norm(S[leg].name)&&norm(b.name)===norm(S[leg+1].name),'站序 '+index)
    for(const x of [a,b])assert(Number.isFinite(x.arrSec)&&Number.isFinite(x.depSec)&&x.depSec>=x.arrSec&&typeof x.stop==='boolean','到開秒數／停通 '+x.name)
    assert(run>0&&(leg!==p.last||p.stop===b.stop),'行車秒數或停靠旗標 '+index)
-   legs.push({index,part,line:l.id,leg,key:[index,part,l.id,leg].join(':'),a,b,run,s:S[leg].s,len:S[leg+1].s-S[leg].s,reverse:/^afr-main-2-/.test(l.id)||shenmu&&/^afr-shenmu-/.test(l.id)})
+   legs.push({index,part,serviceNo:plan.serviceNo??train,line:l.id,leg,key:[index,part,l.id,leg].join(':'),a,b,run,s:S[leg].s,len:S[leg+1].s-S[leg].s,reverse:/^afr-main-2-/.test(l.id)||shenmu&&/^afr-shenmu-/.test(l.id)})
   }
  }
  assert(stops.length===legs.length+1,'站數不符')
@@ -52,12 +52,14 @@ export function compile(plan,catalog,q){
   const d=Math.min(l.span*.42,Math.max(3,1.6*l.avg/(sys==='afr'?.35:.78)))
   const v=(l.M-d*(l.v0+l.v1)/2)/(l.span-d)
   const ramp=(u,w)=>u*w+(v-w)*u*u/(2*d)
+  // 枋野是號誌站，試乘及自選段落也只停車，不開門。
+  const boardA=l.a.stop&&l.a.name!=='枋野',boardB=l.b.stop&&l.b.name!=='枋野'
   l.clock=t=>{
    const h=Math.max(0,Math.min(l.span,t-l.fromPause)),k=l.span-h
    const x=h<d?ramp(h,l.v0):k<d?l.M-ramp(k,l.v1):ramp(d,l.v0)+v*(h-d)
    const speed=h<d?l.v0+(v-l.v0)*h/d:k<d?l.v1+(v-l.v1)*k/d:v
-   const door=t<0&&l.a.stop?smooth((-t-.4)/Math.min(2.4,Math.max(.1,-l.start-.4))):
-    t>l.run&&l.b.stop?smooth((t-l.run-.4)/Math.min(2.4,Math.max(.1,l.hold-.4))):0
+   const door=t<0&&boardA?smooth((-t-.4)/Math.min(2.4,Math.max(.1,-l.start-.4))):
+    t>l.run&&boardB?smooth((t-l.run-.4)/Math.min(2.4,Math.max(.1,l.hold-.4))):0
    return {s:l.A+x,v:speed*3.6,door}
   }
  }

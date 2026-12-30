@@ -6,6 +6,7 @@ import { LEAD } from './trip.js';
 import { span } from './notices.js';
 import { actual, dayOf, rehearse, timesOf } from './duty.js';
 import { lineStatus } from '../data/vehicles.js';
+import { assignedSide } from '../../ride/tra/runtime/trip/station-tracks.mjs';
 import { lineup, unpack } from '../../rail-3d/train-spec.js';
 
 const other = (dirId) => dirId.replace(/-(a|b)$/, (_, d) => (d === 'a' ? '-b' : '-a'));
@@ -62,6 +63,9 @@ function punctual(track, legs, make) {
 
 const FOREST = 70;   // 車窗頁裡林鐵的編組長，跟 afr-berth.js 一樣
 
+// 北投南下始發靠 3 月台。讀檔續玩仍取整趟起點，不能只看玩家現在在哪一站。
+const beitouStart = run => run.legs[0].dirId === 'mrt-R-b' && run.legs[0].legIndex === 6;
+
 /** 依序排好的 [{ dirId, first, last, track, blocks }]；first、last 是這趟的第幾段站間。news：官方公告（notices.js）。chased：後面有遊戲自己開的快車（chase.js）。late：台鐵的即時誤點（live.js），套了的那條線回傳的 live 是 true */
 export async function openLines(run, vehicle, { hold = null, news = [], chased = false, late = null } = {}) {
   const parts = [];
@@ -73,6 +77,23 @@ export async function openLines(run, vehicle, { hold = null, news = [], chased =
   const list = await roster(run);
   await Promise.all(parts.map(async (p) => {
     [p.track, p.services, p.opposite] = await Promise.all([loadTrack(p.dirId, { vehicle }), list(p.dirId), list(other(p.dirId))]);
+    // 與車窗共用同一份靠站規則。只覆寫這趟停靠的站，不改共用的 track 快取。
+    if (p.dirId.startsWith('tra-')) {
+      const stations = p.track.stations.slice();
+      for (let i = p.first; i <= p.last + 1; i++) {
+        const k = i <= p.last ? run.legs[i].legIndex : run.legs[p.last].legIndex + 1;
+        const before = run.legs[i - 1], after = run.legs[i];
+        const side = assignedSide(p.dirId, k, run.no, before?.arr, after?.dep, tainan.ground);
+        if (side && (!before || before.stops)) stations[k] = { ...stations[k], side: side > 0 ? 'right' : 'left' };
+      }
+      p.track.stations = stations;
+    }
+    // 靜態表採北投全程班、機捷普通車。換靠同一座島台另一面時同步車窗的進路。
+    const alternate = p.dirId === 'mrt-R-b' && beitouStart(run) ? 'R22'
+      : /^tymc-A-[ab]$/.test(p.dirId) && vehicle?.rideUnit === 'tymc-express' ? 'A8' : null;
+    if (alternate) p.track.stations = p.track.stations.map(s => s.code === alternate ? { ...s, side: 'right' } : s);
+    if (alternate === 'A8' && p.track.expressTurnouts) p.track.turnouts = p.track.expressTurnouts;
+    if (alternate === 'R22' && p.track.beitouTurnouts) p.track.turnouts = p.track.beitouTurnouts;
     if (!run.serviceId && !/^(tra|thsr|afr|tymc)-/.test(p.dirId)) p.services = cleared(p.services, p.dirId, run.legs);
     // 直通的神木線由機車在後面推，里程算在車尾：停車點整組往後移一列車長
     if (run.legs[p.first].reverse && !p.track.reverse) for (const l of p.track.legs) { l.stopA -= FOREST; l.stopB -= FOREST; }
@@ -153,6 +174,9 @@ export function rideUrl(run, lines, vehicle, { weather, midway = 0, mine, resume
   const { legs } = run, k = startOf(resume), first = legs[k], line = first.dirId;
   const planned = /^(tra|afr)-/.test(line), page = line.startsWith('tra-') ? 'tra/view' : line.startsWith('mrt-') ? 'view' : 'all/view';
   const q = new URLSearchParams({ line, stop: first.legIndex, drive: 1, tw1at: `${run.date}T${hhmm(k ? first.dep : run.begin ?? run.dep)}` });
+  const guest = lines?.find(x => x.dirId === line)?.track?.guestStops;
+  if (guest) q.set('guestStops', guest.join(','));
+  if (beitouStart(run)) q.set('beitouStart', '1');
   if (midway) q.set('at', Math.round(midway * lines.find((x) => k <= x.last).track.legs[first.legIndex].duration));   // 自走的車包照自己的秒數跑，不是班表的
   const room = roomOf(vehicle, mine);
   if (room.unit && (!vehicle.roam || native(vehicle, line))) q.set('unit', room.unit);
@@ -187,7 +211,7 @@ export async function rideReplay({ duty, date, no, legs }) {
 export function ridePlan(run, lines, vehicle, { midway = 0, mine, resume } = {}) {
   const { legs } = run, k = startOf(resume), leg = legs[k], before = legs[k - 1];
   return {
-    train: 'drive', len: vehicle.lengthM, salon: vehicle.roam && !native(vehicle, legs[0].dirId) ? null : roomOf(vehicle, mine).salon, start: { part: lines.findIndex((x) => k <= x.last), leg: leg.legIndex, t: midway ? Math.round(midway * (leg.arr - leg.dep)) : before ? before.turn ? 0 : -Math.min(4, (leg.dep - before.arr) / 2) : -4 },
+    train: 'drive', ...(leg.dirId.startsWith('tra-') && run.no && { serviceNo: run.no }), len: vehicle.lengthM, salon: vehicle.roam && !native(vehicle, legs[0].dirId) ? null : roomOf(vehicle, mine).salon, start: { part: lines.findIndex((x) => k <= x.last), leg: leg.legIndex, t: midway ? Math.round(midway * (leg.arr - leg.dep)) : before ? before.turn ? 0 : -Math.min(4, (leg.dep - before.arr) / 2) : -4 },
     stops: [{ name: legs[0].from, arrSec: legs[0].dep - 30, depSec: legs[0].dep, stop: true },
       ...legs.map((l, i) => ({ name: l.to, arrSec: l.arr, depSec: legs[i + 1]?.dep ?? l.arr + 30, stop: l.stops }))],
     parts: lines.map(({ dirId, first, last }) => ({

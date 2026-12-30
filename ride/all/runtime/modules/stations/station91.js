@@ -85,10 +85,10 @@
   globalThis.stn91 = function(T, scene, trip, data, generic) {
     const code = data.spec?.code, key = key93(trip.id, code) || LINES[trip.id.replace(/-[ab]$/, "")]?.[code];
     if (!key) return generic();
-    const kind = KIND[key];
+    const kind = key === "tymc-A15" ? "side" : KIND[key];
     if (kind && !ELEV) return generic();
     const want = [...window.station91right || [], ...R93].includes(key) && !window.station91left93?.[trip.id]?.includes(code) ? 1 : -1;
-    if (data.side !== want) {
+    if (data.side !== want && data.spec.sideSource !== "survey") {
       console.warn("station91：" + code + " 月台側別 " + data.side + "，站表 " + want + "，用原樣");
       return generic();
     }

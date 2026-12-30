@@ -11,10 +11,31 @@ export const wide = p => p.form ? p.form.dw : p.ext ? openings(p).dw : p.doors;
 export const doorsOf = p => p.form ? p.form.empty ? [] : [...p.form.doors].sort((a, b) => a - b) : (p.ext ? openings(p) : layout(p)).doors.map(z => z * (p.ext && p.diesel && p.i % 3 === 2 && !p.last ? -1 : 1)).sort((a, b) => a - b);
 
 /** 這一站的月台門離停妥的車頭幾公尺；沒有月台門的路線回 null */
-export function gatesOf(trip) {
-  const at = window.rideDoors?.centers?.(0, 1); if (at) return at.map(x => -x).sort((a, b) => a - b);
-  const d = { s: 1 }, head = window.stop90?.at?.(trip.id, trip.i + 1) ?? 0; window.regionalStation78?.(trip, d);
+export function gatesOf(trip, half = 1) {
+  const halt = window.stop90, k = trip.i + half, fixed = halt?.at?.(trip.id, k) ?? 0;
+  // 月台門固定在原來的站心。借車停車點改變後，從新車頭量到同一扇月台門。
+  const head = halt?.head?.(trip.id, k) ?? fixed;
+  const at = window.rideDoors?.centers?.(0, 1);
+  if (at) return at.map(x => head - fixed - x).sort((a, b) => a - b);
+  const d = { s: half }; window.regionalStation78?.(trip, d);
   return d.gap78 ? d.gap78.map(x => head - x).sort((a, b) => a - b) : null;
+}
+
+// 使用原本的門扇配對上限，再檢查左右門框都落在可上客區。只影響跨線借車。
+// 即使未載入月台門資料，鋪面外的門也要保持關閉。
+export function berthDoors(trip, parts, mids, gates, half = 1) {
+  const plan = planDoors(parts, mids, gates), halt = window.stop90;
+  if (!halt?.guest) return plan;
+  const k = trip.i + half, head = halt.head(trip.id, k);
+  const [back, front] = halt.platform(trip.id, k);
+  for (const [i, doors] of plan.entries()) {
+    const radius = wide(parts[i]) / 2 + .2;
+    for (const d of doors) {
+      const stationM = head - d.at;
+      if (stationM - radius < back || stationM + radius > front) d.open = false;
+    }
+  }
+  return plan;
 }
 
 // 依序配對：門和月台門數目不同時，挑加起來挪最少的一組，配不到的門就不開
@@ -81,7 +102,7 @@ export function createDoors({ T, own, trip, end, gates = gatesOf(trip) }) {
   const off = why => ({ ok: false, why, list: [], set() {}, align() {}, dispose() {} });
   const lod = own?.train?.cars[0]?.object.parent?.children.find(o => o.isLOD), body = lod?.children[0], glass = own?.root.getObjectByName('車窗玻璃'), { parts, mids } = own || {};
   if (!body?.material.uniforms) return off('沒有本車外觀');
-  const plan = planDoors(parts, mids, gates), list = plan.flatMap((c, i) => c.filter(d => d.open).map(d => ({ at: d.at, car: i, wide: wide(parts[i]), off: d.off, z: d.z }))).sort((a, b) => a.at - b.at);
+  const plan = berthDoors(trip, parts, mids, gates), list = plan.flatMap((c, i) => c.filter(d => d.open).map(d => ({ at: d.at, car: i, wide: wide(parts[i]), off: d.off, z: d.z }))).sort((a, b) => a.at - b.at);
   if (!list.length) return off(gates ? '車門對不到月台門' : '這款車沒有車門');
   // 門扇那幾片在車身上的範圍：下緣、上緣、離中線多遠
   const { position: P, tag136: tag, uv } = body.geometry.attributes, e = [9, -9, 9], form = own.form;

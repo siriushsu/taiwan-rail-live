@@ -27,7 +27,10 @@ export async function createFolks(T, lite) {
   {
     const scene = new T.Scene(), cam = new T.OrthographicCamera(0, COLS, ROWS, 0, 1, 3), quad = new T.PlaneGeometry(1, 1), r = window.lean90.renderer, was = [r.getRenderTarget(), r.autoClear]; cam.position.z = 2;
     for (const [i, l] of looks.entries()) { const m = new T.Mesh(quad, new T.ShaderMaterial({ uniforms: { map: { value: l.map } }, vertexShader: 'varying vec2 q;void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform sampler2D map;varying vec2 q;void main(){gl_FragColor=texture2D(map,q);}', blending: T.NoBlending, depthTest: false, depthWrite: false })); m.position.set(i % COLS + .5, Math.floor(i / COLS) + .5, 0); scene.add(m); }
-    r.setRenderTarget(atlas); r.autoClear = true; r.render(scene, cam); r.setRenderTarget(was[0]); r.autoClear = was[1]; quad.dispose(); for (const m of scene.children) m.material.dispose();
+    r.setRenderTarget(atlas); r.autoClear = true; r.render(scene, cam); r.setRenderTarget(was[0]); r.autoClear = was[1];
+    // 先從 Three.js 和 WebGL 解綁臨時程式，儀表更新時才不會還原到已釋放的貼圖程式。
+    r.state.useProgram(null);
+    quad.dispose(); for (const m of scene.children) m.material.dispose();
   }
 
   // 一個人擺好姿勢：回傳身體的蒙皮矩陣、手機或便當的位置
@@ -52,7 +55,9 @@ export async function createFolks(T, lite) {
 
   // 把一節車廂的人做成一份幾何。每次 step 做到時間用完為止，做完才回傳
   function job(list) {
-    const chunks = [], who = new Float32Array(4 * 64 * 4); let i = 0;
+    // 每人一列、每列四個 RGBA。高鐵一節車可超過 64 人，空車也要有合法的貼圖高度。
+    const rows = Math.max(1, list.length), Aux = rows > 256 ? Uint16Array : Uint8Array;
+    const chunks = [], who = new Float32Array(4 * rows * 4); let i = 0;
     function one(w, k) {
       const m = models[w.cast], l = looks[w.cast], yaw = (w.yaw ?? (w.f > 0 ? 0 : Math.PI)) + w.turn, C = Math.cos(yaw), S = Math.sin(yaw), { glasses, top, bottom } = w.wear, mask = w.kind === 'eat' ? null : w.wear.mask, A = sit(w, 0), M = A.P.rig.boneMatrices, boxes = [];
       if (A.phone) { const h = A.P.palm, o = spin(h.subarray(0, 4), [.085, .025, .016]), f = [[h[4] + o[0], h[5] + o[1], h[6] + o[2]], [...h.subarray(0, 4)]]; boxes.push([[0, 0, 0, .074, .152, .009], '#1b1c1f', 5, f, f], [[0, 0, .0052, .066, .14, .0006], '#1b1c1f', 6, f, f]); }
@@ -61,7 +66,7 @@ export async function createFolks(T, lite) {
       const n = m.n, P1 = new Float32Array(n * 3), N1 = new Float32Array(n * 3); for (let v = 0; v < n; v++) { P1.set(skin(m, M, m.pos, v, 1, at), v * 3); N1.set(skin(m, M, m.nor, v, 0, at), v * 3); }
       if (A.dish) { const a = A.dish, b = sit(w, 1), P2 = other = new Float32Array(n * 3); for (let v = 0; v < n; v++) { skin(m, b.P.rig.boneMatrices, m.pos, v, 1, at); for (let c = 0; c < 3; c++) P2[v * 3 + c] = at[c] - P1[v * 3 + c]; }
         const id = [0, 0, 0, 1]; for (const [x, y, z, X, Y, Z, hex] of BENTO) boxes.push([[x, y, z, X, Y, Z], hex, 7, [a.box, id], [b.dish.box, id]]); for (const i of [0, 1]) boxes.push([[0, 0, -STICK / 2, THICK, THICK, STICK], '#c9a56b', 7, A.sticks[i], b.sticks[i]]); }
-      const nv = n + boxes.length * 24, o = { p: new Float32Array(nv * 3), n: new Int8Array(nv * 4), uv: new Uint16Array(nv * 2), top: new Uint8Array(nv * 4), low: new Uint8Array(nv * 4), aux: new Uint8Array(nv * 4), bite: new Int16Array(nv * 4), ix: new Uint32Array(tri + boxes.length * 36), rough: null, nv }; let e = tri;
+      const nv = n + boxes.length * 24, o = { p: new Float32Array(nv * 3), n: new Int8Array(nv * 4), uv: new Uint16Array(nv * 2), top: new Uint8Array(nv * 4), low: new Uint8Array(nv * 4), aux: new Aux(nv * 4), bite: new Int16Array(nv * 4), ix: new Uint32Array(tri + boxes.length * 36), rough: null, nv }; let e = tri;
       const put = (v, p, q, d) => { o.p[v * 3] = w.x + p[0] * C + p[2] * S; o.p[v * 3 + 1] = w.y + p[1]; o.p[v * 3 + 2] = w.z + p[2] * C - p[0] * S; const s = 126 / (Math.hypot(...q) || 1); o.n[v * 4] = (q[0] * C + q[2] * S) * s; o.n[v * 4 + 1] = q[1] * s; o.n[v * 4 + 2] = (q[2] * C - q[0] * S) * s; if (d) { const r = 32767 / REACH; o.bite[v * 4] = (d[0] * C + d[2] * S) * r; o.bite[v * 4 + 1] = d[1] * r; o.bite[v * 4 + 2] = (d[2] * C - d[0] * S) * r; } };
       const cT = [...srgb(top), top ? 255 : 0], cB = [...srgb(bottom), bottom ? 255 : 0], cM = [...srgb(mask), 0], cG = [...srgb(glasses), 0], sub = (a, v) => a.subarray(v * 3, v * 3 + 3);
       for (let v = 0; v < n; v++) { put(v, sub(P1, v), sub(N1, v), other && sub(other, v)); const g = m.kit[v]; o.n[v * 4 + 3] = g; o.uv.set(m.uv.subarray(v * 2, v * 2 + 2), v * 2); o.top.set(g === 1 ? cM : g === 2 ? cG : cT, v * 4); o.low.set(cB, v * 4); o.aux[v * 4] = m.head[v]; o.aux[v * 4 + 1] = k; o.aux[v * 4 + 2] = m.eye[v * 2]; o.aux[v * 4 + 3] = m.eye[v * 2 + 1]; }
@@ -73,10 +78,10 @@ export async function createFolks(T, lite) {
     return { step(ms) {
       const t0 = performance.now(); while (i < list.length) { one(list[i], i); i++; if (performance.now() - t0 > ms) return null; }
       const nv = chunks.reduce((a, c) => a + c.nv, 0), near = chunks.reduce((a, c) => a + c.ix.length, 0), far = chunks.reduce((a, c) => a + c.rough.length, 0), g = new T.BufferGeometry(), all = (key, Type, s) => { const a = new Type(nv * s); let v = 0; for (const c of chunks) { a.set(c[key], v * s); v += c.nv; } return a; };
-      const add = (name, key, Type, s, norm) => g.setAttribute(name, new T.BufferAttribute(all(key, Type, s), s, norm)); add('position', 'p', Float32Array, 3); add('uv', 'uv', Uint16Array, 2, true); add('top', 'top', Uint8Array, 4); add('bottom', 'low', Uint8Array, 4); add('aux', 'aux', Uint8Array, 4); add('bite', 'bite', Int16Array, 4, true);
+      const add = (name, key, Type, s, norm) => g.setAttribute(name, new T.BufferAttribute(all(key, Type, s), s, norm)); add('position', 'p', Float32Array, 3); add('uv', 'uv', Uint16Array, 2, true); add('top', 'top', Uint8Array, 4); add('bottom', 'low', Uint8Array, 4); add('aux', 'aux', Aux, 4); add('bite', 'bite', Int16Array, 4, true);
       const pair = new T.InterleavedBuffer(all('n', Int8Array, 4), 4); g.setAttribute('normal', new T.InterleavedBufferAttribute(pair, 3, 0, true)); g.setAttribute('kit', new T.InterleavedBufferAttribute(pair, 1, 3, false));
       const ix = new (nv < 65536 ? Uint16Array : Uint32Array)(near + far); let e = 0; for (const k of ['ix', 'rough']) { let v = 0; for (const c of chunks) { for (let j = 0; j < c[k].length; j++) ix[e + j] = c[k][j] + v; e += c[k].length; v += c.nv; } } g.setIndex(new T.BufferAttribute(ix, 1)); chunks.length = 0;
-      const data = new T.DataTexture(who, 4, 64, T.RGBAFormat, T.FloatType); data.needsUpdate = true; const detail = rough => rough ? g.setDrawRange(near, far) : g.setDrawRange(0, near); detail(false); return { g, data, detail, n: list.length };
+      const data = new T.DataTexture(who, 4, rows, T.RGBAFormat, T.FloatType); data.needsUpdate = true; const detail = rough => rough ? g.setDrawRange(near, far) : g.setDrawRange(0, near); detail(false); return { g, data, detail, n: list.length };
     } };
   }
   return { job, map: atlas.texture, wearOf, dispose() { for (const p of persons) p?.dispose(); atlas.dispose(); } };

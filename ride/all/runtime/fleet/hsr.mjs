@@ -122,7 +122,11 @@ export function tracks(trip, seg) {
     if (!known.has(key)) known.set(key, {side, via:ends.filter((e, k) => e.mid && pass[k]).map(e => e.mid[side])});
     return known.get(key);
   };
+  // 只沿有中間通過線的站向前追。trackEnd 是車包最後一段實際鋪設的鋼軌，
+  // 再以路線原始股道資料的終點為界。車廂中心到車端最長約 14 m，留出整個車端。
+  const railEnd = ends[1].mid && Math.min(trip.style.trackEnd, trip.physical.runs.at(-1)[1] - trip.a.s);
   return {
+    railEnd,
     of:(t, same) => lane(same ? 0 : 1, ends.map(e => !t.st.some(x => x[0] === e.j))),
     own:lane(0, [!!trip.s21?.passed, !!trip.s21?.skip]),   // 本車哪幾站不停，照車窗這一趟的停站
   };

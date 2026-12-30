@@ -30,6 +30,42 @@ Rail Island edited, rearranged and compressed the Kaohsiung MRT recording and re
 
 列車聲音 / Train sounds
 
+BayTsai
+“260622_120724_Taiwan Alishan Forest Railway - Train Interior - Moving Uphill - High Rattling & Vibration_台灣阿里山小火車-行進中-上行-車廂內_晃動多”
+https://freesound.org/people/BayTsai/sounds/860227/
+CC0 1.0 · https://creativecommons.org/publicdomain/zero/1.0/
+林鐵上坡車廂內。截取八聲短促晃動，濾去背景聲，隨車輪通過接縫播放。
+Alishan Forest Railway uphill. Eight filtered carriage rattles triggered at rail joints.
+阿里山森林鉄道の上り車内。揺れる音を8つ切り出し、雑音を低減して継ぎ目で再生。
+아리산 삼림철도 오르막 객실에서 녹음한 흔들림 소리 여덟 개를 잘라 잡음을 줄인 뒤 레일 이음매에서 재생합니다.
+
+wctaiwan
+“Danhai LRT Tram Entering Tamsui District Office Station (video)”
+https://commons.wikimedia.org/wiki/File:Danhai_LRT_Tram_Entering_Tamsui_District_Office_Station_%28video%29.webm
+CC BY-SA 4.0 · https://creativecommons.org/licenses/by-sa/4.0/
+淡海輕軌進入淡水行政中心站。剪取停妥前的摩擦聲，濾波、降噪，依煞車進度播放。改作錄音沿用 CC BY-SA 4.0。
+Danhai LRT. Trimmed, filtered and denoised the braking sound, timed to the stop. Adapted audio under CC BY-SA 4.0.
+淡海ライトレールの停車直前の摩擦音を切り出し、雑音を低減して制動に合わせて再生。改変音源もCC BY-SA 4.0です。
+단하이 경전철 정차 직전의 마찰음을 잘라 잡음을 줄인 뒤 제동에 맞춰 재생합니다. 편집한 음원에도 CC BY-SA 4.0을 적용합니다.
+
+cv_1344
+“The train leaves. open platform”
+https://freesound.org/people/cv_1344/sounds/759762/
+CC0 1.0 · https://creativecommons.org/publicdomain/zero/1.0/
+台鐵露天月台。剪取發車前的排氣聲並濾去背景聲，供台鐵車輛鬆軔使用。錄音車型未確認。
+TRA open platform. Filtered air vent before departure, used for brake release. Train type unknown.
+台湾鉄道の屋外ホーム。発車前の排気音を抽出しブレーキ緩解に使用。車種不明。
+대만철도 지상 승강장. 출발 전 공기 배출음을 추출해 제동 해제에 사용합니다. 차종 미상.
+
+雪国のロマン
+“2023.5.25 2521次 走行音 白沙屯~苑裡.wav”
+https://commons.wikimedia.org/wiki/File:2023.5.25_2521次_走行音_白沙屯~苑裡.wav
+CC BY-SA 4.0 · https://creativecommons.org/licenses/by-sa/4.0/
+台鐵 EMU500 型機電更新車 EM527 車內。剪接、濾波後分離馬達與滾動聲，按估計車速重排，另取停站底噪並縮短車門警示音之間的間隔。改作錄音沿用 CC BY-SA 4.0。
+Inside TRA EM527, a refurbished EMU500. Edited and filtered to separate motor and rolling sounds, remapped to estimated speed, looped at rest and shortened the gaps between door alerts. Adapted audio under CC BY-SA 4.0.
+台鉄EMU500形機器更新車EM527の車内。編集とフィルター処理でモーター音と走行音を分け、推定速度に合わせて再構成。停車音をループ化し、ドア警告音の間隔を短縮しました。改変した音源もCC BY-SA 4.0です。
+대만철도 EMU500형 전장품 교체 차량 EM527 내부. 편집과 필터링으로 모터음과 주행음을 분리하고 추정 속도에 맞춰 재배열했습니다. 정차음을 반복하고 출입문 경고음 사이 간격을 줄였습니다. 편집한 음원에도 CC BY-SA 4.0을 적용합니다.
+
 Martin.Sadoux
 “Taiwan inside subway train.wav”
 https://freesound.org/people/Martin.Sadoux/sounds/415517/
@@ -160,10 +196,10 @@ Jidanni
 “Taiwan railways EP727 train cars sounds.ogg”
 https://commons.wikimedia.org/wiki/File:Taiwan_railways_EP727_train_cars_sounds.ogg
 CC0 1.0 · https://creativecommons.org/publicdomain/zero/1.0/
-台鐵 EMU700 型停站時的車內與開關門。經剪接與濾波。
-Interior and doors of a TRA EMU700 standing at a station. Cut and filtered.
-台鉄EMU700型の停車中の車内とドア開閉。切り出しとフィルター処理を行っています。
-대만철로 EMU700형 정차 중 차내와 문 여닫힘. 잘라내고 필터를 거쳤습니다.
+台鐵 EMU700 型停站時的車內、開關門及行駛時空氣彈簧的充排氣聲。經剪接與濾波。
+TRA EMU700 interior at rest, doors and air spring sounds in motion. Cut and filtered.
+台鉄EMU700型の停車中の車内音、ドア開閉音、走行中の空気ばねの給排気音。切り出しとフィルター処理を行っています。
+대만철로 EMU700형 정차 중 차내 소리, 문 여닫는 소리와 주행 중 공기 스프링의 급배기음. 잘라내고 필터를 거쳤습니다.
 
 軌島自錄 / Recorded by RailIsland / 軌島の自主録音 / Rail Island 자체 녹음
 “台鐵通勤電聯車車內（永康到臺南） / Inside a TRA commuter EMU (Yongkang to Tainan) / 台鉄通勤電車の車内（永康～台南） / 대만철로 통근 전동차 차내(융캉~타이난)”
@@ -178,6 +214,13 @@ The exact type is not confirmed. Cut, filtered, rearranged and played to match t
 The exact type is not confirmed. Cut and filtered.
 形式は未確認です。切り出しとフィルター処理を行っています。
 정확한 형식은 확인되지 않았습니다. 잘라내고 필터를 거쳤습니다.
+
+軌島自錄 / Recorded by RailIsland / 軌島の自主録音 / Rail Island 자체 녹음
+“台鐵 E500 型電力機車的汽笛 / Horn of a TRA E500 electric locomotive / 台鉄E500形電気機関車の汽笛 / 대만철로 E500형 전기기관차 기적”
+在平交道旁錄下短鳴。濾去警報聲，延長中間的穩定音並接成循環，按住時持續鳴笛。
+Short blast recorded at a level crossing. Filtered out the alarm and extended the steady part into a loop for longer blasts.
+踏切のそばで録音した短い汽笛です。警報音を除き、長押し用に安定した部分を伸ばしてループ化しました。
+건널목 옆에서 녹음한 짧은 기적 소리에서 경보음을 제거하고, 길게 누를 때를 위해 안정적인 부분을 늘려 반복 재생합니다.
 
 軌島自錄 / Recorded by RailIsland / 軌島の自主録音 / Rail Island 자체 녹음
 “台鐵 E500 型列車從旁通過（臺南） / A TRA E500-class train passing by the line in Tainan / 線路脇を通過する台鉄E500形の列車（台南） / 선로 옆을 지나가는 대만철로 E500형 열차(타이난)”

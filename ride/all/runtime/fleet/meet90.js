@@ -282,6 +282,9 @@ export async function mount90(scene,trip,old){
  // 長度至少 60 m，且讓偏離本線切線不超過 2 度（約 43 倍橫移量，上限 600 m）。車身各節再用前後轉向架兩點定向。
  // 單線站間：停站等候的對向車所在那一股，試乘場景沒有實體股道時不畫（不畫在空地上），站名記在 meet90.noSiding 給人查。
  state.noSiding=new Set();const noSiding=j=>{const n=G.stations[j]?.name;if(n)state.noSiding.add(n)}
+ // 鄰車、鏡頭和場景共用通過股的終點。資料表須涵蓋最後一節車的前後轉向架，
+ // 否則查表會重用舊端點的橫距，通過車在道岔後仍平行於正線。
+ const laneEnd=Math.max(trip.length+400,hsr?.railEnd||0)
  const LANE_STEP=2,LANE_A=-1400,lanes=new Map()
  // side 是 {side,via} 的是高鐵（見 hsr.mjs）：0 沿本線，1 對向；via 那幾股有的地方就走那一股。
  function laneRaw(s,side,via){
@@ -290,13 +293,16 @@ export async function mount90(scene,trip,old){
   const list=[]
   // 高度照 neighbors 的 y：那已是試乘場景畫鄰股用的顯示高度（12.2 m 內向本線平滑），車輪才會踩在畫出來的鋼軌上。
   // 先前「高差 >2 m 改用本線」的規則拿掉：它在 2 m 上下切換時造成 1.6 m 的垂直跳動（臺東線鳳林）。
-  for(const n of trip.style.neighbors(s,c)||[]){const dx=n.x-c.x,dz=n.z-c.z,right=fwd.x*dz-fwd.z*dx>0?1:-1,dist=Math.hypot(dx,dz);if((right===side&&dist>2.6||via?.includes(n.path))&&dist<40)list.push({path:n.path,dist,lat:dx*left.x+dz*left.z,dy:n.y-c.y})}
+  for(const n of trip.style.neighbors(s,c)||[]){
+   // 板橋同層兩股同方向，另一面不可當對向列車通道。
+   if(hsr&&(n.type.way==='593874820'||n.type.way==='593874819'))continue
+   const dx=n.x-c.x,dz=n.z-c.z,right=fwd.x*dz-fwd.z*dx>0?1:-1,dist=Math.hypot(dx,dz);if((right===side&&dist>2.6||via?.includes(n.path))&&dist<40)list.push({path:n.path,dist,lat:dx*left.x+dz*left.z,dy:n.y-c.y})}
   return list
  }
  function lane(key){
   if(lanes.has(key))return lanes.get(key)
   const {side,via}=key.via?key:{side:key}
-  const n=Math.ceil((trip.length+400-LANE_A)/LANE_STEP)+1,lat=new Float32Array(n),dy=new Float32Array(n),real=new Uint8Array(n),hidden=new Uint8Array(n),path=new Array(n).fill(null)
+  const n=Math.ceil((laneEnd-LANE_A)/LANE_STEP)+1,lat=new Float32Array(n),dy=new Float32Array(n),real=new Uint8Array(n),hidden=new Uint8Array(n),path=new Array(n).fill(null)
   let cur=null
   for(let k=0;k<n;k++){
    const s=LANE_A+k*LANE_STEP,list=laneRaw(s,side,via)
@@ -349,7 +355,7 @@ export async function mount90(scene,trip,old){
  // 高鐵跟著地圖走的時候直接用地圖的時刻：停站等別班先過的那幾分鐘，車窗自己的秒數是停住的
  const mapTime=()=>{const T=window.drive21?window.RideEnv?.sec:null;return Number.isFinite(T)?T+(T<14400?86400:0):null}
  // 到達站之後畫到哪裡。高鐵車長，停好時車頭已經過站中心 150 公尺，場景也跟著多鋪
- const ahead=hsr?Math.max(trip.length,trip.s90b??0)+230:trip.length+200
+ const ahead=hsr?.railEnd?hsr.railEnd-16:hsr?Math.max(trip.length,trip.s90b??0)+230:trip.length+200
  // 高鐵在臺北、臺中，前一班開走一分鐘後一班就進站。資料只有一股月台，後車跟在前車車尾後面 40 公尺，不疊進去。
  const spread=(live,eye)=>{
   const rows=[{s:eye,len:304,dir:1,lane:hsr.own},...live.map(L=>({L,s:L.sNose,len:L.tr.model.lengthM,dir:L.back<0?1:-1,lane:hsr.of(L.tr.t,L.tr.dir>0)}))]
@@ -382,7 +388,7 @@ export async function mount90(scene,trip,old){
    const back=tr.dir>0?-1:1
    const sTail=sNose+back*len
    const lo=Math.min(sNose,sTail),hi=Math.max(sNose,sTail)
-   if(hi<back0||lo>ahead-40||(rear?hi<eye-900||lo>eye+420:hi<eye-420||lo>eye+900)){if(tr.group)tr.group.visible=false;continue}
+   if(hi<back0||lo>ahead-(hsr?.railEnd?0:40)||(rear?hi<eye-900||lo>eye+420:hi<eye-420||lo>eye+900)){if(tr.group)tr.group.visible=false;continue}
    // 排序：正在相遇（±25 秒）的優先，其次是前方近的；已在身後的排後面。同時只畫兩班，避免被停在站上的車佔掉名額。
    const d=Math.max(0,lo-eye,eye-hi)+((rear?lo>eye+30:hi<eye-30)?300:0),now=Math.abs(Tn-tr.e.T)<25?0:1
    live.push({tr,p,sNose,back,d,key:now*1e6+d})
@@ -419,7 +425,7 @@ export async function mount90(scene,trip,old){
    for(const [ci,c] of tr.cars.entries()){
     const len=c.p.lengthM,mid=L.sNose+L.back*(offset+len/2);offset+=len
     const piv=.35*len
-    // 試乘只鋪到出發站前 140 m、到達站後 230 m；超出的車廂不畫。
+    // 與換模版共用前後界線，車身留在已鋪設的鋼軌上。
     if(mid<backMid||mid>ahead)continue
     const a=railAt(mid+piv,side,new T.Vector3()),b=railAt(mid-piv,side,new T.Vector3())
     if(a.hidden||b.hidden)continue

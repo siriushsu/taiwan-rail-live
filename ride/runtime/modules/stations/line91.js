@@ -1581,7 +1581,10 @@ function vt(e, t, n, c, s) {
 }
 function Et(e, t, n, c) {
   let s = n.s, l = t.angle(s), i = l + (c.side === 1 ? Math.PI : 0), o = Math.cos(i), d = Math.sin(i), r = t.at(s), u = new e.Group();
-  u.position.set(r.x - 9.27 * o, r.y + n.h, r.z + 9.27 * d), u.rotation.y = i;
+  // 站體的月台面在局部 x=7.5，原本把車道中心一律放在 9.27。
+  // 文湖線與留出車身轉彎空間的站，跟車包共用月台到軌心的距離。門、旅客及標誌隨站體移動。
+  const axis = n.spec.sideSource === "clearance" ? 7.5 + n.d : 9.27;
+  u.position.set(r.x - axis * o, r.y + n.h, r.z + axis * d), u.rotation.y = i;
   let h = /* @__PURE__ */ new Map();
   function p(x) {
     if (!h.has(x)) {

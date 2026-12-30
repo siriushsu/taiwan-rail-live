@@ -473,7 +473,14 @@ const widths = [360, 375, 414, 768];
 // 12/29：捷運、輕軌離站後畫面比較不會停住 departsmooth1229。
 // 12/30：中文用語改成台灣的說法 twwords1230。
 // 12/30：平交道旁的人不再站到遠山上 crossfloat1230。
-const expectedHistoryCount = 1032;
+// 12/30：列車視角和開列車的停靠股道、月台、開門方向 railplatform1230。
+// 12/30：兩種模式的渡線、借車停靠與高鐵會車 railjunction1230。
+// 12/30：台鐵漏掉標誌的平交道補上路面 tragates1230。
+// 12/30：小溪裡不再長樹 brooktrees1230。
+// 12/30：北投站外兩條渡線 beitou1230。
+// 12/30：開列車試玩檢討前五項 driveplaytest1230。
+// 12/30：EMU500 實車錄音與客語報站 trainaudio1230。
+const expectedHistoryCount = 1042;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

@@ -1,12 +1,13 @@
 // 高鐵列車視角：旁邊的車走對股道了沒有。離線把一整天每一班、每一站開過去，逐節量。
 // 停站的走月台那一股、不停的走中間；不碰本車、不壓月台、不離開鋼軌，也不在眼前憑空出現或消失。
-// 用法：node scripts/check_ride_hsr.mjs [日期] [--from 0 --of 4]（分成幾份同時跑） [--log]
+// 用法：node scripts/check_ride_hsr.mjs [日期] [--from 0 --of 4]（分成幾份同時跑） [--log] [--all-trains 逐班、不合併同時距案例]
 import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {hsrScene} from './lib/ride-hsr-scene.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, ''), args = process.argv.slice(2);
 const take = (k, d) => args.includes(k) ? +args.splice(args.indexOf(k), 2)[1] : d;
+const allTrains = args.includes('--all-trains');
 const part = take('--from', 0), of = take('--of', 1), log = args.includes('--log'), only = args.includes('--only') ? args.splice(args.indexOf('--only'), 2)[1] : '', date = args.find(x => /^\d/.test(x)) ?? '2026-12-27';
 const LONG = 304, NEAR = [-120, 420];   // 本車長；離車頭多近算「在眼前」
 globalThis.window = globalThis;
@@ -23,7 +24,7 @@ const {mount90, prepare} = await import('../ride/all/runtime/fleet/meet90.js'), 
 globalThis.catalog = scene.catalog('thsr-main-a');
 let clock = 0; globalThis.drive21 = true; globalThis.RideEnv = {get sec() { return clock % 86400; }};
 
-const bad = new Map(), sum = {legs:0, passed:0, same:0, across:0, drive:0, slowest:0}, hms = t => new Date(t * 1000).toISOString().slice(11, 19);
+const bad = new Map(), sum = {legs:0, passed:0, same:0, across:0, drive:0, overtakes:0, fullFrames:0, slowest:0}, hms = t => new Date(t * 1000).toISOString().slice(11, 19);
 const note = (what, who, t, how) => { const k = what + '｜' + who, e = bad.get(k); if (e) e.n++; else bad.set(k, {n:1, t, how}); };
 
 await prepare('thsr-main-a', 0);
@@ -35,29 +36,52 @@ const moved = (t, seg) => { const k = leg(t, seg.to), f = raw(t, k), a = t.st[k 
 for (const t of G.trains) for (const id of ['thsr-main-a', 'thsr-main-b']) for (let i = 0; i < 11; i++) {
   const seg = S.segment(G, id, i); if (seg.dir !== t.dir) continue;
   const now = H.pick(G, id, i, t.n, date); if (!now) continue;
-  // 每小時重複的班次只跑一次（--only 車次/第幾段 可以指定）：本車與會遇到的車，時刻都差同樣秒數的算同一種
-  const rel = x => Math.round(x - now.dep), rows = H.encounters(G, now).map(e => [e.ref.dir, e.ref.st.map(x => [x[0], rel(x[1]), rel(x[2])]), [seg.from, seg.to].map(j => (H.times(G, e.ref, j) ?? []).map(rel))]);
-  const key = JSON.stringify([id, i, t.st.map(x => x[0]), now.times.map(x => x.slice(1).map(rel)), rows]); all++; if (known.has(key)) continue; known.add(key); jobs.push({t, id, i, now}, ...(moved(t, seg) ? [{t, id, i, now, map:true}] : []));
+  all++;
+  if (!allTrains && !only) {
+    // 預設將本車與鄰車時距完全相同的案例合併。逐班或點名車次時全部執行。
+    const rel = x => Math.round(x - now.dep), rows = H.encounters(G, now).map(e => [e.ref.dir, e.ref.st.map(x => [x[0], rel(x[1]), rel(x[2])]), [seg.from, seg.to].map(j => (H.times(G, e.ref, j) ?? []).map(rel))]);
+    const key = JSON.stringify([id, i, t.st.map(x => x[0]), now.times.map(x => x.slice(1).map(rel)), rows]);
+    if (known.has(key)) continue;
+    known.add(key);
+  }
+  jobs.push({t, id, i, now}, ...(moved(t, seg) ? [{t, id, i, now, map:true}] : []));
 }
-if (!part) console.log(`${G.trains.length} 班、${all} 個站間，不重複的 ${jobs.length} 個`);
+const total = G.trains.reduce((n, t) => n + Math.abs(t.st.at(-1)[0] - t.st[0][0]), 0);
+if (!total || total !== all) throw Error('站間覆蓋不全 ' + all + '/' + total);
+if (!part) console.log(`${G.trains.length} 班、${all} 個站間，${allTrains || only ? '含重複時距與地圖' : '不重複的'} ${jobs.length} 個`);
 for (const [n, {t, id, i, now, map}] of jobs.entries()) {
   if (only ? !only.split(',').includes(t.n + '/' + i) : n % of !== part) continue;
   const omit = [...Array(11).keys()].filter(k => { const {to} = S.segment(G, id, k); return !t.st.some(x => x[0] === to); });
   const {trip, stop90} = scene.open(id, i, omit), who = `${t.n}${map ? '（地圖）' : ''} ${trip.a.name}→${trip.b.name}`; globalThis.stop90 = stop90; trip.s90b = trip.length + stop90.at(id, i + 1);
   Object.assign(state, {routeId:id, i, pick:now});
-  const begin = performance.now(), update = await mount90(new T.Scene(), trip, () => null); if (!state.encounters.length) { sum.legs++; continue; }
+  const begin = performance.now(), update = await mount90(new T.Scene(), trip, () => null);
   const [a, b] = [stop90.at(id, i), stop90.at(id, i + 1)], G0 = G.stations[now.seg.from].s, G1 = G.stations[now.seg.to].s;
   const k = leg(t, now.seg.to), real = raw(t, k), eyeAt = q => { const p = map && q > t.st[k - 1][2] && q < t.st[k][1] ? {s:real(q)} : S.position(G, t, q); if (!p) return null; const u = (p.s - G0) / (G1 - G0); return u * trip.length + a + (b - a) * Math.min(1, Math.max(0, u)); };
   const mine = trip.through1227, ownLat = s => { if (!mine) return 0; const p = mine.at(s), c = trip.style.crossSection(s); return (p.x - c.x) * c.cs - (p.z - c.z) * c.sn; };
   if (trip.s21.skip && [3, 4, 5, 6, 7, 8, 9, 10].includes(now.seg.to) && !mine) note('不停的站沒有換到中間股', who, now.arr, '');
-  const [[, arr0, dep0], [, , dep1]] = now.times;
+  const [[, arr0, dep0], [dest, arr1, dep1]] = now.times;
+  // 在有通過線的中間站加驗到 420 m，包含舊版在停點後 200 m 以外沒有驗到的併線。
+  const checkTo = trip.s90b + (dest >= 3 && dest <= 10 ? NEAR[1] : 200);
+  // 直接由班表找待避期間通過的同向車，不能依賴顯示中的名單，否則整班漏畫也過關。
+  const passes = dep1 > arr1 ? G.trains.filter(other => {
+    if (other.dir !== t.dir || other.st.some(([j]) => j === dest)) return false;
+    const when = H.times(G, other, dest)?.[0];
+    return when >= arr1 && when <= dep1;
+  }) : [];
+  sum.overtakes += passes.length;
   sum.legs++; if (trip.s21.skip) sum.passed++;
+  if (!state.encounters.length && !passes.length) { update.dispose?.(); continue; }
   let was = null;
   // 兩站附近與會車前後每秒看一次
   for (let q = Math.max(dep0 - (map ? 90 : 4), arr0); q <= dep1 + (map ? 90 : 0); q++) {
     const eye = eyeAt(q); if (eye === null || eye < -5 && !trip.s21.passed && q < dep0 - 4) continue;
     const close = eye < 1500 || eye > trip.length - 2500 || state.encounters.some(e => Math.abs(e.T - q) < 14); if (!close) { was = null; continue; }
-    clock = q; update({t:0, s:eye, night:0, rain:0}); if (!was) { await new Promise(setImmediate); update({t:0, s:eye, night:0, rain:0}); }   // 中斷後重新開始看：車第一次進視野才建，先建好再比
+    clock = q;
+    const frame = {t:0, s:eye, night:0, rain:0}, pending = state.root.children.length;
+    update(frame);
+    // 真實瀏覽器兩幀之間會完成建模 Promise，離線同步跑整段則可能漏掉中途才進視野的車。
+    await Promise.resolve();
+    if (!was || pending !== state.root.children.length) update(frame);
     const seen = new Map();
     for (const g of state.root.children) {
       if (!g.visible) continue; const no = g.name.slice(3), o = G.trains.find(x => x.n === no), same = o.dir === t.dir;
@@ -72,12 +96,19 @@ for (const [n, {t, id, i, now, map}] of jobs.entries()) {
         for (const [k2, y] of seen) if (!k2.startsWith(no + ' ') && Math.abs(y.s - s) < 12 && Math.abs(y.lat - lat) < 3.2) note('兩班車相碰', `${who} 遇 ${no}、${k2}`, q, '');
       }
     }
-    if (was) for (const [A, B, what] of [[was.seen, seen, '眼前消失'], [seen, was.seen, '眼前出現']]) for (const [k, x] of A) if (!B.has(k) && x.s - eye > NEAR[0] && x.s - eye < NEAR[1] && x.s > -100 && x.s < trip.s90b + 200 && trip.kind(x.s) !== 2) note(what, `${who} 遇 ${k.split(' ')[0]}`, q, `離車頭 ${Math.round(x.s - eye)} m`);
+    if (q >= arr1 && q <= dep1) for (const other of passes) {
+      const dist = (S.position(G, other, q).s - G1) * trip.length / (G1 - G0);
+      if (dist < 0 || dist > NEAR[1]) continue;
+      sum.fullFrames++;
+      const cars = [...seen.keys()].filter(k => k.startsWith(other.n + ' ')).length;
+      if (cars !== 12) note('通過車編組不全', `${who} 遇 ${other.n}`, q, `${cars} / 12 節`);
+    }
+    if (was) for (const [A, B, what] of [[was.seen, seen, '眼前消失'], [seen, was.seen, '眼前出現']]) for (const [k, x] of A) if (!B.has(k) && x.s - eye > NEAR[0] && x.s - eye < NEAR[1] && x.s > -100 && x.s < checkTo && trip.kind(x.s) !== 2) note(what, `${who} 遇 ${k.split(' ')[0]}`, q, `離車頭 ${Math.round(x.s - eye)} m`);
     if (process.env.TRACE && Math.abs(q - process.env.TRACE) < 5) console.log(hms(q), 'eye', Math.round(eye), 'L', Math.round(trip.length), state.root.children.filter(g => g.name).map(g => `${g.name.slice(3)}${g.visible ? '' : '藏'} ${[...seen].filter(x => x[0].startsWith(g.name.slice(3) + ' ')).map(x => Math.round(x[1].s - eye)).filter((_, k, a) => k === 0 || k === a.length - 1).join('～')}`).join(' ｜ '));
     was = {q, seen};
   }
   // 開列車：scene.js 把本車的開車時刻與秒數歸零，直接給當天第幾秒。畫出來的車要一樣
-  for (const {T} of state.encounters.slice(0, 3)) {
+  for (const {T} of state.encounters) {
     const eye = eyeAt(T), shown = st => { update(st); return state.root.children.filter(g => g.visible).map(g => g.name).join(); }; if (eye === null) continue;
     clock = T; shown({t:0, s:eye, night:0, rain:0}); await new Promise(setImmediate); const {dep, run} = state.pick, ride = shown({t:0, s:eye, night:0, rain:0});
     Object.assign(state.pick, {dep:0, run:0}); const drive = shown({t:T, s:eye, night:0, rain:0}); Object.assign(state.pick, {dep, run});

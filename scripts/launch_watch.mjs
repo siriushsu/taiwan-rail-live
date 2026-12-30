@@ -184,13 +184,16 @@ if (s.err) {
   // 期末推估：給區間而不是單一數字——尖峰日不能當常態，但也不能假裝沒發生。
   // 兩個速率都只從**完整** UTC 日算（為什麼：見 lib/stadia_projection.mjs 開頭）。
   const rt = rates(complete);
-  const left = periodDays - elapsed;
+  // elapsed 把進行中的今天算成已過，但它的量幾乎還沒進來，所以今天要算進剩餘日，
+  // 累計也扣掉這一格，否則期末推估少一整天。計費期最後一格是 end 的前一天，periodDays 已是正確天數。
+  const left = Math.max(0, periodDays - elapsed + (partial ? 1 : 0));
+  const base = s.total - (partial ? partial[1] : 0);
   if (!rt) {
     console.log(`\n    期末推估　資料不足：計費期內還沒有任何一個完整 UTC 日`);
   } else {
     console.log(`\n    期末推估（剩 ${left} 日，只用完整 UTC 日）`);
     for (const [tag, rate] of [[`若回落到近 ${rt.loN} 完整日均值`, rt.lo], [`若維持 ${rt.hiDay.slice(5)} 水準`, rt.hi]]) {
-      const end = s.total + left * rate;
+      const end = base + left * rate;
       const b = PLANS.length ? bestPlan(end) : null;
       console.log(`      ${tag.padEnd(16)}　${n(rate)}/日 → 期末 ${(end / 1e6).toFixed(1)}M` +
         (b ? `　最省方案 ${b.p.name} US$${b.c.toFixed(0)}` : '　(方案試算需 .cache/vendor-pricing.json)'));

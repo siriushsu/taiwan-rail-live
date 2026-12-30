@@ -18,8 +18,26 @@ const rubber = 2239280, warning = 16038977, light = 16775395;
 function geometry(T, trip, data, root, side, d, h, texture) {
   const origin = trip.at(data.s), frames = /* @__PURE__ */ new Map(), colours = /* @__PURE__ */ new Map(), batches = /* @__PURE__ */ new Map();
   root.position.set(origin.x, origin.y + h, origin.z);
+  // 長庚醫院兩種車分停同一座島台兩側，外緣須沿另一股轉彎。
+  // 只調整月台中間的寬度，保留兩側的警示帶、月台門與門檻距離。
+  const paired = trip.id?.startsWith("tymc-A-") && data.spec?.code === "A8";
+  const gaps = new Map();
+  function width(s) {
+    if (gaps.has(s)) return gaps.get(s);
+    const at = data.s + s;
+    const other = trip.style.neighbors(at, trip.style.crossSection(at))
+      .find(n => n.type.kind === trip.kind(at) && side * n.delta > 2 * d);
+    const value = other ? side * other.delta - 2 * d : data.w;
+    gaps.set(s, value);
+    return value;
+  }
   function point([x, y, s]) {
     if (mirror) x = data.w - x;
+    if (paired && x > 1.3) {
+      const a = 2 * Math.floor(s / 2), f = (s - a) / 2;
+      const w = width(a) * (1 - f) + width(a + 2) * f;
+      x += min(1, (x - 1.3) / (data.w - 2.6)) * (w - data.w);
+    }
     let frame = frames.get(s);
     if (!frame) {
       const at = data.s + s, p = trip.at(at), a = trip.angle(at);

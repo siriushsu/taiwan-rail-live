@@ -17,7 +17,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { tm2 } from './lib/ride-map-yards.mjs';
+import { hsrSwitches } from './hsr_station_fix_yards.mjs';
+import { switches } from './lib/metro_station_fix_switches.mjs';
 import { createTrack, haltAt } from '../drive/core/track.js';
+import { SHUT } from '../drive/core/stopping.js';
 import { around, dress, lay } from '../ride/tra/runtime/trip/joint.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -392,7 +395,7 @@ function survey(id, osm, ground) {
   const p = rulesOf(id), g = { id, spare: id.startsWith('tra-') && w.stop90.data[id].m, kind: kindOf(id), p, system: row.system, line: row.line, length, X: [], Y: [], Z: [], stations: [], legs: [], runs: [], posts: [], turnouts: [] };
   for (let i = 0; i * D <= length + 2 * PAD; i++) { const q = at(s0 - PAD + i * D, 0); g.X.push(q[0]); g.Y.push(q[1]); g.Z.push(q[2]); }
   g.k = mean(median(bend(g, p.half), 2), Math.round(p.mean / 2 / D));
-  const stand = (s, e, m) => ({ name: s.name, code: s.code, m, ...(e.side && { side: e.side < 0 ? 'left' : 'right', platform: [round(m - (e.back ?? e.cap)), round(m + (e.front ?? e.cap))] }) });
+  const stand = (s, e, m) => ({ name: s.name, code: s.code, m, ...(!SHUT.test(s.name) && e.side && { side: e.side < 0 ? 'left' : 'right', platform: [round(m - (e.back ?? e.cap)), round(m + (e.front ?? e.cap))] }) });
   for (let i = 0; i < st.length - 1; i++) {
     const t = page.trip(i), m0 = st[i].s - s0, { runs, types } = t.physical;
     // 台鐵的停點隨車長變，檔裡記的是停點表預設的車長；林鐵整列停在月台正中間
@@ -420,7 +423,14 @@ function survey(id, osm, ground) {
   const ways = new Set(g.runs.map(r => r[3])), seen = new Set(), marks = [];
   for (const way of ways) for (const n of osm.byWay.get(way) ?? []) if (!seen.has(n)) { seen.add(n); const hit = project(g, n.at, 8); if (hit != null) marks.push({ ...n, m: hit }); }
   marks.sort((a, b) => a.m - b.m);
-  if (!id.startsWith('tra-')) g.turnouts = w.rideSwitches ? (w.rideSwitches[id] ?? []).map(x => [x[0] - s0, x[1]]) : marks.filter(n => n.kind === 'switch').map(n => [n.m, 0]);
+  if (!id.startsWith('tra-')) {
+    const absolute = w.rideSwitches?.[id] ?? marks.filter(n => n.kind === 'switch').map(n => [n.m + s0, 0]);
+    const local = ([s, dir]) => [s - s0, dir];
+    g.turnouts = switches(id, absolute).map(local);
+    if (id.startsWith('thsr-main-')) g.turnouts = hsrSwitches(id, g.legs, g.turnouts);
+    if (id.startsWith('tymc-A-')) g.expressTurnouts = switches(id, absolute, true).map(local);
+    if (id === 'mrt-R-b') g.beitouTurnouts = switches(id, absolute, true).map(local);
+  }
   // 速限標只算對著本方向的：標誌方向是相對 way 的畫線方向
   g.signs = marks.filter(n => n.kind === 'sign' && n.m < length).filter(n => {
     const [a, b] = n.along.map(q => tm2(...q)), i = clamp(Math.round((n.m + PAD) / D), 1, g.X.length - 2);
@@ -540,6 +550,8 @@ function toFile(g, osm) {
     ...(GREETS.test(g.id) && { spots: spotsOf(g, crossings, tunnels, bridges) }),
     ...(g.posts.length && { posts: g.posts }),
     turnouts: thin(g.turnouts, 2, t => t[0]).map(t => [round(t[0], 0), t[1]]),
+    ...(g.expressTurnouts && { expressTurnouts: thin(g.expressTurnouts, 2, t => t[0]).map(t => [round(t[0], 0), t[1]]) }),
+    ...(g.beitouTurnouts && { beitouTurnouts: thin(g.beitouTurnouts, 2, t => t[0]).map(t => [round(t[0], 0), t[1]]) }),
     ...(ends.length && { switchbacks: ends }), ...(/^afr-main-2-/.test(g.id) && { reverse: true }),
   };
 }

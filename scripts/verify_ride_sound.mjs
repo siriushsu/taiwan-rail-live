@@ -2,7 +2,7 @@
 // 列車視角的真車聲音（ride/ride-sound.js、ride/train-sound.js）驗收：真的坐上車，把「喇叭、車包原本的聲音、真車聲、報站」四軌同時錄下來比。
 // 用法：node scripts/verify_ride_sound.mjs [線…]，線名見 LINES，不給就全部；換聲的線一條約兩分鐘。
 //   PORT 換埠（會用到下一個埠）；SAVE=<資料夾> 另存每條線「現在／新版」的起步、等速、進站錄音。
-// 突變自檢：ride-sound.js 的 cover 不動車包那一路 → 「收掉了」紅；train-sound.js 的 hold 不淡出、直接切掉 → 「不爆音」紅、不等 got.loaded → 「素材讀不到」紅、wheel 倍速時不歸零 → 「四倍速」紅、CARS 加一列 c371 → r 紅；meet139.js 不記 apart → tunnel 紅。
+// 突變自檢：ride-sound.js 的 cover 不動車包那一路 → 「收掉了」紅；train-sound.js 的 hold 不淡出、直接切掉 → 「不爆音」紅、不等 got.loaded → 「素材讀不到」紅、wheel 倍速時不歸零 → 「四倍速」紅、拿掉 c381 的對應 → r 紅；meet139.js 不記 apart → tunnel 紅。
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -19,11 +19,19 @@ const LINES = {
   thsr: { unit: 'thsr-700t', pick: { sys: 'thsr', hop: ['台中', '彰化'] }, from: '台中', hear: [18, 40] },
   air: { unit: 'tymc-commuter', pick: { line: 'A', express: false }, from: '林口' },
   br: { unit: 'bt370', pick: { line: 'BR' }, from: '麟光', hear: [1, 13] },
-  danhai: { unit: 'danhai-lrt', pick: { line: 'V', hop: ['淡金北新', '新市一路'] }, from: '淡金北新', roll: true },   // 這一段起步是直路，沒有過彎的摩擦聲；別的站間在地圖上多半只跑時速十幾公里，錄不到停站
+  danhai: { unit: 'danhai-lrt', pick: { line: 'V', hop: ['淡金北新', '新市一路'], interval: 60 }, from: '淡金北新', roll: true },   // 同一站間有 60 秒和 120 秒兩種發車時差，選能加速到 30 km/h 以上的班次驗滾動聲
+  danhaiSlow: { unit: 'danhai-lrt', pick: { line: 'V', hop: ['淡金北新', '新市一路'], interval: 120 }, from: '淡金北新', stopOnly: true },
   afr: { unit: 'alishan-dl', pick: { sys: 'afr', stop: '竹崎' }, from: '竹崎', rev: true },
   taroko: { unit: 'temu1000', pick: { sys: 'tra', type: '(太', hop: ['南港', '宜蘭'] }, from: '南港', ramp: 57 },   // 馬達到時速五六十才跟著車速變調
   dr1000: { unit: 'dr1000', pick: { sys: 'tra', stop: '集集' }, from: '集集', rev: true },
-  r: { same: 'c3', pick: { line: 'R' } }, bl: { same: 'c321', pick: { line: 'BL' } }, kr: { same: 'krtc', pick: { line: 'KR' } }, sleigh: { same: 'xmas-sleigh' },
+  r: { unit: 'c381', pick: { line: 'R', hop: ['劍潭', '士林'] }, from: '劍潭', shared: true },
+  bl: { unit: 'c321', pick: { line: 'BL', hop: ['府中', '亞東醫院'] }, from: '府中', shared: true },
+  kr: { unit: 'krtc-siemens', pick: { line: 'KR', hop: ['小港', '高雄國際機場'] }, from: '小港', shared: true },
+  em527: { unit: 'emu500', pick: { sys: 'tra', no: '2523' }, from: '新埔', shared: true },
+  emu600: { unit: 'emu600', model: 'emu500', pick: { sys: 'tra', no: '1701' }, from: '竹中', shared: true },
+  blue: { unit: 'blue', model: 'e200-chukuang', pick: { sys: 'tra', no: '5899' }, from: '枋寮', shared: true },
+  local: { unit: 'emu900', pick: { sys: 'tra', type: '區間', hop: ['中壢', '平鎮'] }, from: '中壢', shared: true },
+  sleigh: { same: 'xmas-sleigh' },
   tunnel: { meets: false, pick: { line: 'R', hop: ['中正紀念堂', '台大醫院'] }, from: '中正紀念堂' }, viaduct: { meets: true, pick: { line: 'R', hop: ['劍潭', '士林'] }, from: '劍潭' },
 };
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
@@ -198,8 +206,10 @@ async function board({ pick, from, ramp, meets }) {
     }
     if (pick.line) {
       const ln = [...(state.decoLines || []), ...(state.lines || [])].find(l => l.id === pick.line && l._tt);
-      const hop = pick.hop?.map(name => ln.stations.findIndex(s => s.name === name)), leaves = (tr, [a, b]) => { for (let i = 0; i + 3 < tr.length; i += 2) if (tr[i] === a && tr[i + 2] === b) return tr[i + 1]; };
-      const kind = ln._tt.filter(tr => (pick.express == null || (tymcKindOf(ln, tr) === 'exp') === pick.express) && (!hop || leaves(tr, hop)));
+      const hop = pick.hop?.map(name => ln.stations.findIndex(s => s.name === name)), leaves = (tr, [a, b], interval) => {
+        for (let i = 0; i + 3 < tr.length; i += 2) if (tr[i] === a && tr[i + 2] === b && (!interval || tr[i + 3] - tr[i + 1] === interval)) return tr[i + 1];
+      };
+      const kind = ln._tt.filter(tr => (pick.express == null || (tymcKindOf(ln, tr) === 'exp') === pick.express) && (!hop || leaves(tr, hop, pick.interval)));
       let list = kind.filter(tr => tr[1] < now - 100 && tr.at(-1) > now + 400);
       if (!list.length) { const next = kind.filter(tr => tr.at(-1) - tr[1] > 700).sort((a, b) => Math.abs(a[1] - now) - Math.abs(b[1] - now))[0]; setSimSec(next[1] + 150); list = [next]; }   // 這一刻剛好兩班車之間，跳到最近一班開出去之後
       // 要看會車的，挑對面那一站差不多同時開出來的
@@ -207,7 +217,7 @@ async function board({ pick, from, ramp, meets }) {
       setFreqFollow({ ln, tr: hop ? list.sort((a, b) => off(a) - off(b))[0] : list[1 % list.length] }); return pick.line;
     }
     const hops = t => { const s = t.stops.filter(s => s.stop !== false); return s.some((a, i) => a.name === pick.hop[0] && s[i + 1]?.name === pick.hop[1]); };
-    const fit = state.trains.filter(t => t.sys === pick.sys + '_sched' && !t.xmasSleigh && !t.stops._prevNight && !t._cancelled && (!pick.type || t.carName?.includes(pick.type)) && (!pick.stop || t.stops.some(s => s.name === pick.stop)) && (!pick.hop || hops(t))), left = t => t.stops[0].depSec;
+    const fit = state.trains.filter(t => t.sys === pick.sys + '_sched' && !t.xmasSleigh && !t.stops._prevNight && !t._cancelled && (!pick.no || String(t.train) === pick.no) && (!pick.type || t.carName?.includes(pick.type)) && (!pick.stop || t.stops.some(s => s.name === pick.stop)) && (!pick.hop || hops(t))), left = t => t.stops[0].depSec;
     let tr = fit.find(t => left(t) < now - 300 && t.stops.at(-1).arrSec > now + 900);
     if (!tr && (tr = fit.sort((a, b) => Math.abs(left(a) - now) - Math.abs(left(b) - now))[0])) setSimSec(left(tr) + 330);
     if (tr) setFollow(tr, false, false, { keepNow: true }); return tr?.train;
@@ -235,7 +245,13 @@ async function board({ pick, from, ramp, meets }) {
     const more = t => v[t + 22] - v[t], ramp = past && v.map((x, t) => t).filter(t => v[t] >= past && t + 22 < D).sort((a, b) => more(b) - more(a))[0];
     return { unit: trip.fleet39?.id, leg, D, top: Math.round(top), cruise: best, ramp, gain: ramp && [v[ramp], v[ramp + 22]].map(Math.round) };
   }, ramp);
-  if (pick?.line) span.arr = span.dep + leg.D;   // 捷運時刻表上的下一站時刻是開車時刻，含停站
+  if (pick?.interval) {   // 捷運車窗用里程反推動畫時間，快慢班次的到站秒數不能拿動畫長度算
+    span.arr = await page.evaluate(i => {
+      const { hit: { ln, tr } } = RideTransport.snapshot(), { line } = __ride.frame.contentWindow.core90;
+      const calls = RideSystems.stops.metroClock(ln, tr, line.id.endsWith('-a') ? 'a' : 'b', k => line.stations[k].s);
+      return calls.find(c => c.from === i).arrive;
+    }, leg.leg);
+  } else if (pick?.line) span.arr = span.dep + leg.D;   // 捷運時刻表上的下一站時刻是開車時刻，含停站
   return { train, ...span, ...leg };
 }
 const leave = async () => { await page.evaluate(() => RideTransport.exit()); await page.waitForFunction(() => !RideTransport.snapshot(), null, { timeout: 10000 }); };
@@ -244,6 +260,7 @@ async function take(clock, t, sec, during) {
   await page.evaluate(() => __ride.start()); await sleep(300);
   const landing = await page.evaluate(async ([clock, t, end]) => {
     await RideTransport.seek(clock);
+    if (t === null) return __ride.ctx.currentTime;
     const core = __ride.frame.contentWindow.core90, off = () => (end ? core.trip.duration : 0) + t - core.t;
     for (let i = 0; i < 2 && Math.abs(off()) > 1; i++) await RideTransport.seek(RideTransport.snapshot().sec + off());
     return __ride.ctx.currentTime;
@@ -277,11 +294,18 @@ async function changed(name, line) {
   const taken = await page.waitForFunction(() => __ride.frame.__ear?.now, null, { timeout: 15000 }).then(() => true, () => false);
   ok(`${name} 換上真車聲音`, taken, taken ? '' : noise().slice(since));
   if (!taken) return leave();
+  if (line.stopOnly) {
+    const k = await take(info.arr - 15, null, 20), stop = k.rows.find(r => r[2] < .05);
+    const end = Math.round((stop?.[0] - k.from) * k.sr), a = end - k.sr * 10, z = end + k.sr * 3;
+    ok(name + ' 減速到開門都有車聲', a > k.landed && z < k.n && k.rows.some(r => r[2] > 3) && k.rows.some(r => r[3] > .5) && floor(k.fresh, a, z, k.sr / 10) > -75);
+    ok(name + ' 沒有錯誤訊息', !noise().length, noise().slice(0, 4));
+    return leave();
+  }
   // 台鐵的自錄在換聲之後會停掉；這裡要跟它比大小聲，先讓它繼續放
   await page.evaluate(() => { const w = __ride.frame.contentWindow; w.traWheelRest?.(false); w.traWheelRest = null; }); await sleep(500);
 
   const { dep, arr, cruise } = info, mid = Math.max(cruise[0], (cruise[0] + cruise[1]) / 2 - 6);
-  const [early, late] = line.hear || [1, Math.min(18, cruise[0] + 1)], start = await take(dep - 4, -4, Math.max(18, late) + 6), run = await take(dep + mid, mid, 12.5), stop = await take(arr - 21, -21, 28), quick = info.ramp != null && await take(dep + info.ramp, info.ramp, 23);   // 高鐵、林鐵比時刻早兩三秒就停妥
+  const [early, late] = line.hear || [1, Math.min(18, cruise[0] + 1)], start = await take(dep - 4, -4, Math.max(18, late) + 6), run = await take(dep + mid, mid, 12.5), stop = await take(arr - 21, line.pick?.interval ? null : -21, 28), quick = info.ramp != null && await take(dep + info.ramp, info.ramp, 23);   // 高鐵、林鐵比時刻早兩三秒就停妥
   // 秒數從起步那一刻、跳到等速那一刻、停妥那一刻算起。看車速不看時刻：車窗會照地圖上的位置微調快慢
   const zero = new Map([[start, start.rows.find(r => r[2] > .05)], [run, run.rows[0]], [stop, stop.rows.find(r => r[2] < .05)], [quick, quick && quick.rows[0]]]), cut = ([k, a, z]) => [k, ...[a, z].map(t => Math.min(k.n, Math.max(0, Math.round((zero.get(k)?.[0] - k.from + t) * k.sr))))];
   const spots = { 起步: [start, 1, 18], 等速: [run, 1, 12], 進站: [stop, -12, 0], 停站: [stop, .5, 4] };
@@ -326,6 +350,28 @@ async function changed(name, line) {
   console.log(`     ${name} 共 ${((Date.now() - t0) / 1000).toFixed(0)} 秒`);
 }
 
+// 早期只在開列車使用的聲音也要接進車窗，檢查實際混音和車輛欄位。
+async function shared(name, line) {
+  notes = [];
+  const info = await board(line);
+  if (!info) return ok(name + ' 有車可坐', false);
+  const { unit, cruise, dep } = info;
+  ok(name + ' 車種', unit === (line.model || line.unit), [info.train, unit, info.from, info.to]);
+  await page.waitForFunction(() => __ride.frame.__ear?.now, null, { timeout: 20000 });
+  const mid = (cruise[0] + cruise[1]) / 2 - 3;
+  const k = await take(dep + mid, mid, 7), a = k.landed + Math.round(1.5 * k.sr);
+  const got = await page.evaluate(() => {
+    const f = __ride.frame, { car, now } = f.__ear, trip = f.contentWindow.core90.trip;
+    return { id: car.id, m: now.m, view: now.view, line: trip.id, i: trip.i, s: f.contentWindow.ride.state.s };
+  });
+  const track = JSON.parse(fs.readFileSync(path.join(ROOT, 'drive/data/track', got.line + '.json')));
+  ok(name + ' 與開列車使用同一款車、相同里程', got.id === CARS[line.unit]?.id && got.view === 'salon' && Math.abs(got.m - track.stations[got.i].m - got.s) < 10, got);
+  const rest = level(mixed([k.bus, 1], [k.fresh, -1], [k.voice, -1]), a, k.n), volume = loud(k.fresh, k.sr, a, k.n);
+  ok(name + ' 真車聲接管，無舊聲音疊加', volume > -45 && volume < -12 && rest < -85, { volume, rest });
+  ok(name + ' 沒有錯誤訊息', !noise().length, noise().slice(0, 4));
+  await leave();
+}
+
 async function same(name, line) {
   asked = []; notes = [];
   const info = await board(line);
@@ -351,7 +397,7 @@ async function passing(name, line) {
   await page.evaluate(() => RideTransport.rate(1));
   ok(`${name} 整段${line.meets ? '會車都聽得到' : '都聽不到會車'}`, at != null && heard === (line.meets ? all.length : 0), `${info.from}→${info.to}，對向車在旁邊 ${all.length} 格，聽得到 ${heard} 格` + (at == null ? `（${pace} 倍速，${saw(whole)}）` : `，第 ${at.toFixed(0)} 秒`));
   if (at == null) return leave();
-  const heardAt = async () => { const k = await take(info.dep + at - 8, at - 8, Math.max(16, all.at(-1)[1] - at + 11)), near = passes(k); if (!near.length) throw Error(`重錄第 ${at.toFixed(0)} 秒沒有會車：${saw(k)}`); const [a, z] = [near[0], near.at(-1)].map(r => Math.round((r[0] - k.from) * k.sr)); return loud(k.pack, k.sr, a, z); };
+  const heardAt = async () => { const k = await take(info.dep + at - 8, at - 8, Math.max(16, all.at(-1)[1] - at + 11)), near = passes(k); if (!near.length) throw Error(`重錄第 ${at.toFixed(0)} 秒沒有會車：${saw(k)}`); const [a, z] = [near[0], near.at(-1)].map(r => Math.round((r[0] - k.from) * k.sr)); return loud(k.fresh, k.sr, a, z); };
   const real = await heardAt(); await page.evaluate(() => { const m = __ride.frame.contentWindow.meet90; let { apart } = m; Object.defineProperty(m, 'apart', { configurable: true, get: () => !apart, set: v => { apart = v; } }); });
   const flip = await heardAt(); await page.evaluate(() => { delete __ride.frame.contentWindow.meet90.apart; });
   ok(`${name} 會車那幾秒${line.meets ? '有' : '沒有'}風聲`, line.meets ? real > flip + 1 : flip > real + 1, `${real.toFixed(1)}，反過來 ${flip.toFixed(1)} LUFS`);
@@ -379,7 +425,7 @@ await new Promise(done => site.listen(PORT, '127.0.0.1', done)); await new Promi
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] });
 try {
   await open(browser);
-  for (const name of lines) try { await ('meets' in LINES[name] ? passing : LINES[name].same ? same : changed)(name, LINES[name]); } catch (e) { ok(`${name} 跑完`, false, String(e).slice(0, 400)); if (await page.evaluate(() => !!RideTransport.snapshot())) await leave(); }
+  for (const name of lines) try { await ('meets' in LINES[name] ? passing : LINES[name].same ? same : LINES[name].shared ? shared : changed)(name, LINES[name]); } catch (e) { ok(`${name} 跑完`, false, String(e).slice(0, 400)); if (await page.evaluate(() => !!RideTransport.snapshot())) await leave(); }
 } finally { await Promise.race([browser.close(), sleep(5000)]); }   // 瀏覽器的更新程式有時會佔著管線，等不到關閉的回報
 console.log(`\n──────── ${total - failed}/${total} PASS ────────`);
 process.exit(failed ? 1 : 0);

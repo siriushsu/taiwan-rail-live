@@ -26,15 +26,17 @@ export function disrupt({ run, lines, vehicle, rain = 0, roll = Math.random }) {
   return { slow, jam };
 }
 
-/** 任務裡要慢慢過的地方，也當成慢行。沒有這種目標就回 undefined */
-export function requested({ mission, run, lines }) {
+/** 任務裡要慢慢過的地方，也當成慢行：速限牌、建議速度與提示都照它。沒有這種目標就回 undefined */
+export function requested({ mission, run, lines, vehicle }) {
   const slow = [];
   run.legs.forEach((leg, k) => {
     const line = lines.find((x) => k >= x.first && k <= x.last), { stopA, stopB } = line.track.legs[leg.legIndex], at = (s) => line.track.at(leg.legIndex, s);
     for (const g of mission.goals) {
       const z = g.k === 'zone' && g.kmh ? g.zone : null, spot = g.k === 'slow' && line.track.spots.find((x) => x.id === g.spot);
-      const [a, b] = z?.from === leg.from ? z.s.map(at) : z?.to === leg.to ? [at(stopB - z.left), at(stopB)] : spot && spot.m > at(stopA) && spot.m < at(stopB) ? [spot.m - 60, spot.m + 60] : [];
-      if (a !== undefined) slow.push({ leg: k, a, b, kmh: g.kmh, why: 'crowd', cost: 0 });
+      const [a, b] = g.k === 'max' ? [at(stopA), at(stopB)] : z?.from === leg.from ? z.s.map(at) : z?.to === leg.to ? [at(stopB - z.left), at(stopB)] : spot && spot.m > at(stopA) && spot.m < at(stopB) ? [spot.m - 60, spot.m + 60] : [];
+      if (a === undefined) continue;
+      const usual = Math.min(vehicle.vmaxKmh, Math.max(...Array.from({ length: 21 }, (_, i) => line.track.limit(a + (b - a) * i / 20))));   // 這一段原本最快開多少
+      slow.push({ leg: k, a, b, kmh: g.kmh, why: g.k === 'max' ? 'all' : 'task', cost: usual > g.kmh ? toll({ m: b - a + vehicle.lengthM, usual, kmh: g.kmh }) : 0 });
     }
   });
   lay(slow, lines);

@@ -100,18 +100,38 @@ for (const dir of ['', 'all/', 'tra/']) {
   await window.fetch(at + 'voice/rail-follow/announce/zh_pulcherrima/tra_sched/taipei.m4a');
   assert.equal(got[0], 'https://tiles.railisland.tw/rail-follow/announce/zh_pulcherrima/soon/tra_sched/taipei.m4a', dir);
   assert.match(got[1], /^https:\/\/tiles\.railisland\.tw\/street\/1\/.*\/voice\/tra_sched\/taipei\.m4a$/, dir);
-}
-// 沒有錄音的站（平鎮、枋野、新馬）不能交給車包：車包念到站時會拿原本那句頂替，沒有檔就整頁停在「進不了車窗」
-const trip = read('tra/runtime/trip/c15m-ride.mjs'), voice = trip.slice(trip.indexOf(' function voice('), closing(trip, trip.indexOf(' function voice(')));
-let silent = 0;
-for (const name of readdirSync(new URL('tra/runtime/book/', root))) {
-  const w = {}; w.window = w.globalThis = w; vm.runInNewContext(read('tra/runtime/book/' + name), w);
-  for (const [id, book] of Object.entries(w.rideVoice50.rides)) for (const { leg: at, file } of book.announce) {
-    const got = { rideVoice50: {} };
-    new Function('window', 'document', 'entry', 'skip', 'calling', voice + ';return voice')(got, { getElementById: () => null }, { line: id }, new Set(), () => null)({ route: { id }, book, step: { line: id, leg: at, a: {}, b: { stop: true } } });
-    assert.equal(got.rideVoice50.rides[id].announce.length, file ? 1 : 0, `${id} 第 ${at} 段`);
-    silent += !file;
+  if (dir === 'tra/') for (const prefix of ['', 'soon/']) {
+    const key = 'rail-follow/announce/zh_pulcherrima/' + prefix + 'tra_sched/pingzhen.m4a';
+    await window.fetch(at + 'voice/' + key);
+    assert.equal(got.at(-1), 'https://tiles.railisland.tw/' + key, '平鎮和開列車共用錄音');
   }
 }
-assert.equal(silent, 6);
-console.log(packs, '個車包：離站與到站播報通過；沒有錄音的', silent, '段不念');
+// 沒有錄音的站（枋野、新馬）不能交給車包。平鎮則要驗兩個方向的離站與到站。
+const trip = read('tra/runtime/trip/c15m-ride.mjs'), voice = trip.slice(trip.indexOf(' function voice('), closing(trip, trip.indexOf(' function voice(')));
+const makeVoice = new Function('window', 'document', 'entry', 'skip', 'calling', voice + ';return voice');
+const silent = [], pingzhen = [];
+for (const name of readdirSync(new URL('tra/runtime/book/', root))) {
+  const w = {}; w.window = w.globalThis = w; vm.runInNewContext(read('tra/runtime/book/' + name), w);
+  for (const [id, book] of Object.entries(w.rideVoice50.rides)) for (const { leg: at, file, station } of book.announce) {
+    const got = { rideVoice50: {} };
+    const step = { line: id, leg: at, a: { stop: true }, b: { stop: true } };
+    const play = makeVoice(got, { getElementById: () => null }, { line: id }, new Set(), () => step.b.stop ? step : { line: id, leg: at + 1 });
+    play({ route: { id }, book, step });
+    const { announce, depart } = got.rideVoice50.rides[id];
+    assert.equal(announce.length, file ? 1 : 0, `${id} 第 ${at} 段`);
+    if (!file) silent.push(station);
+    if (station === '平鎮') {
+      assert.equal(announce[0]?.file, 'tra_sched/pingzhen.m4a', id);
+      assert.equal(depart[at]?.file, 'tra_sched/pingzhen.m4a', id);
+      step.b.stop = false;
+      play({ route: { id }, book, step });
+      const through = got.rideVoice50.rides[id];
+      assert.equal(through.announce.length, 0, id + ' 通過平鎮不播到站');
+      assert.equal(through.depart[at]?.station, id.endsWith('-a') ? '埔心' : '中壢', id + ' 離站報下一個停靠站');
+      pingzhen.push(id);
+    }
+  }
+}
+assert.deepEqual(pingzhen.sort(), ['tra-west-north-a', 'tra-west-north-b']);
+assert.deepEqual(silent.sort(), ['新馬', '新馬', '枋野', '枋野']);
+console.log(packs, '個車包：離站與到站播報通過；沒有錄音的', silent.length, '段不念');

@@ -46,11 +46,13 @@ export default {
   'why.platform.l': ['月台在左邊，乘客等著上下車', 'The platform is on the left', 'ホームは左側です', '승강장은 왼쪽이에요'],
   'why.platform.r': ['月台在右邊，乘客等著上下車', 'The platform is on the right', 'ホームは右側です', '승강장은 오른쪽이에요'],
   'why.off': ['離停車點還有 {d}，車門不能開', '{d} off the mark, so the doors stay shut', '停止位置から{d}。ドアは開けられません', '정지 위치에서 {d}. 문을 열 수 없어요'],
+  'why.backMax': ['這裡倒車最快 {k}，再快會緊急煞車', 'Reverse limit here is {k}. Any faster and the brakes slam on', 'ここの後退は最高{k}。超えると非常ブレーキ', '여기 후진 제한은 {k}. 넘으면 비상 제동'],
   'why.past': ['超過停車點 {d}，車門不能開', '{d} past the mark, so the doors stay shut', '{d}行き過ぎ。ドアは開けられません', '{d} 지나쳤어요. 문을 열 수 없어요'],
   'why.zigzag': ['這裡的軌道是之字形，要換方向再開', 'The line zigzags here, so the train reverses', '線路がジグザグなので向きを変えます', '선로가 지그재그라 방향을 바꿔요'],
   'why.rolling': ['上坡沒煞車也沒出力，車就往後溜', 'No brake and no power on a climb: it rolls back', '上り坂では、ブレーキも力もないと下がります', '오르막에서 제동도 동력도 없으면 뒤로 밀려요'],
 
   // 鳴笛、無電區、打滑
+  'why.honk': ['這一段，任務要你鳴笛', 'The task asks for the horn on this stretch', 'この区間は警笛を鳴らす課題です', '이 구간에서 기적을 울리는 과제예요'],
   'why.crossing': ['前面 {d}有平交道，讓路上的人知道車來了', 'Crossing in {d}. Warn people on the road', '{d}先に踏切。列車が来ることを知らせます', '{d} 앞에 건널목. 열차가 온다고 알려요'],
   'why.greet': ['聽到汽笛，他們會跟你揮手', 'They wave when they hear the horn', '汽笛が聞こえると手を振ってくれます', '기적 소리를 들으면 손을 흔들어 줘요'],
   'why.hail': ['你先鳴笛，對方也會鳴笛閃燈回你', 'Sound your horn first and they answer with horn and lights', '先に汽笛を鳴らすと、相手も汽笛とライトで返してくれます', '먼저 기적을 울리면 상대도 기적과 불빛으로 답해 줘요'],
