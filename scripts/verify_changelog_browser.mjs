@@ -473,7 +473,7 @@ const widths = [360, 375, 414, 768];
 // 12/29：捷運、輕軌離站後畫面比較不會停住 departsmooth1229。
 // 12/30：中文用語改成台灣的說法 twwords1230。
 // 12/30：平交道旁的人不再站到遠山上 crossfloat1230。
-const expectedHistoryCount = 1031;
+const expectedHistoryCount = 1032;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

@@ -205,7 +205,7 @@ export function applySpecialOps(out, outPath, ROOT, log = console.log) {
     const expired = !!op.dates && op.dates.every(d => d < today);
     for (const [lid, rule] of Object.entries(op.lines)) {
       const L = out.lines[lid];
-      if (op.from) { if (applyRange(L, lid, rule, op, outPath, ROOT, log)) notes += op.sourceNote || ''; continue; }
+      if (op.snapshot) { if (applyRange(L, lid, rule, op, outPath, ROOT, log) && !notes.includes(op.sourceNote || '')) notes += op.sourceNote; continue; }
       try { applyLine(L, lid, rule, op, outPath, out, log); }
       catch (e) {
         if (!expired) throw e;
@@ -269,6 +269,8 @@ function applyLine(L, lid, rule, op, outPath, out, log) {
 // op.snapshot 是新版各日型的完整班表(含車種),rule.replace = { 基準日型: 輸出 set 名 }。要排在同一條線的其他 op 前面。
 // from～until 每一天照前端 prepFreqTimes() 的挑法(國定假日/補假→holiday、補班→days[1]、其餘看週幾)
 // 算出原本走哪個日型,有對應的就在 dates 改指快照。單日例外之後會蓋過去。
+// 沒有 from/until＝官方這一版已經在跑、整份換底:replace 寫成 { 平日: 平日 },直接換掉基準 set、不寫 dates。
+// 排在它前面的 op 用的還是 TDX 的基準,排在後面的(跨年)接在官方班表上。快照含兩條線時放在 lines[線].sets。
 // 什麼時候停用,逐日型看基準(TDX)的內容、不看版本號:
 //   跟快照逐站時刻與車種完全相同 → TDX 已換成新版,不再套,印「本條可刪」
 //   還是舊版(rule.known 的指紋)   → 照套
@@ -285,7 +287,7 @@ const revised = (L, name, date) => { const s = RANGES.get(L)?.[name]; return s &
 function applyRange(L, lid, rule, op, outPath, ROOT, log) {
   if (!L) throw new Error(`special_ops ${op.id}: 線 ${lid} 不存在於 ${outPath}`);
   const J = f => JSON.parse(readFileSync(path.join(ROOT, f), 'utf8'));
-  const snap = J(op.snapshot), DT = J('data/tw_daytype.json');
+  const file = J(op.snapshot), snap = file.lines?.[lid] || file, DT = J('data/tw_daytype.json');
   let prev = null;
   try { prev = J(outPath).lines[lid]; } catch { /* 第一次建置還沒有舊檔 */ }
   const live = {};
@@ -300,8 +302,8 @@ function applyRange(L, lid, rule, op, outPath, ROOT, log) {
       continue;
     }
     if (key !== old) {
-      const keep = [old, want].includes(contentKey(prev?.sets?.[day], prev?.kinds?.[day]));
-      log(`  ⚠ ${op.id}: TDX 的「${day}」(${L.sets[day].length} 班)既不是舊版、也對不上官網快照,${op.from} 起繼續用快照${keep ? `,「${day}」沿用現有檔案` : ''}。請比對官網:node scripts/check_tymc_official_dates.mjs --special=14`);
+      const keep = setName !== day && [old, want].includes(contentKey(prev?.sets?.[day], prev?.kinds?.[day]));
+      log(`  ⚠ ${op.id}: TDX 的「${day}」(${L.sets[day].length} 班)既不是舊版、也對不上官網快照,${op.from ? `${op.from} 起` : ''}繼續用快照${keep ? `,「${day}」沿用現有檔案` : ''}。請比對官網${op.recheck ? `:${op.recheck}` : ''}`);
       if (keep) { L.sets[day] = prev.sets[day]; if (L.kinds) L.kinds[day] = prev.kinds[day]; }
     }
     L.sets[setName] = sp.map(tr => tr.slice());
@@ -310,6 +312,7 @@ function applyRange(L, lid, rule, op, outPath, ROOT, log) {
   }
   if (!Object.keys(live).length) return false;
   RANGES.set(L, live);
+  if (!op.from) { log(`  ⚑ ${lid} 基準「${Object.keys(live).join('／')}」改照官網快照`); return true; }
   L.dates = L.dates || {};
   const next = d => new Date(Date.parse(d + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10);
   let n = 0;

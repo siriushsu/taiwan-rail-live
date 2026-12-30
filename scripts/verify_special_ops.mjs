@@ -29,6 +29,13 @@ const EXPECT = {
       VB: { denseFrom: '17:00', gapMinSec: 180, gapMaxSec: 360 },
     },
   },
+  // 新北捷運官網淡海輕軌 14 站時刻表 PDF(標「115年10月發布」),2026-12-30 下載。
+  // sha＝每筆「站碼+方向 時:分 ?」(S 往崁頂／漁人碼頭、N 往紅樹林)排序後的 sha256,由 PDF 內嵌文字與印刷顏色直接算,
+  // 不讀 special_ops.json、不讀快照檔。逐站差在哪由 verify_ntdlrt_official.mjs 印。
+  'ntdlrt-official-202610': { out: 'data/ntdlrt_times.json', rebase: {
+    V: { 平日: 'c01cc564d15cfa755dc045ddacf1c84e58a602b6e4da1868d82aab4461c52bb4', 假日: 'd44b679469169f5ed25048f330818c2f02f4841275adb7f8a95b7d6b6ab4eeae' },
+    VB: { 平日: '1ba9216978413fc193766e5c209745431229fe74d04265c54c203b6106fd8011', 假日: '7bdbeae119e757bfe0c347ddd0367045e3524dd29d6382a26120b52e36062f06' },
+  } },
   // 桃園機捷 2026-09-07 新聞稿(show-2421)逐字:
   //   「自9月21日起,再增開平日傍晚18時04分由A1台北車站發車,往機場方向行駛的加班車。
   //     新增班次沿途各站皆停靠,預計18時50分抵達終點站A13機場第二航廈站」
@@ -332,9 +339,9 @@ const EXPECT = {
     nightlong: { lines: ['Y'], since: '23:00', replaced: 'desc', gaps: [['23:00', '25:00', 11, 13, 6, 13], ['25:00', '30:00', 14.8, 15.2, 13, 17]] } },
   'ntmc-20261231-newyear-sanying': { out: 'data/sanying_times.json', date: '2026-12-31', next: '2027-01-01',
     nightlong: { lines: ['LB'], since: '24:00', gaps: [['24:00', '30:00', 10, 25, 10, 26]] } },
-  // 淡海公告沒分綠山、藍海,兩條各自驗 30 分。official＝官網崁頂站時刻表(TV-111,115年10月發布)平日末幾班,TDX 平日班表沒有的。
+  // 淡海公告沒分綠山、藍海,兩條各自驗 30 分。official＝官網崁頂站時刻表(TV-111,115年10月發布)平日末幾班,例外日要保留。
   'ntmc-20261231-newyear-danhai': { out: 'data/ntdlrt_times.json', date: '2026-12-31', next: '2027-01-01',
-    nightlong: { lines: ['V', 'VB'], since: '24:00', official: { line: 'V', from: 10, deps: ['22:50', '23:10', '23:27'] }, gaps: [['24:00', '30:00', 27, 31, 13, 31]] } },
+    nightlong: { lines: ['V', 'VB'], since: '24:00', official: { line: 'V', from: 10, deps: ['22:50', '23:10', '23:27', '24:00'] }, gaps: [['24:00', '30:00', 27, 31, 13, 31]] } },
   'ntmc-20261231-newyear-ankeng': { out: 'data/ntalrt_times.json', date: '2026-12-31', next: '2027-01-01',
     nightlong: { lines: ['K'], since: '24:00', gaps: [['24:00', '30:00', 27, 31, 27, 31]] } },
   // 桃捷 2026-12-24 新聞稿(show-2465)逐字:
@@ -360,9 +367,10 @@ const EXPECT = {
 };
 const STN = ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'A9', 'A10', 'A11', 'A12', 'A13', 'A14a', 'A15', 'A16', 'A17', 'A18', 'A19', 'A20', 'A21', 'A22'];
 // 逐站出發紀錄的指紋(終點站只有到站,官網沒有那筆;過午夜的班官網寫在 00 時那列)
-const officialSha = (set, ks) => createHash('sha256').update(set.flatMap((tr, i) => {
+const DANHAI = { V: ['V01', 'V02', 'V03', 'V04', 'V05', 'V06', 'V07', 'V08', 'V09', 'V10', 'V11'], VB: ['V01', 'V02', 'V03', 'V04', 'V05', 'V06', 'V07', 'V08', 'V09', 'V28', 'V27', 'V26'] };
+const officialSha = (set, ks, stn = STN) => createHash('sha256').update(set.flatMap((tr, i) => {
   const r = [];
-  for (let j = 0; j < tr.length - 2; j += 2) r.push(`${STN[tr[j]]}${ascOf(tr) ? 'S' : 'N'} ${hh(tr[j + 1] % 86400)} ${ks?.[i] ?? '?'}`);
+  for (let j = 0; j < tr.length - 2; j += 2) r.push(`${stn[tr[j]]}${ascOf(tr) ? 'S' : 'N'} ${hh(tr[j + 1] % 86400)} ${ks?.[i] ?? '?'}`);
   return r;
 }).sort().join('\n')).digest('hex');
 // 臺北日期,給上面 expo.through、「例外日已過」與往後幾天的視窗用;VERIFY_TODAY(或建置端同名的
@@ -628,6 +636,15 @@ for (const [id, E] of Object.entries(EXPECT)) {
     continue;
   }
 
+  if (E.rebase) {
+    for (const [l, days] of Object.entries(E.rebase)) for (const [t, sha] of Object.entries(days)) {
+      const L = T[l], win = daysFrom(TODAY).filter(d => dayType(L, d) === t && siteSet(L, d) === t);
+      ok(officialSha(L.sets[t], null, DANHAI[l]) === sha, `${l}「${t}」${L.sets[t].length} 班與官網逐站逐筆相同`);
+      ok(win.length > 0, `${l} ${TODAY} 起 ${WINDOW} 天內有 ${win.length} 天走「${t}」`);
+    }
+    continue;
+  }
+
   if (E.nightlong) {
     const X = E.nightlong, H = 3600, DAY = 86400, CUT = 28 * H, since = toSec(X.since);
     if (E.next < TODAY) { console.log(`  ⚑ ${E.next} 已過——本筆 EXPECT 與 special_ops.json 那筆都可刪`); continue; }
@@ -718,6 +735,12 @@ for (const [id, E] of Object.entries(EXPECT)) {
     continue;
   }
 
+  // 例外日都過了、基準又換過版,例外 set 還是當時那份,跟現在的基準比沒有意義
+  const rebased = (cfg.ops || []).some(o => o.snapshot && !o.from && o.out === E.out);
+  if (rebased && E.dates.every(d => d < TODAY)) {
+    ok(Object.keys(E.lines).every(l => E.dates.every(d => T[l].sets[(T[l].dates || {})[d]]?.length)), `例外日 ${E.dates.join(' ')} 都已過、基準已改照官網:例外班表原樣留著,不再跟基準比——本筆可刪`);
+    continue;
+  }
   for (const [lid, X] of Object.entries(E.lines)) {
     const L = T[lid];
     console.log(` -- ${lid}`);
