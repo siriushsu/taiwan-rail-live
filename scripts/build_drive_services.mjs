@@ -4,6 +4,7 @@
 //                 → 改了 ride/tra/joints.js 或 ride/ 的路線目錄（catalog.js）之後重跑
 //   sunrise.json  祝山的日出時間表（列＝每月 1、6、11、16、21、26 日起，欄＝月份），觀日列車用
 //                 → 改了 index.html 的 AFR_SUNRISE 之後重跑
+//   sunrise-days.json  祝山線加開日（元旦）的官方班次 → 改了 index.html 的 AFR_SUNRISE_DAYS 之後重跑
 //
 //   node scripts/build_drive_services.mjs
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -42,9 +43,11 @@ const lost = Object.entries(joins).flatMap(([from, list]) => [from, ...list]).fi
 if (lost.length) throw new Error(`路線目錄沒有這些站間：${lost.join('、')}`);
 
 const sunrise = vm.runInNewContext(/const AFR_SUNRISE = (\[[\s\S]+?\n {2}\]);/.exec(read('index.html'))[1]);
+const sunriseDays = vm.runInNewContext(`(${/const AFR_SUNRISE_DAYS = (\{[\s\S]+?\n\});/.exec(read('index.html'))[1]})`);
 
 const out = join(root, 'drive/data/services');
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, 'joins.json'), `${JSON.stringify(joins)}\n`);
 writeFileSync(join(out, 'sunrise.json'), `${JSON.stringify(sunrise)}\n`);
+writeFileSync(join(out, 'sunrise-days.json'), `${JSON.stringify(sunriseDays)}\n`);
 console.log(`joins.json：${Object.values(joins).flat().length} 個接點；sunrise.json：${sunrise.length} 列 × ${sunrise[0].length} 月`);

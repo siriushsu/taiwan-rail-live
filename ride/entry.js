@@ -65,7 +65,7 @@
     if (!tr || !groups[tr.sys] || tr.loop || tr._cancelled ||
         tr.mine===true || (tr.xmasSleigh && !seasonal(tr)) ||
         !Array.isArray(tr.stops) || tr.stops.length<2 ||
-        !['string','number'].includes(typeof tr.train) || (!tr.xmasSleigh && !(tr.sys==='tsc_sched' ? /^[A-Z]+\d+$/ : /^\d+$/).test(String(tr.train)))) return null;
+        !['string','number'].includes(typeof tr.train) || (!tr.xmasSleigh && !(tr.sys==='tsc_sched' ? /^[A-Z]+\d+$/ : tr.sys==='afr_sched' ? /^(ZS)?\d+$/ : /^\d+$/).test(String(tr.train)))) return null;
     const edges = getEdges(tr.sys);
     const parts = [], stops = [];
     let prev;
@@ -734,7 +734,7 @@
     const date = tr._sleighTrip?.day || (crossed && (tr._rday||tr.stops._rosterDay)) ||
       (tr.sys === 'tra_sched' && traRunDay(tr)) || tr._rday || state.wallDay || '';
     const key = ['trip23',tr.sys,date,plan.train,tr.stops[0].depSec,plan.parts[0].line,plan.parts[0].first,tr.stops.length,surface(plan) ? 'ground' : ''].join(':');
-    const label = tr.xmasSleigh ? '聖誕老人雪橇 往 '+m.term : tr.loopName ? tr.loopName + ' ' + tr.train + ' 次 往 ' + m.term : (tr.sys === 'tsc_sched' ? '台糖五分車 ' + trainDisplayNo(tr) : (tr.sys === 'afr_sched' ? '阿里山林鐵 ' : '台鐵 ') + trainDisplayNo(tr) + ' 次') + ' 往 ' + m.term;
+    const label = tr.xmasSleigh ? '聖誕老人雪橇 往 '+m.term : tr.loopName ? tr.loopName + ' ' + tr.train + ' 次 往 ' + m.term : (tr.sys === 'tsc_sched' ? '台糖五分車 ' + trainDisplayNo(tr) : (tr.sys === 'afr_sched' ? '阿里山林鐵 ' : '台鐵 ') + trainDisplayNo(tr) + (/^ZS/.test(tr.train) ? '' : ' 次')) + ' 往 ' + m.term;
     // 等候載入器的時間仍算在地圖班表內，於送出前重新定位。
     let opened = false, loaded = false, error = null, feed = null, sent = 0, asked = 0;
     const mapRate = () => state.playing ? state.speedMult*SCHED_K : 0;

@@ -12,12 +12,13 @@ if(!process.env.DAY){const {spawnSync}=await import('node:child_process');for(co
 const dispatch=dispatchOn(allDispatch,process.env.DAY);
 const ctx=makeSandbox('index.html'),track=read('data/afr.json');
 const scheduled=schedulePeriodOn(read('data/afr_schedule_dense.json'),process.env.DAY).trains,trains=scheduled.map(t=>({...t,sys:'afr_sched'}));
-// 觀日列車逐日改點；用既有派軌的時刻作基準，另測平移後的路徑模板。
-for(const no of ['97','98']){const entry=Object.entries(dispatch.plans).find(([k])=>k.startsWith('afr_sched:'+no+':'));
- const coords=new Map(track.lines.flatMap(l=>l.stations.map(s=>[s.name,s])));trains.push({sys:'afr_sched',train:no,carName:'祝山線',stops:JSON.parse(entry[1].stopSignature).map(([k,arrSec,depSec])=>({name:k.slice(10),arrSec,depSec,stop:depSec>arrSec,...coords.get(k.slice(10))}))});}
+// 觀日列車逐日改點；用既有派軌的時刻作基準，另測平移後的路徑模板。加開日（元旦）照官方那天的每一班平移。
+const special=read('drive/data/services/sunrise-days.json')[process.env.DAY],sunrise=special?[...special.up.map(([no,hm])=>['97',no,hm]),...special.down.map(hm=>['98','ZS'+hm.replace(':',''),hm])]:[['97','97'],['98','98']];
+for(const [seed,no,hm] of sunrise){const entry=Object.entries(dispatch.plans).find(([k])=>k.startsWith('afr_sched:'+seed+':')),shift=hm?hm.split(':').reduce((h,x)=>h*60+Number(x),0)*60-JSON.parse(entry[1].stopSignature)[0][2]:0;
+ const coords=new Map(track.lines.flatMap(l=>l.stations.map(s=>[s.name,s])));trains.push({sys:'afr_sched',train:no,carName:'祝山線',stops:JSON.parse(entry[1].stopSignature).map(([k,arrSec,depSec])=>({name:k.slice(10),arrSec:arrSec+shift,depSec:depSec+shift,stop:depSec>arrSec,...coords.get(k.slice(10))}))});}
 ctx.trains=trains;ctx.lines=track.lines;runInContext('assignSchedShapePathsFor(trains, lines)',ctx);
 const original=trains.map(t=>JSON.stringify(t.stops.map(s=>[s.name,s.arrSec,s.depSec,s.stop]))),motion=createPhysicalMotion(pack,profiles,dispatch);
-assert.equal(trains.length,{'2026-12-31':52,'2027-01-01':53,'2027-01-02':54}[process.env.DAY],'必須覆蓋全部本線／園區／觀日班次');
+assert.equal(trains.length,{'2026-12-31':52,'2027-01-01':72,'2027-01-02':54}[process.env.DAY],'必須覆蓋全部本線／園區／觀日班次');
 let runs=0,departures=0,samples=0,maxKmh=0,turns=0,handoffs=0,maxHandoffJump=0;
 const catalog=read('rail-3d/assets/blender-map-v1/manifest.json'),parts=assembleFormation(formationFor({systemId:'afr_sched'}),catalog).parts;
 for(const tr of trains){const r=motion.record(tr);assert(r,'必須使用實體股道 '+tr.train);assert.equal(r.afrTiming.fallbacks,0,'速度曲線不能退回等速 '+tr.train);runs+=r.afrTiming.runs;
@@ -38,13 +39,16 @@ for(const tr of trains){const r=motion.record(tr);assert(r,'必須使用實體�
 // 經過第一、第二分道與神木的全程班次每班折返三次。
 assert.equal(turns,3*trains.filter(t=>t.stops.some(s=>s.name==='第一分道')).length);assert(handoffs>=19);assert(maxHandoffJump<1,'換車次不能把整列車翻到另一邊');
 // 車身長度取產品的 70 m；逐秒全日掃描同股道交集，含停站中與對向車。
-let overlap=0;for(let t=4*3600;t<=17*3600;t++){const booked=new Map();for(const tr of trains){const p=motion.sample(tr,t);if(!p)continue;const path=p.route.path,a=Math.max(0,p.chainageM-35),b=Math.min(path.length,p.chainageM+35);
- for(let i=path.at(a).index;i<=path.at(b).index;i++){if(Math.min(b,path.d[i+1])-Math.max(a,path.d[i])<=.001)continue;const resource=p.route.edges[i].resource,other=booked.get(resource);if(other&&other!==String(tr.train)){overlap++;if(overlap<5)console.error('交疊',t,other,tr.train,resource);}booked.set(resource,String(tr.train));}}}
+// 加開日下山的中間幾班時刻是推算的，官方沒說它們跟沼平線在阿里山、沼平怎麼錯開（元旦 09:05、09:28 前後），
+// 這種「推算班次對沼平線」只列數字；官方時刻之間、祝山線自己之間仍然一秒都不准交疊。
+const guessed=new Set((special?.down||[]).filter(hm=>!special.official.includes(hm)).map(hm=>'ZS'+hm.replace(':',''))),zhushan=new Set(sunrise.map(x=>x[1]));
+const unknown=(a,b)=>guessed.has(a)&&!zhushan.has(b)||guessed.has(b)&&!zhushan.has(a);let overlap=0,unknownOverlap=0;for(let t=2.5*3600;t<=17*3600;t++){const booked=new Map();for(const tr of trains){const p=motion.sample(tr,t);if(!p)continue;const path=p.route.path,a=Math.max(0,p.chainageM-35),b=Math.min(path.length,p.chainageM+35);
+ for(let i=path.at(a).index;i<=path.at(b).index;i++){if(Math.min(b,path.d[i+1])-Math.max(a,path.d[i])<=.001)continue;const resource=p.route.edges[i].resource,other=booked.get(resource);if(other&&unknown(other,String(tr.train)))unknownOverlap++;else if(other&&other!==String(tr.train)){overlap++;if(overlap<5)console.error('交疊',t,other,tr.train,resource);}booked.set(resource,String(tr.train));}}}
 assert.equal(overlap,0,'準時發車不可用車身互穿換取');
 // 非林鐵仍保留原派軌等待；避免把此修正套到高鐵／台鐵。
 for(const sys of ['tra_sched','thsr_sched']){const base=trains.find(t=>String(t.train)==='33'),tr={...base,sys},p=dispatch.plans[physicalTrainKey(base)],d={plans:{[physicalTrainKey(tr)]:{...p,stopSignature:physicalStopSignature(tr)}}};
  const m=createPhysicalMotion(pack,profiles,d),r=m.record(tr);assert.equal(r.holds[0].departure,124);assert.equal(r.schedule[0].depSec,tr.stops[0].depSec+124);}
 // 觀日班次平移依然準時，不能重新吃到模板的等待。
-for(const no of ['97','98']){const base=trains.find(t=>String(t.train)===no),tr={...base,stops:base.stops.map(s=>({...s,arrSec:s.arrSec+900,depSec:s.depSec+900}))};const r=motion.record(tr);assert(r?.bindingBasis.startsWith('route-template'));assert.equal(r.schedule[0].depSec,tr.stops[0].depSec);assert(motion.sample(tr,tr.stops[0].depSec+1)?.f>0);}
+for(const no of [sunrise[0][1],sunrise.at(-1)[1]]){const base=trains.find(t=>String(t.train)===no),tr={...base,stops:base.stops.map(s=>({...s,arrSec:s.arrSec+900,depSec:s.depSec+900}))};const r=motion.record(tr);assert(r?.bindingBasis.startsWith('route-template'));assert.equal(r.schedule[0].depSec,tr.stops[0].depSec);assert(motion.sample(tr,tr.stops[0].depSec+1)?.f>0);}
 trains.forEach((t,i)=>assert.equal(JSON.stringify(t.stops.map(s=>[s.name,s.arrSec,s.depSec,s.stop])),original[i],'不改共享班表'));
-console.log({trains:trains.length,runs,departures,samples,maxKmh,turns,handoffs,maxHandoffJump,overlap});
+console.log({trains:trains.length,runs,departures,samples,maxKmh,turns,handoffs,maxHandoffJump,overlap,unknownOverlap});

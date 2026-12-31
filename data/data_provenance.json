@@ -53,7 +53,7 @@
    "effectiveDateField": null,
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "31c89d9613f098a73b46e1e042c837ac"
+   "checksum": "8bc14ce456b3e70d43609cf0b81535c2"
   },
   "data/music.json": {
    "sourceDescription": "本站自製配樂,無外部資料源。曲目由 Suno 生成後人工挑選,dur/bytes 由 scripts/build_music_data.mjs 以 ffprobe 與檔案大小量出;情境池的分區/時段/家族歸屬是產品設計,定義在同一支建置腳本的 POOLS 常數",
@@ -269,7 +269,7 @@
    "effectiveDateField": null,
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "840557cfb61dd69c4c1cabe21c622347"
+   "checksum": "0dc1c01ec6b98280e9ceef52399c73ef"
   },
   "data/tra.json": {
    "sourceDescription": "Overpass 節點來源：https://maps.mail.ru/osm/tools/overpass/api/interpreter（node railway~station|halt, operator~台鐵/臺灣鐵路/Taiwan Railway，bbox=21.9,120.0,25.3,122.0），共取得",
@@ -301,11 +301,11 @@
   "data/tra_pass_obs.json": {
    "sourceDescription": "TDX api/historical/v2 Historical/Rail/TRA/LiveTrainDelay",
    "sourceField": "source",
-   "effectiveDate": "2026-12-30T01:42:07.084Z",
+   "effectiveDate": "2026-12-31T12:06:02.855Z",
    "effectiveDateField": "built_at",
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "b059c8bdbac4ca83d1d78e8e472fffac"
+   "checksum": "85f21745aa3c9a72f14ce1adc05e4874"
   },
   "data/tra_platforms.json": {
    "sourceDescription": "OpenStreetMap contributors — way[railway=platform／public_transport=platform／railway=platform_edge] 與 node[stop_position／railway=stop]，經 Overpass API 取得",
@@ -323,16 +323,16 @@
    "effectiveDateField": null,
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "59bf33cddfa04e54680113131801b035"
+   "checksum": "5db65b54cddbe33bf1ac7463d02da605"
   },
   "data/tra_schedule_dense.json": {
-   "sourceDescription": "時刻表來源：https://ods.trc.com.tw/tra-ods-web/ods/download/dataResource/railway_schedule/JSON/list 清單頁，抓取今天(2026-12-30)起連續 14 天中實際發佈得到的 14 天（2026-12-30…2027-01-12），各",
+   "sourceDescription": "時刻表來源：https://ods.trc.com.tw/tra-ods-web/ods/download/dataResource/railway_schedule/JSON/list 清單頁，抓取今天(2026-12-31)起連續 14 天中實際發佈得到的 14 天（2026-12-31…2027-01-13），各",
    "sourceField": "source_notes",
-   "effectiveDate": "2026-12-30…2027-01-12",
+   "effectiveDate": "2026-12-31…2027-01-13",
    "effectiveDateField": "dateRange",
    "geometrySource": "TDX+OSM",
    "coordinateBasis": "WGS84(OSM 段);TDX 段未載明(payload 無 CRS 欄位)——兩者實測同框,build_tdx.mjs 對 K03 的座標修正即以 OSM 座標落在 TDX 軌道幾何上離軌 0m 為據",
-   "checksum": "7c97750c9874d304847f7403b2bf1fde"
+   "checksum": "102aa6a7ff6a048e162ba02f353fcbcd"
   },
   "data/tra_section_throats.json": {
    "sourceDescription": "scripts/build_tra_section_throats.mjs（rail-3d/physical/network.json＋dispatch.json）",
@@ -409,11 +409,11 @@
   "data/transfer_departures.json": {
    "sourceDescription": "由 data/station_transfers.json（轉乘群）與 data/{tra,thsr,afr}_schedule_dense.json（時刻）推導,scripts/build_transfer_departures.mjs;只留 9 個轉乘站,台鐵取 d.dates[d.date] 的當日索引（tra_schedule_dense 是 14 天跨日去重聯集,直接用 d.trains 會混進其他日的改點變體）",
    "sourceField": null,
-   "effectiveDate": "2026-12-30",
+   "effectiveDate": "2026-12-31",
    "effectiveDateField": "date",
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "40f1c30abea8eb5f77310ce02782194f"
+   "checksum": "df164e92b8adcc09eff834f49c1b2bb7"
   },
   "data/trtc.json": {
    "sourceDescription": "信義東延段廣慈/奉天宮站(R01):站點座標取 TDX 官方值(2026-09-10 上架後換掉先行補入的 OSM 值);線形取自 OSM(TDX 的 R 線幾何仍無東延段);沿線里程指 OSM 月台停車點;站間行駛時間仍為估算(TDX 尚未提供 R01 區間),上架後應以官方值取代;",
@@ -440,7 +440,7 @@
    "effectiveDateField": null,
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "91d246bec40c846a012c925157f33c40"
+   "checksum": "2686977deaf5246075bdcb651ca29b30"
   },
   "data/tsc.json": {
    "sourceDescription": "線形：© OpenStreetMap contributors (ODbL)，Overpass API，railway=narrow_gauge，只留五處觀光五分車範圍（2026-12-30）；車站位置：OpenStreetMap。",

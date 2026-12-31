@@ -50,6 +50,14 @@ const expected = t => {
     for (const x of text.split(', ')) { const [no, dep, arr] = x.split(' '); out.set(no, { kind: [a, b].includes('沼平') ? '沼平線' : '神木線', stops: [[a, dep], [b, arr]] }); } }
   return out;
 };
+// 祝山線觀日列車（前端 addSunriseTrains 合成）。2027 元旦抄自官方時刻表圖 afrch.forest.gov.tw/ArtPic151236_640.jpg：
+// 上山 13 班的車次與阿里山開車、下山首末班與 8 班的班數是官方值；下山中間 6 班官方沒公布，只驗「8 班、間距 15～20 分、標推算」。
+// 前後兩天是平常依日出推算的一對（日出 12 月下旬 07:04、1 月上旬 07:05）。
+const SUNRISE = {
+  '2026-12-31': { up: '97 05:50', down: ['07:40'], est: 'all' },
+  '2027-01-01': { up: '55 02:50, 57 03:05, 59 03:20, 61 03:35, 63 03:50, 65 04:05, 67 04:25, 69 04:45, 71 05:00, 73 05:20, 75 05:35, 77 05:55, 79 06:15', first: '07:15', last: '09:15', n: 8 },
+  '2027-01-02': { up: '97 05:55', down: ['07:45'], est: 'all' },
+};
 let fail = 0, pass = 0;
 const ok = (c, m) => { if (c) pass++; else fail++; console.log((c ? '  ✓ ' : '  ✗ ') + m); };
 const hm = s => `${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}`;
@@ -90,6 +98,36 @@ if (src) {
   const plain = { trains: [] }; ok(web(plain, '2027-01-02') === plain && web(null, '2027-01-02') === null, '沒有 periods 的班表（台鐵、高鐵）原樣通過');
 }
 
+console.log('\n═══ B2. 祝山線觀日列車：逐日合成、同一個班表物件重跑與換日 ═══');
+const min = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+// 回傳與期望不符的說明。trains 只放祝山線的班次。
+function sunriseDiff(trains, day) {
+  const w = SUNRISE[day], bad = [], dep = t => hm(t.stops[0].depSec), run = t => t.stops.at(-1).arrSec - t.stops[0].depSec;
+  const up = trains.filter(t => t.stops[0].name === '阿里山'), down = trains.filter(t => t.stops[0].name === '祝山');
+  if (new Set(trains.map(t => String(t.train))).size !== trains.length || up.length + down.length !== trains.length) bad.push('車次重複或起站不對');
+  if (up.map(t => t.train + ' ' + dep(t)).join(', ') !== w.up) bad.push('上山 ' + up.map(t => t.train + ' ' + dep(t)).join(', '));
+  if (trains.some(t => run(t) !== 1800)) bad.push('行車不是 30 分');
+  if (w.est) { if (down.map(dep).join() !== w.down.join() || !trains.every(t => t.est)) bad.push('下山 ' + down.map(dep).join() + ' 或沒標推算'); return bad; }
+  const at = down.map(dep), gaps = at.slice(1).map((t, i) => min(t) - min(at[i]));
+  if (at.length !== w.n || at[0] !== w.first || at.at(-1) !== w.last || gaps.some(g => g < 15 || g > 20)) bad.push('下山 ' + at.join());
+  if (up.some(t => t.est) || down.some(t => t.est !== (![w.first, w.last].includes(dep(t))))) bad.push('官方時刻標了推算，或推算時刻沒標');
+  if (down.some(t => /^\d+$/.test(t.train))) bad.push('下山代號是純數字，會被當成官方車次');
+  return bad;
+}
+{
+  const cut = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b, i); return i < 0 || j < 0 ? '' : html.slice(i, j); };
+  const code = cut('const AFR_SUNRISE_DAYS =', 'const afrSunriseDay') + cut('const AFR_SUNRISE = [', '// 必須在任何 fetchJSON'), box = { day: '' };
+  const track = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/afr.json'), 'utf8'));
+  const sys = { id: 'afr_sched', _track: track, data: { ...sch, trains: [...sch.trains] } };
+  vm.runInNewContext(`${code}\nthis.run = addSunriseTrains; this.days = AFR_SUNRISE_DAYS;`, Object.assign(box, { state: { systems: [sys] }, todayStr: () => box.day }));
+  for (const day of ['2026-12-31', '2027-01-01', '2027-01-01', '2027-01-02', '2026-12-31']) {
+    box.day = day; box.run();
+    const zs = sys.data.trains.filter(t => t.typeName === '祝山線'), bad = sunriseDiff(zs, day);
+    ok(!bad.length && sys.data.trains.length === sch.trains.length + zs.length, `${day}：祝山線 ${zs.length} 班${bad.length ? '（' + bad.join('；') + '）' : ''}`);
+  }
+  ok(JSON.stringify(box.days) === fs.readFileSync(path.join(ROOT, 'drive/data/services/sunrise-days.json'), 'utf8').trim(), '開列車的加開日班次與網頁同一份（不同就重跑 build_drive_services.mjs）');
+}
+
 if (!process.env.NO_BROWSER) {
   console.log('\n═══ C. 網頁實開（把時鐘設在那一天）═══');
   const { chromium } = await import('playwright');
@@ -104,12 +142,31 @@ if (!process.env.NO_BROWSER) {
       page.on('pageerror', e => errs.push(String(e)));
       await page.clock.install({ time: new Date(day + 'T12:30:00+08:00') });
       await page.goto(`http://127.0.0.1:${server.address().port}/?lang=zh-TW&g=tra`, { waitUntil: 'domcontentloaded' });
-      await page.waitForFunction(() => typeof state !== 'undefined' && state.trains?.some(x => x.sys === 'afr_sched' && String(x.train) === '97'), null, { timeout: 60000 });
-      const got = await page.evaluate(() => state.trains.filter(x => x.sys === 'afr_sched' && !['97', '98'].includes(String(x.train)))
+      await page.waitForFunction(() => typeof state !== 'undefined' && state.ready && state.trains?.some(x => x.sys === 'afr_sched' && x.typeName === '祝山線'), null, { timeout: 60000 });
+      const got = await page.evaluate(() => state.trains.filter(x => x.sys === 'afr_sched' && x.typeName !== '祝山線')
         .map(x => ({ train: x.train, typeName: x.typeName, desc: !!trainIntro(x).desc, visible: state.visible.has(x.typeName), stops: x.stops.map(s => ({ name: s.name, arrSec: s.arrSec, depSec: s.depSec, stop: s.stop })) })));
       const bad = diff(got, expected(t));
       ok(!bad.length, `${day}：畫面上的林鐵班次與官網一致（${got.length} 班）${bad.length ? '：' + bad.slice(0, 3).join('；') : ''}`);
       ok(got.every(x => x.desc && x.visible), `${day}：每班都有車種介紹、預設可見`);
+      const zs = await page.evaluate(async () => {
+        const list = state.trains.filter(x => x.sys === 'afr_sched' && x.typeName === '祝山線');
+        const rows = (name, sec) => { state.simSec = sec; openBoard(state.schedStations.find(s => s.name === name && s.sys === 'afr_sched')); return [...document.querySelectorAll('#board .row')].map(el => el.querySelector('b').textContent + (el.querySelector('.estTag') ? '*' : '')); };
+        const names = { ali: rows('阿里山', 2.7 * 3600), zhu: rows('祝山', 7 * 3600), dui: document.getElementById('board').textContent && (rows('對高岳', 12 * 3600), document.getElementById('board').textContent) }; closeBoard();
+        const { listServices } = await import('/drive/core/services.js'), day = todayStr();
+        const drive = (await Promise.all(['afr-zhushan-a', 'afr-zhushan-b'].map(dirId => listServices({ dirId, date: day })))).map(l => l.length);
+        const first = list.find(x => x.stops[0].name === '祝山');
+        loadSystem(state.systems.find(s => s.id === 'afr_sched'));
+        return { list: list.map(x => ({ train: x.train, est: x.est, stops: x.stops.map(s => ({ name: s.name, arrSec: s.arrSec, depSec: s.depSec })) })), names, drive,
+          shown: trainDisplayNo(first), ride: !window.RideTransport?.takes || !!RideTransport.takes(first), track: state._segStats.straight,
+          lead: document.getElementById('lead').textContent, note: document.getElementById('note').textContent };
+      });
+      const zbad = sunriseDiff(zs.list, day), special = day === '2027-01-01';
+      ok(!zbad.length, `${day}：畫面上的祝山線 ${zs.list.length} 班${zbad.length ? '：' + zbad.join('；') : ''}`);
+      ok(zs.ride && !zs.track && zs.drive[0] === SUNRISE[day].up.split(',').length && zs.drive[1] === zs.list.length - zs.drive[0], `${day}：列車視角收得到下山班次、全部貼軌、開列車上山 ${zs.drive[0]} 下山 ${zs.drive[1]} 班`);
+      ok(special ? zs.names.ali[0] === '55' && zs.names.zhu[0] === '祝山 07:15' && zs.names.zhu[1] === '祝山 07:32*' && zs.shown === '祝山 07:15' : zs.names.zhu.includes('98*') && zs.shown === '98',
+        `${day}：看板 阿里山 ${zs.names.ali.join('、')}／祝山 ${zs.names.zhu.join('、')}`);
+      ok(!/只通過這一站/.test(zs.names.dui), `${day}：對高岳看板不說「只通過」（官方停不停沒查到）`);
+      ok([zs.lead, zs.note].every(x => /2027 年元旦祝山線/.test(x) === special && /97\/98|日出/.test(x) !== special), `${day}：導言與資料說明${special ? '寫元旦加開' : '寫依日出推算'}`);
       ok(!errs.length, `${day}：頁面沒有未捕捉例外${errs.length ? '：' + errs[0].slice(0, 160) : ''}`);
       await page.close();
     }

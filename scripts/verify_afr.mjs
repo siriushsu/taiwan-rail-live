@@ -297,7 +297,10 @@ const todayTW = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).fo
   var sunriseSec = sh * 3600 + sm * 60;
 }
 const r5i = s => Math.round(s / 300) * 300;
-const expDep = r5i(sunriseSec - 72 * 60), expRet = r5i(sunriseSec + 38 * 60);
+// 元旦依官方公告加開(21 班的車次與時刻由 verify_afr_periods.mjs 逐班驗):這裡只取上山、下山的第一班,發車時刻是官方的、不標「推算」。
+const NEW_YEAR = todayTW === '2027-01-01';
+const ZS_NO = NEW_YEAR ? ['55', 'ZS0715'] : ['97', '98'], ZS_N = NEW_YEAR ? 21 : 2;
+const expDep = NEW_YEAR ? 2 * 3600 + 50 * 60 : r5i(sunriseSec - 72 * 60), expRet = NEW_YEAR ? 7 * 3600 + 15 * 60 : r5i(sunriseSec + 38 * 60);
 
 // 台糖五園區座標——獨立第二次轉錄自 afr_sugar_research.md(維基 infobox 度分秒換算),
 // 刻意不從 index.html 複製;實作端抄錯或此處抄錯都會在 G 段現形。
@@ -399,7 +402,7 @@ for (const [engine, name] of [[chromium, 'chromium'], [webkit, 'webkit']]) {
   ok(r.sysId === 'afr_sched' && r.groupMembers.includes('afr_sched') && r.groupMembers.includes('tra_sched'),
     `[${name}] 林鐵與台鐵同群（載入群組 ${r.group}：${r.groupMembers.join('/') || '無成員'}）`);
   const staticN = schedulePeriodOn(schAll, todayTW).trains.length;
-  ok(r.trains === staticN + 2, `[${name}] ${staticN + 2} 車次載入（今天適用的靜態班表 ${staticN}＋前端合成觀日 97/98）`);
+  ok(r.trains === staticN + ZS_N, `[${name}] ${staticN + ZS_N} 車次載入（今天適用的靜態班表 ${staticN}＋前端合成觀日 ${ZS_N} 班）`);
   ok(r.seg.straight === 0 && r.seg.onShape > 0, `[${name}] 貼軌 ${r.seg.onShape} 段全部貼上軌道、0 段退回直線`);
   ok(r.running > 0, `[${name}] 11:00 有 ${r.running} 班在跑`);
   ok(r.offTrack.length === 0, `[${name}] 所有奔跑中列車都在軌道上（>50m 者：${r.offTrack.join(',') || '無'}）`);
@@ -413,9 +416,9 @@ for (const [engine, name] of [[chromium, 'chromium'], [webkit, 'webkit']]) {
   // 於是「合成班次的停靠站座標 === 執行期站座標」永遠不可能成立——那是在驗貼軌有沒有跑,
   // 不是在驗同源。改對檔案逐 byte 比,反而比原判準更嚴:抄錯一個座標仍然當場現形。
   const ZS_FILE = Object.fromEntries(track.lines.find(l => l.name === '祝山線').stations.map(s => [s.name, [s.lat, s.lon]]));
-  const zr = await p.evaluate(([expDep, expRet, ZSF]) => {
-    const t97 = state.trains.find(t => String(t.train) === '97');
-    const t98 = state.trains.find(t => String(t.train) === '98');
+  const zr = await p.evaluate(([no97, no98, ZSF]) => {
+    const t97 = state.trains.find(t => t.sys === 'afr_sched' && String(t.train) === no97);
+    const t98 = state.trains.find(t => t.sys === 'afr_sched' && String(t.train) === no98);
     if (!t97 || !t98) return { missing: true };
     const zs = state.systems.find(s => s.id === 'afr_sched')._track.lines.find(l => l.name === '祝山線');
     const sameSrc = [...t97.stops, ...t98.stops].every(s => {
@@ -431,27 +434,27 @@ for (const [engine, name] of [[chromium, 'chromium'], [webkit, 'webkit']]) {
     const st = state.schedStations.find(s => s.name === '阿里山' && s.sys === 'afr_sched');
     openBoard(st);
     const bd = document.getElementById('board');
-    const row97 = [...bd.querySelectorAll('.row')].find(el => el.querySelector('b')?.textContent === '97');
+    const row97 = [...bd.querySelectorAll('.row')].find(el => el.querySelector('b')?.textContent === no97);
     const sub = bd.querySelector('.sub')?.textContent || '';
     closeBoard();
     return {
       dep97: t97.stops[0].depSec, dep98: t98.stops[0].depSec,
-      est: !!(t97.est && t98.est), car: t97.carName, sys97: t97.sys, sameSrc,
+      est: !!(t97.est && t98.est), noEst: !t97.est && !t98.est, car: t97.carName, sys97: t97.sys, sameSrc,
       pos: !!pos, onZs, hasRow: !!row97, rowEst: !!row97?.querySelector('.estTag'), sub,
     };
-  }, [expDep, expRet, ZS_FILE]);
-  if (zr.missing) ok(false, `[${name}] 觀日列車 97/98 未被合成`);
+  }, [...ZS_NO, ZS_FILE]);
+  if (zr.missing) ok(false, `[${name}] 觀日列車 ${ZS_NO.join('/')} 未被合成`);
   else {
     const hm = s => `${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}`;
-    ok(zr.dep97 === expDep, `[${name}] 97 發車 ${hm(zr.dep97)}＝日出−72分（獨立表期望 ${hm(expDep)}）`);
-    ok(zr.dep98 === expRet, `[${name}] 98 回程 ${hm(zr.dep98)}＝日出+38分（獨立表期望 ${hm(expRet)}）`);
+    ok(zr.dep97 === expDep, `[${name}] ${ZS_NO[0]} 發車 ${hm(zr.dep97)}＝${NEW_YEAR ? '官方公告' : '日出−72分'}（獨立表期望 ${hm(expDep)}）`);
+    ok(zr.dep98 === expRet, `[${name}] ${ZS_NO[1]} 回程 ${hm(zr.dep98)}＝${NEW_YEAR ? '官方公告' : '日出+38分'}（獨立表期望 ${hm(expRet)}）`);
     if (todayTW === '2026-07-19') ok(zr.dep97 === 4 * 3600 + 20 * 60 && zr.dep98 === 6 * 3600 + 10 * 60,
       `[${name}] 與今日官方公告完全吻合（04:20 開車／回程末班 06:10）`);
-    ok(zr.est && /觀日/.test(zr.car), `[${name}] 97/98 帶 est 旗標、carName=${zr.car}`);
+    ok((NEW_YEAR ? zr.noEst : zr.est) && /觀日/.test(zr.car), `[${name}] ${ZS_NO.join('/')} ${NEW_YEAR ? '不帶' : '帶'} est 旗標、carName=${zr.car}`);
     ok(zr.sys97 === 'afr_sched', `[${name}] 97 蓋 afr_sched 章（liveDelaySec 的 sys gate 前提，防誤吃台鐵同號誤點）`);
     ok(zr.sameSrc, `[${name}] 合成班次站座標與軌道同源`);
     ok(zr.pos && zr.onZs < 50, `[${name}] 發車+15分 有位置且貼祝山線（離軌 ${zr.onZs.toFixed(0)}m）`);
-    ok(zr.hasRow && zr.rowEst, `[${name}] 阿里山站看板列出 97 且帶「推算」標`);
+    ok(zr.hasRow && zr.rowEst === !NEW_YEAR, `[${name}] 阿里山站看板列出 ${ZS_NO[0]} 且${NEW_YEAR ? '不' : ''}帶「推算」標`);
     ok(/無即時資訊/.test(zr.sub) && !/誤點推估/.test(zr.sub), `[${name}] 林鐵看板 sub 不謊稱誤點推估（實際：${zr.sub.slice(0, 30)}…）`);
   }
 

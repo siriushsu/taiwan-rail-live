@@ -44,8 +44,9 @@ export function dispatchOn(dispatch,day){
 }
 // 只借派軌快照的站序、股道與班表，忽略它的等待。園區往返在共用停車點銜接顯示；
 // 不跨支線、不搬車，也不宣稱是官方公布的車組運用。
+// 祝山線 97／98 只借股道：那一組時刻是模板、每天跟著日出改（加開日更是整批不同），拿來跟別班算交會與銜接等於對一班不存在的車。
 export function createAfrTimetablePolicy(dispatch,pack){
- const plans=Object.entries(dispatch.plans).filter(([k])=>k.startsWith('afr_sched:')&&typeof dispatch.plans[k].stopSignature==='string').map(([key,plan])=>({key,plan,stops:JSON.parse(plan.stopSignature).map(([name,arrSec,depSec])=>({name:name.slice('afr_sched:'.length),arrSec,depSec}))}));
+ const plans=Object.entries(dispatch.plans).filter(([k])=>k.startsWith('afr_sched:')&&!/^afr_sched:9[78]:/.test(k)&&typeof dispatch.plans[k].stopSignature==='string').map(([key,plan])=>({key,plan,stops:JSON.parse(plan.stopSignature).map(([name,arrSec,depSec])=>({name:name.slice('afr_sched:'.length),arrSec,depSec}))}));
  return (tr,plan)=>{
   const stops=tr.stops,last=stops.at(-1),tail=pack.paths[plan.pathIds.at(-1)],passTimes=new Map();let hideAt=null;
   for(const peer of plans){if(peer.key===['afr_sched',tr.train,stops[0].depSec,last.arrSec].join(':'))continue;

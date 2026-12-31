@@ -209,7 +209,19 @@ const out = await page.evaluate(({ FROM, SPAN, mutate }) => {
     return { cases: cases.length, places: R.places.size, wait: R.wait, hit: { n: R.hit.length, eg: R.hit.slice(0, 4) }, apart: { n: apart.length, eg: apart.slice(0, 4) } };
   };
   // 換一組誤點再走一遍，每班帶著最近到站的實報：有車依實報換位置的那幾秒，中間的畫面也量
-  const turn = () => { seed = 6007; for (const m of plan) for (const [n] of m) m.set(n, [rnd(), Math.floor(rnd() ** 2 * 12)]); return walk('obs', SPAN); };
+  // 誤點照名冊順序派：班表一動，同一個種子就派到別班，這半小時可能一次換位都沒有。沒有就換下一組再走，每一組量到的都算；後面的檢查照舊用第一組
+  const turn = () => {
+    let R = null, first = null, after = 0;
+    for (const s of [6007, 6011, 6029, 6037, 6043, 6047, 6053, 6067]) {
+      seed = s; for (const m of plan) for (const [n] of m) m.set(n, [rnd(), Math.floor(rnd() ** 2 * 12)]);
+      const r = walk('obs', SPAN);
+      if (!R) { R = { ...r, sets: 1 }; first = plan.map(m => new Map(m)); after = seed; }
+      else R = { ...r, sets: R.sets + 1, turns: R.turns + r.turns, hits: R.hits + r.hits, mid: { n: R.mid.n + r.mid.n, eg: [...R.mid.eg, ...r.mid.eg].slice(0, 4) } };
+      if (R.turns) break;
+    }
+    first.forEach((m, i) => { for (const [n, v] of m) plan[i].set(n, v); }); seed = after;
+    return R;
+  };
   // 自己的時鐘還差一兩分鐘才到下一站、實報說已經到了的車，跳時間之後選股問到的位置，跟排完擺在哪比
   const arrive = () => {
     globalThis.TRA_LIVE_FOLLOW = true; const map = delays(0), obs = new Map(), R = { cars: 0, bad: [] }; state.simSec = sec = FROM + 900;
@@ -509,7 +521,7 @@ check('F9 沒有即時資料時照班表走也不疊、等候查得到原因，�
 check('F10 新的誤點進來的那一步，選股看到的是換完的位置', on.picks > 100 && !on.pickBad.n, `${on.picks} 次比對，${eg(on.pickBad) || '都一致'}`);
 check('F11 乘客定位只差不到一秒時，車不會當場跳位', nudge.moving > 30 && !nudge.back.n, `行駛中 ${nudge.moving} 班，${eg(nudge.back) || '都留在原地'}`);
 check('F12 剪式渡線上對向兩班同時到，一班先過、另一班在外面等', scissor.cases > 0 && scissor.wait > 0 && !scissor.hit.n && !scissor.apart.n, `${scissor.places} 個站 ${scissor.cases} 組，等過 ${scissor.wait} 組，${eg(scissor.hit) || '都沒有擦到'}${scissor.apart.n ? '；圖上碰不到卻排了先後 ' + eg(scissor.apart) : ''}`);
-check('F13 有車挪走的那一秒，還沒滿一秒的畫面也不疊', turn.turns > 0 && !turn.mid.n && !turn.hits && chase.cases > 5 && !chase.bad.n, `${turn.turns} 秒有車換位，中間各量三格，${eg(turn.mid) || '0 格疊'}；整秒 ${turn.hits} 車對秒；後車緊跟在要挪走的車後面 ${chase.cases} 組，${eg(chase.bad) || '都沒開進去'}`);
+check('F13 有車挪走的那一秒，還沒滿一秒的畫面也不疊', turn.turns > 0 && !turn.mid.n && !turn.hits && chase.cases > 5 && !chase.bad.n, `${turn.sets} 組誤點、${turn.turns} 秒有車換位，中間各量三格，${eg(turn.mid) || '0 格疊'}；整秒 ${turn.hits} 車對秒；後車緊跟在要挪走的車後面 ${chase.cases} 組，${eg(chase.bad) || '都沒開進去'}`);
 check('F14 剛開頁那一格，選股看到的是照實報擺上去的位置', arrive.cars > 10 && !arrive.bad.n, `${arrive.cars} 班照實報往前擺，${eg(arrive.bad) || '都一致'}`);
 check('F15 選股換到有車停著的那一股：換的那班不動，停著的不被推走', grab.cases > 2 && !grab.bad.n, `${grab.places} 個站 ${grab.cases} 組，${eg(grab.bad) || '都留在原位'}`);
 check('F16 第一包資料才說還沒發車的始發車站回月台，不疊在停著的那班上，也不停在站外', home.cases > 10 && home.wait > 0 && home.wait < home.cases / 2 && !home.bad.n, `${home.places} 個站 ${home.cases} 組，只有一股先不登場 ${home.wait} 組，${eg(home.bad) || '都站好'}`);

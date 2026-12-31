@@ -150,17 +150,26 @@ const TRIPS = {
   },
 
   async afr(date) {
-    const [data, sunrise, net] = await Promise.all([json('data/afr_schedule_dense.json'), json('drive/data/services/sunrise.json'), network()]);
+    const [data, sunrise, days, net] = await Promise.all([json('data/afr_schedule_dense.json'), json('drive/data/services/sunrise.json'), json('drive/data/services/sunrise-days.json'), network()]);
     const period = data.periods?.find(p => (!p.from || p.from <= date) && (!p.until || date <= p.until));
     const trip = (no, type, legs) => ({ id: `afr-${no}`, no, type: TYPES[type] ?? type, vehicleId: FLEET.afr, legs });
     const trips = (period ?? data).trains.filter(t => !t.from || t.from <= date).map(t => trip(t.train, t.typeName, byNames(net, 'afr', t.stops)));
 
     // 祝山線的觀日列車跟著日出開，跟地圖同一套推算：上山在日出前 72 分、下山在日出後 38 分，全程 30 分
+    // 加開日（元旦）用官方公告的班次；下山不劃車次，中間幾班是推算
+    const sunriseTrip = (no, side, dep, estimated) => {
+      const dir = net.dirs.get(`afr-zhushan-${side}`);
+      return { ...trip(no, '祝山線', byIndex(dir, [{ i: 0, dep }, { i: dir.stations.length - 1, arr: dep + 1800 }])), estimated };
+    };
+    const special = days[date], sec = hm => hm.split(':').reduce((sum, x) => sum * 60 + Number(x), 0) * 60;
+    if (special) {
+      return [...trips, ...special.up.map(([no, hm]) => sunriseTrip(no, 'a', sec(hm), false)),
+        ...special.down.map(hm => ({ ...sunriseTrip(`ZS${hm.replace(':', '')}`, 'b', sec(hm), !special.official.includes(hm)), no: '' }))];
+    }
     const [, month, day] = date.split('-').map(Number);
     const [h, m] = sunrise[Math.min(5, Math.floor((day - 1) / 5))][month - 1].split(':').map(Number);
     for (const [no, side, shift] of [['97', 'a', -72], ['98', 'b', 38]]) {
-      const dir = net.dirs.get(`afr-zhushan-${side}`), dep = Math.round((h * 60 + m + shift) / 5) * 300;
-      trips.push({ ...trip(no, '祝山線', byIndex(dir, [{ i: 0, dep }, { i: dir.stations.length - 1, arr: dep + 1800 }])), estimated: true });
+      trips.push(sunriseTrip(no, side, Math.round((h * 60 + m + shift) / 5) * 300, true));
     }
     return trips;
   },

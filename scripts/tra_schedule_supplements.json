@@ -1560,6 +1560,224 @@
           }
         ]
       }
+    },
+    {
+      "date": "2027-01-03",
+      "verifiedOn": "2026-12-31",
+      "source": "https://www.trc.com.tw/tra-tip-web/tip/tip001/tip112/querybytrainno",
+      "query": {
+        "rideDate": "2027/01/03",
+        "trainNo": "5239"
+      },
+      "announcement": "https://www.trc.com.tw/tra-tip-web/tip/tip009/tip911/newsDtl?newsNo=8ae4cac3a2c33e5501a2c5e9c1bd0508&page=0",
+      "trainInfo": {
+        "Train": "5239",
+        "CarClass": "110G",
+        "TimeInfos": [
+          {
+            "Station": "6000",
+            "Order": "1",
+            "ARRTime": "13:15:00",
+            "DEPTime": "13:15:00"
+          },
+          {
+            "Station": "6050",
+            "Order": "2",
+            "ARRTime": "13:38:00",
+            "DEPTime": "13:39:00"
+          },
+          {
+            "Station": "6070",
+            "Order": "3",
+            "ARRTime": "13:48:00",
+            "DEPTime": "13:49:00"
+          },
+          {
+            "Station": "6110",
+            "Order": "4",
+            "ARRTime": "14:05:00",
+            "DEPTime": "14:07:00"
+          },
+          {
+            "Station": "6130",
+            "Order": "5",
+            "ARRTime": "14:21:00",
+            "DEPTime": "14:23:00"
+          },
+          {
+            "Station": "6180",
+            "Order": "6",
+            "ARRTime": "14:42:00",
+            "DEPTime": "14:43:00"
+          },
+          {
+            "Station": "7000",
+            "Order": "7",
+            "ARRTime": "15:07:00",
+            "DEPTime": "15:10:00"
+          },
+          {
+            "Station": "7160",
+            "Order": "8",
+            "ARRTime": "16:08:00",
+            "DEPTime": "16:10:00"
+          },
+          {
+            "Station": "7190",
+            "Order": "9",
+            "ARRTime": "16:16:00",
+            "DEPTime": "16:18:00"
+          },
+          {
+            "Station": "0980",
+            "Order": "10",
+            "ARRTime": "17:27:00",
+            "DEPTime": "17:28:00"
+          },
+          {
+            "Station": "0990",
+            "Order": "11",
+            "ARRTime": "17:32:00",
+            "DEPTime": "17:33:00"
+          },
+          {
+            "Station": "1000",
+            "Order": "12",
+            "ARRTime": "17:40:00",
+            "DEPTime": "17:43:00"
+          },
+          {
+            "Station": "1020",
+            "Order": "13",
+            "ARRTime": "17:51:00",
+            "DEPTime": "17:52:00"
+          },
+          {
+            "Station": "1040",
+            "Order": "14",
+            "ARRTime": "17:59:00",
+            "DEPTime": "18:04:00"
+          }
+        ]
+      }
+    },
+    {
+      "date": "2027-01-04",
+      "verifiedOn": "2026-12-31",
+      "source": "https://www.trc.com.tw/tra-tip-web/tip/tip001/tip112/querybytrainno",
+      "query": {
+        "rideDate": "2027/01/04",
+        "trainNo": "5238"
+      },
+      "announcement": "https://www.trc.com.tw/tra-tip-web/tip/tip009/tip911/newsDtl?newsNo=8ae4cac3a2c33e5501a2c5e9c1bd0508&page=0",
+      "trainInfo": {
+        "Train": "5238",
+        "CarClass": "110G",
+        "TimeInfos": [
+          {
+            "Station": "1040",
+            "Order": "1",
+            "ARRTime": "09:15:00",
+            "DEPTime": "09:20:00"
+          },
+          {
+            "Station": "1020",
+            "Order": "2",
+            "ARRTime": "09:27:00",
+            "DEPTime": "09:29:00"
+          },
+          {
+            "Station": "1000",
+            "Order": "3",
+            "ARRTime": "09:37:00",
+            "DEPTime": "09:40:00"
+          },
+          {
+            "Station": "0990",
+            "Order": "4",
+            "ARRTime": "09:46:00",
+            "DEPTime": "09:47:00"
+          },
+          {
+            "Station": "0980",
+            "Order": "5",
+            "ARRTime": "09:50:00",
+            "DEPTime": "09:51:00"
+          },
+          {
+            "Station": "7190",
+            "Order": "6",
+            "ARRTime": "10:58:00",
+            "DEPTime": "11:00:00"
+          },
+          {
+            "Station": "7160",
+            "Order": "7",
+            "ARRTime": "11:06:00",
+            "DEPTime": "11:08:00"
+          },
+          {
+            "Station": "7000",
+            "Order": "8",
+            "ARRTime": "12:07:00",
+            "DEPTime": "12:10:00"
+          },
+          {
+            "Station": "6180",
+            "Order": "9",
+            "ARRTime": "12:32:00",
+            "DEPTime": "12:33:00"
+          },
+          {
+            "Station": "6160",
+            "Order": "10",
+            "ARRTime": "12:41:00",
+            "DEPTime": "12:42:00"
+          },
+          {
+            "Station": "6130",
+            "Order": "11",
+            "ARRTime": "12:55:00",
+            "DEPTime": "12:57:00"
+          },
+          {
+            "Station": "6110",
+            "Order": "12",
+            "ARRTime": "13:12:00",
+            "DEPTime": "13:15:00"
+          },
+          {
+            "Station": "6080",
+            "Order": "13",
+            "ARRTime": "13:27:00",
+            "DEPTime": "13:30:00"
+          },
+          {
+            "Station": "6070",
+            "Order": "14",
+            "ARRTime": "13:36:00",
+            "DEPTime": "13:38:00"
+          },
+          {
+            "Station": "6050",
+            "Order": "15",
+            "ARRTime": "13:53:00",
+            "DEPTime": "13:55:00"
+          },
+          {
+            "Station": "6020",
+            "Order": "16",
+            "ARRTime": "14:13:00",
+            "DEPTime": "14:15:00"
+          },
+          {
+            "Station": "6000",
+            "Order": "17",
+            "ARRTime": "14:30:00",
+            "DEPTime": "14:30:00"
+          }
+        ]
+      }
     }
   ]
 }
