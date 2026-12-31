@@ -36,6 +36,7 @@ import { createProgress, KEY } from './core/progress.js';
 import { loadLines } from './core/lines.js';
 import { start as openAccount, keep as keepInAccount } from './core/account.js';
 import { inApp, boot, usedEntry, home as origin, storage, post, hear, onBack, ready } from './core/app.js';
+import { adrift } from './core/offline.js';
 import { status } from './core/unlock.js';
 import { createTrip, restamp, toleranceOf, LEAD, RATES } from './core/trip.js';
 import * as draft from './core/draft.js';
@@ -130,9 +131,10 @@ const leaveFor = async (url) => {
   top.location.replace(to.href);
   return new Promise(() => {});
 };
-// 交班之後走到剛才停的那座月台，時刻接著走（那班車已經開走）。車開走的最後一格先墊著，換頁才不會閃。App 的月台不在這裡，直接離開
+// 交班之後走到剛才停的那座月台，時刻接著走（那班車已經開走）。車開走的最後一格先墊著，換頁才不會閃。App 的月台不在這裡，直接離開；沒網路時月台打不開，回選單
 const getOff = async ({ leg, sec, pic }) => {
   if (inApp) return leaveFor();
+  if (adrift()) return null;
   const [, sys, line] = /^([a-z]+)-(.+)-[ab]$/.exec(leg.dirId), at = Math.ceil(sec / 60) % 1440, two = (n) => String(n).padStart(2, '0');
   if (pic) try {
     const k = 240 / Math.max(pic.width, pic.height), c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
@@ -802,7 +804,7 @@ async function settle(how, { reason, story, kept, got: out, swap, log, chase, co
   const on = !result.failed && next, turn = good && !on && await homeward(config, run, done).catch((e) => (console.warn(e), null));
   const missed = /^(overrun|past)$/.test(reason) || result.stops.some((s) => s.stops && s.error === null), astray = missed || result.stops.some((s) => s.stops && s.scores.stop < 55), easier = levels && (config.duty ? 'real' : EASIER[config.assist]);   // 沒停進站、停車那一條是紅的：另外給兩條路
   const choice = await covered(showResult(result, { go: moves({ task: state, quest, next: on, up, car: levels && got.length > 0, turn, good }), quest: quest && { id: quest.id, level: quest.config.assist !== config.assist && quest.config.assist },
-    astray: astray && { missed, drill: config.mode !== 'lesson' && !/^(easy|own)$/.test(config.assist), easier }, share: sharing, duel: rank.visible(config.daily) && !weekly && mine !== null && duel(mine, { date: config.date, n: config.daily.n, train: vehicle.name, from: run.legs[0].from, to: run.legs.at(-1).to }), back: !!config.back, off: !!swap, reason, duty, cars: got, lines: where, reached, near: nextUp(status(progress)),
+    astray: astray && { missed, drill: config.mode !== 'lesson' && !/^(easy|own)$/.test(config.assist), easier }, share: sharing, duel: rank.visible(config.daily) && !weekly && mine !== null && duel(mine, { date: config.date, n: config.daily.n, train: vehicle.name, from: run.legs[0].from, to: run.legs.at(-1).to }), back: !!config.back, off: !!swap && (inApp || !adrift()), reason, duty, cars: got, lines: where, reached, near: nextUp(status(progress)),
     daily: config.daily && { date: config.date, best, friend: config.friend, task, hard, tallied, race: race && (hard ? tallied && rank.finish(task.board, { marks: tallied.marks, faults: tallied.faults, spill: tallied.spill }, tallied.score) : result.gap !== null && rank.finish(task.board, { gaps }, result.gap)) },
     trip: { vehicle, line: run.legs[0].dirId, from: run.legs[0].from, to: last.to, part: (how !== 'finish' || result.failed) && { n: halts(run.legs.slice(0, done + 1)), total: halts(run.legs) } } }), sharing?.card);
   if (choice.drive) return { wanted: choice.drive };

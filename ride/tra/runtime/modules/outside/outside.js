@@ -20,11 +20,13 @@
   const v = {};
 
   // 這班車是哪一款：跟車內視角同一個代號，資料在 cars.mjs。整條線都在地下的沒有車外可看
-  const CARS = new Set('emu3000 temu2000 temu1000 pp-e1000 dr3100 dr3000 dr2800 dr2700 e200-chukuang mingri shanhai pingyuan blue emu900 emu900-rescue emu800 emu800r emu700 emu500 emu500-blue haifeng shanlan dr1000 thsr-700t n700st alishan-dl c381 cr381a c371 c341 c321 c301 bt370 y100 sanying tymc-commuter tymc-express krtc-siemens klrt-urbos3 klrt-citadis danhai-lrt ankeng-lrt tmrt-green r20 r100 r150 r180 dhl100 r200 e500 ck124 ct273 dt668 emu100 emu600 emu1200 emu200 emu300 emu400 xmas-emu3000 e100 s200 s400 ck101 ct250 tengyun shinkansen0 val256 shay31 tsc346 tschitachi tscdiema'.split(' ')), DEEP = /^mrt-(BL|G|O_XINZHUANG|O_LUZHOU)(-|$)/;
+  const CARS = new Set('emu3000 temu2000 temu1000 pp-e1000 dr3100 dr3000 dr2800 dr2700 e200-chukuang mingri shanhai pingyuan blue emu900 emu900-rescue emu800 emu800r emu700 emu500 emu500-blue haifeng shanlan dr1000 thsr-700t n700st alishan-dl c381 cr381a c371 c341 c321 c301 bt370 y100 sanying tymc-commuter tymc-express krtc-siemens klrt-urbos3 klrt-citadis danhai-lrt ankeng-lrt tmrt-green r20 r100 r150 r180 dhl100 r200 e500 ck124 ct273 dt668 emu100 emu600 emu1200 emu200 emu300 emu400 xmas-emu3000 e100 s200 s400 ck101 ct250 tengyun shinkansen0 val256 shay31 tsc346 tschitachi tscdiema tscvictory'.split(' ')), DEEP = /^mrt-(BL|G|O_XINZHUANG|O_LUZHOU)(-|$)/;
   const body = () => { if (sled) return paint === 'xmas-sleigh' || window.sleighRideView?.own ? 'sleigh' : null; const s = CARS.has(paint) ? paint : window.trip23?.stock?.body || window.trip23?.stock?.salon, k = CARS.has(s) ? s : window.ride?.trip?.fleet39?.id; return CARS.has(k) ? k : null; };
   const model = () => DEEP.test(window.ride?.trip?.id || '') ? null : body();
   // 拉貨車：開列車用 freight=種類-節數 帶過來（drive/core/journey.js）
   const goods = () => { const m = /^([a-z0-9]+)-(\d+)$/.exec(asked.get('freight') || ''); return m && { coach: m[1], count: +m[2] }; };
+  // 機車頭後面掛的客車：開列車用 coach=種類-節數 帶過來。種類空著是這款車頭平常掛的，只改節數
+  const hauled = () => { const m = /^([a-z0-9]*)-(\d+)$/.exec(asked.get('coach') || ''); return m && { coach: m[1], count: +m[2] }; };
   // 車頭顯示的終點與車次：台鐵與林鐵有班表資料，其他路線取這個方向的最後一站
   const run = () => { const r = window.trip23?.feed?.run?.(); if (r?.to) return r; const n = window.ride?.trip, line = window.catalog?.find(l => l.id === n?.id); return { to: (line?.stations.at(-1).name || n?.b?.name || '').replace(/([^車])站$/, '$1'), train: new URLSearchParams(location.search).get('train90') || n?.id || '' }; };
   const usable = () => !!(model() && !S.error);
@@ -35,11 +37,11 @@
       T = await import(new URL('../../three.js', base));
       for (const k of ['eye', 'at', 'fwd', 'right', 'up', 'a', 'b', 'c']) v[k] = new T.Vector3();
       v.m = new T.Matrix4(); v.q = new T.Quaternion();
-      own = sled ? window.sleighRideView?.own || (await import(new URL('shed-sleigh.mjs', base))).createSled({ T, touch: matchMedia('(pointer: coarse)').matches }) : await (async key => { const dress = key === 'xmas-emu3000' ? key : null, { CARS: all } = await import(new URL('cars.mjs', base)), kit = all[dress ? 'emu3000' : key], coat = asked.has('wear') && await import(new URL('wear.mjs', base)), mine = coat && coat.wearing() && (goods() ? { ...coat.wearing(), coach: null, count: null } : coat.wearing()); // wear：開的是自製列車，照它的塗裝與編組
+      own = sled ? window.sleighRideView?.own || (await import(new URL('shed-sleigh.mjs', base))).createSled({ T, touch: matchMedia('(pointer: coarse)').matches }) : await (async key => { const dress = key === 'xmas-emu3000' ? key : null, { CARS: all } = await import(new URL('cars.mjs', base)), kit = all[dress ? 'emu3000' : key], set = asked.has('wear') || goods() ? null : hauled(), coat = (asked.has('wear') || set?.coach) && await import(new URL('wear.mjs', base)), mine = set ? set.coach && { model: paint, ...set } : coat && coat.wearing() && (goods() ? { ...coat.wearing(), coach: null, count: null } : coat.wearing()); // wear：開的是自製列車，照它的塗裝與編組
         if (mine?.body) { const { createOwnBody } = await import(new URL('own-body.mjs', base)); return createOwnBody({ T, model: key, design: mine, low: new URLSearchParams(location.search).get('quality') === 'low', touch: matchMedia('(pointer: coarse)').matches }); }
         // 林鐵的外觀共用同一套客車，節數由玩家所選的編組決定。
         const n = Number(asked.get('forestCars'));
-        const train = kit?.model === 'dl' && Number.isInteger(n) && n >= 3 && n <= 6 ? { ...kit, n } : kit;
+        const train = kit?.model === 'dl' && Number.isInteger(n) && n >= 3 && n <= 6 ? { ...kit, n } : kit && set ? { ...kit, n: (paint === 'e1000' || kit.tender ? 2 : 1) + set.count } : kit;
         return (await import(new URL('own.mjs', base))).createOwn({ T, model: dress ? 'emu3000' : key, dress, kit: train, wear: mine ? coat.createWear(mine, kit, all) : null, run: run(), freight: goods(), low: new URLSearchParams(location.search).get('quality') === 'low', touch: matchMedia('(pointer: coarse)').matches }); })(body());
       S.ready = true;
     })().catch(fail);

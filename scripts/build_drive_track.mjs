@@ -78,7 +78,7 @@ const NOTICE = { 'ntdlrt-V': [60, '淡金北新', '新市一路'], 'ntdlrt-VB': 
 const FOREST = {
   'afr-main-1': [[25, 22], [30, 28, '嘉義', '北門'], [45, 40, '北門', '竹崎']], 'afr-main-2': [[25, 22]],
   'afr-main-3': [[25, 22], [25, 18, '二萬平', '神木']], 'afr-shenmu': [[25, 18]], 'afr-zhaoping': [[20, 18]], 'afr-zhushan': [[20, 18]],
-  'tsc-xihu': [[15, 10]], 'tsc-qiaotou': [[15, 10]],
+  'tsc-xihu': [[15, 10]], 'tsc-qiaotou': [[15, 10]], 'tsc-wushulin': [[15, 10]], 'tsc-xinying': [[15, 10]],
 };
 // 糖鐵在平交道、站區、橋上也是彎道那個速限
 const CAREFUL = /^tsc-/;
@@ -119,7 +119,7 @@ const KIND = {
 const kindOf = id => /^(afr|tsc)/.test(id) ? 'forest' : /^thsr/.test(id) ? 'hsr' : /^tra-(jiji|neiwan|pingxi|shenao|liujia)/.test(id) ? 'branch'
   : /^tra/.test(id) ? 'main' : /^(ntdlrt|ntalrt|krtc-C)/.test(id) ? 'tram' : /^mrt-(BL|R|G|O)/.test(id) ? 'heavy' : 'metro';
 const LINE = {
-  'tsc-xihu': { gap: 120 }, 'tsc-qiaotou': { gap: 120 }, 'tra-liujia': { grade: 25 }, 'tymc-A': { gap: 400 }, 'ntalrt-K': { signed: true }, 'sanying-LB': { round: five },   // 六家是新建高架支線；機捷跑到 100
+  'tsc-xihu': { gap: 120 }, 'tsc-qiaotou': { gap: 120 }, 'tsc-wushulin': { gap: 120 }, 'tsc-xinying': { gap: 120 }, 'tra-liujia': { grade: 25 }, 'tymc-A': { gap: 400 }, 'ntalrt-K': { signed: true }, 'sanying-LB': { round: five },   // 六家是新建高架支線；機捷跑到 100
   'mrt-BR': { round: five, speed: { regular: R => 3.6 * Math.sqrt(1.47 * R) } },                                     // 膠輪：10% 超高加側向 0.05 g
 };
 const rulesOf = id => ({ ...KIND[kindOf(id)], ...LINE[groupOf(id)] });
@@ -692,6 +692,6 @@ function check() {
   const [p, q] = ['樟腦寮', '獨立山'].map(x => f.stations.find(s => s.name === x).m), up = height(f, q) - height(f, p);
   known('獨立山螺旋 約 5 公里升約 200 公尺', `${((q - p) / 1000).toFixed(2)} 公里升 ${Math.round(up)} 公尺`, up > 180 && up < 220 && q - p > 4000 && q - p < 5500);
   const bytes = fs.readdirSync(OUT).reduce((sum, x) => sum + fs.statSync(path.join(OUT, x)).size, 0);
-  known('86 個方向，合計 10 MB 內', `${rows.length} 個，${(bytes / 1e6).toFixed(2)} MB`, rows.length === 86 && bytes < 1e7);
+  known('90 個方向，合計 10 MB 內', `${rows.length} 個，${(bytes / 1e6).toFixed(2)} MB`, rows.length === 90 && bytes < 1e7);
   if (bad.length) { console.error(`\n有 ${bad.length} 處要看：\n${bad.slice(0, 40).join('\n')}`); process.exitCode = 1; }
 }

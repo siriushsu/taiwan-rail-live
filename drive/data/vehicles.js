@@ -29,7 +29,7 @@ const UNWIRED = t('neiwan pingxi shenao jiji')
 const WIRED = [...TRUNK, ...t('liujia shalun chengzhui')]
 const TRA_ALL = [...WIRED, ...UNWIRED]
 const AFR = ['main-1', 'main-2', 'main-3', 'zhushan', 'shenmu', 'zhaoping'].map((x) => 'afr-' + x)
-const TSC = ['tsc-xihu', 'tsc-qiaotou']
+const TSC = ['tsc-xihu', 'tsc-qiaotou', 'tsc-wushulin', 'tsc-xinying']
 const HEAVY = ['mrt-R', 'mrt-R_XBT', 'mrt-G', 'mrt-G_XBT', 'mrt-O_XINZHUANG', 'mrt-O_LUZHOU', 'mrt-BL']
 const DC750 = [...HEAVY, 'mrt-Y', 'sanying-LB', 'tmrt-TG', 'krtc-KR', 'krtc-KO']
 const TRAMS = ['ntdlrt-V', 'ntdlrt-VB', 'ntalrt-K', 'krtc-C']
@@ -464,6 +464,10 @@ V('tschitachi', 'tsc', 'forest', 'tsc', ['台糖日立柴油機車', 'Taiwan Sug
 V('tscdiema', 'tsc', 'forest', 'tsc', ['台糖德馬 B 型柴油機車', 'Taiwan Sugar Diema B diesel', '台糖 ディーマB形ディーゼル機関車', '대만설탕 디마 B형 디젤 기관차'],
   ['橘黃小機車，起步輕巧，煞車早一點。', 'Small and nimble: brake a little early.', '黄色い小型機。ブレーキは早めに。', '작고 가벼운 기관차, 제동은 조금 일찍.'],
   { g: { massT: 12, powerKw: 100, tractiveKN: 29, vmaxKmh: 25, lengthM: 6, serviceKmhs: 3, rideUnit: 'alishan-dl' }, loco: { sets: [['wufen', 4], ['wufen', 2]] }, real: TSC })
+// 1949 年日本製的木造汽油客車，後來改柴油引擎，只有一節。馬力與長度找不到公開資料，是遊戲設定
+V('tscvictory', 'tsc', 'forest', 'tsc', ['台糖勝利號', 'Taiwan Sugar Victory railcar', '台糖 勝利号', '대만설탕 승리호'],
+  ['只有一節的木造老客車，旅客就坐在你後面。', 'One wooden railcar: riders sit right behind you.', '木造の1両だけ。お客さんはすぐ後ろ。', '목조 한 량, 승객이 바로 뒤에 앉아요.'],
+  { p: { massT: 13.9 }, g: { powerKw: 75, accelKmhs: 1.3, vmaxKmh: 25, lengthM: 9, serviceKmhs: 3, brakeType: 'auto', rideUnit: 'alishan-dl' }, real: TSC, urls: ['https://n.yam.com/Article/20240202702242'] })
 
 // ═══ 季節彩蛋 ═══
 V('xmas-sleigh', 'tra', 'emu', 'traD', ['聖誕老人雪橇（虛構）', 'Santa’s sleigh (fictional)', 'サンタのそり（架空）', '산타 썰매(가상)'],
@@ -556,7 +560,7 @@ const LEVERS = [
   ['wenhu sanying xmas-sleigh', 'game', { master: LT }], ['val256', 'game', { master: RR }],
   ['danhai caf', 'public', { master: LT }], ['ankeng citadis', 'derived', { master: LT }],
   ['dl25', 'game', { power: RT, brake: RT, independent: RT, reverser: RR }], ['dl38', 'game', { power: LR, brake: RR, independent: RR, reverser: RR }],
-  ['dl39', 'game', { brake: LR, independent: LR, power: RT, reverser: RR }], ['dl45', 'game', { power: LT, brake: RT, independent: RT, reverser: RR }], ['tschitachi tscdiema', 'game', { brake: LR, independent: LR, power: RT, reverser: RT }],
+  ['dl39', 'game', { brake: LR, independent: LR, power: RT, reverser: RR }], ['dl45', 'game', { power: LT, brake: RT, independent: RT, reverser: RR }], ['tschitachi tscdiema', 'game', { brake: LR, independent: LR, power: RT, reverser: RT }], ['tscvictory', 'game', { brake: RR, independent: RR, power: RT, reverser: RT }],
 ]
 const levers = Object.fromEntries(LEVERS.flatMap(([ids, place, set]) => ids.split(' ').map((id) => [id, { place, set }])))
 const PLAIN = { public: 'derived', derived: 'derived', game: 'game' }
@@ -599,7 +603,7 @@ export const OUTSIDE = new Set(('emu3000 temu1000 temu2000 e1000 dr3100 dr3000 d
   + 'e200 e300 e400 blue haifeng shanlan mingri shanhai pingyuan 700t n700st c301 c321 c341 c371 c381 cr381a wenhu y100 sanying '
   + 'airportlocal airportexpress taichung kaohsiung danhai ankeng citadis caf dl25 dl38 dl39 dl45 '
   + 'e500 r20 r100 r150 r180 r200 dhl100 ck124 ct273 dt668 emu100 emu600 emu1200 '
-  + 'emu200 emu300 emu400 xmas-emu3000 e100 s200 s400 ck101 ct250 tengyun shinkansen0 val256 shay31 tsc346 tschitachi tscdiema').split(' '));
+  + 'emu200 emu300 emu400 xmas-emu3000 e100 s200 s400 ck101 ct250 tengyun shinkansen0 val256 shay31 tsc346 tschitachi tscdiema tscvictory').split(' '));
 
 export const byId = (id) => index.get(id) || index.get(ALIASES[id]) || null
 

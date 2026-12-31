@@ -10,6 +10,7 @@ import {createServer} from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {openTestDb} from './d1_local.mjs';
 import {driveRank} from './drive_rank.mjs';
@@ -55,6 +56,14 @@ function send(req, res, body) {
   }
   res.setHeader('content-length', body.length);
   res.end(req.method === 'HEAD' ? undefined : body);
+}
+
+// 這些檔送出時圖磚倉的網域換成本機的，「下載整條線」清單裡的雜湊也要跟著換，不然下載時會對不上
+const SWAPPED = /^\/(index\.html)?$|^\/ride\/(tra\/|all\/)?(assets|explore|station-halls)\.js$|^\/drive\/audio\/announce\.js$|^\/drive-offline-sw\.js$|^\/drive\/core\/offline\.js$/;
+function relist(body) {
+  const list = JSON.parse(body);
+  for (const f of list.files) if (SWAPPED.test(f[0])) f[1] = createHash('sha256').update(fs.readFileSync(path.join(ROOT, f[0])).toString().replaceAll(TILES, local)).digest('hex').slice(0, 16);
+  return Buffer.from(JSON.stringify(list));
 }
 
 const now = () => Date.now() + (Number(process.env.AHEAD) || 0) * 86400e3, points = new Map();   // points：誰領過哪幾筆
@@ -118,7 +127,7 @@ function site(req, res) {
   let body = fs.readFileSync(file);
   if (process.env.AHEAD && /^\/drive\/(index\.html)?$/.test(pathname)) body = Buffer.from(body.toString().replace('<head>', `<head><script>{const D=Date,a=${Number(process.env.AHEAD)}*864e5;Date=class extends D{constructor(...x){x.length?super(...x):super(D.now()+a)}static now(){return D.now()+a}}}</script>`));
   if (process.env.ACCOUNT && /^\/drive\/(index\.html)?$/.test(pathname)) body = Buffer.from(body.toString().replace('<head>', `<head><script src="${FAKE}"></script>`));
-  send(req, res, /^\/(index\.html)?$|^\/ride\/(tra\/|all\/)?(assets|explore|station-halls)\.js$|^\/drive\/audio\/announce\.js$/.test(pathname) ? Buffer.from(body.toString().replaceAll(TILES, local)) : body);
+  send(req, res, SWAPPED.test(pathname) ? Buffer.from(body.toString().replaceAll(TILES, local)) : /^\/drive\/data\/offline\/(?!index)/.test(pathname) ? relist(body) : body);
 }
 
 // 圖磚的網址帶版本，讀過就留在記憶體，重開頁面不必再抓。

@@ -1229,7 +1229,7 @@
     return true;
   }
   // 林鐵與糖鐵站：月台上三三兩兩的遊客，大站多、小站一兩個
-  const FOREST = { 嘉義: 12, 北門: 7, 竹崎: 4, 奮起湖: 16, 十字路: 4, 二萬平: 3, 神木: 8, 沼平: 9, 阿里山: 16, 祝山: 10, 對高岳: 4, 溪湖: 8, 花卉中心: 7, 捷運橋頭糖廠: 6 };
+  const FOREST = { 嘉義: 12, 北門: 7, 竹崎: 4, 奮起湖: 16, 十字路: 4, 二萬平: 3, 神木: 8, 沼平: 9, 阿里山: 16, 祝山: 10, 對高岳: 4, 溪湖: 8, 花卉中心: 7, 捷運橋頭糖廠: 6, 烏樹林: 8, 新頂埤: 5, 新營: 4, 中興: 7, 火燒店: 5 };
   function forest(job) {
     const { t, e, g, line } = job, d = e.d, h = e.h, half = e.cap || 30, wood = g.children.filter(m => m.isInstancedMesh && m.count > 60)[0]; if (!wood) return false; const rows = job.rows = []; for (let s = e.s - half; s <= e.s + half; s += 2) rows.push(line.at(s));
     const it = taken(rows, e.side, d, h, [], g.children.filter(m => m.isInstancedMesh && m.visible)); let q; do q = it.next(); while (!q.done); const { free, foot } = q.value, stop = (e === t.style.to ? t.s90b : t.s90a) ?? e.s, a = Math.max(rows[0].s + 2, Math.min(stop, e.s) - half), b = rows.at(-1).s - 2, k = t.stations25?.[e === t.style.to ? 1 : 0]?.narrow, w = Math.min(e.w, k ?? 99), n = Math.max(1, Math.round((FOREST[e.spec.name.replace(/站$/, "")] ?? 2) * (FINE ? 1 : LOW ? .4 : .7)));

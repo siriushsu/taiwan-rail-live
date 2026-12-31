@@ -151,6 +151,8 @@
     const r = c.N.rotation.clone().setFromQuaternion(e.q, 'YXZ'); Object.assign(me, { on: true, x: e.p.x, y: e.p.y, z: e.p.z, yaw: r.y, pitch: r.x, fov: e.fov, seat: null, goal: null, path: null, turn: null });
     window.RideWindow.hide(); return true;
   }
+  // 從月台走進來的人，一開始就站在 o 這裡，不是車包原本的位置（輕軌整列是一間，見 seat/cabin.mjs 的 berth9）
+  function put(o) { if (error || !o) return false; reset(); window.RideWindow?.hide(); Object.assign(me, o, { on: true }); return true; }
   // 坐著的人先站到椅子前面，再走
   function leave(c, r) {
     const s = me.seat, high = c.N.position.y; me.seat = me.goal = null; if (!s && me.y > high - .1 && r.free[cell(r, me.x, me.z)]) return { from: cell(r, me.x, me.z), path: [] };
@@ -356,5 +358,5 @@
   }
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', listen); else listen();
 
-  window.RideWalk = { at, bars, away, tap, go: (x, z) => go(x, z), sit, stand, reset, me, get on() { return me.on; }, get seated() { return !!me.seat; }, get error() { return error; }, get room() { return now && !error ? room(now) : null; }, get free() { const r = now && room(now); return r ? r.seats.filter(s => open(s, taken(now))).map(s => s.i) : []; } };
+  window.RideWalk = { at, bars, away, tap, put, go: (x, z) => go(x, z), sit, stand, reset, me, get on() { return me.on; }, get seated() { return !!me.seat; }, get error() { return error; }, get room() { return now && !error ? room(now) : null; }, get free() { const r = now && room(now); return r ? r.seats.filter(s => open(s, taken(now))).map(s => s.i) : []; } };
 })();

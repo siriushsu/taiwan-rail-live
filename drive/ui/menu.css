@@ -43,6 +43,15 @@ html[data-theme=dark] { --red-ink:var(--red); --red-fill:var(--red); --on-red:#0
 .dm-tag { display:inline-block; width:22px; height:8px; margin-right:9px; border-radius:4px; background:var(--line-color,var(--navy)); vertical-align:middle; }
 .dm-meta { color:var(--muted); font-size:.85em; }
 .dm-meta a { color:inherit; }
+.dm-offline { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; margin-top:8px; font-size:.85em; }
+.dm-offline[hidden] { display:none; }
+.dm-offline p { flex:1 1 9em; color:var(--muted); }
+.dm-offline button { background:var(--paper); border:1.5px solid var(--line); border-radius:var(--r-m); padding:4px 12px; font-weight:700; }
+.dm-offline-get { color:var(--ink-strong) !important; }
+.dm-offline-bar { flex-basis:100%; height:6px; border-radius:3px; background:linear-gradient(var(--navy) 0 0) 0 / calc(var(--share,0) * 100%) 100% no-repeat var(--line); }
+.dm-offline-bar[hidden] { display:none; }
+.dm-offline-note { margin:0 0 12px; padding:10px 14px; background:var(--paper); border:1.5px solid var(--line); border-radius:var(--r-m); font-size:1em; }
+.dm-offline-note p { margin:0; color:var(--ink); font-weight:700; }
 .dm-dirs { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; }
 .dm-dirs button { text-wrap:balance; background:var(--navy); color:var(--on-navy) !important; border:0; border-radius:var(--r-m); font-weight:800; padding:6px 8px; line-height:1.25; }
 

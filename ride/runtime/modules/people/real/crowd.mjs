@@ -1,5 +1,6 @@
 // 月台上的人：走進月台、等車、坐著、滑手機、聊天，車停妥後先下後上，下車的人走出去。每個人各自照一段「劇本」（產生器）走。
 // 座標沿用月台視角：s 沿線、j 離本線月台邊；way 1 面向本線、-1 面向另一側。
+import { texting } from './hands.mjs';
 import { lamp, createPeople, outfit, WOMEN, MEN, KIDS } from './people.mjs';
 import { createSelf } from './self.mjs';
 import { createCats } from './cat.mjs';
@@ -295,7 +296,7 @@ export async function createCrowd({ T, data, kind, scene, world, spot, end, grid
       p.P.play(mine ? pick(['gestic_talk_neutral_01', 'gestic_talk_relaxed_01']) : pick(['gestic_listen_neutral_01', 'gestic_listen_relaxed_01']), { at: -1, fade: .7 }); yield* rest(p, rnd(5, 8), () => p.called || p.step9); return;
     }
     if (p.P.guest) { yield* rest(p, rnd(12, 30)); return; }
-    const c = p.mood === 'phone' && Math.random() < .85 ? 'cell_phone_textmessage' : p.mood === 'music' && Math.random() < .7 ? 'headphones_idle' : pick(['idle_neutral_01', 'idle_neutral_02', 'idle_waiting_01', 'idle_look_around_01', 'idle_look_around_02', 'idle_shake_leg_01', p.P.sex === 'f' ? 'idle_touch_hair_01' : 'idle_neutral_04']);
+    const c = p.mood === 'phone' && Math.random() < .85 ? 'cell_phone_textmessage' : p.mood === 'music' && Math.random() < .7 ? 'headphones_idle' : pick(['idle_neutral_01', 'idle_neutral_02', 'idle_waiting_01', 'idle_look_around_01', 'idle_look_around_02', 'idle_shake_leg_01', p.P.sex === 'f' ? 'idle_neutral_02' : 'idle_neutral_04']);
     play(p, c, { at: -1, fade: .8 }); yield* rest(p, c === 'cell_phone_textmessage' ? rnd(18, 45) : rnd(8, 18), () => p.called || p.stroll || p.step9);
   }
   // 等車時換個地方：去別的車門、找位子坐、沿著月台走走
@@ -534,9 +535,9 @@ export async function createCrowd({ T, data, kind, scene, world, spot, end, grid
         else if (!best && !p.mate && p.mood !== 'phone') { const m = Math.hypot(me.s - p.s, me.j - p.j); if (m < 2.6 && Math.sin(clock9 * .5 + p.seed) > .75) { const a = wrap(toward(p, me.s, me.j) - p.rot); if (Math.abs(a) < 1.4) gaze = clamp(a, -1, 1); } } }
       if (!P.arms) P.gaze += (gaze - P.gaze) * (1 - Math.exp(-dt * 3.2));
       P.step(dt, p.moved); P.extra?.(dt, p.moved, gust); if (P.cat && passing.length) { const t = passing.find(t => t.v > 2 && Math.abs(clamp(p.s, t.a, t.b) - p.s) < 60); P.cat.eye = t ? .7 * Math.sin(clock9 * .6) : null; }
-      const skip = far > 45 ? 4 : far > 22 ? 2 : 1; if (show && ((tick + p.n) % skip === 0 || !p.posed)) { P.pose(); p.posed = true; }
+      const skip = far > 45 ? 4 : far > 22 ? 2 : 1; if (show && ((tick + p.n) % skip === 0 || !p.posed)) { const tap = p.posed && !P.extra && p.fone?.k > .02; if (tap) { const B = P.look.bind; p.both = Math.sin(p.seed * 13) > 0; Object.assign(P, texting(P, P.on(4, [0, B[33], B[34]]), { low: -.03 + .035 * Math.sin(p.seed * 29), k: Math.min(1, p.fone.k * 1.05), both: p.both })); } P.pose(); if (tap) P.arms = P.grab = null; p.posed = true; }
       P.detail(far); P.mesh.visible = show; if (p.fade !== p.shown) { P.fade9(p.fade); p.shown = p.fade; }
-      if (p.fone) { p.fone.k += ((p.fone.want && P.fade >= 1 ? 1 : 0) - p.fone.k) * Math.min(1, dt * 8); p.fone.visible = p.fone.k > .5 && far < 30; if (p.fone.visible) props.hold(P, p.fone); }
+      if (p.fone) { p.fone.k += ((p.fone.want && P.fade >= 1 ? 1 : 0) - p.fone.k) * Math.min(1, dt * 8); p.fone.visible = p.fone.k > .5 && far < 30; if (p.fone.visible) props.hold(P, p.fone, p.both); }
       if (show && !p.inside && far < 50 && n < blob.instanceMatrix.count) { const r = P.root, z = P.size, c = Math.cos(p.rot), e = Math.sin(p.rot), w = p.seat ? .95 : .72; mat.makeRotationY(p.rot).scale(v.set(w * p.fade, 1, w * p.fade)); put(p, (p.climb || p.ride ? p.y : floor(p)) + .012, v); mat.setPosition(v.x + (r[0] * c + r[2] * e) * z, v.y, v.z + (r[2] * c - r[0] * e) * z); blob.setMatrixAt(n++, mat); }
     }
     for (const c of cats) {

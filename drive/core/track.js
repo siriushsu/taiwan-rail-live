@@ -63,10 +63,13 @@ function guestStops(data, vehicle) {
   }
 }
 
+// 糖鐵：勝利號只有一節，車頭停在站點前面半節車；機車拉客車的停在半列車。跟車窗頁的 stopping/afr-berth.js 同一組數字
+const sugarHead = (data, vehicle) => vehicle && /^tsc-/.test(data.id) && (vehicle.id === 'tscvictory' ? 4.4 : 14.5);
+
 export function createTrack(data, stock = 'regular', length = null, vehicle) {
   const guest = guestStops(data, vehicle);
   const stepHead = data.id.startsWith('afr-main-1-') && forestHead(vehicle);
-  const steps = k => /^(獨立山|多林|十字路)$/.test(data.stations[k].name);
+  const steps = k => /^(獨立山|多林|十字路)$/.test(data.stations[k].name), sugar = sugarHead(data, vehicle);
   const { grade: profile, bends } = data, cells = bends.k.length;
   const stations = data.stations, limits = (data.limits[stock] ?? data.limits.regular).map(([m, kmh, src, radius]) => ({ m, kmh, src, radius }));
   const limitAt = limits.map((x) => x.m), profileAt = profile.map((x) => x[0]);
@@ -95,6 +98,7 @@ export function createTrack(data, stock = 'regular', length = null, vehicle) {
       ...(stepHead && steps(i) && { stopA: stepHead }),
       ...(stepHead && steps(i + 1) && { stopB: leg.length + stepHead }),
       ...(guest && { stopA: guest[i], stopB: leg.length + guest[i + 1] }),
+      ...(sugar && { stopA: sugar, stopB: leg.length + sugar }),
       ...(data.spare && length && { stopA: haltAt(stations[i], data.spare, length), stopB: leg.length + haltAt(stations[i + 1], data.spare, length) }) })),
     signals: signalsFrom(0), signalsFrom, crossings: data.crossings, switchbacks: data.switchbacks ?? [],
     ...(data.expressTurnouts && { expressTurnouts: data.expressTurnouts.map(([m, way]) => ({ m, way })) }),

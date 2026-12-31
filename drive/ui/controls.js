@@ -247,7 +247,7 @@ export function createControls({ vehicle = {}, simple = false, pedals = false, r
   const plain = (vehicle.hands ?? []).filter(h => h.bind);   // 駕駛室搭好之前先照車輛資料排左右
   let root = null, dock = {}, mini = null, bar = null, drawer = null, toastEl = null;
   let enabled = true, snap = null, cruise = null, wiper = 0, lights = 1;
-  let drawerView = false, barKey = '', drawerKey = '', raf = 0, padPrev = [], padAcc = [0, 0], padTime = 0, wheelAcc = 0, toastTimer = 0;
+  let drawerView = false, barKey = '', drawerKey = '', raf = 0, padPrev = [], padAcc = [0, 0], padAt = [], padTime = 0, wheelAcc = 0, toastTimer = 0;
   let cab = null, hands = plain, grabbed = null, sight = true, big = store('drive.levers') === 'big', swap = store('drive.swap') === '1';
   let playing = 0;
   const gliding = new Set();
@@ -1013,14 +1013,18 @@ export function createControls({ vehicle = {}, simple = false, pedals = false, r
       if (hit(8)) act('view');
       if (hit(9)) act('pause');
     } else if (enabled) {
-      const axis = i => { const v = pad.axes[i] || 0; return Math.abs(v) < 0.2 ? 0 : v; };
+      // 不照標準排、又超過四軸的手把，第 4 軸多半是扳機，放著不碰就是推到底，不拿來用
+      const axis = i => { const v = i < 3 || pad.mapping || pad.axes.length < 5 ? pad.axes[i] || 0 : 0; return Math.abs(v) < 0.2 ? 0 : v; };
       const sticks = single ? [[axis(1) || axis(3), mainPower]] : [[axis(1), mainBrake], [axis(3), mainPower]];
       sticks.forEach(([v, l], k) => {
-        if (!v) { padAcc[k] = 0; return; }
-        // 推得越深走得越快；一推就先走一段
-        padAcc[k] += padAcc[k] === 0 ? Math.sign(v) : v * dt * (l.id === 'simple' ? 40 : 9);
+        if (!v) { padAcc[k] = 0; padAt[k] = -1; return; }
+        // 要從中間推出去才算。推到一半把手被滑鼠、鍵盤動過就聽那邊的，搖桿回中間再推才接回來：有的搖桿放著也是歪的
+        if (padAt[k] !== -1 && padAt[k] !== l.i) { padAt[k] = null; return; }
+        // 推得越深走得越快；一推就先走一段，單一滑桿走兩小格才離得開空檔
+        padAcc[k] += padAcc[k] === 0 ? Math.sign(v) * (l.id === 'simple' ? 2 : 1) : v * dt * (l.id === 'simple' ? 40 : 9);
         const n = Math.trunc(padAcc[k]);
         if (n) { step(l, n * fall(l)); clearSimpleEb(); padAcc[k] = padAcc[k] - n || Math.sign(v) * 1e-3; }
+        padAt[k] = l.i;
       });
       const unit = (mainPower.id === 'simple' ? 5 : 1) * fall(mainPower);
       if (hit(13)) { step(mainPower, unit); clearSimpleEb(); }

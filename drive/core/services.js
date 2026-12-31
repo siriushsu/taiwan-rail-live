@@ -27,7 +27,7 @@ const CRUISE = { 'krtc-C': 50, krtc: 80, tymc: 90, tmrt: 70, ntdlrt: 50, ntalrt:
 const FLEET = {
   'mrt-BR': 'wenhu', 'mrt-R': 'c381', 'mrt-G': 'c381', 'mrt-BL': 'c321', 'mrt-Y': 'y100', mrt: 'c371',
   'krtc-C': 'caf', krtc: 'kaohsiung', tymc: 'airportlocal', tmrt: 'taichung', ntdlrt: 'danhai', ntalrt: 'ankeng',
-  sanying: 'sanying', thsr: '700t', afr: 'dl45', tsc: 'tschitachi', tra: 'emu800',
+  sanying: 'sanying', thsr: '700t', afr: 'dl45', 'tsc-wushulin': 'tscdiema', 'tsc-xinying': 'tscvictory', tsc: 'tschitachi', tra: 'emu800',
 };
 const EXPRESS = 'airportexpress';
 // 這幾個系統的官方資料只到發車的幾點幾分，連站間行駛秒數都沒有：到站時刻是估的
@@ -179,7 +179,7 @@ const TRIPS = {
   async tsc(date) {
     const [data, net] = await Promise.all([json('data/tsc_schedule_dense.json'), network()]);
     return data.dates[nearestDay(Object.keys(data.dates), date)].map(k => data.trains[k])
-      .map(t => ({ id: `tsc-${t.train}`, no: '', type: TYPES[t.typeName] ?? t.typeName, vehicleId: FLEET.tsc, legs: byNames(net, 'tsc', t.stops) }));
+      .map(t => { const legs = byNames(net, 'tsc', t.stops); return { id: `tsc-${t.train}`, no: '', type: TYPES[t.typeName] ?? t.typeName, vehicleId: legs ? byLine(FLEET, legs[0].dirId) : FLEET.tsc, legs }; });
   },
 
   // 指定日期 → 今天 → 隨站附的快照，跟地圖同一套退路

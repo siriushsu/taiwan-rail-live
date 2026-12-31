@@ -352,6 +352,18 @@ try {
   const driveHalts = spawnSync('node', ['--no-warnings', path.join(wt, 'scripts', 'check_drive_halts.mjs')], { cwd:wt, encoding:'utf8' });
   process.stdout.write(driveHalts.stdout || ''); process.stderr.write(driveHalts.stderr || '');
   if (driveHalts.status !== 0) fail('開列車有車停在它平常不停的站（單獨重跑：node scripts/check_drive_halts.mjs）');
+  // 「下載整條線」照檔案內容核對，清單沒跟上就下載失敗；漏了檔則是沒網路時開不起來，連著線看不出來
+  for (const args of [['build_line_offline.mjs', '--check'], ['check_drive_offline.mjs']]) {
+    const lineOffline = spawnSync('node', [path.join(wt, 'scripts', args[0]), ...args.slice(1)], { cwd:wt, encoding:'utf8' });
+    process.stdout.write(lineOffline.stdout || ''); process.stderr.write(lineOffline.stderr || '');
+    if (lineOffline.status !== 0) fail(`開列車的「下載整條線」未過（單獨重跑：node scripts/${args.join(' ')}）`);
+  }
+  // 機車頭選了哪種客車、幾節，車外要照著畫；遊戲手把放著沒碰，不能把拉好的把手帶走
+  for (const [file, what] of [['check_drive_coaches.mjs', '開列車有機車頭的車外畫的不是選的客車'], ['check_drive_pad.mjs', '開列車的遊戲手把放著沒碰也會搶走把手']]) {
+    const r = spawnSync('node', ['--no-warnings', path.join(wt, 'scripts', file)], { cwd:wt, encoding:'utf8' });
+    process.stdout.write(r.stdout || ''); process.stderr.write(r.stderr || '');
+    if (r.status !== 0) fail(`${what}（單獨重跑：node scripts/${file}）`);
+  }
   // 車外視角的車款名單漏了哪一款，那款車就少一顆「車外」鈕，沒有錯誤訊息。
   const outsideCars = spawnSync('node', [path.join(wt, 'scripts', 'verify_ride_outside_cars.mjs')], { cwd:wt, encoding:'utf8' });
   process.stdout.write(outsideCars.stdout || ''); process.stderr.write(outsideCars.stderr || '');
@@ -755,6 +767,10 @@ try {
   const dayRoll = spawnSync('node', [path.join(wt, 'scripts', 'verify_schedule_day_roll.mjs')], { cwd: wt, encoding: 'utf8' });
   process.stdout.write(dayRoll.stdout || ''); process.stderr.write(dayRoll.stderr || '');
   if (dayRoll.status !== 0) fail('跨午夜換日守門未過（單獨重跑：node scripts/verify_schedule_day_roll.mjs）');
+  // 換日時台鐵車流在背景重算：漏列一支函式就會退回當場算、畫面停住好幾秒，班次照樣對，上面那支看不出來。
+  const rollBg = spawnSync('node', [path.join(wt, 'scripts', 'verify_day_roll_background.mjs')], { cwd: wt, encoding: 'utf8' });
+  process.stdout.write((rollBg.stdout || '') + (rollBg.stderr || ''));
+  if (rollBg.status !== 0) fail('換日背景重算守門未過（單獨重跑：node scripts/verify_day_roll_background.mjs）');
   // ── 2.15 查詢分頁(2026-09-06)守門人 ──────────────────────────────────────
   // 兩態 sheet、答案區與看板同源、自動開的正反對照、更多抽屜三列、重畫不吃點擊——全都是
   // 「改到面板算繪或 sheet 家族就原地復發、其餘閘門照不到」的那種。兩引擎約 2–3 分鐘。

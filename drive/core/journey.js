@@ -189,6 +189,8 @@ export function rideUrl(run, lines, vehicle, { weather, midway = 0, mine, resume
   if (room.upper) q.set('upper', 1);   // 坐在上層（runtime/modules/salon/window.js）
   q.set('body', { emu500: 'emu500-blue', citadis: 'klrt-citadis' }[vehicle.id] || vehicle.id);   // 車外的車身。同系列換色的車、同一條線的兩款輕軌借同一個車窗頁，只有這裡分得出來
   if (vehicle.freight) q.set('freight', vehicle.consistId.replace(/^own-/, ''));   // 車外的貨車：種類-節數（runtime/modules/outside/freight.mjs）
+  const set = !mine && !vehicle.freight && vehicle.system === 'tra' && (vehicle.consist?.find((c) => c.id === vehicle.consistId) ?? vehicle.consist?.[0]);
+  if (set) q.set('coach', `${set.coach === vehicle.consist[0].coach ? '' : set.coach}-${set.count}`);   // 機車頭後面掛的客車：種類-節數，種類空著是這款車頭平常掛的那一種（runtime/modules/outside/outside.js）
   if (mine) q.set('wear', 1);   // 自製列車：車外照它的塗裝與編組畫（runtime/modules/outside/wear.mjs）
   const no = /^dl(\d\d)$/.exec(vehicle.id)?.[1]; if (no) q.set('loco', `DL-${no}`);   // 林鐵柴油機車共用一份車身，號牌跟著選的車
   if (underground(line)) weather = { cloud: 0 };

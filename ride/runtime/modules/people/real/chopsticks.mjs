@@ -37,3 +37,4 @@ export function reach(g, tip, dir, elbow) {
 }
 // 兩根筷子現在的位置與方向。palm 是 Person 的 palm，後七個數是右手
 export const held = (g, palm) => g.sticks.map(([t, r]) => { const q = [...palm.subarray(7, 11)]; return [add([...palm.subarray(11, 14)], rot(q, t)), times(q, r)]; });
+export { dot, add, sub, mix, len, unit, cross, times, back, rot, about, arc };

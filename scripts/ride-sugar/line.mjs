@@ -12,6 +12,13 @@ export const LINES = {
   // 官網：單程 1.5 公里、約 10 分鐘
   'tsc-qiaotou': { line:'橋頭線', color:'#B07A2E', stations:[['花卉中心','QT1'], ['捷運橋頭糖廠','QT2']], duration:[600], ways:['41389875'], reverse:true,
     beside:['tra-west-south-a', 'tra-west-south-b'] },   // 後段跟台鐵縱貫線併行
+  // 單程約 20 分鐘。站場裡同一條股道繞成圈或連出好幾條側線，只取列車走的那一段：[股道, 起節點, 迄節點]
+  'tsc-wushulin': { line:'烏樹林線', color:'#B07A2E', stations:[['烏樹林','WS1'], ['新頂埤','WS2']], duration:[1200],
+    ways:[['151002559', '10687392408:12183049817:1', '1638543883'], ['532967414', '1638543883', '2125880180'], ['532967413', '2125880180', '1638543992'], '267615661'] },
+  'tsc-xinying': { line:'新營線', color:'#B07A2E', stations:[['新營','XY1'], ['中興','XY2'], ['火燒店','XY3']], duration:[600, 1080],
+    ways:['1465649417', '1465997516', '1465997534', '1465997517', '561210978', '1342599885', '1465997519', '1465997532', '1465997533', '349145458', '1465997520',
+      '1345397130', '201216212', '102716504', '1133675745', '1133675746', '1133675747', '1466367364'],
+    beside:['tra-west-south-a', 'tra-west-south-b'], reach:90 },   // 新營站隔著空地看得到台鐵縱貫線
 };
 const SOURCE = '台糖公布的站名與時刻，© OpenStreetMap contributors (ODbL) 實體股道。高程取地形平滑後的地表，為推估。';
 
@@ -26,7 +33,7 @@ export function tm2([lon, lat]) {
 }
 // 併行的台鐵股道：直接用台鐵列車視角那一份座標與軌面高，兩邊看到的位置才一樣。里程換算成投影到本線的位置
 const RIDE = path.join(import.meta.dirname, '../../ride/tra/runtime');
-function beside(id, p, types) {
+function beside(id, p, types, reach = 60) {
   const w = {}, load = kind => new Function('window', fs.readFileSync(path.join(RIDE, kind, id+'.js'), 'utf8'))(w);
   load('lines'); load('physical');
   const { runs, types:kinds } = w.railPhysical, rows = [];
@@ -44,7 +51,7 @@ function beside(id, p, types) {
     const a = line[i-1], b = line[i], n = Math.max(1, Math.ceil(gap(a, b)/20));
     for (let k = 0; k < n; k++) {
       const q = [0, 1, 2, 3].map(j => a[j]+k/n*(b[j]-a[j])), at = local(q);
-      if (at.d > 60 || at.s < -500 || at.s > end+700) continue;
+      if (at.d > reach || at.s < -500 || at.s > end+700) continue;
       const kind = kinds[runs.find(r => q[3] >= r[0] && q[3] <= r[1])[2]];
       let type = types.findIndex(t => t.way === kind.way);
       if (type < 0) type = types.push(kind)-1;
@@ -56,7 +63,7 @@ function beside(id, p, types) {
 const cm = x => Math.round(100*x)/100, gap = (p, q) => Math.hypot(q[0]-p[0], q[1]-p[1]);
 
 // 圖磚裡的軌面高：[東, 北, 高] 點列，依股道編號
-function heights(dir) {
+export function heights(dir) {
   const rows = new Map();
   for (const id of fs.readdirSync(dir)) {
     const m = /^E(\d+)_N(\d+)$/.exec(id), file = path.join(dir, id, 'rails.json');
@@ -67,7 +74,7 @@ function heights(dir) {
     }
   }
   return (way, x, y) => {
-    const near = rows.get(way).map(q => [Math.hypot(q[0]-x, q[1]-y), q[2]]).sort((a, b) => a[0]-b[0]).slice(0, 2);
+    const near = [way].flat().flatMap(w => rows.get(w) ?? []).map(q => [Math.hypot(q[0]-x, q[1]-y), q[2]]).sort((a, b) => a[0]-b[0]).slice(0, 2);
     assert(near[0][0] < 40, `股道 ${way} 沒有軌面高`);
     const [[a, h], [b, k]] = near;
     return a < .01 ? h : (h/a+k/b)/(1/a+1/b);
@@ -80,9 +87,15 @@ function build(root) {
   for (const [id, line] of Object.entries(LINES)) {
     // 整條串成一列，相接的地方節點要相同
     const chain = [];
-    for (const w of line.ways) {
-      const way = byId.get(w), at = way.coordinates.map((p, i) => ({ node:way.nodes[i], xy:tm2(p), way:w }));
-      if (!chain.length) { if (line.reverse || line.ways.length > 1 && byId.get(line.ways[1]).nodes.includes(at[0].node)) at.reverse(); }
+    for (const row of line.ways) {
+      const [w, head, tail] = [row].flat(), way = byId.get(w);
+      let at = way.coordinates.map((p, i) => ({ node:way.nodes[i], xy:tm2(p), way:w }));
+      if (head) {
+        const [i, j] = [head, tail].map(n => way.nodes.indexOf(n));
+        assert(i >= 0 && j >= 0 && i !== j, `${id} 股道 ${w} 沒有這兩個節點`);
+        at = i < j ? at.slice(i, j+1) : at.slice(j, i+1).reverse();
+      }
+      if (!chain.length) { if (!head && (line.reverse || line.ways.length > 1 && byId.get([line.ways[1]].flat()[0]).nodes.includes(at[0].node))) at.reverse(); }
       else {
         if (chain.at(-1).node !== at[0].node) at.reverse();
         assert.equal(chain.at(-1).node, at[0].node, `${id} 股道 ${w} 接不上`);
@@ -124,7 +137,7 @@ function build(root) {
       }
       // 地形取樣有公寸級的階，沿線平滑成 60 m 的坡
       const z = p.map(q => { let sum = 0, w = 0; for (const r of p) { const k = Math.exp(-(((r[3]-q[3])/30)**2)); sum += k*r[2]; w += k; } return sum/w; });
-      const parallel = (line.beside ?? []).map(b => beside(b, p, types));
+      const parallel = (line.beside ?? []).map(b => beside(b, p, types, line.reach));
       const name = `${id}-${dir}`, order = dir === 'a' ? line.stations : line.stations.toReversed(), sec = dir === 'a' ? line.duration : line.duration.toReversed();
       const where = dir === 'a' ? at : at.map(v => total-v).reverse();
       fs.writeFileSync(path.join(root, 'lines', name+'.js'), 'window.railPath='+JSON.stringify(p.map(([x, y, , s], i) => [cm(x), cm(y), cm(z[i]), cm(s), 0]))+';\n');

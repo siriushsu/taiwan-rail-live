@@ -57,7 +57,7 @@
       last = row;
     }
     for (const d of [0, 1]) {
-      const s = d ? gate.s1 - .4 : gate.s0 + .4, h = d ? -1 : 1; lane(r, s, o); if ((gate.held || gate.bare) && dist.pier(o.x, o.z, true) < 4.5) continue; const at = q => g.at(o.x, o.y, o.z, o.hx * h, o.hz * h);
+      const s = d ? gate.s1 - .4 : gate.s0 + .4, h = d ? -1 : 1; lane(r, s, o); if (!light && dist.pier(o.x, o.z, true) < (gate.held || gate.bare ? 4.5 : 2.4)) continue; const at = q => g.at(o.x, o.y, o.z, o.hx * h, o.hz * h);
       at(); g.quad(g.v(-r.w * (r.dir ? 1 : .02), .05, -1.3), g.v(r.w - .15, .05, -1.3), g.v(r.w - .15, .05, -.95), g.v(-r.w * (r.dir ? 1 : .02), .05, -.95), C.white); // 停止線
       if (light) { if (!busy(o.x, o.z)) signal(g, r.w + .8, id, 0, min(4.2, r.w + .4), 3); continue; } // 輕軌路口靠一般紅綠燈管制
       const p = r.w + .75;
@@ -68,7 +68,12 @@
         if (free(1) && free((p + 1.1) / p)) post(g, p + .6, id);
         if (!free(1) || r.w > 3.2 && !free(-1)) continue;
       }
-      for (const k of r.w > 3.2 ? [1, -1] : [1]) { g.box(p * k - .2, p * k + .2, -.3, 1.15, -.18, .18, C.can); gate.arms.push({ x: o.x - o.hz * h * p * k, y: o.y + 1, z: o.z + o.hx * h * p * k, a: Math.atan2(o.hz * h * k, -o.hx * h * k), l: r.w > 3.2 ? r.w + .5 : min(2 * r.w + .9, 7), k }); }
+      const long = r.w > 3.2 ? r.w + .5 : min(2 * r.w + .9, 7);
+      for (const k of r.w > 3.2 ? [1, -1] : [1]) {
+        // 路斜著過軌道時，桿子放下來會不會伸到鐵軌上（車身半寬加一點餘裕）
+        let near = 99; for (let u = 0; u <= long; u += .5) near = min(near, dist.pier(o.x - o.hz * h * k * (p - u), o.z + o.hx * h * k * (p - u), true)); if (near < 2.4) continue;
+        g.box(p * k - .2, p * k + .2, -.3, 1.15, -.18, .18, C.can); gate.arms.push({ x: o.x - o.hz * h * p * k, y: o.y + 1, z: o.z + o.hx * h * p * k, a: Math.atan2(o.hz * h * k, -o.hx * h * k), l: long, k });
+      }
     }
   }
   // 跟場景包的一樣高：黑黃柱、兩盞紅燈、紅白交叉板。r 是離路中央多遠，面向來車

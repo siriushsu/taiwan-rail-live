@@ -3,6 +3,8 @@
 (() => {
   'use strict';
   const WOOD = 0x6b3527, BEAM = 0x8a5a32, TILE = 0xa5483a, IRON = 0x3d4a46, STONE = 0x9c8f80, FRAME = 0x4c5256;
+  const BRIGHT = [0xb9a6d6, 0x6fc08d, 0xe0763a, 0x3f8fb5, 0x4aa79b, 0x6fa7d8];
+  const BRICK = 0x9a5a44, ORANGE = 0xe0702f, YELLOW = 0xe3ab2d, TEAL = 0x2fa7ae;
   const PARTS = {
     // 磚鋪面跟軌面齊平，沒有高起的月台；軌道旁一條橘線、紅褐色木棚
     '溪湖': [['apron', -40, 34, 1.18, 5.4], ['line', -40, 34, 1.42], ['shed', 5, 12, 3, 7.2], ['bench', 7, 6.2], ['bench', 10, 6.2],
@@ -15,6 +17,30 @@
     // 高架捷運站旁的窄月台，靠台鐵那一側有湖水綠欄杆。長度與欄杆為推估
     '捷運橋頭糖廠': [['platform', -18, 18, 3.2, .28], ['fence', -18, 18, -3.1, .28], ['bench', -10, -2.6, .28], ['bench', -2, -2.6, .28], ['bench', 6, -2.6, .28],
       ['sign', 11, -2.7, -.28], ['viaduct']],
+    // 磚收邊的窄島式月台，兩側各一條橘線；隔一股側線是木造站房：白雨淋板、湖水綠窗框與欄杆、褐瓦。站房長寬為推估
+    '烏樹林': [['deck', -20.9, 25.4, 1.18, 3.02, .26, { top: 'asphalt', rim: BRICK, lines: [[1.55, .09, ORANGE], [2.65, .09, ORANGE]] }], ['deck', -19, 20, 5.38, 7, .4, { rim: BRICK }],
+      ['rail', -19, 20, 5.6, .4, TEAL, [[-5.6, -3.5]]], ['sign', 23.5, 2.1, 0], ['lamp', -17, 2.1, .26], ['lamp', 17, 2.1, .26], ['cars', 'cane', [[-2.4, -40.2, 1.19], [-.3, -35.4, 1.16], [1.7, -30.6, 1.18]]],
+      ['house', { u: 0, v: 13.4, len: 21, dep: 6.6, wall: 3.4, floor: .41, pitch: .55, eave: .5, paint: { wall: '#eceae3', lap: '#cfccc3', trim: '#2e9aa3', dado: '#2e9aa3', sash: '#eceae3' }, roof: 0x8a6a4e, tile: true, letters: '烏樹林車站',
+        lean: { dep: 2.9, high: 3, low: 2.35, over: .5, every: 3.6 },
+        front: [[-8.4, 2, 1.35], [-4.8, 1, 2.05, 1], [-1.4, 1.7, 1.35], [2.2, 1.9, 2.15, 1], [5.6, 1.7, 1.35], [8.8, 1.7, 1.35]], back: [[-7.4, 1.9, 1.35], [-3.4, 1.9, 1.35], [.4, 1.6, 2.2, 1], [4.4, 1.9, 1.35], [8, 1.9, 1.35]], ends: [[-1.3, 1.5, 1.35], [1.3, 1.5, 1.35]] }]],
+    // 一百公尺長的低月台，後面是六十公尺的米白長棚，中間三座小棚相連（正射影像）。欄杆與椅子為推估
+    '新頂埤': [['deck', -50.4, 52.8, 1.18, 3.7, .28, { rim: BRICK, lines: [[1.55, .12, YELLOW]] }], ['bench', -40, 3.1, .28], ['bench', -28, 3.1, .28], ['bench', -16, 3.1, .28], ['bench', -4, 3.1, .28],
+      ['lamp', -46, 3.45, .28], ['lamp', -24, 3.45, .28], ['lamp', -10, 3.45, .28], ['lamp', 50, 3.45, .28], ['sign', -34, 3.1, 0],
+      ['house', { u: 33.5, v: 9.4, len: 60, dep: 5.8, wall: 2.9, floor: 0, pitch: .34, eave: .35, open: 4.3, roof: 0xd6d0c0, under: 0xdcd6c4, post: 0x8d9699 }], ['cover', 8.4, 5, 3.6, 3.4], ['cover', 19.6, 5, 3.6, 3.4], ['cover', 31.4, 5, 3.6, 3.4]],
+    // 台鐵新營站西側的小站：磚收邊的水泥月台，後面一層的混凝土站房。站房外觀為推估
+    '新營': [['deck', -12.1, 12.1, 1.18, 3.9, .32, { rim: BRICK, lines: [[1.7, .12, YELLOW]] }], ['sign', -10, 3.2, 0], ['bench', -5, 3.3, .32], ['bench', 8.5, 3.3, .32], ['lamp', -11, 3.6, .32], ['lamp', 11, 3.6, .32],
+      ['house', { u: 1.2, v: 10.9, len: 12.4, dep: 12, wall: 3.6, floor: .33, flat: true, eave: .75, paint: { wall: '#c6c2b8', trim: '#dcd6c4', sash: '#8d9699' }, roof: 0xb9b5ab,
+        front: [[-4.2, 2.4, 1.5], [0, 3, 2.3, 1], [4.2, 2.4, 1.5]], back: [[-4, 2.2, 1.5], [0, 2.6, 2.3, 1], [4, 2.2, 1.5]], ends: [[-3.6, 2.2, 1.5], [0, 2.2, 1.5], [3.6, 2.2, 1.5]] }]],
+    // 本線旁一座短月台，隔壁股道是八十八公尺的長棚月台：柱子一根一色、立在外側，透光浪板往軌道挑出，背後彩色欄杆，再後面是山牆朝軌道的灰色大屋。
+    // 往新營方向依序是人行天橋、停放的客車與整排車庫。長廊、天橋與車輛位置照正射影像，樣式照照片，尺寸為推估
+    '中興': [['deck', -10.6, 12.1, -3.6, -1.18, .32, { lines: [[-1.6, .12, YELLOW]] }], ['rail', -10.6, 12.1, -3.5, .32, 0x3f8fb5, [[-1, 2]]], ['sign', 9, -2.8, 0],
+      ['hall', { u: -67.2, v: -5.1, a: .101 }], ['overpass', { u: -108, v: 13, a: -1.168, len: 71.5 }], ['depot', -312.5, -277, -16, 1.75],
+      ['cars', 'coach', [[-195.9, -14.6, .32], [-200.9, -16.4, .34], [-205.8, -18.3, .4], [-210.6, -20.4, .44], [-215.1, -22.7, .47]]], ['cars', 'coach', [[-338.3, -6.3, -.05], [-332.6, -6.6, -.05], [-327, -6.9, -.03], [-321.3, -7, 0]]],
+      ['cars', 'loco', [[-40.2, 3.3, .07], [-35, 3.9, .13], [-29.8, 4.7, .15], [-24.6, 5.5, .16]]], ['cars', 'cane', [[-19.4, 6.3, .15], [-14.2, 7, .13], [-9, 7.4, .06], [-3.8, 7.7, .03], [1.4, 7.9, .03], [6.6, 8.1, .03], [11.8, 8.3, .03]]], ['cars', 'loco', [[-280.8, 5.3, 0], [-286, 5.2, 0]]],
+      ['wire', -84, -13, -1.95], ['pots', -62, -44, 2.6], ['heap', 8, 104, -29, -15.5]],
+    // 省道旁的終點：磚收邊的石板月台，後面藍綠色欄杆，沒有雨棚
+    '火燒店': [['deck', -19.9, 21, -5.2, -1.18, .32, { top: 'stone', rim: BRICK, lines: [[-1.75, .12, YELLOW]] }], ['rail', -19.9, 21, -5.1, .32, TEAL, [[-2, 2]]], ['bench', -15, -4.5, .32], ['bench', -8, -4.5, .32], ['bench', 7, -4.5, .32], ['bench', 14, -4.5, .32],
+      ['lamp', -17, -4.8, .32], ['lamp', -4, -4.8, .32], ['lamp', 5, -4.8, .32], ['lamp', 18, -4.8, .32], ['sign', 10.5, -4.2, 0]],
   };
 
   // 高捷紅線在終點站上方的兩條高架，以終點站的軌道中心為原點：[沿線, 橫向, 軌面高]。跟高捷列車視角同一份股道座標
@@ -110,12 +136,187 @@
     });
   }
 
+  // 站房的一面牆：窗、門、腰板、木板縫都畫在同一張圖上。holes：[中心, 寬, 高, 門?]，flip：從外面看左右相反
+  function facade(sheet, long, high, paint, holes = [], flip = false) {
+    const k = Math.min(48, 1024 / long), W = Math.round(long * k), H = Math.round(high * k);
+    return sheet(W, H, (c, box) => {
+      const at = (x, y, w, h, color) => box(x * k, (high - y - h) * k, w * k, h * k, color);
+      at(0, 0, long, high, paint.wall);
+      if (paint.lap) for (let y = .3; y < high; y += .3) at(0, y, long, .035, paint.lap);
+      if (paint.rib) for (let x = 0; x < long; x += .24) at(x, 0, .07, high, paint.rib);
+      if (paint.dado) at(0, 0, long, 1.12, paint.dado);
+      at(0, 0, long, .3, '#a9a59b'); at(0, high - .22, long, .22, paint.trim);
+      for (const x of [0, long - .14]) at(x, 0, .14, high, paint.trim);
+      for (const [mid, w, h, door] of holes) {
+        const x = long / 2 + (flip ? -mid : mid) - w / 2, y = door ? .04 : .95, n = Math.max(2, Math.round(w / .5));
+        at(x - .1, y - (door ? 0 : .1), w + .2, h + (door ? .1 : .2), paint.trim); at(x, y, w, h, '#39474c'); at(x, y + h * .55, w, h * .45, '#55686e');
+        for (let i = 1; i < n; i++) at(x + w * i / n - .025, y, .05, h, paint.sash);
+        for (const j of door ? [.42, .74] : [.36, .68]) at(x, y + h * j - .025, w, .05, paint.sash);
+        if (door) at(x, y, w, h * .3, paint.trim);
+      }
+    });
+  }
+  // 屋瓦：往屋簷的瓦溝與一層層的橫縫。一張 4 公尺見方
+  function tiles(sheet, metal) {
+    let s = 11;
+    const r = () => (s = Math.imul(s, 1664525) + 1013904223 >>> 0) / 4294967296;
+    return sheet(256, 256, (c, box) => {
+      box(0, 0, 256, 256, '#e2dfd6');
+      if (metal) for (let y = 0; y < 256; y += 16) { box(0, y, 256, 4, '#b7b4aa'); box(0, y + 4, 256, 3, '#f7f5ee'); }
+      else for (let y = 0; y < 16; y++) for (let x = 0; x < 12; x++) { const k = 196 + r() * 44 | 0; box(x * 21.4, y * 16, 20.6, 15, `rgb(${k},${k - 4},${k - 10})`); box(x * 21.4, y * 16, 3, 15, '#7a7468'); }
+    });
+  }
+  // 車庫山牆的黑底橘斜紋
+  function stripes(sheet) {
+    return sheet(256, 64, (c, box) => {
+      box(0, 0, 256, 64, '#2b2d2f');
+      c.fillStyle = '#e0812f';
+      for (let x = -64; x < 256; x += 64) { c.beginPath(); c.moveTo(x, 64); c.lineTo(x + 32, 64); c.lineTo(x + 96, 0); c.lineTo(x + 64, 0); c.fill(); }
+    });
+  }
+
   window.sugarStation = ({ put, solid, light, sheet, lit, flat, trip, end, spec, near, info }) => {
     const dir = trip.id.endsWith('-b') ? -1 : 1, { s, side } = end;
     // put 的橫向以月台那一側為正、斜度跟著翻；它的高度從月台面起算，這裡的 y 一律從軌面起算
     const at = (mat, u, v, y, w, h, len, color, roll = 0) => put(mat, s + dir * u, v * dir * side, y - end.h, w, h, len, color, roll * dir * side);
     const box = (...a) => at(solid, ...a);
+    // 直的局部座標：x 沿長邊，d 橫向（往 v 的正向為正），整組再轉 a 弧度。站房、天橋、停放的車用這個，不跟著軌道彎
+    const frame = (u0, v0, a = 0) => {
+      const c = Math.cos(a), n = Math.sin(a);
+      return (mat, x, d, y, w, h, len, color, roll = 0, yaw = 0) => put(mat, s + dir * u0, (v0 + x * n + d * c) * dir * side, y - end.h, w, h, len, color, roll * dir * side, -a - yaw, 0, dir * (x * c - d * n));
+    };
+    const paint = new Map(), skin = (key, draw) => paint.get(key) ?? paint.set(key, lit(draw())).get(key), LOW = -1.3;
     const make = {
+      // 月台：v0、v1 是兩條邊，top 是鋪面，rim 是收邊的磚，lines 是 [橫向, 寬, 顏色]
+      deck(a, b, v0, v1, h, { top: face = 'concrete', rim, lines = [] } = {}) {
+        const n = Math.ceil((b - a) / 1.7), step = (b - a) / n, mid = (v0 + v1) / 2, w = v1 - v0;
+        for (let i = 0; i < n; i++) {
+          const u = a + (i + .5) * step;
+          if (face === 'stone') at(slab, u, mid, h - .06, w - .02, .12, step + .02, null); else box(u, mid, h - .06, w - .02, .12, step + .02, face === 'asphalt' ? 0x6f6d68 : i % 3 ? 0xb7b2a7 : 0xafaa9f);
+          box(u, mid, (h - .12 + LOW) / 2, w - .06, h - .12 - LOW, step + .02, rim ? 0x85503f : 0xa39d92);
+          if (rim) for (const v of [v0 + .12, v1 - .12]) box(u, v, h - .055, .24, .125, step + .02, rim);
+          for (const [v, wide, color] of lines) box(u, v, h + .008, wide, .012, step + .02, color);
+        }
+        for (const u of [a - .02, b + .02]) box(u, mid, (h + LOW) / 2, w, h - LOW, .06, rim ?? 0xa39d92);
+      },
+      rail(a, b, v, y, color, gaps = []) {
+        const n = Math.round((b - a) / 1.9), step = (b - a) / n, shut = u => gaps.some(([p, q]) => u > p && u < q);
+        for (let i = 0; i <= n; i++) if (!shut(a + i * step)) box(a + i * step, v, y + .52, .08, 1.04, .08, color);
+        for (let i = 0; i < n; i++) {
+          const u = a + (i + .5) * step; if (shut(u)) continue;
+          for (const k of [.16, .92]) box(u, v, y + k, .05, .06, step, color);
+          for (let k = 1; k < 6; k++) box(a + (i + k / 6) * step, v, y + .54, .025, .74, .035, color);
+        }
+      },
+      // 站房或長棚。front 是靠軌道那一面，x 的正向往路線的 b 端
+      house({ u, v, a = 0, len, dep, wall, floor, pitch = .5, eave, paint: P, roof, tile, flat: level, open, under = 0x6b5a46, post = 0x7a5a3e, letters, lean, front, back, ends }) {
+        const f = frame(u, v, a), near = -Math.sign(v), half = dep / 2, top = floor + wall, trim = P ? parseInt(P.trim.slice(1), 16) : post, key = spec.name + u;
+        if (open) {
+          const n = Math.round(len / open);
+          for (let i = 0; i <= n; i++) for (const k of [-1, 1]) { const x = -len / 2 + .2 + (len - .4) * i / n; f(solid, x, k * (half - .12), (top + LOW) / 2, .12, top - LOW, .12, post); f(solid, x, k * (half - .5), top - .35, .9, .07, .07, post, -k * .7); }
+          f(solid, 0, 0, floor - .06, dep - .3, .12, len, 0xa8a49a); f(solid, 0, 0, (floor - .12 + LOW) / 2, dep - .4, floor - .12 - LOW, len - .1, 0x9a968c);
+          for (let i = 1; i < n; i += 2) f(light, -len / 2 + len * i / n, 0, top - .12, .16, .06, 1.2, 0xfff2cf);
+          for (let i = 0; i < n; i++) f(solid, -len / 2 + len * (i + .5) / n, half * .55, floor + .43, .42, .06, 1.9, 0xa5825a);
+        } else {
+          for (const k of [-1, 1]) f(skin(key + k, () => facade(sheet, len, wall, P, k === near ? front : back, k < 0)), 0, k * half, floor + wall / 2, .16, wall, len, null);
+          for (const k of [-1, 1]) f(skin(key + 'end', () => facade(sheet, dep, wall, P, ends)), k * len / 2, 0, floor + wall / 2, .16, wall, dep, null, 0, Math.PI / 2);
+          f(solid, 0, 0, (floor + LOW) / 2, dep + .2, floor - LOW, len + .2, 0xa09c92);
+        }
+        if (level) {
+          f(solid, 0, 0, top + .11, dep + 2 * eave, .22, len + 2 * eave, roof);
+          for (const k of [-1, 1]) { f(solid, 0, k * (half - .1), top + .5, .16, .6, len, 0xc6c2b8); f(solid, k * (len / 2 - .1), 0, top + .5, dep, .6, .16, 0xc6c2b8); }
+          f(solid, len * .22, half * .3, top + .9, 2.6, 1.5, 3, 0xbdb9ae); f(solid, -len * .25, -half * .2, top + 1, 1.3, 1.6, 1.3, 0x9fa8aa);
+        } else {
+          const rise = half * pitch, tilt = Math.atan2(rise, half), over = eave + .02, slope = Math.hypot(half + over, (half + over) * pitch), cover = skin('tile' + !!tile, () => tiles(sheet, !tile)), n = Math.max(1, Math.round((len + 2 * over) / 4)), step = (len + 2 * over) / n;
+          for (const k of [-1, 1]) {
+            const d = k * (half + over) / 2, y = top + rise - (half + over) * pitch / 2;
+            for (let i = 0; i < n; i++) { f(cover, -len / 2 - over + (i + .5) * step, d, y + .06, slope, .1, step + .01, roof, -k * tilt); f(solid, -len / 2 - over + (i + .5) * step, d, y - .02, slope - .06, .08, step + .01, under, -k * tilt); }
+            f(solid, 0, k * (half + over), top - over * pitch, .1, .2, len + 2 * over, trim);
+            for (const e of [-1, 1]) f(solid, e * (len / 2 + over), d, y + .02, slope, .22, .08, trim, -k * tilt);
+            const deep = rise * Math.cos(tilt);
+            if (!open) for (const e of [-1, 1]) f(solid, e * len / 2, k * (half / 2 - Math.sin(tilt) * deep / 2), top + rise / 2 - Math.cos(tilt) * deep / 2, Math.hypot(half, rise), deep, .14, parseInt(P.wall.slice(1), 16), -k * tilt);
+          }
+          f(solid, 0, 0, top + rise + .14, .36, .16, len + 2 * over, tile ? 0x6d6a64 : roof);
+        }
+        // 靠軌道那一側的雨廊
+        if (lean) {
+          const y0 = floor + lean.high, y1 = floor + lean.low, tilt = Math.atan2(y0 - y1, lean.dep), slope = Math.hypot(y0 - y1, lean.dep), d = near * (half + lean.dep / 2), long = len + 2 * lean.over, n = Math.round(long / 4), m = Math.round(long / lean.every);
+          for (let i = 0; i < n; i++) f(skin('tile' + !!tile, () => tiles(sheet, !tile)), -long / 2 + (i + .5) * long / n, d, (y0 + y1) / 2 + .06, slope + .3, .1, long / n + .01, roof, -near * tilt);
+          f(solid, 0, d, (y0 + y1) / 2 - .02, slope + .2, .06, long, 0xe4e1d6, -near * tilt);
+          f(solid, 0, near * (half + lean.dep), y1 - .06, .1, .2, long, trim); f(solid, 0, d, floor - .06, lean.dep, .12, len, 0xa8a49a); f(solid, 0, d, (floor - .1 + LOW) / 2, lean.dep - .06, floor - .1 - LOW, len - .1, 0x9a968c);
+          for (let i = 0; i <= m; i++) { const x = -long / 2 + .4 + (long - .8) * i / m, e = near * (half + lean.dep - .3); f(solid, x, e, (floor + y1) / 2, .15, y1 - floor, .15, trim); for (const k of [-1, 1]) f(solid, x, e - near * .02, y1 - .38, .07, .07, .85, trim, 0, 0); }
+          for (let i = 0; i < m; i++) f(solid, -long / 2 + .4 + (long - .8) * (i + .5) / m, near * (half + .5), floor + .43, .4, .06, 1.7, 0xa5825a);
+        }
+        if (letters) [...letters].forEach((word, i, all) => { const x = (i - (all.length - 1) / 2) * 1.75 * (near < 0 ? -1 : 1), y = top + half * pitch * .32 + .5; f(skin('word' + word, () => sheet(128, 128, (c, b, text) => { b(0, 0, 128, 128, '#f1ede1'); b(0, 0, 128, 6, '#2e9aa3'); b(0, 122, 128, 6, '#2e9aa3'); text(word, 64, 66, 92, '#2b3033', 116, 700); })), x, near * half * .8, y, .07, 1, 1, null); f(solid, x, near * (half * .8 - .06), y - .1, .05, 1.1, .9, 0x7a5a3e); });
+      },
+      // 連接長棚與月台的平頂小棚
+      cover(u, v, w, len) { box(u, v, 2.62, w, .1, len, 0x8f9896); for (const p of [-1, 1]) for (const q of [-1, 1]) box(u + p * (len / 2 - .2), v + q * (w / 2 - .2), .75, .09, 3.7, .09, 0x8d9699); box(u, v, .2, w, .12, len, 0xb7b2a7); },
+      // 中興站的長棚月台
+      hall({ u, v, a }) {
+        const f = frame(u, v, a), L = 88.6, TRIM = 0x8d7fae, clear = 0xb6cfbd, h = .32;
+        for (let i = 0; i < 22; i++) { const x = -L / 2 + (i + .5) * L / 22; f(solid, x, -2.54, h - .06, 2.7, .12, L / 22, i % 3 ? 0xb7b2a7 : 0xafaa9f); f(solid, x, -2.54, (h - .12 + LOW) / 2, 2.66, h - .12 - LOW, L / 22, 0xa39d92); f(solid, x, -1.31, h - .055, .24, .125, L / 22, BRICK); }
+        const rise = .6, w = 3, tilt = Math.atan2(rise, w), slope = Math.hypot(rise, w), y = 2.85 + rise / 2, cover = skin('clear', () => tiles(sheet, true));
+        for (let i = 0; i < 21; i++) f(cover, -43 + (i + .5) * 4, -2.8, y + .04, slope, .05, 4.01, clear, tilt);
+        for (let x = -42.5; x <= 41; x += 1.05) f(solid, x, -2.8, y - .03, slope, .07, .05, TRIM, tilt);
+        f(solid, -1, -1.32, 2.85 + rise - .02, .09, .16, 84, TRIM); f(solid, -1, -4.28, 2.83, .09, .16, 84, TRIM);
+        for (let i = 0; i <= 20; i++) { const x = -42.5 + i * 4.15, POST = BRIGHT[i % 6]; f(solid, x, -3.6, 1.62, .17, 2.7, .17, POST); f(solid, x, -2.75, y - .14, slope - .1, .13, .09, POST, tilt); f(solid, x, -3.05, 2.62, 1.2, .08, .08, POST, .72); if (i % 2) f(light, x + 2, -2.8, y - .13, .14, .05, 1.2, 0xfff2cf); }
+        for (const x of [-38, -30, -22, -14, -6, 10, 18, 26, 34]) { for (const k of [-.17, 0, .17]) f(solid, x, -3.1 + k, h + .43, .14, .05, 1.8, 0xa5825a); for (const k of [-.7, .7]) f(solid, x + k, -3.1, h + .2, .4, .42, .09, IRON); }
+        // 欄杆一段一色，兩條橫桿、四根直桿
+        for (let i = 0; i < 40; i++) { const x = -44 + i * 2.2; if (Math.abs(x + 1) < 3) continue; const color = BRIGHT[(i * 5 + 2) % 6]; for (const y of [.5, .95]) f(solid, x + 1.03, -3.85, h + y, .035, .07, 2.06, color); for (const e of [.03, .7, 1.37, 2.03]) f(solid, x + e, -3.85, h + .48, .035, .96, .07, color); }
+        const plain = { wall: '#c9c3b2', trim: '#aaa494', sash: '#6b6257' }, sheet45 = { wall: '#6b7175', rib: '#5f6569', trim: '#d9cfae', sash: '#c9a878' };
+        make.house({ u: u - 7, v: v - 16.5, a: a + Math.PI / 2, len: 17, dep: 15, wall: 6.6, floor: -.1, pitch: .36, eave: .12, roof: 0x7a8184, under: 0x59616a, paint: sheet45, front: [[-5, 3, 1.6], [2, 3, 1.6]], back: [[-5, 3, 1.6], [2, 3, 1.6]], ends: [[-4.4, 3.2, 2.6], [1.2, 3, 2.4], [5, 1.6, 1.8]] });
+        make.house({ u: u + 20, v: v - 12.6, a, len: 38, dep: 7, wall: 3.6, floor: -.1, flat: true, eave: .5, roof: 0xb6b2a6, paint: plain, front: [[-15, 1.1, 2.2, 1], [-10.5, 3, 1.4], [-5, 3, 1.4], [0, 1.2, 2.2, 1], [4, 2.6, 1.4], [9, 2.6, 1.4], [14, 1.8, 1.4]], back: [[-12, 2.4, 1.4], [-4, 2.4, 1.4], [4, 2.4, 1.4], [12, 2.4, 1.4]], ends: [[0, 2, 1.4]] });
+      },
+      // 跨過站場的人行天橋：白色欄板、中段有湖水綠棚頂，兩端是階梯
+      overpass({ u, v, a, len }) {
+        const f = frame(u, v, a), WHITE = 0xe4e4de, y = 5.4;
+        f(solid, len / 2, 0, y - .3, 2.8, .5, len, 0xc9c7be);
+        for (const k of [-1, 1]) { f(solid, len / 2, k * 1.36, y + .5, .1, 1.1, len, WHITE); f(solid, len / 2, k * 1.42, y - .3, .06, .56, len, 0xd6d5cd); }
+        for (const x of [6, 20.5, 46, 66]) { f(solid, x, 0, (y - .5 + LOW) / 2, 1.1, y - .5 - LOW, .8, 0xc4c1b7); f(solid, x, 0, y - .8, 2.6, .5, 1, 0xc4c1b7); }
+        for (let x = 21; x < 46; x += 3) { f(skin('clear', () => tiles(sheet, true)), x + 1.5, 0, y + 2.75, 3.1, .08, 3.01, 0x7d8a86); for (const k of [-1, 1]) f(solid, x, k * 1.36, y + 1.6, .08, 2.3, .08, 0x9fb1ae); }
+        // 階梯往兩端外側下去
+        for (const [x0, way] of [[0, -1], [len, 1]]) for (let i = 0; i < 18; i++) { const x = x0 + way * (i + .5) * .56, h = y - (i + 1) * .33; f(solid, x, 0, h - .2, 2.4, .4, .58, 0xbdbab0); for (const k of [-1, 1]) f(solid, x, k * 1.24, h + .5, .08, 1.3, .58, WHITE); }
+      },
+      // 本線穿過去的車庫：鐵皮屋頂、柱子立在股道之間，兩頭是黑底橘斜紋的橫板
+      depot(a, b, v0, v1) {
+        const len = b - a, u = (a + b) / 2, h = 4.5, w = v1 - v0, mid = (v0 + v1) / 2, n = Math.round(len / 4), cover = skin('tilefalse', () => tiles(sheet, true)), band = skin('stripes', () => stripes(sheet)), POST = 0x4a5054;
+        for (let i = 0; i < n; i++) for (const k of [-1, 1]) at(cover, a + (i + .5) * len / n, mid + k * w / 4, h + .75, w / 2 + .3, .1, len / n + .02, 0x7b8082, -k * .1);
+        for (let i = 0; i <= 6; i++) { const p = a + .3 + (len - .6) * i / 6; for (const v of [v0 + .15, -9.05, -5.45, -1.95, v1 - .1]) box(p, v, (h + LOW) / 2, .2, h - LOW, .2, POST); box(p, mid, h + .1, w, .26, .16, POST); for (const k of [-1, 1]) box(p, mid + k * w / 4, h + .55, w / 2, .12, .1, POST, -k * .1); }
+        for (const p of [a - .05, b + .05]) for (let i = 0; i < 4; i++) at(band, p, v0 + (i + .5) * w / 4, h + .35, w / 4, 1, .1, null);
+        for (let i = 0; i < n; i++) at(skin('clad', () => cladding(sheet)), a + (i + .5) * len / n, v0 - .05, (h + LOW) / 2, .14, h - LOW, len / n + .01, 0x8f9698);
+        for (let i = 1; i < n; i += 2) for (const v of [-7.2, -2]) at(light, a + i * len / n, v, h - .1, .16, .06, 1.4, 0xfff2cf);
+      },
+      // 停在側線上的車：coach 湖水綠頂的敞篷客車、cane 橘色蔗車、loco 黃色柴油機車。list 是 [沿線, 橫向, 相對本線的弧度]
+      cars(kind, list) {
+        for (const [u, v, a] of list) {
+          const f = frame(u, v, a);
+          for (const k of [-1.35, 1.35]) { for (const e of [-.24, .24]) f(solid, k + e, 0, .2, .8, .42, .4, 0x2c2b29); f(solid, k, 0, .4, 1.1, .12, 1.2, 0x3a3835); }
+          if (kind === 'coach') {
+            f(solid, 0, 0, .6, 1.8, .16, 5, 0x35524f); f(solid, 0, 0, 2.42, 1.95, .1, 5.2, 0x5fb8ab); f(solid, 0, 0, 2.5, 1.3, .1, 5.1, 0x74c6b9);
+            for (const k of [-.86, .86]) { f(solid, 0, k, 1.02, .05, .66, 5, 0x3f8f86); for (const x of [-2.44, -.82, .82, 2.44]) f(solid, x, k, 1.5, .08, 1.8, .08, 0xe6e7e2); }
+            for (let x = -1.9; x < 2; x += .95) f(solid, x, 0, .98, 1.5, .5, .34, 0xa5825a);
+          } else if (kind === 'loco') {
+            const Y = 0xd9a02a, D = 0x2b2f31;
+            f(solid, 0, 0, .66, 1.7, .3, 4.6, D); f(solid, .75, 0, 1.4, 1.35, 1.15, 2.9, Y); f(solid, .75, 0, 2, 1.1, .08, 2.7, 0xb98622);
+            f(solid, -1.45, 0, 1.3, 1.6, .95, 1.5, Y); f(solid, -1.45, 0, 2.62, 1.75, .1, 1.7, 0xe6ded0); f(solid, -1.45, 0, 2.1, 1.5, .62, 1.4, 0x33424a);
+            for (const x of [-2.18, -.72]) for (const k of [-.76, .76]) f(solid, x, k, 2.15, .1, .85, .1, Y);
+            for (const x of [-.2, .5, 1.2]) for (const k of [-.69, .69]) f(solid, x, k, 1.45, .03, .6, .5, D);
+            f(solid, 2.22, 0, 1.45, .9, .7, .05, D); f(solid, 2.33, 0, .6, 1.7, .5, .08, 0x9c3a2a);
+          } else {
+            f(solid, 0, 0, .56, 1.5, .16, 4.7, 0xb5651f);
+            for (const x of [-2.3, 2.3]) { for (const k of [-.72, 0, .72]) f(solid, x, k, 1.25, .08, 1.3, .08, 0xd97b26); for (const y of [.95, 1.5, 1.9]) f(solid, x, 0, y, 1.5, .08, .06, 0xd97b26); }
+            for (const x of [-.8, .8]) for (const k of [-.74, .74]) f(solid, x, k, 1.2, .07, 1.2, .07, 0xd97b26);
+          }
+        }
+      },
+      // 矮鐵柱與兩條鐵絲
+      wire(a, b, v) { const n = Math.round((b - a) / 2.4), step = (b - a) / n; for (let i = 0; i <= n; i++) box(a + i * step, v, .32, .08, 1.25, .08, 0x6e7476); for (let i = 0; i < n; i++) for (const y of [.5, .85]) box(a + (i + .5) * step, v, y, .02, .02, step, 0x8d9396); },
+      // 一排開著花的九重葛盆栽
+      pots(a, b, v) { for (let u = a, i = 0; u <= b; u += 3.4, i++) { box(u, v, .1, .62, .56, .62, 0x7a4632); for (const [p, q, y, w] of [[-.35, .1, .75, .8], [.3, -.15, .95, .9], [0, .1, 1.35, .75], [.1, .3, .7, .7]]) at(solid, u + p, v + q, y, w, w * .7, w, i % 3 ? 0xb8327a : 0xc4502f, 0, 0, .5); box(u, v, .6, .9, .5, .9, 0x3f6b35); } },
+      // 草地上成排停放、生鏽的蔗車：底架、兩側圍板與兩端，上面沒有蓋。圍板高度為推估
+      heap(a, b, v0, v1) {
+        for (let v = v0, j = 0; v <= v1; v += 2.7, j++) for (let u = a + j % 2 * 1.7; u < b; u += 4.9) { const c = [0x54403a, 0x4a3b35, 0x5d4638][(j * 7 + Math.round(u)) % 3 | 0] || 0x54403a; box(u, v, .22, 1.5, .16, 4.3, c); for (const k of [-1.25, 1.25]) box(u + k, v, -.12, .9, .52, .8, 0x2f2b29); for (const k of [-.74, .74]) { box(u, v + k, .85, .05, .5, 4.3, c); box(u, v + k, 1.42, .07, .1, 4.3, c); for (const p of [-2.1, -.7, .7, 2.1]) box(u + p, v + k, .9, .08, 1.2, .08, 0x3b302c); } for (const k of [-2.13, 2.13]) box(u + k, v, .88, 1.46, 1.1, .05, c); }
+      },
       apron(a, b, v0, v1) {
         const w = v1 - v0, v = (v0 + v1) / 2, tile = Array.from({ length: Math.ceil(w / 1.7) }, () => lit(top)), n = Math.ceil((b - a) / 1.7), step = (b - a) / n;
         for (let i = 0; i < n; i++) tile.forEach((m, k) => at(m, a + (i + .5) * step, v0 + (k + .5) * w / tile.length, -.09, w / tile.length + .004, .12, step + .03, null));

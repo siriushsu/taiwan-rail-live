@@ -27,12 +27,31 @@ export function createCabin({ T, kit, args, end, trip, me, trains, plain, film, 
   function alone() {
     const c = trains.list.find(c => c.key === key), way = c?.way || last?.way || 1, open = c?.open ?? 1, n = trip.angle(end.s + gate.s);
     const f = twin(c?.way), own9 = legs9?.key === key ? legs9 : null, stay = stayOf(f, own9); // 上車：旅客都上下完、快要開的樣子，跟等一下換過去的那一頁一樣。下車：從剛才停住的那一刻接著走
-    return { w: null, t: line, folk: f.t, plan: own9 || f.plan, st: { ...window.ride.state, t: line.duration + (sat == null ? stay - 4 : sat.since + (performance.now() - sat.at) / 1000) }, off: V(), np: home.p.clone(), nq: (facing || home.q).clone(), fov: fovOf(), base: stand(gate, V().set(-Math.sin(n) * way, 0, -Math.cos(n) * way)), s: end.s + gate.s, there: false, go: 0, v: 0, door: open, side: sideOf(c), way };
+    return { w: null, t: line, folk: f.t, plan: own9 || f.plan, st: { ...window.ride.state, t: line.duration + (sat == null ? stay - 4 : sat.since + (performance.now() - sat.at) / 1000) }, off: V(), np: V().copy(spot || home.p), nq: (facing || home.q).clone(), fov: fovOf(), base: stand(gate, V().set(-Math.sin(n) * way, 0, -Math.cos(n) * way)), s: end.s + gate.s, there: false, go: 0, v: 0, door: open, side: sideOf(c), way };
   }
+  // ── 輕軌：整列是一間客室 ──
+  // 別的車車內只有一節，從哪扇門上車都對到離預設位置最近的那一扇就好；輕軌這樣對，整間客室會跟車身錯開幾扇門，一頭的人跑到車外、另一頭少一截。
+  // 所以從第幾扇門上車，就從車內的同一扇門進去，人站在那扇門旁邊。match9：車內的那扇門在哪裡，不是這種車就沒有
+  let spot = null; // 站的位置跟預設的不一樣時才有
+  function match9(k, c, g) {
+    const made = trains.madeOf(k), all = [], side = sideOf(c); if (!(made?.cars.length > 1) || made.cabin && !made.cabin.plans.some(L => L.tram)) return null;
+    const l = window.RideWindow.doors(inside, { position: home.p }, side, 99).l.sort((a, b) => b - a); if (l.length < 2) return null; // 車頭在 -z：從車尾排起
+    trains.gate(k, 0, true, s => { all.push(s); return true; }); all.sort((a, b) => (a - b) * (c.way || 1)); // 月台上看到的那幾扇，也從車尾排起
+    return all.length === l.length && all.every((s, i) => Math.abs(Math.abs(s - all[0]) - (l[0] - l[i])) < .8) ? l[all.reduce((a, s, i) => Math.abs(s - g.s) < Math.abs(all[a] - g.s) ? i : a, 0)] : null;
+  }
+  // 人要走的那扇門 g 對到車內的哪一扇、進去站在哪裡
+  function berth9(k, c, g) {
+    const side = sideOf(c), near9 = window.RideWindow.doors(inside, { position: home.p }, side), l = near9.l, d = match9(k, c, g); spot = null;
+    if (d != null && l.length && Math.abs(d - l[0]) > .3) { const far9 = window.RideWindow.doors(inside, { position: home.p }, side, 99).l, by = home.p.z - l[0], z = d + by; spot = V().copy(home.p).setZ(z > Math.min(...far9) && z < Math.max(...far9) ? z : d - by); } // 最前面那扇門再往前就是駕駛室：站到門的後面
+    gates = spot ? window.RideWindow.doors(inside, { position: spot }, side) : near9; gate = gates.l.length ? { ...g, d: gates.l[0] } : null; return !!gate;
+  }
+  // 交給車包的走動程式（salon/walk.js）：車內那一頁也站在同一個地方
+  const footing = () => { if (!spot) return null; const e = new T.Euler().setFromQuaternion(home.q, 'YXZ'); return { x: spot.x, y: spot.y, z: spot.z, yaw: e.y, pitch: e.x, fov: home.fov }; };
   // 手機只有這一頁，車上的人要自己找對那一份名單。對面方向的車是另一批人，站序也反過來
   let sat = null, legs9 = null; const twins = new Map(); // legs9：這班車各站停幾秒。名單是照它排的，差一站就是另一批人
-  function twin(way) {
-    const id = line.id.replace(/-[ab]$/, d => d === '-a' ? '-b' : '-a'), P = way < 0 && window.catalog?.find(r => r.id === id), i = P ? P.stations.length - 3 - core.leg : -1; if (i < 0) return { t: line };
+  // 兩條支線共用的月台，另一條支線開來的車也是（root：哪條路線、第幾段，地圖端給的）
+  function twin(way, k = key) {
+    const root = window.RideSeat?.roots?.get(k), id = root?.id || line.id.replace(/-[ab]$/, d => d === '-a' ? '-b' : '-a'), P = (root || way < 0) && window.catalog?.find(r => r.id === id), i = P ? root?.i ?? P.stations.length - 3 - core.leg : -1; if (i < 0) return { t: line };
     if (!twins.has(id)) { const to = Object.create(line.style.to, { side: { get: () => last?.side ?? end.side } }); twins.set(id, { plan: window.run92?.source(P) || window.dwell93?.source(P), t: Object.create(line, { id: { value: id }, i: { value: i }, crowd135: { value: null, writable: true }, style: { value: Object.create(line.style, { to: { value: to } }) } }) }); }
     return twins.get(id);
   }
@@ -116,7 +135,7 @@ export function createCabin({ T, kit, args, end, trip, me, trains, plain, film, 
   // ── 車窗裡看得到的人 ──
   // 車還在進站，就先把走進去會看到的那一批人排好，交給那班車的客室（near.mjs 的 crew）：從月台看窗裡、走進車門以後，是同一批人坐在同樣的位子
   function roster(c) {
-    const f = twin(c.way), own9 = legs9?.key === c.key ? legs9 : null, real = window.riders9, was = [last, key], ghost = { pose() {}, geometry: { userData: {}, place9() {} }, gear: {} }; let got = null;
+    const f = twin(c.way, c.key), own9 = legs9?.key === c.key ? legs9 : null, real = window.riders9, was = [last, key], ghost = { pose() {}, geometry: { userData: {}, place9() {} }, gear: {} }; let got = null;
     last = { w: null, folk: f.t, plan: own9 || f.plan, side: sideOf(c), way: c.way }; key = c.key; lend(true);
     try {
       const step = kit.install(T, f.t, out, inside, far, eye, passes); // 只要名單：把畫人的那一份換成空的，排好就還回去
@@ -132,10 +151,10 @@ export function createCabin({ T, kit, args, end, trip, me, trains, plain, film, 
     for (const c of trains.list) {
       if (only ? c.key !== only : Math.abs(c.s) > 260) continue; const made = trains.madeOf(c.key), rooms = made?.cabin; if (!rooms) continue;
       const g = trains.gate(c.key, s, true); if (!g || !made.cars[g.car].object.visible) continue;
-      const legs = legs9?.key === c.key ? legs9 : null; let m = met.get(made); if (m?.key !== c.key || m.unit !== wears.unit || legs && m.legs !== legs) { m = { key: c.key, unit: wears.unit, legs, ...roster(c) }; met.set(made, m); made.crew = null; if (!only) metAt = now + 200; }
+      const legs = legs9?.key === c.key ? legs9 : null, root = JSON.stringify(window.RideSeat?.roots?.get(c.key)); let m = met.get(made); if (m?.key !== c.key || m.unit !== wears.unit || m.root !== root || legs && m.legs !== legs) { m = { key: c.key, unit: wears.unit, root, legs, ...roster(c) }; met.set(made, m); made.crew = null; if (!only) metAt = now + 200; }
       if (!made.fits(m.cabin?.id) || made.crew?.car === g.car && made.crew.door === g.z) continue;
       if (made.crew && !only && rooms.rooms.get(g.car)?.visible) continue;
-      const L = rooms.plans[g.car], D = L.t.doors, d0 = -(window.RideWindow.doors(inside, { position: home.p }, sideOf(c)).l[0] ?? 0) - (m.cabin.origin?.d || 0), to = f => D.reduce((a, b) => f(b) < f(a) ? b : a, D[0]);
+      const L = rooms.plans[g.car], D = L.t.doors, d0 = -(match9(c.key, c, g) ?? window.RideWindow.doors(inside, { position: home.p }, sideOf(c)).l[0] ?? 0) - (m.cabin.origin?.d || 0), to = f => D.reduce((a, b) => f(b) < f(a) ? b : a, D[0]);
       const a = to(d => Math.abs(d - d0)), z = to(d => Math.abs(L.to(d) - g.z * L.s.m)), rail = made.cars[g.car].object.userData.rail; // a：車內頁那扇門，z：這節車廂的這扇門，都用座位表的位置
       const way = rail && rail[1] * c.way * L.f * L.s.m < 0 ? -1 : 1, on = new Map(); // way：-1 是整列倒過來推著走的車
       if (L.tram) rooms.plans.forEach((_, i) => on.set(i, z - way * a));
@@ -194,7 +213,7 @@ export function createCabin({ T, kit, args, end, trip, me, trains, plain, film, 
   // 車開出去的途中把差的那一段還完。clear 以後兩邊畫面一樣，就換成車包自己的窗外（見 seat.js 的 go90）
   let solo = null, far9 = null; // solo：月台這一站間的原點，以及車上那批人的名單。far9：眼睛現在在這條線的哪裡
   function over() {
-    const { folk: f, plan: l } = last || {}; solo = { ...origin(), side: sided(), folk: f, plan: l, dwell: last?.st?.t }; drawn(); if (fade) unfade(); room(true);
+    const { folk: f, plan: l } = last || {}; solo = { ...origin(), side: sided(), folk: f, plan: l, dwell: last?.st?.t }; drawn(); if (fade) unfade(); room(true); window.RideWalk?.put(footing());
     car = { w: window }; last = fix = run = path = hold = blend = null; trains.dock = null; trains.hidden = key; rewind();
   }
   // to：要擺好的鏡頭。車還停著時就是車包自己的那一台，換過去以後是月台那一站間的
@@ -244,7 +263,7 @@ export function createCabin({ T, kit, args, end, trip, me, trains, plain, film, 
     const g = trains.gate(key, at0, true, s => flip(key, s)) || trains.gate(key, 0, true); return g && { ...g, d: gates.l[0] };
   }
 
-  function stop() { for (const s of slabs) s.set(0); if (fade) unfade(); trains.pin = trains.dock = sat = null; if (key) { trains.reveal(key, 0); if (trains.hidden === key) trains.hidden = null; } room(false); car = last = fix = run = path = hold = gate = key = facing = blend = null; phase = 'off'; show = want = 0; at9 = false; rewind(); crowd = crowdOf = null; for (const o of inside.children) if (o.name === '人物') o.visible = false; }
+  function stop() { for (const s of slabs) s.set(0); if (fade) unfade(); trains.pin = trains.dock = sat = null; if (key) { trains.reveal(key, 0); if (trains.hidden === key) trains.hidden = null; } room(false); car = last = fix = run = path = hold = gate = key = facing = blend = spot = null; phase = 'off'; show = want = 0; at9 = false; rewind(); crowd = crowdOf = null; for (const o of inside.children) if (o.name === '人物') o.visible = false; }
 
   // ── 畫 ──
   const sheet = (uniforms, body, more, head = '') => { const m = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ uniforms, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform sampler2D z;uniform float a;varying vec2 u;' + head + 'void main(){' + body + '}', ...more })); m.frustumCulled = false; return m; };
@@ -321,7 +340,7 @@ gl_FragDepth=d;gl_FragColor=vec4(0.);`;
   let wears = { unit: fleet?.id, stock: window.trip23?.stock || null }, changing = null;
   const LOCAL = { 'tra-yilan': 'emu900', 'tra-liujia': 'emu500', 'tra-neiwan': 'dr1000', 'tra-pingxi': 'dr1000', 'tra-shenao': 'dr1000', 'tra-jiji': 'dr1000' }; // 區間車跟著路線走的那幾條，其餘是 EMU800（同車包的代表車）
   async function kindOf(k, from) {
-    if (trains.pool) return /^tymc-A/.test(line.id) && trains.pool.get(k)?.model ? { unit: trains.pool.get(k).model.id === 'airportexpress' ? 'tymc-express' : 'tymc-commuter', stock: null } : null;
+    if (trains.pool) { const id = trains.pool.get(k)?.model?.id, two = id && { 'tymc-A': id === 'airportexpress' ? 'tymc-express' : 'tymc-commuter', 'krtc-C': id === 'citadis' ? 'klrt-citadis' : 'klrt-urbos3' }[line.id.slice(0, -2)]; return two ? { unit: two, stock: null } : null; }
     const run = trains.state?.map?.get(k)?.run, group = from?.replace(/-[ab]$/, ''); if (!run || !/^tra-/.test(group)) return null;
     const { stockOf } = await import(new URL('../../../tra/runtime/trip/stock.mjs', import.meta.url)), stock = stockOf(run, group); return { unit: stock?.unit || LOCAL[group] || 'emu800', stock, group };
   }
@@ -378,7 +397,7 @@ gl_FragDepth=d;gl_FragColor=vec4(0.);`;
     // 車廂備好；world：連車廂開進站時看得到的隧道也備好
     ready: async world => { while (changing) await changing; return Promise.all([prime(), world && (primed2 ??= warm(window.lean90.scene, window.lean90.camera, film() || null))]); },
     get phase() { return phase; }, get inside() { return !!shut || phase === 'in' || phase === 'out' || phase === 'ride' || phase === 'near'; }, get on() { return phase !== 'off'; }, scene: inside, eye, N, draw, drawn, behind, frame, get rear() { return rear; }, stop, mine: (s, c) => phase !== 'off' && inView && s === inside && c === N,
-    get shift() { return fix?.shift ?? 0; }, get weight() { return weight; }, get gate() { return gate; }, get moved() { return !!run; }, get car() { return last; }, 
+    get shift() { return fix?.shift ?? 0; }, get weight() { return weight; }, get gate() { return gate; }, get spot() { return footing(); }, get moved() { return !!run; }, get car() { return last; }, 
     // 車已經開出這一站，兩邊的畫面一樣了：可以換成本車自己畫
     get clear() { return solo ? !!run && weight === 0 && (Math.abs(far9 - end.s) > end.cap + 22 || last.t !== run.t) : phase === 'ride' && !!run && weight === 0 && head === clock && !!hold && (Math.abs(hold.at - end.s) > end.cap + 22 || last.t !== run.t); },
     // 停妥、對準車門了，可以走出去
@@ -388,11 +407,11 @@ gl_FragDepth=d;gl_FragColor=vec4(0.);`;
     after() { if (look9) { look9 = false; lit9 = []; inside.traverse(o => { if (o.name !== '人物') lit9.push([o, o.visible]); }); } turn(false); }, turn,
     // 上車：k 是哪一班，s 是人要走的那扇門
     enter(k, s) {
-      const c = trains.list.find(c => c.key === k), g = home && c && trains.gate(k, s); if (!g || phase !== 'off') return false; meet(k, g.s); gates = window.RideWindow.doors(inside, { position: home.p }, sideOf(c)); if (!gates.l.length) return false;
-      car = last = fix = run = path = null; key = k; gate = { ...g, d: gates.l[0] }; rewind(); doorAt = c.open; phase = 'show'; want = 1; show = 0; shut = null; room(false); return true;
+      const c = trains.list.find(c => c.key === k), g = home && c && trains.gate(k, s); if (!g || phase !== 'off') return false; meet(k, g.s); if (!berth9(k, c, g)) return false;
+      car = last = fix = run = path = null; key = k; rewind(); doorAt = c.open; phase = 'show'; want = 1; show = 0; shut = null; room(false); return true;
     },
     // w 是已經備好、對到這一刻的本車：從這裡起照它的時刻走
-    attach(w) { const was = car, old = last; car = { w }; last = null; const b = read(); if (!b) { car = was; return false; } if (old) blend = { t: 0, np: old.np, nq: old.nq, fov: old.fov }; rewind(); recall(b); fix = null; return true; },
+    attach(w) { const was = car, old = last; w.RideWalk?.put(footing()); car = { w }; last = null; const b = read(); if (!b) { car = was; return false; } if (old) blend = { t: 0, np: old.np, nq: old.nq, fov: old.fov }; rewind(); recall(b); fix = null; return true; },
     unlink() { want = 0; },
     // 不用走完，直接站到車廂裡
     land() { if (phase === 'in') path.d = path.way.L; },
@@ -402,8 +421,8 @@ gl_FragDepth=d;gl_FragColor=vec4(0.);`;
     set key(k) { if (phase === 'near' && !key) key = k; }, get key() { return key; },
     // 沒有本車那一頁，直接坐回停著的那班車裡：k 是哪一班，s 是剛才在月台的哪個位置，look 是看著的方向，since 是那時候車停妥幾秒了
     sit(k, s, look, since = 1) {
-      const c = trains.list.find(c => c.key === k), g = home && c?.open > .5 && trains.gate(k, s); if (!g || phase !== 'off') return false; gates = window.RideWindow.doors(inside, { position: home.p }, sideOf(c)); if (!gates.l.length) return false;
-      car = last = fix = run = path = null; key = k; gate = { ...g, d: gates.l[0] }; facing = look && new T.Quaternion().fromArray(look); sat = { since, at: performance.now() }; rewind(); doorAt = c.open; phase = 'near'; show = want = 1; shut = null; return true;
+      const c = trains.list.find(c => c.key === k), g = home && c?.open > .5 && trains.gate(k, s); if (!g || phase !== 'off' || !berth9(k, c, g)) return false;
+      car = last = fix = run = path = null; key = k; facing = look && new T.Quaternion().fromArray(look); sat = { since, at: performance.now() }; rewind(); doorAt = c.open; phase = 'near'; show = want = 1; shut = null; return true;
     },
     // 走出車門。me 已經擺在門外
     leave() { if (phase !== 'near' && (phase !== 'ride' || run) || !last || !fix) return false; phase = 'out'; run = null; me.held = true; path = { p: V().copy(last.np), q: Q().copy(last.nq), fov: last.fov, d: 0, v: 0, way: null, near: null }; return true; }

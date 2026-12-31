@@ -1,8 +1,9 @@
 // 特別人物與道具：抱貓的女士、滑手機的披風俠、一般人手上的手機。
 import { BENTO } from './moods.mjs';
 import { STICK, THICK, held } from './chopsticks.mjs';
+import { phoneAt, PHONE } from './hands.mjs';
 export function createProps(T) {
-  const box = new T.BoxGeometry(.074, .152, .0085), shell = new T.MeshLambertMaterial({ color: '#17191c' }); let glow;
+  const box = new T.BoxGeometry(...PHONE), shell = new T.MeshLambertMaterial({ color: '#17191c' }); let glow;
   const paper = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = T.LinearFilter; return t; };
   // 手機畫面：一長串訊息，往上捲
   function screen() {
@@ -18,9 +19,8 @@ export function createProps(T) {
     meal ||= { box: mesh9(BENTO), stick: mesh9([[0, 0, -STICK / 2, THICK, THICK, STICK, '#c9a56b']]), mat: new T.MeshLambertMaterial({ vertexColors: true }) };
     const g = new T.Group(), a = new T.Mesh(meal.box, meal.mat), b = [0, 1].map(() => new T.Mesh(meal.stick, meal.mat)); g.add(a, ...b); g.name = '便當'; g.put = (o, P) => { a.position.fromArray(o.box); held(P.grip, P.palm).forEach(([at, q], i) => { b[i].position.fromArray(at); b[i].quaternion.fromArray(q); }); }; return g;
   }
-  // 手機貼在右手掌上，跟著手走
-  const q = new T.Quaternion(), v = new T.Vector3(), tilt = new T.Quaternion();
-  const hold = (p, g, off = [.085, .025, .016], spin = [0, 0, 0]) => { q.fromArray(p.palm, 7); v.set(...off).applyQuaternion(q); g.position.fromArray(p.palm, 11).add(v); g.quaternion.copy(q).multiply(tilt.setFromEuler(new T.Euler(...spin))); };
+  // 手機握在右手裡，跟著手走
+  const hold = (P, g, both) => { const [at, q] = phoneAt(P, both); g.position.fromArray(at); g.quaternion.fromArray(q); };
 
   // 披風：上緣掛在兩邊肩膀，往下垂到小腿，隨風與走動擺
   class Cape {

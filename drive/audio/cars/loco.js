@@ -69,6 +69,8 @@ export const CAR = {
   dl25: {}, dl38: { engine: -24 }, dl39: { engine: -24 }, dl45: {},
   // 糖鐵的小機車沒有錄音，借林鐵的；車輪與引擎都小一號，汽笛高一點。尺寸查不到，是估的
   tschitachi: { wheel: 0.61, idle: 640, max: 1500, engine: -24, horn: air(370) }, tscdiema: { wheel: 0.56, idle: 700, max: 1800, engine: -25, horn: air(415) },
+  // 勝利號是單節柴油客車，也沒有錄音，借同一組
+  tscvictory: { wheel: 0.6, idle: 620, max: 1700, engine: -25, horn: air(392) },
 }
 
 // 同型或共用機件的車

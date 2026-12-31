@@ -16,6 +16,7 @@ const SELF=fileURLToPath(import.meta.url), ROOT=path.join(path.dirname(SELF),'..
 const both=s=>s.split(' ').flatMap(l=>[l+'-a',l+'-b']);
 const DIRS=both('afr-main-1 afr-main-2 afr-main-3 afr-shenmu afr-zhaoping afr-zhushan krtc-C krtc-KO krtc-KR mrt-BL mrt-BR mrt-G mrt-G_XBT mrt-O_LUZHOU mrt-O_XINZHUANG mrt-R mrt-R_XBT mrt-Y ntalrt-K ntdlrt-V ntdlrt-VB sanying-LB thsr-main tmrt-TG tymc-A');
 const TRA_DIRS=both('tra-chengzhui tra-coast tra-jiji tra-liujia tra-mountain tra-neiwan tra-north-link tra-pingtung tra-pingxi tra-shalun tra-shenao tra-south-link tra-taitung tra-west-north tra-west-south tra-yilan');
+const SUGAR=both('tsc-wushulin tsc-xinying'); // 糖鐵由 scripts/ride-sugar/yards.mjs 產生，這裡只留著
 const args=process.argv.slice(2), CHECK=args.includes('--check'), only=args.filter(a=>!a.startsWith('--'));
 const elements=loadWays(path.join(ROOT,'scripts/fixtures/ride-yards-osm-1231.json.gz'));
 for(const d of ['measure','axis','tiles'])fs.mkdirSync(CACHE+d,{recursive:true});
@@ -163,8 +164,8 @@ let changed=0;
 const write=(file,text)=>{if(fs.existsSync(file)&&fs.readFileSync(file,'utf8')===text)return;changed++;console.log((CHECK?'不同 ':'寫入 ')+path.relative(ROOT,file));if(!CHECK)fs.writeFileSync(file,text)};
 fs.mkdirSync(OUT+'/data',{recursive:true});
 for(const [id,text] of written)write(`${OUT}/data/${id}.js`,text);
-for(const f of fs.readdirSync(OUT+'/data'))if(!written.has(f.slice(0,-3))){changed++;console.log('多出 '+f);if(!CHECK)fs.unlinkSync(`${OUT}/data/${f}`)}
-const main=fs.readFileSync(OUT+'/yards.js','utf8'),next=main.replace(/new Set\('[^']*'\.split\(' '\)\)/,`new Set('${[...written.keys()].sort().join(' ')}'.split(' '))`);
+for(const f of fs.readdirSync(OUT+'/data'))if(!written.has(f.slice(0,-3))&&!SUGAR.includes(f.slice(0,-3))){changed++;console.log('多出 '+f);if(!CHECK)fs.unlinkSync(`${OUT}/data/${f}`)}
+const main=fs.readFileSync(OUT+'/yards.js','utf8'),next=main.replace(/new Set\('[^']*'\.split\(' '\)\)/,`new Set('${[...written.keys(),...SUGAR].sort().join(' ')}'.split(' '))`);
 write(OUT+'/yards.js',next);
 console.log(`場線 ${written.size} 個方向，${changed} 檔不同`);
 if(CHECK&&changed)process.exitCode=1;

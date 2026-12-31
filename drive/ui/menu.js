@@ -17,6 +17,8 @@ import { before, boardList, comeBack, crewCard, dayPlace, dues, explain, holdBox
 import { recommendation } from './recommend.js';
 import { musicButton } from './music.js';
 import { sidewaysSwitch, sidewaysTip } from './sideways.js';
+import { offlineNote, offlineRow } from './offline.js';
+import { carsOf, look as lookOffline, offline } from '../core/offline.js';
 import { accountLine, accountPage } from './account.js';
 import { account, listen } from '../core/account.js';
 import { inApp, onBack, post, ready, consumeEntry } from '../core/app.js';
@@ -65,8 +67,9 @@ const lineIcon = d => {
   el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
   return el;
 };
-// 車的小圖，scripts/build_drive_thumbs.mjs 用車庫的車模拍的。line＝開在哪條路線：橋頭的日立是另一種塗裝
-export const picture = (v, line) => v && (v.mine ? ownPicture(v) : h('img', { class: 'dm-pic', src: `img/train/${v.id}${v.id === 'tschitachi' && /^tsc-qiaotou/.test(line) ? 'q' : ''}.webp`, alt: '', loading: 'lazy', width: 520, height: 220 }));
+// 車的小圖，scripts/build_drive_thumbs.mjs 用車庫的車模拍的。line＝開在哪條路線：橋頭的日立、烏樹林的德馬是另一種塗裝
+const coat = (id, line) => id === 'tschitachi' && /^tsc-qiaotou/.test(line) ? 'q' : id === 'tscdiema' && /^tsc-wushulin/.test(line) ? 'w' : '';
+export const picture = (v, line) => v && (v.mine ? ownPicture(v) : h('img', { class: 'dm-pic', src: `img/train/${v.id}${coat(v.id, line)}.webp`, alt: '', loading: 'lazy', width: 520, height: 220 }));
 // 有括號的站名只在空格和括號前面換行：Safari 會斷在左括號後面，Chrome 會斷在詞中間
 export const unsplit = name => { const s = stationName(name); return s.includes('(') ? s.match(/ |\(?[^ (]+/g).flatMap(w => w === ' ' ? w : [h('wbr'), h('span', { class: 'dm-word' }, w)]) : [s]; };
 // 起訖站中間畫一段路線色，跟站牌一樣
@@ -207,7 +210,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
   root.replaceChildren(h('p', { class: 'dm-status', role: 'status' }, t('menu.loading')));
   look(taipeiNow().date);                                 // 排名開放了沒，在背景問
   let data;
-  try { data = await loadData(); } catch (e) {
+  try { [data] = await Promise.all([loadData(), lookOffline()]); } catch (e) {
     console.error(e);
     root.replaceChildren(h('div', { class: 'dm-status', role: 'alert' }, h('p', null, t('menu.loadFail')),
       h('button', { class: 'dm-go', type: 'button', onclick: () => location.reload() }, t('menu.retry'))));
@@ -335,6 +338,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
       s.consistId = null;
       s.service = null;
       if (s.mode === 'service') go('services');
+      else if (offline()) useVehicle(byId(carsOf(dir.id)[0]));
       else if (car && data.status(car, dir.id)) useVehicle(car);
       else go('vehicles');
     }
@@ -404,7 +408,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
       const out = [];
       let system = null;
       for (const line of data.lines) {
-        if (s.wanted && !data.status(s.wanted, line.dirs[0].id) || s.scene?.lines && !s.scene.lines.test(line.dirs[0].id)) continue;
+        if (offline() ? !carsOf(line.dirs[0].id) : s.wanted && !data.status(s.wanted, line.dirs[0].id) || s.scene?.lines && !s.scene.lines.test(line.dirs[0].id)) continue;
         const stations = line.dirs[0].stations;
         const named = !q || [line.name, lineName(line.name), line.system, lineName(line.system)].some(x => norm(x).includes(q));
         const hit = named ? null : stations.find(st => [st.name, stationName(st.name), st.code || ''].some(x => norm(x).includes(q)));
@@ -423,7 +427,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
             let from = hit ? dir.stations.findIndex(st => st.name === hit.name) : 0;
             if (from < 0 || from >= dir.stations.length - 1) from = 0;
             return h('button', { type: 'button', 'data-dir': dir.id, onclick: () => chooseDir(line, dir, from) }, directionLabel(dir, line));
-          }))));
+          })), !s.wanted && !s.scene && s.mode === 'free' && offlineRow(line.dirs[0].id)));
       }
       return out.length ? out : [h('p', { class: 'dm-status' }, t('menu.noMatch'))];
     }
@@ -446,6 +450,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
       if (s.scene) return viewSceneLines();
       const list = h('div', { class: 'dm-list' }, lineRows()), all = unlocked(progress), near = nextUp(all);
       const entry = (label, action) => h('button', { type: 'button', onclick: action }, t(label));
+      if (offline()) return [header(t('menu.title'), 1), sidewaysTip(), offlineNote(), list, sidewaysSwitch('dr-side')];
       return [
         header(t(s.mode === 'service' ? 'menu.service' : 'menu.title'), s.wanted ? 2 : 1),
         sidewaysTip(),

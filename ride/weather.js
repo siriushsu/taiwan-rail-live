@@ -23,7 +23,7 @@
     let p;
     if (state.followTrain) {
       const tr = state.followTrain;
-      p = state.rideReplayStops === tr.stops ? trainPosAt(tr,state.simSec) : trainPos(tr,state.simSec);
+      p = (state.rideReplayStops === tr.stops ? trainPosAt(tr,state.simSec) : trainPos(tr,state.simSec)) || tr.stops?.[0]; // 還沒發車的沒有位置，算在起站
     } else if (f?.tr) p = freqTrainInfoAt(f.ln, f.tr, state.simSec).pos;
     else if (f?.vehicleId != null) {
       const rec = f.core ? metroCoreFollowRecordWithGrace(f, now) : trtcOfficialFollowRecord(f, now);

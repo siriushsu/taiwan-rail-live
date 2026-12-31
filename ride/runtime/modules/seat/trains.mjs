@@ -290,7 +290,9 @@ export async function createTrains({ T, kind, trip, end, scene, world, wide = en
     const sized = spec => window.train136.dimensions(spec, group) ?? spec, ahead = way => trip.id.endsWith('-a') === way > 0; // 往目錄的 a 方向
     const model = sized(real ? row(real.id, { widthM: real.widthM, lengthM: real.lengths.reduce((a, b) => a + b, 0), countBasis: real.countBasis }, real.lengths) : row('metro', { stock, widthM: stock.width, lengthM: stock.length, countBasis: 'timetable' }, stock.lengths));
     // 機捷直達車五節（四客一行李），往台北時行李車領頭
-    const express = {}, modelOf = (v, way) => !v.express ? model : express[way] ||= sized(row('airportexpress', { reverse: !ahead(way), stock: { ...stock, lengths: Array(5).fill(stock.lengths[0]), length: 5 * stock.lengths[0] }, widthM: stock.width, lengthM: 5 * stock.lengths[0], countBasis: 'timetable' }, Array(5).fill(stock.lengths[0])));
+    // 高雄輕軌：從這一站開出去是二期路段的，本車那一頁坐的是 Citadis（車包照 a 方向第幾段分，前 13 段是一期），月台上開來的也要是同一款
+    const second = group === 'krtc-C' ? sized(row('citadis', { stock, widthM: stock.width, lengthM: stock.length, countBasis: 'timetable' }, stock.lengths)) : null, phase2 = way => { const g = trip.id.endsWith('-a') ? here : N - 1 - here; return ((ahead(way) ? g : g - 1) + N - 1) % (N - 1) >= 13; };
+    const express = {}, modelOf = (v, way) => second && phase2(way) ? second : !v.express ? model : express[way] ||= sized(row('airportexpress', { reverse: !ahead(way), stock: { ...stock, lengths: Array(5).fill(stock.lengths[0]), length: 5 * stock.lengths[0] }, widthM: stock.width, lengthM: 5 * stock.lengths[0], countBasis: 'timetable' }, Array(5).fill(stock.lengths[0])));
     // 林鐵的機車留在下山那一端推，過一次之字形折返就換成在前面拉
     const push = way => real?.id === 'dl25' && ahead(way) === !/main-2|shenmu/.test(group);
     const nudgeOf = m => rest ? rest - m.lengthM / 2 : 0, toward = way => twin || across < 0 ? 1 : way; // 島式月台兩側的門畫在同一處，對向車也停在那裡
@@ -309,8 +311,12 @@ export async function createTrains({ T, kind, trip, end, scene, world, wide = en
     })();
     const centers = (r, k) => window.rideDoors?.centers?.(r, k) ?? (fence.length ? fence.map(x => k * (x - rest + r)).sort((x, y) => x - y) : null);
     // 車身外觀的門距跟這條線月台門、地面標線、乘客走的門位差幾十公分。算出每節車廂的門該在哪裡，畫車身時把門與窗沿車長挪過去
-    const known = resolve(model.id, group, model.parts.length), cars = await window.train136.parts?.({ model: model.id, line: group, count: model.parts.length }) || known && cars136(known, model.parts.length);
-    if (cars) { cars.forEach((p, i) => Object.assign(model.parts[i], { lengthM: p.lengthM, bodyLengthM: p.bodyLengthM, flip: p.flip })); model.lengthM = cars.reduce((a, p) => a + p.lengthM, 0); }
+    const measure = async model => {
+      const known = resolve(model.id, group, model.parts.length), cars = await window.train136.parts?.({ model: model.id, line: group, count: model.parts.length }) || known && cars136(known, model.parts.length);
+      if (cars) { cars.forEach((p, i) => Object.assign(model.parts[i], { lengthM: p.lengthM, bodyLengthM: p.bodyLengthM, flip: p.flip })); model.lengthM = cars.reduce((a, p) => a + p.lengthM, 0); }
+      return cars;
+    };
+    const cars = await measure(model); if (second) await measure(second);
     const slots = (() => {
       const at = centers(0, 1); if (!rest || !at || !cars) return null; // 支線三節車沒有細修過的車身，照原樣
       let head = 0;

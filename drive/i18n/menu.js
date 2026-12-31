@@ -25,7 +25,7 @@ export const NAMES = {
   '本線（第一分道－第二分道）': ['Main Line (Switchback 1 – 2)', '本線（第一分道－第二分道）', '본선(제1–제2분기)'],
   '本線（第二分道－神木）': ['Main Line (Switchback 2 – Shenmu)', '本線（第二分道－神木）', '본선(제2분기–선무)'],
   祝山線: ['Zhushan Line', '祝山線', '주산선'], 神木線: ['Shenmu Line', '神木線', '선무선'], 沼平線: ['Zhaoping Line', '沼平線', '자오핑선'],
-  溪湖線: ['Xihu Line', '渓湖線', '시후선'], 橋頭線: ['Ciaotou Line', '橋頭線', '차오터우선'],
+  溪湖線: ['Xihu Line', '渓湖線', '시후선'], 橋頭線: ['Ciaotou Line', '橋頭線', '차오터우선'], 烏樹林線: ['Wushulin Line', '烏樹林線', '우수린선'], 新營線: ['Xinying Line', '新営線', '신잉선'],
   枋野: ['Fangye', '枋野', '팡예'], 新馬: ['Xinma', '新馬', '신마'],
 };
 

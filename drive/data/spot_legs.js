@@ -42,6 +42,10 @@ export default {
   'ntdlrt-VB-b': [[1,1,0,1,1,0,0,0,0,0,0]],
   'tsc-qiaotou-a': [[2],[2]],
   'tsc-qiaotou-b': [[2],[2]],
+  'tsc-wushulin-a': [[4],[4]],
+  'tsc-wushulin-b': [[4],[4]],
   'tsc-xihu-a': [[3],[3]],
   'tsc-xihu-b': [[2],[2]],
+  'tsc-xinying-a': [[1,3],[1,3]],
+  'tsc-xinying-b': [[3,1],[3,1]],
 };

@@ -1,7 +1,8 @@
 // 車窗裡的乘客：跟車內同一組人物（people/real），照心情擺好姿勢後併成一節車廂一份幾何，畫一次就好。
 // 擺好之後不再動骨頭；頭的轉動、打瞌睡的晃動、夾菜到嘴邊由頂點程式帶。
-import { act, bite, texting, draw, BENTO } from '../../../../runtime/modules/people/real/moods.mjs';
+import { act, bite, draw, habit, BENTO } from '../../../../runtime/modules/people/real/moods.mjs';
 import { STICK, THICK, held } from '../../../../runtime/modules/people/real/chopsticks.mjs';
+import { texting, grasp, phoneAt, PHONE } from '../../../../runtime/modules/people/real/hands.mjs';
 import { load, wearOf } from '../../../../runtime/modules/people/real/riders.mjs';
 const HEAD = [5, 6], REACH = 1; // bite 屬性的範圍（公尺）
 const srgb = c => { const h = parseInt((c || '#8b9099').slice(1), 16); return [h >> 16, h >> 8 & 255, h & 255]; };
@@ -42,14 +43,15 @@ async function build(T, lite) {
 
   // 一個人擺好姿勢：回傳身體的蒙皮矩陣、手機或便當的位置
   function sit(w, k) {
+    person(w.cast).tuck = w.stand || w.driver ? null : w.tuck;
     if (w.stand) { // 站著：手抓吊環的就抓，其他人看手機
       const P = person(w.cast), l = P.look, t = draw(w.look, 12) * 40, clip = w.grip ? 'idle_neutral_01' : 'cell_phone_textmessage'; P.clip = null; P.play(clip, { at: t % 3 }); P.fade = 1; P.drop = 0; P.pin = P.feet = P.arms = P.grab = P.torso = null; P.nod = P.gaze = P.roll = 0; P.pose();
-      if (w.grip) { const [X, Y, Z] = w.grip, e = X > 0 ? 1 : -1, side = X > 0 ? 'l' : 'r', point = [e * .1, .97, .2], palm = [-e * .55, -.05, .83]; P.arms = [{ side, at: [X - point[0] * .085 - palm[0] * .03, Y - point[1] * .085, Z - point[2] * .085 - palm[2] * .03], elbow: [e * .9, -.8, -.1], point, palm, k: 1 }]; P.grab = [{ side, k: 1 }]; P.pose(); return { P }; }
-      return { P, phone: true };
+      if (w.grip) { const g = grasp(P, w.grip, 1, true); P.arms = [g.arm]; P.grab = [g.grab]; P.pose(); return { P }; }
+      const both = habit(w.look) === 'phone2', b = l.bind; Object.assign(P, texting(P, P.on(4, [0, b[33], b[34]]), { low: -.03, both })); P.pose(); return { P, phone: true, both };
     }
     const P = person(w.cast), l = P.look, clip = 'sit_chair_idle_neutral_01', c = K.clips.get(P.sex + '_' + clip), t = draw(w.look, 12) * 40; P.clip = null; P.play(clip, { at: draw(w.look, 13) * 12 }); P.fade = 1; P.drop = w.seat + .1 - K.hip(l, c, 0); P.pin = [0, l.id[0] === 'k' ? .02 : -.06, 1]; P.feet = null; P.arms = P.grab = P.torso = null; P.nod = P.gaze = P.roll = 0; P.pose();
     const out = { P }; if (w.driver) { P.nod = .1; P.arms = [{ side: 'l', at: w.hands[0], elbow: [.8, -1, -.2] }, { side: 'r', at: w.hands[1], elbow: [-.8, -1, -.2] }]; }
-    else if (w.kind.startsWith('phone')) { P.nod = .4; P.pose(); const b = l.bind; Object.assign(P, texting(P.on(4, [0, b[33], b[34]]), .17, 0, 1, w.kind === 'phone2')); out.phone = true; }
+    else if (w.kind.startsWith('phone')) { P.nod = .4; P.pose(); const b = l.bind; out.both = w.kind === 'phone2'; Object.assign(P, texting(P, P.on(4, [0, b[33], b[34]]), { low: -.01, both: out.both })); out.phone = true; }
     else if (w.kind === 'sleep' || w.kind === 'eat') { let e = act(P, w.kind, w.look, t, w.side, k); P.nod = e.nod; P.roll = e.roll; P.torso = e.torso; if (e.arms) { P.pose(); e = act(P, w.kind, w.look, t, w.side, k); P.arms = e.arms; P.grab = [{ side: 'r', k: 1, sticks: true }]; out.dish = e; } }
     P.pose(); if (out.dish) out.sticks = held(P.grip, P.palm); return out;
   }
@@ -65,9 +67,13 @@ async function build(T, lite) {
     // 每人一列、每列四個 RGBA。高鐵一節車可超過 64 人，空車也要有合法的貼圖高度。
     const rows = Math.max(1, list.length), Aux = rows > 256 ? Uint16Array : Uint8Array;
     const chunks = [], who = new Float32Array(4 * rows * 4); let i = 0;
+    const facing = w => (w.yaw ?? (w.f > 0 ? 0 : Math.PI)) + (w.turn || 0), beside = w => { // 左右有沒有人坐，有的話那一側的手肘收進來
+      const a = facing(w), t = [0, 0]; for (const o of list) { if (o === w || o.stand || Math.cos(facing(o) - a) < .8) continue; const x = o.x - w.x, z = o.z - w.z, X = x * Math.cos(a) - z * Math.sin(a), Z = x * Math.sin(a) + z * Math.cos(a); if (Math.abs(Z) < .3 && Math.abs(X) < .62) t[+(X < 0)] = 1; } return t[0] || t[1] ? t : null;
+    };
     function one(w, k) {
+      w.tuck = beside(w);
       const m = models[w.cast], l = looks[w.cast], yaw = (w.yaw ?? (w.f > 0 ? 0 : Math.PI)) + w.turn, C = Math.cos(yaw), S = Math.sin(yaw), { glasses, top, bottom } = w.wear, mask = w.kind === 'eat' ? null : w.wear.mask, A = sit(w, 0), M = A.P.rig.boneMatrices, boxes = [];
-      if (A.phone) { const h = A.P.palm, o = spin(h.subarray(0, 4), [.085, .025, .016]), f = [[h[4] + o[0], h[5] + o[1], h[6] + o[2]], [...h.subarray(0, 4)]]; boxes.push([[0, 0, 0, .074, .152, .009], '#1b1c1f', 5, f, f], [[0, 0, .0052, .066, .14, .0006], '#1b1c1f', 6, f, f]); }
+      if (A.phone) { const f = phoneAt(A.P, A.both); boxes.push([[0, 0, 0, ...PHONE], '#1b1c1f', 5, f, f], [[0, 0, .0052, .066, .14, .0006], '#1b1c1f', 6, f, f]); }
       const neck = A.P.on(5, [l.bind[39], l.bind[40], l.bind[41]]);
       const worn = p => [p[0], mask ? p[1] : [], glasses ? p[2] : []].flat(), body = worn(m.parts), rough = worn(m.rough), tri = body.length; let other = null;
       const n = m.n, P1 = new Float32Array(n * 3), N1 = new Float32Array(n * 3); for (let v = 0; v < n; v++) { P1.set(skin(m, M, m.pos, v, 1, at), v * 3); N1.set(skin(m, M, m.nor, v, 0, at), v * 3); }

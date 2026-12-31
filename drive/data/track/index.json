@@ -400,6 +400,18 @@
     "straight": 15,
     "curve": 10
    }
+  ],
+  "tsc-wushulin": [
+   {
+    "straight": 15,
+    "curve": 10
+   }
+  ],
+  "tsc-xinying": [
+   {
+    "straight": 15,
+    "curve": 10
+   }
   ]
  },
  "tracks": [
@@ -1955,6 +1967,42 @@
    }
   },
   {
+   "id": "tsc-wushulin-a",
+   "system": "台糖五分車",
+   "line": "烏樹林線",
+   "from": "烏樹林",
+   "to": "新頂埤",
+   "length": 2456,
+   "legs": 1,
+   "limits": 11,
+   "kmh": [
+    10,
+    15
+   ],
+   "grade": 2.6,
+   "src": {
+    "official": 100
+   }
+  },
+  {
+   "id": "tsc-wushulin-b",
+   "system": "台糖五分車",
+   "line": "烏樹林線",
+   "from": "新頂埤",
+   "to": "烏樹林",
+   "length": 2456,
+   "legs": 1,
+   "limits": 11,
+   "kmh": [
+    10,
+    15
+   ],
+   "grade": 2.6,
+   "src": {
+    "official": 100
+   }
+  },
+  {
    "id": "tsc-xihu-a",
    "system": "台糖五分車",
    "line": "溪湖線",
@@ -1986,6 +2034,42 @@
     15
    ],
    "grade": 3,
+   "src": {
+    "official": 100
+   }
+  },
+  {
+   "id": "tsc-xinying-a",
+   "system": "台糖五分車",
+   "line": "新營線",
+   "from": "新營",
+   "to": "火燒店",
+   "length": 3360,
+   "legs": 2,
+   "limits": 11,
+   "kmh": [
+    10,
+    15
+   ],
+   "grade": 3.6,
+   "src": {
+    "official": 100
+   }
+  },
+  {
+   "id": "tsc-xinying-b",
+   "system": "台糖五分車",
+   "line": "新營線",
+   "from": "火燒店",
+   "to": "新營",
+   "length": 3360,
+   "legs": 2,
+   "limits": 11,
+   "kmh": [
+    10,
+    15
+   ],
+   "grade": 3.6,
    "src": {
     "official": 100
    }

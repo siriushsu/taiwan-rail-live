@@ -163,11 +163,11 @@ void main() {
       this.walk(dt, low);
       const arms = [], local = (x, y, z) => mesh.worldToLocal(kit.v.set(x, y, z)).toArray();
       if (spec.strap !== undefined) {
-        const s = kit.room.straps[spec.strap], [x, y, z] = local(s.position.x + Math.sin(s.a)*.225, s.position.y - Math.cos(s.a)*.225, s.position.z), e = x > 0 ? 1 : -1, point = [e*.1, .97, .2], palm = [-e*.55, -.05, .83];
-        arms.push({side:e > 0 ? 'l' : 'r', at:[x - point[0]*.085 - palm[0]*.03, y - point[1]*.085, z - point[2]*.085 - palm[2]*.03], elbow:[e*.9, -.8, -.1], point, palm, k:1, grab:true});
+        const s = kit.room.straps[spec.strap], [x, y, z] = local(s.position.x + Math.sin(s.a)*.225, s.position.y - Math.cos(s.a)*.225, s.position.z), g = crew.grasp(P, [x, y, z], 1, true);
+        arms.push({...g.arm, grab:g.grab});
       } else if (spec.pole) for (const [k, dy] of [[1, 0], [tense, -.26]]) {
-        const [px, pz, h] = spec.pole, [x, y, z] = local(px, h + (this.rows ? 0 : dy), pz + (this.rows ? dy*.5 : 0)), e = (dy ? -1 : 1)*(x > 0 ? 1 : -1), point = [-e*.5, .45, .75], palm = [-e*.85, 0, -.5];
-        if (k > .02) arms.push({side:e > 0 ? 'l' : 'r', at:[x - point[0]*.085 - palm[0]*.03, y - point[1]*.085, z - point[2]*.085 - palm[2]*.03], elbow:[e*.9, -.8, -.1], point, palm, k, grab:true});
+        const [px, pz, h] = spec.pole, [x, y, z] = local(px, h + (this.rows ? 0 : dy), pz + (this.rows ? dy*.5 : 0)), g = crew.grasp(P, [x, y, z], k, false, (dy ? -1 : 1)*(x > 0 ? 1 : -1));
+        if (k > .02) arms.push({...g.arm, grab:g.grab});
       }
       const used = arms.map(o => o.side), high = 1.32*P.look.tall/1.7;
       for (const [side, e] of [['l', 1], ['r', -1]]) if (!used.includes(side)) {
@@ -175,7 +175,7 @@ void main() {
         if (k > .02) arms.push({side, at:[e*(.4 - e*left*.08), high - .2 + wave + e*left*.32, .27], elbow:[e*.8, -.9, -.4], point:[e*.55, .3, .6], palm:[e*.25, -.95, .2], k});   // 張開手平衡：被甩的那一邊低、另一邊高
         else if (low > .02 && e === (this.i%2 ? 1 : -1)) arms.push({side, at:[e*.33, .1, -.3], elbow:[e*.7, .3, -.7], point:[e*.45, -.35, -.8], palm:[0, -.9, -.3], k:ease((low - .3)/.6)});   // 一隻手撐在地上
       }
-      if (arms.length) { P.arms = arms; P.grab = arms.filter(o => o.grab).map(({side, k}) => ({side, k})); }
+      if (arms.length) { P.arms = arms; P.grab = arms.filter(o => o.grab).map(o => o.grab); }
     }
     // 腳踩在地板上，身體離得太遠才踏一步；跌坐時兩腳伸到前面
     walk(dt, low) {
@@ -303,7 +303,7 @@ void main() {
   // 回傳畫好幾張了，外殼等第一張好了才亮出來
   api.cabin = now => {
     want = now;
-    if (now && !loading) loading = Promise.all([import(new URL('three.js', document.baseURI).href), import(new URL('../people/real/riders.mjs', here).href)]).then(async ([three, {load, wearOf}]) => { crew = {...await load(three, !!w.core90.trip.style.low), wearOf}; T = three; }).catch(e => console.warn('[車廂]', e));
+    if (now && !loading) loading = Promise.all([import(new URL('three.js', document.baseURI).href), import(new URL('../people/real/riders.mjs', here).href)]).then(async ([three, {load, wearOf, grasp}]) => { crew = {...await load(three, !!w.core90.trip.style.low), wearOf, grasp}; T = three; }).catch(e => console.warn('[車廂]', e));
     return now?.canvas ? count : 0;
   };
 })();

@@ -493,14 +493,22 @@ const widths = [360, 375, 414, 768];
 // 12/31：輕軌終點前不再停住消失、紅樹林折返不橫跳 lrtend1231。
 // 12/31：月台上看到的車窗旅客跟車廂裡同一批 windowriders1231。
 // 12/31：橋頭線的列車視角與開列車 sugarqiaotou1231。
+// 12/31：烏樹林線與新營線的列車視角與開列車 sugarxinying1231。
 // 12/31：共用月台的支線車停進站 platformshare1231。
 // 12/31：捷運地下段照實景重做 metrotunnel1231。
 // 12/31：跨年夜班次照官方補齊 newyearfix1231、元旦日出列車與午夜換日 midnightroll1231。
+// 1/1：頁面開著跨過午夜不再停住 rollsmooth0101。
 // 12/31：輕軌官方暫時沒列的車不收、終點月台等下一班 lrtwait1231。
 // 12/31：自製列車在情境裡開的里程 drivekm1231。
 // 12/31：開列車各車種照平常的停法停站、停站自己選 drivestops1231。
+// 12/31：機車頭掛的客車與遊戲手把 drivecoach1231、平交道柵欄 crossingbar1231。
 // 12/31：地圖上的車廂擁擠度、北捷車站平常人潮 crowdmap1231。
-const expectedHistoryCount = 1067;
+// 12/31：車上旅客變多、手腕與手機拿法修正 ridecrowd1231。
+// 1/1：平溪線可以下載 lineoffline0101。
+// 1/1：台北車站板南線月台地上的黑影、月台模型出處 platformfloor0101。
+// 1/1：跨過午夜換班次時畫面不再停住 rollsmooth0101。
+// 1/1：輕軌整列的旅客車內車外對齊 lrtriders1231。
+const expectedHistoryCount = 1075;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

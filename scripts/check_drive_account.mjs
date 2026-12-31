@@ -125,7 +125,7 @@ const run = (stops, m, { car = 'dr1000', gap = null, task, greet } = {}) => [{ s
   must(garage(p).owned === 16 && !garage(p).open('emu3000'), '沒有通行證應該是 16 款');
   openAll(true);
   const all = garage(p);
-  must(all.owned === 76 && all.open('emu3000') && all.near === null && all.order.length === 0, '通行證應該 76 款全開');
+  must(all.owned === 77 && all.open('emu3000') && all.near === null && all.order.length === 0, '通行證應該 77 款全開');
   const got = p.record(...run(Array.from({ length: 12 }, (_, i) => stop(`s${i}`, `t${i}`)), 1000, { car: 'emu500' }));
   must(got.newCars.length === 0, '通行證期間不該說「拿到新車」');
   must(!Object.keys(p.data().cars).includes('emu3000'), '通行證開的車不能算成自己拿到的');

@@ -85,10 +85,10 @@
   const soft = k => k * k * (3 - 2 * k), last = k => 1 - (1 - k) ** 3;
   let step = null;
   // 離平常站的位置最近的車門。車門的玻璃比車窗的靠外。開著的那一側玻璃滑到兩旁了，所以門口看對側關著的門，兩側是對稱的
-  function doors(sc, N, side) {
+  function doors(sc, N, side, reach = 9) {
     const home = sc.children.filter(o => o.isGroup)[2], all = home ? panes(home).map(w => ({ x: Math.abs(w.x0 + w.x1) / 2, side: Math.sign(w.x0 + w.x1), z: (w.z0 + w.z1) / 2, y: w.y1 - w.y0 })).filter(w => w.x > .6 && w.y > .4) : [];
     const wall = s => Math.min(...all.filter(w => w.side === s).map(w => w.x)), out = all.filter(w => w.side === -side).map(w => w.x), edge = wall(-side) + (out.some(x => x > wall(-side) + .045) ? .045 : .02), pairs = []; // 柴聯車的車門玻璃只比車窗外凸 3 公分
-    for (const w of all.filter(w => w.side === -side && w.x > edge && Math.abs(w.z - N.position.z) < 9).sort((a, b) => a.z - b.z)) { const q = pairs.at(-1); if (q && w.z - q.at(-1) < 1.1) q.push(w.z); else pairs.push([w.z]); } // 兩扇門各一片玻璃，門口在中間
+    for (const w of all.filter(w => w.side === -side && w.x > edge && Math.abs(w.z - N.position.z) < reach).sort((a, b) => a.z - b.z)) { const q = pairs.at(-1); if (q && w.z - q.at(-1) < 1.1) q.push(w.z); else pairs.push([w.z]); } // 兩扇門各一片玻璃，門口在中間
     const l = pairs.map(q => (q[0] + q.at(-1)) / 2).sort((a, b) => Math.abs(a - N.position.z) - Math.abs(b - N.position.z));
     return { edge, l, x: side * (Math.min(wall(side), wall(-side)) - .12) };
   }

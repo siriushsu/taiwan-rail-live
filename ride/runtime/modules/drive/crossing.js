@@ -11,6 +11,7 @@
   const CLEAR = 4.6;                   // 人至少離鋼軌幾公尺
   const STEP = .45;                    // 路邊的人站的地方跟路面最多差幾公尺，免得站到墊高的路底下
   const BAR = 3.2;                     // 遮斷機離鋪面邊緣幾公尺
+  const NEXT = BAR + CLEAR + 2.7;      // 兩股之間至少這麼寬，中間才放得下遮斷機跟等的人
   const FLASH = 60/45;                 // 紅燈交替一輪幾秒
   const WIDE = 6;                      // 路寬
   const TAU = Math.PI*2;
@@ -344,7 +345,7 @@ void main() {
     palms.set(bind, out);
     return out;
   }
-  const IDLE = {f:['idle_neutral_01', 'idle_neutral_02', 'idle_waiting_01', 'idle_touch_hair_01'], m:['idle_neutral_01', 'idle_neutral_02', 'idle_waiting_01', 'idle_neutral_04']};
+  const IDLE = {f:['idle_neutral_01', 'idle_neutral_02', 'idle_look_around_01'], m:['idle_neutral_01', 'idle_neutral_02', 'idle_waiting_01', 'idle_neutral_04']};
   class Friend {
     // role：stand 站著、ride 騎車、film 拿手機拍、hand 大人小孩牽手。eager 是第一個揮手的
     constructor(site, {cast, at, yaw, role = 'stand', eager = false, arm, bag, from}, rnd) {
@@ -485,10 +486,11 @@ void main() {
   }
   // 這裡有哪些股道 [橫距, 半個軌距]，由左到右；stop 是路往兩邊最遠能到哪裡
   function tracks(trip, s) {
-    const c = trip.style.crossSection(s), own = {forest:.762, tra:1.067}[trip.style.family] ?? 1.435, lines = [[0, own/2]], stop = {'-1':99, 1:99};
-    for (const n of [...trip.style.neighbors(s, c) ?? [], ...trip.yardRails1221?.(s, c) ?? []]) {
-      const side = Math.sign(n.delta) || 1, far = Math.abs(n.delta);
-      if (far < 16 && Math.abs((n.y ?? c.y) - c.y) < .4) lines.push([n.delta, (n.type?.gauge ?? own*1000)/2000]); else stop[side] = Math.min(stop[side], far - 3);
+    const c = trip.style.crossSection(s), own = {forest:.762, tra:1.067}[trip.style.family] ?? 1.435, lines = [[0, own/2]], stop = {'-1':99, 1:99}, last = {'-1':0, 1:0};
+    for (const n of [...trip.style.neighbors(s, c) ?? [], ...trip.yardRails1221?.(s, c) ?? []].sort((a, b) => Math.abs(a.delta) - Math.abs(b.delta))) {
+      const side = Math.sign(n.delta) || 1, far = Math.abs(n.delta), high = Math.abs((n.y ?? c.y) - c.y);
+      // 再過去那一股離前一股不夠遠，遮斷機跟等的人會落在它上面，一起算進平交道裡
+      if (far < 16 && high < .4 || far - last[side] < NEXT && high < .5) { lines.push([n.delta, (n.type?.gauge ?? own*1000)/2000]); last[side] = far; } else stop[side] = Math.min(stop[side], far - 3);
     }
     return {lines:lines.sort((a, b) => a[0] - b[0]), stop};
   }

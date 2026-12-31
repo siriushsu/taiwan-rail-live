@@ -121,7 +121,17 @@
       ['台糖五分車橋頭線', '花圃旁到高架下', '從花卉中心出發，沿著花圃開，鑽過捷運高架到終點。假日行駛。'],
       ['Ciaotou Sugar Railway', 'Past the nurseries', 'Leave the Flower Center, pass plant nurseries and duck under the metro viaduct. Weekends and holidays.'],
       ['橋頭糖業鉄道', '花畑のそばから高架の下へ', '花卉センターを出て花の栽培地に沿って走り、MRTの高架をくぐって終点へ。休日運行。'],
-      ['차오터우 제당 철도', '꽃밭 옆에서 고가 아래로', '화훼센터를 출발해 꽃 재배지를 따라 달리다 MRT 고가 아래를 지나 종점에 닿아요. 휴일 운행.'])
+      ['차오터우 제당 철도', '꽃밭 옆에서 고가 아래로', '화훼센터를 출발해 꽃 재배지를 따라 달리다 MRT 고가 아래를 지나 종점에 닿아요. 휴일 운행.']),
+    section('tsc-wushulin-a', '烏樹林', '新頂埤', 10,
+      ['台糖五分車烏樹林線', '木造車站出發', '從烏樹林的木造車站出發，坐敞開的客車穿過樹林與農田，到新頂埤。假日行駛。'],
+      ['Wushulin Sugar Railway', 'From a wooden station', 'Leave the wooden station at Wushulin in open coaches and roll through woods and fields to Xindingpi. Weekends and holidays.'],
+      ['烏樹林糖業鉄道', '木造駅舎から出発', '烏樹林の木造駅舎を出て、窓のない客車で林と田畑を抜け、新頂埤へ。休日運行。'],
+      ['우수린 제당 철도', '목조 역에서 출발', '우수린의 목조 역을 떠나 탁 트인 객차로 숲과 들판을 지나 신딩피까지 가요. 휴일 운행.']),
+    section('tsc-xinying-a', '中興', '火燒店', 11,
+      ['台糖五分車新營線', '老客車勝利號', '坐進只有一節的勝利號，看司機開車，過急水溪到火燒店。假日行駛。'],
+      ['Xinying Sugar Railway', 'The Victory railcar', 'Sit behind the driver in a single vintage railcar, cross the Jishui River and end at Huoshaodian. Weekends and holidays.'],
+      ['新営糖業鉄道', '1両だけの勝利号', '運転士のすぐ後ろに座り、急水渓を渡って火焼店へ。休日運行。'],
+      ['신잉 제당 철도', '한 량짜리 승리호', '기관사 바로 뒤에 앉아 지수이강을 건너 훠사오뎬까지 가요. 휴일 운행.'])
   ];
 
   const systemOf = id => state.systems.find(s => s.id === id);

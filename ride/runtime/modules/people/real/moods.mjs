@@ -30,15 +30,9 @@ export function act(P, mood, look, t, side, k9) {
   else if (mood === 'eat') {
     const k = k9 ?? bite(t, seed), B = P.look.bind, C = P.on(4, [0, B[4 * 7 + 5], B[4 * 7 + 6]]), E = P.look.eye, small = P.look.id[0] === 'k' ? .8 : 1, box = [C[0] + .005, C[1] - .165 * small, C[2] + .235 * small], M = P.on(6, [0, E[1] - .072, E[2] + .088]);
     const food = [box[0] - .03 + .02 * Math.sin(t * .9), box[1] + .03 + .006 * Math.sin(t * 9) * (1 - k), box[2] + .01 * Math.sin(t * 1.3)], tip = mix(food, M, k), dir = unit(mix([.50, -.78, .16], [.62, .20, -.74], k));
-    Object.assign(out, { nod: .36 - .20 * k + .02 * Math.sin(t * 7.5) * (1 - k), torso: [.07, 0], box, k, arms: [{ side: 'l', at: [box[0] + .085, box[1] - .055, box[2] - .045], elbow: [.7, -1, -.3], point: [-.72, .10, .62], palm: [.05, 1, -.05] }, { side: 'r', twist: .6, elbow: [-.8, -.9, -.3], ...reach(P.grip, tip, dir, [-.55, -.65, -.52]) }] });
+    Object.assign(out, { nod: .36 - .20 * k + .02 * Math.sin(t * 7.5) * (1 - k), torso: [.07, 0], box, k, arms: [{ side: 'l', at: [box[0] + .085, box[1] - .055, box[2] - .045], elbow: [.7, -1, -.3], point: [-.72, .10, .62], palm: [.05, 1, -.05] }, { side: 'r', elbow: [-.8, -.9, -.3], ...reach(P.grip, tip, dir, [-.55, -.65, -.52]) }] });
   }
   return out;
-}
-
-// 滑手機的手：右手拿著，兩手的人左手扶著。C 是胸口、low 是手機比胸口低多少
-export function texting(C, low, thumb, k, both) {
-  const X = C[0] - .03, Y = C[1] - low, Z = C[2] + .27, arms = [{ side: 'r', at: [X - .055, Y - .075, Z - .035 + thumb], elbow: [-.75, -1, -.1], point: [.35, .62, .66], palm: [.35, .62, -.6], k }];
-  if (both) arms.push({ side: 'l', at: [X + .06, Y - .085, Z - .03], elbow: [.8, -1, -.1], point: [-.4, .6, .66], palm: [-.3, .62, -.6], k }); return { arms, grab: [{ side: 'r', k }] };
 }
 
 // 便當：紙盒、白飯、排骨、滷蛋、青菜、醃蘿蔔。每塊是 [中心 x y z, 寬 高 深, 顏色]，原點在盒底中央

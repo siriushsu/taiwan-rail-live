@@ -32,7 +32,9 @@
   },
   "tsc_sched": {
     "tsc-xihu": "溪湖|草埔",
-    "tsc-qiaotou": "花卉中心|捷運橋頭糖廠"
+    "tsc-qiaotou": "花卉中心|捷運橋頭糖廠",
+    "tsc-wushulin": "烏樹林|新頂埤",
+    "tsc-xinying": "新營|中興|火燒店"
   }
 };
   /* END CATALOG */
@@ -1535,7 +1537,7 @@
     if (window.S21HSR) result.push('台灣高鐵');
     if (handles({sys:'tra_sched'})) result.push('台鐵');
     if (handles({sys:'afr_sched'})) result.push('阿里山林鐵');
-    if (handles({sys:'tsc_sched'})) result.push('台糖溪湖線', '台糖橋頭線');
+    if (handles({sys:'tsc_sched'})) result.push('台糖溪湖線', '台糖橋頭線', '台糖烏樹林線', '台糖新營線');
     return result;
   }
   window.RideSystems = { stops:{minHold,stopWindow,fullStops,metroClock,boardClock,observedClock}, timed, get names() { return names(); }, accepts, map, link, target, handles, scheduled };

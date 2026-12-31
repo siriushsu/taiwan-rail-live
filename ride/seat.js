@@ -256,6 +256,11 @@
     cur.hits.clear(); cur.calls = new Map();
     // 兩條支線共用月台：場景只鋪其中一條，站序要照鋪的那一條數（大橋頭從迴龍數來第九站，從蘆洲數來第五站）
     const laid = p.also && LINES[p.url.match(PACK)[1]].split(' '), spot = laid && laid.indexOf(p.name);
+    // 場景沒鋪的那條支線開來的車，車廂裡是那條線的乘客：告訴場景是哪條路線、從起站數來第幾段（seat/cabin.mjs 的 twin）
+    const root = (ln, step) => {
+      const head = laid && p.url.match(PACK)[1], id = head && head.split('-')[0] + '-' + ln.id, names = id !== head && LINES[id]?.split(' '); if (!names) return null;
+      const at = names.indexOf(p.name), a = step > 0 === names.indexOf(ln.stations[0].name) < names.indexOf(ln.stations.at(-1).name); return at < 0 ? null : { id: id + (a ? '-a' : '-b'), i: (a ? at : names.length - 1 - at) - 1 };
+    };
     for (const [key, c, t0, ln, hit] of rows) {
       // 車站場景朝哪個方向，那個方向就是本線（a）；序號一律照車的行進方向數
       const k = cur.tracks.get(key), t = k.t, j = c.calls.findIndex(x => x.dep > t), here = ln.stations.findIndex(s => s.name === p.name), own = c.step > 0 === !p.back;
@@ -266,7 +271,7 @@
         cars.push(x.arr <= t ? { key: k.id, dir: way, at: idx(x.i), secondsLeft: x.dep - t, term, express: c.express } : { key: k.id, dir: way, k: idx(g.prev), to: idx(x.i) || n * !!ln.loop, left: x.arr - t, run: g.run, term, express: c.express });
       }
       const h = visit(ln, c, here, t), off = h ? null : skipAt(ln, c, here);
-      if (h && h.dep > t - 45) { next.push({ key: k.id, own, stop: true, in: h.arr - t0, seen: h.arr - t, dep: h.dep - t, to: term, loop: !!ln.loop, ends: !ln.loop && c.dest === here, ...beyond(p, own, !ln.loop && c.dest === here) }); cur.calls.set(k.id, { ln, c, h, term }); cur.hits.set(k.id, { ...hit, step: c.step, dest: c.dest, here, since: t - h.arr, left: h.dep - t }); }
+      if (h && h.dep > t - 45) { next.push({ key: k.id, own, stop: true, in: h.arr - t0, seen: h.arr - t, dep: h.dep - t, to: term, root: root(ln, c.step), loop: !!ln.loop, ends: !ln.loop && c.dest === here, ...beyond(p, own, !ln.loop && c.dest === here) }); cur.calls.set(k.id, { ln, c, h, term }); cur.hits.set(k.id, { ...hit, step: c.step, dest: c.dest, here, since: t - h.arr, left: h.dep - t }); }
       else if (off != null && off > t - 20) next.push({ key: k.id, own, stop: false, in: off - t0, seen: off - t, dep: off - t, to: term, ...beyond(p, own, true) });
     }
     return { cars, next: next.sort((a, b) => a.in - b.in) };
@@ -680,6 +685,7 @@
       const on = host && R.adopt(frame, hitOf(b), b.sec, p.name, b.sec == null ? 0 : rec.ahead).then(ok => ok && S.onward(key)); let same = null; // 手機：下一站間現在就開始備，人走進車廂時車子等著開
       let landed = false; const there = () => landed || rec.straight || !!seat()?.me.aboard || rec.back, eye = { fov: S.me.fov, ms: straight ? 1100 : 1700 }, nap = ms => new Promise(r => setTimeout(r, ms)); let pic = null, veil = null;
       const door = { eye, carry: !straight && !small() && !!S.cabin?.enter(key, S.me.path?.at(-1)?.[0] ?? S.me.s), gate: async f => {
+        if (door.spot) f.contentWindow.RideWalk?.put(door.spot); // 手機換一頁載車廂：還是站在剛才走進去的地方
         const wait = () => { door.carry = false; try { const W = f.contentWindow.RideWindow, b = W.berth(); W.walk({ side: b?.side || f.contentWindow.core90.trip.style.to.side || 1, way: 1, ...eye, hold: true }); } catch {} }; // 接不上：照舊先站在門口，等一下直接疊過去
         if (door.carry) { veil = rec.veil = curtain(f); if (!rec.straight && !rec.back && S.cabin.attach(f.contentWindow)) veil.hide(); else { veil = null; S.cabin.unlink(); wait(); } }
         for (let i = 0; i < (veil ? 400 : 80) && !there(); i++) await nap(30);
@@ -688,7 +694,7 @@
       } };
       if (small()) { // 手機：走到門口的那張畫面留著，月台收掉以後才載車廂
         // 走進車廂站定以後才留住畫面：等一下車廂那一頁載好，接的是同一個位置、同一個方向
-        const inside = (!straight || !!host) && !!S.cabin?.enter(key, S.me.path?.at(-1)?.[0] ?? S.me.s); if (inside) door.eye = null;
+        const inside = (!straight || !!host) && !!S.cabin?.enter(key, S.me.path?.at(-1)?.[0] ?? S.me.s); if (inside) { door.eye = null; door.spot = S.cabin.spot; }
         while (!there() && cur === rec) await nap(50);
         if (host && inside && rec.straight && !rec.back && cur === rec) await board9(S);
         for (let i = 0; inside && i < 300 && S.cabin.phase !== 'ride' && !rec.back && cur === rec; i++) await nap(16);
@@ -807,6 +813,7 @@
       const w = world(); if (!w?.RideSeat || !rec.live || rec.still) return;
       const got = list(), base = at(); rec.next = got.next; w.RideSeat.ticket = ticket(day(base + rec.lag), rate);
       w.RideSeat.rides = new Set(got.next.filter(n => n.stop && !n.ends && n.in < (n.first ? 180 : 3) && takes(rec.hits.get(n.key))).map(n => n.key));
+      const roots = w.RideSeat.roots ??= new Map(); for (const n of got.next) if (n.root) roots.set(n.key, n.root); else roots.delete(n.key); // 即時資料換手時，同一個代號可能改成主線的車
       const next = got.next.map(n => ({ ...n, arr: base + (n.seen ?? n.in), dep: base + n.dep }));
       if (feed) { feed.ahead = rec.ahead; const packet = feed.packet(rate, 3), d = packet.at - base; for (const n of next) { n.arr += d; n.dep += d; } w.RideSeat.push({ ...packet, next }); }
       else w.RideSeat.push({ v: 1, at: base, rate, cars: [], runs: {}, next });

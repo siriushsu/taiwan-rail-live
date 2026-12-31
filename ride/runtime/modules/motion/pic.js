@@ -1,5 +1,6 @@
 // 大張貼圖先在背景解碼好再交給顯示卡。拿 <img> 直接上傳，瀏覽器會在要畫的那一格當場解碼，三千像素寬的站名字圖在手機上要停一兩百毫秒，
 // 解開的圖還會一直留在記憶體。這裡上傳完就放掉，跟地面的圖同一種做法；圖的內容一樣。
+// 這樣做出來的貼圖沒有 image.src，要認是哪一張圖就看 userData.url。
 const HOW = { imageOrientation: "flipY", premultiplyAlpha: "none", colorSpaceConversion: "none" };
 // 舊瀏覽器會悄悄不理「上下顛倒」這個要求，先拿兩個點試一次
 const able = (async () => {
@@ -20,6 +21,7 @@ export async function picture(T, url, clear) {
     if (!r.ok) throw Error(r.status);
     const pic = await createImageBitmap(await r.blob(), HOW), t = new T.Texture(pic);
     t.flipY = false;
+    t.userData.url = url;
     t.onUpdate = () => {
       pic.close();
       t.onUpdate = null;
@@ -30,5 +32,7 @@ export async function picture(T, url, clear) {
   const img = new Image();
   img.src = url;
   await img.decode();
-  return new T.Texture(img);
+  const t = new T.Texture(img);
+  t.userData.url = url;
+  return t;
 }

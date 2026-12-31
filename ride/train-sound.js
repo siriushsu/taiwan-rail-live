@@ -28,7 +28,7 @@ export const CARS = {
   bt370: { id: 'wenhu', dB: -1, tunnel: -1.5 }, val256: { id: 'val256', dB: 5, tunnel: -0.5 },
   y100: { id: 'y100', dB: 3.5 }, sanying: { id: 'sanying', dB: 4 }, 'tmrt-green': { id: 'taichung', dB: 4.5, tunnel: -1 },
   'danhai-lrt': { id: 'danhai', dB: 4.5 }, 'ankeng-lrt': { id: 'ankeng', dB: 4.5 }, 'klrt-urbos3': { id: 'caf', dB: 5.5, tunnel: -4.5 }, 'klrt-citadis': { id: 'citadis', dB: 5.5, tunnel: -4.5 },
-  tschitachi: { id: 'tschitachi', dB: 2.5, tunnel: -4 }, tscdiema: { id: 'tscdiema', dB: 2.5, tunnel: -4 }, tsc346: { id: 'tsc346', dB: 0, rideOnly: true },
+  tschitachi: { id: 'tschitachi', dB: 2.5, tunnel: -4 }, tscdiema: { id: 'tscdiema', dB: 2.5, tunnel: -4 }, tscvictory: { id: 'tscvictory', dB: 2.5, tunnel: -4 }, tsc346: { id: 'tsc346', dB: 0, rideOnly: true },
   'alishan-dl': ALISHAN, 'alishan-fusen': ALISHAN, 'alishan-xuyue': ALISHAN,
   temu1000: { id: 'temu1000', dB: 5.5, tunnel: -2.5 }, temu2000: { id: 'temu2000', dB: 5, tunnel: -2.5 },
   dr1000: { id: 'dr1000', dB: 9, tunnel: -2.5 }, dr3100: { id: 'dr3100', dB: 3, tunnel: -3 }, 'e200-chukuang': { id: 'e200', dB: 3.5 },

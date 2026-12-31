@@ -24,8 +24,8 @@ function widthOf(p) {
 export function fit(key, kit, shapes, mids) {
   const t = SEATS[kit.seats || key] || SEATS['e200-chukuang'], tram = t.kind === 'tram', rows = kit.rows = kit.seat === 'recline', total = shapes.reduce((a, s) => a + s.p.lengthM, 0);
   const dd = t.seats.map(s => s[1]), mid = tram ? avg([Math.min(...t.doors), Math.max(...t.doors)]) : t.doors.length > 1 && !rows ? avg([Math.min(...t.doors), Math.max(...t.doors)]) : (Math.min(...dd) + Math.max(...dd)) / 2;
-  return shapes.map((s, i) => {
-    const f = kit.own ? s.m : s.f * s.m, F = s.base, L = { i, s, t, f, F, key, seats: [], who: [], tram }; if (s.open) return Object.assign(L, { empty: true, open: true, W: s.skin, F: s.p.floor, C: s.p.roof, A: -2.5, B: 2.5, seats: s.p.sit.map(([x, z]) => ({ x, z, y: s.p.sitY, rise: 0, yaw: 0, wall: false })), straps: [] }); if (s.empty) return Object.assign(L, { empty: true, loco: !!s.loco, W: s.skin - .06, C: s.p.roof - .42, A: s.back, B: s.front, F: s.p.floor + .3 });
+  const lost = tram && new Map(), plans = shapes.map((s, i) => {
+    const f = kit.own ? s.m : s.f * s.m, F = s.base, L = { i, s, t, f, F, key, seats: [], who: [], tram }; if (s.open) return Object.assign(L, { empty: true, open: true, W: s.skin, F: s.p.floor, C: s.p.roof, A: s.p.sitTo?.[0] ?? -2.5, B: s.p.sitTo?.[1] ?? 2.5, seats: s.p.sit.map(([x, z, yaw = 0]) => ({ x, z, y: s.p.sitY, rise: 0, yaw, wall: !!yaw })), straps: [], cab: s.p.driver && { driver: s.p.driver } }); if (s.empty) return Object.assign(L, { empty: true, loco: !!s.loco, W: s.skin - .06, C: s.p.roof - .42, A: s.back, B: s.front, F: s.p.floor + .3 });
     L.wide = widthOf(s.p); L.W = Math.min(t.W, s.skin - .06, L.wide(s.cy + s.ch / 2 + .05)); L.C = F + Math.min(t.H, s.p.roof - F - .13); L.A = s.back; L.B = kit.free && s.p.cab ? s.r - .05 : s.front;
     L.Y1 = L.C - .1; while (L.Y1 > F + 1.2 && L.wide(L.Y1) < L.W) L.Y1 -= .02; if (kit.tour) L.Y1 = Math.min(L.Y1, F + 1.78); // 直牆到這個高度，再往上順著車頂內縮。上面的車內寬度照窗頂那裡的車身收，直牆才到得了窗頂；到不了的話，內縮的那一段會橫在窗戶裡，把人的頭遮掉
     const kx = L.W / t.W, face = q => [0, Math.PI, Math.PI / 2, -Math.PI / 2][q], put = (k, z) => { const [x, , q, h, rise] = t.seats[k % 1000]; L.seats.push({ k, x: -x * f * kx, z, y: h, rise, yaw: q.length ? Math.atan2(-q[0] * f, q[1] * f) : q < 2 ? face(q) + (f > 0 ? 0 : Math.PI) : -f * face(q), wall: q.length ? Math.abs(q[0]) > .5 : q > 1 }); };
@@ -45,10 +45,14 @@ export function fit(key, kit, shapes, mids) {
       for (let r = 0; r < n; r++) { const R = f > 0 ? r : n - 1 - r, src = ds[clamp(R - off, 0, ds.length - 1)]; for (const [k, v] of t.seats.entries()) if (v[1] === src) put(R >= off && R < off + ds.length ? k : k + 1000 * (r + 1), L.zs[r]); }
     } else for (const [k, v] of t.seats.entries()) put(k, L.to(v[1]));
     if (kit.first?.car === i) L.seats = L.zs.flatMap(z => kit.first.x.map(x => ({ k: -1, x: -x * f, z, y: t.seats[0][3], rise: 0, yaw: f > 0 ? 0 : Math.PI, wall: false, first: kit.first }))); // 商務車廂：一排三張寬椅
+    if (tram && !s.p.cab) for (const a of L.seats) { const z = clamp(a.z, min + .16, max - .16), far = Math.abs(a.z - z); if (far && far < .7 && !(lost.get(a.k)?.far < far)) lost.set(a.k, { L, far, seat: { ...a, z } }); }
     L.seats = L.seats.filter(a => a.z > min + .15 && a.z < max - .15 && !s.doors.some(z => Math.abs(a.z - z) < s.dw / 2 + (a.wall ? .2 : -.1) && (s.p.i || true)));
     L.straps = kit.strap ? t.holds.map(([x, d, h]) => ({ x: -x * f * kx, z: L.to(d), h })).filter(a => a.z > min && a.z < max) : [];
     return L;
   });
+  // 輕軌的座位表是整列一張，有的椅子剛好落在兩節中間的接頭（Citadis 有八張），哪一節都沒收：往內挪幾十公分，放進中間那一節，坐在那裡的人才不會從車窗裡消失
+  if (lost) for (const [k, { L, seat }] of lost) if (!plans.some(L => L.seats.some(a => a.k === k))) L.seats.push(seat);
+  return plans;
 }
 // 車內那一頁寫的車款是不是同一種客室：EMU600 坐進去用 EMU500 那一份、EMU700 用 EMU800 那一份，座位表是同一張
 export const fits = (key, id) => key === id || !!SEATS[id] && SEATS[id] === SEATS[key];
@@ -256,7 +260,7 @@ export async function createCabin({ T, key, kit, shapes, mids, uniforms: U, hole
       // 手機上明顯較遠的那一節用畫在玻璃上的簡化版
       if (lite && !stage && want.length === 2 && !plans[0].tram) { const [near, far] = want.map(i => away(i, objects[i].matrixWorld, eye)); second = far < Math.max(13, near + 8) + (second ? 2 : 0); if (!second) want.pop(); }
       const next = want.find(i => !rooms.has(i)); if (next != null && !stage) room(next);
-      if (now - look > 2000) { look = now; for (const i of want) rooms.get(i)?.check(); }
+      if (now - look > 2000) { look = now; for (const i of want) rooms.get(i)?.check(); if (stage && plans[0].tram) for (const i of plans.keys()) if (!rooms.has(i)) crowd(i); } // 輕軌整列是同一間客室：還沒蓋出立體車內的那幾節，窗上畫的簡化旅客也換成同一批人
       const busy = want.map(i => rooms.get(i)).find(r => r?.job);
       if (!stage) busy?.step(lite ? 5 : 6);
       else if (now - worked > 8) { // 車一邊開進來一邊蓋，一格只做一點；人先做完再蓋下一節的殼
