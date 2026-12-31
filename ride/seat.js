@@ -254,10 +254,12 @@
     const now = performance.now(), dt = Math.min(1, (now - (cur.metroAt || now)) / 1000); cur.metroAt = now;
     follow(rows, dt);
     cur.hits.clear(); cur.calls = new Map();
+    // 兩條支線共用月台：場景只鋪其中一條，站序要照鋪的那一條數（大橋頭從迴龍數來第九站，從蘆洲數來第五站）
+    const laid = p.also && LINES[p.url.match(PACK)[1]].split(' '), spot = laid && laid.indexOf(p.name);
     for (const [key, c, t0, ln, hit] of rows) {
       // 車站場景朝哪個方向，那個方向就是本線（a）；序號一律照車的行進方向數
       const k = cur.tracks.get(key), t = k.t, j = c.calls.findIndex(x => x.dep > t), here = ln.stations.findIndex(s => s.name === p.name), own = c.step > 0 === !p.back;
-      const n = ln.stations.length, idx = i => ln.loop ? wrap(ln, c.step > 0 ? i : n - i) : c.step > 0 ? i : n - 1 - i, way = own ? 'a' : 'b';
+      const n = ln.stations.length, slip = !laid ? 0 : c.step > 0 ? spot - here : laid.length - spot - n + here, idx = i => ln.loop ? wrap(ln, c.step > 0 ? i : n - i) : (c.step > 0 ? i : n - 1 - i) + slip, way = own ? 'a' : 'b';
       const term = ln.loop ? c.step > 0 ? '順行' : '逆行' : ln.stations[c.dest]?.name;
       if (j >= 0) {
         const x = c.calls[j], g = legs(ln, c, j);
