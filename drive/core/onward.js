@@ -3,11 +3,12 @@ import { onwards } from './duty.js';
 import { MISSIONS } from './missions.js';
 import { lastDrive } from './recommend.js';
 import { loadTrack } from './track.js';
+import { endsAt } from './halts.js';
 
 /** 開到哪了：run.legs 的第幾段。整趟開完就是最後一段；提早結束的是停好的最後一站，一站都沒停過回 -1 */
 export const reached = (run, result, finished) => (finished ? run.legs.length - 1 : result.stops.findLast((s) => s.stops && s.complete && s.error !== null)?.index ?? -1);
 
-/** 往下開：同一條線接著開一樣多站；選了班次就開到那班車的終點。done 是 reached()，lines 是這趟用到的線。沒得開回 null */
+/** 往下開：同一條線接著開一樣多站，停在這款車會停的站；選了班次就開到那班車的終點。done 是 reached()，lines 是這趟用到的線。沒得開回 null */
 export function onward(config, run, lines, done) {
   if (config.trial || (config.mode !== 'free' && config.mode !== 'service')) return null;
   const last = run.legs[done], after = run.legs[done + 1];
@@ -19,7 +20,12 @@ export function onward(config, run, lines, done) {
     if (dirId === service.dirId) return from < service.toStop ? { ...config, dirId, fromStop: from, toStop: service.toStop, span: null } : null;
     return after ? { ...config, dirId, fromStop: from, toStop: run.legs.findLast((l) => l.dirId === dirId).legIndex + 1, span: run.legs.length - done - 1 } : null;   // 已經開進下一條線：開完剩下的
   }
-  return { ...config, dirId, fromStop: from, toStop: Math.min(end, from + run.legs.length), startSec: last.arr + 40 };
+  // 自己挑的停站只到這一段，再往下照平常的停法
+  const { stops, ...rest } = config, next = { ...rest, ...(typeof stops === 'string' && { stops }), dirId, fromStop: from, startSec: last.arr + 40 };
+  const usual = run.usual?.[dirId], { stations } = lines.find((l) => l.dirId === dirId).track, far = Math.min(end, from + run.legs.length);
+  if (!usual || stops === 'all') return { ...next, toStop: far };
+  const ends = endsAt(stations, usual, from), n = run.legs.filter((l) => l.stops).length;
+  return { ...next, toStop: stops === 'none' ? ends.find((i) => i >= far) ?? ends.at(-1) : ends[Math.min(n, ends.length) - 1] };
 }
 
 /** 往回開：同一條線掉頭，開回這趟的起點（換過線的只開回進這條線的那一站）。開不了回 null */

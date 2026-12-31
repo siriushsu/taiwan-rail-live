@@ -547,7 +547,8 @@
     return n;
   }
   function open(p, d, amount) {
-    const o = p.bore30 ??= { lo: 0, hi: 0 };
+    const o = p.bore30 ??= { lo: 0, hi: 0, full: [] };
+    if (amount > .9) o.full.push(d); // 真的在同一個箱涵裡的股，tunnel/metro.js 用它排箱涵範圍
     o.lo = Math.min(o.lo, d * amount);
     o.hi = Math.max(o.hi, d * amount);
     o.shift = (o.lo + o.hi) / 2;
@@ -582,7 +583,7 @@
           const q = existing || rail(t, p, key, key, d, p.y, false);
           if (existing && gap) q.path = key;
           q.link30 = true;
-          if (t.kind(p.s) === 2) open(p, q.delta, gate(reach / 6));
+          if (t.kind(p.s) === 2 && !globalThis.RideBore?.on(t)) open(p, q.delta, gate(reach / 6));
         }
       }
     }
@@ -803,7 +804,8 @@
         }
         if (tunnel) for (const n of opposite) {
           n.link30 = true;
-          open(p,n.delta,gate(reach/20));
+          // 月台端就是端牆，各股自己進洞。由 tunnel/metro.js 畫的線不再把兩股的洞撐成一個
+          if (!globalThis.RideBore?.on(t)) open(p,n.delta,gate(reach/20));
         }
       }
     }

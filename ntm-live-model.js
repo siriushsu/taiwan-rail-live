@@ -4,6 +4,9 @@
 (function (root) {
   'use strict';
   const TTL = 150, DWELL = 30;
+  // 官方暫時沒列某台車時不收車：照最後的軌跡開到終點，在月台等它被列成下一班。HOLD＝最後一次列到後最多等多久、
+  // BERTHS＝終點站的股道數。12-31 實錄：到終點後沒被列出的車，八成在 8 分鐘內又出現。
+  const HOLD = 600, BERTHS = 2;
   const ROUTES = {
     V: { feed: 'danhai', route: 3, codes: ['V01','V02','V03','V04','V05','V06','V07','V08','V09','V10','V11'],
       up: [130,90,105,75,50,125,145,100,130,140], down: [150,95,110,70,50,120,105,100,210,140] },
@@ -122,6 +125,37 @@
     if(delay>1 || step*(old-ideal)>.05)train.quality={source:'ntm-constrained',confidence:.5};
     return train;
   }
+  // 兩台車在下一批之前（60 秒內）會在站間疊在一起或互相開過去。
+  function meets(a, b, now) {
+    if(a.direction!==b.direction)return false;
+    const step=a.direction===2?1:-1,ca=ROUTES[a.lineId].codes,cb=ROUTES[b.lineId].codes;
+    const gap=t=>{
+      const p=sample(a,t),q=sample(b,t);
+      if(!(p>0 && p<ca.length-1 && q>0 && q<cb.length-1))return null; // 停在起終點的車另有月台，不算
+      const i=step>0?Math.ceil(Math.max(p,q)):Math.floor(Math.min(p,q));
+      return ca[i]===cb[i]?step*(p-q):null;
+    };
+    const g=[0,20,40,60].map(s=>gap(now+s)).filter(v=>v!=null);
+    return g.some(v=>Math.abs(v)<.12) || g.some(v=>v>0) && g.some(v=>v<0);
+  }
+  // 這一批沒採用到官方列的車延後收車。官方有列的車要從它身上開過去時才收；
+  // 終點月台停不下時，先收最久沒被列出的那台。
+  function hold(trains, at, now) {
+    const waiting=new Map();
+    for(const [car,t]of trains){
+      if(t.sourceAt<at){
+        const limit=Math.max(t.sourceAt+HOLD,t.trajectory[t.trajectory.length-1].epoch+TTL);
+        trains.set(car,t.retireAt>=limit?t:{...t,retireAt:Math.max(t.retireAt,Math.min(limit,at+TTL))});
+      }
+      if(at-t.sourceAt>TTL && [...trains.values()].some(o=>at-o.sourceAt<=TTL && meets(trains.get(car),o,now))){trains.delete(car);continue;}
+      const codes=ROUTES[t.lineId].codes,p=sample(trains.get(car),now);
+      if(p===0 || p===codes.length-1){const a=waiting.get(codes[p])||[];a.push(trains.get(car));waiting.set(codes[p],a);}
+    }
+    for(const a of waiting.values()){
+      const late=a.filter(t=>at-t.sourceAt>TTL).sort((x,y)=>x.sourceAt-y.sourceAt);
+      for(let extra=a.length-BERTHS;extra>0 && late.length;extra--)trains.delete(late.shift().publicLabel);
+    }
+  }
   function update(model, feed, src, at, now) {
     if(!fresh(at,now) || !['danhai','ankeng'].includes(feed) || !Array.isArray(src && src.gpsData))return false;
     const feeds=model.feeds||(model.feeds={}),previous=feeds[feed];
@@ -143,12 +177,17 @@
         // 共線段上官方改報另一條線（綠山⇄藍海）：軌道與站序都相同，同一台車原地接著開。
         // 分岔附近常只報錯一輪又改回來，所以連兩批都報新線才換。
         const shared=si=>ROUTES[old.lineId].codes[si]===ROUTES[obs.lineId].codes[si];
-        const onTrunk=was!=null && old.direction===(obs.dir>0?2:1) && previous.lines?.[car]===obs.lineId
+        const stale=at-old.sourceAt>TTL; // 靠留車才還在的車，不必再等第二批確認
+        const onTrunk=was!=null && old.direction===(obs.dir>0?2:1) && (stale || previous.lines?.[car]===obs.lineId)
           && shared(Math.ceil(was)) && shared(obs.si);
         // 快取可能跳過待發的那一批；在同一終點折返、下一筆已到相鄰站仍可接車。
         // 路線切換只接受真正共用的終點，絕不把 V11 當成 V26。
-        if(!onTrunk && (was==null || !sameTerminal || Math.abs(was-oldDest)>.1 || Math.abs(obs.si-origin)>1))continue;
-        old={...old,lineId:obs.lineId,direction:obs.dir>0?2:1,
+        const joins=onTrunk || (was!=null && sameTerminal && Math.abs(was-oldDest)<=.1 && Math.abs(obs.si-origin)<=1);
+        // 正要開進這個終點、官方已列成下一班：先把剩下的路開完，下一批再接。
+        const arriving=was!=null && sameTerminal && obs.si===origin && Math.abs(was-oldDest)<1;
+        if(!joins && (!stale || arriving))continue;
+        // 留著的車太久沒被列出、又接不上官方新位置：以官方為準，從新位置重新開始。
+        old=!joins ? null : {...old,lineId:obs.lineId,direction:obs.dir>0?2:1,
           trajectory:[{epoch:now,progress:onTrunk?was:origin,stateAfter:onTrunk?'running':'pending'}]};
       }
       // 行車中正倒數長期凍結不能續命。起點本就只代表待發，不論秒值都不據此虛構發車。
@@ -162,22 +201,25 @@
         ? old.calls.find(c=>c.stationIndex===obs.si) : null;
       const arrival=obs.seconds<=1 && priorCall && priorCall.arrivalEpoch<=at
         ? Math.max(at-TTL,priorCall.arrivalEpoch) : at+obs.seconds;
-      const train=join(baseTrain(obs,at,arrival),old,now);
+      const fresher=baseTrain(obs,at,arrival);
+      if(old && at-old.sourceAt>TTL && Math.abs(sample(old,now)-sample(fresher,now))>1)old=null;
+      const train=join(fresher,old,now);
       train.vehicleId=`ntm:${feed}:${car}`;
       train.signature=signature;train.signatureSince=since;
       if(train.retireAt>now)trains.set(car,train);
     }
+    hold(trains,at,now);
     feeds[feed]={at,rows:board,trains:[...trains.values()],signatures,lines};
     return true;
   }
   function system(model,feed,now){
     const f=model?.feeds?.[feed];if(!f || !fresh(f.at,now))return null;
-    const trains=f.trains.filter(t=>fresh(t.sourceAt,now) && sample(t,now)!=null).map(t=>({...t,
+    const trains=f.trains.filter(t=>sample(t,now)!=null).map(t=>({...t,
       nextCall:!t.pending && t.sourceCall.arrivalEpoch>=now-30 ? t.sourceCall
         : t.calls.find(c=>c.departureEpoch==null?c.arrivalEpoch>=now:c.departureEpoch>=now)||t.calls[t.calls.length-1]}));
     return {systemId:feed==='danhai'?'ntdlrt':'ntalrt',trains,boards:[],sourceAt:f.at};
   }
-  const api={TTL,DWELL,ROUTES,fresh,rows,sample,run,update,system};
+  const api={TTL,DWELL,HOLD,BERTHS,ROUTES,fresh,rows,sample,run,update,system};
   root.NtmLiveModel=api;
   if(typeof module==='object' && module.exports)module.exports=api;
 })(typeof globalThis==='object'?globalThis:this);

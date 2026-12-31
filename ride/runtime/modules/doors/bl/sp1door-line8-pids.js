@@ -799,7 +799,8 @@ function WA(A, E, g) {
     for (let s of [-1, 1]) {
       let B = s * 9.27, M = 7433834;
       t(s * 12.014, 1.1, i, 0.184, 5.02, o + 0.08, 7627610);
-      for (let r = 0; r < 18; r++) {
+      // 本股這側留成方口，月台外的箱涵尾段接在後面（tunnel/metro.js）
+      for (let r = 0; s < 0 && r < 18; r++) {
         let P = (C, D) => [B + Math.cos(C * Math.PI / 18) * D, 0.75 + Math.sin(C * Math.PI / 18) * D, f], l = P(r, 2.8), e = P(r + 1, 2.8), a = P(r, 3), w = P(r + 1, 3);
         Q(l, e, [e[0], 3.7, f], [l[0], 3.7, f], M), a[2] = w[2] = l[2] = e[2] = f - c * 0.018, Q(l, e, w, a, r % 3 ? 5262925 : 5460045);
       }

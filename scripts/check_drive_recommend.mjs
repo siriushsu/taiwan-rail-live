@@ -26,7 +26,7 @@ const hops = {
   first: 'c371 北投 新北投', river: 'danhai 紅樹林 竿蓁林', tram: 'caf 籬仔內 凱旋瑞田',
   local: 'emu500 五堵 汐止', lever: 'c321 頂埔 永寧', aim: 'c321 西門 台北車站',
   fast: '700t 台北 板橋', hill: 'dl39 阿里山 沼平', branch: 'dr1000 十分 望古',
-  long: 'e500 五堵 汐止', steam: 'ct273 五堵 汐止',
+  long: 'e500 八堵 七堵', steam: 'ct273 五堵 汐止',
 };
 const reasons = routes => routes.map(r => r.reason);
 for (const [level, keys] of Object.entries(menus)) {

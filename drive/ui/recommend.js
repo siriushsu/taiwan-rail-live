@@ -1,6 +1,7 @@
 // 同一張票換難度、換站間。只在需要挑戰時載入行車紀錄。
 import { LEVELS, recommendedLevel, routesFor } from '../core/recommend.js';
 import { hasDuty, latest, listDuties } from '../core/duty.js';
+import { usualHalts } from '../core/halts.js';
 import { byId, consistsFor } from '../data/vehicles.js';
 import { t, lineName } from '../i18n/index.js';
 import { h, picture, ends, nameBits, dateText } from './menu.js';
@@ -26,6 +27,7 @@ async function challenges(lines, open, last, date) {
 
 export function recommendation({ data, progress, all, preference, page, date, choose, quick }) {
   const history = progress.data(), last = history.lastDrive;
+  const calls = (v, dir) => usualHalts(data.halts, v, dir.id, dir.stations);
   let level = page.level ?? recommendedLevel(history, preference), picks = [], current, pending;
   const title = h('strong', null, t('rec.title'));
   const select = h('select', { class: 'dm-rec-level', 'aria-label': t('rec.level'), onchange: () => {
@@ -86,7 +88,7 @@ export function recommendation({ data, progress, all, preference, page, date, ch
       page.level = level = select.value = 'real';
       notice.textContent = t('rec.noDuty');
     }
-    picks = routesFor(data.lines, all.open, level, last);
+    picks = routesFor(data.lines, all.open, level, last, calls);
     draw();
   }
   show(level);

@@ -56,6 +56,6 @@ export function tick(dt, look) { if ((age += dt) >= EVERY) save(look); }
 /** 這一趟好好結束了 */
 export function drop() { now = null; store(null); }
 
-// 離開這一頁就把鎖放開，留在瀏覽器的上一頁裡也不佔著
-globalThis.addEventListener?.('pagehide', () => { free?.(); free = null; queueMicrotask(() => { mine = false; }); });
-globalThis.addEventListener?.('pageshow', (e) => { if (e.persisted) claim(); });
+// 離開這一頁就把鎖放開，留在瀏覽器的上一頁裡也不佔著。這一頁排在後面的 pagehide 還要存一次，所以回來了才重新認
+globalThis.addEventListener?.('pagehide', () => { free?.(); free = null; });
+globalThis.addEventListener?.('pageshow', (e) => { if (e.persisted) { mine = false; claim(); } });

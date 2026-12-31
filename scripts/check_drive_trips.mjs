@@ -28,7 +28,7 @@ globalThis.fetch = async (url) => {
   return { ok, status: ok ? 200 : 404, text: async () => body.toString(), json: async () => JSON.parse(body), arrayBuffer: async () => body, body: ok && new Blob([body]).stream() };
 };
 const load = (f) => import(new URL(`../drive/${f}`, import.meta.url));
-const [{ VEHICLES, byId, vehiclesForLine, lineStatus }, { buildRun, listServices, network, pathOf }, { openLines }, { createTrip, restamp, RATES }, { disrupt, requested, save: keepOdd, restore }, { loadTrack },
+const [{ VEHICLES, byId, vehiclesForLine, lineStatus, withConsist }, { buildRun, listServices, network, pathOf }, { openLines }, { createTrip, restamp, RATES }, { disrupt, requested, save: keepOdd, restore }, { loadTrack },
   { MISSIONS, createTracker, inZone, zoneAhead }, { LESSONS, createLesson }, { createPedals }, { createSteps }, { createScore }, { takeover }, { createGreet }, { daily, loadBook }, { loadLines }, { locate, enforce }, { planned: worksOf, locateWorks }] =
   await Promise.all(['data/vehicles.js', 'core/services.js', 'core/journey.js', 'core/trip.js', 'core/incidents.js', 'core/track.js', 'core/missions.js', 'core/lessons.js', 'core/pedals.js', 'core/steps.js', 'core/score.js', 'core/takeover.js', 'core/greet.js', 'core/daily.js', 'core/lines.js', 'core/notices.js', 'core/works.js'].map(load));
 
@@ -349,7 +349,7 @@ if (!MAIN) { /* 只借 ride */ } else if (only && !has('--takeover')) {
   // 本週挑戰要拉把手的每一題，照畫面指示開一趟
   for (let i = 0; i < WEEKS.length; i++) for (const mission of weeklies(later('2027-01-04', i))) if (HARD.test(mission.kind)) jobs.push([mission.config.dirId, byId(mission.config.vehicleId), { mission, assist: 'standard' }]);
 } else if (has('--tasks')) {
-  for (const mission of MISSIONS) jobs.push([mission.config.dirId, byId(mission.config.vehicleId), { mission }]);
+  for (const mission of MISSIONS) jobs.push([mission.config.dirId, withConsist(byId(mission.config.vehicleId), mission.config.consistId), { mission }]);
   for (const lesson of LESSONS) jobs.push([lesson.config.dirId, byId(lesson.config.vehicleId), { lesson }]);
 } else if (has('--takeover')) {
   for (const id of only ? [only] : dirIds) {

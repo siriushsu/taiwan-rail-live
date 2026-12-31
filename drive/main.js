@@ -316,6 +316,7 @@ async function drive({ resume: prior, ...config }, off) {
   const score = createScore({ from: prior?.score, assist: config.duty ? 'duty' : config.assist, loco: !!vehicle.loco, free: vehicle.free, run: { tolerance: trip.tolerance, legs: run.legs.map((l, i) => ({ ...l, legIndex: i })) } });
   // 自製列車的里程：手機往回滑就離開的，也要記到
   const miles = config.mine && meter(config.mine, prior?.miles);
+  const drove = () => free?.kept?.() ?? score.result(), note = (result) => draft.note(result, { vehicleId: vehicle.id, dirId: run.legs[0].dirId, miles: miles?.save() });
   const card = Object.assign(document.createElement('div'), { className: 'ds-coach' });
   const coach = lesson || mission ? createCoach(card, { lesson, mission, from: prior?.coach, emit, point: controls.point, tell: say, tally: config.daily && HARD.test(config.daily.kind) ? (water) => amount(config.daily.kind, sofar(config.daily.kind, score.live(), water), true) : null }) : null;
   off.push(() => coach?.destroy());
@@ -375,10 +376,17 @@ async function drive({ resume: prior, ...config }, off) {
       const now = !lesson && !free && trip.save();
       return now ? { trip: now, sign: signOf(run, now.k), score: score.save(), coach: coach?.save(), rank: race ? rank.log() : null, miles: miles?.save(), waits: log, catchup: chase?.save(), incidents: keepOdd(incidents) } : null;
     };
-    const broke = (why) => { if (!ended) { draft.save(look); ended = true; reject(Object.assign(new Error(why), { on: !!draft.last()?.run, bank: () => bank({ config, run, vehicle, score, miles }) })); } };
+    const broke = (why) => { if (!ended) { draft.save(look); ended = true; reject(Object.assign(new Error(why), { on: !!draft.last()?.run, bank: () => bank({ config, run, vehicle, score: { ...score, result: drove }, miles }) })); } };
     let reloading = false, leavingPage = false;
     if (!lesson) {
-      const away = () => { miles?.(score.result()); leavingPage = true; if (!ended) draft.save(look, reloading || inApp ? 'reload' : 'left'); };   // 自製列車的里程：手機往回滑就離開的，也要記到
+      const away = () => {                                   // 手機往回滑就離開的，里程也要記到
+        const result = drove();
+        miles?.(result);
+        leavingPage = true;
+        if (ended) return;
+        if (went(result)) note(result);
+        draft.save(look, reloading || inApp ? 'reload' : 'left');
+      };
       draft.begin(config, prior);
       const shown = () => { leavingPage = false; };
       top.addEventListener('pageshow', shown);
@@ -632,7 +640,7 @@ async function drive({ resume: prior, ...config }, off) {
         radio?.update(snap, trip.trains, score.live().bad);
         free?.update(snap, dt, ahead);
         const halt = score.stopResult();
-        if (halt && halt !== kept && (kept = halt).stops) draft.note(free?.kept?.() ?? score.result(), { vehicleId: vehicle.id, dirId: run.legs[0].dirId });
+        if (halt && halt !== kept && (kept = halt).stops) note(drove());
         draft.tick(dt, look);
         if (!relief.on) arrive.update(snap, dt, !out.go);
         dwelt = docked() && !arrive.replaying ? dwelt + dt : 0;
@@ -692,10 +700,11 @@ async function drive({ resume: prior, ...config }, off) {
 const settled = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done)));   // 等成績頁蓋上來
 // 分享成績：連結打開就是同一段、同一款車
 let said;   // 上一趟給的評語，連著兩趟不會一樣
+const linked = ({ stops }, run) => (Array.isArray(stops) ? run.legs.slice(0, -1).filter((l) => l.stops && l.dirId === run.legs[0].dirId).map((l) => l.legIndex + 1).join('.') || 'none' : stops);   // 自己選的停站，用站序寫
 function share(result, config, run, vehicle, last) {
   if (result.failed) return null;
   const pool = says(result.mark, vehicle.freight).filter((k) => k !== said), say = t(said = pool[Math.floor(Math.random() * pool.length)]);
-  const q = new URLSearchParams(config.missionId ? { task: config.missionId, ...(config.daily?.id === 'weekly' && { board: config.daily.board }) } : { line: run.legs[0].dirId, from: config.fromStop, to: last.dirId === run.legs[0].dirId ? last.legIndex + 1 : config.toStop, car: vehicle.id, ...(config.ground && { tainan: 'ground' }) });
+  const q = new URLSearchParams(config.missionId ? { task: config.missionId, ...(config.daily?.id === 'weekly' && { board: config.daily.board }) } : { line: run.legs[0].dirId, from: config.fromStop, to: last.dirId === run.legs[0].dirId ? last.legIndex + 1 : config.toStop, car: vehicle.id, ...(config.ground && { tainan: 'ground' }), ...(config.stops && !config.free && { stops: linked(config, run) }) });
   return {
     text: t('share.text', { train: pickText(vehicle.name), from: stationName(run.legs[0].from), to: stationName(last.to), grade: t(`score.grade.${result.mark}`), score: result.total, say }),
     say,
@@ -711,12 +720,14 @@ async function further({ service, back, map }, run, done, late = 0) {
   return config ? { ...(behind || config), ground: tainan.ground, back, intro: null } : null;
 }
 
-// 沒開完就離開或畫面中斷：停好過一站就先記，任務不算過關
+// 開了一小段就記公里，不必停過站；停好一站才算一趟（core/progress.js 的 record）
+const went = (result) => result.distance >= 100 || result.stops.some((s) => s.stops && s.complete && s.error !== null);
+// 沒開完就離開或畫面中斷：開過的先記，任務不算過關
 function bank({ config, run, vehicle, score, miles }) {
   const result = score.result();
   miles?.(result);
   draft.drop();
-  if (config.mode !== 'lesson' && result.stops.some((s) => s.stops && s.complete && s.error !== null)) keep(progress.record(result, { vehicleId: vehicle.id, dirId: run.legs[0].dirId }).newCars);
+  if (config.mode !== 'lesson' && went(result)) keep(progress.record(result, { vehicleId: vehicle.id, dirId: run.legs[0].dirId }).newCars);
   keepInAccount();
 }
 
@@ -758,6 +769,7 @@ async function settle(how, { reason, story, kept, got: out, swap, log, chase, co
   }
   if (story) {
     const result = score.result(), { newCars } = progress.record(result, { vehicleId: vehicle.id, dirId: run.legs[0].dirId });
+    miles?.(result);
     keep(newCars);
     draft.drop();
     keepInAccount();
@@ -856,9 +868,10 @@ async function regain(left) {
   // 情境從頭開，回到那一頁就好；環島的進度自己有存
   return !config?.free || named || !draft.fresh(left) ? null : config.week ? { rank: true } : { scene: config };
 }
-// 不接了：停好過的站記進紀錄
+// 不接了：開過的記進紀錄，自製列車那一本也記
 function forsake() {
-  const { result, meta } = draft.last() ?? {};
+  const { result, meta, config } = draft.last() ?? {};
+  if (result && meta.miles) meter(config.mine, meta.miles)(result);
   if (result) try { keep(progress.record(result, meta).newCars); keepInAccount(); } catch (e) { console.warn(e); }
   draft.drop();
 }

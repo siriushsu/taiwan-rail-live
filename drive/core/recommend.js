@@ -1,5 +1,5 @@
 // 推薦只用車庫裡已有的車。秒數是各段白天自由駕駛的 arr - dep，選單不用為每款車下載軌道。
-// 車款、方向、起訖站、秒數、推薦理由。起訖站用名字，站序變了不會開錯段。
+// 車款、方向、起訖站、秒數、推薦理由。起訖站用名字，站序變了不會開錯段；兩站都要是這款車平常會停的（scripts/check_drive_halts.mjs 會對）。
 import { byId, lineStatus, consistsFor } from '../data/vehicles.js';
 import { toleranceOf } from './trip.js';
 
@@ -13,7 +13,7 @@ const ROUTES = {
   fast: ['700t', 'thsr-main-a', '台北', '板橋', 325],
   hill: ['dl39', 'afr-zhaoping-a', '阿里山', '沼平', 265],
   branch: ['dr1000', 'tra-pingxi-a', '十分', '望古', 250],
-  long: ['e500', 'tra-west-north-a', '五堵', '汐止', 140],
+  long: ['e500', 'tra-west-north-a', '八堵', '七堵', 200],
   steam: ['ct273', 'tra-west-north-a', '五堵', '汐止', 160],
 };
 const ORDER = {
@@ -22,6 +22,7 @@ const ORDER = {
   standard: ['lever', 'fast', 'hill', 'local', 'steam', 'branch', 'long', 'tram'],
   real: ['aim', 'long', 'hill', 'steam', 'fast', 'branch', 'local', 'river'],
 };
+const FAR = 15000;                                         // 再練一次的那一段最長幾公尺
 const NEXT = { easy: 'own', own: 'standard', standard: 'real' };
 export const LEVELS = [...Object.keys(ORDER), 'duty'];
 
@@ -29,7 +30,8 @@ export const LEVELS = [...Object.keys(ORDER), 'duty'];
 export function lastDrive(result, vehicleId, previous) {
   const v = byId(vehicleId), stop = result?.stops?.findLast(s => s.complete && s.stops && Number.isFinite(s.error));
   if (!v || !stop?.dirId || result.failed || !LEVELS.includes(result.assist)) return previous;
-  const { dirId, from, to, error } = stop, { assist } = result;
+  // 從上一個停過的站算起，中間通過的不算
+  const { dirId, to, error } = stop, { assist } = result, k = result.stops.indexOf(stop), first = result.stops.findLastIndex((s, i) => i < k && (s.stops || s.dirId !== dirId)) + 1, { from } = result.stops[first];
   const retry = !!stop.helped || stop.deductions?.some(d => d.code === 'again') ||
     Math.abs(error) > toleranceOf(v, assist === 'duty' ? 'real' : assist) || !['you', 'jia'].includes(stop.grade);
   const steady = !retry && ['real', 'duty'].includes(assist) ? Math.min(2, (previous?.steady || 0) + 1) : 0;
@@ -44,7 +46,7 @@ export function recommendedLevel({ lastDrive: last, runs }, preference) {
 
 const plain = name => name.replace(/台/g, '臺');
 // 同難度換一趟。推薦升級時先留在熟悉的車站，上一趟需要幫忙時則先重試。
-export function routesFor(lines, open, level, last) {
+export function routesFor(lines, open, level, last, halts = () => null) {
   const out = [];
   function add([vehicleId, dirId, a, b, sec], reason) {
     const vehicle = byId(vehicleId);
@@ -52,14 +54,16 @@ export function routesFor(lines, open, level, last) {
     const line = lines.find(l => l.dirs.some(d => d.id === dirId));
     const dir = line?.dirs.find(d => d.id === dirId);
     if (!dir) return;
-    const fromStop = dir.stations.findIndex((s, k, st) => plain(s.name) === plain(a) && st[k + 1] && plain(st[k + 1].name) === plain(b));
-    if (fromStop < 0) return;
+    const st = dir.stations, names = halts(vehicle, dir)?.map(plain), after = k => st.findIndex((s, i) => i > k && plain(s.name) === plain(b));
+    const fromStop = st.findIndex((s, k) => plain(s.name) === plain(a) && after(k) > 0), toStop = after(fromStop);
+    // 上一趟停的站，可能是這款車平常不停的，也可能離上一站很遠：都不拿來再練
+    if (fromStop < 0 || names && !(names.includes(plain(a)) && names.includes(plain(b))) || Math.abs(st[toStop].s - st[fromStop].s) > FAR) return;
     const duplicate = out.find(r => r.vehicle.id === vehicleId && r.dir === dir && r.fromStop === fromStop);
     if (duplicate) { duplicate.sec ??= sec; return; }
     const sets = consistsFor(vehicle, dirId);
     const consistId = (sets?.find(c => c.default) ?? sets?.[0])?.id ?? null;
     if (vehicle.consist && !consistId) return;
-    out.push({ line, dir, vehicle, fromStop, toStop: fromStop + 1, consistId, sec, reason });
+    out.push({ line, dir, vehicle, fromStop, toStop, consistId, sec, reason });
   }
   if (last && last.assist !== 'duty' && (level === last.assist && last.retry || !last.retry && level === NEXT[last.assist])) {
     add([last.vehicleId, last.dirId, last.from, last.to], last.retry ? 'retry' : level);

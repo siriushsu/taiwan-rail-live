@@ -348,6 +348,10 @@ try {
   const driveDaily = spawnSync('node', [path.join(wt, 'scripts', 'build_drive_daily.mjs'), '--check'], { cwd:wt, encoding:'utf8' });
   process.stdout.write(driveDaily.stdout || ''); process.stderr.write(driveDaily.stderr || '');
   if (driveDaily.status !== 0) fail('今日任務的題目檔跟現在的路線或車種對不上（單獨重跑：node scripts/build_drive_daily.mjs --check）');
+  // 自強號、高鐵這類不是每站都停的車：任務、推薦與自己選路線時停的站要照官方班表
+  const driveHalts = spawnSync('node', ['--no-warnings', path.join(wt, 'scripts', 'check_drive_halts.mjs')], { cwd:wt, encoding:'utf8' });
+  process.stdout.write(driveHalts.stdout || ''); process.stderr.write(driveHalts.stderr || '');
+  if (driveHalts.status !== 0) fail('開列車有車停在它平常不停的站（單獨重跑：node scripts/check_drive_halts.mjs）');
   // 車外視角的車款名單漏了哪一款，那款車就少一顆「車外」鈕，沒有錯誤訊息。
   const outsideCars = spawnSync('node', [path.join(wt, 'scripts', 'verify_ride_outside_cars.mjs')], { cwd:wt, encoding:'utf8' });
   process.stdout.write(outsideCars.stdout || ''); process.stderr.write(outsideCars.stderr || '');
@@ -747,6 +751,10 @@ try {
   process.stdout.write(bootSched.stdout || ''); process.stderr.write(bootSched.stderr || '');
   if (bootSched.status !== 0) fail('開機期班表殘缺守門人未過——某個系統班表殘缺會讓整頁開不起來'
     + '（單獨重跑：npm run check-boot-partial-sched）');
+  // 頁面開著跨過午夜，台鐵、高鐵、林鐵、糖鐵、捷運都要換成新的一天，換日那一下車不能少、位置不能跳。
+  const dayRoll = spawnSync('node', [path.join(wt, 'scripts', 'verify_schedule_day_roll.mjs')], { cwd: wt, encoding: 'utf8' });
+  process.stdout.write(dayRoll.stdout || ''); process.stderr.write(dayRoll.stderr || '');
+  if (dayRoll.status !== 0) fail('跨午夜換日守門未過（單獨重跑：node scripts/verify_schedule_day_roll.mjs）');
   // ── 2.15 查詢分頁(2026-09-06)守門人 ──────────────────────────────────────
   // 兩態 sheet、答案區與看板同源、自動開的正反對照、更多抽屜三列、重畫不吃點擊——全都是
   // 「改到面板算繪或 sheet 家族就原地復發、其餘閘門照不到」的那種。兩引擎約 2–3 分鐘。

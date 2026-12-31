@@ -3,12 +3,13 @@ import { loadLines } from '../core/lines.js';
 import { daily, loadBook } from '../core/daily.js';
 import { takeover } from '../core/takeover.js';
 import { inTainan, underground } from '../core/track.js';
+import { callsAt, endsAt, loadHalts, patternOf, usualHalts } from '../core/halts.js';
 import { status, suggest } from '../core/unlock.js';
 import { ownTrains } from '../core/depot.js';
 import { ownPicture } from './own-pic.js';
 import { markOf } from '../core/score.js';
 import { GROUPS } from '../data/unlocks.js';
-import { VEHICLES, SCENE_ONLY, byId, lineStatus } from '../data/vehicles.js';
+import { VEHICLES, SCENE_ONLY, byId, lineStatus, withConsist } from '../data/vehicles.js';
 import { goalText } from './coach.js';
 import { adopt, commit, look, rival, settled } from '../core/rank.js';
 import { HARD, dateOf, isWeek, later, monday, prize as points, weeklies, weekly } from '../core/weekly.js';
@@ -33,7 +34,7 @@ import { t, lang, pickText, stationName, lineName } from '../i18n/index.js';
 const PREFS = 'railisland.drive.menu', VERSION = 3;        // 3：預設改成輕鬆
 const PEDALS = ['easy', 'own'];                            // 用三顆鈕開的難度
 const TIMES = { dawn: 6 * 3600, day: 10 * 3600, dusk: 17 * 3600 + 1200, night: 20 * 3600 };
-const SHORT_RUN = 3;
+const SHORT_RUN = 3;                                      // 先替他選好的那一段最多開幾站
 // 「馬上開一段」從這幾條挑
 const HOT = ['tra-south-link-b', 'tra-yilan-a', 'tra-pingxi-a', 'tra-neiwan-b', 'tra-jiji-a', 'tra-taitung-b', 'tra-coast-a', 'afr-main-1-a', 'tsc-xihu-a', 'mrt-BR-b', 'krtc-C-a', 'ntdlrt-VB-b', 'ntalrt-K-b'];
 const COVER = ['emu500', '700t', 'dl39', 'c371', 'dr1000'];   // 「挑一款車」那顆鈕上的圖，都是一開始就能開的，寬的螢幕才放得下後面幾款
@@ -109,16 +110,16 @@ const optional = path => import(path).catch(e => { console.warn(path, e.message)
 
 let cache;
 const loadData = () => cache ??= (async () => {
-  const [lines, vehicles, services, lessons, missions, bank, book] = await Promise.all([
+  const [lines, vehicles, services, lessons, missions, bank, book, halts] = await Promise.all([
     loadLines(), optional('../data/vehicles.js'), optional('../core/services.js'),
-    optional('../core/lessons.js'), optional('../core/missions.js'), optional('../audio/bank.js'), loadBook(),
+    optional('../core/lessons.js'), optional('../core/missions.js'), optional('../audio/bank.js'), loadBook(), loadHalts(),
   ]);
   if (!vehicles?.VEHICLES?.length) throw new Error('vehicles');
   return {
     lines, vehicles: vehicles.VEHICLES, byId: vehicles.byId, status: vehicles.lineStatus, consists: vehicles.consistsFor, systems: vehicles.SYSTEMS, services,
     lessons: lessons?.LESSONS ?? lessons?.lessons ?? [],
     missions: missions?.MISSIONS ?? missions?.missions ?? [],
-    credits: Object.values(bank?.CREDITS ?? {}), book,
+    credits: Object.values(bank?.CREDITS ?? {}), book, halts,
   };
 })().catch(e => { cache = null; throw e; });
 
@@ -224,7 +225,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
     let now = taipeiNow(), today = daily(now.date, data), weeks = weeklies(monday(now.date));
     const s = {
       ...loadPrefs(), view: 'lines', page: {}, trail: wanted ? [['lines', {}], ['garage', {}]] : [], mode: 'free', query: '', line: null, dir: null, got,
-      fromStop: 0, toStop: 1, vehicleId: null, wanted: byId(wanted), locked: null, consistId: null, service: null, date: now.date,
+      fromStop: 0, toStop: 1, vehicleId: null, wanted: byId(wanted), locked: null, consistId: null, service: null, date: now.date, stopping: 'usual', picks: null, cruise: 'none',
       time: now.sec >= 5 * 3600 && now.sec < 22 * 3600 ? 'now' : 'day', task: null, ground: false,
     };
     // 每一頁捲到哪、搜尋了什麼、「其他車種」有沒有打開，返回時還原
@@ -287,7 +288,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
           mode: s.mode, dirId: s.dir.id, fromStop: s.fromStop, toStop: s.toStop, vehicleId: s.vehicleId,
           service: s.service, date: s.date, startSec: startSec(),
           weather: WEATHER[s.weather] ?? 'auto', assist: s.assist, simple: PEDALS.includes(s.assist) || s.simple, events: s.events,
-          ...(s.consistId && { consistId: s.consistId }), ...(s.ground && !s.duty && viaTainan() && { ground: true }),
+          ...(s.consistId && { consistId: s.consistId }), ...(s.ground && !s.duty && viaTainan() && { ground: true }), ...(!s.service && stopsFor()),
           ...(s.duty && { duty: s.duty, span: s.duty.span, assist: 'real', simple: s.simple, events: false }),
         };
       }
@@ -329,7 +330,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
       s.dir = dir;
       const last = dir.stations.length - 1;
       s.fromStop = Math.min(fromStop, last - 1);
-      s.toStop = Math.min(last, s.fromStop + SHORT_RUN);
+      s.toStop = null;                                      // 選了車才知道停哪些站
       s.vehicleId = null;
       s.consistId = null;
       s.service = null;
@@ -338,11 +339,43 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
       else go('vehicles');
     }
 
+    // ── 停哪些站 ──
+    // 這款車平常停的站名；每站都停的是 null，貨車中途不停是空的
+    const haltsOf = (v, dir, set) => v ? usualHalts(data.halts, withConsist(v, set), dir.id, dir.stations) : null;
+    const carNow = () => ownOf(s.vehicleId) ?? data.byId(s.vehicleId);
+    // 現在選的停法會停的站名，null 是每站都停。題目照它寫好的，沒寫就照平常的停法
+    function calling() {
+      const usual = haltsOf(carNow(), s.dir, s.task?.config.consistId ?? s.consistId), how = s.task ? s.task.config.stops ?? 'usual' : s.stopping;
+      return Array.isArray(how) ? how : { usual, all: null, none: [], pick: [...s.picks ?? []] }[how];
+    }
+    /** 這一趟停在第幾站 */
+    const callsNow = () => s.service ? s.service.legs.filter(l => l.dirId === s.dir.id && l.legIndex >= s.fromStop && l.legIndex < s.toStop && (l.stops || l.legIndex + 1 === s.toStop)).map(l => l.legIndex + 1)
+      : callsAt(s.dir.stations, calling(), s.fromStop, s.toStop);
+    /** 交給 buildRun() 的 stops：照平常的停法就不寫 */
+    function stopsFor() {
+      const st = s.dir.stations, how = s.stopping;
+      return how === 'usual' ? {} : { stops: how === 'pick' ? st.slice(s.fromStop + 1, s.toStop).map(x => x.name).filter(x => s.picks.has(x)) : how };
+    }
+    // 可以在哪幾站收尾：不是每站都停的車，收在它平常會停的站
+    const endings = (list, dir, from) => endsAt(dir.stations, list?.length ? list : null, from);
+    // 先替他選好的那一段：每站都停的車開三站；自強號、高鐵一站就很遠，一到三站，夠遠就好
+    function shortRun(v, dir, set, from) {
+      const list = haltsOf(v, dir, set), last = endings(list, dir, from), far = v.vmaxKmh / 10;
+      const n = list?.length ? last.findIndex(i => kmOf(dir, from, i) >= far) + 1 || SHORT_RUN : SHORT_RUN;
+      return Math.min(n, SHORT_RUN, last.length);
+    }
+
     const usualSet = (v, dir) => { const sets = data.consists(v, dir.id); return (sets?.find(c => c.default) ?? sets?.[0])?.id ?? null; };
-    function useVehicle(v) {
+    function useVehicle(v, to = null) {
       drop();
       s.vehicleId = v.id;
       s.consistId = usualSet(v, s.dir);
+      Object.assign(s, { stopping: 'usual', picks: null });
+      // 換了車，收尾的站也要是它會停的
+      if (s.mode === 'free' && !s.scene) {
+        const last = endings(haltsOf(v, s.dir, s.consistId), s.dir, s.fromStop);
+        s.toStop = to ?? (s.toStop === null ? last[shortRun(v, s.dir, s.consistId, s.fromStop) - 1] : last.find(i => i >= s.toStop) ?? last.at(-1));
+      }
       s.vehicles = { ...s.vehicles, [s.line.key]: v.id };
       if (s.scene) return toScene();
       go('depart');
@@ -400,7 +433,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
       const { line, dir, vehicle, fromStop, toStop, consistId, service, duty } = pick;
       const { time, weather, events, assist, simple, date } = s;
       s.beforePick = { time, weather, events, assist, simple, date };
-      Object.assign(s, { line, dir, vehicleId: vehicle.id, fromStop, toStop, consistId, service: null, mode: 'free',
+      Object.assign(s, { line, dir, vehicleId: vehicle.id, fromStop, toStop, consistId, service: null, mode: 'free', stopping: 'usual', picks: null,
         assist: duty ? 'real' : level, time: 'day', weather: 'clear', simple: false, events: false, date: now.date });
       if (duty) {
         const before = { mode: 'free', service: null, fromStop, toStop, vehicleId: vehicle.id, consistId, date: now.date };
@@ -443,7 +476,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
 
     // ── 自由模式：挑情境 → 看規則、換路線換車 → 出發 ──
     const book = createBook();
-    const allowed = (v, dir) => v && (s.scene?.any || !v.free && data.status(v, dir.id));   // 雪橇沒有速限、不看號誌，不進情境；一直開什麼車都行
+    const allowed = (v, dir) => v && (s.scene?.any || !v.free && data.status(v, dir.id) && !(s.scene?.local && patternOf(v)));   // 雪橇沒有速限、不看號誌，不進情境；被追的慢車每站都停；一直開什麼車都行
     const pool = () => s.scene ? [...data.vehicles, ...SCENE_ONLY] : data.vehicles;   // 還沒載客的新車只有自由模式挑得到
     const carOn = (line, dir) => {
       const all = unlocked(progress), fits = v => allowed(v, dir) && all.open(v.id), last = data.byId(s.vehicles[line.key] ?? null);
@@ -504,7 +537,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
       const over = h('button', { type: 'button', class: 'dm-back', onclick: () => { if (over.dataset.sure) { s.anew = true; s.ring = null; toRing(); render(); window.scrollTo(0, 0); } else { over.dataset.sure = 1; over.textContent = t('ring.sure'); } } }, t('ring.over'));
       const leave = () => { book.set('ring', 'now', state); close({
         mode: 'free', free: 'ring', ring: state, dirId: dir.id, fromStop: s.fromStop, toStop: s.toStop, vehicleId: vehicle.id, consistId: s.consistId, service: null, date: now.date, startSec: startSec(),
-        weather: 'auto', assist: s.level ?? 'easy', simple: true, events: false, ...(!s.halts && { stops: part.stops.filter(x => names.includes(x)) }),
+        weather: 'auto', assist: s.level ?? 'easy', simple: true, events: false, stops: s.halts ? 'all' : part.stops.filter(x => names.includes(x)),
       }); };
       return [
         header(t('ring.t'), null, t('free.tag')),
@@ -562,11 +595,12 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
       if (s.scene.id === 'ring') return viewRing();
       if (s.scene.any) return viewRoam();
       const { scene, line, dir } = s, { id } = scene, vehicle = data.byId(s.vehicleId), last = dir.stations.length - 1, record = book.get(id, dir.id);
+      const plain = !haltsOf(vehicle, dir, s.consistId)?.length, stopping = !scene.halt || s.cruise === 'usual' && plain ? 'all' : s.cruise;   // 一格電、慢車快跑的規則都是每站停
       const start = h('select', { onchange: e => { s.fromStop = +e.target.value; render(); } }, dir.stations.slice(0, last).map((st, i) => h('option', { value: String(i) }, stationName(st.name))));
       start.value = String(s.fromStop);
       const leave = () => close({
         mode: 'free', free: id, dirId: dir.id, fromStop: s.fromStop, toStop: s.toStop, vehicleId: vehicle.id, consistId: s.consistId, service: null, date: now.date, startSec: startSec(),
-        weather: 'auto', assist: s.level ?? 'easy', simple: true, events: false, ...(scene.halt && !s.halts && { stops: 'none' }),
+        weather: 'auto', assist: s.level ?? 'easy', simple: true, events: false, ...(stopping !== 'usual' && { stops: stopping }),
       });
       return [
         header(t(`${id}.t`), null, t('free.tag')),
@@ -578,7 +612,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
           record && h('p', null, t(`${id}.best`, { n: record.n, km: km(record.m / 1000) }))),
         h('div', { class: 'dm-acts dm-swap' }, h('button', { type: 'button', class: 'dm-back', 'data-act': 'line', onclick: () => { s.query = ''; go('lines'); } }, t('free.line')), h('button', { type: 'button', class: 'dm-back', 'data-act': 'car', onclick: () => go('vehicles') }, t('free.car'))),
         ), h('div', null, h('label', { class: 'dm-date' }, h('span', null, t('menu.from')), start),
-        scene.halt && choice('cruise.halt', [[false, t('cruise.none')], [true, t('cruise.all')]], !!s.halts, v => { s.halts = v; }),
+        scene.halt && choice('cruise.halt', [['none', t('cruise.none')], !plain && ['usual', t('menu.stops.usual')], ['all', t('cruise.all')]].filter(Boolean), stopping, v => { s.cruise = v; }),
         levels(scene))),
         h('div', { class: 'dm-bar' }, h('button', { type: 'button', class: 'dm-go', id: 'menuGo', disabled: !vehicle, onclick: leave }, t('menu.ready'))),
       ];
@@ -607,19 +641,21 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
 
     // 試開哪裡：一段大約 2.5 公里（慢的車近一點），兩三分鐘就到。選好的那一段太長就換同一條線別段，還是太長就換這款車真的在跑的線，條件要去哪幾條就先挑那幾條，試開完數字才會動
     function trialAt({ v, spot, here }) {
-      const want = Math.min(2500, v.vmaxKmh * 50), off = (dir, i) => Math.abs(Math.abs(dir.stations[i + 1].s - dir.stations[i].s) - want);
-      const near = dir => dir.stations.slice(1).reduce((a, _, i) => (off(dir, i) < off(dir, a) ? i : a), 0);
-      if (here && data.status(v, spot.dir.id)) for (const from of [spot.fromStop, near(spot.dir)]) if (off(spot.dir, from) <= want) return { line: spot.line, dir: spot.dir, from };
+      const want = Math.min(2500, v.vmaxKmh * 50), off = (dir, [a, b]) => Math.abs(kmOf(dir, a, b) * 1000 - want);
+      // 從一個會停的站開到下一個會停的站，中間通過
+      const hops = dir => { const names = haltsOf(v, dir, usualSet(v, dir)), at = dir.stations.map((_, i) => i).filter(i => !names?.length || names.includes(dir.stations[i].name)); return at.slice(1).map((b, k) => [at[k], b]); };
+      const near = dir => hops(dir).reduce((a, x) => (a && off(dir, a) <= off(dir, x) ? a : x), null);
+      if (here && data.status(v, spot.dir.id)) for (const hop of [hops(spot.dir).find(([a]) => a === spot.fromStop), near(spot.dir)]) if (hop && off(spot.dir, hop) <= want) return { line: spot.line, dir: spot.dir, hop };
       const group = GROUPS.find(g => g.id === GROUP[v.id]), on = group.cars.find(([, id]) => id === v.id)[2] ?? group.on;
       const rank = l => { const how = data.status(v, l.dirs[0].id); return how ? 1 + (how === 'real') + 2 * !!on?.test(l.dirs[0].id.replace(/-[ab]$/, '')) : 0; };
       const line = data.lines.reduce((a, l) => (rank(l) > rank(a) ? l : a)), [dir] = line.dirs;
-      return { line, dir, from: near(dir) };
+      return { line, dir, hop: near(dir) ?? [0, 1] };
     }
     function viewLocked() {
-      const all = unlocked(progress), { v } = s.locked, { group, need, have } = goalOf(all, v.id), { line, dir, from } = trialAt(s.locked);
+      const all = unlocked(progress), { v } = s.locked, { group, need, have } = goalOf(all, v.id), { line, dir, hop: [from, to] } = trialAt(s.locked);
       const next = suggest(group, progress, { lines: data.lines, today: now.date, id: v.id }), tomorrow = next === 'daily' && progress.task(today.key)?.won;
       const tryOut = () => close({
-        mode: 'free', trial: true, dirId: dir.id, fromStop: from, toStop: from + 1, vehicleId: v.id, consistId: usualSet(v, dir), service: null, date: s.date, startSec: startSec(),
+        mode: 'free', trial: true, dirId: dir.id, fromStop: from, toStop: to, vehicleId: v.id, consistId: usualSet(v, dir), service: null, date: s.date, startSec: startSec(),
         weather: 'auto', assist: 'easy', simple: true, events: false,
       });
       const other = e => {
@@ -635,7 +671,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
         h('section', { class: 'dm-hard' }, h('h2', null, bits(goalWords(group, 'how', need, v.id))), h('p', { class: 'dm-count' }, bits(goalWords(group, 'now', have, v.id))),
           group === 'loco' && !data.byId(next.vehicleId)?.loco && h('p', null, bits(t('unlock.loco.first', { left: goalWords('express', 'left', goalOf(all, 'e200').left, 'e200') })))),
         h('button', { type: 'button', class: 'dm-quick', onclick: tryOut }, h('b', null, t('locked.try')),
-          h('span', null, `${lineName(line.name)}・${stationName(dir.stations[from].name)} → ${stationName(dir.stations[from + 1].name)}`)),
+          h('span', null, `${lineName(line.name)}・${stationName(dir.stations[from].name)} → ${stationName(dir.stations[to].name)}`)),
         tomorrow ? h('p', { class: 'dm-note dm-mid' }, t('locked.tomorrow'))
           : h('button', { type: 'button', class: 'dm-back dm-other', onclick: other }, h('span', { role: 'status' }, t(next === 'daily' ? 'locked.daily' : 'locked.other'))),
         h('button', { type: 'button', class: 'dm-back dm-other', onclick: () => go('account') }, t('account.locked')),
@@ -706,7 +742,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
       const rank = v => 4 * (v.id === s.vehicles[s.line.key]) + 2 * (real(v) || !!v.sceneOnly) + (v.active !== false);
       const ready = pool().filter(v => all.open(v.id) && (s.scene ? allowed(v, s.dir) : data.status(v, s.dir.id))).sort((a, b) => rank(b) - rank(a)).filter((v, i) => real(v) || i < 2);
       const soon = v => all.order.indexOf(v.id) + 1 || VEHICLES.length;      // 最快拿得到的在前
-      const later = data.vehicles.filter(v => real(v) && !all.open(v.id)).sort((a, b) => soon(a) - soon(b));
+      const later = data.vehicles.filter(v => real(v) && !all.open(v.id) && (!s.scene || allowed(v, s.dir))).sort((a, b) => soon(a) - soon(b));
       // 自製列車排最前面，這條線上次開的那列在第一個；這條線開不了的跟手上其他的車放一起
       const here = v => (s.scene ? allowed(v, s.dir) : data.status(v, s.dir.id)), built = own.filter(here).sort((a, b) => (b.id === s.vehicles[s.line.key]) - (a.id === s.vehicles[s.line.key]));
       const rest = [...s.scene ? [] : own.filter(v => !here(v)), ...pool()].filter(v => !ready.includes(v) && !later.includes(v) && (!s.scene || allowed(v, s.dir))), fresh = progress.data().cars;
@@ -746,6 +782,20 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
         note && h('p', { class: 'dm-note' }, note));
     }
 
+    // 中途停哪些站：平常的停法、每站都停、中途不停，或一站一站自己點
+    function stopChoice(usual) {
+      const { dir } = s, between = dir.stations.slice(s.fromStop + 1, s.toStop), value = s.stopping !== 'usual' || usual?.length ? s.stopping : usual ? 'none' : 'all';
+      const name = x => stationName(x.name), calls = callsNow().slice(0, -1).map(i => dir.stations[i]);
+      return h('div', { class: 'dm-stops' },
+        choice('menu.stopping', [usual?.length && 'usual', 'all', 'none', 'pick'].filter(Boolean).map(k => [k, t(`menu.stops.${k}`)]), value, k => {
+          if (k === 'pick' && s.stopping !== 'pick') { const now = calling(); s.picks = new Set(dir.stations.filter(x => !now || now.includes(x.name)).map(x => x.name)); }   // 從現在的停法開始改
+          s.stopping = k;
+        }, value === 'usual' && (calls.length ? t('menu.stops.at', { names: calls.map(name).join(/zh|ja/.test(lang) ? '、' : ', ') }) : t('menu.stops.through'))),
+        value === 'pick' && h('div', { class: 'dm-seg dm-picks', role: 'group', 'aria-label': t('menu.stops.pick') }, between.map(x => h('button', {
+          type: 'button', 'data-stop': x.name, 'aria-pressed': String(s.picks.has(x.name)), onclick: () => { if (!s.picks.delete(x.name)) s.picks.add(x.name); render(); },
+        }, name(x)))));
+    }
+
     function viewDepart() {
       const { dir, line } = s;
       const last = dir.stations.length - 1;
@@ -761,9 +811,10 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
       // 照班次開的可以改從半路的停靠站上車；後面的停靠與終點照舊
       const starts = s.service && !s.task && !s.duty ? data.services.startsOf(s.service, dir.id).filter(i => i < s.toStop) : [];
       const boardAt = i => { s.fromStop = i; s.time = s.service.legs.find(l => l.dirId === dir.id && l.legIndex === i).dep; };
-      const lengths = [[SHORT_RUN, 3], [8, 8], [last, 'all']]
-        .filter(([n], i) => i === 2 || n < last - s.fromStop)
-        .map(([n, key]) => [String(Math.min(last, s.fromStop + n)), key === 'all' ? t('menu.whole') : t('menu.stops', { n })]);
+      // 照平常停的車，「3 站」是它停的三站；改成每站都停或不停，就照路線上的站數
+      const usual = fixed ? null : haltsOf(vehicle, dir, s.consistId), until = fixed ? [] : endings(s.stopping === 'usual' ? usual : null, dir, s.fromStop);
+      const lengths = fixed ? [] : [...new Set([usual?.length && s.stopping === 'usual' ? shortRun(vehicle, dir, s.consistId, s.fromStop) : SHORT_RUN, SHORT_RUN, 8])].filter(n => n < until.length).map(n => [until[n - 1], t('menu.stops', { n })]).concat([[last, t('menu.whole')]]);
+      const calls = callsNow(), passed = s.toStop - s.fromStop - calls.length;
       const advanced = !s.task && h('details', { class: 'dm-more', open: s.advanced, ontoggle: e => { s.advanced = e.target.open; } },
         h('summary', null, t('menu.advanced')),
         !fixed && h('div', { class: 'dm-pair' },
@@ -787,7 +838,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
         heading(line, dir, vehicle && vehicleName(vehicle)),
         h('div', { class: 'dm-ticket', color: line.color }, picture(vehicle, dir.id),
           ends(dir.stations[s.fromStop].name, dir.stations[s.toStop].name),
-          h('p', null, `${t('menu.stops', { n: s.toStop - s.fromStop })}・${km(kmOf(dir, s.fromStop, s.toStop))} km${s.service ? `・${serviceLabel(s.service, s.fromStop)}${s.service.estimated ? `・${t('menu.estimated')}` : ''}` : ''}${s.task?.sec ? `・${t('intro.about', { n: Math.round(s.task.sec / 60) })}` : ''}`)),
+          h('p', null, `${passed > 0 ? t('menu.passing', { n: calls.length, m: passed }) : t('menu.stops', { n: calls.length })}・${km(kmOf(dir, s.fromStop, s.toStop))} km${s.service ? `・${serviceLabel(s.service, s.fromStop)}${s.service.estimated ? `・${t('menu.estimated')}` : ''}` : ''}${s.task?.sec ? `・${t('intro.about', { n: Math.round(s.task.sec / 60) })}` : ''}`)),
         s.duty && dutyBrief(s.duty, () => go('duty')),
         s.task?.key && sends(s.task),
         s.task && (s.task.key ? explain(s.task) : h('p', { class: 'dm-brief' }, brief(`${s.mode}.${s.task.id}.d`))),
@@ -797,8 +848,9 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
         s.task?.key && yesterdayLine(s.task),
         s.task?.goals?.length > 0 && s.task.key && !HARD.test(s.task.kind) && h('section', null, h('h2', null, t('today.goals')), h('ul', { class: 'dm-rules' }, s.task.goals.map(g => h('li', null, goalText(g))))),
         !fixed && lengths.length > 1 && h('div', { class: 'dm-seg dm-lengths' }, lengths.map(([end, text]) => h('button', {
-          type: 'button', 'aria-pressed': String(+end === s.toStop), onclick: () => { s.toStop = +end; render(); },
+          type: 'button', 'aria-pressed': String(end === s.toStop), onclick: () => { s.toStop = end; render(); },
         }, text))),
+        !fixed && !santa && s.toStop - s.fromStop > 1 && stopChoice(usual),
         !s.task && !s.duty && viaTainan() && choice('menu.tainan', [[false, t('menu.tainan.now')], [true, t('menu.tainan.ground')]], s.ground, v => { s.ground = v; }, t('menu.tainan.note')),
         advanced,
         h('div', { class: 'dm-bar' }, s.task?.key && raceChoice(s.task), h('button', { type: 'button', class: 'dm-go', id: 'menuGo', onclick: finish }, t('menu.ready'))),
@@ -1053,7 +1105,11 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
       const a = +q.get('from'), b = +q.get('to');
       if (!dir || !car || car.sceneOnly || !data.status(car, dir.id) || !(a >= 0 && b > a && b < dir.stations.length)) return;
       Object.assign(s, { mode: 'free', line, dir, fromStop: a, toStop: b });
-      useVehicle(car);
+      const stops = q.get('stops'), picks = stops?.split('.').map(i => dir.stations[+i]?.name).filter(Boolean);
+      useVehicle(car, b);
+      if (/^(all|none)$/.test(stops)) s.stopping = stops;
+      else if (stops !== null && stops !== undefined) Object.assign(s, { stopping: 'pick', picks: new Set(picks) });
+      if (stops) render();
     }
     // 開完了，或開到一半離開：回到進來的那份清單，停在剛才那一題。open 是直接翻開那一題
     if (from?.shelf) {

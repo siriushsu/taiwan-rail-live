@@ -231,7 +231,7 @@ ok('M5 灑水 1% 加 1 秒', cost('water', { marks: [[0, 100]], spill: 50 }) ===
   const { network, buildRun } = await import('../drive/core/services.js'), { byId, lineStatus } = await import('../drive/data/vehicles.js'), { dirs } = await network(), off = [];
   for (const board of [FIRSTWEEK, ...boards]) {
     const { dir, from, to, car, vmax, n, m, sec } = topic(board), s = dirs.get(dir)?.stations, run = await buildRun(weekly(board).config);
-    if (!s || s[from[0]].name !== from[1] || s[to[0]].name !== to[1] || n !== to[0] - from[0] || Math.abs(Math.abs(s[to[0]].s - s[from[0]].s) - m) > 5 || Math.abs(run.arr - run.dep - sec) > 1 || byId(car)?.vmaxKmh !== vmax || lineStatus(byId(car), dir) !== 'real') off.push([board, dir, run.arr - run.dep, sec]);
+    if (!s || s[from[0]].name !== from[1] || s[to[0]].name !== to[1] || n !== run.legs.filter((l) => l.stops).length || Math.abs(Math.abs(s[to[0]].s - s[from[0]].s) - m) > 5 || Math.abs(run.arr - run.dep - sec) > 1 || byId(car)?.vmaxKmh !== vmax || lineStatus(byId(car), dir) !== 'real') off.push([board, dir, run.arr - run.dep, sec]);
   }
   globalThis.fetch = real;
   ok('L12 題庫的站、車、全長、表定秒數跟線路資料一致', off.length === 0, off);

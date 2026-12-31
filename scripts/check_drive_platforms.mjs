@@ -116,6 +116,7 @@ function open(url, plan, { lineEnds = false } = {}) {
   };
   const { row } = line(id);
   run(read('ride/runtime/modules/signals/crossovers.js'), 'crossovers');
+  if (/^(mrt|krtc-K|tymc)/.test(id)) run(read('ride/runtime/modules/tunnel/metro.js'), 'metro-tunnel');
   run(pack(`ride/${dir}packs/${routes[key].pack}.js`), 'pack');
   if (w.stop90 && 'own' in w.stop90) w.stop90.own = plan?.len;   // 同 c15m-ride.mjs 的 install()
   const K = w.pack90, legs = plan ? compilers[dir](plan, w.catalog, new URLSearchParams(w.location.search)).legs : row.stations.slice(1).map((_, leg) => ({ line: id, leg }));

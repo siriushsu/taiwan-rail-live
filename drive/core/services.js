@@ -10,6 +10,7 @@ import { vehicleOf } from './consist.js';
 import { createTrain, curveDrag } from './physics.js';
 import { loadTrack } from './track.js';
 import { createBlocks } from './signals.js';
+import { loadHalts, usualHalts } from './halts.js';
 import { pace as loosely, route as roam } from './roam.js';
 
 const ROOT = new URL('../../', import.meta.url);
@@ -445,11 +446,13 @@ async function freeLegs(config, vehicle) {
     ? st.slice(a, b).map((s, k) => ({ dirId: id, legIndex: a + k, from: s.name, to: st[a + k + 1].name }))
     : await route(system, nameOf(config.fromStop, 0), nameOf(config.toStop, -1));
 
-  let halts = Array.isArray(config.stops) ? config.stops.map(s => known(system, s)) : config.stops === 'none' ? [] : null;
-  if (!config.stops && vehicle.id === EXPRESS) {   // 直達車照當天班表的停站
-    halts = (await listServices({ dirId: id, date: config.date })).filter(s => s.vehicleId === EXPRESS).flatMap(s => s.legs.filter(l => l.stops).map(l => l.to));
-  }
-  return path.map(({ dirId, legIndex, from, to }, i) => ({ dirId, legIndex, from, to, stops: i === path.length - 1 || !halts || halts.includes(to) }));
+  // 這款車平常停哪些站，照線分；每站都停的是 null（halts.js）
+  const [{ dirs }, book] = await Promise.all([network(), loadHalts()]), usual = {};
+  for (const l of path) if (!(l.dirId in usual)) usual[l.dirId] = usualHalts(book, vehicle, l.dirId, dirs.get(l.dirId).stations);
+  // stops：'all' 每站都停、'none' 中途不停、站名清單就停那幾站；沒說就照平常的停法
+  const list = config.stops === 'none' ? [] : Array.isArray(config.stops) ? config.stops.map(s => known(system, s)) : null;
+  const calls = l => config.stops === 'all' || (list ?? usual[l.dirId] ?? [l.to]).includes(l.to);
+  return { usual, legs: path.map((l, i) => ({ dirId: l.dirId, legIndex: l.legIndex, from: l.from, to: l.to, stops: i === path.length - 1 || calls(l) })) };
 }
 
 // 林鐵本線在分道停車換向，車窗也在那裡換線；第一、二分道之間和直通的神木線是倒著開
@@ -499,7 +502,7 @@ export async function buildRun(config) {
     const { legs, next, lap } = await wander(config, vehicle);
     return { mode: config.mode, date: config.date || today(), vehicleId: vehicle.id, serviceId: null, no: '', type: '', legs, dep: legs[0].dep, arr: legs.at(-1).arr, retimed: 0, wait: 0, next, lap };
   }
-  let legs;
+  let legs, usual = null;
   if (service) {
     const find = i => service.legs.findIndex(l => l.dirId === id && l.legIndex === i);
     const from = find(config.fromStop ?? service.fromStop), to = config.toStop ?? service.toStop;
@@ -509,13 +512,13 @@ export async function buildRun(config) {
     legs = service.legs.slice(from, end);
     legs[legs.length - 1] = { ...legs.at(-1), stops: true };
     if (service.loose) legs = legs.map(({ dep, arr, ...leg }) => leg);
-  } else legs = await freeLegs(config, vehicle);
+  } else ({ legs, usual } = await freeLegs(config, vehicle));
   if (systemOf(id) === 'afr') legs = zigzag(legs);
   legs = await retime(legs, vehicle, legs[0].dep ?? config.startSec);
   const run = {
     mode: config.mode, date: config.date || today(), vehicleId: vehicle.id,
     serviceId: service?.id ?? null, no: service?.no ?? '', type: service?.type ?? '',
-    legs, dep: legs[0].dep, arr: legs.at(-1).arr, retimed: legs.filter(l => l.retimed).length,
+    legs, usual, dep: legs[0].dep, arr: legs.at(-1).arr, retimed: legs.filter(l => l.retimed).length,
   };
   // 挑戰：從那天真的開出去的時刻開始，前面不通就在現場等
   if (config.duty) return { ...run, duty: config.duty.date, begin: Math.max(run.dep, legs[0].real[0]) };

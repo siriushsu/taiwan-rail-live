@@ -1,5 +1,6 @@
 // 任務＝路線＋車種＋天氣＋時刻＋目標。劇本、門檻、區段位置除另行註明外都是遊戲設定。
 // 新增任務：在 MISSIONS 加一筆，並在 i18n/lessons.js 加 'mission.<id>.t' 與 '.d'。
+// 停站照車種平常的停法（halts.js），起訖站要挑這款車真的會停的（scripts/check_drive_halts.mjs 會對）；拉貨車的中途不停。
 //
 // 區段 zone：{from:'站', s:[起,迄]} 自該站出發後的公尺；{to:'站', left:n} 進該站前 n 公尺。
 // 目標 k：stop{m} onTime{sec} max{kmh} limit reach{kmh} smooth{n} slips{n} noEmergency noPenalty
@@ -32,11 +33,11 @@ const leaving = (from, a, b) => ({ from, s: [a, b] });
 const nearing = (to, left) => ({ to, left });
 
 function M(id, system, dirId, fromStop, toStop, vehicleId, goals, opt = {}) {
-  const { weather = FINE, startSec = H(10), mode = 'mission', fun = false, assist = fun ? 'easy' : 'standard' } = opt;
+  const { weather = FINE, startSec = H(10), mode = 'mission', fun = false, assist = fun ? 'easy' : 'standard', consistId } = opt;
   return {
     id, system, goals, ...(fun && { fun }),
     config: { mode: 'mission', dirId, fromStop, toStop, vehicleId, service: null, date: opt.date ?? null,
-      startSec, weather, assist, simple: fun, timed: mode === 'service' },
+      startSec, weather, assist, simple: fun, timed: mode === 'service', ...(consistId && { consistId }) },
   };
 }
 const timed = { mode: 'service' };
@@ -50,14 +51,14 @@ export const MISSIONS = [
     [{ k: 'hold', sec: 60 }, stop(2), smooth(3), noPen], { weather: FOG, startSec: H(7, 32) }),
   M('taitung-dawn', 'tra', 'tra-taitung-a', '臺東', '鹿野', 'emu3000',
     [onTime(30), stop(2), smooth(3)], { startSec: H(6, 10), ...timed }),
-  M('beihui-rain', 'tra', 'tra-north-link-b', '蘇澳新', '南澳', 'temu1000',
+  M('beihui-rain', 'tra', 'tra-north-link-b', '蘇澳新', '南澳', 'temu2000',
     [max(90), stop(3), slips(2), noEB], { weather: HEAVY, startSec: H(15) }),
   M('mountain-climb', 'tra', 'tra-mountain-a', '銅鑼', '泰安', 'e500',
-    [reach(70), slips(2), stop(3), noEB], { weather: CLOUD }),
+    [reach(70), slips(2), stop(3), noEB], { weather: CLOUD, consistId: 'bh35-14' }),
   // 新馬彎道普悠瑪 75 km/h 有官方出處；區段前後範圍是遊戲設定
-  M('xinma-curve', 'tra', 'tra-yilan-a', '蘇澳新', '冬山', 'temu2000',
+  M('xinma-curve', 'tra', 'tra-yilan-a', '蘇澳新', '羅東', 'temu2000',
     [zone(nearing('新馬', 500), { kmh: 75 }), zone(leaving('新馬', 0, 400), { kmh: 75 }), stop(2), noPen]),
-  M('southlink-tunnel', 'tra', 'tra-south-link-a', '枋山', '大武', 'emu3000',
+  M('southlink-tunnel', 'tra', 'tra-south-link-a', '大武', '金崙', 'emu3000',
     [{ k: 'tunnelHorn' }, max(110), stop(2), smooth(3)], { startSec: H(16, 30) }),
   M('neutral-section', 'tra', 'tra-coast-a', '竹南', '大山', 'emu900',
     [zone(leaving('竹南', 1500, 1750), { power0: true }), stop(2), noEB]),
@@ -121,7 +122,7 @@ export const MISSIONS = [
     [greet(3), stop(3)], fun({ weather: CLOUD, startSec: H(7) })),
   M('fun-shifen', 'tra', 'tra-pingxi-a', '十分', '望古', 'dr1000',
     [zone(leaving('十分', 0, 250), { kmh: 20, horn: true }), stop(3)], fun({ startSec: H(11) })),
-  M('fun-duoliang', 'tra', 'tra-south-link-a', '瀧溪', '金崙', 'dr3100',
+  M('fun-duoliang', 'tra', 'tra-south-link-a', '瀧溪', '金崙', 'emu900',
     [zone(leaving('瀧溪', 4200, 4700), { kmh: 60 }), cup(7), stop(3)], fun({ startSec: H(9, 30) })),
   M('fun-neiwan', 'tra', 'tra-neiwan-a', '竹東', '九讚頭', 'dr1000',
     [greet(2), stop(3)], fun({ startSec: H(15) })),
@@ -129,9 +130,9 @@ export const MISSIONS = [
     [greet(2), slow('x2029-26008', 15), stop(4)], fun({ weather: CLOUD })),
   M('fun-tram', 'lrt', 'krtc-C-a', '凱旋中華', '高雄展覽館', 'caf',
     [greet(2), stop(4)], fun({ startSec: H(17, 30) })),
-  M('fun-sleigh', 'tra', 'tra-taitung-a', '關山', '海端', 'emu3000',
+  M('fun-sleigh', 'tra', 'tra-taitung-a', '關山', '池上', 'emu3000',
     [greet(4), cup(7), stop(3)], fun({ date: '2026-12-25', startSec: H(19) })),
-  M('fun-milktea', 'tra', 'tra-south-link-a', '知本', '康樂', 'emu3000',
+  M('fun-milktea', 'tra', 'tra-south-link-a', '知本', '臺東', 'emu3000',
     [cup(8), stop(3)], fun({ startSec: H(14) })),
   M('fun-sleepers', 'tra', 'tra-west-south-a', '臺南', '保安', 'emu900',
     [cup(9), stop(3), noEB], fun({ startSec: H(23, 40) })),

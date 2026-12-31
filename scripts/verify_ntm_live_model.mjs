@@ -15,6 +15,13 @@ const mutations={
   terminalRunIn:['step*(end.progress-old)>1e-8','false'],
   trunkSwitch:['const onTrunk=','const onTrunk=false&&'],
   trunkConfirm:['previous.lines?.[car]===obs.lineId','true'],
+  hold:['hold(trains,at,now);',''],
+  holdLimit:['HOLD = 600','HOLD = 6000'],
+  berths:['BERTHS = 2','BERTHS = 9'],
+  passed:['trains.delete(car);continue;',''],
+  relocate:['if(!joins && (!stale || arriving))continue;','if(!joins)continue;'],
+  staleTrunk:['(stale || previous.lines','(previous.lines'],
+  arriving:['(!stale || arriving)','(!stale)'],
   pendingFreshness:['const atOrigin=obs.si===(obs.dir>0?0:ROUTES[obs.lineId].codes.length-1);','const atOrigin=false;'],
 };
 const ctx={};
@@ -64,11 +71,13 @@ test('同批快取、倒序封包不能續命或改軌跡',()=>{
   assert.equal(api.update(m,'ankeng',packet('K',3,1,100),at-1,at+20),false);
   assert.equal(JSON.stringify(m),before);
 });
-test('過期及未來封包拒收；個別列車不靠其他列車更新而續命',()=>{
+test('過期及未來封包拒收；官方這批沒列到的車照原軌跡繼續開，不冒充剛更新',()=>{
   for(const time of [at-151,at+6,NaN])assert.equal(api.update({},'ankeng',packet('K',4,1,60),time,at),false);
   const m={};api.update(m,'ankeng',packet('K',4,1,60),at,at);
   api.update(m,'ankeng',packet('K',5,1,60,'213'),at+100,at+100);
-  assert(!api.system(m,'ankeng',at+151).trains.some(t=>t.publicLabel==='212'));
+  const t=api.system(m,'ankeng',at+151).trains.find(t=>t.publicLabel==='212');
+  assert(t,'缺訊不刪車');assert.equal(t.sourceAt,at);assert.notEqual(t.nextCall.basis,'official');
+  assert(api.sample(t,at+151)>4);
 });
 test('同車短暫漏列仍維持原身分與軌跡',()=>{
   const m={};api.update(m,'ankeng',packet('K',4,1,60),at,at);
@@ -92,9 +101,9 @@ test('起點倒數不是發車指令，待發車沒有虛構的後續到站事�
 });
 test('凍結正倒數不能藉名冊逾期重新冒充新車',()=>{
   const m={};for(const offset of [0,55,110,165,220])api.update(m,'ankeng',packet('K',4,1,100),at+offset,at+offset);
-  assert.equal(api.system(m,'ankeng',at+220).trains.length,0);
+  assert.equal(get(m,'ankeng',at+220).sourceAt,at,'凍結的倒數不算新資料');
   api.update(m,'ankeng',packet('K',4,1,99),at+221,at+221);
-  assert.equal(api.system(m,'ankeng',at+221).trains.length,1);
+  assert.equal(get(m,'ankeng',at+221).sourceAt,at+221);
 });
 test('起點非零秒值反覆回報仍是待發，不可當行車倒數凍結而丟失車號',()=>{
   for(const line of ['V','VB','K'])for(const dir of [1,-1])for(const seconds of [2,4,180]){
@@ -160,7 +169,7 @@ test('官方時間不從接收時刻重算，也不因凍結或矛盾資料續�
   assert.equal(get(m,'ankeng',at+50).sourceCall.sourceAt,at);
   api.update(m,'ankeng',packet('K',4,-1,40),at+60,at+60);
   assert.equal(get(m,'ankeng',at+60).sourceCall.sourceAt,at);
-  assert.equal(api.system(m,'ankeng',at+151).trains.length,0);
+  assert.equal(get(m,'ankeng',at+151).sourceAt,at);
 });
 test('終點保留至資料逾期；跳過待發批次也可在同站折返',()=>{
   const m={};api.update(m,'ankeng',packet('K',8,1,0),at,at);
@@ -213,6 +222,61 @@ test('共線段上官方連兩批改報另一條線：同一台車原地接著�
   const m={};api.update(m,'danhai',packet('V',9,1,40,'110'),at,at);
   for(const offset of [20,40])api.update(m,'danhai',packet('VB',9,1,40,'110'),at+offset,at+offset);
   assert.equal(get(m,'danhai',at+40).lineId,'V','V10 與 V28 不是同一站');
+});
+// 2026-12-31 起：官方暫時沒列的車不收（當天下午實錄，到終點後不見又冒出來淡海 75 次、安坑 48 次）。
+const empty={danhai:{gpsData:[{},{},{},{},{},{}]},ankeng:{gpsData:[{},{}]}};
+const quiet=(m,feed,from,to)=>{for(let t=from;t<=to;t+=55)api.update(m,feed,empty[feed],t,t);};
+test('到終點後官方沒列：留在月台等，列成下一班就同一台接著開；等太久才收',()=>{
+  for(const [line,si,dir]of [['V',0,-1],['VB',0,-1],['V',10,1],['VB',11,1],['K',0,-1],['K',8,1]]){
+    const feed=api.ROUTES[line].feed,m={},id=`${line}${dir}`;
+    api.update(m,feed,packet(line,si,dir,0),at,at);quiet(m,feed,at+55,at+495);
+    for(let t=at+5;t<=at+495;t+=5)assert.equal(api.sample(m.feeds[feed].trains[0],t),si,id+'：要一直停在月台');
+    const waited=JSON.parse(JSON.stringify(m)),name=get(m,feed,at+495).vehicleId;
+    api.update(m,feed,packet(line,si,-dir,0),at+550,at+550);
+    const t=get(m,feed,at+550);assert(t.pending,id);assert.equal(t.vehicleId,name);assert.equal(t.direction,dir>0?1:2);
+    quiet(waited,feed,at+550,at+770);assert.equal(api.system(waited,feed,at+770).trains.length,0,id+'：等太久要收');
+  }
+});
+test('起站等發車、半路上官方都沒列：等發車的留在原地，半路的照推估開到終點，中間不倒退',()=>{
+  const wait={};api.update(wait,'ankeng',packet('K',0,1,0),at,at);quiet(wait,'ankeng',at+55,at+385);
+  assert.equal(api.sample(get(wait,'ankeng',at+400),at+400),0);
+  for(const dir of [1,-1]){
+    const m={},dest=dir>0?8:0;api.update(m,'ankeng',packet('K',4,dir,60),at,at);let q=api.sample(get(m),at);const end=get(m).trajectory.at(-1).epoch;
+    for(let t=at;t<=end+60;t+=5){if((t-at)%55===0&&t>at)api.update(m,'ankeng',empty.ankeng,t,t);
+      const x=get(m,'ankeng',t);assert(x,'半路不能不見');const p=api.sample(x,t);assert(dir*(p-q)>=-1e-8);q=p;}
+    assert.equal(q,dest);
+  }
+});
+test('終點月台停不下時，先收最久沒被列出的那台；剛被列出的都留著',()=>{
+  const m={};['201','202','203'].forEach((car,i)=>api.update(m,'ankeng',packet('K',8,1,0,car),at+i*55,at+i*55));
+  assert.equal(api.system(m,'ankeng',at+110).trains.length,3);
+  quiet(m,'ankeng',at+165,at+165);
+  assert.deepEqual([...api.system(m,'ankeng',at+165).trains].map(t=>t.publicLabel).sort(),['202','203']);
+});
+test('沒被列出的車擋在半路，官方有列的車要開過去時才收',()=>{
+  const lone={},m={};
+  for(const x of [lone,m]){api.update(x,'ankeng',packet('K',6,1,200,'201'),at,at);quiet(x,'ankeng',at+55,at+165);}
+  api.update(lone,'ankeng',empty.ankeng,at+190,at+190);
+  api.update(m,'ankeng',packet('K',6,1,5,'202'),at+190,at+190);
+  assert.equal(get(lone,'ankeng',at+190).publicLabel,'201');
+  assert.deepEqual([...api.system(m,'ankeng',at+190).trains].map(t=>t.publicLabel),['202']);
+});
+test('留著的車再被列出：離太遠就從官方位置重新開始；共線段改線、從起站開出都原地接',()=>{
+  const far={};api.update(far,'ankeng',packet('K',8,1,0),at,at);quiet(far,'ankeng',at+55,at+165);
+  api.update(far,'ankeng',packet('K',3,-1,60),at+220,at+220);
+  const t=get(far,'ankeng',at+220);assert.equal(t.sourceAt,at+220);assert.equal(t.direction,1);
+  assert(Math.abs(api.sample(t,at+220)-3)<1);
+  const m={};api.update(m,'danhai',packet('VB',0,1,0,'110'),at,at);quiet(m,'danhai',at+55,at+165);
+  api.update(m,'danhai',packet('V',1,1,40,'110'),at+220,at+220);
+  const n=get(m,'danhai',at+220);assert.equal(n.lineId,'V');assert.equal(api.sample(n,at+220),0,'從月台開出去，不能瞬移到半路');
+});
+test('正要進終點、官方已列成下一班：先開進月台再接，不瞬移',()=>{
+  const m={};api.update(m,'ankeng',packet('K',7,1,100),at,at);quiet(m,'ankeng',at+55,at+165);
+  const now=at+220,before=api.sample(get(m,'ankeng',now),now);assert(before>7&&before<8);
+  api.update(m,'ankeng',packet('K',8,-1,0),now,now);
+  assert.equal(api.sample(get(m,'ankeng',now),now),before);
+  let last=before;for(let k=now;k<=now+165;k+=5){if(k>now&&(k-now)%55===0)api.update(m,'ankeng',packet('K',8,-1,0),k,k);const p=api.sample(get(m,'ankeng',k),k);assert(p>=last-1e-8);last=p;}
+  const t=get(m,'ankeng',now+165);assert.equal(last,8);assert(t.pending);assert.equal(t.direction,1);
 });
 test('車號跨來源不相撞、跨午夜不中斷',()=>{
   const m={};api.update(m,'ankeng',packet('K',4,1,60,'110'),at,at);

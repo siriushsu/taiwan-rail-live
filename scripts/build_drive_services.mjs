@@ -1,9 +1,11 @@
-// 產生 drive/data/services/ 的兩個小檔。官方班表更新不必重跑，班次是遊戲執行時直接讀 data/ 的。
+// 產生 drive/data/services/ 的四個小檔。班次是遊戲執行時直接讀 data/ 的，官方班表更新只有 halts.json 要跟。
 //
 //   joins.json    開到線路盡頭後可以直接接著開的線，自由行駛跨線用
 //                 → 改了 ride/tra/joints.js 或 ride/ 的路線目錄（catalog.js）之後重跑
 //   sunrise.json  祝山的日出時間表（列＝每月 1、6、11、16、21、26 日起，欄＝月份），觀日列車用
 //                 → 改了 index.html 的 AFR_SUNRISE 之後重跑
+//   halts.json    每條線每款車平常停哪些站、通過哪些站：{ 路線: { 車款: [[會停的站], [通過的站]] } }，兩個方向合起來算
+//                 → 官方班表改點之後重跑。一半一半的站會隨班表小幅來回，差很多才需要重跑（scripts/check_drive_halts.mjs 會說）
 //   sunrise-days.json  祝山線加開日（元旦）的官方班次 → 改了 index.html 的 AFR_SUNRISE_DAYS 之後重跑
 //
 //   node scripts/build_drive_services.mjs
@@ -11,6 +13,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { tally } from './drive_halts.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = path => readFileSync(join(root, path), 'utf8');
@@ -50,4 +53,13 @@ mkdirSync(out, { recursive: true });
 writeFileSync(join(out, 'joins.json'), `${JSON.stringify(joins)}\n`);
 writeFileSync(join(out, 'sunrise.json'), `${JSON.stringify(sunrise)}\n`);
 writeFileSync(join(out, 'sunrise-days.json'), `${JSON.stringify(sunriseDays)}\n`);
-console.log(`joins.json：${Object.values(joins).flat().length} 個接點；sunrise.json：${sunrise.length} 列 × ${sunrise[0].length} 月`);
+const counts = await tally(), halts = {};
+for (const [line, cars] of Object.entries(counts)) {
+  for (const [car, stations] of Object.entries(cars)) {
+    const split = [[], []];
+    for (const [name, [stop, all]] of Object.entries(stations)) split[+(stop * 2 < all)].push(name);
+    if (split[1].length) (halts[line] ??= {})[car] = split;   // 每站都停的不必記
+  }
+}
+writeFileSync(join(out, 'halts.json'), `{\n${Object.entries(halts).map(([line, cars]) => `"${line}":{\n${Object.entries(cars).map(([car, x]) => `  "${car}":${JSON.stringify(x)}`).join(',\n')}}`).join(',\n')}\n}\n`);
+console.log(`joins.json：${Object.values(joins).flat().length} 個接點；sunrise.json：${sunrise.length} 列 × ${sunrise[0].length} 月；sunrise-days.json；halts.json：${Object.keys(halts).length} 條線`);

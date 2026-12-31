@@ -764,7 +764,8 @@ function Te(e, t, n) {
     for (let h of [-1, 1]) {
       let p = h * 9.27, O = 7433834;
       s(h * 12.014, 1.1, u, 0.184, 5.02, r + 0.08, 7627610);
-      for (let x = 0; x < 18; x++) {
+      // 本股這側留成方口，月台外的箱涵尾段接在後面（tunnel/metro.js）
+      for (let x = 0; h < 0 && x < 18; x++) {
         let m = (b, E) => [p + Math.cos(b * Math.PI / 18) * E, 0.75 + Math.sin(b * Math.PI / 18) * E, o], L = m(x, 2.8), a = m(x + 1, 2.8), f = m(x, 3), g = m(x + 1, 3);
         c(L, a, [a[0], 3.7, o], [L[0], 3.7, o], O), f[2] = g[2] = L[2] = a[2] = o - d * 0.018, c(L, a, g, f, x % 3 ? 5262925 : 5460045);
       }

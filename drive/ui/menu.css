@@ -83,6 +83,8 @@ html[data-theme=dark] { --red-ink:var(--red); --red-fill:var(--red); --on-red:#0
 .dm-seg button { flex:1 1 auto; min-width:52px; padding:0 8px; background:var(--paper); border:1.5px solid var(--line); border-radius:var(--r-m); font-weight:700; }
 .dm-seg button[aria-pressed=true] { background:var(--navy); border-color:var(--navy); color:var(--on-navy); }
 .dm-lengths { margin-top:10px; }
+.dm-picks { margin-top:8px; }
+.dm-picks button { flex:0 1 auto; padding:0 12px; }
 .dm-levels { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin:0 0 12px !important; }
 .dm-levels button { display:flex; flex-direction:column; justify-content:flex-start; gap:2px; padding:8px 10px; text-align:left; background:var(--paper); border:1.5px solid var(--line); border-radius:var(--r-m); box-shadow:var(--shadow-1); }
 .dm-levels:has([data-level=duty]) { grid-template-columns:repeat(5,1fr); }

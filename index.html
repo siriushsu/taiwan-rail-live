@@ -2780,6 +2780,15 @@
   /* 官方即時中斷:倒數這時候是推估的,必須比 .sub 更搶眼——.sub 是 --faint 的小字,使用者不會看 */
   .board .sub.stale { color: var(--warn-ink); background: var(--warn-bg); border: 1px solid var(--warn-line);
     border-radius: 7px; padding: 6px 8px; font-size: calc(12px * var(--uis)); font-weight: 700; line-height: 1.45; }
+  /* 北捷車站「平常人潮」：一天各小時的長條，現在這個小時塗紅。資料與規則見 stationFlowHtml。 */
+  .board .stn-flow { margin-top: 10px; padding-top: 9px; border-top: 1.5px dashed var(--line-dash); color: var(--muted); font-size: calc(12px * var(--uis)); line-height: 1.5; }
+  .board .stn-flow .sf-h { font-weight: 800; color: var(--ink-strong); }
+  .board .stn-flow .sf-now { color: var(--ink); font-weight: 700; }
+  .board .stn-flow .sf-bars { display: grid; grid-template-columns: repeat(20, 1fr); grid-template-rows: 44px auto; column-gap: 2px; margin: 7px 0 4px; font-size: calc(10px * var(--uis)); color: var(--faint); }
+  .board .stn-flow .sf-bars i { grid-row: 1; align-self: end; min-height: 2px; border-radius: 2px 2px 0 0; background: var(--navy); opacity: .35; }
+  .board .stn-flow .sf-bars i.on { background: var(--red); opacity: 1; }
+  .board .stn-flow .sf-bars span { grid-row: 2; justify-self: center; width: 0; display: flex; justify-content: center; white-space: nowrap; }
+  .board .stn-flow .sf-note { color: var(--faint); font-size: calc(11px * var(--uis)); }
   .board .row { display: flex; align-items: baseline; gap: 8px; padding: 6px 0; border-top: 1px dashed var(--line-faint); font-size: calc(13px * var(--ui)); }
   .board .row:first-of-type { border-top: 0; }
   /* 設計 16b:轉乘站每條線各自成組,組標題掛官方線色。單線站不長標題——那裡每一列的
@@ -4003,6 +4012,9 @@
     font-family: inherit; text-align: inherit; width: 100%; text-decoration: none;
   }
   :is(.more-sheet, .view-panel) .ms-row:last-child { border-bottom: 0; }
+  /* 「列車擁擠度」列的色票說明；顏色由 trtcOfficialCrowdColor() 填，跟地圖、看板同一份 */
+  .ms-row .cw-key { display: flex; flex-wrap: wrap; gap: 2px 9px; margin-top: 3px; font-size: calc(11px * var(--uis)); font-weight: 600; color: var(--muted); }
+  .ms-row .cw-key i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 3px; }
   :is(.more-sheet, .view-panel) .ms-row .chev { font-size: calc(12px * var(--uis)); color: var(--faint); font-weight: 600; }
   /* 設計 6c 的列尾:目前值 + ›(值在特大時會掉到第二行,那是後續 6c 整列改版的事,這裡先做同一行) */
   :is(.more-sheet, .view-panel) .ms-row .ms-tail { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -6441,7 +6453,7 @@ const takeEarlyMore = (() => {
 
   <footer class="site-foot">
     <details class="foot-box">
-      <summary><span>更新紀錄</span><span class="foot-sub">最後更新：2026/12/31</span></summary>
+      <summary><span>更新紀錄</span><span class="foot-sub">最後更新：2027/1/1</span></summary>
       <!-- 第一層是「最近更新」的檢視,不是正本:每一條都用 data-cl-of 指向第二層某條的 data-cl。
            要把一條擠出第一層之前,它的正本必須已經在第二層存在——2026-08-03 就踩過一次:8/1 的
            衛星計費那條只活在第一層(第二層只有一句夾在 7/25 條目裡、日期對不上的附帶說明),
@@ -6449,12 +6461,12 @@ const takeEarlyMore = (() => {
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
+        <li data-cl-of="crowdmap1231"><span class="d">1/1</span><span>北捷、機捷的車，在地圖上就看得到每節車廂擠不擠。點北捷車站，看得到平常哪個時段人最多。不想看都能關。</span></li>
+        <li data-cl-of="drivestops1231"><span class="d">1/1</span><span>開列車：自強號和高鐵只停平常會停的站，不再每個小站都停，任務和推薦路線也一樣。自己挑路線時，可以選每站都停、中途不停，或一站一站點要停哪裡。</span></li>
         <li data-cl-of="midnightroll1231"><span class="d">12/31</span><span>元旦看日出的阿里山列車都在地圖上了：凌晨 2 點 50 分起上山 13 班、下山 8 班。頁面開著跨過午夜，台鐵、高鐵、林鐵也會自己換成隔天的班次，散場加開的車看得到了。</span></li>
         <li data-cl-of="newyearfix1231"><span class="d">12/31</span><span>跨年夜的班次照官方公告補齊了：北捷板南、松山新店、中和新蘆、文湖線的深夜班距更密，中捷 0 點半到 1 點半每 6 分一班，高捷紅線下午 4 點半起每 4 分一班。時刻是推算的。</span></li>
         <li data-cl-of="sugarqiaotou1231"><span class="d">12/31</span><span>橋頭的台糖五分車也可以坐、可以開了。例假日有班次時，在地圖點車就能上車；開列車平日也能開。橋頭跑的是橘紅色的日立柴油機車。車站的高度是推估的。</span></li>
         <li data-cl-of="sugarride1231"><span class="d">12/31</span><span>溪湖的台糖五分車可以坐、也可以開了。有班次時在地圖點車，就能坐進駕駛室或敞開的客車。開列車可以選 346 號蒸汽機車和兩款柴油機車，平日也能開。沿線的廠房高度是推估的。</span></li>
-        <li data-cl-of="platform1231"><span class="d">12/31</span><span>「到月台坐坐」：月台上可以直接轉乘別條線。坐車時點站名，能選直接到，或坐到那一站下車；坐到終點站也下得了車了。「更多」和「今日亮點」裡有推薦的月台。</span></li>
-        <li data-cl-of="sugarmap1230"><span class="d">12/31</span><span>地圖上看得到台糖五分車了：溪湖、蒜頭、烏樹林、新營、橋頭五處，列車照各園區的塗裝做，假日班次照園方公告。途中時刻是推算的，出發前請再看公告。</span></li>
         <li data-cl-of="krtctmrtnewyear1230"><span class="d">12/30</span><span>高雄捷運和台中捷運跨年夜延長營運：高捷紅線、橘線和中捷綠線開到凌晨 2 點，高雄輕軌開到 1 點半。元旦清晨高捷和輕軌提早發車。公告沒列出時刻的班次，是照班距推算的。</span></li>
         <li data-cl-of="ntmcnewyear1230"><span class="d">12/30</span><span>新北捷運跨年夜整晚有車了：環狀線、三鶯線、淡海和安坑輕軌，12/31 早上 6 點起連續 42 小時不打烊。深夜班次照官方公告的班距補進地圖，時刻是推算的。</span></li>
       </ul>
@@ -6463,6 +6475,11 @@ const takeEarlyMore = (() => {
       <details class="foot-more">
         <summary>完整更新歷史（依主題分類）</summary>
         <ul class="foot-list">
+        <li data-cl="crowdmap1231"><span class="d">1/1</span><span>北捷、機捷的車，在地圖上就看得到每節車廂擠不擠。點北捷車站，看得到平常哪個時段人最多。不想看都能關。</span></li>
+        <li data-cl="drivestops1231"><span class="d">1/1</span><span>開列車：自強號和高鐵只停平常會停的站，不再每個小站都停，任務和推薦路線也一樣。自己挑路線時，可以選每站都停、中途不停，或一站一站點要停哪裡。</span></li>
+        <li data-cl="metrotunnel1231"><span class="d">1/1</span><span>列車視角和開列車：捷運地下段照實際的樣子重做了。出站先經過一段方形隧道，再進圓隧道；北捷、高捷、機捷的洞壁各不相同，機捷台北到三重看得到隔開兩股的牆。文湖線和環狀線沒查到實景，先比照北捷。</span></li>
+        <li data-cl="lrtwait1231"><span class="d">1/1</span><span>淡海和安坑輕軌：官方資料暫時沒列到的車，不會一下就從地圖上消失了。車到終點後會停在月台，等著開下一班。</span></li>
+        <li data-cl="drivekm1231"><span class="d">1/1</span><span>開列車：用自製列車跑「一直開」、「環島接力」這些情境，結束後公里數也會算進那列車的累計里程了。還沒停過站就離開，開過的公里也會照算。</span></li>
         <li data-cl="midnightroll1231"><span class="d">12/31</span><span>元旦看日出的阿里山列車都在地圖上了：凌晨 2 點 50 分起上山 13 班、下山 8 班。頁面開著跨過午夜，台鐵、高鐵、林鐵也會自己換成隔天的班次，散場加開的車看得到了。</span></li>
         <li data-cl="newyearfix1231"><span class="d">12/31</span><span>跨年夜的班次照官方公告補齊了：北捷板南、松山新店、中和新蘆、文湖線的深夜班距更密，中捷 0 點半到 1 點半每 6 分一班，高捷紅線下午 4 點半起每 4 分一班。時刻是推算的。</span></li>
         <li data-cl="platformshare1231"><span class="d">12/31</span><span>「到月台坐坐」：中和新蘆線南勢角到大橋頭這幾站，從蘆洲開來的車現在會停進月台，也上得了車。淡海輕軌從漁人碼頭開來的車也一樣。</span></li>
@@ -7558,7 +7575,7 @@ const takeEarlyMore = (() => {
         <li><span class="d">台語</span><span>車站看板的台語站名拼音與發音取自教育部《臺灣台語常用詞辭典》（sutian.moe.edu.tw）附錄的火車線與捷運線站名，著作權屬教育部，依「創用 CC 姓名標示-禁止改作 3.0 臺灣」授權條款使用；錄音原樣播放、未經改作。高鐵與三鶯線沿用同名車站的讀音</span></li>
         <li id="landscapeDataCredit"><span class="d">地景</span><span><span>地形取自內政部 20 公尺網格數值地形模型（經 Mapterhorn，政府資料開放授權條款第1版）；衛星影像取自 Copernicus Sentinel-2（Contains modified Copernicus Sentinel data 2025–2026）；建物輪廓、道路與水域取自 Overture Maps Foundation（© OpenStreetMap 貢獻者，ODbL；部分建物輪廓取自東亞建物資料集 Shi 等 2023，CC BY 4.0）；臺北市部分建物的樓層數取自臺北市建築管理工程處「臺北市建築執照套繪圖」（政府資料開放授權條款第1版）；臺中市多數建物的輪廓、樓層與構造取自臺中市政府數位發展局「臺中市建物GIS圖資（114年版本）」（政府資料開放授權條款第1版）；建物高度（估計樓層）：GHS-BUILT-H R2023A，歐盟執委會聯合研究中心（JRC）；Pesaresi, M.; Politis, P. (2023)，doi:10.2905/85005901-3A49-48DD-9D19-6261354F56FE。註明來源即可重用；地表覆蓋 © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium</span> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="https://doi.org/10.5281/zenodo.7254221" target="_blank" rel="noopener">WorldCover 2021 v200</a></span></li>
         <li><span class="d">林相</span><span>阿里山林鐵祝山線一帶的針葉林與闊葉林分布取自內政部國土測繪中心「國土利用現況調查」（2022 年，政府資料開放授權條款第1版）；混生比例與每棵樹的樣子為示意</span></li>
-        <li><span class="d">月台人潮</span><span>月台視角裡的人多人少，北捷各站參考臺北市資料大平臺「臺北捷運每日分時各站OD流量統計資料」（臺北大眾捷運股份有限公司，2026 年 11 月，政府資料開放授權條款第1版）；其他車站為推估</span></li>
+        <li><span class="d">月台人潮</span><span>北捷車站看板的「平常人潮」與月台視角裡的人多人少，參考臺北市資料大平臺「臺北捷運每日分時各站OD流量統計資料」（臺北大眾捷運股份有限公司，2026 年 11 月，政府資料開放授權條款第1版）；月台視角裡的其他車站為推估</span></li>
         <!-- APP_REPLACE_START status-link:App 包內沒有 status.html 且其相對 API 呼叫在本機來源不通,App build 換成正式站絕對網址外開 -->
         <li><span class="d">狀態</span><a href="status.html">資料源連線狀態頁</a></li>
         <!-- APP_REPLACE_END status-link -->
@@ -7880,6 +7897,8 @@ const takeEarlyMore = (() => {
     <button class="ms-row" id="recastRow" type="button"><span>空想地圖</span><span class="ms-tail"><b id="msRecastVal">沒開</b><span class="chev">›</span></span></button>
     <button class="ms-row" id="trainHaloRow" type="button" role="switch" aria-checked="true"><span>列車光環</span><span class="toggle on"></span></button>
     <button class="ms-row" id="delayFrameRow" type="button" role="switch" aria-checked="false"><span>誤點外框</span><span class="toggle"></span></button>
+    <button class="ms-row" id="crowdMapRow" type="button" role="switch" aria-checked="true"><span>列車擁擠度<span class="cw-key"><span><i></i>舒適</span><span><i></i>普通</span><span><i></i>略多</span><span><i></i>人多</span></span></span><span class="toggle on"></span></button>
+    <button class="ms-row" id="stationFlowRow" type="button" role="switch" aria-checked="true"><span>車站平常人潮</span><span class="toggle on"></span></button>
     <button class="ms-row" id="map3dRow" data-proxy="map3dBtn" style="display:none"><span>3D 建築</span><span class="toggle" data-tg="map3dBtn"></span></button>
     <button class="ms-row" data-act="garage" data-close="1"><span>我的車庫</span><span class="chev">›</span></button>
     <!-- 「軌道與路線」(觀看 → 標示):點列在下方原地展開軌道顯示三段與各路線開關,再點收起(導覽改版 G6;原本開面板) -->
@@ -8664,7 +8683,7 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1225a：護照的巡軌島民稱號、路線完乘寫出還差哪一段；海風號改認冬季車次；列車視角車外視角補三款、林鐵與雪橇進場先對時；手機記憶體不夠時列車視角改用只載一個系統的頁面；列車視角的海風號與山嵐號、捷運與輕軌停車點；地景地圖臺中重蓋；列車視角沿線街景第四輪。
 // v1231k：台鐵 63 站站外場線、捷運輕軌高鐵林鐵機廠場線、新北投與淡海月台、倒車提示、中和新蘆線假日末班（TDX 12-31 版）。
 // v1231l：月台與搭車修正（終點站與跳站能下車、點站名下車、月台轉乘、入口）、任務清單排版。
-const BUILD = 'v1231q';
+const BUILD = 'v0101a';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -9782,6 +9801,19 @@ document.getElementById('trainTag3dRow').onclick = () => {
   syncTrainTag3dUI(); window.railIslandIntegration?.render();
 };
 syncTrainTag3dUI();
+// 觀看 › 標示的兩個顯示開關，都預設開，關過才記 '0'：地圖車牌下的每節擁擠度、北捷車站看板的平常人潮。
+let crowdMapOn = true, stationFlowOn = true;
+function bindShowSwitch(id, pref, set, changed) {
+  const row = document.getElementById(id);
+  let on = true;
+  try { on = localStorage.getItem(pref) !== '0'; } catch (e) {}
+  const sync = () => { set(on); row.setAttribute('aria-checked', String(on)); row.querySelector('.toggle').classList.toggle('on', on); };
+  row.onclick = () => { on = !on; try { localStorage.setItem(pref, on ? '1' : '0'); } catch (e) {} sync(); changed(); };
+  sync();
+}
+bindShowSwitch('crowdMapRow', 'trainmap-crowd-map', v => { crowdMapOn = v; }, () => window.railIslandIntegration?.render());
+bindShowSwitch('stationFlowRow', 'trainmap-station-flow', v => { stationFlowOn = v; }, () => { if (state.boardStation) renderBoard(); });
+document.querySelectorAll('#crowdMapRow .cw-key i').forEach((el, i) => { el.style.background = trtcOfficialCrowdColor(i + 1); });
 function drawTrainHalo(p, color, opts) {
   if (p._onModel) return; // 牌掛在 3D 車上方時，光環已經畫在車上
   // opts.own(自製列車專用):「更多」選單的列車光環開關只管真車,兩個開關互不影響——
@@ -16825,7 +16857,30 @@ function mapDestinationsEnabled() { return I18N_LANG === 'zh-TW'; }
 
 // 只有站名可以讓位，車牌中心留在列車位置。
 function reserveTrainTag(p, halfW, halfH = TAG_H / 2) {
-  labelBoxes.push({ l: p.x - halfW - 1, r: p.x + halfW + 1, t: p.y - halfH - 1.5, b: p.y + halfH + 1.5 });
+  labelBoxes.push({ l: p.x - halfW - 1, r: p.x + halfW + 1, t: p.y - halfH - 1.5, b: p.y + halfH + 1.5 + (p._crowdH || 0) });
+}
+// 這班車的官方逐節擁擠度，沒有就 null（留白）。北捷認車號（文湖線、環狀線官方沒給車號），機捷逐班對時刻；
+// 兩邊都跟看板、跟車卡同一份資料。
+function metroCrowdCars(ln, tr, no) {
+  if (!crowdMapOn) return null;
+  if (tr) return tymcCrowdCars(ln, tr);
+  return isTrtcBoardLine(ln) ? trtcCrowdCars(no) : null;
+}
+// 車牌下面一節一格。底框描自己那條線的顏色：兩塊牌疊住時，從別人牌下露出來的那排才認得出是誰的。
+// 立體列車的牌底下有指著車的尖角，改畫在牌的上面。
+const CROWD_ROW_H = 10;
+function drawCrowdCars(p, cars, color, halfH) {
+  const opacity = p.detailOpacity ?? 1;
+  if (opacity <= 0) return;
+  const step = 7.5, w = cars.length * step - 1.5, x = p.x - w / 2, y = p.y + (p._onModel ? -1 : 1) * (halfH + 5.5);
+  ctx.save(); ctx.globalAlpha = opacity; ctx.lineCap = 'round';
+  try {
+    ctx.beginPath(); ctx.moveTo(x + 2, y); ctx.lineTo(x + w - 2, y);
+    ctx.lineWidth = 10; ctx.strokeStyle = color; ctx.stroke();
+    ctx.lineWidth = 8; ctx.strokeStyle = '#fffdf6'; ctx.stroke();
+    cars.forEach((v, i) => { ctx.fillStyle = trtcOfficialCrowdColor(Number(v)); ctx.fillRect(x + i * step, y - 2.5, 6, 5); });
+  } finally { ctx.restore(); }
+  if (!p._onModel) p._crowdH = CROWD_ROW_H; // 站名讓位與往下的方向箭頭都要多避開這一排
 }
 
 // 以該班終點為準（含區間車及回程索引 0）。
@@ -16849,7 +16904,9 @@ function drawMetroNumberTag(p, hit, number, dest, routeDirection, fg = textColor
     drawTag(p, label, ln.color, fg);
     hit.halfW = Math.max(6, trtcOfficialTagHalfWidth(label));
   }
-  if (hit.tagLabel && hit.halfW) reserveTrainTag(p, hit.halfW, kind ? hit.halfH : TAG_H / 2);
+  const halfH = kind ? hit.halfH : TAG_H / 2, cars = metroCrowdCars(ln, hit.tr, number);
+  if (cars) drawCrowdCars(p, cars, ln.color, halfH);
+  if (hit.tagLabel && hit.halfW) reserveTrainTag(p, hit.halfW, halfH);
 }
 function drawTrtcOfficialVehicle(ln, item, showTrain, inView, collectHit, nowEpoch) {
   const cp = mapDetailPoint([item.pos.lat, item.pos.lon]);
@@ -17172,7 +17229,7 @@ function clearFreqFollow() {
   updateFollowLockUI();
   if (returnNorth) resetFollowHeading();
 }
-// 捷運跟車卡的車廂擁擠度。與車站看板吃【同一份】state.trtcOfficialBoard.crowdByNo(逐車 join),
+// 捷運跟車卡的車廂擁擠度。與車站看板、地圖車牌吃【同一份】trtcCrowdCars(逐車 join),
 // 不另開一條資料路徑——兩個介面顯示同一台車時必須給出同一個值。
 // 🔴 join 鍵是【官方車號 officialNo】,不是 freqFollow.vehicleId:後者是由各站官方倒數合成的
 //    內部 id(_trtcCdPrefix + 日期 + tag + 序),拿它去查 crowdByNo 恆為 undefined、整個功能靜默留白。
@@ -17190,9 +17247,7 @@ function freqCrowdCars() {
     const rec = trtcOfficialFollowRecord(f, Date.now() / 1000);
     no = rec && rec.vehicle ? String(rec.vehicle.officialNo || '').trim() : '';
   }
-  const cars = no && state.trtcOfficialBoard && state.trtcOfficialBoard.crowdByNo
-    ? state.trtcOfficialBoard.crowdByNo[no] : null;
-  return Array.isArray(cars) && cars.length ? cars : null;
+  return trtcCrowdCars(no);
 }
 function updateFreqCard(info) {
   const f = state.freqFollow; if (!f) return;
@@ -17242,8 +17297,9 @@ function updateFreqCard(info) {
       const bars = cars
         ? cars.map(v => `<i style="background:${trtcOfficialCrowdColor(Number(v))}"></i>`).join('')
         : '<i></i>';
+      const trtcBoard = state.trtcOfficialBoard || state.trtcLastBoard;
       const ageMs = tymcCars ? Date.now() - state.tymcCrowd.sourceAt * 1000 // 機捷:從 Worker 向官網取回那一刻算起
-        : state.trtcOfficialBoard ? Date.now() - Number(state.trtcOfficialBoard.receivedAt || 0) : NaN;
+        : trtcBoard ? Date.now() - Number(trtcBoard.receivedAt || 0) : NaN;
       const secs = Number.isFinite(ageMs) ? Math.max(0, Math.round(ageMs / 1000)) : null;
       const mins = secs == null ? null : Math.round(secs / 60);
       const age = cars && secs != null
@@ -18257,13 +18313,16 @@ function drawTagPointer(p, tip, color) {
 function drawModelTags(w, h) {
   const before = _tag3dState; _tag3dState = new Map();
   // 牡丹觀賞時站名也收起來，牌一起讓出畫面
-  if (!trainTag3d || greyNet() || (photoRide && photoRide.phase !== 'still')) return;
+  if (!trainTag3d && !crowdMapOn || greyNet() || (photoRide && photoRide.phase !== 'still')) return;
+  // 編號沒開時只掛擁擠度那一排，位置跟平面車牌下面那排接得上
+  const crowdOf = ({ target: { ln, tr }, item }) => ln ? metroCrowdCars(ln, tr, item && (item.publicLabel || item.officialNo)) : null;
   const now = performance.now(), top = Math.max(0, skyTop);
   const near = Math.max(0, Math.min(1, (M.raw.getZoom() - 14) / .6)); // 剛換成 3D 的倍率牌還在原位，再拉近才升到車頭上方
   const models = window.railIslandIntegration?.modelled?.() || [], tags = [];
   if (!models.length) return;
   const clear = window.matchMedia(MOBILE_MQ).matches ? mapInsets() : TAG_3D_DESKTOP_INSETS;
   for (const m of models) {
+    if (!trainTag3d && !crowdOf(m)) continue;
     const ll = [m.coordinate[1], m.coordinate[0]], opacity = M.detailOpacity(ll) * m.opacity;
     const spot = opacity > 0 ? tagSpot(m.points, w, h, top, clear) : -1;
     if (spot < 0) continue;
@@ -18279,6 +18338,7 @@ function drawModelTags(w, h) {
   }
   tags.sort((a, b) => a.m.followed - b.m.followed || a.tip.y - b.tip.y); // 近的（畫面下方）蓋遠的，跟隨中的在最上面
   for (const { m, tip, p } of tags) {
+    if (!trainTag3d) { p._onModel = false; drawCrowdCars(p, crowdOf(m), m.target.ln.color, TAG_H / 2); continue; }
     const hit = drawModelTag(m, tip, p);
     if (hit) state._modelTagHits.push(hit);
   }
@@ -18811,7 +18871,7 @@ function drawArrowAt(cp, ang, color, hw, hh) {
   try {
     const ux = Math.cos(ang), uy = Math.sin(ang);       // 前進單位向量(平滑後)
     const ax = Math.abs(ux), ay = Math.abs(uy);
-    const t = Math.min(ax > 1e-3 ? (hw + 3) / ax : 1e9, ay > 1e-3 ? (hh + 3) / ay : 1e9); // 沿方向射線到牌框外緣
+    const t = Math.min(ax > 1e-3 ? (hw + 3) / ax : 1e9, ay > 1e-3 ? (hh + 3 + (uy > 0 && cp._crowdH || 0)) / ay : 1e9); // 沿方向射線到牌框外緣
     const tx = cp.x + ux * t, ty = cp.y + uy * t;       // 箭頭中心(牌外 3px)
     const s = 4.6, px = -uy, py = ux;                   // 箭頭大小與法向
     ctx.beginPath();
@@ -38846,11 +38906,10 @@ function trtcOfficialCrowdColor(v) {
 }
 function trtcOfficialCrowdHtml(no) {
   const key = String(no || '').trim();
-  const cars = key && state.trtcOfficialBoard && state.trtcOfficialBoard.crowdByNo &&
-    state.trtcOfficialBoard.crowdByNo[key];
+  const cars = trtcCrowdCars(key);
   // 沒資料也回【透明佔位】不回空字串——有無 bars 的列時間欄要對齊,
   // 佔位是唯一不畫假資料又能對齊的做法(同小工具 38pt 佔位的邏輯);寬度鎖在 CSS .crowd。
-  if (!Array.isArray(cars) || !cars.length) return '<span class="crowd" aria-hidden="true"></span>';
+  if (!cars) return '<span class="crowd" aria-hidden="true"></span>';
   return '<span class="crowd" title="' + escHtml(t('車廂擁擠度（北捷官方）')) + '">' +
     cars.map(v => `<i style="background:${trtcOfficialCrowdColor(Number(v))}"></i>`).join('') + '</span>';
 }
@@ -38895,7 +38954,15 @@ function applyTrtcOfficialBoard(rows, receivedAt = Date.now(), trains = null) {
   return state.trtcOfficialBoard;
 }
 function clearTrtcOfficialBoard() {
+  if (state.trtcOfficialBoard) state.trtcLastBoard = state.trtcOfficialBoard;
   state.trtcOfficialBoard = null;
+}
+// 官方車號 → 每節擁擠度，沒有就 null。地圖車牌、車站看板、跟車卡都讀這支，同一台車才不會有的有、有的沒有。
+// 官方偶爾有一輪整份是空的（2026-12-31 實測），網站一分鐘才抓一次；那一輪接著用上一份，收到超過 150 秒才留白。
+function trtcCrowdCars(no) {
+  const b = state.trtcOfficialBoard || state.trtcLastBoard;
+  const cars = no && b && metroSourceFresh(b.receivedAt / 1000) && b.crowdByNo && b.crowdByNo[no];
+  return Array.isArray(cars) && cars.length ? cars : null;
 }
 // 🔴 這裡曾經有第四訊號 trtcCoverageDrop（「線上車數相對自己近況腰斬＝大批列車停駛」），
 // 2026-08-04 移除，不要再加回來。判準寫成「跌破 20 輪歷史最低值」，代數上等於
@@ -42563,6 +42630,40 @@ function stationHeadingHtml(name, sysId, withTaigi) {
 // 創用 CC 姓名標示-禁止改作 3.0 臺灣——錄音只原樣播放,不剪接、不變速、不混音。
 // data/taigi_station_names.json 與 assets/taigi-stations/<辭典詞條編號>.mp3(原檔,只改檔名)
 // 都由 scripts/build_taigi_station_names.py 產生;音檔自己供,不連辭典網站。
+// 北捷車站「平常人潮」：官方每月公布的每站每小時進出站人次，取平日或假日的平均（scripts/build_trtc_flow.py，跟月台視角同一份）。
+// 🔴 這是統計，不是現在站裡有多少人，字面一律寫「平常」。官方沒有即時的車站人數。
+// 只有環狀線經過的站，官方那份只算轉進北捷路網的人、沒有出站數，數字會誤導，所以不畫。
+let STATION_FLOW = null, stationFlowLoading = null;
+function stationFlowLoad() {
+  if (!stationFlowLoading) stationFlowLoading = fetchJSON('./ride/runtime/modules/people/real/trtc-flow.json').then(d => {
+    STATION_FLOW = d;
+    if (state.boardStation && !document.getElementById('board').hidden) renderBoard();
+  }).catch(() => {});
+}
+function stationFlowHtml(st, lines) {
+  if (!stationFlowOn) return '';
+  const norm = name => name.replace(/臺/g, '台'), key = norm(st.name);
+  const ln = (lines || []).find(l => isTrtcBoardLine(l) && l.id !== 'Y' && l.stations && l.stations.some(s => norm(s.name) === key));
+  if (!ln) return '';
+  if (!STATION_FLOW) { stationFlowLoad(); return ''; }
+  const rows = STATION_FLOW.stations[key];
+  if (!rows) return '';
+  const day = ln._ttServiceDay || taipeiServiceDayStr(), dow = new Date(day + 'T00:00:00Z').getUTCDay();
+  const off = TW_DAYTYPE[day] ? TW_DAYTYPE[day] === 1 : dow === 0 || dow === 6;
+  const [come, go] = off ? rows.slice(2) : rows, total = come.map((n, h) => n + go[h]), top = Math.max(...total);
+  const hours = Array.from({ length: 20 }, (_, i) => (i + 5) % 24), now = Math.floor((state.simSec % 86400) / 3600);
+  const span = h => `${String(h).padStart(2, '0')}:00–${String((h + 1) % 24).padStart(2, '0')}:00`;
+  const about = n => i18nNumber(n >= 1000 ? Math.round(n / 100) * 100 : Math.round(n / 10) * 10);
+  const line = total[now] >= 20
+    ? t('{time} 平常約 {in} 人進站、{out} 人出站', { time: span(now), in: about(come[now]), out: about(go[now]) })
+    : t('{time} 平常很少人進出', { time: span(now) });
+  const peak = t('一天裡最多人的是 {time}', { time: span(total.indexOf(top)) });
+  const [y, m] = STATION_FLOW.month.split('-').map(Number);
+  return `<div class="stn-flow"><div class="sf-h">${escHtml(t(off ? '平常人潮（假日）' : '平常人潮（平日）'))}</div><div class="sf-now">${escHtml(line)}</div>` +
+    `<div class="sf-bars" role="img" aria-label="${escHtml(peak)}">${hours.map((h, i) => `<i${h === now ? ' class="on"' : ''} style="grid-column:${i + 1};height:${Math.round(total[h] / top * 100)}%"></i>` +
+      (h % 6 ? '' : `<span style="grid-column:${i + 1}">${h}</span>`)).join('')}</div>` +
+    `<div class="sf-note">${escHtml(peak)}<br>${escHtml(t('臺北捷運 {y} 年 {m} 月的平均，不含站內轉乘，不是即時人數', { y, m }))}</div></div>`;
+}
 let TAIGI_NAMES = null, taigiLoading = null, taigiAudio = null;
 function taigiLoad() {
   if (!taigiLoading) taigiLoading = fetchJSON('./data/taigi_station_names.json').then(d => {
@@ -43644,7 +43745,7 @@ function renderMetroCoreFreqBoard(el, st, lines, isDeco, view, opts) {
       coreHasFallback ? t('官方即時；缺列方向依時刻表推估') : t('官方即時資料'),
       `${escHtml(t(hasSource ? '到站倒數依官方資料；列車位置另依可用資料估算' : '車站預告與地圖列車共用同一份即時身分與時間軸'))} · ${escHtml(t(view.linked ? '可點選已連結的班次跟隨動畫' : '目前班次未連結動畫'))}`,
       eventRowsHtml(st)) + incidentHereMetro(st, lines, isDeco) +
-    (body || `<div class="empty">${escHtml(t('此時段無停靠班次'))}</div>`) + metroBoardMapFooterHtml(st);
+    (body || `<div class="empty">${escHtml(t('此時段無停靠班次'))}</div>`) + stationFlowHtml(st, lines) + metroBoardMapFooterHtml(st);
   el._metroCoreRecords = records;
   el.hidden = false;
   updateSheetOpenClass();
@@ -43907,7 +44008,7 @@ function renderTrtcOfficialFreqBoard(el, st, lines, isDeco, view, opts) {
       hasFallback ? t('官方即時；缺列方向依時刻表推估') : t('北捷官方即時倒數'),
       `${escHtml(t('北捷班次直接顯示官方即時倒數'))} · ${escHtml(t(canFollow ? '可點選的班次可跟隨動畫' : '目前班次未連結動畫'))}${hasEstimated ? escHtml(t('（其他系統部分路線為班距推算）')) : ''}`,
       eventRowsHtml(st)) + incidentHereMetro(st, lines, isDeco) +
-    (body || `<div class="empty">${escHtml(t('此時段無停靠班次'))}</div>`) + metroBoardMapFooterHtml(st);
+    (body || `<div class="empty">${escHtml(t('此時段無停靠班次'))}</div>`) + stationFlowHtml(st, lines) + metroBoardMapFooterHtml(st);
   el.querySelectorAll('.row[data-trtc-eta]').forEach((node, i) => { node._trtcOfficialRecord = officialRecords[i] || null; });
   el.hidden = false;
   updateSheetOpenClass();
@@ -44125,7 +44226,7 @@ function renderFreqBoard(el, st, lines, isDeco, opts) {
       eventRowsHtml(st) + staleNote) +
     (window.RailStoriesUI ? window.RailStoriesUI.boardRowHtml(st.name, [...new Set(lines.map(freqSysIdOf).filter(Boolean))]) : '') + // 沿線小故事「這站的故事」
     incidentHereMetro(st, lines, isDeco) +
-    (body || `<div class="empty">${escHtml(t('此時段無停靠班次'))}</div>`) + metroBoardMapFooterHtml(st);
+    (body || `<div class="empty">${escHtml(t('此時段無停靠班次'))}</div>`) + stationFlowHtml(st, lines) + metroBoardMapFooterHtml(st);
   el.hidden = false;
   updateSheetOpenClass();
   syncUniCard();
@@ -46810,6 +46911,10 @@ const HELP_GROUPS = [
       one: '看板由近到遠列出接下來要進站的車，還有幾分鐘到。',
       steps: ['點地圖上任一車站', '看板列出接下來的班次與倒數；北捷與機捷有官方逐節資料時，班次旁會畫出每節車廂的鬆緊', '點其中一班可以直接跟車；標題右邊的收藏鈕把這站加進最愛', '按「到月台坐坐」走上這一站的月台，看車進站，車門開了也可以上車；「更多」和「今日亮點」裡有推薦的月台'],
       tip: '台鐵套用官方即時誤點；北捷依官方秒級到站倒數逐班校正，擁擠度也只對應同一車號，不會借用同方向另一班車；高捷、機捷、高雄輕軌依官方到站看板校正。官方資料中斷或你的裝置時鐘明顯不準時，上方的「LIVE」會轉成灰色「非即時」，表示畫面是依稍早的資料投射——點一下時鐘可以看到是哪一項出狀況。台鐵當日官方公告停駛的班次不會出現在地圖上，但看板仍會列出並標成「停駛」。', try: 'board' },
+    { key: 'crowd', ic: '擠', nm: '列車擠不擠、車站平常人多不多',
+      one: '地圖上北捷與機捷的車牌下面有一排小格子，一格是一節車廂，顏色越紅人越多。',
+      steps: ['綠色是舒適、黃色是普通、橘色是略多、紅色是人多', '點北捷車站，看板最下面有「平常人潮」，看得出這一站一天裡哪個時段人最多', '不想看可以關：「觀看」→「標示」→「列車擁擠度」「車站平常人潮」'],
+      tip: '文湖線、環狀線和其他捷運沒有逐節車廂的官方資料，所以沒有小格子。「平常人潮」是臺北捷運每月公布的統計平均，不是站裡現在的人數，遇到跨年、演唱會會差很多；只有環狀線經過的站數字不完整，所以不顯示。', try: 'board' },
     { key: 'cardinfo', ic: '卡', nm: '跟車小卡裡的更多細項',
       one: '跟著一班車時，除了下一站與誤點，列車卡還有逐站時刻表、全程速度曲線，有官方資料時還能看到台鐵月台、高鐵自由座與北捷、機捷的車廂擁擠度。',
       steps: ['桌面：跟車時地圖下方有這班車的列車卡，標題列右邊的「曲線 ▴」「時刻表 ▾」可以各自展開或收起；手機：點一下跟車小卡，從底下滑出「列車」面板（點上緣把手可放大），時刻表常駐展開', '時刻表是這班車逐站的到離站時間；點任一站那一列，時間軸會跳到「到站前半分鐘」，要回到真實時間按「現在」', '台鐵車：有官方月台資料時，卡上會多一行「月台 N」；沒有資料的班次就不會出現', '高鐵車：有官方當日自由座公告時，標題列下面會多一排小方塊（一格一節車廂），自由座那幾節會標出來，並寫成「自由座 N–M 車」', '北捷：跟車卡上有「車廂擁擠度」，有官方逐節資料時一節一格、顏色表示鬆緊；沒有資料的路線寫「此路線未提供擁擠度」', '機捷：對得上官方列車時，跟車卡同樣有「車廂擁擠度」，四節車廂各一格；對不上時這一列不出現'],

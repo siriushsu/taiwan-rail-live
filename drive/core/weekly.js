@@ -32,10 +32,10 @@ export function topic(board) {
 export const HARD = /^(stop|time|fast|water)$/;
 /** 欄位跟 daily() 回的一樣，選單與成績頁照用。goals 只有放水杯的那種才有條件 */
 export function weekly(board) {
-  const { kind, free, dir, from, to, car, at, sky: [cloud, rain, fog], goals = kind === 'water' ? [{ k: 'cup', left: 0, n: 0 }] : [], n, sec } = topic(board), hard = HARD.test(kind);
+  const { kind, free, dir, from, to, car, at, sky: [cloud, rain, fog], goals = kind === 'water' ? [{ k: 'cup', left: 0, n: 0 }] : [], via = 'all', n, sec } = topic(board), hard = HARD.test(kind);
   return {
     id: 'weekly', key: `weekly ${board.slice(1)}`, board, kind, goals, n, sec, ranked: true,
-    config: { mode: free ? 'free' : 'mission', ...(free && { free }), dirId: dir, fromStop: from[0], toStop: to[0], vehicleId: car, service: null, date: dateOf(board), startSec: at, weather: { cloud, rain, fog }, assist: hard ? 'standard' : board === `w${ALONE}` ? 'easy' : 'own', simple: !hard, events: false },
+    config: { mode: free ? 'free' : 'mission', ...(free && { free }), dirId: dir, fromStop: from[0], toStop: to[0], stops: via, vehicleId: car, service: null, date: dateOf(board), startSec: at, weather: { cloud, rain, fog }, assist: hard ? 'standard' : board === `w${ALONE}` ? 'easy' : 'own', simple: !hard, events: false },
   };
 }
 export const weeklies = (week) => boardsOf(week).map(weekly);
