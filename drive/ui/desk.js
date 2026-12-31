@@ -185,7 +185,7 @@ function build(host, dirs, trip) {
   const head = h('button', { type: 'button', class: 'dk-train dh-card' },
     make('span', 'dk-kick', lineName(first.system) + (more ? `・${more}` : '')),
     make('span', 'dk-name', tag && make('em', '', tag), make('b', '', title)), ends(route.from, route.to),
-    make('span', 'dk-car', coat ?? picture(vehicle), make('span', '', about)));
+    make('span', 'dk-car', coat ?? picture(vehicle, lines[0].dirId), make('span', '', about)));
   head.style.setProperty('--line-color', first.color);
   run1.innerHTML = ARROW;
   const swatch = make('i', 'dm-tag');

@@ -1,20 +1,23 @@
 // 旁邊的車、對向來車、停在站裡的車、開進月台的車：用本車外觀的同一份車身（cars.mjs、forms/）。
-// make 的用法跟 fleet/c137/train136.mjs 的一樣，多了 look（專車用哪一款車身）。沒有新車身的，或載入失敗，交還給原本那一份。
+// make 的用法跟 fleet/c137/train136.mjs 的一樣，多了 look（專車用哪一款車身）、rooms（月台上看的車：近的幾節車窗裡是真的客室與旅客）。沒有新車身的，或載入失敗，交還給原本那一份。
 // 車身的節距跟原本的編成表差幾十公分，拿到車以後要叫一次 size，把呼叫端的車長與方向換成這一份的。
 import * as T from '../../three.js';
 import { make as plainMake } from '../../fleet/c137/train136.mjs';
 import { cars136, resolve } from '../../fleet/c137/sizes.mjs';
 import { seedOf } from '../../../../runtime/modules/salon/coach.mjs';
+import { doorsOf, planDoors, table } from '../../../../runtime/modules/drive/own-doors.js';
 import { CARS, shapeOf } from './cars.mjs';
-import { reskin } from './skin.mjs';
+import { reskin, glazing } from './skin.mjs';
 import * as plain from './skin-all.mjs';
-import { trucksOf, smooth } from './own-all.mjs';
-import { boxOf, createCrowd } from './cabin-all.mjs';
-import { loadForm, tintOf } from './form-data.mjs';
+import { trucksOf, smooth, noseOf } from './own-all.mjs';
+import { boxOf, createCabin, createCrowd, fits } from './cabin-all.mjs';
+import { loadForm, tintOf, frontOf } from './form-data.mjs';
 import { createForm } from './form.mjs';
+import { createFolks } from './folks.mjs';
 
 const KEY = { e1000: 'pp-e1000', chu: 'e200-chukuang', thsr700t: 'thsr-700t', br: 'bt370', yellow: 'y100', airport: 'tymc-commuter', express: 'tymc-express', krtc: 'krtc-siemens', caf: 'klrt-urbos3', citadis: 'klrt-citadis', danhai: 'danhai-lrt', ankeng: 'ankeng-lrt', tmrt: 'tmrt-green', dl: 'alishan-dl' };
 const LINE = { 'ntalrt-K': 'ankeng', 'sanying-LB': 'sanying' }, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), gears = new Map();
+let folks = null; // 月台上一班車開走、下一班才來：人物資料留著，不必每班重做
 const kitOf = (spec, count) => { const line = spec.line || globalThis.meet90?.G?.group, id = spec.look || resolve(spec.model, line, count) || (spec.model === 'metro' ? LINE[String(line).replace(/-[ab]$/, '')] : spec.model), key = KEY[id] || id; return Object.hasOwn(CARS, key) ? { key, kit: CARS[key] } : null; };
 // 遠處的轉向架：四片輪子、兩根側梁、四個軸箱，輪子不轉。細的那份一座五千多個三角形，隔兩股道以後看不出差別
 function plainTruck(g, axle) {
@@ -39,7 +42,7 @@ export async function make(spec) {
   const { parts, cars, meta } = train, box = new T.Group(); for (const c of cars) box.add(c.object); train.update({}); // 先掛上車身，才拿得到材質
   const lod = box.children.find(o => o.isLOD), body = lod.children[0], atlas = { light: body.material.uniforms.atlas.value }, shapes = parts.map(p => shapeOf(p, atlas)), more = plain.extras(T, shapes, { ...kit, rows: kit.seat === 'recline', box: boxOf(key, shapes, kit) });
   const U = reskin(T, body.material, { ...plain, swaps: kit.look?.(plain.swaps) || plain.swaps, uniforms: more }); if (low) U.fine90.value = 0; if (!data) smooth(parts, body);
-  let at = 0; const mids = parts.map(p => { const m = at + p.lengthM / 2; at += p.lengthM; return m; }), crowd = low ? null : createCrowd(T, key, kit, shapes, mids, seedOf(spec.trainNo || key)); if (crowd) { U.seats90.value = crowd.table; U.bays90.value = crowd.bays; more.cols90.value.set(crowd.cols); more.ncol90.value = crowd.cols.length; }
+  let at = 0; const mids = parts.map(p => { const m = at + p.lengthM / 2; at += p.lengthM; return m; }), seed = seedOf(spec.trainNo || key), seats = c => { U.seats90.value = c.table; U.bays90.value = c.bays; more.cols90.value.set(c.cols); more.ncol90.value = c.cols.length; }; let crowd = low ? null : createCrowd(T, key, kit, shapes, mids, seed); if (crowd) seats(crowd);
 
   // 日光在場景開始畫的時候才定案，跟場景同一組日光、天光與霧
   let hemi = null, sun = null, seen = null; const before = body.onBeforeRender, tint = (u, c, k) => u.value.set(c.r * k, c.g * k, c.b * k);
@@ -50,7 +53,21 @@ export async function make(spec) {
     if (scene.fog) { tint(U.haze90, scene.fog.color, 1); U.mist90.value = scene.fog.density ?? 0; }
     before(r, scene, cam);
   };
-  const form = data && createForm(T, { data, parts, uniforms: body.material.uniforms, body, low, lite: touch, to, run: { train: spec.trainNo }, near: true }); if (form) { lod.add(form.root); body.material.visible = false; form.berth({ mids, s0: 1e6, w: 1, lit: 0, cave: 0, length: 0 }); }
+  const form = data && createForm(T, { data, parts, uniforms: body.material.uniforms, body, low, lite: touch, to, run: { train: spec.trainNo }, near: true, rooms: !!spec.rooms }); if (form) { lod.add(form.root); body.material.visible = false; form.berth({ mids, s0: 1e6, w: 1, lit: 0, cave: 0, length: 0 }); }
+
+  // 月台上看的車：先用畫在玻璃上的人影出車，客室在背後備好再換上去。座位表、旅客跟人影是同一批
+  let cabin = null, live = [], crew = null, turned = null, gone = false; const doors = { slide137: { value: null }, move137: { value: 0 }, side137: { value: new Float32Array(16) }, half137: { value: 1.3 }, door9: { value: Array.from({ length: 16 }, () => new T.Vector4(0, 9, 9, 0)) }, real137: { value: new Float32Array(16) }, eye137: { value: Array.from({ length: 16 }, () => new T.Vector3()) }, span137: { value: Array.from({ length: 16 }, () => new T.Vector2()) } };
+  // 沒有立體車身的車款，車窗的玻璃要另外畫一片；車門掛上以後（seat/trains.mjs）車身的畫法換過，玻璃跟著重做，客室也照門的位置挪
+  let glass = null, slide = null; const pane = () => {
+    const u = body.material.uniforms, hung = !!u.hole137; if (glass?.hung === hung) return; glass?.dispose(); glass = glazing(T, body); glass.hung = hung; lod.add(glass.mesh); if (!hung) return;
+    const to = out.slots, q = u.hole137.value; slide?.dispose(); slide = doors.slide137.value = new T.DataTexture(table(parts, to ? parts.map((p, i) => doorsOf(p).map((own, n) => ({ own, z: to[i][n], open: true }))) : planDoors(parts, parts.map(() => 0), null)), 1024, 16, T.RGBAFormat, T.FloatType);
+    slide.needsUpdate = true; doors.move137.value = to ? 1 : 0; for (const d of doors.door9.value) d.set(q.z, q.x, q.y, q.x);
+  };
+  if (spec.rooms && !low) (async () => {
+    folks ||= createFolks(T, touch); await folks;
+    const c = await createCabin({ T, key, kit, shapes, mids, uniforms: body.material.uniforms, holes: more.holes90.value, seed, lite: touch, front: i => form ? frontOf(parts[i]) : noseOf(parts, body, atlas, i), stage: { uniforms: doors, crew: i => crew?.on.has(i) ? crew : null, ...touch ? { reach: 13, most: 2, keep: 2 } : { reach: 36, most: 4, keep: 5 } } });
+    if (gone) return c.dispose(); crowd.table.dispose(); crowd = null; seats(cabin = c); if (turned) c.rest(turned);
+  })().catch(e => { folks = null; console.warn('[鄰車] 客室做不出來，照舊用畫的', e); });
 
   // 轉向架：同一款車共用一份形狀，車廂擺在哪就跟到哪，輪子照走了多遠轉
   const name = key + count; if (!gears.has(name)) { const G = trucksOf(T, parts, true); for (const { units } of G.cars) for (const { set, axle } of units) set.plain ||= plainTruck(set, axle); gears.set(name, G); } const { sets, cars: under } = gears.get(name);
@@ -66,7 +83,11 @@ export async function make(spec) {
   lod.update = cam => {
     select(cam); eye.setFromMatrixPosition(cam.matrixWorld); view.setFromProjectionMatrix(m.multiplyMatrices(cam.projectionMatrix, m2.copy(cam.matrixWorld).invert()));
     const far = i => Math.max(0, pos.setFromMatrixPosition(cars[i].object.matrix).distanceTo(eye) - parts[i].lengthM / 2), show = meta.visible.filter(i => { ball.center.setFromMatrixPosition(cars[i].object.matrix); ball.radius = parts[i].lengthM / 2 + 2; return view.intersectsSphere(ball); });
-    form?.select(meta.near.filter(i => far(i) < FINE), show, []);
+    if (cabin) {
+      if (!form) pane(); const u = form ? form.uniforms : body.material.uniforms; for (const k in doors) if (u[k]) doors[k].value = u[k].value; // 門是車停下來才掛上的
+      live = cabin.frame(lod, meta.visible, cars.map(c => c.object), eye); U.open90.value.fill(0); for (const i of live) U.open90.value[i] = 1; for (const [i, r] of cabin.rooms) r.visible &&= show.includes(i); if (glass) glass.mesh.visible = live.length > 0;
+    }
+    form?.select([...new Set([...meta.near.filter(i => far(i) < FINE), ...live])], show, live);
     const first = show[0] ?? meta.visible[0]; if (first != null) { const o = cars[first].object.matrix; pos.setFromMatrixPosition(o); if (drawn === first) { const d = pos.distanceTo(was); if (d < 40) { const step = pos.clone().sub(was).dot(axis.setFromMatrixColumn(o, 2)) * (parts[first].flip ? -1 : 1); for (const [g, w] of wheels) w.turn = (w.turn + step / g.R) % (Math.PI * 2); } } drawn = first; was.copy(pos); }
     for (const w of wheels.values()) w.trucks.count = w.wheels.count = w.plain.count = 0; dark.count = 0;
     for (const i of show) {
@@ -77,8 +98,13 @@ export async function make(spec) {
     for (const w of wheels.values()) for (const o of [w.trucks, w.wheels, w.plain]) { o.visible = o.count > 0; o.instanceMatrix.needsUpdate = true; } dark.visible = dark.count > 0; dark.instanceMatrix.needsUpdate = true;
   };
 
-  let clock = 0, last = 0, gone = false;
-  return { ...train, lod, form, lit: 0,
+  let clock = 0, last = 0;
+  const out = { ...train, lod, form, lit: 0, key, fits: id => fits(key, id),
+    get cabin() { return cabin; }, get live() { return live; },
+    // 走進去會看到的那一批人坐在第 car 節：{ car, list, people, cabin, by }（見 seat/cabin.mjs）
+    get crew() { return crew; }, set crew(c) { crew = c; cabin?.recheck(); },
+    // 車開走、先收起來；no 是下一次開出來的車次
+    rest(no) { crew = null; live = []; turned = no == null ? null : seedOf(no); cabin?.rest(turned); },
     /** 呼叫端照編成表排的車長與前後方向，換成這一份車身的 */
     size(model, list) { parts.forEach((p, i) => Object.assign(list[i], { lengthM: p.lengthM, bodyLengthM: p.bodyLengthM, flip: p.flip })); model.lengthM = at; },
     // halt 是前後兩個月台的起迄里程；車廂的 userData.rail 是 [里程, 車廂前方是不是里程增加的方向]，月台的燈照得到哪幾節靠它
@@ -87,5 +113,6 @@ export async function make(spec) {
       this.lit = Math.max(dusk, w.z); clock = (clock + dt) % 600; U.clock90.value = clock; U.rain90.value = clamp(rain * 1.4) * (1 - w.z); U.wet90.value += (clamp(rain * 2.2) * (1 - w.z) - U.wet90.value) * (1 - Math.exp(-dt / 1.2)); metal.roughness = .62 - .34 * U.wet90.value;
       if (form) { const F = form.uniforms; F.lamp9.value.set(1, 1, this.lit, w.z); if (st.halt) F.halt9.value.set(...st.halt); for (const [i, c] of cars.entries()) { const r = c.object.userData.rail; if (r) F.berth9.value[i].set(r[0], r[1], 1); } }
     },
-    dispose() { if (gone) return; gone = true; train.dispose(); form?.dispose(); crowd?.table.dispose(); more.holes90.value.dispose(); for (const w of wheels.values()) { w.trucks.dispose(); w.wheels.dispose(); w.plain.dispose(); } dark.dispose(); flat.dispose(); metal.dispose(); shade.dispose(); } };
+    dispose() { if (gone) return; gone = true; train.dispose(); form?.dispose(); crowd?.table.dispose(); cabin?.dispose(); more.holes90.value.dispose(); for (const w of wheels.values()) { w.trucks.dispose(); w.wheels.dispose(); w.plain.dispose(); } dark.dispose(); flat.dispose(); metal.dispose(); shade.dispose(); glass?.dispose(); slide?.dispose(); } };
+  return out;
 }

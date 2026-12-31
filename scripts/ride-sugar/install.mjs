@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { LINES } from './line.mjs';
-import { FRONTS } from '../patch_ride_sugar.mjs';
+import { FRONTS, SHARED_FRONTS, NEAR_FRONTS } from '../patch_ride_sugar.mjs';
 const from = process.argv[2], all = path.join(import.meta.dirname, '../../ride/all'), run = path.join(all, 'runtime');
 const ids = Object.keys(LINES).flatMap(id => [id+'-a', id+'-b']);
 const read = f => fs.readFileSync(f, 'utf8');
@@ -34,6 +34,7 @@ for (const id of ids) {
 const assets = path.join(all, 'assets.js'), set = (name, change) => (text) => text.replace(new RegExp(`(const ${name} = )(\\{.*\\})(;)`), (_, a, b, c) => { const d = JSON.parse(b); change(d); return a+JSON.stringify(d)+c; });
 fs.writeFileSync(assets, [
   set('families', d => { for (const id of Object.keys(LINES)) d[id] = 'sugar'; }),
-  set('facades', d => { d.sugar = Object.fromEntries(Object.keys(FRONTS).map(id => [id, `street/1/all-d93a15f49d5c922c/front/${id}.bin`])); }),
+  set('facades', d => { const at = f => `street/1/all-d93a15f49d5c922c/front/${f}.bin`; d.sugar = Object.fromEntries([...Object.keys(FRONTS).map(id => [id, at(id)]), ...Object.keys(SHARED_FRONTS).map(id => [id, at(id+'-tsc')]),
+  ...NEAR_FRONTS.map(id => [id, `street/1/tra-e3326c8534094550/front/${id}.bin`])]); }),
 ].reduce((text, f) => f(text), read(assets)));
 console.log('放進', ids.join('、'));

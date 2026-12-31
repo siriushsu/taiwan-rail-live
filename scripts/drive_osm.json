@@ -47,6 +47,7 @@
 "34618537":["120",null,null,null],
 "34618538":["120",null,null,null],
 "38094604":["25",null,null,null],
+"41389875":[null,null,null,null],
 "45182524":["130",null,null,null],
 "45182526":["130",null,null,null],
 "45182527":["130",null,null,null],
@@ -7133,5 +7134,9 @@
 {"kind":"crossing","lon":120.4718272,"lat":23.9383003,"text":"","dir":"","ways":[1469213558],"along":null},
 {"kind":"crossing","lon":120.4729593,"lat":23.9413086,"text":"","dir":"","ways":[1289052565,1469213558],"along":null},
 {"kind":"crossing","lon":120.4730098,"lat":23.9414377,"text":"","dir":"","ways":[1289052565,1289052579],"along":null},
-{"kind":"crossing","lon":120.4782364,"lat":23.9476944,"text":"","dir":"","ways":[25488903],"along":null}
+{"kind":"crossing","lon":120.4782364,"lat":23.9476944,"text":"","dir":"","ways":[25488903],"along":null},
+{"kind":"crossing","lon":120.3230475,"lat":22.7442232,"text":"","dir":"","ways":[41389875],"along":null},
+{"kind":"crossing","lon":120.3184803,"lat":22.74858,"text":"","dir":"","ways":[41389875],"along":null},
+{"kind":"crossing","lon":120.3161634,"lat":22.7508097,"text":"","dir":"","ways":[41389875],"along":null},
+{"kind":"crossing","lon":120.3209157,"lat":22.7462752,"text":"","dir":"","ways":[41389875],"along":null}
 ]}

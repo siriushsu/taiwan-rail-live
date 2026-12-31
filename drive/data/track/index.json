@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-30",
+ "generated": "2026-12-31",
  "osm": "2026-12-20",
  "note": {
   "zh": "速限依序取：官方文件、OpenStreetMap 現場標誌、彎道半徑推算、線路上限；官方時刻證明跑得更快的站間不採 OpenStreetMap 的值。推算值與坡度是遊戲用的估計，不是官方資料。",
@@ -394,6 +394,12 @@
     "straight": 15,
     "curve": 10
    }
+  ],
+  "tsc-qiaotou": [
+   {
+    "straight": 15,
+    "curve": 10
+   }
   ]
  },
  "tracks": [
@@ -428,7 +434,7 @@
     95,
     110
    ],
-   "grade": 6,
+   "grade": 5.9,
    "src": {
     "curve": 100
    }
@@ -1910,6 +1916,42 @@
    "src": {
     "line": 90,
     "curve": 10
+   }
+  },
+  {
+   "id": "tsc-qiaotou-a",
+   "system": "台糖五分車",
+   "line": "橋頭線",
+   "from": "花卉中心",
+   "to": "捷運橋頭糖廠",
+   "length": 1467,
+   "legs": 1,
+   "limits": 11,
+   "kmh": [
+    10,
+    15
+   ],
+   "grade": 4.6,
+   "src": {
+    "official": 100
+   }
+  },
+  {
+   "id": "tsc-qiaotou-b",
+   "system": "台糖五分車",
+   "line": "橋頭線",
+   "from": "捷運橋頭糖廠",
+   "to": "花卉中心",
+   "length": 1467,
+   "legs": 1,
+   "limits": 11,
+   "kmh": [
+    10,
+    15
+   ],
+   "grade": 4.6,
+   "src": {
+    "official": 100
    }
   },
   {

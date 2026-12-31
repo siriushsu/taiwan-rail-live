@@ -107,7 +107,7 @@ export async function createTrains({ T, kind, trip, end, scene, world, wide = en
     }
     const q = made.parts[0], warm = q.ext && (q.hsr || q.drawn || q.id.startsWith('temu')); // 座椅的顏色跟車窗裡看到的一致（fleet/c137/paint.mjs 的車內那格）
     u.seat137 = { value: new T.Color(q.x ? '#725a54' : q.d ? '#21594c' : q.ext && q.metro ? q.band : warm ? '#7d4c54' : kind === 'metro' ? '#4a6fa5' : '#2f5f8d') };
-    mat.fragmentShader = body.replace(a, HEAD).replace(b, 'float room;vec4 src=read136(leaf137(pixel136,room));')
+    mat.fragmentShader = body.replace(a, HEAD).replace(b, 'float room;vec4 src=read136(leaf137(pixel136,room));' + (body.includes('open90') ? 'if(room>.5&&open90[int(flag136.x+.5)]>.5)discard;' : '')) /* 那一節有立體的客室：門洞直接露出來 */
       .replace(c, ` if(room>.5){
   int car=int(flag136.x+.5);float real=at136.z>span137[car].x&&at136.z<span137[car].y?real137[car]:0.;if(real>=1.)discard;float base=at136.y-(1.-(pixel136.y*1024.-222.)/360.)*${DOOR_H.toFixed(2)};
   result=room137(at136,normalize(at136-eye137[car]),side137[car],base,max(night,tunnel),car);if(real>0.)deep137=3.3/max(.02,abs(normalize(at136-eye137[car]).x));
@@ -321,17 +321,17 @@ export async function createTrains({ T, kind, trip, end, scene, world, wide = en
       const used = spare.findIndex(m => m.to === v.term && m.model === model);
       let made = used >= 0 ? spare.splice(used, 1)[0] : null;
       if (!made) {
-        made = await window.train136.make({ model: model.id, line: group, name: model.id, trainNo: v.no || v.key, type: real ? /^thsr/.test(group) ? '高鐵' : '林鐵' : '捷運', destination: v.term, reverse: !!model.reverse, express: false, widthM: model.widthM, lengthM: model.lengthM, countBasis: model.countBasis,
+        made = await window.train136.make({ model: model.id, line: group, name: model.id, trainNo: v.no || v.key, type: real ? /^thsr/.test(group) ? '高鐵' : '林鐵' : '捷運', destination: v.term, reverse: !!model.reverse, express: false, rooms: true, widthM: model.widthM, lengthM: model.lengthM, countBasis: model.countBasis,
           cars: model.parts.map(p => ({ mesh: p.mesh, lengthM: p.lengthM, bodyLengthM: p.bodyLengthM, flip: !!p.flip })) });
         if (!made) throw Error('沒有這款車身 ' + model.id);
         made.size?.(model, model.parts); made.to = v.term; made.model = model; made.slots = model.id === 'airportexpress' ? null : slots;
         made.group = new T.Group(); made.cars.forEach(c => { c.object.matrixAutoUpdate = false; c.object.visible = false; made.group.add(c.object); });
-      }
+      } else made.rest?.(v.no || v.key);
       root.add(made.group); return made;
     }
     const opposite = () => (four ? lane(laneOf(-1, false), mid0) : other(mid0))?.lat ?? null;
     const travel = (L, run, left) => { const r = Math.max(run, 2 * Math.sqrt(L) + 2), h = clamp(r - left, 0, r), k = Math.max(1, 4 * L / (r * r)), d = (r - Math.sqrt(Math.max(0, r * r - 4 * L / k))) / 2, o = L / (r - d), p = Math.min(h, r - h), x = p < d ? o * p * p / d / 2 : o * (p - d / 2); return h > r / 2 ? L - x : x; };
-    const drop = (k, c) => { pool.delete(k); if (!c.made) return; c.made.group.removeFromParent(); for (const q of c.made.cars) q.object.visible = false; spare.push(c.made); while (spare.length > 2) spare.shift().dispose(); };
+    const drop = (k, c) => { pool.delete(k); if (!c.made) return; c.made.group.removeFromParent(); for (const q of c.made.cars) q.object.visible = false; c.made.rest?.(); spare.push(c.made); while (spare.length > 2) spare.shift().dispose(); };
     return {
       push() {}, set source(f) { source = f; },
       frame(st, now, dt) {

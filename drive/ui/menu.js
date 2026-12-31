@@ -64,8 +64,8 @@ const lineIcon = d => {
   el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
   return el;
 };
-// 車的小圖，scripts/build_drive_thumbs.mjs 用車庫的車模拍的
-export const picture = v => v && (v.mine ? ownPicture(v) : h('img', { class: 'dm-pic', src: `img/train/${v.id}.webp`, alt: '', loading: 'lazy', width: 520, height: 220 }));
+// 車的小圖，scripts/build_drive_thumbs.mjs 用車庫的車模拍的。line＝開在哪條路線：橋頭的日立是另一種塗裝
+export const picture = (v, line) => v && (v.mine ? ownPicture(v) : h('img', { class: 'dm-pic', src: `img/train/${v.id}${v.id === 'tschitachi' && /^tsc-qiaotou/.test(line) ? 'q' : ''}.webp`, alt: '', loading: 'lazy', width: 520, height: 220 }));
 // 有括號的站名只在空格和括號前面換行：Safari 會斷在左括號後面，Chrome 會斷在詞中間
 export const unsplit = name => { const s = stationName(name); return s.includes('(') ? s.match(/ |\(?[^ (]+/g).flatMap(w => w === ' ' ? w : [h('wbr'), h('span', { class: 'dm-word' }, w)]) : [s]; };
 // 起訖站中間畫一段路線色，跟站牌一樣
@@ -553,7 +553,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
         choice('roam.where', [['ccw', t('roam.ccw')], ['cw', t('roam.cw')], ['line', t('roam.line')]], way ?? 'line', k => (k === 'line' ? setTimeout(toLines) : k !== way && loop(k))),
         h('label', { class: 'dm-date' }, h('span', null, t('menu.from')), start)),
         h('div', null, heading(line, dir, vehicle && vehicleName(vehicle)),
-        h('div', { class: 'dm-ticket', color: line.color }, picture(vehicle), ends(here, way ? here : dir.stations.at(-1).name), way && h('p', null, t('roam.around'))),
+        h('div', { class: 'dm-ticket', color: line.color }, picture(vehicle, dir.id), ends(here, way ? here : dir.stations.at(-1).name), way && h('p', null, t('roam.around'))),
         h('div', { class: 'dm-acts dm-swap' }, !way && h('button', { type: 'button', class: 'dm-back', 'data-act': 'line', onclick: toLines }, t('free.line')), h('button', { type: 'button', class: 'dm-back', 'data-act': 'car', onclick: () => go('vehicles') }, t('free.car'))))),
         h('div', { class: 'dm-bar' }, h('button', { type: 'button', class: 'dm-go', id: 'menuGo', disabled: !vehicle, onclick: leave }, t('menu.ready'))),
       ];
@@ -574,7 +574,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
         h('p', { class: 'dm-brief' }, t(`${id}.d`)),
         h('ul', { class: 'fm-rules' }, Array.from({ length: scene.rules }, (_, i) => h('li', null, t(`${id}.r${i + 1}`)))),
         heading(line, dir, vehicle && vehicleName(vehicle)),
-        h('div', { class: 'dm-ticket', color: line.color }, picture(vehicle), ends(dir.stations[s.fromStop].name, dir.stations[last].name),
+        h('div', { class: 'dm-ticket', color: line.color }, picture(vehicle, dir.id), ends(dir.stations[s.fromStop].name, dir.stations[last].name),
           record && h('p', null, t(`${id}.best`, { n: record.n, km: km(record.m / 1000) }))),
         h('div', { class: 'dm-acts dm-swap' }, h('button', { type: 'button', class: 'dm-back', 'data-act': 'line', onclick: () => { s.query = ''; go('lines'); } }, t('free.line')), h('button', { type: 'button', class: 'dm-back', 'data-act': 'car', onclick: () => go('vehicles') }, t('free.car'))),
         ), h('div', null, h('label', { class: 'dm-date' }, h('span', null, t('menu.from')), start),
@@ -652,7 +652,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
       return h('button', {
         type: 'button', class: 'dm-vehicle', 'data-vehicle': v.id, 'aria-pressed': String(v.id === s.vehicleId), onclick: () => (mine ? useVehicle : denied)(v),
       },
-        picture(v),
+        picture(v, s.dir?.id),
         h('strong', null, nameBits(v)),
         h('span', { class: 'dm-meta' }, [t(`kind.${v.system === 'tsc' ? 'sugar' : v.kind}`), v.cars > 0 && t('menu.cars', { n: v.cars }), t(`control.${v.control}`),
           v.driverless && t('menu.driverless'), v.fictional && t('menu.fictional')].filter(Boolean).join('・')),
@@ -665,7 +665,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
     // 這條線開不了的車：回路線頁，只列它能開的路線
     const elsewhere = v => { Object.assign(s, { wanted: v, query: '', view: 'lines', page: {}, trail: [] }); render(); window.scrollTo(0, 0); };
     // 小張的車卡：圖、車名、一行字
-    const smallCard = (v, note, pick) => h('button', { type: 'button', class: 'dm-vehicle', 'data-vehicle': v.id, 'aria-pressed': String(v.id === s.vehicleId), onclick: () => pick(v) }, picture(v), h('strong', null, nameBits(v)), note);
+    const smallCard = (v, note, pick) => h('button', { type: 'button', class: 'dm-vehicle', 'data-vehicle': v.id, 'aria-pressed': String(v.id === s.vehicleId), onclick: () => pick(v) }, picture(v, s.dir?.id), h('strong', null, nameBits(v)), note);
 
     // ── 先挑車，再挑它能開的路線 ──
     // 車名、系統名、成就名都搜得到
@@ -785,7 +785,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
         header(s.task ? t(s.task.id === 'weekly' ? `week.t.${s.task.kind}` : `${s.mode}.${s.task.id}.t`) : t('menu.confirm'), !s.task && 3, s.task?.key && (s.task.id === 'weekly' ? daysLeft() : dateText(s.task.config.date))),
         levels,
         heading(line, dir, vehicle && vehicleName(vehicle)),
-        h('div', { class: 'dm-ticket', color: line.color }, picture(vehicle),
+        h('div', { class: 'dm-ticket', color: line.color }, picture(vehicle, dir.id),
           ends(dir.stations[s.fromStop].name, dir.stations[s.toStop].name),
           h('p', null, `${t('menu.stops', { n: s.toStop - s.fromStop })}・${km(kmOf(dir, s.fromStop, s.toStop))} km${s.service ? `・${serviceLabel(s.service, s.fromStop)}${s.service.estimated ? `・${t('menu.estimated')}` : ''}` : ''}${s.task?.sec ? `・${t('intro.about', { n: Math.round(s.task.sec / 60) })}` : ''}`)),
         s.duty && dutyBrief(s.duty, () => go('duty')),

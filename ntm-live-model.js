@@ -106,7 +106,13 @@
       delay=Math.max(delay,epoch-p.epoch);
       points.push({...p,epoch});last=points[points.length-1];
     }
-    if(points.length===1)points.push({epoch:train.retireAt,progress:old,stateAfter:'dwelling'});
+    if(points.length===1){
+      // 官方到終點的時刻已過、畫面還差一截：後面沒有別的點可接，要把剩下的路開完，不能停在站外。
+      const end=train.trajectory[train.trajectory.length-1];
+      points.push(step*(end.progress-old)>1e-8
+        ? {...end,epoch:now+travel(train.lineId,old,end.progress)/2}
+        : {epoch:train.retireAt,progress:old,stateAfter:'dwelling'});
+    }
     train.trajectory=points;
     for(const call of train.calls){
       if(call.arrivalEpoch<=now && step*(old-call.stationIndex)>=-1e-8)continue;
@@ -123,22 +129,27 @@
     const board=rows(feed,src,true),observations=rows(feed,src).filter(r=>r.car),grouped=new Map();
     for(const row of observations){const a=grouped.get(row.car)||[];a.push(row);grouped.set(row.car,a);}
     const trains=new Map((previous?.trains||[]).filter(t=>t.retireAt>now).map(t=>[t.publicLabel,t]));
-    const signatures={};
+    const signatures={},lines={}; // lines：這一批各車號報的路線，下一批用來確認改線不是只報錯一輪。
     for(const [car,rec]of Object.entries(previous?.signatures||{}))if(at-rec.lastSeen<=TTL)signatures[car]=rec;
     for(const [car,choices]of grouped){
       const distinct=new Set(choices.map(o=>`${o.lineId}/${o.dir}/${o.si}/${o.seconds}`));
       if(distinct.size!==1)continue; // 同車出現在矛盾站點／方向，不猜哪筆是真的。
-      const obs=choices[0];let old=trains.get(car);
+      const obs=choices[0];let old=trains.get(car);lines[car]=obs.lineId;
       if(old && (old.lineId!==obs.lineId || old.direction!==(obs.dir>0?2:1))){
         const was=sample(old,now);
         const origin=obs.dir>0?0:ROUTES[obs.lineId].codes.length-1;
         const oldDest=old.destinationStationIndex;
         const sameTerminal=ROUTES[old.lineId].codes[oldDest]===ROUTES[obs.lineId].codes[origin];
+        // 共線段上官方改報另一條線（綠山⇄藍海）：軌道與站序都相同，同一台車原地接著開。
+        // 分岔附近常只報錯一輪又改回來，所以連兩批都報新線才換。
+        const shared=si=>ROUTES[old.lineId].codes[si]===ROUTES[obs.lineId].codes[si];
+        const onTrunk=was!=null && old.direction===(obs.dir>0?2:1) && previous.lines?.[car]===obs.lineId
+          && shared(Math.ceil(was)) && shared(obs.si);
         // 快取可能跳過待發的那一批；在同一終點折返、下一筆已到相鄰站仍可接車。
         // 路線切換只接受真正共用的終點，絕不把 V11 當成 V26。
-        if(was==null || !sameTerminal || Math.abs(was-oldDest)>.1 || Math.abs(obs.si-origin)>1)continue;
+        if(!onTrunk && (was==null || !sameTerminal || Math.abs(was-oldDest)>.1 || Math.abs(obs.si-origin)>1))continue;
         old={...old,lineId:obs.lineId,direction:obs.dir>0?2:1,
-          trajectory:[{epoch:now,progress:origin,stateAfter:'pending'}]};
+          trajectory:[{epoch:now,progress:onTrunk?was:origin,stateAfter:onTrunk?'running':'pending'}]};
       }
       // 行車中正倒數長期凍結不能續命。起點本就只代表待發，不論秒值都不據此虛構發車。
       const signature=`${obs.lineId}/${obs.dir}/${obs.si}/${obs.seconds}`;
@@ -156,7 +167,7 @@
       train.signature=signature;train.signatureSince=since;
       if(train.retireAt>now)trains.set(car,train);
     }
-    feeds[feed]={at,rows:board,trains:[...trains.values()],signatures};
+    feeds[feed]={at,rows:board,trains:[...trains.values()],signatures,lines};
     return true;
   }
   function system(model,feed,now){

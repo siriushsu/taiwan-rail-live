@@ -116,7 +116,12 @@
       ['台糖五分車溪湖線', '糖廠出發看農田', '從糖廠廠房旁開出去，坐敞開的客車穿過溪湖的農田。假日行駛。'],
       ['Xihu Sugar Railway', 'From the mill to the fields', 'Leave the sugar mill in open coaches and roll through farmland. Weekends and holidays.'],
       ['渓湖糖業鉄道', '製糖工場から田園へ', '工場のそばを出て、窓のない客車で田畑の中を走ります。休日運行。'],
-      ['시후 제당 철도', '제당공장에서 들판으로', '공장 옆을 출발해 탁 트인 객차로 농경지를 지나가요. 휴일 운행.'])
+      ['시후 제당 철도', '제당공장에서 들판으로', '공장 옆을 출발해 탁 트인 객차로 농경지를 지나가요. 휴일 운행.']),
+    section('tsc-qiaotou-a', '花卉中心', '捷運橋頭糖廠', 10,
+      ['台糖五分車橋頭線', '花圃旁到高架下', '從花卉中心出發，沿著花圃開，鑽過捷運高架到終點。假日行駛。'],
+      ['Ciaotou Sugar Railway', 'Past the nurseries', 'Leave the Flower Center, pass plant nurseries and duck under the metro viaduct. Weekends and holidays.'],
+      ['橋頭糖業鉄道', '花畑のそばから高架の下へ', '花卉センターを出て花の栽培地に沿って走り、MRTの高架をくぐって終点へ。休日運行。'],
+      ['차오터우 제당 철도', '꽃밭 옆에서 고가 아래로', '화훼센터를 출발해 꽃 재배지를 따라 달리다 MRT 고가 아래를 지나 종점에 닿아요. 휴일 운행.'])
   ];
 
   const systemOf = id => state.systems.find(s => s.id === id);

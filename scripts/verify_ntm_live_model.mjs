@@ -12,6 +12,9 @@ const mutations={
   duplicate:['at<=previous.at','at<previous.at'],
   pending:['if(obs.si===origin){','if(false){'],
   sourceAnchor:['nextCall:!t.pending && t.sourceCall.arrivalEpoch>=now-30','nextCall:false'],
+  terminalRunIn:['step*(end.progress-old)>1e-8','false'],
+  trunkSwitch:['const onTrunk=','const onTrunk=false&&'],
+  trunkConfirm:['previous.lines?.[car]===obs.lineId','true'],
   pendingFreshness:['const atOrigin=obs.si===(obs.dir>0?0:ROUTES[obs.lineId].codes.length-1);','const atOrigin=false;'],
 };
 const ctx={};
@@ -175,6 +178,41 @@ test('異支線只可在共用終點換線，不能從 V11 跳至 V26',()=>{
   api.update(shared,'danhai',packet('VB',1,1,120,'110'),at+55,at+55);
   assert.equal(get(shared,'danhai',at+55).lineId,'VB');
   assert.equal(api.sample(get(shared,'danhai',at+55),at+55),0);
+});
+test('官方說已到終點、畫面還差一截：把剩下的路開完再折返，不停在站外也不中途消失',()=>{
+  // 沿用上一輪的列扣掉經過秒數會變成 0 秒＝已到站（2026-12-29 三個終點站一早上 11 次）。
+  for(const [line,si,dir]of [['V',0,-1],['VB',0,-1],['V',10,1],['VB',11,1],['K',0,-1],['K',8,1]]){
+    const feed=api.ROUTES[line].feed,m={},id=`${line}${dir}`;
+    api.update(m,feed,packet(line,si,dir,60),at,at);
+    const now=at+25,before=api.sample(get(m,feed,now),now);
+    assert(Math.abs(before-si)>.15,id+'：此案例畫面須還沒到站');
+    api.update(m,feed,packet(line,si,dir,0),now,now);
+    let q=api.sample(get(m,feed,now),now);assert.equal(q,before,id+'：不能瞬移');
+    for(let t=now;t<=now+55;t+=5){const p=api.sample(get(m,feed,t),t);assert(dir*(p-q)>=-1e-8,id+'：不能倒退');q=p;}
+    assert.equal(q,si,id+'：要開到終點');
+    // 下一批改報在同一站待發：同一台車接著折返，中間沒有不見。
+    const later=now+55;api.update(m,feed,packet(line,si,-dir,0),later,later);
+    const t=get(m,feed,later);assert(t.pending,id+'：要認得它在待發');
+    assert.equal(t.direction,dir>0?1:2);assert.equal(api.sample(t,later),si);
+  }
+});
+test('共線段上官方連兩批改報另一條線：同一台車原地接著開；只報錯一批、過了分岔都不認',()=>{
+  for(const dir of [1,-1])for(const [from,to]of [['V','VB'],['VB','V']]){
+    const m={},si=4;api.update(m,'danhai',packet(from,si,dir,40,'110'),at,at);
+    const id=get(m,'danhai').vehicleId,once=at+20,now=at+75;
+    api.update(m,'danhai',packet(to,si,dir,20,'110'),once,once);
+    assert.equal(get(m,'danhai',once).lineId,from,'只報一批先不換');
+    const back=JSON.parse(JSON.stringify(m));api.update(back,'danhai',packet(from,si+dir,dir,60,'110'),now,now);
+    assert.equal(get(back,'danhai',now).lineId,from);assert.equal(get(back,'danhai',now).sourceAt,now,'改回來就照原線接著開');
+    const before=api.sample(get(m,'danhai',now),now);
+    api.update(m,'danhai',packet(to,si+dir,dir,60,'110'),now,now);
+    const t=get(m,'danhai',now);
+    assert.equal(t.lineId,to);assert.equal(t.vehicleId,id);assert.equal(api.sample(t,now),before,'不能瞬移');
+    assert.equal(t.destinationStationIndex,dir>0?api.ROUTES[to].codes.length-1:0);
+  }
+  const m={};api.update(m,'danhai',packet('V',9,1,40,'110'),at,at);
+  for(const offset of [20,40])api.update(m,'danhai',packet('VB',9,1,40,'110'),at+offset,at+offset);
+  assert.equal(get(m,'danhai',at+40).lineId,'V','V10 與 V28 不是同一站');
 });
 test('車號跨來源不相撞、跨午夜不中斷',()=>{
   const m={};api.update(m,'ankeng',packet('K',4,1,60,'110'),at,at);

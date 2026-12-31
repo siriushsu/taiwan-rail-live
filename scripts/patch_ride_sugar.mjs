@@ -10,17 +10,26 @@ import { repack } from './patch_ride_third_rail.mjs';
 // 站序跟 catalog.js 相同。side：從哪一側上下車，順著行進方向右 1、左 -1。h：腳踩的地方比軌面高多少；d：那塊地的邊到軌道中心；w：寬，1.5 以下不排候車的人
 // 車站長什麼樣子寫在 ride/all/runtime/modules/stations/sugar.js
 const XIHU = { name:'溪湖', code:'XH1', en:'Xihu', h:-.03, d:1.18, w:4.2, layout:'side' }, CAOPU = { name:'草埔', code:'XH2', en:'Caopu', h:-.3, d:1.18, w:1.5, layout:'side', back:20, front:20 };
+const FLOWER = { name:'花卉中心', code:'QT1', en:'Flower Center', h:.3, d:1.18, w:2.2, layout:'side' }, CIAOTOU = { name:'捷運橋頭糖廠', code:'QT2', en:'MRT Ciaotou Sugar Refinery', h:.28, d:1.18, w:2, layout:'side', back:18, front:18 };
 export const STATIONS = {
   'tsc-xihu-a': [{ ...XIHU, side:1, back:40, front:34 }, { ...CAOPU, side:1 }],
   'tsc-xihu-b': [{ ...CAOPU, side:-1 }, { ...XIHU, side:-1, back:34, front:40 }],
+  'tsc-qiaotou-a': [{ ...FLOWER, side:-1, back:26, front:16 }, { ...CIAOTOU, side:-1 }],
+  'tsc-qiaotou-b': [{ ...CIAOTOU, side:1 }, { ...FLOWER, side:1, back:16, front:26 }],
 };
 // 沿線的地景格（1280 公尺見方，編號同地圖），離軌道 1.1 公里內的都要列；車包只載名單上的
-export const TILES = 'E152_N2068 E152_N2069 E152_N2070 E153_N2067 E153_N2068 E153_N2069 E153_N2070 E153_N2071 E154_N2068 E154_N2069 E154_N2070 E154_N2071 E155_N2069 E155_N2070'.split(' ');
+export const TILES = 'E152_N2068 E152_N2069 E152_N2070 E153_N2067 E153_N2068 E153_N2069 E153_N2070 E153_N2071 E154_N2068 E154_N2069 E154_N2070 E154_N2071 E155_N2069 E155_N2070 E139_N1965 E139_N1966 E139_N1967 E140_N1964 E140_N1965 E140_N1966 E140_N1967 E141_N1964 E141_N1965 E141_N1966 E141_N1967'.split(' ');
 // 近景的街景格（352 公尺見方）：田區、巷道、路邊的樹與人車
-export const PLOTS = 'd-299_-352 d-299_-353 d-299_-354 d-300_-352 d-300_-353 d-300_-354 d-300_-355 d-301_-353 d-301_-354 d-301_-355 d-301_-356 d-301_-357 d-302_-354 d-302_-355 d-302_-356 d-302_-357'.split(' ');
+const XIHU_PLOTS = 'd-299_-352 d-299_-353 d-299_-354 d-300_-352 d-300_-353 d-300_-354 d-300_-355 d-301_-353 d-301_-354 d-301_-355 d-301_-356 d-301_-357 d-302_-354 d-302_-355 d-302_-356 d-302_-357'.split(' ');
+const CIAOTOU_PLOTS = 'd-346_-732 d-346_-733 d-347_-731 d-347_-732 d-347_-733 d-348_-730 d-348_-731 d-348_-732 d-348_-733 d-349_-729 d-349_-730 d-349_-731 d-349_-732 d-350_-729 d-350_-730 d-350_-731'.split(' ');
+export const PLOTS = { 'tsc-xihu-a/0':XIHU_PLOTS, 'tsc-xihu-b/0':XIHU_PLOTS, 'tsc-qiaotou-a/0':CIAOTOU_PLOTS, 'tsc-qiaotou-b/0':CIAOTOU_PLOTS };
 // 沿線建物用途檔的大小（位元組），跟 scripts/ride-sugar/fronts.mjs 印出來的要一樣
 export const FRONTS = { E153_N2068:176, E153_N2069:668, E153_N2070:820, E154_N2069:373, E154_N2070:838 };
-export const UNITS = { 'tsc-xihu':'alishan-dl' };
+// 橋頭跟台鐵、高捷共用地景格，外牆檔另存 -tsc，不蓋別條線的。同一格別條線也有大小，所以加在名單最後面
+export const SHARED_FRONTS = { E140_N1965:266, E140_N1966:1166, E141_N1965:241 };
+// 橋頭外圍看得到、但糖鐵沒有自己算的格，用台鐵那一份
+export const NEAR_FRONTS = 'E139_N1966 E139_N1967 E139_N1968 E140_N1964 E141_N1964'.split(' ');
+export const UNITS = { 'tsc-xihu':'alishan-dl', 'tsc-qiaotou':'alishan-dl' };
 
 const list = o => JSON.stringify(o).slice(1, -1);
 function once(src, what, find, to) {
@@ -36,11 +45,15 @@ export function fix(src) {
   src = once(src, '車站表', '"afr-zhaoping-a":[{name:', `${list(STATIONS)},"afr-zhaoping-a":[{name:`);
   src = once(src, '地景格名單', '=["E235_N2166","E235_N2167",', `=[${list(TILES)},"E235_N2166","E235_N2167",`);
   src = once(src, '立柱離軌道多遠', 'l.id.startsWith("afr-")?1.54:2.28', '/^(afr|tsc)-/.test(l.id)?1.54:2.28');
-  src = once(src, '街景格', '{"tra-west-north-a/0":["d', `{${list({ 'tsc-xihu-a/0':PLOTS, 'tsc-xihu-b/0':PLOTS })},"tra-west-north-a/0":["d`);
+  src = once(src, '街景格', '{"tra-west-north-a/0":["d', `{${list(PLOTS)},"tra-west-north-a/0":["d`);
   src = once(src, '建物用途', '={E253_N2172:1919,', `={${list(FRONTS)},E253_N2172:1919,`);
+  src = once(src, '共用格的建物用途', 'E181_N2031:125}', `E181_N2031:125,${list(SHARED_FRONTS)}}`);
   src = once(src, '蓋車站', 'if(x)w=(function({trip:C,put:Q,', 'if(t.id.startsWith("tsc-"))window.sugarStation({put:L,solid:P,light:T,sheet:oA,lit:m=>new w2({map:m}),flat:m=>new V2({map:m}),trip:t,end:e,spec:d,near:[u[_-1]?.name,u[_+1]?.name],info:D});else if(x)w=(function({trip:C,put:Q,');
+  src = once(src, '站體多遠還看得到', 'M.visible=Math.abs(v.s-r)<(l?1e3:600)', 'M.visible=Math.abs(v.s-r)<(l?1e3:t.id.startsWith("tsc-")?2e3:600)');
+  // 地形原本只照本線壓低，併行又比較低的台鐵股道會被土堆蓋住；糖鐵把鄰軌底下也壓下去
+  src = once(src, '鄰軌底下的地形', 'm.set(v,k)}}}o&&await d();let x=UI(a);', 'm.set(v,k)}}}if(globalThis.summary45.id.startsWith("tsc-"))for(let w=1;w<l.length;w++){let[M,D,S]=l[w-1],T=l[w],R=T[0]-M,L=T[1]-D,F=Math.hypot(R,L)||1,B=Math.max(1,Math.ceil(F/4));if(S!=null)for(let N=0;N<=B;N++)for(let v of s.neighbors(l[w-1][4]+(T[4]-l[w-1][4])*N/B,{cs:-L/F,sn:-R/F,y:S+((T[2]??S)-S)*N/B})){let I=(t+v.x)/20,E=(e-v.z)/20;for(let P=Math.floor(I-.46);P<=Math.ceil(I+.46);P++)for(let y=Math.floor(E-.46);y<=Math.ceil(E+.46);y++){let k=P+y*65536;(!m.has(k)||m.get(k)>v.y-.64)&&m.set(k,v.y-.64)}}}o&&await d();let x=UI(a);');
   src = once(src, '客室鏡頭離車頭多遠', '&&/^afr-(zhushan|zhaoping)-/.test(n.id))?29:32)', '&&/^afr-(zhushan|zhaoping)-/.test(n.id))?29:n.id.startsWith("tsc-")?16:32)');
-  src = once(src, '英文站名', '\\u6CBC\\u5E73:"Zhaoping"}};', '\\u6CBC\\u5E73:"Zhaoping"},tsc:{\\u6EAA\\u6E56:"Xihu",\\u8349\\u57D4:"Caopu"}};');
+  src = once(src, '英文站名', '\\u6CBC\\u5E73:"Zhaoping"}};', '\\u6CBC\\u5E73:"Zhaoping"},tsc:{\\u6EAA\\u6E56:"Xihu",\\u8349\\u57D4:"Caopu",\\u82B1\\u5349\\u4E2D\\u5FC3:"Flower Center",\\u6377\\u904B\\u6A4B\\u982D\\u7CD6\\u5EE0:"MRT Ciaotou Sugar Refinery"}};');
   src = once(src, '駕駛室說明', 'n.startsWith("afr-")?"\\u6A5F', '/^(afr|tsc)-/.test(n)?"\\u6A5F');
   return src;
 }

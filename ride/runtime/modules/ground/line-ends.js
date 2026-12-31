@@ -2,12 +2,16 @@
 // 這裡改成順著山坡彎的一小段，長度容得下停在站外的車身，盡頭放止衝擋。
 (() => {
   if (window.lineEnds || new URLSearchParams(location.search).get('ends') === '0') return;
-  // [長度 m, 往外走每公尺左轉多少（1/半徑）, 坡度]。依原始高程挑軌面最貼地的一組。
+  // [長度 m, 往外走每公尺左轉多少（1/半徑）, 坡度, 只收自己這一股]。旁邊還有別的鐵路繼續走的，第四格填本線路基的半寬，
+  // 盡頭外只拿掉這個寬度以內的東西。
+  // 依原始高程挑軌面最貼地的一組。
   const END = {
     第一分道: [96, -1/300, .055], 第二分道: [96, 1/64, .055], 神木: [96, 1/64, .06],
     阿里山: [96, -1/300, -.025], 沼平: [96, -1/200, .015], 祝山: [96, 1/225, -.06],
     菁桐: [152, 1/300, -.025], 內灣: [154, 0, 0], 車埕: [189, 0, 0], 八斗子: [152, -1/900, -.025],
     雙城: [80, -1/150, .03],
+    // 糖鐵橋頭線：花卉中心照航照往外約 36 公尺；捷運站那端圖資 22 公尺，留到放得下整列車
+    花卉中心: [36, 0, 0], 捷運橋頭糖廠: [30, 0, 0, 2.4],
     // 平溪線的車往猴硐開，接著宜蘭線的實際股道走
     三貂嶺: [1200, [[332963.3,2773360.9,115.1],[332952.4,2773400.7,115],[332929.1,2773481.1,112.9],[332916.4,2773548.9,111.4],[332915.5,2773592.7,110.3],[332921.8,2773648.4,108.9],[332941.8,2773699,109.3],[332961.1,2773737.9,110.3],[333015.3,2773812.9,112.7],[333036.4,2773846.4,112.7],[333063.8,2773909.5,111.2],[333075.1,2773978.2,109.5],[333080.5,2774025.9,108.3],[333085.9,2774073.6,107.1],[333092.9,2774142,105.4],[333091.1,2774182,104.4],[333089.3,2774222,103.3],[333082.4,2774287.2,101.7],[333080,2774329.3,101.8],[333077.6,2774371.4,101.9],[333083.9,2774432.1,101],[333097.8,2774494.7,100.9],[333117.7,2774552.3,99.6]]]
   };
@@ -16,7 +20,7 @@
     'afr-main-1': [, '第一分道'], 'afr-main-2': ['第一分道', '第二分道'], 'afr-main-3': ['第二分道', '神木'],
     'afr-shenmu': ['神木', '阿里山'], 'afr-zhaoping': ['阿里山', '沼平'], 'afr-zhushan': ['阿里山', '祝山'],
     'tra-pingxi': ['三貂嶺', '菁桐'], 'tra-neiwan': [, '內灣'], 'tra-jiji': [, '車埕'], 'tra-shenao': [, '八斗子'],
-    'ntalrt-K': ['雙城']
+    'ntalrt-K': ['雙城'], 'tsc-qiaotou': ['花卉中心', '捷運橋頭糖廠']
   };
   const both = id => {
     const e = LINE[id.slice(0, -2)];
@@ -55,7 +59,8 @@
     if (!e) return at;
     const s0 = path[0][3] - from.s, s1 = path.at(-1)[3] - from.s, make = (s, way, v) => v && (Array.isArray(v[1]) ? along : arc)(at, s, way, v);
     const head = make(s0, -1, e[0]), foot = make(s1, 1, e[1]);
-    spans.set(route.id + '/' + from.s, { s0, s1, lo: head ? s0 - e[0][0] : -Infinity, hi: foot ? s1 + e[1][0] : Infinity, headEnd: e[0], footEnd: e[1] });
+    spans.set(route.id + '/' + from.s, { s0, s1, lo: head && !e[0][3] ? s0 - e[0][0] : -Infinity, hi: foot && !e[1][3] ? s1 + e[1][0] : Infinity,
+      own: [head && e[0][3] && [s0 - e[0][0], -1, e[0][3]], foot && e[1][3] && [s1 + e[1][0], 1, e[1][3]]].filter(Boolean), headEnd: e[0], footEnd: e[1] });
     return s => head && s < s0 ? head(s0 - s) : foot && s > s1 ? foot(s - s1) : at(s);
   };
 
@@ -160,6 +165,9 @@
       info.chunks++;
       if (e && k * LONG < e.lo + 2 && (k + 1) * LONG > e.lo) finish(group, trip, e.lo, -1, e.headEnd);
       if (e && k * LONG < e.hi && (k + 1) * LONG > e.hi - 2) finish(group, trip, e.hi, 1, e.footEnd);
+      for (const [s, way, half] of e?.own || []) if (way > 0 ? (k + 1) * LONG > s : k * LONG < s) {
+        finish(group, trip, s, way, Math.floor((s - way) / LONG) === k ? [0] : null, half);
+      }
       posts ??= rail ? buffers(trip) : [];
       for (const post of posts) if (Math.floor(post.s / LONG) === k) {
         stop(group, post.center, post.a, post.b, trip.style, post.way);
@@ -172,9 +180,9 @@
   };
 
   // 盡頭所在的那一段：切掉外側，放止衝擋
-  function finish(group, trip, s, way, end) {
+  function finish(group, trip, s, way, end, half = Infinity) {
     const p = trip.at(s), q = trip.at(s - way * 4), m = Math.hypot(p.x - q.x, p.z - q.z) || 1, dx = (p.x - q.x) / m, dz = (p.z - q.z) / m;
-    const out = (x, z) => (x - p.x) * dx + (z - p.z) * dz > .05;
+    const out = (x, z) => (x - p.x) * dx + (z - p.z) * dz > .05 && Math.abs((z - p.z) * dx - (x - p.x) * dz) < half;
     for (const o of group.children) {
       if (o.isInstancedMesh) {
         const a = o.instanceMatrix.array;
@@ -192,6 +200,7 @@
       }
       if (keep.length < ix.length) o.geometry.setIndex(keep);
     }
+    if (!end) return;
     if (trip.turntable1208) return turntable(group,trip);
     // 祝山辦客股已依圖資在 55.736 m 收尾，不能再於推估的坡面末端擺一個車擋。
     if (!trip.id.startsWith('afr-') && !Array.isArray(end[1])) stop(group, q, dx, dz, trip.style);

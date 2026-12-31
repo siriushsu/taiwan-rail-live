@@ -1,4 +1,4 @@
-// 台鐵、阿里山林鐵與台糖溪湖線。依車廂目錄核對雙向站序，再按相鄰站辨識實際路線。
+// 台鐵、阿里山林鐵與台糖溪湖線、橋頭線。依車廂目錄核對雙向站序，再按相鄰站辨識實際路線。
 (() => {
   'use strict';
   const Q = new URLSearchParams(location.search);
@@ -31,7 +31,8 @@
     "afr-zhaoping": "阿里山|沼平"
   },
   "tsc_sched": {
-    "tsc-xihu": "溪湖|草埔"
+    "tsc-xihu": "溪湖|草埔",
+    "tsc-qiaotou": "花卉中心|捷運橋頭糖廠"
   }
 };
   /* END CATALOG */
@@ -1534,7 +1535,7 @@
     if (window.S21HSR) result.push('台灣高鐵');
     if (handles({sys:'tra_sched'})) result.push('台鐵');
     if (handles({sys:'afr_sched'})) result.push('阿里山林鐵');
-    if (handles({sys:'tsc_sched'})) result.push('台糖溪湖線');
+    if (handles({sys:'tsc_sched'})) result.push('台糖溪湖線', '台糖橋頭線');
     return result;
   }
   window.RideSystems = { stops:{minHold,stopWindow,fullStops,metroClock,boardClock,observedClock}, timed, get names() { return names(); }, accepts, map, link, target, handles, scheduled };

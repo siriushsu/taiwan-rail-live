@@ -469,8 +469,10 @@ export async function install(q,plan){
   }
   const {model,road,line,stock}=await survey(trip,q);feed=trip.feed||null
   // 乘客座位表照畫面上這節車廂的車款，不是照路線的代表車。
+  // EMU700 的座位跟 EMU800 排法一樣，用同一張表；沒有對到表的車款會整節沒有人。
+  const seatsOf=id=>id==='emu700'?'emu800':id
   // 有另做客室的那幾款，底子坐的是固定假人，不會跟乘客模組說「這節車可以上人」；給座位表時一起說。
-  globalThis.passengerCar78=stock?.salon?()=>{RailCrowd135.seats135([]);return stock.coach.table(stock.salon,line)}:trip=>trip.fleet39?.id?{id:trip.fleet39.id}:undefined
+  globalThis.passengerCar78=stock?.salon?()=>{RailCrowd135.seats135([]);return stock.coach.table(stock.salon,line)}:trip=>trip.fleet39?.id?{id:seatsOf(trip.fleet39.id)}:undefined
   if(stock?.home){
    q.set('unit',stock.unit)
    history.replaceState(null,'',location.pathname+'?'+q)

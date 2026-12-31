@@ -38,7 +38,9 @@
     for (const e of [trip.style.from, trip.style.to]) {
       if (fork(e.spec.name) || ['獨立山','多林','十字路'].includes(e.spec.name)) continue;
       if (Object.getOwnPropertyDescriptor(e, 'd')?.get) continue; // 從車上走下月台時另排的那一層乘客，尺寸跟著月台走
-      e.cap = Math.max(e.cap, REACH);
+      // 糖鐵的月台短，前後又不一樣長，照車站表的長度，人才不會站到月台外
+      if (/^tsc-/.test(trip.id)) { e.back = e.spec.back; e.front = e.spec.front; e.cap = Math.max(e.back, e.front); }
+      else e.cap = Math.max(e.cap, REACH);
       e.d = EDGE;
     }
   }

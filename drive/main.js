@@ -792,7 +792,7 @@ async function settle(how, { reason, story, kept, got: out, swap, log, chase, co
   const choice = await covered(showResult(result, { go: moves({ task: state, quest, next: on, up, car: levels && got.length > 0, turn, good }), quest: quest && { id: quest.id, level: quest.config.assist !== config.assist && quest.config.assist },
     astray: astray && { missed, drill: config.mode !== 'lesson' && !/^(easy|own)$/.test(config.assist), easier }, share: sharing, duel: rank.visible(config.daily) && !weekly && mine !== null && duel(mine, { date: config.date, n: config.daily.n, train: vehicle.name, from: run.legs[0].from, to: run.legs.at(-1).to }), back: !!config.back, off: !!swap, reason, duty, cars: got, lines: where, reached, near: nextUp(status(progress)),
     daily: config.daily && { date: config.date, best, friend: config.friend, task, hard, tallied, race: race && (hard ? tallied && rank.finish(task.board, { marks: tallied.marks, faults: tallied.faults, spill: tallied.spill }, tallied.score) : result.gap !== null && rank.finish(task.board, { gaps }, result.gap)) },
-    trip: { vehicle, from: run.legs[0].from, to: last.to, part: (how !== 'finish' || result.failed) && { n: halts(run.legs.slice(0, done + 1)), total: halts(run.legs) } } }), sharing?.card);
+    trip: { vehicle, line: run.legs[0].dirId, from: run.legs[0].from, to: last.to, part: (how !== 'finish' || result.failed) && { n: halts(run.legs.slice(0, done + 1)), total: halts(run.legs) } } }), sharing?.card);
   if (choice.drive) return { wanted: choice.drive };
   if (choice === 'board') return { rank: config.daily.board };
   if (choice === 'relief') return getOff(await swap());
@@ -814,7 +814,7 @@ async function wonBack({ config, run, vehicle, result, chase, last: leg, berth, 
   for (;;) {
     const choice = await covered(showCatchup({ sum, run, last, vehicle, waits: chase.stood, reason: result.failed && reason, share, on: !!on, back: !!config.back, cars, lines, reached }), share?.card);
     if (choice === 'score') {
-      const to = await covered(showResult(result, { next: false, aside: true, trip: { vehicle, from: run.legs[0].from, to: leg.to, part: part && { n: rows.length - 1, total: run.legs.filter((l) => l.stops).length } } }));
+      const to = await covered(showResult(result, { next: false, aside: true, trip: { vehicle, line: run.legs[0].dirId, from: run.legs[0].from, to: leg.to, part: part && { n: rows.length - 1, total: run.legs.filter((l) => l.stops).length } } }));
       if (to !== 'aside') return to.drive ? { wanted: to.drive } : shelfOf(config);
     } else if (choice.drive) return { wanted: choice.drive };
     else return choice === 'back' ? leaveFor(config.back) : choice === 'on' ? on : choice === 'again' ? { ...config, intro: null } : shelfOf(config);   // 再接一班、回選單，都是回誤點車的清單

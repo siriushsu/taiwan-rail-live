@@ -20,7 +20,7 @@ window.RideLabels = (() => {
     三鶯線: ['Sanying Line', '三鶯線', '싼잉선'], 機場捷運: ['Airport MRT', '空港MRT', '공항 MRT'], 綠線: ['Green Line', '緑線', '그린라인'],
     紅線: ['Red Line', '赤線', '레드라인'], 橘線: ['Orange Line', 'オレンジ線', '오렌지라인'], 環狀輕軌: ['Circular Light Rail', 'ライトレール環状線', '순환 경전철'],
     綠山線: ['Green Mountain Line', '緑山線', '뤼산선'], 藍海線: ['Blue Seaside Line', '藍海線', '란하이선'], 安坑輕軌: ['Ankeng Light Rail', '安坑ライトレール', '안컹 경전철'],
-    高鐵: ['High Speed Rail', '台湾高速鉄道', '고속철도'], 祝山線: ['Zhushan Line', '祝山線', '주산선'], 神木線: ['Shenmu Line', '神木線', '선무선'], 沼平線: ['Zhaoping Line', '沼平線', '자오핑선'], 溪湖線: ['Xihu Sugar Railway', '渓湖糖業鉄道', '시후 제당 철도'],
+    高鐵: ['High Speed Rail', '台湾高速鉄道', '고속철도'], 祝山線: ['Zhushan Line', '祝山線', '주산선'], 神木線: ['Shenmu Line', '神木線', '선무선'], 沼平線: ['Zhaoping Line', '沼平線', '자오핑선'], 溪湖線: ['Xihu Sugar Railway', '渓湖糖業鉄道', '시후 제당 철도'], 橋頭線: ['Ciaotou Sugar Railway', '橋頭糖業鉄道', '차오터우 제당 철도'],
     山海號: ['Mountain & Sea', '山海号', '산하이호'], 平原號: ['Plains Explorer', '平原号', '핑위안호']
   };
   const FOREST = ['Alishan Main Line', '阿里山本線', '아리산 본선']; // 目錄把本線拆成三段「本線（起－迄）」

@@ -5,7 +5,7 @@ export const NAMES = {
   台中捷運: ['Taichung Metro', '台中メトロ', '타이중 MRT'], 高雄捷運: ['Kaohsiung Metro', '高雄メトロ', '가오슝 MRT'],
   高雄輕軌: ['Kaohsiung Light Rail', '高雄ライトレール', '가오슝 경전철'], 淡海輕軌: ['Danhai Light Rail', '淡海ライトレール', '단하이 경전철'],
   安坑輕軌: ['Ankeng Light Rail', '安坑ライトレール', '안컹 경전철'], 高鐵: ['High Speed Rail', '台湾高速鉄道', '고속철도'],
-  阿里山林鐵: ['Alishan Forest Railway', '阿里山森林鉄道', '아리산 삼림철도'],
+  阿里山林鐵: ['Alishan Forest Railway', '阿里山森林鉄道', '아리산 삼림철도'], 台糖五分車: ['Taiwan Sugar Railways', '台糖の五分車', '대만설탕 협궤철도'],
   縱貫線北段: ['Western Line (North)', '縦貫線北段', '종관선 북부'], 縱貫線南段: ['Western Line (South)', '縦貫線南段', '종관선 남부'],
   山線: ['Mountain Line', '山線', '산선'], 海線: ['Coast Line', '海線', '해안선'], 成追線: ['Chengzhui Line', '成追線', '청쭈이선'],
   屏東線: ['Pingtung Line', '屏東線', '핑둥선'], 南迴線: ['South-Link Line', '南廻線', '남회선'], 臺東線: ['Taitung Line', '台東線', '타이둥선'],
@@ -25,6 +25,7 @@ export const NAMES = {
   '本線（第一分道－第二分道）': ['Main Line (Switchback 1 – 2)', '本線（第一分道－第二分道）', '본선(제1–제2분기)'],
   '本線（第二分道－神木）': ['Main Line (Switchback 2 – Shenmu)', '本線（第二分道－神木）', '본선(제2분기–선무)'],
   祝山線: ['Zhushan Line', '祝山線', '주산선'], 神木線: ['Shenmu Line', '神木線', '선무선'], 沼平線: ['Zhaoping Line', '沼平線', '자오핑선'],
+  溪湖線: ['Xihu Line', '渓湖線', '시후선'], 橋頭線: ['Ciaotou Line', '橋頭線', '차오터우선'],
   枋野: ['Fangye', '枋野', '팡예'], 新馬: ['Xinma', '新馬', '신마'],
 };
 

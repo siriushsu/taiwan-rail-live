@@ -490,7 +490,10 @@ const widths = [360, 375, 414, 768];
 // 12/31：溪湖線的列車視角與開列車 sugarride1231。
 // 12/31：開真實班次可以選起站 drivestart1231。
 // 12/31：月台轉乘與下車 platform1231、文湖線車高與林鐵停車 platformfix1231。
-const expectedHistoryCount = 1056;
+// 12/31：輕軌終點前不再停住消失、紅樹林折返不橫跳 lrtend1231。
+// 12/31：月台上看到的車窗旅客跟車廂裡同一批 windowriders1231。
+// 12/31：橋頭線的列車視角與開列車 sugarqiaotou1231。
+const expectedHistoryCount = 1059;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

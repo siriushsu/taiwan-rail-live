@@ -1,4 +1,4 @@
-// 糖鐵的柴油機車：溪湖的日立、蒜頭與烏樹林的德馬 B 型。蒸汽 346 在 steam.js。
+// 糖鐵的柴油機車：溪湖與橋頭的日立（機房顏色照路線換）、蒜頭與烏樹林的德馬 B 型。蒸汽 346 在 steam.js。
 // 窗、引擎罩與駕駛室的大小跟車外的模型同一組尺寸（outside/shed-sugar.mjs）。車內沒有可靠的照片，
 // 台面照同年代窄軌小型柴油機車的樣子擺，是示意，不是量過的實車。
 (() => {
@@ -52,7 +52,7 @@
     b.block({on:'ceil', at:[0, .3], size:[1.1, .035, .03], r:.004, step:9, color:0xb7b4a4}); b.block({on:'ceil', at:[0, 1.35], size:[1.1, .035, .03], r:.004, step:9, color:0xb7b4a4});
   }
 
-  // ── 日立（溪湖）：前面紅色機房，正中一支進氣筒，兩片前窗 ──
+  // ── 日立（溪湖、橋頭）：前面紅色或橘色機房，正中一支進氣筒，兩片前窗 ──
   const tschitachi = {
     sketch:true, vmax:40, floor:1, eye:[-.47, 1.32, .62], look:{down:9, turn:4, wide:1},
     colors:{wall:0xaab49c, ceil:0xc9c6b4, floor:0x35312c, rear:0x99a48c, frame:BLACK},
@@ -61,9 +61,9 @@
     side:{panes:[[.3, 1, .83, 1.41, .04], [1.25, 1.69, .83, 1.41, .04]], rim:{w:.026}},
     seats:[{at:[-.47, 1.42], y:.52, color:0x2c3a34}],
     build(b) {
-      const RED = 0x7a2a1d, LID = 0x4d231b;
+      const ciaotou = /[?&]line=tsc-qiaotou/.test(globalThis.location?.search), RED = ciaotou ? 0xa9620f : 0x7a2a1d, LID = ciaotou ? 0x86500f : 0x4d231b, PIPE = ciaotou ? 0xb0680f : 0x8f3118;
       deck(b, [-.7, .7], [-2.47, -.04], 1.03, {color:RED}); deck(b, [-.86, .86], [-3.07, -2.47], 1.04, {color:RED}); deck(b, [-.54, .54], [-2.36, -.16], 1.085, {color:LID, bevel:.012, r:.02});
-      upright(b, 0, 1.0, -.27, [[.2, 0], [.2, 1.02], [.21, 1.03], [.21, 1.06], [0, 1.06]], {color:0x8f3118, seg:26, gloss:.2}); upright(b, 0, 1.28, -.27, [[.2, 0], [.212, .005], [.212, .03], [.2, .035]], {color:0x8f3118, seg:26});
+      upright(b, 0, 1.0, -.27, [[.2, 0], [.2, 1.02], [.21, 1.03], [.21, 1.06], [0, 1.06]], {color:PIPE, seg:26, gloss:.2}); upright(b, 0, 1.28, -.27, [[.2, 0], [.212, .005], [.212, .03], [.2, .035]], {color:PIPE, seg:26});
       upright(b, 0, 1.08, -.95, [[.1, 0], [.1, .06], [.17, .065], [.17, .14], [0, .15]], {color:0x7d5228}); b.round({at:[0, 1.28, -2.74], face:[0, 0], seg:20, color:C.steel, gloss:.5, prof:[[.12, -.12], [.12, 0], [.08, .05], [0, .07]]});
       both(k => { b.pipe({pts:[[k*.6, 1.02, -2.3], [k*.6, 1.15, -2.3], [k*.6, 1.15, -.36], [k*.6, 1.02, -.36]], r:.016, seg:6, bend:.05, color:CREAM, gloss:.3}); b.pipe({pts:[[k*.93, .1, -3.12], [k*.93, 1.0, -3.12], [k*.84, 1.06, -3.0]], r:.017, seg:6, bend:.05, color:CREAM, gloss:.3}); });
       works(b, {x:-.47, sill:1.02, paint:0x8a9a86, wall:0x9aa58d}); side(b, {x:.47, sill:1.02, paint:0x8a9a86}); ceiling(b);

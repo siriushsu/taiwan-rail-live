@@ -63,7 +63,7 @@ if (guest) {
 }
 await page.goto(`${site}/drive/__thumbs`); await page.waitForFunction(() => window.ok);
 let bytes = 0, missing = [];
-for (const v of VEHICLES) {
+for (const v of [...VEHICLES, { id: 'tschitachiq' }]) {   // 橋頭塗裝的日立不是另一款車，只多拍一張
   if (only.length && !only.includes(v.id)) continue;
   const parts = partsOf(v.id);
   if (!parts) { missing.push(v.id); continue; }   // 沒有外觀模型的不放圖

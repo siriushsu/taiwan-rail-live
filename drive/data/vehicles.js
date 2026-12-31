@@ -29,7 +29,7 @@ const UNWIRED = t('neiwan pingxi shenao jiji')
 const WIRED = [...TRUNK, ...t('liujia shalun chengzhui')]
 const TRA_ALL = [...WIRED, ...UNWIRED]
 const AFR = ['main-1', 'main-2', 'main-3', 'zhushan', 'shenmu', 'zhaoping'].map((x) => 'afr-' + x)
-const TSC = ['tsc-xihu']
+const TSC = ['tsc-xihu', 'tsc-qiaotou']
 const HEAVY = ['mrt-R', 'mrt-R_XBT', 'mrt-G', 'mrt-G_XBT', 'mrt-O_XINZHUANG', 'mrt-O_LUZHOU', 'mrt-BL']
 const DC750 = [...HEAVY, 'mrt-Y', 'sanying-LB', 'tmrt-TG', 'krtc-KR', 'krtc-KO']
 const TRAMS = ['ntdlrt-V', 'ntdlrt-VB', 'ntalrt-K', 'krtc-C']
@@ -459,7 +459,7 @@ V('tsc346', 'tsc', 'steam', 'afr', ['台糖 346 號蒸汽機車', 'Taiwan Sugar 
   { g: { serviceKmhs: 3.4, emergencyKmhs: 4.6, massT: 22, powerKw: 150, tractiveKN: 46, vmaxKmh: 30, lengthM: 8, rideUnit: 'alishan-dl' }, loco: { sets: [['wufen', 4], ['wufen', 2]] }, real: TSC })
 // 兩款柴油機車的重量與馬力找不到公開資料，是遊戲設定
 V('tschitachi', 'tsc', 'forest', 'tsc', ['台糖日立柴油機車', 'Taiwan Sugar Hitachi diesel', '台糖 日立ディーゼル機関車', '대만설탕 히타치 디젤 기관차'],
-  ['溪湖的老機車，看著長車頭慢慢開。', 'A long hood ahead: take it slowly.', '長い機械室の先を見て、ゆっくりと。', '긴 기관실 너머를 보며 천천히.'],
+  ['糖廠的老機車，看著長車頭慢慢開。', 'A long hood ahead: take it slowly.', '長い機械室の先を見て、ゆっくりと。', '긴 기관실 너머를 보며 천천히.'],
   { g: { massT: 15, powerKw: 95, tractiveKN: 36, vmaxKmh: 25, lengthM: 6, serviceKmhs: 3, rideUnit: 'alishan-dl' }, loco: { sets: [['wufen', 4], ['wufen', 2]] }, real: TSC })
 V('tscdiema', 'tsc', 'forest', 'tsc', ['台糖德馬 B 型柴油機車', 'Taiwan Sugar Diema B diesel', '台糖 ディーマB形ディーゼル機関車', '대만설탕 디마 B형 디젤 기관차'],
   ['橘黃小機車，起步輕巧，煞車早一點。', 'Small and nimble: brake a little early.', '黄色い小型機。ブレーキは早めに。', '작고 가벼운 기관차, 제동은 조금 일찍.'],

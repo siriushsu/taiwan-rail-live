@@ -125,7 +125,7 @@ export function showResult(result, { root = document.getElementById('resultRoot'
     const table = (head, rows) => h('table', null, h('thead', null, h('tr', null, head.map(k => h('th', { scope: 'col' }, t(`result.${k}`))))),
       h('tbody', null, rows.map(([name, ...cells]) => h('tr', null, h('th', { scope: 'row' }, stationName(name)), cells.map(x => h('td', null, x))))));
     const soon = [praise(reached), !cars.length && near && h('p', { class: 'dm-near' }, bits(near))].flat();
-    const did = trip && h('section', { class: 'dm-did' }, !cars.includes(trip.vehicle.id) && picture(trip.vehicle), h('div', null, h('p', null, nameBits(trip.vehicle)), ends(trip.from, trip.to), trip.part && h('p', { class: 'dm-part' }, t('result.part', trip.part))));
+    const did = trip && h('section', { class: 'dm-did' }, !cars.includes(trip.vehicle.id) && picture(trip.vehicle, trip.line), h('div', null, h('p', null, nameBits(trip.vehicle)), ends(trip.from, trip.to), trip.part && h('p', { class: 'dm-part' }, t('result.part', trip.part))));
     const more = [...(go.more ?? []), back && 'menu', leave && 'relief'].filter(Boolean), acts = more.length > 0 && h('div', { class: 'dm-acts' }, more.map((x) => button(x)));
     const ways = astray && (astray.drill || astray.easier) && h('div', { class: 'dm-acts' }, astray.drill && button('drill'), astray.easier && button('easier', false, { level: t(`assist.${astray.easier}`) }));
     // 今日任務：先看差幾秒，任務過了沒與評等放下面

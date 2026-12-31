@@ -1,6 +1,6 @@
 // 淡海輕軌紅樹林站：官方時刻表寫明 1 月台往崁頂、2 月台往淡水漁人碼頭，原本兩線都從 1 月台那一股發車。
 // 時刻表　https://www.ntmetro.com.tw/archive/file/V01.pdf
-// 發車依時刻表分股，藍海線出站後過剪式渡線接回往外的正線。官方沒寫到站停哪一面，照其他起點站的作法停空著的那一股。
+// 發車依時刻表分股，藍海線出站後過剪式渡線接回往外的正線。官方沒寫到站停哪一面：先停自己發車的那一面，被佔著才停另一面，停哪一股就從哪一股開走，折返時車不會橫跳到對面。
 // 月台兩股的末端都是止衝擋（OSM buffer_stop），出站前的剪式渡線是唯一能換股的地方。
 // 渡線圖徵 658152869、658152870 © OpenStreetMap contributors（ODbL），端點與既有股道同 node ID。
 // 作法同 add_metro_station_tracks_1229.mjs，pathIds 不改。重跑不會再改，跑完接著重產 metro-display-profiles 與 level-profiles。
@@ -57,13 +57,15 @@ for (const id of [fromTwo, toOne]) {
 // 到站車過了 658195689 的北端就不能再換股；發車車的車尾過了往外正線的岔尖，那一股才算空出來。
 const at = (id, node) => { const u = r.unfold(id), i = u.nodeIds.indexOf(node); assert(i > 0); return +u.path.d[i].toFixed(1); };
 const forkM = at(inn, '6163606370');
-for (const [line, id, path] of [['V', '370685167', route('V:1').pathIds[0]], ['VB', '605457779', fromTwo]]) {
-  (route(line + ':1').berths ||= []).push({place, at: 0, tracks: [{id, out: path, mergeM: at(path, '6163606368')}]});
-  const back = route(line + ':-1');
-  (back.berths ||= []).push({place, at: back.pathIds.length, tracks: [{id: '605457779', in: back.pathIds.at(-1), forkM}, {id: '370685167', in: toOne, forkM}]});
+const track = (id, path) => ({id, out: path, mergeM: at(path, '6163606368')});
+const leave = [track('370685167', route('V:1').pathIds[0]), track('605457779', fromTwo)];
+for (const [line, own] of [['V', 0], ['VB', 1]]) {
+  (route(line + ':1').berths ||= []).push({place, at: 0, tracks: [{...leave[own]}, {...leave[1 - own]}]});
+  const back = route(line + ':-1'), stop = [{id: '370685167', in: toOne, forkM}, {id: '605457779', in: back.pathIds.at(-1), forkM}];
+  (back.berths ||= []).push({place, at: back.pathIds.length, tracks: [stop[own], stop[1 - own]]});
 }
-assert(r.joinable(fromTwo, route('VB:1').pathIds[1]));
+for (const line of ['V', 'VB']) for (const {out} of leave) assert(r.joinable(out, route(line + ':1').pathIds[1]));
 for (const line of ['V', 'VB']) assert(r.joinable(route(line + ':-1').pathIds.at(-2), toOne));
-pack.extensions.push({name: NAME, source: 'OpenStreetMap / 新北捷運 V01 時刻表', date: '2026-12-31', ways: Object.keys(cross), note: '發車月台依官方時刻表。到站停空著的那一股為推估。'});
+pack.extensions.push({name: NAME, source: 'OpenStreetMap / 新北捷運 V01 時刻表', date: '2026-12-31', ways: Object.keys(cross), note: '發車月台依官方時刻表。到站停哪一股為推估。'});
 fs.writeFileSync(file, JSON.stringify(pack));
 console.log({fromTwo, toOne, forkM});

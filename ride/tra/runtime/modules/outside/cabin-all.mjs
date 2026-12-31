@@ -1,6 +1,8 @@
 // 新自強以外各款車的車廂內部。座椅、吊環的位置取自車內視角的座位表（seats.mjs），窗與門照車身模型，乘客跟車內是同一批人。
 // 座標跟車身一樣：原點在車廂中央的軌面，x 左右、y 向上、z 沿車長，駕駛室在 +z。
 import { createFolks } from './folks.mjs';
+import { READ } from '../../../../runtime/modules/drive/own-doors.js';
+import { wearOf } from '../../../../runtime/modules/people/real/riders.mjs';
 import { moodAt } from '../../../../runtime/modules/people/real/moods.mjs';
 import { blind } from '../../../../runtime/modules/salon/coach.mjs';
 import { Bag, BASE, LIGHT, SHELL, RIDER, hex, rng } from './cabin.mjs';
@@ -24,8 +26,8 @@ export function fit(key, kit, shapes, mids) {
   const dd = t.seats.map(s => s[1]), mid = tram ? avg([Math.min(...t.doors), Math.max(...t.doors)]) : t.doors.length > 1 && !rows ? avg([Math.min(...t.doors), Math.max(...t.doors)]) : (Math.min(...dd) + Math.max(...dd)) / 2;
   return shapes.map((s, i) => {
     const f = kit.own ? s.m : s.f * s.m, F = s.base, L = { i, s, t, f, F, key, seats: [], who: [], tram }; if (s.open) return Object.assign(L, { empty: true, open: true, W: s.skin, F: s.p.floor, C: s.p.roof, A: -2.5, B: 2.5, seats: s.p.sit.map(([x, z]) => ({ x, z, y: s.p.sitY, rise: 0, yaw: 0, wall: false })), straps: [] }); if (s.empty) return Object.assign(L, { empty: true, loco: !!s.loco, W: s.skin - .06, C: s.p.roof - .42, A: s.back, B: s.front, F: s.p.floor + .3 });
-    L.W = Math.min(t.W, s.skin - .06); L.C = F + Math.min(t.H, s.p.roof - F - .13); L.A = s.back; L.B = kit.free && s.p.cab ? s.r - .05 : s.front;
-    L.wide = widthOf(s.p); L.Y1 = L.C - .1; while (L.Y1 > F + 1.2 && L.wide(L.Y1) < L.W) L.Y1 -= .02; if (kit.tour) L.Y1 = Math.min(L.Y1, F + 1.78); // 直牆到這個高度，再往上順著車頂內縮
+    L.wide = widthOf(s.p); L.W = Math.min(t.W, s.skin - .06, L.wide(s.cy + s.ch / 2 + .05)); L.C = F + Math.min(t.H, s.p.roof - F - .13); L.A = s.back; L.B = kit.free && s.p.cab ? s.r - .05 : s.front;
+    L.Y1 = L.C - .1; while (L.Y1 > F + 1.2 && L.wide(L.Y1) < L.W) L.Y1 -= .02; if (kit.tour) L.Y1 = Math.min(L.Y1, F + 1.78); // 直牆到這個高度，再往上順著車頂內縮。上面的車內寬度照窗頂那裡的車身收，直牆才到得了窗頂；到不了的話，內縮的那一段會橫在窗戶裡，把人的頭遮掉
     const kx = L.W / t.W, face = q => [0, Math.PI, Math.PI / 2, -Math.PI / 2][q], put = (k, z) => { const [x, , q, h, rise] = t.seats[k % 1000]; L.seats.push({ k, x: -x * f * kx, z, y: h, rise, yaw: q.length ? Math.atan2(-q[0] * f, q[1] * f) : q < 2 ? face(q) + (f > 0 ? 0 : Math.PI) : -f * face(q), wall: q.length ? Math.abs(q[0]) > .5 : q > 1 }); };
     // 車內沿車長的位置 → 這節車廂的位置
     if (tram) L.to = d => (mids[i] - (total / 2 - (d - mid))) * f;
@@ -48,6 +50,8 @@ export function fit(key, kit, shapes, mids) {
     return L;
   });
 }
+// 車內那一頁寫的車款是不是同一種客室：EMU600 坐進去用 EMU500 那一份、EMU700 用 EMU800 那一份，座位表是同一張
+export const fits = (key, id) => key === id || !!SEATS[id] && SEATS[id] === SEATS[key];
 // 客室的地板高、天花板高與半寬
 export function boxOf(key, shapes, kit = {}) { const t = SEATS[kit.seats || key] || SEATS['e200-chukuang'], s = shapes.find(s => !s.empty); return [s.base, s.base + Math.min(t.H, s.p.roof - s.base - .13), Math.min(t.W, s.skin - .06)]; }
 
@@ -58,12 +62,18 @@ function fill(L, kit, rnd) {
   let last = -1; const cast = () => { let c; do c = Math.floor(rnd() * 20); while (c === last || (c === 6 || c === 7) && rnd() < .6); return last = c; }, who = () => ({ cast: cast(), look: rnd() * 4294967296 >>> 0 });
   for (const s of L.seats) s.who = rnd() < (kit.rows ? Math.abs(s.x) > .8 ? .62 : .4 : .5) ? who() : null;
   L.up = []; const busy = kit.strap ? L.tram ? 1 : 4 : 0; if (L.straps.length) for (let k = 0; k < busy; k++) { const h = L.straps[Math.floor(rnd() * L.straps.length)], x = h.x * .55; const z = aisle(L, h.z); if (L.up.every(u => Math.hypot(u.x - x, u.z - z) > .6)) L.up.push({ x, z, yaw: (h.x > 0 ? 1 : -1) * Math.PI / 2 + (rnd() - .5) * .5, who: who(), grip: h }); }
+  L.first = { who: L.seats.map(s => s.who), up: L.up }; // 還沒換成車內名單以前的人
 }
 // 車內視角現在車上的人：坐著的換到同一張椅子，站著的換到同一個位置
-function board(L, list, now) {
-  const near = w => { let best = null, d = .3; for (const [k, t] of L.t.seats.entries()) { const e = Math.hypot(t[0] - w.x, t[1] - w.d); if (e < d) d = e, best = k; } return best; }, sit = new Map(), up = [], kx = L.W / L.t.W;
-  for (const w of list) { const who = { cast: w.cast, look: w.look }; if (w.q > .5) { const k = near(w); if (k != null) sit.set(k, who); } else if (w.q < .01) { const z = L.to(w.d); if (z > L.A + .2 && z < L.B - .2) up.push({ x: -w.x * L.f * kx, z: aisle(L, z), yaw: w.a != null ? w.a + (L.f > 0 ? Math.PI : 0) : w.look % 7, who, grip: w.grip && { x: -w.grip.x * L.f * kx, z: L.to(w.grip.d), h: w.grip.h } }); } }
-  return { seats: L.seats.map(s => ({ ...s, who: sit.get(s.k) || null })), up };
+// by：車內的位置沿車長挪多少才是這節車廂（月台上的車：人走的那扇門不一定是車內頁的那一扇，差幾扇門就挪幾扇門）。way：-1 是車廂倒過來。
+// 挪過以後，車內名單管不到的那一頭留著原本的人
+function board(L, list, now, by = 0, way = 1) {
+  const put = p => ({ ...p, x: p.x * way, d: p.d * way + by }); if (by || way < 0) list = list.map(w => ({ ...put(w), a: way < 0 && w.a != null ? w.a + Math.PI : w.a, grip: w.grip && put(w.grip) })); const dd = L.t.seats.map(t => t[1]), ends = [Math.min(...dd) * way + by, Math.max(...dd) * way + by].map(L.to), out = z => (by || way < 0) && (z < Math.min(...ends) - .3 || z > Math.max(...ends) + .3);
+  const near = w => { let best = null, d = .3; for (const [k, t] of L.t.seats.entries()) { const e = Math.hypot(t[0] - w.x, t[1] - w.d); if (e < d) d = e, best = k; } return best; }, sit = new Map(), rest = [], up = [], kx = L.W / L.t.W;
+  for (const w of list) { const who = { cast: w.cast, look: w.look }; if (w.q > .5) { const k = near(w); if (k != null) sit.set(k, who); else if ((by || way < 0) && w.d > Math.min(...dd) - .3 && w.d < Math.max(...dd) + .3) rest.push([w, who]); } else if (w.q < .01) { const z = L.to(w.d); if (z > L.A + .2 && z < L.B - .2) up.push({ x: -w.x * L.f * kx, z: aisle(L, z), yaw: w.a != null ? w.a + (L.f > 0 ? Math.PI : 0) : w.look % 7, who, grip: w.grip && { x: -w.grip.x * L.f * kx, z: L.to(w.grip.d), h: w.grip.h } }); } }
+  // 椅子不是照車門的間隔排的車（輕軌、一邊兩張一邊一張的林鐵），挪過去不會剛好落在椅子上：坐到旁邊最近的空位，同一側的優先
+  for (const [w, who] of rest) { let best = null, d = 2; for (const [k, t] of L.t.seats.entries()) { const e = Math.abs(t[1] - w.d) + (t[0] * w.x < 0 ? .8 : 0); if (e < d && !sit.has(k)) d = e, best = k; } if (best != null) sit.set(best, who); }
+  return { seats: L.seats.map((s, i) => ({ ...s, who: sit.get(s.k) || (out(s.z) ? L.first.who[i] : null) })), up: [...up, ...L.first.up.filter(u => out(u.z))] };
 }
 
 // ── 椅子 ──
@@ -191,10 +201,21 @@ function chart(T, plans, kit, wear) {
 /** 旁邊的車只畫得到窗裡的椅子與人影：不載人物模型，只要這張表 */
 export function createCrowd(T, key, kit, shapes, mids, seed) {
   const rnd = rng(seed), plans = fit(key, kit, shapes, mids); for (const L of plans) if (!L.empty) fill(L, kit, rnd);
-  const c = chart(T, plans, kit); for (const i of plans.keys()) c.mark(i); return c;
+  const c = chart(T, plans, kit, w => wearOf(w.cast, w.look).top); for (const i of plans.keys()) c.mark(i); return c;
 }
 
-export async function createCabin({ T, key, kit, shapes, mids, uniforms: U, holes, seed, lite, front }) {
+// stage 是月台上的車（near.mjs）：
+//   crew(i) 這節車廂指定要坐哪一批人 { list, people, cabin, on：哪幾節各挪多少, way }，沒有就照自己排的；reach、most、keep 是幾公尺內、同時最多幾節、暫時看不到的留幾節；
+//   uniforms 是車門那一份數值（form-doors.mjs）：客室跟著車身的門窗挪，人正要從哪扇門走進真的車廂，那扇門裡就不畫這一份
+const STAGE = `${READ}uniform vec4 door9[16];uniform float half137,real137[16];uniform vec3 eye137[16];uniform vec2 span137[16];varying float move9;`;
+const staged = (q, rider) => { const at = rider ? 'p' : 'position', from = rider ? 'texelFetch(who9,ivec2(0,int(aux.y+.5)),0).z' : 'position.z'; return {
+  v: 'uniform float car9,turn9;varying float move9;' + READ + swap(q.v, [['void main(){', `void main(){move9=move137*slide9(${from}*turn9,int(car9)).x*turn9;`]]).replaceAll(`vec4(${at},1.)`, `vec4(${at}+vec3(0.,0.,move9),1.)`),
+  // 門洞裡的這一份在透明度記 .5：真的車廂畫上去的時候，擋在前面的人要留著、這一份不擋（見 seat/cabin.mjs 的 CUT）
+  f: STAGE + swap(q.f, [['void main(){', `void main(){
+ int i9=int(car9);if(real137[i9]>=1.){vec3 e=eye137[i9],d=vec3(at9.x*turn9,at9.y,(at9.z+move9)*turn9)-e;float t=(side137[i9]*half137-e.x)/d.x;vec3 c=e+d*t;
+  if(t>0.&&t<1.&&c.z>span137[i9].x&&c.z<span137[i9].y&&c.y>door9[i9].y-.05&&c.y<door9[i9].z+.05&&slide9(c.z+move137*slide9(c.z,i9).y,i9).z<0.)discard;}`]]).replace(/(gl_FragColor=vec4\(.*?),1\.\);/g, '$1,real137[i9]>0.?.5:1.);') }; };
+let ONSTAGE = null;
+export async function createCabin({ T, key, kit, shapes, mids, uniforms: U, holes, seed, lite, front, stage = null }) {
   const rnd = rng(seed), plans = fit(key, kit, shapes, mids), [folks, desk] = await Promise.all([createFolks(T, lite), loadCab(key)]), sec = () => window.trip23?.feed?.at?.() ?? window.RideEnv?.state?.offset ?? 36000, kind = SEATS[kit.seats || key]?.kind || 'end';
   for (const L of plans) { L.desk = desk; if (!L.empty || L.open) fill(L, kit, rnd); }
   const { table, bays, cols, mirror, mark } = chart(T, plans, kit, w => folks.wearOf(w.cast, w.look).top);
@@ -203,7 +224,11 @@ export async function createCabin({ T, key, kit, shapes, mids, uniforms: U, hole
   let manned = true;
   function crowd(i) {
     const L = plans[i], driver = manned && L.cab?.driver && i === 0 ? { cast: 4, look: 37, wear: { top: '#34425f', bottom: '#23262c' }, kind: 'plain', driver: true, side: 0, turn: 0, ...L.cab.driver, f: 1, seat: .45 } : null; if (L.empty && !L.open) return driver ? [driver] : [];
-    if (crewIn(i) && !L.open) { const c = window.riders9, now = c?.now?.cabin, list = c?.aboard?.().length ? [...c.now.list].filter(O => Math.abs(O.x) < 1.5).map(O => ({ cast: (c.now.people[O.pid].cast ?? O.pid) % 20, look: O.look >>> 0, x: O.x, d: O.d, q: O.q, a: O.a, grip: O.hold > .5 ? O.grip : null })) : null; if (list?.length && now?.id === key) { const next = board(L, list, now), sig = a => a.seats.map(s => s.who?.look ?? '').join() + a.up.map(u => u.who.look + ':' + u.z.toFixed(1)).join(); if (sig(next) !== sig(L)) { Object.assign(L, next); mark(i); } } }
+    const from = stage ? stage.crew(i) : crewIn(i) && !L.open && window.riders9?.aboard?.().length ? window.riders9.now : null;
+    if (from || stage && L.met) { // 車內的人換上來；這一節不再對到車內那一節時，換回原本的人
+      const list = from ? [...from.list].filter(O => Math.abs(O.x) < 1.5).map(O => ({ cast: (from.people[O.pid].cast ?? O.pid) % 20, look: O.look >>> 0, x: O.x, d: O.d, q: O.q, a: O.a, grip: O.hold > .5 ? O.grip : null })) : [], sig = a => a.seats.map(s => s.who?.look ?? '').join() + a.up.map(u => u.who.look + ':' + u.z.toFixed(1)).join();
+      const next = !from ? { seats: L.seats.map((s, k) => ({ ...s, who: L.first.who[k] })), up: L.first.up } : list.length && fits(key, from.cabin?.id) ? board(L, list, from.cabin, from.on?.get(i), from.way) : null; if (next) { L.met = !!from; if (sig(next) !== sig(L)) { Object.assign(L, next); mark(i); } }
+    }
     // 緊貼車端牆的位子不坐人，腿會伸到牆外
     const out = L.seats.filter(s => s.who && (kit.rows || L.tram || s.z > L.A + .36 && s.z < L.B - .36)).map(s => { const mood = moodAt(s.who.look, sec(), kind), near = L.W - Math.abs(s.x) < .5 && !s.wall; return { ...s.who, wear: folks.wearOf(s.who.cast, s.who.look), kind: mood, side: near ? Math.sign(s.x) * (Math.cos(s.yaw) > 0 ? 1 : -1) : 0, yaw: s.yaw, turn: (s.who.look % 97 / 97 - .5) * .1, x: s.x - (s.wall ? Math.sign(s.x) * clamp(.365 - L.W + Math.abs(s.x), 0, .07) : 0), y: L.F, z: s.z, f: 1, seat: s.y }; }); // 靠牆的椅子淺，人往前坐，背才不會從椅背後面穿出來
     for (const u of L.up) { const S = Math.sin(u.yaw), C = Math.cos(u.yaw), g = u.grip, X = g ? g.x - u.x : 0, Z = g ? g.z - u.z : 0, near = g && Math.hypot(X, Z) < .55; out.push({ ...u.who, wear: folks.wearOf(u.who.cast, u.who.look), kind: 'phone', stand: true, grip: near ? [X * C - Z * S, g.h, X * S + Z * C] : null, side: 0, yaw: u.yaw, turn: 0, x: u.x, y: L.F, z: u.z, f: 1, seat: 0 }); }
@@ -213,29 +238,33 @@ export async function createCabin({ T, key, kit, shapes, mids, uniforms: U, hole
   const shared = { holes90: { value: holes } }; for (const k of ['sunDir90', 'sunCol90', 'hemiSky90', 'hemiLand90', 'haze90', 'mist90', 'rain90', 'clock90', 'weather']) shared[k] = U[k];
   const FAR = lite ? 9 : 22, spot = new T.Vector3(), back = new T.Matrix4(); let second = false; // 離這麼遠（公尺）就用粗的人物
   const away = (i, m, eye) => { const L = plans[i], q = spot.copy(eye).applyMatrix4(back.copy(m).invert()), z = q.z * L.s.m; return Math.hypot(q.x, q.y - 1.6, Math.max(0, L.A - z, z - L.B) || 0); };
-  const rooms = new Map(), half = new T.Matrix4().makeRotationY(Math.PI); let look = 0;
+  const rooms = new Map(), half = new T.Matrix4().makeRotationY(Math.PI), looks = stage ? ONSTAGE ||= { shell: staged(SHELL2), rider: staged(RIDER2, true) } : { shell: SHELL2, rider: RIDER2 }; let look = 0, work = null, worked = 0;
   function* make(i) {
     const L = plans[i], g = yield* shell(T, L, kit, seed, front(i));
     if (rooms.has(i)) { g.dispose(); return rooms.get(i); } // 途中已經先切到車外、蓋好了
-    const s = L.s, D = s.doorGlass, u = { ...shared, box9: { value: new T.Vector3(L.F, L.C, s.skin) }, win9: { value: new T.Vector4(s.cy, s.ch, (D.lo + D.hi) / 2, (D.hi - D.lo) / 2) }, car9: { value: i }, turn9: { value: s.m }, cabz9: { value: L.cab?.z ?? 99 } }, mat = (q, o) => new T.ShaderMaterial({ vertexShader: q.v, fragmentShader: q.f, uniforms: { ...u, ...o }, side: T.DoubleSide });
-    const r = new T.Group(), a = new T.Mesh(g, mat(SHELL2, {})); let b = null; r.name = `車廂內 ${i + 1}`; r.matrixAutoUpdate = false; const own = m => { r.add(m); m.frustumCulled = false; m.matrixAutoUpdate = false; }; own(a);
+    const s = L.s, D = s.doorGlass, u = { ...shared, box9: { value: new T.Vector3(L.F, L.C, s.skin) }, win9: { value: new T.Vector4(s.cy, s.ch, (D.lo + D.hi) / 2, (D.hi - D.lo) / 2) }, car9: { value: i }, turn9: { value: s.m }, cabz9: { value: L.cab?.z ?? 99 } }, mat = (q, o) => new T.ShaderMaterial({ vertexShader: q.v, fragmentShader: q.f, uniforms: { ...u, ...stage?.uniforms, ...o }, side: T.DoubleSide });
+    const r = new T.Group(), a = new T.Mesh(g, mat(looks.shell, {})); let b = null; r.name = `車廂內 ${i + 1}`; r.matrixAutoUpdate = false; const own = m => { r.add(m); m.frustumCulled = false; m.matrixAutoUpdate = false; }; own(a);
     const drop = () => { if (!b) return; b.removeFromParent(); b.geometry.dispose(); b.material.dispose(); b.data.dispose(); b = null; };
     r.check = () => { const list = crowd(i), k = list.map(w => w.look + w.kind + (w.stand ? w.z.toFixed(1) : '')).join(); if (k !== r.who) { r.who = k; r.job = folks.job(list); } };
-    r.step = ms => { const w = r.job?.step(ms); if (!w) return; r.job = null; drop(); b = new T.Mesh(w.g, mat(RIDER2, { who9: { value: w.data }, cloth9: { value: folks.map } })); b.data = w.data; own(b); r.detail = w.detail; r.updateMatrixWorld(true); r.ready = true; r.count = w.n; };
+    r.step = ms => { const w = r.job?.step(ms); if (!w) return; r.job = null; drop(); b = new T.Mesh(w.g, mat(looks.rider, { who9: { value: w.data }, cloth9: { value: folks.map } })); b.data = w.data; own(b); r.detail = w.detail; r.updateMatrixWorld(true); r.ready = true; r.count = w.n; };
     r.free = () => { r.removeFromParent(); drop(); a.geometry.dispose(); a.material.dispose(); }; r.check(); rooms.set(i, r); return r;
   }
   function room(i) { const steps = make(i); let s; do s = steps.next(); while (!s.done); return s.value; }
   return { plans, table, bays, cols, rooms, crowd, box: [live0.F, live0.C, live0.W],
     frame(root, near, objects, eye) {
-      const want = plans[0].tram ? [...plans.keys()] : near.filter(i => !plans[i].empty || plans[i].loco || plans[i].open).slice(0, lite ? 2 : 3), now = performance.now();
+      const want = stage ? near.filter(i => (!plans[i].empty || plans[i].loco || plans[i].open) && away(i, objects[i].matrixWorld, eye) < stage.reach + (rooms.has(i) ? 3 : 0)).slice(0, stage.most) : plans[0].tram ? [...plans.keys()] : near.filter(i => !plans[i].empty || plans[i].loco || plans[i].open).slice(0, lite ? 2 : 3), now = performance.now();
       // 手機上明顯較遠的那一節用畫在玻璃上的簡化版
-      if (lite && want.length === 2 && !plans[0].tram) { const [near, far] = want.map(i => away(i, objects[i].matrixWorld, eye)); second = far < Math.max(13, near + 8) + (second ? 2 : 0); if (!second) want.pop(); }
-      for (const i of want) if (!rooms.has(i)) { room(i); break; }
+      if (lite && !stage && want.length === 2 && !plans[0].tram) { const [near, far] = want.map(i => away(i, objects[i].matrixWorld, eye)); second = far < Math.max(13, near + 8) + (second ? 2 : 0); if (!second) want.pop(); }
+      const next = want.find(i => !rooms.has(i)); if (next != null && !stage) room(next);
       if (now - look > 2000) { look = now; for (const i of want) rooms.get(i)?.check(); }
-      const busy = want.map(i => rooms.get(i)).find(r => r?.job); busy?.step(lite ? 5 : 6);
+      const busy = want.map(i => rooms.get(i)).find(r => r?.job);
+      if (!stage) busy?.step(lite ? 5 : 6);
+      else if (now - worked > 8) { // 車一邊開進來一邊蓋，一格只做一點；人先做完再蓋下一節的殼
+        const ms = lite ? 4 : 6; if (busy) busy.step(ms); else if (next != null) { if (work?.i !== next) work = { i: next, steps: make(next) }; while (!work.steps.next().done) if (performance.now() - now > ms) break; if (rooms.has(next)) work = null; } worked = performance.now();
+      }
       // 第一次露面前先在背景編好，切到車外那一格才不會頓；編好之前照樣畫沒有立體車內的窗
       const live = want.filter(i => { const r = rooms.get(i); return r?.ready && (r.sent ||= globalThis.ready90?.(r) !== false); });
-      for (const [i, r] of rooms) { const on = live.includes(i); if (on) { if (r.parent !== root) root.add(r); r.matrix.copy(objects[i].matrix); if (plans[i].s.m < 0) r.matrix.multiply(half); r.matrixWorldNeedsUpdate = true; r.updateMatrixWorld(true); r.detail(r.rough = away(i, objects[i].matrixWorld, eye) > (r.rough ? FAR - 1 : FAR)); } r.visible = on; if (!want.includes(i) && rooms.size > 5) { r.free(); rooms.delete(i); } }
+      for (const [i, r] of rooms) { const on = live.includes(i); if (on) { if (r.parent !== root) root.add(r); r.matrix.copy(objects[i].matrix); if (plans[i].s.m < 0) r.matrix.multiply(half); r.matrixWorldNeedsUpdate = true; r.updateMatrixWorld(true); r.detail(r.rough = away(i, objects[i].matrixWorld, eye) > (r.rough ? FAR - 1 : FAR)); } r.visible = on; if (!want.includes(i) && rooms.size > (stage?.keep ?? 5)) { r.free(); rooms.delete(i); } }
       return live;
     },
     // 整趟都是同一列車：切到車外以前先把車頭這幾節蓋好，一小步一小步做，切過去那一格才不會停住
@@ -247,5 +276,9 @@ export async function createCabin({ T, key, kit, shapes, mids, uniforms: U, hole
     },
     // 駕駛室裡有沒有人：交班的時候，下車的走了、接班的還沒上去
     driving(on) { manned = on; rooms.get(0)?.check(); },
+    // 馬上重看一次車上是誰（名單換了）
+    recheck() { look = 0; },
+    // 車開走、先收起來：蓋好的客室放掉。換一班車再開出來時是另一批人
+    rest(seed) { for (const r of rooms.values()) r.free(); rooms.clear(); work = null; if (seed != null) { const rnd = rng(seed); for (const L of plans) if (!L.empty) { fill(L, kit, rnd); mark(L.i); } } },
     dispose() { for (const r of rooms.values()) r.free(); rooms.clear(); folks.dispose(); table.dispose(); } };
 }

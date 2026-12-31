@@ -40,6 +40,8 @@ export default {
   'ntdlrt-V-b': [[1,1,1,1,0,0,0,0,0,0]],
   'ntdlrt-VB-a': [[0,0,0,0,0,0,1,1,0,1,1]],
   'ntdlrt-VB-b': [[1,1,0,1,1,0,0,0,0,0,0]],
+  'tsc-qiaotou-a': [[2],[2]],
+  'tsc-qiaotou-b': [[2],[2]],
   'tsc-xihu-a': [[3],[3]],
   'tsc-xihu-b': [[2],[2]],
 };

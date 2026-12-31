@@ -67,7 +67,7 @@ export function recommendation({ data, progress, all, preference, page, date, ch
     body.replaceChildren(h('div', { class: 'dm-rec-trip' },
       ends(dir.stations[fromStop].name, dir.stations[toStop].name),
       h('p', { class: 'dm-rec-meta' }, label, '・', t('menu.stops', { n: stops }), time)),
-      h('div', { class: 'dm-rec-car' }, picture(vehicle), h('span', null, nameBits(vehicle))),
+      h('div', { class: 'dm-rec-car' }, picture(vehicle, dir.id), h('span', null, nameBits(vehicle))),
       h('p', { class: 'dm-rec-why' }, t('rec.' + reason)));
   }
 

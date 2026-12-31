@@ -164,12 +164,12 @@ function signs(T, look = {}, to, more) {
   const t = new T.CanvasTexture(c); t.flipY = false; t.colorSpace = T.NoColorSpace; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = 4; return t;
 }
 
-// 整列車。parts 是每節的資料，U 是車身材質共用的數值（日光、雨水、座位表），body 是原本的車身（只借它更新姿態），near 是旁邊的車：沒有備好的客室，玻璃不必透明
-export function createForm(T, { data, parts, uniforms: U, body, low, lite, to, run, coat = null, near = false }) {
+// 整列車。parts 是每節的資料，U 是車身材質共用的數值（日光、雨水、座位表），body 是原本的車身（只借它更新姿態），near 是旁邊的車：沒有備好的客室，玻璃不必透明；rooms 是月台上看的車，窗裡有客室
+export function createForm(T, { data, parts, uniforms: U, body, low, lite, to, run, coat = null, near = false, rooms = false }) {
   const n = parts.length, root = new T.Group(); root.name = '車身（Blender）'; const sign = signs(T, data.signs, to, { no: run?.train });
   const uniforms = { ...U, ...coat?.uniforms, step9: { value: data.step }, sign9: { value: sign }, halt9: { value: new T.Vector4() }, lamp9: { value: new T.Vector4() }, berth9: { value: Array.from({ length: 16 }, () => new T.Vector3(0, 1, 1)) }, body9: { value: new T.Vector3(Math.min(2.2, Math.max(1, .8 / Math.max(.2, parts[0].floor))), n - 1, 0) } };
   const make = (glass, door) => new T.ShaderMaterial({ defines: { ...glass && { GLASS90: 1 }, ...door && { DOOR9: 1 }, ...door?.real && { REAL9: 1 }, ...coat && { COAT9: 1 }, ...near && { BOTH9: 1 }, ...low && { PLAIN9: 1 }, ...(low || lite) && { SPARE9: 1 }, TREE9: low || lite ? '.85' : 'mix(.55+.6*n90(g*.9),.85,k)' }, vertexShader: vertex.replace('READ9', () => door?.read || ''), fragmentShader: fragment(coat), uniforms, side: T.DoubleSide, ...glass && { transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor } });
-  const solid = make(false), glass = low || near ? null : make(true), items = [], before = body.onBeforeRender, ready = function (r, s, c) { before(r, s, c); this.material.uniformsNeedUpdate = true; };
+  const solid = make(false), glass = low || near && !rooms ? null : make(true), items = [], before = body.onBeforeRender, ready = function (r, s, c) { before(r, s, c); this.material.uniformsNeedUpdate = true; };
   const used = new Map(); for (const p of parts) { const k = kindOf(data, p, n); (used.get(k) || used.set(k, []).get(k)).push(p.i); }
   for (const [name, cars] of used) for (const [lod, g] of data.kinds[name].lods.entries()) {
     if (low && !lod) continue; const B = bank(T, g), at = new T.InstancedBufferAttribute(new Float32Array(cars.length), 1); at.setUsage(T.DynamicDrawUsage);

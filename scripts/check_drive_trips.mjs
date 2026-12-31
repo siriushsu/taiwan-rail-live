@@ -1,5 +1,5 @@
 // 開列車：不開瀏覽器，讓自動駕駛把每個方向、每款車各跑一趟，看能不能從頭開到尾。
-// 用法：node scripts/check_drive_trips.mjs            84 個方向各開三站、每款車各開一趟
+// 用法：node scripts/check_drive_trips.mjs            86 個方向各開三站、每款車各開一趟
 //       node scripts/check_drive_trips.mjs --full     每個方向從頭開到尾
 //       node scripts/check_drive_trips.mjs tra-yilan-a [車種 id] [--full] [--log]
 //       node scripts/check_drive_trips.mjs --service   每個方向挑三班真的列車，照班表開到終點（會跨線）

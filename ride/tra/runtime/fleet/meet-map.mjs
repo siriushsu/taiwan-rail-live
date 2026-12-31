@@ -19,14 +19,14 @@ async function build(run,root,{manifest,names}){
  const spec=formationFor({systemId:'tra_sched',carName:run.car,typeName:run.type,trainNo:run.train,stockId:run.stock,branchId:run.branch,namedId:run.named},'actual')
  // 專車（藍皮、鳴日、海風、山嵐、環島之星）沒有自己的編成表：節數照編組排，車身另外指定
  const local=spec.id==='emu800'&&commuterOf(run.train),known=!!man.models[spec.id],look=known?(local&&local!=='emu800'?local:undefined):spec.id,plain=assembleFormation(known?spec:{...spec,id:'e200'},man),model=globalThis.train136?.dimensions?.(plain,line)??plain
- const made=await globalThis.train136?.make({model:model.id,look,line,name:names[model.id]||model.id,trainNo:run.train,type:run.type,destination:String(run.to).replace(/^臺/,'台'),reverse:!!model.reverse,express:/自強|莒光/.test(run.type),
+ const made=await globalThis.train136?.make({model:model.id,look,line,name:names[model.id]||model.id,trainNo:run.train,type:run.type,destination:String(run.to).replace(/^臺/,'台'),reverse:!!model.reverse,express:/自強|莒光/.test(run.type),rooms:last?.still,
   widthM:model.widthM,lengthM:model.lengthM,countBasis:model.countBasis,cars:model.parts.map(p=>({mesh:p.mesh,lengthM:p.lengthM,bodyLengthM:p.bodyLengthM,flip:!!p.flip}))})
  if(!made)throw Error('沒有車身 '+model.id)
  if(pool.get(run.no)!==tr){made.dispose();return}
  made.size?.(model,model.parts)
  const g=new T.Group();g.name='鄰車 '+run.train;g.visible=false
  made.cars.forEach(c=>{c.object.matrixAutoUpdate=false;c.object.visible=false;g.add(c.object)})
- Object.assign(tr,{model,made,group:g,built:true,label:names[look||model.id]||SPECIAL[look]||(known?model.id:null)});(last?.root||root).add(g)
+ Object.assign(tr,{model,made,group:g,built:true,label:names[look||model.id]||SPECIAL[look]||(known?(look||model.id).toUpperCase():null)});(last?.root||root).add(g)
 }
 const drop=(no,tr)=>{pool.delete(no);tr.made?.dispose();tr.group?.removeFromParent()}
 
@@ -62,7 +62,7 @@ export function mount(scene,trip,old,kit,ride=globalThis.trip23){
    if(last&&last.leg.index===leg.index-1)convoy.adopt(last.convoy)
    else if(last&&last.leg.index===leg.index+1)convoy.adopt(last.convoy,-convoy.length)
    last?.convoy.release()
-   last={leg,convoy,root}
+   last={leg,convoy,root,still:ride.still!=null}
    for(const tr of pool.values())if(tr.group)root.add(tr.group)
   }
   const t=performance.now(),others=feed.others(t),after=ready?.leg.index===leg.index+1&&ready

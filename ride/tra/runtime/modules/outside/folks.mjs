@@ -7,7 +7,14 @@ const HEAD = [5, 6], REACH = 1; // bite 屬性的範圍（公尺）
 const srgb = c => { const h = parseInt((c || '#8b9099').slice(1), 16); return [h >> 16, h >> 8 & 255, h & 255]; };
 export const COLS = 5, ROWS = 4;
 
+// 月台上同時有好幾班車、又一班接一班來：擺姿勢用的資料與那張合併的貼圖整頁共用一份，最後一班收掉才放
+let shared = null, users = 0;
 export async function createFolks(T, lite) {
+  const mine = shared ||= build(T, lite); users++; let done = false;
+  const drop = async () => { if (done) return; done = true; if (--users || shared !== mine) return; shared = null; (await mine).dispose(); };
+  try { return { ...await mine, dispose: drop }; } catch (e) { if (shared === mine) shared = null; users--; throw e; }
+}
+async function build(T, lite) {
   const { K, looks } = await load(T, lite); // 近的用第二級；最粗的一級低頭時臉會碎，只給遠的車廂用
   const models = looks.map(l => { // 這一級距離用到的頂點，依部位分開：身體、口罩、眼鏡（後背包坐著不畫）
     const A = l.lod[1].attributes, kit = A.kit, slot = new Map(), sort = ix => { const parts = [[], [], []]; for (let i = 0; i < ix.length; i += 3) { const k = kit.getX(ix[i]); if (k > 2) continue; for (let j = 0; j < 3; j++) { let v = slot.get(ix[i + j]); if (v == null) slot.set(ix[i + j], v = slot.size); parts[k].push(v); } } return parts; };
