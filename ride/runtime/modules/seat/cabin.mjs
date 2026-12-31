@@ -242,7 +242,16 @@ gl_FragDepth=d;gl_FragColor=vec4(0.);`;
       if (!fade) { const map = new T.FramebufferTexture(x, y); fade = sheet({ z: { value: map }, a: { value: 1 } }, 'gl_FragColor=vec4(texture2D(z,u).rgb,a);', { transparent: true, depthTest: false, depthWrite: false }); fade.map = map; }
       r.copyFramebufferToTexture(fade.map); fade.material.uniforms.a.value = 1 - k;
     } else if (fade) unfade();
-    depth.material.uniforms.z.value = f.depthTexture; r.autoClear = false; r.clearDepth(); plain.call(r, depth, flat); plain.call(r, inside, eye); if (k < 1) plain.call(r, fade, flat); r.autoClear = auto;
+    depth.material.uniforms.z.value = f.depthTexture; r.autoClear = false; r.clearDepth(); plain.call(r, depth, flat); plain.call(r, inside, eye); if (shut) behind(r, eye); if (k < 1) plain.call(r, fade, flat); r.autoClear = auto;
+  }
+  // 後端開口的車款：上車轉頭會看到開口外面的鐵軌。看得到開口時，把同一節內裝轉過來接在後面再畫一次
+  let twin9 = null;
+  function behind(r, cam) {
+    if (rear == null) return; const m = cam.matrixWorld.elements, dir = Math.atan2(-m[8], -m[10]), half9 = Math.atan(Math.tan(cam.fov * Math.PI / 360) * cam.aspect), z = Math.max(.05, rear - m[14]);
+    const a = Math.atan2(-wall - m[12], z), b = Math.atan2(wall - m[12], z); if (![-1, 0, 1].some(k => dir - half9 + k * 2 * Math.PI < b && dir + half9 + k * 2 * Math.PI > a)) return;
+    twin9 ||= new T.PerspectiveCamera(); twin9.matrixAutoUpdate = twin9.matrixWorldAutoUpdate = false; twin9.matrixWorld.makeRotationY(Math.PI).setPosition(0, 0, 2 * rear).multiply(cam.matrixWorld); twin9.matrixWorldInverse.copy(twin9.matrixWorld).invert(); twin9.projectionMatrix.copy(cam.projectionMatrix); twin9.projectionMatrixInverse.copy(cam.projectionMatrixInverse); twin9.layers.mask = cam.layers.mask;
+    const folks = inside.children.filter(o => o.visible && /^(人物|車內旅客)/.test(o.name)), auto = r.autoClear; for (const o of folks) o.visible = false;
+    r.autoClear = false; try { plain.call(r, inside, twin9); } finally { r.autoClear = auto; for (const o of folks) o.visible = true; }
   }
   function unfade() { fade.map.dispose(); fade.geometry.dispose(); fade.material.dispose(); fade = null; }
   // 車內鏡頭畫完要還回去：部分車款不會每格重設位置
@@ -281,11 +290,13 @@ gl_FragDepth=d;gl_FragColor=vec4(0.);`;
     const run = trains.state?.map?.get(k)?.run, group = from?.replace(/-[ab]$/, ''); if (!run || !/^tra-/.test(group)) return null;
     const { stockOf } = await import(new URL('../../../tra/runtime/trip/stock.mjs', import.meta.url)), stock = stockOf(run, group); return { unit: stock?.unit || LOCAL[group] || 'emu800', stock, group };
   }
+  // 車上的標示寫這個名字，換了車款要一起換
+  const TITLE = { emu3000: '台鐵 EMU3000', temu2000: '普悠瑪', temu1000: '太魯閣', 'pp-e1000': '推拉式自強號', dr3100: '台鐵 DR3100', 'e200-chukuang': '莒光號（E200 機車＋客車）', dr1000: '台鐵 DR1000', emu500: '台鐵 EMU500', emu700: '台鐵 EMU700', emu800: '台鐵 EMU800', emu900: '台鐵 EMU900', 'tymc-express': '桃園機捷 直達車', 'tymc-commuter': '桃園機捷 普通車' };
   async function wear(s) {
     while (changing) await changing; if (!s?.unit || !fleet || phase !== 'off' || s.unit === wears.unit && s.stock?.salon === wears.stock?.salon) return;
     await (changing = (async () => {
       const h = hull(); window.RideSalon?.leave?.(); window.RideBoards?.leave?.(); rooms.set(wears.unit, { kids: [...h.children], info: line.salonInfo39 }); h.clear(); if (lite) for (const o of rooms.get(wears.unit).kids) o.traverse(o => o.geometry?.dispose());
-      const was = rooms.get(s.unit); fleet.id = line.salon39 = s.unit; line.salonInfo39 = was?.info || null; if (was) h.add(...was.kids); if (window.trip23) window.trip23.stock = s.stock;
+      const was = rooms.get(s.unit); fleet.id = line.salon39 = s.unit; fleet.name = TITLE[s.unit] || fleet.name; line.salonInfo39 = was?.info || null; if (was) h.add(...was.kids); if (window.trip23) window.trip23.stock = s.stock;
       globalThis.passengerCar78 = s.stock?.salon ? () => { window.RailCrowd135.seats135([]); return s.stock.coach.table(s.stock.salon, s.group); } : seats; wears = s;
       home = lit9 = primed = crowd = crowdOf = null; await window.ride.sample(1, 'salon'); await window.ride.sample(1, 'front');
     })().catch(e => console.warn('[車廂] 換車款', e)).finally(() => { changing = null; }));
@@ -293,15 +304,16 @@ gl_FragDepth=d;gl_FragColor=vec4(0.);`;
   // 平常這組場景是藏起來的，連燈都關著，照那個樣子編譯等於沒做：先擺成坐在車裡的樣子。車上的人也先叫出來一次
   let lit9 = null; const dress = () => { const was = lit9?.map(([o]) => o.visible); lit9?.forEach(([o, v]) => { o.visible = v; }); return () => lit9?.forEach(([o], i) => { o.visible = was[i]; }); };
   // 客室兩端的自動門跟車廂是同一塊模型，平常關著。先找出門板是哪些點，走過去的時候往旁邊滑進牆裡
-  let slabs = [], wall = 0; // wall：內裝最外側離中線多遠
+  let slabs = [], wall = 0, rear = null; // wall：內裝最外側離中線多遠。rear：內裝只蓋到平常站的位置後面幾公尺，後端是開口的車款，開口在哪裡
   async function leaves() {
-    slabs = []; wall = 0; if (!home) return; const all = [], nap = () => new Promise(r => setTimeout(r, 12)); inside.updateMatrixWorld(true);
+    slabs = []; wall = 0; rear = null; if (!home) return; const all = [], nap = () => new Promise(r => setTimeout(r, 12)); inside.updateMatrixWorld(true);
     for (const c of inside.children) if (c.name !== '人物') c.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh && o.geometry?.attributes.position?.array?.length) all.push(o); });
     const rc = new T.Raycaster(), kept = new Map(); rc.camera = N; rc.far = 24;
     const pts = o => { let w = kept.get(o); if (!w) { const a = o.geometry.attributes.position, v = V(); w = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld).toArray(w, i * 3); kept.set(o, w); } return w; };
     const tris = (o, f) => { const x = o.geometry.index?.array, n = x ? x.length : o.geometry.attributes.position.count; for (let i = 0; i + 2 < n; i += 3) x ? f(x[i], x[i + 1], x[i + 2]) : f(i, i + 1, i + 2); };
-    const wide9 = []; for (const o of all) { const w = pts(o); for (let i = 0; i < w.length; i += 3) if (Math.abs(w[i]) > 1 && w[i + 1] > FLOOR + .1 && w[i + 1] < FLOOR + 2.1) wide9.push(Math.abs(w[i])); } wall = wide9.sort((a, b) => b - a)[8] || 0; await nap(); // 每款車都有一兩個落單的點在兩公尺外，不算
-    const found = []; for (const w of [-1, 1]) { rc.set(V().set(0, FLOOR + .5, home.p.z), V().set(0, 0, w)); found.push(...rc.intersectObjects(all, false)); await nap(); }
+    const room9 = new Set(), wide9 = [], tail = []; hull()?.traverse(o => room9.add(o)); for (const o of all) { const w = pts(o); for (let i = 0; i < w.length; i += 3) if (Math.abs(w[i]) > 1 && w[i + 1] > FLOOR + .1 && w[i + 1] < FLOOR + 2.1) { wide9.push(Math.abs(w[i])); if (room9.has(o)) tail.push(w[i + 2]); } } wall = wide9.sort((a, b) => b - a)[8] || 0; const end9 = tail.sort((a, b) => b - a)[8]; await nap(); // 每款車都有一兩個落單的點在兩公尺外，不算
+    const found = []; for (const w of [-1, 1]) { rc.set(V().set(0, FLOOR + .5, home.p.z), V().set(0, 0, w)); const l = rc.intersectObjects(all, false); if (w > 0 && end9 > home.p.z && !l.some(h => room9.has(h.object))) rear = end9; // 駕駛室也在這個場景裡，只看客室 
+      found.push(...l); await nap(); }
     for (const { object: o, point: { z }, face } of found) {
       if (slabs.some(s => Math.abs(s.z - z) < .15)) continue; const w = pts(o), id = i => [0, 1, 2].map(k => Math.round(w[i * 3 + k] * 500)).join(), at = new Map(), flat = i => Math.abs(w[i * 3 + 2] - z) < .012;
       tris(o, (a, b, c) => { if (flat(a) && flat(b) && flat(c)) { const t = [a, b, c].map(i => [i, id(i)]); for (const [, k] of t) (at.get(k) || at.set(k, []).get(k)).push(t); } });
@@ -330,7 +342,7 @@ gl_FragDepth=d;gl_FragColor=vec4(0.);`;
     fit: async (k, from, legs) => { await wear(await kindOf(k, from)); if (lite && legs9?.key !== k) legs9 = legs ? { key: k, train: k, legs } : null; }, like: w => { const s = w.trip23?.stock || null; return wear({ unit: w.core90?.trip?.fleet39?.id, stock: s, group: w.trip23?.line }); }, get wears() { return wears.stock?.salon || wears.unit; }, get slabs() { return slabs; },
     // 車廂備好；world：連車廂開進站時看得到的隧道也備好
     ready: async world => { while (changing) await changing; return Promise.all([prime(), world && (primed2 ??= warm(window.lean90.scene, window.lean90.camera, film() || null))]); },
-    get phase() { return phase; }, get inside() { return !!shut || phase === 'in' || phase === 'out' || phase === 'ride' || phase === 'near'; }, get on() { return phase !== 'off'; }, scene: inside, eye, N, draw, drawn, frame, stop, mine: (s, c) => phase !== 'off' && inView && s === inside && c === N,
+    get phase() { return phase; }, get inside() { return !!shut || phase === 'in' || phase === 'out' || phase === 'ride' || phase === 'near'; }, get on() { return phase !== 'off'; }, scene: inside, eye, N, draw, drawn, behind, frame, get rear() { return rear; }, stop, mine: (s, c) => phase !== 'off' && inView && s === inside && c === N,
     get shift() { return fix?.shift ?? 0; }, get weight() { return weight; }, get gate() { return gate; }, get moved() { return !!run; }, get car() { return last; }, 
     // 車已經開出這一站，兩邊的畫面一樣了：可以換成本車自己畫
     get clear() { return solo ? !!run && weight === 0 && (Math.abs(far9 - end.s) > end.cap + 22 || last.t !== run.t) : phase === 'ride' && !!run && weight === 0 && head === clock && !!hold && (Math.abs(hold.at - end.s) > end.cap + 22 || last.t !== run.t); },

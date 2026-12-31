@@ -75,17 +75,19 @@
   }
 
   // 一個車窗頁一份。只記住送過什麼，畫面與計時都在車窗那邊。
-  // spot＝月台視角：沒有本車，以車站 {lon,lat} 為中心，送附近每一班車
+  // spot＝月台視角：沒有本車，以車站 {lon,lat} 為中心，送附近每一班車。keep：正坐著、要在這裡下車的那班
   function open(tr,spot) {
     if (spot ? !engine()?.record : !rides(tr) || !engine()?.record?.(tr)) return null;
     const me=spot ? {} : {no:idOf(tr),tr,legs:3,d:-1}, cars=new Map();
     let part=0, job=null, now=null, sim=null, listed=new Set(), ahead=0;
+    // 終點站的到與離是同一秒，過了那一秒地圖就不畫了。人還沒下車的那班多停 STAY 秒；不在這段時間回 null
+    const STAY=90, over=o=>{ if (!spot?.keep || o!==spot.keep) return null; const end=engine().record(o)?.schedule.at(-1).depSec, d=end==null ? -1 : ((state.simSec+ahead-liveDelaySec(o)-end)%86400+86400)%86400; return d>=0 && d<STAY ? end+d : null; };
 
     function due(car) {
       const r=engine().record(car.tr);
       if (!r) return null;
       car.sec=clock(car.tr,r,ahead);
-      if (car.sec==null) { if (car!==me) return null; car.sec=r.schedule.at(-1).depSec; }
+      if (car.sec==null) { if (car!==me && over(car.tr)==null) return null; car.sec=r.schedule.at(-1).depSec; }
       const b=basis(r), s=r.schedule;
       if (alike(car.bad,b)) return null;
       if (car.run && alike(car.basis,b)) {
@@ -108,7 +110,7 @@
         const o=state.trains[i];
         if (o===tr || !counts(o)) continue;
         const no=idOf(o), q=no!==me.no && trainPos(o,state.simSec+ahead);
-        const d=q?.physical ? Math.hypot((q.lon-p.lon)*kx,(q.lat-p.lat)*111195) : Infinity;
+        const d=q?.physical ? Math.hypot((q.lon-p.lon)*kx,(q.lat-p.lat)*111195) : over(o)!=null ? 0 : Infinity;
         if (d>BOX) { if (cars.get(no)?.tr===o) cars.delete(no); continue; }
         const car=cars.get(no);
         if (car?.tr===o) car.d=d; else cars.set(no,{no,tr:o,d});
@@ -129,7 +131,7 @@
         else if (x.done) {
           const {car,b}=job, r=engine().record(car.tr);
           // 取到一半又改派就重來
-          if (r && alike(b,basis(r))) Object.assign(car,x.value,{basis:b});
+          if (r && alike(b,basis(r))) { Object.assign(car,x.value,{basis:b}); if (car.last && spot?.keep===car.tr) { const {t,c}=car.run; t.push(t.at(-1)+STAY); c.push(c.at(-1)); } }
           job=null;
         }
         if (performance.now()>=end) return false;
@@ -169,7 +171,7 @@
         const read=a=>new Map([...cars.values()].map(car=>{ const v=car.run && engine().record(car.tr); return [car,v && clock(car.tr,v,a)]; }));
         const secs=ahead && rate<4 ? traLFLook(ahead,()=>read(0)) : read(ahead);
         for (const car of [...cars.values()].sort((x,y)=>x.d-y.d)) {
-          const t=secs.get(car);
+          const t=secs.get(car) ?? over(car.tr);
           if (t==null || t===false || t>car.run.t.at(-1)+1) continue;
           if (car.sent!==car.run) { if (most-->0) runs[car.no]=car.sent=car.run; else if (!car.sent) continue; }
           list.push({no:car.no,...state1(car,t)}); on.add(car.no);

@@ -489,7 +489,8 @@ const widths = [360, 375, 414, 768];
 // 12/31：機廠與站外場線 yards1231、中和新蘆線假日末班 oline1231。
 // 12/31：溪湖線的列車視角與開列車 sugarride1231。
 // 12/31：開真實班次可以選起站 drivestart1231。
-const expectedHistoryCount = 1054;
+// 12/31：月台轉乘與下車 platform1231、文湖線車高與林鐵停車 platformfix1231。
+const expectedHistoryCount = 1056;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

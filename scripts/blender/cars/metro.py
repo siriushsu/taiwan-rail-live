@@ -194,23 +194,24 @@ ANS = {
 
 # ════════ 文湖線 ════════
 def wenhu(kind, lod):
+    # 全高 3.53。地板 1.10 對齊月台，門的上緣 2.96
     car = Car(lod); cab = kind == 'cab'; W, L = 1.27, 6.68; r = L - .42 if cab else L; doors = [3.1, -3.1]
-    prof = Profile([(1.22, .48), (W, .85, .8), (W, 2.45, .6), (1.13, 2.76, .22), *arch(.95, 2.80, 2.86, 6)]); white, blue, green = M('#eef1f1', PAINT), M('#2f62b8', PAINT), M('#3f9a5a', PAINT)
+    prof = Profile([(1.22, .48), (W, .90, .8), (W, 2.85, .6), (1.13, 3.20, .22), *arch(.95, 3.24, 3.31, 6)]); white, blue, green = M('#eef1f1', PAINT), M('#2f62b8', PAINT), M('#3f9a5a', PAINT)
     win = [(-.62, 1.12), (.62, 1.12), (-1.72, .60), (1.72, .60), (-5.10, 1.42), (5.10, 1.42) if not cab else (5.02, 1.26)]
 
     def belts(e):
-        return [Shape(rect(-L, .48, r, .98), blue), Shape(rect(-L, 1.055, r, 1.085), green)] + [Shape(rounded([(a, 1.40), (b, 1.40), (b, 2.52), (a, 2.52)], .10), M('#191d22', GLOSS), .003) for a, b in ((-2.02, 2.02), (-5.95, -4.2), (4.2, 5.95 if not cab else 5.75))]
+        return [Shape(rect(-L, .48, r, 1.22), blue), Shape(rect(-L, 1.30, r, 1.333), green)] + [Shape(rounded([(a, 1.685), (b, 1.685), (b, 2.93), (a, 2.93)], .10), M('#191d22', GLOSS), .003) for a, b in ((-2.02, 2.02), (-5.95, -4.2), (4.2, 5.95 if not cab else 5.75))]
     nose = wenhu_face(car, prof, r, L, white, blue, green) if cab else None
-    shell(car, prof, L, r, white, doors, 2.0, (.80, 2.55), (.72, 1.40, 2.45), win, (1.44, 2.46), belts, leaf=M('#d9dcdc', PAINT), bands=[(.80, .98, blue), (1.055, 1.085, green)], d=.03, roof=M('#dfe3e3', PAINT), wr=.06, pr=.05, floor=.87, nose=nose, glassY=(1.16, 2.50), front=L - .35 if cab else None, gear=dict(z=[4.7, -4.7], R=.384, axle=1.65, rail=1.435, tyre=True), ends=(-1,) if cab else (-1, 1), gap=.21, link=.42, gum=(.014, .012), seams=[] if car.lod else [-2.12, 2.12, -4.16, 4.16])
+    shell(car, prof, L, r, white, doors, 2.0, (1.02, 2.96), (.72, 1.685, 2.85), win, (1.73, 2.86), belts, leaf=M('#d9dcdc', PAINT), bands=[(1.02, 1.22, blue), (1.30, 1.333, green)], d=.03, roof=M('#dfe3e3', PAINT), wr=.06, pr=.05, floor=1.10, nose=nose, glassY=(1.42, 2.91), front=L - .35 if cab else None, gear=dict(z=[4.7, -4.7], R=.384, axle=1.65, rail=1.435, tyre=True), ends=(-1,) if cab else (-1, 1), gap=.21, link=.42, gum=(.014, .012), seams=[] if car.lod else [-2.12, 2.12, -4.16, 4.16])
     # 車頂：兩端斜下的冷氣罩，中間低
     car.group = '車頂'; m = M('#d5dada', PAINT)
     for z in (4.0, -4.0):
-        a, b, c, d = (np.array(p, float) for p in ((-.92, 2.80, 1.9), (.92, 2.80, 1.9), (.92, 2.80, -1.9), (-.92, 2.80, -1.9))); t = [np.array((x * .82, 3.04, q * .86)) for x, _, q in (a, b, c, d)]; o = np.array((0, 0, z)); P = [a, b, c, d]
+        a, b, c, d = (np.array(p, float) for p in ((-.92, 3.24, 1.9), (.92, 3.24, 1.9), (.92, 3.24, -1.9), (-.92, 3.24, -1.9))); t = [np.array((x * .82, 3.505, q * .86)) for x, _, q in (a, b, c, d)]; o = np.array((0, 0, z)); P = [a, b, c, d]
         car.quad(*[q + o for q in t], m, (0, 1, 0))
         for i in range(4):
-            j = (i + 1) % 4; n = np.cross(P[j] - P[i], t[i] - P[i]); n = n if np.dot(n, (P[i] + P[j]) / 2 - (0, 2.8, 0)) > 0 else -n; car.quad(P[i] + o, P[j] + o, t[j] + o, t[i] + o, m, n / np.linalg.norm(n))
+            j = (i + 1) % 4; n = np.cross(P[j] - P[i], t[i] - P[i]); n = n if np.dot(n, (P[i] + P[j]) / 2 - (0, 3.24, 0)) > 0 else -n; car.quad(P[i] + o, P[j] + o, t[j] + o, t[i] + o, m, n / np.linalg.norm(n))
         for q in (-.75, .75):
-            car.lathe((0, 3.04, z + q), (0, 1, 0), [(.46, 0), (.46, .02), (.42, .025), (.42, .004)], m, 26); car.lathe((0, 3.04, z + q), (0, 1, 0), [(0, .006), (.42, .006)], DARK, 26)
+            car.lathe((0, 3.505, z + q), (0, 1, 0), [(.46, 0), (.46, .02), (.42, .025), (.42, .004)], m, 26); car.lathe((0, 3.505, z + q), (0, 1, 0), [(0, .006), (.42, .006)], DARK, 26)
     under(car, [(0, 1.6, .24, .5, 'doors'), (-1.5, 1.0, .24, .5, 'vent'), (1.5, .9, .24, .5, 'plain')], 1.2, .50); sills(car, prof, doors, 2.1, M('#8a8f90', METAL))
     if cab:
         coupler(car, .40, L + .06, 'tight')
@@ -218,13 +219,13 @@ def wenhu(kind, lod):
 
 
 def wenhu_face(car, prof, r, L, white, blue, green):
-    car.group = '車頭'; F = lambda x, y: L - .02 - .055 * np.maximum(0, y - 1.0) ** 1.3 - .07 * (np.abs(x) / 1.1) ** 2.4; nose = Blunt(prof, r, F, .16, .18)
-    g = rounded([(-1.0, 1.10), (1.0, 1.10), (.935, 2.52), (-.935, 2.52)], .16); G = [Shape(rect(-1.4, .4, 1.4, .64), blue), Shape(rect(-1.4, .735, 1.4, .765), green), Shape(rounded([(-.80, .40, 0), (.80, .40, 0), (.72, .72, .06), (-.72, .72, .06)], .05), M('#1d2124', MATTE), .10, DARK), Shape(g, RUBBER, .004), Shape(inset(g, .02), M('#14171a', GLOSS), .010, RUBBER), Shape(inset(g, .10), CABPANE, .012)]
-    nose.build(car, white, G, [Shape(nose.band(.48, .64 + .0, e), blue) for e in (-1, 1)] + [Shape(nose.band(.735, .765, e), green) for e in (-1, 1)], grid=.12)
+    car.group = '車頭'; F = lambda x, y: L - .02 - .048 * np.maximum(0, y - 1.24) ** 1.3 - .07 * (np.abs(x) / 1.1) ** 2.4; nose = Blunt(prof, r, F, .16, .18)
+    g = rounded([(-1.0, 1.353), (1.0, 1.353), (.935, 2.93), (-.935, 2.93)], .16); G = [Shape(rect(-1.4, .4, 1.4, .843), blue), Shape(rect(-1.4, .948, 1.4, .981), green), Shape(rounded([(-.80, .40, 0), (.80, .40, 0), (.72, .80, .06), (-.72, .80, .06)], .05), M('#1d2124', MATTE), .10, DARK), Shape(g, RUBBER, .004), Shape(inset(g, .02), M('#14171a', GLOSS), .010, RUBBER), Shape(inset(g, .10), CABPANE, .012)]
+    nose.build(car, white, G, [Shape(nose.band(.48, .843, e), blue) for e in (-1, 1)] + [Shape(nose.band(.948, .981, e), green) for e in (-1, 1)], grid=.12)
     for e in (-1, 1):
-        lamp(car, nose.face, e * .62, .93, .092, HEAD, -.004); lamp(car, nose.face, e * .33, .93, .068, TAIL, -.004)
+        lamp(car, nose.face, e * .62, 1.165, .092, HEAD, -.004); lamp(car, nose.face, e * .33, 1.165, .068, TAIL, -.004)
         hose(car, (e * .2, .42, L - .1), (e * .55, .52, L - .3), .016, .1)
-    wiper(car, nose.face, (.0, 1.06), (.36, 1.72), .75, .1); f = on_front(nose.face, .28, 2.28); car.text('136', .17, lambda u, v, d=0: f(u, v, d), M('#f4f6f6', PAINT), 'LEFT')
+    wiper(car, nose.face, (.0, 1.31), (.36, 2.04), .83, .1); f = on_front(nose.face, .28, 2.66); car.text('136', .17, lambda u, v, d=0: f(u, v, d), M('#f4f6f6', PAINT), 'LEFT')
     return nose
 
 

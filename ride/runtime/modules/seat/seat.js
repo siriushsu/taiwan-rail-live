@@ -6,9 +6,9 @@
   // home 是一坐下的椅子：沿線離站中心多遠、面向本線（1）還是另一側（-1）；clear 是另一側要讓出視野的範圍；yaw 是一坐下先看偏左（負）還是偏右。
   // both 是兩側都有風景、場景裡的長椅卻只朝一邊的車站：隔一組轉過去
   // 沒寫在這裡的車站由 best() 挑：離站中心近、面向本線、眼前沒有東西擋著的椅子
-  const SITES = { sandiaoling: { kind: 'tra', scenic: true, wall: true, home: [-75, 1], yaw: [-36, -38], tilt: 2 }, shifen: { kind: 'tra', scenic: true, home: [-9, 1], yaw: [-46, -62], tilt: 2 }, fulong: { kind: 'tra', home: [-14, 1], yaw: [-32, -40], tilt: 2 }, pingtung: { kind: 'tra', scenic: true, home: [-26, 1], yaw: [46, 56], tilt: 2 }, dahu: { kind: 'metro', scenic: true, home: [0, 1], yaw: [58, 64], tilt: 3 }, hongshulin: { kind: 'metro', scenic: true, home: [-38, 1], yaw: [-40, -48], tilt: 3 }, daanpark: { kind: 'metro', scenic: true, home: [0, 1], yaw: [-32, -40], tilt: 2 }, dali: { kind: 'tra', home: [-11, -1], yaw: [-35, -34], tilt: 3, both: true, clear: { s: 80, j: [8, 48], top: -2.7 }, guest: { kind: 'lady', s: 9, way: -1 }, cats: [{ s: -5, coat: 'orange', pose: 'sit' }] }, yuanshan: { kind: 'metro', home: [4.5, 1], yaw: [-32, -42], guest: { kind: 'hero', s: 9.5, j: 2.2, way: 1 } } };
+  const SITES = { sandiaoling: { kind: 'tra', scenic: true, wall: true, home: [-75, 1], yaw: [-36, -38], tilt: 2 }, shifen: { kind: 'tra', scenic: true, home: [-9, 1], yaw: [-46, -62], tilt: 2 }, fulong: { kind: 'tra', home: [-14, 1], yaw: [-32, -40], tilt: 2 }, pingtung: { kind: 'tra', scenic: true, home: [-26, 1], yaw: [46, 56], tilt: 2 }, dahu: { kind: 'metro', scenic: true, home: [0, 1], yaw: [58, 64], tilt: 3 }, hongshulin: { kind: 'metro', scenic: true, home: [-38, 1], yaw: [-40, -48], tilt: 3 }, daanpark: { kind: 'metro', scenic: true, home: [0, 1], yaw: [-32, -40], tilt: 2 }, dali: { kind: 'tra', home: [-11, -1], yaw: [-35, -34], tilt: 3, both: true, clear: { s: 80, j: [8, 48], top: -2.7 }, guest: { kind: 'lady', s: 9, way: -1 }, cats: [{ s: -5, coat: 'orange', pose: 'sit' }] }, yuanshan: { kind: 'metro', home: [5.1, 1], yaw: [-46, -52], guest: { kind: 'hero', s: 9.5, j: 2.2, way: 1 } } };
   // best() 挑到的椅子正對著電梯間、扶手或柱子的車站：路線與站序 → 改坐哪一張，home 與 yaw 的寫法同上
-  const START = { 'mrt-Y-a/1': { home: [-34.3, 1], yaw: [32, 40] }, 'mrt-Y-a/2': { home: [33.7, 1], yaw: [32, 40] }, 'mrt-Y-a/3': { home: [-22.8, 1], yaw: [-32, -40] }, 'mrt-Y-a/7': { home: [33.8, 1], yaw: [32, 40] }, 'mrt-Y-a/8': { home: [-5.7, 1], yaw: [-32, -40] }, 'mrt-Y-a/9': { home: [2.15, 1], yaw: [32, 40] }, 'mrt-BR-a/5': { home: [4.11, 1], yaw: [32, 40] }, 'mrt-BR-a/9': { home: [-6.2, 1], yaw: [-32, -40] }, 'mrt-BR-a/14': { home: [-13, 1], yaw: [32, 40] }, 'mrt-BR-a/20': { home: [-36.5, 1], yaw: [-32, -40] }, 'mrt-R-a/17': { home: [11.1, 1], yaw: [32, 40] }, 'mrt-R-a/20': { home: [52.12, 1], yaw: [32, 40] }, 'mrt-R-a/26': { home: [-16.78, 1], yaw: [32, 40] }, 'mrt-R_XBT-a/0': { home: [9.78, 1], yaw: [32, 40] }, 'mrt-BL-a/21': { home: [43.28, 1], yaw: [32, 40] }, 'sanying-LB-a/8': { home: [-.6, 1], yaw: [32, 40] } };
+  const START = { 'mrt-Y-a/1': { home: [-34.3, 1], yaw: [32, 40] }, 'mrt-Y-a/2': { home: [33.7, 1], yaw: [32, 40] }, 'mrt-Y-a/3': { home: [-22.8, 1], yaw: [-32, -40] }, 'mrt-Y-a/7': { home: [33.8, 1], yaw: [32, 40] }, 'mrt-Y-a/8': { home: [-5.7, 1], yaw: [-32, -40] }, 'mrt-Y-a/9': { home: [2.15, 1], yaw: [32, 40] }, 'mrt-BR-a/5': { home: [4.11, 1], yaw: [32, 40] }, 'mrt-BR-a/9': { home: [-6.2, 1], yaw: [-32, -40] }, 'mrt-BR-a/14': { home: [-13, 1], yaw: [32, 40] }, 'mrt-R-a/17': { home: [11.1, 1], yaw: [32, 40] }, 'mrt-R-a/20': { home: [52.12, 1], yaw: [32, 40] }, 'mrt-R-a/26': { home: [-16.78, 1], yaw: [32, 40] }, 'mrt-R_XBT-a/0': { home: [9.78, 1], yaw: [32, 40] }, 'mrt-BL-a/21': { home: [43.28, 1], yaw: [32, 40] }, 'sanying-LB-a/8': { home: [-.6, 1], yaw: [32, 40] } };
   // host9：從列車視角在下一站下車（手機，見 ride/seat.js 的 stage）。行駛途中由地圖那一頁在同一頁再載一次這支程式，seat9 是月台那一頁的網址參數；
   // 先在背後把同一個站間另備一份月台用的（twin），車停妥以後換過去，接下來就跟直接開月台頁一樣（enter）
   const host9 = window.seat9 ? window.core90.trip : null;
@@ -352,8 +352,11 @@
   // 沒有指定位置的站：從離停車的地方近的椅子裡，挑眼前沒有柱子、牌子擋著的一張，順便決定先往左還是往右看
   function best(near) {
     const turn = tall() ? 40 : 32; const all = [];
-    near.slice(0, 48).forEach((seat, n) => { for (const yaw of [-turn, turn]) {
-      let sum = 0;
+    near.slice(0, 48).forEach((seat, n) => {
+      // 轉頭時會佔滿畫面的柱子（三公尺內，越近扣越多）：有別張椅子就不坐這裡
+      let post = 0; for (const d of [-105, -80, -55, -30, 0, 30, 55, 80, 105]) { const a = (facing(seat) + d) * RAD; for (let x = .5; x < 3.2; x += .15) { const s = seat.s + Math.sin(a) * end.side * x, j = seat.j - Math.cos(a) * x; if (j < 0 || j > grid.width(s)) break; if (grid.high(s, j, high(seat))) { post += 1.2 - x / 3; break; } } }
+      for (const yaw of [-turn, turn]) {
+      let sum = -post * (tall() ? .2 : .28);
       for (const d of tall() ? [-14, -7, 0, 7, 14] : [-32, -20, -10, 0, 10, 20, 32]) {
         const a = (facing(seat) + yaw + d) * RAD, ds = Math.sin(a) * end.side, dj = -Math.cos(a); let x = .4;
         for (; x < 14; x += .2) { const s = seat.s + ds * x, j = seat.j + dj * x; if (j < 0 || j > grid.width(s)) { x = 14; break; } if (grid.high(s, j, high(seat)) || grid.high(s, j, high(seat) - .5)) break; }
@@ -378,7 +381,7 @@
   function stand() { if (!me.seat) return; const p = me.seat; rise(); me.path = [[p.s, p.front]]; me.goal = null; me.free = 0; }
   // ── 上車：停妥開著門、走得到的車。rides 是地圖端說可以搭的那幾班 ──
   let rides = null;
-  const near9 = c => Math.abs(c.lat) < 1, beside = c => near9(c) || Math.abs(c.lat * end.side - 2 * end.d - grid.width(clamp(me.s, -grid.reach, grid.reach))) < 1.6; // 本線這一側，或同一座月台的另一側
+  const near9 = c => Math.abs(c.lat) < 1, beside = c => !c.apart && (near9(c) || Math.abs(c.lat * end.side - 2 * end.d - grid.width(clamp(me.s, -grid.reach, grid.reach))) < 1.6); // 本線這一側，或同一座月台的另一側；apart 是樓上或樓下那一層
   const berths = () => live && !me.aboard ? (trains?.list || []).filter(c => c.open > .5 && c.v < .1 && rides?.has(c.key) && beside(c)) : [];
   const doorsOf = c => ((trains.pass || trains.doorsAt).call(trains, c.key) || []).filter(s => Math.abs(s) < grid.reach - .3);
   // at：想從哪裡上車，預設離人最近的車門
@@ -475,7 +478,8 @@
       }
       // 往前走的時候看著要去的方向，自己轉頭看別處就不搶
       if ((ds || dj) && performance.now() - me.free > 2500) {
-        const d = wrap(heading(ds, dj) - me.yaw - me.turn); me.yaw += d * (1 - Math.exp(-dt / (view.third ? me.near ? .3 : .7 : .35))); // 下樓時低頭看階梯、上樓時抬頭看樓梯口，不然眼前都是樓梯口的牆
+        const g = me.path?.at(-1)?.board && me.door, to = g && Math.hypot(g.s - me.s, g.j - me.j) < 6 ? heading(g.s - me.s, g.j + g.out * 1.2 - me.j) : heading(ds, dj); // 快到車門就一直看著門裡，繞開人的那幾步不跟著轉
+        const d = wrap(to - me.yaw - me.turn); me.yaw += d * (1 - Math.exp(-dt / (view.third ? me.near ? .3 : .7 : .35))); // 下樓時低頭看階梯、上樓時抬頭看樓梯口，不然眼前都是樓梯口的牆
         const q = me.ride && !view.third && me.path?.[0], up9 = q && q.y != null ? (q.y - me.y) / Math.max(.4, Math.hypot(q[0] - me.s, q[1] - me.j)) : 0, tilt = gaze(false) + (up9 < -.1 ? -19 : up9 > .1 ? 11 : 0);
         me.pitch += (tilt - me.pitch) * (1 - Math.exp(-dt / (tilt === gaze(false) ? 1.2 : .8)));
       }
@@ -756,7 +760,7 @@
       if (asleep) return; if (over9) return draw.apply(this, arguments);
       if (ride9) return window9.call(this, draw, scene, cam, arguments);
       if (cam.near < .03 && scene !== window.lean90.scene) { // 車包自己的車廂：人在裡面才畫
-        if (!cabin?.mine(scene, cam)) return; const out = draw.apply(this, arguments); cabin.drawn(); return out;
+        if (!cabin?.mine(scene, cam)) return; const out = draw.apply(this, arguments); cabin.behind(r, cam); cabin.drawn(); return out;
       }
       const main = scene === window.lean90.scene && cam === window.lean90.camera, onto = r.getRenderTarget(), tint = !onto && scene.children[0]?.material?.uniforms?.picture, was = tint?.value;
       if (main && live) { lit(scene); rain?.before(r, cam, draw); }
@@ -790,7 +794,7 @@
   function ride() {
     if (!free || cabin?.phase !== 'ride') return false;
     const { scene, camera } = window.lean90, dwell = window.dw90, drop = window.retire90; cabin.over();
-    ride9 = { scene, cam: camera.clone(), away: false, st: null, t: 0, sit: window.RideWindow.pair(kit0[1]), drops: [] };
+    ride9 = { scene, cam: camera.clone(), away: false, st: null, t: 0, sit: window.RideWindow.pair(kit0[1]), drops: [], leg: window.core90.leg };
     window.dw90 = () => window.core90.trip !== trip0 || ready9() ? dwell() : 1e6; // 下一站間還沒備好，車先等著
     window.retire90 = f => { if (ride9) ride9.drops.push(f); else drop(f); };
     window.core90.through = true; document.documentElement.classList.remove('seat90'); return true;
@@ -800,7 +804,7 @@
   // 月台上的人、別的車與月台門照走。st 是車包這一格的狀態
   function trail(st) {
     const o = ride9, core = window.core90, t = performance.now(), dt = Math.min(.1, (t - last) / 1000), away = core.trip !== trip0; last = t;
-    if (core.changing) return end9(); // 沒備好就被要求換站：車包會整段重載
+    if (core.changing || away && core.leg !== o.leg + 1) return end9(); // 還沒開走就跳到別站：那裡不接著這座月台，窗外全部交給車包
     if (away && !o.away) { o.away = true; failed ||= GONE; o.view = st.view; if (globalThis.calm90) calm90.pace = 0; }
     if (!away) { o.st = { ...st }; o.t = core.t; } else o.st = { ...o.st, night: st.night, rain: st.rain, door: st.door, t: trip0.duration + .5 + 3 * (st.door || 0) };
     trains.frame(o.st, now(t), dt); folk?.frame(dt, now(t), rate, next); gate?.set(trains.berth?.(-1)?.open || 0); dressed?.(); rain?.frame(t / 1000); lightsOut?.(); up?.frame(now(t), me, away ? o.cam : window.lean90.camera, folk?.list, o.st.night);
@@ -945,8 +949,11 @@
     // 被電梯井、樓梯圍住的角落也擺了椅子（大安、十四張）：坐下去就走不出來，只留走得到梯口的
     try { grid.slim?.(); } catch (e) { console.warn('[月台] 窄通道', e); }
     if (up && seats.length) try { const was = { seat: me.seat, lv: me.lv, s: me.s, j: me.j }, open = new Set(); for (const [k, rising] of flights(0)) { const [s, j] = rising ? k.foot(true) : k.head(false); Object.assign(me, { seat: null, lv: 0, s, j }); const ok = reach9(0); for (const q of seats) if (ok(q.s, q.front)) open.add(q); } Object.assign(me, was); if (open.size) seats = grid.list = seats.filter(q => open.has(q)); } catch (e) { console.warn('[月台] 椅子', e); }
-    const [s0, way] = site.home || [park, 1], near = [...seats].sort((a, b) => (b.way === way) - (a.way === way) || Math.abs(a.s - s0) - Math.abs(b.s - s0)), close = near.filter(q => q.way > 0 && Math.abs(q.s - park) < 35) /* 車停得離站點遠的站，只在車邊挑，不為了視線坐到車頭車尾外面 */, pick = site.home ? [near[0], site.yaw?.[+tall()] || 0] : best(park && close.length ? close : near);
-    if (pick?.[0]) { place(pick[0]); me.yaw += pick[1]; } else { const [s, j] = nearest(park, 1.3) || nearest(park + 12, 1.3) || [park, grid.width(park) / 2]; Object.assign(me, { s, j, h: STAND, yaw: 28 * end.side, still: true }); } // 月台窄到放不下椅子就站著看
+    // 捷運的車比月台短、又不一定停在正中央（文湖線）：椅子離車門太遠就不坐，改站在車邊等
+    const len = { tmrt: 18, tymc: 36 }[trip.id.split('-')[0]] /* 這兩家沒有月台門資料，車停在正中央 */, doors = len ? [-len, len] : site.kind === 'metro' && window.rideDoors?.centers?.(window.stop90?.at?.(trip.id, window.core90.leg + 1) ?? 0, 1) || [], mid = doors.length ? (Math.min(...doors) + Math.max(...doors)) / 2 : park, beside = list => list.filter(q => Math.abs(q.s - mid) < Math.max(...doors) - mid + 4);
+    const [s0, way] = site.home || [park, 1], near = [...seats].sort((a, b) => (b.way === way) - (a.way === way) || Math.abs(a.s - s0) - Math.abs(b.s - s0)), close = near.filter(q => q.way > 0 && Math.abs(q.s - park) < 35) /* 車停得離站點遠的站，只在車邊挑，不為了視線坐到車頭車尾外面 */, pick = site.home ? (!doors.length || beside(near.slice(0, 1)).length) && [near[0], site.yaw?.[+tall()] || 0] : best(doors.length ? beside(near) : park && close.length ? close : near);
+    const spots = !pick?.[0] && seats.length ? doors.flatMap(s => [2.4, 3.2, 4].map(j => nearest(s, j)).filter(q => q && Math.abs(q[0] - s) < 1).map(([s, j]) => ({ s, j, y: STAND - .8, way: 1 }))) : [], at = spots.length ? best(spots) : null; // 站的地方：車門前退幾步，也挑眼前沒有柱子的
+    if (pick?.[0]) { place(pick[0]); me.yaw += pick[1]; } else if (at) Object.assign(me, { s: at[0].s, j: at[0].j, h: STAND, yaw: at[1], still: true }); else { const [s, j] = nearest(mid, 1.3) || nearest(mid + 12, 1.3) || [mid, grid.width(mid) / 2]; Object.assign(me, { s, j, h: STAND, yaw: 28 * end.side, still: true }); } // 月台窄到放不下椅子就站著看
     const { createTrains } = await import(new URL('trains.mjs', base));
     const isle = !!(hall || raised) && !/^側式/.test((hall || raised).name), twin = isle && !real?.face && !real?.docks, deep = isle && !raised && !/^島式/.test(hall.name); // 島式：兩側都靠車；地下站只有燈光
     if (twin) import(new URL('gate.mjs', base)).then(m => { gate = m.farGate({ T, root: hall || raised, end, trip, locate }); }).catch(e => console.warn('[月台] 另一側月台門', e));
@@ -972,6 +979,8 @@
   const api = { get next() { return next; }, ready, push, look, fling, tap, sit, stand, hold, arrive, now,
     get seated() { return !!me.seat; }, get crossing() { return crossing(); }, board, alight, set asleep(v) { asleep = !!v; last = performance.now(); }, 
     // 正要上車的人再幾秒走到車門口
+    // 捷運與高鐵的對向車：here 就在這座月台、over 看得到但在軌道對面、away 在另一層
+    reach() { const lat = trains?.facing?.(); return lat === undefined || !grid ? null : lat === null ? 'away' : beside({ lat }) ? 'here' : 'over'; },
     get eta() { const l = me.path; if (me.aboard || !l?.at(-1)?.board) return me.aboard ? 0 : 99; let d = 0, p = [me.s, me.j]; for (const q of l) { d += Math.hypot(q[0] - p[0], q[1] - p[1]); p = q; } return d / 2.4; }, set rides(v) { rides = v; }, get berths() { return berths().map(c => c.key); }, get boarding() { return me.aboard || me.path?.at(-1)?.board || null; }, get walking() { return !!(me.path || me.act || hold.fwd || hold.side); }, get me() { return me; }, get seats() { return seats; }, get grid() { return grid; },
     get trains() { return trains; }, get cabin() { return cabin; }, get folk() { return folk; }, get gate() { return gate; }, get error() { return failed === GONE ? null : failed; },
     // 手機上車後同一頁接著開。still：這時蓋的還是月台這一站間；leaving：窗外還由月台代畫

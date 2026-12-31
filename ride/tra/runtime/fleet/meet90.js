@@ -111,7 +111,7 @@ function dot(){if(dotTex)return dotTex;const c=document.createElement('canvas');
 const lampMat=new T.PointsMaterial({vertexColors:true,size:.34,sizeAttenuation:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false})
 // 車廂間的貫通道（風擋）：深灰盒，一班一次送繪。
 const gangMat=new T.MeshLambertMaterial({color:0x2a2e31})
-const NAMES={emu3000:'EMU3000',temu1000:'TEMU1000 太魯閣',temu2000:'TEMU2000 普悠瑪',e1000:'E1000 推拉式',dr3100:'DR3100',e200:'E200＋莒光客車',dr1000:'DR1000',emu800:'EMU800 代表',
+const NAMES={emu3000:'EMU3000',temu1000:'TEMU1000 太魯閣',temu2000:'TEMU2000 普悠瑪',e1000:'E1000 推拉式',dr3100:'DR3100',e200:'E200＋莒光客車',dr1000:'DR1000',emu500:'EMU500',emu600:'EMU600',emu700:'EMU700',emu800:'EMU800 代表',emu900:'EMU900',
  '700t':'700T',dl25:'柴油機車＋阿里山號客車'} // 林鐵機車號不分班（C137 車身取 DL39 外廓），只寫車種
 const KIND={tra_sched:1}
 // 機捷直達車：TDX 時刻表的停站型態（連續兩個停站是 臺北車站–新北產業園區、新北產業園區–長庚醫院、長庚醫院–機場第一航廈 其一）。

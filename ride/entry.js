@@ -1343,7 +1343,7 @@
     if (controlled) w.draw21=(trip,t,value)=>{
       if (trip.i!==core.leg || !rec.live) return value;
       const through=!m.atStation && ((t<=0 && m.passed) || (t>=trip.duration && m.skip));
-      const age=m.atStation && Number.isFinite(m.age) ? Math.min(m.age,m.secondsLeft,4) : null;
+      const age=m.atStation && Number.isFinite(m.age) ? Math.min(m.age,m.terminal?4:m.secondsLeft,4) : null;
       const door=age==null ? value.door : trip.clock(-Math.max(0,age)).door;
       return {...value, v:m.atStation?0:m.v21??value.v,door:through?0:door};
     };
@@ -1353,7 +1353,7 @@
       const c = clocks[x.k];
       if (stopEnabled && x.atStation && Number.isFinite(x.age)) {
         if (x.frac === 0) return -Math.min(closeTime, x.secondsLeft);
-        const elapsed = x.terminal ? Math.min(x.age,x.secondsLeft) : x.age;
+        const elapsed = x.age; // 終點的門開了就留著，乘客隨時下得了車
         return c.r + clamp(elapsed,0,Math.max(.25,w.dw90()-.3));
       }
       if (x.q >= x.termIdx) return c.r + .1;
@@ -2612,11 +2612,7 @@
         if (cur!==rec) return;
         if (!ok) throw Error('行程對位逾時');
         if (job!==rec.request) continue;
-        if (job.sec===rec.end) {
-          rec.paused=true;
-          setPlaying(false);
-        }
-        rec.request=null;
+        rec.request=null; // 跳到終點也照樣開門，停住由控制列處理（explore.js 的 update）
         rec.real0=performance.now();
         rec.seeking=false;
         alignPlayback(rec);
@@ -2764,7 +2760,7 @@
       return this.enter();
     },
     transfer:lite ? transfer : null,
-    home:lite ? () => goHome() : null,
+    home:lite ? stop => goHome(false, stop) : null,
     // 放空從車上、月台換到「看群車」「跟一班車」：先換回完整地圖，再從那裡開始。跟一班車就跟剛才坐的那一班
     map:lite ? kind => reopen({ lite:false, start:{ kind, who:kind === 'follow' ? mark().who : null }, say:T('回地圖') }) : null,
     platform:relays ? toPlatform : null
@@ -2870,9 +2866,9 @@
   }
   const boarding = label => T('正在進入列車視角') + (label ? '\n' + label : '');
   // 下車：換回完整地圖，還是跟著同一班車
-  function goHome(failed) {
+  function goHome(failed, stop) { // stop：從哪一座月台回地圖
     if (window.RIDE_APP) return RIDE_APP.leave(failed && 'platform');
-    reopen({ lite:false, failed, say:T('回地圖') });
+    reopen({ lite:false, failed, stop, say:T('回地圖') });
   }
   // 車窗裡換到別的系統
   function transfer(sys, key, tour, view, door) {
@@ -2915,6 +2911,7 @@
       const found = r.who && await until(t => recognise(r.who, t > 12000), 20000);
       if (!lite) {
         if (found) M.raw.jumpTo({ pitch:r.home.pitch, bearing:r.home.bearing });
+        if (r.stop && !r.failed && await until(() => window.RidePlatform, 10000)) RidePlatform.show(r.stop);
         if (r.failed) { howtoYieldToWidget(); showToast(T(failure), { wrap:true }); }
         if (r.start && await until(() => window.ZenMenu, 10000)) ZenMenu.start(r.start.kind, r.start.who && (() => recognise(r.start.who, true)));
         return;

@@ -1,6 +1,7 @@
 // 地圖餵資料時的鄰車。有哪幾班、在哪裡、走哪一股都由 convoy.mjs 照地圖算，這裡只負責車身與資訊列。
 import * as T from '../three.js'
 import {formationFor,assembleFormation} from './models/formations.js'
+import {commuterOf} from '../trip/stock.mjs'
 // 資訊列上的專車車種
 const SPECIAL={blue:'藍皮解憂號',haifeng:'海風號',shanlan:'山嵐號',mingri:'E405＋黑橘客車',e500:'環島之星'}
 const GRID=5,FRONT=900,BEHIND=420,GONE=8000
@@ -17,7 +18,7 @@ async function build(run,root,{manifest,names}){
  const man=await manifest(),line=globalThis.trip23.line
  const spec=formationFor({systemId:'tra_sched',carName:run.car,typeName:run.type,trainNo:run.train,stockId:run.stock,branchId:run.branch,namedId:run.named},'actual')
  // 專車（藍皮、鳴日、海風、山嵐、環島之星）沒有自己的編成表：節數照編組排，車身另外指定
- const known=!!man.models[spec.id],look=known?undefined:spec.id,plain=assembleFormation(known?spec:{...spec,id:'e200'},man),model=globalThis.train136?.dimensions?.(plain,line)??plain
+ const local=spec.id==='emu800'&&commuterOf(run.train),known=!!man.models[spec.id],look=known?(local&&local!=='emu800'?local:undefined):spec.id,plain=assembleFormation(known?spec:{...spec,id:'e200'},man),model=globalThis.train136?.dimensions?.(plain,line)??plain
  const made=await globalThis.train136?.make({model:model.id,look,line,name:names[model.id]||model.id,trainNo:run.train,type:run.type,destination:String(run.to).replace(/^臺/,'台'),reverse:!!model.reverse,express:/自強|莒光/.test(run.type),
   widthM:model.widthM,lengthM:model.lengthM,countBasis:model.countBasis,cars:model.parts.map(p=>({mesh:p.mesh,lengthM:p.lengthM,bodyLengthM:p.bodyLengthM,flip:!!p.flip}))})
  if(!made)throw Error('沒有車身 '+model.id)

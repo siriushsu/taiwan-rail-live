@@ -305,6 +305,7 @@ html:not(:lang(zh)) .dm-grade strong { font-size:min(2.5em,14vw); line-height:1.
 .dm-did .dm-ends:lang(en) { gap:6px; font-size:1.15em; }
 .dm-row strong em { margin-left:8px; white-space:nowrap; font-style:normal; font-size:.85em; color:var(--muted); }
 .dm-row strong em.dm-won { color:var(--ok-ink); }
+.dm-row strong .dm-ic { display:inline; }   /* 打勾跟成績同一行 */
 .dm-today { grid-template-columns:1fr; margin:12px 0; }
 .dm-lost { list-style:none; margin:0; padding:0; }
 .dm-lost li { display:flex; justify-content:space-between; gap:10px; padding:7px 2px; border-bottom:1px solid var(--line-faint); }

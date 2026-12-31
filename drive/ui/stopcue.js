@@ -61,9 +61,9 @@ export function createStopCue(host, { assist, tolerance, opens, scene, flip, wor
     if (state === 'near') return auto ? 'nearAuto' : 'near';
     if (state === 'parked') return auto ? 'auto' : opens === 'release' ? 'release' : 'open';
     if (/creep|back/.test(word)) return 'slow';
-    return pedals ? (state === 'over' ? 'back' : 'go') : state === 'over' ? (need && input.reverser === need ? 'slow' : 'flip') : 'power';
+    return pedals ? (state === 'over' ? 'back' : 'go') : state === 'over' ? (need && input.reverser === need ? 'slow' : 'flip') : need && input.reverser !== need ? 'flipOn' : 'power';
   };
-  const after = (id, leg) => t(`sc.next.${id}`, id === 'flip' ? { flip: flip(leg.reverse ? 1 : -1) } : id === 'release' ? { key: word('act.release') } : undefined);
+  const after = (id, leg) => t(`sc.next.${id}`, /^flip/.test(id) ? { flip: flip((id === 'flip') === !!leg.reverse ? 1 : -1) } : id === 'release' ? { key: word('act.release') } : undefined);
 
   return {
     update(snap) {

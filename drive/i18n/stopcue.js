@@ -46,5 +46,6 @@ export default {
   'sc.next.back': ['按住「前進」，車子會倒回去', 'Hold Go and the train backs up', '「前進」長押しで後ろへ戻ります', '‘전진’을 누르면 되돌아갑니다'],
   'sc.next.power': ['放掉煞車，加一點速往前靠', 'Release the brake and ease forward', 'ブレーキを緩めて少し前へ', '제동을 풀고 조금 앞으로'],
   'sc.next.flip': ['{flip}，慢慢倒回去', '{flip}, then back up slowly', '{flip}、ゆっくり戻ります', '{flip}. 천천히 되돌아가세요'],
+  'sc.next.flipOn': ['{flip}，再慢慢往前靠', '{flip}, then ease forward', '{flip}、ゆっくり前へ', '{flip}. 천천히 앞으로 가세요'],
   'sc.next.slow': ['慢慢開，綠色就煞住', 'Go slowly. Stop when it turns green', 'ゆっくり。緑になったら停車', '천천히. 초록이 되면 정지'],
 };

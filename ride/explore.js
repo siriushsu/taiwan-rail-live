@@ -87,7 +87,7 @@
   let tour=null, selected=null;
   const ambientLabel=()=>tour?tx('離開放空','Exit ambient mode','鑑賞モードを終了','멍하니 보기 종료'):tx('放空模式','Ambient mode','鑑賞モード','멍하니 보기');
   const waitingText=()=>tx('等候前車通過','Waiting for the train ahead','先行列車の通過待ち','앞 열차가 지나가기를 기다리는 중');
-  let waitingFrame=null;
+  let waitingFrame=null, ended=0;
   function note(text,ms=2600) {
     clearTimeout(toastTimer);
     if (sheet.open) { $('rxMessage').textContent=text; return; }
@@ -681,13 +681,14 @@
   function timeline(s) {
     const d=s.frame.contentDocument;
     if(!d?.getElementById('l90bar'))return;
-    if(!s.seekable)return window.RideStrip.sync(s);
+    const P=window.RidePlatform,alight=(name,dry)=>!!P?.alight?.(name,dry),goal=()=>P?.alight?.goal()||''; // 坐到那一站下車
+    if(!s.seekable)return window.RideStrip.sync(s,{alight,goal});
     if(!rail?.isConnected || rail.ownerDocument!==d || rail.stops!==s.stops){
       rail=d.createElement('input');rail.id='rxSeek';rail.type='range';rail.step=1;
       rail.stops=s.stops;rail.setAttribute('aria-label',progress);
       bounds(rail,s);wire(rail);
     }
-    window.RideStrip.sync(s,{seek,key:rail});
+    window.RideStrip.sync(s,{seek,key:rail,alight,goal,tell:s.ready&&!tour&&!state.ambient&&!d.body.classList.contains('clear')});
     if (drag!==rail && rail.rendered!==Math.floor(s.sec)) {
       rail.rendered=Math.floor(s.sec);rail.value=s.sec;paint(rail,s,s.sec);
     }
@@ -1046,7 +1047,11 @@
     if(sheet.open && tab==='trip')updateTrip(s);
     if(sheet.open && tab==='settings')syncSettings();
     if (!tour){
-      if (s.seekable && s.playing && !s.seeking && s.sec>=s.end && !s.live)T.play(false);
+      // 到終點先等車門開好再停住，才下得了車
+      if (s.seekable && s.playing && !s.seeking && s.sec>=s.end && !s.live) {
+        const door=T.door(), now=performance.now(); ended ||= now;
+        if (door?.there && door.since>=3 || now-ended>12e3) T.play(false);
+      } else ended=0;
       return;
     }
     const now=performance.now(), dt=Math.min(1,(now-tour.last)/1000);

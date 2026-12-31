@@ -125,6 +125,8 @@ function runtime(model,q,done,fail){
  }
  function advance(time,dt){
   const end=step.run+step.hold
+  // 終點：地圖的時刻停在到站那一秒，車門照樣要開完
+  if(step===legs.at(-1)&&!seekTo&&time>=step.run)return Math.min(end,time+Math.max(0,dt))
   const x=time+Math.max(0,dt)*(performance.now()<expires?1+correction:1)
   carry=Math.max(0,Math.min(dt,x-end))
   return Math.min(x,end)

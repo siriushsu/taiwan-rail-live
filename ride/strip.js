@@ -42,6 +42,13 @@ window.RideStrip = (() => {
   .rs-end .rs-stop{left:0;right:0;width:100%}
   .rs-key{position:absolute!important;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none;z-index:3}
   .rs.rs-focus{outline:2px solid var(--rx-navy,var(--navy,#2a4a73));outline-offset:-2px;border-radius:10px}
+  .rs-ask{position:absolute;bottom:calc(100% + 12px);left:0;z-index:6;display:flex;gap:6px;padding:6px;border-radius:14px;background:var(--rs-paper);box-shadow:0 4px 18px rgba(0,0,0,.3);white-space:nowrap}
+  .rs-ask[hidden]{display:none!important}
+  .rs .rs-ask button{min-height:44px;min-width:0;margin:0;padding:0 14px!important;border:1px solid var(--rs-line);border-radius:22px!important;background:transparent;color:var(--rs-ink);font:inherit;font-size:14px;font-weight:700;box-shadow:none;cursor:pointer}
+  .rs .rs-ask button.off{border-color:var(--rs-red);background:var(--rs-red)!important;color:#fffdf6!important}
+  .rs .rs-ask button:focus-visible{outline:2px solid var(--rs-ink);outline-offset:1px}
+  .rs-ask p{margin:0;padding:7px 10px;font-size:14px;font-weight:700;line-height:1.4;white-space:normal}
+  .rs-stop.get b{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:2px}
   @media(min-width:661px) and (min-height:481px){body #controls.rs-in{width:min(940px,calc(100vw - 260px));max-width:none;flex-wrap:nowrap}}
   @media(max-width:560px) and (orientation:portrait){
     body.s22ride #controls.rs-in #speed.rs-speed{flex:0 0 40px;width:40px;padding:0;text-align:center;font-size:11px;line-height:1.25;white-space:normal}
@@ -81,14 +88,17 @@ window.RideStrip = (() => {
     host.querySelector(':scope>.rs')?.remove(); host.classList.add('rs-on'); host.parentElement.classList.add('rs-in'); d.getElementById('speed')?.classList.add('rs-speed');
     host.setAttribute('role', 'group'); host.setAttribute('aria-label', tx('本班行程', 'This trip', '行程', '여정')); for (const k of ['aria-valuenow', 'aria-valuemin', 'aria-valuemax']) host.removeAttribute(k);
     const root = el(d, 'div', 'rs'), view = el(d, 'div', 'rs-view'), row = el(d, 'div', 'rs-row'), went = el(d, 'div', 'rs-band went'), band = el(d, 'div', 'rs-band'), car = el(d, 'div', 'rs-car'), end = el(d, 'div', 'rs-end');
-    const jump = act?.seek && t.timed, tag = jump ? 'button' : 'div';
-    const cell = (x, last) => { const e = el(d, tag, 'rs-stop' + (last ? ' last' : '')), n = el(d, 'i'), b = el(d, 'b'), time = el(d, 'time'); b.textContent = b.title = place(s, x.name); e.append(n, b, time); if (jump) { e.type = 'button'; e.onclick = () => { if (!ui.moved) act.seek(x.arr); }; } return { e, n, b, time, x, last }; };
-    const cells = t.stops.map((x, i) => cell(x, i === t.stops.length - 1)), tail = cell(t.stops.at(-1), true); if (jump) tail.e.tabIndex = -1; else tail.e.setAttribute('aria-hidden', 'true');
-    row.append(band, went, ...cells.map(c => c.e), car); view.append(row); end.append(tail.e); end.hidden = true; root.append(view, end); host.append(root);
-    ui = { host, root, view, row, went, band, car, end, cells, tail, key: t.key, lang: I18N_LANG, act, jump, used: -IDLE, from: -1, w: 0, hold: null };
+    const jump = act?.seek && t.timed, tap = jump || !!act?.alight, tag = tap ? 'button' : 'div';
+    const cell = (x, last) => { const e = el(d, tag, 'rs-stop' + (last ? ' last' : '')), n = el(d, 'i'), b = el(d, 'b'), time = el(d, 'time'); b.textContent = b.title = place(s, x.name); e.append(n, b, time); const c = { e, n, b, time, x, last }; if (tap) { e.type = 'button'; e.onclick = () => { if (!ui.moved) choose(c); }; } return c; };
+    const cells = t.stops.map((x, i) => cell(x, i === t.stops.length - 1)), tail = cell(t.stops.at(-1), true); if (tap) tail.e.tabIndex = -1; else tail.e.setAttribute('aria-hidden', 'true');
+    const ask = el(d, 'div', 'rs-ask'); ask.hidden = true;
+    row.append(band, went, ...cells.map(c => c.e), car); view.append(row); end.append(tail.e); end.hidden = true; root.append(view, end, ask); host.append(root);
+    ui = { host, root, view, row, went, band, car, end, cells, tail, ask, at: t, key: t.key, lang: I18N_LANG, act, jump, used: -IDLE, from: -1, w: 0, hold: null };
     // 頁面自己有拖曳看風景的手勢，條上的操作不傳過去
     const stop = e => e.stopPropagation(); for (const k of ['click', 'mousedown', 'mouseup', 'pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove', 'touchend', 'keydown', 'keyup', 'dblclick']) root.addEventListener(k, stop);
-    const touch = () => { ui.used = performance.now(); act?.wake?.(); };
+    const touch = () => { ui.used = performance.now(); ask.hidden = true; act?.wake?.(); };
+    root.addEventListener('keydown', e => { if (e.key === 'Escape' && !ask.hidden) { ask.hidden = true; ui.asked?.focus(); } });
+    d.addEventListener('pointerdown', () => { if (ui.ask === ask && !ask.hidden) ask.hidden = true; }); // 條上的操作不會傳到這裡，點風景才收
     view.addEventListener('touchmove', touch, { passive: true });
     view.addEventListener('wheel', e => { e.stopPropagation(); if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); view.scrollLeft += e.deltaY; } touch(); }, { passive: false });
     let drag = null; // 滑鼠按住左右拖
@@ -106,6 +116,35 @@ window.RideStrip = (() => {
       car.addEventListener('lostpointercapture', () => { if (id == null) return; id = null; car.classList.remove('held'); ui.hold = null; act.key.dispatchEvent(new (d.defaultView.Event)('blur')); });
     }
   }
+  // 點還沒到的站：直接到，或坐到那裡下車。只有一種做得到就不問
+  function choose(c) {
+    const { act, jump, ask, cells, at } = ui, x = c.x, i = cells.findIndex(q => q.x === x), name = place(ui.s, x.name), off = i > at.i && !!act.alight?.(x.name, true);
+    if (!off) { ask.hidden = true; if (jump) act.seek(x.arr); return; }
+    const button = (text, fn, cls = '') => { const b = el(ask.ownerDocument, 'button', cls); b.type = 'button'; b.textContent = text; b.onclick = () => { ask.hidden = true; fn(); }; return b; };
+    float(c, ...jump ? [button(tx(`直接到${name}`, `Skip to ${name}`, `${name}へ移動`, `${name}(으)로 바로 가기`), () => act.seek(x.arr))] : [], button(tx(`坐到${name}下車`, `Get off at ${name}`, `${name}で降りる`, `${name}에서 내리기`), () => act.alight(x.name), 'off'));
+    ui.asked = c.e; ask.firstChild.focus({ preventScroll: true });
+  }
+  // 浮在那一站上面，不超出畫面
+  function float(c, ...inside) {
+    const { ask, root } = ui; ask.replaceChildren(...inside); ask.hidden = false; ask.style.maxWidth = ''; ask.style.left = '0';
+    const W = ask.ownerDocument.documentElement.clientWidth, r = root.getBoundingClientRect(), e = c.e.getBoundingClientRect(); ask.style.maxWidth = W - 16 + 'px'; ask.style.flexWrap = ask.offsetWidth > W - 20 ? 'wrap' : '';
+    ask.style.left = clamp(e.left + e.width / 2 - ask.offsetWidth / 2, 8, W - 8 - ask.offsetWidth) - r.left + 'px';
+    // 手機的放空、分享與左右窗就在路程條上面，有的還在地圖那一頁：會碰到的先讓開，選單關了再回來
+    uncover(); const d = ask.ownerDocument, o = d.defaultView.frameElement?.getBoundingClientRect(), m = ask.getBoundingClientRect();
+    for (const [b, x, y] of [[d.querySelector('#views19 .side'), 0, 0], ...['rxZen', 'rxShare'].map(id => [document.getElementById(id), o?.left || 0, o?.top || 0])]) {
+      const q = b?.getBoundingClientRect(); if (q?.width && q.left - x < m.right && q.right - x > m.left && q.top - y < m.bottom && q.bottom - y > m.top) { b.style.visibility = 'hidden'; covered.push(b); }
+    }
+  }
+  let covered = []; const uncover = () => { for (const b of covered) b.style.visibility = ''; covered = []; };
+  // 第一次坐車提示一次：這排站名可以點
+  const TOLD = 'railisland:ride-stop-tip';
+  function tell() {
+    const c = ui.cells[Math.min(ui.at.i + 2, ui.cells.length - 1)], u = ui; if (!ui.jump || !c || !ui.ask.hidden) return; told = true;
+    try { if (localStorage.getItem(TOLD)) return; localStorage.setItem(TOLD, '1'); } catch { return; }
+    const p = el(ui.root.ownerDocument, 'p'); p.textContent = tx('點站名，可以直接到那一站', 'Tap a stop to skip straight to it', '駅名をタップすると、その駅まで移動できます', '역 이름을 누르면 그 역으로 바로 갈 수 있어요'); float(c, p);
+    setTimeout(() => { if (u.ask.contains(p)) u.ask.hidden = true; }, 7000);
+  }
+  let told = false;
   // 終點站釘在右邊，捲得到它的時候收掉
   function tails() { const { view, end, cells, step } = ui, off = (cells.length - .5) * step - view.scrollLeft > view.clientWidth - step * .45; if (end.hidden === off) { end.hidden = !off; } }
   function measure() {
@@ -116,7 +155,7 @@ window.RideStrip = (() => {
     ui.band.style.left = ui.step / 2 + 'px'; ui.band.style.width = (n - 1) * ui.step + 'px'; ui.went.style.left = ui.step / 2 + 'px'; ui.from = -1; return true;
   }
   function label(c, state, mins, dep) {
-    if (c.state !== state) { c.state = state; c.e.className = 'rs-stop' + (c.e.classList.contains('last') ? ' last' : '') + (state ? ' ' + state : ''); if (state === 'next' || state === 'here') c.e.setAttribute('aria-current', 'true'); else c.e.removeAttribute('aria-current'); }
+    if (c.state !== state) { c.state = state; c.e.className = 'rs-stop' + (c.e.classList.contains('last') ? ' last' : '') + (ui.goal && c.x.name === ui.goal ? ' get' : '') + (state ? ' ' + state : ''); if (state === 'next' || state === 'here') c.e.setAttribute('aria-current', 'true'); else c.e.removeAttribute('aria-current'); }
     const m = mins == null ? '' : state === 'next' ? tx(`${mins} 分`, `${mins} min`, `${mins} 分`, `${mins}분`) : mins < 100 ? String(mins) : c.last ? tx('終', 'End', '終', '종') : ''; put(c.n, m); // 一百分鐘以上看下面的時刻就好
     c.n.classList.toggle('far', mins >= 100 && !m);
     if (c.x.arr != null) put(c.time, dep ? tx(`${hm(c.x.dep)} 開`, `dep ${hm(c.x.dep)}`, `${hm(c.x.dep)} 発`, `${hm(c.x.dep)} 출발`) : hm(c.x.arr));
@@ -126,7 +165,7 @@ window.RideStrip = (() => {
     const host = s?.frame?.contentDocument?.getElementById('l90bar'); if (!host) return;
     const t = read(s); if (!t) return;
     if (ui?.host !== host || ui.key !== t.key || ui.lang !== I18N_LANG || !ui.root.isConnected || !!ui.jump !== !!(act?.seek && t.timed)) build(host, s, t, act);
-    if (!measure()) return;
+    ui.s = s; ui.at = t; if (ui.ask.hidden) uncover(); if (!measure()) return;
     const { cells, step, view } = ui, last = cells.length - 1, next = t.here ? t.i : Math.min(last, t.i + 1);
     const color = s.color || s.hit?.ln?.color || s.frame.contentWindow.core90?.line?.color || 'var(--rx-navy,var(--navy,#2a4a73))'; if (ui.color !== color) ui.root.style.setProperty('--rs-c', ui.color = color);
     cells.forEach((c, i) => { const mins = t.timed && i > t.i ? Math.max(1, Math.ceil((c.x.arr - s.sec) / 60)) : null; label(c, i < next ? 'went' : i === next ? (t.here ? 'here' : 'next') : '', mins, t.here && i === t.i && i < last); if (i === last) label(ui.tail, i === next && !t.here ? 'next' : '', mins); });
@@ -136,6 +175,8 @@ window.RideStrip = (() => {
     // 列車留在左邊第一格，前面留給還沒到的站；使用者正在滑就先不動
     const from = t.here ? t.i : t.i; if (ui.hold == null && performance.now() - ui.used > IDLE && (ui.from !== from || ui.astray)) { const first = ui.from < 0; ui.from = from; ui.astray = false; view.scrollTo({ left: from * step, behavior: first || matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }
     if (performance.now() - ui.used < IDLE) ui.astray = true;
+    const goal = act?.goal?.() || ''; if (ui.goal !== goal) { ui.goal = goal; for (const c of [...cells, ui.tail]) c.e.classList.toggle('get', !!goal && c.x.name === goal); }
+    if (act?.tell && !told) { ui.since ||= performance.now(); if (performance.now() - ui.since > 3000) tell(); }
     tails();
   }
   // App 的車窗頁沒有 explore.js，自己定時畫

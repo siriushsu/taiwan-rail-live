@@ -22,13 +22,15 @@ const SALON={
 const models=await fetch(new URL('../../../../data/tra_special_trains.json',import.meta.url)).then(r=>r.json())
  .then(d=>new Map(d.commuterStock.groups.flatMap(g=>g.trains.map(no=>[String(no),g.models[0].toLowerCase()])))).catch(()=>new Map())
 const COMMUTER={emu500:['emu500','tra-liujia'],emu600:['emu500','tra-liujia'],emu700:['emu700','tra-west-north'],emu800:['emu800','tra-west-south'],emu900:['emu900','tra-yilan']}
-// 表上沒有的照路線的代表車。代表車是對號列車的東部幹線改用 EMU800，與地圖一致。
-const EXPRESS=/^tra-(south-link|taitung|north-link)$/,LOCAL=['emu800','tra-west-south']
+// 表上沒有的用 EMU800，跟地圖、月台與鄰車畫出來的車身一致。
+const LOCAL=['emu800','tra-west-south'],DIESEL=/^tra-(pingxi|shenao|jiji|neiwan)$/
+// 旁邊的車、進月台的車也查同一份表：在月台上看到哪一款，坐進去就是哪一款
+export const commuterOf=no=>models.get(String(no))||null
 export function stockOf(run,group){
  if(!run||!/^tra-/.test(group))return null
  const spec=formationFor({systemId:'tra_sched',carName:run.car,typeName:run.type,trainNo:run.train,stockId:run.stock,branchId:run.branch,namedId:run.named},'actual')
  const known=SALON[spec.id]?null:models.get(String(run.train))
- const [unit,home,salon=unit]=SALON[spec.id]||COMMUTER[known]||(EXPRESS.test(group)?LOCAL:[])
+ const [unit,home,salon=unit]=SALON[spec.id]||COMMUTER[known]||(spec.id==='emu800'&&!DIESEL.test(group)?LOCAL:[])
  if(!unit)return null
  if(known==='emu600')return{unit,home,body:known}
  const room=[coach,lounge].find(m=>m.CARS[salon])

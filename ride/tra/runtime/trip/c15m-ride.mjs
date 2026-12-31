@@ -170,6 +170,8 @@ function runtime(model,q,done,fail,feed,road,pathOf){
  }
  function advance(time,dt){
   const end=step.run+step.hold
+  // 終點：地圖的時刻停在到站那一秒，車門照樣要開完
+  if(step===legs.at(-1)&&!seekTo&&time>=step.run)return Math.min(end,time+Math.max(0,dt))
   // 時間一律照地圖。走到站間盡頭就等換景。
   if(feed){
    slip=Math.max(0,slip-Math.max(0,dt)*.2) // 開晚了的那幾秒慢慢追回來

@@ -34,7 +34,7 @@ for (const lang of ['en', 'ja', 'ko']) {
   const left = lang === 'ja' ? /下一站|停靠|待避 |折返|全線坐完|停站|換向|距下|示意| 次 | 往 |駕駛|號誌|[車客]室示/ : /[\u4e00-\u9fff]/;
   const test = (what, out) => { count++; if (left.test(out)) miss(lang, `${what} → ${out}`); };
   for (const r of lines) {
-    const kind = r.id.split('-')[0], sys = ['tra', 'thsr', 'afr'].includes(kind) ? kind + '_sched' : kind;
+    const kind = r.id.split('-')[0], sys = ['tra', 'thsr', 'afr', 'tsc'].includes(kind) ? kind + '_sched' : kind;
     test(r.line, L.title(`${r.line} 422 次 往 ${r.stations.at(-1).name}`, sys));
     for (const { name } of r.stations) test(`${r.id} ${name}`, L.next('下一站 ' + name, sys));
   }

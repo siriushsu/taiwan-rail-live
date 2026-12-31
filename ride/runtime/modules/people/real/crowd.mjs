@@ -5,7 +5,7 @@ import { createSelf } from './self.mjs';
 import { createCats } from './cat.mjs';
 import { createProps } from './guest.mjs';
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), TAU = Math.PI * 2, wrap = a => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI, rnd = (a, b) => a + Math.random() * (b - a), pick = l => l[Math.floor(Math.random() * l.length)], mix = l => l.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1]);
-const OLD = /^(platform-st6-people|platform-st6-feet|月台旅客135|月台候車示意)$/;
+const OLD = /^(platform-st6-(people|feet)|月台候車示意|旅客腳底接觸影|(\S+ )?月台旅客(135)?)$/; // 地下站自己附的那批叫「BL12 月台旅客」
 
 // 人物的模型、動作與貼圖，跟是哪一站無關：頁面一開就能先載，不必等月台蓋好
 export async function loadCrowd(T, lite = false) {
@@ -94,7 +94,7 @@ export async function createCrowd({ T, data, kind, scene, world, spot, end, grid
     if (!raw && !free(s, j)) { if (!free(me.s, me.j)) { s = me.s + ds * step; j = me.j + dj * step; } else if (free(s, me.j)) j = me.j; else if (free(me.s, j)) s = me.s; else { s = me.s; j = me.j; } }
     o9.stall = (s - me.s) * ds + (j - me.j) * dj < step * .25 ? o9.stall + dt : Math.max(0, o9.stall - dt * 2);
     if (o9.stall > .3) for (const p of near) if (Math.hypot(p.s - me.s, p.j - me.j) < 1.1) budge(p, ds, dj, me);
-    if (o9.stall > 2.2) { o9.stall = 0; o9.through = .9; } // 真的四面都是人才擠過去
+    if (o9.stall > (me.path?.at(-1)?.board ? .35 : 2.2)) { o9.stall = 0; o9.through = .9; } // 真的四面都是人才擠過去；要上車時不在門口乾等
     return [s, j];
   }
   // 要去的地方站著別人：改到旁邊最近的空位
@@ -388,8 +388,9 @@ export async function createCrowd({ T, data, kind, scene, world, spot, end, grid
   function* resident(p) { for (;;) { yield* linger(p); if (Math.random() < .45) for (let k = 0; k < 12; k++) { const s = clamp(p.home + rnd(-9, 9), -grid.reach + 2, grid.reach - 2), j = rnd(.9, grid.width(s) - .9); if (!grid.free(s, j) || plug(s, j) || !spotFree(s, j, 1.4, p)) continue; yield* travel(p, s, j, { pace: .72 }); p.way = Math.random() < .5 ? 1 : -1; yield* face(p, angle(p.s, rnd(-.6, .6), -p.way)); play(p, 'idle_neutral_01', { at: -1 }); break; } } }
 
   // ── 站在哪裡等 ──
-  // 離樓梯、手扶梯近的車門排得長，月台兩頭的短
-  const lift9 = mouths.filter(m => !m.lv && !m.line).map(m => m.q[0]), busy8 = d => lift9.length ? Math.min(2.4, Math.max(0, Math.min(...lift9.map(s => Math.abs(s - d))) - 5) * .13) : 0;
+  // 離樓梯、手扶梯近的車門排得長，月台兩頭的短。人越多越往遠處散開（load9），大站尖峰才不會全擠在樓梯口、中間空著
+  let load9 = 0, primed = false; // primed：知道下一班幾點以後，已經照那個時刻把人站好過一次。場景常比班次早好，不然車快來了月台還是空的
+  const lift9 = mouths.filter(m => !m.lv && !m.line).map(m => m.q[0]), busy8 = d => lift9.length ? Math.min(2.4, Math.max(0, Math.min(...lift9.map(s => Math.abs(s - d))) - 5) * .13) * (1 - .75 * load9) : 0;
   function place(way, mover = null, join = false) { // mover：已經在月台上、要換地方的人；join：車快來了，去排隊
     const doors = metro ? trains.gates(way) : null, far = s => mover && !join && (Math.abs(s - mover.s) < 4 || Math.abs(s - mover.s) > 26 && Math.abs(mover.s - me.s) < 40); // 還在遠遠的入口那頭的人，多遠都走過來
     if (!join && Math.random() < (mover ? mover.seat ? 0 : .25 : metro ? .22 : .5)) { const l = mix(grid.list.filter(c => !c.by && c !== me.seat && c !== me.goal && Math.abs(c.s - me.s) + Math.abs(c.j - me.j) > .9 && !far(c.s) && !list.some(p => p.wish === c) && Math.abs(c.s - me.s) < (metro ? 48 : 30))); if (l.length) { const c = l.find(c => c.way === way) || l[0]; return { s: c.s, j: c.front, seat: c }; } }
@@ -449,7 +450,8 @@ export async function createCrowd({ T, data, kind, scene, world, spot, end, grid
   function reset() { round++; for (const p of [...list]) if (!p.P.guest && !p.stay) remove(p); for (const s of grid.list) s.by = null; tracks.clear(); }
   function fill(next, clock, seeded) {
     const ours = next.filter(n => n.stop && !n.ends && (metro || trains.latOf?.(n) !== null));
-    const sides = rows();
+    if (seeded && next.length) primed = true;
+    const sides = rows(); load9 = clamp(full * busy9(clock) / 40, 0, 1);
     for (const way of sides) {
       const n = ours.find(n => (metro ? n.own : Math.abs(trains.latOf?.(n) ?? (n.own ? 0 : 9)) < 1) === (way > 0) && n.dep - clock > 8), wait = n ? n.arr - clock : 1e9, H = metro ? 330 : 1500; soon.set(way, wait);
       const want = Math.round(full / (sides.length > 1 ? 2 : 1.4) * busy9(clock) * clamp(1.12 - wait / H, metro ? .25 : .3, 1)), have = list.filter(p => p.way === way && !p.leaving && !p.inside && !p.P.guest && !p.called).length;
@@ -502,7 +504,7 @@ export async function createCrowd({ T, data, kind, scene, world, spot, end, grid
     // 時間快轉時先讓人淡出，停下來再重新排
     const jump = was != null && Math.abs(clock - was - dt * Math.max(0, rate)) > 8; was = clock; if (rate > 4 || jump) { quiet = .25; for (const p of list) if (!p.P.guest && !p.stay) p.want = 0; }
     if (quiet > 0) { quiet -= dt; if (quiet <= 0) { reset(); fill(next, clock, true); } }
-    else if (tick % 20 === 0) fill(next, clock, false);
+    else if (!primed && next.length || tick % 20 === 0) fill(next, clock, !primed && !!next.length);
     if (quiet <= 0 && rate <= 4) amble(dt); let gust = 0; const passing = [];
     for (const t of trains.list) {
       const at = me.s < t.a ? t.a : me.s > t.b ? t.b : me.s, d = Math.abs(at - me.s); passing.push(t); if (t.v > 3 && d < 25) gust = Math.max(gust, t.v / 25);
@@ -523,7 +525,9 @@ export async function createCrowd({ T, data, kind, scene, world, spot, end, grid
       if (!p.moving && !p.seat && !p.inside && !p.ride && !p.onStair && !p.boarding && !p.mate && list.some(o => o !== p && !o.inside && !o.ride && !o.onStair && (o.lv || 0) === (p.lv || 0) && o.want && Math.abs(o.s - p.s) < .4 && apart(o, p.s, p.j) < (o.seat ? .3 : .4))) apart9(p, dt); // 站著卻跟別人疊到：慢慢分開
       if (dt > 0) { p.vs += ((p.s - s0) / dt - p.vs) * k9; p.vj += ((p.j - j0) / dt - p.vj) * k9; }
       if (door && (p.inside || p.boarding)) { const a = p.s - door.s, b = (p.j - door.j) * door.out; if (Math.abs(a) < .7 && b > -1.4 && b < 1.6 && Math.abs(me.j - door.j) < 5) p.s += (a < 0 ? -1 : 1) * clamp((b > -.75 && b < .3 ? .36 : .7) - Math.abs(a), -dt * 1.4, dt * 1.4); } // 你要從這扇門上車，門口的人往兩邊讓；正穿過門框的人留在門框裡，不推進車身
-      const P = p.P; p.fade = clamp(p.fade + Math.sign(p.want - p.fade) * dt / .5); if (p.climb) p.y = up.rise(p.s); put(p, p.y, v); P.mesh.position.copy(v); P.mesh.rotation.y = p.rot; const far = v.distanceTo(eye); sphere.set(v, 2); const show = (view.intersectsSphere(sphere) || far < 3) && !(me.out > .3 && Math.hypot(v.x - eye.x, v.z - eye.z) < .85); // 鏡頭退到別人身上時，那個人先不畫
+      else if (door && !me.aboard && !p.inside && !p.seat && !p.ride && !p.lv) { // 你和車門之間的人也讓到旁邊，不迎面撞上來
+        const x = door.s - me.s, y = door.j - me.j, l = Math.hypot(x, y); if (l < 4 && l > .05) { const a = p.s - me.s, b = p.j - me.j, f = (a * x + b * y) / l, o = (b * x - a * y) / l; if (f > -.3 && f < l && Math.abs(o) < .75) { const k = Math.min(.75 - Math.abs(o), dt * 1.6) * (o < 0 ? -1 : 1), s = p.s - y / l * k, j = p.j + x / l * k; if (G(p).free(s, j)) { p.s = s; p.j = j; } } } }
+      const P = p.P; p.fade = clamp(p.fade + Math.sign(p.want - p.fade) * dt / .5); if (p.climb) p.y = up.rise(p.s); put(p, p.y, v); P.mesh.position.copy(v); P.mesh.rotation.y = p.rot; const far = v.distanceTo(eye); sphere.set(v, 2); const show = (view.intersectsSphere(sphere) || far < 3) && !(me.out > .3 && Math.hypot(v.x - eye.x, v.z - eye.z) < .85) && !(door && Math.hypot(v.x - eye.x, v.z - eye.z) < .42); // 鏡頭退到別人身上，或上車時擠到眼前，那個人先不畫
       // 車進站或有人靠近時轉頭看
       let gaze = 0; if (!p.moving && !p.P.arms && !p.lv && !p.ride) { let best = null; for (const t of passing) { if (t.v < 1.5 && t.open < .02 || t.v < .3) continue; const s = clamp(p.s, t.a, t.b), d = Math.abs(s - p.s); if (d < 90 && (!best || d < best[0])) best = [d, t.way > 0 ? t.b : t.a, t]; }
         if (best && (p.mood !== 'phone' || Math.sin(p.seed * 7) > .2)) { const [, s, t] = best, a = wrap(angle(p.s, clamp((s - p.s) / 14, -1, 1) * .95, sideOf(t) > 0 ? -.5 : .5) - p.rot); if (Math.abs(a) < 1.9) gaze = clamp(a, -1.15, 1.15); }

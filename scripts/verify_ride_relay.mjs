@@ -143,7 +143,7 @@ await check('正常下車後重新整理，就是一般的地圖', async want =>
 
 for (const [name, act] of [['指定路線', () => { RideExplore.arrive({ key: 'thsr-main-a' }); }], ['放空', async () => {
   // 下一班一定抽到高鐵，再走到終點讓它自動換
-  const list = RideGuide.list, thsr = list.find(i => i.sys === 'thsr_sched'); list.splice(0, list.length, thsr);
+  const thsr = RideGuide.list.find(i => i.sys === 'thsr_sched'); Object.defineProperty(RideGuide, 'list', { value: [thsr] });
   setAmbientStyle('train'); setAmbient(true);
   RideTransport.seek(RideTransport.snapshot().end - 4);
 }]])
