@@ -98,18 +98,25 @@ export function dulishan({asset,mix,round,smooth,read}) {
 
 // 踏台按車包的五節車廂門位配置。實拍只用來確認股間、雙階、低台等特徵。
 function forestSteps1230(put,solid,trip,s,h,model) {
-  const offsets=[23.525,12.225,.925,-10.375,-30.825];
+  // 兩向都在同股行駛。固定在站心與前後各兩個客車節距，避免下山一端伸入岔口。
+  // 每座依軌向分段，4.8 m 含停車誤差兩端各 1.8 m、車門 0.78 m 與曲線餘量。
+  const offsets=[22.6,11.3,0,-11.3,-22.6];
   model.stepOffsets=offsets;
-  for(const ds of offsets) {
-    const m=s+ds, section=trip.style.crossSection(m);
-    const near=trip.style.neighbors(m,section).find(n=>n.delta*model.side>1.5);
-    const edge=Math.min(1.36,Math.max(1.19,(Math.abs(near?.delta??2.4)-.52)-.47));
-    for(const [x,y,width] of [[edge+.16,.49,.32],[edge+.395,.25,.15]]) {
-      put(solid,m,x,y-h,width,.055,1.72,0x647174);
-      put(solid,m,x-width/2+.02,y+.032-h,.04,.01,1.72,0xc6b894);
-      // 十字路下山最後一扇門挨近岔尖，支腳設在踏板外側，避開斜軌。
-      const leg=model.station==='372'&&trip.id.endsWith('-b')&&ds< -30 ? 1.69 : x;
-      for(const dz of [-.72,.72]) put(solid,m+dz,leg,y/2-h,.065,y,.07,0x8b979a);
+  for(const ds of offsets) for(let i=-2;i<=2;i++) {
+    const m=s+ds+i*.96;
+    const room=Math.min(...[-.48,0,.48].map(dx=>{
+      const q=m+dx,near=trip.style.neighbors(q,trip.style.crossSection(q)).find(n=>n.delta*model.side>1.5);
+      return Math.abs(near?.delta??2.4)-.48;
+    }));
+    // 獨立山彎道的車廂端部向股間甩出，內緣需留給門框，外緣止於鄰軌前。
+    const edge=1.27;
+    const width=Math.min(.32,room-edge-.13);
+    const slope=Math.atan2(trip.at(m+.5).y-trip.at(m-.5).y,1);
+    const span=Math.abs(i)===2 ? .98 : 1.08; // 曲線外側的相鄰踏板在內段多搭接幾公分
+    for(const [x,y,w] of [[edge+width/2,.49,width],[edge+width+.065,.25,.13]]) {
+      put(solid,m,x,y-h,w,.055,span,0x647174,0,0,slope);
+      put(solid,m,x-w/2+.02,y+.032-h,.04,.01,span,0xc6b894,0,0,slope);
+      if(i%2===0) put(solid,m,x,y/2-h,.065,y,.07,0x8b979a);
     }
   }
 }

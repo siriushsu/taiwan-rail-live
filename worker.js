@@ -7477,7 +7477,7 @@ function sanitizeJourneySharePayload(value) {
     if (!value.rail || typeof value.rail !== 'object' || Array.isArray(value.rail)) return null;
     const sys = String(value.rail.sys || '');
     const trainNo = journeyShareText(value.rail.trainNo, 12);
-    if (!['tra', 'thsr', 'afr'].includes(sys) || !trainNo || !/^[0-9A-Za-z-]+$/.test(trainNo)) return null;
+    if (!['tra', 'thsr', 'afr', 'tsc'].includes(sys) || !trainNo || !/^[0-9A-Za-z-]+$/.test(trainNo)) return null;
     const rail = { sys, trainNo };
     for (const [key, max] of [['kind', 32], ['from', 48], ['destination', 48], ['transferStation', 48]]) {
       const text = journeyShareText(value.rail[key], max); if (text) rail[key] = text;

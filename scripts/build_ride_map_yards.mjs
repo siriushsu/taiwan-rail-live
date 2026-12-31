@@ -110,6 +110,13 @@ export function buildScene(t, net, chains, table, old, platforms, idle = [], fre
     const hulls = [], far = (T, a, b) => { let m = 0; for (let i = a; i <= b; i++) m = Math.max(m, Math.abs(T.x[i - T.a] - (valueAt(line, R[i].r) ?? Infinity))); return m; }, last = new Map();
     pairs[k].forEach((v, i) => { if (!v?.used) return; const l = last.get(v.T); if (l && (i - l.b <= 8 || i - l.b <= 75 && far(v.T, l.b, i) < 4.5)) l.b = i; else { const o = {T: v.T, a: i, b: i}; last.set(v.T, o); hulls.push(o); } });
     const same = []; for (const q of hulls.sort((p, q) => (q.b - q.a) - (p.b - p.a))) { for (const o of same) { if (q.a <= o.b && q.b >= o.a) { if (q.a < o.a && q.b <= o.b) q.b = o.a; else if (q.b > o.b && q.a >= o.a) q.a = o.b; else q.b = q.a - 1; } } if (q.b > q.a && ((q.b - q.a) * STEP >= 50 || q.b - q.a >= (b - a) * .8 || far(q.T, q.a, q.b) <= 1)) same.push(q); }
+    // 龍井南下舊外側線在月台中段往西偏，末端與 338019674 同在 +164 m 併入
+    // 338019673。若把同股的尾端當成另一條 rest，後續間距調整會擠出懸空的第五股。
+    if (t.id === 'tra-coast-a' && (t.i === 13 || t.i === 14) && same.length === 1) {
+      const q = same[0], s = t.i === 13 ? t.length : 0;
+      if (q.T.way.includes('338019674') && q.T.way.includes('338019673') &&
+          Math.abs(R[b].r - s - 164) < 1 && Math.abs(R[q.b].r - s + 34) < 1) q.b = b;
+    }
     same.sort((p, q) => p.a - q.a); let off = 0; for (const q of same) for (let i = q.a; i <= q.b; i++) if (Math.abs(q.T.x[i - q.T.a] - (valueAt(line, R[i].r) ?? NaN)) > DRIFT) off++;
     if (off < 5) { const l = make({src: 'old', k, a, b, tips: [line[0], line.at(-1)]}); for (let i = a; i <= b; i++) l.x[i] = valueAt(line, R[i].r); l.x0 = l.x.slice(); kept.push(l); return; }
     drop.add(k); swapped.set(k, {line, same}); notes.push(['swap', k, same.map(q => [q.T.chain.index, R[q.a].r, R[q.b].r])]);

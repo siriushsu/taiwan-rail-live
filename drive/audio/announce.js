@@ -9,6 +9,7 @@ export const LANGS = ['zh', 'nan', 'hak', 'en', 'ja', 'ko']   // 照這個順序
 const TILES = 'https://tiles.railisland.tw/rail-follow/', HERE = new URL('./announce/', import.meta.url).href
 const VOICE = { zh: 'zh_pulcherrima', en: 'en_sulafat', ja: 'ja_sadachbia', ko: 'ko_sulafat' }
 const START = 2.3                   // 車子動了幾秒才開口
+const LEAD = 60                     // 台鐵、高鐵在停妥前約一分鐘開始報站
 const END = 4, LEAST = 1            // 到站那串排在停妥前幾秒講完；玩家開得比算的快，剩不到 LEAST 秒就不再開新的一句
 const HASTE = 1                     // 快轉時剩幾秒估得比較不準，多留一點
 const BREATH = 0.45, JOIN = 0.16    // 兩種語言之間、同一句的提示語跟站名之間停幾秒
@@ -37,14 +38,29 @@ export function wording(book, code, lang, kind) {
 const lasts = parts => sum(parts.map(p => p.sec)) + JOIN * (parts.length - 1)
 
 /** 照現在的開法還要幾秒停在 d 公尺外：往前逐格走，守速限、留煞車的距離。limit(x)：再走 x 公尺那裡的速限 */
-export function remain({ v, a, input = {} }, d, limit, { brake, kind }) {
+export function remain({ v, a, input = {}, safety, rate, assist, aim, grade }, d, limit, { brake, kind }, ahead = false) {
   if (!(v > 0.3) || !(d > 0)) return d > 0 ? Infinity : 0
-  const most = 0.62 * brake.serviceKmhs / 3.6 * (kind === 'hsr' ? 1 - 0.55 * Math.min(1, Math.max(0, (v * 3.6 - 70) / 230)) : 1), now = v * v / (2 * d)
-  const slow = a < -0.15 && input.brake > 0 && now > 0.35 * most ? Math.min(most, now) : most   // 已經在煞停了，照現在煞的力道
+  const braking = u => 0.62 * brake.serviceKmhs / 3.6 * (kind === 'hsr' ? 1 - 0.55 * Math.min(1, Math.max(0, (u * 3.6 - 70) / 230)) : 1)
+  const most = braking(v), now = v * v / (2 * d)
+  // 過彎或號誌只要求減速時，不當作一路煞停。快轉中的高鐵要逐格算，速度降下來煞車會變強。
+  const easy = ahead && assist === 'easy' && rate === 1
+  // 輔助已經接手煞停，車速還要一會兒才會降。用剩下的煞停距離估減速度。
+  const stopping = (easy && safety?.helper === 'stop') || (!(ahead && safety?.targetKmh > 0) && a < -0.15 && input.brake > 0 && now > 0.35 * most)
+  const slow = stopping ? Math.min(most, now) : most
+  // 上坡收電滑行會繼續掉速，降到建議速度就不再外推。
+  const coastTo = easy && !input.power && !input.brake && grade > 0 && a < 0 ? (aim?.kmh ?? Infinity) / 3.6 : Infinity
   const n = Math.min(60, Math.ceil(d / 4)), step = d / n, pull = a > 0.05 ? 2 * a * step : 0, cap = new Array(n + 1).fill(0)
-  for (let i = n - 1; i > 0; i--) cap[i] = Math.min(limit(i * step) / 3.6, Math.sqrt(cap[i + 1] ** 2 + 2 * slow * step))
+  for (let i = n - 1; i > 0; i--) {
+    const decel = ahead && rate > 1 && kind === 'hsr' ? braking(cap[i + 1]) : slow
+    cap[i] = Math.min(limit(i * step) / 3.6, Math.sqrt(cap[i + 1] ** 2 + 2 * decel * step))
+  }
   let sec = 0
-  for (let i = 1, u = v; i <= n; i++) { const w = Math.min(cap[i], Math.sqrt(u * u + pull)); sec += 2 * step / (u + w); u = w }
+  for (let i = 1, u = v; i <= n; i++) {
+    const next = u > coastTo ? Math.sqrt(Math.max(coastTo ** 2, u * u + 2 * a * step)) : Math.sqrt(u * u + pull)
+    const w = Math.min(cap[i], next)
+    sec += 2 * step / (u + w)
+    u = w
+  }
   return sec
 }
 
@@ -52,7 +68,7 @@ export function remain({ v, a, input = {} }, d, limit, { brake, kind }) {
  * legs、lines：這趟的站間與線路。langs()：玩家開著的語言。heard：接手前已經聽過這一站的下一站了。
  * book、player 是給檢查程式換掉用的。
  */
-export function createAnnounce({ legs, lines, vehicle, audio, langs, heard = false, book, player = createPlayer(audio) }) {
+export function createAnnounce({ legs, lines, vehicle, audio, langs, heard = false, onArrival, book, player = createPlayer(audio) }) {
   // 分道和號誌站不開門。單獨開到這裡結束也不報，直通時報下一個能上下車的站。
   const stops = k => legs[k].stops && !legs[k].turn && !SHUT.test(legs[k].to)
   const goal = k => { while (k < legs.length && !stops(k)) k++; return k }
@@ -62,7 +78,7 @@ export function createAnnounce({ legs, lines, vehicle, audio, langs, heard = fal
   const long = (k, kind, list = has(k, kind)) => sum(list.map(lang => lasts(wording(book, code(k), lang, kind)[0]) + BREATH)) - BREATH
   let on = langs(), full = 0                                // full：這一站到站那串全部講完要幾秒
   let to = null, told = false, came = false, moved = 0       // to：下一個會停的是第幾段的終點；told、came：這一站的離站、到站報過了沒
-  let round = null, rest = 0, last = null, hushed = false    // round：正在講的那一串 { kind, k, list 還沒講的語言, n 講了幾句, wait }
+  let shown = false, round = null, rest = 0, last = null, hushed = false    // round：正在講的那一串 { kind, k, list 還沒講的語言, n 講了幾句, wait }
 
   if (!book) fetch(new URL('../data/announce.json', import.meta.url)).then(r => (r.ok ? r.json() : Promise.reject(new Error(`車內廣播 ${r.status}`)))).then(data => { book = data; if (to !== null) load() }).catch(console.warn)
 
@@ -80,12 +96,30 @@ export function createAnnounce({ legs, lines, vehicle, audio, langs, heard = fal
     return d
   }
   // 還有幾秒到，照真實時間：快轉的時候一秒抵好幾秒，該動手之前會自己慢下來
-  function left(snap) {
+  function left(snap, ahead = false) {
     const d = distance(snap), v = Math.abs(snap.v), near = d <= (snap.reach ?? snap.tolerance)
     if (near && v <= 0.3) return 0                         // 停在能開門的範圍裡了。還在動就照算，最後幾公尺也要好幾秒
     if (snap.through && v > 0.3) return d / v / Math.max(1, snap.scale)
-    const track = trackOf(snap.leg.index), quick = d * 3.6 / vehicle.vmaxKmh, sec = quick > SOON * (snap.rate || 1) ? quick : remain(snap, d, x => Math.min(vehicle.vmaxKmh, track.limit(snap.m + x)), vehicle)
+    const track = trackOf(snap.leg.index), quick = d * 3.6 / vehicle.vmaxKmh
+    // 預報要算進前方黃燈的限速。輕鬆模式正在加速時，只算到建議巡航速度。
+    const caution = ahead && snap.safety?.targetKind === 'signal' && snap.safety.targetKmh > 0
+    const cruise = ahead && snap.assist === 'easy' && snap.rate === 1 && snap.a > 0.05 ? Math.max(v * 3.6, snap.aim?.kmh ?? Infinity) : Infinity
+    const limit = x => Math.min(vehicle.vmaxKmh, track.limit(snap.m + x), cruise, caution && x > snap.safety.targetDist ? snap.safety.targetKmh : Infinity)
+    const sec = quick > SOON * (snap.rate || 1) ? quick : remain(snap, d, limit, vehicle, ahead)
     return snap.rate > 1 && sec < Infinity ? lasting(sec, v * 3.6 / (0.62 * vehicle.brake.serviceKmhs), snap) : sec
+  }
+  // 輕鬆模式的下陡坡，貼著速限時常會亮超速警示，這段會自動回到一倍速。
+  function downhill(snap) {
+    const track = trackOf(snap.leg.index), end = snap.toStop - 350
+    // 進站前最後約 350 公尺的降速由 lasting 估；坡度用千分比，坡緩下來或速限提高就能恢復快轉。
+    let extra = 0, slow = snap.safety.warn === 'overspeed', last = snap.limit.now
+    for (let x = 0; x < end; x += 100) {
+      const m = snap.m + x, grade = track.grade(m, m + 100), limit = track.limit(m)
+      slow = grade < -25 || slow && grade < -8 && limit <= last
+      if (slow) extra += Math.min(100, end - x) * 3.6 / Math.max(10, limit)
+      last = limit
+    }
+    return extra * (1 - 1 / snap.rate)
   }
   function speak(snap, dt) {
     const { k, kind, list } = round, lang = list[0]
@@ -97,7 +131,16 @@ export function createAnnounce({ legs, lines, vehicle, audio, langs, heard = fal
     const said = player.say(ways, lang)                    // true 開始講、false 抓不到、undefined 還沒好
     if (said === undefined && (round.wait += dt) < PATIENCE) return
     list.shift(); round.wait = 0
-    if (said) { round.n++; last = { kind, lang } }
+    if (said) {
+      round.n++; last = { kind, lang }
+      if (kind === 'soon' && !shown) {
+        shown = true
+        // 還沒通過前一站時，當下的月台不是這次要開門的那一站。
+        const leg = legs[k], platform = trackOf(k).stations?.[leg.legIndex + 1]?.side
+        const side = k === snap.leg.index ? snap.doorSide : leg.reverse ? { left: 'right', right: 'left' }[platform] : platform
+        if (side === 'left' || side === 'right') onArrival?.(side)
+      }
+    }
   }
   const begin = kind => { round = { kind, k: to, list: has(to, kind), n: 0, wait: 0 } }
 
@@ -111,7 +154,7 @@ export function createAnnounce({ legs, lines, vehicle, audio, langs, heard = fal
       if (at >= legs.length) return false
       if (at !== to) {                                     // 上車、關門了、過站沒停
         const first = to === null
-        to = at; came = false; moved = 0
+        to = at; came = shown = false; moved = 0
         told = first && open && (heard || snap.t - legs[snap.leg.index].dep > 14)
         if (round?.kind === 'soon') round = null
         load()
@@ -123,7 +166,23 @@ export function createAnnounce({ legs, lines, vehicle, audio, langs, heard = fal
         if (!told && moved >= START) { told = true; begin('next') }
         if (told && !came && moved > 0) {
           const talking = player.left, need = (talking && talking + BREATH) + full + END
-          if (left(snap) <= need && (round?.kind !== 'next' || round.n)) { came = true; begin('soon') }   // 站間很短又快轉：下一站至少先講一句
+          // 離站那一輪還在講，照原本的短站間規則留時間給到站那一輪。
+          const ahead = !round && /^(tra|thsr)-/.test(legs[to].dirId), eta = left(snap, ahead)
+          let lead = ahead ? LEAD : 0
+          // 一直開按當下的車速和倍率通過車站，不會因坡度或號誌自動停車。
+          if (ahead && !snap.through && eta <= LEAD && snap.assist === 'easy') {
+            if (snap.rate > 1 && vehicle.kind !== 'hsr') lead -= downhill(snap)
+            else if (snap.safety.warn === 'overspeed') lead -= 2   // 速度貼著上限，輔助煞車接手時多留兩秒
+          }
+          // 停車點前有紅燈，先等前車讓開。到得了號誌以前就會放行的遠燈不影響報站。
+          const blocked = ahead && !snap.free && snap.signals?.some(s => {
+            const dist = s.m - snap.m
+            if (s.kmh !== 0 || dist <= 0 || dist >= snap.toStop || s.why === 'end') return false
+            if (s.clearAt <= snap.t + dist * 3.6 / vehicle.vmaxKmh) return false
+            const brakingTime = 2 * dist / Math.max(0.3, Math.abs(snap.v))
+            return s.clearAt == null || s.clearAt - snap.t > Math.min(LEAD / 2, brakingTime)
+          })
+          if (!blocked && eta <= Math.max(need, lead) && (round?.kind !== 'next' || round.n)) { came = true; begin('soon') }   // 站間很短又快轉：下一站至少先講一句
         }
       }
       if (!player.open) { round = null; player.stop() }    // 關著聲音：該講的時候過了就過了，不會等到開聲音才補講

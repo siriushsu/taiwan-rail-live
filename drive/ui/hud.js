@@ -147,7 +147,7 @@ function createWords({ track, vehicle, tolerance, pedals, notices }) {
     const topic = !sign ? kind : x.kmh < Math.min(sign.kmh, vehicle.vmaxKmh) ? notices.some((n) => n.kind === 'slow' && x.m >= n.from - 1 && x.m < n.to) ? 'official' : 'works' : x.bend ? 'bend' : kind;
     const g = /up|down/.test(kind) ? steep(x.m) : 0, red = kind === 'red' && snap.signals.find((s) => s.m === x.m);
     const why = red && has(`about.why.${red.why}`) ? t(`about.why.${red.why}`, { n: red.wait }) : '';
-    const vars = { k, g, r: Math.round(sign?.radius), l: Math.round(vehicle.lengthM), d: x.long < 950 ? t('why.m', { n: Math.round(x.long / 10) * 10 }) : t('why.km', { n: (x.long / 1000).toFixed(1) }), why, tol: fmtTol(tolerance), n: STOP_ZONE };
+    const vars = { k, g, r: Math.round(sign?.radius), l: Math.round(vehicle.lengthM), d: x.long < 950 ? t('why.m', { n: Math.round(x.long / 10) * 10 }) : t('why.km', { n: (x.long / 1000).toFixed(1) }), why, tol: fmtTol(snap.tolerance ?? tolerance), n: STOP_ZONE };
     const value = /slower|faster|yellow/.test(kind) ? `${t('hud.limit')} ${k}` : g ? `${g}‰` : kind === 'tunnel' ? fmtDist(x.long) : name ? t(kind === 'turn' ? 'ahead.turn' : `ahead.do.${kind}`) : '';
     const slow = kind === 'slower' ? 'slow' : kind, fine = (slow === 'slow' || kind === 'yellow' && !pedals) && Math.abs(snap.v) * 3.6 <= x.kmh + 1 && !due(x, snap);   // 跟清單上「現在不用減速」同一個界線
     const act = [fine ? 'about.fine' : `about.${slow}.${pedals || kind === 'crossing' && !x.whistle ? 'own' : 'std'}`, `about.${slow}.do`].find(has);

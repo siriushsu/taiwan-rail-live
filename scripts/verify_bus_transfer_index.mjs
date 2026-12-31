@@ -62,16 +62,16 @@ check('目前班表的 240 座實體台鐵客運站全部有唯一索引，別�
   }
 });
 
-check('高鐵、林鐵與七組捷運輕軌的 302 座地圖實體站全進索引，合計 542 站', () => {
-  assert.equal(expectedRailStations.length, 542);
+check('高鐵、林鐵、糖鐵與七組捷運輕軌的 314 座地圖實體站全進索引，合計 554 站', () => {
+  assert.equal(expectedRailStations.length, 554);
   assert.equal(manifest.stationCount, expectedRailStations.length);
   assert.deepEqual(Object.keys(manifest.stations).sort(), expectedRailStations.map(station => station.id).sort());
   assert.deepEqual(manifest.systemCounts, {
     afr_sched: 21, krtc: 75, mrt: 119, ntalrt: 9, ntdlrt: 14,
-    sanying: 12, thsr_sched: 12, tmrt: 18, tra_sched: 240, tymc: 22,
+    sanying: 12, thsr_sched: 12, tmrt: 18, tra_sched: 240, tsc_sched: 12, tymc: 22,
   });
   for (const id of ['THSR:0990', 'TRTC:BL01', 'TYMC:A1', 'TMRT:G0', 'KRTC:R3', 'KLRT:C1',
-    'NTALRT:K01', 'NTDLRT:V01', 'SANYING:LB01', 'AFR:360']) assert(manifest.stations[id], `缺少 ${id}`);
+    'NTALRT:K01', 'NTDLRT:V01', 'SANYING:LB01', 'AFR:360', 'TSC:QIAOTOU2']) assert(manifest.stations[id], `缺少 ${id}`);
   // 官方共站表尚未收錄／座標差距超過嚴格閘門的站，也必須有穩定 fallback，不得整站消失。
   // 判準綁「這一站有沒有進索引」，不綁「它走的是哪一條路」：2026-09-12 廣慈/奉天宮就是這樣紅過
   // 一次——TDX 09-10 上架 TRTC:R01 之後它改走官方 id，站好端端在索引裡，判準卻因為找不到
@@ -93,12 +93,16 @@ check('高鐵、林鐵與七組捷運輕軌的 302 座地圖實體站全進索�
 
 check('每站獨立檔案且不超過 128 KiB，全臺索引總量不超過 12 MiB', () => {
   let total = 0;
+  const systemDates = {};
   for (const [id, product] of Object.entries(stationProducts)) {
     const bytes = statSync(product.assetPath).size;
     total += bytes;
     assert(bytes <= 128 * 1024, `${id} 單站索引 ${bytes} bytes 過大`);
     assert.equal(product.data.station.id, id);
-    assert.equal(product.data.generatedAt, manifest.generatedAt);
+    // 單補一個系統（--only）時那幾站比總表新；同一系統一定是同一次產生
+    assert(product.data.generatedAt >= manifest.generatedAt, `${id} 比總表舊`);
+    const system = product.data.station.appSystem;
+    assert.equal(product.data.generatedAt, systemDates[system] ||= product.data.generatedAt, `${system} 各站不是同一次產生`);
     assert.equal(product.data.coverage, manifest.coverage);
   }
   assert(total <= 12 * 1024 * 1024, `全臺分站索引 ${total} bytes 過大`);

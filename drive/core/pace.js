@@ -67,7 +67,7 @@ export function createPace({ legs, trackOf, vehicle }) {
       else cap = a;
     }
     if (Math.abs(cap * 3.6 - say) > 3.5) say = Math.max(10, Math.round(cap * 3.6 / 5) * 5);   // 唸出來的數字取 5 的倍數，差得夠多才換
-    return out = { kmh: cap * 3.6, say, floor: floor * 3.6, eta: time(Math.min(cap, 1e3)) - left };
+    return out = { stop, kmh: cap * 3.6, say, floor: floor * 3.6, eta: time(Math.min(cap, 1e3)) - left };
   }
   return { update, reset() { first = -1; } };
 }
@@ -83,4 +83,15 @@ export function pacing(snap, held = false) {
   const trim = early && snap.assist === 'standard' && late < -TRIM.late && (held ? wait > TRIM.hold && kmh > top : wait > TRIM.wait && kmh > TRIM.over * top + TRIM.kmh && (aim.eta < -EARLY || a > 0.02));
   const free = grade < 8 || paced && (kmh - low * top) / 3.6 / (0.0091 * grade) > UPHILL;
   return { kmh, top, share: kmh / top, low, full: FULL, paced, k: paced ? Math.min(aim.say, Math.max(5, Math.floor(hard / 5) * 5)) : Math.round(hard), early, trim, free };
+}
+
+// 只記真的顯示過的那一句。一路滑行最多留四秒，被別的提示打斷也不重播。
+// 用下一個停靠站的索引，通過不停的站和途中停等紅燈都算同一段。
+export function createEarlyNotice() {
+  let station = -1;
+  const target = snap => snap.aim?.stop ?? snap.leg.index;
+  return {
+    allow(snap, same, since) { return target(snap) !== station || (same && since < 4); },
+    shown(snap) { station = target(snap); },
+  };
 }

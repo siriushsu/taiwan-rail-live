@@ -1,0 +1,271 @@
+{
+  "modelId": "tscvictory",
+  "name": "勝利號柴油客車",
+  "version": 1,
+  "application": "5.2.1 LTS",
+  "family": "railcar",
+  "axes": {
+    "front": "+X",
+    "left": "+Y",
+    "up": "+Z",
+    "groundAnchor": [
+      0,
+      0,
+      0
+    ],
+    "units": "meters"
+  },
+  "gltfAxes": {
+    "front": "+X",
+    "left": "-Z",
+    "up": "+Y",
+    "toENU": "rotateX(+PI/2)"
+  },
+  "style": "Q-proportions-photo-informed",
+  "sourcePhotosIncluded": false,
+  "operatorLogoIncluded": false,
+  "numberIsLiveIdentity": false,
+  "identityMaterial": null,
+  "engineeringDimensionsM": null,
+  "bounds": {
+    "min": [
+      -4.610000133514404,
+      -1.1549999713897705,
+      0.0
+    ],
+    "max": [
+      4.610000133514404,
+      1.1549999713897705,
+      3.2950000762939453
+    ]
+  },
+  "sizeM": [
+    9.220000267028809,
+    2.309999942779541,
+    3.2950000762939453
+  ],
+  "mesh": {
+    "file": "tscvictory.mesh.bin",
+    "sha256": "6d76e74176d01e867937e039844790e91bdf1effdb4df8c2e6314565861ac634",
+    "encoding": "float32-le",
+    "strideBytes": 24,
+    "vertexCount": 98736,
+    "triangleCount": 32912,
+    "drawGroups": [
+      {
+        "name": "tsblue",
+        "start": 0,
+        "count": 3468,
+        "color": [
+          0.017641954123973846,
+          0.0802198201417923,
+          0.37123769521713257
+        ],
+        "metalness": 0.05999999865889549,
+        "roughness": 0.3199999928474426,
+        "clearcoat": 0.3199999928474426
+      },
+      {
+        "name": "tswhite",
+        "start": 3468,
+        "count": 18156,
+        "color": [
+          0.8879231214523315,
+          0.8631572127342224,
+          0.7758222222328186
+        ],
+        "metalness": 0.05999999865889549,
+        "roughness": 0.3400000035762787,
+        "clearcoat": 0.25999999046325684
+      },
+      {
+        "name": "tsroof",
+        "start": 21624,
+        "count": 6108,
+        "color": [
+          0.01599629409611225,
+          0.019382361322641373,
+          0.023153366521000862
+        ],
+        "metalness": 0.15000000596046448,
+        "roughness": 0.41999998688697815,
+        "clearcoat": 0.20000000298023224
+      },
+      {
+        "name": "metal",
+        "start": 27732,
+        "count": 10692,
+        "color": [
+          0.30946892499923706,
+          0.38642942905426025,
+          0.4125426113605499
+        ],
+        "metalness": 0.6399999856948853,
+        "roughness": 0.3799999952316284,
+        "clearcoat": 0.18000000715255737
+      },
+      {
+        "name": "frame",
+        "start": 38424,
+        "count": 6876,
+        "color": [
+          0.008568125776946545,
+          0.016807375475764275,
+          0.022173885256052017
+        ],
+        "metalness": 0.10000000149011612,
+        "roughness": 0.3799999952316284,
+        "clearcoat": 0.18000000715255737
+      },
+      {
+        "name": "tsamber",
+        "start": 45300,
+        "count": 5328,
+        "color": [
+          0.8713670969009399,
+          0.366252601146698,
+          0.01850022003054619
+        ],
+        "metalness": 0.05000000074505806,
+        "roughness": 0.30000001192092896,
+        "clearcoat": 0.30000001192092896
+      },
+      {
+        "name": "glass",
+        "start": 50628,
+        "count": 16392,
+        "color": [
+          0.009134058840572834,
+          0.03560131415724754,
+          0.05780543014407158
+        ],
+        "metalness": 0.25999999046325684,
+        "roughness": 0.1899999976158142,
+        "clearcoat": 0.41999998688697815
+      },
+      {
+        "name": "chassis",
+        "start": 67020,
+        "count": 216,
+        "color": [
+          0.03433980792760849,
+          0.05448027700185776,
+          0.06847816705703735
+        ],
+        "metalness": 0.3700000047683716,
+        "roughness": 0.3799999952316284,
+        "clearcoat": 0.18000000715255737
+      },
+      {
+        "name": "hdblack",
+        "start": 67236,
+        "count": 3012,
+        "color": [
+          0.01032982300966978,
+          0.012983032502233982,
+          0.015208514407277107
+        ],
+        "metalness": 0.20000000298023224,
+        "roughness": 0.30000001192092896,
+        "clearcoat": 0.30000001192092896
+      },
+      {
+        "name": "lamp",
+        "start": 70248,
+        "count": 1332,
+        "color": [
+          1.0,
+          0.8879231214523315,
+          0.5840784311294556
+        ],
+        "metalness": 0.10000000149011612,
+        "roughness": 0.3799999952316284,
+        "clearcoat": 0.18000000715255737
+      },
+      {
+        "name": "tsteal",
+        "start": 71580,
+        "count": 1896,
+        "color": [
+          0.04817182570695877,
+          0.3324515223503113,
+          0.2622506618499756
+        ],
+        "metalness": 0.05000000074505806,
+        "roughness": 0.44999998807907104,
+        "clearcoat": 0.11999999731779099
+      },
+      {
+        "name": "hdframe",
+        "start": 73476,
+        "count": 8496,
+        "color": [
+          0.023153366521000862,
+          0.027320891618728638,
+          0.03071344457566738
+        ],
+        "metalness": 0.30000001192092896,
+        "roughness": 0.4000000059604645,
+        "clearcoat": 0.11999999731779099
+      },
+      {
+        "name": "tstank",
+        "start": 81972,
+        "count": 204,
+        "color": [
+          0.5840784311294556,
+          0.2541520893573761,
+          0.017641954123973846
+        ],
+        "metalness": 0.10000000149011612,
+        "roughness": 0.4000000059604645,
+        "clearcoat": 0.18000000715255737
+      },
+      {
+        "name": "stblack",
+        "start": 82176,
+        "count": 16560,
+        "color": [
+          0.005181516520678997,
+          0.006512090563774109,
+          0.006995410192757845
+        ],
+        "metalness": 0.2800000011920929,
+        "roughness": 0.3799999952316284,
+        "clearcoat": 0.30000001192092896
+      }
+    ]
+  },
+  "nativeObjectCount": 197,
+  "features": {
+    "sideDoorGroups": 0,
+    "doorLeavesPerGroup": 2,
+    "pantographsOnThisAsset": 0,
+    "axlesPerBogie": 2,
+    "articulatedSections": 1,
+    "steamDriversPerSide": 0
+  },
+  "specification": {
+    "id": "tscvictory",
+    "family": "railcar",
+    "L": 9.0,
+    "W": 2.15,
+    "H": 3.1,
+    "axles": 2,
+    "power": "diesel",
+    "body": "2450A4",
+    "accent": "F2EFE4",
+    "label": "勝利號"
+  },
+  "reference": {
+    "source": "https://commons.wikimedia.org/wiki/File:%E5%8B%9D%E5%88%A9%E8%99%9F.jpg",
+    "detail": "藍白車身 · 圓角車頭 · 白腰帶 V 字",
+    "photoUse": "visual-study-only-not-redistributed"
+  },
+  "formation": {
+    "default": "single-vehicle",
+    "illustrative": true,
+    "liveAssignment": false,
+    "shortFormation": null
+  }
+}

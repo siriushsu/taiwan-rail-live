@@ -1,8 +1,15 @@
+import {chechengApproach,chechengPlatform} from './checheng.mjs';
+import {northYard,alignNorth,northOriginal} from './north-yard.mjs';
+import {centralYard,alignCentral} from './central-yard.mjs';
+import {southYard,alignSouth} from './south-yard.mjs';
+import {westRails,levelWestYards} from './west-rails.mjs';
+import {eastRails} from './east-rails.mjs';
+import {surfaceRails} from './surface-rails.mjs';
 // 換線車站與線路端點：前後兩個場景照同一條路徑走，換景時本車、月台與旁邊的股道都在原位。
 // 資料 rideRoutes.joints 由 scripts/build_ride_joints.mjs 產生。純函式，車窗與離線驗收共用。
 import {decks} from './decks.mjs';
 import {crossings} from './crossings.mjs';
-import {assignedSide, selectTracks, terminalTrack} from './station-tracks.mjs';
+import {always, assignedSide, joined, selectTracks, terminalTrack} from './station-tracks.mjs';
 const SOFT = 40, made = new WeakMap(), ease = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }, mix = (a, b, u) => a + (b - a) * u;
 export const name = l => l ? l.line + '/' + l.leg : '';
 
@@ -27,6 +34,13 @@ export function joint(table, key) {
 export function around(table, legs, i) {
   const a = legs[i - 1], l = legs[i], b = legs[i + 1], head = a?.line === l.line ? null : joint(table, name(a) + '>' + name(l)), tail = b?.line === l.line ? null : joint(table, name(l) + '>' + name(b));
   const sides = [l.a, l.b].map((x, k) => x?.stop && l.serviceNo !== 'drive' ? assignedSide(l.line, l.leg + k, l.serviceNo, l.index || k ? x.arrSec : null, x.depSec, !!globalThis.tainanGround) : undefined);
+  // 龜山北上 4171、4191、4235 待避時，通過車走中間 2A。其餘時段保留原調度。
+  if (l.line === 'tra-yilan-a') for (const [k, stop] of [l.a, l.b].entries()) {
+    if (l.leg + k !== 13 || stop?.stop !== false) continue;
+    // 遊戲依車型重算通過秒數，以慢車實際待避區間比對。
+    const window = ({217:[44280,44640],273:[56130,56460],439:[73530,74220]})[l.serviceNo];
+    if (window && stop.arrSec > window[0] && stop.arrSec < window[1]) sides[k] = -1;
+  }
   return {head, tail, sides, terminal: terminalTrack(l.line, l.leg, l.serviceNo, l.a?.depSec), id: head || tail ? [head?.key.split('>')[0], name(l), tail?.key.split('>')[1]].map(v => v || '').join('>') : name(l)};
 }
 // 站間場景改走共用路徑：線形，以及站外那一側的地面、橋、隧道。要在主程式讀線路資料（n.physical）之前呼叫。
@@ -34,6 +48,15 @@ export function around(table, legs, i) {
 export function lay(n, ends) {
   join(n, ends);
   selectTracks(n, ends);
+  chechengApproach(n);
+  n.surfaceRails = northYard(n,surfaceRails(n).concat(eastRails(n),westRails(n),centralYard(n),southYard(n)));
+  if (n.id==='tra-west-north-b' && (n.i===20 || n.i===21))
+    n.originalYards = lines=>northOriginal(n,lines);
+  const align = n.alignSurface;
+  n.alignSurface = lines => {
+    const previous = align ? align.call(n,lines) : lines;
+    return alignSouth(n,alignCentral(n,levelWestYards(n,alignNorth(n,previous))));
+  };
   const key = n.id + '/' + n.i;
   if (decks[n.a?.code] || decks[n.b?.code]) n.stationDecks = decks;
   if (!globalThis.tainanGround?.legs.has(key)) n.crossings = crossings[key];
@@ -68,17 +91,23 @@ const MOVED = {'tra-west-north-a/內壢': [1, 1.77, 5.2], 'tra-west-north-b/內�
   // 頭城、吉安、志學、知本、瑞穗：正射影像上兩股之間才是月台，站模投影貼到了沒有月台的另一側；南平是島式月台只算到靠近的一截
   // 東竹往北：列車走靠月台的那一股，月台在右手邊，站模投影貼到了左側
   'tra-yilan-a/頭城': [1, 1.78, 4.8], 'tra-taitung-a/吉安': [1, 1.65, 4.6], 'tra-taitung-a/志學': [1, 1.78, 5.8], 'tra-south-link-a/知本': [1, 1.78, 5.8], 'tra-taitung-b/瑞穗': [1, 1.78, 5.2], 'tra-taitung-a/南平': [1, 1.78, 5.8],
-  'tra-coast-b/通霄': [1, 1.78, 5], 'tra-taitung-b/東竹': [1, 1.78, 4.5],
+  'tra-coast-b/白沙屯': [1, 1.78, 5.2], 'tra-coast-b/通霄': [1, 1.78, 5], 'tra-taitung-b/東竹': [1, 1.78, 4.5],
   // 大甲往南停第一月台（岸式），追分往南停 2A、成追線到追分停 1B，集集線從二水 2B 發車，月台都在右手邊
-  'tra-coast-a/大甲': [1, 1.78, 5], 'tra-coast-a/追分': [1, 1.78, 6.5], 'tra-chengzhui-b/追分': [1, 1.78, 7], 'tra-jiji-a/二水': [1, 1.78, 6]};
+  'tra-coast-a/大甲': [1, 1.78, 5], 'tra-coast-a/追分': [1, 1.78, 6.5], 'tra-chengzhui-b/追分': [1, 1.78, 7], 'tra-jiji-a/二水': [1, 1.78, 6],
+  // 成功往臺中停 1B、成追線雙向停 2B（station-tracks.mjs）
+  'tra-mountain-b/成功': [1, 1.78, 4], 'tra-chengzhui-b/成功': [-1, 1.78, 5], 'tra-chengzhui-a/成功': [1, 1.78, 5]};
 const EDGE = 1.78;   // 月台邊最多離軌道中心這麼遠：站模投影有幾公分到十幾公分的誤差，太遠的車門口會空半公尺
 const NEAR = {'嶺腳': 1.76};   // 彎道上車門口離月台會多幾公分，月台邊跟著靠近，縫才跟鄰站一樣
 // 停靠的月台，前後兩個場景用同一份；往站間裡面最多伸到一半不到。回傳起站的那一份。
 // move＝起訖兩站的月台中心要沿線挪多少公尺（地圖停車的地方離車窗的站點很遠時）。
 // stops＝停點表：月台多長照它（scripts/build_ride_platforms.mjs），站模貼錯邊的站也照它換側，跟停車點才是同一份。
+export function platformRows(id, i, head) {
+  const came = head?.key.split('>')[0];
+  return [came ? [came.split('/')[0], +came.split('/')[1] + 1] : [id, i], [id, i + 1]];
+}
 export function dress(n, {head, tail, sides, terminal}, move, stops = globalThis.stop90) {
   // 換線車站前後兩個場景是同一座月台，停點表照來的那條線查
-  const came = head?.key.split('>')[0], rows = [came ? [came.split('/')[0], +came.split('/')[1] + 1] : [n.id, n.i], [n.id, n.i + 1]];
+  const rows = platformRows(n.id, n.i, head);
   // 挪過去會被岔心的股道擠掉的，挪到放得下的地方為止
   move = move?.map((d, k) => { const r = d && stops?.room?.(...rows[k]); return r ? Math.max(r[0], Math.min(r[1], d)) : d; });
   // 停車的地方往前移，場景的軌道也跟著畫遠一點（主程式畫到站間末端外約 1 公里）
@@ -96,10 +125,12 @@ export function dress(n, {head, tail, sides, terminal}, move, stops = globalThis
     const d = Math.min(at.d, NEAR[(k ? n.b : n.a).name] || EDGE); Object.assign(at, {side, d, back, front, cap: Math.max(back, front)}, at.spec && {spec: {...at.spec, side, d, back, front}});
   }
   for (const [k, at] of [n.style.from, n.style.to].entries()) {
-    const side = sides?.[k] ?? ({'tra-south-link-a/2': 1, 'tra-yilan-a/24': 1, 'tra-mountain-a/6': -1})[n.id + '/' + (n.i + k)];
-    if (!side || (k ? tail : head && !terminal)) continue;
-    at.side = side;
-    if (at.spec) at.spec = {...at.spec, side};
+    const J = k ? tail : head && !terminal && head, spot = n.id + '/' + (n.i + k), v = J && joined[J.key];
+    const side = J ? v?.[0] : sides?.[k] ?? (spot === 'tra-south-link-a/2' ? 1 : always[spot]);
+    if (!side) continue;
+    const more = v ? {side, w: 5, back: v[3][0], front: v[3][1], cap: Math.max(...v[3])} : {side};
+    Object.assign(at, more, at.spec && {spec: {...at.spec, ...more}});
   }
+  chechengPlatform(n);
   return head ? n.style.from : null;
 }

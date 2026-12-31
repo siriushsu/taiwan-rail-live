@@ -63,12 +63,21 @@
     };
   }
 
+  // 高爾夫練習場在公開地圖裡沒寫鋪面，圖磚記成硬地，遠看偏青。這幾格改記成草皮：[第幾格、往後連續幾格…]
+  const TURF = { E230_N2160: [2066, 2, 2130, 4, 2195, 5, 2261, 5, 2327, 5, 2393, 5, 2459, 4, 2524, 3], E262_N2165: [4048, 3, 4104, 13, 4167, 13, 4181, 1], E262_N2166: [7, 13, 21, 1, 75, 9, 143, 5, 211, 2] };
+  function turf(id, text) {
+    const runs = TURF[id]; if (!runs) return text;
+    const a = text.indexOf(']') + 2, b = text.indexOf(']', a) + 1, L = JSON.parse(text.slice(a, b));
+    for (let i = 0; i < runs.length; i += 2) for (let k = runs[i]; k < runs[i] + runs[i + 1]; k++) if ((L[k] & 63) === 7) L[k]++; // 7 硬地、8 草皮，上面兩個位元是記號
+    return text.slice(0, a) + JSON.stringify(L) + text.slice(b);
+  }
+
   async function fix(id) {
     shore();
     const n = +id.split('_N')[1] >> 4, [file, small] = await Promise.all([band(n, 'river93/'), band(n, 'shore/')]), packed = file[id], plan = file.路?.[id], table = window.__railTerrain;
     if (small[id] && !brooks.has(id)) brooks.set(id, brook(small[id]));
-    if (!packed && !plan || !table?.[id]) return;
-    const save = async t => { const zip = new Uint8Array(await pipe(t, new CompressionStream('gzip')).arrayBuffer()); let s = ''; for (let i = 0; i < zip.length; i += 16384) s += String.fromCharCode(...zip.subarray(i, i + 16384)); table[id] = btoa(s); };
+    if (!packed && !plan && !TURF[id] || !table?.[id]) return;
+    const save = async t => { const zip = new Uint8Array(await pipe(turf(id, t), new CompressionStream('gzip')).arrayBuffer()); let s = ''; for (let i = 0; i < zip.length; i += 16384) s += String.fromCharCode(...zip.subarray(i, i + 16384)); table[id] = btoa(s); };
     const [text, buf] = await Promise.all([pipe(bytes(table[id]), new DecompressionStream('gzip')).text(), packed && pipe(bytes(packed), new DecompressionStream('deflate-raw')).arrayBuffer()]);
     if (!packed) { const cut = text.indexOf(']', text.indexOf(']') + 1); return void await save(text.slice(0, cut + 1) + lanes(text.slice(cut + 1), plan)); }
     const b = new Uint8Array(buf), cut = text.indexOf(']', text.indexOf(']') + 1), [H, L] = JSON.parse(text.slice(0, cut + 1) + ']');

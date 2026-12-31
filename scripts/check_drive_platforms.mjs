@@ -57,7 +57,7 @@ function sandbox(search) {
 }
 // 車窗頁分出去的模組（線形、行程、站體）跑在外面，讓它們讀到現在這一頁
 let page = null;
-for (const k of ['document', 'location', 'Image', 'stop90', 'rideRoutes', 'catalog', 'rideDoors', 'st92doors', 'RailCrowd135', 'devicePixelRatio']) Object.defineProperty(globalThis, k, { configurable: true, get: () => page?.w[k], set: (v) => { if (page) page.w[k] = v; } });
+for (const k of ['document', 'location', 'Image', 'stop90', 'rideRoutes', 'tainanGround', 'catalog', 'rideDoors', 'st92doors', 'RailCrowd135', 'devicePixelRatio']) Object.defineProperty(globalThis, k, { configurable: true, get: () => page?.w[k], set: (v) => { if (page) page.w[k] = v; } });
 Object.defineProperty(globalThis, 'window', { configurable: true, get: () => page?.w });
 
 // 車包整份執行到開機前一行，留下排站間、放軌道、放月台、蓋月台的函式。函式名是壓過的，靠前後文認
@@ -88,7 +88,7 @@ function pack(file) {
 const { around, dress, lay } = await load('ride/tra/runtime/trip/joint.mjs');
 const compilers = { 'tra/': (await load('ride/tra/runtime/trip/c15m-model.mjs')).compile, 'all/': (await load('ride/all/runtime/trip/c15m-model.mjs')).compile };
 /** 開一頁車窗。url 是遊戲組好的網址，plan 是交給 trip23 的行程（台鐵與林鐵才有） */
-function open(url, plan) {
+function open(url, plan, { lineEnds = false } = {}) {
   const input = new URL(url, HOST).searchParams, id = input.get('line'), dir = folder(id), base = `ride/${dir}runtime/`, w = sandbox(`?line=${id}&stop=0`);
   const run = (code, filename) => vm.runInContext(code, w, { filename });
   const script = (f) => { const src = `${HOST}${dir}runtime/${f}`; w.document.currentScript = { src }; w.document.scripts.push({ src }); run(read(base + f).replace(/\bimport\(/g, 'import90('), f); };
@@ -100,8 +100,17 @@ function open(url, plan) {
   for (const f of ['catalog', 'speed59', 'modules/running-time/run90', ...(dir === 'all/' ? ['modules/running-time/run92'] : []), 'modules/dwell/dwell93', 'modules/intervals/dwell94']) script(`${f}.js`);
   for (const f of routes[key].preload) if (!/modules\/(houses|ground|rivers)\//.test(f)) script(f.replace('{line}', id));   // 房屋、地面與河不影響月台，檔案又大
   if (id.startsWith('afr-')) script('modules/stopping/afr-berth.js');
+  // 同 ride/tra/view.js。地面站的線形、鄰股和月台各有自己的覆寫。
+  const surface = dir === 'tra/' && input.get('tainan') === 'ground';
+  if (surface) { w.document.baseURI = HOST + 'tra/runtime/'; script('ground/tainan.js'); }
+  if (lineEnds) {
+    // 測試環境只省略大型地景。不可替實際車包補載它沒有宣告的止衝擋。
+    const mod = '../../runtime/modules/ground/line-ends.js';
+    if (dir === 'tra/' && !routes[key].preload.includes(mod)) throw Error(id + ' 未預載站端軌道與止衝擋');
+    script(mod);
+  }
   const lines = new Map(), line = (x) => {   // 每條線的線形與股道；跨線的行程要載兩條
-    if (!lines.has(x)) { for (const f of ['modules/curves/data/js/', 'lines/', 'physical/']) script(`${f}${x}.js`); const row = w.catalog.find((r) => r.id === x); row.p = w.railPath; lines.set(x, { row, rails: w.railPhysical }); }
+    if (!lines.has(x)) { for (const f of ['modules/curves/data/js/', 'lines/', 'physical/']) script((surface && /^tra-west-south-[ab]$/.test(x) ? 'ground/' + (f.startsWith('modules/') ? 'curves/' : f) : f) + x + '.js'); const row = w.catalog.find((r) => r.id === x); row.p = w.railPath; lines.set(x, { row, rails: w.railPhysical }); }
     return lines.get(x);
   };
   const { row } = line(id);
@@ -183,16 +192,16 @@ function ruler(t, at) {
   return { to, find };
 }
 /** 朝上的面切成一刀一刀：每一刀是一串 [內緣, 外緣, 高]（離軌道中心幾公尺，右正左負） */
-function slice(objects, t, at, width = WIDE) {
-  const R = ruler(t, at), n = 2 * REACH / CUT + 1, cuts = Array.from({ length: n }, () => []);
+function slice(objects, t, at, width = WIDE, pitch = CUT, low = .1, high = 1.7) {
+  const R = ruler(t, at), n = 2 * REACH / pitch + 1, cuts = Array.from({ length: n }, () => []);
   const tri = (a, b, c) => {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
     if (!(Math.abs(ny) > 0.8 * Math.hypot(nx, ny, nz))) return;   // 左側的月台是鏡射來的，面的正反會顛倒，兩面都收
     const k = R.find(a[0], a[2]), P = [R.to(a, k), R.to(b, k), R.to(c, k)];
-    if (P.every((p) => Math.abs(p[1]) > width) || P.some((p) => p[2] < 0.1 || p[2] > 1.7)) return;
+    if (P.every((p) => Math.abs(p[1]) > width) || P.some((p) => p[2] < low || p[2] > high)) return;
     const lo = Math.min(P[0][0], P[1][0], P[2][0]), hi = Math.max(P[0][0], P[1][0], P[2][0]);
-    for (let i = Math.max(0, Math.ceil((lo + REACH) / CUT)); i < n && i * CUT - REACH <= hi; i++) {
-      const s = i * CUT - REACH, X = [];
+    for (let i = Math.max(0, Math.ceil((lo + REACH) / pitch)); i < n && i * pitch - REACH <= hi; i++) {
+      const s = i * pitch - REACH, X = [];
       for (let e = 0; e < 3; e++) { const p = P[e], q = P[(e + 1) % 3]; if ((p[0] <= s) !== (q[0] <= s)) { const u = (s - p[0]) / (q[0] - p[0]); X.push([p[1] + u * (q[1] - p[1]), p[2] + u * (q[2] - p[2])]); } }
       if (X.length === 2 && Math.abs(X[0][0] - X[1][0]) > 1e-4) cuts[i].push([Math.min(X[0][0], X[1][0]), Math.max(X[0][0], X[1][0]), (X[0][1] + X[1][1]) / 2]);
     }
@@ -239,9 +248,11 @@ const KIN = { 'klrt-urbos3': 'klrt-citadis', val256: 'bt370', emu700: 'emu500', 
 function body(v, id) {
   if (v.id === 'c371' && /_XBT-/.test(id)) page.w.ride = { trip: { id } };
   const key = CARS[v.id] ? v.id : KIN[v.rideUnit] ?? v.rideUnit, kit = CARS[key] ?? { model: 'emu3000', n: 12 }, own = (OUTSIDE.has(v.id) && !v.consistId) || (v.id === 'c371' && /_XBT-/.test(id));   // 新北投、小碧潭支線是三節
-  const parts = cars136(kit.model, v.system === 'trtc' && kit.model !== 'br' && !/_XBT-/.test(id) ? v.cars : kit.n); let from = 0;
+  const forest = kit.model === 'dl' && id.startsWith('afr-') && !v.freight;
+  const parts = cars136(kit.model, forest ? v.cars : v.system === 'trtc' && kit.model !== 'br' && !/_XBT-/.test(id) ? v.cars : kit.n); let from = 0;
+  if (forest) for (const p of parts) Object.assign(p, kit.tint(p));
   const cars = parts.map((p) => { const mid = from + p.lengthM / 2; from += p.lengthM; const doors = p.power ? [] : (p.ext ? openings(p) : layout(p)).doors; return { mid, half: p.bodyLengthM / 2, w: p.width / 2, base: p.base, chord: p.tram ? p.bodyLengthM * 0.4 : spread(p), doors: doors.map((z) => (p.flip ? -z : z)) }; });
-  return { cars, length: own ? from : v.lengthM, own };
+  return { cars, length: forest || own ? from : v.lengthM, own: forest || own };
 }
 /** 長、短、一般三種車長。一般是現在這條線上真的在跑的車裡，長度排中間的那一款 */
 function trio(id) {
@@ -268,7 +279,7 @@ function measure({ t, at, cut, R, head, way, car, door }) {
 
 // ---- 每個方向每一站 ----
 const args = process.argv.slice(2), has = (x) => args.includes(x), value = (x) => (has(x) ? args[args.indexOf(x) + 1] : null);
-const wanted = args.filter((x, i) => !x.startsWith('--') && !/^--(part|csv|json|out)$/.test(args[i - 1])), [part, parts] = (value('--part') ?? '1/1').split('/').map(Number);
+const wanted = args.filter((x, i) => !x.startsWith('--') && !/^--(part|csv|json|out|oblique)$/.test(args[i - 1])), [part, parts] = (value('--part') ?? '1/1').split('/').map(Number);
 const data = (id) => JSON.parse(read(`drive/data/track/${id}.json`));
 const dirIds = fs.readdirSync(path.join(ROOT, 'drive/data/track')).filter((f) => f !== 'index.json').map((f) => f.slice(0, -5)).filter((id) => !wanted.length || wanted.some((x) => id.startsWith(x))).filter((_, i) => i % parts === part - 1);
 globalThis.requestAnimationFrame ??= (f) => setTimeout(f, 0);   // 站體分段蓋，每做幾毫秒就等下一格（ride/runtime/modules/motion/pace.js）
@@ -284,7 +295,8 @@ async function journey(pieces, v) {
   let sec = 36000; const legs = [];
   for (const { dirId, first, last } of pieces) { const track = data(dirId); for (let i = first; i <= last; i++) { const dep = sec + 60, arr = dep + Math.max(60, Math.round(track.legs[i].duration)); legs.push({ dirId, legIndex: i, from: track.stations[i].name, to: track.stations[i + 1].name, dep, arr, stops: true }); sec = arr; } }
   const run = { date: '2026-12-24', dep: 36000, legs }, lines = await openLines(run, v), { url, planned } = rideUrl(run, lines, v);
-  return { page: open(url, planned ? ridePlan(run, lines, v) : null), game: lines.flatMap(({ first, last, track }) => legs.slice(first, last + 1).map((l) => ({ ...track.legs[l.legIndex], stations: [0, 1].map((h) => track.stations[l.legIndex + h]) }))) };
+  const plan = planned ? ridePlan(run, lines, v) : null;
+  return { page: open(url, plan), url, plan, game: lines.flatMap(({ first, last, track }) => legs.slice(first, last + 1).map((l) => ({ ...track.legs[l.legIndex], stations: [0, 1].map((h) => track.stations[l.legIndex + h]) }))) };
 }
 const rows = [], shape = (t) => JSON.stringify([t.style.from, t.style.to].map((x) => ['side', 'd', 'h', 'cap', 'front', 'back'].map((k) => x[k] ?? null)));
 /** which 是要量第幾段的哪一頭：[[第幾段, 0 發車／1 到站]] */

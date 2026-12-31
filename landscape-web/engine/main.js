@@ -238,7 +238,7 @@ const landSet = FX3.land ? await jget(DATA + "land-index.json", SV.root("land-in
   const j = s && JSON.parse(s);
   if (s) landVer = await hex16(s);
   landV = +j?.v || 1;
-  return j?.tiles ? new Set(j.tiles) : null;
+  return j?.tiles ? WEBT.shared(new Set(j.tiles)) : null;
 }).catch(() => null) : null;
 const tileId = (i, j) => `E${i}_N${j}`, farId = (i, j) => `F${i}_${j}`;
 const origin = { e: 0, n: 0 };
@@ -3093,7 +3093,7 @@ const restGap = () => {
   return Math.max(33, Math.min(250, 385 * 2 * view.dist * tanHalf / fx2Size.y));
 };
 window.__rest = rest;
-const tw2Infra = TW2.pylon || TW2.wind ? jget(DATA + "infra-index.json", SV.root("infra-index.json")).then((r) => r.ok ? r.json() : null).catch(() => null) : null, tw2Rotors = /* @__PURE__ */ new Set();
+const tw2Infra = TW2.pylon || TW2.wind ? jget(DATA + "infra-index.json", SV.root("infra-index.json")).then((r) => r.ok ? r.json() : null).then((ix) => WEBT.shared(ix, "infra")).catch(() => null) : null, tw2Rotors = /* @__PURE__ */ new Set();
 const tw2PylonCol = new THREE.Color(TW2.num("pylonc", 0.06), TW2.num("pylonc", 0.06) * 1.03, TW2.num("pylonc", 0.06) * 1.08), tw2LineMat = new THREE.LineBasicMaterial({ color: tw2PylonCol }), tw2PylonMat = new THREE.MeshBasicMaterial({ color: tw2PylonCol, side: THREE.DoubleSide }), tw2TurbMat = new THREE.MeshStandardMaterial({ color: 12896458, roughness: 0.7, metalness: 0, side: THREE.DoubleSide });
 const tw2RotorGeo = (() => {
   const r = rotorGeo(), geo = new THREE.BufferGeometry();
@@ -3105,7 +3105,7 @@ const tw2RotorGeo = (() => {
 const TW2_WIND_FACE = Math.PI / 2 - 0.52;
 const TW2_YARD_SEC = [[-1.85, -0.4], [-1.4, -0.17], [1.4, -0.17], [1.85, -0.4]];
 const tw2PlatIx = TW2.plat ? jget(DATA + "platforms-index.json", SV.root("platforms-index.json")).then((r) => r.ok ? r.json() : null).catch(() => null) : null;
-const tw2Btype = TW2.btype ? jget(DATA + "bridges-index.json", SV.root("bridges-index.json")).then((r) => r.ok ? r.json() : null).catch(() => null) : null, tw2BrMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0, side: THREE.DoubleSide });
+const tw2Btype = TW2.btype ? jget(DATA + "bridges-index.json", SV.root("bridges-index.json")).then((r) => r.ok ? r.json() : null).then((ix) => WEBT.shared(ix, "br")).catch(() => null) : null, tw2BrMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0, side: THREE.DoubleSide });
 const tw2OcsMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(TW2.num("ocsc", 0.2), TW2.num("ocsc", 0.2) * 1.02, TW2.num("ocsc", 0.2) * 1.05), side: THREE.DoubleSide });
 const ocsBase = [tw2OcsMat.color.clone(), tw2LineMat.color.clone(), tw2PylonMat.color.clone()];
 function ocsNightStep() {
@@ -3347,7 +3347,7 @@ function frame(now, still = false, movieCoversMap = false, warmReady = false) {
 }
 H.ready({ forest, weatherBudget: weatherBudget(LIMIT), get night() {
   return night;
-}, frame, view, applyView, schedule, setTime, groundAt, origin, camera, renderer, scene, pending, tiles, fars, index, TILE_M, hsCasters, hsKey, get pixelRatio() {
+}, frame, view, applyView, schedule, setTime, groundAt, origin, camera, renderer, scene, pending, tiles, fars, index, tileUrl: WEBT.url, TILE_M, hsCasters, hsKey, get pixelRatio() {
   return pixelRatio;
 } });
 const BENCH = {

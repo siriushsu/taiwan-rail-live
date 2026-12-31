@@ -21,10 +21,23 @@ export function gatesOf(trip, half = 1) {
   return d.gap78 ? d.gap78.map(x => head - x).sort((a, b) => a - b) : null;
 }
 
-// 使用原本的門扇配對上限，再檢查左右門框都落在可上客區。只影響跨線借車。
+// 使用原本的門扇配對上限，再檢查左右門框都落在可上客區。台鐵也有客車長於短月台。
 // 即使未載入月台門資料，鋪面外的門也要保持關閉。
 export function berthDoors(trip, parts, mids, gates, half = 1) {
   const plan = planDoors(parts, mids, gates), halt = window.stop90;
+  if (trip.id?.startsWith('tra-')) {
+    // 依停妥車頭及該站間的月台位置計算，包含反向推進、換線和跟車月台位移。
+    // 保留整列外觀。沒有鋪面的門不開，也不能安排乘客從該處上下車。
+    const deck = half ? trip.style.to : trip.style.from;
+    const stop = (half ? trip.s90b : trip.s90a) ?? trip.clock(half ? trip.duration : 0).s;
+    const way = trip.reverse23 ? -1 : 1;
+    const center = deck.s ?? (half ? trip.length : 0);
+    for (const [i, doors] of plan.entries()) for (const d of doors) {
+      const at = stop - way * d.at - center, edge = wide(parts[i]) / 2 + .2;
+      if (at - edge < -deck.back || at + edge > deck.front) d.open = false;
+    }
+    return plan;
+  }
   if (!halt?.guest) return plan;
   const k = trip.i + half, head = halt.head(trip.id, k);
   const [back, front] = halt.platform(trip.id, k);

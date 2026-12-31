@@ -697,9 +697,268 @@
     }
   }
 
+  // A3、A11 的外股和 A9 的兩條通過線。正線岔尖取 OSM 共用節點，平台段取直。
+  const airportSides = {
+    A3: [[225078892,194,186,13.05],[225078890,186,196,14.35]],
+    A11: [[447950988,246,178,12.65],[447950987,178,246,10.85]]
+  };
+  function airportRails(t,rows) {
+    if (!t.id.startsWith('tymc-A-')) return;
+    const a = t.id.endsWith('-a');
+    for (const e of [t.style.from,t.style.to]) {
+      const code = e?.spec?.code, pair = airportSides[code];
+      if (!pair && code !== 'A9' && code !== 'A1') continue;
+      const center = Math.round(e.s/2)*2;
+      const spread = (m,L,H,w,axis=62) => {
+        const x = gate(Math.min((L+m)/(L-axis),(H-m)/(H-axis)));
+        return w*x*x*(3-2*x);
+      };
+      for (const p of rows) {
+        const m=p.s-center;
+        if (code==='A1') {
+          const s=a?m:-m;
+          if (s < -30 || s>144) continue;
+          let main = t.style.at(p.s).way==='619251068' ? p : p.next.find(n=>n.type.way==='619251068' || n.type.way==='platform/A1/'+(a?-24.4:innerA1(t)?19:43.2));
+          // b 向直達車的鄰線在兩段接縫少了 14 m，接到同一股兩端。
+          if (!main && !a && !innerA1(t) && s>=124 && s<=136) {
+            const prev = t.style.neighbors(center-122,t.style.crossSection(center-122)).find(n=>n.type.way==='619251068');
+            const next = t.style.neighbors(center-138,t.style.crossSection(center-138)).find(n=>n.type.way==='619251068');
+            if (prev && next) main=rail(t,p,prev.path,619251068,mix(prev.delta,next.delta,(s-122)/16),mix(prev.y,next.y,(s-122)/16),false);
+          }
+          if (!main) continue;
+          const off=distanceAt([[-30,7.2],[68,7.4],[100,7.1],[120,4.3],[144,0]],s);
+          const r=rail(t,p,'baggage',748971523,(main.delta??0)+(a?-1:1)*off,main.y,true);
+          open(p,r.delta,1);
+          if (s===-30) rememberStop(t,r,a?-1:1);
+          continue;
+        }
+        if (Math.abs(m)>250) continue;
+        const other=p.next.find(n=>!n.crossing30 && n.delta < -2);
+        if (!other) continue;
+        if (pair) {
+          const [own,far] = a ? pair : [pair[1],pair[0]];
+          for (const [base,[way,l,h,d]] of [[p,own],[other,far]]) {
+            const left=base===p?l:h, right=base===p?h:l;
+            if (m< -left || m>right) continue;
+            const offset=spread(m,left,right,d);
+            rail(t,p,'airport/'+way,way,(base.delta??0)+(base===p?offset:-offset),base.y,true);
+          }
+          continue;
+        }
+        // 林口原圖包 a 向沿內股，b 向沿外股；停靠班使用外股，通過班使用內股。
+        const onSide = t.style.at(e.s).way===(a?'447950990':'447950991');
+        const l=a?134:118, h=a?118:122, ol=a?120:118, oh=a?118:136;
+        if (m>=-l && m<=h) {
+          const d=spread(m,l,h,a?4.9:4.08,56);
+          const way=onSide ? (a?111203717:447950984) : (a?447950990:447950991);
+          rail(t,p,'airport/'+way,way,(onSide?-1:1)*d,p.y,true);
+        }
+        if (m>=-ol && m<=oh) {
+          const d=spread(m,ol,oh,a?4.08:4.9,56);
+          const way=a?447950984:447950990;
+          rail(t,p,'airport/'+way,way,other.delta+(a?1:-1)*d,other.y,true);
+        }
+      }
+    }
+  }
+  // 分層站只鋪同一層。古亭、東門、中正紀念堂、西門的對股屬另一條路線。
+  // 股心間距取兩向線形的垂直投影。部分圖資將同一層的兩個方向填成不同 layer。
+  const paired = {
+    'mrt-BR': { BR14: [[195696227,-14.11],[195696217,-14.13]] },
+    'ntdlrt-V': { V11: [[658195695,-8.42],[658195695,8.42]] },
+    'mrt-BL': { BL11: [[194585060,17.6],[194585049,-18.9]], BL13: [[198199171,-13.83],[198199183,-13.83]] },
+    'mrt-G': { G07: [[194235719,-13.21],[194235720,-13.21]], G08: [[197881290,-13.14],[194618316,-13.14]],
+      G09: [[23416670,18.55],[195135581,-17.76]], G10: [[23416669,23.5],[194618294,-23.5]], G12: [[198199196,-17.6],[198199171,18.9]] },
+    'mrt-O': { O05: [[194618312,-18.55],[194618310,17.76]], O06: [[197881277,16.91],[197881278,-18.73]] },
+    'mrt-R': { R07: [[197881268,16.91],[197881269,-18.73]], R08: [[194585059,-23.5],[194618337,23.5]] },
+    'krtc-KR': Object.fromEntries([17.6,17.1,15.1,14.9,14.2,16].map((d,i) => ['R'+(i+11), [[462002035,-d],[911443379,-d]]])),
+    'krtc-KO': {OT1: [[542835037,-15.7],[542835037,15.7]]}
+  };
+  function stationRails(t, rows) {
+    if (!/^(mrt|krtc|tymc|ntdlrt|ntalrt|tmrt|sanying)-/.test(t.id)) return;
+    const line = t.id.startsWith('mrt-O_') ? 'mrt-O' : t.id.slice(0,-2);
+    const a = t.id.endsWith('-a');
+    for (const e of [t.style.from,t.style.to]) {
+      const code = e?.spec?.code;
+      if (!code || code === 'O01' || (line === 'tymc-A' && code === 'A1')) continue;
+      const fill = paired[line]?.[code]?.[a ? 0 : 1];
+      const tunnel = t.kind(e.s) === 2;
+      const start = e === t.style.from;
+      const at = e.s + (start ? 6 : -6);
+      const tol = code === 'BL12' ? 2.2 : 1.3;
+      const peer = t.style.neighbors(at,t.style.crossSection(at)).filter(n => Math.abs(n.delta)>2.65 && Math.abs(n.y-t.at(at).y)<tol);
+      if (!fill && !peer.length) continue;
+      for (const p of rows) {
+        const kanding = line === 'ntdlrt-V' && code === 'V11';
+        const reach = (kanding ? (a?49:45) : e.cap + (tunnel ? 28 : 8)) - Math.abs(p.s-e.s);
+        if (reach < 0) continue;
+        const opposite = p.next.filter(n => !n.crossing30 && Math.abs(n.delta)>2.65 && Math.abs(n.y-p.y)<tol);
+        if (fill && !opposite.some(n=>Math.abs(n.delta-fill[1])<2)) {
+          const [way,d] = fill;
+          const path = kanding ? (a ? 'through' : '605463607/a') : peer.find(n=>Number(n.type.way)===way)?.path || 'platform/'+code+'/'+way;
+          opposite.push(rail(t,p,path,way,d,p.y,false));
+        }
+        // 部分線路首尾只收站心以內的鄰軌。沿月台的切線補到另一端。
+        if (!opposite.length && (p.s < 0 || p.s > t.length) && peer.length === 1 && !tails[code]) {
+          const n = peer[0];
+          opposite.push(rail(t,p,n.path,n.type.way,n.delta,p.y,false));
+        }
+        if (tunnel) for (const n of opposite) {
+          n.link30 = true;
+          open(p,n.delta,gate(reach/20));
+        }
+      }
+    }
+  }
+  // C23、C32 側線都在環狀線 b 向外側，保留真正接入的那一股。
+  const lightSiding = {
+    C23:[1102559189,973524783,[[-26,3.85],[24,4.37],[32,3.79],[44,0]]],
+    C32:[894570520,612234454,[[-24,10.76],[20,10.2],[28,8.21],[44,0]]]
+  };
+  function lightRails(t, rows) {
+    if (!t.id.startsWith('krtc-C-')) return;
+    const dir = t.id.endsWith('-a') ? 1 : -1;
+    for (const e of [t.style.from,t.style.to]) {
+      const spec = lightSiding[e?.spec?.code];
+      if (!spec) continue;
+      const [way,track,points] = spec, center = 2*Math.round(e.s/2);
+      for (const p of rows) {
+        const m = (p.s-center)*dir;
+        if (m<points[0][0] || m>points.at(-1)[0]) continue;
+        const main = dir < 0 ? p : p.next.find(n=>Number(n.type.way)===track);
+        if (!main) continue;
+        const n = rail(t,p,'spur/'+way,way,(main.delta??0)-dir*distanceAt(points,m),main.y,true);
+        if (m===points[0][0]) rememberStop(t,n,-dir);
+      }
+    }
+  }
+
+  // 南勢角北端中和機廠，兩向分別投影到本車站心與右側橫距。倒序由車擋至岔尖。
+  // 818786407 在 5295383271 接出站股，818786412 是其餘四股的共同引線。
+  // 圖資與原始影片見 docs/rail-third-metro.md，岔尖里程只有圖上精度。
+  const depot = [
+    [[-68, 6.19], [84, 10.07], [254, 12.18], [364, 0]],
+    [[-68, 13.71], [84, 16.69], [234, 16.66]],
+    [[-68, 21.23], [84, 23.30], [206, 22.64]],
+    [[-68, 28.76], [84, 29.91], [182, 27.11]],
+    [[-68, 36.28], [84, 36.52], [138, 34.25]],
+    [[-68, 43.81], [84, 43.14], [138, 34.25], [182, 27.11], [206, 22.64], [234, 16.66], [254, 12.18]]
+  ];
+  // 入站時反向斷面以出站股為基準。分洞車包到 300 m 已無鄰股，按共同站場的投影補齊。
+  const incomingGap = [[-68, 17.73], [0, 16.06], [84, 13.74], [138, 12.07],
+    [182, 10.57], [206, 9.53], [234, 8.27], [254, 7.36], [290, 5.83], [334, 3.92], [364, 3.35], [394, 3.54]];
+  function distanceAt(points, m) {
+    let i = 1;
+    while (i < points.length - 1 && m > points[i][0]) i++;
+    const [s, a] = points[i - 1], [e, b] = points[i];
+    return mix(a, b, gate((m - s) / (e - s)));
+  }
+  function zhonghe(t, rows) {
+    if (!t.id.startsWith('mrt-O_')) return;
+    const from = t.a.name === '南勢角';
+    if (!from && t.b.name !== '南勢角') return;
+    const sign = from ? 1 : -1, zero = from ? 0 : Math.round(t.length / 2) * 2;
+    // 圖上站心後 77.5／78.75 m 為兩股車擋。停車標 75.5 m，輕鬆模式容許
+    // 再前行 2.5 m，軌尾取下一格 80 m，保留鋼架及列車淨空。
+    const otherWay = from ? '197881974' : '24836707';
+    const near = zero + sign * 8;
+    const path = t.style.neighbors(near, t.style.crossSection(near)).find(n => n.type.way === otherWay)?.path;
+    if (from) {
+      const i = rows.findIndex(p => p.s >= -80);
+      rows.splice(0, i < 0 ? rows.length : i);
+    } else {
+      const i = rows.findIndex(p => p.s > zero + 80);
+      if (i >= 0) rows.length = i;
+    }
+    for (const p of rows) {
+      const m = sign * (p.s - zero);
+      if (m > 394) continue;
+      let other = p.next.find(n => n.type.way === otherWay);
+      if (m <= 78 || !from) {
+        if (other) other.link30 = true;
+        else other = rail(t, p, path ?? 'depot/main', otherWay, -distanceAt(incomingGap, m), p.y, false);
+        open(p, other.delta, gate((394 - m) / 28));
+      }
+      if (m === -80) {
+        rememberStop(t, {...p, type: t.style.at(p.s)}, -sign);
+        rememberStop(t, other, -sign);
+      }
+      const offset = from ? 0 : other.delta, y = from ? p.y : other.y;
+      let edge = offset;
+      for (let i = 0; i < depot.length; i++) {
+        const grid = depot[i];
+        if (m > grid.at(-1)[0]) continue;
+        const way = 818786407 + i, d = offset + sign * distanceAt(grid, m);
+        edge = d;
+        if (m < grid[0][0]) continue;
+        const n = rail(t, p, 'depot/' + way, way, d, y, true);
+        if (m === grid[0][0]) rememberStop(t, n, -sign);
+      }
+      open(p, edge, gate((394 - m) / 28));
+    }
+  }
+
+  // 只在實際盡頭所在的 128 m 切片放置車擋。分段重建時由該片重新建立，不會跨片複製。
+  const posts = new WeakMap();
+  function rememberStop(t, n, sign) {
+    posts.get(t)?.set(n.type.way, {n, sign});
+  }
+  function buffers(map, t) {
+    // 地下專站若直接使用實際軌道，站體不再重複鋪一組裝飾軌。
+    for (const e of [t.style.from,t.style.to]) {
+      const code = e?.spec?.code;
+      if (!code || t.kind(e.s) !== 2 || !/^(mrt|krtc|tymc)-/.test(t.id)) continue;
+      e.trackBuilt = !['O13','O02','O03','BL06'].includes(code) && !(t.id.startsWith('mrt-O_') && code === 'O13');
+    }
+    if (!/^(mrt-BR|mrt-R|krtc-C|tymc-A)-/.test(t.id) && !(t.id.startsWith('mrt-O_') && (t.a.name === '南勢角' || t.b.name === '南勢角'))
+      && !(t.id.startsWith('krtc-KO-') && [t.a.name, t.b.name].includes('衛武營'))) return;
+    const items = new Map(), set = map.set;
+    posts.set(t, items);
+    map.set = (k, group) => {
+      for (const [way, {n, sign}] of items) {
+        if (Math.floor(n.s / 128) !== k) continue;
+        const like = group.children.find(o => o.isMesh && !o.isInstancedMesh && o.material?.vertexColors && !o.material.map);
+        if (!like) continue;
+        const pos = [], colors = [], f = t.at(n.s + sign), b = t.at(n.s);
+        const len = Math.hypot(f.x-b.x, f.z-b.z), dx = (f.x-b.x)/len, dz = (f.z-b.z)/len;
+        const bar = (x, y, z, w, h, d, color, lean = 0) => {
+          const corners = [];
+          for (const i of [-1,1]) for (const j of [-1,1]) for (const l of [-1,1]) {
+            const m = z + l*d/2 + j*lean, r = x + i*w/2;
+            corners.push([n.x + dx*m - dz*r, n.y+y+j*h/2, n.z + dz*m + dx*r]);
+          }
+          for (const [a,b,c,e] of [[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]]) {
+            for (const i of [a,c,b,a,e,c]) { pos.push(...corners[i]); colors.push(...color); }
+          }
+        };
+        // 沿盡頭反退 1.45 m，將鋼架及斜撐放在仍有鋼軌的位置。
+        const spread = t.style.rubber ? .94 : .69;
+        for (const side of [-spread,spread]) {
+          bar(side,.39,-1.45,.16,1.04,.18,[.13,.14,.15]);
+          bar(side,.34,-.89,.15,.74,.18,[.12,.13,.14],-.51);
+        }
+        for (let i = 0; i < 6; i++) bar(-1+i*.4,.74,-1.59,.4,.31,.14,i%2 ? [.79,.75,.66] : [.66,.04,.025]);
+        const g = new like.geometry.constructor(), Attr = like.geometry.attributes.position.constructor;
+        g.setAttribute('position',new Attr(new Float32Array(pos),3));
+        g.setAttribute('color',new Attr(new Float32Array(colors),3));
+        g.computeVertexNormals();
+        const mesh = new like.constructor(g,like.material);
+        mesh.name = 'line-end';
+        mesh.userData.bufferWay = Number(way);
+        mesh.castShadow = mesh.receiveShadow = true;
+        group.add(mesh);
+      }
+      return set.call(map,k,group);
+    };
+  }
+
   function draw(t, rows) {
+    zhonghe(t, rows);
+    stationRails(t, rows);
+    lightRails(t, rows);
     tailRails(t, rows);
     platforms(t, rows);
+    airportRails(t, rows);
     if (rows.length) beitou(t, rows);
     const list = paths(t);
     if (!list.length || !rows.length) return;
@@ -740,6 +999,7 @@
           }
           if (!dist) {
             const spur = rail(t, p, path, way, d, main.y, true);
+            if (m === length) rememberStop(t, spur, behind ? -1 : 1);
             // 岔尖旁的護牆沿高架外緣走，避免穿過軌道。另一側還可能有渡線。
             if (airport) main.spurSide30 = spur.spurOuter30 = Math.sign(span);
           }
@@ -803,12 +1063,13 @@
         if (dist > 0) continue;
         // 每條鋼軌都落在相鄰兩股本身的軌面高程，避免高架兩股有坡度差時懸空。
         const ratio = mix(a, b, k);
-        rail(t, p, path, way, mix(base, d, ratio), mix(main2?.y ?? p.y, q.y, ratio), true);
+        const branch = rail(t, p, path, way, mix(base, d, ratio), mix(main2?.y ?? p.y, q.y, ratio), true);
+        if (way === 1226066664 && p.s === (t.id.endsWith('-a') ? lo : hi)) rememberStop(t,branch,t.id.endsWith('-a') ? -1 : 1);
         const side = Math.sign(d);
         p.inside30 = side;
         q.inside30 = -side;
       }
     }
   }
-  window.RideCrossovers = { lines, draw, opposite, paths, R22, tails };
+  window.RideCrossovers = { lines, draw, opposite, paths, R22, tails, buffers };
 })();

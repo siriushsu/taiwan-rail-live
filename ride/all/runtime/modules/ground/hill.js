@@ -77,6 +77,25 @@
     // 讓切坡也包住最外股。短站場之外仍由原本的地形與列車路徑決定。
     // 站外圖磚也可能在本車的路基載入前先建立，標出側線左右地形需要的格子。
     const yards = rails.yards = new Set();
+    // 三角線返回河岸時與正線接近垂直。取實際站場的世界座標細分格位。
+    const paths = (style?.forestYards || []).map(o => o.path);
+    // 折返站外的軌端可能超過車包路基取樣範圍，連同最後一個非整數斷面一起修坡。
+    for (const [platform, sign] of [[style?.from, -1], [style?.to, 1]]) {
+      const n = {374:77.367, 375:95.215, 377:44, 378:115.309}[platform?.spec?.code];
+      if (!n || !style.crossSection) continue;
+      const path = [];
+      for (let m = 0; m < n; m += 2) path.push(style.crossSection(platform.s + sign * m));
+      path.push(style.crossSection(platform.s + sign * n));
+      paths.push(path);
+    }
+    for (const path of paths) {
+      for(let i=1;i<path.length;i++){
+        const a=path[i-1], b=path[i];
+        add(a.x,a.z,a.y,b.x,b.z,b.y,false,true);
+        for(let x=Math.floor((a.x-30)/20);x<=(a.x+30)/20;x++)
+          for(let z=Math.floor((a.z-30)/20);z<=(a.z+30)/20;z++)yards.add(x+z*BLOCK);
+      }
+    }
     for (const [way, grid] of style?.forestRails || []) {
       let prev;
       for (let i = 1; i < grid.length; i++) {

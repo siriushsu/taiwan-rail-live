@@ -24,6 +24,7 @@ const SOURCES = [
   { sys: 'tra_sched', file: 'tra.json' },
   { sys: 'thsr_sched', file: 'thsr_track.json' },
   { sys: 'afr_sched', file: 'afr.json' },
+  { sys: 'tsc_sched', file: 'tsc.json' },
   { sys: 'mrt', file: 'trtc.json' },
   { sys: 'tymc', file: 'tymc.json' },
   { sys: 'ntdlrt', file: 'ntdlrt.json' },

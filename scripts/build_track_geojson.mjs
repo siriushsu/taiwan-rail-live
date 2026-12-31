@@ -35,6 +35,7 @@ const SOURCES = [
   { sys: 'tra_sched', label: '台鐵', file: 'tra.json' },
   { sys: 'thsr_sched', label: '高鐵', file: 'thsr_track.json' },
   { sys: 'afr_sched', label: '阿里山林鐵', file: 'afr.json' },
+  { sys: 'tsc_sched', label: '台糖五分車', file: 'tsc.json' },
   { sys: 'mrt', label: '台北捷運', file: 'trtc.json' },
   { sys: 'tymc', label: '桃園機捷', file: 'tymc.json' },
   { sys: 'ntdlrt', label: '淡海輕軌', file: 'ntdlrt.json' },

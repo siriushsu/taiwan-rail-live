@@ -77,7 +77,7 @@ const KEEP = 0.8;                                          // 定速：差每秒
 const SOFT = 0.48;           // 停住那一刻減速度這麼多以內，站著的人不會晃
 
 // 真把手（標準、實車）：照現在這一段煞下去會停在哪、該換到第幾段。煞車有多大力、車有多重，看車子的反應學，坐滿或下雨都對得上
-function createHint(vehicle, nb, tolerance, tilt) {
+function createHint(vehicle, nb, tilt) {
   const { brake: B, lengthM } = vehicle, rate = brakeRate(vehicle), piped = /auto|steam/.test(B.type), wait = B.buildS + (piped ? lengthM / 250 : 0) + 1;
   const up = piped ? B.buildS / 2.3 + 0.4 + lengthM / 220 : B.buildS, down = piped ? B.releaseS / 2.3 + 0.4 + lengthM / 100 : B.releaseS;
   let mass = vehicle.massT * 1.15, gain = 1, grip = 0, held = 0, was = 0, v = 0, m = 0, drag = 0, stopping = false, age = 1, hint = null;
@@ -112,7 +112,7 @@ function createHint(vehicle, nb, tolerance, tilt) {
 
   /** 回傳 { word, to, landing }：to 是該換到的段數。word：good fine later press ease soft（在停這一站）、keep harder enough（在減到某個速度）、null（還沒煞） */
   function judge(snap, brake) {
-    const { toStop: d, leg, safety, limit, phase } = snap, n = Math.round(brake * nb), kmh = v * 3.6, firm = Math.round(0.65 * nb);
+    const { toStop: d, leg, safety, limit, phase, tolerance } = snap, n = Math.round(brake * nb), kmh = v * 3.6, firm = Math.round(0.65 * nb);
     const { targetKind: kind, targetKmh, targetDist } = safety, legal = Math.min(safety.legalKmh, limit.now), over = kmh > Math.min(legal, safety.allowKmh ?? Infinity) + 0.5;
     // 前面有要先慢下來的地方：哪一段剛好來得及，還要全程不碰到保安的線。比停車點還遠的（終點站後面的路線盡頭）不算
     const goal = kind && kind !== 'stop' && !(leg.stops && d > -tolerance && targetDist > d) && kmh > targetKmh + (safety.system === 'code' ? 0 : 1) ? targetKmh / 3.6 : null;
@@ -167,12 +167,18 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
   const easy = assist === 'easy', own = assist === 'own', auto = easy || own;   // 輕鬆與上手：三顆鈕，車門、號訊、換向自動。上手的停車與速限自己顧
   // 只有兩顆踏板，機車拉的列車改成每一節同時煞、同時放，不必估氣走完整列車的時間，也煞得比較有力，不然進站要按住一兩分鐘；軔管的錶照樣會動
   const vehicle = auto && /auto|steam/.test(car.brake.type) ? { ...car, brake: { ...car.brake, type: 'ep', buildS: easy ? 2 : 1.4, releaseS: easy ? 2 : 1.2, gauge: true, serviceKmhs: Math.max(2.8, car.brake.serviceKmhs), emergencyKmhs: Math.max(3.6, car.brake.emergencyKmhs) } } : car, work = workOf(vehicle);
-  const tolerance = toleranceOf(vehicle, assist);
-  const reach = own || doorsOnPlatform(vehicle) ? tolerance : tolerance + 5;
+  // 股間踏階只有 4.8 m。兩側門框及彎道合計預留 1.2 m，超出時可繼續挪車。
+  const normal = toleranceOf(vehicle, assist), stepped = k => legs[k].dirId?.startsWith('afr-main-1-') && /^(獨立山|多林|十字路)$/.test(legs[k].to);
+  let tolerance, reach;
+  function limitsAt(k) {
+    tolerance = stepped(k) ? Math.min(normal, 1.8) : normal;
+    reach = own || doorsOnPlatform(vehicle) || stepped(k) ? tolerance : tolerance + 5;
+  }
+  limitsAt(from);
   for (const line of lines) line.safety = createSafety({ vehicle, track: line.track, assist, emit });
   const lineOf = (k) => lines.find((x) => k >= x.first && k <= x.last);
   const geo = legs.map((l, k) => ({ ...lineOf(k).track.legs[l.legIndex] }));
-  const hint = /^(standard|real)$/.test(assist) && createHint(vehicle, config.simple ? 20 : vehicle.notches?.brake || 7, tolerance, (m) => 0.93 * 9.81 * line.track.grade(m - vehicle.lengthM, m) / 1000);   // 單一滑桿一格是 5%
+  const hint = /^(standard|real)$/.test(assist) && createHint(vehicle, config.simple ? 20 : vehicle.notches?.brake || 7, (m) => 0.93 * 9.81 * line.track.grade(m - vehicle.lengthM, m) / 1000);   // 單一滑桿一格是 5%
   const comfort = vehicle.free && !vehicle.roam ? null : createComfort({ emit });   // 雪橇沒有乘客
   const tempo = createPace({ legs, trackOf: (k) => lineOf(k).track, vehicle });
   const flips = (k) => !!legs[k].reverse !== !!legs[k - 1].reverse;
@@ -216,7 +222,7 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
   const show = /^(easy|own)$/.test(assist) && config.mode !== 'lesson', brief = () => show && arrived && phase === 'dwell' && !blocked();   // 起點站等開車、前面不通都照舊
   const parked = () => phase === 'stopped' && legs[cur].stops && !legs[cur].turn && rest >= SETTLE && Math.abs(toStop()) <= reach;
   // 任務開到底了，只是沒停進範圍：停著不動幾秒就照停的位置結算，不用再挪。差更多的（score.js 也不算有停到）還沒到站；等紅燈的不算
-  const settled = () => final() && phase === 'stopped' && legs[cur].stops && !legs[cur].turn && rest >= SETTLE + NUDGE && toStop() <= Math.max(tolerance * 10, 15) && !(snap?.red && snap.red.dist <= toStop());
+  const settled = () => final() && !stepped(cur) && phase === 'stopped' && legs[cur].stops && !legs[cur].turn && rest >= SETTLE + NUDGE && toStop() <= Math.max(tolerance * 10, 15) && !(snap?.red && snap.red.dist <= toStop());
   // 現在輪到司機做的那一件
   function todo() {
     if (auto) return null;
@@ -247,6 +253,7 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
     s = ahead(s, k);
     if (flips(k)) { train = make(k); odo = 0; }
     cur = k;
+    limitsAt(k);
     if (roam && !arrived) postpone(k, t);
     started = arrived = hasty = false;
     late = null;
@@ -588,7 +595,7 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
   }
 
   return {
-    tolerance, reach, opens: work.open, frame,
+    get tolerance() { return tolerance; }, get reach() { return reach; }, opens: work.open, frame,
     get snap() { return snap; },
     get time() { return t; },
     /** 車窗頁上車或換好段。leg 是它量到的站間長度與停車點 */

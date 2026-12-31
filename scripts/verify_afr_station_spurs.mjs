@@ -71,7 +71,7 @@ function testGround(t,mode) {
 }
 
 const routes = fs.readFileSync(new URL('../ride/all/routes.js',import.meta.url),'utf8');
-let views=0, sections=0, tips=0, count=0;
+let views=0, sections=0, tips=0, count=0, yardEdges=0, yardCount=0, tailCount=0;
 for (const [id,rows] of Object.entries(branches)) {
   const track = data(id), car = trio(id)[0].v;
   if(id.startsWith('afr-zhushan-'))assert.equal(track.stations.find(s=>s.code==='381').side,id.endsWith('-a')?'left':'right');
@@ -121,8 +121,64 @@ for (const [id,rows] of Object.entries(branches)) {
     for(let i=0;i<track.legs.length;i++) {
       const t=p.trip(i);
       const parts=rows.filter(([,points]) => points.at(-1)[0]>=t.a.s-250 && points[0][0]<=t.b.s+250);
-      if(!parts.length)continue;
+      // 三角線可在同一里程有多個不同位置，沿各自的平面折線量測。
+      const yards=t.style.forestYards||[];
+      for(const [stop,deck,m]of [[t.a,t.style.from,0],[t.b,t.style.to,t.length]]) {
+        const expected={'361':28,'363':10,'370':3,'372':1,'376':2}[stop.code], label=[id,mode,i,stop.name].join(' ');
+        if(expected)assert.equal(yards.length,expected,label+' 庫線或三角線短少');
+        if(stop.code==='376') {
+          assert.equal(t.style.at(m).way,'746106063',label+' 應停中股');
+          assert.equal(deck.side,id.endsWith('-a')?-1:1,label+' 木月台側別');
+        }
+        if(stop.code==='377') {
+          assert.equal(deck.side,m?-1:1,label+' 谷側開門');
+          assert(t.style.forestRails.some(([way])=>way==='shenmu-2'),label+' 缺會車股');
+        }
+        if(stop.code==='379')assert(t.style.forestRails.some(([way])=>way===1137994871),label+' 缺第三股');
+      }
+      if(!parts.length&&!yards.length)continue;
       const {list,draw}=await p.build(t,{rails:true});
+      // 辦客線是否真的落到盡頭，兩端皆為折返站的同一個站間也要分開檢查。
+      for(const [stop,m,sign]of [[t.a,0,-1],[t.b,t.length,1]]) {
+        const terminal={
+          374:[77.367,229154.2082,2602063.9815],
+          375:[95.215,228492.1476,2601194.248],
+          377:[44],
+          378:[115.309,229929.6122,2600710.2885]
+        }[stop.code];
+        if(!terminal)continue;
+        const [length,E,N]=terminal, s=m+sign*length, label=[mode,id,i,stop.name].join(' ');
+        const [e,n]=t.position(s), a=t.style.crossSection(s);
+        if(E)assert(Math.hypot(e-E,n-N)<.001,label+' 站尾偏離接點');
+        if(stop.code==='378') {
+          const depot=yards.filter(row=>row.way===462911102||row.way===1138466095);
+          assert.equal(depot.length,2,label+' 缺直股或側股');
+          for(const {path}of depot)assert(Math.hypot(path[0].x-a.x,path[0].z-a.z)<.001,label+' 庫線未接合');
+          assert.equal(yards.filter(row=>row.lastStop).length,5,label+' 車庫止衝擋數異常');
+        }
+        draw(m);
+        const distance=vertices(list);
+        for(const x of [-.449,-.381,.381,.449]){
+          const dev=distance(a.x+a.cs*x,a.y+.002,a.z-a.sn*x);
+          assert(dev<.012,label+' 辦客股軌端缺口 '+dev);
+          tailCount++;
+        }
+      }
+      const samples=new Map();
+      for(const {way,path}of yards) {
+        assert(path.length>1,id+' '+way+' 缺站場股道');
+        for(const a of path) {
+          const q=Math.min(t.length,Math.round(Math.max(0,Math.min(t.length,a.s))/200)*200);
+          if(!samples.has(q)){draw(q);samples.set(q,vertices(list))}
+          const distance=samples.get(q);
+          for(const x of [-.449,-.381,.381,.449]) {
+            const dev=distance(a.x+a.cs*x,a.y+.002,a.z-a.sn*x);
+            assert(dev<.012,[id,mode,i,way,a.s,'庫線或三角線軌頂缺口',dev].join(' '));
+            yardCount++;
+          }
+        }
+        yardEdges++;
+      }
       for(const [way,points,from,to] of parts) {
         const knots=points.map(([s,d])=>[grid(s,t),d]);
         const lo=knots[0][0],hi=knots.at(-1)[0];
@@ -168,4 +224,4 @@ for (const [id,rows] of Object.entries(branches)) {
     }
   }
 }
-console.log({views,sections,tips,count});
+console.log({views,sections,tips,count,yardEdges,yardCount,tailCount});

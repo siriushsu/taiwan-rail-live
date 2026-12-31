@@ -85,7 +85,7 @@ const ORDER = [/trip\.install\(/, /if \(q\.has\('drive'\)\) (?:\{\s*)?await scri
 for (const file of ['view.js', 'all/view.js', 'tra/view.js']) {
   const text = read(file), at = (file === 'view.js' ? [ORDER[1], ORDER[3]] : ORDER).map(r => text.search(r));
   // at：從半路接手。其餘兩支本來就收 at，或由行程給起點。guestStops：借別條線的車來開，停車點與開哪幾扇門由遊戲給，只有捷運用得到
-  if (!text.includes(`...(input.has('drive') ? ['drive',${file === 'tra/view.js' ? '' : "'guestStops',"}'unit'${file === 'view.js' ? ",'at'" : ''}] : [])`)) missing.push(`${file}  網址白名單沒有 drive`);
+  if (!text.includes(`...(input.has('drive') ? ['drive',${file === 'tra/view.js' ? '' : file === 'all/view.js' ? "'a9Through','guestStops'," : "'guestStops',"}'unit'${file === 'view.js' ? ",'at'" : file === 'all/view.js' ? ",'forestHead'" : ''}] : [])`)) missing.push(`${file}  網址白名單沒有 drive`);
   if (at.some((x, i) => x < 0 || x < at[i - 1])) missing.push(`${file}  drive.js 沒載，或順序不對`);
 }
 

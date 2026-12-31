@@ -67,13 +67,20 @@ export function createStopCue(host, { assist, tolerance, opens, scene, flip, wor
 
   return {
     update(snap) {
+      tolerance = snap.tolerance ?? tolerance;
       const now = judge(snap), away = document.documentElement.dataset.arrive === 'cam';
       // 軌道上的記號：從很遠就立著，開門才收；實車的停車標一直都在
       const real = assist === 'real', { leg, toStop } = snap, stand = leg.stops && !away && (real || /^(running|stopped)$/.test(snap.phase));
       if (count++ % 12 === 0) edge = root.hidden ? 0 : root.getBoundingClientRect().bottom;   // 軌道上的牌子要在這張卡片下面才看得到
-      scene?.stopmark?.(stand ? { dist: toStop, edge, tol: tolerance, hit: now?.state === 'parked' || (leg.turn ? toStop : Math.abs(toStop)) <= tolerance, text: t('sc.sign'), real, side: snap.doorSide } : null);
+      const hit = now?.state === 'parked' || (leg.turn ? toStop : Math.abs(toStop)) <= tolerance;
+      scene?.stopmark?.(stand ? { dist: toStop, edge, tol: tolerance, hit, text: t('sc.sign'), real, side: snap.doorSide } : null);
 
-      hide(root, !now || away);
+      // 白線進入車頭下方時，關閉提示的實車也保留尺，僅標車頭相對位置。
+      const only = real && !snap.coached && !now && stand && snap.phase === 'running' && Math.abs(toStop) <= 20 && !(snap.red && snap.red.dist < toStop - (snap.reach ?? tolerance) && toStop > 0);
+      hide(root, !(now || only) || away);
+      data('hit', hit ? '1' : '');
+      data('only', only ? '1' : '');
+      if (only) { q.ruler.hidden = false; ruler({ dist: toStop, landing: null }); }
       if (!now) { told = ''; return; }
       const ended = /^(parked|near|short|over)$/.test(now.state), off = Math.abs(now.dist);
       data('state', now.state);

@@ -58,7 +58,7 @@ export function createLandscapeXmas(api,{data = null} = {}) {
  const seg = (a,b,hw,rail,z = null) => ({a,b,hw,rail,z,x0:Math.min(a[0],b[0]),y0:Math.min(a[1],b[1]),x1:Math.max(a[0],b[0]),y1:Math.max(a[1],b[1])});
  function footprintsOf(id) {
   let f = footprints.get(id);if (f) return f.then ? null : f;
-  const v = api.tiles.get(id)?.vf?.j,get = name => !data ? Promise.resolve(null) : fetch(data + id + '/' + name + '.json' + (v ? '?v=' + v : '')).then(r => r.ok ? r.json() : null).catch(() => null);
+  const v = api.tiles.get(id)?.vf?.j,get = name => !data ? Promise.resolve(null) : fetch(api.tileUrl(id) + name + '.json' + (v ? '?v=' + v : '')).then(r => r.ok ? r.json() : null).catch(() => null);
   f = Promise.all([get('buildings'),get('roads'),get('rails')]).then(([bj,rd,rl]) => {
    const b = (Array.isArray(bj) ? bj : []).flatMap(x => {const ring = x?.rings?.[0];if (!ring || ring.length < 3) return [];
     const xs = ring.map(p => p[0]),ys = ring.map(p => p[1]);return [{ring,x0:Math.min(...xs),y0:Math.min(...ys),x1:Math.max(...xs),y1:Math.max(...ys)}];});

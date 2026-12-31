@@ -249,12 +249,12 @@ export function createBlocks(track, services = [], { opposite = [], run = null, 
     }
   }
 
-  // 挑戰才預告：那班車的車頭什麼時候到得了 m
+  // 估那班車的車頭何時到 m，供報站估算等候時間。只有挑戰模式顯示倒數。
   function reaches(x, m) {
     const l = x.legs.slice(x.i).find((q) => (at[q.to] - m) * x.way >= 0) ?? x.legs.at(-1);
     return l.t0 + (l.t1 - l.t0) * Math.min(1, Math.max(0, (m - at[l.from]) / (at[l.to] - at[l.from]))) + x.late;
   }
-  const left = (t, until) => (run?.duty ? { left: Math.max(5, until - t) } : null);
+  const left = (t, until) => ({ clearAt: until, ...(run?.duty && { left: Math.max(5, until - t) }) });
   function redFor(p, i, t) {
     if (p.kind === 'end') return { why: 'end' };
     const to = posts[i + 1]?.m ?? p.m + 1500, s = sections.find((q) => q.post === p);
@@ -282,7 +282,7 @@ export function createBlocks(track, services = [], { opposite = [], run = null, 
       if (p.m > me + VIEW || p.m > beyond?.stop) continue;
       const red = redFor(p, i, t);
       const aspect = red ? 'red' : next?.aspect !== 'red' ? 'green' : /meet|overtake/.test(next.why) ? 'double' : 'yellow';
-      next = { m: p.m, aspect, kmh: KMH[aspect], name: p.name, kind: p.kind, wayside: p.wayside, why: red?.why ?? null, who: red?.who ?? null, ...(red?.left && { left: red.left }) };
+      next = { m: p.m, aspect, kmh: KMH[aspect], name: p.name, kind: p.kind, wayside: p.wayside, why: red?.why ?? null, who: red?.who ?? null, ...(red?.left && { left: red.left }), ...(red?.clearAt && { clearAt: red.clearAt }) };
       list.push(next);
     }
     return list.reverse();

@@ -37,6 +37,9 @@
 .sc-path { position: absolute; top: calc(50% - 2px); height: 4px; background: repeating-linear-gradient(90deg, var(--land) 0 7px, #0000 7px 12px); }
 .sc-land { position: absolute; top: -5px; bottom: -5px; width: 7px; margin-left: -3.5px; border-radius: 4px; background: var(--land); box-shadow: 0 0 0 2px var(--dc-paper); transition: left .12s linear; }
 .sc { --land: #a3641a; }
+.sc[data-only="1"] :is(.sc-top, .sc-will) { display: none; }
+.sc[data-hit="1"] .sc-ruler { box-shadow: 0 0 0 3px #1b8448; }
+.sc[data-hit="1"] .sc-nose { border-left-color: #fff; filter: drop-shadow(0 0 2px #14663a); }
 .sc[data-state=good] { --land: #14663a; }
 .sc[data-state=now] .sc-ruler { background: rgba(255, 255, 255, .35); }
 .sc-will { font-size: calc(clamp(13px, var(--w) * .034, 16px) * var(--ui)); font-weight: 700; line-height: 1.3; text-align: center; }

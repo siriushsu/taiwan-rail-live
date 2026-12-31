@@ -1,6 +1,6 @@
 // 開到一半畫面不見了（手機記憶體不夠、切去別的 App 太久、不小心關掉）：一路把現在的樣子存在這台裝置上，下次打開從原地接著開。
 // 一份 { result, meta 停好的站要記的成績, config 這趟的設定, run 現在的樣子, url 那時的網址, at 最後存的時間,
-//   how 存的時候 'on' 正在開、'hidden' 在背景、'left' 正在離開這一頁, tries 接了幾次都沒有往前開 }。舊版只有前兩項。
+//   how 存的時候 'loading' 選好載入中、'on' 正在開、'hidden' 在背景、'left' 離開網頁、'reload' 程式或 App 重載, tries 接了幾次都沒有往前開 }。舊版只有前兩項。
 const KEY = 'railisland.drive.draft', LOCK = 'railisland.drive', WAIT = 800;
 const KEEP = 12 * 36e5, FRESH = 10 * 6e4, EVERY = 2;       // 留多久、多久以內不用問就接、每幾秒存一次
 
@@ -17,14 +17,19 @@ export async function take() {
   if (!await claim()) return null;
   try { return now = JSON.parse(localStorage.getItem(KEY)); } catch { return null; }
 }
+/** 有沒有留下還沒開完的一趟，不佔鎖 */
+export const left = () => { try { return !!localStorage.getItem(KEY); } catch { return false; } };
 /** 這一趟最後存的那一份 */
 export const last = () => now;
 /** 剛剛才不見的 */
 export const fresh = ({ at }) => Date.now() - at < FRESH;
 /** 能不能從原地接：'go' 直接接、'ask' 先問一聲、null 不行。named：網址指名要開哪一班 */
-export function offer({ config, run, url, at, tries = 0 }, named) {
+export function offer({ config, run, url, at, how, tries = 0 }, named) {
   if (!config || !run || !(Date.now() - at < KEEP)) return null;
-  return fresh({ at }) && tries < 2 && (url === location.search || !named) ? 'go' : 'ask';
+  // 重新整理與按上一頁都會收到 pagehide。以外框的導覽類型區別，重開同一個網址仍要先問。
+  const same = url === location.search;
+  const refresh = how === 'left' && same && globalThis.top?.performance?.getEntriesByType?.('navigation')[0]?.type === 'reload';
+  return (how !== 'left' || refresh) && fresh({ at }) && tries < 2 && (same || !named) ? 'go' : 'ask';
 }
 
 /** 要接了：先記一次，載入到一半又不見的話，下次就會先問 */

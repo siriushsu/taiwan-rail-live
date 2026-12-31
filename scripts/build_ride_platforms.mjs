@@ -16,6 +16,7 @@ import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {joined} from '../ride/tra/runtime/trip/station-tracks.mjs';
 import {loadCab, loadPlatforms, neighbors, project, readJoints, readMapYards, readYards, tm2, variants} from './lib/ride-map-yards.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), SRC = path.join(ROOT, 'scripts/ride_platforms.json'), OUT = path.join(ROOT, 'ride/tra/runtime/modules/stopping/stops90-data.js');
@@ -82,15 +83,37 @@ const beside = new Map(); if (!trim) for (const {line, i, ends} of legs) if (!en
 const after = name => name.replace(/\d+$/, n => +n + 1), spots = new Map();
 for (const {line, i, ends} of legs) plan(line, i, routes, ends).forEach((p, k) => {
   const J = k ? ends.tail : ends.head; if (!J && joints[k ? `${line}/${i}>` : `>${line}/${i}`]) return;   // 起訖站一定走共用路徑
+  if (joined[J?.key]) return;   // 停別座月台的直通車，長度寫在 station-tracks.mjs
   const from = J?.key.split('>')[0], key = !k && from ? after(from) : line + '/' + (i + k); (spots.get(key) ?? spots.set(key, []).get(key)).push({p, J});
 });
 const cover = (a, b) => a && b ? Math.max(0, Math.min(a[1], b[1]) - Math.max(a[0], b[0])) : 0;
 // 這一側最長能畫到哪裡。站中心旁邊馬上被股道擠掉的那一頭，照站模原本的長度
 const span = (p, side, need) => { let best = null; for (const front of [REACH, p.front]) for (const back of [REACH, p.back]) { const w = p.widths({side, front, back}); if (w.center < 1 || w.count < 6) continue; const r = [w.from - p.s, w.to - p.s, w.center]; if (!best || cover(r, need) > cover(best, need) + 1) best = r; } return best; };
 // 停車的地方離站點超過 FAR 時月台會跟著搬（feed.mjs）。沿線最多搬到哪裡還放得下，超過的主程式會報錯、整頁打不開
-const room = (list, side) => [-1, 1].map(way => { let d = 0; while (d < 500 && list.every(({p, J}) => { const w = p.widths({side: J ? p.side : side, s: p.s + way * (d + 2), back: 20, front: 20}); return w.center >= 1.2 && w.count >= 6; })) d += 2; return way * d; });
+// 先用站心前後各 20 m 搜尋，再以整座月台覆核兩個邊界。林內南下的站前岔區
+// 距中心超過 20 m，緩收月台邊時仍會影響中心淨寬，不能只量中間這一小段。
+const room = (list, side, [back, front]) => [-1, 1].map(way => {
+  const fits = (d, b, f) => list.every(({p, J}) => {
+    const w = p.widths({side: J ? p.side : side, s: p.s + way * d, back: b, front: f});
+    return w.center >= 1.2 && w.count >= 6;
+  });
+  let d = 0;
+  while (d < 500 && fits(d + 2, 20, 20)) d += 2;
+  while (d && !fits(d, back, front)) d -= 2;
+  return way * d;
+});
 // 平交道不能被月台壓住：退到離路中心 ROAD 公尺（路面寬 6，再留遮斷機）。位置用遊戲線路資料裡整理過的那一份
 const ROAD = 8, roads = (id, k) => { const {stations, crossings} = track(id); return crossings.map(c => c.m - stations[k].m); }, tracks = new Map(), track = id => tracks.get(id) ?? tracks.set(id, JSON.parse(fs.readFileSync(`${ROOT}/drive/data/track/${id}.json`, 'utf8'))).get(id);
+// 兩方向的基隆月台曾分別是 308、218 m。交通部 105 年交通年鑑第三篇
+// 基隆車站都市更新計畫列 250 m。沿用原南下模型的中心，北上反向投影。端點為模擬值。
+// 北新竹內灣線、林邊按現有圖徵 229997898、530977656 的同側範圍
+// 恢復前次建模被截去的一端。仍須逐一通過岔區與平交道淨空檢查。
+const observed = new Map([
+  ['tra-west-north-a/0', [-203, 47]],
+  ['tra-west-north-b/36', [-47, 203]],
+  ['tra-neiwan-b/11', [-73, 92]],
+  ['tra-pingtung-b/3', [-152, 105]],
+]);
 const done = new Map(), notes = [];
 for (const [key, list] of spots) {
   const [id, k] = key.split('/'), row = src.lines[id][k], own = list[0].p, need = [row.train[0] - SPARE, row.train[1] + SPARE];
@@ -100,9 +123,10 @@ for (const [key, list] of spots) {
   if (flip) notes.push(`換側 ${key} ${row.name} ${own.side > 0 ? '右→左' : '左→右'}（way ${there[4]}）`);
   const base = real ? [real[1], real[2]] : own.fill ? [0, 0] : [-own.back, own.front]; let lo = Math.max(-REACH, Math.min(base[0], need[0])), hi = Math.min(REACH, Math.max(base[1], need[1]));
   if (trim) [lo, hi] = [-data[id].pf[k][0], data[id].pf[k][1]];
+  if (observed.has(key)) [lo, hi] = observed.get(key);
   for (const {p, J} of list) { const want = {side: J ? p.side : side, back: -lo, front: hi}, w = trim && p.widths(want), r = trim ? w.center >= 1 && w.count >= 6 ? [w.from - p.s, w.to - p.s] : null : span(p, want.side, need); if (!r) { notes.push(`畫不下 ${key} ${row.name}${J ? ' ' + J.key : ''}`); continue; } lo = Math.max(lo, r[0]); hi = Math.min(hi, r[1]); }
   for (const m of roads(id, k)) if (m < 0) lo = Math.max(lo, m + ROAD); else hi = Math.min(hi, m - ROAD);
-  const pf = [Math.floor(-lo + .01), Math.floor(hi + .01)], short = [Math.round(-need[0] - pf[0]), Math.round(need[1] - pf[1])].map(x => Math.max(0, x)); done.set(key, {pf, side: flip ? side : 0, real: !!real, room: trim && room(list, side)});
+  const pf = [Math.floor(-lo + .01), Math.floor(hi + .01)], short = [Math.round(-need[0] - pf[0]), Math.round(need[1] - pf[1])].map(x => Math.max(0, x)); done.set(key, {pf, side: flip ? side : 0, real: !!real, room: trim && room(list, side, pf)});
   if (short[0] + short[1]) notes.push(`${key} ${row.name} 月台 −${pf[0]}～${pf[1]}，最長 ${row.train[2]} m 的車：後面少 ${short[0]}、前面少 ${short[1]}`);
 }
 for (const [key, {as}] of Object.entries(joints)) if (as && key[0] === '>') done.set(key.slice(1), done.get(after(as.split('>')[0])));
@@ -115,5 +139,5 @@ for (const id of cab.ids) {
 }
 const text = old.slice(0, head) + JSON.stringify(data) + (/;\s*$/.exec(old)?.[0] ?? '');
 if (args.includes('--list')) console.log(notes.join('\n'));
-const real = [...done.values()].filter(v => v.real).length; console.log(`${done.size} 站次，OpenStreetMap 有真月台 ${real}，換側 ${[...done.values()].filter(v => v.side).length}，被股道夾到比最長的車短 ${notes.filter(n => n.includes('後面少')).length}`);
+const real = [...done.values()].filter(v => v.real).length; console.log(`${done.size} 站次，OpenStreetMap 有真月台 ${real}，換側 ${[...done.values()].filter(v => v.side).length}，站心置中加雙端預留的不足站次 ${notes.filter(n => n.includes('後面少')).length}`);
 if (args.includes('--check')) { const same = text === old; console.log(same ? '每一座都畫得出來' : '有月台畫不出來，請照檔首三步重跑'); process.exitCode = same ? 0 : 1; } else if (!args.includes('--list')) fs.writeFileSync(OUT, text);

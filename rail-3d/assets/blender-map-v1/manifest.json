@@ -6540,6 +6540,204 @@
         "engineeringDimensionsM": null
       },
       "appearance": "blender-map-lod"
+    },
+    "tscdiema": {
+      "file": "tscdiema.bin",
+      "sha256": "537714f9d226e4e017c75ad0ae10dbf99967a1db635f5446ee328374aa094187",
+      "byteLength": 954840,
+      "vertexCount": 23871,
+      "min": [
+        -3.0889604091644287,
+        -0.9800000190734863,
+        0.0
+      ],
+      "max": [
+        3.0889604091644287,
+        0.9800000190734863,
+        2.869999885559082
+      ],
+      "source": {
+        "generator": "prototypes/tiny-trains/blender/tw-v2/tw_sugar.py",
+        "rawSha256": "1ed6dd41efaf6d5a8c425262cd4d2f9ddff7f7dd1710b4b47374ca5012806413",
+        "engineeringDimensionsM": null
+      },
+      "appearance": "blender-map-lod"
+    },
+    "tschitachi": {
+      "file": "tschitachi.bin",
+      "sha256": "f0b50645a23f4dcd85eb947761af77a3cd1b75012d4de1bdfe265f0d769aa8a1",
+      "byteLength": 955800,
+      "vertexCount": 23895,
+      "min": [
+        -3.058960437774658,
+        -0.9800000190734863,
+        0.0
+      ],
+      "max": [
+        3.058960437774658,
+        0.9800000190734863,
+        3.0450000762939453
+      ],
+      "source": {
+        "generator": "prototypes/tiny-trains/blender/tw-v2/tw_sugar.py",
+        "rawSha256": "aff1072b60f7ce52d9c878129cf5f2cc1e16b59b966f68b6750f5f0424c4b193",
+        "engineeringDimensionsM": null
+      },
+      "appearance": "blender-map-lod"
+    },
+    "tscvictory": {
+      "file": "tscvictory.bin",
+      "sha256": "bfde584ae92b0f46e9d5161947d52b8879128a48fdd75d84fd84fd5d78402e65",
+      "byteLength": 954960,
+      "vertexCount": 23874,
+      "min": [
+        -4.6089606285095215,
+        -1.1549999713897705,
+        0.0
+      ],
+      "max": [
+        4.6089606285095215,
+        1.1549999713897705,
+        3.2946383953094482
+      ],
+      "source": {
+        "generator": "prototypes/tiny-trains/blender/tw-v2/tw_sugar.py",
+        "rawSha256": "6d76e74176d01e867937e039844790e91bdf1effdb4df8c2e6314565861ac634",
+        "engineeringDimensionsM": null
+      },
+      "appearance": "blender-map-lod"
+    },
+    "tscopen": {
+      "file": "tscopen.bin",
+      "sha256": "f091caa1dbbf8de6d22bc85b2dc9a4aac33cdb645655364b5dca0d10bf4a283a",
+      "byteLength": 950760,
+      "vertexCount": 23769,
+      "min": [
+        -2.828960418701172,
+        -1.0299999713897705,
+        0.0
+      ],
+      "max": [
+        2.828960418701172,
+        1.0299999713897705,
+        2.450000047683716
+      ],
+      "source": {
+        "generator": "prototypes/tiny-trains/blender/tw-v2/tw_sugar.py",
+        "rawSha256": "9d27b571f83690596f39130441c70d67ffe28dd2b266969b933bfc0a80764cb0",
+        "engineeringDimensionsM": null
+      },
+      "appearance": "blender-map-lod"
+    },
+    "tsccream": {
+      "file": "tsccream.bin",
+      "sha256": "777ceadc1adc79a68a2806c93633a1f8560a92a62f89eafdfe2d1cce9dd01a7c",
+      "byteLength": 959880,
+      "vertexCount": 23997,
+      "min": [
+        -2.828960418701172,
+        -1.0299999713897705,
+        0.0
+      ],
+      "max": [
+        2.828960418701172,
+        1.0299999713897705,
+        2.4700000286102295
+      ],
+      "source": {
+        "generator": "prototypes/tiny-trains/blender/tw-v2/tw_sugar.py",
+        "rawSha256": "162b6462ce3ed57d1706c87dc9068e0baa0dff4e28218512572ee3ea4a52ba10",
+        "engineeringDimensionsM": null
+      },
+      "appearance": "blender-map-lod"
+    },
+    "tscdiemaw": {
+      "file": "tscdiemaw.bin",
+      "sha256": "16e510631838df9e7bb1bfecad6cfbb52aeed2189a10a443a7ab2291a46564a9",
+      "byteLength": 954240,
+      "vertexCount": 23856,
+      "min": [
+        -3.0889604091644287,
+        -0.9800000190734863,
+        0.0
+      ],
+      "max": [
+        3.0889604091644287,
+        0.9800000190734863,
+        2.869999885559082
+      ],
+      "source": {
+        "generator": "prototypes/tiny-trains/blender/tw-v2/tw_sugar.py",
+        "rawSha256": "c7743d6f97c83df1f4be3457cf6b082e4ecdcc95d0f86b65ace12b190f602b51",
+        "engineeringDimensionsM": null
+      },
+      "appearance": "blender-map-lod"
+    },
+    "tschitachiq": {
+      "file": "tschitachiq.bin",
+      "sha256": "94fc373f6fdf1ab716d778482739c62e34e29d8bc6ef67f08be08fc899285e69",
+      "byteLength": 955440,
+      "vertexCount": 23886,
+      "min": [
+        -3.058960437774658,
+        -0.9800000190734863,
+        0.0
+      ],
+      "max": [
+        3.058960437774658,
+        0.9800000190734863,
+        3.0450000762939453
+      ],
+      "source": {
+        "generator": "prototypes/tiny-trains/blender/tw-v2/tw_sugar.py",
+        "rawSha256": "769b82e752c79600bb5634d6caa639d3583238f47b2d2d9d02da40b52a5019e8",
+        "engineeringDimensionsM": null
+      },
+      "appearance": "blender-map-lod"
+    },
+    "tscwhite": {
+      "file": "tscwhite.bin",
+      "sha256": "a24353ed43c76d5133fc2b6fb75d4bc07915b4b7bca9303b444a7a8dd69c8ec5",
+      "byteLength": 959640,
+      "vertexCount": 23991,
+      "min": [
+        -2.828960418701172,
+        -1.0299999713897705,
+        0.0
+      ],
+      "max": [
+        2.828960418701172,
+        1.0299999713897705,
+        2.369999885559082
+      ],
+      "source": {
+        "generator": "prototypes/tiny-trains/blender/tw-v2/tw_sugar.py",
+        "rawSha256": "fdb55e8733438515056b8566f5abfb23e90a9ae08e94d749c12c4305085974ac",
+        "engineeringDimensionsM": null
+      },
+      "appearance": "blender-map-lod"
+    },
+    "tscgreen": {
+      "file": "tscgreen.bin",
+      "sha256": "37e102cacadec8931913f365bdfa71c9b9cba3afcc0152da94d04b624e63499a",
+      "byteLength": 957480,
+      "vertexCount": 23937,
+      "min": [
+        -2.828960418701172,
+        -1.0299999713897705,
+        0.0
+      ],
+      "max": [
+        2.828960418701172,
+        1.0299999713897705,
+        2.569999933242798
+      ],
+      "source": {
+        "generator": "prototypes/tiny-trains/blender/tw-v2/tw_sugar.py",
+        "rawSha256": "9b7398ec7644726822c080b19beae9f922b8d29ae20bbab1bd9b3f8175c20051",
+        "engineeringDimensionsM": null
+      },
+      "appearance": "blender-map-lod"
     }
   }
 }

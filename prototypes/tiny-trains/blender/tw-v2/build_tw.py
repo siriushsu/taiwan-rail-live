@@ -13,6 +13,7 @@ import tw_steam  # 蒸汽機車三款同上
 import tw_extra  # 11/09 補進車庫的 12 款同上
 import tw_ck101  # 懸賞兌換品 CK101 同上
 import tw_freight  # 台鐵貨車六種同上
+import tw_sugar  # 台糖五分車：只給地圖用，不進車庫
 args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else list(S)
 refs={m['id']:m for m in json.load(open(OUT/'catalog-source.json'))};results=[]
 for id in args:

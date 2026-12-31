@@ -170,6 +170,73 @@
         "ko": "두리산"
       }
     },
+    "tsc_sched": {
+      "溪湖": {
+        "en": "Xihu",
+        "ja": "渓湖",
+        "ko": "시후"
+      },
+      "草埔": {
+        "en": "Caopu",
+        "ja": "草埔",
+        "ko": "차오푸"
+      },
+      "蒜頭": {
+        "en": "Suantou",
+        "ja": "蒜頭",
+        "ko": "쑤안터우"
+      },
+      "故宮南院": {
+        "en": "Palace Museum Southern Branch",
+        "ja": "故宮南院",
+        "ko": "고궁 남원"
+      },
+      "五分車高鐵站": {
+        "en": "Sugar Railway HSR Stop",
+        "ja": "五分車高鉄駅",
+        "ko": "사탕수수 열차 고속철도역"
+      },
+      "烏樹林": {
+        "en": "Wushulin",
+        "ja": "烏樹林",
+        "ko": "우수린"
+      },
+      "新頂埤": {
+        "en": "Xindingpi",
+        "ja": "新頂埤",
+        "ko": "신딩피"
+      },
+      "新營": {
+        "en": "Xinying",
+        "ja": "新営",
+        "ko": "신잉"
+      },
+      "中興": {
+        "en": "Zhongxing",
+        "ja": "中興",
+        "ko": "중싱"
+      },
+      "火燒店": {
+        "en": "Huoshaodian",
+        "ja": "火焼店",
+        "ko": "훠사오뎬"
+      },
+      "花卉中心": {
+        "en": "Flower Center",
+        "ja": "花卉センター",
+        "ko": "화훼센터"
+      },
+      "捷運橋頭糖廠": {
+        "en": "MRT Ciaotou Sugar Refinery",
+        "ja": "MRT橋頭製糖工場",
+        "ko": "MRT 차오터우제당공장"
+      },
+      "橋頭": {
+        "en": "Ciaotou",
+        "ja": "橋頭",
+        "ko": "차오터우"
+      }
+    },
     "mrt": {
       "七張": {
         "en": "Qizhang",
@@ -2760,6 +2827,38 @@
         "ko": "선무선"
       }
     },
+    "tsc_sched": {
+      "溪湖線": {
+        "en": "Xihu Line",
+        "ja": "渓湖線",
+        "ko": "시후선"
+      },
+      "蒜頭－故宮南院": {
+        "en": "Suantou–Palace Museum Southern Branch",
+        "ja": "蒜頭－故宮南院",
+        "ko": "쑤안터우–고궁 남원"
+      },
+      "蒜頭高鐵線（暫停行駛）": {
+        "en": "Suantou–HSR Line (suspended)",
+        "ja": "蒜頭高鉄線（運休中）",
+        "ko": "쑤안터우–고속철도선(운행 중단)"
+      },
+      "烏樹林線": {
+        "en": "Wushulin Line",
+        "ja": "烏樹林線",
+        "ko": "우수린선"
+      },
+      "新營線": {
+        "en": "Xinying Line",
+        "ja": "新営線",
+        "ko": "신잉선"
+      },
+      "橋頭線": {
+        "en": "Ciaotou Line",
+        "ja": "橋頭線",
+        "ko": "차오터우선"
+      }
+    },
     "mrt": {
       "中和新蘆線": {
         "en": "Zhonghe-Xinlu Line",
@@ -2907,6 +3006,16 @@
       "en": "Zhushan Line",
       "ja": "祝山線",
       "ko": "주산선"
+    },
+    "五分車": {
+      "en": "Sugar Train",
+      "ja": "五分車",
+      "ko": "사탕수수 열차"
+    },
+    "勝利號": {
+      "en": "Victory Railcar",
+      "ja": "勝利号",
+      "ko": "승리호"
     }
   }
 }

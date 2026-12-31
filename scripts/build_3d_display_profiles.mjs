@@ -2,7 +2,7 @@
 import fs from 'node:fs';import {createHash} from 'node:crypto';
 import {makePath,shapeKey} from '../rail-3d/integration/train-path.js';import {openRailDem} from './lib/local_rail_dem.mjs';
 const root=new URL('../',import.meta.url),dem=openRailDem(root);
-const systems={tra_sched:'tra',thsr_sched:'thsr_track',afr_sched:'afr',mrt:'trtc',tymc:'tymc',ntdlrt:'ntdlrt',ntalrt:'ntalrt',sanying:'sanying',krtc:'krtc',tmrt:'tmrt'};
+const systems={tra_sched:'tra',thsr_sched:'thsr_track',afr_sched:'afr',tsc_sched:'tsc',mrt:'trtc',tymc:'tymc',ntdlrt:'ntdlrt',ntalrt:'ntalrt',sanying:'sanying',krtc:'krtc',tmrt:'tmrt'};
 const routes=[];for(const [sys,file]of Object.entries(systems)){const data=JSON.parse(fs.readFileSync(new URL('data/'+file+'.json',root)));for(const ln of data.lines)routes.push({id:sys+':'+ln.id,coordinates:ln.shape?ln.shape.map(c=>[c[1],c[0]]):ln.stations.map(s=>[s.lon,s.lat]),loop:!!ln.loop});}
 const outputPath=new URL('rail-3d/integration/display-profiles.json',root),entries={};let points=0;
 try{

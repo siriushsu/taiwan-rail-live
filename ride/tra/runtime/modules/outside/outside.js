@@ -37,7 +37,10 @@
       v.m = new T.Matrix4(); v.q = new T.Quaternion();
       own = sled ? window.sleighRideView?.own || (await import(new URL('shed-sleigh.mjs', base))).createSled({ T, touch: matchMedia('(pointer: coarse)').matches }) : await (async key => { const dress = key === 'xmas-emu3000' ? key : null, { CARS: all } = await import(new URL('cars.mjs', base)), kit = all[dress ? 'emu3000' : key], coat = asked.has('wear') && await import(new URL('wear.mjs', base)), mine = coat && coat.wearing() && (goods() ? { ...coat.wearing(), coach: null, count: null } : coat.wearing()); // wear：開的是自製列車，照它的塗裝與編組
         if (mine?.body) { const { createOwnBody } = await import(new URL('own-body.mjs', base)); return createOwnBody({ T, model: key, design: mine, low: new URLSearchParams(location.search).get('quality') === 'low', touch: matchMedia('(pointer: coarse)').matches }); }
-        return (await import(new URL('own.mjs', base))).createOwn({ T, model: dress ? 'emu3000' : key, dress, kit, wear: mine ? coat.createWear(mine, kit, all) : null, run: run(), freight: goods(), low: new URLSearchParams(location.search).get('quality') === 'low', touch: matchMedia('(pointer: coarse)').matches }); })(body());
+        // 林鐵的外觀共用同一套客車，節數由玩家所選的編組決定。
+        const n = Number(asked.get('forestCars'));
+        const train = kit?.model === 'dl' && Number.isInteger(n) && n >= 3 && n <= 6 ? { ...kit, n } : kit;
+        return (await import(new URL('own.mjs', base))).createOwn({ T, model: dress ? 'emu3000' : key, dress, kit: train, wear: mine ? coat.createWear(mine, kit, all) : null, run: run(), freight: goods(), low: new URLSearchParams(location.search).get('quality') === 'low', touch: matchMedia('(pointer: coarse)').matches }); })(body());
       S.ready = true;
     })().catch(fail);
   }

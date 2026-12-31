@@ -682,7 +682,7 @@ function L1(e, t, n, c, s, l, i, o) {
       let S = t + 3 * y;
       p(a, 3.12, S, 0.28, 0.854, 5.97, 3556181), p(a, 3.164, S, 0.303, 0.684, 5.97, 809116), O("band" + L, a - m * 0.155, 3.163, S, 5.97, 0.666, -m, 0, 1.57), O("band" + L, a + m * 0.155, 3.163, S, 5.97, 0.666, m, 0, 1.08), p(a, 3.13, t + (y === 1 ? 0 : -6), 0.317, 0.77, 0.032, 2368811), x("lamp", a, 2.655, S, 0.21, 5.94, 1, 2);
     }
-    if (p(m * 9.81, 3.649, t, 4.68, 0.21, 12, 2697003), p(m * 9.81, -1.36, t, 4.68, 0.18, 12, 2697258), m < 0) for (let y of B) p(m * 9.27 + y * 0.717, -1.11, t, 0.078, 0.128, 12, 8814972, 1), p(m * 9.27 + y * 0.717, -1.198, t, 0.17, 0.07, 12, 5394248);
+    if (p(m * 9.81, 3.649, t, 4.68, 0.21, 12, 2697003), p(m * 9.81, -1.36, t, 4.68, 0.18, 12, 2697258), m < 0 && !i.trackBuilt) for (let y of B) p(m * 9.27 + y * 0.717, -1.11, t, 0.078, 0.128, 12, 8814972, 1), p(m * 9.27 + y * 0.717, -1.198, t, 0.17, 0.07, 12, 5394248);
     for (let y of [-4, -1, 2, 5]) p(m * 9.78, 3.357, t + y, 4.57, 0.376, 0.19, 3157037), s || p(m * 11.82, 2.89, t + y, 0.255, 0.059, 0.045, 2367521);
     for (let y of [2.94, 3.019, 3.095]) p(m * 11.725, y, t, 0.095, 0.059, 12, 2170398);
     for (let y = 0; y < 3; y++) {
@@ -1377,7 +1377,7 @@ function gt(e, t, n) {
   } };
 }
 async function P1(e, t, n, c, s) {
-  let l = me[n.spec.code], { code: i, cap: o } = l, d = pt(l), { X: r } = le(l), u = (o - 6) / 12, h = ht(u * 2 + 1, (U) => (U - u) * 12), p = t.style.low, O = new URLSearchParams(location.search), x = O.get("bay131") === "1", m = O.get("period"), L = t.id.endsWith("-a") ? 1 : -1, a = null, f = {}, g = a ? M1(e, L, m, a, l.id === 12 ? 3 : 1, t.run61, n.s !== 0) : { texture: new e.Texture(), update() {
+  let l = { ...me[n.spec.code], trackBuilt: n.trackBuilt }, { code: i, cap: o } = l, d = pt(l), { X: r } = le(l), u = (o - 6) / 12, h = ht(u * 2 + 1, (U) => (U - u) * 12), p = t.style.low, O = new URLSearchParams(location.search), x = O.get("bay131") === "1", m = O.get("period"), L = t.id.endsWith("-a") ? 1 : -1, a = null, f = {}, g = a ? M1(e, L, m, a, l.id === 12 ? 3 : 1, t.run61, n.s !== 0) : { texture: new e.Texture(), update() {
   }, rows: [] };
   f.board = g.texture;
   let b = Promise.all(["floor", "ceiling", "stone", "enamel", "bl12"].map(async (U) => {
@@ -1450,7 +1450,7 @@ function U1(e, t, n, c) {
 }
 function X1(e, t, n, c, s, l, i) {
   let { quad: o, box: d, label: r } = e, u = t.id === 11 && n < 0, h = u ? 33126 : t.id > 100 ? t.colour : 1202074;
-  if (d(n * 7.435, -0.56, c, 0.18, 1.127, s, 5987168), d(n * 7.473, -0.127, c, 0.145, 0.199, s, 9539205), d(n * 9.8, 3.655, c, 4.74, 0.218, s + 0.022, 2697521), d(n * 9.8, -1.322, c, 4.74, 0.197, s + 0.022, 3487030), n < 0) {
+  if (d(n * 7.435, -0.56, c, 0.18, 1.127, s, 5987168), d(n * 7.473, -0.127, c, 0.145, 0.199, s, 9539205), d(n * 9.8, 3.655, c, 4.74, 0.218, s + 0.022, 2697521), d(n * 9.8, -1.322, c, 4.74, 0.197, s + 0.022, 3487030), n < 0 && !t.trackBuilt) {
     for (let x of B) d(-9.27 + x * 0.717, -1.11, c, 0.082, 0.141, s, 10855584, 1), d(-9.27 + x * 0.717, -1.18, c, 0.154, 0.074, s, 5590345);
     if (!l) for (let x = 0; x < s; x += 0.75) d(-9.27, -1.208, c - s / 2 + x + 0.2, 2.6, 0.09, 0.202, 7629157);
     d(-10.66, -0.968, c, 0.23, 0.135, s, 11511705);
@@ -1576,7 +1576,7 @@ function q1(e, t, n) {
   let s = n?.side ?? c.side ?? -1;
   if (!c.full && !c.sideOnly && s === -1) return;
   let l = t === 1;
-  return { ...c, pitch: c.shape === "無中柱" ? 0 : c.pitch, side: s, level: "", platform: l ? 1 : 2, other: c.sideOnly ? null : l ? 2 : 1, green: null, heading: -s, dir: t, art: c.key, goal: "" };
+  return { ...c, trackBuilt: n?.trackBuilt, pitch: c.shape === "無中柱" ? 0 : c.pitch, side: s, level: "", platform: l ? 1 : 2, other: c.sideOnly ? null : l ? 2 : 1, green: null, heading: -s, dir: t, art: c.key, goal: "" };
 }
 var yt = new URL("./art/", import.meta.url).href, wt = (e) => {
   let t = (e.cars || 6) * (e.doorsPerCar || 4), n = (e.trainLen || 141) / t, z = globalThis.st92doors;

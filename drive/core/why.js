@@ -165,12 +165,12 @@ export function createWhy({ track, vmaxKmh = Infinity }) {
     // 時刻表寬鬆：開多快就準點。跟指示牌、一句話提示唸同一個數字。滑到比它慢了，就不唸數字，不然會以為該加速
     gentle(snap) {
       if (act === 'set' && snap.assist === 'real') return null;   // 實車只叫他調到速限，不說開多慢就準點
-      const { paced, early, k } = pacing(snap), v = kmhOf(snap);
+      const { paced, k } = pacing(snap), early = earlyNotice, v = kmhOf(snap);
       if (!paced || act === 'go' && v > k + 1) return null;
       return [`why.${act === 'coast' && v < k - 2 ? early ? 'glideEarly' : 'glide' : early ? 'ample' : 'gentle'}`, { n: span(Math.round(-snap.late)), k }];
     },
     trim: ({ late }) => ['why.trim', { n: span(Math.round(Math.max(1, -late))) }],
-    early: ({ late }, held) => (late < (held ? -2 : -EVEN) ? ['why.early', { n: span(Math.round(-late)) }] : null),
+    early: ({ late }, held) => (earlyNotice && late < (held ? -2 : -EVEN) ? ['why.early', { n: span(Math.round(-late)) }] : null),
     even: ({ late }, held) => (Math.abs(late) <= EVEN + (held ? 2 : 0) ? ['why.even'] : null),
     depart: (snap, held) => (kmhOf(snap) < (held ? 20 : 3) && !(held && real - since > LEFT) && (held || snap.due.dep !== null) && snap.doors === 'closed' && !snap.red ? [snap.signal?.kmh !== 0 && snap.signal ? 'why.clear' : 'why.shut'] : null),
     // 輕鬆：按著也不會超過速限，車子自己守著
@@ -182,10 +182,13 @@ export function createWhy({ track, vmaxKmh = Infinity }) {
     room: (snap) => (kmhOf(snap) < snap.limit.now - 3 ? ['why.room', { k: Math.round(snap.limit.now) }] : null),
   };
 
+  let earlyNotice = false;
   let act = null, id = null, said = null, since = 0, wrote = 0, real = 0, eased = 0, idle = Infinity;
   const start = (next) => { act = next; id = said = null; since = wrote = real; };
   const fresh = (next) => { if (real - wrote >= TICK || next[0] !== said?.[0] || next[1]?.k !== said[1]?.k) { said = next; wrote = real; } return said; };
   return (snap, tip = snap.step?.id) => {
+    // 原因只跟著早到那句出現，換回一般滑行後不再另外提醒。
+    earlyNotice = tip === 'early' || tip === 'earlyPass' || tip === 'tip.early';
     if (!tip) { start(null); return null; }
     const { helper } = snap.safety, step = (snap.dt || 0) / Math.max(1, snap.scale || 1), mine = snap.input.park || typeof snap.landing === 'number', eases = helper && helper !== 'stop' && !mine && snap.a < -0.1 && (helper !== 'overspeed' || kmhOf(snap) > capOf(snap) + 2);
     real += step;

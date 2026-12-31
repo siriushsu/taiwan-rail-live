@@ -408,7 +408,7 @@ async function desktopCore(browser, engine) {
       return { takeoutText, accountText, favText, favStored, todayText, eventText, eventMarked };
     });
     assert(dynamicEn.takeoutText.includes('Import Google saved lists') && dynamicEn.takeoutText.includes('My station'), `英文 Takeout 匯入流程未翻譯：${dynamicEn.takeoutText}`);
-    assert(dynamicEn.accountText.includes('Sign in to sync') && dynamicEn.accountText.includes('Sign in with Google'), `英文帳號入口未翻譯：${dynamicEn.accountText}`);
+    assert(dynamicEn.accountText.includes('is required to sync') && dynamicEn.accountText.includes('first sign-in') && dynamicEn.accountText.includes('Sign in with Google'), `英文帳號入口未翻譯：${dynamicEn.accountText}`);
     assert(dynamicEn.favText.includes('My favourites') && dynamicEn.favStored.includes('Plains Explorer') && dynamicEn.favStored.includes('Taipei'), `英文最愛動態內容未翻譯：${JSON.stringify(dynamicEn)}`);
     assert(dynamicEn.todayText.includes('TRA today') && dynamicEn.todayText.includes('5 min late') && dynamicEn.todayText.includes('Taipei'), `英文今日台鐵動態未翻譯：${dynamicEn.todayText}`);
     assert(dynamicEn.eventMarked && dynamicEn.eventText.includes('Recent events (Chinese source text)') && dynamicEn.eventText.includes('Chinese source text'), `中文原文活動未清楚標示：${dynamicEn.eventText}`);

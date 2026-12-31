@@ -14,7 +14,7 @@
     return;
   }
   const q = new URLSearchParams({ ...shared, ...settings[key], line, stop:0 });
-  for (const key of ['stop','tw1at','tw1lat','tw1lon','tw1wx','externalPlan','train90','date90','time90','run','s21clock','s21term','s21from','s21skip','s21dwell','at','loco',...(input.has('drive') ? ['drive','guestStops','unit'] : [])]) {
+  for (const key of ['stop','tw1at','tw1lat','tw1lon','tw1wx','externalPlan','train90','date90','time90','run','s21clock','s21term','s21from','s21skip','s21dwell','at','loco',...(input.has('drive') ? ['drive','a9Through','guestStops','unit','forestHead'] : [])]) {
     if (input.has(key)) q.set(key, input.get(key));
   }
   if (input.get('view') === 'salon') q.set('view', 'salon');

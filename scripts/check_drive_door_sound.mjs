@@ -94,7 +94,7 @@ for (const hz of [24000, 32000]) {
 for (const id of ['700t', 'n700st', 'shinkansen0', 'emu800', 'c371', 'freight']) {
   const car = id === 'freight' ? { ...byId('e500'), freight: true } : byId(id), s = new Synth(sr, profileFor(car));
   s.event('guard', { kind: 'close' });
-  assert.equal(!!s.chime.now, ['700t', 'n700st', 'shinkansen0', 'emu800'].includes(id), id + ' 車長關門提示');
+  assert.equal(!!s.chime.now, id === 'emu800', id + ' 車長關門提示（只有台鐵響）');
   if (id === '700t') for (const doorSide of ['left', 'right', null]) {
     s.set(createReader(car)({ v: 0, a: 0, doors: 'closing', doorSide, toStop: 1100 }));
     s.doors('closing');

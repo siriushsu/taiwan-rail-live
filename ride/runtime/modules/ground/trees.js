@@ -91,7 +91,8 @@
         wood(g, x, foot, z, hx, hubY, hz, trunk * 1.61, trunk * 1.06, angle, 5, 0.91);
         wood(g, hx, hubY, hz, X, forkY, Z, trunk * 1.07, trunk * 0.78, angle, 5, 1.06);
       } else {
-        wood(g, x, foot, z, X, near ? forkY : y + h * 0.59, Z, trunk * 1.35, near ? trunk * 0.74 : trunk * 0.44, angle, near ? 4 : 3, 1);
+        // 中距離的葉簇少，側對鏡頭的又會淡掉；幹頂要伸進最上面那簇，不然會看到樹冠跟樹幹分開。
+        wood(g, x, foot, z, X, near ? forkY : y + h * (pine ? 0.59 : 0.84), Z, trunk * 1.35, trunk * (near ? 0.74 : pine ? 0.44 : 0.2), angle, near ? 4 : 3, 1);
       }
       // 高海拔的針葉保留原針葉樹梢，側枝由下往上收窄。
       if (pine) {
@@ -99,7 +100,7 @@
         stats.sprays += 2;
       }
       if (near) {
-        wood(g, X, forkY, Z, X + 0.038 * r * c, y + h * 0.71, Z + 0.038 * r * s, trunk * 0.79, trunk * 0.22, angle, 3, 0.92);
+        wood(g, X, forkY, Z, X + 0.038 * r * c, y + h * (low ? 0.84 : 0.71), Z + 0.038 * r * s, trunk * 0.79, trunk * 0.22, angle, 3, 0.92);
       }
       // 側枝按黃金角繞幹生長，上層葉叢以稍亮的色階透出日光。
       const count = near ? low ? 6 : 8 : pine ? 2 : 5;

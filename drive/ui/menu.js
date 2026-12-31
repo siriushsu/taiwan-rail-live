@@ -18,7 +18,7 @@ import { musicButton } from './music.js';
 import { sidewaysSwitch, sidewaysTip } from './sideways.js';
 import { accountLine, accountPage } from './account.js';
 import { account, listen } from '../core/account.js';
-import { inApp, onBack, post, ready } from '../core/app.js';
+import { inApp, onBack, post, ready, consumeEntry } from '../core/app.js';
 import { dutyBrief, dutyPicker } from './duty.js';
 import { hasDuty } from '../core/duty.js';
 import { answer, catchupBrief, catchupList } from './catchup.js';
@@ -174,6 +174,7 @@ export function inside() {
 
 /** 網址上帶的車用過就拿掉。橫著開時外框的網址也要拿，不然重新整理又回到那班車；?app=1 要留著 */
 export function tidy() {
+  consumeEntry();
   history.replaceState(history.state, '', location.pathname);
   if (top !== self && !/[?&]app=1\b/.test(top.location.search)) top.history.replaceState(top.history.state, '', top.location.pathname);
 }
@@ -279,7 +280,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
       let config;
       if (s.task) {
         // 教學與任務照它自己的設定開，站名換成站序。
-        config = { ...s.task.config, fromStop: s.fromStop, toStop: s.toStop, ...(s.task.config.free ? { week: s.task } : { [`${s.mode}Id`]: s.task.id, ...(s.task.key && { daily: s.task }) }) };
+        config = { ...s.task.config, fromStop: s.fromStop, toStop: s.toStop, ...(s.task.config.free ? { week: s.task } : { [`${s.mode}Id`]: s.task.id, ...(s.task.key && { daily: s.task, via: s.trail.at(-1)?.[0] }) }) };   // via：從哪一頁進來的，開完回那裡
       } else {
         if (!s.beforePick) savePrefs(s);
         config = {
@@ -909,7 +910,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
     function taskRow(mode, { task, at }, home) {
       const past = progress.task(task.key ?? task.id), run = task.key ? progress.streak(now.date) : 0;
       return h('button', {
-        type: 'button', class: 'dm-row', color: at.line.color, 'data-task': task.id,
+        type: 'button', class: 'dm-row', color: at.line.color, 'data-task': task.id, 'aria-current': s.page.at === task.id && 'true',
         onclick: () => openTask(mode, { task, at }),
       },
         picture(data.byId(task.config.vehicleId)),
@@ -940,7 +941,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
     function viewRank() {
       const card = (task, when) => {
         const it = found(task), own = task.id === 'weekly' ? weekBest(task) : best(task);
-        return h('article', { class: 'dm-line rk-card', color: it.at.line.color, 'data-board': task.board }, h('h2', null, t(`week.t.${task.kind ?? 'gap'}`), h('small', null, when)), quiz(it),
+        return h('article', { class: 'dm-line rk-card', color: it.at.line.color, 'data-board': task.board, 'aria-current': s.page.at === task.board && 'true' }, h('h2', null, t(`week.t.${task.kind ?? 'gap'}`), h('small', null, when)), quiz(it),
           own || h('p', { class: 'dm-note' }, t('board.none')), todayLine(task, progress.task(task.key)?.gap),
           h('div', { class: 'dm-acts' }, h('button', { type: 'button', class: 'dm-go', onclick: () => openTask('mission', it) }, t(own ? 'free.again' : 'board.go')), h('button', { type: 'button', class: 'dm-back', onclick: () => showBoard(task.board) }, t('board.see'))));
       };
@@ -1050,11 +1051,22 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
       Object.assign(s, { mode: 'free', line, dir, fromStop: a, toStop: b });
       useVehicle(car);
     }
+    // 開完了，或開到一半離開：回到進來的那份清單，停在剛才那一題。open 是直接翻開那一題
+    if (from?.shelf) {
+      const { view, at, open } = from.shelf;
+      if (view !== 'lines') s.trail.push(['lines', {}]);
+      Object.assign(s, { view, page: { at } });
+      render();
+      const row = root.querySelector(`[data-task="${at}"], [data-board="${at}"]`);
+      row?.scrollIntoView({ block: 'center' });
+      (row?.matches('button') ? row : row?.querySelector('button'))?.focus({ preventScroll: true });
+      return open ? row?.click() : undefined;
+    }
     if (from?.catchup) { s.trail.push(['lines', {}], ['catchup', {}]); s.take = from; s.view = 'take'; return render(); }
     if (hunt) { s.trail.push(['lines', {}]); s.view = 'catchup'; return render(); }
     if (from?.duty) return resume(from);
     if (rank) { s.trail.push(['lines', {}]); s.view = 'rank'; if (rank === true) return render(); return showBoard(rank); }
-    if (scene) { s.trail.push(['lines', {}]); s.view = 'free'; return openScene(sceneById(scene.free), { ...scene, vehicleId: ownOf(scene.mine?.id)?.id ?? scene.vehicleId }); }
+    if (scene) { s.trail.push(['lines', {}]); s.view = 'free'; openScene(sceneById(scene.free), { ...scene, vehicleId: ownOf(scene.mine?.id)?.id ?? scene.vehicleId }); if (scene.swap) { s.query = ''; go('lines'); } return; }
     const q = from ?? new URLSearchParams(location.search);
     s.ground = q.get('tainan') === 'ground';
     if (location.search.length > 1) tidy();

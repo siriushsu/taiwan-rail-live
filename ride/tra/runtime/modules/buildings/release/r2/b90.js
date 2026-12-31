@@ -607,7 +607,7 @@
       const ff = samples(trip, lo, hi, 6);
       if (ff.length < 2) continue;
       // 看得到的股道都要在牆裡面，不讓牆從對向軌中間切過去。寬窄之間照同樣的坡度漸變。
-      const tracks = ff.map(f => tracksAt(trip, f.s, f).filter(t => Math.abs(t.L) < 20 && !(Math.abs(t.dy) > 1.6)).map(t => t.L));
+      const tracks = ff.map(f => trip.tainan && sta.spec?.code === "4220" ? trip.tainan.widths(f.s) : trip.undergroundYards?.[sta.spec?.code]?.widths(f.s) ?? tracksAt(trip, f.s, f).filter(t => Math.abs(t.L) < 20 && !(Math.abs(t.dy) > 1.6)).map(t => t.L));
       const widths = side => {
         const w = ff.map((f, i) => Math.max(11, Math.min(24, 24 - (Math.abs(f.s - sta.s) - half - 24) / 2), ...tracks[i].map(L => side * L + 3.2)));
         for (let i = 1; i < w.length; i++) w[i] = Math.max(w[i], w[i - 1] - 3);

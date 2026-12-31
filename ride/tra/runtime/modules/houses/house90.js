@@ -8,7 +8,7 @@
     return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   };
   const col = (h) => ({ r: lin(h >> 16 & 255), g: lin(h >> 8 & 255), b: lin(h & 255) });
-  const WALL = [col(12104615), col(11118236), col(12894130)], CAP = col(9276034);
+  const WALL = [col(12104615), col(11118236), col(12894130)], CAP = col(9276034), FOOT = col(13155751);
   const HEDGE = [col(5008180), col(5798459), col(4612655)], HEDGE_TOP = [col(6982725), col(6259264)];
   function fence(o, segs, kind, seed) {
     const b = o.base, at = (x, y) => o.surfaceAt(x, y);
@@ -36,8 +36,28 @@
     }
     return n;
   }
-  function house(o, GA, tile, idx, dist) {
+  // 遠一點的房子照中心點的地面落地，牆腳只多埋 1.2 公尺；蓋在陡坡上時，下坡側補一道擋土牆接到地面。近處的房子場景包自己會補（stats.deep）。
+  function skirt(o) {
+    const top = o.low - 1.2, R = o.ring, at = (x, z) => o.surfaceAt(x, -z);
+    let c = null;
+    for (let i = 0; i < R.length; i++) {
+      const a = R[i], b = R[(i + 1) % R.length], low = Math.min(at(a.x, a.y), at(b.x, b.y), at((a.x + b.x) / 2, (a.y + b.y) / 2)) - 0.25;
+      if (low > top - 0.3) continue;
+      if (!c) {
+        const w = col(o.row[1]);
+        c = { r: w.r * 0.39 + FOOT.r * 0.61, g: w.g * 0.39 + FOOT.g * 0.61, b: w.b * 0.39 + FOOT.b * 0.61 };
+        stats.skirts = (stats.skirts || 0) + 1;
+      }
+      o.base.face([b.x, low, b.y], [a.x, low, a.y], [a.x, top, a.y], [b.x, top, b.y], c, 0.65);
+    }
+  }
+  function house(o, build, tile, idx, dist) {
     stats.houses++;
+    const GA = (q) => {
+      const deep = q.stats.deep || 0, k = build(q);
+      if ((q.stats.deep || 0) === deep) skirt(q);
+      return k;
+    };
     const fl = o.src?.[1];
     if (fl) {
       const y = o.row[0] * 0.1 - 0.8, per = y / fl;

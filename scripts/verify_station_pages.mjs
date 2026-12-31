@@ -879,6 +879,7 @@ const PARTNER_SYS = {   // 轉乘夥伴的系統名。規格：「照 build_metr
   TMRT: ['台中捷運', '臺中捷運', '中捷'],
   KLRT: ['高雄捷運環狀輕軌', '高雄捷運', '高雄輕軌', '環狀輕軌', '輕軌'],
   SANYING: ['新北捷運三鶯線', '新北捷運', '三鶯線'],
+  TSC: ['台糖五分車'],
 };
 const traNameById = new Map([...traRecByName.values()].map(r => [r.stationId, r.name]));
 function secondFacts(st) {

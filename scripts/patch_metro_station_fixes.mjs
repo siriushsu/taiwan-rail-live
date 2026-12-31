@@ -14,6 +14,10 @@ function station(id, code, props) {
 }
 const face = (side, layout) => ({ side, ...(layout && { layout: JSON.stringify(layout) }), sideSource: '"survey"' });
 for (const dir of ['a', 'b']) {
+  // 新北產業園區、坑口有兩座島式月台。崁頂進出沿同一股折返，出站方向右開。
+  station('tymc-A-' + dir, 'A3', { ...face(1,'island'), w: dir === 'a' ? 9.55 : 10.85 });
+  station('tymc-A-' + dir, 'A11', { ...face(1,'island'), w: dir === 'a' ? 9.15 : 7.35 });
+  station('ntdlrt-V-' + dir, 'V11', { ...face(dir === 'a' ? -1 : 1,'island'), w: 5.5 });
   // 長庚醫院兩座島台，普通停外股 1、4，直達停內股 2、3。大園兩側各一座。
   station('tymc-A-' + dir, 'A8', { ...face('new URLSearchParams(location.search).get("unit")==="tymc-express"?1:-1', 'island'), w: dir === 'a' ? 8.11 : 8.9 });
   station('tymc-A-' + dir, 'A15', face(1, 'side'));

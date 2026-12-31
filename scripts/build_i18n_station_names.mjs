@@ -99,6 +99,10 @@ for (const [sys, ops] of Object.entries(lineSources)) {
   }
 }
 
+// 台糖五分車不在 TDX：站名、線名在這裡維護（橋頭是車牌上的線名，不是車站）。
+for (const [zh, [en, ja]] of Object.entries({ '溪湖': ["Xihu", "渓湖"], '草埔': ["Caopu", "草埔"], '蒜頭': ["Suantou", "蒜頭"], '故宮南院': ["Palace Museum Southern Branch", "故宮南院"], '五分車高鐵站': ["Sugar Railway HSR Stop", "五分車高鉄駅"], '烏樹林': ["Wushulin", "烏樹林"], '新頂埤': ["Xindingpi", "新頂埤"], '新營': ["Xinying", "新営"], '中興': ["Zhongxing", "中興"], '火燒店': ["Huoshaodian", "火焼店"], '花卉中心': ["Flower Center", "花卉センター"], '捷運橋頭糖廠': ["MRT Ciaotou Sugar Refinery", "MRT橋頭製糖工場"], '橋頭': ["Ciaotou", "橋頭"] })) addStation('tsc_sched', zh, en, ja);
+for (const [zh, [en, ja]] of Object.entries({ '溪湖線': ["Xihu Line", "渓湖線"], '蒜頭－故宮南院': ["Suantou–Palace Museum Southern Branch", "蒜頭－故宮南院"], '蒜頭高鐵線（暫停行駛）': ["Suantou–HSR Line (suspended)", "蒜頭高鉄線（運休中）"], '烏樹林線': ["Wushulin Line", "烏樹林線"], '新營線': ["Xinying Line", "新営線"], '橋頭線': ["Ciaotou Line", "橋頭線"] })) addRoute('tsc_sched', zh, en, ja);
+
 // TDX 目前缺這些公開線名的 En／Ja；採營運者既有對外名稱，未有官方日文者退回中文。
 Object.assign(out.routes.krtc ||= {}, {
   '紅線': { en: 'Red Line', ja: '赤線' },
@@ -120,6 +124,8 @@ Object.assign(out.trainTypes, {
   '神木線': { en: 'Shenmu Line', ja: '神木線' },
   '沼平線': { en: 'Zhaoping Line', ja: '沼平線' },
   '祝山線': { en: 'Zhushan Line', ja: '祝山線' },
+  '五分車': { en: 'Sugar Train', ja: '五分車' },
+  '勝利號': { en: 'Victory Railcar', ja: '勝利号' },
 });
 
 for (const key of ['systems', 'routes']) {

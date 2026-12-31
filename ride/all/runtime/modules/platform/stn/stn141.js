@@ -197,7 +197,11 @@
       globalThis.stn91 = function(T, scene, trip, data, generic) {
         const code = data.spec?.code, key = key93(trip.id, code) || LINES[trip.id.replace(/-[ab]$/, "")]?.[code];
         if (!key) return generic();
-        const kind = key === "tymc-A15" ? "side" : KIND[key];
+        const kind = key === "tymc-A3" || key === "tymc-A11" ? "island" : key === "tymc-A15" ? "side" : KIND[key];
+        // 林口直通車走內股，月台仍在外股旁。
+        if (key === "tymc-A9" && ["111203717","447950984"].includes(trip.style.at(data.s).way)) {
+          data.d = 1.75 + (trip.id.endsWith("-a") ? 4.9 : 4.08);
+        }
         if (kind && !ELEV) return generic();
         const want = [...window.station91right || [], ...R93].includes(key) && !window.station91left93?.[trip.id]?.includes(code) ? 1 : -1;
         if (data.side !== want && data.spec.sideSource !== "survey") {
@@ -386,7 +390,11 @@
       globalThis.stn91 = function(T, scene, trip, data, generic) {
         const code = data.spec?.code, key = LINES[trip.id.replace(/-[ab]$/, "")]?.[code];
         if (!key) return generic();
-        const kind = key === "tymc-A15" ? "side" : KIND[key];
+        const kind = key === "tymc-A3" || key === "tymc-A11" ? "island" : key === "tymc-A15" ? "side" : KIND[key];
+        // 林口直通車走內股，月台仍在外股旁。
+        if (key === "tymc-A9" && ["111203717","447950984"].includes(trip.style.at(data.s).way)) {
+          data.d = 1.75 + (trip.id.endsWith("-a") ? 4.9 : 4.08);
+        }
         if (kind && !ELEV) return generic();
         const want = (window.station91right || []).includes(key) ? 1 : -1;
         if (data.side !== want && data.spec.sideSource !== "survey") {

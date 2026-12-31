@@ -114,6 +114,15 @@
       "routeMemberships": 122
     },
     {
+      "system": "TSC",
+      "stationFile": "data/tsc.json",
+      "stationOfLineFile": "data/tsc.json",
+      "lineFile": "data/tsc.json",
+      "stationRecords": 11,
+      "stationOfLines": 5,
+      "routeMemberships": 11
+    },
+    {
       "system": "TYMC",
       "stationFile": "data/tdx/TYMC_Station.json",
       "stationOfLineFile": "data/tdx/TYMC_StationOfLine.json",
@@ -303,6 +312,36 @@
       "lineId": "R",
       "name": "淡水信義線",
       "lineDefinition": "data/tdx/TRTC_Line.json"
+    },
+    "TSC:QIAOTOU": {
+      "system": "TSC",
+      "lineId": "QIAOTOU",
+      "name": "台糖五分車",
+      "lineDefinition": "data/tsc.json"
+    },
+    "TSC:SUANTOU": {
+      "system": "TSC",
+      "lineId": "SUANTOU",
+      "name": "台糖五分車",
+      "lineDefinition": "data/tsc.json"
+    },
+    "TSC:WUSHULIN": {
+      "system": "TSC",
+      "lineId": "WUSHULIN",
+      "name": "台糖五分車",
+      "lineDefinition": "data/tsc.json"
+    },
+    "TSC:XIHU": {
+      "system": "TSC",
+      "lineId": "XIHU",
+      "name": "台糖五分車",
+      "lineDefinition": "data/tsc.json"
+    },
+    "TSC:XINYING": {
+      "system": "TSC",
+      "lineId": "XINYING",
+      "name": "台糖五分車",
+      "lineDefinition": "data/tsc.json"
     },
     "TYMC:A": {
       "system": "TYMC",
@@ -1618,7 +1657,7 @@
       "routes": [
         "KRTC:R"
       ],
-      "transferId": null
+      "transferId": "T-KRTC-R22A"
     },
     "KRTC:R23": {
       "system": "KRTC",
@@ -4686,7 +4725,7 @@
       "routes": [
         "TRA:WL"
       ],
-      "transferId": null
+      "transferId": "T-TRA-4120"
     },
     "TRA:4130": {
       "system": "TRA",
@@ -8459,6 +8498,171 @@
       ],
       "transferId": null
     },
+    "TSC:QIAOTOU1": {
+      "system": "TSC",
+      "stationId": "QIAOTOU1",
+      "name": "花卉中心",
+      "normalizedName": "花卉中心",
+      "transferName": "花卉中心",
+      "position": [
+        22.743056,
+        120.324298
+      ],
+      "routes": [
+        "TSC:QIAOTOU"
+      ],
+      "transferId": null
+    },
+    "TSC:QIAOTOU2": {
+      "system": "TSC",
+      "stationId": "QIAOTOU2",
+      "name": "捷運橋頭糖廠",
+      "normalizedName": "捷運橋頭糖廠",
+      "transferName": "橋頭糖廠",
+      "position": [
+        22.752854,
+        120.31478
+      ],
+      "routes": [
+        "TSC:QIAOTOU"
+      ],
+      "transferId": "T-KRTC-R22A"
+    },
+    "TSC:SUANTOU1": {
+      "system": "TSC",
+      "stationId": "SUANTOU1",
+      "name": "蒜頭",
+      "normalizedName": "蒜頭",
+      "transferName": "蒜頭",
+      "position": [
+        23.479557,
+        120.300958
+      ],
+      "routes": [
+        "TSC:SUANTOU"
+      ],
+      "transferId": null
+    },
+    "TSC:SUANTOU2": {
+      "system": "TSC",
+      "stationId": "SUANTOU2",
+      "name": "故宮南院",
+      "normalizedName": "故宮南院",
+      "transferName": "故宮南院",
+      "position": [
+        23.476604,
+        120.292253
+      ],
+      "routes": [
+        "TSC:SUANTOU"
+      ],
+      "transferId": null
+    },
+    "TSC:WUSHULIN1": {
+      "system": "TSC",
+      "stationId": "WUSHULIN1",
+      "name": "烏樹林",
+      "normalizedName": "烏樹林",
+      "transferName": "烏樹林",
+      "position": [
+        23.32866,
+        120.373745
+      ],
+      "routes": [
+        "TSC:WUSHULIN"
+      ],
+      "transferId": null
+    },
+    "TSC:WUSHULIN2": {
+      "system": "TSC",
+      "stationId": "WUSHULIN2",
+      "name": "新頂埤",
+      "normalizedName": "新頂埤",
+      "transferName": "新頂埤",
+      "position": [
+        23.341374,
+        120.36256
+      ],
+      "routes": [
+        "TSC:WUSHULIN"
+      ],
+      "transferId": null
+    },
+    "TSC:XIHU1": {
+      "system": "TSC",
+      "stationId": "XIHU1",
+      "name": "溪湖",
+      "normalizedName": "溪湖",
+      "transferName": "溪湖",
+      "position": [
+        23.95205,
+        120.481768
+      ],
+      "routes": [
+        "TSC:XIHU"
+      ],
+      "transferId": null
+    },
+    "TSC:XIHU2": {
+      "system": "TSC",
+      "stationId": "XIHU2",
+      "name": "草埔",
+      "normalizedName": "草埔",
+      "transferName": "草埔",
+      "position": [
+        23.938958,
+        120.472076
+      ],
+      "routes": [
+        "TSC:XIHU"
+      ],
+      "transferId": null
+    },
+    "TSC:XINYING1": {
+      "system": "TSC",
+      "stationId": "XINYING1",
+      "name": "新營",
+      "normalizedName": "新營",
+      "transferName": "新營",
+      "position": [
+        23.305226,
+        120.321907
+      ],
+      "routes": [
+        "TSC:XINYING"
+      ],
+      "transferId": "T-TRA-4120"
+    },
+    "TSC:XINYING2": {
+      "system": "TSC",
+      "stationId": "XINYING2",
+      "name": "中興",
+      "normalizedName": "中興",
+      "transferName": "中興",
+      "position": [
+        23.300084,
+        120.315781
+      ],
+      "routes": [
+        "TSC:XINYING"
+      ],
+      "transferId": null
+    },
+    "TSC:XINYING3": {
+      "system": "TSC",
+      "stationId": "XINYING3",
+      "name": "火燒店",
+      "normalizedName": "火燒店",
+      "transferName": "火燒店",
+      "position": [
+        23.283913,
+        120.302155
+      ],
+      "routes": [
+        "TSC:XINYING"
+      ],
+      "transferId": null
+    },
     "TYMC:A1": {
       "system": "TYMC",
       "stationId": "A1",
@@ -8966,6 +9170,25 @@
           "a": "THSR:1070",
           "b": "TRA:4340",
           "distanceM": 74.4
+        }
+      ]
+    },
+    {
+      "id": "T-KRTC-R22A",
+      "normalizedName": "橋頭糖廠",
+      "members": [
+        "KRTC:R22A",
+        "TSC:QIAOTOU2"
+      ],
+      "routes": [
+        "KRTC:R",
+        "TSC:QIAOTOU"
+      ],
+      "pairs": [
+        {
+          "a": "KRTC:R22A",
+          "b": "TSC:QIAOTOU2",
+          "distanceM": 35.049
         }
       ]
     },
@@ -9569,6 +9792,25 @@
       "pairs": []
     },
     {
+      "id": "T-TRA-4120",
+      "normalizedName": "新營",
+      "members": [
+        "TRA:4120",
+        "TSC:XINYING1"
+      ],
+      "routes": [
+        "TRA:WL",
+        "TSC:XINYING"
+      ],
+      "pairs": [
+        {
+          "a": "TRA:4120",
+          "b": "TSC:XINYING1",
+          "distanceM": 205.12
+        }
+      ]
+    },
+    {
       "id": "T-TRA-4270",
       "normalizedName": "中洲",
       "members": [
@@ -9889,12 +10131,12 @@
     }
   ],
   "stats": {
-    "sourceSystems": 12,
-    "stationRecords": 564,
-    "routeMemberships": 581,
-    "matchedStationPairs": 62,
-    "transferStations": 57,
-    "transferStationRecords": 107,
-    "transferRouteMemberships": 124
+    "sourceSystems": 13,
+    "stationRecords": 575,
+    "routeMemberships": 592,
+    "matchedStationPairs": 64,
+    "transferStations": 59,
+    "transferStationRecords": 111,
+    "transferRouteMemberships": 128
   }
 }

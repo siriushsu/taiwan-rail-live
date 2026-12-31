@@ -11,13 +11,17 @@ const { ride } = await import('./check_drive_trips.mjs'), { byId } = await impor
 
 function newcomer(vehicle, opens) {
   const nb = vehicle.notches?.brake || 7, dial = vehicle.control === 'speedset', firm = 0.45 * vehicle.brake.serviceKmhs / 3.6, advice = createAdvice({ simple: false, push: 'down', opens }), queue = [], said = {}, stops = [];
-  let power = 0, brake = 0.6, lid = 0, hold = HIGH, told = 0, clock = 0, talk = 0, trips = 0, pen = null, was = null, leg = -1;
+  let correcting = false, power = 0, brake = 0.6, lid = 0, hold = HIGH, told = 0, clock = 0, talk = 0, trips = 0, pen = null, was = null, leg = -1;
   const step = (snap, tip, lines) => {
     const { toStop, safety, phase, signal, reach } = snap, key = tip?.[0], v = Math.abs(snap.v), less = () => { power = 0; };
     if (/ack|awake/.test(key) && (safety.lamps.ack || safety.lamps.vigilance)) for (const l of lines) l.safety.ack();
     if (!/running|stopped/.test(phase) || snap.act || snap.guard === 'close' || snap.red && v < 0.1 && !/tip\.(short|on|onOne)$/.test(key) || v < 0.1 && snap.leg.stops && Math.abs(toStop) <= reach) { less(); brake = 1; return; }
     if (safety.penalty) { less(); return; }
     if (/tip\.(short|on|onOne)$/.test(key) && v < 0.6 && toStop > 0) { power = v < 0.5 ? 0.35 : 0; brake = 0; return; }
+    // 慢慢靠站時若目標速度本來就低於 1.5 m/s，收到「推到 P1」後要等車動了才收電。
+    // 否則電門每隔一秒就被下方的巡航規則切斷，柴電機車仍停在原處。
+    if (snap.leg.stops && toStop > reach && toStop < 8 && v < 0.5 && power > 0 && !brake &&
+        !snap.red && !(signal?.kmh === 0 && signal.dist < toStop) && (!key || /^tip\.(power|go|goNotch|goOne|goPush|creep)$/.test(key))) return;
     const wall = signal?.kmh === 0 && signal.dist < 400 && !(snap.leg.stops && signal.dist > toStop) ? Math.max(0, signal.dist - 50) : Infinity, left = Math.min(snap.leg.stops && toStop < 60 ? toStop : Infinity, wall), goal = left < Infinity ? Math.sqrt(2 * firm * (left === wall ? 0.7 : 1) * Math.max(0, left - 0.3)) : Infinity;
     if (left < Infinity) { if (v > goal) { less(); brake = Math.min(1, /tip\.(slow|press|harder)$/.test(key) ? brake + 0.3 * DT : Math.max(key === 'tip.stopping' ? brake : 0, 3 / nb + (v - goal) / 3)); } else { brake = 0; power = v < goal - 1.5 ? 0.4 : 0; } return; }
     if (/tip\.(brakeTo|slowTo|slowing)$/.test(key) && v * 3.6 > tip[1].k || key === 'tip.brake') { less(); brake = Math.max(4 / nb, brake); }
@@ -40,7 +44,16 @@ function newcomer(vehicle, opens) {
     pen = penalty;
     if (/dwell|opening/.test(snap.phase) && leg !== snap.leg.index) { leg = snap.leg.index; if (snap.toStop < 200) stops.push(snap.toStop); }
     queue.push(tip);
-    step(snap, queue.length > REACT / DT ? queue.shift() : null, lines);
+    const notice = queue.length > REACT / DT ? queue.shift() : null;
+    // 照「停過頭」提示換向、慢慢倒回停車點。等車速歸零才換向，收電後留給軔管建立壓力。
+    if (notice?.[0] === 'tip.over' && snap.toStop < -snap.reach && snap.v === 0) correcting = true;
+    if (correcting && (snap.phase === 'opening' || snap.phase === 'dwell' || snap.toStop > 0)) correcting = false;
+    if (correcting) {
+      input.reverser = snap.leg.reverse ? 1 : -1;
+      const go = snap.toStop < -0.5 && !snap.safety.penalty;
+      power = go && -snap.v < 0.3 ? 0.35 : 0;
+      brake = !go || -snap.v > 0.6 ? 0.6 : 0;
+    } else step(snap, notice, lines);
     hands();
   } };
 }

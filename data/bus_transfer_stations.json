@@ -4,7 +4,7 @@
   "coverage": "all_active_rail_stations",
   "trigger": "user_open_only",
   "polling": false,
-  "stationCount": 542,
+  "stationCount": 554,
   "systemCounts": {
     "afr_sched": 21,
     "krtc": 75,
@@ -15,6 +15,7 @@
     "thsr_sched": 12,
     "tmrt": 18,
     "tra_sched": 240,
+    "tsc_sched": 12,
     "tymc": 22
   },
   "stations": {
@@ -941,6 +942,13 @@
       "appSystem": "ntalrt",
       "systemLabel": "安坑輕軌",
       "asset": "/data/bus-transfer/RI-NTALRT_B5287A80.json"
+    },
+    "RI:TSC_SCHED_D5E54315": {
+      "id": "RI:TSC_SCHED_D5E54315",
+      "name": "五分車高鐵站",
+      "appSystem": "tsc_sched",
+      "systemLabel": "台糖五分車",
+      "asset": "/data/bus-transfer/RI-TSC_SCHED_D5E54315.json"
     },
     "SANYING:LB01": {
       "id": "SANYING:LB01",
@@ -3657,6 +3665,83 @@
       "appSystem": "mrt",
       "systemLabel": "台北捷運",
       "asset": "/data/bus-transfer/TRTC-R28.json"
+    },
+    "TSC:QIAOTOU1": {
+      "id": "TSC:QIAOTOU1",
+      "name": "花卉中心",
+      "appSystem": "tsc_sched",
+      "systemLabel": "台糖五分車",
+      "asset": "/data/bus-transfer/TSC-QIAOTOU1.json"
+    },
+    "TSC:QIAOTOU2": {
+      "id": "TSC:QIAOTOU2",
+      "name": "捷運橋頭糖廠",
+      "appSystem": "tsc_sched",
+      "systemLabel": "台糖五分車",
+      "asset": "/data/bus-transfer/TSC-QIAOTOU2.json"
+    },
+    "TSC:SUANTOU1": {
+      "id": "TSC:SUANTOU1",
+      "name": "蒜頭",
+      "appSystem": "tsc_sched",
+      "systemLabel": "台糖五分車",
+      "asset": "/data/bus-transfer/TSC-SUANTOU1.json"
+    },
+    "TSC:SUANTOU2": {
+      "id": "TSC:SUANTOU2",
+      "name": "故宮南院",
+      "appSystem": "tsc_sched",
+      "systemLabel": "台糖五分車",
+      "asset": "/data/bus-transfer/TSC-SUANTOU2.json"
+    },
+    "TSC:WUSHULIN1": {
+      "id": "TSC:WUSHULIN1",
+      "name": "烏樹林",
+      "appSystem": "tsc_sched",
+      "systemLabel": "台糖五分車",
+      "asset": "/data/bus-transfer/TSC-WUSHULIN1.json"
+    },
+    "TSC:WUSHULIN2": {
+      "id": "TSC:WUSHULIN2",
+      "name": "新頂埤",
+      "appSystem": "tsc_sched",
+      "systemLabel": "台糖五分車",
+      "asset": "/data/bus-transfer/TSC-WUSHULIN2.json"
+    },
+    "TSC:XIHU1": {
+      "id": "TSC:XIHU1",
+      "name": "溪湖",
+      "appSystem": "tsc_sched",
+      "systemLabel": "台糖五分車",
+      "asset": "/data/bus-transfer/TSC-XIHU1.json"
+    },
+    "TSC:XIHU2": {
+      "id": "TSC:XIHU2",
+      "name": "草埔",
+      "appSystem": "tsc_sched",
+      "systemLabel": "台糖五分車",
+      "asset": "/data/bus-transfer/TSC-XIHU2.json"
+    },
+    "TSC:XINYING1": {
+      "id": "TSC:XINYING1",
+      "name": "新營",
+      "appSystem": "tsc_sched",
+      "systemLabel": "台糖五分車",
+      "asset": "/data/bus-transfer/TSC-XINYING1.json"
+    },
+    "TSC:XINYING2": {
+      "id": "TSC:XINYING2",
+      "name": "中興",
+      "appSystem": "tsc_sched",
+      "systemLabel": "台糖五分車",
+      "asset": "/data/bus-transfer/TSC-XINYING2.json"
+    },
+    "TSC:XINYING3": {
+      "id": "TSC:XINYING3",
+      "name": "火燒店",
+      "appSystem": "tsc_sched",
+      "systemLabel": "台糖五分車",
+      "asset": "/data/bus-transfer/TSC-XINYING3.json"
     },
     "TYMC:A1": {
       "id": "TYMC:A1",

@@ -99,18 +99,19 @@ check('待通車站清單與 fetch_tra.py 同步', () => {
 });
 
 check('產物與目前來源及配對規則完全一致', () => assert.deepEqual(product, expected));
-check(`涵蓋率具名斷言：12 系統／全網 ${564 + dLine} 站／${581 + dLine} 路線會員（待通車 ${pendingNote}）`, () => {
-  assert.equal(product.stats.sourceSystems, 12);
-  assert.equal(product.stats.stationRecords, 564 + dLine);
-  assert.equal(product.stats.routeMemberships, 581 + dLine);
-  assert.equal(Object.keys(product.stations).length, 564 + dLine);
+check(`涵蓋率具名斷言：13 系統／全網 ${575 + dLine} 站／${592 + dLine} 路線會員（待通車 ${pendingNote}）`, () => {
+  assert.equal(product.stats.sourceSystems, 13);
+  assert.equal(product.stats.stationRecords, 575 + dLine);
+  assert.equal(product.stats.routeMemberships, 592 + dLine);
+  assert.equal(Object.keys(product.stations).length, 575 + dLine);
 });
+// 2026-12-30 台糖五分車進表：新營 ↔ 台鐵新營、捷運橋頭糖廠 ↔ 高捷橋頭糖廠，多 2 群、4 站記錄、4 路線會員、2 組配對。
 // 2026-11-28 排除中捷 G16 烏日 ↔ 台鐵 3330 烏日（EXCLUDED_TRANSFER_PAIRS）：少 1 群、2 站記錄、2 路線會員、1 組配對。
-check('轉乘涵蓋具名斷言：57 轉乘站／涵蓋 107 站記錄／124 路線會員', () => {
-  assert.equal(product.stats.transferStations, 57);
-  assert.equal(product.stats.transferStationRecords, 107);
-  assert.equal(product.stats.transferRouteMemberships, 124);
-  assert.equal(product.stats.matchedStationPairs, 62);
+check('轉乘涵蓋具名斷言：59 轉乘站／涵蓋 111 站記錄／128 路線會員', () => {
+  assert.equal(product.stats.transferStations, 59);
+  assert.equal(product.stats.transferStationRecords, 111);
+  assert.equal(product.stats.transferRouteMemberships, 128);
+  assert.equal(product.stats.matchedStationPairs, 64);
 });
 
 // 正向對照：每一對排除仍是「名稱相同、距離合格」的候選，否則這條排除已經沒在擋東西，要重新確認。
@@ -328,8 +329,9 @@ const sampleCases = [
   ['TRA:4340', '新左營', ['KRTC:R', 'THSR:THSR']],
   ['TRA:4080', '嘉義', ['AFR:1']],
   ['TRA:7000', '花蓮', []],
+  ['TRA:4120', '新營', ['TSC:XINYING']],
 ];
-check('十站抽驗具名斷言：台鐵站的跨系統轉乘路線完全符合預期', () => {
+check('十一站抽驗具名斷言：台鐵站的跨系統轉乘路線完全符合預期', () => {
   for (const [stationKey, label, expectedRoutes] of sampleCases) {
     const station = product.stations[stationKey];
     assert(station, `${label} 不在產物`);

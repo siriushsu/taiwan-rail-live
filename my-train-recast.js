@@ -7,7 +7,7 @@
   'use strict';
   const KEY = 'trainmap-my-recast-v1', OWNER_KEY = 'trainmap-my-fleet-owner', LAST_UID_KEY = 'trainmap-account-last-uid';
   const RULE_MAX = 80, SCOPES = ['train', 'line', 'sys'];
-  const SCHED = new Set(['tra_sched', 'thsr_sched', 'afr_sched']);
+  const SCHED = new Set(['tra_sched', 'thsr_sched', 'afr_sched', 'tsc_sched']);
   const SYS_RE = /^[a-z_]{2,16}$/, MODEL_RE = /^[0-9a-z-]{2,20}$/, OWN_RE = /^my:[0-9A-Za-z-]{8,}$/, DAY_RE = /^\d{4}-\d\d-\d\d$/;
 
   // ── 存檔 ──
@@ -115,7 +115,7 @@
   const pic = car => (car.colors ? `<span class="mr-own" style="--a:${esc(car.colors[0])};--b:${esc(car.colors[1])};--c:${esc(car.colors[2])}"></span>` : `<img src="${esc(car.thumb)}" alt="" width="96" height="60" loading="lazy">`);
   const carKey = r => r.modelId + '|' + (r.own || '');
   const scopeName = r => (r.scope === 'sys' ? tr('整個{name}', { name: host.sysName(r.sys) }) : r.scope === 'line' ? host.lineName(r.sys, r.key)
-    : SCHED.has(r.sys) ? tr('{sys} {no} 次', { sys: host.sysName(r.sys), no: r.key }) : tr('{line}的一班車（只到今天）', { line: host.lineName(r.sys, r.line) }));
+    : r.sys === 'tsc_sched' ? host.sugarName(r.key) : SCHED.has(r.sys) ? tr('{sys} {no} 次', { sys: host.sysName(r.sys), no: r.key }) : tr('{line}的一班車（只到今天）', { line: host.lineName(r.sys, r.line) }));
   const ruleFor = () => load().rules.reverse().find(r => r.sys === target.sys && (!r.day || r.day === host.day()) && covers(r, target.key, new Set(target.lines)) && host.carOf(r)) || null;
 
   function build() {

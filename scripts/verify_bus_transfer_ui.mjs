@@ -18,7 +18,7 @@ check(/function busTransferStationId\(st\)/.test(index) && /transferAnchorForSto
   && /busTransferFallbackStationId\(appSystem, st\.name\)/.test(index),
   '入口由全系統官方站碼與穩定 fallback 自動掛載，不複製逐站白名單');
 check(!/BUS_TRANSFER_PILOT_STATIONS/.test(index), '前端已移除三站 pilot 白名單');
-check(/BUS_TRANSFER_APP_SYSTEMS = new Set/.test(index) && /'tra_sched', 'thsr_sched', 'afr_sched', 'mrt', 'tymc'/.test(index),
+check(/BUS_TRANSFER_APP_SYSTEMS = new Set/.test(index) && /'tra_sched', 'thsr_sched', 'afr_sched', 'tsc_sched', 'mrt', 'tymc'/.test(index),
   '車站看板入口涵蓋台鐵、高鐵、林鐵與全部捷運輕軌系統');
 check((index.match(/renderFreqBoard\([^;]+; appendBusTransferBoard\(el, st, busTransferId\); return;/g) || []).length === 2,
   '一般捷運分頁與全台同框裝飾層都在看板完成後掛上公車卡');

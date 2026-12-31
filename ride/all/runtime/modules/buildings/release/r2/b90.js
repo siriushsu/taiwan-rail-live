@@ -79,6 +79,7 @@
   B.outerAt = outerAt;
   B.secs = (M, scene, trip) => {
     if (trip === B.cur) B.secMap = M;
+    globalThis.RideCrossovers?.buffers?.(M, trip);
   };
   B.wlog = /* @__PURE__ */ new Map();
   B.wall = (x1, t1, c, skip0) => {

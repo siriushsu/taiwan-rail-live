@@ -16,7 +16,7 @@
 //   行駛中約每 5 秒一點，停站只要頭尾兩點。範圍至少涵蓋現在 −420 秒到 +660 秒（排會車要往前看 240 秒、時差最多 420 秒），
 //   到離站時刻都要有點；本車最好涵蓋目前與下一個站間，沒涵蓋到的地方車窗用自己的行駛曲線接上
 import {createLine, pointAt, smooth} from './track.mjs';
-import {around} from './joint.mjs';
+import {around, platformRows} from './joint.mjs';
 import {prepare} from '../fleet/convoy.mjs';
 
 // 收到的時刻與畫面上的差在這以內就慢慢補回來，超過就是地圖上的瞬移
@@ -74,9 +74,25 @@ export function createFeed(clock = () => performance.now()) {
 // 行車資料只涵蓋一段時間，還沒涵蓋到的地方先用原本的停車點與行駛曲線，涵蓋到了再換；站間只涵蓋一部分也可以。
 // 地圖的停車點離車窗的站點超過 FAR 公尺（兩邊站點座標來源不同）時，月台搬到車停的地方。
 const FAR = 60;
+// 地圖里程記整列中心，車窗里程記車頭。月台不以站點為中點時，將
+// 車窗端換算到同一股的可用停車區間。保留落在區間內的投影和通過進路，
+// 不更動地圖上的列車、班表時刻、月台長度或原本的月台可移量。
+export function berthHead(row, call, len, head, move, stops = globalThis.stop90) {
+  if (!call || !(len > 0) || !row[0].startsWith('tra-')) return head;
+  const pf = stops?.platform?.(...row);
+  if (!pf) return head;
+  const room = stops.room?.(...row);
+  const offset = room ? Math.max(room[0], Math.min(room[1], move)) : move;
+  const spare = (pf[1] - pf[0] - len) / 2;
+  if (spare < 0) return offset + stops.stopFor(...row, len);
+  const g = Math.min(stops.data?.[row[0]]?.m ?? 0, spare);
+  return Math.min(offset + pf[1] - g, Math.max(head, offset + pf[0] + len + g));
+}
+
 export function steer(model, paths, joints) {
   const {legs, parts} = model, ease = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
   const lines = parts.map((_, i) => { const own = legs.filter(l => l.part === i), a = own[0], b = own.at(-1), {head} = around(joints, legs, a.index), {tail} = around(joints, legs, b.index); return createLine(paths[i], {head: head && [head, a.s], tail: tail && [tail, b.s + b.len]}); });
+  const rows = legs.map(l => platformRows(l.line, l.leg, around(joints, legs, l.index).head));
   let P = null, run = null, top = 0;
   const covers = t => t >= run.t[0] - 1 && t <= run.t.at(-1) + 1, mid = t => P.curve.at(t).x, head = t => pointAt(P.plane, mid(t) + run.len / 2);
   function follow(next) {
@@ -86,7 +102,11 @@ export function steer(model, paths, joints) {
       const line = lines[l.part], to = [l.A, l.B];
       [[l.a.depSec, l.s], [l.b.arrSec, l.s + l.len]].forEach(([t, s], i) => {
         if (!covers(t)) return;
-        const d = line.project(...pointAt(P.plane, mid(t)), s).s - s; to[i] = line.project(...head(t), s + run.len / 2).s - l.s; l.seat[i] = Math.abs(d) > FAR ? d : 0;
+        const d = line.project(...pointAt(P.plane, mid(t)), s).s - s;
+        to[i] = line.project(...head(t), s + run.len / 2).s - l.s;
+        l.seat[i] = Math.abs(d) > FAR ? d : 0;
+        l.projected[i] = to[i];
+        to[i] = s - l.s + berthHead(rows[l.index][i], (i ? l.b : l.a).stop, run.len, to[i] - (s - l.s), l.seat[i]);
       });
       l.A = to[0]; l.B = Math.max(l.A + 1, to[1]); l.M = l.B - l.A; l.curve = null; l.from = run;
     }
@@ -100,7 +120,10 @@ export function steer(model, paths, joints) {
     for (const t of l.from.t) {
       const u = t - l.a.depSec; if (u <= .5 || u >= l.run - .5) continue;
       const c = p.curve.at(t).x, q = line.project(...pointAt(p.plane, c + l.from.len / 2), hint == null ? l.s + l.A + l.M * l.share(u) : hint + c, hint == null ? 3000 : 1500); hint = q.s - c;
-      x = Math.max(x, Math.min(l.B, q.s - l.s)); U.push(u); S.push(x);
+      // 中間各點也用同一個站間比例換算，避免只改首尾而在出站瞬移或提前停住。
+      const [a, b] = l.projected;
+      const along = b > a ? l.A + (q.s - l.s - a) * l.M / (b - a) : q.s - l.s;
+      x = Math.max(x, Math.min(l.B, along)); U.push(u); S.push(x);
     }
     // 沒涵蓋到的頭尾照原本的行駛曲線接上
     const T = [0], X = [l.A], fill = (u0, x0, u1, x1) => { const a = l.share(u0), b = l.share(u1) - a; if (u1 - u0 > 15) for (let u = u0 + 5; u < u1 - 4; u += 5) { T.push(u); X.push(x0 + (x1 - x0) * (b ? (l.share(u) - a) / b : 0)); } };
@@ -112,7 +135,7 @@ export function steer(model, paths, joints) {
     const plain = l.clock;
     // 原本的行駛曲線走到第 t 秒時走了全程的幾成
     l.share = t => { const {A, M} = l; l.A = 0; l.M = l.M0; const x = plain(t).s / l.M0; l.A = A; l.M = M; return x; };
-    l.seat = [0, 0];
+    l.seat = [0, 0]; l.projected = [l.A, l.B];
     l.clock = t => {
       const door = t < 0 && l.a.stop ? ease((-t - .4) / Math.min(2.4, Math.max(.1, -l.start - .4))) : t > l.run && l.b.stop ? ease((t - l.run - .4) / Math.min(2.4, Math.max(.1, l.hold - .4))) : 0;
       if (!l.from) { const p = plain(t); return {s: l.A + (p.s - l.A0) * l.M / l.M0, v: p.v, door}; }

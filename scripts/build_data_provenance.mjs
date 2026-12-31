@@ -28,6 +28,8 @@ const MAXDESC = 160;
 // (tra_platforms.json 就是),漏判會讓「無座標」變成一句沒有人查過的話。
 // 閘門要求 manifest 裡的每一個檔都在這張表裡 ⇒ 日後新增資料檔時一定得做這個判斷,不能靜默略過。
 export const GEOMETRY_SOURCE = {
+  'data/tsc.json': 'OSM',                      // scripts/build_tsc.mjs，OSM 糖鐵線形快照 data/official/tsc_osm_20261230.json
+  'data/tsc_schedule_dense.json': 'OSM',       // 時刻抄自台糖官網，站點座標同上
   'data/afr.json': 'TDX+OSM',                  // TDX v3 Rail/AFR/Shape + data/afr_osm_gap_fills.json 補缺口
   'data/afr_schedule_dense.json': 'TDX+OSM',   // 通過站沿 afr.json 線形內插
   'data/bounty_rules.json': null,

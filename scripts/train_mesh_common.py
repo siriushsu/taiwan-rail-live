@@ -19,11 +19,15 @@ def load_garage(id):
     raw = gzip.decompress((GARAGE/meta['mesh']['file']).read_bytes())
     if sha(raw) != meta['mesh']['sha256']:
         raise ValueError(id+' 車庫網格雜湊不符')
+    return meta, raw, *triangles(meta, raw)
+
+
+def triangles(meta, raw):
     data = np.frombuffer(raw, dtype='<f4').reshape(-1, 3, 6).astype(np.float64)
     mat = np.empty(len(data), np.int32)
     for gi, g in enumerate(meta['mesh']['drawGroups']):
         mat[g['start']//3:(g['start']+g['count'])//3] = gi
-    return meta, raw, data[:, :, :3].copy(), data[:, :, 3:].copy(), mat
+    return data[:, :, :3].copy(), data[:, :, 3:].copy(), mat
 
 
 def faces(V):

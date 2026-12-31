@@ -116,6 +116,10 @@ function startFar(id, i, j, lv) { return loadFar(`],
   ["const url = DATA + t.id + '/', V = name", "const url = WEBT.url(t.id), V = name"],
   ["job('extras', { url: DATA + t.id + '/', cx", "job('extras', { url: WEBT.url(t.id), cx"],
   ["createRailHl({ params, DATA, index,", "createRailHl({ params, tileUrl: WEBT.url, index,"],
+  // 網站新加的格不在共用索引裡，補進去
+  ["return j?.tiles ? new Set(j.tiles) : null; })", "return j?.tiles ? WEBT.shared(new Set(j.tiles)) : null; })"],
+  ["jget(DATA + 'infra-index.json', SV.root('infra-index.json')).then(r => r.ok ? r.json() : null)", "jget(DATA + 'infra-index.json', SV.root('infra-index.json')).then(r => r.ok ? r.json() : null).then(ix => WEBT.shared(ix, 'infra'))"],
+  ["jget(DATA + 'bridges-index.json', SV.root('bridges-index.json')).then(r => r.ok ? r.json() : null)", "jget(DATA + 'bridges-index.json', SV.root('bridges-index.json')).then(r => r.ok ? r.json() : null).then(ix => WEBT.shared(ix, 'br'))"],
   // 圖磚的鐵軌套上網站的修正檔（rail-patch.mjs）
   ["json(url + 'rails.json', null, jv)", "patchRails(id, json(url + 'rails.json', null, jv))"],
   // 股道搬了位置的車站，月台跟著搬
@@ -145,7 +149,7 @@ function startFar(id, i, j, lv) { return loadFar(`],
   ['camera.far = fsF ? Math.max(120000, fsReach() * 1.3) : 120000; camera.updateProjectionMatrix();', 'camera.far = fsF ? Math.max(120000, fsReach() * 1.3) : 120000; camera.updateProjectionMatrix(); H.camera(camera, origin);'],
   ["addEventListener('resize', () => {", 'H.onResize(() => {'],
   ['  requestAnimationFrame(frame);\n}\nrequestAnimationFrame(frame);',
-    '}\nH.ready({ weatherBudget: weatherBudget(LIMIT), get night() { return night; }, frame, view, applyView, schedule, setTime, groundAt, origin, camera, renderer, scene, pending, tiles, fars, index, TILE_M, hsCasters, hsKey, get pixelRatio() { return pixelRatio; } });'],
+    '}\nH.ready({ weatherBudget: weatherBudget(LIMIT), get night() { return night; }, frame, view, applyView, schedule, setTime, groundAt, origin, camera, renderer, scene, pending, tiles, fars, index, tileUrl: WEBT.url, TILE_M, hsCasters, hsKey, get pixelRatio() { return pixelRatio; } });'],
   ...(ENV_KEEP ? [] : [
     // 跟工作區 cache/shaderchurn1203/shader-churn.patch 同一份改動（上游還沒採用）：three 的 pmrem.fromScene 每次新建一個 'PMREM.Background' 畫完就 dispose，
     // 它的 program 每次 updateEnv 都被刪掉重編（跟車遇到霧時網站每 350 ms 叫一次 setTime）。envScene 放一個同設定、不畫三角形的常駐 material 讓 program 留著，環境貼圖逐位元不變。
@@ -359,7 +363,8 @@ const patchTileBody = src => "import { readTileResponse, readTileBuffer } from '
 const patchTileRoot = (src, file, want) => {
   const old = "url.replace(/[^/]+\\/$/, '')", n = src.split(old).length - 1;
   if (n !== want) throw Error(`${file} 找共用索引的地方有 ${n} 處，應為 ${want}`);
-  return src.replaceAll(old, "url.replace(/(?:web-[^/]+\\/)?[^/]+\\/$/, '')");
+  // 店面表每一格都有，網站專用資料夾裡的格不用查總表
+  return src.replaceAll(old, "url.replace(/(?:web-[^/]+\\/)?[^/]+\\/$/, '')").replace("if (!idx || !idx.has(id)) return null;", "if (!idx || !(idx.has(id) || url.includes('/web-'))) return null;");
 };
 const patchBloom = src => hook(src, 'shared/night-bloom.mjs', [
   ["  return {\n", "  let warming = false;\n  return {\n    warm(draw) {\n      warming = true;\n      try { draw(); } finally { warming = false; }\n    },\n"],
@@ -406,6 +411,7 @@ const patched = new Map([
   ['shared/rail-hl.mjs', hook(show(WEB + '/shared/rail-hl.mjs').toString('utf8'), 'shared/rail-hl.mjs', [
     ["createRailHl({ params, DATA, index,", "createRailHl({ params, tileUrl, index,"],
     ["jget(DATA + id + '/rails.json', jv?.(id))", "jget(tileUrl(id) + 'rails.json', jv?.(id))"],
+    ["['afr_sched', '', '#B03A2E'],", "['afr_sched', '', '#B03A2E'], ['tsc_sched', '', '#B07A2E'],"],
   ])],
   ['integration/airports-worker.js', patchTileRoot(show(WEB + '/integration/airports-worker.js').toString('utf8'), 'integration/airports-worker.js', 1)],
   ['shared/fetch-v.mjs', patchTileBody(show(WEB + '/shared/fetch-v.mjs').toString('utf8'))],

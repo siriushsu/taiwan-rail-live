@@ -49,6 +49,12 @@ export const FORMATIONS={
 const COMMUTER_4=estimated('emu800',repeat(4,20),2.9,'依網友整理的運用規則：37、38 開頭（沙崙線）為 4 輛；代打或調度異動時可能不同');
 const COMMUTER_10=estimated('emu800',repeat(10,20),2.9,'依網友整理的運用規則：1006、3029、3005、3028 為 10 輛；代打或調度異動時可能不同');
 const COMMUTER_10_NOS=['1006','3029','3005','3028'];
+// 台糖五分車（tsc_sched）：網格只給地圖用、不在車庫，所以同聖誕雪橇把組成寫在 template。
+// 各園區的機車與客車塗裝不同，照車次開頭分：溪湖 XH／CP、蒜頭 ST／GG、烏樹林 WS／XD、橋頭 HH／QT；新營是單節的勝利號。
+const sugarOf=(loco,coach)=>({...estimated(loco,[6,...repeat(4,5.6)],1.9,'推估機車 1 輛＋客車 4 輛；實際輛數依園區當天調度'),template:{id:loco,parts:[loco,coach,coach].map(mesh=>({mesh,flip:false}))}});
+const SUGAR_XIHU=sugarOf('tschitachi','tscopen'),SUGAR_SUANTOU=sugarOf('tscdiema','tscwhite'),
+  SUGAR_WUSHULIN=sugarOf('tscdiemaw','tscgreen'),SUGAR_QIAOTOU=sugarOf('tschitachiq','tsccream'),
+  SUGAR_VICTORY={...estimated('tscvictory',[9.4],2.15,'勝利號單節柴油客車；長度依照片比例推估'),template:{id:'tscvictory',parts:[{mesh:'tscvictory',flip:false}]}};
 // 自製列車:modelId 有值就用那款車,排在系統/車種推斷之前。
 // 林鐵四款(含 dl25)不走 FORMATIONS.forest——那個物件的 id 寫死 dl25,四款都借會全部畫成同一顆車模。
 const OWN_FOREST_IDS=['dl25','dl38','dl39','dl45'];
@@ -176,6 +182,7 @@ function realFormation(v){
     return FORMATIONS.commuter;
   }
   if(v.systemId==='afr_sched')return FORMATIONS.forest;
+  if(v.systemId==='tsc_sched')return v.carName==='勝利號'?SUGAR_VICTORY:/^(XH|CP)/.test(v.trainNo||'')?SUGAR_XIHU:/^(WS|XD)/.test(v.trainNo||'')?SUGAR_WUSHULIN:/^(HH|QT)/.test(v.trainNo||'')?SUGAR_QIAOTOU:SUGAR_SUANTOU;
   if(['mrt','trtc'].includes(v.systemId)){
     if(v.routeId==='BR')return FORMATIONS.wenhu;if(v.routeId==='Y')return FORMATIONS.y100;
     if(['R_XBT','G_XBT'].includes(v.routeId))return FORMATIONS['metro-short'];

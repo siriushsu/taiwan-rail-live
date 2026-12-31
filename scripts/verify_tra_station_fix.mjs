@@ -18,7 +18,7 @@ const code = readFileSync(src, 'utf8').split('const began = Date.now()')[0].repl
     w.RideStation.build(scene,t,false);
   }
   const halves = [[], []]`)
-  .replace('p[2] < 0.1 || p[2] > 1.7', 'p[2] < (railsOnly ? -.18 : .1) || p[2] > (railsOnly ? .18 : 1.7)')
+  .replace('p[2] < low || p[2] > high', 'p[2] < (railsOnly ? -.18 : .1) || p[2] > (railsOnly ? .18 : 1.7)')
   .replace("const run = { date: '2026-12-24', dep: 36000, legs }", `if (specific) {
     for (const [k, l] of legs.entries()) {
       l.dep = k || specific.origin ? specific.dep * 60 : specific.arr * 60 - 300;

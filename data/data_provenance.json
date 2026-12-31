@@ -206,7 +206,7 @@
    "effectiveDateField": null,
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "690b21ec434251ab759a9578136446d1"
+   "checksum": "115a790f947ebf8c247c75930849ee73"
   },
   "data/taigi_station_names.json": {
    "sourceDescription": "教育部《臺灣台語常用詞辭典》附錄:火車線站名、捷運線站名",
@@ -386,7 +386,7 @@
    "effectiveDateField": null,
    "geometrySource": "TDX+OSM",
    "coordinateBasis": "WGS84(OSM 段);TDX 段未載明(payload 無 CRS 欄位)——兩者實測同框,build_tdx.mjs 對 K03 的座標修正即以 OSM 座標落在 TDX 軌道幾何上離軌 0m 為據",
-   "checksum": "e712853d24f8bdeb76beff10b48e37ec"
+   "checksum": "fa48105fc61c1f3bf7246b19bb719acc"
   },
   "data/track_stations.geojson": {
    "sourceDescription": "由 data/{tra,thsr_track,afr,trtc,tymc,ntdlrt,ntalrt,sanying,krtc,tmrt}.json 的 lines[].shape 與 lines[].stations 轉成 GeoJSON([lon,lat],小數 6 位),scripts/build_track_g",
@@ -395,7 +395,7 @@
    "effectiveDateField": null,
    "geometrySource": "TDX+OSM",
    "coordinateBasis": "WGS84(OSM 段);TDX 段未載明(payload 無 CRS 欄位)——兩者實測同框,build_tdx.mjs 對 K03 的座標修正即以 OSM 座標落在 TDX 軌道幾何上離軌 0m 為據",
-   "checksum": "8db47f05d896f2a27cb98bded0d4760b"
+   "checksum": "e03a0abb931285ecde6f3c830a14e214"
   },
   "data/track_style_layers.json": {
    "sourceDescription": "軌道/站點的 MapLibre style 片段(三層、四種 runtime 狀態、三主題、跟隨兩層),顏色由 index.html 的 MAP_PAL 與 railMix 常數推導;scripts/verify_track_geojson.mjs G8/G10 對 index.html 逐值驗算",
@@ -441,6 +441,24 @@
    "geometrySource": null,
    "coordinateBasis": null,
    "checksum": "4a2c6a8bee605ddec942b485d83a8316"
+  },
+  "data/tsc.json": {
+   "sourceDescription": "線形：© OpenStreetMap contributors (ODbL)，Overpass API，railway=narrow_gauge，只留五處觀光五分車範圍（2026-12-30）；車站位置：OpenStreetMap。",
+   "sourceField": "source_notes",
+   "effectiveDate": null,
+   "effectiveDateField": null,
+   "geometrySource": "OSM",
+   "coordinateBasis": "WGS84(OpenStreetMap 定義即 WGS84)",
+   "checksum": "90bfcb226cf09674fbb969b8432401be"
+  },
+  "data/tsc_schedule_dense.json": {
+   "sourceDescription": "時刻：台糖官網各園區頁與官方時刻表（2026-12-30 查證），只收固定假日班次；平日團體預約、機動加開與蒸汽火車出勤不收。",
+   "sourceField": "source_notes",
+   "effectiveDate": "20261230",
+   "effectiveDateField": "date",
+   "geometrySource": "OSM",
+   "coordinateBasis": "WGS84(OpenStreetMap 定義即 WGS84)",
+   "checksum": "003623b0fa353cba4811cc5b634d880c"
   },
   "data/tymc.json": {
    "sourceDescription": "交通部 TDX 運輸資料流通服務(桃園機場捷運:路線幾何/站序/班距/站間行駛時間,2026-07 抓取);以普通車全站停靠型態繪製 2026-07-11:移除新北產業園區站西側shape反向重走段(同軌去回偽折返,致列車視覺繞圈);站點d重投影。",

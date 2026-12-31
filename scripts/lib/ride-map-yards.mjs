@@ -52,7 +52,7 @@ export function readJoints(root) {
 }
 export function joined(L, i, ends) {
   if (!ends?.head && !ends?.tail) return L;
-  const a = L.stations[i], b = L.stations[i + 1], n = {a, length: b.s - a.s, position: r => { const p = L.at(a.s + r); return [p[0], p[1], p[2], r, p[4]]; }, points: () => []}; lay(n, ends); n.physical = {runs: L.runs, types: L.types};
+  const a = L.stations[i], b = L.stations[i + 1], n = {a, b, id:L.id, i, length: b.s - a.s, position: r => { const p = L.at(a.s + r); return [p[0], p[1], p[2], r, p[4]]; }, points: () => []}; lay(n, ends); n.physical = {runs: L.runs, types: L.types, parallel:L.parallel};
   return {...L, at: s => n.position(s - a.s), ...n.physical, ends, axis: null, span: [a.s - 1400, b.s + 1400]};
 }
 // 這個里程在共用路徑上（不是自己的中心線）
@@ -419,6 +419,10 @@ export function loadPlatforms(root, {bare, scene} = {}) {
   const catalog = JSON.parse(read('runtime/catalog.js').split('=')[1].replace(/;\s*$/, '')), pack = read('packs/' + routes['tra-west-north-a'].pack + '.js'), view = read('view.js');
   const between = (a, b) => { const i = pack.indexOf(a), j = pack.indexOf(b, i); if (i < 0 || j < 0) throw Error('主程式包結構改變：找不到 ' + a.slice(0, 30)); return pack.slice(i, j); };
   const fn = (s, name) => { const i = s.indexOf('function ' + name + '('); if (i < 0) throw Error('找不到函式 ' + name); let e = s.indexOf('{', i) + 1, d = 1; while (d && e < s.length) { const c = s[e++]; if (c === '{') d++; else if (c === '}') d--; } return s.slice(i, e); };
+  // 補線與地下站佈局共用同一個作用域。只抽 yard1221 會讓地下站和臺南的分支缺少依賴。
+  const yardStart = view.indexOf('function tainanTracks('), yardEnd = view.indexOf('function yard1221(');
+  if (yardStart < 0 || yardEnd <= yardStart) throw Error('找不到臺鐵站場線形輔助函式');
+  const helpers = view.slice(yardStart, yardEnd);
   const core = new vm.Script(['globalThis.window=globalThis', ...['curves/data/js/index', 'curves/curve90', 'stopping/stops90-data', 'stopping/stop90'].map(f => read('runtime/modules/' + f + '.js')),
     between('var iA={"tra-west-north-a/0"', 'var KM="#24527f"'), between('var Sp={"mrt-BR-a"', ';function Tp(n,t,e)'),
     'var Dp={};class N1{constructor(x,y,z){Object.assign(this,{x,y,z})}sub(p){this.x-=p.x;this.y-=p.y;this.z-=p.z;return this}}', ...['tt', 'Lp', 'Up', 'tw', 'Tp', 'NC', 'Pp', 'vC', 'gc'].map(n => fn(pack, n)),
@@ -427,7 +431,7 @@ export function loadPlatforms(root, {bare, scene} = {}) {
     if (contexts.has(id)) return contexts.get(id); const src = read('packs/' + routes[id].pack + '.js'), q = new URLSearchParams({...shared, ...settings[id], line: id}), line = structuredClone(catalog.find(l => l.id === id));
     const c = vm.createContext({URL, URLSearchParams, location: {search: '?' + q}, document: {currentScript: {src: 'file:///curve90.js'}}, console}), run = s => vm.runInContext(s, c);
     core.runInContext(c); for (const f of ['modules/curves/data/js/' + id, 'lines/' + id, 'physical/' + id]) if (fs.existsSync(base + 'runtime/' + f + '.js')) run(read('runtime/' + f + '.js'));
-    line.p = c.railPath; run('const open134Table=' + (src.match(/const open134Table=(\{.*?\});/)?.[1] || '{}') + ';\n' + fn(pack, 'open134') + ';\n' + fn(view, 'yard1221') + ';\n' + fn(view, 'keepTra1221'));
+    line.p = c.railPath; run('const open134Table=' + (src.match(/const open134Table=(\{.*?\});/)?.[1] || '{}') + ';\n' + fn(pack, 'open134') + ';\n' + helpers + fn(view, 'yard1221') + ';\n' + fn(view, 'keepTra1221'));
     contexts.set(id, {c, line}); return contexts.get(id);
   }
   return (id, i, rideRoutes, ends = {}, move) => {

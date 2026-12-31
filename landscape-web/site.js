@@ -212,7 +212,7 @@ export function attach(map, { opening, tilesBase, hour, date, sunlightOn = () =>
       rain=createFollowRain(a,weather,adaptive,()=>queueMicrotask(()=>{
         if(active && revealed && extra.auto!=='0')onSlow?.();
       }),()=>{ lastMinute = -1; }); // 雨雲變了：下一格照分鐘換了一樣重跑 setTime，engine 會照當下天空重產環境貼圖
-      if (extra.near !== '0') { near = createNear(a, { coarse: matchMedia('(pointer: coarse)').matches, data: params.get('data'), poses: () => map.railIslandTrainPoses, onChange: () => { drawnMatrix = null; invalidateOpeningFrame(); } }); window.__landNear = () => near.stat; if (tierFixed) setTier(+extra.tier, 'fixed'); }
+      if (extra.near !== '0') { near = createNear(a, { coarse: matchMedia('(pointer: coarse)').matches, poses: () => map.railIslandTrainPoses, onChange: () => { drawnMatrix = null; invalidateOpeningFrame(); } }); window.__landNear = () => near.stat; if (tierFixed) setTier(+extra.tier, 'fixed'); }
       // 地景圖磚外的廟、校舍、場館改畫進地景場景（吃得到霧與日夜光），蓋好了就請 engine 重畫一格
       regional = createRegionalPlaces(map, { api: a, groundLL, onChange: () => { drawnMatrix = null; invalidateOpeningFrame(); }, context: () => regionalContext && !regionalLand, buildings3d });
       xmas = createLandscapeXmas(a, { data: params.get('data') });   // 聖誕換裝車站（兌換品）：站前的樹與正面花圈（data＝圖磚網址，樹要避開圖磚裡的建物）

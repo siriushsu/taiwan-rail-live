@@ -1289,7 +1289,7 @@
   .xing-card .xc-ttl { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
   .xing-card .xc-ttl b { font-size: calc(15px * var(--ui)); font-weight: 900; letter-spacing: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .xing-card .xc-meta { font-size: calc(11px * var(--uis)); font-weight: 600; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #xingCard .xc-meta { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; overflow: visible; text-overflow: clip; }
+  #xingCard .xc-meta, #sugarCard .xc-meta, #sugarCard .xc-ttl b { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; overflow: visible; text-overflow: clip; }
   /* ✕／「存」的字色用 inherit 不用 var(--on-navy)(同看板票價頁返回鈕那條):亮色下兩者逐 byte 相同,
      但暗色 --on-navy 是 #0C1322、night-theme.css 又把 .xc-head 漆成深底 ⇒ 寫死會變「暗字暗底」(實測 1.01)。 */
   .xing-card .xc-close { flex: none; background: none; border: 0; color: inherit; font-size: calc(15px * var(--ui)); line-height: 1; cursor: pointer; opacity: .82; padding: 2px 4px; }
@@ -5633,6 +5633,8 @@ function rideCover(say, door) {
 if (RIDE_LITE) rideCover(RIDE_RELAY.say, RIDE_RELAY.door);
 // 分享出來的月台、列車（?platform=、?join=）：先蓋住地圖，開好就直接在那裡。開不起來也只蓋 20 秒
 const RIDE_LINK = !RIDE_RELAY && window.top === window && /[?&](platform|join)=/.test(location.search);
+// 從開列車下車走過來的（drive/main.js 的 getOff）：月台上多一顆「回開列車」，回地圖時時鐘回到現在，也不跳「怎麼玩」
+const RIDE_DROVE = /[?&]from=drive\b/.test(location.search);
 // 剛開完車交班下來的：帶著月台上那張畫面
 const RIDE_PIC = RIDE_LINK && (function () { try { var r = JSON.parse(sessionStorage.getItem('railisland.relief')); sessionStorage.removeItem('railisland.relief'); return r && Date.now() - r.at < 60000 ? r : null; } catch (e) { return null; } })();
 if (RIDE_LINK) { rideCover('軌島', RIDE_PIC); setTimeout(function () { document.documentElement.classList.remove('ride-cover'); }, 20000); }
@@ -5917,11 +5919,11 @@ const takeEarlyMore = (() => {
       </select>
     </div>
     <div class="groupmembers">
-      <div class="allcap">台鐵 · 高鐵 · 阿里山林鐵（真實時刻）｜ 捷運 · 輕軌（官方時刻表，主要路網看板校正）</div>
+      <div class="allcap">台鐵 · 高鐵 · 阿里山林鐵 · 台糖五分車（真實時刻）｜ 捷運 · 輕軌（官方時刻表，主要路網看板校正）</div>
     </div>
     </div>
     <!-- 導言靜態預置預設群組(全台同框)文案:boot 會換字,長短不同會多折一行把版面下推(CLS);GROUPS.all.plate.lead 改時同步 -->
-    <p id="lead">全台鐵道一次看 — 台鐵、高鐵、阿里山林鐵與各捷運／輕軌皆依當日時刻表同一時間軸運行（台鐵套即時誤點；主要捷運營運時段依官方到站看板校正）。</p>
+    <p id="lead">全台鐵道一次看 — 台鐵、高鐵、阿里山林鐵、台糖五分車與各捷運／輕軌皆依當日時刻表同一時間軸運行（台鐵套即時誤點；主要捷運營運時段依官方到站看板校正）。</p>
     </div>
     <!-- 搜尋+跟隨票:側欄取消後上移 header 右側。搜尋框常駐(首繪即在=零 CLS),站名與車次共用一框
          (車次在捷運分頁也可搜,會自動切國家鐵路,故 placeholder 全模式同一句);
@@ -6356,7 +6358,7 @@ const takeEarlyMore = (() => {
         <button id="immBtn" title="極簡沉浸（只留地圖與列車）"><span class="ti">簡</span><span class="tl">極簡</span></button>
         <button id="powerBtn" title="省電模式（更新降頻至約 30fps，手機掛著看更省電、更不易卡）"><span class="ti">省</span><span class="tl">省電</span></button>
         <button id="importBtn" style="display:none" title="匯入 Google Maps 已儲存清單"><span class="ti">匯</span><span class="tl">匯入</span></button>
-        <!-- 帳號同步暫時下架(轉收費整備):入口隱藏、程式全保留;見 ACCOUNT_ENABLED。?account=delete 深連結仍可進刪帳號流程 -->
+        <!-- 工具列的帳號鈕在登入程式初始化後才顯示。 -->
         <button id="accountBtn" style="display:none" title="登入與跨裝置同步"><span class="ti">帳</span><span class="tl">帳號</span></button>
         <button id="shareBtn" title="分享目前畫面（地點＋時間，或正在跟的車）"><span class="ti"><svg class="ri-icon" aria-hidden="true" focusable="false"><use href="#ri-ui-share"></use></svg></span><span class="tl">分享</span></button>
       </div>
@@ -6439,7 +6441,7 @@ const takeEarlyMore = (() => {
 
   <footer class="site-foot">
     <details class="foot-box">
-      <summary><span>更新紀錄</span><span class="foot-sub">最後更新：2026/12/30</span></summary>
+      <summary><span>更新紀錄</span><span class="foot-sub">最後更新：2026/12/31</span></summary>
       <!-- 第一層是「最近更新」的檢視,不是正本:每一條都用 data-cl-of 指向第二層某條的 data-cl。
            要把一條擠出第一層之前,它的正本必須已經在第二層存在——2026-08-03 就踩過一次:8/1 的
            衛星計費那條只活在第一層(第二層只有一句夾在 7/25 條目裡、日期對不上的附帶說明),
@@ -6447,13 +6449,13 @@ const takeEarlyMore = (() => {
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
+        <li data-cl-of="sugarmap1230"><span class="d">12/31</span><span>地圖上看得到台糖五分車了：溪湖、蒜頭、烏樹林、新營、橋頭五處，列車照各園區的塗裝做，假日班次照園方公告。途中時刻是推算的，出發前請再看公告。</span></li>
+        <li data-cl-of="feedback1231"><span class="d">12/31</span><span>有人回報的幾處改好了：今天停駛的台鐵車次也搜尋得到。開列車中途離開，回來會先問要不要接著開。台鐵、高鐵提前約一分鐘報站，會說開哪一側的門。更多地方看得到登入按鈕。</span></li>
+        <li data-cl-of="meetside1231"><span class="d">12/31</span><span>列車視角和開列車：對面來的車不再壓到月台上，成功站的列車改停在實際的股道，高鐵月台也不會多響一聲鈴了。</span></li>
+        <li data-cl-of="yard1230"><span class="d">12/30</span><span>列車視角和開列車補上七堵調車場、花蓮機務段的軌道，內灣和枋寮也看得到轉車盤了。白沙屯、車埕、台南的股道和停車位置照實際的站場改過。列車比月台長的時候，沒靠到月台的車門不會開。</span></li>
+        <li data-cl-of="driveafter1230"><span class="d">12/30</span><span>開列車：開完按「回選單」，會回到剛才那一頁。任務過關有「下一題」，沒停好有「先練停車」，開得好會建議換難一級。下車到月台後，也多了「回開列車」。</span></li>
         <li data-cl-of="trainaudio1230"><span class="d">12/30</span><span>搭車和開列車都能聽到台鐵 EMU500 的實車錄音。換到車外、經過道岔或左右開門，聲音會跟著變。也補上平鎮站名和多站的客語報站。</span></li>
-        <li data-cl-of="driveplaytest1230"><span class="d">12/30</span><span>開列車：教學五課都打得開了。停過頭往後倒，不會再一直被緊急煞停。任務要慢行、鳴笛的地方，畫面會先提醒。開不起來的時候，「再試一次」按得到了；到終點站下車，也不再疊兩個畫面。</span></li>
-        <li data-cl-of="points1230"><span class="d">12/30</span><span>搭車或開車時，高鐵沿線補上 11 條渡線，捷運永寧和萬隆也看得到交叉的軌道了。林鐵嘉義、祝山兩站都改成上山左開門、下山右開門。</span></li>
-        <li data-cl-of="allrails1230"><span class="d">12/30</span><span>搭車或開車時，士林、石牌、屏東、淡水漁人碼頭等站附近多了原本漏掉的道岔和軌道。板南線往亞東醫院的列車也改走正線，林鐵多林、十字路的車門會朝階梯那側開。</span></li>
         <li data-cl-of="krtctmrtnewyear1230"><span class="d">12/30</span><span>高雄捷運和台中捷運跨年夜延長營運：高捷紅線、橘線和中捷綠線開到凌晨 2 點，高雄輕軌開到 1 點半。元旦清晨高捷和輕軌提早發車。公告沒列出時刻的班次，是照班距推算的。</span></li>
-        <li data-cl-of="beitou1230"><span class="d">12/30</span><span>搭車或開車經過北投和復興崗之間，現在能看到兩條方向相反的渡線，經過道岔的聲音也跟著軌道位置調整了。</span></li>
-        <li data-cl-of="railjunction1230"><span class="d">12/30</span><span>列車視角和開列車補上北投、凱旋與岡山高醫附近的渡線。借長車跑三鶯線時，只有靠月台的車門會開。高鐵超車時，旁邊的列車也不會提早消失了。</span></li>
         <li data-cl-of="ntmcnewyear1230"><span class="d">12/30</span><span>新北捷運跨年夜整晚有車了：環狀線、三鶯線、淡海和安坑輕軌，12/31 早上 6 點起連續 42 小時不打烊。深夜班次照官方公告的班距補進地圖，時刻是推算的。</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
@@ -6461,6 +6463,11 @@ const takeEarlyMore = (() => {
       <details class="foot-more">
         <summary>完整更新歷史（依主題分類）</summary>
         <ul class="foot-list">
+        <li data-cl="sugarmap1230"><span class="d">12/31</span><span>地圖上看得到台糖五分車了：溪湖、蒜頭、烏樹林、新營、橋頭五處，列車照各園區的塗裝做，假日班次照園方公告。途中時刻是推算的，出發前請再看公告。</span></li>
+        <li data-cl="feedback1231"><span class="d">12/31</span><span>有人回報的幾處改好了：今天停駛的台鐵車次也搜尋得到。開列車中途離開，回來會先問要不要接著開。台鐵、高鐵提前約一分鐘報站，會說開哪一側的門。更多地方看得到登入按鈕。</span></li>
+        <li data-cl="meetside1231"><span class="d">12/31</span><span>列車視角和開列車：對面來的車不再壓到月台上，成功站的列車改停在實際的股道，高鐵月台也不會多響一聲鈴了。</span></li>
+        <li data-cl="yard1230"><span class="d">12/30</span><span>列車視角和開列車補上七堵調車場、花蓮機務段的軌道，內灣和枋寮也看得到轉車盤了。白沙屯、車埕、台南的股道和停車位置照實際的站場改過。列車比月台長的時候，沒靠到月台的車門不會開。</span></li>
+        <li data-cl="driveafter1230"><span class="d">12/30</span><span>開列車：開完按「回選單」，會回到剛才那一頁。任務過關有「下一題」，沒停好有「先練停車」，開得好會建議換難一級。下車到月台後，也多了「回開列車」。</span></li>
         <li data-cl="trainaudio1230"><span class="d">12/30</span><span>搭車和開列車都能聽到台鐵 EMU500 的實車錄音。換到車外、經過道岔或左右開門，聲音會跟著變。也補上平鎮站名和多站的客語報站。</span></li>
         <li data-cl="driveplaytest1230"><span class="d">12/30</span><span>開列車：教學五課都打得開了。停過頭往後倒，不會再一直被緊急煞停。任務要慢行、鳴笛的地方，畫面會先提醒。開不起來的時候，「再試一次」按得到了；到終點站下車，也不再疊兩個畫面。</span></li>
         <li data-cl="points1230"><span class="d">12/30</span><span>搭車或開車時，高鐵沿線補上 11 條渡線，捷運永寧和萬隆也看得到交叉的軌道了。林鐵嘉義、祝山兩站都改成上山左開門、下山右開門。</span></li>
@@ -6470,6 +6477,8 @@ const takeEarlyMore = (() => {
         <li data-cl="railjunction1230"><span class="d">12/30</span><span>列車視角和開列車補上北投、凱旋與岡山高醫附近的渡線。借長車跑三鶯線時，只有靠月台的車門會開。高鐵超車時，旁邊的列車也不會提早消失了。</span></li>
         <li data-cl="railplatform1230"><span class="d">12/30</span><span>列車視角和開列車修正多站的停靠股道、月台與開門方向。環狀線中和到景安看得到交叉的渡線了，高雄輕軌大順路段也會分別停在路口兩側。</span></li>
         <li data-cl="tragates1230"><span class="d">12/30</span><span>列車視角：台鐵有三十五處平交道，馬路原本到軌道邊就斷了，現在路面接過軌道，路邊有空間的也立起柵欄、交叉板和警示燈，車來了會放下。</span></li>
+        <li data-cl="golfturf1230"><span class="d">12/30</span><span>列車視角和開列車：宜蘭線牡丹到三貂嶺之間，鐵路旁的高爾夫練習場改畫成草地，不再像山坡上有一片水。</span></li>
+        <li data-cl="slopehouses1230"><span class="d">12/30</span><span>列車視角和開列車：蓋在陡坡上的房子不再懸空，平交道旁停著的機車不再陷進路面，路邊的樹也不會樹冠和樹幹分開。水里、台南、林口有幾棟大樓原本畫得太高，改正了。</span></li>
         <li data-cl="brooktrees1230"><span class="d">12/30</span><span>列車視角和開列車：屏東線旁邊那種小溪，樹和灌木不再站在水裡了，全台沿線的小溪、水圳都整理過。高架橋旁也不會再有被壓得扁扁的樹。</span></li>
         <li data-cl="danhaiofficial1230"><span class="d">12/30</span><span>淡海輕軌平日、假日班表改照新北捷運官網的各站時刻表，平日深夜從崁頂開往紅樹林的車也補回來了。</span></li>
         <li data-cl="ntmcnewyear1230"><span class="d">12/30</span><span>新北捷運跨年夜整晚有車了：環狀線、三鶯線、淡海和安坑輕軌，12/31 早上 6 點起連續 42 小時不打烊。深夜班次照官方公告的班距補進地圖，時刻是推算的。</span></li>
@@ -7527,6 +7536,7 @@ const takeEarlyMore = (() => {
         <li><span class="d">新北捷</span><span>淡海輕軌・安坑輕軌的即時列車動態引用自新北大眾捷運股份有限公司官網「列車動態」公開頁面，著作權屬該公司所有</span></li>
         <li><span class="d">桃捷</span><span>機場捷運的車廂擁擠度引用自桃園大眾捷運股份有限公司官網「列車動態資訊」公開頁面，著作權屬該公司所有</span></li>
         <li><span class="d">軌道</span><span>台鐵軌道及阿里山林鐵的 TDX 缺口補線取自 © OpenStreetMap 貢獻者（ODbL），經 Overpass／OSM API；3D 地圖的鐵路、捷運與輕軌軌道幾何（含站場股道、橋梁與隧道）也取自 © OpenStreetMap 貢獻者（ODbL），經 Overpass，橋隧位置另以內政部國土測繪中心「臺灣通用電子地圖」的鐵路、高鐵、捷運圖層校正（政府資料開放授權條款第1版）</span></li>
+        <li><span class="d">糖鐵</span><span>台糖五分車的假日時刻取自台灣糖業公司官網各園區頁與時刻表（2026/12/30 查證），溪湖與烏樹林的回程時刻由官方公布的來回時間推估；軌道與車站位置取自 © OpenStreetMap 貢獻者（ODbL）</span></li>
         <li><span class="d">車型</span><a href="https://taiwanrailwiki.miraheze.org/wiki/%E9%99%84%E4%BB%B6:%E8%87%BA%E9%90%B5%E5%8D%80%E9%96%93%E8%BB%8A" target="_blank" rel="noopener">區間車車型推估改編自臺灣鐵道維基館「附件:臺鐵區間車」編組運用表（CC BY-SA 4.0），僅供參考</a></li>
         <li><span class="d">公車</span><span>全臺公車站牌名冊與非臺北市的到站預估介接交通部運輸資料流通服務平臺（TDX；Bus/Station、Bus/EstimatedTimeOfArrival），依 TDX《資料授權利用條款》使用</span></li>
         <li><span class="d">北市公車</span><span>臺北市公車的站牌、路線與到站預估取自臺北市政府交通局公共運輸處「臺北市公車動態資訊」（tcgbusfs.blob.core.windows.net/blobbus 之 GetEstimateTime／GetStop／GetRoute），依「政府資料開放授權條款－第1版」使用</span></li>
@@ -7906,10 +7916,7 @@ const takeEarlyMore = (() => {
     <div class="ms-sec">分享與資料</div>
     <button class="ms-row" data-proxy="shareBtn" data-close="1"><span>分享畫面</span><span class="chev">›</span></button>
     <button class="ms-row" data-proxy="importBtn" data-close="1" style="display:none"><span>Google 清單匯入</span><span class="chev">›</span></button>
-    <!-- 帳號同步下架(ACCOUNT_ENABLED=false):比照 #accountBtn 先 inline 藏,不靠 setupAccountUi 才移除。
-         它有兩條走不到移除的路——setupMapTools 前段一拋(2026-07-26 實測過),以及 accountConfigured()
-         為假時的提前 return;兩條都會留成「點了靜默無反應」的死列。還原點在 accountEnsureInit -->
-    <button class="ms-row" data-proxy="accountBtn" data-close="1" style="display:none"><span>帳號同步</span><span class="chev">›</span></button>
+    <button class="ms-row" data-proxy="accountBtn" data-close="1"><span>登入／帳號同步</span><span class="ms-tail"><b></b><span class="chev">›</span></span></button>
     <!-- 關於(Batch B 第五段):placeFootBoxes() 把 site-foot 的四個 <details class="foot-box">
          (更新紀錄/資料來源與授權/贊助/隱私與服務條款)搬進 #msAbout(桌面搬回 site-foot);末列複製回報問題＋版本 -->
     <!-- 🔴 刻意放在 #msAboutSec 之前、不放進 #msAbout:index.html 的桌面 media query 對
@@ -8641,7 +8648,8 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1224g：列車視角的車外視角擴到全部有車內的車款（台鐵、高鐵、捷運、輕軌、林鐵），塗裝、座椅、乘客、車燈與窗光跟車內一致。
 // v1224h：列車視角沿線的汽機車、道路與夜間街景、橋端接好、環島車進出臺北；車站標記整理；捷運停車點對到月台；高鐵當天加開班次依官網公告自動補班；軌道淡化也畫轉乘環。
 // v1225a：護照的巡軌島民稱號、路線完乘寫出還差哪一段；海風號改認冬季車次；列車視角車外視角補三款、林鐵與雪橇進場先對時；手機記憶體不夠時列車視角改用只載一個系統的頁面；列車視角的海風號與山嵐號、捷運與輕軌停車點；地景地圖臺中重蓋；列車視角沿線街景第四輪。
-const BUILD = 'v1231h';
+// v1231j：台糖五分車五處上地圖（軌道、車站、假日班次、看板、介紹卡、立體車模、轉乘與公車）。
+const BUILD = 'v1231j';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -9068,7 +9076,8 @@ function i18nRefreshDynamic() {
   try { if (typeof renderRidePanel === 'function' && !document.getElementById('ridePanel')?.hidden) renderRidePanel(); } catch (e) {}
   try {
     if (!document.getElementById('searchDrop')?.hidden) {
-      if (state._namedIntro && typeof renderNamedIntro === 'function') renderNamedIntro(state._namedIntro);
+      if (state._cancelIntro) showCancelledTrain(state._cancelIntro) || renderSearchDrop();
+      else if (state._namedIntro && typeof renderNamedIntro === 'function') renderNamedIntro(state._namedIntro);
       else if (typeof renderSearchDrop === 'function') renderSearchDrop();
     }
   } catch (e) {}
@@ -10550,6 +10559,7 @@ const SYS_META = {
   // 與 tra_sched 同一個句型、只換系統名,長度同為 8 個中文字 ⇒ 不影響 header .plate 的 252px 下限。
   thsr_sched: { plateL: '南港', plateR: '左營', sub: '台灣高鐵即時軌跡', lead: '高鐵列車依當日真實時刻表沿西部走廊南北奔馳（南港－左營）— 點列車跟隨、點車站看班次。' },
   afr_sched: { plateL: '嘉義', plateR: '阿里山', sub: 'ALISHAN FOREST RAILWAY', lead: '阿里山林業鐵路從嘉義平原一路盤旋上山，途中經過獨立山螺旋與第一分道的之字形折返——列車依官方公告時刻表運行（本線無即時資訊，且常因天候或維修停駛）。祝山線觀日列車每天隨日出調整、前一日 16:30 才公告，畫面依官方日出時間表推算並標示「推算」，實際請以林鐵官網為準。' },
+  tsc_sched: { plateL: '溪湖', plateR: '橋頭', sub: 'TAIWAN SUGAR RAILWAYS', lead: '溪湖、蒜頭、烏樹林、新營、橋頭五處糖廠的觀光五分車，週末與國定假日依台糖官網的固定班次行駛（本線無即時資訊）。平日只接團體預約，地圖上看得到軌道與車站、沒有行駛中的車 — 點車站看下一班是哪一天。' },
 };
 
 // 播放/速度/時間的統一入口(控制列、快捷鍵、全畫面控制共用)
@@ -13148,6 +13158,7 @@ const HSR_DEP_MID_SEC = 30;
 // 腳本與報告在 native 主樹 build/誤點車更準_1210/。
 const TRA_CAL_EMU = { under: 29, zero: 25 };
 const PERF_RULES = [ // carName 正整比對(鏡射 KIND_RULES 順序,先中先贏)
+  [/五分車|勝利號/, { a: 0.5, b: 0.9, v: 15 }], // 台糖五分車(客運限速 15 km/h)
   [/阿里山號|森里號|祝山線|神木線|沼平線|觀日/, { a: 0.7, b: 1.1, v: 45 }], // 阿里山林鐵 762mm 窄軌小火車(登山段極慢;觀日=祝山觀日列車 carName)
   [/普快車|普通車/, { a: 1.3, b: 2.4, v: 100 }],     // 藍皮普快/傳統客車
   [/\(太/,   { a: 1.88, b: 3.6, bStop: 1.0, v: 135 }], // 太魯閣 TEMU1000(傾斜式)
@@ -16485,6 +16496,11 @@ function applySchedSystems(sysList) {
     const k = sys.id + '|' + st.name;
     if (!seen.has(k)) seen.set(k, { name: st.name, lat: st.lat, lon: st.lon, sys: sys.id });
   }
+  // 班表檔自己列出的車站(糖鐵):今天沒開車、或那一段停駛時,車站照樣在地圖上
+  for (const sys of sysList) for (const st of (sys.data.stations || [])) {
+    const k = sys.id + '|' + st.name;
+    if (!seen.has(k)) seen.set(k, { name: st.name, lat: st.lat, lon: st.lon, sys: sys.id });
+  }
   state.schedStations = [...seen.values()];
   try { nativeCollectionNotify(); } catch (e) {} // 別名併回吃 schedStations,換群組後護照數字可能差 1～2 座,桌面小工具跟著重算(內容沒變不會送)
   // 站等分級(台鐵站等表僅台鐵;高鐵站退回停靠班次數啟發式)
@@ -17909,7 +17925,7 @@ function drawSched(w, h, paintDecoTrains) {
       if (!inView(cp)) continue;
       drawSugarMark(cp);
       state._sugarHits.push({ x: cp.x, y: cp.y, pk }); // 供點擊命中(每幀重建)
-      if (z >= 11) sugarLbls.push({ cp, pk });
+      if (z >= 11 && !(pk.name === pk.stop && z >= 14)) sugarLbls.push({ cp, pk }); // 園區跟車站同名(烏樹林):拉近後車站自己有站名,不疊兩個
     }
   }
   // 車站圖示(依站等分級):圖示墊在列車下、站名最後畫在最上層,遠景時小站不畫
@@ -18807,11 +18823,15 @@ function trainDisplayNo(tr) {
   if (tr && tr.loop) return t('虛構 {train}', { train: String(tr.train) });
   if (tr && tr.xmasSleigh) return t('聖誕老人雪橇'); // 聖誕老人雪橇沒有車次，識別碼（xmas-sleigh/日期/n）不給人看
   const pfx = trainMapLabel(tr);
-  return pfx ? `${pfx} ${tr.train}` : String(tr && tr.train || '');
+  return pfx ? `${pfx} ${trainOwnNo(tr)}` : String(tr && tr.train || '');
 }
+// 糖鐵沒有車次：代號(XH1000)只給程式認車，畫面寫哪一處的幾點那一班(溪湖 10:00)
+const isSugarTrain = tr => !!tr && tr.sys === 'tsc_sched';
+const trainOwnNo = tr => isSugarTrain(tr) ? fmtHM(tr.stops[0].depSec) : String(tr.train);
 // 那個前綴本身(寶可夢／Pokémon／ポケモン);當天不是那幾班、或不是具名列車就回空字串。
 // 各處一律用 trainDisplayNo 整串;跟車小卡再從整串拆出前綴疊在車次上方(見 setFollowTitle)。
 function trainMapLabel(tr) {
+  if (isSugarTrain(tr)) return stationName(tr.line, tr.sys);
   const named = tr && specialOf(tr)?.named;
   return named?.mapLabel ? i18nContentData('namedTrains', named, 'mapLabel') : '';
 }
@@ -19174,26 +19194,26 @@ function renderCrossingCard() {
   if (!el._wired) { el._wired = true; el.onclick = e => { if (e.target.closest('#xcClose')) closeCrossingCard(); }; } // 委派只掛一次(同落釘卡)
 }
 // ── 台糖五分車園區(靜態景點標記) ─────────────────────────────────────────────
-// 糖鐵無公開介接(TDX 軌道營運機構無台糖),五分車為園區觀光列車且多為假日/預約開行,
-// 不做行駛模擬——只標園區位置+簡介卡。清單=台糖官方「五分車觀光園區」頁的五處
+// 糖鐵無公開介接(TDX 軌道營運機構無台糖)。固定假日班次由 tsc_sched 系統畫(scripts/build_tsc.mjs),
+// 這裡是園區介紹卡。清單=台糖官方「五分車觀光園區」頁的五處
 // (虎尾是產業運蔗車、佳里/花蓮光復非官方觀光清單,不列)。
 // 資料手工維護:座標取維基條目 infobox、簡介與班次取台糖各園區官網(2026-07 查證);班次會改,措辭保守。
 const SUGAR_PARKS = [
-  { name: '溪湖糖廠', full: '溪湖糖業鐵道文化園區', town: '彰化縣溪湖鎮', lat: 23.9520, lon: 120.4812,
+  { name: '溪湖糖廠', stop: '溪湖', full: '溪湖糖業鐵道文化園區', town: '彰化縣溪湖鎮', lat: 23.9520, lon: 120.4812,
     blurb: '全台少見仍有蒸汽機車動態行駛的糖廠——1948 年比利時製的 346 號蒸汽老火車修復後不定期出勤，平時由柴油機車牽引五分車，來回約 4.3 公里。',
     hours: '假日 10–16 時固定班次（蒸汽機車另行公告）；平日 20 人以上預約' },
-  { name: '蒜頭糖廠', full: '蒜頭蔗埕文化園區', town: '嘉義縣六腳鄉', lat: 23.4794, lon: 120.2997,
+  { name: '蒜頭糖廠', stop: '蒜頭', full: '蒜頭蔗埕文化園區', town: '嘉義縣六腳鄉', lat: 23.4794, lon: 120.2997,
     blurb: '五分車從蔗埕一路開進故宮南院，是全台唯一直達國家級博物館的鐵道，另一線串起高鐵嘉義站——最慢的糖鐵接上最快的高鐵。',
-    hours: '假日開行故宮南院線與高鐵嘉義站線；平日 30 人以上預約（週一檢修不開行）' },
-  { name: '烏樹林', full: '烏樹林休閒園區', town: '台南市後壁區', lat: 23.3286, lon: 120.3744,
+    hours: '假日開行故宮南院線；高鐵嘉義站線 2026/10/15 起暫停行駛 180 天；平日 30 人以上預約（週一檢修不開行）' },
+  { name: '烏樹林', stop: '烏樹林', full: '烏樹林休閒園區', town: '台南市後壁區', lat: 23.3286, lon: 120.3744,
     blurb: '2001 年全台最早復駛觀光五分車的糖廠；日治時期是銜接後壁、白河（關子嶺方向）、東山、新營一帶輕便鐵道的樞紐車站，所產糖曾稱「御糖」。',
     hours: '週六日 9–16 時各整點一班（12 時除外）；平日 20 人以上預約' },
-  { name: '新營糖廠', full: '新營鐵道文化園區', town: '台南市新營區', lat: 23.2997, lon: 120.3169,
+  { name: '新營糖廠', stop: '中興', full: '新營鐵道文化園區', town: '台南市新營區', lat: 23.2997, lon: 120.3169,
     blurb: '日治鹽水港製糖株式會社本社所在、台糖昔日三大總廠之一；招牌是「勝利號」老客車，還能看到台鐵與糖鐵軌道並行的共道景觀。',
     hours: '假日中興站 9–16 時整點發車（12 時除外）；平日 20 人以上、3 天前預約' },
-  { name: '橋頭糖廠', full: '台灣糖業博物館（橋頭糖廠）', town: '高雄市橋頭區', lat: 22.7578, lon: 120.3142,
+  { name: '橋頭糖廠', stop: '捷運橋頭糖廠', full: '台灣糖業博物館（橋頭糖廠）', town: '高雄市橋頭區', lat: 22.7578, lon: 120.3142,
     blurb: '台灣第一座現代化機械式製糖工廠，走過百年；觀光五分車連結園區與高雄花卉農園中心，高雄捷運紅線橋頭糖廠站出站即達。',
-    hours: '週六日及國定假日開行（約 10–17 時，班次以現場公告為準）；平日 30 人以上預約' },
+    hours: '週六日及國定假日，花卉中心 11、13、15 時發車，捷運橋頭糖廠站 11:30、14:00、16:00 發車；平日 30 人以上預約' },
 ];
 function drawSugarMark(cp) {
   const opacity = cp.detailOpacity ?? 1;
@@ -19229,6 +19249,7 @@ function closeSugarCard() {
 }
 function renderSugarCard() {
   const pk = state.sugarSel; if (!pk) return;
+  const next = sugarNextText(pk.stop);
   const ico = `<svg class="xc-ico" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">` +
     `<circle cx="9" cy="9" r="7.2" fill="none" stroke="currentColor" stroke-width="1.6"/>` +
     `<text x="9" y="12.4" text-anchor="middle" font-size="9" font-weight="800" fill="currentColor">糖</text></svg>`;
@@ -19239,7 +19260,8 @@ function renderSugarCard() {
     `<button class="xc-close" id="sgClose" type="button" aria-label="${escHtml(t('關閉'))}">${railIcon('ui-close')}</button></div>` +
     `<div class="sg-body">${escHtml(t(pk.blurb))}</div>` +
     `<div class="sg-hours">${escHtml(t(pk.hours))}</div>` +
-    `<div class="xc-foot">${escHtml(t('五分車為園區觀光列車，班次與票價依台糖公告，出發前請先向園區確認；本圖僅標示位置，不模擬行駛'))}</div>`;
+    (next ? `<div class="sg-hours"><b>${escHtml(next)}</b></div>` : '') +
+    `<div class="xc-foot">${escHtml(t('地圖上只有固定的假日班次，不含團體預約、臨時加開與蒸汽火車；班次與票價依台糖公告，出發前請先向園區確認'))}</div>`;
   document.getElementById('sugarCard').hidden = false;
   document.getElementById('sgClose').onclick = closeSugarCard;
 }
@@ -19912,7 +19934,7 @@ function renderNearbyStations() {
       // 實體收集限 App(規格 §9):網頁端連字串都不產生——產生後再隱藏會留下可被 CSS 復活的殘骸。
       // data-st(系統|站名)給重畫後放回鍵盤焦點用:定位更新會重排清單,只靠 data-i 會把焦點放到別站的列或蓋章鈕上
       const key = escHtml(s.st.sys + '|' + s.st.name);
-      const ck = PHYSICAL_COLLECT_ENABLED
+      const ck = PHYSICAL_COLLECT_ENABLED && !isSugarTrain(s.st) // 糖鐵還不進護照(見 recordRide)
         ? '<button class="nx-ck' + (done ? ' done' : near ? '' : ' far') + '" type="button" data-i="' + i + '" data-st="' + key + '"' +
           (done ? ' disabled' : '') + '>' + ckTxt + '</button>'
         : '';
@@ -20663,6 +20685,7 @@ function accountClose() {
 }
 function accountDisplayName(user) { return (user && (user.displayName || user.email)) || t('軌島使用者'); }
 function accountRender() {
+  accountMoreRow();
   const body = document.getElementById('accountBody'), a = state.account; if (!body || !a) return;
   if (a.error) body.innerHTML = `<p class="account-intro">${escHtml(t('登入與同步目前無法使用。'))}</p><div class="account-error">${escHtml(a.error)}</div>`;
   else if (!a.ready) body.innerHTML = `<p class="account-intro">${escHtml(t('正在讀取登入狀態…'))}</p>`;
@@ -20678,7 +20701,9 @@ function accountRender() {
     // 收藏會被帶進重新註冊的新帳號)。那時「先前登入過別的帳號」為真、資料卻確實會併入 ⇒ 用登入史
     // 描述就是一句不實陳述(方向雖安全——說不併卻併了、資料從不遺失——但仍是說謊)。真正決定行為的
     // 是「這台裝置現在還記不記得別的帳號」,照它寫,兩條路徑就都成立。
-    `<p class="account-intro">${escHtml(t('登入後會同步「最愛地點、最愛車站、最愛列車、完乘紀錄」。主題、音量與省電等裝置偏好不會同步。若這台裝置沒有記著別的帳號，首次登入時會把裝置上的訪客資料併入帳號；若這台裝置還記著上一個登入的別的帳號，訪客資料不會自動併入，但仍留在裝置上，不會遺失。'))}</p>` +
+    `<p class="account-intro">${escHtml(t('跨裝置同步需要軌島通行證。可同步最愛地點、車站與列車、完乘紀錄、打卡、搭乘路段、自製列車和機務段。主題、音量和省電設定只留在這台裝置。'))}</p>` +
+    `<p class="account-intro">${escHtml(t('兩台裝置的紀錄會逐筆合併，彼此不會整份蓋掉。同一筆以較新的變更為準，刪除也算。'))}</p>` +
+    `<p class="account-intro">${escHtml(t('首次登入時會併入這台裝置的訪客收藏與完乘紀錄。若還記著別的帳號，請登入後選「併入這個帳號」。訪客紀錄仍會留在裝置上。'))}</p>` +
     `<div class="account-login"><button type="button" data-login="google">${escHtml(t('使用 Google 登入'))}</button>${window.RAIL_APPLE_LOGIN === true ? `<button class="apple" type="button" data-login="apple">${escHtml(t('使用 Apple 登入'))}</button>` : ''}</div>` +
     // 🔴 2026-08-30:登入失敗的紅字原本只寫在下面「已登入」那一支,而登入失敗必然發生在【未登入】
     // 狀態 ⇒ accountSignIn 的 catch 設好了 a.actionError、accountRender() 也跑了,畫面卻一個字都沒變。
@@ -21255,7 +21280,7 @@ function accountEnsureInit() {
   accountEnsureInit._p = (async () => {
     const modal = document.getElementById('accountModal');
     let accountIntent = new URLSearchParams(location.search).get('account');
-    accountBtnSlot(); // 回訪／已登入者的帳號槽位唯一露出點(HTML 預設 inline display:none)
+    accountBtnSlot();
     const accountX = document.getElementById('accountX'); if (accountX) accountX.onclick = accountClose;
     if (modal) {
       modal.addEventListener('click', e => { if (e.target === modal) accountClose(); });
@@ -21368,12 +21393,14 @@ function accountEnsureInit() {
   })();
   return accountEnsureInit._p;
 }
-// #accountBtn(工具列)與 .ms-row[data-proxy="accountBtn"](「更多」抽屜列)是同一個槽位的兩個入口
-// ——抽屜列的點擊是 btn.click() 轉發過去的,所以只要換掉這顆鈕的 onclick,兩邊行為必然一致。
-// 2026-09-10 起這個槽位只有【帳號】一種身分:通行證拆成 #plusBtn 獨立入口(見 setupPlusEntry)。
-// 拆的原因是付費入口會被藏起來——兩種身分合用一格時,只要這台裝置登入過,槽位就永久
-// 翻成帳號,通行證三個字整個消失,最可能付費的回頭客反而是唯一沒有入口的人。
-// 標籤仍走 t():HTML 的預設字是繁中字面,不經過這裡就不會跟著語言切換。
+// 「更多」一直提供登入入口，工具列的帳號鈕仍等初始化才顯示。
+function accountMoreRow() {
+  const row = document.querySelector('.ms-row[data-proxy="accountBtn"]');
+  if (!row) return;
+  const signed = !!state.account?.user;
+  row.firstElementChild.textContent = signed ? t('帳號同步') : t('登入／帳號同步');
+  row.querySelector('b').textContent = signed ? t('已登入') : '';
+}
 function accountBtnSlot() {
   const btn = document.getElementById('accountBtn'); // 免費層匿名時整顆被移除→null,跳過
   if (btn) {
@@ -21383,14 +21410,6 @@ function accountBtnSlot() {
     btn.title = t('登入與跨裝置同步');
     btn.onclick = accountOpen;
     btn.style.display = '';
-  }
-  // 抽屜列 HTML 預設 inline none。這是「這條路上」把它從 none 還原的地方,但**不是**最終可見性:
-  // 抽屜每次打開時 syncMoreSheet() 會依代理鈕(#accountBtn)重算這一格。所以驗「使用者看不看得到
-  // 那一列」要在抽屜打開之後量,不能量這一格。
-  const row = document.querySelector('.ms-row[data-proxy="accountBtn"]');
-  if (row) {
-    const label = row.querySelector('span'); if (label) label.textContent = t('帳號同步');
-    row.style.display = '';
   }
 }
 // 這台裝置上有沒有帳號足跡:登入過就會留下 ACCOUNT_UID_KEY(2026-08-04 複審 Important 1 前是
@@ -21412,7 +21431,11 @@ async function setupAccountUi() {
   //    的 M5 就是踩到這個才紅的)。已登入的訂閱者走 returning 分支,不經過這裡,不會有閃一下的問題。
   if (!accountReturning()) metroWidgetSyncPlus(false);
   const btn = document.getElementById('accountBtn'), modal = document.getElementById('accountModal');
-  if (!btn || !modal || !accountConfigured()) return;
+  if (!btn || !modal) return;
+  if (!accountConfigured()) {
+    btn.onclick = () => showToast(t('登入與同步目前無法使用。'));
+    return;
+  }
   const accountIntent = new URLSearchParams(location.search).get('account');
   // 登入過的人(本機還留著 last-sync-uid)開機就初始化,否則付費者冷啟動時所有用戶端閘門都會
   // 誤判他沒資格。從沒登入過的免費層仍然完全匿名:不載 Firebase、不建 state.account。
@@ -21420,15 +21443,9 @@ async function setupAccountUi() {
   if (ACCOUNT_ENABLED || accountIntent === 'delete' || returning) {
     await accountEnsureInit(); return;
   }
-  // 免費層匿名:不載 Firebase、不建 state.account,帳號槽位停在 HTML 預設的 inline display:none
-  // ——不可見就不會有「點了沒有任何去處」的死鈕(accountOpen 要 state.account 才畫得出面板,
-  // 這時它還不存在),抽屜列也因 syncMoreSheet() 讀代理鈕的 display 而跟著不顯示。
-  // 🔴 不可改成 btn.remove():這個人按下通行證面板的「已經在 App 訂閱了？登入以同步」之後,
-  // accountEnsureInit() 會呼叫 accountBtnSlot() 把這顆鈕露出來——那是他登入之後【唯一】能再找到
-  // 帳號面板(登出／立即同步／刪帳號)的入口,移掉的話就再也回不去了。
-  // 2026-09-10 前這裡會把槽位改當通行證入口,理由是「剛在 App 訂閱、第一次用瀏覽器開站的人沒有
-  // 足跡,整顆移除就沒有入口登入同步」。那個理由現在由 #plusBtn 承接:它與帳號無關、恆在,
-  // 面板裡的登入 CTA 仍是同一條路。
+  // 第一次從「更多」進來才載入 Firebase，工具列仍可維持隱藏。
+  // 面板先開，載入期間寫「正在讀取登入狀態…」，載好會自己換內容。
+  btn.onclick = () => { accountEnsureInit(); accountOpen(); };
 }
 
 // ── 訂閱制 Plus（RevenueCat 月/年訂閱 → plus entitlement） ────────────────────────
@@ -23275,6 +23292,8 @@ const SYS_DEFS = [
   // 阿里山林鐵:TDX 只有 v3/Rail/AFR(v2 全 404),且無 DailyTrainTimetable/TrainLiveBoard/Alert
   // → 定期時刻表(每日相同)、無即時誤點、無官方公告介接,故不帶 live/alert/special
   { id: 'afr_sched', label: '阿里山林鐵', url: './data/afr_schedule_dense.json', mode: 'sched', track: './data/afr.json' },
+  // 台糖五分車:沒有開放資料介接,時刻逐字抄自台糖官網(scripts/build_tsc.mjs),只有固定假日班次、沒有即時資訊
+  { id: 'tsc_sched', label: '台糖五分車', url: './data/tsc_schedule_dense.json', mode: 'sched', track: './data/tsc.json' },
   { id: 'mrt', label: '台北捷運', url: './data/trtc.json', speed: 34, mode: 'freq', times: './data/trtc_times.json' },
   { id: 'tymc', label: '桃園機捷', url: './data/tymc.json', speed: 45, mode: 'freq', times: './data/tymc_times.json' },
   { id: 'ntdlrt', label: '淡海輕軌', url: './data/ntdlrt.json', speed: 25, mode: 'freq', times: './data/ntdlrt_times.json' },
@@ -23294,20 +23313,20 @@ const SYS_DEFS = [
 const GROUPS = [
   { id: 'all', label: '全台同框', short: '全', tab: true, mode: 'all', members: [],
     plate: { plateL: '基隆', plateR: '高雄', sub: 'ALL LINES · TAIWAN',
-      lead: '全台鐵道一次看 — 台鐵、高鐵、阿里山林鐵與各捷運／輕軌皆依當日時刻表同一時間軸運行（台鐵套即時誤點；主要捷運營運時段依官方到站看板校正）。' } },
+      lead: '全台鐵道一次看 — 台鐵、高鐵、阿里山林鐵、台糖五分車與各捷運／輕軌皆依當日時刻表同一時間軸運行（台鐵套即時誤點；主要捷運營運時段依官方到站看板校正）。' } },
   // 「台」＝台鐵系：各支線本來就在 tra_sched 裡，阿里山林鐵同屬台鐵系故一起收
-  { id: 'tra', label: '台鐵', short: '台', tab: true, mode: 'sched', members: ['tra_sched', 'afr_sched'],
+  { id: 'tra', label: '台鐵', short: '台', tab: true, mode: 'sched', members: ['tra_sched', 'afr_sched', 'tsc_sched'],
     plate: { plateL: '基隆', plateR: '枋寮', sub: 'TAIWAN RAILWAY · TRA',
-      lead: '台鐵環島幹線與各支線依當日真實時刻表運行（回到現在時刻自動套用即時誤點），阿里山林鐵同框（依官方公告時刻表，無即時資訊）— 點列車跟隨、點車站看班次。' } },
+      lead: '台鐵環島幹線與各支線依當日真實時刻表運行（回到現在時刻自動套用即時誤點），阿里山林鐵與假日行駛的台糖五分車同框（依官方公告時刻表，無即時資訊）— 點列車跟隨、點車站看班次。' } },
   // 刻意不給 plate：loadSchedGroup 單一成員時走 SYS_META[thsr_sched]（高鐵自己的「南港－左營」牌面與導言），g.plate 永不會被讀到
   { id: 'hsr', label: '高鐵', short: '高', tab: true, mode: 'sched', members: ['thsr_sched'] },
   { id: 'metro', label: '捷運與輕軌', short: '捷', tab: true, mode: 'freq', members: ['mrt', 'tymc', 'ntdlrt', 'ntalrt', 'sanying', 'tmrt', 'krtc'],
     plate: { plateL: '台北', plateR: '高雄', sub: 'METRO & LRT · TAIWAN',
       lead: '台北捷運、桃園機捷、新北捷運（環狀・淡海・安坑・三鶯）、台中捷運與高雄捷運（含輕軌）同框運行，營運時段依官方即時資訊校正（台北捷運九線的列車位置與車站倒數都是官方逐班即時；三鶯線與台中捷運為班距推算）— 可在上方勾選要同時顯示的系統。' } },
   // ↓ 以下三個只為相容既有連結與記憶而留，不再出現在任何頁籤列（見上方註解）
-  { id: 'nat', label: '國家鐵路', mode: 'sched', members: ['tra_sched', 'thsr_sched', 'afr_sched'],
+  { id: 'nat', label: '國家鐵路', mode: 'sched', members: ['tra_sched', 'thsr_sched', 'afr_sched', 'tsc_sched'],
     plate: { plateL: '基隆', plateR: '枋寮', sub: '台灣鐵道即時軌跡',
-      lead: '台鐵、高鐵與阿里山林鐵皆依真實時刻表運行（台鐵回到現在時刻自動套用即時誤點；林鐵依官方公告時刻表，無即時資訊）— 點列車跟隨、點車站看班次，或按地圖角落「探」看今日亮點。' } },
+      lead: '台鐵、高鐵、阿里山林鐵與台糖五分車皆依真實時刻表運行（台鐵回到現在時刻自動套用即時誤點；林鐵與五分車依官方公告時刻表，無即時資訊）— 點列車跟隨、點車站看班次，或按地圖角落「探」看今日亮點。' } },
   { id: 'north', label: '北北桃', mode: 'freq', members: ['mrt', 'tymc', 'ntdlrt', 'ntalrt', 'sanying'],
     plate: { plateL: '淡水', plateR: '桃園機場', sub: 'GREATER TAIPEI RAIL',
       lead: '台北捷運、新北捷運（環狀線・淡海・安坑・三鶯）與桃園機捷同框運行，營運時段依官方即時資訊校正（台北捷運九線的列車位置與車站倒數都是官方逐班即時；三鶯線為班距推算）— 可在上方勾選要同時顯示的系統，拖曳、縮放地圖看看。' } },
@@ -23402,6 +23421,7 @@ function refreshCurrentMetaI18n(meta = state._currentMeta) {
   const tbL = document.getElementById('tbPlateL'); if (tbL) tbL.textContent = left;
   const tbR = document.getElementById('tbPlateR'); if (tbR) tbR.textContent = right;
 }
+const SUGAR_NOTE = '資料來源：台糖官網的五分車時刻表。地圖只畫週末與國定假日的固定班次，沒有即時位置；團體預約、臨時加開與蒸汽火車不在內，出發前請向園區確認。';
 function refreshDataNoteI18n() {
   const note = document.getElementById('note');
   if (!note || state._noteZh == null) return;
@@ -23410,6 +23430,7 @@ function refreshDataNoteI18n() {
   let source;
   if (state.deco && ids.size > 1) source = '資料來源：各營運機構官方時刻表與交通部 TDX。台鐵套用即時誤點，支援的捷運路網依官方即時資訊校正；停駛、取消、加開與臨時班距調整可能未反映。';
   else if (ids.has('afr_sched') && ids.size === 1) source = '資料來源：林鐵官網與交通部 TDX 的阿里山林業鐵路定期時刻表。本線無即時位置或誤點資料，且可能因天候或維修停駛；祝山觀日列車為推算，請以林鐵當日公告為準。';
+  else if (ids.has('tsc_sched') && ids.size === 1) source = SUGAR_NOTE;
   else if (ids.has('tra_sched')) source = '資料來源：台鐵官方每日時刻表與交通部 TDX 即時誤點。動畫依時刻表推演並在目前時刻套用誤點；停駛、取消或加開班次可能未反映。';
   else if (ids.has('thsr_sched')) source = '資料來源：交通部 TDX 高鐵每日時刻表。動畫依當日真實時刻表推演；營運異常請以高鐵官方公告為準。';
   else source = '資料來源：各捷運公司與交通部 TDX 官方時刻表。支援的路網在營運時段依官方即時資訊校正；部分路線無逐班時刻，以官方班距推算。';
@@ -23488,6 +23509,7 @@ function loadSystem(sys) {
         // 祝山線時刻是推算的——要寫在使用者看得到的地方,不能讓推算值被當成官方公告
         '祝山線觀日列車（車次 97/98）沒有固定時刻表，開車時間每天隨日出調整、於乘車前一日 16:30 才由林鐵公告；畫面依官方「祝山觀日平台日出時間概況表」推算（去程約日出前 72 分發車，以 2026/7/19 官方公告 04:20 校準），班次列標「推算」，實際發車以林鐵當日公告為準。' +
         '本線常因天候、維修而調整或停駛，實際開行與購票請以林業及自然保育署阿里山林業鐵路及文化資產管理處公告為準。點地圖上的車站可看即將停靠的班次。')
+      : sys.id === 'tsc_sched' ? SUGAR_NOTE
       : sys.live
       ? ('資料來源：台鐵官方 OpenData（ods.trc.com.tw）每日時刻表' + (sys.data.date ? '（' + sys.data.date + '）' : '') +
         '，共 ' + state.trains.length + ' 車次；即時誤點資料介接「交通部TDX平臺」（每分鐘更新，回到現在時刻自動套用）。' +
@@ -23557,7 +23579,7 @@ function renderSystemsBar() {
   if (cur.mode === 'all') {
     const cap = document.createElement('div');
     cap.className = 'allcap';
-    cap.textContent = t('台鐵 · 高鐵 · 阿里山林鐵（真實時刻）｜ 捷運 · 輕軌（官方時刻表，主要路網看板校正）');
+    cap.textContent = t('台鐵 · 高鐵 · 阿里山林鐵 · 台糖五分車（真實時刻）｜ 捷運 · 輕軌（官方時刻表，主要路網看板校正）');
     mem.appendChild(cap);
   } else cur.members.forEach(id => {
     // 資料未載入時退回 SYS_DEFS 取標籤:讓首繪就能畫出等尺寸成員列(CLS 預留)
@@ -23743,6 +23765,8 @@ function loadSchedGroup(g, sel, keepView) {
        + '，共 ' + total + ' 車次。路線與車站同時顯示，點列車跟隨、點車站看班次。')
     : (list[0].live
        ? ('台鐵依當日時刻表運行，回到現在時刻自動套用即時誤點，共 ' + total + ' 車次。點列車跟隨、點車站看班次。')
+       : list[0].id === 'tsc_sched' ? SUGAR_NOTE
+       : list[0].id === 'afr_sched' ? ('阿里山林鐵依官方公告時刻表運行，共 ' + total + ' 車次。點列車跟隨、點車站看班次。')
        : ('高鐵依當日真實時刻表沿西部走廊運行，共 ' + total + ' 車次。點列車跟隨、點車站看班次。'));
   document.getElementById('flowWrap').hidden = false;
   finishLoad(list.length > 1 ? g.plate : SYS_META[list[0].id]);
@@ -23780,7 +23804,7 @@ function buildDecoLines() {
 
 // 全台同框頁籤:台鐵+高鐵真實時刻 ＋ 全捷運/輕軌裝飾層,一張圖看完整個台灣鐵道
 function loadAllGroup(g, keepView) {
-  const scheds = ['tra_sched', 'thsr_sched', 'afr_sched'].filter(id => state.systems.some(s => s.id === id))
+  const scheds = ['tra_sched', 'thsr_sched', 'afr_sched', 'tsc_sched'].filter(id => state.systems.some(s => s.id === id))
     .map(id => state.systems.find(s => s.id === id));
   if (!scheds.length) return; // 無 sched 系統(理論上不會發生),不切換
   if (state.autoTour) setAutoTour(false);
@@ -24164,7 +24188,7 @@ function trainIntro(tr) {
     }
   } else {
     for (const [re, k, d] of KIND_RULES) if (re.test(cn)) { kind = k; desc = d; break; }
-    if (!desc) desc = TYPE_DESC[tr.typeName] || null;
+    if (!desc) desc = TYPE_DESC[tr.typeName] || (isSugarTrain(tr) && SUGAR_PARKS.find(p => p.name === tr.park)?.blurb) || null;
   }
   const branch = spd ? spd.branch : null;
   // 非電化支線的區間車/區間快實為 DR1000 柴油客車,覆寫班表「區間車＝通勤電聯車」的誤標
@@ -26726,7 +26750,7 @@ function thsrFarePageHtml(pg, st) {
 
 // 靜態轉乘表索引。配對本身已由 scripts/build_station_transfers.mjs 用各來源站碼、有限站名規則＋座標建好；
 // 前端只用「時刻表系統＋正規化站名」接回同系統 anchor，座標只作同名歧義／來源漂移的上界檢查。
-const TRANSFER_SCHED_SYSTEM = { tra_sched: 'TRA', thsr_sched: 'THSR', afr_sched: 'AFR' };
+const TRANSFER_SCHED_SYSTEM = { tra_sched: 'TRA', thsr_sched: 'THSR', afr_sched: 'AFR', tsc_sched: 'TSC' };
 // 捷運班距卡(fcConn)的 fromSys:已收錄進接續表的捷運系統要排除自己那條線,否則在高鐵桃園
 // 會把機捷自己的班次也列進「可以轉乘」。鍵是 freqSysIdOf(ln) 的 app 系統 id;沒收錄的系統
 // 查不到 ⇒ null ⇒ 不排除任何系統(維持原行為)。高雄輕軌沒進接續表,故 krtc 不必再分 KLRT。
@@ -26737,7 +26761,7 @@ const TRANSFER_ROUTE_FALLBACK = { 'THSR:THSR': '高鐵', 'SANYING:LB': '三鶯�
 const TRANSFER_ROUTE_I18N_SYSTEM = {
   AFR: 'afr_sched', KLRT: 'krtc', KRTC: 'krtc', NTALRT: 'ntalrt', NTDLRT: 'ntdlrt',
   NTMC: 'mrt', SANYING: 'sanying', THSR: 'thsr_sched', TMRT: 'tmrt', TRA: 'tra_sched',
-  TRTC: 'mrt', TYMC: 'tymc'
+  TRTC: 'mrt', TSC: 'tsc_sched', TYMC: 'tymc'
 };
 function transferRouteLabel(route) {
   const source = (route && route.label) || '';
@@ -26790,6 +26814,8 @@ function transferAdjacentAnchor(list, idx, dir, resolve) {
   }
   return null;
 }
+// 糖鐵只有週末與國定假日有車，沒車的日子別的系統不提它
+const transferRouteIdle = route => route.system === 'TSC' && !state.trains.some(isSugarTrain);
 function transferRoutesForStop(tr, stop) {
   const data = state.stationTransfers;
   if (!data || !tr || !stop) return [];
@@ -26812,7 +26838,7 @@ function transferRoutesForStop(tr, stop) {
   const out = [];
   for (const routeKey of routeKeys || []) {
     const route = data.routes && data.routes[routeKey];
-    if (!route || currentRoutes.has(routeKey)) continue;
+    if (!route || currentRoutes.has(routeKey) || transferRouteIdle(route)) continue;
     const label = route.name || TRANSFER_ROUTE_FALLBACK[routeKey] || route.lineId;
     if (label && !out.some(item => item.key === routeKey)) out.push({ key: routeKey, label, system: route.system });
   }
@@ -26845,7 +26871,7 @@ function transferRoutesAt(anchor, skip) {
   const out = [];
   for (const routeKey of (group ? group.routes : station.routes) || []) {
     const route = data.routes && data.routes[routeKey];
-    if (!route || skip(routeKey, route, station)) continue;
+    if (!route || skip(routeKey, route, station) || transferRouteIdle(route)) continue;
     const label = route.name || TRANSFER_ROUTE_FALLBACK[routeKey] || route.lineId;
     if (label && !out.some(item => item.key === routeKey)) out.push({ key: routeKey, label, system: route.system });
   }
@@ -26946,7 +26972,7 @@ function xfcSysName(sys) {
            TYMC: t('桃園機捷'), KRTC: t('高雄捷運') }[sys] || sys;
 }
 // 接續表的系統代碼 → i18n/stations.json 的系統鍵(查對向系統的終點站譯名用)
-const XFER_SYS_CATALOG = { TRA: 'tra_sched', THSR: 'thsr_sched', AFR: 'afr_sched', TYMC: 'tymc', KRTC: 'krtc' };
+const XFER_SYS_CATALOG = { TRA: 'tra_sched', THSR: 'thsr_sched', AFR: 'afr_sched', TSC: 'tsc_sched', TYMC: 'tymc', KRTC: 'krtc' };
 // 接續清單的 HTML。沒有接續就回空字串整塊不渲染——留空殼會多一個空框(與既有 transferMetaHtml
 // 同一個約定)。🔴 只寫「剩 N 分」,不寫「來得及/來不及」:站內步行時間沒有任何資料源,
 // 猜太短會害使用者錯過車。
@@ -27587,7 +27613,7 @@ function followTrainNo(no, opts) {
     const ts = document.getElementById('trainSearch'); if (ts) ts.value = no;
     setFollow(tr, false, false, opts);
     laSync(tr, true); // 跟車即時動態:成功跟上就立刻推一次,不等 updateFollowPanel 的節流
-  } else showSearchMiss(no + '（今日無此班次）');
+  } else if (!showCancelledTrain(no, wantSys)) showSearchMiss(no + '（今日無此班次）');
 }
 function removeFav(no, sys) {
   const key = favTrainKey(no, sys);
@@ -27837,6 +27863,7 @@ function closeFavPanel() {
 function loadRides() { return userDataLoadCollection('rides'); }
 function saveRides(r) { userDataSaveCollection('rides', r); }
 function recordRide(tr) {
+  if (isSugarTrain(tr)) return; // 糖鐵還不進護照:雲端(worker.js CLOUD_RIDE_SCHED_SYS)與 App 都還不認得這個系統
   if (state.autoTour) return; // 掛機自動跑完不算,親自跟完才蓋章
   const today = todayStr(activeTz()); // 海外群組:以該群當地日期判定「今天」
   const rides = loadRides();
@@ -28440,7 +28467,8 @@ function recastHost() {
     allowed: () => !!window.MyTrainUI && (!PLUS_ENABLED || plusIsActive()), require: go => { plusRequire('my-train', go); },
     carOf: r => (r.own ? recastOwnCar(r.own) : recastCatalogCar(r.modelId)),
     cars: () => [...MyTrainYard.load().items.filter(x => x.design).map(x => recastOwnCar(x.id)), ...garageCollection().filter(r => r.owned).map(r => recastCatalogCar(r.id))].filter(Boolean),
-    target: recastTarget, lineName: recastLineName, sysName: id => t((SYS_DEFS.find(s => s.id === id) || {}).label || id),
+    target: recastTarget, lineName: recastLineName,
+    sugarName: no => { const d = state.systems.find(s => s.id === 'tsc_sched')?.data, tr = ((d && (d._denseTrains || d.trains)) || []).find(x => x.train === no); return t('台糖五分車') + (tr ? ' ' + trainDisplayNo({ ...tr, sys: 'tsc_sched' }) : ''); }, sysName: id => t((SYS_DEFS.find(s => s.id === id) || {}).label || id),
     garage: () => openTrainGarage(),
     off3d: () => window.railIslandIntegration?.enabled === false,
     show3d: () => { if (window.railIslandIntegration?.enabled === false) railIslandIntegration.setMode(true); },
@@ -29668,7 +29696,7 @@ function widgetCheckinDecide(loc) {
   // 兩個候選若指到同一枚章,不該被當成「好幾座」而多讓人按一步。scored 已依距離排序,同鍵留較近那筆。
   const seen = new Set(), hits = [];
   for (const s of scored) {
-    if (!checkinJudge(s.st).ok) continue;
+    if (isSugarTrain(s.st) || !checkinJudge(s.st).ok) continue;
     const k = checkinKey(s.st);
     if (seen.has(k)) continue; seen.add(k);
     hits.push(s.st);
@@ -29807,6 +29835,7 @@ function collectionsToCheckins(cols) {
 function lineNetwork() {
   const m = new Map();
   for (const ln of (state.trackLines || [])) {
+    if (isSugarTrain(ln)) continue; // 糖鐵還不進護照(見 recordRide)
     const sts = (ln.stations || []).filter(s => s.d != null && s.name).slice().sort((a, b) => a.d - b.d);
     const segs = [];
     for (let i = 1; i < sts.length; i++) {
@@ -29999,7 +30028,7 @@ function updateRideBtn(tr) {
   // 自製列車不能上車:startRiding 會把 `my:` 識別碼寫進 trainmap-riding-v1,並寫 trainmap-checkins-v1。
   // 這兩把都在守門腳本的「永遠不准變」清單裡,但那支是純網頁跑的、PHYSICAL_COLLECT_ENABLED 為 false,
   // 量不到這條——只有 App 與 ?demo=bounty 會走到。
-  if (!tr || tr.loop || isPlayTrain(tr) || state.mode !== 'sched') { btn.hidden = true; box.hidden = true; return; }
+  if (!tr || tr.loop || isPlayTrain(tr) || isSugarTrain(tr) || state.mode !== 'sched') { btn.hidden = true; box.hidden = true; return; }
   if (box.dataset.open === '1') { btn.hidden = true; box.hidden = false; return; }
   box.hidden = true; btn.hidden = false;
   if (r && r.train === String(tr.train) && r.sys === tr.sys) {
@@ -33734,7 +33763,7 @@ function setFollowTitle(tr) {
   // 車次前面的字(寶可夢的「寶可夢」、環島車的「虛構」)疊成車次上方的小字:手機小卡 176px 擠不下
   // 「前綴＋車次＋時速＋×」,× 會被擠到第二行(例:虛構 8888)。整格字仍等於 trainDisplayNo(tr),
   // tickCore 每秒拿它比對。
-  const el = document.getElementById('fpTrain'), full = trainDisplayNo(tr), no = String(tr.train);
+  const el = document.getElementById('fpTrain'), full = trainDisplayNo(tr), no = trainOwnNo(tr);
   const head = full !== no && full.endsWith(no) ? full.slice(0, -no.length) : '';
   const pfx = head.trimEnd();
   if (pfx) el.innerHTML = `<span class="fp-pfx">${escHtml(pfx)}</span>${escHtml(head.slice(pfx.length))}${escHtml(no)}`;
@@ -33964,7 +33993,7 @@ function updateFollowPanel(tr) {
     document.getElementById('fpProgFill').style.width =
       (pr.total > 0 ? Math.min(100, pr.done / pr.total * 100) : 0).toFixed(1) + '%';
     document.getElementById('fpProgTxt').textContent =
-      Math.round(pr.done) + ' / ' + Math.round(pr.total) + ' km';
+      (isSugarTrain(tr) ? pr.done.toFixed(1) + ' / ' + pr.total.toFixed(1) : Math.round(pr.done) + ' / ' + Math.round(pr.total)) + ' km'; // 糖鐵全程一兩公里,取整數會一上車就寫 2 / 2
   }
   // 「列車」sheet 遙測列:鏡射上面小卡的時速/下一站/誤點,同一 tick 順手寫入(sheet 開啟才寫、省成本;
   // 開 sheet 時小卡隱藏,這列讓資訊不損失)。標籤邏輯與小卡 eta 一致(7850),另補「準點」態。
@@ -34343,7 +34372,7 @@ function updateFollowCamera() {
       const qualified = state.followStartEff <= first.depSec + 60 && !state.followTimeJumped;
       if (qualified && !isPlayTrain(tr)) recordRide(tr); // 抵達那一刻蓋完乘章(自製列車不蓋)
       restoreFollowSpeed(); // fromStart 重播強制的速度只在此還原一次
-      setFollowStatus('done', qualified || isPlayTrain(tr) ? '已抵達' : '已抵達(中途跟隨・不計完乘)'); // 自製車從來不算完乘,不提「不計完乘」
+      setFollowStatus('done', qualified || isPlayTrain(tr) || isSugarTrain(tr) ? '已抵達' : '已抵達(中途跟隨・不計完乘)'); // 自製車從來不算完乘,不提「不計完乘」
     }
     incidentFollow('fpInc'); // 到終點後卡片停在最後的樣子,前方的回報要自己收掉
     return;
@@ -40925,6 +40954,8 @@ function buildStnIndex() {
         seen.add(nk);
         idx.push({ name: st.name, nk, lat: st.lat, lon: st.lon, sysId: sys.id, sysLabel: sys.label, lines: [], kind: 'sched' });
       }
+      for (const st of (sys.data.stations || [])) if (!seen.has(st.name))
+        idx.push({ name: st.name, nk: st.name, lat: st.lat, lon: st.lon, sysId: sys.id, sysLabel: sys.label, lines: [], kind: 'sched' });
     } else { // freq:逐線收站,同名合併並累積線色
       const byName = new Map();
       for (const ln of (sys.data.lines || [])) {
@@ -40973,10 +41004,30 @@ function searchTrainMatch(q) {
     const sys = state.systems.find(s => s.id === sid);
     if (!sys) continue;
     for (const tr of (sys.data.trains || [])) if (String(tr.train).startsWith(nq) && !fictionalOff(tr)) out.push({ tr, sys });
+    if (sid === 'tra_sched') for (const tr of cancelledForSearch()) {
+      if (String(tr.train).startsWith(nq)) out.push({ tr, sys });
+    }
   }
   out.sort((a, b) => ((String(a.tr.train) === nq ? 0 : 1) - (String(b.tr.train) === nq ? 0 : 1))
     || String(a.tr.train).localeCompare(String(b.tr.train), 'en', { numeric: true }));
   return out.slice(0, 8);
+}
+// 整班停駛只補進搜尋結果。區間停駛的列車仍由當日行駛名冊提供。
+function cancelledForSearch() {
+  return state.traDaily?.ok === true ? (state.traCancelled || []).filter(tr => tr._cancelled && !tr._offAt) : [];
+}
+function showCancelledTrain(no, sys) {
+  if (sys && sys !== 'tra_sched') return false;
+  const tr = cancelledForSearch().find(tr => String(tr.train) === String(no));
+  if (!tr) return false;
+  const first = tr.stops[0], last = tr.stops.at(-1), drop = document.getElementById('searchDrop');
+  state._cancelIntro = no;
+  drop.innerHTML = `<div class="sd-named"><b class="tn">${escHtml(trainDisplayNo(tr))}</b> <span class="sys-chip">${escHtml(t('停駛'))}</span>` +
+    `<p>${escHtml(stationName(first.name, tr.sys))} → ${escHtml(stationName(last.name, tr.sys))} · ${escHtml(t('原訂 {time} 開車', { time: fmtHM(first.depSec) }))}</p>` +
+    `<p>${escHtml(t('官方公告這班今天停駛，改點與替代班次看公告。'))}</p>` +
+    `<a href="https://www.trc.com.tw/tra-tip-web/tip/tip009/tip911/newsList" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;min-height:44px">${escHtml(t('看台鐵公告'))} ↗</a></div>`;
+  openSearchDrop();
+  return true;
 }
 // 具名列車名稱比對(山嵐/鳴日/藍皮…):q 無數字、≥2 字才啟動。命中的 namedTrains 分兩型:
 // trainNos 在今日班表找得到 → 展開成可跟隨車次列(併入車次區,點擊沿用 followNo);
@@ -41280,7 +41331,7 @@ function renderSearchDrop(opts) {
   const keepBus = !!(opts && opts.keepBus === true);
   const inp = document.getElementById('trainSearch'), drop = document.getElementById('searchDrop');
   if (!inp || !drop) return;
-  state._namedIntro = null;
+  state._namedIntro = state._cancelIntro = null;
   const q = inp.value;
   // 公車那一區自己 debounce 打 Worker;keepBus 代表這一輪是「公車結果回來了」觸發的重繪,
   // 不可以再排一次查詢,否則兩者互相觸發變成無限迴圈。
@@ -41335,6 +41386,7 @@ function renderSearchDrop(opts) {
         : `${sp ? (named ? i18nContentData('namedTrains', named, 'name') : t(sp.name)) + '・' : ''}${trainTypeName(tr.typeName)}`;
       return `<div class="row tr-row" data-ti="${i}"><span class="nm">${escHtml(trainDisplayNo(tr))}</span>`
         + `<span class="sys-chip">${escHtml(tr.loop ? t('虛構專列') : t(o.sys.label))}</span>`
+        + (tr._cancelled ? `<span class="sys-chip">${escHtml(t('停駛'))}</span>` : '')
         + `<span class="tr-meta">${escHtml(kind)}　${escHtml(stationName(a, tr.sys))}→${escHtml(stationName(b, tr.sys))}</span></div>`;
     }).join('');
   }
@@ -41431,7 +41483,7 @@ function openSearchDrop() { const d = document.getElementById('searchDrop'); if 
 // 把使用者剛按 Esc／點外面／選了車站而關掉的下拉又彈回來(實測關掉後 0.4–0.7 秒)。再打開下拉的路徑
 // (renderSearchDrop 不帶 keepBus)本來就會重新排一次查詢。
 function closeSearchDrop() {
-  const d = document.getElementById('searchDrop'); if (d) d.hidden = true; state._namedIntro = null; state._stockIntro = null;
+  const d = document.getElementById('searchDrop'); if (d) d.hidden = true; state._cancelIntro = state._namedIntro = null; state._stockIntro = null;
   if (busSearchTimer) { clearTimeout(busSearchTimer); busSearchTimer = null; }
   busSearchToken++;
 }
@@ -41858,7 +41910,7 @@ function syncBusTransferJourney(tr, force) {
   }
 }
 const BUS_TRANSFER_APP_SYSTEMS = new Set([
-  'tra_sched', 'thsr_sched', 'afr_sched', 'mrt', 'tymc', 'tmrt', 'krtc', 'ntalrt', 'ntdlrt', 'sanying',
+  'tra_sched', 'thsr_sched', 'afr_sched', 'tsc_sched', 'mrt', 'tymc', 'tmrt', 'krtc', 'ntalrt', 'ntdlrt', 'sanying',
 ]);
 function busTransferFallbackStationId(appSystem, name) {
   const normalized = String(name || '').normalize('NFKC').replace(/臺/g, '台').replace(/\s*\([^)]*\)\s*$/, '').trim();
@@ -42767,7 +42819,24 @@ function boardGroupLabel(g, groups, sysId) {
 const TRA_SIGNAL_STATIONS = new Set(['枋野']);
 // 台鐵、高鐵、林鐵看板沒有班次時的那一句。今天的車全都只通過這一站，寫「此時段無停靠班次」會讓人以為晚點就有車。
 // 推算的班次（林鐵觀日列車）不算：對高岳官方停不停沒查到。判定與 App 的 SchedBoard.passOnly 相同。
+// 糖鐵這一站接下來哪天、幾點有車(先看今天還沒開的，再往後找)；停駛中的站回 null
+function sugarNextRun(name) {
+  const d = state.systems.find(s => s.id === 'tsc_sched')?.data, today = todayStr('Asia/Taipei');
+  if (!d || !d.dates || d._schedStale) return null;
+  for (const day of Object.keys(d.dates).sort()) {
+    if (day < today) continue;
+    const secs = d.dates[day].map(i => d._denseTrains[i].stops[0]).filter(s => s.name === name && (day > today || s.depSec > state.simSec)).map(s => s.depSec);
+    if (secs.length) return { day, today: day === today, sec: Math.min(...secs) };
+  }
+  return null;
+}
+function sugarNextText(name) {
+  const n = sugarNextRun(name);
+  return !n ? '' : n.today ? t('下一班 {time}', { time: fmtHM(n.sec) }) : t('下一班 {date}', { date: dexDayLabel(n.day) + ' ' + fmtHM(n.sec) });
+}
+const sugarStation = name => state.systems.find(s => s.id === 'tsc_sched')?.data.stations.find(s => s.name === name);
 function schedEmptyText(st) {
+  if (st.sys === 'tsc_sched') return sugarNextText(st.name) || t(sugarStation(st.name)?.suspended ? '蒜頭到高鐵嘉義站這一段從 2026/10/15 起暫停行駛 180 天，恢復日期以台糖公告為準' : '此時段無停靠班次');
   if (st.sys === 'tra_sched' && TRA_SIGNAL_STATIONS.has(st.name)) return t('這裡是號誌站，列車在這裡交會或通過，平常不開放旅客上下車');
   let pass = false;
   // 今天停駛的車也算：會停的車剛好全停駛，不等於平常不停
@@ -43001,10 +43070,11 @@ function renderBoardBody() {
     // 林鐵站不可沿用台鐵誤點文案:群組視圖 liveActive 為真(台鐵 live 在場)但林鐵根本無即時介接,
     // 顯示「已依即時誤點推估」等於謊稱有校正;觀日列車另以列上「推算」標記標示。
     // 高鐵板同理:即時誤點只有台鐵有,全台同框裡的高鐵板不借那兩句,與高鐵分頁開出來的同一句。
-    `<div class="sub">${escHtml(t('接下來 3 小時會有誰來'))} · ${escHtml(t(st.sys === 'afr_sched' ? '依林鐵官方時刻表（無即時資訊）' : st.sys !== 'tra_sched' ? '依時刻表（無誤點資訊）' : liveFresh() ? '已套用台鐵即時誤點' : liveActive() ? '已依即時誤點推估' : '依時刻表（無誤點資訊）'))}${
+    `<div class="sub">${escHtml(t('接下來 3 小時會有誰來'))} · ${escHtml(t(st.sys === 'afr_sched' ? '依林鐵官方時刻表（無即時資訊）' : st.sys === 'tsc_sched' ? '依台糖官網時刻（無即時資訊）' : st.sys !== 'tra_sched' ? '依時刻表（無誤點資訊）' : liveFresh() ? '已套用台鐵即時誤點' : liveActive() ? '已依即時誤點推估' : '依時刻表（無誤點資訊）'))}${
       // 有停駛才多這一段;零停駛時整條副標與改動前逐字相同
       st.sys === 'tra_sched' && state.traDaily && state.traDaily.cancelled
         ? ' · ' + escHtml(t('今日官方停駛 {n} 班', { n: i18nNumber(state.traDaily.cancelled) }, state.traDaily.cancelled)) : ''} · ${escHtml(t('點班次跟隨'))}${seatNote}</div>` +
+    (st.sys === 'tsc_sched' ? `<div class="sub">${escHtml(t(SUGAR_PARKS.find(p => p.name === sugarStation(st.name)?.park)?.hours || ''))}</div>` : '') +
     incidentHere([{ cat: st.sys }], st.name) +
     (list || `<div class="empty">${escHtml(schedEmptyText(st))}</div>`) +
     (listStats.fullCount > listStats.previewCount
@@ -47469,6 +47539,7 @@ function setupMapTools() {
     try { plusEntrySync(); } catch (e) {} // 通行證那列的尾巴字(看方案／已啟用);比照 syncFontPanel 不讓它拖垮整支同步
     document.querySelectorAll('#moreBody .ms-row, #viewSettingsBody .ms-row').forEach(row => {
       const id = row.dataset.proxy, btn = id && document.getElementById(id);
+      if (id === 'accountBtn') { accountMoreRow(); return; }
       if (btn) {
         const host = btn.closest('#musicCtl') || btn; // 音樂鈕的可用性掛在 #musicCtl.hidden
         row.style.display = (host.hidden || btn.style.display === 'none') ? 'none' : '';
@@ -47544,7 +47615,7 @@ function setupMapTools() {
   (function setupHowto() {
     const wrap = document.getElementById('howtoWrap');
     let seen = null; try { seen = localStorage.getItem('trainmap-howto-seen'); } catch (e) {}
-    if (!wrap || seen || RIDE_LITE || /^\d{14}$/.test(new URLSearchParams(location.search).get('heritage'))) return;
+    if (!wrap || seen || RIDE_LITE || RIDE_DROVE || /^\d{14}$/.test(new URLSearchParams(location.search).get('heritage'))) return;
     const opener = document.activeElement; // v0718i:關閉時還原 focus 到開啟前的焦點(多半是 body,無害)
     const done = () => {
       wrap.hidden = true;
@@ -48127,6 +48198,7 @@ function webMcpSystemIds(value) {
     tra_sched: ['tra', '台鐵', '台灣鐵路', '國營台灣鐵路'],
     thsr_sched: ['thsr', '高鐵', '台灣高鐵'],
     afr_sched: ['afr', '林鐵', '阿里山林鐵', '阿里山森林鐵路'],
+    tsc_sched: ['tsc', '糖鐵', '五分車', '台糖', '台糖五分車'],
     mrt: ['trtc', '北捷', '台北捷運'],
     tymc: ['桃捷', '機捷', '桃園機場捷運', '桃園捷運'],
     ntdlrt: ['淡海輕軌'], ntalrt: ['安坑輕軌'], sanying: ['三鶯線'],
@@ -49876,7 +49948,7 @@ if (journeyShareActive && journeyShareActive.locationEnabled) {
 }
 
 function journeyShareRailTrain(rail) {
-  const sys = rail && ({ tra: 'tra_sched', thsr: 'thsr_sched', afr: 'afr_sched' }[rail.sys]);
+  const sys = rail && ({ tra: 'tra_sched', thsr: 'thsr_sched', afr: 'afr_sched', tsc: 'tsc_sched' }[rail.sys]);
   return sys ? state.trains.find(train => train.sys === sys && String(train.train) === String(rail.trainNo)) || null : null;
 }
 function journeyShareRemotePosition(remote = journeyShareRemote) {
@@ -50596,7 +50668,10 @@ try { window.RailStoriesUI?.init(); } catch (e) { console.error('沿線小故事
   // 手機搜尋列住在「搜尋」sheet;跟車前先關該 sheet(比照亮點列點擊先關再跟),桌面搜尋在 header 不受影響
   const closeSearchHost = () => { if (window.matchMedia(MOBILE_MQ).matches && typeof closeSearchPanel === 'function') closeSearchPanel(); };
   // 只有車次號、不知道是台鐵還高鐵 → 切「全」(兩家真實時刻都在,findTrain 一定找得到);v0727c 前是已無頁籤的 nat
-  const followNo = (no, sys) => { closeSearchHost(); if (state.mode !== 'sched') selectGroup(GROUPS.find(g => g.id === 'all')); followTrainNo(no, { sys }); };
+  const followNo = (no, sys) => {
+    if (sys && showCancelledTrain(no, sys)) return;
+    closeSearchHost(); if (state.mode !== 'sched') selectGroup(GROUPS.find(g => g.id === 'all')); followTrainNo(no, { sys });
+  };
   ts.addEventListener('input', renderSearchDrop);
   const clr = document.getElementById('searchClear');
   if (clr) clr.addEventListener('click', () => {
@@ -50630,7 +50705,7 @@ try { window.RailStoriesUI?.init(); } catch (e) { console.error('沿線小故事
       else if (wh.cities.length) whereGo({ city: wh.cities[0][0] });
       else openTrackPanel({ route: wh.routes[0].id });
     }
-    else if (q) { closeSearchHost(); followTrainNo(q); } // 都沒有→舊行為(含查無提示)
+    else if (q) { if (showCancelledTrain(q)) return; closeSearchHost(); followTrainNo(q); } // 都沒有→舊行為(含查無提示)
     else clearFollow();
   });
   // 失焦:空值取消跟隨(保留既有行為)

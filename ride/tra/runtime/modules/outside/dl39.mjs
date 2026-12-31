@@ -323,4 +323,5 @@ const CAST = [[4.05, 1.1, 2.0, .55, 2.35], [CAB.z, 2.4, 2.1, .55, 3.05], [-1.63,
 const splash = (mid, length) => [mid - 3.68, mid - 1.15, length, 2.42, 3.07];
 const NO = /^DL-\d\d$/.exec(new URLSearchParams(globalThis.location?.search).get('loco') || '')?.[0] || 'DL-39';
 const CAR = { skin: '#a31c1e', band: '#e6dfca', accent: '#e6dfca' };
-export const alishan = p => p.i ? { ...CAR, coat: PAINT } : { ...CAR, endSkin: '#8b161b', leaf, nose: 0, build, hood: CAB, splash, no: NO, mask: decals, gear: GEAR, cast: CAST };
+// 客車都是單端側門，整列同向排列，末節不套用電聯車駕駛端反向的預設。
+export const alishan = p => p.i ? { ...CAR, coat: PAINT, flip: false } : { ...CAR, endSkin: '#8b161b', leaf, nose: 0, build, hood: CAB, splash, no: NO, mask: decals, gear: GEAR, cast: CAST };

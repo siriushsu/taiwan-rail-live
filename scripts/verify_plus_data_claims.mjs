@@ -165,8 +165,8 @@ const scopes = {
   termsCancel: paragraphWith(src.terms, '月票與年票都會在到期前依商店規則自動續訂扣款'),
 };
 // 批二-D(I-5):未登入畫面對「訪客資料會不會併入帳號」的說明,只會在 accountRender() 那個分支
-// 出現一次(用「登入後會同步」當錨點,已排除掉本檔自己的程式碼註解——見下方 stripComments)。
-const guestMergeIntroMatch = stripComments(src.index).match(/t\('(登入後會同步[^']*)'\)/);
+// 出現一次(用「首次登入時會併入」當錨點,已排除掉本檔自己的程式碼註解——見下方 stripComments)。
+const guestMergeIntroMatch = stripComments(src.index).match(/t\('(首次登入時會併入[^']*)'\)/);
 if (!guestMergeIntroMatch) throw new Error('找不到未登入畫面的 account-intro 文案(I-5)');
 const guestMergeIntro = htmlText(guestMergeIntroMatch[1]);
 const docConcepts = {
@@ -283,11 +283,11 @@ check('D8-GUEST-MERGE-CLAIM', '文案', '未登入畫面對「訪客資料會不
   // 措辭鎖「記著/沒記著別的帳號」而不是「先前登入過」:刪除帳號會清掉 ACCOUNT_LAST_UID_KEY
   // (R12f 在驗那之後的匿名收藏會被帶進新帳號),那時「先前登入過別的帳號」為真但資料確實會併入
   // ⇒ 用登入史描述會是一句不實陳述。真正決定行為的是「這台裝置現在還記不記得別的帳號」。
-  const condMerge = /若這台裝置沒有記著別的帳號/.test(guestMergeIntro) && /併入帳號/.test(guestMergeIntro);
-  const condNoMerge = /若這台裝置還記著上一個登入的別的帳號/.test(guestMergeIntro) && /不會自動併入/.test(guestMergeIntro);
+  const condMerge = /首次登入時會併入這台裝置的訪客/.test(guestMergeIntro);
+  const condNoMerge = /若還記著別的帳號/.test(guestMergeIntro) && /登入後選.併入這個帳號/.test(guestMergeIntro);
   // 「先前登入過」這個措辭本身要擋住:它在刪帳號路徑上不成立,將來有人改回去就要紅。
   const noLoginHistoryFraming = !/先前登入過別的帳號|沒登入過其他帳號/.test(guestMergeIntro);
-  const dataRetained = /不會遺失/.test(guestMergeIntro);
+  const dataRetained = /仍會留在裝置上/.test(guestMergeIntro);
   // 舊版突變基準：整句話沒有任何前提子句，直接斷言「會」。改回這句話，本斷言必須紅。
   const oldUnconditional = /目前裝置上的訪客資料會在首次登入時合併進帳號/.test(guestMergeIntro);
   return {

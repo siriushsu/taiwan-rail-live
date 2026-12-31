@@ -21,6 +21,7 @@ const dirIds = fs.readdirSync(path.join(ROOT, 'drive/data/track')).filter((f) =>
 const usual = (id) => vehiclesForLine(id, { realOnly: true }).sort((a, b) => b.active - a.active)[0] ?? vehiclesForLine(id)[0];
 const DEFAULT = ['zh', 'nan', 'hak', 'en'], bad = [];
 let passed = 0;
+const starts = { tra: [], thsr: [] };
 const fail = (where, why) => bad.push(`${where}：${why}`);
 const long = (parts) => parts.reduce((a, p) => a + p.sec, 0) + 0.16 * (parts.length - 1);
 
@@ -58,7 +59,9 @@ async function trip(where, id, vehicle, options, { hand = 'standard', langs = DE
   const player = speaker(lost), calls = [];
   let announce, legs, was = null, from = null, gone;       // gone：一開始已經離站幾秒，從月台開始的是 0
   const r = await hands[hand](id, vehicle, { ...options, watch(snap, input, now) {
-    announce ??= createAnnounce({ legs: (legs = now.run.legs), lines: now.lines, vehicle, audio: null, langs: () => (typeof langs === 'function' ? langs() : langs), book, player, heard });
+    announce ??= createAnnounce({ legs: (legs = now.run.legs), lines: now.lines, vehicle, audio: null, langs: () => (typeof langs === 'function' ? langs() : langs), book, player, heard,
+      onArrival: side => { player.said.at(-1).side = side; },
+    });
     gone ??= snap.phase === 'running' ? snap.t - legs[0].dep : 0;
     player.tick(DT);
     const n = player.said.length;
@@ -68,7 +71,7 @@ async function trip(where, id, vehicle, options, { hand = 'standard', langs = DE
     const k = snap.leg.index, open = !/running|stopped/.test(snap.phase);
     if (player.said.length > n) Object.assign(player.said.at(-1), { k, open });
     if (was === null && !open) from = player.t;
-    if (snap.leg.stops && !snap.leg.turn && /opening/.test(snap.phase) && was !== 'opening') calls.push({ k, doors: player.t, halt: from ?? player.t });
+    if (snap.leg.stops && !snap.leg.turn && /opening/.test(snap.phase) && was !== 'opening') calls.push({ k, door: snap.doorSide, doors: player.t, halt: from ?? player.t });
     from = Math.abs(snap.v) > 0 ? null : from ?? player.t;
     was = snap.phase;
   } });
@@ -97,7 +100,19 @@ async function trip(where, id, vehicle, options, { hand = 'standard', langs = DE
     if (mine.some((x, i) => i && kindOf(x) === 'next' && kindOf(mine[i - 1]) === 'soon')) fail(name, '到站報完又報離站');
     for (const x of call.soon) if (x.urls.some(NEXT)) fail(name, `到站那輪有「下一站」：${x.urls}`);
     if (mine.some((x) => x.open)) fail(name, '開門了還開新的一句');
-    if (call.soon.length) { call.room = call.halt - call.soon.at(-1).end; if (call.room < 1 || call.room > 20) fail(name, `到站那串在停妥前 ${call.room.toFixed(1)} 秒講完`); if (LOG) console.log(`${name.padEnd(28)} 離站 ${call.next.map((x) => x.lang).join(' ')}（${call.next[0]?.at.toFixed(0)}）｜到站 ${call.soon.map((x) => x.lang).join(' ')} 停妥前 ${call.room.toFixed(1)} 秒講完`); }
+    if (call.soon.length) {
+      const sys = legs[call.k].dirId.split('-')[0], first = call.soon[0];
+      // 喇叭每格走 0.05 秒。用格數相減，避免累加浮點誤差把正好 70 秒判成超過。
+      const lead = (Math.round(call.halt / DT) - Math.round(first.at / DT)) * DT;
+      if (first.side !== (['left', 'right'].includes(call.door) ? call.door : undefined) || mine.some(x => x !== first && x.side)) fail(name, '開門方向或提示時機不對');
+      call.room = call.halt - call.soon.at(-1).end;
+      if (call.room < 1 || (!starts[sys] && call.room > 20)) fail(name, `到站那串在停妥前 ${call.room.toFixed(1)} 秒講完`);
+      if (starts[sys] && call.halt - (call.next.at(-1)?.end ?? 0) >= 61) {
+        starts[sys].push(lead);
+        if (lead < 50 || lead > 70) fail(name, `長站間在停妥前 ${lead.toFixed(1)} 秒開始報站`);
+      }
+      if (LOG) console.log(`${name.padEnd(28)} 離站 ${call.next.map((x) => x.lang).join(' ')}｜到站 ${call.soon.map((x) => x.lang).join(' ')} 停妥前 ${lead.toFixed(1)} 秒開始、${call.room.toFixed(1)} 秒講完`);
+    }
   }
   if (player.said.length > at) fail(where, `多報 ${player.said.slice(at).map((x) => x.lang)}`);
   const due = legs.filter((l) => l.stops && !l.turn && !SHUT.test(l.to)).length;
@@ -111,6 +126,22 @@ const show = (title, calls, most) => {
   if (room.length) console.log(`${title}：${calls.length} 站，兩輪都講全 ${full} 站；到站那串停妥前幾秒講完：最少 ${q(0)}、一成 ${q(0.1)}、中位 ${q(0.5)}、九成 ${q(0.9)}、最多 ${q(1)}`);
   return calls;
 };
+
+// 一直開不受速限或號誌控制。換一段路、改變倍速，經過站點的預告仍依實際經過的秒數。
+for (const rate of [1, 4]) for (const [where, grade, signals] of [['下坡', -30, []], ['前車', 0, [{ m: 500, kmh: 0, why: 'train' }]]]) {
+  const player = speaker(), track = { limit: () => 72, grade: () => grade }, vehicle = { vmaxKmh: 120, free: true, roam: true };
+  const legs = [{ dirId: 'tra-example', legIndex: 0, stops: true, dep: 0 }];
+  const sample = { lines: { 'tra-example': ['A', 'B'] }, stations: { B: { zh: [2] } }, prompts: {} };
+  const announce = createAnnounce({ legs, lines: [{ last: 0, track }], vehicle, langs: () => ['zh'], book: sample, player, heard: true });
+  const snap = { leg: { index: 0 }, phase: 'running', through: true, free: true, assist: 'easy', rate, scale: rate, v: 20, limit: { now: 72 }, safety: {}, signals };
+  for (let i = 0; i * DT <= 12 && !player.said.length; i++) {
+    const t = i * DT * rate, m = t * snap.v;
+    announce.update({ ...snap, t, m, toStop: 66 * rate * snap.v - m }, DT);
+    player.tick(DT);
+  }
+  if (player.said[0]?.lang !== 'zh' || Math.abs(player.said[0].at - 6) > DT) fail('一直開 ' + where + ' ' + rate + ' 倍', '未依目前車速提前一分鐘報站');
+  announce.stop();
+}
 
 // 站數不給就從頭開到尾
 const all = async (title, options, stations = Infinity) => {
@@ -176,6 +207,10 @@ if ((await trip('全部關掉', R, car, two, { langs: [], poke() {} })).length) 
   if (!soon[0]?.urls[0].includes('/arrival/zh_') || list.some((x) => x.lang === 'nan')) fail('抓不到檔', `念成 ${said(list, 0)} ${soon[0]?.urls}`);
 }
 
+for (const [sys, times] of Object.entries(starts)) {
+  if (times.length) console.log(sys, '長站間', times.length, '站，停妥前', Math.min(...times).toFixed(1), '～', Math.max(...times).toFixed(1), '秒開始');
+  else if (!only) fail(sys, '沒有驗到長站間');
+}
 for (const b of [...new Set(bad)].slice(0, 40)) console.log('✗', b);
 console.log(bad.length ? `${bad.length} 處不對` : '全部照預期');
 process.exit(bad.length ? 1 : 0);

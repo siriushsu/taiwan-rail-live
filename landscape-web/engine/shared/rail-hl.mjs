@@ -23,7 +23,8 @@ const COLORS = [
   ["tmrt", "", "#79BB29"],
   ["thsr_sched", "", "#E85D0D"],
   ["tra_sched", "", "#2A62AD"],
-  ["afr_sched", "", "#B03A2E"]
+  ["afr_sched", "", "#B03A2E"],
+  ["tsc_sched", "", "#B07A2E"]
 ];
 const colorCache = /* @__PURE__ */ new Map();
 export function railColor(system, name = "") {

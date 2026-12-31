@@ -5,6 +5,8 @@
 import * as THREE from '../vendor/three.module.js';
 import {portalClearanceVolumes,outsidePortalClearance} from './portal-clearance.js';
 const GAUGE=1.435,RAIL_W=.14,RAIL_H=.2,TIE_LEN=2.5,TIE_W=.26,TIE_H=.15,TIE_SPACING=.65;
+// 糖鐵 762 公釐窄軌：車寬不到 2 公尺，鋼軌照實際軌距，道床、枕木與橋面收成六成寬。
+const NARROW_GAUGE=.762,NARROW_K=.6;
 // 高架橋斷面比例參考高鐵標準高架（雙線橋面約 13 公尺、箱梁深約 3 公尺），縮成「一股道一片橋面」：
 // 箱梁頂 5 公尺（含懸臂板，雙線並排時兩片相疊成一片）、底 2.8 公尺、梁深 1.8 公尺。護欄高 .9 厚 .35，
 // 只畫在側向 2～6.5 公尺內沒有並行股道的那一側，雙線中間才不會多出一道牆。橋墩 1.6×2.2 公尺，
@@ -114,10 +116,10 @@ export function createRailStructures(scene){
       st.rails++;
     }
     // 枕木只畫頂面：它嵌在道碴裡，側面本來就看不見，省下三分之二的頂點。
-    function ties(a,b,top,scale){
+    function ties(a,b,top,scale,k=1){
       const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);if(length<1e-5)return;
       const tx=dx/length,ty=dy/length,ux=-ty,uy=tx,step=TIE_SPACING*scale;
-      const half=TIE_LEN*scale/2,hw=TIE_W*scale/2;
+      const half=TIE_LEN*k*scale/2,hw=TIE_W*scale/2;
       for(let d=step/2;d<length;d+=step){
        const cx=a[0]+tx*d,cy=a[1]+ty*d,z=top+(b[2]-a[2])*d/length+.01*scale;
        // 繞向要跟 prism 頂面一致（先沿 -u 再沿 +t），否則法線朝下、枕木會被算成背光的深色。
@@ -151,23 +153,24 @@ export function createRailStructures(scene){
         from=Math.max(from,t1);}
       drawSegment(seg,i,false,true);
     };
-    const drawSegment=({a,b,groundA,groundB,bridge,transition=false,scale=1},i,bed,steel)=>{
+    const drawSegment=({a,b,groundA,groundB,bridge,transition=false,scale=1,narrow=false},i,bed,steel)=>{
+      const k=narrow?NARROW_K:1,gauge=narrow?NARROW_GAUGE:GAUGE;
       const topA=[a[0],a[1],a[2]-DECK_DROP*scale],topB=[b[0],b[1],b[2]-DECK_DROP*scale];
       if(![...a,...b,groundA,groundB,scale].every(Number.isFinite)||Math.min(topA[2]-groundA,topB[2]-groundB)<.05*scale)return;
       // 逐段判：軌面離地超過 VIADUCT_LIFT_M 的填方段照高架橋畫（林口走廊的過渡段除外，它另有畫法）。
       const railLift=Math.max(0,Math.min(a[2]-groundA,b[2]-groundB));
       if(!bed){}else if(bridge||(!transition&&railLift>=VIADUCT_LIFT_M*scale)){
-        prism(topA,topB,DECK_W*scale,Math.max(groundA-.3*scale,topA[2]-GIRDER_DEPTH*scale),Math.max(groundB-.3*scale,topB[2]-GIRDER_DEPTH*scale),deck,GIRDER_BOTTOM_W*scale,null,{a,b});st.decks++;
-        if(detail>=1){const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);if(len>1e-5){const ux=-dy/len,uy=dx/len,e=(DECK_W-PARAPET_W)/2*scale;
+        prism(topA,topB,DECK_W*k*scale,Math.max(groundA-.3*scale,topA[2]-GIRDER_DEPTH*k*scale),Math.max(groundB-.3*scale,topB[2]-GIRDER_DEPTH*k*scale),deck,GIRDER_BOTTOM_W*k*scale,null,{a,b});st.decks++;
+        if(detail>=1&&!narrow){const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);if(len>1e-5){const ux=-dy/len,uy=dx/len,e=(DECK_W-PARAPET_W)/2*scale;
           for(const sign of [1,-1]){if(neighbor(i,sign,scale))continue;
             prism([a[0]+ux*e*sign,a[1]+uy*e*sign,topA[2]+PARAPET_H*scale],[b[0]+ux*e*sign,b[1]+uy*e*sign,topB[2]+PARAPET_H*scale],PARAPET_W*scale,topA[2],topB[2],parapet);st.parapets++;}}}
       }else{
         // 路基：離地愈高底愈寬（填方邊坡）；林口走廊的過渡段沿舊做法畫成薄板。
-        const widthAt=(top,ground)=>Math.min(style.max*scale,style.bottom*scale+2*style.slope*Math.max(0,top-ground)),bottomW=widthAt(topA[2],groundA);
-        prism(topA,topB,style.top*scale,transition?Math.max(groundA-.3*scale,topA[2]-1.15*scale):groundA-.3*scale,transition?Math.max(groundB-.3*scale,topB[2]-1.15*scale):groundB-.3*scale,ballast,transition?style.bottom*scale:bottomW,bank,{a,b,bottomEnd:transition?style.bottom*scale:widthAt(topB[2],groundB)});st.beds++;
+        const widthAt=(top,ground)=>Math.min(style.max*scale,style.bottom*k*scale+2*style.slope*Math.max(0,top-ground)),bottomW=widthAt(topA[2],groundA);
+        prism(topA,topB,style.top*k*scale,transition?Math.max(groundA-.3*scale,topA[2]-1.15*scale):groundA-.3*scale,transition?Math.max(groundB-.3*scale,topB[2]-1.15*scale):groundB-.3*scale,ballast,transition?style.bottom*scale:bottomW,bank,{a,b,bottomEnd:transition?style.bottom*scale:widthAt(topB[2],groundB)});st.beds++;
       }
-      if(bed&&detail>=2)ties(topA,topB,topA[2],scale);
-      if(steel&&detail>=1){const top=a[2]-(detail>=2?.15*scale:.2*scale);rail(topA,topB,GAUGE/2,top,scale,top+b[2]-a[2]);rail(topA,topB,-GAUGE/2,top,scale,top+b[2]-a[2]);}
+      if(bed&&detail>=2)ties(topA,topB,topA[2],scale,k);
+      if(steel&&detail>=1){const top=a[2]-(detail>=2?.15*scale:.2*scale);rail(topA,topB,gauge/2,top,scale,top+b[2]-a[2]);rail(topA,topB,-gauge/2,top,scale,top+b[2]-a[2]);}
     };
     for(let i=0;i<segments.length;i++){if(!(i&63)&&due())yield;eachSegment(segments[i],i);}
     // 外牆、拱圈、洞身共用同一個中空斷面；洞內不能封底，兩股道之間也不能補牆。
@@ -245,14 +248,14 @@ export function createRailStructures(scene){
 
     // 橋墩：墩頂接在箱梁底；近看多一顆墩帽，墩身再往下接地。
     let pierN=0;
-    for(const {p,ground,angle,scale=1,coordinate,railHeightM,groundM}of piers){if(!(++pierN&63)&&due())yield;
-      const girderBottom=p[2]-(DECK_DROP+GIRDER_DEPTH)*scale,top=detail>=1?girderBottom-CAP_DEPTH*scale:girderBottom;
+    for(const {p,ground,angle,scale=1,coordinate,railHeightM,groundM,narrow}of piers){if(!(++pierN&63)&&due())yield;
+      const k=narrow?NARROW_K:1,girderBottom=p[2]-(DECK_DROP+GIRDER_DEPTH*k)*scale,top=detail>=1?girderBottom-CAP_DEPTH*scale:girderBottom;
       if(![...p,ground,angle,scale].every(Number.isFinite)||top-ground<.3*scale)continue;
       const dx=Math.cos(angle),dy=Math.sin(angle);
-      if(detail>=1){const h=CAP_ALONG/2*scale;prism([p[0]-dx*h,p[1]-dy*h,girderBottom],[p[0]+dx*h,p[1]+dy*h,girderBottom],CAP_ACROSS*scale,top,top,pierColor,CAP_ACROSS*scale,pierSide);st.caps++;}
+      if(detail>=1){const h=CAP_ALONG/2*scale;prism([p[0]-dx*h,p[1]-dy*h,girderBottom],[p[0]+dx*h,p[1]+dy*h,girderBottom],CAP_ACROSS*k*scale,top,top,pierColor,CAP_ACROSS*k*scale,pierSide);st.caps++;}
       const h=PIER_ALONG/2*scale;
-      prism([p[0]-dx*h,p[1]-dy*h,top],[p[0]+dx*h,p[1]+dy*h,top],PIER_ACROSS*scale,ground-.5*scale,ground-.5*scale,pierColor,PIER_ACROSS*scale,pierSide);st.piers++;
-      if(st.samples.length<60)st.samples.push({coordinate,railHeightM,groundM,topM:railHeightM-(DECK_DROP+GIRDER_DEPTH)-(detail>=1?CAP_DEPTH:0),baseM:groundM-.5});
+      prism([p[0]-dx*h,p[1]-dy*h,top],[p[0]+dx*h,p[1]+dy*h,top],PIER_ACROSS*k*scale,ground-.5*scale,ground-.5*scale,pierColor,PIER_ACROSS*k*scale,pierSide);st.piers++;
+      if(st.samples.length<60)st.samples.push({coordinate,railHeightM,groundM,topM:railHeightM-(DECK_DROP+GIRDER_DEPTH*k)-(detail>=1?CAP_DEPTH:0),baseM:groundM-.5});
     }
     // 先在雙精度移到畫面附近，再交給 GPU；跟車時不以全台公尺座標做浮點大數相減。
     const origin=segments[0]?.a||portals[0]?.p||piers[0]?.p||[0,0,0];

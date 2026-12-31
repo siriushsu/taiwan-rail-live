@@ -65,7 +65,7 @@ const isStopSignal = (g) => !!g && (g.kmh === 0 || /^(r|red|stop)$/i.test(g.aspe
 export function createScore({ run = {}, assist = 'standard', loco = false, free = false, from = null } = {}) {
   const level = assist in MULTIPLIERS ? assist : 'standard';
   const multiplier = MULTIPLIERS[level];
-  const tol = run.tolerance ?? TOLERANCE[run.system] ?? 2;
+  const standard = run.tolerance ?? TOLERANCE[run.system] ?? 2;
   const easy = level === 'easy', own = level === 'own', pedals = easy || own;   // 輕鬆看按煞車的早晚，上手看停在哪；配分一樣
   const order = pedals ? [...EASY.items, 'rules'] : ITEMS, weights = pedals ? EASY.weights : WEIGHTS;
   const stops = from?.stops ?? [], met = from?.met ?? { done: 0, total: 0, list: [], trains: [] };
@@ -77,7 +77,7 @@ export function createScore({ run = {}, assist = 'standard', loco = false, free 
 
   const near = (rest) => !!rest && !rest.red && Math.abs(rest.toStop) < NEAR;   // 在停車點附近停下來，不是等紅燈
   const newLeg = (snap) => ({
-    index: snap.leg.index, leg: snap.leg, moved: 0, done: false, rest: null, late: null,
+    index: snap.leg.index, leg: snap.leg, tol: snap.tolerance ?? standard, moved: 0, done: false, rest: null, late: null,
     rules: new Map(), sec: 0, accel: 0, jerk: 0, jolt: 0, emergency: 0, stagger: 0, tumble: 0, first: null, moves: 0, saved: 0, cue: null, froze: false, greet: 0, missed: 0, t0: null, t1: 0, due: null,
   });
 
@@ -97,7 +97,7 @@ export function createScore({ run = {}, assist = 'standard', loco = false, free 
     if (!cur || cur.done) return null;
     cur.done = true;
     if (cur.leg.last && kind !== 'partial') ended = true;   // 最後一站停好就算開完，不等開門與收尾
-    const stopsHere = cur.leg.stops !== false;
+    const stopsHere = cur.leg.stops !== false, tol = cur.tol ?? standard;
     const rest = cur.rest, helped = !free && stopsHere && (own ? cur.saved > SAVED : easy && cur.cue === null);
     let error = null, late = cur.late;
     if (kind === 'partial' || free) late = null;
@@ -253,7 +253,7 @@ export function createScore({ run = {}, assist = 'standard', loco = false, free 
 
   function flush() {
     if (!cur || cur.done) return;
-    const passed = cur.leg.stops === false && last && last.toStop <= 1;
+    const passed = cur.leg.stops === false && last && last.toStop <= 1, tol = cur.tol ?? standard;
     const arrived = cur.leg.stops !== false && cur.rest && Math.abs(cur.rest.toStop) <= Math.max(tol * 10, 15);
     if (passed || arrived) close('leg');
   }

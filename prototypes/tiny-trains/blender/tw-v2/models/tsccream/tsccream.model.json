@@ -1,0 +1,245 @@
+{
+  "modelId": "tsccream",
+  "name": "五分車敞篷客車（橋頭）",
+  "version": 1,
+  "application": "5.2.1 LTS",
+  "family": "forestcoach",
+  "axes": {
+    "front": "+X",
+    "left": "+Y",
+    "up": "+Z",
+    "groundAnchor": [
+      0,
+      0,
+      0
+    ],
+    "units": "meters"
+  },
+  "gltfAxes": {
+    "front": "+X",
+    "left": "-Z",
+    "up": "+Y",
+    "toENU": "rotateX(+PI/2)"
+  },
+  "style": "Q-proportions-photo-informed",
+  "sourcePhotosIncluded": false,
+  "operatorLogoIncluded": false,
+  "numberIsLiveIdentity": false,
+  "identityMaterial": null,
+  "engineeringDimensionsM": null,
+  "bounds": {
+    "min": [
+      -2.8299999237060547,
+      -1.0299999713897705,
+      -0.003000000026077032
+    ],
+    "max": [
+      2.8299999237060547,
+      1.0299999713897705,
+      2.4700000286102295
+    ]
+  },
+  "sizeM": [
+    5.659999847412109,
+    2.059999942779541,
+    2.4730000495910645
+  ],
+  "mesh": {
+    "file": "tsccream.mesh.bin",
+    "sha256": "162b6462ce3ed57d1706c87dc9068e0baa0dff4e28218512572ee3ea4a52ba10",
+    "encoding": "float32-le",
+    "strideBytes": 24,
+    "vertexCount": 59568,
+    "triangleCount": 19856,
+    "drawGroups": [
+      {
+        "name": "hdframe",
+        "start": 0,
+        "count": 10308,
+        "color": [
+          0.023153366521000862,
+          0.027320891618728638,
+          0.03071344457566738
+        ],
+        "metalness": 0.30000001192092896,
+        "roughness": 0.4000000059604645,
+        "clearcoat": 0.11999999731779099
+      },
+      {
+        "name": "tsseat",
+        "start": 10308,
+        "count": 1332,
+        "color": [
+          0.2541520893573761,
+          0.10224173218011856,
+          0.03433980792760849
+        ],
+        "metalness": 0.05000000074505806,
+        "roughness": 0.6000000238418579,
+        "clearcoat": 0.05000000074505806
+      },
+      {
+        "name": "tscroof",
+        "start": 11640,
+        "count": 708,
+        "color": [
+          0.27049779891967773,
+          0.32314321398735046,
+          0.2961382567882538
+        ],
+        "metalness": 0.20000000298023224,
+        "roughness": 0.44999998807907104,
+        "clearcoat": 0.10000000149011612
+      },
+      {
+        "name": "tscpost",
+        "start": 12348,
+        "count": 7524,
+        "color": [
+          0.8148465752601624,
+          0.7230551242828369,
+          0.4564110338687897
+        ],
+        "metalness": 0.05000000074505806,
+        "roughness": 0.44999998807907104,
+        "clearcoat": 0.15000000596046448
+      },
+      {
+        "name": "tscpan",
+        "start": 19872,
+        "count": 72,
+        "color": [
+          0.715693473815918,
+          0.5972017645835876,
+          0.30946892499923706
+        ],
+        "metalness": 0.05000000074505806,
+        "roughness": 0.47999998927116394,
+        "clearcoat": 0.11999999731779099
+      },
+      {
+        "name": "yellow",
+        "start": 19944,
+        "count": 432,
+        "color": [
+          0.838798999786377,
+          0.533276379108429,
+          0.06301001459360123
+        ],
+        "metalness": 0.10000000149011612,
+        "roughness": 0.3799999952316284,
+        "clearcoat": 0.18000000715255737
+      },
+      {
+        "name": "metal",
+        "start": 20376,
+        "count": 9216,
+        "color": [
+          0.30946892499923706,
+          0.38642942905426025,
+          0.4125426113605499
+        ],
+        "metalness": 0.6399999856948853,
+        "roughness": 0.3799999952316284,
+        "clearcoat": 0.18000000715255737
+      },
+      {
+        "name": "frame",
+        "start": 29592,
+        "count": 5328,
+        "color": [
+          0.008568125776946545,
+          0.016807375475764275,
+          0.022173885256052017
+        ],
+        "metalness": 0.10000000149011612,
+        "roughness": 0.3799999952316284,
+        "clearcoat": 0.18000000715255737
+      },
+      {
+        "name": "taillamp",
+        "start": 34920,
+        "count": 5328,
+        "color": [
+          0.43415364623069763,
+          0.0382043719291687,
+          0.03310476616024971
+        ],
+        "metalness": 0.10000000149011612,
+        "roughness": 0.3799999952316284,
+        "clearcoat": 0.18000000715255737
+      },
+      {
+        "name": "hdblack",
+        "start": 40248,
+        "count": 1896,
+        "color": [
+          0.01032982300966978,
+          0.012983032502233982,
+          0.015208514407277107
+        ],
+        "metalness": 0.20000000298023224,
+        "roughness": 0.30000001192092896,
+        "clearcoat": 0.30000001192092896
+      },
+      {
+        "name": "hdhose",
+        "start": 42144,
+        "count": 864,
+        "color": [
+          0.27049779891967773,
+          0.024157632142305374,
+          0.019382361322641373
+        ],
+        "metalness": 0.05000000074505806,
+        "roughness": 0.44999998807907104,
+        "clearcoat": 0.10000000149011612
+      },
+      {
+        "name": "stblack",
+        "start": 43008,
+        "count": 16560,
+        "color": [
+          0.005181516520678997,
+          0.006512090563774109,
+          0.006995410192757845
+        ],
+        "metalness": 0.2800000011920929,
+        "roughness": 0.3799999952316284,
+        "clearcoat": 0.30000001192092896
+      }
+    ]
+  },
+  "nativeObjectCount": 258,
+  "features": {
+    "sideDoorGroups": 0,
+    "doorLeavesPerGroup": 2,
+    "pantographsOnThisAsset": 0,
+    "axlesPerBogie": 2,
+    "articulatedSections": 1,
+    "steamDriversPerSide": 0
+  },
+  "specification": {
+    "id": "tsccream",
+    "family": "forestcoach",
+    "L": 5.4,
+    "W": 1.9,
+    "H": 2.5,
+    "axles": 2,
+    "power": "unpowered",
+    "body": "E9DDB4",
+    "accent": "C9BE9C",
+    "label": "五分車"
+  },
+  "reference": {
+    "source": "https://commons.wikimedia.org/wiki/File:DIEMA_B.JPG",
+    "detail": "米黃木側板 · 灰色弧頂",
+    "photoUse": "visual-study-only-not-redistributed"
+  },
+  "formation": {
+    "default": "single-vehicle",
+    "illustrative": true,
+    "liveAssignment": false,
+    "shortFormation": null
+  }
+}

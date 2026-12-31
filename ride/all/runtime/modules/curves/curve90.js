@@ -53,8 +53,44 @@
   // 把車包會畫到的前後兩公里接回同一圈，讓鋼軌、鏡頭和地形取樣用相同的彎道。
   const laps = new WeakMap();
   const shift = (v, by) => [v[0], v[1], v[2], v[3] + by, v[4]];
+  // 林口只有外側兩條股道有月台。按實際停站表選股，試乘或自由駕駛逐站停靠。
+  // 兩端以相同里程的平滑斜接回到原正線，車高與時間軸不變。
+  const atLinkou = new WeakMap();
+  function linkou(d,id) {
+    if (!d || !/^tymc-A-[ab]$/.test(id)) return d;
+    if (atLinkou.has(d)) return atLinkou.get(d);
+    const a = id.endsWith('-a'), center = a ? 21260.87 : 30523.72;
+    const pass = q.get('a9Through') === '1' || (q.get('s21skip')||'').split(',').map(Number).includes(a ? 7 : 12);
+    if (a === pass) return d;
+    const lo = center-(a ? 133 : 117.4), hi = center+(a ? 118.5 : 121.59);
+    function turn(rows) {
+      const added = [];
+      for (let s=lo; s<hi; s+=4) added.push(along(rows,s));
+      const points = [...rows,...added.filter(r=>!rows.some(x=>Math.abs(x[3]-r[3])<1))].sort((p,q)=>p[3]-q[3]);
+      return points.map(v=>{
+        const s=v[3];
+        if (s<=lo || s>=hi) return v;
+        const l=along(rows,s-5), r=along(rows,s+5), dx=r[0]-l[0], dy=r[1]-l[1];
+        const u=Math.min(1,(s-lo)/(center-60-lo),(hi-s)/(hi-center-54));
+        const w=(a?4.9:-4.08)*u*u*(3-2*u)/Math.hypot(dx,dy);
+        return [v[0]+dy*w,v[1]-dx*w,...v.slice(2)];
+      });
+    }
+    const route = {...d,p:turn(d.p),c:turn(d.c),linkou:[lo,hi,a?'447950990':'447950984']};
+    atLinkou.set(d,route);
+    return route;
+  }
+  // 崁頂 b 向的原始路徑從剪式渡線起算，站心前 46 m 的直軌須先接回島台東側。
+  const atKanding = new WeakMap();
   function lineData(id) {
-    const d = stationRoute(data[id]);
+    const d = linkou(stationRoute(data[id]),id);
+    if (d && id === "ntdlrt-V-b") {
+      if (!atKanding.has(d)) {
+        const lead = [[293803.20,2788104.56,35.53,-46.09,0],[293797.25,2788090.86,35.495,-31.09,0],[293790.89,2788076.21,35.45,-15,0]];
+        atKanding.set(d,{...d,p:[...lead,...d.p],c:[...lead,...d.c],ends:[[-.398,-.9174],d.ends[1]]});
+      }
+      return atKanding.get(d);
+    }
     if (!d || !/^krtc-C-[ab]$/.test(id)) return d;
     if (!laps.has(d)) {
       // 反向首站在負里程，原檔開頭已有一小段上一圈。以線尾那份為準，零點也只留一份。
@@ -131,6 +167,20 @@
     const o = { ...t, parallel: even(level(stitch(rows, t, own), t, own), t, own) };
     if (d.lap) o.parallel = loopTracks(o.parallel, d.lap);
     if (d.selectedRuns) o.runs = d.selectedRuns;
+    if (t.id === "ntdlrt-V-b") {
+      o.types = [...o.types, {...o.types[o.runs[0][2]],way:"658195690",service:null}];
+      o.runs = [[-46.09,0,o.types.length-1,0],...o.runs];
+    }
+    if (d.linkou) {
+      const [lo,hi,way]=d.linkou;
+      const base=runAt(o,(lo+hi)/2);
+      o.types=[...o.types,{...base,way,service:way==='447950990'?'siding':null}];
+      o.runs=o.runs.flatMap(r=>r[1]<=lo || r[0]>=hi ? [r] : [
+        ...(r[0]<lo?[[r[0],lo,r[2],r[3]]]:[]),
+        [Math.max(lo,r[0]),Math.min(hi,r[1]),o.types.length-1,0],
+        ...(r[1]>hi?[[hi,r[1],r[2],0]]:[])
+      ]);
+    }
     copies.set(t, o);
     return o;
   }

@@ -272,6 +272,45 @@ for (const engine of ENGINES) {
     ok(E('G8e 台鐵分頁沒載入過也查得到'), cold.trRows.length > 0, `列出 ${cold.trRows.length} 列`);
   }
 
+  // 以當天的真實班表造名冊，整班缺席、只停第一站各一班。用同一組車次重查尚未載入的情況。
+  {
+    const { dead, cut, a, b, time } = await page.evaluate(() => {
+      const sys = state.systems.find(x => x.id === 'tra_sched'), base = sys._dailyBase || sys.data.trains;
+      const all = base.filter(t => !t.loop && !t.stops._prevNight);
+      const [first, second] = all.filter(t => /^\d{4}$/.test(t.train) && t.stops.filter(s => s.stop !== false).length > 4
+        && base.filter(o => o.train === t.train).length === 1);
+      const trains = all.filter(t => t !== first).map(t => t.train);
+      applyTraDailyDelta(sys, { date: sys.data._schedDay, trains, cut: [{ no: second.train, off: [second.stops[0].name] }] });
+      loadSystem(sys);
+      return { dead: String(first.train), cut: String(second.train), a: first.stops[0].name, b: first.stops.at(-1).name, time: fmtHM(first.stops[0].depSec) };
+    });
+    const input = page.locator('#trainSearch'), row = page.locator('#searchDrop .tr-row').first(), drop = page.locator('#searchDrop');
+    await input.fill(dead);
+    ok(E('G9a 整班停駛的下拉列'), (await row.innerText()).includes('停駛'));
+    await row.click();
+    const story = await drop.innerText();
+    ok(E('G9b 點列看起訖、原訂時間與公告'), [a, b, time, '官方公告這班今天停駛，改點與替代班次看公告。'].every(s => story.includes(s))
+      && await drop.locator('a[href*="trc.com.tw"]').count() === 1, story);
+    await input.fill(dead);
+    await input.press('Enter');
+    ok(E('G9c 按 Enter 說明相同，地圖沒有停駛車'), await drop.isVisible() && await drop.innerText() === story
+      && await page.evaluate(no => !state.trains.some(t => t._cancelled || t.sys === 'tra_sched' && String(t.train) === no), dead));
+    for (const ready of [false, null]) {
+      await page.evaluate(value => { state.traDaily = value === null ? null : { ok: value }; }, ready);
+      await input.fill(dead);
+      await input.press('Enter');
+      ok(E('G9d 名冊未就緒不說停駛 ' + ready), (await page.locator('#followBar').textContent()).includes('查無車次') && !await drop.isVisible());
+    }
+    await page.evaluate(() => { state.traDaily = { ok: true }; });
+    await input.fill('9876543'); await input.press('Enter');
+    ok(E('G9e 不存在的車次'), (await page.locator('#followBar').textContent()).includes('查無車次「9876543'));
+    await input.fill(cut);
+    ok(E('G9f 部分停駛不標整班停駛'), !(await row.innerText()).includes('停駛'));
+    await row.click();
+    ok(E('G9g 仍可跟隨照開的區間'), await page.evaluate(no => String(state.followTrain?.train) === no
+      && state.traCancelled.some(t => String(t.train) === no && t._offAt), cut));
+  }
+
   ok(E('G7 全程零 pageerror'), errs.length === 0, errs.slice(0, 2).join(' | '));
   await ctx.close();
   await browser.close();

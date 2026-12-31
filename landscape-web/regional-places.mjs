@@ -92,7 +92,10 @@ export function createRegionalPlaces(map, { api, groundLL, onChange, context = (
   // OSM 建物：中心不在地景細節圖磚、使用者開著 3D 建物、而且 building-3d 的式子看得懂，才由這裡畫
   const contextSpec = () => context() && buildings3d() ? spec(CONTEXT_3D, 'openmaptiles') : null;
   const handles = id => REGIONAL_LAYERS.includes(id) ? !!spec(id) : CONTEXT_LAYERS.includes(id) && !!contextSpec();
-  const inDetail = (e, n) => !!api.index?.tiles?.['E' + Math.floor(e / api.TILE_M) + '_N' + Math.floor(n / api.TILE_M)];
+  const cell = (e, n) => api.index?.tiles?.['E' + Math.floor(e / api.TILE_M) + '_N' + Math.floor(n / api.TILE_M)];
+  const inDetail = (e, n) => !!cell(e, n);
+  // 地點資料的 near 是產資料那時標的；之後才加的格（web-tiles.mjs 的 fresh）還標成「沒有細節圖磚」，在這裡跳過，不然園區房屋會被一塊方盒蓋住
+  const inFresh = at => !!cell(...toTM2(...at))?.fresh;
 
   // 一塊外框（經緯度，第一圈外框、其餘是洞）擠出成牆與頂，貼在地面 g 上；底在地面時往下多蓋 BURY 公尺
   function extrude(rings, g, b0, top, col, A, o) {
@@ -130,6 +133,7 @@ export function createRegionalPlaces(map, { api, groundLL, onChange, context = (
         for (const rings of polygons(f)) {
           const k = JSON.stringify(rings[0]?.slice(0, 3)) + '|' + p.base + '|' + p.top + '|' + p.h;   // 向量圖磚相鄰兩格會各給一份
           if (!rings[0]?.length || seen.has(k)) continue; seen.add(k);
+          if (inFresh(centroid(rings[0]))) continue;
           // 同一座廟分成一層一層的屋面：共用一個地面高度（以第一塊的中心查），屋面才疊得齊
           const gid = p.temple || k;
           let g = grounds.get(gid);

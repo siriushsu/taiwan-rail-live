@@ -6,7 +6,7 @@
   const END = {
     第一分道: [96, -1/300, .055], 第二分道: [96, 1/64, .055], 神木: [96, 1/64, .06],
     阿里山: [96, -1/300, -.025], 沼平: [96, -1/200, .015], 祝山: [96, 1/225, -.06],
-    菁桐: [152, 1/300, -.025], 內灣: [226, -1/400, -.02], 車埕: [152, 0, 0], 八斗子: [152, -1/900, -.025],
+    菁桐: [152, 1/300, -.025], 內灣: [154, 0, 0], 車埕: [189, 0, 0], 八斗子: [152, -1/900, -.025],
     雙城: [80, -1/150, .03],
     // 平溪線的車往猴硐開，接著宜蘭線的實際股道走
     三貂嶺: [1200, [[332963.3,2773360.9,115.1],[332952.4,2773400.7,115],[332929.1,2773481.1,112.9],[332916.4,2773548.9,111.4],[332915.5,2773592.7,110.3],[332921.8,2773648.4,108.9],[332941.8,2773699,109.3],[332961.1,2773737.9,110.3],[333015.3,2773812.9,112.7],[333036.4,2773846.4,112.7],[333063.8,2773909.5,111.2],[333075.1,2773978.2,109.5],[333080.5,2774025.9,108.3],[333085.9,2774073.6,107.1],[333092.9,2774142,105.4],[333091.1,2774182,104.4],[333089.3,2774222,103.3],[333082.4,2774287.2,101.7],[333080,2774329.3,101.8],[333077.6,2774371.4,101.9],[333083.9,2774432.1,101],[333097.8,2774494.7,100.9],[333117.7,2774552.3,99.6]]]
@@ -79,16 +79,93 @@
   }
   B.begin = (scene, trip) => { limit(trip); return begin(scene, trip); };
 
+  // 僅列已核對為盡頭的股道；場景截斷處、轉轍岔尖與跨站延續的線不設車擋。
+  // 站場與車包共用 2 m 斷面，支線按最末一段的切線定向，支撐落在鋼軌內。
+  const stub = new Set([444296753,444296755,1216098256,1216098258,1216098260,789792696,1138466091,
+    1227470394,1227470395,1227470396,1227470397,'shenmu-2']);
+  function buffers(t) {
+    const posts = [], st = t.style;
+    function add(way, p, q, s) {
+      if (!p || !q) return;
+      const dx = p.x-q.x, dz = p.z-q.z, length = Math.hypot(dx,dz);
+      if (!(length > .1)) return;
+      const a = dx/length, b = dz/length, r = 1.32;
+      posts.push({ way, s, a, b, center: { x:p.x-r*a, y:p.y-r*(p.y-q.y)/length, z:p.z-r*b } });
+    }
+    // 臺鐵場線的兩端不一定是盡頭，依個別圖徵的端點標記放置。
+    if (t.id.startsWith('tra-')) {
+      for (const {way,p,q,s} of t.southPosts || []) add(way,p,q,s);
+      for (const {way,p,q,s} of t.centralPosts || []) add(way,p,q,s);
+      for (const {way,p,q,s} of t.eastPosts || []) add(way,p,q,s);
+      const lift = (s,d) => {
+        const p = st.crossSection(s);
+        return {x:p.x+p.cs*d, y:p.y, z:p.z-p.sn*d};
+      };
+      for (const path of [...(t.surfaceRails || []), ...(t.northStubs || [])]) {
+        if (!path.stop) continue;
+        const point = ([s,d]) => lift(s,d-(t.stationOffset?.(s)??0));
+        if (path.stop & 1) add(path.way,point(path[0]),point(path[1]),path[0][0]+1);
+        if (path.stop & 2) add(path.way,point(path.at(-1)),point(path.at(-2)),path.at(-1)[0]-1);
+      }
+      const k = t.undergroundYards?.['0900'];
+      if (k) {
+        const dir=t.id.endsWith('-a')?1:-1, s=dir>0?k.start:k.end;
+        k.widths(s).forEach((d,i)=>add(k.ways[i],lift(s,d),lift(s+dir*2,d),s+dir));
+      }
+      return posts;
+    }
+    for (const [station,home,sign] of [[t.a,0,-1],[t.b,t.length,1]]) {
+      const branch = {374:[1216098266,77.367],375:[746106061,95.215],377:[789792698,44]}[station.code];
+      if (branch) {
+        const s = home + sign * branch[1];
+        add(branch[0], st.crossSection(s), st.crossSection(s-2*sign), s-sign);
+      }
+      const cy = station.code === '360';
+      if (!cy && station.code !== '381') continue;
+      const s = home + sign * (cy ? 65.541 : 55.736);
+      add(cy ? 550543649 : 229516472, st.crossSection(s), st.crossSection(s-2*sign), s-sign);
+      if (cy) {
+        const at = x => st.neighbors(x,st.crossSection(x)).find(n => n.type.way === '840968352');
+        const end = sign*2*Math.floor((sign*home+66.2357)/2);
+        add(840968352, at(end), at(end-sign*2), end-sign);
+      }
+    }
+    for (const [way,grid,from,to] of st.forestRails || []) {
+      if (!stub.has(way) || Boolean(from) === Boolean(to)) continue;
+      const lift = ([s,d]) => {
+        const p = st.crossSection(s);
+        return {x:p.x+p.cs*d,y:p.y,z:p.z-p.sn*d};
+      };
+      const tip = from ? grid.at(-1) : grid[0], next = from ? grid.at(-2) : grid[1];
+      add(way, lift(tip), lift(next), tip[0]+(from ? -1 : 1));
+    }
+    for (const {way,path,firstStop,lastStop} of st.forestYards || []) {
+      if (firstStop) add(way, path[0], path[1], path[0].s);
+      if (lastStop) add(way, path.at(-1), path.at(-2), path.at(-2).s);
+    }
+    return posts;
+  }
+
   const LONG = 128;
   B.secs = (map, scene, trip) => {
     const back = secs?.(map, scene, trip), e = trip.lineEnd;
-    if (!e) return back;
+    // 先掛載分塊，再設定車包的地下站配線。首次建立軌段時才能取得基隆各股端點。
+    const rail = trip.id.startsWith('afr-') || trip.turntable1208 || trip.hasNorthSidings || trip.hasCentralPosts || trip.hasEastPosts || trip.hasSouthPosts || trip.southPosts?.length || trip.centralPosts?.length || trip.surfaceRails?.some(p=>p.stop) ||
+      trip.a?.code==='0900' || trip.b?.code==='0900';
+    if (!e && !rail) return back;
+    let posts;
     const has = map.has, set = map.set;
-    map.has = k => (k + 1) * LONG <= e.lo || k * LONG >= e.hi || has.call(map, k);
+    if (e) map.has = k => (k + 1) * LONG <= e.lo || k * LONG >= e.hi || has.call(map, k);
     map.set = (k, group) => {
       info.chunks++;
-      if (k * LONG < e.lo + 2 && (k + 1) * LONG > e.lo) finish(group, trip, e.lo, -1, e.headEnd);
-      if (k * LONG < e.hi && (k + 1) * LONG > e.hi - 2) finish(group, trip, e.hi, 1, e.footEnd);
+      if (e && k * LONG < e.lo + 2 && (k + 1) * LONG > e.lo) finish(group, trip, e.lo, -1, e.headEnd);
+      if (e && k * LONG < e.hi && (k + 1) * LONG > e.hi - 2) finish(group, trip, e.hi, 1, e.footEnd);
+      posts ??= rail ? buffers(trip) : [];
+      for (const post of posts) if (Math.floor(post.s / LONG) === k) {
+        stop(group, post.center, post.a, post.b, trip.style, post.way);
+      }
+      const table=trip.fangliaoTable;
+      if (table && Math.floor(table.s / LONG) === k) turntable(group,trip,table);
       return set.call(map, k, group);
     };
     return back;
@@ -115,11 +192,83 @@
       }
       if (keep.length < ix.length) o.geometry.setIndex(keep);
     }
-    if (!Array.isArray(end[1])) stop(group, q, dx, dz, trip.style);
+    if (trip.turntable1208) return turntable(group,trip);
+    // 祝山辦客股已依圖資在 55.736 m 收尾，不能再於推估的坡面末端擺一個車擋。
+    if (!trip.id.startsWith('afr-') && !Array.isArray(end[1])) stop(group, q, dx, dz, trip.style);
+  }
+
+  // 內灣 1058775782。兩股在坑緣止住，只有岔出的短股放止衝擋。
+  // 轉盤靜置對準 531230569，轉盤中心與接入角由同一個平面圖求得。
+  function turntable(group,t,table) {
+    const like=group.children.find(o=>!o.isInstancedMesh&&o.isMesh&&o.material?.vertexColors&&!o.material.map);
+    if(!like)return;
+    if (!table) {
+      const s=t.turntable1208.home, origin=t.at(s), [E,N]=t.position(s);
+      table={x:origin.x+268546.905-E,z:origin.z+N-2733002.776,y:origin.y,radius:12.28,dx:4.612/12.262,dz:11.362/12.262};
+    }
+    const {x,y,z,radius,dx,dz}=table, fangliao=table.way===1054705380;
+    const pos=[],color=[],rim=[.32,.31,.27],steel=[.2,.24,.23],surface=[.105,.106,.09];
+    const point=(a,b,h)=>[x+a*dx-b*dz,y+h,z+a*dz+b*dx];
+    const ring=(i,r,h)=>point(r*Math.cos(i*Math.PI/40),r*Math.sin(i*Math.PI/40),h);
+    function quad(a,b,c,d,tint) {
+      for(const p of [a,b,c,a,c,d]){pos.push(...p);color.push(...tint)}
+    }
+    // 深色底盤、環形軌與混凝土坑緣。
+    for(let i=0;i<80;i++){
+      for(const [r,R,h,col] of [[0,radius,-.27,surface],[radius-.76,radius-.67,-.256,steel],[radius,radius+.4,-.08,rim]]){
+        quad(ring(i,r,h),ring(i+1,r,h),ring(i+1,R,h),ring(i,R,h),col);
+      }
+      quad(ring(i,radius,-.27),ring(i,radius,-.08),ring(i+1,radius,-.08),ring(i+1,radius,-.27),rim);
+    }
+    function bar(a,b,h,l,w,k,col) {
+      const corners=(Y)=>[point(a-l,b-w,Y),point(a-l,b+w,Y),point(a+l,b+w,Y),point(a+l,b-w,Y)];
+      const bottom=corners(h-k),top=corners(h+k);
+      quad(...top,col);
+      for(let i=0;i<4;i++)quad(bottom[i],bottom[(i+1)%4],top[(i+1)%4],top[i],col);
+    }
+    const green=[.09,.23,.2],hand=[.79,.53,.1];
+    bar(0,0,-.18,radius-.12,1.48,.095,green);
+    const ties=Math.floor((radius-.42)/.61);
+    for(let j=-ties;j<=ties;j++)bar(j*.61,0,-.073,.103,1.08,.023,[.22,.17,.115]);
+    for(const d of [-1,1]) {
+      bar(0,d*.5675,-.024,radius-.03,.034,.026,[.51,.5,.48]);
+      // 枋寮為灰色側梁，內灣為開放式欄杆。枋寮盤口外的止衝擋只在月台側短股。
+      if(fangliao){
+        const grey=[.55,.54,.52],rib=[.35,.34,.33];
+        const beam=(u,h)=>point(u,1.42*d,h);
+        for(const sign of [-1,1]){
+          const end=(radius-.2)*sign;
+          const corners=[beam(0,-.16),beam(end,-.16),beam(end,.24),beam(0,1.48)];
+          quad(...corners,grey);quad(...corners.reverse(),grey);
+          for(let j=1;j<=4;j++){
+            const height=1.48-j*1.24/5;
+            bar(end*j/5,d*1.42,height/2,.035,.075,height/2,rib);
+          }
+        }
+        continue;
+      }
+      bar(0,d*1.34,.92,11.6,.037,.035,hand);
+      bar(0,d*1.34,.46,11.6,.026,.026,green);
+      for(let j=-8;j<=8;j++)bar(j*1.45,d*1.34,.405,.032,.032,.52,green);
+    }
+    if(fangliao){
+      bar(-radius+1.65,2.03,.81,.74,.66,1.0,[.64,.63,.6]);
+      bar(-radius+1.65,2.03,1.32,.76,.68,.31,[.08,.13,.16]);
+      bar(-radius+1.65,2.03,1.88,.83,.72,.08,[.32,.32,.3]);
+    }
+    const g=new like.geometry.constructor(),Attr=like.geometry.attributes.position.constructor;
+    g.setAttribute('position',new Attr(new Float32Array(pos),3));
+    g.setAttribute('color',new Attr(new Float32Array(color),3));
+    g.computeVertexNormals();
+    const mesh=new like.constructor(g,like.material);
+    mesh.name=fangliao?'fangliao-turntable':'neiwan-turntable';
+    mesh.userData.turntable={x,y,z,radius};
+    mesh.castShadow=mesh.receiveShadow=true;
+    group.add(mesh);
   }
 
   // 止衝擋：兩根立柱、一根橫木、兩根斜撐。林鐵用木頭，其他用漆紅白的鋼料。
-  function stop(group, p, dx, dz, style) {
+  function stop(group, p, dx, dz, style, way) {
     const like = group.children.find(o => !o.isInstancedMesh && o.isMesh && o.material?.vertexColors && !o.material.map);
     if (!like) return;
     const forest = style.family === 'forest', half = forest ? .42 : .56, wide = forest ? .95 : 1.2;
@@ -138,13 +287,17 @@
       bar([x, -.3, 0], [x, .92, 0], .17, .17, forest ? wood : steel);
       bar([x, -.2, 1.15], [x, .74, .1], .14, .14, forest ? wood : steel);
     }
-    if (forest) bar([-wide, .72, -.13], [wide, .72, -.13], .2, .3, wood);
+    if (forest) {
+      bar([-wide, .72, -.13], [wide, .72, -.13], .2, .3, wood);
+      for (const x of [-half, half]) bar([x-.11, .72, -.24], [x+.11, .72, -.24], .024, .19, pale);
+    }
     else for (let i = 0; i < 6; i++) bar([-wide + i * wide / 3, .72, -.13], [-wide + (i + 1) * wide / 3, .72, -.13], .16, .3, i % 2 ? pale : red);
     const g = new like.geometry.constructor(), Attr = like.geometry.attributes.position.constructor;
     g.setAttribute('position', new Attr(new Float32Array(pos), 3));
     g.setAttribute('color', new Attr(new Float32Array(col), 3));
     g.computeVertexNormals();
     const mesh = new like.constructor(g, like.material);
+    if (way) mesh.userData.bufferWay = way;
     mesh.name = 'line-end'; mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
   }

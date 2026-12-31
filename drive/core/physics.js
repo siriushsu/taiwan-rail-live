@@ -351,7 +351,9 @@ export function createTrain(vehicle, { load = 0.4, pushing = false } = {}) {
       const air = inertia[i] * (Math.max(cylinder[i], own[i] * straight) * press * grab + track);
       const f = down + (i ? link[i - 1] : 0) - (i < n - 1 ? link[i] : 0) + own[i] * dir * traction / (units || 1);
       const free = u + f / inertia[i] * h, stop = (drag + air + (i === cab ? regenF * grab : 0)) / inertia[i] * h;
+      // 車鉤回彈與軔力相抵後仍會留下約 10⁻¹⁶ m/s 的捨入誤差，車長號訊會一直等不到靜止。
       vel[i] = free > stop ? free - stop : free < -stop ? free + stop : 0;
+      if (air > 0 && Math.abs(vel[i]) < 1e-12) vel[i] = 0;
       dragF += drag; slopeF += down; airF += air;
     }
     for (let i = 0; i < n - 1; i++) gap[i] += (vel[i] - vel[i + 1]) * h;

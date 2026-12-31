@@ -28,23 +28,50 @@ const upright = matchMedia('(orientation: portrait)'), phone = Math.min(screen.w
 const frame = document.createElement('iframe'), root = document.documentElement;
 let page = null, across = 0, held = false, side = null;       // held：現在直拿著、轉得過去；side：'1' 選了橫的，'0' 選了直的，null 還沒選過
 try { side = localStorage.getItem('drive.sideways'); } catch {}
+// 重開時第一幀就要知道要不要等手機轉向，否則會先套用一次 CSS 旋轉。
+let sendTurn = null, waiting = false, timer, boot;
+if (side === '1' && (window.webkit?.messageHandlers?.railRide || window.RailRideHost)) {
+  // Android 的開頁資料只取一次，內頁也用這一份。
+  try { boot = window.RAIL_DRIVE ?? JSON.parse(window.RailRideHost.drive()); } catch {}
+  waiting = boot?.turn === true;
+}
 const fit = () => {
   // 有些 App 內建的瀏覽器跳出鍵盤時會把頁面壓矮，看起來像轉成橫的：正在打字、寬度又沒變就照舊
   if (innerWidth === across && page?.ownerDocument.activeElement?.matches('input')) return;
   across = innerWidth;
   // 平板分割畫面時這一頁只佔螢幕的一部分，轉了反而是歪的
   held = innerHeight > innerWidth && (phone || innerWidth * innerHeight > 0.8 * screen.width * screen.height);
-  const turn = held && side === '1', at = getComputedStyle(root);
+  const turn = held && side === '1' && !waiting, at = getComputedStyle(root);
   root.classList.toggle('turn', turn);
   const [t, r, b, l] = ['--t', '--r', '--b', '--l'].map((k) => at.getPropertyValue(k));
   Object.entries(turn ? { t: r, r: b, b: l, l: t } : { t, r, b, l }).forEach(([k, v]) => { page?.style.setProperty(`--sa-${k}`, v); page?.style.setProperty(`--rim-${k}`, v); });   // --rim：不管誰改了 --sa，機身原本要讓的
 };
 window.wide = (inner) => { page = inner; fit(); };
+function rotate(on) {
+  clearTimeout(timer);
+  waiting = on && !!sendTurn;
+  if (waiting) timer = setTimeout(() => { waiting = false; across = 0; fit(); }, 1500);
+  sendTurn?.(on);
+  across = 0;
+  fit();
+}
 // 遊戲裡的提示與設定從這裡問、從這裡改
 window.sideways = {
+  boot,
   get held() { return held; },
   get value() { return side; },
-  set(on) { side = on ? '1' : '0'; try { localStorage.setItem('drive.sideways', side); } catch {} across = 0; fit(); },
+  connect(send) {
+    sendTurn = send;
+    if (side === '1') rotate(true);
+  },
+  leave() {
+    // 還原直向到關閉畫面之間，逾時和 resize 都不能把外框又轉橫。保留下次開頁的偏好。
+    clearTimeout(timer);
+    waiting = true;
+    across = 0;
+    fit();
+  },
+  set(on) { side = on ? '1' : '0'; try { localStorage.setItem('drive.sideways', side); } catch {} rotate(on); },
 };
 // 放在軌島 App 裡時，留白由 App 說：[上, 右, 下, 左]，單位 px
 window.edges = (px) => { ['--t', '--r', '--b', '--l'].forEach((k, i) => root.style.setProperty(k, `${px[i]}px`)); fit(); };

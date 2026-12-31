@@ -22,7 +22,9 @@ import {dispatchOn} from './afr-timing.js';
 //     改成正向量「抽掉幾條、換回幾條」。
 // 加回來的另一半收益:motion.js/timing.js/turnbacks.js 那組之字形折返的股道邏輯在名單外時
 // covered() 恆 false、執行期一次都不會被呼叫到,現在才真的生效。
-const PHYSICAL_SYSTEMS=['tra_sched','thsr_sched','afr_sched'];
+const PHYSICAL_SYSTEMS=['tra_sched','thsr_sched','afr_sched','tsc_sched'];
+// 糖鐵只借股道來畫（道碴、鋼軌、側線、軌頂高度）：全線單線、沒有派股，列車照 data/tsc.json 的線形走，那份跟股道是同一個來源。
+const DRAW_ONLY=new Set(['tsc_sched']);
 export async function loadPhysicalMotion(){
  const json=async file=>{const r=await fetch(new URL(file,import.meta.url));if(!r.ok)throw Error('股道資料載入失敗');return r.json();};
  // 平面定位只要股道幾何與派車表。高程／層位／洞口三份顯示剖面(解壓後約 23 MB)只有立體算繪會讀
@@ -30,9 +32,10 @@ export async function loadPhysicalMotion(){
  // 等 rail-3d 要掛算繪器時呼叫 ensureProfiles() 再抓、填進同一個物件——只看平面圖的人不必下載這一包。
  // 這三個檔少一個，整頁台鐵就沒有排位、立體車身全落回同一條示意線：抓不到就隔幾秒再抓，抓到為止。立體圖層會等它（rail-3d.js attach），這段期間只有平面的圓點與車牌。
  const sure=async file=>{for(let wait=1;;wait=Math.min(30,wait*2))try{return await json(file);}catch{await new Promise(done=>setTimeout(done,wait*1000));}};
- const [network,allDispatch,metroNetwork]=await Promise.all(['network.json','dispatch.json','metro-network.json'].map(sure));
+ const [network,allDispatch,metroNetwork,sugar]=await Promise.all(['network.json','dispatch.json','metro-network.json','tsc-network.json'].map(sure));
+ network.ways.push(...sugar.ways); // 接在最後：派車路徑用陣列位置指股道，不能插在前面
  const dispatch=dispatchOn(allDispatch,new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei'}).format(new Date()));
- const profiles={entries:{}},metroProfiles={entries:{}};let levels={entries:{},portals:[]},profilesLoad=null,portalPaths=null;
+ const profiles={entries:{...sugar.profiles}},metroProfiles={entries:{}};let levels={entries:{},portals:[]},profilesLoad=null,portalPaths=null;
  const ensureProfiles=()=>profilesLoad||(profilesLoad=Promise.all(['display-profiles.json','metro-display-profiles.json','level-profiles.json'].map(json)).then(([p,mp,l])=>{
   levels=l;portalPaths=null;
   for(const [src,dst]of [[p,profiles],[mp,metroProfiles]])for(const [id,e]of Object.entries(src.entries)){e.level=l.entries[id]||null;dst.entries[id]=e;}
@@ -49,7 +52,7 @@ export async function loadPhysicalMotion(){
  }
  // 未涵蓋的系統:sample 回 undefined(呼叫端既有的「沒有股道資料」訊號,會落回 posAlongShape)、
  // has 回 false(讓 blockHoldSec 等既有行為照舊)。motion 本身不動,離線驗證腳本語意不變。
- const covered=tr=>PHYSICAL_SYSTEMS.includes(tr.sys||tr.system);
+ const covered=tr=>{const sys=tr.sys||tr.system;return PHYSICAL_SYSTEMS.includes(sys)&&!DRAW_ONLY.has(sys);};
  // systems 是這份白名單的**唯一**出處:rail-3d.js 決定「哪些線要把示意線形換成實體股道」時要讀它。
  // 兩邊各留一份的話,名單一改就會出現「宣告換圖、卻沒有東西可換」的空窗——線直接消失。
  // portals＝建置時算好的洞口位置與朝向（[經度,緯度,朝洞內方位角,系統]）。算繪端只取樣有車在跑的

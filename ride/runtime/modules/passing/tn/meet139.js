@@ -1,5 +1,6 @@
 import * as T from "../../../three.js";
 import * as S from "../../../fleet/service.mjs";
+import { facing, REACH } from "../facing.mjs";
 import { formationFor, assembleFormation } from "../../../fleet/models/formations.js";
 import { stockFor, carGeometry } from "../../../fleet/stock90.js";
 const BASE = new URL("../../../fleet/", import.meta.url);
@@ -291,7 +292,6 @@ export async function mount90(scene, trip, old) {
   const own = (s) => (s - s0) / (s1 - s0) * trip.length;
   // 環狀線有上下疊軌。直接使用軌床繪製時的兩米切面，不在缺軌處生成平行線。
   const circular = G.group === "mrt-Y";
-  const sideDefault = G.sys === "thsr" ? 4.5 : 4;
   const singleSeg = S.singleTrack(G, seg.from, seg.to) === true || G.sys === "afr";
   const root = new T.Group();
   root.name = "A9 班表會車";
@@ -488,44 +488,53 @@ export async function mount90(scene, trip, old) {
   function lane(side) {
     if (lanes.has(side)) return lanes.get(side);
     const n = Math.ceil((trip.length + 400 - LANE_A) / LANE_STEP) + 1, lat = new Float32Array(n), dy = new Float32Array(n), real = new Uint8Array(n), hidden = new Uint8Array(n), path = new Array(n).fill(null);
-    let cur = null, away = false, cross = -Infinity;
+    const S0 = (k) => LANE_A + k * LANE_STEP, K = (x) => Math.round((x - LANE_A) / LANE_STEP);
     // 換邊的地方橫距本來就變得快，前後 100 m 內同一股不再磨平
     const steep = new Uint8Array(n);
-    for (let k = 0; k < n; k++) {
-      const s = LANE_A + k * LANE_STEP, list2 = laneRaw(s, side).filter((x) => x.on || x.fly || away && x.path === cur);
-      let pick2 = cur != null && list2.find((x) => x.path === cur);
-      if (!pick2) {
-        pick2 = list2.filter((x) => x.dist < 14).sort((a, b) => a.dist - b.dist)[0];
-        cur = pick2 ? pick2.path : null;
-      }
-      away = !!pick2 && !pick2.on;
+    // 盾構隧道的站間看不到另一孔；其餘照畫出來的鋼軌走，那一側沒有股道的地方不畫：平移出去會開在月台或草地上
+    const shut = (k) => bore139 && S0(k) > (trip.style.from.cap || 0) + 6 && S0(k) < trip.length - (trip.style.to.cap || 0) - 6 && trip.kind(S0(k)) === 2;
+    const id = (i) => [trip.id, i, side].join("/"), lead = state.lead?.key === id(trip.i) ? state.lead.lat : null;
+    // 上下交叉的那一段兩側都看，跟著同一條折線換邊
+    let away = null;
+    const cells = Array.from({ length: n }, (_, k) => {
+      const list2 = laneRaw(S0(k), side).filter((x) => x.on || x.fly || x.path === away);
+      away = list2.find((x) => !x.on)?.path ?? null;
+      return list2;
+    });
+    // 島式月台另一側的股道沒有跟月台平行，停妥的車會壓在月台上（忠孝新生）：那一站不走這一股
+    for (const e of [trip.style.from, trip.style.to]) if (e.spec?.layout === "island" && e.cap && e.w) {
+      const near = (r) => cells.slice(Math.max(0, K(e.s - r)), K(e.s + r) + 1), inside = (x) => { const u = -x.lat * e.side; return Math.min(e.d + e.w, u + 1.45) - Math.max(e.d, u - 1.45) > 1; };
+      const cut = new Set(near(e.cap).flat().filter(inside).map((x) => x.path));
+      if (cut.size) for (const list2 of near(e.cap + 8)) for (let j = list2.length; j--; ) if (cut.has(list2[j].path)) list2.splice(j, 1);
+    }
+    const run = facing(cells, { dark: (k) => trip.kind(S0(k)) === 2, pin: lead == null ? null : [K(0), lead] });
+    const end = run[K(trip.length)];
+    if (end) state.lead = { key: id(trip.i + 1), lat: end.lat };
+    for (let k = 0, cross = -Infinity; k < n; k++) {
+      const pick2 = run[k];
       if (pick2?.fly) cross = k, steep.fill(1, Math.max(0, k - 50), k + 1);
       else if (k - cross <= 50) steep[k] = 1;
-      if (bore139 && s > (trip.style.from.cap || 0) + 6 && s < trip.length - (trip.style.to.cap || 0) - 6 && trip.kind(s) === 2) {
+      if (!pick2 || shut(k)) {
         hidden[k] = 1;
-        lat[k] = k ? lat[k - 1] : -side * sideDefault;
         continue;
       }
-      if (pick2) {
-        lat[k] = pick2.lat;
-        dy[k] = pick2.dy;
-        real[k] = 1;
-        path[k] = pick2.path;
-      } else if (trip.kind(s) === 2) {
-        hidden[k] = 1;
-        lat[k] = k ? lat[k - 1] : -side * sideDefault;
-      } else lat[k] = -side * sideDefault;
+      lat[k] = pick2.lat;
+      dy[k] = pick2.dy;
+      real[k] = 1;
+      path[k] = pick2.path;
     }
+    // 兩條折線之間斷開不到 30 m、橫向又接得起來：前後兩端線性補上
     for (let k = 1; k < n; k++) {
-      if (real[k] || hidden[k] || !real[k - 1]) continue;
+      if (real[k] || shut(k) || !real[k - 1]) continue;
       let e = k;
-      while (e < n && !real[e] && !hidden[e] && e - k < 15) e++;
-      if (e < n && real[e]) {
+      while (e < n && !real[e] && !shut(e) && e - k < 15) e++;
+      if (e < n && real[e] && Math.hypot(lat[e] - lat[k - 1], dy[e] - dy[k - 1]) <= REACH) {
         for (let j = k; j < e; j++) {
           const u = (j - k + 1) / (e - k + 1);
           lat[j] = lat[k - 1] * (1 - u) + lat[e] * u;
           dy[j] = dy[k - 1] * (1 - u) + dy[e] * u;
           real[j] = 1;
+          hidden[j] = 0;
         }
       }
       k = e - 1;

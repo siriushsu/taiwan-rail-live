@@ -1,0 +1,336 @@
+{
+  "modelId": "tschitachiq",
+  "name": "日立柴油機車（橋頭）",
+  "version": 1,
+  "application": "5.2.1 LTS",
+  "family": "forestloco",
+  "axes": {
+    "front": "+X",
+    "left": "+Y",
+    "up": "+Z",
+    "groundAnchor": [
+      0,
+      0,
+      0
+    ],
+    "units": "meters"
+  },
+  "gltfAxes": {
+    "front": "+X",
+    "left": "-Z",
+    "up": "+Y",
+    "toENU": "rotateX(+PI/2)"
+  },
+  "style": "Q-proportions-photo-informed",
+  "sourcePhotosIncluded": false,
+  "operatorLogoIncluded": false,
+  "numberIsLiveIdentity": false,
+  "identityMaterial": null,
+  "engineeringDimensionsM": null,
+  "bounds": {
+    "min": [
+      -3.059999942779541,
+      -0.9800000190734863,
+      -0.00279999990016222
+    ],
+    "max": [
+      3.059999942779541,
+      0.9800000190734863,
+      3.0450000762939453
+    ]
+  },
+  "sizeM": [
+    6.119999885559082,
+    1.9600000381469727,
+    3.047800064086914
+  ],
+  "mesh": {
+    "file": "tschitachiq.mesh.bin",
+    "sha256": "769b82e752c79600bb5634d6caa639d3583238f47b2d2d9d02da40b52a5019e8",
+    "encoding": "float32-le",
+    "strideBytes": 24,
+    "vertexCount": 99504,
+    "triangleCount": 33168,
+    "drawGroups": [
+      {
+        "name": "hdframe",
+        "start": 0,
+        "count": 7740,
+        "color": [
+          0.023153366521000862,
+          0.027320891618728638,
+          0.03071344457566738
+        ],
+        "metalness": 0.30000001192092896,
+        "roughness": 0.4000000059604645,
+        "clearcoat": 0.11999999731779099
+      },
+      {
+        "name": "hdblack",
+        "start": 7740,
+        "count": 18408,
+        "color": [
+          0.01032982300966978,
+          0.012983032502233982,
+          0.015208514407277107
+        ],
+        "metalness": 0.20000000298023224,
+        "roughness": 0.30000001192092896,
+        "clearcoat": 0.30000001192092896
+      },
+      {
+        "name": "tsyel",
+        "start": 26148,
+        "count": 2232,
+        "color": [
+          0.7835378050804138,
+          0.35153260827064514,
+          0.011612244881689548
+        ],
+        "metalness": 0.05999999865889549,
+        "roughness": 0.3799999952316284,
+        "clearcoat": 0.23999999463558197
+      },
+      {
+        "name": "metal",
+        "start": 28380,
+        "count": 18168,
+        "color": [
+          0.30946892499923706,
+          0.38642942905426025,
+          0.4125426113605499
+        ],
+        "metalness": 0.6399999856948853,
+        "roughness": 0.3799999952316284,
+        "clearcoat": 0.18000000715255737
+      },
+      {
+        "name": "hdhose",
+        "start": 46548,
+        "count": 864,
+        "color": [
+          0.27049779891967773,
+          0.024157632142305374,
+          0.019382361322641373
+        ],
+        "metalness": 0.05000000074505806,
+        "roughness": 0.44999998807907104,
+        "clearcoat": 0.10000000149011612
+      },
+      {
+        "name": "tqmar",
+        "start": 47412,
+        "count": 7932,
+        "color": [
+          0.1441284716129303,
+          0.024157632142305374,
+          0.02518685907125473
+        ],
+        "metalness": 0.05999999865889549,
+        "roughness": 0.41999998688697815,
+        "clearcoat": 0.18000000715255737
+      },
+      {
+        "name": "tqorg",
+        "start": 55344,
+        "count": 8520,
+        "color": [
+          0.7454041838645935,
+          0.25015828013420105,
+          0.013702083379030228
+        ],
+        "metalness": 0.05999999865889549,
+        "roughness": 0.3799999952316284,
+        "clearcoat": 0.23999999463558197
+      },
+      {
+        "name": "tqtop",
+        "start": 63864,
+        "count": 1812,
+        "color": [
+          0.48514994978904724,
+          0.16202937066555023,
+          0.011612244881689548
+        ],
+        "metalness": 0.07999999821186066,
+        "roughness": 0.44999998807907104,
+        "clearcoat": 0.14000000059604645
+      },
+      {
+        "name": "tswhite",
+        "start": 65676,
+        "count": 1116,
+        "color": [
+          0.8879231214523315,
+          0.8631572127342224,
+          0.7758222222328186
+        ],
+        "metalness": 0.05999999865889549,
+        "roughness": 0.3400000035762787,
+        "clearcoat": 0.25999999046325684
+      },
+      {
+        "name": "hdrail",
+        "start": 66792,
+        "count": 3024,
+        "color": [
+          0.8549926280975342,
+          0.8468732237815857,
+          0.7912979125976562
+        ],
+        "metalness": 0.10000000149011612,
+        "roughness": 0.3499999940395355,
+        "clearcoat": 0.20000000298023224
+      },
+      {
+        "name": "glass",
+        "start": 69816,
+        "count": 7248,
+        "color": [
+          0.009134058840572834,
+          0.03560131415724754,
+          0.05780543014407158
+        ],
+        "metalness": 0.25999999046325684,
+        "roughness": 0.1899999976158142,
+        "clearcoat": 0.41999998688697815
+      },
+      {
+        "name": "tsred",
+        "start": 77064,
+        "count": 552,
+        "color": [
+          0.46207699179649353,
+          0.021219009533524513,
+          0.013702083379030228
+        ],
+        "metalness": 0.05999999865889549,
+        "roughness": 0.4000000059604645,
+        "clearcoat": 0.2199999988079071
+      },
+      {
+        "name": "chassis",
+        "start": 77616,
+        "count": 432,
+        "color": [
+          0.03433980792760849,
+          0.05448027700185776,
+          0.06847816705703735
+        ],
+        "metalness": 0.3700000047683716,
+        "roughness": 0.3799999952316284,
+        "clearcoat": 0.18000000715255737
+      },
+      {
+        "name": "frame",
+        "start": 78048,
+        "count": 8424,
+        "color": [
+          0.008568125776946545,
+          0.016807375475764275,
+          0.022173885256052017
+        ],
+        "metalness": 0.10000000149011612,
+        "roughness": 0.3799999952316284,
+        "clearcoat": 0.18000000715255737
+      },
+      {
+        "name": "taillamp",
+        "start": 86472,
+        "count": 5544,
+        "color": [
+          0.43415364623069763,
+          0.0382043719291687,
+          0.03310476616024971
+        ],
+        "metalness": 0.10000000149011612,
+        "roughness": 0.3799999952316284,
+        "clearcoat": 0.18000000715255737
+      },
+      {
+        "name": "tsseat",
+        "start": 92016,
+        "count": 948,
+        "color": [
+          0.2541520893573761,
+          0.10224173218011856,
+          0.03433980792760849
+        ],
+        "metalness": 0.05000000074505806,
+        "roughness": 0.6000000238418579,
+        "clearcoat": 0.05000000074505806
+      },
+      {
+        "name": "lamp",
+        "start": 92964,
+        "count": 2664,
+        "color": [
+          1.0,
+          0.8879231214523315,
+          0.5840784311294556
+        ],
+        "metalness": 0.10000000149011612,
+        "roughness": 0.3799999952316284,
+        "clearcoat": 0.18000000715255737
+      },
+      {
+        "name": "tssilver",
+        "start": 95628,
+        "count": 1896,
+        "color": [
+          0.5840784311294556,
+          0.6172065734863281,
+          0.6307571530342102
+        ],
+        "metalness": 0.550000011920929,
+        "roughness": 0.25,
+        "clearcoat": 0.20000000298023224
+      },
+      {
+        "name": "stblack",
+        "start": 97524,
+        "count": 1980,
+        "color": [
+          0.005181516520678997,
+          0.006512090563774109,
+          0.006995410192757845
+        ],
+        "metalness": 0.2800000011920929,
+        "roughness": 0.3799999952316284,
+        "clearcoat": 0.30000001192092896
+      }
+    ]
+  },
+  "nativeObjectCount": 487,
+  "features": {
+    "sideDoorGroups": 0,
+    "doorLeavesPerGroup": 2,
+    "pantographsOnThisAsset": 0,
+    "axlesPerBogie": 3,
+    "articulatedSections": 1,
+    "steamDriversPerSide": 0
+  },
+  "specification": {
+    "id": "tschitachiq",
+    "family": "forestloco",
+    "L": 5.8,
+    "W": 1.9,
+    "H": 2.9,
+    "axles": 3,
+    "power": "diesel",
+    "body": "6A2B2C",
+    "accent": "E0891F",
+    "label": "日立"
+  },
+  "reference": {
+    "source": "https://pic.pimg.tw/cat875030/1439005685-366570876_n.jpg",
+    "detail": "上橘下酒紅 · 正面白色 V 字",
+    "photoUse": "visual-study-only-not-redistributed"
+  },
+  "formation": {
+    "default": "single-vehicle",
+    "illustrative": true,
+    "liveAssignment": false,
+    "shortFormation": null
+  }
+}

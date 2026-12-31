@@ -21,11 +21,20 @@ const inside = (spans) => {
 /** 整條都在地下、沒有天氣的路線 */
 export const underground = (dirId) => /^mrt-(BL|G|O_XINZHUANG|O_LUZHOU)-/.test(dirId);
 
-// 台鐵：站點是地圖上整列車中心停的位置，車頭停在前面半列；車頭或車尾會出月台才往回夾，比月台長的對齊前端。
+// 台鐵：站點是地圖上整列車中心停的位置，車頭停在前面半列；車頭或車尾會出月台才往回夾，短月台優先讓客車靠台。
 // 跟車窗頁的 stop90.js 是同一條規則，build_drive_track.mjs --check 會兩邊對一次
 export function haltAt({ m, platform: [a, b] = [m, m] }, spare, length) {
   const back = m - a, front = b - m, gap = Math.min(spare, (back + front - length) / 2);
-  return gap < 0 ? front : Math.min(front - gap, Math.max(length - back + gap, length / 2));
+  // 推拉式自強號的兩端是無客門的機車，可由兩端分攤超出月台的長度。
+  if (gap < 0) return gap >= -16 && length >= 274 && length <= 278 ? front - gap : front;
+  return Math.min(front - gap, Math.max(length - back + gap, length / 2));
+}
+
+export function forestHead(vehicle) {
+  if (!vehicle || !/^((dl(25|38|39|45))|shay31|tsc346)$/.test(vehicle.id) || vehicle.freight) return;
+  // 車外模型的機車長與客車第一扇門距。短編組用第二座起，機車前端仍在站心前方。
+  const engine = { shay31: 9, tsc346: 7 }[vehicle.id] ?? 10.4;
+  return engine + 1.075 + (vehicle.cars === 6 ? 22.6 : 11.3);
 }
 
 // 借車只移車頭目標，站心、鋪面、月台門和本線班車的位置不動。車身長取遊戲實際外觀。
@@ -56,6 +65,8 @@ function guestStops(data, vehicle) {
 
 export function createTrack(data, stock = 'regular', length = null, vehicle) {
   const guest = guestStops(data, vehicle);
+  const stepHead = data.id.startsWith('afr-main-1-') && forestHead(vehicle);
+  const steps = k => /^(獨立山|多林|十字路)$/.test(data.stations[k].name);
   const { grade: profile, bends } = data, cells = bends.k.length;
   const stations = data.stations, limits = (data.limits[stock] ?? data.limits.regular).map(([m, kmh, src, radius]) => ({ m, kmh, src, radius }));
   const limitAt = limits.map((x) => x.m), profileAt = profile.map((x) => x[0]);
@@ -81,6 +92,8 @@ export function createTrack(data, stock = 'regular', length = null, vehicle) {
     id: data.id, system: data.system, line: data.line, length: data.length, reverse: !!data.reverse, stations, limits,
     ...(guest && { guestStops: guest }),
     legs: data.legs.map((leg, i) => ({ ...leg, from: stations[i].name, to: stations[i + 1].name,
+      ...(stepHead && steps(i) && { stopA: stepHead }),
+      ...(stepHead && steps(i + 1) && { stopB: leg.length + stepHead }),
       ...(guest && { stopA: guest[i], stopB: leg.length + guest[i + 1] }),
       ...(data.spare && length && { stopA: haltAt(stations[i], data.spare, length), stopB: leg.length + haltAt(stations[i + 1], data.spare, length) }) })),
     signals: signalsFrom(0), signalsFrom, crossings: data.crossings, switchbacks: data.switchbacks ?? [],

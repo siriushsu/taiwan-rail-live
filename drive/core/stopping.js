@@ -32,6 +32,7 @@ export function createStopping({ assist, tolerance }) {
    * word：該做什麼；landing：會停偏幾公尺，還不知道是 null；first：剛好輪到開始煞車的那一格
    */
   function judge(snap) {
+    tolerance = snap.tolerance ?? tolerance;
     const { phase, toStop, v, reach = tolerance, input, safety, red, backing, creeping } = snap, { stops, turn, reverse } = snap.leg, off = Math.abs(toStop);
     if (snap.leg.index !== index) { index = snap.leg.index; on = called = false; }
     if (!stops || !/^(running|stopped)$/.test(phase)) return null;

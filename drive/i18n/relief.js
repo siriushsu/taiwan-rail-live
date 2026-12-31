@@ -2,7 +2,8 @@
 export default {
   'main.relief': ['交班下車', 'Hand over and get off', '交代して降りる', '교대하고 내리기'],
   'main.sure.relief': ['在這裡交班下車？', 'Hand over and get off here?', 'ここで交代して降りますか？', '여기서 교대하고 내릴까요?'],
-  'result.relief': ['下車', 'Get off', '降りる', '내리기'],
+  'result.relief.app': ['下車', 'Get off', '降りる', '내리기'],
+  'result.relief': ['下車，到月台走走', 'Walk the platform', '降りてホームを歩く', '내려서 승강장 걷기'],
   'relief.next': ['下一站交班下車', 'Hand over at the next stop', '次の駅で交代して降りる', '다음 역에서 교대하고 내리기'],
   'relief.cancel': ['取消交班', 'Cancel the handover', '交代を取り消す', '교대 취소'],
   'relief.sureText': ['接班駕駛會接著開，成績算到這一站。', 'A relief driver takes over. You are scored up to this stop.', '交代の運転士が続きを運転します。成績はこの駅までの分です。', '교대 기관사가 이어서 운전합니다. 성적은 이 역까지입니다.'],

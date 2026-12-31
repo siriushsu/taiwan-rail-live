@@ -2,9 +2,12 @@
 (() => {
 
   const reuse = new Set(["board/devices.json","field/E226_N2156.bin","field/E228_N2158.bin","field/E228_N2161.bin","field/E229_N2160.bin","field/E234_N2164.bin","field/E234_N2165.bin","field/E246_N2167.bin","field/parcels.webp","model/manifest.json","ridge/F55_537.bin","ridge/F55_538.bin","ridge/F55_539.bin","ridge/F55_540.bin","ridge/F55_541.bin","ridge/F55_542.bin","ridge/F56_537.bin","ridge/F56_538.bin","ridge/F56_539.bin","ridge/F56_540.bin","ridge/F56_541.bin","ridge/F56_542.bin","ridge/F56_543.bin","ridge/F57_537.bin","ridge/F57_538.bin","ridge/F57_539.bin","ridge/F57_540.bin","ridge/F57_541.bin","ridge/F57_542.bin","ridge/F57_543.bin","ridge/F58_538.bin","ridge/F58_539.bin","ridge/F58_540.bin","ridge/F58_541.bin","ridge/F58_542.bin","ridge/F58_543.bin","ridge/F59_538.bin","ridge/F59_539.bin","ridge/F59_540.bin","ridge/F59_541.bin","ridge/F59_542.bin","ridge/F59_543.bin","ridge/F60_538.bin","ridge/F60_539.bin","ridge/F60_540.bin","ridge/F60_541.bin","ridge/F60_542.bin","ridge/F60_543.bin","ridge/F61_539.bin","ridge/F61_540.bin","ridge/F61_541.bin","ridge/F61_542.bin","ridge/F61_543.bin","ridge/F62_539.bin","ridge/F62_540.bin","ridge/F62_541.bin","ridge/F62_542.bin","ridge/F62_543.bin"]);
+  // 牡丹站旁的高爾夫練習場原本塗成藍色硬地，看起來像水面。重畫成草地的這幾張跟著網站走，其他照舊讀素材站。
+  const turf = /^img\/(d93_-4|d94_-4(-02|-03|-12|-13|-21|-22|-32)?)(-L)?\.webp$/, field = new URL('turf/', document.currentScript.src);
   function asset(key) {
     if (!/^[a-zA-Z0-9_/-]+[.](webp|json|bin|m4a|mp3)$/.test(key)) throw Error('素材路徑錯誤 ' + key);
     // 地形、道路與高架橋的圖磚三個系統共用一份，由 scripts/ride-roads 重建。
+    if (turf.test(key)) return new URL(key.slice(4), field).href;
     if (key.startsWith('tile/')) return 'https://tiles.railisland.tw/street/1/roads-95f7c2f604b65586/' + key;
     return 'https://tiles.railisland.tw/' + (reuse.has(key) ? 'street/1/707a40122561-ba7b688f/' : 'street/1/tra-e3326c8534094550/') + key;
   }

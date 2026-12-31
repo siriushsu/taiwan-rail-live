@@ -37,7 +37,7 @@ const shopIndexOf = (url, v) => shopIndex ??= jget(url.replace(/(?:web-[^/]+\/)?
 const shopFp = (bj) => `${bj.length}:${bj.reduce((s, b) => s + (b.rings?.[0]?.length || 0), 0)}:${bj[0]?.id || ""}:${bj[bj.length - 1]?.id || ""}`;
 async function shopfrontsOf(url, vf = {}) {
   const idx = await shopIndexOf(url, vf.ri?.["shopfronts-index.json"]), id = url.match(/([^/]+)\/$/)?.[1];
-  if (!idx || !idx.has(id)) return null;
+  if (!idx || !(idx.has(id) || url.includes("/web-"))) return null;
   try {
     const r = await jget(url + "shopfronts.json", vf.j);
     return r.ok ? await r.json() : null;

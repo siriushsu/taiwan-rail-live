@@ -1,7 +1,7 @@
 // 輕鬆與上手的一步一步指示：看現在的狀況，說該按哪一顆、怎麼按。
 import { stationName } from '../i18n/index.js';
 import { SHUT } from './stopping.js';
-import { pacing } from './pace.js';
+import { pacing, createEarlyNotice } from './pace.js';
 
 const READY = 6;                                           // 該煞車前幾秒開始縮圈
 const CLOSE = 150;                                         // 離停車點幾公尺以內停下來算沒停到位
@@ -18,6 +18,7 @@ const holding = (id, toStop) => (toStop <= -0.5 ? 'passed' : toStop < 0.5 ? 'alm
 const far = (m) => (m >= 950 ? `${(m / 1000).toFixed(1)} km` : `${Math.max(10, Math.round(m / 10) * 10)} m`);
 
 export function createSteps() {
+  const notice = createEarlyNotice();
   let rolling = false, climb = false, easing = false, slowing = false, eased = 0, stop = null, shown = null, since = 0, soft = false, kept = SAME;   // 正在滑行；這一站停在陡的上坡；正在為速限煞車；車子自己在減速、減了幾秒；正在停哪一站；講的是「夠了就好、早了」那種說法，講了幾秒
   // 回傳 { id, stage, key, vars, point, how, ring, tone }
   const say = (stage, id, vars, point = null, how = null, more) => ({ id, stage, key: `step.${id}`, vars, point, how, ring: null, tone: '', ...more });
@@ -98,7 +99,8 @@ export function createSteps() {
     const pass = leg.stops ? '' : 'Pass', rest = rolling || slow < READY, mild = rest ? early : paced && kmh < k + 1;
     kept += sec;
     if (mild !== soft && (kept > SAME || rest !== /^(coast|early)/.test(shown?.id))) { soft = mild; kept = 0; }
-    return rest ? say('run', (soft ? 'early' : 'coast') + pass, at) : hold('run', soft ? `pace${pass}` : leg.stops ? 'cruise' : 'pass', at, 'go');
+    const warn = soft && notice.allow(snap, shown?.id === 'early' + pass, since);
+    return rest ? say('run', (warn ? 'early' : 'coast') + pass, at) : hold('run', soft ? `pace${pass}` : leg.stops ? 'cruise' : 'pass', at, 'go');
   }
   // 上手：換句至少隔 STAY 秒。停好、換階段、超速與車子出手幫忙不等
   function calm(snap) {
@@ -107,6 +109,7 @@ export function createSteps() {
     since += (snap.dt || 0) / Math.max(1, snap.scale || 1);
     if (snap.assist === 'own' && shown && step.id !== shown.id && since < STAY && snap.phase === 'running' && shown.phase === 'running' && !/^(parked|nudge|over|bend|fast|limit|helped|brake)$/.test(step.id)) return shown.step;
     if (step.id !== shown?.id) since = 0;
+    if (step.id === 'early' || step.id === 'earlyPass') notice.shown(snap);
     shown = { id: step.id, phase: snap.phase, step };
     return step;
   }

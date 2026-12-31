@@ -39,6 +39,7 @@ const APP_RAIL_SYSTEMS = [
   { appSystem: 'ntdlrt', label: '淡海輕軌', file: 'ntdlrt.json', sourceSystems: ['NTDLRT'], cityScopes: ['NewTaipei'] },
   { appSystem: 'sanying', label: '三鶯線', file: 'sanying.json', sourceSystems: ['SANYING'], cityScopes: ['NewTaipei', 'Taoyuan'] },
   { appSystem: 'afr_sched', label: '阿里山林鐵', file: 'afr.json', sourceSystems: ['AFR'], cityScopes: ['Chiayi', 'ChiayiCounty'] },
+  { appSystem: 'tsc_sched', label: '台糖五分車', file: 'tsc.json', sourceSystems: ['TSC'], cityScopes: ['ChanghuaCounty', 'ChiayiCounty', 'Tainan', 'Kaohsiung'] },
   { appSystem: 'thsr_sched', label: '高鐵', file: 'thsr_track.json', sourceSystems: ['THSR'], cityScopes: [
     'Taipei', 'NewTaipei', 'Taoyuan', 'HsinchuCounty', 'MiaoliCounty', 'Taichung',
     'ChanghuaCounty', 'YunlinCounty', 'ChiayiCounty', 'Tainan', 'Kaohsiung',
@@ -263,9 +264,13 @@ export function buildManifest(stations, generatedAt) {
 
 async function main() {
   const stations = activeRailStations();
+  // --only <appSystem>：只抓、只寫那個系統的站，其餘分站檔不動（新增一個系統時用）
+  const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : null;
+  const targets = only ? stations.filter(station => station.appSystem === only) : stations;
+  if (!targets.length) throw new Error(`沒有 ${only} 的站`);
   const env = readEnv();
   const token = await tokenOf(env);
-  const scopes = [...new Set(stations.flatMap(station => station.scopes))].sort();
+  const scopes = [...new Set(targets.flatMap(station => station.scopes))].sort();
   const rowsByScope = {};
   for (const scope of scopes) {
     rowsByScope[scope] = await fetchStopOfRoute(scope, token);
@@ -278,7 +283,7 @@ async function main() {
   let indexed = 0;
   let withoutStops = 0;
   let stopRefs = 0;
-  for (const station of stations) {
+  for (const station of targets) {
     const product = buildStationProduct(station, rowsByScope, generatedAt);
     const filename = `${station.id.replace(':', '-')}.json`;
     expectedFiles.add(filename);
@@ -287,12 +292,13 @@ async function main() {
     else withoutStops += 1;
     stopRefs += product.station.nearbyStopCount;
   }
-  for (const filename of readdirSync(OUTPUT_DIR)) {
+  if (!only) for (const filename of readdirSync(OUTPUT_DIR)) {
     if (/^[A-Za-z][A-Za-z0-9_-]*\.json$/.test(filename) && !expectedFiles.has(filename)) unlinkSync(path.join(OUTPUT_DIR, filename));
   }
-  const manifest = buildManifest(stations, generatedAt);
+  // 只補一個系統時，總表的日期留著其餘各站那一次的，不冒充整份都是今天的
+  const manifest = buildManifest(stations, only ? JSON.parse(readFileSync(MANIFEST_PATH, 'utf8')).generatedAt : generatedAt);
   writeFileSync(MANIFEST_PATH, JSON.stringify(manifest, null, 2) + '\n');
-  console.log(`寫入 ${stations.length} 站：${indexed} 站有 600m 內站牌、${withoutStops} 站目前無站牌，共 ${stopRefs} 個 scope/StopUID 記錄`);
+  console.log(`寫入 ${targets.length} 站：${indexed} 站有 600m 內站牌、${withoutStops} 站目前無站牌，共 ${stopRefs} 個 scope/StopUID 記錄`);
   console.log(`manifest：${path.relative(ROOT, MANIFEST_PATH)}`);
 }
 

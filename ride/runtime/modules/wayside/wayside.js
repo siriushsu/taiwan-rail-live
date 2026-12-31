@@ -142,10 +142,29 @@
     const {left, right, tracks} = plan, wide = right - left, low = g + .62, high = low + .56, paint = steel ? '#a9aeae' : '#8a8a80', look = steel ? LOOK.fresh : LOOK.tra;
     for (const [n, x] of [left, right].entries()) { post(m, x, n ? 1 : -1, high + .35, steel ? 'steel' : 'pole', id + n, true); }
     for (const y of [low, high]) for (const b of [-.24, .24]) m.box([(left + right)/2, y, b], [wide, .065, .065], paint, true);
-    const n = Math.max(3, Math.round(wide/(LOW ? 1.6 : .8))), q = wide/n;
-    for (let k = 0; k < n; k++) { const a = left + k*q, b = a + q, up = k%2; for (const z of LOW ? [.24] : [-.24, .24]) m.tube([a, up ? high : low, z], [b, up ? low : high, z], .02, paint, 4); if (!LOW) m.tube([a, low, -.24], [b, low, .24], .014, paint, 3); }
+    truss(m,left,wide,low,high,paint);
     const bias = sway(t, s, phase, p, look.reach);
-    tracks.forEach((C, k) => { let o = k%2 ? 1 : -1; if (tracks.some(x => Math.abs(x - C - o*1.75) < 1.2)) o = -o; const D = C + o*1.75; m.box([D, (low + h + .4)/2, 0], [.12, low - h - .4, .12], paint, true); arm(m, D, C, bias, h, g, look, .06, true); });
+    addArms(m,tracks,bias,h,g,look,low,paint);
+  }
+  function addArms(m,tracks,bias,h,g,look,low,paint) {
+    for (let k=0;k<tracks.length;k++) {
+      const C=tracks[k];
+      let o=k%2?1:-1;
+      for (const x of tracks) if (Math.abs(x-C-o*1.75)<1.2) { o=-o; break; }
+      const D=C+o*1.75;
+      m.box([D,(low+h+.4)/2,0],[.12,low-h-.4,.12],paint,true);
+      arm(m,D,C,bias,h,g,look,.06,true);
+    }
+  }
+  // 獨立繪製門架桁梁，兩側斜桿交替。避免在多股站場的熱迴圈反覆建立迭代器。
+  function truss(m,left,wide,low,high,paint) {
+    const n=Math.max(3,Math.round(wide/(LOW?1.6:.8))), q=wide/n;
+    for (let k=0;k<n;k++) {
+      const a=left+k*q, b=a+q, y=k%2?high:low, z=k%2?low:high;
+      if (!LOW) m.tube([a,y,-.24],[b,z,-.24],.02,paint,4);
+      m.tube([a,y,.24],[b,z,.24],.02,paint,4);
+      if (!LOW) m.tube([a,low,-.24],[b,low,.24],.014,paint,3);
+    }
   }
 
   // ── 沿線標誌（台鐵）──

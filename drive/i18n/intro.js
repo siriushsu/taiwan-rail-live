@@ -20,7 +20,7 @@ export default {
   'intro.hold': ['圈圈縮到底，按住「{key}」', 'Ring closed? Hold {key}', '輪が閉じたら「{key}」を長押し', '원이 닫히면 ‘{key}’ 길게 누르기'],
   'intro.hold.d': ['一直按著，會早一點點停下來', 'Keep holding and you stop a little early', '押したままだと少し手前で止まります', '계속 누르면 조금 못 미쳐 멈춰요'],
   'intro.ease': ['會太早停，就鬆一下再按', 'Stopping too early? Let go, then hold again', '手前で止まりそうなら、少し離して押し直す', '못 미칠 것 같으면 잠깐 뗐다 다시 누르기'],
-  'intro.ease.d': ['畫面會說照這樣會停在哪裡', 'The screen shows where you will stop', 'どこに止まるかは画面に出ます', '어디에 멈출지 화면에 나와요'],
+  'intro.ease.d': ['車頭對準白線，靠近時看尺上的三角形', 'Line up the nose with the white line. Up close, watch the triangle on the gauge', '先頭を白線に合わせ、近づいたら目盛りの三角を見ます', '열차 앞을 흰 선에 맞추세요. 가까워지면 눈금의 삼각형을 보세요'],
   // 第一次用真的把手。{key} 填那台車把手上的字，{zero} 是不出力那一段叫什麼
   'intro.lever': ['這次用真的把手', 'Real levers now', '今度は\u200b本物の\u200bレバーで', '이번엔 진짜 레버로'],
   'intro.power': ['「{key}」讓車變快', '“{key}” makes it go faster', '「{key}」で速くなる', '‘{key}’로 빨라져요'],
@@ -62,7 +62,7 @@ export default {
   'intro.note.steam': ['「{key}」決定往前還是倒退，平常不用動。', '“{key}” sets forward or reverse. Leave it alone for now.', '「{key}」は前進か後退かを決めます。普段は動かしません。', '‘{key}’는 전진·후진을 정해요. 평소에는 그대로 두세요.'],
   'intro.note.loco': ['「{key}」只煞車頭，平常不用動。', '“{key}” brakes only the engine. Leave it alone for now.', '「{key}」は機関車だけのブレーキ。普段は使いません。', '‘{key}’는 기관차만 제동해요. 평소에는 그대로 두세요.'],
   'intro.note.keys': ['也能用鍵盤開，每個鍵做什麼寫在「{more}」裡的「{help}」。', 'You can use the keyboard too. See “{help}” under “{more}”.', 'キーボードでも運転できます。「{more}」の「{help}」をどうぞ。', '키보드로도 운전할 수 있어요. ‘{more}’의 ‘{help}’을 보세요.'],
-  'intro.note.stop': ['停在停車標前後 {d}以內才算停準。停好以後，煞車要一直拉著。', 'Stop within {d} of the mark. Once stopped, keep the brake on.', '停止位置の前後{d}以内に止めます。止まったあともブレーキはかけたまま。', '정지 위치 앞뒤 {d} 안에 멈추세요. 멈춘 뒤에도 제동은 걸어 두세요.'],
+  'intro.note.stop': ['車頭對準白線。靠近時，讓尺上的三角形尖端對齊白線，前後 {d}以內算停準。停好後拉住煞車。', 'Align the nose with the white line. Up close, use the tip of the triangle on the gauge. Stop within {d} and hold the brake.', '先頭を白線に合わせます。近づいたら目盛りの三角の先を白線に合わせ、前後{d}以内で停車。停車後もブレーキをかけたままにします。', '열차 앞을 흰 선에 맞추세요. 가까워지면 눈금의 삼각형 끝을 흰 선에 맞추세요. 앞뒤 {d} 이내에 세우고 제동을 유지하세요.'],
   'intro.note.dial': ['車速和速限都看駕駛台。', 'Read your speed and the limit from the desk.', '速度と制限速度は運転台で確かめます。', '속도와 제한 속도는 운전대에서 확인하세요.'],
   'intro.note.dial.bare': ['車速看駕駛台上的速度錶，速限看右上角的圓牌。', 'Read your speed from the dial on the desk, and the limit from the round sign at the top right.', '速度は運転台の速度計、制限速度は右上の丸い標識で確かめます。', '속도는 운전대의 속도계, 제한 속도는 오른쪽 위 둥근 표지로 확인하세요.'],
   'intro.note.rate': ['鍵盤：→ 讓時間走快一點，← 放慢，? 看全部按鍵。', 'Keyboard: → runs time faster, ← slower, ? lists every key.', 'キーボード：→で時間を速く、←で遅く、?でキー一覧。', '키보드: → 시간 빠르게, ← 느리게, ? 모든 키 보기.'],

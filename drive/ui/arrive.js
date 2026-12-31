@@ -189,6 +189,7 @@ export function createArrive({ berth = () => null, assist, pedals = false, camer
     go() { if (on && reel) { land(); reel = null; } },
     /** 每格一次。dt 是真實秒；same：車窗頁跟這裡在同一段 */
     update(snap, dt, same = true) {
+      tolerance = snap.tolerance ?? tolerance;
       const { phase, leg, toStop: off, input } = snap, stops = leg.stops && !leg.turn, still = phase === 'stopped' && snap.v === 0, fits = Math.abs(off) <= tolerance;
       if (on && !cam()?.on) { on = false; shut = true; reel = null; }   // 玩家按了視角鈕，車窗頁自己收的
       if (life > 0 && (life -= dt) <= 0) ticket.hide();

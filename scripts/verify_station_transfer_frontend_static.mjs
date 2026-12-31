@@ -85,7 +85,7 @@ const routesFor = (sys, stop) => {
 };
 
 check('前端台鐵與其他時刻系統共用「系統＋站名索引」查表，不留 200m 最近 anchor fallback', () => {
-  assert.match(html, /const TRANSFER_SCHED_SYSTEM = \{ tra_sched: 'TRA', thsr_sched: 'THSR', afr_sched: 'AFR' \}/);
+  assert.match(html, /const TRANSFER_SCHED_SYSTEM = \{ tra_sched: 'TRA', thsr_sched: 'THSR', afr_sched: 'AFR', tsc_sched: 'TSC' \}/);
   assert.match(html, /state\.stationTransferBySystemName\.get\(sourceSystem \+ '\|' \+ transferStationName\(stop\.name\)\)/);
   assert.doesNotMatch(html, /sourceSystem \? 0\.005 : 0\.2/);
 });

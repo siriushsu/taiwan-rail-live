@@ -40,6 +40,138 @@
 // 枋寮沿正線記錄有號股距，林邊只在兩條已繪軌道之間插入原本缺少的中股。
 // 另由 scripts/build_ride_map_yards.mjs 補上地圖路網有、這裡沒有的股道：[補畫折線, 要換掉的原有側線序號]。
 // 主程式包較晚才寫入原有側線，所以在建立場景時合併。原有側線排在前面，old 是它們的數量。
+// 臺南地面版的一側一島與地下版的雙島使用不同軌心，不能沿用對方的股距。
+// s 均為目前站間的公尺數；舊 747411514 與 152086608 共用南北端兩個岔尖。
+function tainanTracks(t) {
+ const {home,surface,south,outside,across}=t.tainan, st=t.style
+ const near=st.neighbors, dir=south?1:-1
+ const at=(s,h=st.crossSection(s))=>near(s,h).find(v=>v.type.way===(surface?(south?"1176543136":"152086608"):(south?"1102288955":"1102288954")))
+ const paths=[], origin=2*Math.floor(home/2), start=origin+(surface?(south?-472:-230):-400), end=origin+(surface?(south?228:468):400)
+ const point=(j,s,x)=>(paths[j]??=[]).push([s,x])
+ const outer=!!t.stationOffset?.(home)
+ for(let s=start;s<=end;s+=2){
+  const v=at(s), shift=t.stationOffset?.(s)??0
+  if(surface){
+   const x=(s-home)*dir
+   // 取當下已平滑的對向線為基準。兩端保留共點，避免直接用三個節點畫直線穿進島式月台。
+   const gap=v?.delta??(x<0?5.4:4.6), f=Math.min(1,(s-start)/(south?104:52),(end-s)/(south?52:104))
+   const between=Math.max(0,gap-Math.min(4.05,gap))*f
+   point(0,s,south?between:gap-between)
+  }else{
+   const opposite=(v?.delta??(4.29-shift))+shift
+   point(0,s,opposite)
+   if(outside(s)||outside(s-2)||outside(s+2))point(1,s,outer?0:outside(s))
+   if(across(s)||across(s-2)||across(s+2))point(2,s,opposite+across(s))
+  }
+ }
+ if(surface){
+  // 舊線兩向分開取高，曾令站內兩股高差超過兩公尺。以本段軌頂為準，在站外漸接。
+  st.neighbors=(s,h)=>{
+   const list=near(s,h), f=Math.max(0,Math.min(1,(s-start+100)/100,(end+100-s)/100))
+   if(!f)return list
+   const y=(h?.y??st.crossSection(s).y)
+   return list.map(v=>v.type.way===(south?"1176543136":"152086608")?{...v,y:v.y+(y-v.y)*f}:v)
+  }
+ }
+ // 洞內原本只會畫同一孔內的近鄰。站場範圍三條鄰股統一由下方鋪軌，保留其他站間的股道。
+ const value=(p,s)=>{
+  const i=(s-p[0][0])/2,j=Math.floor(i)
+  if(i<0||i>p.length-1)return null
+  return p[j][1]+((p[j+1]?.[1]??p[j][1])-p[j][1])*(i-j)
+ }
+ function widths(s){
+  const offset=t.stationOffset?.(s)??0
+  const ds=paths.map(p=>value(p,s)).filter(Number.isFinite).map(x=>x-offset)
+  if(surface){const v=at(s);if(v)ds.push(v.delta)}
+  return [0,...ds].sort((a,b)=>a-b)
+ }
+ Object.assign(t.tainan,{paths,start,end,widths,outer})
+ if(!surface){
+  t.stationSpan=(s,old)=>{
+   if(s<start||s>end)return old
+   const d=widths(s),lo=Math.min(old.lo,d[0]),hi=Math.max(old.hi,d.at(-1))
+   return {...old,lo,hi,shift:(lo+hi)/2,extra:(hi-lo)/2}
+  }
+ }
+ return paths
+}
+// 臺鐵地下站。圖徵依 a 向由左至右排序；股距是月台中段的橫斷面。
+// [軌心, 本車序號 a/b, 月台兩側股序（-1 為外側牆）, 兩端收束距離, 站外相接的主軌組]。
+// 每端的接續以 OSM 共節點辨識。站模和地圖的站心不同，岔尖里程按月台淨空平順銜接，並非竣工樁號。
+const subwayYards={
+ // 基隆 533464243/245、525611070/061，兩組頭端股各自成對合流。
+ "0900":[[-8.6,0,4.65,12.9],[1,2],[[0,1],[2,3]],[242,300],[0,0,1,1]],
+ // 南港 871809212/213/214、710692152、194118010、710692153、194118030
+ "0980":[[-26.85,-20.3,-5.9,0,13.4,19.55,33.7],[3,6],[[1,2],[3,4],[5,6]],[590,636],[0,0,0,0,0,1,1]],
+ // 松山 574543350、194118031、23403470、574543348
+ "0990":[[-11.6,0,4.15,16.85],[1,3],[[0,1],[2,3]],[342,334],[0,0,1,1]],
+ // 臺北 542501100 通過線，615600485、194118018、615600486、615600484
+ "1000":[[-5.7,0,10.36,15.46,28.35],[1,3],[[1,2],[3,4]],[472,372],[-1,0,0,1,1]],
+ // 萬華 194118017、194118025、633685393
+ "1010":[[0,11.1,16.7],[0,2],[[0,1],[2,-1]],[268,282],[0,0,1]],
+ // 板橋 633685396、194118035、111449037 通過線、633685395、633685394
+ "1020":[[-14.54,0,5.05,11.78,25.51],[1,3],[[0,1],[3,4]],[282,294],[0,0,1,1,1]],
+ // 美術館 623460872、576403132、595516459、623460871
+ "4370":[[-8.45,0,5,15.13],[1,2],[[0,1],[2,3]],[294,248],[0,0,1,1]],
+ // 高雄 603070840、595516455、595516466、603070841
+ "4400":[[0,12.75,16.71,32.61],[0,2],[[0,1],[2,3]],[298,318],[0,0,1,1]],
+ // 鳳山 633617154、595516467、574405403、633617153
+ "4440":[[-16.75,0,6.65,26.28],[1,2],[[0,1],[2,3]],[414,328],[0,0,1,1]]
+}
+function undergroundTracks(t){
+ const paths=[], st=t.style, dir=t.id.endsWith("-a")?1:-1
+ for(const [station,home] of [[t.a,0],[t.b,t.length]]){
+  const code=station.code, pair=({"4350":7.76,"4360":7.67,"4380":4.18,"4390":4.18,"4410":5.05,"4420":5.06,"4430":4.97,"6200":6.8})[code]
+  const layout=subwayYards[code]??(pair&&[[0,pair],[0,1],[[-1,0],[1,-1]],[296,296],[0,1]])
+  if(!layout||st.at(home).kind!==2)continue
+  const [center,own,decks,ends,group]=layout, keelung=code==="0900"
+  const ways=[533464243,533464245,525611070,525611061]
+  const here=keelung?ways.indexOf(+st.at(home).way):own[dir===1?0:1]
+  if(here<0)continue
+  const origin=2*Math.round(home/2), start=origin-ends[dir===1?0:1], end=origin+ends[dir===1?1:0]
+  const key=decks.findIndex(q=>q.includes(here))
+  // 基隆各班車依實際選股換基準。兩方向均由月台頭算到站外，末端不使軌道穿過站房。
+  if(keelung){
+   if(dir>0)t.terminalStart1221=start
+   else t.terminalEnd1221=end
+  }
+  const widths=s=>{
+   const x=(s-origin)*dir, extent=ends[x<0?0:1]
+   const shoulder=keelung?82:Math.min(extent-72,code==="0980"?250:code==="4400"?202:code==="1020"?184:code==="4370"?184:code==="0990"?220:180)
+   // 臺北兩島的股道在距站心約 280 m 合流。獨立通過線還會延伸，兩組長度不能混用。
+   const throat=code==="1000"?280:extent
+   const blend=keelung&&x<=0?0:Math.min(1,Math.max(0,(Math.abs(x)-shoulder)/(throat-shoulder)))
+   const w=blend*blend*(3-2*blend)
+   let width=4.6
+   if(pair||blend>0){
+    const other=st.neighbors(s,st.crossSection(s)).find(v=>v.type.kind===2&&v.type.gauge===1067&&v.delta>2.5&&v.delta<40)
+    if(other)width=other.delta
+    else if(pair)width=pair
+   }
+   return center.map((v,i)=>pair?(i-here)*width*dir:dir*((v-center[here])*(1-w)+(group[i]-group[here])*width*w))
+  }
+  const profile={code,home,start,end,here,key,decks,widths,ways:keelung?ways:null}
+  ;(t.undergroundYards??={})[code]=profile
+  const tracks=center.map(()=>[])
+  for(let s=start;s<=end;s+=2){
+   const offset=t.stationOffset?.(s)??0
+   widths(s).forEach((d,j)=>{if(j!==here)tracks[j].push([s,d+offset])})
+  }
+  paths.push(...tracks.filter(p=>p.length))
+ }
+ if(paths.length){
+  const ranges=Object.values(t.undergroundYards)
+  t.undergroundAt=s=>ranges.find(v=>s>=v.start&&s<=v.end)
+  const old=t.stationSpan
+  t.stationSpan=(s,span)=>{
+   const yard=t.undergroundAt(s)
+   if(!yard)return old?.(s,span)??span
+   const ds=yard.widths(s),lo=Math.min(span.lo,...ds),hi=Math.max(span.hi,...ds)
+   return {...span,lo,hi,shift:(lo+hi)/2,extra:(hi-lo)/2}
+  }
+ }
+ return paths
+}
 function yard1221(t){
  // 月台按編組與停點表延伸過。盡頭式股道的車擋也要留在月台與整列車之外，
  // 里程對齊車包的兩公尺斷面；地圖、列車與停車點都不移動。
@@ -66,8 +198,10 @@ function yard1221(t){
   ].map(p=>(sign>0?p:p.reverse()).map(([s,d])=>[home+sign*s,sign*d]))
   more=[(more?.[0]??[]).concat(branch),more?.[1]]
  }
+ const tn=t.tainan&&tainanTracks(t)
  let data=globalThis.rideRoutes?.yards1221?.[key]??[]
  if(more)data=data.filter((_,i)=>!more[1]?.includes(i))
+ if(t.originalYards)data=t.originalYards(data)
  const old=data.length
  if(more)data=data.concat(more[0])
  // 相對原軌的橫距要換成新本線的橫距。已經成為本線的鄰股不重複畫。
@@ -91,8 +225,20 @@ function yard1221(t){
   }
   data=data.concat(t.crossings.map(([,a,b,l,r])=>[edge(a,l),edge(b,r)]))
  }
+ const underground=undergroundTracks(t)
+ if(t.alignSurface)data=t.alignSurface(data)
+ if(t.surfaceRails?.length){
+  // 和平、臺東等站有庫股超出一般站間場景的最後一塊，載入到末端所在的 128 m 分塊。
+  for(const path of t.surfaceRails){
+   const limit=128*Math.ceil(path.at(-1)[0]/128)
+   if(t.style.trackEnd<limit)t.style.trackEnd=limit
+  }
+  data=data.concat(t.surfaceRails)
+ }
+ if(underground.length)data=data.concat(underground)
+ if(tn)data=data.concat(tn)
  if(data.length)bind(data,0,1,true,true,old)
- if(more?.[0].length){
+ if(more?.[0].length||t.surfaceRails?.length){
   // 樹、草與房屋只查本線和鄰股的位置（傳入的斷面沒有 x），一併回報補畫股道，避免長在軌道上。
   const near=t.style.neighbors,type={kind:0,gauge:1067}
   t.style.neighbors=(s,h)=>{
@@ -103,7 +249,8 @@ function yard1221(t){
   }
  }
  const stop=[t.a,t.b].find(s=>s?.code==="5120"||s?.code==="5090")
- if(stop&&/^tra-(pingtung|south-link)-[ab]$/.test(t.id)){
+ // 林邊北上已由 yardsMap 接好同一股，南下另有一段依鄰股距離定位。
+ if(stop&&(stop.code==='5120'||t.id==='tra-pingtung-a')&&/^tra-(pingtung|south-link)-[ab]$/.test(t.id)){
   const fang=stop.code==="5120",rev=t.id.endsWith("-b")
   bind({"F":[[[-232.5217,-0.0],[-200.7521,2.2931],[-120.2568,9.4874],[-69.1033,12.7202],[-0.0908,13.0307],[51.6266,15.5041],[87.4759,14.872],[131.5641,11.7387],[160.2367,9.9196],[190.9256,8.3989],[224.9616,6.7121],[251.5631,8.0974],[280.8313,5.9667],[305.2798,4.5509],[334.0914,2.9814],[363.4342,1.5235],[410.7774,-0.0]],[[-584.1953,-6.719],[-443.705,-5.6856],[-367.8619,-4.1594],[-314.7888,-4.0543],[-216.7446,-5.5264],[-204.9707,-5.634],[-130.1905,-4.5609],[-0.2452,-5.1657],[114.4125,-5.0274],[141.504,-4.5706],[179.0666,-5.0239],[193.1774,-5.7665],[209.0674,-6.3508],[229.407,-6.2362],[253.2884,-5.4961],[270.5798,-6.0613],[285.3204,-6.8726],[309.7934,-6.579],[339.5805,-6.1384],[364.0889,-5.9415],[389.1226,-6.0299],[477.4552,-5.8559],[488.6007,-5.1337],[514.0306,-5.5841],[535.0661,-3.9335],[585.3167,0.0]],[[-281.7389,-0.0],[-216.7446,-5.5264]],[[-61.4382,-21.3508],[9.2242,-28.3944],[58.5084,-27.758],[109.9599,-28.8381],[141.9869,-28.9036],[167.4043,-30.1293],[209.2551,-30.3188],[240.0855,-30.012],[256.3511,-29.298],[281.1994,-27.4505],[293.1028,-25.2991],[315.3413,-20.803],[347.5214,-16.2962],[388.1413,-10.9822],[409.2598,-8.405],[450.2532,-9.5696],[488.6007,-5.1337]],[[-172.2898,-8.0729],[-122.1435,-14.9552],[-95.9166,-19.2414],[-61.4382,-21.3508],[-41.5711,-21.2545],[11.2726,-20.483],[61.8651,-20.4158],[90.3772,-20.1361],[123.5387,-20.3391],[142.1702,-20.8548],[188.6199,-21.4421],[233.3622,-20.764],[273.6509,-16.6895],[288.645,-16.9463],[313.8683,-16.0464],[347.5214,-16.2962]],[[-204.9707,-5.634],[-172.2898,-8.0729],[-102.1115,-11.9507],[-70.7356,-14.6887],[-0.3037,-14.9174],[64.7875,-13.8926],[113.0845,-13.7227],[123.6025,-13.7413],[150.9353,-13.9641],[186.9564,-14.6858],[217.0868,-13.7735],[237.3184,-12.7542],[260.6391,-12.0053],[287.2792,-11.5264],[311.6373,-10.4978],[341.5789,-9.3934],[409.2598,-8.405]],[[410.7774,-0.0],[477.4552,-5.8559]],[[514.0306,-5.5841],[609.1436,-4.0967],[762.2931,-4.1675]]],"A":[[[-204.8093,1],[-204.0,0.9897],[-196.0,0.8978],[-188.0,0.8211],[-180.0,0.7562],[-172.0,0.7006],[-164.0,0.6523],[-156.0,0.6101],[-148.0,0.5728],[-140.0,0.5396],[-132.0,0.51],[-124.0,0.4833],[-116.0,0.4591],[-108.0,0.4371],[-100.0,0.417],[-92.0,0.3986],[-84.0,0.3817],[-76.9286,0.3678],[-76.0,0.3676],[-68.0,0.3657],[-60.0,0.3638],[-52.0,0.3619],[-44.0,0.3601],[-36.0,0.3582],[-28.0,0.3564],[-20.0,0.3545],[-12.0,0.3527],[-4.0,0.3509],[-1.3757,0.3503],[0.3142,0.3503],[4.0,0.3507],[12.0,0.3513],[20.0,0.352],[28.0,0.3527],[36.0,0.3534],[44.0,0.3541],[52.0,0.3548],[60.0,0.3554],[68.0,0.3561],[76.0,0.3568],[84.0,0.3575],[92.0,0.3581],[100.0,0.3588],[108.0,0.3595],[116.0,0.3601],[124.0,0.3608],[132.0,0.3614],[140.0,0.3621],[148.0,0.3628],[148.0692,0.3628],[156.0,0.3693],[164.0,0.376],[172.0,0.383],[180.0,0.3902],[188.0,0.3976],[196.0,0.4052],[204.0,0.4131],[212.0,0.4213],[220.0,0.4297],[228.0,0.4384],[231.8679,0.4427],[236.0,0.4553],[244.0,0.4816],[252.0,0.511],[260.0,0.5439],[268.0,0.5812],[276.0,0.6236],[284.0,0.6724],[292.0,0.7291],[300.0,0.7959],[308.0,0.8755],[316.0,0.9721],[318.0263,1]]],"B":[[[-318.1454,0],[-315.0,0.0078],[-307.0,0.0275],[-299.0,0.0471],[-291.0,0.0666],[-283.0,0.0859],[-275.0,0.105],[-267.0,0.124],[-259.0,0.1429],[-251.0,0.1616],[-243.0,0.1802],[-236.4911,0.1952],[-235.0,0.1982],[-227.0,0.2135],[-219.0,0.2284],[-211.0,0.2427],[-203.0,0.2566],[-195.0,0.27],[-187.0,0.283],[-179.0,0.2956],[-171.0,0.3079],[-163.0,0.3197],[-156.9725,0.3284],[-155.0,0.3324],[-147.0,0.3487],[-139.0,0.3649],[-131.0,0.3812],[-123.0,0.3974],[-115.0,0.4136],[-107.0,0.4298],[-99.0,0.4461],[-91.0,0.4623],[-83.0,0.4785],[-75.0,0.4947],[-67.0,0.5109],[-59.0,0.5271],[-51.0,0.5433],[-43.0,0.5594],[-35.0,0.5756],[-27.0,0.5918],[-19.0,0.608],[-11.0,0.6241],[-3.0,0.6403],[0.2286,0.6468],[1.5854,0.6514],[5.0,0.6452],[13.0,0.6302],[21.0,0.6147],[29.0,0.5986],[37.0,0.582],[45.0,0.5647],[53.0,0.5468],[61.0,0.5281],[69.0,0.5088],[77.0,0.4886],[85.0,0.4676],[93.0,0.4457],[101.0,0.4229],[109.0,0.399],[117.0,0.3741],[123.4265,0.3533],[125.0,0.3498],[133.0,0.331],[141.0,0.3102],[149.0,0.2871],[157.0,0.2611],[165.0,0.2318],[173.0,0.1985],[181.0,0.1603],[189.0,0.116],[197.0,0.0642],[205.0,0.0025],[205.2819,0.0001],[205.293,0]]]}[fang?"F":rev?"B":"A"],stop===t.a?0:t.length,fang&&rev?-1:1,fang,false)
  }
@@ -116,7 +263,7 @@ function yard1221(t){
   let list=beside1228.get(s)
   if(!list){
    const st=t.style,h=st.crossSection(s),lat=v=>(v.x-h.x)*h.cs-(v.z-h.z)*h.sn
-   list=[...(t.yardSpans1221?.(s)??[]),...st.neighbors(s,h).filter(q=>Math.abs(q.y-h.y)<1.5&&(q.type?.gauge??1067)===1067).map(lat)].filter(Number.isFinite)
+   list=t.undergroundAt?.(s)?t.undergroundAt(s).widths(s).filter(x=>Math.abs(x)>.1):t.tainan&&s>=t.tainan.start&&s<=t.tainan.end?t.tainan.widths(s).filter(x=>Math.abs(x)>.1):(t.yardSpans1221?.(s)??[]).concat(st.neighbors(s,h).filter(q=>Math.abs(q.y-h.y)<1.5&&(q.type?.gauge??1067)===1067).map(lat)).filter(Number.isFinite)
    beside1228.set(s,list)
   }
   return list
@@ -128,7 +275,7 @@ function yard1221(t){
   let plan=null
   const st=t.style,station=t.railStationAt?t.railStationAt(s):Math.abs(s)<st.from.cap?st.from:Math.abs(s-t.length)<st.to.cap?st.to:null
   if(!station&&t.kind(s)===0){
-   const all=[0,...t.yardTracks1228(s)].filter(x=>Math.abs(x)<26).sort((a,b)=>a-b)
+   const all=[0].concat(t.yardTracks1228(s)).filter(x=>Math.abs(x)<26).sort((a,b)=>a-b)
    let i=all.indexOf(0),a=i,b=i
    while(a>0&&all[a]-all[a-1]<7.5&&all[b]-all[a-1]<24)a--
    while(b<all.length-1&&all[b+1]-all[b]<7.5&&all[b+1]-all[a]<24)b++
@@ -136,7 +283,7 @@ function yard1221(t){
    const tracks=all.slice(a,b+1).filter((x,k,list)=>x===0||Math.abs(x)>1.5&&(!k||x-list[k-1]>1.5))
    const h=st.crossSection(s)
    // 柱子要讓開旁邊所有的股道，含高鐵與高低差不大的別條線
-   const near=[0,...t.yardTracks1228(s),...st.neighbors(s,h).filter(q=>Math.abs(q.y-h.y)<4.8).map(q=>(q.x-h.x)*h.cs-(q.z-h.z)*h.sn)]
+   const near=[0].concat(t.yardTracks1228(s),st.neighbors(s,h).filter(q=>Math.abs(q.y-h.y)<4.8).map(q=>(q.x-h.x)*h.cs-(q.z-h.z)*h.sn))
    const stand=(from,way)=>[2.7,2.4,3.1,3.6].map(d=>from+way*d).find(x=>near.every(v=>Math.abs(v-x)>2.1))
    const left=stand(all[a],-1),right=stand(all[b],1)
    if(tracks.length>2&&left!==undefined&&right!==undefined){
@@ -177,7 +324,7 @@ function yard1221(t){
    result.shared=reused.size>0
    return result
   }
-  const tracks=[0,...extra,...(post.next??st.neighbors(s,h)).filter(q=>Math.abs(q.y-h.y)<4.8).map(lat)]
+  const tracks=[0].concat(extra,(post.next??st.neighbors(s,h)).filter(q=>Math.abs(q.y-h.y)<4.8).map(lat))
   if(!tracks.some(x=>Math.abs(x-requested)<clear))return single(width)
   const station=t.railStationAt?t.railStationAt(s):Math.abs(s)<st.from.cap?st.from:Math.abs(s-t.length)<st.to.cap?st.to:null
   const axes=tracks.flatMap(x=>[x-clear,x+clear])
@@ -222,13 +369,13 @@ function yard1221(t){
  }
  function bind(paths,home,sign,f,generic,old=paths.length){
  const st=t.style,otherLimit=t.yardLimit1221,otherDraw=t.turn1221
- const min=Math.min(...paths.map(p=>p[0][0])),max=Math.max(...paths.map(p=>p[p.length-1][0]))
+ const min=paths.reduce((m,p)=>Math.min(m,p[0][0]),Infinity),max=paths.reduce((m,p)=>Math.max(m,p.at(-1)[0]),-Infinity)
  // 折線在 x 的橫距（k=1）或與本線的高度差（k=2，省略就是同高）。
  function value(points,x,k=1){
   if(x<points[0][0]-1e-7||x>points[points.length-1][0]+1e-7)return null
   x=Math.max(points[0][0],Math.min(points[points.length-1][0],x))
-  let i=1
-  while(x>points[i][0])i++
+  let i=1,hi=points.length-1
+  while(i<hi){const j=(i+hi)>>1;if(x>points[j][0])i=j+1;else hi=j}
   const u=points[i-1],v=points[i],b=u[k]??0
   return b+((v[k]??0)-b)*(x-u[0])/(v[0]-u[0])
  }
@@ -239,13 +386,17 @@ function yard1221(t){
   if(!f&&!other)return null
   const gap=f?sign:(other.x-h.x)*h.cs-(other.z-h.z)*h.sn
   const shift=generic?(t.stationOffset?.(s)??0):0
-  const ds=paths.map(p=>value(p,x)).map((d,i)=>{
-   if(d==null)return null
-   const delta=d*gap-shift
+  // 場線只在部分斷面出現。一次求出兩列，保留索引以便辨認相同股道。
+  const ds=[],hs=[],limit=paths.length-(t.crossings?.length??0)-(tn?.length??0)
+  for(let i=0;i<paths.length;i++){
+   const path=paths[i],d=value(path,x)
+   let delta=d==null?null:d*gap-shift
    // 既有長股已改作本線。保留真正的渡線和接入本線的岔尖。
-   return Math.abs(shift)>1.8&&Math.abs(delta)<1.8&&i<paths.length-(t.crossings?.length??0)?null:delta
-  })
-  return {ds,gap,dy:f?0:other.y-h.y,hs:paths.map((p,j)=>j<old||ds[j]==null?0:value(p,x,2))}
+   if(delta!=null&&Math.abs(shift)>1.8&&Math.abs(delta)<1.8&&i<limit&&!underground.includes(path)&&!t.tainan?.paths.includes(path))delta=null
+   ds.push(delta)
+   hs.push(i<old||delta==null?0:value(path,x,2))
+  }
+  return {ds,gap,dy:f?0:other.y-h.y,hs}
  }
  const otherSpans=t.yardSpans1221,otherRails=t.yardRails1221
  // 同 yardSpans1221，多附上是哪一條折線（鄰車分股要認得前後兩格是同一條股道）、與本線的高度差 rise（車要站在鋼軌上）
@@ -255,7 +406,8 @@ function yard1221(t){
   return otherRails?here.concat(otherRails(s,h)):here
  }
  t.yardSpans1221=(s,h)=>{
-  const here=section(s,h||st.crossSection(s))?.ds.filter(Number.isFinite)??[]
+  const values=section(s,h||st.crossSection(s)),here=[]
+  if(values)for(const d of values.ds)if(Number.isFinite(d))here.push(d)
   return otherSpans?here.concat(otherSpans(s,h)):here
  }
  t.yardLimit1221=(s,side,h)=>{
@@ -387,7 +539,15 @@ function yard1221(t){
  // 這一股到斷面 s 就沒有了，而且 3 m 內沒有別股可接
  const stub=(j,v,s,way,rails)=>{
   const x=(s+way*.2-home)*sign
-  return value(paths[j],x)==null&&[...rails,...v.ds.filter((_,k)=>k!==j),...paths.map(q=>value(q,x)*v.gap||null)].every(d=>d==null||Math.abs(d-v.ds[j])>3)
+  if(value(paths[j],x)!=null)return false
+  const center=v.ds[j]
+  for(const d of rails)if(d!=null&&Math.abs(d-center)<=3)return false
+  for(let k=0;k<paths.length;k++){
+   if(k!==j&&v.ds[k]!=null&&Math.abs(v.ds[k]-center)<=3)return false
+   const d=value(paths[k],x)*v.gap
+   if(d&&Math.abs(d-center)<=3)return false
+  }
+  return true
  }
  const draw=(a,b,wire,bed,side,rail)=>{
   const p=section(a.s,a),q=section(b.s,b)
@@ -454,6 +614,10 @@ function yard1221(t){
     side.span([a,b],[x+spread,-1.1],[x+spread,-edge],"#817761",[y+spread,y+spread])
    }
   }
+  drawStock(a,b,p,q,protectedRails,ordinary,bed,side,rail)
+ }
+ // 大型場區有上百條折線。把軌頂與路基分開，避免整個場景擠在單一編譯函式內。
+ const drawStock=(a,b,p,q,protectedRails,ordinary,bed,side,rail)=>{
   for(let i=0;i<paths.length;i++){
    const x=p.ds[i],y=q.ds[i]
    if(x==null||y==null)continue
@@ -532,7 +696,7 @@ function yard1221(t){
    l=m
   }
   draw(l,b,wire,bed,side,rail)
-  return false
+  return !!t.undergroundAt?.((a.s+b.s)/2)||!!tn&&!t.tainan.surface&&a.s>=t.tainan.start&&b.s<=t.tainan.end
  }
 }
 }

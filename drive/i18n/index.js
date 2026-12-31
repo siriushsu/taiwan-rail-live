@@ -25,7 +25,7 @@ let freight = false;
 export const cargo = on => { freight = !!on; };
 
 // 放在 App 裡時，離開那顆鈕照從哪裡進來寫
-const OUT = { map: 'app.map', ride: 'app.ride' }[home], AWAY = OUT ? { 'main.back': OUT, 'main.sure.back': `${OUT}.sure`, 'result.back': OUT, 'intro.back': OUT, 'menu.home': OUT } : home ? { 'menu.home': 'app.more' } : {};
+const OUT = { map: 'app.map', ride: 'app.ride' }[home], AWAY = OUT ? { 'main.back': OUT, 'main.sure.back': `${OUT}.sure`, 'result.back': OUT, 'intro.back': OUT, 'menu.home': OUT, 'result.relief': 'result.relief.app' } : home ? { 'menu.home': 'app.more', 'result.relief': 'result.relief.app' } : {};   // App 裡下車是離開，不會走到月台
 // 韓文助詞看前面那個字有沒有收音，填進「’」裡的字與數字每次不同
 const PAIRS = [['은', '는'], ['이', '가'], ['을', '를']], ENDS = { L: 8, R: 8, 1: 8, 7: 8, 8: 8, M: 1, N: 1, 0: 1, 3: 1, 6: 1 };   // 8 是 ㄹ
 const josa = (text) => text.replace(/([가-힣A-Z0-9]’|\d)(으로|로|은|는|이|가|을|를)(?![가-힣(])/g, (_, head, tail) => {

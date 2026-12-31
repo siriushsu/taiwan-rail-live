@@ -479,8 +479,13 @@ const widths = [360, 375, 414, 768];
 // 12/30：小溪裡不再長樹 brooktrees1230。
 // 12/30：北投站外兩條渡線 beitou1230。
 // 12/30：開列車試玩檢討前五項 driveplaytest1230。
+// 12/30：陡坡房子、平交道旁機車、樹冠與過高的大樓 slopehouses1230。
+// 12/30：牡丹到三貂嶺的高爾夫練習場改成草地 golfturf1230。
 // 12/30：EMU500 實車錄音與客語報站 trainaudio1230。
-const expectedHistoryCount = 1042;
+// 12/30：開列車開完之後的去處 driveafter1230。
+// 12/30：七堵調車場、轉車盤與站場股道 yard1230；12/31：台糖五分車 sugarmap1230。
+// 12/31：網友回報七項 feedback1231；對向車、成功站、高鐵月台鈴 meetside1231。
+const expectedHistoryCount = 1049;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

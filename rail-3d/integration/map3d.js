@@ -353,7 +353,7 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
           else{if(draw==='depth')depthN++;(draw==='xray'?buriedSegments:lineSegments).push({a:prev,b:p,color:r.displayColor||r.color,physical:!!r.physical,depth:draw==='depth'});}}}
         if(r.physical&&p&&!isUnderground(path,inside)){
           const g=ground(q),gp=Number.isFinite(g)?world(q,g)[2]:null,level=path.level?.(inside),scale=ml.MercatorCoordinate.fromLngLat(q).meterInMercatorCoordinateUnits()/unit;
-          if(prev&&Number.isFinite(gp)&&Number.isFinite(prevGround)){const seg={a:prev,b:p,groundA:prevGround,groundB:gp,bridge:level?.kind==='bridge'&&level.offsetM>0,transition:!!level?.terrainTransition,scale};
+          if(prev&&Number.isFinite(gp)&&Number.isFinite(prevGround)){const seg={a:prev,b:p,groundA:prevGround,groundB:gp,bridge:level?.kind==='bridge'&&level.offsetM>0,transition:!!level?.terrainTransition,scale,narrow:r.systemId==='tsc_sched'};
             // 新地景在這裡畫了平交道鋪板：這一小段道床讓開（鋼軌留著），見 rail-structures.js 的 gap。
             const gap=seg.bridge?null:engineGround()?.deckSpan?.(prevQ,q);if(gap)seg.gap=gap;structureSegments.push(seg);}
           prevGround=gp;
@@ -371,7 +371,7 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
         if(!(level?.kind==='bridge'&&level.offsetM>0)&&!(h-g>=VIADUCT_LIFT_M))continue;
         lastPierS=s;
         const scale=ml.MercatorCoordinate.fromLngLat(q).meterInMercatorCoordinateUnits()/unit;
-        piers.push({p:world(q,h),ground:world(q,g)[2],angle:Math.atan2(b[1]-a[1],(b[0]-a[0])*Math.cos(q[1]*Math.PI/180)),scale,coordinate:q,railHeightM:h,groundM:g});
+        piers.push({p:world(q,h),ground:world(q,g)[2],angle:Math.atan2(b[1]-a[1],(b[0]-a[0])*Math.cos(q[1]*Math.PI/180)),scale,coordinate:q,railHeightM:h,groundM:g,narrow:r.systemId==='tsc_sched'});
       }}
       }
     }if(vertices.length)pv.push(vertices);}
@@ -630,7 +630,7 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
             }
             beamMs+=performance.now()-beamStart;
           }
-          stats.undergroundModels+=poses.some(p=>p.underground||p.separateDepth126)?1:0;hit.modelled=true;positions[i*3+2]=-1e7;stats.models++;stats.poseSamples.push({id:v.id,legFrame:m.legs?m.legs.frame:undefined,flyM:m.model.sleigh?m.flyM:undefined,coordinate:coord,displayHeightM:h,railElevationM:null,level:profile.path.level?.(profile.s)||null,underground:poses.some(p=>p.underground),angle:poses[0].angle,displayScale,lengthScale:1,lengthM:m.model.lengthM,carCount:m.cars.length,formationQuality:m.model.quality,formationMode,modelId:m.model.id,actualCarCount:m.model.actualCarCount,countBasis:m.model.countBasis,lengthKnown:m.model.lengthKnown,caption:m.model.caption,label:v.publicLabel,cars:poses});
+          stats.undergroundModels+=poses.some(p=>p.underground||p.separateDepth126)?1:0;hit.modelled=true;positions[i*3+2]=-1e7;stats.models++;stats.poseSamples.push({id:v.id,legFrame:m.legs?m.legs.frame:undefined,flyM:m.model.sleigh?m.flyM:undefined,coordinate:coord,displayHeightM:h,railElevationM:null,level:profile.path.level?.(profile.s)||null,underground:poses.some(p=>p.underground),angle:poses[0].angle,displayScale,lengthScale:1,lengthM:m.model.lengthM,widthM:m.model.widthM,carCount:m.cars.length,formationQuality:m.model.quality,formationMode,modelId:m.model.id,actualCarCount:m.model.actualCarCount,countBasis:m.model.countBasis,lengthKnown:m.model.lengthKnown,caption:m.model.caption,label:v.publicLabel,cars:poses});
           m.screenPose={p,followed:!!v.followed,color:v.color,displayOpacity:opacity,angle:poses[0].angle,ratio,sample:stats.poseSamples.at(-1),physical:!!v.route?.physical,ownTrain:!!v.ownTrain,haloOn:v.haloOn,haloSizeMul:v.haloSizeMul,plate:v.plate,systemId:v.systemId,back:(v.formationFacing||1)<0};
         }else stats.modelFallbacks.push({id:v.id,reason:!profile?'來源位置不在線形上':terrainState.terrain&&!profile.path.elevation?'缺少固定顯示高程':'編組超出已知線形端點'});
       }else if(v.followed&&!formationFor(v,fMode()))stats.modelFallbacks.push({id:v.id,reason:'車型或編組長度尚未確認'});

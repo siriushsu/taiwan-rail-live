@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { open, journey, body, trio, data, dirIds, vehiclesForLine, measure, faults, slice, CUT, REACH, value } from './check_drive_platforms.mjs';
+import { forestHead } from '../drive/core/track.js';
 import { SHUT } from '../drive/core/stopping.js';
 
 const out = value('--out'), short = process.argv.includes('--short');
@@ -52,7 +53,7 @@ function surfaces(cuts, height) {
 }
 function steps(cuts, side) {
   // 林鐵股間短踏台不連續，驗五組各自有上層踏面，不可用連續月台的長度檢查。
-  return [23.525, 12.225, .925, -10.375, -30.825].filter(s => {
+  return [22.6, 11.3, 0, -11.3, -22.6].filter(s => {
     const cut = cuts[Math.round((REACH + s) / CUT)];
     return cut.some(([a, b, h]) => Math.abs(h - .518) < .06 && (a + b) * side / 2 > 1 && (a + b) * side / 2 < 1.95);
   }).length;
@@ -66,7 +67,7 @@ for (const id of dirIds) {
   if (!v) throw Error(id + ' 未提供獨立的短編組');
   const drive = await journey([{ dirId: id, first: 0, last }], v);
   for (const mode of ['drive', 'ride']) {
-    const p = mode === 'drive' ? drive.page : open('?line=' + id + '&stop=0', plan(id, track, v));
+    const p = mode === 'drive' ? drive.page : open('?line=' + id + '&stop=0' + (short && forestHead(v) ? '&forestHead=' + forestHead(v) : ''), plan(id, track, v));
     const car = body(v, id);
     for (let i = 0; i <= last; i++) {
       const t = p.trip(i), ends = await p.build(t, { detail: true }), game = drive.game[i];

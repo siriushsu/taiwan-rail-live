@@ -40,6 +40,7 @@ export const TRANSFER_NAME_ALIASES = Object.freeze({
   'TRA:3340': '台中',       // 新烏日 ↔ 高鐵／中捷台中
   'TRA:4272': '台南',       // 沙崙 ↔ 高鐵台南
   'TRA:4340': '左營',       // 新左營 ↔ 高鐵／高捷左營
+  'TSC:QIAOTOU2': '橋頭糖廠', // 糖鐵捷運橋頭糖廠 ↔ 高捷橋頭糖廠
 });
 
 // 同一條實體線在兩個來源各有一份時，在載入階段就擇一，否則會生出「自己配自己」的轉乘群。
@@ -188,6 +189,30 @@ function loadTraSourceData(root) {
   };
 }
 
+// 台糖五分車不在 TDX：站與線照 data/tsc.json，站碼用「園區＋第幾站」。停駛中的蒜頭－高鐵嘉義站不收。
+function loadTscSourceData(root) {
+  const rel = 'data/tsc.json';
+  const lines = JSON.parse(readFileSync(path.join(root, rel), 'utf8')).lines.filter(line => !line.suspended);
+  const routes = {}, stations = [];
+  for (const line of lines) {
+    const park = line.id.replace(/^TSC_/, ''), routeKey = `TSC:${park}`;
+    routes[routeKey] = { system: 'TSC', lineId: park, name: '台糖五分車', lineDefinition: rel };
+    line.stations.forEach((station, i) => {
+      const stationId = `${park}${i + 1}`, key = `TSC:${stationId}`;
+      stations.push({
+        key, system: 'TSC', stationId, name: station.name,
+        normalizedName: normalizeStationName(station.name),
+        transferName: normalizeStationName(TRANSFER_NAME_ALIASES[key] || station.name),
+        lat: station.lat, lon: station.lon, routes: [routeKey],
+      });
+    });
+  }
+  return { stations, routes, sourceSystem: {
+    system: 'TSC', stationFile: rel, stationOfLineFile: rel, lineFile: rel,
+    stationRecords: stations.length, stationOfLines: lines.length, routeMemberships: stations.length,
+  } };
+}
+
 export function loadSourceData(root = ROOT, { includeTra = true, excludeDuplicates = true } = {}) {
   const excludedRoutes = excludeDuplicates ? new Set(Object.keys(DUPLICATE_ROUTE_SOURCES)) : new Set();
   const excludedSeen = new Set();
@@ -288,6 +313,10 @@ export function loadSourceData(root = ROOT, { includeTra = true, excludeDuplicat
     stations.push(...tra.stations);
     Object.assign(routes, tra.routes);
     sourceSystems.push(tra.sourceSystem);
+    const tsc = loadTscSourceData(root);
+    stations.push(...tsc.stations);
+    Object.assign(routes, tsc.routes);
+    sourceSystems.push(tsc.sourceSystem);
   }
 
   // 正向對照：排除表不是「反正沒有所以不用排」。每一條都必須真的在來源裡命中，

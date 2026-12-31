@@ -4,7 +4,7 @@ import { t } from '../i18n/index.js';
 import { createSign, coaching, watchSign } from './guide.js';
 import { createSlip } from '../core/why.js';
 import { SHUT } from '../core/stopping.js';
-import { pacing } from '../core/pace.js';
+import { pacing, createEarlyNotice } from '../core/pace.js';
 
 const ROLL = 20;                                         // 該煞車前幾秒之內不再叫他加速，跟指示牌（steps.js）同一個數
 const EVEN = 5;                                          // 晚不到幾秒算準時
@@ -98,6 +98,7 @@ function advise(snap, { simple, push, names, b, opens }, timing, slipping) {
 /** opens：停好後誰開車門（trip.js），司機自己開的就直接叫他開 */
 export function createAdvice({ simple, push, names, opens, task = false }) {
   const slip = createSlip(3);
+  const notice = createEarlyNotice();
   let rolling = false, easing = false, trimming = false, shown = null, phase = '', since = 0, meek = 0, bare = false;
   // 煞車第幾段，跟把手上刻的一樣；單一滑桿寫幾成
   const b = (to, key = 'tip.to') => { const mark = to > 0 && !bare && (simple ? String(to * 5) : `B${to}`); return { b: mark || null, to: mark ? t(key, { b: mark }) : '' }; };
@@ -120,7 +121,8 @@ export function createAdvice({ simple, push, names, opens, task = false }) {
   function flow(snap) {
     const { safety, limit, input, toStop } = snap, gain = Math.max(0, snap.a) * 3.6, cap = Math.min(limit.now, safety.legalKmh ?? Infinity), guide = Math.max(1, Math.min(safety.guideKmh, cap)), wait = safety.brakeIn ?? Infinity;
     const foot = input.brake > 0 || input.emergency, { kmh, top, share, low, full, paced, k, early, trim } = pacing(snap, foot && trimming);
-    if (trimming = trim) { rolling = true; return input.holdKmh ? ['tip.set', { k }] : ['tip.trim', { k }]; }
+    trimming = trim && (input.holdKmh || notice.allow(snap, shown?.[0] === 'tip.trim', since));
+    if (trimming) { rolling = true; return input.holdKmh ? ['tip.set', { k }] : ['tip.trim', { k }]; }
     if (foot) { rolling = true; return brakes(snap, kmh); }
     // 最後幾公尺。上坡滑不到的，叫他再推一點
     if (near(snap, 12)) return snap.a < 0 && snap.v ** 2 / -2 / snap.a < toStop - snap.tolerance ? ['tip.short', { ...handsOf(names).vars, n: toStop.toFixed(1) }] : ['tip.creep', { n: Math.max(0, Math.round(toStop)) }];
@@ -145,7 +147,8 @@ export function createAdvice({ simple, push, names, opens, task = false }) {
     const again = Math.min(full, low + GAP / top);
     const soon = low - 0.08;                               // 加速很猛的，快到了就先講；手還沒放之前不改口
     rolling = rolling ? share > (input.power > 0 ? soon : low) || !input.power && wait < ROLL / 2 && share > 0.5 : share > full || share > soon && kmh + gain * LEAD > top || wait < ROLL && share > again;
-    return input.power > 0 ? rolling ? [early ? 'tip.early' : 'tip.coast', vars] : go : rolling ? ['tip.roll'] : more;
+    const warn = early && notice.allow(snap, shown?.[0] === 'tip.early', since);
+    return input.power > 0 ? rolling ? [warn ? 'tip.early' : 'tip.coast', vars] : go : rolling ? ['tip.roll'] : more;
   }
   // 實車留給司機的不說。煞車的時候說降到幾公里、還是要停下來，煞到了才收；差很多才說會停太早
   function driver(snap, now, share) {
@@ -181,6 +184,7 @@ export function createAdvice({ simple, push, names, opens, task = false }) {
     if (shown && now?.[0] !== shown[0] && since < STAY && phase === snap.phase && !gone && !NOW.test(now?.[0]) && !(LAND.test(shown[0]) && LAND.test(now?.[0]))) return shown;
     if (now?.[0] !== shown?.[0]) since = 0;
     phase = snap.phase;
+    if (now?.[0] === 'tip.early' || now?.[0] === 'tip.trim') notice.shown(snap);
     return shown = now;
   };
 }

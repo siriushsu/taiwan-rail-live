@@ -1,5 +1,5 @@
 // 一趟車要走的路線：載入軌道、班次與號誌，換線的地方前後接起來，並準備車窗頁的網址與行程。
-import { loadTrack, tainan, underground } from './track.js';
+import { loadTrack, tainan, underground, forestHead } from './track.js';
 import { buildRun, listServices } from './services.js';
 import { createBlocks } from './signals.js';
 import { LEAD } from './trip.js';
@@ -176,6 +176,11 @@ export function rideUrl(run, lines, vehicle, { weather, midway = 0, mine, resume
   const q = new URLSearchParams({ line, stop: first.legIndex, drive: 1, tw1at: `${run.date}T${hhmm(k ? first.dep : run.begin ?? run.dep)}` });
   const guest = lines?.find(x => x.dirId === line)?.track?.guestStops;
   if (guest) q.set('guestStops', guest.join(','));
+  if (line.startsWith('afr-') && forestHead(vehicle)) {
+    q.set('forestCars', vehicle.cars);
+    q.set('forestHead', forestHead(vehicle));
+  }
+  if (/^tymc-A-[ab]$/.test(line) && legs.some(l => l.dirId === line && l.legIndex === (line.endsWith('-a')?7:12) && l.stops === false)) q.set('a9Through','1');
   if (beitouStart(run)) q.set('beitouStart', '1');
   if (midway) q.set('at', Math.round(midway * lines.find((x) => k <= x.last).track.legs[first.legIndex].duration));   // 自走的車包照自己的秒數跑，不是班表的
   const room = roomOf(vehicle, mine);

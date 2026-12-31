@@ -2,6 +2,7 @@
 // mount90(scene,trip,old) 取代 Y37 的示意對向車（old），回傳每格呼叫的 update(st)→對向車車頭在本車里程上的位置或 null。
 // 位置一律經過 trip.style.crossSection／neighbors（路徑函式），不寫死座標；curve90 換路徑後照樣跟著走。
 import * as T from '../three.js'
+import {facing,REACH} from '../../../runtime/modules/passing/facing.mjs'
 import * as S from './service.mjs'
 import * as H from './hsr.mjs'
 import {formationFor,assembleFormation} from './models/formations.js'
@@ -195,7 +196,6 @@ export async function mount90(scene,trip,old){
  state.encounters=list
  const others=[...new Set(list.map(e=>e.train))].map(n=>G.trains.find(t=>t.n===n&&S.runsOn(G,t,pick.date)))
  const own=s=>(s-s0)/(s1-s0)*trip.length
- const sideDefault=G.sys==='thsr'?4.5:4.0
  const hsr=G.sys==='thsr'?H.tracks(trip,seg):null
  const singleSeg=S.singleTrack(G,seg.from,seg.to)===true||G.sys==='afr'
  const root=new T.Group();root.name='A9 班表會車';scene.add(root);state.root=root
@@ -276,10 +276,8 @@ export async function mount90(scene,trip,old){
  }
  const white=new T.Color(1,1,1),tint=new T.Color(1,1,1)
  const c0=new T.Vector3(),c1=new T.Vector3(),fwd=new T.Vector3(),left=new T.Vector3(),up=new T.Vector3(0,1,0),m4=new T.Matrix4(),tmp=new T.Vector3()
- // 本車里程 s 上，指定側（+1 右、-1 左）的股道中心。先用試乘場景的實體鄰股，沒有才依軌距平移。
- // 對向股道剖面（12-17 Y71 圓山回報）：同一側沿本車里程每 2 m 取一次，跟住同一條鄰股（neighbors 的 path），
- // 那條鄰股還在（40 m 內）就不換；換股（或鄰股消失改用平移）時，橫向位置用 smoothstep 長緩和，
- // 長度至少 60 m，且讓偏離本線切線不超過 2 度（約 43 倍橫移量，上限 600 m）。車身各節再用前後轉向架兩點定向。
+ // 本車里程 s 上，指定側（+1 右、-1 左）的股道中心。每 2 m 取一次那一側畫出來的股道，由 facing.mjs 找一條接得起來的走。
+ // 換股時橫向位置用 smoothstep 長緩和，長度至少 60 m，且讓偏離本線切線不超過 2 度（約 43 倍橫移量，上限 600 m）。車身各節再用前後轉向架兩點定向。
  // 單線站間：停站等候的對向車所在那一股，試乘場景沒有實體股道時不畫（不畫在空地上），站名記在 meet90.noSiding 給人查。
  state.noSiding=new Set();const noSiding=j=>{const n=G.stations[j]?.name;if(n)state.noSiding.add(n)}
  // 鄰車、鏡頭和場景共用通過股的終點。資料表須涵蓋最後一節車的前後轉向架，
@@ -303,22 +301,25 @@ export async function mount90(scene,trip,old){
   if(lanes.has(key))return lanes.get(key)
   const {side,via}=key.via?key:{side:key}
   const n=Math.ceil((laneEnd-LANE_A)/LANE_STEP)+1,lat=new Float32Array(n),dy=new Float32Array(n),real=new Uint8Array(n),hidden=new Uint8Array(n),path=new Array(n).fill(null)
-  let cur=null
-  for(let k=0;k<n;k++){
-   const s=LANE_A+k*LANE_STEP,list=laneRaw(s,side,via)
-   let pick=via&&list.find(x=>via.includes(x.path))||cur!=null&&list.find(x=>x.path===cur)
-   if(!pick&&side===0){real[k]=1;continue}
-   if(!pick){pick=list.filter(x=>x.dist<14).sort((a,b)=>a.dist-b.dist)[0];cur=pick?pick.path:null}
-   if(pick){lat[k]=pick.lat;dy[k]=pick.dy;real[k]=1;path[k]=pick.path}
-   else if(trip.kind(s)===2){hidden[k]=1;lat[k]=k?lat[k-1]:-side*sideDefault}
-   else lat[k]=-side*sideDefault
-  }
-  // 鄰股中途短暫取不到（30 m 內、前後都有實體鄰股）：前後兩端線性補上（宜蘭線 4400 m 處單點缺漏曾造成 5.8 度偏斜）。
-  for(let k=1;k<n;k++){
-   if(real[k]||hidden[k]||!real[k-1])continue
-   let e=k;while(e<n&&!real[e]&&!hidden[e]&&e-k<15)e++
-   if(e<n&&real[e]){for(let j=k;j<e;j++){const u=(j-k+1)/(e-k+1);lat[j]=lat[k-1]*(1-u)+lat[e]*u;dy[j]=dy[k-1]*(1-u)+dy[e]*u;real[j]=1}}
-   k=e-1
+  const S0=k=>LANE_A+k*LANE_STEP,K=s=>Math.round((s-LANE_A)/LANE_STEP)
+  // via 那幾股有的地方只看那幾股。0 沿本線，其他地方就是本線
+  const cells=Array.from({length:n},(_,k)=>{const list=laneRaw(S0(k),side,via),use=via?list.filter(x=>via.includes(x.path)):[];return use.length?use:list})
+  if(side===0)for(let k=0;k<n;k++){
+   const pick=cells[k].find(x=>via.includes(x.path));real[k]=1
+   if(pick){lat[k]=pick.lat;dy[k]=pick.dy;path[k]=pick.path}
+  }else{
+   // 高度照畫出來的鋼軌。那一側沒有股道的地方不畫：平移出去會開在月台或草地上。
+   const id=i=>[trip.id,i,side].join('/'),keep=!via?.length,lead=keep&&state.lead?.key===id(trip.i)?state.lead.lat:null // 走中間股的車不沿用
+   const run=facing(cells,{dark:k=>trip.kind(S0(k))===2,pin:lead==null?null:[K(0),lead]})
+   const end=run[K(trip.length)];if(end&&keep)state.lead={key:id(trip.i+1),lat:end.lat}
+   for(let k=0;k<n;k++){const p=run[k];if(p){lat[k]=p.lat;dy[k]=p.dy;real[k]=1;path[k]=p.path}else hidden[k]=1}
+   // 兩條折線之間斷開不到 30 m、橫向又接得起來：前後兩端線性補上
+   for(let k=1;k<n;k++){
+    if(real[k]||!real[k-1])continue
+    let e=k;while(e<n&&!real[e]&&e-k<15)e++
+    if(e<n&&real[e]&&Math.hypot(lat[e]-lat[k-1],dy[e]-dy[k-1])<=REACH)for(let j=k;j<e;j++){const u=(j-k+1)/(e-k+1);lat[j]=lat[k-1]*(1-u)+lat[e]*u;dy[j]=dy[k-1]*(1-u)+dy[e]*u;real[j]=1;hidden[j]=0}
+    k=e-1
+   }
   }
   // 緩和：相鄰兩點橫向差 > 0.15 m 視為換股或跳點。每個跳點加一段修正量，修正量在跳點兩側各半段內以 smoothstep 歸零，
   // 多個跳點的修正量直接相加，重疊也保持連續。

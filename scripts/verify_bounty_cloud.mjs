@@ -660,8 +660,8 @@ await attempt('D1', async () => {
   const block = html.slice(start, html.indexOf('\n];', start));
   const freq = [...block.matchAll(/\{ id: '([a-z_]+)'[^\n]*mode: 'freq'/g)].map(m => m[1]);
   const sched = [...block.matchAll(/\{ id: '([a-z_]+)'[^\n]*mode: 'sched'/g)].map(m => m[1]);
-  ok('D1a [fixture] 從 index.html SYS_DEFS 讀到 7 個 freq 系統與 3 個 sched 系統',
-    freq.length === 7 && sched.length === 3 && sched.join() === 'tra_sched,thsr_sched,afr_sched', JSON.stringify({ freq, sched }));
+  ok('D1a [fixture] 從 index.html SYS_DEFS 讀到 7 個 freq 系統與 4 個 sched 系統',
+    freq.length === 7 && sched.join() === 'tra_sched,thsr_sched,afr_sched,tsc_sched', JSON.stringify({ freq, sched }));
   const w = world({});
   const bad = [];
   for (let i = 0; i < freq.length; i++) {
@@ -672,6 +672,9 @@ await attempt('D1', async () => {
   // 反向對照：sched 系統的 id 不能拿來當捷運用（tra_sched|L1|veh 是三段、台鐵只收兩段）
   const r = await ride(w, mb(TODAY, { actor: 'dev-d1sched01', trainKey: 'tra_sched|L1|veh-1' }));
   ok('D1c 反向：sched 系統 id 不在捷運白名單（tra_sched 三段 → 400 unknown_train）', r.status === 400 && r.json.error === 'unknown_train', r.text);
+  // 糖鐵不進護照：index.html recordRide 不記，worker 也不收；哪天要收，兩邊要一起改
+  const sugar = await ride(w, mb(TODAY, { actor: 'dev-d1sugar01', trainKey: 'tsc_sched|1' }));
+  ok('D1d 糖鐵的搭乘不收（tsc_sched 兩段 → 400 unknown_train）', sugar.status === 400 && sugar.json.error === 'unknown_train', sugar.text);
 });
 await attempt('D2', async () => {
   const w = world({});

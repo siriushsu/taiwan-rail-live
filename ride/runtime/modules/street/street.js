@@ -577,8 +577,10 @@
       if (flat) for (const g of this.plots) {
         if (!g.items || abs(g.x - p.mx) > 280 || abs(g.z - p.mz) > 280) continue;
         for (const it of g.items) {
-          if (it.kind === 2 || (it.x - p.mx) ** 2 + (it.z - p.mz) ** 2 > (p.len / 2 + 12) ** 2) continue;
+          if ((it.x - p.mx) ** 2 + (it.z - p.mz) ** 2 > (p.len / 2 + 12) ** 2) continue;
           nearest(p, it.x, it.z, c); if (abs(c.off) > w + .6 || c.end) continue;
+          if (this.onTrack(r, c.s, .9)) { it.hide = true; continue; } // 平交道的路面墊高過，原本站在地面上的會陷進去
+          if (it.kind === 2) continue;
           const side = c.off > 0 ? 0 : 1, take = w - abs(c.off) + (it.kind ? .5 : 1.05);
           if (w - take < (p.dir ? 1.2 - w : 2.35)) it.hide = true; else edge[side] = max(edge[side], take);
         }
@@ -811,7 +813,7 @@
     const r = p.r; let bd = 1e9;
     for (let i = seek(r, p.a0 + .01); i < r.n && r.arc[i - 1] < p.a1; i++) {
       const dx = r.x[i] - r.x[i - 1], dz = r.z[i] - r.z[i - 1], l = hypot(dx, dz) || 1, t = ((x - r.x[i - 1]) * dx + (z - r.z[i - 1]) * dz) / (l * l), k = clamp(t), d = hypot(x - r.x[i - 1] - dx * k, z - r.z[i - 1] - dz * k);
-      if (d < bd) { bd = d; c.off = ((x - r.x[i - 1]) * -dz + (z - r.z[i - 1]) * dx) / l; const s = r.arc[i - 1] + l * k; c.end = s <= p.a0 + .01 && t < 0 || s >= p.a1 - .01 && t > 1; }
+      if (d < bd) { bd = d; c.off = ((x - r.x[i - 1]) * -dz + (z - r.z[i - 1]) * dx) / l; const s = c.s = r.arc[i - 1] + l * k; c.end = s <= p.a0 + .01 && t < 0 || s >= p.a1 - .01 && t > 1; }
     }
   }
   // 查一點附近有哪些橋面：fn(橋面高, 離中線多遠, 半寬) 回傳真就停

@@ -129,8 +129,9 @@ html[data-theme=dark] { --red-ink:var(--red); --red-fill:var(--red); --on-red:#0
 .dm-bar { position:sticky; bottom:0; display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:14px; padding:10px 0 calc(6px + var(--sa-b)); background:linear-gradient(transparent,var(--bg-page) 24%); }
 .dm-go { flex:1 1 200px; max-width:420px; min-height:54px !important; background:var(--red-fill); color:var(--on-red) !important; border:0; border-radius:var(--r-l); box-shadow:var(--shadow-red); font-size:1.25em !important; font-weight:900; letter-spacing:4px; }
 .dm-bar .dm-back { flex:0 1 130px; min-height:54px; }
-.dm-bar :is([data-result=own], [data-result=lever]) { flex-basis:158px; line-height:1.25; text-wrap:balance; }
-.dm-bar:has([data-result=own], [data-result=lever]) .dm-go { flex-basis:150px; }
+.dm-result .dm-bar .dm-back { flex-basis:158px; line-height:1.25; text-wrap:balance; }
+.dm-result .dm-bar:has(.dm-back) .dm-go { flex-basis:150px; line-height:1.25; text-wrap:balance; }
+html:not(:lang(zh)) .dm-result .dm-go { letter-spacing:0; }
 .dm .dm-over { margin:0 0 12px; padding:9px 14px; border:1.5px solid var(--red); border-radius:var(--r-m); background:var(--paper); color:var(--ink-strong); font-weight:800; text-align:center; text-wrap:balance; }
 .dm-over span { display:inline-block; }
 
@@ -279,6 +280,7 @@ html:not(:lang(zh)) .dm-grade strong { font-size:min(2.5em,14vw); line-height:1.
 .dm-tip b { display:block; color:var(--muted); font-size:max(12px,.78em); letter-spacing:1px; }
 .dm-acts { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
 .dm-acts .dm-back { flex:1 1 160px; }
+:is(.dm-row, .dm-line)[aria-current] { outline:2.5px solid var(--navy); outline-offset:-1px; }   /* 剛才開的那一題 */
 /* 成績圖：左邊直式的圖，右邊兩三顆鈕 */
 .dm-card { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); align-items:center; gap:14px; max-width:500px; margin:12px auto; }
 .dm-card img { display:block; width:100%; height:auto; aspect-ratio:4/5; border-radius:var(--r-m); background:var(--bg-stage); box-shadow:var(--shadow-1); color:transparent; }

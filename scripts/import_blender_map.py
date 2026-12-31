@@ -11,6 +11,8 @@
 
 用法：Blender -b -t 1 --factory-startup --python scripts/import_blender_map.py -- --models e200 dr1000
       --all 重建 manifest 內全部車款；--out 另存到別的資料夾（試跑用）。
+      --map-only tscdiema …：只給地圖用、不進收藏車庫的車款，直接讀 prototypes/tiny-trains/blender/tw-v2/models/<id>；
+      只登記網格，不進 manifest 的 models（models 每一款都要有車庫模型），編組寫在 rail-3d/integration/formations.js 的 template。
       -t 1 必加：Blender 減面在多執行緒下同一份輸入每次結果不同，單執行緒才重產得出同一份檔案。
 """
 import bpy, json, math, sys, time, argparse
@@ -26,6 +28,7 @@ OUT = common.ROOT/'rail-3d/assets/blender-map-v1'
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--models', nargs='+', default=[])
 parser.add_argument('--all', action='store_true')
+parser.add_argument('--map-only', nargs='+', default=[])
 parser.add_argument('--out', type=Path, default=OUT)
 args = parser.parse_args(sys.argv[sys.argv.index('--')+1:])
 manifest = json.loads((OUT/'manifest.json').read_text())
@@ -33,8 +36,8 @@ BUDGET = json.loads((common.ROOT/'scripts/map_lod_budget.json').read_text())
 previous = BUDGET['meshes']
 requested = list(manifest['models']) if args.all else args.models
 unknown = set(requested)-set(manifest['models'])
-if not requested or unknown:
-    raise ValueError('請給 --models 或 --all；找不到：'+','.join(sorted(unknown)))
+if not (requested or args.map_only) or unknown:
+    raise ValueError('請給 --models、--map-only 或 --all；找不到：'+','.join(sorted(unknown)))
 args.out.mkdir(parents=True, exist_ok=True)
 DIRS = common.directions()
 CAP = BUDGET['cap']
@@ -553,5 +556,13 @@ for id in requested:
         emit(mesh, prepare(V2.copy(), N2.copy(), M2), cap(mesh), meta2['mesh']['drawGroups'], source2)
     model['source'] = source
     print('完成', id, '%.0fs' % (time.time()-t0), flush=True)
+for id in args.map_only:
+    folder = common.ROOT/'prototypes/tiny-trains/blender/tw-v2/models'/id
+    meta = json.loads((folder/(id+'.model.json')).read_text())
+    raw = (folder/meta['mesh']['file']).read_bytes()
+    if common.sha(raw) != meta['mesh']['sha256']:
+        raise ValueError(id+' 來源網格雜湊不符')
+    V, N, M = common.triangles(meta, raw)
+    emit(id, prepare(V, N, M), CAP, meta['mesh']['drawGroups'], {'generator': 'prototypes/tiny-trains/blender/tw-v2/tw_sugar.py', 'rawSha256': meta['mesh']['sha256'], 'engineeringDimensionsM': None})
 (args.out/'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2)+'\n')
 print('manifest', len(manifest['models']), len(manifest['meshes']), flush=True)

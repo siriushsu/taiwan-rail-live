@@ -15,9 +15,13 @@
   // 機車在後面推的：兩分道之間，以及跟本線直通的神木線
   const back = id => /^afr-main-2-/.test(id) || (w.core90?.trip?.id === id && !!w.core90.trip.reverse23);
 
+  // 林鐵車身的首扇門落後機車前端 11.475 m，正對最前一座踏階。
+  // 借車換機車或改客車數量時，遊戲另傳車頭停標。列車模式維持五節客車。
+  const q = new URLSearchParams(location.search);
+  const stepHead = +q.get('forestHead') > 15 && +q.get('forestHead') <= 35 ? +q.get('forestHead') : 34.075;
   w.stop90 = {
     fit,
-    at: (id, k, pushed = back(id)) => middle(id, k) + (pushed ? -HALF : HALF),
+    at: (id, k, pushed = back(id)) => /^(獨立山|多林|十字路)$/.test(stations(id)[k].name) ? stepHead : middle(id, k) + (pushed ? -HALF : HALF),
     // 其他列車（對向車、同向車）的最前端停在哪裡
     stopFor: (id, k, len) => middle(id, k) + len / 2,
     index: (id, name) => stations(id).findIndex(s => s.name.replace(/臺/g, '台') === name.replace(/臺/g, '台')),

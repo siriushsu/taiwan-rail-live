@@ -198,7 +198,7 @@ function createTrainShade(uniforms) {
     fragmentShader: `uniform float uNear, uDay; varying vec2 vCar; varying vec4 vBox;
 void main() {
   // 車身的底面沿影子方向掃過去，這一點被蓋到的那一段有多長；越往車頂，車頭的斜面縮得越多
-  vec2 h = vBox.xy, o = vBox.zw, taper = vec2(2.9, .16); float lo = 0., hi = 1.;
+  vec2 h = vBox.xy, o = vBox.zw, taper = vec2(min(2.9, h.x * .29), .16); float lo = 0., hi = 1.;
   for (int i = 0; i < 2; i++) for (int e = -1; e < 2; e += 2) {
     float sg = float(e), c = i == 0 ? taper.x - sg * o.x : taper.y - sg * o.y, d = i == 0 ? h.x - sg * vCar.x : h.y - sg * vCar.y;
     if (abs(c) < .02) c = .02;
@@ -211,7 +211,7 @@ void main() {
   m.frustumCulled = false; m.renderOrder = 3; m.name = 'land-near-train-shade'; return m;
 }
 
-export function createNear(api, { coarse = false, data, poses, onChange } = {}) {
+export function createNear(api, { coarse = false, poses, onChange } = {}) {
   const { scene, renderer } = api, RANGE = coarse ? 75 : 130, R2 = RANGE * RANGE, group = new T.Group(), roads = new Map(), stat = { ms: 0, builds: 0, ties: 0, tufts: 0 };
   group.name = 'land-near'; group.visible = false; scene.add(group);
   const steel = new T.MeshStandardMaterial({ vertexColors: true, roughness: .42, metalness: .35, envMapIntensity: .4, side: T.DoubleSide });
@@ -256,7 +256,7 @@ export function createNear(api, { coarse = false, data, poses, onChange } = {}) 
     for (const t of list) for (const car of t.cars || []) {
       if (c >= SHADE || car.underground || !(t.displayScale < 1.5)) continue;
       const [E, N] = toTM2(car.coordinate[0], car.coordinate[1]), x = E - anchor[0], n = N - anchor[1]; if (x * x + n * n > R2) continue;
-      const hl = (car.lengthM || t.bodyLengthM || 20) / 2, hw = 1.42, ux = Math.cos(car.angle), un = Math.sin(car.angle), ol = sx * ux + sn * un, ow = -sx * un + sn * ux;
+      const hl = (car.lengthM || 20) / 2, hw = (t.widthM || 2.84) / 2, ux = Math.cos(car.angle), un = Math.sin(car.angle), ol = sx * ux + sn * un, ow = -sx * un + sn * ux;
       const top = car.height + .02, wl = hl + Math.abs(ol) + 1, wide = hw + Math.abs(ow) + 1;
       ACROSS.forEach((f, i) => { for (let e = 0; e < 2; e++) {
         const l = (e ? 1 : -1) * wl, w = f * wide, q = (c * ACROSS.length + i) * 2 + e, px = x + ux * l - un * w, pn = n + un * l + ux * w;
@@ -274,7 +274,7 @@ export function createNear(api, { coarse = false, data, poses, onChange } = {}) 
   function roadGrid(t) {
     let r = roads.get(t.id); if (r) return r;
     r = { cells: null }; roads.set(t.id, r);
-    fetch(data + t.id + '/roads.json').then(x => x.ok ? x.json() : null).then(j => {
+    fetch(api.tileUrl(t.id) + 'roads.json').then(x => x.ok ? x.json() : null).then(j => {
       const s = new Set();
       for (const q of j?.roads || []) { if (!q.pts) continue; const half = (q.w || 6) / 2 + 1; for (let i = 1; i < q.pts.length; i++) { const [ax, ay] = q.pts[i - 1], [bx, by] = q.pts[i], L = Math.hypot(bx - ax, by - ay), m = Math.max(1, Math.ceil(L / 1.5)); for (let a = 0; a <= m; a++) { const x = ax + (bx - ax) * a / m, y = ay + (by - ay) * a / m; for (let v = -half; v <= half; v += 1.5) for (let w = -half; w <= half; w += 1.5) if (v * v + w * w <= half * half) s.add((Math.floor((x + v) / 1.5) + 60) * 2048 + Math.floor((y + w) / 1.5) + 60); } } }
       r.cells = s; built = null; onChange?.();

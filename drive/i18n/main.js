@@ -1,4 +1,6 @@
 export default {
+  'main.openLeft': ['這一站左側開門', 'Doors open on the left', '左側のドアが開きます', '내리실 문은 왼쪽입니다'],
+  'main.openRight': ['這一站右側開門', 'Doors open on the right', '右側のドアが開きます', '내리실 문은 오른쪽입니다'],
   'main.loading': ['準備列車', 'Preparing the train', '列車を準備中', '열차 준비 중'],
   'main.scenery': ['鋪上沿線風景', 'Laying out the scenery', '沿線の景色を準備中', '연선 풍경 준비 중'],
   'main.bare': ['前面的風景還在鋪，先慢一點', 'The scenery ahead is still loading, so we slow down', '前方の景色を準備中です。少し速度を落とします', '앞쪽 풍경을 준비하는 동안 속도를 줄여요'],
@@ -103,6 +105,7 @@ export default {
   'main.fail.overrun': ['衝過終點了', 'Ran past the terminus', '終点を行き過ぎました', '종점을 지나쳤습니다'],
   'main.fail.back': ['退得太遠了', 'Backed up too far', '後退しすぎました', '너무 많이 후진했습니다'],
   'main.lessonDone': ['這一課完成了', 'Lesson complete', 'レッスン完了', '레슨 완료'],
+  'main.lessonThen': ['再開剛才那一趟', 'Back to my run', 'さっきの運転に戻る', '아까 운행 다시'],
   'main.nextLesson': ['下一課', 'Next lesson', '次のレッスン', '다음 레슨'],
   'tip.wait': ['{n} 秒後開車', 'Departs in {n} s', 'あと{n}秒で発車', '{n}초 후 출발'],
   'tip.board': ['旅客還在上下車', 'Passengers are still boarding', '乗降中です', '승객이 타고 내리는 중입니다'],

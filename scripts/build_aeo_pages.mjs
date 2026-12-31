@@ -821,6 +821,7 @@ writeGuide({
     <div class="fact-row"><div class="fact-label">台鐵 OpenData</div><div class="fact-value">每日時刻表、車站基本資料與車種代碼等穩定資料。</div></div>
     <div class="fact-row"><div class="fact-label">交通部運輸資料流通服務平臺（TDX）</div><div class="fact-value">台鐵即時誤點與車站資訊，以及高鐵、捷運、輕軌等系統的路線、站序、時刻表或班距資料，依 TDX《資料授權利用條款》使用。<a href="https://tdx.transportdata.tw/term"><img src="/assets/tdx-logo.svg" alt="TDX 運輸資料流通服務標章 / Transport Data eXchange" width="184" height="34" style="display:block;max-width:100%;height:auto;margin-top:8px"></a></div></div>
     <div class="fact-row"><div class="fact-label">營運機構資料</div><div class="fact-value">在授權與技術條件允許時，使用各營運機構的到站倒數、列車動態或營運公告校正畫面，並顯示官方提供的車廂擁擠度。</div></div>
+    <div class="fact-row"><div class="fact-label">台糖五分車</div><div class="fact-value">台糖五分車的假日時刻取自台灣糖業公司官網各園區頁與時刻表（2026/12/30 查證），溪湖與烏樹林的回程時刻由官方公布的來回時間推估；軌道與車站位置取自 © OpenStreetMap 貢獻者（ODbL）</div></div>
     <div class="fact-row"><div class="fact-label">OpenStreetMap 與臺灣通用電子地圖</div><div class="fact-value">台鐵軌道及阿里山林鐵的 TDX 缺口補線取自 © OpenStreetMap 貢獻者（ODbL），經 Overpass／OSM API；3D 地圖的鐵路、捷運與輕軌軌道幾何（含站場股道、橋梁與隧道）也取自 © OpenStreetMap 貢獻者（ODbL），經 Overpass，橋隧位置另以內政部國土測繪中心「臺灣通用電子地圖」的鐵路、高鐵、捷運圖層校正（政府資料開放授權條款第1版）</div></div>
     <div class="fact-row"><div class="fact-label">臺灣鐵道維基館</div><div class="fact-value">區間車車型推估改編自社群整理的編組運用表（CC BY-SA 4.0）；官方班表不分世代，僅供參考。</div></div>
     <div class="fact-row"><div class="fact-label">教育部《臺灣台語常用詞辭典》</div><div class="fact-value">車站看板的台語站名拼音與發音取自教育部《臺灣台語常用詞辭典》（sutian.moe.edu.tw）附錄的火車線與捷運線站名，著作權屬教育部，依「創用 CC 姓名標示-禁止改作 3.0 臺灣」授權條款使用；錄音原樣播放、未經改作。高鐵與三鶯線沿用同名車站的讀音</div></div>
@@ -962,7 +963,7 @@ const SECOND_SLUG_OVERRIDE = { 左營: 'zuoying-tra' };   // 台鐵左營（4350
 const SECOND_TITLE_OVERRIDE = { 左營: '台鐵左營車站' };   // 跟「左營轉乘站」分開
 const TRA_COUNTY_ORDER = ['基隆市', '臺北市', '新北市', '桃園市', '新竹市', '新竹縣', '苗栗縣', '臺中市', '彰化縣', '南投縣', '雲林縣', '嘉義市', '嘉義縣', '臺南市', '高雄市', '屏東縣', '臺東縣', '花蓮縣', '宜蘭縣'];
 // 轉乘夥伴的系統名（中文頁用）：KRTC、TMRT 沿用 systemNames；環狀輕軌與三鶯線照 build_metro_pages.mjs 的頁面標題寫法（headName：系統名＋路線名）
-const PARTNER_SYSTEM_ZH = { KRTC: systemNames.KRTC, TMRT: systemNames.TMRT, KLRT: '高雄捷運環狀輕軌', SANYING: '新北捷運三鶯線' };
+const PARTNER_SYSTEM_ZH = { KRTC: systemNames.KRTC, TMRT: systemNames.TMRT, KLRT: '高雄捷運環狀輕軌', SANYING: '新北捷運三鶯線', TSC: '台糖五分車' };
 
 const traStopsOf = train => (typeof train.stops === 'string' ? JSON.parse(train.stops) : train.stops);
 const servedTraNames = new Set();
@@ -1061,7 +1062,7 @@ function secondConfig(key) {
   const place = `${traCity(item)}${traDistrict(item)}`;
   const zhSummary = `${name}車站是台鐵${routes('zh').join('、')}的車站，位於${place}。${partners.length ? `可步行轉乘${partners.map(partnerLabelZh).join('、')}。` : ''}`;
   const zhSegs = [];
-  for (const partner of partners) zhSegs.push(`${partnerLabelZh(partner)}與台鐵站點在資料中相距約 ${partner.m} 公尺，屬步行轉乘，不代表同一月台。`);
+  for (const partner of partners) zhSegs.push(`${partnerLabelZh(partner)}與台鐵站點在資料中相距約 ${partner.m} 公尺，屬步行轉乘，不代表同一月台。${partner.item.system === 'TSC' ? '台糖五分車只有週末與國定假日有固定班次。' : ''}`);
   if (routeKeys.length > 1) zhSegs.push(`本站同時屬於台鐵${routes('zh').slice(0, -1).join('、')}與${routes('zh').at(-1)}。`);
   if (hsrPage) zhSegs.push(`高鐵${transfers.stations[hsrElsewhere].name}站是另一個車站，與本站在資料中直線相距約 ${kmBetween(hsrElsewhere, key)} 公里，請看〈`, { text: hsrPage.title, href: stationHref('zh', hsrPage.slug) }, '〉。');
   if (!zhSegs.length) zhSegs.push('軌島的轉乘資料沒有列出本站與其他軌道系統的轉乘。');

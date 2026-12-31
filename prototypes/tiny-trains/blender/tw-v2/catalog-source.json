@@ -4438,5 +4438,173 @@
    }
   ],
   "photoUse": "只在本機比對外觀，不進交付包、不當貼圖"
+ },
+ {
+  "id": "tscdiema",
+  "name": "德馬 B 型柴油機車（蒜頭）",
+  "label": "德馬",
+  "detail": "橘黃車身 · 紅色車架 · 腰上黑線",
+  "color": "#e5a01c",
+  "source": "https://commons.wikimedia.org/wiki/File:DIEMA_B.JPG",
+  "sources": [
+   {
+    "label": "Wikimedia Commons／SSR2000（CC BY-SA 3.0）",
+    "url": "https://commons.wikimedia.org/wiki/File:DIEMA_B.JPG"
+   }
+  ],
+  "features": [],
+  "photos": [
+   {
+    "file": "File:DIEMA B.JPG",
+    "url": "https://commons.wikimedia.org/wiki/File:DIEMA_B.JPG",
+    "author": "SSR2000",
+    "licence": "CC BY-SA 3.0",
+    "use": "德馬 B 型車側與散熱器端、米白客車"
+   }
+  ]
+ },
+ {
+  "id": "tschitachi",
+  "name": "日立柴油機車（溪湖）",
+  "label": "日立",
+  "detail": "上紅下綠 · 正面白色 V 字",
+  "color": "#4e6e57",
+  "source": "https://www.welcometw.com/",
+  "sources": [
+   {
+    "label": "溪湖糖廠遊記照片（2020-09-30 攝，只在本機比對）",
+    "url": "https://www.welcometw.com/"
+   }
+  ],
+  "features": [],
+  "photos": []
+ },
+ {
+  "id": "tscvictory",
+  "name": "勝利號柴油客車",
+  "label": "勝利號",
+  "detail": "藍白車身 · 圓角車頭 · 白腰帶 V 字",
+  "color": "#2450a4",
+  "source": "https://commons.wikimedia.org/wiki/File:%E5%8B%9D%E5%88%A9%E8%99%9F.jpg",
+  "sources": [
+   {
+    "label": "Wikimedia Commons／Wengch（CC BY-SA 4.0）",
+    "url": "https://commons.wikimedia.org/wiki/File:%E5%8B%9D%E5%88%A9%E8%99%9F.jpg"
+   }
+  ],
+  "features": [],
+  "photos": [
+   {
+    "file": "File:勝利號.jpg",
+    "url": "https://commons.wikimedia.org/wiki/File:%E5%8B%9D%E5%88%A9%E8%99%9F.jpg",
+    "author": "Wengch",
+    "licence": "CC BY-SA 4.0",
+    "use": "勝利號車頭與車側"
+   }
+  ]
+ },
+ {
+  "id": "tscopen",
+  "name": "五分車敞篷客車（溪湖）",
+  "label": "五分車",
+  "detail": "米白立柱 · 湖水綠欄杆",
+  "color": "#e6dfc8",
+  "source": "https://www.welcometw.com/",
+  "sources": [
+   {
+    "label": "溪湖糖廠遊記照片（2020-09-30 攝，只在本機比對）",
+    "url": "https://www.welcometw.com/"
+   }
+  ],
+  "features": [],
+  "photos": []
+ },
+ {
+  "id": "tsccream",
+  "name": "五分車敞篷客車（橋頭）",
+  "label": "五分車",
+  "detail": "米黃木側板 · 灰色弧頂",
+  "color": "#e9ddb4",
+  "source": "https://commons.wikimedia.org/wiki/File:DIEMA_B.JPG",
+  "sources": [
+   {
+    "label": "Wikimedia Commons／SSR2000（CC BY-SA 3.0）",
+    "url": "https://commons.wikimedia.org/wiki/File:DIEMA_B.JPG"
+   }
+  ],
+  "features": [],
+  "photos": [
+   {
+    "file": "File:DIEMA B.JPG",
+    "url": "https://commons.wikimedia.org/wiki/File:DIEMA_B.JPG",
+    "author": "SSR2000",
+    "licence": "CC BY-SA 3.0",
+    "use": "德馬 B 型車側與散熱器端、米白客車"
+   }
+  ]
+ },
+ {
+  "id": "tscdiemaw",
+  "name": "德馬 B 型柴油機車（烏樹林）",
+  "label": "德馬",
+  "detail": "橘褐車身 · 酒紅車架",
+  "color": "#c9802a",
+  "source": "https://live.staticflickr.com/65535/50907821803_abdf31db28_c.jpg",
+  "sources": [
+   {
+    "label": "烏樹林遊記照片（jacklsy，只在本機比對）",
+    "url": "https://live.staticflickr.com/65535/50907821803_abdf31db28_c.jpg"
+   }
+  ],
+  "features": [],
+  "photos": []
+ },
+ {
+  "id": "tschitachiq",
+  "name": "日立柴油機車（橋頭）",
+  "label": "日立",
+  "detail": "上橘下酒紅 · 正面白色 V 字",
+  "color": "#6a2b2c",
+  "source": "https://pic.pimg.tw/cat875030/1439005685-366570876_n.jpg",
+  "sources": [
+   {
+    "label": "橋頭糖廠遊記照片（2015，只在本機比對）",
+    "url": "https://pic.pimg.tw/cat875030/1439005685-366570876_n.jpg"
+   }
+  ],
+  "features": [],
+  "photos": []
+ },
+ {
+  "id": "tscwhite",
+  "name": "五分車敞篷客車（蒜頭）",
+  "label": "五分車",
+  "detail": "白色欄杆 · 深綠屋簷",
+  "color": "#efefea",
+  "source": "https://bunnyann.tw/",
+  "sources": [
+   {
+    "label": "蒜頭糖廠遊記照片（只在本機比對）",
+    "url": "https://bunnyann.tw/"
+   }
+  ],
+  "features": [],
+  "photos": []
+ },
+ {
+  "id": "tscgreen",
+  "name": "五分車敞篷客車（烏樹林）",
+  "label": "五分車",
+  "detail": "橘色立柱 · 深綠欄杆 · 白色弧頂",
+  "color": "#1f6b52",
+  "source": "https://live.staticflickr.com/65535/50908518131_8d088b4e81_c.jpg",
+  "sources": [
+   {
+    "label": "烏樹林遊記照片（jacklsy，只在本機比對）",
+    "url": "https://live.staticflickr.com/65535/50908518131_8d088b4e81_c.jpg"
+   }
+  ],
+  "features": [],
+  "photos": []
  }
 ]
