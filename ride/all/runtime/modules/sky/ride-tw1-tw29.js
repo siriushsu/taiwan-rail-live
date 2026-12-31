@@ -35,7 +35,7 @@
     return { date: d.toISOString().slice(0, 10), sec: ms % 864e5 / 1e3 };
   };
   const LINE = Q.get("line") || "";
-  const HOME = /pingxi/.test(LINE) ? [121.74, 25.04] : /^krtc|^klrt/.test(LINE) ? [120.3, 22.63] : /^tmrt|taichung/.test(LINE) ? [120.65, 24.16] : /alishan|afr/.test(LINE) ? [120.8, 23.51] : [121.53, 25.06];
+  const HOME = /pingxi/.test(LINE) ? [121.74, 25.04] : /^krtc|^klrt/.test(LINE) ? [120.3, 22.63] : /^tmrt|taichung/.test(LINE) ? [120.65, 24.16] : /^tsc/.test(LINE) ? [120.48, 23.95] : /alishan|afr/.test(LINE) ? [120.8, 23.51] : [121.53, 25.06];
   const S = {
     on: true,
     manual: false,

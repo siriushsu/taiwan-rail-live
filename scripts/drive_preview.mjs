@@ -4,6 +4,7 @@
 // 今日任務的排名（/api/drive-rank）在本機算，存在記憶體，關掉就沒了。RANK_SEED=<人數> 先放一批假成績，好看畫面；
 // DRIVE_RANK=on|preview|off 看三種開關，沒設就是 on。
 // AHEAD=<天數>：頁面與伺服器都當成幾天之後，先看下週的題目、上週的點數。
+// OWN_TILES=<資料夾>：裡面有的素材先用本機的，路徑跟圖磚倉相同，新素材上傳前用。
 // ACCOUNT=1：登入換成假的，用 Google 進去的有通行證、用 Apple 進去的沒有，紀錄存在這支程式的記憶體（scripts/drive_fake_account.js）。
 import {createServer} from 'node:http';
 import fs from 'node:fs';
@@ -149,6 +150,13 @@ async function relay(req, res, url, keep = false) {
 function tile(req, res, at = req.url) {
   res.setHeader('access-control-allow-origin', '*');
   res.setHeader('cache-control', 'public, max-age=31536000, immutable');
+  // 還沒上傳的素材先從本機資料夾讀，沒有才去圖磚倉
+  const own = process.env.OWN_TILES && path.join(process.env.OWN_TILES, path.normalize('/' + decodeURIComponent(at.split('?')[0])));
+  if (own && fs.existsSync(own) && fs.statSync(own).isFile()) {
+    res.setHeader('content-type', TYPE[path.extname(own)] || 'application/octet-stream');
+    res.setHeader('cache-control', 'no-store');
+    return send(req, res, fs.readFileSync(own));
+  }
   return relay(req, res, TILES + at, true);
 }
 

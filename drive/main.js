@@ -430,7 +430,7 @@ async function drive({ resume: prior, ...config }, off) {
     };
 
     // 下車：到站開門以後，接班的駕駛（無人駕駛的線是行控中心）把車接過去。開到一半按的，下一站才交
-    const swappable = !lesson && !sleigh && !vehicle.free && !vehicle.freight && !(config.free && config.free !== 'cruise');
+    const swappable = !lesson && !sleigh && !vehicle.free && !vehicle.freight && !here.dirId.startsWith('tsc-') && !(config.free && config.free !== 'cruise');
     const relief = createRelief({ berth: () => win.RideBerth, control: vehicle.driverless, wake: () => ride.play(true), sound: (type, data) => audio.event(type, data) });
     off.push(() => relief.destroy());
     let booked = false, dwelt = 0;

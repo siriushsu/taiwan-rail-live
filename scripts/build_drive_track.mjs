@@ -49,6 +49,7 @@ const SOURCES = {
   ntmetro: ['新北捷運 列車介紹', 'https://www.ntmetro.com.tw/basic/?node=10012'],
   xbt: ['新北投支線降速報導（歷史值）', 'https://news.tvbs.com.tw/life/1152597'],
   rule: ['鐵路修建養護規則 第 7、12 條（坡度上限、站內坡度）', 'https://law.moj.gov.tw/LawClass/LawAll.aspx?PCode=K0030002'],
+  taisugar: ['台糖 115 年度鐵路安全管理報告 第 22 頁（全線 15 公里，平交道、站區、橋梁、坡道與彎道 10 公里以下）', 'https://www.taisugar.com.tw/upload/UserFiles/Forms/1046/639144525982280360.pdf#page=22'],
   osm: ['OpenStreetMap contributors（ODbL 1.0）：速限標籤、淡海輕軌速限標、輕軌與林鐵平交道、道岔', 'https://www.openstreetmap.org/copyright'],
   crossings: ['交通部台鐵局 平交道公開資料', 'https://ods.railway.gov.tw/tra-ods-web/ods/download/dataResource/e3ad2d341b2143b0a5d3db8da7be4467'],
 };
@@ -73,11 +74,14 @@ const OSM_OFF = { 'tra-jiji': ['二水', '車埕'], 'tra-pingxi': ['三貂嶺', 
 // 官方公告比現場標誌低的站間：新北捷運工程局營運公告（dorts.ntpc.gov.tw/news/indexInfo/3QGZ8lKoZrb4）
 const NOTICE = { 'ntdlrt-V': [60, '淡金北新', '新市一路'], 'ntdlrt-VB': [60, '淡金北新', '新市一路'] };
 
-// 林鐵的區段速限表分直線與曲線 [直線, 曲線, 起站, 迄站]
+// 林鐵、糖鐵的區段速限表分直線與曲線 [直線, 曲線, 起站, 迄站]
 const FOREST = {
   'afr-main-1': [[25, 22], [30, 28, '嘉義', '北門'], [45, 40, '北門', '竹崎']], 'afr-main-2': [[25, 22]],
   'afr-main-3': [[25, 22], [25, 18, '二萬平', '神木']], 'afr-shenmu': [[25, 18]], 'afr-zhaoping': [[20, 18]], 'afr-zhushan': [[20, 18]],
+  'tsc-xihu': [[15, 10]],
 };
+// 糖鐵在平交道、站區、橋上也是彎道那個速限
+const CAREFUL = /^tsc-/;
 
 // 有逐字官方出處的彎道。里程是順行（-b）的官方 K 值，本專案的里程跟它同一把尺
 const ZONES = {
@@ -112,10 +116,10 @@ const KIND = {
   tram: { half: 12, mean: 24, gap: 150, keep: 40, step: 5, round: five, min: 15, speed: { regular: R => 3.6 * Math.sqrt(0.8 * R) }, flat: 1 / 800, every: 10, grade: 60, yard: 10, sigma: 60, stand: 25, tol: 0.3 },
   forest: { half: 15, mean: 30, gap: 300, keep: 60, step: 1, flat: 1 / 800, every: 10, grade: 62.5, yard: 12, sigma: 60, stand: 60, tol: 0.4 },
 };
-const kindOf = id => /^afr/.test(id) ? 'forest' : /^thsr/.test(id) ? 'hsr' : /^tra-(jiji|neiwan|pingxi|shenao|liujia)/.test(id) ? 'branch'
+const kindOf = id => /^(afr|tsc)/.test(id) ? 'forest' : /^thsr/.test(id) ? 'hsr' : /^tra-(jiji|neiwan|pingxi|shenao|liujia)/.test(id) ? 'branch'
   : /^tra/.test(id) ? 'main' : /^(ntdlrt|ntalrt|krtc-C)/.test(id) ? 'tram' : /^mrt-(BL|R|G|O)/.test(id) ? 'heavy' : 'metro';
 const LINE = {
-  'tra-liujia': { grade: 25 }, 'tymc-A': { gap: 400 }, 'ntalrt-K': { signed: true }, 'sanying-LB': { round: five },   // 六家是新建高架支線；機捷跑到 100
+  'tsc-xihu': { gap: 120 }, 'tra-liujia': { grade: 25 }, 'tymc-A': { gap: 400 }, 'ntalrt-K': { signed: true }, 'sanying-LB': { round: five },   // 六家是新建高架支線；機捷跑到 100
   'mrt-BR': { round: five, speed: { regular: R => 3.6 * Math.sqrt(1.47 * R) } },                                     // 膠輪：10% 超高加側向 0.05 g
 };
 const rulesOf = id => ({ ...KIND[kindOf(id)], ...LINE[groupOf(id)] });
@@ -210,7 +214,7 @@ function openPage(id, ground) {
   run(open, 'ride-sg7.js');
   for (const f of ['catalog', 'speed59', 'modules/running-time/run90', ...(dir === 'all/' ? ['modules/running-time/run92'] : []), 'modules/dwell/dwell93', 'modules/intervals/dwell94']) load(`${f}.js`);
   for (const f of routes[key].preload) if (/^modules\/(curves|stopping|doors\/sp1x|stations\/stop)/.test(f)) load(f);
-  if (id.startsWith('afr-')) load('modules/stopping/afr-berth.js');
+  if (/^(afr|tsc)-/.test(id)) load('modules/stopping/afr-berth.js');
   if (ground) load('ground/tainan.js');
   load(ground ? `ground/curves/${id}.js` : `modules/curves/data/js/${id}.js`);
   for (const f of [`lines/${id}.js`, `physical/${id}.js`]) load(w.tainanGround?.file(f) ?? f);
@@ -273,6 +277,8 @@ function limitsOf(g, osm, stock) {
     const [kmh, curve] = inside(forest ?? CAPS[group] ?? metroCap, names, i);
     paint(leg.m0 - 1, i === g.legs.length - 1 ? 1e9 : leg.m0 + leg.length, j => { cell[j] = forest ? { kmh, curve, src: 'official' } : { kmh, src: 'line' }; });
   });
+  if (CAREFUL.test(g.id)) for (const [a, b] of [...g.crossings.map(c => [c.m - 10, c.m + 10]), ...g.stations.map(s => s.platform ?? [s.m - 20, s.m + 20]), ...g.runs.filter(r => r[2] === 1)])
+    paint(a, b, j => { cell[j] = { kmh: cell[j].curve ?? cell[j].kmh, src: 'official' }; fixed[j] = 1; });
   // 幹線整段一個 130／110 是線路上限；分列傾斜與非傾斜、或低於該線上限的才是現場標誌
   const skip = (OSM_OFF[group] ?? []).map(n => g.stations[names.indexOf(n)].m).sort((a, b) => a - b);
   for (const [a, b, , way] of g.runs) {
@@ -399,7 +405,7 @@ function survey(id, osm, ground) {
   for (let i = 0; i < st.length - 1; i++) {
     const t = page.trip(i), m0 = st[i].s - s0, { runs, types } = t.physical;
     // 台鐵的停點隨車長變，檔裡記的是停點表預設的車長；林鐵整列停在月台正中間
-      const halt = id.startsWith('tra-') ? w.stop90.leg(id, i) : id.startsWith('afr-') ? { a: w.stop90.at(id, i), b: w.stop90.at(id, i + 1) } : { a: 0, b: 0 };
+      const halt = id.startsWith('tra-') ? w.stop90.leg(id, i) : /^(afr|tsc)-/.test(id) ? { a: w.stop90.at(id, i), b: w.stop90.at(id, i + 1) } : { a: 0, b: 0 };
     const leg = { m0, length: t.length, stopA: t.s90a ?? halt.a, stopB: t.s90b ?? t.length + halt.b, duration: t.duration };
     if (!i) g.stations.push(stand(st[0], t.style.from, 0));
     g.stations.push(stand(st[i + 1], t.style.to, st[i + 1].s - s0));
@@ -411,7 +417,7 @@ function survey(id, osm, ground) {
       const end = i === st.length - 2 ? t.length + 300 : t.length;        // 相鄰兩段會各畫一次交界處的號誌機
       g.posts.push(plans.map(p => p.list.filter(x => x.way === 1 && x.kind !== 'go' && x.s >= 0 && x.s < end).flatMap(x => [x.s, 'hsb'.indexOf(x.kind[0])])));
       for (const x of plan.turnouts) if (x.s >= 0 && x.s < t.length) g.turnouts.push([m0 + x.s, x.way]);
-    } else if (id.startsWith('afr-')) leg.tracks = 1;
+    } else if (/^(afr|tsc)-/.test(id)) leg.tracks = 1;
     g.legs.push(leg);
   }
   // 直通別條線時月台在另一側的站：via 記「接哪個方向」時在哪一側
@@ -469,7 +475,7 @@ function project(g, [E, N], max) {
   return best <= max * max && m > 0 && m < g.length ? m : null;
 }
 // ── 有人等著打招呼的地方 ──────────────────────────────
-const GREETS = /^(tra|afr|krtc-C|ntdlrt|ntalrt)/;
+const GREETS = /^(tra|afr|tsc|krtc-C|ntdlrt|ntalrt)/;
 // 平交道以外，只有這些有名的地方會有人看火車。每一處都在畫面上看過，旁邊有平地擺得下觀景平台才放。編號、哪一站往前（負的是往回）幾公尺、在左邊（-1）還是右邊（1），都照 a 方向；名稱是中英日韓
 const SIGHTS = {
   'tra-south-link': [['duoliang', '金崙', -2789, -1, ['多良車站', 'Duoliang Station', '多良駅', '둬량역']]],
@@ -512,7 +518,7 @@ function writeSpots(files) {
   fs.writeFileSync(path.join(ROOT, 'drive/data/spot_names.json'), `{\n${names.map(([id, n]) => `"${id}":${JSON.stringify(n)}`).join(',\n')}\n}\n`);
   // 跟 core/greet.js 一樣只算離起步、離停車點夠遠的；第一排是一般的車，第二排是煞得慢的機車牽引列車
   const legs = files.filter(t => t.spots?.length).map(t => {
-    const before = /^(krtc-C|ntdlrt|ntalrt)/.test(t.id) ? [250] : /^afr/.test(t.id) ? [200, 200] : [1400, 2200];
+    const before = /^(krtc-C|ntdlrt|ntalrt)/.test(t.id) ? [250] : /^(afr|tsc)/.test(t.id) ? [200, 200] : [1400, 2200];
     return [t.id, before.map(clear => t.legs.map((leg, i) => t.spots.filter(x => x.m >= t.stations[i].m + leg.stopA + 150 && x.m <= t.stations[i].m + leg.stopB - clear).length))];
   });
   fs.writeFileSync(path.join(ROOT, 'drive/data/spot_legs.js'), `// 每段站間有幾個打招呼的地方。scripts/build_drive_track.mjs 產生，不要手改。\nexport default {\n${legs.map(([id, n]) => `  '${id}': ${JSON.stringify(n)},`).join('\n')}\n};\n`);
@@ -686,6 +692,6 @@ function check() {
   const [p, q] = ['樟腦寮', '獨立山'].map(x => f.stations.find(s => s.name === x).m), up = height(f, q) - height(f, p);
   known('獨立山螺旋 約 5 公里升約 200 公尺', `${((q - p) / 1000).toFixed(2)} 公里升 ${Math.round(up)} 公尺`, up > 180 && up < 220 && q - p > 4000 && q - p < 5500);
   const bytes = fs.readdirSync(OUT).reduce((sum, x) => sum + fs.statSync(path.join(OUT, x)).size, 0);
-  known('82 個方向，合計 10 MB 內', `${rows.length} 個，${(bytes / 1e6).toFixed(2)} MB`, rows.length === 82 && bytes < 1e7);
+  known('84 個方向，合計 10 MB 內', `${rows.length} 個，${(bytes / 1e6).toFixed(2)} MB`, rows.length === 84 && bytes < 1e7);
   if (bad.length) { console.error(`\n有 ${bad.length} 處要看：\n${bad.slice(0, 40).join('\n')}`); process.exitCode = 1; }
 }

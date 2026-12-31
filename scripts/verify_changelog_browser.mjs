@@ -485,7 +485,11 @@ const widths = [360, 375, 414, 768];
 // 12/30：開列車開完之後的去處 driveafter1230。
 // 12/30：七堵調車場、轉車盤與站場股道 yard1230；12/31：台糖五分車 sugarmap1230。
 // 12/31：網友回報七項 feedback1231；對向車、成功站、高鐵月台鈴 meetside1231。
-const expectedHistoryCount = 1049;
+// 12/31：開列車倒過停車點的提示 drivehint1231。
+// 12/31：機廠與站外場線 yards1231、中和新蘆線假日末班 oline1231。
+// 12/31：溪湖線的列車視角與開列車 sugarride1231。
+// 12/31：開真實班次可以選起站 drivestart1231。
+const expectedHistoryCount = 1054;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

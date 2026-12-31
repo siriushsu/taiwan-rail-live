@@ -159,6 +159,7 @@ export default {
   'kind.agt': ['膠輪系統', 'AGT', '新交通', '고무차륜'],
   'kind.tram': ['輕軌', 'Light rail', 'LRT', '경전철'],
   'kind.forest': ['森林鐵路', 'Forest railway', '森林鉄道', '삼림철도'],
+  'kind.sugar': ['糖業鐵路', 'Sugar railway', '製糖鉄道', '제당 철도'],
   'control.one': ['一支把手', 'One lever', 'レバー1本', '레버 하나'],
   'control.speedset': ['定速＋煞車', 'Speed + brake', '定速＋ブレーキ', '정속+제동'],
   'control.two': ['兩支把手', 'Two levers', 'レバー2本', '레버 두 개'],

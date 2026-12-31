@@ -13,6 +13,7 @@ import { units } from './shed-emu.mjs';
 import { shunters } from './shed-shunt.mjs';
 import { e100 } from './shed-e100.mjs';
 import { smalls } from './shed-small.mjs';
+import { sugars } from './shed-sugar.mjs';
 import { round } from './shed-round.mjs';
 import { shapeOfForm } from './form-data.mjs';
 // 內裝：cloth 椅布、alt 另一種椅布、cover 頭枕布（長椅是椅背上半）、shell 椅背後面、floor 地板、wall 牆、low 窗台以下、end 隔板、ceil 天花板
@@ -71,7 +72,9 @@ CARS.r200 = { ...bodyless('r100'), tint: boxes.r200 }; CARS.e100 = { ...bodyless
 for (const id in steams) CARS[id] = { ...bodyless('r100'), n: { ck101: 3, ck124: 5, ct250: 6 }[id] || 7, tender: !id.startsWith('ck'), tint: steams[id] };
 CARS.val256 = { ...bodyless('bt370'), ...units.val256, cloth: '#e8a52c', floor: '#8c9094', wall: '#e8dfc6', low: '#ddd3b8', end: '#d9d0b8', ceil: '#efeadb', strap: '#d9dcdc', pole: steel };
 CARS.shinkansen0 = { ...bodyless('thsr-700t'), ...round.shinkansen0, cloth: '#8a8078', cover: '#eeece4', shell: '#5d5650', arm: '#6d665e', floor: '#6f6a66', wall: '#e6e2d6', low: '#dbd6c8', end: '#cfc9ba', rack: '#c3c8ca', drape: '#c9a9b8' };
-CARS.tengyun = { ...bodyless('r100'), n: 3, tint: smalls.tengyun }; CARS.tsc346 = { ...bodyless('alishan-dl'), n: 3, tint: smalls.tsc346, look: look2 }; CARS.shay31 = { ...bodyless('alishan-dl'), n: 4, tint: smalls.shay31, look: look2 };
+CARS.tengyun = { ...bodyless('r100'), n: 3, tint: smalls.tengyun }; CARS.tsc346 = { ...bodyless('alishan-dl'), n: 5, tint: smalls.tsc346, look: look2 }; CARS.shay31 = { ...bodyless('alishan-dl'), n: 4, tint: smalls.shay31, look: look2 };
+// 糖鐵：機車後面拉四節敞開的觀光客車
+for (const id in sugars) CARS[id] = { ...bodyless('alishan-dl'), n: 5, tint: sugars[id], look: look2 };
 // EMU600 的車廂跟 EMU500 同一種，椅布換寶藍；EMU100、EMU1200 是對號車
 CARS.emu600 = { ...bodyless('emu500'), ...units.emu600, cloth: '#21418f', floor: '#4f8a62', strap: '#e6e0c8' };
 CARS.emu100 = { ...bodyless('pp-e1000'), ...units.emu100, model: 'emu500', cloth: '#1c5cb4', cover: '#eeeadb', shell: '#24406e', arm: '#dfd3a4', floor: '#1d4f7c', wall: '#d6d6cc', low: '#cccdc2', end: '#d3d5c8', drape: '#a9b8a6' };
@@ -103,6 +106,7 @@ export function shapeOf(p, atlas) {
     Object.assign(s, { glass: o.panes.filter(a => a.role === 'seat'), doors: o.doors, dw: p.doors + .087, doorH: (m ? 1.86 : d ? 1.8 : 1.84) + .044, cy: m ? 2.355 : 2.35, ch: m ? 1.036 : 1.01, cabs: o.panes.filter(a => a.role === 'cab').map(a => d && a.z < 0 ? { z: -8.59, w: .66 } : a), cabH: m ? 1.036 : 1.01 });
     s.doorY = p.base + (s.doorH - .044) / 2; s.front = p.cab ? d ? 7.42 : m ? 9.05 : 6.62 : L - .12; s.back = d ? -7.42 : -L + .12; s.round = m ? .08 : .06; s.arc = [p.roof - .6, p.roof + .03]; s.low = .8;
   }
+  if (p.sit) Object.assign(s, { empty: true, open: true, loco: false, hood: null, cabs: [], crews: null, doors: [], glass: [{ z: 0, w: 5 }], cy: p.floor + .95, ch: 1.2, low: p.floor }); // 四面敞開的客車
   s.skin = p.width / 2 - .03; s.base = p.base; if (p.round) s.round = p.round;
   // 車門、駕駛室側窗的玻璃：左右兩側的貼圖互為鏡像，單片的取兩邊都有的範圍
   const cut = (list, w, h, y, panes) => { const out = []; let lo = 0, hi = 0; for (const [a, b, t, d] of panes) { lo = y + h * (.5 - d); hi = y + h * (.5 - t); for (const c of list) { const A = (a - .5) * (w ?? c.w), B = (b - .5) * (w ?? c.w), l = Math.max(A, -B), g = Math.min(B, -A); if (panes.length > 1) out.push([c.z + A, c.z + B]); else out.push([c.z + l, c.z + g]); } } return { spans: out, lo, hi }; };

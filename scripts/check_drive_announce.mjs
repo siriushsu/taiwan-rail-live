@@ -1,4 +1,4 @@
-// 開列車的車內廣播（drive/audio/announce.js）：不開瀏覽器，用真的線路、真的行駛規則與假的喇叭把 82 個方向從頭開到尾，約兩三分鐘。
+// 開列車的車內廣播（drive/audio/announce.js）：不開瀏覽器，用真的線路、真的行駛規則與假的喇叭把 84 個方向從頭開到尾，約兩三分鐘。
 // 用法：node scripts/check_drive_announce.mjs [路線方向] [--log]   全過離開碼 0。ANNOUNCE=<檔> 換一份站名資料
 // 看：每次離站、到站各報一輪，順序對、不重疊，停妥前講完，到站那輪沒有「下一站」的錄音，通過的站不報，最短的站間也有國語。
 import fs from 'node:fs';
@@ -84,7 +84,7 @@ async function trip(where, id, vehicle, options, { hand = 'standard', langs = DE
     const mine = player.said.slice(at).filter((x) => x.at < call.doors + 0.5), at0 = at, name = `${where} ${legs[call.k].to}`;
     at += mine.length;
     Object.assign(call, { next: mine.filter((x) => kindOf(x) === 'next'), soon: mine.filter((x) => kindOf(x) === 'soon'), name, first: at0 === 0 });
-    const code = book.lines[legs[call.k].dirId][legs[call.k].legIndex + 1], own = book.stations[code] ?? {};
+    const code = book.lines[legs[call.k].dirId]?.[legs[call.k].legIndex + 1], own = book.stations[code] ?? {};
     const can = (kind) => LANGS.filter((lang) => langs.includes(lang) && wording(book, code, lang, kind).length);
     for (const kind of ['next', 'soon']) {
       const list = call[kind], want = can(kind);

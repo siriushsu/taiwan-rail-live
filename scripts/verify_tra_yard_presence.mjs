@@ -7,11 +7,13 @@ import fs from 'node:fs';
 import {open, journey, trio, data, slice, REACH} from './check_drive_platforms.mjs';
 
 const {stations} = JSON.parse(fs.readFileSync(new URL('fixtures/tra-yard-osm-1231.json', import.meta.url), 'utf8'));
-const LINES = {5070: ['tra-pingtung'], 7000: ['tra-north-link', 'tra-taitung']};
+const LINES = {5070: ['tra-pingtung'], 7000: ['tra-north-link', 'tra-taitung'], '0950': ['tra-west-north'], 2240: ['tra-coast'], 2250: ['tra-coast'], 4340: ['tra-west-south'], 5050: ['tra-pingtung'], 5060: ['tra-pingtung'], 6000: ['tra-taitung'], 7060: ['tra-north-link']};
+const WIDE = 124;   // 離本線更遠的場線沒有補，站外補到 1 公里
+const HAND = new Set(['7000', '5070']);   // 逐股手工對過的兩站。其餘照當地鋼軌平移過，跟圖資最多差兩公尺多
 const wanted = process.argv.slice(2), FAR = 1100;
 const NEAR = 2, GAP = 20;   // 鋼軌離圖資 2 m 以上算沒有，連續 20 m 才算缺（岔尖位置差幾公尺不算）
-// 車包把岔尖平滑到約 20 m 外，股道有接上
-const SMOOTHED = new Set(['tra-north-link-b/371904218']);
+// 前者：車包把岔尖平滑到約 20 m 外，股道有接上。後者：臺東西側場線手工畫過，位置差四公尺多
+const SMOOTHED = new Set(['tra-north-link-b/371904218', 'tra-taitung-a/598401988']);
 
 // TWD97 二度分帶（中央經線 121）
 function plane([lon, lat]) {
@@ -64,10 +66,10 @@ for (const [code, ways] of Object.entries(stations)) {
               const a = line[k - 1], b = line[k + 1], L = Math.hypot(b[1] - a[1], b[2] - a[2]), ux = (b[1] - a[1]) / L, uy = (b[2] - a[2]) / L;
               const x = line[k][0] + (E - line[k][1]) * ux + (N - line[k][2]) * uy, d = (E - line[k][1]) * uy - (N - line[k][2]) * ux;
               const bands = Math.abs(x) <= 999 && cuts.get(2 * Math.round(x / 2));
-              if (!bands) { close(); continue; }
+              if (!bands || !HAND.has(code) && (Math.abs(d) > WIDE || Math.abs(x) > 950)) { close(); continue; }
               const off = Math.max(...[-.57, .57].map(r => Math.min(99, ...bands.map(([l, h]) => Math.max(0, l - d - r, d + r - h)))));
               seen++; points++;
-              if (off < NEAR) close(); else if (run) run[1] = x; else run = [x, x, d];
+              if (off < (HAND.has(code) ? NEAR : 3)) close(); else if (run) run[1] = x; else run = [x, x, d];
             }
             close();
           }

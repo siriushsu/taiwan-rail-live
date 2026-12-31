@@ -4,10 +4,12 @@
   'use strict';
   const w = window;
   const HALF = 35;                       // 編組 70 公尺的一半：機車 10＋客車 5×12
+  const SUGAR = 14.5;                    // 糖鐵：機車 6＋觀光客車 4×5.6
   const PAST = 15;                       // 分道：列車中央要超過站點幾公尺，車尾才離開道岔
   const REACH = HALF + 2;                // 月台從站點往前後各伸多遠
   const EDGE = 1.18;                     // 月台邊離軌道中心，車寬 2.1 公尺，縫約 13 公分
   const fork = name => /^第[一二]分道$/.test(name);
+  const half = id => /^tsc-/.test(id) ? SUGAR : HALF;
   const stations = id => w.catalog.find(l => l.id === id).stations;
   // 列車中央停在站點前方幾公尺。分道是每條線的頭或尾，出發時方向反過來
   const middle = (id, k) => fork(stations(id)[k].name) ? k ? PAST : -PAST : 0;
@@ -21,7 +23,7 @@
   const stepHead = +q.get('forestHead') > 15 && +q.get('forestHead') <= 35 ? +q.get('forestHead') : 34.075;
   w.stop90 = {
     fit,
-    at: (id, k, pushed = back(id)) => /^(獨立山|多林|十字路)$/.test(stations(id)[k].name) ? stepHead : middle(id, k) + (pushed ? -HALF : HALF),
+    at: (id, k, pushed = back(id)) => /^(獨立山|多林|十字路)$/.test(stations(id)[k].name) ? stepHead : middle(id, k) + (pushed ? -half(id) : half(id)),
     // 其他列車（對向車、同向車）的最前端停在哪裡
     stopFor: (id, k, len) => middle(id, k) + len / 2,
     index: (id, name) => stations(id).findIndex(s => s.name.replace(/臺/g, '台') === name.replace(/臺/g, '台')),

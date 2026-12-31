@@ -17,7 +17,7 @@ const ROOT = new URL('../../', import.meta.url);
 // ── 遊戲設定（沒有官方出處） ─────────────────────────────
 // 排時刻用的開法：全出力、軔機用六成五（跟煞車導引同一條線）、整段再寬 3%、起步與對標另加 4 秒
 const DRIVER = { power: 1, steam: 0.7, brake: 0.65, margin: 1.03, settle: 4 };   // 蒸汽全開會空轉
-const DWELL = { tra: 30, thsr: 60, afr: 60 };   // 最短停站秒：晚了就縮到這麼短，自由行駛也停這麼久
+const DWELL = { tra: 30, thsr: 60, afr: 60, tsc: 60 };   // 最短停站秒：晚了就縮到這麼短，自由行駛也停這麼久
 const METRO_DWELL = 20;
 const TURN = 60;                                // 林鐵分道換向秒
 // 捷運輕軌兩站之間沒有官方秒數時，用這個速度（km/h）估
@@ -26,7 +26,7 @@ const CRUISE = { 'krtc-C': 50, krtc: 80, tymc: 90, tmrt: 70, ntdlrt: 50, ntalrt:
 const FLEET = {
   'mrt-BR': 'wenhu', 'mrt-R': 'c381', 'mrt-G': 'c381', 'mrt-BL': 'c321', 'mrt-Y': 'y100', mrt: 'c371',
   'krtc-C': 'caf', krtc: 'kaohsiung', tymc: 'airportlocal', tmrt: 'taichung', ntdlrt: 'danhai', ntalrt: 'ankeng',
-  sanying: 'sanying', thsr: '700t', afr: 'dl45', tra: 'emu800',
+  sanying: 'sanying', thsr: '700t', afr: 'dl45', tsc: 'tschitachi', tra: 'emu800',
 };
 const EXPRESS = 'airportexpress';
 // 這幾個系統的官方資料只到發車的幾點幾分，連站間行駛秒數都沒有：到站時刻是估的
@@ -52,6 +52,7 @@ const TYPES = {
   神木線: ['神木線', 'Sacred Tree Line', '神木線', '선무선'],
   沼平線: ['沼平線', 'Zhaoping Line', '沼平線', '자오핑선'],
   祝山線: ['祝山觀日列車', 'Zhushan Sunrise Train', '祝山日の出列車', '주산 일출 열차'],
+  五分車: ['五分車', 'Sugar train', '五分車', '사탕수수 열차'],
 };
 
 // ── 讀檔 ─────────────────────────────────────────────
@@ -164,6 +165,13 @@ const TRIPS = {
     return trips;
   },
 
+  // 糖鐵只有假日有班，沒有官方車次。沒開進車窗的園區整班不列
+  async tsc(date) {
+    const [data, net] = await Promise.all([json('data/tsc_schedule_dense.json'), network()]);
+    return data.dates[nearestDay(Object.keys(data.dates), date)].map(k => data.trains[k])
+      .map(t => ({ id: `tsc-${t.train}`, no: '', type: TYPES[t.typeName] ?? t.typeName, vehicleId: FLEET.tsc, legs: byNames(net, 'tsc', t.stops) }));
+  },
+
   // 指定日期 → 今天 → 隨站附的快照，跟地圖同一套退路
   async thsr(date) {
     const data = await json(`api/thsr-schedule?date=${date}`).catch(() => json('api/thsr-schedule')).catch(() => json('data/thsr_schedule_dense.json'));
@@ -261,6 +269,9 @@ export async function listServices({ dirId, date }) {
   }).sort((x, y) => x.dep - y.dep);
 }
 
+/** 這班車在這條線上能上車開的停靠站（站序），原本的起點在內 */
+export const startsOf = ({ legs, fromStop }, dirId) => legs.filter((l, i) => l.dirId === dirId && (l.legIndex === fromStop || l.legIndex > fromStop && legs[i - 1]?.stops)).map(l => l.legIndex);
+
 // ── 跑得到的時間 ────────────────────────────────────────
 // 拿遊戲的物理量這輛車：平直軌道上每 1 m/s 一格，加得起來多少、軔得下來多少（m/s²）
 const paces = new Map();
@@ -353,8 +364,8 @@ const capped = (at, ds, cap) => { let t = 0; return at.map((x, i) => t += Math.m
 async function retime(legs, vehicle, start) {
   const system = systemOf(legs[0].dirId), grain = system === 'tra' ? 30 : 60;   // 官方時刻的最小刻度
   const ids = [...new Set(legs.map(l => l.dirId))], loaded = await Promise.all(ids.map(id => loadTrack(id, { vehicle })));
-  const steam = vehicle.kind === 'steam', train = (steam || system === 'afr') && createTrain(vehicle), pace = paceOf(vehicle), cells = legs.map(l => cellsOf(loaded[ids.indexOf(l.dirId)], l.legIndex, vehicle));
-  const free = legs[0].dep === undefined, margin = steam && system !== 'afr' ? 1.04 : DRIVER.margin, settle = DRIVER.settle + vehicle.brake.buildS, rest = DWELL[system] ?? METRO_DWELL;
+  const steam = vehicle.kind === 'steam', forest = system === 'afr' || system === 'tsc', train = (steam || forest) && createTrain(vehicle), pace = paceOf(vehicle), cells = legs.map(l => cellsOf(loaded[ids.indexOf(l.dirId)], l.legIndex, vehicle));
+  const free = legs[0].dep === undefined, margin = steam && !forest ? 1.04 : DRIVER.margin, settle = DRIVER.settle + vehicle.brake.buildS, rest = DWELL[system] ?? METRO_DWELL;
   const out = [];
   let t = start;
   for (let i = 0; i < legs.length;) {

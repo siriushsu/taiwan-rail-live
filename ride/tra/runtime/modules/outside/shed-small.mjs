@@ -2,6 +2,7 @@
 // 騰雲號的長寬高與動輪徑照公開諸元；Shay 的輪徑、鍋爐徑照原廠資料；Shay 與 346 的車長查不到公開數字，照實車照片的比例量。不畫公司標誌。
 import { tools, frameGeo, DECAL, sides, PAINT, IRON, SOOT, STEEL } from './shed-kit.mjs';
 import { finish, alishan } from './dl39.mjs';
+import { openCar } from './shed-sugar.mjs';
 import { decals, plate, wheelset, motion, driveFrame } from './shed-steam.mjs';
 const { PI, sin, cos, min, max, abs } = Math, TAU = PI * 2, BLACK = '#1d1f21', IRONY = '#2a2e31', RED = '#c8321f', BRASS = '#b58a3c', COAL = '#141618';
 const dome = (r, h) => [[r + .05, 0], [r, .06], [r, h - r * .85], ...Array.from({ length: 5 }, (_, i) => { const q = PI / 2 * (i + 1) / 5; return [r * cos(q), h - r * .85 + r * .85 * sin(q)]; })];
@@ -102,4 +103,4 @@ const rodGear = (id, S, key) => { const mid = (S.drive[0] + S.drive.at(-1)) / 2,
 const tengyun = { ...base, lengthM: 6.477, bodyLengthM: 2 * TY.L, width: 2.184, roof: TY.cab.hi, height: 3.46, chimney: [0, 3.42, 1.62, .3], build: wrap(tengyunNear, tengyunFar, [1.35, 3.8, 3.5]), hood: hoodOf(TY, tySide, tyEnds), no: TY.no, mask: decals(TY.no), gear: rodGear('tengyun', TY), cast: [[.7, 2.8, 1.04, .5, 2.2], [TY.cab.z, TY.cab.d, 2, .5, 2.86], [0, 2 * TY.L, 2.1, .4, 1.02]], splash: (m, length) => [m - TY.cab.z - .75, m - TY.cab.z + .75, length, 2.2, 2.86], tag: { x: 1.02, y: 1.42, z: -1.62, wide: 1.3 } };
 const sugar = { ...base, lengthM: 7, bodyLengthM: 2 * TS.L, width: 1.98, roof: TS.cab.hi, height: 3.1, chimney: [0, 3.08, 1.72, .2], build: wrap(sugarNear, sugarFar, [1.3, 3.5, 3.8]), hood: hoodOf(TS, tsSide, tsEnds), no: TS.no, mask: decals(TS.no), gear: rodGear('tsc346', TS), cast: [[.6, 3.4, 1.9, .5, 2.1], [TS.cab.z, TS.cab.d, 1.9, .5, 2.62], [0, 2 * TS.L, 1.9, .4, .95]], splash: (m, length) => [m - TS.cab.z - .65, m - TS.cab.z + .65, length, 2.1, 2.62], tag: { x: .96, y: 1.4, z: -.45, wide: 1.5 } };
 const shay = { ...base, lengthM: 9, bodyLengthM: 2 * SH.L, width: 2.24, roof: SH.cab.hi, height: 3.42, chimney: [BX, 3.4, 3.12, .24], build: wrap(shayNear, shayFar, [1.4, 3.8, 5]), hood: hoodOf(SH, shSide, shEnds, []), no: SH.no, mask: decals(SH.no), gear: { key: 'shay31', z: [SH.z, -SH.z], R: SH.R, axle: SH.half * 2, rail: .762, wheels: [1, -1], wheel: gearWheel, make: gearTruck }, cast: [[1.6, 4.4, 1.2, .5, 2.5], [SH.cab.z, SH.cab.d, 2, .5, 2.92], [-3.32, 1.5, 1.9, .5, 2.66], [0, 2 * SH.L, 1.9, .4, 1.08]], splash: (m, length) => [m - SH.cab.z - .9, m - SH.cab.z + .9, length, 2.5, 2.92], tag: { x: .96, y: 1.95, z: -3.32, wide: 1.2 } };
-export const smalls = { tengyun: p => p.i ? {} : tengyun, tsc346: p => p.i ? alishan(p) : sugar, shay31: p => p.i ? alishan(p) : shay };
+export const smalls = { tengyun: p => p.i ? {} : tengyun, tsc346: p => p.i ? openCar : sugar, shay31: p => p.i ? alishan(p) : shay };

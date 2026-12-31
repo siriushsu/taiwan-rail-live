@@ -245,7 +245,7 @@
     guide.list.forEach((item,i)=>{
       const b=el('button','rx-recommend'), copy=el('span','rx-copy');
       b.dataset.route=item.key;
-      b.style.setProperty('--rx-color',({tra_sched:'#4281a3',thsr_sched:'#e47731',afr_sched:'#c43535',mrt:'#258572'})[item.sys]||'#9363a5');
+      b.style.setProperty('--rx-color',({tra_sched:'#4281a3',thsr_sched:'#e47731',afr_sched:'#c43535',tsc_sched:'#B07A2E',mrt:'#258572'})[item.sys]||'#9363a5');
       copy.append(el('span','rx-route',`${item.lineName} · ${item.title}`),
         el('b','',`${stationName(item.from,item.sys)} → ${stationName(item.to,item.sys)}`),
         el('span','rx-reason',item.reason));

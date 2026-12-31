@@ -23,7 +23,7 @@ export function fit(key, kit, shapes, mids) {
   const t = SEATS[kit.seats || key] || SEATS['e200-chukuang'], tram = t.kind === 'tram', rows = kit.rows = kit.seat === 'recline', total = shapes.reduce((a, s) => a + s.p.lengthM, 0);
   const dd = t.seats.map(s => s[1]), mid = tram ? avg([Math.min(...t.doors), Math.max(...t.doors)]) : t.doors.length > 1 && !rows ? avg([Math.min(...t.doors), Math.max(...t.doors)]) : (Math.min(...dd) + Math.max(...dd)) / 2;
   return shapes.map((s, i) => {
-    const f = kit.own ? s.m : s.f * s.m, F = s.base, L = { i, s, t, f, F, key, seats: [], who: [], tram }; if (s.empty) return Object.assign(L, { empty: true, loco: !!s.loco, W: s.skin - .06, C: s.p.roof - .42, A: s.back, B: s.front, F: s.p.floor + .3 });
+    const f = kit.own ? s.m : s.f * s.m, F = s.base, L = { i, s, t, f, F, key, seats: [], who: [], tram }; if (s.open) return Object.assign(L, { empty: true, open: true, W: s.skin, F: s.p.floor, C: s.p.roof, A: -2.5, B: 2.5, seats: s.p.sit.map(([x, z]) => ({ x, z, y: s.p.sitY, rise: 0, yaw: 0, wall: false })), straps: [] }); if (s.empty) return Object.assign(L, { empty: true, loco: !!s.loco, W: s.skin - .06, C: s.p.roof - .42, A: s.back, B: s.front, F: s.p.floor + .3 });
     L.W = Math.min(t.W, s.skin - .06); L.C = F + Math.min(t.H, s.p.roof - F - .13); L.A = s.back; L.B = kit.free && s.p.cab ? s.r - .05 : s.front;
     L.wide = widthOf(s.p); L.Y1 = L.C - .1; while (L.Y1 > F + 1.2 && L.wide(L.Y1) < L.W) L.Y1 -= .02; if (kit.tour) L.Y1 = Math.min(L.Y1, F + 1.78); // 直牆到這個高度，再往上順著車頂內縮
     const kx = L.W / t.W, face = q => [0, Math.PI, Math.PI / 2, -Math.PI / 2][q], put = (k, z) => { const [x, , q, h, rise] = t.seats[k % 1000]; L.seats.push({ k, x: -x * f * kx, z, y: h, rise, yaw: q.length ? Math.atan2(-q[0] * f, q[1] * f) : q < 2 ? face(q) + (f > 0 ? 0 : Math.PI) : -f * face(q), wall: q.length ? Math.abs(q[0]) > .5 : q > 1 }); };
@@ -100,7 +100,7 @@ function chair(b, L, s, kit, w, n) {
 
 // ── 車廂的殼 ──
 function* shell(T, L, kit, seed, front) {
-  const b = new Bag(), { s, F, C, W, A, B } = L; if (L.loco) { loco(b, L, kit, front); return b.geometry(T); }
+  const b = new Bag(), { s, F, C, W, A, B } = L; if (L.loco) { loco(b, L, kit, front); return b.geometry(T); } if (L.open) { b.quad([-.01, F, -.01], [.01, F, -.01], [.01, F, .01], [-.01, F, .01], '#8a6239', 0, [0, 1, 0]); return b.geometry(T); }
   const hole = [], deep = s.skin, metro = !kit.rows, top = s.cy + s.ch / 2;
   for (const [k, g] of s.glass.entries()) hole.push([g.z, g.w / 2 - .03, s.cy - s.ch / 2 + .04, top - .04, k]); for (const o of s.tall || []) hole.push([o.z, o.w / 2 - .03, o.y - o.h / 2 + .04, o.y + o.h / 2 - .04, 0]); for (const z of s.doors) hole.push([z, s.dw / 2 - .02, F, Math.min(C - .12, F + s.doorH), -1]); hole.sort((a, c) => a[0] - c[0]);
   const sill = s.cy - s.ch / 2 - .04;
@@ -177,7 +177,7 @@ const SHELL2 = { v: swap(SHELL.v, [['projectionMatrix*viewMatrix*w', 'projection
 // 車身材質畫遠處車廂用的座位表。wear(who) 是這個人的上衣顏色
 function chart(T, plans, kit, wear) {
   // 車身材質畫遠處車廂用的座位表：一格一個座位，rgb 上衣、a 有沒有人與髮色
-  const N = 256, seats = new Uint8Array(N * 16 * 4), bays = Array.from({ length: 16 }, () => new T.Vector4(0, 1, 0, 1)), table = new T.DataTexture(seats, N, 16), live0 = plans.find(L => !L.empty);
+  const N = 256, seats = new Uint8Array(N * 16 * 4), bays = Array.from({ length: 16 }, () => new T.Vector4(0, 1, 0, 1)), table = new T.DataTexture(seats, N, 16), live0 = plans.find(L => !L.empty || L.open);
   const cols = kit.rows ? [...new Set(live0.seats.map(s => +s.x.toFixed(2)))].sort((a, b) => a - b).slice(0, 5) : (() => { const x = Math.max(...plans.flatMap(L => L.seats || []).map(s => Math.abs(s.x))); return [-x, x, -.3, .3]; })();
   const mirror = cols.every(x => cols.some(y => Math.abs(x + y) < .03)); // 左右座位數不同的車，尾車的排列是反的，遠處看不出來
   function mark(i) {
@@ -196,14 +196,14 @@ export function createCrowd(T, key, kit, shapes, mids, seed) {
 
 export async function createCabin({ T, key, kit, shapes, mids, uniforms: U, holes, seed, lite, front }) {
   const rnd = rng(seed), plans = fit(key, kit, shapes, mids), [folks, desk] = await Promise.all([createFolks(T, lite), loadCab(key)]), sec = () => window.trip23?.feed?.at?.() ?? window.RideEnv?.state?.offset ?? 36000, kind = SEATS[kit.seats || key]?.kind || 'end';
-  for (const L of plans) { L.desk = desk; if (!L.empty) fill(L, kit, rnd); }
+  for (const L of plans) { L.desk = desk; if (!L.empty || L.open) fill(L, kit, rnd); }
   const { table, bays, cols, mirror, mark } = chart(T, plans, kit, w => folks.wearOf(w.cast, w.look).top);
-  const live0 = plans.find(L => !L.empty); for (const i of plans.keys()) mark(i);
+  const live0 = plans.find(L => !L.empty || L.open); for (const i of plans.keys()) mark(i);
   const crewIn = i => plans[0].tram || i === (plans.length > 1 ? kit.room ?? ROOM : 0);
   let manned = true;
   function crowd(i) {
-    const L = plans[i], driver = manned && L.cab?.driver && i === 0 ? { cast: 4, look: 37, wear: { top: '#34425f', bottom: '#23262c' }, kind: 'plain', driver: true, side: 0, turn: 0, ...L.cab.driver, f: 1, seat: .45 } : null; if (L.empty) return driver ? [driver] : [];
-    if (crewIn(i)) { const c = window.riders9, now = c?.now?.cabin, list = c?.aboard?.().length ? [...c.now.list].filter(O => Math.abs(O.x) < 1.5).map(O => ({ cast: (c.now.people[O.pid].cast ?? O.pid) % 20, look: O.look >>> 0, x: O.x, d: O.d, q: O.q, a: O.a, grip: O.hold > .5 ? O.grip : null })) : null; if (list?.length && now?.id === key) { const next = board(L, list, now), sig = a => a.seats.map(s => s.who?.look ?? '').join() + a.up.map(u => u.who.look + ':' + u.z.toFixed(1)).join(); if (sig(next) !== sig(L)) { Object.assign(L, next); mark(i); } } }
+    const L = plans[i], driver = manned && L.cab?.driver && i === 0 ? { cast: 4, look: 37, wear: { top: '#34425f', bottom: '#23262c' }, kind: 'plain', driver: true, side: 0, turn: 0, ...L.cab.driver, f: 1, seat: .45 } : null; if (L.empty && !L.open) return driver ? [driver] : [];
+    if (crewIn(i) && !L.open) { const c = window.riders9, now = c?.now?.cabin, list = c?.aboard?.().length ? [...c.now.list].filter(O => Math.abs(O.x) < 1.5).map(O => ({ cast: (c.now.people[O.pid].cast ?? O.pid) % 20, look: O.look >>> 0, x: O.x, d: O.d, q: O.q, a: O.a, grip: O.hold > .5 ? O.grip : null })) : null; if (list?.length && now?.id === key) { const next = board(L, list, now), sig = a => a.seats.map(s => s.who?.look ?? '').join() + a.up.map(u => u.who.look + ':' + u.z.toFixed(1)).join(); if (sig(next) !== sig(L)) { Object.assign(L, next); mark(i); } } }
     // 緊貼車端牆的位子不坐人，腿會伸到牆外
     const out = L.seats.filter(s => s.who && (kit.rows || L.tram || s.z > L.A + .36 && s.z < L.B - .36)).map(s => { const mood = moodAt(s.who.look, sec(), kind), near = L.W - Math.abs(s.x) < .5 && !s.wall; return { ...s.who, wear: folks.wearOf(s.who.cast, s.who.look), kind: mood, side: near ? Math.sign(s.x) * (Math.cos(s.yaw) > 0 ? 1 : -1) : 0, yaw: s.yaw, turn: (s.who.look % 97 / 97 - .5) * .1, x: s.x - (s.wall ? Math.sign(s.x) * clamp(.365 - L.W + Math.abs(s.x), 0, .07) : 0), y: L.F, z: s.z, f: 1, seat: s.y }; }); // 靠牆的椅子淺，人往前坐，背才不會從椅背後面穿出來
     for (const u of L.up) { const S = Math.sin(u.yaw), C = Math.cos(u.yaw), g = u.grip, X = g ? g.x - u.x : 0, Z = g ? g.z - u.z : 0, near = g && Math.hypot(X, Z) < .55; out.push({ ...u.who, wear: folks.wearOf(u.who.cast, u.who.look), kind: 'phone', stand: true, grip: near ? [X * C - Z * S, g.h, X * S + Z * C] : null, side: 0, yaw: u.yaw, turn: 0, x: u.x, y: L.F, z: u.z, f: 1, seat: 0 }); }
@@ -227,7 +227,7 @@ export async function createCabin({ T, key, kit, shapes, mids, uniforms: U, hole
   function room(i) { const steps = make(i); let s; do s = steps.next(); while (!s.done); return s.value; }
   return { plans, table, bays, cols, rooms, crowd, box: [live0.F, live0.C, live0.W],
     frame(root, near, objects, eye) {
-      const want = plans[0].tram ? [...plans.keys()] : near.filter(i => !plans[i].empty || plans[i].loco).slice(0, lite ? 2 : 3), now = performance.now();
+      const want = plans[0].tram ? [...plans.keys()] : near.filter(i => !plans[i].empty || plans[i].loco || plans[i].open).slice(0, lite ? 2 : 3), now = performance.now();
       // 手機上明顯較遠的那一節用畫在玻璃上的簡化版
       if (lite && want.length === 2 && !plans[0].tram) { const [near, far] = want.map(i => away(i, objects[i].matrixWorld, eye)); second = far < Math.max(13, near + 8) + (second ? 2 : 0); if (!second) want.pop(); }
       for (const i of want) if (!rooms.has(i)) { room(i); break; }
@@ -240,7 +240,7 @@ export async function createCabin({ T, key, kit, shapes, mids, uniforms: U, hole
     },
     // 整趟都是同一列車：切到車外以前先把車頭這幾節蓋好，一小步一小步做，切過去那一格才不會停住
     *ahead() {
-      for (const i of plans[0].tram ? plans.keys() : [...plans.keys()].filter(i => !plans[i].empty || plans[i].loco).slice(0, lite ? 2 : 3)) {
+      for (const i of plans[0].tram ? plans.keys() : [...plans.keys()].filter(i => !plans[i].empty || plans[i].loco || plans[i].open).slice(0, lite ? 2 : 3)) {
         const r = rooms.get(i) || (yield* make(i));
         while (r.job) { r.step(4); yield; }
       }

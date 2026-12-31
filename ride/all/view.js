@@ -117,13 +117,16 @@
     label.id = 'fleetLabel';
     document.getElementById('choose').after(label);
 
+    const forest = /^(afr|tsc)-/.test(line); // 糖鐵跟林鐵走同一套行程與車內資訊
     // 全線沿用同一份動捕和人物模型，在車包建立乘客前載入。
     await Promise.all([script('../../runtime/modules/people/cast.js'), script('book/' + line + '.js'),
       ...['near', 'calm'].map(name => import(`../runtime/modules/motion/${name}.js`).catch(e => console.warn(e))), // near：蓋第一塊場景就用得到，等車包自己載會太晚；calm：背後備車時切小塊做
       script('modules/ground/trees.js').catch(e => console.warn(e)),
       ...(line.startsWith('afr-') ? [script('../../runtime/modules/ground/forest-alishan.js').catch(e => console.warn(e))] : []), ...route.preload.map(src => script(src.replace('{line}', line)))]);
     await script('../../runtime/modules/rivers/river93.js').catch(e => console.warn(e)); // 要排在山坡（slopes.js）後面
-    if (line.startsWith('afr-')) await script('modules/stopping/afr-berth.js');
+    // 機廠、尾軌與別條線的股道。要排在 b90（建築）與渡線後面、車包前面
+    await script('../../runtime/modules/yards/yards.js').then(() => RideYards.has(line) && script(`../../runtime/modules/yards/data/${line}.js`)).catch(e => console.warn(e));
+    if (forest) await script('modules/stopping/afr-berth.js');
     // 高鐵、機捷與淡海輕軌的通過站仍會切換站間，僅保留本班實際停靠站的到站預告。
     const book = window.rideVoice50?.rides[line], all = book?.announce, depart = book?.depart;
     function announce(q) {
@@ -140,7 +143,6 @@
     announce(q);
     // 從月台上車後同一頁接著開：停哪幾站換成坐上的那一班（見 modules/seat/seat.js 的 serve）
     window.rideService = q => { if (window.rideStops) window.rideStops = calls(selected,q); announce(q); };
-    const forest = line.startsWith('afr-');
     let boarding;
     if (forest) {
       const trip = await import('./runtime/trip/c15m-ride.mjs');
@@ -149,6 +151,13 @@
     if (q.has('drive')) {
       await script('../../runtime/modules/drive/drive.js');
       whereabouts().catch(e => console.warn(e));
+    }
+    // 糖鐵的機車另外做了駕駛室，跟開列車同一間，坐車時也用它
+    else if (line.startsWith('tsc-')) {
+      window.DriveCabFiles = ['base', 'steam', 'sugar'];
+      await script('../../runtime/modules/drive/cab-parts.js').then(() => script('../../runtime/modules/drive/cab-kit.js')).catch(e => console.warn(e));
+      const {sugarStock} = await import('./runtime/trip/sugar.mjs');
+      await window.DriveCab?.use(sugarStock(line).body, 1.6);
     }
     await boarding;
     await (window.RideDrive?.pack ?? script)('../packs/' + route.pack + '.js');

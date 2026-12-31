@@ -54,6 +54,8 @@
       ...route.preload.map(src => script(src.replace('{line}', line)))
     ]);
     await script('modules/people/cast.js');
+    // 機廠、尾軌與別條線的股道。要排在 b90（建築）與渡線後面、車包前面
+    await script('modules/yards/yards.js').then(() => RideYards.has(line) && script(`modules/yards/data/${line}.js`)).catch(e => console.warn(e));
     await script('modules/rivers/river93.js').catch(e => console.warn(e)); // 要排在山坡（slopes.js）後面
     if (q.has('drive')) await script('modules/drive/drive.js');
     await (window.RideDrive?.pack ?? script)('../packs/' + route.pack + '.js');

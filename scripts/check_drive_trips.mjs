@@ -1,5 +1,5 @@
 // 開列車：不開瀏覽器，讓自動駕駛把每個方向、每款車各跑一趟，看能不能從頭開到尾。
-// 用法：node scripts/check_drive_trips.mjs            82 個方向各開三站、每款車各開一趟
+// 用法：node scripts/check_drive_trips.mjs            84 個方向各開三站、每款車各開一趟
 //       node scripts/check_drive_trips.mjs --full     每個方向從頭開到尾
 //       node scripts/check_drive_trips.mjs tra-yilan-a [車種 id] [--full] [--log]
 //       node scripts/check_drive_trips.mjs --service   每個方向挑三班真的列車，照班表開到終點（會跨線）
@@ -37,6 +37,7 @@ const [{ placeAt }, { tm2 }] = await Promise.all([load('core/weather.js'), impor
 
 const args = process.argv.slice(2), has = (x) => args.includes(x), [only, car] = args.filter((x, i) => !/^--|\//.test(x) && !/^--(days|seed)$/.test(args[i - 1]) && !(args[i - 1] === '--fast' && x > 0));
 const MAIN = path.resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url);   // 排題目的腳本借 ride 去試開，不跑下面的清單
+const dayOf = (id) => (id.startsWith('tsc-') ? '2027-01-02' : DATE);   // 糖鐵只有例假日開
 const DT = 1 / 20, DATE = '2026-12-24', NOVICE = has('--casual') || has('--guided') || has('--takeover'), OWN = has('--own'), TOLD = has('--told');
 const WET = has('--rain') ? 1 : 0;                      // --rain：沒指定天氣的都當大雨開
 const dirIds = fs.readdirSync(path.join(ROOT, 'drive/data/track')).filter((f) => f !== 'index.json').map((f) => f.slice(0, -5));
@@ -319,7 +320,7 @@ async function fromMap(id, all) {
     if (!l) continue;
     const mean = size(l) / (l.arr - l.dep) * 3.6, kmh = name === '停站' ? 0 : name === '剛離站' ? 12 : name === '快到站' ? Math.max(40, mean) : mean, [lon, lat] = point(stations[l.legIndex].s + part * size(l));
     const q = new URLSearchParams({ line: id, stop: l.legIndex, sec: l.dep + (l.arr - l.dep) * part, no: s.no ?? '', from: 'map', at: `${lon.toFixed(6)},${lat.toFixed(6)}`, f: Math.min(1, part + (name === '站間' ? 420 / size(l) : 0.03)).toFixed(4), ...(kmh ? { kmh: Math.round(kmh) } : { halt: 1 }) });
-    const taken = await takeover(q, { date: DATE }), next = s.legs[l.k + 1], first = taken && taken.service.legs.find((x) => x.dirId === taken.dirId && x.legIndex === taken.fromStop);
+    const taken = await takeover(q, { date: dayOf(id) }), next = s.legs[l.k + 1], first = taken && taken.service.legs.find((x) => x.dirId === taken.dirId && x.legIndex === taken.fromStop);
     let begin = null;
     const check = () => {
       if (name === '停站') return !next ? taken.jump !== 'last' && '停在終點沒有退回一點' : first?.from !== l.to ? `停在 ${l.to}，卻從 ${first?.from} 開始` : taken.jump ? `不該跳（${taken.jump}）` : l.stops && taken.midway ? '停站的車接成行駛中' : null;
@@ -352,12 +353,12 @@ if (!MAIN) { /* 只借 ride */ } else if (only && !has('--takeover')) {
   for (const lesson of LESSONS) jobs.push([lesson.config.dirId, byId(lesson.config.vehicleId), { lesson }]);
 } else if (has('--takeover')) {
   for (const id of only ? [only] : dirIds) {
-    const all = await listServices({ dirId: id, date: DATE });
+    const all = await listServices({ dirId: id, date: dayOf(id) });
     for (const [share, at] of [[0.2, 0.3], [0.5, 0.75], [0.8, 0.5]]) {
       const s = all[Math.floor(all.length * share)], mine = s?.legs.filter((l) => l.dirId === id) ?? [], l = mine[Math.floor(mine.length * at)];
       // 三班車分別當成：只知道時刻、在站間照著時刻表的速度跑、剛離站
       const track = l && share > 0.2 && (await loadTrack(id, { vehicle: byId(s.vehicleId) ?? usual(id) })).legs[l.legIndex], seen = track && (share > 0.5 ? { s: track.stopA + Math.min(120, track.length / 4), v: 38 } : { s: track.stopA + (track.stopB - track.stopA) * at, v: 60 });
-      const taken = l && await takeover(new URLSearchParams({ line: id, stop: l.legIndex, sec: l.dep + (l.arr - l.dep) * (share > 0.5 ? 0.05 : at) }), { date: DATE, seen: seen || null });
+      const taken = l && await takeover(new URLSearchParams({ line: id, stop: l.legIndex, sec: l.dep + (l.arr - l.dep) * (share > 0.5 ? 0.05 : at) }), { date: dayOf(id), seen: seen || null });
       if (taken) jobs.push([id, byId(taken.vehicleId) ?? usual(id), { taken, service: s }]);
       else { console.log(`✗ ${id} 第 ${l?.legIndex} 段接不起來`); process.exitCode = 1; }
     }
@@ -365,7 +366,7 @@ if (!MAIN) { /* 只借 ride */ } else if (only && !has('--takeover')) {
   }
 } else if (has('--service')) {
   for (const id of dirIds) {
-    const all = await listServices({ dirId: id, date: DATE });
+    const all = await listServices({ dirId: id, date: dayOf(id) });
     for (const share of [0.15, 0.5, 0.85]) {
       const s = all[Math.floor(all.length * share)];
       if (s) jobs.push([id, byId(s.vehicleId) ?? usual(id), { from: s.fromStop, to: s.toStop, service: s }]);

@@ -61,7 +61,7 @@ function punctual(track, legs, make) {
   return spare;
 }
 
-const FOREST = 70;   // 車窗頁裡林鐵的編組長，跟 afr-berth.js 一樣
+const FOREST = 70;   // 車窗頁裡林鐵的編組長，跟 afr-berth.js 一樣。糖鐵沒有推著走的
 
 // 北投南下始發靠 3 月台。讀檔續玩仍取整趟起點，不能只看玩家現在在哪一站。
 const beitouStart = run => run.legs[0].dirId === 'mrt-R-b' && run.legs[0].legIndex === 6;
@@ -94,7 +94,7 @@ export async function openLines(run, vehicle, { hold = null, news = [], chased =
     if (alternate) p.track.stations = p.track.stations.map(s => s.code === alternate ? { ...s, side: 'right' } : s);
     if (alternate === 'A8' && p.track.expressTurnouts) p.track.turnouts = p.track.expressTurnouts;
     if (alternate === 'R22' && p.track.beitouTurnouts) p.track.turnouts = p.track.beitouTurnouts;
-    if (!run.serviceId && !/^(tra|thsr|afr|tymc)-/.test(p.dirId)) p.services = cleared(p.services, p.dirId, run.legs);
+    if (!run.serviceId && !/^(tra|thsr|afr|tsc|tymc)-/.test(p.dirId)) p.services = cleared(p.services, p.dirId, run.legs);
     // 直通的神木線由機車在後面推，里程算在車尾：停車點整組往後移一列車長
     if (run.legs[p.first].reverse && !p.track.reverse) for (const l of p.track.legs) { l.stopA -= FOREST; l.stopB -= FOREST; }
     // 接點取停車點：換線的站，兩條線的站界不一定在同一個地方
@@ -149,7 +149,7 @@ export async function clearStart(config, vehicle) {
 
 // 車窗頁認不認得這款車：它的客室與登記的路線跟著車走，跨系統的（捷運車上台鐵）用這條線自己的
 const group = (dirId) => /^[a-z]+/.exec(dirId)[0];
-export const native = (vehicle, dirId) => !!lineStatus(vehicle, dirId) || /^(tra|afr)$/.test(vehicle.system) && group(dirId) === vehicle.system;
+export const native = (vehicle, dirId) => !!lineStatus(vehicle, dirId) || /^(tra|afr|tsc)$/.test(vehicle.system) && group(dirId) === vehicle.system;
 
 // 從第幾段開始：平常是 0，中斷後接著開的（config.resume）從中斷的那一段
 const startOf = (resume) => resume?.trip.k ?? 0;
@@ -172,7 +172,7 @@ export function roomOf(vehicle, mine) {
 /** 車窗頁的網址 */
 export function rideUrl(run, lines, vehicle, { weather, midway = 0, mine, resume } = {}) {
   const { legs } = run, k = startOf(resume), first = legs[k], line = first.dirId;
-  const planned = /^(tra|afr)-/.test(line), page = line.startsWith('tra-') ? 'tra/view' : line.startsWith('mrt-') ? 'view' : 'all/view';
+  const planned = /^(tra|afr|tsc)-/.test(line), page = line.startsWith('tra-') ? 'tra/view' : line.startsWith('mrt-') ? 'view' : 'all/view';
   const q = new URLSearchParams({ line, stop: first.legIndex, drive: 1, tw1at: `${run.date}T${hhmm(k ? first.dep : run.begin ?? run.dep)}` });
   const guest = lines?.find(x => x.dirId === line)?.track?.guestStops;
   if (guest) q.set('guestStops', guest.join(','));

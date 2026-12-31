@@ -3,7 +3,7 @@
   const on = (k) => q.get(k) !== "0";
   const F = { open: on("open90"), deck: on("deck90"), under: on("under90"), fence: on("fence90"), rail: on("rail90"), wire: on("wire90") };
   const low = q.get("quality") === "low";
-  const BRANCH = /^(tra-(pingxi|shenao|jiji)|afr-)/;
+  const BRANCH = /^(tra-(pingxi|shenao|jiji)|afr-|tsc-)/;
   const B = globalThis.b90 = { F, low, cur: null, zones: [], runs: [], cx: [], crossAll: [], cutHits: [], audit: [], stats: {}, meshes: [] };
   // 車包進一個站間就先蓋好下一個站間，兩邊的路段輪流蓋，資料要各存一份。here 是正在蓋的那一個，B.cur 是最後開蓋的那一個。
   let here = null;

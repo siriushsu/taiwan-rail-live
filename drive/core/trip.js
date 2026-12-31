@@ -211,7 +211,7 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
     kept.others.forEach((list, i) => lines[i]?.blocks.load(list));
   }
 
-  function make(k) { return createTrain(vehicle, { load: busy && vehicle.system !== 'afr' ? 0.8 : 0.35, pushing: !!legs[k].reverse }); }
+  function make(k) { return createTrain(vehicle, { load: busy && !/^(afr|tsc)$/.test(vehicle.system) ? 0.8 : 0.35, pushing: !!legs[k].reverse }); }
 
   const last = () => cur === legs.length - 1;
   const departure = () => (arrived ? (legs[cur + 1] ?? legs[cur]).dep : cur ? legs[cur].dep : begin);

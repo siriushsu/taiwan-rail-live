@@ -141,7 +141,7 @@ export async function createOwn({ T, model, run, low, touch, kit = null, wear = 
   const beam = { p: [0, 0, 0], d: [0, 0, 1] };
   function lamp() { const e = train.cars[0].object.matrix.elements, z = parts[0].bodyLengthM / 2, h = kit && lamps[0] ? lamps[0].userData.at.y : 1.9; for (let k = 0; k < 3; k++) { beam.p[k] = e[12 + k] + e[4 + k] * h + e[8 + k] * z; beam.d[k] = e[8 + k] - e[4 + k] * .05; } return beam; }
   // 拉近時看哪裡：第一節有客室的車廂
-  const i0 = kit ? shapes.findIndex(s => !s.empty) : 0, close = kit && (i0 < 0 ? { along: head9 + 7, h: 2.2 } : { along: mids[i0] + (i0 ? 0 : 1), h: shapes[i0].cy - .27 });
+  const i0 = kit ? shapes.findIndex(s => !s.empty || s.open) : 0, close = kit && (i0 < 0 ? { along: head9 + 7, h: 2.2 } : { along: mids[i0] + (i0 ? 0 : 1), h: shapes[i0].cy - .27 });
   return { key: dress || model, close, train, form, root, place, draw, cabin, lamp, uniforms: U, parts, mids, floor: () => -1e9, leave() { root.removeFromParent(); glow9?.leave(); was = null; },
     dispose() { root.removeFromParent(); goods?.dispose(); train.dispose(); trim?.dispose(); sign?.dispose(); spray.dispose(); cabin?.dispose(); glass?.dispose(); form?.dispose(); glow9?.dispose(); for (const g of [...gear.sets.flatMap(g => [g.body, g.set, ...g.rods.map(r => r.geo)]), hull, flat]) g.dispose(); more?.holes90.value.dispose(); for (const q of [metal, ghost, dark, white, red, halos]) q.dispose(); } };
 }

@@ -120,7 +120,7 @@ function airportExpress(G,t){if(G.group!=='tymc-A')return false;for(let k=1;k<t.
 function vehicleFor(G,t){
  // 捷運、輕軌：沒有正式車模也沒有車號，車身用試乘頁原本的通用對向車（stock90.js，有窗有門），節數、車長、車寬照該線編組、色帶換線色；HUD 標「班表推算」。
  if(G.sys==='metro'){const stock=stockFor(String(state.routeId||'').replace(/-[ab]$/,''),t.color);return stock?{metro:true,spec:{id:'metro',stock,color:t.color}}:{}}
- const sys=G.sys==='tra'?'tra_sched':G.sys==='thsr'?'thsr_sched':'afr_sched'
+ const sys=G.sys==='tra'?'tra_sched':G.sys==='thsr'?'thsr_sched':G.sys==='tsc'?'tsc_sched':'afr_sched'
  const v={systemId:sys,carName:t.k,trainNo:t.n,branchId:G.group.replace(/^tra-/,'')}
  return {v,spec:formationFor(v,'actual')}
 }
@@ -197,7 +197,7 @@ export async function mount90(scene,trip,old){
  const others=[...new Set(list.map(e=>e.train))].map(n=>G.trains.find(t=>t.n===n&&S.runsOn(G,t,pick.date)))
  const own=s=>(s-s0)/(s1-s0)*trip.length
  const hsr=G.sys==='thsr'?H.tracks(trip,seg):null
- const singleSeg=S.singleTrack(G,seg.from,seg.to)===true||G.sys==='afr'
+ const singleSeg=S.singleTrack(G,seg.from,seg.to)===true||G.sys==='afr'||G.sys==='tsc'
  const root=new T.Group();root.name='A9 班表會車';scene.add(root);state.root=root
  // 每班：編組、車廂網格（細節＋遠景盒）、燈與目的地牌。
  const trains=[]

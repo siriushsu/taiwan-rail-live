@@ -1,5 +1,5 @@
 const DAY = 86400;
-export const ACCEL = { tra: 0.73, thsr: 0.61, afr: 0.73 };
+export const ACCEL = { tra: 0.73, thsr: 0.61, afr: 0.73, tsc: 0.35 };
 export function taipeiNow(ms = Date.now()) {
   const d = new Date(ms + 8 * 36e5);
   return { date: d.toISOString().slice(0, 10), sec: d.getUTCHours() * 3600 + d.getUTCMinutes() * 60 + d.getUTCSeconds() };
@@ -17,7 +17,7 @@ export function dateIndex(G, date) {
   return k;
 }
 export function runsOn(G, t, date) {
-  if (G.sys !== "tra" && G.sys !== "metro") return true;
+  if (!/^(tra|metro|tsc)$/.test(G.sys)) return true;
   const k = dateIndex(G, date);
   if (k < 0) {
     const w = (/* @__PURE__ */ new Date(date + "T00:00:00Z")).getUTCDay(), alt = G.dates.findIndex((d) => (/* @__PURE__ */ new Date(d + "T00:00:00Z")).getUTCDay() === w);
@@ -135,6 +135,7 @@ export function carModel(G, t) {
   if (G.sys === "metro") return "metro";
   if (G.sys === "thsr") return "thsr";
   if (G.sys === "afr") return "forest";
+  if (G.sys === "tsc") return "sugar";
   if (/^自強\(3000|^110[KM]$/.test(cn)) return "emu3000";
   if (cn.includes("(太,")) return "taroko";
   if (cn.includes("(普,")) return "puyuma";

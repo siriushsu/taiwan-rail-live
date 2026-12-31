@@ -795,7 +795,7 @@ export async function mount(variant){
   return G
  }
  function mapHref(){const g=G||build(core),h=here(g),base=q.get('mini95map')||(/^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname)?MAP_LOCAL:MAP_PROD)
-  const u=new URL(base),p=u.searchParams,sched=/^(tra|thsr|afr)-/.test(g.id)
+  const u=new URL(base),p=u.searchParams,sched=/^(tra|thsr|afr|tsc)-/.test(g.id)
   if(h.train&&sched){p.set('train',h.train);if(!h.atNow)p.set('t',hms(h.sim).join(':'))}
   else{const [x,y]=g.at(h.s),[lon,lat]=lonlat(x,y);p.set('g','all');p.set('at',lat.toFixed(5)+','+lon.toFixed(5));p.set('z',String(si===2?11:13))}
   return u.href}

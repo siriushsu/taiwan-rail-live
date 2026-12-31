@@ -272,6 +272,85 @@ for (const [id,center] of [['mrt-R_XBT-a',1.5],['mrt-R_XBT-b',1053]]) {
   stationTracks(id,center,156,156,[131588139]);
 }
 
+// 新北投支線回北投。出新北投站經 194608284 換到對向那一股，進第 4 月台，跟去程同一股來回。
+// 換過去的股道本來就在鄰股資料裡，改成本股，原本的本股改當鄰股。
+function beitouFour() {
+  const l = line('mrt-R_XBT-b'), { raw,d,t } = l, start = 176.2, end = 217.3, change = 847.6;
+  const way = s => t.types[t.runs.find(r => r[0] <= s && r[1] >= s)[2]].way;
+  if (way(500) === '24836068') return;
+  assert.equal(way(500),'198456582');
+  const old = { c:d.c, p:d.p, runs:t.runs }, last = old.p.at(-1)[3], side = d.parallel[0];
+  const ramp = u => { const v = Math.max(0,Math.min(1,u)); return v*v*(3-2*v); };
+  const shifted = (p, u = ramp((p[3]-start)/(end-start))) => {
+    if (!u) return p;
+    const q = at(side,p[3]);
+    return [round(p[0]+(q[0]-p[0])*u),round(p[1]+(q[1]-p[1])*u),round(p[2]+(q[2]-p[2])*u),...p.slice(3)];
+  };
+  // 渡線只有 41 m，原本約 7 m 一點不夠彎，這一段補到 3 m。
+  const dense = path => {
+    const extra = [];
+    for (let s=start-9; s<end+12; s+=3) if (path.every(p => Math.abs(p[3]-s) > 1.2)) extra.push([...at(path,s).map(round),round(s),path[0][4]]);
+    return [...path,...extra].sort((a,b) => a[3]-b[3]).map(p => shifted(p));
+  };
+  const like = t.types[t.runs[0][2]], cross = t.types.push({ ...like, way:'194608284' }) - 1;
+  const kind = w => { const k = t.types.findIndex(v => v.way === w); assert(k >= 0); return k; };
+  const beside = [], first = round(start-2);
+  for (let j=0, n=Math.ceil((last-first)/4); j<=n; j++) {
+    const s = round(first+(last-first)*j/n), k = old.runs.find(r => r[0] <= s && r[1] >= s)[2];
+    beside.push([...at(old.p,s).map(round),s,k]);
+  }
+  for (const p of raw) if (p[3] > start) { const q = shifted(p); [p[0],p[1],p[2]] = q; }
+  d.c = dense(old.c); d.p = dense(old.p);
+  const [a,b] = d.c.slice(-2), len = dist(a,b);
+  d.ends[1] = [(a[0]-b[0])/-len,(a[1]-b[1])/-len].map(x => +x.toFixed(6));
+  d.source = { n: raw.length, sum: raw.reduce((sum,[x,y,z,s]) => sum+(x+y+z+s),0) };
+  t.runs = [[0,start,old.runs[0][2],0],[start,end,cross,0],[end,change,kind('24836068'),0],[change,last,kind('50893522'),0]];
+  const near = side.filter(p => p[3] < end), join = [...at(side,end).map(round),end,kind('198456583')];
+  for (const paths of [t.parallel,d.parallel]) paths[0] = [...near.map(p => [...p.slice(0,4),join[4]]),join];
+  d.parallelSource[0] = t.parallel[0].length;
+  add(l,beside);
+}
+beitouFour();
+
+// 紅樹林站。官方時刻表寫明 1 月台往崁頂、2 月台往淡水漁人碼頭，藍海線改從 2 月台出發，經 658152869 接回往外的正線。
+// 原本站內這 102 m 只有從第一個里程往回直線延伸，兩股的真實線形取自綠山線同一段。
+function hongshulinTwo() {
+  const l = line('ntdlrt-VB-a'), green = line('ntdlrt-V-a'), { raw,d,t } = l, first = -102.14, start = -34.9, end = 0;
+  const way = s => t.types[t.runs.find(r => r[0] <= s && r[1] >= s)[2]].way;
+  if (d.c[0][3] < 0) return assert.equal(way(-75.7),'605457779');
+  assert(green.d.c[0][3] <= first+.01 && dist(at(green.d.c,1),at(d.c,1)) < .02);
+  const one = green.d.c, two = green.d.parallel[0], lo = start-5, hi = end+5, ease = .16, top = 1/(1-ease);
+  // 起迄與漸變要跟 crossovers.js 剪式另一臂的 ramp() 相同，兩臂才會在岔尖接上。
+  const ramp = s => {
+    const u = Math.max(0,Math.min(1,(s-lo)/(hi-lo))), half = v => top*(v < ease ? v*v/2/ease : v-ease/2);
+    return u <= .5 ? half(u) : 1-half(1-u);
+  };
+  const own = s => { const a = at(two,s), b = at(one,s), u = ramp(s); return [0,1].map(k => round(a[k]+(b[k]-a[k])*u)).concat(round(b[2])); };
+  const front = [];
+  for (let s=first; s<hi; s+=s < lo-6 ? 6 : 2.5) front.push([...own(s),round(s),1]);
+  const z = d.c[0][2];
+  assert(Math.abs(front[0][2]-z) < .02);
+  for (const p of raw) if (p[3] < hi) { const q = own(p[3]); [p[0],p[1]] = q; }
+  d.c = [...front,...d.c.filter(p => p[3] > hi+1)];
+  d.p = [...front,...d.p.filter(p => p[3] > hi+1)];
+  const [a,b] = d.c, len = dist(a,b);
+  d.ends[0] = [(b[0]-a[0])/len,(b[1]-a[1])/len].map(x => +x.toFixed(6));
+  d.source = { n: raw.length, sum: raw.reduce((sum,[x,y,h,s]) => sum+(x+y+h+s),0) };
+  const like = t.types[t.runs[0][2]], kind = w => { const k = t.types.findIndex(v => v.way === w); return k >= 0 ? k : t.types.push({ ...like, way:w }) - 1; };
+  t.runs.unshift([first,start,kind('605457779'),0],[start,end,kind('658152869'),0]);
+  const inbound = kind('658152872'), stop1 = kind('370685167'), out = kind('658195688'), rows = [];
+  for (const paths of [t.parallel,d.parallel]) {
+    const near = [];
+    for (let s=lo; s<0; s+=5) near.push([...at(two,s).map(round),round(s),inbound]);
+    paths[0] = [...near,...paths[0].filter(p => p[3] > 0)];
+  }
+  d.parallelSource[0] = t.parallel[0].length;
+  for (let s=first; s<hi; s+=4) rows.push([...at(one,s).map(round),round(s),s < start ? stop1 : out]);
+  rows.push([...own(hi),hi,out]);
+  add(l,rows);
+}
+hongshulinTwo();
+
 // 台北車站。直達車使用北側島台，普通車使用南側島台。發車、到站各保留
 // 一條既有交叉進路，另一班型從另一島內側直接進出，兩條正線在交叉渡線外接回。
 function airportTerminal(id) {

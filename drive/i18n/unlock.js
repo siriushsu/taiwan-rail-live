@@ -72,13 +72,21 @@ export default {
   'unlock.steam.next': ['下一款 {n} 個地方：{name}', 'Next, at {n} places: \u200b{name}', '次は{n}か所で{name}', '다음은 {n}곳: {name}'],
   'unlock.steam.goal': ['下一個目標 {n} 個地方', 'Next goal: {n} places', '次の目標は{n}か所', '다음 목표는 {n}곳'],
 
-  'unlock.forest.name': ['林鐵與台糖的機車', 'Forest and sugar railway locomotives', '林鉄と台糖の機関車', '삼림철도와 설탕철도 기관차'],
+  'unlock.forest.name': ['林鐵的機車', 'Forest railway locomotives', '林鉄の機関車', '삼림철도 기관차'],
   'unlock.forest.how': ['在阿里山林鐵\u200b停過 {n} 個\u200b不同的站，\u200b就能一直開', 'Stop at {n} different stations on the Alishan Forest Railway \u200band it’s yours to drive', '阿里山森林鉄道で\u200b{n}か所の駅に停まると、\u200bいつでも運転できます', '아리산 삼림철도에서 서로 다른 역 {n}곳에 정차하면 \u200b언제든 운전할 수 있어요'],
   'unlock.forest.left': ['林鐵再停 {n} 個\u200b沒停過的站就能開', 'Stop at {n} new forest railway {n|station|stations} to unlock', '林鉄で、まだ\u200b停まっていない駅に\u200bあと{n}か所停まると\u200b運転できます', '삼림철도의 새로운 역 {n}곳에 더 정차하면 열려요'],
   'unlock.forest.now': ['現在停過 {n} 個林鐵的站', 'Stopped at {n} forest railway {n|station|stations} so far', 'これまでに林鉄の{n}か所の駅に停まりました', '지금까지 삼림철도 역 {n}곳에 정차했어요'],
   'unlock.forest.done': ['林鐵停過 {n} 個站', 'Stopped at {n} forest railway stations', '林鉄の{n}か所の駅に停まりました', '삼림철도 역 {n}곳에 정차했어요'],
   'unlock.forest.next': ['下一款 {n} 個站：{name}', 'Next, at {n} stations: \u200b{name}', '次は{n}か所で{name}', '다음은 {n}곳: {name}'],
   'unlock.forest.goal': ['下一個目標 {n} 個站', 'Next goal: {n} stations', '次の目標は{n}か所', '다음 목표는 {n}곳'],
+
+  'unlock.sugar.name': ['糖鐵的機車', 'Sugar railway locomotives', '糖鉄の機関車', '설탕철도 기관차'],
+  'unlock.sugar.how': ['在台糖五分車\u200b停過 {n} 個站，\u200b就能一直開', 'Stop at {n} sugar railway {n|station|stations} \u200band it’s yours to drive', '台糖の五分車で\u200b{n}か所の駅に停まると、\u200bいつでも運転できます', '대만설탕철도 역 {n}곳에 정차하면 \u200b언제든 운전할 수 있어요'],
+  'unlock.sugar.left': ['五分車再停 {n} 個\u200b沒停過的站就能開', 'Stop at {n} new sugar railway {n|station|stations} to unlock', '五分車で、まだ\u200b停まっていない駅に\u200bあと{n}か所停まると\u200b運転できます', '설탕철도의 새로운 역 {n}곳에 더 정차하면 열려요'],
+  'unlock.sugar.now': ['現在停過 {n} 個五分車的站', 'Stopped at {n} sugar railway {n|station|stations} so far', 'これまでに五分車の{n}か所の駅に停まりました', '지금까지 설탕철도 역 {n}곳에 정차했어요'],
+  'unlock.sugar.done': ['五分車停過 {n} 個站', 'Stopped at {n} sugar railway {n|station|stations}', '五分車の{n}か所の駅に停まりました', '설탕철도 역 {n}곳에 정차했어요'],
+  'unlock.sugar.next': ['下一款 {n} 個站：{name}', 'Next, at {n} {n|station|stations}: \u200b{name}', '次は{n}か所で{name}', '다음은 {n}곳: {name}'],
+  'unlock.sugar.goal': ['下一個目標 {n} 個站', 'Next goal: {n} {n|station|stations}', '次の目標は{n}か所', '다음 목표는 {n}곳'],
 
   'unlock.daily.name': ['今日任務獎', 'Mission of the day prizes', '今日のミッションのごほうび', '오늘의 미션 선물'],
   'unlock.daily.how': ['今日任務過關 {n} 天，\u200b就能一直開{n||，不用連續}', 'Clear the mission of the day on {n} {n|day|days} \u200band it’s yours to drive{n||. They needn’t be in a row}', '今日のミッションを{n}日クリアすると、\u200bいつでも運転できます{n||。続けてでなくても大丈夫}', '오늘의 미션을 {n}일 성공하면 \u200b언제든 운전할 수 있어요{n||. 연속이 아니어도 돼요}'],

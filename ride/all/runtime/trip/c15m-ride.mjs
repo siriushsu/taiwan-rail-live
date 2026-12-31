@@ -1,4 +1,5 @@
 import {compile} from './c15m-model.mjs'
+import {sugarStock} from './sugar.mjs'
 
 const raf=()=>new Promise(resolve=>requestAnimationFrame(resolve))
 async function local(path,prefix){
@@ -327,7 +328,11 @@ export async function install(q,plan){
  try{
   if(plan)portal.load(plan)
   const model=compile(await given,window.catalog,q)
-  const api=runtime(model,q,done,fail)
+  const api=runtime(model,q,done,fail),stock=sugarStock(model.group)
+  if(stock){ // 糖鐵：客車與機車另外做，乘客座位照客車的
+   api.stock=stock
+   globalThis.passengerCar78=()=>{RailCrowd135.seats135([]);return stock.coach.table(stock.salon)}
+  }
   Object.defineProperties(portal,Object.getOwnPropertyDescriptors(api))
   // 從月台上車（手機，見 modules/seat/seat.js）：收下那班車的行程，同一頁接著開
   portal.board=async plan=>{

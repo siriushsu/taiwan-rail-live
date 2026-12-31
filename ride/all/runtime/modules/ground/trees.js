@@ -305,7 +305,7 @@
     cell.rural129 = rest;
     return cell;
   }
-  if (stats.enabled && /^(tra|thsr|afr)-/.test(stats.line)) {
+  if (stats.enabled && /^(tra|thsr|afr|tsc)-/.test(stats.line)) {
     const get = window.fetch;
     window.fetch = async (url, options) => {
       const response = await get(url, options);

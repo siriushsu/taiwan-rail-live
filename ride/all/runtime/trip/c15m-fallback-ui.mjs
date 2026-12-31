@@ -96,7 +96,7 @@ export function mount(){
   if(last===w.index&&lastT===w.t)return
   if(last!==w.index){
    last=w.index;layout()
-   title.textContent=core.line.line+' '+train+' 次 往 '+destination
+   title.textContent=core.line.line+(core.line.id.startsWith('tsc-')?'':' '+train+' 次')+' 往 '+destination
   }
   lastT=w.t
   const x=Math.round(w.x*1e4)/1e4 // 不到 0.1 px 的變化不寫，免得每格重排版面

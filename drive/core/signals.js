@@ -2,7 +2,7 @@
 // 每個紅燈都帶原因 why 與對象 who。注意、中速號誌 60 km/h 出自行車實施要點；其餘距離與秒數都是遊戲設定。
 
 const SYSTEMS = [
-  [/^tra-/, 'atp'], [/^thsr-/, 'atc'], [/^afr-/, 'none'],
+  [/^tra-/, 'atp'], [/^thsr-/, 'atc'], [/^(afr|tsc)-/, 'none'],
   [/^(ntdlrt|ntalrt|krtc-C)-/, 'sight'], [/^(mrt-(BL|R|G|O)|krtc-K)/, 'code'],
 ];
 export const lineSystem = (dirId) => SYSTEMS.find(([re]) => re.test(dirId))?.[1] ?? 'cbtc';

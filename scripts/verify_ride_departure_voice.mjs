@@ -94,7 +94,7 @@ assert.equal(packs, 50);
 // 網址要對到音檔站的新錄音，不能落到各版車包自己的 voice/
 for (const dir of ['', 'all/', 'tra/']) {
   const got = [], window = { fetch: async url => { got.push(url); return {}; } }, at = 'https://railisland.tw/ride/view/';
-  vm.runInNewContext(read(dir + 'assets.js'), { window, document: { baseURI: at }, location: new URL(at), URL, URLSearchParams, Request: class {}, Response: class {}, Blob, console,
+  vm.runInNewContext(read(dir + 'assets.js'), { window, document: { baseURI: at, currentScript: { src: at + 'assets.js' } }, location: new URL(at), URL, URLSearchParams, Request: class {}, Response: class {}, Blob, console,
     HTMLImageElement: class { set src(v) {} get src() { return ''; } }, HTMLMediaElement: class {}, Map, Set });
   await window.fetch(at + 'voice/rail-follow/announce/zh_pulcherrima/soon/tra_sched/taipei.m4a');
   await window.fetch(at + 'voice/rail-follow/announce/zh_pulcherrima/tra_sched/taipei.m4a');

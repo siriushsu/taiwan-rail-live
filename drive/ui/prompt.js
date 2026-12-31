@@ -67,6 +67,7 @@ function advise(snap, { simple, push, names, b, opens }, timing, slipping) {
     if (snap.assist === 'real' && kmh + Math.max(0, -snap.a) * 3.6 * LEAD > BACK && input.power > 0) return ['tip.backCut', { ...hands.vars, n }];   // 標準的車子自己壓著
     return snap.assist === 'real' && safety.backKmh ? ['tip.backingMax', { n, k: safety.backKmh }] : ['tip.backing', { n }];
   }
+  if (phase === 'stopped' && !set) return [need < 0 ? 'tip.reverse' : 'tip.forward', { flip: flip(names, need) }];   // 倒過頭停在停車點前面：先換方向，再說推把手
   if (phase === 'stopped' && near(snap, 150)) return [!braking && input.power > 0 ? 'tip.short' : hands.single || simple ? 'tip.onOne' : 'tip.on', { ...hands.vars, n }];   // 煞車還煞著、沒出力：連把手怎麼動一起說
   if (phase !== 'running' && phase !== 'stopped') return null;
   if (snap.v < -0.3 && !braking) return ['tip.rolling'];

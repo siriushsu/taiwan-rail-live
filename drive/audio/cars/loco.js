@@ -67,6 +67,8 @@ export const CAR = {
   s200: { ...emd([1, -13], [1, -16], [1.33, -10]), idle: 275, engine: -22 }, s400: { ...emd([1, -18], [1, -16], [1.33, -10]), max: 900, engine: -22 },
   dhl100: { ...V12, engine: -22.5, horn: air(330), bank: { ...COACH, engine: v12 } },
   dl25: {}, dl38: { engine: -24 }, dl39: { engine: -24 }, dl45: {},
+  // 糖鐵的小機車沒有錄音，借林鐵的；車輪與引擎都小一號，汽笛高一點。尺寸查不到，是估的
+  tschitachi: { wheel: 0.61, idle: 640, max: 1500, engine: -24, horn: air(370) }, tscdiema: { wheel: 0.56, idle: 700, max: 1800, engine: -25, horn: air(415) },
 }
 
 // 同型或共用機件的車

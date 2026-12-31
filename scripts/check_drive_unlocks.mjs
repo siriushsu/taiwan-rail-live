@@ -1,4 +1,4 @@
-// 開列車的解鎖：15 款直接開、59 款各在一組，每款早一步不給、到門檻才給，只開手上有的車就拿得到全部，舊紀錄讀進來要補發，今日任務的題目檔還夠用。
+// 開列車的解鎖：16 款直接開、60 款各在一組，每款早一步不給、到門檻才給，只開手上有的車就拿得到全部，舊紀錄讀進來要補發，今日任務的題目檔還夠用。
 // 用法：node scripts/check_drive_unlocks.mjs   有一項不對離開碼就是 1。
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -18,9 +18,9 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const taipei = (n = 0) => new Date(Date.now() + 288e5 + n * 864e5).toISOString().slice(0, 10);
 
 // 一、每款車剛好在一組，或在直接開的名單；直接開的車每條路線、每個方向都有一款能開
-const FREE = 'emu500 dr1000 700t c371 c321 wenhu y100 airportlocal sanying taichung kaohsiung danhai ankeng caf dl39'.split(' ');
+const FREE = 'emu500 dr1000 700t c371 c321 wenhu y100 airportlocal sanying taichung kaohsiung danhai ankeng caf dl39 tschitachi'.split(' ');
 const locked = GROUPS.flatMap((g) => g.cars.map(([, id]) => id));
-must(FREE.length === 15 && locked.length === 59, `應該是 15 款直接開、59 款要條件，現在 ${FREE.length}、${locked.length}`);
+must(FREE.length === 16 && locked.length === 60, `應該是 16 款直接開、60 款要條件，現在 ${FREE.length}、${locked.length}`);
 for (const id of [...FREE, ...locked]) must(VEHICLES.some((v) => v.id === id), `車表沒有 ${id}`);
 for (const { id } of VEHICLES) must([...FREE, ...locked].filter((x) => x === id).length === 1, `${id} 應該剛好出現一次`);
 const lines = await loadLines(), dirs = lines.flatMap((l) => l.dirs), at = (id) => dirs.find((d) => d.id === id);
@@ -100,16 +100,16 @@ for (const g of GROUPS) for (const on of new Set(g.cars.map(([, , own]) => own ?
   const store = memory({ [KEY]: JSON.stringify(old) }), p = createProgress({ storage: store }), due = ['emu400', 'e200', 'r200', 'emu800r', 'shinkansen0'];
   must(same(Object.keys(p.data().cars).sort(), due.sort()) && !p.recovered, `舊紀錄應該補發 ${due}，現在 ${Object.keys(p.data().cars)}`);
   must(same(JSON.parse(store.getItem(KEY)).cars, p.data().cars), '補發的車沒有存檔');
-  must(status(p).owned === 20 && status(p).total === 74 && !status(p).open('ck101'), `能開的應該是 20／74，以前開過但條件沒到的車不算，現在 ${status(p).owned}／${status(p).total}`);
+  must(status(p).owned === 21 && status(p).total === 76 && !status(p).open('ck101'), `能開的應該是 21／76，以前開過但條件沒到的車不算，現在 ${status(p).owned}／${status(p).total}`);
   const twin = createProgress({ storage: store });
   p.record(...run([stop(first[0])]));
   twin.record(...run([stop(first[1])]));
-  must(p.data().runs === 5 && createProgress({ storage: store }).data().runs === 5 && status(p).owned === 20, '兩個分頁各開一趟，不能互相蓋掉');
+  must(p.data().runs === 5 && createProgress({ storage: store }).data().runs === 5 && status(p).owned === 21, '兩個分頁各開一趟，不能互相蓋掉');
   p.reset();
-  must(!Object.keys(p.data().cars).length && status(p).owned === 15, '清除紀錄要連拿到的車一起清');
+  must(!Object.keys(p.data().cars).length && status(p).owned === 16, '清除紀錄要連拿到的車一起清');
   must(same(status(p).near, { id: 'emu400', left: 1, group: 'emu' }), '新玩家最接近的應該是再開一趟拿 EMU400');
   web.setItem('railisland.drive.garage', '["emu400","juguang","ct273"]');
-  must(status(p).owned === 17 && status(p).open('ct273') && !read(p, 'steam').cars[4].got, '車庫有的車要直接能開');
+  must(status(p).owned === 18 && status(p).open('ct273') && !read(p, 'steam').cars[4].got, '車庫有的車要直接能開');
   // 本來就能開的車達成了放 reached，不說成新拿到
   const once = () => { const q = createProgress({ storage: memory() }); return [q, () => { const { newCars, reached } = q.record(...run([stop(first[0])])); return [newCars, reached]; }]; };
   must(same(once()[1](), [[], ['emu400']]), '車庫已經有的車，達成時不能說成新拿到');
@@ -121,7 +121,7 @@ for (const g of GROUPS) for (const on of new Set(g.cars.map(([, , own]) => own ?
   must(!('gap' in createProgress({ storage: memory({ [KEY]: JSON.stringify(old) }) }).task('daily 2026-12-25')), '沒有秒數就不寫');
 }
 
-// 五、不會卡關：從 15 款出發，只開手上有的車（不試開、不接手，今日任務只記過關、站與公里都不算），照建議開，每一趟那一組的數字都要變多
+// 五、不會卡關：從 16 款出發，只開手上有的車（不試開、不接手，今日任務只記過關、站與公里都不算），照建議開，每一趟那一組的數字都要變多
 const tracks = new Map(await Promise.all(dirs.map(async (d) => [d.id, await loadTrack(d.id)]))), clock = Date.now, log = process.argv.includes('--log') ? console.log : () => {};
 let later = 0;
 Date.now = () => clock() + later * 864e5;                    // 今日任務一天一題，拿它就要過一天
@@ -148,14 +148,14 @@ const fresh = () => createProgress({ storage: memory() }), every = GROUPS.flatMa
 log(`從頭直接衝那一款要幾趟：${every.map(([group, id]) => `${id} ${chase(fresh(), group, id)}`).join('、')}`);
 for (const [name, order] of [['照表一組一組開', every], ['倒著一組一組開', [...every].reverse()]]) {
   const p = fresh(), n = order.reduce((sum, [group, id]) => sum + chase(p, group, id), 0);
-  must(status(p).owned === 74, `${name}，${n} 趟只有 ${status(p).owned} 款`);
+  must(status(p).owned === 76, `${name}，${n} 趟只有 ${status(p).owned} 款`);
   log(`${name}：${n} 趟全拿到`);
 }
 {
   const p = fresh();
   let n = 0;
   for (let near; (near = status(p).near) && n < 300 && trip(p, near.group, near.id);) n++;
-  must(status(p).owned === 74, `照首頁提示開 ${n} 趟只有 ${status(p).owned} 款`);
+  must(status(p).owned === 76, `照首頁提示開 ${n} 趟只有 ${status(p).owned} 款`);
   must(n >= 80 && n <= 110, `照首頁提示全拿要 ${n} 趟，應該在 80～110 趟`);
   log(`照首頁提示一路開：${n} 趟全拿到`);
 }

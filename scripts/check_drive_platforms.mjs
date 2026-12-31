@@ -1,5 +1,5 @@
 // 開列車：車停妥時有沒有對到月台。不開瀏覽器，直接執行車窗頁自己的程式，把每一站的月台真的蓋出來再量。
-// 用法：node scripts/check_drive_platforms.mjs                 82 個方向每一站，長、短、一般三種車長各停一次
+// 用法：node scripts/check_drive_platforms.mjs                 84 個方向每一站，長、短、一般三種車長各停一次
 //       node scripts/check_drive_platforms.mjs tra-yilan mrt-R  只量線別代號開頭是這些字的方向
 //       全部跑一次約 8 分鐘。加 --part 1/2 只跑其中一份；加 --csv 檔名 把每一站每種車長的數字寫成表；加 --list 把沒過的每一站都印出來
 // 量四件事：前後（整列車在不在月台範圍裡）、左右（車門口到月台邊的縫）、高低（月台面與車門檻）、側別（開門那側有沒有月台）。
@@ -99,7 +99,8 @@ function open(url, plan, { lineEnds = false } = {}) {
   if (dir === 'tra/') for (const f of ['joints', 'yards-map', 'view']) run(read(`ride/tra/${f}.js`), f);
   for (const f of ['catalog', 'speed59', 'modules/running-time/run90', ...(dir === 'all/' ? ['modules/running-time/run92'] : []), 'modules/dwell/dwell93', 'modules/intervals/dwell94']) script(`${f}.js`);
   for (const f of routes[key].preload) if (!/modules\/(houses|ground|rivers)\//.test(f)) script(f.replace('{line}', id));   // 房屋、地面與河不影響月台，檔案又大
-  if (id.startsWith('afr-')) script('modules/stopping/afr-berth.js');
+  if (/^(afr|tsc)-/.test(id)) script('modules/stopping/afr-berth.js');
+  if (id.startsWith('tsc-')) script('modules/stations/sugar.js');
   // 同 ride/tra/view.js。地面站的線形、鄰股和月台各有自己的覆寫。
   const surface = dir === 'tra/' && input.get('tainan') === 'ground';
   if (surface) { w.document.baseURI = HOST + 'tra/runtime/'; script('ground/tainan.js'); }
@@ -281,7 +282,8 @@ function measure({ t, at, cut, R, head, way, car, door }) {
 const args = process.argv.slice(2), has = (x) => args.includes(x), value = (x) => (has(x) ? args[args.indexOf(x) + 1] : null);
 const wanted = args.filter((x, i) => !x.startsWith('--') && !/^--(part|csv|json|out|oblique)$/.test(args[i - 1])), [part, parts] = (value('--part') ?? '1/1').split('/').map(Number);
 const data = (id) => JSON.parse(read(`drive/data/track/${id}.json`));
-const dirIds = fs.readdirSync(path.join(ROOT, 'drive/data/track')).filter((f) => f !== 'index.json').map((f) => f.slice(0, -5)).filter((id) => !wanted.length || wanted.some((x) => id.startsWith(x))).filter((_, i) => i % parts === part - 1);
+const dirIds = fs.readdirSync(path.join(ROOT, 'drive/data/track')).filter((f) => f !== 'index.json').map((f) => f.slice(0, -5)).filter((id) => (wanted.length ? wanted.some((x) => id.startsWith(x)) : !id.startsWith('tsc-')))   // 糖鐵兩站是跟地面同高的水泥地，沒有高起的月台可量
+  .filter((_, i) => i % parts === part - 1);
 globalThis.requestAnimationFrame ??= (f) => setTimeout(f, 0);   // 站體分段蓋，每做幾毫秒就等下一格（ride/runtime/modules/motion/pace.js）
 globalThis.fetch = async (url) => {   // 遊戲自己讀路線資料；沿途景物的名字用不到，班次給空的
   if (!String(url).startsWith('file:') || !fs.existsSync(new URL(url))) return { ok: false, status: 404, json: async () => null, text: async () => '' };
@@ -354,7 +356,7 @@ if (value('--json')) fs.writeFileSync(value('--json'), JSON.stringify(rows));
 
 // ---- 結果 ----
 const KINDS = { 前後: '車頭或車尾在月台外面', 月台短: '一般的車整列放不下，真的月台放得下', 沒月台: '車門那一側沒有月台', 擦撞: '月台切進車身', 縫太大: '車門跟月台隔太開', 月台高: '月台比車門檻高', 月台低: '月台比車門檻低', 開錯邊: '畫面顯示開門的那一側不是月台那一側', 停點不一: '遊戲量停準的地方跟車停的地方不同', 月台跳: '進站跟開出去的月台不在同一個地方' };
-const SYSTEM = { tra: '台鐵', thsr: '高鐵', afr: '林鐵', mrt: '北捷', tymc: '機捷', krtc: '高捷', tmrt: '中捷', ntdlrt: '淡海輕軌', ntalrt: '安坑輕軌', sanying: '三鶯線' };
+const SYSTEM = { tra: '台鐵', thsr: '高鐵', afr: '林鐵', mrt: '北捷', tymc: '機捷', krtc: '高捷', tmrt: '中捷', ntdlrt: '淡海輕軌', ntalrt: '安坑輕軌', sanying: '三鶯線', tsc: '糖鐵' };
 const system = (r) => (r.id.includes('>') ? '台鐵換線' : /^krtc-C-/.test(r.id) ? '高雄輕軌' : SYSTEM[r.id.split('-')[0]]), count = (list) => new Set(list.map((r) => (r.id.includes('>') ? `${r.id}/${r.name}` : `${r.id}/${r.k}`))).size;
 const m = (x, n = 1) => (typeof x === 'number' ? x.toFixed(n).replace(/^-(0\.?0*)$/, '$1') : ''), SIDE = { 1: '右', '-1': '左', 0: '' }, when = (r) => (r.half ? '進站' : '開出');
 // 整列有幾公尺旁邊沒有月台

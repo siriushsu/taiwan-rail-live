@@ -7,7 +7,7 @@ export const CAB_OF = {
   bt370: 'wenhu', y100: 'y100', sanying: 'sanying', 'tmrt-green': 'taichung', 'tymc-commuter': 'airportlocal', 'tymc-express': 'airportexpress', 'krtc-siemens': 'kaohsiung',
   'klrt-urbos3': 'caf', 'klrt-citadis': 'citadis', 'danhai-lrt': 'danhai', 'ankeng-lrt': 'ankeng',
   emu100: 'emu100', emu600: 'emu600', emu1200: 'emu1200', r20: 'r20', r100: 'r100', r150: 'r150', r180: 'r180', dhl100: 'dhl100', r200: 'r200', e500: 'e500', ck124: 'ck124', ct273: 'ct273', dt668: 'dt668',
-  'xmas-emu3000': 'emu3000', emu200: 'emu200', emu300: 'emu300', emu400: 'emu400', e100: 'e100', s200: 's200', s400: 's400', ck101: 'ck101', ct250: 'ct250', tengyun: 'tengyun', shinkansen0: 'shinkansen0', val256: 'val256', shay31: 'shay31', tsc346: 'tsc346',
+  'xmas-emu3000': 'emu3000', emu200: 'emu200', emu300: 'emu300', emu400: 'emu400', e100: 'e100', s200: 's200', s400: 's400', ck101: 'ck101', ct250: 'ct250', tengyun: 'tengyun', shinkansen0: 'shinkansen0', val256: 'val256', shay31: 'shay31', tsc346: 'tsc346', tschitachi: 'tschitachi', tscdiema: 'tscdiema',
 };
 const HERE = new URL('./', import.meta.url), clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export async function gunzip(b) {

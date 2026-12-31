@@ -7,12 +7,18 @@ import { ride } from './check_drive_trips.mjs';
 
 const args = process.argv.slice(2), LOG = args.includes('--log'), file = args.find((x) => !x.startsWith('--')), DT = 1 / 20;
 const { byId } = await import('../drive/data/vehicles.js');
+// 只拿提示的判斷來用，畫面的東西給空殼
+const stub = () => new Proxy(function () {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => '' : k === 'matches' ? false : stub()), apply: () => stub(), set: () => true });
+globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} }); globalThis.localStorage ??= { getItem: () => null, setItem() {} };
+globalThis.document ??= { documentElement: { dataset: {} }, querySelectorAll: () => [], createElement: stub, addEventListener() {} };
+const { createAdvice } = await import('../drive/ui/prompt.js');
 const GIVE = 150;                                         // 停過頭以後，幾秒內要回到開得了門的地方
 
 // 玩家的手：在 at 那一站晚煞，停在過頭 past 公尺；停住之後照 way 倒回去
 function player({ past, way, at = 0 }) {
   const seen = { over: null, back: null, left: null, trips: 0 };
   let stage = 'run', t = 0, wait = 0, was = null, flips = 0;
+  const advice = createAdvice({ simple: false, push: 'down', opens: 'open' });
   return { seen, watch(snap, input, { lines }) {
     t += DT;
     if (snap.safety.lamps.ack) for (const l of lines) l.safety.ack();   // 實車：自動煞車之後要按「確認」
@@ -39,6 +45,17 @@ function player({ past, way, at = 0 }) {
     // 倒到一半改主意：切回前進、鬆開煞車，再切後退
     if (way === 'regret' && !seen.regret && toStop > -past + 1.5) { if (!still) { input.power = 0; input.brake = 0.6; return; } seen.regret = true; seen.gear = 1; wait = t; seen.idle = t + 6; }
     if (seen.idle > t) { input.reverser = 1; input.power = 0; input.brake = 0; return; }
+    // 倒過頭、停在停車點前面：接下來只做提示說的那一步，提示叫他切前進才切
+    if (way === 'far' && (seen.far || toStop > -past + 2)) {
+      if (!seen.far) {
+        input.power = toStop < -1 && v > -1.2 ? 0.35 : 0; input.brake = toStop < reach + 1 && !safety.penalty ? 0 : 0.6;   // 滑過停車點才煞；被防護系統煞停也算停住
+        if (!still || phase !== 'stopped' || toStop < reach) return;
+        seen.far = toStop; seen.trips = 0;
+      }
+      snap.dt = DT; const key = advice(snap)?.[0]; seen.told ??= key;
+      if (key === 'tip.forward') { hold(1); if (still) seen.gear = 1; return; }
+      const go = toStop > (still ? 0.5 : 1.5 * Math.abs(v) + v * v); input.power = go && !safety.penalty && Math.abs(v) < 1.2 ? 0.35 : 0; input.brake = go && !safety.penalty ? 0 : 0.6; return;
+    }
     if (safety.penalty || need && still && need !== (seen.gear ?? 1)) { input.power = 0; input.brake = 0.6; if (still && need) seen.gear = need; wait = t + 0.8; return; }
     if (way === 'push') { const go = -toStop > (still ? 1 : 1.5 * -v + v * v); input.power = go ? 0.6 : 0; input.brake = go ? 0 : 0.6; return; }   // 電門推著不放，快到了才煞：標準的車子要自己壓在上限以下
     const v0 = Math.min(1.2, 0.3 + -toStop / 12), go = toStop < -0.3;
@@ -53,6 +70,7 @@ async function once(name, dirId, vehicle, opts, how) {
   else {
     if (seen.back === null) wrong.push('倒不回去');
     else if (seen.back > GIVE) wrong.push(`倒回去花了 ${Math.round(seen.back)} 秒`);
+    if (how.way === 'far' && seen.told !== 'tip.forward') wrong.push(`倒過頭 ${seen.far?.toFixed(1)} 公尺停住，提示是 ${seen.told}，沒叫人切前進`);
     if (seen.trips) wrong.push(`倒退時被自動煞車 ${seen.trips} 次`);
     if (seen.back !== null && !how.last && seen.left === null) wrong.push('倒回來之後開不出去');
   }
@@ -64,6 +82,7 @@ for (const [dirId, car] of [['tra-yilan-a', 'emu500'], ['tra-yilan-b', 'emu900']
   for (const [past, way] of [[9, 'plain'], [9, 'toggle'], [15, 'regret'], [30, 'plain'], [70, 'plain']])
     await once(`${dirId} ${car} ${assist} ${way}`, dirId, byId(car), { from: 2, to: 5, assist }, { past, way });
 for (const [dirId, car] of [['mrt-R-a', 'c371'], ['krtc-KR-a', 'kaohsiung'], ['tra-yilan-a', 'emu500'], ['thsr-main-a', '700t'], ['krtc-C-a', 'caf']]) for (const past of [12, 70]) await once(`${dirId} ${car} standard push`, dirId, byId(car), { from: 2, to: 4, assist: 'standard' }, { past, way: 'push' });
+for (const [dirId, car] of [['mrt-R-a', 'c371'], ['tra-yilan-a', 'emu500']]) for (const assist of ['standard', 'real']) await once(`${dirId} ${car} ${assist} far`, dirId, byId(car), { from: 2, to: 4, assist }, { past: 12, way: 'far' });
 // 中捷只准倒 5 公尺，倒回停車點的那一段不算：照提示倒回去不能被擋
 for (const assist of ['standard', 'real']) for (const past of [3, 9]) await once(`tmrt-TG-a taichung ${assist}`, 'tmrt-TG-a', byId('taichung'), { from: 2, to: 5, assist }, { past, way: 'plain' });
 

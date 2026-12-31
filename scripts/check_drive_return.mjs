@@ -41,7 +41,7 @@ async function check(id) {
     await tap('[data-act=pause]');
     await tap('[data-value=menu]');
     await tap('[data-value=menu]');
-    await f.locator('.dm-entries').waitFor();
+    await f.locator('.dm-entries, [data-task=jiji-meet]').first().waitFor();
   };
   try {
     console.log(id, '開始');
@@ -91,7 +91,7 @@ async function check(id) {
           if (name === '甲') { await go(); await menu(); }
         }
       } else if ('fijm'.includes(id)) {
-        await tap('.dm-entries button:nth-child(2)');
+        if (id !== 'f') await tap('.dm-entries button:nth-child(2)'); // 從任務進來的，回選單就在任務清單
         await tap('[data-task=jiji-meet]');
         await tap('#menuGo');
         if (id === 'j') await f.locator('.di[data-state=wait], .ds-loading').first().waitFor();

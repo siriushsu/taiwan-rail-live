@@ -1,4 +1,4 @@
-// 台鐵及阿里山林鐵。依車廂目錄核對雙向站序，再按相鄰站辨識實際路線。
+// 台鐵、阿里山林鐵與台糖溪湖線。依車廂目錄核對雙向站序，再按相鄰站辨識實際路線。
 (() => {
   'use strict';
   const Q = new URLSearchParams(location.search);
@@ -29,6 +29,9 @@
     "afr-zhushan": "阿里山|對高岳|祝山",
     "afr-shenmu": "神木|阿里山",
     "afr-zhaoping": "阿里山|沼平"
+  },
+  "tsc_sched": {
+    "tsc-xihu": "溪湖|草埔"
   }
 };
   /* END CATALOG */
@@ -58,10 +61,10 @@
       xs.recs[t.n]===tr && xs.trips[t.n]===t && tr.train==='xmas-sleigh/'+t.day+'/'+t.n;
   }
   function make(tr) {
-    if (!tr || (tr.sys!=='tra_sched' && tr.sys!=='afr_sched') || tr.loop || tr._cancelled ||
+    if (!tr || !groups[tr.sys] || tr.loop || tr._cancelled ||
         tr.mine===true || (tr.xmasSleigh && !seasonal(tr)) ||
         !Array.isArray(tr.stops) || tr.stops.length<2 ||
-        !['string','number'].includes(typeof tr.train) || (!tr.xmasSleigh && !/^\d+$/.test(String(tr.train)))) return null;
+        !['string','number'].includes(typeof tr.train) || (!tr.xmasSleigh && !(tr.sys==='tsc_sched' ? /^[A-Z]+\d+$/ : /^\d+$/).test(String(tr.train)))) return null;
     const edges = getEdges(tr.sys);
     const parts = [], stops = [];
     let prev;
@@ -603,7 +606,7 @@
   const options = new URLSearchParams(location.search);
   if (options.get('ridesys') === '0' || !window.S21Trips) return;
   const accepts = sys => sys === 'tra_sched' && options.get('ridetra') !== '0' ||
-    sys === 'afr_sched' && options.get('rideafr') !== '0';
+    sys === 'afr_sched' && options.get('rideafr') !== '0' || sys === 'tsc_sched' && options.get('ridetsc') !== '0';
   const stopEnabled = options.get('s21dwell') !== '0' && options.get('s21clock') !== '0';
   const minHold = 9, closeTime = 4;
   // 台鐵照地圖行車：位置、速度與鄰車都由 feed.js 逐刻送進車窗。
@@ -653,7 +656,7 @@
     const initial = typeof LANDSCAPE_Q !== 'undefined' ? LANDSCAPE_Q : new URLSearchParams(location.search);
     for (const option of ['trees', 'twilight']) if (initial.get(option) === '0') q.set(option, '0');
     if (surface(plan)) q.set('tainan','ground');
-    return (m.line.startsWith('afr-') ? './ride/all/view/?' : './ride/tra/view/?') + q;
+    return (/^(afr|tsc)-/.test(m.line) ? './ride/all/view/?' : './ride/tra/view/?') + q;
   }
   function getPlan(tr) {
     const old = catalog.get(tr);
@@ -730,7 +733,7 @@
     const date = tr._sleighTrip?.day || (crossed && (tr._rday||tr.stops._rosterDay)) ||
       (tr.sys === 'tra_sched' && traRunDay(tr)) || tr._rday || state.wallDay || '';
     const key = ['trip23',tr.sys,date,plan.train,tr.stops[0].depSec,plan.parts[0].line,plan.parts[0].first,tr.stops.length,surface(plan) ? 'ground' : ''].join(':');
-    const label = tr.xmasSleigh ? '聖誕老人雪橇 往 '+m.term : tr.loopName ? tr.loopName + ' ' + tr.train + ' 次 往 ' + m.term : (tr.sys === 'afr_sched' ? '阿里山林鐵 ' : '台鐵 ') + trainDisplayNo(tr) + ' 次 往 ' + m.term;
+    const label = tr.xmasSleigh ? '聖誕老人雪橇 往 '+m.term : tr.loopName ? tr.loopName + ' ' + tr.train + ' 次 往 ' + m.term : (tr.sys === 'tsc_sched' ? '台糖五分車 ' + trainDisplayNo(tr) : (tr.sys === 'afr_sched' ? '阿里山林鐵 ' : '台鐵 ') + trainDisplayNo(tr) + ' 次') + ' 往 ' + m.term;
     // 等候載入器的時間仍算在地圖班表內，於送出前重新定位。
     let opened = false, loaded = false, error = null, feed = null, sent = 0, asked = 0;
     const mapRate = () => state.playing ? state.speedMult*SCHED_K : 0;
@@ -1531,6 +1534,7 @@
     if (window.S21HSR) result.push('台灣高鐵');
     if (handles({sys:'tra_sched'})) result.push('台鐵');
     if (handles({sys:'afr_sched'})) result.push('阿里山林鐵');
+    if (handles({sys:'tsc_sched'})) result.push('台糖溪湖線');
     return result;
   }
   window.RideSystems = { stops:{minHold,stopWindow,fullStops,metroClock,boardClock,observedClock}, timed, get names() { return names(); }, accepts, map, link, target, handles, scheduled };

@@ -7,7 +7,7 @@
 (() => {
   'use strict';
   const {Maker, C, outline, refine, fill, shape, vert, quad, mix, clamp} = window.DriveCabParts;
-  const FILES = ['base', 'emu-classic', 'emu-modern', 'railcar', 'diesel-loco', 'electric-loco', 'steam', 'metro', 'driverless', 'lrt'];   // 後面的蓋過前面的
+  const FILES = window.DriveCabFiles || ['base', 'emu-classic', 'emu-modern', 'railcar', 'diesel-loco', 'electric-loco', 'steam', 'sugar', 'metro', 'driverless', 'lrt'];   // 後面的蓋過前面的。DriveCabFiles：搭車頁只要其中一兩份
   const RAD = Math.PI/180;
   const smooth = (x, a, b) => { x = clamp((x - a)/(b - a)); return x*x*(3 - 2*x); };
   // 設計頁只拿駕駛室來看：給自己那一份 three，現成車款的駕駛室不載，把手也不接

@@ -97,7 +97,7 @@ export function suggest(groupId, progress, { lines: all, id }) {
     const car = mine.filter((v) => lineStatus(v, dir.id)).sort((a, b) => rank(b) - rank(a) || runs(a) - runs(b))[0];
     for (let fromStop = 0; car && fromStop < dir.stations.length - 1; fromStop += SHORT) {
       const at = dir.stations.slice(fromStop, fromStop + SHORT + 1), hops = at.slice(1).map((st, i) => ({ dirId: dir.id, from: at[i].name, to: st.name })), length = Math.abs(at.at(-1).s - at[0].s) / 1000;
-      const rate = gain(dir, hops, length, fromStop) / (length * (/^afr-/.test(dir.id) ? 2.5 : 1) + hops.length + 2);   // 林鐵開得慢；加 2 是挑車與看成績，太短的一趟不划算
+      const rate = gain(dir, hops, length, fromStop) / (length * (/^(afr|tsc)-/.test(dir.id) ? 2.5 : 1) + hops.length + 2);   // 林鐵、糖鐵開得慢；加 2 是挑車與看成績，太短的一趟不划算
       if (rate > (best?.rate ?? 0)) best = { dirId: dir.id, fromStop, vehicleId: car.id, rate };
     }
   }

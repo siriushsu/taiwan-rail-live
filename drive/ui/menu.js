@@ -35,7 +35,7 @@ const PEDALS = ['easy', 'own'];                            // 用三顆鈕開的
 const TIMES = { dawn: 6 * 3600, day: 10 * 3600, dusk: 17 * 3600 + 1200, night: 20 * 3600 };
 const SHORT_RUN = 3;
 // 「馬上開一段」從這幾條挑
-const HOT = ['tra-south-link-b', 'tra-yilan-a', 'tra-pingxi-a', 'tra-neiwan-b', 'tra-jiji-a', 'tra-taitung-b', 'tra-coast-a', 'afr-main-1-a', 'mrt-BR-b', 'krtc-C-a', 'ntdlrt-VB-b', 'ntalrt-K-b'];
+const HOT = ['tra-south-link-b', 'tra-yilan-a', 'tra-pingxi-a', 'tra-neiwan-b', 'tra-jiji-a', 'tra-taitung-b', 'tra-coast-a', 'afr-main-1-a', 'tsc-xihu-a', 'mrt-BR-b', 'krtc-C-a', 'ntdlrt-VB-b', 'ntalrt-K-b'];
 const COVER = ['emu500', '700t', 'dl39', 'c371', 'dr1000'];   // 「挑一款車」那顆鈕上的圖，都是一開始就能開的，寬的螢幕才放得下後面幾款
 const GROUP = Object.fromEntries(GROUPS.flatMap(g => g.cars.map(([, id]) => [id, g.id])));
 // 與教學、任務的設定同一種格式；'auto' 表示沿線即時天氣。
@@ -654,7 +654,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
       },
         picture(v),
         h('strong', null, nameBits(v)),
-        h('span', { class: 'dm-meta' }, [t(`kind.${v.kind}`), v.cars > 0 && t('menu.cars', { n: v.cars }), t(`control.${v.control}`),
+        h('span', { class: 'dm-meta' }, [t(`kind.${v.system === 'tsc' ? 'sugar' : v.kind}`), v.cars > 0 && t('menu.cars', { n: v.cars }), t(`control.${v.control}`),
           v.driverless && t('menu.driverless'), v.fictional && t('menu.fictional')].filter(Boolean).join('・')),
         mine ? v.trait && h('span', { class: 'dm-trait' }, pickText(v.trait)) : needOf(all, v),
         mine && !v.mine && h('dl', null,
@@ -753,11 +753,14 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
       const fixed = !!(s.service || s.task);
       const options = (first, end) => dir.stations.slice(first, end + 1).map((st, i) =>
         h('option', { value: String(first + i) }, stationName(st.name)));
-      const select = (label, value, first, end, set) => {
-        const el = h('select', { onchange: e => { set(+e.target.value); render(); } }, options(first, end));
+      const select = (label, value, first, end, set, only) => {
+        const el = h('select', { onchange: e => { set(+e.target.value); render(); } }, options(first, end).filter(o => !only || only.includes(+o.value)));
         el.value = String(value);
         return h('label', null, h('span', null, t(label)), el);
       };
+      // 照班次開的可以改從半路的停靠站上車；後面的停靠與終點照舊
+      const starts = s.service && !s.task && !s.duty ? data.services.startsOf(s.service, dir.id).filter(i => i < s.toStop) : [];
+      const boardAt = i => { s.fromStop = i; s.time = s.service.legs.find(l => l.dirId === dir.id && l.legIndex === i).dep; };
       const lengths = [[SHORT_RUN, 3], [8, 8], [last, 'all']]
         .filter(([n], i) => i === 2 || n < last - s.fromStop)
         .map(([n, key]) => [String(Math.min(last, s.fromStop + n)), key === 'all' ? t('menu.whole') : t('menu.stops', { n })]);
@@ -766,6 +769,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
         !fixed && h('div', { class: 'dm-pair' },
           select('menu.from', s.fromStop, 0, last - 1, v => { s.fromStop = v; s.toStop = Math.max(s.toStop, v + 1); }),
           select('menu.until', s.toStop, s.fromStop + 1, last, v => { s.toStop = v; })),
+        starts.length > 1 && h('div', { class: 'dm-pair' }, select('menu.from', s.fromStop, 0, last - 1, boardAt, starts)),
         !fixed && choice('menu.time', [['now', t('menu.now')], ...Object.keys(TIMES).map(k => [k, `${t(`menu.${k}`)} ${clockText(TIMES[k])}`])],
           s.time, v => { s.time = v; }),
         !underground(dir.id) && choice('menu.weather', ['auto', 'clear', 'overcast', 'rain', 'fog'].map(k => [k, t(`weather.${k}`)]), s.weather, v => { s.weather = v; }),

@@ -29,12 +29,13 @@ const UNWIRED = t('neiwan pingxi shenao jiji')
 const WIRED = [...TRUNK, ...t('liujia shalun chengzhui')]
 const TRA_ALL = [...WIRED, ...UNWIRED]
 const AFR = ['main-1', 'main-2', 'main-3', 'zhushan', 'shenmu', 'zhaoping'].map((x) => 'afr-' + x)
+const TSC = ['tsc-xihu']
 const HEAVY = ['mrt-R', 'mrt-R_XBT', 'mrt-G', 'mrt-G_XBT', 'mrt-O_XINZHUANG', 'mrt-O_LUZHOU', 'mrt-BL']
 const DC750 = [...HEAVY, 'mrt-Y', 'sanying-LB', 'tmrt-TG', 'krtc-KR', 'krtc-KO']
 const TRAMS = ['ntdlrt-V', 'ntdlrt-VB', 'ntalrt-K', 'krtc-C']
 // 依軌距與供電能開的路線
 const NETWORK = {
-  traE: WIRED, traD: TRA_ALL, hsr: ['thsr-main'], afr: AFR,
+  traE: WIRED, traD: TRA_ALL, hsr: ['thsr-main'], afr: AFR, tsc: TSC,
   dc750: DC750, dc1500: ['tymc-A'], apm: ['mrt-BR'], tram: TRAMS,
 }
 
@@ -74,7 +75,7 @@ export const COACHES = [
   C('hinoki', ['檜木列車木造客車', 'Cypress wooden coaches', 'ヒノキ列車の木造客車', '편백 목조 객차'], 11, 10, 30, gm),
   C('fushen', ['福森號檜木客車', 'Fushen cypress coaches', '福森号ヒノキ客車', '푸썬호 편백 객차'], 13, 11, 35, gm),
   C('xuyue', ['栩悅號觀景客車', 'Xuyue panorama coaches', '栩悦号展望客車', '쉬웨호 전망 객차'], 15, 12, 35, gm),
-  C('wufen', ['五分車觀光客車', 'Sugar railway excursion coaches', '五分車の観光客車', '사탕수수 관광 객차'], 8, 9, 30, gm),
+  C('wufen', ['五分車觀光客車', 'Sugar railway excursion coaches', '五分車の観光客車', '사탕수수 관광 객차'], 5, 5.6, 30, gm),
   // 貨車一律是重車的重量。freight：沒有旅客，不開門上下客、不廣播，編組尾端自動加一節篷守車。
   F('bh35', ['石斗車', 'Stone hoppers', '石材ホッパ車', '석재 호퍼차'], 53, 13.4, { massT: 'public', lengthM: 'game', vmaxKmh: 'game' }),
   F('ch35', ['水泥斗車', 'Cement hoppers', 'セメントホッパ車', '시멘트 호퍼차'], 51.7, 13.4, { massT: 'derived', lengthM: 'game', vmaxKmh: 'game' }),
@@ -455,7 +456,14 @@ V('shay31', 'afr', 'steam', 'afr', ['Shay 31 號蒸汽機車', 'Shay No. 31', '�
   { p: { massT: 25.5, tractiveKN: 47.8 }, d: { vmaxKmh: 20 }, g: { serviceKmhs: 3.4, emergencyKmhs: 4.6, powerKw: 150, lengthM: 9, rideUnit: 'alishan-dl' }, loco: { sets: [['hinoki', 3], ['hinoki', 2]] }, real: [...AFR.slice(0, 3), 'afr-zhaoping'], urls: ['https://www.shaylocomotives.com/data/factsheet/sn-2946.htm'] })
 V('tsc346', 'tsc', 'steam', 'afr', ['台糖 346 號蒸汽機車', 'Taiwan Sugar No. 346', '台糖346号蒸気機関車', '대만설탕 346호'],
   ['糖廠五分仔車，慢慢晃才對味。', 'A sugar-mill engine: amble along.', '製糖工場の小型機。ゆったりと。', '제당 공장의 꼬마 기관차, 느긋하게.'],
-  { g: { serviceKmhs: 3.4, emergencyKmhs: 4.6, massT: 22, powerKw: 150, tractiveKN: 46, vmaxKmh: 30, lengthM: 8, rideUnit: 'alishan-dl' }, loco: { sets: [['wufen', 2], ['wufen', 3]] } })
+  { g: { serviceKmhs: 3.4, emergencyKmhs: 4.6, massT: 22, powerKw: 150, tractiveKN: 46, vmaxKmh: 30, lengthM: 8, rideUnit: 'alishan-dl' }, loco: { sets: [['wufen', 4], ['wufen', 2]] }, real: TSC })
+// 兩款柴油機車的重量與馬力找不到公開資料，是遊戲設定
+V('tschitachi', 'tsc', 'forest', 'tsc', ['台糖日立柴油機車', 'Taiwan Sugar Hitachi diesel', '台糖 日立ディーゼル機関車', '대만설탕 히타치 디젤 기관차'],
+  ['溪湖的老機車，看著長車頭慢慢開。', 'A long hood ahead: take it slowly.', '長い機械室の先を見て、ゆっくりと。', '긴 기관실 너머를 보며 천천히.'],
+  { g: { massT: 15, powerKw: 95, tractiveKN: 36, vmaxKmh: 25, lengthM: 6, serviceKmhs: 3, rideUnit: 'alishan-dl' }, loco: { sets: [['wufen', 4], ['wufen', 2]] }, real: TSC })
+V('tscdiema', 'tsc', 'forest', 'tsc', ['台糖德馬 B 型柴油機車', 'Taiwan Sugar Diema B diesel', '台糖 ディーマB形ディーゼル機関車', '대만설탕 디마 B형 디젤 기관차'],
+  ['橘黃小機車，起步輕巧，煞車早一點。', 'Small and nimble: brake a little early.', '黄色い小型機。ブレーキは早めに。', '작고 가벼운 기관차, 제동은 조금 일찍.'],
+  { g: { massT: 12, powerKw: 100, tractiveKN: 29, vmaxKmh: 25, lengthM: 6, serviceKmhs: 3, rideUnit: 'alishan-dl' }, loco: { sets: [['wufen', 4], ['wufen', 2]] }, real: TSC })
 
 // ═══ 季節彩蛋 ═══
 V('xmas-sleigh', 'tra', 'emu', 'traD', ['聖誕老人雪橇（虛構）', 'Santa’s sleigh (fictional)', 'サンタのそり（架空）', '산타 썰매(가상)'],
@@ -548,7 +556,7 @@ const LEVERS = [
   ['wenhu sanying xmas-sleigh', 'game', { master: LT }], ['val256', 'game', { master: RR }],
   ['danhai caf', 'public', { master: LT }], ['ankeng citadis', 'derived', { master: LT }],
   ['dl25', 'game', { power: RT, brake: RT, independent: RT, reverser: RR }], ['dl38', 'game', { power: LR, brake: RR, independent: RR, reverser: RR }],
-  ['dl39', 'game', { brake: LR, independent: LR, power: RT, reverser: RR }], ['dl45', 'game', { power: LT, brake: RT, independent: RT, reverser: RR }],
+  ['dl39', 'game', { brake: LR, independent: LR, power: RT, reverser: RR }], ['dl45', 'game', { power: LT, brake: RT, independent: RT, reverser: RR }], ['tschitachi tscdiema', 'game', { brake: LR, independent: LR, power: RT, reverser: RT }],
 ]
 const levers = Object.fromEntries(LEVERS.flatMap(([ids, place, set]) => ids.split(' ').map((id) => [id, { place, set }])))
 const PLAIN = { public: 'derived', derived: 'derived', game: 'game' }
@@ -591,7 +599,7 @@ export const OUTSIDE = new Set(('emu3000 temu1000 temu2000 e1000 dr3100 dr3000 d
   + 'e200 e300 e400 blue haifeng shanlan mingri shanhai pingyuan 700t n700st c301 c321 c341 c371 c381 cr381a wenhu y100 sanying '
   + 'airportlocal airportexpress taichung kaohsiung danhai ankeng citadis caf dl25 dl38 dl39 dl45 '
   + 'e500 r20 r100 r150 r180 r200 dhl100 ck124 ct273 dt668 emu100 emu600 emu1200 '
-  + 'emu200 emu300 emu400 xmas-emu3000 e100 s200 s400 ck101 ct250 tengyun shinkansen0 val256 shay31 tsc346').split(' '));
+  + 'emu200 emu300 emu400 xmas-emu3000 e100 s200 s400 ck101 ct250 tengyun shinkansen0 val256 shay31 tsc346 tschitachi tscdiema').split(' '));
 
 export const byId = (id) => index.get(id) || index.get(ALIASES[id]) || null
 

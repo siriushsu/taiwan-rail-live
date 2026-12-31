@@ -385,9 +385,8 @@
       [194608285, 827.2, 870.5, 1, 0, -6.7], // 北投－新北投
     ],
     "mrt-R_XBT-b": [
-      [194608285, 174.1, 216.8, 1, 0, -6.6], // 新北投－北投
-      [194608284, 176.2, 217.3, 0, 1, -6.6], // 新北投－北投
-      [198456584, 915.6, 950.9, 1, 0, -4.3], // 新北投－北投
+      [194608285, 176.2, 217.3, 2, -6.6, 6.6], // 新北投－北投，本車走 194608284
+      [198456584, 915.6, 950.9, 0, 1, 4.3], // 新北投－北投
     ],
     "mrt-Y-a": [
       // 依 CF643A 潛盾西端及前後窗影像估算，距大坪林站心約 610 至 690 m。
@@ -436,15 +435,14 @@
       [605463608, 7099.4, 7152.3, 1, 0, -8.2, -8.6], // 淡海新市鎮－崁頂
     ],
     "ntdlrt-V-b": [
-      [605463607, -2.8, 50.9, 2, 9, -8.2], // 崁頂－淡海新市鎮
+      [605463607, -2.8, 50.9, 2, 8.42, -8.2], // 崁頂－淡海新市鎮
       [658152873, 3628.0, 3637.9, 0, 1, -5.2], // 新市一路－淡金北新
       [658152874, 3641.2, 3652.5, 1, 0, -5.1], // 新市一路－淡金北新
       [658152869, 7160.9, 7195.8, 1, 0, -9.7], // 竿蓁林－紅樹林
       [658152870, 7160.9, 7194.9, 0, 1, -9.7], // 竿蓁林－紅樹林
     ],
     "ntdlrt-VB-a": [
-      [658152869, -34.9, 0.0, 1, 0, -9.6], // 紅樹林－竿蓁林
-      [658152870, -34.0, 0.4, 0, 1, -9.6], // 紅樹林－竿蓁林
+      [658152870, -39.9, 5.0, 2, 9.6, -9.6], // 紅樹林－竿蓁林。藍海線從第 2 月台走剪式渡線的另一臂出站
       [658152874, 3511.8, 3523.4, 1, 0, -5.1], // 淡金北新－新市一路
       [658152873, 3526.6, 3536.6, 0, 1, -5.2], // 淡金北新－新市一路
       [873076882, 8233.3, 8288.3, 1, 0, -8.4], // 沙崙－淡水漁人碼頭
@@ -567,7 +565,7 @@
       const code = e?.spec?.code, id = t.id, gap = opposite(id, code);
       let extra = gap ? [-gap] : [];
       if (id.startsWith('mrt-R') && code === 'R22') {
-        if (id.startsWith('mrt-R_XBT-')) extra = id.endsWith('-a') ? [-5.2, -17.6, -22.6] : [-5.2, 12.4, 17.4];
+        if (id.startsWith('mrt-R_XBT-')) extra = id.endsWith('-a') ? [-5.2, -17.6, -22.6] : [5.2, 17.6, 22.6];
         else if (id.endsWith('-a')) extra = [22.6];
         else extra = e.side < 0 ? [-17.6] : [17.4];
       }
@@ -1021,7 +1019,10 @@
           const d = mix(b, span, k);
           if (tunnel) { open(p, b, width); open(p, span, width); }
           if (dist > (tunnel ? 56 : 0)) continue;
-          const other = p.next.find(n => Math.abs(n.delta - d) < 2.5 && Math.abs(n.y - p.y) < 1.2);
+          // 岔尖附近直股跟斜臂還沒分開，先認出兩條直股，不可以把直股當成斜臂接過去。
+          const main = v => dist ? null : p.next.find(n => !n.crossing30 && Math.abs(n.delta - v) < .6 && Math.abs(n.y - p.y) < 1.2);
+          const near = main(b * (1 - k)), farther = main(span * k);
+          const other = p.next.find(n => n !== near && n !== farther && Math.abs(n.delta - d) < 2.5 && Math.abs(n.y - p.y) < 1.2);
           if (other) {
             other.link30 = true;
             other.path = path;
@@ -1029,7 +1030,7 @@
             if (!dist) other.type = { ...other.type, power: 'no' };
           } else rail(t, p, path, way, d, p.y, !dist);
           if (!dist) {
-            rail(t, p, way + '/a', way, b * (1 - k), p.y, true);
+            rail(t, p, way + '/a', way, b * (1 - k), p.y, true, p.next.find(n => n.path === way + '/a')); // 崁頂月台端已有同名的一股
             rail(t, p, way + '/b', way, span * k, p.y, true);
           }
           continue;

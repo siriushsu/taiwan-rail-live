@@ -4,7 +4,7 @@
   function section(id, from, to, hour, zh, en, ja, ko) {
     const line = id.slice(0, -2), dir = id.at(-1);
     const system = line.split('-')[0];
-    const sys = ['tra', 'thsr', 'afr'].includes(system) ? system + '_sched' : system;
+    const sys = ['tra', 'thsr', 'afr', 'tsc'].includes(system) ? system + '_sched' : system;
     const labels = {en, ja, ko};
     const text = i => (labels[I18N_LANG] || zh)[i];
     return {key:id, sys, line, dir, from, to, hour,
@@ -111,7 +111,12 @@
       ['台鐵深澳線', '海邊的一小站', '只搭短短一站，看看八斗子的海岸。'],
       ['TRA Shen’ao Line', 'One stop by the sea', 'Take a short hop to the coast at Badouzi.'],
       ['台鉄深澳線', '海辺の一駅', 'ほんの一駅で八斗子の海岸へ。'],
-      ['타이완 철도 선아오선', '바닷가 한 정거장', '한 정거장만 타고 바더우쯔 해안을 만나 보세요.'])
+      ['타이완 철도 선아오선', '바닷가 한 정거장', '한 정거장만 타고 바더우쯔 해안을 만나 보세요.']),
+    section('tsc-xihu-a', '溪湖', '草埔', 10,
+      ['台糖五分車溪湖線', '糖廠出發看農田', '從糖廠廠房旁開出去，坐敞開的客車穿過溪湖的農田。假日行駛。'],
+      ['Xihu Sugar Railway', 'From the mill to the fields', 'Leave the sugar mill in open coaches and roll through farmland. Weekends and holidays.'],
+      ['渓湖糖業鉄道', '製糖工場から田園へ', '工場のそばを出て、窓のない客車で田畑の中を走ります。休日運行。'],
+      ['시후 제당 철도', '제당공장에서 들판으로', '공장 옆을 출발해 탁 트인 객차로 농경지를 지나가요. 휴일 운행.'])
   ];
 
   const systemOf = id => state.systems.find(s => s.id === id);
@@ -289,7 +294,7 @@
       ride.sec = sec;
       if (board(ride)) return ride;
     }
-    for (const item of shuffled(list)) {
+    for (const item of shuffled(offered())) {
       if (item.line === skip) continue;
       const ride = resolve(item.key);
       if (!ride || (train && ride.train === train) || (hit?.tr && ride.hit?.tr === hit.tr)) continue;
@@ -299,5 +304,7 @@
     return null;
   }
 
-  window.RideGuide = {list, resolve, follow, followRandom};
+  // 糖鐵只在假日行駛，沒車的日子不推薦
+  const offered = () => list.filter(item => item.sys !== 'tsc_sched' || resolve(item.key));
+  window.RideGuide = {get list() { return offered(); }, resolve, follow, followRandom};
 })();

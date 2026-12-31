@@ -5,7 +5,7 @@ import { createTrain } from './physics.js';
 import { cabId, controlOf, isOwn, lineup, realSize, unpack } from '../../rail-3d/train-spec.js';
 
 const TRA = ['juguang', 'fuxing', 'bluecoach', 'ppcoach', 'mingricoach', 'bh35', 'ch35', 'n35', 'c35', 'f35', 'ck3'], AFR = ['alicoach'];
-const forest = id => byId(id)?.system === 'afr';
+const forest = id => /^(afr|tsc)$/.test(byId(id)?.system);
 /** 這款車頭能掛的車廂。只列機務段有車模的。前後兩輛機車的推拉列車不拉貨 */
 export const coachesFor = id => (forest(id) ? AFR : byId(id)?.loco?.count === 2 ? TRA.filter(c => !COACHES.find(x => x.id === c).freight) : TRA);
 export const isHauled = id => !!byId(id)?.loco;

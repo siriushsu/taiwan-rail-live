@@ -1,0 +1,1 @@
+globalThis.house90Data={};

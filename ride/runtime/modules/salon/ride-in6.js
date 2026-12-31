@@ -897,6 +897,8 @@
     if (OPEN[rig.id]) through(car, OPEN[rig.id]);
     for (const q of books) q.send();
     if (k.i.length) { const o = k.mesh(v); o.position.copy(main.position); o.updateMatrix(); group.add(o); o.updateMatrixWorld(true); rig.undo.push(() => { group.remove(o); o.geometry.dispose(); }); }
+    // 敞開的客車看得到前面幾節
+    if (rig.seating?.ahead) { const people = []; cab.sc.traverse(o => { if (o.name === "車內旅客135" && o.isMesh) people.push(o); }); rig.train = rig.seating.ahead(v, people); }
     // 椅子底下的接觸陰影太黑，淡一點。
     group.traverse(o => { const q = o.material; if (q?.isMeshBasicMaterial && q.map?.image?.width === 96 && q.transparent) { const a = q.opacity; q.opacity = a * .6; rig.undo.push(() => { q.opacity = a; }); } });
     rig.on = v; rig.skin = []; group.traverse(o => { if (o.material === v) rig.skin.push(o); }); brew(cab, [[main.geometry, v], [main.geometry, m]]);

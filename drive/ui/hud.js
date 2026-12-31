@@ -244,7 +244,7 @@ function createAbout(root, strip, words, open, toggle) {
 }
 
 // 駕駛台上看不到速限的車
-export const BARE = new Set('ck101 ck124 ct250 ct273 dt668 tengyun shay31 tsc346 emu200 r20 r150 s200 s400 dhl100 dl25 dl38 dl39 dl45 val256 shinkansen0 xmas-sleigh'.split(' '));
+export const BARE = new Set('ck101 ck124 ct250 ct273 dt668 tengyun shay31 tsc346 tschitachi tscdiema emu200 r20 r150 s200 s400 dhl100 dl25 dl38 dl39 dl45 val256 shinkansen0 xmas-sleigh'.split(' '));
 // met：打過招呼的地方。換線會重開儀表，由外面帶著才會接著數
 export function createHud(el, { vehicle = {}, track = null, boards = [], assist = 'standard', tolerance, met = new Set(), notices = [] } = {}) {
   const level = levelOf(assist), pedals = level === 'easy' || level === 'own', listed = level !== 'easy';   // listed：有「前方」的難度。實車關掉提示就收起來

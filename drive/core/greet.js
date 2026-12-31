@@ -5,7 +5,7 @@ const APART = 900, CLOSE = 500;                           // 兩個有人的地�
 const AFTER = 150;                                         // 起步後幾公尺內不安排；停車點前留多遠照車速與煞車力算，煞車時不必分心
 const AHEAD = 1200, PAST = 200, GONE = 400;                // 表裡列前方與後方多遠；機車在後面推的路段鏡頭朝後，過了才看得到，留遠一點
 const NEAR = 40;                                           // 再近就在鏡頭旁邊了，看不到揮手
-const PEOPLE = /^(tra|afr|krtc-C|ntdlrt|ntalrt)-/;         // 平面上會有人靠近軌道的線：台鐵、林鐵、輕軌
+const PEOPLE = /^(tra|afr|tsc|krtc-C|ntdlrt|ntalrt)-/;     // 平面上會有人靠近軌道的線：台鐵、林鐵、糖鐵、輕軌
 const FRESH = 2;                                           // 按住超過幾秒的笛不算
 
 /** 這個方向沿線會不會有人等著打招呼 */

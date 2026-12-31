@@ -1021,7 +1021,7 @@
     } else if (id.startsWith("mrt-R") && code === "R22") {
       if (id.startsWith("mrt-R_XBT-")) {
         if (a) deck(-26.5, -23.1);
-        else deck(18.2, 21.6);
+        else deck(23.1, 26.5);
       } else if (a) {
         deck(s => s(5) + 1.78, s => s(17.4) - 1.78, 0, 72, true);
         deck(24.2, 27.8);

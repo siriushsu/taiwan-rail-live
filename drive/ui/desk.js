@@ -174,7 +174,7 @@ const skyOf = ({ rain = 0, fog = 0, cloud = 0 }) => t(rain > 0.03 ? 'weather.rai
 
 function build(host, dirs, trip) {
   const { run, lines, vehicle, config, weather } = trip, traffic = createTraffic({ run, live: trip.others }), { legs } = run, real = config.assist === 'real';
-  const first = dirs.get(lines[0].dirId), [tag, title, more] = naming(trip, first), about = Array.isArray(title) ? [t(`kind.${vehicle.kind}`), vehicle.cars > 0 && t('menu.cars', { n: vehicle.cars }), vehicle.fictional && t('menu.fictional')].filter(Boolean).join('・') : nameBits(vehicle), route = run.serviceId ? config.service : { from: legs[0].from, to: legs.at(-1).to };
+  const first = dirs.get(lines[0].dirId), [tag, title, more] = naming(trip, first), about = Array.isArray(title) ? [t(`kind.${vehicle.system === 'tsc' ? 'sugar' : vehicle.kind}`), vehicle.cars > 0 && t('menu.cars', { n: vehicle.cars }), vehicle.fictional && t('menu.fictional')].filter(Boolean).join('・') : nameBits(vehicle), route = run.serviceId ? config.service : { from: legs[0].from, to: legs.at(-1).to };
   const make = (tagName, cls, ...kids) => h(tagName, { class: cls }, ...kids);
   const hour = make('b'), second = make('small'), sky = make('span'), line = make('b'), town = make('span', 'dk-town');
   const A = { name: make('b'), far: make('span') }, B = { name: make('b'), far: make('span') }, run1 = make('i', 'dk-run'), strip = make('div', 'dk-strip', make('i', 'dk-rail'), run1), map = make('div', 'dk-map');

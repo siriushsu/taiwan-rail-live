@@ -79,6 +79,10 @@
    "title": "鐵路修建養護規則 第 7、12 條（坡度上限、站內坡度）",
    "url": "https://law.moj.gov.tw/LawClass/LawAll.aspx?PCode=K0030002"
   },
+  "taisugar": {
+   "title": "台糖 115 年度鐵路安全管理報告 第 22 頁（全線 15 公里，平交道、站區、橋梁、坡道與彎道 10 公里以下）",
+   "url": "https://www.taisugar.com.tw/upload/UserFiles/Forms/1046/639144525982280360.pdf#page=22"
+  },
   "osm": {
    "title": "OpenStreetMap contributors（ODbL 1.0）：速限標籤、淡海輕軌速限標、輕軌與林鐵平交道、道岔",
    "url": "https://www.openstreetmap.org/copyright"
@@ -383,6 +387,12 @@
    {
     "straight": 20,
     "curve": 18
+   }
+  ],
+  "tsc-xihu": [
+   {
+    "straight": 15,
+    "curve": 10
    }
   ]
  },
@@ -1298,7 +1308,7 @@
     25,
     25
    ],
-   "grade": 10.2,
+   "grade": 10.3,
    "src": {
     "line": 100
    }
@@ -1900,6 +1910,42 @@
    "src": {
     "line": 90,
     "curve": 10
+   }
+  },
+  {
+   "id": "tsc-xihu-a",
+   "system": "台糖五分車",
+   "line": "溪湖線",
+   "from": "溪湖",
+   "to": "草埔",
+   "length": 1859,
+   "legs": 1,
+   "limits": 9,
+   "kmh": [
+    10,
+    15
+   ],
+   "grade": 3,
+   "src": {
+    "official": 100
+   }
+  },
+  {
+   "id": "tsc-xihu-b",
+   "system": "台糖五分車",
+   "line": "溪湖線",
+   "from": "草埔",
+   "to": "溪湖",
+   "length": 1859,
+   "legs": 1,
+   "limits": 9,
+   "kmh": [
+    10,
+    15
+   ],
+   "grade": 3,
+   "src": {
+    "official": 100
    }
   },
   {

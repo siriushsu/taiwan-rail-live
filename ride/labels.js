@@ -20,7 +20,7 @@ window.RideLabels = (() => {
     三鶯線: ['Sanying Line', '三鶯線', '싼잉선'], 機場捷運: ['Airport MRT', '空港MRT', '공항 MRT'], 綠線: ['Green Line', '緑線', '그린라인'],
     紅線: ['Red Line', '赤線', '레드라인'], 橘線: ['Orange Line', 'オレンジ線', '오렌지라인'], 環狀輕軌: ['Circular Light Rail', 'ライトレール環状線', '순환 경전철'],
     綠山線: ['Green Mountain Line', '緑山線', '뤼산선'], 藍海線: ['Blue Seaside Line', '藍海線', '란하이선'], 安坑輕軌: ['Ankeng Light Rail', '安坑ライトレール', '안컹 경전철'],
-    高鐵: ['High Speed Rail', '台湾高速鉄道', '고속철도'], 祝山線: ['Zhushan Line', '祝山線', '주산선'], 神木線: ['Shenmu Line', '神木線', '선무선'], 沼平線: ['Zhaoping Line', '沼平線', '자오핑선'],
+    高鐵: ['High Speed Rail', '台湾高速鉄道', '고속철도'], 祝山線: ['Zhushan Line', '祝山線', '주산선'], 神木線: ['Shenmu Line', '神木線', '선무선'], 沼平線: ['Zhaoping Line', '沼平線', '자오핑선'], 溪湖線: ['Xihu Sugar Railway', '渓湖糖業鉄道', '시후 제당 철도'],
     山海號: ['Mountain & Sea', '山海号', '산하이호'], 平原號: ['Plains Explorer', '平原号', '핑위안호']
   };
   const FOREST = ['Alishan Main Line', '阿里山本線', '아리산 본선']; // 目錄把本線拆成三段「本線（起－迄）」
@@ -50,6 +50,9 @@ window.RideLabels = (() => {
     普悠瑪: ['Puyuma', '普悠瑪号', '푸유마호'], 太魯閣: ['Taroko', '太魯閣号', '타이루거호'], 推拉式自強號: ['Push-pull Tze-Chiang', 'プッシュプル自強号', '푸시풀 쯔창호'],
     '莒光號（E200 機車＋客車）': ['Chu-Kuang (E200 + coaches)', '莒光号（E200形＋客車）', '쥐광호(E200+객차)'],
     林鐵柴油機車與阿里山號: ['Alishan diesel and coaches', '阿里山号（ディーゼル機関車）', '아리산호(디젤 기관차)'],
+    日立柴油機車與觀光客車: ['Hitachi diesel and open coaches', '日立ディーゼル機関車と観光客車', '히타치 디젤 기관차와 관광 객차'],
+    '德馬 B 型柴油機車與觀光客車': ['Diema Type B diesel and open coaches', 'ディーマB形ディーゼル機関車と観光客車', '디마 B형 디젤 기관차와 관광 객차'],
+    '346 號蒸汽機車與觀光客車': ['Steam locomotive 346 and open coaches', '346号蒸気機関車と観光客車', '346호 증기 기관차와 관광 객차'],
     福森號: ['Fusen', '福森号', '푸선호'], 栩悅號: ['Xuyue', '栩悦号', '쉬웨호'],
     駕駛室示意: ['driver’s cab', '運転室', '운전실'], 機車駕駛室示意: ['locomotive cab', '機関車の運転室', '기관차 운전실'], 上半玻璃示意: ['half-glass cab wall', '運転室の上半ガラス', '운전실 상부 유리'],
     車頭窗示意: ['front window', '前面窓', '앞창'], 前窗觀景: ['front window', '前面窓', '앞창'], 客室示意: ['cabin', '客室', '객실'], 二期客室示意: ['cabin', '客室', '객실'],
@@ -129,7 +132,7 @@ window.RideLabels = (() => {
     const doc = frame.contentDocument, win = frame.contentWindow;
     if (!doc?.body || frame.__labels?.doc === doc) return frame.__labels?.paint();
     const id = new URLSearchParams(win.location.search).get('line') || '', kind = id.split('-')[0];
-    const sys = ['tra', 'thsr', 'afr'].includes(kind) ? kind + '_sched' : kind;
+    const sys = ['tra', 'thsr', 'afr', 'tsc'].includes(kind) ? kind + '_sched' : kind;
     const text = Object.getOwnPropertyDescriptor(win.Node.prototype, 'textContent');
     const css = doc.createElement('style'), paints = new Map();
     const say = (f, zh) => at() < 0 ? zh : f(zh, sys);

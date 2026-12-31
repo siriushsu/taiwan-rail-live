@@ -25,6 +25,8 @@ for (const dir of ['a', 'b']) {
   for (const code of ['C25','C26','C27','C28','C29','C31', ...dir === 'a' ? ['C21A','C21'] : []]) station('krtc-C-' + dir, code, face(-1, 'side'));
   for (const line of ['V','VB']) station('ntdlrt-' + line + '-' + dir, 'V02', face(1, 'side'));
   station('ntdlrt-VB-' + dir, 'V27', { ...face(-1, 'island'), w: 4.5 });
+  // 紅樹林 1 月台往崁頂、2 月台往淡水漁人碼頭，兩股夾一座島台。藍海線出站時月台在右。
+  for (const line of ['V','VB']) station('ntdlrt-' + line + '-' + dir, 'V01', { ...face(line === 'VB' && dir === 'a' ? 1 : -1, 'island'), w: 6.65 });
   // 兩方向使用同一股折返，進出各看相反一面。
   station('krtc-KO-' + dir, 'OT1', face(dir === 'a' ? -1 : 1, 'island'));
   station('ntalrt-K-' + dir, 'K09', { ...face(dir === 'a' ? -1 : 1, 'island'), w: 5.15 });
@@ -40,6 +42,8 @@ station('tymc-A-b', 'A17', { ...face(1, 'island'), w: 7.1 });
 station('mrt-O_LUZHOU-b', 'O54', face(-1, 'island'));
 // 北投全程車停第 2 面，從北投始發往大安的班次在第 3 面。
 station('mrt-R-b', 'R22', face('new URLSearchParams(location.search).get("beitouStart")==="1"?1:-1', 'island'));
+// 新北投支線來回都停第 4 月台，回程朝另一邊走，月台在左。
+station('mrt-R_XBT-b', 'R22', { side: -1, w: 3.72, sideSource: '"survey"' });
 // 徐匯中學的車門、景安的車身端角在彎道會掃到原本月台邊緣。
 station('mrt-O_LUZHOU-a', 'O52', { d: 1.84, sideSource: '"clearance"' });
 for (const line of ['LUZHOU','XINZHUANG']) station('mrt-O_' + line + '-b', 'O02', { d: 1.836, sideSource: '"clearance"' });
@@ -64,6 +68,20 @@ function apply(src, id, edits) {
   return src;
 }
 
+// 北投站體原本回程照第 3 月台排，改成兩向都從第 4 股往裡看，鄰股在月台的另一側。
+function beitou(src) {
+  const rows = [
+    ['d=c.code==="R22A",u=e.id.endsWith("-a"),', 'd=c.code==="R22A",u=!0,'],
+    ['E1.type.kind===e.kind($)&&E1.delta<0),x1=_1?-_1.delta:a1===0?d?15.17:5.2', 'E1.type.kind===e.kind($)&&E1.delta*(d?1:o)<0),x1=_1?Math.abs(_1.delta):a1===0?d?15.17:5.2'],
+  ];
+  for (const [from, to] of rows) {
+    if (src.includes(to)) continue;
+    if (src.split(from).length !== 2) throw Error('北投站體找不到 ' + from.slice(0, 30));
+    src = src.replace(from, () => to);
+  }
+  return src;
+}
+
 function packs(write) {
   let count = 0;
   for (const base of ['ride','ride/all']) {
@@ -77,7 +95,7 @@ function packs(write) {
       groups.get(pack).edits.push([id, edits]);
     }
     for (const {key, edits} of groups.values()) {
-      const fix = src => edits.reduce((text, [id, rows]) => apply(text, id, rows), src);
+      const fix = src => edits.reduce((text, [id, rows]) => apply(text, id, rows), key === 'mrt-R_XBT' ? beitou(src) : src);
       const { changed, total } = repack(root, [[base + '/packs', new RegExp('^' + key + '$')]], fix, write);
       if (total !== 1) throw Error(key + ' 應對應到一個車包');
       count += changed;

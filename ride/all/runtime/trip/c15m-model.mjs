@@ -10,7 +10,7 @@ export function compile(plan,catalog,q){
   return (p.line==='afr-main-3-a'&&b==='afr-shenmu-a')||(p.line==='afr-shenmu-b'&&b==='afr-main-3-b')
  })
  const legs=[],sys=parts[0].line.split('-')[0],cols=new Map(catalog.map(l=>[l.id,l]))
- assert(['tra','afr'].includes(sys),'非台鐵或林鐵')
+ assert(['tra','afr','tsc'].includes(sys),'非台鐵或林鐵')
  for(const [part,p] of parts.entries()){
   const l=cols.get(p.line),S=l?.stations
   assert(l&&l.id.startsWith(sys+'-')&&Number.isInteger(p.first)&&Number.isInteger(p.last)&&p.first>=0&&p.first<=p.last&&p.last+1<S.length,'線別或段號 '+part)
@@ -31,7 +31,7 @@ export function compile(plan,catalog,q){
  for(const [i,l] of legs.entries()){
   const prev=legs[i-1],next=legs[i+1]
   // 林鐵換線時接前後都一樣停在月台中央，機車在哪一頭由推進決定
-  const offset=(k,shared)=>sys==='afr'?globalThis.stop90?.at(l.line,k,l.reverse)??0:shared?0:(globalThis.stop90?.at?.(l.line,k)??0)
+  const offset=(k,shared)=>sys!=='tra'?globalThis.stop90?.at(l.line,k,l.reverse)??0:shared?0:(globalThis.stop90?.at?.(l.line,k)??0)
   l.A=offset(l.leg,prev&&prev.part!==l.part)
   l.B=l.len+offset(l.leg+1,next&&next.part!==l.part)
   l.M=l.B-l.A
@@ -51,7 +51,7 @@ export function compile(plan,catalog,q){
   const prev=legs[i-1],next=legs[i+1]
   l.start=prev?prev.hold-prev.dwell:l.a.arrSec-l.a.depSec
   l.v0=prev?.v1??0;l.v1=!next||l.b.stop||l.dwell>0||l.turn?0:Math.min(l.avg,next.avg)
-  const d=Math.min(l.span*.42,Math.max(3,1.6*l.avg/(sys==='afr'?.35:.78)))
+  const d=Math.min(l.span*.42,Math.max(3,1.6*l.avg/(sys==='tra'?.78:.35)))
   const v=(l.M-d*(l.v0+l.v1)/2)/(l.span-d)
   const ramp=(u,w)=>u*w+(v-w)*u*u/(2*d)
   l.clock=t=>{

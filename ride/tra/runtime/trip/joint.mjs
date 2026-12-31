@@ -1,3 +1,4 @@
+import {yardFill} from './yard-fill.mjs';
 import {chechengApproach,chechengPlatform} from './checheng.mjs';
 import {northYard,alignNorth,northOriginal} from './north-yard.mjs';
 import {centralYard,alignCentral} from './central-yard.mjs';
@@ -49,7 +50,7 @@ export function lay(n, ends) {
   join(n, ends);
   selectTracks(n, ends);
   chechengApproach(n);
-  n.surfaceRails = northYard(n,surfaceRails(n).concat(eastRails(n),westRails(n),centralYard(n),southYard(n)));
+  n.surfaceRails = yardFill(n,northYard(n,surfaceRails(n).concat(eastRails(n),westRails(n),centralYard(n),southYard(n))));
   if (n.id==='tra-west-north-b' && (n.i===20 || n.i===21))
     n.originalYards = lines=>northOriginal(n,lines);
   const align = n.alignSurface;
