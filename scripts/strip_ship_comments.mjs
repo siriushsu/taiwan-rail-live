@@ -188,6 +188,8 @@ const MUST_KEEP = [
   // 留著會讓出貨鏈在「必要字串遺失」這一關直接 exit 1。
   '<!-- APP_REPLACE_START status-link', '<!-- APP_REPLACE_END status-link',
   '<!-- APP_REPLACE_START drive-link', '<!-- APP_REPLACE_END drive-link',
+  '<!-- APP_REPLACE_START drive-btn', '<!-- APP_REPLACE_END drive-btn',
+  '<!-- APP_REPLACE_START drive-howto', '<!-- APP_REPLACE_END drive-howto',
   '臺灣輪廓：內政部', 'OpenStreetMap',
 ];
 for (const s of MUST_KEEP) {

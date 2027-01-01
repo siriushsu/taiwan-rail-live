@@ -11,14 +11,14 @@ const FIRST = 1.16, STEP = 0.075, WORST = 0.8, WOBBLE = 0.07;   // 留給玩家�
 const DWELL = 24;                                          // 中途一站停多久
 const STAND = 30;                                          // 離停車點多近算停在這一站
 
-// 車窗外畫得出旁邊有車開過的站（scripts/check_drive_passing.mjs 逐站開過）
-const YARDS = {
-  'tra-yilan-a': '蘇澳新 冬山 羅東 宜蘭 礁溪 頭城 龜山 大里 石城 福隆 雙溪 三貂嶺 猴硐 瑞芳 四腳亭',
-  'tra-yilan-b': '四腳亭 瑞芳 猴硐 雙溪 福隆 大里 龜山 外澳 頭城 礁溪 宜蘭 二結 羅東 冬山 蘇澳新',
-  'tra-mountain-a': '豐富 苗栗 銅鑼 三義 后里 豐原 潭子 太原 臺中 新烏日 成功',
-  'tra-mountain-b': '成功 新烏日 烏日 臺中 太原 松竹 潭子 豐原 后里 三義 銅鑼 苗栗 豐富',
-  'tra-west-north-a': '八堵 七堵 百福 五堵 汐止 浮洲 樹林 山佳 鶯歌 桃園 內壢 中壢 埔心 楊梅 富岡 新富 北湖 湖口 新豐 竹北 北新竹 新竹 香山',
-  'tra-west-north-b': '香山 新竹 北新竹 竹北 新豐 湖口 北湖 新富 富岡 楊梅 埔心 平鎮 中壢 內壢 桃園 鶯歌 山佳 樹林 浮洲 汐科 汐止 七堵 八堵',
+// 本車開得進側線、快車從正線過的站（passing-tracks.mjs 有的，scripts/check_drive_passing.mjs 逐站開過）
+export const YARDS = {
+  'tra-yilan-a': '蘇澳新 冬山 羅東 宜蘭 礁溪 頭城 大里 福隆 雙溪 猴硐 瑞芳 四腳亭',
+  'tra-yilan-b': '四腳亭 瑞芳 猴硐 雙溪 福隆 大里 龜山 礁溪 宜蘭 二結 羅東 冬山 蘇澳新',
+  'tra-mountain-a': '苗栗 銅鑼 三義 后里 豐原 潭子 太原 臺中 新烏日 成功',
+  'tra-mountain-b': '成功 新烏日 臺中 太原 潭子 豐原 后里 三義 銅鑼 苗栗',
+  'tra-west-north-a': '七堵 百福 五堵 汐止 樹林 山佳 鶯歌 桃園 埔心 楊梅 富岡 北湖 湖口 新豐 竹北 新竹 香山',
+  'tra-west-north-b': '香山 新竹 北新竹 竹北 新豐 湖口 北湖 富岡 楊梅 埔心 中壢 桃園 鶯歌 山佳 樹林 汐止 七堵',
 };
 
 /** guest：lines[0].guest，號誌照它的 head 與 lock 顯示。random：給檢查腳本固定亂數用 */

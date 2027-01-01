@@ -87,6 +87,8 @@ html[data-theme=dark] :is(.night-directions button,.night-next):focus-visible { 
 }
 @media (max-width:900px),(max-height:500px),(any-pointer:coarse) and (max-width:1400px) {
   html[data-theme=dark] .board { width:auto; --sheet-size:62%; max-height:min(var(--sheet-size),calc(100dvh - var(--sheet-safe-top,var(--sa-t)) - 8px - var(--sheet-bottom-offset))); }
+  /* 暗色看板比較高，開著時收起「開列車」，不然下面的「觀看」會被推到看板後面。跟車時也是這樣收。 */
+  html[data-theme=dark] body.mobile-shell:has(#board:not([hidden])) #driveBtn { display:none; }
   html[data-theme=dark] #board h3 { font-size:calc(22px * var(--ui)); padding-top:16px; padding-bottom:12px; }
   html[data-theme=dark] .board h3 { font-size:calc(18px * var(--ui)); }
   html[data-theme=dark] .night-next { padding:14px; margin-bottom:12px; }

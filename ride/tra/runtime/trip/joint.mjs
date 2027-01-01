@@ -10,7 +10,8 @@ import {surfaceRails} from './surface-rails.mjs';
 // 資料 rideRoutes.joints 由 scripts/build_ride_joints.mjs 產生。純函式，車窗與離線驗收共用。
 import {decks} from './decks.mjs';
 import {crossings} from './crossings.mjs';
-import {always, assignedSide, joined, selectTracks, terminalTrack} from './station-tracks.mjs';
+import {always, assignedSide, joined, passingTrack, selectTracks, terminalTrack} from './station-tracks.mjs';
+import {passing} from './passing-tracks.mjs';
 const SOFT = 40, made = new WeakMap(), ease = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }, mix = (a, b, u) => a + (b - a) * u;
 export const name = l => l ? l.line + '/' + l.leg : '';
 
@@ -42,7 +43,13 @@ export function around(table, legs, i) {
     const window = ({217:[44280,44640],273:[56130,56460],439:[73530,74220]})[l.serviceNo];
     if (window && stop.arrSec > window[0] && stop.arrSec < window[1]) sides[k] = -1;
   }
-  return {head, tail, sides, terminal: terminalTrack(l.line, l.leg, l.serviceNo, l.a?.depSec), id: head || tail ? [head?.key.split('>')[0], name(l), tail?.key.split('>')[1]].map(v => v || '').join('>') : name(l)};
+  // 開列車的行程每一站都有 track（drive/core/journey.js），別班車走哪一股也要知道，沒有超車的站是 null
+  const tracks = [l.a, l.b].map((x, k) => {
+    const spot = l.line + '/' + (l.leg + k); if (x?.track === undefined || (k ? tail : head) || !passing[spot]) return null;
+    const own = passingTrack(spot, x.track, x.stop); if (own?.side) sides[k] = own.side;
+    return {...passing[spot], own};
+  });
+  return {head, tail, sides, tracks, terminal: terminalTrack(l.line, l.leg, l.serviceNo, l.a?.depSec), id: head || tail ? [head?.key.split('>')[0], name(l), tail?.key.split('>')[1]].map(v => v || '').join('>') : name(l)};
 }
 // 站間場景改走共用路徑：線形，以及站外那一側的地面、橋、隧道。要在主程式讀線路資料（n.physical）之前呼叫。
 // 離開共用範圍的 40 公尺內交回自己的中心線（兩者本來就重合，只差幾公分）。

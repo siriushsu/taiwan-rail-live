@@ -260,10 +260,13 @@ const SCORE = {
   contactOut: [['box', 0, 2, -3], ['tick', 1, 0.8, -19], ['box', 11, 2.2, -5], ['box', 25, 2.6, -13]],
   relay: [['tick', 0, 0.45, 0], ['tick', 5.6, 0.5, -8], ['tick', 9.4, 0.5, -16]],
   slam: [['box', 250, 3, -5], ['lock', 262, 0.5, -16], ['box', 1050, 3.4, 0], ['draft', 1052, 5, -14], ['lock', 1066, 0.5, -13], ['box', 1800, 3, -9], ['lock', 1813, 0.5, -20]],
+  // 高鐵的氣密門：門板厚，碰到門框一聲悶的，再往門框壓緊；開門先鬆開。沒有可用的實車錄音，節奏與大小是遊戲設定
+  sealShut: [['draft', 0, 9, -5], ['box', 3, 4, 0], ['lock', 26, 0.6, -15], ['box', 310, 5, -8], ['draft', 314, 12, -13]],
+  sealOpen: [['tick', 0, 0.45, -4], ['box', 90, 4, -5], ['draft', 96, 10, -13]],
   // 前面幾輛一輛接一輛頂上來
   coupler: [['draft', 0, 5, 0], ['draft', 21, 6, -5], ['draft', 52, 7, -9], ['draft', 118, 9, -10], ['draft', 226, 11, -15], ['draft', 371, 13, -20], ['draft', 9, 60, -17]],
 }
-const LOUD = { detent: 0.13, detentOff: 0.12, eb: 0.15, reverser: 0.14, button: 0.09, toggle: 0.1, key: 0.1, contactIn: 0.1, contactOut: 0.09, relay: 0.05, slam: 0.1, coupler: 0.16, valve: 0.13 }
+const LOUD = { detent: 0.13, detentOff: 0.12, eb: 0.15, reverser: 0.14, button: 0.09, toggle: 0.1, key: 0.1, contactIn: 0.1, contactOut: 0.09, relay: 0.05, slam: 0.1, sealShut: 0.12, sealOpen: 0.09, coupler: 0.16, valve: 0.13 }
 
 export class Clicks {
   constructor(sr, p = {}) {

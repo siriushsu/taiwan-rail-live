@@ -1,6 +1,6 @@
 import * as T from "../../../three.js";
 import { layout } from "./layout.js";
-import { paint, size, screenKey } from "./paint.js";
+import { paint, size, screenKey, restKey } from "./paint.js";
 const box = new T.BoxGeometry();
 const FACE = { "tra-shell": ["tra-window", "#e5e3d8"], "tra-bai": ["tra-window", "#e5e3d8"], "xbt-shell": ["xbt", "#11141a"], "xia-shell": ["xia+xbt", "#11141a"], klrt: ["klrt", "#11141a"], br: ["tmrt", "#11141a"] };
 const mins = (v) => Number.isFinite(v?.seconds) && v.seconds >= 60 ? Math.floor(v.seconds / 60) : 0;
@@ -159,7 +159,7 @@ export function fixtures(scene, trip, data, kind, plan, opt = {}) {
     const k = Math.min(W / temp.width, H / temp.height), dw = temp.width * k, dh = temp.height * k;
     ctx.drawImage(temp, x + (W - dw) / 2, y + (H - dh) / 2, dw, dh);
   }
-  // 跑馬燈每秒移三十幾次。只有它在動的時候，只把那一條畫在小畫布上傳過去，大畫布等下次整塊重畫時再補。
+  // 跑馬燈每秒移三十幾次，倒數每秒跳一次。只有它們在動的時候，只把那一條畫在小畫布上傳過去，大畫布等下次整塊重畫時再補。
   // 回傳 false＝不能只傳一條。
   const bands = [], still = [], behind = [];
   let strip = null;
@@ -236,7 +236,7 @@ export function fixtures(scene, trip, data, kind, plan, opt = {}) {
       if (i in keys && keys[i] === key) continue;
       keys[i] = key;
       paints++;
-      const rest = !FACE[kind] && Number.isFinite(row.shift) ? faceKey(kind, { ...row, shift: 0 }) : null;
+      const rest = FACE[kind] ? null : restKey(kind, row);
       if (rest !== null && still[i] === rest && bands[i]) moved.push(i);
       else dirty = true;
       still[i] = rest;

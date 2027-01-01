@@ -510,7 +510,8 @@ const widths = [360, 375, 414, 768];
 // 1/1：輕軌整列的旅客車內車外對齊 lrtriders1231。
 // 1/1：蒜頭線的列車視角與開列車 sugarsuantou0101。
 // 1/1：虎尾運蔗線的列車視角與開列車 sugarhuwei0101。
-const expectedHistoryCount = 1077;
+// 1/1：開列車在 iPhone 上變順、開到一半整頁停住 driveiphone0101。
+const expectedHistoryCount = 1084;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

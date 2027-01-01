@@ -370,7 +370,7 @@ async function drive({ resume: prior, ...config }, off) {
     const past = () => { const s = trip.snap; return !!s?.leg.stops && /^(running|stopped)$/.test(s.phase) && s.toStop < -trip.reach; };   // 開過停車點了，還沒停好
     const gear = { wiper: 0, lights: 1, view: 'pano' };
     const quiet = (on, keep) => { audio.mute(on, keep); scene?.mute(on); announce.mute(on); };     // 遊戲的聲音、車窗頁的到站鈴、車內廣播
-    const end = (how, v = 0) => { if (!ended) { ended = true; arrive.drop(); resolve({ how, reason: reason ?? (past() ? 'past' : null), story: how === 'onward' ? free.onward(v) : free && /^(finish|quit|free)$/.test(how) ? free.result(how === 'finish' && score.result().failed ? 'quit' : how) : null, kept: free?.kept?.(), off: how === 'relief' ? v : null, swap: how === 'finish' && swappable && run.legs.at(-1).stops && !score.result().failed ? hand : null }); } };
+    const end = (how, v = 0) => { if (!ended) { ended = true; arrive.drop(); resolve({ how, reason: reason ?? (past() ? 'past' : null), story: how === 'onward' ? free.onward(v) : free && /^(finish|quit|free|relief)$/.test(how) ? free.result(how === 'relief' || how === 'finish' && score.result().failed ? 'quit' : how) : null, kept: free?.kept?.(), off: v?.leg ? v : null, swap: how === 'finish' && swappable && run.legs.at(-1).stops && !score.result().failed ? hand : null }); } };
     if (config.free) { document.documentElement.dataset.free = config.free; free = openScene({ config, vehicle, run, lines, card, trip, score, emit, arrive, ride, win, scene, say, end, rules }); off.push(() => { free.destroy(); delete document.documentElement.dataset.free; }); }
     // 現在的樣子，下次從這裡接著開。課程很短、情境自己另外記，都從頭開
     const look = () => {
@@ -423,7 +423,7 @@ async function drive({ resume: prior, ...config }, off) {
         table.go(data.index);
         warn(data.index);
       }
-      else if (type === 'finish' && booked && !data.failed) hand().then((v) => end('relief', v));   // 約好在終點交班
+      else if (type === 'finish' && booked && !data.failed) hand(true).then((v) => end('finish', v));   // 約好在終點交班
       else if (type === 'finish' || type === 'onward') end(roam ? 'onward' : 'finish', data.v);   // 一直開：到底了就接下一趟
       else if (type === 'lesson' && data.done) setTimeout(() => end('lesson'), 1600);
     });
@@ -452,14 +452,14 @@ async function drive({ resume: prior, ...config }, off) {
       const { stations } = await loadTrack(leg.dirId);
       return { to: stations.at(-1).name, more: leg.legIndex + 2 < stations.length };
     };
-    async function hand() {
+    async function hand(stay = false) {
       const { index } = trip.snap.leg, leg = run.legs[index], next = run.legs[index + 1], { no } = run, late = Math.round((score.stopResult()?.late ?? 0) / 60);
       booked = false;
       quiet(muted);
       controls.setEnabled(false);
       arrive.drop();
       const { to, more } = await bound(leg).catch(() => ({ to: leg.to, more: false })), train = t(`relief.${more ? 'train' : 'end'}${no ? '.no' : ''}`, { no, to: stationName(to) });
-      const pic = await relief.run({ leave: more, report: config.free || config.service?.loose ? t('relief.report', { train }) : t('relief.reportTime', { train, late: late >= 1 ? t('relief.late', { n: late }) : t('relief.ontime') }) });
+      const pic = await relief.run({ stay, leave: more, report: config.free || config.service?.loose ? t('relief.report', { train }) : t('relief.reportTime', { train, late: late >= 1 ? t('relief.late', { n: late }) : t('relief.ontime') }) });
       return { leg, pic, sec: Math.max(trip.time + ahead, (next?.dep ?? 0) + 25) };
     }
     const halt = () => {
@@ -646,7 +646,7 @@ async function drive({ resume: prior, ...config }, off) {
         draft.tick(dt, look);
         if (!relief.on) arrive.update(snap, dt, !out.go);
         dwelt = docked() && !arrive.replaying ? dwelt + dt : 0;
-        if (booked && !relief.on && !paused && dwelt > 1.5) hand().then((v) => end('relief', v));
+        if (booked && !relief.on && !paused && dwelt > 1.5) hand(true).then((v) => end('relief', v));
         controls.update(snap);
         hud.update(snap);
         desk.update(snap);
@@ -754,15 +754,15 @@ const shelfOf = (config) => shelved(config) ?? (config.free ? { scene: config.fr
 const LEVEL = { easy: { assist: 'easy', simple: true }, own: { assist: 'own', simple: true }, lever: { assist: 'standard', simple: false }, standard: { assist: 'standard' }, real: { assist: 'real' } };
 const relevel = (config, level) => ({ ...config, ...LEVEL[level], duty: null, challenge: false, midway: 0, at: null, intro: undefined });
 const EASIER = { own: 'easy', standard: 'own', real: 'standard' };
-// 這趟結束之後去哪：回傳下一趟的設定，null 是回選單，{ wanted } 是回選單替這款車挑路線
+// 這趟結束之後去哪：回傳下一趟的設定，null 是回選單，{ wanted } 是回選單替這款車挑路線。out 是已經交班的，先看成績再走到月台
 async function settle(how, { reason, story, kept, got: out, swap, log, chase, config, run, vehicle, score, coach, lines, race, miles, berth }) {
   if (inApp) tidy();
   hush();
   if (kept) score = { ...score, result: () => kept };
   if (how === 'onward') { bank({ config, run, vehicle, score, miles }); return roamOn(config, run, story); }
-  if (/^(menu|back|restart|relief)$/.test(how)) {
+  if (/^(menu|back|restart)$/.test(how)) {
     bank({ config, run, vehicle, score, miles });
-    return how === 'relief' ? getOff(out) : how === 'back' ? leaveFor(config.back) : how === 'menu' ? shelfOf(config) : { ...config, ...(config.free === 'roam' && FRESH), intro: null };
+    return how === 'back' ? leaveFor(config.back) : how === 'menu' ? shelfOf(config) : { ...config, ...(config.free === 'roam' && FRESH), intro: null };
   }
   if (how === 'lesson') {
     const next = !config.then && LESSONS[LESSONS.findIndex((l) => l.id === config.lessonId) + 1];   // 從成績頁過來練的，練完先回去開那一趟
@@ -776,9 +776,11 @@ async function settle(how, { reason, story, kept, got: out, swap, log, chase, co
     draft.drop();
     keepInAccount();
     const { week } = config, mine = week && cost(week.kind, story.mark), far = story.mark?.far > 0;
+    if (out) story.leave = true;
     if (week && far) rank.note(week.board, mine);
     if (story.share) story.share.card = postcard({ berth, ...tale({ config, run, vehicle, story, last: run.legs[lastDone(run, result, how === 'finish')] ?? run.legs.at(-1) }) });
     const choice = await covered(showScene(config.free, week ? { ...story, title: t('mission.weekly.t'), fresh: false, best: null, week, race: race && far && rank.finish(week.board, story.mark, mine), ...(story.share && { share: { ...story.share, url: `https://railisland.tw/drive/?task=weekly&board=${week.board}` } }) } : story, { vehicle, from: run.legs[0].from, to: run.legs.at(-1).to }), story.share?.card);
+    if (choice === 'relief') return getOff(out);
     if (choice === 'board') return { rank: week.board };
     if (config.free === 'roam') config = { ...config, ...story.at, ...FRESH };   // 從停下來的地方接著開
     return choice === 'again' ? { ...config, intro: null } : choice === 'other' ? { scene: { ...config, swap: config.free !== 'ring' } } : shelved(config) ?? { scene: config };
@@ -796,7 +798,7 @@ async function settle(how, { reason, story, kept, got: out, swap, log, chase, co
   const up = levels && result.complete && (config.assist === 'standard' ? good && 'expert' : config.simple && { easy: 'own', own: 'lever' }[config.assist]);   // 先自己停車，再換真的把手，再來才是實車
   const best = (config.friend?.old ? null : progress.task(config.daily?.key)?.gap) ?? null, mine = best ?? result.gap, weekly = config.daily?.id === 'weekly', gaps = result.stops.map((s) => s.gap).filter((g) => g !== null);
   if (weekly && (hard ? tallied : result.gap !== null)) rank.note(task.board, hard ? tallied.score : result.gap);
-  if (chase) return wonBack({ config, run, vehicle, result, chase, last, berth, reason, reached, part: how !== 'finish' || result.failed, on: next, cars: [...claim(), ...newCars] });
+  if (chase) return wonBack({ out, config, run, vehicle, result, chase, last, berth, reason, reached, part: how !== 'finish' || result.failed, on: next, cars: [...claim(), ...newCars] });
   const duty = log && dutyReport({ run, waits: log, result, end: last }), sharing = share(result, config, run, vehicle, last);
   if (sharing && result.stops.length) sharing.card = postcard({ berth, ...wording({ config, run, vehicle, result, last, versus: duty?.versus, task, tallied, say: sharing.say }) });
   const got = [...claim(), ...newCars], where = got.length ? await Promise.race([loadLines().catch(() => null), new Promise((ok) => setTimeout(ok, 1200))]) : null;   // 新車卡要寫在哪些線開，網路慢就不等
@@ -804,12 +806,13 @@ async function settle(how, { reason, story, kept, got: out, swap, log, chase, co
   const on = !result.failed && next, turn = good && !on && await homeward(config, run, done).catch((e) => (console.warn(e), null));
   const missed = /^(overrun|past)$/.test(reason) || result.stops.some((s) => s.stops && s.error === null), astray = missed || result.stops.some((s) => s.stops && s.scores.stop < 55), easier = levels && (config.duty ? 'real' : EASIER[config.assist]);   // 沒停進站、停車那一條是紅的：另外給兩條路
   const choice = await covered(showResult(result, { go: moves({ task: state, quest, next: on, up, car: levels && got.length > 0, turn, good }), quest: quest && { id: quest.id, level: quest.config.assist !== config.assist && quest.config.assist },
-    astray: astray && { missed, drill: config.mode !== 'lesson' && !/^(easy|own)$/.test(config.assist), easier }, share: sharing, duel: rank.visible(config.daily) && !weekly && mine !== null && duel(mine, { date: config.date, n: config.daily.n, train: vehicle.name, from: run.legs[0].from, to: run.legs.at(-1).to }), back: !!config.back, off: !!swap && (inApp || !adrift()), reason, duty, cars: got, lines: where, reached, near: nextUp(status(progress)),
+    astray: astray && { missed, drill: config.mode !== 'lesson' && !/^(easy|own)$/.test(config.assist), easier }, share: sharing, duel: rank.visible(config.daily) && !weekly && mine !== null && duel(mine, { date: config.date, n: config.daily.n, train: vehicle.name, from: run.legs[0].from, to: run.legs.at(-1).to }), back: !!config.back, off: !!swap && !out && (inApp || !adrift()), reason, duty, cars: got, lines: where, reached, near: nextUp(status(progress)),
     daily: config.daily && { date: config.date, best, friend: config.friend, task, hard, tallied, race: race && (hard ? tallied && rank.finish(task.board, { marks: tallied.marks, faults: tallied.faults, spill: tallied.spill }, tallied.score) : result.gap !== null && rank.finish(task.board, { gaps }, result.gap)) },
+    handed: !!out,
     trip: { vehicle, untimed: run.untimed, line: run.legs[0].dirId, from: run.legs[0].from, to: last.to, part: (how !== 'finish' || result.failed) && { n: halts(run.legs.slice(0, done + 1)), total: halts(run.legs) } } }), sharing?.card);
   if (choice.drive) return { wanted: choice.drive };
   if (choice === 'board') return { rank: config.daily.board };
-  if (choice === 'relief') return getOff(await swap());
+  if (choice === 'relief') return getOff(out ?? await swap());
   if (choice === 'back') return leaveFor(config.back);
   if (choice === 'quest') return { shelf: { view: 'mission', at: quest.id, open: true } };
   if (choice === 'tasks') return { shelf: { view: 'mission', at: config.missionId } };
@@ -819,18 +822,19 @@ async function settle(how, { reason, story, kept, got: out, swap, log, chase, co
   return choice === 'easier' ? relevel(config, easier) : choice === 'turn' ? turn : choice === 'next' ? next : choice === 'again' ? { ...config, intro: null } : shelfOf(config);
 }
 // 追回誤點的結算：先跟真的那班對答案，評分另外一頁
-async function wonBack({ config, run, vehicle, result, chase, last: leg, berth, reason, reached, part, on, cars }) {
+async function wonBack({ out, config, run, vehicle, result, chase, last: leg, berth, reason, reached, part, on, cars }) {
   const sum = chase.result(), { no, date, old, late, due, goal } = run.catchup, { rows } = chase;
   const last = { no, date, old, late, due, to: goal.to, names: rows.map((r) => r.name), mine: rows.map((r) => r.late) }, played = rows.length > 1;
   if (played) createLedger().add({ got: sum.got, even: sum.even, last: sum.done ? last : createLedger().read().last });
   const share = played && sum.got > 0 ? shareOf({ sum, run, last, vehicle }) : null, lines = cars.length ? await Promise.race([loadLines().catch(() => null), new Promise((ok) => setTimeout(ok, 1200))]) : null;
   if (share) share.card = Promise.race([new Promise((ok) => { share.seen = ok; }), new Promise((ok) => setTimeout(ok, 2500, null))]).then(((draw) => (real) => postcard({ berth, ...draw(real) }))(share.card));   // 真的那班已經到了，就一起寫在圖上
   for (;;) {
-    const choice = await covered(showCatchup({ sum, run, last, vehicle, waits: chase.stood, reason: result.failed && reason, share, on: !!on, back: !!config.back, cars, lines, reached }), share?.card);
+    const choice = await covered(showCatchup({ sum, run, last, vehicle, waits: chase.stood, reason: result.failed && reason, share, on: !!on && !out, back: !!config.back, leave: !!out, cars, lines, reached }), share?.card);
     if (choice === 'score') {
       const to = await covered(showResult(result, { next: false, aside: true, trip: { vehicle, line: run.legs[0].dirId, from: run.legs[0].from, to: leg.to, part: part && { n: rows.length - 1, total: run.legs.filter((l) => l.stops).length } } }));
       if (to !== 'aside') return to.drive ? { wanted: to.drive } : shelfOf(config);
     } else if (choice.drive) return { wanted: choice.drive };
+    else if (choice === 'relief') return getOff(out);
     else return choice === 'back' ? leaveFor(config.back) : choice === 'on' ? on : choice === 'again' ? { ...config, intro: null } : shelfOf(config);   // 再接一班、回選單，都是回誤點車的清單
   }
 }

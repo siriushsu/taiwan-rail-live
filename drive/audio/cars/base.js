@@ -8,7 +8,7 @@
 //   passing       會車的合成風壓聲（dB）
 //   shots         單發：doorOpen doorClose beep screen joint turnout spring squeal brakeSqueal pass、氣軔 release hiss puff dump、汽笛 horn、蒸汽 beats cab tools…
 // coach           機車後面的客車車廂裡錄的滾動（寫法同 roll）：人坐到客室才換過去；沒寫就跟駕駛室用同一組
-// seats           { cab, salon, outside }：坐在三個位置時各層加減幾 dB，沒寫照 ../synth.js 的預設。guard: 'whistle' 是車長吹哨。doors: 'hand' 是沒有氣動門的老車
+// seats           { cab, salon, outside }：坐在三個位置時各層加減幾 dB，沒寫照 ../synth.js 的預設。guard: 'whistle' 是車長吹哨。doors: 'hand' 是沒有氣動門的老車；'sealed' 是高鐵的氣密門，關上後再壓緊
 // roll wind fan motor hum   合成的滾動、風、空調、馬達、變壓器（roll、wind 是極速時，motor 是全出力時）
 // whirr           跟著車輪轉的線：[每公尺幾週, 時速 50 全力時幾 dB, 隨車速變大的次方, 不出力時少幾 dB, 噪音佔幾成]，次方不能是負的；沒寫就用 bull 與 mesh 推
 // drive           馬達控制方式（寫法見 ../voices.js）；gear wheel poles 是齒輪比、輪徑（公尺）、極對數

@@ -169,6 +169,78 @@
     };
   }
 
+  // iOS 27 的 Safari 每送出一格，就把整塊 WebGL 畫布當成新用掉的記憶體；畫布帶深度加倍，帶反鋸齒再乘四。
+  // 車窗因此每秒被迫整理記憶體約十次，每次停十幾毫秒。這裡讓畫布什麼都不帶，深度與反鋸齒改放在自己的圖上，
+  // 每格畫完再送上畫布，看起來一樣。車包與模組照舊把 null 當成畫布。
+  const SAFARI = /AppleWebKit\//.test(navigator.userAgent) && !/Chrome\//.test(navigator.userAgent);
+  function lighten(w) {
+    const {prototype:canvas} = w.HTMLCanvasElement, {prototype:pen} = w.CanvasRenderingContext2D;
+    const open = canvas.getContext, copy = pen.drawImage;
+    let world = null, gl = null, send = null;
+    canvas.getContext = function (type, set) {
+      if (this.id !== 'world' || type !== 'webgl2') return open.call(this, type, set);
+      if (!gl && (gl = open.call(this, type, {...set, antialias:false, depth:false}))) {
+        world = this; send = buffered(gl, set?.antialias ? 4 : 0);
+        // 樹葉的 flat 變數預設取三角形最後一點，顯示晶片只會取第一點，WebKit 每格都得把每棵樹的頂點重排一次。三點的值本來就相同，改取第一點
+        const first = gl.getExtension('WEBGL_provoking_vertex');
+        first?.provokingVertexWEBGL(first.FIRST_VERTEX_CONVENTION_WEBGL);
+      }
+      return gl;
+    };
+    // 後照鏡、監視畫面和拍照是畫完馬上抄，等不到這一格結束
+    pen.drawImage = function (image, ...at) { if (image === world) send?.(); return copy.call(this, image, ...at); };
+  }
+  function buffered(gl, samples) {
+    const raw = {};
+    for (const name of ['bindFramebuffer', 'clear', 'drawBuffers', 'enable', 'disable']) raw[name] = gl[name].bind(gl);
+    const {FRAMEBUFFER, READ_FRAMEBUFFER:READ, DRAW_FRAMEBUFFER:DRAW, RENDERBUFFER, SCISSOR_TEST:SCISSOR} = gl;
+    const own = gl.createFramebuffer();
+    const parts = [[gl.RGBA8, gl.COLOR_ATTACHMENT0], [gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]].map(x => [...x, gl.createRenderbuffer()]);
+    let width = 0, height = 0, draw = null, read = null, cut = false, due = false; // draw、read：現在綁著的，null 是畫布
+    function aim() {
+      raw.bindFramebuffer(DRAW, own);
+      if (width === gl.drawingBufferWidth && height === gl.drawingBufferHeight) return;
+      width = gl.drawingBufferWidth; height = gl.drawingBufferHeight;
+      for (const [format, at, buffer] of parts) {
+        gl.bindRenderbuffer(RENDERBUFFER, buffer);
+        gl.renderbufferStorageMultisample(RENDERBUFFER, samples, format, width, height);
+        gl.framebufferRenderbuffer(DRAW, at, RENDERBUFFER, buffer);
+      }
+      gl.bindRenderbuffer(RENDERBUFFER, null);
+    }
+    function send() {
+      if (cut) raw.disable(SCISSOR);
+      raw.bindFramebuffer(READ, own);
+      if (due === 'end') gl.invalidateFramebuffer(READ, [gl.DEPTH_ATTACHMENT]); // 趁還沒換圖先說深度不用留，顯示晶片才不會白存一份
+      raw.bindFramebuffer(DRAW, null);
+      gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      raw.bindFramebuffer(READ, read); raw.bindFramebuffer(DRAW, draw || own);
+      if (cut) raw.enable(SCISSOR);
+    }
+    const end = () => { due = 'end'; send(); due = false; };
+    gl.bindFramebuffer = (target, frame) => {
+      if (frame === own) frame = null; // 有人先問了現在綁著哪張、再綁回來
+      if (target !== READ) draw = frame;
+      if (target !== DRAW) read = frame;
+      if (frame || target !== DRAW) raw.bindFramebuffer(target, frame);
+      if (!frame && target !== READ) aim();
+    };
+    // 每格都從清畫布開始。這段程式跑完、瀏覽器收走畫面之前送上去
+    gl.clear = bits => {
+      if (!draw) { aim(); if (!due) { due = true; queueMicrotask(end); } }
+      raw.clear(bits);
+    };
+    gl.drawBuffers = list => raw.drawBuffers(draw ? list : list.map(x => x === gl.BACK ? gl.COLOR_ATTACHMENT0 : x));
+    gl.enable = what => { if (what === SCISSOR) cut = true; raw.enable(what); };
+    gl.disable = what => { if (what === SCISSOR) cut = false; raw.disable(what); };
+    for (const name of ['readPixels', 'copyTexImage2D', 'copyTexSubImage2D', 'copyTexSubImage3D']) {
+      const f = gl[name].bind(gl);
+      gl[name] = (...a) => { if (!read) send(); return f(...a); };
+    }
+    aim();
+    return send;
+  }
+
   // 車窗整個被別的頁面蓋住時，隔幾毫秒才畫一格；Infinity 是不畫，0 是照常。單獨一扇車窗用 frame.__rest。
   let rest = 0, calm = 0; // calm：背後在備下一班車，到這個時間以前跑得慢都不算數
   // 車窗頁最先呼叫。車包原本就看這幾個值決定畫質，不必改車包。
@@ -183,6 +255,7 @@
       return Math.min(devicePixelRatio, ratio, Math.sqrt(pixels / (w.innerWidth * w.innerHeight)));
     }});
     Object.defineProperty(w, 'rideScreenRatio', {get:() => devicePixelRatio});
+    if (SAFARI) lighten(w);
     // 只限制畫車窗的主迴圈。沿線載入、下一站預備和小地圖照螢幕的節奏跑。
     w.requestAnimationFrame = fn => {
       const n = ++id;

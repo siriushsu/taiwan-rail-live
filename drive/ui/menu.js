@@ -36,6 +36,7 @@ import { t, lang, pickText, stationName, lineName } from '../i18n/index.js';
 const PREFS = 'railisland.drive.menu', VERSION = 3;        // 3：預設改成輕鬆
 const PEDALS = ['easy', 'own'];                            // 用三顆鈕開的難度
 const TIMES = { dawn: 6 * 3600, day: 10 * 3600, dusk: 17 * 3600 + 1200, night: 20 * 3600 };
+const NO_GARAGE = new Set(['tscdiema', 'tscvictory', 'cr381a', 'xmas-sleigh']);   // 車庫沒有這幾款，只能在這裡玩到
 const SHORT_RUN = 3;                                      // 先替他選好的那一段最多開幾站
 // 「馬上開一段」從這幾條挑
 const HOT = ['tra-south-link-b', 'tra-yilan-a', 'tra-pingxi-a', 'tra-neiwan-b', 'tra-jiji-a', 'tra-taitung-b', 'tra-coast-a', 'afr-main-1-a', 'tsc-xihu-a', 'mrt-BR-b', 'krtc-C-a', 'ntdlrt-VB-b', 'ntalrt-K-b'];
@@ -678,6 +679,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
           group === 'loco' && !data.byId(next.vehicleId)?.loco && h('p', null, bits(t('unlock.loco.first', { left: goalWords('express', 'left', goalOf(all, 'e200').left, 'e200') })))),
         h('button', { type: 'button', class: 'dm-quick', onclick: tryOut }, h('b', null, t('locked.try')),
           h('span', null, `${lineName(line.name)}・${stationName(dir.stations[from].name)} → ${stationName(dir.stations[to].name)}`)),
+        !NO_GARAGE.has(v.id) && h('p', { class: 'dm-note dm-mid' }, t('locked.garage')),
         tomorrow ? h('p', { class: 'dm-note dm-mid' }, t('locked.tomorrow'))
           : h('button', { type: 'button', class: 'dm-back dm-other', onclick: other }, h('span', { role: 'status' }, t(next === 'daily' ? 'locked.daily' : 'locked.other'))),
         h('button', { type: 'button', class: 'dm-back dm-other', onclick: () => go('account') }, t('account.locked')),

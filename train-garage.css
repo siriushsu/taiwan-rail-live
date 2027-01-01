@@ -108,6 +108,7 @@ html[data-theme=dark] #trainGarage{--g-hdr:var(--paper-tr);--g-hdr-ink:var(--ink
 @media(max-width:480px){#trainGarage .g-main{padding:12px 16px 40px}#trainGarage .g-top{padding-left:16px;padding-right:16px}#trainGarage .g-brand{font-size:13px}#trainGarage h1{font-size:26px;letter-spacing:2px}#trainGarage .g-heading{gap:12px;align-items:center}#trainGarage .g-progress{min-width:92px}#trainGarage .g-progress strong{font-size:26px}#trainGarage progress{width:92px}#trainGarage .g-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#trainGarage .g-car canvas{height:92px}#trainGarage .g-tabs button{padding:0 11px;font-size:12.5px}#trainGarage .g-view{height:238px}#trainGarage .g-stage-foot{padding:0 12px 12px;gap:10px}#trainGarage .g-stage-foot>span{max-width:95px;line-height:1.5}#trainGarage .g-detail{padding:20px}#trainGarage .g-demo{align-items:flex-start}#trainGarage h2{font-size:22px}}
 #trainGarage .g-car img{display:block;width:100%;height:auto;aspect-ratio:1.6;object-fit:contain;border-radius:8px;pointer-events:none;margin-bottom:10px}
 #trainGarage .g-goal{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--g-muted);margin:8px 0}
+#trainGarage .g-drive{font-size:12px;line-height:1.6;color:var(--g-muted);margin:8px 0}
 #trainGarage .g-controls{position:relative;z-index:1}
 #trainGarage .g-fallback{bottom:68px;pointer-events:none}
 #trainGarage .g-sources a{display:inline-flex;align-items:center;min-height:44px;overflow-wrap:anywhere}

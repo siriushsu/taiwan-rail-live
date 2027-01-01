@@ -109,7 +109,8 @@ function pour(renderer, r, to, boxes) {
     gl.bindVertexArray(array);
     // 站間換景時 Three.js 可能已釋放上一個著色程式。解除綁定後 WebKit 會
     // 立即銷毀它，不能再綁回去。兩次切換都透過同一個渲染狀態以免快取錯位。
-    renderer.state.useProgram(program && gl.isProgram(program) ? program : null);
+    // 還在不在查 Three.js 的清單：gl.isProgram 要停下來等顯示卡回答。
+    renderer.state.useProgram(renderer.info.programs?.some((p) => p.program === program) ? program : null);
     for (const k of on) gl.enable(gl[k]);
   }
   gl.framebufferTexture2D(gl.DRAW_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0);

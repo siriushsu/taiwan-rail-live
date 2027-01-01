@@ -290,18 +290,28 @@ export async function mount90(scene,trip,old){
   for(const n of trip.yardRails1221?.(s,c)||[])out.push({lat:n.delta,dy:n.rise||0,id:n.path})
   return out
  }
+ const across=s=>{const ours=trip.ours?.(s);return ours?.length?rails(s).filter(x=>!ours.some(d=>Math.abs(x.lat-d)<1.2)):rails(s)} // 對向車挑得到的股道
  const grid=createGrid({rails,bored}) // 整段共用，不必每班車重掃一次股道
  // 某一刻的車身在本車里程上的 [低, 高]
  function span(tr,u){const p=S.position(G,tr.t,u);if(!p)return null;const len=tr.model.lengthM,a=own(p.s)+stopShift(tr,p,len),b=a-(tr.dir>0?1:-1)*len;return [Math.min(a,b),Math.max(a,b)]}
+ const sure=j=>trip.ours?.(j===seg.from?0:trip.length).length // 知道誰等在側線的站，空出等的那一列就好
  // 前後兩站要空出來的那一段：停著的車身。long 是那一站停著的車多長
- function zoneOf(tr,j,long){const {a=0,b=0}=globalThis.stop90?.leg(trip.id,trip.i)??{},at=[j===seg.from?a:trip.length+b,own(G.stations[j].s)+stopOff(tr,j,tr.model.lengthM)];return [j===seg.from?Math.max(-130,Math.min(...at)-long-30):Math.min(...at)-long-30,Math.max(...at)+30]}
+ function zoneOf(tr,j,long,first){const {a=0,b=0}=globalThis.stop90?.leg(trip.id,trip.i)??{},at=[j===seg.from?a:trip.length+b,own(G.stations[j].s)+stopOff(tr,j,tr.model.lengthM)];if(first&&sure(j))at.splice(first.includes(j)?0:1,1)
+  const z=[j===seg.from?Math.max(-130,Math.min(...at)-long-30):Math.min(...at)-long-30,Math.max(...at)+30]
+  // 側線短的站，等的那列車尾還壓在道岔上：從兩股分開的地方算起
+  if(first&&sure(j)){const w=[first.includes(seg.from),first.includes(seg.to)],near=s=>Math.abs(trip.passing(s,w))<3;while(z[0]<at[0]-60&&near(z[0]))z[0]+=10;while(z[1]>at[0]+10&&near(z[1]))z[1]-=10}
+  return z}
  function route(tr,ban){
-  const {at,first}=tr.e.passes,mine=globalThis.stop90?.own||tr.model.lengthM,its=tr.model.lengthM,ends=[seg.from,seg.to].sort((p,q)=>own(G.stations[p].s)-own(G.stations[q].s))
+  const {at,first}=tr.e.passes,waits=[first.includes(seg.from),first.includes(seg.to)],line=trip.passing&&(s=>trip.passing(s,waits)),mine=globalThis.stop90?.own||tr.model.lengthM,its=tr.model.lengthM,ends=[seg.from,seg.to].sort((p,q)=>own(G.stations[p].s)-own(G.stations[q].s))
   // 班表上沒有並排的站也讓開，誤點時才不會撞在一起；真的沒有別股可走就照走本線
-  const zones=ends.map(j=>({j,must:at.includes(j),z:zoneOf(tr,j,Math.max(mine,its))}))
-  let use=zones,w=aside(grid,use.map(q=>q.z),ban)
-  if(w.dead.some(Boolean)){use=zones.map((q,i)=>w.dead[i]?{...q,z:zoneOf(tr,q.j,first.includes(q.j)?its:mine)}:q);w=aside(grid,use.map(q=>q.z),ban)}
-  if(use.some((q,i)=>w.dead[i]&&!q.must)){use=use.filter((q,i)=>!w.dead[i]||q.must);if(!use.length)return null;w=aside(grid,use.map(q=>q.z),ban)}
+  const long=j=>first.includes(j)?its:mine
+  const zones=ends.map(j=>({j,must:at.includes(j),z:zoneOf(tr,j,sure(j)?long(j):Math.max(mine,its),first)}))
+  let use=zones,w=aside(grid,use.map(q=>q.z),ban,line)
+  if(w.dead.some(Boolean)){use=zones.map((q,i)=>w.dead[i]?{...q,z:zoneOf(tr,q.j,long(q.j),first)}:q);w=aside(grid,use.map(q=>q.z),ban,line)}
+  if(use.some((q,i)=>w.dead[i]&&!q.must)){use=use.filter((q,i)=>!w.dead[i]||q.must);if(!use.length)return null;w=aside(grid,use.map(q=>q.z),ban,line)}
+  // 為了隔壁沒有並排的站，害它在並排的這一站走不到該走的那一股：隔壁的不管
+  const must=use.filter(q=>q.must)
+  if(line&&must.length&&must.length<use.length){const v=aside(grid,must.map(q=>q.z),ban,line),far=zs=>Math.max(...use.map((q,i)=>q.must?zs.stray[zs===v?must.indexOf(q):i]:0));if(!v.dead.some(Boolean)&&far(v)+1<far(w)){use=must;w=v}}
   // 讓不開的那一站不畫，一直到兩站中間；隧道裡看不見的，出了隧道再畫
   const mid=(zones[0].z[1]+zones[1].z[0])/2,shut=use.filter((q,i)=>w.dead[i]).map(q=>{const far=q.j===ends[1];let e=mid;while(trip.kind(e)===2&&e>-1400&&e<END)e+=far?-10:10;return far?[e,Infinity]:[-Infinity,e]})
   return {...w,shut,cost:shut.length*1e3+w.gap}
@@ -340,13 +350,13 @@ export async function mount90(scene,trip,old){
    // 高度照畫出來的鋼軌。那一側沒有股道的地方不畫：平移出去會開在月台或草地上。
    const S0=k=>LANE_A+k*LANE_STEP,K=s=>Math.round((s-LANE_A)/LANE_STEP),key=i=>[trip.id,i,side].join('/'),lead=state.lead?.key===key(trip.i)?state.lead.lat:null
    // 單線站：會車的那一股有時在左邊。右邊沒有一股貫通整站時，那一端改走左邊。前後只有一邊是單線的站，雙線那一段走到左邊那股斷掉為止，再回到右邊
-   const lone=(a,b)=>!!G.stations[a]&&!!G.stations[b]&&S.singleTrack(G,a,b)===true,has=(s,d)=>rails(s).some(x=>x.lat*d>2.6&&Math.abs(x.lat)<40),through=(e,d)=>[-80,-40,0,40,80].every(m=>has(e+m,d))
+   const lone=(a,b)=>!!G.stations[a]&&!!G.stations[b]&&S.singleTrack(G,a,b)===true,has=(s,d)=>across(s).some(x=>x.lat*d>2.6&&Math.abs(x.lat)<40),through=(e,d)=>[-80,-40,0,40,80].every(m=>has(e+m,d))
    const other=[[0,seg.from-seg.dir,seg.from,1],[trip.length,seg.to,seg.to+seg.dir,-1]].map(([e,a,b,d])=>{
     if(!singleSeg&&!lone(a,b)||through(e,side)||!through(e,-side))return -1
     if(singleSeg)return Infinity
     let r=0;while(r<trip.length/2&&has(e+d*r,-side))r+=20;return r})
    const sideAt=k=>{const s=S0(k),far=s>trip.length/2,d=far?trip.length-s:s,r=other[+far];return r<0||d>r+40?side:d<r?-side:0}
-   const run=facing(Array.from({length:n},(_,k)=>rails(S0(k)).filter(x=>x.lat*sideAt(k)>2.6&&Math.abs(x.lat)<40).map(x=>({path:x.id,lat:x.lat,dy:x.dy}))),{dark:k=>trip.kind(S0(k))===2,pin:lead==null?null:[K(0),lead]})
+   const run=facing(Array.from({length:n},(_,k)=>across(S0(k)).filter(x=>x.lat*sideAt(k)>2.6&&Math.abs(x.lat)<40).map(x=>({path:x.id,lat:x.lat,dy:x.dy}))),{dark:k=>trip.kind(S0(k))===2,pin:lead==null?null:[K(0),lead]})
    const end=run[K(trip.length)];if(end)state.lead={key:key(trip.i+1),lat:end.lat}
    for(let k=0;k<n;k++){const p=run[k];if(p){lat[k]=-p.lat;dy[k]=p.dy;real[k]=1;path[k]=p.path}else hidden[k]=1}
    // 兩條折線之間斷開不到 30 m、橫向又接得起來：前後兩端線性補上

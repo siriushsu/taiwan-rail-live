@@ -2,6 +2,8 @@
 // 大半路段根本看不到水，這一遍等於白畫，而且剛好讓那一格來不及。
 // 這裡每格請顯示卡回答「水面露出來了沒」。沒露出來、附近也沒有會映出倒影的水邊濕地，就先不畫；一露出來當格補畫。
 // 沒畫的時候，貼圖和它對應的投影都留著上一次的，跟車包兩次重畫之間的樣子一樣。
+// Safari 不能這樣問，改看深度圖，見 sight.js。
+import { look, read, sight } from "./sight.js";
 const RAISE = .5; // 問的時候把水面墊高幾公尺：真的水面露出來之前就會先知道
 const EDGE = 190; // 濕地離眼睛多近才會映出倒影（著色器到 164 公尺為止）
 const LEVEL = .3; // 倒影從這個高度往上畫，比水面（.36）低一點，岸邊才不會露縫
@@ -22,6 +24,10 @@ function water(scene, camera, gl) {
   if (w?.plane.parent === scene) return w;
   const plane = scene.children.find((o) => o.isMesh && o.material.uniforms?.water47 && o.material.uniforms.reflection && o.material.uniforms.reproject);
   if (!plane) return null;
+  if (sight.on) {
+    worlds.set(scene, w = { plane });
+    return w;
+  }
   const scout = new plane.constructor(plane.geometry, new plane.material.constructor({
     vertexShader: "void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
     fragmentShader: "void main(){gl_FragColor=vec4(0.);}",
@@ -56,6 +62,10 @@ function water(scene, camera, gl) {
   return w;
 }
 function listen(gl) {
+  if (sight.on) {
+    answer = read(gl, frame) ?? answer;
+    return;
+  }
   while (asked.length && gl.getQueryParameter(asked[0].q, gl.QUERY_RESULT_AVAILABLE)) {
     const { q, at } = asked.shift();
     answer = { seen: !!gl.getQueryParameter(q, gl.QUERY_RESULT), at };
@@ -102,10 +112,11 @@ function begin(st, camera) {
   settle();
   skip = false;
   start = camera.quaternion.clone();
+  const gl = main?.renderer.getContext();
+  if (sight.on && gl) listen(gl); // 對向列車也在等答案
   if (box90.off || !main || !painted || !(st?.water47 > 0) || st.dry53) return;
-  const gl = main.renderer.getContext();
   if (!water(main.scene, camera, gl)) return;
-  listen(gl);
+  if (!sight.on) listen(gl);
   // 眼睛比墊高的那一片還低時，它遮不到水面，問了不準。
   if (answer.seen || frame - answer.at > FRESH || camera.position.y < LOW || bank(camera.position)) {
     // 省掉過，或者剛換了看的方向，貼圖是舊的：讓車包這一格就重畫。
@@ -172,6 +183,15 @@ export function ripple(v) {
   }
   if (renderer.mirror90) return;
   renderer.mirror90 = true;
+  if (sight.on) {
+    const { render } = renderer;
+    renderer.render = function(s, c) {
+      render.call(this, s, c);
+      if (s !== main.scene || c !== main.camera || !this.getRenderTarget()?.depthTexture) return;
+      const plane = water(s, c)?.plane;
+      if (plane) look(this, render, c, plane, plane.visible && !box90.off ? plane.matrixWorld.elements[13] + RAISE : null, frame, skip);
+    };
+  }
   const { clear } = renderer;
   renderer.clear = function() {
     if (skip && target && this.getRenderTarget() === target) return;

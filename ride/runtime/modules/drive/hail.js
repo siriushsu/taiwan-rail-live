@@ -49,10 +49,16 @@
     return s;
   }
 
-  // 每班一片看不見的板子放在車頭前面，問顯示卡有沒有任何一點沒被擋住；答案晚一兩格回來
+  // 每班一片看不見的板子放在車頭前面，問顯示卡有沒有任何一點沒被擋住；答案晚一兩格回來。Safari 不放板子，改看深度圖（motion/sight.js）
   function card() {
     const material = new T.MeshBasicMaterial({colorWrite:false, depthWrite:false, transparent:true, side:T.DoubleSide, fog:false});
     const mesh = new T.Mesh(new T.PlaneGeometry(WIDE, HIGH), material), me = {mesh, id:null, eye:null, query:null, wait:false, run:0, seen:false};
+    me.tell = yes => {
+      me.wait = false; me.idle = 0;
+      me.run = yes ? Math.max(1, me.run + 1) : Math.min(-1, me.run - 1);
+      if (me.run >= 3) me.seen = true;
+      if (me.run <= -6) me.seen = false;
+    };
     Object.assign(mesh, {name:'對向車看不看得到', renderOrder:900});
     material.userData.persist = true;
     let open = false;
@@ -73,13 +79,7 @@
   }
   function answer(me) {
     me.idle = (me.idle ?? 0) + 1;      // 不在畫面裡就不會畫，也就沒有新的答案
-    if (me.wait && me.gl.getQueryParameter(me.query, me.gl.QUERY_RESULT_AVAILABLE)) {
-      me.wait = false; me.idle = 0;
-      const yes = !!me.gl.getQueryParameter(me.query, me.gl.QUERY_RESULT);
-      me.run = yes ? Math.max(1, me.run + 1) : Math.min(-1, me.run - 1);
-      if (me.run >= 3) me.seen = true;
-      if (me.run <= -6) me.seen = false;
-    }
+    if (me.wait && me.gl.getQueryParameter(me.query, me.gl.QUERY_RESULT_AVAILABLE)) me.tell(!!me.gl.getQueryParameter(me.query, me.gl.QUERY_RESULT));
     if (me.idle > 8) { me.seen = false; me.run = 0; }
   }
 
@@ -95,8 +95,9 @@
   }
 
   function look(scene, camera, state) {
-    const {trip} = w.core90, here = api.beside;
+    const {trip} = w.core90, here = api.beside, sight = w.sight90?.on && w.sight90;
     list = [];
+    if (sight) sight.cards = [];
     for (const c of cards) c.mesh.visible = false;
     if (glow) glow.visible = false;
     if (!here || here.root.parent !== scene || trip.reverse23) return;
@@ -121,9 +122,12 @@
       const me = cards.find(c => c.id === x.id) ?? cards.find(c => !list.some(o => o.id === c.id)) ?? cards[cards.push(card()) - 1];
       if (me.id !== x.id) Object.assign(me, {id:x.id, seen:false, run:0, idle:0});
       const {mesh} = me, away = camera.position.distanceTo(x.at), haze = scene.fog?.isFogExp2 ? Math.exp(-((scene.fog.density*away)**2)) : 1;
-      if (mesh.parent !== scene) scene.add(mesh);
-      me.eye = camera;
-      mesh.visible = w.ready90?.(mesh) !== false;
+      if (sight) sight.cards.push({at:mesh.position, wide:WIDE, high:HIGH, tell:me.tell});
+      else {
+        if (mesh.parent !== scene) scene.add(mesh);
+        me.eye = camera;
+        mesh.visible = w.ready90?.(mesh) !== false;
+      }
       mesh.position.copy(x.at).lerp(camera.position, Math.min(.5, FRONT/away));
       mesh.quaternion.copy(camera.quaternion);
       answer(me);

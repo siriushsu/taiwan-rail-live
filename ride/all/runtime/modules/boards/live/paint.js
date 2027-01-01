@@ -155,7 +155,9 @@ function layout(g, w, h, frame) {
     g.restore();
   }
   rect(0, 0, w, h);
-  return { rect, circle, led, text, g };
+  // 倒數每秒跳一次：記下它佔的範圍，外面就能只重畫這一塊
+  const tick = (x0, y0, x1, y1) => frame.band = [x0, y0, x1, y1];
+  return { rect, circle, led, text, tick, g };
 }
 function stops(r, f, n) {
   const list = Array.isArray(r.stations) ? r.stations : [];
@@ -187,7 +189,7 @@ function arrow(g, x, active) {
   }
 }
 function metro(p, id, f, r, en, kind) {
-  const { rect, led, circle, text, g } = p;
+  const { rect, led, circle, text, tick, g } = p;
   const titleY = title(r, en);
   if (id === "bl" || id === "bl-single") {
     const single = id === "bl-single", warm = single && (kind === "bl06" || f.code === "BL06");
@@ -243,16 +245,21 @@ function metro(p, id, f, r, en, kind) {
       }
       if (Number.isFinite(r.track) && (r.track > 0 || ["停靠", "將離"].includes(r.state))) {
         const x = 88 + Math.min(4, Math.max(0, r.location ?? r.track)) * 182;
+        x > 270 ? tick(0, 84, 896, 122) : tick(0, 84, 404, 122);
         rect(x - 31, 88, 63, 28, "#49caaa");
         rect(x - 24, 93, 20, 12, black);
         rect(x + 4, 93, 20, 12, black);
         circle(x - 19, 116, 4, white);
         circle(x + 19, 116, 4, white);
         text(countdown(r), x + (x < 782 ? 84 : -84), 102, 24, white, 90);
-      } else text(countdown(r), 365, 44, 42, white, 196);
+      } else {
+        tick(265, 20, 465, 68);
+        text(countdown(r), 365, 44, 42, white, 196);
+      }
     } else {
       text(direction(r, false), 103, 154, 43, white, 183);
       text(direction(r, true), 103, 203, 21, white, 183);
+      tick(240, 116, 456, 196);
       text(countdown(r), 348, 156, 75, white, 211);
       for (let i = 0; i < 6; i++) {
         rect(472 + i * 68, 110, 59, 46, "#1e2230");
@@ -293,6 +300,7 @@ function metro(p, id, f, r, en, kind) {
     text("Waiting time", 635, 55, 18, white, 285);
     text(r.dest, 234, 111, 53, white, 422);
     text(r.en, 234, 169, 26, white, 422);
+    tick(493, 98, 777, 166);
     text(countdown(r), 635, 132, 62, white, 280);
   } else if (id === "xbt-shell") {
     rect(0, 0, 640, 360, "#0b0e11");
@@ -304,6 +312,7 @@ function metro(p, id, f, r, en, kind) {
   } else if (id === "xbt") {
     led(f.clock, 816, 43, 66, mint, 222);
     led(direction(r, false), 342, 127, 76, "#ffbf68", 642);
+    tick(703, 92, 929, 162);
     led(f.minutes133 ? down133(r) ? down133(r) + " 分" : hasSeconds(r) ? "進站中" : "" : countdown(r), 816, 127, 66, "#ffbf68", 222);
   } else if (id === "tymetro") {
     rect(0, 0, 640, 317, "#1a1e2b");
@@ -318,9 +327,10 @@ function metro(p, id, f, r, en, kind) {
     text(f.clock, 54, 337, 30, white, 98);
   }
 }
-function light({ rect, text, led }, id, f, r) {
+function light({ rect, text, led, tick }, id, f, r) {
   if (id === "sanying") {
     led(direction(r, false), 293, 47, 77, lime, 553);
+    tick(634, 8, 908, 86);
     led(countdown(r), 771, 47, 74, lime, 269);
   } else if (id === "klrt") {
     rect(5, 5, 910, 80, "#141719");
@@ -681,6 +691,12 @@ export function paint(canvas, kind, frame = {}, only = null, at = null) {
     g.restore();
   }
   return canvas;
+}
+// 除了 frame.band 那一塊以外，畫面上還有什麼。跟上次一樣就只要重畫那一塊。
+export function restKey(kind, f) {
+  if (!["r", "g", "rk1", "sanying", "xbt"].includes(key(kind))) return Number.isFinite(f.shift) ? screenKey(kind, { ...f, shift: 0 }) : null;
+  const [r = {}, ...more] = f.rows || [];
+  return screenKey(kind, { ...f, rows: [{ ...r, seconds: null, location: (r.location ?? r.track) > 1 ? 4 : 0 }, ...more] });
 }
 export function screenKey(kind, f) {
   const id = key(kind), rows = f.rows || [], r = rows[0] || {}, en = !!f.english, t = f.clock;

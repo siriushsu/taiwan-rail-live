@@ -353,10 +353,11 @@ export function createHud(el, { vehicle = {}, track = null, boards = [], assist 
     put(q.speedCard, 'data-over', over ? '1' : '0');
     text(q.over, over ? t('hud.over') : '');
     const by = { train: 'train', authority: 'train', signal: 'signal', end: 'end', curve: 'slow' }[cap < limit && snap.safety?.heldBy];   // 圓牌比這一段的速限低：說是為了什麼
+    const goal = snap.safety?.targetKmh;                    // ATP 螢幕小，要壓到多少在這裡也寫一次
     // 第二行：開著寫前方速限，停著寫車門
     const doors = snap.doors || 'closed', side = /^l/i.test(snap.doorSide) ? 'left' : /^r/i.test(snap.doorSide) ? 'right' : '';
     const nl = snap.limit?.next, idle = still || doors !== 'closed';
-    text(q.nextLimit, over ? '' : by && !still ? t(`hud.by.${by}`) : idle ? t(`hud.doors.${doors}`) + (side && doors !== 'closed' ? ` ${t(`hud.side.${side}`)}` : '') : !ahead && nl && nl.dist <= AHEAD ? t('hud.nextLimit', { k: Math.round(nl.kmh), d: fmtDist(nl.dist) }) : '');
+    text(q.nextLimit, over ? '' : by && !still ? snap.safety.stale ? t('hud.by.stale') : !pedals && goal > 0 && has(`hud.by.${by}.k`) ? t(`hud.by.${by}.k`, { k: Math.round(goal) }) : t(`hud.by.${by}`) : idle ? t(`hud.doors.${doors}`) + (side && doors !== 'closed' ? ` ${t(`hud.side.${side}`)}` : '') : !ahead && nl && nl.dist <= AHEAD ? t('hud.nextLimit', { k: Math.round(nl.kmh), d: fmtDist(nl.dist) }) : '');
 
     // 號誌。快停站的時候，停車點後面的先收起來
     const berth = stopMode && ahead;

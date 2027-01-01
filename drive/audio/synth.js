@@ -147,6 +147,10 @@ export class Synth {
     const { gears, book } = this
     if (to !== 'open' && to !== 'closed') { this.shots.cut(); this.cues.cut(); this.blow = null }   // 空字串：跳站時只收掉正在響的開關門聲
     if (this.p.doors === 'hand') { if (to === 'closing') gears.hit('slam'); return }   // 沒有氣動門的老車：一扇一扇用手關上
+    if (this.p.doors === 'sealed') {   // 高鐵：洩壓、門板慢慢滑、關上後壓緊的那一口氣
+      if (to === 'opening') { gears.hit('sealOpen'); this.puff(0.9, 2.6) } else if (to === 'closing') { gears.hit('relay'); this.puff(0.55, 2.4) } else if (to === 'closed') { gears.hit('sealShut'); this.puff(1.5, 0.9); if (!this.p.rider) this.chime.play('doorLamp') }
+      return
+    }
     if (to === 'closing') this.play(this.cues, 'beep')
     if (to === 'opening' || to === 'closing') this.play(this.cues, 'screen', 0, 0.12, +(to === 'closing'))
     if (to === 'opening' && !this.play(this.shots, 'doorOpen')) { gears.hit('relay'); this.puff(1, 1.9) }

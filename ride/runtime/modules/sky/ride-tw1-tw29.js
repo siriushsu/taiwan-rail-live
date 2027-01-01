@@ -305,8 +305,19 @@
     if (p.sky && !p.sky.__tw1) hookSky(p.sky);
     return p;
   }
+  // 雲每一點要疊十八層雜訊，是整個畫面最貴的一塊。地平線以下雲的份量本來就是零，只剩太陽附近的光暈會被它遮一點，
+  // 所以離太陽夠遠的就不算。別把天空改成最後才畫來省：遠山畫完會清掉深度，天空會整個蓋掉它。
+  const CLOUD = ["vec2 q=p*1.17+fb(p*2.71)*.49;", "float f=fb(q);", "float f2=fb(q+toward*.071);"];
+  const SPARE = ["bool low47=d.y<0.&&dist>.75;vec2 q=p*1.17;if(!low47)q+=fb(p*2.71)*.49;", "float f=0.,f2=0.;if(!low47)f=fb(q);", "if(!low47)f2=fb(q+toward*.071);"];
+  function spare(m) {
+    const fs = m.fragmentShader;
+    if (typeof fs !== "string" || CLOUD.some((s) => fs.split(s).length !== 2)) return;
+    m.fragmentShader = CLOUD.reduce((s, c, i) => s.replace(c, SPARE[i]), fs);
+    m.needsUpdate = true;
+  }
   function hookSky(m) {
     m.__tw1 = 1;
+    spare(m.material);
     const u = m.material.uniforms;
     let keep29 = null;
     let ub = m.onBeforeRender, ua = m.onAfterRender;

@@ -1434,7 +1434,7 @@ async function X0(A, E, g, Q, t) {
   }, rows: [] };
   e.board = a.texture;
   let w = Promise.all(["floor", "ceiling", "stone", "enamel", "bl12"].map(async (G) => {
-    let K = await picture(A, Q + (G === "bl12" ? "art131/" + I : G + (n.id !== 12 && ["floor", "ceiling"].includes(G) ? "-line" : "")) + ".webp", G === "bl12");
+    let K = await picture(A, Q + (G === "bl12" ? "art131/" + I : G + (n.id !== 12 && ["floor", "ceiling"].includes(G) ? "-line" : "")) + ".webp", G === "bl12", !!s);
     K.needsUpdate = true, K.colorSpace = A.SRGBColorSpace, K.anisotropy = s ? 4 : 8, e[G === "bl12" ? "art" : G] = K;
   })), { root: C, path: D, warp: h } = F2(A, E, g), u = async () => {
     t || await U2();
@@ -1665,7 +1665,7 @@ async function s8(A, E, g, Q, t) {
   let n = E.id.endsWith("-a") ? 1 : -1, I = E2(g.spec.code, n);
   if (!I) return X0(A, E, g, Q, t);
   let { code: f, cap: c, side: o, level: i, platform: s, other: B, green: M, heading: r } = I, P = E.style.low, { X: l } = nA(I), e = new URLSearchParams(location.search), a = e.get("period"), w = e.get("pids133") === "1" && !I.full, C = K2(A, E, I, a, w && !!Q), D = { board: C.texture }, h = Promise.all(["floor", "ceiling", "stone", "enamel", "art"].map(async (G) => {
-    let K = await picture(A, G === "art" ? Q ? new URL("../modules/platform-art/art/" + I.art + ".webp", document.baseURI).href : "art/" + I.art + ".webp" : Q + G + (["floor", "ceiling"].includes(G) ? "-line" : "") + ".webp", G === "art");
+    let K = await picture(A, G === "art" ? Q ? new URL("../modules/platform-art/art/" + I.art + ".webp", document.baseURI).href : "art/" + I.art + ".webp" : Q + G + (["floor", "ceiling"].includes(G) ? "-line" : "") + ".webp", G === "art", !!P);
     K.needsUpdate = true, K.colorSpace = A.SRGBColorSpace, K.anisotropy = P ? 4 : 8, D[G] = K;
   })), { root: u, path: p, warp: d } = T2(A, E, g, I), x = async () => {
     t || await new Promise((G) => setTimeout(G, 0));

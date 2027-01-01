@@ -207,9 +207,9 @@ export function answer(last, seen) {
 const parts = (sec) => { const m = Math.floor(sec / 60), rest = sec % 60; return [...(m ? [m, t('catchup.min')] : []), ...(rest || !m ? [rest, t('hud.sec', { s: '' }).trim()] : [])]; };
 /**
  * 結算。sum 是 createTally 的 result()，last 存起來給 answer() 的那一份，waits 等過的。
- * 回傳 'next' 再接一班、'again'、'on' 繼續往下開、'score' 看評分、'menu'、'back'、{ drive: 車款代號 }。
+ * 回傳 'next' 再接一班、'again'、'on' 繼續往下開、'score' 看評分、'menu'、'back'、{ drive: 車款代號 }；leave（已經交班）時主要的鈕是 'relief'。
  */
-export function showCatchup({ sum, run, last, vehicle, waits, reason, share, on, back, cars, lines, reached, root = document.getElementById('resultRoot') ?? document.body.appendChild(h('div', { id: 'resultRoot' })) }) {
+export function showCatchup({ sum, run, last, vehicle, waits, reason, share, on, back, leave = false, cars, lines, reached, root = document.getElementById('resultRoot') ?? document.body.appendChild(h('div', { id: 'resultRoot' })) }) {
   const { goal, no } = run.catchup, got = Math.max(0, sum.got), to = last.names.at(-1), rows = last.names.length > 1;
   root.hidden = false;
   root.classList.add('dm', 'dm-result');
@@ -227,8 +227,8 @@ export function showCatchup({ sum, run, last, vehicle, waits, reason, share, on,
       waits.length > 0 && heldList(waits),
       praise(reached),
       share && cardBox(share),
-      h('div', { class: 'cu-pair' }, button('again', t('catchup.again')), rows && button('score', t('catchup.score')), on && button('on', t('catchup.on'))),
-      h('div', { class: 'dm-bar' }, button('next', t('catchup.next'), true))));
+      h('div', { class: 'cu-pair' }, button('again', t('catchup.again')), rows && button('score', t('catchup.score')), on && button('on', t('catchup.on')), leave && button('next', t('catchup.next'))),
+      h('div', { class: 'dm-bar' }, leave ? button('relief', t('result.relief'), true) : button('next', t('catchup.next'), true))));
     root.scrollTop = 0;
     window.scrollTo(0, 0);
     root.querySelector('.dm-go').focus({ preventScroll: true });

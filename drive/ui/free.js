@@ -303,7 +303,7 @@ function roam({ vehicle, run, card: host, trip, ride, win, score, say, config })
 const MAKE = { roam, spark, chase, cruise, ring };
 export const openScene = (it) => MAKE[it.config.free](it);
 
-/** 開完的結算。回傳 again、other、menu */
+/** 開完的結算。回傳 again、other、menu；it.leave（已經交班）時主要的鈕是 relief */
 export function showScene(id, it, { vehicle, from, to }, root = document.getElementById('resultRoot') ?? document.body.appendChild(h('div', { id: 'resultRoot' }))) {
   root.hidden = false;
   root.classList.add('dm', 'dm-result');
@@ -320,7 +320,7 @@ export function showScene(id, it, { vehicle, from, to }, root = document.getElem
       it.race && ticket(it.race, undefined, it.week, done('board')),
       it.tip && h('p', { class: 'dm-tip' }, h('b', null, t('free.tip')), it.tip),
       rows && h('section', null, head && h('h2', null, head), h('dl', { class: 'fm-rows' }, rows.map(([a, b]) => h('div', null, h('dt', null, a), h('dd', null, b))))),
-      h('div', { class: 'dm-bar' }, h('button', { type: 'button', class: 'dm-go', 'data-result': 'again', onclick: done(it.alone ? 'other' : 'again') }, it.again ?? t('free.again')), !it.alone && !it.week && h('button', { type: 'button', class: 'dm-back', 'data-result': 'other', onclick: done('other') }, t('free.other')))));
+      h('div', { class: 'dm-bar' }, it.leave && h('button', { type: 'button', class: 'dm-go', 'data-result': 'relief', onclick: done('relief') }, t('result.relief')), h('button', { type: 'button', class: it.leave ? 'dm-back' : 'dm-go', 'data-result': 'again', onclick: done(it.alone ? 'other' : 'again') }, it.again ?? t('free.again')), !it.alone && !it.week && !it.leave && h('button', { type: 'button', class: 'dm-back', 'data-result': 'other', onclick: done('other') }, t('free.other')))));
     root.scrollTop = 0;
     window.scrollTo(0, 0);
     root.querySelector('.dm-go').focus({ preventScroll: true });

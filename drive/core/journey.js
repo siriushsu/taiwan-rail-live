@@ -6,7 +6,9 @@ import { LEAD } from './trip.js';
 import { span } from './notices.js';
 import { actual, dayOf, rehearse, timesOf } from './duty.js';
 import { lineStatus } from '../data/vehicles.js';
-import { assignedSide } from '../../ride/tra/runtime/trip/station-tracks.mjs';
+import { YARDS } from './chase.js';
+import { tracksOf } from './passing.js';
+import { assignedSide, passingTrack } from '../../ride/tra/runtime/trip/station-tracks.mjs';
 import { lineup, unpack } from '../../rail-3d/train-spec.js';
 
 const other = (dirId) => dirId.replace(/-(a|b)$/, (_, d) => (d === 'a' ? '-b' : '-a'));
@@ -79,11 +81,14 @@ export async function openLines(run, vehicle, { hold = null, news = [], chased =
     [p.track, p.services, p.opposite] = await Promise.all([loadTrack(p.dirId, { vehicle }), list(p.dirId), list(other(p.dirId))]);
     // 與車窗共用同一份靠站規則。只覆寫這趟停靠的站，不改共用的 track 快取。
     if (p.dirId.startsWith('tra-')) {
-      const stations = p.track.stations.slice();
+      const stations = p.track.stations.slice(), mine = run.legs.slice(p.first, p.last + 1), yards = (YARDS[p.dirId] ?? '').split(' ');
+      // 讓車遊戲不知道快車會在哪一站追上來，能讓的站都先靠邊
+      p.tracks = vehicle.free ? new Map() : chased ? new Map(mine.slice(0, -1).map((l) => [l.legIndex + 1, l.stops && yards.includes(stations[l.legIndex + 1].name) ? 'wait' : null])) : tracksOf(mine, p.services, run.no);
       for (let i = p.first; i <= p.last + 1; i++) {
         const k = i <= p.last ? run.legs[i].legIndex : run.legs[p.last].legIndex + 1;
         const before = run.legs[i - 1], after = run.legs[i];
-        const side = assignedSide(p.dirId, k, run.no, before?.arr, after?.dep, tainan.ground);
+        const track = i > p.first && i <= p.last ? p.tracks.get(k) : null;
+        const side = track && passingTrack(`${p.dirId}/${k}`, track, before.stops)?.side || assignedSide(p.dirId, k, run.no, before?.arr, after?.dep, tainan.ground);
         if (side && (!before || before.stops)) stations[k] = { ...stations[k], side: side > 0 ? 'right' : 'left' };
       }
       p.track.stations = stations;
@@ -125,7 +130,7 @@ export async function openLines(run, vehicle, { hold = null, news = [], chased =
     const guest = chased && !i ? { head: null, lock: null, left: 0 } : null;
     const make = (more) => createBlocks(track, vehicle.free ? [] : p.services, { opposite: vehicle.free ? aside(p.opposite, p.dirId, p.track.legs) : p.opposite, run, lengthM: vehicle.lengthM, hold: i ? null : hold, single, guest, ...more });
     const told = late && !vehicle.free && p.dirId.startsWith('tra-'), spare = told && punctual(track, run.legs.slice(p.first, p.last + 1), (x) => make({ late, spare: x }));
-    return { dirId: p.dirId, first: p.first, last: p.last, track, guest, live: !!spare, blocks: make(spare ? { late, spare } : {}) };
+    return { dirId: p.dirId, first: p.first, last: p.last, track, tracks: p.tracks, guest, live: !!spare, blocks: make(spare ? { late, spare } : {}) };
   });
   // 直通別條線：換線之前就看得到那條線的號誌
   parts.forEach((p, i) => { if (linked(p, parts[i + 1])) lines[i].blocks.follow(lines[i + 1].blocks, p.to, parts[i + 1].from); });
@@ -220,7 +225,8 @@ export function ridePlan(run, lines, vehicle, { midway = 0, mine, resume } = {})
   return {
     train: 'drive', ...(leg.dirId.startsWith('tra-') && run.no && { serviceNo: run.no }), len: vehicle.lengthM, salon: vehicle.roam && !native(vehicle, legs[0].dirId) ? null : roomOf(vehicle, mine).salon, start: { part: lines.findIndex((x) => k <= x.last), leg: leg.legIndex, t: midway ? Math.round(midway * (leg.arr - leg.dep)) : before ? before.turn ? 0 : -Math.min(4, (leg.dep - before.arr) / 2) : -4 },
     stops: [{ name: legs[0].from, arrSec: legs[0].dep - 30, depSec: legs[0].dep, stop: true },
-      ...legs.map((l, i) => ({ name: l.to, arrSec: l.arr, depSec: legs[i + 1]?.dep ?? l.arr + 30, stop: l.stops }))],
+      // track：這一站走哪一股（core/passing.js），換線的站照接點走，不換
+      ...legs.map((l, i) => ({ name: l.to, arrSec: l.arr, depSec: legs[i + 1]?.dep ?? l.arr + 30, stop: l.stops, ...(l.dirId.startsWith('tra-') && { track: (legs[i + 1]?.dirId === l.dirId && lines.find((x) => i <= x.last).tracks?.get(l.legIndex + 1)) || null }) }))],
     parts: lines.map(({ dirId, first, last }) => ({
       line: dirId, first: legs[first].legIndex, last: legs[last].legIndex, from: legs[first].from, to: legs[last].to, stop: legs[last].stops,
     })),

@@ -527,19 +527,20 @@ export function createTraffic(grid, from, to) {
     }, moveOf: key => held.get(key)?.move || 0};
 }
 
-// 開列車：同方向的車平常跟本車走同一條本線，在 zones（由近到遠的 [從, 到] 公尺）裡沿接得上的股道讓開。ban(k) 是那一格另外要避開的橫距。
-// dead：哪幾段讓不開；gap：接不上、要硬併過去的橫移合計；room：在 r 橫移 d 公尺，前後各有多長可以緩和，不伸進 zones 掃到停著的車。
+// 開列車：同方向的車平常跟本車走同一條本線，在 zones（由近到遠的 [從, 到] 公尺）裡沿接得上的股道讓開。ban(k) 是那一格另外要避開的橫距，line(r) 是它該走的那一股。
+// dead：哪幾段讓不開；stray：每一段離 line 最遠多少；gap：接不上、要硬併過去的橫移合計；room：在 r 橫移 d 公尺，前後各有多長可以緩和，不伸進 zones 掃到停著的車。
 const REACH = 1200;
-export function aside(grid, zones, ban = () => null) {
+export function aside(grid, zones, ban = () => null, line = () => 0) {
   const ka = Math.floor((zones[0][0] - REACH) / STEP), kb = Math.ceil((zones.at(-1)[1] + REACH) / STEP), own = k => zones.some(([a, b]) => k * STEP > a && k * STEP < b);
-  const {path} = thread(grid, ka, kb, {wish: () => [0, 0], seen: () => 1, ban: k => own(k) ? Object.assign([0, ...ban(k) || []], {own: true}) : ban(k)});
+  const {path} = thread(grid, ka, kb, {wish: k => [line(k * STEP), 0], seen: () => 1, ban: k => own(k) ? Object.assign([0, ...ban(k) || []], {own: true}) : ban(k)});
   const at = r => path[Math.max(0, Math.min(kb - ka, Math.round(r / STEP) - ka))];
   const dead = zones.map(([a, b]) => { let seen = false; for (let k = Math.floor(a / STEP) + 1; k * STEP < b; k++) { const q = path[k - ka]; if (q.rock) continue; seen = true; if ([0, ...ban(k) || []].some(o => Math.abs(q.lat - o) < WIDTH)) return true; } return !seen; });
+  const stray = zones.map(([a, b]) => { let far = 0; for (let k = Math.floor(a / STEP) + 1; k * STEP < b; k++) far = Math.max(far, Math.abs(path[k - ka].lat - line(k * STEP))); return far; });
   const gap = path.reduce((sum, q, i) => { const d = i ? Math.abs(q.lat - path[i - 1].lat) : 0; return d > TIP && !q.rock && !path[i - 1].rock ? sum + d : sum; }, 0);
   const room = (r, d) => {
     const L = Math.min(600, Math.max(60, 43 * d)); if (zones.some(([a, b]) => r > a && r < b)) return [L / 2, L / 2];
     const before = Math.min(...zones.map(([, b]) => b <= r ? r - b : Infinity)), after = Math.min(...zones.map(([a]) => a >= r ? a - r : Infinity)), fwd = Math.min(after, Math.max(L / 2, L - before));
     return [Math.min(before, L - fwd), fwd];
   };
-  return {at, dead, gap, room};
+  return {at, dead, stray, gap, room};
 }

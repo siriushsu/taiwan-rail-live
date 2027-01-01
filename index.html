@@ -2246,8 +2246,8 @@
   body.fs .follow-panel .tc-events #tcEvents { flex: none; height: 88px; overflow-y: auto; overflow-x: hidden; }
   body.fs .kbd-hint, body.fs .flow, body.fs .search, body.fs .note, body.fs .passport, body.fs .site-foot { display: none; }
   /* 放空模式:閒置 5 秒淡出控制,滑鼠動了淡回(時鐘與跟隨面板留著) */
-  .controls, .maplibregl-control-container, #randBtn, #nearBtn, #santaBtn, #fsFab, .tabbar { transition: opacity .7s; }
-  body.idle .controls, body.idle .maplibregl-control-container, body.idle #randBtn, body.idle #nearBtn, body.idle #santaBtn, body.idle #fsFab, body.idle .tabbar { opacity: 0; pointer-events: none; }
+  .controls, .maplibregl-control-container, #randBtn, #nearBtn, #santaBtn, #driveBtn, #fsFab, .tabbar { transition: opacity .7s; }
+  body.idle .controls, body.idle .maplibregl-control-container, body.idle #randBtn, body.idle #nearBtn, body.idle #santaBtn, body.idle #driveBtn, body.idle #fsFab, body.idle .tabbar { opacity: 0; pointer-events: none; }
   /* 唯一的出口不跟著淡光:放空時控制列只剩「離開放空」＋「視角」兩顆,idle 只降到看得見、且保持可按。
      原本跟其他家具一起 opacity:0 + pointer-events:none ⇒ 第一下觸控只是喚回控制列、按不到鈕,要按兩下
      (症狀:Android 進放空模式後,退出鈕有時消失、按不到)。 */
@@ -2286,7 +2286,7 @@
     text-align:center; font-size:13px; font-weight:700;
   }
   #photoRide[hidden], body:is(.sheet-open,.train-open,.cexp,.tools-open,.view-open) #photoRide,
-  body.photo-active :is(#randBtn,#santaBtn), .alert-detail:not([hidden]) ~ #photoRide { display:none !important; }
+  body.photo-active :is(#randBtn,#santaBtn,#driveBtn), .alert-detail:not([hidden]) ~ #photoRide { display:none !important; }
   #photoRide .pr-info { display:flex; align-items:center; justify-content:center; gap:7px; margin:0 4px 5px; font-size:12px; line-height:17px; }
   #photoRide .pr-route { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
   #photoRide .pr-status { flex:none; color:var(--red); }
@@ -2387,6 +2387,33 @@
     width: 100%; height: max(100%, 44px); transform: translate(-50%, -50%);
   }
   body.fs.immersive:not(.ambient) #santaBtn { display: none !important; }
+
+  /* 開列車：同款膠囊，接在「隨機跟隨」右邊；這時「找聖誕老人」疊到上面一排。跟車時收起來，跟車卡自己有「開車」（updateFollowLockUI）。 */
+  #driveBtn {
+    position: absolute; left: 50%; bottom: 86px; transform: translateX(-50%); z-index: 620;
+    font: inherit; font-size: calc(14.5px * var(--ui)); font-weight: 700; cursor: pointer; text-decoration: none; white-space: nowrap;
+    background: var(--paper); color: var(--navy);
+    border: 1.5px solid var(--line); border-radius: var(--r-pill);
+    box-shadow: var(--shadow-1); padding: 8px 18px;
+    display: inline-flex; align-items: center; gap: 6px;
+    transition: opacity .7s, transform .15s;
+  }
+  #driveBtn[hidden] { display: none; }
+  #driveBtn:hover { transform: translateX(-50%) translateY(-1px); }
+  #driveBtn::after {
+    content: ''; position: absolute; left: 50%; top: 50%;
+    width: 100%; height: max(100%, 44px); transform: translate(-50%, -50%);
+  }
+  body:not(.mobile-shell) .map-actions:has(> #driveBtn:not([hidden])) > #randBtn {
+    left: var(--pair-x); max-width: calc(var(--pair-x) - var(--card-edge)); translate: calc(-50% - 6px) 0;
+  }
+  body:not(.mobile-shell) .map-actions:has(> #randBtn:not([hidden])) > #driveBtn {
+    left: var(--pair-x); translate: calc(50% + 6px) 0;
+  }
+  body:not(.mobile-shell) .map-actions:has(> #driveBtn:not([hidden])) > #santaBtn {
+    left: var(--pair-x); bottom: 136px; translate: none;
+  }
+  body.fs.immersive:not(.ambient) #driveBtn { display: none !important; }
 
   /* 誤點外框的圖例：只是說明，不接手勢，地圖照樣拖得動 */
   .delay-legend {
@@ -5028,13 +5055,16 @@
     /* ⚠️ position 用 relative 不用 static:鈕的 ::after 觸控熱區是 absolute + width:100%,
        static 會讓熱區的 containing block 變成 .map-actions(它是 absolute),熱區撐成整欄、
        DOM 較後的鈕整個蓋掉前一顆(2026-07-26 上線後在 App 實測到)。relative 四方位 auto=零位移。 */
-    #randBtn, body.fs #randBtn, #nearBtn, body.fs #nearBtn, #santaBtn, body.fs #santaBtn {
+    #randBtn, body.fs #randBtn, #nearBtn, body.fs #nearBtn, #santaBtn, body.fs #santaBtn, #driveBtn, body.fs #driveBtn {
       position: relative; left: auto; right: auto; top: auto; bottom: auto; transform: none;
       width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 12px;
       font-size: calc(13px * var(--ui));
     }
-    #randBtn:hover, #nearBtn:hover, #santaBtn:hover { transform: none; }
+    #randBtn:hover, #nearBtn:hover, #santaBtn:hover, #driveBtn:hover { transform: none; }
     #santaBtn svg { width: 20px; height: 20px; }
+    /* 這顆留字：只有圖示看不出是什麼 */
+    #driveBtn, body.fs #driveBtn { flex-direction: column; gap: 1px; height: auto; min-height: 52px; padding: 3px 2px; font-size: 10px; line-height: 11px; text-align: center; white-space: normal; }
+    #driveBtn svg { width: 20px; height: 20px; flex: none; }
     #randBtn svg { width: 17px; height: 17px; }
     #nearBtn .nb-ico { font-size: calc(19px * var(--ui)); }
     /* icon-only:標籤長度不該決定版面寬度(§04c-P);語意仍在 title 與長按/首次的標籤 chip */
@@ -6082,6 +6112,9 @@ const takeEarlyMore = (() => {
       <button id="randBtn" title="隨機跟隨列車——再按一次換一班（小卡 × 結束）" hidden><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg><span id="randLbl">隨機跟隨</span></button>
       <button id="nearBtn" title="附近車站——我附近有哪些車站，最近的車什麼時候到" hidden><span class="nb-ico" aria-hidden="true"><svg class="ri-icon" aria-hidden="true" focusable="false"><use href="#ri-ui-locate"></use></svg></span><span class="nb-lbl">附近車站</span></button>
       <button id="santaBtn" title="找聖誕老人——鏡頭飛到聖誕老人雪橇；休息中就告訴你下一趟幾點從哪出發" aria-label="找聖誕老人" hidden><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 18 C6 10 10 5 15 5 C18 5 19.5 7.5 19 10.5 L17.6 9.2 C17 13 17.5 15.5 19 18 Z" fill="currentColor"/><rect x="3" y="17" width="17.5" height="4" rx="2" fill="#fff8ec" stroke="currentColor" stroke-width="1.2"/><circle cx="19.6" cy="11.2" r="2.3" fill="#fff8ec" stroke="currentColor" stroke-width="1.2"/></svg><span class="sb-lbl">找聖誕老人</span></button>
+      <!-- APP_REPLACE_START drive-btn:開列車只放網頁版,App build 整顆拿掉 -->
+      <a id="driveBtn" href="./drive/index.html" title="開列車——自己選路線和車款"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16M6.5 20a5.5 5.5 0 0 1 11 0M12 14.5l4-7.4"/><circle cx="17.3" cy="4.9" r="2.3" fill="currentColor"/></svg><span>開列車</span></a>
+      <!-- APP_REPLACE_END drive-btn -->
     </div>
     <div id="photoRide" hidden>
       <div class="pr-info" aria-live="polite"><span class="pr-status"></span><span class="pr-route"></span></div>
@@ -6318,6 +6351,9 @@ const takeEarlyMore = (() => {
           <div class="hw-row"><span class="ic" style="font-size:12px;font-weight:900;color:var(--navy)">台鐵</span><span>上面<b>全／台／高／捷</b>選要看哪個系統（手機在頂端右邊的圓鈕裡）</span></div>
           <div class="hw-row"><span class="ic"><span class="hw-tag">431</span></span><span>點<b>列車</b>＝鏡頭跟著它跑，陪到終點蓋完乘章</span></div>
           <div class="hw-row"><span class="ic"><span class="hw-stnbox"><i></i></span></span><span>點<b>車站</b>＝看接下來的班次與倒數，也能走上月台搭車</span></div>
+          <!-- APP_REPLACE_START drive-howto -->
+          <div class="hw-row"><span class="ic" style="color:var(--navy)"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16M6.5 20a5.5 5.5 0 0 1 11 0M12 14.5l4-7.4"/><circle cx="17.3" cy="4.9" r="2.3" fill="currentColor"/></svg></span><span>點<b>開列車</b>＝換你來開，路線和車款自己挑</span></div>
+          <!-- APP_REPLACE_END drive-howto -->
         </div>
         <div class="hw-foot"><button class="hw-go" id="howtoGo">開始看車</button><button class="hw-skip" id="howtoMore">看完整說明</button><button class="hw-skip" id="howtoSkip">不再顯示</button></div>
       </div>
@@ -6461,6 +6497,7 @@ const takeEarlyMore = (() => {
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
+        <li data-cl-of="driveiphone0101"><span class="d">1/1</span><span>開列車和列車視角在 iPhone 上更順了，進出站比較不會卡。也修好開到一半畫面整個停住的問題。畫質沒有變。</span></li>
         <li data-cl-of="sugarhuwei0101"><span class="d">1/1</span><span>虎尾運甘蔗的台糖五分車也可以開了。開列車選虎尾線，拉著四十節蔗車慢慢開；列車視角的推薦路段裡也能坐進駕駛室看。這條線不載客，台糖沒有公布時刻，車是示意。</span></li>
         <li data-cl-of="sugarsuantou0101"><span class="d">1/1</span><span>蒜頭的台糖五分車也可以坐、可以開了。從糖廠出發，一路開進故宮南院。例假日有班次時，在地圖點車就能上車；開列車平日也能開。車站和棚架的高度是推估的。</span></li>
         <li data-cl-of="sugarxinying1231"><span class="d">1/1</span><span>烏樹林和新營的台糖五分車也可以坐、可以開了。新營跑的是只有一節的木造老客車「勝利號」。例假日有班次時，在地圖點車就能上車；開列車平日也能開。沿線房子的高度是推估的。</span></li>
@@ -6468,13 +6505,19 @@ const takeEarlyMore = (() => {
         <li data-cl-of="crowdmap1231"><span class="d">1/1</span><span>北捷、機捷的車，在地圖上就看得到每節車廂擠不擠。點北捷車站，看得到平常哪個時段人最多。不想看都能關。</span></li>
         <li data-cl-of="drivestops1231"><span class="d">1/1</span><span>開列車：自強號和高鐵只停平常會停的站，不再每個小站都停，任務和推薦路線也一樣。自己挑路線時，可以選每站都停、中途不停，或一站一站點要停哪裡。</span></li>
         <li data-cl-of="midnightroll1231"><span class="d">12/31</span><span>元旦看日出的阿里山列車都在地圖上了：凌晨 2 點 50 分起上山 13 班、下山 8 班。頁面開著跨過午夜，台鐵、高鐵、林鐵也會自己換成隔天的班次，散場加開的車看得到了。</span></li>
-        <li data-cl-of="newyearfix1231"><span class="d">12/31</span><span>跨年夜的班次照官方公告補齊了：北捷板南、松山新店、中和新蘆、文湖線的深夜班距更密，中捷 0 點半到 1 點半每 6 分一班，高捷紅線下午 4 點半起每 4 分一班。時刻是推算的。</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
       <details class="foot-more">
         <summary>完整更新歷史（依主題分類）</summary>
         <ul class="foot-list">
+        <li data-cl="driveiphone0101"><span class="d">1/1</span><span>開列車和列車視角在 iPhone 上更順了，進出站比較不會卡。也修好開到一半畫面整個停住的問題。畫質沒有變。</span></li>
+        <li data-cl="drivepass0101"><span class="d">1/1</span><span>開列車：在站裡等快車先過，你的車會停在側線，快車從正線過。換你開快車，就是你走正線。</span></li>
+        <li data-cl="driveresult0101"><span class="d">1/1</span><span>開列車：在中途的站交班，也會先看到這一段的成績，再走到月台。</span></li>
+        <li data-cl="drivesignal0101"><span class="d">1/1</span><span>開列車：過黃燈要慢到 60 以下，畫面會先說。「實車」難度裡，紅燈開通後要開過地上的感應子，車上的速限才會放開。</span></li>
+        <li data-cl="driveentry0101"><span class="d">1/1</span><span>地圖上多了「開列車」按鈕，點下去就能選路線和車款。車庫和開列車也各自寫清楚，車要怎麼拿到。</span></li>
+        <li data-cl="trainsound0101"><span class="d">1/1</span><span>EMU3000 和 EMU900 的馬達聲更清楚了，在地圖上跟著 EMU3000 也聽得到它自己的車聲。高鐵開關門換成厚重的氣密門聲。這幾種聲音是合成的，不是錄音。</span></li>
+        <li data-cl="sanyingboard0101"><span class="d">1/1</span><span>三鶯線的車站看板寫明：時間是依官方班距推算的，和實際到站會有出入。</span></li>
         <li data-cl="sugarhuwei0101"><span class="d">1/1</span><span>虎尾運甘蔗的台糖五分車也可以開了。開列車選虎尾線，拉著四十節蔗車慢慢開；列車視角的推薦路段裡也能坐進駕駛室看。這條線不載客，台糖沒有公布時刻，車是示意。</span></li>
         <li data-cl="sugarsuantou0101"><span class="d">1/1</span><span>蒜頭的台糖五分車也可以坐、可以開了。從糖廠出發，一路開進故宮南院。例假日有班次時，在地圖點車就能上車；開列車平日也能開。車站和棚架的高度是推估的。</span></li>
         <li data-cl="lrtriders1231"><span class="d">1/1</span><span>「到月台坐坐」：輕軌進站時，整列車窗裡的旅客跟走進車廂看到的都是同一批人了。從哪扇門上車，就站在那扇門旁邊。從蘆洲和淡水漁人碼頭開來的車，旅客也對上了。高雄輕軌二期路段，開進月台的車也改成跟車內同一款了。</span></li>
@@ -8694,7 +8737,7 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1225a：護照的巡軌島民稱號、路線完乘寫出還差哪一段；海風號改認冬季車次；列車視角車外視角補三款、林鐵與雪橇進場先對時；手機記憶體不夠時列車視角改用只載一個系統的頁面；列車視角的海風號與山嵐號、捷運與輕軌停車點；地景地圖臺中重蓋；列車視角沿線街景第四輪。
 // v1231k：台鐵 63 站站外場線、捷運輕軌高鐵林鐵機廠場線、新北投與淡海月台、倒車提示、中和新蘆線假日末班（TDX 12-31 版）。
 // v1231l：月台與搭車修正（終點站與跳站能下車、點站名下車、月台轉乘、入口）、任務清單排版。
-const BUILD = 'v0101d';
+const BUILD = 'v0101e';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -34681,6 +34724,8 @@ function updateFollowLockUI() {
   if (!b) return;
   // 一般跟車與放空跟車都保留開關，解鎖後仍可返回原車。
   const show = !!state.followTrain || !!state.freqFollow;
+  const drive = document.getElementById('driveBtn');
+  if (drive) drive.hidden = show;
   const explicit = window.matchMedia(MOBILE_MQ).matches || !!state.ambient;
   // 鈕的家隨斷點搬(placeControlRail):手機在 #mapActions 工具欄——藏整個 parentNode 會把
   // 換一班/附近車站一起藏掉,只能藏鈕自己;桌面仍在地圖控制角,照舊藏容器(免留空槽佔版位)。
@@ -44260,8 +44305,9 @@ function renderFreqBoard(el, st, lines, isDeco, opts) {
     });
   });
   groups.sort((a, b) => a.li - b.li || a.rows[0].dtm - b.rows[0].dtm);
-  const hasEstimated = groups.some(g => g.ln.times && g.ln.times.estimated);
   const hasLive = groups.some(g => metroLiveOn(g.ln));
+  const allEstimated = !hasLive && groups.length > 0 && groups.every(g => g.ln.times && g.ln.times.estimated);   // 例：三鶯線沒有逐班時刻
+  const hasEstimated = !allEstimated && groups.some(g => g.ln.times && g.ln.times.estimated);
   const allFresh = hasLive && groups.filter(g => metroLiveOn(g.ln)).every(g => metroFresh(g.ln)); // 有任一線非 fresh(高倍速投射/資料稍舊)整體改推估措辭,同 updateMetroBadge
   const anyCrowd = groups.some(g => g.rows.some(r => r.crowd));
   const heads = metroBoardGroupHeads(groups);
@@ -44339,7 +44385,7 @@ function renderFreqBoard(el, st, lines, isDeco, opts) {
     `<button class="board-star${fav ? ' on' : ''}" id="boardStar" title="${escHtml(favLabel)}" aria-label="${escHtml(favLabel)}">${railIcon('ui-favorite', fav ? 'ri-icon--fill' : '')}</button>` +
     `<button class="close" id="boardClose" aria-label="${escHtml(t('關閉'))}">×</button></h3>` +
     metroBoardInfoHtml(st, accuracy,
-      `${escHtml(t('接下來的班車'))} · ${escHtml(t(hasLive ? (allFresh ? '已依官方即時資訊校正' : '依稍早官方資料推估') : '依官方當日時刻表'))} · ${escHtml(t('點班次跟隨'))}${hasEstimated ? escHtml(t('（部分路線為班距推算）')) : ''}`,
+      `${escHtml(t('接下來的班車'))} · ${escHtml(t(hasLive ? (allFresh ? '已依官方即時資訊校正' : '依稍早官方資料推估') : allEstimated ? '依官方班距推算，和實際到站會有出入' : '依官方當日時刻表'))} · ${escHtml(t('點班次跟隨'))}${hasEstimated ? escHtml(t('（部分路線為班距推算）')) : ''}`,
       eventRowsHtml(st) + staleNote) +
     (window.RailStoriesUI ? window.RailStoriesUI.boardRowHtml(st.name, [...new Set(lines.map(freqSysIdOf).filter(Boolean))]) : '') + // 沿線小故事「這站的故事」
     incidentHereMetro(st, lines, isDeco) +
@@ -47284,6 +47330,10 @@ const HELP_GROUPS = [
       tip: '預設關閉；這項設定只會記在目前這台裝置。半透明時字色會自動調整以維持可讀性（亮色加深、暗色提亮），不是靠在字外加光暈。' },
     { key: 'track', ic: '軌', nm: '軌道與路線', one: '沿著路線找車站：選一條線，地圖會框住整條線並把它亮起來。',
       steps: ['手機按底部「查詢」→「路線」；桌面點右上的搜尋框，按下拉裡的「路線 ›」；也可以直接搜尋路線名，例如「文湖」', '選路線看站序，按方向鈕反轉，點車站開看板；看板左上的「‹ 線名」回到同一條線', '拖走地圖後按「查看全線」重新框線；精選取景在觀看設定的「視角」，軌道顯示與路線開關在「標示」→「軌道與路線」'], try: 'track' },
+    { key: 'drive', ic: railIcon('ui-train'), nm: '開列車', avail: () => !IS_NATIVE_APP,
+      one: '換你當司機：選路線和車款，照指示加速、煞車、對準月台停車。全部路線都能開，沒有通行證也能玩。',
+      steps: ['按地圖上的「開列車」（手機在右邊的工具列，桌面在「隨機跟隨」旁邊），「更多」裡也有', '跟著一班車時，按跟車卡上的「開車」，就從它現在的位置接手'],
+      tip: '拿到新車有兩個辦法。在開列車裡玩到的車，留在開列車裡開；收進「我的車庫」的車，開列車也能直接開。' },
     { key: 'extras', ic: '簡', nm: '看得更清楚',
       one: '極簡沉浸只留地圖與列車；省電模式降到約 30fps，手機掛著看更省電；還可以開列車方向箭頭、特殊站介紹。',
       steps: ['都在觀看設定裡：極簡沉浸在「視角」、省電模式在「畫面」、列車方向箭頭在「列車」、特殊站介紹在「標示」；要快速移到某個縣市，用查詢首頁「去哪裡」的縣市那排（桌面改用頂端的縣市選單）'], tip: '手機長時間掛著看，建議打開省電模式。' },
@@ -50879,9 +50929,9 @@ document.getElementById('santaBtn').onclick = () => { findXmasSleigh().catch(e =
 // 電腦的署名列另外交給 fitAttrib()：最多兩行、不捲不截（樣式見 .stage.attr-fit）。
 if (window.ResizeObserver) {
   const rb = document.getElementById('randBtn'), stageEl = document.querySelector('.stage');
-  const sb = document.getElementById('santaBtn');
+  const sb = document.getElementById('santaBtn'), db = document.getElementById('driveBtn');   // App 沒有 driveBtn
   const centerControl = () => rideBar.offsetWidth ? rideBar :
-    sb.offsetWidth && !document.body.classList.contains('mobile-shell') ? sb : rb;
+    document.body.classList.contains('mobile-shell') ? rb : db?.offsetWidth ? db : sb.offsetWidth ? sb : rb;
   let fitQ = 0, watched = null;
   const fitAttrib = () => {
     fitQ = 0;
@@ -50901,7 +50951,7 @@ if (window.ResizeObserver) {
     const set = (w, fs) => { stageEl.style.setProperty('--attr-w', Math.floor(w) + 'px'); stageEl.style.setProperty('--attr-fs', fs + 'px'); };
     const lines = () => Math.round(inner.getBoundingClientRect().height / (parseFloat(getComputedStyle(inner).lineHeight) || 18));
     stageEl.classList.add('attr-fit');
-    const w = rr ? Math.max(control === sb ? 60 : 120, right - rr.right - 16) : right - left - 20;
+    const w = rr ? Math.max(control === sb || control === db ? 60 : 120, right - rr.right - 16) : right - left - 20;
     for (let fs = 12; fs >= 9; fs -= 0.5) { set(w, fs); if (lines() <= 2) return; }
     // 縮到 9px 仍超過兩行（地景來源多、視窗窄）：收成 MapLibre 的 ⓘ 鈕，點開看全文。
     // 控件是 compact:false 建的，地圖 resize 時 MapLibre 會拿掉這個 class；stage 的 ResizeObserver 隨後重量、再收回來。
@@ -50914,9 +50964,9 @@ if (window.ResizeObserver) {
     const control=centerControl();
     if (!control.offsetWidth) { stageEl.style.removeProperty('--attr-max'); return; }
     const inner = stageEl.getBoundingClientRect().right - (parseFloat(getComputedStyle(stageEl).borderRightWidth) || 0);
-    stageEl.style.setProperty('--attr-max', Math.max(control === sb ? 60 : 120, Math.floor(inner - control.getBoundingClientRect().right - 16)) + 'px');
+    stageEl.style.setProperty('--attr-max', Math.max(control === sb || control === db ? 60 : 120, Math.floor(inner - control.getBoundingClientRect().right - 16)) + 'px');
   });
-  ro.observe(rb); ro.observe(sb); ro.observe(rideBar); ro.observe(stageEl);
+  ro.observe(rb); ro.observe(sb); if (db) ro.observe(db); ro.observe(rideBar); ro.observe(stageEl);
 }
 document.getElementById('ambientStyleBtn').onclick = () =>
   setAmbientStyle(state.ambientStyle === 'hotspot' ? 'follow' :

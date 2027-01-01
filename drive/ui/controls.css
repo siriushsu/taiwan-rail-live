@@ -272,13 +272,20 @@ html.dc-lock, html.dc-lock body { overscroll-behavior: none; }
 
 /* 現在要動的那一個：踏板、把手、按鈕都用 */
 .dc-lit { --far: 3px; outline: 4px solid #f5c242; outline-offset: 1px; animation: dc-lit .9s ease-in-out infinite alternate; }
-.dc-pedal.dc-lit { --far: 7px; z-index: 1; outline-width: 5px; outline-offset: 3px; }
+.dc-pedal.dc-lit { z-index: 1; outline: none; animation: none; }
+/* 踏板大、又一直亮著：外框的顏色和距離一動就要每格重畫整顆鈕，手機會掉格。改成兩個畫好的框，只動大小和透明度 */
+.dc-pedal.dc-lit::before, .dc-pedal.dc-lit::after { content: ""; position: absolute; inset: -8px; border: 5px solid #f5c242; border-radius: 26px; pointer-events: none; animation: dc-ring .9s ease-in-out infinite alternate; }
+.dc-pedal.dc-lit::after { border-color: #fff; animation-name: dc-ring, dc-white; }
+.dc-pedal.dc-lit.on::before { animation: none; }
+.dc-pedal.dc-lit.on::after { display: none; }
 .dc-lever.dc-lit { border-radius: 14px; }
 .dc-lit.on { animation: none; }
-.dc-pedal[data-pedal=horn].dc-lit:not(.on) { animation: dc-lit .9s ease-in-out infinite alternate, dc-hop 1.4s ease-out infinite; }
+.dc-pedal[data-pedal=horn].dc-lit:not(.on) { animation: dc-hop 1.4s ease-out infinite; }
 @keyframes dc-lit { to { outline-color: #fff; outline-offset: var(--far); } }
+@keyframes dc-ring { to { transform: scale(1.045, 1.075); } }
+@keyframes dc-white { from { opacity: 0; } }
 @keyframes dc-hop { 12% { transform: translateY(-13px); } 26% { transform: none; } 36% { transform: translateY(-5px); } 46% { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .dc-lit, .dc-pedal[data-pedal=horn].dc-lit:not(.on) { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .dc-lit, .dc-pedal[data-pedal=horn].dc-lit:not(.on), .dc-pedal.dc-lit::before { animation: none; } .dc-pedal.dc-lit::after { display: none; } }
 
 /* 緊急縮成小鈕，放在車速下面。窄的車速卡高一點（單位在數字下面） */
 .dc-root[data-pedals] .dc-foot { left: auto; right: var(--top); top: calc(var(--st) + 112px); bottom: auto; width: auto; max-width: none; transform: none; }
@@ -364,6 +371,9 @@ html.dc-lock, html.dc-lock body { overscroll-behavior: none; }
 .dc-reins .dc-pedal[data-pedal=brake] > .dg-hand:not([hidden]) { left: 38px !important; bottom: 8px !important; padding: 2px 8px 2px 4px !important; font-size: 13px !important; }
 .dc-reins .dc-pedal:has(> .dg-hand:not([hidden])) svg { display: block !important; visibility: visible !important; }
 .dc-reins .dc-pedal > .dg-hand svg { width: 18px; height: 18px; min-width: 0; }
+.dc-reins .dc-pedal.dc-lit::before, .dc-reins .dc-pedal.dc-lit::after { border-radius: 25px 25px 0 0; }
+.dc-root[data-reins] .dc-pedal[data-pedal=horn].dc-lit::before, .dc-root[data-reins] .dc-pedal[data-pedal=horn].dc-lit::after { inset: -11px; border-radius: 28px; }   /* 這顆自己有 3px 的邊 */
+.dc-reins .dc-pedal[data-pedal=brake].dc-lit::before, .dc-reins .dc-pedal[data-pedal=brake].dc-lit::after { border-radius: 0 0 25px 25px; }
 /* 鈴鐺：按下去是把繩子往下拉，鈴跟著晃 */
 .dc-root[data-reins] .dc-pedal[data-pedal=horn] { left: var(--sl); width: var(--pw); height: var(--bh); display: flex; flex-direction: row; justify-content: center; gap: 12px; padding: 4px 10px; cursor: pointer; }
 .dc-root[data-reins] .dc-pedal.on[data-pedal=horn] { transform: none; }

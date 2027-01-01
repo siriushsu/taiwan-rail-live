@@ -12,8 +12,8 @@ export function createRelief({ berth = () => null, control = false, wake = () =>
   const of = (key) => t(control ? `${key}.control` : key), root = document.documentElement;
   let on = false, doors = null, toot = false, roll = null;
 
-  /** report：玩家要報的那一句。leave：交完把車開走。seat：不下車，只換手，坐回車廂。回傳換頁時墊著的畫面，沒有就 null */
-  async function run({ report, leave = true, seat = false }) {
+  /** report：玩家要報的那一句。leave：交完把車開走。seat：不下車，只換手，坐回車廂。stay：演完留在這一頁看成績，不換頁。回傳換頁時墊著的畫面，沒有就 null */
+  async function run({ report, leave = true, seat = false, stay = false }) {
     on = true;
     root.dataset.relief = 'cab';
     hush();
@@ -61,6 +61,7 @@ export function createRelief({ berth = () => null, control = false, wake = () =>
       return pic;
     } finally {
       removeEventListener('keydown', key, true);
+      if (stay) el.remove();                               // 不收掉會蓋住成績頁，按不到
       el.classList.add('out');                             // 換頁前這一格留著，字先收
       card.hidden = true;
     }

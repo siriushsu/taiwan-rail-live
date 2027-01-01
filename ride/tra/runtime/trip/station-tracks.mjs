@@ -1,3 +1,10 @@
+import {passing} from './passing-tracks.mjs';
+// 開列車：同方向的車在一站超過另一班，本車這一站走哪一股。track 是 wait（進側線等）或 main（從正線過），stops 是停不停靠。
+// 回傳 passing-tracks.mjs 的那一股；接不進去、或要停靠卻沒有月台的，回 undefined，照平常走。
+export function passingTrack(spot, track, stops) {
+  const v = passing[spot]?.[track];
+  return v && !v.open && (v.side || !v.path || !stops) ? v : undefined;
+}
 // 同向停靠車在不同月台面。依該站表定到、開秒數選股，改點後不沿用舊號的調度。
 // 固定側別由 joint.mjs 與遊戲軌道表供應，只回傳這班車不同的側別。
 // 基隆 2026 年 12 月看板。保留四股端點，不把某個起站的股道套到其他班次。
@@ -110,7 +117,7 @@ function profile(p, origin) {
   });
   const at = s => {
     const x = s - origin;
-    if (x <= p[0][0] || x >= p.at(-1)[0]) return 0;
+    if (x < p[0][0] || x > p.at(-1)[0]) return 0;
     let i = 0;
     while (p[i + 1][0] < x) i++;
     const [a, y] = p[i], [b, z] = p[i + 1], h = b - a, u = (x - a) / h, v = 1 - u;
@@ -119,9 +126,9 @@ function profile(p, origin) {
   return {at, start: origin + p[0][0], end: origin + p.at(-1)[0]};
 }
 
-export function selectTracks(n, {head, tail, sides, terminal}) {
+export function selectTracks(n, {head, tail, sides, terminal, tracks}) {
   tainan(n);
-  const part = sections[n.id + '/' + n.i], plans = [];
+  const part = sections[n.id + '/' + n.i]; let plans = [];
   if (terminal) {
     const [, , way, d] = terminal;
     // 2A 的出發端原已收在鄰軌，站房端至岔尖的彎度也要對齊。
@@ -134,14 +141,26 @@ export function selectTracks(n, {head, tail, sides, terminal}) {
     if (!v) continue;
     const [side, way, path] = v;
     // 沒寫圖徵的整段走雙線的另一股
-    if (J || (sides?.[k] ?? always[key]) === side) plans.push({...profile(path, k ? n.length : 0), way, double: !way});
+    if (J || (tracks?.[k]?.own ? always[key] : sides?.[k] ?? always[key]) === side) plans.push({...profile(path, k ? n.length : 0), way, double: !way, spot: k});
   }
   // 兩站間只有 1376.91 m，幹線 1B 整股接新竹 2A，再過新竹南端的岔尖才併回。
   if (n.id === 'tra-west-north-a' && n.i === 32 && !head) {
     plans.push({...profile(stations['tra-west-north-a/31'][2], -1376.91), way: 368596572});
   }
+  // 超車：本車照 tracks[k].own 進側線或走正線，n.passing(s, waits) 是別班車該走的那一股離本車多遠（waits[k]：它在那一站等本車過）
+  const usual = plans, on = (list, s) => list.find(p => s > p.start && s < p.end)?.at(s) ?? 0;
+  const choose = picks => [
+    ...picks.flatMap((v, k) => { if (!v?.path) return []; const p = profile(v.path, k ? n.length : 0); return [{...p, at: s => on(usual, s) + p.at(s), way: v.way}]; }),
+    ...usual.filter(p => !picks[p.spot]?.base)];
+  if (tracks?.some(Boolean)) {
+    plans = choose(tracks.map(t => t?.own));
+    const lines = {}, line = waits => lines[waits] ??= choose(tracks.map((t, k) => t?.[waits[k] ? 'wait' : 'main']));
+    n.passing = (s, waits) => on(line(waits), s) - on(plans, s);
+    // 同方向專用的股，對向車不走
+    n.ours = s => { const near = tracks[s > n.length / 2 ? 1 : 0]; return near ? [n.passing(s, [false, false]), ...(near.shared ? [] : [n.passing(s, [true, true])])] : []; };
+  }
   if (!plans.length) return;
-  const base = n.position, points = n.points, offset = s => plans.find(p => s > p.start && s < p.end)?.at(s) ?? 0;
+  const base = n.position, points = n.points, offset = s => on(plans, s);
   n.stationOffset = offset;
   const shift = p => {
     const s = p[3], d = offset(s);

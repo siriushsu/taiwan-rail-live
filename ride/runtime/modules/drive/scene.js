@@ -119,7 +119,10 @@
       const at = [from, to].filter(k => guest.yards.includes(G.stations[k].name));
       if (at.length) found.guest = {train:guest.train.n, s:(G.stations[from].s + G.stations[to].s)/2, passes:{at, first:[]}};
     }
-    const own = hsr ? [pick.t.n] : w.driveReplay ? [w.driveReplay.no] : near.filter(({t, at}) => t.dir === dir && where(at, (arr, dep, a, d) => Math.abs(dep - (due.get(t)?.by ?? 0) - d) < 100).length).map(({t}) => t.n);
+    // 知道車次就照車次；不知道的，開車時刻差不到 100 秒的就是它，但到得晚又走得早的是在旁邊超過去的另一班（跟 drive/core/passing.js 同一個條件）
+    const inside = (arr, dep, a, d) => arr - a > 60 && d - dep > 20, no = String(leg?.serviceNo);
+    const twins = (t) => { const by = due.get(t)?.by ?? 0; return (arr, dep, a, d) => Math.abs(dep - by - d) < 100 && !inside(arr - by, dep - by, a, d) && !inside(a, d, arr - by, dep - by); };
+    const own = hsr ? [pick.t.n] : w.driveReplay ? [w.driveReplay.no] : near.some(({t}) => String(t.n) === no) ? [no] : near.filter(({t, at}) => t.dir === dir && where(at, twins(t)).length).map(({t}) => t.n);
     const met = near.filter(({t, at}) => t.dir === dir ? !own.includes(t.n) && (hsr ? twin(t) : where(at, both).length)
       : at[0][1] < hour + 3600 && at.at(-1)[2] > hour - 60);
     met.sort((p, q) => p.at[0][1] - q.at[0][1]);

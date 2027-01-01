@@ -47,7 +47,7 @@ const FLOOR = { roll: 1, motor: 2, joint: 3, room: 1, wind: -4 }   // 客室就�
 export const KIND = {
   emu: { hum: -47, mesh: -52, joint: [25, 0.04], seats: { salon: FLOOR } },
   pushpull: { hum: -44, joint: [25, 0.05], fan: -28, gear: 3.6, bull: 90, wheel: 0.95, horn: air(311, 370), seats: { cab: { room: 4 }, salon: { motor: -20, gears: -24, horn: -12 } } },
-  hsr: { deep: 1.5, bull: 78, base: 2.5, hum: -46, mesh: -52, roll: -24, wind: -42, joint: [35, 0.008], flange: 0, horn: air(370, 466) },
+  hsr: { doors: 'sealed', deep: 1.5, bull: 78, base: 2.5, hum: -46, mesh: -52, roll: -24, wind: -42, joint: [35, 0.008], flange: 0, horn: air(370, 466) },
 }
 
 const chopper = (hz, trim) => ({ type: 'chopper', hz, trim })
@@ -65,8 +65,9 @@ export const CAR = {
   emu600: { bank: local, drive: inverter([[9, [510, 630]], [22, [540, 640]], [40, 21], [56, 15], [72, 9], [999, 1]], { trim: -2, rub: 0.3, regen: { modes: [[16, [540, 640], -14], [60, 19, -10], [140, 1, 5], [999, 1, -13]] } }), wheel: 0.857, gear: 101 / 17, bull: 101 },
   emu700: { bank: { ...local, shots: { ...local.shots, spring: at('emu700-spring', -7) } }, drive: inverter([[14, [510, 690]], [30, [560, 720]], [48, 15], [66, 9], [999, 1]], { trim: 2, rub: 0.3 }) },
   emu800: { bank: { ...fresh(0), motor: [at('emu800-up', 2), at('emu800-down-hi', 3), at('emu800-down-lo', 2.5)] }, drive: modern(48, [563, 547], -40, [...HUMS, [7, -36, 19, 24, 0.2], [7, -40, 25, 33, 0.2]]), whirr: [[32.6, -52, 0, 2]] },
-  emu900: { bank: fresh(-1), drive: modern(46, 1250, -44), whirr: [[42.9, -57, 0, 3]], fan: -36 },
-  emu3000: { bank: tilting(-1.5), drive: modern(60, 1800, -47, [], { spread: 0.1 }), whirr: [[35.5, -60, 0, 3]], fan: -36, horn: air(370, 440) },
+  // 這兩款沒有自己的馬達錄音，全靠合成。滾動是借別款的，壓低一點、載波不散開，馬達與齒輪的音才聽得清楚，跟普悠瑪差不多（量法：客室裡 250～4000 Hz 有音高的能量佔幾成）
+  emu900: { bank: fresh(-2), drive: modern(46, 1250, -37, [], { rub: 0.1, trim: 4 }), whirr: [[42.9, -47, 0, 3]], fan: -38 },
+  emu3000: { bank: tilting(-2), drive: modern(60, 1800, -39, [], { rub: 0.1, trim: 4 }), whirr: [[35.5, -48, 0, 3]], fan: -38, horn: air(370, 440) },
   temu1000: { bank: tilting(0.5), drive: modern(44, [700, 760], -43), whirr: [[32.6, -57, 0, 3]], horn: air(392, 494) },
   temu2000: { bank: { ...tilting(0), shots: { ...DOORS, turnout: TRACK.turnout }, motor: [at('puyuma-up', 1.5), at('puyuma-down-hi', 1.5), at('puyuma-down-lo', 1.5)] }, drive: modern(47, [563, 547], -43, HUMS), whirr: [[31.2, -62, 0, 3], [35.3, -64, 0, 3, 0.5]], horn: air(392, 494) },
   e1000: { bank: { ...coach, shots: { ...coach.shots, brakeSqueal: [], dump: at('airbrake-dump', -3) } }, drive: inverter([[8, 200], [18, [200, 400]], [30, 13], [44, 9], [60, 7], [78, 3], [999, 1]], { trim: -4, rub: 0.3 }) },

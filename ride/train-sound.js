@@ -36,7 +36,7 @@ export const CARS = {
   haifeng: { id: 'haifeng', dB: 3.5, tunnel: -5, rideOnly: true }, shanlan: { id: 'shanlan', dB: 3.5, tunnel: -5, rideOnly: true },
   blue: { id: 'blue', dB: 3.5, rideOnly: true },
   emu700: { id: 'emu700', dB: 3.5, tunnel: -5, rideOnly: true }, emu800: { id: 'emu800', dB: 4, tunnel: -4, rideOnly: true },
-  emu900: { id: 'emu900', dB: 5, rideOnly: true }, emu3000: { id: 'emu3000', dB: 7, tunnel: -2, rideOnly: true }, 'pp-e1000': { id: 'e1000', dB: 3, tunnel: -3, rideOnly: true },
+  emu900: { id: 'emu900', dB: 6 }, emu3000: { id: 'emu3000', dB: 7.5, tunnel: -2 }, 'pp-e1000': { id: 'e1000', dB: 3, tunnel: -3, rideOnly: true },
   c301: { id: 'c301', dB: 4, rideOnly: true }, c321: { id: 'c321', dB: 5, rideOnly: true }, c341: { id: 'c341', dB: 5, rideOnly: true },
   c371: { id: 'c371', dB: 4, rideOnly: true }, c381: { id: 'c381', dB: 4, rideOnly: true }, cr381a: { id: 'cr381a', dB: 4, rideOnly: true },
   'krtc-siemens': { id: 'kaohsiung', dB: 6, rideOnly: true },

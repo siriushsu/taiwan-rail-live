@@ -94,10 +94,11 @@ function advice(result, missed) {
 }
 
 /** go：底下那一列怎麼排，core/onward.js 的 moves()；quest：下一題 { id, level 難度不一樣才有 }；astray：沒停進站、停車那一條是紅的，{ missed 沒停進站, drill 可以先練停車, easier 簡單一級的代號 }；cars：剛拿到的車；reached：這趟達成、但本來就能開的車；near：「再開 2 趟就能開 EMU300」；daily：今日任務才有，{ date, best 當天差最少的一次（0.01 秒）, race 正在算的名次, friend 跟朋友比 }；reason：中止的原因（trip 的 fail 事件：overrun、back）；lines：路線目錄，有新車才用到；aside：從別的結算頁進來看評分，只有返回 */
-export function showResult(result, { root = document.getElementById('resultRoot'), go = { main: 'again' }, quest = null, astray = null, share = null, duel = null, back = false, off: leave = false, trip = null, cars = [], reached = [], near = '', daily = null, duty = null, reason = null, lines = null, aside = false } = {}) {
+export function showResult(result, { root = document.getElementById('resultRoot'), go = { main: 'again' }, quest = null, astray = null, share = null, duel = null, back = false, off: leave = false, handed = false, trip = null, cars = [], reached = [], near = '', daily = null, duty = null, reason = null, lines = null, aside = false } = {}) {
   if (!root) root = document.body.appendChild(h('div', { id: 'resultRoot' }));
   root.hidden = false;
   root.classList.add('dm', 'dm-result');
+  if (handed) go = { main: 'relief', side: go.main === 'next' ? go.side : go.main, more: [go.main !== 'next' && go.side, ...(go.more ?? [])].filter(Boolean) };   // 車已經交給接班的人，不往下開了
   const easy = result.assist === 'easy', pedals = easy || result.assist === 'own', stops = (result.stops ?? []).filter(s => !pedals || (s.stops && s.complete));
   const blank = !result.failed && !result.stops?.length;   // 一站都沒停過就結束，還沒有成績
   const free = result.loose && t('result.loose');

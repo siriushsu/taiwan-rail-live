@@ -95,7 +95,8 @@ async function boot(context, query = '?g=nat') {
 }
 
 async function tapLocator(page, locator, label) {
-  await locator.scrollIntoViewIfNeeded();
+  // 看板剛打開會重畫分頁鈕，舊的鈕正好被換掉時重找一次。
+  await locator.scrollIntoViewIfNeeded().catch(() => locator.scrollIntoViewIfNeeded());
   const box = await locator.boundingBox();
   if (!box || box.width < 1 || box.height < 1) throw new Error(`${label}: 元素沒有可點位置`);
   const hit = await locator.evaluate((el, point) => {

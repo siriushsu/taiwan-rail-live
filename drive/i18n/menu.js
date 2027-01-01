@@ -77,6 +77,7 @@ export default {
   'locked.daily': ['去開今日任務', 'Drive the mission of the day', '今日のミッションへ', '오늘의 미션 하러 가기'],
   'locked.tomorrow': ['今天的任務過關了，明天再來', 'Today’s mission is cleared. Come back tomorrow', '今日のミッションはクリア済みです。また明日', '오늘의 미션은 성공했어요. 내일 또 오세요'],
   'locked.note': ['在地圖或列車視角按「開車」、任務、朋友傳來的題目，都不用先拿到車', 'You don’t need to own the train for missions, links from friends, or “Drive” on the map or in Train view', '地図や列車視点の「運転する」、ミッション、友だちからのリンクは、車両を手に入れていなくても運転できます', '지도나 열차 시점의 ‘직접 운전’, 미션, 친구가 보낸 링크는 열차를 얻지 않아도 운전할 수 있어요'],
+  'locked.garage': ['或在地圖的「我的車庫」\u200b收進這款車，這裡也能直接開。\u200b兩邊條件不同，先做到哪邊都行', 'Or add this train to “My garage” on the map, and you can drive it here too. \u200bThe two have different goals; either one will do', '地図の「マイ車庫」に\u200bこの車両を入庫しても、\u200bここで運転できます。\u200b条件は別々で、\u200bどちらか一方で大丈夫です', '지도의 ‘내 차고’에 이 열차를 넣어도 여기서 바로 운전할 수 있어요. \u200b조건은 서로 달라서 어느 쪽이든 먼저 채우면 돼요'],
   'got.title': ['拿到新車', 'New train!', '新しい車両をゲット', '새 열차를 얻었어요'],
   'got.many': ['拿到 {n} 款新車', '{n} new trains!', '新しい車両を{n}種ゲット', '새 열차 {n}종을 얻었어요'],
   'got.why': ['{done}，以後隨時能開', '{done}. Yours to drive any time', '{done}。いつでも運転できます', '{done}. 이제 언제든 운전할 수 있어요'],

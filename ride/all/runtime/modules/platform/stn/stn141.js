@@ -161,7 +161,7 @@
         }
       }, 1e3);
       async function artOf(T, key, low) {
-        const { picture } = await import(new URL("../../../../runtime/modules/motion/pic.js", HERE).href), t = await picture(T, (low && ST2 ? ARTLOW : ART) + key + ".webp", true);
+        const { picture } = await import(new URL("../../../../runtime/modules/motion/pic.js", HERE).href), t = await picture(T, (low && ST2 ? ARTLOW : ART) + key + ".webp", true, !!low);
         t.colorSpace = T.SRGBColorSpace;
         t.anisotropy = low ? 4 : 8;
         t.needsUpdate = true;
@@ -356,7 +356,7 @@
         }
       }, 1e3);
       async function artOf(T, key, low) {
-        const { picture } = await import(new URL("../../../../runtime/modules/motion/pic.js", HERE).href), t = await picture(T, ART + key + ".webp", true);
+        const { picture } = await import(new URL("../../../../runtime/modules/motion/pic.js", HERE).href), t = await picture(T, ART + key + ".webp", true, !!low);
         t.colorSpace = T.SRGBColorSpace;
         t.anisotropy = low ? 4 : 8;
         t.needsUpdate = true;

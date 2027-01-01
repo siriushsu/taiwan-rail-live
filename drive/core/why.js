@@ -73,6 +73,7 @@ export function createWhy({ track, vmaxKmh = Infinity }) {
     const { safety, limit, m } = snap, { targetKind: kind, targetDist: d, targetKmh: k } = safety;
     if (kind === 'train') return ['why.train', { d: far(d) }];
     if (kind === 'end') return ['why.end', { d: far(d) }];
+    if (safety.stale) return ['why.stale'];
     if (kind === 'signal') {
       const p = snap.signals.find((x) => x.m > m && x.wayside && x.kmh === k);
       if (!snap.step && before(snap, p?.m - m)) return null;

@@ -280,6 +280,8 @@ html = replaceHtmlRegion(html, 'status-link',
 
 // (4c) 開列車:遊戲只放網頁版,App 整列拿掉
 html = replaceHtmlRegion(html, 'drive-link', '');
+html = replaceHtmlRegion(html, 'drive-btn', '');
+html = replaceHtmlRegion(html, 'drive-howto', '');
 
 // about/ accuracy/ stations/ metro/ 這幾棵沒有打包進 bundle（上面那份逐檔清單裡沒有），而 Capacitor 的
 // router 對【無副檔名】的路徑一律回 index.html（ios 的 Router.swift「if pathUrl.pathExtension.isEmpty」、
