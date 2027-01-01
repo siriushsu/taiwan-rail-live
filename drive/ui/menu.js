@@ -20,14 +20,14 @@ import { sidewaysSwitch, sidewaysTip } from './sideways.js';
 import { offlineNote, offlineRow } from './offline.js';
 import { carsOf, look as lookOffline, offline } from '../core/offline.js';
 import { accountLine, accountPage } from './account.js';
-import { account, listen } from '../core/account.js';
+import { account, hurry, listen } from '../core/account.js';
 import { inApp, onBack, post, ready, consumeEntry } from '../core/app.js';
 import { dutyBrief, dutyPicker } from './duty.js';
 import { hasDuty } from '../core/duty.js';
 import { answer, catchupBrief, catchupList } from './catchup.js';
 import { createLedger } from '../core/catchup.js';
 import { SCENES, createBook, sceneById } from '../core/free.js';
-import { PLACES, WAYS, begin, sections, starts, stint } from '../core/ring.js';
+import { PLACES, WAYS, ahead, begin, sections, starts, stint } from '../core/ring.js';
 import { HOME, wayOf } from '../core/roam.js';
 import { ringMap } from './free.js';
 import { limitsOn, setLimits } from './guide.js';
@@ -269,7 +269,8 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
     const deaf = listen(async what => {
       if (what === 'pass') await loadOwn();
       if (root.hidden) return;
-      if (!what || what === 'data' && !['records', 'garage', 'vehicles', 'locked'].includes(s.view) || root.querySelector('input:focus, .dm-quick:disabled')) return;
+      if (!what || what === 'data' && !['records', 'garage', 'vehicles', 'locked', 'scene', 'catchup'].includes(s.view) || root.querySelector('input:focus, select:focus, .dm-quick:disabled')) return;
+      if (s.view === 'scene') return synced();
       if (s.view === 'locked' && unlocked(progress).open(s.locked.v.id)) back(); else render();
     });
 
@@ -482,7 +483,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
     }
 
     // ── 自由模式：挑情境 → 看規則、換路線換車 → 出發 ──
-    const book = createBook();
+    const book = createBook(progress);
     const allowed = (v, dir) => v && (s.scene?.any || !v.free && data.status(v, dir.id) && !(s.scene?.local && patternOf(v)));   // 雪橇沒有速限、不看號誌，不進情境；被追的慢車每站都停；一直開什麼車都行
     const pool = () => s.scene ? [...data.vehicles, ...SCENE_ONLY] : data.vehicles;   // 還沒載客的新車只有自由模式挑得到
     const carOn = (line, dir) => {
@@ -498,7 +499,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
       if (onTour(now)) return now;
       const { way, at } = { way: 'ccw', at: '臺北', ...(now && !now.done && { way: now.way, at: now.start.at }), ...s.ring }, from = starts(way).find(x => x.at === at) ?? starts(way)[0], part = sections(way)[from.sec], dir = lineOf(part.dirId).dirs.find(d => d.id === part.dirId);
       const at0 = name => dir.stations[placeOf(dir, name)].s;
-      return begin(way, from, (at0(from.at) - at0(part.from)) / (at0(part.to) - at0(part.from)));
+      return { ...begin(way, from, (at0(from.at) - at0(part.from)) / (at0(part.to) - at0(part.from))), turn: (now?.turn ?? 0) + !!s.anew };
     }
     function toRing() {
       const part = stint(ringState()), line = lineOf(part.dirId), dir = line.dirs.find(d => d.id === part.dirId), old = data.byId(s.vehicleId);
@@ -506,7 +507,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
       Object.assign(s, { line, dir, fromStop: placeOf(dir, part.begin), toStop: placeOf(dir, part.end), vehicleId: v?.id ?? null, consistId: v && usualSet(v, dir) });
     }
     function openScene(scene, { dirId, vehicleId, fromStop = 0, assist } = {}) {
-      const now = scene.any && !dirId && book.get(scene.id, 'now');       // 一直開：從上次開到的地方接著開
+      const own = scene.any && !dirId, now = own && book.get(scene.id, 'now');       // 一直開：從上次開到的地方接著開
       if (now && lineOf(now.dirId)) { dirId = now.dirId; fromStop = now.stop; vehicleId ??= ownOf(now.own)?.id ?? now.car; }
       const [first, car, from] = scene.start, line = lineOf(dirId) ?? lineOf(first), dir = line.dirs.find(d => d.id === dirId) ?? line.dirs.find(d => d.id === first) ?? line.dirs[0], wish = data.byId(vehicleId ?? (dirId ? null : car));
       drop();
@@ -514,8 +515,18 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
       const v = allowed(wish, dir) && unlocked(progress).open(wish.id) ? wish : carOn(line, dir);
       Object.assign(s, { vehicleId: v?.id ?? null, consistId: v && usualSet(v, dir), level: scene.levels.includes(assist) ? assist : scene.levels.includes(s.assist) ? s.assist : scene.levels[0] });
       s.anew = false;
+      s.spot = own ? here() : null;
       if (scene.id === 'ring') toRing();
       go('scene');
+      hurry();
+    }
+    const here = () => `${s.dir.id} ${s.fromStop}`;
+    // 別台的紀錄進來了：環島換成最新的進度；一直開還沒動過起點的，也換成最後開到的地方
+    function synced() {
+      const { length } = s.trail;
+      if (s.scene.id === 'ring') toRing();
+      else if (s.scene.any && s.spot === here() && book.get(s.scene.id, 'now')) { openScene(s.scene); s.trail.length = length; return; }
+      render();
     }
     // 換好路線或車：回到同一頁，不再疊一層
     function toScene() {
@@ -542,7 +553,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
       const from = h('select', { onchange: e => pick({ at: e.target.value }) }, starts(state.way).map(x => h('option', { value: x.at }, stationName(x.at))));
       from.value = state.start.at;
       const over = h('button', { type: 'button', class: 'dm-back', onclick: () => { if (over.dataset.sure) { s.anew = true; s.ring = null; toRing(); render(); window.scrollTo(0, 0); } else { over.dataset.sure = 1; over.textContent = t('ring.sure'); } } }, t('ring.over'));
-      const leave = () => { book.set('ring', 'now', state); close({
+      const leave = () => { book.set('ring', 'now', ahead(book.get('ring', 'now'), state)); close({
         mode: 'free', free: 'ring', ring: state, dirId: dir.id, fromStop: s.fromStop, toStop: s.toStop, vehicleId: vehicle.id, consistId: s.consistId, service: null, date: now.date, startSec: startSec(),
         weather: 'auto', assist: s.level ?? 'easy', simple: true, events: false, stops: s.halts ? 'all' : part.stops.filter(x => names.includes(x)),
       }); };
@@ -879,7 +890,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
     }
 
     // ── 追回誤點 ──
-    const ledger = createLedger();
+    const ledger = createLedger(book);
     function viewCatchup() {
       const all = unlocked(progress);
       return [header(t('catchup.t'), 0, t('catchup.sub')), ...catchupList({ byId: data.byId, open: all.open, need: v => needOf(all, v), lock, book: ledger.read(), recall: () => go('answer'), pick: c => { s.take = c; go('take'); } })];

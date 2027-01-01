@@ -760,14 +760,16 @@ Object.assign(window.RAIL_I18N_LEGAL_MESSAGES.ja, {
 });
 // 2026-12-27 開列車的紀錄可以存進帳號。
 Object.assign(window.RAIL_I18N_LEGAL_MESSAGES.en, {
-  "開列車的紀錄：開過的路線與最好的成績、今日任務與本週挑戰的成績、拿到的車與打過招呼的車，以及各裝置的里程與次數（用隨機裝置識別碼區分）。": "Drive a Train records: the routes you have driven and your best results, results for the mission of the day and the challenge of the week, trains you have unlocked and trains you have greeted, plus distance and counts for each device, told apart by a random device identifier.",
+  "開列車的紀錄：開過的路線與最好的成績、今日任務與本週挑戰的成績、環島接力與一直開開到哪裡、其他模式的最佳紀錄與累計、拿到的車與打過招呼的車，以及各裝置的里程與次數（用隨機裝置識別碼區分）。": "Drive a Train records: the routes you have driven and your best results, results for the mission of the day and the challenge of the week, how far you got in Round Taiwan and Endless Drive, best results and running totals in the other modes, trains you have unlocked and trains you have greeted, plus distance and counts for each device, told apart by a random device identifier.",
+  "生效日期：2027 年 1 月 2 日（前版：2026 年 12 月 30 日）": "Effective January 2, 2027 (previous version: December 30, 2026)",
   "生效日期：2026 年 12 月 30 日（前版：2026 年 12 月 29 日）": "Effective December 30, 2026 (previous version: December 29, 2026)",
   "生效日期：2026 年 12 月 30 日（前版：2026 年 12 月 27 日）": "Effective December 30, 2026 (previous version: December 27, 2026)",
   "生效日期：2026 年 12 月 28 日（前版：2026 年 12 月 27 日）": "Effective December 28, 2026 (previous version: December 27, 2026)",
   "生效日期：2026 年 12 月 27 日（前版：2026 年 11 月 29 日）": "Effective December 27, 2026 (previous version: November 29, 2026)",
 });
 Object.assign(window.RAIL_I18N_LEGAL_MESSAGES.ja, {
-  "開列車的紀錄：開過的路線與最好的成績、今日任務與本週挑戰的成績、拿到的車與打過招呼的車，以及各裝置的里程與次數（用隨機裝置識別碼區分）。": "「列車を運転」の記録：運転した路線と最高成績、今日のミッションと今週のチャレンジの成績、手に入れた列車とあいさつした列車、および端末ごとの走行距離と回数（ランダムな端末識別子で区別します）。",
+  "開列車的紀錄：開過的路線與最好的成績、今日任務與本週挑戰的成績、環島接力與一直開開到哪裡、其他模式的最佳紀錄與累計、拿到的車與打過招呼的車，以及各裝置的里程與次數（用隨機裝置識別碼區分）。": "「列車を運転」の記録：運転した路線と最高成績、今日のミッションと今週のチャレンジの成績、「台湾一周リレー」と「どこまでも」でどこまで運転したか、その他のモードの最高記録と累計、手に入れた列車とあいさつした列車、および端末ごとの走行距離と回数（ランダムな端末識別子で区別します）。",
+  "生效日期：2027 年 1 月 2 日（前版：2026 年 12 月 30 日）": "施行日：2027年1月2日（前版：2026年12月30日）",
   "生效日期：2026 年 12 月 30 日（前版：2026 年 12 月 29 日）": "施行日：2026年12月30日（前版：2026年12月29日）",
   "生效日期：2026 年 12 月 30 日（前版：2026 年 12 月 27 日）": "施行日：2026年12月30日（前版：2026年12月27日）",
   "生效日期：2026 年 12 月 28 日（前版：2026 年 12 月 27 日）": "施行日：2026年12月28日（前版：2026年12月27日）",

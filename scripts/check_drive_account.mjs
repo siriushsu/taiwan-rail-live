@@ -42,7 +42,7 @@ globalThis.fetch = async (url) => {
 
 const load = (f, tag = '') => import(new URL(`../drive/${f}${tag}`, import.meta.url));
 Object.defineProperty(globalThis, 'localStorage', { value: memory(), configurable: true, writable: true });
-const [{ createProgress, KEY }, { status: garage, openAll }, { blend }, { default: WORDS }, { default: MUSIC }] = await Promise.all(['core/progress.js', 'core/unlock.js', 'core/cloud.js', 'i18n/account.js', 'i18n/music.js'].map((f) => load(f)));
+const [{ createProgress, KEY }, { status: garage, openAll }, { default: WORDS }, { default: MUSIC }, { createBook }, { createLedger }, { ahead, begin, reach, starts, stint }] = await Promise.all(['core/progress.js', 'core/unlock.js', 'i18n/account.js', 'i18n/music.js', 'core/free.js', 'core/catchup.js', 'core/ring.js'].map((f) => load(f)));
 
 const stop = (from, to, more) => ({ dirId: 'tra-pingxi-a', from, to, stops: true, complete: true, error: 0.1, late: 0, length: 1000, total: 85, points: 85, grade: 'jia', ...more });
 const run = (stops, m, { car = 'dr1000', gap = null, task, greet } = {}) => [{ stops, distance: m, assist: 'easy', failed: false, total: 80, grade: 'yi', points: 80, gap, greet: { list: greet ? [{ id: greet, kind: 'crossing', name: greet }] : [] }, ...(task && { mission: { state: 'won' } }) }, { vehicleId: car, dirId: 'tra-pingxi-a', taskId: task }];
@@ -88,7 +88,7 @@ const run = (stops, m, { car = 'dr1000', gap = null, task, greet } = {}) => [{ s
   let many = items;
   for (let i = 0; i < 60; i++) { const x = createProgress({ storage: memory() }); x.record(...run([stop('A', 'B')], 10)); const all = x.link('u', many); many = all.items; }
   const y = createProgress({ storage: memory() }); y.link('u', many);
-  must(many.length <= 44 && new Set(many.map((e) => e.id)).size === many.length && y.data().totalM === 4600 + 600 && y.data().runs === 66, `裝置併起來之後總和變了：${many.length} 列 ${y.data().totalM} m`);
+  must(many.length <= 45 && new Set(many.map((e) => e.id)).size === many.length && y.data().totalM === 4600 + 600 && y.data().runs === 66, `裝置併起來之後總和變了：${many.length} 列 ${y.data().totalM} m`);
   // 雲端那份壞掉一列，不能讓遊戲壞掉
   const z = createProgress({ storage: memory() }); z.record(...run([stop('A', 'B')], 10));
   z.link('u', [{ id: 'legs', value: '{壞的', updatedAt: 1 }, { id: 'd:zz', value: '7', updatedAt: 1 }]);
@@ -117,6 +117,71 @@ const run = (stops, m, { car = 'dr1000', gap = null, task, greet } = {}) => [{ s
   forget(store, 'dad'); must(![...store.box].some(([k, x]) => `${k}${x}`.includes('dad')) && createProgress({ storage: store }).data().totalM === 50, '刪帳號之後還留著，或刪到別人的');
   forget(store, 'kid'); const next = createProgress({ storage: store }), all = next.link('new', []);
   must(!next.data().runs && !next.data().totalM && !JSON.stringify(all.items).includes('tra-pingxi-a'), '刪掉的帳號的紀錄跑進下一個人的帳號');
+}
+
+// 每個模式自己的紀錄（環島、一直開、一格電、後面有自強號、追回誤點）：以前只存在那台裝置，現在跟著存檔進帳號，舊的一起補
+{
+  const FREE = 'railisland.drive.free', BACK = 'railisland.drive.catchup', copy = (x) => JSON.parse(JSON.stringify(x));
+  const at = (name, way = 'ccw') => starts(way).find((x) => x.at === name) ?? starts(way)[0], go = (state, n) => { for (let i = 0; i < n; i++) state = reach(state, { at: stint(state).end, f: 1, m: 100000, sec: 3600 }).state; return state; };
+  const device = ({ free, back, ...rest }) => { const store = memory({ ...(free && { [FREE]: JSON.stringify({ v: 1, ...free }) }), ...(back && { [BACK]: JSON.stringify({ v: 1, ...back }) }), ...rest }), p = createProgress({ storage: store }), book = createBook(p); return { store, p, book, ledger: createLedger(book) }; };
+  let items = [];
+  const turn = ({ p }) => { const all = p.link('u', copy(items)); if (!all.same) items = copy(all.items); return all.same; };
+  const far = go(begin('ccw', at('臺北')), 4), near = go(begin('ccw', at('臺北')), 1), seen = (d, scene, key) => d.book.get(scene, key);
+
+  // 兩台都開了很久才更新：電腦的環島走得遠，手機的圈數、最佳各有各的
+  const pc = device({ free: { ring: { now: far, laps: { n: 1 } }, spark: { x: { n: 5, m: 9000, car: 'c371' } }, chase: { a: { n: 2, m: 10, car: 'emu500' } } }, back: { sec: 100, even: 1, runs: 2, last: { no: '1', date: '2026-12-30', due: 9 } } });
+  const phone = device({ free: { ring: { now: near, laps: { n: 2 } }, spark: { x: { n: 5, m: 9500, car: 'c381' } }, chase: { b: { n: 1, m: 20, car: 'emu500' } } }, back: { sec: 50, even: 0, runs: 1, last: { no: '2', date: '2026-12-31', due: 9 } } });
+  must(seen(pc, 'ring', 'now')?.at === far.at && pc.ledger.read().sec === 100, '沒登入的人更新之後，原本的環島或追回誤點不見了');
+  for (const d of [phone, pc, phone, pc]) turn(d);
+  must(turn(pc) && turn(phone), '模式的紀錄都同步過了，不該又寫雲端');
+  for (const [name, d] of [['電腦', pc], ['手機', phone]]) {
+    must(seen(d, 'ring', 'now')?.at === far.at, `${name}的環島不是走得比較遠的那份：${seen(d, 'ring', 'now')?.at}`);
+    must(seen(d, 'ring', 'laps')?.n === 3, `${name}的環島圈數應該是 3，現在 ${seen(d, 'ring', 'laps')?.n}`);
+    must(seen(d, 'spark', 'x')?.m === 9500 && seen(d, 'chase', 'a') && seen(d, 'chase', 'b'), `${name}的最佳紀錄沒有併好`);
+    const { sec, even, runs, last } = d.ledger.read(); must(sec === 150 && even === 1 && runs === 3 && last?.no === '2', `${name}的追回誤點不對：${sec} 秒 ${even} 次 ${runs} 趟，上一趟 ${last?.no}`);
+  }
+  // 手機接著開，電腦看得到；追回誤點也接著加
+  phone.book.set('ring', 'now', go(seen(phone, 'ring', 'now'), 2)); phone.ledger.add({ got: 30, even: true, last: { no: '3', date: '2027-01-01', due: 9 } });
+  turn(phone); turn(pc);
+  must(seen(pc, 'ring', 'now')?.gone === 6 && pc.ledger.read().sec === 180 && pc.ledger.read().last.no === '3', '手機接著開的沒有到電腦');
+  // 重新開始一圈：別台還停在舊的那圈，不能蓋回來
+  pc.book.set('ring', 'now', go({ ...begin('cw', at('臺北', 'cw')), turn: (seen(pc, 'ring', 'now').turn ?? 0) + 1 }, 1));
+  for (const d of [pc, phone, pc]) turn(d);
+  must(seen(pc, 'ring', 'now')?.way === 'cw' && seen(phone, 'ring', 'now')?.way === 'cw', '重新開始的那圈被舊的蓋掉了');
+  // 開完一圈：別台不能又回到快開完的時候
+  let end = seen(phone, 'ring', 'now'); while (!end.done) end = go(end, 1);
+  phone.book.set('ring', 'now', end); phone.book.set('ring', 'laps', { n: 4 });
+  for (const d of [phone, pc, phone]) turn(d);
+  must(seen(pc, 'ring', 'now')?.done && seen(pc, 'ring', 'laps').n === 4 && seen(phone, 'ring', 'laps').n === 4, '開完的那圈在別台又變成還沒開完，或圈數多算');
+  // 剛開完舊的一圈（以前存的，沒有記第幾次），別台還在路上的要留著
+  must(ahead({ ...far, done: true }, near) === near && ahead(near, { ...far, done: true }) === near, '還在路上的環島被開完的蓋掉');
+  must(ahead(near, { way: 'ccw' }) === near && ahead({ way: 'ccw' }, near) === near, '壞掉的環島紀錄蓋掉好的');
+  // 一直開：最後開的那台
+  pc.book.set('roam', 'now', { dirId: 'a', stop: 1, car: 'x', at: 100 }); turn(pc); phone.book.set('roam', 'now', { dirId: 'b', stop: 2, car: 'x', at: 200 });
+  for (const d of [phone, pc, phone]) turn(d);
+  must(seen(pc, 'roam', 'now')?.dirId === 'b' && seen(phone, 'roam', 'now')?.dirId === 'b', '一直開沒有接到最後開的地方');
+  // 清掉網頁資料的那台拿得回來
+  const wiped = device({}); turn(wiped); must(seen(wiped, 'ring', 'laps')?.n === 4 && wiped.ledger.read().sec === 180, '清掉之後環島或追回誤點拿不回來');
+
+  // 還開著舊版的分頁存了一次：舊版不認得的欄位會掉，雲端與圈數不能跟著少
+  const raw = JSON.parse(pc.store.getItem(KEY)); delete raw.free; pc.store.setItem(KEY, JSON.stringify(raw));
+  const again = { ...pc, p: createProgress({ storage: pc.store }) }; again.book = createBook(again.p); again.ledger = createLedger(again.book);
+  for (const d of [again, phone, again]) turn(d);
+  must(seen(again, 'ring', 'laps')?.n === 4 && seen(phone, 'ring', 'laps')?.n === 4 && phone.ledger.read().sec === 180 && seen(again, 'roam', 'now')?.dirId === 'b', '舊版分頁存過之後，圈數或追回誤點少了');
+  // 舊版的裝置把雲端那一列拿掉了，這台還在就補得回去
+  items = items.filter((e) => e.id !== 'free'); turn(phone); const late = device({}); turn(late); must(seen(late, 'roam', 'now')?.dirId === 'b', '雲端少了那一列就補不回去');
+  // 雲端那一列壞掉
+  const odd = device({ free: { ring: { now: near } } }); odd.p.link('u', [{ id: 'free', value: '{"ring":{"now":{"way":"ccw"}}}', updatedAt: 1 }]); must(seen(odd, 'ring', 'now')?.at === near.at, '雲端的環島壞掉，本機的也不見了');
+
+  // 換帳號、刪帳號：不會跑到下一個人那裡
+  const home = device({ free: { ring: { now: far, laps: { n: 1 } } }, back: { sec: 9, even: 0, runs: 1, last: null } });
+  home.p.link('dad', []); home.p.link('kid', []);
+  const reload = () => { const p = createProgress({ storage: home.store }), book = createBook(p); return { p, book, ledger: createLedger(book) }; };
+  must(!reload().book.get('ring', 'now') && !reload().ledger.read().runs, '換了帳號，看到上一個人的環島');
+  home.p.link('dad', []); must(reload().book.get('ring', 'now')?.at === far.at && reload().ledger.read().sec === 9, '換回原本的帳號，環島不見了');
+  const forget = new Function('localStorage', 'uid', `${/function driveForget[\s\S]*?\n}/.exec(file(new URL('../index.html', import.meta.url)))[0]}; driveForget(uid)`);
+  const gone = device({ free: { ring: { now: far } }, back: { sec: 9, even: 0, runs: 1, last: null } }); gone.p.link('dad', []); forget(gone.store, 'dad');
+  const next = createProgress({ storage: gone.store }); must(!createBook(next).get('ring', 'now') && !createLedger(createBook(next)).read().runs, '刪帳號之後，環島或追回誤點還留著');
 }
 
 // 三、通行證：全部能開，到期只收回沒拿到的

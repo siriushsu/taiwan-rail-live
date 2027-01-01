@@ -6489,7 +6489,7 @@ const takeEarlyMore = (() => {
 
   <footer class="site-foot">
     <details class="foot-box">
-      <summary><span>更新紀錄</span><span class="foot-sub">最後更新：2027/1/1</span></summary>
+      <summary><span>更新紀錄</span><span class="foot-sub">最後更新：2027/1/2</span></summary>
       <!-- 第一層是「最近更新」的檢視,不是正本:每一條都用 data-cl-of 指向第二層某條的 data-cl。
            要把一條擠出第一層之前,它的正本必須已經在第二層存在——2026-08-03 就踩過一次:8/1 的
            衛星計費那條只活在第一層(第二層只有一句夾在 7/25 條目裡、日期對不上的附帶說明),
@@ -6497,20 +6497,22 @@ const takeEarlyMore = (() => {
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
+        <li data-cl-of="drivesync0102"><span class="d">1/2</span><span>開列車：環島接力和一直開開到哪裡、自由模式的最佳紀錄、追回誤點的累計，也會跟著帳號走，換手機或電腦可以接著開。以前的紀錄會自動補上。需要軌島通行證。</span></li>
+        <li data-cl-of="metroportal0102"><span class="d">1/2</span><span>開列車：快出隧道時車會停住不動，已經修好。會發生在淡水信義線民權西路往圓山、機捷環北往興南。</span></li>
         <li data-cl-of="driveiphone0101"><span class="d">1/1</span><span>開列車和列車視角在 iPhone 上更順了，進出站比較不會卡。也修好開到一半畫面整個停住的問題。畫質沒有變。</span></li>
         <li data-cl-of="sugarhuwei0101"><span class="d">1/1</span><span>虎尾運甘蔗的台糖五分車也可以開了。開列車選虎尾線，拉著四十節蔗車慢慢開；列車視角的推薦路段裡也能坐進駕駛室看。這條線不載客，台糖沒有公布時刻，車是示意。</span></li>
         <li data-cl-of="sugarsuantou0101"><span class="d">1/1</span><span>蒜頭的台糖五分車也可以坐、可以開了。從糖廠出發，一路開進故宮南院。例假日有班次時，在地圖點車就能上車；開列車平日也能開。車站和棚架的高度是推估的。</span></li>
         <li data-cl-of="sugarxinying1231"><span class="d">1/1</span><span>烏樹林和新營的台糖五分車也可以坐、可以開了。新營跑的是只有一節的木造老客車「勝利號」。例假日有班次時，在地圖點車就能上車；開列車平日也能開。沿線房子的高度是推估的。</span></li>
         <li data-cl-of="platformfloor0101"><span class="d">1/1</span><span>「到月台坐坐」的捷運台北車站，板南線月台地上不再有沒有柱子的黑影，出口 M7 的牌子也改成正確的「中山北路」。月台和大廳是照哪些圖量的，也寫進資料來源了。</span></li>
         <li data-cl-of="crowdmap1231"><span class="d">1/1</span><span>北捷、機捷的車，在地圖上就看得到每節車廂擠不擠。點北捷車站，看得到平常哪個時段人最多。不想看都能關。</span></li>
-        <li data-cl-of="drivestops1231"><span class="d">1/1</span><span>開列車：自強號和高鐵只停平常會停的站，不再每個小站都停，任務和推薦路線也一樣。自己挑路線時，可以選每站都停、中途不停，或一站一站點要停哪裡。</span></li>
-        <li data-cl-of="midnightroll1231"><span class="d">12/31</span><span>元旦看日出的阿里山列車都在地圖上了：凌晨 2 點 50 分起上山 13 班、下山 8 班。頁面開著跨過午夜，台鐵、高鐵、林鐵也會自己換成隔天的班次，散場加開的車看得到了。</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
       <details class="foot-more">
         <summary>完整更新歷史（依主題分類）</summary>
         <ul class="foot-list">
+        <li data-cl="drivesync0102"><span class="d">1/2</span><span>開列車：環島接力和一直開開到哪裡、自由模式的最佳紀錄、追回誤點的累計，也會跟著帳號走，換手機或電腦可以接著開。以前的紀錄會自動補上。需要軌島通行證。</span></li>
+        <li data-cl="metroportal0102"><span class="d">1/2</span><span>開列車：快出隧道時車會停住不動，已經修好。會發生在淡水信義線民權西路往圓山、機捷環北往興南。</span></li>
         <li data-cl="driveiphone0101"><span class="d">1/1</span><span>開列車和列車視角在 iPhone 上更順了，進出站比較不會卡。也修好開到一半畫面整個停住的問題。畫質沒有變。</span></li>
         <li data-cl="drivepass0101"><span class="d">1/1</span><span>開列車：在站裡等快車先過，你的車會停在側線，快車從正線過。換你開快車，就是你走正線。</span></li>
         <li data-cl="driveresult0101"><span class="d">1/1</span><span>開列車：在中途的站交班，也會先看到這一段的成績，再走到月台。</span></li>
@@ -8737,7 +8739,7 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1225a：護照的巡軌島民稱號、路線完乘寫出還差哪一段；海風號改認冬季車次；列車視角車外視角補三款、林鐵與雪橇進場先對時；手機記憶體不夠時列車視角改用只載一個系統的頁面；列車視角的海風號與山嵐號、捷運與輕軌停車點；地景地圖臺中重蓋；列車視角沿線街景第四輪。
 // v1231k：台鐵 63 站站外場線、捷運輕軌高鐵林鐵機廠場線、新北投與淡海月台、倒車提示、中和新蘆線假日末班（TDX 12-31 版）。
 // v1231l：月台與搭車修正（終點站與跳站能下車、點站名下車、月台轉乘、入口）、任務清單排版。
-const BUILD = 'v0101e';
+const BUILD = 'v0102b';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -21355,7 +21357,7 @@ function driveForget(uid) {
   try {
     localStorage.removeItem('railisland.drive.pass');
     localStorage.removeItem(`${key}:uid:${uid}`);
-    for (const k of [key, `${key}.bad`]) if ((localStorage.getItem(k) || '').includes(`"cloud":{"uid":"${uid}"`)) localStorage.removeItem(k);
+    for (const k of [key, `${key}.bad`]) if ((localStorage.getItem(k) || '').includes(`"cloud":{"uid":"${uid}"`)) for (const x of [k, 'railisland.drive.free', 'railisland.drive.catchup']) localStorage.removeItem(x);
   } catch (e) {}
 }
 function accountClearLocal(uid) {

@@ -76,6 +76,7 @@ export const storage = (key) => {
   return {
     getItem: (k) => own.getItem(k),
     setItem(k, value) { own.setItem(k, value); if (k === key) post({ type: 'keep', value }); },
+    removeItem: (k) => own.removeItem(k),
   };
 };
 

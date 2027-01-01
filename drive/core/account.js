@@ -47,6 +47,9 @@ function settle({ uid = null, pass = false } = {}) {
   keep();
 }
 
+/** 要看別台的紀錄才對的那一頁打開了，就不等那三秒 */
+export const hurry = () => { if (!inApp && load(HOME)) ready(); };
+
 async function modules() {
   if (window.RAIL_FIREBASE_TEST_MODULES) return window.RAIL_FIREBASE_TEST_MODULES;
   const all = await Promise.all([...['app', 'auth', 'firestore-lite'].map((x) => import(`${SDK}${x}.js`)), import('../../firebase-config.js')]);
@@ -97,7 +100,7 @@ export const check = () => ask().then(() => {
   return keep();
 });
 
-/** 把紀錄存進帳號，別台的也拿回來。開完一趟叫一次；沒有通行證就什麼都不做 */
+/** 把紀錄存進帳號，別台的也拿回來。開完一趟、環島停好一站叫一次；沒有通行證就什麼都不做 */
 export function keep() {
   if (!account.user || !account.pass) return null;
   if (putting) { more = true; return putting; }

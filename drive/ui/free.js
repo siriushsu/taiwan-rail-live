@@ -10,10 +10,11 @@ import { hide, write } from './dom.js';
 import { store } from './controls.js';
 import { createSpark } from '../core/spark.js';
 import { createBook } from '../core/free.js';
+import { keep as keepInAccount } from '../core/account.js';
 import { ticket } from './rank.js';
-import { PLACES, WIDE_BOX, createRing, outline, share as sharedOf, stint, trail } from '../core/ring.js';
+import { PLACES, WIDE_BOX, createRing, ahead, outline, share as sharedOf, stint, trail } from '../core/ring.js';
 
-const book = createBook();
+let book;
 const far = (m) => (m < 950 ? `${Math.max(10, Math.round(m / 50) * 50)} m` : `${(m / 1000).toFixed(1)} km`);
 const kmText = (m) => (m / 1000).toFixed(1);
 const put = (el, name, value) => { if (el.dataset[name] !== value) el.dataset[name] = value; };
@@ -33,7 +34,11 @@ const hours = (sec) => t('ring.hours', { h: Math.floor(sec / 3600), m: Math.floo
 
 // ── 環島接力 ──
 function ring({ run, lines, card: host, emit, say, config, vehicle }) {
-  const game = createRing({ run, lines, emit, state: config.ring, save: (state) => { book.set('ring', 'now', state); if (state.done) book.set('ring', 'laps', { n: (book.get('ring', 'laps')?.n ?? 0) + 1 }); } });
+  const game = createRing({ run, lines, emit, state: config.ring, save: (state) => {
+    book.set('ring', 'now', ahead(book.get('ring', 'now'), state));   // 開到一半，別台走得更遠的可能剛進來
+    if (state.done) book.set('ring', 'laps', { n: (book.get('ring', 'laps')?.n ?? 0) + 1 });
+    keepInAccount();
+  } });
   const from = game.state.at, end = stint(game.state).end, number = h('strong'), bar = h('i'), line = h('p', { class: 'fm-say' }), root = host.appendChild(card('ring', h('p', { class: 'fm-far' }, h('small', null, t('ring.went')), number), h('div', { class: 'fm-roll', 'aria-hidden': 'true' }, bar), line));
   let age = 1;
   return {
@@ -255,7 +260,7 @@ function roam({ vehicle, run, card: host, trip, ride, win, score, say, config })
   let was = null, own = 0, idle = 0, age = 1, at = run.legs[0];
   const look = skies({ run, trip, ride, win }), number = h('strong');
   const root = host.appendChild(card('roam', h('p', { class: 'fm-far' }, h('small', null, run.lap ? t('roam.lap', { n: sum.laps + 1 }) : t('free.km')), number), h('div', { class: 'fm-row' }, toggle('keep', store('drive.keep') !== '0', (on) => { trip.keep(on); store('drive.keep', on ? '1' : '0'); }), look.keys)));
-  const save = () => book.set('roam', 'now', { dirId: at.dirId, stop: at.legIndex, car: vehicle.id, ...(config.mine && { own: config.mine.id }) });
+  const save = () => book.set('roam', 'now', { dirId: at.dirId, stop: at.legIndex, car: vehicle.id, at: Date.now(), ...(config.mine && { own: config.mine.id }) });
   save();
   if (config.tally) say(run.lap && sum.laps ? t('roam.lapped', { n: sum.laps }) : t('roam.turned', { s: stationName(run.legs.at(-1).to) }), 'good');
   return {
@@ -301,7 +306,7 @@ function roam({ vehicle, run, card: host, trip, ride, win, score, say, config })
 }
 
 const MAKE = { roam, spark, chase, cruise, ring };
-export const openScene = (it) => MAKE[it.config.free](it);
+export const openScene = (it) => { book = createBook(it.progress); return MAKE[it.config.free](it); };
 
 /** 開完的結算。回傳 again、other、menu；it.leave（已經交班）時主要的鈕是 relief */
 export function showScene(id, it, { vehicle, from, to }, root = document.getElementById('resultRoot') ?? document.body.appendChild(h('div', { id: 'resultRoot' }))) {

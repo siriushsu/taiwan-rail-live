@@ -227,6 +227,11 @@ export function applySpecialOps(out, outPath, ROOT, log = console.log) {
     // 否則沒人記得刪的過期條目會讓巡檢的 sync-metro 在 TDX 換版那天整批失敗,新班表同步不進來。
     // 還沒過的例外套不上照樣直接失敗——那是要重新對官網的訊號。
     const expired = !!op.dates && op.dates.every(d => d < today);
+    // 過了的例外日是歷史,照當時套好的班表留著:TDX 之後換版,不拿新班表去重算過去那幾天
+    if (expired && op.setName && (op.dawn?.dates || []).every(d => d < today) && keepPast(out, op, outPath, ROOT)) {
+      log(`  ⚑ ${op.id}: 例外日 ${op.dates.join(' ')} 都已過,「${op.setName}」沿用現有檔案`);
+      continue;
+    }
     for (const [lid, rule] of Object.entries(op.lines)) {
       const L = out.lines[lid];
       if (op.snapshot) { if (applyRange(L, lid, rule, op, outPath, ROOT, log) && !notes.includes(op.sourceNote || '')) notes += op.sourceNote; continue; }
@@ -239,6 +244,22 @@ export function applySpecialOps(out, outPath, ROOT, log = console.log) {
     }
   }
   return notes;
+}
+
+// 每條線的現有檔案都有這個例外 set 才沿用(沒有就照常套),回傳有沒有沿用。
+// 先放 dawn 再放當天,跟 applyLine 的順序一樣:順序不同會被當成班表變了
+function keepPast(out, op, outPath, ROOT) {
+  let prev;
+  try { prev = JSON.parse(readFileSync(path.join(ROOT, outPath), 'utf8')).lines; } catch { return false; }
+  const days = [...(op.dawn ? [op.dawn] : []), op], lids = Object.keys(op.lines);
+  if (!lids.every(lid => out.lines[lid] && days.every(d => prev[lid]?.sets?.[d.setName]))) return false;
+  for (const lid of lids) for (const { setName, dates } of days) {
+    const L = out.lines[lid], P = prev[lid];
+    L.sets[setName] = P.sets[setName];
+    if (L.kinds && P.kinds?.[setName]) L.kinds[setName] = P.kinds[setName];
+    for (const d of dates) (L.dates ||= {})[d] = setName;
+  }
+  return true;
 }
 
 function applyLine(L, lid, rule, op, outPath, out, log) {

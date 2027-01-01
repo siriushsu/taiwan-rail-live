@@ -8,7 +8,16 @@ import path from 'node:path';
 import fs from 'node:fs';
 
 const I = '[A-Za-z_$][\\w$]*';
+// 遠處洞底那塊深色的面，車包只留 64 個三角形的位置，不夠就丟錯誤，整趟停在原地。新的洞壁在出地面的洞口會超過，改成不夠就換大一點的
+const FULL = new RegExp(`if\\((${I})\\.length>(${I})\\.array\\.length\\)throw Error\\("(?:Y47 )?\\\\u672B\\\\u7AEF\\\\u8F2A\\\\u5ED3\\\\u8D85\\\\u51FA\\\\u5BB9\\\\u91CF"\\);`, 'g');
 export function bore(src) {
+  const hits = [...src.matchAll(FULL)];
+  if (hits.length > 1) throw Error(`洞底 找到 ${hits.length} 處`);
+  for (const [whole, got, old] of hits) {
+    const [made, more] = src.matchAll(new RegExp(`(${I})\\.geometry\\.setAttribute\\("position",new (${I})\\.BufferAttribute\\(new Float32Array\\(576\\),3\\)\\)`, 'g'));
+    if (!made || more) throw Error('洞底的格式改變');
+    src = src.replace(whole, () => `if(${got}.length>${old}.array.length)${made[1]}.geometry.setAttribute("position",${old}=new ${made[2]}.BufferAttribute(new Float32Array(${got}.length),3));`);
+  }
   if (src.includes('/*bore*/')) return src;
   const one = (re, what, from = 0) => {
     const hits = [...src.matchAll(re)].filter((m) => m.index >= from);

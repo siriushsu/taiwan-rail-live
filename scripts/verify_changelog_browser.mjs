@@ -511,7 +511,9 @@ const widths = [360, 375, 414, 768];
 // 1/1：蒜頭線的列車視角與開列車 sugarsuantou0101。
 // 1/1：虎尾運蔗線的列車視角與開列車 sugarhuwei0101。
 // 1/1：開列車在 iPhone 上變順、開到一半整頁停住 driveiphone0101。
-const expectedHistoryCount = 1084;
+// 1/2：出洞口停住（淡水信義線、機捷） metroportal0102。
+// 1/2：開列車四種紀錄跟著帳號走 drivesync0102。
+const expectedHistoryCount = 1086;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

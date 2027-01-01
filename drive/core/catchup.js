@@ -207,16 +207,16 @@ export function verdict({ date, due, late }, real) {
   return { k, c, say: k === real.length - 1 ? 'done' : over ? (k < 0 ? 'none' : 'near') : k < 0 ? 'soon' : 'on' };
 }
 
-// ── 累計與上一趟，存在這台裝置 ────────────────────────────
-const KEY = 'railisland.drive.catchup';
-export function createLedger(store = globalThis.localStorage) {
-  const read = () => { try { const x = JSON.parse(store.getItem(KEY)); if (x?.v === 1) return x; } catch { /* 沒有就從頭 */ } return { v: 1, sec: 0, even: 0, runs: 0, last: null }; };
+// ── 累計與上一趟，記在 free.js 的 createBook 裡 ────────────────────────────
+export function createLedger(book) {
+  const sum = () => ({ sec: 0, even: 0, runs: 0, ...book.get('catchup', 'sum') });
   return {
-    read,
+    read: () => ({ ...sum(), last: book.get('catchup', 'last') }),
+    /** last：沒開到終點就不給，留著上一趟的 */
     add({ got, even, last }) {
-      const x = read(), next = { v: 1, sec: x.sec + Math.max(0, got), even: x.even + !!even, runs: x.runs + 1, last };
-      try { store.setItem(KEY, JSON.stringify(next)); } catch { /* 存不下就算了 */ }
-      return next;
+      const x = sum();
+      book.set('catchup', 'sum', { sec: x.sec + Math.max(0, got), even: x.even + !!even, runs: x.runs + 1 });
+      if (last) book.set('catchup', 'last', { ...last, at: Date.now() });
     },
   };
 }

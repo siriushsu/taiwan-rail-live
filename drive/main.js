@@ -65,6 +65,7 @@ import { HARD, cost, measure, seeded, sofar } from './core/weekly.js';
 import { createRadio, dutyReport } from './ui/duty.js';
 import { createChase as createCatchup, opening as aimed, shareOf, showCatchup } from './ui/catchup.js';
 import { board as latecomer, createLedger } from './core/catchup.js';
+import { createBook } from './core/free.js';
 import { drawCard, tale, wording } from './ui/card.js';
 import { openScene, reword, showScene } from './ui/free.js';
 import { createChase } from './core/chase.js';
@@ -371,7 +372,7 @@ async function drive({ resume: prior, ...config }, off) {
     const gear = { wiper: 0, lights: 1, view: 'pano' };
     const quiet = (on, keep) => { audio.mute(on, keep); scene?.mute(on); announce.mute(on); };     // 遊戲的聲音、車窗頁的到站鈴、車內廣播
     const end = (how, v = 0) => { if (!ended) { ended = true; arrive.drop(); resolve({ how, reason: reason ?? (past() ? 'past' : null), story: how === 'onward' ? free.onward(v) : free && /^(finish|quit|free|relief)$/.test(how) ? free.result(how === 'relief' || how === 'finish' && score.result().failed ? 'quit' : how) : null, kept: free?.kept?.(), off: v?.leg ? v : null, swap: how === 'finish' && swappable && run.legs.at(-1).stops && !score.result().failed ? hand : null }); } };
-    if (config.free) { document.documentElement.dataset.free = config.free; free = openScene({ config, vehicle, run, lines, card, trip, score, emit, arrive, ride, win, scene, say, end, rules }); off.push(() => { free.destroy(); delete document.documentElement.dataset.free; }); }
+    if (config.free) { document.documentElement.dataset.free = config.free; free = openScene({ progress, config, vehicle, run, lines, card, trip, score, emit, arrive, ride, win, scene, say, end, rules }); off.push(() => { free.destroy(); delete document.documentElement.dataset.free; }); }
     // 現在的樣子，下次從這裡接著開。課程很短、情境自己另外記，都從頭開
     const look = () => {
       if (roam && free) draft.move({ ...free.place(), ...FRESH });
@@ -825,7 +826,7 @@ async function settle(how, { reason, story, kept, got: out, swap, log, chase, co
 async function wonBack({ out, config, run, vehicle, result, chase, last: leg, berth, reason, reached, part, on, cars }) {
   const sum = chase.result(), { no, date, old, late, due, goal } = run.catchup, { rows } = chase;
   const last = { no, date, old, late, due, to: goal.to, names: rows.map((r) => r.name), mine: rows.map((r) => r.late) }, played = rows.length > 1;
-  if (played) createLedger().add({ got: sum.got, even: sum.even, last: sum.done ? last : createLedger().read().last });
+  if (played) createLedger(createBook(progress)).add({ got: sum.got, even: sum.even, last: sum.done && last });
   const share = played && sum.got > 0 ? shareOf({ sum, run, last, vehicle }) : null, lines = cars.length ? await Promise.race([loadLines().catch(() => null), new Promise((ok) => setTimeout(ok, 1200))]) : null;
   if (share) share.card = Promise.race([new Promise((ok) => { share.seen = ok; }), new Promise((ok) => setTimeout(ok, 2500, null))]).then(((draw) => (real) => postcard({ berth, ...draw(real) }))(share.card));   // 真的那班已經到了，就一起寫在圖上
   for (;;) {

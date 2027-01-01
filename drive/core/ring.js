@@ -1,5 +1,5 @@
 // 環島接力：繞台灣一圈，分成八段，開到哪站就從哪站接下去。每停好一站存一次，換車換手都行。
-// 紀錄 { way, start: { sec, at, f }, gone 走完幾段, at 現在在哪一站, f 在這一段走了幾成, m 開了幾公尺, sec 開了幾秒, stamps, days, done }，存在這台裝置（free.js 的 createBook）。
+// 紀錄 { way, start: { sec, at, f }, gone 走完幾段, at 現在在哪一站, f 在這一段走了幾成, m 開了幾公尺, sec 開了幾秒, stamps, days, done, turn 第幾次開始 }，跟著開車的存檔走（free.js 的 createBook）。
 import { SECTIONS, WIDE, TALL } from '../data/ring.js';
 
 export const WAYS = ['ccw', 'cw'];
@@ -28,11 +28,17 @@ export function share({ way, start, gone, f, done }) {
   const all = sections(way), m = Array.from({ length: gone }, (_, i) => all[(start.sec + i) % N].m).reduce((a, b) => a + b, 0) + f * all[(start.sec + gone) % N].m - start.f * all[start.sec].m;
   return Math.min(1, Math.max(0, m / TOTAL));
 }
+const sound = (x) => Number.isInteger(x?.start?.sec) && Number.isInteger(x.gone);
+/** 兩台裝置的環島留哪一份。turn 大的是後來才重新開始或開完的，蓋過舊的；一樣就留還在路上的、走得遠的。a 沒有更差就留 a */
+export function ahead(a, b) {
+  if (!sound(a) || !sound(b)) return sound(b) ? b : a;
+  return ((b.turn ?? 0) - (a.turn ?? 0) || !!a.done - !!b.done || share(b) - share(a)) > 0 ? b : a;
+}
 /** 停好了一站。f：這一站在這一段的第幾成；m、sec：上次存到現在開了多少。回傳新的紀錄，fresh 是新蓋到的章 */
 export function reach(state, { at, f, m, sec }) {
   const now = stint(state), fresh = PLACES.includes(at) && !state.stamps.includes(at), next = { ...state, at, f, m: state.m + m, sec: state.sec + sec, stamps: fresh ? [...state.stamps, at] : state.stamps };
   if (at === now.end) {
-    if (now.last) next.done = true;
+    if (now.last) Object.assign(next, { done: true, turn: (state.turn ?? 0) + 1 });
     else Object.assign(next, { gone: state.gone + 1, f: 0 });
   }
   return { state: next, fresh, turned: at === now.end };

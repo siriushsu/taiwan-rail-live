@@ -729,7 +729,40 @@ function tdxSynthCfg({ freqFile, routeId, lineIdF, flFile, terminals, measured }
 
 // ═══════════════ 系統定義與執行 ═══════════════
 const _stt = new Map(), _stn = new Map();
-const sttCache = op => { if (!_stt.has(op)) _stt.set(op, J(`data/tdx/${op}_StationTimeTable.json`)); return _stt.get(op); };
+const sttCache = op => { if (!_stt.has(op)) _stt.set(op, restoreRoutes(op, J(`data/tdx/${op}_StationTimeTable.json`))); return _stt.get(op); };
+
+// 2027-01-01 起 TDX 的淡海、安坑 StationTimeTable 把 RouteID 清空、拿掉 Direction,只剩終點站(安坑的時刻跟前一版逐筆相同)。
+// 兩家都不是環線、各筆的終點都在路線端點 ⇒ 終點就決定方向;去程的終點也決定路線。淡海往紅樹林兩條線共用終點,
+// 支線端的站(V10/V11、V26~V28)才分得出來,幹線站留空,由 routeId:'*' 的 spec 接手。只補兩欄都沒給的記錄,上游有給就照上游。
+const ROUTE_OF_DEST = {
+  NTALRT: { K09: () => ['K-1', 0], K01: () => ['K-1', 1] },
+  NTDLRT: { V11: () => ['V-1', 0], V26: () => ['V-2', 0],
+    V01: st => [['V10', 'V11'].includes(st) ? 'V-1' : ['V26', 'V27', 'V28'].includes(st) ? 'V-2' : '', 1] },
+};
+function restoreRoutes(op, recs) {
+  const byDest = ROUTE_OF_DEST[op];
+  if (!byDest || !recs.some(r => !r.RouteID && r.Direction == null)) return recs;
+  const out = recs.map(r => {
+    const hit = !r.RouteID && r.Direction == null && byDest[r.DestinationStaionID]?.(r.StationID);
+    return hit ? { ...r, RouteID: hit[0], Direction: hit[1] } : r;
+  });
+  // 安坑同站同終點有兩筆:全程車,與清晨 K06 出發的區間車(舊編號 K-2)。全程車每站班次數都一樣,以只有一筆的站(K01~K05)為準;
+  // 兩筆裡不是恰好一筆等於它就認不出來,清掉路線編號交給路線涵蓋閘門擋下。
+  if (op === 'NTALRT') {
+    const groups = Object.values(Object.groupBy(out, r => `${r.DestinationStaionID}|${r.ServiceDay.ServiceTag}`));
+    for (const g of groups) {
+      const at = Object.values(Object.groupBy(g, r => r.StationID));
+      const full = new Set(at.filter(x => x.length === 1).map(x => x[0].Timetables.length));
+      for (const x of at.filter(x => x.length > 1)) {
+        const short = x.filter(r => !full.has(r.Timetables.length));
+        if (full.size === 1 && x.length === 2 && short.length === 1) short[0].RouteID = 'K-2';
+        else for (const r of x) r.RouteID = '';
+      }
+    }
+  }
+  console.log(`  ℹ ${op}: TDX 沒給路線編號與方向,依終點站補回(${recs.length} 筆)`);
+  return out;
+}
 const stnNameCache = op => {
   if (!_stn.has(op)) {
     const m = new Map();
@@ -902,8 +935,10 @@ const unreadRoutes = sys => {
   const specs = Object.values(sys.lines).flat();
   return [...new Set(specs.map(s => s.op))].flatMap(op => {
     const read = new Set(specs.filter(s => s.op === op).map(s => s.routeId));
-    if (read.has('*')) return [];
-    return [...new Set(sttCache(op).map(r => r.RouteID ?? ''))]
+    const got = new Set(sttCache(op).map(r => r.RouteID ?? ''));
+    // 有 '*' 接手就不會漏讀,但另外指名的路線若在 TDX 找不到,那個方向會整批不見(2027-01-01 淡海去程)
+    if (read.has('*')) return [...read].filter(id => id !== '*' && !got.has(id)).map(id => `${op}/${id}(指名的路線 TDX 沒有)`);
+    return [...got]
       .filter(id => !read.has(id) && !(UNREAD_ROUTES[op] || []).includes(id)).map(id => `${op}/${id}`);
   });
 };

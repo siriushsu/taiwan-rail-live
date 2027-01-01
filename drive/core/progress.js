@@ -10,6 +10,9 @@ export const VERSION = 1;
 const num = (x) => typeof x === 'number' && Number.isFinite(x) && x >= 0;
 const obj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const empty = () => ({ v: VERSION, legs: {}, vehicles: {}, tasks: {}, greets: {}, cars: {}, totalM: 0, runs: 0 });
+// 每個模式自己的紀錄：{ 情境: { 路線方向或名稱: 一筆 } }
+const scenes = (x) => Object.fromEntries(Object.entries(x).filter(([, e]) => obj(e)).map(([k, e]) => [k, Object.fromEntries(Object.entries(e).filter(([, one]) => obj(one)))]));
+const OLD = ['railisland.drive.free', 'railisland.drive.catchup'];   // 2027-01 以前這些分開存，也不進帳號
 const legKey = (dirId, from, to) => `${dirId}|${from}>${to}`;
 
 function clean(raw) {
@@ -28,6 +31,7 @@ function clean(raw) {
   const last = raw.lastDrive;
   if (obj(last) && LEVELS.includes(last.assist) && ['vehicleId', 'dirId', 'from', 'to'].every(k => typeof last[k] === 'string') &&
       typeof last.retry === 'boolean' && [0, 1, 2].includes(last.steady)) out.lastDrive = last;
+  if (obj(raw.free)) out.free = scenes(raw.free);
   // 存進過帳號才有：是誰的、這台裝置的代號、裡面有多少是從別台加進來的
   if (typeof raw.cloud?.uid === 'string' && typeof raw.cloud.device === 'string') out.cloud = raw.cloud;
   return { data: out, dropped };
@@ -54,7 +58,7 @@ export function createProgress({ storage, now = Date.now } = {}) {
     if (readonly) return;
     if (obj(parsed) && parsed.v === VERSION) ({ data, dropped: broken } = clean(parsed)); else broken = true;
     if (broken) { recovered = true; try { store.setItem(`${KEY}.bad`, raw); } catch { /* 備份失敗不擋遊戲 */ } }
-    if (award().length || broken) save();                  // 以前就達成的車，讀進來時補發
+    if (adopt() | award().length | broken) save();         // 以前就達成的車，讀進來時補發
   }
   // 條件做到的車記下來，之後數字變了也不收回。回傳這次才拿到的
   function award() {
@@ -62,7 +66,17 @@ export function createProgress({ storage, now = Date.now } = {}) {
     for (const id of got) data.cars[id] = now();
     return got;
   }
+  // 存檔裡還沒有模式的紀錄，就把以前分開存的收進來。舊的留著：還開著舊版的分頁存檔時會把這一欄丟掉，要能再收一次
+  function adopt() {
+    if (data.free) return false;
+    const [free, back] = OLD.map((k) => { try { const x = JSON.parse(store.getItem(k)); return x?.v === 1 ? x : null; } catch { return null; } });
+    if (!free && !back) return false;
+    const { sec, even, runs, last } = back ?? {};
+    data.free = scenes({ ...free, ...(back && { catchup: { sum: { sec, even, runs }, last: last && { ...last, at: Date.parse(last.date) } } }) });
+    return true;
+  }
   sync();
+  if (adopt()) save();                                     // 一趟都還沒開完的人沒有存檔
 
   // result 來自 score.result()；meta: { vehicleId, dirId }。關掉速限開的（result.loose）：停過的站、公里、趟數照算，評等不列入紀錄，也不算拿過優
   function record(result, meta = {}) {
@@ -119,6 +133,7 @@ export function createProgress({ storage, now = Date.now } = {}) {
       let kept = null;
       try { kept = JSON.parse(store.getItem(shelf(uid))); } catch { /* 沒有就從頭 */ }
       data = obj(kept) && kept.v === VERSION ? clean(kept).data : empty();
+      for (const k of OLD) store.removeItem(k);            // 上一個人的已經收進他那份，別讓下一個人又收一次
     }
     data.cloud ??= { uid, device: Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, '0')).join('') };
     const all = blend(data, items, now());
@@ -126,6 +141,12 @@ export function createProgress({ storage, now = Date.now } = {}) {
     award();
     save();
     return all;
+  }
+
+  function setFree(scene, key, value) {
+    sync();
+    data.free = { ...data.free, [scene]: { ...data.free?.[scene], [key]: value } };
+    return save();
   }
 
   // totalLegs 給這條線的站間數（track.legs.length）
@@ -149,11 +170,12 @@ export function createProgress({ storage, now = Date.now } = {}) {
 
   const latest = (read) => (...args) => { sync(); return read(...args); };
   return {
-    record, link, line: latest(line), streak: latest(streak),
+    record, link, setFree, line: latest(line), streak: latest(streak),
     task: latest((id) => data.tasks[id] ?? null),
     best: latest((dirId, from, to) => data.legs[legKey(dirId, from, to)] ?? null),
     vehicles: latest(() => ({ ...data.vehicles })),
     greets: latest(() => ({ ...data.greets })),
+    free: latest(() => JSON.parse(JSON.stringify(data.free ?? {}))),
     totals: latest(() => ({ km: data.totalM / 1000, runs: data.runs, legs: Object.keys(data.legs).length })),
     data: latest(() => JSON.parse(JSON.stringify(data))),
     reset() { data = empty(); readonly = false; save(); },
