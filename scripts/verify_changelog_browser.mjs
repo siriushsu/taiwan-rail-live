@@ -514,7 +514,8 @@ const widths = [360, 375, 414, 768];
 // 1/2：出洞口停住（淡水信義線、機捷） metroportal0102。
 // 1/2：開列車四種紀錄跟著帳號走 drivesync0102。
 // 1/2：看板及月台轉乘、推估車型、下載平溪線與虎尾線編組 boardroute0101、trainmodels0101、drivefix0101。
-const expectedHistoryCount = 1097;
+// 1/2：高雄地下段引道、CR381A 車身 khhramp0102、cr381a0102。
+const expectedHistoryCount = 1099;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

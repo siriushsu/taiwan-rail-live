@@ -24,8 +24,9 @@ const { CARS: kits } = await import(RUN + 'modules/outside/cars.mjs'), { SEATS }
 // 高雄輕軌依上車區段選一期或二期，兩款都要有車外。
 const bad = [];
 for (const [line, c] of [...lines.values(), ...stock, ['krtc-C', 'klrt-citadis']]) { if (!CARS.has(c)) bad.push(`${line} 的 ${c} 不在 outside.js 的名單`); else if (!kits[c] || !SEATS[c]) bad.push(`${line} 的 ${c} 缺 ${kits[c] ? 'seats.mjs' : 'cars.mjs'} 的資料`); }
-// Blender 車身：檔案要在，而且只有同一款換色的車可以共用；新車款的資料常從別款抄來改，連車身一起抄到就會畫成別款
-const TWIN = { cr381a: 'c381', 'emu500-blue': 'emu500', shanhai: 'mingri', pingyuan: 'mingri' }, owner = new Map();
+// Blender 車身：檔案要在，而且每款一份；車款的資料常從別款抄來改，連車身一起抄到就會畫成別款。塗裝烤在車身檔裡，tint 換不到，
+// 所以只有塗裝跟車身檔一樣的才可以共用，寫在 TWIN（emu500 的車身檔做的就是藍面，emu500-blue 照用）
+const TWIN = { 'emu500-blue': 'emu500', shanhai: 'mingri', pingyuan: 'mingri' }, owner = new Map();
 for (const [c, { form }] of Object.entries(kits)) if (form && !TWIN[c]) owner.set(form, [...(owner.get(form) || []), c]);
 for (const [form, who] of owner) { if (who.length > 1) bad.push(`${who.join('、')} 共用同一個車身 ${form}`); if (!fs.existsSync(`${RUN}modules/outside/forms/${form}.bin`)) bad.push(`${who[0]} 的車身檔 forms/${form}.bin 不在`); }
 for (const [c, same] of Object.entries(TWIN)) if (kits[c].form !== kits[same].form) bad.push(`${c} 的車身應該跟 ${same} 一樣`);

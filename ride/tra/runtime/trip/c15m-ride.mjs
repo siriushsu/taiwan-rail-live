@@ -6,6 +6,7 @@ import {createConvoy} from '../fleet/convoy.mjs'
 import {bore} from '../fleet/lanes.mjs'
 import {stockOf,salonOf} from './stock.mjs'
 import {ports} from './ports.mjs'
+import {sea} from './sea.mjs'
 
 const raf=()=>new Promise(resolve=>requestAnimationFrame(resolve))
 async function local(path,prefix){
@@ -344,6 +345,7 @@ function runtime(model,q,done,fail,feed,road,pathOf){
  let orientCab=group.startsWith('tra-')&&!q.has('drive')&&!q.has('seat')&&!window.sleighRide?cabMotion():null
  // 折返保留乘客座向。轉轍兩側的切線誤差依離開距離逐步歸零。
  function orient(cam,n,state){
+  sea(n,state.s)
   orientCab?.(cam,n,state)
   if(previous){
    const delta=previous.clone().multiply(cam.quaternion.clone().invert())

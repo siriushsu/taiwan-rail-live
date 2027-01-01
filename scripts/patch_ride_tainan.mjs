@@ -2,7 +2,7 @@
 //   一、直通車跨線時沿用起站那條線的場景包，臺南隧道的洞口原本只有縱貫線南段兩包有；補進其他有洞口功能的包。
 //   二、看地面線時（window.tainanGround，見 ride/tra/runtime/ground/tainan.js）不開洞口，臺南站當一般地面站。
 //   三、引道擋土牆外的草地接到旁邊實際的地形。原本整條照洞口表的深度鋪，那是從軌面算的，平地的地形比軌面低，草地會像板子浮著。
-//       全部洞口只有臺南四個有 approach，別處不受影響。
+//       有 approach 的洞口只有臺南四個與高雄四個（高雄見 patch_ride_khh.mjs），別處不受影響。
 // 用法：node scripts/patch_ride_tainan.mjs [--write]   不加 --write 只檢查：有包還沒改就回 1。可以重複跑。
 // 別的分支也會改場景包、換檔名：合併時場景包與 routes.js 一律取對方的，再跑一次本程式。
 import fs from 'node:fs';

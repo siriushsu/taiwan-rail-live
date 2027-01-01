@@ -499,7 +499,7 @@
 "2028-05-05":{"dir":"krtc-KR-b","from":[5,"都會公園"],"to":[8,"油廠國小"],"car":"kaohsiung","at":79200,"sky":[1,0.6,0],"goals":[{"k":"stop","m":1},{"k":"limit"},{"k":"noEmergency"}],"n":3,"sec":325},
 "2028-05-06":{"dir":"tra-south-link-b","from":[2,"知本"],"to":[3,"太麻里"],"car":"mingri","at":48600,"sky":[0.5,0,0],"goals":[{"k":"stop","m":2},{"k":"cup","left":8,"n":8},{"k":"noEmergency"},{"k":"greet","n":2}],"via":[],"n":1,"sec":505},
 "2028-05-07":{"dir":"mrt-BR-b","from":[7,"港墘"],"to":[10,"大直"],"car":"wenhu","at":70200,"sky":[0,0,0],"goals":[{"k":"stop","m":1},{"k":"limit"},{"k":"noEmergency"}],"n":3,"sec":335},
-"2028-05-08":{"dir":"tra-pingtung-b","from":[14,"九曲堂"],"to":[16,"鳳山"],"car":"emu600","at":28800,"sky":[1,0,0],"goals":[{"k":"stop","m":2},{"k":"onTime","sec":30},{"k":"noEmergency"},{"k":"greet","n":1}],"n":2,"sec":430},
+"2028-05-08":{"dir":"tra-pingtung-b","from":[14,"九曲堂"],"to":[16,"鳳山"],"car":"emu600","at":28800,"sky":[1,0,0],"goals":[{"k":"stop","m":2},{"k":"onTime","sec":30},{"k":"noEmergency"},{"k":"greet","n":1}],"n":2,"sec":435},
 "2028-05-09":{"dir":"ntalrt-K-a","from":[4,"景文科大"],"to":[6,"陽光運動公園"],"car":"ankeng","at":62280,"sky":[0,0,0],"goals":[{"k":"stop","m":3},{"k":"limit"},{"k":"noEmergency"}],"n":2,"sec":275},
 "2028-05-10":{"dir":"mrt-R-a","from":[18,"石牌"],"to":[21,"北投"],"car":"c301","at":79200,"sky":[0.7,0,0.9],"goals":[{"k":"stop","m":1},{"k":"onTime","sec":30},{"k":"noEmergency"}],"n":3,"sec":310},
 "2028-05-11":{"dir":"mrt-Y-b","from":[6,"中原"],"to":[9,"景安"],"car":"y100","at":62280,"sky":[1,1,0.2],"goals":[{"k":"stop","m":1},{"k":"limit"},{"k":"noEmergency"}],"n":3,"sec":345},

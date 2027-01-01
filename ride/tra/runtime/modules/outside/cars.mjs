@@ -56,8 +56,8 @@ export const CARS = {
   'tmrt-green': { model: 'tmrt', form: 'tmrt', n: 2, seat: 'shell', cloth: '#8dc63f', alt: '#e888ad', floor: '#2f9a6c', wall: '#dfe3e1', low: '#d4d9d6', end: '#d0d5d2', ceil: '#ecefed', strap: '#e4e8e5', pole: steel, free: true },
 };
 
-// 同系列換色：車身與內裝都借同一款，只換塗裝
-Object.assign(CARS, { cr381a: { ...CARS.c381, model: 'c371', tint: wide }, 'emu900-rescue': { ...CARS.emu900, form: 'emu900r', tint: rescue }, dr2800: { ...CARS.dr3100, form: 'dr2800', n: 3, tint: railbus(false) }, dr2700: { ...CARS.dr3100, form: 'dr2700', n: 3, tint: bright }, dr3000: { ...CARS.dr3100, form: 'dr3000', n: 3, tint: railbus(true) },
+// 同系列換色：內裝借同一款，只換塗裝。有 form 的車，塗裝烤在車身檔裡，tint 換不到顏色，要給自己的 form
+Object.assign(CARS, { cr381a: { ...CARS.c381, model: 'c371', form: 'cr381a', tint: wide }, 'emu900-rescue': { ...CARS.emu900, form: 'emu900r', tint: rescue }, dr2800: { ...CARS.dr3100, form: 'dr2800', n: 3, tint: railbus(false) }, dr2700: { ...CARS.dr3100, form: 'dr2700', n: 3, tint: bright }, dr3000: { ...CARS.dr3100, form: 'dr3000', n: 3, tint: railbus(true) },
   'emu500-blue': { ...CARS.emu500, tint: cobalt }, emu800r: { ...CARS.emu800, form: 'emu800r', tint: swapped }, mingri: { ...CARS['e200-chukuang'], form: 'mingri', n: 6, tint: sunriseTrain } });
 CARS.shanhai = CARS.pingyuan = CARS.mingri;
 // 從車外看進去的客室，顏色跟車內（coach.mjs）同一套

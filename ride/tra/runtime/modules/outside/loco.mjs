@@ -85,7 +85,7 @@ export const pine = () => ({ band: PINE, accent: PINE, lid: '#e9ebe6', mask(c, p
   const q = { ...p, mask: null }; mask137(c, q, dest, pen, grad, glass); p.sign = q.sign; pen.path(PINE, 'M0 293 L98 367 Q229 427 360 367 L458 293 V367 Q229 498 0 367 Z');
 } });
 
-// ── CR381A：不鏽鋼車身沒有色帶，整片黑色車頭 ──
+// ── CR381A：沒有車身檔時的簡化車頭。實車有綠藍兩條帶，畫在 forms/cr381a.bin（scripts/blender/cars/trtc.py） ──
 function wideMask(c, p, dest, { rect, text, path, circle, lamp }, grad, glass) {
   rect(0, 0, 458, 528, 0, grad(c, [0, 0], [458, 0], ['#a9b2b6', '#dfe3e3', '#d3d9d9', '#e2e5e5', '#a9b2b6'])); rect(8, 26, 442, 322, 20, '#0d161c');
   for (const x of [20, 310]) rect(x, 78, 128, 236, 10, glass); rect(160, 58, 138, 420, 6, '#0f191f', 2, '#3c474d'); rect(172, 82, 114, 226, 8, glass); rect(163, 350, 132, 126, 4, '#ccd3d4', 2, '#8b969b');
