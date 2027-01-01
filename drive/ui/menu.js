@@ -239,7 +239,8 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
       [s.view, s.page] = s.trail.pop() ?? ['lines', {}];
       if (!aside) {
         s.task = null;
-        if (s.view !== 'depart' && s.view !== 'duty') drop();
+        if (s.view !== 'depart' && s.view !== 'duty') { drop(); s.spared = null; }
+        if (s.view === 'services') s.mode = 'service';          // 剛才可能改成自由練習了
         if (s.view === 'garage' || s.view === 'records') s.wanted = null;
         if (s.view === 'locked') Object.assign(s, s.locked.spot);
         if (s.view === 'lines' && s.beforePick) Object.assign(s, s.beforePick, { beforePick: null });
@@ -699,7 +700,12 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
     }
 
     // ── 第 2 步：車種 ──
-    function vehicleCard(v, all) {
+    const isCane = set => set.coach === 'cane' || set.coach === 'caneful';
+    const caneLabel = set => t(`menu.consist.${set.coach}`, { total: set.cars, n: set.count });
+    function vehicleCard(v, all, dir) {
+      // 同一款糖鐵機車在不同路線拉的車不同。用出發時的編組算輛數及性能，點選仍傳原車款。
+      const fixedSet = dir && v.system === 'tsc' && data.consists(v, dir.id)?.find(isCane);
+      const train = fixedSet ? withConsist(v, fixedSet.id, dir.id) : v;
       const figure = (label, field, value, unit) => value > 0 && h('div', null,
         h('dt', null, t(label)),
         h('dd', null, `${value} ${unit}`, h('small', { class: `dm-src ${sourceTag(v, field)}` }, t(`src.${sourceTag(v, field)}`))));
@@ -709,12 +715,12 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
       },
         picture(v, s.dir?.id),
         h('strong', null, nameBits(v)),
-        h('span', { class: 'dm-meta' }, [t(`kind.${v.system === 'tsc' ? 'sugar' : v.kind}`), v.cars > 0 && t('menu.cars', { n: v.cars }), t(`control.${v.control}`),
+        h('span', { class: 'dm-meta' }, [t(`kind.${v.system === 'tsc' ? 'sugar' : v.kind}`), fixedSet ? caneLabel(fixedSet) : v.cars > 0 && t('menu.cars', { n: v.cars }), t(`control.${v.control}`),
           v.driverless && t('menu.driverless'), v.fictional && t('menu.fictional')].filter(Boolean).join('・')),
         mine ? v.trait && h('span', { class: 'dm-trait' }, pickText(v.trait)) : needOf(all, v),
         mine && !v.mine && h('dl', null,
-          figure('menu.vmax', 'vmaxKmh', v.vmaxKmh, 'km/h'),
-          figure('menu.accel', 'accelKmhs', v.accelKmhs, 'km/h/s'),
+          figure('menu.vmax', 'vmaxKmh', train.vmaxKmh, 'km/h'),
+          figure('menu.accel', 'accelKmhs', train.accelKmhs, 'km/h/s'),
           figure('menu.power', 'powerKw', v.powerKw, 'kW')));
     }
     // 這條線開不了的車：回路線頁，只列它能開的路線
@@ -756,7 +762,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
 
     function viewVehicles() {
       if (s.scene?.any) return viewAnyCar();
-      const all = unlocked(progress), card = v => vehicleCard(v, all), { page } = s, real = v => data.status(v, s.dir.id) === 'real';
+      const all = unlocked(progress), card = v => vehicleCard(v, all, s.dir), { page } = s, real = v => data.status(v, s.dir.id) === 'real';
       // 手上能開的在前：上次開的、這條線跑過的、還在跑的。替代的只補到兩款，手上其他的車用小張的卡全部列出來，沒拿到的才收在下面
       const rank = v => 4 * (v.id === s.vehicles[s.line.key]) + 2 * (real(v) || !!v.sceneOnly) + (v.active !== false);
       const ready = pool().filter(v => all.open(v.id) && (s.scene ? allowed(v, s.dir) : data.status(v, s.dir.id))).sort((a, b) => rank(b) - rank(a)).filter((v, i) => real(v) || i < 2);
@@ -834,13 +840,22 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
       const usual = fixed ? null : haltsOf(vehicle, dir, s.consistId), until = fixed ? [] : endings(s.stopping === 'usual' ? usual : null, dir, s.fromStop);
       const lengths = fixed ? [] : [...new Set([data.services.untimed(dir.id) ? 1 : usual?.length && s.stopping === 'usual' ? shortRun(vehicle, dir, s.consistId, s.fromStop) : SHORT_RUN, SHORT_RUN, 8])].filter(n => n < until.length).map(n => [until[n - 1], t('menu.stops', { n })]).concat([[last, t('menu.whole')]]);
       const calls = callsNow(), passed = s.toStop - s.fromStop - calls.length;
+      const cane = sets?.length === 1 && isCane(sets[0]);
+      // 虎尾線沒有公開班表。用出發後同一份行車計畫估時，換車或改停靠站時只更新這張票。
+      const duration = cane && !s.task && h('span', null);
+      if (duration) data.services.buildRun({
+        mode: s.mode, dirId: dir.id, vehicleId: s.vehicleId, consistId: s.consistId,
+        fromStop: s.fromStop, toStop: s.toStop, startSec: startSec(), date: s.date, ...stopsFor(),
+      }).then(run => {
+        duration.textContent = '・' + t('intro.about', { n: Math.max(1, Math.round((run.arr - run.dep) / 60)) });
+      }).catch(e => console.warn('估計車程', e));
       const advanced = !s.task && h('details', { class: 'dm-more', open: s.advanced, ontoggle: e => { s.advanced = e.target.open; } },
         h('summary', null, t('menu.advanced')),
         !fixed && h('div', { class: 'dm-pair' },
           select('menu.from', s.fromStop, 0, last - 1, v => { s.fromStop = v; s.toStop = Math.max(s.toStop, v + 1); }),
           select('menu.until', s.toStop, s.fromStop + 1, last, v => { s.toStop = v; })),
         starts.length > 1 && h('div', { class: 'dm-pair' }, select('menu.from', s.fromStop, 0, last - 1, boardAt, starts)),
-        !fixed && choice('menu.time', [['now', t('menu.now')], ...Object.keys(TIMES).map(k => [k, `${t(`menu.${k}`)} ${clockText(TIMES[k])}`])],
+        !fixed && choice('menu.time', [['now', t('menu.now')], ...(Number.isFinite(s.time) ? [[s.time, clockText(s.time)]] : []), ...Object.keys(TIMES).map(k => [k, `${t(`menu.${k}`)} ${clockText(TIMES[k])}`])],
           s.time, v => { s.time = v; }),
         !underground(dir.id) && choice('menu.weather', ['auto', 'clear', 'overcast', 'rain', 'fog'].map(k => [k, t(`weather.${k}`)]), s.weather, v => { s.weather = v; }),
         !santa && (s.duty || !PEDALS.includes(s.assist)) && choice('menu.controls', [[false, t('menu.full')], [true, t('menu.simple')]], s.simple, v => { s.simple = v; }),
@@ -854,10 +869,12 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
       return [
         header(s.task ? t(s.task.id === 'weekly' ? `week.t.${s.task.kind}` : `${s.mode}.${s.task.id}.t`) : t('menu.confirm'), !s.task && 3, s.task?.key && (s.task.id === 'weekly' ? daysLeft() : dateText(s.task.config.date))),
         levels,
+        !s.task && !s.duty && (s.service || s.spared?.dir === dir) && choice('menu.how', [['service', t('menu.how.service')], ['free', t('menu.how.free')]], s.mode, howTo, t(`menu.how.${s.mode}.note`)),
         heading(line, dir, vehicle && vehicleName(vehicle)),
         h('div', { class: 'dm-ticket', color: line.color }, picture(vehicle, dir.id),
           ends(dir.stations[s.fromStop].name, dir.stations[s.toStop].name),
-          h('p', null, `${passed > 0 ? t('menu.passing', { n: calls.length, m: passed }) : t('menu.stops', { n: calls.length })}・${km(kmOf(dir, s.fromStop, s.toStop))} km${s.service ? `・${serviceLabel(s.service, s.fromStop)}${s.service.estimated ? `・${t('menu.estimated')}` : ''}` : ''}${s.task?.sec ? `・${t('intro.about', { n: Math.round(s.task.sec / 60) })}` : ''}`)),
+          h('p', null, `${passed > 0 ? t('menu.passing', { n: calls.length, m: passed }) : t('menu.stops', { n: calls.length })}・${km(kmOf(dir, s.fromStop, s.toStop))} km${s.service ? `・${serviceLabel(s.service, s.fromStop)}${s.service.estimated ? `・${t('menu.estimated')}` : ''}` : ''}${s.task?.sec ? `・${t('intro.about', { n: Math.round(s.task.sec / 60) })}` : ''}`, duration)),
+        cane && h('p', { class: 'dm-note' }, caneLabel(sets[0])),
         data.services.untimed(dir.id) && h('p', { class: 'dm-note' }, t('menu.untimed')),
         s.duty && dutyBrief(s.duty, () => go('duty')),
         s.task?.key && sends(s.task),
@@ -909,6 +926,14 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
     }
 
     // ── 真實班次 ──
+    // 選好班次以後改成自己安排：同一段路、同一款車、同一個時刻，起訖與停哪些站都能再改。還能換回那班車
+    function howTo(mode) {
+      if (mode === s.mode) return;
+      if (mode === 'service') { const { service, date } = s.spared; Object.assign(s, { mode, date }); pickService(service); s.trail.pop(); return; }   // 出發頁已經開著，不多記一頁
+      const vehicle = ownOf(s.vehicleId) ?? data.byId(s.vehicleId), last = endings(haltsOf(vehicle, s.dir, s.consistId), s.dir, s.fromStop);
+      Object.assign(s, { mode, spared: { service: s.service, dir: s.dir, date: s.date }, service: null, stopping: 'usual', picks: null });
+      s.toStop = last.find(i => i >= s.toStop) ?? last.at(-1);   // 收尾的站也要是這款車平常會停的
+    }
     function serviceLabel(svc, from) {
       const dep = svc.legs?.find(l => l.dirId === s.dir.id && l.legIndex === from)?.dep ?? svc.dep ?? svc.depSec ?? svc.start ?? svc.stops?.[0]?.dep;
       return [Number.isFinite(dep) ? clockText(dep) : dep, pickText(svc.type ?? svc.typeName), svc.no ?? svc.trainNo ?? svc.number]
@@ -933,7 +958,11 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
       const list = h('div', { class: 'dm-list' }, h('p', { class: 'dm-status', role: 'status' }, t('menu.loading')));
       const date = s.date, dirId = s.dir.id;
       Promise.resolve().then(() => data.services.listServices({ dirId, date })).then(found => {
-        if (!found?.length) return list.replaceChildren(h('p', { class: 'dm-status' }, t(data.services.untimed(dirId) ? 'menu.untimed' : 'menu.noServices')));
+        const useMine = () => h('button', { type: 'button', class: 'dm-go', onclick: () => { Object.assign(s, { mode: 'free', service: null }); go('vehicles'); } }, t('menu.useMine'));
+        if (!found?.length) {
+          const untimed = data.services.untimed(dirId);
+          return list.replaceChildren(h('p', { class: 'dm-status' }, t(untimed ? 'menu.untimed' : 'menu.noServices')), ...(untimed ? [useMine()] : []));
+        }
         const all = unlocked(progress), row = svc => {
           const v = data.byId(svc.vehicleId), mine = all.open(v.id);
           return h('button', { type: 'button', class: 'dm-row', onclick: () => (mine ? pickService(svc) : lock(v)) },
@@ -946,7 +975,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
         const shown = found.slice(Math.max(0, near), Math.max(0, near) + 40);
         // 這條線的車一款都還沒拿到：先給一條現在就開得成的路
         const none = !shown.some(x => all.open(x.vehicleId)) && h('div', { class: 'dm-status dm-instead' }, h('p', null, t('menu.noneMine')),
-          h('button', { type: 'button', class: 'dm-go', onclick: () => { Object.assign(s, { mode: 'free', service: null }); go('vehicles'); } }, t('menu.useMine')));
+          useMine());
         list.replaceChildren(none || '', ...shown.map(row), shown.length < found.length
           ? h('button', { type: 'button', class: 'dm-row', onclick: () => list.replaceChildren(...found.map(row)) }, t('menu.moreServices', { n: found.length }))
           : '');

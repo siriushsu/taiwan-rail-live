@@ -19,7 +19,7 @@ const EVERY = {
   'core90.leg': /get leg\(\)\{return/,
   'core90.changing': /get changing\(\)\{return/,
   'core90.play()': /play\([\w$]+\)\{/,
-  '頭燈 tail90.light': /tail90\.light\(/,
+  '頭燈 tail90.light': /tail90\.light\([^)]*\)\|\|\(/,
   '會車 tail90.meet': /tail90\.meet\(/,
   '駕駛室 tail90.cab': /tail90\.cab\(/,
   '月台人群 crowd$135': /crowd\$135\?\.\(/,

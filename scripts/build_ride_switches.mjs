@@ -70,5 +70,5 @@ for (const { id, stations } of load('catalog.js').catalog) {
   console.log(id, out[id].map(x => near(x[0]) + (x[1] > 0 ? '分' : '併') + (x[2] > 0 ? '右' : '左') + (x[3] ? '反' : '')).join(' '));
 }
 const stamp = refresh ? prior.match(/\d{4}-\d{2}-\d{2}/)[0] : source.osm3s.timestamp_osm_base.slice(0, 10);
-const extra = ALL ? '' : `if (typeof location !== "undefined" && new URLSearchParams(location.search).get("beitouStart") === "1") window.rideSwitches["mrt-R-b"] = ${JSON.stringify(switches('mrt-R-b',out['mrt-R-b'],true))};\n`;
+const extra = ALL ? '' : `if (typeof location !== "undefined") {\n  const q = new URLSearchParams(location.search);\n${[['beitouStart','mrt-R-b'],['beitouEnd','mrt-R-a']].map(([key,id]) => `  if (q.get("${key}") === "1") window.rideSwitches["${id}"] = ${JSON.stringify(switches(id,out[id],true))};`).join('\n')}\n}\n`;
 fs.writeFileSync(file, `// ${ALL ? '高捷紅線與中捷綠線' : '北捷各線'}正線上的道岔：[里程（公尺）, 分岔在前方 1／併入 -1, 側線在右 1／左 -1, 本線走側線 1／走直股 0]\n// © OpenStreetMap contributors（ODbL 1.0），${stamp}。套用 crossovers.js，由 scripts/build_ride_switches.mjs 產生，不要手改。\nwindow.rideSwitches = {\n${Object.entries(out).map(([id, v]) => `  ${JSON.stringify(id)}: ${JSON.stringify(v)}`).join(',\n')}\n};\n${extra}`);

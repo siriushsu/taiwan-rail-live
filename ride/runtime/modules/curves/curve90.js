@@ -6,14 +6,15 @@
   const index = window.curve90Index || {};
   const data = window.curve90Data || (window.curve90Data = {});
   // 同一里程的另一條進路。只換分岔區間，停車里程和時刻不變，原本的本線改成鄰股。
-  const alternate = q.get("beitouStart") === "1", selected = new WeakMap();
+  // when 是網址上的參數：北投始發 beitouStart、北投終到 beitouEnd。tracks 依序號換掉鄰股，超出原本條數的是多出來的。
+  const selected = new WeakMap();
   function stationRoute(d) {
     const r = d?.stationRoute;
-    if (!alternate || !r) return d;
+    if (!r || q.get(r.when || "beitouStart") !== "1") return d;
     if (!selected.has(d)) {
       const use = key => [...d[key].slice(0, r[key].first), ...r[key].points, ...d[key].slice(r[key].end)];
       const parallel = d.parallel.slice();
-      parallel[r.index] = r.track;
+      for (const [i, track] of Object.entries(r.tracks || { [r.index]: r.track })) parallel[i] = track;
       selected.set(d, { ...d, p: use("p"), c: use("c"), parallel, stationRoute: null, selectedRuns: r.runs });
     }
     return selected.get(d);

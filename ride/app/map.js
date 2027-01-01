@@ -43,11 +43,11 @@ window.RailRide = (() => {
   const contexts = [];
   for (const name of ['AudioContext', 'webkitAudioContext']) {
     const Base = window[name];
-    if (Base) window[name] = class extends Base { constructor(...a) { super(...a); contexts.push(this); } };
+    if (Base) window[name] = class extends Base { constructor(...a) { super(...a); contexts.push(this); } resume() { RailSpeaker.yield(this); return super.resume(); } };
   }
 
   // iPhone 的網頁聲音預設照靜音鍵。車聲要跟 App 的跟車聲、配樂一樣，切到靜音也放
-  if (window.webkit?.messageHandlers?.railRide && navigator.audioSession) navigator.audioSession.type = 'playback';
+  if (window.webkit?.messageHandlers?.railRide) RailSpeaker.use('train', true);
 
   function post(message) {
     const ios = window.webkit?.messageHandlers?.railRide;
@@ -284,6 +284,7 @@ window.RailRide = (() => {
     sound(on) { for (const c of contexts) (on ? c.resume() : c.suspend()).catch(() => {}); },
     music(json) {
       const m = JSON.parse(json);
+      RailSpeaker.share('music', m.playing);
       state.music = { audio: { paused: !m.playing }, enabled: true, title: m.title || '' };
     }
   };

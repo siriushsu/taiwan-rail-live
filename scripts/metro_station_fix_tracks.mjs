@@ -312,6 +312,54 @@ function beitouFour() {
 }
 beitouFour();
 
+// 開到北投為止的區間車停第 3 月台。出奇岩站後從 131588134 往右分出，進站前經 131588126、318835845 轉到 265150566。
+// 停車點以北沿同一股往前，過了道岔區慢慢靠回淡水方向的正線，車不會開到那裡。
+function beitouArrival() {
+  const l = line('mrt-R-a'), { raw,d,t } = l, stop = 19600.8, back = [stop+310,stop+430], wing = 30;
+  if (d.stationRoute) return;
+  const like = t.types[t.runs.find(r => r[0] <= stop && r[1] >= stop)[2]], index = d.parallel.findIndex(p => p[0][3] < stop-500 && p.at(-1)[3] > stop+900), far = d.parallel[index];
+  const nodes = (id,reverse) => { const row = ways.get(id).map(p => tm2(...p)); return reverse ? row.reverse() : row; };
+  const four = nodes('131588134'), link = nodes('131588126'), three = nodes('265150566',true);
+  const parts = [['131588134',four.slice(0,7)],['131588126',link.slice(1)],['318835845',[three[0]]],['265150566',three.slice(1)]];
+  const ref = [], ends = [];
+  for (const [,row] of parts) { for (const [x,y] of row) ref.push([x,y,0,ref.length ? ref.at(-1)[3]+dist([x,y],ref.at(-1)) : 0]); ends.push(ref.length-1); }
+  const fork = projected(raw,ref[0]), halt = projected(ref,at(d.c,stop));
+  for (const p of ref) p[3] = round(p[3] <= halt ? fork+(stop-fork)*p[3]/halt : projected(raw,p));
+  const [split,join,platform,north] = ends.map(i => ref[i][3]);
+  // 3 股北端以後沿用既有的鄰股，它從 131588125 接到往市區的正線
+  ref.push(...far.filter(p => p[3] > north+2 && p[3] <= back[1]));
+  const ease = u => { const v = Math.max(0,Math.min(1,u)); return v*v*(3-2*v); };
+  const gap = s => {
+    if (s <= fork || s >= back[1]) return [0,0];
+    const a = at(raw,s), b = at(ref,s), w = 1-ease((s-back[0])/(back[1]-back[0]));
+    return [(b[0]-a[0])*w,(b[1]-a[1])*w];
+  };
+  const old = { p:d.p, c:d.c }, from = fork-wing, to = back[1], before = s => t.runs.find(r => r[0] <= s && r[1] >= s)[2];
+  const merge = far.find(p => p[3] > north && t.types[p[4]].way === '131588139')[3];
+  const marks = [[fork,'131588134'],[split,'131588126'],[join,'318835845'],[platform,'265150566'],[round(north),'131588125'],[merge,'131588139']];
+  const runs = [...t.runs.filter(r => r[1] <= fork),[t.runs.find(r => r[0] < fork && r[1] > fork)[0],fork,before(fork-1),0],
+    ...marks.map(([s,way],i) => [s,marks[i+1]?.[0] ?? back[0],type(t,way,like),0]),[back[0],t.runs.find(r => r[0] <= to && r[1] > to)[1],before(to),0],...t.runs.filter(r => r[0] > to)];
+  const way = s => runs.find(r => r[0] <= s && r[1] > s)[2];
+  const shifted = s => {
+    let x = 0, y = 0;
+    for (let i = -wing; i <= wing; i++) { const g = gap(s+i), w = (1+Math.cos(Math.PI*i/wing))/(2*wing); x += g[0]*w; y += g[1]*w; }
+    const p = at(old.c,s);
+    return [round(p[0]+x),round(p[1]+y),round(p[2]),round(s),way(s)];
+  };
+  const part = path => {
+    const first = path.findIndex(p => p[3] > from), end = path.findIndex(p => p[3] >= to), lo = path[first-1][3], hi = path[end][3], n = Math.round((hi-lo)/7.5);
+    return { first, end, points:Array.from({ length:n-1 },(_,i) => shifted(lo+(hi-lo)*(i+1)/n)) };
+  };
+  const main = [], n = Math.ceil((to+20-from)/3);
+  for (let i = 0; i <= n; i++) { const s = round(from+(to+20-from)*i/n), [x,y,z] = at(old.c,s); main.push([round(x),round(y),round(z),s,before(s)]); }
+  const inner = d.parallel.find(p => p[0][3] < stop-200 && p.at(-1)[3] < stop+300 && p.some(q => Math.abs(q[3]-stop) < 3 && t.types[q[4]].way === '131588139'));
+  const count = d.parallel.length;
+  d.stationRoute = { when:'beitouEnd', p:part(old.p), c:part(old.c), runs,
+    tracks:{ [index]:far.filter(p => p[3] < join+4), [count]:main, [count+1]:far.filter(p => p[3] > inner.at(-1)[3]-4) } };
+  console.log('北投終到',{fork,split,join,platform,north,merge,halt});
+}
+beitouArrival();
+
 // 紅樹林站。官方時刻表寫明 1 月台往崁頂、2 月台往淡水漁人碼頭，藍海線改從 2 月台出發，經 658152869 接回往外的正線。
 // 原本站內這 102 m 只有從第一個里程往回直線延伸，兩股的真實線形取自綠山線同一段。
 function hongshulinTwo() {

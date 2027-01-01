@@ -5,6 +5,7 @@ export default {
   'offline.busy.d': ['下載中 {n}%，先別關掉這一頁', 'Downloading {n}%. Keep this page open.', 'ダウンロード中 {n}%。このページは開いたままにしてください', '다운로드 중 {n}%. 이 페이지를 닫지 마세요'],
   'offline.stop': ['先停', 'Stop', '中止', '중지'],
   'offline.done.d': ['已下載。沒網路時開 {car}', 'Downloaded. Offline, you drive the {car}.', 'ダウンロード済み。オフラインでは{car}で運転します', '다운로드 완료. 인터넷이 없을 때는 {car}(으)로 운전합니다'],
+  'offline.bookmark': ['。把「開列車」這頁加入書籤，離線時從書籤開啟', ' Bookmark this page to open Drive a Train offline.', '。オフラインで開くには、この運転ページをブックマークしてください', '. 오프라인에서 열 수 있도록 이 운전 페이지를 북마크하세요'],   // 接在「已下載」那一句後面
   'offline.drop': ['刪除', 'Remove', '削除', '삭제'],
   'offline.old': ['更新', 'Update', '更新', '업데이트'],
   'offline.old.d': ['已下載，網站有新版', 'Downloaded. A newer version is available.', 'ダウンロード済み。新しい版があります', '다운로드 완료. 새 버전이 있습니다'],

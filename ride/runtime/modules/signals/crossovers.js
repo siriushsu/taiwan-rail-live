@@ -1007,7 +1007,8 @@
         }
         // 奇岩端的斜接只跨北投 3、4 股，兩條正線不經過這兩個岔尖。
         if (way === 131588126) {
-          if (dist > 0) continue;
+          // 開到北投為止的車自己走這條斜接
+          if (dist > 0 || ['131588126', '131588134'].includes(t.style.at(p.s).way)) continue;
           const third = t.style.at(p.s).way === '318835845' ? p : p.next.find(n => n.type.way === '318835845');
           const fourth = p.next.find(n => n.type.way === '131588134');
           if (third && fourth) {
@@ -1043,10 +1044,12 @@
         const pocket = t.id === 'ntalrt-K-a' && (way === 1137756553 || way === 1137756554);
         // 9、11 號只接兩條正線，不能就近誤取往新北投的股道。
         // 北投始發班的前一段用 3 股作為視角基準，9B 仍然要接 2 股。
-        const main2 = way === 'R22-9' && t.id === 'mrt-R-b' && t.style.to.side > 0
-          ? p.next.find(n => n.type.way === '131588139') : null;
-        if (main2) base = main2.delta;
         const redMain = way === 'R22-9' || way === 131588136;
+        const main2 = way === 'R22-9' && t.id === 'mrt-R-b' && t.style.to.side > 0
+          ? p.next.find(n => n.type.way === '131588139')
+          // 開到北投為止的車停 3 股，前方的渡線仍然接 1 股
+          : redMain && t.id === 'mrt-R-a' && t.style.at(p.s).way !== '33072375' ? p.next.find(n => n.type.way === '33072375') : null;
+        if (main2) base = main2.delta;
         const across = t.id === 'mrt-R-a' ? '131588139' : '33072375';
         const neighbors = p.next.filter(n => (!redMain || n.type.way === across) && !n.crossing30 && Math.abs(n.y - p.y) < (t.id.startsWith('tymc-') ? 2.7 : 1.35));
         if (pocket) base = neighbors.filter(n => n.delta < -.1).sort((a,b) => b.delta - a.delta)[0]?.delta ?? 0;

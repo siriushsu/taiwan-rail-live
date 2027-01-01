@@ -411,6 +411,10 @@
   sampledDiffuseColor=vec4(mix(rtC,rtT,rtG)/max(vColor.rgb,vec3(.02)),1.);
  }`).replace(id, () => `vec2 paneId=slot44>=64.?floor(vMapUv):floor(vMapUv*vec2(12.,4.));`)
         .replace("float glassRatio=smoothstep(.026,.084,sampledDiffuseColor.b-sampledDiffuseColor.r);", () => `float glassRatio=slot44>=64.?rtG*(slot44>69.5&&slot44<70.5||slot44>75.5?.8:.2):smoothstep(.026,.084,sampledDiffuseColor.b-sampledDiffuseColor.r);
+vec2 rtN=fwidth(vMapUv);
+if(slot44>=64.){   // 上面的比例只管倒影；夜裡亮著的窗照整片玻璃算。遠到分不出一扇扇時取平均，才不會閃
+ paneLight=mix(paneLight,.35,smoothstep(.4,1.1,max(rtN.x,rtN.y)));outgoingLight+=(rtG-glassRatio)*riNight*paneLight*vec3(.94,.58,.24);
+}
 #ifdef USE_FOG
  // 玻璃映出來的東西：往上看是天空，往下是對面的樓影和街道，每扇窗略歪一點
  if(slot44>=64.&&rtG>.01){

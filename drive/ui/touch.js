@@ -79,6 +79,18 @@ export function presses() {
   }
 }
 
+/** 瀏覽器偶爾漏說某根手指放開了，那顆鳴笛就一直響、那支把手再也抓不到。畫面上沒有別的手指時叫 lift(還按著的那幾根)，其他的都放掉。win：聽哪一頁 */
+export function strays(lift, win = window) {
+  const gone = new AbortController(), on = (type, f) => win.addEventListener(type, f, { capture: true, passive: true, signal: gone.signal });
+  const born = new Map();                                // 手指 → 第幾個按下的
+  let count = 0, before = 0;
+  const clear = (n) => { for (const [id, k] of born) if (k <= n) born.delete(id); lift(new Set(born.keys())); };
+  on('pointerdown', (e) => { if (e.pointerType !== 'mouse') born.set(e.pointerId, ++count); });
+  on('touchstart', (e) => { if (e.touches.length <= e.changedTouches.length) clear(before); before = count; });   // 先收到 pointerdown 才收到 touchstart，剛按下的不算
+  for (const type of ['touchend', 'touchcancel']) on(type, (e) => { if (e.touches.length) return; const n = before = count; setTimeout(clear, 60, n); });   // 正常放開的先照原本的走
+  return () => gone.abort();
+}
+
 /** 連 touchstart 都不送的，只能重新載入：看到沒有按下的點一下就叫 heal()。
  *  載入完還是一次都沒收到按下，就是這台本來就這樣，不再叫 */
 export function numb(heal) {

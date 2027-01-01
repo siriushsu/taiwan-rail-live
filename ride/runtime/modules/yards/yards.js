@@ -21,7 +21,10 @@
     const from = trip.a.s, to = from + trip.length, want = new Set();
     for (const k in D.legs) { const [a, b] = k.split(',').map(Number), m = (a + b) / 2; if (m > from && m < to) for (const i of D.legs[k]) want.add(i); }
     const read = (v, n) => { const out = [], c = new Array(n).fill(0); for (let i = 0; i < v.length; i += n) { for (let k = 0; k < n; k++) c[k] += v[i + k]; out.push([c[0] / 100 + dx, c[2] / 100, dz - c[1] / 100, n > 3 ? c[3] / 100 : 0]); } return out; };
-    for (const i of want) { const [flag, v, side, base, hug] = D.p[i]; list.push({ flag, p: read(v, 3), side: side && [...side].map(Number), base: base && read(base, 4), hug: hug && [...hug].map(c => c === '0' ? null : (parseInt(c, 36) - 1) * .225 - 3.6) }); }
+    // 開到北投為止的車自己走奇岩站外那條岔道，不再當成旁邊的股道畫一次
+    const own = D.id === 'mrt-R-a' && new URLSearchParams(location.search).get('beitouEnd') === '1' ? Array.from({ length: Math.ceil(trip.length / 4) + 1 }, (_, i) => trip.at(i * 4)) : null;
+    const mine = p => own?.length && p.every(([x, , z]) => own.some(o => Math.hypot(o.x - x, o.z - z) < 2.5));
+    for (const i of want) { const [flag, v, side, base, hug] = D.p[i], p = read(v, 3); if (!mine(p)) list.push({ flag, p, side: side && [...side].map(Number), base: base && read(base, 4), hug: hug && [...hug].map(c => c === '0' ? null : (parseInt(c, 36) - 1) * .225 - 3.6) }); }
     return list;
   }
 

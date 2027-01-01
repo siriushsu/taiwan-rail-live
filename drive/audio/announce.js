@@ -72,6 +72,8 @@ export function createAnnounce({ legs, lines, vehicle, audio, langs, heard = fal
   // 分道和號誌站不開門。單獨開到這裡結束也不報，直通時報下一個能上下車的站。
   const stops = k => legs[k].stops && !legs[k].turn && !SHUT.test(legs[k].to)
   const goal = k => { while (k < legs.length && !stops(k)) k++; return k }
+  // 到要報的那一站之前，還有沒有號誌站沒過；halt：只看會停下來等的
+  const hut = (k, halt) => legs.slice(k, to).some(l => SHUT.test(l.to) && !l.turn && (!halt || l.stops))
   const trackOf = k => lines.find(x => k <= x.last).track, span = k => { const l = trackOf(k).legs[legs[k].legIndex]; return l.stopB - l.stopA }
   const code = k => book?.lines[legs[k]?.dirId]?.[legs[k].legIndex + 1]
   const has = (k, kind) => on.filter(lang => wording(book, code(k), lang, kind).length)
@@ -162,9 +164,10 @@ export function createAnnounce({ legs, lines, vehicle, audio, langs, heard = fal
       if (!book) return false
       if (!open) round = null                              // 開門了，不再開新的一句
       else {
+        if (!told && hut(snap.leg.index, true)) moved = 0   // 會停號誌站的，從那裡開出來才報下一站
         if (Math.abs(snap.v) > 0.3 && !snap.backing) moved += dt
         if (!told && moved >= START) { told = true; begin('next') }
-        if (told && !came && moved > 0) {
+        if (told && !came && moved > 0 && !hut(snap.leg.index)) {   // 快轉時一分鐘很遠，過了號誌站才能說快到了
           const talking = player.left, need = (talking && talking + BREATH) + full + END
           // 離站那一輪還在講，照原本的短站間規則留時間給到站那一輪。
           const ahead = !round && /^(tra|thsr)-/.test(legs[to].dirId), eta = left(snap, ahead)

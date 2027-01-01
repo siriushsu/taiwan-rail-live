@@ -209,7 +209,7 @@ export async function createOwnBody({ T, model, design, low, touch }) {
     const M = cars[near9].object.matrix.elements, q9 = parts[near9].flip ? -1 / k : 1 / k, s0 = st.s, fx = M[0] * q9, fy = M[1] * q9, fz = M[2] * q9; halt.way9.value.set(fx, fy, fz, s0 - w * mids[near9] - (M[12] * fx + M[14] * fz)); if (w < 0) halt.way9.value.set(-fx, -fy, -fz, s0 - w * mids[near9] + (M[12] * fx + M[14] * fz));
     const gate = st.gate, half = j => (gate?.[j]?.length || all + 14) / 2, side = j => -(gate?.[j]?.side || -1) * w; halt.halt9.value.set(-half(0), half(0), n.length - half(1), n.length + half(1)); halt.lamp9.value.set(side(0), side(1), lit, cave);
     glow9?.place(scene, n, s0, w, lit > .02 ? 2.8 * lit * lit : 0, dark.uniforms.k.value);
-    white.opacity = .12 + .8 * glow; red.opacity = .2 + .6 * glow; halo9 = .3 + .9 * glow; dark.uniforms.k.value = .82 - .25 * (st.night || 0);
+    white.opacity = [0, .12 + .8 * glow, .4 + .6 * glow][window.DriveScene?.beam ?? 1]; red.opacity = .2 + .6 * glow; halo9 = .3 + .9 * glow; dark.uniforms.k.value = .82 - .25 * (st.night || 0);
     root.updateMatrixWorld(true);
   }
   const FINE = touch ? 30 : 64;

@@ -15,10 +15,10 @@ window.RIDE_APP = (() => {
   }
   for (const name of ['AudioContext', 'webkitAudioContext']) {
     const Base = window[name];
-    if (Base) window[name] = class extends Base { constructor(...a) { super(...a); contexts.push(this); } };
+    if (Base) window[name] = class extends Base { constructor(...a) { super(...a); contexts.push(this); } resume() { RailSpeaker.yield(this); return super.resume(); } };
   }
   const ios = window.webkit?.messageHandlers?.railRide, all = on => { for (const c of contexts) (on ? c.resume() : c.suspend()).catch(() => {}); };
-  if (ios && navigator.audioSession) navigator.audioSession.type = 'playback'; // 切到靜音也放，跟 App 其他聲音一樣
+  if (ios) RailSpeaker.use('train', true); // 切到靜音也放，跟 App 其他聲音一樣
   let left = false;
   let told = '{"type":"zen","on":false,"quiet":false}'; // 還沒開始放空就不報：App 會當成放空結束
   const app = {
@@ -33,7 +33,7 @@ window.RIDE_APP = (() => {
   };
   window.RailRide = {
     pause: on => all(!on), sound: all,
-    music(json) { const m = JSON.parse(json); app.music = { ok: true, playing: !!m.playing, title: m.title || '' }; },
+    music(json) { const m = JSON.parse(json); RailSpeaker.share('music', m.playing); app.music = { ok: true, playing: !!m.playing, title: m.title || '' }; },
     zen: on => { if (on) window.ZenMenu?.start('platform'); else if (state.ambient) setAmbient(false, true); },
     next() { window.ZenMenu?.next(); },
     back() { if (!window.RidePlatform?.back?.()) app.leave(); },

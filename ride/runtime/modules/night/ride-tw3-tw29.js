@@ -32,7 +32,7 @@
   const U = {
     tw3a: { value: [0, 0, 0, 0] },
     tw3s: { value: 0 },
-    // x 車頭燈、y 窗燈、z 沒用到（路燈由街道模組照）、w 車站補光
+    // x 車頭燈、y 窗燈、z 遠光（照得遠）、w 車站補光；路燈由街道模組照
     tw3hp: { value: [0, 0, 0] },
     // 車頭燈位置（相機座標）
     tw3hd: { value: [0, 0, -1] }
@@ -127,8 +127,10 @@
     const clear = (1 - sm(0.15, 0.7, cloud)) * (1 - sm(0.03, 0.3, rain)) * (1 - sm(0.3, 0.8, fog));
     F = { k, el, N, late, cloud, rain, fog, clear, view: window.ride && ride.state && ride.state.view };
     const pano = F.view !== "salon";
-    U.tw3a.value[0] = (pano ? 1 : 0) * N * k * (LOW ? 1.6 : 2) * (1 - 0.35 * sm(0.3, 1, fog));
+    const beam = window.DriveScene?.beam ?? 1;
+    U.tw3a.value[0] = (pano ? 1 : 0) * [0, 1, 1.6][beam] * N * k * (LOW ? 1.6 : 2) * (1 - 0.35 * sm(0.3, 1, fog));
     U.tw3a.value[1] = N * k * mix(0.55, 1, late);
+    U.tw3a.value[2] = +(beam === 2);
     U.tw3a.value[3] = N * k;
     const hour = (Number.isFinite(P.tod) ? P.tod : 43200) / 3600;
     U.tw3s.value = hour < 6 ? 0.15 : hour < 10 ? 0.15 + 0.18 * (hour - 6) : hour < 21 ? 0.9 : hour < 23 ? 0.9 - 0.36 * (hour - 21) : 0.18;
@@ -260,14 +262,14 @@
   if(tw3a.x>0.){
    vec3 tw3D=-vViewPosition-tw3hp;float tw3l=length(tw3D);vec3 tw3L=tw3D/max(tw3l,.001);
    float tw3c=smoothstep(.905,.988,dot(tw3L,tw3hd))*(1.-smoothstep(.02,.11,tw3L.y-tw3hd.y));
-   float tw3f=tw3a.x*tw3c/(1.+tw3l*tw3l*.007)*(1.-smoothstep(40.,110.,tw3l));
+   float tw3f=tw3a.x*tw3c/(1.+tw3l*tw3l*mix(.007,.0016,tw3a.z))*(1.-smoothstep(mix(40.,90.,tw3a.z),mix(110.,240.,tw3a.z),tw3l));
    outgoingLight+=diffuseColor.rgb*vec3(1.,.93,.8)*tw3f*(.25+.75*max(dot(normal,-tw3L),0.));
   }`;
   const FACADE = `
   tw3E+=glassRatio*paneLight*vec3(.94,.4,.08)*tw3a.y*.2;`;
-  // 店面：招牌燈箱與店裡的燈；tw3s 是還開著的店比例，深夜只剩少數
+  // 店面：招牌燈箱與店裡的燈；tw3s 是還開著的店比例，深夜只剩少數。36～43 是廠房與老街樓上、64 起是高樓，都不是店面
   const SHOP = `
-  if(slot44>=12.&&tw3s>.01){
+  if(slot44>=12.&&slot44<64.&&(slot44<36.||slot44>=44.)&&tw3s>.01){
    float tw3o=step(fract(slot44*.618034+.21),tw3s),tw3y=uv54.y;
    vec3 tw3p=pow(max(sampledDiffuseColor.rgb,0.),vec3(.4545));
    tw3E+=tw3o*tw3a.w*(tw3p*step(.7,tw3y)*.78+(tw3p*vec3(.62,.5,.34)+vec3(.13,.095,.05))*step(.1,tw3y)*step(tw3y,.69));

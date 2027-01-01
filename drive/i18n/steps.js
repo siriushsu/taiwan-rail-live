@@ -17,6 +17,8 @@ export default {
   'step.slowing': ['前面要慢，車子自己在減速，先放開「前進」', 'Slower ahead. The train is braking by itself. Let go of Go', 'この先は低速です。自動で減速中。「前進」を離してください', '앞은 서행 구간이에요. 열차가 스스로 감속 중이니 ‘전진’에서 손을 떼세요'],
   'step.early': ['比時刻表早，放開滑行，離{station}還有 {d}', 'Ahead of time. Let go and coast. {d} to {station}', '時刻表より早いです。離して惰性で。{station}まで{d}', '시각표보다 빨라요. 손을 떼고 관성으로 가세요. {station}까지 {d}'],
   'step.earlyPass': ['比時刻表早，放開滑行，{station}不停', 'Ahead of time. Let go and coast. No stop at {station}', '時刻表より早いです。離して惰性で。{station}は通過', '시각표보다 빨라요. 손을 떼고 관성으로 가세요. {station}은(는) 통과합니다'],
+  'step.roomy': ['時間很多，快慢都可以，離{station}還有 {d}', 'Plenty of time. Any speed is fine. {d} to {station}', '時間に余裕あり。速さは自由です。{station}まで{d}', '시간이 넉넉해요. 빠르기는 자유예요. {station}까지 {d}'],
+  'step.roomyPass': ['時間很多，快慢都可以，{station}不停', 'Plenty of time. Any speed is fine. No stop at {station}', '時間に余裕あり。速さは自由です。{station}は通過', '시간이 넉넉해요. 빠르기는 자유예요. {station}은(는) 통과합니다'],
   'step.pace': ['按住「前進」到 {k} km/h 就好，離{station}還有 {d}', 'Hold Go up to {k} km/h, no more. {d} to {station}', '「前進」長押しは{k} km/hまで。{station}まで{d}', '‘전진’은 {k} km/h까지만 누르세요. {station}까지 {d}'],
   'step.pacePass': ['{station}不停，按住「前進」到 {k} km/h 就好', 'No stop at {station}. Hold Go up to {k} km/h, no more', '{station}は通過。「前進」長押しは{k} km/hまで', '{station}은(는) 통과합니다. ‘전진’은 {k} km/h까지만 누르세요'],
   'step.held': ['前面有車，先慢慢開，最多 {k} km/h', 'Train ahead. Keep it under {k} km/h', '前方に列車がいます。{k} km/hまで', '앞에 열차가 있어요. {k} km/h까지만'],

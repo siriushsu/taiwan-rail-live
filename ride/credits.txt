@@ -178,10 +178,10 @@ Yongjing to Shetou on a TRA local train; the EMU800 type is inferred from the so
 “Yilan Line,Yilan County - Puyuma Express”
 https://archive.org/details/aporee_23667_27517
 CC BY 3.0 · https://creativecommons.org/licenses/by/3.0/
-台鐵普悠瑪號車內，開進宜蘭站前後。經剪接、濾波、分成滾動與馬達兩層並重排，照模擬的車速播放。
-Inside a TRA Puyuma Express, running into Yilan. Cut, filtered, split into rolling and motor layers, rearranged and played to match the simulated speed.
-台鉄プユマ号の車内、宜蘭駅の到着前後。切り出し・フィルター処理・走行音とモーター音への分離・並べ替えを行い、模擬の速度に合わせて再生しています。
-대만철로 푸유마호 차내, 이란역 도착 전후. 잘라내고 필터를 거쳐 주행음과 모터음으로 나눈 뒤 재배열해, 시뮬레이션 속도에 맞춰 재생합니다.
+台鐵普悠瑪號車內，開進宜蘭站前後。經剪接、濾波、分成滾動與馬達兩層並重排，照模擬的車速播放。關門沒有錄到，用開門時的提示音與門板聲重排。
+Inside a TRA Puyuma Express, running into Yilan. Cut, filtered, split into rolling and motor layers, rearranged and played to match the simulated speed. Door closing was not recorded; it is rearranged from the chime and door sounds of the opening.
+台鉄プユマ号の車内、宜蘭駅の到着前後。切り出し・フィルター処理・走行音とモーター音への分離・並べ替えを行い、模擬の速度に合わせて再生しています。閉扉音は録れていないため、開扉時のチャイムと扉の音を並べ替えて使っています。
+대만철로 푸유마호 차내, 이란역 도착 전후. 잘라내고 필터를 거쳐 주행음과 모터음으로 나눈 뒤 재배열해, 시뮬레이션 속도에 맞춰 재생합니다. 문 닫는 소리는 녹음되지 않아 문 열 때의 알림음과 문 소리를 재배열했습니다.
 
 吳燦政 Wu, Tsan-Cheng
 “Sioulin Township,Hualien County - Puyuma Express”

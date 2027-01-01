@@ -161,8 +161,23 @@
   const oper = p => ({ tra_sched: 'TRA', thsr_sched: 'THSR', afr_sched: 'AFR', krtc: p.line === 'C' ? 'KLRT' : 'KRTC', mrt: p.line === 'Y' ? 'NTMC' : 'TRTC' })[p.sys] || p.sys.toUpperCase();
   const hub = p => { const n = oper(p) + '|' + transferStationName(p.name), s = state.stationTransferBySystemName?.get(n)?.[0]?.station; return s?.transferId || n; };
   const swaps = id => { const p = PLACES[id], h = hub(p); return Object.keys(PLACES).filter(k => k !== id && hub(PLACES[k]) === h).sort((a, b) => (PLACES[b].sys === p.sys) - (PLACES[a].sys === p.sys)); }; // 同一個系統的排前面
+  // 共用月台的入口寫整條線的名字。分岔後的月台和每班車的目的地仍保留分支。
+  const platformLine = p => {
+    const ln = p.line && lineOf(p);
+    return ln && p.also?.length ? { ...ln, name: metroBoardGroupLabel(ln) } : ln;
+  };
+  // 站名取自兩支線的端點，排除本站，不把分支名當成唯一的開車方向。
+  const sharedEnds = p => {
+    if (!p.also?.length) return '';
+    const ends = [p.line, ...p.also].flatMap(id => {
+      const stops = lineOf(p, id)?.stations;
+      return stops?.length ? [stops.at(-1).name, stops[0].name] : [];
+    });
+    const names = [...new Set(ends)].filter(name => name !== p.name).map(name => station(name, p.sys));
+    return names.length ? T('to', { s: names.join(['en', 'ko'].includes(I18N_LANG) ? ', ' : '、') }) : '';
+  };
   const lineLabel = p => {
-    const ln = p.line && lineOf(p); if (ln) return metroLineFullLabel(ln); if (!p.line) return t({ tra_sched: '台鐵', thsr_sched: '高鐵', afr_sched: '阿里山林鐵' }[p.sys]);
+    const ln = platformLine(p); if (ln) return metroLineFullLabel(ln); if (!p.line) return t({ tra_sched: '台鐵', thsr_sched: '高鐵', afr_sched: '阿里山林鐵' }[p.sys]);
     const id = p.line.replace(/_.*/, ''), r = state.stationTransfers?.routes[oper(p) + ':' + ({ KR: 'R', KO: 'O', TG: 'G', VB: 'V' }[id] || id)]; return r ? transferRouteLabel(r) : id;
   };
   // 環狀線的站序會繞回頭，一律先折回 0～n-1
@@ -487,6 +502,7 @@
   #seatRide.in{opacity:1}
   #seatPick{position:fixed;inset:0;z-index:2147479500;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:10px;padding:calc(var(--sa-t) + 16px) calc(var(--sa-r) + 16px) calc(var(--sa-b) + 16px) calc(var(--sa-l) + 16px);background:#0d1b28;color:#fffdf6;font-family:system-ui,"PingFang TC","Noto Sans TC",sans-serif;overflow:auto}
   #seatPick p{margin:4px 0 0;max-width:320px;text-wrap:balance;font-size:14px;line-height:1.6;text-align:center;color:#d5dde2}#seatPick button>span{flex:none}#seatPick small{margin-left:auto;font-size:13px;font-weight:600;color:#4a5c69;text-align:right}
+  #seatPick button>span.directions{flex:1;min-width:0;overflow-wrap:anywhere}#seatPick .directions small{display:block;margin-top:3px;text-align:left}
   #seatPick.over,#seatPick.tour{background:rgba(13,27,40,.9);cursor:default}#seatPick.over{z-index:9}
   #seatPick b{font-size:26px;font-weight:900}#seatPick>span{margin-bottom:8px;font-size:15px}#seatPick button{display:flex;align-items:center;gap:12px;width:min(300px,100%);min-height:52px;padding:8px 16px;border:0;border-radius:12px;background:#fffdf6;color:#14293b;font:700 16px/1.3 inherit;font-family:inherit;text-align:left;cursor:pointer}
   #seatPick i{flex:none;min-width:34px;padding:5px 6px;border-radius:7px;background:var(--c);color:#fff;font:800 14px/1 system-ui,sans-serif;text-align:center}#seatPick .off{width:auto;margin-top:8px;min-height:44px;background:transparent;color:#fffdf6;border:1.5px solid rgba(255,253,246,.5)}#seatPick :focus-visible{outline:3px solid #f3b83f;outline-offset:2px}
@@ -1281,7 +1297,7 @@
     const ids = placesOf(state.boardStation);
     if (ids.length && el && !el.hidden && !el.querySelector('.sr-go') && !el.querySelector('.fare-page')) {
       const after = el.querySelector('.stnMeta') || el.querySelector('h3'), many = ids.length > 1;
-      const make = (id, short) => { const b = document.createElement('button'), ln = many && lineOf(PLACES[id]), full = T('go') + (ln ? '　' + metroLineFullLabel(ln) : ''); b.type = 'button'; b.className = 'sr-go'; b.innerHTML = short ? '' : svg('sit'); b.append(Object.assign(document.createElement('span'), { textContent: short ? routeName(ln.name || ln.abbr, ln._sys) : full })); if (short) b.setAttribute('aria-label', full); b.onclick = () => enter(id, b); return b; };
+      const make = (id, short) => { const b = document.createElement('button'), ln = many && platformLine(PLACES[id]), full = T('go') + (ln ? '　' + metroLineFullLabel(ln) : ''); b.type = 'button'; b.className = 'sr-go'; b.innerHTML = short ? '' : svg('sit'); b.append(Object.assign(document.createElement('span'), { textContent: short ? routeName(ln.name || ln.abbr, ln._sys) : full })); if (short) b.setAttribute('aria-label', full); b.onclick = () => enter(id, b); return b; };
       const link = document.body.classList.contains('mobile-shell') && after?.querySelector('.mapLink');
       if (link) {
         // 手機的看板只有半個畫面高：按鈕放在地圖連結同一行，接下來的班次才不會被擠到下面。轉乘站只寫一次「到月台坐坐」，後面每條線一顆
@@ -1305,7 +1321,21 @@
   const pick = (ids, over, tour) => new Promise(done => {
     const el = document.createElement('div'), p = over ? over.p : PLACES[ids[0]], back = document.activeElement, end = id => { el.remove(); if (over) over.pick = null; if (tour && !id && back?.isConnected) back.focus({ preventScroll: true }); done(id); }; el.id = 'seatPick'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
     el.append(Object.assign(document.createElement('b'), { textContent: tour ? T('go') : station(p.name, p.sys) }), Object.assign(document.createElement('span'), { textContent: T(tour ? 'visit' : over ? 'swapTo' : 'go') }));
-    for (const id of ids) { const q = PLACES[id], ln = q.line && lineOf(q), b = document.createElement('button'); b.type = 'button'; b.style.setProperty('--c', ln?.color || ({ tra_sched: '#1b4a86', thsr_sched: '#d0641c', afr_sched: '#b23a2e' })[q.sys] || '#4a5c69'); b.append(Object.assign(document.createElement('i'), { textContent: ln ? ln.abbr || ln.id : q.line?.replace(/_.*/, '') || ({ tra_sched: 'TRA', thsr_sched: 'HSR', afr_sched: 'AFR' })[q.sys] }), ...(tour ? [Object.assign(document.createElement('span'), { textContent: station(q.name, q.sys) }), Object.assign(document.createElement('small'), { textContent: lineLabel(q) })] : [lineLabel(q)])); b.onclick = () => end(id); el.append(b); }
+    for (const id of ids) {
+      const q = PLACES[id], ln = q.line && lineOf(q), b = document.createElement('button');
+      b.type = 'button';
+      b.style.setProperty('--c', ln?.color || ({ tra_sched: '#1b4a86', thsr_sched: '#d0641c', afr_sched: '#b23a2e' })[q.sys] || '#4a5c69');
+      b.append(Object.assign(document.createElement('i'), { textContent: ln ? ln.abbr || ln.id : q.line?.replace(/_.*/, '') || ({ tra_sched: 'TRA', thsr_sched: 'HSR', afr_sched: 'AFR' })[q.sys] }));
+      const directions = !tour && sharedEnds(q);
+      if (tour) b.append(Object.assign(document.createElement('span'), { textContent: station(q.name, q.sys) }), Object.assign(document.createElement('small'), { textContent: lineLabel(q) }));
+      else if (directions) {
+        const label = Object.assign(document.createElement('span'), { className: 'directions', textContent: lineLabel(q) });
+        label.append(Object.assign(document.createElement('small'), { textContent: directions }));
+        b.append(label);
+      } else b.append(lineLabel(q));
+      b.onclick = () => end(id);
+      el.append(b);
+    }
     if (tour) el.append(Object.assign(document.createElement('p'), { textContent: T('any', { s: T('go') }) }));
     const off = document.createElement('button'); off.type = 'button'; off.className = 'off'; off.textContent = T(tour ? 'close' : over ? 'cancel' : 'back'); off.onclick = () => over || tour ? end(null) : RIDE_APP.leave(); el.append(off);
     if (tour) el.classList.add('tour'), el.onclick = e => { if (e.target === el) end(null); }, el.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); end(null); } if (e.key === 'Tab') { e.preventDefault(); const all = [...el.querySelectorAll('button')]; all[(all.indexOf(document.activeElement) + (e.shiftKey ? -1 : 1) + all.length) % all.length].focus(); } };

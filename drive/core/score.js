@@ -122,7 +122,7 @@ export function createScore({ run = {}, assist = 'standard', loco = false, free 
       if (helped && scores.stop > HELPED) { add('stop', 'helped', scores.stop - HELPED, 1); scores.stop = HELPED; }
     }
     if (num(late)) {
-      scores.time = pedals && late < 0 ? 100 : timeScore(late > 0 ? Math.max(0, late - excused()) : late);   // 等紅燈誤的點不扣
+      scores.time = pedals && late < 0 ? 100 : timeScore(late > 0 ? Math.max(0, late - excused()) : Math.min(0, late + (cur.spare ?? 0)));   // 等紅燈誤的點不扣；照平常開就會早到的，也不扣
       add('time', late > 0 ? 'late' : 'ahead', 100 - scores.time, Math.round(Math.abs(late)));
     }
 
@@ -208,6 +208,7 @@ export function createScore({ run = {}, assist = 'standard', loco = false, free 
 
     if (!cur.done) {
       if (v > 0.3) cur.t0 ??= t - dt;
+      if (v > REST && snap.aim) cur.spare = snap.aim.room.early;
       if (v > REST) { cur.t1 = t; cur.due = num(snap.late) ? snap.late : null; }
       if (own && snap.safety?.helper === 'stop') cur.saved += dt;
       if (v > 0.3) {

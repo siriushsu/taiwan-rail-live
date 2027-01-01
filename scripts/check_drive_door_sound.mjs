@@ -102,3 +102,11 @@ for (const id of ['700t', 'n700st', 'shinkansen0', 'emu800', 'c371', 'freight'])
   }
 }
 console.log('關門提示通過');
+// 每側兩扇單開門的對號列車用普悠瑪自己的兩音提示，不能拿通勤電聯車三千赫的長嗶來代
+for (const id of ['temu1000', 'temu2000', 'emu3000', 'xmas-emu3000']) {
+  const { doorOpen, doorClose } = profileFor(byId(id)).bank.shots;
+  assert.deepEqual([doorOpen.clip, doorClose.clip], ['puyuma-doors', 'puyuma-doors'], id + ' 車門聲');
+}
+const { raw: chime } = decode('puyuma-doors', 32000), ding = tone(chime, .05, .4, 556), dong = tone(chime, .5, .8, 1246);   // 第二音 415 Hz，聽得最清楚的是它的三倍音
+assert(Math.abs(ding.freq - 556) < 10 && Math.abs(dong.freq - 1246) < 15 && Math.min(ding.db, dong.db) > -45, '普悠瑪關門的兩音');
+console.log('對號列車的車門聲通過');

@@ -36,7 +36,7 @@ const live = () => state === 'loading' || state === 'playing'
 const set = next => { state = next; for (const f of ears) f() }
 const aim = () => { const full = vol * vol * LOUD; return !live() ? 0 : low ? Math.min(full * DUCK, UNDER) : full }
 const level = slow => gain?.gain.setTargetAtTime(aim(), ctx.currentTime, slow)
-const wake = () => { if (ctx?.state !== 'running') ctx?.resume().catch(() => {}) }
+const wake = () => { RailSpeaker.yield(ctx); if (ctx?.state !== 'running') ctx?.resume().catch(() => {}) }
 
 function shuffle(a) {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] }
@@ -153,7 +153,9 @@ for (const e of ['touchend', 'click', 'keydown']) addEventListener(e, ({ type, t
 
 // 放在 App 裡由 App 的播放器放，這裡只顯示曲名、轉達按鍵
 let far = { playing: false, title: '', ...boot.music }, turned = -1e4   // vol：App 的音樂音量，舊版 App 不給；turned：上次在這裡調音量的時間
-hear('music', m => { far = performance.now() - turned < 800 ? { ...m, vol: far.vol } : m; for (const f of ears) f() })   // 正在拉滑桿，App 回的是稍早的位置
+const beside = () => { if (inApp) RailSpeaker.share('music', far.playing) }   // App 的配樂在放，車聲就跟它一起放
+beside()
+hear('music', m => { far = performance.now() - turned < 800 ? { ...m, vol: far.vol } : m; beside(); for (const f of ears) f() })   // 正在拉滑桿，App 回的是稍早的位置
 const tell = (op, more) => post({ type: 'music', op, ...more })
 
 export const now = () => native() ? { state: far.playing ? 'playing' : 'off', on: far.playing, name: far.title, vol: far.vol, list: '' } : ({ state, on: live(), name: name(), vol, list: carol ? '' : using()?.id ?? '', carols: !!carol })

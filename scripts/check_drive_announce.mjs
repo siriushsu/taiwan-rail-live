@@ -180,6 +180,18 @@ for (const id of dirIds) {
 show('真的班次', real, true); show('半路接手', taken);
 console.log(`其中通過不停的站間 ${passed} 段`);
 
+// 號誌站不能上下車：停在那裡等的時候，開出來才報下一站；不停的，過了才說快到了。兩個方向、平常速度與快轉都一樣
+for (const id of dirIds) {
+  const { stations } = await loadTrack(id), hut = stations.findIndex((s) => SHUT.test(s.name) && !/分道/.test(s.name)), car = vehiclesForLine(id).find((v) => v.id === 'emu500');
+  if (hut < 1) continue;
+  for (const service of [null, (await listServices({ dirId: id, date: DATE })).find((s) => s.legs.some((l) => l.dirId === id && l.to === stations[hut + 1].name && l.stops))]) for (const hand of ['guided', 'fast']) {
+    const title = `號誌站 ${id} ${service?.no ?? '每站停'} ${hand}`, seen = [];
+    await trip(title, id, service ? byId(service.vehicleId) ?? car : car, { from: hut - 1, to: hut + 1, service }, { hand, poke({ player, snap }) { while (seen.length < player.said.length) seen.push({ ...player.said[seen.length], leg: snap.leg }); } });
+    const first = (kind) => seen.find((x) => kindOf(x) === kind)?.leg.from, name = stations[hut].name, next = service ? stations[hut - 1].name : name;
+    if (first('soon') !== name || first('next') !== next) fail(title, `下一站在${first('next')}之後報、快到了在${first('soon')}之後報，應該是${next}與${name}`);
+  }
+}
+
 // 中途動手腳：暫停換語言、關聲音、喇叭重接、抓不到檔
 const R = 'mrt-R-a', two = { to: 2 }, car = usual(R), said = (list, i) => list.slice(i).map((x) => x.lang).join();
 {

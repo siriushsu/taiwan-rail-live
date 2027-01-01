@@ -12,6 +12,7 @@ import {decks} from './decks.mjs';
 import {crossings} from './crossings.mjs';
 import {always, assignedSide, joined, passingTrack, selectTracks, terminalTrack} from './station-tracks.mjs';
 import {passing} from './passing-tracks.mjs';
+import {mainLine, mainRoutes} from './main-line.mjs';
 const SOFT = 40, made = new WeakMap(), ease = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }, mix = (a, b, u) => a + (b - a) * u;
 export const name = l => l ? l.line + '/' + l.leg : '';
 
@@ -49,12 +50,13 @@ export function around(table, legs, i) {
     const own = passingTrack(spot, x.track, x.stop); if (own?.side) sides[k] = own.side;
     return {...passing[spot], own};
   });
-  return {head, tail, sides, tracks, terminal: terminalTrack(l.line, l.leg, l.serviceNo, l.a?.depSec), id: head || tail ? [head?.key.split('>')[0], name(l), tail?.key.split('>')[1]].map(v => v || '').join('>') : name(l)};
+  return {head, tail, sides, tracks, main: mainRoutes(legs, i), terminal: terminalTrack(l.line, l.leg, l.serviceNo, l.a?.depSec), id: head || tail ? [head?.key.split('>')[0], name(l), tail?.key.split('>')[1]].map(v => v || '').join('>') : name(l)};
 }
 // 站間場景改走共用路徑：線形，以及站外那一側的地面、橋、隧道。要在主程式讀線路資料（n.physical）之前呼叫。
 // 離開共用範圍的 40 公尺內交回自己的中心線（兩者本來就重合，只差幾公分）。
 export function lay(n, ends) {
   join(n, ends);
+  mainLine(n, joint, ends.main);
   selectTracks(n, ends);
   chechengApproach(n);
   n.surfaceRails = yardFill(n,northYard(n,surfaceRails(n).concat(eastRails(n),westRails(n),centralYard(n),southYard(n))));
@@ -134,9 +136,9 @@ export function dress(n, {head, tail, sides, terminal}, move, stops = globalThis
   }
   for (const [k, at] of [n.style.from, n.style.to].entries()) {
     const J = k ? tail : head && !terminal && head, spot = n.id + '/' + (n.i + k), v = J && joined[J.key];
-    const side = J ? v?.[0] : sides?.[k] ?? (spot === 'tra-south-link-a/2' ? 1 : always[spot]);
+    const dock = n.docks?.[n.i + k], side = J ? v?.[0] : sides?.[k] ?? dock?.[0] ?? (spot === 'tra-south-link-a/2' ? 1 : always[spot]);
     if (!side) continue;
-    const more = v ? {side, w: 5, back: v[3][0], front: v[3][1], cap: Math.max(...v[3])} : {side};
+    const more = v ? {side, w: 5, back: v[3][0], front: v[3][1], cap: Math.max(...v[3])} : dock ? {side, d: dock[1], w: dock[2]} : {side};
     Object.assign(at, more, at.spec && {spec: {...at.spec, ...more}});
   }
   chechengPlatform(n);

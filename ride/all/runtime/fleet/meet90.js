@@ -3,12 +3,14 @@
 // 位置一律經過 trip.style.crossSection／neighbors（路徑函式），不寫死座標；curve90 換路徑後照樣跟著走。
 import * as T from '../three.js'
 import {facing,REACH} from '../../../runtime/modules/passing/facing.mjs'
+import {doorsOf} from '../../../runtime/modules/passing/doors.mjs'
 import * as S from './service.mjs'
 import * as H from './hsr.mjs'
 import {formationFor,assembleFormation} from './models/formations.js'
 import {stockFor,carGeometry} from './stock90.js'
 const BASE=new URL('./',import.meta.url)
 const q=new URLSearchParams(location.search)
+const DRIVE=q.get('drive')==='1' // 開列車：停在月台的車會開門
 // 列車模型與編組的載入設定。
 // 機捷直達往臺北時行李車領頭（fleet.mjs carList 的 rev）與環境圖路徑。預設開，train136=0 關，train136=y71 退回 Y71 四型（./y71/）。
 // 頁面已有別人裝好的 train136 就不覆蓋。沒有型號的車（make 回 null）照原本畫。
@@ -239,7 +241,7 @@ export async function mount90(scene,trip,old){
   // 換模接口（Y71 train136）：globalThis.train136.make(spec) 有回傳就整班改用它的車身，本模組只負責擺位。介面見 README「換模接口」。
   const maker=q.get('train136')!=='0'&&globalThis.train136?.make
   if(maker){
-   const spec={model:tr.model.id,line:G.group,name:NAMES[tr.model.id]||tr.model.id,trainNo:tr.t.n,type:tr.t.ty,destination:tr.t.d.replace(/^臺/,'台'),reverse:!!tr.model.reverse,express:/自強|莒光|高鐵/.test(tr.t.ty),
+   const spec={model:tr.model.id,line:G.group,name:NAMES[tr.model.id]||tr.model.id,trainNo:tr.t.n,type:tr.t.ty,destination:tr.t.d.replace(/^臺/,'台'),reverse:!!tr.model.reverse,doors:DRIVE,express:/自強|莒光|高鐵/.test(tr.t.ty),
     widthM:tr.model.widthM,lengthM:tr.model.lengthM,countBasis:tr.model.countBasis,cars:tr.cars.map(c=>({mesh:c.p.mesh,lengthM:c.p.lengthM,bodyLengthM:c.p.bodyLengthM,flip:!!c.p.flip}))}
    // 車體要到第一次更新位置才掛進場景，下一段路預先準備時就漏了它，換過去那一格才第一次畫。先掛上並藏好，輪到它出場才顯示
    try{const r=await maker(spec);if(r&&r.cars?.length===tr.cars.length){tr.custom=r;r.size?.(tr.model,tr.cars.map(c=>c.p));r.cars.forEach(c=>{c.object.matrixAutoUpdate=false;g.add(c.object)});r.update?.();g.visible=false;root.add(g);tr.group=g;tr.built=true;return}}catch(e){console.warn('A9 train136 換模失敗，改用內建車模',e)}
@@ -416,7 +418,7 @@ export async function mount90(scene,trip,old){
      const z=new T.Vector3().subVectors(a,b).normalize().multiplyScalar(L.back>0?-1:1);if(c.p.flip)z.multiplyScalar(-1)
      const x=new T.Vector3().crossVectors(up,z).normalize(),y=new T.Vector3().crossVectors(z,x)
      o.matrix.makeBasis(x,y,z).setPosition(new T.Vector3().lerpVectors(a,b,.5));o.matrixWorldNeedsUpdate=true;o.visible=true;o.userData.rail=[mid,(L.back>0?-1:1)*(c.p.flip?-1:1)]}
-    tr.custom.update?.({night:night.value,rain:wet.value,tunnel:lit.value,shade:shade.value,eye,halt:[-len0,len0,trip.length-len0,trip.length+len0]})
+    tr.custom.update?.({night:night.value,rain:wet.value,tunnel:lit.value,shade:shade.value,eye,halt:[-len0,len0,trip.length-len0,trip.length+len0],...(DRIVE&&{gate:doorsOf(trip,tr,L.p,Tn,tr.custom.cars,state.gate?.(tr.t))})})
     if(tr.dir<0&&!L.p.dwell){const d=Math.abs(L.sNose-eye);if(d<best&&d<400){best=d;nose=L.sNose}}
     continue
    }

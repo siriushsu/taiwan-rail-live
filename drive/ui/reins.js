@@ -39,6 +39,7 @@ export function createReins(go, brake, grab) {
   return {
     el,
     stop: () => size.disconnect(),
+    get id() { return held?.id; },
     drop() { held = null; },
     /** 每格叫一次。lean：-1 全力跑、0 滑行、1 全力停；go 是不是正在抖韁繩 */
     draw(lean, running, dt) {

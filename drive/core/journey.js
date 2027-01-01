@@ -67,6 +67,8 @@ const FOREST = 70;   // 車窗頁裡林鐵的編組長，跟 afr-berth.js 一樣
 
 // 北投南下始發靠 3 月台。讀檔續玩仍取整趟起點，不能只看玩家現在在哪一站。
 const beitouStart = run => run.legs[0].dirId === 'mrt-R-b' && run.legs[0].legIndex === 6;
+// 北上開到北投為止的也進 3 月台，島式月台在左，跟全程車同一側
+const beitouEnd = run => run.legs.at(-1).dirId === 'mrt-R-a' && run.legs.at(-1).legIndex === 20;
 
 /** 依序排好的 [{ dirId, first, last, track, blocks }]；first、last 是這趟的第幾段站間。news：官方公告（notices.js）。chased：後面有遊戲自己開的快車（chase.js）。late：台鐵的即時誤點（live.js），套了的那條線回傳的 live 是 true */
 export async function openLines(run, vehicle, { hold = null, news = [], chased = false, late = null } = {}) {
@@ -90,6 +92,7 @@ export async function openLines(run, vehicle, { hold = null, news = [], chased =
         const track = i > p.first && i <= p.last ? p.tracks.get(k) : null;
         const side = track && passingTrack(`${p.dirId}/${k}`, track, before.stops)?.side || assignedSide(p.dirId, k, run.no, before?.arr, after?.dep, tainan.ground);
         if (side && (!before || before.stops)) stations[k] = { ...stations[k], side: side > 0 ? 'right' : 'left' };
+        else if (!before && stations[k].start) stations[k] = { ...stations[k], side: stations[k].start };
       }
       p.track.stations = stations;
     }
@@ -98,7 +101,7 @@ export async function openLines(run, vehicle, { hold = null, news = [], chased =
       : /^tymc-A-[ab]$/.test(p.dirId) && vehicle?.rideUnit === 'tymc-express' ? 'A8' : null;
     if (alternate) p.track.stations = p.track.stations.map(s => s.code === alternate ? { ...s, side: 'right' } : s);
     if (alternate === 'A8' && p.track.expressTurnouts) p.track.turnouts = p.track.expressTurnouts;
-    if (alternate === 'R22' && p.track.beitouTurnouts) p.track.turnouts = p.track.beitouTurnouts;
+    if ((alternate === 'R22' || p.dirId === 'mrt-R-a' && beitouEnd(run)) && p.track.beitouTurnouts) p.track.turnouts = p.track.beitouTurnouts;
     if (!run.serviceId && !/^(tra|thsr|afr|tsc|tymc)-/.test(p.dirId)) p.services = cleared(p.services, p.dirId, run.legs);
     // 直通的神木線由機車在後面推，里程算在車尾：停車點整組往後移一列車長
     if (run.legs[p.first].reverse && !p.track.reverse) for (const l of p.track.legs) { l.stopA -= FOREST; l.stopB -= FOREST; }
@@ -187,6 +190,7 @@ export function rideUrl(run, lines, vehicle, { weather, midway = 0, mine, resume
   }
   if (/^tymc-A-[ab]$/.test(line) && legs.some(l => l.dirId === line && l.legIndex === (line.endsWith('-a')?7:12) && l.stops === false)) q.set('a9Through','1');
   if (beitouStart(run)) q.set('beitouStart', '1');
+  if (beitouEnd(run)) q.set('beitouEnd', '1');
   if (midway) q.set('at', Math.round(midway * lines.find((x) => k <= x.last).track.legs[first.legIndex].duration));   // 自走的車包照自己的秒數跑，不是班表的
   const room = roomOf(vehicle, mine);
   if (room.unit && (!vehicle.roam || native(vehicle, line))) q.set('unit', room.unit);

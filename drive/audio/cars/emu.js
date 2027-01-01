@@ -35,9 +35,10 @@ const em527 = {
 // EMU800：滾動、馬達、開門停站、開門的滴聲是同一趟車的錄音（車型從聲音認的）；關門與空調借 EMU700。d 是給 EMU900 小幾 dB
 const NEW = [[0, -30.5], [4, -30.2], [8, -29], [12, -28.4], [16, -28.2], [20, -27.4], [24, -26.3], [28, -25.2]]
 const fresh = d => ({ roll: chain(shift(NEW, d), 'emu800-roll-1', 'emu800-roll-2', 'emu800-roll-fast'), room: { clip: 'emu700-room', level: -32 + d }, open: { clip: 'emu800-open', level: -31 + d }, pass: PASS, shots: { ...DOORS, ...TRACK, doorOpen: at('emu800-doors', -1, 0) } })
-// 普悠瑪：車門借 EMU700，其他都是本車。太魯閣、EMU3000 借它的滾動
+// 普悠瑪：都是本車，關門的兩音提示取自開門那一段。太魯閣、EMU3000 借它的滾動與車門：同樣是每側兩扇單開門，跟通勤電聯車的對開門與長嗶不同
+const SINGLE = { doorOpen: at('puyuma-doors', -5, 0), doorClose: at('puyuma-doors', -5, 1) }
 const PUYUMA = [[0, -32.5], [6, -31.3], [10, -29.8], [14, -29], [18, -28.2], [22, -27.2], [26, -26.8], [34, -26]], PUYUMAT = [[0, -28.5], [6, -27.7], [10, -26.4], [14, -25.8], [18, -25.3], [22, -24.5], [26, -24.3], [34, -24]]
-const tilting = d => ({ roll: chain(shift(PUYUMA, d), 'puyuma-roll-1', 'puyuma-roll-2', 'puyuma-roll-fast'), tunnel: chain(shift(PUYUMAT, d), 'puyuma-roll-tunnel', 'puyuma-roll-1', 'puyuma-roll-2'), room: { clip: 'puyuma-room', level: -34 + d }, pass: PASS, shots: { ...DOORS, ...TRACK } })
+const tilting = d => ({ roll: chain(shift(PUYUMA, d), 'puyuma-roll-1', 'puyuma-roll-2', 'puyuma-roll-fast'), tunnel: chain(shift(PUYUMAT, d), 'puyuma-roll-tunnel', 'puyuma-roll-1', 'puyuma-roll-2'), room: { clip: 'puyuma-room', level: -34 + d }, pass: PASS, shots: { ...SINGLE, ...TRACK } })
 // 高鐵：地下段（9～27 m/s）與出地下站的馬達是 700T；明線、高速、車內、會車、道岔是日本 700 系
 const HSR = [[0, -35], [3, -34.4], [10.5, -34.2], [15, -32.8], [19, -32.4], [22, -31.5], [28.5, -29.6], [37, -27.6], [45, -26.8], [62, -25.2], [71, -23.8], [84, -21.8]], HSRT = [[0, -32], [9, -29.5], [14, -28.5], [18, -27.4], [22, -26.9], [26.7, -26.3], [37, -24.3], [45, -22.9], [62, -20.8], [71, -19.6], [84, -18]]
 const bullet = { roll: chain(HSR, 'hsr-roll-open', 'hsr-roll-low', 'hsr-roll-mid'), tunnel: chain(HSRT, 'hsr-roll-ug', 'hsr-roll-low'), room: { clip: 'hsr-room', level: -35.5 }, pass: at('hsr-pass', -5), shots: { turnout: at('hsr-switch', -5, 0) } }
@@ -69,7 +70,7 @@ export const CAR = {
   emu900: { bank: fresh(-2), drive: modern(46, 1250, -37, [], { rub: 0.1, trim: 4 }), whirr: [[42.9, -47, 0, 3]], fan: -38 },
   emu3000: { bank: tilting(-2), drive: modern(60, 1800, -39, [], { rub: 0.1, trim: 4 }), whirr: [[35.5, -48, 0, 3]], fan: -38, horn: air(370, 440) },
   temu1000: { bank: tilting(0.5), drive: modern(44, [700, 760], -43), whirr: [[32.6, -57, 0, 3]], horn: air(392, 494) },
-  temu2000: { bank: { ...tilting(0), shots: { ...DOORS, turnout: TRACK.turnout }, motor: [at('puyuma-up', 1.5), at('puyuma-down-hi', 1.5), at('puyuma-down-lo', 1.5)] }, drive: modern(47, [563, 547], -43, HUMS), whirr: [[31.2, -62, 0, 3], [35.3, -64, 0, 3, 0.5]], horn: air(392, 494) },
+  temu2000: { bank: { ...tilting(0), shots: { ...SINGLE, turnout: TRACK.turnout }, motor: [at('puyuma-up', 1.5), at('puyuma-down-hi', 1.5), at('puyuma-down-lo', 1.5)] }, drive: modern(47, [563, 547], -43, HUMS), whirr: [[31.2, -62, 0, 3], [35.3, -64, 0, 3, 0.5]], horn: air(392, 494) },
   e1000: { bank: { ...coach, shots: { ...coach.shots, brakeSqueal: [], dump: at('airbrake-dump', -3) } }, drive: inverter([[8, 200], [18, [200, 400]], [30, 13], [44, 9], [60, 7], [78, 3], [999, 1]], { trim: -4, rub: 0.3 }) },
   '700t': { bank: { ...bullet, motor: [at('hsr-up'), at('hsr-down'), at('hsr-up-fast'), at('hsr-down-fast')] }, drive: inverter([[90, 1500], [999, 1]], { trim: -40, lines: [[557, -56, 18, 40, 1]] }), whirr: [[25.4, -57, 0, 14], [32.2, -59, 0, 14, 0.4], [41.6, -65, 0, 14]] },
   shinkansen0: { bank: bullet, drive: { type: 'rectifier', stages: 0, steps: 24, trim: -4 }, wheel: 0.91, bull: 63, mesh: -47, fan: -31, pump: 'piston', horn: air(330, 415) },

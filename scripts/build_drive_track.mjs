@@ -22,6 +22,7 @@ import { switches } from './lib/metro_station_fix_switches.mjs';
 import { createTrack, haltAt } from '../drive/core/track.js';
 import { SHUT } from '../drive/core/stopping.js';
 import { around, dress, lay } from '../ride/tra/runtime/trip/joint.mjs';
+import { mainTracks } from '../ride/tra/runtime/trip/main-tracks.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'drive/data/track');
@@ -426,6 +427,8 @@ function survey(id, osm, ground) {
     const s = g.stations[+i + 1], side = page.trip(+i, { line, leg: +leg }).style.to.side < 0 ? 'left' : 'right';
     if (side !== s.side) s.via = { ...s.via, [line]: side };
   }
+  // 從這站開出的車停同一座島式月台的另一側
+  for (const { start, docks } of mainTracks[id] ?? []) if (start !== undefined) g.stations[start].start = docks[start][0] < 0 ? 'right' : 'left';
   const ways = new Set(g.runs.map(r => r[3])), seen = new Set(), marks = [];
   for (const way of ways) for (const n of osm.byWay.get(way) ?? []) if (!seen.has(n)) { seen.add(n); const hit = project(g, n.at, 8); if (hit != null) marks.push({ ...n, m: hit }); }
   marks.sort((a, b) => a.m - b.m);
@@ -435,7 +438,7 @@ function survey(id, osm, ground) {
     g.turnouts = switches(id, absolute).map(local);
     if (id.startsWith('thsr-main-')) g.turnouts = hsrSwitches(id, g.legs, g.turnouts);
     if (id.startsWith('tymc-A-')) g.expressTurnouts = switches(id, absolute, true).map(local);
-    if (id === 'mrt-R-b') g.beitouTurnouts = switches(id, absolute, true).map(local);
+    if (/^mrt-R-[ab]$/.test(id)) g.beitouTurnouts = switches(id, absolute, true).map(local);
   }
   // 速限標只算對著本方向的：標誌方向是相對 way 的畫線方向
   g.signs = marks.filter(n => n.kind === 'sign' && n.m < length).filter(n => {

@@ -1,15 +1,17 @@
-// 下載整條線：檔案放進瀏覽器的 Cache，由 /drive-offline-sw.js 轉手，沒網路也能從頭開到尾。
+// 下載整條線：檔案存在瀏覽器裡，由 /drive-offline-sw.js 轉手，沒網路也能從頭開到尾。
 // 哪條線要哪些檔由 scripts/build_line_offline.mjs 產生：data/offline/index.json 是版本與大小，data/offline/<線>.json 是檔案清單。
 // 檔案照內容雜湊存，兩條線共用的、改版沒動到的都只抓一次。清單最後才換上去，中途斷掉不影響原本能開的那一版。
-const TILES = 'https://tiles.railisland.tw', BOX = 'railisland-lines', LIST = '/__lines/list', FILE = '/__lines/file/', PART = '/__lines/part/', SW = '/drive-offline-sw.js';
+import './line-store.js';
+const { has: hasLines, open, clear: clearLines } = globalThis.lineStore;
+const TILES = 'https://tiles.railisland.tw', LIST = '/__lines/list', FILE = '/__lines/file/', PART = '/__lines/part/', SW = '/drive-offline-sw.js';
 const AT_ONCE = 8, PATIENCE = 2500, DATA = new URL('../data/offline/', import.meta.url);
 
 /** iPhone 的 App 要列好網域（WKAppBoundDomains）內嵌網頁才有 service worker，舊版沒有就不出現下載鈕 */
 export const able = !!(globalThis.isSecureContext && globalThis.navigator?.serviceWorker && globalThis.caches && globalThis.crypto?.subtle);
 // 車窗的圖有兩種，判斷要跟車包一樣（車包裡的 $p137）
 const small = () => !matchMedia('(pointer:fine)').matches, scopes = (id) => ['/drive/', `/ride/tra/view/?line=${id}-`];
-const open = () => caches.open(BOX), get = async (name) => { const r = await fetch(new URL(name, DATA), { cache: 'no-store', signal: AbortSignal.timeout(name === 'index.json' ? PATIENCE : 30000) }); if (!r.ok) throw new Error(`${name} ${r.status}`); return r.json(); };
-const mine = async () => (able && await caches.has(BOX) ? await (await (await open()).match(LIST))?.json() : null) ?? {};
+const get = async (name) => { const r = await fetch(new URL(name, DATA), { cache: 'no-store', signal: AbortSignal.timeout(name === 'index.json' ? PATIENCE : 30000) }); if (!r.ok) throw new Error(`${name} ${r.status}`); return r.json(); };
+const mine = async () => (able && await hasLines() ? await (await (await open()).match(LIST))?.json() : null) ?? {};
 const lineId = (dirId) => dirId.replace(/-[ab]$/, '');
 
 let index = null, have = {}, half = new Set(), cut = false;  // half：抓到一半的線；cut：有下載過、但現在連不上
@@ -22,7 +24,7 @@ export const watch = (f) => { ears.add(f); };
 export async function look() {
   if (!able) return;
   have = await mine().catch(() => ({}));
-  half = new Set(await caches.has(BOX) ? (await parts(await open())).map((r) => new URL(r.url).pathname.slice(PART.length)) : []);
+  half = new Set(await hasLines() ? (await parts(await open())).map((r) => new URL(r.url).pathname.slice(PART.length)) : []);
   const ask = get('index.json').then((x) => { index = x; cut = false; tell(); }, () => { index = null; cut = Object.keys(have).length > 0; });
   if (Object.keys(have).length) await ask;
 }
@@ -63,7 +65,14 @@ async function sweep(box, list) {
   const keep = new Set([...Object.values(list).flatMap((l) => Object.values(l.files)), ...going.flat()].map((sha) => FILE + sha));
   for (const r of await box.keys()) { const path = new URL(r.url).pathname; if (path.startsWith(FILE) && !keep.has(path)) await box.delete(r); }
 }
-const swap = async (box, list) => { await box.put(LIST, new Response(JSON.stringify(list), { headers: { 'content-type': 'application/json' } })); have = list; for (const r of await navigator.serviceWorker.getRegistrations()) r.active?.postMessage('lines'); };
+async function swap(box, list) {
+  const json = JSON.stringify(list);
+  await box.put(LIST, new Response(json, { headers: { 'content-type': 'application/json' } }));
+  if (await (await box.match(LIST))?.text() !== json) throw new Error('無法讀回下載清單');
+  have = list;
+  await notify();
+}
+const notify = async () => { for (const r of await navigator.serviceWorker.getRegistrations()) r.active?.postMessage('lines'); };
 
 export async function download(dirId) {
   const id = lineId(dirId), stop = new AbortController(), job = { share: 0, stop, error: null };
@@ -83,6 +92,8 @@ export async function download(dirId) {
     const left = [...want];
     await Promise.all(Array.from({ length: AT_ONCE }, async () => { for (let f; (f = left.shift());) { await fetchOne(box, f, stop.signal); job.share = (done += f[2]) / total; tell(); } })).catch((e) => { stop.abort(); throw e; });
     if ((await get('index.json'))[id]?.v !== v) throw new Error('下載時網站換版了');
+    const saved = new Set((await box.keys()).map(r => new URL(r.url).pathname));
+    if (want.some(([, sha]) => !saved.has(FILE + sha))) throw new Error('下載檔案未存齊');
     for (const scope of scopes(id)) await navigator.serviceWorker.register(SW, { scope, updateViaCache: 'none' });
     const list = { ...await mine(), [id]: { v, cars, files: Object.fromEntries(want.map(([key, sha]) => [key, sha])) } };
     await swap(box, list);
@@ -104,7 +115,8 @@ export async function remove(dirId) {
   half.delete(id);
   jobs.delete(id);
   const over = !Object.keys(list).length && !half.size;
-  for (const r of await navigator.serviceWorker.getRegistrations()) if (scopes(id).slice(over ? 0 : 1).some((s) => r.scope === new URL(s, location.origin).href)) await r.unregister();
-  if (over) { await caches.delete(BOX); have = {}; } else { const box = await open(); await swap(box, list); await sweep(box, list); }
+  // 管 /drive/ 的 worker 留著：這一頁還開著就取消登記，WebKit 會等這一頁關掉才清，連之後重新下載時登記的那一份也清掉。沒有下載的線時它只轉手，不做事
+  for (const r of await navigator.serviceWorker.getRegistrations()) if (r.scope === new URL(scopes(id)[1], location.origin).href) await r.unregister();
+  if (over) { await clearLines(); have = {}; await notify(); } else { const box = await open(); await swap(box, list); await sweep(box, list); }
   tell();
 }

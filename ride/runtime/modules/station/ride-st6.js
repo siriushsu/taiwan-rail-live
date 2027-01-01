@@ -546,7 +546,46 @@
     }
     if (j) return;
     kit.band(rows,r=>[r.low,F],r=>[r.high,F],rgb(DARK,.6));
-    for(const j of ['low','high']) kit.band(rows,r=>[r[j],-.45],r=>[r[j],F],rgb(DARK,.7));
+    kit.band(rows,r=>[r.low,-.48],r=>[r.high,-.48],rgb(DARK,.6));
+    for(const j of ['low','high']) kit.band(rows,r=>[r[j],-.48],r=>[r[j],F],rgb(DARK,.7));
+  }
+
+  // 站殼比隧道寬，兩頭要有一面牆把差的那圈補起來，不然從月台尾端看得到洞外的天。牆只開隧道那麼大，每一股都通得過。
+  // 隧道每 2 公尺一段，站殼多半差一點才到，中間這截照站殼接過去。
+  function headwalls({rows, kit, F}, line, t, side, widths) {
+    const box = t.style.tunnel === "box", r = box ? 2.75 : 3, spring = box ? 6.5 : 4, tone = rgb(0x4a4a49, .62), deep = rgb(DARK, .7);
+    for (const [q, ahead] of [[rows[0], -1], [rows.at(-1), 1]]) {
+      const s = ahead * (Math.floor(ahead * q.s / 2 + .01) + 1) * 2; if (t.kind(s + ahead) !== 2) continue;
+      const at = line.at(s), P = (j, k) => line.P(at, j, k), ds = widths(s).map(x => x * side), lo = Math.min(...ds) - r, hi = Math.max(...ds) + r, mid = (lo + hi) / 2, half = (hi - lo) / 2, low = Math.min(q.low, lo), high = Math.max(q.high, hi);
+      // 站殼的一角接到牆面的一角；隧道比站殼寬幾十公分的站也要接得起來
+      const link = (a, b, c, e) => kit.face(line.P(q, ...a), P(...b), P(...c), line.P(q, ...e), deep), L = q.low, H = q.high;
+      link([L, F], [low, F], [high, F], [H, F]); link([L, -.48], [low, -.48], [high, -.48], [H, -.48]); link([L, -.48], [low, -.48], [low, F], [L, F]); link([H, -.48], [high, -.48], [high, F], [H, F]);
+      kit.face(P(low, -.75), P(high, -.75), P(high, -.28), P(low, -.28), deep);
+      if (lo - low > .01) kit.face(P(low, -.75), P(lo, -.75), P(lo, F), P(low, F), tone);
+      if (high - hi > .01) kit.face(P(hi, -.75), P(high, -.75), P(high, F), P(hi, F), tone);
+      const n = box ? 1 : LOW ? 12 : 24, top = box ? [[lo, spring], [hi, spring]] : Array.from({ length: n + 1 }, (_, i) => [mid - half * Math.cos(Math.PI * i / n), spring + r * Math.sin(Math.PI * i / n)]);
+      for (let i = 0; i < n; i++) kit.face(P(...top[i]), P(...top[i + 1]), P(top[i + 1][0], F), P(top[i][0], F), tone);
+    }
+  }
+
+  // 站場的通過線到站場盡頭、對向股到分孔的地方，都是鑽進自己的隧道。不開洞口的話鋼軌會直接插進牆裡。
+  function branches(kit, line, t, side, yard, home) {
+    const list = (t.forks1228 || []).filter(f => Math.abs(f.s - home) < t.length / 2);
+    for (const [s, dir] of yard ? [[yard.start, -1], [yard.end, 1]] : []) {
+      const u = s + 4 * dir, h = t.style.crossSection(u); if (t.kind(s) !== 2 || t.kind(u) !== 2) continue;
+      const on = t.style.neighbors(u, h).filter(v => v.type.kind === 2).map(v => v.delta);
+      for (const d of yard.widths(s)) if (Math.abs(d) > 2.5 && !on.some(x => Math.abs(x - d) < 1.5)) list.push({ s, d, dir });
+    }
+    const box = t.style.tunnel === "box", spring = box ? 6.3 : 3.9, n = 12, dark = rgb(0x0a0b0c);
+    const known = t.mouths1228 ??= []; for (const m of list) if (!known.some(q => q.s === m.s && q.d === m.d)) known.push(m);
+    for (const { s, d, dir } of list) {
+      // 兩股很近的地方洞口收窄，不能蓋到本車和旁邊還要往前開的那幾股
+      const u = s + 4 * dir, stay = [0, ...t.style.neighbors(u, t.style.crossSection(u)).filter(v => v.type.kind === 2 && !list.some(m => m.s === s && Math.abs(m.d - v.delta) < 1.5)).map(v => v.delta)];
+      const room = way => Math.min(2.6, ...stay.map(x => (x - d) * way).filter(x => x > 0).map(x => x - 1.9)), lo = room(-1), hi = room(1);
+      const at = line.at(s - .05 * dir), mid = d + (hi - lo) / 2, r = (hi + lo) / 2, P = (x, k) => line.P(at, (mid + x) * side, k);
+      kit.face(P(-r, -.45), P(r, -.45), P(r, spring), P(-r, spring), dark);
+      if (!box) for (let i = 0; i < n; i++) { const a = Math.PI * i / n, b = Math.PI * (i + 1) / n; kit.face(P(r * Math.cos(a), spring), P(r * Math.cos(a), spring + r * Math.sin(a)), P(r * Math.cos(b), spring + r * Math.sin(b)), P(r * Math.cos(b), spring), dark); }
+    }
   }
 
   function underTra(job) {
@@ -617,7 +656,7 @@
         const j = jc - D / 2 - .03; kit.card(s - 4.6, j, h + 2.4, 1.9, .62, cell("exit"), -1, 1); kit.card(s + 4.6, j, h + 1.05, 1.15, 2.1, cell("door"), -1, .9); light.card(s, j, h + 1.5, 1.9, 1.15, cell(rn() < .5 ? "ad0" : "ad1"), -1, 1); if (n++ % 2 === 0) kit.card(s + 2.4, j, h + 2.45, 1.9, .7, cell("wall"), -1, 1); });
       grid(s0 + 3, s1 - 3, 8, col, s => { const r = nearest(rows, s), J = r.edge - 2.36; if (J - d < 5.2) return; tile.box(s, J, (h + yC) / 2, [.82, yC - h, .82], 0xfffdf4, [.9, .8, null, null, .86], .88, tileUV); });
     } else { tile.band(rows, r => [r.wall - .02, h], r => [r.wall - .02, yC], rgb(0xfffdf4, .84), rgb(0xfffdf4, .97), (r, i, J, K) => [r.s / 1.2, K / 1.2]); let n = 0; const rn = dice(spec.code + "wall"); grid(s0 + 5, s1 - 5, 7.2, col + 4, s => { const r = nearest(rows, s), j = r.wall - .06, k = n++ % 3; if (k === 0) light.card(s, j, h + 1.5, 1.9, 1.15, cell(rn() < .5 ? "ad0" : "ad1"), -1, 1); else if (k === 1) kit.card(s, j, h + 2.45, 1.9, .7, cell("wall"), -1, 1); else kit.card(s, j, h + 1.05, 1.15, 2.1, cell("door"), -1, .92); }); }
-    if (multi) rows[0].others.forEach((_,i)=>otherIslands(b, line, i));
+    if (multi) { rows[0].others.forEach((_,i)=>otherIslands(b, line, i)); headwalls(b, line, t, e.side, s => multi.widths(s)); branches(kit, line, t, e.side, yard, e.s); }
     else {
     // 軌道上方的暗處
     kit.band(rows, r => [r.back - 6, F], r => [(r.edge ?? r.wall) + 5.1, F], rgb(DARK, .55)); kit.band(rows, r => [r.back - 6, F], r => [r.back - 6, -.45], rgb(DARK, .55));
@@ -643,7 +682,7 @@
     }
     }
     // 收掉原本的牆、天花板、燈與鋪面
-    strips(job, slab, find, (is, n, J) => n <= 2 ? J() > d + .3 ? "hide" : .05 : [0x9c9d9a, 0xd0cdbe, 0x405e7b, 0xe5dfc7, 0x6c7980, 0xc2bfaf, 0x9da19e, 0x59646a, 0xeeeade].some(is) ? "hide" : is(0x68635d) ? rgb(0x57534c, .62) : is(0x837e76) ? rgb(0x3a3733, .7) : null);
+    strips(job, slab, find, (is, n, J) => n <= 2 ? multi || J() > d + .3 ? "hide" : .05 : [0x9c9d9a, 0xd0cdbe, 0x405e7b, 0xe5dfc7, 0x6c7980, 0xc2bfaf, 0x9da19e, 0x59646a, 0xeeeade].some(is) ? "hide" : is(0x68635d) ? rgb(0x57534c, .62) : is(0x837e76) ? rgb(0x3a3733, .7) : null);
     if (hall) veil(job, frames); else sift(job, frames, find, (s, J, K, k) => K > F - .5); veil(job, by("rail-lights")); veil(job, pave);
     const map = signs(spec, false, job), M = (kt, mat, name) => { const m = kt.mesh(mat, "platform-st6-" + name); if (m) job.add(m); };
     M(kit, basic(map), "parts"); M(tile, basic(sheet("tile", 256, 256, TILE, true)), "tile"); M(floor, basic(sheet("floor-tra", 512, 1024, FLOOR.tra, true)), "floor"); M(ceil, basic(sheet("ceil", 256, 256, CEIL, true)), "ceil"); M(bed, basic(sheet("ballast", 256, 256, BALLAST, true)), "bed"); M(light, basic(map, { fog: false }), "light");

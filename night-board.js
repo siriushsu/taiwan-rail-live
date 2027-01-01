@@ -12,7 +12,8 @@
     if (time.textContent !== value) time.textContent = value;
     time.classList.toggle('words', !/^\d+[:：]\d+$/.test(value));
   }
-  function decorate(el, getClock, label) {
+  // left：同一張看板自動更新前，方向列捲到哪裡；剛打開的不給
+  function decorate(el, getClock, label, left) {
     current = null; clock = getClock;
     if (!el || el.hidden || !dark()) return;
     el.querySelectorAll('.night-directions,.night-next').forEach(n => n.remove());
@@ -60,20 +61,30 @@
       const add = (cls, value) => { const span = document.createElement('span'); span.className = cls; span.textContent = value; hero.append(span); return span; };
       add('night-next-label', label);
       const time = add('night-next-time', text(row, '.min'));
-      add('night-next-detail', [text(row, 'b'), text(row, '.dest')].filter(Boolean).join(' · '));
+      add('night-next-detail', [metro ? g.label : text(row, 'b'), text(row, '.dest')].filter(Boolean).join(' · '));
       add('night-next-clock', text(row, '.t'));
       const follows = row.matches('[data-no],[data-ci],[data-core-vehicle],[data-trtc-no]');
       hero.disabled = !follows;
       hero.onclick = event => { event.stopPropagation(); if (follows) row.click(); };
       current = {el,row,time}; updateTime();
     }
+    // 選到的方向捲進來。只捲方向列，不動外層看板和整頁
+    function reveal() {
+      const selected = tabs.querySelector('[aria-pressed=true]');
+      if (!selected || tabs.scrollWidth <= tabs.clientWidth) return;
+      const box = tabs.getBoundingClientRect(), item = selected.getBoundingClientRect();
+      if (item.left < box.left + 4 || item.right > box.right - 4)
+        tabs.scrollLeft += item.left - box.left - Math.max(4, (box.width - item.width) / 2);
+    }
     if (available.length > 1) for (const g of available) {
       const button = document.createElement('button'); button.type = 'button'; button.textContent = g.label;
-      button._group = g; button.onclick = event => { event.stopPropagation(); el._downNo = null; select(g); };
+      button._group = g; button.onclick = event => { event.stopPropagation(); el._downNo = null; select(g); reveal(); };
       tabs.append(button);
     }
     tabs.hidden = available.length < 2;
-    select(available.find(g => g.label === activeGroup) || available[0]);
+    const chosen = available.find(g => g.label === activeGroup);
+    select(chosen || available[0]);
+    if (chosen && left !== undefined) tabs.scrollLeft = left; else reveal();
   }
   setInterval(updateTime, 1000);
   window.RailNightBoard = { decorate };

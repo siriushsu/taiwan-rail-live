@@ -387,6 +387,7 @@ export function createControls({ vehicle = {}, simple = false, pedals = false, r
     compute(); paint(mainBrake); buzz([30, 40, 30]); emit('emergency', { on: true }); emit('notch', { ...notch, lever: 'simple', stop: 'eb' }); renderBar();
   }
 
+  let tooting = 0;
   let tap = 0;   // 拋禮物點得比一格畫面還快也要算：1 按下還沒輪到一格，2 還沒輪到就放開了，撐到那一格過完
   function hold(name, on, source = 'ui') {
     const set = holds[name];
@@ -418,6 +419,13 @@ export function createControls({ vehicle = {}, simple = false, pedals = false, r
     if (!enabled) return false;
     if (side === undefined) fingers.delete(id); else fingers.add(id);
     for (const name of ['go', 'brake']) tread(name, name === side, 'p' + id);
+  }
+  const drags = [];                                      // 每支把手：有人抓著就放掉，除非是 keep 裡的手指
+  /** 除了 keep 這幾根，其他手指其實都離開了 */
+  function lift(keep) {
+    for (const drop of drags) drop(keep);
+    for (const id of fingers) if (!keep.has(id)) fingers.delete(id);
+    for (const [name, set] of Object.entries({ ...feet, ...holds })) for (const s of [...set]) if (/^p\d/.test(s) && !keep.has(+s.slice(1))) tread(name, false, s);
   }
   const releaseAll = () => { letGo(); reins?.drop(); fingers.clear(); for (const [name, set] of Object.entries({ ...feet, ...holds })) [...set].forEach(s => tread(name, false, s)); };
 
@@ -598,6 +606,7 @@ export function createControls({ vehicle = {}, simple = false, pedals = false, r
       l.lean = clamp(drag.at - l.i, -0.9, 0.9) * 0.3;
       glide(l);
     });
+    drags.push(keep => { if (drag && !keep.has(drag.id)) end({ pointerId: drag.id }); });
     const end = e => {
       if (e.pointerId !== drag?.id) return;
       // 點刻字就掃到那一段；緊急段不給點，避免誤觸
@@ -860,6 +869,7 @@ export function createControls({ vehicle = {}, simple = false, pedals = false, r
       drag.moved = true;
       move(l.id, settle(l, clamp(drag.from + at(e), 0, last)));
     });
+    drags.push(keep => { if (drag && !keep.has(drag.id)) end({ pointerId: drag.id }); });
     const end = e => {
       if (e.pointerId !== drag?.id) return;
       const i = e.type === 'pointerup' && !drag.moved ? clamp(Math.round(at(e)), 0, last) : null;
@@ -1078,7 +1088,7 @@ export function createControls({ vehicle = {}, simple = false, pedals = false, r
         root.dataset.pedals = '';
         foot.append(bar);
         const [brake, horn, go] = [buildPedal('brake', '↓'), buildPedal('horn', t('space')), buildPedal('go', '↑')];
-        if (sleigh) { root.dataset.reins = ''; reins = createReins(go, brake, grab); root.append(horn, reins.el, foot, toastEl); }
+        if (sleigh) { root.dataset.reins = ''; reins = createReins(go, brake, grab); root.append(horn, reins.el, foot, toastEl); drags.push(keep => { if (!keep.has(reins.id)) reins.drop(); }); }
         else root.append(brake, horn, go, foot, toastEl);
       } else {
         dock = { l: el('div', 'dc-dock dc-l'), r: el('div', 'dc-dock dc-r') };
@@ -1100,6 +1110,7 @@ export function createControls({ vehicle = {}, simple = false, pedals = false, r
       return root;
     },
     attach,
+    lift,
     // 駕駛室搭好之後給：DriveCab（hands() 列出那幾支把手的樣子）
     fitCab,
     // 現在的視角看不看得到駕駛台
@@ -1128,6 +1139,8 @@ export function createControls({ vehicle = {}, simple = false, pedals = false, r
     // 每格呼叫：決定哪些鈕要出現
     update(next) {
       snap = next;
+      // 真車鳴笛頂多幾秒。一直沒放的多半是漏收了放開，別讓它響個不停
+      if (!input.horn) tooting = 0; else if ((tooting ||= performance.now()) < performance.now() - 15000) for (const s of [...holds.horn]) hold('horn', false, s);
       if (pedals) treadle();
       if (!real) wipe();
       grip = slipping(next);

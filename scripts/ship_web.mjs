@@ -317,10 +317,24 @@ try {
   const tunnelRows = spawnSync('node', [path.join(wt, 'scripts', 'verify_ride_tunnel_rows.mjs')], { cwd:wt, encoding:'utf8' });
   process.stdout.write(tunnelRows.stdout || ''); process.stderr.write(tunnelRows.stderr || '');
   if (tunnelRows.status !== 0) fail('列車視角的隧道高度跟線形對不上，車開到那裡車窗會停住（單獨重跑：node scripts/verify_ride_tunnel_rows.mjs）');
+  // 地下段的隧道斷面跟著旁邊的股道開，接點漏一段就會有牆橫在鋼軌上，或月台頭尾看得到天空
+  const tunnelWalls = spawnSync('node', ['--no-warnings', path.join(wt, 'scripts', 'check_ride_tunnel_walls.mjs')], { cwd:wt, encoding:'utf8' });
+  process.stdout.write(tunnelWalls.stdout || ''); process.stderr.write(tunnelWalls.stderr || '');
+  if (tunnelWalls.status !== 0) fail('列車視角的地下段有牆擋在軌道上，或月台頭尾沒有封起來（單獨重跑：node scripts/check_ride_tunnel_walls.mjs）');
+  // 車包只帶自己那條線的隧道口；別條線的接不到，直通車開過去就看到隧道像管子浮在半空
+  const throughPortals = spawnSync('node', ['--no-warnings', path.join(wt, 'scripts', 'check_ride_through_portals.mjs')], { cwd:wt, encoding:'utf8' });
+  process.stdout.write(throughPortals.stdout || ''); process.stderr.write(throughPortals.stderr || '');
+  if (throughPortals.status !== 0) fail('直通車開進別條線會少掉隧道口與山體（修法：node scripts/patch_ride_ports.mjs --write；單獨重跑：node scripts/check_ride_through_portals.mjs）');
   // 到月台坐坐：車門開哪一側由車窗那邊決定，月台擺哪一側在站的平面檔，兩邊分開改，各自的檢查都過，合在一起車門會開在沒有月台的那一側
   const seatSides = spawnSync('node', [path.join(wt, 'scripts', 'verify_ride_seat_sides.mjs')], { cwd:wt, encoding:'utf8' });
   process.stdout.write(seatSides.stdout || ''); process.stderr.write(seatSides.stderr || '');
   if (seatSides.status !== 0) fail('到月台坐坐（台鐵）有方向的車門開在沒有月台的那一側，或車配到別座月台（單獨重跑：node scripts/verify_ride_seat_sides.mjs）');
+  // 車走錯股道，畫面上照樣開得順，只有跟派車表或月台別對照才看得出來
+  for (const [file, what] of [['check_ride_main_tracks.mjs', '台鐵列車視角走的股道跟地圖派車對不上'], ['check_beitou_arrival.mjs', '北投區間車沒有進第 3 月台，或進站時跳股']]) {
+    const r = spawnSync('node', ['--no-warnings', path.join(wt, 'scripts', file)], { cwd:wt, encoding:'utf8' });
+    process.stdout.write(r.stdout || ''); process.stderr.write(r.stderr || '');
+    if (r.status !== 0) fail(`${what}（單獨重跑：node scripts/${file}）`);
+  }
   // 開列車靠車包裡的幾個接點接手駕駛；車包重做後少一個，車就開不動
   const driveHooks = spawnSync('node', [path.join(wt, 'scripts', 'check_drive_hooks.mjs')], { cwd:wt, encoding:'utf8' });
   process.stdout.write(driveHooks.stdout || driveHooks.stderr || '');
@@ -353,13 +367,16 @@ try {
   process.stdout.write(driveHalts.stdout || ''); process.stderr.write(driveHalts.stderr || '');
   if (driveHalts.status !== 0) fail('開列車有車停在它平常不停的站（單獨重跑：node scripts/check_drive_halts.mjs）');
   // 「下載整條線」照檔案內容核對，清單沒跟上就下載失敗；漏了檔則是沒網路時開不起來，連著線看不出來
-  for (const args of [['build_line_offline.mjs', '--check'], ['check_drive_offline.mjs']]) {
+  for (const args of [['build_line_offline.mjs', '--check'], ['check_line_store.mjs'], ['check_drive_offline.mjs']]) {
     const lineOffline = spawnSync('node', [path.join(wt, 'scripts', args[0]), ...args.slice(1)], { cwd:wt, encoding:'utf8' });
     process.stdout.write(lineOffline.stdout || ''); process.stderr.write(lineOffline.stderr || '');
     if (lineOffline.status !== 0) fail(`開列車的「下載整條線」未過（單獨重跑：node scripts/${args.join(' ')}）`);
   }
   // 機車頭選了哪種客車、幾節，車外要照著畫；遊戲手把放著沒碰，不能把拉好的把手帶走
-  for (const [file, what] of [['check_drive_coaches.mjs', '開列車有機車頭的車外畫的不是選的客車'], ['check_drive_pad.mjs', '開列車的遊戲手把放著沒碰也會搶走把手']]) {
+  for (const [file, what] of [['check_drive_coaches.mjs', '開列車有機車頭的車外畫的不是選的客車'], ['check_drive_next_signal.mjs', '開列車的前方號誌沒通過就換了一架，或換的時候沒交代'], ['check_drive_pad.mjs', '開列車的遊戲手把放著沒碰也會搶走把手'],
+    ['check_drive_touch.mjs', '開列車的手指放開了還當成按著，鳴笛會一直響'], ['check_ride_speaker.mjs', '月台、列車視角或開列車會停掉使用者正在聽的音樂'],
+    ['check_drive_dwell.mjs', '開列車自己挑路線時，中途站等太久才開得了車'], ['check_drive_meet_doors.mjs', '開列車等會車時，旁邊停靠的車不開門'], ['check_ride_night_towers.mjs', '列車視角晚上的高樓整棟發白'],
+    ['check_drive_lights.mjs', '開列車的車燈鈕按了，車窗外沒有跟著變'], ['check_drive_roomy.mjs', '開列車照平常的速度開，被說太早到']]) {
     const r = spawnSync('node', ['--no-warnings', path.join(wt, 'scripts', file)], { cwd:wt, encoding:'utf8' });
     process.stdout.write(r.stdout || ''); process.stderr.write(r.stderr || '');
     if (r.status !== 0) fail(`${what}（單獨重跑：node scripts/${file}）`);

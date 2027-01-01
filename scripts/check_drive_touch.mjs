@@ -32,7 +32,7 @@ const touch = (type, target, x, y, id = 0) => deliver(target, new Base(type, { c
 const pointer = (type, target, id, more) => deliver(target, new Base(type, { pointerId: id, pointerType: 'touch', clientX: 5, clientY: 5, cancelable: true, ...more }), true);
 const count = (target, type) => target.heard.filter((t) => t === type).length;
 
-const { presses, taps, numb } = await import('../drive/ui/touch.js');
+const { presses, taps, numb, strays } = await import('../drive/ui/touch.js');
 presses(); taps();
 
 // 平常：瀏覽器先送 pointerdown 再送 touchstart
@@ -66,6 +66,18 @@ presses(); taps();
   pointer('pointerdown', button, 2); pointer('pointerup', button, 2); now += 5000; pointer('contextmenu', button, 1); must(healed === 2, '好過之後又卡住，要能再救一次');
   start()(); now += 5000; pointer('pointerdown', button, 2); now += 5000; pointer('click', button, 1); must(healed === 2, '這一趟結束就不再管'); }
 
+// 漏說放開的手指：剩下的手指都離開了就放掉；真的還按著的、剛按下的不能放
+{ const nap = () => new Promise((r) => setTimeout(r, 90)), kept = [], off = strays((keep) => kept.push([...keep]));
+  const held = (type, touches, changed) => deliver(node(true), new Base(type, { touches: Array(touches).fill(0), changedTouches: Array.from({ length: changed }, () => ({ identifier: 99, clientX: 0, clientY: 0 })) }), true);
+  pointer('pointerdown', node(true), 41); held('touchstart', 1, 1);
+  must(kept.at(-1)?.join() === '41', `剛按下的不能放掉：${JSON.stringify(kept)}`);
+  pointer('pointerdown', node(true), 42); held('touchstart', 2, 1); must(kept.length === 1, '兩根手指都還按著，不該放');
+  held('touchend', 1, 1); await nap(); must(kept.length === 1, '還有一根按著，不該放');
+  held('touchend', 0, 1); pointer('pointerdown', node(true), 43); held('touchstart', 1, 1); await nap();
+  must(kept.at(-1)?.join() === '43' && !kept.at(-1).includes(41), `都離開後要放掉舊的、留下剛按的：${JSON.stringify(kept)}`);
+  pointer('pointerdown', node(true), 44); held('touchstart', 1, 1); must(kept.at(-1).join() === '44', '沒收到放開的那一根，下一次按下時要放掉');
+  held('touchend', 0, 1); await nap(); must(!kept.at(-1).length, '全部離開就全部放掉'); off(); }
+
 for (const e of errors) console.log('✗ ' + e);
-console.log(errors.length ? `${errors.length} 項不對` : '開列車的手指：平常、補按下、兩隻手、捲動、重新載入都對');
+console.log(errors.length ? `${errors.length} 項不對` : '開列車的手指：平常、補按下、兩隻手、捲動、重新載入、漏收放開都對');
 process.exit(errors.length ? 1 : 0);

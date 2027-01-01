@@ -23,8 +23,20 @@
     dress(lamp.parent);
     pair();
     junctions(trip);
-    return light.apply(this, arguments);
+    return light.apply(this, arguments) || shine(lamp, eye, tangent, exposure, state);
   };
+
+  // 車頭燈：0 關、1 近光、2 遠光。近光就是車包原本的亮度；回 true 表示已經排好，車包不用再算
+  let beam = 1, dim = 0, far = null;
+  function shine(lamp, eye, tangent, {exposure}, {night}) {
+    far ??= lamp.distance;
+    dim = 29*exposure + 15*night*(1 - exposure);
+    lamp.distance = beam === 2 ? far*3 : far;
+    if (beam === 1) return false;
+    lamp.position.copy(eye.position).addScaledVector(tangent, beam ? 15 : 6);
+    lamp.intensity = beam ? dim*3.2 : 0;
+    return true;
+  }
 
   // 雨、水面、雲與玻璃上的水共用天空材質的 clock；路上的車另外傳秒數
   function dress(scene) {
@@ -187,6 +199,10 @@
     for (const t of others.G?.trains ?? []) if (plain(t.n) === plain(no)) shift(t, late);
   }
 
+  // 停靠的車關門了沒：true 在關門、false 還不能走、null 不開門、沒有就照班表（passing/doors.mjs）
+  let shuts = new Map();
+  others.gate = t => shuts.get(plain(t.n));
+
   // ── 沿線號誌機 ──────────────────────────────────────
   // 遊戲只給車頭前方的，由近到遠。本車過了的照車窗頁原本的，車身還在後面就是紅的
   const LAMP = {green:'G', yellow:'Y', double:'Y', red:'R'}, board = w.RideSignals?.state;
@@ -258,8 +274,9 @@
   // 被系統停掉就叫醒；狀態寫著在跑、時鐘卻不動，是喇叭那頭斷了，停一下再走會重新接上
   let clock = 0, checked = 0;
   function wake() {
-    w.sound90?.unlock?.();
     const at = lanes?.cars.context, now = performance.now();
+    w.parent.RailSpeaker?.yield(at);
+    w.sound90?.unlock?.();
     if (!at) return;
     if (at.state !== 'running') at.resume().catch(() => {});
     else if (now - checked > 900) {
@@ -270,6 +287,9 @@
   }
 
   w.DriveScene = {
+    // 換車燈。回傳現在外面看不看得出來：白天在地面上燈開著也照不出東西
+    lights(level) { beam = level; return dim > 4; },
+    get beam() { return beam; },
     /** 整列幾公尺，由遊戲給。平交道等整列過完才放行（modules/street） */
     long: 0,
     /** 離停車點幾公尺以內月台門照開 */
@@ -308,6 +328,7 @@
     },
     /** 每格一次。list：遊戲的號誌；sec：遊戲時刻，沒給就從上次對時自己走；trains：線上其他列車與各晚幾秒 */
     signal(list, sec, trains = []) {
+      shuts = new Map(trains.map(x => [plain(x.no), x.shut]));
       signals = list;
       if (sec !== undefined) { hour = sec; told = true; }
       for (const x of trains) if (x.late) delay(x);

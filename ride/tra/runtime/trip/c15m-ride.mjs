@@ -5,6 +5,7 @@ import {around,dress,lay} from './joint.mjs'
 import {createConvoy} from '../fleet/convoy.mjs'
 import {bore} from '../fleet/lanes.mjs'
 import {stockOf,salonOf} from './stock.mjs'
+import {ports} from './ports.mjs'
 
 const raf=()=>new Promise(resolve=>requestAnimationFrame(resolve))
 async function local(path,prefix){
@@ -109,7 +110,8 @@ function runtime(model,q,done,fail,feed,road,pathOf){
    local('physical/'+id+'.js','window.railPhysical='),
    !P&&initialBook?initialBook:bookOf(id),
    curve(id),
-   !window.house90Data?null:!P&&q.get('line')===id?{...window.house90Data}:local('modules/houses/data/r/'+id+'.js','globalThis.house90Data=')
+   !window.house90Data?null:!P&&q.get('line')===id?{...window.house90Data}:local('modules/houses/data/r/'+id+'.js','globalThis.house90Data='),
+   id.slice(0,-2)===entry.line.slice(0,-2)?null:ports(entry.line,local)
   ])
   if(physical.id!==id||!Array.isArray(path)||!book)throw Error('缺少線路 '+id)
   initialBook=null

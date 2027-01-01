@@ -42,6 +42,9 @@ station('tymc-A-b', 'A17', { ...face(1, 'island'), w: 7.1 });
 station('mrt-O_LUZHOU-b', 'O54', face(-1, 'island'));
 // 北投全程車停第 2 面，從北投始發往大安的班次在第 3 面。
 station('mrt-R-b', 'R22', face('new URLSearchParams(location.search).get("beitouStart")==="1"?1:-1', 'island'));
+// 開到北投為止的區間車停第 3 月台，島式月台在左。全程車停第 1 月台的側式月台。
+const arrive = (yes, no) => 'new URLSearchParams(location.search).get("beitouEnd")==="1"?' + yes + ':' + no;
+station('mrt-R-a', 'R22', { side: -1, w: arrive(8.84, 3.07), layout: arrive('"island"', 'null'), sideSource: '"survey"' });
 // 新北投支線來回都停第 4 月台，回程朝另一邊走，月台在左。
 station('mrt-R_XBT-b', 'R22', { side: -1, w: 3.72, sideSource: '"survey"' });
 // 徐匯中學的車門、景安的車身端角在彎道會掃到原本月台邊緣。

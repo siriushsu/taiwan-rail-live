@@ -84,7 +84,7 @@ export function createSteps() {
     if (cue <= 0) return hold('brake', 'brake', left, 'brake', { ring: 0, tone: 'warn' });
     if (cue < READY) return hold('brake', 'ready', { station }, climb ? 'go' : 'brake', { ring: cue / READY, ...(climb && { key: 'step.readyGo' }) });
     // 加速、滑行輪流：開到速度就放手，慢下來再補。上坡滑不動，就一直加速
-    const { kmh, top, share, low, full, paced, k, early, free } = pacing(snap), d = far(Math.max(0, toStop)), at = { station, d, k }, sec = (snap.dt || 0) / Math.max(1, snap.scale || 1);
+    const { kmh, top, share, low, full, paced, k, early, ample, lid, free } = pacing(snap), d = far(Math.max(0, toStop)), at = { station, d, k }, sec = (snap.dt || 0) / Math.max(1, snap.scale || 1);
     if (Math.abs(snap.v) < 4 && share < low) { rolling = false; return hold('go', 'go', { station }, 'go'); }   // 剛起步。本來就該開這麼慢的（林鐵）不算
     // 上手早一點就放：放開之後還會再快一點。快到站了就一路滑進去；上坡滑不久，太快才放，慢下來一截再按
     const ripe = own ? Math.max(low + 0.03, Math.min(full, 1 - (2 + 2 * Math.max(0, snap.a)) / top)) : full, home = cue < ROLL && snap.grade < STEEP, lower = /curve|signal|code/.test(safety.targetKind) && (safety.brakeIn ?? Infinity) < SLOWER && kmh > safety.targetKmh + (rolling ? -3 : own ? 0 : 2);
@@ -96,7 +96,9 @@ export function createSteps() {
     if (snap.taking) return rolling ? say('run', 'takeRoll', {}) : hold('go', 'take', {}, 'go');   // 剛換手，車子還照原來的速度跑
     const held = safety.heldKmh;
     if (held > 0 && held < snap.limit.now - 5 && share > low && !paced) return rolling ? say('run', 'held', { k: Math.round(held / 5) * 5 }) : hold('run', 'heldGo', { k: Math.round(held / 5) * 5 }, 'go');
-    const pass = leg.stops ? '' : 'Pass', rest = rolling || slow < READY, mild = rest ? early : paced && kmh < k + 1;
+    const pass = leg.stops ? '' : 'Pass', easy = /^roomy/.test(shown?.id);
+    if (ample && !lower && !home && share >= (easy ? low : 1) && lid < (easy ? full : full - 0.04)) return say('run', `roomy${pass}`, at);   // 時刻表很鬆：開得到剛好準點的車速以後，快慢都隨他
+    const rest = rolling || slow < READY, mild = rest ? early : paced && kmh < k + 1;
     kept += sec;
     if (mild !== soft && (kept > SAME || rest !== /^(coast|early)/.test(shown?.id))) { soft = mild; kept = 0; }
     const warn = soft && notice.allow(snap, shown?.id === 'early' + pass, since);

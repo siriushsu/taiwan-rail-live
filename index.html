@@ -3190,6 +3190,8 @@
     line-height: 1.5; color: var(--navy); border: 1px solid var(--line); border-radius: 999px; white-space: nowrap; flex: none;
   }
   #searchDrop .tr-meta { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  #searchDrop .tr-meta.has-model { white-space: normal; overflow-wrap: anywhere; line-height: 1.5; }
+  #searchDrop .tr-model { display: block; font-weight: 700; color: var(--ink-strong); }
   #searchDrop .ldots { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; flex: none; }
   #searchDrop .ldots .dot { width: 8px; height: 8px; border-radius: 50%; }
   #searchDrop .stn-count { color: var(--faint); font-size: calc(11px * var(--uis)); padding: 8px 0 2px; }
@@ -5681,7 +5683,7 @@ const RIDE_DROVE = /[?&]from=drive\b/.test(location.search);
 const RIDE_PIC = RIDE_LINK && (function () { try { var r = JSON.parse(sessionStorage.getItem('railisland.relief')); sessionStorage.removeItem('railisland.relief'); return r && Date.now() - r.at < 60000 ? r : null; } catch (e) { return null; } })();
 if (RIDE_LINK) { rideCover('軌島', RIDE_PIC); setTimeout(function () { document.documentElement.classList.remove('ride-cover'); }, 20000); }
 // App 的車站面板直接開月台：沒有地圖可回，離開就通知 App
-if (RIDE_LITE && RIDE_RELAY.home.app) document.write('<script src="./ride/app/platform/app.js"><\/script>');
+if (RIDE_LITE && RIDE_RELAY.home.app) document.write('<script src="./ride/app/speaker.js"><\/script><script src="./ride/app/platform/app.js"><\/script>');
 </script>
 <link rel="stylesheet" href="./rail-3d.css">
 <link rel="stylesheet" href="./rail-platform.css">
@@ -6497,20 +6499,31 @@ const takeEarlyMore = (() => {
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
-        <li data-cl-of="drivesync0102"><span class="d">1/2</span><span>開列車：環島接力和一直開開到哪裡、自由模式的最佳紀錄、追回誤點的累計，也會跟著帳號走，換手機或電腦可以接著開。以前的紀錄會自動補上。需要軌島通行證。</span></li>
-        <li data-cl-of="metroportal0102"><span class="d">1/2</span><span>開列車：快出隧道時車會停住不動，已經修好。會發生在淡水信義線民權西路往圓山、機捷環北往興南。</span></li>
-        <li data-cl-of="driveiphone0101"><span class="d">1/1</span><span>開列車和列車視角在 iPhone 上更順了，進出站比較不會卡。也修好開到一半畫面整個停住的問題。畫質沒有變。</span></li>
-        <li data-cl-of="sugarhuwei0101"><span class="d">1/1</span><span>虎尾運甘蔗的台糖五分車也可以開了。開列車選虎尾線，拉著四十節蔗車慢慢開；列車視角的推薦路段裡也能坐進駕駛室看。這條線不載客，台糖沒有公布時刻，車是示意。</span></li>
-        <li data-cl-of="sugarsuantou0101"><span class="d">1/1</span><span>蒜頭的台糖五分車也可以坐、可以開了。從糖廠出發，一路開進故宮南院。例假日有班次時，在地圖點車就能上車；開列車平日也能開。車站和棚架的高度是推估的。</span></li>
-        <li data-cl-of="sugarxinying1231"><span class="d">1/1</span><span>烏樹林和新營的台糖五分車也可以坐、可以開了。新營跑的是只有一節的木造老客車「勝利號」。例假日有班次時，在地圖點車就能上車；開列車平日也能開。沿線房子的高度是推估的。</span></li>
-        <li data-cl-of="platformfloor0101"><span class="d">1/1</span><span>「到月台坐坐」的捷運台北車站，板南線月台地上不再有沒有柱子的黑影，出口 M7 的牌子也改成正確的「中山北路」。月台和大廳是照哪些圖量的，也寫進資料來源了。</span></li>
-        <li data-cl-of="crowdmap1231"><span class="d">1/1</span><span>北捷、機捷的車，在地圖上就看得到每節車廂擠不擠。點北捷車站，看得到平常哪個時段人最多。不想看都能關。</span></li>
+        <li data-cl-of="drivehorn0102"><span class="d">1/2</span><span>開列車：鳴笛不會再停不下來，按鈕也不會按了沒反應。萬一畫面停住，可以從原地接著開。</span></li>
+        <li data-cl-of="yourmusic0102"><span class="d">1/2</span><span>在車上、月台或開列車時聽自己的音樂，拖曳畫面不會再把音樂停掉。</span></li>
+        <li data-cl-of="drivewait0102"><span class="d">1/2</span><span>開列車：自己挑路線時，中途站不再等好幾分鐘；等會車時，旁邊停靠的車也會開關門。照平常的速度開，不再被說太早到。</span></li>
+        <li data-cl-of="drivecab0102"><span class="d">1/2</span><span>開列車：車燈可以真的關掉，也能切近光、遠光；選好真實班次後還能改成自由練習；通過號誌後會寫明是「下一架」的距離。</span></li>
+        <li data-cl-of="trackplatform0102"><span class="d">1/2</span><span>往北停五堵、百福的車會走對股道停靠月台，樹林、新營、蘇澳新也一起修正。開到北投為止的淡水信義線列車，會直接進第 3 月台，不再跳過去。</span></li>
+        <li data-cl-of="ridetunnel0102"><span class="d">1/2</span><span>列車視角與開列車：台北、台南、高雄的地下段不再有牆擋在鐵軌上；從一條線開進另一條線時，隧道口和上方的山不會再不見。</span></li>
+        <li data-cl-of="ridenight0102"><span class="d">1/2</span><span>夜裡坐車，遠處的大樓和廠房不再整棟發白閃爍，改成一扇扇亮著的窗。</span></li>
+        <li data-cl-of="puyumadoor0102"><span class="d">1/2</span><span>普悠瑪的開關門聲換成普悠瑪車上錄到的提示音，太魯閣與 EMU3000 也一起換。太魯閣駕駛室前窗中間的兩根柱子拿掉了。</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
       <details class="foot-more">
         <summary>完整更新歷史（依主題分類）</summary>
         <ul class="foot-list">
+        <li data-cl="drivehorn0102"><span class="d">1/2</span><span>開列車：鳴笛不會再停不下來，按鈕也不會按了沒反應。萬一畫面停住，可以從原地接著開。</span></li>
+        <li data-cl="yourmusic0102"><span class="d">1/2</span><span>在車上、月台或開列車時聽自己的音樂，拖曳畫面不會再把音樂停掉。</span></li>
+        <li data-cl="drivewait0102"><span class="d">1/2</span><span>開列車：自己挑路線時，中途站不再等好幾分鐘；等會車時，旁邊停靠的車也會開關門。照平常的速度開，不再被說太早到。</span></li>
+        <li data-cl="drivecab0102"><span class="d">1/2</span><span>開列車：車燈可以真的關掉，也能切近光、遠光；選好真實班次後還能改成自由練習；通過號誌後會寫明是「下一架」的距離。</span></li>
+        <li data-cl="trackplatform0102"><span class="d">1/2</span><span>往北停五堵、百福的車會走對股道停靠月台，樹林、新營、蘇澳新也一起修正。開到北投為止的淡水信義線列車，會直接進第 3 月台，不再跳過去。</span></li>
+        <li data-cl="ridetunnel0102"><span class="d">1/2</span><span>列車視角與開列車：台北、台南、高雄的地下段不再有牆擋在鐵軌上；從一條線開進另一條線時，隧道口和上方的山不會再不見。</span></li>
+        <li data-cl="ridenight0102"><span class="d">1/2</span><span>夜裡坐車，遠處的大樓和廠房不再整棟發白閃爍，改成一扇扇亮著的窗。</span></li>
+        <li data-cl="puyumadoor0102"><span class="d">1/2</span><span>普悠瑪的開關門聲換成普悠瑪車上錄到的提示音，太魯閣與 EMU3000 也一起換。太魯閣駕駛室前窗中間的兩根柱子拿掉了。</span></li>
+        <li data-cl="boardroute0101"><span class="d">1/2</span><span>捷運看板再打開時，看得到上次選的路線和方向了。「到月台坐坐」在民權西路轉乘，也看得出中和新蘆線往蘆洲和迴龍的車都能搭。</span></li>
+        <li data-cl="trainmodels0101"><span class="d">1/2</span><span>搜尋 EMU800 這類車型時，車次旁會列出推估的車型。點進去看介紹，也不會再講成別款車。</span></li>
+        <li data-cl="drivefix0101"><span class="d">1/2</span><span>修好在 iPhone 把平溪線刪掉再重新下載，沒網路時卻打不開的問題。開虎尾線時，選車就能看見機車拉著四十節蔗車，去程空車、回程滿載。</span></li>
         <li data-cl="drivesync0102"><span class="d">1/2</span><span>開列車：環島接力和一直開開到哪裡、自由模式的最佳紀錄、追回誤點的累計，也會跟著帳號走，換手機或電腦可以接著開。以前的紀錄會自動補上。需要軌島通行證。</span></li>
         <li data-cl="metroportal0102"><span class="d">1/2</span><span>開列車：快出隧道時車會停住不動，已經修好。會發生在淡水信義線民權西路往圓山、機捷環北往興南。</span></li>
         <li data-cl="driveiphone0101"><span class="d">1/1</span><span>開列車和列車視角在 iPhone 上更順了，進出站比較不會卡。也修好開到一半畫面整個停住的問題。畫質沒有變。</span></li>
@@ -8739,7 +8752,7 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1225a：護照的巡軌島民稱號、路線完乘寫出還差哪一段；海風號改認冬季車次；列車視角車外視角補三款、林鐵與雪橇進場先對時；手機記憶體不夠時列車視角改用只載一個系統的頁面；列車視角的海風號與山嵐號、捷運與輕軌停車點；地景地圖臺中重蓋；列車視角沿線街景第四輪。
 // v1231k：台鐵 63 站站外場線、捷運輕軌高鐵林鐵機廠場線、新北投與淡海月台、倒車提示、中和新蘆線假日末班（TDX 12-31 版）。
 // v1231l：月台與搭車修正（終點站與跳站能下車、點站名下車、月台轉乘、入口）、任務清單排版。
-const BUILD = 'v0102b';
+const BUILD = 'v0102c';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好
@@ -27398,7 +27411,9 @@ function renderTrainCard(tr) {
     `${stationName(first.name, tr.sys)} ${fmtHM(first.depSec % 86400)} → ${stationName(last.name, tr.sys)} ${fmtHM(last.arrSec % 86400)}`;
   let html = '';
   if (it.special) html += `<b class="tn">${escHtml(it.named ? i18nContentData('namedTrains', it.named, 'name') : t(it.special.name))}</b>　`;
-  if (it.desc) html += escHtml(it.named ? i18nContentData('namedTrains', it.named, 'story')
+  // 區間車家族的故事以 EMU900 為例，不能當成這班車的配車介紹。
+  if (it.model) html += escHtml(t(TYPE_DESC[tr.typeName]));
+  else if (it.desc) html += escHtml(it.named ? i18nContentData('namedTrains', it.named, 'story')
     : it.stock ? i18nContentData('rollingStock', it.stock, 'story') : t(it.desc));
   if (it.fact) html += `<span class="fact">${escHtml(it.stock ? i18nContentData('rollingStock', it.stock, 'facts', it.factIndex) : t(it.fact))}</span>`;
   if (it.model) html += `<span class="fact">${escHtml(t('車型依臺灣鐵道維基館的編組運用表（{date} 起）推估，實際以當日調度為準。', { date: state.special.commuterStock.asOf }))}</span>`;
@@ -41369,11 +41384,12 @@ function searchTypeMatch(q) {
   const nq = searchTypeNorm(q);
   if (nq.length < 2) return out;                       // 1 字太寬(「自」會掃到整片),比照 searchNamedMatch
   const sys = state.systems.find(s => s.id === 'tra_sched');
+  const model = nq.match(/^(?:emu)?([5-9]00)$/)?.[1];
+  out.modelUnavailable = !!model && (!sys?.data?.trains || !state.special?.commuterStock?.groups?.length);
   if (!sys || !sys.data || !sys.data.trains) return out;
   const stocks = ((state.special && state.special.rollingStock) || []).filter(r =>
     [r.name, r.id].concat(r.carNames || []).some(v => searchTypeNorm(v).includes(nq)));
   const stockIds = new Set(stocks.map(r => r.id));
-  const model = (nq.match(/^(?:emu)?(\d{3})$/) || [])[1];
   const now = state.simSec;
   const hits = [];
   for (const tr of sys.data.trains) {
@@ -41382,16 +41398,19 @@ function searchTypeMatch(q) {
     const sp = specialOf(tr);
     const stock = sp && sp.stock;
     // 'EMU500／800' → ['500', '800']
-    const est = !!model && !!estimatedCommuterModel(tr)?.replace('EMU', '').split('／').includes(model);
+    const candidate = model && !out.modelUnavailable && estimatedCommuterModel(tr);
+    const est = candidate && candidate.replace('EMU', '').split('／').includes(model);
     if (!est && !(stock && stockIds.has(stock.id)) && !searchTypeNorm(tr.typeName).includes(nq)) continue;
     const dep = tr.stops[0].depSec, arr = tr.stops[tr.stops.length - 1].arrSec;
     // 0=在途 1=待發 2=今天已抵達;同組內在途／待發依發車時刻由早到晚,已抵達的反過來(剛跑完的先)
     const rank = (dep <= now && now <= arr) ? 0 : (dep > now ? 1 : 2);
-    hits.push({ tr, sys, _r: rank, _d: dep, est });
+    hits.push({ tr, sys, _r: rank, _d: dep, model: est ? candidate : null });
   }
-  hits.sort((a, b) => (a._r - b._r) || (a._r === 2 ? b._d - a._d : a._d - b._d));
+  // 只在查車型且行駛狀態相同時，把只有一種候選的車放在多種候選之前。
+  const multiple = o => o.model?.includes('／') ? 1 : 0;
+  hits.sort((a, b) => (a._r - b._r) || (multiple(a) - multiple(b)) || (a._r === 2 ? b._d - a._d : a._d - b._d));
   out.stocks = stocks; out.total = hits.length; out.trs = hits.slice(0, SEARCH_TYPE_ROWS);
-  if (out.trs.some(o => o.est)) out.estimatedSince = state.special.commuterStock.asOf;
+  if (out.trs.some(o => o.model)) out.estimatedSince = state.special.commuterStock.asOf;
   return out;
 }
 // 車型介紹卡(issue #48):rollingStock 的 story 原本只有「點地圖上正在跑的那台車」才看得到,
@@ -41608,6 +41627,13 @@ function renderSearchDrop(opts) {
   if (!inp || !drop) return;
   state._namedIntro = state._cancelIntro = null;
   const q = inp.value;
+  // 開機先收輸入，等班表、車型與起始群組都就緒，i18nRefreshDynamic 會重畫仍開著的下拉。
+  // 太早查詢也會把空的車站索引快取起來。
+  if (!state.ready) {
+    drop.innerHTML = `<div class="empty" role="status">${escHtml(state._searchLoadFailed
+      ? t('網路連線失敗，請稍後再試') : t('正在載入車站和列車資料…'))}</div>`;
+    openSearchDrop(); return;
+  }
   // 公車那一區自己 debounce 打 Worker;keepBus 代表這一輪是「公車結果回來了」觸發的重繪,
   // 不可以再排一次查詢,否則兩者互相觸發變成無限迴圈。
   if (!keepBus) { state._searchBus = null; scheduleBusSearch(q); }
@@ -41659,16 +41685,21 @@ function renderSearchDrop(opts) {
       const spd = specialOf(tr), named = o.named || (spd && spd.named), sp = named || SPECIAL_TRAINS[String(tr.train)];
       const kind = tr.loop ? trainDisplayKind(tr)
         : `${sp ? (named ? i18nContentData('namedTrains', named, 'name') : t(sp.name)) + '・' : ''}${trainTypeName(tr.typeName)}`;
+      // 純數字也可能命中車次號，只有靠推估車型命中的列才加註，保留完整候選與起訖站。
+      const route = escHtml(stationName(a, tr.sys)) + '→' + escHtml(stationName(b, tr.sys));
       return `<div class="row tr-row" data-ti="${i}"><span class="nm">${escHtml(trainDisplayNo(tr))}</span>`
         + `<span class="sys-chip">${escHtml(tr.loop ? t('虛構專列') : t(o.sys.label))}</span>`
         + (tr._cancelled ? `<span class="sys-chip">${escHtml(t('停駛'))}</span>` : '')
-        + `<span class="tr-meta">${escHtml(kind)}　${escHtml(stationName(a, tr.sys))}→${escHtml(stationName(b, tr.sys))}</span></div>`;
+        + (o.model ? `<span class="tr-meta has-model"><span class="tr-model">${escHtml(commuterKindText(tr, o))}</span>${route}</span></div>`
+          : `<span class="tr-meta">${escHtml(kind)}　${route}</span></div>`);
     }).join('');
   }
   if (typed.total > typed.trs.length)
     html += `<div class="stn-count">${escHtml(t('共 {n} 班符合，正在跑的排前面', { n: i18nNumber(typed.total) }, typed.total))}</div>`;
   if (typed.estimatedSince)
     html += `<div class="stn-count sd-note">${escHtml(t('車型依臺灣鐵道維基館的編組運用表（{date} 起）推估，實際以當日調度為準。', { date: typed.estimatedSince }))}</div>`;
+  if (typed.modelUnavailable)
+    html += `<div class="empty model-unavailable" role="status">${escHtml(t('暫時無法取得區間車車型資料，請稍後再試。'))}</div>`;
   if (stnShown.length) {
     if (trs.length) html += `<div class="sd-sec">${escHtml(t('車站'))}</div>`;
     html += stnShown.map((e, i) => {
@@ -41721,7 +41752,7 @@ function renderSearchDrop(opts) {
       + `<span class="tr-meta">${escHtml(stationName(r.stations[0].name, r.sysId))} ↔ ${escHtml(stationName(r.stations.at(-1).name, r.sysId))}</span></div>`).join('');
   }
   // 設計 3h 的空結果文案:只講「查無」對使用者沒有下一步,補一句最常見的原因(誠實線的講法,不保證)
-  if (!trs.length && !stnShown.length && !named.infos.length && !typed.stocks.length && !(bus && bus.rows.length)
+  if (!typed.modelUnavailable && !trs.length && !stnShown.length && !named.infos.length && !typed.stocks.length && !(bus && bus.rows.length)
     && !where.places.length && !where.cities.length && !where.routes.length)
     html = `<div class="empty">${escHtml(t('查無車站、車次或列車'))}<span class="sd-tip">${escHtml(t('找不到就檢查一下車次是不是今天的班次——停駛或加班車不一定在時刻表裡。'))}</span></div>`;
   drop.innerHTML = html;
@@ -43258,10 +43289,14 @@ function renderBoard() {
   const el = document.getElementById('board'), st = state.boardStation;
   const preserveScroll = !el.hidden && st && el._stnKey === st.name + '|' + st.sys;
   const scrollTop = el.scrollTop;
+  // 夜間看板的方向列:同一站自動重繪時留在使用者滑到的地方。_stnKey 只有國鐵看板會記,捷運要另外記。
+  const nightStn = st ? st.name + '|' + st.sys : '';
+  const nightLeft = !el.hidden && el._nightStn === nightStn ? el.querySelector('.night-directions')?.scrollLeft : undefined;
+  el._nightStn = nightStn;
   const refocus = boardHoldFocus(el); // 整張換掉:鍵盤焦點等公車區、夜間看板都畫回來之後才放回
   renderBoardBody();
   boardRouteBackMount(el);
-  window.RailNightBoard?.decorate(el, () => state.simSec, t('下一班'));
+  window.RailNightBoard?.decorate(el, () => state.simSec, t('下一班'), nightLeft);
   window.RidePlatform?.decorate(el);
   boardAlignColumns(el);
   // 公車區 mount 前短暫變空，重繪會把 scrollTop 夾到較短的高度。
@@ -49861,6 +49896,8 @@ async function boot() {
   if (state.special) state.special.branchLines.forEach(b => { b._set = new Set(b.matchStations); });
   if (state.special) state.special._hasDated = state.special.namedTrains.some(n => n.trainNosByDate);
   if (!state.systems.length) {
+    state._searchLoadFailed = true;
+    if (!document.getElementById('searchDrop').hidden) renderSearchDrop();
     document.getElementById('note').textContent = t('找不到路網資料（data/*.json 還在準備）');
     return;
   }
@@ -49920,6 +49957,8 @@ async function boot() {
   if (RIDE_RELAY) bootGroup = GROUPS.find(g => g.id === (!RIDE_LITE ? RIDE_RELAY.home.group : /_sched$/.test(RIDE_RELAY.sys) ? 'all' : 'metro')) || bootGroup;
   else if (deepG) { const gg = GROUPS.find(g => g.id === deepG); if (gg) bootGroup = gg; }
   else if (lastView) { const gg = GROUPS.find(g => g.id === lastView.g); if (gg) bootGroup = gg; }
+  // 切群組會清搜尋框，第一次載入時保留已輸入的查詢。
+  const bootSearch = document.getElementById('trainSearch'), pendingQuery = bootSearch.value;
   if (bootGroup) {
     const relaySel = RIDE_LITE ? [RIDE_RELAY.sys] : RIDE_RELAY ? RIDE_RELAY.home.sel : [];
     const lastSel = relaySel.length ? new Set(relaySel) : lastView && lastView.g === bootGroup.id ? lastView.sel : null; // 上次勾了哪幾個系統
@@ -49927,6 +49966,7 @@ async function boot() {
     else if (bootGroup.mode === 'sched') loadSchedGroup(bootGroup, lastSel); // 台鐵+高鐵同框(缺高鐵資料時自動退回單台鐵)
     else loadFreqGroup(bootGroup, lastSel);
   } else loadSystem(state.systems.find(s => s.id === 'tra_sched') || state.systems[0]);
+  if (pendingQuery) bootSearch.value = pendingQuery;
   state._heldTraffic = null; // 開在捷運分頁的用不到,不留著佔記憶體
   // 套用分享時刻,再套用「跟車」或「地點視野」;行程分享連結一律強制 live,故獨佔一路(忽略 t/at)
   if (deepJourney) {
@@ -51160,6 +51200,9 @@ try { window.RailStoriesUI?.init(); } catch (e) { console.error('沿線小故事
     const trs = state._searchTrains || [], stns = state._searchStns || [], nmd = state._searchNamed || [];
     const stk = state._searchStocks || [];
     const exact = /^\d+$/.test(q) && trs.some(o => String(o.tr.train) === q);
+    if (!state.ready || (!exact && (drop.querySelector('.model-unavailable') || (/^\d+$/.test(q) && trs.some(o => o.model))))) {
+      renderSearchDrop(); return;
+    }
     closeSearchDrop();
     // 精準命中可能同時是台鐵與高鐵的同號車(issue #16)。只有命中集合同屬一個系統時才指定系統;
     // 兩家都有就不指定,維持舊行為並讓使用者用下拉自己挑(下拉每列都標了系統且點擊會帶系統)。

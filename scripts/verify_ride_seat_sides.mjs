@@ -17,14 +17,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {around} from '../ride/tra/runtime/trip/joint.mjs';
-import {selectTracks} from '../ride/tra/runtime/trip/station-tracks.mjs';
 import {loadCab, loadPlatforms, project, readJoints, readMapYards, readYards, seats, section, tm2} from './lib/ride-map-yards.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), list = process.argv.includes('--list');
 globalThis.fetch = async url => { const f = fileURLToPath(url); return fs.existsSync(f) ? {ok: true, json: async () => { const p = JSON.parse(fs.readFileSync(f, 'utf8')); p.docks?.forEach(q => { q.raw = q.edges; }); return p; }} : {ok: false}; };   // planFor() 用 fetch 讀同一個資料夾的平面；raw 留著圖上的月台邊
 const {PARK, parked, planFor, turned} = await import(pathToFileURL(path.join(ROOT, 'ride/runtime/modules/seat/plans.mjs')).href);
 
-const cab = loadCab(ROOT), joints = readJoints(ROOT), plan = loadPlatforms(ROOT), yards = {yards1221: readYards(ROOT), yardsMap: readMapYards(path.join(ROOT, 'ride/tra/yards-map.js'))};
+const cab = loadCab(ROOT), joints = readJoints(ROOT), plan = loadPlatforms(ROOT), scene = loadPlatforms(ROOT, {scene: true}), yards = {yards1221: readYards(ROOT), yardsMap: readMapYards(path.join(ROOT, 'ride/tra/yards-map.js'))};
 // 月台頁的網址只有 line 與 stop，不帶直通行程：整條線從頭開到尾，兩端走共用路徑。同 c15m-ride.mjs 的 bind()
 const legs = cab.ids.flatMap(line => { const all = cab.line(line).stations.slice(1).map((_, leg) => ({line, leg})); return all.map((_, i) => ({line, i, ends: around(joints, all, i)})); });
 
@@ -35,11 +34,10 @@ const KNOWN = {};
 const REACH = 45;  // 人離車的中心最多幾公尺：四節車的一半是四十公尺上下
 const stops = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/fixtures/ride-map-used-tracks-1214-1220.json'), 'utf8')).stops.map(p => tm2(...p)), keys = new Set(Object.keys(PARK));
 
-// 列車視角有些站停的不是線路檔那一股（station-tracks.mjs）：停車點往右挪了幾公尺
-const moved = (line, i, a, b, ends) => { const n = {id: line, i, a, b, length: b.s - a.s, position: s => [s, 0, 0, s], points: () => []}; selectTracks(n, ends); return n.stationOffset; };
+// 列車視角有些站停的不是線路檔那一股（station-tracks.mjs、main-line.mjs）：停車點往右挪了幾公尺
 const rows = new Map(), bad = []; let good = 0, none = 0, other = 0;
 for (const {line, i, ends} of legs) {
-  const S = cab.line(line).stations, [a, b] = [S[i], S[i + 1]], to = plan(line, i, yards, ends)[1], off = moved(line, i, a, b, ends), trip = {id: line, i, a, b, stationOffset: off}, end = {...to, cap: to.cap || Math.max(to.front, to.back)}, was = end.side;
+  const S = cab.line(line).stations, [a, b] = [S[i], S[i + 1]], to = plan(line, i, yards, ends)[1], off = scene(line, i, yards, ends).trip.stationOffset, trip = {id: line, i, a, b, stationOffset: off}, end = {...to, cap: to.cap || Math.max(to.front, to.back)}, was = end.side;
   if (turned(trip, end.side)) end.side = -end.side;   // 同 seat.js 開頁時的換側
   const at = parked(trip), far = seats(cab.line(line), i + 1, stops, 0).filter(d => Math.abs(d - at) > REACH); keys.delete(`${b.code}<${a.code}`);
   if (far.length) bad.push(`${b.name}（${b.code}）從${a.name}（${a.code}）來 ${line}/${i + 1}：車停在 ${[...new Set(far.map(Math.round))].join('、')} 公尺，人坐在 ${at} 公尺，眼前看不到車。改 plans.mjs 的 PARK`);

@@ -13,6 +13,7 @@ import { trucksOf, smooth, noseOf } from './own-all.mjs';
 import { boxOf, createCabin, createCrowd, fits } from './cabin-all.mjs';
 import { loadForm, tintOf, frontOf } from './form-data.mjs';
 import { createForm } from './form.mjs';
+import { hangDoors } from './form-doors.mjs';
 import { createFolks } from './folks.mjs';
 
 const KEY = { e1000: 'pp-e1000', chu: 'e200-chukuang', thsr700t: 'thsr-700t', br: 'bt370', yellow: 'y100', airport: 'tymc-commuter', express: 'tymc-express', krtc: 'krtc-siemens', caf: 'klrt-urbos3', citadis: 'klrt-citadis', danhai: 'danhai-lrt', ankeng: 'ankeng-lrt', tmrt: 'tmrt-green', dl: 'alishan-dl' };
@@ -54,6 +55,9 @@ export async function make(spec) {
     before(r, scene, cam);
   };
   const form = data && createForm(T, { data, parts, uniforms: body.material.uniforms, body, low, lite: touch, to, run: { train: spec.trainNo }, near: true, rooms: !!spec.rooms }); if (form) { lod.add(form.root); body.material.visible = false; form.berth({ mids, s0: 1e6, w: 1, lit: 0, cave: 0, length: 0 }); }
+
+  // 開列車：停在月台的會開門。出車時就換上會開門的材質，到站那一刻畫面才不會頓一下
+  const gate = form && spec.doors ? hangDoors(T, form, parts, planDoors(parts, parts.map(() => 0), null), { real: true }) : null; gate?.wear();
 
   // 月台上看的車：先用畫在玻璃上的人影出車，客室在背後備好再換上去。座位表、旅客跟人影是同一批
   let cabin = null, live = [], crew = null, turned = null, gone = false; const doors = { slide137: { value: null }, move137: { value: 0 }, side137: { value: new Float32Array(16) }, half137: { value: 1.3 }, door9: { value: Array.from({ length: 16 }, () => new T.Vector4(0, 9, 9, 0)) }, real137: { value: new Float32Array(16) }, eye137: { value: Array.from({ length: 16 }, () => new T.Vector3()) }, span137: { value: Array.from({ length: 16 }, () => new T.Vector2()) } };
@@ -108,11 +112,13 @@ export async function make(spec) {
     /** 呼叫端照編成表排的車長與前後方向，換成這一份車身的 */
     size(model, list) { parts.forEach((p, i) => Object.assign(list[i], { lengthM: p.lengthM, bodyLengthM: p.bodyLengthM, flip: p.flip })); model.lengthM = at; },
     // halt 是前後兩個月台的起迄里程；車廂的 userData.rail 是 [里程, 車廂前方是不是里程增加的方向]，月台的燈照得到哪幾節靠它
+    // gate（只有 spec.doors 的車）：門開多少、月台在哪個方向，見 runtime/modules/passing/doors.mjs
     update(st = {}) {
+      if (gate && st.gate) { const { open, way } = st.gate; gate.u.open137.value = open; if (way) cars.forEach((c, i) => { const e = c.object.matrix.elements; gate.u.side137.value[i] = Math.sign(e[0] * way[0] + e[2] * way[1]) || 1; }); }
       train.update({ ...st, rain: 0, shade: 1 }); const w = body.material.uniforms.weather.value, dusk = globalThis.RideEnv?.state?.on && !globalThis.RideEnv.state.manual ? clamp((globalThis.RideEnv.look.N - .2) / .4) : w.x, rain = globalThis.RideEnv?.look?.rain ?? st.rain ?? 0, now = performance.now() / 1e3, dt = Math.min(.1, now - last); last = now;
       this.lit = Math.max(dusk, w.z); clock = (clock + dt) % 600; U.clock90.value = clock; U.rain90.value = clamp(rain * 1.4) * (1 - w.z); U.wet90.value += (clamp(rain * 2.2) * (1 - w.z) - U.wet90.value) * (1 - Math.exp(-dt / 1.2)); metal.roughness = .62 - .34 * U.wet90.value;
       if (form) { const F = form.uniforms; F.lamp9.value.set(1, 1, this.lit, w.z); if (st.halt) F.halt9.value.set(...st.halt); for (const [i, c] of cars.entries()) { const r = c.object.userData.rail; if (r) F.berth9.value[i].set(r[0], r[1], 1); } }
     },
-    dispose() { if (gone) return; gone = true; train.dispose(); form?.dispose(); crowd?.table.dispose(); cabin?.dispose(); more.holes90.value.dispose(); for (const w of wheels.values()) { w.trucks.dispose(); w.wheels.dispose(); w.plain.dispose(); } dark.dispose(); flat.dispose(); metal.dispose(); shade.dispose(); glass?.dispose(); slide?.dispose(); } };
+    dispose() { if (gone) return; gone = true; train.dispose(); gate?.dispose(); form?.dispose(); crowd?.table.dispose(); cabin?.dispose(); more.holes90.value.dispose(); for (const w of wheels.values()) { w.trucks.dispose(); w.wheels.dispose(); w.plain.dispose(); } dark.dispose(); flat.dispose(); metal.dispose(); shade.dispose(); glass?.dispose(); slide?.dispose(); } };
   return out;
 }

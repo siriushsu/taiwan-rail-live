@@ -42,6 +42,10 @@
 .dh-signal[data-aspect=yellow] .dh-lamp i:first-child, .dh-signal[data-aspect=double] .dh-lamp i { background: #ffc233; }
 .dh-signal[data-aspect=yellowgreen] .dh-lamp i:first-child { background: #ffc233; }
 .dh-signal[data-aspect=yellowgreen] .dh-lamp i:last-child { background: #35d07f; }
+.dh-signal[data-passed="1"] small { color: inherit; font-weight: 700; }
+.dh-signal[data-passed="1"] .dh-lamp { animation: dh-passed .5s ease-out; }
+@keyframes dh-passed { 0% { transform: translateY(-100%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .dh-signal[data-passed="1"] .dh-lamp { animation: none; } }
 .dh-signal[data-aspect=red] { outline: 2px solid var(--red); outline-offset: -2px; }
 
 .dh-speed { position: absolute; right: var(--xr); top: calc(var(--y) + 50px); display: grid; grid-template-columns: auto auto; justify-content: end; align-items: center; gap: 0 10px; padding: 4px 8px 5px 12px; }

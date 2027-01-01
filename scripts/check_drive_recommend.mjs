@@ -77,4 +77,19 @@ drive('real', { error: -1 }, 'real', true);
 drive('real', {}, 'real');
 drive('real', {}, 'duty');
 assert.equal(read().data().runs, 11);
-console.log('通過：推薦路段、編組與秒數，重試、升級、連續停準和舊存檔。');
+
+// 高鐵：推薦的那一趟開不快，卡片上要講出速限與哪一段開得到 300；兩件事都真的開一趟來對
+const { ride } = await import('./check_drive_trips.mjs'), { byId } = await import('../drive/data/vehicles.js'), { default: TEXT } = await import('../drive/i18n/menu.js');
+async function fastest(dirId, car, from, to) {
+  const top = {};
+  const { bad } = await ride(dirId, byId(car), { from, to, assist: 'easy', watch: ({ leg, v }) => { const k = `${leg.from}→${leg.to}`; top[k] = Math.max(top[k] ?? 0, v * 3.6); } });
+  assert.deepEqual(bad, [], `${dirId} ${car}`);
+  return top;
+}
+const UNDER = /南港|台北→板橋|板橋→台北/, tops = {};
+for (const [dirId, car, most] of [['thsr-main-a', '700t', 300], ['thsr-main-b', '700t', 300], ['thsr-main-a', 'shinkansen0', 220], ['thsr-main-b', 'shinkansen0', 220]])
+  for (const [hop, kmh] of Object.entries(tops[dirId + car] = await fastest(dirId, car, 0, 11)))
+    assert(UNDER.test(hop) ? kmh > 125 && kmh < 132 : kmh > 0.8 * most, `${car} ${hop} 最快只有 ${Math.round(kmh)}`);
+assert(Math.min(tops['thsr-main-a700t']['新竹→苗栗'], tops['thsr-main-a700t']['苗栗→台中']) > 295);
+for (const words of TEXT['rec.fast']) assert(/130/.test(words) && /300/.test(words), words);
+console.log('通過：推薦路段、編組與秒數，重試、升級、連續停準和舊存檔；高鐵地下段 130，其他每一段都開得快。');

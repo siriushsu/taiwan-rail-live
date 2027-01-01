@@ -95,8 +95,10 @@ for(const id of ids){
         if(code==='4120'){
           if(id.endsWith('-a'))sample(400);
           const south=id.endsWith('-a');
+          // 下面的橫距是離線路檔那條線幾公尺，本車改走正線的路段要扣掉
+          const off=x=>t.stationOffset?.(at+x)??0;
           const joined=(x,d,ways)=>{
-            const tracks=t.yardRails1221(at+x).filter(q=>Math.abs(q.delta-d)<.002&&Math.abs(q.rise)<.002);
+            const tracks=t.yardRails1221(at+x).filter(q=>Math.abs(q.delta+off(x)-d)<.002&&Math.abs(q.rise)<.002);
             const missing=ways.filter(way=>!tracks.some(q=>q.path.way===way));
             report('接軌 '+x+' m',ways.join(' / '),tracks.length,missing);
           };
@@ -104,7 +106,7 @@ for(const id of ids){
             joined(176,33.87,[1061049207,1061049228]);
             joined(200,32.805,[1061049228,1061049206]);
             for(const x of [190,220,250]){
-              const tracks=t.yardRails1221(at+x).filter(q=>30<q.delta&&q.delta<35);
+              const tracks=t.yardRails1221(at+x).filter(q=>30<q.delta+off(x)&&q.delta+off(x)<35);
               // +200 到 +244.83 另有 1061049206 盡頭股，兩條都應存在且各一條。
               const expected=x===220?[1061049228,1061049206]:[1061049228];
               const ok=tracks.length===expected.length&&expected.every(way=>tracks.some(q=>q.path.way===way&&has(x,q.delta)));

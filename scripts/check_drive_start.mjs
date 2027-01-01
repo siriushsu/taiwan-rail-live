@@ -1,4 +1,5 @@
 // 開真實班次：選了車次可以改從這班車在這條線上的停靠站上車，不改就跟原本一樣。手機直拿走一遍。
+// 選好班次以後還能改成自由練習（起訖、停哪些站、時刻都能再選）、改難度，也換得回那班車。直拿、橫拿各一遍。
 // 先開 node scripts/drive_preview.mjs 9956，再 node scripts/check_drive_start.mjs [截圖資料夾]。
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
@@ -75,7 +76,52 @@ async function once(dirId, pick, tag) {
   await ctx.close();
 }
 
+async function change(dirId, [width, height], tag) {
+  const ctx = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, locale: 'zh-TW' });
+  const p = await ctx.newPage(), f = p.frameLocator('iframe').first(), errors = [];
+  p.on('pageerror', e => errors.push(e.message));
+  const shot = async name => { if (shots) { await p.waitForTimeout(600); await p.screenshot({ path: `${shots}/${tag}-${name}.png` }); } };
+  await p.goto(base);
+  await f.getByRole('button', { name: '開真實班次' }).click();
+  await f.locator(`[data-dir="${dirId}"]`).click();
+  await f.locator('.dm-date input').fill('2027-01-06');
+  await f.locator('button.dm-row:has(> strong):not(:has(> span:nth-of-type(3)))').first().click();
+  await f.locator('#menuGo').waitFor();
+  const how = key => f.locator(`.dm-seg [data-value="${key}"]`), on = loc => loc.getAttribute('aria-pressed'), ticket = async () => (await f.locator('.dm-ticket').innerText()).replace(/\s+/g, ' ');
+  const picks = () => f.locator('.dm-more select').evaluateAll(a => a.map(x => x.value)), before = await ticket();
+  assert.equal(await how('free').count(), 1, `${tag}：選好班次以後要能改成自由練習`);
+  assert.equal(await on(how('service')), 'true', `${tag}：一開始是照這班車`);
+  await shot('1-service');
+  await how('free').click();
+  assert.equal(await on(how('free')), 'true', `${tag}：改成自由練習`);
+  await f.locator('.dm-more > summary').click();
+  await p.waitForTimeout(500);
+  assert.equal((await picks()).length, 2, `${tag}：自由練習可以選起站和終點`);
+  await shot('2-free');
+  await how('service').click();
+  assert.equal(await ticket(), before, `${tag}：換得回原本那班車`);
+  const easy = f.locator('.dm-levels [data-level="easy"]');
+  await easy.click();
+  assert.equal(await on(easy), 'true', `${tag}：選了班次也改得了難度`);
+  await how('free').click();
+  await f.locator('#menuGo').scrollIntoViewIfNeeded().catch(() => {});
+  await shot('3-go');
+  await f.locator('#menuGo').click();
+  await f.locator('.di[data-state=ready] .dm-go').waitFor({ timeout: 60000 });
+  await f.locator('.di[data-state=ready] .dm-go').click();
+  await f.locator('[data-act=pause]').waitFor();
+  await p.waitForFunction(() => JSON.parse(localStorage.getItem('railisland.drive.draft'))?.config, null, { timeout: 20000 });
+  const { config } = await p.evaluate(() => JSON.parse(localStorage.getItem('railisland.drive.draft')));
+  assert.equal(config.mode, 'free', `${tag}：開的是自由練習`);
+  assert.ok(!config.service && config.assist === 'easy', `${tag}：不帶班次、難度是選的那個`);
+  assert.deepEqual(errors, [], `${tag}：頁面錯誤`);
+  console.log(`✓ ${tag} ${dirId} 照班次與自由練習換得過去也換得回來`);
+  await ctx.close();
+}
+
 try {
+  await change('tra-yilan-a', [390, 844], 'change-tall');
+  await change('tra-yilan-b', [844, 390], 'change-wide');
   await once('tra-yilan-a', null, 'tra-default');
   await once('tra-yilan-a', 2, 'tra-mid');
   await once('thsr-main-a', 1, 'thsr-mid');

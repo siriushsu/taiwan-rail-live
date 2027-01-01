@@ -1613,6 +1613,8 @@
     const q = new URLSearchParams({line:'mrt-' + m.id + '-' + m.dir, stop:m.k});
     // 全程南下沿本線進北投 2 月台。區間班從北投 3 月台發車，跟車途中也保留起站。
     if (m.id === 'R' && m.dir === 'b' && (rideHit.tr ? m.N - 1 - rideHit.tr[0] === 6 : m.term === '大安')) q.set('beitouStart', '1');
+    // 開到北投為止的區間車進 3 月台
+    if (m.id === 'R' && m.dir === 'a' && (rideHit.tr ? rideHit.tr.at(-2) === 21 : m.term === '北投')) q.set('beitouEnd', '1');
     // 地圖會整理網址，沿用開站時保留的退回開關。
     const initial = typeof LANDSCAPE_Q !== 'undefined' ? LANDSCAPE_Q : new URLSearchParams(location.search);
     for (const option of ['trees', 'twilight']) if (initial.get(option) === '0') q.set(option, '0');

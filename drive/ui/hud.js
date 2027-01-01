@@ -5,6 +5,7 @@ import { write } from './dom.js';
 import { isSleigh } from './sleigh.js';
 import { createAhead } from '../core/ahead.js';
 import { pacing } from '../core/pace.js';
+import { passedSignal } from '../core/signals.js';
 
 const AHEAD = 2000, STOP_ZONE = 150, FINE = 10;
 
@@ -34,6 +35,8 @@ const fmtStop = (d) => {
 // 停車差多少，開車中與成績頁都用這個寫法
 export const fmtOff = (m) => (m < 1 ? t('guide.cm', { n: Math.round(m * 100) }) : t('guide.m', { n: m.toFixed(1) }));
 export const fmtTol = (m) => (m < 1 ? t('guide.cm', { n: Math.round(m * 100) }) : t('guide.m', { n: +m.toFixed(1) }));
+/** 大約幾分：不到五分鐘的取到十秒，再長的取到分 */
+export const roughly = (s) => fmtSpan(s < 295 ? Math.round(s / 10) * 10 : Math.round(s / 60) * 60);
 export const fmtSpan = (s) => s < 60 ? t('hud.sec', { s }) : t(s % 60 ? 'why.min' : 'why.mins', { m: Math.floor(s / 60), s: s % 60 });   // 不寫 8:08，會看成幾點幾分
 const fmtClock = (sec) => {
   if (!Number.isFinite(sec)) return '';
@@ -255,7 +258,7 @@ export function createHud(el, { vehicle = {}, track = null, boards = [], assist 
   root.innerHTML = TEMPLATE;
   if (isSleigh(vehicle.id)) root.querySelector('.dh-greet svg').outerHTML = SIGNS.horn;   // 雪橇數的是送出去的禮物
   el.appendChild(root);
-  const q = {};
+  const q = {}, passed = passedSignal();
   for (const n of root.querySelectorAll('[data-k]')) q[n.dataset.k] = n;
   const about = listed && track && createAbout(root, q.strip, createWords({ track, vehicle, tolerance, pedals, notices }), () => open === '1', unfold);
   const next = about && createNext(q.strip, createAhead({ track, vehicle, whistle: !pedals && boards.some((b) => b.kind === 'whistle'), neutral: boards.filter((b) => b.kind === 'neutral-off'), notices }), about);
@@ -363,10 +366,12 @@ export function createHud(el, { vehicle = {}, track = null, boards = [], assist 
     const berth = stopMode && ahead;
     const sig = snap.signal, aspect = aspectOf(sig?.aspect);
     show(q.signal, !!sig && !pedals && (level !== 'real' || (!!aspect && aspect !== 'green')) && !(berth && !(sig.dist < toStop)));
+    const beyond = passed(snap);                           // 剛通過一架：距離換成下一架的，寫出來才不像數字亂跳
+    put(q.signal, 'data-passed', beyond ? '1' : '0');
     if (sig) {
       put(q.signal, 'data-aspect', aspect || 'other');
       text(q.sigText, aspect ? t(`hud.sig.${aspect}`) : `${t('hud.signal')} ${sig.aspect ?? ''}`);
-      text(q.sigMeta, still && snap.red?.left > 10 ? t('hud.sig.left', { n: Math.max(1, Math.round(snap.red.left / 60)) }) : [Number.isFinite(sig.dist) ? fmtDist(sig.dist) : '', sig.kmh > 0 ? `${Math.round(sig.kmh)} km/h` : sig.kind === 'block' ? '' : nameOf(sig.name)].filter(Boolean).join('・'));
+      text(q.sigMeta, still && snap.red?.left > 10 ? t('hud.sig.left', { n: Math.max(1, Math.round(snap.red.left / 60)) }) : beyond ? t('hud.sig.passed', { d: fmtDist(sig.dist) }) : [Number.isFinite(sig.dist) ? fmtDist(sig.dist) : '', sig.kmh > 0 ? `${Math.round(sig.kmh)} km/h` : sig.kind === 'block' ? '' : nameOf(sig.name)].filter(Boolean).join('・'));
     }
 
     // 保安

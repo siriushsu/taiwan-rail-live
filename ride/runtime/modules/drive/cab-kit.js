@@ -474,6 +474,8 @@
     holding = [...hands.values()].findLast(o => o.degs && !o.over)?.g.bind ?? null;
   }
   function letGo() { for (const h of hands.values()) release(h); }
+  /** 除了 keep 這幾根，其他手指其實都離開了 */
+  function lift(keep) { for (const [id, h] of hands) if (h.touch && !keep.has(id)) { release(h); hands.delete(id); } }
 
   // 手移到上面：亮起來、換游標
   function glow(hit) {
@@ -654,7 +656,7 @@
 
   window.DriveCab = {
     add(list) { Object.assign(specs, list); },
-    use, make, daylight, shine, seat, gaze, tidy, bump, hands:inventory, parts,
+    use, make, daylight, shine, seat, gaze, tidy, bump, lift, hands:inventory, parts,
     set(snap) { fed = snap; },
     reach(cab, eye, height) { view = {cab, eye, height}; },   // 預覽頁自己畫駕駛室時，告訴這裡是哪一間、哪一台相機
     async list() { await files; return Object.keys(specs); },

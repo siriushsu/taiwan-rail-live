@@ -58,7 +58,7 @@ html[data-theme=dark] .night-directions { display:flex; gap:6px; overflow-x:auto
 /* 橫向捲動盒會裁掉往外畫的焦點框(2px＋離 2px):左右各留 4px、用負邊距抵銷,按鈕位置不變;捲到中間那顆時也留同樣的邊 */
 html[data-theme=dark] .night-directions button { scroll-margin-inline:4px; }
 html[data-theme=dark] .night-directions button {
-  flex:1 0 auto; min-height:44px; padding:7px 14px; border:1px solid var(--line); border-radius:8px;
+  flex:1 0 auto; max-width:100%; box-sizing:border-box; overflow-wrap:anywhere; min-height:44px; padding:7px 14px; border:1px solid var(--line); border-radius:8px;
   font-size:14px; font-weight:700; line-height:1.4; font-family:inherit; color:#A9B8D4; background:rgba(146,180,235,.04); cursor:pointer;
 }
 html[data-theme=dark] .night-directions button[aria-pressed=true] { color:#0C1322; background:#DBE7F8; border-color:#DBE7F8; }

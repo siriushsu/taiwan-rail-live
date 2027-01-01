@@ -75,8 +75,10 @@ for (const id of dirIds.filter(s=>sidings?/^tra-west-north-[ab]$/.test(s):Object
           assert.equal(way,path.way);
           assert.equal(path.stop,stop);
           const r={way,total:0,missing:[],conflict:[],wanted:(stop&1)+(stop>>1),points};
-          for (let k=1;k<path.length;k++) {
-            const [a,x,h0=0]=path[k-1],[b,y,h1=0]=path[k];
+          // 本車改走的正線跟線路檔那條分開很遠的地方，照本車實際的位置重新投影
+          const line=t.restation?.(path)??path;
+          for (let k=1;k<line.length;k++) {
+            const [a,x,h0=0]=line[k-1],[b,y,h1=0]=line[k];
             assert(a<b && Number.isFinite(y));
             const start=2*Math.ceil(a/2);
             const sample=s=>{

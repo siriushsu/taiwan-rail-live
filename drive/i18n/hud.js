@@ -24,6 +24,7 @@ export default {
   'hud.sig.yellowgreen': ['黃綠燈・減速', 'Slow down', '黄緑・減速', '황록・감속'],
   'hud.sig.yellow': ['黃燈・慢下來', 'Slow down', '黄・減速', '노랑・감속'],
   'hud.sig.double': ['雙黃燈・要等車', 'Wait ahead', '黄黄・駅で待つ', '황황・역에서 대기'],
+  'hud.sig.passed': ['下一架 {d}', 'Next signal {d}', '次の信号 {d}', '다음 신호 {d}'],
   'hud.sig.left': ['約再 {n} 分鐘', 'About {n} min', 'あと約{n}分', '약 {n}분 더'],
   'hud.sig.red': ['紅燈・停車', 'Red: stop', '赤・停止', '빨강・정지'],
   'hud.sys.atp': ['ATP', 'ATP', 'ATP', 'ATP'],

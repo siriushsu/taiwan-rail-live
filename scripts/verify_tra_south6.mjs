@@ -86,7 +86,7 @@ for(const id of ids){
             for(let x=2*Math.ceil((Math.max(-410,from)+1)/2);x<Math.min(410,to)-1;x+=2){
               const j=line.findIndex(p=>p[0]>=home+x),[a,d,h=0]=line[j-1],[b,e,k=0]=line[j],u=(home+x-a)/(b-a);
               total++;
-              if(!has(x,d+(e-d)*u,h+(k-h)*u))bad.push(x);
+              if(!has(x,d+(e-d)*u-(t.stationOffset?.(home+x)??0),h+(k-h)*u))bad.push(x);
             }
           }
           report('側線及車擋',way,total,bad);

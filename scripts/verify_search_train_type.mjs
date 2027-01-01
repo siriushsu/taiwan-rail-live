@@ -1,4 +1,4 @@
-// 搜尋接上車種／車型（網友回報 issue #48）驗收：chromium＋webkit，桌面視窗（搜尋框常駐 header）。
+// 搜尋接上車種／車型（網友回報 issue #48）驗收：chromium＋webkit，桌面搜尋框與手機查詢面板。
 // 用法：node scripts/verify_search_train_type.mjs [目標目錄]   ENGINES=chromium 只跑一個引擎
 //
 // 判準的真值來源刻意與實作不同源（判準盲點 1）：
@@ -63,8 +63,11 @@ const DENSE = JSON.parse(readFileSync(path.join(ROOT, 'data/tra_schedule_dense.j
 const TODAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const DAY_KEY = DENSE.dates && DENSE.dates[TODAY] ? TODAY
   : Object.keys(DENSE.dates || {}).sort((a, b) => Math.abs(Date.parse(a) - Date.parse(TODAY)) - Math.abs(Date.parse(b) - Date.parse(TODAY)))[0];
-const SCHED = { trains: (DENSE.dates[DAY_KEY] || []).map(i => DENSE.trains[i]).filter(Boolean) };
-console.log(`（期望值來源：data/tra_schedule_dense.json 的 ${DAY_KEY} 名冊，${SCHED.trains.length} 班；全檔 ${DENSE.trains.length} 班是 ${DENSE.dateRange.join('～')} 的聯集）`);
+// 昨天深夜開、過了午夜還在路上的班（例：週五的 452），產品會接進今天的名冊，期望值也要算。
+const TODAY_IDX = DENSE.dates[DAY_KEY] || [], PREV_IDX = DENSE.dates[new Date(Date.parse(DAY_KEY) - 86400000).toISOString().slice(0, 10)] || [];
+const OVERNIGHT = PREV_IDX.filter(i => { const last = DENSE.trains[i]?.stops?.at(-1); return last && !TODAY_IDX.includes(i) && Math.max(last.arrSec, last.depSec) > 86400; });
+const SCHED = { trains: [...TODAY_IDX, ...OVERNIGHT].map(i => DENSE.trains[i]).filter(Boolean) };
+console.log(`（期望值來源：data/tra_schedule_dense.json 的 ${DAY_KEY} 名冊，${SCHED.trains.length} 班（含昨夜接過來的 ${OVERNIGHT.length} 班）；全檔 ${DENSE.trains.length} 班是 ${DENSE.dateRange.join('～')} 的聯集）`);
 const STOCK_BY_ID = Object.fromEntries(SPECIAL.rollingStock.map(r => [r.id, r]));
 const norm = s => String(s || '').replace(/臺/g, '台').replace(/\s+/g, '').replace(/號/g, '').toLowerCase();
 const carToStock = new Map();
@@ -125,10 +128,75 @@ async function search(page, q) {
   }, q);
 }
 
+// 先打字再收到車型檔，防止第一次套用群組時清空輸入；同一個手機頁再走一次轉乘站的兩個同名終點。
+async function mobileSearch(browser, E) {
+  const p = await browser.newPage({ viewport: { width: 375, height: 812 }, locale: 'zh-TW', colorScheme: 'dark', isMobile: true, hasTouch: true });
+  await p.addInitScript(() => {
+    localStorage.setItem('trainmap-howto-seen', '1');
+    localStorage.setItem('trainmap-appearance', 'dark');
+    localStorage.setItem('iabHintDismiss', '1');
+  });
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  await p.route('**/tra_special_trains.json*', async route => { await pending; await route.continue(); });
+  try {
+    await p.goto(BASE + '?lang=zh-TW', { waitUntil: 'domcontentloaded' });
+    await p.tap('#tabSearch');
+    await p.fill('#trainSearch', 'EMU800');
+    await p.press('#trainSearch', 'Enter');
+    ok(E('手機開站查詢等待車型資料'), (await p.innerText('#searchDrop')).includes('正在載入'));
+    release();
+    await p.waitForSelector('#searchDrop .tr-model', { timeout: 60000 });
+    ok(E('手機資料到齊自動顯示原查詢'), await p.inputValue('#trainSearch') === 'EMU800'
+      && (await p.locator('#searchDrop .tr-model').first().innerText()).includes('800'));
+    const unavailable = await p.evaluate(() => {
+      const stock = state.special.commuterStock;
+      try {
+        state.special.commuterStock = null;
+        renderSearchDrop();
+        return document.querySelector('#searchDrop').innerText;
+      } finally { state.special.commuterStock = stock; }
+    });
+    ok(E('缺少車型表時明示暫時無資料'), unavailable.includes('暫時無法取得') && !unavailable.includes('查無'), unavailable);
+    await p.evaluate(sec => { setSimSec(sec); state.playing = false; state.clockAtNow = false; }, PIN_SEC);
+    const open = async () => {
+      await p.fill('#trainSearch', '忠孝復興');
+      await p.tap('#searchDrop .stn-row');
+      await p.waitForSelector('.night-directions [aria-pressed=true]');
+    };
+    await open();
+    for (const line of ['板南線', '文湖線']) {
+      await p.tap(`.night-directions button:has-text("${line}"):has-text("南港展覽館")`);
+      await p.tap('#boardClose');
+      await p.tap('#tabSearch');
+      await open();
+      const v = await p.evaluate(() => {
+        const button = document.querySelector('.night-directions [aria-pressed=true]');
+        const rect = button.getBoundingClientRect(), box = button.parentElement.getBoundingClientRect();
+        return { label: button.textContent, hero: document.querySelector('.night-next-detail').textContent,
+          inside: rect.left >= box.left && rect.right <= box.right,
+          hit: button.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)) };
+      });
+      ok(E(`手機重查忠孝復興，${line}往南港展覽館的方向鈕與大卡一致`),
+        v.label.includes(line) && v.label.includes('南港展覽館') && v.hero.includes(v.label) && v.inside && v.hit, JSON.stringify(v));
+    }
+    const slid = await p.evaluate(() => {
+      const row = () => document.querySelector('.night-directions'), picked = row().querySelector('[aria-pressed=true]').textContent;
+      const far = row().scrollLeft < 40 ? row().scrollWidth : 0;
+      row().scrollLeft = far;
+      const before = row().scrollLeft, old = row();
+      renderBoard();
+      return { before, after: row().scrollLeft, rebuilt: row() !== old, same: row().querySelector('[aria-pressed=true]').textContent === picked };
+    });
+    ok(E('自己滑開方向列以後，看板更新不會拉回來'), slid.rebuilt && slid.same && Math.abs(slid.before - slid.after) < 1, JSON.stringify(slid));
+  } finally { release(); await p.close(); }
+}
+
 for (const engine of ENGINES) {
   const browser = await (engine === 'webkit' ? webkit : chromium).launch();
-  const { ctx, page, errs } = await boot(browser);
   const E = n => `[${engine}] ${n}`;
+  await mobileSearch(browser, E);
+  const { ctx, page, errs } = await boot(browser);
 
   // G1 打「自強號」——issue #48 的原始症狀：改動前這裡是 0 筆＋「查無車站、車次或列車」
   {
@@ -256,6 +324,24 @@ for (const engine of ENGINES) {
         `推估車 ${got} 列，不該出現 ${extra.map(x => x.no).join(',') || '無'}`);
       ok(E(`G8b 「${q}」總數與推估說明`), r.count.includes(String(want.size)) && r.note.includes('推估') && r.note.includes(SPECIAL.commuterStock.asOf),
         `總數「${r.count.trim()}」說明「${r.note}」`);
+      if (q === 'EMU500') {
+        const single = new Set(SPECIAL.commuterStock.groups.filter(g => g.models.length === 1 && g.models[0] === m).flatMap(g => g.trains));
+        const active = SCHED.trains.filter(tr => want.has(String(tr.train)) && single.has(String(tr.train))
+          && tr.stops[0].depSec <= PIN_SEC && PIN_SEC <= tr.stops.at(-1).arrSec);
+        const first = r.trRows.slice(0, Math.min(active.length, 8));
+        ok(E('G8b1 在途班次先列只有一款候選的車'), first.length > 0 && first.every(row => single.has(row.no)), first.map(x => x.no));
+      }
+      if (q === 'emu800') {
+        const candidates = new Map(SPECIAL.commuterStock.groups.flatMap(g => g.trains.map(no => [no, g.models.map((v, i) => i ? v.slice(3) : v).join('／')])));
+        const rows = r.trRows.filter(x => want.has(x.no));
+        ok(E('G8b2 每列都有完整推估車型與起訖站'), rows.length > 0 && rows.every(x =>
+          x.meta.includes('推估') && x.meta.includes(candidates.get(x.no)) && x.meta.includes('→')), rows[0]?.meta);
+        await page.locator('#searchDrop .tr-row').first().click();
+        const card = await page.evaluate(() => [document.querySelector('#tcKind').textContent, document.querySelector('#tcIntro').textContent]);
+        ok(E('G8b3 點進推估班次不混入其他世代的介紹'), card[0].includes(candidates.get(rows[0]?.no))
+          && card[1].includes(SPECIAL.commuterStock.asOf) && !card[1].includes('EMU900'), card);
+        await page.evaluate(() => clearFollow());
+      }
     }
     // 800 撞車次號：車次號那幾列照舊排在最前面
     const byNo = await page.evaluate(() => searchTrainMatch('100').map(o => String(o.tr.train)));

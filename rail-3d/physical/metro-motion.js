@@ -2,9 +2,9 @@ import {createRouteRuntime} from './route-runtime.js';import {makePath} from '..
 import {formationFor} from '../integration/formations.js';
 export function createMetroPhysicalMotion(pack,profiles){
  const geometry=createRouteRuntime(pack,profiles),lines=new WeakMap(),cache=new Map(),extras=new Map(),held=new Map();let frame=0;
- // swaps：把第幾段換成另一條路徑（同站的另一股）。不給就是這條線這個方向的預設股道。
+ // swaps：把第幾段換成另一條路徑（同站的另一股），end 是只走到第幾段為止。不給就是這條線這個方向的預設股道。
  function routeFor(ln,direction,swaps){const base=ln._sys+':'+ln.id+':'+direction,record=pack.routes[base];if(!record)return null;const key=swaps?base+'|'+JSON.stringify(swaps):base;if(cache.has(key))return cache.get(key);
-  const route=geometry.route(swaps?record.pathIds.map((id,i)=>swaps[i]??id):record.pathIds,ln._sys,ln.color,record.loop?{loop:true}:{prefixM:220,suffixM:220});
+  const route=geometry.route(swaps?record.pathIds.slice(0,swaps.end).map((id,i)=>swaps[i]??id):record.pathIds,ln._sys,ln.color,record.loop?{loop:true}:{prefixM:220,suffixM:220});
   // 終端的 stop_position 可能是車頭停車點。以完整編組推估停車中心，
   // 沿既有股道預留車身，不把末節車廂放到車止外，也不在到站時改成號碼。
   const spec=formationFor({systemId:ln._sys,routeId:ln.id,airportService:'express'},'actual'),half=(spec?.lengths.reduce((a,b)=>a+b,0)||0)/2+2;
@@ -16,6 +16,8 @@ export function createMetroPhysicalMotion(pack,profiles){
  function beginFrame(){frame++;for(const [key,h]of held)if(h.side==='out'&&h.frame<frame-1)held.delete(key);}
  function berthed(ln,direction,plain,local,{id,to}){const {record,offsets,half}=plain,swaps={},unit=String(id).replace(/:trip\d+$/,'');
   for(const b of record.berths){const gone=local-b.at;if(gone<=-1||gone>=1)continue;
+   // ending：只有開到這一站為止的車換到這一股，其餘照預設股道走。
+   if(b.ending&&to!==(direction===1?record.startIndex+b.at:record.endIndex-b.at))continue;
    const side=gone>=0&&b.tracks.some(t=>t.out!=null)?'out':'in',k=side==='in'?b.at-1:b.at,lengthM=offsets[k+1]-offsets[k],s=side==='in'?(gone+1)*lengthM:gone*lengthM;
    // 車頭還沒到分岔點就先不選，選得愈晚，前一班愈可能已經開走。
    if(side==='in'&&s+half+30<(b.tracks[0].forkM??lengthM-half))continue;
@@ -33,7 +35,7 @@ export function createMetroPhysicalMotion(pack,profiles){
     for(const [k,o]of here)if(o.track===track.id&&o.frame<frame-1)held.delete(k);}
    held.set(key,{place:b.place,track:track.id,side,m,heir:heir?.[0],far:side==='in'&&s+half+30<lengthM-half,clear:side==='out'&&s-half>(track.mergeM??half),frame});
    if(track[side]==null){const back=pack.routes[ln._sys+':'+ln.id+':'+-direction],o=back.berths.find(o=>o.place===b.place),end=routeFor(ln,-direction,{[o.at-1]:o.tracks.find(t=>t.id===track.id).in});return {...end,chainageM:end.offsets[o.at]};}
-   if(track.in!=null)swaps[b.at-1]=track.in;if(track.out!=null)swaps[b.at]=track.out;
+   if(track.in!=null)swaps[b.at-1]=track.in;if(track.out!=null)swaps[b.at]=track.out;if(b.ending)swaps.end=b.at;
   }return Object.keys(swaps).length?routeFor(ln,direction,swaps):plain;
  }
  // 近景畫軌道用：兩個方向的預設股道以外，這條線的車也會走到的那幾段（直達車的通過線、第二月台股、渡線）。
@@ -52,8 +54,8 @@ export function createMetroPhysicalMotion(pack,profiles){
   if(!Number.isFinite(progress)){const hit=line.locate([pos.lon,pos.lat]);if(!hit||hit.error>3)return pos;let i=0;const last=ln.stations.length-1;while(i<(record.loop?last:last-1)&&ln.stations[i+1].d*1000<hit.s)i++;const a=ln.stations[i].d*1000,b=i===last?line.length:ln.stations[i+1].d*1000;progress=i+Math.max(0,Math.min(1,(hit.s-a)/(b-a||1)));}
   if(!record.loop&&(progress<record.startIndex||progress>record.endIndex))return pos;
   // 環線最後一站之後仍有一段，progress 可介於 n-1 與 n；逆行由同一條閉環反向索引。
-  const n=ln.stations.length,local=record.loop?((direction*(progress-record.stationIndices[0])%n)+n)%n:direction===1?progress-record.startIndex:record.endIndex-progress,i=Math.min(record.pathIds.length-1,Math.floor(local)),f=local-i,service=record.services?.[options.service];
-  const selected=options.id!=null&&record.berths?berthed(ln,direction,plain,local,options):service?routeFor(ln,direction,service):plain,{route,offsets}=selected;
+  const n=ln.stations.length,local=record.loop?((direction*(progress-record.stationIndices[0])%n)+n)%n:direction===1?progress-record.startIndex:record.endIndex-progress,service=record.services?.[options.service];
+  const selected=options.id!=null&&record.berths?berthed(ln,direction,plain,local,options):service?routeFor(ln,direction,service):plain,{route,offsets}=selected,i=Math.min(offsets.length-2,Math.floor(local)),f=local-i;
   const chainageM=selected.chainageM??offsets[i]+(offsets[i+1]-offsets[i])*f,p=route.path.at(Math.max(0,Math.min(route.path.length,chainageM)));
   return {...pos,lat:p.coordinate[1],lon:p.coordinate[0],physical:true,route,chainageM,railDirection:1,assignmentBasis:'inferred'};
  }

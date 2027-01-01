@@ -1,13 +1,14 @@
-// 開列車「下載整條線」的離線轉手。只有下載過路線的人才會裝上（drive/core/offline.js），全部刪掉時一起拿掉。
+// 開列車「下載整條線」的離線轉手。只有下載過路線的人才會裝上（drive/core/offline.js），全部刪掉後只轉手、不做事。
 // 放在網站根目錄是因為要同時管 /drive/ 和它車窗的 /ride/tra/view/；管的範圍在註冊時寫死，其他頁面不經過這裡。
-const TILES = 'https://tiles.railisland.tw', BOX = 'railisland-lines', LIST = '/__lines/list', STATE = '/__lines/state', FILE = '/__lines/file/';
+importScripts('/drive/core/line-store.js');
+const TILES = 'https://tiles.railisland.tw', LIST = '/__lines/list', STATE = '/__lines/state', FILE = '/__lines/file/';
 const PATIENCE = 2500, AGAIN = 10000;                        // 等網路幾毫秒；同一次開頁會連跳幾頁，隔這麼久才再問一次
 let book = null, state = null, asked = 0;                    // book：檔案代號 → 內容雜湊
 
 // 新版 Chrome 會趁這裡還沒起來先偷跑一次連網；沒網路時那次一定失敗，Android 的 App 就當成整頁打不開而關掉。登記成一律等這裡回答就不會偷跑
 self.addEventListener('install', (e) => { self.skipWaiting(); e.addRoutes?.({ condition: { urlPattern: new URLPattern({}) }, source: 'fetch-event' }); });
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
-self.addEventListener('message', (e) => { if (e.data === 'lines') { book = state = null; asked = 0; } });
+self.addEventListener('message', (e) => { if (e.data === 'lines') { book = state = null; asked = 0; lineStore.forget(); } });
 
 /** 清單裡的代號：圖磚是 T 加路徑，本站的檔案就是路徑。不歸這裡管的回 null */
 function keyOf(url) {
@@ -17,27 +18,30 @@ function keyOf(url) {
   if (u.pathname.startsWith('/__landscape_tiles/')) return `T${u.pathname.slice(18)}${u.search}`;
   return /^\/(api|__lines|drive\/data\/offline)\//.test(u.pathname) ? null : decodeURIComponent(u.pathname).replace(/\/index\.html$/, '/').replace(/\/[^/.]+$/, '$&.html');   // 正式站的 .html 會轉到沒有副檔名的網址
 }
-const kept = async (key) => (await caches.open(BOX)).match(key);
+const kept = async (key) => (await lineStore.open()).match(key);
+const look = () => book ??= read().catch((e) => { book = null; throw e; });
 async function read() {
-  const list = await (await kept(LIST))?.json() ?? {};
-  return { list, files: Object.assign({}, ...Object.values(list).map((l) => l.files)) };
+  const list = await lineStore.has() && await (await kept(LIST))?.json() || {};
+  return { list, any: Object.keys(list).length > 0, files: Object.assign({}, ...Object.values(list).map((l) => l.files)) };
 }
 // 'pack' 整頁都用下載的：沒網路，或下載的就是現在這一版。'net' 照常走網路，斷了才用下載的。
 // 開列車這一頁決定，車窗那一頁照抄，兩邊才會是同一版。
 async function decide() {
-  const { list } = await (book ??= read());
+  const { list } = await look();
   let now = null;
   try { now = await (await fetch('/drive/data/offline/index.json', { cache: 'no-store', signal: AbortSignal.timeout(PATIENCE) })).json(); } catch {}
   const how = !now || Object.entries(list).every(([id, l]) => now[id]?.v === l.v) ? 'pack' : 'net';
-  await (await caches.open(BOX)).put(STATE, new Response(how));
+  await (await lineStore.open()).put(STATE, new Response(how));
   return how;
 }
 const copied = async () => (await kept(STATE))?.text() ?? decide();
 
 async function answer(request, key, page) {
+  const { any, files } = await look();
+  if (!any) return fetch(request);
   if (page && key.startsWith('/drive/') && Date.now() - asked > AGAIN) { asked = Date.now(); state = decide(); }
   else if (page && !key.startsWith('/drive/')) state = copied();
-  const { files } = await (book ??= read()), sha = files[key] ?? files[twin(key)];
+  const sha = files[key] ?? files[twin(key)];
   if (!sha) return fetch(request);
   // 圖磚的網址帶版本，有就不必再抓
   if (key[0] !== 'T' && await (state ??= copied()) === 'net') try { return await fetch(request); } catch {}

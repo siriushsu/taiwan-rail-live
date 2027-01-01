@@ -326,7 +326,7 @@
     },
   };
 
-  // ── TEMU1000：一整片流線前窗、兩根細柱、低矮的深藍灰台；中間螢幕配上下兩個白底氣壓表，兩翼方鍵 ──
+  // ── TEMU1000：一整片流線前窗（上寬下窄，中間沒有立柱）、低矮的深藍灰台；中間螢幕配上下兩個白底氣壓表，兩翼方鍵 ──
   function tcms(c, s, w, h) {
     const shut = s.doors === 'closed', on = Math.abs(s.forces.traction) > 1, held = s.pressure.cylinder > 20, tone = [shut ? '#3fbf6a' : '#f0a13a', on ? '#7be08f' : '#2f7a49', held ? '#f0a13a' : '#2f7a49'];
     box(c, 0, 0, w, h*.13, '#d9792b', 0); mark(c, '列車監視', w*.03, h*.07, h*.085, {align:'left', color:'#1b1206'}); mark(c, s.notch.label || 'N', w*.97, h*.07, h*.09, {align:'right', color:'#1b1206', weight:700});
@@ -342,7 +342,7 @@
     vmax:130, floor:1.25, eye:[0, 1.36, 1.5], wiper:'temu2000',
     colors:{wall:0x8e979b, front:0x59656b, ceil:0xa7aeb1, floor:0x24282b, desk:0x36434a, panel:0x2c373d, brow:0x1c2529, kick:0x29343a, frame:0x12181b},
     shell:{w:2.84, h:2.05, depth:2.3, waist:.95, lean:7, corner:.3},
-    front:{sill:.92, tilt:34, bow:.16, panes:[{pts:[[-1.2, .96, .1], [1.2, .96, .1], [1.0, 1.68, .16], [-1.0, 1.68, .16]], r:.1}], rim:{w:.03, h:.012}},
+    front:{sill:.92, tilt:34, bow:.16, panes:[{pts:[[-1.02, .96], [1.02, .96], [1.2, 1.44], [1.04, 1.68], [-1.04, 1.68], [-1.2, 1.44]], r:.1}], rim:{w:.03, h:.012}},
     side:{panes:[[.95, 1.6, 1.06, 1.6, .1]]},
     desk:{w:.6, y:.865, top:[.22, 4], panel:[.21, 64], brow:[.05, .028], wings:{L:[22, .5], R:[22, .5]}, bend:.08},
     blocks:[
@@ -361,11 +361,8 @@
       {on:'panel', at:[-.1, .083], step:[.026, 0], r:.0075, items:[[null, C.amber, 'warn'], [null, C.red, 'service'], [null, C.green, 'closed']]},
     ],
     build(b) {
-      // 立柱照視線擺，從座位看過去是直的
-      for (const k of [-1, 1]) {
-        b.pipe({on:'front', pts:[[k*.8, .93, .03], [k*.487, 1.7, .03]], r:.022, color:0x1f282c, gloss:.35});
-        b.pipe({on:'front', pts:[[k*.775, .94, .045], [k*.472, 1.7, .045]], r:.005, color:C.light, gloss:.8});
-      }
+      // 窗框收在玻璃最外側，越往上越往外斜
+      for (const k of [-1, 1]) b.pipe({on:'front', pts:[[k*1.06, .95, .03], [k*1.25, 1.44, .03], [k*1.09, 1.69, .03]], r:.018, bend:.05, color:0x1f282c, gloss:.35});
       speedbox(b, {on:'panel', at:[-.312, -.035], w:.085, h:.078, color:0x223a63});
       b.round({on:'bell', at:[-.005, 0], seg:16, color:C.red, gloss:.3, prof:[[.02, 0], [.02, .008], [.014, .011], [0, .011]]});
       [C.green, C.red, C.coal, C.yellow].forEach((color, j) => b.key({on:'panel', at:[-.252, .05 - j*.036], color, r:.0085}));

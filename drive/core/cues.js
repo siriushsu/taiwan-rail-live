@@ -10,7 +10,7 @@ const CREEP = 12;                                          // 離停車點幾公
 const STEADY = 0.4;                                        // 要說的話換了，穩定幾秒才換字牌，不然會閃來閃去
 const URGE = {
   'tip.go': 'go', 'tip.goNotch': 'go', 'tip.goOne': 'go', 'tip.goPush': 'go', 'tip.aid': 'go', 'tip.aidOn': 'go', 'tip.short': 'go', 'tip.on': 'go', 'tip.onOne': 'go', 'tip.back': 'go', 'tip.backOne': 'go',
-  'tip.coast': 'coast', 'tip.early': 'coast', 'tip.cut': 'coast', 'tip.neutral': 'coast', 'tip.backCut': 'coast', 'tip.slow': 'slow', 'tip.trim': 'slow', 'tip.brake': 'slow', 'tip.rolling': 'slow', 'tip.horn': 'horn',
+  'tip.coast': 'coast', 'tip.early': 'coast', 'tip.cut': 'coast', 'tip.neutral': 'coast', 'tip.backCut': 'coast', 'tip.slow': 'slow', 'tip.brake': 'slow', 'tip.rolling': 'slow', 'tip.horn': 'horn',
 };
 
 // 回傳 [要說什麼, 是不是還沒照做]，沒話說回 null

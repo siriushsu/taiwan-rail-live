@@ -1,5 +1,6 @@
 // 號誌與線上其他列車。會讓燈號變嚴的只有：前方有車、單線會車、待避、路線到頭，輕軌再加上路口。
 // 每個紅燈都帶原因 why 與對象 who。注意、中速號誌 60 km/h 出自行車實施要點；其餘距離與秒數都是遊戲設定。
+import { SHUT } from './stopping.js';
 
 const SYSTEMS = [
   [/^tra-/, 'atp'], [/^thsr-/, 'atc'], [/^(afr|tsc)-/, 'none'],
@@ -22,6 +23,10 @@ const PATIENCE = 600;        // 對方晚到多久以內還照班表順序等
 const MEET = 120;            // 通過時刻是推算的，班表上兩車重疊超過這麼多秒才當成會得了車或有股道的證據
 const RAMP = 40;             // 其他列車起停各用幾秒
 const LINGER = 60;           // 到終點後多久離開正線
+const SWIFT = 10000;         // 高鐵三百公里煞到停要六公里多：自由行駛要通過的站，本車這麼近了旁邊的車就不再搶著開出來
+const THROAT = 200;          // 車站出站那頭離停車點多遠
+const LOCK = 5;              // 停靠的車開走前幾秒關門。被擋著的門一直開著，放行了也要關好才動
+const AWAY = 1000, SPEEDY = 1, HASTY = 3;   // 自由行駛：擋在前面的車離本車這麼遠以上（窗外看不到），每秒多走幾秒趕快讓開；本車停著等的時候再快一點
 const SLOWER = 0.8, FASTER = 0.5;   // 即時誤點變了，每秒追幾秒：變晚就開慢一點，變早就開快一點，畫面上的車才不會跳
 const SAME = 90;             // 自由行駛時，同站前後這麼多秒內開的班次由本車頂替
 const NEARBY = 5400;         // 只留本車這一趟前後這麼多秒內的班次
@@ -36,6 +41,18 @@ const JUNCTION = ['路口', 'Junction', '交差点', '교차로'];
 // 直達車的路線代號後面還有尾碼，班次只認到 -a／-b
 const plain = (dirId) => /^.+?-[ab](?=$|-)/.exec(dirId)?.[0] ?? dirId;
 const flip = (dirId) => plain(dirId).replace(/.$/, (d) => (d === 'a' ? 'b' : 'a'));
+
+/** 剛通過一架號誌的幾秒內回 true：前方號誌的距離從幾十公尺換成下一架的幾百公尺，儀表要交代。每格呼叫，{ t, m, signal } 就是 snap */
+export function passedSignal(hold = 4) {
+  let was = null, until = -Infinity;
+  return ({ t, m, signal }) => {
+    if (!signal) { if (was !== null && was > m) was = null; return false; }
+    const at = m + signal.dist;
+    if (was !== null && at > was + 1 && m >= was && m - was < 300) until = t + hold;
+    was = at;
+    return t < until && t > until - hold - 1;
+  };
+}
 
 // 一段站間走了幾成：兩端有停就有加減速，通過的一端照原速
 function progress(leg, u) {
@@ -59,7 +76,7 @@ export function createBlocks(track, services = [], { opposite = [], run = null, 
   const system = lineSystem(track.id), dirId = plain(track.id), last = track.legs.length;
   // 各站停車時車頭的里程
   const at = track.stations.map((s, k) => (k < last ? track.at(k, track.legs[k].stopA ?? 0) : track.at(k - 1, track.legs[k - 1].stopB ?? track.legs[k - 1].length)));
-  const length = lengthM ?? LENGTH[system], timed = !!run?.serviceId;
+  const length = lengthM ?? LENGTH[system], timed = !!run?.serviceId, free = !timed && !run?.duty;
   const when = (l) => l.real ?? [l.dep, l.arr];
   const plan = new Map((run?.legs ?? []).filter((l) => plain(l.dirId) === dirId).map((l) => { const [dep, arr] = when(l); return [l.legIndex, { ...l, dep, arr }]; }));
   const [begin] = plan.values(), finish = [...plan.values()].at(-1);
@@ -78,7 +95,7 @@ export function createBlocks(track, services = [], { opposite = [], run = null, 
         const k = way > 0 ? l.legIndex : last - 1 - l.legIndex, from = way > 0 ? k : k + 1;
         if (legs.at(-1)?.to !== from) {                      // 環島的車離開這條線、好幾個小時後才又回來：分成兩班，不然中間一直佔著
           legs = [];
-          out.push({ id: s.id, no: s.no || null, way, legs, i: 0, late: 0, told: 0, held: false, head: null, stand: null, left: at[from] });
+          out.push({ id: s.id, no: s.no || null, way, legs, i: 0, late: 0, told: 0, held: false, head: null, stand: null, shut: null, left: at[from] });
         }
         const [t0, t1] = when(l);
         legs.push({ from, to: way > 0 ? k + 1 : k, t0, t1, lag: t0 - l.dep, stops: l.stops, starts: legs.at(-1)?.stops ?? true });
@@ -203,13 +220,20 @@ export function createBlocks(track, services = [], { opposite = [], run = null, 
   // 班表排本車先走的單線，對向車等本車；本車晚太多就不等
   const mineFirst = (s, x) => timed && tail < s.b && plan.get(s.near)?.dep < leaves(x, s.far) && clock - plan.get(s.near).dep < PATIENCE;
 
+  const coming = (s) => s.b > me && s.a - me < EARLY && s.near <= finish.legIndex;   // 本車快要用到的單線
+  // 自由行駛的時刻是自己估的，跟班表上的車對不起來：剛好有車在前面的單線裡，就要在月台上等它走完好幾站。
+  // 跟前車之間都是雙線就不催：催到剩 AWAY 又慢下來，後面的高速列車會來不及停
+  const inWay = (x) => free && x.head !== null && Math.abs(x.head - me) > AWAY && !aside(x)
+    && (x.way > 0 && x.head > me && x.head - me < YIELD && sections.some((s) => s.b > me && s.a < x.head) || sections.some((s) => coming(s) && inside(x, s.a, s.b)) && (x.way < 0 || x.head > me));
+
   // 其他列車這一步能不能走
   function barred(x, head) {
-    if (x.way < 0) return sections.some((s) => head > s.a && head < s.b && !(x.head > s.a && x.head < s.b) && (s.mine || mineFirst(s, x)));
+    if (x.way < 0) return sections.some((s) => (head > s.a && head < s.b || x.stand === s.far && head < at[s.far]) && !(x.head > s.a && x.head < s.b) && (s.mine || free && coming(s) || mineFirst(s, x)));
     // 在第 k 站要開出來或通過，本車還沒過：照順序，輪到本車就靠在股道上等
     const k = x.stand ?? (x.head === null ? x.legs[0].from : at.findIndex((a, i) => a >= x.head && a < head && canPass(i)));
     if (k >= 0 && me < at[k] + 100 && (x.head === null || canPass(k))) {
-      if (me > at[k] - YIELD ? !first(x, k) : timed && !ahead(x, k) && clock - plan.get(k)?.dep < PATIENCE) {
+      const cut = free && system === 'atc' && x.stand === k && me > at[k] - SWIFT && !plan.get(k - 1)?.stops;
+      if (cut || (me > at[k] - YIELD ? !first(x, k) : timed && !ahead(x, k) && clock - plan.get(k)?.dep < PATIENCE)) {
         if (x.head !== null) { x.stand = k; x.head = x.left = at[k]; }
         return true;
       }
@@ -219,14 +243,23 @@ export function createBlocks(track, services = [], { opposite = [], run = null, 
     return head > tail - GAP && !(p?.kind === 'start' && p.m - me < 600 && first(x, p.k));
   }
 
+  // 停靠的站：再幾秒就要走、前面也通了，開始關門
+  const calls = (x) => x.stand !== null && !SHUT.test(track.stations[x.stand].name) && !!x.legs.find((l) => l.to === x.stand)?.stops;
+  function leaving(x, t) {
+    const next = x.legs.find((l) => l.from === x.stand);
+    return !!next && t + LOCK >= next.t0 + x.late && !barred(x, at[x.stand] + x.way);
+  }
+
   function move(t) {
     const placed = clock !== null, dt = placed ? Math.max(0, t - clock) : 0;   // 第一次照班表擺好，之後才互相讓
     clock = t;
     ease(t);
     for (const x of trains) {
+      if (placed && inWay(x)) x.late -= dt * (rolling ? SPEEDY : HASTY);
       const spot = due(x, t);
       if (!spot) { x.head = null; x.held = false; continue; }
-      if (placed && spot.head !== x.head && barred(x, spot.head)) { x.late += dt; x.held = true; continue; }
+      if (placed && calls(x)) x.shut = leaving(x, t) ? x.shut ?? t : null;
+      if (placed && spot.head !== x.head && (barred(x, spot.head) || calls(x) && t - x.shut < LOCK - EVERY)) { x.late += dt; x.held = true; continue; }
       x.held = false;
       x.head = spot.head;
       x.stand = spot.standing ? spot.l.to : null;
@@ -294,7 +327,9 @@ export function createBlocks(track, services = [], { opposite = [], run = null, 
     let front = null;
     for (const x of live) if (x.way > 0 && x.head > me && !aside(x) && !(x.head >= front?.head)) front = x;
     if (front && front.head < me + VIEW) {
-      list.push({ m: rear(front) - MARGIN[system], aspect: 'red', kmh: 0, name: null, kind: 'authority', wayside: false, why: 'train', who: front.no });
+      // 剛從前面那一站的別股道開出去的，車尾還在站裡：本車進自己的股道，許可到出站那頭
+      const throat = me < front.left && canPass(at.indexOf(front.left)) ? front.left + THROAT : 0;
+      list.push({ m: Math.max(throat, rear(front) - MARGIN[system]), aspect: 'red', kmh: 0, name: null, kind: 'authority', wayside: false, why: 'train', who: front.no });
     }
     if (end && end.m < me + VIEW) list.push({ ...end, aspect: 'red', kmh: 0, why: 'end', who: null });
     return list.sort((a, b) => a.m - b.m);
@@ -334,7 +369,7 @@ export function createBlocks(track, services = [], { opposite = [], run = null, 
       return p && (system !== 'sight' || p.m - m < SIGHT) ? { ...p, dist: p.m - m } : null;
     },
     /** 線上其他列車：head、tail 是全線里程，way 1 同向、-1 對向 */
-    trains: () => live.map((x) => ({ id: x.id, no: x.no, way: x.way, head: x.head, tail: rear(x), standing: x.stand !== null, late: x.late, lag: x.legs[x.i].lag })),
+    trains: () => live.map((x) => ({ id: x.id, no: x.no, way: x.way, head: x.head, tail: rear(x), standing: x.stand !== null, ...(x.stand !== null && { shut: calls(x) ? x.shut !== null : null }), late: x.late, lag: x.legs[x.i].lag })),
     /** 其他列車各晚了幾秒，中斷後接著開時用 load 放回去；其他的照班表就排得回來 */
     save: () => trains.flatMap((x, i) => (x.late ? [[i, x.id, x.late]] : [])),
     load(list) { kept = true; for (const [i, id, by] of list) if (trains[i]?.id === id) trains[i].late = trains[i].told = by; },

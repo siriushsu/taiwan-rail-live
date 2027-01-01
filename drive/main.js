@@ -3,7 +3,7 @@ import { openMenu, nextUp, taipeiNow, tidy } from './ui/menu.js';
 import { showResult } from './ui/result.js';
 import { createControls, store } from './ui/controls.js';
 import { aim, dress, isSleigh, simplest } from './ui/sleigh.js';
-import { BARE, createHud, fmtSpan, fmtTol } from './ui/hud.js';
+import { BARE, createHud, fmtSpan, fmtTol, roughly } from './ui/hud.js';
 import { createCoach, goalText } from './ui/coach.js';
 import { createPrompt, flip } from './ui/prompt.js';
 import { createGuide, coaching, guideSwitch, lampSigns, limitsOn } from './ui/guide.js';
@@ -30,7 +30,7 @@ import { musicBox, musicButton } from './ui/music.js';
 import { createAnnounce } from './audio/announce.js';
 import { announceLangs, announcePanel } from './ui/announce.js';
 import { sidewaysSwitch } from './ui/sideways.js';
-import { glass, numb, presses, taps } from './ui/touch.js';
+import { glass, numb, presses, strays, taps } from './ui/touch.js';
 import { createScore } from './core/score.js';
 import { createProgress, KEY } from './core/progress.js';
 import { loadLines } from './core/lines.js';
@@ -167,6 +167,7 @@ function rim() {
   document.body.addEventListener('touchstart', hold, { passive: false });
   return () => { document.body.removeEventListener('touchstart', hold); el.remove(); };
 }
+const STUCK = 6000;                                      // 幾毫秒沒有下一格，算車窗那一頁停住了
 class Left extends Error {}                              // 在開場頁就離開：menu 選單、back 回列車視角、retry 再載一次
 
 // 接回來的那一趟還是同一條路嗎：改版換過資料的話，存下來的位置就對不上了
@@ -406,7 +407,7 @@ async function drive({ resume: prior, ...config }, off) {
     let bare = -Infinity;
     ears.push((type, data) => {
       if (type === 'line') openHud();
-      else if (type === 'bare') { if (performance.now() - bare > 30000) say(t('main.bare')); bare = performance.now(); }
+      else if (type === 'bare') { if (data.shut) say(t('main.bareShut')); else if (performance.now() - bare > 30000) say(t('main.bare')); bare = performance.now(); }
       else if (type === 'fail') { ({ reason } = data); say(t(`main.fail.${reason}`), 'bad'); }
       else if (type === 'violation' && data.kind === 'missed') { say(t('main.missed'), 'bad'); scene?.announce(false); }
       else if (type === 'violation' && data.kind === 'guard') say(t('main.unsignalled'), 'bad');
@@ -416,6 +417,7 @@ async function drive({ resume: prior, ...config }, off) {
       else if (type === 'greet') scene?.cheer?.(data.id);
       else if (type === 'hail') { scene?.flash?.(data.id); say(t('main.hail', data), 'good'); }
       else if (type === 'depart' && data.early) say(t('main.early', { n: Math.round(data.early) }), 'bad');
+      else if (type === 'depart' && data.room) say(t('main.roomy', { station: stationName(data.room.to), plan: roughly(data.room.plan), usual: roughly(data.room.usual) }));
       else if (type === 'leg') {
         scene?.announce(!vehicle.freight && data.stops);
         shine(run.legs[data.index], 0, false);
@@ -573,12 +575,16 @@ async function drive({ resume: prior, ...config }, off) {
     // 情境按鈕、O 鍵、駕駛台的門鈕都是同一件事；還沒輪到就說為什麼
     controls.on('act', ({ act }) => { const why = trip.act(act ?? (trip.snap.doors === 'open' ? 'close' : 'open')); if (why) say(t(`main.door.${why}`)); else arrive.go(); });
     controls.on('wiper', ({ level }) => { gear.wiper = level; });
-    controls.on('lights', ({ level }) => { gear.lights = level; });
+    controls.on('lights', ({ level }) => {
+      gear.lights = level;
+      say(t(scene?.lights?.(level) ? `main.lights.${level}` : level ? 'main.lights.day' : 'main.lights.0'));
+    });
     for (const type of ['notch', 'horn', 'bell', 'reverser', 'emergency', 'cue']) controls.on(type, (data) => emit(type, data));
     for (const type of ['act', 'call', 'ack', 'hold', 'wiper', 'lights']) controls.on(type, (data) => audio.event(type, data));   // 只有按鈕的聲音
     const hidden = () => { if (document.hidden && !leavingPage) { pause(); if (!ended) draft.save(look, 'hidden'); } };
     document.addEventListener('visibilitychange', hidden);
     off.push(() => document.removeEventListener('visibilitychange', hidden));
+    off.push(strays(controls.lift), strays((keep) => win.DriveCab?.lift(keep), win));
     off.push(numb(() => { reloading = true; top.location.reload(); }));         // 離開這一頁會存（上面的 away），載入完從原地接著開
     if (inApp) {
       const stop = () => { if (!ended) pause(); }, ears = { offline: () => { if (!paused && !ended) { cut = true; pause(); } }, online: () => { if (cut) document.querySelector('.ds-ask [data-value=resume]')?.click(); cut = false; } };   // 沿線邊開邊下載：斷線就停下來等，連回來自己接著開
@@ -615,11 +621,20 @@ async function drive({ resume: prior, ...config }, off) {
       if (now - sized > 500) { sized = now; roof = Math.min(innerHeight * .25, Math.max(0, ...[...document.querySelectorAll('.dh-plate, .dh-strip, .dh-alert, .sc')].map((x) => x.getBoundingClientRect()).filter((r) => r.left < middle && r.right > middle).map((r) => r.bottom))); }
       return roof;
     };
+    // 車窗那一頁停了也不一定會說，遊戲收不到下一格：踏板沒有人讀，鳴笛照最後一格一直響。這一頁還畫得動、它卻不動，就算中斷，從原地接著開
+    let fed = 0, blank = 0, beat = requestAnimationFrame(function look() {
+      beat = requestAnimationFrame(look);
+      if (!fed || paused || ended || document.hidden) { blank = 0; fed &&= performance.now(); return; }
+      if (++blank === 60) audio.hush();
+      if (blank > 150 && performance.now() - fed > STUCK) broke('stuck');
+    });
+    off.push(() => cancelAnimationFrame(beat));
     let hearing;
     let arrived = false, slack = false, told, rang, thrown = false, ahead = 0;               // ahead：看重播時旁邊的車照走，比行程快了幾秒；看完慢慢收回來
     const clear = run.wait > 20 ? run.dep + run.wait : 0;
     ride.driver = {
       frame(dt) {
+        fed = performance.now(); blank = 0;
         clearInterval(hum);
         seen();
         const swap = relief.on || booked && docked(), pose = arrive.replaying || swap;           // 在演的時候行程停住
@@ -923,9 +938,9 @@ async function main() {
         continue;
       }
       console.error(e);
-      const lost = e.message === 'lost';
+      const lost = e.message === 'lost', stuck = e.message === 'stuck';
       const on = e.on || config.resume, near = config.free === 'roam' && e.bank && draft.last()?.config;   // 開到一半的，從原地接著開；一直開從最近的那一站出發
-      const again = await ask(t(lost ? 'main.lost' : 'main.failed'), [[true, t(on ? 'main.left.go' : lost ? 'main.restart' : 'main.retry'), true], [false, t('main.menu')]], { text: t(on ? 'main.lostHere' : lost ? 'main.lostText' : 'main.failedText') });
+      const again = await ask(t(stuck ? 'main.stuck' : lost ? 'main.lost' : 'main.failed'), [[true, t(on ? 'main.left.go' : lost ? 'main.restart' : 'main.retry'), true], [false, t('main.menu')]], { text: t(stuck ? 'main.stuckHere' : on ? 'main.lostHere' : lost ? 'main.lostText' : 'main.failedText') });
       if (again && e.on) config = { ...draft.retry(), intro: {} };
       else if (e.bank) e.bank();
       else if (!again && config.resume) forsake();

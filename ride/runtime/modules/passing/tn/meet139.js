@@ -1,10 +1,12 @@
 import * as T from "../../../three.js";
 import * as S from "../../../fleet/service.mjs";
 import { facing, REACH } from "../facing.mjs";
+import { doorsOf } from "../doors.mjs";
 import { formationFor, assembleFormation } from "../../../fleet/models/formations.js";
 import { stockFor, carGeometry } from "../../../fleet/stock90.js";
 const BASE = new URL("../../../fleet/", import.meta.url);
 const q = new URLSearchParams(location.search);
+const DRIVE = q.get("drive") === "1"; // 開列車：停在月台的車會開門
 if (q.get("train136") !== "0" && !globalThis.train136) {
   try {
     const [m, { dressed }] = await Promise.all([import("../../../fleet/c137/train136.mjs"), import("../../../../tra/runtime/modules/outside/dressed.mjs")]);
@@ -354,6 +356,7 @@ export async function mount90(scene, trip, old) {
         type: tr.t.ty,
         destination: tr.t.d.replace(/^臺/, "台"),
         reverse: !!tr.model.reverse,
+        doors: DRIVE,
         express: /自強|莒光|高鐵/.test(tr.t.ty),
         widthM: tr.model.widthM,
         lengthM: tr.model.lengthM,
@@ -670,7 +673,7 @@ export async function mount90(scene, trip, old) {
           o.visible = true;
           o.userData.rail = [mid, (L.back > 0 ? -1 : 1) * (c.p.flip ? -1 : 1)];
         }
-        tr.custom.update?.({ night: night.value, rain: wet.value, tunnel: lit.value, shade: shade.value, eye, halt: [-half, half, trip.length - half, trip.length + half] });
+        tr.custom.update?.({ night: night.value, rain: wet.value, tunnel: lit.value, shade: shade.value, eye, halt: [-half, half, trip.length - half, trip.length + half], ...DRIVE && { gate: doorsOf(trip, tr, L.p, Tn, tr.custom.cars, state.gate?.(tr.t)) } });
         if (tr.dir < 0 && !L.p.dwell) {
           const d = Math.abs(L.sNose - eye);
           if (d < best && d < 400) {

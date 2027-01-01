@@ -30,7 +30,7 @@ export function routeSound(unit, query, load = loadTrackData) {
         const key = id;
         load(key, query.get('tainan') === 'ground').then(data => {
           if (key !== id || data.id !== key) return;
-          const points = unit === 'tymc-express' && data.expressTurnouts || query.get('beitouStart') === '1' && data.beitouTurnouts || data.turnouts;
+          const points = unit === 'tymc-express' && data.expressTurnouts || ['beitouStart', 'beitouEnd'].some(k => query.get(k) === '1') && data.beitouTurnouts || data.turnouts;
           route = { id, stations: data.stations, crossings: data.crossings, system: lineSystem(key), turnouts: points.map(([m]) => ({ m })) };
         }).catch(() => { if (key === id) failedAt = trip.i; });
       }

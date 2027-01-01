@@ -124,7 +124,7 @@ async function listener(vehicle, task) {
     if (/^tip\.(power|more|fuller|go|rise|short)/.test(tip)) { power = Math.min(vehicle.kind === 'steam' ? 0.7 : 1, power + DT / 1.5); brake = 0; }
     else if (/^tip\.(coast|roll|cut|neutral|ready|free|enough|early)$/.test(tip)) { power = Math.max(0, power - DT / 0.5); brake = 0; }
     else if (tip === 'tip.less') power = Math.max(0, power - DT / 4);
-    else if (/^tip\.(slow|brake|trim)$/.test(tip)) { power = 0; brake = (to || 2) / nb; }
+    else if (/^tip\.(slow|brake)$/.test(tip)) { power = 0; brake = (to || 2) / nb; }
     if (snap.slip > 0.2) power *= 0.5;
     input.power = power; input.brake = brake;
     if (tip === 'tip.horn') input.horn = true;
@@ -193,7 +193,7 @@ function timeline(now) {
   };
 }
 
-export async function ride(dirId, vehicle, { from = 0, to, service = null, assist = OWN ? 'own' : NOVICE || has('--easy') ? 'easy' : 'standard', mission = null, lesson = null, taken = null, made = null, watch = null, onTurnout = null, news = [] }) {
+export async function ride(dirId, vehicle, { from = 0, to, service = null, assist = OWN ? 'own' : NOVICE || has('--easy') ? 'easy' : 'standard', mission = null, lesson = null, taken = null, made = null, watch = null, onTurnout = null, events = null, news = [] }) {
   const names = (await loadTrack(dirId)).stations.map((x) => x.name), at0 = (x) => (typeof x === 'number' ? x : names.indexOf(x));
   const task0 = (mission ?? lesson)?.config;
   // 課程開門之後還要再開出去，跟頁面一樣多給一站
@@ -217,6 +217,7 @@ export async function ride(dirId, vehicle, { from = 0, to, service = null, assis
     task?.event(type, data);
     score?.event(type, data);
     if (times) times(type, data, trip.snap);
+    events?.(type, data);
     if (type === 'turnout') onTurnout?.(trip.snap);
     if (has('--log') && /^(slip|slide)$/.test(type)) console.log(`   ${type} ${JSON.stringify(data)} s${Math.round(trip.snap.s)} v${(trip.snap.v * 3.6).toFixed(1)} P${input.power.toFixed(2)} B${input.brake.toFixed(2)} 坡${trip.snap.grade?.toFixed(0)}`);
     if (type === 'slip') { mem.ease = Math.max(0.15, Math.min(mem.ease, input.power) * 0.75); mem.from = trip.snap.v * 3.6; }
@@ -276,7 +277,7 @@ export async function ride(dirId, vehicle, { from = 0, to, service = null, assis
     else if (lesson) learn(task.state(), snap, input, vehicle);
     else if (press) { press(snap, input, score.event); if (mission && task.status().wait > 0) { input.power = 0; input.brake = 0.6; } }
     else hand(snap, input, vehicle);
-    watch?.(snap, input, { run, lines, vehicle });
+    watch?.(snap, input, { run, lines, vehicle, trip });
     if (lesson && has('--log') && frames % (4 / DT) === 0) { const q = task.state(); console.log(`   ${q.key} s${Math.round(snap.s)} v${(snap.v * 3.6).toFixed(1)} P${input.power.toFixed(2)} B${input.brake.toFixed(2)} ${JSON.stringify(q.view)} ${q.hint ?? ''} ${snap.phase}`); }
     if (snap.act && !(snap.act === 'answer' && snap.reply === 'horn') && (!/open|release/.test(snap.act) || Math.abs(snap.toStop) <= (stuck > 15 ? trip.reach : trip.tolerance))) trip.act(snap.act);
     stuck = snap.phase === 'stopped' && snap.signal?.kmh !== 0 && !(snap.safety.targetKind === 'train' && snap.safety.targetDist < 60) && snap.v === 0 ? stuck + DT : 0;

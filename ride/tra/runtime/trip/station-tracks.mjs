@@ -160,8 +160,8 @@ export function selectTracks(n, {head, tail, sides, terminal, tracks}) {
     n.ours = s => { const near = tracks[s > n.length / 2 ? 1 : 0]; return near ? [n.passing(s, [false, false]), ...(near.shared ? [] : [n.passing(s, [true, true])])] : []; };
   }
   if (!plans.length) return;
-  const base = n.position, points = n.points, offset = s => on(plans, s);
-  n.stationOffset = offset;
+  const base = n.position, points = n.points, moved = n.stationOffset, offset = s => on(plans, s);
+  n.stationOffset = moved ? s => moved(s) + offset(s) : offset;
   const shift = p => {
     const s = p[3], d = offset(s);
     if (!d) return p;

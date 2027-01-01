@@ -714,6 +714,7 @@ if (SECTIONS.has('D')) {
           const btn = [...document.querySelectorAll('#board > .brow-sub .fareBtn')].find(b => b.getClientRects().length);
           if (!btn) return false; btn.click(); return true;
         });
+        await page.waitForSelector('#fareBack', { timeout: 5000 }).catch(() => {}); // 機器忙時 200 毫秒內可能還沒長出來
         await page.waitForTimeout(200);
         const backCount = await page.locator('#fareBack').count();
         ok(`D6d[${engineName}] 暗色下點得到票價鈕,子頁與返回鈕都出來`, opened && backCount === 1, `opened=${opened} back=${backCount}`);
@@ -742,6 +743,7 @@ if (SECTIONS.has('D')) {
           const btn = [...document.querySelectorAll('#board > .brow-sub .fareBtn')].find(b => b.getClientRects().length);
           if (!btn) return false; btn.click(); return true;
         });
+        await lit.page.waitForSelector('#fareBack', { timeout: 5000 }).catch(() => {}); // 機器忙時 200 毫秒內可能還沒長出來
         await lit.page.waitForTimeout(200);
         const lightSpread = litOpened && (await lit.page.locator('#fareBack').count()) === 1 ? await inkSpread(lit.page, '#fareBack') : null;
         await lit.ctx.close();

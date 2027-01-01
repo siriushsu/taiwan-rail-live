@@ -1,5 +1,6 @@
 import { profileFor } from './profiles.js'
 import { prepare } from './sampler.js'
+import '../../ride/app/speaker.js'
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 
@@ -45,7 +46,7 @@ const KEEP = 300000   // 暫停多久還沒回來，才把喇叭還給別的 App
 // 剛叫完 suspend() 的那一小段時間 state 還寫著 running，照它判斷會漏掉，所以每次都直接說要走還是要停
 const wake = () => {
   if (!ctx) return
-  const run = owner && !document.hidden; (run ? ctx.resume() : ctx.suspend()).catch(() => {})
+  const run = owner && !document.hidden; if (run) RailSpeaker.yield(ctx); (run ? ctx.resume() : ctx.suspend()).catch(() => {})
   if (run) owner.mate?.()
 }
 const listen = win => { for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) win.addEventListener(e, wake, true) }
@@ -66,12 +67,8 @@ function watch() {
   if (misses === 2 && !moved) { ctx?.suspend().catch(() => {}); wake() }
   if (misses === 1 ? !ctx : misses % 8 === 4) owner.renew(true)
 }
-// iPhone 的靜音鍵會連網頁合成的聲音一起關掉，宣告成播放類就不會；車聲與音樂都不出聲時才還回去，別人的音樂才能繼續
-const heard = new Set()
-export function sounding(who, on) {
-  if (on) heard.add(who); else heard.delete(who)
-  try { if (navigator.audioSession) navigator.audioSession.type = heard.size ? 'playback' : 'auto' } catch {}
-}
+// iPhone 的靜音鍵會連網頁合成的聲音一起關掉，說一聲要出聲就不會；車聲與音樂都不出聲時才還回去
+export const sounding = (who, on) => RailSpeaker.use(who, on)
 const take = who => {
   if (who !== owner) misses = 0
   owner = who; sounding('train', !!who); wake()
@@ -178,6 +175,8 @@ export function createAudio(vehicle, host) {
       else if (PRESS[type]) post({ type: PRESS[type] })
       else if (type === 'emergency' ? data.on !== false : type === 'penalty' && data.level === 'emergency') post({ type: 'emergency' })
     },
+    /** 快照不再送來了：按住的鳴笛、電鈴先放掉，不然照最後一格一直響 */
+    hush() { post({ horn: 0, bell: 0 }) },
     // keep：只是暫停。WebKit 重開喇叭有時會把整頁卡住約一秒，按下繼續後的鈕全都慢一拍，所以喇叭不關，聲音停在原地等
     mute(on, keep) {
       muted = !!on; clearTimeout(timer)

@@ -11,6 +11,7 @@ import { SHUT } from './stopping.js';
 export const LEAD = 10;      // 第一站：開車前幾秒坐上車。關門與等號訊本來就比較久的，再多幾秒
 const DOOR = 3;              // 開門、關門各幾秒
 const BOARD = 12;            // 門至少開幾秒
+const SLOW = 8;              // 關門後幾秒下一段的風景還沒備好，就告訴司機在等什麼
 const SETTLE = 0.6;          // 停穩多久才算停好
 const LOOK = 1.2;            // 車長或乘客看到停妥，多久後開門
 const NUDGE = 5;             // 沒停進容許範圍，車長多等幾秒讓司機挪
@@ -180,7 +181,7 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
   const geo = legs.map((l, k) => ({ ...lineOf(k).track.legs[l.legIndex] }));
   const hint = /^(standard|real)$/.test(assist) && createHint(vehicle, config.simple ? 20 : vehicle.notches?.brake || 7, (m) => 0.93 * 9.81 * line.track.grade(m - vehicle.lengthM, m) / 1000);   // 單一滑桿一格是 5%
   const comfort = vehicle.free && !vehicle.roam ? null : createComfort({ emit });   // 雪橇沒有乘客
-  const tempo = createPace({ legs, trackOf: (k) => lineOf(k).track, vehicle });
+  const tempo = createPace({ legs, trackOf: (k) => lineOf(k).track, vehicle, exact: config.daily?.kind === 'time' });
   const flips = (k) => !!legs[k].reverse !== !!legs[k - 1].reverse;
 
   // 相鄰兩段的里程換算。同一條線接在前段終點；換線對齊停車點（竹南、八堵那幾站兩條線差一兩百公尺）；換向就反過來
@@ -195,6 +196,7 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
   const { roam = false } = vehicle, hill = Math.max(EASY_HILL, CLIMB * vehicle.accelKmhs);   // 一直開：不自己煞車、沒有時刻，停好就能再走
   let ease = 1;                                          // 等沿線鋪好的時候，時間走幾成
   let keeping = roam, wish = 0;                          // 定速：放手就維持放手那一刻的車速（公尺每秒）
+  const roomy = config.mode === 'free' && !run.serviceId && !run.untimed;
   const swift = config.mode === 'mission' || !!config.week, final = () => swift && last();   // 任務：最後一站停妥就結算，不等開門
   let calm = false;                                      // 旁邊有車正在過，不快轉
   let dead = false, easing = false;                      // dead：沒有電了，出不了力，煞車照常。easing：放手也照這裡該有的速度自己開
@@ -264,6 +266,7 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
   function openDoors() {
     phase = 'opening'; doors = 'opening'; timer = 0; arrived = true;
     if (roam && !last()) postpone(cur + 1, t + DOOR + BOARD + work.lead);   // 開門、上下車、關門，不必等到幾點
+    else if (roomy && late < 0) for (const l of legs.slice(cur + 1)) { l.dep += late; l.arr += late; }   // 時刻是自己估的：早到就整張提前，照平常停多久就開，不在月台上等到那個估出來的時刻
     owed = Math.max(0, late);
     excused = Math.min(excused, owed);                     // 已經追回來的就不必再原諒
     emit('doors', { state: 'opening', side: side() });
@@ -281,7 +284,7 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
     const early = departure() - t;
     started = true; owed = 0;
     if (guard === 'close' && work.sign && !auto) emit('violation', { kind: 'guard' });
-    if (leaving) emit('depart', { station: legs[cur].from, early: early > EARLY && !auto ? early : 0 });
+    if (leaving) emit('depart', { station: legs[cur].from, early: early > EARLY && !auto ? early : 0, ...(snap?.aim?.room.ample && { room: snap.aim.room }) });
     guard = null; leaving = false;
   }
   function reply() {
@@ -310,6 +313,7 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
       if (timer > DOOR * 0.7 && incidents.jam.delete(cur)) { timer = -2 * DOOR - JAM; emit('jam'); swing('opening'); }
       else if (timer < 0) { if (doors === 'opening' && timer >= -DOOR - JAM) swing('open'); else if (doors === 'open' && timer > -DOOR) swing('closing'); }
       if (timer >= DOOR && page === cur) { doors = 'closed'; phase = 'running'; timer = 0; emit('doors', { state: 'closed' }); }
+      else if (timer >= SLOW && timer - dt < SLOW) emit('bare', { shut: true });   // 門關了，下一段的風景還沒備好
     } else if (phase === 'opening') {
       if (timer < DOOR && !final()) return;
       doors = 'open'; open = show && work.open !== 'guard' ? LOOK : 0;   // 開門前多等的，算在停站時間裡

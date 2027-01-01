@@ -81,7 +81,14 @@ for (const [engName, w] of MATRIX) {
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push('PAGEERROR: ' + e.message));
-  page.on('console', m => { if (m.type() === 'error') errors.push('CONSOLE-ERR: ' + m.text()); });
+  // 底圖等外部網站偶爾回 5xx，不是這支要驗的；只放過「外部資源載入失敗」，其他錯誤照算。
+  page.on('console', m => {
+    if (m.type() !== 'error') return;
+    const url = m.location()?.url || '';
+    const external = /^Failed to load resource/.test(m.text()) && /^https?:/.test(url) && !/^https?:\/\/(127\.0\.0\.1|localhost)[:/]/.test(url);
+    if (external) console.log(`（外部資源載入失敗，不計：${m.text()} ${url}）`);
+    else errors.push(`CONSOLE-ERR: ${m.text()} ${url}`);
+  });
 
   const boot = async () => {
     await page.goto(`http://localhost:${PORT}/?lang=zh-TW&g=nat`, { waitUntil: 'domcontentloaded' });

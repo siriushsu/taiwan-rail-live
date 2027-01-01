@@ -9,7 +9,7 @@ const STAGES = ['board', 'go', 'run', 'brake', 'stop'];
 const STAY = 500;                                        // 要按的鈕沒變，一句至少留幾毫秒
 const LEARNED = 'drive.pedals';                          // 停過一站就不再示範手勢
 const KEY = { tips: 'drive.tips', why: 'drive.why', lamps: 'drive.lamps', limits: 'drive.limits' };   // 關掉記在這支手機
-const PACE = /^(cruise|pace|pass|coast|early|held|slowing|limit|hill)(Pass|Go)?$/;   // 路上叫人加速、放開、減速的；出發、停站、鳴笛、紅燈、已經超速不算
+const PACE = /^(cruise|pace|pass|coast|early|roomy|held|slowing|limit|hill)(Pass|Go)?$/;   // 路上叫人加速、放開、減速的；出發、停站、鳴笛、紅燈、已經超速不算
 const FINGER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 13V4.5a2 2 0 0 1 4 0V10l5.5 1.3a2.5 2.5 0 0 1 1.9 2.8l-.8 5A3.5 3.5 0 0 1 16.1 22H12a4 4 0 0 1-3-1.3l-4.7-5.2a1.8 1.8 0 0 1 2.5-2.5z" fill="currentColor"/></svg>';
 
 const el = (tag, cls, parent) => { const e = document.createElement(tag); e.className = cls; parent?.append(e); return e; };
