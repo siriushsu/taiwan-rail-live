@@ -97,8 +97,8 @@ export function createWhy({ track, vmaxKmh = Infinity }) {
 
   // held：這個理由已經在畫面上，門檻放寬一點，才不會在邊緣換來換去
   const REASON = {
-    clock({ due, t: now }) { return due.dep > now ? ['why.clock', { clock: clock(due.dep) }] : null; },
-    overdue({ due, t: now }) { return now - due.dep >= 1 ? ['why.overdue', { n: span(Math.round(now - due.dep)) }] : null; },
+    clock({ due, t: now, untimed }) { return due.dep > now && !untimed ? ['why.clock', { clock: clock(due.dep) }] : null; },
+    overdue({ due, t: now, untimed }) { return now - due.dep >= 1 && !untimed ? ['why.overdue', { n: span(Math.round(now - due.dep)) }] : null; },
     blocked({ red, signals, m }) { return red && red.why !== 'end' ? red.left > 30 ? [`why.left.${/^(train|meet|overtake)$/.test(red.why) ? red.why : 'hold'}`, { no: train(red.who), n: span(Math.round(red.left / 10) * 10) }] : [`why.wait.${red.why}`, { no: train(red.who), n: signals.find((x) => x.m > m && x.kmh === 0)?.wait }] : null; },
     lamp: ({ doors }) => (doors !== 'closed' ? ['why.lamp'] : null),
     guard: ({ guard }) => (guard === 'close' ? ['why.guard'] : null),
@@ -171,7 +171,7 @@ export function createWhy({ track, vmaxKmh = Infinity }) {
     },
     trim: ({ late }) => ['why.trim', { n: span(Math.round(Math.max(1, -late))) }],
     early: ({ late }, held) => (earlyNotice && late < (held ? -2 : -EVEN) ? ['why.early', { n: span(Math.round(-late)) }] : null),
-    even: ({ late }, held) => (Math.abs(late) <= EVEN + (held ? 2 : 0) ? ['why.even'] : null),
+    even: ({ late, untimed }, held) => (!untimed && Math.abs(late) <= EVEN + (held ? 2 : 0) ? ['why.even'] : null),
     depart: (snap, held) => (kmhOf(snap) < (held ? 20 : 3) && !(held && real - since > LEFT) && (held || snap.due.dep !== null) && snap.doors === 'closed' && !snap.red ? [snap.signal?.kmh !== 0 && snap.signal ? 'why.clear' : 'why.shut'] : null),
     // 輕鬆：按著也不會超過速限，車子自己守著
     capped: (snap, held) => (snap.assist === 'easy' && kmhOf(snap) > capOf(snap) * (held ? 0.94 : 0.98) ? ['why.capped', { k: Math.round(capOf(snap)) }] : null),

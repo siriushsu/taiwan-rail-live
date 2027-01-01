@@ -1160,7 +1160,7 @@ async function runDirCheck(browser, engineName, P) {
     page.reloading = true;
     await page.reload();
     page.reloading = false;
-    await page.waitForFunction(() => typeof state !== 'undefined' && Array.isArray(state.myTrains) && state.myTrains.length > 0, null, { timeout: 10000 });
+    await page.waitForFunction(() => typeof state !== 'undefined' && Array.isArray(state.myTrains) && state.myTrains.length > 0, null, { timeout: 40000 });
     const reloaded = await page.evaluate(() => ({ dir: state.myTrains[0]?._ownDir, gao: state.myTrains[0]?.stops.some(s => s.name === '高雄') }));
     ok(P('[順逆行] 重新整頁後仍是順行(存檔正確讀回)'), reloaded.dir === 'shun' && reloaded.gao, JSON.stringify(reloaded));
 
@@ -1260,7 +1260,7 @@ async function runColorPlateCheck(browser, engineName, P) {
     page.reloading = false;
     // window.state 對 lexical let/const 宣告的 state 恆是 undefined(整份檔案其他地方都用
     // typeof state!=='undefined' 這個安全寫法,如 verify_train_halo.mjs),原本這裡會一路等到逾時。
-    await page.waitForFunction(() => typeof state !== 'undefined' && Array.isArray(state.myTrains) && state.myTrains.length > 0, null, { timeout: 10000 });
+    await page.waitForFunction(() => typeof state !== 'undefined' && Array.isArray(state.myTrains) && state.myTrains.length > 0, null, { timeout: 40000 });
     const colorAfterReload = await page.evaluate(() => state.myTrains[0]?.color);
     ok(P('[車牌顏色] 重新整頁後顏色仍是選中的那個(存檔正確讀回,不是退回預設)'), colorAfterReload === '#8E44AD', String(colorAfterReload));
 

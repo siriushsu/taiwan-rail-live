@@ -319,7 +319,7 @@ export function createHud(el, { vehicle = {}, track = null, boards = [], assist 
     const wide = widthOf(name);
     put(q.station, 'style', `--n:${wide.toFixed(1)}`);
     q.station.toggleAttribute('data-long', wide > LONG);
-    text(q.clock, !snap.free && Number.isFinite(due) ? `${t(board ? 'hud.dep' : 'hud.arr')} ${fmtClock(due)}` : '');
+    text(q.clock, !snap.free && !snap.untimed && Number.isFinite(due) ? `${t(board ? 'hud.dep' : 'hud.arr')} ${fmtClock(due)}` : '');
     const past = toStop < 0;
     const off = Math.abs(toStop), [num, unit] = pedals && off < FINE ? [off.toFixed(1), 'm'] : fmtStop(toStop);
     if (level === 'real') {

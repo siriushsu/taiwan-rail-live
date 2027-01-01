@@ -1,5 +1,5 @@
 // 開列車：車停妥時有沒有對到月台。不開瀏覽器，直接執行車窗頁自己的程式，把每一站的月台真的蓋出來再量。
-// 用法：node scripts/check_drive_platforms.mjs                 90 個方向每一站，長、短、一般三種車長各停一次
+// 用法：node scripts/check_drive_platforms.mjs                 94 個方向每一站，長、短、一般三種車長各停一次
 //       node scripts/check_drive_platforms.mjs tra-yilan mrt-R  只量線別代號開頭是這些字的方向
 //       全部跑一次約 8 分鐘。加 --part 1/2 只跑其中一份；加 --csv 檔名 把每一站每種車長的數字寫成表；加 --list 把沒過的每一站都印出來
 // 量四件事：前後（整列車在不在月台範圍裡）、左右（車門口到月台邊的縫）、高低（月台面與車門檻）、側別（開門那側有沒有月台）。

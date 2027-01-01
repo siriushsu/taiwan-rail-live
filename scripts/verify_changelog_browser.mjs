@@ -508,7 +508,9 @@ const widths = [360, 375, 414, 768];
 // 1/1：台北車站板南線月台地上的黑影、月台模型出處 platformfloor0101。
 // 1/1：跨過午夜換班次時畫面不再停住 rollsmooth0101。
 // 1/1：輕軌整列的旅客車內車外對齊 lrtriders1231。
-const expectedHistoryCount = 1075;
+// 1/1：蒜頭線的列車視角與開列車 sugarsuantou0101。
+// 1/1：虎尾運蔗線的列車視角與開列車 sugarhuwei0101。
+const expectedHistoryCount = 1077;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

@@ -1,5 +1,6 @@
 // 車外的台鐵貨車：石斗車、水泥斗車、穀斗車、篷車、平車、篷守車。照實車尺寸的簡單幾何，沒有座椅、旅客與車窗燈。
 // 座標跟車身一樣：原點在車身中央的軌面，x 左右、y 向上、z 往車頭。單位公尺。一種車一份幾何，同款的節共用。
+import { CANE, createCane } from './cane.mjs';
 const { PI, cos, sin } = Math;
 const DARK = '#2b3034', FRAME = '#3a4045', IRON = '#4a5055', STEEL = '#9aa0a3', RUST = '#7c5240';
 const GREY = '#a9aba6', PALE = '#d9dbd5', CREAM = '#e8e6dc', ROCK = '#9da39b', ROCK2 = '#7f877f';
@@ -146,6 +147,7 @@ const BUILD = {
 
 /** 掛 count 節 coach，後面再加一節篷守車（coach 本身是篷守車就不加）。回傳 { wagons: [{ object, mid, half }], length, dispose } */
 export function createFreight(T, { coach, count }) {
+  if (CANE.has(coach)) return createCane(T, { coach, count });
   const types = [...Array(Math.max(1, Math.min(16, count | 0))).fill(BUILD[coach] ? coach : 'c35'), ...(coach === 'ck3' ? [] : ['ck3'])];
   const material = new T.MeshStandardMaterial({ vertexColors: true, roughness: .7, metalness: .15 }), shapes = new Map();
   let length = 0;

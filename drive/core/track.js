@@ -63,8 +63,8 @@ function guestStops(data, vehicle) {
   }
 }
 
-// 糖鐵：勝利號只有一節，車頭停在站點前面半節車；機車拉客車的停在半列車。跟車窗頁的 stopping/afr-berth.js 同一組數字
-const sugarHead = (data, vehicle) => vehicle && /^tsc-/.test(data.id) && (vehicle.id === 'tscvictory' ? 4.4 : 14.5);
+// 糖鐵：勝利號只有一節，車頭停在站點前面半節車；機車拉客車的停在半列車，虎尾線的甘蔗車有 40 節。跟車窗頁的 stopping/afr-berth.js 同一組數字
+const sugarHead = (data, vehicle) => vehicle && /^tsc-/.test(data.id) && (/^tsc-huwei/.test(data.id) ? 91 : vehicle.id === 'tscvictory' ? 4.4 : 14.5);
 
 export function createTrack(data, stock = 'regular', length = null, vehicle) {
   const guest = guestStops(data, vehicle);

@@ -166,7 +166,7 @@ function naming({ config, run, vehicle }, { system, line }) {
   if (config.mode === 'lesson') return ['', t(`lesson.${config.lessonId}.t`)];
   if (config.daily) return config.daily.id === 'weekly' ? [t('mission.weekly.t'), t(`week.t.${config.daily.kind}`)] : ['', t('mission.daily.t')];
   if (config.missionId) return [t('menu.mission'), t(`mission.${config.missionId}.t`)];
-  if (!run.serviceId) return ['', nameBits(vehicle), t('desk.free')];
+  if (!run.serviceId) return ['', nameBits(vehicle), t(run.untimed ? 'desk.untimed' : 'desk.free')];
   return [run.type?.[0] === system ? '' : pickText(run.type), run.no ? t('desk.no', { n: run.no }) : t('menu.to', { name: stationName(config.service.to) }), run.no ? '' : lineName(line)];
 }
 const place = (el, name) => { if (el.textContent !== stationName(name)) el.replaceChildren(...unsplit(name)); };
@@ -272,7 +272,7 @@ function build(host, dirs, trip) {
         A.name.parentNode.dataset.on = at === 'from'; B.name.parentNode.dataset.on = at === 'to'; strip.dataset.at = at;
       }
       const next = legs.slice(index + (at === 'to')).filter((l) => l.stops);   // 自由駕駛的時刻會順延，每次照最新的寫
-      rows.forEach((r, i) => { r.el.hidden = !next[i]; if (next[i]) { text(r.name, stationName(next[i].to)); text(r.time, clock(next[i].arr)[0]); } });
+      rows.forEach((r, i) => { r.el.hidden = !next[i]; if (next[i]) { text(r.name, stationName(next[i].to)); text(r.time, run.untimed ? '' : clock(next[i].arr)[0]); } });
       list.hidden = !next.length;
     },
     destroy() { dead = true; watch.disconnect(); el.remove(); },

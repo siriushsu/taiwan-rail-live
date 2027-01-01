@@ -19,14 +19,17 @@ window.RideLabels = (() => {
     中和新蘆線: ['Zhonghe-Xinlu Line', '中和新蘆線', '중허신루선'], 板南線: ['Bannan Line', '板南線', '반난선'], 環狀線: ['Circular Line', '環状線', '순환선'],
     三鶯線: ['Sanying Line', '三鶯線', '싼잉선'], 機場捷運: ['Airport MRT', '空港MRT', '공항 MRT'], 綠線: ['Green Line', '緑線', '그린라인'],
     紅線: ['Red Line', '赤線', '레드라인'], 橘線: ['Orange Line', 'オレンジ線', '오렌지라인'], 環狀輕軌: ['Circular Light Rail', 'ライトレール環状線', '순환 경전철'],
-    綠山線: ['Green Mountain Line', '緑山線', '뤼산선'], 藍海線: ['Blue Seaside Line', '藍海線', '란하이선'], 安坑輕軌: ['Ankeng Light Rail', '安坑ライトレール', '안컹 경전철'],
-    高鐵: ['High Speed Rail', '台湾高速鉄道', '고속철도'], 祝山線: ['Zhushan Line', '祝山線', '주산선'], 神木線: ['Shenmu Line', '神木線', '선무선'], 沼平線: ['Zhaoping Line', '沼平線', '자오핑선'], 溪湖線: ['Xihu Sugar Railway', '渓湖糖業鉄道', '시후 제당 철도'], 橋頭線: ['Ciaotou Sugar Railway', '橋頭糖業鉄道', '차오터우 제당 철도'], 烏樹林線: ['Wushulin Sugar Railway', '烏樹林糖業鉄道', '우수린 제당 철도'], 新營線: ['Xinying Sugar Railway', '新営糖業鉄道', '신잉 제당 철도'],
+    虎尾線: ['Huwei Sugar Railway', '虎尾糖業鉄道', '후웨이 제당 철도'], 綠山線: ['Green Mountain Line', '緑山線', '뤼산선'], 藍海線: ['Blue Seaside Line', '藍海線', '란하이선'], 安坑輕軌: ['Ankeng Light Rail', '安坑ライトレール', '안컹 경전철'],
+    高鐵: ['High Speed Rail', '台湾高速鉄道', '고속철도'], 祝山線: ['Zhushan Line', '祝山線', '주산선'], 神木線: ['Shenmu Line', '神木線', '선무선'], 沼平線: ['Zhaoping Line', '沼平線', '자오핑선'], 溪湖線: ['Xihu Sugar Railway', '渓湖糖業鉄道', '시후 제당 철도'], 橋頭線: ['Ciaotou Sugar Railway', '橋頭糖業鉄道', '차오터우 제당 철도'], 烏樹林線: ['Wushulin Sugar Railway', '烏樹林糖業鉄道', '우수린 제당 철도'], 新營線: ['Xinying Sugar Railway', '新営糖業鉄道', '신잉 제당 철도'], 蒜頭線: ['Suantou Sugar Railway', '蒜頭糖業鉄道', '쑤안터우 제당 철도'],
     山海號: ['Mountain & Sea', '山海号', '산하이호'], 平原號: ['Plains Explorer', '平原号', '핑위안호']
   };
   const FOREST = ['Alishan Main Line', '阿里山本線', '아리산 본선']; // 目錄把本線拆成三段「本線（起－迄）」
 
-  // 站名索引沒有的兩站
-  const STATIONS = { 枋野: ['Fangye', '枋野', '팡예'], 新馬: ['Xinma', '新馬', '신마'] };
+  // 站名索引沒有的：兩座號誌站，還有不載客、不在即時地圖上的虎尾線
+  const STATIONS = { 枋野: ['Fangye', '枋野', '팡예'], 新馬: ['Xinma', '新馬', '신마'],
+    虎尾糖廠: ['Huwei Sugar Factory', '虎尾製糖工場', '후웨이 제당 공장'], 北溪厝: ['Beixicuo', '北渓厝', '베이시춰'],
+    九號裝車場: ['No. 9 Loading Yard', '第9積込場', '제9적재장'], 十號裝車場: ['No. 10 Loading Yard', '第10積込場', '제10적재장'], 十一號裝車場: ['No. 11 Loading Yard', '第11積込場', '제11적재장'], 十二號裝車場: ['No. 12 Loading Yard', '第12積込場', '제12적재장'], 十三號裝車場: ['No. 13 Loading Yard', '第13積込場', '제13적재장'] };
+  const PLAY = { 出發: ['Go', '出発', '출발'], 繼續: ['Resume', '再開', '계속'], 暫停: ['Pause', '一時停止', '일시정지'] };
 
   const STOP = {
     下一站: ['Next', '次は', '다음 역'], 停靠: ['At', '停車中', '정차 중'], 終點: ['Terminus', '終点', '종착역'],
@@ -52,6 +55,8 @@ window.RideLabels = (() => {
     林鐵柴油機車與阿里山號: ['Alishan diesel and coaches', '阿里山号（ディーゼル機関車）', '아리산호(디젤 기관차)'],
     日立柴油機車與觀光客車: ['Hitachi diesel and open coaches', '日立ディーゼル機関車と観光客車', '히타치 디젤 기관차와 관광 객차'],
     '德馬 B 型柴油機車與觀光客車': ['Diema Type B diesel and open coaches', 'ディーマB形ディーゼル機関車と観光客車', '디마 B형 디젤 기관차와 관광 객차'],
+    日立柴油機車與甘蔗車: ['Hitachi diesel and cane cars', '日立ディーゼル機関車とサトウキビ車', '히타치 디젤 기관차와 사탕수수차'],
+    '德馬 B 型柴油機車與甘蔗車': ['Diema Type B diesel and cane cars', 'ディーマB形ディーゼル機関車とサトウキビ車', '디마 B형 디젤 기관차와 사탕수수차'],
     '346 號蒸汽機車與觀光客車': ['Steam locomotive 346 and open coaches', '346号蒸気機関車と観光客車', '346호 증기 기관차와 관광 객차'],
     福森號: ['Fusen', '福森号', '푸선호'], 栩悅號: ['Xuyue', '栩悦号', '쉬웨호'],
     駕駛室示意: ['driver’s cab', '運転室', '운전실'], 機車駕駛室示意: ['locomotive cab', '機関車の運転室', '기관차 운전실'], 上半玻璃示意: ['half-glass cab wall', '運転室の上半ガラス', '운전실 상부 유리'],
@@ -124,7 +129,7 @@ window.RideLabels = (() => {
     return found === text ? station(text, sys) : found;
   }
 
-  const FIELDS = { '#l90title': title, '#l90next': next, '#l90left': left, '#scope': scope, '#hint b': scope };
+  const FIELDS = { '#l90title': title, '#l90next': next, '#l90left': left, '#scope': scope, '#hint b': scope, '#play': text => PLAY[text]?.[at()] || text };
   const CARD = '#storyToggle,#storyList,#mm1open span,#mm1 .hud span,#mm1 .plate div:not(.f),#mm1 .plate span,#mm1 .row>button:not([data-k=music],[data-k=next])';
   const NAMED = '#mm1,#mm1open,#mm1x,#mm1 [data-k]';
 

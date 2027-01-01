@@ -18,6 +18,8 @@ const ROOT = new URL('../../', import.meta.url);
 // ── 遊戲設定（沒有官方出處） ─────────────────────────────
 // 排時刻用的開法：全出力、軔機用六成五（跟煞車導引同一條線）、整段再寬 3%、起步與對標另加 4 秒
 const DRIVER = { power: 1, steam: 0.7, brake: 0.65, margin: 1.03, settle: 4 };   // 蒸汽全開會空轉
+// 沒有公布時刻的路線：照車速排個順序就開，畫面不寫幾點、不說早晚，成績也不算準點
+export const untimed = dirId => /^tsc-huwei/.test(dirId);
 const DWELL = { tra: 30, thsr: 60, afr: 60, tsc: 60 };   // 最短停站秒：晚了就縮到這麼短，自由行駛也停這麼久
 const METRO_DWELL = 20;
 const TURN = 60;                                // 林鐵分道換向秒
@@ -27,7 +29,7 @@ const CRUISE = { 'krtc-C': 50, krtc: 80, tymc: 90, tmrt: 70, ntdlrt: 50, ntalrt:
 const FLEET = {
   'mrt-BR': 'wenhu', 'mrt-R': 'c381', 'mrt-G': 'c381', 'mrt-BL': 'c321', 'mrt-Y': 'y100', mrt: 'c371',
   'krtc-C': 'caf', krtc: 'kaohsiung', tymc: 'airportlocal', tmrt: 'taichung', ntdlrt: 'danhai', ntalrt: 'ankeng',
-  sanying: 'sanying', thsr: '700t', afr: 'dl45', 'tsc-wushulin': 'tscdiema', 'tsc-xinying': 'tscvictory', tsc: 'tschitachi', tra: 'emu800',
+  sanying: 'sanying', thsr: '700t', afr: 'dl45', 'tsc-suantou': 'tscdiema', 'tsc-huwei': 'tscdiema', 'tsc-wushulin': 'tscdiema', 'tsc-xinying': 'tscvictory', tsc: 'tschitachi', tra: 'emu800',
 };
 const EXPRESS = 'airportexpress';
 // 這幾個系統的官方資料只到發車的幾點幾分，連站間行駛秒數都沒有：到站時刻是估的
@@ -497,7 +499,7 @@ async function wander(config, vehicle) {
 
 export async function buildRun(config) {
   const id = plainDir(config.dirId), { service } = config;
-  const vehicle = config.mine ? vehicleOf(config.mine) : withConsist(byId(config.vehicleId) ?? byId(service?.vehicleId) ?? byId(id === config.dirId ? byLine(FLEET, id) : EXPRESS), config.consistId);
+  const vehicle = config.mine ? vehicleOf(config.mine) : withConsist(byId(config.vehicleId) ?? byId(service?.vehicleId) ?? byId(id === config.dirId ? byLine(FLEET, id) : EXPRESS), config.consistId, id);
   if (config.free === 'roam') {
     const { legs, next, lap } = await wander(config, vehicle);
     return { mode: config.mode, date: config.date || today(), vehicleId: vehicle.id, serviceId: null, no: '', type: '', legs, dep: legs[0].dep, arr: legs.at(-1).arr, retimed: 0, wait: 0, next, lap };
@@ -518,7 +520,7 @@ export async function buildRun(config) {
   const run = {
     mode: config.mode, date: config.date || today(), vehicleId: vehicle.id,
     serviceId: service?.id ?? null, no: service?.no ?? '', type: service?.type ?? '',
-    legs, usual, dep: legs[0].dep, arr: legs.at(-1).arr, retimed: legs.filter(l => l.retimed).length,
+    legs, usual, dep: legs[0].dep, arr: legs.at(-1).arr, retimed: legs.filter(l => l.retimed).length, ...(untimed(id) && { untimed: true }),
   };
   // 挑戰：從那天真的開出去的時刻開始，前面不通就在現場等
   if (config.duty) return { ...run, duty: config.duty.date, begin: Math.max(run.dep, legs[0].real[0]) };

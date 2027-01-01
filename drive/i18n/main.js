@@ -32,6 +32,7 @@ export default {
   'main.view': ['換視角', 'Change view', '視点切替', '시점 전환'],
   'main.tour': ['這是什麼', 'What is this?', 'これは何？', '이게 뭐예요?'],
   'main.table': ['時刻表', 'Timetable', '時刻表', '시각표'],
+  'main.stations': ['沿線停車點', 'Stopping points', '沿線の停車地点', '노선의 정차 지점'],
   'table.station': ['車站', 'Station', '駅', '역'],
   'table.arr': ['到', 'Arr', '着', '도착'],
   'table.dep': ['開', 'Dep', '発', '출발'],

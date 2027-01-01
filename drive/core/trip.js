@@ -330,7 +330,7 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
       if (s < geo[cur].stopA - 130) return fail('back');
       if (phase === 'running' && still && started) {
         phase = 'stopped';
-        if (leg.stops && Math.abs(off) <= MISS) late = lateness();
+        if (leg.stops && Math.abs(off) <= MISS && !run.untimed) late = lateness();
         emit('stop', { toStop: off, accel: train.state.stopAccel });
       } else if (phase === 'stopped' && !still) phase = 'running';
       if (guard === 'close' && still && !blocked() && (work.sign ? timer >= CHECK : t >= departure() - 1)) {
@@ -530,7 +530,7 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
       forces: st.forces, pressure: st.pressure, engine: st.engine, steam: st.steam, coupler: st.coupler, contact: st.contact,
       leg: { index: cur, from: leg.from, to: leg.to, length: g.length, span: g.stopB - g.stopA, stops: leg.stops, turn: !!leg.turn, reverse: !!leg.reverse, last: last(), final: final() },
       toStop: g.stopB - s, due: { arr: leg.arr, dep: arrived ? legs[cur + 1]?.dep ?? null : started ? null : departure() },
-      late: lateness(), excused,
+      late: run.untimed ? null : lateness(), untimed: !!run.untimed, excused,
       limit: limits(safety.limit(m)), signals, signal: blocks.next(m),
       // 擋在前面、要等它開通的那個；捷運與高鐵沒有燈，只看前車。路線盡頭不算
       red: !roam && halt && halt.why !== 'end' && halt.m - m < (halt.wayside ? 400 : 60) ? { dist: halt.m - m, why: halt.why, who: halt.who, ...(halt.left && { left: halt.left }) } : null,
@@ -549,7 +549,7 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
     };
     now.safety = safe = safety.update(h, now);
     now.ride = comfort?.(h, now, track) ?? null;         // 乘客站不站得穩
-    now.aim = tempo.update({ t, v: Math.abs(st.v), s: s - g.stopA, cur, drag: Math.abs(st.forces?.resist ?? 0) / vehicle.massT / (1 + (st.v / 12) ** 2) });
+    now.aim = run.untimed ? null : tempo.update({ t, v: Math.abs(st.v), s: s - g.stopA, cur, drag: Math.abs(st.forces?.resist ?? 0) / vehicle.massT / (1 + (st.v / 12) ** 2) });
     // 上手：現在起一直按住煞車會停在哪，跟停車點差幾公尺，正的是超過、負的是不到。開始煞這一站之後才有，放開時會往前移，
     // 又按「前進」、停下來、或沒在停站就是 null
     now.landing = safe.landing;

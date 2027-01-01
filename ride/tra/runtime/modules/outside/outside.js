@@ -23,8 +23,8 @@
   const CARS = new Set('emu3000 temu2000 temu1000 pp-e1000 dr3100 dr3000 dr2800 dr2700 e200-chukuang mingri shanhai pingyuan blue emu900 emu900-rescue emu800 emu800r emu700 emu500 emu500-blue haifeng shanlan dr1000 thsr-700t n700st alishan-dl c381 cr381a c371 c341 c321 c301 bt370 y100 sanying tymc-commuter tymc-express krtc-siemens klrt-urbos3 klrt-citadis danhai-lrt ankeng-lrt tmrt-green r20 r100 r150 r180 dhl100 r200 e500 ck124 ct273 dt668 emu100 emu600 emu1200 emu200 emu300 emu400 xmas-emu3000 e100 s200 s400 ck101 ct250 tengyun shinkansen0 val256 shay31 tsc346 tschitachi tscdiema tscvictory'.split(' ')), DEEP = /^mrt-(BL|G|O_XINZHUANG|O_LUZHOU)(-|$)/;
   const body = () => { if (sled) return paint === 'xmas-sleigh' || window.sleighRideView?.own ? 'sleigh' : null; const s = CARS.has(paint) ? paint : window.trip23?.stock?.body || window.trip23?.stock?.salon, k = CARS.has(s) ? s : window.ride?.trip?.fleet39?.id; return CARS.has(k) ? k : null; };
   const model = () => DEEP.test(window.ride?.trip?.id || '') ? null : body();
-  // 拉貨車：開列車用 freight=種類-節數 帶過來（drive/core/journey.js）
-  const goods = () => { const m = /^([a-z0-9]+)-(\d+)$/.exec(asked.get('freight') || ''); return m && { coach: m[1], count: +m[2] }; };
+  // 拉貨車：開列車用 freight=種類-節數 帶過來（drive/core/journey.js），運甘蔗的糖鐵由車款自己帶（trip/sugar.mjs）
+  const goods = () => { const m = /^([a-z0-9]+)-(\d+)$/.exec(asked.get('freight') || window.trip23?.stock?.freight || ''); return m && { coach: m[1], count: +m[2] }; };
   // 機車頭後面掛的客車：開列車用 coach=種類-節數 帶過來。種類空著是這款車頭平常掛的，只改節數
   const hauled = () => { const m = /^([a-z0-9]*)-(\d+)$/.exec(asked.get('coach') || ''); return m && { coach: m[1], count: +m[2] }; };
   // 車頭顯示的終點與車次：台鐵與林鐵有班表資料，其他路線取這個方向的最後一站
@@ -54,8 +54,10 @@
   const dark = (n, st) => { for (let d = -8; d <= Math.max(30, st.v / 3.6 * 2.4); d += 9.5) if (n.kind?.(st.s + way(n) * d) === 2) return true; return false; };
 
   // ── 進出 ──
-  function show() {
+  // p：指定站的位置。已經在車外就直接換過去
+  function show(p) {
     if (!usable()) return false;
+    if (p && S.on) { S.wish = true; return open(p, { fly: true }); } if (p) pose = p;
     S.wish = true; load().then(() => { if (S.wish && S.ready && !S.on && !dark(window.ride.trip, window.ride.state)) open(pose, { fly: true }); }); return true;
   }
   function hide({ fly = false } = {}) {

@@ -25,7 +25,8 @@ export const NAMES = {
   '本線（第一分道－第二分道）': ['Main Line (Switchback 1 – 2)', '本線（第一分道－第二分道）', '본선(제1–제2분기)'],
   '本線（第二分道－神木）': ['Main Line (Switchback 2 – Shenmu)', '本線（第二分道－神木）', '본선(제2분기–선무)'],
   祝山線: ['Zhushan Line', '祝山線', '주산선'], 神木線: ['Shenmu Line', '神木線', '선무선'], 沼平線: ['Zhaoping Line', '沼平線', '자오핑선'],
-  溪湖線: ['Xihu Line', '渓湖線', '시후선'], 橋頭線: ['Ciaotou Line', '橋頭線', '차오터우선'], 烏樹林線: ['Wushulin Line', '烏樹林線', '우수린선'], 新營線: ['Xinying Line', '新営線', '신잉선'],
+  溪湖線: ['Xihu Line', '渓湖線', '시후선'], 橋頭線: ['Ciaotou Line', '橋頭線', '차오터우선'], 烏樹林線: ['Wushulin Line', '烏樹林線', '우수린선'], 新營線: ['Xinying Line', '新営線', '신잉선'], 蒜頭線: ['Suantou Line', '蒜頭線', '쑤안터우선'], 虎尾線: ['Huwei Line', '虎尾線', '후웨이선'],
+  虎尾糖廠: ['Huwei Sugar Factory', '虎尾製糖工場', '후웨이 제당 공장'], 北溪厝: ['Beixicuo', '北渓厝', '베이시춰'], 九號裝車場: ['No. 9 Loading Yard', '第9積込場', '제9적재장'], 十號裝車場: ['No. 10 Loading Yard', '第10積込場', '제10적재장'], 十一號裝車場: ['No. 11 Loading Yard', '第11積込場', '제11적재장'], 十二號裝車場: ['No. 12 Loading Yard', '第12積込場', '제12적재장'], 十三號裝車場: ['No. 13 Loading Yard', '第13積込場', '제13적재장'],
   枋野: ['Fangye', '枋野', '팡예'], 新馬: ['Xinma', '新馬', '신마'],
 };
 
@@ -218,6 +219,8 @@ export default {
   'menu.off': ['關', 'Off', 'なし', '끔'],
   'menu.date': ['日期', 'Date', '日付', '날짜'],
   'menu.services': ['選班次', 'Choose a service', '列車を選ぶ', '열차 선택'],
+  'menu.untimed': ['台糖沒有公布時刻，這裡是示意', 'Taiwan Sugar publishes no timetable, so this run is illustrative', '台糖は時刻を公表していないため、イメージでの運転です', '대만설탕이 시각을 공개하지 않아 예시로 운행해요'],
+  'menu.cane': ['只運甘蔗，不載客', 'Sugar cane only, no passengers', 'サトウキビ専用、旅客なし', '사탕수수만 나르고 승객은 없어요'],
   'menu.noServices': ['這天沒有可開的班次', 'No services for this day', 'この日は列車がありません', '이 날짜에는 열차가 없습니다'],
   'menu.moreServices': ['顯示全部 {n} 班', 'Show all {n}', 'すべて表示（{n}本）', '전체 {n}편 보기'],
   'menu.estimated': ['推算時刻', 'Estimated times', '推定時刻', '추정 시각'],

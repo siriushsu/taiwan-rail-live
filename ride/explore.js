@@ -242,17 +242,21 @@
   }
   function guideList(){
     list.append(el('p','rx-desc',tx('搭乘當天班表的列車，從推薦路段出發。放空模式會自動換車。','Start at the selected stop on today’s timetable. Ambient mode switches trains for you.','当日の時刻表で区間を再生します。鑑賞モードでは自動で別の列車に乗り換えます。','오늘 시간표에 맞춰 탑승합니다. 멍하니 보기에서는 자동으로 환승합니다.')));
-    guide.list.forEach((item,i)=>{
+    const row=(item,i)=>{
       const b=el('button','rx-recommend'), copy=el('span','rx-copy');
       b.dataset.route=item.key;
-      b.style.setProperty('--rx-color',({tra_sched:'#4281a3',thsr_sched:'#e47731',afr_sched:'#c43535',tsc_sched:'#B07A2E',mrt:'#258572'})[item.sys]||'#9363a5');
+      b.style.setProperty('--rx-color',({tra_sched:'#4281a3',thsr_sched:'#e47731',afr_sched:'#c43535',tsc_sched:'#B07A2E',mrt:'#258572'})[item.sys]||item.color||'#9363a5');
       copy.append(el('span','rx-route',`${item.lineName} · ${item.title}`),
-        el('b','',`${stationName(item.from,item.sys)} → ${stationName(item.to,item.sys)}`),
+        el('b','',item.stops||`${stationName(item.from,item.sys)} → ${stationName(item.to,item.sys)}`),
         el('span','rx-reason',item.reason));
       b.append(el('span','rx-number',String(i+1).padStart(2,'0')),copy,el('span','','›'));
-      b.onclick=()=>change(item.key);
+      b.onclick=()=>item.href?location.assign(item.href):change(item.key);
       list.append(b);
-    });
+    };
+    const rides=guide.list;
+    rides.forEach(row);
+    list.append(el('p','rx-desc',tx('下面這條只運甘蔗，不載客。台糖沒有公布時刻，這裡是示意，每年冬天到初春製糖時才有車跑。','The line below carries only sugar cane. Taiwan Sugar publishes no timetable, so times are illustrative. Trains run only in the winter milling season.','下の路線はサトウキビ専用で、旅客は乗れません。時刻は公表されておらず、ここではイメージです。列車が走るのは冬から早春の製糖期だけです。','아래 노선은 사탕수수만 나르며 승객은 탈 수 없어요. 시각표가 공개되지 않아 예시로 보여 드려요. 겨울부터 초봄 제당철에만 열차가 다녀요.')));
+    guide.extras.forEach((item,i)=>row(item,rides.length+i));
   }
   // 這一站還能轉哪些線，算法和地圖的跟車卡同一支
   function transfers(s,i,name){
@@ -290,7 +294,7 @@
     sheet.querySelector('.rx-tabs').hidden=!s;
     for(const b of sheet.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed',String(tab===b.dataset.tab));
     sheet.querySelector('.rx-summary').hidden=tab!=='trip';
-    $('rxTitle').textContent=s?title:`${guideLabel} · ${guide.list.length}`;
+    $('rxTitle').textContent=s?title:`${guideLabel} · ${guide.list.length+guide.extras.length}`;
     $('rxMessage').textContent='';
     $('rxAmbient').textContent=ambientLabel();
     $('rxAmbient').setAttribute('aria-pressed',String(!!tour));

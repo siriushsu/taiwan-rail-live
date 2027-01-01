@@ -15,12 +15,12 @@ function gap(late) {
 
 /** run 是整趟行程。go(k)：現在開的是第 k 段；mark(k, 秒)：第 k 段的到站早晚 */
 export function createTimetable(run) {
-  const { legs } = run, title = run.no ? `${run.no} ${pickText(run.type)}` : t('main.table');
-  const row = (name, arr, dep, stops) => h('tr', { class: stops ? '' : 'pass' }, h('th', { scope: 'row' }, stationName(name)),
+  const plain = run.untimed, legs = plain ? run.legs.map((l) => ({ ...l, dep: NaN, arr: NaN })) : run.legs, title = run.no ? `${run.no} ${pickText(run.type)}` : t(plain ? 'main.stations' : 'main.table');
+  const row = (name, arr, dep, stops) => plain ? h('tr', { class: stops ? '' : 'pass' }, h('th', { scope: 'row' }, stationName(name))) : h('tr', { class: stops ? '' : 'pass' }, h('th', { scope: 'row' }, stationName(name)),
     stops ? [h('td', null, clock(arr)), h('td', null, clock(dep))] : h('td', { colspan: '2' }, h('i', null, t('table.pass')), clock(arr)), h('td'));
   const rows = [row(legs[0].from, NaN, legs[0].dep, true), ...legs.map((l, i) => row(l.to, l.arr, legs[i + 1]?.dep, l.stops))];
   const list = h('div', { class: 'ds-rows' }, h('table', null,
-    h('thead', null, h('tr', null, [t('table.station'), t('table.arr'), t('table.dep'), t('table.diff')].map((x) => h('th', { scope: 'col' }, x)))), h('tbody', null, rows)));
+    h('thead', null, h('tr', null, (plain ? ['table.station'] : ['table.station', 'table.arr', 'table.dep', 'table.diff']).map((k) => t(k)).map((x) => h('th', { scope: 'col' }, x)))), h('tbody', null, rows)), plain && h('p', null, t('menu.untimed')));
   const el = h('section', { class: 'ds-table', 'aria-label': t('main.table'), hidden: true },
     h('header', null, h('b', null, title), h('button', { type: 'button', 'aria-label': t('table.close'), onclick: () => { el.hidden = true; } })), list);
   el.querySelector('header button').innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';

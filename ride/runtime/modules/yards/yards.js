@@ -3,7 +3,7 @@
 // 貼著本線、跟本線同高的股道交給車包原本的鋪軌（RideCrossovers.draw），其餘自己蓋網格。沒載入就照原樣畫。
 (() => {
   'use strict';
-  const w = window, LOW = w.rideQuality?.loaded === 'light', DATA = new Set('afr-main-1-a afr-main-1-b afr-shenmu-a afr-shenmu-b afr-zhaoping-a afr-zhaoping-b afr-zhushan-a afr-zhushan-b krtc-C-a krtc-C-b krtc-KO-a krtc-KO-b krtc-KR-a krtc-KR-b mrt-BR-a mrt-BR-b mrt-R-a mrt-R-b mrt-R_XBT-a mrt-R_XBT-b mrt-Y-a mrt-Y-b ntalrt-K-a ntalrt-K-b ntdlrt-V-a ntdlrt-V-b ntdlrt-VB-a ntdlrt-VB-b sanying-LB-a sanying-LB-b thsr-main-a thsr-main-b tmrt-TG-a tmrt-TG-b tsc-wushulin-a tsc-wushulin-b tsc-xinying-a tsc-xinying-b tymc-A-a tymc-A-b'.split(' '));
+  const w = window, LOW = w.rideQuality?.loaded === 'light', DATA = new Set('afr-main-1-a afr-main-1-b afr-shenmu-a afr-shenmu-b afr-zhaoping-a afr-zhaoping-b afr-zhushan-a afr-zhushan-b krtc-C-a krtc-C-b krtc-KO-a krtc-KO-b krtc-KR-a krtc-KR-b mrt-BR-a mrt-BR-b mrt-R-a mrt-R-b mrt-R_XBT-a mrt-R_XBT-b mrt-Y-a mrt-Y-b ntalrt-K-a ntalrt-K-b ntdlrt-V-a ntdlrt-V-b ntdlrt-VB-a ntdlrt-VB-b sanying-LB-a sanying-LB-b thsr-main-a thsr-main-b tmrt-TG-a tmrt-TG-b tsc-huwei-a tsc-huwei-b tsc-suantou-a tsc-suantou-b tsc-wushulin-a tsc-wushulin-b tsc-xinying-a tsc-xinying-b tymc-A-a tymc-A-b'.split(' '));
   const info = w.RideYards = { has: id => DATA.has(id), builds: 0, tracks: 0, triangles: 0, error: null };
   if (!w.b90?.mount) return;
   let T = null, kit = null;

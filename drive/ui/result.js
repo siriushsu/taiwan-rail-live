@@ -101,8 +101,9 @@ export function showResult(result, { root = document.getElementById('resultRoot'
   const easy = result.assist === 'easy', pedals = easy || result.assist === 'own', stops = (result.stops ?? []).filter(s => !pedals || (s.stops && s.complete));
   const blank = !result.failed && !result.stops?.length;   // 一站都沒停過就結束，還沒有成績
   const free = result.loose && t('result.loose');
-  const items = blank && pedals ? [] : ['stop', 'time', 'smooth', 'greet', 'rules'].filter(k => (pedals ? Number.isFinite(result.items?.[k]) : k !== 'greet'));
+  const untimed = trip?.untimed, items = blank && pedals ? [] : ['stop', 'time', 'smooth', 'greet', 'rules'].filter(k => (pedals ? Number.isFinite(result.items?.[k]) : k !== 'greet' && !(untimed && k === 'time')));
   const columns = daily?.hard ? { error: stopError, late: daily.task.kind === 'time' ? exactly : timing, grade: gradeText } : daily ? { cue: gapText, error: stopError, grade: gradeText } : easy ? { grade: gradeText, cue: braking, error: stopError } : pedals ? { grade: gradeText, error: stopError, late: timing } : duty ? { error: stopError, ...duty.columns } : { error: stopError, late: timing };
+  if (untimed) delete columns.late;
   const extra = [result.multiplier > 1 && `${t(`assist.${result.assist}`)} ×${result.multiplier}`, result.calls > 0 && t('result.calls', { n: result.calls, p: result.bonus })].filter(Boolean);
   const lost = stops.flatMap(s => (s.deductions ?? []).map(d => ({ ...d, station: s.to })));
   const met = new Map();

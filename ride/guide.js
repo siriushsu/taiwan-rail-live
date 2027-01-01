@@ -131,7 +131,12 @@
       ['台糖五分車新營線', '老客車勝利號', '坐進只有一節的勝利號，看司機開車，過急水溪到火燒店。假日行駛。'],
       ['Xinying Sugar Railway', 'The Victory railcar', 'Sit behind the driver in a single vintage railcar, cross the Jishui River and end at Huoshaodian. Weekends and holidays.'],
       ['新営糖業鉄道', '1両だけの勝利号', '運転士のすぐ後ろに座り、急水渓を渡って火焼店へ。休日運行。'],
-      ['신잉 제당 철도', '한 량짜리 승리호', '기관사 바로 뒤에 앉아 지수이강을 건너 훠사오뎬까지 가요. 휴일 운행.'])
+      ['신잉 제당 철도', '한 량짜리 승리호', '기관사 바로 뒤에 앉아 지수이강을 건너 훠사오뎬까지 가요. 휴일 운행.']),
+    section('tsc-suantou-a', '蒜頭', '故宮南院', 10,
+      ['台糖五分車蒜頭線', '從糖廠坐到博物館', '從蒜頭糖廠的老廠房旁出發，坐五分車穿過樹蔭，一路開進故宮南院。假日行駛。'],
+      ['Suantou Sugar Railway', 'From mill to museum', 'Leave the old Suantou sugar mill and ride under the trees straight into the Palace Museum Southern Branch. Weekends and holidays.'],
+      ['蒜頭糖業鉄道', '製糖工場から博物館へ', '蒜頭製糖工場の古い建物のそばを出て、木陰を抜け、故宮南院の園内まで。休日運行。'],
+      ['쑤안터우 제당 철도', '제당 공장에서 박물관으로', '쑤안터우 제당 공장의 옛 건물 옆에서 출발해 나무 그늘을 지나 고궁 남원 안까지 가요. 휴일 운행.'])
   ];
 
   const systemOf = id => state.systems.find(s => s.id === id);
@@ -321,5 +326,23 @@
 
   // 糖鐵只在假日行駛，沒車的日子不推薦
   const offered = () => list.filter(item => item.sys !== 'tsc_sched' || resolve(item.key));
-  window.RideGuide = {get list() { return offered(); }, resolve, follow, followRandom};
+  // 虎尾運蔗線只運甘蔗，不載客，台糖沒有公布時刻，所以不在地圖上跑，也不進上面的名單（放空模式與隨機換車都從那裡挑）。點了換到另一頁
+  const cane = (key, zh, en, ja, ko) => {
+    const text = i => ({en, ja, ko}[I18N_LANG] || zh)[i];
+    return {key, href:`./ride/cane/?line=${key}`, color:'#B07A2E',
+      get lineName() { return text(0); }, get title() { return text(1); }, get stops() { return text(2); }, get reason() { return text(3); }};
+  };
+  const extras = [
+    cane('tsc-huwei-a',
+      ['台糖虎尾運蔗線', '空車去載甘蔗', '虎尾糖廠 → 十三號裝車場', '坐進柴油機車的駕駛室，拉著四十節空蔗車，從糖廠開往田裡的裝車場。'],
+      ['Huwei Sugar Railway', 'Empties to the fields', 'Huwei Sugar Factory → No. 13 Loading Yard', 'Ride in the cab of a diesel hauling forty empty cane cars from the mill to the loading yards.'],
+      ['虎尾糖業鉄道', '空車でサトウキビ畑へ', '虎尾製糖工場 → 第13積込場', 'ディーゼル機関車の運転室に乗り、空のサトウキビ車40両を引いて畑の積込場へ。'],
+      ['후웨이 제당 철도', '빈 차로 사탕수수밭까지', '후웨이 제당 공장 → 제13적재장', '디젤 기관차 운전실에 앉아 빈 사탕수수차 40량을 끌고 밭의 적재장으로 가요.']),
+    cane('tsc-huwei-b',
+      ['台糖虎尾運蔗線', '滿載甘蔗回糖廠', '十三號裝車場 → 虎尾糖廠', '四十節蔗車裝滿甘蔗，慢慢拉過農田和馬路，回到虎尾糖廠。'],
+      ['Huwei Sugar Railway', 'Loaded for the mill', 'No. 13 Loading Yard → Huwei Sugar Factory', 'Forty cars piled with cane roll slowly past fields and road crossings, back to the mill.'],
+      ['虎尾糖業鉄道', 'サトウキビを満載して工場へ', '第13積込場 → 虎尾製糖工場', 'サトウキビを積んだ40両が、畑と踏切をゆっくり通って工場へ戻ります。'],
+      ['후웨이 제당 철도', '사탕수수를 가득 싣고', '제13적재장 → 후웨이 제당 공장', '사탕수수를 가득 실은 40량이 논밭과 건널목을 천천히 지나 공장으로 돌아가요.'])
+  ];
+  window.RideGuide = {get list() { return offered(); }, extras, resolve, follow, followRandom};
 })();

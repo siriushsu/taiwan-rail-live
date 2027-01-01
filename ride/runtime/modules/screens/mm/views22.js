@@ -55,8 +55,11 @@
   };
   // 車外不在車包的輪替裡，由 modules/outside 接手鏡頭，底下停在車頭
   const outside = () => window.RideOutside?.wish ? window.RideOutside : null;
+  // 運甘蔗的糖鐵沒有車廂可坐，最後一節也不能站人：車尾那顆改成站在機車旁邊往後看整列，借車外的鏡頭
+  const cane = () => !!window.trip23?.stock?.freight, BACK = { az: 174, el: 3, dist: 27, along: 28, h: 1.4 };
+  let behind = false, timed = null;
   // 開列車到站時鏡頭在月台上，也算車外；底下留著玩家原本的視角
-  const cur = () => outside() || window.RideOutside?.lent ? "outside" : base();
+  const cur = () => window.RideOutside?.lent ? "outside" : outside() ? behind ? "rear" : "outside" : base();
   // 靠窗也停在車包的「車內」，由 modules/salon/window.js 把眼睛移到窗邊。
   // V.current 仍回「車內」（玻璃倒影與車內燈光照車內算），V.choice 才分得出左窗、右窗。
   const SEAT = { left: -1, right: 1 };
@@ -68,7 +71,7 @@
   function go(target, fresh = false) {
     if (window.RideOutside?.lent) window.RideBerth?.close({ fade: false }); // 自己換視角就不看月台了
     const b = document.getElementById("view");
-    if (!b?.onclick || !buttons.some(btn => btn.dataset.v === target) || target === "rear" && !hasRear()) return false;
+    if (!b?.onclick || !buttons.some(btn => btn.dataset.v === target) || target === "rear" && !hasRear() && !cane() || cane() && (target === "salon" || target in SEAT)) return false;
     if (target in SEAT) {
       if (!window.RideWindow || choice() !== target && !go("salon", true) || !window.RideWindow.show(SEAT[target])) return false;
       V.want = target;
@@ -79,8 +82,11 @@
     // 進出窗邊先讓車包轉一輪：轉過的頭歸零，暫停時也會重畫
     if (target === "salon" && base() === "salon" && (fresh || window.RideWindow?.side || window.RideWalk?.on)) b.click(), V.clicks++, window.RideWalk?.reset(); // 走到別處時再按一次車內，回到原來的位置
     window.RideWindow?.hide();
-    if (target === "outside") {
-      if (!window.RideOutside?.usable() || !outside() && base() !== "front" && !go("front") || !window.RideOutside.show()) return false;
+    if (target === "outside" || target === "rear" && cane()) {
+      const back = target === "rear", at = back ? BACK : behind ? {} : void 0; // 往後看之後再按車外，回到車外平常的位置
+      if (!window.RideOutside?.usable() || !outside() && base() !== "front" && !go("front") || !window.RideOutside.show(back !== behind || !outside() ? at : void 0)) return false;
+      behind = back;
+      V.want = target;
       sync();
       return true;
     }
@@ -101,6 +107,7 @@
 #views19 button{flex:none;min-width:44px;min-height:44px;padding-inline:12px;white-space:nowrap}
 #views19 button[hidden]{display:none}
 #views19 .side{display:contents}
+#scope::before{content:var(--untimed,none)}
 #views19 .up{position:absolute;left:0;bottom:calc(100% + 8px);background:var(--rx-paper,var(--paper,#FFFDF6));border:1px solid var(--rx-line,var(--line,#C9B98F));box-shadow:var(--rx-shadow-1,0 2px 0 var(--line,#C9B98F))}
 /* 直式手機一排放不下，左窗、右窗移到控制列上方靠右 */
 @media(max-width:700px) and (orientation:portrait){
@@ -134,10 +141,10 @@ body.clear #views19{opacity:0;pointer-events:none;visibility:hidden}
   box.className = "bar";
   box.setAttribute("role", "group");
   const labels = {
-    "zh-TW": { group: "視角", pano: "駕駛室", window: "前窗", front: "車頭", salon: "車內", left: "左窗", right: "右窗", leftFull: "左側車窗", rightFull: "右側車窗", rear: "車尾", outside: "車外", sleigh: "雪橇上", up: "站起來" },
-    en: { group: "View", pano: "Cab", window: "Window", front: "Front", salon: "Inside", left: "Left", right: "Right", leftFull: "Left window", rightFull: "Right window", rear: "Rear", outside: "Outside", sleigh: "Sleigh", up: "Stand" },
-    ja: { group: "視点", pano: "運転室", window: "前窓", front: "先頭", salon: "車内", left: "左窓", right: "右窓", leftFull: "左の窓", rightFull: "右の窓", rear: "最後尾", outside: "車外", sleigh: "そり", up: "立つ" },
-    ko: { group: "시점", pano: "운전실", window: "앞창", front: "선두", salon: "객실", left: "왼쪽", right: "오른쪽", leftFull: "왼쪽 창", rightFull: "오른쪽 창", rear: "후미", outside: "차 밖", sleigh: "썰매", up: "일어서기" }
+    "zh-TW": { group: "視角", pano: "駕駛室", window: "前窗", front: "車頭", salon: "車內", left: "左窗", right: "右窗", leftFull: "左側車窗", rightFull: "右側車窗", rear: "車尾", back: "往後看", outside: "車外", untimed: "台糖沒有公布時刻 · ", sleigh: "雪橇上", up: "站起來" },
+    en: { group: "View", pano: "Cab", window: "Window", front: "Front", salon: "Inside", left: "Left", right: "Right", leftFull: "Left window", rightFull: "Right window", rear: "Rear", back: "Look back", outside: "Outside", untimed: "No public timetable · ", sleigh: "Sleigh", up: "Stand" },
+    ja: { group: "視点", pano: "運転室", window: "前窓", front: "先頭", salon: "車内", left: "左窓", right: "右窓", leftFull: "左の窓", rightFull: "右の窓", rear: "最後尾", back: "後ろを見る", outside: "車外", untimed: "時刻は非公表 · ", sleigh: "そり", up: "立つ" },
+    ko: { group: "시점", pano: "운전실", window: "앞창", front: "선두", salon: "객실", left: "왼쪽", right: "오른쪽", leftFull: "왼쪽 창", rightFull: "오른쪽 창", rear: "후미", back: "뒤 보기", outside: "차 밖", untimed: "시각 비공개 · ", sleigh: "썰매", up: "일어서기" }
   };
   const page = window.frameElement?.ownerDocument.documentElement || document.documentElement;
   const side = document.createElement("span");
@@ -179,31 +186,35 @@ body.clear #views19{opacity:0;pointer-events:none;visibility:hidden}
     watchZoom();
     if (window.RideOutside?.on && !window.RideOutside.lent && base() !== "front") window.RideOutside.hide(); // 用快捷鍵換到別的視角
     if (window.RideWindow?.side && base() !== "salon") window.RideWindow.hide();
+    if (cane() && base() === "salon") go("pano"); // 快捷鍵會轉到車內
     const c = choice(), lang = Object.hasOwn(labels, page.lang) ? page.lang : "zh-TW", text = labels[lang];
     if (box.lang !== lang) {
       box.lang = lang;
       box.setAttribute("aria-label", text.group);
+      timed = null;
     }
+    if (timed !== cane()) document.documentElement.style.setProperty("--untimed", (timed = cane()) ? JSON.stringify(text.untimed) : "none"); // 運甘蔗的列車沒有公布時刻，寫在示意那一行
     up.hidden = !(base() === "salon" && !window.RideWindow?.step && window.RideWalk?.room && (window.RideWindow?.side || window.RideWalk.seated));
     if (up.textContent !== text.up) up.textContent = text.up;
     for (const b of buttons) {
       const k = b.dataset.v, on = k === c;
-      const label = k === "pano" && driverless() ? text.window : k === "front" && window.sleighRide ? text.sleigh : k in SEAT && /^(en|ko)$/.test(lang) && (innerWidth > 960 || innerWidth < innerHeight && up.hidden) ? text[k + "Full"] : text[k];
+      const label = k === "pano" && driverless() ? text.window : k === "front" && window.sleighRide ? text.sleigh : k === "rear" && cane() ? text.back : k in SEAT && /^(en|ko)$/.test(lang) && (innerWidth > 960 || innerWidth < innerHeight && up.hidden) ? text[k + "Full"] : text[k];
       if (k in SEAT && b.title !== text[k + "Full"]) b.title = text[k + "Full"], b.setAttribute("aria-label", b.title);
       if (b.textContent !== label) b.textContent = label;
-      if (k === "rear") b.hidden = !hasRear();
+      if (k === "rear") b.hidden = !hasRear() && !(cane() && window.RideOutside?.usable());
+      if (k === "salon") b.hidden = cane();
       if (k === "outside") b.hidden = !window.RideOutside?.usable();
-      if (k in SEAT) b.hidden = !window.RideWindow || !!window.RideWindow.error || !!window.sleighRide;
+      if (k in SEAT) b.hidden = !window.RideWindow || !!window.RideWindow.error || !!window.sleighRide || cane();
       if (b.getAttribute("aria-pressed") !== String(on)) b.setAttribute("aria-pressed", String(on));
     }
-    const rearCab = c === "rear" && !!window.tail90 && window.tail90.kind === "cab";
+    const rearCab = c === "rear" && !cane() && !!window.tail90 && window.tail90.kind === "cab";
     V.hideCab = rearCab && !REARFRAME;
     if (V.borrow) {
       const sc = window.mm2gl && window.mm2gl.cab && window.mm2gl.cab.sc;
       if (sc && sc.visible === V.hideCab) sc.visible = !V.hideCab;
     }
     if (REARFRAME) frame(rearCab);
-    if (c === "rear" || V.scopeSet) caption(c === "rear");
+    if (c === "rear" && !cane() || V.scopeSet) caption(c === "rear" && !cane());
     place();
   }
   // 車尾的駕駛室整間不畫（mm2-hook.js），這裡僅切換螢幕。儀表、座椅和車體已按材質合併，

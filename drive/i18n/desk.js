@@ -4,6 +4,7 @@ export default {
   'desk.where': ['現在位置', 'Where you are', '現在地', '현재 위치'],
   'desk.no': ['{n} 次', 'No. {n}', '{n}列車', '{n}열차'],
   'desk.free': ['自由駕駛', 'Free drive', '自由運転', '자유 운전'],
+  'desk.untimed': ['運蔗示意', 'Illustrative cane run', 'サトウキビ輸送のイメージ', '사탕수수 운송 예시'],
   'desk.at': ['停靠中', 'Stopped', '停車中', '정차 중'],
   'desk.next': ['接下來停', 'Next stops', 'これから停まる駅', '다음 정차역'],
   'desk.cloudy': ['多雲', 'Cloudy', '薄曇り', '구름 많음'],

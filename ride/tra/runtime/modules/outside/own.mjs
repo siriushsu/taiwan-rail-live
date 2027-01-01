@@ -43,7 +43,7 @@ export async function createOwn({ T, model, run, low, touch, kit = null, wear = 
   const trim = dress ? createTrim(T, train.cars, parts, low) : null; // 聖誕燈光列車的彩繪與燈串
 
   // 貨車：接在機車（與煤水車）後面
-  const goods = freight ? createFreight(T, freight) : null, head9 = at; if (goods) for (const w of goods.wagons) root.add(w.object);
+  const goods = freight ? createFreight(T, freight) : null, head9 = at; if (goods?.root) root.add(goods.root); else if (goods) for (const w of goods.wagons) root.add(w.object);
 
   // 轉向架與輪對
   const gear = kit ? trucksOf(T, parts, low || touch) : (() => { const g = bogieParts(T, parts[0], low || touch), h = parts[0].truck / 2; g.R = g.radius; g.n = n12 * 2; g.rods = []; return { sets: [g], cars: parts.map((_, i) => ({ units: [{ set: g, at: [{ z: h, k: i * 2 }, { z: -h, k: i * 2 + 1 }], axle: parts[0].axle }], chord: h })) }; })();
@@ -95,7 +95,7 @@ export async function createOwn({ T, model, run, low, touch, kit = null, wear = 
       }
     }
     for (const o of [...gear.sets.flatMap(g => g.rods.map(r => r.mesh)), cast, under]) o.instanceMatrix.needsUpdate = true;
-    for (const g of goods?.wagons || []) { basis(n, s0 - w * (head9 + g.mid), w, g.half, g.object.matrix); g.object.matrixWorldNeedsUpdate = true; }
+    for (const g of goods?.wagons || []) { basis(n, s0 - w * (head9 + g.mid), w, g.half, g.object.matrix); g.object.matrixWorldNeedsUpdate = true; } goods?.sync?.();
     weather(st, dt);
     const cave = clamp(st.cover47 || 0); // 地下是 1、露天是 0
     train.update({ night: st.night, rain: 0, tunnel: cave, shade: 1 });

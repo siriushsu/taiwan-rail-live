@@ -1,4 +1,4 @@
-// 糖鐵五分車：日立柴油機車、德馬 B 型柴油機車，與四面敞開的觀光客車；單節的勝利號在 shed-victory.mjs。塗裝照路線換：溪湖、橋頭、烏樹林。
+// 糖鐵五分車：日立柴油機車、德馬 B 型柴油機車，與四面敞開的觀光客車；單節的勝利號在 shed-victory.mjs。塗裝照路線換：溪湖、橋頭、蒜頭、烏樹林。
 // 比例、門窗與塗裝照實車照片量，跟地圖上那一列同一組尺寸；車長沒有公開數字，是推估。不畫公司標誌與廠牌。
 // 座標：原點在車身中央的軌面，x 左右、y 向上、z 往機房那一端（行進方向）。
 import { tools, frameGeo, sides, PAINT, IRON, LENS, SOOT, STEEL } from './shed-kit.mjs';
@@ -93,25 +93,27 @@ export const OPEN = { floor: .74, half: 2.5, wide: .9, eave: 2.18, rise: .22, ha
   POST: '#e6dfc8', RAIL: '#2e9aa0', ROOF: '#c4c9c8', SILL: '#8e8470', TONES: [['#8c5e5a', '#c9a98a', '#d8cdb0'], ['#6f7f5c', '#d8cdb0', '#4e6a78'], ['#4e6a78', '#c9a98a', '#d8cdb0']] };
 // 烏樹林：橘色立柱、深綠直條欄杆、白色圓弧頂，每側中間掛一幅圖框
 const OPENW = { ...OPEN, POST: '#e08a2a', RAIL: '#1f6b52', ROOF: '#dde3e4', SILL: '#e08a2a', rise: .34, TONES: null, BARS: ['#edebdd', '#7fa9c4', '#d98c8c', '#a9c08a'] };
+// 蒜頭：白色立柱與直條欄杆、深綠屋簷、木板天花與綠色長椅，車側大半是一整幅圖框
+const OPENS = { ...OPEN, POST: '#ecebe4', RAIL: '#ecebe4', ROOF: '#4d6a5c', EDGE: '#1f5a3c', SILL: '#1b1d1c', rise: .16, TONES: null, CEIL: '#a07a55', BENCH: '#2f7458', PIC: 2.6, BARS: ['#cfd3cb', '#a7855f', '#7e97a6', '#6d8a58'] };
 // 橋頭：側板與欄杆都是米黃色，側板是細橫條，沒有圖面
 const OPENQ = { ...OPEN, POST: '#dccda2', RAIL: '#e2d6b0', ROOF: '#8e9a94', SILL: '#b9a878', TONES: null };
 const cFar = OPEN => (k, N, low) => {
-  const { floor: F, half: E, wide: W, eave, rise, hang, posts, door: [d0, d1], bench, POST, RAIL, ROOF, SILL, TONES, BARS } = OPEN, line = arcOf(hang, eave, rise, low ? 4 : 7);
+  const { floor: F, half: E, wide: W, eave, rise, hang, posts, door: [d0, d1], bench, POST, RAIL, ROOF, SILL, TONES, BARS, EDGE = ROOF, CEIL = '#d9d4c2', BENCH = WOOD, PIC = 1.24 } = OPEN, line = arcOf(hang, eave, rise, low ? 4 : 7);
   k.box(0, F - .08, 0, 1.7, .12, 5.06, FRAME, IRON); k.box(0, F, 0, 1.76, .03, 5.0, WOOD, IRON); for (const s of sides) { k.box(s * .885, F - .07, 0, .05, .18, 5.06, SILL, PAINT); for (const z of [-1.9, -.9, .1, 1.1, 2.0]) k.box(s * .9, F - .12, z, .06, .1, .05, FRAME, IRON); }
-  vault(k, line, -2.635, 2.635, .035, ROOF, '#d9d4c2', 3); for (const e of sides) for (const [z, n] of [[e * 2.67, e], [e * 2.635, -e]]) for (const s of sides) for (let i = 1; i < line.length; i++) { const [x0, y0] = line[i - 1], [x1, y1] = line[i]; k.put([[s * x0, y0 + .035, z], [s * x1, y1 + .035, z], [s * x1, eave - .03, z], [s * x0, eave - .03, z]], [0, 0, n], ROOF); }
+  vault(k, line, -2.635, 2.635, .035, ROOF, CEIL, 3); for (const e of sides) for (const [z, n] of [[e * 2.67, e], [e * 2.635, -e]]) for (const s of sides) for (let i = 1; i < line.length; i++) { const [x0, y0] = line[i - 1], [x1, y1] = line[i]; k.put([[s * x0, y0 + .035, z], [s * x1, y1 + .035, z], [s * x1, eave - .03, z], [s * x0, eave - .03, z]], [0, 0, n], EDGE); }
   for (let i = 0; i < (low ? 5 : 9); i++) { const z = -2.32 + i * 4.64 / (low ? 4 : 8); for (const s of sides) for (let j = 1; j < line.length; j++) { const [x0, y0] = line[j - 1], [x1, y1] = line[j]; k.put([[s * x0, y0 - .035, z - .018], [s * x1, y1 - .035, z - .018], [s * x1, y1 - .035, z + .018], [s * x0, y0 - .035, z + .018]], [0, -1, 0], POST); for (const e of sides) k.put([[s * x0, y0 - .035, z + e * .018], [s * x1, y1 - .035, z + e * .018], [s * x1, y1, z + e * .018], [s * x0, y0, z + e * .018]], [0, 0, e], POST); } }
   for (const s of sides) {
-    k.box(s * (hang - .01), eave + .015, 0, .03, .07, 5.36, ROOF, PAINT); k.box(s * W, eave - .02, 0, .06, .08, 5.0, POST, PAINT); for (const z of posts) k.box(s * W, (F + eave) / 2, z, .075, eave - F, .075, POST, PAINT);
+    k.box(s * (hang - .01), eave + .015, 0, .03, .07, 5.36, EDGE, PAINT); k.box(s * W, eave - .02, 0, .06, .08, 5.0, POST, PAINT); for (const z of posts) k.box(s * W, (F + eave) / 2, z, .075, eave - F, .075, POST, PAINT);
     // 側板：木框裡幾塊素色圖面。照片與彩繪不照抄
     const a = -E + .05, w = d0 - a, cell = (w - .1) / 3; const z0 = (a + d0) / 2, n5 = low ? 5 : 7;
-    if (BARS) { const n = Math.round(w / .13); for (let i = 1; i < n; i++) k.box(s * W, 1.13, a + w * i / n, .022, .74, .022, RAIL, IRON); for (const y of [.80, 1.50]) k.tube([[s * W, y, a], [s * W, y, d0]], .024, RAIL, IRON, n5); for (const z of [a, d0, d1]) k.tube([[s * W, F, z], [s * W, z === d1 ? 1.7 : 1.54, z]], .024, RAIL, IRON, n5); for (const e of sides) { const x = s * (W + e * .03); k.box(x, 1.11, z0, .018, .58, 1.24, BARS[0], PAINT); k.box(x + s * e * .012, 1.02, z0 - .18, .006, .26, .62, BARS[1], PAINT); k.box(x + s * e * .012, 1.18, z0 + .34, .006, .26, .34, BARS[2], PAINT); k.box(x + s * e * .014, .95, z0 + .30, .006, .12, .40, BARS[3], PAINT); } }
+    if (BARS) { const n = Math.round(w / .13); for (let i = 1; i < n; i++) k.box(s * W, 1.13, a + w * i / n, .022, .74, .022, RAIL, IRON); for (const y of [.80, 1.50]) k.tube([[s * W, y, a], [s * W, y, d0]], .024, RAIL, IRON, n5); for (const z of [a, d0, d1]) k.tube([[s * W, F, z], [s * W, z === d1 ? 1.7 : 1.54, z]], .024, RAIL, IRON, n5); for (const e of sides) { const x = s * (W + e * .03); const q = PIC / 1.24; k.box(x, 1.11, z0, .018, .58, PIC, BARS[0], PAINT); k.box(x + s * e * .012, 1.02, z0 - .18 * q, .006, .26, .62 * q, BARS[1], PAINT); k.box(x + s * e * .012, 1.18, z0 + .34 * q, .006, .26, .34 * q, BARS[2], PAINT); k.box(x + s * e * .014, .95, z0 + .30 * q, .006, .12, .40 * q, BARS[3], PAINT); } }
     else k.box(s * W, 1.07, z0, .035, .54, w, POST, PAINT); if (BARS); else if (!TONES) { const n = low ? 6 : 12; for (const e of sides) for (let i = 0; i < n; i++) k.box(s * W + e * .022, .84 + .46 * i / (n - 1), z0, .012, .46 / n * .62, w - .08, '#cbbb8c', PAINT); for (const e of [-1, 0, 1]) k.box(s * (W + .026), 1.07, z0 + e * (w / 3), .02, .54, .05, POST, PAINT); }
     else for (const [i, t] of TONES.entries()) { const z = a + .05 + cell * (i + .5); for (const e of sides) { k.box(s * W + e * .022, 1.07, z, .012, .45, cell - .05, t[0], PAINT); k.box(s * W + e * .03, .96, z - cell * .16, .006, .16, cell * .52, t[1], PAINT); k.box(s * W + e * .03, 1.14, z + cell * .24, .006, .18, cell * .26, t[2], PAINT); } }
     if (!BARS) for (const y of [1.42, 1.54]) k.tube([[s * W, y, a], [s * W, y, d0]], .022, RAIL, IRON, low ? 5 : 7); if (!BARS) for (const z of [a, d0, d1]) k.tube([[s * W, F, z], [s * W, z === d1 ? 1.7 : 1.54, z]], .022, RAIL, IRON, low ? 5 : 7);
     k.box(s * .93, .46, (d0 + d1) / 2, .2, .035, .52, FRAME, IRON); for (const z of [d0 + .12, d1 - .12]) k.box(s * .86, .56, z, .05, .22, .03, FRAME, IRON);
   }
   for (const e of sides) { const z = e * E; if (BARS) for (let i = -6; i <= 6; i++) k.box(i * .13, 1.13, z, .022, .78, .022, RAIL, IRON); else k.box(0, 1.02, z, 1.7, .5, .04, POST, PAINT); for (const y of BARS ? [.80, 1.54] : [1.30, 1.54]) k.tube([[-W, y, z], [W, y, z]], .021, RAIL, IRON, low ? 5 : 7); drawgear(k, e * 2.52, e); for (const s of sides) k.marker(s * .76, 1.14, z + e * .02, e, .04, '#a3201a'); }
-  for (const z of bench) { for (let j = 0; j < 3; j++) { k.box(-.0, F + .385, z - .12 + j * .12, 1.36, .025, .1, WOOD, PAINT); k.box(-.0, F + .52 + j * .12, z - .2 - j * .018, 1.36, .09, .022, WOOD, PAINT); } for (const x of [-.6, .6]) k.box(x, F + .19, z, .03, .37, .3, FRAME, IRON); }
+  for (const z of bench) { for (let j = 0; j < 3; j++) { k.box(-.0, F + .385, z - .12 + j * .12, 1.36, .025, .1, BENCH, PAINT); k.box(-.0, F + .52 + j * .12, z - .2 - j * .018, 1.36, .09, .022, BENCH, PAINT); } for (const x of [-.6, .6]) k.box(x, F + .19, z, .03, .37, .3, FRAME, IRON); }
 };
 const cNear = OPEN => (k, N, low) => {
   const { floor: F, half: E, wide: W, eave, posts, door: [d0, d1], bench, POST } = OPEN;
@@ -131,7 +133,7 @@ const loco = (S, key, o) => { const car = locoOf(S, key, o), h = car.hood; if (!
   return { ...car, hood: { ...h, z: -h.z, side: turned(h.side), sides: h.sides.map(turned), ends: h.rear, rear: h.ends, y: h.rear[0][2], h: h.rear[0][3] }, cast: car.cast.map(turned), splash: (m, length) => [m + S.xr, m + S.xc, length, S.top, o.hi], tag: { ...car.tag, z: 1.5 } }; };
 const locoOf = (S, key, o) => ({ ...base, lengthM: 6, bodyLengthM: 2 * S.L, width: 1.9, roof: o.hi, height: o.hi, skin: S.UP || S.SKIN, build: o.build, hood: o.hood, no: S.no, gear: o.gear, cast: [[(S.xf + S.xc) / 2, S.xf - S.xc, 2 * S.hw, .5, S.top], [(S.xc + S.xr) / 2, S.xc - S.xr, 2 * S.cw, .5, o.hi], [0, 2 * S.L, 1.86, .34, S.deck]], splash: (m, length) => [m - S.xc, m - S.xr, length, S.top, o.hi], tag: { x: S.cw + .02, y: 1.3, z: -1.5, wide: 1.2 } });
 // 這一頁開的是哪條線
-const LINE = /[?&]line=tsc-(\w+)/.exec(globalThis.location?.search)?.[1], HERE = LINE === 'qiaotou' ? HQ : H, COACH = { qiaotou: OPENQ, wushulin: OPENW }[LINE] || OPEN, DIEMA = LINE === 'wushulin' ? DW : D;
+const LINE = /[?&]line=tsc-(\w+)/.exec(globalThis.location?.search)?.[1], HERE = LINE === 'qiaotou' ? HQ : H, COACH = { qiaotou: OPENQ, suantou: OPENS, wushulin: OPENW }[LINE] || OPEN, DIEMA = LINE === 'wushulin' ? DW : D;
 const hitachi = loco(HERE, 'tschitachi', { hi: 2.8, build: wrap(hNear(HERE), hFar(HERE), [1.2, 3.3, 3.2]), hood: cabOf(HERE, hSide, hFront, hRear, '#c9c2b0'), gear: motorGear('tschitachi', [1.10, -.10, -1.30], .33, 1.62, FRAME, true) });
 const diema = loco(DIEMA, 'tscdiema', { hi: 2.74, build: wrap(dNear(DIEMA), dFar(DIEMA), [1.2, 3.2, 3.2], DIEMA.back), hood: cabOf(DIEMA, dSide, dFront, DIEMA.REAR || dRear, '#c9c2b0'), gear: motorGear('tscdiema', [1.35, 0, -1.35], .33, DIEMA.back ? -.68 : .68, DIEMA.SKIRT, false) });
 // open：四面敞開，人直接畫在椅子上。sit 每個位子 [x, z]，都面向前方

@@ -10,7 +10,7 @@ import { sample } from '../lib/ride_yards.mjs';
 
 const root = process.argv[2], CHECK = process.argv.includes('--check'), OUT = path.join(import.meta.dirname, '../../ride/runtime/modules/yards');
 // 有站場的路線，兩端站外各畫多長（公尺）。旁邊還有台鐵繼續走的那端，line-ends.js 要另外填第四格
-const YARDS = { 'tsc-wushulin':[80, 60], 'tsc-xinying':[70, 30] };
+const YARDS = { 'tsc-wushulin':[80, 60], 'tsc-xinying':[70, 30], 'tsc-suantou':[260, 40], 'tsc-huwei':[245, 190] };
 const SIDE = 260;
 // 圖資沒畫、國土測繪中心正射影像看得到的側線：中興站北側停蔗車的那一股。[本線里程, 往右公尺]
 const EXTRA = { 'tsc-xinying':[[[790, 0], [806, .5], [822, 1.6], [845, 3.4], [873, 6], [902, 8.1], [930, 9.1]]] };

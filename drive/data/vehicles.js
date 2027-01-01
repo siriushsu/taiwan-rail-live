@@ -29,13 +29,14 @@ const UNWIRED = t('neiwan pingxi shenao jiji')
 const WIRED = [...TRUNK, ...t('liujia shalun chengzhui')]
 const TRA_ALL = [...WIRED, ...UNWIRED]
 const AFR = ['main-1', 'main-2', 'main-3', 'zhushan', 'shenmu', 'zhaoping'].map((x) => 'afr-' + x)
-const TSC = ['tsc-xihu', 'tsc-qiaotou', 'tsc-wushulin', 'tsc-xinying']
+const TSC = ['tsc-xihu', 'tsc-qiaotou', 'tsc-wushulin', 'tsc-xinying', 'tsc-suantou']
+const CANE = [...TSC, 'tsc-huwei']   // 虎尾線只運甘蔗，現在還在工作的柴油機車才開
 const HEAVY = ['mrt-R', 'mrt-R_XBT', 'mrt-G', 'mrt-G_XBT', 'mrt-O_XINZHUANG', 'mrt-O_LUZHOU', 'mrt-BL']
 const DC750 = [...HEAVY, 'mrt-Y', 'sanying-LB', 'tmrt-TG', 'krtc-KR', 'krtc-KO']
 const TRAMS = ['ntdlrt-V', 'ntdlrt-VB', 'ntalrt-K', 'krtc-C']
 // 依軌距與供電能開的路線
 const NETWORK = {
-  traE: WIRED, traD: TRA_ALL, hsr: ['thsr-main'], afr: AFR, tsc: TSC,
+  traE: WIRED, traD: TRA_ALL, hsr: ['thsr-main'], afr: AFR, tsc: TSC, cane: CANE,
   dc750: DC750, dc1500: ['tymc-A'], apm: ['mrt-BR'], tram: TRAMS,
 }
 
@@ -82,6 +83,9 @@ export const COACHES = [
   F('n35', ['穀斗車', 'Grain hoppers', '穀物ホッパ車', '곡물 호퍼차'], 54.4, 13.4, { massT: 'derived', lengthM: 'public', vmaxKmh: 'public' }),
   F('c35', ['篷車', 'Boxcars', '有蓋車', '유개화차'], 53.4, 13.4, { massT: 'derived', lengthM: 'game', vmaxKmh: 'game' }),
   F('f35', ['平車', 'Flat cars', '長物車', '평판화차'], 50, 13.4, gm),
+  // 甘蔗車：一節 4.4 公尺照正射影像上的間距，空重與載重找不到公開資料。尾端不加守車（alone）；機車輕、節數多，車鉤間隙收小，不然每次拉緊都猛撞一下
+  { ...F('cane', ['空的甘蔗車', 'Empty cane cars', '空のサトウキビ車', '빈 사탕수수차'], 1.5, 4.4, { massT: 'game', lengthM: 'derived', vmaxKmh: 'game' }), alone: true },
+  { ...F('caneful', ['滿載的甘蔗車', 'Loaded cane cars', '満載のサトウキビ車', '사탕수수를 실은 화차'], 4.5, 4.4, { massT: 'game', lengthM: 'derived', vmaxKmh: 'game' }), alone: true },
   F('ck3', ['篷守車', 'Brake vans', '緩急車', '차장차'], 12, 7.85, { massT: 'derived', lengthM: 'public', vmaxKmh: 'public' }),
 ]
 const coachById = new Map(COACHES.map((c) => [c.id, c]))
@@ -90,7 +94,7 @@ const coachById = new Map(COACHES.map((c) => [c.id, c]))
 const round = (x, d = 2) => Math.round(x * 10 ** d) / 10 ** d
 function consistOf(row, coachId, count, isDefault) {
   const c = coachById.get(coachId), l = row.loco, n = l.count || 1
-  const van = c.freight && c.id !== BRAKE_VAN ? coachById.get(BRAKE_VAN) : null
+  const van = c.freight && !c.alone && c.id !== BRAKE_VAN ? coachById.get(BRAKE_VAN) : null
   const massT = l.massT * n + c.massT * count + (van?.massT ?? 0)
   // 起步牽引力受黏著限制；扣起步阻力，含旋轉質量係數
   const forceKn = Math.min(l.tractiveKN * n, 0.3 * l.massT * n * 9.81)
@@ -102,6 +106,7 @@ function consistOf(row, coachId, count, isDefault) {
     freight: !!c.freight,
     vmaxKmh: Math.min(row.locoVmax, c.vmaxKmh),
     accelKmhs: round(Math.max(0.3, Math.min(row.accelCap, accel))),
+    ...(c.alone && { slack: 0.008 }),
   }
 }
 
@@ -458,12 +463,12 @@ V('tsc346', 'tsc', 'steam', 'afr', ['台糖 346 號蒸汽機車', 'Taiwan Sugar 
   ['糖廠五分仔車，慢慢晃才對味。', 'A sugar-mill engine: amble along.', '製糖工場の小型機。ゆったりと。', '제당 공장의 꼬마 기관차, 느긋하게.'],
   { g: { serviceKmhs: 3.4, emergencyKmhs: 4.6, massT: 22, powerKw: 150, tractiveKN: 46, vmaxKmh: 30, lengthM: 8, rideUnit: 'alishan-dl' }, loco: { sets: [['wufen', 4], ['wufen', 2]] }, real: TSC })
 // 兩款柴油機車的重量與馬力找不到公開資料，是遊戲設定
-V('tschitachi', 'tsc', 'forest', 'tsc', ['台糖日立柴油機車', 'Taiwan Sugar Hitachi diesel', '台糖 日立ディーゼル機関車', '대만설탕 히타치 디젤 기관차'],
+V('tschitachi', 'tsc', 'forest', 'cane', ['台糖日立柴油機車', 'Taiwan Sugar Hitachi diesel', '台糖 日立ディーゼル機関車', '대만설탕 히타치 디젤 기관차'],
   ['糖廠的老機車，看著長車頭慢慢開。', 'A long hood ahead: take it slowly.', '長い機械室の先を見て、ゆっくりと。', '긴 기관실 너머를 보며 천천히.'],
-  { g: { massT: 15, powerKw: 95, tractiveKN: 36, vmaxKmh: 25, lengthM: 6, serviceKmhs: 3, rideUnit: 'alishan-dl' }, loco: { sets: [['wufen', 4], ['wufen', 2]] }, real: TSC })
-V('tscdiema', 'tsc', 'forest', 'tsc', ['台糖德馬 B 型柴油機車', 'Taiwan Sugar Diema B diesel', '台糖 ディーマB形ディーゼル機関車', '대만설탕 디마 B형 디젤 기관차'],
+  { g: { massT: 15, powerKw: 95, tractiveKN: 36, vmaxKmh: 25, lengthM: 6, serviceKmhs: 3, rideUnit: 'alishan-dl' }, loco: { sets: [['wufen', 4], ['wufen', 2], ['cane', 40], ['caneful', 40]] }, real: TSC })
+V('tscdiema', 'tsc', 'forest', 'cane', ['台糖德馬 B 型柴油機車', 'Taiwan Sugar Diema B diesel', '台糖 ディーマB形ディーゼル機関車', '대만설탕 디마 B형 디젤 기관차'],
   ['橘黃小機車，起步輕巧，煞車早一點。', 'Small and nimble: brake a little early.', '黄色い小型機。ブレーキは早めに。', '작고 가벼운 기관차, 제동은 조금 일찍.'],
-  { g: { massT: 12, powerKw: 100, tractiveKN: 29, vmaxKmh: 25, lengthM: 6, serviceKmhs: 3, rideUnit: 'alishan-dl' }, loco: { sets: [['wufen', 4], ['wufen', 2]] }, real: TSC })
+  { g: { massT: 12, powerKw: 100, tractiveKN: 29, vmaxKmh: 25, lengthM: 6, serviceKmhs: 3, rideUnit: 'alishan-dl' }, loco: { sets: [['wufen', 4], ['wufen', 2], ['cane', 40], ['caneful', 40]] }, real: CANE })
 // 1949 年日本製的木造汽油客車，後來改柴油引擎，只有一節。馬力與長度找不到公開資料，是遊戲設定
 V('tscvictory', 'tsc', 'forest', 'tsc', ['台糖勝利號', 'Taiwan Sugar Victory railcar', '台糖 勝利号', '대만설탕 승리호'],
   ['只有一節的木造老客車，旅客就坐在你後面。', 'One wooden railcar: riders sit right behind you.', '木造の1両だけ。お客さんはすぐ後ろ。', '목조 한 량, 승객이 바로 뒤에 앉아요.'],
@@ -618,6 +623,8 @@ export const vehiclesForLine = (lineId, { realOnly = false } = {}) =>
 // 台鐵各線最陡的坡（‰）。掛太長的機車列車在坡上停下來就起不了步，那種編組不給選
 export const STEEP = { 'tra-neiwan': 34, 'tra-shenao': 34, 'tra-pingxi': 29, 'tra-jiji': 26, 'tra-yilan': 24, 'tra-mountain': 23, 'tra-taitung': 23 }
 export function consistsFor(v, lineId) {
+  // 虎尾線：空車從糖廠出去、載滿甘蔗回來，掛哪一種看方向。其他糖鐵只掛客車
+  if (v.system === 'tsc' && v.consist) { const want = !/^tsc-huwei/.test(lineId) ? 'wufen' : /-b$/.test(lineId) ? 'caneful' : 'cane'; return v.consist.filter((c) => c.coach === want) }
   if (!v.consist || v.system !== 'tra') return v.consist
   const pull = v.loco.tractiveKN * v.loco.count * (v.kind === 'steam' ? 0.67 : 0.75), rise = ((STEEP[lineId.replace(/-[ab]$/, '')] ?? 22) + 2) / 1000
   const able = v.consist.filter((c) => c.massT * 9.81 * rise <= pull)
@@ -625,9 +632,11 @@ export function consistsFor(v, lineId) {
 }
 
 // 換客車編組：回傳一份新的車輛物件，整列重量、長度、極速、起步加速度跟著換
-export function withConsist(v, consistId) {
-  const c = v.consist?.find((x) => x.id === consistId)
+// 給了路線、又挑到那條線不掛的編組（沒指名也算），糖鐵改用那條線自己的
+export function withConsist(v, consistId, lineId = '') {
+  const own = /^tsc-/.test(lineId) && v.system === 'tsc' ? consistsFor(v, lineId) : null
+  const c = own ? own.find((x) => x.id === consistId) ?? own[0] : v.consist?.find((x) => x.id === consistId)
   if (!c) return v
-  const { cars, massT, lengthM, vmaxKmh, accelKmhs, freight } = c
-  return { ...v, cars, massT, lengthM, vmaxKmh, accelKmhs, consistId, freight }
+  const { cars, massT, lengthM, vmaxKmh, accelKmhs, freight, slack } = c
+  return { ...v, cars, massT, lengthM, vmaxKmh, accelKmhs, consistId, freight, ...(slack && { respond: { ...v.respond, slack } }) }
 }

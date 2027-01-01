@@ -5,13 +5,14 @@
   const w = window;
   const HALF = 35;                       // 編組 70 公尺的一半：機車 10＋客車 5×12
   const SUGAR = 14.5, RAILCAR = 4.4;     // 糖鐵：機車 6＋觀光客車 4×5.6；勝利號只有一節 8.8
+  const CANE = 91;                       // 虎尾線：機車 6＋甘蔗車 40×4.4
   const PAST = 15;                       // 分道：列車中央要超過站點幾公尺，車尾才離開道岔
   const REACH = HALF + 2;                // 月台從站點往前後各伸多遠
   const EDGE = 1.18;                     // 月台邊離軌道中心，車寬 2.1 公尺，縫約 13 公分
   const fork = name => /^第[一二]分道$/.test(name);
   const asked = new URLSearchParams(w.frameElement?.src?.split('?')[1] || location.search).get('body'); // 網址會被 view.js 換掉，選的車款看外框的
   const alone = id => asked ? asked === 'tscvictory' : /^tsc-xinying-/.test(id); // 新營線平常跑勝利號
-  const half = id => /^tsc-/.test(id) ? alone(id) ? RAILCAR : SUGAR : HALF;
+  const half = id => /^tsc-huwei/.test(id) ? CANE : /^tsc-/.test(id) ? alone(id) ? RAILCAR : SUGAR : HALF;
   const stations = id => w.catalog.find(l => l.id === id).stations;
   // 列車中央停在站點前方幾公尺。分道是每條線的頭或尾，出發時方向反過來
   const middle = (id, k) => fork(stations(id)[k].name) ? k ? PAST : -PAST : 0;

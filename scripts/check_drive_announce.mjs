@@ -1,4 +1,4 @@
-// 開列車的車內廣播（drive/audio/announce.js）：不開瀏覽器，用真的線路、真的行駛規則與假的喇叭把 90 個方向從頭開到尾，約兩三分鐘。
+// 開列車的車內廣播（drive/audio/announce.js）：不開瀏覽器，用真的線路、真的行駛規則與假的喇叭把 94 個方向從頭開到尾，約兩三分鐘。
 // 用法：node scripts/check_drive_announce.mjs [路線方向] [--log]   全過離開碼 0。ANNOUNCE=<檔> 換一份站名資料
 // 看：每次離站、到站各報一輪，順序對、不重疊，停妥前講完，到站那輪沒有「下一站」的錄音，通過的站不報，最短的站間也有國語。
 import fs from 'node:fs';

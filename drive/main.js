@@ -217,7 +217,7 @@ const plan = async (config, vehicle) => {
 async function drive({ resume: prior, ...config }, off) {
   config = simplest(config);
   if (config.mine) carry(config.mine);
-  const roam = config.free === 'roam', mate = config.mine ? vehicleOf(config.mine) : withConsist(byId(config.vehicleId), config.consistId), vehicle = roam ? { ...mate, free: true, roam } : mate, name = config.mine?.name || pickText(vehicle.name);
+  const roam = config.free === 'roam', mate = config.mine ? vehicleOf(config.mine) : withConsist(byId(config.vehicleId), config.consistId, config.dirId), vehicle = roam ? { ...mate, free: true, roam } : mate, name = config.mine?.name || pickText(vehicle.name);
   // 從列車視角過來就直接接上；第一次就接手一班車，先看開場頁
   const own = config.assist === 'own', real = config.assist === 'real', grip = `${LEVER}.${config.simple ? 'simple' : vehicle.control}`;
   // 這個難度該先教的：上手的停車、這一種把手、實車或挑戰的規矩。沒看過的才翻出來
@@ -806,7 +806,7 @@ async function settle(how, { reason, story, kept, got: out, swap, log, chase, co
   const choice = await covered(showResult(result, { go: moves({ task: state, quest, next: on, up, car: levels && got.length > 0, turn, good }), quest: quest && { id: quest.id, level: quest.config.assist !== config.assist && quest.config.assist },
     astray: astray && { missed, drill: config.mode !== 'lesson' && !/^(easy|own)$/.test(config.assist), easier }, share: sharing, duel: rank.visible(config.daily) && !weekly && mine !== null && duel(mine, { date: config.date, n: config.daily.n, train: vehicle.name, from: run.legs[0].from, to: run.legs.at(-1).to }), back: !!config.back, off: !!swap && (inApp || !adrift()), reason, duty, cars: got, lines: where, reached, near: nextUp(status(progress)),
     daily: config.daily && { date: config.date, best, friend: config.friend, task, hard, tallied, race: race && (hard ? tallied && rank.finish(task.board, { marks: tallied.marks, faults: tallied.faults, spill: tallied.spill }, tallied.score) : result.gap !== null && rank.finish(task.board, { gaps }, result.gap)) },
-    trip: { vehicle, line: run.legs[0].dirId, from: run.legs[0].from, to: last.to, part: (how !== 'finish' || result.failed) && { n: halts(run.legs.slice(0, done + 1)), total: halts(run.legs) } } }), sharing?.card);
+    trip: { vehicle, untimed: run.untimed, line: run.legs[0].dirId, from: run.legs[0].from, to: last.to, part: (how !== 'finish' || result.failed) && { n: halts(run.legs.slice(0, done + 1)), total: halts(run.legs) } } }), sharing?.card);
   if (choice.drive) return { wanted: choice.drive };
   if (choice === 'board') return { rank: config.daily.board };
   if (choice === 'relief') return getOff(await swap());

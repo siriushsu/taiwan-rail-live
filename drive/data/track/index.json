@@ -412,6 +412,18 @@
     "straight": 15,
     "curve": 10
    }
+  ],
+  "tsc-suantou": [
+   {
+    "straight": 15,
+    "curve": 10
+   }
+  ],
+  "tsc-huwei": [
+   {
+    "straight": 19,
+    "curve": 10
+   }
   ]
  },
  "tracks": [
@@ -1931,6 +1943,42 @@
    }
   },
   {
+   "id": "tsc-huwei-a",
+   "system": "台糖五分車",
+   "line": "虎尾線",
+   "from": "虎尾糖廠",
+   "to": "十三號裝車場",
+   "length": 16232,
+   "legs": 6,
+   "limits": 67,
+   "kmh": [
+    10,
+    19
+   ],
+   "grade": 3.1,
+   "src": {
+    "official": 100
+   }
+  },
+  {
+   "id": "tsc-huwei-b",
+   "system": "台糖五分車",
+   "line": "虎尾線",
+   "from": "十三號裝車場",
+   "to": "虎尾糖廠",
+   "length": 16232,
+   "legs": 6,
+   "limits": 67,
+   "kmh": [
+    10,
+    19
+   ],
+   "grade": 3.1,
+   "src": {
+    "official": 100
+   }
+  },
+  {
    "id": "tsc-qiaotou-a",
    "system": "台糖五分車",
    "line": "橋頭線",
@@ -1962,6 +2010,42 @@
     15
    ],
    "grade": 4.6,
+   "src": {
+    "official": 100
+   }
+  },
+  {
+   "id": "tsc-suantou-a",
+   "system": "台糖五分車",
+   "line": "蒜頭線",
+   "from": "蒜頭",
+   "to": "故宮南院",
+   "length": 1154,
+   "legs": 1,
+   "limits": 3,
+   "kmh": [
+    10,
+    15
+   ],
+   "grade": 0.7,
+   "src": {
+    "official": 100
+   }
+  },
+  {
+   "id": "tsc-suantou-b",
+   "system": "台糖五分車",
+   "line": "蒜頭線",
+   "from": "故宮南院",
+   "to": "蒜頭",
+   "length": 1154,
+   "legs": 1,
+   "limits": 5,
+   "kmh": [
+    10,
+    15
+   ],
+   "grade": 0.5,
    "src": {
     "official": 100
    }

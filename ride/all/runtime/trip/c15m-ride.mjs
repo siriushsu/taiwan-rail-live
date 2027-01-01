@@ -330,7 +330,7 @@ export async function install(q,plan){
  try{
   if(plan)portal.load(plan)
   const model=compile(await given,window.catalog,q)
-  const api=runtime(model,q,done,fail),stock=sugarStock(model.group)
+  const api=runtime(model,q,done,fail),stock=sugarStock(model.parts[0].line)
   if(stock){ // 糖鐵：客車與機車另外做，乘客座位照客車的
    api.stock=stock
    globalThis.passengerCar78=()=>{RailCrowd135.seats135([]);return stock.coach.table(stock.salon)}

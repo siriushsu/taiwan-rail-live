@@ -364,6 +364,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
     const endings = (list, dir, from) => endsAt(dir.stations, list?.length ? list : null, from);
     // 先替他選好的那一段：每站都停的車開三站；自強號、高鐵一站就很遠，一到三站，夠遠就好
     function shortRun(v, dir, set, from) {
+      if (data.services.untimed(dir.id)) return 1;      // 裝車場隔得遠，先開到下一處就好
       const list = haltsOf(v, dir, set), last = endings(list, dir, from), far = v.vmaxKmh / 10;
       const n = list?.length ? last.findIndex(i => kmOf(dir, from, i) >= far) + 1 || SHORT_RUN : SHORT_RUN;
       return Math.min(n, SHORT_RUN, last.length);
@@ -422,7 +423,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
           h('h3', null, lineName(line.name)),
           ends(first, last),
           h('p', { class: 'dm-meta' }, t('menu.lineInfo', { n: stations.length, km: km(kmOf(line.dirs[0])) }),
-            hit ? `・${t('menu.fromStation', { name: stationName(hit.name) })}` : ''),
+            data.services.untimed(line.dirs[0].id) && `・${t('menu.cane')}`, hit ? `・${t('menu.fromStation', { name: stationName(hit.name) })}` : ''),
           h('div', { class: 'dm-dirs' }, line.dirs.map(dir => {
             let from = hit ? dir.stations.findIndex(st => st.name === hit.name) : 0;
             if (from < 0 || from >= dir.stations.length - 1) from = 0;
@@ -818,7 +819,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
       const boardAt = i => { s.fromStop = i; s.time = s.service.legs.find(l => l.dirId === dir.id && l.legIndex === i).dep; };
       // 照平常停的車，「3 站」是它停的三站；改成每站都停或不停，就照路線上的站數
       const usual = fixed ? null : haltsOf(vehicle, dir, s.consistId), until = fixed ? [] : endings(s.stopping === 'usual' ? usual : null, dir, s.fromStop);
-      const lengths = fixed ? [] : [...new Set([usual?.length && s.stopping === 'usual' ? shortRun(vehicle, dir, s.consistId, s.fromStop) : SHORT_RUN, SHORT_RUN, 8])].filter(n => n < until.length).map(n => [until[n - 1], t('menu.stops', { n })]).concat([[last, t('menu.whole')]]);
+      const lengths = fixed ? [] : [...new Set([data.services.untimed(dir.id) ? 1 : usual?.length && s.stopping === 'usual' ? shortRun(vehicle, dir, s.consistId, s.fromStop) : SHORT_RUN, SHORT_RUN, 8])].filter(n => n < until.length).map(n => [until[n - 1], t('menu.stops', { n })]).concat([[last, t('menu.whole')]]);
       const calls = callsNow(), passed = s.toStop - s.fromStop - calls.length;
       const advanced = !s.task && h('details', { class: 'dm-more', open: s.advanced, ontoggle: e => { s.advanced = e.target.open; } },
         h('summary', null, t('menu.advanced')),
@@ -844,6 +845,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
         h('div', { class: 'dm-ticket', color: line.color }, picture(vehicle, dir.id),
           ends(dir.stations[s.fromStop].name, dir.stations[s.toStop].name),
           h('p', null, `${passed > 0 ? t('menu.passing', { n: calls.length, m: passed }) : t('menu.stops', { n: calls.length })}・${km(kmOf(dir, s.fromStop, s.toStop))} km${s.service ? `・${serviceLabel(s.service, s.fromStop)}${s.service.estimated ? `・${t('menu.estimated')}` : ''}` : ''}${s.task?.sec ? `・${t('intro.about', { n: Math.round(s.task.sec / 60) })}` : ''}`)),
+        data.services.untimed(dir.id) && h('p', { class: 'dm-note' }, t('menu.untimed')),
         s.duty && dutyBrief(s.duty, () => go('duty')),
         s.task?.key && sends(s.task),
         s.task && (s.task.key ? explain(s.task) : h('p', { class: 'dm-brief' }, brief(`${s.mode}.${s.task.id}.d`))),
@@ -918,7 +920,7 @@ export async function openMenu({ root = document.getElementById('menuRoot'), pro
       const list = h('div', { class: 'dm-list' }, h('p', { class: 'dm-status', role: 'status' }, t('menu.loading')));
       const date = s.date, dirId = s.dir.id;
       Promise.resolve().then(() => data.services.listServices({ dirId, date })).then(found => {
-        if (!found?.length) return list.replaceChildren(h('p', { class: 'dm-status' }, t('menu.noServices')));
+        if (!found?.length) return list.replaceChildren(h('p', { class: 'dm-status' }, t(data.services.untimed(dirId) ? 'menu.untimed' : 'menu.noServices')));
         const all = unlocked(progress), row = svc => {
           const v = data.byId(svc.vehicleId), mine = all.open(v.id);
           return h('button', { type: 'button', class: 'dm-row', onclick: () => (mine ? pickService(svc) : lock(v)) },

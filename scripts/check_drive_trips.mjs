@@ -1,5 +1,5 @@
 // 開列車：不開瀏覽器，讓自動駕駛把每個方向、每款車各跑一趟，看能不能從頭開到尾。
-// 用法：node scripts/check_drive_trips.mjs            90 個方向各開三站、每款車各開一趟
+// 用法：node scripts/check_drive_trips.mjs            94 個方向各開三站、每款車各開一趟
 //       node scripts/check_drive_trips.mjs --full     每個方向從頭開到尾
 //       node scripts/check_drive_trips.mjs tra-yilan-a [車種 id] [--full] [--log]
 //       node scripts/check_drive_trips.mjs --service   每個方向挑三班真的列車，照班表開到終點（會跨線）
@@ -264,7 +264,7 @@ export async function ride(dirId, vehicle, { from = 0, to, service = null, assis
     }
     const out = trip.frame(DT), snap = trip.snap;
     if (out.go) trip.paged(page(++at));
-    if (![snap.s, snap.v, snap.m, snap.limit.now, snap.safety.guideKmh, snap.late].every(Number.isFinite)) { bad.push(`數值壞掉 ${JSON.stringify([snap.s, snap.v, snap.m, snap.limit.now, snap.safety.guideKmh, snap.late])}`); break; }
+    if (![snap.s, snap.v, snap.m, snap.limit.now, snap.safety.guideKmh, snap.untimed ? 0 : snap.late].every(Number.isFinite)) { bad.push(`數值壞掉 ${JSON.stringify([snap.s, snap.v, snap.m, snap.limit.now, snap.safety.guideKmh, snap.late])}`); break; }
     top = Math.max(top, snap.v * 3.6);
     snap.friends = greet.update(snap, DT);
     snap.reach = trip.reach;                             // 跟 main.js 一樣每格都給
