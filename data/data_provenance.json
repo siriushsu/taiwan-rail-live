@@ -236,13 +236,13 @@
    "checksum": "3945fbe83c174d40dee022af41f1a1b0"
   },
   "data/thsr_schedule_dense.json": {
-   "sourceDescription": "時刻表來源:交通部 TDX Rail/THSR/DailyTimetable/TrainDate(2026-12-30…2027-01-12 逐日車次,含加開/停駛,2026-12-30T01:42:20Z 抓取);trains 是各日去重後的班次,某一天開哪些車看 dates;",
+   "sourceDescription": "時刻表來源:交通部 TDX Rail/THSR/DailyTimetable/TrainDate(2027-01-01…2027-01-14 逐日車次,含加開/停駛,2027-01-01T00:44:32Z 抓取);trains 是各日去重後的班次,某一天開哪些車看 dates;",
    "sourceField": "source_notes",
-   "effectiveDate": "2026-12-30…2027-01-12",
+   "effectiveDate": "2027-01-01…2027-01-14",
    "effectiveDateField": "dateRange",
    "geometrySource": "TDX",
    "coordinateBasis": "未載明(TDX 回傳 PositionLat/PositionLon,payload 無 CRS 欄位)",
-   "checksum": "395ca3d78949f630b3f690fea8da444b"
+   "checksum": "6972bfbfeec6c696c088cc5543e37c6e"
   },
   "data/thsr_track.json": {
    "sourceDescription": "交通部 TDX Rail/THSR/Shape(路線幾何,RDP 簡化)與 Rail/THSR/Station(站點),2026-07 抓取",
@@ -301,11 +301,11 @@
   "data/tra_pass_obs.json": {
    "sourceDescription": "TDX api/historical/v2 Historical/Rail/TRA/LiveTrainDelay",
    "sourceField": "source",
-   "effectiveDate": "2026-12-31T12:06:02.855Z",
+   "effectiveDate": "2027-01-01T00:44:19.898Z",
    "effectiveDateField": "built_at",
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "85f21745aa3c9a72f14ce1adc05e4874"
+   "checksum": "429ff2565694d895c3fce75baca9c585"
   },
   "data/tra_platforms.json": {
    "sourceDescription": "OpenStreetMap contributors — way[railway=platform／public_transport=platform／railway=platform_edge] 與 node[stop_position／railway=stop]，經 Overpass API 取得",
@@ -323,16 +323,16 @@
    "effectiveDateField": null,
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "5db65b54cddbe33bf1ac7463d02da605"
+   "checksum": "209746120d9f02bbf7d56739b311de5f"
   },
   "data/tra_schedule_dense.json": {
-   "sourceDescription": "時刻表來源：https://ods.trc.com.tw/tra-ods-web/ods/download/dataResource/railway_schedule/JSON/list 清單頁，抓取今天(2026-12-31)起連續 14 天中實際發佈得到的 14 天（2026-12-31…2027-01-13），各",
+   "sourceDescription": "時刻表來源：https://ods.trc.com.tw/tra-ods-web/ods/download/dataResource/railway_schedule/JSON/list 清單頁，抓取今天(2027-01-01)起連續 14 天中實際發佈得到的 14 天（2027-01-01…2027-01-14），各",
    "sourceField": "source_notes",
-   "effectiveDate": "2026-12-31…2027-01-13",
+   "effectiveDate": "2027-01-01…2027-01-14",
    "effectiveDateField": "dateRange",
    "geometrySource": "TDX+OSM",
    "coordinateBasis": "WGS84(OSM 段);TDX 段未載明(payload 無 CRS 欄位)——兩者實測同框,build_tdx.mjs 對 K03 的座標修正即以 OSM 座標落在 TDX 軌道幾何上離軌 0m 為據",
-   "checksum": "102aa6a7ff6a048e162ba02f353fcbcd"
+   "checksum": "8ccd3c861f8b16905e14d4df1ba8739c"
   },
   "data/tra_section_throats.json": {
    "sourceDescription": "scripts/build_tra_section_throats.mjs（rail-3d/physical/network.json＋dispatch.json）",
@@ -409,11 +409,11 @@
   "data/transfer_departures.json": {
    "sourceDescription": "由 data/station_transfers.json（轉乘群）與 data/{tra,thsr,afr}_schedule_dense.json（時刻）推導,scripts/build_transfer_departures.mjs;只留 9 個轉乘站,台鐵取 d.dates[d.date] 的當日索引（tra_schedule_dense 是 14 天跨日去重聯集,直接用 d.trains 會混進其他日的改點變體）",
    "sourceField": null,
-   "effectiveDate": "2026-12-31",
+   "effectiveDate": "2027-01-01",
    "effectiveDateField": "date",
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "df164e92b8adcc09eff834f49c1b2bb7"
+   "checksum": "c899f690d58a278df5e33feb5b842afc"
   },
   "data/trtc.json": {
    "sourceDescription": "信義東延段廣慈/奉天宮站(R01):站點座標取 TDX 官方值(2026-09-10 上架後換掉先行補入的 OSM 值);線形取自 OSM(TDX 的 R 線幾何仍無東延段);沿線里程指 OSM 月台停車點;站間行駛時間仍為估算(TDX 尚未提供 R01 區間),上架後應以官方值取代;",
