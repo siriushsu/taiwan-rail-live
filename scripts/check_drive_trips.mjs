@@ -10,6 +10,7 @@
 //       加 --guided 只照畫面指示按的玩家（輕鬆模式，反應慢 0.35 秒）：看照著做拿不拿得到「甲」
 //       加 --own 上手模式，像人一樣開：反應 0.2～0.35 秒、只會按住與放開，照圈圈與「會停在哪」操作；再加 --hang 是煞車按住就不鬆手的人，加 --mash 是亂按的人，加 --seed N 換一批手感
 //       加 --told 標準模式，加速、滑行、減速照一句話提示做，停站交給自動駕駛：看照著建議開準不準點
+//       加 --desk 標準模式，只看一句話提示、一段一段拉把手（反應慢 0.5 秒），自動駕駛不幫忙：看照著提示會不會超速、會不會停在半路開不動。沒指名就開林鐵與糖鐵全部
 //       加 --cut 開到一半畫面被收掉：每 1～4 分鐘丟掉整趟，照最後存的那一份重建再接著開，要照樣開得完、站數與成績對得上
 //       加 --takeover 從列車視角接手：每個方向挑三班車、在半路接過來，照指示開到收尾。再從地圖接手五種：站間、剛離站、停在站上、快到站、下一站最遠的那段，核對接手的位置與速度
 //       node scripts/check_drive_trips.mjs --tasks     全部任務與課程
@@ -38,7 +39,7 @@ const [{ placeAt }, { tm2 }] = await Promise.all([load('core/weather.js'), impor
 const args = process.argv.slice(2), has = (x) => args.includes(x), [only, car] = args.filter((x, i) => !/^--|\//.test(x) && !/^--(days|seed)$/.test(args[i - 1]) && !(args[i - 1] === '--fast' && x > 0));
 const MAIN = path.resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url);   // 排題目的腳本借 ride 去試開，不跑下面的清單
 const dayOf = (id) => (id.startsWith('tsc-') ? '2027-01-02' : DATE);   // 糖鐵只有例假日開
-const DT = 1 / 20, DATE = '2026-12-24', NOVICE = has('--casual') || has('--guided') || has('--takeover'), OWN = has('--own'), TOLD = has('--told');
+const DT = 1 / 20, DATE = '2026-12-24', NOVICE = has('--casual') || has('--guided') || has('--takeover'), OWN = has('--own'), TOLD = has('--told'), DESK = has('--desk');
 const WET = has('--rain') ? 1 : 0;                      // --rain：沒指定天氣的都當大雨開
 const dirIds = fs.readdirSync(path.join(ROOT, 'drive/data/track')).filter((f) => f !== 'index.json').map((f) => f.slice(0, -5));
 
@@ -131,6 +132,35 @@ async function listener(vehicle, task) {
   };
 }
 
+// 標準的手，全程自己來：只看一句話提示，把手一段一段拉
+async function clerk(vehicle) {
+  await listener(vehicle);                               // 借它準備好的假網頁
+  const { createAdvice } = await load('ui/prompt.js'), advice = createAdvice({ simple: false, push: 'down' }), queue = [], LATE = 0.5, STEP = 0.2, AGAIN = 1.2;
+  const np = vehicle.kind === 'steam' ? 10 : vehicle.notches?.power || 8, nb = vehicle.notches?.brake || 7, half = Math.ceil(np / 2);
+  let p = 0, b = Math.ceil(nb * 0.6), wantP = 0, wantB = b, moved = 0, since = 9, last = null, used = half;
+  return (snap, input) => {
+    queue.push({ id: advice(snap)?.[0]?.replace('tip.', ''), to: snap.hint?.to });
+    const { id, to } = queue.length > LATE / DT ? queue.shift() : queue[0], again = id !== last || since > AGAIN;
+    snap.told = id;
+    since = again ? 0 : since + DT;
+    last = id;
+    if (wantP > 0) used = wantP;
+    if (/^go/.test(id) || id === 'power' && !wantP) { wantB = 0; wantP = Math.max(wantP, half); }
+    else if (/^more/.test(id)) { wantB = 0; if (again) wantP = Math.min(np, wantP ? wantP + 1 : Math.max(1, used)); }
+    else if (id === 'fuller') { if (again) wantP = Math.min(np, wantP + 1); }
+    else if (id === 'less') { if (again) wantP = Math.max(0, wantP - 1); }
+    else if (/^(short|on|onOne)$/.test(id)) { wantB = 0; wantP = snap.v * 3.6 > 3 ? 0 : again ? Math.min(np, wantP + 1) : wantP; }
+    else if (/^back/.test(id)) { wantB = Math.abs(snap.toStop) < snap.tolerance ? 2 : 0; wantP = wantB || Math.abs(snap.v) * 3.6 > 1.5 ? 0 : 2; }   // 停過頭：往回推一點點
+    else if (/^(coast|early|cut|neutral|cap|roll|creep)$/.test(id)) wantP = 0;
+    else if (/^(brake|slow|harder|press)$/.test(id)) { wantP = 0; wantB = to || (id === 'brake' || id === 'slow' ? Math.max(wantB, 2) : again ? Math.min(nb, wantB + 1) : wantB); }
+    else if (/^(enough|ease|soft)$/.test(id)) { if (to || again) wantB = to ?? Math.max(0, wantB - 1); }
+    else if (/^(free|easeOff)$/.test(id)) wantB = 0;
+    else if (/^(step\.|open|release|close|wait|board|lamp|guard|answer|turn|service|penalty)/.test(id)) { wantP = 0; wantB = Math.max(wantB, Math.ceil(nb * 0.6)); }
+    if ((moved += DT) >= STEP && (p !== wantP || b !== wantB)) { p += Math.sign(wantP - p); b += Math.sign(wantB - b); moved = 0; }
+    Object.assign(input, { power: p / np, brake: b / nb, reverser: snap.need || 1, horn: /^(horn|answerHorn)$/.test(id), ...(vehicle.kind === 'steam' && { cutoff: 0.75 }) });
+  };
+}
+
 // 照任務條件開：速度上限、區段、鳴笛、斷電、等候；打滑就收一點電門
 function obey(task, snap, input, vehicle, track, mem) {
   const { power, brake } = input;
@@ -211,7 +241,7 @@ export async function ride(dirId, vehicle, { from = 0, to, service = null, assis
   const mem = { ease: 1 - 0.55 * Math.sqrt(config.weather?.rain ?? WET), wet: (config.weather?.rain ?? WET) > 0 };   // 下雨一開始就輕一點
   const times = has('--times') && timeline(() => trip.time);
   let trip = null, late = 0, finished = null, score = null;
-  const press = OWN ? person(vehicle, seed * 31 + 1009 * (Number(args[args.indexOf('--seed') + 1]) || 1)) : (NOVICE || simple) ? novice(vehicle) : (TOLD && !lesson || mission?.ranked) && await listener(vehicle, !!mission && !mission.ranked);       // 踏板的任務，也用照指示按的玩家開
+  const press = OWN ? person(vehicle, seed * 31 + 1009 * (Number(args[args.indexOf('--seed') + 1]) || 1)) : (NOVICE || simple) ? novice(vehicle) : DESK && !lesson && !mission ? await clerk(vehicle) : (TOLD && !lesson || mission?.ranked) && await listener(vehicle, !!mission && !mission.ranked);       // 踏板的任務，也用照指示按的玩家開
   sense = 0;
   const start = (config) => createTrip({ vehicle, run, lines, config, controls: { input, notch: {} }, weather: () => ({ rain: config.weather?.rain ?? WET, night: false }), incidents, emit(type, data = {}) {
     task?.event(type, data);
@@ -238,7 +268,7 @@ export async function ride(dirId, vehicle, { from = 0, to, service = null, assis
   const p0 = page(0);
   trip.paged(config.midway ? { ...p0, start: p0.stopA + config.midway * (p0.stopB - p0.stopA) } : p0);
   if (has('--fast')) trip.speed(Number(args[args.indexOf('--fast') + 1]) || RATES.at(-1));
-  let at = 0, top = 0, stuck = 0, frames = 0, kept = null, cut = 60 / DT, cuts = 0;
+  let at = 0, top = 0, stuck = 0, speeding = 0, rolled = -1, frames = 0, kept = null, cut = 60 / DT, cuts = 0;
   // 跟 core/draft.js 一樣每 2 秒存一次
   async function revive() {
     const { trip: was, score: marks, coach, incidents: odd } = JSON.parse(kept);
@@ -267,6 +297,12 @@ export async function ride(dirId, vehicle, { from = 0, to, service = null, assis
     if (out.go) trip.paged(page(++at));
     if (![snap.s, snap.v, snap.m, snap.limit.now, snap.safety.guideKmh, snap.untimed ? 0 : snap.late].every(Number.isFinite)) { bad.push(`數值壞掉 ${JSON.stringify([snap.s, snap.v, snap.m, snap.limit.now, snap.safety.guideKmh, snap.late])}`); break; }
     top = Math.max(top, snap.v * 3.6);
+    // 小火車：照提示開，不能一直超速，也不能停在半路開不動
+    if (press && !mission && /^(afr|tsc)-/.test(dirId)) {
+      if (snap.v * 3.6 > snap.limit.now + 3) speeding += DT;
+      if (snap.v > 0.5) rolled = snap.leg.index;
+      else if (snap.v === 0 && rolled === snap.leg.index && snap.phase === 'stopped') { rolled = -1; if (snap.toStop > 50 && snap.signal?.kmh !== 0) bad.push(`停在半路（${snap.leg.from}→${snap.leg.to}，離站 ${Math.round(snap.toStop)} 公尺）`); }
+    }
     snap.friends = greet.update(snap, DT);
     snap.reach = trip.reach;                             // 跟 main.js 一樣每格都給
     snap.honk = !!mission && !!task.honk(snap, trip.track.tunnels);
@@ -284,6 +320,7 @@ export async function ride(dirId, vehicle, { from = 0, to, service = null, assis
     if (stuck > 240) { bad.push(`停在 ${snap.leg.from}→${snap.leg.to} ${Math.round(snap.s)} 公尺不動`); break; }
     if (has('--log') && frames % (20 / DT) === 0) console.log(`  ${snap.leg.from}→${snap.leg.to} ${Math.round(snap.s)}m ${Math.round(snap.v * 3.6)}km/h 限${snap.limit.now} 建議${Math.round(snap.safety.guideKmh)} ${snap.phase} 晚${Math.round(snap.late)} ${snap.signal ? `${snap.signal.aspect}@${Math.round(snap.signal.dist)}` : ''}`);
   }
+  if (speeding > 5) bad.push(`比速限快 3 km/h 以上共 ${Math.round(speeding)} 秒`);
   if (mission) for (const g of task.status().goals) if (g.state !== 'ok') bad.push(`沒達成 ${JSON.stringify(g)}`);
   if (lesson) { if (!task.state().done) bad.push(`卡在第 ${task.state().index + 1} 步 ${task.state().key}（${trip.snap.phase}，${Math.round(trip.snap.v * 3.6)} km/h）`); }
   else if (!finished && !bad.length) bad.push(`時間到還沒開完（停在 ${trip.snap.leg.from}→${trip.snap.leg.to}，${trip.snap.phase}）`);
@@ -293,7 +330,7 @@ export async function ride(dirId, vehicle, { from = 0, to, service = null, assis
     console.log(`  慢行 ${planned[0]} 夾到 ${planned[1]} 可原諒 ${Math.round(trip.snap.excused)} 秒`);
   }
   const miss = Math.max(0, ...errors);
-  if (miss > trip.tolerance) bad.push(`停偏 ${miss.toFixed(2)} 公尺`);
+  if (miss > (DESK ? trip.reach : trip.tolerance)) bad.push(`停偏 ${miss.toFixed(2)} 公尺`);
   const mark = score.result();
   if (has('--cut')) { console.log(`  中斷 ${cuts} 次`); const halts = run.legs.filter((l) => l.stops && !l.turn).length, got = mark.stops.filter((x) => x.stops && x.complete).length; if (finished && !finished.failed && got < halts) bad.push(`成績少了 ${halts - got} 站`); }
   if (has('--why')) for (const x of mark.stops) if (Math.abs(x.error ?? 9) > trip.tolerance / 2 || x.scores.smooth < 60) console.log(`  ${x.to}：偏 ${x.error?.toFixed(2)} 按早晚 ${x.cue ?? '沒按'} 平穩 ${Math.round(x.scores.smooth)} ${x.deductions.map((d) => `${d.code} ${d.points}`).join(' ')}`);
@@ -372,6 +409,14 @@ if (!MAIN) { /* 只借 ride */ } else if (only && !has('--takeover')) {
       const s = all[Math.floor(all.length * share)];
       if (s) jobs.push([id, byId(s.vehicleId) ?? usual(id), { from: s.fromStop, to: s.toStop, service: s }]);
     }
+  }
+} else if (DESK) {
+  // 每個方向全程一趟，機車輪著換，每一款都開到
+  const small = dirIds.filter((id) => /^(afr|tsc)-/.test(id)), cars = VEHICLES.filter((v) => /^(afr|tsc)$/.test(v.system) && v.loco), turn = new Map();
+  for (const id of small) {
+    const mine = cars.filter((v) => lineStatus(v, id)), v = mine.reduce((a, b) => ((turn.get(b.id) ?? 0) < (turn.get(a.id) ?? 0) ? b : a));
+    turn.set(v.id, (turn.get(v.id) ?? 0) + 1);
+    jobs.push([id, withConsist(v, undefined, id), { to: (await loadTrack(id)).legs.length }]);
   }
 } else {
   if (!has('--cars')) for (const id of dirIds) {

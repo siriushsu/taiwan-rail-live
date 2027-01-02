@@ -1,4 +1,5 @@
 // 開列車：自己挑路線的時候，不會在中途的月台上被晾著。單線上的前車與對向車要趕快讓開，早到也不必等到估出來的開車時刻。
+// 捷運不能超車：本車早到、整張時刻提前時，前車也要跟著提早，不然後半段每一站都被前車壓速。
 // 用法：node --no-warnings scripts/check_drive_dwell.mjs      約 25 秒
 import assert from 'node:assert/strict';
 import { ride } from './check_drive_trips.mjs';
@@ -38,6 +39,14 @@ for (const [dirId, car, hours, from, to] of [['thsr-main-a', '700t', [10, 14.25,
     const { bad: wrong } = await ride(dirId, vehicle, { made: { mode: 'free', dirId, fromStop: from, toStop: to, service: null, vehicleId: car, date, startSec: hour * 3600, assist: 'easy', pace: 1 } });
     if (wrong.length) bad.push(`${dirId} ${car} ${hour} 點自由行駛：${wrong[0]}`);
   }
+}
+// 捷運從頭開到尾，站間貼著前車（400 公尺內）被壓速的時間加起來
+for (const [dirId, hour] of [['mrt-R-a', 10], ['mrt-R-a', 17]]) {
+  const [vehicle] = vehiclesForLine(dirId), { stations } = await loadTrack(dirId);
+  let sec = 0;
+  const watch = ({ phase, safety }) => { if (/running|stopped/.test(phase) && safety.targetKind === 'train' && safety.targetDist < 400) sec += DT; };
+  await ride(dirId, vehicle, { made: { mode: 'free', dirId, fromStop: 0, toStop: stations.length - 1, service: null, vehicleId: vehicle.id, date, startSec: hour * 3600, assist: 'standard', pace: 1 }, watch });
+  if (sec > 60) bad.push(`${dirId} ${hour} 點整趟有 ${Math.round(sec)} 秒被前車壓速`);
 }
 if (bad.length) { console.error(bad.map((x) => `✗ ${x}`).join('\n')); process.exit(1); }
 console.log('✓ 自己挑路線，中途每一站都開得了車');

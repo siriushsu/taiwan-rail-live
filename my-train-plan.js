@@ -84,7 +84,7 @@
   // 三個資料檔 .types 的 key/color 原文照抄；scripts/verify_my_train_plan.mjs 另外直接讀那三個
   // 資料檔逐一比對，不是拿這裡的常數當期望值。TRA 的鍵序＝表單色鈕由左到右的顯示順序。
   const TRA_COLORS = { '自強': '#C0392B', '莒光/復興': '#E8792B', '區間車': '#2E6FB0', '區間快': '#16A085', '其他': '#8E44AD' };
-  const AFR_COLORS = { '阿里山號': '#B03A2E', '神木線': '#CB6A4A', '沼平線': '#D98A5F', '祝山線': '#E0A458' };
+  const AFR_COLORS = { '阿里山號': '#B03A2E', '森里號': '#7C1D2B', '神木線': '#CB6A4A', '沼平線': '#D98A5F', '祝山線': '#E0A458' };
   const HSR_COLORS = { '高鐵': '#E85D0D' };
   const COLOR_PALETTE = { [TRA]: TRA_COLORS, [AFR]: AFR_COLORS, [HSR]: HSR_COLORS };
   // 車款預設色：跟這台車平常掛的真車牌同一格（預設＝這台車本來會有的顏色）。

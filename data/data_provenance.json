@@ -11,13 +11,13 @@
    "checksum": "602ed4cda45166b7c481b935bea650bf"
   },
   "data/afr_schedule_dense.json": {
-   "sourceDescription": "時刻表來源:交通部 TDX v3/Rail/AFR/GeneralTrainTimetable(EffectiveDate=2024-02-15T00:00:00+08:00),2026-12 抓取,原始10車次、收錄50車次。",
+   "sourceDescription": "林鐵官網「林鐵本線／林鐵支線 新版時刻表（116年1月1日起適用）」afrch.forest.gov.tw/0000706、/0000708（2026-12-17 讀）。森里號 2 次依 2026/12/16 公告自 2027-01-02 開行。",
    "sourceField": "source_notes",
    "effectiveDate": "20261217",
    "effectiveDateField": "date",
    "geometrySource": "TDX+OSM",
    "coordinateBasis": "WGS84(OSM 段);TDX 段未載明(payload 無 CRS 欄位)——兩者實測同框,build_tdx.mjs 對 K03 的座標修正即以 OSM 座標落在 TDX 軌道幾何上離軌 0m 為據",
-   "checksum": "a9767d9dcfc73830662f94f59317b21f"
+   "checksum": "391b8308d80c766ad3f93afd17f552a5"
   },
   "data/bounty_rules.json": {
    "sourceDescription": "本站自訂的懸賞門檻與文案定義,無外部資料源;客端即時提示與伺服器端隔日驗證共讀同一份(見檔內 note)",
@@ -296,7 +296,7 @@
    "effectiveDateField": null,
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "2f37476707cf0c31e709f516607a9305"
+   "checksum": "16af5fb3ea34dfb70254c5a4d16d7ace"
   },
   "data/tra_pass_obs.json": {
    "sourceDescription": "TDX api/historical/v2 Historical/Rail/TRA/LiveTrainDelay",
@@ -350,7 +350,7 @@
    "effectiveDateField": "generated",
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "f8f811e169e7caf418eea69021ba80d4"
+   "checksum": "c85769a8f37feb878c62e9e7607c5cf6"
   },
   "data/tra_station_class.json": {
    "sourceDescription": "維基百科「臺灣鐵路車站列表」表格(scripts/fetch_station_class.mjs;台鐵官方 OpenData 車站基本資料集無站等欄位)",
@@ -377,7 +377,7 @@
    "effectiveDateField": null,
    "geometrySource": null,
    "coordinateBasis": null,
-   "checksum": "0f69bbcf083eec7717b4e9957431ea2a"
+   "checksum": "0f844d8c46c4a929fde95e8d001e2834"
   },
   "data/track_lines.geojson": {
    "sourceDescription": "由 data/{tra,thsr_track,afr,trtc,tymc,ntdlrt,ntalrt,sanying,krtc,tmrt}.json 的 lines[].shape 與 lines[].stations 轉成 GeoJSON([lon,lat],小數 6 位),scripts/build_track_g",

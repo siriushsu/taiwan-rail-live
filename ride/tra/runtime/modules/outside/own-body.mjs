@@ -220,7 +220,7 @@ export async function createOwnBody({ T, model, design, low, touch }) {
     for (const [i, { object, lod: [plain, fine] }] of cars.entries()) if (fine) { const close = a.setFromMatrixPosition(object.matrix).distanceTo(cam.position) < FINE + parts[i].lengthM / 2; fine.visible = close; plain.visible = !close; }
     let best = 1e9; for (const [i, { object }] of cars.entries()) { const d9 = a.setFromMatrixPosition(object.matrix).distanceToSquared(cam.position); if (d9 < best) { best = d9; near9 = i; } }
     crowd?.frame(root, [...cars.keys()].filter(i => cars[i].lod[1]?.visible), cars.map(c => c.object), cam.position);
-    for (const o of lamps) { const { i, at, end } = o.userData, M = cars[i].object.matrix; o.position.copy(at).applyMatrix4(M); x.subVectors(cam.position, o.position); const d9 = x.length(); x.divideScalar(d9); y.setFromMatrixColumn(M, 0).normalize().multiplyScalar(end); const q = clamp((x.dot(y) + .1) / .6); o.position.addScaledVector(x, Math.min(.5, d9 * .1)); o.scale.setScalar(Math.max(.001, q * halo9 * (i ? .7 : 1))); }
+    for (const o of lamps) { const { i, at, end } = o.userData, M = cars[i].object.matrix; o.position.copy(at).applyMatrix4(M); x.subVectors(cam.position, o.position); const d9 = x.length(); x.divideScalar(d9); y.setFromMatrixColumn(M, 0).normalize().multiplyScalar(end); const q = clamp((x.dot(y) + .1) / .6); o.position.addScaledVector(x, Math.min(.5, d9 * .1)); o.scale.setScalar(Math.max(.001, q * halo9 * (i ? .7 : window.DriveScene?.beam > 1 ? 1.6 : 1))); }
     spray.frame(n, st, along, U, dt);
   }
   const beam = { p: [0, 0, 0], d: [0, 0, 1] }, high = lamps[0]?.userData.at.z ?? 1.9;

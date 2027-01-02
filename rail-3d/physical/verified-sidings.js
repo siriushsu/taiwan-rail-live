@@ -457,7 +457,8 @@ export const bareTracks = {
 const noPlatform = ['estimated:tra_sched:貢寮:nlsc-1222-gongliao-s:11','estimated:tra_sched:貢寮:nlsc-1222-gongliao-n:14','estimated:tra_sched:漢本:1228832669:0','estimated:tra_sched:漢本:1228832672:6'];
 // 這個方向平常不走的股（前站>本站@停車節點）：派車表沒派到的車，跟備用進路一樣，要能少撞一分鐘以上才換過去。
 // 汐止北上停第二月台（2A 一般停靠、2B 待避），超車的從 2A 過；中正線的 1B 是第一月台。來源同 scripts/lib/tra_station_usage.mjs。
-const stopsElsewhere = ['汐科>汐止@9045597954'];
+// 松山北上停 2A、通過也走 2A，2B 留給停著讓後車先過的車；不登記的話，播放時會變成慢車停 2A、超車的車走 2B。
+const stopsElsewhere = ['汐科>汐止@9045597954','台北>松山@5514562780'];
 // 欄位為原路徑編號、原長度、移除幾段與站內代換段。進站換末幾段，出站換開頭。
 const legs = {
   21922: [5116,7813.552434872385,1,[['794368491',0,11],['1061049188',0,1],['323964131',6,-2],['517641986',0,5]]],

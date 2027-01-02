@@ -1131,7 +1131,7 @@ export function createControls({ vehicle = {}, simple = false, pedals = false, r
     // 要亮給玩家看的那一個：踏板 go brake horn，真把手 power brake reverser door horn。收在「更多」裡的亮那顆鈕
     point(name) {
       if (pedals) return pedal[name] ?? null;
-      const l = { power: mainPower, brake: mainBrake, reverser: levers.cutoff ?? levers.reverser }[name], key = act => bar.querySelector(`[data-act="${act}"]`);
+      const l = { power: mainPower, brake: mainBrake, reverser: levers.cutoff ?? levers.reverser, indep: levers.indep }[name], key = act => bar.querySelector(`[data-act="${act}"]`);
       if (!l) return key(name);
       if (l === levers.reverser) return drawerView ? l.el : key('flip') ?? key('more');
       return root.dataset.size === 'mini' ? l.mini : l.el;

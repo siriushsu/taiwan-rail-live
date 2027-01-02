@@ -1,9 +1,11 @@
-// 臺鐵高雄地下段的軌面高：scripts/fixtures/ride-khh-grade.json 的變坡點接直線坡，變坡處用豎曲線磨圓。
+// 臺鐵兩段照縱斷面表的軌面高：高雄地下段 scripts/fixtures/ride-khh-grade.json、蘇澳到蘇澳新 scripts/fixtures/ride-suao-grade.json。
+// 變坡點接直線坡，變坡處用豎曲線磨圓（兩份都用高雄那份的半徑）。
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-export const PLAN = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../fixtures/ride-khh-grade.json'), 'utf8'));
+const read = name => JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), `../fixtures/ride-${name}-grade.json`), 'utf8'));
+export const PLAN = read('khh'), SUAO = read('suao');
 // 變坡點之間的坡、豎曲線的半長
 export function curves(pvi) {
   const g = pvi.slice(1).map((p, i) => (p[1] - pvi[i][1]) / (p[0] - pvi[i][0]));

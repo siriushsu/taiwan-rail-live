@@ -488,4 +488,18 @@ test('網站的接點都在', () => {
   assert.match(read('ride/explore.js'), /RideQuality\?\.mount\(/);
 });
 
+test('網路慢的時候，檔案還一直進來就繼續等', () => {
+  // 每 gap 秒進來一個檔，共 files 個；回傳幾秒放棄（沒放棄就是 null）
+  const wait = (gap, files) => {
+    const d = device(), from = d.now, win = { performance: { setResourceTimingBufferSize() {}, getEntriesByType: () => Array(Math.min(files, Math.floor((d.now - from) / 1000 / gap))) } };
+    for (let s = 0; s < 400; s++, d.wait(1000)) if (!d.top.RideQuality.waiting(win, from, 45000)) return s;
+    return null;
+  };
+  assert(wait(1, 10) >= 45 && wait(1, 10) <= 47);      // 早就停住的：第一段等完就放棄
+  const slow = wait(20, 6);                            // 慢但一直在載，120 秒進完：那之後 30 秒才放棄
+  assert(slow >= 149 && slow <= 152, String(slow));
+  assert.equal(wait(14, 99), 181);                     // 一直載不完：三分鐘
+  const d = device(); assert(d.top.RideQuality.waiting(null, 0, 45000)); d.wait(50000); assert(!d.top.RideQuality.waiting(null, 0, 45000)); // 視窗還沒有的時候也會停
+});
+
 console.log(`列車視角畫質分級通過：${passed} 項`);

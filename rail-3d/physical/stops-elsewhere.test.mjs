@@ -23,3 +23,21 @@ for (const [no,others,way] of [['1148',['270','4131','119'],'395582867'],['4152'
     for (let sec=arrSec-1200;sec<=mid;sec+=10) motion.planStationTracks(trains,sec,()=>0,true,undefined,()=>200,null);
     assert.equal(motion.geometry.unfold(motion.record(tr).plan.pathIds[w]).edges[0].wayId,way);
   });
+
+// 松山 2A＝way 23403470、2B＝574543348。4162 等 418 通過、128 等 438 通過，停 2B；超車的與一般停靠的（1180）走 2A。
+for (const [no,others,way] of [['4162',['418'],'574543348'],['418',['4162'],'23403470'],['128',['438'],'574543348'],['438',['128'],'23403470'],['1180',[],'23403470']])
+  test(`松山北上 ${no} 走派車表那一股`,()=>{
+    const motion=createPhysicalMotion(pack,{entries:{}},dispatch), tr=load(no), trains=[tr,...others.map(load)];
+    const w=tr.stops.findIndex(s=>s.name==='松山'), {arrSec,depSec}=tr.stops[w], mid=(arrSec+depSec)/2;
+    for (let sec=arrSec-1200;sec<=mid;sec+=10) motion.planStationTracks(trains,sec,()=>0,true,undefined,()=>200,null);
+    assert.equal(motion.geometry.unfold(motion.record(tr).plan.pathIds[w]).edges[0].wayId,way);
+  });
+
+// 瑞芳往臺北：2A＝way 975957768（一般停靠）、1B＝313511063（待避與始發）。播放時本來就照派車表，不必登記 stopsElsewhere。
+for (const [no,others,way] of [['4103',['4703'],'975957768'],['4703',['4103'],'313511063'],['207',['4135'],'975957768'],['4137',['207'],'975957768'],['4241',[],'975957768'],['4023',[],'313511063'],['1183',[],'313511063']])
+  test(`瑞芳往臺北 ${no} 走派車表那一股`,()=>{
+    const motion=createPhysicalMotion(pack,{entries:{}},dispatch), tr=load(no), trains=[tr,...others.map(load)];
+    const w=tr.stops.findIndex(s=>s.name==='瑞芳'), {arrSec,depSec}=tr.stops[w], mid=(arrSec+depSec)/2;
+    for (let sec=arrSec-1200;sec<=mid;sec+=10) motion.planStationTracks(trains,sec,()=>0,true,undefined,()=>200,null);
+    assert.equal(motion.geometry.unfold(motion.record(tr).plan.pathIds[w]).edges[0].wayId,way);
+  });

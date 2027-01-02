@@ -529,6 +529,32 @@
       [619251066, 51478.0, 51545.0, 2, -5, 5.2], // 三重站－台北車站
     ],
   };
+  // 大橋頭站外的 Y 形岔：往蘆洲、往迴龍從這裡分開，上下行各在一層。岔尖在 OSM 節點 2084404497（往外）、2084404491（往內）。
+  // 箱涵長度照捷運技術半年刊第 38 期〈淡水河堤外道岔結構深開挖袪水工法〉的 125 m，往外超出岔尖多少是推定。
+  // at 是箱涵窄端的里程，off 是往寬端每 step 公尺、另一支離本股的橫距（右正左負），由兩支線形相減。
+  const forks = {
+    'mrt-O_LUZHOU-a': { way: 198281395, at: 13145.3, step: 10, off: [-.04, -.15, -.39, -.79, -1.37, -2.1, -2.94, -3.84, -4.76, -5.74, -6.85, -8.2, -9.91, -12.09, -14.95, -18.64] },
+    'mrt-O_XINZHUANG-a': { way: 315886314, at: 13145.3, step: 10, off: [.04, .15, .39, .79, 1.37, 2.1, 2.94, 3.84, 4.76, 5.74, 6.85, 8.18, 9.88, 12.05, 14.84, 18.44] },
+    'mrt-O_LUZHOU-b': { way: 198281398, at: 5104.7, step: -10, off: [.04, .17, .43, .87, 1.5, 2.27, 3.15, 4.09, 5.05, 6.05, 7.14, 8.43, 10.04, 12.09, 14.75, 18.22] },
+    'mrt-O_XINZHUANG-b': { way: 198281409, at: 10972.8, step: -10, off: [-.06, -.2, -.48, -.94, -1.59, -2.38, -3.27, -4.21, -5.18, -6.18, -7.29, -8.61, -10.25, -12.33, -15.03, -18.53] },
+  };
+  const FORK_BOX = 125;
+  function forkAt(t, s) {
+    const f = forks[t.id], u = f ? (t.a.s + s - f.at) / f.step : -1, n = f?.off.length - 1;
+    if (!(u >= 0 && u <= n)) return null;
+    const i = Math.min(Math.floor(u), n - 1), k = u - i, v = (j) => f.off[j] ?? (j < 0 ? f.off[0] : 2 * f.off[n] - f.off[n - 1]);
+    const a = v(i - 1), b = v(i), c = v(i + 1), d = v(i + 2);
+    return b + k / 2 * (c - a + k * (2 * a - 5 * b + 4 * c - d + k * (3 * (b - c) + d - a)));
+  }
+  function forkRails(t, rows) {
+    const f = forks[t.id];
+    if (f) for (const p of rows) {
+      const d = forkAt(t, p.s);
+      if (d == null) continue;
+      rail(t, p, 'fork', f.way, d, p.y, Math.abs(d) < 2.65);
+      if (Math.abs(t.a.s + p.s - f.at) <= FORK_BOX) open(p, d, 1);
+    }
+  }
   const gate = (u) => Math.max(0, Math.min(1, u));
   const mix = (a, b, u) => a + u * (b - a);
   // 岔尖兩端與直股相切，中段保留近乎直線的交叉。
@@ -960,6 +986,7 @@
     platforms(t, rows);
     airportRails(t, rows);
     if (rows.length) beitou(t, rows);
+    forkRails(t, rows);
     const list = paths(t);
     if (!list.length || !rows.length) return;
     const origin = t.a.s, first = rows[0].s, last = rows.at(-1).s;
@@ -1077,5 +1104,5 @@
       }
     }
   }
-  window.RideCrossovers = { lines, draw, opposite, paths, R22, tails, buffers };
+  window.RideCrossovers = { lines, draw, opposite, paths, R22, tails, buffers, forks, forkAt };
 })();

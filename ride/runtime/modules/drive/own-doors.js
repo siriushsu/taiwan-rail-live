@@ -1,6 +1,7 @@
 // 本車的車門。車身原本是整片關著的，開門全在著色器裡做：門扇往旁邊推，門洞露出車廂。
 // 外觀的門距跟月台門差幾十公分到一公尺多，月台鏡頭開著的時候把門與窗沿車長挪過去；車廂裡的椅子和乘客跟著同一張表挪。
 // 關著門又沒有挪的時候，用的是車身原本那份材質。
+// 月台鏡頭與車外視角（outside.js）都用這裡開門：改過的材質一輛車只做一份，門位表一站一張，誰在畫就換成誰的。
 import { layout } from '../../../tra/runtime/fleet/c137/sizes.mjs';
 import { openings } from '../../../tra/runtime/fleet/c137/fleet.mjs';
 import { hangDoors } from '../../../tra/runtime/modules/outside/form-doors.mjs';
@@ -111,19 +112,28 @@ vec3 inside137(vec3 p,vec3 d,float s,float F,float dark,int i,out float deep){
 }
 `;
 
-export function createDoors({ T, own, trip, end, gates = gatesOf(trip) }) {
+const dressed = new WeakMap(); // 本車外觀 → 改過的材質
+/** half：0 是出發站、1 是到達站；end 是那一站的月台 */
+export function createDoors({ T, own, trip, half = 1, end = half ? trip.style.to : trip.style.from, gates = gatesOf(trip, half) }) {
   const off = why => ({ ok: false, why, list: [], set() {}, align() {}, dispose() {} });
   const lod = own?.train?.cars[0]?.object.parent?.children.find(o => o.isLOD), body = lod?.children[0], glass = own?.root.getObjectByName('車窗玻璃'), { parts, mids } = own || {};
   if (!body?.material.uniforms) return off('沒有本車外觀');
-  const plan = berthDoors(trip, parts, mids, gates), list = plan.flatMap((c, i) => c.filter(d => d.open).map(d => ({ at: d.at, car: i, wide: wide(parts[i]), off: d.off, z: d.z }))).sort((a, b) => a.at - b.at);
+  const plan = berthDoors(trip, parts, mids, gates, half), list = plan.flatMap((c, i) => c.filter(d => d.open).map(d => ({ at: d.at, car: i, wide: wide(parts[i]), off: d.off, z: d.z }))).sort((a, b) => a.at - b.at);
   if (!list.length) return off(gates ? '車門對不到月台門' : '這款車沒有車門');
   // 門扇那幾片在車身上的範圍：下緣、上緣、離中線多遠
   const { position: P, tag136: tag, uv } = body.geometry.attributes, e = [9, -9, 9], form = own.form;
   if (form) for (const p of parts) { const k = p.form; if (k.leaf && !k.empty) { e[0] = Math.min(e[0], k.doorY[0]); e[1] = Math.max(e[1], k.doorY[1]); e[2] = Math.min(e[2], k.leaf.x); } } // Blender 車身：門的尺寸寫在檔案裡
   else for (let v = 0; v < P.count; v++) { const x = uv.getX(v) * 1024, y = uv.getY(v) * 1024; if (Math.round(tag.getY(v)) !== 4 || x < 465 || x > 699 || y < 221) continue; e[0] = Math.min(e[0], P.getY(v)); e[1] = Math.max(e[1], P.getY(v)); e[2] = Math.min(e[2], Math.abs(P.getX(v))); }
   if (e[1] < e[0]) return off('車身上找不到車門');
+  const data = table(parts, plan);
 
-  const kit = body.material.fragmentShader.includes('cut90('), low = !own.cabin, dw = Math.max(...parts.map((p, i) => plan[i].length ? wide(p) : 0)), skin = form ? hangDoors(T, form, parts, plan) : painted(), u = skin.u;
+  const kit = body.material.fragmentShader.includes('cut90('), low = !own.cabin, dw = Math.max(...parts.map((p, i) => plan[i].length ? wide(p) : 0)), skin = dressed.get(own) ?? dress9(), u = skin.u;
+  function dress9() {
+    const made = form ? hangDoors(T, form, parts, plan) : painted(), drop = own.dispose;
+    dressed.set(own, made); inside(made.u);
+    own.dispose = function () { dressed.delete(own); made.dispose(); return drop.apply(this, arguments); };
+    return made;
+  }
   // 照片貼圖的車身
   function painted() {
   const map = new T.DataTexture(table(parts, plan), W, N, T.RGBAFormat, T.FloatType); map.needsUpdate = true;
@@ -141,7 +151,7 @@ export function createDoors({ T, own, trip, end, gates = gatesOf(trip) }) {
 #endif
  // 門扇後面還貼著一層車身板與門框，門洞範圍內的挖掉
  if(open137>.002&&int(flag136.y+.5)!=4&&own137.y>hole137.x&&own137.y<hole137.y&&way137.z<-.02&&own137.x*side137[car137]>hole137.z)discard;`);
-    f = swap(f, SRC, `vec4 src=read136(leaf137(pixel136,way137,room137,slid137));if(room137>.5&&open90[car137]>.5)discard;${kit ? '\n if(slid137!=0.)cut9.y=cut90(own137.z+slid137,car137).y;' : ''}`);
+    f = swap(f, SRC, `vec4 src=read136(leaf137(pixel136,way137,room137,slid137));if(room137>.5&&(open90[car137]>.5||look90.x*own137.x<0.))discard;${kit ? '\n if(slid137!=0.)cut9.y=cut90(own137.z+slid137,car137).y;' : ''}`);
     f = swap(f, DOOR, `
 #ifdef GLASS90
  if(room137>.5)discard;else
@@ -165,26 +175,31 @@ export function createDoors({ T, own, trip, end, gates = gatesOf(trip) }) {
   }
   // 平常用原本的材質，挪門或開門才換上
   const skins = [body, glass].filter(Boolean).map(mesh => { const was = mesh.onBeforeRender, plain = mesh.material, fit = dress(plain); mesh.onBeforeRender = function () { was.apply(this, arguments); fit.uniformsNeedUpdate = true; }; return { mesh, was, plain, fit }; });
-  let on = false; const wear = () => { const next = u.open137.value > 0 || u.move137.value > 0; if (next === on) return; on = next; for (const s of skins) s.mesh.material = on ? s.fit : s.plain; };
+  let on = false; const wear = go => { const next = go || u.open137.value > 0 || u.move137.value > 0; if (next === on) return; on = next; for (const s of skins) s.mesh.material = on ? s.fit : s.plain; };
   return { u, wear, dispose() { for (const s of skins) { s.mesh.onBeforeRender = s.was; s.fit.dispose(); } map.dispose(); } };
   }
 
   // 立體車廂：牆、椅子、乘客跟著同一張表挪。新自強的車廂在車門那裡是一片牆，開門時一起挖開
+  function inside(u) {
   const seen = new WeakSet(), cabin = own.cabin, frame = cabin?.frame;
   function follow() {
     for (const [i, r] of cabin.rooms) for (const o of r.children) { const m = o.material; if (seen.has(m)) continue; seen.add(m);
-      const old = m.uniforms.slide137; Object.assign(m.uniforms, u, { car137: { value: i } }); if (old) continue; // 上一站已經改過，換成這一站的表就好
+      Object.assign(m.uniforms, u, { car137: { value: i } });
       const rider = m.vertexShader.includes('who9'), head = READ + 'uniform int car137;';
       m.vertexShader = head + (rider ? m.vertexShader.replace('vec4 w4=', () => 'p.z+=move137*slide9(a.z,car137).x;vec4 w4=') : m.vertexShader.replace('vec4(position,1.)', () => 'vec4(position+vec3(0.,0.,move137*slide9(position.z,car137).x),1.)'));
       if (!kit && !rider) m.fragmentShader = head + m.fragmentShader.replace(MAIN, () => `${MAIN}\n if(open137>.002&&abs(at9.x)>1.3&&at9.x*side137[car137]>0.&&at9.y>${(e[0] + .02).toFixed(3)}&&at9.y<${(e[1] - .02).toFixed(3)}&&slide9(at9.z,car137).z<-.02)discard;`);
       m.needsUpdate = true; }
   }
   if (cabin) { cabin.frame = function () { const live = frame.apply(this, arguments); follow(); return live; }; follow(); }
+  }
 
-  const right = new T.Vector3(), axis = new T.Vector3(), a = trip.angle(end.s ?? trip.length); right.set(Math.cos(a), 0, -Math.sin(a)).multiplyScalar(end.side);
+  const right = new T.Vector3(), axis = new T.Vector3(), a = trip.angle(end.s ?? (half ? trip.length : 0)); right.set(Math.cos(a), 0, -Math.sin(a)).multiplyScalar(end.side);
+  const mine = () => { if (skin.by === data) return; skin.by = data; const map = u.slide137.value; map.image.data.set(data); map.needsUpdate = true; };
   return { ok: true, list, plan, single: dw < 1.06, wide: dw, aligned: !!gates, floor: e[0], get now() { return u.open137.value; },
-    set(open) { u.open137.value = open > .002 ? Math.min(1, open) : 0; if (open > 0) own.train.cars.forEach((c, i) => { u.side137.value[i] = Math.sign(axis.setFromMatrixColumn(c.object.matrix, 0).dot(right)) || 1; }); skin.wear(); },
-    align(go) { u.move137.value = go && gates ? 1 : 0; skin.wear(); },
-    dispose() { u.open137.value = u.move137.value = 0; skin.wear(); if (cabin) cabin.frame = frame; skin.dispose(); }
+    set(open) { mine(); u.open137.value = open > .002 ? Math.min(1, open) : 0; if (open > 0) own.train.cars.forEach((c, i) => { u.side137.value[i] = Math.sign(axis.setFromMatrixColumn(c.object.matrix, 0).dot(right)) || 1; }); skin.wear(); },
+    align(go) { mine(); u.move137.value = go && gates ? 1 : 0; skin.wear(); },
+    /** 先把開門用的材質換上，讓外面先編好著色器；做完要換回來 */
+    wear(go) { skin.wear(go); },
+    dispose() { if (skin.by !== data) return; u.open137.value = u.move137.value = 0; skin.wear(); } // 材質留給下一站，車身丟掉時才一起丟
   };
 }

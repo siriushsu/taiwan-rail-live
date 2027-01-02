@@ -47,11 +47,24 @@
     if (light) for (let i = max(0, i0); i < r.n && r.arc[i] <= gate.r1 + .01; i++) if (r.pier[i] < 1.75) { lo = min(lo, i); hi = i; }
     // 林鐵路堤旁的地面左右不一樣高：鋪面橫向分四格，離開鐵軌的部分跟著地面抬，草皮才不會穿出來。高出太多的是山坡，讓它蓋住路邊
     const lift = gate.held && (([x, y, z]) => { const h = height(x, z) + .04; return [x, h > y && h < y + .5 && dist.pier(x, z, true) > 1.9 ? h : y, z]; });
+    // 一般平交道：鋪面切成一公尺多的小格，每個角照自己離軌道多遠貼到軌面，路斜著過、左右不一樣高也是平的
+    const fit = ([x, y, z]) => { const q = dist.pier(x, z, true), k = min(1, (5.2 - q) / 2.2), h = height(x, z) + .03; if (k > 0) { const t = gate.rail(x, z) - .02; if (abs(t - y) < 1.6) y += (t - y) * k; } return [x, q > 3 && h > y && h < y + .4 ? h : y, z, q]; };
+    const mix = (a, b, t) => a.map((v, j) => v + (b[j] - v) * t), mix4 = (a, b, t) => a.map((p, j) => mix(p, b[j], t)), cols = 2 * ceil(w / 1.3), slab = p => 1.75 - gate.rail.off(p[0], p[2]); let tail = null;
+    const lay = (row, arc) => {
+      const top = Array.from({ length: cols + 1 }, (_, k) => fit(mix(row[0], row[2], k / cols))), side = [[top[0], row[1]], [top[cols], row[3]]].map(([e, f]) => [e.slice(0, 3), [f[0], e[1] + f[1] - row[0][1], f[2]]]);
+      if (tail) {
+        for (let k = 1; k <= cols; k++) for (const P of [[tail.top[k - 1], tail.top[k], top[k]], [tail.top[k - 1], top[k], top[k - 1]]]) for (const [d, col] of [[1, C.slab], [-1, C.road]]) fan(g, cut(P, slab, d).map(p => p.slice(0, 3)), col);
+        const [a, b] = tail.side, [c, d] = side, m = cols >> 1; g.quad(a[0], c[0], c[1], a[1], C.side); g.quad(b[0], b[1], d[1], d[0], C.side);
+        if (top[m][3] > 2.2 && tail.top[m][3] > 2.2 && !r.dir && r.w >= 2.9 && arc % 10 < 5) { const c = (t, k) => mix(t[m], t[m + k], .035 * cols / w).slice(0, 3).map((v, j) => j === 1 ? v + .025 : v); g.quad(c(tail.top, -1), c(tail.top, 1), c(top, 1), c(top, -1), C.yellow); }
+      }
+      tail = { top, side };
+    };
     const edge = hi >= 0 ? band(r, lo, hi, dist) : null;
     for (let i = max(0, i0); i < r.n && r.arc[i] <= gate.r1 + .01; i++) {
       const a = max(0, i - 1), b = min(r.n - 1, i + 1), dx = r.x[b] - r.x[a], dz = r.z[b] - r.z[a], l = hypot(dx, dz) || 1, y = r.y[i];
       const row = [-1, 1].flatMap(k => [[r.x[i] - dz / l * w * k, y + (r.grade?.[i] || 0) * w * k, r.z[i] + dx / l * w * k], [r.x[i] - dz / l * (w + .5) * k, y - (gate.bare && !gate.held ? 4 : 1.3), r.z[i] + dx / l * (w + .5) * k]]); row.on = edge ? edge.every(f => f([r.x[i], y, r.z[i]]) > 0) : r.pier[i] < 1.75 || i > lo && i < hi;
       if (lift) { row.top = [0, .25, .5, .75, 1].map(k => lift(row[0].map((q, j) => q + (row[2][j] - q) * k))); row[0] = row.top[0]; row[2] = row.top[4]; }
+      if (gate.rail) { if (last) for (let u = 1, n = ceil((r.arc[i] - last.arc) / 1); u <= n; u++) lay(mix4(last, row, u / n), last.arc + (r.arc[i] - last.arc) * u / n); else lay(row, r.arc[i]); last = row; last.arc = r.arc[i]; continue; }
       if (last) { const col = row.on || last.on ? light ? C.tram : C.slab : C.road; if (edge) for (const T of [[last[0], last[2], row[2]], [last[0], row[2], row[0]]]) { fan(g, cut(cut(T, edge[0], 1), edge[1], 1), C.tram); fan(g, cut(T, edge[0], -1), C.road); fan(g, cut(T, edge[1], -1), C.road); } else if (lift) for (let k = 1; k < 5; k++) g.quad(last.top[k - 1], last.top[k], row.top[k], row.top[k - 1], col); else g.quad(last[0], last[2], row[2], row[0], col); g.quad(last[0], row[0], row[1], last[1], C.side);
         if (!row.on && !last.on && !r.dir && r.w >= 2.9 && r.arc[i] % 10 < 5) { const c = (e, k) => [(e[0][0] + e[2][0]) / 2 + (e[2][0] - e[0][0]) / w * .035 * k, (e.top?.[2] || e[0])[1] + .025, (e[0][2] + e[2][2]) / 2 + (e[2][2] - e[0][2]) / w * .035 * k]; g.quad(c(last, -1), c(last, 1), c(row, 1), c(row, -1), C.yellow); } g.quad(last[2], last[3], row[3], row[2], C.side); }
       last = row;

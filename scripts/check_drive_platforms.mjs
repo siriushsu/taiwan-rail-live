@@ -75,6 +75,9 @@ function pack(file) {
     make: lines[boot].match(/([\w$]+)\((?:part\$23\.route|[\w$]+), L\$90\)/)[1], rail: lines[phys].match(/= ([\w$]+)\(/)[1],
     station: lines[line(/layerFix = /, phys)].match(/, ([\w$]+)\([\w$]+\);\s*$/)[1], place: owner(line(/\.nearLowPortal = /)), site: owner(line(/^\s*globalThis\.b90\?\.begin\?\.\(/)),
   };
+  // 地面與街道（scripts/check_ride_gate_clearance.mjs 用）：有街廓的線別表、只鋪地面與馬路的函式、平交道標誌表。不是每個車包都有
+  const pick = (re) => { for (const l of lines) { const m = l.match(re); if (m) return m.slice(1); } return []; }, [town, land] = pick(/if \(!([\w$]+)\[globalThis\.summary45\.id\]\) return ([\w$]+)\(/), [marks] = pick(/\.markers129 = ([\w$]+)\[/);
+  if (land && marks) Object.assign(names, { town, land, marks });
   const start = line(/^\s*var [\w$]+ = \(\w+\) => document\.getElementById\(\w+\), [\w$]+ = window\.catalog, /);
   if (stacked) {
     if (names.place !== stacked[2]) throw Error('環狀線線形函式不符');

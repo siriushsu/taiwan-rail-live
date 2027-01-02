@@ -12,7 +12,14 @@ const body = scene.match(/\n  let beam = [\s\S]*?\n  function shine\([\s\S]*?\n 
 check('車窗頁收得到車燈', !!body && !!api && /light\.apply\(this, arguments\) \|\| shine\(/.test(scene));
 check('按車燈鈕有傳給車窗頁', /on\('lights'[^]{0,160}scene\?\.lights\?\.\(level\)/.test(main));
 for (const at of ['ride/runtime', 'ride/tra/runtime', 'ride/all/runtime']) check(`${at} 夜間的光束跟著變`, /\[0, 1, [\d.]+\]\[beam\]/.test(read(`${at}/modules/night/ride-tw3-tw29.js`)));
-check('車外看得到車頭燈跟著變', /white\.opacity = [^;]*DriveScene\?\.beam/.test(read('ride/tra/runtime/modules/outside/own-body.mjs')));
+// 車外的車身有兩種做法，光暈、燈罩都要跟著開關
+for (const at of ['own', 'own-body']) check(`車外看得到車頭燈跟著變：${at}`, /DriveScene\?\.beam[^]{0,200}white\.opacity = |white\.opacity = [^;]*DriveScene\?\.beam/.test(read(`ride/tra/runtime/modules/outside/${at}.mjs`)));
+check('關燈後燈罩也暗', /more\.beam9\.value = \[0, 1, [\d.]+\]\[level\]/.test(read('ride/tra/runtime/modules/outside/own.mjs')) && /lens\*=beam9/.test(read('ride/tra/runtime/modules/outside/form.mjs')) && /mode==7\?beam9/.test(read('ride/tra/runtime/modules/outside/skin-all.mjs')));
+// 雨刷鈕：駕駛室有把檔位交給玻璃，玻璃真的拿它來刷
+const glass = read('ride/runtime/modules/glass/ride-tw5.js');
+check('雨刷鈕刷得動', /RideGlass\.wiper = \[0, [\d.]+, 1\]/.test(read('ride/runtime/modules/drive/cab-kit.js')) && /gear = window\.RideGlass\.wiper, sweep = /.test(glass) && /wipers\(rig, d, sweep/.test(glass));
+// 車外視角自己會開關門，不只月台鏡頭
+check('車外看得到開關門', /createDoors\(\{[^]{0,400}leaf\?\.set\(st\.door/.test(read('ride/tra/runtime/modules/outside/outside.js')));
 for (const key of ['main.lights.0', 'main.lights.1', 'main.lights.2', 'main.lights.day']) check(`${key} 四種語言`, words[key]?.length === 4 && words[key].every(Boolean));
 
 if (body && api) {

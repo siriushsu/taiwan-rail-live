@@ -597,12 +597,12 @@
     } else { strip(scene); wear(scene); }
     if (mine !== on) { on = mine; rewet(); }
     if (hands.size && (!mine || window.core90?.playing === false)) letGo();
+    if (window.RideGlass) window.RideGlass.wiper = [0, .35, 1][fed?.wiper];   // 雨刷照玩家的檔位；沒給就照雨量
     if (!mine) { depth = null; if (view) { view = null; glow(null); } return; }
     const time = performance.now(), dt = Math.min(.1, (time - stamp)/1000), light = daylight(state, trip.length, sink(trip, state.s, dt));
     stamp = time;
     seat(now, scene, trip.style?.eye ?? 2.59);
     shine(scene, light);
-    if (window.RideGlass) window.RideGlass.wiper = [0, .35, 1][fed?.wiper];   // 雨刷照玩家的檔位；沒給就照雨量
     now.tick(fed ? tidy(fed) : tidy({v:state.v/3.6, t:state.t, doors:state.door > .01 ? 'open' : 'closed', toStop:trip.length - state.s, leg:{to:trip.b?.name}}), dt, light);
   }
   function aim(world, state) {

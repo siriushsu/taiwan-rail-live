@@ -56,6 +56,9 @@ const log = console.log, overlaps = plans => {
   // C 的模型把停站時窗前後各放寬 60 秒（通過時刻是推估的）；這裡只收真的落在停站時窗內的，否則前後車跟得近就會被當成重疊、退回錯的股。
   const inside = c => S.cells.get(c.day).get(c.st).pass.some(p => p.key === c.y.key && p.i === c.y.i && p.t >= c.x.a && p.t <= c.x.b);
   for (const c of S.allConflicts()) if (c.type === 'B' || inside(c)) put(c.type, c.st, c.x, c.y);
+  // 全部班表裡只開一天、跟別班借計畫的加開車：不為了它把天天開的那班留在錯的股，地圖播放時會逐日替它另選一股。
+  const runs = new Map(); for (const [day, cells] of S.cells) for (const c of cells.values()) for (const x of [...c.dwell, ...c.pass]) (runs.get(x.key) || runs.set(x.key, new Set()).get(x.key)).add(day);
+  for (const [id, { sides }] of out) if (sides.some(t => t.sourceKey && t.sourceKey !== t.key && runs.get(t.key)?.size === 1)) out.delete(id);
   overlaps.waits = yielding(S, found); overlaps.sources = new Map([...S.trainOf.values()].map(t => [t.key, t.sourceKeys || [t.sourceKey]]));
   return out;
 };

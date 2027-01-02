@@ -351,7 +351,17 @@
     if (panel.parentNode !== el) el.replaceChildren(panel);
     paint();
   }
-  window.RideQuality = {attach, stale, mount, level:() => now, get lite() { return load(LITE) > Date.now(); },
+  // 網路慢的時候還要不要等車窗那一頁：先等 first 毫秒，之後只要 30 秒內還有新的檔案進來就繼續，最多三分鐘。
+  // 檔案要整個載完才算一個，最大的一個在 1.5 Mbps 沒壓縮時要 20 秒。
+  function waiting(win, since, first) {
+    const now = performance.now(), log = waiting.log ??= new WeakMap();
+    let files = 0;
+    try { const p = win.performance; p.setResourceTimingBufferSize(4000); files = p.getEntriesByType('resource').length; } catch {}
+    const key = win ?? log; let seen = log.get(key);
+    if (seen?.files !== files || seen.since !== since) log.set(key, seen = {files, since, at: now});
+    return now - since < first || now - since <= 18e4 && now - seen.at < 3e4;
+  }
+  window.RideQuality = {attach, waiting, stale, mount, level:() => now, get lite() { return load(LITE) > Date.now(); },
     // 開列車自己記著上次開到一半整頁不見了：這裡的記號有時跟著分頁一起沒了，由它來說
     fell() { if (desk()) return false; if (!last) crashed(last = chosen || now); return true; }, rest(ms) { rest = ms; }, calm(ms) { calm = performance.now() + ms; }};
 })();

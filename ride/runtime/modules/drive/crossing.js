@@ -494,6 +494,18 @@ void main() {
     }
     return {lines:lines.sort((a, b) => a[0] - b[0]), stop};
   }
+  // 最外側那一股到鋪面邊緣。站場岔開的股道在遮斷機前後會往外偏，遮斷機佔到的那一段每 2 公尺看一次
+  function brink(trip, s, lines, tilt) {
+    const c = trip.style.crossSection(s), edge = {'-1':-lines[0][0] + lines[0][1] + .5, 1:lines.at(-1)[0] + lines.at(-1)[1] + .5};
+    for (const side of [-1, 1]) {
+      const mid = s + Math.tan(tilt)*side*(edge[side] + BAR);
+      for (let d = -8; d <= 8; d += 2) {
+        const o = trip.style.crossSection(mid + d), [x, half] = tracks(trip, mid + d).lines.at(side > 0 ? -1 : 0), X = o.x + x*o.cs - c.x, Z = o.z - x*o.sn - c.z;
+        edge[side] = Math.max(edge[side], side*(X*c.cs - Z*c.sn) + half + .5);
+      }
+    }
+    return edge;
+  }
   // 軌道上是齊軌面的鋪面，兩邊平一段，再順著坡接到地面，過了 short 公尺就接上原本的路。這裡先當成垂直過軌道，做完再整片斜過去
   const STEPS = [0, 1.6, 3.4, 5.4, 7.2, 9, 11.5, 14.5, 18, 22, 27];
   function* road(s, {lines, stop}, edge, ground, rnd, short) {
@@ -811,7 +823,7 @@ void main() {
     }
     * crossing(ground, light) {
       const {trip, rnd, lamps, tilt, slant} = this, {lines, stop} = tracks(trip, this.s), main = this.p.side || 1, warn = trip.style.family === 'tram' ? 'signal' : 'gate', s = new Shape(), folk = [], self = this, C = Math.cos(tilt), S = Math.sin(tilt), v = new T.Vector3();
-      const edge = {'-1':-lines[0][0] + lines[0][1] + .5, 1:lines.at(-1)[0] + lines.at(-1)[1] + .5}, one = l => l[Math.floor(rnd()*l.length)];
+      const edge = brink(trip, this.s, lines, tilt), one = l => l[Math.floor(rnd()*l.length)];
       if (this.town && !this.joined) for (const side of [-1, 1]) for (let d = 1.5; d < 27; d += 1.5) if ([-1, 0, 1].some(k => { this.root.localToWorld(v.set(side*(edge[side] + d), 0, k*WIDE/2)); return this.town.built(v.x, v.z); })) { stop[side] = Math.min(stop[side], edge[side] + Math.max(BAR + 2, d - 1.5)); break; }
       const room = {'-1':stop[-1] - edge[-1], 1:stop[1] - edge[1]}, posts = (this.town?.plan.plots ?? []).flatMap(q => (q.markers129 ?? []).filter(m => m[0] === 1).map(m => { this.root.worldToLocal(v.set(q.X - this.town.E + m[1], this.root.position.y, this.town.N - q.Y + m[2])); return [v.x, v.z]; })).filter(([x, z]) => Math.hypot(x, z) < 25);
       yield;

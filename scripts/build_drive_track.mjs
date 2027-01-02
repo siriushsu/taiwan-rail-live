@@ -19,6 +19,7 @@ import vm from 'node:vm';
 import { tm2 } from './lib/ride-map-yards.mjs';
 import { hsrSwitches } from './hsr_station_fix_yards.mjs';
 import { switches } from './lib/metro_station_fix_switches.mjs';
+import { SIGN_SOURCE, signsOn } from './lib/drive_signs.mjs';
 import { createTrack, haltAt } from '../drive/core/track.js';
 import { SHUT } from '../drive/core/stopping.js';
 import { around, dress, lay } from '../ride/tra/runtime/trip/joint.mjs';
@@ -308,6 +309,12 @@ function limitsOf(g, osm, stock) {
     const [kmh, ...ends] = NOTICE[group], [a, b] = ends.map(n => g.stations[names.indexOf(n)].m).sort((x, y) => x - y);
     paint(a, b, j => { if (cell[j].kmh > kmh) cell[j] = { kmh, src: 'official' }; });
   }
+  // 現場速限牌（lib/drive_signs.mjs）最新，蓋過上面全部。只限一般車的白牌，其他車照這裡原本的上限；三種車都限的跟原值取小
+  for (const z of signsOn(g, { D, PAD })) paint(z.a, z.b, j => {
+    const kmh = z.kmh[col];
+    if (kmh !== null && !(z.all && cell[j].kmh <= kmh)) cell[j] = { kmh, src: 'sign', ...(z.r && { r: z.r }) };
+    fixed[j] = 1;
+  });
   // 每個彎收成一個值：同方向彎、推算值比上限低一級以上的連續範圍
   const guess = cell.map((c, i) => fixed[i] || K(i) < 1e-6 ? 999 : forest ? (K(i) > 1 / 250 ? c.curve : 999) : p.round(Math.max(p.min, p.speed[stock](1 / K(i)))));
   const slow = cell.map((c, i) => guess[i] <= c.kmh - p.step);
@@ -354,10 +361,12 @@ function join(cell, length, p) {
     let best = null;
     S.forEach((s, i) => {
       const [a, b] = same(i), before = S[a - 1]?.kmh ?? 0, after = S[b + 1]?.kmh ?? 0, size = S[b].b - S[a].a;
-      if ((before || after) && s.kmh > before && s.kmh > after && size < p.gap && (!best || size < best.size)) best = { size, i: before >= after ? a : b, to: before >= after ? a - 1 : b + 1 };
+      // 現場牌照原樣留著。線的頭尾接著別條線，車是照原速開進來的，旁邊是現場牌就只併很短的
+      const gap = !(before && after) && (S[a - 1] ?? S[b + 1])?.src === 'sign' ? p.gap / 2 : p.gap;
+      if (s.src !== 'sign' && (before || after) && s.kmh > before && s.kmh > after && size < gap && (!best || size < best.size)) best = { size, i: before >= after ? a : b, to: before >= after ? a - 1 : b + 1 };
     });
     if (best) { drop(best.i, best.to); continue; }
-    const step = S.findIndex((s, k) => k && k < S.length - 1 && s.b - s.a < p.keep && (S[k - 1].kmh - s.kmh) * (s.kmh - S[k + 1].kmh) > 0);
+    const step = S.findIndex((s, k) => s.src !== 'sign' && k && k < S.length - 1 && s.b - s.a < p.keep && (S[k - 1].kmh - s.kmh) * (s.kmh - S[k + 1].kmh) > 0);
     if (step > 0) { drop(step, S[step - 1].kmh < S[step + 1].kmh ? step - 1 : step + 1); continue; }
     const i = S.findIndex((s, k) => s.src === 'curve' && k && k < S.length - 1 && s.b - s.a < p.gap && Math.min(S[k - 1].kmh, S[k + 1].kmh) > s.kmh && Math.min(S[k - 1].kmh, S[k + 1].kmh) <= s.kmh * 1.1);
     if (i < 0) return S;
@@ -592,8 +601,8 @@ function build(pbf, only) {
   fs.writeFileSync(path.join(OUT, 'index.json'), `${JSON.stringify({
     generated: new Date().toISOString().slice(0, 10), osm: osm.date,
     note: {
-      zh: '速限依序取：官方文件、OpenStreetMap 現場標誌、彎道半徑推算、線路上限；官方時刻證明跑得更快的站間不採 OpenStreetMap 的值。推算值與坡度是遊戲用的估計，不是官方資料。',
-      src: { official: '官方文件逐字值', osm: 'OpenStreetMap 標籤或速限標', curve: '由彎道半徑推算', line: '線路上限' },
+      zh: '速限依序取：現場速限牌、官方文件、OpenStreetMap 現場標誌、彎道半徑推算、線路上限；官方時刻證明跑得更快的站間不採 OpenStreetMap 的值。推算值與坡度是遊戲用的估計，不是官方資料。',
+      src: { sign: SIGN_SOURCE, official: '官方文件逐字值', osm: 'OpenStreetMap 標籤或速限標', curve: '由彎道半徑推算', line: '線路上限' },
     },
     sources: Object.fromEntries(Object.entries(SOURCES).map(([k, [title, url]]) => [k, { title, url }])),
     caps: Object.fromEntries(Object.entries(CAPS).map(([k, v]) => [k, v.map(([kmh, src, from, to]) => ({ kmh, src, ...(from && { from, to }) }))])),
@@ -662,9 +671,9 @@ function check() {
       || (x.kind === 'view' ? !names[x.id] : !t.crossings.some(c => c.m === x.m)))) fail(t.id, '打招呼的地方不對');
     for (let from = 0; from < 50; from += 2) if (!ordered(run.signalsFrom(from))) fail(t.id, `從 ${from} 公尺起算時號誌順序不對`);
     const s = summary(t);
-    rows.push([t.id, s.from + '→' + s.to, (t.length / 1000).toFixed(1), s.limits, s.kmh.join('–'), s.grade, ['official', 'osm', 'curve', 'line'].map(k => s.src[k] ?? 0).join('/'), run.signals.length, t.crossings.length, t.turnouts.length].join('\t'));
+    rows.push([t.id, s.from + '→' + s.to, (t.length / 1000).toFixed(1), s.limits, s.kmh.join('–'), s.grade, ['sign', 'official', 'osm', 'curve', 'line'].map(k => s.src[k] ?? 0).join('/'), run.signals.length, t.crossings.length, t.turnouts.length].join('\t'));
   }
-  console.log(`方向\t起訖\t公里\t速限段\t最低–最高\t最大坡度‰\t官方/OSM/彎道/上限 %\t號誌\t平交道\t道岔\n${rows.join('\n')}`);
+  console.log(`方向\t起訖\t公里\t速限段\t最低–最高\t最大坡度‰\t現場牌/官方/OSM/彎道/上限 %\t號誌\t平交道\t道岔\n${rows.join('\n')}`);
   // 往返：同一地點的速限差、坡度差
   console.log('\n往返對帳\t站序\t長度差 m\t速限差 ≤10 的里程 %\t最大差\t地點\t坡度平均差‰');
   for (const a of Object.values(all).filter(t => t.id.endsWith('-a'))) {

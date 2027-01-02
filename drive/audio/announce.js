@@ -107,21 +107,16 @@ export function createAnnounce({ legs, lines, vehicle, audio, langs, heard = fal
     const caution = ahead && snap.safety?.targetKind === 'signal' && snap.safety.targetKmh > 0
     const cruise = ahead && snap.assist === 'easy' && snap.rate === 1 && snap.a > 0.05 ? Math.max(v * 3.6, snap.aim?.kmh ?? Infinity) : Infinity
     const limit = x => Math.min(vehicle.vmaxKmh, track.limit(snap.m + x), cruise, caution && x > snap.safety.targetDist ? snap.safety.targetKmh : Infinity)
-    const sec = quick > SOON * (snap.rate || 1) ? quick : remain(snap, d, limit, vehicle, ahead)
-    return snap.rate > 1 && sec < Infinity ? lasting(sec, v * 3.6 / (0.62 * vehicle.brake.serviceKmhs), snap) : sec
+    const far = quick > SOON * (snap.rate || 1), sec = far ? quick : remain(snap, d, limit, vehicle, ahead)
+    return snap.rate > 1 && sec < Infinity ? lasting(sec, v * 3.6 / (0.62 * vehicle.brake.serviceKmhs), snap) + (ahead && !far ? easing(snap, d, limit) : 0) : sec
   }
-  // 輕鬆模式的下陡坡，貼著速限時常會亮超速警示，這段會自動回到一倍速。
-  function downhill(snap) {
-    const track = trackOf(snap.leg.index), end = snap.toStop - 350
-    // 進站前最後約 350 公尺的降速由 lasting 估；坡度用千分比，坡緩下來或速限提高就能恢復快轉。
-    let extra = 0, slow = snap.safety.warn === 'overspeed', last = snap.limit.now
-    for (let x = 0; x < end; x += 100) {
-      const m = snap.m + x, grade = track.grade(m, m + 100), limit = track.limit(m)
-      slow = grade < -25 || slow && grade < -8 && limit <= last
-      if (slow) extra += Math.min(100, end - x) * 3.6 / Math.max(10, limit)
-      last = limit
-    }
-    return extra * (1 - 1 / snap.rate)
+  // 快轉到一半前面速限變低，減速那幾秒會回到原速，比快轉多花的秒數。高鐵的減速 remain 已經逐格算長了
+  function easing(snap, d, limit) {
+    if (vehicle.kind === 'hsr') return 0
+    const now = Math.abs(snap.v) * 3.6, brake = 0.62 * vehicle.brake.serviceKmhs
+    let low = now
+    for (let x = 50; x < d; x += 50) { const k = limit(x); if (k < low && d - x > k * k / (7.2 * brake)) low = k }   // 進站煞車本來就會降到那麼低的不算
+    return (now - low) / brake * (1 - 1 / snap.rate)
   }
   function speak(snap, dt) {
     const { k, kind, list } = round, lang = list[0]
@@ -173,10 +168,8 @@ export function createAnnounce({ legs, lines, vehicle, audio, langs, heard = fal
           const ahead = !round && /^(tra|thsr)-/.test(legs[to].dirId), eta = left(snap, ahead)
           let lead = ahead ? LEAD : 0
           // 一直開按當下的車速和倍率通過車站，不會因坡度或號誌自動停車。
-          if (ahead && !snap.through && eta <= LEAD && snap.assist === 'easy') {
-            if (snap.rate > 1 && vehicle.kind !== 'hsr') lead -= downhill(snap)
-            else if (snap.safety.warn === 'overspeed') lead -= 2   // 速度貼著上限，輔助煞車接手時多留兩秒
-          }
+          // 速度貼著上限、或下坡由輔助煞車壓著，停車時多留兩秒
+          if (ahead && !snap.through && snap.assist === 'easy' && (snap.safety.warn === 'overspeed' || snap.grade < -8 && Math.abs(snap.v) * 3.6 > snap.limit.now - 3)) lead -= 2
           // 停車點前有紅燈，先等前車讓開。到得了號誌以前就會放行的遠燈不影響報站。
           const blocked = ahead && !snap.free && snap.signals?.some(s => {
             const dist = s.m - snap.m

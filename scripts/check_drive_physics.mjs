@@ -467,6 +467,20 @@ test('車身晃動：同一段里程每次一樣、跟更新率無關；高鐵�
   assert.ok(calm.roll + calm.yaw + calm.x + calm.y === 0 && calm.pitch > 0 && calm.pitch < 0.004);
 });
 
+// 臺鐵 E500 出廠試運轉的合格標準（113 年第 4 梯次監造報告表 3-8-3、3-8-4）：電門開著時單獨軔全緊，機車減速、出力不中斷，鬆開又加速
+test('單獨軔只煞機車，不切電門', () => {
+  for (const id of ['e500', 'e200', 'r100']) {
+    const train = ready(id, { load: 0.5 }), run = (input, max) => (drive(train, input, { max }), train.state.v * KMH);
+    const low = { power: 0.15 }, from = run(low, 60), pull = train.state.forces.traction, held = run({ ...low, independent: 1 }, 10);
+    assert.ok(held < from - 1, `${id} 小出力時煞得慢：${from.toFixed(1)} → ${held.toFixed(1)}`);
+    assert.ok(train.state.forces.traction > 0.9 * pull, `${id} 出力沒有斷`);
+    const freed = run(low, 20);
+    assert.ok(freed > held, `${id} 鬆開又加速：${held.toFixed(1)} → ${freed.toFixed(1)}`);
+    const pace = (independent) => { const t = ready(id, { load: 0.5 }); drive(t, { power: 1, independent }, { max: 40 }); return t.state.v * KMH; }, loose = pace(0), tight = pace(1);
+    assert.ok(tight > 5 && tight < 0.9 * loose, `${id} 全出力拖著車頭走：${loose.toFixed(1)} 對 ${tight.toFixed(1)}`);
+  }
+});
+
 // ---- 穩定與速度 ----
 
 test('一格切多細都走同一條路', () => {

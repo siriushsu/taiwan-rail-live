@@ -876,6 +876,7 @@
   // 站廳：地下站從手扶梯井往上接，其他站從樓梯口往下接，走得到閘門口
   // 有些高架化的站，站房蓋在月台下面，屋頂卻高過月台地面：整棟往下放到看不見
   function sink(scene) {
+    const more = trip.hall1221; if (more) { more.seat = 1; const l = []; scene.traverse(o => { if (o.userData.stationPart) l.push(o); }); for (const o of l) o.removeFromParent(); } // 後站與天橋由本站平面自己畫
     const l = []; scene.traverse(o => { if (o.isMesh && o.name === 'stationHall') l.push(o); }); if (!l.length) return;
     const rc = new T.Raycaster(), down = new T.Vector3(0, -1, 0), v = new T.Vector3(); let top = 0; rc.far = 2.2;
     for (let s = 2 - end.cap; s < end.cap - 1; s += 1.5) for (const k of [.3, .5, .7, .92]) { rc.set(world(s, end.w * k, 2.3, v), down); const h = rc.intersectObjects(l, false)[0]; if (h && (k < .9 || h.distance > 1.8)) top = Math.max(top, 2.3 - h.distance); }

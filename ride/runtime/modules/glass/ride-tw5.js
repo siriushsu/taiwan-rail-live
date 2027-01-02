@@ -885,7 +885,9 @@
     // 換段時鐘會重來，水照樣接著流；拉時間軸才重新開始。
     let dt = lastT === null || ran === P ? t - lastT : 0;
     if (lastT === null || dt < 0 || dt > 1) { cyc = dt = 0; for (const q of [front, side]) if (q) q.fresh = true; } lastT = t; ran = P;
-    idle = rain ? 0 : idle + dt;
+    // 開列車的雨刷鈕（cab-kit.js 放在 RideGlass.wiper）：0 是關，開著就至少刷那麼快，沒下雨、在隧道裡也照刷。車窗裡沒有這顆鈕，照雨量
+    const gear = window.RideGlass.wiper, sweep = rear || gear === 0 ? 0 : Math.max(gear || 0, rain);
+    idle = rain || gear && sweep ? 0 : idle + dt;
     // 天黑或在隧道裡，車內燈會映在側窗上，不下雨也一樣。
     const dark = Math.max(P.uniforms.night.value, cover), mirror = useS && view === "salon" ? sm(.08, .5, dark) : 0,
       films = [...(front?.sheet.meshes || []), ...(side?.sheet.meshes || [])];
@@ -910,7 +912,7 @@
         q.fresh = false; q.water.clear(); q.water.seedN = 90917; all = falling ? 3.4 : 0;
       } for (let n = Math.ceil(all / .034), i = 0; i < n; i++) { q.water.step(all / n, set); more?.(all / n); }
     };
-    if (idle < 40) { if (useF) run(front, e, d => wipers(rig, d, rear ? 0 : rain, speed, cover)); if (useS) run(side, z); }
+    if (idle < 40) { if (useF) run(front, e, d => wipers(rig, d, sweep, speed, gear ? 0 : cover)); if (useS) run(side, z); }
     const s = renderer.getDrawingBufferSize(outside.size), show = (useF || useS) && idle < 40;
     if (show) {
       for (const q of [useF && front, useS && side]) if (q) {

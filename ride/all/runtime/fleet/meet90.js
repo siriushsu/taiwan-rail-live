@@ -4,6 +4,7 @@
 import * as T from '../three.js'
 import {facing,REACH} from '../../../runtime/modules/passing/facing.mjs'
 import {doorsOf} from '../../../runtime/modules/passing/doors.mjs'
+import {queue} from '../../../runtime/modules/passing/queue.mjs'
 import * as S from './service.mjs'
 import * as H from './hsr.mjs'
 import {formationFor,assembleFormation} from './models/formations.js'
@@ -368,6 +369,9 @@ export async function mount90(scene,trip,old){
    if(gap<0&&gap>-f.len&&Math.abs(railAt(b.s,b.lane,tmp).lat-railAt(b.s,f.lane,tmp).lat)<3)b.L.sNose=b.s+=gap*b.dir
   }
  }
+ // 開列車：對向車前後隔開（passing/queue.mjs）。單線看它所在與前方那一段
+ const coming=DRIVE&&G.sys==='thsr'?trains.filter(tr=>tr.dir<0):[],lone=(tr,p)=>(p.dwell?[[p.at,p.at-1],[p.at,p.at+1]]:[[p.from,p.to],[p.to,2*p.to-p.from]]).some(([a,b])=>G.stations[a]&&G.stations[b]&&S.singleTrack(G,a,b)===true)
+ const spot=(tr,u)=>{const p=S.position(G,tr.t,u);if(!p)return null;const a=own(p.s)+stopShift(tr,p,tr.model.lengthM);return {lo:a,hi:a+tr.model.lengthM,v:Math.abs(p.v),lone:lone(tr,p),aside:!!hsr&&p.dwell}}
  const update=st=>{
   // 本車在試乘頁的行車秒數若與班表不同（合版頁沒有改 catalog），按比例換算回班表時間，會車地點不變。
   const t=st.t,Tn=(hsr&&pick.run>0?mapTime():null)??pick.dep+t*(pick.run>0&&trip.duration>0?pick.run/trip.duration:1)
@@ -382,9 +386,10 @@ export async function mount90(scene,trip,old){
   let nose=null,best=Infinity,hudText=null
   const camOff=Math.max(0,trip.clock(t).s-eye)
   // 先挑最近的兩班畫，其餘不建網格。高鐵中間站旁邊有三股，最多三班。
-  const live=[]
+  const live=[],lags=queue(coming,Tn,eye,spot)
   for(const tr of trains){
-   const p=S.position(G,tr.t,Tn)
+   const by=lags.get(tr)??0
+   const p=S.position(G,tr.t,Tn-by)
    if(!p){if(tr.group)tr.group.visible=false;continue}
    const len=tr.model.lengthM,sNose=own(p.s)+stopShift(tr,p,len)
    // 車身沿本車里程鋪：對向車車頭朝本車（尾端在更遠處），同向車在本車同方向。
@@ -394,7 +399,7 @@ export async function mount90(scene,trip,old){
    if(hi<back0||lo>ahead-(hsr?.railEnd?0:40)||(rear?hi<eye-900||lo>eye+420:hi<eye-420||lo>eye+900)){if(tr.group)tr.group.visible=false;continue}
    // 排序：正在相遇（±25 秒）的優先，其次是前方近的；已在身後的排後面。同時只畫兩班，避免被停在站上的車佔掉名額。
    const d=Math.max(0,lo-eye,eye-hi)+((rear?lo>eye+30:hi<eye-30)?300:0),now=Math.abs(Tn-tr.e.T)<25?0:1
-   live.push({tr,p,sNose,back,d,key:now*1e6+d})
+   live.push({tr,p,by,sNose,back,d,key:now*1e6+d})
   }
   live.sort((a,b)=>a.key-b.key)
   if(hsr)spread(live,eye)
@@ -418,7 +423,7 @@ export async function mount90(scene,trip,old){
      const z=new T.Vector3().subVectors(a,b).normalize().multiplyScalar(L.back>0?-1:1);if(c.p.flip)z.multiplyScalar(-1)
      const x=new T.Vector3().crossVectors(up,z).normalize(),y=new T.Vector3().crossVectors(z,x)
      o.matrix.makeBasis(x,y,z).setPosition(new T.Vector3().lerpVectors(a,b,.5));o.matrixWorldNeedsUpdate=true;o.visible=true;o.userData.rail=[mid,(L.back>0?-1:1)*(c.p.flip?-1:1)]}
-    tr.custom.update?.({night:night.value,rain:wet.value,tunnel:lit.value,shade:shade.value,eye,halt:[-len0,len0,trip.length-len0,trip.length+len0],...(DRIVE&&{gate:doorsOf(trip,tr,L.p,Tn,tr.custom.cars,state.gate?.(tr.t))})})
+    tr.custom.update?.({night:night.value,rain:wet.value,tunnel:lit.value,shade:shade.value,eye,halt:[-len0,len0,trip.length-len0,trip.length+len0],...(DRIVE&&{gate:doorsOf(trip,tr,L.p,Tn-L.by,tr.custom.cars,L.by>5?undefined:state.gate?.(tr.t))})})
     if(tr.dir<0&&!L.p.dwell){const d=Math.abs(L.sNose-eye);if(d<best&&d<400){best=d;nose=L.sNose}}
     continue
    }

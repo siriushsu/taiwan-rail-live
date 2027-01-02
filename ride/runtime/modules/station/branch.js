@@ -16,6 +16,8 @@
   const ARC = [[0, -.05, 3.45], [.25, 0, 3.85], [.5, 0, 4], [.75, 0, 3.85], [1, .05, 3.45]];
   const DRUM = { round: 1, square: null, tall: 3.8, steel: 0xd9d8d0, under: 0x5a5f60, roof: ARC }, CURVE = { steel: 0x8f9798, under: 0xb9bcb8, roof: ARC }, LEAF = { every: 9, steel: 0xe6e4da, under: 0xdfe6dc };
   const INNER = { steel: 0xd07a3a, under: 0xcfd6cf, rim: 0x5f8f74 }, FLARE = { bow: 1, steel: 0xe6e5df, under: 0xe0dfd8, skirt: [1, 0xc7a05a] }, CREAM = { steel: 0xd8caa4, under: 0xd6ceb4 }, BRICKY = { steel: 0xd9d0bb, skirt: [1, 0x9b5a48] }, PALE = { steel: 0xc3c8ca, under: 0xd3d6d4 };
+  // 彰化：桁架托著往外翹的頂；第二月台白色方柱、綠色柱腳，第三月台藍色圓柱
+  const TRUSS = { steel: 0xe6e2d3, under: 0xc8cac3, square: [[.5, 0, .56, 3.02]], skirt: [1, 0x3f6f4d] }, INDIGO = { steel: 0x2f5fb5, under: 0xc8cac3 };
   // 柳營：兩端往上翹的紅瓦頂
   const SWEEP = { steel: 0xe0d8c6, under: 0xcfc6b2, roof: [[0, -.3, 3.62], [.2, 0, 3.42], [.5, 0, 4.15], [.8, 0, 3.42], [1, .3, 3.62]] };
   // 林邊：一格白板、一格深灰板輪流
@@ -203,6 +205,15 @@
     3320: { at: [214304.4, 2668296.7, 236.6], seq: ["五權", "烏日"], floor: "cement", P: two([-7.7, -1.8], [6, 12.5], ELEV), hood: rings(2.1, 2.4, -8.4, 12.6, [-92, 92], 6.8) },
     3330: { at: [211610.6, 2667133.1, 277.1], seq: ["大慶", "新烏日"], floor: "cement", P: [{ r: [1.8, 6.7], roofs: [[-44, 21, "tee", 0x5f6365]], ...LAMP, bench: ["stone", 14] }] },
     3350: { at: [208410.5, 2667729.5, 291.3], seq: ["新烏日", "彰化"], floor: "cement", P: [{ r: [1.6, 5.8], roofs: [[-117, 55, "tee", 0xe0e1dc, { steel: 0xcfcdc4 }], [75, 91, "tee", 0xa9ada9, { steel: 0xcfcdc4 }]], ...LED, bench: ["stone", 18] }, { r: [13.5, 18.6], roofs: [[-117, 55, "tee", 0xe0e1dc, { steel: 0xcfcdc4 }]], ...LED, bench: ["stone", 18] }], bridge: [[95, -18, 20, 0xd9dbd6, { w: 4, roof: 0xc9ccc8, lift: [3.7, 16] }]] },
+    // 彰化：第一月台貼著站房，兩座島式月台；由北往南是藍色拱形桁架的人行天橋、月台樓梯天橋、電梯天橋，再過去一座窄的舊天橋
+    3360: {
+      at: [203039.3, 2664124.3, 210.4], seq: ["成功", "花壇"], floor: "cement",
+      P: [{ r: [-6.3, -1.8], span: [-170, 90], roofs: [[-161, -108, "vee", 0x9a5f45, TRUSS], [-108, -23, "vee", 0x62393b, TRUSS], [5.5, 14, "vee", 0xd9cfae, TRUSS], [21, 62, "vee", 0x8a5341, TRUSS]], ...LED, bench: ["wood", 14] },
+        { r: [1.8, 7.4], free: 1, span: [-180, 100], roofs: [[-142, -23, "vee", 0x62393b, TRUSS], [5.5, 14, "vee", 0x62393b, TRUSS], [21, 31, "vee", 0x62393b, TRUSS], [31, 47, "vee", 0x7c7f7b, TRUSS]], ...LED, bench: ["wood", 14] },
+        { r: [13.6, 19.6], span: [-180, 100], roofs: [[-175, -142, "vee", 0xc6ca9c, INDIGO], [-142, -23, "vee", 0x62393b, INDIGO], [5.5, 14, "vee", 0x62393b, INDIGO], [21, 38, "vee", 0x8a5341, INDIGO], [38, 60, "vee", 0xc6ca9c, INDIGO]], ...LED, bench: ["wood", 14] }],
+      bridge: [[-66.4, -21, 111, 0x6f97c4, { w: 6.4, roof: 0xc9ccbd, bow: [-21, 22, 72, 111] }], [-9, -6, 19, 0xb9b7a8, { w: 5.4, roof: 0x7d8060, stairs: [[-4, 1], [-4, -1], [4.6, 1], [4.6, -1], [16.9, 1], [16.9, -1]] }], [17.4, -5, 18, 0xd9cfae, { w: 3, roof: 0x9b9d9d }], [25, -8, 98, 0x6f574b, { w: 1.9, roof: 0x5f4c44, legs: [30, 52, 75] }]],
+      towers: [[-66.4, -23.6, 0xdfe0dc, 10.6, 3.4], [-66.4, 113.2, 0xdfe0dc, 10.6, 3.4], [17.4, -4, 0xd9cfae, 10.6, 3.2], [17.4, 4.8, 0xd9cfae, 10.6, 3.2], [17.4, 17, 0xd9cfae, 10.6, 3.2]], flights: [[-64.6, -23.6, 1, 0x6f97c4, 6.7]]
+    },
     // ── 縱貫線南段 ──
     3370: { at: [202928.7, 2657865.9, 158.9], seq: ["彰化", "大村"], floor: "cement", P: [{ r: [1.8, 7.8], span: [-125, 130], roofs: [[-7, 6, "gable", 0x7fae8c, { steel: 0x6f9a7c }], [6, 27, "tee", 0x5f6365]], ...LAMP, bench: ["stone", 12] }, { r: [15.1, 19.7], span: [-142, 115], roofs: [[-7, 18, "gable", 0x7fae8c, { steel: 0x6f9a7c }]], ...LAMP, bench: ["stone", 12] }], bridge: [[-19, -10, 21, 0x6b6f70, { w: 3, roof: 0x5f6365, stairs: [[4.7, 1], [17.4, 1]] }]] },
     3380: { at: [205293.8, 2653992.9, 160.7], hall: -1.6, seq: ["花壇", "員林"], floor: "cement", P: two([-6.4, -1.8], [5.5, 10.1], { span: [-131, 92], roofs: [[-131, -28, "post", 0xdfe0da, { steel: 0xb5b7b3 }], [-28, -12, "post", 0xe6dfc6, { steel: 0xb5b7b3 }], [21, 33, "post", 0xe6dfc6, { steel: 0xb5b7b3 }], [33, 90, "post", 0xdfe0da, { steel: 0xb5b7b3 }]], ...LED, bench: ["blue", 18] }), over: [[-10, 19, -14, 16, 0xe9eae7, { H: 6, top: 0xb9b5a8 }]] },
@@ -222,6 +233,7 @@
     4160: { at: [180509.7, 2563569.0, 182.2], seq: ["隆田", "善化"], floor: "cement", P: [{ r: [-6.4, -1.8], span: [-65, 120], roofs: [[-39, -20, "gable", 0x8a4a42, { steel: 0x4c5356 }], [3, 22, "gable", 0x8a4a42, { steel: 0x4c5356 }]], fence: ["bar", 0x8f9798], ...LAMP, sign: "brown", bench: ["wood", 8] }, { r: [5.7, 10.3], span: [-65, 150], roofs: [[-2, 16, "gable", 0x8a4a42, { steel: 0x4c5356 }], [25, 45, "gable", 0x8a4a42, { steel: 0x4c5356 }]], fence: ["bar", 0x8f9798], ...LAMP, sign: "brown", bench: ["wood", 8] }] },
     4180: { at: [178500.2, 2556329.4, 189.9], seq: ["善化", "新市"], floor: "cement", P: two([-5.9, -1.8], [5.6, 8.8], { span: [-62, 75], roofs: [[-62, -20, "wing", 0x6f767a, { steel: 0xb09a80, under: 0xc3b8a6 }], [6, 30, "wing", 0x6f767a, { steel: 0xb09a80, under: 0xc3b8a6 }]], fence: ["bar", 0x7f9a80], ...LED, bench: ["blue", 14] }), over: [[-19, 5, -13, 15, 0xe3e7df, { top: 0x55606c }]] },
     4190: { at: [177226.2, 2552009.9, 229.1], hall: -3.9, seq: ["南科", "永康"], floor: "cement", P: [{ r: [-6.4, -1.8], span: [-100, 160], roofs: [[-78, -31, "post", 0xe3e4df, { steel: 0xa9cdb9 }], [43, 155, "post", 0xe0d9c3, { steel: 0xa9cdb9 }]], ...LED, bench: ["stone", 16] }, { r: [10.5, 14.7], span: [-100, 160], roofs: [[-82, -24, "post", 0xe3e4df, { steel: 0xa9cdb9 }], [44, 155, "post", 0xe0d9c3, { steel: 0xa9cdb9 }]], ...LED, bench: ["stone", 16] }], bridge: [[39, -9, 15, 0xc9ccc4, { w: 3.2, roof: 0xd6d8d4, stairs: [[-4.1, -1], [12.6, -1]] }]] },
+    4200: { at: [173534.5, 2548785.7, 228.8], seq: ["新市", "大橋"], floor: "cement", P: [{ r: [-6.2, -1.8], span: [-185, 121], roofs: [[-135, -24, "gable", 0xddd8bb, { steel: 0x8e979b }], [84, 102, "gable", 0xddd8bb, { steel: 0x8e979b }]], ...LED, bench: ["stone", 16] }, { r: [5.9, 11.9], span: [-184, 127], roofs: [[-136, -15, "gable", 0xddd8bb, { steel: 0x8e979b }], [88, 111, "gable", 0xddd8bb, { steel: 0x8e979b }]], ...LED, bench: ["stone", 16] }], bridge: [[80, -7.5, 11.5, 0xd3d5d0, { w: 3.4, roof: 0xd6d9d6, stairs: [[-4.2, -1], [9.2, -1]] }]] },
     4210: { at: [170494.2, 2546641.6, 213.8], hall: -1.6, seq: ["永康", "臺南"], floor: "cement", P: two([-6.4, -1.8], [5.7, 10.3], { span: [-20, 122], roofs: [[-18, 47, "tee", 0x9fa19d], [55, 100, "tee", 0x9fa19d]], ...LED, bench: ["stone", 14] }), bridge: [[51, -10, 14, 0xc9ccc4, { w: 3.4, roof: 0xb5b9b7 }]] },
     4250: { at: [171206.5, 2537078.5, 154.2], seq: ["臺南", "仁德"], floor: "cement", P: [{ r: [1.8, 6.4], span: [-60, 160], roofs: [[-58, -23, "wye", 0xd9d4bd], [-23, 28, "wye", 0x8d9092], [48, 130, "wye", 0x8d9092]], ...LED, bench: ["wood", 16] }, { r: [-10, -5.8], span: [-62, 160], roofs: [[-60, 20, "wye", 0xa9aca8], [48, 86, "wye", 0xa9aca8]], ...LED, bench: ["wood", 16] }], bridge: [[44, -12, 22, 0xc9ccc4, { w: 3.4, roof: 0xb5b9b7, stairs: [[4.1, -1]] }]] },
     4260: { at: [172099.5, 2536003.1, 131.5], seq: ["保安", "中洲"], floor: "cement", P: two([-6.4, -1.8], [5.5, 10.1], { span: [-83, 117], roofs: [[-57, -18, "arm", 0xd9cf9f, { steel: 0x2c3f5f, under: 0x5a463b }], [6, 28, "arm", 0xd9cf9f, { steel: 0x2c3f5f, under: 0x5a463b }]], ...LED, bench: ["blue", 14] }), bridge: [[0, -15, 13, 0x5f8fb0, { w: 6, roof: 0xd9cf9f, stairs: [[-4.1, -1], [7.8, -1]] }]], towers: [[5, -4.6, 0xb9d3bf], [5, 8.4, 0xb9d3bf]] },
@@ -385,7 +397,7 @@
     if (other) { const D = opposite(other); if (D) faces.push([D, other]); }
     for (const P of S.P || []) if (P !== mine) { const D = listed(P); if (D) faces.push([D, P]); }
     for (const [D, P] of faces) dress(D, P);
-    for (const B of S.bridge || []) bridge(...B); for (const B of S.over || []) over(...B); if (S.hood) hood(S.hood); for (const [m, R] of S.fins || []) fin(at(m), turn * (R - off)); for (const [m, R, hex] of S.towers || []) tower(at(m), turn * (R - off), hex); for (const [m, R, d, hex, T0] of S.flights || []) flight(at(m), 0, T0, R, d, hex, 0, true);
+    for (const B of S.bridge || []) bridge(...B); for (const B of S.over || []) over(...B); if (S.hood) hood(S.hood); for (const [m, R] of S.fins || []) fin(at(m), turn * (R - off)); for (const [m, R, hex, H, w] of S.towers || []) tower(at(m), turn * (R - off), hex, H, w); for (const [m, R, d, hex, T0] of S.flights || []) flight(at(m), 0, T0, R, d, hex, 0, true);
 
     function opposite(P) {
       const [s0, s1] = sort(at(P.span[0]), at(P.span[1])), rows = []; let near = 0, clear = 0;
@@ -426,11 +438,16 @@
       const m = t.style.crossSection(s), J = [0, ...t.style.neighbors(s, m).filter(n => Math.abs(n.y - m.y) < 3).map(n => n.delta), ...(t.yardSpans1221?.(s, m) || [])].map(x => x * line.side), ok = x => J.every(q => Math.abs(q - x) > 2.1);
       for (let d = 0; d < 3.4; d += .2) for (const k of [d, -d]) if (ok(j + k)) return j + k; return null;
     }
-    function tower(s, J, hex) { for (const [K, H, q] of [[3.6, 7.2, 2.3], [7.35, .3, 2.7]]) kit.box(s, J, h + K, [q, H, q], K > 7 ? 0x8f9494 : hex, LIT); for (const d of [-1, 1]) kit.box(s + d * 1.17, J, h + 1.1, [.04, 2.2, 1.1], 0x565e62, LIT); }
-    function bridge(m, R0, R1, hex, { w = 2.6, roof, lift = [], stairs = [] } = {}) {
+    function tower(s, J, hex, top = 7.2, w = 2.3) { for (const [K, H, q] of [[top / 2, top, w], [top + .15, .3, w + .4]]) kit.box(s, J, h + K, [q, H, q], K > top ? 0x8f9494 : hex, LIT); for (const d of [-1, 1]) kit.box(s + d * (w / 2 + .02), J, h + 1.1, [.04, 2.2, 1.1], 0x565e62, LIT); }
+    function bridge(m, R0, R1, hex, { w = 2.6, roof, lift = [], stairs = [], bow = [], legs = bow.slice(1, -1) } = {}) {
       const s = at(m), [a, b] = sort(turn * (R0 - off), turn * (R1 - off)), J0 = (a + b) / 2, L = b - a, K = 6.5, r = line.at(s), Z = w / 2, deep = 0x8f918c;
       kit.box(s, J0, K, [w + .1, .36, L], deep, LIT); for (const x of [-Z, Z]) { kit.box(s + x, J0, K + .8, [.09, 1.24, L], hex, LIT); kit.box(s + x, J0, K - .22, [.24, .5, L], hex, [.8, .7, 1, .5, .72]); }
-      for (const j of [a + .4, b - .4].map(j => footing(s, j)).filter(j => j != null)) for (const x of [-Z + .2, Z - .2]) kit.box(s + x, j, K / 2 - .6, [.36, K + 1.2, .4], 0xa3a49d, LIT);
+      for (const j of [a + .4, b - .4, ...legs.map(R => turn * (R - off))].map(j => footing(s, j)).filter(j => j != null)) for (const x of [-Z + .2, Z - .2]) kit.box(s + x, j, K / 2 - .6, [.36, K + 1.2, .4], 0xa3a49d, LIT);
+      // 兩側的拱：一跨一道，用直桿與斜桿吊著橋面
+      for (let i = 0; i + 1 < bow.length; i++) for (const x of [-Z - .2, Z + .2]) {
+        const p = turn * (bow[i] - off), q = turn * (bow[i + 1] - off), n = 12, A = Array.from({ length: n + 1 }, (_, k) => [x, p + (q - p) * k / n, K + .6 + 4.2 * Math.sin(Math.PI * k / n), .24]);
+        kit.pipe(s, A, 6, hex); for (let k = 1; k < n; k++) { const c = A[k], d = A[k < n / 2 ? k + 1 : k - 1]; kit.pipe(s, [[x, c[1], K, .09], [x, c[1], c[2], .09]], 4, hex); if (k !== n / 2) kit.pipe(s, [[x, d[1], K, .09], [x, c[1], c[2], .09]], 4, hex); }
+      }
       // 弧形的頂，兩側一根根細柱
       const arch = [-1, -.6, 0, .6, 1].map(q => [q * (Z + .25), K + 3.05 + .42 * (1 - q * q)]);
       if (roof) { for (let i = 0; i < 4; i++) kit.face(line.Q(r, arch[i][0], a, arch[i][1]), line.Q(r, arch[i][0], b, arch[i][1]), line.Q(r, arch[i + 1][0], b, arch[i + 1][1]), line.Q(r, arch[i + 1][0], a, arch[i + 1][1]), rgb(roof, .84 + .08 * Math.min(i, 3 - i))); for (let j = a + .1; j < b; j += LOW ? 4 : 2) for (const x of [-Z, Z]) kit.box(s + x, j, K + 2.25, [.07, 1.66, .07], hex, LIT); }
@@ -526,7 +543,7 @@
         }
         for (const s of S1) {
           for (const path of K.posts?.(K) || []) tube(s, path, K.base && path[0][2] === 0 ? K.base : K.steel, path[0][3] > .2 ? n * 2 : n);
-          for (const [f, dj, w] of K.square || []) { box(s, f, dj, (K.roof[0][2]) / 2, [w, K.roof[0][2], w], K.steel); if (K.skirt) box(s, f, dj, K.skirt[0] / 2, [w + .03, K.skirt[0], w + .03], K.skirt[1]); }
+          for (const [f, dj, w, H = K.roof[0][2]] of K.square || []) { box(s, f, dj, H / 2, [w, H, w], K.steel); if (K.skirt) box(s, f, dj, K.skirt[0] / 2, [w + .03, K.skirt[0], w + .03], K.skirt[1]); }
           if (!K.square && K.skirt) tube(s, [[.5, 0, 0, (K.fat || .24) + .015], [.5, 0, K.skirt[0], (K.fat || .24) + .015]], K.skirt[1], n * 2);
           if (K.ring) tube(s, [[.5, 0, 1.35, (K.fat || .24) + .015], [.5, 0, 1.6, (K.fat || .24) + .015]], K.ring, n * 2);
           // 柱頂往兩緣伸的托樑；bow 是弧形的

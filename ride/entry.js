@@ -2256,7 +2256,7 @@
       if (pre !== job) return; // 按下去由 enterRide 接手，或換了車
       let ok = false; try { ok = t.ready(w()); } catch (e) {}
       if (ok) break;
-      if (broken(job.f) || t.failure || performance.now() - job.at > 45000) {
+      if (broken(job.f) || t.failure || !RideQuality.waiting(w(), job.at, 45000)) {
         skip.set(t.key, performance.now() + 60000); dropPre(); return;
       }
       await sleep(100);
@@ -3021,7 +3021,7 @@
       const settled = f => { if (!rec.tLinks) { rec.tLinks = performance.now(); if (lull.on) window.RideQuality?.rest(Infinity); } return (f.ready90?.rush?.(40) ?? true) || performance.now() - rec.tLinks > 4000; };
       const ready = () => { try { return loader.ready(w()) && settled(w()); } catch (e) { return false; } };
       while (cur === rec && !ready()) {
-        if (broken(ifr) || loader.failure || performance.now() - (rec.tLinks ?? rec.t0) > 45000) { // 中階手機第一次載入要將近 30 秒
+        if (broken(ifr) || loader.failure || !RideQuality.waiting(w(), rec.tLinks ?? rec.t0, 45000)) { // 中階手機第一次載入要將近 30 秒
           rec.onReadyErr = String(loader.failure || broken(ifr) || '行程載入逾時');
           exitRide('load-failed');
           showToast(T(failure), {wrap:true});

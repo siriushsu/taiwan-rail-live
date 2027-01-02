@@ -6,10 +6,25 @@ const base = 'http://127.0.0.1:9931/drive/wide.html', trip = 'line=mrt-G_XBT-a&s
 const original = base + '?app=1&home=map&' + trip;
 // 從機務段開自製列車（l、m）：網址每次都一樣，App 開頁前把票放進 sessionStorage
 const depot = base + '?app=1&home=depot&mine=1', train = (id) => ({ id, name: id + '號', modelId: 'c371', sys: 'metro', free: { line: 'mrt-G_XBT-a', from: 0, to: 1 } });
+// 接回來、第一格還沒開始就又離開，上次存的位置要留著；開過之後給不出位置（到終點了）才清掉
+{
+  const box = new Map(), key = 'railisland.drive.draft', run = (t) => ({ trip: { t, s: 5 }, sign: 'x' });
+  Object.assign(globalThis, { localStorage: { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, v), removeItem: (k) => box.delete(k) }, location: { search: '?a' } });
+  Object.defineProperty(globalThis, 'navigator', { value: {}, configurable: true });
+  box.set(key, JSON.stringify({ config: {}, run: run(900), url: '?a', at: Date.now(), how: 'on', since: 100 }));
+  const draft = await import('../drive/core/draft.js'), kept = () => JSON.parse(box.get(key)).run;
+  assert.ok(draft.long(await draft.take()));
+  draft.begin({}, draft.retry().resume);
+  draft.save(() => null, 'left');
+  assert.equal(kept().trip.t, 900);
+  draft.save(() => run(950)); assert.equal(kept().trip.t, 950);
+  draft.save(() => null); assert.equal(kept(), null);
+  draft.begin({}); draft.save(() => run(10)); assert.ok(!draft.long(draft.last()));
+}
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const key = 'railisland.drive.draft';
 async function check(id) {
-  const app = !'fgk'.includes(id), own = 'lm'.includes(id);
+  const app = !'fgko'.includes(id), own = 'lm'.includes(id);
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, locale: 'zh-TW' });
   if (app) await ctx.addInitScript(() => {
     window.posts = [];
@@ -46,7 +61,7 @@ async function check(id) {
   try {
     console.log(id, '開始');
     await open(own ? depot : app ? original : id === 'f' ? base + '?task=pingxi-meet' : 'http://127.0.0.1:9931/drive/manifest.webmanifest');
-    if ('gk'.includes(id)) await p.goto(base + '?' + trip);
+    if ('gko'.includes(id)) await p.goto(base + '?' + trip);
     if (id === 'f') await tap('#menuGo');
     await go();
     if (id === 'd') {
@@ -64,6 +79,51 @@ async function check(id) {
       assert.ok(p.url().includes('manifest'));
       await p.goto(id === 'g' ? base : base + '?' + trip);
       assert.match(await state(), /剛才那趟還沒開完/);
+    } else if (id === 'n') {
+      // 開了一陣子被關掉，回地圖點了別班車：先問，兩個答案都要照做
+      const aged = () => p.evaluate(k => { const d = JSON.parse(localStorage.getItem(k)); d.since -= 200; localStorage.setItem(k, JSON.stringify(d)); return d.run.trip; }, key);
+      await p.waitForFunction(k => JSON.parse(localStorage.getItem(k))?.run?.trip.s > 1, key);
+      const other = original.replace('sec=43200', 'sec=45000');
+      await p.close({ runBeforeUnload: false });
+      p = await ctx.newPage(); await p.goto(base.replace('wide.html', 'manifest.webmanifest'));
+      const before = await aged();
+      await open(other);
+      assert.match(await state(), /剛才那趟還沒開完/);
+      if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + '/ask-other.png' });
+      await tap('.ds-ask [data-value=true]');
+      await go();
+      const after = await p.evaluate(() => frames[0].Drive.trip.save());
+      assert.ok(after.k === before.k && after.t >= before.t && after.t < before.t + 60, `接回 ${before.t} → ${after.t}`);
+      if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + '/resumed.png' });
+      await p.close({ runBeforeUnload: false });
+      p = await ctx.newPage(); await p.goto(base.replace('wide.html', 'manifest.webmanifest'));
+      await aged();
+      await open(original.replace('sec=43200', 'sec=46000'));
+      assert.match(await state(), /剛才那趟還沒開完/);
+      await tap('.ds-ask [data-value=false]');
+      await go();
+      assert.equal((await saved()).url.includes('sec=46000'), true);
+    } else if (id === 'o') {
+      // 舊分頁留在背景，新分頁開的那趟也要存得到。無視窗的瀏覽器不會把分頁當成背景，這裡自己標
+      const old = p;
+      await old.evaluate(() => { for (const w of [window, frames[0]]) { Object.defineProperty(w.document, 'hidden', { get: () => true }); w.document.dispatchEvent(new w.Event('visibilitychange')); } });
+      p = await ctx.newPage(); f = p.frameLocator('iframe').first();
+      await p.goto(base + '?' + trip.replace('sec=43200', 'sec=47000'), { waitUntil: 'domcontentloaded' });
+      await f.locator('.di[data-state=ready] .dm-go').tap();
+      await p.waitForFunction(k => JSON.parse(localStorage.getItem(k))?.url.includes('sec=47000') && JSON.parse(localStorage.getItem(k)).run, key);
+      await p.close({ runBeforeUnload: false }); await old.close();
+      p = await ctx.newPage(); f = p.frameLocator('iframe').first();
+      await p.goto(base + '?' + trip.replace('sec=43200', 'sec=47000'), { waitUntil: 'domcontentloaded' });
+      assert.match(await state(), /接著開|剛才那趟/);
+    } else if (id === 'p') {
+      // 資料更新過、位置對不上的：說一聲再從頭開
+      await p.waitForFunction(k => JSON.parse(localStorage.getItem(k))?.run?.trip.s > 1, key);
+      await p.close({ runBeforeUnload: false });
+      p = await ctx.newPage(); await p.goto(base.replace('wide.html', 'manifest.webmanifest'));
+      await p.evaluate(k => { const d = JSON.parse(localStorage.getItem(k)); d.run.sign = '舊的'; localStorage.setItem(k, JSON.stringify(d)); }, key);
+      await open();
+      await f.getByText('路線資料更新了').first().waitFor();
+      await go();
     } else if (id === 'h') {
       await open(original.replace('sec=43200', 'sec=43000'));
       assert.doesNotMatch(await state(), /接著開|剛才那趟/);
@@ -131,4 +191,4 @@ async function check(id) {
     process.exitCode = 1;
   } finally { await ctx.close(); }
 }
-try { for (const id of process.argv[2] || 'abcdefghijklm') await check(id); } finally { await browser.close(); }
+try { for (const id of process.argv[2] || 'abcdefghijklmnop') await check(id); } finally { await browser.close(); }

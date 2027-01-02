@@ -198,7 +198,8 @@
     // 路寬橫跨一段有坡度的鋼軌。從這塊地景的軌道取樣點估算縱坡，
     // 讓鋪面兩側跟著高低差走，避免上坡前一截鋼軌被水平鋪面埋掉。
     crossingGrade(r, g) {
-      const dist = this.dist;
+      const dist = this.dist, rails = this.rails90(g);
+      if (rails) return rails;
       if (r.b || !dist.p90 || dist(g.x, g.z) > 3.4) return;
       const p = dist.p90();
       if (!p || p[2] == null || p[3] !== 0) return;
@@ -213,17 +214,38 @@
       if (l < 64 || abs(slope)*Math.sqrt(l) > .1) return;
       return (X, Z) => p[2] + ((X-p[0])*x + (Z-p[1])*z)*slope;
     }
+    // 列車頁登記了線形的（rails90）：平交道前後每 4 公尺取一個斷面，本線與旁邊每一股的軌面各照自己的高度，兩股之間漸變
+    rails90(g) {
+      const t = globalThis.rails90?.get(this.E + ',' + this.N); if (!t) return null;
+      const style = t.style, along = (c, x, z) => (x - c.x) * c.sn + (z - c.z) * c.cs; let s = 0, near = 1e9;
+      for (let u = -600; u <= t.length + 600; u += 40) { const p = t.at(u), d = hypot(p.x - g.x, p.z - g.z); if (d < near) { near = d; s = u; } }
+      for (let i = 0, d = 1; i < 8 && abs(d) > .05; i++) s -= d = along(style.crossSection(s), g.x, g.z);
+      const cuts = []; for (let u = s - 36; u <= s + 36; u += 4) {
+        const c = style.crossSection(u), up = (style.crossSection(u + 2).y - style.crossSection(u - 2).y) / 4, lines = [[0, c.y]];
+        for (const n of style.neighbors(u, c) ?? []) lines.push([n.delta, n.y ?? c.y]); for (const n of t.yardRails1221?.(u, c) ?? []) lines.push([n.delta, c.y + (n.rise || 0)]);
+        cuts.push({ c, up, lines: lines.filter(l => abs(l[1] - c.y) < 1.5) });
+      }
+      const { c, lines } = cuts[9], side = (g.x - c.x) * c.cs - (g.z - c.z) * c.sn; if (!lines.some(l => abs(l[0] - side) < 3.4)) return null;
+      const spot = (x, z) => { let k = null, far = 1e9; for (const q of cuts) { const d = along(q.c, x, z); if (abs(d) < abs(far)) { far = d; k = q; } } return [k, far, (x - k.c.x) * k.c.cs - (z - k.c.z) * k.c.sn]; };
+      const rail = (x, z) => { const [k, far, l] = spot(x, z); let y = 0, w = 0; for (const [d, h] of k.lines) { const m = 1 / ((l - d) ** 4 + .01); y += h * m; w += m; } return y / w - k.up * far; };
+      rail.off = (x, z) => { const [k, , l] = spot(x, z); return min(...k.lines.map(([d]) => abs(l - d))); };
+      return rail;
+    }
     // 平交道兩側的緩坡：路面接到軌頂，遇到路口就在路口前收平
     ramp(r, g) {
       const rail = this.crossingGrade(r, g), held = globalThis.hill90?.graded(this.E + g.x, this.N - g.z), { r0, r1 } = g; g.held = !!held; // 林鐵的路基已經修到軌頂，只要蓋過鐵軌
       const over = g.bare && !held; // 岔路口落在軌道上或緊貼最外一股的，先把每一股都跨過去再往下接
       let lo = 0, hi = r.len; for (const { n, s } of r.ends) if (n.out.length > 2 && !(over && this.dist.pier(n.x, n.z, true) < 5)) { if (s < g.mid) lo = max(lo, s + n.r); else hi = min(hi, s - n.r); }
+      // 一般平交道：離軌道 3 公尺以內整片跟軌面齊平。路口離軌道太近、坡道不夠長的，從路口中間就開始爬
+      const flat = !held && !this.light && rail, on = []; if (flat) { g.rail = rail; for (let j = 0; j < r.n; j++) if (r.arc[j] > r0 - .01 && r.arc[j] < r1 + .01 && r.pier[j] <= 3.4) on.push(r.arc[j]); }
+      const climb = [[on[0], -1], [on.at(-1), 1]].map(([to, side]) => r.ends.reduce((from, { n, s }) => n.out.length > 2 && (s - to) * side > 2 && (from - s) * side > 0 ? s : from, to + side * 4.5));
       for (let j = 0; j < r.n; j++) {
         const a = r.arc[j], q = r.pier[j]; if (q > 40 || abs(a - g.mid) > 40 || g.cut && !over && (a < r0 || a > r1)) continue;
         const room = a < g.mid ? a - lo : hi - a;
-        let y = g.top[j], rise = held ? 1 : max(clamp(room / 4.5), over ? clamp((6 - q) / 3) : 0), margin = held ? 3.4 : 2.1;
+        let y = g.top[j], rise = held ? 1 : max(clamp(room / 4.5), over ? clamp((6 - q) / 3) : 0), margin = held ? 3.4 : flat ? 3 : 2.1;
+        if (on.length) rise = max(rise, a >= on[0] && a <= on.at(-1) ? 1 : clamp(a < on[0] ? (a - climb[0]) / (on[0] - climb[0]) : (climb[1] - a) / (climb[1] - on.at(-1))));
         if (over && g.cut) y -= .14 * max(0, r0 - a, a - r1); // 過了軌道就沿著軌道走的，順著路慢慢降，不要切成斷崖
-        if (rail && q < 8 && abs(a - g.mid) < 14) {
+        if (rail && q < 8 && (abs(a - g.mid) < 14 || a > on[0] - 8 && a < on.at(-1) + 8)) {
           const h = rail(r.x[j], r.z[j]), weight = clamp((8 - q) / 4);
           if (abs(h-y) < .5) {
             y += weight * (h-y);
@@ -233,8 +255,8 @@
             (r.grade ??= [])[j] = weight * (rail(r.x[j]-z, r.z[j]+x)-h) / (hypot(x,z)||1);
           }
         }
-        const top = r.y[j] + (y - .02 - (held ? .6 : .075) * max(0, q - margin) - r.y[j]) * rise; if (!(top > r.y[j])) continue;
-        r.y[j] = top; g.r0 = min(g.r0, r.arc[max(0, j - 1)]); g.r1 = max(g.r1, r.arc[min(r.n - 1, j + 1)]);
+        const top = r.y[j] + (y - .02 - (held ? .6 : .075) * max(0, q - margin) - r.y[j]) * rise, d = max(0, q - 3), cap = flat && q < 8 && a > on[0] - 8 && a < on.at(-1) + 8 ? y - .02 + .1 * d + .1 * d * d : Infinity; if (!(top > r.y[j]) && r.y[j] <= cap) continue;
+        r.y[j] = max(top, min(r.y[j], cap)); g.r0 = min(g.r0, r.arc[max(0, j - 1)]); g.r1 = max(g.r1, r.arc[min(r.n - 1, j + 1)]);
       }
       // 再過去就是橋面的，鋪到橋頭，中間不留草皮
       if (over) for (const { n, s } of r.ends) if (n.out.some(e => e.p.b) && (s > g.r1 ? s - g.r1 : g.r0 - s) < 9) {
@@ -437,7 +459,9 @@
       const list = [];
       for (const e of r.ev) if (!list.length || e.s - list.at(-1).s >= 3) list.push({ s: e.s, n: root(e.n) });
       if (list.length < 2) { r.ev = null; r.ends = []; return; }
-      r.ev = null; r.ends = list;
+      r.ev = null; r.ends = [...list];
+      // 幾公尺內併成同一個路口的幾個點只留一個，不然中間會多出頭尾都接在同一個路口的短段，車子進去就一直繞圈
+      for (let i = 1; i < list.length;) if (list[i].n === list[i - 1].n && list[i].s - list[i - 1].s < 12) list.splice(list[i + 1]?.n === list[i].n ? i - 1 : i, 1); else i++;
       const add = (s0, n0, s1, n1) => {
         const L = s1 - s0; if (L < 3 || this.twin(r, (s0 + s1) / 2, L)) return;
         const k = max(1, ceil(L / 110)); let a = n0;
@@ -468,7 +492,11 @@
       p.h0 = chord(a0, min(a1, a0 + 7)); p.h1 = chord(max(a0, a1 - 7), a1);
       spot(r, (a0 + a1) / 2, o); p.mx = o.x; p.mz = o.z;
       // 停止線。這一段從停止線裡面才開始的（岔路口緊鄰軌道、路剛好在平交道斷開），s 是負的：停在還沒開進這一段的地方
-      for (const g of r.gates) { const from = min(g.s0, g.mid - CLEAR), to = max(g.s1, g.mid + CLEAR); if (from <= a1 && g.mid > a0) p.stops[0].push({ s: from - a0, g }); if (to >= a0 && g.mid < a1) p.stops[1].push({ s: a1 - to, g }); }
+      // in、out：壓到鐵軌的那一段從哪裡到哪裡
+      for (const g of r.gates) {
+        const from = min(g.s0, g.mid - CLEAR), to = max(g.s1, g.mid + CLEAR); if (g.k0 == null) { g.k0 = g.k1 = g.mid; for (let j = 0; j < r.n; j++) if (r.pier[j] < 3.4 && r.arc[j] > g.r0 - .01 && r.arc[j] < g.r1 + .01) { g.k0 = min(g.k0, r.arc[j]); g.k1 = max(g.k1, r.arc[j]); } }
+        if (from <= a1 && g.k1 > a0) p.stops[0].push({ s: from - a0, in: g.k0 - a0, out: g.k1 - a0, g }); if (to >= a0 && g.k0 < a1) p.stops[1].push({ s: a1 - to, in: a1 - g.k1, out: a1 - g.k0, g });
+      }
       n0.out.push({ p, d: 0 }); n1.out.push({ p, d: 1 });
       this.pieces.push(p);
     }
@@ -514,12 +542,12 @@
       let dt = jump ? 0 : t - this.at;
       const look = window.RideEnv3?.look; this.night = look?.N || 0; if (jump || !((this.count = (this.count || 0) + 1) % 60)) { const h = ((window.RideEnv?.look?.tod ?? 43200) / 3600 + 24) % 24, i = floor(h); this.calm = BUSY[i] + (BUSY[(i + 1) % 24] - BUSY[i]) * (h - i); } kit.u.stHaze.value = clamp(look?.fog || 0); for (const m of this.lamps || []) m.visible = this.night > .2;
       if (jump) { this.V = []; for (const p of this.live) { p.on = false; p.q = [[], []]; } this.live = []; this.last = null; }
-      if (!jump) this.gates(eye, false);
+      if (!jump) this.gates(eye, dt);
       if (!this.last || hypot(eye.x - this.last.x, eye.z - this.last.z) > 18) { this.refresh(eye, !this.last); this.last = { x: eye.x, z: eye.z }; }
-      if (jump) this.gates(eye, true);
+      if (jump) this.gates(eye, 0);
       this.at = t;
       if (jump) for (let i = 0; i < 90; i++) this.step(.2, t - 18 + i * .2, eye); // 先跑一小段，讓路口排好隊
-      else for (dt = min(dt, 1); dt > 0; dt -= .25) this.step(min(dt, .25), t - dt, eye);
+      else for (; dt > 0; dt -= .25) this.step(min(dt, .25), t - dt, eye);
       this.topup(eye, t);
       this.paint(t, eye);
     }
@@ -653,7 +681,8 @@
       const m = q.long / 2 + .8; if (p.len < m * 2) return; s = q.s = clamp(s, m, p.len - m); // 不壓到前後段
       if (this.onTrack(p.r, d ? p.a1 - s : p.a0 + s, m)) return;
       for (const z of p.q[d]) if (abs(z.o - q.o) < (z.wide + q.wide) / 2 + .2 && abs(z.s - s) < (z.long + q.long) / 2 + 3) return;
-      this.choose(q); p.q[d].push(q); this.V.push(q);
+      this.choose(q); if (this.bars(q).some(b => b.x < q.v * q.v / 10)) return; // 停不在停止線前的不放，平交道關著它也會開過去
+      p.q[d].push(q); this.V.push(q);
     }
     // 往前排好五十幾公尺的路線：前車、號誌、平交道都沿這條路線往前看
     choose(q) { q.plan = []; q.bn = null; this.extend(q); }
@@ -687,13 +716,36 @@
       if (q.bp && s < q.bp.r) { if (s >= -q.bp.r) return bez(q.bp, .5 + s / (2 * q.bp.r), o); const a = q.bp.a, k = s + q.bp.r; o.x = a.x + a.hx * k; o.y = a.y; o.z = a.z + a.hz * k; return; }
       lane(p, d, s, q.o, o);
     }
-    gates(eye, jump) { // 平交道：列車接近時放下，車尾離開後才開。眼睛在車尾時後面沒有車廂，其他都當作在車頭，整列過完才放行
-      const rest = max(48, window.tail90?.rear ? 0 : (window.DriveScene?.long || window.tail90?.trainLen || 0) + 15);
-      for (const g of this.doors ||= this.roads.flatMap(r => r.gates)) {
-        const d = hypot(g.x - eye.x, g.z - eye.z);
-        if (jump || g.d == null) g.shut = d < 420; else if (d < g.d - .02) g.shut = d < 420; else if (d > g.d + .02 && d > rest) g.shut = false;
-        g.d = d;
+    // 列車在這塊街道的哪裡：車頭、對向車車頭（都是這一段的里程），每一處平交道也換成里程。沒有行程可查就回傳 null，改看眼睛離多遠
+    way(eye) {
+      const core = window.core90, trip = core?.trip; if (!trip?.at || !trip.clock) return null;
+      const head = trip.clock(core.t).s, here = trip.at(head); if (!here || !(hypot(here.x - eye.x, here.z - eye.z) < 600)) return null;
+      if (this.trip !== trip) {
+        this.trip = trip; const line = []; for (let u = -600; u <= trip.length + 600; u += 20) { const p = trip.at(u); if (p && Number.isFinite(p.x)) line.push([u, p.x, p.z]); }
+        for (const g of this.doors) { let near = 30; g.way = null; for (const [u, x, z] of line) { const d = hypot(x - g.x, z - g.z); if (d < near) { near = d; g.way = u; } } }
       }
+      const meet = window.ride?.state?.meet; return { head, meet: Number.isFinite(meet) ? meet : null };
+    }
+    // 平交道：列車接近時放下，整列過完才放行；對向車快到了就繼續關著。距離照街上的時鐘留夠車子開走的時間，
+    // 快轉又掉格時街上的時鐘會比列車慢，要更早放下。dt 是 0 代表剛換到這裡
+    gates(eye, dt) {
+      const long = window.DriveScene?.long || window.tail90?.trainLen || 0, doors = this.doors ||= this.roads.flatMap(r => r.gates), way = this.way(eye), was = dt ? this.seen : null, step = max(dt, .01); this.seen = way;
+      const speed = (a, b, old) => { const v = abs(a - b) / step; return v < 400 ? max(v, (old || 0) * .97) : old || 0; }; // 換了一班車的那一格不算
+      this.pace = way && was ? speed(way.head, was.head, this.pace) : 0; this.rush = way && was && way.meet != null && was.meet != null && was.meet > way.meet ? speed(way.meet, was.meet, this.rush) : 0;
+      for (const g of doors) {
+        const d = hypot(g.x - eye.x, g.z - eye.z), old = g.shut, far = v => max(420, v * max(16, (g.s1 - g.s0) / 4 + 8)), past = -long - 15;
+        if (way && g.way != null) {
+          const own = g.way - way.head, other = way.meet - g.way;
+          g.shut = own > past && own < (old && dt ? 1800 : far(this.pace)) || this.rush > 1 && other > past && other < far(this.rush);
+        } else { const rest = max(48, window.tail90?.rear ? 0 : long + 15); if (!dt || g.d == null || d < g.d - .02) g.shut = d < 420; else if (d > g.d + .02 && d > rest) g.shut = false; }
+        g.down = !g.shut ? 0 : old && dt ? g.down + dt : dt && g.d != null ? 0 : 99; g.d = d; // 關了幾秒
+      }
+    }
+    // 前面的平交道，從車頭量：x 到停止線、near 到鐵軌邊、out 整台車離開鐵軌。兩處中間停不下一台車的，共用第一處的停止線
+    bars(q) {
+      const list = [], half = q.long / 2; let base = -q.s, last = null;
+      const add = l => { for (const { s, in: a, out, g } of l.p.stops[l.d]) { if (base + out + half < 0) continue; let x = base + s - half - .4; if (last && last.g !== g && x < last.out + 1) x = min(x, last.x); if (last?.g === g) continue; list.push(last = { x, near: base + a - half - .4, out: base + out + half, g }); } base += l.p.len; };
+      add(q); for (const l of q.plan) { if (base > 52) break; add(l); } return list;
     }
     // 車身有沒有壓在平交道裡；路口的停等不能讓車停在這裡
     onTrack(r, s, half) { return r.gates.find(g => s + half > g.r0 && s - half < g.r1); }
@@ -712,21 +764,30 @@
       if (gone) this.V = V.filter(q => !q.gone);
     }
     think(q, t) { // 跟車、路口、平交道
-      const { p, d } = q; let v0 = p.v * q.v0, gap = 1e3, vl = 0, stop = 1e3;
+      const { p, d } = q; let v0 = p.v * q.v0, gap = 1e3, vl = 0, stop = 1e3, lead = null;
       const left = p.len - q.s; if (left < 60 && !(q.next?.p.on) && (d ? p.n0 : p.n1).out.length > 1) this.choose(q); else this.extend(q);
       if (q.next && q.bend < .8 && left < 22) v0 = min(v0, 4.2 + max(0, left - q.r) * .35); if (q.bp && q.bp.r > 3 && q.s < q.bp.r) v0 = min(v0, 5.2);
       if (this.wet) v0 *= .88;
-      for (const z of p.q[d]) if (z !== q && z.s >= q.s && abs(z.o - q.o) < (z.wide + q.wide) / 2 + .15 && (z.s > q.s || z.age > q.age)) { const g = z.s - q.s - (z.long + q.long) / 2; if (g < gap) { gap = g; vl = z.v; } }
+      const follow = (g, v, z) => { if (g < gap) { gap = g; vl = v; lead = z; } };
+      for (const z of p.q[d]) if (z !== q && z.s >= q.s && abs(z.o - q.o) < (z.wide + q.wide) / 2 + .15 && (z.s > q.s || z.age > q.age)) follow(z.s - q.s - (z.long + q.long) / 2, z.v, z);
       const halt = x => { if (x > -1.2 && x < stop && q.v * q.v < 11 * (x + 1.4)) stop = x; };
-      for (const { s, g } of p.stops[d]) if (g.shut) halt(s - q.long / 2 - q.s - .4);
+      const bars = this.bars(q), within = bars.reduce((m, b) => b.x < -1.2 ? max(m, b.out) : m, -1); // 過了停止線、車尾還沒離開鐵軌
+      // 關著的：停在停止線。已經過線的趕快開走；關好一陣子了才進來、還沒壓到鐵軌的，停在鐵軌前面
+      for (const b of bars) if (b.g.shut) { halt(b.x); if (b.g.down > 3 && b.near > -.8) halt(b.near); }
+      const flee = q.flee > t || bars.some(b => b.g.shut && b.near < 0); if (flee) v0 = max(v0, 8);
+      // 等號誌與讓車不能停在鐵軌上；平交道關了，擋在前面的也一起往前開
+      const wait = x => { if (!flee && x > within) halt(x); };
       let base = left, a = q;
       for (const l of q.plan) {
         if (base > 52) break;
-        for (const z of l.p.q[l.d]) if (z !== q && abs(z.o - l.o) < (z.wide + q.wide) / 2 + .15) { const g = base + z.s - (z.long + q.long) / 2; if (g < gap) { gap = g; vl = z.v; } }
-        for (const { s, g } of l.p.stops[l.d]) if (g.shut) halt(base + s - q.long / 2 - .4);
-        this.junction(q, a, l, base, t, halt, (g, v) => { if (g < gap) { gap = g; vl = v; } });
+        for (const z of l.p.q[l.d]) if (z !== q && abs(z.o - l.o) < (z.wide + q.wide) / 2 + .15) follow(base + z.s - (z.long + q.long) / 2, z.v, z);
+        this.junction(q, a, l, base, t, wait, follow);
         base += l.p.len; a = l;
       }
+      if (flee && lead && gap < 20) lead.flee = t + .6;
+      // 對面沒有位置就先不進平交道
+      const room = min(stop, gap + (!lead || lead.v < .5 && lead.wait > .5 ? 0 : lead.end ?? 1e3)); q.end = room;
+      for (const b of bars) if (room < b.out + 1.5) halt(b.x);
       if (stop < gap) { gap = stop; vl = 0; }
       const want = 1.7 + max(0, q.v * 1.15 + q.v * (q.v - vl) / 3.9); q.a = clamp(1.7 * (1 - (q.v / v0) ** 4 - (gap < 200 ? (want / max(gap + (stop === gap ? 1.7 : 0), .15)) ** 2 : 0)), -7, 1.7);
     }
@@ -737,18 +798,18 @@
       // 隔壁車道也要併進同一線：在前面的先走
       if (left < 34) for (const z of p.q[d]) {
         if (z === q || z.next?.p !== b.p || abs(z.no - b.o) > (z.wide + q.wide) / 2 + .15 || abs(z.o - a.o) < (z.wide + q.wide) / 2 + .15) continue;
-        const far = p.len - z.s; if (far < left - .01 || far < left + .01 && z.age > q.age) follow(max(.2, left - far - (z.long + q.long) / 2), z.v);
+        const far = p.len - z.s; if (far < left - .01 || far < left + .01 && z.age > q.age) follow(max(.2, left - far - (z.long + q.long) / 2), z.v, z);
       }
       if (n.out.length < 3) return;
       // 別的路也要匯進同一段：照離路口遠近排隊
       if (left < 34) for (const k of n.out) if (k.p !== p && k.p !== b.p) for (const z of k.p.q[1 - k.d]) {
         if (z.next?.p !== b.p || abs(z.no - b.o) > (z.wide + q.wide) / 2 + .15) continue;
-        const far = k.p.len - z.s; if (far < left - .01 && (z.v > 1 || far < n.r + 3)) follow(max(.2, left - far - (z.long + q.long) / 2), z.v);
+        const far = k.p.len - z.s; if (far < left - .01 && (z.v > 1 || far < n.r + 3)) follow(max(.2, left - far - (z.long + q.long) / 2), z.v, z);
       }
       // 前車從同一車道轉去別條路，車尾還沒離開分岔處
       if (left < 40) for (const k of n.out) if (k.p !== b.p && k.p !== p) for (const z of k.p.q[k.d]) {
         if (z === q || z.from !== p || z.s - z.long / 2 > (z.bp?.r || 2) || abs(z.was - a.o) > (z.wide + q.wide) / 2 + .15) continue;
-        follow(max(.2, left + z.s - (z.long + q.long) / 2), z.v);
+        follow(max(.2, left + z.s - (z.long + q.long) / 2), z.v, z);
       }
       if (!n.r) return;
       const e = n.out.find(x => x.p === p), x = left - n.r - .6 - (n.sig && !q.bike ? 3.4 : 0) - q.long / 2, o = d ? p.n1 : p.n0;

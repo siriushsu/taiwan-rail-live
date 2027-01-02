@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { repack } from './patch_ride_third_rail.mjs';
 
-const LEGS = ['tra-west-south-a/29', 'tra-west-south-a/30', 'tra-west-south-b/14', 'tra-west-south-b/15'];
+export const LEGS = ['tra-west-south-a/29', 'tra-west-south-a/30', 'tra-west-south-b/14', 'tra-west-south-b/15'];
 const TABLE = 'const schedules134={', READ = 'const sched134=t=>{const k=t.id+"/"+t.i;', OFF = 'if(globalThis.tainanGround?.legs.has(k))return;';
 const NAME = '["4220",0,"\\u81FA\\u5357","Tainan",', TYPE = 'globalThis.tainanGround?"surface":';
 

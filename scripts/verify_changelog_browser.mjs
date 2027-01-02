@@ -516,7 +516,10 @@ const widths = [360, 375, 414, 768];
 // 1/2：看板及月台轉乘、推估車型、下載平溪線與虎尾線編組 boardroute0101、trainmodels0101、drivefix0101。
 // 1/2：高雄地下段引道、CR381A 車身 khhramp0102、cr381a0102。
 // 1/2：汐止往北停 2A xizhi2a0102。
-const expectedHistoryCount = 1100;
+// 1/2：台鐵後站與天橋、往北停 2A、對向車間隔、平交道等 10 則（stationback0102～metroboard0102）。
+// 1/2：西部幹線速限、出發號誌與無電區 2 則（signs0102～usualred0102）。
+// 1/2：車外看得到開關門、車頭燈三段、雨刷 1 則（doors0102）。
+const expectedHistoryCount = 1113;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

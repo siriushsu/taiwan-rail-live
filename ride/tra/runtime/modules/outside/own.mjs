@@ -69,7 +69,7 @@ export async function createOwn({ T, model, run, low, touch, kit = null, wear = 
   const spray = createSpray(T, { mids, parts, low, touch, ...kit && { half: parts[0].width / 2, lid: parts[0].splash?.(mids[0], parts[0].lengthM), axles: gear.cars.flatMap((g, i) => g.units.flatMap(u => u.at.flatMap(({ z }) => (u.set.per.length > 1 ? [1, -1] : [0]).map(e => mids[i] - (parts[i].flip ? -z : z) - e * u.axle / 2)))) } }); root.add(spray.mesh);
 
   const up = new T.Vector3(0, 1, 0), a = new T.Vector3(), b = new T.Vector3(), x = new T.Vector3(), y = new T.Vector3(), z = new T.Vector3(), m = new T.Matrix4(), m2 = new T.Matrix4(), m3 = new T.Matrix4(), sc = new T.Vector3(), view = new T.Frustum(), ball = new T.Sphere();
-  let clock = 0, halo9 = .3, was = null; const col = new T.Color();
+  let clock = 0, halo9 = .3, far9 = 1, was = null; const col = new T.Color();
   // 軌道上一點的座標框：y 朝上、z 朝里程行進方向
   function basis(n, s, w, half, out) {
     const p = n.at(s + w * half), q = n.at(s - w * half); a.set(p.x, p.y, p.z); b.set(q.x, q.y, q.z);
@@ -102,7 +102,8 @@ export async function createOwn({ T, model, run, low, touch, kit = null, wear = 
     const dim = Math.max(st.night || 0, cave), glow = Math.max(dim, U.wet90.value * .2);
     const env = window.RideEnv, dusk = env?.state?.on && !env.state.manual ? clamp((env.look.N - .2) / .4) : st.night || 0, lit = Math.max(dusk, cave); // 窗光：天黑慢慢亮、天亮慢慢收，白天在露天不照
     form?.berth({ mids, s0, w, lit, cave, gate: st.gate, length: n.length });
-    glow9?.place(scene, n, s0, w, lit > .02 ? 2.8 * lit * lit : 0, dark.uniforms.k.value); white.opacity = .12 + .8 * glow; red.opacity = .2 + .6 * glow;
+    glow9?.place(scene, n, s0, w, lit > .02 ? 2.8 * lit * lit : 0, dark.uniforms.k.value); red.opacity = .2 + .6 * glow;
+    const level = window.DriveScene?.beam ?? 1; white.opacity = [0, .12 + .8 * glow, .4 + .6 * glow][level]; far9 = level > 1 ? 1.6 : 1; if (more) more.beam9.value = [0, 1, 1.5][level]; // 開列車的車燈：關、近光、遠光
     halo9 = .3 + .9 * glow; trim?.frame(performance.now() / 1000, lit);
     root.updateMatrixWorld(true);
   }
@@ -133,7 +134,7 @@ export async function createOwn({ T, model, run, low, touch, kit = null, wear = 
   function draw(cam, n, st, dt, along) {
     lod.update(cam); const seen = inView(cam), fine = train.meta.near.filter(i => a.setFromMatrixPosition(train.cars[i].object.matrix).distanceTo(cam.position) < FINE + parts[i].lengthM / 2);
     // 光暈往鏡頭挪一點才不會切進車頭，從側後方看就收掉
-    for (const o of lamps) { const M = train.cars[o.userData.i].object.matrix; o.position.copy(o.userData.at).applyMatrix4(M); x.subVectors(cam.position, o.position); const far = x.length(); x.divideScalar(far); y.setFromMatrixColumn(M, 2); const k = clamp((x.dot(y) + .1) / .6); o.position.addScaledVector(x, Math.min(.5, far * .1)); o.scale.setScalar(Math.max(.001, k * halo9 * (o.userData.i ? .7 : 1))); }
+    for (const o of lamps) { const M = train.cars[o.userData.i].object.matrix; o.position.copy(o.userData.at).applyMatrix4(M); x.subVectors(cam.position, o.position); const far = x.length(); x.divideScalar(far); y.setFromMatrixColumn(M, 2); const k = clamp((x.dot(y) + .1) / .6); o.position.addScaledVector(x, Math.min(.5, far * .1)); o.scale.setScalar(Math.max(.001, k * halo9 * (o.userData.i ? .7 : far9))); }
     if (cabin) { const live = cabin.frame(root, train.meta.near, train.cars.map(c => c.object), cam.position); U.open90.value.fill(0); for (const i of live) U.open90.value[i] = 1; if (glass) glass.mesh.visible = live.length > 0; form?.select([...new Set([...fine, ...live])], seen, live); } else form?.select(fine, seen, []);
     spray.frame(n, st, along, U, dt);
   }

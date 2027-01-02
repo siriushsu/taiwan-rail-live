@@ -72,6 +72,7 @@ const FAR = 300;             // 會停過頭這麼多公尺以上，就當作停
 const CRAWL = 8;             // 上手：時速幾公里以下，會停在範圍裡就不再叫人微調
 const LOOSE = 1, AGAIN = 0.55;   // 上手：會停短，差到車速走幾秒的距離才叫他鬆；鬆到剩幾秒的距離就叫他按回去
 const AGAIN_IN = 5;          // 幾秒內又要煞車，就不叫他放開
+const SINK = 0.1;            // 放著每秒會快這麼多公尺以上，才當成要一直踩著煞車的下坡
 const EASY_HILL = 27, CLIMB = 14;                          // 一直開：上得去的坡（‰）。開到別的系統，再陡的坡都當成這款車爬得動的，每 1 km/h/s 的起步加速抵幾‰
 const AHEAD = 1.5;                                         // 一直開：前面還沒鋪好的，至少留幾秒的路
 const KEEP = 0.8;                                          // 定速：差每秒幾公尺就用全力補
@@ -112,15 +113,23 @@ function createHint(vehicle, nb, tilt) {
   const least = (fits) => { let n = 0; while (n < nb && !fits(n)) n++; return n; };
 
   /** 回傳 { word, to, landing }：to 是該換到的段數。word：good fine later press ease soft（在停這一站）、keep harder enough（在減到某個速度）、null（還沒煞） */
-  function judge(snap, brake) {
+  function judge(snap, brake, a) {
     const { toStop: d, leg, safety, limit, phase, tolerance } = snap, n = Math.round(brake * nb), kmh = v * 3.6, firm = Math.round(0.65 * nb);
-    const { targetKind: kind, targetKmh, targetDist } = safety, legal = Math.min(safety.legalKmh, limit.now), over = kmh > Math.min(legal, safety.allowKmh ?? Infinity) + 0.5;
+    const { targetKind: kind, targetKmh, targetDist } = safety, legal = Math.min(safety.legalKmh, limit.now), lid = Math.min(legal, safety.allowKmh ?? Infinity);
+    // 現在就放開，軔鬆完之前還會再慢一截：夠慢到速限就不用再煞
+    const over = kmh > lid + 0.5 && !(n && reach(0, REACT, lid / 3.6) < (wait + 3) * v);
+    // 下坡放著每秒會快多少；hold：剛好撐得住的是第幾段
+    const sink = -(Math.min(tilt(m), tilt(m + v * (REACT + up))) + drag * (1 + (v / 12) ** 2)), hold = sink > SINK ? least((k) => k / nb * gain * rate(v) > 0.96 * sink) : 0;
     // 前面有要先慢下來的地方：哪一段剛好來得及，還要全程不碰到保安的線。比停車點還遠的（終點站後面的路線盡頭）不算
     const goal = kind && kind !== 'stop' && !(leg.stops && d > -tolerance && targetDist > d) && kmh > targetKmh + (safety.system === 'code' ? 0 : 1) ? targetKmh / 3.6 : null;
     const room = (k) => (k > 0.88 * nb ? targetDist : targetDist - (safety.system === 'code' ? goal * 0.5 + 1 : Math.max(goal * wait, rate(0) * wait * wait / (2 * nb / Math.max(1, k) - 2 / 0.9))));
-    let slow = goal === null ? 0 : Math.max(1, least((k) => reach(k, REACT, goal) <= room(k)));
+    const fit = goal === null ? 0 : least((k) => reach(k, REACT, goal) <= room(k)), ebb = n > 0 && goal !== null && !fit;
+    let slow = goal === null || ebb ? 0 : Math.max(1, fit);
     if (goal === 0 && !over && kmh < 0.75 * safety.guideKmh) slow = 0;                               // 前車還遠、已經慢很多了，不用一路煞到停
-    if (over) slow = Math.max(slow, safety.system === 'code' ? Math.ceil(nb / 2) : 2, least((k) => reach(k, 0, (legal - 1) / 3.6) < (wait + 3) * v));
+    if (over) {
+      const sharp = least((k) => reach(k, 0, (legal - 1) / 3.6) < (wait + 3) * v);
+      slow = Math.max(slow, safety.system === 'code' ? Math.ceil(nb / 2) : 2, kmh < lid + 5 ? Math.min(sharp, Math.ceil(nb / 2)) : sharp);   // 只快一點的，軔慢也不用拉到底
+    }
     const parks = leg.stops && d > -tolerance && phase === 'running' && v > 0.05, near = parks && d < (stopping ? 3 : 1.6) * reach(firm) + 30;
     stopping = near && (n ? stopping || goal === null : stopping && !(snap.input.power > 0));
     if (stopping && n && slow <= n) {
@@ -131,19 +140,27 @@ function createHint(vehicle, nb, tilt) {
       if (off <= SPOT * (was === 'good' ? 1.6 : 1)) return { word: 'good', to: n, landing: past };
       if (off <= (was === 'good' || was === 'fine' ? 1 : 0.8) * tolerance) return { word: 'fine', to: n, landing: past };
       // 寧可先煞重一點，等鬆一段剛好停得到的時候再鬆，不用來回換
-      const fit = Math.max(1, least((k) => k > 0 && at(k) <= mark));
-      if (past > 0) return { word: past > Math.max(0.04 * d, (v < 1.2 ? 1.3 : 0) * tolerance) ? 'press' : 'later', to: fit > n ? fit : 0, landing: past };
-      return at(1) < -Math.max(tolerance * 0.8, 1.5 * v) ? { word: 'ease', to: 0, landing: past } : { word: fit < n ? 'ease' : 'later', to: fit, landing: past };
+      const right = Math.max(1, least((k) => k > 0 && at(k) <= mark));
+      if (past > 0) return { word: past > Math.max(0.04 * d, (v < 1.2 ? 1.3 : 0) * tolerance) ? 'press' : 'later', to: right > n ? right : 0, landing: past };
+      return at(1) < -Math.max(tolerance * 0.8, 1.5 * v) ? { word: 'ease', to: 0, landing: past } : { word: right < n ? 'ease' : 'later', to: right, landing: past };
     }
     // 還沒煞：該拉到第幾段。0 是還不用煞：前面那個速限已經符合了，或拉一段都還會停短
-    if (!n) return { word: null, to: goal !== null || over ? slow : (near || kind === 'stop') && reach(1, REACT) > d - Math.max(tolerance, 1.5 * v) ? Math.max(1, least((k) => reach(k, REACT) <= d + 0.2 * tolerance)) : 0, landing: null };
-    const level = tilt(m) + drag * (1 + (v / 12) ** 2) < 0 && kmh > legal - 4;                   // 下坡：放開就會超過
-    return { word: slow > n ? (over || goal !== null && reach(n, 0, goal) > targetDist - goal ? 'harder' : 'keep') : !level && !(safety.brakeIn !== null && safety.brakeIn < AGAIN_IN) && (!slow || slow < n - 1) ? 'enough' : 'keep', to: slow, landing: null };
+    if (!n) {
+      const due = hold > 0 && kmh + 3.6 * sink * (REACT + up + 0.5) > legal, park = (near || kind === 'stop') && reach(1, REACT) > d - Math.max(tolerance, 1.5 * v) ? Math.max(1, least((k) => reach(k, REACT) <= d + 0.2 * tolerance)) : 0;
+      return { word: null, to: Math.max(goal !== null || over ? slow : park, due ? hold : 0), landing: null, sink, hill: due };
+    }
+    if (hold && !over && slow <= hold) {
+      // 長下坡：踩著剛好撐住坡度的那一段，太慢才少一段。全放掉的話，軔一鬆完就衝過頭
+      const slack = kmh < Math.max(legal - 8, 0.86 * legal), to = kmh < 0.6 * legal && a < 0 ? Math.min(hold, n) - 1 : slack ? hold - 1 : hold, soon = kmh + 3.6 * (sink - grip) * (REACT + up) > legal;
+      return { word: n > to && (slack || a < -0.03 || n > hold + 1) ? 'enough' : n < hold && soon && !slack ? 'harder' : 'keep', to, landing: null, sink };
+    }
+    const level = tilt(m) + drag * (1 + (v / 12) ** 2) < -0.02 && kmh > Math.max(legal - 4, 0.85 * legal);                   // 下坡：放開就會超過
+    return { word: slow > n ? (over || goal !== null && reach(n, 0, goal) > targetDist - goal ? 'harder' : 'keep') : ebb || !level && !(safety.brakeIn !== null && safety.brakeIn < AGAIN_IN) && (!slow || slow < n - 1) ? 'enough' : 'keep', to: slow, landing: null };
   }
   return (dt, st, snap, brake) => {
     feel(dt, st, brake);
     m = snap.m;
-    if ((age += dt) >= 0.1) { age = 0; hint = judge(snap, brake); }
+    if ((age += dt) >= 0.1) { age = 0; hint = judge(snap, brake, st.a); }
     return hint;
   };
 }
@@ -536,8 +553,8 @@ export function createTrip({ vehicle: car, run, lines, config = {}, controls, em
       toStop: g.stopB - s, due: { arr: leg.arr, dep: arrived ? legs[cur + 1]?.dep ?? null : started ? null : departure() },
       late: run.untimed ? null : lateness(), untimed: !!run.untimed, excused,
       limit: limits(safety.limit(m)), signals, signal: blocks.next(m),
-      // 擋在前面、要等它開通的那個；捷運與高鐵沒有燈，只看前車。路線盡頭不算
-      red: !roam && halt && halt.why !== 'end' && halt.m - m < (halt.wayside ? 400 : 60) ? { dist: halt.m - m, why: halt.why, who: halt.who, ...(halt.left && { left: halt.left }) } : null,
+      // 擋在前面、要等它開通的那個；捷運與高鐵沒有燈，只看前車。路線盡頭、平常就是紅燈的出發號誌不算
+      red: !roam && halt && halt.why !== 'end' && !halt.usual && halt.m - m < (halt.wayside ? 400 : 60) ? { dist: halt.m - m, why: halt.why, who: halt.who, ...(halt.left && { left: halt.left }) } : null,
       input: { ...input, ...(whistle > 0 && { horn: true }), ...(backing && { reverser: -1 }) }, backing, creeping, notch: { ...controls.notch },
       // 現在輪到司機做的那一件；guard：車長關門了、給號訊了；reply：這款車怎麼回應號訊
       act: todo(), guard, reply: work.reply ?? null,

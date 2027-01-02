@@ -1092,7 +1092,7 @@
         const ok = await Promise.race([off.stay.go, new Promise(r => setTimeout(r, 2e4))]);
         if (cur !== rec) return; if (!ok) { console.warn('[月台] 改成重新載入'); off.stay = null; load(); await new Promise(r => setTimeout(r, 200)); t0 = performance.now(); }
       }
-      while (!(w = world())?.RideSeat) { if (cur !== rec) return; if (performance.now() - t0 > 6e4 || w?.rideFailed) return lost(); await new Promise(r => setTimeout(r, 80)); }
+      while (!(w = world())?.RideSeat) { if (cur !== rec) return; if (!RideQuality.waiting(w, t0, 6e4) || w?.rideFailed) return lost(); await new Promise(r => setTimeout(r, 80)); }
       // 等場景的時候先把附近的班次備好
       const busy = setInterval(() => feed?.work(8), 40);
       try { if (w.RideSeat.me) Object.assign(w.RideSeat.me, { who, wear: look }); await w.RideSeat.ready; } catch { clearInterval(busy); return lost(); }

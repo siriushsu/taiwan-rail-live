@@ -6,6 +6,7 @@
 // 突變測試會全綠。每加一筆 op 就要在 EXPECT 補一筆,否則直接 FAIL。
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -939,10 +940,62 @@ for (const [id, E] of Object.entries(EXPECT)) {
   }
 }
 
-const html = readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const html = readFileSync(process.env.INDEX || path.join(ROOT, 'index.html'), 'utf8'); // INDEX=別版 index.html 可當對照
 console.log('\n[前端]');
 ok(/t\.dates\s*&&\s*t\.dates\[serviceDay\]/.test(html), 'prepFreqTimes() 有依 serviceDay 查 dates 覆蓋');
 ok(/if \(t\.dates[^\n]*\n\s*ln\._tt = \(day/.test(html), 'dates 覆蓋發生在挑 set 之前(不是算完才蓋)');
+
+// 站牌「接下來」跨 04:00 換日：真值＝把前後幾天的班表攤在同一條時間軸上，取往後兩小時；三條看板路徑都要一樣。時鐘釘死。
+console.log('\n[站牌跨日]');
+{
+  const fn = name => { const a = html.indexOf(`\nfunction ${name}(`); if (a < 0) return ''; const e = html.indexOf('\n}', a), line = html.slice(a + 1, html.indexOf('\n', a + 1)); return /\}\s*(\/\/.*)?$/.test(line) ? line : html.slice(a + 1, e + 2); };
+  const at = html.indexOf('  const key = st.name', html.indexOf('\nfunction renderFreqBoard(')), body = html.slice(at, html.indexOf('  const hasLive', at));
+  const clock = { ms: 0 }, state = { simSec: 0, clockAtNow: true, visible: new Set(['X']) };
+  const box = vm.createContext({ state, TW_DAYTYPE: DT, METRO_CORE_BOARD_WINDOW_SEC: 7200, freqContinuations: new WeakMap(), freqNextDays: new WeakMap(),
+    Date: class extends Date { constructor(...v) { v.length ? super(...v) : super(clock.ms); } static now() { return clock.ms; } },
+    isTrtcBoardLine: () => false, metroShiftSec: () => 0, tymcCrowdCars: () => null, freqSysIdOf: () => 'x' });
+  vm.runInContext(['taipeiServiceDayStr', 'evDayShift', 'prepFreqTimes', 'freqContinuation', 'freqThroughTrip', 'freqTermIndex', 'freqBoardTrips', 'klrtTripDirection', 'klrtBoardRoute', 'tymcKindOf',
+    'trtcOfficialStationName', 'trtcOfficialLegacyGroups', 'metroCoreLegacyGroupsForEntry'].map(fn).join('\n') + `\nfunction freqBoard(st, lines, isDeco) {${body}return groups;}`, box);
+  const flat = gs => [...gs].flatMap(g => [...g.rows].map(r => `${Math.round(r.dtm)}→${g.destName}${r.ci == null ? '' : '#' + r.ci}`)).sort().join(' ');
+  const check = (T, names, moments, label) => {
+    let n = 0, rows = 0, bad = [];
+    for (const [date, hm] of moments) {
+      const [h, m, s = 0] = hm.split(':').map(Number), sec = h * 3600 + m * 60 + s, now = Date.parse(`${date}T00:00:00Z`) / 1000 + sec;
+      clock.ms = (now - 28800) * 1000; state.simSec = sec;
+      const ln = { id: 'X', _sys: 'x', stations: names.map(name => ({ name })), times: T }, service = h < 4 ? addDay(date, -1) : date;
+      box.prepFreqTimes(ln, hm === '04:00:20' ? addDay(date, -1) : service); // 04:00:20 那一格：頁面還沒換日
+      const runs = [-2, -1, 0, 1, 2].flatMap(k => { const d = addDay(date, k), base = Date.parse(`${d}T00:00:00Z`) / 1000; return T.sets[siteSet(T, d)].map((tr, ci) => ({ d, tr, ci, base })); });
+      for (let si = 0; si < names.length; si++) {
+        const byDest = new Map();
+        for (const { d, tr, ci, base } of runs) {
+          const i = tr.findIndex((v, k) => k % 2 === 0 && v === si); if (i < 0 || i === tr.length - 2) continue;
+          const dtm = base + tr[i + 1] - now; if (dtm < -30 || dtm > 7200) continue;
+          // 04:00 切成兩天的同一班車：終點是後半段的終點
+          const rest = endSec(tr) === 100800 ? runs.filter(x => x.base === base + 86400 && x.tr[1] === 14400 && x.tr[0] === tr.at(-2) && Math.sign(x.tr[2] - x.tr[0]) === Math.sign(tr.at(-2) - tr.at(-4))) : [];
+          const dest = names[(rest.length === 1 ? rest[0].tr : tr).at(-2)];
+          (byDest.get(dest) || byDest.set(dest, []).get(dest)).push({ dtm, ci: d === ln._ttServiceDay ? ci : null });
+        }
+        const want = flat([...byDest].map(([destName, r]) => ({ destName, rows: r.sort((a, b) => a.dtm - b.dtm).slice(0, 2) })));
+        const st = ln.stations[si], got = [box.freqBoard(st, [ln], false), box.trtcOfficialLegacyGroups(st, [ln], false), box.metroCoreLegacyGroupsForEntry({ ln, li: 0, si })].map(flat);
+        n++; rows += want ? want.split(' ').length : 0;
+        if (got.some(g => g !== want)) bad.push(`${date} ${hm} ${names[si]}：應為 ${want || '沒有車'}，實際 ${got.find(g => g !== want) || '沒有車'}`);
+      }
+    }
+    ok(n > 0 && rows > 0 && !bad.length, `${label}：${n} 個站牌、${rows} 列都對${bad.length ? ` — 錯 ${bad.length}，例 ${bad[0].slice(0, 260)}` : ''}`);
+  };
+  const trtc = J('data/trtc_times.json').lines, hours = ['00:10', '01:30', '02:20', '03:10', '03:50', '04:00:20', '04:05', '05:20', '12:00', '22:40', '23:50'];
+  // 造一份特別班表日（週三）：平日再加清晨 4 點起的車，和開到隔天 4 點的車；隔天照平日
+  const BL = trtc.BL, day = BL.days[3], plain = BL.sets[day].filter(tr => tr[1] < 86400), move = (tr, by) => tr.map((v, i) => i % 2 ? v + by : v);
+  const T = { days: BL.days, holiday: BL.holiday, sets: { ...BL.sets, 特別: [...plain.filter(tr => tr[1] < 28800).map(tr => move(tr, -7200)).filter(tr => tr[1] >= 14400), ...plain, ...plain.filter(tr => tr[1] > 75600).map(tr => move(tr, 10800)).filter(tr => endSec(tr) < 100800)] }, dates: { '2027-03-10': '特別' } };
+  const names = J('data/trtc.json').lines.find(l => l.id === 'BL').stations.map(x => x.name);
+  check(T, names, ['2027-03-10', '2027-03-11', '2027-03-12'].flatMap(d => hours.map(h => [d, h])), '平日→特別班表日→平日（造的班表）');
+  check(BL, names, ['2027-03-13', '2027-03-15', '2027-03-16'].flatMap(d => hours.map(h => [d, h])), '一般的平日、假日');
+  for (const file of ['trtc', 'tymc', 'krtc', 'sanying', 'ntdlrt', 'ntalrt', 'tmrt']) for (const line of J(`data/${file}.json`).lines) {
+    const L = J(`data/${file}_times.json`).lines[line.id], dates = Object.keys(L?.dates || {}).sort();
+    if (!dates.length || line.loop) continue;
+    check(L, line.stations.map(x => x.name), [...new Set(dates.flatMap(d => [d, addDay(d, 1)]))].flatMap(d => hours.map(h => [d, h])), `${file} ${line.id} 官方例外日與隔天（${dates.join('、')}）`);
+  }
+}
 
 console.log(`\n${fail ? '✗' : '✓'} ${pass} 過 / ${fail} 失敗`);
 process.exit(fail ? 1 : 0);

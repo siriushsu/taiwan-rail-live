@@ -83,6 +83,7 @@
   B.wlog = /* @__PURE__ */ new Map();
   B.wall = (x1, t1, c, skip0) => {
     const r = wall0(x1, t1, c, skip0);
+    if (here && c.p && c.deck) seam(x1, t1, c, r);
     if (here && c.p) {
       here.fresh = true;
       const L = c.p.delta == null ? 0 : Math.round(lateralOf(frame(here.trip, x1), c.p.x, c.p.z));
@@ -373,6 +374,35 @@
       B.stats.innerCap = (B.stats.innerCap || 0) + 1;
     }
     return false;
+  }
+  // 兩股都在橋上、中間不立護牆時，間距比兩片橋面寬就會留一條看得到地面的縫，補一片橋面接起來。
+  // 車包逐股呼叫 wall，先左後右；高鐵的包有時跳過其中一側。同一里程先畫過的股道記在 here.row。
+  function seam(x1, t1, c, skipped) {
+    const { trip, edge } = here, f = frame(trip, x1), main = c.p.delta == null, L = main ? 0 : lateralOf(f, c.p.x, c.p.z), y = main ? 0 : c.p.y - f.y;
+    if (main && t1 < 0 || here.row?.x1 !== x1) here.row = { x1, decks: [] };
+    const { decks } = here.row;
+    let me = decks.at(-1);
+    if (me?.L !== L || me.right !== void 0) decks.push(me = { L, y });
+    me[t1 < 0 ? "left" : "right"] = skipped;
+    if (t1 < 0) return;
+    for (const it of decks) {
+      const d = it.L - L, far = Math.abs(d), dy = it.y - y, between = (x) => (x - L) * (it.L - x) > 0 && Math.min(Math.abs(x - L), Math.abs(it.L - x)) > 1;
+      if (far < 2 * edge + 0.02 || far > 9 || Math.abs(dy) > 1.75 || !(d > 0 ? me.right && it.left : me.left && it.right)) continue;
+      if (decks.some((q) => between(q.L)) || trip.style.neighbors(x1, { cs: f.cs, sn: f.sn, y: f.y }).some((n) => n.type?.kind !== 1 && between(lateralOf(f, n.x, n.z)))) continue;
+      // 高架站的月台橋面已經從這股鋪到隔壁
+      const mid = (L + it.L) / 2;
+      if (here.zones.some((z) => x1 >= z.s0 - 0.01 && x1 <= z.s1 - 1.99 && mid * z.K > 0 && Math.abs(mid) < outerAt(z, x1) + 0.35)) continue;
+      // 兩端各塞進橋面底下一點，間距逐段變化時才不會露出細縫。高低差半公尺以上的照低的那片鋪平，到高的那片側面再立起來
+      const e = edge * Math.sign(d), step = Math.abs(dy) > 0.5, low = Math.min(0, dy);
+      const a = [e, step ? low : 0], b = [d - e, step ? low : dy], [l, r] = d > 0 ? [a, b] : [b, a];
+      c.span(c.deck, l[0] - 0.1, l[1] - 0.41, r[0] + 0.1, r[1] - 0.41, "#a7a69e", 1163, 910);
+      c.span(c.dark, l[0], l[1] - 1.21, r[0], r[1] - 1.21, "#615f58");
+      if (step) c.span(c.deck, dy > 0 ? b[0] : a[0], low - 0.41, dy > 0 ? b[0] : a[0], low + Math.abs(dy) - 1.15, "#afa99e", 1250, 899);
+      // 洞內地板比橋面高約一掌，交界沒有立面會從底下看到外面。封板藏在洞內地板下，從橋上看得到、洞裡看不到
+      const top = c.hsr ? -0.27 : -0.32;
+      for (const [ahead, at] of [[3, -2.03], [-1, 0.03]]) if (!step && trip.kind(x1 + ahead) === 2) c.box.add(c.p, c.ang, d / 2, top - 0.2, at, far + 2 * edge, 0.4, 0.04, "#68635d");
+      B.stats.seam = (B.stats.seam || 0) + 1;
+    }
   }
   function tracksAt(trip, s, f) {
     const r = [{ L: 0, main: true }];

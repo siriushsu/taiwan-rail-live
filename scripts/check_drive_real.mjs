@@ -70,6 +70,23 @@ const only = args.filter((x) => /,/.test(x));
 for (const [dirId, car, a, b] of (only.length ? only : file ? [] : ['tra-yilan-a,emu500,0,4', 'tra-yilan-b,emu3000,10,14', 'tra-mountain-a,emu800,0,4', 'tra-west-south-a,e200,0,4', 'tra-jiji-a,dt668,0,2', 'mrt-BL-a,c321,2,6', 'mrt-BR-a,val256,2,6', 'thsr-main-a,700t,1,3',
   'krtc-C-a,citadis,0,4', 'tymc-A-a,airportlocal,2,5', 'tmrt-TG-a,taichung,2,5', 'afr-main-1-a,dl38,0,2']).map((x) => x.split(','))) await once(`${dirId} ${car}`, dirId, byId(car), { from: +a, to: +b });
 
+// 單閥煞著車頭還給電門：標準與實車都要提醒，鬆開就不再說
+for (const assist of only.length || file ? [] : ['standard', 'real']) {
+  const vehicle = byId('e500'), p = newcomer(vehicle, 'open'), advice = createAdvice({ simple: false, push: 'down', opens: 'open' });
+  let moving = 0, both = 0, late = 0, told = 0, stray = 0;
+  await ride('tra-west-south-a', vehicle, { from: 0, to: 1, assist, watch(snap, input, lines) {
+    p.watch(snap, input, lines);
+    moving += snap.v > 1 ? DT : 0;
+    input.independent = moving > 5 && moving < 25 ? 1 : 0;
+    both = input.independent && input.power > 0 && !(input.brake > 0) ? both + DT : 0;
+    const said = advice(snap, true)?.[0] === 'tip.indep';
+    told += said && both ? 1 : 0; late += both > 4 && !said ? 1 : 0; stray += said && moving > 28 ? 1 : 0;
+  } });
+  const bad = !told || late * DT > 1 || stray;
+  failed += bad ? 1 : 0;
+  console.log(`${bad ? '✗' : '✓'} ${assist === 'real' ? '實車' : '標準'}：單閥沒鬆就加速，有提醒 ${(told * DT).toFixed(0)} 秒、漏講 ${(late * DT).toFixed(1)} 秒、鬆開後多講 ${(stray * DT).toFixed(1)} 秒`);
+}
+
 if (file) {
   const replay = JSON.parse(fs.readFileSync(file)), read = globalThis.fetch;
   globalThis.fetch = async (url) => { const date = /delay-replay\?date=(.*)$/.exec(url)?.[1]; return !date ? read(url) : { ok: date === replay.day, status: date === replay.day ? 200 : 404, json: async () => replay }; };

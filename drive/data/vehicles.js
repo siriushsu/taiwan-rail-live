@@ -106,7 +106,7 @@ function consistOf(row, coachId, count, isDefault) {
     freight: !!c.freight,
     vmaxKmh: Math.min(row.locoVmax, c.vmaxKmh),
     accelKmhs: round(Math.max(0.3, Math.min(row.accelCap, accel))),
-    ...(c.alone && { slack: 0.008 }),
+    ...(c.alone && { slack: 0.004, stiff: 2500, damp: 35 }),
   }
 }
 
@@ -637,6 +637,6 @@ export function withConsist(v, consistId, lineId = '') {
   const own = /^tsc-/.test(lineId) && v.system === 'tsc' ? consistsFor(v, lineId) : null
   const c = own ? own.find((x) => x.id === consistId) ?? own[0] : v.consist?.find((x) => x.id === consistId)
   if (!c) return v
-  const { cars, massT, lengthM, vmaxKmh, accelKmhs, freight, slack } = c
-  return { ...v, cars, massT, lengthM, vmaxKmh, accelKmhs, consistId, freight, ...(slack && { respond: { ...v.respond, slack } }) }
+  const { cars, massT, lengthM, vmaxKmh, accelKmhs, freight, slack, stiff, damp } = c
+  return { ...v, cars, massT, lengthM, vmaxKmh, accelKmhs, consistId, freight, ...(slack && { respond: { ...v.respond, slack, stiff, damp } }) }
 }

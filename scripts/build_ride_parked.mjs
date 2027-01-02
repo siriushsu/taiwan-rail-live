@@ -32,9 +32,10 @@ const KNOWN = [
   {st: '潮州基地', at: [-2231, -41], cars: ['e200*', 'e200*', 'e200*<', 'e200*', 'e1000*', 'e1000*<']},
   {st: '潮州基地', at: [-1986, -46], till: -1932, cars: ['e1000*', 'e1000*', 'e200*<', 'e200*', 'e200*']},   // till：再過去有一棟跨在股道上的廠房
   {st: '大肚', at: [71, -9], cars: ['emu400', 'emu400-p', 'emu400-m', 'emu400<']},   // EMU405，等修復
+  {st: '瑞芳', way: '1316259141', apart: 3.4, at: [70, -12], cars: ['f35', 'f35', 'f35', 'f35<', 'f35']},   // 第一月台外側 1A（機迴線），平常停著平車。way：指定股道，有好幾截時取離 at 最近的；apart：這一股改用的 APART
 ];
 // 其他站隨機停的車。odds 是抽到的機會，wire 是要有電車線；fill 是貨車，在 '+' 的位置重複到股道停滿，最多 most 節
-const LENGTH = lengths(ROOT);
+const LENGTH = lengths(ROOT), CLOSER = new Map(KNOWN.filter(k => k.apart).map(k => [k.way, k.apart]));
 const POOL = [
   {odds: 8, cars: ['r200']}, {odds: 5, cars: ['r200', 'r200<']}, {odds: 6, cars: ['e500'], wire: true}, {odds: 3, cars: ['e500', 'e500<'], wire: true}, {odds: 5, cars: ['e200'], wire: true}, {odds: 3, cars: ['e200', 'e200'], wire: true}, {odds: 3, cars: ['e1000'], wire: true},
   {odds: 4, cars: ['r180']}, {odds: 4, cars: ['r100']}, {odds: 3, cars: ['r150', 'r100<']}, {odds: 4, cars: ['r20']}, {odds: 4, cars: ['dhl100']}, {odds: 2, cars: ['dhl100', 'r20<']},
@@ -64,7 +65,7 @@ async function scan(lines) {
         for (const d of rails) {
           if (Math.abs(d) < 4.4 || Math.abs(d) > WIDE) continue; const at = [o[0] + c.x + d * c.cs, o[1] - (c.z - d * c.sn)]; let best = null, near = 1.6;
           for (const w of idle) { const m = w.xy[w.xy.length >> 1]; if (Math.hypot(m[0] - at[0], m[1] - at[1]) > w.d.at(-1) / 2 + 60) continue; for (let k = 1; k < w.xy.length; k++) { const v = seg(at, w.xy[k - 1], w.xy[k]); if (v < near) { near = v; best = w.id; } } }
-          if (!best) continue; const clear = Math.min(Math.abs(d), ...rails.map(r => Math.abs(r - d)).filter(v => v > .35)) >= APART && !road.some(q => Math.hypot(q[0] - at[0], q[1] - at[1]) < 14);
+          if (!best) continue; const clear = Math.min(Math.abs(d), ...rails.map(r => Math.abs(r - d)).filter(v => v > .35)) >= (CLOSER.get(best) ?? APART) && !road.some(q => Math.hypot(q[0] - at[0], q[1] - at[1]) < 14);
           if (!ways.has(best)) ways.set(best, []); if (ways.get(best).at(-1)?.s !== s) ways.get(best).push({s, d, at, clear});   // 兩段側線首尾相疊的里程只取一點
         }
       }
@@ -98,7 +99,7 @@ function cut(rows, long) {
 }
 const sites = [], taken = new Set(), short = [];
 for (const k of KNOWN) {
-  const need = total(k.cars), r = [...(by.get(k.st) || new Map()).values()].filter(r => !taken.has(r.way)).map(r => ({r, off: Math.abs(r.rows[r.rows.length >> 1][0] - k.at[0]) / 4 + Math.abs(r.rows[r.rows.length >> 1][1] - k.at[1]) + Math.max(0, need - r.full.length * 5 + 5) * 3 + (r.both ? 0 : 40)})).sort((a, b) => a.off - b.off)[0]?.r;
+  const need = total(k.cars), r = (k.way ? found.filter(r => r.way === k.way && r.st === k.st && /-a$/.test(r.line)).map(shared) : [...(by.get(k.st) || new Map()).values()]).filter(r => !taken.has(r.way)).map(r => ({r, off: Math.abs(r.rows[r.rows.length >> 1][0] - k.at[0]) / 4 + Math.abs(r.rows[r.rows.length >> 1][1] - k.at[1]) + Math.max(0, need - r.full.length * 5 + 5) * 3 + (r.both ? 0 : 40)})).sort((a, b) => a.off - b.off)[0]?.r;
   if (!r) { short.push(k.st); continue; } taken.add(r.way); const free = l => l.filter(p => !k.till || p[0] <= k.till), c = cut(free(r.rows).length * 5 - 5 >= need ? free(r.rows) : free(r.full), need + 4); while (total(k.cars) > c.long) k.cars.pop(); sites.push({id: k.st + r.way, st: k.st, ...c, cars: k.cars});
 }
 for (const [st, ways] of by) {

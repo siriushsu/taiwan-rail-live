@@ -10,14 +10,14 @@ const slew = (x, to, up, down) => (to > x ? Math.min(to, x + up) : Math.max(to, 
 const adhesionAt = (v) => 0.161 + 7.5 / (44 + 3.6 * v); // 乾軌黏著係數，越快越低
 
 // rot 轉動慣量比　driven 動輪載重比　payload 滿載乘客重／空車重　grip 黏著倍率
-// drag 行車阻力 [固定, 隨車速, 車頭風阻, 每 20 公尺風阻]　slack 車鉤單邊間隙
+// drag 行車阻力 [固定, 隨車速, 車頭風阻, 每 20 公尺風阻]　slack 車鉤單邊間隙　stiff、damp 車鉤有多硬、吸掉多少衝擊（鏈條車鉤沒有彈簧，不會拉長也不太彈回來）
 // closeS 給電門到接觸器合上、fluxS 合上到有力（磁通或勵磁起來）、jerk 出力爬升的衝動上限 m/s³
 // upS／cutS 牽引由無到滿、由滿到無的秒數　boost／eff 起步力與功率倍率
 // waitS 拉煞車到軔缸開始進氣　fade 電軔由滿到無的車速 km/h　bite 低速時閘瓦變緊的比例　amps 滿載電流
 // airOnly 軔機把手只用氣軔，電軔要靠定速把手減速才有
 const BASE = {
   drive: 'electric', rot: 0.08, driven: 0.5, payload: 0.25, grip: 1,
-  drag: [0.0125, 0.0004, 0.0036, 0.001], slack: 0.012,
+  drag: [0.0125, 0.0004, 0.0036, 0.001], slack: 0.012, stiff: 250, damp: 9,
   closeS: 0.2, fluxS: 0.2, jerk: 0.8, upS: 1, cutS: 0.6, boost: 1, eff: 1, waitS: 0.2, fade: [9, 3], bite: 0.12, amps: 300,
 };
 const KIND = {
@@ -206,6 +206,8 @@ export function createTrain(vehicle, { load = 0.4, pushing = false } = {}) {
   p.start = loco ? loco.tractiveKN * units * K.boost : p.inertia * accel + p.resist(4);
   // 乾軌上只有連桿式蒸汽機車全開會空轉，半開拉得住
   const dryLimit = K.drive === 'steam' ? (p.geared ? 1.6 : 1.04) * p.start : Math.max(drivenT * G * adhesionAt(0) * K.grip, 1.1 * p.start);
+  // 糖鐵限速 10～15 又幾乎沒有坡，空的小客車很輕，照機車的牽引力全出一下就超過。起步不快過車種表的加速度；甘蔗車夠重，碰不到這個上限
+  if (loco && vehicle.system === 'tsc') p.start = Math.min(p.start, p.inertia * accel + p.resist(4));
   const gripAt = (v) => dryLimit * adhesionAt(v) / adhesionAt(0);
   if (vehicle.accelStages) fitStages(p, vehicle.accelStages);
   const wheelMass = drivenT * K.rot;
@@ -337,7 +339,7 @@ export function createTrain(vehicle, { load = 0.4, pushing = false } = {}) {
       const stretch = gap[i] > K.slack ? gap[i] - K.slack : gap[i] < -K.slack ? gap[i] + K.slack : 0;
       const dv = vel[i] - vel[i + 1], pair = inertia[i] * inertia[i + 1] / (inertia[i] + inertia[i + 1]);
       if (stretch && !link[i]) state.coupler.jolt = Math.max(state.coupler.jolt, Math.abs(dv) * 4 / (4 + i));
-      const f = pair * (250 * stretch + 9 * dv);
+      const f = pair * (K.stiff * stretch + K.damp * dv);
       link[i] = stretch > 0 ? Math.max(1e-6, f) : stretch < 0 ? Math.min(-1e-6, f) : 0;
     }
 

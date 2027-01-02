@@ -7,6 +7,7 @@ void main(){
  int i=int(car+.5);mat4 p=modelMatrix*pose[i];vec3 at=spot.xyz*step9;own137=at;mid9=leaf.x*step9;flag136=vec3(car,0.,0.);
  bool on=open137>.002&&at.x*side137[i]>0.&&slide9(leaf.x*step9,i).z<0.;
  move9=move137*slide9(at.z,i).x;at.z+=move9;look90=transpose(mat3(p))*(cameraPosition-(p*vec4(at,1.)).xyz);
+ on=on&&look90.x*at.x>0.; // 從另一側看不到這邊的門洞
  gl_Position=on?projectionMatrix*viewPose137[i]*vec4(at,1.):vec4(2.,2.,2.,1.);
 }`,
   f: `#define KIT137
@@ -50,9 +51,9 @@ export function hangDoors(T, form, parts, plan, { real = false } = {}) {
     const P = [], D = [], F = [], s = data.step, x = k.leaf.x - .05; for (const z of k.doors) for (const e of [-1, 1]) { const o = P.length / 4; for (const [a, y] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { P.push(e * x / s, (y ? k.doorY[1] : k.leaf.foot) / s, (z + a * (k.dw / 2 + .03)) / s, 0); D.push(z / s, 0); } F.push(o, o + 1, o + 2, o, o + 2, o + 3); }
     const g = new T.InstancedBufferGeometry(), at = new T.InstancedBufferAttribute(new Float32Array(cars.length), 1), spot = new T.Float32BufferAttribute(P, 4); at.setUsage(T.DynamicDrawUsage); g.setAttribute('position', spot); g.setAttribute('spot', spot); g.setAttribute('leaf', new T.Float32BufferAttribute(D, 2)); g.setAttribute('car', at); g.setIndex(F); g.instanceCount = 0;
     const m = new T.Mesh(g, gap); m.name = '門洞 ' + name; m.frustumCulled = false; m.onBeforeRender = form.ready; m.visible = false; form.root.add(m); const it = { cars, at, hole: true, lod: 9, meshes: [m] }; items.push(it); gaps.push(it); }
-  form.stale(); let on = false;
+  gap.visible = real; form.stale(); let on = false;
   return { u, get now() { return u.open137.value; },
     // 平常用原本的材質，挪門或開門才換上
-    wear() { const next = real || u.open137.value > 0 || u.move137.value > 0; if (next === on) return; on = next; was.forEach((l, i) => l.forEach((m, j) => { items[i].meshes[j].material = on ? j ? glass : solid : m; })); },
+    wear(go) { const next = real || go || u.open137.value > 0 || u.move137.value > 0; if (next === on) return; on = gap.visible = next; was.forEach((l, i) => l.forEach((m, j) => { items[i].meshes[j].material = on ? j ? glass : solid : m; })); },
     dispose() { on = true; u.open137.value = u.move137.value = 0; was.forEach((l, i) => l.forEach((m, j) => { items[i].meshes[j].material = m; })); for (const it of gaps) { items.splice(items.indexOf(it), 1); it.meshes[0].removeFromParent(); it.meshes[0].geometry.dispose(); } form.stale(); solid.dispose(); glass?.dispose(); gap.dispose(); map.dispose(); } };
 }

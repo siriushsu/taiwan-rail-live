@@ -37,6 +37,7 @@ const BEFORE = { home: 50, block: 50, start: 5, junction: 5, end: 0, authority: 
 const ALLOW = 0.9, GUIDE = 0.65, SPARE = 1.5;              // 允許曲線、建議曲線各用幾成常用煞車；建議再提早幾秒給人反應
 const HELP_ON = 0.75, HELP_OFF = 0.3;                      // 輕鬆輔助要用到幾成才開始煞、降到幾成放掉
 const PARK_AT = 0.3, SELF = 0.2, PARK_CUE = { hsr: 0.72 }, CUE = 0.67, SQUEEZE = 0.7;   // 輕鬆會自己停進車站：沒按煞車的照停車點前幾公尺算時機、停下來再短幾公尺，請玩家煞車的時機抓幾成常用煞車（沒寫的 CUE）、煞車加滿要幾秒
+const DOWNHILL = 0.05;                                     // 輕鬆：下坡放著每秒會快這麼多公尺以上，先用煞車抵掉坡度
 const SPOTS = [0.1, 0.3, 0.5, 0.7, 0.9];                  // 從車頭往後幾成車長
 const LAND = { v: 0.87, d: 1 };                            // 停進車站的最後一公尺：先煞到這個速度，再輕輕收到停（減速度約 0.38）
 // 上手（own）：按住煞車就是固定的減速度（上下坡車子自己補），停在哪由玩家決定
@@ -52,7 +53,14 @@ const IDLE = { atp: 90, atc: 60 }, ANSWER = 5;             // 警醒：幾秒沒
 const WHISTLE = { atp: 600, none: 150 };                   // 鳴笛標離平交道多遠。台鐵 600 出處：軌道標誌規則；林鐵慢，縮短
 const DEAD = { half: 11, board: 22.5, ready: 200, bow: 15 };   // 切、復標離中性區間 22.5，預標再往前 200，出處：軌道標誌規則；bow 集電弓離車頭
 const CRAWL = 15;                                          // 停在無電區裡的人，救援最快推到時速幾公里
-const NEUTRAL = { after: 1625, every: 20000, leg: 3200 };   // 中性區間的位置沒有公開資料
+const NEUTRAL = { after: 1625, every: 20000, leg: 3200 };   // 中性區間的位置沒有公開資料，照變電所的間隔排
+// 現場知道有的（路線熟悉者整理，2027-01-02）：線 → [站, 從那一站往南幾公尺]。只知道在站的哪一邊、隔一小段，公尺數是挑的，避開月台與平交道的鳴笛標
+const KNOWN = {
+  'tra-west-north': [['桃園', -1110], ['內壢', -1229], ['北新竹', -1200]],
+  'tra-mountain': [['豐原', -750]],
+  'tra-west-south': [['彰化', 900], ['鼓山', 1128]],
+  'tra-pingtung': [['九曲堂', -800], ['竹田', 900]],
+};
 
 const pick = (table, id) => table.find(([re]) => re.test(id));
 
@@ -76,13 +84,16 @@ function dutiesOf(track, whistle, wired) {
     // 兩個方向是同一個地方，一律照 a 向的站序排
     const sign = /-b(-|$)/.test(track.id) ? -1 : 1, at = track.stations.map((s) => s.m * sign);
     if (sign < 0) at.reverse();
+    const known = (KNOWN[track.id.match(/^(.+)-[ab](?=-|$)/)?.[1]] ?? []).map(([name, d]) => sign * track.stations.find((s) => s.name === name).m + d), mids = [...known];
     let next = -Infinity;
     at.forEach((m, i) => {
       if (m < next || !(at[i + 1] - m >= NEUTRAL.leg)) return;
-      const mid = sign * (m + NEUTRAL.after), edge = DEAD.half + DEAD.board;
-      list.push({ kind: 'neutral', from: mid - edge, to: mid + edge, mid, name: null });
+      const mid = m + NEUTRAL.after;
+      if (!known.some((k) => Math.abs(k - mid) < NEUTRAL.every / 2)) mids.push(mid);   // 知道的旁邊就不再排一個
       next = m + NEUTRAL.every;
     });
+    const edge = DEAD.half + DEAD.board;
+    for (const m of mids) list.push({ kind: 'neutral', from: sign * m - edge, to: sign * m + edge, mid: sign * m, name: null });
   }
   return list.sort((a, b) => a.from - b.from);
 }
@@ -426,7 +437,9 @@ export function createSafety({ vehicle, track, assist = 'standard', emit = () =>
       if (docking || taming || helping || slope > 0.08 && kmh > bar - 0.3) cut = true;   // 上坡一直按著前進，開到速限就停在那個速度
     }
     if (easy) {
-      let need = kmh > lid && !roam ? (kmh - lid) / 3 : 0;
+      // 下坡先把坡度抵掉，不然會一直停在比速限快一點的地方
+      const fall = -tilt(m) - Math.abs(snap.forces?.resist ?? 0) / vehicle.massT, lean = fall > DOWNHILL ? Math.max(0, Math.min(1, kmh - lid + 1)) * fall / rate(v) : 0;
+      let need = roam ? 0 : Math.max(0, kmh - lid) / 3 + lean;
       if (roam && kmh > cap) cut = true;                    // 極速到了就不再出力，下坡照樣越跑越快
       const pressed = !!input.park;
       if (!docking || !played || roam) { played = pressed || !!input.braked && !roam; aimed = played ? input.aim || 0 : 0; }   // 開始停了就照第一下算

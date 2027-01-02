@@ -1,8 +1,8 @@
 // node scripts/check_ride_crossovers.mjs [方向前綴] [--part 1/6] [--out 資料夾]
-// 實建車窗路段，從 Three.js 的 rail 頂點核對兩條鋼軌。包含岔尖、剪式另一臂與袋形軌中段。
+// 實建車窗路段，從 Three.js 的 rail 頂點核對兩條鋼軌。包含岔尖、剪式另一臂、袋形軌中段；橘線另查大橋頭外的 Y 形岔。
 import fs from 'node:fs';
 import path from 'node:path';
-import { open, journey, trio, data, dirIds, vehiclesForLine, value } from './check_drive_platforms.mjs';
+import { open, journey, trio, data, dirIds, vehiclesForLine, value, put } from './check_drive_platforms.mjs';
 import { vertices } from './lib/ride_rail_vertices.mjs';
 
 const out = value('--out');
@@ -151,4 +151,74 @@ for (const id of dirIds.filter(id => /^(mrt|krtc|ntalrt|ntdlrt|tymc|tmrt|sanying
   const faults = stats.filter(r => r.missing.length || r.bad.length);
   console.log(id, stats.length, '個方向及車種案例', faults.length ? faults.map(r => [r.way, r.missing.length, r.bad.length]) : '通過');
   if (faults.length) process.exitCode = 1;
+}
+
+// Y 形岔（大橋頭外往蘆洲、往迴龍）：另一支的兩條鋼軌從岔尖一路畫到洞裡，越離越遠；兩支的列車都不撞到牆、柱、端牆，兩側的洞壁貼著各自那一支。
+const ENVELOPE = [-1.5, 0, 1.5].flatMap(x => [.9, 2, 3.5].map(y => [x, y]));
+function solids(list, rows) {
+  const cells = new Map(), box = [Math.min(...rows.map(r => r.x)) - 45, Math.max(...rows.map(r => r.x)) + 45, Math.min(...rows.map(r => r.z)) - 45, Math.max(...rows.map(r => r.z)) + 45];
+  for (const sec of list.filter(o => o.name === 'section' && o.visible)) {
+    sec.updateMatrixWorld(true);
+    sec.traverseVisible(o => {
+      if (!o.isMesh || o.name === 'rail' || o.name === 'slab') return;
+      const V = o.geometry.attributes.position, I = o.geometry.index, count = I?.count ?? V.count;
+      for (let k = 0; k < (o.isInstancedMesh ? o.count : 1); k++) {
+        const own = o.isInstancedMesh ? [...Array(V.count).keys()].map(i => put(o.instanceMatrix.array.subarray(k * 16, k * 16 + 16), V.getX(i), V.getY(i), V.getZ(i))) : null;
+        const at = i => own ? put(o.matrixWorld.elements, ...own[i]) : put(o.matrixWorld.elements, V.getX(i), V.getY(i), V.getZ(i));
+        if (own && (own[0][0] < box[0] || own[0][0] > box[1] || own[0][2] < box[2] || own[0][2] > box[3])) continue;
+        for (let i = 0; i + 2 < count; i += 3) {
+          const T = [0, 1, 2].map(j => at(I ? I.getX(i + j) : i + j)), x = T.map(v => v[0]), z = T.map(v => v[2]);
+          if (Math.max(...x) < box[0] || Math.min(...x) > box[1] || Math.max(...z) < box[2] || Math.min(...z) > box[3]) continue;
+          for (let a = Math.floor(Math.min(...x) / 4); a <= Math.floor(Math.max(...x) / 4); a++) for (let b = Math.floor(Math.min(...z) / 4); b <= Math.floor(Math.max(...z) / 4); b++) {
+            const key = a + ',' + b; (cells.get(key) || cells.set(key, []).get(key)).push(T);
+          }
+        }
+      }
+    });
+  }
+  // 從 a 到 b 第一個碰到的面離 a 多遠；沒碰到是無限遠
+  return (a, b) => {
+    const D = b.map((v, i) => v - a[i]), L = Math.hypot(...D), seen = new Set(); let best = Infinity;
+    for (let n = 0, m = Math.ceil(L); n <= m; n++) seen.add(Math.floor((a[0] + D[0] * n / m) / 4) + ',' + Math.floor((a[2] + D[2] * n / m) / 4));
+    for (const key of seen) for (const [A, B, C] of cells.get(key) || []) {
+      const e = B.map((v, i) => v - A[i]), f = C.map((v, i) => v - A[i]), h = [D[1] * f[2] - D[2] * f[1], D[2] * f[0] - D[0] * f[2], D[0] * f[1] - D[1] * f[0]], det = e[0] * h[0] + e[1] * h[1] + e[2] * h[2];
+      if (Math.abs(det) < 1e-9) continue;
+      const s = a.map((v, i) => v - A[i]), u = (s[0] * h[0] + s[1] * h[1] + s[2] * h[2]) / det; if (u < 0 || u > 1) continue;
+      const q = [s[1] * e[2] - s[2] * e[1], s[2] * e[0] - s[0] * e[2], s[0] * e[1] - s[1] * e[0]], v = (D[0] * q[0] + D[1] * q[1] + D[2] * q[2]) / det; if (v < 0 || u + v > 1) continue;
+      const t = (f[0] * q[0] + f[1] * q[1] + f[2] * q[2]) / det; if (t > 1e-6 && t <= 1) best = Math.min(best, t * L);
+    }
+    return best;
+  };
+}
+for (const id of dirIds.filter(id => /^mrt-O_/.test(id))) for (const mode of ['drive', 'ride']) {
+  const v = trio(id)[0].v, last = data(id).legs.length - 1;
+  const p = mode === 'ride' ? open('?line=' + id + '&stop=0&unit=' + v.rideUnit, null) : (await journey([{ dirId: id, first: 0, last }], v)).page;
+  const api = p.w.RideCrossovers, f = api.forks[id], st = p.w.catalog.find(q => q.id === id).stations, i = f ? st.findIndex((q, k) => q.s < f.at && st[k + 1]?.s > f.at) : -1;
+  if (i < 0) throw Error(id + ' 沒有大橋頭外的岔');
+  const t = p.trip(i), rows = [], original = api.draw, bad = [], far = f.at + f.step * (f.off.length - 1);
+  api.draw = (trip, section) => { original(trip, section); if (trip === t) rows.push(...section); };
+  const { list, draw } = await p.build(t, { rails: true });
+  draw(Math.round(f.at + far) / 2 - t.a.s); api.draw = original;
+  const out = Math.sign(f.step), own = new Map(rows.map(r => [r.s, r])), path = [...own.values()].filter(r => (t.a.s + r.s - f.at) * out >= -12 && (far - t.a.s - r.s) * out >= 0).sort((a, b) => (a.s - b.s) * out);
+  const hall = p.w.RideBore.plan(t).list.find(z => z.type === 'hall' && z.a < path[20].s && z.b > path[20].s), rail = vertices(list), hit = solids(list, path);
+  const inBox = s => hall && s >= hall.a && s <= hall.b, end = out > 0 ? hall?.b : hall?.a, seen = s => (end + out * 22 - s) * out >= 0;
+  const fork = path.map(r => ({ r, n: r.next.find(n => n.path === 'fork') })).filter(x => x.n && seen(x.r.s)), pose = (q, x, y) => [q.x + x * q.cs, q.y + y, q.z - x * q.sn];
+  if (!hall || Math.abs(hall.b - hall.a - 125) > 4) bad.push('箱涵長度不對');
+  if (!(Math.abs(fork[0]?.n.delta) < .15) || !(Math.abs(fork.at(-1)?.n.delta) > 12)) bad.push('沒有從本股分到另一個洞');
+  fork.forEach(({ n, r }, k) => {
+    if (k && Math.abs(r.s - fork[k - 1].r.s) !== 2) bad.push(r.s + ' 另一支中斷');
+    if (k && !(Math.abs(n.delta) > Math.abs(fork[k - 1].n.delta))) bad.push(r.s + ' 沒有越離越遠');
+    for (const g of [-.7175, .7175]) if (!(rail(...pose(n, g, .002)) < .012)) bad.push(r.s + ' 另一支缺鋼軌');
+  });
+  for (const [name, line] of [['本股', path.filter(r => seen(r.s))], ['另一支', fork.map(x => x.n)]]) line.forEach((q, k) => {
+    const next = line[k + 1];
+    for (const [x, y] of next ? ENVELOPE : []) if (hit(pose(q, x, y), pose(next, x, y)) < Infinity) bad.push(`${q.s} ${name}被牆擋住`);
+    // 洞壁要在列車外面、而且就在旁邊；箱涵裡只有外側是牆。兩格之間量，避開網格的接縫
+    for (const side of next ? [-1, 1] : []) {
+      const at = x => { const a = pose(q, x, 2), b = pose(next, x, 2); return a.map((v, i) => v + .37 * (b[i] - v)); }, d = hit(at(0), at(side * 6)), outer = inBox(q.s) ? Math.sign(name === '本股' ? -f.off.at(-1) : f.off.at(-1)) === side : true;
+      if (d < 1.9 || (outer && d > 3.3 && Math.abs(q.s - end) > 2)) bad.push(`${q.s} ${name}${side > 0 ? '右' : '左'}牆 ${d.toFixed(2)} m`);
+    }
+  });
+  console.log(id, mode, t.a.name + '－' + t.b.name, `岔 ${fork.length * 2 - 2} m、橫距 ${fork[0]?.n.delta.toFixed(2)}→${fork.at(-1)?.n.delta.toFixed(2)} m`, bad.length ? [bad.length, ...new Set(bad)].slice(0, 12) : '通過');
+  if (bad.length) process.exitCode = 1;
 }

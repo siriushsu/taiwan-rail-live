@@ -1227,7 +1227,10 @@ async function runColorPlateCheck(browser, engineName, P) {
 
     await openFormFor('dl25');
     const afr = await readColorRow();
-    ok(P('[車牌顏色] 林鐵表單顯示 4 個色鈕(不多不少)'), !afr.wrapHidden && afr.buttons.length === 4, JSON.stringify(afr));
+    // 有哪幾種跟著班表檔走（2027/1/2 起多了森里號）
+    const afrTypes = JSON.parse(readFileSync(path.join(ROOT, 'data', 'afr_schedule_dense.json'), 'utf8')).types.map(t => [t.key, t.color]);
+    ok(P(`[車牌顏色] 林鐵表單的色鈕跟班表的 ${afrTypes.length} 種一致(名稱、色碼、順序)`),
+      !afr.wrapHidden && afrTypes.length >= 4 && JSON.stringify(afr.buttons.map(b => [b.name, b.v])) === JSON.stringify(afrTypes), JSON.stringify(afr));
     await page.evaluate(() => MyTrainUI.closeForm());
 
     await openFormFor('700t');

@@ -130,10 +130,10 @@ float mask=(1.-.72*down)*mix(.4,1.,k9),facing=smoothstep(-.02,.12,dot(n,sunDir90
  }else if(mode==3)result=pigment*light*.6+incident*pigment*(.62+.3*rim)+sunCol90*(.35*pow(lobe,60.)+.05*pow(lobe,9.))*pigment*facing;
  else if(mode==2||mode==15||mode==11){result=pigment*light+incident*(.008+.05*rim);if(wet90>0.)result+=incident*wet90*(.05+.4*rim);}
  else if(mode==14)result=pigment*(.55+.9*dark)+pigment*light*.4;
- else if(mode==16)result=car==int(body9.y+.5)?vec3(1.,.035,.02)*1.25+incident*.06:vec3(.9,.95,1.)*(car==0?1.05:.0)+pigment*light*.5+incident*.08; // 燈條：車頭亮白、車尾亮紅
+ else if(mode==16)result=car==int(body9.y+.5)?vec3(1.,.035,.02)*1.25+incident*.06:vec3(.9,.95,1.)*(car==0?1.05*beam9:.0)+pigment*light*.5+incident*.08; // 燈條：車頭亮白、車尾亮紅
  else if(mode==9){vec3 s=texture2D(sign9,vec2(pigment136.r,(1.-pigment136.g+floor(pigment136.b*3.+.5))*.25)).rgb;result=pow(s,vec3(2.2))*(.9+.5*dark)+vec3(.006)+incident*(.03+.6*rim);}
  else if(mode==7||mode==8){
-  float r=length(pigment136.rg-.5)*2.;vec3 lens=mode==7?vec3(1.,.952,.8):vec3(1.,.02,.012);bool lit=mode==7?car==0&&at136.z>0.:car==int(body9.y+.5)&&(car==0?at136.z<0.:at136.z>0.);
+  float r=length(pigment136.rg-.5)*2.;vec3 lens=mode==7?vec3(1.,.952,.8):vec3(1.,.02,.012);bool lit=mode==7?car==0&&at136.z>0.&&beam9>0.:car==int(body9.y+.5)&&(car==0?at136.z<0.:at136.z>0.);if(mode==7)lens*=beam9;
   vec3 bowl=mix(vec3(.32,.33,.34),vec3(.8),.5+.5*sin(atan(pigment136.g-.5,pigment136.r-.5)*24.)*smoothstep(.1,.5,r))*light*(mode==7?1.:.0)+(mode==8?vec3(.22,.012,.012)*light*2.:vec3(0.))+incident*(.12+.5*rim);
   result=lit?lens*(.35+1.35*(1.-r*r)+.05*cos(r*32.)*(1.-smoothstep(9.,21.,range)))+incident*.08:bowl;result*=1.-.5*smoothstep(.86,1.,r);
  }else{float f=mode==10?.055+.8*rim:.042+.62*rim;result=mix(pigment*light,incident,clamp(f*(1.+.9*wet90),0.,.85))+sunCol90*(.55*pow(lobe,700.)+.075*pow(lobe,42.))*facing;} // 烤漆：外層透明漆的倒影與太陽亮點

@@ -1,9 +1,10 @@
 {
- "generated": "2027-01-01",
+ "generated": "2027-01-02",
  "osm": "2026-12-20",
  "note": {
-  "zh": "速限依序取：官方文件、OpenStreetMap 現場標誌、彎道半徑推算、線路上限；官方時刻證明跑得更快的站間不採 OpenStreetMap 的值。推算值與坡度是遊戲用的估計，不是官方資料。",
+  "zh": "速限依序取：現場速限牌、官方文件、OpenStreetMap 現場標誌、彎道半徑推算、線路上限；官方時刻證明跑得更快的站間不採 OpenStreetMap 的值。推算值與坡度是遊戲用的估計，不是官方資料。",
   "src": {
+   "sign": "現場速限牌（路線熟悉者整理，2027-01-02）",
    "official": "官方文件逐字值",
    "osm": "OpenStreetMap 標籤或速限標",
    "curve": "由彎道半徑推算",
@@ -492,13 +493,14 @@
    "legs": 17,
    "limits": 30,
    "kmh": [
-    75,
+    70,
     130
    ],
    "grade": 14.6,
    "src": {
-    "curve": 11,
-    "line": 89
+    "sign": 1,
+    "line": 89,
+    "curve": 10
    }
   },
   {
@@ -583,16 +585,17 @@
    "to": "彰化",
    "length": 85521,
    "legs": 22,
-   "limits": 15,
+   "limits": 19,
    "kmh": [
-    80,
+    75,
     130
    ],
    "grade": 23.4,
    "src": {
     "osm": 34,
-    "line": 60,
-    "curve": 6
+    "line": 57,
+    "curve": 3,
+    "sign": 5
    }
   },
   {
@@ -603,15 +606,16 @@
    "to": "竹南",
    "length": 85521,
    "legs": 22,
-   "limits": 17,
+   "limits": 19,
    "kmh": [
-    80,
+    70,
     130
    ],
    "grade": 23.3,
    "src": {
-    "curve": 6,
-    "line": 60,
+    "sign": 6,
+    "line": 57,
+    "curve": 3,
     "osm": 34
    }
   },
@@ -685,7 +689,7 @@
     75,
     130
    ],
-   "grade": 21.8,
+   "grade": 21.9,
    "src": {
     "curve": 7,
     "line": 92,
@@ -700,15 +704,16 @@
    "to": "枋寮",
    "length": 61191,
    "legs": 20,
-   "limits": 12,
+   "limits": 18,
    "kmh": [
     75,
     120
    ],
    "grade": 12.9,
    "src": {
-    "line": 97,
-    "curve": 3
+    "sign": 8,
+    "line": 91,
+    "curve": 1
    }
   },
   {
@@ -719,15 +724,16 @@
    "to": "高雄",
    "length": 61192,
    "legs": 20,
-   "limits": 13,
+   "limits": 17,
    "kmh": [
     75,
     120
    ],
    "grade": 12.8,
    "src": {
-    "line": 96,
-    "curve": 4
+    "line": 91,
+    "curve": 1,
+    "sign": 8
    }
   },
   {
@@ -928,7 +934,7 @@
    "to": "竹南",
    "length": 125347,
    "legs": 36,
-   "limits": 76,
+   "limits": 80,
    "kmh": [
     30,
     130
@@ -936,8 +942,9 @@
    "grade": 19.3,
    "src": {
     "osm": 10,
-    "curve": 18,
-    "line": 72
+    "curve": 15,
+    "line": 68,
+    "sign": 7
    }
   },
   {
@@ -948,7 +955,7 @@
    "to": "基隆",
    "length": 125423,
    "legs": 36,
-   "limits": 81,
+   "limits": 84,
    "kmh": [
     30,
     130
@@ -956,8 +963,9 @@
    "grade": 18.3,
    "src": {
     "osm": 11,
-    "curve": 17,
-    "line": 71
+    "sign": 4,
+    "line": 68,
+    "curve": 16
    }
   },
   {
@@ -968,16 +976,17 @@
    "to": "高雄",
    "length": 189058,
    "legs": 45,
-   "limits": 44,
+   "limits": 69,
    "kmh": [
     55,
     130
    ],
    "grade": 13,
    "src": {
-    "line": 96,
-    "curve": 4,
-    "osm": 0
+    "line": 89,
+    "sign": 9,
+    "osm": 0,
+    "curve": 2
    }
   },
   {
@@ -988,15 +997,16 @@
    "to": "彰化",
    "length": 189062,
    "legs": 45,
-   "limits": 48,
+   "limits": 63,
    "kmh": [
-    75,
+    60,
     130
    ],
    "grade": 12.6,
    "src": {
-    "curve": 5,
-    "line": 95
+    "sign": 7,
+    "curve": 3,
+    "line": 90
    }
   },
   {

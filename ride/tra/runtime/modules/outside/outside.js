@@ -14,7 +14,7 @@
   const RAD = Math.PI / 180, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, k) => a + (b - a) * k;
   const smooth = k => k * k * (3 - 2 * k), turn = a => ((a % 360) + 540) % 360 - 180;
   // wish：按了「車外」。過隧道時鏡頭先回車頭，出了隧道再自己出來
-  const S = { on: false, ready: false, wish: false, error: null, d: 0 };
+  const S = { on: false, ready: false, wish: false, error: null, d: 0, turned: 0, swing: 0, far: 1 };
   let T = null, own = null, pose = null, goal = 0, cab = null, last = 0, loading = null, lens = null, shot = null;
   let lent = null, solo = false, aimed = false, after = null; // 月台鏡頭（runtime/modules/drive/berth.js）借用中；solo：借之前人不在車外；aimed：這一格已經擺過了；after：下一次畫完場景要做的事
   const v = {};
@@ -68,7 +68,7 @@
   function open(p, { fly = false } = {}) {
     if (!S.ready || S.error) return false;
     if (fly) { window.ride?.paint23?.(); film(); } // 先留住原本那一格
-    pose = { ...HOME, ...p }; S.on = true; S.turned = 0; S.tilt = 0; goal = S.d = pose.dist;
+    pose = { ...HOME, ...p }; S.on = true; S.turned = S.swing = 0; S.tilt = 0; goal = S.d = pose.dist;
     cab = fly ? { from: 1, to: 0, t0: performance.now(), k: 1 } : null;
     window.ride?.paint23?.();
     return true;
@@ -100,7 +100,7 @@
   }
   function enter() { if (S.on) cab = { from: cab?.k ?? 0, to: 1, t0: performance.now(), k: cab?.k ?? 0 }; }
   function push(factor) { if (S.on && !cab) goal = clamp(goal / factor, NEAR, FAR); }
-  function look(dx, dy) { if (!S.on || cab) return; S.turned += dx; S.tilt = clamp(S.tilt + dy, 2 - pose.el, 78 - pose.el); }
+  function look(dx, dy) { if (!S.on || cab) return; S.turned += dx + swung(); S.swing = 0; S.tilt = clamp(S.tilt + dy, 2 - pose.el, 78 - pose.el); }
 
   // 電車線常從鏡頭旁邊經過：照近平面切會斷在半空中，照原本的粗細又是一條黑槓。所以線不切，離鏡頭近的收細，看起來跟遠處一樣粗。
   // 頂點離線心多遠記在貼圖座標裡（runtime/modules/wayside/wayside.js 的 line）；同材質的鐵軌沒有這個記號，照原樣畫
@@ -120,11 +120,24 @@
     }
   }
 
+  // ── 停站開門時繞到有月台那一側，門才看得到；車開動再繞回來。玩家自己轉過鏡頭就照他的 ──
+  // 20 度：站在月台邊緣往裡兩公尺多，不會退進站房的牆
+  const swung = () => S.swing ? turn(S.far * 160 - pose.az) * smooth(S.swing) : 0;
+  function swing(n, st, dt) {
+    const half = st.t > n.duration / 2, end = n.style?.[half ? 'to' : 'from'], r = end?.side && n.angle?.(end.s ?? (half ? n.length : 0));
+    let to = 0;
+    if (own.train && Number.isFinite(r) && !S.turned && pose?.az === HOME.az && (st.door > 0 || S.swing && st.v < 3)) {
+      rail(n, st.s, 3, v.a); rail(n, st.s, 0, v.b); v.b.sub(v.a); // 行進方向的右邊是 (-z, x)
+      S.far = (Math.cos(r) * -v.b.z - Math.sin(r) * v.b.x) * end.side > 0 ? -1 : 1; to = +(S.far !== Math.sign(pose.az));
+    }
+    S.swing = lent || cab?.to === 0 && cab.k > .9 ? to : to ? Math.min(1, S.swing + dt / 2.4) : Math.max(0, S.swing - dt / 3.2);
+  }
+
   function camera(cam, n, st, dt) {
     S.d = Math.exp(mix(Math.log(S.d), Math.log(goal), 1 - Math.exp(-dt / .11)));
     // 越靠近，看的點越往客室的車窗移
     const q = smooth(clamp(Math.log(HOME.dist / S.d) / Math.log(HOME.dist / NEAR))), close = own.close || CLOSE, along = S.along = mix(pose.along, Math.max(pose.along, close.along), q), h = mix(pose.h, own.close ? close.h : Math.max(pose.h, close.h), q);
-    const el = clamp(pose.el + S.tilt, 2, 80) * RAD, a = turn(pose.az + S.turned) * RAD;
+    const el = clamp(pose.el + S.tilt, 2, 80) * RAD, a = turn(pose.az + S.turned + swung()) * RAD;
     rail(n, st.s, along, v.at); rail(n, st.s, along + 3, v.b); rail(n, st.s, along - 3, v.a);
     v.fwd.subVectors(v.a, v.b).setY(0).normalize(); v.right.set(-v.fwd.z, 0, v.fwd.x); v.at.y += h + (own.lift?.() || 0);
     // 太貼近車頭車尾會鑽進車裡，把鏡頭推到車身外面
@@ -158,14 +171,34 @@
     cam.position.copy(v.eye); cam.quaternion.copy(v.q);
     cam.fov = 2 * Math.atan(innerHeight / 2 / f) / RAD; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
+  // ── 停站時開關門：跟月台鏡頭同一套（runtime/modules/drive/own-doors.js）。前半段看出發站的月台，後半段看到達站 ──
+  let hinge = null, gate = null;
+  function doors(cam, n, st) {
+    if (lent || !own.train) return; // 月台鏡頭自己開；雪橇沒有門
+    hinge ??= import(new URL('../../../../runtime/modules/drive/own-doors.js', base)).then(m => { hinge = m; }, e => { console.error('[車外] 沒有開門', e); });
+    const half = +(st.t > n.duration / 2);
+    if (!hinge.createDoors || !n.style?.[half ? 'to' : 'from']) return;
+    if (gate?.own !== own || gate.trip !== n || gate.half !== half) {
+      const fresh = gate?.own !== own; gate = { own, trip: n, half, leaf: null };
+      try { gate.leaf = hinge.createDoors({ T, own, trip: n, half }); } catch (e) { console.error('[車外] 沒有開門', e); }
+      if (fresh && gate.leaf?.ok) early(gate.leaf, cam);
+    }
+    gate.leaf?.set(st.door || 0);
+  }
+  // 開門用另一份材質，第一次出來看就先編好，門打開那一刻才不會頓
+  function early(leaf, cam) {
+    const { renderer, scene } = window.lean90, around = go => { leaf.wear(true); try { return go(); } finally { leaf.wear(false); } };
+    if (window.ready90) window.ready90.wait(own.root, { around }); else around(() => { renderer.compileAsync(own.root, cam, scene).catch(() => {}); });
+  }
   function frame(cam, n, st) {
     const now = performance.now(), dt = Math.min(.1, (now - last) / 1000); last = now;
     const at = lent?.at?.(st) || st; // 月台鏡頭重播進站：只有本車擺在當時的位置，其他東西照常
     own.place(window.lean90.scene, n, at, dt);
     if (!aimed) keep(cam); aimed = false;
+    swing(n, st, dt);
     if (lent) { S.along = 0; slim.value = 0; lent.aim(cam, n); } else camera(cam, n, st, dt);
     st.view = 'front'; // 後製照一般鏡頭處理，不套駕駛室玻璃
-    lent?.frame(cam, n, st, dt);
+    lent?.frame(cam, n, st, dt); doors(cam, n, st);
     own.draw(cam, n, at, dt, S.along);
     if (!lent && !(cab?.to === 1) && dark(n, st)) enter(); // 快進隧道了：山裡沒有車外可看，先回車頭
   }

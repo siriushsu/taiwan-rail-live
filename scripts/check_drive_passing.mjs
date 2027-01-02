@@ -18,7 +18,7 @@ globalThis.fetch = async (u) => {
   return /\/tra\/runtime\/fleet\//.test(u) ? { ok: true, json: async () => JSON.parse(fs.readFileSync(/manifest/.test(u) ? root + '/rail-3d/assets/blender-map-v1/manifest.json' : fileURLToPath(u), 'utf8')) } : read(u);
 };
 const drive = replay && await rides();
-globalThis.location = { search: '?meet90=1&hud90=0' };
+globalThis.location = { search: '?meet90=1&hud90=0&drive=1' };
 globalThis.window = globalThis;
 globalThis.train136 = { make: async (spec) => ({ cars: spec.cars.map(() => ({ object: Object.assign(new T.Object3D(), { matrixAutoUpdate: false }) })) }), dimensions: (m) => m };
 const T = await import('../ride/tra/runtime/three.js'), S = await import('../ride/tra/runtime/fleet/service.mjs');

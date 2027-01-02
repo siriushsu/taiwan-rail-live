@@ -2517,10 +2517,6 @@
         pingyuan: {
           name: 'Pingyuan', tags: ['Western route · Western Trunk and Pingtung', 'Fictional tourist train', 'Runs continuously'],
           story: 'A fictional Rail Island train from Taipei to Fangliao via the Western Trunk and Pingtung lines. It crosses northern hills and the Chianan Plain, turns back at Fangliao and meets its eastern sibling Shanhai there.'
-        },
-        pokemon30: {
-          name: 'Pokémon 30th Anniversary Train', mapLabel: 'Pokémon', tags: ['Limited time', 'Themed livery', 'Regular tickets valid'],
-          story: 'A TRA × Shin Kong Mitsukoshi train celebrating Pokémon’s 30th anniversary: an 8-car EMU800 commuter train fully wrapped with Pokémon from every generation and Pikachu. From 25 Sep to 13 Dec it runs regular services, mostly on the Western Line and on some days down the South Link Line to Taitung, and ordinary tickets are valid; the trains it runs each day follow the schedule published by TRA (thanks to the fans who compiled it). Six weekend specials (Taipei → Xinzuoying) also run and need separate tickets from the Shin Kong Mitsukoshi app.'
         }
       },
       rollingStock: {
@@ -2616,10 +2612,6 @@
         pingyuan: {
           name: '平原号', tags: ['西回り・縦貫／屏東線', '架空の観光列車', '終日運転'],
           story: '軌島オリジナルの架空列車です。台北から縦貫線と屏東線で枋寮へ向かい、北部の丘陵と嘉南平原を横断します。枋寮で折り返し、東回りの兄弟列車・山海号とすれ違います。'
-        },
-        pokemon30: {
-          name: 'ポケモン30周年テーマ列車', mapLabel: 'ポケモン', tags: ['期間限定', 'ラッピング車両', '普通乗車券で乗車可'],
-          story: '台湾鉄路と新光三越が手がける、ポケモン30周年のテーマ列車です。8両編成のEMU800形通勤電車を、歴代のポケモンとピカチュウでまるごとラッピングしています。9/25〜12/13 は通常列車として、主に西部幹線を、日によっては南廻線の台東まで走り、普通の乗車券で乗れます。日ごとに走る列車は台湾鉄路が公表したダイヤに基づきます（整理してくれたファンの方に感謝）。ほかに週末の特別列車（台北→新左営）が6本あり、新光三越アプリでの別途購入が必要です。'
         }
       },
       rollingStock: {
@@ -7909,6 +7901,19 @@ Object.assign(window.RAIL_I18N_MESSAGES.en, {
   "列車視角與開列車：台北、台南、高雄的地下段不再有牆擋在鐵軌上；從一條線開進另一條線時，隧道口和上方的山不會再不見。": "On-board view and Drive a Train: walls no longer stand across the tracks in the Taipei, Tainan and Kaohsiung tunnels, and tunnel mouths and the hills above them stay in place when a train runs on to another line.",
   "夜裡坐車，遠處的大樓和廠房不再整棟發白閃爍，改成一扇扇亮著的窗。": "At night, distant towers and factories seen from the train no longer glow white and flicker. You now see individual lit windows.",
   "普悠瑪的開關門聲換成普悠瑪車上錄到的提示音，太魯閣與 EMU3000 也一起換。太魯閣駕駛室前窗中間的兩根柱子拿掉了。": "Puyuma doors now use the chime recorded aboard a Puyuma, and so do Taroko and EMU3000. The two posts in the middle of the Taroko cab window are gone.",
+  "開列車：從車外看，停站時車門會打開、關上，鏡頭會先繞到月台那一側。車燈切關燈、近光、遠光，車頭的燈會跟著變。沒下雨的時候，雨刷也可以刷了。": "Drive a Train: seen from outside, the doors now open and close at each stop, and the camera moves round to the platform side. Switching the headlights between off, low and high changes the lamps on the front of the train. The wipers now work in dry weather too.",
+  "開列車：桃園到屏東的速限照現場的牌子改了 95 段，一般車和普悠瑪、太魯閣的數字分開算。列車視角沿線的速限牌也一起改。謝謝網友整理。": "Drive a Train: speed limits between Taoyuan and Pingtung now follow the signs beside the track, 95 stretches in all, with separate figures for ordinary trains and for the Puyuma and Taroko. The signs you pass in the on-board view match too. Thanks to the rider who listed them.",
+  "開列車：停桃園、斗六、新營，還有往南停新竹的車，進站會先看到黃燈，出發的燈快開車才轉綠。八處無電區改到實際的車站旁邊。臺中、南澳等站前的號誌，距離也對準了。": "Drive a Train: trains calling at Taoyuan, Douliu and Xinying, and southbound trains calling at Hsinchu, now meet a yellow signal on the way in, and the departure signal turns green shortly before leaving. Eight sections without power have moved to the right stations, and the distance to the signal before Taichung, Nan’ao and a few other stations is now exact.",
+  "列車視角與開列車：補上 69 個台鐵車站漏畫的後站、天橋和跨站大廳，瑞芳、斗六、宜蘭都有。彰化站也照實景加上藍色拱橋和其他三座天橋。": "On-board view and Drive a Train: 69 TRA stations now show their rear entrances, footbridges and over-track concourses, including Ruifang, Douliu and Yilan. Changhua also has its blue arched footbridge and three others, drawn from the real station.",
+  "往北停松山、瑞芳的列車改停 2A 月台。停著等後面的車先過時，松山停 2B、瑞芳停 1B。地圖、列車視角和開列車都一起改。": "Northbound trains calling at Songshan and Ruifang now stop at platform 2A. While waiting for a train behind to pass, they use 2B at Songshan and 1B at Ruifang. The map, on-board view and Drive a Train all match.",
+  "開列車：對面開來的車會一班接一班，前後隔開，不再兩班黏在一起。緊跟在真實班次後面開，也不會再穿過前面那班。": "Drive a Train: oncoming trains now come one after another with space between them, instead of two running stuck together. Setting off right behind a scheduled train no longer takes you through it.",
+  "開列車過平交道，對向還有車要來時柵欄會繼續放著，快轉時也一樣，路上的車不再闖過去。路面跟鐵軌齊平，柵欄也不再立在側線上。": "In Drive a Train, level crossing barriers now stay down while another train is coming the other way, even when you speed up time, so cars no longer cut across. The road sits level with the rails, and barriers no longer stand on a side track.",
+  "開列車：糖鐵和林鐵比較好停準；到站前會報「快到了」的站補上六家；機車頭的單閥沒鬆會提醒；開到一半要離開，會先問一聲。": "Drive a Train: sugar railway and forest railway trains are easier to stop on the mark; Liujia now gets its \"almost there\" announcement; you are reminded when the locomotive brake is still on; and leaving partway asks first.",
+  "開捷運自己挑起訖站時，後半段不會再一直被前面的車壓著慢慢開，淡水線最明顯。": "Driving a metro line between stations you pick: you no longer crawl behind the train ahead for the second half of the trip. The Tamsui line was the worst.",
+  "網路慢的時候，列車視角、月台視角和開列車會多等一陣子，檔案還在下載就不會說打不開。": "On a slow connection, the on-board view, platform view and Drive a Train now wait longer, and do not give up while files are still downloading.",
+  "列車視角與開列車：高架橋兩條軌道中間不再露出縫。從六家、成功、追分、沙崙開進別條線，隧道口都補上了。高鐵進出隧道，旁邊也不再像有一面暗牆。": "On-board view and Drive a Train: no more gap between the two tracks on elevated sections. Trains from Liujia, Chenggong, Zhuifen and Shalun now pass through proper tunnel portals on the next line, and High Speed Rail portals no longer look like a dark wall beside you.",
+  "蘇澳到蘇澳新這一段，鐵軌的高低重新整理過，不再忽上忽下。快到蘇澳新前，從馬路底下穿過的那一小段也畫出來了。": "The track between Su'ao and Su'aoxin no longer bobs up and down. The short stretch that passes under a road just before Su'aoxin is now drawn too.",
+  "捷運站的來車看板，半夜不會再把前一天的首班車當成接下來的車。中和新蘆線大橋頭站外，也畫出往蘆洲和往迴龍的分岔。": "Metro arrival boards no longer show the previous day’s first train as the next one in the small hours. The tracks past Daqiaotou on the Zhonghe-Xinlu line now split towards Luzhou and Huilong.",
   "往北停汐止的列車改停 2A 月台，停著等後面的車先過時才停 2B。地圖、列車視角和開列車都一起改。": "Northbound trains calling at Xizhi now stop at platform 2A, and use platform 2B only while waiting for a train behind to pass. The map, on-board view and Drive a Train all match.",
   "列車視角與開列車：台鐵高雄地下段兩頭加上引道。新左營到左營、鳳山到後庄之間，列車會沿著擋土牆下坡進隧道、上坡出隧道。": "On-board view and Drive a Train: TRA’s underground section in Kaohsiung now has ramps at both ends. Between Xinzuoying and Zuoying, and between Fongshan and Houzhuang, trains run between retaining walls down into the tunnel and back up out of it.",
   "北捷 CR381A 從車外看，改成實車的樣子：綠、藍兩條帶、斜切的黑色車頭，門和門之間是一片大窗。": "Seen from outside, Taipei Metro’s CR381A now looks like the real train: green and blue stripes, an angled black front, and one large window between doors.",
@@ -7976,6 +7981,19 @@ Object.assign(window.RAIL_I18N_MESSAGES.ja, {
   "列車視角與開列車：台北、台南、高雄的地下段不再有牆擋在鐵軌上；從一條線開進另一條線時，隧道口和上方的山不會再不見。": "車窓と列車の運転：台北・台南・高雄の地下区間で、線路をふさぐ壁がなくなりました。別の路線へ直通しても、トンネルの入口と上の山が消えなくなりました。",
   "夜裡坐車，遠處的大樓和廠房不再整棟發白閃爍，改成一扇扇亮著的窗。": "夜の車窓で、遠くのビルや工場が真っ白に光ってちらつかなくなり、窓ひとつひとつに明かりがともります。",
   "普悠瑪的開關門聲換成普悠瑪車上錄到的提示音，太魯閣與 EMU3000 也一起換。太魯閣駕駛室前窗中間的兩根柱子拿掉了。": "プユマ号のドアの音を、プユマ号の車内で録音した音に替えました。タロコ号と EMU3000 も同じ音にしています。タロコ号の運転室の前窓の真ん中にあった 2 本の柱はなくしました。",
+  "開列車：從車外看，停站時車門會打開、關上，鏡頭會先繞到月台那一側。車燈切關燈、近光、遠光，車頭的燈會跟著變。沒下雨的時候，雨刷也可以刷了。": "列車の運転：車外から見たとき、停車中にドアが開き、閉まるようになりました。カメラもホーム側へ回り込みます。ライトを消灯・ロービーム・ハイビームに切り替えると、先頭の灯りも変わります。雨が降っていなくてもワイパーを動かせます。",
+  "開列車：桃園到屏東的速限照現場的牌子改了 95 段，一般車和普悠瑪、太魯閣的數字分開算。列車視角沿線的速限牌也一起改。謝謝網友整理。": "列車の運転：桃園から屏東までの制限速度を、現地の標識に合わせて 95 か所直しました。一般の列車と、プユマ号・タロコ号では数字が違います。車窓から見える速度標識も同じ数字です。情報を寄せてくれた方、ありがとうございます。",
+  "開列車：停桃園、斗六、新營，還有往南停新竹的車，進站會先看到黃燈，出發的燈快開車才轉綠。八處無電區改到實際的車站旁邊。臺中、南澳等站前的號誌，距離也對準了。": "列車の運転：桃園・斗六・新営に停まる列車と、新竹に停まる南行きの列車は、駅に入るときに黄信号になり、出発信号は発車の少し前に青に変わります。8 か所の無電区間を実際の駅のそばに移し、台中・南澳などの手前にある信号までの距離も正しくなりました。",
+  "列車視角與開列車：補上 69 個台鐵車站漏畫的後站、天橋和跨站大廳，瑞芳、斗六、宜蘭都有。彰化站也照實景加上藍色拱橋和其他三座天橋。": "車窓と列車の運転：台鉄 69 駅で、抜けていた裏側の駅舎や跨線橋、橋上駅舎を描き足しました。瑞芳・斗六・宜蘭などです。彰化駅も実際の姿に合わせ、青いアーチの歩道橋など 4 本の橋を加えました。",
+  "往北停松山、瑞芳的列車改停 2A 月台。停著等後面的車先過時，松山停 2B、瑞芳停 1B。地圖、列車視角和開列車都一起改。": "松山と瑞芳に停まる北行きの列車は 2A 番ホームに停まります。後ろの列車を先に通すときは、松山は 2B、瑞芳は 1B です。地図、車窓、列車の運転のどれも同じです。",
+  "開列車：對面開來的車會一班接一班，前後隔開，不再兩班黏在一起。緊跟在真實班次後面開，也不會再穿過前面那班。": "列車の運転：対向列車が前後に間隔をあけて来るようになり、2 本がくっついて走ることはありません。実際の列車のすぐ後に出発しても、前の列車をすり抜けなくなりました。",
+  "開列車過平交道，對向還有車要來時柵欄會繼續放著，快轉時也一樣，路上的車不再闖過去。路面跟鐵軌齊平，柵欄也不再立在側線上。": "列車の運転：反対方向からも列車が来るとき、踏切の遮断機は下りたままになります。早送り中も同じで、車が横切ることはなくなりました。路面はレールと同じ高さになり、遮断機が側線の上に立つこともなくなりました。",
+  "開列車：糖鐵和林鐵比較好停準；到站前會報「快到了」的站補上六家；機車頭的單閥沒鬆會提醒；開到一半要離開，會先問一聲。": "列車の運転：製糖鉄道と林業鉄道で停止位置に合わせやすくなりました。六家駅でも「まもなく到着」の放送が流れます。機関車の単独ブレーキが残っていると知らせ、途中でやめるときは先に確認します。",
+  "開捷運自己挑起訖站時，後半段不會再一直被前面的車壓著慢慢開，淡水線最明顯。": "メトロで乗る区間を自分で選んだとき、後半ずっと前の電車に抑えられてのろのろ運転になる問題を直しました。淡水線で特に目立っていました。",
+  "網路慢的時候，列車視角、月台視角和開列車會多等一陣子，檔案還在下載就不會說打不開。": "通信が遅いとき、車窓・ホーム・列車の運転はこれまでより長く待つようになりました。ダウンロードが進んでいるあいだは「開けません」と出ません。",
+  "列車視角與開列車：高架橋兩條軌道中間不再露出縫。從六家、成功、追分、沙崙開進別條線，隧道口都補上了。高鐵進出隧道，旁邊也不再像有一面暗牆。": "車窓と列車の運転：高架橋の 2 本の線路の間にすき間が見えなくなりました。六家・成功・追分・沙崙から別の線に入るときも、トンネルの坑口がきちんと描かれます。高速鉄道のトンネル出入口で、横が暗い壁に見えることもなくなりました。",
+  "蘇澳到蘇澳新這一段，鐵軌的高低重新整理過，不再忽上忽下。快到蘇澳新前，從馬路底下穿過的那一小段也畫出來了。": "蘇澳から蘇澳新までの線路の高さを整え、急に上がったり下がったりしなくなりました。蘇澳新の手前で道路の下をくぐる短い区間も描きました。",
+  "捷運站的來車看板，半夜不會再把前一天的首班車當成接下來的車。中和新蘆線大橋頭站外，也畫出往蘆洲和往迴龍的分岔。": "メトロ駅の発車案内で、深夜に前日の始発を次の電車として出すことがなくなりました。中和新蘆線の大橋頭駅の先で、蘆洲方面と迴龍方面に分かれる線路も描きました。",
   "往北停汐止的列車改停 2A 月台，停著等後面的車先過時才停 2B。地圖、列車視角和開列車都一起改。": "汐止に停まる北行きの列車は 2A 番ホームに停まり、後ろの列車を先に通すときだけ 2B 番ホームに停まります。地図、車窓、列車の運転のどれも同じです。",
   "列車視角與開列車：台鐵高雄地下段兩頭加上引道。新左營到左營、鳳山到後庄之間，列車會沿著擋土牆下坡進隧道、上坡出隧道。": "車窓と列車の運転：台鉄・高雄の地下区間の両端に勾配を加えました。新左営～左営、鳳山～後庄で、擁壁の間を下ってトンネルに入り、上って地上に出ます。",
   "北捷 CR381A 從車外看，改成實車的樣子：綠、藍兩條帶、斜切的黑色車頭，門和門之間是一片大窗。": "台北捷運の CR381A を車外から見た姿が、実車どおりになりました。緑と青の 2 本の帯、斜めに切れた黒い前面、ドアとドアの間の大きな窓です。",

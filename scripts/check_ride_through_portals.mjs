@@ -15,20 +15,20 @@ const packs = new Map();
 for (const [id, { pack }] of routes) {
   if (packs.has(pack)) { packs.get(pack).lines.push(id); continue; }
   const src = read(`ride/tra/packs/${pack}.js`), at = src.indexOf('const schedules134={');
-  if (at < 0) { packs.set(pack, { lines: [id], none: true }); continue; }
+  if (at < 0) { bad.push(`${id} 的車包沒有畫隧道口的程式`); continue; }
   const get = src.indexOf('const sched134=t=>{'), own = block(src, at);
   // 平溪線那包沒有 sched134，三處各自查表
   const query = get > 0 ? block(src, get) + ';return sched134' : 'return trip=>' + (src.match(/const sites=(.*?)\n/)?.[1] ?? 'null');
-  packs.set(pack, { lines: [id], own: new Function(own + ';return schedules134')(), ask: new Function('globalThis', own + ';' + query), rails: src.includes('globalThis.ports134?.open(n,t)') });
+  packs.set(pack, { lines: [id], own: new Function(own + ';return schedules134')(), ask: new Function('globalThis', own + ';' + query), rails: src.includes('globalThis.ports134?.open(n,t)'), drawn: /\bapply134\(n,/.test(src) });
 }
 const legs = {};
 for (const p of packs.values()) for (const [k, rows] of Object.entries(p.own ?? {})) if (p.lines.includes(k.split('/')[0])) legs[k] = rows;
 let asked = 0;
 for (const p of packs.values()) {
-  if (p.none) continue;
   const plain = k => shared.rows[k], tell = p.ask({ ports134: { rows: shared.rows, twins: shared.twins, plain } });
   const miss = Object.keys(legs).filter(k => { asked++; const i = k.lastIndexOf('/'), rows = tell({ id: k.slice(0, i), i: +k.slice(i + 1) }); return !rows?.length || rows.some(j => !(j.end > j.start) || !j.profile); });
   if (miss.length) bad.push(`${p.lines.join('、')} 的車包查不到 ${miss.length} 段的隧道口，例如 ${miss.slice(0, 4).join('、')}`);
+  if (!p.drawn) bad.push(`${p.lines.join('、')} 的車包有洞口的程式，卻沒有接上去畫`);
   if (!p.rails) bad.push(`${p.lines.join('、')} 的車包沒有把別條線標錯的明線改回來`);
 }
 // 直通時載入的那支程式：資料要照原樣交出來，起站那條線自己的不重複改
@@ -45,6 +45,5 @@ else {
   if (!read('ride/tra/runtime/trip/c15m-ride.mjs').includes('ports(entry.line,local)')) bad.push('換線時沒有載入共用的隧道口');
 }
 for (const b of bad) console.error('✗ ' + b);
-const skip = [...packs.values()].filter(p => p.none).flatMap(p => p.lines);
-console.log(`${bad.length ? '✗' : '✅'} 直通車的隧道口：${Object.keys(legs).length} 段 × ${packs.size - [...packs.values()].filter(p => p.none).length} 包，問了 ${asked} 次，${bad.length} 項不對（${skip.join('、')} 的車包沒有畫隧道口的程式，不在範圍內）`);
+console.log(`${bad.length ? '✗' : '✅'} 直通車的隧道口：${Object.keys(legs).length} 段 × ${packs.size} 包，問了 ${asked} 次，${bad.length} 項不對`);
 process.exitCode = bad.length ? 1 : 0;

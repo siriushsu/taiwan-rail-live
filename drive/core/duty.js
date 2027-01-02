@@ -228,7 +228,7 @@ export function rehearse(track, blocks, legs, begin, { quick = null, part = null
   let t = begin - 15, m = at(legs[0]), k = 0, free = begin, stand = [], stood = [];
   if (part) { t = free = begin + part.sec; m += part.f * (at(legs[0], true) - m); }
   for (let n = 0; k < legs.length && n < 1500; n++) {
-    const l = legs[k], a = at(l), b = at(l, true), red = blocks.update(t, m).find((x) => x.kmh === 0 && x.m > m && x.why !== 'end');
+    const l = legs[k], a = at(l), b = at(l, true), red = blocks.update(t, m).find((x) => x.kmh === 0 && x.m > m && x.why !== 'end' && !x.usual);
     const speed = (b - a) / (quick ? quick(l) : Math.max(30, (l.arr - l.dep) * (t > l.dep + 60 ? 0.92 : 1))), next = m + speed * STEP;
     const shut = red?.m < b && red.m - m < (m === a ? 400 : speed * STEP + 40);   // 下一站停車點後面的那架，到站再說
     // 停在月台上，前面擋著的是誰、擋多久：照班表本來就要停久一點讓車的，也在這裡

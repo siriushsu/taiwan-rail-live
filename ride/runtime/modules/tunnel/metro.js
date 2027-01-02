@@ -378,15 +378,18 @@
         // 圓頂以上到箱涵頂
         if (CY + R < TOP) panel(left, CY + R, left, TOP, right);
         if (!d) return;
-        // 對向股的洞只做一小段，底端塗黑
-        const line = [];
-        for (let k = 0; k <= STUB; k += 4) line.push(row(t, s + out * k));
+        // 對向股的洞只做一小段，底端塗黑；Y 形岔的另一支會越離越遠，洞跟著它走
+        const line = [], fork = (v) => globalThis.RideCrossovers?.forkAt?.(t, v), bend = Math.abs(fork(s) - d) < .6;
+        for (let k = 0; k <= STUB; k += 4) { const r = row(t, s + out * k); r.off = bend ? (fork(r.s) ?? d) - d : 0; line.push(r); }
         for (let k = 0; k < ARCS; k++) {
           const a = low1 + arc * k / ARCS, b = low1 + arc * (k + 1) / ARCS, x0 = d + R * Math.cos(a), x1 = d + R * Math.cos(b), y0 = CY + R * Math.sin(a), y1 = CY + R * Math.sin(b);
           if (flatSide ? (x0 - edge) * flatSide > 0 && (x1 - edge) * flatSide > 0 : Math.hypot(x0, y0 - CY) < R && Math.hypot(x1, y1 - CY) < R) continue; // 隔牆後面、跟本股的洞疊到的部分
-          for (let j = 1; j < line.length; j++) tube.span([line[j - 1], line[j]], [x0, y0, 1152 * k / ARCS], [x1, y1, 1152 * (k + 1) / ARCS], tint(.62 * (1 - j / line.length) + .05));
+          for (let j = 1; j < line.length; j++) {
+            const [u, v] = [line[j - 1].off, line[j].off], a = 1152 * k / ARCS, b = 1152 * (k + 1) / ARCS;
+            tube.span([line[j - 1], line[j]], [x0 + u, y0, a], [x1 + u, y1, b], tint(.62 * (1 - j / line.length) + .05), [x0 + v, x1 + v, a, b]);
+          }
           const end = line.at(-1);
-          tube.span([end, end], [x0, y0, 400], [x1, y1, 400], '#07080a', [d, d]);
+          tube.span([end, end], [x0 + end.off, y0, 400], [x1 + end.off, y1, 400], '#07080a', [d + end.off, d + end.off]);
         }
         if (flatSide) for (let j = 1; j < line.length; j++) tube.span([line[j - 1], line[j]], [edge, FLOOR, V(FLOOR)], [edge, CY + 1.8, V(3.6)], tint(.6 * (1 - j / line.length) + .05));
       });

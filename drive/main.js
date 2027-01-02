@@ -76,7 +76,7 @@ import { says } from './i18n/say.js';
 const $ = (id) => document.getElementById(id);
 const VIEWS = ['pano', 'front', 'outside', 'salon'];
 const OWN = 'drive.own', LEVER = 'drive.lever', REAL = 'drive.real', DUTY = 'drive.duty';   // 看過上手、真把手（每一種各記一次）、實車、挑戰的開場頁了
-const PATIENCE = 90000;                                  // 車窗頁最多等多久
+const PATIENCE = 90000;                                  // 車窗頁至少等多久；檔案還一直進來就再等（ride/quality.js 的 waiting）
 // 車窗頁自己的控制列、小地圖、字幕都收起來，換成遊戲的
 const HIDE = '#rideTop50,#tools,#info50,#controls,#l90bar,#l90left,#mm1,#mm1open,#views19,#storyCaption,#hint,#sky,#a21zoom,#boot,#l90end,dialog{display:none!important}html{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}';
 
@@ -171,7 +171,7 @@ const STUCK = 6000;                                      // 幾毫秒沒有下�
 class Left extends Error {}                              // 在開場頁就離開：menu 選單、back 回列車視角、retry 再載一次
 
 // 接回來的那一趟還是同一條路嗎：改版換過資料的話，存下來的位置就對不上了
-const signOf = (run, k) => `${run.legs.length}/${run.legs[k].dirId}/${run.legs[k].legIndex}`;
+const signOf = (run, k) => `${run.legs.length}/${run.legs[k]?.dirId}/${run.legs[k]?.legIndex}`;
 
 function board(run, vehicle, lines, config, off, rules) {
   const stage = $('en1Ride'), frame = document.createElement('iframe'), { url, planned } = rideUrl(run, lines, vehicle, config);
@@ -179,9 +179,9 @@ function board(run, vehicle, lines, config, off, rules) {
   frame.allow = 'autoplay';
   frame.title = t('menu.title');
   return new Promise((done, fail) => {
-    const timer = setTimeout(() => fail(new Error('timeout')), PATIENCE);
+    const since = performance.now(), timer = setInterval(() => { if (!RideQuality.waiting(frame.contentWindow, since, PATIENCE)) { clearInterval(timer); fail(new Error('timeout')); } }, 1000);
     off.push(() => {
-      clearTimeout(timer);
+      clearInterval(timer);
       active = null;
       stage.classList.remove('show');
       frame.src = 'about:blank';
@@ -194,10 +194,11 @@ function board(run, vehicle, lines, config, off, rules) {
       win.document.head.append(style);
       listen(win);
       ride.on('error', (e) => fail(new Error(e.message)));
-      ride.on('ready', () => { clearTimeout(timer); done({ frame, win, ride }); });
+      ride.on('ready', () => { clearInterval(timer); done({ frame, win, ride }); });
       if (run.duty) win.driveReplay = await rideReplay(run);
       if (rules) win.driveGuest = rules.book;
       if (lines.some((x) => x.live)) win.driveLate = (dirId, no) => lines.find((x) => x.live && x.dirId === dirId)?.blocks.lag(no) ?? 0;
+      win.driveOwn = (dirId, no) => lines.some((x) => x.dirId === dirId && x.blocks.replaced(no));
       if (planned) win.trip23.load(ridePlan(run, lines, vehicle, config)).catch(fail);
     });
     active = { frame, lost: () => fail(new Error('lost')) };
@@ -255,7 +256,7 @@ async function drive({ resume: prior, ...config }, off) {
   const lesson = lessonById(config.lessonId), mission = config.daily ?? missionById(config.missionId);
   const choosy = !lesson && !mission && !config.duty && !config.week && !config.catchup && !vehicle.free && (!config.free || config.free === 'cruise');   // 速限能不能關：有題目、比成績的不行，大家要在同樣的規則下比
   const run = await plan(config, vehicle);
-  if (prior && prior.sign !== signOf(run, prior.trip.k)) prior = null;
+  if (prior && prior.sign !== signOf(run, prior.trip.k)) { prior = null; forsake(); say(t('main.left.moved')); }
   const at = prior?.trip.k ?? 0, here = run.legs[at], rolls = prior?.trip.s !== undefined, start = prior ? { ...config, at: null, midway: prior.trip.midway ?? 0, resume: prior } : config;   // here：從哪一段開始
   const wait = mission?.goals.find((g) => g.k === 'hold');
   const pedals = (own || config.assist === 'easy') && config.simple, controls = createControls({ vehicle, simple: config.simple, pedals, real, everyday: !real, sandy: !!mission?.goals.some((g) => g.k === 'slips'), skip: () => arrive.skip() });
@@ -866,13 +867,14 @@ const NAMED = ['catchup', 'stop', 'line', 'task', 'free', 'mine', 'special', 'ke
 async function regain(left) {
   if (!left) return null;
   const q = new URLSearchParams(location.search), named = NAMED.some((k) => q.has(k)), { config, run, how } = left;
-  if (named && (left.url !== location.search || q.has('mine') && !sameTrip(config?.mine))) { forsake(); return null; }
+  const other = named && (left.url !== location.search || q.has('mine') && !sameTrip(config?.mine));   // 這次點的是別班車：開過一陣子的先問一聲
+  if (other && !draft.long(left)) { forsake(); return null; }
   // 從選單出發、還沒開到第一格就被收掉。回到這趟的出發畫面，只接一次，免得載入失敗一直重試。
   if (inApp && !named && how === 'loading' && config && !config.free && draft.fresh(left)) {
     draft.drop();
     return { ...config, intro: config.intro || {} };
   }
-  const way = draft.offer(left, named);
+  const way = draft.offer(other ? { ...left, url: null } : left, named);
   const lite = how === 'on' && !!window.RideQuality?.fell();   // 沒有離開也不在背景，是整頁當掉的：畫質先調低
   if (way) {
     const { a, b, s } = run.trip, at = s === undefined ? t('intro.on.left', { station: stationName(a) }) : t('intro.between', { a: stationName(a), b: stationName(b) });
@@ -900,7 +902,7 @@ function forsake() {
 
 async function main() {
   if (usedEntry(draft.left())) { $('held')?.remove(); tidy(); }
-  let config = await draft.take().then(regain).catch((e) => (console.warn(e), draft.drop(), null)) ?? await handover(), from = null, wanted = null, scene = null, chart = null, hunt = false;
+  let config = await draft.take(inApp).then(regain).catch((e) => (console.warn(e), draft.drop(), null)) ?? await handover(), from = null, wanted = null, scene = null, chart = null, hunt = false;
   if (config?.scene || config?.rank) { ({ scene = null, rank: chart = null } = config); config = null; }
   for (;;) {
     tainan.ground = !!config?.ground;

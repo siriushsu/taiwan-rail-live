@@ -102,7 +102,7 @@ export async function openLines(run, vehicle, { hold = null, news = [], chased =
     if (alternate) p.track.stations = p.track.stations.map(s => s.code === alternate ? { ...s, side: 'right' } : s);
     if (alternate === 'A8' && p.track.expressTurnouts) p.track.turnouts = p.track.expressTurnouts;
     if ((alternate === 'R22' || p.dirId === 'mrt-R-a' && beitouEnd(run)) && p.track.beitouTurnouts) p.track.turnouts = p.track.beitouTurnouts;
-    if (!run.serviceId && !/^(tra|thsr|afr|tsc|tymc)-/.test(p.dirId)) p.services = cleared(p.services, p.dirId, run.legs);
+    if (!run.serviceId && !/^(tra|thsr|afr|tsc|tymc)-/.test(p.dirId)) { p.services = cleared(p.services, p.dirId, run.legs); p.apart = AHEAD; }
     // 直通的神木線由機車在後面推，里程算在車尾：停車點整組往後移一列車長
     if (run.legs[p.first].reverse && !p.track.reverse) for (const l of p.track.legs) { l.stopA -= FOREST; l.stopB -= FOREST; }
     // 接點取停車點：換線的站，兩條線的站界不一定在同一個地方
@@ -131,7 +131,7 @@ export async function openLines(run, vehicle, { hold = null, news = [], chased =
     gone += p.to - p.from;
     const single = new Set(news.filter((n) => n.kind === 'single').flatMap((n) => { const [a, b] = span(n, p.dirId, track.stations.map((s) => s.name)) ?? [0, 0]; return Array.from({ length: b - a }, (_, j) => a + j); }));
     const guest = chased && !i ? { head: null, lock: null, left: 0 } : null;
-    const make = (more) => createBlocks(track, vehicle.free ? [] : p.services, { opposite: vehicle.free ? aside(p.opposite, p.dirId, p.track.legs) : p.opposite, run, lengthM: vehicle.lengthM, hold: i ? null : hold, single, guest, ...more });
+    const make = (more) => createBlocks(track, vehicle.free ? [] : p.services, { opposite: vehicle.free ? aside(p.opposite, p.dirId, p.track.legs) : p.opposite, run, lengthM: vehicle.lengthM, hold: i ? null : hold, single, guest, apart: p.apart, resting: !vehicle.free, ...more });
     const told = late && !vehicle.free && p.dirId.startsWith('tra-'), spare = told && punctual(track, run.legs.slice(p.first, p.last + 1), (x) => make({ late, spare: x }));
     return { dirId: p.dirId, first: p.first, last: p.last, track, tracks: p.tracks, guest, live: !!spare, blocks: make(spare ? { late, spare } : {}) };
   });

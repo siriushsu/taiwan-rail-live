@@ -231,7 +231,85 @@
     "thsr/1060": ["高鐵臺南・沙崙","E138_N1981","637b6d9ec45bbd5c","tainan-hsr-v1","e8f49bae8be6d1fb",101028,["hall-hsr","link-hsr"]],
     "thsr/1070": ["新左營車站","E139_N1960","bc2807ae3f2be8a5","zuoying-complex-v1","27bfebfe7e495db3",508548,["concourse","main","thsr"]]
   };
-  const byName = new Map(Object.entries(sites).filter(([k])=>!k.includes('/')).map(([,s])=>s).map(s => [s[0].replaceAll('台','臺'), s]));
+  // 同一站除了本體（main）以外的部分：後站、旁棟、跨站大廳、天橋。各自是一個模型，用自己的地面高。
+  // 天橋已經由 branch.js 照實景另外畫的站，這裡不列，免得疊兩座。
+  const more = {
+    "0930": ["east"],
+    "1040": ["main-1","main-over"],
+    "1070": ["main-1","main-over"],
+    "1080": ["concourse-over","north"],
+    "1100": ["annex","bridge-0","gap","rear"],
+    "1150": ["main-3"],
+    "1160": ["bridge-0","main-1"],
+    "1194": ["body-hsr","wingE-hsr","wingW-hsr"],
+    "1203": ["bridge-0"],
+    "1206": ["oldtrack"],
+    "1210": ["bridge-0"],
+    "1220": ["main-2"],
+    "1250": ["bridge-over","east"],
+    "2110": ["shed","signpole"],
+    "2120": ["annex"],
+    "2230": ["back","front","tall-over"],
+    "3150": ["rear","roof","walkway"],
+    "3220": ["rear"],
+    "3230": ["main-deck"],
+    "3300": ["main-deck","old"],
+    "3340": ["body-hsr","wbldg-hsr","wbldgS-hsr","roof-mrt"],
+    "3390": ["main-deck"],
+    "3420": ["cross-over","east","north","south"],
+    "3430": ["annex","bridge-0","fbtower"],
+    "3470": ["concourse-over","rear","roof"],
+    "3480": ["main-1","main-2","old"],
+    "4050": ["main-1"],
+    "4060": ["rear"],
+    "4080": ["bridge-0","bridge-1","plaza-canopy","tower-e"],
+    "4120": ["bridge-0","rear"],
+    "4160": ["bridge-0"],
+    "4170": ["bridge-0"],
+    "4180": ["west"],
+    "4190": ["main-over"],
+    "4270": ["bridge-0"],
+    "4272": ["hall-hsr","link-hsr"],
+    "4310": ["bridge-0","east-gate","walkway"],
+    "4330": ["main-over"],
+    "4340": ["concourse","thsr","thsr-bed"],
+    "4450": ["wing"],
+    "5000": ["main-deck"],
+    "5040": ["hall","library","stairs-east","stairs-west"],
+    "5050": ["main-deck"],
+    "5130": ["elevator"],
+    "5140": ["annex","bridge-0"],
+    "5210": ["canopy"],
+    "6000": ["canopy","link"],
+    "6020": ["main-over"],
+    "6030": ["bridge-0"],
+    "6050": ["main-over"],
+    "6130": ["west"],
+    "7000": ["concourse-over","hall","old","rear","umbrella"],
+    "7030": ["main-over"],
+    "7110": ["bridge-0"],
+    "7130": ["bridge-over","east"],
+    "7150": ["viaduct-0","viaduct-1"],
+    "7160": ["main-1","main-over","main-over1","main-over2"],
+    "7190": ["bridge-0","rear"],
+    "7240": ["banyan","bridge-nw","stair"],
+    "7250": ["bridge-0"],
+    "7280": ["terrace"],
+    "7300": ["annex"],
+    "7332": ["entrance"],
+    "7334": ["shelter"],
+    "7336": ["coal","museum"],
+    "7350": ["cathead"],
+    "7360": ["rear"]
+  };
+  // 車窗頁的月台比地圖寬，這幾座電梯塔照原位會站在鐵軌上：[東, 北, 往東幾公尺, 往北幾公尺, 幾公尺內（3.4）]，挪回月台中間
+  const nudge = {
+    "4050": [[194466.2,2610940.1,-3.62,3.3,60]],   // 後站整棟讓出第三月台
+    "4120": [[180790.4,2578370.6,2.26,-1.29],[180781.4,2578381.4,3.13,-1.78],[180818.8,2578351.9],[180812.9,2578344.3,3.64,-2.1,15]],   // 後站壓到最外側那一股，往外挪；電梯塔不動
+    "4270": [[173319.4,2533902.5,.34,.08],[173306.7,2533899.3,.34,.08]],
+    "7190": [[326690,2738780.5,-3.96,1.39],[326676.4,2738785.1,-2.17,.76]]
+  };
+  const byName = new Map(Object.entries(sites).filter(([k])=>!k.includes('/')).map(([k,s]) => [s[0].replaceAll('台','臺'), k]));
   const base = /^(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$/.test(location.hostname)
     ? '/__landscape_tiles/' : 'https://tiles.railisland.tw/';
   const cache = new Map();
@@ -249,7 +327,7 @@
     if (part.name==='brick') return [.171,.034,.028];
     return part.name!=='maroon' ? part.color : h>2.9 ? [.52,.48,.40] : [.105,.055,.038];
   }
-  async function load([,tile,rev,id,version,size,components],system) {
+  async function load([,tile,rev,id,version,size,components],system,extras=[],moves=[]) {
     const controller = new AbortController();
     const request = async (file, v) => {
       const r = await fetch(base + tile + '/' + file + '?v=' + v, {signal:controller.signal});
@@ -267,45 +345,50 @@
       const st = list.find(p => p.id === id), lod = st?.lods?.near;
       if (!lod || lod.file !== file || buf.byteLength !== size) throw Error('站房資料版本不符 ' + id);
       const {pos,index} = decodeStation(buf,lod);
-      const parts = lod.drawGroups.filter(p => components ? components.includes(p.component) : p.component === 'main');
-      const n = parts.reduce((sum,p)=>sum+p.count,0);
-      if (!n) return null;
-      let ground = Infinity;
-      const ix = new (lod.vertexCount>65535 ? Uint32Array : Uint16Array)(n);
-      const xyz = [], colors = [];
-      let at = 0;
-      const map = new Uint32Array(lod.vertexCount);
-      for (const part of parts) {
-        for (let i=part.start; i<part.start+part.count; i++) {
-          const v=index[i];
-          if (!(v < map.length)) throw Error('超出站房頂點範圍 ' + id);
-          if (!map[v]) {
-            const z = components && system === 'tra' ? lifted(id,pos[3*v+2]) : pos[3*v+2];
-            ground = Math.min(ground,z);
-            xyz.push(pos[3*v],pos[3*v+1],z);
-            colors.push(...tint(id,part,z-(st.components[part.component]?.ground ?? 0)));
-            map[v]=xyz.length/3;
-          }
-          ix[at++]=map[v]-1;
-        }
-      }
       const [east,north] = tile.slice(1).split('_N').map(k=>Number(k)*1280);
-      const footprint = (st.footprint || []).filter(f=>f.component==='main').map(f=>f.ring);
-      return {id,footprint,stationType:st.stationType,ground:components ? ground : st.components.main.ground,east,north,
-        position:new Float32Array(xyz),color:new Float32Array(colors),index:ix};
+      const cut = (names,part) => {
+        const groups = lod.drawGroups.filter(p => names.includes(p.component));
+        const n = groups.reduce((sum,p)=>sum+p.count,0);
+        if (!n) return null;
+        let low = Infinity;
+        const ix = new (lod.vertexCount>65535 ? Uint32Array : Uint16Array)(n);
+        const xyz = [], colors = [];
+        let at = 0;
+        const map = new Uint32Array(lod.vertexCount);
+        for (const g of groups) {
+          for (let i=g.start; i<g.start+g.count; i++) {
+            const v=index[i];
+            if (!(v < map.length)) throw Error('超出站房頂點範圍 ' + id);
+            if (!map[v]) {
+              const z = components && system === 'tra' ? lifted(id,pos[3*v+2]) : pos[3*v+2];
+              low = Math.min(low,z);
+              const x = pos[3*v], y = pos[3*v+1], go = part && moves.find(([e,n,,,far]) => Math.hypot(east+x-e,north+y-n) < (far || 3.4));
+              xyz.push(x+(go?.[2] || 0),y+(go?.[3] || 0),z);
+              colors.push(...tint(id,g,z-(st.components[g.component]?.ground ?? 0)));
+              map[v]=xyz.length/3;
+            }
+            ix[at++]=map[v]-1;
+          }
+        }
+        const ground = part || !components ? st.components[names[0]].ground ?? low : low;
+        return {id,part,stationType:st.stationType,ground,east,north,
+          position:new Float32Array(xyz),color:new Float32Array(colors),index:ix};
+      };
+      return [cut(components || ['main']), ...extras.map(c => cut([c],c))].filter(Boolean);
     } finally {
       clearTimeout(timer);
     }
   }
   window.rideStationHall = (code,name,line='tra-') => {
     const system = line.split('-')[0];
-    const site = system === 'tra' ? code : system+'/'+code;
-    const s = Object.hasOwn(sites,site) ? sites[site] : system==='tra' && byName.get(String(name).replaceAll('台','臺'));
-    if (!s) return null;
+    let site = system === 'tra' ? code : system+'/'+code;
+    if (!Object.hasOwn(sites,site)) site = system==='tra' && byName.get(String(name).replaceAll('台','臺'));
+    if (!site) return null;
+    const s = sites[site];
     const key = system+'/'+s[3];
     if (!cache.has(key)) {
       if (cache.size >= 4) cache.delete(cache.keys().next().value);
-      const task = load(s,system).catch(err => {
+      const task = load(s,system,more[site],nudge[site]).catch(err => {
         if (cache.get(key) === task) cache.delete(key);
         throw err;
       });
@@ -331,13 +414,16 @@
       if (!request) continue;
       state.pending++;
       const engine = trip.id.startsWith("tra-") ? import("./runtime/three.js") : import("../all/runtime/three.js");
-      Promise.all([request, engine]).then(([model, T]) => {
-        if (!model) return;
+      Promise.all([request, engine]).then(([models, T]) => { let move; for (const model of models) {
+        if (model.part && state.seat) continue;   // 月台視角照本站平面另外畫天橋與後站（seat.js）
         const {position:src, color, ground} = model;
         let p = src, index = model.index;
         // 月台照實際寬度畫之後，牆會壓進月台的站房整棟挪開（branch.js 的 hall），只挪這個場景。
         const site = trip.id.startsWith("tra-") ? window.RideBranch?.SITES[station.code] : null;
-        const [out = 0, on = 0, back] = [site?.hall || 0].flat(), way = (site?.at[2] || 0)*Math.PI/180, sn = Math.sin(way), cs = Math.cos(way);
+        const way = (site?.at[2] || 0)*Math.PI/180, sn = Math.sin(way), cs = Math.cos(way);
+        // 挪開的是本體那一側；在軌道另一邊的後站不跟著走，才不會反而靠過來
+        const flank = m => { let n = 0; for (let i=0; i<m.position.length; i+=3) n += (m.east+m.position[i]-site.at[0])*cs-(m.north+m.position[i+1]-site.at[1])*sn; return Math.sign(n); };
+        const [out = 0, on = 0, back] = site?.hall && (!model.part || flank(model) === flank(models[0])) ? [site.hall].flat() : [];
         // 整塊封死、跟實景不合的部分不畫（branch.js 的 drop）
         if (site?.drop) {
           const bad = i => { const e = model.east+src[3*i]-site.at[0], n = model.north+src[3*i+1]-site.at[1], m = e*sn+n*cs, r = e*cs-n*sn, y = src[3*i+2]-ground; return site.drop.findIndex(([a,b,c,d,lo,hi]) => m>a && m<b && r>c && r<d && y>lo && y<hi); };
@@ -351,7 +437,7 @@
         }
         const center = frame(trip,s);
         // 冬山、汐止的站房位於高架軌道下方，僅收低垂直比例讓簷口止於梁底。
-        const topLimit = ({"7150":6.52,"0960":6.14})[station.code];
+        const topLimit = !model.part && ({"7150":6.52,"0960":6.14})[station.code];
         const pos = new Array(p.length), col = Array.from(color), idx = Array.from(index);
         let top = -Infinity, bottom = Infinity;
         for (let i=2; i<p.length; i+=3) {
@@ -359,10 +445,15 @@
           bottom = Math.min(bottom,p[i]);
         }
         const scale = topLimit ? Math.min(1,topLimit/(top-ground)) : 1;
+        // 整塊懸在軌道上方的屋頂、橋面：底部收到電車線以上，也沒有牆腳可以補（補下去會變成擋住軌道的牆）
+        // 新左營往南下坡，北端軌面比站中心高 0.8 公尺；大廳有電扶梯伸到月台，最低點不算懸空
+        const slope = station.code === "4340" && model.part === "concourse";
+        // 高架站跟軌道同一層的部分連地板都在裡面，底部比軌面低，照原本的高度
+        const hung = model.part && (slope || bottom > Math.max(models[0].ground+2.5, trip.at(s).y+1)), clear = hung ? trip.at(s).y+(slope ? 6.9 : 6.1) : -Infinity;
         let lo = Infinity, hi = -Infinity, left = Infinity, right = -Infinity;
         for (let i=0; i<p.length; i+=3) {
           const x = pos[i] = ox+p[i], z = pos[i+2] = oz-p[i+1];
-          pos[i+1] = ground+(p[i+2]-ground)*scale;
+          pos[i+1] = Math.max(ground+(p[i+2]-ground)*scale, clear);
           const u = (center.x-x)*center.sn+(center.z-z)*center.cs, v = lateralOf(center,x,z);
           lo = Math.min(lo,u); hi = Math.max(hi,u);
           left = Math.min(left,v); right = Math.max(right,v);
@@ -371,8 +462,8 @@
         // 依站房實際外框讓出空間，僅挪動此場景實例，避免改到共用的地圖模型。
         if ((s && trip.terminalEnd1221 != null) || (!s && trip.terminalStart1221 != null)) {
           const beside = station.code === "7120";
-          const du = beside ? 0 : s ? Math.max(0, trip.terminalEnd1221 + 4 - s - lo) : Math.min(0, trip.terminalStart1221 - 4 - hi);
-          const dv = beside ? Math.min(0, -5.5 - right) : 0;
+          // 同一站的其他建築跟著本體一起挪，彼此的位置不變
+          const [du,dv] = move ||= [beside ? 0 : s ? Math.max(0, trip.terminalEnd1221 + 4 - s - lo) : Math.min(0, trip.terminalStart1221 - 4 - hi), beside ? Math.min(0, -5.5 - right) : 0];
           for (let i = 0; i < pos.length; i += 3) {
             pos[i] += dv * center.cs - du * center.sn;
             pos[i + 2] -= dv * center.sn + du * center.cs;
@@ -397,7 +488,7 @@
             if (u) idx.push(v-2,v-1,v,v,v-1,v+1);
           }
         };
-        for (let j=0; j<index.length; j+=3) {
+        for (let j=0; j<index.length && !hung; j+=3) {
           const a=index[j]*3, b=index[j+1]*3, c=index[j+2]*3;
           const A=p[a+2]<bottom+.16, D=p[b+2]<bottom+.16, C=p[c+2]<bottom+.16;
           if (A&&D&&!C) edge(a,b);
@@ -417,7 +508,8 @@
         scene.add(mesh);
         if (owner.cur === trip) owner.meshes.push(mesh);
         mesh.userData.stationCode = station.code;
-        const result = {code:station.code,id:model.id,base:ground,scale,top,lo,hi,left,right,foot,triangles:index.length/3};
+        mesh.userData.stationPart = model.part;
+        const result = {code:station.code,id:model.id,part:model.part,base:ground,scale,top,lo,hi,left,right,foot,triangles:index.length/3};
         state.models.push(result);
         const fit = height => {
           const a=mesh.geometry.attributes.position;
@@ -438,7 +530,7 @@
         };
         feet.push(fit);
         if (terrain) fit(terrain);
-      }).catch(err => state.errors.push(station.code+" "+err.message)).finally(()=>{
+      } }).catch(err => state.errors.push(station.code+" "+err.message)).finally(()=>{
         if (--state.pending === 0) terrain = null;
       });
     }

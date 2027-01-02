@@ -56,12 +56,12 @@ const sandbox = {
   metroCoreStationCountBlocks: () => ({ 'krtc:KR': { reason: 'stations' } }),
   metroCoreLegacyGroupsForEntry: (entry, directions = new Set()) => [1, 2].filter(d => !directions.has(d))
     .map(direction => ({ kind: 'legacy', ...entry, rows: [{ dtm: 999, direction }] })),
-  buildArrIdx: () => new Map(), evalLineAnomaly: () => {},
+  freqTermIndex: (_ln, trip) => trip.at(-2), buildArrIdx: () => new Map(), evalLineAnomaly: () => {},
 };
 vm.createContext(sandbox);
 vm.runInContext(model, sandbox);
 for (const name of ['metroSourceEpoch', 'metroSourceFresh', 'ntmCountdownRows', 'applyNtmLive',
-  'metroCoreEpochSecOfDay', 'tymcSourceEpoch', 'tymcSourceDepartEpochs', 'metroSourceRowsForEntry', 'metroSourceRecordFresh', 'metroCoreBoardView', 'metroCoreCountdownText', 'metroCoreApplyGates',
+  'freqBoardTrips', 'metroCoreEpochSecOfDay', 'tymcSourceEpoch', 'tymcSourceDepartEpochs', 'metroSourceRowsForEntry', 'metroSourceRecordFresh', 'metroCoreBoardView', 'metroCoreCountdownText', 'metroCoreApplyGates',
   'applyMetroLive', 'metroCoreRowVehicleId', 'metroCoreSampleTrajectory', 'metroCoreSampleTrain']) {
   vm.runInContext(fn(name), sandbox);
 }

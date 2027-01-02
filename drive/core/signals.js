@@ -33,6 +33,9 @@ const NEARBY = 5400;         // 只留本車這一趟前後這麼多秒內的班
 const SIGHT = 350;           // 看得見路口號誌的距離
 const LIGHTS = { cycle: 80, stop: 20, keep: 300 };   // 路口號誌週期、其中停止幾秒；開通時近到 keep 就保持到通過
 const YARD = { home: 400, start: 100 };              // 線路資料少了進站、出發號誌機時，補在停車點前後多遠
+// 出發號誌平常就是紅燈的站（路線熟悉者整理，2027-01-02）：要停的車進站先看到黃燈，停妥了、開車前 opens 秒才開。通過的車照舊
+const USUAL = { 'tra-west-north-a': ['桃園', '新竹'], 'tra-west-north-b': ['桃園'], 'tra-west-south-a': ['斗六', '新營'], 'tra-west-south-b': ['斗六', '新營'] };
+const READY = { opens: 30, near: 60 };               // near：停在停車點前這麼近，就算到站了。要早於關門，才不會關了門還是紅燈
 const LONG = 3500, SPACING = 2500;                   // 兩架號誌機離得比 LONG 遠，中間每隔 SPACING 補一架閉塞號誌機
 
 const BLOCK = ['閉塞', 'Block', '閉そく', '폐색'];
@@ -70,16 +73,19 @@ function progress(leg, u) {
  * guest：遊戲自己開的快車（chase.js）{ head, lock, left }，lock 是在第幾站等它過。有它就不放班表上同方向的車。
  * run 不給：只看這條線的列車在哪（elsewhere），不排號誌。
  * late：即時誤點 { by: 車次 → 晚幾秒, base 全部再加幾秒 }。spare：不套即時誤點、照班表開的車次。
+ * apart：自由行駛又不能超車的線，前車至少早本車幾秒離站。本車早到、後面的時刻整張提前時（trip.js），前車跟著提早。
+ * resting：USUAL 那幾站的出發號誌平常是紅燈。不受號誌管的車（一直開、雪橇）不套。
  * run.duty：重播真的某一天（duty.js）。列車照 leg.real 的實際時刻開，誰先走也照那天的；有沒有股道、是不是單線仍看班表。
  */
-export function createBlocks(track, services = [], { opposite = [], run = null, lengthM, hold = null, single = new Set(), guest = null, late = null, spare = new Set() } = {}) {
+export function createBlocks(track, services = [], { opposite = [], run = null, lengthM, hold = null, single = new Set(), guest = null, late = null, spare = new Set(), apart = 0, resting = true } = {}) {
   const system = lineSystem(track.id), dirId = plain(track.id), last = track.legs.length;
   // 各站停車時車頭的里程
   const at = track.stations.map((s, k) => (k < last ? track.at(k, track.legs[k].stopA ?? 0) : track.at(k - 1, track.legs[k - 1].stopB ?? track.legs[k - 1].length)));
   const length = lengthM ?? LENGTH[system], timed = !!run?.serviceId, free = !timed && !run?.duty;
   const when = (l) => l.real ?? [l.dep, l.arr];
-  const plan = new Map((run?.legs ?? []).filter((l) => plain(l.dirId) === dirId).map((l) => { const [dep, arr] = when(l); return [l.legIndex, { ...l, dep, arr }]; }));
+  const plan = new Map((run?.legs ?? []).filter((l) => plain(l.dirId) === dirId).map((l) => { const [dep, arr] = when(l); return [l.legIndex, { ...l, dep, arr, due: l.dep }]; }));
   const [begin] = plan.values(), finish = [...plan.values()].at(-1);
+  const own = [];                                          // 由本車頂替的車次，畫面上也不能再畫一班
   const trains = [...(guest ? [] : listed(services, 1)), ...listed(opposite, -1)];
 
   function listed(list, way) {
@@ -87,7 +93,7 @@ export function createBlocks(track, services = [], { opposite = [], run = null, 
     // 本車自己的班次；自由行駛就頂替同時從起點開的那一班
     const self = (l) => way > 0 && !timed && l.legIndex === begin?.legIndex && Math.abs(l.dep - begin.dep) < SAME;
     for (const s of list) {
-      if (s.id === run?.serviceId || s.legs.some((l) => l.dirId === dir && self(l))) continue;
+      if (s.id === run?.serviceId || s.legs.some((l) => l.dirId === dir && self(l))) { own.push(s.no); continue; }
       if (begin && (s.legs.at(-1).arr < begin.dep - NEARBY || s.legs[0].dep > finish.arr + NEARBY)) continue;
       let legs = [];
       for (const l of s.legs) {
@@ -208,7 +214,7 @@ export function createBlocks(track, services = [], { opposite = [], run = null, 
   const canPass = (k) => yard.has(k) || system === 'atc' || dirId.startsWith('tymc-');   // 高鐵中間站與機捷快慢車分得開
 
   // ── 每次更新 ────────────────────────────────────────────
-  let clock = null, me = 0, tail = 0, rolling = false, origin = null, live = [], out = [], beyond = null;
+  let clock = null, me = 0, tail = 0, rolling = false, stood = -1, origin = null, live = [], out = [], beyond = null;
 
   // 對向車停妥過就已經讓開後面的區間，起步時車尾從停車點算起
   const rear = (x) => (x.way > 0 ? x.head - LENGTH[system] : Math.min(x.head + LENGTH[system], x.left ?? Infinity));
@@ -250,10 +256,21 @@ export function createBlocks(track, services = [], { opposite = [], run = null, 
     return !!next && t + LOCK >= next.t0 + x.late && !barred(x, at[x.stand] + x.way);
   }
 
+  // 前面的車由近到遠一班一班看：離站時刻貼本車（或貼後面那班）太近，就一點一點開快，畫面上才不會跳
+  function spread(dt) {
+    const due = new Map(run.legs.filter((l) => plain(l.dirId) === dirId).map((l) => [l.legIndex + 1, l.arr]));
+    for (const x of live.filter((q) => q.way > 0 && q.head > me).sort((a, b) => a.head - b.head)) {
+      const rest = x.legs.filter((l) => at[l.from] > me && due.has(l.from)), close = Math.max(0, ...rest.map((l) => l.t0 + x.late + apart - due.get(l.from)));
+      x.late -= Math.min(close, FASTER * dt);
+      for (const l of rest) due.set(l.from, l.t0 + x.late);
+    }
+  }
+
   function move(t) {
     const placed = clock !== null, dt = placed ? Math.max(0, t - clock) : 0;   // 第一次照班表擺好，之後才互相讓
     clock = t;
     ease(t);
+    if (apart && dt) spread(dt);
     for (const x of trains) {
       if (placed && inWay(x)) x.late -= dt * (rolling ? SPEEDY : HASTY);
       const spot = due(x, t);
@@ -304,7 +321,13 @@ export function createBlocks(track, services = [], { opposite = [], run = null, 
       if (pass) return { why: 'overtake', who: pass.no, ...left(t, reaches(pass, to + LENGTH[system])) };
     }
     const stall = stalls.get(p);
-    return stall?.until > t ? { why: 'hold', who: stall.who, left: stall.until - t } : null;
+    if (stall?.until > t) return { why: 'hold', who: stall.who, left: stall.until - t };
+    return p.kind === 'start' && usual(p.k, t) ? { why: 'hold', who: null, usual: true } : null;
+  }
+  // 平常就是紅燈的出發號誌。停過頭也算到站，不會一直擋著
+  function usual(k, t) {
+    if (!resting || !USUAL[dirId]?.includes(track.stations[k].name) || !plan.get(k - 1)?.stops) return false;
+    return stood < k || timed && plan.has(k) && t < Math.min(plan.get(k).dep, plan.get(k).due) - READY.opens;
   }
 
   // 軌旁三位式：這一架紅，前一架就黃；要進側線等的，進站顯示雙黃
@@ -315,7 +338,7 @@ export function createBlocks(track, services = [], { opposite = [], run = null, 
       if (p.m > me + VIEW || p.m > beyond?.stop) continue;
       const red = redFor(p, i, t);
       const aspect = red ? 'red' : next?.aspect !== 'red' ? 'green' : /meet|overtake/.test(next.why) ? 'double' : 'yellow';
-      next = { m: p.m, aspect, kmh: KMH[aspect], name: p.name, kind: p.kind, wayside: p.wayside, why: red?.why ?? null, who: red?.who ?? null, ...(red?.left && { left: red.left }), ...(red?.clearAt && { clearAt: red.clearAt }) };
+      next = { m: p.m, aspect, kmh: KMH[aspect], name: p.name, kind: p.kind, wayside: p.wayside, why: red?.why ?? null, who: red?.who ?? null, ...(red?.left && { left: red.left }), ...(red?.clearAt && { clearAt: red.clearAt }), ...(red?.usual && { usual: true }) };
       list.push(next);
     }
     return list.reverse();
@@ -354,6 +377,7 @@ export function createBlocks(track, services = [], { opposite = [], run = null, 
       rolling = clock !== null && m > me;
       me = m;
       tail = m - length;
+      if (!rolling) stood = Math.max(stood, at.findLastIndex((x) => m > x - READY.near));
       origin ??= posts.find((p) => p.kind !== 'home' && p.m > m) ?? {};
       move(t);
       claim(t);
@@ -376,6 +400,8 @@ export function createBlocks(track, services = [], { opposite = [], run = null, 
     sync,
     /** 這班車現在晚幾秒，還沒開始就是照即時資料該晚幾秒；本車不在裡面，回 0。窗外的列車一載入就照這個擺 */
     lag(no) { const x = trains.find((q) => q.no === no); return x ? (synced === null && !kept && late ? goal(x) : x.late) : 0; },
+    /** 這班車由本車頂替，號誌不管它，窗外也不能畫 */
+    replaced: (no) => own.includes(no),
     elsewhere,
   };
 }
