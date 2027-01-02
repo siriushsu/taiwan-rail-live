@@ -435,12 +435,12 @@
     box.onclick=()=>box.remove();
   }
   function showLevel(input,value) {
-    const percent=Math.max(0,Math.min(100,Math.round(value*100)));
+    const percent=Math.max(0,Math.min(+input.max,Math.round(value*100)));
     const text=percent+'%';
     if(input.valueAsNumber!==percent)input.value=String(percent);
     if(input.getAttribute('aria-valuetext')===text)return;
     input.setAttribute('aria-valuetext',text);
-    input.style.setProperty('--rx-level',text);
+    input.style.setProperty('--rx-level',percent/input.max*100+'%');
     input.nextElementSibling.textContent=text;
   }
   function syncLevels(){
@@ -472,11 +472,11 @@
     for(const [key,id,label,name] of [
       ['voice','rxVoiceVol',tx('語音','Voice','音声','음성'),tx('語音音量','Voice volume','音声の音量','음성 음량')],
       ['music','rxVol',tx('音樂','Music','音楽','음악'),tx('音樂音量','Music volume','音楽の音量','음악 음량')],
-      ['train','rxTrainVol',tx('車聲','Train','走行音','열차 소리'),tx('車聲音量','Train volume','走行音の音量','열차 소리 음량')]
+      ['train','rxTrainVol',tx('車廂環境音','Train','走行音','열차 소리'),tx('車廂環境音音量','Train volume','走行音の音量','열차 소리 음량')]
     ]){
       if((!window.RideMix&&key!=='music')||(key==='music'&&deviceVolume))continue;
       const row=el('label','rx-volume'),input=el('input'),readout=el('span','rx-percent');
-      Object.assign(input,{id,type:'range',min:'0',max:'100',step:'1'});
+      Object.assign(input,{id,type:'range',min:'0',max:String(100*(window.RideMix?.top?.(key)??1)),step:'1'});
       input.dataset.mix=key;
       input.setAttribute('aria-label',name);
       if(key==='voice')input.setAttribute('aria-describedby',deviceVolume?'rxDeviceVolume':'rxVoiceInfo');

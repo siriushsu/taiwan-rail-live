@@ -2056,14 +2056,15 @@
   const trainVolumeKey = 'trainmap-ride-train-volume';
   const arrivalVolumeKey = 'trainmap-ride-announcement-volume';
   const deviceVolume = document.body.classList.contains('music-volume-unavailable');
-  function readLevel(key) {
+  const TOP = { train: 2 }; // 車廂環境音可以調到兩倍，其他最多原本的大小
+  function readLevel(key, top = 1) {
     try {
       const raw = localStorage.getItem(key);
-      if (/^(?:100|[0-9]{1,2})$/.test(raw)) return Number(raw) / 100;
+      if (/^[0-9]{1,3}$/.test(raw) && raw <= top * 100) return Number(raw) / 100;
     } catch {}
     return 1;
   }
-  let trainVolume = readLevel(trainVolumeKey), arrivalVolume = readLevel(arrivalVolumeKey);
+  let trainVolume = readLevel(trainVolumeKey, TOP.train), arrivalVolume = readLevel(arrivalVolumeKey);
   function mixLevel(key) {
     if (key === 'train') return trainVolume;
     if (key === 'voice' && deviceVolume) return arrivalVolume;
@@ -2090,9 +2091,10 @@
   }
   window.RideMix = {
     get: mixLevel,
+    top: key => TOP[key] || 1,
     set(key, level) {
       if (!Number.isFinite(level)) return;
-      const pct = Math.round(Math.max(0, Math.min(1, level)) * 100);
+      const pct = Math.round(Math.max(0, Math.min(TOP[key] || 1, level)) * 100);
       if (key === 'voice' && deviceVolume) {
         arrivalVolume = pct / 100;
         try { localStorage.setItem(arrivalVolumeKey, String(pct)); } catch {}
@@ -2136,6 +2138,7 @@
       clearTimeout(idleT); idleT = setTimeout(() => { if (!cur && running()) actx.suspend().catch(() => {}); }, 4000);
     } catch (err) {}
   }
+  const CAP = Float32Array.from({ length: 2001 }, (_, i) => { const x = (i - 1000) / 500, y = Math.abs(x); return y <= .8 ? x : Math.sign(x) * (.8 + .18 * Math.tanh((y - .8) / .18)); });
   // 車窗頁的音訊處理節點算外層的，音訊暫停期間才不會留著整個車窗頁。訊息埠也由外層先拿一次、留在節點上：
   // 沒人留著的話瀏覽器會先丟掉，下一則訊息進來再重建，就變成車窗頁的
   const Worklet = window.AudioWorkletNode && class extends AudioWorkletNode { constructor(...a) { super(...a); this.held = this.port; } };
@@ -2148,7 +2151,9 @@
       f.__voice = actx.createGain();
       f.__train = actx.createGain();
       f.__voice.connect(f.__bus);
-      f.__train.connect(f.__bus);
+      // 放大後太高的峰值在這裡壓圓，才不會破音。八成以下原樣通過；曲線只收 -1～1，所以先除以 2
+      const half = new GainNode(actx, { gain: .5 }); f.__cap = new WaveShaperNode(actx, { curve: CAP });
+      f.__train.connect(half); half.connect(f.__cap); f.__cap.connect(f.__bus);
       // 車包自己的聲音獨立一路，真車聲音接手後才關得掉。雪橇沒有車門與馬達，這一路不接喇叭，只留 rail-sound.js 的鈴聲
       f.__pack = actx.createGain();
       if (!/xmas-sleigh/.test(f.src)) f.__pack.connect(f.__train);

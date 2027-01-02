@@ -113,7 +113,7 @@ function tap() {
     // 每個車窗各接一組：下車之後舊車窗裡還在響的節點，錄下一趟時才關得掉
     const t = taps.get(this.context), add = (i, f) => { if (f) { frames.add(f); f.__tap ||= []; if (!f.__tap[i]) connect.call(f.__tap[i] = new GainNode(this.context), t.in[i]); } connect.call(this, f ? f.__tap[i] : t.in[i]); };
     const f = t && [...document.querySelectorAll('#en1Ride iframe')].find(f => f.__bus === this || f.__bus === to);
-    if (t && (to instanceof AudioDestinationNode ? !f : f && f.__bus === to && this !== f.__voice && this !== f.__train)) { const k = new Error().stack.split('\n').slice(2, 5).map(l => l.trim().replace(/https?:\/\/[^/]+/, '')).join(' < '); (window.__direct ||= new Map()).set(k, (window.__direct.get(k) || 0) + 1); }
+    if (t && (to instanceof AudioDestinationNode ? !f : f && f.__bus === to && this !== f.__voice && this !== f.__train && this !== f.__cap)) { const k = new Error().stack.split('\n').slice(2, 5).map(l => l.trim().replace(/https?:\/\/[^/]+/, '')).join(' < '); (window.__direct ||= new Map()).set(k, (window.__direct.get(k) || 0) + 1); }
     if (t && to instanceof AudioDestinationNode) add(0);
     else if (t) for (const f of document.querySelectorAll('#en1Ride iframe')) {
       if (to === f.__pack) add(1, f);
@@ -189,7 +189,7 @@ async function open(browser) {
   page.on('pageerror', e => notes.push(String(e).slice(0, 240)));
   // 錯誤全收；警告只收跟聲音有關的，底圖與貼圖的警告本來就有
   page.on('console', m => { const text = m.text().slice(0, 240) + ' ' + (m.location().url || '').slice(-160); if (m.type() === 'error' || m.type() === 'warning' && /真車|\/drive\/|audio/i.test(text)) notes.push(text); });
-  page.on('request', r => { const { pathname } = new URL(r.url()); if (pathname.includes('/drive/')) asked.push(pathname); if (/\/drive\/|\/ride-sound\.js/.test(pathname)) loaded.push(pathname); });
+  page.on('request', r => { const { pathname } = new URL(r.url()); if (pathname.includes('/drive/')) asked.push(pathname); if (/^\/drive\/|\/ride-sound\.js/.test(pathname)) loaded.push(pathname); });
   await context.route(/openfreemap|cartocdn|arcgis|cloudflareinsights|gstatic|googleapis|revenuecat/, r => r.abort());
   await page.addInitScript(tap);
   await page.goto(`http://127.0.0.1:${PORT}/?g=all&opening=0&lang=zh-TW&landscape=old&map=map&t=12:00`, { waitUntil: 'domcontentloaded' });

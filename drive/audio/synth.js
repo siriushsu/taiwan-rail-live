@@ -13,7 +13,7 @@ const N = 128, HP = Math.PI / 2
 // 各數字跟上目標的時間常數（秒）
 const SLEW = {
   v: 0.05, w: 0.05, a: 0.25, pull: 0.06, effort: 0.06, curve: 0.4, bridge: 0.3, left: 0.5, right: 0.5, open: 0.5,
-  rain: 0.8, wet: 0.8, slip: 0.08, slide: 0.08, sand: 0.1, skid: 0.06, duck: 0.12, gain: 0.025, salon: 0.05, outside: 0.05,
+  rain: 0.8, wet: 0.8, slip: 0.08, slide: 0.08, sand: 0.1, skid: 0.06, duck: 0.12, gain: 0.025, around: 0.025, salon: 0.05, outside: 0.05,
 }
 const ALARM = [null, 'warn', 'vigil', 'atp'], CHIME = { limit: 'limit', signal: 'limit', overspeed: 'warn', stagger: 'warn', tumble: 'violation', violation: 'violation' }
 
@@ -45,7 +45,7 @@ export class Synth {
   constructor(sr, profile) {
     const p = this.p = profile
     Object.assign(this, { sr, age: 9, fresh: true, at: 0, marks: [], gear: 0, jolt: 0, tap: 0, ring: 0, trot: 0, turn: 0, drift: 1, driftTo: 1, chirp: 0, chirpTo: 0, span: 0, alarm: 0, bite: 0, rolling: false, dcL: 0, dcR: 0, inL: 0, inR: 0, gain: 0, lag: 0, dip: 0, sag: 0, bored: 0, out: 0, alone: 1, solo: 1, sing: 0, shoe: null, met: 0, near: 0, edge: 0, nose: 0, real: 0, inside: false, packed: 0, toot: 0, wet: 0, hall: 1, tell: 1, bustle: [0, 0] })
-    this.goal = { ...Object.fromEntries(Object.keys(SLEW).map(k => [k, 0])), gain: 1, hold: 0, tunnel: 0, ear: 0, hurry: 0, jolt: 0, horn: 0, bell: 0, alarm: 0, contact: 0, pump: 0, gear: 0, rpm: 0, load: 0, chest: 0, cutoff: 0, boiler: 0.8, regulator: 0, cylinder: 0, pipe: 500, main: 850, independent: 0, emergency: 0, seat: +!!p.rider, salon: +!!p.rider, back: 0, tap: -1, meet: 999, meetV: 0, meetLen: 0, meetSide: 1, cross: 999 }
+    this.goal = { ...Object.fromEntries(Object.keys(SLEW).map(k => [k, 0])), gain: 1, around: 1, hold: 0, tunnel: 0, ear: 0, hurry: 0, jolt: 0, horn: 0, bell: 0, alarm: 0, contact: 0, pump: 0, gear: 0, rpm: 0, load: 0, chest: 0, cutoff: 0, boiler: 0.8, regulator: 0, cylinder: 0, pipe: 500, main: 850, independent: 0, emergency: 0, seat: +!!p.rider, salon: +!!p.rider, back: 0, tap: -1, meet: 999, meetV: 0, meetLen: 0, meetSide: 1, cross: 999 }
     this.now = { ...this.goal }
     this.k = Object.entries(SLEW).map(([k, t]) => [k, 1 - Math.exp(-N / sr / t)])
     this.dice = new Noise(31); this.n1 = new Noise(1); this.n2 = new Noise(2); this.luck = new Noise(37)
@@ -238,12 +238,13 @@ export class Synth {
     this.toot = goal.horn || goal.bell ? 1 : Math.max(0, this.toot - dt)
     // 機器就在車上，進隧道多的是牆上反射回來的；引擎與蒸汽往外噴，彈回來的多。鳴笛整條隧道都在響
     const hall = dB(near > 0 ? (p.cyl || p.beats ? 5 : 3) * near : 1.5 * near), wet = 0.2 * loud, ring = this.toot || loud ? 0.4 * now.tunnel : 0
-    const { bustle } = this; let rough = 0, last = 0   // 車聲平常有多大，洞外、洞裡各記一份：看相鄰樣本差多少，低音不算，跟手機喇叭放得出來的差不多
+    const { bustle } = this, { around } = now; let rough = 0, last = 0   // 車聲平常有多大，洞外、洞裡各記一份：看相鄰樣本差多少，低音不算，跟手機喇叭放得出來的差不多
     for (let i = 0, k = 1 / N, h = this.hall, e = this.wet, g = was.horn; i < N; i++) {
       h += (hall - this.hall) * k; e += (wet - this.wet) * k; g += (lv.horn - was.horn) * k
       const l = s[i] * g, r = t[i] * g
       outL[i] += bedL[i] * (1 - bored) + u[i] * h; outR[i] += bedR[i] * (1 - bored) + w[i] * h
       if (i & 1) rough += (outL[i] + bedL[i] * bored - last) ** 2; else last = outL[i] + bedL[i] * bored
+      L[i] *= around; R[i] *= around; bedL[i] *= around; bedR[i] *= around; outL[i] *= around; outR[i] *= around   // 車廂環境音的大小，鳴笛、警示、按鈕不算
       x[i] = outL[i] * e + l * ring; y[i] = outR[i] * e + r * ring; outL[i] += l; outR[i] += r
     }
     this.hall = hall; this.wet = wet
@@ -251,8 +252,9 @@ export class Synth {
     place.echo(L, R, x, y, N, wet > 1e-3 || ring > 1e-3)
     for (let i = 0; i < N; i++) { L[i] += outL[i] + bedL[i] * bored; R[i] += outR[i] + bedR[i] * bored }
     this.points.level = lv.joint
-    this.reply.add(L, R, N, now.outside)
-    this.weather(L, R, dt); this.shots.add(L, R, N); this.knocks.add(L, R, N); this.points.add(L, R, N); this.curves.add(L, R, N); this.cues.add(L, R, N); this.sleigh?.add(L, R, N)
+    this.reply.add(L, R, N, now.outside); this.cues.add(L, R, N); this.sleigh?.add(L, R, N)
+    x.fill(0); y.fill(0); this.weather(x, y, dt); this.shots.add(x, y, N); this.knocks.add(x, y, N); this.points.add(x, y, N); this.curves.add(x, y, N)
+    for (let i = 0; i < N; i++) { L[i] += x[i] * around; R[i] += y[i] * around }
     const calm = 1 - (0.47 + 0.17 * noisy) * now.duck, tell = dB(4 * noisy), told = this.tell; this.tell = tell   // 隧道裡車聲大，報站時多讓一點，提示音也跟著大一點
     if (calm < 1) for (let i = 0; i < N; i++) { L[i] *= calm; R[i] *= calm }
     if (goal.alarm !== this.alarm) { this.alarm = goal.alarm; this.alarms.loop(ALARM[goal.alarm] || null) }

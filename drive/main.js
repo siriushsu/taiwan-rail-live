@@ -28,7 +28,7 @@ import { createAudio } from './audio/engine.js';
 import * as music from './audio/music.js';
 import { musicBox, musicButton } from './ui/music.js';
 import { createAnnounce } from './audio/announce.js';
-import { announceLangs, announcePanel } from './ui/announce.js';
+import { announceLangs, announcePanel, aroundLevel, aroundSlider } from './ui/announce.js';
 import { sidewaysSwitch } from './ui/sideways.js';
 import { glass, numb, presses, strays, taps } from './ui/touch.js';
 import { createScore } from './core/score.js';
@@ -231,7 +231,8 @@ async function drive({ resume: prior, ...config }, off) {
   const again = () => { if (performance.now() - asked < 4000) return false; asked = performance.now(); say(t('main.again')); return true; };
   if (!inApp) { halted = again; cushion(); off.push(() => { halted = null; }); }   // 選單上按「出發」的那一下已經放開了，在這裡補放
   if (!inApp && matchMedia('(any-pointer: coarse)').matches) off.push(rim());
-  const audio = createAudio(vehicle), sound = () => { audio.start().catch(console.warn); };
+  const audio = createAudio(vehicle); audio.around(aroundLevel());
+  const sound = () => { audio.start().catch(console.warn); };
   const hum = opening?.hum && setInterval(() => audio.update(opening.hum), 100);   // 沿線還在載：車聲照剛才的速度先接著響
   off.push(() => clearInterval(hum));
   sound();                                               // 還在按「出發」的那一下裡，瀏覽器才准出聲。有開場頁就趁這時載素材，按「出發」再開一次
@@ -474,8 +475,16 @@ async function drive({ resume: prior, ...config }, off) {
       controls.setEnabled(false);
       return paused = true;
     };
+    // 暫停時拉車廂環境音：放一秒多車聲，聽得出現在多大
+    let sampling;
+    const sample = (level) => {
+      audio.around(level);
+      if (muted) return;
+      audio.mute(false); clearTimeout(sampling);
+      sampling = setTimeout(() => { if (paused) audio.mute(true, true); }, 1400);
+    };
     const resume = () => {
-      paused = false;
+      paused = false; clearTimeout(sampling);
       quiet(muted);
       controls.setEnabled(true);
       ride.play(true);
@@ -491,7 +500,7 @@ async function drive({ resume: prior, ...config }, off) {
       const tool = (word, act) => { const b = document.createElement('button'), write = () => { b.textContent = word(); }; b.type = 'button'; b.className = 'dm-back'; b.onclick = () => { act(); write(); }; write(); tools.append(b); return write; };
       tool(() => t(muted ? 'main.soundOff' : 'main.soundOn'), () => music.mute(muted = !muted));
       if (!inApp && top.document.fullscreenEnabled && (top.document.fullscreenElement || !matchMedia('(display-mode: fullscreen)').matches)) top.document.onfullscreenchange = tool(() => t(top.document.fullscreenElement ? 'main.window' : 'main.full'), () => (top.document.fullscreenElement ? top.document.exitFullscreen() : top.document.documentElement.requestFullscreen()).catch(() => {}));   // 橫著開時要放大外框，只放大這一頁會轉回直的
-      extra.append(tools, musicBox(), ...[sidewaysSwitch('ds-hand')].filter(Boolean), ...(vehicle.free ? [] : [guideSwitch('tips', true, real ? 'tips.switch.real' : undefined), guideSwitch('why', true)]), ...(choosy ? [guideSwitch('limits', true)] : []), ...(run.legs.some((l) => /^(atp|sight)$/.test(lineSystem(l.dirId))) ? [guideSwitch('lamps', true)] : []), announcePanel(), quality, ...controls.settings());
+      extra.append(tools, musicBox(), aroundSlider(sample), ...[sidewaysSwitch('ds-hand')].filter(Boolean), ...(vehicle.free ? [] : [guideSwitch('tips', true, real ? 'tips.switch.real' : undefined), guideSwitch('why', true)]), ...(choosy ? [guideSwitch('limits', true)] : []), ...(run.legs.some((l) => /^(atp|sight)$/.test(lineSystem(l.dirId))) ? [guideSwitch('lamps', true)] : []), announcePanel(), quality, ...controls.settings());
       if (keys === true) { const list = extra.querySelector('.ds-keys'); if (list) { list.open = true; requestAnimationFrame(() => list.scrollIntoView({ block: 'start' })); } }
       // 會離開這一趟的先問一次；按 Esc 回到暫停選單
       let choice, sure;

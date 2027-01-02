@@ -102,7 +102,7 @@ async function feed(node, profile, signal, rider) {
 // host：列車視角給的 { ctx, out, sound }。聲音接到 out，AudioContext 的開關與靜音鍵都由那邊管，這裡不碰；sound 是客室跟司機台不同的幾個數字
 export function createAudio(vehicle, host) {
   const read = createReader(vehicle)
-  let node, off, doors, step = 0, muted = false, live = false, timer, building, ear, fed = false, renewed = -1e4
+  let node, off, doors, step = 0, muted = false, around = 1, live = false, timer, building, ear, fed = false, renewed = -1e4
   const wave = new Float32Array(2048)
   const post = m => { if (node?.context.state === 'running') node.port.postMessage(m) }
   const release = () => { if (owner === me) take(null) }
@@ -129,7 +129,7 @@ export function createAudio(vehicle, host) {
     node = new AudioWorkletNode(to, 'drive-synth', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { profile } })
     node.connect(host?.out || to.destination)
     if (!host) { ear = to.createAnalyser(); node.connect(ear); node.onprocessorerror = () => me.renew() }
-    if (muted) node.port.postMessage({ gain: 0 })
+    node.port.postMessage({ around, ...(muted && { gain: 0 }) })
     const { signal } = off = new AbortController()
     return { node, profile, loaded: feed(node, profile, signal, !!host).catch(e => { if (!signal.aborted) console.warn('bank', e) }) }   // loaded：素材有沒有全部載到
   }
@@ -177,6 +177,8 @@ export function createAudio(vehicle, host) {
     },
     /** 快照不再送來了：按住的鳴笛、電鈴先放掉，不然照最後一格一直響 */
     hush() { post({ horn: 0, bell: 0 }) },
+    /** 車廂環境音的大小，1 是原本的。馬達、輪軌、風、雨、車門；鳴笛、警示、按鈕與廣播不算 */
+    around(level) { node?.port.postMessage({ around: around = level }) },
     // keep：只是暫停。WebKit 重開喇叭有時會把整頁卡住約一秒，按下繼續後的鈕全都慢一拍，所以喇叭不關，聲音停在原地等
     mute(on, keep) {
       muted = !!on; clearTimeout(timer)

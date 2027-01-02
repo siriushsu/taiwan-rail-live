@@ -519,7 +519,8 @@ const widths = [360, 375, 414, 768];
 // 1/2：台鐵後站與天橋、往北停 2A、對向車間隔、平交道等 10 則（stationback0102～metroboard0102）。
 // 1/2：西部幹線速限、出發號誌與無電區 2 則（signs0102～usualred0102）。
 // 1/2：車外看得到開關門、車頭燈三段、雨刷 1 則（doors0102）。
-const expectedHistoryCount = 1113;
+// 1/2：車廂環境音 1 則（ambience0102）。
+const expectedHistoryCount = 1114;
 
 try {
   for (const [engineName, engine] of Object.entries({ chromium, webkit })) {

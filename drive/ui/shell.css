@@ -28,6 +28,10 @@ body:has(> :is(.di, .ds-loading):not(.out)) .ds-note { z-index: 63; }   /* 開�
 .ds-ask :is(.rx-set, .ds-voice) { margin-top: 4px; }
 .ds-ask .dg-switch + .ds-voice { margin-top: 14px; }
 .ds-voice { margin-bottom: 14px; }
+.ds-around { display: flex; align-items: center; gap: 10px; margin: 8px 0; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--bg-stage); font-size: 13px; font-weight: 700; }
+.ds-around input { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--navy); cursor: pointer; touch-action: none; }
+.ds-around input:focus-visible { outline: 2px solid var(--navy); outline-offset: -2px; border-radius: 6px; }
+.ds-around output { width: 3.4em; color: var(--navy); font-variant-numeric: tabular-nums; text-align: right; }
 /* 暫停選單由上往下：繼續開、設定、離開這一趟的 */
 .ds-first { margin: 0 0 12px; }
 .ds-first ~ .ds-choices { grid-template-columns: 1fr 1fr; padding-top: 12px; border-top: 1px solid var(--line); }
@@ -35,7 +39,7 @@ body:has(> :is(.di, .ds-loading):not(.out)) .ds-note { z-index: 63; }   /* 開�
 .ds-tools { display: flex; gap: 8px; margin-bottom: 8px; }
 .ds-tools button { flex: 1; min-height: 48px; padding: 4px 8px; color: inherit; font-size: calc(16px * var(--ui)); line-height: 1.2; }
 .ds-hand { margin-top: 14px; }
-.mu-box + .ds-hand { margin-bottom: 14px; }
+.ds-around + .ds-hand { margin-bottom: 14px; }
 .ds-hand .rx-music { display: grid !important; grid-template-columns: 1fr 1fr; }
 .ds-keys { margin-top: 8px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--bg-stage); }
 .ds-keys summary { min-height: 44px; padding: 0 12px; line-height: 44px; font-weight: 700; cursor: pointer; }

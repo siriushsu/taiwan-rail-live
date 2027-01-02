@@ -6499,6 +6499,7 @@ const takeEarlyMore = (() => {
            內容 li 上限 8 條(li.grp 是標題不算)。 -->
       <ul class="foot-list foot-recent">
         <li class="grp">最近更新</li>
+        <li data-cl-of="ambience0102"><span class="d">1/2</span><span>開列車：暫停時多了「車廂環境音」，馬達、輪軌和風聲可以單獨調小，也可以放大到兩倍。列車視角的「車聲」也改成這個，一樣能放大。</span></li>
         <li data-cl-of="doors0102"><span class="d">1/2</span><span>開列車：從車外看，停站時車門會打開、關上，鏡頭會先繞到月台那一側。車燈切關燈、近光、遠光，車頭的燈會跟著變。沒下雨的時候，雨刷也可以刷了。</span></li>
         <li data-cl-of="signs0102"><span class="d">1/2</span><span>開列車：桃園到屏東的速限照現場的牌子改了 95 段，一般車和普悠瑪、太魯閣的數字分開算。列車視角沿線的速限牌也一起改。謝謝網友整理。</span></li>
         <li data-cl-of="usualred0102"><span class="d">1/2</span><span>開列車：停桃園、斗六、新營，還有往南停新竹的車，進站會先看到黃燈，出發的燈快開車才轉綠。八處無電區改到實際的車站旁邊。臺中、南澳等站前的號誌，距離也對準了。</span></li>
@@ -6506,13 +6507,13 @@ const takeEarlyMore = (() => {
         <li data-cl-of="northbound2a0102"><span class="d">1/2</span><span>往北停松山、瑞芳的列車改停 2A 月台。停著等後面的車先過時，松山停 2B、瑞芳停 1B。地圖、列車視角和開列車都一起改。</span></li>
         <li data-cl-of="meetgap0102"><span class="d">1/2</span><span>開列車：對面開來的車會一班接一班，前後隔開，不再兩班黏在一起。緊跟在真實班次後面開，也不會再穿過前面那班。</span></li>
         <li data-cl-of="crossing0102"><span class="d">1/2</span><span>開列車過平交道，對向還有車要來時柵欄會繼續放著，快轉時也一樣，路上的車不再闖過去。路面跟鐵軌齊平，柵欄也不再立在側線上。</span></li>
-        <li data-cl-of="driveeasy0102"><span class="d">1/2</span><span>開列車：糖鐵和林鐵比較好停準；到站前會報「快到了」的站補上六家；機車頭的單閥沒鬆會提醒；開到一半要離開，會先問一聲。</span></li>
       </ul>
       <!-- 第二層:完整歷史。刻意不掛 .foot-box 類名——placeFootBoxes() 用
            `.site-foot .foot-box` 搬移面板,巢狀同名會被當成另一個盒子一起搬走。 -->
       <details class="foot-more">
         <summary>完整更新歷史（依主題分類）</summary>
         <ul class="foot-list">
+        <li data-cl="ambience0102"><span class="d">1/2</span><span>開列車：暫停時多了「車廂環境音」，馬達、輪軌和風聲可以單獨調小，也可以放大到兩倍。列車視角的「車聲」也改成這個，一樣能放大。</span></li>
         <li data-cl="doors0102"><span class="d">1/2</span><span>開列車：從車外看，停站時車門會打開、關上，鏡頭會先繞到月台那一側。車燈切關燈、近光、遠光，車頭的燈會跟著變。沒下雨的時候，雨刷也可以刷了。</span></li>
         <li data-cl="signs0102"><span class="d">1/2</span><span>開列車：桃園到屏東的速限照現場的牌子改了 95 段，一般車和普悠瑪、太魯閣的數字分開算。列車視角沿線的速限牌也一起改。謝謝網友整理。</span></li>
         <li data-cl="usualred0102"><span class="d">1/2</span><span>開列車：停桃園、斗六、新營，還有往南停新竹的車，進站會先看到黃燈，出發的燈快開車才轉綠。八處無電區改到實際的車站旁邊。臺中、南澳等站前的號誌，距離也對準了。</span></li>
@@ -8768,7 +8769,7 @@ const RAIL_3D_BOOT_PARAMS = new URLSearchParams(location.search);
 // v1225a：護照的巡軌島民稱號、路線完乘寫出還差哪一段；海風號改認冬季車次；列車視角車外視角補三款、林鐵與雪橇進場先對時；手機記憶體不夠時列車視角改用只載一個系統的頁面；列車視角的海風號與山嵐號、捷運與輕軌停車點；地景地圖臺中重蓋；列車視角沿線街景第四輪。
 // v1231k：台鐵 63 站站外場線、捷運輕軌高鐵林鐵機廠場線、新北投與淡海月台、倒車提示、中和新蘆線假日末班（TDX 12-31 版）。
 // v1231l：月台與搭車修正（終點站與跳站能下車、點站名下車、月台轉乘、入口）、任務清單排版。
-const BUILD = 'v0102g';
+const BUILD = 'v0102h';
 // v1104a：島民點數防掉點：錢包旁寫明點數存在哪個帳號、換登入方式提示（本機紀錄 trainmap-account-notes-v1）、刪帳號確認列出點數與已兌換場景數，照 App wallet-account-guard。
 const LANDSCAPE_REQUESTED = new URLSearchParams(location.search).get('map') === 'landscape';
 // 有播電腦首頁開場、又是第一次來（RI_HOME_OPENING.fresh）：揭幕後開新地景（開場影片就是新地景錄的）；只這一趟，不寫地景偏好

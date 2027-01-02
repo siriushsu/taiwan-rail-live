@@ -751,7 +751,7 @@ export async function createLiveMap({map,landscape=false,isCurrent=()=>true,onGe
   function cinematicPose(v){if(!ambientWas||!v)return null;const now=performance.now(),dt=Math.min(.1,Math.max(0,(now-cameraAt)/1000));cameraAt=now;
     const mode=frame.display.ambientCamera||'side',heading=90-(getHeading?.(v)??tangent(v))*180/Math.PI,target=heading+65;
     if(mode==='orbit')orbitBearing+=dt*4;
-    else{const delta=((target-orbitBearing+540)%360)-180;orbitBearing+=delta*(1-Math.exp(-dt*1.4));}
+    else{const delta=((target-orbitBearing)%360+540)%360-180;orbitBearing+=delta*(1-Math.exp(-dt*1.4));}
     stats.ambientCamera=mode;return {bearing:orbitBearing,pitch:mode==='orbit'?52:62,zoom:Math.max(16.8,map.getZoom())};
   }
   function destroy(){if(disposed)return;disposed=true;lineJob=null;lineChannel.port1.close();if(map.railIslandBuildingShade)map.railIslandBuildingShade.n=0;motionCamera.cancel();trees?.destroy();clearTimeout(gestureTimer);for(const [target,type,handler]of inputListeners)target.removeEventListener(type,handler,true);
