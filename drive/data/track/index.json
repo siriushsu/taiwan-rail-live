@@ -948,7 +948,7 @@
    "to": "基隆",
    "length": 125423,
    "legs": 36,
-   "limits": 83,
+   "limits": 81,
    "kmh": [
     30,
     130
@@ -956,7 +956,7 @@
    "grade": 18.3,
    "src": {
     "osm": 11,
-    "curve": 18,
+    "curve": 17,
     "line": 71
    }
   },

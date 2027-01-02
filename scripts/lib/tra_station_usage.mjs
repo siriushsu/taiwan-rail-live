@@ -4,13 +4,18 @@
 //（overtake-sidings.js 的單向統計），所以派錯不只畫錯位置，還會把真正能待避的股道擋掉。
 //
 // 每列 [組, 站, 前站, 後站, 條件, 停靠股依序, 通過股依序]；股道用 way 編號，前後站「始」「終」＝起訖。
-// 條件 {to:[…]}／{from:[…]}＝之後／之前經過其中一站；null＝不限。同一站多列符合時取第一列，沒列到的站不動。
+// 條件 {to:[…]}／{from:[…]}＝之後／之前經過其中一站；{yields:true}＝班表上在這站停著讓同向列車追過；null＝不限。同一站多列符合時取第一列，沒列到的站不動。
 // 現在就停在清單內任一股的車不搬；只有停在清單以外的才換到第一個接得起來的股。
 export const STATION_USAGE = [
   // 八堵—汐科三線區間（往暖暖走東側兩線、往基隆走西正線）。來源：基隆南港可行性研究圖 4.2-1 與各站正射影像。
   ['三線區間', '汐科', '南港', '汐止', { to: ['暖暖'] }, ['194089092'], ['194089093', '194089092']],
-  ['三線區間', '汐止', '汐科', '五堵', { to: ['暖暖'] }, ['194089096', '395582867'], ['194089087', '194089096']],
-  ['三線區間', '汐止', '汐科', '五堵', null, ['194089096', '395582867'], ['194089096', '194089087']],
+  // 南港始發的 1110 緊接在 406 前面開，留在中正線，不列進來。
+  ['三線區間', '汐科', '南港', '汐止', { from: ['松山'] }, ['194089092'], ['194089092', '194089093']],
+  // 汐止第二月台：2A＝194089096（西正線，一般停靠）、2B＝395582867（待避）。來源：同上圖 4.2-1 的股道、zh.wikipedia 汐止車站的月台用途。
+  ['三線區間', '汐止', '汐科', '五堵', { yields: true }, ['395582867'], []],
+  ['三線區間', '汐止', '汐科', '五堵', { to: ['暖暖'] }, ['194089096'], ['194089087', '194089096']],
+  ['三線區間', '汐止', '汐科', '五堵', null, ['194089096'], ['194089096', '194089087']],
+  ['三線區間', '汐止', '汐科', '終', null, ['194089096'], []],
   ['三線區間', '五堵', '汐止', '百福', { to: ['暖暖'] }, ['395582821'], ['395582821', '395582820']],
   ['三線區間', '五堵', '汐止', '百福', { to: ['三坑'] }, ['395582821'], ['395582820', '395582821']],
   ['三線區間', '五堵', '汐止', '百福', null, ['395582820'], ['395582820']],
@@ -159,8 +164,9 @@ const FIXED_PAIRS = new Set([pairKey(TRA + '大武', TRA + '枋野')]);
 
 // pack＝withDirectionalTracks 之後的路網；rawIds＝network.json 原本就有的路徑（派車表只准用這些）；joinable＝route-runtime 的接點檢查。
 // avoid＝Set('計畫鍵@第幾站@節點')：不准搬到的節點（搬了會和表定待避或交會的車重疊，見 repair_tra_station_usage.mjs）。
+// yields＝Set('計畫鍵@站名')：班表上在這站停著讓同向列車追過的計畫。
 // guard＝0913 驗收：{templates:Set, stations:Map(計畫鍵→Set 站鍵)}；lockedStops＝Set('車次@站鍵')；lockedNodes＝Set(節點)。
-export function applyStationUsage({ pack, rawIds, dispatch, joinable, guard, lockedStops, lockedNodes, rules = STATION_USAGE, avoid = new Set() }) {
+export function applyStationUsage({ pack, rawIds, dispatch, joinable, guard, lockedStops, lockedNodes, rules = STATION_USAGE, avoid = new Set(), yields = new Set() }) {
   const P = pack.paths, plans = { ...dispatch.plans }, tra = Object.keys(plans).filter(k => k.startsWith(TRA) && signature(plans[k]));
   const waysAt = new Map(), endsOn = new Map(), at = new Map(), seen = new Map(), legs = new Map(), pos = new Map();
   const put = (m, k, v) => (m.get(k) || m.set(k, new Set()).get(k)).add(v);
@@ -181,7 +187,7 @@ export function applyStationUsage({ pack, rawIds, dispatch, joinable, guard, loc
     const want = names.map((st, i) => {
       if (locked[i]) return null;
       const a = i ? names[i - 1] : '始', b = i < n - 1 ? names[i + 1] : '終', stop = i === 0 || i === n - 1 || s[i][2] > s[i][1];
-      const r = rules.find(([, x, from, to, when]) => x === st && from === a && to === b && !(when?.to && !when.to.some(z => names.indexOf(z, i + 1) >= 0)) &&
+      const r = rules.find(([, x, from, to, when]) => x === st && from === a && to === b && !(when?.yields && !yields.has(key + '@' + st)) && !(when?.to && !when.to.some(z => names.indexOf(z, i + 1) >= 0)) &&
         !(when?.from && !when.from.some(z => { const j = names.indexOf(z); return j >= 0 && j < i; })));
       const ways = r?.[stop ? 5 : 6];
       return ways?.length ? ways : null;

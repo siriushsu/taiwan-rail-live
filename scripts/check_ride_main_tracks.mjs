@@ -1,7 +1,8 @@
 // node scripts/check_ride_main_tracks.mjs [線頭]
 // 台鐵車窗（列車視角、開列車共用）走的股道，要跟地圖派車表同方向的班次一致。
 // 停站那一股、站間每 10 公尺的那一股，地圖上至少要有三分之一／七分之一的班次這樣走；不一致又有理由的列在 KNOWN。
-// 修法：scripts/build_ride_main_tracks.mjs 的 CHAIN 加一列。股道資料 © OpenStreetMap contributors，ODbL
+// 修法：scripts/build_ride_main_tracks.mjs 的 CHAIN 加一列。汐止停 2B 待避的班次（station-tracks.mjs 的 xizhiYields）要跟派車表逐班相同。
+// 股道資料 © OpenStreetMap contributors，ODbL
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -9,6 +10,7 @@ import {loadCab, loadPlatforms, loadNetwork, readJoints, readYards, readMapYards
 import {withDirectionalTracks} from '../rail-3d/physical/directional-tracks.js';
 import {withVerifiedSidings} from '../rail-3d/physical/verified-sidings.js';
 import {around} from '../ride/tra/runtime/trip/joint.mjs';
+import {xizhiYields} from '../ride/tra/runtime/trip/station-tracks.mjs';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), json = f => JSON.parse(fs.readFileSync(path.join(ROOT, 'rail-3d/physical', f)));
 const STOP = .34, RUN = .15, LONG = 200, NEAR = 900;
 // 看過影像或月台用途表，兩邊各有根據，不改車窗的
@@ -31,6 +33,7 @@ const KNOWN = {
 };
 const z = s => s.replaceAll('臺', '台'), only = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const pack = withVerifiedSidings(withDirectionalTracks(json('network.json'))), net = await loadNetwork(ROOT), halts = new Map(), legs = new Map();
+const yields = new Map(), YIELD = '395582867';   // 汐止 2B
 const at = n => new Set((net.nodes.get(String(n)) || []).map(x => String(x[0])));
 const count = (map, key, ways) => { const o = map.get(key) || map.set(key, {n: 0, w: new Map()}).get(key); o.n++; for (const w of ways) o.w.set(w, (o.w.get(w) || 0) + 1); };
 for (const [key, p] of Object.entries(json('dispatch.json').plans)) {
@@ -38,6 +41,7 @@ for (const [key, p] of Object.entries(json('dispatch.json').plans)) {
   const calls = JSON.parse(p.stopSignature), names = calls.map(c => z(c[0].slice(10))), ends = p.pathIds.map(id => pack.paths[id]);
   if (calls.length !== ends.length + 1) continue;
   names.forEach((name, i) => { if (i && i < names.length - 1 && !(calls[i][2] > calls[i][1])) return; count(halts, [names[i - 1] || '', name, names[i + 1] || ''].join('|'), at(i < ends.length ? ends[i]?.from : ends[i - 1]?.to)); });
+  const x = names.indexOf('汐止'); if (x > 0 && names[x - 1] === '汐科' && calls[x][2] > calls[x][1] && ends[x - 1]?.walk.some(([w]) => String(pack.ways[w]?.id) === YIELD)) yields.set(key.split(':')[1], calls[x][2] / 60);
   ends.forEach((e, i) => count(legs, names[i] + '|' + names[i + 1], new Set((e?.walk || []).map(([w]) => String(pack.ways[w]?.id)))));
 }
 if (legs.size < 400) throw new Error('派車表只讀到 ' + legs.size + ' 個區間');
@@ -84,6 +88,7 @@ for (const id of ids) {
   }
 }
 for (const key of Object.keys(KNOWN)) if (!used.has(key) && ids.includes(key.split('/')[0])) bad.push(`${key} 已經一致，從 KNOWN 拿掉`);
+for (const no of new Set([...yields.keys(), ...Object.keys(xizhiYields)])) if (yields.get(no) !== xizhiYields[no]) bad.push(`汐止待避 ${no}：派車表 ${yields.get(no) ?? '不在 2B'}、xizhiYields ${xizhiYields[no] ?? '沒有'}`);
 if (!stops || !runs) throw new Error('沒有比到任何站');
 console.log(`台鐵車窗股道：${ids.length} 條方向、${stops} 個停站、${runs} 個區間，${used.size} 處有理由不同`);
 for (const b of bad) console.log('✗ ' + b);

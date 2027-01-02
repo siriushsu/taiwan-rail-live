@@ -7,7 +7,10 @@
 //     relocate_physical_station_stops.mjs 把停車點／通過切點從月台外搬回月台。受保護模板與驗收站前後的段只准有這一種不同：
 //     新舊路徑的另一端相同，清單站那一端從離清單座標 > maxGapM 的節點換成清單 evidence 的 OSM 停車點。
 //   * beforePlans、newPaths、changes、sourceStops、waysSha256 不動；閘門的動態判準（道岔不倒車、進出站不跳、每秒位移）照舊對新進路驗。
+//   * 例外（2027-01-02）：--release=車次@站名 先把那一站標成 released，之後它不再算驗收站，派車可以照月台用途換股；
+//     那一班與動態判準都還在。只給「當初換股是為了避開的那班車，後來自己改走別股」的站用。
 // 用法：node scripts/repin_remaining_routes.mjs <dispatch.json> "<重釘說明，會接在 refreshed 後面>"
+//       node scripts/repin_remaining_routes.mjs --release=車次@站名 "<理由>"
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { stationKey } from '../rail-3d/physical/timing.js';
@@ -17,8 +20,12 @@ import { distanceM } from '../rail-3d/integration/train-path.js';
 const [dispatchFile, note] = process.argv.slice(2);
 assert.ok(dispatchFile && note, '用法：node scripts/repin_remaining_routes.mjs <dispatch.json> "<重釘說明>"');
 const file = new URL('./fixtures/remaining-routes-0913.json', import.meta.url), proof = JSON.parse(fs.readFileSync(file, 'utf8'));
+if (dispatchFile.startsWith('--release=')) {
+  const [no, station] = dispatchFile.slice(10).split('@'), hit = proof.changes.filter(c => c.train === no && c.station === station && !c.released);
+  assert.equal(hit.length, 1, `驗收名冊裡要正好有一筆 ${no}@${station}`); hit[0].released = note; fs.writeFileSync(file, JSON.stringify(proof)); console.log(`${hit[0].key} ${station} 不再算驗收站`); process.exit(0);
+}
 const plans = JSON.parse(fs.readFileSync(dispatchFile, 'utf8')).plans, templates = new Set(proof.protectedTemplates), guardedOf = new Map();
-for (const c of proof.changes) { const set = guardedOf.get(c.key) || guardedOf.set(c.key, new Set()).get(c.key); for (const n of c.station.split(/[—→]/)) set.add(stationKey('tra_sched', n)); }
+for (const c of proof.changes) { const set = guardedOf.get(c.key) || guardedOf.set(c.key, new Set()).get(c.key); if (!c.released) for (const n of c.station.split(/[—→]/)) set.add(stationKey('tra_sched', n)); }
 const { g, paths } = restorePhysicalRoutes(JSON.parse(fs.readFileSync(process.env.NETWORK || 'rail-3d/physical/network.json', 'utf8')));
 const fixes = JSON.parse(fs.readFileSync(new URL('./fixtures/tra-station-coord-overrides.json', import.meta.url), 'utf8')).stations;
 // 第 k 段從 pa 換成 pb，是不是只把清單站那一端搬回月台（names[k]→names[k+1]）

@@ -16,6 +16,8 @@ const keelung = {
 export function terminalTrack(id, i, no, dep) {
   if (id === 'tra-west-north-a' && !i && keelung[no]?.[0] * 60 === dep) return keelung[no];
 }
+// 汐止往北平常停 2A，這幾班在站上讓後車追過，停 2B。車次：開車時刻（分）。跟地圖派車表一致，check_ride_main_tracks.mjs 會比。
+export const xizhiYields = {142: 1295, 1110: 408, 1120: 440, 1122: 456, 1132: 504, 1134: 542, 1138: 586, 1142: 601, 1148: 617, 1152: 648, 1192: 882, 1194: 870, 1208: 961, 1228: 1076, 1232: 1127, 1248: 1222, 1274: 1339, 2008: 568, 2134: 681, 2194: 1043, 4046: 1161, 4152: 493, 4172: 671, 4182: 776, 4232: 1098, 6616: 1183};
 export function assignedSide(id, k, no, arr, dep, ground = false) {
   if (!no) return;
   const matches = (train, a, b) => String(no) === String(train) && (a == null || arr === a * 60) && dep === b * 60;
@@ -29,6 +31,7 @@ export function assignedSide(id, k, no, arr, dep, ground = false) {
     case 'tra-west-south-a/36': if (matches(3137, 480, 488)) return 1; break;
     // 四腳亭往八堵常用 1B。長停待避仍用第二月台內側。
     case 'tra-yilan-a/24': if (arr != null && dep - arr >= 240) return -1; break;
+    case 'tra-west-north-b/30': if (xizhiYields[no] * 60 === dep) return 1; break;
     // 三義南下，原有第二月台外側供待避。
     case 'tra-mountain-a/6': if (arr != null && dep - arr >= 240) return 1; break;
   }
@@ -77,6 +80,8 @@ const stations = {
     [164,4.21],[190,3.06],[232,.78],[250,0]
   ]],
   // 四腳亭 194098376，第二月台待避股 806156104。
+  // 汐止往北平常停西正線 2A，線路檔走的是待避用的 2B。岔尖到岔尖照 2A 的實際位置。
+  'tra-west-north-b/30': [-1, 194089096, [[-350,0],[-340,.07],[-320,.72],[-300,1.56],[-280,2.53],[-260,3.37],[-240,3.86],[-220,4.43],[-200,5.01],[-180,5.16],[-160,5.47],[-140,6.19],[-120,7.27],[-100,7.98],[-80,8.3],[-60,8.95],[-40,9.82],[-20,10.69],[0,11.34],[20,11.63],[40,11.78],[60,11.94],[80,11.98],[100,11.59],[120,10.98],[140,10.38],[160,9.73],[180,8.89],[200,7.71],[220,6.15],[240,4.32],[260,2.5],[280,1.02],[300,.05],[315,0]]],
   'tra-yilan-a/24': [1, 194098376, [[-320,0],[-270,3.15],[-202,5.4],[-135,5.21],[-75,3.84],[0,3.56],[140,3.24],[247,3.57],[320,0]]],
   // 三義 2A。第二月台外側 522890640 留給待避。
   'tra-mountain-a/6': [-1, 618741851, [[-250,0],[-172,5.1],[-104,7.85],[0,8.14],[107,7.8],[170,4.1],[236,0]]],
@@ -106,7 +111,7 @@ export const joined = {
   'tra-chengzhui-a/0>tra-mountain-b/1': [1, null, [...fromZhuifen,[160,-8.6],[200,-8.3],[240,-8.6],[280,-7.65],[320,-5.9],[360,-2.6],[395,0]], [123,147]],
 };
 // 每班都停在這一側，不看班次
-export const always = {'tra-yilan-a/24': 1, 'tra-mountain-a/6': -1, 'tra-west-north-a/31': 1, 'tra-mountain-b/1': 1, 'tra-chengzhui-b/0': -1, 'tra-chengzhui-a/1': 1,'tra-coast-b/12':1};
+export const always = {'tra-west-north-b/30': -1, 'tra-yilan-a/24': 1, 'tra-mountain-a/6': -1, 'tra-west-north-a/31': 1, 'tra-mountain-b/1': 1, 'tra-chengzhui-b/0': -1, 'tra-chengzhui-a/1': 1,'tra-coast-b/12':1};
 
 // 各段用保形三次插值，避免岔尖、軌距極值處過衝，接回原軌時斜率為零。
 function profile(p, origin) {

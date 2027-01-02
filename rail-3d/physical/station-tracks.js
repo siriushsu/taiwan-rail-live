@@ -993,7 +993,8 @@ export function createStationTrackPlanner({record,geometry,sidings,sample,sample
     const key=[ids[k-2],ids[k-1],ids[k],ids[k+1],meta.names[k-1],meta.names[k],meta.names[k+1],k===0,k===ids.length].join('|');
     if (!routeSets.has(key)) {
       const list=sidings.stationRoutes?.({ids,names:meta.names,coords:meta.coords,w:k})||[{ids}];
-      routeSets.set(key,{key,list:list.map((c,i)=>({in:c.ids[k-1],out:c.ids[k],after:c.ids[k+1],spare:[c.ids[k-1],c.ids[k]].some(id=>sidings.spare?.(id)) ? SPARE : 0,through:sidings.passShare?.(meta.names[k-1],meta.names[k],meta.names[k+1],c.node)??null,off:!!sidings.bareStop?.(c.node),bare:i>0 && !!sidings.bareStop?.(c.node),
+      routeSets.set(key,{key,list:list.map((c,i)=>({in:c.ids[k-1],out:c.ids[k],after:c.ids[k+1],spare:[c.ids[k-1],c.ids[k]].some(id=>sidings.spare?.(id)) ? SPARE : 0,through:sidings.passShare?.(meta.names[k-1],meta.names[k],meta.names[k+1],c.node)??null,elsewhere:k>0 && !!sidings.stopsElsewhere?.(meta.names[k-1],meta.names[k],c.node),
+        nextElsewhere:!!c.next && !!sidings.stopsElsewhere?.(meta.names[k],meta.names[k+1],c.next),off:!!sidings.bareStop?.(c.node),bare:i>0 && !!sidings.bareStop?.(c.node),
         bareNext:i>0 && c.next!==list[0].next && !!sidings.bareStop?.(c.next)}))});
     }
     return routeSets.get(key);
@@ -1473,7 +1474,16 @@ export function createStationTrackPlanner({record,geometry,sidings,sample,sample
     const tail=mode==='all' ? 0 : 1;
     look(0);
     let now=LATE_SHARE*(ahead[0]+contra[0])+tail*(contra3[0]+ahead3[0]);
-    for (const m of M) now+=m.opts[0].spare||0;
+    // 派車表沒派到這個方向平常不走的股，這一站（或連帶換掉的下一站）換過去跟備用進路同一個門檻。
+    const sent=(a,j)=>{
+      const ids=(changes.get(a.r)?.base || a.r.plan).pathIds, names=a.meta.names;
+      return !!sidings.stopsElsewhere?.(names[j-1],names[j],geometry.unfold(ids[j-1]).nodeIds.at(-1));
+    };
+    const spare=(m,o)=>{
+      const c=m.opts[o];
+      return c.spare||(c.elsewhere && !sent(m.a,m.j) || c.nextElsewhere && !sent(m.a,m.j+1) ? SPARE : 0);
+    };
+    for (const m of M) now+=spare(m,0);
     for (let i=0;i<M.length;i++) for (let k=0;k<i;k++) now+=LATE_SHARE*cost(k,0,i,0)+tail*(cost3(k,0,i,0)+swap(k,0,i,0));
     // 重看時至少要省 LATE_SHARE 才換股（interlock）：現行的還不到這麼多，不必找。
     if ((mode==='revisit' || mode==='leap') && now<LATE_SHARE) return {M,best,now,cost,name};
@@ -1482,7 +1492,7 @@ export function createStationTrackPlanner({record,geometry,sidings,sample,sample
       if (best && (acc>best.cost || (acc===best.cost && (acc3>best.cost3 || (acc3===best.cost3 && (acc2>best.cost2 || (acc2===best.cost2 && p>=best.pen-1e-9))))))) return;
       if (i===M.length) { best={cost:acc,cost3:acc3,cost2:acc2,pen:p,pick:pick.slice()}; return; }
       for (let o=0;o<M[i].opts.length;o++) {
-        let add=(M[i].opts[o].spare||0)+(i ? 0 : LATE_SHARE*(ahead[o]+contra[o])+tail*(contra3[o]+ahead3[o])), add2=M[i].odd[o], add3=i ? 0 : contra3[o]+ahead3[o];
+        let add=spare(M[i],o)+(i ? 0 : LATE_SHARE*(ahead[o]+contra[o])+tail*(contra3[o]+ahead3[o])), add2=M[i].odd[o], add3=i ? 0 : contra3[o]+ahead3[o];
         // 各項都不會是負的：加到一半就超過目前最好的，這條分支不必算完。
         for (let k=0;k<i && !(best && acc+add>best.cost);k++) {
           add+=LATE_SHARE*cost(k,pick[k],i,o);

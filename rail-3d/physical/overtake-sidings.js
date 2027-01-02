@@ -32,6 +32,9 @@ export function createOvertakeSidings(pack, dispatch, geometry) {
   // 沒有月台的停車位置（verified-sidings.js bareTracks／noPlatform）。
   const noPlatform = new Set((pack.extensions || []).flatMap(e => e.noPlatform || []).map(String));
   const bareStop = node => noPlatform.has(String(node));
+  // 這個方向平常不走的股（verified-sidings.js stopsElsewhere）。
+  const elsewhere = new Set((pack.extensions || []).flatMap(e => e.stopsElsewhere || []));
+  const stopsElsewhere = (before, here, node) => elsewhere.has([before, here].map(n => String(n).slice(String(n).indexOf(':') + 1)).join('>') + '@' + node);
   // 派車表裡同一方向的通過車，有多少比例走這個停車位置；沒有通過車就回傳 null。
   const passShare = (before, here, after, node) => {
     const m = index().passes.get(before + '>' + here + '>' + after);
@@ -435,5 +438,5 @@ export function createOvertakeSidings(pack, dispatch, geometry) {
     pack.paths[21976].walk.some(([wi])=>pack.ways[wi]?.id==='nlsc-1221-ruifang-3');
   const dalin=pack.paths[21977]?.to==='estimated:tra_sched:大林:518370765:3' &&
     pack.paths[21978]?.from===pack.paths[21977].to;
-  return { origin, terminal, reroute, stationRoutes, spare: id => !!pack.paths[id]?.spare, bareStop, passShare, pairPaths, contraflow, contraM, shulinTerminal, ruifangThird, dalin, body: (inId, outId, half) => [...tail(inId, half), ...head(outId, half)] };
+  return { origin, terminal, reroute, stationRoutes, spare: id => !!pack.paths[id]?.spare, bareStop, stopsElsewhere, passShare, pairPaths, contraflow, contraM, shulinTerminal, ruifangThird, dalin, body: (inId, outId, half) => [...tail(inId, half), ...head(outId, half)] };
 }
